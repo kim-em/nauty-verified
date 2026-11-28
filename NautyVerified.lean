@@ -335,6 +335,7 @@ import NautyVerified.Proofs.Dispatch.Doref
 import NautyVerified.Proofs.Dispatch.Sparse
 import NautyVerified.Proofs.Dispatch.Sparse.Classifier
 import NautyVerified.Proofs.Dispatch.Sparse.Link
+import NautyVerified.Proofs.Dispatch.Sparse.Refine
 import NautyVerified.Spec.SparseInts
 import NautyVerified.Proofs.Sparse.Ints.Satisfies
 import NautyVerified.Proofs.Sparse.Refine.Syntax

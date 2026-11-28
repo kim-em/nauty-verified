@@ -1,13 +1,13 @@
-import NautyVerified.Proofs.Dispatch.Sparse.Canon
+import NautyVerified.Proofs.Dispatch.Sparse.Refine
 
 /-!
 # nausparse.c's dispatch procedures
 
 `sparseDispatch`: `sparseRep` (`Dispatch/Sparse/Rep.lean`) with the
 specifications, from the proofs of nausparse.c's procedures
-(`Dispatch/Sparse/Fns.lean`, `Dispatch/Sparse/Canon.lean`, and here
-`init_sg` and `nausparse_freedyn`). `refine_sg` (both `refine` and `refine1`)
-enters as the hypothesis `hRef` until its proof lands.
+(`Dispatch/Sparse/Fns.lean`, `Dispatch/Sparse/Canon.lean`,
+`Dispatch/Sparse/Refine.lean` for `refine_sg` as both `refine` and `refine1`,
+and here `init_sg` and `nausparse_freedyn`).
 -/
 
 namespace NautyVerified.Proofs.Dispatch
@@ -181,15 +181,13 @@ theorem sparse_freedyn (xi : ExternalCalls) : sparseRep.FreedynFn xi sparseRep.f
 
 /-! ### The dispatch record -/
 
-/-- `dispatch_sparse`'s procedures with their specifications, given `refine_sg`'s. -/
-def sparseDispatch
-    (hRef : ∀ xi M, sparseRep.RefineFn xi M (.Vptr (sparseRep.refineAt M) Ptrofs.zero)) :
-    DispatchC sparseGe sparseOps where
+/-- `dispatch_sparse`'s procedures with their specifications. -/
+def sparseDispatch : DispatchC sparseGe sparseOps where
   toDispatchRep := sparseRep
   isautom_fn := sparse_isautom
   testcanlab_fn := sparse_testcanlab
   updatecan_fn := sparse_updatecan
-  refine_fn := hRef
+  refine_fn := sparse_refine
   cheapautom_fn := sparse_cheapautom
   targetcell_fn := sparse_targetcell
   check_fn := sparse_check

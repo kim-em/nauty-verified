@@ -5,6 +5,7 @@ import NautyVerified.Proofs.Set.Add
 import NautyVerified.Proofs.Nextelement.Leftbit
 import HexGraphIso.Nauty.Spec.Equivariance
 import HexGraphIso.Nauty.Search.State
+import HexGraphIso.Nauty.SmallCell.Count
 
 /-!
 # nauty's dispatch procedures, for any graph representation
@@ -145,6 +146,15 @@ abbrev envAvoid : List block :=
 `breakout`), and there are at most `numcells` of them. -/
 def ActiveOk {n : Nat} (ptn : Array Nat) (level numcells : Nat) (active : VSet n) : Prop :=
   (∀ v, active.mem v = true → v = 0 ∨ ptn[v - 1]! ≤ level) ∧ active.card ≤ numcells
+
+/-- A labelling of size `n` taking every value below `n` is a permutation of `0 .. n-1`. -/
+theorem perm_range_of_surj {lab : Array Nat} {n : Nat} (hs : lab.size = n)
+    (hsurj : ∀ v < n, ∃ i < n, lab[i]! = v) : lab.toList.Perm (List.range n) := by
+  refine (Hex.GraphIso.Nauty.perm_of_nodup_subset (List.range n) lab.toList List.nodup_range
+    (fun v hv => ?_) (by simp [hs])).symm
+  obtain ⟨i, hi, rfl⟩ := hsurj v (List.mem_range.1 hv)
+  rw [getElem!_pos lab i (by omega), ← Array.getElem_toList]
+  exact List.getElem_mem _
 
 /-- How a linked program represents the dispatch procedures and their state. -/
 structure DispatchRep (ge : genv) [NautyEnv ge] (O : Ops) where
@@ -314,7 +324,8 @@ abbrev initSt {n : Nat} (lab ptn : Array Nat) (active : VSet n) (numcells : Nat)
 /-- `refine(g, lab, ptn, level, &numcells, count, active, &code, m, n)`: refine
 the partition to the equitable one, writing `O.refine`'s `lab`, `ptn`,
 `active`, cell count and code (`count` is scratch). The active set is
-`ActiveOk`, which sparse `refine_sg` needs and dense `refine` ignores. -/
+`ActiveOk` and `lab` is a permutation of `0 .. n-1`, which sparse `refine_sg`
+needs and dense `refine` ignores. -/
 def refineSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs) (bl : block)
     (lofs : ptrofs)
     (lab : Array Nat) (bp : block) (pofs : ptrofs) (ptn : Array Nat) (level : Nat) (bn : block)
@@ -332,7 +343,7 @@ def refineSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs)
     (∃ kv, ArrayAt m .Mint32 bk (intOfZ (Ptrofs.unsigned kofs)) kv 1) ∧
     StOk n level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
     numcells ≤ n ∧ level < 2147483648 ∧ R.Sep m (R.graphBlocks gl bg ++ [bl, bp, bn, bc, ba, bk]) ∧
-    ActiveOk ptn level numcells active
+    ActiveOk ptn level numcells active ∧ lab.toList.Perm (List.range n)
   post _ m t _ m' := t = E0 ∧
     ArrayAt m' .Mint32 bl (intOfZ (Ptrofs.unsigned lofs))
       (ints (O.refine G level lab ptn active numcells).lab) n ∧
