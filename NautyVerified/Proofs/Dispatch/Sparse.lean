@@ -51,7 +51,7 @@ theorem fofs_zero (o : ptrofs) : Sparse.fofs o 0 = Ptrofs.unsigned o := by
 theorem sparse_init (xi : ExternalCalls) : sparseRep.InitFn xi sparseRep.init := by
   refine ⟨_, by simp [Genv.find_funct, sparseRep, Sparse.funct_init], type_initS,
     fun g gl bg gofs gout bc cofs hout lab ptn act bopt oofs bs so M => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, hacc⟩, hok, ⟨hsi, h72⟩, hopt, ⟨sv, hs⟩,
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, hacc, _⟩, hok, ⟨hsi, h72, hfr⟩, hopt, ⟨sv, hs⟩,
     hsep⟩ => ?_
   subst hG
   have hw := hc.work
@@ -64,7 +64,7 @@ theorem sparse_init (xi : ExternalCalls) : sparseRep.InitFn xi sparseRep.init :=
     ⟨hargs, hg, hsi, h72, by rw [fofs_zero]; exact hopt, e0 ▸ hs.writable 0 (by decide), hc.n0,
       by have := hc.nlt; omega, hok, (pw_ab hd (a := bg) (by simp) (by simp)).symm,
       (List.pairwise_cons.1 (pw_right hd)).1 bs (by simp)⟩, ?_⟩
-  rintro t v m' ⟨⟨rfl, capV, bV, capD, bD, capE, bE, -, -, -, -, -, -, nV, nD, nE, -, -, -, hcan, -,
+  rintro t v m' ⟨⟨rfl, capV, bV, capD, bD, capE, bE, -, -, -, -, -, -, nV, nD, nE, dVD, dVE, dDE, hcan, -,
     -, hstld, hstW, hu, -, kbc, kbs⟩, hval⟩
   have hout : ∀ z, z ∈ [bc, bs] → Mem.valid_block m z → z ∉ sparseWGlobs ∧
       ¬ InUse m sparseSlots z := fun z hz _ => sep_out hsep (by
@@ -80,7 +80,7 @@ theorem sparse_init (xi : ExternalCalls) : sparseRep.InitFn xi sparseRep.init :=
   refine ⟨rfl, ⟨hs.base_nonneg, hs.fits, fun i hi => ?_, fun i hi => ?_⟩,
     { bv := bV, vo := Ptrofs.zero, bd := bD, dofs := Ptrofs.zero, be := bE, eo := Ptrofs.zero,
       es := esOf (Sparse.Graph.ofGraph G).blank.neighbors.size bE },
-    ⟨hcan, h72, rfl⟩,
+    ⟨hcan, h72, rfl, hfr.keep kbc⟩,
     fun z hz => ?_,
     sparse_step hw hval hu [] [] (fun _ h => absurd h List.not_mem_nil) hPs (by decide) hW hout
       (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
@@ -89,7 +89,7 @@ theorem sparse_init (xi : ExternalCalls) : sparseRep.InitFn xi sparseRep.init :=
       (marks2_keep hw hu (fun _ h => absurd h List.not_mem_nil) hPs hW hout (by decide) (by decide)
         (by decide) (by decide))
       (hits_keep hw hu (fun _ h => absurd h List.not_mem_nil) hPs hW hout (by decide) (by decide)
-        (by decide)) fun z hz _ => ?_⟩
+        (by decide)) (fun z hz _ => ?_), ?_, fun z hz hwz => ?_⟩
   · rw [show i = 0 by omega, e0]; exact hstld
   · rw [show i = 0 by omega, e0]; exact hstW
   · change z ∈ bc :: bV :: bD :: esOf (Sparse.Graph.ofGraph G).blank.neighbors.size bE at hz
@@ -104,6 +104,37 @@ theorem sparse_init (xi : ExternalCalls) : sparseRep.InitFn xi sparseRep.init :=
     rcases hz with rfl | rfl
     · exact kbc
     · exact kbs
+  · have hbc : Mem.valid_block m bc := Alloc.valid_of_access hsi.ndeW
+    have hp0 : 0 < (Sparse.Graph.ofGraph G).blank.neighbors.size → 0 < G.neighbors.size := by
+      simpa [Sparse.Graph.blank, Sparse.Graph.ofGraph] using id
+    change (bc :: bV :: bD :: esOf (Sparse.Graph.ofGraph G).blank.neighbors.size bE).Pairwise (· ≠ ·)
+    refine .cons (fun z hz => ?_) (.cons (fun z hz => ?_) (.cons (fun z hz => ?_) ?_))
+    · simp only [List.mem_cons] at hz
+      rcases hz with rfl | rfl | hz
+      · exact fun h => nV (h ▸ hbc)
+      · exact fun h => nD (h ▸ hbc)
+      · obtain ⟨hp, rfl⟩ := mem_esOf hz
+        exact fun h => nE (hp0 hp) (h ▸ hbc)
+    · simp only [List.mem_cons] at hz
+      rcases hz with rfl | hz
+      · exact dVD
+      · obtain ⟨hp, rfl⟩ := mem_esOf hz
+        exact dVE (hp0 hp)
+    · obtain ⟨hp, rfl⟩ := mem_esOf hz
+      exact dDE (hp0 hp)
+    · unfold esOf; split
+      · exact .nil
+      · exact .cons (fun _ h => absurd h List.not_mem_nil) .nil
+  · have hw0 := inUse_kept hw hu hW hout hwz
+    have hv0 := hw0.valid
+    change z ∈ bc :: bV :: bD :: esOf (Sparse.Graph.ofGraph G).blank.neighbors.size bE at hz
+    simp only [List.mem_cons] at hz
+    rcases hz with rfl | rfl | rfl | hz
+    · exact (sep_out hsep (by simp)).2 hw0
+    · exact nV hv0
+    · exact nD hv0
+    · obtain ⟨hp, rfl⟩ := mem_esOf hz
+      exact nE (by simpa [Sparse.Graph.blank, Sparse.Graph.ofGraph] using hp) hv0
 
 /-! ### `nausparse_freedyn` -/
 

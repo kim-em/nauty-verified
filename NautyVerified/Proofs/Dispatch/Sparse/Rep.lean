@@ -141,24 +141,35 @@ theorem mem_esOf {N : Nat} {be z : block} (h : z ∈ esOf N be) : 0 < N ∧ z = 
 theorem esOf_mem {N : Nat} (be : block) (h : 0 < N) : be ∈ esOf N be := by
   unfold esOf; rw [if_neg (by omega)]; exact List.mem_singleton_self _
 
+/-- The 80 bytes of a `sparsegraph` struct at the start of block `b` are freeable:
+`sparse_main` holds `sg` and `canong` as locals, which its `return` frees. -/
+abbrev Free80 (m : mem) (b : block) : Prop := Mem.range_perm m b (zOfInt 0) (zOfInt 80) .Cur .Freeable
+
+theorem Free80.keep {m m' : mem} {b : block} (h : Free80 m b) (hk : Keep m m' b) : Free80 m' b :=
+  fun o ho => hk.perm o _ (h o ho)
+
+theorem Free80.unch {m m' : mem} {S : block → Prop} {b : block} (h : Free80 m b) (hu : Unch m m' S)
+    (hb : ¬ S b) : Free80 m' b :=
+  h.keep (Keep.unch hu hb)
+
 /-- The graph `g` at `bg`: a `sparsegraph` holding a `Hex.SparseGraph` whose view
 is `g`; its edge array has at least one readable entry (`sparse_main`
-allocates one for an edgeless graph). -/
+allocates one for an edgeless graph), and the struct is freeable. -/
 def sparseGraphRep {n : Nat} (m : mem) (gl : Arrs) (bg : block) (gofs : ptrofs) (g : Sparse.Graph n) :
     Prop :=
   ∃ G : Hex.SparseGraph n, Sparse.Graph.ofGraph G = g ∧
     SparseGraphAt m bg gofs G gl.bv gl.vo gl.bd gl.dofs gl.be gl.eo ∧
-    Mem.valid_access m .Mint32 gl.be (Ptrofs.unsigned gl.eo) .Readable
+    Mem.valid_access m .Mint32 gl.be (Ptrofs.unsigned gl.eo) .Readable ∧ Free80 m bg
 
-/-- The store `c` at `bc`, its first `sr` rows meaningful. -/
+/-- The store `c` at `bc`, its first `sr` rows meaningful; the struct is freeable. -/
 def sparseCanonRep {n : Nat} (m : mem) (cl : CArrs) (bc : block) (cofs : ptrofs) (c : Sparse.Rows n)
     (sr : Nat) : Prop :=
   CanonAt m bc cofs c sr cl.bv cl.vo cl.bd cl.dofs cl.be cl.eo ∧
-    intOfZ (Ptrofs.unsigned cofs) + 72 < 2 ^ 64 ∧ cl.es = esOf c.neighbors.size cl.be
+    intOfZ (Ptrofs.unsigned cofs) + 72 < 2 ^ 64 ∧ cl.es = esOf c.neighbors.size cl.be ∧ Free80 m bc
 
 /-- `canong` before `init_sg`. -/
 def sparseCanonPre (m : mem) (bc : block) (cofs : ptrofs) : Prop :=
-  Sparse.Init.SgInit m bc cofs ∧ intOfZ (Ptrofs.unsigned cofs) + 72 < 2 ^ 64
+  Sparse.Init.SgInit m bc cofs ∧ intOfZ (Ptrofs.unsigned cofs) + 72 < 2 ^ 64 ∧ Free80 m bc
 
 /-- Fewer stored rows. -/
 theorem _root_.NautyVerified.Proofs.Sparse.CanonRows.le {n : Nat} {R : Sparse.Rows n} {sr sr' : Nat} {vv dv ev : Nat → val}
@@ -251,18 +262,19 @@ def sparseRep : DispatchRep sparseGe sparseOps where
   graphBlocks_head _ _ := List.mem_cons_self
   canonBlocks_head _ _ := List.mem_cons_self
   graph_unch h hu hb := by
-    obtain ⟨G, hG, hs, ha⟩ := h
+    obtain ⟨G, hG, hs, ha, hf⟩ := h
     exact ⟨G, hG, hs.unch hu (hb _ (by simp)) (hb _ (by simp)) (hb _ (by simp)) (hb _ (by simp)),
-      hu.access _ _ _ _ (hb _ (by simp)) ha⟩
+      hu.access _ _ _ _ (hb _ (by simp)) ha, hf.unch hu (hb _ (by simp))⟩
   canon_unch h hu hb :=
     ⟨h.1.unch hu (hb _ (by simp)) (hb _ (by simp)) (hb _ (by simp))
-      (fun hp => hb _ (by rw [h.2.2]; simp [esOf_mem _ hp])), h.2⟩
+      (fun hp => hb _ (by rw [h.2.2.1]; simp [esOf_mem _ hp])), h.2.1, h.2.2.1,
+      h.2.2.2.unch hu (hb _ (by simp))⟩
   canon_le h hle := by
-    obtain ⟨hc, h72, hn⟩ := h
+    obtain ⟨hc, h72, hn, hf⟩ := h
     obtain ⟨vv, dv, ev, a1, a2, a3, hr⟩ := hc.rows
-    exact ⟨{ hc with rows := ⟨vv, dv, ev, a1, a2, a3, hr.le hle⟩ }, h72, hn⟩
+    exact ⟨{ hc with rows := ⟨vv, dv, ev, a1, a2, a3, hr.le hle⟩ }, h72, hn, hf⟩
   graph_valid h hn _ z hz := by
-    obtain ⟨G, -, hs, ha⟩ := h
+    obtain ⟨G, -, hs, ha, -⟩ := h
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
     rcases hz with rfl | rfl | rfl | rfl
     · exact valid_of_load hs.nv
@@ -270,7 +282,7 @@ def sparseRep : DispatchRep sparseGe sparseOps where
     · exact arrayAt_valid hs.darr hn
     · exact Alloc.valid_of_access ha
   canon_valid h hn _ z hz := by
-    obtain ⟨hc, -, hes⟩ := h
+    obtain ⟨hc, -, hes, -⟩ := h
     obtain ⟨vv, dv, ev, a1, a2, a3, -⟩ := hc.rows
     simp only [List.mem_cons] at hz
     rcases hz with rfl | rfl | rfl | hz
@@ -319,6 +331,21 @@ theorem keep_pair {m : mem} (hw : sparseWork m) {W out : block → Prop} {Gs : L
   · exact hqP (hw.1.sep p (hPs p hp) q hq c' c b hc' hc d' d ▸ hp)
   · exact h hu.valid
   · exact (hout b h hu.valid).2 hu
+
+/-- After a call that reallocates no pair, every block in use was in use before. -/
+theorem inUse_kept {m m' : mem} (hw : sparseWork m) {W out : block → Prop} (hu : Unch m m' W)
+    (hW : ∀ z, W z → z ∈ ([] : List block) ∨ InUse m ([] : List Slot) z ∨ ¬ Mem.valid_block m z ∨ out z)
+    (hout : ∀ z, out z → Mem.valid_block m z → z ∉ sparseWGlobs ∧ ¬ InUse m sparseSlots z)
+    {z : block} (h : InUse m' sparseSlots z) : InUse m sparseSlots z := by
+  obtain ⟨q, hq, c, hc, d'⟩ := h
+  obtain ⟨c0, b0, d⟩ := hw.1.dyn q hq
+  obtain ⟨k1, k2, k3⟩ := keep_pair hw (Gs := []) (Ps := []) (fun _ h => absurd h List.not_mem_nil)
+    (fun _ h => absurd h List.not_mem_nil) hW hout hq (by simp) (by simp) (by simp)
+  have d0' := d.keep hu k1 k2 fun hc => Keep.unch hu (k3 c0 b0 hc d)
+  have e1 : c = c0 := d0'.same_cap d'
+  subst e1
+  rw [d0'.same_block d' hc]
+  exact ⟨q, hq, c, hc, d⟩
 
 /-- The pairs after a call that may reallocate the pairs `Ps`, each to its old
 block or a new one, new blocks of different pairs differing. -/

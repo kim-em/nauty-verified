@@ -15,17 +15,19 @@ import NautyVerified.Proofs.Sparsenauty.Syntax
   `outfile`) and in blocks the harness allocated since;
 - `sg` holding `G`'s graph (`sparseGraphRep`: the `sparsegraph` struct at `bg`
   with its `v`, `d` and `e` arrays at `gl`, the edge array readable at its
-  start);
+  start, the struct freeable);
 - `lab`, `ptn` holding HexGraphIso's sparse initial partition of `G`
   (`partOf G`), `ptn` as the harness builds it (`harnessPtn`);
 - `orbits` and the `statsblk` `stats` writable, and `canong` as `SG_INIT`
-  leaves it (`sparseCanonPre`).
+  leaves it, freeable (`sparseCanonPre`).
 
 Afterwards the trace writes the generators `gens`, in order, and reads
 nothing (`Emits`); memory holds HexGraphIso's sparse result
 `Nauty.Sparse.runColored G`: the canonical labelling in `lab`, the orbits in
 `orbits`, the canonical rows in `canong` (`sparseCanonRep` with all `n` rows
-meaningful, in `updatecan`'s unsorted order), and the counters in `stats`.
+meaningful, in `updatecan`'s unsorted order), and the counters in `stats`;
+the `sg` and `canong` structs stay freeable (`sparse_main`'s `return` frees
+them).
 
 `SameResult G rs`: the fields of the search state `rs` that `sparse_main`
 writes, after the last `updatecan`, are `runColored G`'s; `nautySpecG`
@@ -128,7 +130,7 @@ def sparsenautySpec {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat
     FieldAt m' .Mint64 bst 48 (.Vlong (lr r.tctotal)) ∧
     FieldAt m' .Mint64 bst 56 (.Vlong (lr r.canupdates)) ∧
     Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable ∧
-    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ Dispatch.Free80 m' bg
 
 /-- The fields of a final search state that `sparse_main` writes agree with
 `runColored`'s, after the last `updatecan`. -/

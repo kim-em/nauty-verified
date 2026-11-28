@@ -8,7 +8,7 @@ import HexGraphIso.Nauty.Sparse.Orbits
 `wp_tailS`: from what `sparsenautySpec` leaves in memory, the output loops
 and the statistics write `outWordsS G`, the part of `expectedSparse G` after
 the generators, and `main` returns 0. `wp_callS`: the `sparsenauty` call
-(through `sparsenautySpecF`) and everything after it.
+(through `sparsenautySpec`) and everything after it.
 -/
 
 namespace NautyVerified.Proofs.SparseHarness
@@ -129,7 +129,7 @@ theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
     {f : function} (hret : f.fn_return = tint) (io : IOEnv sparseGe) {Q : Post} {e : env}
     {le : temp_env} {m : mem} {bsg bl bp bo bst bc : block}
     (hsn : Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
-      (sparsenautySpecF G gens gl bsg bl bp bo bst bc))
+      (Sparsenauty.sparsenautySpec G gens gl bsg bl bp bo bst bc))
     (hn0 : 0 < n) (hN : n < 2147483648)
     (hst : PTree.get dense.id.stats e = some (bst, Tstruct dense.id.«_1024» noattr))
     (hsg : PTree.get sparse.id.sg e = some (bsg, sgTy))
@@ -140,7 +140,7 @@ theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
     (hl : PTree.get sparse.id.lab le = some (.Vptr bl Ptrofs.zero))
     (hp : PTree.get sparse.id.ptn le = some (.Vptr bp Ptrofs.zero))
     (ho : PTree.get sparse.id.orbits le = some (.Vptr bo Ptrofs.zero))
-    (hpre : (sparsenautySpecF G gens gl bsg bl bp bo bst bc).pre [.Vptr bsg Ptrofs.zero,
+    (hpre : (Sparsenauty.sparsenautySpec G gens gl bsg bl bp bo bst bc).pre [.Vptr bsg Ptrofs.zero,
       .Vptr bl Ptrofs.zero, .Vptr bp Ptrofs.zero, .Vptr bo Ptrofs.zero,
       .Vptr Sparsenauty.Block.options Ptrofs.zero, .Vptr bst Ptrofs.zero, .Vptr bc Ptrofs.zero] m)
     (hfree : ∀ m', Mem.range_perm m' bsg (zOfInt 0) (zOfInt 80) .Cur .Freeable →
@@ -163,8 +163,8 @@ theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
       hsg, hcg, hst', hEo, Sparsenauty.find_options]
     rfl
   · rfl
-  rintro t v m' ⟨⟨hem, hlab, horb, ⟨cl, hC⟩, h1, h2, h3, h4, h5, h6, h7, h8, hfst, -⟩, hfg, hfc⟩
+  rintro t v m' ⟨hem, hlab, horb, ⟨cl, hC⟩, h1, h2, h3, h4, h5, h6, h7, h8, hfst, -, hfg⟩
   exact wp_tailS G hret io hn0 hN hst hcg hw hn hl ho hlab horb hC ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
-    (hfree m' hfg hfc hfst) fun t' m'' hw' => hQ _ m'' (hem.append hw'.emits)
+    (hfree m' hfg hC.2.2.2 hfst) fun t' m'' hw' => hQ _ m'' (hem.append hw'.emits)
 
 end NautyVerified.Proofs.SparseHarness

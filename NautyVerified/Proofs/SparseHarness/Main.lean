@@ -1,13 +1,13 @@
 import NautyVerified.Proofs.SparseHarness.Phases
 
 /-!
-# `sparse_main`'s `main`, relative to `sparsenautySpecF`
+# `sparse_main`'s `main`, relative to `sparsenautySpec`
 
 `sparse_main_satisfies`: from the sparse program's initial memory, reading
 the numbers `ins` that encode `G` (`Statement.SparseEncodes`), `main`
 returns 0 with a trace whose reads are `ins` and whose writes are
 `Statement.expectedSparse G`, given that `sparsenauty` satisfies
-`sparsenautySpecF` for the generators `gens` whose words are
+`sparsenautySpec` for the generators `gens` whose words are
 `expectedSparse`'s first block (`autosWordsS G`), and that `G` has fewer
 than `2^31` neighbour entries (`sparsenautySpec` asks for it).
 -/
@@ -117,7 +117,7 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
     (hkmax : k ≤ Statement.maxN)
     (hgens : gensWords gens n = autosWordsS G)
     (hsn : ∀ gl bg bl bp bo bst bc, Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
-      (sparsenautySpecF G gens gl bg bl bp bo bst bc)) :
+      (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc)) :
     Satisfies Statement.xi sparseGe (.Internal sparse.fn.main) (sparseMainSpec G ins) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bst bsg bc, e = envS bst bsg bc ∧
     le = create_undef_temps sparse.fn.main.fn_temps ∧ Genv.init_mem sparseProg = some m₀ ∧

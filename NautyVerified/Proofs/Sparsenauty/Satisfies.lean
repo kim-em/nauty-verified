@@ -122,7 +122,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     rw [sparse.fn.sparsenauty.fn_body_eq, body_eq]
     simp only [body]
     obtain ⟨m₀, hm0, hu0, hgrow, hfresh⟩ := hinit
-    obtain ⟨H, hHG, hsg, hrd⟩ := hgr
+    obtain ⟨H, hHG, hsg, hrd, hfg⟩ := hgr
     have hdsv : Mem.valid_block m₀ Block.dispatchSparse := valid_init hm0 (by decide)
     have hvp : Mem.valid_pointer m Block.dispatchSparse (zOfInt 0) = true :=
       dispatchSparse_vp hm0 hu0 (by rintro (h | h); exact absurd h (by decide); exact h hdsv)
@@ -388,16 +388,17 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
           · exact absurd h (by decide)
           · exact h (hv0 (by decide))),
         hD, hcapD, hZ, hopt.unch hu2 (nG (by decide) (by decide) (by decide)),
-        sparseRep.graph_unch (G := graphOf G) (M := Harness.wordsOf n) ⟨H, hHG, hsg, hrd⟩ hu2
+        sparseRep.graph_unch (G := graphOf G) (M := Harness.wordsOf n) ⟨H, hHG, hsg, hrd, hfg⟩ hu2
           (fun z hz => hH z (List.mem_append_left _ hz)), hgok,
         hlab.unch hu2 (hH _ (by simp [callerBlocks])), hptn.unch hu2 (hH _ (by simp [callerBlocks])),
         ⟨ov, hov.unch hu2 (hH _ (by simp [callerBlocks]))⟩,
-        ⟨SgInit.unch hcpre.1 hu2 (hH _ (by simp [callerBlocks])), hcpre.2⟩,
+        ⟨SgInit.unch hcpre.1 hu2 (hH _ (by simp [callerBlocks])), hcpre.2.1,
+          hcpre.2.2.unch hu2 (hH _ (by simp [callerBlocks]))⟩,
         perm0_unch hbcp hu2 (hH _ (by simp [callerBlocks])),
         Top.range_perm_unch hst hu2 (hH _ (by simp [callerBlocks])), hpw, hn0, hnmax, hM0,
         by simp only [Harness.wordsOf, Statement.setwordsNeeded]; omega, hws⟩
     · rintro t v m3 ⟨hw, hlab3, hob3, ⟨cl, hcg3, hcgB⟩, f12, f16, f20, f24, f32, f40, f48, f56, hst3,
-        hg3, hwr, -⟩
+        hg3, hwr, ⟨-, -, -, -, hfr3⟩⟩
       simp only [set_opttemp, seqPost, Post.after]
       have hopt5 : PTree.get sparse.id.options le5 = some (.Vptr Block.options Ptrofs.zero) := by
         rw [eT _ (by simp)]; exact hopts
@@ -420,7 +421,9 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         (hfresh z hz).1 (h ▸ hvopt)
       refine ⟨m4, Nextelement.free_empty m4, by simpa using hw, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
         ?_, Top.range_perm_unch hst3 hu4 (nO _ (by simp [callerBlocks])),
-        fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (hg3 _ (hg2 _ hz))⟩
+        fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (hg3 _ (hg2 _ hz)),
+        Dispatch.Free80.unch hfr3 hu4
+          (nO _ (List.mem_append_left _ List.mem_cons_self))⟩
       · rw [← hrs.canonlab]; exact hlab3.unch hu4 (nO _ (by simp [callerBlocks]))
       · rw [← hrs.orbits]; exact hob3.unch hu4 (nO _ (by simp [callerBlocks]))
       · refine ⟨cl, ?_⟩

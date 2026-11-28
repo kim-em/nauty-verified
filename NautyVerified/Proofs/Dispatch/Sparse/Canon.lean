@@ -61,7 +61,7 @@ theorem pw4s {a b c d : block} (h : [a, b, c, d].Pairwise (· ≠ ·)) :
 theorem sparse_testcanlab (xi : ExternalCalls) : sparseRep.TestcanlabFn xi sparseRep.testcanlab := by
   refine ⟨_, by simp [Genv.find_funct, sparseRep, Sparse.funct_testcanlab], type_testcanlabS,
     fun g gl bg gofs c cl bc cofs bl lofs lab bs so M => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, _, ⟨hca, _, hes⟩, _, hl, hls, hlsm,
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, _, ⟨hca, _, hes, _⟩, _, hl, hls, hlsm,
     hsurj, hinj, ⟨sv, hs⟩, hsep⟩ => ?_
   subst hG
   -- the `e` block for `testcanlab_sg`: the store's, or with no edges (`e` is `NULL`) the graph's
@@ -154,7 +154,7 @@ theorem sparse_testcanlab (xi : ExternalCalls) : sparseRep.TestcanlabFn xi spars
 theorem sparse_updatecan (xi : ExternalCalls) : sparseRep.UpdatecanFn xi sparseRep.updatecan := by
   refine ⟨_, by simp [Genv.find_funct, sparseRep, Sparse.funct_updatecan], type_updatecanS,
     fun g gl bg gofs c cl bc cofs bl lofs lab sr M => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, _, ⟨hca, h72, hes⟩, hok, hl, hls,
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, _, ⟨hca, h72, hes, hfr⟩, hok, hl, hls,
     hlsm, hsurj, hinj, _, hsep, hfit⟩ => ?_
   subst hG
   have hw := hc.work
@@ -219,7 +219,7 @@ theorem sparse_updatecan (xi : ExternalCalls) : sparseRep.UpdatecanFn xi sparseR
         z ∉ sparseWGlobs ∧ ¬ InUse m sparseSlots z :=
       fun z hz _ => sep_out hsep (List.mem_append_left _ (List.mem_append_right _ hz))
     have hPs : ∀ p ∈ [(W1, W1S, 4)], p ∈ sparseSlots := by decide
-    refine ⟨rfl, ⟨hcan, h72, by rw [hsz.2]; exact hes⟩, ⟨by rw [hsz.1]; exact hok.1,
+    refine ⟨rfl, ⟨hcan, h72, by rw [hsz.2]; exact hes, hfr.keep kbc⟩, ⟨by rw [hsz.1]; exact hok.1,
       by rw [hsz.2]; exact hok.2⟩,
       sparse_step hw hval hu [W1, W1S] [(W1, W1S, 4)] (by decide) hPs (by decide) hW hout ?_ ?_
         (marks1_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide) (by decide))

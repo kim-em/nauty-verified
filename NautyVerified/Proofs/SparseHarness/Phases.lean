@@ -8,7 +8,7 @@ import NautyVerified.Proofs.Sparsenauty.Satisfies
 its four zero-filled arrays (all fresh since the initial memory), the
 colour loop, the graph input, the partition, the options and the
 `sparsenauty` call read the rest of the input and write
-`gensWords gens n ++ outWordsS G`, given `sparsenautySpecF` for the call.
+`gensWords gens n ++ outWordsS G`, given `sparsenautySpec` for the call.
 -/
 
 namespace NautyVerified.Proofs.SparseHarness
@@ -50,9 +50,9 @@ theorem sgInit_unch {m m' : mem} {S : block → Prop} {b : block} (h : Sparse.In
 theorem sparseGraphRep_unch {n : Nat} {m m' : mem} {S : block → Prop} {gl : Arrs} {bg : block}
     {g : Hex.GraphIso.Nauty.Sparse.Graph n} (h : sparseGraphRep m gl bg Ptrofs.zero g) (hu : Unch m m' S)
     (hb : ∀ z ∈ [bg, gl.bv, gl.bd, gl.be], ¬ S z) : sparseGraphRep m' gl bg Ptrofs.zero g := by
-  obtain ⟨G, hG, hat, hrd⟩ := h
+  obtain ⟨G, hG, hat, hrd, hf⟩ := h
   simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hb
-  exact ⟨G, hG, hat.unch hu hb.1 hb.2.1 hb.2.2.1 hb.2.2.2, hu.access _ _ _ _ hb.2.2.2 hrd⟩
+  exact ⟨G, hG, hat.unch hu hb.1 hb.2.1 hb.2.2.1 hb.2.2.2, hu.access _ _ _ _ hb.2.2.2 hrd, hf.unch hu hb.1⟩
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 2000000 in
@@ -60,7 +60,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
     (hn0 : 0 < n) (hmax : n ≤ 65536) (hk : k < 2147483648)
     (hE : 4 * G.graph.neighbors.size < 2 ^ 62)
     (hsn : ∀ gl bg bl bp bo bst bc, Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
-      (sparsenautySpecF G gens gl bg bl bp bo bst bc))
+      (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc))
     {Q : Post} {e : env} {le : temp_env} {m₀ m : mem} {bst bsg bc bcol bl bp bo : block}
     (hm₀ : Genv.init_mem sparseProg = some m₀)
     (hu : Unch m₀ m (fun z => ¬ Mem.valid_block m₀ z))
@@ -123,7 +123,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
   refine wp_graphS G io hn0 hN hE he hz hsg hcg d12 hgsg1 hgc1
     (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hn)
     fun t2 le2 m2 bv bd be hr2 hout ho2 => ?_
-  obtain ⟨hgr2, hfsg2, hsgi2, hfc2, hu2, hg2, hnew2, hd2⟩ := hout
+  obtain ⟨hgr2, -, hsgi2, hfc2, hu2, hg2, hnew2, hd2⟩ := hout
   simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hnew2
   obtain ⟨nbv, nbd, nbe⟩ := hnew2
   simp only [List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
@@ -210,7 +210,6 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
       rintro (h | h | h); exact d16 h.symm; exact d26 h.symm; exact h vo1)).unch hu3
       (nbl3 d46.symm d56.symm)).unch hu4 (nop no.1)
   have hsgi4 := sgInit_unch (sgInit_unch hsgi2 hu3 (nbl3 d24 d25)) hu4 (nop nc.1)
-  have hfsg4 := Harness.Unch.range_perm hu4 (nop nsg.1) (Harness.Unch.range_perm hu3 (nbl3 d14 d15) hfsg2)
   have hfc4 := Harness.Unch.range_perm hu4 (nop nc.1) (Harness.Unch.range_perm hu3 (nbl3 d24 d25) hfc2)
   have hfst4 := Harness.Unch.range_perm hu4 (nop nst.1) (Harness.Unch.range_perm hu3 (nbl3 d04 d05)
     (Harness.Unch.range_perm hu2 (by rintro (h | h | h); exact d01 h; exact d02 h; exact h vst1)
@@ -231,10 +230,10 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
       (by decide)]; exact hptn)
     (by rw [hle3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)]; exact horb)
-    ⟨⟨rfl, ⟨m₀, hm₀, hu04, fun z hz => hg4 _ (hg3 _ (hg2 _ (vm₀ hz))), ?_⟩, hopt, hgr4, hE, hla4, hpa4,
-      ⟨_, hoz4⟩, ⟨hsgi4, by decide⟩, Mem.perm_implies _ _ _ _ _ _ (hfc4 (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; omega,
+    ⟨rfl, ⟨m₀, hm₀, hu04, fun z hz => hg4 _ (hg3 _ (hg2 _ (vm₀ hz))), ?_⟩, hopt, hgr4, hE, hla4, hpa4,
+      ⟨_, hoz4⟩, ⟨hsgi4, by decide, hfc4⟩, Mem.perm_implies _ _ _ _ _ _ (hfc4 (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; omega,
         by change intOfZ _ < intOfZ _; rw [intOfZ_zOfInt, intOfZ_zOfInt]; omega⟩)
-        (.perm_any_N _), hfst4, ?_, hn0, hmax⟩, hfsg4, hfc4⟩ hfree ?_
+        (.perm_any_N _), hfst4, ?_, hn0, hmax⟩ hfree ?_
   · show ∀ z ∈ [bsg, bv, bd, be, bl, bp, bo, bst, bc], ¬ Mem.valid_block m₀ z ∧ Mem.valid_block m4 z
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨⟨nsg.1, hv4 _ nsg.2⟩, ⟨nbv₀, hv24 _ nbv.2⟩, ⟨nbd₀, hv24 _ nbd.2⟩, ⟨nbe₀, hv24 _ nbe.2⟩,

@@ -475,7 +475,7 @@ theorem wp_tInitG (D : DispatchC ge O) {n : Nat} (G : O.Gr n) (gl : D.GLoc) {Q :
       rfl
     · refine ⟨rfl, hctx3, hgr3, hgo, hcp3, ?_, ⟨_, IntAt.arr hi3⟩, hsp3⟩
       exact (hgc1.unch hu123 (by simp only [not_or]; exact ⟨hog, hoc, hbo⟩)).load
-    rintro t v m4 ⟨rfl, hst4, cl, hcr, hcb, hstep⟩
+    rintro t v m4 ⟨rfl, hst4, cl, hcr, hcb, hstep, -, -⟩
     simp only [set_opttemp, seqPost, Post.after, E0_append]
     have hout : ∀ z ∈ E.blocks, z ≠ bc → z ≠ bI → ¬ D.IsWork m z → Mem.valid_block m3 z →
         ¬ (z ∈ [bc, bI] ∨ z ∈ D.wglobs ∨ D.IsWork m3 z ∨ ¬ Mem.valid_block m3 z) := by

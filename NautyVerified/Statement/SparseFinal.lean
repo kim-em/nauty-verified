@@ -13,14 +13,11 @@ generators in the same order, canonical labelling, orbits, canonical graph
 
 It is `sparse_binary_of_main` (`Statement/SparseOf.lean`), given that
 `sparse_main`'s `main` meets `sparseMainSpec G ins`. `sparse_main_satisfies`
-proves that relative to `sparsenautySpecF` (`sparsenautySpec`, keeping the
-`sg` and `canong` locals freeable for `main`'s return), the emitted
-generators' words and fewer than `2^31` neighbour entries in `G`;
+proves that relative to `sparsenautySpec` (which keeps the `sg` and `canong`
+locals freeable for `main`'s return) and the emitted generators' words;
 `sparsenauty_binary_correct_of` is this theorem under those hypotheses. What
-is missing (Phase 7 of docs/PLAN.md): `sparsenautySpecF` from `nauty()`'s
-specification (whose post does not yet keep those two blocks freeable), the
-emission laws, and the bound on the neighbour entries, which `n ≤ maxN`
-alone does not give.
+is missing (Phase 7 of docs/PLAN.md): `sparsenautySpec` from `nauty()`'s
+specification and the emission laws.
 -/
 
 namespace NautyVerified.Statement

@@ -404,7 +404,8 @@ def freedynSpec (capD : Nat) (bD : block) : FunSpec where
 with `options->getcanon = 1`: makes the store at `bc` the blank store for `G`
 with no meaningful row (sparse: `init_sg` allocates `canong`'s arrays, new
 blocks; with no edges `e` stays `NULL`, so `canonBlocks` omits it), writes 0 to
-`status`, and leaves `g`, `canong` (the pointers at `gout`, `hout`) alone. -/
+`status`, and leaves `g`, `canong` (the pointers at `gout`, `hout`) alone. The
+store's blocks are distinct and none of them is scratch in use. -/
 def initSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs) (gout : val)
     (bc : block) (cofs : ptrofs) (hout : val) (lab ptn act : val) (bopt : block) (oofs : ptrofs)
     (bs : block) (so : ptrofs) (M : Nat) : FunSpec where
@@ -418,7 +419,8 @@ def initSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs) (
     ArrayAt m' .Mint32 bs (intOfZ (Ptrofs.unsigned so)) (fun _ => .Vint (ir 0)) 1 ∧
     ∃ cl, R.CanonRep m' cl bc cofs M (O.blank G) 0 ∧
       (∀ z ∈ R.canonBlocks cl bc, z = bc ∨ ¬ Mem.valid_block m z) ∧
-      R.Step m m' (· ∈ [bc, bs])
+      R.Step m m' (· ∈ [bc, bs]) ∧
+      (R.canonBlocks cl bc).Pairwise (· ≠ ·) ∧ ∀ z ∈ R.canonBlocks cl bc, ¬ R.IsWork m' z
 
 /-! Each procedure's block holds a function of its C type satisfying its
 specification for every argument. -/

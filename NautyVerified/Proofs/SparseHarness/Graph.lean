@@ -294,8 +294,8 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f 
         simp only [ints, prefixArr_get (Nat.lt_of_lt_of_le hj hEA), if_pos hj, eVals]
         rw [nbrList_get G.graph hj] }
   have hQ' := hQ (t8 ++ t12) le12 m12 bv bd be (r8.append r12)
-    ⟨⟨G.graph, rfl, hsga, Mem.valid_access_implies _ _ _ _ _ _ (ha12.writable 0 hA0) (.perm_W_R)⟩,
-      hS12.2, sgInit_of hc12, hc12.2, U, V,
+    ⟨⟨G.graph, rfl, hsga, Mem.valid_access_implies _ _ _ _ _ _ (ha12.writable 0 hA0) (.perm_W_R),
+      hS12.2⟩, hS12.2, sgInit_of hc12, hc12.2, U, V,
       by
         simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
         exact ⟨⟨nbv, g12 _ (g11 _ (f10.grow _ vbv9))⟩, ⟨nbd, g12 _ (g11 _ (f10.grow _ vbd9))⟩, ⟨nbe, g12 _ (g11 _ (f10.valid (by omega)))⟩⟩,

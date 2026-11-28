@@ -22,17 +22,4 @@ def sparseMainSpec {n k : Nat} (G : Sparse.Colored n k) (ins : List Int) : FunSp
   post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = ins.map some ∧
     Statement.writes t = Statement.expectedSparse G ∧ Statement.VloadsZero t
 
-open NautyVerified.Proofs.Dispatch (Arrs) in
-open CompCert4Lean.Common.Memory CompCert4Lean.Foundation.Numbers.Rocq.Coq in
-/-- `sparsenautySpec`, also keeping `sparse_main`'s two `sparsegraph` locals,
-`sg` at `bg` and `canong` at `bc`, freeable: `main`'s `return` frees them. -/
-def sparsenautySpecF {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) (gl : Arrs)
-    (bg bl bp bo bst bc : block) : FunSpec where
-  pre args m := (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc).pre args m ∧
-    Mem.range_perm m bg (zOfInt 0) (zOfInt 80) .Cur .Freeable ∧
-    Mem.range_perm m bc (zOfInt 0) (zOfInt 80) .Cur .Freeable
-  post args m t v m' := (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc).post args m t v m' ∧
-    Mem.range_perm m' bg (zOfInt 0) (zOfInt 80) .Cur .Freeable ∧
-    Mem.range_perm m' bc (zOfInt 0) (zOfInt 80) .Cur .Freeable
-
 end NautyVerified.Proofs.SparseHarness
