@@ -1,4 +1,5 @@
 import NautyVerified.Statement.SparseOf
+import NautyVerified.Statement.SparseCorollaries
 
 /-!
 # The end-to-end theorem for sparse nauty

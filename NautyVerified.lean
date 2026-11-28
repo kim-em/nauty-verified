@@ -25,6 +25,7 @@ import NautyVerified.Statement.Compose
 import NautyVerified.Statement.DenseOf
 import NautyVerified.Statement.Final
 import NautyVerified.Statement.Sparse
+import NautyVerified.Statement.SparseCorollaries
 import NautyVerified.Statement.SparseFinal
 import NautyVerified.Logic.Array
 import NautyVerified.Logic.Grow
