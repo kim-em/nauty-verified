@@ -15,7 +15,8 @@ workspace pair of `D` holding `capD` words at `bD`. The memory differs from
 the program's initial memory `m₀` (`TopInitG`) only at the options, the
 workspace pair and new blocks. The result is HexGraphIso's search for the
 policy `P` from the root state `rootG lab0 ends c0`: the canonical labelling,
-the orbits, the store after the last `updatecan`, and the statistics.
+the orbits, the store after the last `updatecan` (none of its blocks the
+options block, which `sparsenauty` writes after the call), and the statistics.
 
 `TopInitG D bopt bout bua bdg m₀` collects what `nauty()` reads of the initial
 memory besides nauty.c's and nautil.c's statics (`NautyInitG`): the program's
@@ -125,7 +126,8 @@ def nautySpecG (D : DispatchRep ge O) (G : O.Gr n) (gl : D.GLoc) (lab0 : Array N
     ArrayAt m' .Mint32 bl 0 (ints r.2.canonlab) n ∧
     ArrayAt m' .Mint32 bo 0 (ints r.2.orbits) n ∧
     (∃ cl, D.CanonRep m' cl bc Ptrofs.zero M
-      (O.updatecan G (O.rows r.2.canong) r.2.canonlab r.2.samerows) n) ∧
+      (O.updatecan G (O.rows r.2.canong) r.2.canonlab r.2.samerows) n ∧
+      ∀ z ∈ D.canonBlocks cl bc, z ≠ bopt) ∧
     FieldAt m' .Mint32 bst 12 (.Vint (ir r.2.numorbits)) ∧
     FieldAt m' .Mint32 bst 16 (.Vint (ir r.2.numgenerators)) ∧
     FieldAt m' .Mint32 bst 20 (.Vint (ir 0)) ∧

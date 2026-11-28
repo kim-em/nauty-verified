@@ -96,28 +96,6 @@ theorem eval_sOptF {e : env} {le : temp_env} {m : mem} {fld : ident} {ty : Cfron
 
 variable {xi : ExternalCalls}
 
-/-- `nautySpecG` at `sparseRep` for the sparse harness, its postcondition
-adding that the canonical store's blocks are not the options block (they are
-`canong` and the arrays `init_sg` allocates). `sparsenauty` writes
-`options->digraph` after `nauty` returns, and `sparse_main` reads the store
-afterwards, so it needs this separation, which `nautySpecG`'s postcondition
-does not state. -/
-def nautySpecS {n k : Nat} (G : Sparse.Colored n k)
-    [P : Generic.Policy (Nauty.Sparse.State n) n (γ := Nauty.Sparse.Graph n)]
-    (c0 : Nauty.Sparse.Storage n) (gens : List (Array Nat)) (gl : Arrs) (bg bl bp bo bst bc : block)
-    (capD : Nat) (bD : block) : FunSpec where
-  pre := (nautySpecG sparseRep (graphOf G) gl (partOf G).1 (partOf G).2 c0 gens (Harness.wordsOf n)
-    Block.options Block.dummyfile Block.emitGenerator Block.dispatchSparse bg bl bp bo bst bc capD bD).pre
-  post args m t v m' :=
-    (nautySpecG sparseRep (graphOf G) gl (partOf G).1 (partOf G).2 c0 gens (Harness.wordsOf n)
-      Block.options Block.dummyfile Block.emitGenerator Block.dispatchSparse bg bl bp bo bst bc capD
-      bD).post args m t v m' ∧
-    let r := hexNodeG (O := sparseOps) true (graphOf G) 1 (partOf G).2.length
-      (rootG (partOf G).1 (partOf G).2 c0)
-    ∃ cl, sparseRep.CanonRep m' cl bc Ptrofs.zero (Harness.wordsOf n)
-      (Nauty.Sparse.updatecan (graphOf G) r.2.canong.toRows r.2.canonlab r.2.samerows) n ∧
-      ∀ z ∈ sparseRep.canonBlocks cl bc, z ≠ Block.options
-
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 1000000 in
 theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
@@ -126,7 +104,9 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     (hrs : SameResult G (hexNodeG (O := sparseOps) true (graphOf G) 1 (partOf G).2.length
       (rootG (partOf G).1 (partOf G).2 c0)).2)
     (hN : ∀ capD bD, Satisfies xi sparseGe (.Internal dense.fn.nauty)
-      (nautySpecS G c0 gens gl bg bl bp bo bst bc capD bD)) :
+      (nautySpecG sparseRep (graphOf G) gl (partOf G).1 (partOf G).2 c0 gens (Harness.wordsOf n)
+        Block.options Block.dummyfile Block.emitGenerator Block.dispatchSparse bg bl bp bo bst bc
+        capD bD)) :
     Satisfies xi sparseGe (.Internal sparse.fn.sparsenauty) (sparsenautySpec G gens gl bg bl bp bo bst bc) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
     e = empty_env ∧ le = snTemps bg bl bp bo bst bc ∧ m = m₀) ?_ ?_
@@ -420,8 +400,8 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         perm0_unch hbcp hu2 (hH _ (by simp [callerBlocks])),
         Top.range_perm_unch hst hu2 (hH _ (by simp [callerBlocks])), hpw, hn0, hnmax, hM0,
         by simp only [Harness.wordsOf, Statement.setwordsNeeded]; omega, hws⟩
-    · rintro t v m3 ⟨⟨hw, hlab3, hob3, -, f12, f16, f20, f24, f32, f40, f48, f56, hst3, hg3, hwr⟩,
-        cl, hcg3, hcgB⟩
+    · rintro t v m3 ⟨hw, hlab3, hob3, ⟨cl, hcg3, hcgB⟩, f12, f16, f20, f24, f32, f40, f48, f56, hst3,
+        hg3, hwr⟩
       simp only [set_opttemp, seqPost, Post.after]
       have hopt5 : PTree.get sparse.id.options le5 = some (.Vptr Block.options Ptrofs.zero) := by
         rw [eT _ (by simp)]; exact hopts
