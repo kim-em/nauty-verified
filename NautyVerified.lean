@@ -422,3 +422,4 @@ import NautyVerified.Proofs.Sparsenauty.Scan
 import NautyVerified.Proofs.Sparsenauty.Satisfies
 import NautyVerified.Statement.SparseOf
 import NautyVerified.Proofs.SparseHarness.Spec
+import NautyVerified.Proofs.SparseHarness.Syntax
