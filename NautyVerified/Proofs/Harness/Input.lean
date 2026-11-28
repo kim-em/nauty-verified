@@ -62,19 +62,16 @@ theorem maxPrefix_lt {cs : List Nat} {B k : Nat} (hB : 0 < B) (h : ∀ j < cs.le
     have := h j hj
     rwa [getElem!_pos cs j hj] at this
 
-/-- The body of the colour loop. -/
-abbrev colourBody : statement :=
+/-- The body of the colour loop, reading through the temporary `tmp`. -/
+abbrev colourBodyT (tmp : ident) : statement :=
   .Ssequence
-    (.Ssequence (sk (rd (idOf 710)))
-      (.Sassign (ix dense.id.colour (tv dense.id.i)) (.Ecast (.Etempvar (idOf 710) tlong) tint)))
+    (.Ssequence (sk (rd tmp))
+      (.Sassign (ix dense.id.colour (tv dense.id.i)) (.Ecast (.Etempvar tmp tlong) tint)))
     (sk (.Sifthenelse (.Ebinop .Ogt (ix dense.id.colour (tv dense.id.i)) (tv dense.id.maxc) tint)
       (sk (.Sset dense.id.maxc (ix dense.id.colour (tv dense.id.i)))) .Sskip))
 
-theorem colourLoop_eq :
-    .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) colourLoop =
-      forT dense.id.i (tv dense.id.n) colourBody := rfl
-
-theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block} {N : Nat}
+theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (hti : tmp ≠ dense.id.i)
+    (htm : tmp ≠ dense.id.maxc) (htn : tmp ≠ dense.id.n) (htc : tmp ≠ dense.id.colour) {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block} {N : Nat}
     (cs : List Nat) (hlen : cs.length = N) (hN : N < 2147483648)
     (hcs : ∀ j < N, cs[j]! < 2147483648)
     (he : PTree.get dense.id.nv_read e = none)
@@ -86,52 +83,52 @@ theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block}
       ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N N)) N → Unch m m' (· = bcol) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs N))) →
-      (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ idOf 710 → PTree.get x le' = PTree.get x le) →
+      (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ tmp → PTree.get x le' = PTree.get x le) →
       Q.normal t e le' m') :
-    Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) colourBody) Q e le m := by
+    Wp Statement.xi ge f (forT dense.id.i (tv dense.id.n) (colourBodyT tmp)) Q e le m := by
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     k ≤ N ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧
     Reads t ((cs.take k).map (fun c : Nat => (c : Int))) ∧
     ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N k)) N ∧ Unch m m' (· = bcol) ∧
     PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs k))) ∧
-    (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ idOf 710 → PTree.get x le' = PTree.get x le) ∧
+    (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ tmp → PTree.get x le' = PTree.get x le) ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
-  refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.n) colourBody N hN ?_ ?_ ?_ ?_
+  refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.n) (colourBodyT tmp) N hN ?_ ?_ ?_ ?_
   · rintro k t le' m' ⟨hk, hi, -, -, -, -, ho, -⟩
     refine ⟨hk, hi, ?_, rfl⟩
     show PTree.get _ _ = _
-    rw [ho _ (by decide) (by decide) (by decide)]; exact hn
+    rw [ho _ (by id_ne) (by id_ne) (by id_ne)]; exact hn
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, Reads.nil, harr, Unch.refl _ _, ?_,
       fun x h1 _ _ => temps_gso _ _ h1, fun _ h => h⟩
-    rw [temps_gso _ _ (by decide)]; exact hmaxc
+    rw [temps_gso _ _ (by id_ne)]; exact hmaxc
   · rintro k t le' m' hk ⟨-, hi, hr, ha, hu, hmx, ho, hgr⟩
     have hck := hcs k hk
     have hcol' : PTree.get dense.id.colour le' = some (.Vptr bcol Ptrofs.zero) := by
-      rw [ho _ (by decide) (by decide) (by decide)]; exact hcol
+      rw [ho _ (by id_ne) (by id_ne) (by id_ne)]; exact hcol
     wp_step; wp_step; wp_step; wp_step
-    refine wp_rd (idOf 710) (lr (cs[k]! : Int)) he ?_
+    refine wp_rdG io tmp (lr (cs[k]! : Int)) he ?_
     dsimp only
-    let le1 := PTree.set (idOf 710) (.Vlong (lr (cs[k]! : Int))) le'
+    let le1 := PTree.set tmp (.Vlong (lr (cs[k]! : Int))) le'
     have hi1 : PTree.get dense.id.i le1 = some (.Vint (ir k)) := by
-      rw [temps_gso _ _ (by decide)]; exact hi
-    have hrhs : Exec.evalExpr ge e le1 m' (.Ecast (.Etempvar (idOf 710) tlong) tint) =
+      rw [temps_gso _ _ (by id_ne)]; exact hi
+    have hrhs : Exec.evalExpr ge e le1 m' (.Ecast (.Etempvar tmp tlong) tint) =
         some (.Vint (ir (cs[k]! : Int))) := by
       simp only [Exec.evalExpr, le1, temps_gss, typeof, cop]
       rw [Refine.repr_unsigned_lr hck]
-    refine wp_storeV ha hN dense.id.colour (by rw [temps_gso _ _ (by decide)]; exact hcol')
+    refine wp_storeV ha hN dense.id.colour (by rw [temps_gso _ _ (by id_ne)]; exact hcol')
       (tv dense.id.i) k hk hi1 rfl _ (cs[k]! : Int) hrhs rfl ?_
     intro m1 ha1 hu1 hg1
     have ha1' : ArrayAt m1 .Mint32 bcol 0 (ints (prefixArr cs N (k + 1))) N :=
       ha1.congr fun j hj => ints_prefixArr_succ hj
     have hel : Exec.evalExpr ge e le1 m1 (ix dense.id.colour (tv dense.id.i)) =
         some (.Vint (ir (cs[k]! : Int))) := by
-      rw [eval_at ha1' hN dense.id.colour (by rw [temps_gso _ _ (by decide)]; exact hcol')
+      rw [eval_at ha1' hN dense.id.colour (by rw [temps_gso _ _ (by id_ne)]; exact hcol')
         (tv dense.id.i) k hk hi1 rfl]
       simp [ints, prefixArr_get hk]
     have hmx1 : PTree.get dense.id.maxc le1 = some (.Vint (ir (maxPrefix cs k))) := by
-      rw [temps_gso _ _ (by decide)]; exact hmx
+      rw [temps_gso _ _ (by id_ne)]; exact hmx
     have hmk : maxPrefix cs k < 2147483648 :=
-      maxPrefix_lt (by decide) fun j hj => hcs j (by omega)
+      maxPrefix_lt (by id_ne) fun j hj => hcs j (by omega)
     simp only [seqPost, Post.after, E0_append]
     wp_step; wp_step
     apply wp_if_eval
@@ -153,19 +150,19 @@ theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block}
       wp_step; wp_step
       apply wp_set_eval
       rw [hel]
-      refine ⟨by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi, by omega,
+      refine ⟨by rw [temps_gso _ _ (by id_ne), temps_gso _ _ (by id_ne)]; exact hi, by omega,
         temps_gss _ _ _, ?_, ha1', hu.trans hu1, ?_, ?_, ?_⟩
       · exact hrk
-      · rw [temps_gso _ _ (by decide), temps_gss, hms, Nat.max_eq_right (by omega)]
+      · rw [temps_gso _ _ (by id_ne), temps_gss, hms, Nat.max_eq_right (by omega)]
       · intro x h1 h2 h3
         rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, ho x h1 h2 h3]
       · exact fun z hz => hg1 _ (hgr _ hz)
     · rw [ite_eq_right (by simpa using hgt)]
       apply wp_skip
-      refine ⟨by rw [temps_gso _ _ (by decide)]; exact hi, by omega,
+      refine ⟨by rw [temps_gso _ _ (by id_ne)]; exact hi, by omega,
         temps_gss _ _ _, ?_, ha1', hu.trans hu1, ?_, ?_, ?_⟩
       · exact hrk
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hms, Nat.max_eq_left (by omega)]
+      · rw [temps_gso _ _ (by id_ne), temps_gso _ _ (by id_ne), hms, Nat.max_eq_left (by omega)]
         exact hmx
       · intro x h1 h2 h3
         rw [temps_gso _ _ h1, temps_gso _ _ h3, ho x h1 h2 h3]
@@ -173,5 +170,31 @@ theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block}
   · rintro t le' m' ⟨-, -, hr, ha, hu, hmx, ho, hgr⟩
     refine hQ t le' m' ?_ ha hu hgr hmx ho
     rwa [List.take_of_length_le (show cs.length ≤ N by omega)] at hr
+
+
+/-- The body of the colour loop. -/
+abbrev colourBody : statement := colourBodyT (idOf 710)
+
+theorem colourLoop_eq :
+    .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) colourLoop =
+      forT dense.id.i (tv dense.id.n) colourBody := rfl
+
+theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block} {N : Nat}
+    (cs : List Nat) (hlen : cs.length = N) (hN : N < 2147483648)
+    (hcs : ∀ j < N, cs[j]! < 2147483648)
+    (he : PTree.get dense.id.nv_read e = none)
+    (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
+    (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
+    (hmaxc : PTree.get dense.id.maxc le = some (.Vint (ir 0)))
+    (harr : ArrayAt m .Mint32 bcol 0 (ints (prefixArr cs N 0)) N)
+    (hQ : ∀ t le' m', Reads t (cs.map (fun c : Nat => (c : Int))) →
+      ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N N)) N → Unch m m' (· = bcol) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs N))) →
+      (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ idOf 710 → PTree.get x le' = PTree.get x le) →
+      Q.normal t e le' m') :
+    Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) colourBody) Q e le m :=
+  wp_coloursG ioDense (idOf 710) (by decide) (by decide) (by decide) (by decide) cs hlen hN hcs he
+    hcol hn hmaxc harr hQ
 
 end NautyVerified.Proofs.Harness

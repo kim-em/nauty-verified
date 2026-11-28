@@ -71,7 +71,7 @@ structure Listed (m : mem) (bl bp : block) (N : Nat) (L : List Nat) : Prop where
   lab : ArrayAt m .Mint32 bl 0 (ints (prefixArr L N L.length)) N
   ptn : ArrayAt m .Mint32 bp 0 (ints (prefixArr (List.replicate N 1) N L.length)) N
 
-theorem wp_cellInner {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
+theorem wp_cellInner {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
     {N : Nat} (key : Nat → Nat) (cs : List Nat) (hcs : ∀ v < N, cs[v]! = key v)
     (hkey : ∀ v < N, key v < 2147483648) (hN : N < 2147483648) (c j : Nat) (hj : j < N)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
@@ -86,7 +86,7 @@ theorem wp_cellInner {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp 
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       PTree.get dense.id.pos le' = some (.Vint (ir (listed key N c (j + 1)).length)) →
       (∀ x, x ≠ dense.id.pos → PTree.get x le' = PTree.get x le) → Q.normal E0 e le' m') :
-    Wp Statement.xi ge dense.fn.main cellInner Q e le m := by
+    Wp Statement.xi ge f cellInner Q e le m := by
   have hlen := length_listed_le key (c := c) (show j + 1 ≤ N by omega)
   have hkj := hkey j hj
   have hcj : Exec.evalExpr ge e le m (ix dense.id.colour (tv dense.id.j)) = some (.Vint (ir (key j))) := by
@@ -132,7 +132,7 @@ theorem wp_cellInner {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp 
     refine hQ le m (by rw [hls]; exact hL) (Unch.refl _ _) (fun _ h => h) (by rw [hls]; exact hpos)
       fun _ _ => rfl
 
-theorem wp_cells {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
+theorem wp_cells {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
     {N K : Nat} (key : Nat → Nat) (cs : List Nat) (hcs : ∀ v < N, cs[v]! = key v)
     (hkey : ∀ v < N, key v < 2147483648) (hN : N < 2147483648) (hK : K < 2147483648) (hK0 : 0 < K)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
@@ -148,7 +148,7 @@ theorem wp_cells {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : bl
       PTree.get dense.id.pos le' = some (.Vint (ir (listed key N K 0).length)) →
       (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → PTree.get x le' = PTree.get x le) →
       Q.normal E0 e le' m') :
-    Wp Statement.xi ge dense.fn.main
+    Wp Statement.xi ge f
       (forLe dense.id.c (tv dense.id.maxc) (forT dense.id.j (tv dense.id.n) cellInner)) Q e le m := by
   let Oth := fun (le' : temp_env) => ∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos →
     PTree.get x le' = PTree.get x le
@@ -204,15 +204,18 @@ theorem wp_cells {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : bl
   · rintro t le' m' ⟨rfl, -, -, hL', hpos', hu, ho⟩
     exact hQ le' m' hL' hu.1 hu.2 hpos' ho
 
-/-- The body of `endLoop`. -/
-abbrev endBody : statement :=
+/-- The body of `endLoop`, through the temporary `tmp`. -/
+abbrev endBodyT (tmp : ident) : statement :=
   .Ssequence
     (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.i) (.Ebinop .Osub (tv dense.id.n) (ci 1 tint) tint) tint)
-      (.Sset (idOf 715) (ci 1 tint))
-      (sk (.Sset (idOf 715) (.Ecast (.Ebinop .One (ix dense.id.colour (ix dense.id.lab (tv dense.id.i)))
+      (.Sset tmp (ci 1 tint))
+      (sk (.Sset tmp (.Ecast (.Ebinop .One (ix dense.id.colour (ix dense.id.lab (tv dense.id.i)))
         (ix dense.id.colour (ix dense.id.lab (.Ebinop .Oadd (tv dense.id.i) (ci 1 tint) tint))) tint)
         tbool)))))
-    (.Sifthenelse (tv (idOf 715)) (sk (.Sassign (ix dense.id.ptn (tv dense.id.i)) (ci 0 tint))) .Sskip)
+    (.Sifthenelse (tv tmp) (sk (.Sassign (ix dense.id.ptn (tv dense.id.i)) (ci 0 tint))) .Sskip)
+
+/-- The body of `endLoop`. -/
+abbrev endBody : statement := endBodyT (idOf 715)
 
 theorem endLoop_eq :
     .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) endLoop = forT dense.id.i (tv dense.id.n) endBody :=
@@ -258,7 +261,9 @@ theorem endPtn_keep {key : Nat → Nat} {L : List Nat} {N i : Nat}
     · simp [hxi', show x < i + 1 by omega]
     · simp [hxi', show ¬ x < i + 1 by omega]
 
-theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
+theorem wp_endsG {ge : genv} {f : function} (tmp : ident) (hti : tmp ≠ dense.id.i)
+    (htn : tmp ≠ dense.id.n) (htc : tmp ≠ dense.id.colour) (htl : tmp ≠ dense.id.lab)
+    (htp : tmp ≠ dense.id.ptn) {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
     {N : Nat} (key : Nat → Nat) (cs : List Nat) (hcs : ∀ v < N, cs[v]! = key v)
     (hkey : ∀ v < N, key v < 2147483648) (hN0 : 0 < N) (hN : N < 2147483648)
     (L : List Nat) (hLs : ∀ x ∈ L, x < N) (hLlen : L.length = N)
@@ -271,37 +276,37 @@ theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : blo
     (hparr : ArrayAt m .Mint32 bp 0 (ints (endPtn key L N 0)) N)
     (hb1 : bp ≠ bcol) (hb2 : bp ≠ bl)
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bp 0 (ints (endPtn key L N N)) N → Unch m m' (· = bp) →
-      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → (∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le' = PTree.get x le) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → (∀ x, x ≠ dense.id.i → x ≠ tmp → PTree.get x le' = PTree.get x le) →
       Q.normal E0 e le' m') :
-    Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) endBody) Q e le m := by
+    Wp Statement.xi ge f (forT dense.id.i (tv dense.id.n) (endBodyT tmp)) Q e le m := by
   let Inv := fun (i : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     t = E0 ∧ i ≤ N ∧ PTree.get dense.id.i le' = some (.Vint (ir i)) ∧
     ArrayAt m' .Mint32 bp 0 (ints (endPtn key L N i)) N ∧
-    (Unch m m' (· = bp) ∧ ∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ ∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le' = PTree.get x le
+    (Unch m m' (· = bp) ∧ ∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ ∀ x, x ≠ dense.id.i → x ≠ tmp → PTree.get x le' = PTree.get x le
   have hLx : ∀ x < N, L[x]! < N := fun x hx => hLs _ (by
     rw [getElem!_pos L x (by omega)]; exact List.getElem_mem _)
-  refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.n) endBody N hN ?_ ?_ ?_ ?_
+  refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.n) (endBodyT tmp) N hN ?_ ?_ ?_ ?_
   · rintro i t le' m' ⟨-, hi, hiv, -, -, ho⟩
     refine ⟨hi, hiv, ?_, rfl⟩
     show PTree.get _ _ = _
-    rw [ho _ (by decide) (by decide)]; exact hn
+    rw [ho _ (by id_ne) (by id_ne)]; exact hn
   · exact ⟨rfl, Nat.zero_le _, temps_gss _ _ _, hparr, ⟨Unch.refl _ _, fun _ h => h⟩, fun x h1 _ => temps_gso _ _ h1⟩
   · rintro i t le' m' hi ⟨rfl, -, hiv, hp, hu, ho⟩
-    have g : ∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le' = PTree.get x le := ho
-    have hcol' := (g _ (by decide) (by decide)).trans hcol
-    have hlab' := (g _ (by decide) (by decide)).trans hlab
-    have hptn' := (g _ (by decide) (by decide)).trans hptn
-    have hn' := (g _ (by decide) (by decide)).trans hn
+    have g : ∀ x, x ≠ dense.id.i → x ≠ tmp → PTree.get x le' = PTree.get x le := ho
+    have hcol' := (g _ (by id_ne) (by id_ne)).trans hcol
+    have hlab' := (g _ (by id_ne) (by id_ne)).trans hlab
+    have hptn' := (g _ (by id_ne) (by id_ne)).trans hptn
+    have hn' := (g _ (by id_ne) (by id_ne)).trans hn
     have hcarr' := hcarr.unch hu.1 (Ne.symm hb1)
     have hlarr' := hlarr.unch hu.1 (Ne.symm hb2)
     -- the end of the loop body, once `t715` is known
     have fin : ∀ le2 (b : Bool), (b = true ↔ (i + 1 = N ∨ key L[i]! ≠ key L[i + 1]!)) →
-        PTree.get (idOf 715) le2 = some (.Vint (if b then Lib.Integers.Int.one else Lib.Integers.Int.zero)) →
+        PTree.get (tmp) le2 = some (.Vint (if b then Lib.Integers.Int.one else Lib.Integers.Int.zero)) →
         PTree.get dense.id.i le2 = some (.Vint (ir i)) →
         PTree.get dense.id.ptn le2 = some (.Vptr bp Ptrofs.zero) →
-        (∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le2 = PTree.get x le) →
-        Wp Statement.xi ge dense.fn.main
-          (.Sifthenelse (tv (idOf 715)) (sk (.Sassign (ix dense.id.ptn (tv dense.id.i)) (ci 0 tint))) .Sskip)
+        (∀ x, x ≠ dense.id.i → x ≠ tmp → PTree.get x le2 = PTree.get x le) →
+        Wp Statement.xi ge f
+          (.Sifthenelse (tv (tmp)) (sk (.Sassign (ix dense.id.ptn (tv dense.id.i)) (ci 0 tint))) .Sskip)
           { normal := fun t' _ le' m' => PTree.get dense.id.i le' = some (.Vint (ir i)) ∧
               Inv (i + 1) (E0 ++ t') (PTree.set dense.id.i (.Vint (ir (i + 1))) le') m',
             brk := fun _ _ _ _ => False, cont := fun _ _ _ _ => False, ret := fun _ _ _ => False }
@@ -311,13 +316,13 @@ theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : blo
       simp only [Exec.evalExpr, h715, typeof]
       cases b
       · simp only [Bool.false_eq_true, ite_false, cop]
-        rw [ite_eq_right (by decide)]
+        rw [ite_eq_right (by id_ne)]
         apply wp_skip
         refine ⟨hi2, rfl, by omega, temps_gss _ _ _, hp.congr fun x hx => endPtn_keep
           (fun h => absurd (hb.2 h) (by simp)) hx, hu, fun x h1 h2 => ?_⟩
         rw [temps_gso _ _ h1, ho2 x h1 h2]
       · simp only [ite_true, cop]
-        rw [ite_eq_left (by decide)]
+        rw [ite_eq_left (by id_ne)]
         wp_step; wp_step
         refine wp_storeV hp hN dense.id.ptn hp2 (tv dense.id.i) i hi hi2 rfl (ci 0 tint) 0 rfl rfl ?_
         intro m2 hp3 hu2 hg2
@@ -334,8 +339,8 @@ theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : blo
     · rw [ite_eq_left (by simp; omega)]
       apply wp_set_eval
       simp only [Exec.evalExpr, seqPost, Post.after, E0_append]
-      exact fin _ true (by simp [hlast]) (temps_gss _ _ _) (by rw [temps_gso _ _ (by decide)]; exact hiv)
-        (by rw [temps_gso _ _ (by decide)]; exact hptn') fun x h1 h2 => by
+      exact fin _ true (by simp [hlast]) (temps_gss _ _ _) (by rw [temps_gso _ _ (by id_ne)]; exact hiv)
+        (by rw [temps_gso _ _ (by id_ne)]; exact hptn') fun x h1 h2 => by
           rw [temps_gso _ _ h2, ho x h1 h2]
     · rw [ite_eq_right (by simp; omega)]
       have hi1 : i + 1 < N := by omega
@@ -373,22 +378,42 @@ theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : blo
       · simp only [show decide ((key L[i]! : Int) = (key L[i + 1]! : Int)) = true from
           decide_eq_true (by rw [hk]), Bool.not_true, Val.of_bool, Bool.false_eq_true, ite_false,
           Vfalse, cop]
-        refine fin (PTree.set (idOf 715) _ le') false
-          ⟨fun h => absurd h (by decide), fun h => by
+        refine fin (PTree.set (tmp) _ le') false
+          ⟨fun h => absurd h (by id_ne), fun h => by
             rcases h with h | h
             · exact absurd h hlast
             · exact absurd hk h⟩
-          (by rw [temps_gss]; rfl) (by rw [temps_gso _ _ (by decide)]; exact hiv)
-          (by rw [temps_gso _ _ (by decide)]; exact hptn') fun x h1 h2 => by
+          (by rw [temps_gss]; rfl) (by rw [temps_gso _ _ (by id_ne)]; exact hiv)
+          (by rw [temps_gso _ _ (by id_ne)]; exact hptn') fun x h1 h2 => by
             rw [temps_gso _ _ h2, ho x h1 h2]
       · simp only [show decide ((key L[i]! : Int) = (key L[i + 1]! : Int)) = false from
           decide_eq_false (by omega), Bool.not_false, Val.of_bool, ite_true, Vtrue, cop]
-        refine fin (PTree.set (idOf 715) _ le') true
+        refine fin (PTree.set (tmp) _ le') true
           ⟨fun _ => .inr hk, fun _ => rfl⟩
-          (by rw [temps_gss]; rfl) (by rw [temps_gso _ _ (by decide)]; exact hiv)
-          (by rw [temps_gso _ _ (by decide)]; exact hptn') fun x h1 h2 => by
+          (by rw [temps_gss]; rfl) (by rw [temps_gso _ _ (by id_ne)]; exact hiv)
+          (by rw [temps_gso _ _ (by id_ne)]; exact hptn') fun x h1 h2 => by
             rw [temps_gso _ _ h2, ho x h1 h2]
   · rintro t le' m' ⟨rfl, -, -, hp, hu, ho⟩
     exact hQ le' m' hp hu.1 hu.2 ho
+
+
+theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : block}
+    {N : Nat} (key : Nat → Nat) (cs : List Nat) (hcs : ∀ v < N, cs[v]! = key v)
+    (hkey : ∀ v < N, key v < 2147483648) (hN0 : 0 < N) (hN : N < 2147483648)
+    (L : List Nat) (hLs : ∀ x ∈ L, x < N) (hLlen : L.length = N)
+    (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
+    (hlab : PTree.get dense.id.lab le = some (.Vptr bl Ptrofs.zero))
+    (hptn : PTree.get dense.id.ptn le = some (.Vptr bp Ptrofs.zero))
+    (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
+    (hcarr : ArrayAt m .Mint32 bcol 0 (ints (prefixArr cs N N)) N)
+    (hlarr : ArrayAt m .Mint32 bl 0 (ints (prefixArr L N N)) N)
+    (hparr : ArrayAt m .Mint32 bp 0 (ints (endPtn key L N 0)) N)
+    (hb1 : bp ≠ bcol) (hb2 : bp ≠ bl)
+    (hQ : ∀ le' m', ArrayAt m' .Mint32 bp 0 (ints (endPtn key L N N)) N → Unch m m' (· = bp) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → (∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le' = PTree.get x le) →
+      Q.normal E0 e le' m') :
+    Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) endBody) Q e le m :=
+  wp_endsG (idOf 715) (by decide) (by decide) (by decide) (by decide) (by decide) key cs hcs hkey hN0 hN L
+    hLs hLlen hcol hlab hptn hn hcarr hlarr hparr hb1 hb2 hQ
 
 end NautyVerified.Proofs.Harness

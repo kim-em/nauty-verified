@@ -55,7 +55,15 @@ theorem ints_prefixArr_zero (L : List Nat) (N : Nat) :
   intro j hj
   simp [ints, prefixArr_get hj]
 
-theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_env} {m : mem}
+/-- The partition loops, through the temporary `tmp`, then `s`. -/
+abbrev partT (tmp : ident) (s : statement) : statement :=
+  .Ssequence (sk (.Sset dense.id.pos (ci 0 tint)))
+    (.Ssequence (.Ssequence (sk (.Sset dense.id.c (ci 0 tint))) cellLoop)
+      (.Ssequence (forT dense.id.i (tv dense.id.n) (endBodyT tmp)) s))
+
+theorem wp_partG {n k : Nat} (G : Colored n k) {ge : genv} {f : function} (tmp : ident)
+    (hti : tmp ≠ dense.id.i) (htn : tmp ≠ dense.id.n) (htc : tmp ≠ dense.id.colour)
+    (htl : tmp ≠ dense.id.lab) (htp : tmp ≠ dense.id.ptn) (s : statement) {Q : Post} {e : env} {le : temp_env} {m : mem}
     {bcol bl bp : block} (hn0 : 0 < n) (hN : n < 2147483648) (hk : k < 2147483648)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
     (hlab : PTree.get dense.id.lab le = some (.Vptr bl Ptrofs.zero))
@@ -69,10 +77,10 @@ theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_e
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bl 0 (ints (initialPartition G).1) n →
       ArrayAt m' .Mint32 bp 0 (ints (harnessPtn n (initialPartition G).2)) n →
       Unch m m' (fun z => z = bl ∨ z = bp) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ dense.id.i → x ≠ idOf 715 →
+      (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ dense.id.i → x ≠ tmp →
         PTree.get x le' = PTree.get x le) →
-      Wp Statement.xi ge dense.fn.main tOpts Q e le' m') :
-    Wp Statement.xi ge dense.fn.main tPart Q e le m := by
+      Wp Statement.xi ge f s Q e le' m') :
+    Wp Statement.xi ge f (partT tmp s) Q e le m := by
   have hcl := colours_length G
   have hkey : ∀ v < n, keyOf G v < k := fun v hv => keyOf_bound G hv
   have hk0 : 0 < k := Nat.lt_of_le_of_lt (Nat.zero_le _) (hkey 0 hn0)
@@ -86,9 +94,9 @@ theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_e
   apply wp_seq
   refine wp_cells (keyOf G) (colours G) (fun _ _ => rfl) (fun v hv => by have := hkey v hv; omega)
     hN (K := maxPrefix (colours G) n + 1) (by omega) (by omega)
-    (by rw [temps_gso _ _ (by decide)]; exact hcol) (by rw [temps_gso _ _ (by decide)]; exact hlab)
-    (by rw [temps_gso _ _ (by decide)]; exact hptn) (by rw [temps_gso _ _ (by decide)]; exact hn)
-    (by rw [temps_gso _ _ (by decide)]; simpa using hmaxc) (temps_gss _ _ _) hcarr
+    (by rw [temps_gso _ _ (by id_ne)]; exact hcol) (by rw [temps_gso _ _ (by id_ne)]; exact hlab)
+    (by rw [temps_gso _ _ (by id_ne)]; exact hptn) (by rw [temps_gso _ _ (by id_ne)]; exact hn)
+    (by rw [temps_gso _ _ (by id_ne)]; simpa using hmaxc) (temps_gss _ _ _) hcarr
     ⟨hlz.congr (ints_prefixArr_zero _ n), hpz.congr (ints_prefixArr_zero _ n)⟩ hb1 hb2 hb3
     fun le1 m1 hL hu1 hg1 _ ho1 => ?_
   simp only [seqPost, Post.after, E0_append]
@@ -100,12 +108,12 @@ theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_e
   have hle1 : ∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → PTree.get x le1 = PTree.get x le :=
     fun x h1 h2 h3 => by rw [ho1 x h1 h2 h3, temps_gso _ _ h3]
   apply wp_seq
-  refine wp_ends (keyOf G) (colours G) (fun _ _ => rfl) (fun v hv => by have := hkey v hv; omega)
+  refine wp_endsG tmp hti htn htc htl htp (keyOf G) (colours G) (fun _ _ => rfl) (fun v hv => by have := hkey v hv; omega)
     hn0 hN _ (listed_lt (keyOf G) (Nat.zero_le _)) hlen
-    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hcol)
-    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hlab)
-    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hptn)
-    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hn)
+    (by rw [hle1 _ (by id_ne) (by id_ne) (by id_ne)]; exact hcol)
+    (by rw [hle1 _ (by id_ne) (by id_ne) (by id_ne)]; exact hlab)
+    (by rw [hle1 _ (by id_ne) (by id_ne) (by id_ne)]; exact hptn)
+    (by rw [hle1 _ (by id_ne) (by id_ne) (by id_ne)]; exact hn)
     (hcarr.unch hu1 (by rintro (h | h) <;> exact absurd h.symm (by assumption)))
     (by have := hL.lab; rwa [hlen] at this)
     (by
@@ -131,5 +139,26 @@ theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_e
   · exact (hu1.trans (hu2.mono fun z hz => .inr hz))
   · intro x h1 h2 h3 h4 h5
     rw [ho2 x h4 h5, hle1 x h1 h2 h3]
+
+theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_env} {m : mem}
+    {bcol bl bp : block} (hn0 : 0 < n) (hN : n < 2147483648) (hk : k < 2147483648)
+    (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
+    (hlab : PTree.get dense.id.lab le = some (.Vptr bl Ptrofs.zero))
+    (hptn : PTree.get dense.id.ptn le = some (.Vptr bp Ptrofs.zero))
+    (hn : PTree.get dense.id.n le = some (.Vint (ir n)))
+    (hmaxc : PTree.get dense.id.maxc le = some (.Vint (ir (maxPrefix (colours G) n))))
+    (hcarr : ArrayAt m .Mint32 bcol 0 (ints (prefixArr (colours G) n n)) n)
+    (hlz : ArrayAt m .Mint32 bl 0 (fun _ => .Vint (ir 0)) n)
+    (hpz : ArrayAt m .Mint32 bp 0 (fun _ => .Vint (ir 0)) n)
+    (hb1 : bl ≠ bcol) (hb2 : bp ≠ bcol) (hb3 : bl ≠ bp)
+    (hQ : ∀ le' m', ArrayAt m' .Mint32 bl 0 (ints (initialPartition G).1) n →
+      ArrayAt m' .Mint32 bp 0 (ints (harnessPtn n (initialPartition G).2)) n →
+      Unch m m' (fun z => z = bl ∨ z = bp) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ dense.id.i → x ≠ idOf 715 →
+        PTree.get x le' = PTree.get x le) →
+      Wp Statement.xi ge dense.fn.main tOpts Q e le' m') :
+    Wp Statement.xi ge dense.fn.main tPart Q e le m :=
+  wp_partG G (idOf 715) (by decide) (by decide) (by decide) (by decide) (by decide) tOpts hn0 hN hk hcol
+    hlab hptn hn hmaxc hcarr hlz hpz hb1 hb2 hb3 hQ
 
 end NautyVerified.Proofs.Harness

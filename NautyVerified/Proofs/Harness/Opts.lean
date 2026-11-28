@@ -20,23 +20,23 @@ open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
 
 /-- An assignment to a field of `options`. -/
-theorem wp_storeOpt {Q : Post} {e : env} {le : temp_env} {m : mem} {a1 a2 : expr} {v2 v : val}
+theorem wp_storeOpt {ge : genv} {f : function} {bo : block} {Q : Post} {e : env} {le : temp_env} {m : mem} {a1 a2 : expr} {v2 v : val}
     {chunk : memory_chunk} {o : Int}
     (hl : Exec.evalLvalue ge e le m a1 =
-      some (Block.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt o)), .Full))
+      some (bo, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt o)), .Full))
     (ho : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt o))) = zOfInt o)
     (hv : Exec.evalExpr ge e le m a2 = some v2)
     (hc : Cfrontend.Cop.sem_cast v2 (typeof a2) (typeof a1) m = some v)
     (hmode : access_mode (typeof a1) = .By_value chunk)
-    (hacc : Mem.valid_access m chunk Block.options (zOfInt o) .Writable)
-    (hQ : ∀ m', Mem.store chunk m Block.options (zOfInt o) v = some m' → Q.normal E0 e le m') :
-    Wp Statement.xi ge dense.fn.main (.Sassign a1 a2) Q e le m := by
+    (hacc : Mem.valid_access m chunk bo (zOfInt o) .Writable)
+    (hQ : ∀ m', Mem.store chunk m bo (zOfInt o) v = some m' → Q.normal E0 e le m') :
+    Wp Statement.xi ge f (.Sassign a1 a2) Q e le m := by
   apply wp_assign_eval
   rw [hl, hv]
   simp only
   rw [hc]
   simp only
-  obtain ⟨m', hm'⟩ := Mem.valid_access_store m chunk Block.options (zOfInt o) v hacc
+  obtain ⟨m', hm'⟩ := Mem.valid_access_store m chunk bo (zOfInt o) v hacc
   simp only [Exec.assignLoc, hmode, Mem.storev, ho, hm']
   exact hQ m' hm'
 

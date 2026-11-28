@@ -18,7 +18,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 
-variable {xi : ExternalCalls}
+variable {xi : ExternalCalls} {ge : genv}
 
 /-- `for (i = 0; i < bound; ++i) body`, as SimplExpr writes it. -/
 abbrev forT (i : ident) (bound : expr) (body : statement) : statement :=

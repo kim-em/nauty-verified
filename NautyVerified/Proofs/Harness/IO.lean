@@ -114,7 +114,7 @@ def writeSpec (x : Lib.Integers.int64) : FunSpec where
   pre args _ := args = [.Vlong x]
   post _ m t _ m' := Writes t [intOfZ (Lib.Integers.Int64.signed x)] ∧ m' = m
 
-theorem read_satisfies (x : Lib.Integers.int64) :
+theorem read_satisfies {ge : genv} (x : Lib.Integers.int64) :
     Satisfies Statement.xi ge
       (.External (.EF_external Statement.nameRead Statement.sigRead) [] tlong cc_default)
       (readSpec x) :=

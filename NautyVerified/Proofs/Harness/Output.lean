@@ -29,7 +29,7 @@ theorem orbOut_eq :
     .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) orbOut =
       forT dense.id.i (tv dense.id.n) (sk (wr (ix dense.id.orbits (tv dense.id.i)))) := rfl
 
-theorem wp_intsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N : Nat}
+theorem wp_intsOutG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N : Nat}
     (p : ident) (hpi : p ≠ dense.id.i) (o : Array Nat) (hN : N < 2147483648)
     (hos : ∀ j < N, o[j]! < 2147483648)
     (hp : PTree.get p le = some (.Vptr b Ptrofs.zero))
@@ -37,7 +37,7 @@ theorem wp_intsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N
     (harr : ArrayAt m .Mint32 b 0 (ints o) N) (hw : PTree.get dense.id.nv_write e = none)
     (hQ : ∀ t le', Writes t ((List.range N).map fun j => ((o[j]! : Nat) : Int)) →
       (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) → Q.normal t e le' m) :
-    Wp Statement.xi ge dense.fn.main
+    Wp Statement.xi ge f
       (forT dense.id.i (tv dense.id.n) (sk (wr (ix p (tv dense.id.i))))) Q e le m := by
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     k ≤ N ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ m' = m ∧
@@ -52,7 +52,7 @@ theorem wp_intsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N
   · rintro k t le' m' hk ⟨-, hi, rfl, hwr, ho⟩
     have hok := hos k hk
     wp_step; wp_step
-    refine wp_wr (x := lr (o[k]! : Int)) hw ?_ ?_
+    refine wp_wrG io (x := lr (o[k]! : Int)) hw ?_ ?_
     · simp only [Exec.evalExprlist, typeof]
       rw [eval_at harr hN p (by rw [ho _ hpi]; exact hp) (tv dense.id.i) k hk hi rfl]
       simp only [ints, cop, cast_int_long_ir (a := (o[k]! : Int)) ⟨by omega, by omega⟩]
@@ -64,6 +64,18 @@ theorem wp_intsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N
       exact h
   · rintro t le' m' ⟨-, -, rfl, hwr, ho⟩
     exact hQ t le' hwr ho
+
+theorem wp_intsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {N : Nat}
+    (p : ident) (hpi : p ≠ dense.id.i) (o : Array Nat) (hN : N < 2147483648)
+    (hos : ∀ j < N, o[j]! < 2147483648)
+    (hp : PTree.get p le = some (.Vptr b Ptrofs.zero))
+    (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
+    (harr : ArrayAt m .Mint32 b 0 (ints o) N) (hw : PTree.get dense.id.nv_write e = none)
+    (hQ : ∀ t le', Writes t ((List.range N).map fun j => ((o[j]! : Nat) : Int)) →
+      (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) → Q.normal t e le' m) :
+    Wp Statement.xi ge dense.fn.main
+      (forT dense.id.i (tv dense.id.n) (sk (wr (ix p (tv dense.id.i))))) Q e le m :=
+  wp_intsOutG ioDense p hpi o hN hos hp hn harr hw hQ
 
 /-- The body of `cgOut`. -/
 abbrev cgBody : statement :=
@@ -167,7 +179,7 @@ theorem lval_canupdates (b : block) :
 kernel_rfl ofs_canupdates : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 56))) = zOfInt 56
 
 /-- Reading a member of the local `stats`. -/
-theorem eval_stats {e : env} {le : temp_env} {m : mem} {bst : block} {f : Common.AST.ident} {ty : type}
+theorem eval_stats {ge : genv} {e : env} {le : temp_env} {m : mem} {bst : block} {f : Common.AST.ident} {ty : type}
     {chunk : Common.AST.memory_chunk} {o : Int} {v : val}
     (he : PTree.get dense.id.stats e = some (bst, Tstruct dense.id.«_1024» noattr))
     (hl : Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) f (.Vptr bst Ptrofs.zero) =
@@ -201,6 +213,20 @@ theorem write_lr (v : Nat) :
   rw [intOfZ_Int64_signed, bv64_repr, intOfZ_zOfInt, Statement.asLong, BitVec.ofInt_natCast]
 
 open NautyVerified.Proofs.Search (Writes) in
+/-- `nv_write(a); s`, in any program. -/
+theorem wp_wrSeqG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}
+    {m : mem} {a : expr} {s : statement} {x : Lib.Integers.int64}
+    (he : PTree.get dense.id.nv_write e = none)
+    (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
+    (h : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] →
+      Wp Statement.xi ge f s (Q.after t) e le m) :
+    Wp Statement.xi ge f (.Ssequence (sk (wr a)) s) Q e le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  refine wp_wrG io he ha fun t ht => ?_
+  simp only [seqPost, Post.after]
+  exact h t ht
+
+open NautyVerified.Proofs.Search (Writes) in
 /-- `nv_write(a); s`. -/
 theorem wp_wrSeq {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr} {s : statement}
     {x : Lib.Integers.int64}
@@ -208,11 +234,101 @@ theorem wp_wrSeq {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr} {s : 
     (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
     (h : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] →
       Wp Statement.xi ge dense.fn.main s (Q.after t) e le m) :
-    Wp Statement.xi ge dense.fn.main (.Ssequence (sk (wr a)) s) Q e le m := by
+    Wp Statement.xi ge dense.fn.main (.Ssequence (sk (wr a)) s) Q e le m :=
+  wp_wrSeqG ioDense he ha h
+
+/-- Where `statsblk`'s members lie, in a program's composite environment. -/
+structure StatsLay (ge : genv) : Prop where
+  numorbits : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numorbits
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 12)), .Full)
+  numgenerators : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numgenerators
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 16)), .Full)
+  errstatus : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.errstatus
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 20)), .Full)
+  numnodes : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numnodes
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 24)), .Full)
+  numbadleaves : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numbadleaves
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 32)), .Full)
+  maxlevel : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.maxlevel
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 40)), .Full)
+  tctotal : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.tctotal
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48)), .Full)
+  canupdates : ∀ b, Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.canupdates
+    (.Vptr b Ptrofs.zero) = some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 56)), .Full)
+
+theorem statsLay_dense : StatsLay ge :=
+  ⟨lval_numorbits, lval_numgenerators, lval_errstatus, lval_numnodes, lval_numbadleaves,
+    lval_maxlevel, lval_tctotal, lval_canupdates⟩
+
+set_option maxRecDepth 100000 in
+open NautyVerified.Proofs.Search (FieldAt Writes) in
+/-- The statistics block and `return 0`, in any program and local environment holding `stats`. -/
+theorem wp_statsG {ge : genv} (io : IOEnv ge) (L : StatsLay ge) {f : function}
+    (hret : f.fn_return = tint) {Q : Post} {e : env} {le : temp_env} {m : mem} {bst : block}
+    {no ng nn nb ml tc cu : Nat}
+    (he : PTree.get dense.id.stats e = some (bst, Tstruct dense.id.«_1024» noattr))
+    (hw : PTree.get dense.id.nv_write e = none)
+    (hno : FieldAt m .Mint32 bst 12 (.Vint (ir no))) (hng : FieldAt m .Mint32 bst 16 (.Vint (ir ng)))
+    (her : FieldAt m .Mint32 bst 20 (.Vint (ir 0)))
+    (hnn : FieldAt m .Mint64 bst 24 (.Vlong (lr nn))) (hnb : FieldAt m .Mint64 bst 32 (.Vlong (lr nb)))
+    (hml : FieldAt m .Mint32 bst 40 (.Vint (ir ml)))
+    (htc : FieldAt m .Mint64 bst 48 (.Vlong (lr tc))) (hcu : FieldAt m .Mint64 bst 56 (.Vlong (lr cu)))
+    (hfl : ∃ m', Mem.free_list m (blocks_of_env ge e) = some m')
+    (hQ : ∀ t m', Writes t [5, Statement.asInt no, Statement.asInt ng, Statement.asLong nn,
+      Statement.asLong nb, Statement.asInt ml, Statement.asLong tc, Statement.asLong cu, 0] →
+      Q.ret t (.Vint (ir 0)) m') :
+    Wp Statement.xi ge f tStats Q e le m := by
+  have hc : ∀ v : Nat, Exec.evalExprlist ge e le m [ci v tint] [tlong] =
+      some [.Vlong (Cfrontend.Cop.cast_int_long .Signed (ir v))] := fun v => rfl
+  refine wp_wrSeqG io hw (hc 5) fun t1 h1 => ?_
+  refine wp_wrSeqG io (x := Cfrontend.Cop.cast_int_long .Signed (ir no)) hw ?_ fun t2 h2 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [eval_stats he (L.numorbits bst) ofs_numorbits rfl hno.load]
+    rfl
+  refine wp_wrSeqG io (x := Cfrontend.Cop.cast_int_long .Signed (ir ng)) hw ?_ fun t3 h3 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [eval_stats he (L.numgenerators bst) ofs_numgenerators rfl hng.load]
+    rfl
+  refine wp_wrSeqG io (x := lr nn) hw ?_ fun t4 h4 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [Exec.evalExpr, eval_stats he (L.numnodes bst) ofs_numnodes rfl hnn.load]
+    rfl
+  refine wp_wrSeqG io (x := lr nb) hw ?_ fun t5 h5 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [Exec.evalExpr, eval_stats he (L.numbadleaves bst) ofs_numbadleaves rfl hnb.load]
+    rfl
+  refine wp_wrSeqG io (x := Cfrontend.Cop.cast_int_long .Signed (ir ml)) hw ?_ fun t6 h6 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [eval_stats he (L.maxlevel bst) ofs_maxlevel rfl hml.load]
+    rfl
+  refine wp_wrSeqG io (x := lr tc) hw ?_ fun t7 h7 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [Exec.evalExpr, eval_stats he (L.tctotal bst) ofs_tctotal rfl htc.load]
+    rfl
+  refine wp_wrSeqG io (x := lr cu) hw ?_ fun t8 h8 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [Exec.evalExpr, eval_stats he (L.canupdates bst) ofs_canupdates rfl hcu.load]
+    rfl
   apply wp_seq; apply wp_seq; apply wp_skip
-  refine wp_wr he ha fun t ht => ?_
-  simp only [seqPost, Post.after]
-  exact h t ht
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_wrG io (x := Cfrontend.Cop.cast_int_long .Signed (ir 0)) hw ?_ fun t9 h9 => ?_
+  · simp only [Exec.evalExprlist]
+    rw [eval_stats he (L.errstatus bst) ofs_errstatus rfl her.load]
+    rfl
+  obtain ⟨m', hf⟩ := hfl
+  apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  apply wp_return_some_eval
+  simp only [Exec.evalExpr]
+  rw [hret, show Cfrontend.Cop.sem_cast (.Vint (Lib.Integers.Int.repr (zOfInt 0))) (typeof (ci 0 tint))
+    tint m = some (.Vint (ir 0)) from rfl]
+  simp only [hf]
+  refine hQ _ _ ?_
+  have h := h1.append (h2.append (h3.append (h4.append (h5.append (h6.append (h7.append
+    (h8.append (h9.append Writes.nil))))))))
+  rw [show (ir 0 : Lib.Integers.int) = ir ((0 : Nat) : Int) from rfl] at h
+  simp only [write_ir, write_lr, List.cons_append, List.nil_append] at h
+  exact h
 
 set_option maxRecDepth 100000 in
 open NautyVerified.Proofs.Search (FieldAt Writes) in
@@ -230,63 +346,11 @@ theorem wp_stats {Q : Post} {le : temp_env} {m : mem} {bst : block}
       Q.ret t (.Vint (ir 0)) m') :
     Wp Statement.xi ge dense.fn.main tStats Q
       (PTree.set dense.id.stats (bst, Tstruct dense.id.«_1024» noattr) empty_env) le m := by
-  have he : PTree.get dense.id.stats (PTree.set dense.id.stats (bst, Tstruct dense.id.«_1024» noattr)
-      empty_env) = some (bst, Tstruct dense.id.«_1024» noattr) := PTree.gss _ _ _
-  have hw : PTree.get dense.id.nv_write (PTree.set dense.id.stats
-      (bst, Tstruct dense.id.«_1024» noattr) empty_env) = none := by
-    rw [PTree.gso _ _ (by decide)]; rfl
   have hbl : blocks_of_env ge (PTree.set dense.id.stats (bst, Tstruct dense.id.«_1024» noattr)
       empty_env) = [(bst, zOfInt 0, zOfInt 88)] := rfl
-  have hc : ∀ v : Nat, Exec.evalExprlist ge (PTree.set dense.id.stats
-      (bst, Tstruct dense.id.«_1024» noattr) empty_env) le m [ci v tint] [tlong] =
-      some [.Vlong (Cfrontend.Cop.cast_int_long .Signed (ir v))] := fun v => rfl
-  refine wp_wrSeq hw (hc 5) fun t1 h1 => ?_
-  refine wp_wrSeq (x := Cfrontend.Cop.cast_int_long .Signed (ir no)) hw ?_ fun t2 h2 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [eval_stats he (lval_numorbits bst) ofs_numorbits rfl hno.load]
-    rfl
-  refine wp_wrSeq (x := Cfrontend.Cop.cast_int_long .Signed (ir ng)) hw ?_ fun t3 h3 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [eval_stats he (lval_numgenerators bst) ofs_numgenerators rfl hng.load]
-    rfl
-  refine wp_wrSeq (x := lr nn) hw ?_ fun t4 h4 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [Exec.evalExpr, eval_stats he (lval_numnodes bst) ofs_numnodes rfl hnn.load]
-    rfl
-  refine wp_wrSeq (x := lr nb) hw ?_ fun t5 h5 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [Exec.evalExpr, eval_stats he (lval_numbadleaves bst) ofs_numbadleaves rfl hnb.load]
-    rfl
-  refine wp_wrSeq (x := Cfrontend.Cop.cast_int_long .Signed (ir ml)) hw ?_ fun t6 h6 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [eval_stats he (lval_maxlevel bst) ofs_maxlevel rfl hml.load]
-    rfl
-  refine wp_wrSeq (x := lr tc) hw ?_ fun t7 h7 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [Exec.evalExpr, eval_stats he (lval_tctotal bst) ofs_tctotal rfl htc.load]
-    rfl
-  refine wp_wrSeq (x := lr cu) hw ?_ fun t8 h8 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [Exec.evalExpr, eval_stats he (lval_canupdates bst) ofs_canupdates rfl hcu.load]
-    rfl
-  apply wp_seq; apply wp_seq; apply wp_skip
-  simp only [seqPost, Post.after, E0_append]
-  refine wp_wr (x := Cfrontend.Cop.cast_int_long .Signed (ir 0)) hw ?_ fun t9 h9 => ?_
-  · simp only [Exec.evalExprlist]
-    rw [eval_stats he (lval_errstatus bst) ofs_errstatus rfl her.load]
-    rfl
   obtain ⟨m', hf⟩ := Mem.range_perm_free m bst (zOfInt 0) (zOfInt 88) hfree
-  apply wp_seq; apply wp_skip
-  simp only [seqPost, Post.after, E0_append]
-  apply wp_return_some_eval
-  simp only [Exec.evalExpr]
-  rw [show Cfrontend.Cop.sem_cast (.Vint (Lib.Integers.Int.repr (zOfInt 0))) (typeof (ci 0 tint))
-    dense.fn.main.fn_return m = some (.Vint (ir 0)) from rfl]
+  refine wp_statsG ioDense statsLay_dense rfl (PTree.gss _ _ _) (by rw [PTree.gso _ _ (by decide)]; rfl)
+    hno hng her hnn hnb hml htc hcu ⟨m', ?_⟩ hQ
   simp only [hbl, Mem.free_list, hf]
-  refine hQ _ _ ?_
-  have h := h1.append (h2.append (h3.append (h4.append (h5.append (h6.append (h7.append
-    (h8.append (h9.append Writes.nil))))))))
-  rw [show (ir 0 : Lib.Integers.int) = ir ((0 : Nat) : Int) from rfl] at h
-  simp only [write_ir, write_lr, List.cons_append, List.nil_append] at h
-  exact h
+
 end NautyVerified.Proofs.Harness

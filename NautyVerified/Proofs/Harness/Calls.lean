@@ -21,32 +21,83 @@ open NautyVerified.Source
 open NautyVerified.Proofs.Search (Writes)
 open NautyVerified.Proofs.Alloc (Fresh zallocSpec zalloc_satisfies zb)
 
+/-- Two identifiers differ: by evaluation, or by a hypothesis either way round. -/
+macro "id_ne" : tactic => `(tactic| first | decide | assumption | (apply Ne.symm; assumption))
+
+/-- The blocks of `nv_read` and `nv_write` in a program's global environment. -/
+structure IOEnv (ge : genv) where
+  nvRead : block
+  nvWrite : block
+  find_nvRead : Genv.find_symbol ge.genv_genv dense.id.nv_read = some nvRead
+  find_nvWrite : Genv.find_symbol ge.genv_genv dense.id.nv_write = some nvWrite
+  funct_nvRead : Genv.find_funct_ptr ge.genv_genv nvRead =
+    some (.External (.EF_external Statement.nameRead Statement.sigRead) [] tlong cc_default)
+  funct_nvWrite : Genv.find_funct_ptr ge.genv_genv nvWrite =
+    some (.External (.EF_external Statement.nameWrite Statement.sigWrite) [tlong] .Tvoid cc_default)
+
+/-- The dense program's `nv_read` and `nv_write`. -/
+def ioDense : IOEnv ge := ⟨_, _, find_nvRead, find_nvWrite, funct_nvRead, funct_nvWrite⟩
+
+/-- `nv_read()` in an environment without a local of that name, in any program. -/
+theorem wp_rdG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}
+    {m : mem} (t : ident) (x : Lib.Integers.int64)
+    (he : PTree.get dense.id.nv_read e = none)
+    (hQ : Q.normal (tr1 (readEv x)) e (PTree.set t (.Vlong x) le) m) :
+    Wp Statement.xi ge f (rd t) Q e le m := by
+  refine wp_call (vf := .Vptr io.nvRead Ptrofs.zero) (targs := []) (tres := tlong)
+    (cc := cc_default) _ (readSpec x) (read_satisfies x) rfl
+    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvRead, Exec.derefLoc,
+      Cfrontend.Ctypes.access_mode])
+    rfl (by simp [Genv.find_funct, io.funct_nvRead]) rfl rfl ?_
+  rintro t' v m' ⟨rfl, rfl, rfl⟩
+  exact hQ
+
 /-- `nv_read()` in an environment without a local of that name. -/
 theorem wp_rd {Q : Post} {e : env} {le : temp_env} {m : mem} (t : ident) (x : Lib.Integers.int64)
     (he : PTree.get dense.id.nv_read e = none)
     (hQ : Q.normal (tr1 (readEv x)) e (PTree.set t (.Vlong x) le) m) :
-    Wp Statement.xi ge dense.fn.main (rd t) Q e le m := by
-  refine wp_call (vf := .Vptr Block.nvRead Ptrofs.zero) (targs := []) (tres := tlong)
-    (cc := cc_default) _ (readSpec x) (read_satisfies x) rfl
-    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, find_nvRead, Exec.derefLoc,
+    Wp Statement.xi ge dense.fn.main (rd t) Q e le m :=
+  wp_rdG ioDense t x he hQ
+
+/-- `nv_write(a)` for a `long` value, in any program. -/
+theorem wp_wrG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}
+    {m : mem} {a : expr} {x : Lib.Integers.int64}
+    (he : PTree.get dense.id.nv_write e = none)
+    (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
+    (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
+    Wp Statement.xi ge f (wr a) Q e le m := by
+  refine wp_call (vf := .Vptr io.nvWrite Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
+    (cc := cc_default) _ (writeSpec x) (write_satisfies x) rfl
+    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvWrite, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    rfl (by simp [Genv.find_funct, funct_nvRead]) rfl rfl ?_
-  rintro t' v m' ⟨rfl, rfl, rfl⟩
-  exact hQ
+    ha (by simp [Genv.find_funct, io.funct_nvWrite]) rfl rfl ?_
+  rintro t' v m' ⟨hw, rfl⟩
+  exact hQ t' hw
 
 /-- `nv_write(a)` for a `long` value. -/
 theorem wp_wr {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr} {x : Lib.Integers.int64}
     (he : PTree.get dense.id.nv_write e = none)
     (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
     (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
-    Wp Statement.xi ge dense.fn.main (wr a) Q e le m := by
-  refine wp_call (vf := .Vptr Block.nvWrite Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
-    (cc := cc_default) _ (writeSpec x) (write_satisfies x) rfl
-    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, find_nvWrite, Exec.derefLoc,
+    Wp Statement.xi ge dense.fn.main (wr a) Q e le m :=
+  wp_wrG ioDense he ha hQ
+
+/-- `t = nauty_zalloc(a)`, in any program with a `NautyEnv`. -/
+theorem wp_zaG {ge : genv} [E : NautyEnv ge] {f : function} {Q : Post} {e : env} {le : temp_env}
+    {m : mem} {a : expr} (t : ident) {sz : Nat}
+    (he : PTree.get dense.id.nauty_zalloc e = none)
+    (ha : Exec.evalExprlist ge e le m [a] [tulong] = some [.Vlong (lr sz)]) (hsz : sz < 2 ^ 62)
+    (hQ : ∀ b m', Fresh m m' b sz →
+      Mem.loadbytes m' b (zOfInt 0) (zOfInt sz) = some (List.replicate sz zb) →
+      Q.normal E0 e (PTree.set t (.Vptr b Ptrofs.zero) le) m') :
+    Wp Statement.xi ge f (za t a) Q e le m := by
+  refine wp_call (vf := .Vptr E.zalloc Ptrofs.zero) (targs := [tulong]) (tres := tptr .Tvoid)
+    (cc := cc_default) _ (zallocSpec sz) (zalloc_satisfies sz) rfl
+    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, E.find_zalloc, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, funct_nvWrite]) rfl rfl ?_
-  rintro t' v m' ⟨hw, rfl⟩
-  exact hQ t' hw
+    ha (by simp [Genv.find_funct, E.funct_zalloc]) rfl ⟨rfl, hsz⟩ ?_
+  rintro t' v m' ⟨rfl, b, rfl, hfr, hz⟩
+  exact hQ b m' hfr hz
 
 /-- `t = nauty_zalloc(a)`. -/
 theorem wp_za {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr} (t : ident) {sz : Nat}
@@ -55,17 +106,11 @@ theorem wp_za {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr} (t : ide
     (hQ : ∀ b m', Fresh m m' b sz →
       Mem.loadbytes m' b (zOfInt 0) (zOfInt sz) = some (List.replicate sz zb) →
       Q.normal E0 e (PTree.set t (.Vptr b Ptrofs.zero) le) m') :
-    Wp Statement.xi ge dense.fn.main (za t a) Q e le m := by
-  refine wp_call (vf := .Vptr Block.zalloc Ptrofs.zero) (targs := [tulong]) (tres := tptr .Tvoid)
-    (cc := cc_default) _ (zallocSpec sz) (zalloc_satisfies sz) rfl
-    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, find_zalloc, Exec.derefLoc,
-      Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, Program.funct_zalloc]) rfl ⟨rfl, hsz⟩ ?_
-  rintro t' v m' ⟨rfl, b, rfl, hfr, hz⟩
-  exact hQ b m' hfr hz
+    Wp Statement.xi ge dense.fn.main (za t a) Q e le m :=
+  wp_zaG t he ha hsz hQ
 
 /-- `Logic.wp_store`, also reporting that every valid block stays valid. -/
-theorem wp_storeV {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bo : block}
+theorem wp_storeV {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bo : block}
     {ofs : ptrofs} {o : Array Nat} {n : Nat}
     (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (ints o) n)
     (hn : n < 2147483648) (p : ident) (hp : PTree.get p le = some (.Vptr bo ofs))
