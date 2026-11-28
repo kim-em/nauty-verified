@@ -1,5 +1,6 @@
 import NautyVerified.Statement.DenseOf
 import NautyVerified.Proofs.SparseHarness.Spec
+import NautyVerified.Proofs.SparseHarness.Main
 
 /-!
 # The end-to-end theorem for sparse nauty, from `main`'s specification
@@ -13,6 +14,10 @@ The sparse counterparts of `Statement/DenseOf.lean`:
   `main`'s return.
 - `sparse_binary_of_main`: `sparsenauty_binary_correct`'s statement from
   `main` meeting `sparseMainSpec G ins`.
+- `sparsenauty_binary_correct_of`: `sparsenauty_binary_correct`'s statement
+  from `sparsenauty` meeting `sparsenautySpecF` (`sparse_main_satisfies`),
+  for generators `gens` whose words are `expectedSparse G`'s first block, on
+  a graph with fewer than `2^31` neighbour entries.
 -/
 
 namespace NautyVerified.Statement
@@ -82,5 +87,19 @@ theorem sparse_binary_of_main {n k : Nat} (G : Sparse.Colored n k) {ins : List I
     exec_of_main_sparse hmain fun _ hm => ⟨rfl, hm⟩
   subst hv
   exact ⟨_, _, t, hinit, hstar, .intro _ m', hr, hz, hw⟩
+
+/-- `sparsenauty_binary_correct`, given `sparsenauty`'s specification with the
+`sg` and `canong` locals kept freeable (`sparsenautySpecF`), the emitted
+generators' words, and fewer than `2^31` neighbour entries in `G`
+(`sparsenautySpec` asks for it). -/
+theorem sparsenauty_binary_correct_of {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
+    (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
+    {tp : X86.Asm.program} (hc : SparseCompiled tp) (hE : G.graph.neighbors.size < 2147483648)
+    (gens : List (Array Nat)) (hgens : Search.gensWords gens n = SparseHarness.autosWordsS G)
+    (hsn : ∀ gl bg bl bp bo bst bc, Satisfies xi Program.sparseGe (.Internal Source.sparse.fn.sparsenauty)
+      (SparseHarness.sparsenautySpecF G gens gl bg bl bp bo bst bc)) :
+    ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+  sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hE hgens hsn)
 
 end NautyVerified.Statement
