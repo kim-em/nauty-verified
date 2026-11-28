@@ -1,0 +1,166 @@
+  -- `g`, `canong`, `initstatus` and `init`
+  refine wp_tInitG D G gl (bA := (cb 2).2) (M := M)
+    (by rw [hL7 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (by rw [hL7 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (by rw [hL7 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (by rw [hL7 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (by rw [hL7 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (fun i hi => (hD2 i hi).unch F2 (by gn))
+    (A7.access _ _ _ _ (by gn) (hI.nauty.ptrs0 E.g (by simp [ptrs0G])).writable)
+    (A7.access _ _ _ _ (by gn) (hI.nauty.ptrs0 E.canong (by simp [ptrs0G])).writable)
+    (B7.access _ _ _ _ (by gn) hfI)
+    ((Facts.get hF6 (c := .Mint32) (b := E.doschreier) (v := .Vint (ir 0))
+      (by simp [optFactsG])).unch F6 (by gn))
+    ((⟨d2.ptr p2, d2.bpW⟩ : FieldAt m4 .Mint64 E.nautyActive 0 (.Vptr (cb 2).2 Ptrofs.zero)).unch
+      F4 (by gn))
+    (hMm3.unch F3 (by gn)) (hNn3.unch F3 (by gn)) (hoE.unch B7 (by gn)).getcanon
+    (by
+      intro z hz
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+      rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by gn, by gn, by gn, hnW7 _⟩)
+    (by gn)
+    (fun b o h => by have hRO := hI.initp b o h; exact (Keep.unch A7 (by gn)).perm _ _ hRO.perm)
+    hgok ?_ ?_
+  · intro m' hu' hg'
+    have hWm' := D.work_unch hW7.1 hu' (fun z hz => by have hzg := D.wglobs_sub z hz; gn)
+      (fun z hz => absurd hz (hnW7 z)) hg'
+    refine ⟨⟨hWm'.1, D.tables_unch hTab7 hu' (fun z hzg _ => by gn),
+      hET7.unch hu' (by gn) (by gn) (by gn), hn0, hn6, hM0, hMl', hnM⟩,
+      D.graph_unch hGR7 hu' (fun z hzG => by gn), hL.pre_unch hCP7 hu' (by gn), ?_, ?_, ?_, ?_, ?_⟩
+    · rw [List.pairwise_append]
+      refine ⟨(List.pairwise_append.1 hpw).1, ?_, ?_⟩
+      · refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.Pairwise.cons ?_ .nil))
+        · intro a ha; simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rcases ha with rfl | rfl <;> gn
+        · intro a ha; simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rcases ha with rfl <;> gn
+        · intro a ha; simp at ha
+      · intro z hzG y hy
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hy
+        rcases hy with rfl | rfl | rfl <;> gn
+    · intro z hz
+      rw [List.mem_append] at hz
+      rcases hz with hzG | hz
+      · exact hg' _ (hv47 _ (hv14 _ (hg1 _ (hgB _ hzG).2)))
+      · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+        rcases hz with rfl | rfl | rfl
+        · exact hg' _ (hv47 _ (hvA4 _ (by simp)))
+        · exact hg' _ (hv47 _ (hvO4 _ (hI.extValid _ (by simp))))
+        · exact hg' _ (hv47 _ (hvA4 _ (by simp)))
+    · exact fun z _ h => hnW7 z (hWm'.2 z h)
+    · intro z hz
+      rw [List.mem_append] at hz
+      rcases hz with hzG | hz
+      · exact fun hzg => (hgB _ hzG).1 (hI.globsValid _ hzg)
+      · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+        rcases hz with rfl | rfl | rfl
+        · exact hAg _ (by simp)
+        · exact (hXw _ (by simp)).2.2
+        · exact hAg _ (by simp)
+    · intro z hz
+      rw [List.mem_append] at hz
+      rcases hz with hzG | hz
+      · exact ⟨by gn, by gn, by gn⟩
+      · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+        rcases hz with rfl | rfl | rfl <;> exact ⟨by gn, by gn, by gn⟩
+  intro m8 cl hgP8 hcP8 hi8 hfi8 hcr8 hcb8 hu8 hWk8 hWm8 hgv8
+  have hp8 : ∀ z, (z = E.g ∨ z = E.canong ∨ z = bI ∨ (D.init ≠ Vnullptr ∧ (z = bc ∨
+      z ∈ D.wglobs ∨ D.IsWork m7 z ∨ ¬ Mem.valid_block m7 z))) →
+      ¬ Mem.valid_block m4 z ∨ z ∈ [E.g, E.canong, bI, bc] ++ D.wglobs := by
+    rintro z (rfl | rfl | rfl | ⟨-, rfl | h | h | h⟩)
+    · exact .inr (by simp)
+    · exact .inr (by simp)
+    · exact .inr (by simp)
+    · exact .inr (by simp)
+    · exact .inr (List.mem_append_right _ h)
+    · exact absurd h (hnW7 z)
+    · exact .inl fun hv => h (hv47 _ hv)
+  have A8 := fam A7 hu8 (fun z h => (hp8 z h).elim (fun h => .inl fun hv => h (hvO4 _ hv)) .inr)
+  have B8 := fam B7 hu8 (fun z h => (hp8 z h).elim (fun h => .inl fun hv => h (hv14 _ hv)) .inr)
+  have F2 := fam F2 hu8 (fun z h => (hp8 z h).elim (fun h => .inl fun hv => h (hv14 _ hv)) .inr)
+  have F3 := fam F3 hu8 (fun z h => (hp8 z h).elim (fun h => .inl fun hv => h (hv14 _ hv)) .inr)
+  have F4 := fam F4 hu8 hp8
+  have F5 := fam F5 hu8 hp8
+  have F6 := fam F6 hu8 hp8
+  have F7 : Unch m7 m8 (fun z => ¬ Mem.valid_block m4 z ∨ z ∈ [E.g, E.canong, bI, bc] ++ D.wglobs) :=
+    hu8.mono hp8
+  have hL8 : ∀ x ∈ pars, PTree.get x (PTree.set (idOf 732) nullArg le7) = PTree.get x nT :=
+    fun x hx => by rw [PTree.gso _ _ (by rintro rfl; revert hx; decide), hL7 x hx]
+  -- `orbits`
+  refine wp_tOrbits (bo := bo) (n := n) (v := ov) hn6
+    ((Facts.get hF6 (c := .Mint64) (b := E.orbits) (v := .Vptr bo Ptrofs.zero)
+      (by simp [optFactsG])).unch F6 (by gn))
+    (hNn3.unch F3 (by gn)) ((hob.unch hu1 (fun h => h (hfresh bo (by simp)).2)).unch B8 (by gn))
+    ⟨by gn, by gn⟩ ?_
+  intro le9 m9 horb9 hu9 hgv9 hle9
+  sorry
+  have hp9 : ∀ z, z = bo → False ∨ z ∈ [bo] := fun z h => .inr (by simp [h])
+  have A9 := fam A8 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have B9 := fam B8 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F2 := fam F2 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F3 := fam F3 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F4 := fam F4 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F5 := fam F5 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F6 := fam F6 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F7 := fam F7 hu9 (fun z h => (hp9 z h).elim False.elim .inr)
+  have F8 : Unch m8 m9 (fun z => ¬ Mem.valid_block m4 z ∨ z ∈ [bo]) :=
+    hu9.mono fun z h => (hp9 z h).elim False.elim .inr
+  have hL9 : ∀ x ∈ pars, PTree.get x le9 = PTree.get x nT := fun x hx => by
+    rw [hle9 x (by rintro rfl; revert hx; decide), hL8 x hx]
+  -- the search's locations
+  let S : SLoc :=
+    { bg := bg, gofs := Ptrofs.zero, gw := fun _ => lr 0, bl := bl, lofs := Ptrofs.zero, bp := bp,
+      pofs := Ptrofs.zero, bo := bo, oofs := Ptrofs.zero, bst := bst, sofs := Ptrofs.zero, bc := bc,
+      cofs := Ptrofs.zero, bws := bD, wofs := Ptrofs.zero, bA := (cb 2).2, capA := (cb 2).1,
+      bF := (cb 1).2, capF := (cb 1).1, bWP := (cb 3).2, capWP := (cb 3).1, bFL := (cb 4).2,
+      capFL := (cb 4).1, bCL := (cb 5).2, capCL := (cb 5).1, bFC := (cb 6).2, capFC := (cb 6).1,
+      bCC := (cb 7).2, capCC := (cb 7).1, bTC := (cb 8).2, capTC := (cb 8).1, bUA := bua, M := M,
+      capD := capD }
+  have hsb : S.sb = 0 := rfl
+  have hR9 : Mem.range_perm m9 bst (zOfInt 0) (zOfInt 88) .Cur .Freeable :=
+    rperm_unch B9 (by gn) (rperm_unch hu1 (fun h => h (hfresh bst (by simp)).2) hstR)
+  have hst9 : PtrAt m9 E.stats (.Vptr S.bst S.sofs) :=
+    (Facts.get hF6 (c := .Mint64) (b := E.stats) (v := .Vptr bst Ptrofs.zero)
+      (by simp [optFactsG])).unch F6 (by gn)
+  -- the statistics and `fixedpts`
+  refine wp_tStats (S := S) (n := n) (M := M) (bF := (cb 1).2) rfl hst9 hR9 (by omega)
+    (hNn3.unch F3 (by gn)) (hMm3.unch F3 (by gn)) hM0 (by omega)
+    (by rw [F4.load _ _ _ (by gn)]; exact d1.ptr p1)
+    ((arr_of_dyn d1 z1 p1 .Mint64 rfl rfl _ rfl _ c1).unch F4 (by gn))
+    (A9.access _ _ _ _ (by gn) (hI.nauty.ints0 E.noncheaplevel (by simp [ints0G])).writable)
+    (A9.access _ _ _ _ (by gn) (hI.nauty.ints0 E.eqlevCanon (by simp [ints0G])).writable)
+    ⟨by gn, by gn, by gn, by gn, by gn, by gn, by gn⟩ ⟨by gn, by gn, by gn, by gn⟩ ?_
+  intro le10 m10 s0 s8 s12 s16 s24 s32 s40 s48 s56 hfw10 hnc10 hel10 hacc10 hkF10 hu10 hgv10 hle10
+  have hp10 : ∀ z, (z = bst ∨ z = (cb 1).2 ∨ z = E.noncheaplevel ∨ z = E.eqlevCanon) →
+      False ∨ z ∈ [bst, (cb 1).2, E.noncheaplevel, E.eqlevCanon] :=
+    fun z h => .inr (by rcases h with rfl | rfl | rfl | rfl <;> simp)
+  have A10 := fam A9 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have B10 := fam B9 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F2 := fam F2 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F3 := fam F3 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F4 := fam F4 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F5 := fam F5 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F6 := fam F6 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F7 := fam F7 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F8 := fam F8 hu10 (fun z h => (hp10 z h).elim False.elim .inr)
+  have F9 : Unch m9 m10 (fun z => ¬ Mem.valid_block m4 z ∨
+      z ∈ [bst, (cb 1).2, E.noncheaplevel, E.eqlevCanon]) :=
+    hu10.mono fun z h => (hp10 z h).elim False.elim .inr
+  have hL10 : ∀ x ∈ pars, PTree.get x le10 = PTree.get x nT := fun x hx => by
+    rw [hle10 x (by rintro rfl; revert hx; decide) (by rintro rfl; revert hx; decide), hL9 x hx]
+  -- the workspace
+  refine wp_tWork (S := S) (M := M) (bD := bD) rfl
+    (by rw [hL10 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    (by rw [hL10 _ (by decide)]; simp (config := {decide := true}) only [nT, nTempsG, temps_gso, temps_gss])
+    hM0 (by omega) (hMm3.unch F3 (by gn)) (hst9.unch F9 (by gn))
+    (hacc10 _ _ _ (va88 hR9 .Mint32 20 (by decide) (by decide) ⟨zOfInt 5, rfl⟩))
+    (by
+      intro x hx
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+      rcases hx with h|h|h|h|h|h|h <;> subst h
+      all_goals first
+        | (refine A10.access _ _ _ _ (by gn) (hI.nauty.ints0 _ ?_).writable; simp [ints0G]; done)
+        | (refine A10.access _ _ _ _ (by gn) (hI.nauty.ptrs0 _ ?_).writable; simp [ptrs0G]; done))
+    ⟨by gn, by gn, by gn, by gn, by gn, by gn, by gn, by gn, by gn⟩ ?_
+  intro le11 m11 hws11 hwt11 hfm11 herr11 hnsp11 hisl11 hiss11 hiap11 hacc11 hfk11 hu11 hgv11 hle11
+  sorry
