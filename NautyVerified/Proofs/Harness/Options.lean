@@ -33,31 +33,35 @@ def optionsInit : List init_data :=
 
 kernel_rfl info_options : info Block.options = some (optionsInit, false, false)
 
+/-- The initial fields of an `optionstruct` at `bo` (`DEFAULTOPTIONS_GRAPH`, or
+`DEFAULTOPTIONS_SPARSEGRAPH`, whose dispatch vector is at `bdg`). -/
+structure OptionsInitG (m : mem) (bo bdg : block) : Prop where
+  perm : Mem.range_perm m bo (zOfInt 0) (zOfInt 128) .Cur .Writable
+  getcanon : Mem.load .Mint32 m bo (zOfInt 0) = some (.Vint (ir 0))
+  digraph : Mem.load .Mint32 m bo (zOfInt 4) = some (.Vint (ir 0))
+  writeautoms : Mem.load .Mint32 m bo (zOfInt 8) = some (.Vint (ir 0))
+  writemarkers : Mem.load .Mint32 m bo (zOfInt 12) = some (.Vint (ir 0))
+  defaultptn : Mem.load .Mint32 m bo (zOfInt 16) = some (.Vint (ir 1))
+  cartesian : Mem.load .Mint32 m bo (zOfInt 20) = some (.Vint (ir 0))
+  linelength : Mem.load .Mint32 m bo (zOfInt 24) = some (.Vint (ir 78))
+  outfile : Mem.load .Mint64 m bo (zOfInt 32) = some (.Vlong (lr 0))
+  userrefproc : Mem.load .Mint64 m bo (zOfInt 40) = some (.Vlong (lr 0))
+  userautomproc : Mem.load .Mint64 m bo (zOfInt 48) = some (.Vlong (lr 0))
+  userlevelproc : Mem.load .Mint64 m bo (zOfInt 56) = some (.Vlong (lr 0))
+  usernodeproc : Mem.load .Mint64 m bo (zOfInt 64) = some (.Vlong (lr 0))
+  usercanonproc : Mem.load .Mint64 m bo (zOfInt 72) = some (.Vlong (lr 0))
+  invarproc : Mem.load .Mint64 m bo (zOfInt 80) = some (.Vlong (lr 0))
+  tcLevel : Mem.load .Mint32 m bo (zOfInt 88) = some (.Vint (ir 100))
+  mininvarlevel : Mem.load .Mint32 m bo (zOfInt 92) = some (.Vint (ir 0))
+  maxinvarlevel : Mem.load .Mint32 m bo (zOfInt 96) = some (.Vint (ir 1))
+  invararg : Mem.load .Mint32 m bo (zOfInt 100) = some (.Vint (ir 0))
+  dispatch : Mem.load .Mint64 m bo (zOfInt 104) =
+    some (.Vptr bdg Ptrofs.zero)
+  schreier : Mem.load .Mint32 m bo (zOfInt 112) = some (.Vint (ir 0))
+  extraOptions : Mem.load .Mint64 m bo (zOfInt 120) = some (.Vlong (lr 0))
+
 /-- The initial `options` fields (`DEFAULTOPTIONS_GRAPH`). -/
-structure OptionsInit (m : mem) : Prop where
-  perm : Mem.range_perm m Block.options (zOfInt 0) (zOfInt 128) .Cur .Writable
-  getcanon : Mem.load .Mint32 m Block.options (zOfInt 0) = some (.Vint (ir 0))
-  digraph : Mem.load .Mint32 m Block.options (zOfInt 4) = some (.Vint (ir 0))
-  writeautoms : Mem.load .Mint32 m Block.options (zOfInt 8) = some (.Vint (ir 0))
-  writemarkers : Mem.load .Mint32 m Block.options (zOfInt 12) = some (.Vint (ir 0))
-  defaultptn : Mem.load .Mint32 m Block.options (zOfInt 16) = some (.Vint (ir 1))
-  cartesian : Mem.load .Mint32 m Block.options (zOfInt 20) = some (.Vint (ir 0))
-  linelength : Mem.load .Mint32 m Block.options (zOfInt 24) = some (.Vint (ir 78))
-  outfile : Mem.load .Mint64 m Block.options (zOfInt 32) = some (.Vlong (lr 0))
-  userrefproc : Mem.load .Mint64 m Block.options (zOfInt 40) = some (.Vlong (lr 0))
-  userautomproc : Mem.load .Mint64 m Block.options (zOfInt 48) = some (.Vlong (lr 0))
-  userlevelproc : Mem.load .Mint64 m Block.options (zOfInt 56) = some (.Vlong (lr 0))
-  usernodeproc : Mem.load .Mint64 m Block.options (zOfInt 64) = some (.Vlong (lr 0))
-  usercanonproc : Mem.load .Mint64 m Block.options (zOfInt 72) = some (.Vlong (lr 0))
-  invarproc : Mem.load .Mint64 m Block.options (zOfInt 80) = some (.Vlong (lr 0))
-  tcLevel : Mem.load .Mint32 m Block.options (zOfInt 88) = some (.Vint (ir 100))
-  mininvarlevel : Mem.load .Mint32 m Block.options (zOfInt 92) = some (.Vint (ir 0))
-  maxinvarlevel : Mem.load .Mint32 m Block.options (zOfInt 96) = some (.Vint (ir 1))
-  invararg : Mem.load .Mint32 m Block.options (zOfInt 100) = some (.Vint (ir 0))
-  dispatch : Mem.load .Mint64 m Block.options (zOfInt 104) =
-    some (.Vptr Block.dispatchGraph Ptrofs.zero)
-  schreier : Mem.load .Mint32 m Block.options (zOfInt 112) = some (.Vint (ir 0))
-  extraOptions : Mem.load .Mint64 m Block.options (zOfInt 120) = some (.Vlong (lr 0))
+abbrev OptionsInit (m : mem) : Prop := OptionsInitG m Block.options Block.dispatchGraph
 
 theorem optionsInit_of {m : mem} (hm : Genv.init_mem prog = some m) : OptionsInit m := by
   obtain ⟨v, hv, hi, hro, hvol⟩ := var_of_map info_options
@@ -90,10 +94,10 @@ theorem load_store_far {m m' : mem} {c c' : memory_chunk} {b : block} {ofs ofs' 
     simp only [Z_le_iff, intOfZ_add, intOfZ_zOfInt]
     simpa [csize] using hd
 
-/-- A writable aligned field of `options`. -/
-theorem OptionsInit.access {m : mem} (h : OptionsInit m) (c : memory_chunk) (ofs : Int)
+/-- A writable aligned field of an `optionstruct`. -/
+theorem OptionsInitG.access {m : mem} {bo bdg : block} (h : OptionsInitG m bo bdg) (c : memory_chunk) (ofs : Int)
     (h0 : 0 ≤ ofs) (h1 : ofs + csize c ≤ 128) (ha : ZArith.BinInt.Z.divide (CompCert4Lean.Common.Memdata.align_chunk c) (zOfInt ofs)) :
-    Mem.valid_access m c Block.options (zOfInt ofs) .Writable := by
+    Mem.valid_access m c bo (zOfInt ofs) .Writable := by
   refine ⟨fun o ho => h.perm o ?_, ha⟩
   have := csize_pos c
   obtain ⟨ho1, ho2⟩ := ho
@@ -105,6 +109,12 @@ theorem OptionsInit.access {m : mem} (h : OptionsInit m) (c : memory_chunk) (ofs
     simp only [Z_le_iff, intOfZ_zOfInt]; omega
   · change ZArith.BinInt.Z.lt _ _
     simp only [Z_lt_iff, intOfZ_zOfInt]; simp only [csize] at h1 this; omega
+
+/-- A writable aligned field of `options`. -/
+theorem OptionsInit.access {m : mem} (h : OptionsInit m) (c : memory_chunk) (ofs : Int)
+    (h0 : 0 ≤ ofs) (h1 : ofs + csize c ≤ 128) (ha : ZArith.BinInt.Z.divide (CompCert4Lean.Common.Memdata.align_chunk c) (zOfInt ofs)) :
+    Mem.valid_access m c Block.options (zOfInt ofs) .Writable :=
+  OptionsInitG.access h c ofs h0 h1 ha
 
 theorem csize_Mint32 : csize .Mint32 = 4 := rfl
 theorem csize_Mint64 : csize .Mint64 = 8 := rfl

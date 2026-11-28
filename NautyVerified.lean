@@ -430,3 +430,6 @@ import NautyVerified.Proofs.SparseHarness.SgInit
 import NautyVerified.Proofs.SparseHarness.Deg
 import NautyVerified.Proofs.SparseHarness.Edge
 import NautyVerified.Proofs.SparseHarness.Rows
+import NautyVerified.Proofs.SparseHarness.Layout
+import NautyVerified.Proofs.SparseHarness.Opts
+import NautyVerified.Proofs.SparseHarness.Tail
