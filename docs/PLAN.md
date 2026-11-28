@@ -895,10 +895,14 @@ Segments:
 - D, `Top/Seg/D.lean` (`segD`): `wp_tPostG` from `BndD` (`SValidG` from
   `root.valid_all` and the frame, the three `inv*` globals outside the
   search's blocks, `TopHyps.cl`/`cs`/`fit`).
-- E, `Top/Seg/E.lean` (`segE`): `wp_tFreeG` (the dense `Nauty.lean` from
-  `wp_tFree` on), then `topPost`: free `initstatus`, read the outputs off
+- E, `Top/Seg/E.lean` (`segE`, done, about twenty seconds): `wp_tFreeG`,
+  then `topPost`: free `initstatus`, read the outputs off
   `BndE.search`/`canon`, the store's blocks against `bopt` from
-  `BndC.canonNew` (`bc` or blocks new after `m7`), validity from `mE`.
+  `BndC.canonNew` (`bc` or blocks new after `m7`), validity from `mE`. The
+  frames from the root call on are joined into one (`S.blocksG` without
+  `userautomproc`'s block, or new since `m7`, where every scratch block in
+  use is). `freedyn`'s permission survives the search's frames because
+  `ReadOnlyG.globs` keeps the procedures' blocks out of `D.globs`.
   The last conjunct, `D.GraphRep` at the final memory, is `BndE.search`'s
   graph through the release's frame (`graph_unch`). The search's frames do
   not track the permissions of `bg` and `bc`, so `sparse_main`'s freeing of

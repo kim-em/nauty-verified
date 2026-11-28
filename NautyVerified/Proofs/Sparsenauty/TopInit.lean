@@ -105,7 +105,8 @@ theorem perm_of_def {m : mem} (hm : Genv.init_mem sparseProg = some m) {b : bloc
 abbrev roBlocks : List block := fnsG sparseRep Block.dummyfile Block.emitGenerator ++ [Sparse.Block.init]
 
 kernel_rfl ro_dec : decide (∀ b ∈ roBlocks, defPermB b = true ∧ b ∉ (NautyEnv.sparse.blocks) ∧
-  b ∉ sparseRep.wglobs ∧ b ≠ Block.options ∧ b ≠ sparseRep.wsP ∧ b ≠ sparseRep.wsS) = true
+  b ∉ sparseRep.wglobs ∧ b ≠ Block.options ∧ b ≠ sparseRep.wsP ∧ b ≠ sparseRep.wsS ∧
+  b ∉ sparseRep.globs) = true
 
 kernel_rfl ext_dec : decide (([Block.options, Block.dummyfile, Block.emitGenerator, Block.dispatchSparse].Pairwise (· ≠ ·)) ∧
   ∀ z ∈ [Block.options, Block.dummyfile, Block.emitGenerator, Block.dispatchSparse],
@@ -116,8 +117,8 @@ kernel_rfl small_env_dec : decide (∀ z ∈ NautyEnv.sparse.blocks ++ sparseGlo
 
 theorem readOnly {m : mem} (hm : Genv.init_mem sparseProg = some m) {b : block} (hb : b ∈ roBlocks) :
     ReadOnlyG sparseRep Block.options m b := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := of_decide_eq_true ro_dec b hb
-  exact ⟨perm_of_def hm h1, h2, h3, h4, h5, h6⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := of_decide_eq_true ro_dec b hb
+  exact ⟨perm_of_def hm h1, h2, h3, h4, h5, h6, h7⟩
 
 set_option maxRecDepth 20000 in
 /-- `TopInitG` for the sparse harness. -/

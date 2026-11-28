@@ -59,7 +59,8 @@ def fnsG (D : DispatchRep ge O) (bout bua : block) : List block :=
   [D.refine, D.refine1, D.updatecan, D.targetcell, D.cheapautom, D.check, D.freedyn, bout, bua]
 
 /-- A block `nauty()` only reads through a pointer: it has a permission at its
-start in `m₀`, and is none of the blocks `nauty()` or its caller may write. -/
+start in `m₀`, and is none of the blocks `nauty()` or its caller may write, nor
+one of `D`'s globals (which the search's frames let change). -/
 structure ReadOnlyG (D : DispatchRep ge O) (bopt : block) (m₀ : mem) (b : block) : Prop where
   perm : Mem.perm m₀ b (zOfInt 0) .Cur .Nonempty
   env : b ∉ E.blocks
@@ -67,6 +68,7 @@ structure ReadOnlyG (D : DispatchRep ge O) (bopt : block) (m₀ : mem) (b : bloc
   opt : b ≠ bopt
   wsP : b ≠ D.wsP
   wsS : b ≠ D.wsS
+  globs : b ∉ D.globs
 
 set_option maxRecDepth 20000 in
 /-- What `nauty()` reads of the program's initial memory `m₀`. -/
