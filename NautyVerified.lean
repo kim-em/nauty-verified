@@ -425,3 +425,7 @@ import NautyVerified.Proofs.Sparsenauty.Satisfies
 import NautyVerified.Statement.SparseOf
 import NautyVerified.Proofs.SparseHarness.Spec
 import NautyVerified.Proofs.SparseHarness.Syntax
+import NautyVerified.Proofs.SparseHarness.Fields
+import NautyVerified.Proofs.SparseHarness.SgInit
+import NautyVerified.Proofs.SparseHarness.Deg
+import NautyVerified.Proofs.SparseHarness.Edge
