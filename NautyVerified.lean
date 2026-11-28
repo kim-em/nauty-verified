@@ -433,3 +433,4 @@ import NautyVerified.Proofs.SparseHarness.Rows
 import NautyVerified.Proofs.SparseHarness.Layout
 import NautyVerified.Proofs.SparseHarness.Opts
 import NautyVerified.Proofs.SparseHarness.Tail
+import NautyVerified.Proofs.SparseHarness.Graph

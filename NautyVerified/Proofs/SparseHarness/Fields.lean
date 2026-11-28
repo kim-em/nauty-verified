@@ -48,13 +48,14 @@ theorem SlotAt.writable {m : mem} {b : block} {i : Nat} {ov : Option val} (h : S
   | none => exact h
   | some v => exact FieldAt.writable h
 
-/-- The struct at `b`, slot by slot. -/
-def SgAt (m : mem) (b : block) (vals : Nat → Option val) : Prop := ∀ i < 10, SlotAt m b i (vals i)
+/-- The struct at `b`, slot by slot, its 80 bytes freeable. -/
+def SgAt (m : mem) (b : block) (vals : Nat → Option val) : Prop :=
+  (∀ i < 10, SlotAt m b i (vals i)) ∧ Mem.range_perm m b (zOfInt 0) (zOfInt 80) .Cur .Freeable
 
 theorem SgAt.unch {m m' : mem} {S : block → Prop} {b : block} {vals : Nat → Option val}
     (h : SgAt m b vals) (hu : Unch m m' S) (hb : ¬ S b) : SgAt m' b vals := by
-  intro i hi
-  have := h i hi
+  refine ⟨fun i hi => ?_, Harness.Unch.range_perm hu hb h.2⟩
+  have := h.1 i hi
   cases hv : vals i with
   | none => rw [hv] at this; exact hu.access _ _ _ _ hb this
   | some v => rw [hv] at this; exact this.unch hu hb
@@ -63,17 +64,17 @@ theorem SgAt.unch {m m' : mem} {S : block → Prop} {b : block} {vals : Nat → 
 theorem SgAt.store {m m' : mem} {b : block} {vals : Nat → Option val} (h : SgAt m b vals) {j : Nat}
     (hj : j < 10) {w : val} (hst : Mem.store (sgChunk j) m b (zOfInt (8 * j)) w = some m') :
     SgAt m' b (upd vals j (some (Val.load_result (sgChunk j) w))) := by
-  intro i hi
+  refine ⟨fun i hi => ?_, fun o ho => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.2 o ho)⟩
   simp only [upd]
   by_cases hij : i = j
   · subst hij; rw [ite_eq_left rfl]
-    exact FieldAt.store_same hst (h i hi).writable
+    exact FieldAt.store_same hst (h.1 i hi).writable
   · rw [ite_eq_right hij]
     have hd : (8 * i : Nat) + csize (sgChunk i) ≤ (8 * j : Nat) ∨
         (8 * j : Nat) + csize (sgChunk j) ≤ (8 * i : Nat) := by
       rw [csize_sgChunk, csize_sgChunk]
       split <;> split <;> omega
-    have := h i hi
+    have := h.1 i hi
     cases hv : vals i with
     | none =>
       rw [hv] at this
@@ -85,7 +86,7 @@ theorem SgAt.store {m m' : mem} {b : block} {vals : Nat → Option val} (h : SgA
 /-- A struct allocated with all 80 bytes freeable has every slot writable. -/
 theorem sgAt_perm {m : mem} {b : block} (h : Mem.range_perm m b (zOfInt 0) (zOfInt 80) .Cur .Freeable) :
     SgAt m b (fun _ => none) := by
-  intro i hi
+  refine ⟨fun i hi => ?_, h⟩
   show Mem.valid_access m (sgChunk i) b (zOfInt (8 * i)) .Writable
   refine ⟨fun o ho => Mem.perm_implies _ _ _ _ _ _ (h o ⟨?_, ?_⟩) (.perm_F_any _), ?_⟩
   · obtain ⟨h1, -⟩ := ho
@@ -147,7 +148,7 @@ theorem eval_slot {ge : genv} {e : env} {le : temp_env} {m : mem} {x f : ident}
       some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt (8 * j : Nat))), .Full))
     (hmode : access_mode ty = .By_value (sgChunk j)) (h : SgAt m b vals) (hvj : vals j = some v) :
     Exec.evalExpr ge e le m (mem_ x f ty) = some v := by
-  have := h j hj
+  have := h.1 j hj
   rw [hvj] at this
   exact eval_mem hx hl (ofs_slot hj) hmode this.load
 
@@ -165,7 +166,7 @@ theorem wp_sgStore {xi : ExternalCalls} {ge : genv} {f : function} {Q : Post} {e
     (hQ : ∀ m', SgAt m' b (upd vals j (some (Val.load_result (sgChunk j) w))) → Unch m m' (· = b) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 e le m') :
     Wp xi ge f (.Sassign (mem_ x fld fty) rhs) Q e le m := by
-  obtain ⟨m', hm'⟩ := Mem.valid_access_store m (sgChunk j) b (zOfInt (8 * j : Nat)) w (h j hj).writable
+  obtain ⟨m', hm'⟩ := Mem.valid_access_store m (sgChunk j) b (zOfInt (8 * j : Nat)) w (h.1 j hj).writable
   apply wp_assign_eval
   simp only [Exec.evalLvalue, Exec.evalExpr, Exec.lvalOfVar, hx, ite_true,
     show access_mode sgTy = .By_copy from rfl, Exec.derefLoc, hrhs]

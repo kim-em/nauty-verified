@@ -66,7 +66,7 @@ def initVals (vals : Nat → Option val) (i : Nat) : Option val :=
   else if 6 ≤ i ∧ i ≤ 9 then some (.Vlong (lr 0)) else vals i
 
 theorem SgAt.congr {m : mem} {b : block} {v₁ v₂ : Nat → Option val} (h : SgAt m b v₁)
-    (he : ∀ i < 10, v₁ i = v₂ i) : SgAt m b v₂ := fun i hi => he i hi ▸ h i hi
+    (he : ∀ i < 10, v₁ i = v₂ i) : SgAt m b v₂ := ⟨fun i hi => he i hi ▸ h.1 i hi, h.2⟩
 
 theorem wp_setE {xi : ExternalCalls} {ge : genv} {f : function} {Q : Post} {e : env}
     {le : temp_env} {m : mem} {id : ident} {a : expr} {v : val}
