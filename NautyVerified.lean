@@ -130,6 +130,7 @@ import NautyVerified.Proofs.Top.NautyFreedyn
 import NautyVerified.Proofs.Top.NautyFree
 import NautyVerified.Proofs.Top.Globals
 import NautyVerified.Proofs.Top.NautyEntry
+import NautyVerified.Proofs.Top.NautySpecG
 import NautyVerified.Proofs.Top.Nauty
 import NautyVerified.Proofs.Search.Node.Spec
 import NautyVerified.Proofs.Search.Node.OtherHex
