@@ -899,13 +899,11 @@ Segments:
   `wp_tFree` on), then `topPost`: free `initstatus`, read the outputs off
   `BndE.search`/`canon`, the store's blocks against `bopt` from
   `BndC.canonNew` (`bc` or blocks new after `m7`), validity from `mE`.
-  The last conjunct, `bg` and `bc` keeping their `Freeable` ranges, needs
-  every step from `mE` to keep the permissions of those two blocks: stores
-  and `Unch` frames do, but the dispatch calls that write the graph's or the
-  store's blocks (`updatecan`, `init`, `refine`'s scratch) only state their
-  frames by `Unch`, so a field saying they keep the permissions of
-  `graphBlocks`/`canonBlocks` heads may be needed in `DispatchRep` or
-  `TopLawsG` (check `DispatchRep.Step` first).
+  The last conjunct, `D.GraphRep` at the final memory, is `BndE.search`'s
+  graph through the release's frame (`graph_unch`). The search's frames do
+  not track the permissions of `bg` and `bc`, so `sparse_main`'s freeing of
+  its struct locals relies on the sparse `GraphRep` and `CanonRep` holding
+  each struct's `Freeable` range.
 
 B through E depend only on the bundles, so they can go to parallel agents.
 A segment that needs a fact its start bundle lacks adds it to the bundle and
