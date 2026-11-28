@@ -899,6 +899,13 @@ Segments:
   `wp_tFree` on), then `topPost`: free `initstatus`, read the outputs off
   `BndE.search`/`canon`, the store's blocks against `bopt` from
   `BndC.canonNew` (`bc` or blocks new after `m7`), validity from `mE`.
+  The last conjunct, `bg` and `bc` keeping their `Freeable` ranges, needs
+  every step from `mE` to keep the permissions of those two blocks: stores
+  and `Unch` frames do, but the dispatch calls that write the graph's or the
+  store's blocks (`updatecan`, `init`, `refine`'s scratch) only state their
+  frames by `Unch`, so a field saying they keep the permissions of
+  `graphBlocks`/`canonBlocks` heads may be needed in `DispatchRep` or
+  `TopLawsG` (check `DispatchRep.Step` first).
 
 B through E depend only on the bundles, so they can go to parallel agents.
 A segment that needs a fact its start bundle lacks adds it to the bundle and

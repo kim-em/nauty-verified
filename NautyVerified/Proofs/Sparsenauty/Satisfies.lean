@@ -401,7 +401,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         Top.range_perm_unch hst hu2 (hH _ (by simp [callerBlocks])), hpw, hn0, hnmax, hM0,
         by simp only [Harness.wordsOf, Statement.setwordsNeeded]; omega, hws⟩
     · rintro t v m3 ⟨hw, hlab3, hob3, ⟨cl, hcg3, hcgB⟩, f12, f16, f20, f24, f32, f40, f48, f56, hst3,
-        hg3, hwr⟩
+        hg3, hwr, -⟩
       simp only [set_opttemp, seqPost, Post.after]
       have hopt5 : PTree.get sparse.id.options le5 = some (.Vptr Block.options Ptrofs.zero) := by
         rw [eT _ (by simp)]; exact hopts

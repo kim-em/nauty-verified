@@ -16,7 +16,9 @@ the program's initial memory `m₀` (`TopInitG`) only at the options, the
 workspace pair and new blocks. The result is HexGraphIso's search for the
 policy `P` from the root state `rootG lab0 ends c0`: the canonical labelling,
 the orbits, the store after the last `updatecan` (none of its blocks the
-options block, which `sparsenauty` writes after the call), and the statistics.
+options block, which `sparsenauty` writes after the call), and the statistics;
+the graph's and the store's blocks keep their `Freeable` ranges (`sparse_main`
+holds both structs as locals that its `return` frees).
 
 `TopInitG D bopt bout bua bdg m₀` collects what `nauty()` reads of the initial
 memory besides nauty.c's and nautil.c's statics (`NautyInitG`): the program's
@@ -138,7 +140,9 @@ def nautySpecG (D : DispatchRep ge O) (G : O.Gr n) (gl : D.GLoc) (lab0 : Array N
     FieldAt m' .Mint64 bst 56 (.Vlong (lr r.2.canupdates)) ∧
     Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
-    Mem.valid_access m' .Mint32 bopt (zOfInt 4) .Writable
+    Mem.valid_access m' .Mint32 bopt (zOfInt 4) .Writable ∧
+    ∀ z ∈ [bg, bc], ∀ lo hi, Mem.range_perm m z lo hi .Cur .Freeable →
+      Mem.range_perm m' z lo hi .Cur .Freeable
 
 end Generic
 
