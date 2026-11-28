@@ -429,3 +429,4 @@ import NautyVerified.Proofs.SparseHarness.Fields
 import NautyVerified.Proofs.SparseHarness.SgInit
 import NautyVerified.Proofs.SparseHarness.Deg
 import NautyVerified.Proofs.SparseHarness.Edge
+import NautyVerified.Proofs.SparseHarness.Rows
