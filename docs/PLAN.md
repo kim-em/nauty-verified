@@ -827,6 +827,89 @@ agents:
   `Top/Freedyn`, `Search/Emit*` and `Harness/*` stay dense (the sparse
   program has its own `sparsenauty` and `sparse_main`).
 
+### `nauty()` over any dispatch: the segment plan
+
+`nautySpecG` (`Top/NautySpecG.lean`) is proved for any `D : DispatchC`,
+classifier, policy link and laws, in five segments. One file per segment, each
+elaborating in about two minutes or less; the stage lemmas they use are
+already generic. A single-file proof took about seven minutes for its first
+half, so a segment that grows past two minutes should be cut again at a stage
+boundary (an extra bundle in `Seg/Bundles.lean`), not kept whole.
+
+Design (`Top/Seg/Bundles.lean`, on main):
+
+- `TopArgs D n` (graph, partition, store, `gens`, `M`, the blocks) and
+  `TopIn ge O n` (`D`, the args `a`, `C`, `L`, `Lw`, `Em`); `TopIn.spec` is
+  `nautySpecG` on it, `TopIn.root` is `rootG lab0 ends c0`, `TopIn.run` is
+  `hexNodeG true G 1 ends.length root`. `TopHyps xi I` holds
+  `nauty_satisfiesG`'s hypotheses (`off`, `first`, `laws`, `sort`, `lt`,
+  `last`, `len`, `blank`, `inv`, `ok`, `em`, `cl`, `cs`, `fit`, `aut`).
+- `TopCtx I m₀ mE m1 bI`: `nautySpecG`'s precondition at the call memory `mE`
+  with initial memory `m₀`, and the entry (`initstatus` at `bI`, entry memory
+  `m1`). `TopBlocks I m₀ m1 bI cb`: `topNew` (caller blocks, `bD`, `bI`, the
+  nine allocations `cb i`) pairwise distinct and new in `m₀`, the allocations
+  new in `m1`, their capacities. `TempsOk I le`: the parameters' temporaries.
+- Bundles, each at its own memory, each after `BndB` keeping the previous one
+  as `prev` with the frame since:
+  `BndB … cb le m` (before `tInit`; frame from `m1` within `writesA`),
+  `BndC … le7 m7 cl le m` (before `tRoot`; frame from `m7` within `writesB`;
+  `init`'s store `cl`, orbits, statistics at literal offsets, workspace
+  globals), `BndD … leR mR t le m` (after the root call: `root` is the root
+  `SearchAtG` at `mR`, `search` the result, `emits` the words of `gens`,
+  `wp_tRootG`'s chain, frame and `retval`), `BndE … leP mP le m` (after
+  `wp_tPostG`: `postStateG` state, updated store, `SStepG`).
+- `SegA`..`SegE xi I : Prop` (definitions, continuation form, any `Q`;
+  `SegC` hands `Q.after t` on, `SegE` is for `topPost I mE`, the
+  `satisfies_internal` post). `nauty_satisfiesI` and `nauty_satisfiesG_of`
+  (the planned `nauty_satisfiesG` hypotheses plus `hA`..`hE`) are proved.
+- `Top/Seg/Tac.lean`: `tgn` normalises a side goal and sends each part by
+  shape to `top_ne` (classes: `NautyEnv` block, `topNew`/`topNew0` entry from
+  the `TopBlocks`/`TopBlocks0` hypothesis, external block, `fnsG` entry, `D`'s
+  workspace pair, a block with a hypothesis `z ∈ D.globs` or
+  `z ∈ D.graphBlocks …`; else fresh-against-valid), `top_mem`, `top_valid` (paths of
+  `∀ z, valid A z → valid B z` hypotheses, base facts from `TopCtx`),
+  `top_fresh`, `top_unch` (paths of `Unch` hypotheses, `Unch.trans_or`).
+  The helpers of the single-file attempt (`fam`, `arr_of_dyn`, `rperm_unch`,
+  …) are in `Seg` there.
+
+Segments:
+
+- A, `Top/Seg/A.lean` (`segA`, done, about a minute): `wp_headG`,
+  `wp_tSizes`, `wp_tMainG`, `wp_tAllocG`, `wp_tTc`, `wp_tOptsG`, `wp_tPtnG`,
+  ported from the single-file attempt with `tgn`. Disequalities of two
+  `NautyEnv` blocks go through `pw_split` on `NautyEnv.distinct` (the older
+  `env_ne`, with its `simp` length bound on the whole list, made the port
+  take over two minutes).
+- B, `Top/Seg/B.lean` (`segB`): `wp_tInitG` (its `hpre` from `BndB` and
+  `TopLawsG.pre_unch`; the init frame through `BndB.noWork`), `wp_tOrbits`,
+  `wp_tStats` (with `topS I cb`, `S.sb = 0` by `rfl`), `wp_tWork`. The tail of
+  `Top/NautyG.notes` on `top-generic-wip` has the `init` call. `Tables` after
+  `init` by `D.tables_unch` (only `wglobs` written).
+- C, `Top/Seg/C.lean` (`segC`): build `SearchAtG … (topS I cb) gl cl G I.root
+  true false` (the dense `Nauty.lean` from "the root search state" on, over
+  `FixedG`, `ScalarsG` (zero statics from `TopInitG.nauty.ints0` through the
+  frames), `StatsG`, `ArraysG` (`arr_of_dyn` on `BndB.zeros`, the store from
+  `BndC.canon` and `hblank`), `DynsG`, `WorkG`, `TablesG`, `distinct` from
+  `TopBlocks.pw` and `TopLawsG.null_blocks`/`init_blocks`, `TopHyps.inv`),
+  then `wp_tRootG` with `TopHyps.ok`, `aut`, and `em` for `emits`.
+- D, `Top/Seg/D.lean` (`segD`): `wp_tPostG` from `BndD` (`SValidG` from
+  `root.valid_all` and the frame, the three `inv*` globals outside the
+  search's blocks, `TopHyps.cl`/`cs`/`fit`).
+- E, `Top/Seg/E.lean` (`segE`): `wp_tFreeG` (the dense `Nauty.lean` from
+  `wp_tFree` on), then `topPost`: free `initstatus`, read the outputs off
+  `BndE.search`/`canon`, the store's blocks against `bopt` from
+  `BndC.canonNew` (`bc` or blocks new after `m7`), validity from `mE`.
+
+B through E depend only on the bundles, so they can go to parallel agents.
+A segment that needs a fact its start bundle lacks adds it to the bundle and
+to the segment that produces it. With all five, `nauty_satisfiesG` is
+`nauty_satisfiesG_of … segA segB segC segD segE`.
+
+Sparse side (not in these files): `TopLawsG.init_blocks` needs `initSpec`'s
+post for `init_sg` to say the blocks of the new store (`canonBlocks`) are
+pairwise distinct and none of them is a scratch block in use (`IsWork`);
+this goes in `Proofs/Dispatch/Sparse*`/`Proofs/Sparse/*`.
+
 ### New specifications (nausparse.c), with their HexGraphIso counterparts
 
 Each is a `*_satisfies` over `NautyEnv` for the sparse instance, with the
