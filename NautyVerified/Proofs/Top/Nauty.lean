@@ -1240,19 +1240,19 @@ theorem genWords_eq {γ : Array Nat} (hs : γ.size = n) :
     simp only [List.getElem_map, List.getElem_range, Array.getElem_toList]
     rw [getElem!_pos γ i hi]
 
+/-- The words of arrays of size `n` are their entries, tagged 1. -/
+theorem gensWords_sized (l : List (Array Nat)) (hl : ∀ γ ∈ l, γ.size = n) :
+    gensWords l n = l.flatMap (fun p => 1 :: p.toList.map (fun (i : Nat) => (i : Int))) := by
+  induction l with
+  | nil => rfl
+  | cons g l ih =>
+    simp only [gensWords, List.flatMap_cons] at ih ⊢
+    rw [ih (fun γ h => hl γ (List.mem_cons_of_mem _ h)), genWords_eq (hl g List.mem_cons_self)]
+
 /-- The words of the emitted generators are `expected`'s first block. -/
 theorem gensWords_emitted {k : Nat} (G : Colored n k) :
-    gensWords (runColoredTraced G).emitted.toList n = Harness.autosWords G := by
-  have key : ∀ l : List (Array Nat), (∀ γ ∈ l, γ.size = n) →
-      l.flatMap (fun g => genWords g n) =
-        l.flatMap (fun p => 1 :: p.toList.map (fun (i : Nat) => (i : Int))) := by
-    intro l hl
-    induction l with
-    | nil => rfl
-    | cons g l ih =>
-      simp only [List.flatMap_cons]
-      rw [ih (fun γ h => hl γ (List.mem_cons_of_mem _ h)), genWords_eq (hl g List.mem_cons_self)]
-  exact key _ fun γ hγ => (emitted_admitted G hγ).elim fun _ hp => size_of_autom hp
+    gensWords (runColoredTraced G).emitted.toList n = Harness.autosWords G :=
+  gensWords_sized _ fun γ hγ => (emitted_admitted G hγ).elim fun _ hp => size_of_autom hp
 
 /-- `main` meets its specification. -/
 theorem main_ok {k : Nat} (G : Colored n k) (ins : List Int)

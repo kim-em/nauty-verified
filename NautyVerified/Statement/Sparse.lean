@@ -49,12 +49,12 @@ def sparseRow {n : Nat} (r : Nauty.Sparse.Rows n) (i : Nat) : List Int :=
     (fun (u : Nat) => (u : Int)))
 
 /-- What `sparse_main` writes for a final state of HexGraphIso's sparse search:
-each generator (tag 1), the canonical labelling (2), the orbits (3), the
+each generator it emits (`emitted`, tag 1), the canonical labelling (2), the orbits (3), the
 canonical graph's rows (4) and the statistics (5), the last of which,
 `errstatus`, is 0. As for `expected`, the statistics are written as the C
 types hold them. -/
 def sparseOutput {n : Nat} (st : Nauty.Sparse.State n) : List Int :=
-  st.genTrace.toList.flatMap (fun p => 1 :: p.toList.map (fun (i : Nat) => (i : Int))) ++
+  st.emitted.toList.flatMap (fun p => 1 :: p.toList.map (fun (i : Nat) => (i : Int))) ++
   (2 :: st.canonlab.toList.map (fun (i : Nat) => (i : Int))) ++
   (3 :: st.orbits.toList.map (fun (i : Nat) => (i : Int))) ++
   (4 :: (List.range n).flatMap (sparseRow st.canong.toRows)) ++

@@ -7,6 +7,8 @@ import NautyVerified.Proofs.Search.EmitSparse
 import HexGraphIso.Nauty.Sparse.StoreResult
 import HexGraphIso.Nauty.Sparse.Result
 import HexGraphIso.Nauty.Sparse.Initial
+import HexGraphIso.Nauty.Sparse.GeneratedRoot
+import NautyVerified.Proofs.Search.Node.Emitted
 
 /-!
 # `nauty()` on a sparse graph, and `sparsenauty`
@@ -23,8 +25,11 @@ so its canonical labelling is `runColored G`'s, a permutation, and its store
 is installed (`Sparse.runState_store`, hence `sparseOps.Fits`).
 
 `sparsenauty_ok`: `sparsenauty_satisfies` with `nauty()` discharged and
-`SameResult` from `sameResult_run`. What remains are the emission laws for an
-`Em` and its words at the root.
+`SameResult` from `sameResult_run`, for an `Em` with the emission laws and
+its words at the root. `sparse_emWords_root`: the emitted words `emWordsG`
+(which have the laws, `sparseSteps`) at the root are the words of
+`runColored G`'s `emitted`; `sparse_gensWords_emitted`: those are
+`expectedSparse`'s first block.
 -/
 
 namespace NautyVerified.Proofs.Sparsenauty
@@ -161,5 +166,17 @@ theorem sparsenauty_ok (G : Sparse.Colored n k) (hn0 : 0 < n) (hnmax : n ≤ 655
   have h := sameResult_run G
   exact ⟨h.canonlab, h.orbits, h.rows, h.numorbits, h.numgenerators, h.numnodes, h.numbadleaves,
     h.maxlevel, h.tctotal, h.canupdates⟩
+
+theorem sparse_run_emitted (G : Sparse.Colored n k) (hn0 : 0 < n) (hn : n + 2 < nautyInfinity) :
+    (sparseRun G).2.emitted = (Nauty.Sparse.runColored G).emitted := by
+  obtain ⟨t', h⟩ := sparse_run_twG G hn0 hn
+  rw [h]; rfl
+
+/-- At the root, `emWordsG` is the words of HexGraphIso's emitted generators. -/
+theorem sparse_emWords_root (G : Sparse.Colored n k) (hn0 : 0 < n) (hn : n + 2 < nautyInfinity) :
+    emWordsG (graphOf G) true 1 (partOf G).2.length (sparseRoot G) =
+      gensWords (Nauty.Sparse.runColored G).emitted.toList n := by
+  rw [emWordsG_empty _ _ _ _ _ rfl]
+  exact congrArg (fun e => gensWords (Array.toList e) n) (sparse_run_emitted G hn0 hn)
 
 end NautyVerified.Proofs.Sparsenauty

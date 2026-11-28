@@ -12,11 +12,9 @@ HexGraphIso's sparse search computes on `G` (`expectedSparse G`): the same
 generators in the same order, canonical labelling, orbits, canonical graph
 (with nauty's neighbour order) and statistics.
 
-It is `sparsenauty_binary_correct_of` (`Statement/SparseOf.lean`) applied to
-the emission hypotheses (generators `gens` with `expectedSparse G`'s first
-block, an `Em` with the emission laws and its words at the root), which are
-not proved yet (Phase 7 of docs/PLAN.md: they need the re-pin of
-hex-graph-iso that adds `TraceRun.emitted`).
+It is `sparsenauty_binary_correct_of` (`Statement/SparseOf.lean`) at the
+emitted generators of `Sparse.runColored G` and their words `emWordsG`, which
+have the emission laws (`sparseSteps`).
 -/
 
 namespace NautyVerified.Statement
@@ -29,7 +27,13 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
-  sparsenauty_binary_correct_of G hn hmax hk hins hc (gens := sorry) sorry (Em := sorry)
-    sorry sorry sorry
+  have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
+    have : maxN = 65536 := rfl
+    simp only [Spec.SearchInf.nautyInfinity]; omega
+  sparsenauty_binary_correct_of G hn hmax hk hins hc _ (sparse_gensWords_emitted G)
+    (Proofs.Search.emWordsG (Proofs.Sparsenauty.graphOf G))
+    (Proofs.Search.emLawOffG (Proofs.Search.sparseSteps _))
+    (Proofs.Search.emLawFirstG (Proofs.Search.sparseSteps _))
+    (Proofs.Sparsenauty.sparse_emWords_root G hn hn')
 
 end NautyVerified.Statement

@@ -41,9 +41,9 @@ kernel_rfl funct_nvWriteS : Genv.find_funct_ptr sparseGe.genv_genv Sparsenauty.B
 def ioSparse : IOEnv sparseGe :=
   ⟨_, _, Sparsenauty.find_nvRead, Sparsenauty.find_nvWrite, funct_nvReadS, funct_nvWriteS⟩
 
-/-- `expectedSparse`'s first block: the words of HexGraphIso's generators. -/
+/-- `expectedSparse`'s first block: the words of HexGraphIso's emitted generators. -/
 def autosWordsS {n k : Nat} (G : Sparse.Colored n k) : List Int :=
-  (Nauty.Sparse.runColored G).genTrace.toList.flatMap
+  (Nauty.Sparse.runColored G).emitted.toList.flatMap
     (fun p => 1 :: p.toList.map (fun (i : Nat) => (i : Int)))
 
 theorem expectedSparse_eq {n k : Nat} (G : Sparse.Colored n k) :

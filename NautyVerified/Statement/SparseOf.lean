@@ -19,6 +19,8 @@ The sparse counterparts of `Statement/DenseOf.lean`:
   through `sparse_main_satisfies` and `sparsenauty_ok`, for generators `gens`
   whose words are `expectedSparse G`'s first block and an emission `Em` with
   the emission laws whose words at the root are those of `gens`.
+- `sparse_gensWords_emitted`: the words of `runColored G`'s emitted generators
+  are `expectedSparse G`'s first block.
 -/
 
 namespace NautyVerified.Statement
@@ -105,5 +107,13 @@ theorem sparsenauty_binary_correct_of {n k : Nat} (G : Sparse.Colored n k) (hn :
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
   sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hgens
     (Sparsenauty.sparsenauty_ok G hn hmax Em hOff hFirst gens hEm))
+
+/-- The words of the emitted generators are `expectedSparse`'s first block. -/
+theorem sparse_gensWords_emitted {n k : Nat} (G : Sparse.Colored n k) :
+    Search.gensWords (Nauty.Sparse.runColored G).emitted.toList n = SparseHarness.autosWordsS G := by
+  refine Top.gensWords_sized _ fun γ hγ => ?_
+  rw [← Nauty.Sparse.emittedGenerators_raw G] at hγ
+  obtain ⟨p, _, rfl⟩ := List.mem_map.mp hγ
+  simp
 
 end NautyVerified.Statement

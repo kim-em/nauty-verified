@@ -25,9 +25,9 @@ open Hex.GraphIso
 /-! ## The parts of `expectedSparse G` -/
 
 /-- The generators the binary writes (block 1 of `expectedSparse G`), as
-arrays of images. -/
+arrays of images: those HexGraphIso's search emits. -/
 def sparseGens {n k : Nat} (G : Sparse.Colored n k) : List (Array Nat) :=
-  (Nauty.Sparse.runColored G).genTrace.toList
+  (Nauty.Sparse.runColored G).emitted.toList
 
 /-- The neighbours in row `i` of the canonical graph, in the order the binary
 writes them (block 4 of `expectedSparse G` writes the degree, then these). -/
@@ -171,6 +171,15 @@ theorem sortedCanonRows_eq_iff {n k : Nat} (G H : Sparse.Colored n k) :
 
 /-! ## Generators and orbits -/
 
+/-- A written generator is the array of images of one of `Sparse.Aut.gens G`. -/
+theorem sparseGens_mem {n k : Nat} {G : Sparse.Colored n k} {p : Array Nat}
+    (hp : p ∈ sparseGens G) :
+    p.size = n ∧ ∃ q ∈ Sparse.Aut.gens G, ∀ i : Fin n, (q.get i).val = p[i.val]! := by
+  rw [sparseGens, ← Nauty.Sparse.emittedGenerators_raw G] at hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  refine ⟨by simp, q, hq, fun i => ?_⟩
+  rw [getElem!_pos _ i.val (by simp), Array.getElem_ofFn]
+
 /-- The generators the binary writes (block 1) are automorphisms of `G`, and
 every automorphism of `G` is a product of them (`Sparse.Aut.gens G` decodes
 the written arrays, losing none: `sparseGens_decode`). -/
@@ -179,8 +188,8 @@ theorem sparseGenerators_correct {n k : Nat} (G : Sparse.Colored n k) :
       ∃ q, (∀ i : Fin n, (q.get i).val = p[i.val]!) ∧ Sparse.IsIso G G q) ∧
     ∀ q, Sparse.IsIso G G q → Perm.Generated (Sparse.Aut.gens G) q := by
   refine ⟨fun p hp => ?_, fun q hq => Sparse.Aut.complete G hq⟩
-  obtain ⟨hs, q, hq, hv⟩ := Nauty.Sparse.runColored_trace G p (Array.mem_toList_iff.mp hp)
-  exact ⟨hs, q, fun i => (hv i).symm, hq⟩
+  obtain ⟨hs, q, hq, hv⟩ := sparseGens_mem hp
+  exact ⟨hs, q, hv, Sparse.Aut.gens_isIso hq⟩
 
 /-- `Sparse.Aut.gens G` is the decoding of the written generators, and each
 written generator decodes. -/
@@ -188,8 +197,8 @@ theorem sparseGens_decode {n k : Nat} (G : Sparse.Colored n k) :
     Sparse.Aut.gens G = (sparseGens G).filterMap (Perm.ofNatArray? n) ∧
       ∀ p ∈ sparseGens G, (Perm.ofNatArray? n p).isSome := by
   refine ⟨rfl, fun p hp => ?_⟩
-  obtain ⟨hs, q, _, hv⟩ := Nauty.Sparse.runColored_trace G p (Array.mem_toList_iff.mp hp)
-  rw [Perm.ofNatArray?_eq hs (fun v => (hv v).symm)]
+  obtain ⟨hs, q, _, hv⟩ := sparseGens_mem hp
+  rw [Perm.ofNatArray?_eq hs hv]
   rfl
 
 /-- The orbits the binary writes (block 3): two vertices get the same

@@ -141,14 +141,14 @@ theorem leafExit_twG {a b : Nat} (t : Array Int) (leaf : Leaf) (level : Nat) (st
         | .internal => ((Generic.Exit.done, twG (phi a b) t S) : Exit × SearchState n κ)
         | .autoFirst =>
           let s1 := admit (twG (phi a b) t S)
-          let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+          let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
           (Generic.Exit.unwind s2.gcaFirst false, s2)
         | .autoCanon =>
           let s1 := admit (twG (phi a b) t S)
           if s1.numorbits == (twG (phi a b) t S).numorbits then
             (Generic.Exit.unwind s1.gcaCanon (s1.gcaCanon != s1.gcaFirst), s1)
           else
-            let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+            let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
             if s2.orbits[s2.cosetindex]! < s2.cosetindex then (Generic.Exit.unwind s2.gcaFirst false, s2)
             else (Generic.Exit.unwind s2.gcaCanon (s2.gcaCanon != s2.gcaFirst), s2)
         | .better sr => pruneReturn level (install level sr (twG (phi a b) t S))
@@ -157,14 +157,14 @@ theorem leafExit_twG {a b : Nat} (t : Array Int) (leaf : Leaf) (level : Nat) (st
         | .internal => ((Generic.Exit.done, S) : Exit × SearchState n κ)
         | .autoFirst =>
           let s1 := admit S
-          let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+          let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
           (Generic.Exit.unwind s2.gcaFirst false, s2)
         | .autoCanon =>
           let s1 := admit S
           if s1.numorbits == S.numorbits then
             (Generic.Exit.unwind s1.gcaCanon (s1.gcaCanon != s1.gcaFirst), s1)
           else
-            let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+            let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
             if s2.orbits[s2.cosetindex]! < s2.cosetindex then (Generic.Exit.unwind s2.gcaFirst false, s2)
             else (Generic.Exit.unwind s2.gcaCanon (s2.gcaCanon != s2.gcaFirst), s2)
         | .better sr => pruneReturn level (install level sr S)
@@ -173,14 +173,14 @@ theorem leafExit_twG {a b : Nat} (t : Array Int) (leaf : Leaf) (level : Nat) (st
         | .internal => ((Generic.Exit.done, S) : Exit × SearchState n κ)
         | .autoFirst =>
           let s1 := admit S
-          let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+          let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
           (Generic.Exit.unwind s2.gcaFirst false, s2)
         | .autoCanon =>
           let s1 := admit S
           if s1.numorbits == S.numorbits then
             (Generic.Exit.unwind s1.gcaCanon (s1.gcaCanon != s1.gcaFirst), s1)
           else
-            let s2 := { s1 with numgenerators := s1.numgenerators + 1 }
+            let s2 := { s1 with numgenerators := s1.numgenerators + 1, emitted := s1.emitted.push s1.workperm }
             if s2.orbits[s2.cosetindex]! < s2.cosetindex then (Generic.Exit.unwind s2.gcaFirst false, s2)
             else (Generic.Exit.unwind s2.gcaCanon (s2.gcaCanon != s2.gcaFirst), s2)
         | .better sr => pruneReturn level (install level sr S)
@@ -198,18 +198,24 @@ theorem leafExit_twG {a b : Nat} (t : Array Int) (leaf : Leaf) (level : Nat) (st
         simp only [h1, h1', ite_false, Bool.false_eq_true]
         by_cases h2 : (admit S).orbits[(admit S).cosetindex]! < (admit S).cosetindex
         · have h2' : ({ twG (phi a b) t (admit S) with
-              numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).orbits[
+              numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).orbits[
               ({ twG (phi a b) t (admit S) with
-                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).cosetindex]! <
+                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).cosetindex]! <
               ({ twG (phi a b) t (admit S) with
-                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).cosetindex := h2
+                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).cosetindex := h2
           simp only [h2, h2', ite_true]; rfl
         · have h2' : ¬ ({ twG (phi a b) t (admit S) with
-              numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).orbits[
+              numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).orbits[
               ({ twG (phi a b) t (admit S) with
-                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).cosetindex]! <
+                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).cosetindex]! <
               ({ twG (phi a b) t (admit S) with
-                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1 } : SearchState n κ).cosetindex := h2
+                numgenerators := (twG (phi a b) t (admit S)).numgenerators + 1,
+                emitted := (twG (phi a b) t (admit S)).emitted.push (twG (phi a b) t (admit S)).workperm } : SearchState n κ).cosetindex := h2
           simp only [h2, h2', ite_false]; rfl
     | better sr =>
       simp only [install_twG]
