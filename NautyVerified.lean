@@ -135,6 +135,7 @@ import NautyVerified.Proofs.Top.Seg.Bundles
 import NautyVerified.Proofs.Top.Seg.Tac
 import NautyVerified.Proofs.Top.Seg.A
 import NautyVerified.Proofs.Top.Seg.B
+import NautyVerified.Proofs.Top.Seg.C
 import NautyVerified.Proofs.Top.Seg.D
 import NautyVerified.Proofs.Top.Nauty
 import NautyVerified.Proofs.Search.Node.Spec
