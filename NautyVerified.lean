@@ -414,3 +414,9 @@ import NautyVerified.Proofs.Sparse.Refine.Trivial.Edge
 import NautyVerified.Proofs.Sparse.Refine.Trivial.ResetK2
 import NautyVerified.Proofs.Sparse.Refine.Trivial.Pass
 import NautyVerified.Proofs.Sparse.Refine.Final
+import NautyVerified.Proofs.Sparsenauty.Syntax
+import NautyVerified.Proofs.Sparsenauty.Spec
+import NautyVerified.Proofs.Sparsenauty.Init
+import NautyVerified.Proofs.Sparsenauty.TopInit
+import NautyVerified.Proofs.Sparsenauty.Scan
+import NautyVerified.Proofs.Sparsenauty.Satisfies
