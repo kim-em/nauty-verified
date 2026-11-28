@@ -63,7 +63,7 @@ theorem wp_copy {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseGr
     (hvli : PTree.get id.vli le = some (.Vlong (lr VL)))
     (hdli : PTree.get id.dli le = some (.Vint (ir D)))
     (hk : PTree.get id.k le = some (.Vlong (lr K)))
-    (hVL : VL + D ≤ G.neighbors.size) (hKD : K + D ≤ N) (hN : N < 2147483648)
+    (hVL : VL + D ≤ G.neighbors.size) (hKD : K + D ≤ N) (hD31 : D < 2147483648)
     (hwp : Mem.load .Mint64 m Block.work1 (zOfInt 0) = some (.Vptr bW Ptrofs.zero))
     (hwarr : ArrayAt m .Mint32 bW 0 (fun p => .Vint (ir (((inverse n lab)[p]! : Nat) : Int))) n)
     (hn : n < 2147483648) (hsep : 0 < N → cbe ≠ be ∧ cbe ≠ bW ∧ cbe ≠ Block.work1)
@@ -75,7 +75,7 @@ theorem wp_copy {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseGr
       (∀ x, x ≠ id.j → x ≠ id.k → x ≠ id.t2 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
     Wp xi sge F (jloop copyBody) Q empty_env le m := by
-  have hD31 : D < 2147483648 := by omega
+  have hN := hcearr.size_lt
   let Fr := fun (le' : temp_env) => ∀ x, x ≠ id.j → x ≠ id.k → x ≠ id.t2 → PTree.get x le' = PTree.get x le
   let Mk := fun (q : Nat) (le' : temp_env) (m' : mem) => ∃ ev', ArrayAt m' .Mint32 cbe
       (intOfZ (Ptrofs.unsigned ceo)) ev' N ∧ (∀ e, e < K → ev' e = ev e) ∧

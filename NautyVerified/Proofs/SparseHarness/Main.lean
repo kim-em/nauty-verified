@@ -114,7 +114,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 2000000 in
 theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat))
     (ins : List Int) (hins : Statement.SparseEncodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
-    (hkmax : k ≤ Statement.maxN) (hE : G.graph.neighbors.size < 2147483648)
+    (hkmax : k ≤ Statement.maxN)
     (hgens : gensWords gens n = autosWordsS G)
     (hsn : ∀ gl bg bl bp bo bst bc, Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
       (sparsenautySpecF G gens gl bg bl bp bo bst bc)) :
@@ -165,6 +165,9 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
     rintro e le m ⟨bst, bsg, bc, rfl, rfl, hm₀, hS, hnew, hdist, hfst, hfsg, hfc⟩
     rw [sparse.fn.main.fn_body_eq, body_eq]
     have hmax : n ≤ 65536 := hmax
+    have hE : 4 * G.graph.neighbors.size < 2 ^ 62 := by
+      have := Nat.le_trans (size_le G.graph) (Nat.mul_le_mul hmax hmax)
+      omega
     have hk : k < 2147483648 := by have : k ≤ 65536 := hkmax; omega
     have hN : n < 2147483648 := by omega
     have hEn : ∀ x, x ≠ sparse.id.canong → x ≠ sparse.id.sg → x ≠ dense.id.stats →

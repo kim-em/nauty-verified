@@ -64,8 +64,15 @@ structure CanonRows {n : Nat} (R : Rows n) (samerows : Nat) (vv dv ev : Nat → 
   d : ∀ i < samerows, dv i = .Vint (ir (R.degree i))
   e : ∀ j < base R samerows, ev j = .Vint (ir R.neighbors[j]!)
   base_le : base R samerows ≤ R.neighbors.size
-  nde31 : R.neighbors.size < 2147483648
+  deg : ∀ i < samerows, R.degree i ≤ n
   small : ∀ j < base R samerows, R.neighbors[j]! < n
+
+/-- An `int` array's length fits the pointer arithmetic on it. -/
+theorem _root_.NautyVerified.Logic.ArrayAt.size_lt {m : mem} {b : block} {o : ptrofs} {vals : Nat → val}
+    {N : Nat} (h : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned o)) vals N) : N < 2 ^ 62 := by
+  have hf : intOfZ (Ptrofs.unsigned o) + 4 * (N : Int) < 2 ^ 64 := h.fits
+  have := h.base_nonneg
+  omega
 
 /-- The struct at `cofs` in `bc` holds `R` on its first `samerows` rows. -/
 structure CanonAt {n : Nat} (m : mem) (bc : block) (cofs : ptrofs) (R : Rows n) (samerows : Nat)

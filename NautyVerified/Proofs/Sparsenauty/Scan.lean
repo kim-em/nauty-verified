@@ -229,7 +229,6 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {n : Nat} (H : Hex.Spar
     (hda : ArrayAt m .Mint32 bd (intOfZ (Ptrofs.unsigned dofs)) (dVals H) n)
     (harr : ArrayAt m .Mint32 be (intOfZ (Ptrofs.unsigned eo)) (eVals H) H.neighbors.size)
     (hrd : Mem.valid_access m .Mint32 be (Ptrofs.unsigned eo) .Readable)
-    (hN : H.neighbors.size < 2147483648)
     (hnn : PTree.get sparse.id.n le = some (.Vint (ir n)))
     (hi0 : PTree.get sparse.id.i le = some (.Vint (ir 0)))
     (hv : PTree.get sparse.id.v le = some (.Vptr bv vo))
@@ -239,6 +238,7 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {n : Nat} (H : Hex.Spar
       (∀ x, x ≠ sparse.id.i → x ≠ sparse.id.ei → x ≠ sparse.id.eilim →
         PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
     Wp xi sge sparse.fn.sparsenauty scanLoop Q empty_env le m := by
+  have hN := harr.size_lt
   let Fr := fun (le' : temp_env) => ∀ x, x ≠ sparse.id.i → x ≠ sparse.id.ei → x ≠ sparse.id.eilim →
     PTree.get x le' = PTree.get x le
   let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
@@ -271,6 +271,7 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {n : Nat} (H : Hex.Spar
       have hhi := Sparse.offsets_last H (i := c + 1) hcn
       have hdeg : (Graph.ofGraph H).degree c =
           (Graph.ofGraph H).offsets[c + 1]! - (Graph.ofGraph H).offsets[c]! := rfl
+      have hdl := Sparse.degree_lt H hcn
       have hvi : Exec.evalExpr sge empty_env le' m'
           (.Ederef (.Ebinop .Oadd (Set.pv sparse.id.v) (Refine.tv sparse.id.i) (tptr tulong)) tulong) =
           some (.Vlong (lr (Graph.ofGraph H).offsets[c]!)) :=

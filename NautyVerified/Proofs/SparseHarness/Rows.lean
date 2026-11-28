@@ -93,7 +93,7 @@ theorem wp_rowsOut {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
   obtain ⟨vv, dv, ev, hva, hda, hea, hR⟩ := hC.rows
   have hbase : base R n = R.offsets[n]! := by unfold base; rw [ite_eq_right (by omega)]
   have hsz := hR.base_le
-  have h31 := hR.nde31
+  have h62 := hea.size_lt
   have hoff : ∀ i ≤ n, R.offsets[i]! ≤ R.neighbors.size := fun i hi =>
     Nat.le_trans (offs_mono hR (Nat.le_refl _) hi |> fun _ => offs_mono hR hi (Nat.le_refl n))
       (hbase ▸ hsz)
@@ -115,6 +115,7 @@ theorem wp_rowsOut {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, rfl, Writes.nil, fun x h1 _ => temps_gso _ _ h1⟩
   · rintro k t le' m' hk ⟨-, hi, rfl, hwr, ho⟩
     have hdeg : R.degree k = R.offsets[k + 1]! - R.offsets[k]! := rfl
+    have hdk := hR.deg k hk
     have hmk := hR.mono k hk
     have hk1 := hoff (k + 1) (by omega)
     have hdk : Exec.evalExpr sparseGe e le' m degI = some (.Vint (ir (R.degree k : Int))) := by

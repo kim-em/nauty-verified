@@ -132,7 +132,7 @@ theorem wp_row {n : Nat} {Q : Post} {m : mem} {le : temp_env} {G : Hex.SparseGra
   let g := Graph.ofGraph G
   have hn31 := hf.n31
   have hrows := hf.rows
-  have hnd := hrows.nde31
+  have hnd := hf.cearr.size_lt
   have hlc := hf.hls c hc
   have hoc := hrows.mono c hc
   have hend := hrows.end_le hc
@@ -178,7 +178,7 @@ theorem wp_row {n : Nat} {Q : Post} {m : mem} {le : temp_env} {G : Hex.SparseGra
   have hdi4 : PTree.get id.di le4 = some (.Vint (ir (R.degree c))) := by
     simp (config := {decide := true}) only [le4, le3, le2, temps_gso, temps_gss]
   have hdli4 : PTree.get id.dli le4 = some (.Vint (ir (g.degree lab[c]!))) := temps_gss _ _ _
-  have hRd31 : R.degree c < 2147483648 := by omega
+  have hRd31 : R.degree c < 2147483648 := by have := hrows.deg c hc; omega
   wp_step; wp_step; wp_step
   apply wp_if_eval
   rw [Exec.evalExpr, show Exec.evalExpr sge empty_env le4 m (tv id.di) = _ from hdi4,
@@ -232,7 +232,7 @@ theorem wp_row {n : Nat} {Q : Post} {m : mem} {le : temp_env} {G : Hex.SparseGra
         hVD := by rw [hRd]; omega
         earr := hf7.earr
         hVL := by rw [hdD]; omega
-        wptr := hf7.wptr, warr := hf7.warr, invlt := hf7.invlt, n31 := hn31, nde31 := hnd }
+        wptr := hf7.wptr, warr := hf7.warr, invlt := hf7.invlt, n31 := hn31, d31 := hRd31 }
     wp_step
     refine wp_markLoop hL hM6 hnc hbelow hsepb ?_
     intro le8 m8 marks8 hM8 hhit hu8 hg8 ho8

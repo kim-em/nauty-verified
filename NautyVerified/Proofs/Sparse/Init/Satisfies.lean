@@ -71,7 +71,7 @@ def initSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs) (bv
     intOfZ (Ptrofs.unsigned cofs) + 72 < 2 ^ 64 ∧
     Mem.load .Mint32 m bo (fofs oofs 0) = some (.Vint (ir 1)) ∧
     Mem.valid_access m .Mint32 bst (Ptrofs.unsigned stofs) .Writable ∧
-    0 < n ∧ n < 2147483648 ∧ G.neighbors.size < 2147483648 ∧
+    0 < n ∧ n < 2147483648 ∧ 4 * G.neighbors.size < 2 ^ 62 ∧
     bc ≠ bsg ∧ bc ≠ bst
   post _ m t _ m' := t = E0 ∧ ∃ capV bV capD bD capE bE,
     FieldDyn m' bc (fo cofs 8) (fo cofs 48) 8 capV bV ∧
@@ -208,7 +208,7 @@ theorem init_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : p
     wp_step
     refine wp_dynalloc1F (p := id.sh) hsh2 (lval_v _ _) (lval_vlen _ _) (c := 8) rfl hV0
       (fun m' hu => eval_fld hsg2 (lval_nv _ _) rfl (by rw [hu.load _ _ _ (nS0 hcg.symm)]; exact hgr.nv))
-      hcN hn31 (by omega) (by decide) (by decide) ?_
+      hcN (by omega) (by omega) (by decide) (by decide) ?_
     intro le1 m1 capV bV hV1 hnV hu1 hf1 hor1 hg1 hle1
     simp only [E0_append]
     have hVp : 0 < capV := by omega
@@ -237,7 +237,7 @@ theorem init_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : p
     wp_step
     refine wp_dynalloc1F (p := id.sh) hsh1 (lval_d _ _) (lval_dlen _ _) (c := 4) rfl hD1
       (fun m' hu => eval_fld hsg1 (lval_nv _ _) rfl (by rw [hu.load _ _ _ (nS0 hcg.symm)]; exact hnv1))
-      hcN hn31 (by omega) (by decide) (by decide) ?_
+      hcN (by omega) (by omega) (by decide) (by decide) ?_
     intro le2' m2 capD bD hD2 hnD hu2 hf2 hor2 hg2 hle2
     simp only [E0_append]
     have hDp : 0 < capD := by omega
@@ -266,7 +266,7 @@ theorem init_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : p
       rw [hu2.load _ _ _ (nS hbsg1 hcg.symm), hu1.load _ _ _ (nS hbsg hcg.symm)]; exact hgr.nde
     refine wp_dynalloc1F (p := id.sh) hsh2' (lval_e _ _) (lval_elen _ _) (c := 4) rfl hE2
       (fun m' hu => eval_fld hsg2' (lval_nde _ _) rfl (by rw [hu.load _ _ _ (nS0 hcg.symm)]; exact hnde2))
-      hcE hd31 (by omega) (by decide) (by decide) ?_
+      hcE (by omega) (by omega) (by decide) (by decide) ?_
     intro le3 m3 capE bE hE3 hnE hu3 hf3 hor3 hg3 hle3
     have hEnew : 0 < capE → ¬ Mem.valid_block m2 bE := fun hEp => by
       rcases hor3 with ⟨h, -⟩ | ⟨h, -⟩
@@ -394,7 +394,7 @@ theorem init_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : p
           rows := ⟨vv, dv, ev, hvv, hdv, by rw [hbsz]; exact hev,
             ⟨Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (Nat.not_lt_zero _),
               fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (by rw [hb0]; exact Nat.not_lt_zero _),
-              by rw [hb0]; exact Nat.zero_le _, by rw [hbsz]; exact hd31,
+              by rw [hb0]; exact Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _),
               fun _ h => absurd h (by rw [hb0]; exact Nat.not_lt_zero _)⟩⟩ }
     · rw [hu6.load _ _ _ hcs']
       refine Updatecan.load_field_other hw48 (by decide) (by decide) (by decide) (by decide)

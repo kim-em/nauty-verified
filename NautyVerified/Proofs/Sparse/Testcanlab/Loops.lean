@@ -55,7 +55,7 @@ structure LoopCtx {n : Nat} (m : mem) (le : temp_env) (G : Hex.SparseGraph n) (b
   warr : ArrayAt m .Mint32 bW 0 (fun p => .Vint (ir (((inverse n lab)[p]! : Nat) : Int))) n
   invlt : ∀ p : Nat, (inverse n lab)[p]! < n
   n31 : n < 2147483648
-  nde31 : R.neighbors.size < 2147483648
+  d31 : D < 2147483648
 
 theorem LoopCtx.temps {n : Nat} {m : mem} {le le' : temp_env} {G : Hex.SparseGraph n} {be : block}
     {eo : ptrofs} {R : Rows n} {cbe : block} {ceo : ptrofs} {ev : Nat → val} {bW : block}
@@ -84,8 +84,7 @@ theorem LoopCtx.mem {n : Nat} {m m' : mem} {le : temp_env} {G : Hex.SparseGraph 
 theorem D_lt {n : Nat} {m : mem} {le : temp_env} {G : Hex.SparseGraph n} {be : block}
     {eo : ptrofs} {R : Rows n} {cbe : block} {ceo : ptrofs} {ev : Nat → val} {bW : block}
     {lab : Array Nat} {D VI VL : Nat} (h : LoopCtx m le G be eo R cbe ceo ev bW lab D VI VL) :
-    D < 2147483648 := by
-  have := h.hVD; have := h.nde31; omega
+    D < 2147483648 := h.d31
 
 /-- `ce[vi + j]`. -/
 theorem eval_ceat {n : Nat} {m : mem} {le : temp_env} {G : Hex.SparseGraph n} {be : block}
@@ -93,7 +92,7 @@ theorem eval_ceat {n : Nat} {m : mem} {le : temp_env} {G : Hex.SparseGraph n} {b
     {lab : Array Nat} {D VI VL : Nat} (h : LoopCtx m le G be eo R cbe ceo ev bW lab D VI VL)
     {k : Nat} (hj : PTree.get id.j le = some (.Vlong (lr k))) (hk : k < D) :
     Exec.evalExpr sge empty_env le m ceat = some (.Vint (ir ((R.neighbors[VI + k]! : Nat) : Int))) := by
-  have hnd := h.nde31
+  have hnd := h.cearr.size_lt
   have hVD := h.hVD
   rw [← h.cev k hk]
   refine eval_idx_l h.cearr (by omega)

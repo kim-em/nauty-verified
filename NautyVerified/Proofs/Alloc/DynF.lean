@@ -82,7 +82,7 @@ structure FieldDyn (m : mem) (bc : block) (po so : ptrofs) (c cap : Nat) (b : bl
   apart : Apart .Mint64 (Ptrofs.unsigned po) so
   bne : 0 < cap → b ≠ bc
   small : c * cap < 2 ^ 62
-  capLt : cap < 2147483648
+  capLt : cap < 2 ^ 62
   null : cap = 0 → Mem.load .Mint64 m bc (Ptrofs.unsigned po) = some Vnullptr
 
 /-- Block `bc` changed only in the 8-byte fields at `po` and `so`. -/
@@ -241,7 +241,7 @@ theorem wp_dynalloc1F {e : env} {f : function} {Q : Post} {le : temp_env} {m : m
     (hx : ∀ m', Unch m m' (fun z => z = bc ∨ (0 < cap ∧ z = b)) →
       Exec.evalExpr ge e le m' szE = some vx)
     (hcast : ∀ m', Cfrontend.Cop.sem_cast vx (typeof szE) tulong m' = some (.Vlong (lr n)))
-    (hn : n < 2147483648) (hcn : c * n < 2 ^ 62) (hpt1 : p ≠ t1) (hpt2 : p ≠ t2)
+    (hn : n < 2 ^ 62) (hcn : c * n < 2 ^ 62) (hpt1 : p ≠ t1) (hpt2 : p ≠ t2)
     (hQ : ∀ le' m' cap' b', FieldDyn m' bc po so c cap' b' → n ≤ cap' →
       Unch m m' (fun z => z = bc ∨ (0 < cap ∧ z = b) ∨ (¬ Mem.valid_block m b' ∧ z = b')) →
       FieldFrame m m' bc po so →

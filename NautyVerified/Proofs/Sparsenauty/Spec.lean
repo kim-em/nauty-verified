@@ -105,7 +105,7 @@ def sparsenautySpec {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat
       (∀ z, Mem.valid_block m₀ z → Mem.valid_block m z) ∧
       ∀ z ∈ callerBlocks gl bg bl bp bo bst bc, ¬ Mem.valid_block m₀ z ∧ Mem.valid_block m z) ∧
     OptionsAt m ∧
-    sparseGraphRep m gl bg Ptrofs.zero (graphOf G) ∧ G.graph.neighbors.size < 2147483648 ∧
+    sparseGraphRep m gl bg Ptrofs.zero (graphOf G) ∧ 4 * G.graph.neighbors.size < 2 ^ 62 ∧
     ArrayAt m .Mint32 bl 0 (ints (partOf G).1) n ∧
     ArrayAt m .Mint32 bp 0 (ints (Harness.harnessPtn n (partOf G).2)) n ∧
     (∃ v, ArrayAt m .Mint32 bo 0 v n) ∧

@@ -71,7 +71,8 @@ def ofSparseSt {n : Nat} (r : Sparse.RefineSt n) : RefineSt n :=
   Gr := Sparse.Graph
   Store := Sparse.Rows
   StoreOk {n} g c := c.offsets.size = n + 1 ∧ c.neighbors.size = g.neighbors.size
-  GraphOk g := g.neighbors.size < 2147483648
+  -- `init_sg` allocates `canong`'s `e` with `4 * nde` bytes.
+  GraphOk g := 4 * g.neighbors.size < 2 ^ 62
   blank g := g.blank
   refine g level lab ptn active numcells := ofSparseSt (Sparse.refine g level lab ptn active numcells)
   targetcell := Sparse.targetcell
@@ -168,7 +169,7 @@ theorem _root_.NautyVerified.Proofs.Sparse.CanonRows.le {n : Nat} {R : Sparse.Ro
     · simp [h0]
     · rw [if_neg h0, if_neg (by omega)]; exact h.offsets_le hle (Nat.le_refl _)
   exact ⟨Nat.le_trans hle h.bound, fun i hi => h.mono i (by omega), fun i hi => h.v i (by omega),
-    fun i hi => h.d i (by omega), fun j hj => h.e j (by omega), Nat.le_trans hb h.base_le, h.nde31,
+    fun i hi => h.d i (by omega), fun j hj => h.e j (by omega), Nat.le_trans hb h.base_le, fun i hi => h.deg i (by omega),
     fun j hj => h.small j (by omega)⟩
 
 theorem valid_of_load {m : mem} {chunk : memory_chunk} {b : block} {ofs : Z} {v : val}

@@ -132,7 +132,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 2000000 in
 theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f : function}
     {s : statement} {Q : Post} {e : env} {le : temp_env} {m : mem} {bsg bc : block}
-    (hn0 : 0 < n) (hN : n < 2147483648) (hE : G.graph.neighbors.size < 2147483648)
+    (hn0 : 0 < n) (hN : n < 2147483648) (hE : 4 * G.graph.neighbors.size < 2 ^ 62)
     (he : PTree.get dense.id.nv_read e = none) (hz : PTree.get dense.id.nauty_zalloc e = none)
     (hsg : PTree.get sparse.id.sg e = some (bsg, sgTy))
     (hcg : PTree.get sparse.id.canong e = some (bc, sgTy)) (hbc : bsg ≠ bc)
@@ -214,7 +214,7 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f 
   refine wp_sgStore 0 (by decide) hsg (Sparse.lval_nde bsg _) (by rfl) hnde8 (by rfl) hS8
     fun m9 h9 u9 g9 => ?_
   -- the edge array
-  have hA : (if G.graph.neighbors.size = 0 then 1 else G.graph.neighbors.size : Nat) < 2 ^ 31 := by
+  have hA : (if G.graph.neighbors.size = 0 then 1 else G.graph.neighbors.size : Nat) < 2 ^ 60 := by
     split <;> omega
   wp_seqs
   refine wp_eSize (by omega) hnde8 ?_

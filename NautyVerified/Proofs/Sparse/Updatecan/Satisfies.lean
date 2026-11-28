@@ -178,7 +178,7 @@ theorem locate {n : Nat} (g : Graph n) (lab : Array Nat) (s b0 : Nat) :
 theorem canonRows_update {n : Nat} (G : Hex.SparseGraph n) (R : Rows n) (lab : Array Nat) (sr : Nat)
     {vv dv ev vv' dv' ev' : Nat → val} (hrows : CanonRows R sr vv dv ev) (hsz : R.offsets.size = n + 1)
     (hfit : start (Graph.ofGraph G) lab sr (base R sr) (n - sr) ≤ R.neighbors.size) (hn0 : 0 < n)
-    (hlsz : lab.size = n)
+    (hlsz : lab.size = n) (hls : ∀ j < n, lab[j]! < n)
     (P1 : ∀ i < sr, vv' i = vv i ∧ dv' i = dv i)
     (P2 : ∀ q < n - sr, vv' (sr + q) = .Vlong (lr (start (Graph.ofGraph G) lab sr (base R sr) q)) ∧
       dv' (sr + q) = .Vint (ir ((Graph.ofGraph G).degree lab[sr + q]!)))
@@ -207,8 +207,8 @@ theorem canonRows_update {n : Nat} (G : Hex.SparseGraph n) (R : Rows n) (lab : A
     by_cases h : i < sr
     · rw [ite_eq_left h]; exact B.1 i h
     · rw [ite_eq_right h]; have := hoff (i - sr) (by omega); rwa [show sr + (i - sr) = i by omega] at this
-  refine ⟨Nat.le_refl _, fun i hi => ?_, fun i hi => ?_, fun i hi => ?_, fun j hj => ?_, ?_, ?_,
-    fun j hj => ?_⟩
+  refine ⟨Nat.le_refl _, fun i hi => ?_, fun i hi => ?_, fun i hi => ?_, fun j hj => ?_, ?_,
+    fun i hi => ?_, fun j hj => ?_⟩
   · -- mono
     rw [hofs i (by omega), hofs (i + 1) (by omega)]
     by_cases h1 : i + 1 < sr
@@ -249,7 +249,21 @@ theorem canonRows_update {n : Nat} (G : Hex.SparseGraph n) (R : Rows n) (lab : A
       rw [hstq] at h2
       rw [P4 q hq d (by omega), U.2 q hq d (by omega)]
   · rw [hbase', S.2]; exact hfit
-  · rw [S.2]; exact hrows.nde31
+  · -- deg
+    show (Hex.GraphIso.Nauty.Sparse.updatecan (Graph.ofGraph G) R lab sr).offsets[i + 1]! -
+      (Hex.GraphIso.Nauty.Sparse.updatecan (Graph.ofGraph G) R lab sr).offsets[i]! ≤ n
+    rw [hofs i (by omega), hofs (i + 1) (by omega)]
+    by_cases h : i < sr
+    · rw [ite_eq_left h]
+      by_cases h1 : i + 1 < sr
+      · rw [ite_eq_left h1]; exact hrows.deg i h
+      · rw [ite_eq_right h1, show i + 1 - sr = 0 by omega]
+        have e : start (Graph.ofGraph G) lab sr (base R sr) 0 = R.offsets[i + 1]! := by
+          show base R sr = _; rw [hbsr (by omega), show sr = i + 1 by omega]
+        rw [e]; exact hrows.deg i h
+    · rw [ite_eq_right h, ite_eq_right (by omega), show i + 1 - sr = (i - sr) + 1 by omega, hstq,
+        show sr + (i - sr) = i by omega, Nat.add_sub_cancel_left]
+      exact degree_lt G (hls i hi)
   · rw [hbase'] at hj
     by_cases h : j < base R sr
     · rw [B.2 j (by simpa [base] using h)]; exact hrows.small j h
@@ -271,7 +285,6 @@ theorem wp_setK {n : Nat} {Q : Post} {le : temp_env} {m : mem} {R : Rows n} {sr 
       (∀ x, x ≠ id.k → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
     Wp xi sge F setK Q empty_env le m := by
   have hsr := hrows.bound
-  have hnd := hrows.nde31
   wp_step; wp_step
   apply wp_if_eval
   rw [Exec.evalExpr, show Exec.evalExpr sge empty_env le m (tv id.samerows) = _ from hsrV]
@@ -304,7 +317,7 @@ theorem wp_setK {n : Nat} {Q : Post} {le : temp_env} {m : mem} {R : Rows n} {sr 
     have hdeg : R.degree (sr - 1) = R.offsets[sr]! - R.offsets[sr - 1]! := by
       show R.offsets[sr - 1 + 1]! - _ = _; rw [show sr - 1 + 1 = sr by omega]
     have hd31 : R.degree (sr - 1) < 2147483648 := by
-      have := hrows.base_le; rw [hdeg]; omega
+      have := hrows.deg (sr - 1) (by omega); omega
     simp only [typeof, cop, cast_l_i _ hd31, Sparse.lr_add]
     refine hQ _ ?_ fun x hx => temps_gso _ _ hx
     rw [temps_gss, hb, hdeg, Nat.add_sub_cancel' hi]
@@ -331,7 +344,6 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
     rw [sparse.fn.updatecan_sg.fn_body_eq, body_eq]
     obtain ⟨vv, dv, ev, hcvarr, hcdarr, hcearr, hrows⟩ := hca.rows
     have hsr := hrows.bound
-    have hnd := hrows.nde31
     let le0 := entryTemps bsg sofs bc cofs bl lofs sr M n
     wp_step
     refine wp_vdew (bsg := bsg) (sofs := sofs)
@@ -511,7 +523,7 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
         have hKD : st p + g.degree lab[sr + p]! ≤ R.neighbors.size := by
           rw [← hstq]; exact Nat.le_trans (hst_le (by omega)) hfit
         refine wp_row hf' hi hpn hk' (by rw [ho' _ (by decide) (by decide), ho5 _ (by decide)]; exact hceV)
-          hcv' hcd' hce' hKD hnd hsepR ⟨hc12, fun h => ⟨hc13 h, hc23 h⟩⟩ ?_
+          hcv' hcd' hce' hKD hsepR ⟨hc12, fun h => ⟨hc13 h, hc23 h⟩⟩ ?_
         intro le'' m'' ev'' hcv'' hcd'' hce'' hlow hrow hk'' hu'' hK1' hK2' hK3' hg'' ho''
         refine ⟨by simp, rfl, p, by omega, rfl, by rw [ho'' _ (by decide)]; exact hi,
           upd vv' (sr + p) (.Vlong (lr (st p))), upd dv' (sr + p) (.Vint (ir (g.degree lab[sr + p]!))), ev'',
@@ -565,7 +577,7 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
             w := fld (.inr ⟨by decide, by decide⟩) hca.w
             rows := ⟨vv', dv', ev', hcv', hcd',
               by rw [(Hex.GraphIso.Nauty.Sparse.updatecan_sizes _ R lab sr).2]; exact hce',
-              canonRows_update G R lab sr hrows hosz hfit hn0 hlsz P1 (by simpa using P2) P3
+              canonRows_update G R lab sr hrows hosz hfit hn0 hlsz hls P1 (by simpa using P2) P3
                 (by simpa using P4)⟩ }
         have hnv : Mem.load .Mint32 m' bc (fofs cofs 16) = some (.Vint (ir n)) := by
           rw [hu'.load _ _ _ hbcS, hu4.load _ _ _ hbcW1]

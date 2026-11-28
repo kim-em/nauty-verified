@@ -219,10 +219,6 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     rw [hfield _ _ _ _ _ _ (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hsg2)
       (Sparse.lval_e _ _) rfl hsg.e]
     simp only [E0_append]
-    have hNH : H.neighbors.size < 2147483648 := by
-      have := congrArg (fun g => g.neighbors.size) hHG
-      have h' : (graphOf G).neighbors.size < 2147483648 := hgok
-      exact Nat.lt_of_le_of_lt (Nat.le_of_eq this) h'
     let le3 := PTree.set sparse.id.e (.Vptr gl.be gl.eo) (PTree.set sparse.id.d (.Vptr gl.bd gl.dofs)
       (PTree.set sparse.id.v (.Vptr gl.bv gl.vo) le2))
     have hT3 : ∀ x, x ≠ sparse.id.m → x ≠ sparse.id.n → x ≠ sparse.id.digraph → x ≠ sparse.id.v →
@@ -232,7 +228,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     wp_step; wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr]
-    refine wp_scanLoop H (by omega) hsg.varr hsg.darr hsg.earr hrd hNH ?_ (temps_gss _ _ _) ?_ ?_ ?_ ?_
+    refine wp_scanLoop H (by omega) hsg.varr hsg.darr hsg.earr hrd ?_ (temps_gss _ _ _) ?_ ?_ ?_ ?_
     · rw [temps_gso _ _ (by decide)]
       simp (config := {decide := true}) only [le3, le2, le1, le0, temps_gso, temps_gss]
     · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]

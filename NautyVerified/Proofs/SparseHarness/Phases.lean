@@ -58,7 +58,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 2000000 in
 theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) (io : IOEnv sparseGe)
     (hn0 : 0 < n) (hmax : n ≤ 65536) (hk : k < 2147483648)
-    (hE : G.graph.neighbors.size < 2147483648)
+    (hE : 4 * G.graph.neighbors.size < 2 ^ 62)
     (hsn : ∀ gl bg bl bp bo bst bc, Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
       (sparsenautySpecF G gens gl bg bl bp bo bst bc))
     {Q : Post} {e : env} {le : temp_env} {m₀ m : mem} {bst bsg bc bcol bl bp bo : block}

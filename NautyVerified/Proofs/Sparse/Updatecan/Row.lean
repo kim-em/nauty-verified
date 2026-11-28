@@ -92,7 +92,7 @@ theorem wp_row {n : Nat} {Q : Post} {m : mem} {le : temp_env} {G : Hex.SparseGra
     (hcvarr : ArrayAt m .Mint64 cbv (intOfZ (Ptrofs.unsigned cvo)) vv n)
     (hcdarr : ArrayAt m .Mint32 cbd (intOfZ (Ptrofs.unsigned cdofs)) dv n)
     (hcearr : ArrayAt m .Mint32 cbe (intOfZ (Ptrofs.unsigned ceo)) ev N)
-    (hKD : K + (Graph.ofGraph G).degree lab[c]! ≤ N) (hN : N < 2147483648)
+    (hKD : K + (Graph.ofGraph G).degree lab[c]! ≤ N)
     (hsep : ∀ z, (z = cbv ∨ z = cbd ∨ (0 < N ∧ z = cbe)) → z ≠ bv ∧ z ≠ bd ∧ z ≠ be ∧ z ≠ bl ∧
       z ≠ Block.work1 ∧ z ≠ bW)
     (hcc : cbv ≠ cbd ∧ (0 < N → cbv ≠ cbe ∧ cbd ≠ cbe))
@@ -173,7 +173,7 @@ theorem wp_row {n : Nat} {Q : Post} {m : mem} {le : temp_env} {G : Hex.SparseGra
   refine wp_copy (D := (Graph.ofGraph G).degree lab[c]!) hce4 hce2 hf4.he hf4.earr (temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk)
-    (by omega) hKD hN hf4.wptr hf4.warr hn31
+    (by omega) hKD (by omega) hf4.wptr hf4.warr hn31
     (fun hN => ⟨(hs3 hN).2.2.1, (hs3 hN).2.2.2.2.2, (hs3 hN).2.2.2.2.1⟩) ?_
   intro le5 m5 ev' hce5 hlow hrow hk5 hu5 hkp5 hg5 ho5
   refine hQ le5 m5 ev' (hcv2.unch hu5 (fun h => (hcc.2 h.1).1 h.2)) (hcd2.unch hu5 (fun h => (hcc.2 h.1).2 h.2)) hce5
