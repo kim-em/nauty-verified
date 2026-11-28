@@ -1,4 +1,4 @@
-import NautyVerified.Statement.Sparse
+import NautyVerified.Statement.SparseOf
 
 /-!
 # The end-to-end theorem for sparse nauty
@@ -11,11 +11,11 @@ HexGraphIso's sparse search computes on `G` (`expectedSparse G`): the same
 generators in the same order, canonical labelling, orbits, canonical graph
 (with nauty's neighbour order) and statistics.
 
-It is `binary_of_backward` through `sparse_backward`, given one execution of
-the pinned Clight that reads `sparseInput G` and writes `expectedSparse G`.
-That execution is not proved yet (Phase 7 of docs/PLAN.md); it comes from a
-specification of `sparse_main`'s `main`, as `exec_of_main` and `main_ok`
-give the dense one.
+It is `sparse_binary_of_main` (`Statement/SparseOf.lean`), given that
+`sparse_main`'s `main` meets `sparseMainSpec G ins`. That is not proved yet
+(Phase 7 of docs/PLAN.md); it comes from `sparse_main`'s proof relative to
+`sparsenautySpec` and `sparsenauty_satisfies`, as `main_ok` gives the dense
+one.
 -/
 
 namespace NautyVerified.Statement
@@ -28,6 +28,6 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
-  binary_of_backward (sparse_backward tp hc xi) sorry
+  sparse_binary_of_main G hc sorry
 
 end NautyVerified.Statement

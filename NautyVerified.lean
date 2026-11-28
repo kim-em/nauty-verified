@@ -420,3 +420,5 @@ import NautyVerified.Proofs.Sparsenauty.Init
 import NautyVerified.Proofs.Sparsenauty.TopInit
 import NautyVerified.Proofs.Sparsenauty.Scan
 import NautyVerified.Proofs.Sparsenauty.Satisfies
+import NautyVerified.Statement.SparseOf
+import NautyVerified.Proofs.SparseHarness.Spec
