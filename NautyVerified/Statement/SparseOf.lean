@@ -1,6 +1,7 @@
 import NautyVerified.Statement.DenseOf
 import NautyVerified.Proofs.SparseHarness.Spec
 import NautyVerified.Proofs.SparseHarness.Main
+import NautyVerified.Proofs.Sparsenauty.Nauty
 
 /-!
 # The end-to-end theorem for sparse nauty, from `main`'s specification
@@ -15,8 +16,9 @@ The sparse counterparts of `Statement/DenseOf.lean`:
 - `sparse_binary_of_main`: `sparsenauty_binary_correct`'s statement from
   `main` meeting `sparseMainSpec G ins`.
 - `sparsenauty_binary_correct_of`: `sparsenauty_binary_correct`'s statement
-  from `sparsenauty` meeting `sparsenautySpec` (`sparse_main_satisfies`),
-  for generators `gens` whose words are `expectedSparse G`'s first block.
+  through `sparse_main_satisfies` and `sparsenauty_ok`, for generators `gens`
+  whose words are `expectedSparse G`'s first block and an emission `Em` with
+  the emission laws whose words at the root are those of `gens`.
 -/
 
 namespace NautyVerified.Statement
@@ -87,17 +89,21 @@ theorem sparse_binary_of_main {n k : Nat} (G : Sparse.Colored n k) {ins : List I
   subst hv
   exact ⟨_, _, t, hinit, hstar, .intro _ m', hr, hz, hw⟩
 
-/-- `sparsenauty_binary_correct`, given `sparsenauty`'s specification with the
-`sg` and `canong` locals kept freeable (`sparsenautySpec`) and the emitted
-generators' words. -/
+/-- `sparsenauty_binary_correct`, given generators `gens` whose words are
+`expectedSparse G`'s first block and an `Em` with the emission laws whose words
+at the root are those of `gens` (`sparsenauty_ok`). -/
 theorem sparsenauty_binary_correct_of {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
     {tp : X86.Asm.program} (hc : SparseCompiled tp)
     (gens : List (Array Nat)) (hgens : Search.gensWords gens n = SparseHarness.autosWordsS G)
-    (hsn : ∀ gl bg bl bp bo bst bc, Satisfies xi Program.sparseGe (.Internal Source.sparse.fn.sparsenauty)
-      (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc)) :
+    (Em : Bool → Nat → Nat → Hex.GraphIso.Nauty.Sparse.State n → List Int)
+    (hOff : Search.EmLawOffG Em (Sparsenauty.graphOf G))
+    (hFirst : Search.EmLawFirstG Em (Sparsenauty.graphOf G))
+    (hEm : Em true 1 (Sparsenauty.partOf G).2.length (Sparsenauty.sparseRoot G) =
+      Search.gensWords gens n) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
-  sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hgens hsn)
+  sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hgens
+    (Sparsenauty.sparsenauty_ok G hn hmax Em hOff hFirst gens hEm))
 
 end NautyVerified.Statement

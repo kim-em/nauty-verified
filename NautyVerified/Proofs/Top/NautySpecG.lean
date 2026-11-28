@@ -27,9 +27,11 @@ dispatch vector at `bdg`, the permissions of the procedures it calls, and the
 validity and separation of the globals.
 
 `TopLawsG D`: the facts about `D`'s store representation `nauty()` needs beyond
-`DispatchRep`: `CanonPre` depends on `canong`'s block only, with `init = NULL`
-the store is `canong`'s block alone, and after `init` the store's blocks are
-distinct and none of the procedures' scratch blocks in use.
+`DispatchRep`: `CanonPre` depends on `canong`'s block only, and with
+`init = NULL` the store is `canong`'s block alone. (With an `init` procedure,
+`initSpec`'s postcondition says the new store's blocks are distinct and none of
+them is a scratch block in use.) Instances: `topLaws_dense` (`Top/NautyG.lean`), `topLaws_sparse`
+(`Sparsenauty/Nauty.lean`).
 -/
 
 namespace NautyVerified.Proofs.Top
@@ -92,10 +94,6 @@ structure TopLawsG (D : DispatchRep ge O) : Prop where
     D.CanonPre m bc cofs M n → Unch m m' W → ¬ W bc → D.CanonPre m' bc cofs M n
   /-- With `init = NULL`, the store is `canong`'s block alone. -/
   null_blocks : D.init = Vnullptr → ∀ cl bc, D.canonBlocks cl bc = [bc]
-  /-- After `init`, the store's blocks are distinct and none of the scratch blocks. -/
-  init_blocks : D.init ≠ Vnullptr → ∀ {n : Nat} {m : mem} {cl : D.CLoc} {bc : block} {cofs : ptrofs}
-    {M : Nat} {c : O.Store n}, D.CanonRep m cl bc cofs M c 0 →
-    (D.canonBlocks cl bc).Pairwise (· ≠ ·) ∧ ∀ z ∈ D.canonBlocks cl bc, ¬ D.IsWork m z
 
 variable [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
 

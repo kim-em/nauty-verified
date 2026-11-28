@@ -325,6 +325,8 @@ theorem wp_tInitG (D : DispatchC ge O) {n : Nat} (G : O.Gr n) (gl : D.GLoc) {Q :
       Mem.valid_access m' .Mint32 bI (zOfInt 0) .Freeable →
       D.CanonRep m' cl bc Ptrofs.zero M (O.blank G) 0 →
       (D.init ≠ Vnullptr → ∀ z ∈ D.canonBlocks cl bc, z = bc ∨ ¬ Mem.valid_block m z) →
+      (D.init ≠ Vnullptr → (D.canonBlocks cl bc).Pairwise (· ≠ ·) ∧
+        ∀ z ∈ D.canonBlocks cl bc, ¬ D.IsWork m' z) →
       Unch m m' (fun z => z = E.g ∨ z = E.canong ∨ z = bI ∨
         (D.init ≠ Vnullptr ∧ (z = bc ∨ z ∈ D.wglobs ∨ D.IsWork m z ∨ ¬ Mem.valid_block m z))) →
       D.Work m' → (∀ z, D.IsWork m' z → D.IsWork m z ∨ ¬ Mem.valid_block m z) →
@@ -417,7 +419,7 @@ theorem wp_tInitG (D : DispatchC ge O) {n : Nat} (G : O.Gr n) (gl : D.GLoc) {Q :
     obtain ⟨cl, hcl⟩ := D.init_null hnull (hpre m5 hu15 hv15).2.2.1
     obtain ⟨hwk5, hwm5⟩ := hW hu15 hv15
     exact hQ m5 cl hg5 hc5 (hi3.unch hu5 (by simp only [not_or]; exact ⟨hgi, hgc⟩))
-      ⟨fun o ho => hp5 _ _ _ _ (hfi3.1 o ho), hfi3.2⟩ (hcl G) (fun h => absurd hnull h)
+      ⟨fun o ho => hp5 _ _ _ _ (hfi3.1 o ho), hfi3.2⟩ (hcl G) (fun h => absurd hnull h) (fun h => absurd hnull h)
       (hu15.mono fun _ h => h.elim .inl fun h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inl h)))
       hwk5 (fun z h => .inl (hwm5 z h)) hv15
   · -- `init` is a procedure: call it
@@ -475,7 +477,7 @@ theorem wp_tInitG (D : DispatchC ge O) {n : Nat} (G : O.Gr n) (gl : D.GLoc) {Q :
       rfl
     · refine ⟨rfl, hctx3, hgr3, hgo, hcp3, ?_, ⟨_, IntAt.arr hi3⟩, hsp3⟩
       exact (hgc1.unch hu123 (by simp only [not_or]; exact ⟨hog, hoc, hbo⟩)).load
-    rintro t v m4 ⟨rfl, hst4, cl, hcr, hcb, hstep, -, -⟩
+    rintro t v m4 ⟨rfl, hst4, cl, hcr, hcb, hstep, hpw4, hnw4⟩
     simp only [set_opttemp, seqPost, Post.after, E0_append]
     have hout : ∀ z ∈ E.blocks, z ≠ bc → z ≠ bI → ¬ D.IsWork m z → Mem.valid_block m3 z →
         ¬ (z ∈ [bc, bI] ∨ z ∈ D.wglobs ∨ D.IsWork m3 z ∨ ¬ Mem.valid_block m3 z) := by
@@ -526,7 +528,8 @@ theorem wp_tInitG (D : DispatchC ge O) {n : Nat} (G : O.Gr n) (gl : D.GLoc) {Q :
         · exact h' hvc3)
     refine hQ m5 cl hg5 hc5 ((hi4.unch hu5 (by simp only [not_or]; exact ⟨hgi, hgc⟩)))
       ⟨fun o ho => hp5 _ _ _ _ (hk4.perm _ _ (hfi3.1 o ho)), hfi3.2⟩ hcr5
-      (fun _ z hz => (hcb z hz).imp_right fun h h' => h (hv123 z h')) ?_ hwk5
+      (fun _ z hz => (hcb z hz).imp_right fun h h' => h (hv123 z h'))
+      (fun _ => ⟨hpw4, fun z hz h => hnw4 z hz (hwm5 z h)⟩) ?_ hwk5
       (fun z hz => (hstep.mono z (hwm5 z hz)).elim (fun h => .inl (hwm3 z h))
         fun h => .inr fun h' => h (hv123 z h'))
       (fun z h => hv5 _ (hstep.valid _ (hv123 z h)))

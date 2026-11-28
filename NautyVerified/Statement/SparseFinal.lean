@@ -11,13 +11,11 @@ HexGraphIso's sparse search computes on `G` (`expectedSparse G`): the same
 generators in the same order, canonical labelling, orbits, canonical graph
 (with nauty's neighbour order) and statistics.
 
-It is `sparse_binary_of_main` (`Statement/SparseOf.lean`), given that
-`sparse_main`'s `main` meets `sparseMainSpec G ins`. `sparse_main_satisfies`
-proves that relative to `sparsenautySpec` (which keeps the `sg` and `canong`
-locals freeable for `main`'s return) and the emitted generators' words;
-`sparsenauty_binary_correct_of` is this theorem under those hypotheses. What
-is missing (Phase 7 of docs/PLAN.md): `sparsenautySpec` from `nauty()`'s
-specification and the emission laws.
+It is `sparsenauty_binary_correct_of` (`Statement/SparseOf.lean`) applied to
+the emission hypotheses (generators `gens` with `expectedSparse G`'s first
+block, an `Em` with the emission laws and its words at the root), which are
+not proved yet (Phase 7 of docs/PLAN.md: they need the re-pin of
+hex-graph-iso that adds `TraceRun.emitted`).
 -/
 
 namespace NautyVerified.Statement
@@ -30,6 +28,7 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
-  sparse_binary_of_main G hc sorry
+  sparsenauty_binary_correct_of G hn hmax hk hins hc (gens := sorry) sorry (Em := sorry)
+    sorry sorry sorry
 
 end NautyVerified.Statement

@@ -502,8 +502,9 @@ writes `expectedSparse G`: `sparseOutput` of
 `Hex.GraphIso.Nauty.Sparse.runColored G` (generators, canonical labelling,
 orbits, the canonical rows in nauty's unsorted order with `dispatch_sparse`'s
 `cleanup = NULL`, the statistics). It is `binary_of_backward` (Compose.lean,
-generic over the Clight program) through `sparse_backward`, with one `sorry`
-for the execution of `main`. The generators block uses `genTrace` like the
+generic over the Clight program) through `sparse_backward`, and is
+`sparsenauty_binary_correct_of` with the emission hypotheses `sorry`, as for
+dense. The generators block uses `genTrace` like the
 dense statement and switches to `TraceRun.emitted` with the same re-pin
 (CI checks nauty's generators are a subsequence of `genTrace`; on CFI-120
 `genTrace` has seven more). `maxN` is the dense one: nausparse.c's `int`
@@ -515,8 +516,36 @@ Trusted base: unchanged. `sparse` is linked by the same `c_link` model; the
 `sparse.fresh = dense.fresh` is a SimplExpr context, which Phase 3's theorem
 quantifies over.
 
+Status: everything below the emission laws is proved.
+`sparsenauty_binary_correct_of G hn hmax hk hins hc gens hgens Em hOff hFirst
+hEm` (`Statement/SparseOf.lean`) has only the emission hypotheses: generators
+`gens` whose words are `expectedSparse G`'s first block (`hgens`), and an
+`Em : Bool → Nat → Nat → Sparse.State n → List Int` with `EmLawOffG`,
+`EmLawFirstG` for the sparse policy and words `gensWords gens n` at the root
+`sparseRoot G` (`hEm`). Remaining: discharge them for `TraceRun.emitted` after
+the hex-graph-iso re-pin (shared with Phase 6), which closes
+`sparsenauty_binary_correct`.
+
 ### Done
 
+- `nauty_satisfiesG` (`Top/NautyG.lean`): `nauty()` meets `nautySpecG` for
+  any `D : DispatchC`, classifier, policy link and node laws, given the
+  emission laws, `TopLawsG D` and the root and final-state facts
+  (`nauty_satisfiesG_of` with `segA`..`segE`). `TopLawsG` is `pre_unch` and
+  `null_blocks`; the store blocks after `init` come from `initSpec`'s post
+  (`wp_tInitG` hands them on, `BndC.canonPw`). Instances `topLaws_dense`,
+  `topLaws_sparse`. The dense `nauty_satisfies` keeps its own proof.
+- `Sparsenauty/Nauty.lean`: `sparse_nauty_satisfies` (`nauty_satisfiesG` at
+  `sparseDispatch`, `sparseClassifier`, `sparseLink`, `sparseLaws`, from the
+  root `sparseRoot G = sparseInitialC …` with the blank store): the cell ends
+  from the dense `part_facts` through `Sparse.initialPartition_eq`, `SInvG` at
+  the root (`sparse_root_inv`: `sparse_partFacts` of `NodeInv.initial`,
+  `SRest.initialC`), `sparseNodeOk_init`; the final state is
+  `Sparse.runState`'s up to `twG` (`sparse_run_twG`, from `sparse_node_inf`),
+  so `canonlab` is `runColored G`'s (`canonlab_perm`) and the store fits
+  (`runState_store`, `sparse_store_fits`); the callback is
+  `automCb_emit_sparse`. `sparsenauty_ok` is `sparsenauty_satisfies` with it
+  and `SameResult` from `sameResult_run`.
 - `c_link sparse := sparse_main nauty nautil nausparse schreier naurng zalloc
   extending dense` (`Source/Sparse.lean`): every key of `dense` keeps its
   identifier, new keys are numbered from `dense.fresh + 65536` (clear of
@@ -880,19 +909,19 @@ Segments:
   `NautyEnv` blocks go through `pw_split` on `NautyEnv.distinct` (the older
   `env_ne`, with its `simp` length bound on the whole list, made the port
   take over two minutes).
-- B, `Top/Seg/B.lean` (`segB`): `wp_tInitG` (its `hpre` from `BndB` and
+- B, `Top/Seg/B.lean` (`segB`, done): `wp_tInitG` (its `hpre` from `BndB` and
   `TopLawsG.pre_unch`; the init frame through `BndB.noWork`), `wp_tOrbits`,
   `wp_tStats` (with `topS I cb`, `S.sb = 0` by `rfl`), `wp_tWork`. The tail of
   `Top/NautyG.notes` on `top-generic-wip` has the `init` call. `Tables` after
   `init` by `D.tables_unch` (only `wglobs` written).
-- C, `Top/Seg/C.lean` (`segC`): build `SearchAtG … (topS I cb) gl cl G I.root
+- C, `Top/Seg/C.lean` (`segC`, done): build `SearchAtG … (topS I cb) gl cl G I.root
   true false` (the dense `Nauty.lean` from "the root search state" on, over
   `FixedG`, `ScalarsG` (zero statics from `TopInitG.nauty.ints0` through the
   frames), `StatsG`, `ArraysG` (`arr_of_dyn` on `BndB.zeros`, the store from
   `BndC.canon` and `hblank`), `DynsG`, `WorkG`, `TablesG`, `distinct` from
-  `TopBlocks.pw` and `TopLawsG.null_blocks`/`init_blocks`, `TopHyps.inv`),
+  `TopBlocks.pw`, `TopLawsG.null_blocks` and `BndC.canonPw`, `TopHyps.inv`),
   then `wp_tRootG` with `TopHyps.ok`, `aut`, and `em` for `emits`.
-- D, `Top/Seg/D.lean` (`segD`): `wp_tPostG` from `BndD` (`SValidG` from
+- D, `Top/Seg/D.lean` (`segD`, done): `wp_tPostG` from `BndD` (`SValidG` from
   `root.valid_all` and the frame, the three `inv*` globals outside the
   search's blocks, `TopHyps.cl`/`cs`/`fit`).
 - E, `Top/Seg/E.lean` (`segE`, done, about twenty seconds): `wp_tFreeG`,
@@ -911,13 +940,8 @@ Segments:
 
 B through E depend only on the bundles, so they can go to parallel agents.
 A segment that needs a fact its start bundle lacks adds it to the bundle and
-to the segment that produces it. With all five, `nauty_satisfiesG` is
+to the segment that produces it. `nauty_satisfiesG` (`Top/NautyG.lean`) is
 `nauty_satisfiesG_of … segA segB segC segD segE`.
-
-Sparse side (not in these files): `TopLawsG.init_blocks` needs `initSpec`'s
-post for `init_sg` to say the blocks of the new store (`canonBlocks`) are
-pairwise distinct and none of them is a scratch block in use (`IsWork`);
-this goes in `Proofs/Dispatch/Sparse*`/`Proofs/Sparse/*`.
 
 ### New specifications (nausparse.c), with their HexGraphIso counterparts
 

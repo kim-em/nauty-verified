@@ -275,6 +275,10 @@ structure BndC (I : TopIn ge O n) (m₀ mE m1 : mem) (bI : block) (cb : Nat → 
   canon : I.D.CanonRep m cl I.a.bc Ptrofs.zero I.a.M (O.blank I.a.G) 0
   canonNew : I.D.init ≠ Vnullptr → ∀ z ∈ I.D.canonBlocks cl I.a.bc,
     z = I.a.bc ∨ ¬ Mem.valid_block m7 z
+  /-- With an `init` procedure, the store's blocks are distinct and none of
+  them is a scratch block in use (`initSpec`'s postcondition, carried along). -/
+  canonPw : I.D.init ≠ Vnullptr → (I.D.canonBlocks cl I.a.bc).Pairwise (· ≠ ·) ∧
+    ∀ z ∈ I.D.canonBlocks cl I.a.bc, ¬ I.D.IsWork m z
   work : I.D.Work m
   workNew : ∀ z, I.D.IsWork m z → ¬ Mem.valid_block m7 z
   tables : I.D.Tables m

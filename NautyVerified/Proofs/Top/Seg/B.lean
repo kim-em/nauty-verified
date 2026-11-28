@@ -173,7 +173,7 @@ theorem segB (I : TopIn ge O n) : SegB xi I := by
         exact ⟨by tgn, by tgn, by tgn⟩
       · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
         rcases hz with rfl | rfl | rfl <;> exact ⟨by tgn, by tgn, by tgn⟩
-  intro m8 cl hg8 hc8 hi8 hfi8 hcr8 hcb8 hu8 hWk8 hWm8 hgv8
+  intro m8 cl hg8 hc8 hi8 hfi8 hcr8 hcb8 hpw8 hu8 hWk8 hWm8 hgv8
   have F7 : Unch m7 m8 (fun z => ¬ Mem.valid_block m7 z ∨ z ∈ [E.g, E.canong, bI, bc] ++ D.wglobs) :=
     hu8.mono fun z h => by
       rcases h with rfl | rfl | rfl | ⟨-, rfl | h | h | h⟩
@@ -294,6 +294,7 @@ theorem segB (I : TopIn ge O n) : SegB xi I := by
         · tgn
         · tgn)
       canonNew := hcb8
+      canonPw := fun h0 => ⟨(hpw8 h0).1, fun z hz hw => (hpw8 h0).2 z hz (hWk11.2 z hw)⟩
       work := hWk11.1
       workNew := fun z hz => by
         rcases hWm8 z (hWk11.2 z hz) with h | h

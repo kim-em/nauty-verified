@@ -138,6 +138,7 @@ import NautyVerified.Proofs.Top.Seg.B
 import NautyVerified.Proofs.Top.Seg.C
 import NautyVerified.Proofs.Top.Seg.D
 import NautyVerified.Proofs.Top.Seg.E
+import NautyVerified.Proofs.Top.NautyG
 import NautyVerified.Proofs.Top.Nauty
 import NautyVerified.Proofs.Search.Node.Spec
 import NautyVerified.Proofs.Search.Node.OtherHex
@@ -427,6 +428,7 @@ import NautyVerified.Proofs.Sparsenauty.Init
 import NautyVerified.Proofs.Sparsenauty.TopInit
 import NautyVerified.Proofs.Sparsenauty.Scan
 import NautyVerified.Proofs.Sparsenauty.Satisfies
+import NautyVerified.Proofs.Sparsenauty.Nauty
 import NautyVerified.Statement.SparseOf
 import NautyVerified.Proofs.SparseHarness.Spec
 import NautyVerified.Proofs.SparseHarness.Syntax

@@ -218,7 +218,7 @@ theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {b
   have hCpw : (D.canonBlocks cl bc).Pairwise (· ≠ ·) := by
     by_cases hn : D.init = Vnullptr
     · rw [hL.null_blocks hn]; exact List.pairwise_singleton _ _
-    · exact (hL.init_blocks hn hc.canon).1
+    · exact (hc.canonPw hn).1
   have hCnew : ∀ z ∈ D.canonBlocks cl bc, z = bc ∨ ¬ Mem.valid_block m7 z := by
     by_cases hn : D.init = Vnullptr
     · rw [hL.null_blocks hn]; exact fun z hz => .inl (List.mem_singleton.1 hz)
@@ -363,7 +363,7 @@ theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {b
     · by_cases hn : D.init = Vnullptr
       · rw [hL.null_blocks hn, List.mem_singleton] at hm
         exact h7 (hm ▸ gA _ (hg1 _ (hfresh bc (by simp)).2))
-      · exact (hL.init_blocks hn hc.canon).2 z hm hz
+      · exact (hc.canonPw hn).2 z hm hz
     · exact h7 (hv7 z (.inr hm))
   case distinct =>
     rw [hbG]
