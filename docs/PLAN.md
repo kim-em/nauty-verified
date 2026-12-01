@@ -381,7 +381,7 @@ Conventions settled while doing these:
   `numgenerators` goes up, because nauty does not report a code-2 automorphism
   that leaves the orbits unchanged, while HexGraphIso's `genTrace` records it.
   The last point also affects the final statement: `expected` writes
-  `genTrace`, which is more than nauty emits.
+  `TraceRun.emitted`, not `genTrace`.
 - For `processnode`: `updatecanSpec` asks only that `canong`'s first
   `samerows` rows represent anything (`Graph.RowsAt`), since `updatecan`
   overwrites the rest and `CanongAt` says no more; `testcanlabSpec` states
@@ -427,7 +427,7 @@ Conventions settled while doing these:
   hypotheses. They are discharged for HexGraphIso's `TraceRun.emitted` after
   the re-pin of hex-graph-iso (Phase 6).
 
-## Phase 6: dense end-to-end
+## Phase 6: dense end-to-end (done)
 
 Shape of the composition: `main`'s specification (`Proofs/Harness/`) is an
 existence statement (some execution, the one whose `nv_read`s return `ins`,
@@ -443,14 +443,13 @@ binary. Decisions taken with Kim on the final statement (2026-11-27):
   decide anything, so the theorem stays unconditional.
 - nauty does not report every admitted automorphism: in `processnode`'s
   code-2 case it skips `userautomproc` when `orbjoin` leaves the orbit count
-  unchanged, while the pinned hex-graph-iso v0.10.0 pushes onto `genTrace`
-  regardless. `expected` must write HexGraphIso's emitted sequence
-  (`SearchState.emitted`, hex-dev PR #11048); nauty-verified re-pins
-  hex-graph-iso to the release containing it and switches `expected` to
-  `TraceRun.emitted`. The C-side specs state the trace through an abstract
-  emission function (`processnode`: `genWords workperm n` exactly when
-  `numgenerators` increases; the search: `Em` obeying `EmLawOff` /
-  `EmLawFirst`), which holds for both versions.
+  unchanged, while HexGraphIso's `genTrace` records every admitted
+  automorphism. `expected` writes HexGraphIso's emitted sequence
+  (`TraceRun.emitted`, from hex-graph-iso v0.11.0). The C-side specs state
+  the trace through an abstract emission function (`processnode`:
+  `genWords workperm n` exactly when `numgenerators` increases; the search:
+  `Em` obeying `EmLawOff` / `EmLawFirst`), discharged for `emitted` in
+  `Proofs/Search/Node/Emitted.lean`.
 
 Compose Phase 5 with Phase 3 into `densenauty_binary_correct`; derive the
 corollaries from `HexGraphIso` (`canon_iso`, `canon_invariant`,
@@ -467,13 +466,11 @@ alignment and symbol conditions checked by the kernel as `initOk_prog`),
 `exec_of_main` turns a `Satisfies` of `main` from it into an execution from
 the initial state to `main`'s return, and `binary_of_execution`
 (`Statement/Compose.lean`) carries that execution to every behaviour of the
-binary. `densenauty_binary_correct` (`Statement/Final.lean`) is
-`densenauty_binary_correct_of` with the emission hypotheses `sorry` until they are
-discharged.
-
-Remaining: re-pin hex-graph-iso to the release with `TraceRun.emitted`,
-switch `expected` to it, and prove `EmLawOff`/`EmLawFirst`, the root value
-and `hgens` for it, which closes `densenauty_binary_correct`; then Phase 7.
+binary. `densenauty_binary_correct` (`Statement/Final.lean`) discharges
+those hypotheses for `TraceRun.emitted` (`emLawOffG`/`emLawFirstG` for both
+policies, `Proofs/Search/Node/Emitted.lean`) and is proved, with only
+`propext`, `Classical.choice` and `Quot.sound` in `#print axioms`, as are
+its corollaries (`Statement/Corollaries.lean`).
 
 Initial memory (`Proofs/Init/Tables.lean`, done): `globals` turns Clight's
 `initial_state` fact `Genv.init_mem prog = some m` into `Globals m`: the four
@@ -490,7 +487,7 @@ prog` must be stated with `kernel_rfl` (`ge_eq`): the elaborator's `rfl`
 unfolds `globalenv` and exceeds the recursion limit. Block numbers of all
 these globals are pinned in `Proofs/Alloc/Blocks.lean`.
 
-## Phase 7: sparse
+## Phase 7: sparse (done)
 
 Target: `sparsenauty_binary_correct` (`Statement/SparseFinal.lean`), the
 dense theorem's shape for `sparse_main.c`: for a coloured sparse graph `G`
@@ -503,11 +500,8 @@ writes `expectedSparse G`: `sparseOutput` of
 orbits, the canonical rows in nauty's unsorted order with `dispatch_sparse`'s
 `cleanup = NULL`, the statistics). It is `binary_of_backward` (Compose.lean,
 generic over the Clight program) through `sparse_backward`, and is
-`sparsenauty_binary_correct_of` with the emission hypotheses `sorry`, as for
-dense. The generators block uses `genTrace` like the
-dense statement and switches to `TraceRun.emitted` with the same re-pin
-(CI checks nauty's generators are a subsequence of `genTrace`; on CFI-120
-`genTrace` has seven more). `maxN` is the dense one: nausparse.c's `int`
+`sparsenauty_binary_correct_of` with the emission hypotheses discharged for
+`TraceRun.emitted`, as for dense. `maxN` is the dense one: nausparse.c's `int`
 arithmetic is on degrees, counts and cell positions below `n`, edge offsets
 are `size_t`, and `2 * 500 * m` is shared with dense.
 
@@ -516,15 +510,14 @@ Trusted base: unchanged. `sparse` is linked by the same `c_link` model; the
 `sparse.fresh = dense.fresh` is a SimplExpr context, which Phase 3's theorem
 quantifies over.
 
-Status: everything below the emission laws is proved.
-`sparsenauty_binary_correct_of G hn hmax hk hins hc gens hgens Em hOff hFirst
-hEm` (`Statement/SparseOf.lean`) has only the emission hypotheses: generators
-`gens` whose words are `expectedSparse G`'s first block (`hgens`), and an
-`Em : Bool → Nat → Nat → Sparse.State n → List Int` with `EmLawOffG`,
-`EmLawFirstG` for the sparse policy and words `gensWords gens n` at the root
-`sparseRoot G` (`hEm`). Remaining: discharge them for `TraceRun.emitted` after
-the hex-graph-iso re-pin (shared with Phase 6), which closes
-`sparsenauty_binary_correct`.
+Status: proved. `sparsenauty_binary_correct_of` (`Statement/SparseOf.lean`)
+takes the emission hypotheses (generators `gens` whose words are
+`expectedSparse G`'s first block, and an `Em` with `EmLawOffG`, `EmLawFirstG`
+for the sparse policy and words `gensWords gens n` at the root
+`sparseRoot G`); `sparsenauty_binary_correct` discharges them for
+`TraceRun.emitted` (`sparse_gensWords_emitted`, `sparse_emWords_root`).
+`#print axioms` shows only `propext`, `Classical.choice` and `Quot.sound`,
+for it and for `Statement/SparseCorollaries.lean`.
 
 ### Done
 

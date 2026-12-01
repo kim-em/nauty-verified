@@ -6,13 +6,18 @@ HexGraphIso's correctness theorems (canonical form is a complete isomorphism
 invariant; the emitted generators generate the automorphism group; orbits are
 correct) hold of nauty itself and of the x86-64 program compiled from it.
 
-**Status: Phases 1 and 2 done.** The C sources are Lean terms, linked into
-one program whose Clight form is pinned by kernel-checked equations against
-CompCert4Lean's own passes; the binary built from it reproduces every
-fixture. A program logic over CompCert4Lean's Clight semantics is in place,
-and the first nauty function, `nextelement`, is proved against HexGraphIso's
-`VSet.nextElem`. The
-plan is [docs/PLAN.md](docs/PLAN.md); the experiments that motivated it are in
+**Status: proved, dense and sparse.** `densenauty_binary_correct`
+(`NautyVerified/Statement/Final.lean`) and `sparsenauty_binary_correct`
+(`NautyVerified/Statement/SparseFinal.lean`) state that every behaviour of the
+x86-64 binary compiled from nauty's `densenauty` and `sparsenauty` harnesses,
+on the input encoding a coloured graph with `0 < n ≤ maxN` vertices,
+terminates and writes HexGraphIso's results: the emitted generators, the
+canonical labelling, the orbits, the canonical graph and the search statistics
+(modulo their C types). Their corollaries (`Statement/Corollaries.lean`,
+`Statement/SparseCorollaries.lean`) restate HexGraphIso's correctness theorems
+for the binary. `#print axioms` shows only `propext`, `Classical.choice` and
+`Quot.sound`, and there is no `sorry`. The plan is
+[docs/PLAN.md](docs/PLAN.md); the experiments that motivated it are in
 [docs/feasibility-2026-11.md](docs/feasibility-2026-11.md).
 
 ## What is verified, and against what
@@ -24,7 +29,7 @@ plan is [docs/PLAN.md](docs/PLAN.md); the experiments that motivated it are in
   (fork: [kim-em/compcert4lean](https://github.com/kim-em/compcert4lean)).
 - The compiler: CompCert4Lean's verified compiler core, whose correctness
   theorem carries the result to its x86-64 assembly.
-- The reference: `Hex.GraphIso` in HexGraphIso v0.10.0.
+- The reference: `Hex.GraphIso` in HexGraphIso v0.12.0.
 
 Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
 (preprocessor, parser, elaboration); CompCert4Lean's x86-64 assembly semantics,

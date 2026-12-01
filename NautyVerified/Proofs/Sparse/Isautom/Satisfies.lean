@@ -1,5 +1,5 @@
 import NautyVerified.Proofs.Sparse.Isautom.Loops
-import NautyVerified.Proofs.Sparse.Isautom.Rows
+import HexGraphIso.Nauty.Sparse.Autom
 import NautyVerified.Proofs.Sparse.Prep
 
 /-!
@@ -21,7 +21,7 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.Memtype CompCert4Lean.Comm
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Source
 open NautyVerified.Proofs.Sparse
-open Hex.GraphIso.Nauty.Sparse (Graph)
+open Hex.GraphIso.Nauty.Sparse (Graph RowOk Image isautom_rows)
 
 variable {xi : ExternalCalls}
 

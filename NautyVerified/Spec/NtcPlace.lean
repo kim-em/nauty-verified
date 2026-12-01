@@ -3,10 +3,10 @@ import HexGraphIso.Nauty.Search.Refine
 /-!
 # The counting-sort placement, for any starting array
 
-A copy of the placement lemmas of HexGraphIso's
+Built on HexGraphIso's placement lemmas in
 `HexGraphIso/Nauty/Search/Refine.lean` (`baseOff`, `placed`, `dest`,
 `destOff`, `ntcPlace_eq_fold`, `destOff_inj`, `destOff_surj`,
-`ntcPlace_eq_writeSegment`), which are private there, followed by
+`ntcPlace_eq_writeSegment`), with the helpers they need here and
 `place_getElem!`: on the cell's positions, `ntcPlace` started from any
 array leaves the specification's segment. nauty places into `workperm`
 and copies back, so the C proof needs the statement for an array other
@@ -17,21 +17,6 @@ namespace NautyVerified.Spec.Ntc
 
 open Hex.GraphIso.Nauty
 
-/-- The exclusive prefix width of the count groups below value `bmin + k`:
-the number of members whose count value is strictly less than `bmin + k`,
-i.e. the offset (from `cell1`) of group `k`'s base position. -/
-def baseOff (counts : Array Nat) (bmin k : Nat) : Nat :=
-  (List.range counts.size).countP fun o => decide (counts[o]! - bmin < k)
-
-/-- The number of members of group `k` already placed after the
-length-`o` prefix of the cell-order walk. -/
-def placed (counts : Array Nat) (bmin o k : Nat) : Nat :=
-  (List.range o).countP fun o' => counts[o']! - bmin == k
-
-theorem placed_zero (counts : Array Nat) (bmin k : Nat) :
-    placed counts bmin 0 k = 0 := by
-  simp [placed]
-
 /-- `placed` at the full length is the group multiplicity `baseOff (k+1)
 - baseOff k`, and the group base is `baseOff k`. -/
 theorem baseOff_succ (counts : Array Nat) (bmin k : Nat) :
@@ -39,15 +24,6 @@ theorem baseOff_succ (counts : Array Nat) (bmin k : Nat) :
       baseOff counts bmin k + placed counts bmin counts.size k := by
   rw [baseOff, baseOff, placed,
     countP_lt_succ (fun o => counts[o]! - bmin) k (List.range counts.size)]
-
-/-- Stepping the walk past index `o` bumps `placed` for `o`'s own group,
-leaving the others fixed. -/
-theorem placed_succ (counts : Array Nat) (bmin o k : Nat) :
-    placed counts bmin (o + 1) k =
-      placed counts bmin o k + (if counts[o]! - bmin == k then 1 else 0) := by
-  rw [placed, placed, List.range_succ, List.countP_append, List.countP_cons,
-    List.countP_nil]
-  simp only [Nat.zero_add]
 
 theorem countP_lt_mono {c : Nat → Nat} {k k' : Nat} (h : k ≤ k')
     (l : List Nat) :
@@ -80,22 +56,6 @@ theorem placed_lt_mult (counts : Array Nat) (bmin o v : Nat)
   have h2 : placed counts bmin (o + 1) v ≤ placed counts bmin counts.size v :=
     placed_mono counts bmin v (by omega)
   omega
-
-/-- With every count in the window, `baseOff` at the window width is the
-whole cell. -/
-theorem baseOff_eq_size (counts : Array Nat) (bmin W : Nat)
-    (hall : ∀ o, o < counts.size → counts[o]! - bmin < W) :
-    baseOff counts bmin W = counts.size := by
-  rw [baseOff]
-  have hlen : (List.range counts.size).countP
-      (fun o => decide (counts[o]! - bmin < W)) =
-      (List.range counts.size).length := by
-    rw [List.countP_eq_length]
-    intro o ho
-    rw [List.mem_range] at ho
-    simp only [decide_eq_true_eq]
-    exact hall o ho
-  rw [hlen, List.length_range]
 
 /-- Group intervals are disjoint: distinct groups' base-offset windows
 `[baseOff k, baseOff k + mult k)` do not overlap. -/
@@ -186,13 +146,6 @@ theorem flatMap_getElem!_block {α β : Type} [Inhabited α]
         - (g x).length = ((List.take k xs).flatMap g).length + r := by omega
     rw [getElem!_append_right hge (by rw [hsub]; exact hbound), hsub, hrec]
 
-/-- The value-`w` group of a zipped list from start index `s`, decoded
-by `dec` over the absolute positions: the segment `segmentOf` builds
-for one value. -/
-def grpAt {β : Type} (cs : List Nat) (w : Nat) (dec : Nat → β)
-    (s : Nat) : List β :=
-  ((cs.zipIdx s).filter fun p => p.1 == w).map fun p => dec p.2
-
 /-- Counting matches through a `zipIdx` ignores the indices. -/
 theorem zipIdx_countP_fst (w : Nat) :
     ∀ (cs : List Nat) (s : Nat),
@@ -271,47 +224,6 @@ theorem placed_eq_take_countP (counts : Array Nat) (bmin o v : Nat)
   rw [hcongr,
     countP_range_getElem! counts.toList (· == bmin + v) o
       (by rw [Array.length_toList]; exact ho)]
-
-/-- `baseOff` as a `countP` over the count list. -/
-theorem baseOff_eq_countP (counts : Array Nat) (bmin v : Nat) :
-    baseOff counts bmin v =
-      counts.toList.countP (fun c => decide (c - bmin < v)) := by
-  rw [baseOff]
-  rw [show (fun o => decide (counts[o]! - bmin < v)) =
-      (fun i => (fun c => decide (c - bmin < v)) (counts.toList[i]!)) from by
-    funext o; rw [Array.getElem!_toList]]
-  rw [countP_range_getElem! counts.toList (fun c => decide (c - bmin < v))
-    counts.size (Nat.le_of_eq Array.length_toList.symm)]
-  rw [List.take_of_length_le (Nat.le_of_eq Array.length_toList)]
-
-/-- The prefix of value groups tiles the members of value below the
-threshold: the concatenated groups for `[bmin, …, bmin + v - 1]` have
-length `countP (c - bmin < v)`, once every entry is at least `bmin`. -/
-theorem flatMap_grpAt_length {β : Type} (cs : List Nat)
-    (dec : Nat → β) (bmin : Nat) (hmem : ∀ c ∈ cs, bmin ≤ c) :
-    ∀ v : Nat,
-      (((List.range v).map (bmin + ·)).flatMap
-        (fun w => grpAt cs w dec 0)).length =
-        cs.countP (fun c => decide (c - bmin < v))
-  | 0 => by
-    simp only [List.range_zero, List.map_nil, List.flatMap_nil,
-      List.length_nil]
-    rw [List.countP_eq_zero.mpr]
-    intro c _; simp
-  | v + 1 => by
-    rw [List.range_succ, List.map_append, List.map_cons, List.map_nil,
-      List.flatMap_append, List.length_append, List.flatMap_cons,
-      List.flatMap_nil, List.append_nil, grpAt_length,
-      flatMap_grpAt_length cs dec bmin hmem v]
-    have hswap : cs.countP (· == bmin + v) =
-        cs.countP (fun c => c - bmin == v) := by
-      apply List.countP_congr
-      intro c hc
-      have := hmem c hc
-      simp only [beq_iff_eq]; omega
-    rw [hswap]
-    have := countP_lt_succ (fun c => c - bmin) v cs
-    omega
 
 /-- Indexing a value-mapped range. -/
 theorem map_range_getElem! (bmin W k : Nat) (hk : k < W) :
@@ -402,68 +314,6 @@ specification's `writeSegment ∘ segmentOf`, under the base-position
 invariant: after a length-`o` prefix, group `v`'s cursor sits at
 `base v` plus the number of already-placed value-`v` members. -/
 
-/-- The absolute destination of the `o`-th member under the base
-positions `base`: its group base plus the number of already-placed
-members of its group. -/
-def dest (counts : Array Nat) (bmin : Nat) (base : Nat → Nat)
-    (o : Nat) : Nat :=
-  base (counts[o]! - bmin) + placed counts bmin o (counts[o]! - bmin)
-
-/-- The scatter characterization: when the cursor array holds each
-group's base plus its placed count, `ntcPlace` writes member `o` at
-`dest o` for each `o` in the walked window, in order. The result is a
-fold of independent `set!`s. -/
-theorem ntcPlace_eq_fold (counts members : Array Nat) (bmin : Nat)
-    (base : Nat → Nat) :
-    ∀ (fuel o0 : Nat) (lab starts : Array Nat),
-      (∀ w, w < starts.size →
-        starts[w]! = base w + placed counts bmin o0 w) →
-      (∀ o, o0 ≤ o → o < o0 + fuel → counts[o]! - bmin < starts.size) →
-      (ntcPlace counts members bmin fuel o0 lab starts).1 =
-        (List.range fuel).foldl
-          (fun a k => a.set! (dest counts bmin base (o0 + k)) members[o0 + k]!)
-          lab
-  | 0, o0, lab, starts, _, _ => by simp [ntcPlace]
-  | fuel + 1, o0, lab, starts, hinv, hbound => by
-    rw [ntcPlace]
-    have hvsz : counts[o0]! - bmin < starts.size :=
-      hbound o0 (Nat.le_refl _) (by omega)
-    have hpos : starts[counts[o0]! - bmin]! =
-        base (counts[o0]! - bmin) + placed counts bmin o0 (counts[o0]! - bmin) :=
-      hinv _ hvsz
-    have hposdest : starts[counts[o0]! - bmin]! = dest counts bmin base o0 := by
-      rw [hpos, dest]
-    -- the recursive cursor array still satisfies the invariant at o0 + 1
-    have hinv' : ∀ w, w < (starts.set! (counts[o0]! - bmin)
-          (starts[counts[o0]! - bmin]! + 1)).size →
-        (starts.set! (counts[o0]! - bmin)
-          (starts[counts[o0]! - bmin]! + 1))[w]! =
-          base w + placed counts bmin (o0 + 1) w := by
-      intro w hw
-      rw [Array.size_set!] at hw
-      by_cases hwv : w = counts[o0]! - bmin
-      · subst hwv
-        rw [Array.getElem!_set!_self _ _ _ hw, hpos, placed_succ,
-          ite_eq_left (by simp)]
-        omega
-      · rw [Array.getElem!_set!_ne _ _ _ _ (fun h => hwv h.symm), hinv w hw,
-          placed_succ, ite_eq_right (by simpa using fun h => hwv h.symm)]
-        omega
-    have hbound' : ∀ o, o0 + 1 ≤ o → o < (o0 + 1) + fuel →
-        counts[o]! - bmin < (starts.set! (counts[o0]! - bmin)
-          (starts[counts[o0]! - bmin]! + 1)).size := by
-      intro o ho1 ho2
-      rw [Array.size_set!]
-      exact hbound o (by omega) (by omega)
-    rw [ntcPlace_eq_fold counts members bmin base fuel (o0 + 1)
-      (lab.set! starts[counts[o0]! - bmin]! members[o0]!)
-      (starts.set! (counts[o0]! - bmin) (starts[counts[o0]! - bmin]! + 1))
-      hinv' hbound']
-    rw [List.range_succ_eq_map, List.foldl_cons, List.foldl_map]
-    rw [hposdest]
-    have hik : ∀ k, o0 + 1 + k = o0 + (k + 1) := fun k => by omega
-    simp only [hik, Nat.succ_eq_add_one, Nat.add_zero]
-
 /-- A fold of `set!`s leaves a position it never writes to unchanged. -/
 theorem foldl_set!_not_mem {α : Type} [Inhabited α] (f : Nat → Nat)
     (g : Nat → α) (p : Nat) :
@@ -475,25 +325,6 @@ theorem foldl_set!_not_mem {α : Type} [Inhabited α] (f : Nat → Nat)
       foldl_set!_not_mem f g p xs (a.set! (f x) (g x))
         (fun o ho => hne o (List.mem_cons_of_mem _ ho)),
       Array.getElem!_set!_ne _ _ _ _ (hne x (List.mem_cons_self))]
-
-/-- A fold of `set!`s at positions that are distinct on a duplicate-free
-list reads back the value written at any given member. -/
-theorem foldl_set!_mem {α : Type} [Inhabited α] (f : Nat → Nat)
-    (g : Nat → α) :
-    ∀ (l : List Nat) (a : Array α) (o0 : Nat), l.Nodup → o0 ∈ l →
-      (∀ o ∈ l, o ≠ o0 → f o ≠ f o0) → f o0 < a.size →
-      (l.foldl (fun a o => a.set! (f o) (g o)) a)[f o0]! = g o0
-  | x :: xs, a, o0, hnd, ho0, hinj, hsz => by
-    rw [List.foldl_cons]
-    rw [List.nodup_cons] at hnd
-    rcases List.mem_cons.mp ho0 with rfl | ho0'
-    · rw [foldl_set!_not_mem f g (f o0) xs (a.set! (f o0) (g o0))
-        (fun o ho => hinj o (List.mem_cons_of_mem _ ho)
-          (fun h => hnd.1 (h ▸ ho))),
-        Array.getElem!_set!_self _ _ _ hsz]
-    · rw [foldl_set!_mem f g xs (a.set! (f x) (g x)) o0 hnd.2 ho0'
-        (fun o ho => hinj o (List.mem_cons_of_mem _ ho))
-        (by rw [Array.size_set!]; exact hsz)]
 
 /-- `ntcPlace` preserves the labelling size (it only overwrites in
 place). -/
@@ -555,61 +386,6 @@ theorem ntcStarts_baseOff (counts bucket : Array Nat) (bmin W cell1 : Nat)
 
 /-! # The scatter is a bijection onto the cell -/
 
-/-- The offset (from `cell1`) of the `o`-th member's scatter
-destination: its group base plus its within-group cursor. -/
-def destOff (counts : Array Nat) (bmin o : Nat) : Nat :=
-  baseOff counts bmin (counts[o]! - bmin) +
-    placed counts bmin o (counts[o]! - bmin)
-
-/-- Every destination lands inside the cell `[0, counts.size)`. -/
-theorem destOff_lt (counts : Array Nat) (bmin W : Nat)
-    (hbd : ∀ q, q < counts.size → counts[q]! - bmin < W)
-    (o : Nat) (ho : o < counts.size) :
-    destOff counts bmin o < counts.size := by
-  have hv : counts[o]! - bmin < W := hbd o ho
-  have hroom : placed counts bmin o (counts[o]! - bmin) <
-      placed counts bmin counts.size (counts[o]! - bmin) :=
-    placed_lt_mult counts bmin o (counts[o]! - bmin) ho (by simp)
-  have htile : baseOff counts bmin ((counts[o]! - bmin) + 1) ≤
-      baseOff counts bmin W := baseOff_mono counts bmin (by omega)
-  rw [baseOff_succ] at htile
-  have hsize : baseOff counts bmin W = counts.size :=
-    baseOff_eq_size counts bmin W hbd
-  rw [destOff]
-  omega
-
-/-- The scatter is injective on the cell. -/
-theorem destOff_inj (counts : Array Nat) (bmin : Nat)
-    {o o' : Nat} (ho : o < counts.size) (ho' : o' < counts.size)
-    (hne : o ≠ o') : destOff counts bmin o ≠ destOff counts bmin o' := by
-  by_cases hv : counts[o]! - bmin = counts[o']! - bmin
-  · -- same group: within-group cursors differ
-    rw [destOff, destOff, hv]
-    have hne' : placed counts bmin o (counts[o']! - bmin) ≠
-        placed counts bmin o' (counts[o']! - bmin) := by
-      rcases Nat.lt_or_ge o o' with h | h
-      · have h1 : placed counts bmin (o + 1) (counts[o']! - bmin) =
-            placed counts bmin o (counts[o']! - bmin) + 1 := by
-          rw [placed_succ, ite_eq_left (by rw [← hv]; simp)]
-        have h2 : placed counts bmin (o + 1) (counts[o']! - bmin) ≤
-            placed counts bmin o' (counts[o']! - bmin) :=
-          placed_mono counts bmin _ (by omega)
-        omega
-      · have hlt : o' < o := by omega
-        have h1 : placed counts bmin (o' + 1) (counts[o']! - bmin) =
-            placed counts bmin o' (counts[o']! - bmin) + 1 := by
-          rw [placed_succ, ite_eq_left (by simp)]
-        have h2 : placed counts bmin (o' + 1) (counts[o']! - bmin) ≤
-            placed counts bmin o (counts[o']! - bmin) :=
-          placed_mono counts bmin _ (by omega)
-        omega
-    omega
-  · -- distinct groups: disjoint base windows
-    rw [destOff, destOff]
-    exact baseOff_disjoint counts bmin hv
-      (placed_lt_mult counts bmin o (counts[o]! - bmin) ho (by simp))
-      (placed_lt_mult counts bmin o' (counts[o']! - bmin) ho' (by simp))
-
 /-- A `Nodup` list of naturals, all below `N`, of length `N`, contains
 every `k < N`, by pigeonhole. -/
 theorem nodup_range_full (N : Nat) (l : List Nat) (hnd : l.Nodup)
@@ -627,36 +403,6 @@ theorem nodup_range_full (N : Nat) (l : List Nat) (hnd : l.Nodup)
     rw [List.length_erase, List.length_range] at hle
     simp only [List.mem_range.mpr hk, ite_true] at hle
     omega
-
-/-- Every cell offset `j < counts.size` is some member's destination. -/
-theorem destOff_surj (counts : Array Nat) (bmin W : Nat)
-    (hbd : ∀ q, q < counts.size → counts[q]! - bmin < W)
-    (j : Nat) (hj : j < counts.size) :
-    ∃ o, o < counts.size ∧ destOff counts bmin o = j := by
-  have hlen : ((List.range counts.size).map
-      (fun o => destOff counts bmin o)).length = counts.size := by
-    rw [List.length_map, List.length_range]
-  have hlt : ∀ x ∈ (List.range counts.size).map
-      (fun o => destOff counts bmin o), x < counts.size := by
-    intro x hx
-    rw [List.mem_map] at hx
-    obtain ⟨o, ho, rfl⟩ := hx
-    exact destOff_lt counts bmin W hbd o (List.mem_range.mp ho)
-  have hnd : ((List.range counts.size).map
-      (fun o => destOff counts bmin o)).Nodup := by
-    show List.Pairwise (fun a b => a ≠ b)
-      (List.map (fun o => destOff counts bmin o) (List.range counts.size))
-    rw [List.pairwise_map]
-    apply List.Pairwise.imp_of_mem _ List.nodup_range
-    intro a b ha hb hab heq
-    exact destOff_inj counts bmin (List.mem_range.mp ha)
-      (List.mem_range.mp hb) hab heq
-  have hmem := nodup_range_full counts.size _ hnd hlen hlt j hj
-  rw [List.mem_map] at hmem
-  obtain ⟨o, ho, hoj⟩ := hmem
-  exact ⟨o, List.mem_range.mp ho, hoj⟩
-
-/-! # `ntcPlace` realises `writeSegment ∘ segmentOf` -/
 
 /-- A fold of `set!`s preserves the array size. -/
 theorem foldl_set!_size {α : Type} [Inhabited α] (f : Nat → Nat)
@@ -694,114 +440,6 @@ theorem array_ext! {α : Type} [Inhabited α] {A B : Array α}
   intro i hi1 hi2
   have hi := h i hi1
   rwa [getElem!_pos A i hi1, getElem!_pos B i hi2] at hi
-
-/-- The scatter placement realises the specification's stable sort:
-under the group-base cursor positions, `ntcPlace` writes each member
-into its group slot, producing exactly `writeSegment ∘ segmentOf`. -/
-theorem ntcPlace_eq_writeSegment (lab counts members : Array Nat)
-    (cell1 bmin W : Nat)
-    (hmem : ∀ q, q < counts.size → bmin ≤ counts[q]!)
-    (hbd : ∀ q, q < counts.size → counts[q]! - bmin < W)
-    (hcv : countValues counts.toList = (List.range W).map (bmin + ·))
-    (hmembers : ∀ o, o < counts.size → members[o]! = lab[cell1 + o]!)
-    (starts : Array Nat) (hssize : starts.size = W)
-    (hs0 : ∀ w, w < W → starts[w]! = cell1 + baseOff counts bmin w) :
-    (ntcPlace counts members bmin counts.size 0 lab starts).1 =
-      writeSegment lab cell1
-        (segmentOf lab cell1 counts.toList (countValues counts.toList)) := by
-  -- the fold's destination and value functions
-  have hfeq : ∀ k, dest counts bmin (fun w => cell1 + baseOff counts bmin w) k =
-      cell1 + destOff counts bmin k := by
-    intro k; rw [dest, destOff]; omega
-  have hfrange : ∀ k, k < counts.size →
-      cell1 ≤ dest counts bmin (fun w => cell1 + baseOff counts bmin w) k ∧
-      dest counts bmin (fun w => cell1 + baseOff counts bmin w) k <
-        cell1 + counts.size := by
-    intro k hk
-    rw [hfeq k]
-    exact ⟨by omega, by have := destOff_lt counts bmin W hbd k hk; omega⟩
-  -- ntcPlace unfolds to a scatter fold
-  have hfold := ntcPlace_eq_fold counts members bmin
-    (fun w => cell1 + baseOff counts bmin w) counts.size 0 lab starts
-    (by intro w hw; rw [placed_zero, Nat.add_zero]
-        exact hs0 w (by rw [← hssize]; exact hw))
-    (by intro o _ ho; rw [hssize]; exact hbd o (by omega))
-  rw [hfold]
-  simp only [Nat.zero_add]
-  -- name the specification segment
-  obtain ⟨seg, hseg⟩ :
-      ∃ seg, seg = segmentOf lab cell1 counts.toList (countValues counts.toList) :=
-    ⟨_, rfl⟩
-  rw [← hseg]
-  have hmem' : ∀ c ∈ counts.toList, bmin ≤ c := by
-    intro c hc
-    rw [List.mem_iff_getElem] at hc
-    obtain ⟨i, hi, rfl⟩ := hc
-    have hsz : i < counts.size := by rw [Array.length_toList] at hi; exact hi
-    rw [Array.getElem_toList, ← getElem!_pos counts i hsz]
-    exact hmem i hsz
-  have hseglen : seg.length = counts.size := by
-    have hflat : seg = ((List.range W).map (bmin + ·)).flatMap
-        (fun w => grpAt counts.toList w (fun j => lab[cell1 + j]!) 0) := by
-      rw [hseg, hcv]; rfl
-    rw [hflat, flatMap_grpAt_length counts.toList _ bmin hmem' W,
-      ← baseOff_eq_countP, baseOff_eq_size counts bmin W hbd]
-  have hsz : ((List.range counts.size).foldl
-      (fun a k => a.set!
-        (dest counts bmin (fun w => cell1 + baseOff counts bmin w) k)
-        members[k]!) lab).size = lab.size :=
-    foldl_set!_size _ _ (List.range counts.size) lab
-  refine array_ext! ?_ ?_
-  · rw [hsz, writeSegment_size]
-  · intro p hp
-    rw [hsz] at hp
-    by_cases hpc : cell1 ≤ p ∧ p < cell1 + counts.size
-    · -- inside the cell: p = cell1 + (p - cell1)
-      obtain ⟨hp1, hp2⟩ := hpc
-      have hjlt : p - cell1 < counts.size := by omega
-      have hpj : p = cell1 + (p - cell1) := by omega
-      obtain ⟨o, ho, hoj⟩ := destOff_surj counts bmin W hbd (p - cell1) hjlt
-      have hfo : dest counts bmin (fun w => cell1 + baseOff counts bmin w) o = p := by
-        rw [hfeq o, hoj]; omega
-      have hinj : ∀ k ∈ List.range counts.size, k ≠ o →
-          dest counts bmin (fun w => cell1 + baseOff counts bmin w) k ≠
-          dest counts bmin (fun w => cell1 + baseOff counts bmin w) o := by
-        intro k hk hkne
-        rw [hfeq k, hfeq o]
-        have := destOff_inj counts bmin (List.mem_range.mp hk) ho hkne
-        omega
-      have hlhs := foldl_set!_mem
-        (fun k => dest counts bmin (fun w => cell1 + baseOff counts bmin w) k)
-        (fun k => members[k]!) (List.range counts.size) lab o
-        List.nodup_range (List.mem_range.mpr ho) hinj (by rw [hfo]; omega)
-      rw [hfo] at hlhs
-      rw [hlhs, hmembers o ho]
-      -- RHS reads seg[p - cell1]!
-      have hrhs : (writeSegment lab cell1 seg)[p]! = seg[p - cell1]! := by
-        have hw := writeSegment_getElem! seg lab cell1 (p - cell1)
-          (by rw [hseglen]; exact hjlt) (by omega)
-        rwa [← hpj] at hw
-      rw [hrhs, hseg]
-      have hcrux := segmentOf_getElem!_placement lab counts cell1 bmin W o
-        hcv hmem ho (hbd o ho)
-      rw [show p - cell1 = baseOff counts bmin (counts[o]! - bmin) +
-          placed counts bmin o (counts[o]! - bmin) by
-        rw [← destOff]; exact hoj.symm]
-      exact hcrux.symm
-    · -- outside the cell: both give lab[p]!
-      have hlhs : ((List.range counts.size).foldl
-          (fun a k => a.set!
-            (dest counts bmin (fun w => cell1 + baseOff counts bmin w) k)
-            members[k]!) lab)[p]! = lab[p]! := by
-        apply foldl_set!_not_mem
-        intro k hk
-        have := hfrange k (List.mem_range.mp hk)
-        omega
-      have hrhs : (writeSegment lab cell1 seg)[p]! = lab[p]! := by
-        apply writeSegment_outside
-        rw [hseglen]; omega
-      rw [hlhs, hrhs]
-
 
 /-- On the cell's positions, `ntcPlace` started from any array `X` writes
 what `writeSegment ∘ segmentOf` puts into `lab`. -/
