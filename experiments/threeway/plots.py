@@ -19,20 +19,35 @@ STYLES = {"nauty": "-", "optimized": "--", "hex": "-."}
 
 def load(folder):
     meta = json.loads((folder / "run.json").read_text())
+    if "unix_end" not in meta:
+        raise ValueError(f"incomplete benchmark in {folder}")
     with (folder / "cases.csv").open() as f:
         cases = {r["case"]: r for r in csv.DictReader(f)}
     batches = defaultdict(dict)
+    timeouts = set()
+    implementations = meta["artifact_sha256"]
     with (folder / "samples.csv").open() as f:
         for r in csv.DictReader(f):
-            if r["status"] != "ok":
-                continue
             key = (r["case"], r["implementation"])
+            if key[0] not in cases or key[1] not in implementations:
+                raise ValueError(f"unknown case or implementation {key}")
+            if r["status"] == "timeout":
+                timeouts.add(key)
+                continue
+            if r["status"] != "ok":
+                raise ValueError(f"invalid sample status for {key}")
             i = int(r["round"])
             if i in batches[key]:
                 raise ValueError(f"duplicate round for {key}")
             batches[key][i] = int(r["batch_ns"]) / int(r["reps"])
     data = {k: np.array([v[i] for i in range(meta["rounds"])])
             for k,v in batches.items() if len(v) == meta["rounds"]}
+    for name, row in cases.items():
+        missed = set(implementations) - {k for k in implementations if (name, k) in data}
+        recorded = {k for k in implementations if (name, k) in timeouts}
+        status = "timeout:" + ",".join(sorted(missed)) if missed else "ok"
+        if missed != recorded or row["status"] != status:
+            raise ValueError(f"incomplete or inconsistent samples for {name}")
     return cases, data, meta
 
 
@@ -69,7 +84,12 @@ def time_label(x, _):
 
 def save(fig, path):
     for suffix in [".png",".svg"]:
-        fig.savefig(path.with_suffix(suffix), dpi=180, bbox_inches="tight", facecolor="white")
+        metadata = {"Date": None} if suffix == ".svg" else {}
+        output = path.with_suffix(suffix)
+        fig.savefig(output, dpi=180, bbox_inches="tight", facecolor="white", metadata=metadata)
+        if suffix == ".svg":
+            lines = output.read_text().splitlines()
+            output.write_text("\n".join(line.rstrip() for line in lines) + "\n")
     plt.close(fig)
 
 
@@ -84,7 +104,8 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.family":"DejaVu Sans","axes.spines.top":False,"axes.spines.right":False,
-                         "axes.labelcolor":"#253344","text.color":"#172b3c","svg.fonttype":"none"})
+                         "axes.labelcolor":"#253344","text.color":"#172b3c","svg.fonttype":"none",
+                         "svg.hashsalt":"nauty-threeway"})
     suites = {"Local": load(args.local), "Published": load(args.published), "Replication": load(args.replication)}
     first, _, meta = suites["Local"]
     repeated, _, meta2 = suites["Replication"]
@@ -99,19 +120,21 @@ def main():
     if first != control_cases or set(control_meta["artifact_sha256"].values()) != {meta["artifact_sha256"]["nauty"]}:
         raise ValueError("A/A inputs, outputs or baseline hashes differ")
     stats = {"A/A": ratio(control_data,control_cases,"nauty","nauty-repeat")}
-    fig, axs = plt.subplots(1,2,figsize=(11.8,5.1),layout="constrained")
+    fig, axs = plt.subplots(1,2,figsize=(11.8,5.1),sharey=True,layout="constrained")
     fig.suptitle("Dense canonical search   /   runtime by solved instance", fontsize=17, fontweight="bold")
-    for ax,(label,(cases,data,_)) in zip(axs, suites.items()):
+    for ax, label in zip(axs, ["Local", "Published"]):
+        cases, data, _ = suites[label]
         for impl in COLORS:
             ys = sorted(np.median(v) for (name,k),v in data.items() if k == impl)
             ax.step(range(1,len(ys)+1),ys,where="mid",color=COLORS[impl],ls=STYLES[impl],
                     lw=2, label=f"{NAMES[impl]}  ·  {len(ys)}/{len(cases)}")
-        ax.set_title(f"{label} corpus",loc="left",fontsize=13,fontweight="bold")
+        ax.set_title({"Local": "Repository fixtures + Hex cactus", "Published": "Published bliss benchmarks"}[label],loc="left",fontsize=13,fontweight="bold")
         ax.set_yscale("log")
         ax.yaxis.set_major_formatter(FuncFormatter(time_label))
         ax.grid(axis="y", alpha=.22)
-        ax.set_xlabel("Instances solved, ranked separately for each implementation")
-        ax.set_ylabel("Median time per search")
+        ax.set_xlabel("Solved instances, fastest to slowest")
+        if label == "Local":
+            ax.set_ylabel("Median time per search")
         ax.legend(frameon=False,fontsize=9)
     save(fig, args.out/"cactus")
 
@@ -149,6 +172,31 @@ def main():
             transform=ax.transAxes,fontsize=10)
     save(fig,args.out/"paired")
     stats["families"]={k:float(np.exp(np.mean(np.log(v)))) for k,_,v in groups}
+    lines = [
+        "# Three-way search results", "",
+        "![Search-time cactus curves for the two corpora](cactus.svg)", "",
+        "Each point is one graph’s median prepared-search time. Curves show each entrant’s own sorted times. The legend counts graphs with all 12 measurements.", "",
+        "[Machine-readable results](summary.json) · [Local observations](../results/samples.csv) · [Published observations](../published/samples.csv)", "",
+        "| Corpus | Complete native pairs | nauty / candidate, geometric mean | 95% repetition interval | Median ratio | Ratio of summed times | HexGraphIso / nauty, geometric mean (pairs) |",
+        "| --- | ---: | ---: | --- | ---: | ---: | ---: |",
+    ]
+    for group in suites:
+        native = stats[group]["native"]
+        hexratio = stats[group]["hex_over_nauty"]
+        lo,hi = native["interval"]
+        lines.append(f"| {group} | {native['n']} | {native['geomean']:.4f}× | {lo:.4f}–{hi:.4f}× | "
+                     f"{native['median']:.4f}× | {native['total']:.4f}× | {hexratio['geomean']:.2f}× ({hexratio['n']}) |")
+    aa = stats["A/A"]
+    lines += ["", f"Timing the identical native executable under two labels on the same {aa['n']} local graphs gave "
+              f"{aa['geomean']:.4f}× (95% repetition interval {aa['interval'][0]:.4f}–{aa['interval'][1]:.4f}×).",
+              "", "![Paired nauty and candidate times by family](paired.svg)", "",
+              "A ratio above one favors the assembly candidate. Each graph receives equal weight in its family geometric mean. "
+              "Summed times give greater weight to longer searches. The intervals reflect sampling noise on this host.",
+              "", "## Proof coverage", "",
+              "The exact optimized executable matches the ELF digest in the Kraken proof receipt. The checked scope covers "
+              "the linked assembly leaf and its complete undirected automorphism-test caller. Whole-program refinement "
+              "of the optimized search remains open. [Proof receipt](../proof.json) · [Protocol and proof boundary](../README.md)", ""]
+    (args.out/"README.md").write_text("\n".join(lines))
     (args.out/"summary.json").write_text(json.dumps(stats,indent=2)+"\n")
 
 

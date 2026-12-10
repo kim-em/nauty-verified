@@ -47,6 +47,8 @@ def main():
     ap.add_argument("--cpu", required=True, type=int)
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--suite", choices=["local","bliss"], default="local")
+    ap.add_argument("--skip-first", type=int, default=0, metavar="N",
+                    help="continue in a new directory after N completed graphs in the same seeded order")
     ap.add_argument("--aa", action="store_true", help="time the same baseline under both native labels")
     args = ap.parse_args()
     executables = {"nauty": EXES["nauty"], "nauty-repeat": EXES["nauty"]} if args.aa else EXES
@@ -54,6 +56,8 @@ def main():
     os.sched_setaffinity(0, {args.cpu})
     rng = random.Random(args.seed)
     cases = load_cases() if args.suite == "local" else bliss.cases(BUILD / "bliss")
+    if not 0 <= args.skip_first < len(cases):
+        ap.error("--skip-first must leave at least one graph")
     rng.shuffle(cases)
     def rev(p):
         return subprocess.check_output(["git", "-C", p, "rev-parse", "HEAD"], text=True).strip()
@@ -64,12 +68,21 @@ def main():
         clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
         artifact_sha256={k: sha(p.read_bytes()) for k,p in executables.items()}, rounds=ROUNDS,
         batch_target_ns=TARGET_NS, timeout_s=TIMEOUT, seed=args.seed, unix_start=time.time())
+    if args.skip_first:
+        metadata["skipped_first"] = args.skip_first
+    manifest = args.out / "run.json"
+    manifest.write_text(json.dumps(metadata, indent=2) + "\n")
     with (args.out / "samples.csv").open("w") as sf, (args.out / "cases.csv").open("w") as cf:
         sample = csv.writer(sf, lineterminator="\n")
         case = csv.writer(cf, lineterminator="\n")
         sample.writerow(["case","round","order","implementation","reps","batch_ns","status"])
         case.writerow(["case","vertices","edges","input_sha256","output_sha256","status"])
         for index, (name, data, oracle) in enumerate(cases):
+            permutations = list(itertools.permutations(executables))
+            orders = permutations * (ROUNDS // len(permutations))
+            rng.shuffle(orders)
+            if index < args.skip_first:
+                continue
             nums = list(map(int,data.split()))
             n = nums[0]
             def run(k, reps):
@@ -93,9 +106,6 @@ def main():
                 except subprocess.TimeoutExpired:
                     failures.add(k)
                     sample.writerow([name,-1,-1,k,1,"","timeout"])
-            permutations = list(itertools.permutations(executables))
-            orders = permutations * (ROUNDS // len(permutations))
-            rng.shuffle(orders)
             for r, order in enumerate(orders):
                 for pos,k in enumerate(order):
                     if k in failures:
@@ -113,7 +123,7 @@ def main():
             if (index+1) % 10 == 0:
                 print(f"{index+1}/{len(cases)}", flush=True)
     metadata["unix_end"] = time.time()
-    (args.out / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    manifest.write_text(json.dumps(metadata, indent=2) + "\n")
 
 
 if __name__ == "__main__":

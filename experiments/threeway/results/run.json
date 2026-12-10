@@ -1,0 +1,20 @@
+{
+  "cpu": 71,
+  "cpu_model": "AMD EPYC 9R14",
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "base_rev": "c3f8ff33cfce22dd5d4b6baf3af3be9569313729",
+  "hex_rev": "f011dc69ade067c044e01a92ef5ca4113a20d84e",
+  "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
+  "clang": "clang version 15.0.7 (AWS 15.0.7-3.amzn2023.0.4)",
+  "artifact_sha256": {
+    "nauty": "b04c7a352de545a97709bd845321cb6b18e786cf6debcfdba4f698c2fff7a80a",
+    "optimized": "b9de9c2c27c5913e7fc9944bef904495e0fc59ab5f5c6408a6049c847fb6a684",
+    "hex": "d988c020480f28544d2b6cfa789a1eedbeba7ec9bde3cfa8a728b6653c07894e"
+  },
+  "rounds": 12,
+  "batch_target_ns": 6000000,
+  "timeout_s": 20,
+  "seed": 38571,
+  "unix_start": 1796945436.983105,
+  "unix_end": 1796945500.7541044
+}

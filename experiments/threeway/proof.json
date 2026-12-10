@@ -1,0 +1,46 @@
+{
+  "elf_sha256": {
+    "O2": "b9de9c2c27c5913e7fc9944bef904495e0fc59ab5f5c6408a6049c847fb6a684",
+    "Os": "9d2d4551c16a25030e24141a4af343c9b28f20f4edbe63a163220b6944c90a28"
+  },
+  "scope": "SysV x86-64 nextelement and linked dense undirected isautom",
+  "whole_program_theorem": null,
+  "theorems": [
+    "KrakenPilot.linked_isautom_refines_hex",
+    "KrakenPilot.linked_empty_refines_hex",
+    "KrakenPilot.nextelement_correct"
+  ],
+  "kraken_commit": "7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21",
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "proof_sources_sha256": {
+    "Audit.lean": "ac3d16fbef659d8e311445c39f9beb44aaaf2c8faa2bfa7f85c2cd94abc18ae8",
+    "Bridge.lean": "b15a7defecfd6d530e60e48bdb37c61167e14def77d969843b249dcd1ec7bbbb",
+    "Caller.lean": "a250dddc1c86172ead4d79393000d9f639316a471d0ebd9104fa6dcdcabb16e2",
+    "Cases.lean": "3addb0fc79bc55539d91e478f47ca233b50ad4a8efd50a21c95837294070825b",
+    "Correct.lean": "c81963bad67c0399a8b816c5d831553ea8b61947e5fc8eaa099eb27aaa32ed48",
+    "Frame.lean": "a47333d0e566e5027b00baa5e2e1c38eb92f96bd1d6c0164c15a7ee4111ae5ce",
+    "HexSpec.lean": "c8d48a7535c39e07729eaf8a94f3ba1180974d0bf67f8b082680283970538128",
+    "Isautom.lean": "ee5cfd7e4faeef93a02a64298934a89a865e1c1c9f6132a5d8d661aeb4a16f77",
+    "Leaf.lean": "694c9385caa5268b3a84987aab097290938b5b8a443b7f9c3eeac63536cc64c0",
+    "Outer.lean": "fbe2d715ec9118ffc7e708f1408ac909074e577ccd76d37b781b183ad7458d6d",
+    "Reference.lean": "f0290fad62fdad23f674d03db9eb3b79b60339fa91379fc71eca9c1240337313",
+    "Replay.lean": "af9092b85b79d1da3415f17b748b961ce3eeab92e978e52dbcc657b933dd0aed",
+    "Return.lean": "e3c62498042e288017255bc891730dac6f9b2e73076c51b567acbd428674e32f",
+    "RowSpec.lean": "603e1b0f2e9e394cdce814a6ddd816e043b8c77f264cccd246b2bef4f78bbf95",
+    "Rows.lean": "bb048050bde0773911208420d096e47668e3539995034b897ade1077374b2444",
+    "Scan.lean": "b6079f0ca4b9b6bfef2c77ff9374df5b83b5e469e11ee72bc623189f739efbdd",
+    "bench.sh": "ba34879f411353757f1c3d83fd3402e9716951af1bbe442b84ff007fe2155a84",
+    "build.sh": "c9412a2784bc9e43b74c40cf46eb06af5190315c4a858f07d86f16401446277e",
+    "check.sh": "bd15d781e23a047f95eb0b4f6d93da58776ec5968aa8939df0cc953f05c00dc7",
+    "extract.py": "bf3affdf5ca31f8f5dccc5bbcad91062db0c3e234e97bce20428c71b1c7f9721",
+    "nextelement.S": "420c083a4c52cf2fb10db8bb1ad47c178ee2387957febcf3c6498402af2ce2ff"
+  },
+  "checks": [
+    "Both builds passed the proofs and axiom audits.",
+    "Each build passed 52 native fixtures and 51 Kraken/reference comparisons."
+  ]
+}
