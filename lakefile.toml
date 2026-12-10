@@ -25,3 +25,8 @@ root = "NautyVerified.Exec.Main"
 [[lean_exe]]
 name = "nvSparseExpected"
 root = "NautyVerified.Tools.SparseExpected"
+
+[[lean_exe]]
+name = "nvDenseBench"
+srcDir = "experiments/threeway"
+root = "DenseBench"
