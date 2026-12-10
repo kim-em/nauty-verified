@@ -1015,10 +1015,15 @@ work arrays as `DynAt` pairs.
 
 ## Side items
 
-- Report the `firstcode[0]` read to Brendan McKay (draft for Kim's approval
-  first); upstream the toolchain bump, Csyntax exporter and Clight-to-Asm
-  theorem to CompCert4Lean; ask Certora about CCLib's licence for the ported
-  logic.
+- The `firstcode[0]` read has been reported to Brendan McKay (still present
+  in nauty 2.9.4b8). Upstreaming to CompCert4Lean: the toolchain bump is
+  https://github.com/fanlong/compcert4lean/pull/2, and Fan Long has been
+  offered the rest of the fork's `nauty-verified` branch (exporter, word
+  lemmas, Clight-to-Asm simulation, Clight determinacy), split as he
+  prefers. No Certora question is needed: the logic follows CLean's design
+  but ports no CCLib code, and CompCert4Lean's `LICENSE` gives the terms for
+  each part (compiler passes INRIA non-commercial; memory model, Clight and
+  Cminor also LGPL-2.1-or-later).
 - Main risks: kernel cost of pinning the Clight ASTs (Phase 1.3); keeping
   the CompCert4Lean fork on Hex's toolchain; spec effort for `nauty.c`'s
   globals and recursion; CompCert's infinite-memory model hiding allocation
