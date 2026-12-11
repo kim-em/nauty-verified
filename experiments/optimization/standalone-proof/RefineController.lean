@@ -63,27 +63,33 @@ theorem header_guard (h : AtHeader o level s st) (hint : st.hint < o.n) (fit : o
 /-- One induction over the well-founded reference fuel. The remaining machine obligation
     is exactly the splitter pass, from the selected bit to the next native loop header. -/
 theorem loop_of_pass (o : Objects) (level : Nat) (ctx : Ctx o.n)
-    (inv : RefineSt o.n → Prop) (fit : o.n < 2^32)
+    (inv : RefineSt o.n → Prop) (layout : MachineData → RefineSt o.n → Prop)
+    (unchanged : ∀ s t st, preserved t.regs = preserved s.regs → t.dmem = s.dmem → layout s st → layout t st)
+    (fit : o.n < 2^32)
     (bounds : ∀ st, inv st → st.hint < o.n ∧ st.numcells < 2^32)
     (pass : ∀ st i (s : MachineData), inv st → st.numcells < o.n → pickSplit st.active st.hint = some i →
-      selected ⟨s, nontrivialExe.addrOf 78⟩ (some i) → AtHeader o level s st →
+      selected ⟨s, nontrivialExe.addrOf 78⟩ (some i) → AtHeader o level s st → layout s st →
       NontrivialAt 78 s fun t => t.pc = nontrivialExe.addrOf 55 ∧
-        AtHeader o level t.data (refineStep ctx level i st) ∧ inv (refineStep ctx level i st))
-    (st : RefineSt o.n) (s : MachineData) (h : AtHeader o level s st) (valid : inv st) :
+        AtHeader o level t.data (refineStep ctx level i st) ∧ inv (refineStep ctx level i st) ∧ layout t.data (refineStep ctx level i st))
+    (st : RefineSt o.n) (s : MachineData) (h : AtHeader o level s st) (valid : inv st) (physical : layout s st) :
     NontrivialAt 55 s fun t => t.pc = nontrivialExe.addrOf 350 ∧
-      AtHeader o level t.data (refineLoop ctx level (4*o.n+8) st) := by
-  suffices all : ∀ F st s, NautyVerified.Spec.refineFuel st < F → AtHeader o level s st → inv st →
-      NontrivialAt 55 s fun t => t.pc = nontrivialExe.addrOf 350 ∧ AtHeader o level t.data (refineLoop ctx level F st) from
-    all _ _ _ (NautyVerified.Spec.refineFuel_lt_init st) h valid
+      AtHeader o level t.data (refineLoop ctx level (4*o.n+8) st) ∧ layout t.data (refineLoop ctx level (4*o.n+8) st) := by
+  suffices all : ∀ F st s, NautyVerified.Spec.refineFuel st < F → AtHeader o level s st → inv st → layout s st →
+      NontrivialAt 55 s fun t => t.pc = nontrivialExe.addrOf 350 ∧ AtHeader o level t.data (refineLoop ctx level F st) ∧ layout t.data (refineLoop ctx level F st) from
+    all _ _ _ (NautyVerified.Spec.refineFuel_lt_init st) h valid physical
   intro F
   induction F with
   | zero => intro _ _ small; omega
   | succ F ih =>
-    intro st s budget atHeader valid
+    intro st s budget atHeader valid physical
     obtain ⟨hint,cells⟩ := bounds st valid
-    apply eventually_trans _ _ _ _ (header_guard atHeader hint fit cells)
-    rintro ⟨b,pc⟩ ⟨sel,header⟩
-    dsimp only at sel header
+    apply eventually_trans _ _ _ _ (linked_outer_pick s st.active st.numcells st.hint o.cells
+      (by rw [atHeader.frameReg];exact atHeader.cellPtr) atHeader.cellValue (by rw [atHeader.frameReg];exact atHeader.hint)
+      atHeader.num hint fit cells (by rw [atHeader.activeReg];exact atHeader.active))
+    rintro ⟨b,pc⟩ ⟨sel,br,bm⟩
+    dsimp only at sel br bm
+    have header := stable_after_regs atHeader b br bm
+    have represented := unchanged s b st br bm physical
     by_cases more : st.numcells < o.n
     · rw [ite_eq_left more] at sel
       cases picked : pickSplit st.active st.hint with
@@ -91,23 +97,23 @@ theorem loop_of_pass (o : Objects) (level : Nat) (ctx : Ctx o.n)
         rw [picked] at sel
         apply Eventually.done
         rw [refineLoop,ite_eq_left more,picked]
-        exact ⟨sel,header⟩
+        exact ⟨sel,header,represented⟩
       | some i =>
         rw [picked] at sel
         obtain ⟨loc,ix,dx,ar⟩ := sel
         dsimp only at loc
         subst pc
-        apply eventually_trans _ _ _ _ (pass st i b valid more picked ⟨rfl,ix,dx,ar⟩ header)
-        rintro ⟨c,pc⟩ ⟨loc,rep,valid'⟩
-        dsimp only at loc rep valid'
+        apply eventually_trans _ _ _ _ (pass st i b valid more picked ⟨rfl,ix,dx,ar⟩ header represented)
+        rintro ⟨c,pc⟩ ⟨loc,rep,valid',phys'⟩
+        dsimp only at loc rep valid' phys'
         subst pc
         have decrease := NautyVerified.Spec.refineFuel_step ctx level more picked
         rw [refineLoop,ite_eq_left more,picked]
-        exact ih _ _ (by omega) rep valid'
+        exact ih _ _ (by omega) rep valid' phys'
     · rw [ite_eq_right more] at sel
       apply Eventually.done
       rw [refineLoop,ite_eq_right more]
-      exact ⟨sel,header⟩
+      exact ⟨sel,header,represented⟩
 
 /-- Values saved at function entry, indexed by their positions relative to rbp. -/
 structure SavedCaller (s : MachineData) (caller : Reg64s) (ra : Int64) : Prop where

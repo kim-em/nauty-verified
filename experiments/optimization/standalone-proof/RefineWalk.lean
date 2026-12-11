@@ -138,29 +138,34 @@ private theorem suffix_end (p q : Array Nat) (level i : Nat) (sz : p.size = q.si
 theorem cells_of_body (o : Objects) (level : Nat) (initial : RefineSt o.n)
     (update : Nat → Nat → RefineSt o.n → RefineSt o.n)
     (valid : RefineSt o.n → Prop) (vinit : valid initial)
+    (layout : MachineData → RefineSt o.n → Prop)
+    (unchanged : ∀ s t st, Picker.preserved t.regs = Picker.preserved s.regs →
+      t.dmem = s.dmem → layout s st → layout t st)
     (part : ∀ st, valid st → NativePartition level st) (lev : level < 2^31) (fit : o.n < 2^31)
-    (body : ∀ st i (s : MachineData), valid st → i < o.n → AtHeader o level s st →
+    (body : ∀ st i (s : MachineData), valid st → i < o.n → AtHeader o level s st → layout s st →
       Mem.loadInt s.dmem (localSlot s (-84)) 4 = some (i : Int) →
       s.regs.rdx = .ofNat i → s.regs.rcx = .ofNat (cellEnd st.ptn level i) →
       let e := cellEnd st.ptn level i
       let st' := update i e st
       NontrivialAt 141 s fun t => t.pc = nontrivialExe.addrOf 130 ∧ AtHeader o level t.data st' ∧
         Mem.loadInt t.data.dmem (localSlot t.data (-84)) 4 = some ((e+1 : Nat) : Int) ∧
-        valid st' ∧ (∀ j, e < j → st'.ptn[j]! = st.ptn[j]!))
-    (s : MachineData) (header : AtHeader o level s initial)
+        valid st' ∧ layout t.data st' ∧ (∀ j, e < j → st'.ptn[j]! = st.ptn[j]!))
+    (s : MachineData) (header : AtHeader o level s initial) (physical : layout s initial)
     (cursor : Mem.loadInt s.dmem (localSlot s (-84)) 4 = some (0 : Int)) :
     NontrivialAt 130 s fun t => t.pc = nontrivialExe.addrOf 55 ∧
-      AtHeader o level t.data ((cells initial.ptn level o.n).foldl (fun st ce => update ce.1 ce.2 st) initial) := by
-  suffices all : ∀ fuel i st (s : MachineData), o.n ≤ fuel+i → i ≤ o.n → valid st → AtHeader o level s st →
+      AtHeader o level t.data ((cells initial.ptn level o.n).foldl (fun st ce => update ce.1 ce.2 st) initial) ∧
+      layout t.data ((cells initial.ptn level o.n).foldl (fun st ce => update ce.1 ce.2 st) initial) := by
+  suffices all : ∀ fuel i st (s : MachineData), o.n ≤ fuel+i → i ≤ o.n → valid st → AtHeader o level s st → layout s st →
       Mem.loadInt s.dmem (localSlot s (-84)) 4 = some (i : Int) →
       (∀ j, i≤j → st.ptn[j]! = initial.ptn[j]!) →
       NontrivialAt 130 s fun t => t.pc = nontrivialExe.addrOf 55 ∧
-        AtHeader o level t.data ((cells.go initial.ptn level o.n fuel i).foldl (fun st ce => update ce.1 ce.2 st) st) from
-    all o.n 0 initial s (by omega) (by omega) vinit header cursor (fun _ _ => rfl)
+        AtHeader o level t.data ((cells.go initial.ptn level o.n fuel i).foldl (fun st ce => update ce.1 ce.2 st) st) ∧
+        layout t.data ((cells.go initial.ptn level o.n fuel i).foldl (fun st ce => update ce.1 ce.2 st) st) from
+    all o.n 0 initial s (by omega) (by omega) vinit header physical cursor (fun _ _ => rfl)
   intro fuel
   induction fuel with
   | _ =>
-    intro i st s length ib validSt hdr atI suffix
+    intro i st s length ib validSt hdr represented atI suffix
     apply eventually_trans _ _ _ _ (next_cell s st level i (part st validSt) lev fit ib atI
       (by unfold localSlot;rw [hdr.frameReg];exact hdr.levelSlot) hdr.num (by rw [hdr.ptnReg];exact hdr.ptn))
     rintro ⟨b,pc⟩ ⟨bm,decision⟩
@@ -185,21 +190,22 @@ theorem cells_of_body (o : Objects) (level : Nat) (initial : RefineSt o.n)
           change level < st.ptn[j]! at this
           omega
         have hB := stable_after_regs hdr b (by rw [br];rfl) bm
-        apply eventually_trans _ _ _ _ (body st i b validSt more hB (by unfold localSlot at atI ⊢;rw [bm,br];exact atI)
+        have layB := unchanged s b st (by rw [br];rfl) bm represented
+        apply eventually_trans _ _ _ _ (body st i b validSt more hB layB (by unfold localSlot at atI ⊢;rw [bm,br];exact atI)
           (by rw [br]) (by rw [br]))
-        rintro ⟨c,pc⟩ ⟨loc,hC,atE,validC,tail⟩
-        dsimp only at loc hC atE validC tail
+        rintro ⟨c,pc⟩ ⟨loc,hC,atE,validC,layC,tail⟩
+        dsimp only at loc hC atE validC layC tail
         subst pc
         rw [cells.go,ite_eq_left more,List.foldl_cons,←endEq]
-        apply ih (e+1) _ c (by omega) (by omega) validC hC atE
+        apply ih (e+1) _ c (by omega) (by omega) validC hC layC atE
         intro j jb
         exact (tail j (by omega)).trans (suffix j (by omega))
     · simp only [more,ite_false] at decision
       obtain ⟨loc,br⟩ := decision
       apply Eventually.done
       refine ⟨loc,?_⟩
-      first | change AtHeader o level b st | rw [cells.go,ite_eq_right more,List.foldl_nil]
-      exact stable_after_regs hdr b (by rw [br];rfl) bm
+      first | change AtHeader o level b st ∧ layout b st | rw [cells.go,ite_eq_right more,List.foldl_nil]
+      exact ⟨stable_after_regs hdr b (by rw [br];rfl) bm,unchanged s b st (by rw [br];rfl) bm represented⟩
 
 
 /-- A splitter never changes the unread suffix of the live partition. -/
