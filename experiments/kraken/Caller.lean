@@ -1,7 +1,12 @@
 import Leaf
+import StackSlot
 import Kraken.Tactics
 
 namespace KrakenPilot
+
+theorem extractedLeaf : progO2.dropWhile (fun d => !d.isLabel "nextelement") = leaf := rfl
+
+theorem sameLeaf : progOs.dropWhile (fun d => !d.isLabel "nextelement") = leaf := rfl
 
 inductive Build | speed | size
 
@@ -55,42 +60,13 @@ private theorem stepCall (s : MachineData) (allocated : (Mem.loadInt s.dmem (s.r
     Int64.ofBitVec_toBitVec]
   exact resume
 
-private theorem loadStoredBytes (mem : DataMem) (addr : BitVec 64) (bs : List UInt8)
-    (len : bs.length ≤ 2^64) : (Mem.storeBytes mem addr bs).loadBytes addr bs.length = some bs := by
-  unfold Mem.loadBytes
-  have get (i : Nat) (hi : i < bs.length) :
-      (Mem.storeBytes mem addr bs).get? (addr + BitVec.ofNat 64 i) = some bs[i] := by
-    change (mem ∪ bs.At addr)[addr + BitVec.ofNat 64 i]? = _
-    have h := get?_At_idx bs addr i (by omega) len
-    rw [Std.ExtHashMap.get?_eq_getElem?] at h
-    rw [Std.ExtHashMap.getElem?_union, h,
-      List.getElem?_eq_getElem hi]
-    rfl
-  rw [show (List.range bs.length).map (fun i => (Mem.storeBytes mem addr bs).get? (addr + .ofNat 64 i))
-      = bs.map some by
-    apply List.ext_getElem <;> simp
-    intro i hi _
-    exact get i hi]
-  simpa using (List.mapM_pure (m := Option) (f := id) (l := bs))
-
 def callMem (b : Build) [Kraken.WellFormedLayout (program b)] (t : MachineData) : DataMem :=
   Mem.storeInt t.dmem (t.regs.rsp.toBitVec - 8) 8 ((exe b).addrOf 36).toBitVec.toInt
 
 private theorem returnSlot (t : MachineData) :
     Mem.loadInt (callMem b t) (t.regs.rsp.toBitVec - 8) 8 =
-      some (((exe b).addrOf 36).toBitVec.toNat : Int) := by
-  unfold Mem.loadInt callMem Mem.storeInt
-  let r := ((exe b).addrOf 36).toBitVec
-  have len := Int.toBytes_length 8 r.toInt
-  have read := loadStoredBytes t.dmem (t.regs.rsp.toBitVec - 8) (Int.toBytes 8 r.toInt)
-    (by rw [len]; decide)
-  rw [len] at read
-  rw [read]
-  simp only [Option.map_some, Option.some.injEq, ofBytes_toBytes]
-  change r.toInt % 18446744073709551616 = (r.toNat : Int)
-  have := r.isLt
-  simp only [BitVec.toInt_eq_msb_cond]
-  split <;> omega
+      some (((exe b).addrOf 36).toBitVec.toNat : Int) :=
+  loadStoredReturn ..
 
 open NautyVerified.Proofs.Nextelement in
 theorem call_nextelement (t : MachineData) (ws : Nat → BitVec 64) (m : Nat) (pos : Int)

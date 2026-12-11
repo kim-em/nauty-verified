@@ -1,6 +1,7 @@
 import NautyVerified.Program.Env
 import NautyVerified.Proofs.Nextelement.Tree
 import NautyVerified.Proofs.Nextelement.Spec
+import NautyVerified.Proofs.Nextelement.Input
 import NautyVerified.Word.Repr
 
 /-!
@@ -19,11 +20,6 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word
 
 variable {xi : ExternalCalls}
-
-/-- The words of the set at `b + ofs`. -/
-def WordsAt (m : mem) (b : block) (ofs : ptrofs) (ws : Nat → Lib.Integers.int64) (n : Nat) : Prop :=
-  ∀ i : Nat, i < n → Mem.load .Mint64 m b
-    (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr (zOfInt (8 * (i : Int)))))) = some (.Vlong (ws i))
 
 theorem eval_word {e : env} {le : temp_env} {m} {b : block} {ofs : ptrofs}
     {ws : Nat → Lib.Integers.int64} {n : Nat} (hset1 : PTree.get id.set1 le = some (.Vptr b ofs))

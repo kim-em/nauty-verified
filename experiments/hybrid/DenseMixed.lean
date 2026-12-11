@@ -1,0 +1,69 @@
+import Mixed
+import NautyVerified.Statement.DenseOf
+
+namespace NautyVerified.Hybrid
+
+open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Common.Behaviors
+open CompCert4Lean.Common.Events CompCert4Lean.Common.Smallstep CompCert4Lean.Common.Values
+open NautyVerified.Statement Hex.GraphIso
+
+/-- Clight for the surrounding dense program and a concrete Kraken execution at each leaf call. -/
+def mixed (choose : MachineState → UInt64) : semantics :=
+  {L with step := mixedStep choose xi}
+
+private theorem determinate_mixed (choose : MachineState → UInt64) : determinate (mixed choose) := by
+  let det := L_determinate Source.dense.locals
+  refine ⟨?_, ?_, det.sd_initial_determ, ?_, det.sd_final_determ⟩
+  · intro s t a u b h₁ h₂
+    cases h₁ with
+    | ordinary ok h =>
+      cases h₂ with
+      | ordinary _ h' => exact det.sd_determ _ _ _ _ _ h h'
+      | foreign => exact False.elim (ok rfl)
+    | foreign _ _ _ _ _ _ _ _ run =>
+      cases h₂ with
+      | ordinary ok => exact False.elim (ok rfl)
+      | foreign _ _ _ _ _ _ _ _ run' =>
+        cases run.unique run'
+        exact ⟨.match_traces_E0, fun _ => rfl⟩
+  · intro s t s' h
+    cases h with
+    | ordinary _ step => exact det.sd_traces _ _ _ step
+    | foreign => exact Nat.zero_le _
+  · intro s r final t s' h
+    cases h with
+    | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
+    | foreign => cases final
+
+private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStepsAgree (mixed choose) := by
+  intro s a b t u ts us l r pre integer vt vu
+  cases l with
+  | ordinary ok step =>
+    cases r with
+    | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
+    | foreign => exact False.elim (ok rfl)
+  | foreign _ _ _ _ _ _ _ _ run =>
+    cases r with
+    | ordinary ok => exact False.elim (ok rfl)
+    | foreign _ _ _ _ _ _ _ _ run' =>
+      cases run.unique run'
+      exact ⟨rfl, rfl⟩
+
+/-- For every graph in the dense harness domain, the search with the machine-code leaf
+    terminates with exactly the reference output. This semantics marshals each row
+    into a fresh machine frame and uses Clight for the surrounding search. -/
+theorem densenauty_mixed_correct (choose : MachineState → UInt64)
+    {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : Encodes G ins)
+    {beh : program_behavior} (runs : program_behaves (mixed choose) beh) (input : Consistent ins beh) :
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+  obtain ⟨m, init⟩ := init_mem_some
+  obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
+    Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
+  have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last) (Word.ir 0) :=
+    .intro _ last
+  obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (determinate_mixed choose) (mixed_first_match choose)
+    (initial_main init) (mixedStar choose steps) endState reads loads runs input
+  exact ⟨trace, eq, same.trans output⟩
+
+end NautyVerified.Hybrid

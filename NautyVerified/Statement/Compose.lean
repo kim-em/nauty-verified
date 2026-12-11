@@ -256,22 +256,29 @@ abbrev LPStar (P : Cfrontend.Clight.program) := star (LP P).step (LP P).globalen
 
 theorem eapp_assoc (a b c : trace) : Eapp (Eapp a b) c = Eapp a (Eapp b c) := List.append_assoc a b c
 
+/-- Agreement needed to compare individual steps under the harness I/O protocol. -/
+def FirstStepsAgree (L : semantics) : Prop :=
+  ∀ {s s₁ s₂ : L.state} {t₁ u₁ t₂ u₂ : trace},
+    L.step L.globalenv s t₁ s₁ → L.step L.globalenv s u₁ s₂ →
+    reads (Eapp t₁ t₂) <+: reads (Eapp u₁ u₂) → none ∉ reads (Eapp u₁ u₂) →
+    VloadsZero t₁ → VloadsZero u₁ → norm t₁ = norm u₁ ∧ s₁ = s₂
+
 /-- An execution whose reads are a prefix of the reference execution's, with
 volatile loads of zero, stays on the reference execution. -/
-theorem follow {s s' : (LP P).state} {t : trace} (h : LPStar P s t s') :
-    ∀ {t₀ : trace} {sF : (LP P).state} {r : Lib.Integers.int}, LPStar P s t₀ sF → (LP P).final_state sF r →
+theorem follow_steps {L : semantics} (det : determinate L) (agree : FirstStepsAgree L) {s s' : L.state} {t : trace} (h : star L.step L.globalenv s t s') :
+    ∀ {t₀ : trace} {sF : L.state} {r : Lib.Integers.int}, star L.step L.globalenv s t₀ sF → L.final_state sF r →
       reads t <+: reads t₀ → none ∉ reads t₀ → VloadsZero t → VloadsZero t₀ →
-      ∃ t₀a t₀b, t₀ = Eapp t₀a t₀b ∧ norm t = norm t₀a ∧ LPStar P s' t₀b sF := by
+      ∃ t₀a t₀b, t₀ = Eapp t₀a t₀b ∧ norm t = norm t₀a ∧ star L.step L.globalenv s' t₀b sF := by
   induction h with
   | star_refl s => intro t₀ sF r href _ _ _ _ _; exact ⟨E0, t₀, rfl, rfl, href⟩
   | star_step s1 t1 s2 t2 s3 t hstep hstar htrace ih =>
     intro t₀ sF r href hfin hr hnone hv hv₀
     cases href with
     | star_refl =>
-      exact absurd hstep ((L_determinate P).sd_final_nostep _ r hfin t1 s2)
+      exact absurd hstep (det.sd_final_nostep _ r hfin t1 s2)
     | star_step _ u1 r2 u2 _ _ hstep' hstar' htrace' =>
       subst htrace htrace'
-      obtain ⟨hn, rfl⟩ := first_match hstep hstep' hr hnone hv.left hv₀.left
+      obtain ⟨hn, rfl⟩ := agree hstep hstep' hr hnone hv.left hv₀.left
       have hreads : reads t1 = reads u1 := by rw [← reads_normT t1, hn, reads_normT]
       rw [reads_append, reads_append, hreads] at hr
       rw [reads_append] at hnone
@@ -280,25 +287,35 @@ theorem follow {s s' : (LP P).state} {t : trace} (h : LPStar P s t s') :
       refine ⟨Eapp u1 u2a, u2b, (eapp_assoc _ _ _).symm, ?_, hst⟩
       rw [norm_append, norm_append, hn, hn2]
 
+theorem follow {s s' : (LP P).state} {t : trace} (h : LPStar P s t s') :
+    ∀ {t₀ : trace} {sF : (LP P).state} {r : Lib.Integers.int}, LPStar P s t₀ sF → (LP P).final_state sF r →
+      reads t <+: reads t₀ → none ∉ reads t₀ → VloadsZero t → VloadsZero t₀ →
+      ∃ t₀a t₀b, t₀ = Eapp t₀a t₀b ∧ norm t = norm t₀a ∧ LPStar P s' t₀b sF :=
+  follow_steps (L := LP P) (L_determinate P) (@first_match P) h
+
 /-- A state on the way to a final state does not diverge silently. -/
-theorem not_silent {s sF : (LP P).state} {t : trace} {r : Lib.Integers.int} (h : LPStar P s t sF)
-    (hfin : (LP P).final_state sF r) (hs : forever_silent (LP P).step (LP P).globalenv s) : False := by
+theorem no_silent_steps {L : semantics} (det : determinate L) {s sF : L.state} {t : trace} {r : Lib.Integers.int} (h : star L.step L.globalenv s t sF)
+    (hfin : L.final_state sF r) (hs : forever_silent L.step L.globalenv s) : False := by
   induction h with
   | star_refl s =>
     refine forever_silent_casesOn (motive := fun x => x = s → False) ?_ hs rfl
     intro x s2 hstep _ hx
     subst hx
-    exact (L_determinate P).sd_final_nostep _ r hfin _ _ hstep
+    exact det.sd_final_nostep _ r hfin _ _ hstep
   | star_step s1 u1 r2 u2 s3 _ hstep hstar _ ih =>
     refine forever_silent_casesOn (motive := fun x => x = s1 → False) ?_ hs rfl
     intro x s2 hstep2 hrest hx
     subst hx
-    have hm := ((L_determinate P).sd_determ _ _ _ _ _ hstep2 hstep).1
+    have hm := (det.sd_determ _ _ _ _ _ hstep2 hstep).1
     have hu : u1 = E0 := by cases hm; rfl
     subst hu
-    have := ((L_determinate P).sd_determ _ _ _ _ _ hstep2 hstep).2 rfl
+    have := (det.sd_determ _ _ _ _ _ hstep2 hstep).2 rfl
     subst this
     exact ih hfin hrest
+
+theorem not_silent {s sF : (LP P).state} {t : trace} {r : Lib.Integers.int} (h : LPStar P s t sF)
+    (hfin : (LP P).final_state sF r) (hs : forever_silent (LP P).step (LP P).globalenv s) : False :=
+  no_silent_steps (L := LP P) (L_determinate P) h hfin hs
 
 theorem length_norm (t : trace) : (norm t).length = t.length := List.length_map _
 
@@ -319,33 +336,38 @@ theorem range_map_eappinf (T : traceinf) :
 
 /-- A reactive execution has finite prefixes of every length, reading the
 behaviour's first events. -/
-theorem reacts_prefix : ∀ (k : Nat) {s : (LP P).state} {T : traceinf},
-    forever_reactive (LP P).step (LP P).globalenv s T →
-    ∃ t s', LPStar P s t s' ∧ k ≤ t.length ∧ (List.range t.length).map T = t
+theorem reactive_prefix {L : semantics}  : ∀ (k : Nat) {s : L.state} {T : traceinf},
+    forever_reactive L.step L.globalenv s T →
+    ∃ t s', star L.step L.globalenv s t s' ∧ k ≤ t.length ∧ (List.range t.length).map T = t
   | 0, s, T, _ => ⟨E0, s, star.star_refl _, Nat.le_refl _, rfl⟩
   | k + 1, s, T, h => by
     refine forever_reactive_casesOn (motive := fun s T =>
-      ∃ t s', LPStar P s t s' ∧ k + 1 ≤ t.length ∧ (List.range t.length).map T = t) ?_ h
+      ∃ t s', star L.step L.globalenv s t s' ∧ k + 1 ≤ t.length ∧ (List.range t.length).map T = t) ?_ h
     intro s1 s2 t1 T' hst hne hrest
-    obtain ⟨t2, s3, hst2, hk, hpre⟩ := reacts_prefix k hrest
+    obtain ⟨t2, s3, hst2, hk, hpre⟩ := reactive_prefix (L := L) k hrest
     refine ⟨Eapp t1 t2, s3, star_trans' hst hst2, ?_, ?_⟩
     · have : t1.length ≠ 0 := fun h => hne (List.eq_nil_of_length_eq_zero h)
       rw [length_eapp]; omega
     · rw [length_eapp, range_map_eappinf, hpre]
 where
-  star_trans' {a b c : (LP P).state} {t u : trace} (h₁ : LPStar P a t b) (h₂ : LPStar P b u c) :
-      LPStar P a (Eapp t u) c := by
+  star_trans' {a b c : L.state} {t u : trace} (h₁ : star L.step L.globalenv a t b) (h₂ : star L.step L.globalenv b u c) :
+      star L.step L.globalenv a (Eapp t u) c := by
     induction h₁ with
     | star_refl => exact h₂
     | star_step s1 t1 s2 t2 s3 t hstep _ htr ih =>
       exact star.star_step s1 t1 s2 (Eapp t2 u) c _ hstep (ih h₂) (by rw [htr, eapp_assoc])
 
-/-- Every behaviour of the pinned Clight program consistent with the input is
-the reference execution's termination, with the same writes. -/
-theorem behaves_unique {s₀ sF : (LP P).state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
-    (hinit : (LP P).initial_state s₀) (hstar : LPStar P s₀ t₀ sF) (hfin : (LP P).final_state sF r₀)
+theorem reacts_prefix : ∀ (k : Nat) {s : (LP P).state} {T : traceinf},
+    forever_reactive (LP P).step (LP P).globalenv s T →
+    ∃ t s', LPStar P s t s' ∧ k ≤ t.length ∧ (List.range t.length).map T = t :=
+  reactive_prefix (L := LP P)
+
+/-- For a determinate semantics with harness I/O agreement, every input-consistent
+behaviour terminates with the return code and writes of the reference execution. -/
+theorem behavior_of_reference_run {L : semantics} (det : determinate L) (agree : FirstStepsAgree L) {s₀ sF : L.state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
+    (hinit : L.initial_state s₀) (hstar : star L.step L.globalenv s₀ t₀ sF) (hfin : L.final_state sF r₀)
     (hreads : reads t₀ = ins.map some) (hv₀ : VloadsZero t₀)
-    {beh : program_behavior} (hbeh : program_behaves (LP P) beh) (hcons : Consistent ins beh) :
+    {beh : program_behavior} (hbeh : program_behaves L beh) (hcons : Consistent ins beh) :
     ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ := by
   have hnone : none ∉ reads t₀ := by rw [hreads]; simp
   have pre : ∀ {t : trace}, reads t <+: ins.map some → reads t <+: reads t₀ := fun h =>
@@ -353,40 +375,47 @@ theorem behaves_unique {s₀ sF : (LP P).state} {t₀ : trace} {r₀ : Lib.Integ
   cases hbeh with
   | program_goes_initially_wrong hno => exact absurd hinit (hno s₀)
   | program_runs s _ hinit' hbehaves =>
-    have hs : s = s₀ := (L_determinate P).sd_initial_determ _ _ hinit' hinit
+    have hs : s = s₀ := det.sd_initial_determ _ _ hinit' hinit
     subst hs
     cases hbehaves with
     | state_terminates t s' r hst hfinal =>
       obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, ht0, hn, hrest⟩ := follow hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨a, b, ht0, hn, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
       cases hrest with
       | star_refl =>
-        have hr' : r = r₀ := (L_determinate P).sd_final_determ _ _ _ hfinal hfin
+        have hr' : r = r₀ := det.sd_final_determ _ _ _ hfinal hfin
         subst hr'
         refine ⟨t, rfl, ?_⟩
         have : t₀ = a := by rw [ht0]; exact List.append_nil a
         rw [this, ← writes_normT t, hn, writes_normT]
       | star_step _ _ _ _ _ _ hstep _ _ =>
-        exact absurd hstep ((L_determinate P).sd_final_nostep _ r hfinal _ _)
+        exact absurd hstep (det.sd_final_nostep _ r hfinal _ _)
     | state_diverges t s' hst hforever =>
       obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, _, _, hrest⟩ := follow hst hstar hfin (pre hr) hnone hv hv₀
-      exact (not_silent hrest hfin hforever).elim
+      obtain ⟨a, b, _, _, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
+      exact (no_silent_steps det hrest hfin hforever).elim
     | state_reacts T hforever =>
-      obtain ⟨t, s', hst, hk, hpre⟩ := reacts_prefix (t₀.length + 1) hforever
+      obtain ⟨t, s', hst, hk, hpre⟩ := reactive_prefix (L := L) (t₀.length + 1) hforever
       obtain ⟨hr, hv⟩ := hcons t.length
       rw [hpre] at hr hv
-      obtain ⟨a, b, ht0, hn, _⟩ := follow hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨a, b, ht0, hn, _⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
       have h1 : t.length = a.length := by
         rw [← length_norm t, hn, length_norm]
       have h2 : t₀.length = a.length + b.length := by rw [ht0]; exact length_eapp a b
       omega
     | state_goes_wrong t s' hst hnostep hnofinal =>
       obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, _, _, hrest⟩ := follow hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨a, b, _, _, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
       cases hrest with
       | star_refl => exact (hnofinal r₀ hfin).elim
       | star_step _ _ _ _ _ _ hstep _ _ => exact (hnostep _ _ hstep).elim
+
+theorem behaves_unique {s₀ sF : (LP P).state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
+    (hinit : (LP P).initial_state s₀) (hstar : LPStar P s₀ t₀ sF) (hfin : (LP P).final_state sF r₀)
+    (hreads : reads t₀ = ins.map some) (hv₀ : VloadsZero t₀)
+    {beh : program_behavior} (hbeh : program_behaves (LP P) beh) (hcons : Consistent ins beh) :
+    ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ :=
+  behavior_of_reference_run (L := LP P) (L_determinate P) (@first_match P) hinit hstar hfin hreads hv₀ hbeh hcons
 
 theorem prefix_reads {t u : trace} {l : List (Option Int)} (h : reads (Eapp t u) <+: l) :
     reads t <+: l := by

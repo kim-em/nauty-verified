@@ -6,10 +6,6 @@ namespace KrakenPilot
 
 abbrev leaf := leafProgram
 
-theorem extractedLeaf : progO2.dropWhile (fun d => !d.isLabel "nextelement") = leaf := rfl
-
-theorem sameLeaf : progOs.dropWhile (fun d => !d.isLabel "nextelement") = leaf := rfl
-
 variable [Kraken.WellFormedLayout leaf]
 
 private abbrev At (pc : Nat) (s : MachineData) (P : MachineState → Prop) :=

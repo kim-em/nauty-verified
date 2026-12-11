@@ -45,7 +45,10 @@ theorem nextelement_satisfies {xi : ExternalCalls} (b : block) (ofs : ptrofs) (n
     (ws : Nat → Lib.Integers.int64) :
     Satisfies xi ge (.Internal Source.dense.fn.nextelement) (nextSpec b ofs n pos ws) := by
   refine satisfies_internal
-    (Entry := fun _ m₀ e le m => e = empty_env ∧ le = entryTemps b ofs n pos ∧ m = m₀) ?_ ?_
+    (Entry := fun _ m₀ e le m => e = empty_env ∧ le = entryTemps b ofs n pos ∧ m = m₀) ?_ ?_ (by
+      rintro _ args m t v m' hp ⟨rfl, rfl, r, rfl, answer⟩
+      exact ⟨r, rfl, rfl, rfl, E, b, ofs, n, pos, ws, hp.1, hp.2.1, hp.2.2.1,
+        hp.2.2.2.1, hp.2.2.2.2.1, hp.2.2.2.2.2.1, hp.2.2.2.2.2.2, answer⟩)
   · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, entryTemps b ofs n pos, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
     · exact .nil _

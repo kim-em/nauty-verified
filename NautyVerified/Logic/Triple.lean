@@ -1,4 +1,5 @@
 import NautyVerified.Exec.Expr
+import NautyVerified.Proofs.Nextelement.Input
 
 /-!
 # A program logic for Clight, defined by the semantics
@@ -48,11 +49,19 @@ variable (xi : ExternalCalls) (ge : genv)
 abbrev Step (s : state) (t : trace) (s' : state) : Prop :=
   step xi ge (function_entry2 ge) s t s'
 
-/-- Finitely many steps, with the trace they emit. -/
+/-- A finite Clight execution and its trace, recording the arguments and result
+    of each invocation of the dense nextelement function. -/
 inductive Steps : state → trace → state → Prop where
   | refl (s : state) : Steps s E0 s
   | step {s1 s2 s3 : state} {t1 t2 : trace} :
-      Step xi ge s1 t1 s2 → Steps s2 t2 s3 → Steps s1 (t1 ++ t2) s3
+      Proofs.Nextelement.Ordinary s1 → Step xi ge s1 t1 s2 → Steps s2 t2 s3 → Steps s1 (t1 ++ t2) s3
+  | leaf {args k m r s t} :
+      Proofs.Nextelement.LeafResult ge args m r →
+      Common.Smallstep.star (fun ge => Cfrontend.Clight.step xi ge (function_entry2 ge)) ge
+        (.Callstate (.Internal Source.dense.fn.nextelement) args k m) E0
+        (.Returnstate (.Vint (Lib.Integers.Int.repr (zOfInt r))) k m) →
+      Steps (.Returnstate (.Vint (Lib.Integers.Int.repr (zOfInt r))) k m) t s →
+      Steps (.Callstate (.Internal Source.dense.fn.nextelement) args k m) t s
 
 variable {xi ge}
 
@@ -62,22 +71,25 @@ theorem trans {s1 s2 s3 : state} {t1 t2 : trace} (h1 : Steps xi ge s1 t1 s2)
     (h2 : Steps xi ge s2 t2 s3) : Steps xi ge s1 (t1 ++ t2) s3 := by
   induction h1 with
   | refl => simpa using h2
-  | step h _ ih => rw [trace_append_assoc]; exact Steps.step h (ih h2)
+  | step hc h _ ih => rw [trace_append_assoc]; exact Steps.step hc h (ih h2)
+  | leaf cert run _ ih => exact .leaf cert run (ih h2)
 
-theorem one {s1 s2 : state} {t : trace} (h : Step xi ge s1 t s2) : Steps xi ge s1 t s2 := by
-  simpa using Steps.step h (Steps.refl s2)
+theorem one {s1 s2 : state} {t : trace} (h : Step xi ge s1 t s2)
+    (hc : Proofs.Nextelement.Ordinary s1 := by trivial) : Steps xi ge s1 t s2 := by
+  simpa using Steps.step hc h (Steps.refl s2)
 
 /-- A silent step followed by more steps. -/
 theorem silent {s1 s2 s3 : state} {t : trace} (h : Step xi ge s1 E0 s2)
-    (h2 : Steps xi ge s2 t s3) : Steps xi ge s1 t s3 := by
-  simpa using Steps.step h h2
+    (h2 : Steps xi ge s2 t s3) (hc : Proofs.Nextelement.Ordinary s1 := by trivial) : Steps xi ge s1 t s3 := by
+  simpa using Steps.step hc h h2
 
-/-- `Steps` is CompCert's `star`. -/
+/-- Erase the recorded leaf calls to recover CompCert’s finite execution. -/
 theorem toStar {s1 s2 : state} {t : trace} (h : Steps xi ge s1 t s2) :
     Common.Smallstep.star (fun ge => CompCert4Lean.Cfrontend.Clight.step xi ge (function_entry2 ge)) ge s1 t s2 := by
   induction h with
   | refl s => exact .star_refl s
-  | step h _ ih => exact .star_step _ _ _ _ _ _ h ih rfl
+  | step _ h _ ih => exact .star_step _ _ _ _ _ _ h ih rfl
+  | leaf _ run _ ih => exact Common.Smallstep.star_trans _ _ _ _ _ _ _ run _ _ _ ih rfl
 
 end Steps
 

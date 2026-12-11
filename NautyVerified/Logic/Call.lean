@@ -109,22 +109,36 @@ theorem satisfies_internal {f : function} {S : FunSpec} {Entry : List val → me
     (hbody : ∀ args m₀, S.pre args m₀ → Triple (xi := xi) (ge := ge) f (Entry args m₀) f.fn_body
       { normal := fun t e _ m => ∃ m', Mem.free_list m (blocks_of_env ge e) = some m' ∧
           S.post args m₀ t .Vundef m',
-        ret := fun t v m' => S.post args m₀ t v m' }) :
+        ret := fun t v m' => S.post args m₀ t v m' })
+    (cert : f = Source.dense.fn.nextelement → ∀ args m t v m', S.pre args m → S.post args m t v m' →
+      ∃ r, t = E0 ∧ m' = m ∧ v = .Vint (Lib.Integers.Int.repr (zOfInt r)) ∧
+        Proofs.Nextelement.LeafResult ge args m r := by
+      intro eq
+      exact absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel)) :
     Satisfies xi ge (.Internal f) S := by
   intro args m hp k hk
   obtain ⟨e, le, m₁, hfe, hen⟩ := hentry args m hp
   have hin : Step xi ge (.Callstate (.Internal f) args k m) E0 (.State f f.fn_body k e le m₁) :=
     .step_internal_function _ _ _ _ _ _ _ hfe
+  have enter {t v m'} (run : Steps xi ge (.State f f.fn_body k e le m₁) t (.Returnstate v k m'))
+      (post : S.post args m t v m') :
+      Steps xi ge (.Callstate (.Internal f) args k m) t (.Returnstate v k m') := by
+    classical
+    by_cases leaf : f = Source.dense.fn.nextelement
+    · obtain ⟨r, rfl, rfl, rfl, result⟩ := cert leaf args m t v m' hp post
+      subst f
+      exact .leaf result (.star_step _ _ _ _ _ _ hin run.toStar rfl) (.refl _)
+    · exact Steps.silent hin run leaf
   have hcc : call_cont k = k := by
     cases k <;> simp_all [is_call_cont, call_cont]
   rcases hbody args m hp k e le m₁ hen with ⟨t, le', m', hs, m'', hfree, hq⟩ |
       ⟨t, le', m', hs, hq⟩ | ⟨t, le', m', hs, hq⟩ | ⟨t, v, m', hs, hq⟩
   · have hend : Step xi ge (.State f .Sskip k e le' m') E0 (.Returnstate .Vundef k m'') :=
       .step_skip_call _ _ _ _ _ _ hk hfree
-    exact ⟨t, .Vundef, m'', Steps.silent hin (by simpa using hs.trans (Steps.one hend)), hq⟩
+    exact ⟨t, .Vundef, m'', enter (by simpa using hs.trans (Steps.one hend)) hq, hq⟩
   · exact absurd hq id
   · exact absurd hq id
   · rw [hcc] at hs
-    exact ⟨t, v, m', Steps.silent hin hs, hq⟩
+    exact ⟨t, v, m', enter hs hq, hq⟩
 
 end NautyVerified.Logic

@@ -86,7 +86,8 @@ theorem steps_valid {s t s'} (h : Steps xi ge s t s') (z : block) (hz : Mem.vali
     Mem.valid_block (smem s') z := by
   induction h with
   | refl => exact hz
-  | step h1 _ ih => exact ih (step_valid h1 z hz)
+  | step _ h1 _ ih => exact ih (step_valid h1 z hz)
+  | leaf _ _ _ ih => exact ih hz
 
 /-- A satisfied specification, with validity growth added to the postcondition. -/
 theorem Satisfies.grow {fd : fundef} {S : FunSpec} (h : Satisfies xi ge fd S) :

@@ -50,7 +50,7 @@ for lib in HexBasic HexMatrix HexPermGroup HexGraph HexGraphIso; do
     printf '\n[[lean_lib]]\nname = "%s"\n' "$lib" >> "$hex/lakefile.toml"
 done
 (cd "$hex" && lake build HexGraphIso.Nauty.Cert.Translator)
-cp "$here"/{Audit,Cases,Scan,RowSpec,Replay,Leaf,Caller,Isautom,Outer,Rows,Frame,Return,Correct,Bridge,HexSpec}.lean "$work/"
+cp "$here"/{Audit,Cases,Scan,RowSpec,Replay,Leaf,StackSlot,Caller,Isautom,Outer,Rows,Frame,Return,Correct,Bridge,HexSpec}.lean "$work/"
 # The two pure files contain the word specification used by the parent project.
 # Only their import environment differs between the two Lean toolchains.
 spec=NautyVerified/Proofs/Nextelement
@@ -60,7 +60,7 @@ cp "$root/$spec/Spec.lean" "$work/$spec/"
 (cd "$kraken" && lake env bash -euc '
     cd "$1"
     export LEAN_PATH="$PWD:$PWD/hex/.lake/build/lib/lean:$LEAN_PATH"
-    for mod in "$2/Bits" "$2/Spec" Programs Audit RowSpec Scan Leaf Caller Isautom Outer Rows Frame Return Correct HexSpec Bridge Cases; do
+    for mod in "$2/Bits" "$2/Spec" Programs Audit RowSpec Scan Leaf StackSlot Caller Isautom Outer Rows Frame Return Correct HexSpec Bridge Cases; do
         if ! lean -o "$mod.olean" "$mod.lean" > "$1/lean.log" 2>&1; then
             cat "$1/lean.log" >&2
             exit 1

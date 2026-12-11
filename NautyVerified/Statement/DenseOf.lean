@@ -88,9 +88,7 @@ theorem type_main :
       .Tfunction [] Cfrontend.Ctypes.type_int32s cc_default := rfl
 
 theorem star_of_steps {s s' : state} {t : trace} (h : Steps xi Program.ge s t s') : LStar s t s' := by
-  induction h with
-  | refl s => exact .star_refl s
-  | step hs _ ih => exact .star_step _ _ _ _ _ _ hs ih rfl
+  exact h.toStar
 
 /-- The initial state of the linked program: a call of `main` in the initial memory. -/
 theorem initial_main {m₀ : mem} (hm : Genv.init_mem Init.prog = some m₀) :

@@ -50,9 +50,7 @@ theorem type_main_sparse :
 
 theorem star_of_steps_sparse {s s' : state} {t : trace} (h : Steps xi Program.sparseGe s t s') :
     LPStar Source.sparse.locals s t s' := by
-  induction h with
-  | refl s => exact .star_refl s
-  | step hs _ ih => exact .star_step _ _ _ _ _ _ hs ih rfl
+  exact h.toStar
 
 /-- The initial state of the linked sparse program: a call of `main` in the initial memory. -/
 theorem initial_main_sparse {m₀ : mem} (hm : Genv.init_mem Top.sparseProg = some m₀) :

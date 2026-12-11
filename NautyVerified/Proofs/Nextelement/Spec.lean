@@ -39,6 +39,17 @@ def NextSpec (ws : Nat → BitVec 64) (n : Nat) (pos : _root_.Int) (r : _root_.I
   (r = -1 ∧ ∀ v : Nat, pos < v → ¬ InSet ws n v)
   ∨ (∃ v : Nat, r = v ∧ pos < v ∧ InSet ws n v ∧ ∀ u : Nat, pos < u → u < v → ¬ InSet ws n u)
 
+theorem NextSpec.unique {a b : _root_.Int} {ws n pos}
+    (ha : NextSpec ws n pos a) (hb : NextSpec ws n pos b) : a = b := by
+  rcases ha with ⟨rfl, none⟩ | ⟨x, rfl, hx, mx, minx⟩ <;>
+    rcases hb with ⟨rfl, none'⟩ | ⟨y, rfl, hy, my, miny⟩
+  · rfl
+  · exact False.elim (none y hy my)
+  · exact False.elim (none' x hx mx)
+  · have xy : ¬ x < y := fun lt => miny x hx lt mx
+    have yx : ¬ y < x := fun lt => minx y hy lt my
+    omega
+
 /-- Scan state at word `w` holding the (masked) word `s`: `s` has exactly the
     bits of word `w` above `pos`, and nothing in `(pos, 64 w)` is in the set. -/
 def Good (ws : Nat → BitVec 64) (n : Nat) (pos : _root_.Int) (w : Nat)
