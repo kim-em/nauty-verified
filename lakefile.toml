@@ -25,3 +25,13 @@ root = "NautyVerified.Exec.Main"
 [[lean_exe]]
 name = "nvSparseExpected"
 root = "NautyVerified.Tools.SparseExpected"
+
+# The project manual (Verso). Not a default target; see manual/README.md.
+[[require]]
+name = "verso"
+git = "https://github.com/leanprover/verso.git"
+rev = "v4.35.0-rc3"
+
+[[lean_lib]]
+name = "NautyVerifiedManual"
+srcDir = "manual"

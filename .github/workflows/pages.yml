@@ -1,0 +1,63 @@
+name: Pages
+
+# Renders the Verso manual (manual/) and publishes it to GitHub Pages.
+#
+# The manual imports the end-to-end theorems, so rendering needs the whole
+# development built. This workflow runs after CI succeeds on main and starts
+# from the .lake cache that CI saved for the same commit.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .lake
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.event.workflow_run.head_sha || github.sha }}
+          restore-keys: |
+            lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: false
+
+      - name: Build the manual
+        run: lake build NautyVerifiedManual NautyVerifiedManual.Theme
+
+      # Rendering runs in the interpreter, so none of the development has to
+      # be compiled to native code.
+      - name: Render the manual
+        run: lake env lean --run manual/Main.lean --output _out
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _out/html-multi
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

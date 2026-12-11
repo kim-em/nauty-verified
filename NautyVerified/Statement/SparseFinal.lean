@@ -17,11 +17,17 @@ namespace NautyVerified.Statement
 open CompCert4Lean CompCert4Lean.Common.Behaviors
 open Hex.GraphIso
 
+/-- Correctness of any x86-64 program that the compiler produces from the linked
+sparse nauty source (`SparseCompiled tp`). For every encoding of a nonempty
+coloured sparse graph within the harness bounds, every behaviour consistent
+with that input terminates with exit code zero and writes `expectedSparse G`.
+`sparsenauty_compiled_binary_correct` instantiates this with the program the
+compiler actually returns. -/
 theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+      ∃ t, beh = .Terminates t Lib.Integers.Int.zero ∧ writes t = expectedSparse G :=
   have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
     have : maxN = 65536 := rfl
     simp only [Spec.SearchInf.nautyInfinity]; omega
@@ -31,31 +37,12 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     (Proofs.Search.emLawFirstG (Proofs.Search.sparseSteps _))
     (Proofs.Sparsenauty.sparse_emWords_root G hn hn')
 
-private theorem exists_ok_of_resOK {α : Type} {r : Common.Errors.res α}
-    (h : Source.resOK r = true) : ∃ a, r = .OK a := by
-  cases r with
-  | OK a => exact ⟨a, rfl⟩
-  | Error e => cases h
-
-/-- A single successful backend run supplies the assembly witness for every
-graph, input stream, and behavior of the sparse harness. -/
-theorem sparsenauty_compiles_and_is_correct_of_backend
-    (backend_ok : Source.resOK (Build.finishSparse Build.sparseRTL.live) = true) :
-    ∃ tp, Build.compile Source.sparse.fresh Source.sparse.program = .ok tp ∧
-      ∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
-        ∀ {ins : List Int}, SparseEncodes G ins →
-          ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
-  obtain ⟨tp, htp⟩ := exists_ok_of_resOK backend_ok
-  have hc := Build.sparse_compile_of_live htp
-  exact ⟨tp, hc, fun G hn hnmax hk _ hins => sparsenauty_binary_correct G hn hnmax hk hins hc⟩
-
 /-- Correctness of the fixed x86-64 program produced from the linked sparse nauty source. -/
 theorem sparsenauty_compiled_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi Build.sparseAsm.program) beh →
       Consistent ins beh →
-        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+        ∃ t, beh = .Terminates t Lib.Integers.Int.zero ∧ writes t = expectedSparse G :=
   sparsenauty_binary_correct G hn hmax hk hins Build.sparse_compile_eq
 
 /-- One successful compilation supplies the same correct assembly program for every graph. -/
@@ -64,7 +51,7 @@ theorem sparsenauty_compiles_and_is_correct :
       ∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
         ∀ {ins : List Int}, SparseEncodes G ins →
           ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+            ∃ t, beh = .Terminates t Lib.Integers.Int.zero ∧ writes t = expectedSparse G :=
   ⟨Build.sparseAsm.program, Build.sparse_compile_eq, fun G hn hmax hk _ hins =>
     sparsenauty_compiled_binary_correct G hn hmax hk hins⟩
 
