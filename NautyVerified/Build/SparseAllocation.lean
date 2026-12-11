@@ -1,0 +1,100 @@
+import NautyVerified.Build.SparseAllocation.Addgenerator
+import NautyVerified.Build.SparseAllocation.Addpermutation
+import NautyVerified.Build.SparseAllocation.Addpermutationunmarked
+import NautyVerified.Build.SparseAllocation.AdjacenciesSg
+import NautyVerified.Build.SparseAllocation.AllocError
+import NautyVerified.Build.SparseAllocation.Applyperm
+import NautyVerified.Build.SparseAllocation.AresameSg
+import NautyVerified.Build.SparseAllocation.BestcellSg
+import NautyVerified.Build.SparseAllocation.Breakout
+import NautyVerified.Build.SparseAllocation.CheapautomSg
+import NautyVerified.Build.SparseAllocation.CleanupSg
+import NautyVerified.Build.SparseAllocation.Clearfreelists
+import NautyVerified.Build.SparseAllocation.Clearvector
+import NautyVerified.Build.SparseAllocation.ComparelabTr
+import NautyVerified.Build.SparseAllocation.Condaddgenerator
+import NautyVerified.Build.SparseAllocation.CopySg
+import NautyVerified.Build.SparseAllocation.Deleteunmarked
+import NautyVerified.Build.SparseAllocation.Delpermnode
+import NautyVerified.Build.SparseAllocation.DistancesSg
+import NautyVerified.Build.SparseAllocation.Distvals
+import NautyVerified.Build.SparseAllocation.Doref
+import NautyVerified.Build.SparseAllocation.Dumpschreier
+import NautyVerified.Build.SparseAllocation.EmitGenerator
+import NautyVerified.Build.SparseAllocation.Expandschreier
+import NautyVerified.Build.SparseAllocation.ExtraAutom
+import NautyVerified.Build.SparseAllocation.ExtraLevel
+import NautyVerified.Build.SparseAllocation.Filterschreier
+import NautyVerified.Build.SparseAllocation.Findpermutation
+import NautyVerified.Build.SparseAllocation.Firstpathnode0
+import NautyVerified.Build.SparseAllocation.Firstterminal
+import NautyVerified.Build.SparseAllocation.Fmperm
+import NautyVerified.Build.SparseAllocation.Fmptn
+import NautyVerified.Build.SparseAllocation.Freeschreier
+import NautyVerified.Build.SparseAllocation.Getorbits
+import NautyVerified.Build.SparseAllocation.Getorbitsmin
+import NautyVerified.Build.SparseAllocation.Grouporder
+import NautyVerified.Build.SparseAllocation.InitSg
+import NautyVerified.Build.SparseAllocation.Initschreier
+import NautyVerified.Build.SparseAllocation.IsautomSg
+import NautyVerified.Build.SparseAllocation.Itos
+import NautyVerified.Build.SparseAllocation.Longprune
+import NautyVerified.Build.SparseAllocation.Main
+import NautyVerified.Build.SparseAllocation.Maketargetcell
+import NautyVerified.Build.SparseAllocation.NausparseCheck
+import NautyVerified.Build.SparseAllocation.NausparseFreedyn
+import NautyVerified.Build.SparseAllocation.NautilCheck
+import NautyVerified.Build.SparseAllocation.NautilFreedyn
+import NautyVerified.Build.SparseAllocation.Nauty
+import NautyVerified.Build.SparseAllocation.NautyCheck
+import NautyVerified.Build.SparseAllocation.NautyFreedyn
+import NautyVerified.Build.SparseAllocation.NautyToSg
+import NautyVerified.Build.SparseAllocation.NautyZalloc
+import NautyVerified.Build.SparseAllocation.Newgroup
+import NautyVerified.Build.SparseAllocation.Newpermnode
+import NautyVerified.Build.SparseAllocation.Newschreier
+import NautyVerified.Build.SparseAllocation.Nextelement
+import NautyVerified.Build.SparseAllocation.Orbjoin
+import NautyVerified.Build.SparseAllocation.Othernode0
+import NautyVerified.Build.SparseAllocation.Permset
+import NautyVerified.Build.SparseAllocation.Preparemarks1
+import NautyVerified.Build.SparseAllocation.Preparemarks2
+import NautyVerified.Build.SparseAllocation.Processnode
+import NautyVerified.Build.SparseAllocation.Pruneset
+import NautyVerified.Build.SparseAllocation.PutSg
+import NautyVerified.Build.SparseAllocation.Putstring
+import NautyVerified.Build.SparseAllocation.RanInit
+import NautyVerified.Build.SparseAllocation.RanInit2
+import NautyVerified.Build.SparseAllocation.RanInitTime
+import NautyVerified.Build.SparseAllocation.RanNextran
+import NautyVerified.Build.SparseAllocation.Recover
+import NautyVerified.Build.SparseAllocation.RefineSg
+import NautyVerified.Build.SparseAllocation.SchreierCheck
+import NautyVerified.Build.SparseAllocation.SchreierFails
+import NautyVerified.Build.SparseAllocation.SchreierFreedyn
+import NautyVerified.Build.SparseAllocation.SchreierGens
+import NautyVerified.Build.SparseAllocation.SgToNauty
+import NautyVerified.Build.SparseAllocation.Shortprune
+import NautyVerified.Build.SparseAllocation.Sortindirect
+import NautyVerified.Build.SparseAllocation.Sortints
+import NautyVerified.Build.SparseAllocation.SortlistsSg
+import NautyVerified.Build.SparseAllocation.Sortparallel
+import NautyVerified.Build.SparseAllocation.Sortweights
+import NautyVerified.Build.SparseAllocation.Sparsenauty
+import NautyVerified.Build.SparseAllocation.TargetcellSg
+import NautyVerified.Build.SparseAllocation.TestcanlabSg
+import NautyVerified.Build.SparseAllocation.TestcanlabTr
+import NautyVerified.Build.SparseAllocation.UpdatecanSg
+import NautyVerified.Build.SparseAllocation.UpdatecanTr
+import NautyVerified.Build.SparseAllocation.Writegroupsize
+import NautyVerified.Build.SparseAllocation.Writemarker
+import NautyVerified.Build.SparseAllocation.Writeperm
+
+open CompCert4Lean Backend Common.AST NautyVerified.Build SparseAllocations in
+-- Exercise both a prepared certificate and a translation-unit-qualified name.
+example (i j : ident) :
+    transf_globdefs (fun _ => Allocation.transf_fundef config (Allocator.regalloc config .empty))
+      (fun _ (v : Unit) => .OK v)
+      [(i, sparseRTL.live.global.refine_sg), (j, sparseRTL.live.global.«nausparse:preparemarks1»)] =
+    .OK [(i, .Gfun (.Internal refine_sg.allocated)), (j, .Gfun (.Internal preparemarks1.allocated))] := by
+  simp only [sparse_allocation]

@@ -1,0 +1,7 @@
+import NautyVerified.Build.SparseAllocationCertificate
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation dumpschreier
+
+end NautyVerified.Build.SparseAllocations

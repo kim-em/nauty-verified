@@ -1,0 +1,7 @@
+import NautyVerified.Build.DenseAllocationCertificate
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation updatecan
+
+end NautyVerified.Build.DenseAllocations

@@ -13,3 +13,9 @@ Non-Commercial License Agreement. Any build or use of this repository that
 includes those passes, which the end-to-end theorems do, is subject to those
 terms: research, evaluation and educational use only. See that repository's
 LICENSE for the per-file terms.
+
+The compiler-run proofs adapt definitions from CompCert4Lean's XTL, SplitRanges,
+Spilling, Analyses, Coloring and Tunneling modules and its block-enumeration
+heuristic in Prototype/RuntimeHelpers.lean. The adjacent .lean.license files
+identify the upstream sources. Their license is reproduced in
+LICENSES/LicenseRef-INRIA-CompCert.txt.

@@ -1,17 +1,14 @@
 import NautyVerified.Statement.DenseOf
+import NautyVerified.Build.DenseBackendRun
 
 /-!
 # The end-to-end theorem for dense nauty
 
-`densenauty_binary_correct`: the x86-64 program that CompCert4Lean compiles
-from the linked C sources (`dense_main.c`, nauty 2.9.3's dense code and
-`zalloc.c`; the binary `scripts/build_binary.sh` produces), run on any input
-encoding a coloured graph `G`, terminates, and writes exactly what
-HexGraphIso's search computes on `G` (`expected G`): the same generators in
-the same order, canonical labelling, orbits, canonical graph and statistics.
-
-It is `densenauty_binary_correct_of`, whose emission hypotheses `main_ok`
-discharges with `emWords` (`Proofs/Search/Node/Emitted.lean`).
+Compiling the linked dense Csyntax program produces `Build.denseAsm.program`.
+For every valid encoding of a nonempty coloured graph within the harness bounds,
+every consistent behavior of this assembly terminates and writes `expected G`,
+including the generators in order, canonical labelling, orbits, canonical
+graph and search statistics.
 -/
 
 namespace NautyVerified.Statement
@@ -25,5 +22,23 @@ theorem densenauty_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n) (hm
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
   densenauty_binary_correct_of G hn hmax hk hins hc
+
+/-- Correctness of the fixed x86-64 program produced from the linked dense nauty source. -/
+theorem densenauty_compiled_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n)
+    (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) :
+    ∀ beh, program_behaves (X86.Asm.semantics Build.config xi Build.denseAsm.program) beh →
+      Consistent ins beh →
+        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+  densenauty_binary_correct G hn hmax hk hins Build.dense_compile_eq
+
+/-- One successful compilation supplies the same correct assembly program for every graph. -/
+theorem densenauty_compiles_and_is_correct :
+    ∃ tp, Build.compile Source.dense.fresh Source.dense.program = .ok tp ∧
+      ∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
+        ∀ {ins : List Int}, Encodes G ins →
+          ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
+            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+  ⟨Build.denseAsm.program, Build.dense_compile_eq, fun G hn hmax hk _ hins =>
+    densenauty_compiled_binary_correct G hn hmax hk hins⟩
 
 end NautyVerified.Statement
