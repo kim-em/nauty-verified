@@ -7,17 +7,17 @@ open CompCert4Lean Common.Values Common.Globalenvs Foundation.Numbers.Rocq.Coq C
 set_option maxRecDepth 100000
 set_option maxHeartbeats 5000000
 
-private def caller := (Genv.find_symbol targetEnv (posOfNatDirect 352)).getD (posOfNatDirect 1)
+def caller := (Genv.find_symbol targetEnv (posOfNatDirect 352)).getD (posOfNatDirect 1)
 private def callerFunction : Option X86.Asm.function := do
   let .Internal f ← Genv.find_funct_ptr targetEnv caller | none
   return f
 set_option maxRecDepth 100000 in
-private def body := callerFunction.get (by decide +kernel)
+def body := callerFunction.get (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-private theorem symbol : Genv.find_symbol targetEnv (posOfNatDirect 352) = some caller := by decide +kernel
+theorem symbol : Genv.find_symbol targetEnv (posOfNatDirect 352) = some caller := by decide +kernel
 
-private theorem found : Genv.find_funct_ptr targetEnv caller = some (.Internal body) := by
+theorem found : Genv.find_funct_ptr targetEnv caller = some (.Internal body) := by
   have h : callerFunction = some body := (Option.some_get _).symm
   unfold callerFunction at h
   cases v : Genv.find_funct_ptr targetEnv caller with
@@ -103,7 +103,7 @@ theorem linked_arithmetic (scale : Bool) (control : UInt32) (mode : supportedCon
     apply Lib.Floats.float.ext
     exact eq.symm.trans native.1.symm
 
-private def lookup (i : Nat) :=
+def lookup (i : Nat) :=
   X86.Asm.find_instr (Lib.Integers.Ptrofs.unsigned (siteOffset i)) body.fn_code
 
 private theorem cmpFetch : lookup 393 = some (.Pcomisd_ff .XMM1 .XMM6) := by
@@ -121,7 +121,7 @@ private theorem jbFetch : lookup 394 = some (.Pjcc .Cond_b (posOfNatDirect 28)) 
   decide +kernel
 
 
-private theorem jbLabel : X86.Asm.label_pos (posOfNatDirect 28) .Z0 body.fn_code =
+theorem jbLabel : X86.Asm.label_pos (posOfNatDirect 28) .Z0 body.fn_code =
     some (zOfInt 407) := by decide +kernel
 
 /-- The linked compare and conditional jump take two real CompCert steps and

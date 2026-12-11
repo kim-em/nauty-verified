@@ -41,12 +41,12 @@ def decode : List UInt8 → Option Instr
   | [0xf2,0x41,0x0f,0x11,0x03] => some (.store (.base .r11) .mm0)
   | _ => none
 
-private def Address.eval (a : Address) (s : MachineData) (next : Int64) : BitVec 64 :=
+def Address.eval (a : Address) (s : MachineData) (next : Int64) : BitVec 64 :=
   match a with
   | .base r => s.regs.get64 r
   | .rip d => (next + d).toBitVec
 
-private def read64 (s : MachineData) (a : BitVec 64) : Option (BitVec 64) :=
+def read64 (s : MachineData) (a : BitVec 64) : Option (BitVec 64) :=
   (Mem.loadInt s.dmem a 8).map (BitVec.ofInt 64)
 
 def flags (a b : BitVec 64) : StatusFlags :=

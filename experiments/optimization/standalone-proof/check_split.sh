@@ -31,7 +31,9 @@ if $full; then
     python3 "$here/extract_recover.py" "$work/linked.elf" > "$work/RecoverProgram.lean"
     python3 "$here/extract_policy.py" "$work/linked.elf" > "$work/PolicyProgram.lean"
     python3 "$here/extract_search.py" "$work/linked.elf" "$work" > "$work/LinkedSearch.lean"
-    cp "$here"/{AutomWord,AutomReference,AutomMachine,AutomLoop,AutomFlow,AutomRow,AutomWords,AutomStart,AutomGraph,AutomRows,AutomCall,AutomCorrect,AutomStack,SearchAutom,Prune,SearchLayout,SearchCorrect,RecoverMachine,RecoverCorrect,RecoverSearch,Counter,SearchCounters,PolicyReference,PolicyMachine,PolicyCorrect,PolicyMemory,SearchPolicy,NontrivialCount,NontrivialReference,DenseRows,NontrivialBucket,NontrivialClear,NontrivialPlace,NontrivialBounds,NontrivialEntry,EmitDispatch,SearchCount,SweepMachine,SweepDispatch,SweepSearch}.lean "$work/"
+    mkdir -p "$work/NautyVerified/Spec"
+    cp "$root"/NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab,RefineFuel}.lean "$work/NautyVerified/Spec/"
+    cp "$here"/{AutomWord,AutomReference,AutomMachine,AutomLoop,AutomFlow,AutomRow,AutomWords,AutomStart,AutomGraph,AutomRows,AutomCall,AutomCorrect,AutomStack,SearchAutom,LeafClassify,CanonicalLeaf,CanonicalBits,CanonicalRow,NodeTarget,Prune,SearchLayout,SearchCorrect,RecoverMachine,RecoverCorrect,RecoverSearch,Counter,SearchCounters,PolicyReference,PolicyMachine,PolicyCorrect,PolicyMemory,SearchPolicy,NontrivialCount,NontrivialReference,DenseRows,NontrivialBucket,NontrivialClear,RefineEnd,RefinePicker,RefineController,RefineWalk,NontrivialPlace,NontrivialBounds,NontrivialEntry,EmitDispatch,SearchCount,SweepMachine,SweepDispatch,SweepSearch}.lean "$work/"
 fi
 cp "$here"/{SplitMachine,SplitMemory,SplitReference,SplitCorrect,SplitCall}.lean "$here/../../kraken/Audit.lean" "$work/"
 (cd "$kraken" && lake build Kraken.Tactics Kraken.X64.Parser Kraken.X64.OmniSemantics)
@@ -51,13 +53,13 @@ for lib in HexBasic HexMatrix HexPermGroup HexGraph HexGraphIso; do
     printf '\n[[lean_lib]]\nname = "%s"\n' "$lib" >> "$hex/lakefile.toml"
 done
 reference=(HexGraphIso.Nauty.Search.Refine)
-if $full; then reference=(HexGraphIso.Nauty.Search.Search HexGraphIso.Nauty.Cert.Translator); fi
+if $full; then reference=(HexGraphIso.Nauty.Search.Search HexGraphIso.Nauty.Cert.Translator HexGraphIso.Nauty.Invariant.OrbitComplete); fi
 (cd "$hex" && lake build "${reference[@]}")
 (cd "$kraken" && lake env bash -euc '
     cd "$1"
     export LEAN_PATH="$PWD:$PWD/hex/.lake/build/lib/lean:$LEAN_PATH"
     modules=(Audit SplitProgram SplitMachine SplitMemory SplitReference SplitCorrect SplitCall)
-    if "$2"; then modules+=(AutomProgram AutomWord AutomReference AutomMachine AutomLoop AutomFlow AutomRow AutomWords AutomStart AutomGraph AutomRows AutomCall AutomCorrect AutomStack PolicyProgram RecoverProgram RecoverMachine RecoverCorrect SearchLayout SearchCode*.lean LinkedSearch SearchCorrect RecoverSearch Counter SearchCounters PolicyReference PolicyMachine PolicyCorrect PolicyMemory SearchPolicy NontrivialCount NontrivialReference DenseRows SearchAutom NontrivialBucket NontrivialClear NontrivialEntry NontrivialBounds NontrivialPlace SearchCount SweepMachine SweepDispatch Prune EmitDispatch SweepSearch); fi
+    if "$2"; then modules+=(AutomProgram AutomWord AutomReference AutomMachine AutomLoop AutomFlow AutomRow AutomWords AutomStart AutomGraph AutomRows AutomCall AutomCorrect AutomStack PolicyProgram RecoverProgram RecoverMachine RecoverCorrect SearchLayout SearchCode*.lean LinkedSearch SearchCorrect RecoverSearch Counter SearchCounters PolicyReference PolicyMachine PolicyCorrect PolicyMemory SearchPolicy NontrivialCount NontrivialReference DenseRows NodeTarget SearchAutom NontrivialBucket NontrivialClear NontrivialEntry NontrivialBounds RefineEnd RefinePicker NautyVerified/Spec/RefineFuel RefineController RefineWalk NontrivialPlace SearchCount SweepMachine SweepDispatch LeafClassify NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab} CanonicalLeaf CanonicalBits CanonicalRow Prune EmitDispatch SweepSearch); fi
     for mod in "${modules[@]}"; do
         mod=${mod%.lean}
         lean -o "$mod.olean" "$mod.lean" > lean.log 2>&1 || { cat lean.log >&2; exit 1; }
@@ -80,11 +82,19 @@ import SearchCount
 import NontrivialClear
 import NontrivialBounds
 import NontrivialPlace
+import RefineEnd
+import RefinePicker
 import EmitDispatch
 import AutomRow
 import SearchAutom
 import AutomFlow
 import Prune
+import LeafClassify
+import CanonicalRow
+import RefineWalk
+import RefineController
+import CanonicalLeaf
+import NodeTarget
 import SearchPolicy
 #audit NautyVerified.Standalone.Sweep.search_child_dispatch
 #audit NautyVerified.Standalone.Sweep.search_child_continuation
@@ -93,9 +103,27 @@ import SearchPolicy
 #audit NautyVerified.Standalone.Sweep.search_child_starts_node
 #audit NautyVerified.Standalone.Sweep.search_parent_receives_backjump
 #audit NautyVerified.Standalone.Sweep.search_backjump_matches_sweep
+#audit NautyVerified.Standalone.NodeTarget.node_target_empty
+#audit NautyVerified.Standalone.CanonCompare.candidate_classification
+#audit NautyVerified.Standalone.RefineWalk.NativePartition.step
+#audit NautyVerified.Standalone.RefineWalk.next_cell
+#audit NautyVerified.Standalone.RefineWalk.cells_of_body
+#audit NautyVerified.Standalone.RefineWalk.trivial_suffix
+#audit NautyVerified.Standalone.RefineWalk.nontrivial_suffix
+#audit NautyVerified.Standalone.RefineController.header_guard
+#audit NautyVerified.Standalone.RefineController.loop_of_pass
+#audit NautyVerified.Standalone.RefineController.finish
+#audit NautyVerified.Standalone.CanonCompare.mismatch_classification
+#audit NautyVerified.Standalone.LeafClassify.expensive_classification
 #audit NautyVerified.Standalone.Prune.intersect_word
 #audit NautyVerified.Standalone.Prune.shortprune_correct
 #audit NautyVerified.Standalone.Prune.word_inter
+#audit NautyVerified.Standalone.RefineEnd.linked_splitter_end
+#audit NautyVerified.Standalone.RefineEnd.linked_cell_end
+#audit NautyVerified.Standalone.Picker.linked_dispatch
+#audit NautyVerified.Standalone.Picker.linked_outer_pick
+#audit NautyVerified.Standalone.Picker.linked_erase
+#audit NautyVerified.Standalone.Picker.circular_pickSplit
 #audit NautyVerified.Standalone.linked_refine_place_counted_vertex
 #audit NautyVerified.Standalone.linked_refine_copy_counted_vertex
 #audit NautyVerified.Standalone.linked_refine_update_count_bounds

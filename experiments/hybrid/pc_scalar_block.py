@@ -17,6 +17,10 @@ def main():
     if len(block) != 14 or f["id"] != 352:
         raise ValueError("unexpected CompCert block extent")
     base, text = section(elf, ".text")
+    ro_base, rodata = section(elf, ".rodata")
+    literal = 0x40c018 - ro_base
+    if not 0 <= literal <= len(rodata) - 8 or int.from_bytes(rodata[literal:literal+8], "little") != 0x4202a05f20000000:
+        raise ValueError("linked group-size threshold differs from binary64 1e10")
     cursor = block[0]["start"]
     rows = []
     for s in block:

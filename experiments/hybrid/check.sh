@@ -62,7 +62,7 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
 cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,DenseMixed}.lean "$work/modules/"
-cp "$here"/{NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled}.lean "$work/modules/"
+cp "$here"/{SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
 python3 "$here/native_globals.py" "$elf" "$out/external/asm.json" "$out/original/names.json" "$work/modules"
 python3 "$here/sites.py" --setup "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/NativeSetup.lean"
 python3 "$here/sites.py" "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/Sites.lean"
@@ -70,6 +70,7 @@ python3 "$here/prologues.py" "$elf" "$out/external/asm.json" "$out/original/name
 python3 "$here/epilogues.py" "$elf" "$out/external/asm.json" "$out/original/names.json" > "$work/modules/LinkedEpilogues.lean"
 python3 "$here/pc_alignment.py" "$out" "$c4l" "$compcert" "$out/pc.json" "$work/modules/LinkedPc.lean"
 python3 "$here/pc_scalar_block.py" "$out/pc.json" "$elf" "$work/modules/PcScalarImage.lean"
+python3 "$here/pc_return_image.py" "$out/pc.json" "$elf" "$work/modules/PcReturnImage.lean"
 project_path=$(lake env printenv LEAN_PATH)
 lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
@@ -82,7 +83,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
     printf '%s\0' LinkedDataVars*.lean | xargs -0 -P 3 -n 1 bash -ec '
         "$0" -o "${1%.lean}.olean" "$1"
     ' "$lean_bin"
-    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots Spills FrameRegisters EntryPoint ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram NativeSetup Sites DenseMixed Audit; do
+    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram NativeSetup Sites DenseMixed Audit; do
         mod=${mod%.lean}
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
@@ -97,6 +98,10 @@ import NativeStores
 import EntryPoint
 import LinkedPc
 import PcErasedDomain
+import PcReturnSite
+import SmallGlobal
+import MainFrame
+import PcScalarWhole
 import PcScalarCoupled
 import PcScalarBlock
 import Spills
@@ -109,6 +114,14 @@ import Audit
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions
 #audit NautyVerified.Hybrid.ZeroFill.linked_zalloc
 #audit NautyVerified.Hybrid.ZeroFill.outside
+#audit NautyVerified.Hybrid.NativeGlobals.initial_domarkers
+#audit NautyVerified.Hybrid.NativeFrame.main_frame_sentinels
+#audit NautyVerified.Hybrid.PcReturnAddress.densenauty_calls_nauty
+#audit NautyVerified.Hybrid.PcReturnAddress.ordinary_register_call
+#audit NautyVerified.Hybrid.PcReturnAddress.ordinary_call
+#audit NautyVerified.Hybrid.PcReturnAddress.enter_with_saved_pc
+#audit NautyVerified.Hybrid.PcScalar.Dispatch.linked_block_framed
+#audit NautyVerified.Hybrid.PcScalar.Dispatch.linked_block
 #audit NautyVerified.Hybrid.PcScalar.binary64_agrees
 #audit NautyVerified.Hybrid.PcScalar.scalar_registers
 #audit NautyVerified.Hybrid.PcScalar.Dispatch.linked_decodable
@@ -178,6 +191,7 @@ import Audit
 #audit NautyVerified.Hybrid.linked_setup_call_12
 LEAN
 )
-cp "$work/modules"/{Programs,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
+cp "$work/modules"/{Programs,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 python3 "$here/replay.py" "$out/original/dense" "$elf"
-(cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json Programs.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean pc.json | tee SHA256SUMS)
+(cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json Programs.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean pc.json | tee SHA256SUMS)
+echo "Checked whole-search refinement at CompCert Asm and the listed linked-machine theorems. Whole-ELF refinement remains open."
