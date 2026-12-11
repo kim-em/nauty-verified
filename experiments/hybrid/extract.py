@@ -7,12 +7,12 @@ import sys
 from build import section, symbol
 
 
-def extract(binary):
-    start, size = symbol(binary)
+def extract(binary, name="nextelement"):
+    start, size = symbol(binary, name)
     base, code = section(binary, ".text")
     dis = subprocess.check_output(["llvm-objdump", "-d", f"--start-address={start}",
                                    f"--stop-address={start+size}", binary], text=True)
-    labels = {start: "nextelement"}
+    labels = {start: name}
     instructions = {}
     cursor = start
     for line in dis.splitlines():

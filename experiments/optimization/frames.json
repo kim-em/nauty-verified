@@ -1,0 +1,73 @@
+{
+  "runs": {
+    "first": {
+      "local": "local",
+      "published": "bliss"
+    },
+    "kraken": {
+      "local": "kraken-local",
+      "published": "kraken-bliss"
+    }
+  },
+  "frames": [
+    {
+      "run": "first",
+      "entrant": "nauty",
+      "title": "Portable nauty",
+      "status": "Timed Clang build \u00b7 whole-program theorem covers the separate CompCert target."
+    },
+    {
+      "run": "first",
+      "entrant": "optimized",
+      "title": "Assembly set scan",
+      "status": "Kraken fragment proof for this ELF \u00b7 whole native search proof open."
+    },
+    {
+      "run": "first",
+      "entrant": "c",
+      "title": "C population count",
+      "status": "Word arithmetic checked in Lean \u00b7 modified C whole-program proof open."
+    },
+    {
+      "run": "first",
+      "entrant": "hybrid",
+      "title": "C population count + assembly set scan",
+      "status": "Experimental linked build \u00b7 whole native search proof open."
+    },
+    {
+      "run": "first",
+      "entrant": "asm-kernel",
+      "title": "Handwritten automorphism test added",
+      "status": "Experimental kernel in the hybrid search \u00b7 native differential checks."
+    },
+    {
+      "run": "kraken",
+      "entrant": "kraken-kernel",
+      "title": "Automorphism test using Kraken-supported instructions",
+      "status": "435 linked-code interpreter checks \u00b7 universal kernel and whole-search proofs open."
+    }
+  ],
+  "controls": {
+    "replication": {
+      "local": "repeat-local",
+      "published": "repeat-bliss"
+    },
+    "tuned": {
+      "local": "tuned-local",
+      "published": "tuned-bliss"
+    }
+  },
+  "receipts": [
+    {
+      "path": "../threeway/proof.json",
+      "build": "O2",
+      "run": "first",
+      "entrant": "optimized"
+    },
+    {
+      "path": "kraken.json",
+      "run": "kraken",
+      "entrant": "kraken-kernel"
+    }
+  ]
+}

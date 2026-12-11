@@ -41,21 +41,40 @@ def load_cases():
     return cases
 
 
-def main():
+def round_orders(executables, rounds, rng):
+    if len(executables) <= 3:
+        permutations = list(itertools.permutations(executables))
+        if rounds % len(permutations) == 0:
+            orders = permutations * (rounds // len(permutations))
+            rng.shuffle(orders)
+            return orders
+    if rounds % len(executables):
+        raise ValueError("round count must be a multiple of the number of entrants")
+    orders = []
+    for _ in range(rounds // len(executables)):
+        sequence = list(executables)
+        rng.shuffle(sequence)
+        orders.extend(sequence[i:] + sequence[:i] for i in range(len(sequence)))
+    rng.shuffle(orders)
+    return orders
+
+
+def main(entrants=None, rounds=ROUNDS, target_ns=TARGET_NS, reference=None, argv=None, extra_suites=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path, help="a new results directory")
     ap.add_argument("--cpu", required=True, type=int)
     ap.add_argument("--seed", type=int, default=SEED)
-    ap.add_argument("--suite", choices=["local","bliss"], default="local")
+    suites = {"local": load_cases, "bliss": lambda: bliss.cases(BUILD / "bliss"), **(extra_suites or {})}
+    ap.add_argument("--suite", choices=suites, default="local")
     ap.add_argument("--skip-first", type=int, default=0, metavar="N",
                     help="continue in a new directory after N completed graphs in the same seeded order")
     ap.add_argument("--aa", action="store_true", help="time the same baseline under both native labels")
-    args = ap.parse_args()
-    executables = {"nauty": EXES["nauty"], "nauty-repeat": EXES["nauty"]} if args.aa else EXES
+    args = ap.parse_args(argv)
+    executables = {"nauty": EXES["nauty"], "nauty-repeat": EXES["nauty"]} if args.aa else (entrants or EXES)
     args.out.mkdir(parents=True, exist_ok=False)
     os.sched_setaffinity(0, {args.cpu})
     rng = random.Random(args.seed)
-    cases = load_cases() if args.suite == "local" else bliss.cases(BUILD / "bliss")
+    cases = suites[args.suite]()
     if not 0 <= args.skip_first < len(cases):
         ap.error("--skip-first must leave at least one graph")
     rng.shuffle(cases)
@@ -66,8 +85,8 @@ def main():
         platform=platform.platform(), base_rev=rev(ROOT), hex_rev=rev(ROOT / ".lake/packages/hex-graph-iso"),
         lean=subprocess.check_output(["lean", "--version"], text=True).strip(),
         clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
-        artifact_sha256={k: sha(p.read_bytes()) for k,p in executables.items()}, rounds=ROUNDS,
-        batch_target_ns=TARGET_NS, timeout_s=TIMEOUT, seed=args.seed, unix_start=time.time())
+        artifact_sha256={k: sha(p.read_bytes()) for k,p in executables.items()}, rounds=rounds,
+        batch_target_ns=target_ns, timeout_s=TIMEOUT, seed=args.seed, unix_start=time.time())
     if args.skip_first:
         metadata["skipped_first"] = args.skip_first
     manifest = args.out / "run.json"
@@ -78,13 +97,13 @@ def main():
         sample.writerow(["case","round","order","implementation","reps","batch_ns","status"])
         case.writerow(["case","vertices","edges","input_sha256","output_sha256","status"])
         for index, (name, data, oracle) in enumerate(cases):
-            permutations = list(itertools.permutations(executables))
-            orders = permutations * (ROUNDS // len(permutations))
-            rng.shuffle(orders)
+            orders = round_orders(executables, rounds, rng)
             if index < args.skip_first:
                 continue
             nums = list(map(int,data.split()))
             n = nums[0]
+            if reference is not None and reference[name]["input_sha256"] != sha(data):
+                raise ValueError(f"{name}: input differs from reference manifest")
             def run(k, reps):
                 cmd = [executables[k], str(reps)] if k == "hex" else [executables[k]]
                 p = subprocess.run(cmd, input=data, capture_output=True, timeout=TIMEOUT, env={
@@ -94,15 +113,17 @@ def main():
                     raise ValueError(f"{name}/{k}: invalid timing {p.stderr[:500]!r}")
                 if oracle is not None and p.stdout != oracle:
                     raise ValueError(f"{name}/{k}: complete result differs from oracle")
+                if reference is not None and sha(p.stdout) != reference[name]["output_sha256"]:
+                    raise ValueError(f"{name}/{k}: full output differs from reference digest")
                 return int(p.stderr), p.stdout
             reps = {}
             failures = set()
             for k in executables:
                 try:
                     duration, oracle = run(k, 1)
-                    count = max(1, min(65536, TARGET_NS // max(1, duration)))
+                    count = max(1, min(65536, target_ns // max(1, duration)))
                     duration, _ = run(k, count)
-                    reps[k] = max(1, min(65536, round(count * TARGET_NS / max(1, duration))))
+                    reps[k] = max(1, min(65536, round(count * target_ns / max(1, duration))))
                 except subprocess.TimeoutExpired:
                     failures.add(k)
                     sample.writerow([name,-1,-1,k,1,"","timeout"])

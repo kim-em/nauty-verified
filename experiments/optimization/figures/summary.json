@@ -1,0 +1,134 @@
+[
+  {
+    "run": "first",
+    "entrant": "nauty",
+    "title": "Portable nauty",
+    "status": "Timed Clang build \u00b7 whole-program theorem covers the separate CompCert target.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.0,
+        "summed_speedup": 1.0
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.0,
+        "summed_speedup": 1.0
+      }
+    }
+  },
+  {
+    "run": "first",
+    "entrant": "optimized",
+    "title": "Assembly set scan",
+    "status": "Kraken fragment proof for this ELF \u00b7 whole native search proof open.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.0099791458729552,
+        "summed_speedup": 1.1070727125625743
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.021646844380424,
+        "summed_speedup": 0.9962176048489501
+      }
+    }
+  },
+  {
+    "run": "first",
+    "entrant": "c",
+    "title": "C population count",
+    "status": "Word arithmetic checked in Lean \u00b7 modified C whole-program proof open.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.0233076805541195,
+        "summed_speedup": 1.0380805960222264
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.0509265806759138,
+        "summed_speedup": 1.0473589893675728
+      }
+    }
+  },
+  {
+    "run": "first",
+    "entrant": "hybrid",
+    "title": "C population count + assembly set scan",
+    "status": "Experimental linked build \u00b7 whole native search proof open.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.0450670307831718,
+        "summed_speedup": 1.173781267768742
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.0817072098388467,
+        "summed_speedup": 1.052883507275241
+      }
+    }
+  },
+  {
+    "run": "first",
+    "entrant": "asm-kernel",
+    "title": "Handwritten automorphism test added",
+    "status": "Experimental kernel in the hybrid search \u00b7 native differential checks.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.104267267424174,
+        "summed_speedup": 1.3443434231824214
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.0896856699356232,
+        "summed_speedup": 0.9463370453490636
+      }
+    }
+  },
+  {
+    "run": "kraken",
+    "entrant": "kraken-kernel",
+    "title": "Automorphism test using Kraken-supported instructions",
+    "status": "435 linked-code interpreter checks \u00b7 universal kernel and whole-search proofs open.",
+    "suites": {
+      "local": {
+        "complete": 150,
+        "paired": 150,
+        "corpus": 150,
+        "geometric_mean": 1.10730068104685,
+        "summed_speedup": 1.328916063223783
+      },
+      "published": {
+        "complete": 64,
+        "paired": 64,
+        "corpus": 64,
+        "geometric_mean": 1.082165647698684,
+        "summed_speedup": 0.9146475396408424
+      }
+    }
+  }
+]

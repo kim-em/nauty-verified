@@ -7,11 +7,11 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 
 
-def symbol(binary):
+def symbol(binary, name="nextelement"):
     symbols = subprocess.check_output(["nm", "-S", binary], text=True)
-    match = re.search(r"(?m)^([0-9a-f]+) ([0-9a-f]+) T nextelement$", symbols)
+    match = re.search(rf"(?m)^([0-9a-f]+) ([0-9a-f]+) T {re.escape(name)}$", symbols)
     if match is None:
-        raise ValueError(f"missing nextelement in {binary}")
+        raise ValueError(f"missing {name} in {binary}")
     return tuple(int(x, 16) for x in match.groups())
 
 

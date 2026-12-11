@@ -1,0 +1,8 @@
+{
+  "elf_sha256": "12767a75b6ad82c259abc9a25c2a6d01ced1dda9bec1b7739a7f79984de55d85",
+  "kraken": "7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21",
+  "symbol": "isautom",
+  "entry": 4237424,
+  "decoded_lean_sha256": "0058aff7373e2aa36c68038f36346b89861963c8ca19bae5ba1cea49409f8e8a",
+  "result": "435 Kraken executions matched the graph predicate and restored the caller frame."
+}

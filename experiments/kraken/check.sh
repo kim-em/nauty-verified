@@ -50,7 +50,7 @@ for lib in HexBasic HexMatrix HexPermGroup HexGraph HexGraphIso; do
     printf '\n[[lean_lib]]\nname = "%s"\n' "$lib" >> "$hex/lakefile.toml"
 done
 (cd "$hex" && lake build HexGraphIso.Nauty.Cert.Translator)
-cp "$here"/{Audit,Cases,Scan,RowSpec,Replay,Leaf,StackSlot,Caller,Isautom,Outer,Rows,Frame,Return,Correct,Bridge,HexSpec}.lean "$work/"
+cp "$here"/{Audit,Cases,Scan,RowSpec,ReplayCore,Replay,Leaf,StackSlot,Caller,Isautom,Outer,Rows,Frame,Return,Correct,Bridge,HexSpec}.lean "$work/"
 # The two pure files contain the word specification used by the parent project.
 # Only their import environment differs between the two Lean toolchains.
 spec=NautyVerified/Proofs/Nextelement
@@ -76,6 +76,7 @@ import Bridge
 #audit KrakenPilot.linked_isautom_refines_hex
 #audit KrakenPilot.linked_empty_refines_hex
 CHECK
+    lean -o ReplayCore.olean ReplayCore.lean
     lean --run Replay.lean > replay.out
 ' _ "$work" "$spec")
 mkdir "$work/ref"

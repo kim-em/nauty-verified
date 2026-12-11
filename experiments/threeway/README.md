@@ -1,5 +1,7 @@
 # Dense nauty, nauty with assembly, and HexGraphIso
 
+[Subsequent C and assembly experiments and animated cactus plot](../optimization/README.md)
+
 This benchmark times a complete dense canonical search on identical coloured graphs. The C entrants use nauty 2.9.3. The candidate substitutes the pilot’s 73-byte SysV AMD64 `nextelement`. HexGraphIso runs the pinned native-compiled Lean search. The measured C configuration uses the repository’s 64-bit portable setword flags and zero-filling allocator. Comparisons with a distribution’s CPU-tuned nauty build would need a separate baseline.
 
 All three entrants completed all 214 instances and agreed byte for byte. Across the 150 local instances, the geometric-mean speedup over portable C was **1.0234×**, replicated at **1.0236×** on a second core. Across the 64 published instances it was **1.0265×**. The longer published searches saw less benefit. Summing their per-graph median times gives a speedup of **1.0047×**.
