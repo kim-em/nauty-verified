@@ -36,6 +36,9 @@ jobs:
           build: true
           use-mathlib-cache: false
 
+      - name: Manual builds (docstrings, cross-references, Lean examples)
+        run: lake build NautyVerifiedManual NautyVerifiedManual.Theme
+
       - name: Trust check
         run: scripts/check_trust.sh
 

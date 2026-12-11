@@ -16,6 +16,10 @@ namespace NautyVerified.Statement
 
 open CompCert4Lean CompCert4Lean.Common.Smallstep
 
+/-- Every behaviour of a binary compiled from the linked dense program improves
+a behaviour of its pinned Clight, `Source.dense.locals`: CompCert4Lean's
+backward simulation from Clight to x86-64 assembly, for any external-call
+environment. -/
 theorem dense_backward (tp : X86.Asm.program)
     (hc : Build.compile Source.dense.fresh Source.dense.program = .ok tp)
     (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls) :

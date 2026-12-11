@@ -1,61 +1,28 @@
 # nauty-verified
 
-A machine-checked proof, in Lean, that nauty's C code computes what
-[HexGraphIso](https://github.com/leanprover/hex-graph-iso) computes, so that
-HexGraphIso's correctness theorems (canonical form is a complete isomorphism
-invariant; the emitted generators generate the automorphism group; orbits are
-correct) hold of nauty itself and of the x86-64 program compiled from it.
+**[Read the manual](https://kim-em.github.io/nauty-verified/)**
 
-**Lean proves that the linked dense and sparse nauty sources each compile successfully to a fixed x86-64 assembly program.** The two compiler equations are
+[nauty](https://users.cecs.anu.edu.au/~bdm/nauty/) computes canonical labellings of graphs: two graphs are isomorphic exactly when their canonically relabelled copies are equal. [HexGraphIso](https://kim-em.github.io/hex-dev/find/?domain=Verso.Genre.Manual.section&name=hex-graph-iso) translates dense and sparse nauty 2.9.3 into Lean and proves the translation correct ([blog post](https://kim-em.github.io/blog/2026-9-5-certified-graph-isomorphism-in-lean/)). That proof is about the Lean code, and agreement with the C was established only by testing. This repository closes the gap. Lean proves that the [CompCert4Lean](https://github.com/kim-em/compcert4lean) verified compiler compiles nauty's unmodified C sources to a fixed x86-64 program, and that every execution of that program writes exactly what the Lean implementation computes:
 
 ```lean
-Build.compile Source.dense.fresh  Source.dense.program  = .ok Build.denseAsm.program
-Build.compile Source.sparse.fresh Source.sparse.program = .ok Build.sparseAsm.program
+theorem densenauty_compiled_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n)
+    (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) :
+    ∀ beh, program_behaves (X86.Asm.semantics Build.config xi Build.denseAsm.program) beh →
+      Consistent ins beh →
+        ∃ t, beh = .Terminates t Lib.Integers.Int.zero ∧ writes t = expected G
 ```
 
-The inputs are the linked Csyntax trees for nauty 2.9.3 and the respective harness. Each proof follows the pinned compiler from that tree through assembly generation. The dense run retains 73 internal functions and the sparse run retains 91. For 62 of the dense functions, Lean checks that the retained RTL body matches one with an existing sparse allocation proof. The other 11 dense functions have their own certificates. [Dense compiler run](NautyVerified/Build/DenseBackendRun.lean) · [Sparse compiler run](NautyVerified/Build/SparseBackendRun.lean) · [Dense allocation certificates](NautyVerified/Build/DenseAllocation/README.md)
+For every nonempty coloured graph with at most `maxN` = 65536 vertices and colours, every behaviour of the compiled program that reads the graph's encoding terminates. It writes the automorphism group generators, canonical labelling, orbits, canonical graph and search statistics computed by HexGraphIso. Sparse nauty has the same theorem. Chaining these with HexGraphIso's correctness theorems gives theorems about the compiled C itself. For example, [`densenauty_compiled_binary_iso_iff`](NautyVerified/Statement/Isomorphism.lean) says that two runs of the binary write the same canonical graph, for graphs with the same colour class sizes, exactly when the graphs are isomorphic. Everything depends only on `propext`, `Classical.choice` and `Quot.sound`.
 
-`densenauty_compiled_binary_correct` and `sparsenauty_compiled_binary_correct` apply directly to the respective assembly programs. For every valid input encoding a nonempty coloured graph within the harness bounds, every consistent behavior terminates and writes the generators in order, the canonical labelling, the orbits, the canonical graph, and the search statistics computed by the corresponding HexGraphIso search. The same assembly serves every graph for that harness. `densenauty_compiles_and_is_correct` and `sparsenauty_compiles_and_is_correct` each package compilation and correctness into a single existential theorem. [Dense theorems](NautyVerified/Statement/Final.lean) · [Sparse theorems](NautyVerified/Statement/SparseFinal.lean)
+The proofs come in three parts:
 
-For sparse `refine_sg`, `NautyVerified.Build.RefineAllocation.regalloc_eq`
-proves that the production register allocator returns the saved LTL function.
-Lean checks live-range splitting, liveness, dead-code elimination, interference
-graph construction, and the worklist steps and location assignments in both
-register-allocation rounds. On its first pass, the allocator identified 17 temporary
-variables that needed extra instructions to move their values between registers
-and stack memory. The compiler inserted those instructions, ran register
-allocation again, and produced the saved LTL function.
-`RefineAllocation.transf_eq` proves that CompCert's allocation pass validates
-and returns that function. Both equations are in
-[`RefineSg.lean`](NautyVerified/Build/SparseAllocation/RefineSg.lean).
+- **Compilation.** [`Build.dense_compile_eq`](NautyVerified/Build/DenseBackendRun.lean) and [`Build.sparse_compile_eq`](NautyVerified/Build/SparseBackendRun.lean) prove, with no hypotheses, that the compiler succeeds and return its output. Each pass's output is pinned by a kernel-checked equation. Register allocation is checked function by function with generated certificates ([dense](NautyVerified/Build/DenseAllocation/README.md), [sparse](NautyVerified/Build/SparseAllocation/README.md)).
+- **Refinement.** A program logic over CompCert4Lean's Clight proves each C function against its HexGraphIso counterpart. CompCert4Lean's backward simulation carries the result to the assembly ([dense](NautyVerified/Statement/Final.lean), [sparse](NautyVerified/Statement/SparseFinal.lean)).
+- **Correctness.** The outputs are a complete isomorphism invariant, generate the automorphism group, and give its orbits ([dense](NautyVerified/Statement/Dense.lean), [sparse](NautyVerified/Statement/SparseCorollaries.lean), [isomorphism](NautyVerified/Statement/Isomorphism.lean)).
 
-Most function certificates consist of the command `certify_sparse_allocation` applied to the function name. The command discovers how many allocation rounds are needed and checks their composition. The four-round sorting functions share a proof because their retained RTL bodies are equal. The allocation README gives a worked C example, and the technical guide explains the checkpoints used for `refine_sg`. [Sparse allocation README](NautyVerified/Build/SparseAllocation/README.md) · [Technical guide](docs/sparse-allocation.md)
+## What is trusted
 
-The project checks that its theorems depend only on `propext`, `Classical.choice`, and `Quot.sound`. The plan and feasibility study describe the original development. [Trust check](scripts/check_trust.sh) · [Plan](docs/PLAN.md) · [Feasibility study](docs/feasibility-2026-11.md)
-
-## What is verified, and against what
-
-- The C: the unmodified nauty 2.9.3 sources in `c/nauty-2.9.3/`
-  (checksums in `SHA256SUMS`), built with the flags in `c/flags.sh`, with the
-  harness in `c/harness/`.
-- The semantics: CompCert's C semantics as ported to Lean by CompCert4Lean
-  (fork: [kim-em/compcert4lean](https://github.com/kim-em/compcert4lean)).
-- The compiler: CompCert4Lean's verified compiler core, whose correctness
-  theorem carries the result to its x86-64 assembly.
-- The reference: `Hex.GraphIso` in HexGraphIso v0.12.0.
-
-Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
-(preprocessor, parser, elaboration); CompCert4Lean's x86-64 assembly semantics,
-assembly expansion and printer; the assembler and linker; the identifier
-renaming and C linking that combine the translation units into one program
-(`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
-`io_stdio.c`; and
-CompCert's memory model, in which allocation never fails and the stack is
-unbounded.
-
-nauty reads `firstcode[0]` without writing it (nauty.c:884), which CompCert's
-semantics treats as undefined behaviour. All allocations therefore go through
-the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
+Lean's kernel; CompCert's C frontend (preprocessor, parser, elaboration); CompCert4Lean's x86-64 assembly semantics, assembly expansion and printer; the assembler and linker; the identifier renaming and C linking that combine the translation units into one program (`NautyVerified/Source/Link.lean`), as a model of what the system linker does; `io_stdio.c`; and CompCert's memory model, in which allocation never fails and the stack is unbounded. nauty reads `firstcode[0]` without writing it (nauty.c:884), so every allocation goes through the zero-filling `c/harness/zalloc.c`, and nauty's sources are unmodified (checksums in `c/nauty-2.9.3/SHA256SUMS`).
 
 ## Layout
 
@@ -71,6 +38,7 @@ the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
 | [Kraken experiment](experiments/kraken/README.md) | A separate machine-code proof for dense `isautom` calling a handwritten `nextelement` |
 | `tests/fixtures/` | graphs (`.json`) and recorded harness output (`.out` dense, `.sparse.out` sparse) |
 | `scripts/` | native test runner, fixture generators, trust check |
+| `manual/` | the [Verso](https://github.com/leanprover/verso) source of the manual |
 
 ## Building and testing
 
@@ -88,6 +56,13 @@ CompCert checkout and OCaml, as for CompCert4Lean's `scripts/compile_c.py`:
 ```sh
 scripts/export_csyntax.sh COMPCERT4LEAN_CHECKOUT COMPCERT_CHECKOUT
 scripts/build_binary.sh COMPCERT4LEAN_CHECKOUT COMPCERT_CHECKOUT OUT_DIR [--sparse] --check
+```
+
+To render the manual locally:
+
+```sh
+lake build NautyVerifiedManual NautyVerifiedManual.Theme
+lake env lean --run manual/Main.lean --output _out   # site in _out/html-multi
 ```
 
 ## Licence

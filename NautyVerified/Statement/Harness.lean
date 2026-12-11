@@ -27,9 +27,12 @@ open CompCert4Lean.Common.Behaviors CompCert4Lean.Common.ExternalCalls CompCert4
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers
 open Hex.GraphIso
 
+/-- CompCert's strings, as ported from Rocq. -/
 abbrev RString := Foundation.RocqString.Rocq.Coq.Strings.String.string
 
+/-- The name of the input function. -/
 def nameRead : RString := Prototype.rocqString "nv_read"
+/-- The name of the output function. -/
 def nameWrite : RString := Prototype.rocqString "nv_write"
 
 /-! ## The external-call environment -/
@@ -49,11 +52,14 @@ inductive WriteStep : Senv.t → List val → Common.Memory.mem → trace → va
   | intro (ge : Senv.t) (m : Common.Memory.mem) (x : Lib.Integers.int64) (r : Lib.Integers.int) :
       WriteStep ge [.Vlong x] m [.Event_syscall nameWrite [.EVlong x] (.EVint r)] .Vundef m
 
+/-- The semantics of `nv_read`. -/
 def readSem : extcall_sem := ReadStep
+/-- The semantics of `nv_write`. -/
 def writeSem : extcall_sem := WriteStep
 
 /-- The signatures `nv_io.h` declares: `long nv_read(void)`, `void nv_write(long)`. -/
 def sigRead : Common.AST.signature := { sig_args := [], sig_res := .Xlong, sig_cc := Common.AST.cc_default }
+/-- The signature `void nv_write(long)`. -/
 def sigWrite : Common.AST.signature :=
   { sig_args := [.Xlong], sig_res := .Xvoid, sig_cc := Common.AST.cc_default }
 
@@ -67,9 +73,11 @@ def extSem (name : RString) (sg : Common.AST.signature) : extcall_sem :=
   else if name = nameWrite ∧ sg = sigWrite then writeSem
   else noSem
 
+/-- `noSem` satisfies CompCert's requirements on external functions. -/
 theorem empty_properties (sg : Common.AST.signature) : extcall_properties noSem sg := by
   constructor <;> intros <;> simp_all [noSem]
 
+/-- `nv_read` satisfies CompCert's requirements on external functions. -/
 theorem read_properties : extcall_properties readSem sigRead := by
   constructor
   · intro _ _ _ _ _ _ hs
@@ -119,6 +127,7 @@ theorem read_properties : extcall_properties readSem sigRead := by
         subst he'
         exact ⟨eventval_match_determ_1 _ _ _ _ _ h1 h2, rfl⟩
 
+/-- `nv_write` satisfies CompCert's requirements on external functions. -/
 theorem write_properties : extcall_properties writeSem sigWrite := by
   constructor
   · intro _ _ _ _ _ _ hs; cases hs; simp [sigWrite, Val.has_rettype]
@@ -153,7 +162,8 @@ theorem write_properties : extcall_properties writeSem sigWrite := by
     cases hs1; cases hs2
     refine ⟨.match_traces_syscall _ _ _ _ trivial trivial rfl, fun _ => ⟨rfl, rfl⟩⟩
 
-/-- The environment of the end-to-end theorem. -/
+/-- Every external function of the environment satisfies CompCert's
+requirements on external functions. -/
 theorem extSem_properties (name : RString) (sg : Common.AST.signature) :
     extcall_properties (extSem name sg) sg := by
   unfold extSem
@@ -164,6 +174,11 @@ theorem extSem_properties (name : RString) (sg : Common.AST.signature) :
     · rw [ite_eq_left h2]; obtain ⟨-, rfl⟩ := h2; exact write_properties
     · rw [ite_eq_right h2]; exact empty_properties sg
 
+/-- The external-call environment of the end-to-end theorems: `nv_read` returns
+any `long` (the input is constrained separately, by `Consistent`), `nv_write`
+accepts any `long`, and both calls are recorded as trace events. Every other
+external function and all inline assembly have no semantics, so a call to one
+gets stuck. -/
 def xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls where
   external := { sem := extSem, properties := extSem_properties }
   inlineAssembly := { sem := fun _ _ => noSem, properties := fun _ sg => empty_properties sg }

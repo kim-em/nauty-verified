@@ -161,7 +161,11 @@ theorem perm_iff_mergeSort_eq (l₁ l₂ : List Int) :
     exact ((List.mergeSort_perm l₁ _).symm.trans (by rw [h])).trans
       (List.mergeSort_perm l₂ _)
 
-/-- `sparseCanonRows_perm_iff` with each written row sorted. -/
+/-- The canonical rows the binary writes, each sorted, together with the
+colour-class sizes, are a complete invariant: two coloured sparse graphs get
+the same sorted rows and have the same number of vertices of each colour
+exactly when they are isomorphic (`sparseCanonRows_perm_iff` with each row
+sorted). -/
 theorem sortedCanonRows_eq_iff {n k : Nat} (G H : Sparse.Colored n k) :
     (sortedCanonRows G = sortedCanonRows H ∧ sparseColorCounts G = sparseColorCounts H) ↔
       Sparse.Isomorphic G H := by

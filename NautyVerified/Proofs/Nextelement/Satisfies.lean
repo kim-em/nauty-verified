@@ -41,6 +41,10 @@ def entryTemps (b : block) (ofs : ptrofs) (n : Nat) (pos : Int) : temp_env :=
   PTree.set id.pos (.Vint (ir pos)) (PTree.set id.m (.Vint (ir n))
     (PTree.set id.set1 (.Vptr b ofs) (create_undef_temps Source.dense.fn.nextelement.fn_temps)))
 
+/-- nauty's `nextelement`, as pinned Clight, meets `nextSpec`: called on a set
+of `n` setwords holding `ws`, with `-1 ≤ pos < 64 n`, it returns the least
+member above `pos`, or `-1` if there is none (`NextSpec`). It leaves memory
+unchanged and emits no events, under any external-call environment. -/
 theorem nextelement_satisfies {xi : ExternalCalls} (b : block) (ofs : ptrofs) (n : Nat) (pos : Int)
     (ws : Nat → Lib.Integers.int64) :
     Satisfies xi ge (.Internal Source.dense.fn.nextelement) (nextSpec b ofs n pos ws) := by
