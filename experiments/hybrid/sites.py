@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 
+from arguments import instruction, decode, prefixes, render_abstract_check, render_composed, render_proof
 from build import section, symbol
 from extract import extract
 
@@ -41,7 +42,7 @@ def compiled_sites(asm, names):
                     yield symbols[key], int(key), index
 
 
-def render(binary, asm, names):
+def render(binary, asm, names, setup_only=False):
     entry, length = symbol(binary)
     _, _, lengths, addresses = extract(binary)
     decoded = calls(binary)
@@ -50,7 +51,10 @@ def render(binary, asm, names):
         raise ValueError("symbol/ordering mismatch between CompCert and linked calls")
     sites = [addr for addr, _ in decoded]
     pairs = [(caller_id, offset) for _, caller_id, offset in abstract]
-    chunks = sorted([(addr, 5, "call") for addr in sites]+[(entry, length, "leaf")])
+    setups = prefixes(binary, sites)
+    chunks = sorted([(prefix[0][0], sum(len(raw) for _, raw, _ in prefix) + 5, i)
+                     for i, prefix in enumerate(setups)] + [(entry, length, "leaf")])
+    setup_indices = []
     sizes, pcs, indices, prefix, suffix = [], [], [], [], []
     directives = prefix
     cursor = chunks[0][0]
@@ -61,10 +65,16 @@ def render(binary, asm, names):
             directives.append(f".word {address-cursor} (.int64 0)")
             pcs.append(cursor)
             sizes.append(1)
-        if kind == "call":
+        if kind != "leaf":
+            setup_indices.append(len(pcs))
+            instructions, _, _, _ = decode(setups[kind])
+            for term, (pc, raw, _) in zip(instructions, setups[kind], strict=True):
+                directives.append(term)
+                pcs.append(pc)
+                sizes.append(len(raw))
             indices.append(len(pcs))
             directives.append("directCall")
-            pcs.append(address)
+            pcs.append(sites[kind])
             sizes.append(5)
         else:
             directives = suffix
@@ -73,13 +83,16 @@ def render(binary, asm, names):
         cursor = address+size
     # Check every directive start, plus the continuation of the final call.
     pcs.append(cursor)
-    print("import Coupled\nimport ExternalTarget\nnamespace NautyVerified.Hybrid")
-    print(f"private def prefixCode : _root_.Program := [{', '.join(prefix)}]")
-    print(f"private def suffixCode : _root_.Program := [{', '.join(suffix)}]")
-    print("private abbrev code := (prefixCode ++ KrakenPilot.leaf) ++ suffixCode")
-    print(f"private def sizes : Array Nat := #{sizes}")
-    print(f"""
-private instance linked : Kraken.WellFormedLayout code where
+    if setup_only:
+        print("import Programs\nimport Kraken.Tactics\nnamespace NautyVerified.Hybrid.NativeSetup")
+        print("abbrev directCall : Directive := .instr (.regular .W64 .W64 (.call (.rel "
+              "(.sub (.label \"nextelement\") .after_current_instruction))))")
+        print(f"def prefixCode : _root_.Program := [{', '.join(prefix)}]")
+        print(f"def suffixCode : _root_.Program := [{', '.join(suffix)}]")
+        print("abbrev code := (prefixCode ++ leafProgram) ++ suffixCode")
+        print(f"private def sizes : Array Nat := #{sizes}")
+        print(f"""
+instance linked : Kraken.WellFormedLayout code where
   start := {pcs[0]}
   instrSize i := max 1 (sizes[i]?.getD 1)
   instrSize_pos _ := Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left ..)
@@ -89,7 +102,15 @@ private instance linked : Kraken.WellFormedLayout code where
 example : (List.range (code.length+1)).map code.toExecutable.addrOf =
     {pcs} := by decide +kernel
 
-private def sites : Array Nat := #{indices}
+def sites : Array Nat := #{indices}
+""")
+        for i, (start, call, setup) in enumerate(zip(setup_indices, indices, setups, strict=True)):
+            render_proof(i, start, call, setup)
+        print("end NautyVerified.Hybrid.NativeSetup")
+        return
+    print("import Coupled\nimport Spills\nimport NativeSetup\nnamespace NautyVerified.Hybrid")
+    print(f"""
+open NativeSetup (prefixCode suffixCode code linked sites)
 
 -- This enumeration reduces the actual kernel-certified compiler output.
 set_option maxRecDepth 100000 in
@@ -124,10 +145,44 @@ private theorem closedPrefix : (prefixCode ++ KrakenPilot.leaf).usedLabels ⊆
 abbrev linked_calls_match_clight (i : Fin {len(indices)}) :=
   @coupled_call abstractSites[i.val]!.1 abstractSites[i.val]!.2 (fetches i) prefixCode suffixCode linked closedPrefix
     sites[i.val]! (atSite i)
-
-end NautyVerified.Hybrid
 """)
+    rr = []
+    spills = []
+    for (caller, call), start, setup in zip(pairs, setup_indices, setups, strict=True):
+        for offset, (_, _, text) in enumerate(setup):
+            width, dst, _, (kind, src) = instruction(text)
+            if kind == "rsp" and width == 64:
+                spills.append((caller, call-len(setup)+offset, start+offset, dst.upper(), src))
+            if kind == "reg" and width == 64:
+                rr.append((caller, call-len(setup)+offset, start+offset, dst.upper(), src.upper()))
+    print("private def registerMoves : Array (Nat × Nat × Nat × CompCert4Lean.X86.Asm.ireg × CompCert4Lean.X86.Asm.ireg) := #[")
+    for caller, index, k, dst, src in rr:
+        print(f"  ({caller}, {index}, {k}, .{dst}, .{src}),")
+    print("""]
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 16000000 in
+private theorem regWitness : ∀ i : Fin registerMoves.size,
+    let (caller, index, k, dst, src) := registerMoves[i]
+    code[k]? = some (regMove dst src) ∧ targetRegMove caller index dst src = true := by decide +kernel
+
+/-- Dual small-step simulation for every register copy preparing a native leaf call. -/
+abbrev linked_register_moves (i : Fin registerMoves.size) :=
+  @checked_register_move code linked _ _ _ _ _ (regWitness i).1 (regWitness i).2
+""")
+    for i, (caller, index, k, dst, displacement) in enumerate(spills):
+        print(f"""set_option maxRecDepth 100000 in
+kernel_rfl spillSource{i} : moveAtIndex {caller} {index} = some (.Pmovq_rm .{dst} (stackOperand {displacement}))
+private theorem spillNative{i} : code[{k}]? = some (stackLoad .{dst} {displacement}) := rfl
+abbrev linked_spill_load_{i} :=
+  @checked_stack_load code linked {k} {caller} {index} .{dst} {displacement} spillNative{i} spillSource{i}
+""")
+    render_abstract_check(binary, {n: int(k) for k, n in json.loads(names.read_text())}, pairs, setups)
+    for i, (start, setup) in enumerate(zip(setup_indices, setups, strict=True)):
+        render_composed(i, start, setup)
+    print("end NautyVerified.Hybrid")
 
 
 if __name__ == "__main__":
-    render(*(Path(arg) for arg in sys.argv[1:]))
+    setup_only = sys.argv[1] == "--setup"
+    render(*(Path(arg) for arg in sys.argv[2 if setup_only else 1:]), setup_only=setup_only)

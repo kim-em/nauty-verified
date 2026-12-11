@@ -16,7 +16,7 @@ def StackSeparate (m : mem) (b : block) (base slot : BitVec 64) : Prop :=
     Common.Memory.Mem.load .Mint64 m b (Ptrofs.unsigned ofs) = some (.Vlong w) →
     ∀ i < 8, ∀ j < 8, base + bvp ofs + BitVec.ofNat 64 i ≠ slot + BitVec.ofNat 64 j
 
-private theorem blockImage_push {m b base flat slot} (ra : _root_.Int64)
+theorem blockImage_push {m b base flat slot} (ra : _root_.Int64)
     (image : BlockImage m b base flat) (disjoint : StackSeparate m b base slot) :
     BlockImage m b base (_root_.Mem.storeInt flat slot 8 ra.toBitVec.toInt) := by
   intro ofs w load
