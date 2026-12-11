@@ -8,19 +8,31 @@ open Lean Elab Command Meta
 
 universe u v
 
--- The kernel can inspect these constructors without unfolding the pass's
--- termination proof. At the bound, recursion uses the original proof.
-set_option linter.defProp false in
-private def accessible {α : Sort u} {r : α → α → Prop} (wf : WellFounded r) :
-    Nat → (x : α) → Acc r x
-  | 0, x => wf.apply x
-  | n + 1, x => Acc.intro x fun y _ => accessible wf n y
+-- Unfold the functional a bounded number of times. Since Lean v4.37,
+-- `WellFounded.fixF` is defined through `Classical.choice` rather than by
+-- `Acc.rec`, so the kernel can no longer evaluate `WellFounded.fix` by reducing
+-- an accessibility proof. Structural recursion on the fuel needs no proof
+-- reduction. When the fuel runs out, recursion uses the original fixpoint.
+private noncomputable def fixFuel {α : Sort u} {C : α → Sort v} {r : α → α → Prop}
+    (wf : WellFounded r) (f : ∀ x, (∀ y, r y x → C y) → C x) : Nat → (x : α) → C x
+  | 0, x => WellFounded.fix wf f x
+  | n + 1, x => f x fun y _ => fixFuel wf f n y
+
+private theorem fixFuel_eq {α : Sort u} {C : α → Sort v} {r : α → α → Prop}
+    (wf : WellFounded r) (f : ∀ x, (∀ y, r y x → C y) → C x) :
+    ∀ n x, fixFuel wf f n x = WellFounded.fix wf f x
+  | 0, _ => rfl
+  | n + 1, x => by
+    rw [fixFuel, WellFounded.fix_eq]
+    exact congrArg (f x) (funext fun y => funext fun _ => fixFuel_eq wf f n y)
 
 private noncomputable def fix {α : Sort u} {C : α → Sort v} {r : α → α → Prop}
     (wf : WellFounded r) (f : ∀ x, (∀ y, r y x → C y) → C x) (x : α) : C x :=
-  WellFounded.fixF f x (accessible wf 1000000 x)
+  fixFuel wf f 1000000 x
 
-private theorem fix_eq : @WellFounded.fix.{u,v} = @fix := rfl
+private theorem fix_eq : @WellFounded.fix.{u,v} = @fix := by
+  funext _ _ _ wf f x
+  exact (fixFuel_eq wf f _ x).symm
 
 -- Lift the equation through the definitions used by a pass. Each rewritten
 -- definition has its own equality theorem so checking one pass does not

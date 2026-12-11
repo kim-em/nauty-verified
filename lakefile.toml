@@ -4,11 +4,13 @@ defaultTargets = ["NautyVerified"]
 [[require]]
 name = "compcert4lean"
 git = "https://github.com/kim-em/compcert4lean.git"
-rev = "03d48470d58705ccfe876e3dc86e8fbda159df88"  # branch nauty-verified
+rev = "0b15df7895a3612fe647b6dc1dc1ad313996f14b"  # branch nauty-verified-v4.37.0-rc2
 
 [[require]]
 name = "hex-graph-iso"
 git = "https://github.com/leanprover/hex-graph-iso.git"
+# TODO(v4.37.0-rc2): bump to the first hex-graph-iso release on v4.37.0-rc2.
+# v0.12.0 targets v4.35.0-rc3; this branch builds against a locally patched copy.
 rev = "v0.12.0"
 
 [[lean_lib]]

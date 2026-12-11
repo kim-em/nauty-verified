@@ -18,7 +18,6 @@ open NautyVerified.Proofs.Search
 open Hex.GraphIso.Nauty
 open Std.Do
 
-set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
 
 theorem cur_lt {n cur : Nat} {pref suff : List Nat} (h : [:n].toList = pref ++ cur :: suff) :
