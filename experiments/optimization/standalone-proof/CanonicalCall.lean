@@ -73,7 +73,7 @@ structure CallInput (s : MachineData) (ctx : Ctx n) (st : Search n) (graph label
   frame : Frame (comparison s labels canon) s.regs.r15 s.regs.rbp s.regs.rbx returnAddress
   state : ∃ u, Mem.loadInt (canonSaved s).dmem (s.regs.r14.toBitVec + 124#64) 4 = some u
 
-private theorem congr_input (s d : MachineData) (ctx : Ctx n) (st : Search n) (graph labels canon : UInt64) (m : Nat)
+theorem congr_input (s d : MachineData) (ctx : Ctx n) (st : Search n) (graph labels canon : UInt64) (m : Nat)
     (rg : d.regs = s.regs) (dm : d.dmem = s.dmem) (input : CallInput s ctx st graph labels canon m) :
     CallInput d ctx st graph labels canon m := by
   obtain ⟨room,lab,can,img,frame,state⟩ := input

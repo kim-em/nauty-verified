@@ -59,7 +59,7 @@ theorem compare_word (s : MachineData) (x y : BitVec 64)
         rfl
 
 
-private theorem jump (s : MachineData) (k dest : Nat) {P}
+theorem jump (s : MachineData) (k dest : Nat) {P}
     (op : search[k]? = some (.instr (.regular .W64 .W64
       (.jmp (.rel (.sub (.label (Sweep.labelAt search dest)) .after_current_instruction))))))
     (idx : search.findIdx? (·.isLabel (Sweep.labelAt search dest)) = some dest)
@@ -94,7 +94,7 @@ structure Frame (s : MachineData) (v15 bp bx : UInt64) (ra : Int64) : Prop where
   c : loadSaved s.dmem (s.regs.rsp+8+8) bx
   d : Mem.loadInt s.dmem (s.regs.rsp+8+8+8).toBitVec 8 = some (ra.toBitVec.toNat : Int)
 
-private theorem restore (s : MachineData) (v15 bp bx : UInt64) (ra : Int64)
+theorem restore (s : MachineData) (v15 bp bx : UInt64) (ra : Int64)
     (f : Frame s v15 bp bx ra) :
     Sweep.At search 438 s fun t => t.pc = ra ∧ t.data.regs =
       {s.regs with rsp := s.regs.rsp+8+8+8+8, r15 := v15, rbp := bp, rbx := bx} ∧ t.data.dmem = s.dmem := by
