@@ -1,4 +1,6 @@
 import RefinePicker
+import SplitCall
+import HexGraphIso.Nauty.Spec.Achieved
 
 namespace NautyVerified.Standalone.TrivialPolicy
 open Hex.GraphIso.Nauty Std Kraken.X64.Parser Picker
@@ -995,5 +997,146 @@ theorem trivialSplit_correct (s : MachineData) (st : RefineSt n) (level lo hi cu
       rw [eq,frame,cr] at mem
       exact ⟨changed s st level lo hi cut ptr fit (by omega) (by omega) bounds.2 ps lev cf h
         (separate (by omega) (by omega)) t pc (by rwa [cr] at reg) code mem,by rw [ite_eq_left (by omega)];exact mem⟩
+
+
+/-- Addresses read by the caller across the splitting subroutine. -/
+def ReadByPolicy (s : MachineData) (n : Nat) (ptr addr : BitVec 64) (w : Nat) : Prop :=
+  (addr=ptr ∧ w=4) ∨
+  (∃ k, (k,w) ∈ [((-56 : Int),8),(-84,4),(-88,4),(-68,4),(-72,4)] ∧ addr=frameSlot s k) ∨
+  (∃ j<n, addr=labelSlot s.regs.r12.toBitVec j ∧ w=4) ∨
+  (∃ j<(n+63)/64, addr=wordAddress s.regs.r13 j ∧ w=8)
+
+def splitCut (g : VSet n) (lab : Array Nat) (lo hi : Nat) :=
+  (splitCellLoop g (hi-lo+2) lab (lo : Int) (hi : Int)).2.1.toNat
+
+/-- The actual native CALL, its two-pointer label partition, and its caller's
+    full policy implement trivialCell on an arbitrary nonsingleton target cell. -/
+theorem trivialCell_correct (s : MachineData) (st : RefineSt n) (g : VSet n) (words : Nat → BitVec 64)
+    (level lo hi : Nat) (ptr : BitVec 64) (fit : n<2^31) (bounds : lo<hi ∧ hi<n) (ps : st.ptn.size=n)
+    (ls : st.lab.size=n) (lev : level<2^31) (cf : st.numcells+1<2^31) (codeFit : st.longcode<2^32)
+    (args : s.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 lo ∧ s.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 hi)
+    (image : SplitCallImage s st.lab g words) (h : CellData s st level lo hi ptr)
+    (away : ∀ addr w, ReadByPolicy s n ptr addr w →
+      OutsideLabels s.regs.rsi.toBitVec st.lab.size addr w ∧ ByteDisjoint addr w (s.regs.rsp.toBitVec-8#64) 8)
+    (sep : ∀ cut, lo<cut → cut≤hi → Separate s st lo hi cut ptr)
+    (labCount : ∀ j<n, ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 ptr 4)
+    (labPtn : ∀ j<n, ∀ k<n, ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (labelSlot s.regs.r12.toBitVec k) 4)
+    (labActive : ∀ j<n, ∀ k∈[lo,hi,splitCut g st.lab lo hi], ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (wordAddress s.regs.r13 (k/64)) 8)
+    (labHint : ∀ j<n, ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (frameSlot s (-72)) 4) :
+    let next := trivialCell level g lo hi st
+    NontrivialAt 150 s fun t => t.pc = nontrivialExe.addrOf 345 ∧ t.data.regs.rsp = s.regs.rsp ∧
+      t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r12=s.regs.r12 ∧
+      t.data.regs.r13=s.regs.r13 ∧ t.data.regs.r15=s.regs.r15 ∧ t.data.regs.r14=.ofNat next.longcode ∧
+      LabelsAt t.data.dmem s.regs.r12.toBitVec next.ptn ∧ DenseRowAt t.data.dmem s.regs.r13 ((n+63)/64) next.active ∧
+      Mem.loadInt t.data.dmem ptr 4 = some (next.numcells : Int) ∧
+      Mem.loadInt t.data.dmem (frameSlot s (-72)) 4 = some (next.hint : Int) ∧ LabelsAt t.data.dmem s.regs.rsi.toBitVec next.lab := by
+  dsimp only
+  let run := splitCellLoop g (hi-lo+2) st.lab (lo : Int) (hi : Int)
+  let cut := run.2.1.toNat
+  let sorted := {st with lab := run.1}
+  have spec := splitCellLoop_spec (gRow := g) (hi+1-lo) (hi-lo+2) st.lab (lo : Int) (hi : Int)
+    (by omega) (by omega) (by omega) (by omega)
+  have a : run.2.1 = (lo : Int) + ((segN st.lab lo (hi+1-lo)).countP (g.mem ·) : Int) := spec.1
+  have b : run.2.2 = (lo : Int) + ((segN st.lab lo (hi+1-lo)).countP (g.mem ·) : Int) - 1 := spec.2.1
+  have count := List.countP_le_length (p := (g.mem ·)) (l := segN st.lab lo (hi+1-lo))
+  rw [segN_length] at count
+  have cutA : run.2.1 = (cut : Int) := by dsimp [cut];omega
+  have cutB : run.2.2 = (cut : Int)-1 := by omega
+  have cutBound : cut ≤ hi+1 := by omega
+  have ref : trivialCell level g lo hi st = trivialSplit level lo hi (cut : Int) ((cut : Int)-1) sorted := by
+    rw [trivialCell,ite_eq_right (by simp [show lo≠hi by omega])]
+    change trivialSplit level lo hi run.2.1 run.2.2 sorted = _
+    rw [cutA,cutB]
+  have labs : (trivialCell level g lo hi st).lab = run.1 := by
+    rw [ref,trivialSplit_lab]
+  apply eventually_trans _ _ _ _ (linked_refine_split_call_correct s st.lab g words lo hi (hi-lo+2) image
+    (by omega) (by omega) ⟨by omega,by omega⟩ args.1 args.2 (by omega))
+  rintro ⟨d,pc⟩ ⟨loc,sp,saved,res,lab,memory⟩
+  change pc = nontrivialExe.addrOf 151 at loc
+  subst pc
+  obtain ⟨rBx,rBp,r12,r13,r14,r15⟩ := saved
+  dsimp only at rBx rBp r12 r13 r14 r15 lab sp
+  change d.regs.rax.toNat = cut at res
+  have same (addr : BitVec 64) (w : Nat) (rp : ReadByPolicy s n ptr addr w) :
+      Mem.loadInt d.dmem addr w = Mem.loadInt s.dmem addr w := by
+    obtain ⟨outside,stack⟩ := away addr w rp
+    exact memory addr w outside stack
+  have slots (k : Int) : frameSlot d k = frameSlot s k := by unfold frameSlot;rw [rBp]
+  have boundary : boundaryAddress d cut = boundaryAddress s cut := by unfold boundaryAddress;rw [r12]
+  have field (k : Int) (w : Nat) (hk : (k,w) ∈ [((-56 : Int),8),(-84,4),(-88,4),(-68,4),(-72,4)]) :
+      Mem.loadInt d.dmem (frameSlot d k) w = Mem.loadInt s.dmem (frameSlot s k) w := by
+    rw [slots];exact same _ _ (.inr (.inl ⟨k,hk,rfl⟩))
+  have hdr : CellData d sorted level lo hi ptr := by
+    refine ⟨(same _ _ (.inl ⟨rfl,rfl⟩)).trans h.cells,(field _ _ (by decide)).trans h.countPtr,
+      (field _ _ (by decide)).trans h.first,(field _ _ (by decide)).trans h.last,(field _ _ (by decide)).trans h.lev,
+      (field _ _ (by decide)).trans h.hint,r14.trans h.code,?_,?_⟩
+    · intro j jb
+      have bound : j<n := by change j<st.ptn.size at jb;omega
+      rw [r12,same _ _ (.inr (.inr (.inl ⟨j,bound,rfl,rfl⟩)))]
+      exact h.ptn j jb
+    · intro j jb
+      change Mem.loadInt d.dmem (wordAddress d.regs.r13 j) 8 = _
+      rw [r13,same _ _ (.inr (.inr (.inr ⟨j,jb,rfl,rfl⟩)))]
+      exact h.active j jb
+  have sepD (loC : lo<cut) (cHi : cut≤hi) : Separate d sorted lo hi cut ptr := by
+    have sf := sep cut loC cHi
+    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+    · rw [boundary];exact sf.ptrPtn
+    · intro off w belong;rw [slots,boundary];exact sf.framePtn off w belong
+    · intro off belong;rw [slots];exact sf.frameCount off belong
+    · intro j jb;rw [r13,boundary];exact sf.rowPtn j jb
+    · rw [r13];exact sf.rowCount
+    · rw [r12,boundary];exact sf.ptnDistinct
+    · rw [r12];exact sf.ptnCount
+    · rw [r12,r13];exact sf.ptnActive
+    · rw [r12,slots];exact sf.ptnHint
+    · rw [r13];exact sf.countActive
+    · rw [slots];exact sf.countHint
+    · rw [r13,slots];exact sf.rowHint
+    · intro i hi k hk;rw [slots,r13];exact sf.frameRow i hi k hk
+  apply eventually_weaken _ _ _ _ _ (trivialSplit_correct d sorted level lo hi cut ptr fit ⟨by omega,bounds.2⟩ cutBound ps lev cf codeFit (by rw [res])
+    hdr sepD)
+  rintro t ⟨result,mem⟩
+  obtain ⟨pc,regs,code,cells,ptn,act,hint⟩ := result
+  rw [ref]
+  refine ⟨pc,?_,?_,?_,?_,?_,?_,code,by rwa [r12] at ptn,by rwa [r13] at act,cells,by rwa [slots] at hint,?_⟩
+  · have h := congrArg Reg64s.rsp regs;exact h.trans sp
+  · have h := congrArg Reg64s.rbx regs;exact h.trans rBx
+  · have h := congrArg Reg64s.rbp regs;exact h.trans rBp
+  · have h := congrArg Reg64s.r12 regs;exact h.trans r12
+  · have h := congrArg Reg64s.r13 regs;exact h.trans r13
+  · have h := congrArg Reg64s.r15 regs;exact h.trans r15
+  rw [←ref,labs]
+  intro j jb
+  have boundsJ : j<n := by
+    have eq : run.1.size=st.lab.size := spec.2.2.1
+    omega
+  by_cases changed : lo<cut ∧ cut≤hi
+  · rw [ite_eq_left changed] at mem
+    rw [mem]
+    unfold updateMem
+    let chosen := sideIndex sorted.active lo hi cut
+    have choice : chosen ∈ [lo,hi,splitCut g st.lab lo hi] := by
+      change (if rightSide _ lo hi cut then cut else lo) ∈ [lo,hi,cut]
+      split <;> simp
+    have erase := labActive j boundsJ chosen choice
+    have dis : ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (wordAddress d.regs.r13 (chosen/64)) 8 := by rwa [r13]
+    have hSlot : ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (frameSlot d (-72)) 4 := by rw [slots];exact labHint j boundsJ
+    have pSlot : ByteDisjoint (labelSlot s.regs.rsi.toBitVec j) 4 (boundaryAddress d cut) 4 := by
+      rw [boundary];exact labPtn j boundsJ (cut-1) (by omega)
+    split
+    · rw [load_store_other _ _ _ _ _ _ hSlot]
+      unfold insertMem
+      rw [load_store_other _ _ _ _ _ _ dis]
+      unfold countedMem boundaryMem
+      rw [load_store_other _ _ _ _ _ _ (labCount j boundsJ),load_store_other _ _ _ _ _ _ pSlot]
+      exact lab j jb
+    · unfold insertMem
+      rw [load_store_other _ _ _ _ _ _ dis]
+      unfold countedMem boundaryMem
+      rw [load_store_other _ _ _ _ _ _ (labCount j boundsJ),load_store_other _ _ _ _ _ _ pSlot]
+      exact lab j jb
+  · rw [ite_eq_right changed] at mem
+    rw [mem];exact lab j jb
 
 end NautyVerified.Standalone.TrivialPolicy
