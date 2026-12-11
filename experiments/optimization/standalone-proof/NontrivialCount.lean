@@ -294,6 +294,10 @@ private theorem countWordAdvance (s : MachineData) :
     rw [addEight, addEight]
 
 
+/-- Registers live across a complete per-vertex neighbour count. -/
+def countPreserved (r : Reg64s) :=
+  {r with rax := 0, rcx := 0, rdx := 0, rdi := 0, rsi := 0, r9 := 0}
+
 private theorem countWordStep (s : MachineData) (row work : BitVec 64)
     (hr : Mem.loadInt s.dmem s.regs.rdi.toBitVec 8 = some (row.toNat : Int))
     (hw : Mem.loadInt s.dmem s.regs.rsi.toBitVec 8 = some (work.toNat : Int)) :
@@ -305,6 +309,7 @@ private theorem countWordStep (s : MachineData) (row work : BitVec 64)
       (t.data.regs.r9.toBitVec.setWidth 32 = s.regs.r9.toBitVec.setWidth 32 +
         BitVec.ofNat 32 (popCount (row &&& work).toNat)) ∧
       t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 ∧
+      countPreserved t.data.regs = countPreserved s.regs ∧
       (CountAccumulator s → CountAccumulator t.data) := by
   dsimp only
   refine eventually_trans _ _ _ _ (countWordLoad s row work hr hw) ?_
@@ -332,7 +337,7 @@ private theorem countWordStep (s : MachineData) (row work : BitVec 64)
   obtain ⟨pc, hm'', regs'⟩ := ht
   change t.pc = nontrivialExe.addrOf (if u.regs.rcx.toBitVec.setWidth 32 - 1#32 = 0 then 237 else 222) at pc
   rw [fcx] at pc
-  refine ⟨pc, hm''.trans (hm'.trans hm), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨pc, hm''.trans (hm'.trans hm), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [regs', fdi]
   · rw [regs', fsi]
   · rw [regs', fcx]
@@ -348,6 +353,12 @@ private theorem countWordStep (s : MachineData) (row work : BitVec 64)
     have h₁ := congrArg Reg64s.r8 frame
     have h₂ := congrArg Reg64s.r8 regs
     exact h₁.trans h₂
+  · have frozen := congrArg countPreserved frame
+    rw [regs']
+    change countPreserved u.regs = countPreserved s.regs
+    have h : countPreserved u.regs = countPreserved d.regs := frozen
+    have adjusted := congrArg countPreserved regs
+    exact h.trans adjusted
   · intro hs
     have hd : CountAccumulator d := by
       unfold CountAccumulator at hs ⊢
@@ -384,6 +395,7 @@ theorem linked_refine_count_words (s : MachineData) (words : List (BitVec 64 × 
       (t.data.regs.r9.toBitVec.setWidth 32 = s.regs.r9.toBitVec.setWidth 32 +
         BitVec.ofNat 32 (intersectionWordCount words)) ∧
       t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 ∧
+      countPreserved t.data.regs = countPreserved s.regs ∧
       (CountAccumulator s → CountAccumulator t.data) := by
   induction words generalizing s with
   | nil => simp at positive
@@ -391,7 +403,7 @@ theorem linked_refine_count_words (s : MachineData) (words : List (BitVec 64 × 
     obtain ⟨a, b⟩ := word
     obtain ⟨hr, hw, tail⟩ := memory
     refine eventually_trans _ _ _ _ (countWordStep s a b hr hw) ?_
-    rintro ⟨data, address⟩ ⟨pc, hm, di, si, cx, acc, bp, r8, zero⟩
+    rintro ⟨data, address⟩ ⟨pc, hm, di, si, cx, acc, bp, r8, keep, zero⟩
     have left : s.regs.rcx.toBitVec.setWidth 32 - 1#32 = BitVec.ofNat 32 words.length := by
       rw [remaining]
       simpa only [List.length_cons, Nat.add_sub_cancel] using
@@ -401,7 +413,7 @@ theorem linked_refine_count_words (s : MachineData) (words : List (BitVec 64 × 
     · subst words
       have endPc : address = nontrivialExe.addrOf 237 := pc
       apply Eventually.done
-      exact ⟨endPc, hm, cx, by simpa [intersectionWordCount] using acc, bp, r8, zero⟩
+      exact ⟨endPc, hm, cx, by simpa [intersectionWordCount] using acc, bp, r8, keep, zero⟩
     · have pos : 0 < words.length := List.length_pos_iff.mpr empty
       have small : words.length < 2^32 := Nat.lt_of_succ_lt fits
       have nonzero : BitVec.ofNat 32 words.length ≠ 0 := by
@@ -418,8 +430,8 @@ theorem linked_refine_count_words (s : MachineData) (words : List (BitVec 64 × 
         exact tail
       refine eventually_weaken _ _ _ _ ?_ (ih data pos small cx tailImage)
       intro t ht
-      obtain ⟨pc, hm', cx', acc', bp', r8', zero'⟩ := ht
-      refine ⟨pc, hm'.trans hm, cx', ?_, bp'.trans bp, r8'.trans r8, zero' ∘ zero⟩
+      obtain ⟨pc, hm', cx', acc', bp', r8', keep', zero'⟩ := ht
+      refine ⟨pc, hm'.trans hm, cx', ?_, bp'.trans bp, r8'.trans r8, keep'.trans keep, zero' ∘ zero⟩
       rw [acc', acc, intersectionWordCount, BitVec.ofNat_add, BitVec.add_assoc]
 
 end NautyVerified.Standalone

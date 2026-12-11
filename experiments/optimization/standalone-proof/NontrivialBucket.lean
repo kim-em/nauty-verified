@@ -134,13 +134,14 @@ theorem linked_refine_count_and_record {n : Nat} (s : MachineData) (row work : V
       t.pc = nontrivialExe.addrOf 241 ∧ t.data.regs.r9 = UInt64.ofNat (work.cardInter row) ∧
       t.data.dmem = Mem.storeInt
         (Mem.storeInt s.dmem (countSlot counts s.regs.r8) 4 (work.cardInter row : Int))
-        (countSlot buckets (UInt64.ofNat (work.cardInter row))) 4 (old + 1#32).toInt := by
+        (countSlot buckets (UInt64.ofNat (work.cardInter row))) 4 (old + 1#32).toInt ∧
+      countPreserved t.data.regs = countPreserved s.regs := by
   have countFits : work.cardInter row < 2^31 := by
     rw [VSet.cardInter_eq]
     exact Nat.lt_of_le_of_lt (work.inter row).card_le fits
   refine eventually_trans _ _ _ _
     (linked_refine_count_cardInter s row work positive (by omega) remaining zeroCount memory) ?_
-  rintro ⟨data, address⟩ ⟨pc, hm, _, r9, rbp, r8⟩
+  rintro ⟨data, address⟩ ⟨pc, hm, _, r9, rbp, r8, keep⟩
   change address = nontrivialExe.addrOf 237 at pc
   subst address
   have countsAt' : Mem.loadInt data.dmem (data.regs.rbp.toBitVec + BitVec.ofInt 64 (-64)) 8 =
@@ -169,7 +170,7 @@ theorem linked_refine_count_and_record {n : Nat} (s : MachineData) (row work : V
       baseApart' bucketApart')
   intro t ht
   obtain ⟨pc, regs, mem⟩ := ht
-  refine ⟨pc, ?_, ?_⟩
+  refine ⟨pc, ?_, ?_, ?_⟩
   · rw [regs]
     exact r9
   · rw [mem, hm, r8, r9]
@@ -179,5 +180,7 @@ theorem linked_refine_count_and_record {n : Nat} (s : MachineData) (row work : V
       rw [BitVec.setWidth_ofNat_of_le (by decide : 32 ≤ 64), ← BitVec.ofInt_natCast]
       exact BitVec.toInt_ofInt_eq_self (by decide) (by omega) (by omega)
     rw [countValue]
+  · rw [regs]
+    exact keep
 
 end NautyVerified.Standalone

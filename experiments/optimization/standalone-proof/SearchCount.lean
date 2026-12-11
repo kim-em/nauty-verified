@@ -43,7 +43,8 @@ theorem search_count_cell_vertex {n : Nat} (s : MachineData) (ctx : Ctx n)
         t.data.regs.r9 = UInt64.ofNat count ∧
         t.data.dmem = Mem.storeInt
           (Mem.storeInt s.dmem (countSlot counts (UInt64.ofNat (cell1+offset))) 4 (count : Int))
-          (countSlot buckets (UInt64.ofNat count)) 4 (old + 1#32).toInt) ⟨s, nontrivialExe.addrOf 214⟩ := by
+          (countSlot buckets (UInt64.ofNat count)) 4 (old + 1#32).toInt ∧
+        countPreserved t.data.regs = countPreserved s.regs) ⟨s, nontrivialExe.addrOf 214⟩ := by
   apply LinkedSearch.refine_execution
   exact linked_refine_count_cell_vertex s ctx lab splitter cell1 cell2 offset graph work counts
     buckets old positive fits inside vFits current labelAt wordsAt graphAt workAt

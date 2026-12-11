@@ -71,7 +71,8 @@ theorem linked_refine_count_cardInter {n : Nat} (s : MachineData) (row work : VS
       t.pc = nontrivialExe.addrOf 237 ∧ t.data.dmem = s.dmem ∧
       t.data.regs.rcx.toBitVec.setWidth 32 = 0 ∧
       t.data.regs.r9 = UInt64.ofNat (work.cardInter row) ∧
-      t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 := by
+      t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 ∧
+      countPreserved t.data.regs = countPreserved s.regs := by
   have packed : n ≤ 64 * ((n+63)/64) := by omega
   have powBound : 2^n ≤ 2^(64*((n+63)/64)) := Nat.pow_le_pow_right (by decide) packed
   have reference : intersectionWordCount (denseCountWords row.toNat work.toNat ((n+63)/64)) =
@@ -93,8 +94,8 @@ theorem linked_refine_count_cardInter {n : Nat} (s : MachineData) (row work : VS
   refine eventually_weaken _ _ _ _ ?_
     (linked_refine_count_words s _ lengthPositive lengthFits init memory)
   intro t ht
-  obtain ⟨pc, hm, cx, acc, bp, r8, zero⟩ := ht
-  refine ⟨pc, hm, cx, ?_, bp, r8⟩
+  obtain ⟨pc, hm, cx, acc, bp, r8, keep, zero⟩ := ht
+  refine ⟨pc, hm, cx, ?_, bp, r8, keep⟩
   have initZero : CountAccumulator s := by
     unfold CountAccumulator
     rw [zeroCount]

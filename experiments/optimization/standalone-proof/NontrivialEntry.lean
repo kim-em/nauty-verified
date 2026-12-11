@@ -24,7 +24,8 @@ private theorem nativeCountEntry (s : MachineData) (graph work : UInt64) (v word
       t.pc = nontrivialExe.addrOf 222 ∧ t.data.dmem = s.dmem ∧
       t.data.regs.rdi = rowAddress graph v words ∧ t.data.regs.rsi = work ∧
       t.data.regs.rcx.toBitVec.setWidth 32 = words ∧ t.data.regs.r9 = 0 ∧
-      t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 := by
+      t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r8 = s.regs.r8 ∧
+      countPreserved t.data.regs = countPreserved s.regs := by
   have dispGraph : (-48 : Int64).toInt = -48 :=
     Int64.toInt_neg_ofNat_of_le (n := 48) (by decide)
   have dispWork : (-104 : Int64).toInt = -104 :=
@@ -67,7 +68,7 @@ private theorem nativeCountEntry (s : MachineData) (graph work : UInt64) (v word
             sym => kstep 1; tactic =>
               apply Eventually.done
               refine ⟨congrArg nontrivialExe.addrOf (show 221 + 1 = 222 from rfl),
-                rfl, ?_, rfl, ?_, ?_, rfl, rfl⟩
+                rfl, ?_, rfl, ?_, ?_, rfl, rfl, rfl⟩
               · simp (config := {zetaDelta := true}) only [rowAddress, BitVec.ofInt_mul,
                   BitVec.ofInt_toInt, BitVec.ofInt_natCast, Int64.toInt_zero,
                   show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
@@ -115,7 +116,8 @@ theorem linked_refine_count_cell_vertex {n : Nat} (s : MachineData) (ctx : Ctx n
         t.data.regs.r9 = UInt64.ofNat count ∧
         t.data.dmem = Mem.storeInt
           (Mem.storeInt s.dmem (countSlot counts (UInt64.ofNat (cell1+offset))) 4 (count : Int))
-          (countSlot buckets (UInt64.ofNat count)) 4 (old + 1#32).toInt := by
+          (countSlot buckets (UInt64.ofNat count)) 4 (old + 1#32).toInt ∧
+        countPreserved t.data.regs = countPreserved s.regs := by
   have wordFits : (n+63)/64 < 2^32 := by omega
   have labelAt' : Mem.loadInt s.dmem (countSlot s.regs.rbx s.regs.r8) 4 =
       some ((BitVec.ofNat 32 lab[cell1+offset]!).toNat : Int) := by
@@ -127,7 +129,7 @@ theorem linked_refine_count_cell_vertex {n : Nat} (s : MachineData) (ctx : Ctx n
     exact wordsAt
   refine eventually_trans _ _ _ _
     (nativeCountEntry s graph work _ _ labelAt' wordsAt' graphAt workAt) ?_
-  rintro ⟨data, address⟩ ⟨pc, hm, rdi, rsi, rcx, r9, rbp, r8⟩
+  rintro ⟨data, address⟩ ⟨pc, hm, rdi, rsi, rcx, r9, rbp, r8, kept⟩
   change address = nontrivialExe.addrOf 222 at pc
   subst address
   have image : CountWordsAt data.dmem data.regs.rdi data.regs.rsi
@@ -163,8 +165,8 @@ theorem linked_refine_count_cell_vertex {n : Nat} (s : MachineData) (ctx : Ctx n
     (linked_refine_count_and_record data ctx.g[lab[cell1+offset]!]! splitter counts buckets old
       positive fits rcx r9 image countsAt' bucketsAt' countAt' bucketAt' baseApart' bucketApart')
   intro t ht
-  obtain ⟨pc, result, mem⟩ := ht
-  refine ⟨pc, splitter.cardInter ctx.g[lab[cell1+offset]!]!, ?_, result, ?_⟩
+  obtain ⟨pc, result, mem, keep⟩ := ht
+  refine ⟨pc, splitter.cardInter ctx.g[lab[cell1+offset]!]!, ?_, result, ?_, keep.trans kept⟩
   · simp [countsOf, inside]
   · rw [mem, hm, r8, current]
 
