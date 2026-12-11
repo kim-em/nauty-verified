@@ -1,0 +1,7 @@
+import NautyVerified.Build.DenseAllocationCertificate
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation naugraph_freedyn
+
+end NautyVerified.Build.DenseAllocations

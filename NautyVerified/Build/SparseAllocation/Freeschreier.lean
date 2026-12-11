@@ -1,0 +1,7 @@
+import NautyVerified.Build.SparseAllocationCertificate
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation freeschreier
+
+end NautyVerified.Build.SparseAllocations

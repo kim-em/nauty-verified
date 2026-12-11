@@ -1,0 +1,12 @@
+import NautyVerified.Build.DenseAllocation.Bestcell
+import NautyVerified.Build.DenseAllocation.Densenauty
+import NautyVerified.Build.DenseAllocation.Isautom
+import NautyVerified.Build.DenseAllocation.Main
+import NautyVerified.Build.DenseAllocation.NaugraphCheck
+import NautyVerified.Build.DenseAllocation.NaugraphFreedyn
+import NautyVerified.Build.DenseAllocation.Refine
+import NautyVerified.Build.DenseAllocation.Refine1
+import NautyVerified.Build.DenseAllocation.Shared
+import NautyVerified.Build.DenseAllocation.Targetcell
+import NautyVerified.Build.DenseAllocation.Testcanlab
+import NautyVerified.Build.DenseAllocation.Updatecan

@@ -27,6 +27,7 @@ import NautyVerified.Statement.Final
 import NautyVerified.Statement.Sparse
 import NautyVerified.Statement.SparseCorollaries
 import NautyVerified.Statement.SparseFinal
+import NautyVerified.Build.SparseAllocation
 import NautyVerified.Logic.Array
 import NautyVerified.Logic.Grow
 import NautyVerified.Logic.OfPre

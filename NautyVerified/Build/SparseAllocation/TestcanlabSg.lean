@@ -1,0 +1,7 @@
+import NautyVerified.Build.SparseAllocationCertificate
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation testcanlab_sg
+
+end NautyVerified.Build.SparseAllocations

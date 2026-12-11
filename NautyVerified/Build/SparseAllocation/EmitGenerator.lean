@@ -1,0 +1,7 @@
+import NautyVerified.Build.SparseAllocationCertificate
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation «sparse_main:emit_generator» as emit_generator
+
+end NautyVerified.Build.SparseAllocations

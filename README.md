@@ -6,19 +6,32 @@ HexGraphIso's correctness theorems (canonical form is a complete isomorphism
 invariant; the emitted generators generate the automorphism group; orbits are
 correct) hold of nauty itself and of the x86-64 program compiled from it.
 
-**Status: proved, dense and sparse.** `densenauty_binary_correct`
-(`NautyVerified/Statement/Final.lean`) and `sparsenauty_binary_correct`
-(`NautyVerified/Statement/SparseFinal.lean`) state that every behaviour of the
-x86-64 binary compiled from nauty's `densenauty` and `sparsenauty` harnesses,
-on the input encoding a coloured graph with `0 < n ≤ maxN` vertices,
-terminates and writes HexGraphIso's results: the emitted generators, the
-canonical labelling, the orbits, the canonical graph and the search statistics
-(modulo their C types). Their corollaries (`Statement/Corollaries.lean`,
-`Statement/SparseCorollaries.lean`) restate HexGraphIso's correctness theorems
-for the binary. `#print axioms` shows only `propext`, `Classical.choice` and
-`Quot.sound`, and there is no `sorry`. The plan is
-[docs/PLAN.md](docs/PLAN.md); the experiments that motivated it are in
-[docs/feasibility-2026-11.md](docs/feasibility-2026-11.md).
+**Lean proves that the linked dense and sparse nauty sources each compile successfully to a fixed x86-64 assembly program.** The two compiler equations are
+
+```lean
+Build.compile Source.dense.fresh  Source.dense.program  = .ok Build.denseAsm.program
+Build.compile Source.sparse.fresh Source.sparse.program = .ok Build.sparseAsm.program
+```
+
+The inputs are the linked Csyntax trees for nauty 2.9.3 and the respective harness. Each proof follows the pinned compiler from that tree through assembly generation. The dense run retains 73 internal functions and the sparse run retains 91. For 62 of the dense functions, Lean checks that the retained RTL body matches one with an existing sparse allocation proof. The other 11 dense functions have their own certificates. [Dense compiler run](NautyVerified/Build/DenseBackendRun.lean) · [Sparse compiler run](NautyVerified/Build/SparseBackendRun.lean) · [Dense allocation certificates](NautyVerified/Build/DenseAllocation/README.md)
+
+`densenauty_compiled_binary_correct` and `sparsenauty_compiled_binary_correct` apply directly to the respective assembly programs. For every valid input encoding a nonempty coloured graph within the harness bounds, every consistent behavior terminates and writes the generators in order, the canonical labelling, the orbits, the canonical graph, and the search statistics computed by the corresponding HexGraphIso search. The same assembly serves every graph for that harness. `densenauty_compiles_and_is_correct` and `sparsenauty_compiles_and_is_correct` each package compilation and correctness into a single existential theorem. [Dense theorems](NautyVerified/Statement/Final.lean) · [Sparse theorems](NautyVerified/Statement/SparseFinal.lean)
+
+For sparse `refine_sg`, `NautyVerified.Build.RefineAllocation.regalloc_eq`
+proves that the production register allocator returns the saved LTL function.
+Lean checks live-range splitting, liveness, dead-code elimination, interference
+graph construction, and the worklist steps and location assignments in both
+register-allocation rounds. On its first pass, the allocator identified 17 temporary
+variables that needed extra instructions to move their values between registers
+and stack memory. The compiler inserted those instructions, ran register
+allocation again, and produced the saved LTL function.
+`RefineAllocation.transf_eq` proves that CompCert's allocation pass validates
+and returns that function. Both equations are in
+[`RefineSg.lean`](NautyVerified/Build/SparseAllocation/RefineSg.lean).
+
+Most function certificates consist of the command `certify_sparse_allocation` applied to the function name. The command discovers how many allocation rounds are needed and checks their composition. The four-round sorting functions share a proof because their retained RTL bodies are equal. The allocation README gives a worked C example, and the technical guide explains the checkpoints used for `refine_sg`. [Sparse allocation README](NautyVerified/Build/SparseAllocation/README.md) · [Technical guide](docs/sparse-allocation.md)
+
+The project checks that its theorems depend only on `propext`, `Classical.choice`, and `Quot.sound`. The plan and feasibility study describe the original development. [Trust check](scripts/check_trust.sh) · [Plan](docs/PLAN.md) · [Feasibility study](docs/feasibility-2026-11.md)
 
 ## What is verified, and against what
 
@@ -53,7 +66,9 @@ the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
 | `c/flags.sh` | the one build configuration |
 | `c/csyntax/` | the CompCert frontend's output for each unit (generated, committed) |
 | `NautyVerified/Source/` | the units as Lean terms, their linking, and the pinned Clight |
-| `NautyVerified/Build/` | `nvCompile`, which compiles the linked program |
+| `NautyVerified/Build/` | `nvCompile` and the proofs that the dense and sparse compiler runs produce their named x86-64 assembly programs |
+| [Dense allocation](NautyVerified/Build/DenseAllocation/README.md) and [sparse allocation](NautyVerified/Build/SparseAllocation/README.md) | Per-function register allocation certificates |
+| [Kraken experiment](experiments/kraken/README.md) | A separate machine-code proof for dense `isautom` calling a handwritten `nextelement` |
 | `tests/fixtures/` | graphs (`.json`) and recorded harness output (`.out` dense, `.sparse.out` sparse) |
 | `scripts/` | native test runner, fixture generators, trust check |
 
@@ -64,7 +79,7 @@ lake build                    # Lean development
 scripts/run_native.sh         # native dense and sparse harnesses against tests/fixtures
 scripts/run_interp.sh         # the pinned Clight in the interpreter against tests/fixtures
 scripts/run_expected.sh       # HexGraphIso's sparse search against the sparse fixtures
-scripts/check_trust.sh        # no axiom, no native_decide, sorry only where listed
+scripts/check_trust.sh        # all of NautyVerified uses only propext, Classical.choice, Quot.sound
 ```
 
 Regenerating `c/csyntax/` and building the verified binary need a prepared

@@ -18,9 +18,6 @@ jobs:
       - name: Check pinned nauty sources
         run: cd c/nauty-2.9.3 && sha256sum -c SHA256SUMS
 
-      - name: Trust check
-        run: scripts/check_trust.sh
-
       - name: Native dense and sparse harnesses against fixtures
         run: scripts/run_native.sh
 
@@ -38,6 +35,9 @@ jobs:
           auto-config: false
           build: true
           use-mathlib-cache: false
+
+      - name: Trust check
+        run: scripts/check_trust.sh
 
       - name: Interpreter on the pinned dense and sparse Clight against fixtures
         run: scripts/run_interp.sh
