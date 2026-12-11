@@ -12,6 +12,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      # At most two Lake jobs at a time; see scripts/ci_build.sh.
+      LEAN_NUM_THREADS: 2
     steps:
       - uses: actions/checkout@v4
 
@@ -21,20 +25,45 @@ jobs:
       - name: Native dense and sparse harnesses against fixtures
         run: scripts/run_native.sh
 
-      # CompCert4Lean is slow to build from scratch on a hosted runner, so
-      # the dependency builds are cached per toolchain and manifest.
-      - uses: actions/cache@v4
+      # The hosted runner has 16 GB of memory and some modules peak at 15 GB.
+      # Swap absorbs the peaks that scripts/ci_build.sh cannot avoid.
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          sudo fallocate -l 16G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
+      # A full build from scratch takes longer than one job may run. The cache
+      # is restored from the latest earlier save and saved again even when the
+      # build fails or times out, so each run continues where the last stopped.
+      - name: Restore the build cache
+        uses: actions/cache/restore@v4
         with:
           path: .lake
-          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: |
             lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
 
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
-          build: true
           use-mathlib-cache: false
+          use-github-cache: false
+
+      - name: Build, building the memory-heavy modules one at a time
+        timeout-minutes: 300
+        run: scripts/ci_build.sh
+
+      - name: Save the build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}-${{ github.run_attempt }}
 
       - name: Manual builds (docstrings, cross-references, Lean examples)
         run: lake build NautyVerifiedManual NautyVerifiedManual.Theme

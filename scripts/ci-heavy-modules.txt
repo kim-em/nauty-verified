@@ -1,0 +1,22 @@
+# Modules whose check peaks at 6 GB or more, with the measured peak.
+# scripts/ci_build.sh builds each of them alone. Regenerate with
+# scripts/ci_heavy_modules.py.
+NautyVerified.Build.DenseAllocation.Refine  # 11.1 GB
+NautyVerified.Build.DenseAllocation.Refine1  # 8.7 GB
+NautyVerified.Build.DenseCompile  # 6.7 GB
+NautyVerified.Build.DenseRTL  # 8.0 GB
+NautyVerified.Build.SparseAllocation.Nauty  # 6.2 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo264  # 8.1 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo593  # 7.6 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo10200  # 6.6 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo1050  # 9.8 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo3100  # 9.0 GB
+NautyVerified.Build.SparseAllocation.RefineSg.Liveness  # 8.3 GB
+NautyVerified.Build.SparseAllocation.RefineSg.Ranges  # 6.0 GB
+NautyVerified.Build.SparseAllocation.RefineSg.Validation  # 14.6 GB
+NautyVerified.Build.SparseAllocation.Sortweights  # 6.9 GB
+NautyVerified.Build.SparseCompile  # 8.8 GB
+NautyVerified.Build.SparsePostAllocationFront  # 6.9 GB
+NautyVerified.Build.SparseRTL  # 10.6 GB
+NautyVerified.Proofs.Top.Nauty  # 8.2 GB
+NautyVerified.Statement.Sparse  # 6.7 GB
