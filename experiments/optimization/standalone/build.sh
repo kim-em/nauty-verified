@@ -16,7 +16,14 @@ for source in "$root/c/harness/dense_main.c" "$here/densenauty.c"; do
         -c "$source" -o "$objdir/$(basename -- "${source%.c}").o"
 done
 
-"${CC:-cc}" -DKRAKEN_OPS -O2 "$objdir/dense_main.o" "$objdir/densenauty.o" \
-    "$root/c/harness/zalloc.c" "$root/c/harness/io_stdio.c" \
-    "$here/policy.S" "$here/search.S" "$here/partition.S" "$here/refine.S" \
-    "$here/../isautom.S" -o "$out"
+# Named objects keep compiler-generated temporary basenames out of the ELF symbol table.
+objects=("$objdir/dense_main.o" "$objdir/densenauty.o")
+for source in "$root/c/harness/zalloc.c" "$root/c/harness/io_stdio.c" \
+              "$here/policy.S" "$here/search.S" "$here/partition.S" "$here/refine.S" \
+              "$here/../isautom.S"; do
+    name=$(basename -- "$source")
+    object="$objdir/${name%.*}.o"
+    "${CC:-cc}" -DKRAKEN_OPS -O2 -c "$source" -o "$object"
+    objects+=("$object")
+done
+"${CC:-cc}" -O2 "${objects[@]}" -o "$out"

@@ -32,8 +32,8 @@ if $full; then
     python3 "$here/extract_policy.py" "$work/linked.elf" > "$work/PolicyProgram.lean"
     python3 "$here/extract_search.py" "$work/linked.elf" "$work" > "$work/LinkedSearch.lean"
     mkdir -p "$work/NautyVerified/Spec"
-    cp "$root"/NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab,RefineFuel}.lean "$work/NautyVerified/Spec/"
-    cp "$here"/{AutomWord,AutomReference,AutomMachine,AutomLoop,AutomFlow,AutomRow,AutomWords,AutomStart,AutomGraph,AutomRows,AutomCall,AutomCorrect,AutomStack,SearchAutom,LeafClassify,CanonicalLeaf,CanonicalBits,CanonicalRow,CanonicalScan,CanonicalRows,CanonicalCall,CanonicalEqual,NodeTarget,Prune,LongPrune,CountPass,CountBins,SearchLayout,SearchCorrect,RecoverMachine,RecoverCorrect,RecoverSearch,Counter,SearchCounters,PolicyReference,PolicyMachine,PolicyCorrect,PolicyMemory,SearchPolicy,NontrivialCount,NontrivialReference,DenseRows,NontrivialBucket,NontrivialClear,RefineEnd,RefinePicker,RefineController,RefineWalk,NontrivialPlace,NontrivialBounds,NontrivialEntry,EmitDispatch,SearchCount,SweepMachine,SweepDispatch,SweepSearch}.lean "$work/"
+    cp "$root"/NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab,RefineFuel,Cycle,Updatecan,Processnode}.lean "$work/NautyVerified/Spec/"
+    cp "$here"/{AutomWord,AutomReference,AutomMachine,AutomLoop,AutomFlow,AutomRow,AutomWords,AutomStart,AutomGraph,AutomRows,AutomCall,AutomCorrect,AutomStack,SearchAutom,LeafClassify,CanonicalLeaf,CanonicalBits,CanonicalRow,CanonicalScan,CanonicalRows,CanonicalCall,CanonicalEqual,LeafScatter,LeafMax,CanonicalAdmit,NodeTarget,Prune,LongPrune,CountPass,CountBins,SearchLayout,SearchCorrect,RecoverMachine,RecoverCorrect,RecoverSearch,Counter,SearchCounters,PolicyReference,PolicyMachine,PolicyCorrect,PolicyMemory,SearchPolicy,NontrivialCount,NontrivialReference,DenseRows,NontrivialBucket,NontrivialClear,RefineEnd,RefinePicker,TrivialPolicy,RefineController,RefineWalk,NontrivialPlace,NontrivialBounds,NontrivialEntry,EmitDispatch,SearchCount,SweepMachine,SweepDispatch,SweepSearch}.lean "$work/"
 fi
 cp "$here"/{SplitMachine,SplitMemory,SplitReference,SplitCorrect,SplitCall}.lean "$here/../../kraken/Audit.lean" "$work/"
 (cd "$kraken" && lake build Kraken.Tactics Kraken.X64.Parser Kraken.X64.OmniSemantics)
@@ -59,7 +59,7 @@ if $full; then reference=(HexGraphIso.Nauty.Search.Search HexGraphIso.Nauty.Cert
     cd "$1"
     export LEAN_PATH="$PWD:$PWD/hex/.lake/build/lib/lean:$LEAN_PATH"
     modules=(Audit SplitProgram SplitMachine SplitMemory SplitReference SplitCorrect SplitCall)
-    if "$2"; then modules+=(AutomProgram AutomWord AutomReference AutomMachine AutomLoop AutomFlow AutomRow AutomWords AutomStart AutomGraph AutomRows AutomCall AutomCorrect AutomStack PolicyProgram RecoverProgram RecoverMachine RecoverCorrect SearchLayout SearchCode*.lean LinkedSearch SearchCorrect RecoverSearch Counter SearchCounters PolicyReference PolicyMachine PolicyCorrect PolicyMemory SearchPolicy NontrivialCount NontrivialReference DenseRows NodeTarget SearchAutom NontrivialBucket NontrivialClear NontrivialEntry NontrivialBounds RefineEnd RefinePicker NautyVerified/Spec/RefineFuel RefineController RefineWalk NontrivialPlace SearchCount SweepMachine SweepDispatch LeafClassify NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab} CanonicalLeaf CanonicalBits CanonicalRow CanonicalScan CanonicalRows CanonicalCall CanonicalEqual Prune LongPrune CountPass CountBins EmitDispatch SweepSearch); fi
+    if "$2"; then modules+=(AutomProgram AutomWord AutomReference AutomMachine AutomLoop AutomFlow AutomRow AutomWords AutomStart AutomGraph AutomRows AutomCall AutomCorrect AutomStack PolicyProgram RecoverProgram RecoverMachine RecoverCorrect SearchLayout SearchCode*.lean LinkedSearch SearchCorrect RecoverSearch Counter SearchCounters PolicyReference PolicyMachine PolicyCorrect PolicyMemory SearchPolicy NontrivialCount NontrivialReference DenseRows NodeTarget SearchAutom NontrivialBucket NontrivialClear NontrivialEntry NontrivialBounds RefineEnd RefinePicker TrivialPolicy NautyVerified/Spec/RefineFuel RefineController RefineWalk NontrivialPlace SearchCount SweepMachine SweepDispatch LeafClassify NautyVerified/Spec/{Set,Setwords,WordCmp,Orbjoin,Fmptn,Testcanlab} CanonicalLeaf CanonicalBits CanonicalRow CanonicalScan CanonicalRows CanonicalCall CanonicalEqual NautyVerified/Spec/{Cycle,Updatecan,Processnode} LeafScatter LeafMax CanonicalAdmit Prune LongPrune CountPass CountBins EmitDispatch SweepSearch); fi
     for mod in "${modules[@]}"; do
         mod=${mod%.lean}
         lean -o "$mod.olean" "$mod.lean" > lean.log 2>&1 || { cat lean.log >&2; exit 1; }
@@ -90,12 +90,14 @@ import SearchAutom
 import AutomFlow
 import Prune
 import LeafClassify
+import CanonicalAdmit
 import CanonicalEqual
 import LongPrune
 import CountPass
 import CountBins
 import CanonicalCall
 import CanonicalRow
+import TrivialPolicy
 import RefineWalk
 import RefineController
 import CanonicalLeaf
@@ -114,9 +116,12 @@ import SearchPolicy
 #audit NautyVerified.Standalone.CountPass.linked_counts
 #audit NautyVerified.Standalone.CountPass.frequency_countsOf
 #audit NautyVerified.Standalone.LongPrune.longprune_correct
+#audit NautyVerified.Standalone.LeafScatter.accepted_canonical
 #audit NautyVerified.Standalone.CanonCompare.canonical_classification
 #audit NautyVerified.Standalone.CanonCompare.classify_compare_call
 #audit NautyVerified.Standalone.CanonCompare.candidate_classification
+#audit NautyVerified.Standalone.TrivialPolicy.trivialCell_correct
+#audit NautyVerified.Standalone.TrivialPolicy.trivialSplit_correct
 #audit NautyVerified.Standalone.RefineWalk.NativePartition.step
 #audit NautyVerified.Standalone.RefineWalk.next_cell
 #audit NautyVerified.Standalone.RefineWalk.cells_of_body

@@ -110,7 +110,7 @@ theorem equal_comparison (s : MachineData) (ctx : Ctx n) (st : Search n) (level 
 
 theorem classify_equal_call (s : MachineData) (ctx : Ctx n) (st : Search n) (level m : Nat)
     (graph labels canon : UInt64) (offPath : st.eqlevFirst ≠ level) (tie : st.compCanon = 0) (depth : st.canonlevel ≤ level)
-    (nb : n < 2^31) (mb : m < 2^31) 
+    (nb : n < 2^31) (mb : m < 2^31)
     (width : n ≤ 64*m) (last : 64*(m-1)<n)
     (rows : ∀ k < n, orderedRow ctx st.lab k = (updated ctx st)[k]!)
     (perm : Labels n st.lab) (mode : s.regs.rdi = 0)

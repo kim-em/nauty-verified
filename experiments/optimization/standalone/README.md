@@ -39,5 +39,4 @@ python3 experiments/optimization/standalone/check_dense.py path/to/stock-dense
 corpus and fixtures plus 600 generated cases. `check_refine.py` separately
 compares refinement and partition routines against stock nauty.
 `check_search.py` exercises the recursion and pruning interfaces.
-These comparisons test the implementation. A linked equivalence proof
-for the standalone executable is open.
+Two independent x86-64 builds with GCC 11.5.0 and GNU ld 2.41 produced the same ELF, SHA-256 `5f972bfe6765bf7d93ff219c1e7230fd209d70acca801e86c72e6590738b45c6`. Its complete outputs matched the 214-graph reference corpus and the 750 stock comparisons. The whole-executable refinement theorem remains open. [Linked component proofs](../standalone-proof/README.md)

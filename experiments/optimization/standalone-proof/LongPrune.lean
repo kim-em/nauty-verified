@@ -386,7 +386,7 @@ private theorem apply_entry (s : MachineData) (m : Nat) (target reps : VSet n)
     Sweep.At search 872 s fun t => t.pc = executable.addrOf 882 ∧ keep t.data.regs = keep s.regs ∧
       DenseRowAt t.data.dmem s.regs.rdi m (target.inter reps) ∧ Outside s.regs.rdi m s.dmem t.data.dmem := by
   let words := denseCountWords target.toNat reps.toNat m
-  have len : words.length = m := denseCountWords_length .. 
+  have len : words.length = m := denseCountWords_length ..
   apply start_apply s m size
   intro b br bm
   apply eventually_weaken _ _ _ _ _ (apply_loop b 0 m words (by simpa using len) fit (by rw [br];rfl)

@@ -135,7 +135,8 @@ theorem entry_to_nv_read (xi : Common.ExternalCalls.ExternalCalls) (s : MachineD
     (stack : Mapped s) (oldRet : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ret.toNat : Int)) :
     ∃ m r μ fresh, X86.Asm.initial_state externalTarget (.State (X86.Asm.initial_regset externalTarget) m) ∧
       star (X86.Asm.step Build.config xi) targetEnv (.State (X86.Asm.initial_regset externalTarget) m) E0 (.State r μ) ∧
-      r .PC = Genv.symbol_address targetEnv readId Ptrofs.zero ∧ CodeWord (r .RA) 0x404117 ∧
+      r .PC = Genv.symbol_address targetEnv readId Ptrofs.zero ∧
+      r .RA = Genv.symbol_address targetEnv (posOfNatDirect 156) (siteOffset 8) ∧ CodeWord (r .RA) 0x404117 ∧
       r (.IR .RSP) = .Vptr fresh Ptrofs.zero ∧
       Common.Memory.Mem.load Common.AST.Mptr μ fresh (zOfInt 24) = some Vnullptr ∧
       Common.Memory.Mem.load Common.AST.Mptr μ fresh (zOfInt 208) = some Vnullptr ∧
@@ -148,7 +149,7 @@ theorem entry_to_nv_read (xi : Common.ExternalCalls.ExternalCalls) (s : MachineD
           Mem.loadInt t.data.dmem a n = Mem.loadInt s.dmem a n))
         ⟨s,0x4040e0⟩ := by
   obtain ⟨m,r,μ,fresh,init,star,pc,ra,sp,parent,old,prior⟩ := source_to_read xi
-  refine ⟨m,r,μ,fresh,init,star,pc,ra ▸ main_codeword,sp,parent,old,prior,
+  refine ⟨m,r,μ,fresh,init,star,pc,ra,ra ▸ main_codeword,sp,parent,old,prior,
     eventually_weaken _ _ _ _ ?_ (native_to_read s stack)⟩
   rintro t ⟨done,rsp,mem⟩
   refine ⟨done,rsp,mem,?_,?_,?_,?_⟩
