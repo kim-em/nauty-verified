@@ -5,6 +5,9 @@
 # Usage: scripts/export_csyntax.sh COMPCERT4LEAN_CHECKOUT COMPCERT_CHECKOUT
 # The CompCert4Lean checkout must be at the revision in lake-manifest.json;
 # the CompCert checkout is the prepared one its compile_c.py expects.
+# The output depends on the preprocessor's system headers and target
+# defaults: the committed files reproduce with Ubuntu 25.10's gcc and glibc
+# 2.42, but not, for example, with a gcc that defines __POPCNT__ by default.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 c4l=$1; compcert=$2
