@@ -95,8 +95,8 @@ theorem circular_pickSplit (active : VSet n) (hint : Nat) (bound : hint < n) :
         intro j _
         simp [VSet.nextElem_none hy j (Nat.zero_le _)]
 
-private def mask (i : Nat) := 1#64 <<< (63-i%64)
-private def setupRegs (s : MachineData) (i : Nat) :=
+def mask (i : Nat) := 1#64 <<< (63-i%64)
+def setupRegs (s : MachineData) (i : Nat) :=
   {s.regs with rax := 1, rcx := .ofBitVec (((BitVec.ofNat 32 i) ^^^ 63#32).setWidth 64), rdx := .ofNat (i/64)}
 
 private theorem setup (s : MachineData) (i : Nat) (fit : i < 2^32)
@@ -123,9 +123,9 @@ private theorem setup (s : MachineData) (i : Nat) (fit : i < 2^32)
         omega
 
 
-private def count6 (r : UInt64) : Nat := r.toNat % 256 &&& 63
+def count6 (r : UInt64) : Nat := r.toNat % 256 &&& 63
 
-private theorem count6_eq (v : BitVec 32) :
+theorem count6_eq (v : BitVec 32) :
     count6 (.ofBitVec ((v ^^^ 63).setWidth 64)) = 63-v.toNat%64 := by
   unfold count6
   rw [show (63 : Nat) = 2^6-1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
@@ -155,7 +155,7 @@ private theorem shifted (s : MachineData) (i : Nat) (fit : i < 2^32)
     all_goals simp (config := {zetaDelta := true}) [mask, ← cnt, hz, ho, a, count6] <;>
       first | (rw [show s.regs.rcx.toNat % 256 &&& 63 = 0 from hz]; rfl) | (rw [show s.regs.rcx.toNat % 256 &&& 63 = 1 from ho]; rfl)
 
-private theorem bit_mask (word : BitVec 64) (i : Nat) :
+theorem bit_mask (word : BitVec 64) (i : Nat) :
     word &&& mask i = 0#64 ↔ word.getMsbD (i%64) = false := by
   have inRange : i%64 < 64 := Nat.mod_lt _ (by decide)
   have small : 63 - i%64 < 64 := by omega
@@ -200,7 +200,7 @@ private theorem pick_bit (s : MachineData) (a : VSet n) (i : Nat) (ib : i < 2^32
     · simp [guard.mpr h]
     · simp [show denseRowWord a.toNat (i/64) &&& mask i ≠ 0#64 by intro z; simp [h] at guard; exact guard z]
 
-private theorem subBorrow (x y : BitVec 32) :
+theorem subBorrow (x y : BitVec 32) :
     ((x-y).unsigned != x.unsigned - y.unsigned) = decide (x.toNat < y.toNat) := by
   by_cases h : x.toNat < y.toNat
   · have ne : (x-y).unsigned ≠ x.unsigned - y.unsigned := by
@@ -465,7 +465,7 @@ theorem linked_outer_pick (s : MachineData) (a : VSet n) (cells hint : Nat) (ptr
     exact ⟨rfl,by rw [br];rfl,bm⟩
 
 
-private theorem dense_msb (a : VSet n) (j v : Nat) (h : v < 64) :
+theorem dense_msb (a : VSet n) (j v : Nat) (h : v < 64) :
     (denseRowWord a.toNat j).getMsbD v = a.mem (64*j+v) := by
   have eq := denseRowWord_mem a (64*j+v)
   simpa only [show (64*j+v)/64 = j by omega,show (64*j+v)%64 = v by omega] using eq
@@ -488,9 +488,9 @@ theorem erase_word (a : VSet n) (i j : Nat) (hit : a.mem i = true) :
   · rw [ite_eq_right same,dense_msb _ _ v vb]
     simp [show i≠64*j+v by omega]
 
-private def wordAddress (base : UInt64) (j : Nat) := (base + UInt64.ofNat (8*j)).toBitVec
+def wordAddress (base : UInt64) (j : Nat) := (base + UInt64.ofNat (8*j)).toBitVec
 
-private theorem apart_words (base : UInt64) (i j : Nat) (ib : i < 2^32) (jb : j < 2^32) (ne : i ≠ j) :
+theorem apart_words (base : UInt64) (i j : Nat) (ib : i < 2^32) (jb : j < 2^32) (ne : i ≠ j) :
     ByteDisjoint (wordAddress base i) 8 (wordAddress base j) 8 := by
   intro u ub v vb eq
   change base.toBitVec + BitVec.ofNat 64 (8*i) + BitVec.ofNat 64 u =
@@ -504,7 +504,7 @@ private theorem apart_words (base : UInt64) (i j : Nat) (ib : i < 2^32) (jb : j 
 
 
 
-private theorem store_unsigned (mem : DataMem) (addr word : BitVec 64) :
+theorem store_unsigned (mem : DataMem) (addr word : BitVec 64) :
     Mem.storeInt mem addr 8 word.toInt = Mem.storeInt mem addr 8 (word.toNat : Int) := by
   have val : word.toInt.take (8*8) = (word.toNat : Int) := by
     change word.toInt % (2^64 : Int) = word.toNat
