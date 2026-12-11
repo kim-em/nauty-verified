@@ -65,7 +65,6 @@ theorem admit_eq {κ : Type} (st : SearchState n κ) :
     unfold pushAuto; split <;> exact ⟨rfl, rfl⟩
   rw [this.1, this.2]
 
-set_option maxHeartbeats 8000000 in
 theorem wp_case1 {f : function} {Q : Post} {le : temp_env} {level : Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hcb : AutomCb xi S.bUA)
     (hfr : f.fn_return = tint)

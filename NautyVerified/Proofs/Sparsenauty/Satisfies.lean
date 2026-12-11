@@ -96,8 +96,6 @@ theorem eval_sOptF {e : env} {le : temp_env} {m : mem} {fld : ident} {ty : Cfron
 
 variable {xi : ExternalCalls}
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000 in
 theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     [P : Generic.Policy (Nauty.Sparse.State n) n (γ := Nauty.Sparse.Graph n)]
     (c0 : Nauty.Sparse.Storage n) (gens : List (Array Nat)) (gl : Arrs) (bg bl bp bo bst bc : block)

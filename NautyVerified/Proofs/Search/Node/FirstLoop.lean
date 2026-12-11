@@ -124,7 +124,6 @@ theorem fChild_eta (L : LCtx n) (tv1 v : Nat) (cl : VSet n) (s : Search n) :
     fChild L tv1 v cl s = ((fChild L tv1 v cl s).1, (fChild L tv1 v cl s).2.1,
       (fChild L tv1 v cl s).2.2) := rfl
 
-set_option maxHeartbeats 8000000 in
 /-- `firstpathnode0`'s child loop runs the first-path sweep. -/
 theorem wp_fpnLoop {k0 : Nat} {G : Colored n k0} {Em : Bool → Nat → Nat → Search n → List Int}
     {f : function} {Q : Post} {e : env} (L : LCtx n) {tv1 : Nat} {R : Exit × Nat × Search n}
@@ -345,7 +344,6 @@ theorem fChildG_eta (L : LCtxG D n) (tv1 v : Nat) (cl : VSet n) (s : SearchState
     fChildG L tv1 v cl s = ((fChildG L tv1 v cl s).1, (fChildG L tv1 v cl s).2.1,
       (fChildG L tv1 v cl s).2.2) := rfl
 
-set_option maxHeartbeats 8000000 in
 /-- `wp_fpnLoop` for `D`, the policy `P` and the laws `Lw`. -/
 theorem wp_fpnLoopG (Lk : PolicyLink O n) {Em : Bool → Nat → Nat → SearchState n (O.Canon n) → List Int}
     {f : function} {Q : Post} {e : env} (L : LCtxG D n) (Lw : NodeLaws Lk L.G) {tv1 : Nat}

@@ -220,7 +220,7 @@ theorem expected_eq {n k : Nat} (G : Colored n k) :
     Statement.expected G = autosWords G ++ outWords G := by
   simp only [Statement.expected, autosWords, outWords, List.append_assoc]
 
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 2000 in
 theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (ins : List Int)
     (hins : Statement.Encodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
     (hkmax : k ≤ Statement.maxN)

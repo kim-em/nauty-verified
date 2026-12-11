@@ -25,7 +25,6 @@ theorem cur_lt {n cur : Nat} {pref suff : List Nat} (h : [:n].toList = pref ++ c
     cur < n :=
   (Sparse.prefix_lt (by simpa [Std.Legacy.Range.toList] using h)).2.1
 
-set_option maxHeartbeats 1600000 in
 theorem sparse_testcanlab_range {n : Nat} (g : Sparse.Graph n) (R : Sparse.Rows n) (lab : Array Nat) :
     -1 ≤ (Sparse.testcanlab g R lab).1 ∧ (Sparse.testcanlab g R lab).1 ≤ 1 ∧
       (Sparse.testcanlab g R lab).2 ≤ n := by

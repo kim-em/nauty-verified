@@ -6,8 +6,7 @@ namespace NautyVerified.Build.RefineAllocation
 
 open Lean CompCert4Lean Backend Common.AST Common.Errors Lib.Maps Foundation.Numbers.Rocq.Coq
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 16000000
+set_option maxRecDepth 20000
 
 prepare_sparse_allocation for refine_sg
 

@@ -7,8 +7,6 @@ namespace NautyVerified.Build.denseLTL
 
 open CompCert4Lean Backend
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 64000000 in
 kernel_rfl tunneled_defs : BranchTunnel.globals denseLTL.program.prog_defs = some tunneled.prog_defs
 
 /-- The production tunneling pass returns the concrete program used by linearization. -/

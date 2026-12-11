@@ -74,25 +74,4 @@ theorem of_rounds (source : RTL.function) (types : RTLtyping.regenv)
       show reservedWellFormed .empty = true from rfl, ht, hx, hl, ed, bind, pure,
       Except.bind, Except.pure, Bool.false_eq_true, ite_false, ite_true, hr]
 
--- Forget the statistics only after proving that allocation returned successfully.
-theorem two_rounds (source : RTL.function) (types : RTLtyping.regenv)
-    (x original spilled : XFunction) (dead reused removed words : Nat)
-    (first last : Coloring) (needed : IndexSet) (target : LTL.function)
-    (ht : RTLtyping.type_function config source = .OK types)
-    (hx : buildXTL config source types = .ok x)
-    (hd : clean x = .ok (original, dead))
-    (hc : color original = .ok first)
-    (hs : neededSpills original first = .ok needed)
-    (hn : needed.isEmpty = false)
-    (ho : needed.toList.any (fun i => i >= original.variables.size) = false)
-    (hi : insertSpills original (setUnion {} needed) 1 = .ok (spilled, reused))
-    (hcolor : color spilled = .ok last)
-    (hempty : neededSpills spilled last = .ok {})
-    (he : emitLTL spilled last = .ok (target, removed, words)) :
-    regalloc config .empty source = .OK target := by
-  have more := retry original original dead 39 0 0 {} needed first rfl hc hs hn ho
-  have lastRound := completeRound original spilled dead 38 1 reused removed words
-    (setUnion {} needed) last target hi hcolor hempty he
-  exact of_rounds _ _ _ _ _ _ _ ht hx hd (more.trans lastRound)
-
 end NautyVerified.Build.AllocationRounds

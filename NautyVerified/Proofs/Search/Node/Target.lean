@@ -50,7 +50,6 @@ abbrev mtcCall (hintE : expr) : statement :=
        (tptr (tfun [tptr tulong, tptr tint, tptr tint, tint, tint, tint, tint, tint, tint] tint)),
      .Evar dense.id.«nauty:m» tint, .Evar dense.id.«nauty:n» tint]
 
-set_option maxHeartbeats 4000000 in
 theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {ctx : Ctx n} {st : Search n} {pre nsp : Bool} {level : Nat}
     (h : SearchAt m S ctx st pre nsp) (hvU : Mem.valid_block m S.bUA)
@@ -256,7 +255,6 @@ open NautyVerified.Proofs.Maketargetcell (mtcOf)
 
 variable {ge : genv} [E : NautyEnv ge] {O : Ops}
 
-set_option maxHeartbeats 4000000 in
 /-- The node's `maketargetcell` call with `D`'s target-cell procedure: the
 target cell, `*tcellsize` and `*tc` receive `mtcOf` of `O.targetcell`'s
 position, and the search state is unchanged. `htc` is what nautil.c's scan

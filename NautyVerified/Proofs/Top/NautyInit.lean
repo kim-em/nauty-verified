@@ -289,7 +289,6 @@ theorem wp_tInitRest {Q : Post} {le : temp_env} {m : mem} {bg bc : block}
   exact hQ m5 (hg4.unch hu5 (by env_ne)) hc5 hu45 (fun z h => hv5 _ (hv4 _ h))
     (fun z o k p h => hp5 _ _ _ _ (hp4 _ _ _ _ h))
 
-set_option maxHeartbeats 1000000 in
 variable {xi : ExternalCalls} in
 /-- `g`, `canong`, `initstatus` and `dispatch.init` (`tInit`) for the dispatch
 `D`: with `init = NULL` the store at `bc` is `D`'s blank store by

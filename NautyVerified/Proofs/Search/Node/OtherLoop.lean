@@ -97,7 +97,6 @@ def OMidG (D : DispatchRep ge O) {K : PolicyLink O n} {G : O.Gr n} (Lw : NodeLaw
     oSweepG G level nc tc tv1 c (cell.nextElem (some tv)) cell st = SW ∧
     ∃ W, Emits t W ∧ W ++ sweepEmG Em G level nc tc tv1 c (cell.nextElem (some tv)) cell st = Total
 
-set_option maxHeartbeats 8000000 in
 /-- The child loop, for the policy `P` with link `K` and laws `Lw`. -/
 theorem wp_otherLoopG (K : PolicyLink O n) {G : O.Gr n} (Lw : NodeLaws K G)
     {Em : Bool → Nat → Nat → SearchState n (O.Canon n) → List Int}

@@ -42,7 +42,7 @@ open NautyVerified.Proofs.Dispatch (Ops DispatchRep)
 
 variable {ge : genv} [E : NautyEnv ge] {O : Ops} (D : DispatchRep ge O)
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 theorem firstterminal_satisfiesG {xi : ExternalCalls} {n : Nat} (S : SLoc) (gl : D.GLoc)
     (cl : D.CLoc) (G : O.Gr n) (st : SearchState n (O.Canon n)) (level : Nat) :
     Satisfies xi ge (.Internal dense.fn.«nauty:firstterminal»)

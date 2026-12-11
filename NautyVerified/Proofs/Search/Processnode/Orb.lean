@@ -42,7 +42,6 @@ theorem orbjoin_facts {o w : Array Nat} (hd : Orbit.Descending o n) (hw : ∀ i 
   rw [← orbjoin_eq] at h2
   exact h2
 
-set_option maxHeartbeats 4000000 in
 theorem wp_orbjoin {f : function} {Q : Post} {le : temp_env} {t : ident} {w : Array Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st nsp)
     (hw : ArrayAt m .Mint32 S.bWP 0 (ints w) n) (hws : ∀ i < n, w[i]! < n)

@@ -99,7 +99,6 @@ def entryTemps (bsg : block) (sofs : ptrofs) (gout : val) (bc : block) (cofs : p
           (PTree.set sparse.id.gout gout (PTree.set id.gin (.Vptr bsg sofs)
             (create_undef_temps F.fn_temps)))))))))))
 
-set_option maxRecDepth 100000 in
 theorem lval_getcanon (b : block) (o : ptrofs) :
     Exec.lvalOfField sge (Tstruct sparse.id.optionstruct noattr) sparse.id.getcanon (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 0)), .Full) := rfl

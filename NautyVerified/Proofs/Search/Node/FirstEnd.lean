@@ -76,7 +76,6 @@ abbrev fpnGrp : statement :=
       (.Sassign (statsF dense.id.«grpsize1» tdouble) (.Etempvar (idOf 718) tdouble)))
     Firstpathnode.grpsize
 
-set_option maxHeartbeats 4000000 in
 theorem wp_fpnGrp {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {ctx : Ctx n} {st : Search n} {pre nsp : Bool} (h : SearchAt m S ctx st pre nsp)
     (hge : PTree.get dense.id.«nauty:stats» e = none) {idx : Nat}
@@ -303,7 +302,6 @@ theorem SearchAt.setAllsame {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n
   obtain ⟨s1, s2, s3, -, s5⟩ := h.inv.scalars
   exact { h.inv with scalars := ⟨s1, s2, s3, hv, s5⟩ }
 
-set_option maxHeartbeats 4000000 in
 /-- `if (domarkers) …; if (userlevelproc != NULL) …; return level - 1;` -/
 theorem wp_fpnRet {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {ctx : Ctx n} {st : Search n} {pre nsp : Bool} (h : SearchAt m S ctx st pre nsp)
@@ -343,7 +341,6 @@ theorem wp_fpnRet {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
   rw [show Lib.Integers.Int.repr (zOfInt 1) = ir 1 from rfl, ir_sub]
   exact hQ
 
-set_option maxHeartbeats 4000000 in
 /-- `if (tcellsize == index && allsamelevel == level + 1) --allsamelevel;`: `afterSweep true`. -/
 theorem wp_fpnAllsame {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {ctx : Ctx n} {st : Search n} {pre nsp : Bool} (h : SearchAt m S ctx st pre nsp)
@@ -428,7 +425,6 @@ theorem wp_fpnAllsame {f : function} {Q : Post} {e : env} {le : temp_env} {m : m
       (by unfold afterSweep; simp [hb]) (by simp)
     simpa only [E0_append] using key
 
-set_option maxHeartbeats 4000000 in
 /-- The rest of the node after `MULTIPLY` is `afterSweep true`, then `return level - 1`. -/
 theorem wp_fpnLast {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {ctx : Ctx n} {st : Search n} {pre nsp : Bool} (h : SearchAt m S ctx st pre nsp)
@@ -495,7 +491,6 @@ theorem SearchAtG.storeLow {m m' : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc} {
       (fun z hz e => h.canon_ne hz (.inr (.inl (by simp))) e) with }
     { h.inv with }
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnGrp` for `D`. -/
 theorem wp_fpnGrpG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)} {pre nsp : Bool}
@@ -597,7 +592,6 @@ theorem SearchAtG.setAllsame {m m' : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc}
   obtain ⟨s1, s2, s3, -, s5⟩ := h.inv.scalars
   exact { h.inv with scalars := ⟨s1, s2, s3, hv2, s5⟩ }
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnRet` for `D`. -/
 theorem wp_fpnRetG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)} {pre nsp : Bool}
@@ -638,7 +632,6 @@ theorem wp_fpnRetG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
   rw [show Lib.Integers.Int.repr (zOfInt 1) = ir 1 from rfl, ir_sub]
   exact hQ
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnAllsame` for `D`: HexGraphIso's `afterSweep true`. -/
 theorem wp_fpnAllsameG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)} {pre nsp : Bool}
@@ -724,7 +717,6 @@ theorem wp_fpnAllsameG {f : function} {Q : Post} {e : env} {le : temp_env} {m : 
       (by unfold afterSweep; simp [hb]) (by simp)
     simpa only [E0_append] using key
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnLast` for `D`. -/
 theorem wp_fpnLastG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
     {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)} {pre nsp : Bool}

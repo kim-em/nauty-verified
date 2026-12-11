@@ -98,7 +98,6 @@ theorem wp_fpnPruneRec {f : function} {Q : Post} {e : env} {le : temp_env} {m : 
       · exact .inr (.inr (.inl hz))) hF₂.2 hW₂ ⟨tw₁, hta₁.unch hF₂.1 hbS', htr₁⟩
       (Alloc.Keep.unch hF₂.1 hbS'))
 
-set_option maxHeartbeats 4000000 in
 /-- `DELELEMENT(fixedpts, tv); if (rtnlevel < level) return rtnlevel;` then the prune and
 `recover`: `tailRes`. -/
 theorem wp_fpnTail {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
@@ -266,7 +265,6 @@ theorem wp_fpnPruneRecG (Lk : PolicyLink O n) {f : function} {Q : Post} {e : env
       · exact .inr (.inr (.inl hz))) hF₂.2 hW₂ ⟨tw₁, hta₁.unch hF₂.1 hbS', htr₁⟩
       (Alloc.Keep.unch hF₂.1 hbS'))
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnTail` for `D` and `P`: `tailResG`. -/
 theorem wp_fpnTailG (Lk : PolicyLink O n) {f : function} {Q : Post} {e : env} {le : temp_env}
     {m : mem} (L : LCtxG D n) {s : SearchState n (O.Canon n)} {cell : VSet n}

@@ -90,7 +90,7 @@ abbrev recordC (rest : statement) : statement :=
           (sk (.Sassign (.Evar dense.id.«nauty:samerows» tint) (.Evar dense.id.«sr» tint)))
           rest)))
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 400000 in
 theorem wp_record {f : function} {Q : Post} {le : temp_env} {level s : Nat} {rest : statement}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st nsp) (hsr : SrAt m bsr s)
     (hss : s ≤ st.samerows) (hlev : PTree.get dense.id.level le = some (.Vint (ir level)))
@@ -212,7 +212,7 @@ theorem wp_record {f : function} {Q : Post} {le : temp_env} {level s : Nat} {res
       | exact Keep.unch hU8 (by sep_notin hd)
   · intro x h1 h2; rw [temps_gso _ _ h2, temps_gso _ _ h1]
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 400000 in
 theorem wp_case3 {f : function} {Q : Post} {le : temp_env} {level s : Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hsr : SrAt m bsr s)
     (hss : s ≤ st.samerows) (hlev : PTree.get dense.id.level le = some (.Vint (ir level)))

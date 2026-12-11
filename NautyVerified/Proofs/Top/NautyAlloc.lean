@@ -93,7 +93,6 @@ def allocDsG (M n : Nat) : List DynD :=
    ⟨dense.id.«nauty:firsttc_sz», dense.id.«nauty:firsttc», E.nautyFirsttcSz,
      E.nautyFirsttc, tint, 4, .Ebinop .Oadd gN (ci 2 tint) tint, n + 2, idOf 725, idOf 726⟩]
 
-set_option maxRecDepth 100000 in
 variable {xi : ExternalCalls} in
 /-- `nauty()`'s nine allocations from capacity 0, in any program. -/
 theorem wp_tAllocG {Q : Post} {le : temp_env} {m : mem} {M n : Nat}

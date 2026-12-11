@@ -116,7 +116,7 @@ theorem ofs_slot {j : Nat} (hj : j < 10) :
   simp only [fofs] at this
   rw [this, intOfZ_zOfInt, show intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 from rfl, Int.zero_add]
 
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_wlen (b : block) (o : ptrofs) :
     Exec.lvalOfField sparseGe sgTy sparse.id.wlen (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 72)), .Full) := rfl

@@ -56,7 +56,6 @@ section Generic
 
 variable {ge : genv} [E : NautyEnv ge] [T : TopEnv ge] {O : Ops}
 
-set_option maxRecDepth 20000 in
 variable {xi : ExternalCalls} in
 /-- `m = m_arg; n = n_arg; nautil_check(…); (*dispatch.check)(…)` for the
 dispatch procedures `D`, `D.check` meeting `checkSpec` (`D.check_fn`). -/

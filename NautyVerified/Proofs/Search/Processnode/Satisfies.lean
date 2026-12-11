@@ -58,7 +58,6 @@ variable {ge : genv} [E : NautyEnv ge] {O : Ops}
 variable {n : Nat} {D : DispatchC ge O} {m₀ m₁ m : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc}
   {G : O.Gr n} {e : env} {bsr : block} {st : SearchState n (O.Canon n)} {nsp : Bool}
 
-set_option maxHeartbeats 8000000 in
 theorem wp_maxC {f : function} {Q : Post} {le : temp_env} {level : Nat} {leaf : Leaf}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false)
     (hcode : PTree.get dense.id.code le = some (.Vint (ir (leafCode leaf))))
@@ -129,7 +128,6 @@ theorem va_of_perm {m : mem} {b : block} (h : Mem.perm m b (zOfInt 0) .Cur .None
   have : o = zOfInt 0 := by apply intOfZ_injective; simp only [intOfZ_zOfInt]; omega
   rw [this]; exact h
 
-set_option maxHeartbeats 16000000 in
 theorem processnode_satisfiesG (D : DispatchC ge O) (C : Classifier O) (S : SLoc) (gl : D.GLoc)
     (cl : D.CLoc) (G : O.Gr n) (st : SearchState n (O.Canon n)) (level numcells : Nat) :
     Satisfies xi ge (.Internal dense.fn.«nauty:processnode»)

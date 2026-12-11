@@ -44,7 +44,7 @@ abbrev fmpermCall : statement :=
 kernel_rfl type_fmpermG : type_of_fundef (.Internal dense.fn.«fmperm») =
   tfun [tptr tint, tptr tulong, tptr tulong, tint, tint] .Tvoid
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 400000 in
 theorem wp_pushPerm {f : function} {Q : Post} {le : temp_env} {w : Array Nat} {rest : statement}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st nsp)
     (hw : ArrayAt m .Mint32 S.bWP 0 (ints w) n) (hwsz : w.size = n) (hws : ∀ i < n, w[i]! < n)

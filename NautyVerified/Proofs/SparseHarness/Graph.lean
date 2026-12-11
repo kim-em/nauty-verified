@@ -128,8 +128,6 @@ abbrev GraphOut {n k : Nat} (G : Sparse.Colored n k) (m m' : mem) (bsg bc bv bd 
     (∀ z ∈ [bv, bd, be], ¬ Mem.valid_block m z ∧ Mem.valid_block m' z) ∧
     [bv, bd, be].Pairwise (· ≠ ·)
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 2000000 in
 theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f : function}
     {s : statement} {Q : Post} {e : env} {le : temp_env} {m : mem} {bsg bc : block}
     (hn0 : 0 < n) (hN : n < 2147483648) (hE : 4 * G.graph.neighbors.size < 2 ^ 62)

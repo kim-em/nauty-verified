@@ -44,11 +44,9 @@ def sTemps (C : Ctx) (start len : Nat) : temp_env :=
     (PTree.set id.«x» (.Vptr C.bx (pt C.base start))
       (create_undef_temps sparse.fn.«nausparse:sortindirect».fn_temps)))
 
-set_option maxRecDepth 100000 in
 theorem sortindirect_vars :
     sparse.fn.«nausparse:sortindirect».fn_vars = [(id.«stack», tarray entry 40)] := rfl
 
-set_option maxRecDepth 100000 in
 theorem sizeof_stack : sizeof sge.genv_cenv (tarray entry 40) = zOfInt 640 := rfl
 
 omit binary64_certificate binary32_certificate in

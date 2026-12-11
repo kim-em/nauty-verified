@@ -43,7 +43,6 @@ theorem TopCtx.blocks {I : TopIn ge O n} {m₀ mE m1 : mem} {bI : block} {cb : N
     TopBlocks I m₀ m1 bI cb := ⟨pw, fresh, cbFresh, caps⟩
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
 theorem segA (I : TopIn ge O n) : SegA xi I := by
   rcases I with ⟨D, ⟨G, gl, lab0, ends, c0, gens, M, bopt, bout, bua, bdg, bg, bl, bp, bo, bst, bc,
     capD, bD⟩, C, L, Lw, Em⟩

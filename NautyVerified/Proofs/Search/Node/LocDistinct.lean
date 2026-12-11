@@ -21,7 +21,7 @@ empty array, or a block in use, apart from `S` and the node's locals. -/
 def WorkBlk (S : SLoc) (c bnc bq bk : block) (w : block) : Prop :=
   w = c ∨ (w ∉ S.blocks ∧ w ≠ bnc ∧ w ≠ bq ∧ w ≠ bk)
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- The blocks of refine's `Loc` for a node are distinct. -/
 theorem loc_distinct {S : SLoc} {bnc bq bk bW bS bB : block} (hd : S.blocks.Pairwise (· ≠ ·))
     (hloc : [bnc, bq, bk].Pairwise (· ≠ ·)) (hlocS : ∀ z ∈ [bnc, bq, bk], z ∉ S.blocks)
@@ -61,7 +61,7 @@ theorem loc_distinct {S : SLoc} {bnc bq bk bW bS bB : block} (hd : S.blocks.Pair
       | exact hWB hWn hBn
       | exact hSB hSn hBn
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- The blocks of `refine`'s `Loc` for a node are apart from `qinvar` and nautil.c's
 `workperm`. -/
 theorem loc_sep {S : SLoc} {bnc bq bk bW bS bB bN : block} {cN : Nat}

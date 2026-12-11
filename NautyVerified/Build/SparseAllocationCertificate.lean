@@ -159,9 +159,10 @@ elab "certify_sparse_allocation " output:ident " for " fn:ident mode:(" staged")
 /-- Certify a sparse RTL global with the staged checker. Use `as` to choose a
 shorter namespace for a translation-unit-qualified C name. -/
 macro "certify_sparse_allocation " fn:ident " as " output:ident : command =>
+  -- Measured over every call site: the default heartbeat budget suffices, and
+  -- the deepest (sparse `nauty` and the sorting templates, dense `refine`) need more than 10000.
   `(set_option Elab.async false in
-    set_option maxRecDepth 100000 in
-    set_option maxHeartbeats 32000000 in
+    set_option maxRecDepth 20000 in
     certify_sparse_allocation $output for $fn staged)
 
 /-- Certify the global and use its own name for the generated declarations. -/

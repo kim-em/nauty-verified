@@ -109,7 +109,6 @@ theorem wp_canonBranch {f : function} {Q : Post} {le : temp_env} {level : Nat} (
       (by rcases hx with rfl | rfl | rfl | rfl <;> decide),
       ho3 x (by rcases hx with rfl | rfl | rfl | rfl <;> decide)]
 
-set_option maxHeartbeats 4000000 in
 theorem wp_classifyC {f : function} {Q : Post} {le : temp_env} {level numcells : Nat}
     (C : Classifier O)
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false)

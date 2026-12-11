@@ -95,22 +95,20 @@ theorem OptionsInitG.toAtG {m₀ m m₁ m₂ m₃ m₄ : mem} {S : block → Pro
     schreier := ⟨by rw [load_store_far h4 (.inr (by simp only [csize_Mint64]; omega)), load_store_far h3 (.inr (by simp only [csize_Mint64]; omega)), load_store_far h2 (.inr (by simp only [csize_Mint32]; omega)), load_store_far h1 (.inr (by simp only [csize_Mint32]; omega)), hu.load _ _ _ hS]; exact h.schreier, acc4 (h.access .Mint32 112 (by decide) (by simp only [csize_Mint32]; omega) ⟨zOfInt 28, rfl⟩)⟩
     extraOptions := ⟨by rw [load_store_far h4 (.inr (by simp only [csize_Mint64]; omega)), load_store_far h3 (.inr (by simp only [csize_Mint64]; omega)), load_store_far h2 (.inr (by simp only [csize_Mint32]; omega)), load_store_far h1 (.inr (by simp only [csize_Mint32]; omega)), hu.load _ _ _ hS]; exact h.extraOptions, acc4 (h.access .Mint64 120 (by decide) (by simp only [csize_Mint64]; omega) ⟨zOfInt 15, rfl⟩)⟩ }
 
-set_option maxRecDepth 100000 in
 theorem lval_getcanonS :
     Exec.lvalOfField sparseGe (Tstruct sparse.id.optionstruct noattr) sparse.id.getcanon
       (.Vptr SB.options Ptrofs.zero) =
     some (SB.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 0)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_defaultptnS :
     Exec.lvalOfField sparseGe (Tstruct sparse.id.optionstruct noattr) sparse.id.defaultptn
       (.Vptr SB.options Ptrofs.zero) =
     some (SB.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 16)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_userautomprocS :
     Exec.lvalOfField sparseGe (Tstruct sparse.id.optionstruct noattr) sparse.id.userautomproc
       (.Vptr SB.options Ptrofs.zero) =
     some (SB.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_outfileS :
     Exec.lvalOfField sparseGe (Tstruct sparse.id.optionstruct noattr) sparse.id.outfile
       (.Vptr SB.options Ptrofs.zero) =
@@ -140,7 +138,6 @@ abbrev optsS (s : statement) : statement :=
               (tptr (Tstruct sparse.id.«_IO_FILE» noattr)))))
           s))))
 
-set_option maxRecDepth 100000 in
 theorem wp_optsS {f : function} {s : statement} {Q : Post} {e : env} {le : temp_env} {m₀ m : mem}
     (hEo : PTree.get sparse.id.«sparse_main:options» e = none)
     (hEg : PTree.get sparse.id.«sparse_main:emit_generator» e = none)

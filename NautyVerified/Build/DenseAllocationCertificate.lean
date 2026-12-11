@@ -15,9 +15,10 @@ elab "certify_dense_allocation " output:ident " for " fn:ident : command => do
   verifyStaged ⟨output.getId, ← getCurrNamespace⟩ fn inputSource
 
 macro "certify_dense_allocation " fn:ident " as " output:ident : command =>
+  -- Measured over every call site: the default heartbeat budget suffices, and
+  -- the deepest (sparse `nauty` and the sorting templates, dense `refine`) need more than 10000.
   `(set_option Elab.async false in
-    set_option maxRecDepth 100000 in
-    set_option maxHeartbeats 32000000 in
+    set_option maxRecDepth 20000 in
     certify_dense_allocation $output for $fn)
 
 macro "certify_dense_allocation " fn:ident : command =>

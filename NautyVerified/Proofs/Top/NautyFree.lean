@@ -377,7 +377,7 @@ end Release
 
 variable {xi : ExternalCalls}
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 400000 in
 /-- `n >= 320`'s release, for any dispatch procedures. -/
 theorem wp_freeBodyG [T : TopEnv ge] (D : DispatchC ge O) {Q : Post} {le : temp_env} {m : mem}
     {S : SLoc} {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)}

@@ -70,8 +70,7 @@ variable [T : TopEnv ge]
 variable [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
 variable {xi : ExternalCalls}
 
-set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
+set_option maxHeartbeats 1000000 in
 theorem segE (I : TopIn ge O n) : SegE xi I := by
   intro hH m₀ mE m1 bI cb le7 m7 cl leR mR t leP mP le m he
   have hd := he.prev

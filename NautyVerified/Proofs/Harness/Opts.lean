@@ -40,22 +40,20 @@ theorem wp_storeOpt {ge : genv} {f : function} {bo : block} {Q : Post} {e : env}
   simp only [Exec.assignLoc, hmode, Mem.storev, ho, hm']
   exact hQ m' hm'
 
-set_option maxRecDepth 100000 in
 theorem lval_getcanon :
     Exec.lvalOfField ge (Tstruct dense.id.optionstruct noattr) dense.id.getcanon
       (.Vptr Block.options Ptrofs.zero) =
     some (Block.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 0)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_defaultptn :
     Exec.lvalOfField ge (Tstruct dense.id.optionstruct noattr) dense.id.defaultptn
       (.Vptr Block.options Ptrofs.zero) =
     some (Block.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 16)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_userautomproc :
     Exec.lvalOfField ge (Tstruct dense.id.optionstruct noattr) dense.id.userautomproc
       (.Vptr Block.options Ptrofs.zero) =
     some (Block.options, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_outfile :
     Exec.lvalOfField ge (Tstruct dense.id.optionstruct noattr) dense.id.outfile
       (.Vptr Block.options Ptrofs.zero) =
@@ -65,7 +63,6 @@ kernel_rfl ofs_16 : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt
 kernel_rfl ofs_32 : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 32))) = zOfInt 32
 kernel_rfl ofs_48 : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48))) = zOfInt 48
 
-set_option maxRecDepth 100000 in
 theorem wp_tOpts {Q : Post} {le : temp_env} {m₀ m : mem} {bst : block}
     (hinit : OptionsInit m₀) (hu : Unch m₀ m (fun z => ¬ Mem.valid_block m₀ z))
     (hvo : Mem.valid_block m₀ Block.options)

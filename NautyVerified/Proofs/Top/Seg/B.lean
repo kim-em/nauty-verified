@@ -48,8 +48,7 @@ theorem ReadOnlyG.notA {I : TopIn ge O n} {m₀ m1 : mem} {bI : block} {cb : Nat
   repeat' apply And.intro
   all_goals first | exact hbp | (refine hE _ ?_; top_mem)
 
-set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
+set_option maxHeartbeats 2000000 in
 theorem segB (I : TopIn ge O n) : SegB xi I := by
   rcases I with ⟨D, ⟨G, gl, lab0, ends, c0, gens, M, bopt, bout, bua, bdg, bg, bl, bp, bo, bst, bc,
     capD, bD⟩, C, L, Lw, Em⟩

@@ -37,8 +37,7 @@ variable {ge : genv} [E : NautyEnv ge] [T : TopEnv ge] {O : Ops} {n : Nat}
 variable [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
 variable {xi : ExternalCalls}
 
-set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
+set_option maxHeartbeats 400000 in
 theorem segD (I : TopIn ge O n) : SegD xi I := by
   intro hH Q m₀ mE m1 bI cb le7 m7 cl leR mR t leP mP hd hk
   have hc := hd.prev

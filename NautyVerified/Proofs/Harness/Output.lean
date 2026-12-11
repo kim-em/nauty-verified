@@ -137,42 +137,38 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Sourc
 open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.Common.AST
 open NautyVerified.Proofs.Set (sk longs)
 
-set_option maxRecDepth 100000 in
 theorem lval_numorbits (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numorbits (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 12)), .Full) := rfl
 kernel_rfl ofs_numorbits : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 12))) = zOfInt 12
-set_option maxRecDepth 100000 in
 theorem lval_numgenerators (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numgenerators (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 16)), .Full) := rfl
 kernel_rfl ofs_numgenerators : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 16))) = zOfInt 16
-set_option maxRecDepth 100000 in
 theorem lval_errstatus (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.errstatus (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 20)), .Full) := rfl
 kernel_rfl ofs_errstatus : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 20))) = zOfInt 20
-set_option maxRecDepth 100000 in
 theorem lval_numnodes (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numnodes (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 24)), .Full) := rfl
 kernel_rfl ofs_numnodes : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 24))) = zOfInt 24
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_numbadleaves (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.numbadleaves (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 32)), .Full) := rfl
 kernel_rfl ofs_numbadleaves : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 32))) = zOfInt 32
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_maxlevel (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.maxlevel (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 40)), .Full) := rfl
 kernel_rfl ofs_maxlevel : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 40))) = zOfInt 40
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_tctotal (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.tctotal (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48)), .Full) := rfl
 kernel_rfl ofs_tctotal : Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 48))) = zOfInt 48
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_canupdates (b : block) :
   Exec.lvalOfField ge (Tstruct dense.id.«_1024» noattr) dense.id.canupdates (.Vptr b Ptrofs.zero) =
     some (b, Ptrofs.add Ptrofs.zero (Ptrofs.repr (zOfInt 56)), .Full) := rfl
@@ -260,7 +256,6 @@ theorem statsLay_dense : StatsLay ge :=
   ⟨lval_numorbits, lval_numgenerators, lval_errstatus, lval_numnodes, lval_numbadleaves,
     lval_maxlevel, lval_tctotal, lval_canupdates⟩
 
-set_option maxRecDepth 100000 in
 open NautyVerified.Proofs.Search (FieldAt Writes) in
 /-- The statistics block and `return 0`, in any program and local environment holding `stats`. -/
 theorem wp_statsG {ge : genv} (io : IOEnv ge) (L : StatsLay ge) {f : function}
@@ -330,7 +325,7 @@ theorem wp_statsG {ge : genv} (io : IOEnv ge) (L : StatsLay ge) {f : function}
   simp only [write_ir, write_lr, List.cons_append, List.nil_append] at h
   exact h
 
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 2000 in
 open NautyVerified.Proofs.Search (FieldAt Writes) in
 /-- The statistics block and `return 0`. -/
 theorem wp_stats {Q : Post} {le : temp_env} {m : mem} {bst : block}

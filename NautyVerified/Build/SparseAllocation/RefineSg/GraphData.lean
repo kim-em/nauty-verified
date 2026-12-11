@@ -5,8 +5,7 @@ namespace NautyVerified.Build.RefineAllocation
 
 open Lean CompCert4Lean Allocator
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
+set_option maxRecDepth 50000
 
 run_cmd
   let ns ← getCurrNamespace

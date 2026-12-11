@@ -74,7 +74,6 @@ theorem Dyns.keepW {n : Nat} {m m' : mem} {S : SLoc} {W : block → Prop} (h : D
     canoncode := h.canoncode.keep hu g13 g14 fun _ => k7
     firsttc := h.firsttc.keep hu g15 g16 fun _ => k8 }
 
-set_option maxHeartbeats 2000000 in
 /-- `SearchAt` after a callee writes blocks of `S.wr` and reallocates work arrays. -/
 theorem SearchAt.reallocW {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st st' : Search n}
     {pre nsp pre' nsp' : Bool} (h : SearchAt m S ctx st pre nsp)
@@ -202,7 +201,6 @@ theorem SearchAtG.not_chgD {n : Nat} {m : mem} {S : SLoc} {gl : D.GLoc} {cl : D.
   · exact e (h.valid_all hvU hvT z hz)
   · exact hX z hz e
 
-set_option maxHeartbeats 4000000 in
 theorem SearchAtG.rebuildD {n : Nat} {m m' : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc}
     {G : O.Gr n} {st st' : SearchState n (O.Canon n)} {pre nsp pre' nsp' : Bool}
     (h : SearchAtG D m S gl cl G st pre nsp) (hvU : Mem.valid_block m S.bUA)

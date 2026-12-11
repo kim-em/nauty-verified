@@ -19,7 +19,6 @@ open Std.Do
 open Hex.GraphIso.Nauty.Sparse
 set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
-set_option maxHeartbeats 1600000
 
 /-- Where row `s + k` starts. -/
 def start {n : Nat} (g : Graph n) (lab : Array Nat) (s b0 : Nat) : Nat → Nat

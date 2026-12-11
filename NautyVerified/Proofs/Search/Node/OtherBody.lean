@@ -175,7 +175,6 @@ theorem oPostG {D : DispatchRep ge O} {K : PolicyLink O n} {G : O.Gr n} (Lw : No
     ⟨chain', hTc', hTo', by omega, c.take, c.old⟩, hF', hW', ?_⟩
   exact fun tg sh h => Lw.unwind_lt hok _ tg sh h
 
-set_option maxHeartbeats 16000000 in
 /-- `othernode0` meets the generic off-path node specification at `level`, for
 the dispatch `D`, the classifier `C` and the policy `P` with link `L` and laws
 `Lw`, given its specification at `level + 1` and the emission law. -/

@@ -60,7 +60,6 @@ theorem sum_take_le (ds : List Nat) (k : Nat) : (ds.take k).sum ≤ ds.sum := by
     | zero => simp
     | succ k => simp only [List.take_succ_cons, List.sum_cons]; have := ih k; omega
 
-set_option maxRecDepth 100000 in
 theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (io : IOEnv sparseGe) {bsg bv bd : block} {vals : Nat → Option val} {N : Nat}
     (ds : List Nat) (hlen : ds.length = N) (hN : N < 2147483648)

@@ -71,7 +71,6 @@ theorem wp_retLevelG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
 
 variable [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
 
-set_option maxHeartbeats 8000000 in
 /-- `othernode0` after `processnode`, for the policy `P` with link `K` and laws `Lw`. -/
 theorem wp_otherTailG (D : DispatchC ge O) (K : PolicyLink O n) {G : O.Gr n} (Lw : NodeLaws K G)
     {Em : Bool → Nat → Nat → SearchState n (O.Canon n) → List Int}

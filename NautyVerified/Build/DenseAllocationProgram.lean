@@ -6,8 +6,6 @@ namespace NautyVerified.Build.denseLTL
 
 open Lean Elab Command CompCert4Lean Backend Common.AST
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 16000000 in
 run_cmd
   AllocationProgram.certifyDefs denseRTL.live (Source.nameLookup Source.dense.names)
     `NautyVerified.Build.denseRTL.live (← getCurrNamespace) (pure ∘ DenseAllocations.certificateName)

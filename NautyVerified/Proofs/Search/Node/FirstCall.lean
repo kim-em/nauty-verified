@@ -235,7 +235,6 @@ abbrev childAfter {n : Nat} (ctx : Ctx n) (level nc tc tv tv1 : Nat) (st : Searc
   if tv == tv1 then afterChildFirst level tv1 (childRes ctx level nc tc tv tv1 st).2
   else (childRes ctx level nc tc tv tv1 st).2
 
-set_option maxHeartbeats 4000000 in
 /-- `if (tv == tv1) { rtnlevel = firstpathnode0(…); childcount = 1; gca_first = level;
 stabvertex = tv1; } else { rtnlevel = othernode0(…); ++childcount; }` -/
 theorem wp_fpnCallIf {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
@@ -575,7 +574,6 @@ abbrev childAfterG {n : Nat} [P : Generic.Policy (SearchState n (O.Canon n)) n (
   if tv == tv1 then P.afterChildFirst level tv1 (childResG G level nc tc tv tv1 st).2
   else (childResG G level nc tc tv tv1 st).2
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnCallIf` for `D` and the policy `P`, linked to `O` by `Lk`. -/
 theorem wp_fpnCallIfG {n : Nat} [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
     (Lk : PolicyLink O n) {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}

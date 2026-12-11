@@ -54,8 +54,6 @@ theorem sparseGraphRep_unch {n : Nat} {m m' : mem} {S : block → Prop} {gl : Ar
   simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hb
   exact ⟨G, hG, hat.unch hu hb.1 hb.2.1 hb.2.2.1 hb.2.2.2, hu.access _ _ _ _ hb.2.2.2 hrd, hf.unch hu hb.1⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 2000000 in
 theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) (io : IOEnv sparseGe)
     (hn0 : 0 < n) (hmax : n ≤ 65536) (hk : k < 2147483648)
     (hE : 4 * G.graph.neighbors.size < 2 ^ 62)

@@ -106,7 +106,6 @@ theorem topS_sb (I : TopIn ge O n) (cb : Nat → Nat × block) (k : Int) : (topS
   rw [topS_sb0, Int.zero_add]
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
 /-- The root search state, from `BndC`. -/
 theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {bI : block}
     {cb : Nat → Nat × block} {le7 : temp_env} {m7 : mem} {cl : I.D.CLoc} {leR : temp_env}
@@ -398,7 +397,6 @@ theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {b
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hb
       rcases hb with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> rw [h] <;> tgn
 
-set_option maxHeartbeats 1000000 in
 theorem segC (I : TopIn ge O n) : SegC xi I := by
   intro hH Q m₀ mE m1 bI cb le7 m7 cl leR mR hc hk
   have hS := BndC.rootAt I hH hc

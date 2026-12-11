@@ -85,8 +85,9 @@ def verify (o : Output) (f : XFunction) (g : Interference) (fn graph : Term) :
 elab "certify_coloring_start " name:ident " for " fn:ident ", " graph:ident : command => do
   let f ← resolveGlobalConstNoOverload fn
   let g ← resolveGlobalConstNoOverload graph
-  elabCommand (← `(set_option maxRecDepth 100000 in
-    set_option maxHeartbeats 32000000 in
+  -- Measured: the default heartbeat budget suffices; recursion depth needs
+  -- more than 10000 for both `refine_sg` rounds.
+  elabCommand (← `(set_option maxRecDepth 20000 in
     run_cmd
       discard <| verify ⟨$(quote name.getId), ← getCurrNamespace⟩ $fn $graph
         (Source.rootIdent $(quote f)) (Source.rootIdent $(quote g))))

@@ -143,7 +143,6 @@ theorem chooseTarget_false_eq {n : Nat} (ctx : Ctx n) (tl level nc : Nat) (st : 
       else ((-1 : Int), VSet.empty, 0, st) :=
   chooseTargetG_false_eq NautyVerified.Proofs.Dispatch.denseOps ctx tl level nc st
 
-set_option maxHeartbeats 2000000 in
 theorem wp_chooseOff {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {ctx : Ctx n} {st : Search n} {pre nsp : Bool} {level nc : Nat}
     (h : SearchAt m S ctx st pre nsp) (hvU : Mem.valid_block m S.bUA)
@@ -352,7 +351,6 @@ theorem mtcOf_size {n : Nat} {lab ptn : Array Nat} {level tc : Nat} (hs : ptn.si
   simp only [mtcOf]
   omega
 
-set_option maxHeartbeats 4000000 in
 /-- `chooseOff` with `D`'s target-cell procedure: `chooseTargetG O false`'s state.
 `htc` is what nautil.c's scan needs of `O.targetcell`'s position when a cell is
 chosen. The calls may change `D`'s written globals, its scratch blocks in use

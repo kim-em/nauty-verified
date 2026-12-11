@@ -114,7 +114,6 @@ theorem wp_fpnFirst {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
     simp only [E0_append]
     exact hQ r (Refine.next_eq hrep hspec)
 
-set_option maxHeartbeats 4000000 in
 /-- `if (numcells == n) { firstterminal(lab, level); …; return level - 1; }`. -/
 theorem wp_fpnLeaf {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {ctx : Ctx n} {st : Search n} {level nc : Nat} {bnc : block}
@@ -311,7 +310,6 @@ theorem wp_fpnFirstG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     simp only [E0_append]
     exact hQ r (Refine.next_eq hrep hspec)
 
-set_option maxHeartbeats 4000000 in
 /-- `wp_fpnLeaf` for `D`, through `firstterminal_satisfiesG`. -/
 theorem wp_fpnLeafG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)}

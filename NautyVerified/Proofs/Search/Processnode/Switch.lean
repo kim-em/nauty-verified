@@ -48,7 +48,6 @@ theorem pruneReturn_numgen {κ : Type} (level : Nat) (st : SearchState n κ) :
   · exact pushAuto_numgen _ _
   · rfl
 
-set_option maxHeartbeats 16000000 in
 theorem wp_switchTail {f : function} {Q : Post} {le : temp_env} {level : Nat} {leaf : Leaf}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hcb : AutomCb xi S.bUA)
     (hfr : f.fn_return = tint)

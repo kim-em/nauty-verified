@@ -218,7 +218,6 @@ theorem eval_dispNull {le : temp_env} {m : mem} {fld : ident} {t : Cfrontend.Cty
   rw [Search.cmp_null_ptr hp]
   rfl
 
-set_option maxRecDepth 20000 in
 variable {xi : ExternalCalls} in
 /-- `if (m == 1 && dispatch.refine1) dispatch.refine = dispatch.refine1;` -/
 theorem wp_substG (R : DispatchRep ge O) {f : function} {Q : Post} {le : temp_env} {m1 : mem} {M : Nat}
@@ -273,7 +272,6 @@ theorem wp_substG (R : DispatchRep ge O) {f : function} {Q : Post} {le : temp_en
     rw [hld1 i hi]
     simp [dispatchOfG_ne R hM1]
 
-set_option maxRecDepth 20000 in
 variable {xi : ExternalCalls} in
 /-- The head of `nauty()` for the dispatch representation `R`, the options at
 `bo` and the program's dispatch vector at `bdg`. -/
@@ -476,7 +474,6 @@ theorem DispatchAt.toG {m : mem} {M : Nat} (h : DispatchAt m M) : DispatchAtG de
 theorem dispatchOf_ne {M : Nat} (h : M ≠ 1) : dispatchOf M = dispatchVals := by
   simp [dispatchOf, dispatchVals, h]
 
-set_option maxRecDepth 20000 in
 variable {xi : ExternalCalls} in
 theorem wp_head {Q : Post} {le : temp_env} {m : mem} {M : Nat}
     (hopt : PTree.get dense.id.options le = some (.Vptr Harness.Block.options Ptrofs.zero))

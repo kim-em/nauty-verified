@@ -6,8 +6,7 @@ namespace NautyVerified.Build.RefineAllocation
 open CompCert4Lean Allocator AllocationRanges
 
 set_option Elab.async false
-set_option maxRecDepth 50000
-set_option maxHeartbeats 32000000
+set_option maxRecDepth 10000
 
 run_cmd
   SparseRangeCertificate.verifyWorklist `worklist_eq initial (← `(initial)) (← `(worklistResult))

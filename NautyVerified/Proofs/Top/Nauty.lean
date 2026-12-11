@@ -297,7 +297,6 @@ macro "nG " hm:term : tactic =>
     all_goals first | exact absurd h (by decide) | exact h (valid_init $hm (by decide)))
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
 theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩)

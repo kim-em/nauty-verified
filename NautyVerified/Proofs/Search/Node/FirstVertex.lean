@@ -97,7 +97,6 @@ abbrev vertexEm {k : Nat} (Em : Bool → Nat → Nat → Search n → List Int) 
 abbrev fChild (L : LCtx n) (tv1 tv : Nat) (cell : VSet n) (st : Search n) : Exit × VSet n × Search n :=
   firstChild L.ctx nautyInf 100 (nodeFuel n (L.level + 1)) L.level L.nc L.tc tv1 tv cell st
 
-set_option maxHeartbeats 8000000 in
 theorem wp_fpnChild {k : Nat} {G : Colored n k} {Em : Bool → Nat → Nat → Search n → List Int}
     {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (L : LCtx n) {st : Search n} {pre : Bool} {cell : VSet n} {ch : List (block × block)}
@@ -342,7 +341,6 @@ abbrev fChildG (L : LCtxG D n) (tv1 tv : Nat) (cell : VSet n) (st : SearchState 
     Exit × VSet n × SearchState n (O.Canon n) :=
   firstChildG L.G nautyInf 100 (nodeFuel n (L.level + 1)) L.level L.nc L.tc tv1 tv cell st
 
-set_option maxHeartbeats 8000000 in
 /-- `wp_fpnChild` for `D` and the policy `P` with the laws `Lw`. -/
 theorem wp_fpnChildG (Lk : PolicyLink O n) {Em : Bool → Nat → Nat → SearchState n (O.Canon n) → List Int}
     {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}

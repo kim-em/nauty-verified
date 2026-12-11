@@ -545,7 +545,6 @@ abbrev oChildG (G : O.Gr n) (level nc tc tv1 tv : Nat) (cell : VSet n)
     (st : SearchState n (O.Canon n)) : Exit × VSet n × SearchState n (O.Canon n) :=
   otherChildG G nautyInf 100 (nodeFuel n (level + 1)) level nc tc tv1 tv cell st
 
-set_option maxHeartbeats 8000000 in
 /-- The loop body after its test, for the policy `P` with link `K` and laws `Lw`. -/
 theorem wp_otherIterG (K : PolicyLink O n) {G : O.Gr n} (Lw : NodeLaws K G)
     {Em : Bool → Nat → Nat → SearchState n (O.Canon n) → List Int}

@@ -11,8 +11,6 @@ import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo13
 namespace NautyVerified.Build.RefineAllocation
 
 set_option Elab.async false
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
 
 run_cmd
   lastShards.finish `last_worklists_eq (colorFuel finalXTL (cwLastStart.toState cwLastLayout))

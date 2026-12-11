@@ -54,7 +54,6 @@ theorem wordsOf_mul {n : Nat} (h : n ≤ 65536) : wordsOf n * n < 2147483648 := 
 /-- The blocks `main` allocates: fresh since `m₀`, valid in `m`. -/
 abbrev NewIn (m₀ m : mem) (b : block) : Prop := ¬ Mem.valid_block m₀ b ∧ Mem.valid_block m b
 
-set_option maxRecDepth 100000 in
 theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (es : List (Fin n × Fin n)) (hne : es.length < 2147483648)
     (hadj : ∀ u v : Fin n, G.graph.adj u v = true ↔ ((u, v) ∈ es ∨ (v, u) ∈ es))

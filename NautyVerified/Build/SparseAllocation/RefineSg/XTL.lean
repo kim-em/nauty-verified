@@ -5,8 +5,7 @@ namespace NautyVerified.Build.RefineAllocation
 
 open CompCert4Lean Allocator AllocationXTL
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
+set_option maxRecDepth 20000
 
 run_cmd
   SparseXTLCertificate.verify ⟨`emission, ← Lean.getCurrNamespace⟩ rtl types splitRanges splitInstructions

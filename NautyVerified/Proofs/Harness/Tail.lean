@@ -59,7 +59,6 @@ theorem write_ci (v : Nat) (h : v < 2147483648) :
     intOfZ (Lib.Integers.Int64.signed (Cfrontend.Cop.cast_int_long .Signed (ir v))) = v := by
   rw [cast_int_long_ir ⟨by omega, by omega⟩, signed_lr (by omega) (by omega)]
 
-set_option maxRecDepth 100000 in
 /-- The output loops and the statistics. -/
 theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : mem}
     {bst bl bo bc : block} (hfacts : (runColoredTraced G).result.canonlab.size = n ∧
@@ -126,7 +125,6 @@ abbrev ResultFacts {n k : Nat} (G : Colored n k) : Prop :=
   (∀ i < n, (Statement.finalState G).orbits[i]! < 2147483648) ∧
   (runColoredTraced G).result.canong.size = n
 
-set_option maxRecDepth 100000 in
 /-- The `densenauty` call and everything after it. -/
 theorem wp_tCall {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) {Q : Post}
     {le : temp_env} {m : mem} {bg bl bp bo bst bc : block}

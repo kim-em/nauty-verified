@@ -122,7 +122,7 @@ theorem wp_rescanG {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n level : Na
   · rintro le' m' ⟨-, -, ho, ha, hu, hv⟩
     exact hQ le' m' ha hu hv ho
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1000000 in
 /-- `recover` meets `recoverSpecG` for any dispatch representation: it calls no
 dispatch procedure, and writes only `ptn` and four of nauty.c's scalars. -/
 theorem recover_satisfiesG {n : Nat} (S : SLoc) (gl : D.GLoc) (cl : D.CLoc) (G : O.Gr n)

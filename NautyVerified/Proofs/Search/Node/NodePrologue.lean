@@ -155,7 +155,7 @@ theorem SearchAtG.unchT {n : Nat} {m m' : mem} {S : SLoc} {gl : D.GLoc} {cl : D.
     tables := h.tables.unch hu (hE _ (by simp) (by sep_ne hl)) (hE _ (by simp) (by sep_ne hl))
       (hE _ (by simp) (by sep_ne hl)) fun z hz _ => hD z hz }
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 400000 in
 /-- `wp_nodePrologue` over `SearchAtG D`. -/
 theorem wp_nodePrologueG {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n} {st : SearchState n (O.Canon n)}

@@ -3,8 +3,7 @@ import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastBoun
 namespace NautyVerified.Build.RefineAllocation
 
 set_option Elab.async false
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
+set_option maxRecDepth 1000
 
 run_cmd
   lastShards.checkTo 1050 cwLastLayout cwLastStart (← `(cwLastLayout)) (← `(cwLastStart))

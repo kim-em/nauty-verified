@@ -30,7 +30,6 @@ variable {ge : genv} [E : NautyEnv ge] {O : Ops}
 variable {n : Nat} {D : DispatchC ge O} {m₀ m₁ m : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc}
   {G : O.Gr n} {e : env} {bsr : block} {st : SearchState n (O.Canon n)} {nsp : Bool}
 
-set_option maxHeartbeats 4000000 in
 theorem wp_canonTest {f : function} {Q : Post} {le : temp_env} {level : Nat} (C : Classifier O)
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st nsp) (hs0 : SrAt m bsr 0)
     (hlev : PTree.get dense.id.level le = some (.Vint (ir level))) (hlv : level < 2147483648)

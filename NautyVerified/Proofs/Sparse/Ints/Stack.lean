@@ -31,15 +31,12 @@ variable {xi : ExternalCalls} {C : Ctx}
 section Layout
 omit binary64_certificate binary32_certificate
 
-set_option maxRecDepth 100000 in
 theorem sizeof_entry : sizeof sge.genv_cenv entry = zOfInt 16 := rfl
 
-set_option maxRecDepth 100000 in
 theorem lval_addr (b : block) (o : ptrofs) :
     Exec.lvalOfField sge entry id.«addr» (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 0)), .Full) := rfl
 
-set_option maxRecDepth 100000 in
 theorem lval_len (b : block) (o : ptrofs) :
     Exec.lvalOfField sge entry id.«len» (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 8)), .Full) := rfl

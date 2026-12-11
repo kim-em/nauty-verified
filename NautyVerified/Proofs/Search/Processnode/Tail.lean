@@ -107,7 +107,6 @@ theorem wp_nsp1 {f : function} {Q : Post} {le : temp_env} (c : PCtx D m₀ m₁ 
       sc.cosetindex.unch hu (by sep_ne hd), by simpa using hI⟩
     (hs.stats.unch hu (by sep_ne hd)) (hs.arrays.unch hu' (by sep_all hd) (hs.graph_notin (by simp)) (hs.canon_notin (by simp))) hs.inv)
 
-set_option maxHeartbeats 8000000 in
 theorem wp_tailRest {f : function} {Q : Post} {le : temp_env} {ok : Bool}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hfr : f.fn_return = tint)
     (hec : 0 ≤ st.eqlevCanon) (hnc : 1 ≤ st.noncheaplevel)
@@ -238,7 +237,6 @@ theorem newLevel_nonneg (hec : 0 ≤ st.eqlevCanon) (hnc : 1 ≤ st.noncheapleve
     0 ≤ newLevel st := by
   unfold newLevel; simp only [Int.ofNat_eq_coe]; split <;> split <;> omega
 
-set_option maxHeartbeats 8000000 in
 theorem wp_tail {f : function} {Q : Post} {le : temp_env} {level : Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hfr : f.fn_return = tint)
     (hlev : PTree.get dense.id.level le = some (.Vint (ir level))) (hl : level ≤ n)

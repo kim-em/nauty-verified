@@ -46,7 +46,6 @@ theorem va88 {m : mem} {b : block}
 
 variable {xi : ExternalCalls}
 
-set_option maxRecDepth 100000 in
 /-- The statistics, `fixedpts` and level counters (`tStats`). -/
 theorem wp_tStats {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n M : Nat} {bF : block}
     {fv : Nat → val}

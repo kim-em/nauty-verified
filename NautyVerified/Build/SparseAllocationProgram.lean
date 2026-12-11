@@ -6,8 +6,6 @@ namespace NautyVerified.Build.sparseLTL
 
 open Lean Elab Command CompCert4Lean Backend Common.AST
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 16000000 in
 run_cmd
   let saved ← liftCoreM SparseAllocationIndex.certificates
   AllocationProgram.certifyDefs sparseRTL.live (Source.nameLookup Source.sparse.names)

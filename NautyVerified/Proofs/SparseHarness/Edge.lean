@@ -96,7 +96,6 @@ theorem edgeLoop_eq :
     .Ssequence (sk (.Sset sparse.id.k (.Ecast (ci 0 tint) tulong))) edgeLoop =
       forUL sparse.id.k (.Etempvar sparse.id.nde tulong) edgeBody := rfl
 
-set_option maxRecDepth 100000 in
 theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (io : IOEnv sparseGe) {bsg be : block} {vals : Nat → Option val} {E A : Nat}
     (es : List Nat) (hlen : es.length = E) (hEA : E ≤ A) (hA : A < 2 ^ 61)

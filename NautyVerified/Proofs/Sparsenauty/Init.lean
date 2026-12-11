@@ -98,7 +98,6 @@ theorem sext16_of_zext {x : Z} (h0 : 0 ≤ intOfZ x) (h1 : intOfZ x < 65536)
   subst hx
   decide
 
-set_option maxRecDepth 100000 in
 /-- A `short` holding 32000, read unsigned, reads the same signed. -/
 theorem load16s {m : mem} {b : block} {ofs : Z}
     (h : Mem.load .Mint16unsigned m b ofs = some (.Vint (ir 32000))) :

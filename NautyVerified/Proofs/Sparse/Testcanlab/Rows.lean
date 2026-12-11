@@ -20,7 +20,7 @@ open Std.Do
 open Hex.GraphIso.Nauty.Sparse
 set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
-set_option maxHeartbeats 1600000
+set_option maxHeartbeats 400000
 
 /-- The entries of stored row `i`. -/
 def stored {n : Nat} (R : Rows n) (i : Nat) : List Nat :=

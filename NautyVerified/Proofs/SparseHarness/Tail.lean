@@ -47,12 +47,10 @@ abbrev tailS : statement :=
           (.Ssequence (sk (wr (ci 4 tint)))
             (.Ssequence (forT sparse.id.i (tv sparse.id.n) rowBody) tStats)))))
 
-set_option maxRecDepth 100000 in
 theorem statsLay_sparse : StatsLay sparseGe :=
   ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl,
     fun _ => rfl⟩
 
-set_option maxRecDepth 100000 in
 theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) {f : function} (hret : f.fn_return = tint)
     (io : IOEnv sparseGe) {Q : Post} {e : env} {le : temp_env} {m : mem} {bst bl bo bc : block}
     {cl : Dispatch.CArrs} (hn0 : 0 < n) (hN : n < 2147483648)
@@ -123,7 +121,6 @@ abbrev callS : statement :=
      (.Eaddrof (.Evar sparse.id.«canong» (Tstruct sparse.id.«_1406» noattr))
        (tptr (Tstruct sparse.id.«_1406» noattr)))]
 
-set_option maxRecDepth 100000 in
 /-- The `sparsenauty` call and everything after it. -/
 theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) (gl : Arrs)
     {f : function} (hret : f.fn_return = tint) (io : IOEnv sparseGe) {Q : Post} {e : env}

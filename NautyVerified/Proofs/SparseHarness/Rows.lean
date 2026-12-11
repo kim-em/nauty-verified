@@ -80,7 +80,6 @@ theorem offs_mono {n : Nat} {R : Rows n} {sr : Nat} {vv dv ev : Nat → val}
     · rw [h']; exact Nat.le_refl _
     · exact Nat.le_trans (ih (by omega) (by omega)) (h.mono b (by omega))
 
-set_option maxRecDepth 100000 in
 theorem wp_rowsOut {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (io : IOEnv sparseGe) {n : Nat} {R : Rows n} {bc bv bd be : block} {vo dofs eo : ptrofs}
     (hn0 : 0 < n) (hN : n < 2147483648)

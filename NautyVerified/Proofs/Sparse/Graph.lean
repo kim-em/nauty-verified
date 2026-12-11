@@ -35,39 +35,33 @@ abbrev sgField (p : ident) (f : ident) (ty : Cfrontend.Ctypes.type) : expr :=
 /-- The address of byte `k` of the struct at `sofs`. -/
 abbrev fofs (sofs : ptrofs) (k : Int) : Z := Ptrofs.unsigned (Ptrofs.add sofs (Ptrofs.repr (zOfInt k)))
 
-set_option maxRecDepth 100000 in
 theorem lval_nde (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.nde (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 0)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_v (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.v (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 8)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_nv (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.nv (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 16)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_d (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.d (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 24)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_e (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.e (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 32)), .Full) := rfl
-set_option maxRecDepth 100000 in
 theorem lval_w (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.w (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 40)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_vlen (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.vlen (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 48)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_dlen (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.dlen (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 56)), .Full) := rfl
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 1000 in
 theorem lval_elen (b : block) (o : ptrofs) :
     Exec.lvalOfField sge sgTy sparse.id.elen (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (zOfInt 64)), .Full) := rfl

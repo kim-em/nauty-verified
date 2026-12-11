@@ -7,7 +7,6 @@ open Lean CompCert4Lean Backend Common.AST Common.Switch Foundation.Numbers.Rocq
 
 namespace denseCminorSel
 
-set_option maxRecDepth 100000 in
 run_cmd
   let .OK p := Selection.sel_program config (Prototype.selectionFor config) denseCminor
     | throwError "instruction selection failed for the dense harness"
@@ -49,8 +48,6 @@ end denseCminorSel
 def denseCminorSel : CminorSel.program :=
   ⟨denseCminorSel.defs, denseCminor.prog_public, denseCminor.prog_main⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 10000000 in
 kernel_rfl denseCminorSel_checked :
   Selection.sel_program config denseCminorSel.selector denseCminor = .OK denseCminorSel
 

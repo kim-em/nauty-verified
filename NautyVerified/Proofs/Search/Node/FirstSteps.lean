@@ -86,7 +86,6 @@ theorem wp_recordFirst {f : function} {Q : Post} {e : env} {le : temp_env} {m : 
       · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hjl)]; exact (i.codesSmall j hj).1
     firstcodeSize := by show (st.firstcode.set! level code).size = n + 2; simp [hfs] }
 
-set_option maxHeartbeats 2000000 in
 /-- The first path's target cell: `if (numcells != n) { maketargetcell(…, -1, …);
 stats->tctotal += tcellsize; }`. -/
 theorem wp_fpnTarget {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {S : SLoc}
@@ -238,7 +237,6 @@ theorem wp_recordFirstG {D : DispatchRep ge O} {f : function} {Q : Post} {e : en
       · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hjl)]; exact (i.codesSmall j hj).1
     firstcodeSize := by show (st.firstcode.set! level code).size = n + 2; simp [hfs] }
 
-set_option maxHeartbeats 4000000 in
 /-- The first path's target cell with `D`'s target-cell procedure: `if (numcells != n)
 { maketargetcell(…, -1, …); stats->tctotal += tcellsize; }`. `htc` is what nautil.c's
 scan needs of `O.targetcell`'s position. The call may change `D`'s written globals, its

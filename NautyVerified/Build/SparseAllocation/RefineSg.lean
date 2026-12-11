@@ -17,8 +17,6 @@ namespace NautyVerified.Build.RefineAllocation
 
 open Lean CompCert4Lean Allocator Backend AllocationRounds
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
 
 kernel_rfl spill_count : firstSpills.size = 17
 
@@ -38,26 +36,6 @@ certify_sparse_allocation from_prepared refine_sg using
   | round1.colored => SparseColorCertificate.color_of_liveness _ _ _ trimmed_liveness_eq first_colors_eq
   | round2.prepared => insertion_eq
   | round2.colored => SparseColorCertificate.color_of_liveness _ _ _ final_liveness_eq last_colors_eq
-
--- Keep the earlier statements available to callers using their named hypotheses.
-section
-set_option linter.unusedVariables false
-
-theorem regalloc_of_stages
-    (hr : splitLiveRanges rtl types = .ok (splitRanges, splitParams, splitInstructions))
-    (hc₁ : findColoring config .empty trimmed liveTrimmed = .ok firstColors)
-    (hc₂ : findColoring config .empty finalXTL liveFinal = .ok finalColors) :
-    regalloc config .empty rtl = .OK allocated :=
-  regalloc_eq
-
-theorem transf_of_stages
-    (hr : splitLiveRanges rtl types = .ok (splitRanges, splitParams, splitInstructions))
-    (hc₁ : findColoring config .empty trimmed liveTrimmed = .ok firstColors)
-    (hc₂ : findColoring config .empty finalXTL liveFinal = .ok finalColors) :
-    Allocation.transf_function config (regalloc config .empty) rtl = .OK allocated :=
-  transf_eq
-
-end
 
 end NautyVerified.Build.RefineAllocation
 

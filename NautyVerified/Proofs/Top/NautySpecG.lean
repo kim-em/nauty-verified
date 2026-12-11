@@ -72,7 +72,6 @@ structure ReadOnlyG (D : DispatchRep ge O) (bopt : block) (m₀ : mem) (b : bloc
   wsS : b ≠ D.wsS
   globs : b ∉ D.globs
 
-set_option maxRecDepth 20000 in
 /-- What `nauty()` reads of the program's initial memory `m₀`. -/
 structure TopInitG (D : DispatchRep ge O) (bopt bout bua bdg : block) (m₀ : mem) : Prop where
   nauty : NautyInitG m₀
@@ -97,7 +96,6 @@ structure TopLawsG (D : DispatchRep ge O) : Prop where
 
 variable [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
 
-set_option maxRecDepth 20000 in
 /-- `nauty()` as `densenauty` and `sparsenauty` call it, for the dispatch `D`. -/
 def nautySpecG (D : DispatchRep ge O) (G : O.Gr n) (gl : D.GLoc) (lab0 : Array Nat)
     (ends : List Nat) (c0 : O.Canon n) (gens : List (Array Nat)) (M : Nat)

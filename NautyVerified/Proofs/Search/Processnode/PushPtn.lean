@@ -84,7 +84,6 @@ theorem eval_mcr {e : env} {le : temp_env} {m : mem} {S : SLoc} {k : Nat}
 kernel_rfl type_fmptnG : type_of_fundef (.Internal dense.fn.«fmptn») =
   tfun [tptr tint, tptr tint, tint, tptr tulong, tptr tulong, tint, tint] .Tvoid
 
-set_option maxHeartbeats 4000000 in
 theorem wp_pushPtn {f : function} {Q : Post} {le : temp_env} (c : PCtx D m₀ m₁ S gl cl e bsr)
     (h : PAt D m₀ m₁ m S gl cl G bsr st nsp) (hnc : 1 ≤ st.noncheaplevel)
     (hlab : PTree.get dense.id.lab le = some (.Vptr S.bl S.lofs))

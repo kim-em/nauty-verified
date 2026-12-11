@@ -60,7 +60,7 @@ theorem Arrays.setRefine {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     h.firsttc.unch hu h11, h.canong.unch hu h12, h.autos.unch hu h13 h14,
     ⟨h.graph.arr.unch hu h15, h.graph.rep⟩⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- The node's `doref` call, with `SearchAt` rebuilt for the refined state. -/
 theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {S : SLoc} {ctx : Ctx n} {st : Search n} {pre : Bool} {level numcells : Nat}
@@ -384,7 +384,7 @@ abbrev visitStG {n : Nat} (O : Ops) (G : O.Gr n) (level numcells : Nat)
     ptn := (O.refine G level st.lab st.ptn st.active numcells).ptn
     active := (O.refine G level st.lab st.ptn st.active numcells).active }
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 1000000 in
 /-- The node's `doref` call with `D`'s refinement procedure, with `SearchAtG`
 rebuilt for the refined state. -/
 theorem wp_nodeVisitG {D : DispatchC ge O} {n : Nat} {f : function} {Q : Post} {e : env}

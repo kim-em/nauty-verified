@@ -109,7 +109,7 @@ theorem eval_coset {le : temp_env} (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt
 abbrev leafWords {κ : Type} (st r : SearchState n κ) : List Int :=
   if r.numgenerators = st.numgenerators + 1 then genWords r.workperm n else []
 
-set_option maxHeartbeats 16000000 in
+set_option maxHeartbeats 400000 in
 theorem wp_case2 {f : function} {Q : Post} {le : temp_env} {level : Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st false) (hcb : AutomCb xi S.bUA)
     (hfr : f.fn_return = tint) (hci : st.cosetindex < n)

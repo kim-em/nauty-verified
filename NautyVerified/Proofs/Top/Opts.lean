@@ -139,7 +139,7 @@ macro "facts_ne" : tactic => `(tactic| (
 macro "tgt_mem" : tactic => `(tactic| simp only [optTargetsG, List.map_cons, List.map_nil, List.mem_cons,
   true_or, or_true])
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 1000000 in
 /-- The option copies (`tOpts`), the options at `bo` (`OptionsAtG`), in any program. -/
 theorem wp_tOptsG {Q : Post} {le : temp_env} {m : mem} {bo bst bc : block} {bopt bout bua bdg : block}
     (hopt : PTree.get dense.id.«options» le = some (.Vptr bopt Ptrofs.zero))

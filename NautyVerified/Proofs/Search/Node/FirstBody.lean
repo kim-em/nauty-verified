@@ -129,7 +129,7 @@ theorem fPostG [P : Generic.Policy (SearchState n (O.Canon n)) n (γ := O.Gr n)]
   rw [hfree]
   refine ⟨by rw [hrv], by rw [hr2, hrv]; exact hS, hEm, hC, hF, hW, hlt⟩
 
-set_option maxHeartbeats 16000000 in
+set_option maxHeartbeats 400000 in
 /-- `firstpathnode0` meets the first-path node specification for `D`, the policy
 `P` linked to `O` by `Lk` and the laws `Lw` on `G`, given both specifications at
 `level + 1` and the emission law. -/

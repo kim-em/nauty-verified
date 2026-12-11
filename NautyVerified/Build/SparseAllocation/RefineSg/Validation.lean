@@ -5,8 +5,6 @@ namespace NautyVerified.Build.RefineAllocation
 
 open CompCert4Lean Backend SparseAllocationCertificate
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
 
 run_cmd verifyValidator ⟨.anonymous, ← Lean.getCurrNamespace⟩ ⟨rtl, typeMap, allocated⟩
 

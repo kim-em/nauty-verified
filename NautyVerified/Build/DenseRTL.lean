@@ -16,8 +16,6 @@ private def emit (name : Name) (result : Common.Errors.res RTL.program) : Comman
 private def program (defs : List (ident × globdef RTL.fundef Unit)) : RTL.program :=
   ⟨defs, denseCminor.prog_public, denseCminor.prog_main⟩
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 16000000
 
 run_cmd emit `generated (RTLgen.transl_program denseCminorSel)
 def generated := program generated.defs

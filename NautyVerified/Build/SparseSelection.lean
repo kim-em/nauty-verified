@@ -18,7 +18,6 @@ deriving instance ToExpr for CminorSel.stmt
 deriving instance ToExpr for CminorSel.function
 instance : ToExpr CminorSel.fundef := inferInstanceAs (ToExpr (Common.AST.fundef CminorSel.function))
 
-set_option maxRecDepth 100000 in
 run_cmd
   let .OK p := Selection.sel_program config (Prototype.selectionFor config) sparseCminor
     | throwError "instruction selection failed for the sparse harness"
@@ -60,8 +59,6 @@ end sparseCminorSel
 def sparseCminorSel : CminorSel.program :=
   ⟨sparseCminorSel.defs, sparseCminor.prog_public, sparseCminor.prog_main⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 10000000 in
 kernel_rfl sparseCminorSel_checked :
   Selection.sel_program config sparseCminorSel.selector sparseCminor = .OK sparseCminorSel
 

@@ -74,7 +74,7 @@ theorem wp_zaSetS {Q : Post} {e : env} {le : temp_env} {m : mem} (t x : ident) {
   simp only [E0_append]
   exact hQ b m' hfr hz
 
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 2000 in
 theorem blocks_envS (bst bsg bc : block) :
     blocks_of_env sparseGe (envS bst bsg bc) =
       [(bc, zOfInt 0, zOfInt 80), (bsg, zOfInt 0, zOfInt 80), (bst, zOfInt 0, zOfInt 88)] := rfl
@@ -110,8 +110,7 @@ theorem input_eq {n k : Nat} (G : Sparse.Colored n k) :
     Function.comp_def, List.append_assoc]
   rfl
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 2000 in
 theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat))
     (ins : List Int) (hins : Statement.SparseEncodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
     (hkmax : k ≤ Statement.maxN)

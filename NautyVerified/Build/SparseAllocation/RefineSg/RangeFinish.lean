@@ -4,8 +4,6 @@ namespace NautyVerified.Build.RefineAllocation
 
 open Lean CompCert4Lean Allocator AllocationRanges
 
-set_option maxRecDepth 100000
-set_option maxHeartbeats 32000000
 
 -- The worklist updates parents and entries. The final parameter merge preserves the entries.
 run_cmd

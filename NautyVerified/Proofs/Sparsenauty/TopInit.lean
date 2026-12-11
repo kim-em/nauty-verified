@@ -120,7 +120,7 @@ theorem readOnly {m : mem} (hm : Genv.init_mem sparseProg = some m) {b : block} 
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := of_decide_eq_true ro_dec b hb
   exact ⟨perm_of_def hm h1, h2, h3, h4, h5, h6, h7⟩
 
-set_option maxRecDepth 20000 in
+set_option maxRecDepth 2000 in
 /-- `TopInitG` for the sparse harness. -/
 theorem topInit_sparse {m : mem} (hm : Genv.init_mem sparseProg = some m) :
     TopInitG sparseRep Block.options Block.dummyfile Block.emitGenerator Block.dispatchSparse m := by
