@@ -37,6 +37,8 @@ clang $NAUTY_FLAGS -I "$src" "$here/offsets.c" -o "$out/offsets"
 clang -I "$out" -c "$here/discrete.S" -o "$out/discrete.o"
 # The fixed harness stores this pointer in options. The assembly search has no dispatch table.
 "${link[@]}" -Wl,--defsym=dispatch_graph=0 -o "$out/discrete" "$obj"/{dense_main,zalloc,io_stdio,timer}.o "$out/discrete.o"
+clang -DKRAKEN_OPS -I "$out" -c "$here/discrete.S" -o "$out/discrete-kraken.o"
+"${link[@]}" -Wl,--defsym=dispatch_graph=0 -o "$out/discrete-kraken" "$obj"/{dense_main,zalloc,io_stdio,timer}.o "$out/discrete-kraken.o"
 # Deployment-oriented comparison with the same zero-filling allocator, harness,
 # and timer; allow the vendored code to select the host's bit instructions.
 tuned="$out/tuned-objects"

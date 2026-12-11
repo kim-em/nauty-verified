@@ -1,5 +1,6 @@
 """Check a whole-program proof against the actual C candidate and compiler input."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -17,10 +18,23 @@ ROOT = HERE.parents[1]
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("compcert", type=Path, help="configured CompCert source tree")
-    ap.add_argument("--stock", action="store_true", help="positive control using the pinned unmodified Csyntax units")
-    ap.add_argument("--proof", type=Path, default=HERE/"StockProof.lean",
+    ap.add_argument("--stock", action="store_true", help="regenerate the compiler inputs from the pinned unmodified sources")
+    ap.add_argument("--proof", type=Path,
                     help="module supplying NautyVerified.Optimization.Candidate.accepted")
+    ap.add_argument("--build", type=Path, metavar="DIR",
+                    help="after proof passes, emit assembly and link the checked program in a new directory")
+    ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
+                    help="additional frontend include directory, before system headers")
+    ap.add_argument("--swar-lemmas", action="store_true",
+                    help="compile the SWAR proof modules for use by a candidate whole-program proof")
+    ap.add_argument("--check-swar", action="store_true",
+                    help="audit the SWAR helper, counting loops and stable identifiers")
     args = ap.parse_args()
+    if args.check_swar and (args.stock or args.build or args.proof):
+        ap.error("--check-swar audits partial SWAR proofs; use --proof for a full build")
+    if args.build is not None and args.build.exists():
+        ap.error("--build requires a new output directory")
+    subprocess.run(["lake", "build", "NautyVerified.Statement.Final"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
     src = ROOT/"c/nauty-2.9.3"
     tags = subprocess.check_output(["bash", "-c",
@@ -33,39 +47,95 @@ def main():
         work = Path(tmp)
         units = work/"c/csyntax"
         units.mkdir(parents=True)
+        includes = [f"-I{path.resolve()}" for path in args.includes]
+        configuration = dict(pic=False, pie=False, common=False, optimization="O0")
         for name in ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc"]:
             dest = units / (name + ".json")
-            if args.stock:
-                dest.symlink_to(ROOT / "c/csyntax" / dest.name)
-                continue
             source_dir = ROOT / "c/harness" if name in ["dense_main", "zalloc"] else src
             source = source_dir / (name + ".c")
-            if name == "naugraph":
+            if name == "naugraph" and not args.stock:
                 wrapper = work / source.name
                 wrapper.write_text(candidate_source(source))
                 source = wrapper
+            # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
             macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
-            request = dict(root=str(compcert), source=str(source),
-                           preprocessor=[*macros, f"-I{src}", f"-I{ROOT / 'c/harness'}"], language=[],
-                           standard="c99", configuration=dict(pic=False,pie=False,common=False,optimization="O0"),
-                           preprocessed=str(work/"input.i"), csyntax=str(dest))
             bridge = Bridge(compcert, work, time.monotonic()+90)
             try:
-                bridge.request(request)
+                bridge.request(dict(root=str(compcert), source=str(source),
+                                    preprocessor=[*macros, f"-I{src}", f"-I{ROOT / 'c/harness'}", *includes],
+                                    language=[], standard="c99", configuration=configuration,
+                                    preprocessed=str(work/"input.i"), csyntax=str(dest)))
             finally:
                 bridge.close()
         env = {**os.environ,"LEAN_PATH":f"{work}:{paths}"}
-        for file, name in [(HERE/"Candidate.lean","Candidate"), (args.proof,"Proof"),
-                           (HERE.parent/"kraken/Audit.lean","Audit")]:
-            shutil.copy(file, work/(name+".lean"))
-            subprocess.run([lean,"-o",name+".olean",name+".lean"],cwd=work,env=env,check=True)
-        subprocess.run([lean,"--stdin"],cwd=work,env=env,check=True,text=True,input="""import Proof
+        def module(source, name):
+            shutil.copy(source, work / (name + ".lean"))
+            subprocess.run([lean, "-o", name + ".olean", name + ".lean"], cwd=work, env=env, check=True)
+
+        module(HERE / "Candidate.lean", "Candidate")
+        module(HERE.parent / "kraken/Audit.lean", "Audit")
+        if args.check_swar or args.swar_lemmas:
+            module(HERE / "Popcount.lean", "Popcount")
+            for name in ["PopcountClight", "Refine1Count", "RefineCount"]:
+                module(HERE / "swar-proof" / (name + ".lean"), name)
+            module(HERE / "swar-proof/StableLink.lean", "StableLink")
+        if args.check_swar:
+            subprocess.run([lean, "--stdin"], cwd=work, env=env, check=True, text=True, input="""import RefineCount
+import StableLink
 import Audit
-open NautyVerified.Optimization.Candidate
-theorem candidateCertified : Correct := accepted
+#audit NautyVerified.Optimization.Candidate.nv_popcount_satisfies
+#audit NautyVerified.Optimization.Candidate.wp_nv_popcount
+#audit NautyVerified.Optimization.Candidate.refine_popcount_calls
+#audit NautyVerified.Optimization.Candidate.wp_cnt1
+#audit NautyVerified.Optimization.Candidate.firstCount_eq
+#audit NautyVerified.Optimization.Candidate.firstCount_temps_distinct
+#audit NautyVerified.Optimization.Candidate.subsequentCount_eq
+#audit NautyVerified.Optimization.Candidate.subsequentCount_temps_distinct
+#audit NautyVerified.Optimization.Candidate.wp_popLoop
+#audit NautyVerified.Optimization.Candidate.firstLoop_eq
+#audit NautyVerified.Optimization.Candidate.firstLoop_temps_distinct
+#audit NautyVerified.Optimization.Candidate.subsequentLoop_eq
+#audit NautyVerified.Optimization.Candidate.subsequentLoop_temps_distinct
+#audit NautyVerified.Optimization.StableCandidate.unchanged_defs
+#audit NautyVerified.Optimization.StableCandidate.same_definition_order
+#audit NautyVerified.Optimization.StableCandidate.same_public
+#audit NautyVerified.Optimization.StableCandidate.same_layouts
+#audit NautyVerified.Optimization.StableCandidate.same_entry
+#audit NautyVerified.Optimization.StableCandidate.same_fresh
+#audit NautyVerified.Optimization.StableCandidate.popcount_id
+#audit NautyVerified.Optimization.StableCandidate.same_symbols
+""")
+            print("SWAR helper, both counting loops and stable-link comparison passed the axiom audit.")
+            return
+        module(args.proof or HERE / "StockProof.lean", "Proof")
+        subprocess.run([lean,"--stdin"],cwd=work,env=env,check=True,text=True,input="""import Candidate
+import Proof
+import Audit
+theorem candidateCertified : NautyVerified.Optimization.Candidate.Correct :=
+  NautyVerified.Optimization.Candidate.accepted
 #audit candidateCertified
 """)
-        print("Full C candidate proof passed for this compiler input.")
+        print("Full C proof passed for this compiler input.", flush=True)
+        if args.build is not None:
+            shutil.copy(HERE/"EmitC.lean", work/"EmitC.lean")
+            subprocess.run([lean, "--run", "EmitC.lean"], cwd=work, env=env, check=True)
+            bridge = Bridge(compcert, work, time.monotonic()+90)
+            try:
+                bridge.request(dict(operation="print_named", root=str(compcert),
+                                    configuration=configuration, names=json.loads((work/"names.json").read_text()),
+                                    input=str(work/"asm.json"), output=str(work/"dense.s")))
+            finally:
+                bridge.close()
+            cc = os.environ.get("CC", "cc")
+            subprocess.run([cc, "-c", "dense.s", "-o", "dense.o"], cwd=work, check=True)
+            subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",
+                            "-o", "io_stdio.o"], cwd=work, check=True)
+            subprocess.run([cc, "-no-pie", "-o", "dense", "dense.o", "io_stdio.o",
+                            compcert/"runtime/libcompcert.a"], cwd=work, check=True)
+            args.build.mkdir(parents=True)
+            for name in ["asm.json", "names.json", "dense.s", "dense"]:
+                shutil.copy2(work/name, args.build/name)
+            print(f"Built {args.build/'dense'}.")
 
 
 if __name__ == "__main__":

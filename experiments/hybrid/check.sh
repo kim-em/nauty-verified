@@ -55,14 +55,14 @@ python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
 } > "$work/modules/Programs.lean"
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalCompile,DenseMixed}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,DenseMixed}.lean "$work/modules/"
 python3 "$here/sites.py" "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/Sites.lean"
 project_path=$(lake env printenv LEAN_PATH)
 lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget ExternalCompile Sites DenseMixed Audit; do
+    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Sites DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -70,10 +70,17 @@ import Sites
 import NautyVerified.Statement.Final
 import DenseMixed
 import ExternalCompile
+import FrameProgram
 import Audit
 #audit NautyVerified.Statement.densenauty_compiled_binary_correct
 #audit NautyVerified.Hybrid.densenauty_mixed_correct
-#audit NautyVerified.Hybrid.external_backward_of_compile
+#audit NautyVerified.Hybrid.compileExternal_eq
+#audit NautyVerified.Hybrid.external_backward
+#audit NautyVerified.Hybrid.densenauty_external_clight_correct
+#audit NautyVerified.Hybrid.densenauty_external_asm_correct
+#audit NautyVerified.Hybrid.frameExternal_eq
+#audit NautyVerified.Hybrid.densenauty_frame_asm_correct
+#audit NautyVerified.Hybrid.external_frame_correct
 #audit NautyVerified.Hybrid.external_calls_return
 #audit NautyVerified.Hybrid.compiled_direct_calls
 #audit NautyVerified.Hybrid.linked_calls_match_clight

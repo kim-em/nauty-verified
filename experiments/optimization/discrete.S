@@ -49,7 +49,13 @@ densenauty:
     shrl $6, %r8d
     xorl $63, %ecx
     movq (%rbx,%r8,8), %r8
+#ifdef KRAKEN_OPS
+    /* BTC supplies the same carry. Its scratch destination is overwritten at
+       the next iteration before any subsequent use of the register. */
+    btcq %rcx, %r8
+#else
     btq %rcx, %r8
+#endif
     adcq %rax, %rax                 /* append one adjacency bit */
     incl %edx
     testl $63, %edx

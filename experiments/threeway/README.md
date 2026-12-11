@@ -14,7 +14,7 @@ All three entrants completed all 214 instances and agreed byte for byte. Across 
 
 The repository’s whole-program theorem requires `Compiled tp`, an equation identifying its assembly program as the output of CompCert4Lean on the linked dense sources. The timed candidate contains Clang-compiled C, a hand-linked leaf and a timing wrapper. Its other direct callers of `nextelement` include `refine`, `refine1`, `firstpathnode0`, `othernode0` and `pruneset`. A general leaf contract supplies the callee’s guarantee once its preconditions hold. The proof for `isautom` discharges them for that caller. [Whole-program theorem](../../NautyVerified/Statement/Final.lean) · [Compilation premise](../../NautyVerified/Statement/Dense.lean) · [Call contract](../kraken/Caller.lean)
 
-The separate CompCert4Lean experiment checks whole-search behaviour with Clight callers and checks every direct native call site in its own linked ELF. [CompCert4Lean hybrid proof](../hybrid/README.md)
+The separate CompCert4Lean experiment proves whole-search behaviour with CompCert Asm callers and a Kraken external provider, and checks every direct native call site in its own linked ELF. [CompCert4Lean hybrid proof](../hybrid/README.md)
 
 Disassembly shows 13 direct calls to the replacement across those six functions in the measured image.
 

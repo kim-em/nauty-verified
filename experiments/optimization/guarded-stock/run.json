@@ -1,0 +1,24 @@
+{
+  "theorem": "NautyVerified.Optimization.Candidate.Correct",
+  "timing": "fresh process wall time including binary startup, input and output",
+  "builds": {
+    "stock": {
+      "proof_module_sha256": "54fb097196c326a4b35afc09917f1c639ea272c0c2852103067f145650d84d91",
+      "artifacts": {
+        "asm.json": "56ccb8bb261f6541e116651f2aee6be8fc6f9a5fd6f4451aadf08f4b99deafc7",
+        "names.json": "a79047c4b61634776d5b65e73cb777cc87653be5b831b066280d014a0c11e556",
+        "dense.s": "d547bbf96bc6b282818ab38ccacadaf7f8da8238bfb8b8645a18d971c96b1a1d",
+        "dense": "2f3e216e2c947ff4bc0636556fc7e0ed6dcc8d59e8873302746abd18f6f251cd"
+      }
+    }
+  },
+  "cpu": 71,
+  "cpu_model": "AMD EPYC 9R14",
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
+  "revision": "02f66651c845057e0073834ed5fe0e7c6a0f7395",
+  "compcert_revision": "7b1f02b09954b9b916eb2a91d283c9b5355bf172",
+  "seed": 81287,
+  "rounds": 6,
+  "graphs": 214
+}

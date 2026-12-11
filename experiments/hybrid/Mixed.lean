@@ -39,7 +39,7 @@ private theorem all_run {P : MachineState → Prop} (e : Effects) (h : e.All P) 
     exact ih () h
   | _ => exact False.elim h
 
-private theorem run_of_eventually (oracle : MachineState → UInt64) {s : MachineState} {P : MachineState → Prop}
+theorem run_of_eventually (oracle : MachineState → UInt64) {s : MachineState} {P : MachineState → Prop}
     (run : Eventually (step1 leafExe) (fun last => last.pc = 0 ∧ P last) s) :
     ∃ last, Run oracle s last ∧ P last := by
   induction run with

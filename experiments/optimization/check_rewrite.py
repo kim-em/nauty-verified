@@ -33,12 +33,13 @@ def discrete_search():
             return subprocess.run(cmd, input=data, capture_output=True, check=True,
                                   env={**os.environ, "LEAN_NUM_THREADS": "1"}).stdout
         native = output([OUT / "discrete"])
-        if native != output([BASE]) or native != output([HEX, "1"]):
+        if native != output([OUT / "discrete-kraken"]) or native != output([BASE]) or native != output([HEX, "1"]):
             raise ValueError(f"discrete search differs on {name}")
         count += 1
-    reject = subprocess.run([OUT / "discrete"], input=b"2\n0\n0\n0\n", capture_output=True)
-    if reject.returncode != 77 or reject.stdout:
-        raise ValueError("assembly search did not decline the non-discrete partition")
+    for label in ["discrete", "discrete-kraken"]:
+        reject = subprocess.run([OUT / label], input=b"2\n0\n0\n0\n", capture_output=True)
+        if reject.returncode != 77 or reject.stdout:
+            raise ValueError(f"{label} did not decline the non-discrete partition")
     return count
 
 
