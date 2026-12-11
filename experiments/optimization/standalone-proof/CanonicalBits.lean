@@ -198,6 +198,8 @@ def collect (n : Nat) (edgeAt : Nat → Bool) : Nat → Nat → UInt64 → UInt6
     if col < n then collect n edgeAt k (col+1) (addEdge acc (mask k) (edgeAt col)) else acc
 
 structure Region where
+  rowIndex : UInt64
+  wordIndex : UInt64
   context : UInt64
   labels : UInt64
   rowPtr : UInt64
@@ -208,7 +210,7 @@ structure Region where
   node : UInt64
 
 def region (s : MachineData) : Region :=
-  ⟨s.regs.r12,s.regs.r15,s.regs.rsi,s.regs.rdi,s.regs.rsp,s.regs.rbp,s.regs.r14,s.regs.r13⟩
+  ⟨s.regs.r8,s.regs.r9,s.regs.r12,s.regs.r15,s.regs.rsi,s.regs.rdi,s.regs.rsp,s.regs.rbp,s.regs.r14,s.regs.r13⟩
 
 structure RowMemory (μ : DataMem) (r : Region) (n : Nat) (lab : Nat → BitVec 32) (row : VSet n) : Prop where
   size : Mem.loadInt μ (r.context.toBitVec + 64#64) 4 = some (n : Int)

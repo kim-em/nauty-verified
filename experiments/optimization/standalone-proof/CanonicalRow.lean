@@ -121,7 +121,7 @@ theorem candidate_word (s : MachineData) (ctx : Ctx n) (lab : Array Nat) (i w : 
     (μ : RowMemory s.dmem (region s) n (lab32 lab) ctx.g[lab[i]!]!) :
     Sweep.At search 396 s fun t => t.pc = executable.addrOf 419 ∧
       t.data.regs.rbx.toBitVec = denseRowWord (orderedRow ctx lab i).toNat w ∧
-      region t.data = region s ∧ t.data.dmem = s.dmem := by
+      t.data.regs.r10 = .ofNat (min (64*w + 64) n) ∧ region t.data = region s ∧ t.data.dmem = s.dmem := by
   apply eventually_trans _ _ _ _ (begin_word s)
   rintro ⟨d,pc⟩ ⟨loc,rg,dm⟩
   change pc = _ at loc
@@ -140,7 +140,10 @@ theorem candidate_word (s : MachineData) (ctx : Ctx n) (lab : Array Nat) (i w : 
   have rr := r'.trans r
   apply eventually_weaken _ _ _ _ _ (modeCompare e ((congrArg Region.mode rr).trans mode))
   rintro t ⟨target,regs,mem⟩
-  refine ⟨target,?_,by simp [region,regs] at rr ⊢; exact rr,mem.trans (dm'.trans dm)⟩
+  refine ⟨target,?_,?_,by simp [region,regs] at rr ⊢; exact rr,mem.trans (dm'.trans dm)⟩
+  rotate_left
+  · rw [regs]
+    simpa only [Nat.max_eq_left (Nat.le_of_lt start), Nat.add_assoc] using ix
   rw [regs,bits,rg]
   have ext (k c : Nat) (acc : UInt64) :
       collect n (fun c => ctx.g[lab[i]!]!.mem (lab32 lab c).toNat) k c acc =
@@ -178,7 +181,7 @@ theorem candidate_classification (s : MachineData) (ctx : Ctx n) (st : Search n)
       t.data.dmem = Mem.storeInt s.dmem (s.regs.r14.toBitVec + 124#64) 4 sign ∧
       classify ctx level n st = (leaf, {st with canong := updated ctx st, samerows := n, compCanon := sign}) := by
   apply eventually_trans _ _ _ _ (candidate_word s ctx st.lab i j nb start col perm mode μ)
-  rintro ⟨d,pc⟩ ⟨at_,got,rg,dm⟩
+  rintro ⟨d,pc⟩ ⟨at_,got,next,rg,dm⟩
   change pc = _ at at_
   subst pc
   change d.regs.rbx.toBitVec = _ at got
