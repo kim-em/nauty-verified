@@ -187,7 +187,7 @@ private theorem leave (s : MachineData) (ra : Int64)
     apply Eventually.done
     exact ⟨by simp, rfl, rfl, rfl⟩
 
-private theorem unaffected (base : UInt64) (i : Nat) (mem : DataMem) (xs : List (BitVec 64 × BitVec 64))
+theorem unaffected (base : UInt64) (i : Nat) (mem : DataMem) (xs : List (BitVec 64 × BitVec 64))
     (a : BitVec 64) (w : Nat)
     (apart : ∀ j < xs.length, ByteDisjoint a w (slot base (.ofNat (i+j))) 8) :
     Mem.loadInt (applyMasks base i mem xs) a w = Mem.loadInt mem a w := by
@@ -255,7 +255,7 @@ theorem shortprune_returns (s : MachineData) (m : Nat) (target reps : VSet n)
     rintro t ⟨pc,sp',rcx,dm⟩
     exact ⟨pc, by rw [sp',sp], rcx.trans index, dm.trans mem⟩
 
-private theorem written (base : UInt64) (i : Nat) (mem : DataMem) (xs : List (BitVec 64 × BitVec 64))
+theorem written (base : UInt64) (i : Nat) (mem : DataMem) (xs : List (BitVec 64 × BitVec 64))
     (apart : ∀ j < xs.length, ∀ k < xs.length, j < k →
       ByteDisjoint (slot base (.ofNat (i+j))) 8 (slot base (.ofNat (i+k))) 8)
     (j : Nat) (a b : BitVec 64) (selected : xs[j]? = some (a,b)) :
