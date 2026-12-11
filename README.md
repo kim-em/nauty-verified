@@ -17,21 +17,9 @@ The inputs are the linked Csyntax trees for nauty 2.9.3 and the respective harne
 
 `densenauty_compiled_binary_correct` and `sparsenauty_compiled_binary_correct` apply directly to the respective assembly programs. For every valid input encoding a nonempty coloured graph within the harness bounds, every consistent behavior terminates and writes the generators in order, the canonical labelling, the orbits, the canonical graph, and the search statistics computed by the corresponding HexGraphIso search. The same assembly serves every graph for that harness. `densenauty_compiles_and_is_correct` and `sparsenauty_compiles_and_is_correct` each package compilation and correctness into a single existential theorem. [Dense theorems](NautyVerified/Statement/Final.lean) · [Sparse theorems](NautyVerified/Statement/SparseFinal.lean)
 
-For sparse `refine_sg`, `NautyVerified.Build.RefineAllocation.regalloc_eq`
-proves that the production register allocator returns the saved LTL function.
-Lean checks live-range splitting, liveness, dead-code elimination, interference
-graph construction, and the worklist steps and location assignments in both
-register-allocation rounds. On its first pass, the allocator identified 17 temporary
-variables that needed extra instructions to move their values between registers
-and stack memory. The compiler inserted those instructions, ran register
-allocation again, and produced the saved LTL function.
-`RefineAllocation.transf_eq` proves that CompCert's allocation pass validates
-and returns that function. Both equations are in
-[`RefineSg.lean`](NautyVerified/Build/SparseAllocation/RefineSg.lean).
+Register allocation is checked per function. A native run proposes each allocated body, and Lean's kernel checks that the production allocator returns it and that CompCert's validator accepts it. Most certificates are a single `certify_sparse_allocation` or `certify_dense_allocation` command. [Sparse allocation README](NautyVerified/Build/SparseAllocation/README.md) · [Technical guide](docs/sparse-allocation.md)
 
-Most function certificates consist of the command `certify_sparse_allocation` applied to the function name. The command discovers how many allocation rounds are needed and checks their composition. The four-round sorting functions share a proof because their retained RTL bodies are equal. The allocation README gives a worked C example, and the technical guide explains the checkpoints used for `refine_sg`. [Sparse allocation README](NautyVerified/Build/SparseAllocation/README.md) · [Technical guide](docs/sparse-allocation.md)
-
-The project checks that its theorems depend only on `propext`, `Classical.choice`, and `Quot.sound`. The plan and feasibility study describe the original development. [Trust check](scripts/check_trust.sh) · [Plan](docs/PLAN.md) · [Feasibility study](docs/feasibility-2026-11.md)
+The project checks that every declaration, and each end-to-end theorem by name, depends only on `propext`, `Classical.choice`, and `Quot.sound`. Code run during elaboration, including the allocator, is not trusted. Its output is a candidate that the kernel checks. The plan and feasibility study describe the original development. [What you have to trust](docs/trust.md) · [Trust check](scripts/check_trust.sh) · [Plan](docs/PLAN.md) · [Feasibility study](docs/feasibility-2026-11.md)
 
 ## What is verified, and against what
 

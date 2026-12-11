@@ -66,6 +66,13 @@ def Walk.visit (env : Environment) (w : Walk) (root : Name) : Walk := Id.run do
 def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `NautyVerified }] {} (trustLevel := 0)
+  -- Each end-to-end theorem's own axiom closure, from `collectAxioms`, the
+  -- function behind `#print axioms`. It is implemented independently of
+  -- `Walk`, so the two checks cross-validate. The reports run in parallel
+  -- with the sweep below.
+  let reports ← endToEndTheorems.filter env.contains |>.mapM fun t => IO.asTask do
+    let (axs, _) ← (collectAxioms t : CoreM _).toIO { fileName := "", fileMap := default } { env }
+    return (t, axs)
   let mut failures : Array String := #[]
   let mut walk : Walk := {}
   let mut checked := 0
@@ -80,13 +87,11 @@ def main : IO UInt32 := do
   for (ax, root) in walk.axioms do
     unless allowedAxioms.contains ax do
       failures := failures.push s!"disallowed axiom {ax}, first reached from {root}"
-  -- Report each end-to-end theorem's own axiom closure, the analogue of
-  -- `#print axioms`, so the README's claim is checked theorem by theorem.
   for t in endToEndTheorems do
     unless env.contains t do
       failures := failures.push s!"end-to-end theorem {t} is missing"
-      continue
-    let axs := ((({} : Walk).visit env t).axioms.map (·.1)).qsort Name.lt
+  for report in reports do
+    let (t, axs) ← IO.ofExcept report.get
     IO.println s!"{t}: {axs.toList}"
     for ax in axs do
       unless allowedAxioms.contains ax do
