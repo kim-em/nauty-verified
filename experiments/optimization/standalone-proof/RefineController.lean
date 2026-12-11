@@ -35,7 +35,7 @@ structure AtHeader (o : Objects) (level : Nat) (s : MachineData) (st : RefineSt 
   hint : Mem.loadInt s.dmem (frameSlot o (-72)) 4 = some (st.hint : Int)
   levelSlot : Mem.loadInt s.dmem (frameSlot o (-68)) 4 = some (level : Int)
 
-private theorem stable_header (h : AtHeader o level s st) (t : MachineData)
+theorem stable_after_regs (h : AtHeader o level s st) (t : MachineData)
     (frame : preserved t.regs = preserved s.regs) (mem : t.dmem = s.dmem) : AtHeader o level t st := by
   have r (f : Reg64s → UInt64) := congrArg f frame
   obtain ⟨tr,zm,status,df,tm⟩ := t
@@ -58,7 +58,7 @@ theorem header_guard (h : AtHeader o level s st) (hint : st.hint < o.n) (fit : o
     (by rw [h.frameReg];exact h.cellPtr) h.cellValue (by rw [h.frameReg];exact h.hint)
     h.num hint fit cells (by rw [h.activeReg];exact h.active))
   rintro t ⟨sel,regs,mem⟩
-  exact ⟨sel, stable_header h _ regs mem⟩
+  exact ⟨sel, stable_after_regs h _ regs mem⟩
 
 /-- One induction over the well-founded reference fuel. The remaining machine obligation
     is exactly the splitter pass, from the selected bit to the next native loop header. -/
