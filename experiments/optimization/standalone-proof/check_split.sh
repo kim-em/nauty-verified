@@ -109,6 +109,7 @@ import SearchPolicy
 #audit NautyVerified.Standalone.Sweep.search_parent_receives_backjump
 #audit NautyVerified.Standalone.Sweep.search_backjump_matches_sweep
 #audit NautyVerified.Standalone.NodeTarget.node_target_empty
+#audit NautyVerified.Standalone.CountPass.linked_count_arrays
 #audit NautyVerified.Standalone.CountPass.linked_histogram
 #audit NautyVerified.Standalone.CountPass.linked_counts
 #audit NautyVerified.Standalone.CountPass.frequency_countsOf

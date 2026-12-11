@@ -90,4 +90,80 @@ theorem linked_histogram (s : MachineData) (c : Cell n) (st : Counters)
   simp only [BitVec.zero_add,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega :
     (countsOf c.ctx c.lab c.splitter c.first c.last).countP (· == k) < 2^32)]
 
+/-- Count scratch is separate from the frame's mutable bounds. Counts and
+    bins are already required to occupy disjoint slots by SeparateBins. -/
+structure SeparateCounts (c : Cell n) extends SeparateBins c : Prop where
+  countLow : ∀ i < n, ByteDisjoint (countSlot c.counts (.ofNat i)) 4 (slot c (-124)) 4
+  countHigh : ∀ i < n, ByteDisjoint (countSlot c.counts (.ofNat i)) 4 (slot c (-128)) 4
+
+private theorem advance_count (c : Cell n) (st : Counters) (i j : Nat)
+    (fit : n < 2^31) (ib : i < n) (jb : j < n) (sep : SeparateCounts c) :
+    Mem.loadInt (advance c st i).mem (countSlot c.counts (.ofNat j)) 4 =
+      if j = i then some (degree c i : Int)
+      else Mem.loadInt st.mem (countSlot c.counts (.ofNat j)) 4 := by
+  have bound : degree c i ≤ n := by unfold degree; rw [VSet.cardInter_eq]; exact VSet.card_le _
+  have after : Mem.loadInt (record c st i) (countSlot c.counts (.ofNat j)) 4 =
+      (if j = i then some (degree c i : Int) else Mem.loadInt st.mem (countSlot c.counts (.ofNat j)) 4) := by
+    unfold record
+    rw [load_store_other _ _ _ _ _ _ (fun x hx y hy eq =>
+      sep.counts _ bound j jb y hy x hx eq.symm)]
+    by_cases eq : j = i
+    · subst j
+      rw [load_store_same _ _ _ _ (by decide) (by omega) (by omega)]
+      exact (ite_eq_left rfl).symm
+    · rw [load_store_other _ _ _ _ _ _ (distinct_bins _ j i (by omega) (by omega) eq)]
+      exact (ite_eq_right eq).symm
+  unfold advance
+  dsimp only
+  split <;> try rw [load_store_other _ _ _ _ _ _ (sep.countHigh j jb)]
+  all_goals split <;> try rw [load_store_other _ _ _ _ _ _ (sep.countLow j jb)]
+  all_goals exact after
+
+private theorem scan_count (c : Cell n) (st : Counters) (i len j : Nat)
+    (fit : n < 2^31) (endAt : i+len ≤ n) (jb : j < n) (sep : SeparateCounts c) :
+    Mem.loadInt (scan c i len st).mem (countSlot c.counts (.ofNat j)) 4 =
+      if i ≤ j ∧ j < i+len then some (degree c j : Int)
+      else Mem.loadInt st.mem (countSlot c.counts (.ofNat j)) 4 := by
+  induction len generalizing st i with
+  | zero => rw [scan,ite_eq_right (by omega)]
+  | succ k ih =>
+    rw [scan,ih (advance c st i) (i+1) (by omega),advance_count _ _ _ _ fit (by omega) jb sep]
+    by_cases eq : j = i
+    · subst j
+      simp [show i < i+(k+1) by omega]
+    · simp only [ite_eq_right eq]
+      by_cases incl : i ≤ j ∧ j < i+(k+1)
+      · simp [incl,show i+1 ≤ j ∧ j < i+1+k by omega]
+      · simp [incl,show ¬(i+1 ≤ j ∧ j < i+1+k) by omega]
+
+/-- Both native arrays passed on to redistribution, the per-position counts
+    and their full histogram, agree with HexGraphIso after the counting loop. -/
+theorem linked_count_arrays (s : MachineData) (c : Cell n) (st : Counters)
+    (fit : n < 2^31) (cell : c.first ≤ c.last) (lastBound : c.last < n)
+    (frame : s.regs.rbp = c.frame) (labels : s.regs.rbx = c.labels)
+    (state : s.dmem = st.mem) (index : s.regs.r8 = .ofNat c.first)
+    (room : mapped c c.first (c.last+1-c.first) st) (separate : SeparateCounts c)
+    (image : BinsAt c st) (zero : ∀ k ≤ n, st.frequency k = 0#32) :
+    let counts := countsOf c.ctx c.lab c.splitter c.first c.last
+    Eventually (step1 LinkedSearch.executable) (fun t => t.pc = nontrivialExe.addrOf 252 ∧
+      (∀ k ≤ n, Mem.loadInt t.data.dmem (countSlot c.buckets (.ofNat k)) 4 =
+        some ((counts.countP (· == k)) : Int)) ∧
+      (∀ (off v : Nat), counts[off]? = some v →
+        Mem.loadInt t.data.dmem (countSlot c.counts (.ofNat (c.first+off))) 4 = some (v : Int)) ∧
+      t.data.dmem = (scan c c.first (c.last+1-c.first) st).mem)
+      ⟨s,nontrivialExe.addrOf 214⟩ := by
+  dsimp only
+  apply eventually_weaken _ _ _ _ _ (linked_histogram s c st fit cell lastBound frame labels state index
+    room separate.toSeparateBins image zero)
+  rintro t ⟨pc,hist,written⟩
+  refine ⟨pc,hist,?_,written⟩
+  intro off v entry
+  have inRange : off < c.last+1-c.first := by
+    apply Nat.lt_of_not_ge
+    intro bad
+    rw [List.getElem?_eq_none (by simpa only [countsOf,List.length_map,List.length_range] using bad)] at entry
+    contradiction
+  have value : degree c (c.first+off) = v := by simpa [countsOf,inRange,degree] using entry
+  rw [written,scan_count _ _ _ _ _ fit (by omega) (by omega) separate,ite_eq_left (by omega),value]
+
 end NautyVerified.Standalone.CountPass
