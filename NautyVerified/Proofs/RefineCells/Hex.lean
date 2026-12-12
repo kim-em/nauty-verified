@@ -16,7 +16,7 @@ bounds on that state the caller needs to continue.
 
 namespace NautyVerified.RefineCells
 
-open NautyVerified.Spec Hex.GraphIso.Nauty
+open NautyVerified.Spec Hex.GraphIso.Nauty NautyVerified.Spec.Ntc
 
 /-! ## Words -/
 
@@ -362,5 +362,195 @@ theorem fill_eq (count : Nat → Int) : ∀ (bucket : Nat → Int) (k i : Nat),
     · rw [ite_eq_right h]
       have : ((count i).toNat == j) = false := by simp; omega
       simp [this]
+
+/-! ## The group scan -/
+
+theorem scanStep_zero (level : Int) (cell1 cell2 i : Nat) (s : Scan) (h : s.bucket i = 0) :
+    scanStep level cell1 cell2 i s = s := by
+  simp [scanStep, h]
+
+theorem scanStep_pos (level : Int) (cell1 cell2 i : Nat) (s : Scan) {m : Nat}
+    (h : s.bucket i = (m : Int)) (hm : 0 < m) :
+    let r := scanStep level cell1 cell2 i s
+    r.c1 = s.c1 + m ∧
+    r.maxcell = (if (m : Int) > s.maxcell then (m : Int) else s.maxcell) ∧
+    r.bucket = upd s.bucket i s.c1 ∧
+    r.longcode = RefineCells.mash s.longcode (i + s.c1.toNat) ∧
+    r.maxpos = (if (m : Int) > s.maxcell then s.c1 else s.maxpos) ∧
+    r.active = (if s.c1 ≠ (cell1 : Int) then addElt s.active s.c1.toNat else s.active) ∧
+    r.hint = (if s.c1 ≠ (cell1 : Int) ∧ (m : Int) = 1 then s.c1 else s.hint) ∧
+    r.numcells = (if s.c1 ≠ (cell1 : Int) then s.numcells + 1 else s.numcells) ∧
+    r.ptn = (if s.c1 + m ≤ (cell2 : Int) then upd s.ptn (s.c1 + m - 1).toNat level else s.ptn) := by
+  intro r
+  have hm0 : ¬ (m : Int) = 0 := by omega
+  have hsub : s.c1 + (m : Int) - s.c1 = m := by omega
+  simp only [r, scanStep, h, hm0, ite_false, hsub]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (repeat' split) <;>
+    first | rfl | contradiction | (exfalso; omega) | simp_all
+
+theorem windowStep_eq {n : Nat} (level cell1 cell2 v c1 k : Nat) (mc : Int) (s : RefineSt n) :
+    let w := windowStep level cell1 cell2 v c1 (c1 + k) mc s
+    w.lab = s.lab ∧
+    w.longcode = Hex.GraphIso.Nauty.mash s.longcode (v + c1) ∧
+    w.maxpos = (if Int.ofNat k > mc then c1 else s.maxpos) ∧
+    w.active = (if (c1 != cell1) = true then s.active.insert c1 else s.active) ∧
+    w.numcells = (if (c1 != cell1) = true then s.numcells + 1 else s.numcells) ∧
+    w.hint = (if (c1 != cell1) = true ∧ (k == 1) = true then c1 else s.hint) ∧
+    w.ptn = (if c1 + k ≤ cell2 then s.ptn.set! (c1 + k - 1) level else s.ptn) := by
+  intro w
+  have hk : c1 + k - c1 = k := by omega
+  simp only [w, windowStep, hk]
+  by_cases h1 : Int.ofNat k > mc <;> by_cases h2 : (c1 != cell1) = true <;>
+    by_cases h3 : (k == 1) = true <;> by_cases h4 : c1 + k ≤ cell2 <;>
+    simp only [h1, h2, h3, h4, ite_true, ite_false, Bool.false_eq_true, and_self, and_true,
+      and_false] <;>
+    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-! ## The scan against `windowScan` -/
+
+theorem placed_full {cs : List Nat} {bmin : Nat} (hmin : ∀ x ∈ cs, bmin ≤ x) (k : Nat) :
+    placed cs.toArray bmin cs.toArray.size k = multOf cs (bmin + k) := by
+  rw [placed_eq_take_countP _ _ _ _ (Nat.le_refl _) (fun q hq => by
+      simp only [List.size_toArray] at hq
+      rw [show cs.toArray[q]! = cs[q]! by simp, getElem!_pos cs q hq]
+      exact hmin _ (List.getElem_mem hq)),
+    List.toList_toArray, List.take_of_length_le (by simp)]
+  rfl
+
+theorem baseOff_le (A : Array Nat) (bmin k : Nat) : baseOff A bmin k ≤ A.size := by
+  rw [baseOff]
+  exact Nat.le_trans List.countP_le_length (by simp)
+
+theorem baseOff_zero (A : Array Nat) (bmin : Nat) : baseOff A bmin 0 = 0 := by
+  simp [baseOff]
+
+/-- The scan's state against `windowScan`'s, before the value `i`; `c1` and
+`mc` are `windowScan`'s position and largest group so far. -/
+structure SRel (n M level cell1 : Nat) (cs : List Nat) (bmin bmax : Nat) (st0 : RefineSt n)
+    (i : Nat) (sc : Scan) (c1 : Nat) (mc : Int) (st : RefineSt n) : Prop where
+  pos : sc.c1 = c1
+  pos_eq : c1 = cell1 + baseOff cs.toArray bmin (i - bmin)
+  maxcell : sc.maxcell = mc
+  ptn : ∀ j < n, sc.ptn j = st.ptn[j]!
+  psize : st.ptn.size = n
+  active : SetRep sc.active M st.active
+  numcells : sc.numcells = st.numcells
+  hint : sc.hint = st.hint
+  maxpos : sc.maxpos = st.maxpos
+  longcode : sc.longcode = st.longcode
+  todo : ∀ j, i ≤ j → j ≤ bmax → sc.bucket j = multOf cs j
+  done : ∀ j, bmin ≤ j → j < i → 0 < multOf cs j →
+    sc.bucket j = cell1 + baseOff cs.toArray bmin (j - bmin)
+  lab : st.lab = st0.lab
+  pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
+  hint_lt : st.hint < n
+  maxpos_lt : st.maxpos < n
+  nc : st.numcells ≤ st0.numcells + (c1 - cell1)
+
+theorem range_succ_map_add (i k : Nat) :
+    (List.range (k + 1)).map (i + ·) = i :: (List.range k).map ((i + 1) + ·) := by
+  rw [List.range_succ_eq_map, List.map_cons, List.map_map, Nat.add_zero]
+  exact congrArg _ (List.map_congr_left fun o _ => by simp only [Function.comp]; omega)
+
+theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat} {st0 : RefineSt n}
+    (hlen : cs.length = cell2 + 1 - cell1) (h12 : cell1 ≤ cell2) (h2n : cell2 < n)
+    (hmin : ∀ x ∈ cs, bmin ≤ x) :
+    ∀ (k i : Nat) (sc : Scan) (c1 : Nat) (mc : Int) (st : RefineSt n), bmin ≤ i →
+      i + k = bmax + 1 → SRel n M level cell1 cs bmin bmax st0 i sc c1 mc st →
+      ∃ c1' mc', SRel n M level cell1 cs bmin bmax st0 (i + k)
+        (scan (level : Int) cell1 cell2 k i sc) c1' mc'
+        (windowScan level cell1 cell2 cs ((List.range k).map (i + ·)) c1 mc st)
+  | 0, i, sc, c1, mc, st, _, _, h => ⟨c1, mc, by simpa [scan, windowScan] using h⟩
+  | k + 1, i, sc, c1, mc, st, hi, hk, h => by
+    have hA : cs.toArray.size = cell2 + 1 - cell1 := by simp [hlen]
+    have hb := h.todo i (Nat.le_refl _) (by omega)
+    have hbo : baseOff cs.toArray bmin (i + 1 - bmin) = baseOff cs.toArray bmin (i - bmin) +
+        multOf cs i := by
+      rw [show i + 1 - bmin = (i - bmin) + 1 by omega, baseOff_succ, placed_full hmin,
+        show bmin + (i - bmin) = i by omega]
+    have hle := baseOff_le cs.toArray bmin (i + 1 - bmin)
+    rw [scan, range_succ_map_add, windowScan, show i + (k + 1) = (i + 1) + k by omega]
+    by_cases hm : multOf cs i > 0
+    · rw [ite_eq_left hm]
+      generalize hmv : multOf cs i = m at *
+      have hc1 := h.pos_eq
+      have hcm : c1 + m ≤ cell2 + 1 := by omega
+      have hcn : c1 < n := by omega
+      obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ := scanStep_pos (level : Int) cell1 cell2 i sc hb hm
+      obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := windowStep_eq level cell1 cell2 i c1 m mc st
+      refine scan_sim hlen h12 h2n hmin k (i + 1) _ (c1 + m) _ _ (by omega) (by omega) ?_
+      have hsc := h.pos
+      have hmc := h.maxcell
+      have hptn := h.ptn
+      have hps := h.psize
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [e1, hsc]; push_cast; rfl
+      · omega
+      · rw [e2, hmc, Int.ofNat_eq_natCast]
+      · intro j hj
+        rw [e9, f7, hsc]
+        by_cases hc : c1 + m ≤ cell2
+        · rw [ite_eq_left (by omega), ite_eq_left hc]
+          simp only [upd]
+          by_cases hjc : j = c1 + m - 1
+          · rw [ite_eq_left (by omega), hjc, Array.getElem!_set!_self _ _ _ (by omega)]
+          · rw [ite_eq_right (by omega), Array.getElem!_set!_ne _ _ _ _ (Ne.symm hjc), hptn j hj]
+        · rw [ite_eq_right (by omega), ite_eq_right hc, hptn j hj]
+      · rw [f7]; split
+        · rw [Array.size_set!, hps]
+        · exact hps
+      · rw [e6, f4, hsc]
+        by_cases hcc : c1 = cell1
+        · rw [ite_eq_right (by omega), ite_eq_right (by simp [hcc])]; exact h.active
+        · rw [ite_eq_left (by omega), ite_eq_left (by simpa using hcc), Int.toNat_natCast]
+          exact setRep_addElt h.active hcn
+      · rw [e8, f5, hsc, h.numcells]
+        by_cases hcc : c1 = cell1
+        · rw [ite_eq_right (by omega), ite_eq_right (by simp [hcc])]
+        · rw [ite_eq_left (by omega), ite_eq_left (by simpa using hcc)]; push_cast; rfl
+      · rw [e7, f6, hsc, h.hint]
+        by_cases hcc : c1 = cell1
+        · rw [ite_eq_right (by omega), ite_eq_right (by simp [hcc])]
+        · by_cases h1 : m = 1
+          · rw [ite_eq_left (by omega), ite_eq_left (by simp [hcc, h1])]
+          · rw [ite_eq_right (by omega), ite_eq_right (by simp [h1])]
+      · rw [e5, f3, hsc, hmc, h.maxpos, Int.ofNat_eq_natCast]
+        split <;> rfl
+      · rw [e4, f2, hsc, h.longcode, Int.toNat_natCast, mash_eq]
+      · intro j hj1 hj2
+        rw [e3]; simp only [upd]
+        rw [ite_eq_right (by omega)]
+        exact h.todo j (by omega) hj2
+      · intro j hj1 hj2 hj3
+        rw [e3]; simp only [upd]
+        by_cases hji : j = i
+        · rw [ite_eq_left hji, hsc, hji, hc1]; push_cast; rfl
+        · rw [ite_eq_right hji]; exact h.done j hj1 (by omega) hj3
+      · rw [f1]; exact h.lab
+      · intro j hj
+        rw [f7]; split
+        · by_cases hjc : j = c1 + m - 1
+          · right; rw [hjc, Array.getElem!_set!_self _ _ _ (by omega)]
+          · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hjc)]; exact h.pkeep j hj
+        · exact h.pkeep j hj
+      · rw [f6]; split
+        · exact hcn
+        · exact h.hint_lt
+      · rw [f3]; split
+        · exact hcn
+        · exact h.maxpos_lt
+      · rw [f5]; have := h.nc; split <;> omega
+    · rw [ite_eq_right hm]
+      have hm0 : multOf cs i = 0 := by omega
+      rw [hm0] at hb
+      rw [scanStep_zero _ _ _ _ _ (by simpa using hb)]
+      refine scan_sim hlen h12 h2n hmin k (i + 1) _ c1 _ _ (by omega) (by omega) ?_
+      exact { h with
+        pos_eq := by rw [hbo, hm0, Nat.add_zero]; exact h.pos_eq
+        todo := fun j hj1 hj2 => h.todo j (by omega) hj2
+        done := fun j hj1 hj2 hj3 => h.done j hj1 (by
+          rcases Nat.lt_or_ge j i with h' | h'
+          · exact h'
+          · exfalso; rw [show j = i by omega, hm0] at hj3; omega) hj3 }
 
 end NautyVerified.RefineCells
