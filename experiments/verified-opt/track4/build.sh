@@ -77,7 +77,7 @@ json.dump({
   "gcc_default_arch": [l for l in subprocess.run([cc, "-v"], capture_output=True, text=True).stderr.split()
                        if l.startswith("--with-arch") or l.startswith("--with-tune")],
   "binutils": tool("ld", "--version"),
-  "commands": cmds,
+  "commands": [c.replace(str(root), "$ROOT") for c in cmds],
   "sources_sha256": {p.name: sha(p) for p in sorted((root / "c/nauty-2.9.3").glob("*.[ch]"))}
                     | {p.name: sha(p) for p in sorted((root / "c/harness").glob("*.[ch]"))}
                     | {p.name: sha(p) for p in sorted((root / "experiments/verified-opt/track4").glob("*.[cS]"))},

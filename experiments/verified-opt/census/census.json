@@ -1,0 +1,1044 @@
+{
+ "kraken_revision": "7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21",
+ "elfs": {
+  "dense": {
+   "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408",
+   "instructions": 12119,
+   "distinct_forms": 4579,
+   "not_covered": 243,
+   "indirect_branches_star_dropped": {
+    "othernode0": 9,
+    "firstpathnode0": 6,
+    "extra_autom": 1,
+    "extra_level": 1,
+    "nauty": 7,
+    "maketargetcell": 1,
+    "doref": 3,
+    "filterschreier.constprop.0": 1
+   },
+   "gaps": {
+    "cltq": {
+     "count": 101,
+     "functions": {
+      "main": 1,
+      "nv_write": 1,
+      "othernode0": 6,
+      "nauty": 3,
+      "sortparallel": 3,
+      "permset": 3,
+      "itos": 13,
+      "fmptn": 3,
+      "maketargetcell": 2,
+      "breakout": 1,
+      "writeperm": 43,
+      "fmperm": 1,
+      "doref": 1,
+      "isautom": 1,
+      "refine": 8,
+      "refine1": 1,
+      "targetcell": 2,
+      "filterschreier.constprop.0": 1,
+      "getorbits": 2,
+      "getorbitsmin": 2,
+      "pruneset": 3
+     },
+     "examples": [
+      "cltq"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "syscall": {
+     "count": 23,
+     "functions": {
+      "nv_write": 2,
+      "nv_read": 8,
+      "malloc": 1,
+      "calloc": 1,
+      "exit": 3,
+      "fprintf": 1,
+      "fwrite": 1,
+      "putc": 1,
+      "fputc": 1,
+      "gettimeofday": 1,
+      "nv_start": 3
+     },
+     "examples": [
+      "syscall"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pxor xmm,xmm": {
+     "count": 20,
+     "functions": {
+      "calloc": 1,
+      "firstpathnode0": 2,
+      "extra_level": 1,
+      "nauty": 2,
+      "targetcell": 1,
+      "addpermutation": 2,
+      "newgroup": 1,
+      "getorbits": 1,
+      "getorbitsmin": 1,
+      "pruneset": 2,
+      "grouporder": 4,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "pxor\t%xmm0, %xmm0",
+      "pxor\t%xmm1, %xmm1",
+      "pxor\t%xmm3, %xmm3"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movsd xmm,mem": {
+     "count": 9,
+     "functions": {
+      "firstpathnode0": 2,
+      "extra_level": 2,
+      "grouporder": 5
+     },
+     "examples": [
+      "movsd\t%xmm0, (%rax)",
+      "movsd\t%xmm2, (%rbp)"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movsd mem,xmm": {
+     "count": 8,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 1,
+      "grouporder": 3,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "movsd\t30114(%rip), %xmm1",
+      "movsd\t40441(%rip), %xmm1",
+      "movsd\t42420(%rip), %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "comisd xmm,xmm": {
+     "count": 8,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 2,
+      "grouporder": 2,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "comisd\t%xmm1, %xmm0",
+      "comisd\t%xmm4, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movd xmm,reg": {
+     "count": 7,
+     "functions": {
+      "fmptn": 4,
+      "doref": 2,
+      "grouporder": 1
+     },
+     "examples": [
+      "movd\t%xmm0, %eax",
+      "movd\t%xmm0, %edx",
+      "movd\t%xmm1, %eax"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "mulsd mem,xmm": {
+     "count": 5,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "grouporder": 1,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "mulsd\t(%rax), %xmm0",
+      "mulsd\t(%rbp), %xmm2",
+      "mulsd\t3143(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "divsd xmm,xmm": {
+     "count": 5,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 1,
+      "grouporder": 2
+     },
+     "examples": [
+      "divsd\t%xmm1, %xmm0",
+      "divsd\t%xmm4, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movd reg,xmm": {
+     "count": 5,
+     "functions": {
+      "sortparallel": 4,
+      "grouporder": 1
+     },
+     "examples": [
+      "movd\t%edx, %xmm6",
+      "movd\t%edx, %xmm7",
+      "movd\t%esi, %xmm5"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cvtsi2sd reg,xmm": {
+     "count": 4,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "grouporder": 2
+     },
+     "examples": [
+      "cvtsi2sd\t%eax, %xmm0",
+      "cvtsi2sd\t%ebp, %xmm0",
+      "cvtsi2sd\t%r9d, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movd mem,xmm": {
+     "count": 4,
+     "functions": {
+      "fmptn": 2,
+      "doref": 2
+     },
+     "examples": [
+      "movd\t(%rbx,%rax,4), %xmm0",
+      "movd\t(%rbx,%rax,4), %xmm1",
+      "movd\t184(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "por xmm,xmm": {
+     "count": 4,
+     "functions": {
+      "targetcell": 4
+     },
+     "examples": [
+      "por\t%xmm0, %xmm2",
+      "por\t%xmm0, %xmm3",
+      "por\t%xmm4, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "psrldq imm,xmm": {
+     "count": 4,
+     "functions": {
+      "targetcell": 2,
+      "grouporder": 2
+     },
+     "examples": [
+      "psrldq\t$4, %xmm0",
+      "psrldq\t$8, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq reg,xmm": {
+     "count": 3,
+     "functions": {
+      "memset": 1,
+      "addpermutation": 2
+     },
+     "examples": [
+      "movq\t%r12, %xmm0",
+      "movq\t%rbp, %xmm2",
+      "movq\t%rdi, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "pand xmm,xmm": {
+     "count": 3,
+     "functions": {
+      "shortprune": 1,
+      "longprune": 1,
+      "targetcell": 1
+     },
+     "examples": [
+      "pand\t%xmm1, %xmm0",
+      "pand\t%xmm1, %xmm4"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movddup xmm,xmm": {
+     "count": 2,
+     "functions": {
+      "memset": 1,
+      "addpermutation": 1
+     },
+     "examples": [
+      "movddup\t%xmm1, %xmm0",
+      "movddup\t%xmm2, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cltd": {
+     "count": 2,
+     "functions": {
+      "nauty": 1,
+      "filterschreier.constprop.0": 1
+     },
+     "examples": [
+      "cltd"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq xmm,mem": {
+     "count": 2,
+     "functions": {
+      "sortparallel": 2
+     },
+     "examples": [
+      "movq\t%xmm0, (%rax)",
+      "movq\t%xmm0, (%rdi)"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "addsd mem,xmm": {
+     "count": 2,
+     "functions": {
+      "writegroupsize": 1,
+      "ran_init_time": 1
+     },
+     "examples": [
+      "addsd\t30072(%rip), %xmm0",
+      "addsd\t3096(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pabsd mem,xmm": {
+     "count": 2,
+     "functions": {
+      "doref": 2
+     },
+     "examples": [
+      "pabsd\t32(%rsp), %xmm0",
+      "pabsd\t48(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq xmm,reg": {
+     "count": 2,
+     "functions": {
+      "targetcell": 2
+     },
+     "examples": [
+      "movq\t%xmm2, %rsi",
+      "movq\t%xmm3, %rdi"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "cvtsi2sdq mem,xmm": {
+     "count": 2,
+     "functions": {
+      "ran_init_time": 2
+     },
+     "examples": [
+      "cvtsi2sdq\t(%rsp), %xmm1",
+      "cvtsi2sdq\t8(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cvttsd2si xmm,reg": {
+     "count": 2,
+     "functions": {
+      "ran_init_time": 2
+     },
+     "examples": [
+      "cvttsd2si\t%xmm0, %r11"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "hlt": {
+     "count": 1,
+     "functions": {
+      "_start": 1
+     },
+     "examples": [
+      "hlt"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cwtl": {
+     "count": 1,
+     "functions": {
+      "othernode0": 1
+     },
+     "examples": [
+      "cwtl"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "btsq imm,mem": {
+     "count": 1,
+     "functions": {
+      "nauty": 1
+     },
+     "examples": [
+      "btsq\t$63, (%r12)"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq mem,xmm": {
+     "count": 1,
+     "functions": {
+      "nauty": 1
+     },
+     "examples": [
+      "movq\t178640(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "pinsrq imm,mem,xmm": {
+     "count": 1,
+     "functions": {
+      "nauty": 1
+     },
+     "examples": [
+      "pinsrq\t$1, 178621(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pminsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "fmptn": 1
+     },
+     "examples": [
+      "pminsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pandn xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "targetcell": 1
+     },
+     "examples": [
+      "pandn\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pinsrq imm,reg,xmm": {
+     "count": 1,
+     "functions": {
+      "addpermutation": 1
+     },
+     "examples": [
+      "pinsrq\t$1, %rax, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pcmpeqd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "pcmpeqd\t%xmm3, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "psubd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "psubd\t%xmm0, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "mulsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "mulsd\t%xmm0, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "addsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "addsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "comisd mem,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "comisd\t3133(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "subsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "subsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    }
+   }
+  },
+  "sparse": {
+   "sha256": "867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875",
+   "instructions": 16209,
+   "distinct_forms": 5568,
+   "not_covered": 277,
+   "indirect_branches_star_dropped": {
+    "othernode0": 9,
+    "firstpathnode0": 6,
+    "extra_autom": 1,
+    "extra_level": 1,
+    "nauty": 7,
+    "maketargetcell": 1,
+    "doref": 3,
+    "filterschreier.constprop.0": 1
+   },
+   "gaps": {
+    "cltq": {
+     "count": 108,
+     "functions": {
+      "main": 2,
+      "nv_write": 1,
+      "othernode0": 6,
+      "nauty": 3,
+      "sortparallel": 3,
+      "permset": 3,
+      "itos": 13,
+      "fmptn": 3,
+      "maketargetcell": 2,
+      "breakout": 1,
+      "writeperm": 43,
+      "fmperm": 1,
+      "doref": 1,
+      "sortindirect": 3,
+      "sortints": 1,
+      "sortweights": 3,
+      "targetcell_sg": 1,
+      "refine_sg": 9,
+      "sg_to_nauty": 1,
+      "filterschreier.constprop.0": 1,
+      "getorbits": 2,
+      "getorbitsmin": 2,
+      "pruneset": 3
+     },
+     "examples": [
+      "cltq"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pxor xmm,xmm": {
+     "count": 23,
+     "functions": {
+      "main": 1,
+      "calloc": 1,
+      "firstpathnode0": 2,
+      "extra_level": 1,
+      "nauty": 2,
+      "copy_sg": 2,
+      "nauty_to_sg": 1,
+      "addpermutation": 2,
+      "newgroup": 1,
+      "getorbits": 1,
+      "getorbitsmin": 1,
+      "pruneset": 2,
+      "grouporder": 4,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "pxor\t%xmm0, %xmm0",
+      "pxor\t%xmm1, %xmm1",
+      "pxor\t%xmm4, %xmm4"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "syscall": {
+     "count": 23,
+     "functions": {
+      "nv_write": 2,
+      "nv_read": 8,
+      "malloc": 1,
+      "calloc": 1,
+      "exit": 3,
+      "fprintf": 1,
+      "fwrite": 1,
+      "putc": 1,
+      "fputc": 1,
+      "gettimeofday": 1,
+      "nv_start": 3
+     },
+     "examples": [
+      "syscall"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movd reg,xmm": {
+     "count": 14,
+     "functions": {
+      "sortparallel": 4,
+      "sortints": 4,
+      "sortweights": 4,
+      "distvals": 1,
+      "grouporder": 1
+     },
+     "examples": [
+      "movd\t%eax, %xmm5",
+      "movd\t%edx, %xmm6",
+      "movd\t%edx, %xmm7"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movsd xmm,mem": {
+     "count": 9,
+     "functions": {
+      "firstpathnode0": 2,
+      "extra_level": 2,
+      "grouporder": 5
+     },
+     "examples": [
+      "movsd\t%xmm0, (%rax)",
+      "movsd\t%xmm2, (%rbp)"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movsd mem,xmm": {
+     "count": 8,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 1,
+      "grouporder": 3,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "movsd\t46130(%rip), %xmm1",
+      "movsd\t56457(%rip), %xmm1",
+      "movsd\t58436(%rip), %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "comisd xmm,xmm": {
+     "count": 8,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 2,
+      "grouporder": 2,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "comisd\t%xmm1, %xmm0",
+      "comisd\t%xmm4, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq xmm,mem": {
+     "count": 7,
+     "functions": {
+      "sortparallel": 2,
+      "sortindirect": 1,
+      "sortints": 2,
+      "sortweights": 2
+     },
+     "examples": [
+      "movq\t%xmm0, (%rax)",
+      "movq\t%xmm0, (%rdi)",
+      "movq\t%xmm0, (%rsi)"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "movd xmm,reg": {
+     "count": 7,
+     "functions": {
+      "fmptn": 4,
+      "doref": 2,
+      "grouporder": 1
+     },
+     "examples": [
+      "movd\t%xmm0, %eax",
+      "movd\t%xmm0, %edx",
+      "movd\t%xmm1, %eax"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "psubq xmm,xmm": {
+     "count": 6,
+     "functions": {
+      "copy_sg": 6
+     },
+     "examples": [
+      "psubq\t%xmm3, %xmm0",
+      "psubq\t%xmm3, %xmm2",
+      "psubq\t%xmm3, %xmm5"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "mulsd mem,xmm": {
+     "count": 5,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "grouporder": 1,
+      "ran_init_time": 2
+     },
+     "examples": [
+      "mulsd\t(%rax), %xmm0",
+      "mulsd\t(%rbp), %xmm2",
+      "mulsd\t3255(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "divsd xmm,xmm": {
+     "count": 5,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "writegroupsize": 1,
+      "grouporder": 2
+     },
+     "examples": [
+      "divsd\t%xmm1, %xmm0",
+      "divsd\t%xmm4, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cvtsi2sd reg,xmm": {
+     "count": 4,
+     "functions": {
+      "firstpathnode0": 1,
+      "extra_level": 1,
+      "grouporder": 2
+     },
+     "examples": [
+      "cvtsi2sd\t%eax, %xmm0",
+      "cvtsi2sd\t%ebp, %xmm0",
+      "cvtsi2sd\t%r9d, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movd mem,xmm": {
+     "count": 4,
+     "functions": {
+      "fmptn": 2,
+      "doref": 2
+     },
+     "examples": [
+      "movd\t(%rbx,%rax,4), %xmm0",
+      "movd\t(%rbx,%rax,4), %xmm1",
+      "movd\t184(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "psrldq imm,xmm": {
+     "count": 4,
+     "functions": {
+      "copy_sg": 2,
+      "grouporder": 2
+     },
+     "examples": [
+      "psrldq\t$4, %xmm0",
+      "psrldq\t$8, %xmm0",
+      "psrldq\t$8, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq reg,xmm": {
+     "count": 3,
+     "functions": {
+      "memset": 1,
+      "addpermutation": 2
+     },
+     "examples": [
+      "movq\t%r12, %xmm0",
+      "movq\t%rbp, %xmm2",
+      "movq\t%rdi, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "pcmpgtq xmm,xmm": {
+     "count": 3,
+     "functions": {
+      "copy_sg": 3
+     },
+     "examples": [
+      "pcmpgtq\t%xmm2, %xmm0",
+      "pcmpgtq\t%xmm5, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pblendvb xmm,xmm,xmm": {
+     "count": 3,
+     "functions": {
+      "copy_sg": 3
+     },
+     "examples": [
+      "pblendvb\t%xmm0, %xmm1, %xmm4",
+      "pblendvb\t%xmm0, %xmm2, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movddup xmm,xmm": {
+     "count": 2,
+     "functions": {
+      "memset": 1,
+      "addpermutation": 1
+     },
+     "examples": [
+      "movddup\t%xmm1, %xmm0",
+      "movddup\t%xmm2, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cltd": {
+     "count": 2,
+     "functions": {
+      "nauty": 1,
+      "filterschreier.constprop.0": 1
+     },
+     "examples": [
+      "cltd"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq mem,xmm": {
+     "count": 2,
+     "functions": {
+      "nauty": 1,
+      "sortindirect": 1
+     },
+     "examples": [
+      "movq\t(%r8), %xmm0",
+      "movq\t194976(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "pand xmm,xmm": {
+     "count": 2,
+     "functions": {
+      "shortprune": 1,
+      "longprune": 1
+     },
+     "examples": [
+      "pand\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "addsd mem,xmm": {
+     "count": 2,
+     "functions": {
+      "writegroupsize": 1,
+      "ran_init_time": 1
+     },
+     "examples": [
+      "addsd\t3208(%rip), %xmm0",
+      "addsd\t46088(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pabsd mem,xmm": {
+     "count": 2,
+     "functions": {
+      "doref": 2
+     },
+     "examples": [
+      "pabsd\t32(%rsp), %xmm0",
+      "pabsd\t48(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pmovsxdq xmm,xmm": {
+     "count": 2,
+     "functions": {
+      "copy_sg": 2
+     },
+     "examples": [
+      "pmovsxdq\t%xmm0, %xmm0",
+      "pmovsxdq\t%xmm0, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "paddq xmm,xmm": {
+     "count": 2,
+     "functions": {
+      "copy_sg": 2
+     },
+     "examples": [
+      "paddq\t%xmm0, %xmm1",
+      "paddq\t%xmm1, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cvtsi2sdq mem,xmm": {
+     "count": 2,
+     "functions": {
+      "ran_init_time": 2
+     },
+     "examples": [
+      "cvtsi2sdq\t(%rsp), %xmm1",
+      "cvtsi2sdq\t8(%rsp), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cvttsd2si xmm,reg": {
+     "count": 2,
+     "functions": {
+      "ran_init_time": 2
+     },
+     "examples": [
+      "cvttsd2si\t%xmm0, %r11"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "hlt": {
+     "count": 1,
+     "functions": {
+      "_start": 1
+     },
+     "examples": [
+      "hlt"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "cwtl": {
+     "count": 1,
+     "functions": {
+      "othernode0": 1
+     },
+     "examples": [
+      "cwtl"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "btsq imm,mem": {
+     "count": 1,
+     "functions": {
+      "nauty": 1
+     },
+     "examples": [
+      "btsq\t$63, (%r12)"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pinsrq imm,mem,xmm": {
+     "count": 1,
+     "functions": {
+      "nauty": 1
+     },
+     "examples": [
+      "pinsrq\t$1, 194957(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pminsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "fmptn": 1
+     },
+     "examples": [
+      "pminsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "movq xmm,reg": {
+     "count": 1,
+     "functions": {
+      "copy_sg": 1
+     },
+     "examples": [
+      "movq\t%xmm4, %rsi"
+     ],
+     "kraken_error": "unexpected identifier; expected x64_reg_name"
+    },
+    "pinsrq imm,reg,xmm": {
+     "count": 1,
+     "functions": {
+      "addpermutation": 1
+     },
+     "examples": [
+      "pinsrq\t$1, %rax, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "pcmpeqd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "pcmpeqd\t%xmm3, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "psubd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "psubd\t%xmm0, %xmm1"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "mulsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "grouporder": 1
+     },
+     "examples": [
+      "mulsd\t%xmm0, %xmm2"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "addsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "addsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "comisd mem,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "comisd\t3245(%rip), %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    },
+    "subsd xmm,xmm": {
+     "count": 1,
+     "functions": {
+      "ran_init_time": 1
+     },
+     "examples": [
+      "subsd\t%xmm1, %xmm0"
+     ],
+     "kraken_error": "unexpected identifier; expected '\u2e29'"
+    }
+   }
+  }
+ }
+}

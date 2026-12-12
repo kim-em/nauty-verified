@@ -1,0 +1,59 @@
+{
+  "nauty_release": {
+    "url": "https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_3.tar.gz",
+    "sha256": "9fc4edae04f88a0f5883985be3b39cf7f898fd6cc96e96b9ee25452743cc1b5b"
+  },
+  "configure": "./configure --enable-generic",
+  "configure_selected": {
+    "CC": "gcc",
+    "CFLAGS": "-O4 -mpopcnt",
+    "libnautyL_object_rule": "gcc -O4 -mpopcnt -c -DWORDSIZE=64 <unit>.c -o <unit>L.o"
+  },
+  "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+  "gcc_default_arch": [
+    "--with-tune=generic",
+    "--with-arch_64=x86-64-v2",
+    "--with-arch_32=x86-64"
+  ],
+  "binutils": "GNU ld version 2.41-50.amzn2023.0.5",
+  "commands": [
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/nauty.c -o nauty.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/nautil.c -o nautil.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/naugraph.c -o naugraph.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/nausparse.c -o nausparse.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/schreier.c -o schreier.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 $ROOT/c/nauty-2.9.3/naurng.c -o naurng.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 -I$ROOT/c/harness $ROOT/c/harness/dense_main.c -o dense_main.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc -I$ROOT/c/nauty-2.9.3 -I$ROOT/c/harness $ROOT/c/harness/sparse_main.c -o sparse_main.o",
+    "gcc -O4 -mpopcnt -c -DWORDSIZE=64 $ROOT/c/harness/zalloc.c -o zalloc.o",
+    "gcc -O4 -mpopcnt -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -fno-strict-aliasing -c $ROOT/experiments/verified-opt/track4/freestanding.c -o freestanding.o",
+    "gcc -c $ROOT/experiments/verified-opt/track4/start.S -o start.o",
+    "gcc -static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack -o ../dense start.o freestanding.o dense_main.o zalloc.o nauty.o nautil.o naugraph.o schreier.o naurng.o",
+    "gcc -static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack -o ../sparse start.o freestanding.o sparse_main.o zalloc.o nauty.o nautil.o nausparse.o schreier.o naurng.o"
+  ],
+  "sources_sha256": {
+    "naugraph.c": "256a04bfdf554f43ca25fef50c1d339c6dd7223e274c0e811383c9c644f8434f",
+    "naurng.c": "47238eeecc8139e889c48d016a5d708b709db80b1d049ecccb50fecf45ff1948",
+    "naurng.h": "fe5bd6d039cf10e5aa5a449c4720b12f3c55d30a5b336d4de7a7a2b9625b4d8d",
+    "nausparse.c": "254695eae303075e819b54d68f5ca6c1e3005306e6d32874cc3bb552e3044bc5",
+    "nausparse.h": "5d02bb5a7640f08348a1a71bf31faedc032cc4c6fd55afdc1ace62e983612d65",
+    "nautil.c": "92262d9b5c2597965a3dcf60e5351d101336b8d6cdfd62d6f724089508c721ec",
+    "naututil.h": "08213056ee6b78dc0e5d3fa4a36df8f5a29c1f8b625d51d557354e2837fa4b03",
+    "nauty.c": "d4ca7e89c5500e8a242c7a088c882ac1d11cd5738b51fd718f381f67be35dd04",
+    "nauty.h": "3843db09a5a659c7fb20251abdc722cd055e541fd233268c9a5be9fd86161982",
+    "schreier.c": "ddfed8d79e641b4509e94398b36f11e21bf3372bb8fa7f872de140f6c900c594",
+    "schreier.h": "a3b1d9a53bf905c4e3fcb33754b306a69d02939ac1925b1a717fb10652d95f3e",
+    "sorttemplates.c": "f5a5ac90adfd400ddd43499b5a06d98f45ea6aa03a0eafa95dab1f89b923a64d",
+    "dense_main.c": "9a79d17b177df36fac11c9d9a6e4393441be1f5d93d257a3af2199e132490ea5",
+    "io_stdio.c": "ba21fca363fdae33e5d2e7be9c11b26bc177e0cac7d01372cb9cef80c7e5aa79",
+    "nv_io.h": "1718cfc41e81d99bd5cbb67f3f559f88f3646d10db38aab1753c0af8e25d9960",
+    "sparse_main.c": "6ce18ac99c959f5baae4de57c91c7e0d7321981897718cf1d7b0fffc8f7a632a",
+    "zalloc.c": "8a94975bdce09ecb4b4608cabce3386e192feadabc0a9a2718dfcf15d0c06fe3",
+    "freestanding.c": "c941c3709b1691ea63285e338a7555140170719dde4f1cc0d8049daae4218ac0",
+    "start.S": "6fbb328cf4cda65440528e5abe4efdc57230c806d381b6fa5894f5e5766ad6a6"
+  },
+  "elf_sha256": {
+    "dense": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408",
+    "sparse": "867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875"
+  }
+}
