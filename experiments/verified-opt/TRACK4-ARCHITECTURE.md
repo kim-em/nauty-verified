@@ -121,6 +121,8 @@ The extensions form a patch series against `7e805ea` in `experiments/verified-op
 
 ## 6. Estimates (dense; sparse adds roughly 35%, since the search and nautil code are shared)
 
+Status (2026-12-12): L0 is done (`dense_load`, the whole-program layout and per-chunk transfer, `Track4/Dense/`), and so is the first contract: `nextelement`, 58 instructions, 737 lines, about 2.5 s of kernel time (`Track4/Fn/`). Kernel time is negligible. The cost is proof engineering, at about 13 lines per instruction for a leaf with a loop. The reusable pieces for the next proofs are `WordsAt`, the load lemmas, the bsr lemmas, and the block-lemma pattern in `Track4/Fn/Nextelement.lean`.
+
 | Piece | Estimate |
 |---|---|
 | Kraken extensions, with tests | 1–2 days |
