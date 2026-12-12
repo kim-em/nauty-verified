@@ -40,7 +40,11 @@ branch that discharges the site.
 | othernode0 0x4029e7, 0x402ed2 (`call *%r10`) | userautomproc | `userautomproc != NULL` | taken: `bssOf … .userautomproc = emitGeneratorA`; called through the bundle's `UserautomC` | othernode0 contract | pending (reached, not discharged) |
 | firstpathnode0 0x4038d2, othernode0 0x402560 | usercanonproc | `usercanonproc != NULL` | options field is NULL | search contracts | pending |
 | nautil_check 0x40641c/0x406426, 0x406441/0x40644b; naugraph_check 0x40917c/0x409186, 0x4091a1/0x4091ab | fwrite + exit | `WORDSIZE != 64`, version `<= 0x7273` | caller passes `rdi = 64`, `rcx = 0x7274` (`CheckC` pre) | `dense_nautil_check_spec`, `dense_naugraph_check_spec` (Fn/Nauty/Small.lean) | discharged (uncommitted) |
-| nauty 0x404079/0x404083, 0x404e45..0x404e6a; densenauty 0x4098b0/0x4098ba | fwrite + exit | bad options, or allocation failure | options valid; zalloc contract | nauty / densenauty contracts | pending |
+| nauty 0x404e2f..0x404e6a | fwrite, fwrite, exit | `options->dispatch == NULL` | `OptsAt`: dispatch = `dispA` | `Track4.Fn.NautyBody.seg_a` (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
+| nauty 0x404079/0x404083 | fwrite + exit | a NULL dispatch slot | `DispAt` slot values | `seg_b2` (refine/refine1 slot), `seg_c` (updatecan, targetcell, cheapautom) (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
+| nauty 0x404968, 0x404008, 0x403ebc | fprintf tails (m too large, n out of range), n = 0 block | `m > 1024`, `n > 64*m`, `n == 0` | contract bounds `M ≤ 1024`, `n ≤ 64*M`, `0 < n` | `seg_c` (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
+| nauty 0x404dd0 | canong NULL tail | `canong == NULL` | contract `pc ≠ 0` | nauty contract | pending |
+| densenauty 0x4098b0/0x4098ba | fwrite + exit | allocation failure | zalloc contract | densenauty contract | pending |
 
 Indirect calls (`call *%rax`, `*%r10`, `dispatch+…`) target the slots of `dispatch_graph`, which
 the search contracts resolve to `isautomA`, `testcanlabA`, `updatecanA`, `refineA`/`refine1A`,
