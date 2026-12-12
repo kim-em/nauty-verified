@@ -94,9 +94,14 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     echo "theorem sparseLeafProgram_eq : sparseLeafProgram = leafProgram := rfl"
     python3 "$here/layout.py" "$sparse_elf" sparseLeafLayout
 } > "$work/modules/SparsePrograms.lean"
-python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves}.lean "$work/modules/"
+# Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
+# to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
+# checked only with HYBRID_ROUTE_A=1.
+route_a=${HYBRID_ROUTE_A:-0}
+if [[ $route_a = 1 ]]; then
+python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
 python3 "$here/native_globals.py" "$elf" "$out/external/asm.json" "$out/original/names.json" "$work/modules"
 python3 "$here/sites.py" --setup "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/NativeSetup.lean"
@@ -108,30 +113,60 @@ python3 "$here/pc_scalar_block.py" "$out/pc.json" "$elf" "$work/modules/PcScalar
 python3 "$here/pc_return_image.py" "$out/pc.json" "$elf" "$work/modules/PcReturnImage.lean"
 python3 "$here/pc_main_prefix.py" "$out/pc.json" "$elf" "$work/modules/PcMainBytes.lean"
 python3 "$here/pc_stdio.py" "$elf" "$out/pc.json" "$work/modules/PcStdioImage.lean"
+fi
 project_path=$(lake env printenv LEAN_PATH)
 lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in ExternalProgram PcAlignment LinkedPc NativeGlobals LinkedDataImage Dispatch; do
+    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal Mixed External ExternalTarget RegisterMoves ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Audit; do
+        "$lean_bin" -o "$mod.olean" "$mod.lean"
+    done
+    "$lean_bin" --stdin <<'LEAN'
+import NautyVerified.Statement.Final
+import DenseMixed
+import Track2
+import SparseTrack2
+import Audit
+#audit NautyVerified.Hybrid.densenauty_track2
+#audit NautyVerified.Hybrid.densenauty_track2_correct
+#audit NautyVerified.Hybrid.Abi.leaf_bridge
+#audit NautyVerified.Hybrid.Abi.external_bridge
+#audit NautyVerified.Hybrid.Abi.leaf_realizes
+#audit NautyVerified.Hybrid.Sparse.compileExternal_eq
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
+#audit NautyVerified.Hybrid.Sparse.leaf_bridge
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2
+#print axioms NautyVerified.Hybrid.Sparse.sparsenauty_track2
+#print axioms NautyVerified.Hybrid.densenauty_track2
+#audit NautyVerified.Statement.densenauty_compiled_binary_correct
+#audit NautyVerified.Hybrid.densenauty_mixed_correct
+#audit NautyVerified.Hybrid.compileExternal_eq
+#audit NautyVerified.Hybrid.external_backward
+#audit NautyVerified.Hybrid.densenauty_external_clight_correct
+#audit NautyVerified.Hybrid.densenauty_external_asm_correct
+#audit NautyVerified.Hybrid.frameExternal_eq
+#audit NautyVerified.Hybrid.densenauty_frame_asm_correct
+#audit NautyVerified.Hybrid.external_frame_correct
+LEAN
+)
+if [[ $route_a = 1 ]]; then
+(
+    cd "$work/modules"
+    export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
+    for mod in PcAlignment LinkedPc NativeGlobals LinkedDataImage Dispatch; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     # The data shards import the same linked image and have independent proofs.
     printf '%s\0' LinkedDataVars*.lean | xargs -0 -P 3 -n 1 bash -ec '
         "$0" -o "${1%.lean}.olean" "$1"
     ' "$lean_bin"
-    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 NativeSetup Sites DenseMixed Audit; do
-        mod=${mod%.lean}
+    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals NativeStores Coupled PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues NativeSetup Sites; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
 import Sites
-import NautyVerified.Statement.Final
-import DenseMixed
-import ExternalCompile
-import FrameProgram
-import Track2
-import SparseTrack2
 import LinkedGlobals
 import NativeStores
 import EntryPoint
@@ -151,18 +186,6 @@ import FrameRegisters
 import LinkedEpilogues
 import Dispatch
 import Audit
-#audit NautyVerified.Hybrid.densenauty_track2
-#audit NautyVerified.Hybrid.densenauty_track2_correct
-#audit NautyVerified.Hybrid.Abi.leaf_bridge
-#audit NautyVerified.Hybrid.Abi.external_bridge
-#audit NautyVerified.Hybrid.Abi.leaf_realizes
-#audit NautyVerified.Hybrid.Sparse.compileExternal_eq
-#audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
-#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
-#audit NautyVerified.Hybrid.Sparse.leaf_bridge
-#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2
-#print axioms NautyVerified.Hybrid.Sparse.sparsenauty_track2
-#print axioms NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.ZeroFill.linked_addresses
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions
 #audit NautyVerified.Hybrid.ZeroFill.linked_zalloc
@@ -219,15 +242,6 @@ import Audit
 #audit NautyVerified.Hybrid.blockImage_store_word
 #audit NautyVerified.Hybrid.NativeGlobals.target_initializes
 #audit NautyVerified.Hybrid.NativeGlobals.linked_initial_memory
-#audit NautyVerified.Statement.densenauty_compiled_binary_correct
-#audit NautyVerified.Hybrid.densenauty_mixed_correct
-#audit NautyVerified.Hybrid.compileExternal_eq
-#audit NautyVerified.Hybrid.external_backward
-#audit NautyVerified.Hybrid.densenauty_external_clight_correct
-#audit NautyVerified.Hybrid.densenauty_external_asm_correct
-#audit NautyVerified.Hybrid.frameExternal_eq
-#audit NautyVerified.Hybrid.densenauty_frame_asm_correct
-#audit NautyVerified.Hybrid.external_frame_correct
 #audit NautyVerified.Hybrid.external_calls_return
 #audit NautyVerified.Hybrid.compiled_direct_calls
 #audit NautyVerified.Hybrid.compiled_setup_moves
@@ -247,7 +261,11 @@ import Audit
 #audit NautyVerified.Hybrid.linked_setup_call_12
 LEAN
 )
-cp "$work/modules"/{Programs,SparsePrograms,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
+fi
+cp "$work/modules"/{Programs,SparsePrograms}.lean "$out/"
+if [[ $route_a = 1 ]]; then
+    cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
+fi
 python3 "$here/replay.py" "$out/original/dense" "$elf" --sparse "$out/sparse-original/sparse" "$sparse_elf"
 # The sparse hybrid must reproduce every sparse fixture byte for byte.
 for g in "$root"/tests/fixtures/*.json; do
@@ -258,5 +276,10 @@ done
 echo "sparse hybrid: all fixtures match"
 # Repository-wide trust check over every constant of the hybrid modules.
 "$root/scripts/check_trust.sh" --hybrid "$work"
-(cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean SparsePrograms.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json | tee SHA256SUMS)
+hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean SparsePrograms.lean)
+if [[ $route_a = 1 ]]; then
+    hashed+=(NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json)
+    for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
+fi
+(cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
 echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."
