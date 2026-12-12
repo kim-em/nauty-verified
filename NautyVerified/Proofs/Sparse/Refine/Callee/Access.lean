@@ -131,18 +131,18 @@ theorem eval_ptmp {p : ident} {ty : Cfrontend.Ctypes.type} {w : val} (h : PTree.
     Exec.evalExpr sge empty_env le m (.Etempvar p ty) = some w := h
 
 /-- `lab[a]` from the temporary `lab`. -/
-theorem eval_labP (hm : Mem m L G t S) (hl : PTree.get id.lab le = some (.Vptr L.bl L.lofs))
-    (hn : n < 2147483648) {a : expr} {c : Nat}
+theorem eval_labP (hok : Ok n L) (hm : Mem m L G t S) (hl : PTree.get id.lab le = some (.Vptr L.bl L.lofs))
+    {a : expr} {c : Nat}
     (ha : Exec.evalExpr sge empty_env le m a = some (.Vint (ir c))) (hty : typeof a = tint) (hc : c < n) :
     Exec.evalExpr sge empty_env le m (ix id.lab a) = some (.Vint (ir t.lab[c]!)) :=
-  eval_idx (pe := .Etempvar id.lab (tptr tint)) hm.lab hn hl rfl rfl rfl a c hc ha hty
+  eval_idx (pe := .Etempvar id.lab (tptr tint)) hm.lab (by have := hok.nlt; omega) hl rfl rfl rfl a c hc ha hty
 
 /-- `ptn[a]` from the temporary `ptn`. -/
-theorem eval_ptnP (hm : Mem m L G t S) (hp : PTree.get id.ptn le = some (.Vptr L.bp L.pofs))
-    (hn : n < 2147483648) {a : expr} {c : Nat}
+theorem eval_ptnP (hok : Ok n L) (hm : Mem m L G t S) (hp : PTree.get id.ptn le = some (.Vptr L.bp L.pofs))
+    {a : expr} {c : Nat}
     (ha : Exec.evalExpr sge empty_env le m a = some (.Vint (ir c))) (hty : typeof a = tint) (hc : c < n) :
     Exec.evalExpr sge empty_env le m (ix id.ptn a) = some (.Vint (ir t.ptn[c]!)) :=
-  eval_idx (pe := .Etempvar id.ptn (tptr tint)) hm.ptn hn hp rfl rfl rfl a c hc ha hty
+  eval_idx (pe := .Etempvar id.ptn (tptr tint)) hm.ptn (by have := hok.nlt; omega) hp rfl rfl rfl a c hc ha hty
 
 /-- `cst[a]`, `CELLSTART` through `cst`. -/
 theorem eval_cst (hm : Mem m L G t S) (hp : PTree.get id.«cst» le = some (.Vptr L.b1 Ptrofs.zero))

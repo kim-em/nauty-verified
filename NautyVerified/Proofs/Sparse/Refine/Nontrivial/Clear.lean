@@ -1,12 +1,10 @@
-import NautyVerified.Proofs.Sparse.Refine.Ops
-import NautyVerified.Proofs.Sparse.Refine.Nontrivial.Model
-import NautyVerified.Proofs.Sparse.Distvals.Search
+import NautyVerified.Proofs.Sparse.Refine.Callee.Access
 
 /-!
 # The first-touch clearing of `refine_sg`'s nontrivial pass
 
 `wp_storeHits`: `HITS[a] = x` as a `Frame` step. `wp_clearLoop`:
-`do HITS[lab[k]] = 0; while (ptn[k++] > level);` from the start `a` of a cell
+`do hts[lab[k]] = 0; while (ptn[k++] > level);` in `refine_sg_hits`, from the start `a` of a cell
 ending at `e` zeroes the hit counts of the cell's vertices (the fold of
 `clear_writes`), leaving `k = e + 1`.
 -/
@@ -26,7 +24,7 @@ open Hex.GraphIso.Nauty.Sparse (RefineSt Graph)
 
 attribute [local instance] NautyEnv.sparse
 
-variable {xi : ExternalCalls} {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
+variable {xi : ExternalCalls} {f : function} {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
 
 theorem eval_binop {e : env} {le : temp_env} {m : mem} {op : Cfrontend.Cop.binary_operation}
     {a1 a2 : expr} {ty : Cfrontend.Ctypes.type} {v1 v2 : val}
@@ -83,16 +81,16 @@ theorem foldl_set_succ (lab : Array Nat) (A : Array Nat) {a p : Nat} (hp : a ≤
 
 /-- The clearing loop over the cell `[a, e]`. -/
 theorem wp_clearLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L G t S)
-    (hr : Rep L t S) (ht : Tmp le L t) (hlab : ∀ i < n, t.lab[i]! < n)
+    (hr : Rep L t S) {st : Nat} (ht : Callee.HT le L n st) (hlab : ∀ i < n, t.lab[i]! < n)
     {a e : Nat} (hae : a ≤ e) (hen : e < n)
     (hin : ∀ q, a ≤ q → q < e → L.level < t.ptn[q]!) (hend : t.ptn[e]! ≤ L.level)
     (hk : PTree.get id.«k» le = some (.Vint (ir a)))
     (hQ : ∀ le' m', Mem m' L G t { S with w3 := clearCell t.lab a (e + 1 - a) S.w3 } →
       Frame L m m' →
       PTree.get id.«k» le' = some (.Vint (ir (e + 1))) →
-      (∀ x, x ∉ [id.«k», idOf 752] → PTree.get x le' = PTree.get x le) →
+      (∀ x, x ∉ [id.«k», idOf 705] → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi sge F clearLoop Q empty_env le m := by
+    Wp xi sge f clearLoopH Q empty_env le m := by
   have hnl := hok.nlt
   have hll := hok.levlt
   let W (p : Nat) : Array Nat := (List.range' a (p - a)).foldl (fun h l => h.set! t.lab[l]! 0) S.w3
@@ -101,18 +99,18 @@ theorem wp_clearLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : M
   let I := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
     e' = empty_env ∧ ∃ p, a ≤ p ∧ p ≤ e ∧ v = e - p ∧ Mem m' L G t { S with w3 := W p } ∧
       Frame L m m' ∧ PTree.get id.«k» le' = some (.Vint (ir p)) ∧
-      ∀ x, x ∉ [id.«k», idOf 752] → PTree.get x le' = PTree.get x le
+      ∀ x, x ∉ [id.«k», idOf 705] → PTree.get x le' = PTree.get x le
   let J := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
     e' = empty_env ∧ ∃ p, a ≤ p ∧ p ≤ e ∧ v = e - p ∧ Mem m' L G t { S with w3 := W (p + 1) } ∧
       Frame L m m' ∧ PTree.get id.«k» le' = some (.Vint (ir p)) ∧
-      ∀ x, x ∉ [id.«k», idOf 752] → PTree.get x le' = PTree.get x le
+      ∀ x, x ∉ [id.«k», idOf 705] → PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := e - a)
     ⟨rfl, rfl, a, Nat.le_refl _, hae, rfl, by simpa [W] using hm, Frame.refl _ _, hk,
       fun _ _ => rfl⟩
   · rintro v tr e' le' m' ⟨rfl, rfl, p, hap, hpe, rfl, hm', hf, hkp, ho⟩
     have ht' := ht.frame ho (by decide)
     wp_step; wp_step
-    refine wp_storeHits hok hm' (hWs p) (eval_lab hok hm' ht' (show Exec.evalExpr sge empty_env le' m'
+    refine Callee.wp_storeHts hok hm' (hWs p) ht'.hts (Callee.eval_labP hok hm' ht'.lab (show Exec.evalExpr sge empty_env le' m'
       (tv id.«k») = _ from hkp) rfl (by omega)) rfl (hlab p (by omega)) (x := 0) rfl rfl ?_
     intro m'' hm'' hf'
     refine ⟨by simp, rfl, p, hap, hpe, rfl, ?_, hf.trans hf', hkp, ho⟩
@@ -124,14 +122,14 @@ theorem wp_clearLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : M
     simp only [Exec.evalExpr, hkp]
     wp_step
     simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
-    let le2 := PTree.set id.«k» (.Vint (ir ((p : Int) + 1))) (PTree.set (idOf 752) (.Vint (ir p)) le')
-    have ho2 : ∀ x, x ∉ [id.«k», idOf 752] → PTree.get x le2 = PTree.get x le := fun x hx => by
+    let le2 := PTree.set id.«k» (.Vint (ir ((p : Int) + 1))) (PTree.set (idOf 705) (.Vint (ir p)) le')
+    have ho2 : ∀ x, x ∉ [id.«k», idOf 705] → PTree.get x le2 = PTree.get x le := fun x hx => by
       rw [temps_gso _ _ (fun h => hx (by simp [h])), temps_gso _ _ (fun h => hx (by simp [h])), ho x hx]
-    have ht2 : Tmp le2 L t := ht.frame ho2 (by decide)
+    have ht2 : Callee.HT le2 L n st := ht.frame ho2 (by decide)
     apply wp_if_eval
-    have h752 : Exec.evalExpr sge empty_env le2 m' (tv (idOf 752)) = some (.Vint (ir p)) := by
+    have h705 : Exec.evalExpr sge empty_env le2 m' (tv (idOf 705)) = some (.Vint (ir p)) := by
       simp only [Exec.evalExpr, le2]; rw [temps_gso _ _ (by decide), temps_gss]
-    rw [eval_binop (eval_ptn hok hm' ht2 h752 rfl (by omega))
+    rw [eval_binop (Callee.eval_ptnP hok hm' ht2.ptn h705 rfl (by omega))
       (show Exec.evalExpr sge empty_env le2 m' (tv id.«level») = _ from ht2.level)]
     simp only [typeof, cop]
     have hpl := hr.ptnSmall p (by omega)
