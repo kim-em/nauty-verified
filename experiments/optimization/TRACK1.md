@@ -1123,6 +1123,34 @@ Each is rebuilt on the current default (`w2swar`, `w2hoist` on isautomw2; `bcmar
 None reaches the bar. With CSE the hoisted loads are already shared, so `hoist` and `marks` no
 longer remove anything; SWAR is still a call per word.
 
+### What the `data_start` bucket is
+
+`counters/profile.py` assigns each sampled PC to the nearest ELF symbol below it. `data_start`
+(weak, in `.data`) is the highest symbol it considers, so every PC in a shared library (libc,
+ld.so) lands there. `perf record -e cycles:u -c 200000` over the 149 corpus inputs, sorted by
+DSO and symbol (`.lake/perf/{dense,sparse}-syms.txt`), splits it. perf's call graphs (fp, lbr,
+dwarf) are refused at `perf_event_paranoid` 2, which was left unchanged, so the libc symbols are
+grouped by name. The program's own `memcpy`/`memmove` calls through the PLT (`copy_sg`,
+`getorbitsmin`) were counted with an `LD_PRELOAD` shim: there are none on the corpus, so all
+the `memmove` time is stdio's internal buffer copying.
+
+Trio guard ELFs, Mcycles summed over the corpus, one run each:
+
+| Part | sparse | dense |
+| --- | ---: | ---: |
+| verified program (CompCert) | 6968 (52.7%) | 26984 (88.8%) |
+| libc `printf` path (`vfprintf`, `xsputn`, `strchrnul`, ...) from `nv_write` | 2729 (20.6%) | 665 (2.2%) |
+| libc `scanf` path (`vfscanf`, `strtoll`, `sputbackc`, ...) from `nv_read` | 2487 (18.8%) | 2392 (7.9%) |
+| libc `memmove` (stdio buffers) | 595 (4.5%) | 116 (0.4%) |
+| `nv_read`/`nv_write` themselves (`io_stdio.c`, gcc -O2) | 81 (0.6%) | 51 (0.2%) |
+| `nauty_zalloc` (`zalloc.c`) | 211 (1.6%) | 79 (0.3%) |
+| ld.so and other startup | 34 (0.3%) | 42 (0.1%) |
+| unattributed (`[unknown]`) | 68 (0.5%) | 38 (0.1%) |
+| total, including the driving shell | 13217 | 30398 |
+
+So the bucket is real I/O: `io_stdio.c`'s stdio calls cost about 5.9 Gcycles (45%) of sparse
+and 3.2 Gcycles (10.7%) of dense. zalloc and startup are small.
+
 ### Remaining ideas
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
