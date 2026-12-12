@@ -144,6 +144,27 @@ trivout3a against track 2 is 1.046× on geomean and 1.048× on total time.
 
 **Host load.** Load was lighter than in frames 1–4. CPU 102 was 21% busy before and 11% after, and the load average went from 67 to 74. Track 4's total, 14.56 s, matches frame 0's 14.59 s.
 
+### Frame 6 (sparse): track 1 hitlist
+
+The artifact is the ELF `d190530d4540e80250787f264c7d6c7978a54408693e4f0e2df2149d4b5ea877` from opt/track1 @ 0bf273f (guard 420d36e). I copied it from `.lake/guard-hitlist/` and checked the hash.
+- **Theorem:** `SparseCandidate.Correct`, proved by `SparseCandidate.accepted`.
+- **Guard:** `c_guard.py --sparse --build .lake/guard-hitlist`.
+- **Audit:** "Full C proof passed for this sparse compiler input" and `'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]`. The log is `/tmp/t1_guard.log`, lines 70381–70383; opt-track1 has no `.lake/guard-hitlist*.log`.
+
+**Run.** [runs/frame6-sparse](runs/frame6-sparse) interleaves hitlist, stock CompCert, the track-2 sparse hybrid and track 4 for 8 rounds. Every output matched the expected output. Dense frame 6 is identical to frame 5.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs stock CompCert (geomean, total) |
+|---|---:|---:|---:|
+| track 1 hitlist | 5.63 s | 0.526×, 0.504× | **1.019×, 1.049×** |
+| track 2 hybrid | 5.83 s | 0.519×, 0.487× | 1.005×, 1.013× |
+| stock CompCert | 5.90 s | 0.517×, 0.481× | 1 |
+| track 4 | 2.84 s | 1 | — |
+
+- hitlist against track 2 is 1.014× on geomean and 1.035× on total time.
+- hitlist is more than 2% faster than stock on 48 instances and more than 2% slower on 10.
+
+**Host load.** This was a quiet run: CPU 147 was 3% busy before and 2% after, with a load average of 64–67.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

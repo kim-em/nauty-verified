@@ -1,0 +1,13 @@
+{
+ "dense": [],
+ "sparse": [
+  {"label": "track1-hitlist", "role": "track1", "path": ".lake/verified-opt/track1-hitlist/sparse",
+   "build": "opt/track1 @ 0bf273f (guard 420d36e): c_guard.py --sparse ... --build .lake/guard-hitlist; ELF copied from that worktree's .lake/guard-hitlist/sparse, sha256 checked"},
+  {"label": "track1-stock-compcert", "role": "track1-baseline", "path": ".lake/verified-opt/stock-sparse/sparse",
+   "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-sparse --sparse --check"},
+  {"label": "track2-hybrid", "role": "track2", "path": ".lake/verified-opt/track2/sparse-hybrid",
+   "build": "frame 3 artifact (opt/track2 @ 3ec89bc)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ]
+}
