@@ -4,8 +4,9 @@ import NautyVerified.Source.Link
 # Compiling the linked program
 
 `compileProgram` runs CompCert4Lean's `transf_c_program` on a linked
-`Csyntax` program with the driver's O0 configuration, as
-`Prototype.compileDecoded` does for one translation unit, and returns the
+`Csyntax` program with `config` (O0 plus constant propagation, CSE and
+redundancy elimination), as `Prototype.compileDecoded` does for one
+translation unit, and returns the
 assembly interchange JSON together with the assembly name of every
 identifier, for the bridge's `print_named` operation.
 -/
@@ -15,8 +16,10 @@ namespace NautyVerified.Build
 open Lean CompCert4Lean CompCert4Lean.Prototype
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 
-/-- The configuration the theorem is about: O0, no PIC, no PIE, no common symbols. -/
-def config : Config.CompilerConfig := Prototype.cfg
+/-- The configuration the theorem is about: the driver's O0 configuration (no PIC, no PIE,
+no common symbols, no tail calls) with constant propagation, float constants, CSE and
+redundancy elimination switched on. -/
+def config : Config.CompilerConfig := Config.pinnedLinuxX86_64 false 2 false true true true false
 
 def inlining : Backend.Inlining.InliningConfig :=
   Prototype.inlineCfg
