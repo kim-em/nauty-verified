@@ -14,7 +14,6 @@ namespace NautyVerified.Proofs.Sparse.Distvals
 
 open Std.Do
 open Hex.GraphIso.Nauty.Sparse
-set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
 
 /-- The breadth-first search state: distances, queue, and its two cursors. -/
