@@ -182,8 +182,35 @@ That is within noise, so it is not proved. Under CompCert the global reloads are
 
 ## Next C optimizations
 
-Each is ranked by the stock and window profiles.
+### window2 profile
 
-1. **Hoist global loads in refine's inner loops (`hoist`).** Explored over the unproved `window2` build at 1.036× total and 1.037× paired geomean on the 149 corpus. At O0, CompCert reloads `workset` and `bucket` from memory each iteration. Locals in temporaries avoid that. The proof change is confined to refine's nontrivial pass, but it touches every load there, including the window scans: `wp_scanLo`/`wp_scanHi` read `workset` as a global and would need a version over a pointer held in a temporary, and bestcell would then no longer share them.
-2. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
-3. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms, which is roughly 40% of the 0.38 s total over its 150 graphs. Its median graph is a few milliseconds. No search optimization can move its geomean. Static linking would, but that is a harness change.
+The profile used the same SIGPROF sampler as before, run on the guarded window2 ELF over the 149 corpus's dense inputs, 6 rounds, on one CPU (10342 samples):
+
+| Function | Share |
+| --- | --- |
+| `refine` | 60.3% |
+| ... trivial-splitter pass (cell scan `ptn[cell2] > level`, then the `ISELEMENT` partition) | about 30% of the total, half of refine |
+| ... nontrivial word-window intersection loop | about 8% |
+| `bestcell` | 16.9%, 69% of it in the windowed word loop |
+| libc, ld.so, kernel | 9.0% |
+| `isautom` | 7.3% |
+| `nextelement` | 3.1% |
+
+The trivial pass cannot skip cells. A cell with no neighbour of the splitter is still rotated by one position by the partition loop, and the spec fixes `lab` exactly. In refine, the cell scan reloads `ptn` and `level` from the stack every iteration, because CompCert spills them under refine's register pressure.
+
+### Measured and not proved
+
+All three were measured against the guarded window2 ELF (`2e7b5a77…`) on the 149 corpus. The machine was saturated, with the least busy CPU about 6% idle, and the same baseline varied from 14.8 s to 18.8 s total between runs.
+
+| Candidate | Change | Total ratio | Paired geomean |
+| --- | --- | ---: | ---: |
+| `hoist` | refine's nontrivial pass reads `workset`, `bucket` and `workperm` through locals | 0.900× | 0.923× |
+| `trivout` | refine's trivial pass outlined into a static function, so that its scan runs in registers | 1.024× | 1.015× |
+| `bcexit` | bestcell's word loop breaks once both setwords are nonzero | 0.943× | 0.964× |
+
+`hoist` and `bcexit` are slowdowns. The extra locals add register pressure, and the windows are short enough that a per-word exit test costs more than it saves. `trivout` is within the noise of this machine. It would also need a new function, with its own allocation certificate and a call in the proof, so it is not proved. It is worth re-measuring on a quiet machine.
+
+### Remaining ideas
+
+1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
+2. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms. Static linking would help, but that is a harness change.

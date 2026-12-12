@@ -77,8 +77,76 @@ def hoist_source(original):
     return text[:i] + body + text[j:]
 
 
+TRIVIAL_PASS = """            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+            {
+                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+                if (cell1 == cell2) continue;
+                c1 = cell1;
+                c2 = cell2;
+                while (c1 <= c2)
+                {
+                    labc1 = lab[c1];
+                    if (ISELEMENT(gptr,labc1))
+                        ++c1;
+                    else
+                    {
+                        lab[c1] = lab[c2];
+                        lab[c2] = labc1;
+                        --c2;
+                    }
+                }
+                if (c2 >= cell1 && c1 <= cell2)
+                {
+                    ptn[c2] = level;
+                    longcode = MASH(longcode,c2);
+                    ++*numcells;
+                    if (ISELEMENT(active,cell1) || c2-cell1 >= cell2-c1)
+                    {
+                        ADDELEMENT(active,c1);
+                        if (c1 == cell2) hint = c1;
+                    }
+                    else
+                    {
+                        ADDELEMENT(active,cell1);
+                        if (c2 == cell1) hint = cell1;
+                    }
+                }
+            }
+"""
+
+
+def trivial_out_source(original):
+    """window2, with refine's trivial-splitter pass outlined into a static function, so that
+    its loops are register-allocated apart from the rest of refine."""
+    text = bestcell_window_source(original)
+    fn = ("static long\nrefine_trivial(set *gptr, int *lab, int *ptn, int level, int *numcells,\n"
+          "               set *active, int *hintp, long longcode, int n)\n{\n"
+          "    int c1,c2,labc1,cell1,cell2,hint;\n\n    hint = *hintp;\n"
+          + TRIVIAL_PASS.replace("\n            ", "\n    ").replace("            for (cell1", "    for (cell1", 1)
+          + "    *hintp = hint;\n    return longcode;\n}\n\n")
+    text = replace_once(text, "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,",
+                        fn + "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+    i = text.index("            gptr = GRAPHROW(g,lab[split1],M);\n")
+    j = i + len("            gptr = GRAPHROW(g,lab[split1],M);\n")
+    if text[j:j + len(TRIVIAL_PASS)] != TRIVIAL_PASS:
+        raise ValueError("trivial pass not found")
+    text = (text[:j] + "            longcode = refine_trivial(gptr,lab,ptn,level,numcells,active,&hint,longcode,n);\n"
+            + text[j + len(TRIVIAL_PASS):])
+    return text
+
+
+def bestcell_exit_source(original):
+    """window2, with bestcell's word loop stopping once both setwords are nonzero: the test
+    after the loop only asks whether both are nonzero."""
+    text = bestcell_window_source(original)
+    return replace_once(text,
+        "                setword2 |= workset[i] & ~gp[i];\n            }\n",
+        "                setword2 |= workset[i] & ~gp[i];\n"
+        "                if (setword1 != 0 && setword2 != 0) break;\n            }\n")
+
+
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source,
-              "hoist": hoist_source}
+              "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source}
 
 
 def sparse_marks_source(original):
