@@ -40,11 +40,13 @@ def Concrete : val → Prop
   | .Vint _ | .Vlong _ | .Vptr _ _ => True
   | _ => False
 
-/-- A region the call accesses. `arg` is the index of the argument holding its base pointer. -/
+/-- A region the call accesses. It starts `off` bytes after the pointer in argument
+`arg`. -/
 structure Region where
   arg : Nat
   len : Nat
   writes : Bool
+  off : Nat := 0
 
 /-- A footprint call: its signature, its regions and its computation, both of which
 see the arguments through `view`. The computation yields a result and the new
@@ -93,7 +95,8 @@ def locate (args : List val) : List Region → Option (List Loc)
   | [] => some []
   | r :: rs =>
     match args[r.arg]? with
-    | some (.Vptr b o) => (locate args rs).map (⟨b, o, r.len, r.writes⟩ :: ·)
+    | some (.Vptr b o) =>
+      (locate args rs).map (⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat r.off)), r.len, r.writes⟩ :: ·)
     | _ => none
 
 def byteOf : memval → Option byte
@@ -196,8 +199,10 @@ theorem locate_inject {f} {args args' : List val}
       obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
       obtain ⟨b', delta, map, hr'⟩ := h _ _ _ hr
       obtain ⟨rest', loc', all⟩ := locate_inject h hrest
-      exact ⟨⟨b', Ptrofs.add o (Ptrofs.repr delta), r.len, r.writes⟩ :: rest', by simp [locate, hr', loc'],
-        .cons _ _ ⟨delta, map, rfl, rfl, rfl⟩ all⟩
+      exact ⟨⟨b', Ptrofs.add (Ptrofs.add o (Ptrofs.repr delta)) (Ptrofs.repr (ZArith.BinInt.Z.of_nat r.off)),
+          r.len, r.writes⟩ :: rest', by simp [locate, hr', loc'],
+        .cons _ _ ⟨delta, map, by
+          simp only [Ptrofs.add_assoc_proof_api, Ptrofs.add_commut_proof_api (Ptrofs.repr delta)], rfl, rfl⟩ all⟩
     · cases e
 
 theorem concreteVal_some {v w : val} (h : concreteVal v = some w) : w = v ∧ Concrete v := by
