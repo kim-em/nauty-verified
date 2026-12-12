@@ -763,6 +763,49 @@ theorem loop_copy (cell2 : Nat) (hc2 : cell2 < E.P.n)
       refine cont d1 _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
       rw [← hres']; exact himg1
 
+/-- Instructions 164-183: put `cell1` into `active` and take `maxpos` out, unless
+    `cell1` is already there. -/
+theorem grp_active (cell1 : Nat) (hc1 : cell1 < E.P.n) (hmp : 0 ≤ S.maxpos ∧ S.maxpos < E.P.n)
+    (d : MachineData) (hrdi : d.regs.rdi.toBitVec = E.A) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell1)
+    (himg : E.Img S d.dmem)
+    (cont : ∀ (d' : MachineData) (a b c e : UInt64),
+      d'.regs = { d.regs with rax := a, rcx := b, rdx := c, r11 := e } → d'.zmms = d.zmms → d'.df = d.df →
+      E.Img { S with
+        active := if isElt S.active cell1 then S.active else delElt (addElt S.active cell1) S.maxpos.toNat }
+        d'.dmem → At 184 d' Q) :
+    At 164 d Q := by
+  have hn31 := h.n_lt
+  have := h.n_le
+  have := h.m_lt
+  have h40 : Mem.loadInt d.dmem (E.A + 40#64) 8 = some (E.active.toNat : Int) :=
+    (h.load_struct himg 40 8 (by omega)).trans h.p_active
+  have hw := h.load_word himg (cell1 / 64) (by omega)
+  refine at_seq (blk_atest d E.A E.active (S.active (cell1 / 64)) cell1 (by omega) hrdi hr14 h40 hw) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  by_cases hz : S.active (cell1 / 64) &&& bit cell1 = 0#64
+  · rw [if_pos hz]
+    have hne : isElt S.active cell1 = false := by simp [isElt, hz]
+    have himg1 : E.Img { S with active := addElt S.active cell1 }
+        (Mem.storeInt d1.dmem (E.active + BitVec.ofNat 64 (8 * (cell1 / 64))) 8
+          (S.active (cell1 / 64) ||| bit cell1).toInt) := by
+      rw [hm1]; exact h.store_word himg (cell1 / 64) (by omega) _ _ rfl
+    have h96 := maxpos_load himg1 h
+    have hu := h.load_word himg1 (S.maxpos.toNat / 64) (by omega)
+    refine at_seq (blk_aset d1 E.A E.active (E.active + BitVec.ofNat 64 (8 * (cell1 / 64))) (S.active (cell1 / 64))
+      _ cell1 S.maxpos.toNat (by omega) (by rw [hr1]) (by rw [hr1]) (by rw [hr1]; exact hrdi) (by rw [hr1])
+      (by rw [hm1]; exact hw) ?_ hu) ?_
+    · rw [h96, toNat_ofNat32' _ (by omega)]; congr 1; dsimp only; omega
+    intro d2 hr2 hz2 hm2 hdf2
+    refine cont d2 _ _ _ _ (by rw [hr2, hr1]) (by rw [hz2, hz1]) (by rw [hdf2, hdf1]) ?_
+    simp only [hne, Bool.false_eq_true, ↓reduceIte]
+    rw [hm2]
+    exact h.store_word himg1 (S.maxpos.toNat / 64) (by omega) _ _ rfl
+  · rw [if_neg hz]
+    have hin : isElt S.active cell1 = true := by simp [isElt, hz]
+    refine cont d1 _ _ _ _ (by rw [hr1]) hz1 hdf1 ?_
+    simp only [hin, ↓reduceIte]
+    rw [hm1]; exact himg
+
 end loops
 
 
