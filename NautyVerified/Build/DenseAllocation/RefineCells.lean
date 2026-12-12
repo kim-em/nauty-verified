@@ -1,0 +1,8 @@
+import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.RefineCells
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation refine_cells
+
+end NautyVerified.Build.DenseAllocations

@@ -485,7 +485,7 @@ def sparse_hitlist_source(original):
 
 
 SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source}
-candidate_source = trivial_out3a_source
+candidate_source = cells_pure_global
 
 
 if __name__ == "__main__":

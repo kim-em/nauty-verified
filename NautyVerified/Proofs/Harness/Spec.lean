@@ -49,9 +49,9 @@ def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 23
 def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 67
 def main : Common.Values.block := PArith.BinPos.Pos.of_nat 77
 def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 175
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 310
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 312
 def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 2
-def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 243
+def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 244
 end Block
 
 kernel_rfl find_options : Genv.find_symbol ge.genv_genv dense.id.«dense_main:options» = some Block.options

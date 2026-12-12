@@ -174,6 +174,23 @@ updatecan(graph *g, graph *canong, int *lab, int samerows, int m, int n)
 *                                                                            *
 *****************************************************************************/
 
+/* The state of refine's nontrivial-splitter cell loop (refine_cells). refine_cells reaches every
+   array it reads or writes through the struct. */
+struct nv_cells
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n,wlo,wn;
+    int hint,maxpos;
+    long longcode;
+};
+
+long refine_cells(struct nv_cells *a);
+
+static struct nv_cells nv_cells_arg;
+
 static long
 refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
        int *count, set *active, int *code, int m, int n, int split1,
@@ -204,6 +221,15 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");
 #endif
 
+    for (i = 0; i < n; ++i)
+    {
+        count[i] = 0;
+        workperm[i] = 0;
+        bucket[i] = 0;
+    }
+    bucket[n] = 0;
+    bucket[n+1] = 0;
+
     longcode = *numcells;
     split1 = -1;
     hint = 0;
@@ -233,70 +259,13 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
             wn -= wlo;
             longcode = MASH(longcode,split2-split1+1);
 
-            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
-            {
-                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
-                if (cell1 == cell2) continue;
-                i = cell1;
-                set1 = workset + wlo;
-                set2 = GRAPHROW(g,lab[i],m) + wlo;
-                cnt = 0;
-                for (c1 = wn; --c1 >= 0;)
-                    if ((x = ((*set1++) & (*set2++))) != 0)
-                        cnt += POPCOUNT(x);
-
-                count[i] = bmin = bmax = cnt;
-                bucket[cnt] = 1;
-                while (++i <= cell2)
-                {
-                    set1 = workset + wlo;
-                    set2 = GRAPHROW(g,lab[i],m) + wlo;
-                    cnt = 0;
-                    for (c1 = wn; --c1 >= 0;)
-                        if ((x = ((*set1++) & (*set2++))) != 0)
-                            cnt += POPCOUNT(x);
-
-                    while (bmin > cnt) bucket[--bmin] = 0;
-                    while (bmax < cnt) bucket[++bmax] = 0;
-                    ++bucket[cnt];
-                    count[i] = cnt;
-                }
-                if (bmin == bmax)
-                {
-                    longcode = MASH(longcode,bmin+cell1);
-                    continue;
-                }
-                c1 = cell1;
-                maxcell = -1;
-                for (i = bmin; i <= bmax; ++i)
-                    if (bucket[i])
-                    {
-                        c2 = c1 + bucket[i];
-                        bucket[i] = c1;
-                        longcode = MASH(longcode,i+c1);
-                        if (c2-c1 > maxcell)
-                        {
-                            maxcell = c2-c1;
-                            maxpos = c1;
-                        }
-                        if (c1 != cell1)
-                        {
-                            ADDELEMENT(active,c1);
-                            if (c2-c1 == 1) hint = c1;
-                            ++*numcells;
-                        }
-                        if (c2 <= cell2) ptn[c2-1] = level;
-                        c1 = c2;
-                    }
-                for (i = cell1; i <= cell2; ++i)
-                    workperm[bucket[count[i]]++] = lab[i];
-                for (i = cell1; i <= cell2; ++i) lab[i] = workperm[i];
-                if (!ISELEMENT(active,cell1))
-                {
-                    ADDELEMENT(active,cell1);
-                    DELELEMENT(active,maxpos);
-                }
-            }
+            nv_cells_arg.g = g; nv_cells_arg.lab = lab; nv_cells_arg.ptn = ptn; nv_cells_arg.numcells = numcells;
+            nv_cells_arg.count = count; nv_cells_arg.active = active; nv_cells_arg.workset = workset;
+            nv_cells_arg.bucket = bucket; nv_cells_arg.workperm = workperm; nv_cells_arg.level = level;
+            nv_cells_arg.m = M; nv_cells_arg.n = n; nv_cells_arg.wlo = wlo; nv_cells_arg.wn = wn; nv_cells_arg.hint = hint;
+            nv_cells_arg.maxpos = maxpos; nv_cells_arg.longcode = longcode;
+            longcode = refine_cells(&nv_cells_arg);
+            hint = nv_cells_arg.hint; maxpos = nv_cells_arg.maxpos;
         }
     }
 
@@ -304,6 +273,99 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     *code = CLEANUP(longcode);
 }
 #endif /* else case of MAXM==1 */
+
+/* refine_cells reads no global tables: set bits by shifts, POPCOUNT by SWAR
+   (or the popcnt instruction in the gcc stand-in, with -DNV_HWPOP). */
+#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
+#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
+#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
+#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+#ifdef NV_HWPOP
+#define NV_POP(x) __builtin_popcountl(x)
+#else
+#define NV_POP(x) (nv_t = (x) - (((x) >> 1) & 0x5555555555555555UL), \
+    nv_t = (nv_t & 0x3333333333333333UL) + ((nv_t >> 2) & 0x3333333333333333UL), \
+    nv_t = (nv_t + (nv_t >> 4)) & 0x0F0F0F0F0F0F0F0FUL, \
+    (int)((nv_t * 0x0101010101010101UL) >> 56))
+#endif
+
+long
+refine_cells(struct nv_cells *a)
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count,*bucket,*workperm;
+    set *active,*workset,*set1,*set2;
+    int level,m,n,wlo,wn,hint,maxpos,maxcell;
+    long longcode;
+    int i,c1,c2,cell1,cell2,cnt,bmin,bmax;
+    setword x,nv_t;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
+    active = a->active; workset = a->workset; bucket = a->bucket; workperm = a->workperm;
+    level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;
+    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;
+
+    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    {
+        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        if (cell1 == cell2) continue;
+        bmin = n + 1;
+        bmax = 0;
+        for (i = cell1; i <= cell2; ++i)
+        {
+            set1 = workset + wlo;
+            set2 = GRAPHROW(g,lab[i],m) + wlo;
+            cnt = 0;
+            for (c1 = wn; --c1 >= 0;)
+            {
+                x = (*set1++) & (*set2++);
+                cnt += NV_POP(x);
+            }
+            count[i] = cnt;
+            if (cnt < bmin) bmin = cnt;
+            if (cnt > bmax) bmax = cnt;
+        }
+        if (bmin == bmax)
+        {
+            longcode = MASH(longcode,bmin+cell1);
+            continue;
+        }
+        for (i = bmin; i <= bmax; ++i) bucket[i] = 0;
+        for (i = cell1; i <= cell2; ++i) ++bucket[count[i]];
+        c1 = cell1;
+        maxcell = -1;
+        for (i = bmin; i <= bmax; ++i)
+            if (bucket[i])
+            {
+                c2 = c1 + bucket[i];
+                bucket[i] = c1;
+                longcode = MASH(longcode,i+c1);
+                if (c2-c1 > maxcell)
+                {
+                    maxcell = c2-c1;
+                    maxpos = c1;
+                }
+                if (c1 != cell1)
+                {
+                    NV_ADD(active,c1);
+                    if (c2-c1 == 1) hint = c1;
+                    ++*numcells;
+                }
+                if (c2 <= cell2) ptn[c2-1] = level;
+                c1 = c2;
+            }
+        for (i = cell1; i <= cell2; ++i)
+            workperm[bucket[count[i]]++] = lab[i];
+        for (i = cell1; i <= cell2; ++i) lab[i] = workperm[i];
+        if (!NV_IS(active,cell1))
+        {
+            NV_ADD(active,cell1);
+            NV_DEL(active,maxpos);
+        }
+    }
+    a->hint = hint; a->maxpos = maxpos;
+    return longcode;
+}
 
 static long
 refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
