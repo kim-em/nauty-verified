@@ -1,0 +1,14 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "Kraken",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../../../.lake/kraken",
+   "copy": false,
+   "configFile": "lakefile.toml"}],
+ "name": "decodercheck",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

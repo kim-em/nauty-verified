@@ -1,0 +1,22 @@
+# Tests of the track-4 decoder (../proof/Track4/Decode.lean) against objdump.
+# Built separately from ../proof; see run.sh.
+name = "decodercheck"
+defaultTargets = ["decodercheck"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "Kraken"
+path = "../../../../.lake/kraken"
+
+# The decoder, compiled from the proof's source file.
+[[lean_lib]]
+name = "Track4"
+srcDir = "../proof"
+globs = ["Track4.Decode"]
+
+[[lean_exe]]
+name = "decodercheck"
+root = "DecoderCheck"
