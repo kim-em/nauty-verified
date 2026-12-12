@@ -30,3 +30,98 @@ root = "NautyVerified.Tools.SparseExpected"
 name = "nvDenseBench"
 srcDir = "experiments/threeway"
 root = "DenseBench"
+
+# Each C translation unit's Csyntax interchange file is an input of the module
+# that reads it (`c_unit`), so Lake rebuilds that module, and only what depends
+# on it, when the file changes. Lake assigns a module to the last-declared
+# library that contains it, so these come after `NautyVerified`.
+
+[[input_file]]
+name = "csyntax_dense_main"
+path = "c/csyntax/dense_main.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceDenseMain"
+roots = ["NautyVerified.Source.DenseMain"]
+needs = ["csyntax_dense_main"]
+
+[[input_file]]
+name = "csyntax_naugraph"
+path = "c/csyntax/naugraph.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNaugraph"
+roots = ["NautyVerified.Source.Naugraph"]
+needs = ["csyntax_naugraph"]
+
+[[input_file]]
+name = "csyntax_naurng"
+path = "c/csyntax/naurng.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNaurng"
+roots = ["NautyVerified.Source.Naurng"]
+needs = ["csyntax_naurng"]
+
+[[input_file]]
+name = "csyntax_nausparse"
+path = "c/csyntax/nausparse.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNausparse"
+roots = ["NautyVerified.Source.Nausparse"]
+needs = ["csyntax_nausparse"]
+
+[[input_file]]
+name = "csyntax_nautil"
+path = "c/csyntax/nautil.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNautil"
+roots = ["NautyVerified.Source.Nautil"]
+needs = ["csyntax_nautil"]
+
+[[input_file]]
+name = "csyntax_nauty"
+path = "c/csyntax/nauty.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNauty"
+roots = ["NautyVerified.Source.Nauty"]
+needs = ["csyntax_nauty"]
+
+[[input_file]]
+name = "csyntax_schreier"
+path = "c/csyntax/schreier.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceSchreier"
+roots = ["NautyVerified.Source.Schreier"]
+needs = ["csyntax_schreier"]
+
+[[input_file]]
+name = "csyntax_sparse_main"
+path = "c/csyntax/sparse_main.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceSparseMain"
+roots = ["NautyVerified.Source.SparseMain"]
+needs = ["csyntax_sparse_main"]
+
+[[input_file]]
+name = "csyntax_zalloc"
+path = "c/csyntax/zalloc.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceZalloc"
+roots = ["NautyVerified.Source.Zalloc"]
+needs = ["csyntax_zalloc"]
