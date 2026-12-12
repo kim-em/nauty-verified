@@ -463,11 +463,10 @@ theorem readAll_shape {m : mem} {ls : List Loc} {ins : List (List byte)}
 
 /-- The bytes `readAll` returns are at the placed addresses of the regions: plain
 bytes through `BytesOk`, the words of a wide region through `WordsOk`. The lengths
-are assumed below `2 ^ 63`, and a wide region below offset `2 ^ 64`. -/
+are assumed below `2 ^ 63`. -/
 theorem region_holds {m : mem} {flat : DataMem} {ls : List Loc} {ins : List (List byte)}
     (bytes : BytesOk place m flat) (words : WordsOk place m flat) (read : readAll m ls = some ins)
-    (small : ∀ l ∈ ls, l.len < 2 ^ 63)
-    (wideFits : ∀ l ∈ ls, l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64) :
+    (small : ∀ l ∈ ls, l.len < 2 ^ 63) :
     Holds flat (view (nativeRegions place ls ins) (flat[·]?)) := by
   obtain ⟨len, get⟩ := readAll_get read
   apply holds_of_regions
@@ -490,7 +489,7 @@ theorem region_holds {m : mem} {flat : DataMem} {ls : List Loc} {ins : List (Lis
     rw [show 8 * (j / 8) + j % 8 = j by omega, List.getElem?_eq_getElem hx,
       List.getElem?_eq_getElem (by rw [longBytes_length]; exact Nat.mod_lt _ (by decide))] at e
     rw [Option.some.inj e]
-    have := wide_byte place words lb (al w) (wideFits _ (List.getElem_mem hk) w) (q := j / 8) (by omega) dec
+    have := wide_byte place words lb (al w).1 (al w).2 (q := j / 8) (by omega) dec
       (r := j % 8) (Nat.mod_lt _ (by decide))
     rwa [show 8 * (j / 8) + j % 8 = j by omega] at this
   · rw [mapM_byteOf rb] at lb
@@ -667,7 +666,6 @@ result memory of `writeAll`: its words, bytes and pointers. -/
 theorem written_images {m m' : mem} {flat flat' : DataMem} {ls : List Loc} {ins outs : List (List byte)}
     (sep : Sep place m) (disjoint : Disjoint ls) (read : readAll m ls = some ins)
     (small : ∀ l ∈ ls, l.len < 2 ^ 63)
-    (wideFits : ∀ l ∈ ls, l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64)
     (written : writeAll m ls outs = some m')
     (readOnly : ∀ k (hk : k < ls.length), ls[k].writes = false → outs[k]? = ins[k]?)
     (lengths : ∀ k (hk : k < ls.length) (hk' : k < outs.length), outs[k].length = ls[k].len)
@@ -682,7 +680,7 @@ theorem written_images {m m' : mem} {flat flat' : DataMem} {ls : List Loc} {ins 
     Mem.perm_implies _ _ _ _ _ _ (shape.2.2.2 l hl j hj) (perm_any_N _)
   have apOut := regions_apart place sep disjoint acc small len
   have apIn := regions_apart place sep disjoint acc small shape.1
-  have holdsIn := region_holds place bytes words read small wideFits
+  have holdsIn := region_holds place bytes words read small
   -- Outside the written regions the native bytes are unchanged.
   have same : ∀ b z, Mem.perm m b z .Cur .Nonempty → ¬ InWritten ls b z →
       flat'[addr place b z]? = flat[addr place b z]? := by
