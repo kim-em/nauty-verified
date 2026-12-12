@@ -15,16 +15,16 @@ set_option maxHeartbeats 1000000
 variable [Kraken.WellFormedLayout cells]
 
 /-- Instructions 1-22: park the callee-saved registers and load the loop constants. -/
-theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc m wlo wn : Nat)
+theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : BitVec 64) (m wlo wn : Nat)
     (hm : m < 2 ^ 31) (hwlo : wlo < 2 ^ 31) (hwn : wn < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
-    (h104 : Mem.loadInt s.dmem (A + 104#64) 8 = some (lc : Int))
+    (h104 : Mem.loadInt s.dmem (A + 104#64) 8 = some (lc.toNat : Int))
     (h8 : Mem.loadInt s.dmem (A + 8#64) 8 = some (lab.toNat : Int))
     (h32 : Mem.loadInt s.dmem (A + 32#64) 8 = some (cnt.toNat : Int))
     (h56 : Mem.loadInt s.dmem (A + 56#64) 8 = some (bucket.toNat : Int))
-    (h76 : Mem.loadInt s.dmem (A + 76#64) 4 = some (m : Int))
-    (h84 : Mem.loadInt s.dmem (A + 84#64) 4 = some (wlo : Int))
-    (h88 : Mem.loadInt s.dmem (A + 88#64) 4 = some (wn : Int))
+    (h76 : Mem.loadInt s.dmem (A + 76#64) 4 = some ((BitVec.ofNat 32 m).toNat : Int))
+    (h84 : Mem.loadInt s.dmem (A + 84#64) 4 = some ((BitVec.ofNat 32 wlo).toNat : Int))
+    (h88 : Mem.loadInt s.dmem (A + 88#64) 4 = some ((BitVec.ofNat 32 wn).toNat : Int))
     (h0 : Mem.loadInt s.dmem A 8 = some (g.toNat : Int))
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (ws.toNat : Int)) :
     At 1 s (Post 23
@@ -38,28 +38,28 @@ theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc m wl
           zmm0 := vx s.regs.rbx.toBitVec, zmm1 := vx s.regs.rbp.toBitVec,
           zmm2 := vx s.regs.r12.toBitVec, zmm3 := vx s.regs.r13.toBitVec,
           zmm4 := vx s.regs.r14.toBitVec, zmm5 := vx s.regs.r15.toBitVec, zmm6 := vx A,
-          zmm12 := vx (BitVec.ofNat 64 lc) }
+          zmm12 := vx lc }
       s.dmem s.df) := by
   unfold At
   sym =>
     kstep 8
-    case hread => tactic => knorm [hA]; exact h104
+    case hread => tactic => knorm [hA]; exact kread h104
     kstep 2
-    case hread => tactic => knorm [hA]; exact h8
+    case hread => tactic => knorm [hA]; exact kread h8
     kstep 1
-    case hread => tactic => knorm [hA]; exact h32
+    case hread => tactic => knorm [hA]; exact kread h32
     kstep 1
-    case hread => tactic => knorm [hA]; exact h56
+    case hread => tactic => knorm [hA]; exact kread h56
     kstep 1
-    case hread => tactic => knorm [hA]; exact h76
+    case hread => tactic => knorm [hA]; exact kread h76
     kstep 1
-    case hread => tactic => knorm [hA]; exact h84
+    case hread => tactic => knorm [hA]; exact kread h84
     kstep 1
-    case hread => tactic => knorm [hA]; exact h88
+    case hread => tactic => knorm [hA]; exact kread h88
     kstep 2
-    case hread => tactic => knorm [hA]; exact h0
+    case hread => tactic => knorm [hA]; exact kread h0
     kstep 2
-    case hread => tactic => knorm [hA]; exact h48
+    case hread => tactic => knorm [hA]; exact kread h48
     kstep 3
     tactic =>
       knorm [hA, ofInt_toNat, sext_ofInt m hm, sext_ofInt wlo hwlo, sext_ofInt wn hwn,

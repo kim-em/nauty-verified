@@ -1,0 +1,304 @@
+import CellsBlocksB
+
+/-!
+# Blocks of `refine_cells`: after the member loop
+
+The straight-line blocks from the end of the member loop to the return. Each
+lemma runs one block (up to its branch) from the given instruction index and
+states the exact machine data it ends in, as in `CellsBlocksA`/`CellsBlocksB`.
+Instruction indices are positions in `cellsProgram` (labels included).
+-/
+
+namespace NautyVerified.Hybrid.CellsAsm
+
+open NautyVerified.RefineCells
+
+set_option linter.deprecated false
+set_option maxHeartbeats 1000000
+
+variable [Kraken.WellFormedLayout cells]
+
+/-- Instructions 56-63: store `count[i]`, update `bmin`/`bmax`, next member. -/
+theorem blk_cnt (s : MachineData) (C : BitVec 64) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
+    (hlo : lo < 2 ^ 31) (hhi : hi < 2 ^ 31) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
+    (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j)
+    (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
+    At 56 s (Post (if i + 1 ≤ j then 43 else 64)
+      { s.regs with
+          rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
+          r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+      s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
+  sorry
+
+/-- Instructions 64-67: restore the struct pointer and `cell1`; does the cell split? -/
+theorem blk_mdone (s : MachineData) (A : BitVec 64) (c lo hi : Nat) (hlo : lo < 2 ^ 31) (hhi : hi < 2 ^ 31)
+    (hz6 : s.zmms.zmm6 = vx A) (hz7 : s.zmms.zmm7 = vx (BitVec.ofNat 64 c))
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) :
+    At 64 s (Post (if lo = hi then 68 else 76)
+      { s.regs with
+          rdi := .ofBitVec A, rcx := .ofBitVec (BitVec.ofNat 64 c) }
+      s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 68-75: a cell that does not split: `longcode = MASH(longcode, bmin + cell1)`. -/
+theorem blk_mash (s : MachineData) (c lo L : Nat) (hc : c + lo < 2 ^ 31) (hL : L < 2 ^ 63)
+    (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
+    (hz12 : s.zmms.zmm12 = vx (BitVec.ofNat 64 L)) :
+    At 68 s (Post 23
+      { s.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (c + lo)), rax := .ofBitVec (BitVec.ofNat 64 (mash L (lo + c))) }
+      { s.zmms with zmm12 := vx (BitVec.ofNat 64 (mash L (lo + c))) } s.dmem s.df) := by
+  sorry
+
+/-- Instructions 77-82: park four loop registers; `r14 = cell1`, `eax = bmin`. -/
+theorem blk_split (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 32)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) :
+    At 76 s (Post 83
+      { s.regs with
+          r14 := s.regs.rcx, rax := .ofBitVec (BitVec.ofNat 64 lo) }
+      { s.zmms with
+          zmm8 := vx s.regs.r11.toBitVec, zmm9 := vx s.regs.r12.toBitVec,
+          zmm10 := vx s.regs.r13.toBitVec, zmm11 := vx s.regs.r14.toBitVec }
+      s.dmem s.df) := by
+  sorry
+
+/-- Instructions 84-87: `bucket[i] = 0`. -/
+theorem blk_zero (s : MachineData) (B : BitVec 64) (i hi : Nat) (hi1 : i + 1 < 2 ^ 31) (hhi : hi < 2 ^ 31)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi)
+    (hr15 : s.regs.r15.toBitVec = B)
+    (hm : (Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4).isSome) :
+    At 83 s (Post (if i + 1 ≤ hi then 83 else 88)
+      { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+      s.zmms (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4 0) s.df) := by
+  sorry
+
+/-- Instruction 88. -/
+theorem blk_fset (s : MachineData) :
+    At 88 s (Post 89 { s.regs with rax := s.regs.r14 } s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 90-94: `++bucket[count[i]]`. -/
+theorem blk_fill (s : MachineData) (C B : BitVec 64) (i b j : Nat) (x : BitVec 32) (hb : b < 2 ^ 31)
+    (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
+    (hrbx : s.regs.rbx.toBitVec = C) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
+    (hr15 : s.regs.r15.toBitVec = B) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j)
+    (hc : Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 b).toNat : Int))
+    (hx : Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 = some (x.toNat : Int)) :
+    At 89 s (Post (if i + 1 ≤ j then 89 else 95)
+      { s.regs with
+          rdx := .ofBitVec (BitVec.ofNat 64 b), rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+      s.zmms (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 (x + 1).toInt) s.df) := by
+  sorry
+
+/-- Instructions 95-97: `c1 = cell1`, `maxcell = -1`, `longcode` to `r13`. -/
+theorem blk_gset (s : MachineData) (c1 : Nat) (hc1 : c1 < 2 ^ 32) (L : BitVec 64)
+    (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 c1) (hz12 : s.zmms.zmm12 = vx L) :
+    At 95 s (Post 98
+      { s.regs with
+          r8 := .ofBitVec (BitVec.ofNat 64 c1), r12 := .ofBitVec (BitVec.ofNat 64 4294967295),
+          r13 := .ofBitVec L }
+      s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 99-101: load `bucket[i]`; skip an empty group. -/
+theorem blk_gload (s : MachineData) (B : BitVec 64) (i b : Nat) (hb : b < 2 ^ 32)
+    (hr15 : s.regs.r15.toBitVec = B) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 i)
+    (hx : Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 b).toNat : Int)) :
+    At 98 s (Post (if b = 0 then 140 else 102)
+      { s.regs with rax := .ofBitVec (BitVec.ofNat 64 b) } s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 141-143: next bucket index. -/
+theorem blk_gnext (s : MachineData) (i hi : Nat) (hi1 : i + 1 < 2 ^ 31) (hhi : hi < 2 ^ 31)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 i) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) :
+    At 140 s (Post (if i + 1 ≤ hi then 98 else 144)
+      { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 (i + 1)) } s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 102-110: a nonempty group: `c2`, `bucket[i] = c1`, `longcode`; is it the largest? -/
+theorem blk_gstep1 (s : MachineData) (B : BitVec 64) (c1 b i L : Nat) (mc : BitVec 32)
+    (h1 : c1 + b < 2 ^ 31) (h2 : i + c1 < 2 ^ 31) (hL : L < 2 ^ 63)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 b)
+    (hr15 : s.regs.r15.toBitVec = B) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 i)
+    (hr13 : s.regs.r13.toBitVec = BitVec.ofNat 64 L) (hr12 : s.regs.r12.toBitVec = mc.setWidth 64)
+    (hm : (Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4).isSome) :
+    At 102 s (Post (if (b : Int) ≤ mc.toInt then 113 else 111)
+      { s.regs with
+          rdx := .ofBitVec (BitVec.ofNat 64 (c1 + b)), rcx := .ofBitVec (BitVec.ofNat 64 (i + c1)),
+          r13 := .ofBitVec (BitVec.ofNat 64 (mash L (i + c1))) }
+      s.zmms (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 c1).toInt) s.df) := by
+  sorry
+
+/-- Instructions 111-112: a new largest group: `maxcell`, `maxpos = c1`. -/
+theorem blk_gmax (s : MachineData) (A : BitVec 64) (c1 b : Nat) (hc1 : c1 < 2 ^ 32) (hb : b < 2 ^ 32)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 b) (hrdi : s.regs.rdi.toBitVec = A)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1) (hm : (Mem.loadInt s.dmem (A + 96#64) 4).isSome) :
+    At 111 s (Post 113 { s.regs with r12 := .ofBitVec (BitVec.ofNat 64 b) }
+      s.zmms (Mem.storeInt s.dmem (A + 96#64) 4 (BitVec.ofNat 32 c1).toInt) s.df) := by
+  sorry
+
+/-- Instructions 114-115: the first group of the cell? -/
+theorem blk_gfirst (s : MachineData) (cell1 c1 : Nat) (h1 : cell1 < 2 ^ 32) (h2 : c1 < 2 ^ 32)
+    (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 cell1) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1) :
+    At 113 s (Post (if c1 = cell1 then 131 else 116) s.regs s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 116-117: a singleton group? -/
+theorem blk_gone (s : MachineData) (b : Nat) (hb : b < 2 ^ 32)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 b) :
+    At 116 s (Post (if b = 1 then 118 else 119) s.regs s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instruction 118: `hint = c1`. -/
+theorem blk_ghint (s : MachineData) (A : BitVec 64) (c1 : Nat) (hc1 : c1 < 2 ^ 32)
+    (hrdi : s.regs.rdi.toBitVec = A) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1)
+    (hm : (Mem.loadInt s.dmem (A + 92#64) 4).isSome) :
+    At 118 s (Post 119 s.regs s.zmms (Mem.storeInt s.dmem (A + 92#64) 4 (BitVec.ofNat 32 c1).toInt) s.df) := by
+  sorry
+
+/-- Instructions 120-130: `++*numcells`, `ADDELEMENT(active, c1)`. -/
+theorem blk_gwide (s : MachineData) (A NC ACT w : BitVec 64) (c1 : Nat) (y : BitVec 32) (hc1 : c1 < 2 ^ 31)
+    (hrdi : s.regs.rdi.toBitVec = A) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1)
+    (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (NC.toNat : Int))
+    (hy : Mem.loadInt s.dmem NC 4 = some (y.toNat : Int))
+    (h40 : Mem.loadInt (Mem.storeInt s.dmem NC 4 (y + 1).toInt) (A + 40#64) 8 = some (ACT.toNat : Int))
+    (hw : Mem.loadInt (Mem.storeInt s.dmem NC 4 (y + 1).toInt) (ACT + BitVec.ofNat 64 (8 * (c1 / 64))) 8 =
+      some (w.toNat : Int)) :
+    At 119 s (Post 131
+      { s.regs with
+          rax := .ofBitVec (bit c1), r11 := .ofBitVec (ACT + BitVec.ofNat 64 (8 * (c1 / 64))),
+          rcx := .ofBitVec (BitVec.ofNat 64 c1) }
+      s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem NC 4 (y + 1).toInt) (ACT + BitVec.ofNat 64 (8 * (c1 / 64))) 8
+        (w ||| bit c1).toInt) s.df) := by
+  sorry
+
+/-- Instructions 132-133: does the group end inside the cell (`c2 ≤ cell2`)? -/
+theorem blk_gptn (s : MachineData) (c2 cell2 : Nat) (h1 : c2 < 2 ^ 31) (h2 : cell2 < 2 ^ 31)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 c2) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 cell2) :
+    At 131 s (Post (if cell2 < c2 then 138 else 134) s.regs s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 134-137: `ptn[c2 - 1] = level`. -/
+theorem blk_gptnw (s : MachineData) (A PT : BitVec 64) (lv : BitVec 32) (c2 : Nat) (h1 : 1 ≤ c2)
+    (h2 : c2 < 2 ^ 31) (hrdi : s.regs.rdi.toBitVec = A) (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
+    (h16 : Mem.loadInt s.dmem (A + 16#64) 8 = some (PT.toNat : Int))
+    (h72 : Mem.loadInt s.dmem (A + 72#64) 4 = some (lv.toNat : Int))
+    (hm : (Mem.loadInt s.dmem (PT + BitVec.ofNat 64 (4 * (c2 - 1))) 4).isSome) :
+    At 134 s (Post 138
+      { s.regs with
+          r11 := .ofBitVec PT, rax := .ofBitVec (lv.setWidth 64), rcx := .ofBitVec (BitVec.ofNat 64 c2) }
+      s.zmms (Mem.storeInt s.dmem (PT + BitVec.ofNat 64 (4 * (c2 - 1))) 4 lv.toInt) s.df) := by
+  sorry
+
+/-- Instruction 139: `c1 = c2`. -/
+theorem blk_gc1 (s : MachineData) (c2 : Nat) (h : c2 < 2 ^ 32)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 c2) :
+    At 138 s (Post 140 { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 c2) } s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 144-146: park `longcode`, load `workperm`, `rax = cell1`. -/
+theorem blk_gtail (s : MachineData) (A WP L : BitVec 64) (hr13 : s.regs.r13.toBitVec = L)
+    (hrdi : s.regs.rdi.toBitVec = A) (h64 : Mem.loadInt s.dmem (A + 64#64) 8 = some (WP.toNat : Int)) :
+    At 144 s (Post 147
+      { s.regs with r11 := .ofBitVec WP, rax := s.regs.r14 }
+      { s.zmms with zmm12 := vx L } s.dmem s.df) := by
+  sorry
+
+/-- Instructions 148-156: `workperm[bucket[count[i]]++] = lab[i]`. -/
+theorem blk_place (s : MachineData) (C B LAB WP : BitVec 64) (i b p j : Nat) (v : BitVec 32)
+    (hb : b < 2 ^ 31) (hp : p + 1 < 2 ^ 31) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
+    (hrbx : s.regs.rbx.toBitVec = C) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
+    (hr15 : s.regs.r15.toBitVec = B) (hr10 : s.regs.r10.toBitVec = LAB)
+    (hr11 : s.regs.r11.toBitVec = WP) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j)
+    (hc : Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 b).toNat : Int))
+    (hbk : Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 = some ((BitVec.ofNat 32 p).toNat : Int))
+    (hv : Mem.loadInt (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 (BitVec.ofNat 32 (p + 1)).toInt)
+      (LAB + BitVec.ofNat 64 (4 * i)) 4 = some (v.toNat : Int))
+    (hm : (Mem.loadInt (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 (BitVec.ofNat 32 (p + 1)).toInt)
+      (WP + BitVec.ofNat 64 (4 * p)) 4).isSome) :
+    At 147 s (Post (if i + 1 ≤ j then 147 else 157)
+      { s.regs with
+          rdx := .ofBitVec (BitVec.ofNat 64 b), rcx := .ofBitVec (BitVec.ofNat 64 p),
+          r8 := .ofBitVec (v.setWidth 64), rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+      s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 (BitVec.ofNat 32 (p + 1)).toInt)
+        (WP + BitVec.ofNat 64 (4 * p)) 4 v.toInt) s.df) := by
+  sorry
+
+/-- Instruction 157. -/
+theorem blk_cset (s : MachineData) :
+    At 157 s (Post 158 { s.regs with rax := s.regs.r14 } s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 159-163: `lab[i] = workperm[i]`. -/
+theorem blk_copy (s : MachineData) (WP LAB : BitVec 64) (i j : Nat) (v : BitVec 32)
+    (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
+    (hr11 : s.regs.r11.toBitVec = WP) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
+    (hr10 : s.regs.r10.toBitVec = LAB) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j)
+    (hv : Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (4 * i)) 4 = some (v.toNat : Int))
+    (hm : (Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * i)) 4).isSome) :
+    At 158 s (Post (if i + 1 ≤ j then 158 else 164)
+      { s.regs with
+          rcx := .ofBitVec (v.setWidth 64), rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+      s.zmms (Mem.storeInt s.dmem (LAB + BitVec.ofNat 64 (4 * i)) 4 v.toInt) s.df) := by
+  sorry
+
+/-- Instructions 164-173: is `cell1` already in `active`? -/
+theorem blk_atest (s : MachineData) (A ACT w : BitVec 64) (c : Nat) (hc : c < 2 ^ 31)
+    (hrdi : s.regs.rdi.toBitVec = A) (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 c)
+    (h40 : Mem.loadInt s.dmem (A + 40#64) 8 = some (ACT.toNat : Int))
+    (hw : Mem.loadInt s.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 = some (w.toNat : Int)) :
+    At 164 s (Post (if w &&& bit c = 0#64 then 174 else 184)
+      { s.regs with
+          r11 := .ofBitVec ACT, rcx := .ofBitVec (BitVec.ofNat 64 c),
+          rdx := .ofBitVec (ACT + BitVec.ofNat 64 (8 * (c / 64))), rax := .ofBitVec (bit c) }
+      s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 174-183: `ADDELEMENT(active, cell1)`, `DELELEMENT(active, maxpos)`. -/
+theorem blk_aset (s : MachineData) (A ACT D w u : BitVec 64) (c mp : Nat) (hmp : mp < 2 ^ 31)
+    (hrdx : s.regs.rdx.toBitVec = D) (hrax : s.regs.rax.toBitVec = bit c)
+    (hrdi : s.regs.rdi.toBitVec = A) (hr11 : s.regs.r11.toBitVec = ACT)
+    (hw : Mem.loadInt s.dmem D 8 = some (w.toNat : Int))
+    (h96 : Mem.loadInt (Mem.storeInt s.dmem D 8 (w ||| bit c).toInt) (A + 96#64) 4 =
+      some ((BitVec.ofNat 32 mp).toNat : Int))
+    (hu : Mem.loadInt (Mem.storeInt s.dmem D 8 (w ||| bit c).toInt) (ACT + BitVec.ofNat 64 (8 * (mp / 64))) 8 =
+      some (u.toNat : Int)) :
+    At 174 s (Post 184
+      { s.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 mp), rax := .ofBitVec (~~~bit mp),
+          rdx := .ofBitVec (ACT + BitVec.ofNat 64 (8 * (mp / 64))) }
+      s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem D 8 (w ||| bit c).toInt) (ACT + BitVec.ofNat 64 (8 * (mp / 64))) 8
+        (u &&& ~~~bit mp).toInt) s.df) := by
+  sorry
+
+/-- Instructions 185-190: restore the loop registers, `cell1 = cell2 + 1`. -/
+theorem blk_cdone (s : MachineData) (a b c d : BitVec 64) (j : Nat) (hj : j + 1 < 2 ^ 64)
+    (hz8 : s.zmms.zmm8 = vx a) (hz9 : s.zmms.zmm9 = vx b) (hz10 : s.zmms.zmm10 = vx c)
+    (hz11 : s.zmms.zmm11 = vx d) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
+    At 184 s (Post 23
+      { s.regs with
+          r11 := .ofBitVec a, r12 := .ofBitVec b, r13 := .ofBitVec c, r14 := .ofBitVec d,
+          r8 := .ofBitVec (BitVec.ofNat 64 (j + 1)) }
+      s.zmms s.dmem s.df) := by
+  sorry
+
+/-- Instructions 192-199: return `longcode`, restore the callee-saved registers. -/
+theorem blk_done (s : MachineData) (L b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
+    (hz12 : s.zmms.zmm12 = vx L) (hz0 : s.zmms.zmm0 = vx b0) (hz1 : s.zmms.zmm1 = vx b1)
+    (hz2 : s.zmms.zmm2 = vx b2) (hz3 : s.zmms.zmm3 = vx b3) (hz4 : s.zmms.zmm4 = vx b4)
+    (hz5 : s.zmms.zmm5 = vx b5)
+    (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
+    At 191 s (fun u => u.pc = ra ∧
+      u.data.regs =
+        { s.regs with
+            rax := .ofBitVec L, rbx := .ofBitVec b0, rbp := .ofBitVec b1, r12 := .ofBitVec b2,
+            r13 := .ofBitVec b3, r14 := .ofBitVec b4, r15 := .ofBitVec b5, rsp := s.regs.rsp + 8 } ∧
+      u.data.dmem = s.dmem ∧ u.data.df = s.df) := by
+  sorry
+
+end NautyVerified.Hybrid.CellsAsm

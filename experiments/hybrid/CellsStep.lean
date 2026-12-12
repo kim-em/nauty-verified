@@ -24,12 +24,23 @@ abbrev cells := cellsProgram
 abbrev At [Kraken.WellFormedLayout cells] (pc : Nat) (s : MachineData) (P : MachineState → Prop) :=
   Eventually (step1 cells.toExecutable) P ⟨s, cells.toExecutable.addrOf pc⟩
 
+theorem ofInt_toNat_w (w : Width) (x : w.type) : (BitVec.ofInt _ (x.toNat : Int) : w.type) = x := by
+  cases w <;> exact (by rw [BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+
+/-- A load of known bits. The loaded value is stated as a bit vector, so that no
+    `Int` arithmetic on it is left for `kstep` to reduce. It is wrapped in `ULift`
+    so that `kstep` does not fill it with some local of the same type; the side
+    goal is closed with `kread`. -/
 @[kspec] theorem loadKnown (s : MachineData) (addr : BitVec 64) (w : Width)
-    (ret : w.type → MachineData → Effects) (v : Int)
-    (hread : Mem.loadInt s.dmem addr w.bytes = some v) :
+    (ret : w.type → MachineData → Effects) (x : ULift.{1} w.type)
+    (hread : Mem.loadInt s.dmem addr w.bytes = some (x.down.toNat : Int)) :
     s.load addr w ret = Kraken.require_access .require_read_access addr (UInt64.ofNat w.bytes)
-      (fun _ => ret (.ofInt _ v) s) := by
-  simp only [MachineData.load, hread]
+      (fun _ => ret x.down s) := by
+  simp only [MachineData.load, hread, ofInt_toNat_w]
+
+theorem kread {m : DataMem} {a : BitVec 64} {n k : Nat} {x : BitVec k}
+    (h : Mem.loadInt m a n = some (x.toNat : Int)) :
+    Mem.loadInt m a n = some ((ULift.up.{1} x).down.toNat : Int) := h
 
 @[kspec] theorem storeMapped (s : MachineData) (addr : BitVec 64) (w : Width)
     (v : w.type) (ret : MachineData → Effects) (mapped : (Mem.loadInt s.dmem addr w.bytes).isSome) :
@@ -106,5 +117,11 @@ macro "kfin" : tactic => `(tactic| (
   (try simp only [Reg64s.mk.injEq, RegZmms.mk.injEq, true_and, and_true]) <;>
   (try and_intros) <;> (try apply uint64_ext) <;> (try simp only [UInt64.toBitVec_ofBitVec]) <;>
   (try rw [BitVec.ofNat_add]) <;> (try bv_omega)))
+
+/-- Hide the status flags (the last let-bound local) behind a variable, so that
+    `kstep` does not try to evaluate a branch condition; `rw [← h]` restores it. -/
+syntax "khide" ident : tactic
+macro_rules
+  | `(tactic| khide $h) => `(tactic| (rename_i st; obtain ⟨S, $h⟩ : ∃ S, st = S := ⟨_, rfl⟩; rw [$h:ident]))
 
 end NautyVerified.Hybrid.CellsAsm
