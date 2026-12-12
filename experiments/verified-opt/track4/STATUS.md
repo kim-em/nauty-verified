@@ -39,6 +39,7 @@ branch that discharges the site.
 | othernode0 0x40237d (`call *%r10`, reached from 0x402353, 0x4025c0, 0x402c3c) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0` | othernode0 contract | pending |
 | othernode0 0x4029e7, 0x402ed2 (`call *%r10`) | userautomproc | `userautomproc != NULL` | taken: `bssOf … .userautomproc = emitGeneratorA`; called through the bundle's `UserautomC` | othernode0 contract | pending (reached, not discharged) |
 | firstpathnode0 0x4038d2, othernode0 0x402560 | usercanonproc | `usercanonproc != NULL` | options field is NULL | search contracts | pending |
+| nautil_check 0x40641c/0x406426, 0x406441/0x40644b; naugraph_check 0x40917c/0x409186, 0x4091a1/0x4091ab | fwrite + exit | `WORDSIZE != 64`, version `<= 0x7273` | caller passes `rdi = 64`, `rcx = 0x7274` (`CheckC` pre) | `dense_nautil_check_spec`, `dense_naugraph_check_spec` (Fn/Nauty/Small.lean) | discharged (uncommitted) |
 | nauty 0x404079/0x404083, 0x404e45..0x404e6a; densenauty 0x4098b0/0x4098ba | fwrite + exit | bad options, or allocation failure | options valid; zalloc contract | nauty / densenauty contracts | pending |
 
 Indirect calls (`call *%rax`, `*%r10`, `dispatch+…`) target the slots of `dispatch_graph`, which
