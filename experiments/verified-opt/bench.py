@@ -117,7 +117,7 @@ def main():
     ap.add_argument("entrants", type=Path)
     ap.add_argument("variant", choices=["dense", "sparse"])
     ap.add_argument("out", type=Path)
-    ap.add_argument("--cpu", type=int, required=True)
+    ap.add_argument("--cpu", required=True, help="CPU id, or 'auto' for the least busy CPU over 5 s")
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--seed", type=int, default=20261212)
     ap.add_argument("--timeout", type=float, default=30.0, help="seconds per process")
@@ -127,6 +127,11 @@ def main():
     args = ap.parse_args()
     if args.out.exists():
         ap.error("use a new output directory")
+    if args.cpu == "auto":
+        busy = cpu_busy(sorted(os.sched_getaffinity(0)), 5.0)["selected"]
+        args.cpu = min(busy, key=lambda c: (busy[c], c))
+        print(f"picked CPU {args.cpu} (busy {busy[args.cpu]:.3f} over 5 s)", file=sys.stderr)
+    args.cpu = int(args.cpu)
     if args.cpu not in os.sched_getaffinity(0):
         ap.error("CPU not in this process's affinity mask")
     if args.rounds < 6:
@@ -138,6 +143,8 @@ def main():
     exes = {e["label"]: (ROOT / e["path"]).resolve() for e in entrants}
     exe_sha = {k: sha_file(v) for k, v in exes.items()}
     graphs = [g for g in manifest["graphs"] if not args.only or g["name"] in args.only]
+    if not graphs:
+        ap.error("no instances selected")
     for g in graphs:
         inp = args.inputs / f"{g['name']}.{args.variant}.in"
         if sha_file(inp) != g[f"{args.variant}_input_sha256"]:
