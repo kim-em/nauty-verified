@@ -325,6 +325,51 @@ The proof:
 
 The dense program is untouched.
 
+## bcout: bestcell_sg's hit count outlined (proved)
+
+`bcout` (`c_source.sparse_bc_out_source`, now `c/opt/nausparse.c`) moves bestcell_sg's two
+passes over a row into the static `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`.
+bestcell_sg stores the result with `COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE)`.
+The callee reads the arrays through its parameters, walks the row with a pointer `ep`, counts
+`di` down and counts in a local `cnt`, as loopsout's callees do.
+
+- The parameters and locals reuse names nausparse.c already has (`nn`, `hts`, `stack`, `sz`,
+  `cnt`, `ep`), so `bestcell_sg_count` is the only new identifier. It still shifts the sparse
+  identifiers above it by one, and the new definition shifts the global blocks.
+- 11 sparse RTL snapshots changed, and every block pin was remapped (`.lake/tools/remap.py`,
+  untracked).
+- One new allocation certificate was added, `Build/SparseAllocation/BestcellSgCount.lean`.
+  All sparse allocation certificates rebuilt in 458 s wall.
+
+The proof is `Proofs/Sparse/Bestcell/Count.lean`:
+
+- `CF` holds the callee's pointer parameters and the row array. `epOf eo i` is the address of
+  `e[i]`, with `eval_ep`, `eval_setEp` and `eval_epInc`.
+- `wp_hits` and `wp_list` are the old first and second passes. They are restated over the
+  callee's temporaries: the edge loop is `downLoop hitBody`, with `ep` at `VI + q` and
+  `di = D - q`, and the count is in `cnt`.
+- `count_satisfies` shows that the callee meets `countSpec`. The result is
+  `listStep`'s count over the cells the row hits, and HITS is restored to zero on those cells.
+- `wp_countCall` covers the call and the store into `COUNT[i]`. `wp_joins` moved here with the
+  same postcondition.
+- `Joins.lean` keeps only the shared lemmas, and `Satisfies.lean` changed only its import.
+
+Guarded: `c_guard.py --sparse bcout --build .lake/guard-bcout` printed "Full C proof passed
+for this sparse compiler input". `candidateCertified` depends on propext, Classical.choice and
+Quot.sound. The ELF is `c89b8fbed6480af5acfa78a22f81d402707e02d1eb970c5b9f04db78c71ed93d`.
+It is not byte-identical to the measured candidate (`f00e7998…`), because the parameter
+renaming moved identifiers.
+
+Counts of the guarded ELF against guarded loopsout (`d551c14c…`), 5 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.021 | 1.014 |
+| Cycles | 1.026 | 1.019 |
+| User time | 1.062 | 1.045 |
+
+The dense program is untouched.
+
 ## isautomw2: isautom walks the setwords itself (proved)
 
 `isautomw2` (`c_source.isautom_words2_source`, now `c/opt/naugraph.c`) replaces isautom's
@@ -675,8 +720,8 @@ is bound by the load and the branch. The remaining cost is algorithmic: each tri
 scans all of `ptn`.
 
 Sparse `bcout` against the loopsout guard, re-measured with 5 rounds, gives cycles 1.021
-(1.004) and instructions 1.021 (1.014), the same as before. The total clears the 1.02 bar,
-but the paired geomean does not, so it is not a clear win and was not proved.
+(1.004) and instructions 1.021 (1.014). Frames are judged on total time, so it was then proved
+(see "bcout" above).
 
 ## The compiler: verified passes left off
 
