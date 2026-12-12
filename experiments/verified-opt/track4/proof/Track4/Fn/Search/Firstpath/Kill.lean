@@ -42,7 +42,7 @@ theorem seg_kill (E : Env) (b : FP → Int) (s : MachineData) {n : Nat} (S : SLo
       t.data.regs.rsp.toBitVec = E.a ∧
       t.data.df = s.df ∧ t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧
       t.data.regs.r12 = s.regs.r12 ∧ t.data.regs.r13 = s.regs.r13 ∧
-      t.data.regs.r14 = s.regs.r14 ∧ t.data.regs.r15 = s.regs.r15 ∧
+      t.data.regs.r14 = s.regs.r14 ∧ t.data.regs.r15 = s.regs.r15 ∧ t.data.regs.rcx = s.regs.rcx ∧
       Body E (setF b .kill 0) (NautyStatics S ctx st pre nsp chain ⋆ Y) t.data)
       ⟨s, chunk020.toExecutable.addrOf 114⟩ := by
   have hm0 : s.dmem =⋆ (frameR E.a).At b ⋆ (Outer E ⋆ (NautyStatics S ctx st pre nsp chain ⋆ Y)) := hm
@@ -126,7 +126,7 @@ theorem seg_kill (E : Env) (b : FP → Int) (s : MachineData) {n : Nat} (S : SLo
       simp only [decide_eq_true_eq]; omega
     rw [hc'] at hge
     simp only [hge, ↓reduceIte]
-    exact .done _ ⟨by rw [if_pos hc], hrsp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hm4⟩
+    exact .done _ ⟨by rw [if_pos hc], hrsp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hm4⟩
   · have hc' : decide ((level : Int) ≤ (st.noncheaplevel : Int)) = false := by
       simp only [decide_eq_false_iff_not]; omega
     rw [hc'] at hge
@@ -134,7 +134,7 @@ theorem seg_kill (E : Env) (b : FP → Int) (s : MachineData) {n : Nat} (S : SLo
     sym =>
     kstep 0
     tactic =>
-    exact .done _ ⟨by rw [if_neg hc], hrsp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hm4⟩
+    exact .done _ ⟨by rw [if_neg hc], hrsp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hm4⟩
 
 end K
 

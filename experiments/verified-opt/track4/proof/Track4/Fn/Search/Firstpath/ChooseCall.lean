@@ -1,0 +1,215 @@
+import Track4.Fn.Search.Firstpath.Choose1
+import Track4.Fn.Search.Firstpath.ChooseView
+import Track4.Fn.Targetcell
+
+/-!
+# `firstpathnode0`'s `maketargetcell` call, through its contract
+
+* `area_margs`: the eight pushed cells as `maketargetcell`'s seven stack arguments and the pad;
+  `margs_owned`: back to 64 owned bytes after the return.
+* `mtc_call`: the process-level call from `maketargetcell`'s entry (`dense_maketargetcell_spec`):
+  the statics cut by `statics_tcv`, the frame slots `tcsz` / `tc` as `*tcellsize` / `*cellpos`,
+  and back, the list's node `i` now holding the target cell's words.
+-/
+
+open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
+open Std.ExtHashMap
+
+namespace Track4.Search.Firstpath
+
+open Track4.NautyState Track4.Dense Track4.Search
+open Hex.GraphIso.Nauty (Search VSet)
+open NautyVerified.Spec (SetRep)
+
+theorem owned_of_argInt {a : BitVec 64} {x : Int} {m : Mem 64} (h : ArgInt a x m) :
+    Owned 8 a m := by
+  obtain ⟨_, _, h⟩ := h; exact owned_of_cell h
+
+theorem argInt_of_cell {a : BitVec 64} {c : BitVec 64} {x : Int} {m : Mem 64}
+    (hc : c.setWidth 32 = BitVec.ofInt 32 x) (h : cell 8 a c.toInt m) : ArgInt a x m :=
+  ⟨c, hc, h⟩
+
+/-- The area's eight cells. -/
+theorem area8_cells (r : BitVec 64) (vs : Nat → Int) :
+    CellsAt 8 (r + 8) vs 8 =
+      cell 8 (r + 8) (vs 0) ⋆ (cell 8 (r + 16) (vs 1) ⋆ (cell 8 (r + 24) (vs 2) ⋆
+      (cell 8 (r + 32) (vs 3) ⋆ (cell 8 (r + 40) (vs 4) ⋆ (cell 8 (r + 48) (vs 5) ⋆
+      (cell 8 (r + 56) (vs 6) ⋆ cell 8 (r + 64) (vs 7))))))) := by
+  simp only [CellsAt, emp_sep, cellAddr, sep_assoc]
+  simp only [addr8 r 0 8 rfl, addr8 r 1 16 rfl, addr8 r 2 24 rfl, addr8 r 3 32 rfl, addr8 r 4 40 rfl,
+    addr8 r 5 48 rfl, addr8 r 6 56 rfl, addr8 r 7 64 rfl]
+  rfl
+
+/-- `maketargetcell`'s seven stack arguments. -/
+def MStack (r ppos : BitVec 64) (tcLevel : Nat) (dg hint : Int) (M n : Nat) : Mem 64 → Prop :=
+  cell 8 (r + 8) (ptr ppos) ⋆ (ArgInt (r + 16) tcLevel ⋆ (ArgInt (r + 24) dg ⋆
+    (ArgInt (r + 32) hint ⋆ (cell 8 (r + 40) targetcellA ⋆ (ArgInt (r + 48) M ⋆
+    ArgInt (r + 56) n)))))
+
+/-- **The area as `maketargetcell`'s stack arguments and the pad.** -/
+theorem area_margs {r : BitVec 64} {vs : Nat → Int} {F : Mem 64 → Prop} {m : Mem 64}
+    {ppos : BitVec 64} {M n : Nat}
+    (h : m =⋆ CellsAt 8 (r + 8) vs 8 ⋆ F)
+    (h0 : BitVec.ofInt 64 (vs 0) = ppos)
+    (h1 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 100 ∧ vs 1 = c.toInt)
+    (h2 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 0 ∧ vs 2 = c.toInt)
+    (h3 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 (-1) ∧ vs 3 = c.toInt)
+    (h4 : BitVec.ofInt 64 (vs 4) = BitVec.ofInt 64 targetcellA)
+    (h5 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 M ∧ vs 5 = c.toInt)
+    (h6 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 n ∧ vs 6 = c.toInt) :
+    m =⋆ MStack r ppos 100 0 (-1) M n ⋆ (Owned 8 (r + 64) ⋆ F) := by
+  rw [area8_cells, cell8_congr _ (show BitVec.ofInt 64 (vs 0) = BitVec.ofInt 64 (ptr ppos) by
+      rw [h0, ofInt_ptr]), cell8_congr _ h4] at h
+  obtain ⟨c1, hc1, e1⟩ := h1
+  obtain ⟨c2, hc2, e2⟩ := h2
+  obtain ⟨c3, hc3, e3⟩ := h3
+  obtain ⟨c5, hc5, e5⟩ := h5
+  obtain ⟨c6, hc6, e6⟩ := h6
+  rw [e1, e2, e3, e5, e6] at h
+  simp only [sep_assoc] at h
+  unfold MStack
+  simp only [sep_assoc]
+  refine sep_mono (fun _ h => h) (fun _ h => ?_) h
+  refine sep_mono (fun _ => argInt_of_cell hc1) (fun _ h => ?_) h
+  refine sep_mono (fun _ => argInt_of_cell hc2) (fun _ h => ?_) h
+  refine sep_mono (fun _ => argInt_of_cell hc3) (fun _ h => ?_) h
+  refine sep_mono (fun _ h => h) (fun _ h => ?_) h
+  refine sep_mono (fun _ => argInt_of_cell hc5) (fun _ h => ?_) h
+  refine sep_mono (fun _ => argInt_of_cell hc6) (fun _ h => ?_) h
+  exact sep_mono (fun _ => owned_of_cell) (fun _ h => h) h
+
+/-- **After the call**: the arguments and the pad are 64 owned bytes. -/
+theorem margs_owned {r ppos : BitVec 64} {tcLevel : Nat} {dg hint : Int} {M n : Nat}
+    {F : Mem 64 → Prop} {m : Mem 64}
+    (h : m =⋆ MStack r ppos tcLevel dg hint M n ⋆ (Owned 8 (r + 64) ⋆ F)) :
+    m =⋆ Owned 64 (r + 8) ⋆ F := by
+  unfold MStack at h
+  simp only [sep_assoc] at h
+  have h' : m =⋆ Owned 8 (r + 8) ⋆ (Owned 8 (r + 16) ⋆ (Owned 8 (r + 24) ⋆ (Owned 8 (r + 32) ⋆
+      (Owned 8 (r + 40) ⋆ (Owned 8 (r + 48) ⋆ (Owned 8 (r + 56) ⋆ (Owned 8 (r + 64) ⋆ F))))))) := by
+    refine sep_mono (fun _ => owned_of_cell) (fun _ h => ?_) h
+    refine sep_mono (fun _ => owned_of_argInt) (fun _ h => ?_) h
+    refine sep_mono (fun _ => owned_of_argInt) (fun _ h => ?_) h
+    refine sep_mono (fun _ => owned_of_argInt) (fun _ h => ?_) h
+    refine sep_mono (fun _ => owned_of_cell) (fun _ h => ?_) h
+    refine sep_mono (fun _ => owned_of_argInt) (fun _ h => ?_) h
+    exact sep_mono (fun _ => owned_of_argInt) (fun _ h => h) h
+  have s1 := own_cons (by bv_omega) (by decide) h'
+  have s2 := own_cons (by bv_omega) (by decide) s1
+  have s3 := own_cons (by bv_omega) (by decide) s2
+  have s4 := own_cons (by bv_omega) (by decide) s3
+  have s5 := own_cons (by bv_omega) (by decide) s4
+  have s6 := own_cons (by bv_omega) (by decide) s5
+  exact own_cons (by bv_omega) (by decide) s6
+
+theorem partAt_intro {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
+    {X : Mem 64 → Prop} {m : Mem 64} (hp : PartOk n level lab ptn)
+    (h : m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ (CellsAt 4 pp (arrInt ptn) n ⋆ X)) :
+    m =⋆ PartAt pl pp n level lab ptn ⋆ X := by
+  rw [← sep_assoc] at h
+  obtain ⟨m1, m2, hu, hd, h1, h2⟩ := h
+  exact ⟨m1, m2, hu, hd, ⟨hp, h1⟩, h2⟩
+
+theorem partAt_elim {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
+    {X : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ PartAt pl pp n level lab ptn ⋆ X) :
+    m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ (CellsAt 4 pp (arrInt ptn) n ⋆ X) := by
+  obtain ⟨m1, m2, hu, hd, ⟨_, h1⟩, h2⟩ := h
+  rw [← sep_assoc]
+  exact ⟨m1, m2, hu, hd, h1, h2⟩
+
+section targets
+set_option maxRecDepth 100000
+
+/-- The return address of the `call maketargetcell` (index 83). -/
+noncomputable abbrev mret : Int64 := (letI := chunk020_layout; chunk020.toExecutable.addrOf 83)
+
+theorem mtc_target : mret + 12066 = denseMaketargetcell := by
+  rw [denseMaketargetcell, ← chunk033_addrOf' 0 (by decide)]
+  decide +kernel
+
+end targets
+
+set_option maxHeartbeats 4000000 in
+/-- **A node's `maketargetcell` call** with hint `-1` and `tc_level = 100`, for the target cell
+of the list's node `i`. -/
+theorem mtc_call {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search n)
+    (pre nsp : Bool) (chain : List TcNode) (i : Nat) (nd : TcNode) (hnd : chain[i]? = some nd)
+    (level : Nat) (psz ppos : BitVec 64) (sz pos : Int) (vs : Nat → Int) (W : Mem 64 → Prop)
+    (ra : Int64) (os : OS) (t : MachineData) (G : Proc → Prop)
+    (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hdf : t.df = false)
+    (hm : t.dmem =⋆ RetCell ra t.regs.rsp.toBitVec ⋆ (NautyStatics S ctx st pre nsp chain ⋆
+      (CellsAt 8 (t.regs.rsp.toBitVec + 8) vs 8 ⋆ (Reserve 312 t.regs.rsp.toBitVec ⋆
+        (cell 4 psz sz ⋆ (cell 4 ppos pos ⋆ (Heap ⋆ W)))))))
+    (h0 : BitVec.ofInt 64 (vs 0) = ppos)
+    (h1 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 100 ∧ vs 1 = c.toInt)
+    (h2 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 0 ∧ vs 2 = c.toInt)
+    (h3 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 (-1) ∧ vs 3 = c.toInt)
+    (h4 : BitVec.ofInt 64 (vs 4) = BitVec.ofInt 64 targetcellA)
+    (h5 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 S.M ∧ vs 5 = c.toInt)
+    (h6 : ∃ c : BitVec 64, c.setWidth 32 = BitVec.ofInt 32 n ∧ vs 6 = c.toInt)
+    (hrdi : t.regs.rdi.toBitVec = S.g) (hrsi : t.regs.rsi.toBitVec = S.lab)
+    (hrdx : t.regs.rdx.toBitVec = S.ptn)
+    (hrcx : t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 level)
+    (hr8 : t.regs.r8.toBitVec = nd.2.1) (hr9 : t.regs.r9.toBitVec = psz) (hT : Tabs t)
+    (hl1 : 1 ≤ level) (hln : level ≤ n) (hx : ∃ x < n, level < st.ptn[x]!)
+    (hbnd : nd.2.1.toNat + 8 * S.M ≤ 2 ^ 47)
+    (hk : ∀ os' s, os' = os → s.regs.rsp.toBitVec = t.regs.rsp.toBitVec + 8 → s.df = false →
+      SavedRegs t s → Tabs s → ∀ tw' : Nat → BitVec 64,
+      SetRep tw' S.M (Hex.GraphIso.Nauty.maketargetcell ctx st.lab st.ptn level 100 (-1)).2.1 →
+      (s.dmem =⋆ Owned 8 t.regs.rsp.toBitVec ⋆ (Reserve 312 t.regs.rsp.toBitVec ⋆
+        (Owned 64 (t.regs.rsp.toBitVec + 8) ⋆
+          (NautyStatics S ctx st pre nsp (chain.set i (nd.1, nd.2.1, words tw')) ⋆
+          (cell 4 psz (Hex.GraphIso.Nauty.maketargetcell ctx st.lab st.ptn level 100 (-1)).2.2 ⋆
+          (cell 4 ppos ((Hex.GraphIso.Nauty.maketargetcell ctx st.lab st.ptn level 100 (-1)).1 : Int) ⋆
+            (Heap ⋆ W))))))) →
+      Eventually (Proc.step denseImage) G ⟨⟨s, ra⟩, os', none⟩) :
+    Eventually (Proc.step denseImage) G ⟨⟨t, denseMaketargetcell⟩, os, none⟩ := by
+  generalize hr : t.regs.rsp.toBitVec = r at hm hal hk
+  obtain ⟨hsi, hok, Q, hQ, hback⟩ := statics_tcv (R := RetCell ra r ⋆ (CellsAt 8 (r + 8) vs 8 ⋆
+    (Reserve 312 r ⋆ (cell 4 psz sz ⋆ (cell 4 ppos pos ⋆ (Heap ⋆ W)))))) (fp_conv (by ac_rfl) hm) hnd
+  have hm2 : t.dmem =⋆ CellsAt 8 (r + 8) vs 8 ⋆ (RetCell ra r ⋆ (Reserve 312 r ⋆
+      (TcV S ctx st nd.2.1 nd.2.2 ⋆ (Q ⋆ (cell 4 psz sz ⋆ (cell 4 ppos pos ⋆ (Heap ⋆ W))))))) :=
+    fp_conv (by ac_rfl) hQ
+  have hm3 := area_margs (M := S.M) (n := n) hm2 h0 h1 h2 h3 h4 h5 h6
+  have hp := hsi.partOk hok.nlt hl1
+  have hm4 : t.dmem =⋆ CellsAt 4 S.lab (arrInt st.lab) n ⋆ (CellsAt 4 S.ptn (arrInt st.ptn) n ⋆
+      (RetCell ra r ⋆ (Reserve 312 r ⋆ (MStack r ppos 100 0 (-1) S.M n ⋆
+      (CellsAt 8 nd.2.1 nd.2.2 S.M ⋆ (cell 4 psz sz ⋆ (cell 4 ppos pos ⋆
+        (GraphAt S.g S.M S.gw ctx.g ⋆ (NaugraphAt S.capD (ptr S.ws) ⋆
+            (Heap ⋆ (Owned 8 (r + 64) ⋆ (Q ⋆ W)))))))))))) :=
+    fp_conv (by unfold TcV; ac_rfl) hm3
+  have hm4' := partAt_intro (level := level) hp hm4
+  rw [cells8_words nd.2.1 nd.2.2 S.M] at hm4'
+  have hT0 := hT
+  obtain ⟨-, ⟨-, habs1⟩, ⟨hrom, habs⟩, -⟩ := hT0
+  have hb : TBounds n S.M level 100 (-1) :=
+    ⟨hok.n0, hok.nlt, hok.nM, hok.M1, hok.Mlt, by have := hok.nlt; omega,
+      by have := hok.n0; omega, by decide, by decide⟩
+  refine ProcSpec.call (ProcSpec.tabs (Targetcell.dense_maketargetcell_spec ctx.g S.g S.gw S.lab S.ptn
+    st.lab st.ptn level 100 0 (-1) nd.2.1 (fun j => BitVec.ofInt 64 (nd.2.2 j)) psz ppos sz pos S.M
+    S.capD (ptr S.ws) (Owned 8 (r + 64) ⋆ (Q ⋆ W)) ra))
+    ⟨⟨⟨by show t.regs.rsp.toBitVec.toNat % 16 = 8; rw [hr]; exact hal, hdf, ?_⟩, hrdi, hrsi, hrdx,
+      hrcx, hr8, hr9, hrom, habs, habs1, hb, by omega, hx⟩, hT⟩ ?_
+  · rw [hr]
+    exact fp_conv (by unfold MArgs MStack; ac_rfl) hm4'
+  rintro os' s ⟨⟨rfl, tw', hrep, hrsp, hdf', hsv, hm5⟩, hT'⟩
+  rw [hr] at hrsp hm5
+  refine hk os' s rfl hrsp hdf' hsv hT' tw' hrep ?_
+  generalize Hex.GraphIso.Nauty.maketargetcell ctx st.lab st.ptn level 100 (-1) = mt at hm5 ⊢
+  have hm6 : s.dmem =⋆ MStack r ppos 100 0 (-1) S.M n ⋆ (Owned 8 (r + 64) ⋆
+      (PartAt S.lab S.ptn n level st.lab st.ptn ⋆ (Owned 8 r ⋆ (Reserve 312 r ⋆
+        (CellsAt 8 nd.2.1 (words tw') S.M ⋆ (cell 4 psz mt.2.2 ⋆ (cell 4 ppos (mt.1 : Int) ⋆
+          (GraphAt S.g S.M S.gw ctx.g ⋆ (NaugraphAt S.capD (ptr S.ws) ⋆
+            (Heap ⋆ (Q ⋆ W))))))))))) :=
+    fp_conv (by unfold MArgs MStack; ac_rfl) hm5
+  have hm6' := margs_owned hm6
+  have hm7 := partAt_elim (X := Owned 64 (r + 8) ⋆ (Owned 8 r ⋆ (Reserve 312 r ⋆
+        (CellsAt 8 nd.2.1 (words tw') S.M ⋆ (cell 4 psz mt.2.2 ⋆ (cell 4 ppos (mt.1 : Int) ⋆
+          (GraphAt S.g S.M S.gw ctx.g ⋆ (NaugraphAt S.capD (ptr S.ws) ⋆
+            (Heap ⋆ (Q ⋆ W)))))))))) (fp_conv (by ac_rfl) hm6')
+  have hm8 : s.dmem =⋆ TcV S ctx st nd.2.1 (words tw') ⋆ (Q ⋆ (Owned 8 r ⋆ (Reserve 312 r ⋆
+      (Owned 64 (r + 8) ⋆ (cell 4 psz mt.2.2 ⋆ (cell 4 ppos (mt.1 : Int) ⋆ (Heap ⋆ W))))))) :=
+    fp_conv (by unfold TcV; ac_rfl) hm7
+  exact fp_conv (by ac_rfl) (hback _ _ _ hm8)
+
+end Track4.Search.Firstpath
