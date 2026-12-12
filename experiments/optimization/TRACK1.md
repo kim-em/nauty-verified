@@ -268,6 +268,8 @@ The equation is built pass by pass from kernel-checked runs (`DenseRTL.lean`: `k
 - That is a project comparable to the allocation-certificate work, for about 3% (dense) to 10% (sparse) in cycles.
 - Inlining alone is cheaper: no analysis, and `Inlining.transf_program` is already run by `kernel_run`. But inlining `nextelement` gains about 3% in cycles only together with the other passes.
 
+**Status: deferred.** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
+
 ### Remaining ideas
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
