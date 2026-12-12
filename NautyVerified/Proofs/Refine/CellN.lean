@@ -55,10 +55,6 @@ abbrev cellNG (hd1 : statement → statement) (tA tB : Common.AST.ident) (cr sp 
       (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.cnt)) (ci 1 tint)))
         (.Ssequence cr sp))))
 
-theorem cellN_D0 : cellN = cellNG (cntHeadW (idOf 717) (idOf 718) (idOf 719) (idOf 720)) (idOf 721)
-    (idOf 722) (countRestG (cntHeadW (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723)
-      (idOf 728) (idOf 729)) (splitNG D0 (idOf 730)) := rfl
-
 theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 715)) rest)
     (idOf 716) (idOf 717) (countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest)
       (idOf 718) (idOf 720) (idOf 721)) (splitNG D1 (idOf 722)) := rfl
@@ -430,11 +426,6 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
         exact ⟨h0, h1, h2, h3, h4, h5, h6⟩
       rw [g6 z h0, temps_gso _ _ h0, g4 z h0 h7, g3 z h0, g2 z hz2, g1 z h0 h3 h1]
-
-/-- `refine`'s temporaries of one cell. -/
-abbrev cellTemps : List Common.AST.ident :=
-  cellTempsG (idOf 723) (idOf 728) (idOf 729) [idOf 724, idOf 725, idOf 726, idOf 727]
-    [idOf 717, idOf 718, idOf 719, idOf 720] (idOf 721) (idOf 722) (idOf 730)
 
 theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AST.ident}
     {tA tB t t1 t2 t3 : Common.AST.ident} (hT : NTemps ([tA, tB, t, t1, t2, t3] ++ hts2 ++ hts1))

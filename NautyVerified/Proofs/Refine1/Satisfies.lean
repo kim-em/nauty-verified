@@ -43,7 +43,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
     (hv : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
        Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], Mem.valid_block m z)
+       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg], Mem.valid_block m z)
     {capW capS capB : Nat} {bW bS bB : block} (hcW : n ≤ capW) (hcB : n + 2 ≤ capB)
     (hbW : (capW = L.capW ∧ bW = L.bW) ∨ ¬ Mem.valid_block m bW)
     (hbS : (capS = L.capS ∧ bS = L.bS) ∨ ¬ Mem.valid_block m bS)
@@ -59,7 +59,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
   have hnew : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
        Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit],
+       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
       z ≠ bW ∧ z ≠ bS ∧ z ≠ bB := by
     intro z hz
     have hzv := hv z hz
@@ -95,7 +95,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
 /-- `refine1`'s nontrivial-splitter pass, on every location with one-word sets. -/
 def NontrivialPass1 (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {L : Loc} {ctx : Ctx n}, Ok n L → L.M = 1 →
-    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx
+    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx (fun _ => True)
 
 /-- `refine1`'s temporaries on entry. -/
 def entryTemps1 (L : Loc) (n : Nat) : temp_env :=
@@ -117,7 +117,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine1.fn_body_eq, Refine1.body_eq]
@@ -127,7 +127,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     obtain ⟨⟨dA, dN, dAN⟩, dG, dANG⟩ := d
     have dNG : ∀ b ∈ [L.bW, L.bS, L.bB], ∀ g ∈ [Block.naugraphWorkperm, Block.naugraphWorkpermSz,
         Block.naugraphWorkset, Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-        Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], b ≠ g :=
+        Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg], b ≠ g :=
       fun b hb g hg => dANG b (List.mem_append.2 (.inr hb)) g hg
     simp only [List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
       forall_eq, List.Pairwise.nil, and_true] at dN dNG
@@ -166,12 +166,12 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     have hvG : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
         [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
          Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-         Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], Mem.valid_block m z := by
+         Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg], Mem.valid_block m z := by
       intro z hz
       rcases List.mem_append.1 hz with hz | hz
       · exact hv z hz
       · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
-        rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact Alloc.valid_of_access hm.dW.bpW
         · exact Alloc.valid_of_access hm.dW.bsW
         · exact Alloc.valid_of_access hm.dS.bpW
@@ -181,6 +181,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bit 0 (by decide)))
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bytes 0 (by decide)))
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.left 0 (by decide)))
+        · exact Alloc.valid_of_access (hcells 0 (by decide))
     have hok : Ok n (L.withWork capW bW L.capS bS capB bB) :=
       hp.withWork' hvG hcW hcB hbW hbS hbB hWS' (hWB (by omega) (by omega)) hSB'
     have hm3 := hm.withWork hp hv hu3 hW hS' hB
@@ -227,14 +228,16 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
     have hM1 : D1.okM (L.withWork capW bW L.capS bS capB bB).M := hL
-    refine wp_mainLoopG D1_sem (by decide) hM1 hok (fun hm ht hi _ hnc hs hsp hQ =>
-        wp_trivial1 hM1 hok hm ht hi hnc hs hsp hQ) (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ ?_
-    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
+    refine wp_mainLoopG D1_sem (by decide) hM1 hok (X := fun _ => True) (fun _ _ _ _ => True.intro)
+      (fun hm _ ht hi _ hnc hs hsp hQ => wp_trivial1 hM1 hok hm ht hi hnc hs hsp
+        fun le' m' hd hu hk => hQ le' m' hd True.intro (hu.mono fun _ h => Loc.writesT_writes _ h) hk)
+      (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ True.intro ?_
+    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ _ hu5 hkA5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=
       hp.notDyn (.inl (by simp)) (hv _ (by simp))
-    have hkw : ¬ (L.withWork capW bW L.capS bS capB bB).writes L.bk := by
+    have hkw : ¬ (L.withWork capW bW L.capS bS capB bB).writesN L.bk := by
       have := hok.distinct
-      rintro (h | h | h | h | h | h | h | h)
+      rintro ((h | h | h | h | h | h | h | h) | h)
       · exact pw_ne this 1 6 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne this 2 6 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne this 3 6 (by decide) (by simp [Loc.blocks]) h.symm
@@ -243,6 +246,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       · exact pw_ne this 6 7 (by decide) (by simp [Loc.blocks]) h
       · exact pw_ne this 6 8 (by decide) (by simp [Loc.blocks]) h
       · exact pw_ne this 6 9 (by decide) (by simp [Loc.blocks]) h
+      · exact pw_ne this 6 19 (by decide) (by simp [Loc.blocks]) h
     have hk5 : ArrayAt m5 .Mint32 L.bk L.kb kv 1 := (hk.unch hu3 hkn).unch hu5 hkw
     refine wp_finish hok hm5 ht5 hi5 (kv := kv) hk5 ?_
     intro m6 harr6 hu6 hkA6
@@ -253,31 +257,48 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       rintro cap cap' b b' hc (⟨rfl, rfl⟩ | hnv) z rfl
       · exact .inl ⟨hc, rfl⟩
       · exact .inr hnv
+    have hN3 : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB Block.nvCellsArg := by
+      have vN : Mem.valid_block m Block.nvCellsArg := Alloc.valid_of_access (hcells 0 (by decide))
+      have d0 := hp.distinct
+      rintro (h | h | h | h | h | h | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | h)
+      all_goals first | exact absurd h (by decide) | exact h vN | skip
+      · exact pw_ne d0 7 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne d0 8 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne d0 9 19 (by decide) (by simp [Loc.blocks]) h.symm
     refine ⟨m6, Nextelement.free_empty m6, by simp, capW, bW, L.capS, bS, capB, bB, aw5,
       (hm5.unchCode hok hu6).congr rfl rfl rfl rfl, harr6, hcW, hcB, hbW, hbS, hbB,
-      hWS', hWB (by omega) (by omega), hSB', ?_,
-      fun z hz => ((Keep.unch hu3 (hp.notDyn (.inl (List.mem_cons_of_mem _ hz))
-        (hv z (List.mem_cons_of_mem _ hz))) : Keep m m3 z).trans (hkA5 z)).trans (hkA6 z)⟩
-    refine ((hu3.mono fun z hz => .inr (.inr hz)).trans (hu5.mono fun z hz => ?_)).trans
-      (hu6.mono fun z hz => .inr (.inl hz))
-    unfold dyn3Set
-    rcases hz with h | h | h | h | h | h | h | h
-    · exact .inl (.inl h)
-    · exact .inl (.inr (.inl h))
-    · exact .inl (.inr (.inr (.inl h)))
-    · exact .inl (.inr (.inr (.inr (.inl h))))
-    · exact .inl (.inr (.inr (.inr (.inr h))))
-    · rcases hnew hpos.1 hbW z h with h' | h'
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))))
-    · by_cases hc : 0 < L.capS
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
-          ⟨hc, h.trans (show bS = L.bS from ite_eq_left hc)⟩)))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
-          (h ▸ fun hv => hnv hc (hg3 _ hv))))))))))))
-    · rcases hnew hpos.2 hbB z h with h' | h'
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))))
+      hWS', hWB (by omega) (by omega), hSB', ?_, fun z hz => ?_⟩
+    · refine ((hu3.mono fun z hz => .inr (.inr (.inl hz))).trans (hu5.mono fun z hz => ?_)).trans
+        (hu6.mono fun z hz => .inr (.inl hz))
+      rcases hz with (h | h | h | h | h | h | h | h) | h
+      · exact .inl (.inl h)
+      · exact .inl (.inr (.inl h))
+      · exact .inl (.inr (.inr (.inl h)))
+      · exact .inl (.inr (.inr (.inr (.inl h))))
+      · exact .inl (.inr (.inr (.inr (.inr h))))
+      · refine .inr (.inr (.inl ?_))
+        rcases hnew hpos.1 hbW z h with h' | h'
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+      · refine .inr (.inr (.inl ?_))
+        by_cases hc : 0 < L.capS
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
+            ⟨hc, h.trans (show bS = L.bS from ite_eq_left hc)⟩)))))))
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
+            (h ▸ fun hv => hnv hc (hg3 _ hv))))))))))
+      · refine .inr (.inr (.inl ?_))
+        rcases hnew hpos.2 hbB z h with h' | h'
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))
+        · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+      · exact .inr (.inr (.inr h))
+    · have hz' : z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ∨ z = Block.nvCellsArg := by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz ⊢
+        rcases hz with h | h | h | h | h | h | h
+        all_goals first | exact .inr h | exact .inl (by simp [h])
+      rcases hz' with hz' | rfl
+      · exact ((Keep.unch hu3 (hp.notDyn (.inl (List.mem_cons_of_mem _ hz'))
+          (hv z (List.mem_cons_of_mem _ hz'))) : Keep m m3 z).trans (hkA5 z)).trans (hkA6 z)
+      · exact ((Keep.unch hu3 hN3).trans (hkA5 _)).trans (hkA6 _)
 
 
 /-- `refine1` is a refinement procedure for one-word sets. -/

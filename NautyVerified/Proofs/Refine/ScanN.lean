@@ -147,8 +147,6 @@ abbrev scanLoopG (D : Dialect) : statement :=
       (Set.sk (.Sifthenelse (gix dense.id.«naugraph:bucket» (tv dense.id.i)) (group D) .Sskip)))
     (Set.sk (.Sset dense.id.i (.Ebinop .Oadd (tv dense.id.i) (ci 1 tint) tint)))
 
-theorem scanLoop_D0 : scanLoop = scanLoopG D0 := rfl
-
 theorem scanLoop_D1 : Refine1.scanLoop = scanLoopG D1 := rfl
 
 theorem SBound.step {n : Nat} {st0 s : RefineSt n} {level cell1 cell2 v c1 k : Nat} {mc : Int}

@@ -79,13 +79,39 @@ def blocks : List block :=
   [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, L.bW, L.bS, L.bB,
    Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
    Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-   Block.naugraphBit, Block.naugraphBytecount, Block.leftbit]
+   Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg]
 
 /-- The blocks a refinement pass writes. -/
 def writes (z : block) : Prop :=
   z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.bc ∨ z = L.ba ∨ z = L.bW ∨ z = L.bS ∨ z = L.bB
 
+/-- The blocks the trivial-splitter pass writes. -/
+def writesT (z : block) : Prop :=
+  z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.ba
+
+/-- The blocks `refine`'s nontrivial-splitter pass writes: a pass's blocks and
+the struct `nv_cells_arg`. -/
+def writesN (z : block) : Prop := L.writes z ∨ z = Block.nvCellsArg
+
+theorem writesT_writes {z : block} (h : L.writesT z) : L.writes z := by
+  rcases h with h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
+
 end Loc
+
+/-- `nv_cells_arg`'s 112 bytes, fourteen aligned 8-byte words, are writable: `refine`
+stores `refine_cells`'s arguments there. -/
+def CellsOk (m : mem) : Prop :=
+  ∀ i < 14, Mem.valid_access m .Mint64 Block.nvCellsArg (zOfInt (8 * i : Nat)) .Writable
+
+theorem CellsOk.unch {m m' : mem} {S : block → Prop} (h : CellsOk m) (hu : Unch m m' S)
+    (hn : ¬ S Block.nvCellsArg) : CellsOk m' := fun i hi => hu.access _ _ _ _ hn (h i hi)
+
+theorem CellsOk.keep {m m' : mem} (h : CellsOk m) (hk : Alloc.Keep m m' Block.nvCellsArg) :
+    CellsOk m' := fun i hi => ⟨fun z hz => hk.perm _ _ ((h i hi).1 z hz), (h i hi).2⟩
 
 /-- Entries `i < j` of a list of pairwise distinct blocks differ. -/
 theorem pw_ne {l : List block} (h : l.Pairwise (· ≠ ·)) (i j : Nat) (hij : i < j)

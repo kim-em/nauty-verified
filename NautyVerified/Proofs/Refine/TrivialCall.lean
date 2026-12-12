@@ -190,7 +190,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
     (hi : StInv n L st) (hnc : st.numcells < n)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
+      Unch m m' L.writesT → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
     Wp xi ge f (trivialThenG D tA tB tail) Q empty_env le m := by
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -260,7 +260,7 @@ def trivialSpec {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
     v = .Vlong (lr (((refineTrivial ctx L.level split1 st).hint * 32768 +
       (refineTrivial ctx L.level split1 st).longcode : Nat) : Int)) ∧
     (∃ aw', Mem m' L ctx (refineTrivial ctx L.level split1 st) aw') ∧
-    StInv n L (refineTrivial ctx L.level split1 st) ∧ Unch m m' L.writes ∧ Alloc.KeepA m m'
+    StInv n L (refineTrivial ctx L.level split1 st) ∧ Unch m m' L.writesT ∧ Alloc.KeepA m m'
 
 /-- `refine_trivial`'s temporaries on entry. -/
 def trivialEntry {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : temp_env :=

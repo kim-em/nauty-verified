@@ -577,11 +577,12 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         intro x h' le' m' hx heq harr' hu' hk' hh ho'
         have hu : Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) :=
           hu12.trans (hu'.mono fun _ h => .inr (.inr h))
-        have hw : Unch m m' L.writes := hu.mono fun _ h => by
+        have hwT : Unch m m' L.writesT := hu.mono fun _ h => by
           rcases h with h | h | h
           · exact .inr (.inl h)
           · exact .inr (.inr (.inl h))
-          · exact .inr (.inr (.inr (.inr (.inl h))))
+          · exact .inr (.inr (.inr h))
+        have hw : Unch m m' L.writes := hwT.mono fun _ h => L.writesT_writes h
         have nk : ∀ i j : Nat, (hij : i < j) → (hj : j < L.blocks.length) → j ∈ [7, 8, 9] →
             i ∈ [2, 3, 5] → ¬ (L.blocks[j] = L.bp ∨ L.blocks[j] = L.bn ∨ L.blocks[j] = L.ba) := by
           intro i j hij hj hjm him
@@ -829,7 +830,7 @@ temporaries hold `stc`, and finishing the pass from `p` gives `R`. -/
 structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (v0 : Nat) (R : RefineSt n) (p : Nat) (stc : RefineSt n) : Prop where
   mem : ∃ aw, Mem m L ctx stc aw
-  unch : Unch m0 m L.writes
+  unch : Unch m0 m L.writesT
   keep : Alloc.KeepA m0 m
   tmp : Tmp le L stc
   gptr : PTree.get dense.id.gptr le =
@@ -997,11 +998,11 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         obtain ⟨hagr, hsm, hnum, hhint, hmax, hcd⟩ := hF
         refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
           { mem := ⟨aw4, hm4⟩
-            unch := hP.unch.trans (hw3.trans (hu4.mono fun _ h => by
+            unch := hP.unch.trans ((hu3.mono fun _ h => .inl h).trans (hu4.mono fun _ h => by
               rcases h with h | h | h
               · exact .inr (.inl h)
               · exact .inr (.inr (.inl h))
-              · exact .inr (.inr (.inr (.inr (.inl h))))))
+              · exact .inr (.inr (.inr h))))
             keep := hP.keep.trans (hk3.trans hk4)
             tmp := ht4
             gptr := by
@@ -1047,7 +1048,7 @@ def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (
     D.okM L.M → Ok n L → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
+      Unch m m' L.writesT → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
     Wp xi ge f (trivialG D tA tB) Q empty_env le m
 
 /-- The trivial-splitter pass is HexGraphIso's `refineTrivial`, in either dialect. -/
