@@ -1,6 +1,6 @@
 # Track 2: what you have to trust
 
-Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers, the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 is in [SHA256SUMS](SHA256SUMS). The leaf symbol is at `0x40b1b1`.
+Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers, the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 `6e80248e31644780b9b4ba82e2d2233f621cc6382b4ea50b1502da3bd80bbcbe` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40b1b1`.
 
 Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). It is the conjunction of:
 
@@ -14,7 +14,7 @@ There are no hypotheses about caller, callee or search correctness. The leaf's p
 
 ## Sparse
 
-Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness. The leaf symbol is at `0x40f341`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the same three parts:
+Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness. SHA-256 `7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf`. The leaf symbol is at `0x40f341`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the same three parts:
 
 1. `Sparse.compileExternal_eq`;
 2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`;
