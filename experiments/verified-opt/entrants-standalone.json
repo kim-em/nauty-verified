@@ -1,0 +1,9 @@
+{
+ "dense": [
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"},
+  {"label": "standalone-asm-search", "role": "exploration", "path": ".lake/verified-opt/standalone/dense",
+   "build": "experiments/optimization/standalone/build.sh .lake/verified-opt/standalone/dense (gcc -O2, links io_stdio.c and glibc dynamically)"}
+ ],
+ "sparse": []
+}
