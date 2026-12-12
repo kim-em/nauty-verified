@@ -15,6 +15,7 @@ namespace NautyVerified.Hybrid.CellsAsm
 open NautyVerified.RefineCells
 
 set_option linter.deprecated false
+set_option linter.unusedSimpArgs false
 
 /-- The facts about the model state that the native code relies on between cells. -/
 structure Wf (P : Par) (s : St) : Prop where
@@ -126,6 +127,35 @@ theorem cell_wf (P : Par) (st st' : St) (cell1 cell2 : Nat) (hc : cell1 < cell2)
     rw [← hS0]
     exact hwf.ptn j hj
 
+private theorem sx_add (X Y : BitVec 64) :
+    BitVec.setWidth 32 (BitVec.signExtend 64 (BitVec.setWidth 32 X) + Y) = BitVec.setWidth 32 (X + Y) := by
+  rw [BitVec.setWidth_add _ _ (by omega), BitVec.setWidth_add _ _ (by omega)]
+  congr 1
+  apply BitVec.eq_of_getLsbD_eq
+  intro k hk
+  simp [BitVec.getLsbD_signExtend, hk]
+  intro _; omega
+
+private theorem mash_sx (L x : Nat) (hL : L < 2 ^ 63) (hx : x < 2 ^ 32) :
+    BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.signExtend 64 (BitVec.setWidth 32 (BitVec.ofNat 64 x)) +
+      (BitVec.ofNat 64 L ^^^ 27421#64)) &&& 32767#32) = BitVec.ofNat 64 (mash L x) := by
+  rw [sx_add]
+  apply BitVec.eq_of_toNat_eq
+  have hxor : L ^^^ 27421 < 2 ^ 64 := Nat.xor_lt_two_pow (by omega) (by omega)
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_add, BitVec.toNat_xor, BitVec.toNat_ofNat,
+    mash, Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show L < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show 27421 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 32767 < 2 ^ 32 by omega)]
+  rw [show 32767 = 2 ^ 15 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod,
+    Nat.mod_mod_of_dvd _ (by decide : 2 ^ 15 ∣ 2 ^ 32), Nat.mod_mod_of_dvd _ (by decide : 2 ^ 15 ∣ 2 ^ 64),
+    Nat.add_comm x]
+
+private theorem lea_x1 (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 (1 * b) = BitVec.ofNat 64 (a + b) := by
+  rw [Nat.one_mul, ← BitVec.ofNat_add]
+
+private theorem lea_zx (a b : Nat) (h : a + b < 2 ^ 32) :
+    BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 (a + b))) = BitVec.ofNat 64 (a + b) := by
+  rw [setWidth_ofNat _ h, setWidth_ofNat' _ h]
+
 variable [Kraken.WellFormedLayout cells]
 
 /-- Sequencing a block with what follows it (as `At.seq` in `CellsLoopA`). -/
@@ -171,6 +201,36 @@ private theorem a92 (A : BitVec 64) : A + 92#64 = (A + 92) + BitVec.ofNat 64 (4 
 
 omit [Kraken.WellFormedLayout cells] in
 private theorem a96 (A : BitVec 64) : A + 96#64 = (A + 92) + BitVec.ofNat 64 (4 * 1) := by bv_omega
+
+set_option maxHeartbeats 1000000 in
+/-- `blk_gstep1` with `i + c1` below `2 ^ 32` only; `rcx` is then the sign-extended low word. -/
+private theorem blk_gstep1x (s : MachineData) (B : BitVec 64) (c1 b i L : Nat) (mc : BitVec 32)
+    (h1 : c1 + b < 2 ^ 31) (h2 : i + c1 < 2 ^ 32) (hL : L < 2 ^ 63)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c1) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 b)
+    (hr15 : s.regs.r15.toBitVec = B) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 i)
+    (hr13 : s.regs.r13.toBitVec = BitVec.ofNat 64 L) (hr12 : s.regs.r12.toBitVec = mc.setWidth 64)
+    (hm : (Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4).isSome) :
+    At 102 s (Post (if (b : Int) ≤ mc.toInt then 113 else 111)
+      { s.regs with
+          rdx := .ofBitVec (BitVec.ofNat 64 (c1 + b)),
+          rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.setWidth 32 (BitVec.ofNat 64 (i + c1)))),
+          r13 := .ofBitVec (BitVec.ofNat 64 (mash L (i + c1))) }
+      s.zmms (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 c1).toInt) s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    kstep 1
+    case mapped => tactic => knorm [hr15, hrbp]; exact hm
+    kstep 7
+    tactic =>
+      knorm [hr8, hrax, hr15, hrbp, hr13, hr12, sw32_64, setWidth_ofNat c1 (by omega), setWidth_ofNat b (by omega),
+        setWidth_ofNat i (by omega), lea_x1, lea_zx c1 b (by omega), mash_sx L (i + c1) hL h2]
+      rw [le32' _ _ _ _ rfl rfl, toInt_ofNat32 b (by omega)]
+      by_cases h : (b : Int) ≤ mc.toInt
+      · simp only [h, decide_true, Int.ofNat_le, Int.ofNat_lt, Bool.not_true, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
+      · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
 
 section loops
 variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (S : St) (r1 : Reg64s) (z : RegZmms) (df : Bool)
@@ -293,6 +353,31 @@ def scanSt (S : St) (sc : Scan) : St :=
   { S with bucket := sc.bucket, ptn := sc.ptn, active := sc.active, numcells := sc.numcells,
            hint := sc.hint, maxpos := sc.maxpos }
 
+omit [Kraken.WellFormedLayout cells] h in
+/-- The native group step, case by case, is the model's `scanStep` on the image. -/
+theorem step_st (level : Int) (sc sc2 sc3 : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b)
+    (hsc1 : sc.c1 = c1) (hsb : sc.bucket i = b)
+    (hsc2 : sc2 = if (b : Int) > sc.maxcell then
+        { sc with bucket := upd sc.bucket i (c1 : Int), maxcell := b, maxpos := c1 }
+        else { sc with bucket := upd sc.bucket i (c1 : Int) })
+    (hsc3 : sc3 = if c1 = cell1 then sc2 else
+        { sc2 with active := addElt sc2.active c1, numcells := sc2.numcells + 1,
+                   hint := if b = 1 then (c1 : Int) else sc2.hint }) :
+    scanSt S (if ((c1 + b : Nat) : Int) ≤ cell2 then { sc3 with ptn := upd sc3.ptn (c1 + b - 1) level } else sc3) =
+      scanSt S (scanStep level cell1 cell2 i sc) := by
+  subst hsc3 hsc2
+  have hb' : sc.bucket i ≠ 0 := by omega
+  rw [scanStep_eq _ _ _ _ _ hb']
+  simp only [scanSt, hsc1, hsb]
+  have hidx : ((c1 : Int) + b).toNat = c1 + b := by omega
+  by_cases hc : c1 = cell1
+  · subst hc
+    by_cases hgt : (b : Int) > sc.maxcell <;> by_cases hp : (c1 : Int) + b ≤ cell2 <;> simp [hgt, hp, hidx]
+  · have hcI : ¬ ((c1 : Int) = cell1) := by omega
+    have hbI : ((b : Int) = 1) ↔ b = 1 := by omega
+    by_cases hgt : (b : Int) > sc.maxcell <;> by_cases hp : (c1 : Int) + b ≤ cell2 <;>
+      by_cases hb1 : b = 1 <;> (simp [hgt, hp, hidx, hc, hcI, hbI]; try simp [hb1])
+
 /-- Instructions 131-139: `ptn[c2 - 1] = level` if the group ends inside the cell; `c1 = c2`. -/
 theorem grp_ptn (sc : Scan) (c2 cell2 : Nat) (h1 : 1 ≤ c2) (h2 : c2 < 2 ^ 31) (hc2 : cell2 < E.P.n)
     (d : MachineData) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
@@ -411,6 +496,77 @@ theorem grp_first (sc : Scan) (c1 cell1 b : Nat) (hc1 : c1 < E.P.n) (hb : b < 2 
     intro d4 a e f hr4 hz4 hdf4 himg4
     refine cont d4 a e f (by rw [hr4, hr2, hr1]) (by rw [hz4, hz2, hz1]) (by rw [hdf4, hdf2, hdf1]) ?_
     rw [if_neg hc, if_neg hb1]; exact himg4
+
+omit [Kraken.WellFormedLayout cells] h in
+private theorem sw_ofInt_nat (b : Nat) (hb : b < 2 ^ 32) :
+    (BitVec.ofInt 32 (b : Int)).setWidth 64 = BitVec.ofNat 64 b := by
+  rw [BitVec.ofInt_natCast, setWidth_ofNat' b hb]
+
+/-- Instructions 102-139: a nonempty group, as the model's `scanStep`. -/
+theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 + b ≤ cell2 + 1)
+    (hc2 : cell2 < E.P.n) (hc1lo : cell1 ≤ c1) (hi : i ≤ E.P.n + 1) (hsc1 : sc.c1 = c1)
+    (hsb : sc.bucket i = b) (hmc : -1 ≤ sc.maxcell ∧ sc.maxcell < 2 ^ 31) (hlc : sc.longcode < 32768)
+    (d : MachineData) (hrdi : d.regs.rdi.toBitVec = E.A) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c1)
+    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 b) (hr15 : d.regs.r15.toBitVec = E.bucket)
+    (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 i)
+    (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 sc.longcode)
+    (hr12 : d.regs.r12.toBitVec = (BitVec.ofInt 32 sc.maxcell).setWidth 64)
+    (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell1) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
+    (himg : E.Img (scanSt S sc) d.dmem)
+    (cont : ∀ (d' : MachineData) (a b' c e : UInt64),
+      d'.regs = { d.regs with
+        rax := a, rcx := b', rdx := c, r11 := e, r8 := .ofBitVec (BitVec.ofNat 64 (c1 + b)),
+        r12 := .ofBitVec ((BitVec.ofInt 32 (if (b : Int) > sc.maxcell then b else sc.maxcell)).setWidth 64),
+        r13 := .ofBitVec (BitVec.ofNat 64 (mash sc.longcode (i + c1))) } →
+      d'.zmms = d.zmms → d'.df = d.df →
+      E.Img (scanSt S (scanStep E.P.level cell1 cell2 i sc)) d'.dmem → At 140 d' Q) :
+    At 102 d Q := by
+  have hn31 := h.n_lt
+  have hl : Mem.loadInt d.dmem (E.bucket + BitVec.ofNat 64 (4 * i)) 4 = some (sc.bucket i % 2 ^ 32) :=
+    h.load_int himg 5 (by simp [Ctx.regions]) sc.bucket rfl i (by simp [Ctx.regions]; omega)
+  have := h.n_le; have := h.m_lt
+  refine at_seq (blk_gstep1x d E.bucket c1 b i sc.longcode (BitVec.ofInt 32 sc.maxcell) (by omega) (by omega)
+    (by omega) hr8 hrax hr15 hrbp hr13 hr12 (by rw [hl]; rfl)) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have himg1 : E.Img (scanSt S { sc with bucket := upd sc.bucket i (c1 : Int) }) d1.dmem := by
+    rw [hm1, show (BitVec.ofNat 32 c1).toInt = (BitVec.ofInt 32 (c1 : Int)).toInt by rw [BitVec.ofInt_natCast]]
+    exact h.store_int himg 5 (by simp [Ctx.regions]) sc.bucket rfl i (by simp [Ctx.regions]; omega) (c1 : Int)
+      (scanSt S { sc with bucket := upd sc.bucket i (c1 : Int) }) rfl
+  rw [toInt_ofInt32 _ (by omega) hmc.2]
+  -- from `.Lsmall` on, for either outcome of the comparison
+  have hk : ∀ (sc2 : Scan) (d2 : MachineData),
+      sc2 = (if (b : Int) > sc.maxcell then
+        { sc with bucket := upd sc.bucket i (c1 : Int), maxcell := b, maxpos := c1 }
+        else { sc with bucket := upd sc.bucket i (c1 : Int) }) →
+      d2.regs = { d1.regs with
+        r12 := .ofBitVec ((BitVec.ofInt 32 (if (b : Int) > sc.maxcell then b else sc.maxcell)).setWidth 64) } →
+      d2.zmms = d1.zmms → d2.df = d1.df → E.Img (scanSt S sc2) d2.dmem → At 113 d2 Q := by
+    intro sc2 d2 hsc2 hr2 hz2 hdf2 himg2
+    refine grp_first h S Q sc2 c1 cell1 b (by omega) (by omega) (by omega) d2
+      (by rw [hr2, hr1]; exact hr14) (by rw [hr2, hr1]; exact hr8) (by rw [hr2, hr1]; exact hrax)
+      (by rw [hr2, hr1]; exact hrdi) himg2 ?_
+    intro d3 a3 e3 f3 hr3 hz3 hdf3 himg3
+    refine grp_ptn h S Q _ (c1 + b) cell2 (by omega) (by omega) hc2 d3
+      (by rw [hr3, hr2, hr1]) (by rw [hr3, hr2, hr1]; exact hr9) (by rw [hr3, hr2, hr1]; exact hrdi) himg3 ?_
+    intro d4 a4 b4 e4 hr4 hz4 hdf4 himg4
+    refine cont d4 d4.regs.rax d4.regs.rcx d4.regs.rdx d4.regs.r11 (by rw [hr4, hr3, hr2, hr1])
+      (by rw [hz4, hz3, hz2, hz1]) (by rw [hdf4, hdf3, hdf2, hdf1]) ?_
+    refine Ctx.img_congr (congrArg E.regions ?_) himg4
+    exact step_st S E.P.level sc sc2 _ i c1 b cell1 cell2 hb0 hsc1 hsb hsc2 rfl
+  by_cases hm : (b : Int) ≤ sc.maxcell
+  · rw [if_pos hm]
+    have e12 : d.regs.r12 = .ofBitVec ((BitVec.ofInt 32 sc.maxcell).setWidth 64) :=
+      uint64_ext (by rw [hr12])
+    refine hk _ d1 (by rw [if_neg (by omega)]) ?_ rfl rfl himg1
+    rw [if_neg (show ¬ (b : Int) > sc.maxcell by omega), hr1, ← e12]
+  · rw [if_neg hm]
+    refine at_seq (blk_gmax d1 E.A c1 b (by omega) (by omega) (by rw [hr1]; exact hrax)
+      (by rw [hr1]; exact hrdi) (by rw [hr1]; exact hr8) (by rw [maxpos_load himg1 h]; rfl)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine hk _ d2 (by rw [if_pos (by omega)]) ?_ (by rw [hz2]) (by rw [hdf2]) ?_
+    · rw [hr2, if_pos (show (b : Int) > sc.maxcell by omega), sw_ofInt_nat b (by omega)]
+    · rw [hm2, ← BitVec.ofInt_natCast]
+      exact maxpos_store himg1 h _
 
 end loops
 
