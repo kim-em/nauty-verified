@@ -1,0 +1,557 @@
+import CompCert4Lean.Common.Events
+
+/-!
+# External calls that read and write argument regions
+
+The semantics for a replaced C function that writes memory, with a proof of
+CompCert's external-call laws (`extcall_properties`) for every such function.
+
+A footprint call takes integer, long and pointer arguments. A `Spec` lists the
+regions the call accesses: for each one, the argument holding its base pointer,
+its length in bytes and whether the call writes it. The call reads every region,
+which must hold plain bytes. It computes a result and the new contents of the
+written regions from those bytes and from the non-pointer arguments. It then
+stores the new contents. The result memory is a function of the arguments and
+the entry memory, so the laws reduce to CompCert's `loadbytes` and `storebytes`
+lemmas.
+
+A replacement's Kraken contract is stated against `Sem S` (see
+`ARCHITECTURE.md`, "Replacing a function that writes memory").
+-/
+
+namespace NautyVerified.Hybrid.Footprint
+
+open CompCert4Lean CompCert4Lean.Common.AST CompCert4Lean.Common.Values
+open CompCert4Lean.Common.Memory CompCert4Lean.Common.Memdata CompCert4Lean.Common.Memtype
+open CompCert4Lean.Common.Events CompCert4Lean.Common.Globalenvs
+open CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Coqlib
+open CompCert4Lean.Foundation.Numbers.Rocq.Coq
+
+/-- An argument with any pointer erased: what the computation may depend on. -/
+def view : val → val
+  | .Vptr _ _ => .Vundef
+  | v => v
+
+/-- The arguments a footprint call accepts: integers, longs and pointers. -/
+def Concrete : val → Prop
+  | .Vint _ | .Vlong _ | .Vptr _ _ => True
+  | _ => False
+
+/-- A region the call accesses. `arg` is the index of the argument holding its base pointer. -/
+structure Region where
+  arg : Nat
+  len : Nat
+  writes : Bool
+
+/-- A footprint call: its signature, its regions and its computation, both of which
+see the arguments through `view`. The computation yields a result and the new
+contents of each region, in order. -/
+structure Spec where
+  sg : signature
+  regions : List val → List Region
+  run : List val → List (List byte) → Option (val × List (List byte))
+  /-- The result is an integer or a long, so injections and extensions preserve it. -/
+  scalar : ∀ {vs ins res outs}, run vs ins = some (res, outs) → (∃ n, res = .Vint n) ∨ (∃ n, res = .Vlong n)
+  typed : ∀ {vs ins res outs}, run vs ins = some (res, outs) → Val.has_rettype res sg.sig_res
+
+/-- A region at its address. -/
+structure Loc where
+  b : block
+  ofs : ptrofs
+  len : Nat
+  writes : Bool
+
+/-- The address of each region. -/
+def locate (args : List val) : List Region → Option (List Loc)
+  | [] => some []
+  | r :: rs =>
+    match args[r.arg]? with
+    | some (.Vptr b o) => (locate args rs).map (⟨b, o, r.len, r.writes⟩ :: ·)
+    | _ => none
+
+def byteOf : memval → Option byte
+  | .Byte x => some x
+  | _ => none
+
+/-- The bytes of each nonempty region. -/
+def readAll (m : mem) : List Loc → Option (List (List byte))
+  | [] => some []
+  | l :: ls =>
+    if l.len = 0 then none else
+    match Mem.loadbytes m l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len) with
+    | none => none
+    | some bs =>
+      match bs.mapM byteOf, readAll m ls with
+      | some xs, some rest => some (xs :: rest)
+      | _, _ => none
+
+/-- Store the new contents of each written region, in order. -/
+def writeAll (m : mem) : List Loc → List (List byte) → Option mem
+  | [], [] => some m
+  | l :: ls, out :: outs =>
+    if l.writes then
+      if out.length = l.len then
+        match Mem.storebytes m l.b (Ptrofs.unsigned l.ofs) (out.map .Byte) with
+        | some m₁ => writeAll m₁ ls outs
+        | none => none
+      else none
+    else writeAll m ls outs
+  | _, _ => none
+
+/-- The footprint call's semantics. -/
+inductive Sem (S : Spec) : extcall_sem where
+  | exec (ge args m locs ins res outs m')
+      (concrete : ∀ a ∈ args, Concrete a)
+      (located : locate args (S.regions (args.map view)) = some locs)
+      (read : readAll m locs = some ins)
+      (ran : S.run (args.map view) ins = some (res, outs))
+      (written : writeAll m locs outs = some m') :
+      Sem S ge args m E0 res m'
+
+/-! ## Arguments -/
+
+theorem lessdef_concrete {args args' : List val} (h : Val.lessdef_list args args')
+    (c : ∀ a ∈ args, Concrete a) : args' = args := by
+  induction h with
+  | lessdef_list_nil => rfl
+  | lessdef_list_cons v v' _ _ hv _ ih =>
+    have cv := c v (by simp)
+    rw [ih fun a h => c a (by simp [h])]
+    cases hv with
+    | lessdef_refl => rfl
+    | lessdef_undef => exact absurd cv id
+
+/-- A located region and its image under an injection. -/
+def LocInject (f : Val.meminj) (l l' : Loc) : Prop :=
+  ∃ delta, f l.b = some (l'.b, delta) ∧ l'.ofs = Ptrofs.add l.ofs (Ptrofs.repr delta) ∧
+    l'.len = l.len ∧ l'.writes = l.writes
+
+theorem inject_concrete {f} {args args' : List val} (h : Val.inject_list f args args')
+    (c : ∀ a ∈ args, Concrete a) :
+    args'.map view = args.map view ∧ (∀ a ∈ args', Concrete a) ∧
+    ∀ (i : Nat) (b : block) (o : ptrofs), args[i]? = some (val.Vptr b o) → ∃ b' delta, f b = some (b', delta) ∧
+      args'[i]? = some (val.Vptr b' (Ptrofs.add o (Ptrofs.repr delta))) := by
+  induction h with
+  | inject_list_nil => exact ⟨rfl, by simp, by simp⟩
+  | inject_list_cons v v' vs vs' hv _ ih =>
+    obtain ⟨views, conc, ptrs⟩ := ih fun a h => c a (by simp [h])
+    have cv := c v (by simp)
+    refine ⟨?_, ?_, ?_⟩
+    · simp only [List.map_cons, views]
+      cases hv <;> first | rfl | exact absurd cv id
+    · intro a ha
+      simp only [List.mem_cons] at ha
+      rcases ha with rfl | ha
+      · cases hv <;> first | trivial | exact absurd cv id
+      · exact conc a ha
+    · intro i b o hi
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+        subst hi
+        cases hv with
+        | inject_ptr _ _ b' _ delta map eq => exact ⟨b', delta, map, by simp [eq]⟩
+      | succ i => simpa using ptrs i b o (by simpa using hi)
+
+theorem locate_inject {f} {args args' : List val}
+    (h : ∀ (i : Nat) (b : block) (o : ptrofs), args[i]? = some (val.Vptr b o) → ∃ b' delta,
+      f b = some (b', delta) ∧ args'[i]? = some (val.Vptr b' (Ptrofs.add o (Ptrofs.repr delta)))) :
+    ∀ {rs ls}, locate args rs = some ls → ∃ ls', locate args' rs = some ls' ∧ list_forall2 (LocInject f) ls ls'
+  | [], ls, e => by
+    simp only [locate, Option.some.injEq] at e
+    subst e
+    exact ⟨[], rfl, .nil _⟩
+  | r :: rs, ls, e => by
+    simp only [locate] at e
+    split at e
+    · rename_i b o hr
+      obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+      obtain ⟨b', delta, map, hr'⟩ := h _ _ _ hr
+      obtain ⟨rest', loc', all⟩ := locate_inject h hrest
+      exact ⟨⟨b', Ptrofs.add o (Ptrofs.repr delta), r.len, r.writes⟩ :: rest', by simp [locate, hr', loc'],
+        .cons _ _ ⟨delta, map, rfl, rfl, rfl⟩ all⟩
+    · cases e
+
+/-! ## Reads -/
+
+private theorem byteOf_inject {f} {bs bs' : List memval} (h : list_forall2 (memval_inject f) bs bs') :
+    ∀ {xs}, bs.mapM byteOf = some xs → bs'.mapM byteOf = some xs := by
+  induction h with
+  | nil => exact fun e => e
+  | cons b b' hb _ ih =>
+    intro xs e
+    simp only [List.mapM_cons, bind, Option.bind] at e ⊢
+    cases hb with
+    | byte =>
+      simp only [byteOf] at e ⊢
+      split at e
+      · cases e
+      · rename_i ys hys
+        rw [ih hys]
+        exact e
+    | fragment => simp [byteOf] at e
+    | undef => simp [byteOf] at e
+
+private theorem z_lt_len {len : Nat} (o : Z) (h : len ≠ 0) :
+    ZArith.BinInt.Z.le o o ∧ ZArith.BinInt.Z.lt o (ZArith.BinInt.Z.add o (ZArith.BinInt.Z.of_nat len)) := by
+  simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat,
+    intOfZ_zOfInt, Int.ofNat_eq_natCast]
+  omega
+
+theorem readAll_inject {f m m'} (inj : Mem.inject f m m') {ls ls'}
+    (h : list_forall2 (LocInject f) ls ls') : ∀ {ins}, readAll m ls = some ins → readAll m' ls' = some ins := by
+  induction h with
+  | nil => exact fun e => e
+  | cons l l' hl _ ih =>
+    intro ins e
+    obtain ⟨delta, map, hofs, hlen, _⟩ := hl
+    simp only [readAll] at e ⊢
+    rw [hlen]
+    split at e
+    · cases e
+    rename_i nz
+    simp only [nz, ite_false]
+    split at e
+    · cases e
+    rename_i bs load
+    have perm : Mem.perm m l.b (Ptrofs.unsigned l.ofs) Cur Readable :=
+      Mem.loadbytes_range_perm _ _ _ _ _ load _ (z_lt_len _ nz)
+    obtain ⟨bs', load', inj'⟩ := Mem.loadbytes_inject _ _ _ _ _ _ _ _ _ inj load map
+    rw [hofs, Mem.address_inject _ _ _ _ _ _ _ _ inj perm map, load']
+    split at e
+    · rename_i xs rest' hxs hrest
+      simp only [byteOf_inject inj' hxs, ih hrest]
+      exact e
+    · cases e
+
+theorem readAll_extends {m m'} (ext : Mem.«extends» m m') :
+    ∀ {ls ins}, readAll m ls = some ins → readAll m' ls = some ins
+  | [], _, e => e
+  | l :: ls, ins, e => by
+    simp only [readAll] at e ⊢
+    split at e
+    · cases e
+    rename_i nz
+    simp only [nz, ite_false]
+    split at e
+    · cases e
+    rename_i bs load
+    obtain ⟨bs', load', less⟩ := Mem.loadbytes_extends _ _ _ _ _ _ ext load
+    rw [load']
+    split at e
+    · rename_i xs rest' hxs hrest
+      simp only [byteOf_inject (f := inject_id) less hxs, readAll_extends ext hrest]
+      exact e
+    · cases e
+
+/-! ## Writes -/
+
+private theorem lessdef_refl : ∀ bs : List memval, list_forall2 memval_lessdef bs bs
+  | [] => .nil _
+  | b :: bs => .cons _ _ (memval_lessdef_refl b) (lessdef_refl bs)
+
+/-- Perms are unchanged by the writes. -/
+theorem writeAll_perm : ∀ {m ls outs m'}, writeAll m ls outs = some m' →
+    ∀ b ofs k p, Mem.perm m b ofs k p ↔ Mem.perm m' b ofs k p
+  | _, [], [], _, e => by simp only [writeAll, Option.some.injEq] at e; subst e; exact fun _ _ _ _ => .rfl
+  | m, l :: ls, out :: outs, m', e => by
+    simp only [writeAll] at e
+    split at e
+    · split at e
+      · split at e
+        · rename_i m₁ hs
+          intro b ofs k p
+          exact ⟨fun h => (writeAll_perm e b ofs k p).mp (Mem.perm_storebytes_1 _ _ _ _ _ hs _ _ _ _ h),
+            fun h => Mem.perm_storebytes_2 _ _ _ _ _ hs _ _ _ _ ((writeAll_perm e b ofs k p).mpr h)⟩
+        · cases e
+      · cases e
+    · exact writeAll_perm e
+  | _, [], _ :: _, _, e => by simp [writeAll] at e
+  | _, _ :: _, [], _, e => by simp [writeAll] at e
+
+theorem writeAll_valid : ∀ {m ls outs m'}, writeAll m ls outs = some m' →
+    ∀ b, Mem.valid_block m b → Mem.valid_block m' b
+  | _, [], [], _, e => by simp only [writeAll, Option.some.injEq] at e; subst e; exact fun _ h => h
+  | m, l :: ls, out :: outs, m', e => by
+    simp only [writeAll] at e
+    split at e
+    · split at e
+      · split at e
+        · rename_i m₁ hs
+          exact fun b h => writeAll_valid e b (Mem.storebytes_valid_block_1 _ _ _ _ _ hs b h)
+        · cases e
+      · cases e
+    · exact writeAll_valid e
+  | _, [], _ :: _, _, e => by simp [writeAll] at e
+  | _, _ :: _, [], _, e => by simp [writeAll] at e
+
+/-- The writes change only locations the entry memory `m₀` makes writable, at
+offsets inside the written regions. -/
+theorem writeAll_unchanged (P : block → Z → Prop) (m₀ : mem) :
+    ∀ {m ls outs m'}, (∀ b ofs k p, Mem.perm m₀ b ofs k p ↔ Mem.perm m b ofs k p) →
+      writeAll m ls outs = some m' →
+      (∀ l ∈ ls, l.writes = true → ∀ i, ZArith.BinInt.Z.le (Ptrofs.unsigned l.ofs) i →
+        ZArith.BinInt.Z.lt i (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len)) →
+        Mem.perm m₀ l.b i Cur Writable → ¬ P l.b i) →
+      Mem.unchanged_on P m m'
+  | _, [], [], _, _, e, _ => by
+    simp only [writeAll, Option.some.injEq] at e; subst e; exact Mem.unchanged_on_refl _ _
+  | m, l :: ls, out :: outs, m', same, e, outside => by
+    simp only [writeAll] at e
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        split at e
+        · rename_i m₁ hs
+          have same₁ : ∀ b ofs k p, Mem.perm m₀ b ofs k p ↔ Mem.perm m₁ b ofs k p := fun b ofs k p =>
+            ⟨fun h => Mem.perm_storebytes_1 _ _ _ _ _ hs _ _ _ _ ((same b ofs k p).mp h),
+              fun h => (same b ofs k p).mpr (Mem.perm_storebytes_2 _ _ _ _ _ hs _ _ _ _ h)⟩
+          refine Mem.unchanged_on_trans _ _ _ _
+            (Mem.storebytes_unchanged_on _ _ _ _ _ _ hs fun i hi => ?_)
+            (writeAll_unchanged P m₀ same₁ e fun l' h => outside l' (by simp [h]))
+          have hw := Mem.storebytes_range_perm _ _ _ _ _ hs i hi
+          rw [List.length_map, len] at hi
+          exact outside l (by simp) w i hi.1 hi.2 ((same _ _ _ _).mpr hw)
+        · cases e
+      · cases e
+    · exact writeAll_unchanged P m₀ same e fun l' h => outside l' (by simp [h])
+  | _, [], _ :: _, _, _, e, _ => by simp [writeAll] at e
+  | _, _ :: _, [], _, _, e, _ => by simp [writeAll] at e
+
+theorem writeAll_extends {m₁ m₂} (ext : Mem.«extends» m₁ m₂) :
+    ∀ {ls outs n₁}, writeAll m₁ ls outs = some n₁ →
+      ∃ n₂, writeAll m₂ ls outs = some n₂ ∧ Mem.«extends» n₁ n₂
+  | [], [], _, e => by
+    simp only [writeAll, Option.some.injEq] at e; subst e; exact ⟨m₂, rfl, ext⟩
+  | l :: ls, out :: outs, n₁, e => by
+    simp only [writeAll] at e ⊢
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        simp only [w, len, ite_true]
+        split at e
+        · rename_i k₁ hs
+          obtain ⟨k₂, hs₂, ext₂⟩ := Mem.storebytes_within_extends _ _ _ _ _ _ _ ext hs
+            (lessdef_refl _)
+          rw [hs₂]
+          exact writeAll_extends ext₂ e
+        · cases e
+      · cases e
+    · rename_i w
+      simp only [w]
+      exact writeAll_extends ext e
+  | [], _ :: _, _, e => by simp [writeAll] at e
+  | _ :: _, [], _, e => by simp [writeAll] at e
+
+private theorem bytes_inject (f : Val.meminj) :
+    ∀ out : List byte, list_forall2 (memval_inject f) (out.map .Byte) (out.map .Byte)
+  | [] => .nil _
+  | x :: xs => .cons _ _ (.byte f x) (bytes_inject f xs)
+
+/-- Every written region is writable in the entry memory. -/
+theorem writeAll_writable : ∀ {m ls outs m'}, writeAll m ls outs = some m' →
+    ∀ l ∈ ls, l.writes = true → Mem.range_perm m l.b (Ptrofs.unsigned l.ofs)
+      (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len)) Cur Writable
+  | _, [], [], _, _ => by simp
+  | m, l :: ls, out :: outs, m', e => by
+    simp only [writeAll] at e
+    intro l' mem w'
+    simp only [List.mem_cons] at mem
+    split at e
+    · split at e
+      · rename_i len
+        split at e
+        · rename_i m₁ hs
+          rcases mem with rfl | mem
+          · have r := Mem.storebytes_range_perm _ _ _ _ _ hs
+            rw [List.length_map, len] at r
+            exact r
+          · intro i hi
+            exact Mem.perm_storebytes_2 _ _ _ _ _ hs _ _ _ _ (writeAll_writable e l' mem w' i hi)
+        · cases e
+      · cases e
+    · rename_i w
+      rcases mem with rfl | mem
+      · exact absurd w' w
+      · exact writeAll_writable e l' mem w'
+  | _, [], _ :: _, _, e => by simp [writeAll] at e
+  | _, _ :: _, [], _, e => by simp [writeAll] at e
+
+theorem readAll_nonzero : ∀ {m ls ins}, readAll m ls = some ins → ∀ l ∈ ls, l.len ≠ 0
+  | _, [], _, _ => by simp
+  | m, l :: ls, ins, e => by
+    simp only [readAll] at e
+    split at e
+    · cases e
+    rename_i nz
+    split at e
+    · cases e
+    split at e
+    · rename_i hrest
+      intro l' mem
+      simp only [List.mem_cons] at mem
+      rcases mem with rfl | mem
+      · exact nz
+      · exact readAll_nonzero hrest l' mem
+    · cases e
+
+theorem writeAll_inject {f} {ls ls'} (h : list_forall2 (LocInject f) ls ls') :
+    ∀ {m₁ m₂ outs n₁}, Mem.inject f m₁ m₂ → (∀ l ∈ ls, l.len ≠ 0) → writeAll m₁ ls outs = some n₁ →
+      ∃ n₂, writeAll m₂ ls' outs = some n₂ ∧ Mem.inject f n₁ n₂ := by
+  induction h with
+  | nil =>
+    intro m₁ m₂ outs n₁ inj _ e
+    cases outs with
+    | nil => simp only [writeAll, Option.some.injEq] at e; subst e; exact ⟨m₂, rfl, inj⟩
+    | cons => simp [writeAll] at e
+  | cons l l' hl _ ih =>
+    intro m₁ m₂ outs n₁ inj nz e
+    obtain ⟨delta, map, hofs, hlen, hw⟩ := hl
+    cases outs with
+    | nil => simp [writeAll] at e
+    | cons out outs =>
+    simp only [writeAll] at e ⊢
+    rw [hw, hlen]
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        simp only [w, len, ite_true]
+        split at e
+        · rename_i k₁ hs
+          have pos : l.len ≠ 0 := nz l (by simp)
+          have perm : Mem.perm m₁ l.b (Ptrofs.unsigned l.ofs) Cur Writable := by
+            apply Mem.storebytes_range_perm _ _ _ _ _ hs
+            rw [List.length_map, len]
+            exact z_lt_len _ pos
+          obtain ⟨k₂, hs₂, inj₂⟩ := Mem.storebytes_mapped_inject _ _ _ _ _ _ _ _ _ _ inj hs map
+            (bytes_inject f out)
+          rw [hofs, Mem.address_inject _ _ _ _ _ _ _ _ inj perm map, hs₂]
+          exact ih inj₂ (fun l h => nz l (by simp [h])) e
+        · cases e
+      · cases e
+    · rename_i w
+      simp only [w]
+      exact ih inj (fun l h => nz l (by simp [h])) e
+
+theorem forall2_right {P : Loc → Loc → Prop} {ls ls'} (h : list_forall2 P ls ls') :
+    ∀ l' ∈ ls', ∃ l ∈ ls, P l l' := by
+  induction h with
+  | nil => simp
+  | cons l l' hl _ ih =>
+    intro x mem
+    simp only [List.mem_cons] at mem
+    rcases mem with rfl | mem
+    · exact ⟨l, by simp, hl⟩
+    · obtain ⟨y, my, hy⟩ := ih x mem
+      exact ⟨y, by simp [my], hy⟩
+
+theorem forall2_left {P : Loc → Loc → Prop} {ls ls'} (h : list_forall2 P ls ls') :
+    ∀ l ∈ ls, ∃ l' ∈ ls', P l l' := by
+  induction h with
+  | nil => simp
+  | cons l l' hl _ ih =>
+    intro x mem
+    simp only [List.mem_cons] at mem
+    rcases mem with rfl | mem
+    · exact ⟨l', by simp, hl⟩
+    · obtain ⟨y, my, hy⟩ := ih x mem
+      exact ⟨y, by simp [my], hy⟩
+
+private theorem scalar_inject {S : Spec} {vs ins res outs} (f : Val.meminj)
+    (h : S.run vs ins = some (res, outs)) : Val.inject f res res := by
+  rcases S.scalar h with ⟨n, rfl⟩ | ⟨n, rfl⟩
+  · exact .inject_int n
+  · exact .inject_long n
+
+/-- CompCert's external-call laws hold for every footprint call. -/
+theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
+  ec_well_typed := by
+    intro _ _ _ _ _ _ h
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ ran _ => exact S.typed ran
+  ec_symbols_preserved := by
+    intro _ _ _ _ _ _ _ _ h
+    cases h with
+    | exec _ _ _ _ _ _ _ _ c l r ran w => exact .exec _ _ _ _ _ _ _ _ c l r ran w
+  ec_valid_block := by
+    intro _ _ _ _ _ _ b h hb
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ w => exact writeAll_valid w b hb
+  ec_max_perm := by
+    intro _ _ _ _ _ _ b ofs p h _ hp
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ w => exact (writeAll_perm w b ofs Max p).mpr hp
+  ec_readonly := by
+    intro _ _ m₁ _ _ m₂ b ofs n bytes h hb load ro
+    cases h with
+    | exec _ _ _ _ _ _ _ _ _ _ _ _ w =>
+      refine unchanged_on_readonly m₁ m₂ b ofs n bytes ?_ hb load ro
+      exact writeAll_unchanged _ m₁ (fun _ _ _ _ => .rfl) w
+        fun _ _ _ i _ _ perm nw => nw (Mem.perm_cur_max _ _ _ _ perm)
+  ec_mem_extends := by
+    intro _ args m₁ _ res m₂ m₁' args' h ext less
+    cases h with
+    | exec _ _ _ locs ins _ outs _ c located read ran w =>
+      obtain rfl := lessdef_concrete less c
+      obtain ⟨n₂, w₂, ext₂⟩ := writeAll_extends ext w
+      refine ⟨res, n₂, .exec _ _ _ _ _ _ _ _ c located (readAll_extends ext read) ran w₂,
+        .lessdef_refl _, ext₂, ?_⟩
+      refine writeAll_unchanged _ m₁' (fun _ _ _ _ => .rfl) w₂ fun l mem wr i lo hi _ out => out ?_
+      exact Mem.perm_cur_max _ _ _ _
+        (Mem.perm_implies _ _ _ _ _ _ (writeAll_writable w l mem wr i ⟨lo, hi⟩) (perm_any_N _))
+  ec_mem_inject := by
+    intro _ _ args m₁ _ res m₂ f m₁' args' _ h inj vals
+    cases h with
+    | exec _ _ _ locs ins _ outs _ c located read ran w =>
+      obtain ⟨views, c', ptrs⟩ := inject_concrete vals c
+      obtain ⟨locs', located', all⟩ := locate_inject ptrs located
+      have nz := readAll_nonzero read
+      obtain ⟨n₂, w₂, inj₂⟩ := writeAll_inject all inj nz w
+      refine ⟨f, res, n₂, .exec _ _ _ _ _ _ _ _ c' (by rw [views]; exact located')
+          (readAll_inject inj all read) (by rw [views]; exact ran) w₂,
+        scalar_inject f ran, inj₂, ?_, ?_, fun _ _ _ h => h, fun _ _ _ h h' => by simp_all⟩
+      · refine writeAll_unchanged _ m₁ (fun _ _ _ _ => .rfl) w fun l mem _ _ _ _ _ unmapped => ?_
+        obtain ⟨l', _, delta, map, _⟩ := forall2_left all l mem
+        change f l.b = none at unmapped
+        rw [unmapped] at map
+        cases map
+      · refine writeAll_unchanged _ m₁' (fun _ _ _ _ => .rfl) w₂ fun l' mem' wr' i lo hi _ out => ?_
+        obtain ⟨l, mem, delta, map, hofs, hlen, hw⟩ := forall2_right all l' mem'
+        have wr : l.writes = true := hw ▸ wr'
+        have range := writeAll_writable w l mem wr
+        have base := Mem.address_inject _ _ _ _ _ _ _ _ inj (range _ (z_lt_len _ (nz l mem))) map
+        have base' : intOfZ (Ptrofs.unsigned l'.ofs) = intOfZ (Ptrofs.unsigned l.ofs) + intOfZ delta := by
+          rw [hofs, base]; exact intOfZ_zOfInt _
+        have sub : intOfZ (ZArith.BinInt.Z.sub i delta) = intOfZ i - intOfZ delta := intOfZ_zOfInt _
+        have bounds : ZArith.BinInt.Z.le (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.sub i delta) ∧
+            ZArith.BinInt.Z.lt (ZArith.BinInt.Z.sub i delta)
+              (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len)) := by
+          simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat,
+            intOfZ_zOfInt, Int.ofNat_eq_natCast, sub] at lo hi ⊢
+          rw [hlen] at hi
+          omega
+        exact out l.b delta map
+          (Mem.perm_cur_max _ _ _ _ (Mem.perm_implies _ _ _ _ _ _ (range _ bounds) (perm_any_N _)))
+  ec_trace_length := by
+    intro _ _ _ _ _ _ h
+    cases h
+    exact Nat.zero_le _
+  ec_receptive := by
+    intro _ _ _ _ _ _ _ h traces
+    cases h with
+    | exec _ _ _ _ _ _ _ _ c l r ran w =>
+      cases traces
+      exact ⟨_, _, .exec _ _ _ _ _ _ _ _ c l r ran w⟩
+  ec_determ := by
+    intro _ _ _ _ _ _ _ _ _ h h'
+    cases h with
+    | exec _ _ _ _ _ _ _ _ _ l r ran w =>
+      cases h' with
+      | exec _ _ _ _ _ _ _ _ _ l' r' ran' w' =>
+        rw [l] at l'; cases l'
+        rw [r] at r'; cases r'
+        rw [ran] at ran'; cases ran'
+        rw [w] at w'; cases w'
+        exact ⟨.match_traces_E0, fun _ => ⟨rfl, rfl⟩⟩
+
+end NautyVerified.Hybrid.Footprint

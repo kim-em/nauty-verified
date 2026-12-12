@@ -64,6 +64,71 @@ Sparse was ported this way: the compiler equation, the Clight transfer and the A
 
 Not covered yet: stack-passed arguments, floating-point arguments and results, and routines that perform I/O. Each of these needs only an extension of `AtCall`/`AtReturn` and `Realizes`.
 
+## Replacing a function that writes memory
+
+The next target is refine's nontrivial cell loop, which writes `lab`, `ptn`,
+`count`, `bucket`, `workperm` and `active`. Three pieces are generic, and the
+first two are done.
+
+1. **Recording the calls.** `Steps` (`NautyVerified/Logic/Triple.lean`) has a
+   `recorded` constructor for the functions in `Logic.recordedFunctions`
+   (`Logic/Recorded.lean`, empty for now). Each entry has a certificate on
+   arguments, entry memory, result and exit memory. `satisfies_internal`
+   obliges a function's proof to produce that certificate from its
+   specification. The default discharges the obligation for every other
+   function by comparing parameter names in the kernel. Adding an entry
+   requires that the certificate is definable before the program logic, as
+   `LeafResult` is for `nextelement`. The `leaf` constructor is unchanged.
+2. **External-call laws.** `Footprint.lean` defines `Footprint.Sem S` for a
+   `Spec` that lists the regions (argument index, byte length, written or
+   not) and a pure computation from the bytes of the regions and the
+   non-pointer arguments to the result and the new contents of the regions.
+   `Footprint.properties` proves `extcall_properties (Sem S) S.sg` for every
+   `S`, with axioms propext, Classical.choice and Quot.sound only. The
+   routine's Kraken-defined semantics is then shown equal to `Sem S`, as
+   `frameExternal_eq` does for the leaf.
+3. **Clight agreement (open).** The result memory of `Sem S` is the canonical
+   `storebytes` chain, but the C function's exit memory comes from its own
+   stores. CompCert memories are equal only if their contents maps are
+   represented identically. A location with an explicit `Undef` entry differs
+   from one left at the default, although both read as `Undef`. Inside the
+   regions, which hold plain bytes before and after the call, the
+   representations agree by `PTree.extensionality`. Outside the regions, a
+   specification stated with loads and `Mem.unchanged_on` does not determine
+   the representation. So the recorded call's memory and the external's memory
+   are known to agree only up to *contents equality*: the same `ZMap.get` at
+   every location, the same permissions and the same `nextblock`. The plan is to prove that a Clight
+   execution under `hybridCalls` transfers between memories with equal
+   contents. That is a per-constructor lemma over Clight steps and expression
+   evaluation, in the style of `ExternalClight.transfer_step`, plus one fact
+   per external call that it reads memory only through loads. The certificate
+   needed from track 1's specification of the outlined function is:
+   - the final contents of each written region;
+   - `Mem.unchanged_on` outside the regions;
+   - unchanged permissions and `nextblock` (no address-taken locals and no calls).
+
+   With a lemma that a call-free Clight run stores only at writable locations,
+   these give contents equality with `Sem S`.
+
+**ABI.** `Realizes` already relates the post-call memory `m'` to native memory.
+A writing routine also needs the placement to keep distinct blocks' accessible
+bytes disjoint, or native writes to one block could change another block's
+image. This becomes a new field of `AtCall`, which adds to the trusted base E7.
+The 16-argument C signature exceeds the six SysV integer registers, so either
+track 1's struct-pointer interface or stack arguments in `AtCall` are needed. A
+struct of pointers is supported by `Footprint` if its pointers are read as
+`Mptr` loads, a small extension. Direct pointer arguments need no change.
+
+**Assembly.** `asm/refine_nontrivial.draft.s` is the starting point, built by
+`bench/nontrivial.sh`. It is gcc -O2 -mpopcnt output of the loop, with the
+`bit[]` table replaced by shifts (so the routine reads no globals), loop
+distribution off (no `memset` calls) and `cltq` written as `movslq`. Every
+mnemonic it uses is in Kraken's instruction syntax. It has 295 instructions and
+spills heavily because of the 16 arguments. Linked into the outlined CompCert
+build, it runs 14.45 G instructions against 19.56 G for window2, a total ratio
+of 1.354x with paired geomean 1.067x. This beats gcc's whole `refine` (1.324x)
+because of `popcnt` and the absence of the `memset` calls.
+
 ## Choosing what to replace (measurements)
 
 Exploration tools in `bench/` (never frames): `variant.py` builds an unproved
