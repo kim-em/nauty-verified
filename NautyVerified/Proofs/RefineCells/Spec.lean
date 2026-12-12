@@ -43,13 +43,15 @@ def len : Option val → Nat
   | some (.Vint i) => (intOfZ (Int.signed i)).toNat
   | _ => 0
 
-/-- The regions, in the order of `RefineCells.encode`. -/
+/-- The regions, in the order of `RefineCells.encode`. The `set` arrays (the graph,
+`active` and `workset`) are wide: each word may hold a `long`'s fragments. -/
 def regions (vs : List val) : List Region :=
   let m := len vs[11]?
   let n := len vs[12]?
-  [⟨1, 8 * m * n, false, 0⟩, ⟨2, 4 * n, true, 0⟩, ⟨3, 4 * n, true, 0⟩, ⟨4, 4, true, 0⟩,
-   ⟨5, 4 * n, true, 0⟩, ⟨6, 8 * m, true, 0⟩, ⟨7, 8 * m, false, 0⟩, ⟨8, 4 * (n + 2), true, 0⟩,
-   ⟨9, 4 * n, true, 0⟩, ⟨0, 8, true, 92⟩]
+  [⟨1, 8 * m * n, false, 0, true⟩, ⟨2, 4 * n, true, 0, false⟩, ⟨3, 4 * n, true, 0, false⟩,
+   ⟨4, 4, true, 0, false⟩, ⟨5, 4 * n, true, 0, false⟩, ⟨6, 8 * m, true, 0, true⟩,
+   ⟨7, 8 * m, false, 0, true⟩, ⟨8, 4 * (n + 2), true, 0, false⟩, ⟨9, 4 * n, true, 0, false⟩,
+   ⟨0, 8, true, 92, false⟩]
 
 /-- A CompCert byte as a `Nat` below 256. -/
 def byteNat (x : byte) : Nat := (intOfZ (Byte.unsigned x)).toNat

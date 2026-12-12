@@ -42,12 +42,15 @@ def Concrete : val → Prop
   | _ => False
 
 /-- A region the call accesses. It starts `off` bytes after the pointer in argument
-`arg`. -/
+`arg`. A `wide` region is an array of 64-bit words: it is 8-byte aligned, and each
+word may also hold the fragments of a `long` (as a `Many64` store leaves it), read
+as that `long`'s bytes. Every other region holds plain bytes. -/
 structure Region where
   arg : Nat
   len : Nat
   writes : Bool
   off : Nat := 0
+  wide : Bool := false
 
 /-- A footprint call: its signature, its regions and its computation, both of which
 see the arguments through `view`. The computation yields a result and the new
@@ -71,6 +74,7 @@ structure Loc where
   ofs : ptrofs
   len : Nat
   writes : Bool
+  wide : Bool
 
 /-- A concrete value, as an option. -/
 def concreteVal : val → Option val
@@ -97,22 +101,101 @@ def locate (args : List val) : List Region → Option (List Loc)
   | r :: rs =>
     match args[r.arg]? with
     | some (.Vptr b o) =>
-      (locate args rs).map (⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat r.off)), r.len, r.writes⟩ :: ·)
+      (locate args rs).map
+        (⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat r.off)), r.len, r.writes, r.wide⟩ :: ·)
     | _ => none
 
 def byteOf : memval → Option byte
   | .Byte x => some x
   | _ => none
 
+/-- A 64-bit word as bytes: the bytes of the `long` it loads as. -/
+def readWord (vs : List memval) : Option (List byte) :=
+  if vs.length ≠ 8 then none else
+  match decode_val .Mint64 vs with
+  | .Vlong i => (encode_val .Mint64 (.Vlong i)).mapM byteOf
+  | _ => none
+
+/-- `k` words as bytes. -/
+def readWords : Nat → List memval → Option (List byte)
+  | 0, [] => some []
+  | 0, _ :: _ => none
+  | k + 1, vs =>
+    match readWord (vs.take 8), readWords k (vs.drop 8) with
+    | some x, some rest => some (x ++ rest)
+    | _, _ => none
+
+/-- The bytes of a region's contents. -/
+def readBytes (wide : Bool) (bs : List memval) : Option (List byte) :=
+  if wide then readWords (bs.length / 8) bs else bs.mapM byteOf
+
+/-- The bytes a `long` reads as in a wide region. -/
+def longBytes (i : Lib.Integers.int64) : List byte := encode_int 8 (Int64.unsigned i)
+
+theorem mapM_byteOf_bytes : ∀ bs : List byte, (bs.map memval.Byte).mapM byteOf = some bs
+  | [] => rfl
+  | b :: bs => by simp [List.mapM_cons, byteOf, mapM_byteOf_bytes bs]
+
+theorem readWord_long {vs : List memval} {i} (len : vs.length = 8)
+    (h : decode_val .Mint64 vs = .Vlong i) : readWord vs = some (longBytes i) := by
+  unfold readWord
+  rw [ite_eq_right_iff.mpr (fun h => absurd (by simpa using len) h), h]
+  exact mapM_byteOf_bytes _
+
+/-- Words loaded as `long`s from consecutive 8-byte slots read as their bytes. -/
+theorem readWords_of_loads {m : mem} {b : block} : ∀ (k : Nat) (o : Int) (w : Nat → Lib.Integers.int64),
+    (∀ i < k, Mem.load .Mint64 m b (zOfInt (o + 8 * i)) = some (.Vlong (w i))) →
+    ∃ bs, Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat (8 * k)) = some bs ∧
+      readWords k bs = some ((List.range k).flatMap fun i => longBytes (w i))
+  | 0, o, _, _ => ⟨[], Mem.loadbytes_empty _ _ _ _ (by
+      simp [ZArith.BinInt.Z.le, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]; decide), rfl⟩
+  | k + 1, o, w, loads => by
+    obtain ⟨b₁, l₁, d₁⟩ := Mem.load_loadbytes _ _ _ _ _ (by simpa using loads 0 (by omega))
+    obtain ⟨rest, l₂, r⟩ := readWords_of_loads (m := m) (b := b) k (o + 8) (fun i => w (i + 1)) fun i hi => by
+      have := loads (i + 1) (by omega)
+      rw [show o + 8 * ((i + 1 : Nat) : Int) = o + 8 + 8 * (i : Int) by omega] at this
+      exact this
+    have len₁ : b₁.length = 8 := by
+      have := Mem.loadbytes_length _ _ _ _ _ l₁
+      rw [this]; rfl
+    have hs : intOfZ (size_chunk .Mint64) = 8 := rfl
+    have e₁ : ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint64) = zOfInt (o + 8) := by
+      simp only [ZArith.BinInt.Z.add, intOfZ_zOfInt, hs]
+    have l₂' : Mem.loadbytes m b (ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint64))
+        (ZArith.BinInt.Z.of_nat (8 * k)) = some rest := by rw [e₁]; exact l₂
+    refine ⟨b₁ ++ rest, ?_, ?_⟩
+    · have c := Mem.loadbytes_concat _ _ _ _ _ _ _ l₁ l₂'
+        (by simp only [ZArith.BinInt.Z.le, hs]; decide)
+        (by
+          simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+          refine Int.le_trans (Int.le_of_eq (show _ = (0 : Int) from rfl)) ?_
+          simp only [Int.ofNat_eq_natCast]
+          omega)
+      rw [show ZArith.BinInt.Z.of_nat (8 * (k + 1)) =
+          ZArith.BinInt.Z.add (size_chunk .Mint64) (ZArith.BinInt.Z.of_nat (8 * k)) from ?_]
+      · exact c
+      · simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt, hs, Int.ofNat_eq_natCast]
+        congr 1
+        omega
+    · simp only [readWords]
+      rw [List.take_left' len₁, List.drop_left' len₁, readWord_long len₁ d₁.symm, r]
+      simp only [List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
+
+/-- A wide region is 8-byte aligned. -/
+def Aligned (l : Loc) : Prop := l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) % 8 = 0
+
+instance (l : Loc) : Decidable (Aligned l) := inferInstanceAs (Decidable (_ → _))
+
 /-- The bytes of each nonempty region. -/
 def readAll (m : mem) : List Loc → Option (List (List byte))
   | [] => some []
   | l :: ls =>
     if l.len = 0 then none else
+    if ¬ Aligned l then none else
     match Mem.loadbytes m l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len) with
     | none => none
     | some bs =>
-      match bs.mapM byteOf, readAll m ls with
+      match readBytes l.wide bs, readAll m ls with
       | some xs, some rest => some (xs :: rest)
       | _, _ => none
 
@@ -135,7 +218,7 @@ def fieldLocs (args : List val) : List (Nat × Nat × memory_chunk) → List Loc
   | (i, off, chunk) :: fs =>
     match args[i]? with
     | some (.Vptr b o) =>
-      ⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)), size_chunk_nat chunk, false⟩ ::
+      ⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)), size_chunk_nat chunk, false, false⟩ ::
         fieldLocs args fs
     | _ => fieldLocs args fs
 
@@ -472,7 +555,7 @@ theorem lessdef_concrete {args args' : List val} (h : Val.lessdef_list args args
 /-- A located region and its image under an injection. -/
 def LocInject (f : Val.meminj) (l l' : Loc) : Prop :=
   ∃ delta, f l.b = some (l'.b, delta) ∧ l'.ofs = Ptrofs.add l.ofs (Ptrofs.repr delta) ∧
-    l'.len = l.len ∧ l'.writes = l.writes
+    l'.len = l.len ∧ l'.writes = l.writes ∧ l'.wide = l.wide
 
 theorem inject_concrete {f} {args args' : List val} (h : Val.inject_list f args args')
     (c : ∀ a ∈ args, Concrete a) :
@@ -517,9 +600,10 @@ theorem locate_inject {f} {args args' : List val}
       obtain ⟨b', delta, map, hr'⟩ := h _ _ _ hr
       obtain ⟨rest', loc', all⟩ := locate_inject h hrest
       exact ⟨⟨b', Ptrofs.add (Ptrofs.add o (Ptrofs.repr delta)) (Ptrofs.repr (ZArith.BinInt.Z.of_nat r.off)),
-          r.len, r.writes⟩ :: rest', by simp [locate, hr', loc'],
+          r.len, r.writes, r.wide⟩ :: rest', by simp [locate, hr', loc'],
         .cons _ _ ⟨delta, map, by
-          simp only [Ptrofs.add_assoc_proof_api, Ptrofs.add_commut_proof_api (Ptrofs.repr delta)], rfl, rfl⟩ all⟩
+          simp only [Ptrofs.add_assoc_proof_api, Ptrofs.add_commut_proof_api (Ptrofs.repr delta)], rfl, rfl,
+          rfl⟩ all⟩
     · cases e
 
 theorem concreteVal_some {v w : val} (h : concreteVal v = some w) : w = v ∧ Concrete v := by
@@ -624,13 +708,83 @@ private theorem z_lt_len {len : Nat} (o : Z) (h : len ≠ 0) :
     intOfZ_zOfInt, Int.ofNat_eq_natCast]
   omega
 
+private theorem forall2_length {P : memval → memval → Prop} {bs bs' : List memval}
+    (h : list_forall2 P bs bs') : bs'.length = bs.length := by
+  induction h with
+  | nil => rfl
+  | cons _ _ _ _ ih => simp [ih]
+
+private theorem forall2_take {P : memval → memval → Prop} :
+    ∀ (n : Nat) {bs bs' : List memval}, list_forall2 P bs bs' → list_forall2 P (bs.take n) (bs'.take n)
+  | 0, _, _, _ => by simpa using list_forall2.nil _
+  | _ + 1, _, _, .nil _ => by simpa using list_forall2.nil _
+  | n + 1, _, _, .cons _ _ hb h => by simpa using list_forall2.cons _ _ hb (forall2_take n h)
+
+private theorem forall2_drop {P : memval → memval → Prop} :
+    ∀ (n : Nat) {bs bs' : List memval}, list_forall2 P bs bs' → list_forall2 P (bs.drop n) (bs'.drop n)
+  | 0, _, _, h => by simpa using h
+  | _ + 1, _, _, .nil _ => by simpa using list_forall2.nil _
+  | n + 1, _, _, .cons _ _ _ h => by simpa using forall2_drop n h
+
+private theorem readWord_inject {f} {vs vs' : List memval} (h : list_forall2 (memval_inject f) vs vs')
+    {xs} (e : readWord vs = some xs) : readWord vs' = some xs := by
+  have hv := decode_val_inject f vs vs' .Mint64 h
+  unfold readWord at e ⊢
+  rw [forall2_length h]
+  generalize decode_val .Mint64 vs = d₁ at e hv
+  generalize decode_val .Mint64 vs' = d₂ at hv ⊢
+  cases d₁ <;> simp at e
+  cases hv
+  simpa using e
+
+private theorem readWords_inject {f} : ∀ (k : Nat) {vs vs' : List memval},
+    list_forall2 (memval_inject f) vs vs' → ∀ {xs}, readWords k vs = some xs → readWords k vs' = some xs
+  | 0, _, _, .nil _, _, e => e
+  | 0, _, _, .cons .., _, e => by simp [readWords] at e
+  | k + 1, vs, vs', h, xs, e => by
+    simp only [readWords] at e ⊢
+    split at e
+    · rename_i x rest hx hr
+      rw [readWord_inject (forall2_take 8 h) hx, readWords_inject k (forall2_drop 8 h) hr]
+      exact e
+    · cases e
+
+private theorem readBytes_inject {f} {wide} {bs bs' : List memval} (h : list_forall2 (memval_inject f) bs bs')
+    {xs} (e : readBytes wide bs = some xs) : readBytes wide bs' = some xs := by
+  unfold readBytes at e ⊢
+  split at e
+  · rename_i w
+    simp only [w, ite_true, forall2_length h]
+    exact readWords_inject _ h e
+  · rename_i w
+    simp only [w]
+    exact byteOf_inject h e
+
+private theorem readWords_long : ∀ {k : Nat} {vs : List memval} {xs}, readWords k vs = some xs →
+    vs.length = 8 * k
+  | 0, [], _, _ => rfl
+  | 0, _ :: _, _, e => by simp [readWords] at e
+  | k + 1, vs, xs, e => by
+    simp only [readWords] at e
+    split at e
+    · rename_i x rest hx hr
+      have := readWords_long hr
+      unfold readWord at hx
+      split at hx
+      · cases hx
+      · rename_i len
+        simp only [ne_eq, Decidable.not_not, List.length_take] at len
+        simp only [List.length_drop] at this
+        omega
+    · cases e
+
 theorem readAll_inject {f m m'} (inj : Mem.inject f m m') {ls ls'}
     (h : list_forall2 (LocInject f) ls ls') : ∀ {ins}, readAll m ls = some ins → readAll m' ls' = some ins := by
   induction h with
   | nil => exact fun e => e
   | cons l l' hl _ ih =>
     intro ins e
-    obtain ⟨delta, map, hofs, hlen, _⟩ := hl
+    obtain ⟨delta, map, hofs, hlen, _, hwide⟩ := hl
     simp only [readAll] at e ⊢
     rw [hlen]
     split at e
@@ -639,14 +793,54 @@ theorem readAll_inject {f m m'} (inj : Mem.inject f m m') {ls ls'}
     simp only [nz, ite_false]
     split at e
     · cases e
+    rename_i al0
+    have al : Aligned l := Decidable.of_not_not al0
+    split at e
+    · cases e
     rename_i bs load
     have perm : Mem.perm m l.b (Ptrofs.unsigned l.ofs) Cur Readable :=
       Mem.loadbytes_range_perm _ _ _ _ _ load _ (z_lt_len _ nz)
+    have shift := Mem.address_inject _ _ _ _ _ _ _ _ inj perm map
+    have al' : Aligned l' := by
+      intro w
+      rw [hwide] at w
+      have a := al w
+      rw [hofs, shift]
+      split at e
+      · rename_i xs rest hxs hr
+        unfold readBytes at hxs
+        rw [ite_eq_left_iff.mpr (fun h => absurd w h)] at hxs
+        have len8 := readWords_long hxs
+        have hl : bs.length = ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) :=
+          Mem.loadbytes_length _ _ _ _ _ load
+        have : ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) = l.len := by
+          simp [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+        rw [this] at hl
+        rw [hl] at len8
+        obtain ⟨k, hk⟩ := inj.mi_inj.mi_align l.b l'.b delta .Mint64 (Ptrofs.unsigned l.ofs) Readable map
+          (fun z hz => Mem.perm_cur_max _ _ _ _ (Mem.loadbytes_range_perm _ _ _ _ _ load z (by
+            refine ⟨hz.1, ?_⟩
+            have h2 := hz.2
+            simp only [ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, size_chunk,
+              intOfZ_zOfInt] at h2 ⊢
+            have : 8 ≤ l.len := by omega
+            change intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + intOfZ (ZArith.BinInt.Z.of_nat 8) at h2
+            simp only [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt, Int.ofNat_eq_natCast] at h2 ⊢
+            omega)))
+        rw [hk]
+        change intOfZ (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs)
+          (ZArith.BinInt.Z.mul (ZArith.BinInt.Z.of_nat 8) k)) % 8 = 0
+        simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.mul, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt,
+          Int.ofNat_eq_natCast]
+        omega
+      · cases e
+    simp only [al', not_true_eq_false, ite_false]
     obtain ⟨bs', load', inj'⟩ := Mem.loadbytes_inject _ _ _ _ _ _ _ _ _ inj load map
-    rw [hofs, Mem.address_inject _ _ _ _ _ _ _ _ inj perm map, load']
+    rw [hofs, shift, load']
+    rw [hwide]
     split at e
     · rename_i xs rest' hxs hrest
-      simp only [byteOf_inject inj' hxs, ih hrest]
+      simp only [readBytes_inject inj' hxs, ih hrest]
       exact e
     · cases e
 
@@ -661,12 +855,17 @@ theorem readAll_extends {m m'} (ext : Mem.«extends» m m') :
     simp only [nz, ite_false]
     split at e
     · cases e
+    rename_i al0
+    have al : Aligned l := Decidable.of_not_not al0
+    simp only [al, not_true_eq_false, ite_false]
+    split at e
+    · cases e
     rename_i bs load
     obtain ⟨bs', load', less⟩ := Mem.loadbytes_extends _ _ _ _ _ _ ext load
     rw [load']
     split at e
     · rename_i xs rest' hxs hrest
-      simp only [byteOf_inject (f := inject_id) less hxs, readAll_extends ext hrest]
+      simp only [readBytes_inject (f := inject_id) less hxs, readAll_extends ext hrest]
       exact e
     · cases e
 
@@ -815,6 +1014,8 @@ theorem readAll_nonzero : ∀ {m ls ins}, readAll m ls = some ins → ∀ l ∈ 
     split at e
     · cases e
     split at e
+    · cases e
+    split at e
     · rename_i hrest
       intro l' mem
       simp only [List.mem_cons] at mem
@@ -834,7 +1035,7 @@ theorem writeAll_inject {f} {ls ls'} (h : list_forall2 (LocInject f) ls ls') :
     | cons => simp [writeAll] at e
   | cons l l' hl _ ih =>
     intro m₁ m₂ outs n₁ inj nz e
-    obtain ⟨delta, map, hofs, hlen, hw⟩ := hl
+    obtain ⟨delta, map, hofs, hlen, hw, -⟩ := hl
     cases outs with
     | nil => simp [writeAll] at e
     | cons out outs =>
@@ -961,6 +1162,8 @@ theorem readAll_held {m} : ∀ {ls ins}, readAll m ls = some ins → ∀ l ∈ l
     rename_i nz
     split at e
     · cases e
+    split at e
+    · cases e
     rename_i bs load
     split at e
     · rename_i _ rest _ hrest
@@ -1011,7 +1214,7 @@ theorem fieldLocs_inject {f m args args'}
       split at e
       · obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
         simp only [fieldLocs, hi, hi']
-        refine .cons _ _ ⟨delta, map, ?_, rfl, rfl⟩ (fieldLocs_inject h hrest)
+        refine .cons _ _ ⟨delta, map, ?_, rfl, rfl, rfl⟩ (fieldLocs_inject h hrest)
         simp only [Ptrofs.add_assoc_proof_api, Ptrofs.add_commut_proof_api (Ptrofs.repr delta)]
       · cases e
     · cases e
@@ -1089,7 +1292,7 @@ theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
         rw [unmapped] at map
         cases map
       · refine writeAll_unchanged _ m₁' (fun _ _ _ _ => .rfl) w₂ fun l' mem' wr' i lo hi _ out => ?_
-        obtain ⟨l, mem, delta, map, hofs, hlen, hw⟩ := forall2_right all l' mem'
+        obtain ⟨l, mem, delta, map, hofs, hlen, hw, -⟩ := forall2_right all l' mem'
         have wr : l.writes = true := hw ▸ wr'
         have range := writeAll_writable w l mem wr
         have base := Mem.address_inject _ _ _ _ _ _ _ _ inj (range _ (z_lt_len _ (nz l mem))) map
