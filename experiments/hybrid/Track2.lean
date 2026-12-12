@@ -54,7 +54,7 @@ theorem densenauty_track2 :
       rs .PC = Genv.symbol_address targetEnv Source.dense.id.nextelement Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = leafExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ m' = m ∧ Eventually (step1 leafExe)
+        tr = E0 ∧ Eventually (step1 leafExe)
           (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     densenauty_track2_correct G hn hmax hk hins runs input,

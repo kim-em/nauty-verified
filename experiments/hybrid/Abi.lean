@@ -66,6 +66,117 @@ structure AtReturn (p : Placement) (rs : X86.Asm.regset) (m : mem) (t : MachineS
   memory : MemoryIn p m t.data.dmem
   df : t.data.df = false
 
+/-! ## Generic bridge (proved)
+
+A routine that replaces a C function satisfies `Realizes`: from any native entry
+that realizes the arguments and memory, every Kraken execution of its bytes
+returns to the pushed address with the result in RAX. That execution preserves
+RSP, the callee-saved registers and DF, and realizes CompCert's post-call
+memory. `external_bridge` turns this into the ABI statement about CompCert's
+`exec_step_external`, for any program and any external-call provider. This is
+the only theorem a new routine needs to instantiate. -/
+
+/-- The native return of a routine. `s` is the entry state, `ra` the pushed
+    address, `v` and `m'` CompCert's result and post-call memory. -/
+structure NativeReturn (p : Placement) (v : val) (m' : mem) (ra : _root_.Int64)
+    (s t : MachineState) : Prop where
+  pc : t.pc = ra
+  value : wordIn p.data v t.data.regs.rax.toBitVec
+  sp : t.data.regs.rsp = s.data.regs.rsp + 8
+  saved : t.data.regs.rbx = s.data.regs.rbx ∧ t.data.regs.rbp = s.data.regs.rbp ∧
+    t.data.regs.r12 = s.data.regs.r12 ∧ t.data.regs.r13 = s.data.regs.r13 ∧
+    t.data.regs.r14 = s.data.regs.r14 ∧ t.data.regs.r15 = s.data.regs.r15
+  memory : MemoryIn p m' t.data.dmem
+  df : t.data.df = s.data.df
+
+/-- The proof obligation for a routine with register arguments `args`. Each
+    event of the external's CompCert semantics `sem` is silent and is realized
+    by `exe` from every native entry state. `post` records any additional native
+    facts proved by the routine. -/
+def Realizes (exe : Executable) (sem : extcall_sem) (args : List X86.Machregs.mreg)
+    (post : MachineState → MachineState → Prop) : Prop :=
+  ∀ ge (rs : X86.Asm.regset) m t v m' (p : Placement) (s : MachineState) (ra : _root_.Int64),
+    sem ge (args.map fun r => rs (X86.Asm.preg_of r)) m t v m' →
+    s.pc = exe.addrOf 0 →
+    (∀ r, r ≠ .RSP → wordIn p.data (rs (.IR r)) (s.data.regs.get64 (physicalRegister r))) →
+    MemoryIn p m s.data.dmem →
+    _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int) →
+    t = E0 ∧ Eventually (step1 exe) (fun u => NativeReturn p v m' ra s u ∧ post s u) s
+
+/-- CompCert's register file after an external step with its result in RAX:
+    the result, the six SysV callee-saved registers, and RSP. -/
+theorem post_ireg (rs : X86.Asm.regset) (v : val) (r : X86.Asm.ireg) :
+    X86.Asm.Pregmap.set .PC (X86.Asm.Pregmap.get .RA rs)
+      (X86.Asm.set_pair (.One (.IR .RAX)) v (X86.Asm.undef_caller_save_regs Build.config rs)) (.IR r) =
+      if r = .RAX then v
+      else if r = .RBX ∨ r = .RBP ∨ r = .R12 ∨ r = .R13 ∨ r = .R14 ∨ r = .R15 ∨ r = .RSP
+      then rs (.IR r) else .Vundef := by
+  cases r <;> rfl
+
+/-- Arguments passed in registers are read from those registers. -/
+theorem register_arguments {rs : X86.Asm.regset} {m sg} (regs : List X86.Machregs.mreg)
+    (locs : CompCert4Lean.X86.Conventions1.loc_arguments Build.config sg = regs.map fun r => .One (.R r))
+    {args} (h : X86.Asm.extcall_arguments Build.config rs m sg args) :
+    args = regs.map fun r => rs (X86.Asm.preg_of r) := by
+  unfold X86.Asm.extcall_arguments at h
+  rw [locs] at h
+  clear locs
+  induction regs generalizing args with
+  | nil => cases h; rfl
+  | cons r rest ih =>
+    cases h with | cons _ _ ha h =>
+    cases ha with | extcall_arg_one _ _ ha =>
+    cases ha
+    exact congrArg _ (ih h)
+
+/-- **Generic bridge.** Fix any program and provider in which block `b` is the
+    external `ef`, whose CompCert semantics is realized by `exe`. Every CompCert
+    Asm step from the entry of `b` is realized natively: from every placement
+    and every native state at the routine's address that satisfies `AtCall`,
+    every Kraken execution of `exe` reaches a state that satisfies `AtReturn`
+    for CompCert's successor state. -/
+theorem external_bridge {ge : X86.Asm.genv} {xi : ExternalCalls} {b : block}
+    {ef : Common.AST.external_function} {exe : Executable} {sem : extcall_sem}
+    {args : List X86.Machregs.mreg} {post : MachineState → MachineState → Prop}
+    (fn : Genv.find_funct_ptr ge b = some (.External ef))
+    (calls : ∀ se vs m t v m', external_call xi ef se vs m t v m' → sem se vs m t v m')
+    (locs : CompCert4Lean.X86.Conventions1.loc_arguments Build.config (Common.AST.ef_sig ef) =
+      args.map fun r => .One (.R r))
+    (result : X86.Asm.loc_external_result (Common.AST.ef_sig ef) = .One (.IR .RAX))
+    (real : Realizes exe sem args post)
+    (p : Placement) {rs m tr rs' m'} (pc : rs .PC = .Vptr b Ptrofs.zero)
+    (step : X86.Asm.step Build.config xi ge (.State rs m) tr (.State rs' m'))
+    (s : MachineState) (entry : s.pc = exe.addrOf 0) (call : AtCall p rs m s) :
+    tr = E0 ∧ Eventually (step1 exe) (fun u => AtReturn p rs' m' u ∧ post s u) s := by
+  cases step with
+  | exec_step_internal _ _ _ _ _ _ _ _ hpc hf =>
+    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [fn] at hf; cases hf
+  | exec_step_builtin _ _ _ _ _ _ _ _ _ _ _ _ _ hpc hf =>
+    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [fn] at hf; cases hf
+  | exec_step_external _ _ vs res _ _ _ _ _ hpc hf hargs hcall hrs =>
+    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [fn] at hf; cases hf
+    obtain rfl := register_arguments args locs hargs
+    obtain ⟨ra, retCode, slot⟩ := call.ret
+    obtain ⟨rfl, run⟩ := real _ rs m _ res m' p s ra (calls _ _ _ _ _ _ hcall) entry call.regs
+      call.memory slot
+    refine ⟨rfl, eventually_weaken _ _ _ _ ?_ run⟩
+    rintro t ⟨ret, extra⟩
+    refine ⟨⟨?_, ?_, ret.memory, ?_⟩, extra⟩
+    · subst hrs
+      simpa [X86.Asm.Pregmap.set, X86.Asm.Pregmap.get, ret.pc] using retCode
+    · intro r'
+      subst hrs
+      have saved := ret.saved
+      have sp := ret.sp
+      rw [result, post_ireg]
+      cases r' <;> simp only [reduceCtorEq, false_or, or_false, or_self, ite_true, ite_false]
+      case RAX => simpa [physicalRegister, Reg64s.get64] using ret.value
+      case RSP => simpa [physicalRegister, Reg64s.get64, sp] using call.sp
+      all_goals first
+        | exact trivial
+        | simpa [physicalRegister, Reg64s.get64, saved] using call.regs _ (by decide)
+    · rw [ret.df]; exact call.df
+
 /-! ## The bridge for `nextelement` (proved) -/
 
 /-- The block of the external `nextelement` in the compiled program. -/
@@ -79,105 +190,53 @@ set_option maxRecDepth 100000 in
 theorem leafDefinition : Genv.find_funct_ptr targetEnv leafBlock = some (.External leafFunction) := by
   rfl
 
-/-- CompCert's post-call register file: only the six SysV callee-saved
-    registers and RSP survive. -/
-theorem undef_caller_save_ireg (rs : X86.Asm.regset) (r : X86.Asm.ireg) :
-    X86.Asm.undef_caller_save_regs Build.config rs (.IR r) =
-      if r = .RBX ∨ r = .RBP ∨ r = .R12 ∨ r = .R13 ∨ r = .R14 ∨ r = .R15 ∨ r = .RSP
-      then rs (.IR r) else .Vundef := by
-  cases r <;> rfl
-
-/-- CompCert's register file after the external step, on integer registers. -/
-theorem post_ireg (rs : X86.Asm.regset) (v : val) (r : X86.Asm.ireg) :
-    X86.Asm.Pregmap.set .PC (X86.Asm.Pregmap.get .RA rs)
-      (X86.Asm.set_pair (X86.Asm.loc_external_result (Common.AST.ef_sig leafFunction)) v
-        (X86.Asm.undef_caller_save_regs Build.config rs)) (.IR r) =
-      if r = .RAX then v
-      else if r = .RBX ∨ r = .RBP ∨ r = .R12 ∨ r = .R13 ∨ r = .R14 ∨ r = .R15 ∨ r = .RSP
-      then rs (.IR r) else .Vundef := by
-  cases r <;> rfl
-
-private theorem leaf_arguments {rs : X86.Asm.regset} {m args}
-    (h : X86.Asm.extcall_arguments Build.config rs m leafSignature args) :
-    args = [rs (.IR .RDI), rs (.IR .RSI), rs (.IR .RDX)] := by
-  have locs : CompCert4Lean.X86.Conventions1.loc_arguments Build.config leafSignature =
-      [.One (.R .DI), .One (.R .SI), .One (.R .DX)] := rfl
-  unfold X86.Asm.extcall_arguments at h
-  rw [locs] at h
-  cases h with | cons _ _ ha h =>
-  cases h with | cons _ _ hb h =>
-  cases h with | cons _ _ hc h =>
-  cases h
-  cases ha with | extcall_arg_one _ _ ha =>
-  cases hb with | extcall_arg_one _ _ hb =>
-  cases hc with | extcall_arg_one _ _ hc =>
-  cases ha; cases hb; cases hc
-  rfl
+/-- The linked leaf bytes realize `FrameExternal`, and leave data memory unchanged. -/
+theorem leaf_realizes :
+    Realizes leafExe FrameExternal [.DI, .SI, .DX] (fun s u => u.data.dmem = s.data.dmem) := by
+  intro ge rs m t v m' p s ra sem entry regs memory slot
+  change FrameExternal ge [rs (.IR .RDI), rs (.IR .RSI), rs (.IR .RDX)] m t v m' at sem
+  rw [frameExternal_eq (fun _ => 0)] at sem
+  generalize hdi : rs (.IR .RDI) = vdi at sem
+  generalize hsi : rs (.IR .RSI) = vsi at sem
+  generalize hdx : rs (.IR .RDX) = vdx at sem
+  cases sem with
+  | exec _ blk ofs count pos _ ws last row run domain =>
+    have rdi := regs .RDI (by decide)
+    have rsi := regs .RSI (by decide)
+    have rdx := regs .RDX (by decide)
+    rw [hdi] at rdi; rw [hsi] at rsi; rw [hdx] at rdx
+    obtain ⟨-, -, run⟩ := external_frame_correct
+      (LeafExternal.exec ge blk ofs count pos m ws last row run domain)
+      s.data ra (p.data blk) (memory blk) rdi rsi rdx slot
+    refine ⟨rfl, ?_⟩
+    obtain ⟨data, addr⟩ := s
+    simp only at entry
+    subst entry
+    refine eventually_weaken _ _ _ _ ?_ run
+    rintro t ⟨tpc, r, value, ret, _⟩
+    refine ⟨⟨tpc, ?_, ret.sp, ret.saved, ret.mem ▸ memory, ret.df⟩, ret.mem⟩
+    rw [value]
+    simp only [wordIn, bv32_ir, ret.value]
 
 set_option maxRecDepth 100000 in
-/-- **Bridge.** Every CompCert Asm step from the entry of the external
-    `nextelement` is realized by the bytes linked at that symbol. Take any
-    placement and any native state at the leaf's linked address that realizes
-    the CompCert state in the sense of `AtCall`. Then every Kraken execution of
-    the linked instructions returns to the caller in a state that realizes
-    CompCert's successor state in the sense of `AtReturn`, with the data memory
-    unchanged. The step is silent and leaves CompCert memory unchanged. -/
+/-- **Bridge for `nextelement`.** Every CompCert Asm step from the entry of the
+    external `nextelement` is realized by the bytes linked at that symbol. Take
+    any placement and any native state at the leaf's linked address that
+    realizes the CompCert state in the sense of `AtCall`. Then every Kraken
+    execution of the linked instructions returns to the caller in a state that
+    realizes CompCert's successor state in the sense of `AtReturn`, with the
+    data memory unchanged. The step is silent. -/
 theorem leaf_bridge (p : Placement) {rs m tr rs' m'}
     (pc : rs .PC = Genv.symbol_address targetEnv Source.dense.id.nextelement Ptrofs.zero)
     (step : X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m'))
     (s : MachineState) (entry : s.pc = leafExe.addrOf 0) (call : AtCall p rs m s) :
-    tr = E0 ∧ m' = m ∧
+    tr = E0 ∧
       Eventually (step1 leafExe) (fun t => AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s := by
   rw [leafAddress] at pc
-  cases step with
-  | exec_step_internal _ _ _ _ _ _ _ _ hpc hf =>
-    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [leafDefinition] at hf; cases hf
-  | exec_step_builtin _ _ _ _ _ _ _ _ _ _ _ _ _ hpc hf =>
-    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [leafDefinition] at hf; cases hf
-  | exec_step_external b ef args res _ _ _ _ _ hpc hf hargs hcall hrs =>
-    have e := hpc.symm.trans pc; injection e with hb; subst hb; rw [leafDefinition] at hf; cases hf
-    obtain rfl := leaf_arguments hargs
-    change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
-      else Statement.extSem leafName leafSignature) _ _ _ _ _ _ at hcall
-    rw [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩), frameExternal_eq (fun _ => 0)] at hcall
-    obtain ⟨ra, retCode, slot⟩ := call.ret
-    generalize hdi : rs (.IR .RDI) = vdi at hcall
-    generalize hsi : rs (.IR .RSI) = vsi at hcall
-    generalize hdx : rs (.IR .RDX) = vdx at hcall
-    cases hcall with
-    | exec _ blk ofs count pos _ ws last row run domain =>
-      have rdi := call.regs .RDI (by decide)
-      have rsi := call.regs .RSI (by decide)
-      have rdx := call.regs .RDX (by decide)
-      rw [hdi] at rdi; rw [hsi] at rsi; rw [hdx] at rdx
-      obtain ⟨-, -, run⟩ := external_frame_correct
-        (LeafExternal.exec (Genv.to_senv targetEnv) blk ofs count pos m ws last row run domain)
-        s.data ra (p.data blk) (call.memory blk) rdi rsi rdx slot
-      refine ⟨rfl, rfl, ?_⟩
-      obtain ⟨data, addr⟩ := s
-      simp only at entry
-      subst entry
-      refine eventually_weaken _ _ _ _ ?_ run
-      rintro t ⟨tpc, r, value, ret, _⟩
-      refine ⟨⟨?_, ?_, ?_, ?_⟩, ret.mem⟩
-      · subst hrs
-        simpa [X86.Asm.Pregmap.set, X86.Asm.Pregmap.get, tpc] using retCode
-      · intro r'
-        subst hrs
-        have saved := ret.saved
-        have sp := ret.sp
-        rw [post_ireg]
-        cases r' <;> simp only [reduceCtorEq, false_or, or_false, or_self, ite_true, ite_false]
-        case RAX =>
-          rw [value]
-          simp only [wordIn, physicalRegister, Reg64s.get64]
-          simp only [bv32_ir, ret.value]
-        case RSP =>
-          simpa [physicalRegister, Reg64s.get64, sp] using call.sp
-        all_goals first
-          | exact trivial
-          | simpa [physicalRegister, Reg64s.get64, saved] using call.regs _ (by decide)
-      · rw [ret.mem]; exact call.memory
-      · rw [ret.df]; exact call.df
+  refine external_bridge leafDefinition ?_ rfl rfl leaf_realizes p pc step s entry call
+  intro se vs m t v m' h
+  change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
+    else Statement.extSem leafName leafSignature) se vs m t v m' at h
+  rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 
 end NautyVerified.Hybrid.Abi

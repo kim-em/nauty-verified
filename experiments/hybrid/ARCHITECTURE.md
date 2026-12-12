@@ -49,3 +49,15 @@ Trusted base: Lean kernel; CompCert's C frontend semantics and memory model, and
 * **Cost.** Route (b) keeps trusting the assembler and linker for the compiled C code, as track 1 does. It also trusts the ABI realization at each replaced routine. Route (a) would remove the assembler from the trusted base, but it would add a Kraken model of SSE2 and of every compiled instruction, and libc models would still be needed. Track 3 is the lane that eliminates the assembler, so the extra trust here is acceptable.
 
 The shelved route-(a) files (`Pc*.lean`, `EntryPoint.lean`, `MainFrame.lean`, `NativeFrame.lean`, ...) remain checked. They are the starting point if the assembler is ever to be removed from track 2's trusted base.
+
+## Replacing another C function
+
+The ABI definitions and `Abi.external_bridge` hold for every program, provider and routine. Their only routine-specific inputs are the following:
+
+1. **Bytes.** Add the routine to the linked object. Extract its symbol with `extract.py`, as for the leaf, and check its layout in `layout.py`.
+2. **Contract.** Prove a Kraken contract for those bytes, in the style of `experiments/kraken/Leaf.lean`.
+3. **External semantics.** Define an `extcall_sem` from the bytes, in the style of `FrameExternal`: the result is whatever the Kraken run returns. Prove its `extcall_properties`, in the style of `leaf_external_properties`. For a routine that writes memory, the memory-injection and extension laws require a frame argument about the written footprint.
+4. **Clight agreement.** Show that each call of the C function in the verified Clight run produces an event of that semantics, in the style of `external_of_leaf` and `ExternalClight.lean`. The whole-program proof then transfers through CompCert's backward simulation as before.
+5. **Bridge.** Prove `Abi.Realizes exe sem args post` from the contract. Then apply `external_bridge`. Its side conditions `locs` and `result` hold by `rfl` for register-only signatures with an integer or pointer result.
+
+Not covered yet: stack-passed arguments, floating-point arguments and results, and routines that perform I/O. Each of these needs only an extension of `AtCall`/`AtReturn` and `Realizes`.

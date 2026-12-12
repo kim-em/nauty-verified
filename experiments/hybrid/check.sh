@@ -124,6 +124,8 @@ import Audit
 #audit NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.densenauty_track2_correct
 #audit NautyVerified.Hybrid.Abi.leaf_bridge
+#audit NautyVerified.Hybrid.Abi.external_bridge
+#audit NautyVerified.Hybrid.Abi.leaf_realizes
 #print axioms NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.ZeroFill.linked_addresses
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions

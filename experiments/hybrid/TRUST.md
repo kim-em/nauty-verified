@@ -6,7 +6,7 @@ Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). 
 
 1. `compileExternal_eq`: CompCert4Lean compiles the dense C sources, with `nextelement` declared external, to `externalTarget`;
 2. `densenauty_track2_correct`: on every valid input (`0 < n ≤ 65536`, `k ≤ 65536`, `Encodes G ins`), every input-consistent behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes exactly `expected G`. In `frameCalls`, `nextelement` is `FrameExternal`, whose result is defined by Kraken's execution of the linked leaf bytes;
-3. `Abi.leaf_bridge`: every CompCert Asm step from the entry of the external `nextelement` is realized by every Kraken execution of the linked bytes. This holds for every placement and every native state related by `Abi.AtCall`, and that execution ends in `Abi.AtReturn` with data memory unchanged.
+3. `Abi.leaf_bridge` (an instance of the routine-independent `Abi.external_bridge`): every CompCert Asm step from the entry of the external `nextelement` is realized by every Kraken execution of the linked bytes. This holds for every placement and every native state related by `Abi.AtCall`, and that execution ends in `Abi.AtReturn` with data memory unchanged.
 
 Axioms (checked by `check.sh` via `#audit`): `propext`, `Classical.choice`, `Quot.sound`.
 
