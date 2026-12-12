@@ -1,5 +1,6 @@
 import CompCert4Lean.Common.Events
 import NautyVerified.Logic.SameContents
+import NautyVerified.Word.Machine
 
 /-!
 # External calls that read and write argument regions
@@ -149,7 +150,7 @@ theorem readWords_of_loads {m : mem} {b : block} : ∀ (k : Nat) (o : Int) (w : 
     ∃ bs, Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat (8 * k)) = some bs ∧
       readWords k bs = some ((List.range k).flatMap fun i => longBytes (w i))
   | 0, o, _, _ => ⟨[], Mem.loadbytes_empty _ _ _ _ (by
-      simp [ZArith.BinInt.Z.le, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]; decide), rfl⟩
+      simp [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]), rfl⟩
   | k + 1, o, w, loads => by
     obtain ⟨b₁, l₁, d₁⟩ := Mem.load_loadbytes _ _ _ _ _ (by simpa using loads 0 (by omega))
     obtain ⟨rest, l₂, r⟩ := readWords_of_loads (m := m) (b := b) k (o + 8) (fun i => w (i + 1)) fun i hi => by
@@ -182,8 +183,10 @@ theorem readWords_of_loads {m : mem} {b : block} : ∀ (k : Nat) (o : Int) (w : 
       rw [List.take_left' len₁, List.drop_left' len₁, readWord_long len₁ d₁.symm, r]
       simp only [List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
 
-/-- A wide region is 8-byte aligned. -/
-def Aligned (l : Loc) : Prop := l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) % 8 = 0
+/-- A wide region is 8-byte aligned and ends within the pointer range, so each of
+its words is at a pointer offset. -/
+def Aligned (l : Loc) : Prop :=
+  l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) % 8 = 0 ∧ intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64
 
 instance (l : Loc) : Decidable (Aligned l) := inferInstanceAs (Decidable (_ → _))
 
@@ -805,36 +808,58 @@ theorem readAll_inject {f m m'} (inj : Mem.inject f m m') {ls ls'}
     have al' : Aligned l' := by
       intro w
       rw [hwide] at w
-      have a := al w
-      rw [hofs, shift]
-      split at e
-      · rename_i xs rest hxs hr
-        unfold readBytes at hxs
-        rw [ite_eq_left_iff.mpr (fun h => absurd w h)] at hxs
-        have len8 := readWords_long hxs
-        have hl : bs.length = ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) :=
-          Mem.loadbytes_length _ _ _ _ _ load
-        have : ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) = l.len := by
-          simp [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
-        rw [this] at hl
-        rw [hl] at len8
-        obtain ⟨k, hk⟩ := inj.mi_inj.mi_align l.b l'.b delta .Mint64 (Ptrofs.unsigned l.ofs) Readable map
-          (fun z hz => Mem.perm_cur_max _ _ _ _ (Mem.loadbytes_range_perm _ _ _ _ _ load z (by
-            refine ⟨hz.1, ?_⟩
-            have h2 := hz.2
-            simp only [ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, size_chunk,
-              intOfZ_zOfInt] at h2 ⊢
-            have : 8 ≤ l.len := by omega
-            change intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + intOfZ (ZArith.BinInt.Z.of_nat 8) at h2
-            simp only [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt, Int.ofNat_eq_natCast] at h2 ⊢
-            omega)))
-        rw [hk]
-        change intOfZ (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs)
-          (ZArith.BinInt.Z.mul (ZArith.BinInt.Z.of_nat 8) k)) % 8 = 0
-        simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.mul, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt,
-          Int.ofNat_eq_natCast]
+      obtain ⟨a8, afit⟩ := al w
+      have len8 : 8 ≤ l.len := by
+        split at e
+        · rename_i xs rest hxs hr
+          unfold readBytes at hxs
+          rw [ite_eq_left_iff.mpr (fun h => absurd w h)] at hxs
+          have len8 := readWords_long hxs
+          have hl : bs.length = ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) :=
+            Mem.loadbytes_length _ _ _ _ _ load
+          have : ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat l.len) = l.len := by
+            simp [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+          rw [this] at hl
+          rw [hl] at len8
+          omega
+        · cases e
+      have inRange : ∀ z : Z, intOfZ (Ptrofs.unsigned l.ofs) ≤ intOfZ z →
+          intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + l.len → Mem.perm m l.b z Max Readable := by
+        intro z h1 h2
+        refine Mem.perm_cur_max _ _ _ _ (Mem.loadbytes_range_perm _ _ _ _ _ load z ⟨h1, ?_⟩)
+        change intOfZ z < intOfZ (ZArith.BinInt.Z.add _ _)
+        simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt, Int.ofNat_eq_natCast]
         omega
-      · cases e
+      obtain ⟨k, hk⟩ := inj.mi_inj.mi_align l.b l'.b delta .Mint64 (Ptrofs.unsigned l.ofs) Readable map
+        (fun z hz => inRange z hz.1 (by
+          have h2 := hz.2
+          change intOfZ z < intOfZ (ZArith.BinInt.Z.add _ (ZArith.BinInt.Z.of_nat 8)) at h2
+          simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt,
+            Int.ofNat_eq_natCast] at h2
+          omega))
+      obtain ⟨x, hx⟩ : ∃ x : ptrofs, intOfZ (Ptrofs.unsigned x) = intOfZ (Ptrofs.unsigned l.ofs) + l.len - 1 :=
+        ⟨Ptrofs.repr (zOfInt (intOfZ (Ptrofs.unsigned l.ofs) + l.len - 1)), by
+          rw [NautyVerified.Word.intOfZ_Ptrofs_unsigned, NautyVerified.Word.bvp_repr, intOfZ_zOfInt,
+            BitVec.toNat_ofInt]
+          have h0 : 0 ≤ intOfZ (Ptrofs.unsigned l.ofs) := by
+            rw [NautyVerified.Word.intOfZ_Ptrofs_unsigned]; omega
+          omega⟩
+      have repr := inj.mi_representable l.b l'.b delta x map
+        (.inl (Mem.perm_implies _ _ _ _ _ _ (inRange _ (by omega) (by omega)) (by constructor)))
+      have r3 := repr.2.2
+      change intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ Ptrofs.max_unsigned at r3
+      have mx : intOfZ Ptrofs.max_unsigned = 2 ^ 64 - 1 := by decide
+      simp only [ZArith.BinInt.Z.add, intOfZ_zOfInt, hx, mx] at r3
+      rw [hofs, shift, hlen]
+      change intOfZ (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) delta) % 8 = 0 ∧
+        intOfZ (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) delta) + l.len ≤ 2 ^ 64
+      rw [hk]
+      change intOfZ (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs)
+          (ZArith.BinInt.Z.mul (ZArith.BinInt.Z.of_nat 8) k)) % 8 = 0 ∧ _
+      rw [hk] at r3
+      simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.mul, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt,
+        Int.ofNat_eq_natCast] at r3 ⊢
+      omega
     simp only [al', not_true_eq_false, ite_false]
     obtain ⟨bs', load', inj'⟩ := Mem.loadbytes_inject _ _ _ _ _ _ _ _ _ inj load map
     rw [hofs, shift, load']
