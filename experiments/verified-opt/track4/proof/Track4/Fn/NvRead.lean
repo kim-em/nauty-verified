@@ -1,5 +1,6 @@
 import Track4.Lib.IO
 import Track4.Fn.KStep
+import Track4.Fn.Nextelement
 
 /-!
 # `nv_read` in the dense image
@@ -516,14 +517,6 @@ theorem lea10 (d V : Nat) : BitVec.ofNat 64 d + (BitVec.ofNat 64 V + BitVec.ofNa
   conv => lhs; arg 1; arg 1; rw [← BitVec.mul_one (BitVec.ofNat 64 V)]
   rw [← BitVec.mul_add, BitVec.mul_assoc, BitVec.mul_comm]
   rfl
-
-theorem msb_ofNat32 {j : Nat} (hj : j < 2 ^ 31) : (BitVec.ofNat 32 j).msb = false := by
-  rw [BitVec.msb_eq_false_iff_two_mul_lt, BitVec.toNat_ofNat]; omega
-
-theorem signExtend_ofNat32 {j : Nat} (hj : j < 2 ^ 31) :
-    (BitVec.ofNat 32 j).signExtend 64 = BitVec.ofNat 64 j := by
-  rw [BitVec.signExtend_eq_setWidth_of_msb_false (msb_ofNat32 hj)]
-  exact sw64_ofNat (by omega)
 
 theorem ofNat32_toNat_lt {n : Nat} (hn : n < 2 ^ 32) : (BitVec.ofNat 32 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]

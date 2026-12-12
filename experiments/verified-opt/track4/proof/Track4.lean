@@ -52,3 +52,10 @@ import Track4.Fn.Refine
 import Track4.Fn.Refine1
 import Track4.Fn.DenseDispatch
 import Track4.Lib.NautyTop
+import Track4.Fn.Maketargetcell
+import Track4.Fn.Nauty.Small
+import Track4.Fn.Nauty.Freedyn
+import Track4.Fn.Nauty.Common
+import Track4.Fn.Nauty.NaugraphFreedyn
+import Track4.Fn.Nauty.NautyFreedyn
+import Track4.Fn.NvRead
