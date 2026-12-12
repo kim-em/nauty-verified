@@ -1,0 +1,11 @@
+{
+ "dense": [
+  {"label": "track2-hybrid-trivout3a", "role": "track2", "path": ".lake/verified-opt/track2-t3a/dense-hybrid",
+   "build": "opt/track2 @ 01d153e: experiments/hybrid/check.sh ... .lake/t2-check9; ELF copied from that worktree's .lake/t2-check9/external/dense-hybrid, sha256 checked"},
+  {"label": "track1-trivout3a", "role": "track1", "path": ".lake/verified-opt/track1-trivout3a/dense",
+   "build": "frame 5 artifact (opt/track1 @ 8a0a149)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": []
+}

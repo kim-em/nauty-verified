@@ -165,6 +165,22 @@ The artifact is the ELF `d190530d4540e80250787f264c7d6c7978a54408693e4f0e2df2149
 
 **Host load.** This was a quiet run: CPU 147 was 3% busy before and 2% after, with a load average of 64–67.
 
+### Frame 7 (dense): track 2 iteration 2, trivout3a + Kraken `nextelement`
+
+The artifact is the ELF `7c664de736e4505ffdbd84468879a634b0a61ccc8959ed4aa8ccf5cf56a0751d` from opt/track2 @ 01d153e, built into `.lake/t2-check9`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Hybrid.densenauty_track2`.
+- **Audit:** `.lake/t2-check9.log` lines 200017–200018 show only [propext, Classical.choice, Quot.sound].
+
+**Run.** [runs/frame7-dense](runs/frame7-dense) interleaves it with track 1 trivout3a and track 4 for 6 rounds. Every output matched the expected output. Sparse frame 7 is identical to frame 6.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs trivout3a (geomean, total) |
+|---|---:|---:|---:|
+| track 2 hybrid (trivout3a) | 13.52 s | 0.830×, 1.032× | 0.982×, 0.993× |
+| track 1 trivout3a | 13.44 s | 0.845×, 1.039× | 1 |
+| track 4 | 13.96 s | 1 | — |
+
+**Host load.** CPU 3 showed a transient burst in the before-sample (55% busy) and was 2% busy after. The load average was 65–76.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

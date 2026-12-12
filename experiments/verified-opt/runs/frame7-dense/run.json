@@ -1,0 +1,72 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 6,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 3,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "3": 0.5474
+    },
+    "host_mean": 0.615,
+    "loadavg": [
+      64.88,
+      65.2,
+      65.37
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "3": 0.0203
+    },
+    "host_mean": 0.0968,
+    "loadavg": [
+      75.95,
+      74.22,
+      68.69
+    ]
+  },
+  "started": "2026-12-12T11:12:40Z",
+  "seconds": 250.8,
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "a76d9606fa231d48ed81bbbd4b6fa286bbb14503",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track2-hybrid-trivout3a",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-t3a/dense-hybrid",
+      "build": "opt/track2 @ 01d153e: experiments/hybrid/check.sh ... .lake/t2-check9; ELF copied from that worktree's .lake/t2-check9/external/dense-hybrid, sha256 checked",
+      "sha256": "7c664de736e4505ffdbd84468879a634b0a61ccc8959ed4aa8ccf5cf56a0751d"
+    },
+    {
+      "label": "track1-trivout3a",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-trivout3a/dense",
+      "build": "frame 5 artifact (opt/track1 @ 8a0a149)",
+      "sha256": "7ce9928041f6dba23e3412e78d74905091c565322c656d2b92ead118b5b74cc4"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    }
+  ],
+  "failure": null
+}
