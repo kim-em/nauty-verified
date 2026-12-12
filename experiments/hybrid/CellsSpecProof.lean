@@ -86,6 +86,26 @@ private theorem le_ofBytes : ∀ l : List UInt8, ((le (l.map UInt8.toNat) : Nat)
     show ((b.toNat + 256 * le (l.map UInt8.toNat) : Nat) : Int) = Int.ofBytes l * 256 + (b.toNat : Int)
     rw [← le_ofBytes l]; omega
 
+private theorem le_bound : ∀ l : List Nat, (∀ b ∈ l, b < 256) → le l < 256 ^ l.length
+  | [] => fun _ => by simp [le]
+  | b :: l => fun h => by
+    have := le_bound l (fun x hx => h x (by simp [hx]))
+    have := h b (by simp)
+    simp only [le, List.length_cons, Nat.pow_succ]
+    have : 256 * le l + 256 ≤ 256 * 256 ^ l.length := by omega
+    rw [Nat.mul_comm (256 ^ l.length)]; omega
+
+private theorem intAt_range (bs : List Nat) (hb : ∀ b ∈ bs, b < 256) (i : Nat) :
+    -2 ^ 31 ≤ intAt bs i ∧ intAt bs i < 2 ^ 31 := by
+  have h := le_bound ((bs.drop (4 * i)).take 4)
+    (fun b hb' => hb b (List.mem_of_mem_drop (List.mem_of_mem_take hb')))
+  have hl : ((bs.drop (4 * i)).take 4).length ≤ 4 := by simp; omega
+  have : 256 ^ ((bs.drop (4 * i)).take 4).length ≤ 2 ^ 32 :=
+    Nat.le_trans (Nat.pow_le_pow_right (n := 256) (by decide) hl) (by decide)
+  unfold intAt
+  dsimp only
+  split <;> omega
+
 private theorem le_lt : ∀ l : List UInt8, le (l.map UInt8.toNat) < 256 ^ l.length
   | [] => by simp [le]
   | b :: l => by
@@ -280,7 +300,9 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
     · exact (ib_region r8 _ (by omega) (by rw [← hst])).symm
     · refine (ib_region r9 _ (by omega) ?_).symm
       rcases (by omega : j / 4 = 0 ∨ j / 4 = 1) with e | e <;> rw [e, ← hst] <;> rfl
-  have key := h E lc.toInt.toNat st st' ra ok hrdi hret img (by rw [← hst]) hrun
+  have hptn : ∀ j < E.P.n, -2 ^ 31 ≤ st.ptn j ∧ st.ptn j < 2 ^ 31 := fun j _ => by
+    rw [← hst]; exact intAt_range _ (regionBytes_lt r2) j
+  have key := h E lc.toInt.toNat st st' ra ok hrdi hret img hptn (by rw [← hst]) hrun
   refine eventually_weaken _ _ _ _ ?_ key
   rintro u ⟨hpc, hrax, hrsp, hregs, hdf, himg⟩
   refine ⟨hpc, hrax, hrsp, hregs, hdf, ?_⟩
