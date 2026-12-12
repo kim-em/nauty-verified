@@ -33,6 +33,32 @@ Both are static and use no libc.
 - `nvDenseBench` `d988c020480f28544d2b6cfa789a1eedbeba7ec9bde3cfa8a728b6653c07894e`;
 - `nvSparseExpected` `fcb9ce7397f0d2cba4a32f21c4bfeedc3405d86cbbc57be2adcb764883fa0042`.
 
+### Frame 1 (dense): track 1 window refine
+
+The artifact is the CompCert4Lean ELF `3c2513c9c72d304e6e651b192ee14794a8e08558390dba74305a43d501a95f71` from opt/track1 @ 6a5a587. It was built by `guarded.py` only after the guard passed. I copied it from that worktree's `.lake/guard-window/`. Its asm.json, names.json, dense.s and dense hashes all match `experiments/optimization/guarded-window/run.json`.
+- **Theorem:** `NautyVerified.Optimization.Candidate.Correct`, proved as `Candidate.accepted` by `WindowProof.lean` (sha256 `3b7fb5b3…a92`).
+- **Audit:** "Full C proof passed for this compiler input"; `'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]`.
+- The full record is in [frames.json](frames.json) under frame 1, `guard.dense`.
+
+**Run.** [runs/frame1-dense](runs/frame1-dense) used the same protocol: track 1 window, stock CompCert and track 4 interleaved, 6 rounds, every output matching the expected output.
+- HexGraphIso's dense samples are reused from frame 0 (same binary, same corpus). Its ratios are paired with frame 0's track-4 samples.
+- Sparse frame 1 is identical to frame 0.
+
+**Results:**
+
+| | Total of medians | vs track 4 (geomean, total) | vs stock CompCert (geomean, total) |
+|---|---:|---:|---:|
+| window | 20.30 s | 0.738×, 0.771× | **1.179×, 1.197×** |
+| stock CompCert | 24.30 s | 0.626×, 0.644× | 1 |
+| track 4 | 15.65 s | 1 | — |
+
+- The window build beats track 4 on 39 of 149 instances.
+- It is slower than stock on 3: tree3072, gnp896-seed1 and triang-27.
+
+**Host load.** The host was heavily loaded during this run: load average 90 before and 147 after, and the pinned CPU went from 48% to 98% busy because of other jobs.
+- Absolute times are about 5–7% above frame 0; track 4 ran at 0.948× its frame-0 speed.
+- The within-run interleaved ratios are stable: stock vs track 4 was 0.626× here and 0.625× in frame 0.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

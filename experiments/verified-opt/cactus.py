@@ -13,6 +13,7 @@ CLI:     cactus.py FRAMES.json FRAME_ID VARIANT OUT.png
 import csv
 import json
 import math
+import textwrap
 from pathlib import Path
 import sys
 
@@ -68,12 +69,28 @@ def curve_label(curve):
 
 
 def draw(ax, frame, variant, root=HERE):
+    """A curve normally uses the frame's run for the variant; a curve may name
+    its own run ("runs": {variant: dir}) to reuse earlier samples of an
+    unchanged entrant. Its ratios against track 4 are then paired with the
+    track-4 samples of that same run, never across runs. A curve with
+    "versus" also reports its ratios against that entrant (same run)."""
     run = load_run(root / frame["runs"][variant])
     ref = frame["track4_entrant"]
     n = len(run["graphs"])
+    cache = {}
+
+    def run_of(c):
+        d = c.get("runs", {}).get(variant, frame["runs"][variant])
+        if d not in cache:
+            cache[d] = load_run(root / d)
+            if cache[d]["graphs"] != run["graphs"]:
+                raise ValueError(f"{d}: different instance set from the frame's run")
+        return cache[d]
+
+    curves = [c for c in frame["curves"] if variant in c.get("variants", [variant])]
     ymin, ymax = math.inf, 0
-    for c in frame["curves"]:
-        ys = sorted(t / 1e6 for t in times(run, c["entrant"]).values())
+    for c in curves:
+        ys = sorted(t / 1e6 for t in times(run_of(c), c["entrant"]).values())
         if not ys:
             continue
         ymin, ymax = min(ymin, ys[0]), max(ymax, ys[-1])
@@ -91,15 +108,22 @@ def draw(ax, frame, variant, root=HERE):
     ax.tick_params(colors=INK2)
     ax.legend(loc="upper left", frameon=False, fontsize=9, labelcolor=INK)
     lines = []
-    for c in frame["curves"]:
+    for c in curves:
+        r = run_of(c)
         if c["entrant"] == ref:
-            st = stats(run, ref, ref)
+            st = stats(r, ref, ref)
             lines.append(f"{c['label']}: {st['solved']}/{n} solved, total {st['total_s']:.2f} s")
             continue
-        st = stats(run, ref, c["entrant"])
+        st = stats(r, ref, c["entrant"])
         if st["paired"]:
-            lines.append(f"{c['label']}: {st['solved']}/{n} solved; vs track 4 geomean speedup "
-                         f"{st['geomean']:.3f}x, total-time ratio {st['total_ratio']:.3f}x")
+            line = (f"{c['label']}: {st['solved']}/{n} solved; vs track 4 geomean speedup "
+                    f"{st['geomean']:.3f}x, total-time ratio {st['total_ratio']:.3f}x")
+            if c.get("versus"):
+                sv = stats(r, c["versus"]["entrant"], c["entrant"])
+                line += f"; vs {c['versus']['label']} {sv['geomean']:.3f}x, {sv['total_ratio']:.3f}x"
+            if c.get("runs", {}).get(variant, frame["runs"][variant]) != frame["runs"][variant]:
+                line += " (samples reused from an earlier frame's run)"
+            lines.append(line)
         else:
             lines.append(f"{c['label']}: {st['solved']}/{n} solved")
     return run, lines
@@ -110,13 +134,17 @@ def render(frames_path, frame_id, variant, out, root=None):
     root = Path(root) if root else Path(frames_path).resolve().parent
     frame = next(f for f in spec["frames"] if f["id"] == frame_id)
     fig = plt.figure(figsize=(9, 6.2), dpi=120)
-    ax = fig.add_axes([0.1, 0.12, 0.86, 0.58])
+    ax = fig.add_axes([0.1, 0.12, 0.86, 0.5])
     run, lines = draw(ax, frame, variant, root)
     meta = run["meta"]
     fig.text(0.1, 0.95, f"{frame['title']}: {variant} nauty, {len(run['graphs'])} instances",
              fontsize=14, weight="bold", color=INK)
-    caption = [f"Artifact: {frame['artifact'][variant]}", f"Theorem: {frame['theorem'][variant]}", *lines]
-    fig.text(0.1, 0.915, "\n".join(caption), fontsize=8.4, color=INK2, va="top", linespacing=1.45)
+    caption = [f"Artifact: {frame['artifact'][variant]}", f"Theorem: {frame['theorem'][variant]}"]
+    if frame.get("audit", {}).get(variant):
+        caption.append(f"Guard and audit: {frame['audit'][variant]}")
+    caption += lines
+    caption = [w for line in caption for w in textwrap.wrap(line, 132, subsequent_indent="    ")]
+    fig.text(0.1, 0.915, "\n".join(caption), fontsize=7.6, color=INK2, va="top", linespacing=1.4)
     fig.text(0.1, 0.012, f"{meta['cpu_model']}, CPU {meta['cpu']}, {meta['rounds']} rounds, median per instance, "
              f"timeout {meta['timeout_s']:g} s. Speedups are track-4 time / entrant time (<1: slower than track 4).\n"
              f"Track 4 is gcc as nauty's configure --enable-generic selects, not nauty's default host-tuned "

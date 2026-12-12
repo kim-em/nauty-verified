@@ -1,0 +1,11 @@
+{
+ "dense": [
+  {"label": "track1-window", "role": "track1", "path": ".lake/verified-opt/track1-window/dense",
+   "build": "opt/track1 @ 6a5a587: experiments/optimization/guarded.py with --candidate-proof experiments/optimization/WindowProof.lean (guarded-window/run.json); ELF copied from that worktree's .lake/guard-window/dense, sha256 checked against run.json"},
+  {"label": "track1-stock-compcert", "role": "track1-baseline", "path": ".lake/verified-opt/stock-dense/dense",
+   "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-dense --check"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": []
+}

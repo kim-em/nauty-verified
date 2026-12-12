@@ -4,7 +4,10 @@
   {
    "id": "0",
    "title": "Frame 0, baselines",
-   "runs": {"dense": "runs/frame0-dense", "sparse": "runs/frame0-sparse"},
+   "runs": {
+    "dense": "runs/frame0-dense",
+    "sparse": "runs/frame0-sparse"
+   },
    "artifact": {
     "dense": "track 1 stock CompCert4Lean ELF sha256 2f3e216e2c94…51cd (nauty 2.9.3 unmodified)",
     "sparse": "track 1 stock CompCert4Lean ELF sha256 9e445e8aad6e…a469 (nauty 2.9.3 unmodified)"
@@ -15,10 +18,105 @@
    },
    "track4_entrant": "track4-gcc-generic",
    "curves": [
-    {"entrant": "track1-stock-compcert", "label": "Track 1: stock CompCert4Lean", "proved": true, "color": "#257de0"},
-    {"entrant": "track4-gcc-generic", "label": "Track 4: gcc, nauty configure --enable-generic", "proved": false},
-    {"entrant": "hexgraphiso", "label": "HexGraphIso (native Lean)", "reference": true, "color": "#f47230"}
+    {
+     "entrant": "track1-stock-compcert",
+     "label": "Track 1: stock CompCert4Lean",
+     "proved": true,
+     "color": "#257de0"
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230"
+    }
    ]
+  },
+  {
+   "id": "1",
+   "title": "Frame 1, track 1 window refine",
+   "runs": {
+    "dense": "runs/frame1-dense",
+    "sparse": "runs/frame0-sparse"
+   },
+   "artifact": {
+    "dense": "track 1 window-refine CompCert4Lean ELF sha256 3c2513c9c72d…5f71 (opt/track1 @ 6a5a587)",
+    "sparse": "track 1 stock CompCert4Lean ELF sha256 9e445e8aad6e…a469 (nauty 2.9.3 unmodified); unchanged from frame 0"
+   },
+   "theorem": {
+    "dense": "NautyVerified.Optimization.Candidate.Correct, proved as Candidate.accepted by experiments/optimization/WindowProof.lean (track 4: proof pending)",
+    "sparse": "NautyVerified.Statement.sparsenauty_compiled_binary_correct (track 4: proof pending)"
+   },
+   "audit": {
+    "dense": "c_guard.py passed ('Full C proof passed for this compiler input'); 'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "dense": {
+     "branch": "opt/track1",
+     "commit": "6a5a587e9faabb860d625a4d3de0136073bfef29",
+     "guard_module": "experiments/optimization/WindowProof.lean",
+     "guard_module_sha256": "3b7fb5b36cf5d2fcf78b645d1d54d704109b2460c8c91c0cd045d2a3acb1ea92",
+     "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+     "guarded_run": "opt/track1:experiments/optimization/guarded-window/run.json (revision d7125c30207acf72ffdc95067229a4d65eeb5b85, CompCert 7b1f02b09954b9b916eb2a91d283c9b5355bf172)",
+     "audit_output": [
+      "Full C proof passed for this compiler input.",
+      "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]"
+     ],
+     "audit_output_source": "opt-track1 .lake/guarded-window.log line 68506 (the guarded run; audit passed) and .lake/guard-window2.log lines 68506-68507 (guard re-run at 6a5a587, which prints the axioms)",
+     "artifacts_sha256": {
+      "asm.json": "c5a4520c3f11082f559571c5aa7739b0c32875d582d7e0f5ba8eb50f9dacc923",
+      "names.json": "9504160b44ff8c548b85416677f87596ba16d59a580535110f47d1945ecac6e3",
+      "dense.s": "f1803b7226991eb4798baf0a28976ed9f3b2b782f777b28ebdf750870a44f086",
+      "dense": "3c2513c9c72d304e6e651b192ee14794a8e08558390dba74305a43d501a95f71"
+     },
+     "measured_copy": "copied from opt-track1 .lake/guard-window/ into .lake/verified-opt/track1-window/; all four hashes match guarded-window/run.json"
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track1-window",
+     "label": "Track 1: window refine (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-stock-compcert",
+      "label": "stock CompCert"
+     }
+    },
+    {
+     "entrant": "track1-stock-compcert",
+     "label": "Track 1: stock CompCert4Lean",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense"
+     }
+    }
+   ],
+   "notes": "Dense: track 1 window, stock CompCert and track 4 measured together in runs/frame1-dense (same protocol as frame 0). HexGraphIso dense samples are reused from runs/frame0-dense (HexGraphIso unchanged, same binary hash, same corpus); its ratios are paired with frame 0's track-4 samples. Sparse is unchanged from frame 0. Host load during runs/frame1-dense was high (load average 90 before, 147 after; the pinned CPU 56 was 48% busy before and 98% after from other jobs), so absolute times are about 5-7% above frame 0 (track 4 paired geomean 0.948x of its frame-0 time); the interleaved within-run ratios are stable (stock CompCert vs track 4 geomean 0.626x here, 0.625x in frame 0)."
   }
  ]
 }
