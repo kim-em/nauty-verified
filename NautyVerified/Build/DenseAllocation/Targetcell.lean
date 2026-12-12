@@ -1,4 +1,5 @@
 import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.Targetcell
 
 namespace NautyVerified.Build.DenseAllocations
 

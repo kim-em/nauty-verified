@@ -1,3 +1,4 @@
+import NautyVerified.Build.SparseRTL
 import NautyVerified.Build.DenseRTL
 import NautyVerified.Build.SparseAllocationIndex
 import NautyVerified.Build.SparseAllocation.Addgenerator

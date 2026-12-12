@@ -1,4 +1,5 @@
 import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.NaugraphCheck
 
 namespace NautyVerified.Build.DenseAllocations
 

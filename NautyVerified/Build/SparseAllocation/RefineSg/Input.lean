@@ -1,4 +1,5 @@
 import NautyVerified.Build.SparseAllocationInputs
+import NautyVerified.Build.Snapshot.Sparse.RefineSg
 
 /-! Register allocation for the fixed sparse `refine_sg` function. -/
 

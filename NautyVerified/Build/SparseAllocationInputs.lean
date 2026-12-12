@@ -38,8 +38,16 @@ structure InputSource where
   lookup : ident → Name
   globals : Name
 
-def sparseInputSource : InputSource :=
-  ⟨sparseRTL.live, Source.nameLookup Source.sparse.names, `NautyVerified.Build.sparseRTL.live.global⟩
+/-- The input for certifying `name` of a program, read from its snapshot
+`<globals>.<name>` (see `RTLSnapshot`) rather than from the whole retained program,
+so the certificate's module depends on this one function only. -/
+def snapshotSource (globals : Name) (name : Ident) : CommandElabM InputSource := do
+  let key := name.getId
+  let g ← unsafe liftTermElabM <| Meta.evalExpr (globdef RTL.fundef Unit)
+    RTLSnapshot.globalType (mkConst (globals ++ key))
+  return ⟨⟨[(.xH, g)], [], .xH⟩, fun _ => key, globals⟩
+
+def sparseSnapshots : Name := `NautyVerified.Build.sparseSnap.global
 
 def InputSource.global (source : InputSource) (name : Ident) : Ident :=
   Source.rootIdent (source.globals ++ name.getId)
@@ -52,7 +60,8 @@ def readInputFrom (source : InputSource) (name : Ident) : CommandElabM Input := 
   let (a,_) ← checked s!"production allocation of {key}" (allocate config .empty f)
   return ⟨f, table, a⟩
 
-def readInput (name : Ident) : CommandElabM Input := readInputFrom sparseInputSource name
+def readInput (name : Ident) : CommandElabM Input := do
+  readInputFrom (← snapshotSource sparseSnapshots name) name
 
 def typeFunction := RTLtyping.type_function config
 
@@ -66,8 +75,8 @@ def saveInputFor (source : InputSource) (o : Output) (name : Ident) (i : Input) 
   elabCommand (← `(def $(o.id `types) : RTLtyping.regenv := fun r => (PTree.get r $(o.ref `typeMap)).getD .Tint))
   elabCommand (← `(kernel_run $(o.id `types_eq) : typeFunction $src = .OK $(o.ref `types)))
 
-def saveInput (o : Output) (name : Ident) (i : Input) : CommandElabM Unit :=
-  saveInputFor sparseInputSource o name i
+def saveInput (o : Output) (name : Ident) (i : Input) : CommandElabM Unit := do
+  saveInputFor (← snapshotSource sparseSnapshots name) o name i
 
 structure Round where
   function : XFunction

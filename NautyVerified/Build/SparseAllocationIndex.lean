@@ -5,7 +5,7 @@ namespace NautyVerified.Build.SparseAllocationIndex
 
 open Lean
 
-def globalPrefix := `NautyVerified.Build.sparseRTL.live.global
+def globalPrefix := `NautyVerified.Build.sparseSnap.global
 
 /-- Resolve exported names before constructing a root-qualified reference.
 For example, the second sorting function exports the first one's pass equation. -/
