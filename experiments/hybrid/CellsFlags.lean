@@ -134,4 +134,26 @@ theorem toInt_ofNat64 (c : Nat) (h : c < 2 ^ 63) : (BitVec.ofNat 64 c).toInt = c
 theorem toInt_ofInt32 (c : Int) (h1 : -2 ^ 31 ≤ c) (h2 : c < 2 ^ 31) : (BitVec.ofInt 32 c).toInt = c := by
   rw [BitVec.toInt_ofInt, bmod32]; split <;> omega
 
+/-! Forms with the signed values abstracted, for rewriting conditions whose
+`toInt` terms have already been simplified. -/
+
+theorem ge32' (a b : BitVec 32) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    ((a - b).msb == ((a - b).toInt != x - y)) = decide (y ≤ x) := by
+  subst hx hy; exact ge32 a b
+theorem g32' (a b : BitVec 32) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    (!((a - b) == 0#32) && ((a - b).msb == ((a - b).toInt != x - y))) = decide (y < x) := by
+  subst hx hy; exact g32 a b
+theorem l32' (a b : BitVec 32) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    ((a - b).msb != ((a - b).toInt != x - y)) = decide (x < y) := by
+  subst hx hy; exact l32 a b
+theorem le32' (a b : BitVec 32) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    (((a - b).msb != ((a - b).toInt != x - y)) || ((a - b) == 0#32)) = decide (x ≤ y) := by
+  subst hx hy; exact le32 a b
+theorem ge64' (a b : BitVec 64) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    ((a - b).msb == ((a - b).toInt != x - y)) = decide (y ≤ x) := by
+  subst hx hy; exact ge64 a b
+theorem le64' (a b : BitVec 64) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    (((a - b).msb != ((a - b).toInt != x - y)) || ((a - b) == 0#64)) = decide (x ≤ y) := by
+  subst hx hy; exact le64 a b
+
 end NautyVerified.Hybrid.CellsAsm

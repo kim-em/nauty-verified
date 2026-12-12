@@ -201,4 +201,24 @@ theorem load_outside {m : DataMem} {rs : List Region} {d : DataMem} (hm : Holds 
   intro j hj
   rw [hm, view_outside (h j hj)]
 
+/-- Regions with the same base and length that agree on their bytes. -/
+def Same (r r' : Region) : Prop := r.1 = r'.1 ∧ r.2.1 = r'.2.1 ∧ ∀ j < r.2.1, r.2.2 j = r'.2.2 j
+
+def AllSame : List Region → List Region → Prop
+  | [], [] => True
+  | r :: rs, r' :: rs' => Same r r' ∧ AllSame rs rs'
+  | _, _ => False
+
+/-- Views agree when the regions have the same bases and lengths and agree on their bytes. -/
+theorem view_congr : ∀ (rs rs' : List Region) (d : BitVec 64 → Option UInt8),
+    AllSame rs rs' → ∀ a, view rs d a = view rs' d a
+  | [], [], _, _, _ => rfl
+  | (b, L, f) :: rs, (b', L', f') :: rs', d, ⟨⟨hb, hL, hf⟩, h⟩, a => by
+    simp only at hb hL hf
+    subst hb hL
+    simp only [view]
+    split
+    · rename_i h'; rw [hf _ h']
+    · exact view_congr rs rs' d h a
+
 end NautyVerified.Hybrid.CellsAsm
