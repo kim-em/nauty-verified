@@ -4,7 +4,7 @@ import HexGraphIso.Nauty.Policy.Generated.Root
 /-!
 # The end-to-end theorem for dense nauty: bounds, the binary, the output
 
-`maxN` (the vertex bound), `Compiled` (the binary CompCert4Lean compiles from
+`Compiled` (the binary CompCert4Lean compiles from
 the linked dense program) and the parts of `expected G` with HexGraphIso's
 theorems about them. The end-to-end theorem `densenauty_binary_correct` is
 stated in `Statement/Final.lean`, above the proofs about `main` that import
@@ -20,11 +20,6 @@ namespace NautyVerified.Statement
 open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Behaviors
 open CompCert4Lean.Lib.Integers
 open Hex.GraphIso
-
-/-- The largest number of vertices covered. nauty's internal arithmetic is in
-`int`; this bound keeps every product it forms (`m * n`, `2 * 500 * m`, the
-refinement's hash sums) far from overflow. -/
-def maxN : Nat := 65536
 
 /-- The binary compiled from the linked dense program. -/
 abbrev Compiled (tp : X86.Asm.program) : Prop :=
