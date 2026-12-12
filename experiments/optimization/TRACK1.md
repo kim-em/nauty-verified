@@ -101,26 +101,57 @@ Reuse came from the stock proof already being generic in the right places. `Cell
 For a C change confined to one function, the cost is:
 
 1. Write the rewrite in `c_source.py`, then regenerate `c/opt/<unit>.c` and the JSON (`c_guard.regenerate`, normalised as the exporter does).
-2. Update the content-hash comment in `Source/<Unit>.lean`. Lake does not track the JSON that `c_unit` reads, so the module must change to force a rebuild.
-3. Rebuild. The compiler pipeline for the whole dense program re-runs, under an hour here, with no human work.
-4. Fix the expected-Clight abbreviations for the touched function in `Syntax.lean`, and prove the new pieces as small Wp lemmas. For `window` this came to 583 inserted and 36 deleted lines in `NautyVerified/Proofs`, written and checked in a few hours, almost all of it in two new files.
+2. Rebuild the two RTL modules, write the per-function RTL snapshots, then build:
+
+   ```sh
+   lake build NautyVerified.Build.DenseRTL NautyVerified.Build.SparseRTL
+   lake env lean scripts/snapshot_rtl.lean
+   lake build
+   ```
+
+3. Fix the expected-Clight abbreviations for the touched function in `Syntax.lean`, and prove the new pieces as small Wp lemmas. For `window` this came to 583 inserted and 36 deleted lines in `NautyVerified/Proofs`, written and checked in a few hours, almost all of it in two new files.
+
+### Build caching
+
+Three changes make step 2 rebuild only what the C change touches. None of them changes the trust story or the compile equation, which still has no hypotheses.
+
+- **Lake tracks the JSON.** Each `Source/<Unit>.lean` module is the root of its own `lean_lib` with `needs = ["csyntax_<unit>"]`, an `input_file` target for `c/csyntax/<unit>.json` (see `lakefile.toml`). Editing the JSON rebuilds that module and its dependents; the hand-maintained hash comments are gone.
+- **Dense and sparse are decoupled.** `Source.Sparse` no longer imports `Source.Dense`, and the backend `ToExpr` instances moved from the sparse pipeline modules into `Build/BackendToExpr.lean`. A dense-only C change no longer rebuilds the sparse pipeline or any sparse certificate.
+- **Per-function RTL snapshots.** Each register-allocation certificate (`Build/DenseAllocation/<Fn>.lean`, `Build/SparseAllocation/<Fn>.lean`) imports only `Build/Snapshot/<Program>/<Fn>.lean`, a generated module that holds that function's retained RTL global as a compact text encoding (`Build/RTLSnapshot.lean`). `scripts/snapshot_rtl.lean` rewrites a snapshot only when the function's RTL changed, so Lake re-checks only the touched functions' certificates. The snapshot is not trusted: `AllocationProgram.certifyDefs` proves `live.global.<f> = snapshot` by kernel `rfl` (`snapshot_eq.<f>`) when it joins the certificates along the actual retained program. A stale snapshot is a build error, never an unsound step.
+
+The certificates were the dominant cost (`DenseAllocation.Refine` 2719 s, `SparseAllocation.Nauty` 1803 s, `Sortweights` 1723 s, `Refine1` 1749 s, on one core each). A full build from scratch took 46 min on this machine. The `window2` change to `bestcell` was the first incremental test, on a heavily loaded machine:
+
+| Step | Wall time | What ran |
+| --- | ---: | --- |
+| `lake build …DenseRTL …SparseRTL` | 198 s | dense frontend, selection and RTL (`DenseRTL` 93 s, `DenseCompile` 43 s, `DenseSelection` 19 s); nothing sparse |
+| `snapshot_rtl.lean` | 3 s | 1 of 102 snapshots rewritten (`NaugraphBestcell`) |
+| `lake build` of both final statements | about 400 s | the bestcell certificate (185 s unloaded, 391 s here) and the dense post-allocation and statement modules; no other certificate |
+
+That is about 10 minutes against about 50 before, and the critical path is now the touched function's own certificate. For `refine` the certificate alone is 45 minutes, so a refine change still costs that much.
+
+## window2: bestcell over the same window (proved)
+
+`window2` (`c_source.bestcell_window_source`, now `c/opt/naugraph.c`) adds to `window` the same word window in bestcell's cell-joining test. Each candidate cell's set gets refine's two scans, `for (wlo = 0; workset[wlo] == 0; ++wlo) {}` and `for (wn = m; workset[wn-1] == 0; --wn) {}`. The word loop then runs `for (i = wn; --i >= wlo;)`.
+
+The proof changed 160 lines in `NautyVerified/Proofs`. `Bestcell/Or.lean`'s `wp_orLoop` runs over the window, and `OrInv.widen` gets the result over all `m` words from the zeros outside. `Pair.lean` threads the window through, and `Rows.lean` runs the scans with `Refine.wp_scanLo`/`wp_scanHi` after `worksetOf_words_ne` shows the cell's set is nonempty. Those lemmas moved from `NontrivialN` to `Refine/WindowScan`. `Satisfies.lean` did not change.
+
+On the 149-instance corpus (opt-bench `bench.py`, 6 rounds, one pinned CPU, machine heavily loaded), the guarded ELF against frame 1 (`window`, `3c2513c9…`) measured:
+
+- total 19.34 s to 14.95 s, a 1.294× ratio;
+- paired geomean 1.108×.
+
+The guarded ELF is `2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c4673d0a231bd`.
 
 ## Making future candidates cheap
 
-- **Track the JSON in Lake.** Have `c_unit` register the JSON file as a build input, or derive the hash comment automatically. Today a stale olean surfaces only as a kernel `link_parts` mismatch far downstream.
 - **Generate the expected Clight.** `Syntax.lean` restates each function's Clight by hand, and `body_eq` checks it. Printing it with `Tools/PrintClight.lean` and keeping only the hand-named abbreviations would make step 4 mostly mechanical.
-- **Split the pipeline per function.** The backend is run per function already (`DenseAllocation/<Fn>.lean`). Only the top-level link equation needs every function. Caching per-function compile results keyed by the function's Clight would cut step 3 from the whole program to the touched function.
-- **Keep the generic interfaces.** `CountHead` and `SpOk` made this change cheap. Bestcell's word loop is already its own lemma (`Bestcell/Or.lean`, `wp_orLoop` over all `M` words). For `window2` it needs the following:
-  - a window version of that loop, running from `whi` down to `wlo`;
-  - the `OrInv` analogue of `pops_window`;
-  - the two scans per candidate cell, where `wp_scanLo` can be reused and `scanHi` adapted from `m-1`.
-
-  Parameterising `wp_orLoop` by its bounds, as was done for `popLoopG`, would make that local as well.
+- **Split the frontend and selection passes per function.** The allocation certificates are now cached per function (above). `DenseCompile`, `DenseSelection` and `DenseRTL` still run the whole program on every change.
+- **Keep the generic interfaces.** `CountHead` and `SpOk` made `window` cheap. For `window2`, writing bestcell's scans with exactly refine's statements and locals made their Clight identical, so `wp_scanLo` and `wp_scanHi` were reused unchanged.
 - **Pin identifiers.** `extending denseStock` is what makes untouched functions' proofs survive. New locals must only be added, never renamed.
 
 ## Sparse
 
-`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. No sparse C change is proposed or proved in this track.
+`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. No sparse C change is proved in this track: the one candidate measured, below, does not win.
 
 The sparse program does not call `POPCOUNT`. It appears only in `naugraph.c`, in refine and refine1, and `nausparse.c`, `nautil.c` and `nauty.c` never use it. The sparse program's bit operations are:
 
@@ -142,13 +173,17 @@ The sparse profile was taken with the same sampler, on the sparse ELF from `scri
 
 The sparse ELF takes 0.266 s for all 64 bliss graphs, against 1.86 s for dense stock. That is already close to the process floor of about 64 ms.
 
-A sparse candidate would target `refine_sg`'s mark-array loops (`MARK1`, `MARK2` and `ISNOTMARKED1` on the static `vmark` arrays), which reload globals at O0. Its proof would sit in `Proofs/Sparse`, which is a larger and separate refinement proof.
+The `marks` candidate (`c_source.sparse_marks_source`) targets `refine_sg`'s mark-array loops, which reload globals at O0. It reads `vmark1`/`vmark2` and their current values, together with `CELLSTART`, `ACTIVE`, `HITS` and `HITCELL`, through locals. On the 149-instance corpus it measured against sparse stock (`9e445e8a…`, frame 0):
+
+- total 6.410 s to 6.379 s, a 1.005× ratio;
+- paired geomean 1.006×.
+
+That is within noise, so it is not proved. Under CompCert the global reloads are not where `refine_sg` spends its time.
 
 ## Next C optimizations
 
 Each is ranked by the stock and window profiles.
 
-1. **The bestcell window (`window2`, measured 1.544× bliss total).** The next frame. Its proof needs bestcell's word loop factored like `popLoopG`, then the same `pops_window` reasoning.
-2. **Hoist global loads in refine's inner loops.** At O0, CompCert reloads `workset` and `bucket` from memory each iteration. Locals in temporaries avoid that, and the proof change is confined to the same Syntax/Wp files.
-3. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
-4. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms, which is roughly 40% of the 0.38 s total over its 150 graphs. Its median graph is a few milliseconds. No search optimization can move its geomean. Static linking would, but that is a harness change.
+1. **Hoist global loads in refine's inner loops (`hoist`).** Explored over the unproved `window2` build at 1.036× total and 1.037× paired geomean on the 149 corpus. At O0, CompCert reloads `workset` and `bucket` from memory each iteration. Locals in temporaries avoid that. The proof change is confined to refine's nontrivial pass, but it touches every load there, including the window scans: `wp_scanLo`/`wp_scanHi` read `workset` as a global and would need a version over a pointer held in a temporary, and bestcell would then no longer share them.
+2. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
+3. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms, which is roughly 40% of the 0.38 s total over its 150 graphs. Its median graph is a few milliseconds. No search optimization can move its geomean. Static linking would, but that is a harness change.
