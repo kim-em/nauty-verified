@@ -308,14 +308,14 @@ elab "certify_va_pass " kind:ident ns:ident cfg:ident rm:ident dm:ident src:iden
   let some kd := Kind.ofName kind.getId | throwError "unknown pass {kind}"
   let k := ((← IO.getEnv "PASSCERT_K").getD "50").toNat!
   let r (i : Ident) : CommandElabM Name := liftCoreM <| realizeGlobalConstNoOverload i
-  certifyPass kd ns.getId (← r cfg) (← r rm) (← r dm) (← r src) k
+  certifyPass kd ((← getCurrNamespace) ++ ns.getId) (← r cfg) (← r rm) (← r dm) (← r src) k
 
 /-- `certify_romem ns cfg prog` emits `ns.rmV` and `ns.rm_eq : romem_for cfg prog = ns.rmV`. -/
 elab "certify_romem " ns:ident cfg:ident prog:ident : command => do
   let r (i : Ident) : CommandElabM Name := liftCoreM <| realizeGlobalConstNoOverload i
   let cfgN ← r cfg
   let progN ← r prog
-  let ns := ns.getId
+  let ns := (← getCurrNamespace) ++ ns.getId
   let id (n : Name) : Ident := Source.rootIdent (ns ++ n)
   let rm ← evalConst romem (mkConst ``romem)
     (mkApp2 (mkConst ``ValueAnalysis.romem_for) (mkConst cfgN) (mkConst progN))
