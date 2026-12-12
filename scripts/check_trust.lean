@@ -15,6 +15,12 @@ Imports the proof library rooted at `NautyVerified` and checks its environment:
 
 Run via scripts/check_trust.sh, which builds first so the check never reads
 stale artifacts.
+
+With `--hybrid DIR`, the check also imports every module in `DIR` (the module
+directory built by `experiments/hybrid/check.sh`, which is outside the Lake
+library because it depends on the linked ELFs and on Kraken). It then applies
+rules 1–3 to the constants of those modules and to the track-2 end-to-end
+theorems.
 -/
 import Lean
 
@@ -34,6 +40,16 @@ def endToEndTheorems : List Name := [
   `NautyVerified.Build.sparse_compile_eq,
   `NautyVerified.Statement.sparsenauty_compiled_binary_correct,
   `NautyVerified.Statement.sparsenauty_compiles_and_is_correct]
+
+/-- The track-2 end-to-end theorems, checked with `--hybrid`. -/
+def hybridTheorems : List Name := [
+  `NautyVerified.Hybrid.densenauty_track2,
+  `NautyVerified.Hybrid.densenauty_track2_correct,
+  `NautyVerified.Hybrid.Abi.leaf_bridge,
+  `NautyVerified.Hybrid.Abi.external_bridge,
+  `NautyVerified.Hybrid.Sparse.sparsenauty_track2,
+  `NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct,
+  `NautyVerified.Hybrid.Sparse.leaf_bridge]
 
 structure Walk where
   visited : NameHashSet := {}
@@ -63,15 +79,27 @@ def Walk.visit (env : Environment) (w : Walk) (root : Name) : Walk := Id.run do
           stack := stack.push ctor
   return w
 
-def main : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `NautyVerified }] {} (trustLevel := 0)
+  let hybrid : List Name ← match args with
+    | [] => pure []
+    | ["--hybrid", dir] => do
+      let files ← System.FilePath.readDir dir
+      -- The *Decode modules are the parser's output under Kraken's nightly
+      -- toolchain. Their content enters the checked modules only through the
+      -- printed ASTs, which are compared with them by `rfl` in that toolchain.
+      let parserOnly := [`Decode, `SparseDecode, `ZeroDecode]
+      pure <| ((files.filter (·.path.extension == some "olean")).toList.map fun f =>
+        (f.path.fileStem.getD "").toName).filter (!parserOnly.contains ·)
+    | _ => throw <| IO.userError "usage: check_trust [--hybrid MODULE_DIR]"
+  let imports := #[{ module := `NautyVerified : Import }] ++ hybrid.toArray.map ({ module := · })
+  let env ← importModules imports {} (trustLevel := 0)
   let mut failures : Array String := #[]
   let mut walk : Walk := {}
   let mut checked := 0
   for i in [0:env.header.moduleNames.size] do
     let mod := env.header.moduleNames[i]!
-    unless (`NautyVerified).isPrefixOf mod do continue
+    unless (`NautyVerified).isPrefixOf mod || hybrid.contains mod do continue
     for c in env.header.moduleData[i]!.constNames do
       if let some (.axiomInfo _) := env.find? c then
         failures := failures.push s!"module {mod} declares axiom {c}"
@@ -82,7 +110,7 @@ def main : IO UInt32 := do
       failures := failures.push s!"disallowed axiom {ax}, first reached from {root}"
   -- Report each end-to-end theorem's own axiom closure, the analogue of
   -- `#print axioms`, so the README's claim is checked theorem by theorem.
-  for t in endToEndTheorems do
+  for t in endToEndTheorems ++ (if hybrid.isEmpty then [] else hybridTheorems) do
     unless env.contains t do
       failures := failures.push s!"end-to-end theorem {t} is missing"
       continue

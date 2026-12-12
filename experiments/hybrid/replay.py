@@ -1,4 +1,7 @@
-"""Check both CompCert builds against each recorded full-output digest."""
+"""Check both dense CompCert builds against each recorded full-output digest.
+With --sparse, also run the same graphs, in the sparse harness's encoding,
+through the stock sparse build (whose output is proved to be expectedSparse) and
+the sparse hybrid, and require byte-identical output."""
 import argparse
 import csv
 from pathlib import Path
@@ -14,6 +17,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("baseline", type=Path)
     ap.add_argument("mixed", type=Path)
+    ap.add_argument("--sparse", nargs=2, type=Path, metavar=("BASELINE", "MIXED"))
     args = ap.parse_args()
     graphs = load_cases() + bliss.cases(BUILD/"bliss")
     expected = {}
@@ -32,6 +36,33 @@ def main():
     if expected:
         raise ValueError(f"missing {len(expected)} graphs")
     print(f"Both executables matched the recorded full outputs on {len(graphs)} graphs.")
+    if args.sparse:
+        baseline, mixed = args.sparse
+        for case, data, _ in graphs:
+            encoded = "".join(f"{x}\n" for x in sparse_encoding(data)).encode()
+            reference = subprocess.check_output([baseline.resolve()], input=encoded, timeout=60)
+            output = subprocess.check_output([mixed.resolve()], input=encoded, timeout=60)
+            if output != reference:
+                raise ValueError(f"{case}: sparse hybrid output differs from the stock sparse build")
+        print(f"The sparse hybrid matched the stock sparse build on the same {len(graphs)} graphs.")
+
+
+def sparse_encoding(data):
+    """Re-encode a dense harness input (n, colours, m, edge pairs) for the sparse harness."""
+    words = [int(w) for w in data.split()]
+    n = words[0]
+    colors = words[1:1+n]
+    m = words[1+n]
+    pairs = words[2+n:2+n+2*m]
+    rows = [set() for _ in range(n)]
+    for a, b in zip(pairs[::2], pairs[1::2]):
+        if a != b:
+            rows[a].add(b)
+            rows[b].add(a)
+    out = [n, *colors, *(len(r) for r in rows)]
+    for r in rows:
+        out += sorted(r)
+    return out
 
 
 if __name__ == "__main__":

@@ -248,7 +248,7 @@ import Audit
 LEAN
 )
 cp "$work/modules"/{Programs,SparsePrograms,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
-python3 "$here/replay.py" "$out/original/dense" "$elf"
+python3 "$here/replay.py" "$out/original/dense" "$elf" --sparse "$out/sparse-original/sparse" "$sparse_elf"
 # The sparse hybrid must reproduce every sparse fixture byte for byte.
 for g in "$root"/tests/fixtures/*.json; do
     name=$(basename "$g" .json)
@@ -256,5 +256,7 @@ for g in "$root"/tests/fixtures/*.json; do
         { echo "sparse hybrid FAIL $name" >&2; exit 1; }
 done
 echo "sparse hybrid: all fixtures match"
+# Repository-wide trust check over every constant of the hybrid modules.
+"$root/scripts/check_trust.sh" --hybrid "$work"
 (cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean SparsePrograms.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json | tee SHA256SUMS)
 echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."
