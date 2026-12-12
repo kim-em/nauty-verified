@@ -209,6 +209,23 @@ theorem fofs_unsigned {k : Nat} (hk : k < 2 ^ 64) : Ptrofs.unsigned (fofs k) = z
   rw [intOfZ_Ptrofs_unsigned, bvp_add, bvp_zero, bvp_repr, intOfZ_zOfInt, zofNat, intOfZ_zOfInt]
   simp [Nat.mod_eq_of_lt hk]
 
+theorem cont_int {m : mem} {b : block} {o : ptrofs} {f : Nat → Int} {n : Nat}
+    (h : ArrayAt m .Mint32 b (base o) (I32 f) n) :
+    Mem.loadbytes m b (Ptrofs.unsigned o) (ZArith.BinInt.Z.of_nat (4 * n)) =
+      some (((RefineCells.ints f n).map RefineCells.natByte).map .Byte) := by
+  have := bytes_of_ints h
+  rw [show zOfInt (base o) = Ptrofs.unsigned o from zOfInt_intOfZ _, ← zofNat, toMem_eq] at this
+  exact this
+
+theorem cont_words {m : mem} {b : block} {o : ptrofs} {f : Nat → BitVec 64} {M : Nat}
+    (h : ∀ k < M, Mem.loadbytes m b (elemOfs .Mint64 (base o) k) (zOfInt 8) =
+      some (toMem (RefineCells.leBytes 8 (f k).toNat))) :
+    Mem.loadbytes m b (Ptrofs.unsigned o) (ZArith.BinInt.Z.of_nat (8 * M)) =
+      some (((RefineCells.words f M).map RefineCells.natByte).map .Byte) := by
+  have := bytes_of_words (b := b) (base := base o) (f := f) (M := M) h
+  rw [show zOfInt (base o) = Ptrofs.unsigned o from zOfInt_intOfZ _, ← zofNat, toMem_eq] at this
+  exact this
+
 /-- What the footprint premises give the C proof. -/
 structure Start (C : Ctx) (s sF : St) : Prop where
   memOk : MemOk C C.m0 s
@@ -485,7 +502,49 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
     refine va_of_range k9.2.2 (by rw [intOfZ_zOfInt]; decide) (by rw [intOfZ_zOfInt]; decide) (by decide)
   case wr96 =>
     refine va_of_range k9.2.2 (by rw [intOfZ_zOfInt]; decide) (by rw [intOfZ_zOfInt]; decide) (by decide)
-  case cert => sorry
+  case cert =>
+    intro g m' hag hM' hhm
+    simp only [add_repr0] at hloc0 hread0
+    refine sem_of_agrees (S := RefineCells.spec) (fun a ha => by simp at ha; subst ha; trivial) hfld0 hloc0
+      ?disj hread0 hrun0 ?len ?wr hag ?cont
+    case disj => sorry
+    case len => simp [RefineCells.encode]
+    case wr =>
+      intro p hp hw
+      simp only [RefineCells.encode, List.map, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
+        List.not_mem_nil, or_false, List.getD] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals (try simp at hw)
+      all_goals dsimp only
+      all_goals refine ⟨by simp [length_ints, length_words, RefineCells.intBytes, length_leBytes, RefineCells.len, view], ?_⟩
+      all_goals (try rw [h92])
+      · exact k1.2.2
+      · exact k2.2.2
+      · exact k3.2.2
+      · exact k4.2.2
+      · exact k5.2.2
+      · exact k7.2.2
+      · exact k8.2.2
+      · exact k9.2.2
+    case cont =>
+      intro p hp hw
+      simp only [RefineCells.encode, List.map, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
+        List.not_mem_nil, or_false, List.getD] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals (try simp at hw)
+      · exact cont_int hM'.lab
+      · exact cont_int hM'.ptn
+      · have := cont_int hM'.nc
+        rw [ints_one] at this
+        exact this
+      · exact cont_int hM'.count
+      · exact cont_words hM'.actB
+      · exact cont_int hM'.bucket
+      · exact cont_int hM'.wp
+      · dsimp only at hhm ⊢
+        rw [h92]
+        rw [toMem_eq] at hhm
+        exact hhm
 
 
 end NautyVerified.Proofs.RefineCells
