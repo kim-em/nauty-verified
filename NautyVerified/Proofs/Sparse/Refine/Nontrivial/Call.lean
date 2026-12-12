@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Refine.Nontrivial.Count
+import NautyVerified.Proofs.Sparse.Refine.Nontrivial.HitsCall
 
 /-!
 # Calls that write `HITCELL`

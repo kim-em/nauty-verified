@@ -6,6 +6,7 @@ import NautyVerified.Build.SparseAllocation.AllocError
 import NautyVerified.Build.SparseAllocation.Applyperm
 import NautyVerified.Build.SparseAllocation.AresameSg
 import NautyVerified.Build.SparseAllocation.BestcellSg
+import NautyVerified.Build.SparseAllocation.BestcellSgCount
 import NautyVerified.Build.SparseAllocation.Breakout
 import NautyVerified.Build.SparseAllocation.CheapautomSg
 import NautyVerified.Build.SparseAllocation.CleanupSg
@@ -69,6 +70,8 @@ import NautyVerified.Build.SparseAllocation.RanInitTime
 import NautyVerified.Build.SparseAllocation.RanNextran
 import NautyVerified.Build.SparseAllocation.Recover
 import NautyVerified.Build.SparseAllocation.RefineSg
+import NautyVerified.Build.SparseAllocation.RefineSgHits
+import NautyVerified.Build.SparseAllocation.RefineSgTrivhits
 import NautyVerified.Build.SparseAllocation.SchreierCheck
 import NautyVerified.Build.SparseAllocation.SchreierFails
 import NautyVerified.Build.SparseAllocation.SchreierFreedyn

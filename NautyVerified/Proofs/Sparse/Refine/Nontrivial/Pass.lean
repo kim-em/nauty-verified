@@ -4,7 +4,7 @@ import NautyVerified.Proofs.Sparse.Refine.Nontrivial.ResetK
 # `refine_sg`'s nontrivial splitter meets `NontrivialPass`
 
 `nontrivialPass_of`: given the count split (`CountPass`), `nontrivial`
-(`RESETMARKS1`, the count phase `wp_countLoop`, `sortints` of the touched
+(`RESETMARKS1`, the count phase `wp_hitsCall`, `sortints` of the touched
 starts, the hash of their number and the touched-cell loop `wp_cellLoopN`)
 computes HexGraphIso's `splitNontrivial` (`splitNontrivial_eq`).
 -/
@@ -100,7 +100,7 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
   obtain ⟨hmk, -, hst⟩ := hfr
   have hmc := hok.mc1
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_resetmarks1K hm.k1 (t := idOf 749) (ij := id.«ij__2») ?_
+  refine wp_resetmarks1K hm.k1 (t := idOf 748) (ij := id.«ij__2») ?_
   intro le1 m1 st1 mk1 hM1 hbelow hu1 hg1 hk1 ho1
   have hm1 := Mem.setK1 hok hm hu1 st1 mk1 hM1
   have hf1 : Frame L m m1 := ⟨hu1.mono fun z hz => .inl (by
@@ -110,11 +110,6 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
   have ht1 : Tmp le1 L s := ht.frame ho1' (by decide)
   have hr1 : Rep L s { S with st1 := st1, mk1 := mk1 } :=
     ⟨hr.starts, hr.queue, hr.w3size, hr.w3small, hr.ptnSmall⟩
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr]
-  let le2 := PTree.set id.«hitcells» (.Vint (ir 0)) le1
-  have ht2 : Tmp le2 L s := ht1.set _ (by decide)
   have hcr : CRep s { S with st1 := st1, mk1 := mk1 } (s.marks, s.hits, #[]) := by
     refine ⟨?_, fun i hi => absurd hi (by simp), fun k hk => ?_⟩
     · apply Array.ext
@@ -130,11 +125,10 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
         exact absurd (show mk1 k = (st1 : Int) from h) (by have := hbelow k (by omega); omega)
       · intro h; omega
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_countLoop (split := split) (len := len) hok hm1 hr1 ht2 hv hcr hcc hb ?_ ?_ ?_
-  · rw [temps_gso _ _ (by decide), ho1 _ (by decide) (by decide)]; exact hsp
-  · exact temps_gss _ _ _
-  intro le3 m3 S3 hm3 hr3 hcr3 hsc3 hf3 hhc3 ho3
-  have ht3 : Tmp le3 L s := ht2.frame ho3 (by decide)
+  refine wp_hitsCall (split := split) (len := len) hok hm1 hr1 ht1 hv hcr hcc hb ?_ ?_
+  · rw [ho1 _ (by decide) (by decide)]; exact hsp
+  intro le3 m3 S3 hm3 hr3 _ hcr3 hsc3 hf3 hhc3 ho3
+  have ht3 : Tmp le3 L s := ht1.frame ho3 (by decide)
   have hXn := touched_le hsc3
   let X := (countPhase (.ofGraph G) s split).2.2
   have hXn' : X.size ≤ n := hXn
@@ -145,8 +139,8 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
   have hfinal : ∀ le' m' S', After L G (splitNontrivial (.ofGraph G) L.level split s) passTemps le3 m3
       le' m' S' → Q.normal E0 empty_env le' m' := fun le' m' S' hA =>
     hQ le' m' S' (After.pre hA (hf1.trans hf3) fun x h1 _ _ _ => by
-      have hsubC : ∀ y ∈ countTemps, y ∈ passTemps := by decide
-      rw [ho3 x (fun h => h1 (hsubC x h)), temps_gso _ _ (fun h => h1 (by rw [h]; decide))]
+      have hsubC : ∀ y ∈ [id.«hitcells», idOf 749], y ∈ passTemps := by decide
+      rw [ho3 x (fun h => h1 (hsubC x h))]
       exact ho1' x h1)
   apply wp_seq; simp only [seqPost, Post.after]
   wp_step; wp_step

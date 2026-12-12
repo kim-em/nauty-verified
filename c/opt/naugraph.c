@@ -71,16 +71,42 @@ isautom(graph *g, int *perm, boolean digraph, int m, int n)
     int pos;
     set *pgp;
     int posp,i;
+    int w,b;
+    setword setwd,x;
 
     for (pg = g, i = 0; i < n; pg += M, ++i)
     {
         pgp = GRAPHROW(g,perm[i],M);
         pos = (digraph ? -1 : i);
 
-        while ((pos = nextelement(pg,M,pos)) >= 0)
+        if (pos < 0)
         {
-            posp = perm[pos];
-            if (!ISELEMENT(pgp,posp)) return FALSE;
+            w = 0;
+            setwd = pg[0];
+        }
+        else
+        {
+            w = SETWD(pos);
+            setwd = pg[w] & BITMASK(SETBT(pos));
+        }
+        for (;;)
+        {
+            while (setwd)
+            {
+                x = setwd;
+                b = 0;
+                if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
+                if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
+                if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
+                if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
+                if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
+                if ((x & 0x8000000000000000UL) == 0) b += 1;
+                setwd &= BITMASK(b);
+                posp = perm[TIMESWORDSIZE(w) + b];
+                if (!ISELEMENT(pgp,posp)) return FALSE;
+            }
+            if (++w == M) break;
+            setwd = pg[w];
         }
     }
     return TRUE;

@@ -7,7 +7,12 @@ import NautyVerified.Proofs.Sparse.Freedyn
 The Clight of nausparse.c's `bestcell_sg`, in named pieces; `body_eq` pins
 it to `sparse.body.«nausparse:bestcell_sg»`. `START` is `work1`, `SIZE` is
 `work1b = work1 + n/2`, `NNTCELL` is `work2`, `HITS` is `work3` and
-`COUNT` is `work4`.
+`COUNT` is `work4`. The cells a row hits are listed in `stack = work3 + n/2`,
+`hitcells` of them (`c_source.sparse_hitlist_source`). Both passes over a row
+are in the static `bestcell_sg_count` (`c_source.sparse_bc_out_source`), which
+reads `NNTCELL`, `HITS`, `stack` and `SIZE` through its parameters `nn`, `hts`,
+`stack` and `sz`, walks the row with `ep` and counts `di` down; its body is
+`countBody`, pinned by `count_body_eq`.
 -/
 
 namespace NautyVerified.Proofs.Sparse.Bestcell
@@ -45,7 +50,18 @@ abbrev work4Sz : Common.AST.ident := sparse.id.«nausparse:work4_sz»
 abbrev t0 : Common.AST.ident := idOf 711
 abbrev tj : Common.AST.ident := idOf 712
 abbrev tz : Common.AST.ident := idOf 713
-abbrev th : Common.AST.ident := idOf 714
+abbrev stack : Common.AST.ident := sparse.id.stack
+abbrev hitcells : Common.AST.ident := sparse.id.hitcells
+abbrev h : Common.AST.ident := sparse.id.h
+abbrev nn : Common.AST.ident := sparse.id.nn
+abbrev hts : Common.AST.ident := sparse.id.hts
+abbrev sz : Common.AST.ident := sparse.id.sz
+abbrev cnt : Common.AST.ident := sparse.id.cnt
+abbrev ep : Common.AST.ident := sparse.id.ep
+/-- The call's result in `bestcell_sg`. -/
+abbrev tc : Common.AST.ident := idOf 714
+/-- `hitcells++`'s old value in `bestcell_sg_count`. -/
+abbrev ch : Common.AST.ident := idOf 703
 end id
 
 /-- `w[a]` for the `int *` global `w`. -/
@@ -111,39 +127,78 @@ abbrev zero : statement :=
       (.Sassign (gat id.work4 (tv id.i)) (tv id.tz)))
     (.Sassign (gat id.work3 (tv id.i)) (tv id.tz))
 
-/-- `k = NNTCELL[e[vi+j]]; if (k != n) ++HITS[k];` -/
+/-- `int *` temporary `p`. -/
+abbrev pi (p : Common.AST.ident) : expr := .Etempvar p (tptr tint)
+
+/-- `k = nn[*ep]; ++ep; if (k != n) { if (hts[k] == 0) stack[hitcells++] = k; ++hts[k]; }` -/
 abbrev hitBody : statement :=
   .Ssequence
-    (sk (.Sset id.k nntAt))
-    (sk (.Sifthenelse (.Ebinop .One (tv id.k) (tv id.n) tint)
-      (sk (.Sassign (gat id.work3 (tv id.k)) (.Ebinop .Oadd (gat id.work3 (tv id.k)) (ci 1 tint) tint)))
-      .Sskip))
-
-/-- `k = NNTCELL[e[vi+j]]; if (k != n) { if (HITS[k] > 0 && HITS[k] < SIZE[k]) ++COUNT[i];
-HITS[k] = 0; }` -/
-abbrev countBody : statement :=
-  .Ssequence
-    (sk (.Sset id.k nntAt))
-    (sk (.Sifthenelse (.Ebinop .One (tv id.k) (tv id.n) tint)
-      (.Ssequence
+    (sk (.Sset id.k (iat id.nn (.Ederef (pi id.ep) tint))))
+    (.Ssequence
+      (sk (.Sset id.ep (.Ebinop .Oadd (pi id.ep) (ci 1 tint) (tptr tint))))
+      (sk (.Sifthenelse (.Ebinop .One (tv id.k) (tv id.n) tint)
         (.Ssequence
-          (sk (.Sifthenelse (.Ebinop .Ogt (gat id.work3 (tv id.k)) (ci 0 tint) tint)
-            (sk (.Sset id.th (.Ecast (.Ebinop .Olt (gat id.work3 (tv id.k)) (iat id.work1b (tv id.k)) tint)
-              tbool)))
-            (.Sset id.th (ci 0 tint))))
-          (.Sifthenelse (tv id.th)
-            (sk (.Sassign (gat id.work4 (tv id.i)) (.Ebinop .Oadd (gat id.work4 (tv id.i)) (ci 1 tint) tint)))
+          (sk (.Sifthenelse (.Ebinop .Oeq (iat id.hts (tv id.k)) (ci 0 tint) tint)
+            (.Ssequence
+              (.Ssequence
+                (sk (.Sset id.ch (tv id.hitcells)))
+                (.Sset id.hitcells (.Ebinop .Oadd (tv id.ch) (ci 1 tint) tint)))
+              (.Sassign (iat id.stack (tv id.ch)) (tv id.k)))
             .Sskip))
-        (sk (.Sassign (gat id.work3 (tv id.k)) (ci 0 tint))))
-      .Sskip))
+          (sk (.Sassign (iat id.hts (tv id.k)) (.Ebinop .Oadd (iat id.hts (tv id.k)) (ci 1 tint) tint))))
+        .Sskip)))
+
+/-- `for (; di > 0; --di) body` -/
+abbrev downLoop (body : statement) : statement :=
+  .Sloop
+    (.Ssequence (sk (.Sifthenelse (.Ebinop .Ogt (tv id.di) (ci 0 tint) tint) .Sskip .Sbreak)) body)
+    (sk (.Sset id.di (.Ebinop .Osub (tv id.di) (ci 1 tint) tint)))
+
+/-- `k = stack[h]; if (hts[k] < sz[k]) ++cnt; hts[k] = 0;` -/
+abbrev listBody : statement :=
+  .Ssequence
+    (sk (.Sset id.k (iat id.stack (tv id.h))))
+    (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .Olt (iat id.hts (tv id.k)) (iat id.sz (tv id.k)) tint)
+        (sk (.Sset id.cnt (.Ebinop .Oadd (tv id.cnt) (ci 1 tint) tint)))
+        .Sskip))
+      (sk (.Sassign (iat id.hts (tv id.k)) (ci 0 tint))))
+
+/-- `for (h = 0; h < hitcells; ++h) s` -/
+abbrev hloop (s : statement) : statement :=
+  .Ssequence
+    (sk (.Sset id.h (ci 0 tint)))
+    (.Sloop
+      (.Ssequence (sk (.Sifthenelse (.Ebinop .Olt (tv id.h) (tv id.hitcells) tint) .Sskip .Sbreak)) s)
+      (sk (.Sset id.h (.Ebinop .Oadd (tv id.h) (ci 1 tint) tint))))
+
+/-- `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`:
+`hitcells = 0; ep = e + vi; downLoop hitBody; cnt = 0; hloop listBody; return cnt;` -/
+abbrev countBody : statement :=
+  .Ssequence (sk (.Sset id.hitcells (ci 0 tint)))
+    (.Ssequence (sk (.Sset id.ep (.Ebinop .Oadd (pi id.e) (tl id.vi) (tptr tint))))
+      (.Ssequence (downLoop hitBody)
+        (.Ssequence (sk (.Sset id.cnt (ci 0 tint)))
+          (.Ssequence (hloop listBody) (sk (.Sreturn (some (tv id.cnt))))))))
+
+/-- The call type of `bestcell_sg_count`. -/
+abbrev countTy : Cfrontend.Ctypes.type :=
+  .Tfunction [tptr tint, tulong, tint, tint, tptr tint, tptr tint, tptr tint, tptr tint] tint
+    Common.AST.cc_default
+
+/-- `COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);` -/
+abbrev countCall : statement :=
+  .Ssequence
+    (sk (.Scall (some id.tc) (.Evar sparse.id.«nausparse:bestcell_sg_count» countTy)
+      [pi id.e, tl id.vi, tv id.di, tv id.n, .Evar id.work2 (tptr tint), .Evar id.work3 (tptr tint),
+        pi id.stack, pi id.work1b]))
+    (.Sassign (gat id.work4 (tv id.i)) (tv id.tc))
 
 /-- The joins of cell `i`. -/
 abbrev cellJoins : statement :=
   .Ssequence
     (sk (.Sset id.vi (lat id.v firstV)))
-    (.Ssequence
-      (sk (.Sset id.di (iat id.d firstV)))
-      (.Ssequence (jloop hitBody) (jloop countBody)))
+    (.Ssequence (sk (.Sset id.di (iat id.d firstV))) countCall)
 
 /-- `for (i = 1; i < nnt; ++i) if (COUNT[i] > maxcnt) { j = i; maxcnt = COUNT[i]; }` -/
 abbrev argLoop : statement :=
@@ -173,6 +228,9 @@ abbrev body : statement :=
               (sk (.Sset id.work1b (.Ebinop .Oadd (.Evar id.work1 (tptr tint))
                 (.Ebinop .Odiv (tv id.n) (ci 2 tint) tint) (tptr tint))))
               (.Ssequence
+               (sk (.Sset id.stack (.Ebinop .Oadd (.Evar id.work3 (tptr tint))
+                 (.Ebinop .Odiv (tv id.n) (ci 2 tint) tint) (tptr tint))))
+               (.Ssequence
                 (.Ssequence
                   (.Ssequence
                     (sk (.Sset id.t0 (.Ecast (ci 0 tint) tint)))
@@ -191,8 +249,10 @@ abbrev body : statement :=
                             (.Ssequence argLoop
                               (sk (.Sreturn (some (.Ecast (.Ederef (.Ebinop .Oadd
                                 (.Evar id.work1 (tptr tint)) (tl id.j) (tptr tint)) tint)
-                                tint)))))))))))))))))
+                                tint))))))))))))))))))
 
 kernel_rfl body_eq : sparse.body.«nausparse:bestcell_sg» = body
+
+kernel_rfl count_body_eq : sparse.body.«nausparse:bestcell_sg_count» = countBody
 
 end NautyVerified.Proofs.Sparse.Bestcell

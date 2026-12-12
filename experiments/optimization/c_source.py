@@ -1,7 +1,8 @@
 """Materialize experimental naugraph translation units; keep upstream sources pinned.
 
 Each candidate is a function from the pinned naugraph.c text to the candidate text.
-`candidate_source` is the candidate the guard (c_guard.py) checks by default.
+`candidate_source` is the candidate the guard (c_guard.py) checks by default, and
+`sparse_candidate_source` the one it checks with `--sparse`.
 """
 from pathlib import Path
 
@@ -385,7 +386,7 @@ def cells_pure(original, base="cellsout"):
     stores each word of active back to itself, so the arrays the function writes hold plain
     bytes. It returns longcode (a long, so the replacement returns it in RAX) and stores hint
     and maxpos back."""
-    text = CANDIDATES[base](original)
+    text = (CANDIDATES[base] if isinstance(base, str) else base)(original)
     a = text.index("static void\nrefine_cells(struct nv_cells *a)")
     b = text.index("\n}\n", a) + 2
     text = text[:a] + CELLS_PURE_MACROS + CELLS_PURE_FN + text[b:]
@@ -410,20 +411,89 @@ def cells_pure_global(original):
     return cells_pure(original, "cellsoutg")
 
 
+def cells_pure_w2(original):
+    """cellspureg on isautomw2 (track 1's dense frame 9). This is c/opt/naugraph.c on
+    opt/track2, where refine_cells is replaced by assembly (experiments/hybrid)."""
+    return cells_pure(original, lambda o: cells_out_source(o, "global", isautom_words2_source))
+
+
+ISAUTOM_LOOP = """        while ((pos = nextelement(pg,M,pos)) >= 0)
+        {
+            posp = perm[pos];
+            if (!ISELEMENT(pgp,posp)) return FALSE;
+        }
+"""
+
+
+def isautom_words_source(original, base=None):
+    """trivout3a, with isautom walking each row's setwords itself (TAKEBIT) instead of calling
+    nextelement once per element."""
+    text = (base or trivial_out3a_source)(original)
+    text = replace_once(text, "    set *pgp;\n    int posp,i;\n",
+                        "    set *pgp;\n    int posp,i;\n    int w,b;\n    setword setwd;\n")
+    return replace_once(text, ISAUTOM_LOOP, """        if (pos < 0)
+        {
+            w = 0;
+            setwd = pg[0];
+        }
+        else
+        {
+            w = SETWD(pos);
+            setwd = pg[w] & BITMASK(SETBT(pos));
+        }
+        for (;;)
+        {
+            while (setwd)
+            {
+                TAKEBIT(b,setwd);
+                posp = perm[TIMESWORDSIZE(w) + b];
+                if (!ISELEMENT(pgp,posp)) return FALSE;
+            }
+            if (++w == M) break;
+            setwd = pg[w];
+        }
+""")
+
+
+def isautom_words2_source(original):
+    """isautomw without the leftbit table: the first element of a setword by binary search on
+    shifts, and the element cleared with BITMASK, so isautom references no new global (a
+    FIRSTBITNZ would add naugraph's own static copy of leftbit and renumber the blocks)."""
+    text = isautom_words_source(original)
+    text = replace_once(text, "    int w,b;\n    setword setwd;\n", "    int w,b;\n    setword setwd,x;\n")
+    return replace_once(text, """                TAKEBIT(b,setwd);
+""", """                x = setwd;
+                b = 0;
+                if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
+                if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
+                if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
+                if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
+                if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
+                if ((x & 0x8000000000000000UL) == 0) b += 1;
+                setwd &= BITMASK(b);
+""")
+
+
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source,
               "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source,
               "trivout2": trivial_out2_source, "trivout3": trivial_out3_source,
               "trivout3a": trivial_out3a_source,
+              "isautomw": isautom_words_source,
+              "isautomw2": isautom_words2_source,
               "trivout3e": lambda o: trivial_out3_source(o, "end"),
               "cellsout": cells_out_source, "cellsoutg": lambda o: cells_out_source(o, "global"),
               "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source),
               "cellspure": cells_pure, "cellspureg": cells_pure_global}
 
 
+def _text(original):
+    return original if isinstance(original, str) else original.read_text()
+
+
 def sparse_marks_source(original):
     """nausparse.c: refine_sg reads its work arrays and mark arrays through locals,
     and the current mark values through locals refreshed after each reset."""
-    text = original.read_text()
+    text = _text(original)
     i, j = _region(text, "refine_sg(graph *g, int *lab", "\n}\n")
     body = text[i:j]
     body = replace_once(body, "    size_t *v,vi,ii;\n",
@@ -447,13 +517,15 @@ def sparse_marks_source(original):
 
 def sparse_hitlist_source(original):
     """nausparse.c: bestcell_sg's second pass over each cell's edges visits only the distinct
-    non-trivial cells the first pass hit, recorded in a list kept in HITS's unused upper half
-    (at most nnt <= n/2 cells are ever hit)."""
+    non-trivial cells the first pass hit, recorded in a list (`stack`) kept in HITS's unused
+    upper half (at most nnt <= n/2 cells are ever hit). The new locals reuse names nausparse.c
+    already has (`stack`, `hitcells`, `h`), so the identifier table, and with it the global
+    block numbering, stays stock's."""
     text = original.read_text()
     i, j = _region(text, "bestcell_sg(graph *g, int *lab", "\n}\n")
     body = text[i:j]
-    body = replace_once(body, "    int *work1b;\n", "    int *work1b,*hitlist;\n    int nhit,h;\n")
-    body = replace_once(body, "    work1b = work1 + (n/2);\n", "    work1b = work1 + (n/2);\n    hitlist = work3 + (n/2);\n")
+    body = replace_once(body, "    int *work1b;\n", "    int *work1b,*stack;\n    int hitcells,h;\n")
+    body = replace_once(body, "    work1b = work1 + (n/2);\n", "    work1b = work1 + (n/2);\n    stack = work3 + (n/2);\n")
     body = replace_once(body, """        for (j = 0; j < di; ++j)
         {
             k = NNTCELL[e[vi+j]];
@@ -468,19 +540,19 @@ def sparse_hitlist_source(original):
                 HITS[k] = 0;
             }
         }
-""", """        nhit = 0;
+""", """        hitcells = 0;
         for (j = 0; j < di; ++j)
         {
             k = NNTCELL[e[vi+j]];
             if (k != n)
             {
-                if (HITS[k] == 0) hitlist[nhit++] = k;
+                if (HITS[k] == 0) stack[hitcells++] = k;
                 ++HITS[k];
             }
         }
-        for (h = 0; h < nhit; ++h)
+        for (h = 0; h < hitcells; ++h)
         {
-            k = hitlist[h];
+            k = stack[h];
             if (HITS[k] < SIZE[k]) ++COUNT[i];
             HITS[k] = 0;
         }
@@ -488,8 +560,914 @@ def sparse_hitlist_source(original):
     return text[:i] + body + text[j:]
 
 
-SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source}
-candidate_source = cells_pure_global
+SG_HITS_LOOP = """            RESETMARKS1;
+            hitcells = 0;
+            do
+            {
+                vi = v[lab[isplit]];
+                di = d[lab[isplit]];
+                for (ii = 0; ii < di; ++ii)
+                {
+                    j = e[vi+ii];
+                    k = CELLSTART[j];
+                    if (k != n)
+                    {
+                        if (ISNOTMARKED1(k))
+                        {
+                            MARK1(k);
+                            HITCELL[hitcells++] = k;
+                            do
+                            {
+                                HITS[lab[k]] = 0;
+                            } while (ptn[k++] > level);
+                        }
+                        ++HITS[j];
+                    }
+                }
+            } while (ptn[isplit++] > level);
+"""
+
+
+def sparse_hits_out_source(original, hoist=False, pointer=False, names=False):
+    """hitlist, with refine_sg's non-trivial-splitter hit loop outlined into
+    `static int refine_sg_hits(...)` (defined after refine_sg), returning `hitcells`. With
+    `hoist`, the callee reads the work and mark arrays and the mark value through locals; with
+    `pointer`, it walks each row with a pointer (`pointer="count"`: and counts the degree down,
+    so no pointer comparison). `names`: the locals reuse spellings nausparse.c already has."""
+    text = sparse_hitlist_source(original)
+    body = SG_HITS_LOOP.replace("\n            ", "\n    ").replace("            RESETMARKS1", "    RESETMARKS1", 1)
+    decl = "    int j,k,hitcells,di;\n    size_t vi,ii;\n"
+    if hoist:
+        decl += "    int *cst,*hts,*hcl;\n    short *vm,mv;\n"
+        body = body.replace("    hitcells = 0;\n",
+                            "    hitcells = 0;\n    cst = CELLSTART; hts = HITS; hcl = HITCELL;\n"
+                            "    vm = vmark1; mv = vmark1_val;\n", 1)
+        body = (body.replace("CELLSTART[", "cst[").replace("HITCELL[", "hcl[").replace("HITS[", "hts[")
+                .replace("ISNOTMARKED1(k)", "vm[k] != mv").replace("MARK1(k);", "vm[k] = mv;"))
+    if pointer == "count":
+        decl = decl.replace("    size_t vi,ii;\n", "") + "    int *ep;\n"
+        body = replace_once(body, """        vi = v[lab[isplit]];
+        di = d[lab[isplit]];
+        for (ii = 0; ii < di; ++ii)
+        {
+            j = e[vi+ii];
+""", """        ep = e + v[lab[isplit]];
+        for (di = d[lab[isplit]]; di > 0; --di)
+        {
+            j = *ep;
+            ++ep;
+""")
+    elif pointer:
+        decl += "    int *ep,*eend;\n"
+        body = replace_once(body, """        vi = v[lab[isplit]];
+        di = d[lab[isplit]];
+        for (ii = 0; ii < di; ++ii)
+        {
+            j = e[vi+ii];
+""", """        ep = e + v[lab[isplit]];
+        eend = ep + d[lab[isplit]];
+        for (; ep < eend; ++ep)
+        {
+            j = *ep;
+""")
+    if names:
+        import re
+        for a, b in [("cst", "cd"), ("hts", "wt"), ("hcl", "cls"), ("vm", "sh"), ("mv", "s"), ("ep", "ei")]:
+            decl = re.sub(rf"\b{a}\b", b, decl)
+            body = re.sub(rf"\b{a}\b", b, body)
+    sig = "static int\nrefine_sg_hits(int *lab, int *ptn, int level, int n, size_t *v, int *d, int *e, int isplit)"
+    fn = sig + "\n{\n" + decl + "\n" + body + "    return hitcells;\n}\n"
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    text = replace_once(text, SG_HITS_LOOP, "            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);\n")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + fn + text[j + 3:]
+
+
+SG_TRIV_LOOP = """            RESETMARKS1;
+            RESETMARKS2;
+            hitcells = 0;
+            splitv = lab[isplit];
+            vi = v[splitv];
+            di = d[splitv];
+            for (ii = 0; ii < di; ++ii)
+            {
+                j = e[vi+ii];
+                MARK2(j);
+                k = CELLSTART[j];
+                if (k != n && ISNOTMARKED1(k))
+                {
+                    MARK1(k);
+                    HITCELL[hitcells++] = k;
+                }
+            }
+"""
+
+SG_TRIV_FN = """static int
+refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,splitv;
+    int *cst,*hcl,*ep,*eend;
+    short *vm1,*vm2,mv1,mv2;
+
+    RESETMARKS1;
+    RESETMARKS2;
+    hitcells = 0;
+    cst = CELLSTART; hcl = HITCELL;
+    vm1 = vmark1; mv1 = vmark1_val; vm2 = vmark2; mv2 = vmark2_val;
+    splitv = lab[isplit];
+    ep = e + v[splitv];
+    eend = ep + d[splitv];
+    for (; ep < eend; ++ep)
+    {
+        j = *ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+    return hitcells;
+}
+"""
+
+SG_START_LOOP = """    for (i = 0; i < n; )
+    {
+     /* Just here, i is a cell starting position */
+        if (ptn[i] <= level)
+        {
+            CELLSTART[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                CELLSTART[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+"""
+
+SG_START_FN = """static void
+refine_sg_starts(int *lab, int *ptn, int level, int n)
+{
+    int i,j;
+    int *cst;
+
+    cst = CELLSTART;
+    for (i = 0; i < n; )
+    {
+        if (ptn[i] <= level)
+        {
+            cst[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                cst[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+}
+"""
+
+
+def _add_after_refine_sg(text, sig, fn):
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + fn + text[j + 3:]
+
+
+def sparse_triv_out_source(original, base=None):
+    text = (base or sparse_hitlist_source)(original)
+    text = replace_once(text, SG_TRIV_LOOP, "            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);\n")
+    return _add_after_refine_sg(text, SG_TRIV_FN[:SG_TRIV_FN.index("\n{")], SG_TRIV_FN)
+
+
+def sparse_starts_out_source(original, base=None):
+    text = (base or sparse_hitlist_source)(original)
+    text = replace_once(text, SG_START_LOOP, "    refine_sg_starts(lab,ptn,level,n);\n")
+    return _add_after_refine_sg(text, SG_START_FN[:SG_START_FN.index("\n{")], SG_START_FN)
+
+
+
+SG_HITS_FN = """static int
+refine_sg_hits(int *lab, int *ptn, int level, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di;
+    int *cst,*hts,*hcl,*ep;
+    short *vm,mv;
+
+    hitcells = 0;
+    cst = CELLSTART; hts = HITS; hcl = HITCELL;
+    vm = vmark1; mv = vmark1_val;
+    do
+    {
+        ep = e + v[lab[isplit]];
+        for (di = d[lab[isplit]]; di > 0; --di)
+        {
+            j = *ep;
+            ++ep;
+            k = cst[j];
+            if (k != n)
+            {
+                if (vm[k] != mv)
+                {
+                    vm[k] = mv;
+                    hcl[hitcells++] = k;
+                    do
+                    {
+                        hts[lab[k]] = 0;
+                    } while (ptn[k++] > level);
+                }
+                ++hts[j];
+            }
+        }
+    } while (ptn[isplit++] > level);
+    return hitcells;
+}
+"""
+
+SG_TRIVHITS_FN = """static int
+refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di,splitv;
+    int *cst,*hcl,*ep;
+    short *vm1,*vm2,mv1,mv2;
+
+    hitcells = 0;
+    cst = CELLSTART; hcl = HITCELL;
+    vm1 = vmark1; mv1 = vmark1_val; vm2 = vmark2; mv2 = vmark2_val;
+    splitv = lab[isplit];
+    ep = e + v[splitv];
+    for (di = d[splitv]; di > 0; --di)
+    {
+        j = *ep;
+        ++ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+    return hitcells;
+}
+"""
+
+
+def sparse_loops_out_source(original, hits=True, triv=True):
+    """hitlist, with refine_sg's two neighbour loops outlined (the marks are reset in
+    refine_sg): the non-trivial splitter's hit loop into `refine_sg_hits` and the trivial
+    splitter's into `refine_sg_trivhits`. Both read the work and mark arrays and the mark
+    values through locals and walk each row with a pointer, counting the degree down."""
+    text = sparse_hitlist_source(original)
+    if triv:
+        text = replace_once(text, SG_TRIV_LOOP, """            RESETMARKS1;
+            RESETMARKS2;
+            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
+""")
+        text = _add_after_refine_sg(text, SG_TRIVHITS_FN[:SG_TRIVHITS_FN.index("\n{")], SG_TRIVHITS_FN)
+    if hits:
+        text = replace_once(text, SG_HITS_LOOP, """            RESETMARKS1;
+            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
+""")
+        text = _add_after_refine_sg(text, SG_HITS_FN[:SG_HITS_FN.index("\n{")], SG_HITS_FN)
+    return text
+
+
+BC_LOOP = """        hitcells = 0;
+        for (j = 0; j < di; ++j)
+        {
+            k = NNTCELL[e[vi+j]];
+            if (k != n)
+            {
+                if (HITS[k] == 0) stack[hitcells++] = k;
+                ++HITS[k];
+            }
+        }
+        for (h = 0; h < hitcells; ++h)
+        {
+            k = stack[h];
+            if (HITS[k] < SIZE[k]) ++COUNT[i];
+            HITS[k] = 0;
+        }
+"""
+
+BC_COUNT_FN = """static int
+bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz)
+{
+    int k,hitcells,h,cnt;
+    int *ep;
+
+    hitcells = 0;
+    ep = e + vi;
+    for (; di > 0; --di)
+    {
+        k = nn[*ep];
+        ++ep;
+        if (k != n)
+        {
+            if (hts[k] == 0) stack[hitcells++] = k;
+            ++hts[k];
+        }
+    }
+    cnt = 0;
+    for (h = 0; h < hitcells; ++h)
+    {
+        k = stack[h];
+        if (hts[k] < sz[k]) ++cnt;
+        hts[k] = 0;
+    }
+    return cnt;
+}
+"""
+
+
+def _add_after_bestcell_sg(text, sig, fn):
+    text = replace_once(text, "static int\nbestcell_sg(graph *g, int *lab",
+                        sig + ";\n\nstatic int\nbestcell_sg(graph *g, int *lab")
+    i, j = _region(text, "static int\nbestcell_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + fn + text[j + 3:]
+
+
+def sparse_bc_out_source(original, base=None):
+    """loopsout, with bestcell_sg's per-cell hit count outlined into `bestcell_sg_count`,
+    which reads the arrays through its parameters and walks the row with a pointer. Its
+    parameters and locals reuse names nausparse.c already has, so only the function's own
+    name is a new identifier."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, BC_LOOP,
+                        "        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);\n")
+    return _add_after_bestcell_sg(text, BC_COUNT_FN[:BC_COUNT_FN.index("\n{")], BC_COUNT_FN)
+
+
+SORT_SMALL_FN = """
+static void
+sortints_small(int *x, int n)
+{
+    int i,j,t;
+
+    if (n >= 11)
+    {
+        sortints(x,n);
+        return;
+    }
+    for (i = 1; i < n; ++i)
+    {
+        t = x[i];
+        for (j = i; x[j-1] > t; )
+        {
+            x[j] = x[j-1];
+            if (--j == 0) break;
+        }
+        x[j] = t;
+    }
+}
+"""
+
+
+def sparse_sort_small_source(original, base=None):
+    """loopsout, with refine_sg's two `sortints(HITCELL,hitcells)` calls going through
+    `sortints_small`, which insertion-sorts short arrays itself (sortints' own cutoff, 11)
+    and leaves longer ones to sortints."""
+    text = (base or sparse_loops_out_source)(original)
+    inst = '#define SORT_NAME sortints\n#define SORT_TYPE1 int\n#include "sorttemplates.c"\n'
+    text = replace_once(text, inst, inst + SORT_SMALL_FN)
+    call = "if (hitcells > 1) sortints(HITCELL,hitcells);"
+    if text.count(call) != 2:
+        raise ValueError("expected refine_sg's two HITCELL sorts")
+    return text.replace(call, "if (hitcells > 1) sortints_small(HITCELL,hitcells);")
+
+
+SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source,
+                     "hlmarks": lambda o: sparse_marks_source(sparse_hitlist_source(o)),
+                     "hitsout": sparse_hits_out_source,
+                     "hitsouth": lambda o: sparse_hits_out_source(o, hoist=True),
+                     "hitsoutp": lambda o: sparse_hits_out_source(o, hoist=True, pointer=True),
+                     "hitsoutc": lambda o: sparse_hits_out_source(o, hoist=True, pointer="count", names=True),
+                     "trivout": sparse_triv_out_source,
+                     "startsout": sparse_starts_out_source,
+                     "sgout2": lambda o: sparse_triv_out_source(
+                         o, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)),
+                     "loopsout": sparse_loops_out_source,
+                     "bcout": sparse_bc_out_source,
+                     "sortsmall": sparse_sort_small_source,
+                     "hitsout2": lambda o: sparse_loops_out_source(o, triv=False),
+                     "trivout2": lambda o: sparse_loops_out_source(o, hits=False),
+                     "sgout3": lambda o: sparse_starts_out_source(o, base=lambda p: sparse_triv_out_source(
+                         p, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)))}
+SG_CS_LOOP = """    for (i = 0; i < n; )
+    {
+     /* Just here, i is a cell starting position */
+        if (ptn[i] <= level)
+        {
+            CELLSTART[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                CELLSTART[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+"""
+
+SG_CS_FN = """static void
+refine_sg_cellstart(int *lab, int *ptn, int level, int n, int *cs)
+{
+    int i,j;
+
+    for (i = 0; i < n; )
+    {
+        if (ptn[i] <= level)
+        {
+            cs[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                cs[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+}
+"""
+
+
+def sparse_cs_out_source(original, base=None):
+    """loopsout, with refine_sg's CELLSTART set-up loop outlined into `refine_sg_cellstart`."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_CS_LOOP, "    refine_sg_cellstart(lab,ptn,level,n,CELLSTART);\n")
+    return _add_after_refine_sg(text, SG_CS_FN[:SG_CS_FN.index("\n{")], SG_CS_FN)
+
+
+SG_TSPLIT_LOOP = """                k = 0;
+                do
+                {
+                    lj = lab[j];
+                    if (ISMARKED2(lj))
+                        HITS[k++] = lj;
+                    else
+                        lab[v2++] = lj;
+                } while (ptn[j++] > level);
+
+                longcode = MASH(longcode,k);
+                v3 = v2;
+                while (--k >= 0)
+                {
+                    j = HITS[k];
+                    CELLSTART[j] = v2;
+                    lab[v3++] = j;
+                }
+"""
+
+SG_TSPLIT_FN = """static int refine_sg_tk;
+
+static int
+refine_sg_tsplit(int *lab, int *ptn, int level, int v1)
+{
+    int j,k,lj,v2,v3;
+    int *cst,*hts;
+    short *vm2,mv2;
+
+    cst = CELLSTART; hts = HITS; vm2 = vmark2; mv2 = vmark2_val;
+    j = v2 = v1;
+    k = 0;
+    do
+    {
+        lj = lab[j];
+        if (vm2[lj] == mv2)
+            hts[k++] = lj;
+        else
+            lab[v2++] = lj;
+    } while (ptn[j++] > level);
+    refine_sg_tk = k;
+    v3 = v2;
+    while (--k >= 0)
+    {
+        j = hts[k];
+        cst[j] = v2;
+        lab[v3++] = j;
+    }
+    return v2;
+}
+"""
+
+
+def sparse_tsplit_out_source(original, base=None):
+    """loopsout, with the trivial splitter's per-cell division outlined (exploratory: the
+    marked count comes back through a static)."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_TSPLIT_LOOP, """                v2 = refine_sg_tsplit(lab,ptn,level,v1);
+                k = refine_sg_tk;
+                longcode = MASH(longcode,k);
+                v3 = v2 + k;
+""")
+    sig = "static int refine_sg_tk;\n\nstatic int\nrefine_sg_tsplit(int *lab, int *ptn, int level, int v1)"
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + SG_TSPLIT_FN.replace("static int refine_sg_tk;\n\n", "") + text[j + 3:]
+
+
+SG_NT_LOOP = """                v1 = HITCELL[i];
+                w1 = HITS[lab[v1]];
+                longcode = MASH(longcode,v1);
+
+                v2 = v1+1;
+                while (ptn[v2-1] > level && HITS[lab[v2]] == w1) ++v2;
+
+                if (ptn[v2-1] <= level) continue;
+                w2 = NAUTY_INFINITY;
+                v3 = j = v2;
+    
+                do
+                {
+                    lj = lab[j];
+                    w3 = HITS[lj];
+                    if (w3 == w1)
+                    {
+                        lab[j] = lab[v3];
+                        lab[v3] = lab[v2];
+                        lab[v2] = lj;
+                        ++v2;
+                        ++v3;
+                    }
+                    else if (w3 == w2)
+                    {
+                        lab[j] = lab[v3];
+                        lab[v3] = lj;
+                        ++v3;
+                    }
+                    else if (w3 < w1)
+                    {
+                        lab[j] = lab[v2];
+                        lab[v2] = lab[v1];
+                        lab[v1] = lj;
+                        v3 = v2 + 1;
+                        v2 = v1 + 1;
+                        w2 = w1;
+                        w1 = w3;
+                    }
+                    else if (w3 < w2)
+                    {
+                        lab[j] = lab[v2];
+                        lab[v2] = lj;
+                        v3 = v2 + 1;
+                        w2 = w3;
+                    }
+                } while (ptn[j++] > level);
+"""
+
+SG_NT_FN = """static int refine_sg_nt[3];
+
+static int
+refine_sg_split(int *lab, int *ptn, int level, int v1)
+{
+    int j,lj,v2,v3,w1,w2,w3;
+    int *hts;
+
+    hts = HITS;
+    w1 = hts[lab[v1]];
+    v2 = v1+1;
+    while (ptn[v2-1] > level && hts[lab[v2]] == w1) ++v2;
+    if (ptn[v2-1] <= level) return -1;
+    w2 = NAUTY_INFINITY;
+    v3 = j = v2;
+    do
+    {
+        lj = lab[j];
+        w3 = hts[lj];
+        if (w3 == w1)
+        {
+            lab[j] = lab[v3];
+            lab[v3] = lab[v2];
+            lab[v2] = lj;
+            ++v2;
+            ++v3;
+        }
+        else if (w3 == w2)
+        {
+            lab[j] = lab[v3];
+            lab[v3] = lj;
+            ++v3;
+        }
+        else if (w3 < w1)
+        {
+            lab[j] = lab[v2];
+            lab[v2] = lab[v1];
+            lab[v1] = lj;
+            v3 = v2 + 1;
+            v2 = v1 + 1;
+            w2 = w1;
+            w1 = w3;
+        }
+        else if (w3 < w2)
+        {
+            lab[j] = lab[v2];
+            lab[v2] = lj;
+            v3 = v2 + 1;
+            w2 = w3;
+        }
+    } while (ptn[j++] > level);
+    refine_sg_nt[0] = w1;
+    refine_sg_nt[1] = v2;
+    refine_sg_nt[2] = v3;
+    return j;
+}
+"""
+
+
+def sparse_nt_out_source(original, base=None):
+    """loopsout, with the non-trivial splitter's per-cell three-way division outlined
+    (exploratory: w1, v2, v3 come back through a static array)."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_NT_LOOP, """                v1 = HITCELL[i];
+                longcode = MASH(longcode,v1);
+                j = refine_sg_split(lab,ptn,level,v1);
+                if (j < 0) continue;
+                w1 = refine_sg_nt[0];
+                v2 = refine_sg_nt[1];
+                v3 = refine_sg_nt[2];
+""")
+    sig = "static int refine_sg_nt[3];\n\nstatic int\nrefine_sg_split(int *lab, int *ptn, int level, int v1)"
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + SG_NT_FN.replace("static int refine_sg_nt[3];\n\n", "") + text[j + 3:]
+
+
+SPARSE_CANDIDATES.update({
+    "csout": sparse_cs_out_source,
+    "tsplitout": sparse_tsplit_out_source,
+    "ntout": sparse_nt_out_source,
+    "ctnout": lambda o: sparse_nt_out_source(o, base=lambda p: sparse_tsplit_out_source(
+        p, base=sparse_cs_out_source)),
+})
+
+
+SG_RUN_OLD = """                v2 = v1+1;
+                while (ptn[v2-1] > level && HITS[lab[v2]] == w1) ++v2;
+"""
+
+SG_RUN_FN = """static int
+refine_sg_run(int *lab, int *ptn, int level, int *hts, int v2, int w1)
+{
+    while (ptn[v2-1] > level && hts[lab[v2]] == w1) ++v2;
+    return v2;
+}
+"""
+
+
+def sparse_run_out_source(original, base=None):
+    """loopsout, with the nontrivial splitter's scan over a cell's first fragment outlined
+    into `refine_sg_run`."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_RUN_OLD,
+                        "                v2 = refine_sg_run(lab,ptn,level,HITS,v1+1,w1);\n")
+    return _add_after_refine_sg(text, SG_RUN_FN[:SG_RUN_FN.index("\n{")], SG_RUN_FN)
+
+
+def sparse_run_brk_source(original, base=None):
+    """loopsout, with the nontrivial splitter's first-fragment scan written without `&&`."""
+    text = (base or sparse_loops_out_source)(original)
+    return replace_once(text, SG_RUN_OLD, """                v2 = v1+1;
+                while (ptn[v2-1] > level)
+                {
+                    if (HITS[lab[v2]] != w1) break;
+                    ++v2;
+                }
+""")
+
+
+SPARSE_CANDIDATES.update({"runout": sparse_run_out_source, "runbrk": sparse_run_brk_source})
+
+
+SORTINTS_INST = '#define SORT_OF_SORT 1\n#define SORT_NAME sortints\n#define SORT_TYPE1 int\n#include "sorttemplates.c"\n'
+
+SHELL_KNUTH_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,h,v;
+
+    h = 1;
+    while (h < n / 3) h = 3 * h + 1;
+    for (; h > 0; h = h / 3)
+    {
+        for (i = h; i < n; ++i)
+        {
+            v = x[i];
+            for (j = i; j >= h && x[j-h] > v; j -= h)
+                x[j] = x[j-h];
+            x[j] = v;
+        }
+    }
+}
+"""
+
+SHELL_CIURA_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,h,v;
+
+    if (n > 1750) { h = 1; while (h < n / 3) h = 3 * h + 1; }
+    else if (n > 701) h = 701;
+    else if (n > 301) h = 301;
+    else if (n > 132) h = 132;
+    else if (n > 57) h = 57;
+    else if (n > 23) h = 23;
+    else if (n > 10) h = 10;
+    else if (n > 4) h = 4;
+    else h = 1;
+    for (;;)
+    {
+        for (i = h; i < n; ++i)
+        {
+            v = x[i];
+            for (j = i; j >= h && x[j-h] > v; j -= h)
+                x[j] = x[j-h];
+            x[j] = v;
+        }
+        if (h == 1) break;
+        if (h > 701) h = h / 3;
+        else if (h == 701) h = 301;
+        else if (h == 301) h = 132;
+        else if (h == 132) h = 57;
+        else if (h == 57) h = 23;
+        else if (h == 23) h = 10;
+        else if (h == 10) h = 4;
+        else h = 1;
+    }
+}
+"""
+
+INS_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,v;
+
+    for (i = 1; i < n; ++i)
+    {
+        v = x[i];
+        for (j = i; j > 0 && x[j-1] > v; --j)
+            x[j] = x[j-1];
+        x[j] = v;
+    }
+}
+"""
+
+
+def sparse_sortints_source(fn, base=None):
+    def f(original):
+        text = (base or sparse_loops_out_source)(original)
+        return replace_once(text, SORTINTS_INST, fn)
+    return f
+
+
+SPARSE_CANDIDATES.update({"shellk": sparse_sortints_source(SHELL_KNUTH_FN),
+                          "shellc": sparse_sortints_source(SHELL_CIURA_FN),
+                          "insall": sparse_sortints_source(INS_FN)})
+
+
+def _sortints_template():
+    t = (Path(__file__).resolve().parents[2] / "c/nauty-2.9.3/sorttemplates.c").read_text()
+    i = t.index("#if SORT_OF_SORT == 1\n") + len("#if SORT_OF_SORT == 1\n")
+    j = t.index("#endif", i)
+    body = t[i:j]
+    body = body.replace("SORT_FUNCTYPE\nSORT_NAME(SORT_TYPE1 *x, int n)", "static void\nsortints(int *x, int n)")
+    return body.replace("SORT_TYPE1", "int")
+
+
+QS_PART_OLD = """            while (xb <= xc && *xb <= v)
+            {
+                if (*xb == v)
+                {
+                    *xb = *xa; *xa = v; ++xa;
+                }
+                ++xb;
+            }
+            while (xc >= xb && *xc >= v)
+            {
+                if (*xc == v)
+                {
+                    *xc = *xd; *xd = v; --xd;
+                }
+                --xc;
+            }
+"""
+
+QS_PART_NEW = """            while (xb <= xc)
+            {
+                if (*xb > v) break;
+                if (*xb == v)
+                {
+                    *xb = *xa; *xa = v; ++xa;
+                }
+                ++xb;
+            }
+            while (xc >= xb)
+            {
+                if (*xc < v) break;
+                if (*xc == v)
+                {
+                    *xc = *xd; *xd = v; --xd;
+                }
+                --xc;
+            }
+"""
+
+
+def sortints_qsbrk_fn():
+    return replace_once(_sortints_template(), QS_PART_OLD, QS_PART_NEW)
+
+
+SPARSE_CANDIDATES.update({"qsbrk": lambda o: sparse_sortints_source(sortints_qsbrk_fn())(o)})
+
+
+QS_START_OLD = """    top = 0;
+    if (n > 1)
+"""
+
+QS_START_NEW = """    if (n < SORT_MINPARTITION)
+    {
+        for (i = 1; i < n; ++i)
+        {
+            tmp1 = x[i];
+            for (j = i; x[j-1] > tmp1; )
+            {
+                x[j] = x[j-1];
+                if (--j == 0) break;
+            }
+            x[j] = tmp1;
+        }
+        return;
+    }
+
+    top = 0;
+    if (n > 1)
+"""
+
+
+SPARSE_CANDIDATES.update({
+    "qsbrk2": lambda o: sparse_sortints_source(replace_once(sortints_qsbrk_fn(), QS_START_OLD, QS_START_NEW))(o),
+    "qssmall": lambda o: sparse_sortints_source(replace_once(_sortints_template(), QS_START_OLD, QS_START_NEW))(o)})
+
+
+def trivial_shift_source(original, base=None):
+    """isautomw2, with refine_trivial testing membership by a shift of the row word instead of
+    an AND with the bit table (one load fewer in its partition loop)."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = replace_once(text[i:j], "            if (ISELEMENT(gptr,labc1))\n",
+                        "            if ((gptr[SETWD(labc1)] << SETBT(labc1)) & 0x8000000000000000UL)\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["trivshift"] = trivial_shift_source
+
+
+def trivial_scan_source(original, base=None, pointer=False):
+    """isautomw2, with refine_trivial's cell-end scan as a do-while (one conditional branch per
+    element instead of a test and a jump); `pointer` walks ptn by pointer."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    if pointer:
+        body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int *pp;\n")
+        new = "        pp = ptn + cell1;\n        while (*pp > level) ++pp;\n        cell2 = (int)(pp - ptn);\n"
+    else:
+        new = "        cell2 = cell1 - 1;\n        do ++cell2; while (ptn[cell2] > level);\n"
+    body = replace_once(body, "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n", new)
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["trivscan"] = trivial_scan_source
+CANDIDATES["trivscanp"] = lambda o: trivial_scan_source(o, pointer=True)
+
+
+candidate_source = isautom_words2_source
+sparse_candidate_source = sparse_bc_out_source
+# Track 2 (opt/track2): the current dense C with refine_cells in the form its assembly replaces.
+CANDIDATES["w2cellspureg"] = cells_pure_w2
+candidate_source = cells_pure_w2
 
 
 if __name__ == "__main__":

@@ -10,9 +10,10 @@ import NautyVerified.Proofs.Alloc.Dyn3
 `wp_dynW`: one of the four `DYNALLOC1`s, as a change of `Works` at one pair
 (`fset` replaces one entry), with `Orig` recording that the new block is the
 old one or new. `Frame`: after the allocations, the arguments and `SG_VDE`'s
-pointers in temporaries, `work1b` pointing `n/2` entries into `work1`, the
-graph, `lab` and `ptn` in memory, and the four pointer globals holding blocks
-`w k`, distinct from each other and from everything read. `Mod m m' w`: only
+pointers in temporaries, `work1b` pointing `n/2` entries into `work1` and
+`stack` as far into `work3`, the graph, `lab` and `ptn` in memory, and the
+four pointer globals holding blocks `w k`, distinct from each other and from
+everything read. `Mod m m' w`: only
 those blocks changed, each keeping its `malloc` header.
 -/
 
@@ -235,6 +236,7 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (G : Hex.SparseGraph n) (bv 
   hd : PTree.get id.d le = some (.Vptr bd dofs)
   he : PTree.get id.e le = some (.Vptr be eo)
   h1b : PTree.get id.work1b le = some (.Vptr (w 0) o1b)
+  hst : PTree.get id.stack le = some (.Vptr (w 2) o1b)
   o1b : intOfZ (Ptrofs.unsigned o1b) = 0 + csize .Mint32 * ((n / 2 : Nat) : Int)
   varr : ArrayAt m .Mint64 bv (intOfZ (Ptrofs.unsigned vo)) (vVals G) n
   darr : ArrayAt m .Mint32 bd (intOfZ (Ptrofs.unsigned dofs)) (dVals G) n
@@ -257,7 +259,7 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (G : Hex.SparseGraph n) (bv 
 /-- The temporaries the loops read but never set. -/
 def Args (x : ident) : Prop :=
   x = id.lab ∨ x = id.ptn ∨ x = id.level ∨ x = id.n ∨ x = id.v ∨ x = id.d ∨ x = id.e ∨
-    x = id.work1b
+    x = id.work1b ∨ x = id.stack
 
 instance (x : ident) : Decidable (Args x) := by unfold Args; infer_instance
 
@@ -289,7 +291,8 @@ theorem Frame.temps (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs pt
     hv := by rw [hle _ (by decide)]; exact h.hv
     hd := by rw [hle _ (by decide)]; exact h.hd
     he := by rw [hle _ (by decide)]; exact h.he
-    h1b := by rw [hle _ (by decide)]; exact h.h1b }
+    h1b := by rw [hle _ (by decide)]; exact h.h1b
+    hst := by rw [hle _ (by decide)]; exact h.hst }
 
 /-- A store to `w k` and a change of a block `w k` changes nothing else. -/
 theorem Frame.not_w (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)

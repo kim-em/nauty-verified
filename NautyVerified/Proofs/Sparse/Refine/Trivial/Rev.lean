@@ -46,7 +46,7 @@ abbrev revSt (v2 : Nat) (hit : Array Nat) (u : RefineSt n) (q : Nat) : RefineSt 
   { u with lab := (revAt v2 hit u.lab u.cellstart q).1, cellstart := (revAt v2 hit u.lab u.cellstart q).2.1 }
 
 /-- The temporaries the write-back assigns. -/
-abbrev revTemps : List ident := [id.«k», id.«j», id.«v3», idOf 743, idOf 744]
+abbrev revTemps : List ident := [id.«k», id.«j», id.«v3», idOf 742, idOf 743]
 
 theorem eval_dec {le : temp_env} {m : mem} {x : ident} {c : Int} (h : PTree.get x le = some (.Vint (ir c))) :
     Exec.evalExpr sge empty_env le m (.Ecast (.Ebinop .Osub (tv x) (ci 1 tint) tint) tint) =
@@ -98,9 +98,9 @@ theorem wp_revLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem
     rw [eval_tv (temps_gss _ _ _)]
     dsimp only
     let le1 := PTree.set id.«k» (.Vint (ir ((hit.size : Int) - q - 1)))
-      (PTree.set (idOf 743) (.Vint (ir ((hit.size : Int) - q - 1))) le')
+      (PTree.set (idOf 742) (.Vint (ir ((hit.size : Int) - q - 1))) le')
     refine wp_if_ob (b := !decide ((hit.size : Int) - q - 1 < 0)) ?_ rfl ?_
-    · rw [eval_binop (eval_tv (show PTree.get (idOf 743) le1 = _ by
+    · rw [eval_binop (eval_tv (show PTree.get (idOf 742) le1 = _ by
         rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)) rfl]
       simp only [typeof, cop]
       rw [ir_lt ⟨by omega, by omega⟩ ⟨by decide, by decide⟩]
@@ -136,13 +136,13 @@ theorem wp_revLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem
         rw [eval_inc (temps_gss _ _ _)]
         dsimp only
         let le3 := PTree.set id.«v3» (.Vint (ir ((v2 : Int) + q + 1)))
-          (PTree.set (idOf 744) (.Vint (ir ((v2 : Int) + q))) le2)
+          (PTree.set (idOf 743) (.Vint (ir ((v2 : Int) + q))) le2)
         have ht3 : Tmp le3 L (U q) :=
           ht'.frame (ws := revTemps) (fun x hx => by
             simp only [revTemps, List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
             rw [temps_gso _ _ hx.2.2.1, temps_gso _ _ hx.2.2.2.2, temps_gso _ _ hx.2.1,
               temps_gso _ _ hx.1, temps_gso _ _ hx.2.2.2.1]) (by decide)
-        refine wp_lab hok hm1 ht3 (eval_tv (show PTree.get (idOf 744) le3 = some (.Vint (ir ((v2 + q : Nat) : Int))) by
+        refine wp_lab hok hm1 ht3 (eval_tv (show PTree.get (idOf 743) le3 = some (.Vint (ir ((v2 + q : Nat) : Int))) by
           rw [temps_gso _ _ (by decide), temps_gss]; push_cast; rfl)) rfl (by omega)
           (eval_tv (show PTree.get id.«j» le3 = _ by
             rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hj2)) rfl i1 ?_

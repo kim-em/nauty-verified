@@ -319,9 +319,9 @@ theorem cellD_eq : cellD = cellG true (idOf 716) (idOf 718) (idOf 717)
     (innerG true (idOf 721) (idOf 719) (idOf 720) (idOf 722) (idOf 725)
       (fragG true (idOf 723) (runLoopG (idOf 724)))) := rfl
 
-theorem cellN_eq : cellN = cellG false (idOf 753) (idOf 755) (idOf 754)
-    (innerG false (idOf 758) (idOf 756) (idOf 757) (idOf 759) (idOf 762)
-      (fragG false (idOf 760) (runLoopG (idOf 761)))) := rfl
+theorem cellN_eq : cellN = cellG false (idOf 750) (idOf 752) (idOf 751)
+    (innerG false (idOf 755) (idOf 753) (idOf 754) (idOf 756) (idOf 759)
+      (fragG false (idOf 757) (runLoopG (idOf 758)))) := rfl
 
 end NautyVerified.Proofs.Sparse.Refine.Count
 

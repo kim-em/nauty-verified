@@ -347,4 +347,232 @@ theorem zero_init (S : Nat) : Zero S (Array.replicate S 0) :=
     · simp [hk]
     · rw [getElem!_neg _ k (by simpa using hk)]; rfl⟩
 
+
+/-! ## The joins with a list of the cells hit
+
+`bestcell_sg` lists the cells a row hits as it counts them (`hitL`: a cell
+joins the list on its first hit) and then visits only the listed cells
+(`listStep`). `list_joins`: from all-zero hits this is `joins`. The list is
+`dd` of the row's cells (first occurrences, in order), and the second pass
+of `joins` reads a cell only at its first occurrence, its hits being cleared
+then (`cstep_dd`). -/
+
+/-- `bestcell_sg`'s first pass: count a hit, and list the cell on its first hit. -/
+def hitL {n : Nat} (g : Graph n) (nntcell : Array Nat) (s : Array Nat × List Nat) (j : Nat) :
+    Array Nat × List Nat :=
+  if nntcell[g.neighbor j]! != n then
+    (s.1.set! nntcell[g.neighbor j]! (s.1[nntcell[g.neighbor j]!]! + 1),
+      if s.1[nntcell[g.neighbor j]!]! = 0 then s.2 ++ [nntcell[g.neighbor j]!] else s.2)
+  else s
+
+/-- `bestcell_sg`'s second pass over a listed cell `k`. -/
+def listStep (sizes : Array Nat) (s : Array Nat × Nat) (k : Nat) : Array Nat × Nat :=
+  (s.1.set! k 0, if s.1[k]! < sizes[k]! then s.2 + 1 else s.2)
+
+/-- `countStep` on a cell. -/
+def cstep (sizes : Array Nat) (s : Array Nat × Nat) (k : Nat) : Array Nat × Nat :=
+  (s.1.set! k 0, if s.1[k]! > 0 && s.1[k]! < sizes[k]! then s.2 + 1 else s.2)
+
+/-- The first occurrences, in order. -/
+def dd : List Nat → List Nat
+  | [] => []
+  | k :: r => k :: (dd r).filter (fun x => x != k)
+
+/-- The cells (other than `n`) of the edges `R`. -/
+def rowCells {n : Nat} (g : Graph n) (nntcell : Array Nat) (R : List Nat) : List Nat :=
+  (R.map fun j => nntcell[g.neighbor j]!).filter fun k => k != n
+
+theorem mem_dd : ∀ (l : List Nat) (x : Nat), x ∈ dd l ↔ x ∈ l
+  | [], _ => by simp [dd]
+  | k :: r, x => by
+    simp only [dd, List.mem_cons, List.mem_filter, mem_dd r x, bne_iff_ne, ne_eq]
+    by_cases h : x = k <;> simp [h]
+
+theorem nodup_dd : ∀ l : List Nat, (dd l).Nodup
+  | [] => List.nodup_nil
+  | k :: r => by
+    rw [dd, List.nodup_cons]
+    refine ⟨by simp [List.mem_filter], ?_⟩
+    exact (nodup_dd r).sublist List.filter_sublist
+
+theorem set_self (a : Array Nat) (k v : Nat) (h : a[k]! = v) : a.set! k v = a := by
+  apply Array.ext (by rw [size_set])
+  intro i h1 h2
+  have := get_set a k v i
+  rw [getElem!_pos _ i h1, getElem!_pos a i h2] at this
+  rw [this]
+  split
+  · rename_i hk; obtain ⟨rfl, hk⟩ := hk; rw [← h, getElem!_pos a _ hk]
+  · rfl
+
+section
+variable {n : Nat} (g : Graph n) (nntcell sizes : Array Nat)
+
+theorem hitL_fst : ∀ (R : List Nat) (s : Array Nat × List Nat),
+    (R.foldl (hitL g nntcell) s).1 = R.foldl (hitStep g nntcell) s.1
+  | [], _ => rfl
+  | j :: R, s => by
+    simp only [List.foldl_cons]
+    rw [hitL_fst R]
+    congr 1
+    unfold hitL hitStep
+    split <;> rfl
+
+theorem hitL_snd : ∀ (R : List Nat) (H : Array Nat) (L : List Nat),
+    (∀ k ∈ rowCells g nntcell R, k < H.size) → (∀ k < H.size, (H[k]! = 0 ↔ k ∉ L)) →
+    (R.foldl (hitL g nntcell) (H, L)).2 = L ++ (dd (rowCells g nntcell R)).filter (fun x => decide (x ∉ L)) ∧
+    (∀ k < H.size, ((R.foldl (hitL g nntcell) (H, L)).1[k]! = 0 ↔ k ∉ (R.foldl (hitL g nntcell) (H, L)).2))
+  | [], H, L, _, hi => by simp [rowCells, dd]; exact hi
+  | j :: R, H, L, hb, hi => by
+    simp only [List.foldl_cons]
+    by_cases hv : (nntcell[g.neighbor j]! != n) = true
+    · have e1 : rowCells g nntcell (j :: R) = nntcell[g.neighbor j]! :: rowCells g nntcell R := by
+        simp [rowCells, List.filter_cons, hv]
+      obtain ⟨k, hk⟩ : ∃ k, k = nntcell[g.neighbor j]! := ⟨_, rfl⟩
+      rw [← hk] at e1 hv
+      have hkb : k < H.size := hb k (by rw [e1]; exact .head _)
+      have hb' : ∀ k' ∈ rowCells g nntcell R, k' < H.size := fun k' h => hb k' (by rw [e1]; exact .tail _ h)
+      have es : hitL g nntcell (H, L) j =
+          (H.set! k (H[k]! + 1), if H[k]! = 0 then L ++ [k] else L) := by
+        simp only [hitL, ← hk, hv, ite_true]
+      rw [es, e1, dd]
+      by_cases h0 : H[k]! = 0
+      · rw [ite_eq_left h0]
+        have hkL : k ∉ L := (hi k hkb).1 h0
+        obtain ⟨a, b⟩ := hitL_snd R (H.set! k (H[k]! + 1)) (L ++ [k]) (by rw [size_set]; exact hb') (fun k' hk' => by
+          rw [size_set] at hk'
+          rw [get_set]
+          by_cases hkk : k = k'
+          · subst hkk; simp [hk']
+          · rw [ite_eq_right (fun h => hkk h.1), hi k' hk']; simp [Ne.symm hkk])
+        refine ⟨?_, by rw [size_set] at b; exact b⟩
+        rw [a, List.filter_cons, ite_eq_left (by simpa using hkL), List.append_assoc, List.singleton_append,
+          List.filter_filter]
+        congr 2
+        apply List.filter_congr
+        intro x _
+        by_cases hx : x = k <;> simp [hx]
+      · rw [ite_eq_right h0]
+        have hkL : k ∈ L := Classical.byContradiction fun h => h0 ((hi k hkb).2 h)
+        obtain ⟨a, b⟩ := hitL_snd R (H.set! k (H[k]! + 1)) L (by rw [size_set]; exact hb') (fun k' hk' => by
+          rw [size_set] at hk'
+          rw [get_set]
+          by_cases hkk : k = k'
+          · subst hkk; rw [ite_eq_left ⟨rfl, hk'⟩]; simp [hkL]
+          · rw [ite_eq_right (fun h => hkk h.1), hi k' hk'])
+        refine ⟨?_, by rw [size_set] at b; exact b⟩
+        rw [a, List.filter_cons, ite_eq_right (by simpa using hkL), List.filter_filter]
+        congr 1
+        apply List.filter_congr
+        intro x _
+        by_cases hx : x = k
+        · subst hx; simp [hkL]
+        · simp [hx]
+    · have e1 : rowCells g nntcell (j :: R) = rowCells g nntcell R := by
+        simp only [rowCells, List.map_cons, List.filter_cons]
+        rw [ite_eq_right hv]
+      have es : hitL g nntcell (H, L) j = (H, L) := by
+        simp only [hitL, hv, Bool.false_eq_true, ite_false]
+      rw [es, e1]
+      exact hitL_snd R H L (fun k h => hb k (by rw [e1]; exact h)) hi
+
+theorem count_cells : ∀ (R : List Nat) (s : Array Nat × Nat),
+    R.foldl (countStep g nntcell sizes) s = (rowCells g nntcell R).foldl (cstep sizes) s
+  | [], _ => rfl
+  | j :: R, s => by
+    simp only [List.foldl_cons, rowCells, List.map_cons, List.filter_cons]
+    by_cases hv : (nntcell[g.neighbor j]! != n) = true
+    · rw [ite_eq_left hv, List.foldl_cons, count_cells R]
+      simp only [countStep, hv, ite_true, cstep]
+      rfl
+    · rw [ite_eq_right hv, count_cells R]
+      simp only [countStep, hv, Bool.false_eq_true, ite_false]
+      rfl
+
+theorem cstep_dd : ∀ (ks : List Nat) (A : Array Nat) (c : Nat) (Z : List Nat),
+    (∀ k ∈ ks, k ∈ Z ∨ 0 < A[k]!) → (∀ z ∈ Z, A[z]! = 0) →
+    ks.foldl (cstep sizes) (A, c) = ((dd ks).filter (fun x => decide (x ∉ Z))).foldl (listStep sizes) (A, c)
+  | [], _, _, _, _, _ => rfl
+  | k :: r, A, c, Z, hp, hz => by
+    rw [List.foldl_cons, dd, List.filter_cons]
+    by_cases hkZ : k ∈ Z
+    · have h0 := hz k hkZ
+      have e : cstep sizes (A, c) k = (A, c) := by
+        simp only [cstep, h0, gt_iff_lt, Nat.lt_irrefl, decide_false, Bool.false_and,
+          Bool.false_eq_true, ite_false, set_self A k 0 h0]
+      rw [e, ite_eq_right (by simpa using hkZ), List.filter_filter]
+      rw [cstep_dd r A c Z (fun k' h => hp k' (.tail _ h)) hz]
+      congr 2
+      funext x
+      by_cases hx : x = k
+      · subst hx; simp [hkZ]
+      · simp [hx]
+    · have hpos : 0 < A[k]! := (hp k (.head _)).resolve_left hkZ
+      have hkb : k < A.size := by
+        refine Classical.byContradiction fun hn => ?_
+        rw [getElem!_neg A k hn] at hpos; exact Nat.lt_irrefl _ hpos
+      have e : cstep sizes (A, c) k = listStep sizes (A, c) k := by
+        simp only [cstep, listStep, hpos, gt_iff_lt, decide_true, Bool.true_and]
+        by_cases hs : A[k]! < sizes[k]! <;> simp [hs]
+      rw [e, ite_eq_left (by simpa using hkZ), List.foldl_cons, List.filter_filter]
+      rw [cstep_dd r _ _ (k :: Z) (fun k' h => ?_) (fun z hzm => ?_)]
+      · congr 2
+        funext x
+        by_cases hx : x = k
+        · subst hx; simp
+        · simp [hx]
+      · by_cases hk' : k' = k
+        · exact .inl (hk' ▸ .head _)
+        · rcases hp k' (.tail _ h) with h1 | h1
+          · exact .inl (.tail _ h1)
+          · right; simp only [listStep]; rw [get_set, ite_eq_right (fun e => hk' e.1.symm)]; exact h1
+      · simp only [listStep]
+        rw [get_set]
+        split
+        · rfl
+        · rename_i hne
+          rcases List.mem_cons.1 hzm with rfl | h1
+          · exact absurd ⟨rfl, hkb⟩ hne
+          · exact hz z h1
+
+/-- The hit pass with a list, then the list pass, from all-zero hits: the
+list is the row's cells' first occurrences, the hits are `joins`'s first pass
+and the list pass ends where `joins` does. -/
+theorem list_joins {H : Array Nat} (hz : ∀ k : Nat, H[k]! = 0) (R : List Nat)
+    (hb : ∀ k ∈ rowCells g nntcell R, k < H.size) :
+    (R.foldl (hitL g nntcell) (H, [])).1 = R.foldl (hitStep g nntcell) H ∧
+    (R.foldl (hitL g nntcell) (H, [])).2 = dd (rowCells g nntcell R) ∧
+    (R.foldl (hitL g nntcell) (H, [])).2.foldl (listStep sizes) ((R.foldl (hitL g nntcell) (H, [])).1, 0) =
+      R.foldl (countStep g nntcell sizes) (R.foldl (hitStep g nntcell) H, 0) := by
+  have h1 := hitL_fst g nntcell R (H, [])
+  obtain ⟨a, b⟩ := hitL_snd g nntcell R H [] hb (fun k _ => by simp [hz k])
+  have a' : (R.foldl (hitL g nntcell) (H, [])).2 = dd (rowCells g nntcell R) := by
+    rw [a, List.nil_append]
+    exact List.filter_eq_self.2 (fun x _ => by simp)
+  refine ⟨h1, a', ?_⟩
+  rw [count_cells, cstep_dd sizes _ _ 0 [] (fun k hk => .inr ?_) (fun z h => absurd h (by simp)),
+    a', List.filter_eq_self.2 (fun x _ => by simp), h1]
+  have hkb := hb k hk
+  have hm : k ∈ (R.foldl (hitL g nntcell) (H, [])).2 := by rw [a', mem_dd]; exact hk
+  have hb' := b k hkb
+  simp only at h1
+  rw [h1] at hb'
+  exact Nat.pos_of_ne_zero fun h0 => hb'.1 h0 hm
+
+/-- The listed cells are distinct and in range, so at most `H.size` of them. -/
+theorem list_bound {H : Array Nat} (hz : ∀ k : Nat, H[k]! = 0) (R : List Nat)
+    (hb : ∀ k ∈ rowCells g nntcell R, k < H.size) :
+    (∀ x ∈ (R.foldl (hitL g nntcell) (H, [])).2, x < H.size) ∧
+    (R.foldl (hitL g nntcell) (H, [])).2.Nodup ∧
+    (R.foldl (hitL g nntcell) (H, [])).2.length ≤ H.size := by
+  obtain ⟨-, a, -⟩ := list_joins g nntcell #[] hz R hb
+  have hm : ∀ x ∈ (R.foldl (hitL g nntcell) (H, [])).2, x < H.size := fun x hx => by
+    rw [a, mem_dd] at hx; exact hb x hx
+  have hn : (R.foldl (hitL g nntcell) (H, [])).2.Nodup := by rw [a]; exact nodup_dd _
+  refine ⟨hm, hn, ?_⟩
+  have := hn.length_le_of_subset (l₂ := List.range H.size) (fun x hx => List.mem_range.2 (hm x hx))
+  simpa using this
+
+end
+
 end NautyVerified.Proofs.Sparse.Bestcell

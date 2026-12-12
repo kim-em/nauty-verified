@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NausparseBestcellSgCount
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation «nausparse:bestcell_sg_count» as bestcell_sg_count
+
+end NautyVerified.Build.SparseAllocations

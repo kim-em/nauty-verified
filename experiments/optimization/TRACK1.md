@@ -190,7 +190,7 @@ The proof (`NautyVerified/Proofs/Refine/TrivialCall.lean`):
 
 ## Sparse
 
-`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. No sparse C change is proved in this track: the one candidate measured, below, does not win.
+`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. The proved sparse changes are `hitlist` and, on top of it, `loopsout` (next sections). `marks`, below, does not win.
 
 The sparse program does not call `POPCOUNT`. It appears only in `naugraph.c`, in refine and refine1, and `nausparse.c`, `nautil.c` and `nauty.c` never use it. The sparse program's bit operations are:
 
@@ -218,6 +218,197 @@ The `marks` candidate (`c_source.sparse_marks_source`) targets `refine_sg`'s mar
 - paired geomean 1.006×.
 
 That is within noise, so it is not proved. Under CompCert the global reloads are not where `refine_sg` spends its time.
+
+## hitlist: bestcell_sg visits only the cells a row hits (proved)
+
+`hitlist` (`c_source.sparse_hitlist_source`, the base of `loopsout` below) is described in the
+gcc-gap section below. Its new locals reuse names nausparse.c already has (`stack`,
+`hitcells`, `h`). New names would renumber the identifiers above the stock table and with them
+149 sparse global blocks, so reusing names keeps every other function's proof unchanged.
+
+Guarded: `c_guard.py --sparse --build DIR` printed "Full C proof passed for this sparse
+compiler input". The axioms are propext, Classical.choice and Quot.sound. The ELF is
+`d190530d4540e80250787f264c7d6c7978a54408693e4f0e2df2149d4b5ea877`. Counts against sparse
+stock (`9e445e8a…`) on the 149 corpus, as total (paired geomean):
+
+| Candidate | Instructions | Cycles |
+| --- | --- | --- |
+| `hitlist` (guarded) | 1.044 (1.021) | 1.058 (1.022) |
+
+The proof is all in `NautyVerified/Proofs/Sparse/Bestcell`:
+
+- `Cells.lean`. `hitL` is the first pass, which also lists a cell on its first hit, and
+  `listStep` is the list pass. `list_joins` shows that, from all-zero hits, the list is `dd`
+  (first occurrences) of the row's cells and the list pass ends where `joins` does. The key
+  step is `cstep_dd`: `countStep` reads a cell only at its first occurrence, because it clears
+  that cell's hits there. `list_bound` shows that the list is duplicate-free, its entries are
+  below `nnt`, and so its length is at most `nnt`.
+- `Joins.lean`. `wp_hits` and `wp_list` replace `wp_counts`/`wp_th`, and `wp_joins` keeps its
+  postcondition (`COUNT[i] = countAt i`, zero hits). The list lives at `work3 + n/2`, which is
+  disjoint from `HITS[0, nnt)` because `nnt <= n/2`. `HOut` now covers the first `n` entries,
+  and `Kept` records that every changed entry is a natural below `2^31`.
+- `Satisfies.lean`. `HitsOk` after the call is rebuilt from `Kept`.
+- `Frame.lean`. `stack` joins the temporaries the loops only read.
+
+Only the `nausparse:bestcell_sg` RTL snapshot changed, and its existing allocation certificate
+re-checks it. The dense program is untouched.
+
+## loopsout: refine_sg's neighbour loops outlined (proved)
+
+`loopsout` (`c_source.sparse_loops_out_source`, now `c/opt/nausparse.c`) moves both of
+refine_sg's neighbour loops into static functions, keeping `RESETMARKS1`/`RESETMARKS2` in
+refine_sg:
+
+- `refine_sg_hits(lab,ptn,level,n,v,d,e,isplit)` is the nontrivial splitter's hit count
+  (the old `countLoop`/`edgeLoopN`/`clearLoop`), returning `hitcells`;
+- `refine_sg_trivhits(lab,n,v,d,e,isplit)` is the singleton splitter's neighbour scan
+  (the old `edgeLoopT`), returning `hitcells`.
+
+Both read `CELLSTART`, `HITS`, `HITCELL`, the mark arrays and the mark values through locals,
+walk the row with a pointer `ep`, and count the degree `di` down. In refine_sg, CompCert's hit
+loop was about 27 instructions per edge against gcc's 12, because refine_sg's register
+pressure spills the loop's pointers. In a small function they stay in registers.
+
+Every variant measured on the way, against guarded hitlist (`d190530d…`) on the 149 corpus,
+as total (paired geomean) cycles. Rows marked r3 are minima over 3 rounds:
+
+| Candidate | Change | Cycles |
+| --- | --- | --- |
+| `hlmarks` | hitlist plus `marks` | 1.012 (1.010) |
+| `hitsout` | hit loop outlined, globals as before | 1.007 (0.994) |
+| `hitsouth` | ... with the globals in locals | 1.013 (1.015) |
+| `hitsoutp` | ... and a row pointer (r3) | 1.025 (1.022) |
+| `hitsoutc` | ... and a count-down degree | 1.030 (1.017) |
+| `trivout` | trivial scan outlined (r3) | 1.017 (1.012) |
+| `startsout` | `CELLSTART` fill outlined | 1.005 (1.012) |
+| `hitsout2` | hit loop only, final form (r3) | 1.027 (1.021) |
+| `trivout2` | trivial scan only, final form (r3) | 1.018 (1.017) |
+| `sgout2` | `hitsoutp` plus `trivout` | 1.050 (1.037) |
+| `sgout3` | `sgout2` plus `startsout` (r3) | 1.048 (1.036) |
+| `loopsout` (r3, chosen) | both loops, final form | 1.047 (1.034) |
+
+`loopsout` is within noise of `sgout2`/`sgout3`, and it is the smallest of the three to prove,
+with two callees sharing one shape. `startsout` adds nothing.
+
+Guarded: `c_guard.py --sparse loopsout --build DIR` printed "Full C proof passed for this
+sparse compiler input". `candidateCertified` depends on propext, Classical.choice and
+Quot.sound. The ELF is `d551c14cd6bb1afcaf36289f4c17e8ff7b050a2828554f85ea1b6b20d7422747`,
+byte-identical to the measured candidate. Counts of the guarded ELF against guarded hitlist,
+3 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.063 | 1.035 |
+| Cycles | 1.046 | 1.035 |
+| User time | 1.077 | 1.065 |
+
+The proof:
+
+- `Proofs/Sparse/Refine/Callee/Syntax.lean` factors the two callees' Clight, and `Access.lean`
+  has the reads and stores through the local pointers (`HT`/`TT`: the callee temporaries
+  hold the arguments, the array pointers and the mark values), the row pointer `epOf` and its
+  increment.
+- `Nontrivial/Clear.lean`, `Edges.lean` and `Count.lean` are the old count-loop lemmas over
+  the callee's statements. The edge loop is now `downLoop`, with `ep` at `offset + r` and
+  `di = deg - r`. `HitsCall.lean` has `hits_satisfies` (the callee meets `hitsSpec`, the
+  count phase `countPhase`) and `wp_hitsCall`, which gives refine_sg the same postcondition
+  as the inline loop did.
+- `Trivial/Edge.lean` is the scan over `downLoop edgeBodyT`. `TrivCall.lean` has
+  `trivhits_satisfies` and `wp_trivCall`. `Nontrivial/Pass.lean` and `Trivial/Pass.lean` call
+  them.
+- The two new function names and their locals renumber about 30 sparse-only identifiers
+  above the stock table, and the two new definitions shift the global blocks. 13 sparse RTL
+  snapshots changed, and every block pin was remapped. Two new allocation certificates
+  (`Build/SparseAllocation/RefineSgHits.lean`, `RefineSgTrivhits.lean`) were added. The
+  refine_sg certificate's coloring shards moved to 1504 (first round) and 11117 (last round)
+  steps, and its first round now spills 16 registers instead of 17.
+
+The dense program is untouched.
+
+## bcout: bestcell_sg's hit count outlined (proved)
+
+`bcout` (`c_source.sparse_bc_out_source`, now `c/opt/nausparse.c`) moves bestcell_sg's two
+passes over a row into the static `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`.
+bestcell_sg stores the result with `COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE)`.
+The callee reads the arrays through its parameters, walks the row with a pointer `ep`, counts
+`di` down and counts in a local `cnt`, as loopsout's callees do.
+
+- The parameters and locals reuse names nausparse.c already has (`nn`, `hts`, `stack`, `sz`,
+  `cnt`, `ep`), so `bestcell_sg_count` is the only new identifier. It still shifts the sparse
+  identifiers above it by one, and the new definition shifts the global blocks.
+- 11 sparse RTL snapshots changed, and every block pin was remapped (`.lake/tools/remap.py`,
+  untracked).
+- One new allocation certificate was added, `Build/SparseAllocation/BestcellSgCount.lean`.
+  All sparse allocation certificates rebuilt in 458 s wall.
+
+The proof is `Proofs/Sparse/Bestcell/Count.lean`:
+
+- `CF` holds the callee's pointer parameters and the row array. `epOf eo i` is the address of
+  `e[i]`, with `eval_ep`, `eval_setEp` and `eval_epInc`.
+- `wp_hits` and `wp_list` are the old first and second passes. They are restated over the
+  callee's temporaries: the edge loop is `downLoop hitBody`, with `ep` at `VI + q` and
+  `di = D - q`, and the count is in `cnt`.
+- `count_satisfies` shows that the callee meets `countSpec`. The result is
+  `listStep`'s count over the cells the row hits, and HITS is restored to zero on those cells.
+- `wp_countCall` covers the call and the store into `COUNT[i]`. `wp_joins` moved here with the
+  same postcondition.
+- `Joins.lean` keeps only the shared lemmas, and `Satisfies.lean` changed only its import.
+
+Guarded: `c_guard.py --sparse bcout --build .lake/guard-bcout` printed "Full C proof passed
+for this sparse compiler input". `candidateCertified` depends on propext, Classical.choice and
+Quot.sound. The ELF is `c89b8fbed6480af5acfa78a22f81d402707e02d1eb970c5b9f04db78c71ed93d`.
+It is not byte-identical to the measured candidate (`f00e7998…`), because the parameter
+renaming moved identifiers.
+
+Counts of the guarded ELF against guarded loopsout (`d551c14c…`), 5 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.021 | 1.014 |
+| Cycles | 1.026 | 1.019 |
+| User time | 1.062 | 1.045 |
+
+The dense program is untouched.
+
+## isautomw2: isautom walks the setwords itself (proved)
+
+`isautomw2` (`c_source.isautom_words2_source`, now `c/opt/naugraph.c`) replaces isautom's
+`nextelement` call per element with a walk over each row's setwords. The first word is masked
+above `i` with `BITMASK`. Each element is found by a branch-free halving search on a copy `x`
+of the word: if the top 32, 16, 8, 4 and 2 bits are zero, add to `b` and shift; then add 1 if
+the top bit is zero. The element is cleared with `setwd &= BITMASK(b)` and checked as before.
+
+- The measured `isautomw` used `TAKEBIT` (`FIRSTBITNZ`). In naugraph.c that adds the static
+  table `naugraph:leftbit` as a new definition, which renumbers global blocks 46 to 249.
+- The shift search needs no table, so the global blocks are the same as before. It also
+  measures better: 1.037 against 1.024 in cycles.
+- The new locals reuse names naugraph.c already has (`w`, `b`, `x`, `setwd`), so the dense
+  identifier numbering does not move.
+- Only the isautom RTL snapshot changed. The dense allocation certificates rebuilt unchanged.
+
+The proof:
+
+- `Proofs/Isautom/Clz.lean` models the search (`hstep`, `clzRun`, `clzOf`) on `BitVec 64`.
+  `clzOf_spec` says that for a nonzero word, bit `clzOf y` is set and no earlier bit is.
+- `Bits.lean` runs the Clight steps (`wp_cstep`, `wp_cstep0`, `wp_cstepLast`, `wp_clz`).
+- `Scan.lean` has `wp_rest` (clear and check one element), `wp_bits` (one word, with
+  invariant `WordInv`: `setwd` is the row's word from bit `c` on, and members below
+  `64 w + c` are checked) and `wp_scan` (the words of a row). The temporaries are tracked with
+  `Keep` over lists. `Satisfies.lean` changed only in its temporary lists.
+
+Guarded: `c_guard.py --candidate isautomw2 --build .lake/guard-isautomw2` printed "Full C
+proof passed for this compiler input". `candidateCertified` depends on propext,
+Classical.choice and Quot.sound. The ELF is
+`d82c749206d86480972101ec15455f4a801e8a9913319a9270d2e6e4c12f8f91`, byte-identical to the
+measured candidate. Counts against guarded trivout3a (`7ce99280…`), 3 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.010 | 1.008 |
+| Cycles | 1.036 | 1.024 |
+| User time | 1.032 | 1.031 |
+
+The sparse program is untouched.
 
 ## Next C optimizations
 
@@ -379,9 +570,158 @@ sparse stock (stdio):
 | `hitlist` | 1.044 (1.021) | 1.062 (1.026) |
 
 That is the largest sparse source-level win so far, and it would be larger behind a fast I/O
-layer. Proving it means reworking `Proofs/Sparse/Bestcell/Joins.lean`: a list invariant for
-the hit cells, the split of the `HITS` block, and a lemma that the list pass computes the same
-count as `countStep`. It is not proved yet.
+layer. It is now proved (section "hitlist" above).
+
+### After loopsout, with equal I/O
+
+The same CompCert objects are linked against `counters/io_fast.c` (the guarded loopsout
+`sparse.s`, and trivout3a for dense) and compared with track 4's gcc ELFs. This is a
+measurement aid only; the frames keep `io_stdio.c`. `counts.py`, base CompCert, candidate gcc,
+3 rounds, as total (paired geomean):
+
+| Program | Instructions | Cycles |
+| --- | --- | --- |
+| sparse loopsout, fast I/O vs gcc | 1.568 (1.659) | 1.333 (1.417) |
+
+The sparse cycle gap fell from 1.531 (stock) to 1.333. Per function, from `profile.py`
+(1 round, Mcycles). gcc's `refine_sg` and `targetcell_sg` include what it inlined:
+
+| Sparse function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 9026 | 6921 |
+| `refine_sg` + `refine_sg_hits` + `refine_sg_trivhits` | 1914 + 1408 + 648 = 3970 | 3051 |
+| `bestcell_sg` + `targetcell_sg` | 1519 + 50 = 1569 | 1593 |
+| `sortints` | 865 | 614 |
+| `cheapautom_sg` + `isautom_sg` | 372 + 315 = 687 | 233 + 206 = 439 |
+| `nauty_zalloc` (harness) | 213 | 24 (`calloc`) |
+| `nv_read` + `peek` + `nv_write` | 994 | 717 |
+| `main` | 159 | 60 |
+
+| Dense function (trivout3a) | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 30806 | 34440 |
+| `refine` + `refine_trivial` | 9715 + 9977 = 19691 | 25128 |
+| `bestcell` + `targetcell` | 5639 + 24 = 5663 | 6012 |
+| `isautom` | 2043 | 1534 |
+| `nextelement` | 1396 | 613 |
+| `permset` | 374 | 235 |
+| `cheapautom` | 296 | 219 |
+
+- **Sparse.** `bestcell_sg` is now at parity with gcc, because hitlist does less work than
+  stock's two passes. The remaining gap is `refine_sg` (1.30×, about 920 Mcycles), then
+  `sortints` (1.41×), `isautom_sg`/`cheapautom_sg`, and the harness's byte-loop
+  `nauty_zalloc`, which is outside the verified program.
+- **Dense.** CompCert is ahead in total. It is behind in `isautom` and in `nextelement`, which
+  `isautom` calls once per row element.
+
+### Measured after loopsout, not yet proved
+
+3 rounds, as total (paired geomean). The sparse rows are against guarded loopsout
+(`d551c14c…`), the dense row against guarded trivout3a (`7ce99280…`):
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `bcout` (sparse) | bestcell_sg's per-cell hit count outlined into `bestcell_sg_count`, with a row pointer | 1.021 (1.014) | 1.021 (1.007) |
+| `sortsmall` (sparse) | refine_sg's two HITCELL sorts insertion-sort short arrays before calling `sortints` | 1.001 (1.003) | 1.004 (1.003) |
+| `isautomw` (dense) | isautom walks each row's setwords with `TAKEBIT`, with no `nextelement` call per element | 1.023 (1.021) | 1.024 (1.017) |
+
+- `sortsmall` shows that `sortints`' cost is not the call and stack setup on short arrays.
+- `bcout` is at the 2% bar in total and below it in geomean.
+- `isautomw` is the clearest of the three. Proving it means re-proving isautom's row scan
+  with the leftbit `FIRSTBITNZ` inline. The new locals must reuse names naugraph.c already
+  has, so that the dense identifier numbering stays the same.
+
+### refine_sg's cell loops after loopsout (measured, not proved)
+
+A PC-level profile of refine_sg in the fast-I/O loopsout ELF, as shares of its 1914 Mcycles:
+
+| Region | Share |
+| --- | ---: |
+| trivial splitter's per-cell division (`ISMARKED2` partition and reversal) | about 37% |
+| `CELLSTART` set-up loop | about 27% |
+| nontrivial splitter's per-cell division, mostly the first-fragment scan `while (ptn[v2-1] > level && HITS[lab[v2]] == w1)` | about 21% |
+
+All three reload `ptn`, `level` and the work-array globals from the stack on each iteration.
+`refine_sg_hits` is now memory-bound: its samples sit on the mark-array load, with no spill
+reloads in its loop.
+
+Candidates against guarded loopsout (`d551c14c…`), 3 rounds, total (paired geomean). The
+exploratory ones return their extra results through statics, which is fine for measuring but
+would need a different interface to prove.
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `tsplitout` | trivial per-cell division outlined | 1.007 (1.003) | 1.001 (0.998) |
+| `ntout` | nontrivial per-cell three-way division outlined | 1.002 (1.004) | 1.000 (0.987) |
+| `runout` | only the first-fragment scan outlined (`refine_sg_run`, one result) | 1.001 (0.999) | 1.014 (1.007) |
+| `runbrk` | the same scan written without `&&`, inline | 1.005 (1.005) | 1.004 (1.003) |
+| `ctnout` | `CELLSTART` fill, trivial and nontrivial divisions all outlined | 1.020 (1.018) | 1.024 (1.011) |
+
+`startsout` (the `CELLSTART` fill alone) measured 1.005 (1.012) during the loopsout work.
+
+- Outlining any one of these loops gains nothing, unlike the neighbour loops.
+- Only all three together reach about 2% in total, and the paired geomean stays near 1%.
+- That would mean three new callees, two of them with several results.
+- None is a clear win, so none is proved.
+
+
+### sortints (sparse, measured, not proved)
+
+`sortints` is nauty's quicksort from `sorttemplates.c`, with insertion sort below 11
+elements. An instrumented gcc build of loopsout counted its calls over the corpus.
+
+| Call site | Calls | Sizes |
+| --- | ---: | --- |
+| refine_sg, trivial splitter (`HITCELL`) | 1.87M | 69% of calls have 2 elements; 0.17M calls have 17 to 512 |
+| refine_sg, nontrivial splitter (`HITCELL`) | 1.08M | 46% of calls have 2 elements; 0.13M calls have 17 to 512 |
+| `sortlists_sg` | 0 | |
+
+In the CompCert ELF, the samples sit in the partition loops. Each `while (xb <= xc && *xb <= v)`
+materializes the `&&` as a 0/1 value and then tests it.
+
+Every candidate's output was byte-identical to loopsout's on the whole corpus. Counts against
+guarded loopsout (`d551c14c…`), 3 rounds:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `shellk` | shell sort, Knuth gaps | 1.002 (0.999) | 0.996 (0.995) |
+| `shellc` | shell sort, Ciura gaps | 1.001 (0.998) | 0.996 (0.995) |
+| `insall` | insertion sort only | 0.943 (0.985) | 0.978 (1.003) |
+| `qsbrk` | the same quicksort, partition loops written with `break` instead of `&&` | 1.006 (1.002) | 1.019 (1.010) |
+| `qsbrk2` | `qsbrk`, plus insertion sort before the stack set-up below 11 elements | 1.007 (1.005) | 1.002 (1.002) |
+| `qssmall` | the stock quicksort, with that small-array path | 1.001 (1.003) | 1.005 (1.005) |
+
+- No other algorithm beats nauty's quicksort here.
+- `qsbrk` is the only one near the bar. But `qsbrk2` adds a fast path to it and measures 0.2%,
+  so the 1.9% is mostly layout noise.
+- At gcc parity sortints would save about 250 of 9026 Mcycles (2.8%). There is not a clear
+  source-level win left in it, so none is proved.
+
+
+### refine_trivial and bcout after isautomw2 (measured, not proved)
+
+A PC histogram of refine_trivial in the guarded isautomw2 ELF (about 30% of dense cycles)
+puts 95% of its samples in one loop pair:
+
+- the cell-end scan `for (cell2 = cell1; ptn[cell2] > level; ++cell2)`, about 40%, mostly
+  on the compare after the `ptn` load;
+- the partition loop's `ISELEMENT` test, about 55%.
+
+The ratios below are base over candidate, against `.lake/guard-isautomw2/dense`, 3 rounds,
+as total ratio (paired geomean):
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `trivshift` | `ISELEMENT` as `(gptr[SETWD(x)] << SETBT(x)) & TOPBIT`, saving the `bit[]` load | 1.012 (1.010) | 0.948 (0.947) |
+| `trivscan` | the scan as a do-while, one branch per element | 0.995 (0.995) | 1.005 (1.004) |
+
+Both are negative: the variable shift through `%cl` costs more than the load, and the scan
+is bound by the load and the branch. The remaining cost is algorithmic: each trivial split
+scans all of `ptn`.
+
+Sparse `bcout` against the loopsout guard, re-measured with 5 rounds, gives cycles 1.021
+(1.004) and instructions 1.021 (1.014). Frames are judged on total time, so it was then proved
+(see "bcout" above).
 
 ## The compiler: verified passes left off
 
@@ -431,7 +771,217 @@ The equation is built pass by pass from kernel-checked runs (`DenseRTL.lean`: `k
 - That is a project comparable to the allocation-certificate work, for about 3% (dense) to 10% (sparse) in cycles.
 - Inlining alone is cheaper: no analysis, and `Inlining.transf_program` is already run by `kernel_run`. But inlining `nextelement` gains about 3% in cycles only together with the other passes.
 
-**Status: deferred.** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
+**Status: deferred (re-opened below, in "Pass certificates: re-measurement, feasibility and design").** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
+
+### Pass certificates: re-measurement, feasibility and design
+
+The project was restarted after isautomw2 (dense frame 9) and loopsout (sparse frame 8).
+
+#### Re-measured on the current candidates
+
+Base: guarded isautomw2 (`d82c7492…`) for dense, guarded loopsout (`d551c14c…`) for sparse.
+3 rounds, total (paired geomean). Every build's output was byte-identical to its base on the
+whole corpus.
+
+| Passes added | Dense instructions | Dense cycles | Sparse instructions | Sparse cycles |
+| --- | --- | --- | --- | --- |
+| tailcall | 1.000 (1.000) | 1.005 (1.002) | 1.000 (1.000) | 0.984 (0.977) |
+| constprop | 1.001 (1.001) | 1.003 (1.005) | 1.008 (1.009) | 1.027 (1.025) |
+| cse | 1.048 (1.035) | **0.983 (0.975)** | 1.025 (1.032) | 1.014 (1.002) |
+| redundancy (Deadcode) | 1.001 (1.001) | 1.009 (1.009) | 1.005 (1.005) | 1.017 (1.007) |
+| constprop+cse+redundancy | 1.046 (1.034) | **1.035 (1.024)** | 1.048 (1.065) | **1.038 (1.041)** |
+| all five | 1.039 (1.030) | 0.953 (0.962) | 1.052 (1.066) | 1.045 (1.030) |
+
+- The source changes since window2 took most of what the passes used to find. The earlier 7%
+  (dense) and 10% (sparse) are now about 3.5% and 4%.
+- No single pass gains on both programs. CSE alone removes 4.8% of the dense instructions but
+  costs 1.7% in cycles.
+- The smallest set that gains on both is **Constprop + CSE + Deadcode**, at about 3.5% on
+  each. All three need the value analysis.
+- Tailcall and inline-once hurt, so they stay off.
+
+#### Kernel feasibility, measured
+
+`.lake/tools/CseTry.lean` (untracked) runs `kernel_run` directly on
+`CSE.transf_function cfg (prog_defmap p) (romem_for cfg p) f` for one dense function of
+`denseRTL.renumbered`.
+
+- This works: KernelRun's rewrite of `WellFounded.fix` also covers `PrimIter.iter`, which is
+  why the earlier `decide +kernel` got stuck. The resulting theorems depend only on propext,
+  Classical.choice and Quot.sound.
+- Measured, as wall time and peak memory: isautom 0.5 s; bestcell (225 RTL nodes) 36 s and
+  8 GB; refine (504 nodes) 410 s and 17 GB.
+- About 90% of the time is the value analysis (`vanalyze`, a Kildall fixpoint over
+  `VA.State`). CSE's own numbering analysis takes 3 of bestcell's 36 s.
+- The cost grows as about n³ in the number of nodes. Unsharded, CSE alone would take about
+  47 CPU minutes dense and 2.2 CPU hours sparse, with refine_sg (1123 nodes) at about 75 min
+  and well over 17 GB.
+- The trio runs the value analysis three times (Constprop, CSE, Deadcode), so about 3× that.
+  This does not fit the hosted runner, so sharding is required.
+
+#### What the equation needs
+
+- **Configuration.** `config` becomes `Config.pinnedLinuxX86_64 false 2 false true true true
+  false`. If-conversion depends only on `optimConstprop` (`selectionFor`). Selection,
+  RTLgen, Inlining and Renumber are re-run by the existing `kernel_run`s on the new
+  CminorSel.
+- **Backend.** `transf_rtl_program` then takes the `total_if`/`partial_if` branches for
+  Constprop, the second Renumber, CSE and Deadcode. `backend_of_passes` gains one hypothesis
+  per pass, each discharged by a program-level theorem below. `finishBackend` is unchanged.
+  Allocation and the later passes start from the Unusedglob of the Deadcode output.
+- **Correctness.** It still comes from `transf_c_program_clight_correct`, which is quantified
+  over every configuration. The theorem keeps its form, compile = `transf_c_program config …`,
+  with no hypotheses.
+- **Trust.** The trusted base is unchanged: CompCert4Lean's definitions and theorem, the Lean
+  kernel, and the harness. The only visible change is the configuration constant in the
+  statement, which the trust note must state.
+
+#### Design: the solver states as the certificate
+
+**1. Whole-program context, checked once per program.** These are `kernel_run`s on the pass
+input:
+
+- `rm_eq : romem_for cfg p = rmVal`;
+- `dm_eq : prog_defmap p = dmVal`.
+
+The read-only tables (`bit`, `bytecount`, `leftbit`) enter here once.
+
+**2. One module per function and pass**, `Build/{Dense,Sparse}{Constprop,CSE,Deadcode}/<Fn>.lean`,
+generated and cached by lake like the allocation certificates.
+
+- The input body comes from an RTL snapshot of that pass's input. The snapshots move to
+  `renumbered`, and the allocation snapshots to the new `live`. A stale snapshot is still a
+  build error.
+- The certificate is the sequence of **Kildall solver states** that the native run records
+  every K steps. Each state is the `aval` tree and the worklist of
+  `Dataflow_Solver.state`. Its `visited : positive → Prop` field is ghost: a generic lemma,
+  proved once, says `step` commutes with forgetting it.
+- Each shard is its own declaration: `stepN K s_i = .inr s_{i+1}`, checked by `kernel_run`
+  against CompCert4Lean's own `step`, which runs `transfer'`, `VA.lub` and the worklist. The
+  last shard ends in `.inl result`.
+- A generic lemma, proved once, unfolds `PrimIter.iter (fuel) a` through k steps and
+  composes the shards, giving `vanalyze cfg rm f = approxVal`. The fuel is 10¹², so it is
+  never exhausted.
+- The result is the exact fixpoint the compiler computes. It is not just some post-fixpoint:
+  VA's `lub` is not a least upper bound, so the solver's order matters and a fixpoint check
+  alone would not determine it.
+- The rest of the pass, given the analysis results, is one direct `kernel_run`. For CSE that
+  is `CSE.analyze cfg f dmVal approxVal = some numVal` (cheap: 3 s on bestcell) followed by
+  `transf_code`. For Deadcode it is its backward liveness solver, sharded the same way if it
+  is large, then `transf_function`. For Constprop it is `transf_function` from `approxVal`.
+  The module exports `transf_eq : Pass.transf_function cfg … f = .OK g`.
+- New types need `ToExpr`: VA's `aval`, `aptr`, `ablock`, `acontent`, `amem`, `AE.t` and
+  CSE's `numbering`. All are first-order (trees, `Z`, `int`, `positive`), so they can be
+  derived.
+
+**3. Program composition.** Each pass's `transform_partial_program` or
+`transform_program` over `prog_defs` is rebuilt from the per-function `transf_eq`s by list
+induction, as `AllocationProgram.certifyDefs` does. Externals and variables carry through.
+
+**4. Reuse across passes and programs.**
+
+- The sharded VA replay is shared by all three passes.
+- Dense functions with the same body and context as a sparse one reuse its certificate, as
+  in `DenseAllocation/Shared.lean`.
+- A C change re-checks only the changed functions' modules. Changing whole-program data
+  (`romem`, `defmap`) re-checks everything, but that happens only when globals change.
+
+#### Cost estimate
+
+**Engineering**, about four weeks of track-1 time:
+
+| Item | Time |
+| --- | --- |
+| VA `ToExpr` instances, the native state recorder, the shard command and the iteration-composition lemma (modelled on the coloring shards and `FoldRun`) | 1 to 1.5 weeks |
+| Per-function modules and generator for CSE, then Constprop and Deadcode (Deadcode adds the backward solver); program composition; `backend_of_passes` with the passes; new Final statement | 1.5 weeks |
+| Re-generating every allocation certificate on the new bodies (the tooling exists, but refine and refine_sg need new shard boundaries); snapshots; trust-note update; guard runs | 1 week |
+
+**Build.** Sharding is meant to cap each declaration at about a minute and a few GB. The
+total CPU time is uncertain. The unsharded extrapolation for the trio is about 2.5 CPU hours
+dense and 6.5 sparse.
+
+- If the n³ comes from the iteration count, sharding makes it roughly linear, and a full
+  rebuild becomes tens of CPU minutes.
+- If it comes from per-step state size (each node's state holds a whole `amem`), sharding
+  bounds memory but not time. The fallback is `kernel_run … using` rewrite rules for the hot
+  `PTree`/`Z` operations, as the allocation certificates use for arrays.
+- The first milestone answers this: shard bestcell's value analysis and time it.
+
+**Payoff.** About 3.5% in cycles on each program now, and the same certified passes would
+apply to every later C candidate and to track 2.
+
+**Recommendation.** Do the first milestone (sharded VA replay for bestcell and refine,
+about a week) before committing to the rest. If per-step cost stays superlinear, the 3.5% does
+not pay for the build time, and the project should stop there.
+
+#### Milestone 1: sharded value-analysis replay, measured
+
+`passcert/VaShard.lean` replays `ValueAnalysis.analyze` (the trio configuration) for one
+function of `denseRTL.renumbered`.
+
+- A native run records the projected solver state (`aval` tree and worklist) after every step.
+- Every K steps becomes one `kernel_run` of CompCert4Lean's own `Dataflow_Solver.step`:
+  `shard r_i = .inr r_{i+K}`, and the last shard is `= .inl result`.
+- The worklist's `bst` invariant is emitted as `of_decide_eq_true rfl`. `mk` fills the ghost
+  `visited` field with `fun _ => True`. `step_proj` (proved) shows that a step's projected
+  result does not read `visited`, so the shards compose. The composition lemma itself is not
+  written yet.
+- `romem_for`, the function body and `Liveness.last_uses` enter as literals. In the
+  pass equation they would be checked once per program (`romem`) or once per function
+  (`last_uses`, a backward Kildall that was not timed here).
+- Run with `VA_FN=<global> VA_K=<K> lake env lean experiments/optimization/passcert/VaShard.lean`.
+  `VA_ALL=1` instead prints every function's node count and native step count.
+- Logs are in `.lake/passcert/` (untracked).
+- The bestcell and refine runs were 5 concurrent jobs on the 192-core host (load about 20),
+  with one sample each. refine_sg ran alone, using the same file pointed at `sparseRTL`.
+
+Total kernel time (ms per solver step in brackets) and process peak memory. The process
+holds about 2.2 GB just from importing the environment.
+
+| Function | Steps | K = 30 | K = 100 | K = 300 | K = 1000 | unsharded |
+| --- | ---: | --- | --- | --- | --- | --- |
+| isautom | 640 | 7.5 s (11.7) | 8.7 s (13.6) | | | 10.3 s (16.1), 4 GB |
+| bestcell (225 nodes) | 1363 | 17.3 s (12.7), 2.3 GB | 19.2 s (14.1), 2.5 GB | 20.8 s (15.3), 3.3 GB | 23.8 s (17.4), 5.4 GB | 28.3 s (20.7), 6.8 GB |
+| refine (504 nodes) | 1810 | 28.2 s (15.6), 2.5 GB | 31.8 s (17.6), 2.7 GB | 32.7 s (18.1), 3.8 GB | 44.6 s (24.7), 7.1 GB | 50.0 s (27.6), 11.3 GB |
+| refine_sg (1123 nodes) | 4809 | | 76.5 s (15.9), 3.1 GB | | | |
+
+**Is the per-step cost superlinear?** No, not once the run is sharded.
+
+- **Along a run.** At K = 100, refine's shards take 0.6, 1.0, 0.9 and 1.6 s for the first
+  400 steps. After that they level off at 1.5 to 2.4 s per 100 steps, as the `aval` tree fills
+  up. bestcell levels off at 1.5 to 1.8 s, and refine_sg stays between 0.8 and 2.3 s over all
+  48 full shards, with no upward trend. So the per-step cost follows the state size, which is
+  bounded by the function, and does not grow with the step index.
+- **Across functions** (K = 100): refine_sg has 2.2× refine's nodes and 2.7× its steps, at
+  0.9× its cost per step. Time is linear in the step count, and the step count is close to
+  linear in nodes. The earlier n³ fit came from unsharded runs.
+- **In K.** Within one declaration the cost per step rises with the shard size: 1.6 to 1.8×
+  from K = 30 to unsharded, and peak memory grows from 2.5 GB to 11.3 GB on refine. That
+  growth is what made the unsharded runs look superlinear. Shards of 30 to 100 steps cost 0.4
+  to 2.4 s each and add at most 0.5 GB above the import baseline. The shards are independent
+  declarations, so they can also be checked in parallel.
+- The earlier unsharded refine CSE run (410 s, 17 GB) also computed `romem_for`,
+  `last_uses` and CSE's numbering in the kernel, all inside one declaration. Unsharded VA on
+  literal inputs takes 50 s here.
+
+**Projected build** (`VA_ALL`, native step counts over every internal function):
+
+| Program | Functions | Steps | Largest |
+| --- | ---: | ---: | --- |
+| dense | 74 | 22 752 | 1856 steps |
+| sparse | 93 | 32 813 | refine_sg, 4809 steps |
+
+- At about 16 ms per step, one value analysis of every function takes about 6 CPU minutes
+  dense and 9 sparse.
+- The trio analyses three different bodies (Constprop's input, CSE's input after Constprop
+  and Renumber, and Deadcode's), so about 3× that: roughly 20 CPU minutes dense and 30 sparse.
+- On top of that come each module's import (about 3 s and 2.2 GB, once per
+  module), the `last_uses` replays, and each pass's own transformation.
+- This is a large improvement on the 2.5 and 6.5 CPU hours extrapolated from the unsharded
+  runs. The fallback (`kernel_run … using` rewrite rules for `PTree`/`Z`) is not needed for
+  feasibility.
+
+Per the coordinator, the work stopped here; the per-function modules have not been started.
 
 ### Remaining ideas
 

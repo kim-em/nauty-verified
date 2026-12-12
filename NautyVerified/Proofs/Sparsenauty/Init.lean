@@ -8,7 +8,7 @@ holds (`sparseRep.Work`: the six `DYNALLSTAT` pairs `vmark1`, `vmark2`,
 `work1` to `work4` at capacity 0, both mark stamps at their initial 32000),
 no block is a scratch block in use, the `bit` table holds the single-bit
 words (`sparseRep.Tables`), and the `snwork` pair is at capacity 0.
-`valid_init`: every block below 353 is valid there (the program has 352
+`valid_init`: every block below 356 is valid there (the program has 355
 globals). `dispatchSparse_vp`: `&dispatch_sparse` is a valid pointer while the
 block is unchanged.
 
@@ -48,10 +48,10 @@ local notation "BIT" => Sparse.Refine.Block.bit
 local notation "SN" => Sparse.Block.snwork
 local notation "SNS" => Sparse.Block.snworkSz
 
-kernel_rfl genv_next_eq : (Genv.globalenv sparseProg).genv_next = PArith.BinPos.Pos.of_nat 353
+kernel_rfl genv_next_eq : (Genv.globalenv sparseProg).genv_next = PArith.BinPos.Pos.of_nat 356
 
 theorem valid_init {m : mem} (hm : Genv.init_mem sparseProg = some m) {b : block}
-    (hb : posToNat b < 353) : Mem.valid_block m b := by
+    (hb : posToNat b < 356) : Mem.valid_block m b := by
   show PArith.BinPos.Pos.lt b m.nextblock
   rw [← Genv.init_mem_genv_next _ _ _ _ hm, genv_next_eq]
   exact hb
@@ -71,7 +71,7 @@ kernel_rfl info_bit : infoG sparseGe BIT = some (Init.bitWords.map .Init_int64, 
 kernel_rfl info_dispatchSparse :
   (infoG sparseGe Block.dispatchSparse).map (fun x => (init_data_list_size x.1, x.2)) =
     some (zOfInt 88, false, false)
-kernel_rfl small_dec : decide (∀ z ∈ sparseL ++ ptrGlobs ++ szGlobs ++ [VM1V, VM2V], posToNat z < 353) = true
+kernel_rfl small_dec : decide (∀ z ∈ sparseL ++ ptrGlobs ++ szGlobs ++ [VM1V, VM2V], posToNat z < 356) = true
 
 theorem info_of {l : List block} {x : Option (List init_data × Bool × Bool)}
     (h : l.map (infoG sparseGe) = l.map fun _ => x) {b : block} (hb : b ∈ l) : infoG sparseGe b = x := by

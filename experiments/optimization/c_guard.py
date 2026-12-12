@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from c_source import CANDIDATES, candidate_source
+from c_source import CANDIDATES, SPARSE_CANDIDATES, candidate_source, sparse_candidate_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -61,25 +61,27 @@ def lean_env(work):
     return lean, {**os.environ,"LEAN_PATH":f"{work}:{paths}"}
 
 
-def emit(work, compcert, lean, env, out):
-    """Compile the Candidate program in work with CompCert4Lean, print, assemble and link into out."""
-    shutil.copy(HERE/"EmitC.lean", work/"EmitC.lean")
-    subprocess.run([lean, "--run", "EmitC.lean"], cwd=work, env=env, check=True)
+def emit(work, compcert, lean, env, out, variant="dense"):
+    """Compile the Candidate (or, for sparse, SparseCandidate) program in work with
+    CompCert4Lean, print, assemble and link into out/<variant>."""
+    driver = "EmitC.lean" if variant == "dense" else "EmitSparse.lean"
+    shutil.copy(HERE/driver, work/driver)
+    subprocess.run([lean, "--run", driver], cwd=work, env=env, check=True)
     bridge = Bridge(compcert, work, time.monotonic()+90)
     try:
         bridge.request(dict(operation="print_named", root=str(compcert),
                             configuration=CONFIGURATION, names=json.loads((work/"names.json").read_text()),
-                            input=str(work/"asm.json"), output=str(work/"dense.s")))
+                            input=str(work/"asm.json"), output=str(work/f"{variant}.s")))
     finally:
         bridge.close()
     cc = os.environ.get("CC", "cc")
-    subprocess.run([cc, "-c", "dense.s", "-o", "dense.o"], cwd=work, check=True)
+    subprocess.run([cc, "-c", f"{variant}.s", "-o", f"{variant}.o"], cwd=work, check=True)
     subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",
                     "-o", "io_stdio.o"], cwd=work, check=True)
-    subprocess.run([cc, "-no-pie", "-o", "dense", "dense.o", "io_stdio.o",
+    subprocess.run([cc, "-no-pie", "-o", variant, f"{variant}.o", "io_stdio.o",
                     compcert/"runtime/libcompcert.a"], cwd=work, check=True)
     out.mkdir(parents=True)
-    for name in ["asm.json", "names.json", "dense.s", "dense"]:
+    for name in ["asm.json", "names.json", f"{variant}.s", variant]:
         shutil.copy2(work/name, out/name)
 
 
@@ -95,13 +97,22 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
-    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="trivout3a",
-                    help="naugraph.c rewrite to check (default: trivout3a, the one in c/opt and the repository proof)")
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="w2cellspureg",
+                    help="naugraph.c rewrite to check (default: isautomw2, the one in c/opt and the repository proof)")
+    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="bcout",
+                    help="check the sparse program instead, with this nausparse.c rewrite (default: bcout, "
+                         "the one in c/opt and the repository proof; --proof defaults to SparseProof.lean)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")
     ap.add_argument("--check-swar", action="store_true",
                     help="audit the SWAR helper, counting loops and stable identifiers")
     args = ap.parse_args()
+    if args.sparse:
+        if args.stock or args.check_swar or args.swar_lemmas:
+            ap.error("--sparse checks a nausparse.c rewrite; --stock and the SWAR options are dense only")
+        if args.build is not None and args.build.exists():
+            ap.error("--build requires a new output directory")
+        return main_sparse(args)
     if args.check_swar and (args.stock or args.build or args.proof):
         ap.error("--check-swar audits partial SWAR proofs; use --proof for a full build")
     if args.build is not None and args.build.exists():
@@ -168,6 +179,39 @@ theorem candidateCertified : NautyVerified.Optimization.Candidate.Correct :=
         if args.build is not None:
             emit(work, compcert, lean, env, args.build)
             print(f"Built {args.build/'dense'}.")
+
+
+def main_sparse(args):
+    """The sparse program: SPARSE_UNITS with nausparse.c rewritten, against SparseCandidate.Correct."""
+    rewrite = SPARSE_CANDIDATES[args.sparse]
+    if (ROOT/"c/opt/nausparse.c").read_text() != sparse_candidate_source(ROOT/"c/nauty-2.9.3/nausparse.c"):
+        raise SystemExit("c/opt/nausparse.c is not c_source.sparse_candidate_source of the pinned nausparse.c")
+    subprocess.run(["lake", "build", "NautyVerified.Statement.SparseFinal"], cwd=ROOT, check=True)
+    compcert = args.compcert.resolve()
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        regenerate(work, compcert, args.includes, False, units_list=SPARSE_UNITS,
+                   rewrites={"nausparse": rewrite})
+        lean, env = lean_env(work)
+        def module(source, name):
+            shutil.copy(source, work / (name + ".lean"))
+            subprocess.run([lean, "-o", name + ".olean", name + ".lean"], cwd=work, env=env, check=True)
+
+        module(HERE / "SparseCandidate.lean", "SparseCandidate")
+        module(HERE.parent / "kraken/Audit.lean", "Audit")
+        module(args.proof or HERE / "SparseProof.lean", "Proof")
+        subprocess.run([lean,"--stdin"],cwd=work,env=env,check=True,text=True,input="""import SparseCandidate
+import Proof
+import Audit
+theorem candidateCertified : NautyVerified.Optimization.SparseCandidate.Correct :=
+  NautyVerified.Optimization.SparseCandidate.accepted
+#audit candidateCertified
+#print axioms candidateCertified
+""")
+        print("Full C proof passed for this sparse compiler input.", flush=True)
+        if args.build is not None:
+            emit(work, compcert, lean, env, args.build, "sparse")
+            print(f"Built {args.build/'sparse'}.")
 
 
 if __name__ == "__main__":
