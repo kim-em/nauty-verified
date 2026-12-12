@@ -1,0 +1,51 @@
+From be035af359a082abc639b716cdc9fbbd1d95a819 Mon Sep 17 00:00:00 2001
+From: Kim Morrison <kmorrsn@amazon.com>
+Date: Sat, 12 Dec 2026 05:35:41 +0000
+Subject: [PATCH 2/4] x64: read-only memory (MachineData.rom): loads fall back
+ to it, stores fault on it
+
+---
+ Kraken/X64/Semantics.lean | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/Kraken/X64/Semantics.lean b/Kraken/X64/Semantics.lean
+index b54b1df..2ade2c3 100644
+--- a/Kraken/X64/Semantics.lean
++++ b/Kraken/X64/Semantics.lean
+@@ -236,6 +236,9 @@ structure MachineData where -- does not include code or program position
+   status : StatusFlags := .mk false false false false false false
+   df : Bool := false  -- Direction flag (RFLAGS bit 10)
+   dmem : DataMem := ∅
++  /-- Read-only memory: loads that miss `dmem` read it, and stores never change it, so a store to
++  it faults (`nonmem_store`) unless the same address is also in `dmem`. -/
++  rom : DataMem := ∅
+   deriving Repr, BEq, DecidableEq
+ 
+ open Kraken (NondetSupportingType require_access)
+@@ -272,7 +275,10 @@ def MachineData.load
+   require_access require_read_access addr (UInt64.ofNat w.bytes) (fun _unit =>
+     match Mem.loadInt s.dmem addr w.bytes with
+     | .some i => ret (.ofInt _ i) s
+-    | .none => nonmem_load s.dmem addr w.bits (fun v dmem => ret v { s with dmem }))
++    | .none =>
++      match Mem.loadInt s.rom addr w.bytes with
++      | .some i => ret (.ofInt _ i) s
++      | .none => nonmem_load s.dmem addr w.bits (fun v dmem => ret v { s with dmem }))
+ 
+ -- Alternatively, we could define this in terms of BitVecs without %:
+ -- (addr &&& BitVec.ofNat 64 (bytes - 1)) == 0#64
+@@ -292,7 +298,10 @@ def MachineData.loadAvx
+     require_access require_read_access addr (UInt64.ofNat w.bytes) (fun _unit =>
+       match Mem.loadInt s.dmem addr w.bytes with
+       | .some i => ret (.ofInt _ i) s
+-      | .none => unimplemented "AVX nonmem load not supported")
++      | .none =>
++        match Mem.loadInt s.rom addr w.bytes with
++        | .some i => ret (.ofInt _ i) s
++        | .none => unimplemented "AVX nonmem load not supported")
+ 
+ def MachineData.store (s : MachineData) (addr : BitVec 64) {w : Width} (v : w.type) (ret: MachineData → Effects) : Effects :=
+   require_access require_write_access addr (UInt64.ofNat w.bytes) (fun _unit =>
+-- 
+2.50.1
+

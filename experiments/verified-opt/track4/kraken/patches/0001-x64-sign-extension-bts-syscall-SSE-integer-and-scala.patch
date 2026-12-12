@@ -1,0 +1,431 @@
+From 479317a798e8977349ab675b3458c3ce4144de5a Mon Sep 17 00:00:00 2001
+From: Kim Morrison <kmorrsn@amazon.com>
+Date: Sat, 12 Dec 2026 05:15:47 +0000
+Subject: [PATCH 1/4] x64: sign extension, bts, syscall, SSE integer and scalar
+ double semantics
+
+---
+ Kraken/Effects.lean                    |   4 +
+ Kraken/OmniSemantics.lean              |   1 +
+ Kraken/X64/Examples/IncrementMMIO.lean |   1 +
+ Kraken/X64/LabelSet.lean               |  16 ++-
+ Kraken/X64/Monotonicity.lean           |  22 +++-
+ Kraken/X64/Semantics.lean              | 159 +++++++++++++++++++++++++
+ Kraken/X64/Syntax.lean                 |  41 +++++++
+ 7 files changed, 237 insertions(+), 7 deletions(-)
+
+diff --git a/Kraken/Effects.lean b/Kraken/Effects.lean
+index a0dfe02..43c3724 100644
+--- a/Kraken/Effects.lean
++++ b/Kraken/Effects.lean
+@@ -32,6 +32,9 @@ inductive Effects (Data : Type)
+   | require_read_access (span : Std.Rco AddressBound) (ok : Unit → Effects Data)
+   | require_write_access (span : Std.Rco AddressBound) (ok : Unit → Effects Data)
+   | require_exec_access (p : Std.Rco Int64) (ok : Unit → Effects Data)
++  /-- A system call from state `s`: the environment (the operating system) acts on `s` and then
++  resumes with `ret`. Kraken has no model of an operating system. -/
++  | syscall (s : Data) (ret : Data → Effects Data)
+ 
+ def require_access {Data : Type}
+     (access : Std.Rco AddressBound → (Unit → Effects Data) → Effects Data)
+@@ -56,6 +59,7 @@ def Effects.run {Data : Type} (h : UInt64) : Effects Data → Except String (Mac
+   | .nonmem_load _ addr _ _ => .error s!"Load at unmapped address {repr addr}"
+   | .nonmem_store _ addr _ _ => .error s!"Store at unmapped address {repr addr}"
+   | @Effects.undefined _ _ t cont => (cont (t.from_hash h)).run h
++  | .syscall .. => .error "System call"
+ 
+ def Effects.deterministic {Data : Type} : Effects Data → Bool
+   | @Effects.undefined _ _ _ _ => false
+diff --git a/Kraken/OmniSemantics.lean b/Kraken/OmniSemantics.lean
+index 4c5d2ab..0994f2c 100644
+--- a/Kraken/OmniSemantics.lean
++++ b/Kraken/OmniSemantics.lean
+@@ -83,6 +83,7 @@ namespace Kraken
+   | .require_read_access _ cont => (cont ()).All post
+   | .require_write_access _ cont => (cont ()).All post
+   | .require_exec_access _ cont => (cont ()).All post
++  | .syscall .. => False
+ 
+ @[ksimp] theorem Effects.All_require_read_access {Data : Type} (addr : BitVec 64) (bytes : UInt64)
+     (ok : Unit → Effects Data) (post : MachineState Data → Prop) :
+diff --git a/Kraken/X64/Examples/IncrementMMIO.lean b/Kraken/X64/Examples/IncrementMMIO.lean
+index 91ad0fe..7ca6daf 100644
+--- a/Kraken/X64/Examples/IncrementMMIO.lean
++++ b/Kraken/X64/Examples/IncrementMMIO.lean
+@@ -97,6 +97,7 @@ def handleEffects (ds : IncrementerState) (es : Effects)
+   | .gp_unaligned addr w => .error s!"#GP: Memory op at {repr addr} did not have mandatory alignment of {w}"
+   | .unaligned_sp sp => .error s!"SP={sp} (is not 16-byte aligned)"
+   | .divide_error => .error "#DE: Divide error"
++  | .syscall .. => .error "System call"
+   | .require_read_access _ cont => handleEffects ds (cont ()) ok
+   | .require_write_access _ cont => handleEffects ds (cont ()) ok
+   | .require_exec_access _ cont => handleEffects ds (cont ()) ok
+diff --git a/Kraken/X64/LabelSet.lean b/Kraken/X64/LabelSet.lean
+index 856008f..cfb25a6 100644
+--- a/Kraken/X64/LabelSet.lean
++++ b/Kraken/X64/LabelSet.lean
+@@ -34,7 +34,7 @@ def RelRegOrMem.usedLabels : RelRegOrMem → List Label
+ 
+ def Operation.usedLabels {w} : Operation w → List Label
+   | .mov d o | .add d o | .adc d o | .sub d o | .sbb d o | .and d o | .or d o | .xor d o
+-  | .cmp d o | .test d o | .btc d o => d.usedLabels ++ o.usedLabels
++  | .cmp d o | .test d o | .btc d o | .bts d o => d.usedLabels ++ o.usedLabels
+   | .movsx d m | .movzx d m => d.usedLabels ++ m.usedLabels
+   | .push o => o.usedLabels
+   | .pop d | .setcc _ d | .inc d | .dec d | .neg d | .not d | .mul d | .imul1 d
+@@ -49,12 +49,22 @@ def Operation.usedLabels {w} : Operation w → List Label
+   | .shld d _ c | .shrd d _ c => d.usedLabels ++ c.usedLabels
+   | .jcc _ l | .jrcxz l => [l]
+   | .jmp t | .call t => t.usedLabels
+-  | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .nop _ | .nopalign _ _ => []
++  | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .syscall | .nop _ | .nopalign _ _
++  | .cbw | .cwd => []
+ 
+ def AvxOperation.usedLabels {w} : AvxOperation w → List Label
+   | .movups d m | .vmovups d m | .movaps d m | .vmovaps d m | .vmovdqa d m | .subps d m | .addps d m | .movdqu d m
+   | .movdqa d m | .paddd d m | .pshufb d m | .vmovdqu d m | .sha256rnds2 d m | .sha256msg1 d m
+-  | .sha256msg2 d m | .vmovdqu32 d m | .vmovdqa32 d m => d.usedLabels ++ m.usedLabels
++  | .sha256msg2 d m | .vmovdqu32 d m | .vmovdqa32 d m
++  | .pxor d m | .por d m | .pand d m | .pandn d m | .paddq d m | .psubd d m | .psubq d m
++  | .pcmpeqd d m | .pcmpgtq d m | .pminsd d m | .pabsd d m | .pblendvb d m | .movsd d m =>
++    d.usedLabels ++ m.usedLabels
++  | .pmovsxdq _ m | .movddup _ m | .addsd _ m | .subsd _ m | .mulsd _ m | .divsd _ m
++  | .comisd _ m | .cvttsd2si _ _ m => m.usedLabels
++  | .psrldq _ i => i.usedLabels
++  | .pinsrq _ m i => m.usedLabels ++ i.usedLabels
++  | .movIn _ _ m | .cvtsi2sd _ _ m => m.usedLabels
++  | .movOut _ d _ => d.usedLabels
+   | .pshufd d m i | .palignr d m i | .pblendw d m i | .vprord d m i | .vpsrld d m i =>
+     d.usedLabels ++ m.usedLabels ++ i.usedLabels
+   | .vpaddd d m₁ m₂ | .vpshufb d m₁ m₂ | .vpermi2q d m₁ m₂ | .vpermi2d d m₁ m₂ =>
+diff --git a/Kraken/X64/Monotonicity.lean b/Kraken/X64/Monotonicity.lean
+index 47a1836..da437fe 100644
+--- a/Kraken/X64/Monotonicity.lean
++++ b/Kraken/X64/Monotonicity.lean
+@@ -38,6 +38,14 @@ theorem AvxRegOrMem.interp_mono {w} [AddressSize] (o : AvxRegOrMem w)
+   | avx => rfl
+   | mem a => simp only [AvxRegOrMem.interp, AddrExpr.interp_mono hL a hb]
+ 
++theorem AvxRegOrMem.interpLow_mono {w} [AddressSize] (o : AvxRegOrMem w) (n : Width)
++    (hb : ∀ l ∈ o.usedLabels, (L₁.label? l).isSome) (s : MachineData) (p : Std.Rco Int64)
++    (ret : n.type → MachineData → Effects) :
++    @AvxRegOrMem.interpLow w L₁ _ o n s p ret = @AvxRegOrMem.interpLow w L₂ _ o n s p ret := by
++  cases o with
++  | avx => rfl
++  | mem a => simp only [AvxRegOrMem.interpLow, AddrExpr.interp_mono hL a hb]
++
+ theorem MachineData.set_mono {w} [AddressSize] (s : MachineData) (d : Dst w)
+     (hb : ∀ l ∈ d.usedLabels, (L₁.label? l).isSome) (v : w.type) (p : Std.Rco Int64)
+     (ret : MachineData → Effects) :
+@@ -98,7 +106,7 @@ theorem Operation.interp_mono [address_size : AddressSize] {w} (i : Operation w)
+     (next : MachineData → Effects) (jmp : Int64 → MachineData → Effects) :
+     @Operation.interp L₁ _ w i p s next jmp = @Operation.interp L₂ _ w i p s next jmp := by
+   cases i <;> (try cases ‹Option (Dst w)›)
+-  case btc dst src =>
++  case btc dst src | bts dst src =>
+     cases dst <;> cases src <;> (try cases ‹RegOrMem w›) <;>
+       simp (disch := exact fun (l : Label) hl => hb l (by
+         simp [Operation.usedLabels, RegOrMem.usedLabels] at hl ⊢ <;>
+@@ -117,12 +125,18 @@ theorem AvxOperation.interp_mono [address_size : AddressSize] {w} (i : AvxOperat
+     (hb : ∀ l ∈ i.usedLabels, (L₁.label? l).isSome) (p : Std.Rco Int64) (s : MachineData)
+     (next : MachineData → Effects) :
+     @AvxOperation.interp L₁ _ w i p s next = @AvxOperation.interp L₂ _ w i p s next := by
+-  cases i <;>
++  cases i
++  case movsd dst src =>
++    cases dst <;> cases src <;>
++      simp (disch := exact fun (l : Label) hl => hb l (by
++        simp_all [AvxOperation.usedLabels, AvxRegOrMem.usedLabels, RegOrMem.usedLabels])) only
++        [AvxOperation.interp, AvxRegOrMem.interpLow_mono hL, MachineData.set_mono hL]
++  all_goals
+     simp (disch := first
+         | exact fun (l : Label) hl => hb l (by simp [AvxOperation.usedLabels, hl])) only
+       [AvxOperation.interp, ConstExpr.interp!_mono hL, RegOrMem.interp_mono hL,
+-       AvxRegOrMem.interp_mono hL, MachineData.set_mono hL, MachineData.setAvx_mono hL,
+-       MachineData.setAvxLegacy_mono hL]
++       AvxRegOrMem.interp_mono hL, AvxRegOrMem.interpLow_mono hL, MachineData.set_mono hL,
++       MachineData.setAvx_mono hL, MachineData.setAvxLegacy_mono hL]
+ 
+ theorem Instr.interp_mono (i : Instr) (hb : ∀ l ∈ i.usedLabels, (L₁.label? l).isSome)
+     (s : MachineData) (p : Std.Rco Int64) (next : MachineData → Effects)
+diff --git a/Kraken/X64/Semantics.lean b/Kraken/X64/Semantics.lean
+index 26c7559..b54b1df 100644
+--- a/Kraken/X64/Semantics.lean
++++ b/Kraken/X64/Semantics.lean
+@@ -208,6 +208,19 @@ def sseBinOp (op : Float32 → Float32 → Float32) (a b : BitVec 32) : BitVec 3
+   else if b.toFloat32.isNaN then b ||| 0x400000#32
+   else let r := op a.toFloat32 b.toFloat32; if r.isNaN then 0xffc00000#32 else r.toBitVec
+ 
++def BitVec.toFloat (v : BitVec 64) : Float :=
++  Float.ofBits (UInt64.ofBitVec v)
++
++def Float.toBitVec (f : Float) : BitVec 64 :=
++  UInt64.toBitVec (Float.toBits f)
++
++/-- `sseBinOp` in double precision. In binary64, `0x8000000000000` is bit 51, the most
++significant fraction bit, and `0xfff8000000000000` is the default NaN. -/
++def sseBinOp64 (op : Float → Float → Float) (a b : BitVec 64) : BitVec 64 :=
++  if a.toFloat.isNaN then a ||| 0x8000000000000#64
++  else if b.toFloat.isNaN then b ||| 0x8000000000000#64
++  else let r := op a.toFloat b.toFloat; if r.isNaN then 0xfff8000000000000#64 else r.toBitVec
++
+ structure StatusFlags where
+   cf : Bool
+   pf : Bool
+@@ -331,6 +344,15 @@ match o with
+   | .avx r => ret (s.zmms.get r) s
+   | .mem a => s.loadAvx ((a.interp s.regs p).zeroExtend _) w ret checkAlign
+ 
++/-- The low `n` bits of an SSE source operand: of the register, or the `n / 8` bytes in memory.
++Scalar and partial-register SSE instructions read only these, without an alignment check. -/
++def AvxRegOrMem.interpLow {w} [Labels] [AddressSize]
++  (o : AvxRegOrMem w) (n : Width) (s : MachineData) (p : Std.Rco Int64)
++  (ret : n.type → MachineData → Effects) :=
++match o with
++  | .avx r => ret ((s.zmms.get r).take n.bits) s
++  | .mem a => s.load ((a.interp s.regs p).zeroExtend _) n ret
++
+ @[kstep]
+ def MachineData.setReg (s : MachineData) {w} (r : Reg w) (v : w.type) : MachineData :=
+   { s with regs := s.regs.set r v }
+@@ -439,6 +461,12 @@ set_option maxHeartbeats 1000000
+   | .mov dst src => src.interp s p (fun val s => s.set dst val p next)
+   | .movsx dst src => src.interp s p (fun val s => s.set dst (val.signExtend _) p next)
+   | .movzx dst src => src.interp s p (fun val s => s.set dst (val.zeroExtend _) p next)
++  | .cbw =>
++    let a := s.regs.get (Reg.low .rax w)
++    next (s.setReg (Reg.low .rax w) ((a.setWidth (w.bits / 2)).signExtend w.bits))
++  | .cwd =>
++    let a := s.regs.get (Reg.low .rax w)
++    next (s.setReg (Reg.low .rdx w) (if a.msb then -1 else 0))
+   | .push src =>
+     src.interp s p (fun v s =>
+     let rsp := s.regs.get64 .rsp - w.bytesv
+@@ -778,6 +806,22 @@ set_option maxHeartbeats 1000000
+     | _, _ =>
+       dst.interp s p (fun a s =>
+         toggle a (b.toNat % w.bits) (fun v ret => s.set dst v p ret)))
++  | .bts dst src =>
++    src.interp s p (fun b s =>
++    let set (a : w.type) (bitIdx : Nat) (setDst : w.type → (MachineData → Effects) → Effects) :=
++      let cf := a.getLsbD bitIdx
++      let v := a ||| (BitVec.ofNat w.bits 1 <<< bitIdx)
++      undefined (fun (status : StatusFlags) =>
++      setDst v (fun s => next { s with status := { status with cf, zf := s.status.zf } }))
++    match dst, src with
++    | .mem a, .regOrMem (.reg _) =>
++      let wordOff := b.toInt.fdiv w.bits * w.bytes
++      let effAddr := (a.interp s.regs p + BitVec.ofInt address_size.address_size.bits wordOff).zeroExtend 64
++      s.load effAddr w (fun val s =>
++        set val (b.toInt.fmod w.bits).toNat (fun v ret => s.store effAddr v ret))
++    | _, _ =>
++      dst.interp s p (fun a s =>
++        set a (b.toNat % w.bits) (fun v ret => s.set dst v p ret)))
+   | .xchg dst src =>
+     dst.interp s p (fun a s =>
+     let b := s.regs.get src
+@@ -823,6 +867,11 @@ set_option maxHeartbeats 1000000
+     let rsp := s.regs.get64 .rsp
+     s.load rsp .W64 (fun ra s =>
+     jmp (.ofBitVec ra) { s with regs := s.regs.set64 .rsp (rsp + 8) })
++  -- The processor saves the address of the next instruction in `rcx` and the flags in `r11`, whose
++  -- reserved and system bits Kraken does not model.
++  | .syscall =>
++    undefined (fun (r11 : BitVec 64) =>
++    .syscall { s with regs := (s.regs.set64 .rcx p.upper.toBitVec).set64 .r11 r11 } next)
+   | .cld => next { s with df := false }
+   | .std => next { s with df := true }
+   | nop _ | nopalign _ _ => next s
+@@ -877,6 +926,116 @@ match i with
+     src.interp s p (checkAlign := true) (fun b s =>
+     dst.interp s p (fun a s =>
+       s.setAvxLegacy dst (a.blendWords b ((imm.interp! p).toBitVec.take 8)) p next))
++  | .pxor dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s => s.setAvxLegacy dst (b ^^^ a) p next))
++  | .por dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s => s.setAvxLegacy dst (b ||| a) p next))
++  | .pand dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s => s.setAvxLegacy dst (b &&& a) p next))
++  | .pandn dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s => s.setAvxLegacy dst (~~~b &&& a) p next))
++  | .paddq dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 64 (· + ·) b a) p next))
++  | .psubd dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 32 (· - ·) b a) p next))
++  | .psubq dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 64 (· - ·) b a) p next))
++  | .pcmpeqd dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 32 (fun x y => if x == y then -1 else 0) b a) p next))
++  | .pcmpgtq dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 64 (fun x y => if y.slt x then -1 else 0) b a) p next))
++  | .pminsd dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      s.setAvxLegacy dst (BitVec.packedBinOp 32 (fun x y => if y.slt x then y else x) b a) p next))
++  | .pabsd dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++      s.setAvxLegacy dst (a.mapLanes 32 (fun x => if x.msb then -x else x)) p next)
++  -- Bytes of the source replace those of the destination where the mask byte in xmm0 has its top
++  -- bit set.
++  | .pblendvb dst src =>
++    src.interp s p (checkAlign := true) (fun a s =>
++    dst.interp s p (fun b s =>
++      let m := (s.zmms.get512 .mm0).take w.bits
++      s.setAvxLegacy dst
++        (BitVec.ofLanes w.bits 8 fun i => if (m.lane 8 i).msb then a.lane 8 i else b.lane 8 i) p next))
++  | .pmovsxdq dst src =>
++    src.interpLow .W64 s p (fun a s =>
++      next (s.setAvxLegacyReg dst (BitVec.ofLanes w.bits 64 fun i => (a.lane 32 i).signExtend 64)))
++  | .movddup dst src =>
++    src.interpLow .W64 s p (fun a s =>
++      next (s.setAvxLegacyReg dst (BitVec.ofLanes w.bits 64 fun _ => a)))
++  | .psrldq dst imm =>
++    let count := ((imm.interp! p).toBitVec.take 8).toNat
++    next (s.setAvxLegacyReg dst
++      ((s.zmms.get dst).mapLanes 128 (fun x => if count < 16 then x >>> (8 * count) else 0)))
++  | .pinsrq dst src imm =>
++    src.interp s p (fun v s =>
++      let lane := ((imm.interp! p).toBitVec.take 8).toNat % 2
++      next (s.setAvxLegacyReg dst
++        (BitVec.ofLanes w.bits 64 fun i => if i == lane then v else (s.zmms.get dst).lane 64 i)))
++  | .movIn _ dst src => src.interp s p (fun v s => next (s.setAvxLegacyReg dst (v.zeroExtend _)))
++  | .movOut n dst src => s.set dst ((s.zmms.get src).take n.bits) p next
++  -- Between registers only the low 64 bits move; a load also clears bits 64 to 127.
++  | .movsd dst src =>
++    src.interpLow .W64 s p (fun v s =>
++    match dst, src with
++    | .avx d, .avx _ => next (s.setAvxLegacyReg d ((s.zmms.get d).replaceLow v))
++    | .avx d, .mem _ => next (s.setAvxLegacyReg d (v.zeroExtend _))
++    | .mem a, _ => s.set (w := .W64) (.mem a) v p next)
++  | .addsd dst src =>
++    src.interpLow .W64 s p (fun b s =>
++    let a := s.zmms.get dst
++    next (s.setAvxLegacyReg dst (a.replaceLow (sseBinOp64 (· + ·) (a.take 64) b))))
++  | .subsd dst src =>
++    src.interpLow .W64 s p (fun b s =>
++    let a := s.zmms.get dst
++    next (s.setAvxLegacyReg dst (a.replaceLow (sseBinOp64 (· - ·) (a.take 64) b))))
++  | .mulsd dst src =>
++    src.interpLow .W64 s p (fun b s =>
++    let a := s.zmms.get dst
++    next (s.setAvxLegacyReg dst (a.replaceLow (sseBinOp64 (· * ·) (a.take 64) b))))
++  | .divsd dst src =>
++    src.interpLow .W64 s p (fun b s =>
++    let a := s.zmms.get dst
++    next (s.setAvxLegacyReg dst (a.replaceLow (sseBinOp64 (· / ·) (a.take 64) b))))
++  -- Unordered sets ZF, PF and CF; less sets CF; equal sets ZF. OF, SF and AF are cleared.
++  | .comisd a b =>
++    b.interpLow .W64 s p (fun y s =>
++    let x := ((s.zmms.get a).take 64).toFloat
++    let y := y.toFloat
++    let unordered := x.isNaN || y.isNaN
++    let status : StatusFlags :=
++      { cf := unordered || x < y, pf := unordered, af := false, zf := unordered || x == y,
++        sf := false, of := false }
++    next { s with status })
++  | .cvtsi2sd _ dst src =>
++    src.interp s p (fun v s =>
++    next (s.setAvxLegacyReg dst ((s.zmms.get dst).replaceLow (Float.ofInt v.toInt).toBitVec)))
++  -- Truncation toward zero. A NaN, or a value whose truncation does not fit in `n` signed bits,
++  -- gives the "integer indefinite" `100…0`.
++  | .cvttsd2si n dst src =>
++    src.interpLow .W64 s p (fun v s =>
++    let f := v.toFloat
++    let bound := Float.ofNat (2 ^ (n.bits - 1))
++    let r : n.type :=
++      if f.isNaN || bound ≤ f || f ≤ -bound - 1 then BitVec.intMin n.bits
++      else f.toInt64.toBitVec.setWidth n.bits
++    next (s.setReg dst r))
+   | .vmovdqu dst src => src.interp s p (fun val s => s.setAvx dst val p next)
+   | .vmovIn _ dst src => src.interp s p (fun v s => next (s.setAvxReg dst (v.zeroExtend _)))
+   | .vmovOut n dst src => s.set dst ((s.zmms.get src).take n.bits) p next
+diff --git a/Kraken/X64/Syntax.lean b/Kraken/X64/Syntax.lean
+index a64de9c..355aeb2 100644
+--- a/Kraken/X64/Syntax.lean
++++ b/Kraken/X64/Syntax.lean
+@@ -186,6 +186,12 @@ inductive Operation (w : Width)
+   | mov (_ : Dst w) (src : Operand w)
+   | movsx {w'} (_ : Dst w) (src : RegOrMem w') -- {_ : w'.bits < w.bits ∧ w'.bits < 32}
+   | movzx {w'} (_ : Dst w) (src : RegOrMem w') -- {_ : w'.bits < w.bits ∧ w'.bits < 32}
++  -- `cbw`, `cwde` and `cdqe` (AT&T `cbtw`, `cwtl` and `cltq`) at 16, 32 and 64 bits: the
++  -- accumulator's low half, sign-extended into the whole accumulator
++  | cbw
++  -- `cwd`, `cdq` and `cqo` (AT&T `cwtd`, `cltd` and `cqto`) at 16, 32 and 64 bits: the
++  -- accumulator's sign, copied into every bit of the data register
++  | cwd
+   | push (src : Operand w)
+   | pop  (_ : Dst w)
+   | setcc (_ : CondCode) (_ : Dst w) -- {_ : w = .W8}
+@@ -234,6 +240,7 @@ inductive Operation (w : Width)
+   | bsr (_ : Reg w) (src : RegOrMem w)
+   | popcnt (_ : Reg w) (src : RegOrMem w)
+   | btc (_ : Dst w) (src : Operand w)
++  | bts (_ : Dst w) (src : Operand w)
+   | xchg (_ : Dst w) (src : Reg w)
+   | rorx (_ : Reg w) (src : RegOrMem w) (imm : ConstExpr)
+   | shlx (_ : Reg w) (src : RegOrMem w) (cnt : Reg w)
+@@ -248,6 +255,8 @@ inductive Operation (w : Width)
+   | jmp (target : RelRegOrMem)
+   | call (target : RelRegOrMem)
+   | ret
++  -- A request to the operating system, which the semantics hands to the environment
++  | syscall
+   | nop (length : Nat)
+   -- TODO: optiona third argument, with the caveat that `.align 16,,0` is valid
+   -- syntax
+@@ -273,6 +282,38 @@ inductive AvxOperation (w : AvxWidth)
+   | pshufd (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+   | palignr (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+   | pblendw (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
++  | pxor (_ : AvxDst w) (src : AvxRegOrMem w)
++  | por (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pand (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pandn (_ : AvxDst w) (src : AvxRegOrMem w)
++  | paddq (_ : AvxDst w) (src : AvxRegOrMem w)
++  | psubd (_ : AvxDst w) (src : AvxRegOrMem w)
++  | psubq (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pcmpeqd (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pcmpgtq (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pminsd (_ : AvxDst w) (src : AvxRegOrMem w)
++  | pabsd (_ : AvxDst w) (src : AvxRegOrMem w)
++  -- reads xmm0 implicitly
++  | pblendvb (_ : AvxDst w) (src : AvxRegOrMem w)
++  -- a memory source is the 8 bytes the instruction reads
++  | pmovsxdq (_ : AvxReg w) (src : AvxRegOrMem w)
++  | movddup (_ : AvxReg w) (src : AvxRegOrMem w)
++  | psrldq (_ : AvxReg w) (imm : ConstExpr)
++  | pinsrq (_ : AvxReg w) (src : RegOrMem .W64) (imm : ConstExpr)
++  -- Legacy `movd` when `n` is 32 bits, `movq` when it is 64: these clear bits `n` to 127 of an
++  -- xmm destination and leave the rest of the register alone
++  | movIn (n : Width) (_ : AvxReg w) (src : RegOrMem n)
++  | movOut (n : Width) (_ : Dst n) (src : AvxReg w)
++  -- SSE2 scalar double precision, on the low 64 bits; a memory source is 8 bytes
++  | movsd (_ : AvxDst w) (src : AvxRegOrMem w)
++  | addsd (_ : AvxReg w) (src : AvxRegOrMem w)
++  | subsd (_ : AvxReg w) (src : AvxRegOrMem w)
++  | mulsd (_ : AvxReg w) (src : AvxRegOrMem w)
++  | divsd (_ : AvxReg w) (src : AvxRegOrMem w)
++  | comisd (a : AvxReg w) (b : AvxRegOrMem w)
++  -- the integer source has `n` bits
++  | cvtsi2sd (n : Width) (_ : AvxReg w) (src : RegOrMem n)
++  | cvttsd2si (n : Width) (_ : Reg n) (src : AvxRegOrMem w)
+   -- VEX moves, which clear every bit above what they write
+   | vmovdqu (_ : AvxDst w) (src : AvxRegOrMem w)
+   -- `vmovd` when `n` is 32 bits, `vmovq` when it is 64
+-- 
+2.50.1
+

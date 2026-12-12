@@ -1,0 +1,611 @@
+From ed64ece99deb569b67993634c195458aa51de909 Mon Sep 17 00:00:00 2001
+From: Kim Morrison <kmorrsn@amazon.com>
+Date: Sat, 12 Dec 2026 05:25:11 +0000
+Subject: [PATCH 3/4] x64: print, parse and delaborate sign extension, bts,
+ syscall, SSE integer and scalar double instructions
+
+---
+ Kraken/X64/Parser/Delab.lean  | 109 +++++++++++++++++++++++++++++++---
+ Kraken/X64/Parser/Elab.lean   |  98 ++++++++++++++++++++++++++++--
+ Kraken/X64/Parser/Syntax.lean |  85 +++++++++++++++++++++++++-
+ Kraken/X64/PrintATT.lean      |  30 ++++++++++
+ Kraken/X64/PrintIntel.lean    |  44 +++++++++++++-
+ 5 files changed, 350 insertions(+), 16 deletions(-)
+
+diff --git a/Kraken/X64/Parser/Delab.lean b/Kraken/X64/Parser/Delab.lean
+index 716d27d..da93aa5 100644
+--- a/Kraken/X64/Parser/Delab.lean
++++ b/Kraken/X64/Parser/Delab.lean
+@@ -649,6 +649,9 @@ private def delabOperation (aw : Width) (w? : Option Width) : X64DelabM (TSyntax
+   | Operation.btc  _ _ _ =>
+     if w? == some .W8 then failure
+     delabBinOp "btc" aw w?
++  | Operation.bts  _ _ _ =>
++    if w? == some .W8 then failure
++    delabBinOp "bts" aw w?
+   -- Carry-chain and bit-count/scan
+   | Operation.adcx   _ _ _ => delabRmRegOp "adcx"   aw
+   | Operation.adox   _ _ _ => delabRmRegOp "adox"   aw
+@@ -712,6 +715,19 @@ private def delabOperation (aw : Width) (w? : Option Width) : X64DelabM (TSyntax
+     delabExtMov true aw w? wSrcExpr dstExpr srcExpr
+   | Operation.movzx _ wSrcExpr dstExpr srcExpr =>
+     delabExtMov false aw w? wSrcExpr dstExpr srcExpr
++  -- Sign extension of the accumulator
++  | Operation.cbw _ =>
++    match w? with
++    | some .W16 => `(x64_instr| cbtw)
++    | some .W32 => `(x64_instr| cwtl)
++    | some .W64 => `(x64_instr| cltq)
++    | _ => failure
++  | Operation.cwd _ =>
++    match w? with
++    | some .W16 => `(x64_instr| cwtd)
++    | some .W32 => `(x64_instr| cltd)
++    | some .W64 => `(x64_instr| cqto)
++    | _ => failure
+   -- Load effective address
+   | Operation.lea _ _ _ =>
+     let op := mkSuffixed `x64_lea_op "lea" ""
+@@ -772,6 +788,9 @@ private def delabOperation (aw : Width) (w? : Option Width) : X64DelabM (TSyntax
+   | Operation.ret _ =>
+     unless w? == some .W64 do failure
+     `(x64_instr| ret)
++  | Operation.syscall _ =>
++    unless w? == some .W64 do failure
++    `(x64_instr| syscall)
+   | Operation.call _ _ =>
+     unless w? == some .W64 do failure
+     let target ← withNaryArg 1 (delabRelTarget aw)
+@@ -876,6 +895,30 @@ private def delabVmovGpOp (nExpr : Expr) : DelabM (TSyntax `x64_vmov_gp_op) := d
+   | some .W64 => `(x64_vmov_gp_op| vmovq)
+   | _         => failure
+ 
++private def delabMovGpOp (nExpr : Expr) : DelabM (TSyntax `x64_mov_gp_op) := do
++  match evalWidth? nExpr with
++  | some .W32 => `(x64_mov_gp_op| movd)
++  | some .W64 => `(x64_mov_gp_op| movq)
++  | _         => failure
++
++/-- Delaborate an `x64_sse64_op`, whose operands are 128 bits wide. -/
++private def delabSse64Op (op : TSyntax `x64_sse64_op) (aw : Width) (w? : Option AvxWidth) :
++    X64DelabM (TSyntax `x64_instr) := do
++  unless w? == some .W128 do failure
++  let dst ← withNaryArg 1 delabAvxReg
++  let src ← withNaryArg 2 (delabAvxRegOrMem aw)
++  `(x64_instr| $op:x64_sse64_op $src:x64_avx_operand, $dst:x64_avx_reg)
++
++/-- Delaborate an `x64_xmm0_op`, whose operands are 128 bits wide, spelling out `%xmm0`. -/
++private def delabXmm0Op (op : TSyntax `x64_xmm0_op) (aw : Width) (w? : Option AvxWidth) :
++    X64DelabM (TSyntax `x64_instr) := do
++  unless w? == some .W128 do failure
++  let dst ← withNaryArg 1 (delabAvxRegOrMem aw)
++  let src ← withNaryArg 2 (delabAvxRegOrMem aw)
++  unless [src, dst].any avxOperandDeterminesWidth do failure
++  let xmm0 ← `(x64_avx_reg| %xmm0)
++  `(x64_instr| $op:x64_xmm0_op $xmm0:x64_avx_reg, $src:x64_avx_operand, $dst:x64_avx_operand)
++
+ /-- Delaborate an `AvxOperation w` inside `Instr.avx aw w op` into an `x64_instr`. -/
+ private def delabAvxOperation (aw : Width) (w? : Option AvxWidth) : X64DelabM (TSyntax `x64_instr) := do
+   match_expr ← getExpr with
+@@ -891,13 +934,7 @@ private def delabAvxOperation (aw : Width) (w? : Option AvxWidth) : X64DelabM (T
+   | AvxOperation.movdqa      _ _ _ => delabAvxBinOp (← `(x64_avx_op| movdqa))      aw
+   | AvxOperation.paddd       _ _ _ => delabAvxBinOp (← `(x64_avx_op| paddd))       aw
+   | AvxOperation.pshufb      _ _ _ => delabAvxBinOp (← `(x64_avx_op| pshufb))      aw
+-  | AvxOperation.sha256rnds2 _ _ _ =>
+-    unless w? == some .W128 do failure
+-    let dst ← withNaryArg 1 (delabAvxRegOrMem aw)
+-    let src ← withNaryArg 2 (delabAvxRegOrMem aw)
+-    unless [src, dst].any avxOperandDeterminesWidth do failure
+-    let xmm0 ← `(x64_avx_reg| %xmm0)
+-    `(x64_instr| sha256rnds2 $xmm0:x64_avx_reg, $src:x64_avx_operand, $dst:x64_avx_operand)
++  | AvxOperation.sha256rnds2 _ _ _ => delabXmm0Op (← `(x64_xmm0_op| sha256rnds2)) aw w?
+   | AvxOperation.sha256msg1  _ _ _ =>
+     unless w? == some .W128 do failure
+     delabAvxBinOp (← `(x64_avx_op| sha256msg1)) aw
+@@ -906,6 +943,64 @@ private def delabAvxOperation (aw : Width) (w? : Option AvxWidth) : X64DelabM (T
+     delabAvxBinOp (← `(x64_avx_op| sha256msg2)) aw
+   | AvxOperation.vmovdqu32   _ _ _ => delabAvxBinOp (mkSuffixed `x64_avx_op "vmovdqu" "32") aw
+   | AvxOperation.vmovdqa32   _ _ _ => delabAvxBinOp (mkSuffixed `x64_avx_op "vmovdqa" "32") aw
++  | AvxOperation.pxor    _ _ _ => delabAvxBinOp (← `(x64_avx_op| pxor))    aw
++  | AvxOperation.por     _ _ _ => delabAvxBinOp (← `(x64_avx_op| por))     aw
++  | AvxOperation.pand    _ _ _ => delabAvxBinOp (← `(x64_avx_op| pand))    aw
++  | AvxOperation.pandn   _ _ _ => delabAvxBinOp (← `(x64_avx_op| pandn))   aw
++  | AvxOperation.paddq   _ _ _ => delabAvxBinOp (← `(x64_avx_op| paddq))   aw
++  | AvxOperation.psubd   _ _ _ => delabAvxBinOp (← `(x64_avx_op| psubd))   aw
++  | AvxOperation.psubq   _ _ _ => delabAvxBinOp (← `(x64_avx_op| psubq))   aw
++  | AvxOperation.pcmpeqd _ _ _ => delabAvxBinOp (← `(x64_avx_op| pcmpeqd)) aw
++  | AvxOperation.pcmpgtq _ _ _ => delabAvxBinOp (← `(x64_avx_op| pcmpgtq)) aw
++  | AvxOperation.pminsd  _ _ _ => delabAvxBinOp (← `(x64_avx_op| pminsd))  aw
++  | AvxOperation.pabsd   _ _ _ => delabAvxBinOp (← `(x64_avx_op| pabsd))   aw
++  | AvxOperation.pblendvb _ _ _ => delabXmm0Op (← `(x64_xmm0_op| pblendvb)) aw w?
++  | AvxOperation.movsd   _ _ _ =>
++    unless w? == some .W128 do failure
++    delabAvxBinOp (← `(x64_avx_op| movsd)) aw
++  | AvxOperation.pmovsxdq _ _ _ => delabSse64Op (← `(x64_sse64_op| pmovsxdq)) aw w?
++  | AvxOperation.movddup  _ _ _ => delabSse64Op (← `(x64_sse64_op| movddup))  aw w?
++  | AvxOperation.addsd    _ _ _ => delabSse64Op (← `(x64_sse64_op| addsd))    aw w?
++  | AvxOperation.subsd    _ _ _ => delabSse64Op (← `(x64_sse64_op| subsd))    aw w?
++  | AvxOperation.mulsd    _ _ _ => delabSse64Op (← `(x64_sse64_op| mulsd))    aw w?
++  | AvxOperation.divsd    _ _ _ => delabSse64Op (← `(x64_sse64_op| divsd))    aw w?
++  | AvxOperation.comisd   _ _ _ => delabSse64Op (← `(x64_sse64_op| comisd))   aw w?
++  | AvxOperation.psrldq _ _ _ =>
++    unless w? == some .W128 do failure
++    let dst ← withNaryArg 1 delabAvxReg
++    let imm := mkImm (← withNaryArg 2 delabConstExpr)
++    `(x64_instr| psrldq $imm:x64_imm, $dst:x64_avx_reg)
++  | AvxOperation.pinsrq _ _ _ _ =>
++    unless w? == some .W128 do failure
++    let dst ← withNaryArg 1 delabAvxReg
++    let src ← withNaryArg 2 (delabRegOrMemOperand aw)
++    let imm := mkImm (← withNaryArg 3 delabConstExpr)
++    `(x64_instr| pinsrq $imm:x64_imm, $src:x64_operand, $dst:x64_avx_reg)
++  | AvxOperation.movOut _ nExpr _ _ =>
++    unless w? == some .W128 do failure
++    let op ← delabMovGpOp nExpr
++    let dst ← withNaryArg 2 (delabRegOrMemOperand aw)
++    let src ← withNaryArg 3 delabAvxReg
++    `(x64_instr| $op:x64_mov_gp_op $src:x64_avx_reg, $dst:x64_operand)
++  | AvxOperation.movIn _ nExpr _ _ =>
++    unless w? == some .W128 do failure
++    let op ← delabMovGpOp nExpr
++    let dst ← withNaryArg 2 delabAvxReg
++    let src ← withNaryArg 3 (delabRegOrMemOperand aw)
++    `(x64_instr| $op:x64_mov_gp_op $src:x64_operand, $dst:x64_avx_reg)
++  | AvxOperation.cvtsi2sd _ nExpr _ _ =>
++    unless w? == some .W128 do failure
++    let some n := evalWidth? nExpr | failure
++    unless n == .W32 || n == .W64 do failure
++    let op := mkSuffixed `x64_cvtsi2sd_op "cvtsi2sd" (widthSuffix (some n))
++    let dst ← withNaryArg 2 delabAvxReg
++    let src ← withNaryArg 3 (delabRegOrMemOperand aw)
++    `(x64_instr| $op:x64_cvtsi2sd_op $src:x64_operand, $dst:x64_avx_reg)
++  | AvxOperation.cvttsd2si _ _ _ _ =>
++    unless w? == some .W128 do failure
++    let dst ← withNaryArg 2 delabReg
++    let src ← withNaryArg 3 (delabAvxRegOrMem aw)
++    `(x64_instr| cvttsd2si $src:x64_avx_operand, $dst:x64_reg)
+   | AvxOperation.vpaddd   _ _ _ _ => delabAvx3Op (← `(x64_avx3_op| vpaddd))   aw
+   | AvxOperation.vpshufb  _ _ _ _ => delabAvx3Op (← `(x64_avx3_op| vpshufb))  aw
+   | AvxOperation.vpermi2q _ _ _ _ => delabAvx3Op (← `(x64_avx3_op| vpermi2q)) aw
+diff --git a/Kraken/X64/Parser/Elab.lean b/Kraken/X64/Parser/Elab.lean
+index 3fd7713..5cac566 100644
+--- a/Kraken/X64/Parser/Elab.lean
++++ b/Kraken/X64/Parser/Elab.lean
+@@ -573,6 +573,7 @@ def elabBinOp : String → TermElabM Expr
+   | "cmp"            => pure (mkConst ``Operation.cmp)
+   | "test"           => pure (mkConst ``Operation.test)
+   | "btc"            => pure (mkConst ``Operation.btc)
++  | "bts"            => pure (mkConst ``Operation.bts)
+   | stem             => throwError "invalid binary instruction mnemonic '{stem}'"
+ 
+ /-- The `Operation` constructor for the stem of an `x64_rm_reg_op`. -/
+@@ -611,6 +612,18 @@ def elabAvxOp (stx : TSyntax `x64_avx_op) : X64ElabM Expr := withRef stx do
+   | `(x64_avx_op| pshufb)      => pure (mkConst ``AvxOperation.pshufb)
+   | `(x64_avx_op| sha256msg1)  => mkXmmOp ``AvxOperation.sha256msg1
+   | `(x64_avx_op| sha256msg2)  => mkXmmOp ``AvxOperation.sha256msg2
++  | `(x64_avx_op| pxor)        => pure (mkConst ``AvxOperation.pxor)
++  | `(x64_avx_op| por)         => pure (mkConst ``AvxOperation.por)
++  | `(x64_avx_op| pand)        => pure (mkConst ``AvxOperation.pand)
++  | `(x64_avx_op| pandn)       => pure (mkConst ``AvxOperation.pandn)
++  | `(x64_avx_op| paddq)       => pure (mkConst ``AvxOperation.paddq)
++  | `(x64_avx_op| psubd)       => pure (mkConst ``AvxOperation.psubd)
++  | `(x64_avx_op| psubq)       => pure (mkConst ``AvxOperation.psubq)
++  | `(x64_avx_op| pcmpeqd)     => pure (mkConst ``AvxOperation.pcmpeqd)
++  | `(x64_avx_op| pcmpgtq)     => pure (mkConst ``AvxOperation.pcmpgtq)
++  | `(x64_avx_op| pminsd)      => pure (mkConst ``AvxOperation.pminsd)
++  | `(x64_avx_op| pabsd)       => pure (mkConst ``AvxOperation.pabsd)
++  | `(x64_avx_op| movsd)       => mkXmmOp ``AvxOperation.movsd
+   | _ =>
+     let (stem, sfx) ← splitSuffixed stx
+     match stem, sfx with
+@@ -627,6 +640,25 @@ def elabAvxOp (stx : TSyntax `x64_avx_op) : X64ElabM Expr := withRef stx do
+     | "sub",     "ps"                  => pure (mkConst ``AvxOperation.subps)
+     | _, _                             => throwError "invalid AVX mnemonic"
+ 
++/-- The `AvxOperation` constructor of an `x64_sse64_op`. -/
++def elabSse64Op (stx : TSyntax `x64_sse64_op) : X64ElabM Expr := withRef stx do
++  match stx with
++  | `(x64_sse64_op| pmovsxdq) => mkXmmOp ``AvxOperation.pmovsxdq
++  | `(x64_sse64_op| movddup)  => mkXmmOp ``AvxOperation.movddup
++  | `(x64_sse64_op| addsd)    => mkXmmOp ``AvxOperation.addsd
++  | `(x64_sse64_op| subsd)    => mkXmmOp ``AvxOperation.subsd
++  | `(x64_sse64_op| mulsd)    => mkXmmOp ``AvxOperation.mulsd
++  | `(x64_sse64_op| divsd)    => mkXmmOp ``AvxOperation.divsd
++  | `(x64_sse64_op| comisd)   => mkXmmOp ``AvxOperation.comisd
++  | _                         => throwError "invalid SSE mnemonic"
++
++/-- The `AvxOperation` constructor of an `x64_xmm0_op`. -/
++def elabXmm0Op (stx : TSyntax `x64_xmm0_op) : X64ElabM Expr := withRef stx do
++  match stx with
++  | `(x64_xmm0_op| sha256rnds2) => mkXmmOp ``AvxOperation.sha256rnds2
++  | `(x64_xmm0_op| pblendvb)    => mkXmmOp ``AvxOperation.pblendvb
++  | _                           => throwError "invalid SSE mnemonic"
++
+ /-- The `Operation` constructor for the stem of an `x64_bmi2_shift_op`. -/
+ def elabBmi2ShiftOp : String → TermElabM Expr
+   | "shlx" => pure (mkConst ``Operation.shlx)
+@@ -684,6 +716,13 @@ def evalVmovGpWidth (stx : TSyntax `x64_vmov_gp_op) : TermElabM Width := withRef
+   | `(x64_vmov_gp_op| vmovq) => pure .W64
+   | _                        => throwError "invalid VEX scalar move mnemonic"
+ 
++/-- The scalar transfer width of `movd` (`.W32`) or `movq` (`.W64`). -/
++def evalMovGpWidth (stx : TSyntax `x64_mov_gp_op) : TermElabM Width := withRef stx do
++  match stx with
++  | `(x64_mov_gp_op| movd) => pure .W32
++  | `(x64_mov_gp_op| movq) => pure .W64
++  | _                      => throwError "invalid SSE scalar move mnemonic"
++
+ /-- The `Operation` constructor for the stem of an `x64_shift_op`. -/
+ def elabShiftOp : String → TermElabM Expr
+   | "shl" | "sal" => pure (mkConst ``Operation.shl)
+@@ -817,17 +856,23 @@ def elabInstr (stx : TSyntax `x64_instr) : TermElabM Expr := withRef stx do
+       let src ← elabAvxRegOrMem src
+       let dst ← elabAvxRegOrMem dst
+       mkAppWidth mk #[dst, src]
+-  | `(x64_instr| sha256rnds2 $src:x64_avx_operand, $dst:x64_avx_operand) =>
++  | `(x64_instr| $op:x64_sse64_op $src:x64_avx_operand, $dst:x64_avx_reg) =>
+     mkAvxInstr do
+-      let mk ← mkXmmOp ``AvxOperation.sha256rnds2
++      let mk ← elabSse64Op op
++      let src ← elabAvxRegOrMem src
++      let dst ← elabAvxReg dst
++      mkAppWidth mk #[dst, src]
++  | `(x64_instr| $op:x64_xmm0_op $src:x64_avx_operand, $dst:x64_avx_operand) =>
++    mkAvxInstr do
++      let mk ← elabXmm0Op op
+       let src ← elabAvxRegOrMem src
+       let dst ← elabAvxRegOrMem dst
+       mkAppWidth mk #[dst, src]
+-  | `(x64_instr| sha256rnds2 $r0:x64_avx_reg, $src:x64_avx_operand, $dst:x64_avx_operand) =>
++  | `(x64_instr| $op:x64_xmm0_op $r0:x64_avx_reg, $src:x64_avx_operand, $dst:x64_avx_operand) =>
+     unless (← evalAvxReg r0) == ⟨.W128, .xmm .mm0⟩ do
+-      throwErrorAt r0 "the implicit operand of sha256rnds2 is %xmm0"
++      throwErrorAt r0 m!"the implicit operand of {op} is %xmm0"
+     mkAvxInstr do
+-      let mk ← mkXmmOp ``AvxOperation.sha256rnds2
++      let mk ← elabXmm0Op op
+       let src ← elabAvxRegOrMem src
+       let dst ← elabAvxRegOrMem dst
+       mkAppWidth mk #[dst, src]
+@@ -869,6 +914,41 @@ def elabInstr (stx : TSyntax `x64_instr) : TermElabM Expr := withRef stx do
+       mkAppWidth (mkConst ``AvxOperation.vmovIn) #[toExpr n, dst, src]
+   | `(x64_instr| vzeroupper) =>
+     pure (toExpr (Instr.avx .W64 .W128 .vzeroupper))
++  | `(x64_instr| $op:x64_mov_gp_op $src:x64_avx_reg, $dst:x64_operand) =>
++    let n ← evalMovGpWidth op
++    mkAvxInstr (width? := some .W128) do
++      let src ← elabAvxReg src
++      let (dst, _) ← withOperandWidth (some n) (elabRegOrMemOperand dst)
++      mkAppWidth (mkConst ``AvxOperation.movOut) #[toExpr n, dst, src]
++  | `(x64_instr| $op:x64_mov_gp_op $src:x64_operand, $dst:x64_avx_reg) =>
++    let n ← evalMovGpWidth op
++    mkAvxInstr (width? := some .W128) do
++      let (src, _) ← withOperandWidth (some n) (elabRegOrMemOperand src)
++      let dst ← elabAvxReg dst
++      mkAppWidth (mkConst ``AvxOperation.movIn) #[toExpr n, dst, src]
++  | `(x64_instr| psrldq $imm:x64_imm, $dst:x64_avx_reg) =>
++    mkAvxInstr (width? := some .W128) do
++      let imm ← elabImm imm
++      let dst ← elabAvxReg dst
++      mkAppWidth (mkConst ``AvxOperation.psrldq) #[dst, imm]
++  | `(x64_instr| pinsrq $imm:x64_imm, $src:x64_operand, $dst:x64_avx_reg) =>
++    mkAvxInstr (width? := some .W128) do
++      let imm ← elabImm imm
++      let (src, _) ← withOperandWidth (some .W64) (elabRegOrMemOperand src)
++      let dst ← elabAvxReg dst
++      mkAppWidth (mkConst ``AvxOperation.pinsrq) #[dst, src, imm]
++  | `(x64_instr| $op:x64_cvtsi2sd_op $src:x64_operand, $dst:x64_avx_reg) =>
++    let n? ← evalSuffixWidth? op
++    mkAvxInstr (width? := some .W128) do
++      let (src, n) ← withOperandWidth n? (elabRegOrMemOperand src)
++      if n.isMVar then throwError "could not infer operand width"
++      let dst ← elabAvxReg dst
++      mkAppWidth (mkConst ``AvxOperation.cvtsi2sd) #[n, dst, src]
++  | `(x64_instr| cvttsd2si $src:x64_avx_operand, $dst:x64_reg) =>
++    mkAvxInstr (width? := some .W128) do
++      let src ← elabAvxRegOrMem src
++      let (dst, n) ← withOperandWidth none (elabReg dst)
++      mkAppWidth (mkConst ``AvxOperation.cvttsd2si) #[n, dst, src]
+   | `(x64_instr| $op:x64_xchg_op $op1:x64_operand, $op2:x64_operand) =>
+     let width? ← evalSuffixWidth? op
+     mkRegularInstr (width? := width?) do
+@@ -948,6 +1028,14 @@ def elabInstr (stx : TSyntax `x64_instr) : TermElabM Expr := withRef stx do
+     mkClosedInstr .cld
+   | `(x64_instr| std) =>
+     mkClosedInstr .std
++  | `(x64_instr| syscall) =>
++    mkClosedInstr .syscall
++  | `(x64_instr| cbtw) => pure (toExpr (Instr.regular .W64 .W16 .cbw))
++  | `(x64_instr| cwtl) => pure (toExpr (Instr.regular .W64 .W32 .cbw))
++  | `(x64_instr| cltq) => pure (toExpr (Instr.regular .W64 .W64 .cbw))
++  | `(x64_instr| cwtd) => pure (toExpr (Instr.regular .W64 .W16 .cwd))
++  | `(x64_instr| cltd) => pure (toExpr (Instr.regular .W64 .W32 .cwd))
++  | `(x64_instr| cqto) => pure (toExpr (Instr.regular .W64 .W64 .cwd))
+   | `(x64_instr| call $target:x64_operand) | `(x64_instr| callq $target:x64_operand) =>
+     mkRegularInstr (width? := some .W64) do
+       let mk := mkConst ``Operation.call
+diff --git a/Kraken/X64/Parser/Syntax.lean b/Kraken/X64/Parser/Syntax.lean
+index 0a3dcb0..770bd23 100644
+--- a/Kraken/X64/Parser/Syntax.lean
++++ b/Kraken/X64/Parser/Syntax.lean
+@@ -264,6 +264,8 @@ syntax_affixed (suffixes := bwlq) "cmp" : x64_bin_op
+ syntax_affixed (suffixes := bwlq) "test" : x64_bin_op
+ /-- Bit test and complement (`CF ← Bit(dst, src); Bit(dst, src) ← ~Bit(dst, src)`). -/
+ syntax_affixed (suffixes := wlq) "btc" : x64_bin_op
++/-- Bit test and set (`CF ← Bit(dst, src); Bit(dst, src) ← 1`). -/
++syntax_affixed (suffixes := wlq) "bts" : x64_bin_op
+ 
+ /-- Binary carry-chain and bit-count/scan mnemonics (`adcx*`, `adox*`, `tzcnt*`, `lzcnt*`, `bsr*`, `popcnt*`) taking `(src : RegOrMem, dst : Reg)`. -/
+ declare_syntax_cat x64_rm_reg_op (behavior := both)
+@@ -357,6 +359,55 @@ syntax &"pshufb" : x64_avx_op
+ syntax &"sha256msg1" : x64_avx_op
+ /-- Perform a final calculation for the next four SHA-256 message dwords. -/
+ syntax &"sha256msg2" : x64_avx_op
++/-- Bitwise exclusive OR (SSE2). -/
++syntax &"pxor" : x64_avx_op
++/-- Bitwise OR (SSE2). -/
++syntax &"por" : x64_avx_op
++/-- Bitwise AND (SSE2). -/
++syntax &"pand" : x64_avx_op
++/-- Bitwise AND of the complemented destination with the source (SSE2). -/
++syntax &"pandn" : x64_avx_op
++/-- Add packed 64-bit integers (SSE2). -/
++syntax &"paddq" : x64_avx_op
++/-- Subtract packed 32-bit integers (SSE2). -/
++syntax &"psubd" : x64_avx_op
++/-- Subtract packed 64-bit integers (SSE2). -/
++syntax &"psubq" : x64_avx_op
++/-- Compare packed 32-bit integers for equality (SSE2). -/
++syntax &"pcmpeqd" : x64_avx_op
++/-- Compare packed signed 64-bit integers for greater than (SSE4.2). -/
++syntax &"pcmpgtq" : x64_avx_op
++/-- Minimum of packed signed 32-bit integers (SSE4.1). -/
++syntax &"pminsd" : x64_avx_op
++/-- Absolute value of packed 32-bit integers (SSSE3). -/
++syntax &"pabsd" : x64_avx_op
++/-- Move or merge a scalar double-precision value (SSE2). -/
++syntax &"movsd" : x64_avx_op
++
++/-- SSE mnemonics with an xmm register destination and a source of which they read the low 64 bits
++    (`src, dst`). -/
++declare_syntax_cat x64_sse64_op (behavior := both)
++/-- Sign-extend two packed 32-bit integers to 64 bits (SSE4.1). -/
++syntax &"pmovsxdq" : x64_sse64_op
++/-- Duplicate a double-precision value into both halves (SSE3). -/
++syntax &"movddup" : x64_sse64_op
++/-- Add scalar double-precision values (SSE2). -/
++syntax &"addsd" : x64_sse64_op
++/-- Subtract scalar double-precision values (SSE2). -/
++syntax &"subsd" : x64_sse64_op
++/-- Multiply scalar double-precision values (SSE2). -/
++syntax &"mulsd" : x64_sse64_op
++/-- Divide scalar double-precision values (SSE2). -/
++syntax &"divsd" : x64_sse64_op
++/-- Compare scalar double-precision values, setting `ZF`, `PF` and `CF` (SSE2). -/
++syntax &"comisd" : x64_sse64_op
++
++/-- SSE mnemonics with an implicit `%xmm0` operand, which AT&T syntax may spell out first. -/
++declare_syntax_cat x64_xmm0_op (behavior := both)
++/-- Perform two rounds of SHA-256, with the message and round constants in `%xmm0`. -/
++syntax &"sha256rnds2" : x64_xmm0_op
++/-- Blend bytes under the mask in `%xmm0` (SSE4.1). -/
++syntax &"pblendvb" : x64_xmm0_op
+ 
+ /-- SSE/AVX vector instruction mnemonics taking an 8-bit immediate (`$imm, src, dst`). -/
+ declare_syntax_cat x64_avx_imm_op (behavior := both)
+@@ -398,6 +449,18 @@ syntax &"vmovd" : x64_vmov_gp_op
+ /-- Move quadword between XMM and 64-bit GPR/memory or XMM (zeroing upper bits). -/
+ syntax &"vmovq" : x64_vmov_gp_op
+ 
++/-- Legacy SSE 32/64-bit transfer mnemonics (`movd`, `movq`). -/
++declare_syntax_cat x64_mov_gp_op (behavior := both)
++/-- Move doubleword between XMM and 32-bit GPR/memory (zeroing bits 32 to 127). -/
++syntax &"movd" : x64_mov_gp_op
++/-- Move quadword between XMM and 64-bit GPR/memory (zeroing bits 64 to 127). -/
++syntax &"movq" : x64_mov_gp_op
++
++/-- Conversion of a signed integer to a scalar double-precision value (`cvtsi2sd*`). -/
++declare_syntax_cat x64_cvtsi2sd_op (behavior := both)
++/-- Convert a 32- or 64-bit signed integer to a double-precision value. -/
++syntax_affixed (suffixes := lq) "cvtsi2sd" : x64_cvtsi2sd_op
++
+ /-- Exchange register/memory with register (`xchg*`) mnemonics. -/
+ declare_syntax_cat x64_xchg_op (behavior := both)
+ /-- Exchange register/memory with register. -/
+@@ -503,8 +566,9 @@ syntax withPosition(&"movzx" ppSpace lineEq x64_reg ", " lineEq x64_reg) : x64_i
+ syntax withPosition(x64_ext_mov_op ppSpace lineEq x64_operand ", " lineEq x64_reg) : x64_instr
+ syntax withPosition(x64_lea_op ppSpace lineEq x64_mem ", " lineEq x64_reg) : x64_instr
+ syntax withPosition(x64_avx_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+-syntax withPosition(&"sha256rnds2" ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+-syntax withPosition(&"sha256rnds2" ppSpace lineEq x64_avx_reg ", "  x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
++syntax withPosition(x64_sse64_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_reg) : x64_instr
++syntax withPosition(x64_xmm0_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
++syntax withPosition(x64_xmm0_op ppSpace lineEq x64_avx_reg ", "  x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+ syntax withPosition(x64_avx3_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+ syntax withPosition(x64_avx_imm_op ppSpace lineEq x64_imm ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+ syntax withPosition(x64_avx3_imm_op ppSpace lineEq x64_imm ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+@@ -512,6 +576,14 @@ syntax (priority := low) withPosition(x64_vmov_gp_op ppSpace lineEq x64_avx_reg
+ syntax withPosition(x64_vmov_gp_op ppSpace lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
+ syntax withPosition(x64_vmov_gp_op ppSpace lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
+ syntax &"vzeroupper" : x64_instr
++-- Below `movq` between general-purpose operands, for which `$sym` in `movq $sym, %rax` also reads as
++-- an antiquotation of an xmm register.
++syntax (priority := low) withPosition(x64_mov_gp_op ppSpace lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
++syntax withPosition(x64_mov_gp_op ppSpace lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
++syntax withPosition(&"psrldq" ppSpace lineEq x64_imm ", " lineEq x64_avx_reg) : x64_instr
++syntax withPosition(&"pinsrq" ppSpace lineEq x64_imm ", " lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
++syntax withPosition(x64_cvtsi2sd_op ppSpace lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
++syntax withPosition(&"cvttsd2si" ppSpace lineEq x64_avx_operand ", " lineEq x64_reg) : x64_instr
+ syntax withPosition(x64_xchg_op ppSpace lineEq x64_operand ", " lineEq x64_operand) : x64_instr
+ syntax withPosition(x64_rorx_op ppSpace lineEq x64_operand ", " lineEq x64_operand ", " lineEq x64_reg) : x64_instr
+ syntax withPosition(x64_bmi2_shift_op ppSpace lineEq x64_reg ", " lineEq x64_operand ", " lineEq x64_reg) : x64_instr
+@@ -530,6 +602,15 @@ syntax &"ret"  : x64_instr
+ syntax &"retq" : x64_instr
+ syntax &"cld"  : x64_instr
+ syntax &"std"  : x64_instr
++syntax &"syscall" : x64_instr
++-- Sign extension within the accumulator (`cbtw`, `cwtl`, `cltq`), or into the data register (`cwtd`,
++-- `cltd`, `cqto`)
++syntax &"cbtw" : x64_instr
++syntax &"cwtl" : x64_instr
++syntax &"cltq" : x64_instr
++syntax &"cwtd" : x64_instr
++syntax &"cltd" : x64_instr
++syntax &"cqto" : x64_instr
+ syntax withPosition(&"call"  ppSpace lineEq x64_operand) : x64_instr
+ syntax withPosition(&"callq" ppSpace lineEq x64_operand) : x64_instr
+ syntax withPosition(&"jmp"   ppSpace lineEq x64_operand) : x64_instr
+diff --git a/Kraken/X64/PrintATT.lean b/Kraken/X64/PrintATT.lean
+index c55fd11..77f2d0c 100644
+--- a/Kraken/X64/PrintATT.lean
++++ b/Kraken/X64/PrintATT.lean
+@@ -76,6 +76,8 @@ def operation {w} (aw : Width) (op : Operation w) : String :=
+   | .movzx (w' := w') d x@(.mem _) => s!"movz{suffix w'}{s} {rm aw x}, {rm aw d}"
+   | .movsx d x => s!"movsx {rm aw x}, {rm aw d}"
+   | .movzx d x => s!"movzx {rm aw x}, {rm aw d}"
++  | .cbw => match w with | .W16 => "cbtw" | .W32 => "cwtl" | _ => "cltq"
++  | .cwd => match w with | .W16 => "cwtd" | .W32 => "cltd" | _ => "cqto"
+   | .push x => one "push" (operand aw x)
+   | .pop d => one "pop" (rm aw d)
+   | .movs rep => s!"{stringPrefix aw rep}movs{s}"
+@@ -120,6 +122,7 @@ def operation {w} (aw : Width) (op : Operation w) : String :=
+   | .bsr d x => s!"bsr {rm aw x}, {reg d}"
+   | .popcnt d x => s!"popcnt {rm aw x}, {reg d}"
+   | .btc d x => two "btc" (operand aw x) (rm aw d)
++  | .bts d x => two "bts" (operand aw x) (rm aw d)
+   | .xchg d x => two "xchg" (reg x) (rm aw d)
+   | .rorx d x imm => s!"rorx ${const imm}, {rm aw x}, {reg d}"
+   | .shlx d x c => s!"shlx {reg c}, {rm aw x}, {reg d}"
+@@ -132,6 +135,7 @@ def operation {w} (aw : Width) (op : Operation w) : String :=
+   | .jmp t => s!"jmp {target aw t}"
+   | .call t => s!"call {target aw t}"
+   | .ret => "ret"
++  | .syscall => "syscall"
+   | .nop 1 => "nop"
+   | .nop n => s!"nop {n}"
+   | .nopalign a none => s!".align {a}"
+@@ -155,6 +159,32 @@ def avxOperation {w} (aw : Width) (op : AvxOperation w) : String :=
+   | .pshufd d x i => s!"pshufd ${const i}, {avxRm aw x}, {avxRm aw d}"
+   | .palignr d x i => s!"palignr ${const i}, {avxRm aw x}, {avxRm aw d}"
+   | .pblendw d x i => s!"pblendw ${const i}, {avxRm aw x}, {avxRm aw d}"
++  | .pxor d x => two "pxor" d x
++  | .por d x => two "por" d x
++  | .pand d x => two "pand" d x
++  | .pandn d x => two "pandn" d x
++  | .paddq d x => two "paddq" d x
++  | .psubd d x => two "psubd" d x
++  | .psubq d x => two "psubq" d x
++  | .pcmpeqd d x => two "pcmpeqd" d x
++  | .pcmpgtq d x => two "pcmpgtq" d x
++  | .pminsd d x => two "pminsd" d x
++  | .pabsd d x => two "pabsd" d x
++  | .pblendvb d x => s!"pblendvb %xmm0, {avxRm aw x}, {avxRm aw d}"
++  | .pmovsxdq d x => s!"pmovsxdq {avxRm aw x}, {avxReg d}"
++  | .movddup d x => s!"movddup {avxRm aw x}, {avxReg d}"
++  | .psrldq d i => s!"psrldq ${const i}, {avxReg d}"
++  | .pinsrq d x i => s!"pinsrq ${const i}, {rm aw x}, {avxReg d}"
++  | .movIn n d x => s!"{movName n} {rm aw x}, {avxReg d}"
++  | .movOut n d x => s!"{movName n} {avxReg x}, {rm aw d}"
++  | .movsd d x => two "movsd" d x
++  | .addsd d x => s!"addsd {avxRm aw x}, {avxReg d}"
++  | .subsd d x => s!"subsd {avxRm aw x}, {avxReg d}"
++  | .mulsd d x => s!"mulsd {avxRm aw x}, {avxReg d}"
++  | .divsd d x => s!"divsd {avxRm aw x}, {avxReg d}"
++  | .comisd a b => s!"comisd {avxRm aw b}, {avxReg a}"
++  | .cvtsi2sd n d x => s!"cvtsi2sd{suffix n} {rm aw x}, {avxReg d}"
++  | .cvttsd2si _ d x => s!"cvttsd2si {avxRm aw x}, {reg d}"
+   | .vmovdqu d x => two "vmovdqu" d x
+   | .vmovIn n d x => s!"{vmovName n} {rm aw x}, {avxReg d}"
+   | .vmovOut n d x => s!"{vmovName n} {avxReg x}, {rm aw d}"
+diff --git a/Kraken/X64/PrintIntel.lean b/Kraken/X64/PrintIntel.lean
+index 989b90f..817116f 100644
+--- a/Kraken/X64/PrintIntel.lean
++++ b/Kraken/X64/PrintIntel.lean
+@@ -103,6 +103,13 @@ def AvxRegOrMem.toStr {w} (rm : AvxRegOrMem w) (addr_w : Width := .W64) : String
+     | .W128 => "XMMWORD PTR " ++ a.toStr addr_w
+ instance {w} : ToString (AvxRegOrMem w) where toString rm := rm.toStr
+ 
++/-- An SSE source operand of which an instruction reads only the low `n` bits (see
++    `AvxRegOrMem.interpLow`): a memory operand is `n` bits wide. -/
++def AvxRegOrMem.toStrLow {w} (rm : AvxRegOrMem w) (n : Width) (addr_w : Width := .W64) : String :=
++  match rm with
++  | .avx r => toString r
++  | .mem a => (RegOrMem.mem (w := n) a).toStr addr_w
++
+ def Operand.toStr {w} (op : Operand w) (addr_w : Width := .W64) : String := match op with
+   | .regOrMem rm => rm.toStr addr_w
+   | .imm (.int64 i) => toString i
+@@ -143,6 +150,8 @@ def Operation.toStr {w} (op : Operation w) (addr_w : Width := .W64) : String :=
+     let m := if w == .W64 && w' == .W32 then "movsxd" else "movsx"
+     s!"{m} {dst.toStr addr_w}, {src.toStr addr_w}"
+   | .movzx dst src => s!"movzx {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .cbw => match w with | .W16 => "cbw" | .W32 => "cwde" | _ => "cdqe"
++  | .cwd => match w with | .W16 => "cwd" | .W32 => "cdq" | _ => "cqo"
+   | .push src => s!"push {src.toStr addr_w}"
+   | .pop dst => s!"pop {dst.toStr addr_w}"
+   | .movs rep => s!"{stringPrefix addr_w rep}movs{stringSuffix w}"
+@@ -187,6 +196,7 @@ def Operation.toStr {w} (op : Operation w) (addr_w : Width := .W64) : String :=
+   | .bsr dst src => s!"bsr {dst}, {src.toStr addr_w}"
+   | .popcnt dst src => s!"popcnt {dst}, {src.toStr addr_w}"
+   | .btc dst src => s!"btc {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .bts dst src => s!"bts {dst.toStr addr_w}, {src.toStr addr_w}"
+   | .xchg dst src => s!"xchg {dst.toStr addr_w}, {src}"
+   | .rorx dst src imm => s!"rorx {dst}, {src.toStr addr_w}, {imm}"
+   | .shlx dst src cnt => s!"shlx {dst}, {src.toStr addr_w}, {cnt}"
+@@ -199,14 +209,18 @@ def Operation.toStr {w} (op : Operation w) (addr_w : Width := .W64) : String :=
+   | .jmp tgt => s!"jmp {tgt.toStr addr_w}"
+   | .call tgt => s!"call {tgt.toStr addr_w}"
+   | .ret => "ret"
++  | .syscall => "syscall"
+   | .nop n => s!".nops {n}"
+   | .nopalign a none => s!".align {a}"
+   | .nopalign a (some p) => s!".align {a}, {p}"
+   | .prefetch h src => s!"prefetch{h} BYTE PTR {src.toStr addr_w}"
+ instance {w} : ToString (Operation w) where toString op := op.toStr
+ 
+-/-- The mnemonic of a move between a vector register and 32 or 64 bits elsewhere. -/
+-def vmovName (n : Width) : String := if n == .W32 then "vmovd" else "vmovq"
++/-- The mnemonic of a legacy move between a vector register and 32 or 64 bits elsewhere. -/
++def movName (n : Width) : String := if n == .W32 then "movd" else "movq"
++
++/-- The mnemonic of a VEX move between a vector register and 32 or 64 bits elsewhere. -/
++def vmovName (n : Width) : String := "v" ++ movName n
+ 
+ def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : String := match op with
+   | .movups dst src => s!"movups {dst.toStr addr_w}, {src.toStr addr_w}"
+@@ -223,6 +237,32 @@ def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : Stri
+   | .pshufd dst src imm => s!"pshufd {dst.toStr addr_w}, {src.toStr addr_w}, {imm}"
+   | .palignr dst src imm => s!"palignr {dst.toStr addr_w}, {src.toStr addr_w}, {imm}"
+   | .pblendw dst src imm => s!"pblendw {dst.toStr addr_w}, {src.toStr addr_w}, {imm}"
++  | .pxor dst src => s!"pxor {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .por dst src => s!"por {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pand dst src => s!"pand {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pandn dst src => s!"pandn {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .paddq dst src => s!"paddq {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .psubd dst src => s!"psubd {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .psubq dst src => s!"psubq {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pcmpeqd dst src => s!"pcmpeqd {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pcmpgtq dst src => s!"pcmpgtq {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pminsd dst src => s!"pminsd {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pabsd dst src => s!"pabsd {dst.toStr addr_w}, {src.toStr addr_w}"
++  | .pblendvb dst src => s!"pblendvb {dst.toStr addr_w}, {src.toStr addr_w}, xmm0"
++  | .pmovsxdq dst src => s!"pmovsxdq {dst}, {src.toStrLow .W64 addr_w}"
++  | .movddup dst src => s!"movddup {dst}, {src.toStrLow .W64 addr_w}"
++  | .psrldq dst imm => s!"psrldq {dst}, {imm}"
++  | .pinsrq dst src imm => s!"pinsrq {dst}, {src.toStr addr_w}, {imm}"
++  | .movIn n dst src => s!"{movName n} {dst}, {src.toStr addr_w}"
++  | .movOut n dst src => s!"{movName n} {dst.toStr addr_w}, {src}"
++  | .movsd dst src => s!"movsd {dst.toStrLow .W64 addr_w}, {src.toStrLow .W64 addr_w}"
++  | .addsd dst src => s!"addsd {dst}, {src.toStrLow .W64 addr_w}"
++  | .subsd dst src => s!"subsd {dst}, {src.toStrLow .W64 addr_w}"
++  | .mulsd dst src => s!"mulsd {dst}, {src.toStrLow .W64 addr_w}"
++  | .divsd dst src => s!"divsd {dst}, {src.toStrLow .W64 addr_w}"
++  | .comisd a b => s!"comisd {a}, {b.toStrLow .W64 addr_w}"
++  | .cvtsi2sd _ dst src => s!"cvtsi2sd {dst}, {src.toStr addr_w}"
++  | .cvttsd2si _ dst src => s!"cvttsd2si {dst}, {src.toStrLow .W64 addr_w}"
+   | .vmovdqu dst src => s!"vmovdqu {dst.toStr addr_w}, {src.toStr addr_w}"
+   | .vmovIn n dst src => s!"{vmovName n} {dst}, {src.toStr addr_w}"
+   | .vmovOut n dst src => s!"{vmovName n} {dst.toStr addr_w}, {src}"
+-- 
+2.50.1
+
