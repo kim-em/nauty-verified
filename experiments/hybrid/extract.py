@@ -45,7 +45,9 @@ def extract(binary, name="nextelement"):
 
 
 if __name__ == "__main__":
-    start, lines, sizes, addresses = extract(Path(sys.argv[1]))
+    # The optional symbol selects another linked routine (default nextelement).
+    symbol_name = sys.argv[3] if len(sys.argv) > 3 else "nextelement"
+    start, lines, sizes, addresses = extract(Path(sys.argv[1]), symbol_name)
     name = sys.argv[2] if len(sys.argv) > 2 else "leafProgram"
     print("import Kraken.X64.Parser\nimport Kraken.X64.OmniSemantics\nopen Kraken.X64.Parser")
     print(f"def {name} : Program := ⸨prog|")
