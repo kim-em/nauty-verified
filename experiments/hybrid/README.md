@@ -1,6 +1,8 @@
 # Replacing dense nauty’s compiled nextelement
 
-The experiment declares `nextelement` external in the verified dense Clight program, compiles the callers with CompCert4Lean, and links them with a separate object containing the 73-byte System V AMD64 implementation. It proves the whole search at the CompCert Asm level and checks the native call and return at each of the 13 direct call sites. A whole-program theorem for the modified native executable is still open.
+The experiment declares `nextelement` external in the verified dense Clight program, compiles the callers with CompCert4Lean, and links them with a separate object containing the 73-byte System V AMD64 implementation.
+
+**End-to-end theorem (track 2, dense):** `densenauty_track2` in [Track2.lean](Track2.lean). It combines three results. The first is the compiler equation for the linked program. The second is whole-program correctness at CompCert Asm, where `nextelement` is an external whose behaviour is Kraken's execution of the leaf bytes taken from the linked ELF. The third is the proved ABI bridge [`Abi.leaf_bridge`](Abi.lean): every native execution of those bytes from a state realizing CompCert's call state returns in a state realizing CompCert's successor state. The axiom audit reports only `propext`, `Classical.choice` and `Quot.sound`. The architecture decision is in [ARCHITECTURE.md](ARCHITECTURE.md), and the trusted base, including every named environment model, is in [TRUST.md](TRUST.md). The native-`main` simulation files below remain checked, but the theorem does not use them.
 
 ## What Lean proves
 

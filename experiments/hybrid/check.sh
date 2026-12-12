@@ -17,8 +17,14 @@ python3 "$here/link.py" "$c4l" "$compcert" "$out/original" "$out/external"
 elf="$out/external/dense-hybrid"
 pilot="$root/experiments/kraken"
 pin=7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# HYBRID_WORK keeps the module build directory for incremental proof work.
+if [[ -n ${HYBRID_WORK:-} ]]; then
+    work=$(realpath -m "$HYBRID_WORK")
+    rm -rf "$work"; mkdir -p "$work"
+else
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+fi
 if [[ -n ${KRAKEN_CHECKOUT:-} ]]; then
     checkout=$(realpath "$KRAKEN_CHECKOUT")
 else
@@ -61,7 +67,7 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,DenseMixed}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,DenseMixed}.lean "$work/modules/"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
 python3 "$here/native_globals.py" "$elf" "$out/external/asm.json" "$out/original/names.json" "$work/modules"
 python3 "$here/sites.py" --setup "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/NativeSetup.lean"
@@ -85,7 +91,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
     printf '%s\0' LinkedDataVars*.lean | xargs -0 -P 3 -n 1 bash -ec '
         "$0" -o "${1%.lean}.olean" "$1"
     ' "$lean_bin"
-    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram NativeSetup Sites DenseMixed Audit; do
+    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 NativeSetup Sites DenseMixed Audit; do
         mod=${mod%.lean}
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
@@ -95,6 +101,7 @@ import NautyVerified.Statement.Final
 import DenseMixed
 import ExternalCompile
 import FrameProgram
+import Track2
 import LinkedGlobals
 import NativeStores
 import EntryPoint
@@ -114,6 +121,10 @@ import FrameRegisters
 import LinkedEpilogues
 import Dispatch
 import Audit
+#audit NautyVerified.Hybrid.densenauty_track2
+#audit NautyVerified.Hybrid.densenauty_track2_correct
+#audit NautyVerified.Hybrid.Abi.leaf_bridge
+#print axioms NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.ZeroFill.linked_addresses
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions
 #audit NautyVerified.Hybrid.ZeroFill.linked_zalloc
@@ -201,4 +212,4 @@ LEAN
 cp "$work/modules"/{Programs,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 python3 "$here/replay.py" "$out/original/dense" "$elf"
 (cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json Programs.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json | tee SHA256SUMS)
-echo "Checked whole-search refinement at CompCert Asm and the listed linked-machine theorems. Whole-ELF refinement remains open."
+echo "Checked densenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."

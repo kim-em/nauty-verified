@@ -1,0 +1,51 @@
+# Track 2 architecture: where the end-to-end theorem is stated
+
+Decision (December 2026): **route (b)**. The end-to-end theorem is stated at CompCert Asm. The replaced routine is a CompCert external function. Its external-call behaviour is defined by Kraken's execution of the bytes of the routine in the linked ELF. A proved bridge theorem relates each CompCert Asm external step to the native execution of those bytes from every state that realizes the CompCert state under a small System V ABI model. The native-`main` simulation (route (a)) is shelved. Its files remain as checked infrastructure, but the end-to-end theorem no longer depends on them.
+
+## What the two routes need
+
+### (a) ELF-level simulation from native `main`
+
+Statement: under Kraken's semantics of the whole linked ELF, starting at the process entry state, every execution writes `expected G` and exits 0.
+
+Already done: the PC map (10,290 abstract positions onto 9,577 decoded instructions), the entry and return of all 72 functions, register moves, pointer spills, the zeroing allocator loop, initial data, the first `nv_read`, and one scalar SSE2 block.
+
+Still needed:
+
+1. A simulation invariant (register relation, memory placement for every CompCert block, the return-address chain, and the I/O trace) carried across **every** compiled instruction kind that occurs: about 60 opcodes, including all addressing modes, `idiv`/`cqto`, `setcc`, `cmov`, jump tables and indirect calls. In practice this means re-proving CompCert's printer, the assembler and the linker for this one 40 KB program, by translation validation against Kraken.
+2. Kraken support for every SSE2 scalar instruction the program executes. The pinned Kraken has no binary64 semantics; the local extension covers 14 instructions on one block.
+3. Native models of the libc calls behind `io_stdio.c` (`scanf`/`printf`/`malloc`/`exit`, dynamically linked). These are environment models in either route. Route (a) also has to relate them to the PLT/GOT and the dynamic loader, or link statically and model glibc's entry code.
+4. A memory-placement invariant for `malloc` blocks and for the CompCert stack frames as the native stack grows.
+
+Estimate: several person-months. The work grows with the size of the compiled program, and every C change invalidates part of it.
+
+Trusted base: Lean kernel; Kraken x86-64 model and decoder for every executed instruction (including the SSE2 extension); the ELF extraction and loader model; models of the libc functions or of the syscalls; CompCert's C frontend semantics. The CompCert printer, the assembler and the linker would no longer be trusted.
+
+### (b) CompCert Asm with a proved Kraken external (chosen)
+
+Statement: `densenauty_track2_correct`. For every valid input, every behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes `expected G`. `externalTarget` is CompCert4Lean's output for the dense C sources with `nextelement` declared external (`compileExternal_eq`). In `frameCalls`, the semantics of `nextelement` is `FrameExternal`: its result is whatever Kraken's execution of the linked leaf bytes returns from *every* System V frame holding the argument row. It is not taken from the specification. The bridge theorem `Abi.leaf_bridge` proves the following. Take any CompCert Asm step from a state at the external `nextelement`, any placement of CompCert blocks and code in the flat address space, and any native machine state at the leaf's linked address that realizes the CompCert state under `Abi.AtCall`. Then every Kraken execution of the linked bytes reaches the caller's return address in a state that realizes CompCert's successor state under `Abi.AtReturn`, with the data memory unchanged.
+
+Already done: everything except packaging. The whole-search theorem at CompCert Asm (`densenauty_frame_asm_correct`), the compiler equation, the CompCert external-call laws for the Kraken-defined external, and the general Kraken contract for the leaf.
+
+Still needed (this branch):
+
+1. `Abi.lean`: the audited ABI definitions (`Placement`, `AtCall`, `AtReturn`) and `leaf_bridge`. This includes inverting CompCert's `exec_step_external` and computing `undef_caller_save_regs`.
+2. `Track2.lean`: the named end-to-end theorem and the artifact identity (ELF hash, leaf bytes, compiled program).
+3. Audit entries in `check.sh` and a trust document.
+
+Estimate: days. Adding a routine is a contained task: a Kraken contract for its bytes, an `extcall_sem` defined from those bytes together with its `extcall_properties`, a Clight-level proof that the external agrees with the C definition, and one instance of the bridge. The ABI definitions are shared by all routines.
+
+Trusted base: Lean kernel; CompCert's C frontend semantics and memory model, and CompCert4Lean's x86-64 Asm semantics, expansion and printer; the system assembler and linker; `io_stdio.c` and the libc models in `Statement.extSem`. These are exactly track 1's boundary. Track 2 adds:
+
+* Kraken's x86-64 model and decoder at the pinned revision, for the 23 leaf instructions only;
+* the extraction of the leaf bytes from the linked ELF (`extract.py`, LLVM's disassembler, the parser under Kraken's nightly). The leaf's assembler output is not trusted, because the bytes are re-read from the linked ELF;
+* the ABI model `Abi.AtCall`/`Abi.AtReturn`. The trusted claim is that, when the linked program calls the external symbol, the native state realizes CompCert's Asm state in the sense of `AtCall`. Execution resumes after the return as CompCert Asm prescribes from any state that realizes it in the sense of `AtReturn`. Track 1 makes the same claim implicitly for every libc call, through the assembler and linker. Here it is a named Lean definition, and the leaf side is proved.
+
+## Why (b)
+
+* **A complete theorem soonest.** Route (b) can be finished now. Route (a) still requires a byte-level simulation of all 72 compiled functions and Kraken SSE2 semantics, which is months of work.
+* **No hidden hypotheses.** The theorem has only the harness hypotheses (valid `G`, `Encodes`, input consistency, and the behaviour of the fixed program). The leaf's preconditions (row readable, `0 < m`, `64m < 2^31`, `-1 ≤ pos < 64m`) appear in `FrameExternal`. A call that violated them would make CompCert's semantics go wrong, and the theorem excludes that behaviour. They are therefore proved at every reachable call, not assumed.
+* **Scales to many routines.** Every routine uses the same ABI definitions. The rest of the program is covered by the existing CompCert proof. A C change elsewhere re-runs the compiler equation and does not touch the routine proofs.
+* **Cost.** Route (b) keeps trusting the assembler and linker for the compiled C code, as track 1 does. It also trusts the ABI realization at each replaced routine. Route (a) would remove the assembler from the trusted base, but it would add a Kraken model of SSE2 and of every compiled instruction, and libc models would still be needed. Track 3 is the lane that eliminates the assembler, so the extra trust here is acceptable.
+
+The shelved route-(a) files (`Pc*.lean`, `EntryPoint.lean`, `MainFrame.lean`, `NativeFrame.lean`, ...) remain checked. They are the starting point if the assembler is ever to be removed from track 2's trusted base.
