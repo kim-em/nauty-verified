@@ -1,7 +1,8 @@
 """Materialize experimental naugraph translation units; keep upstream sources pinned.
 
 Each candidate is a function from the pinned naugraph.c text to the candidate text.
-`candidate_source` is the candidate the guard (c_guard.py) checks by default.
+`candidate_source` is the candidate the guard (c_guard.py) checks by default, and
+`sparse_candidate_source` the one it checks with `--sparse`.
 """
 from pathlib import Path
 
@@ -314,13 +315,15 @@ def sparse_marks_source(original):
 
 def sparse_hitlist_source(original):
     """nausparse.c: bestcell_sg's second pass over each cell's edges visits only the distinct
-    non-trivial cells the first pass hit, recorded in a list kept in HITS's unused upper half
-    (at most nnt <= n/2 cells are ever hit)."""
+    non-trivial cells the first pass hit, recorded in a list (`stack`) kept in HITS's unused
+    upper half (at most nnt <= n/2 cells are ever hit). The new locals reuse names nausparse.c
+    already has (`stack`, `hitcells`, `h`), so the identifier table, and with it the global
+    block numbering, stays stock's."""
     text = original.read_text()
     i, j = _region(text, "bestcell_sg(graph *g, int *lab", "\n}\n")
     body = text[i:j]
-    body = replace_once(body, "    int *work1b;\n", "    int *work1b,*hitlist;\n    int nhit,h;\n")
-    body = replace_once(body, "    work1b = work1 + (n/2);\n", "    work1b = work1 + (n/2);\n    hitlist = work3 + (n/2);\n")
+    body = replace_once(body, "    int *work1b;\n", "    int *work1b,*stack;\n    int hitcells,h;\n")
+    body = replace_once(body, "    work1b = work1 + (n/2);\n", "    work1b = work1 + (n/2);\n    stack = work3 + (n/2);\n")
     body = replace_once(body, """        for (j = 0; j < di; ++j)
         {
             k = NNTCELL[e[vi+j]];
@@ -335,19 +338,19 @@ def sparse_hitlist_source(original):
                 HITS[k] = 0;
             }
         }
-""", """        nhit = 0;
+""", """        hitcells = 0;
         for (j = 0; j < di; ++j)
         {
             k = NNTCELL[e[vi+j]];
             if (k != n)
             {
-                if (HITS[k] == 0) hitlist[nhit++] = k;
+                if (HITS[k] == 0) stack[hitcells++] = k;
                 ++HITS[k];
             }
         }
-        for (h = 0; h < nhit; ++h)
+        for (h = 0; h < hitcells; ++h)
         {
-            k = hitlist[h];
+            k = stack[h];
             if (HITS[k] < SIZE[k]) ++COUNT[i];
             HITS[k] = 0;
         }
@@ -357,6 +360,7 @@ def sparse_hitlist_source(original):
 
 SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source}
 candidate_source = trivial_out3a_source
+sparse_candidate_source = sparse_hitlist_source
 
 
 if __name__ == "__main__":

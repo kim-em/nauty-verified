@@ -128,7 +128,7 @@ abbrev markLoop : statement :=
 
 theorem args_ne_j : ∀ x, Args x → x ≠ id.j ∧ x ≠ id.tj := by
   intro x hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
