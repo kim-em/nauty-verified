@@ -46,7 +46,8 @@ def extract(binary, name="nextelement"):
 
 if __name__ == "__main__":
     start, lines, sizes, addresses = extract(Path(sys.argv[1]))
+    name = sys.argv[2] if len(sys.argv) > 2 else "leafProgram"
     print("import Kraken.X64.Parser\nimport Kraken.X64.OmniSemantics\nopen Kraken.X64.Parser")
-    print("def leafProgram : Program := ⸨prog|")
+    print(f"def {name} : Program := ⸨prog|")
     print("\n".join(lines))
     print("⸩")

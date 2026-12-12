@@ -1,0 +1,86 @@
+import Abi
+import SparseExternalCompile
+import SparsePrograms
+
+/-!
+# Track 2, sparse: the end-to-end theorem for the linked sparse hybrid ELF
+
+This is the counterpart of `Track2.lean` for `sparse-external/sparse-hybrid`.
+`SparsePrograms.lean` is generated from that ELF. It decodes the leaf at its
+`nextelement` symbol, proves those are exactly the dense leaf's instructions
+(`sparseLeafProgram_eq`), and checks the per-instruction addresses of
+`sparseLeafLayout` against the ELF.
+-/
+
+namespace NautyVerified.Hybrid.Sparse
+
+open CompCert4Lean Common.Events Common.Behaviors Common.Globalenvs
+open NautyVerified.Statement Hex.GraphIso Foundation.Numbers.Rocq.Coq
+
+/-! The artifact: the leaf at its checked address in the sparse linked ELF. -/
+local instance : Kraken.WellFormedLayout KrakenPilot.leaf := sparseLeafLayout
+
+local instance sparseSentinelFree : SentinelFree where
+  outside := by
+    unfold Kraken.Executable.directivesAtAddress leafExe
+    rw [Kraken.Program.withAddresses_toExecutable]
+    decide +kernel
+
+abbrev targetEnv := Genv.globalenv externalTarget
+
+/-- The block of the external `nextelement` in the compiled sparse program. -/
+def leafBlock := (Genv.find_symbol targetEnv Source.sparse.id.nextelement).getD (posOfNatDirect 1)
+
+set_option maxRecDepth 100000 in
+theorem leafAddress : Genv.symbol_address targetEnv Source.sparse.id.nextelement Lib.Integers.Ptrofs.zero =
+    .Vptr leafBlock Lib.Integers.Ptrofs.zero := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem leafDefinition : Genv.find_funct_ptr targetEnv leafBlock = some (.External leafFunction) := by
+  rfl
+
+/-- Track-2 semantics of the linked sparse program. -/
+abbrev track2Semantics := X86.Asm.semantics Build.config frameCalls externalTarget
+
+/-- Every valid sparse input: every behaviour of the track-2 program terminates
+    with exit status 0, and its whole write trace is `expectedSparse G`. -/
+theorem sparsenauty_track2_correct
+    {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : SparseEncodes G ins) {beh : program_behavior}
+    (runs : program_behaves track2Semantics beh) (input : Consistent ins beh) :
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+  sparsenauty_frame_asm_correct G hn hmax hk hins runs input
+
+set_option maxRecDepth 100000 in
+/-- **Bridge for the sparse ELF's `nextelement`.** -/
+theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
+    (pc : rs .PC = Genv.symbol_address targetEnv Source.sparse.id.nextelement Lib.Integers.Ptrofs.zero)
+    (step : X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m'))
+    (s : MachineState) (entry : s.pc = leafExe.addrOf 0) (call : Abi.AtCall p rs m s) :
+    tr = E0 ∧
+      Eventually (step1 leafExe) (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s := by
+  rw [leafAddress] at pc
+  refine Abi.external_bridge leafDefinition ?_ rfl rfl Abi.leaf_realizes p pc step s entry call
+  intro se vs m t v m' h
+  change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
+    else Statement.extSem leafName leafSignature) se vs m t v m' at h
+  rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
+
+/-- The complete track-2 sparse statement. -/
+theorem sparsenauty_track2 :
+    compileExternal = .OK externalTarget ∧
+    (∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
+      ∀ {ins : List _root_.Int}, SparseEncodes G ins → ∀ {beh : program_behavior},
+        program_behaves track2Semantics beh → Consistent ins beh →
+        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.sparse.id.nextelement Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = leafExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 leafExe)
+          (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) :=
+  ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
+    sparsenauty_track2_correct G hn hmax hk hins runs input,
+   fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call⟩
+
+end NautyVerified.Hybrid.Sparse

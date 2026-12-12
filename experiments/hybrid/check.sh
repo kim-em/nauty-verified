@@ -10,10 +10,25 @@ mkdir -p "${3:?missing output directory}"
 out=$(realpath "$3")
 cd "$root"
 "$root/scripts/build_binary.sh" "$c4l" "$compcert" "$out/original" --check
+"$root/scripts/build_binary.sh" "$c4l" "$compcert" "$out/sparse-original" --sparse --check
 mkdir -p "$out/external"
-lake build NautyVerified.Statement.Final NautyVerified.Proofs.Nextelement.Satisfies nvDenseBench
-lake env lean --run "$here/ExternalProgram.lean" "$out/external/asm.json"
+lake build NautyVerified.Statement.Final NautyVerified.Statement.SparseFinal NautyVerified.Build.SparseBackendRun NautyVerified.Proofs.Nextelement.Satisfies nvDenseBench
+# Export both externalized compiler outputs. The exporters import the
+# externalized program modules, which are compiled here first.
+json_work=$(mktemp -d)
+cp "$here"/{ExternalProgram,ExternalJson,SparseExternalProgram,SparseExternalJson}.lean "$json_work/"
+json_path="$json_work:$(lake env printenv LEAN_PATH)"
+json_lean=$(realpath "$(lean --print-prefix)/bin/lean")
+(cd "$json_work" && export LEAN_PATH="$json_path" &&
+    "$json_lean" -o ExternalProgram.olean ExternalProgram.lean &&
+    "$json_lean" -o SparseExternalProgram.olean SparseExternalProgram.lean &&
+    "$json_lean" --run ExternalJson.lean "$out/external/asm.json" &&
+    mkdir -p "$out/sparse-external" &&
+    "$json_lean" --run SparseExternalJson.lean "$out/sparse-external/asm.json")
+rm -rf "$json_work"
 python3 "$here/link.py" "$c4l" "$compcert" "$out/original" "$out/external"
+python3 "$here/link.py" "$c4l" "$compcert" "$out/sparse-original" "$out/sparse-external" sparse
+sparse_elf="$out/sparse-external/sparse-hybrid"
 elf="$out/external/dense-hybrid"
 pilot="$root/experiments/kraken"
 pin=7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21
@@ -42,6 +57,7 @@ cp lean-toolchain "$work/core/"
 (cd "$work/core" && lake build Kraken.Tactics Kraken.X64.OmniSemantics)
 mkdir "$work/modules"
 python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
+python3 "$here/extract.py" "$sparse_elf" sparseLeafProgram > "$work/modules/SparseDecode.lean"
 python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
 (
     cd "$work/parser"
@@ -57,6 +73,10 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
         echo "import Decode
 #eval IO.println (reprStr leafProgram)" | lean --stdin > ast
         { echo "import Decode"; echo "example : leafProgram ="; cat ast; echo ":= rfl"; } | lean --stdin
+        lean -o SparseDecode.olean SparseDecode.lean
+        echo "import SparseDecode
+#eval IO.println (reprStr sparseLeafProgram)" | lean --stdin > sparse.ast
+        { echo "import SparseDecode"; echo "example : sparseLeafProgram ="; cat sparse.ast; echo ":= rfl"; } | lean --stdin
     ' _ "$work/modules"
 )
 {
@@ -65,9 +85,18 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
     cat "$work/modules/ast"
 } > "$work/modules/Programs.lean"
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
+{
+    echo "import Programs"
+    echo "/-- The leaf decoded from the sparse hybrid ELF. -/"
+    echo "def sparseLeafProgram : Program :="
+    cat "$work/modules/sparse.ast"
+    echo "/-- The sparse ELF links exactly the dense leaf's instructions. -/"
+    echo "theorem sparseLeafProgram_eq : sparseLeafProgram = leafProgram := rfl"
+    python3 "$here/layout.py" "$sparse_elf" sparseLeafLayout
+} > "$work/modules/SparsePrograms.lean"
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,DenseMixed}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed}.lean "$work/modules/"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
 python3 "$here/native_globals.py" "$elf" "$out/external/asm.json" "$out/original/names.json" "$work/modules"
 python3 "$here/sites.py" --setup "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/NativeSetup.lean"
@@ -91,7 +120,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
     printf '%s\0' LinkedDataVars*.lean | xargs -0 -P 3 -n 1 bash -ec '
         "$0" -o "${1%.lean}.olean" "$1"
     ' "$lean_bin"
-    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline NativeSetup Sites DenseMixed Audit; do
+    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 NativeSetup Sites DenseMixed Audit; do
         mod=${mod%.lean}
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
@@ -102,7 +131,7 @@ import DenseMixed
 import ExternalCompile
 import FrameProgram
 import Track2
-import SparseExternalPipeline
+import SparseTrack2
 import LinkedGlobals
 import NativeStores
 import EntryPoint
@@ -128,6 +157,11 @@ import Audit
 #audit NautyVerified.Hybrid.Abi.external_bridge
 #audit NautyVerified.Hybrid.Abi.leaf_realizes
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
+#audit NautyVerified.Hybrid.Sparse.leaf_bridge
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2
+#print axioms NautyVerified.Hybrid.Sparse.sparsenauty_track2
 #print axioms NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.ZeroFill.linked_addresses
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions
@@ -213,7 +247,14 @@ import Audit
 #audit NautyVerified.Hybrid.linked_setup_call_12
 LEAN
 )
-cp "$work/modules"/{Programs,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
+cp "$work/modules"/{Programs,SparsePrograms,NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 python3 "$here/replay.py" "$out/original/dense" "$elf"
-(cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json Programs.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json | tee SHA256SUMS)
-echo "Checked densenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."
+# The sparse hybrid must reproduce every sparse fixture byte for byte.
+for g in "$root"/tests/fixtures/*.json; do
+    name=$(basename "$g" .json)
+    python3 "$root/scripts/graph_input.py" --sparse "$g" | "$sparse_elf" | cmp -s - "$root/tests/fixtures/$name.sparse.out" ||
+        { echo "sparse hybrid FAIL $name" >&2; exit 1; }
+done
+echo "sparse hybrid: all fixtures match"
+(cd "$out" && sha256sum original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean SparsePrograms.lean NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedDataVars*.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json | tee SHA256SUMS)
+echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."
