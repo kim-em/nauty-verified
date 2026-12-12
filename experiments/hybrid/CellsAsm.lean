@@ -1,0 +1,54 @@
+import CellsBlocksA
+import CellsOuter
+import CellsSpecProof
+
+/-!
+# `refine_cells.S` implements `RefineCells.onBytes`
+
+`ctx_spec` runs the routine from its entry (`blk_entry`, then the cell loop
+`outer`) and gives `CtxSpec`; `cells_native_of_ctx` turns it into the byte-level
+contract `CellsNative` of the linked routine.
+-/
+
+namespace NautyVerified.Hybrid.CellsAsm
+
+open NautyVerified.RefineCells
+
+set_option linter.deprecated false
+
+theorem ctx_spec [Kraken.WellFormedLayout cells] : CtxSpec := by
+  intro E lc st st' ra h hA hret himg hptn hlc hrun
+  unfold run at hrun
+  split at hrun
+  case isFalse => simp at hrun
+  rename_i hD
+  have hn := h.n_lt
+  have hm := h.m_lt
+  have hw := h.window
+  have hlc' : (BitVec.ofNat 64 lc).toNat = lc := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := h.lc_lt; omega)]
+  have h104 : Mem.loadInt E.s0.dmem (E.A + 104#64) 8 = some ((BitVec.ofNat 64 lc).toNat : Int) := by
+    rw [hlc']; exact h.f_lc
+  have h76 : Mem.loadInt E.s0.dmem (E.A + 76#64) 4 = some ((BitVec.ofNat 32 E.P.m).toNat : Int) := by
+    rw [toNat_ofNat32 _ (by omega)]; exact h.f_m
+  have h84 : Mem.loadInt E.s0.dmem (E.A + 84#64) 4 = some ((BitVec.ofNat 32 E.P.wlo).toNat : Int) := by
+    rw [toNat_ofNat32 _ (by omega)]; exact h.f_wlo
+  have h88 : Mem.loadInt E.s0.dmem (E.A + 88#64) 4 = some ((BitVec.ofNat 32 E.P.wn).toNat : Int) := by
+    rw [toNat_ofNat32 _ (by omega)]; exact h.f_wn
+  have h0 : Mem.loadInt E.s0.dmem E.A 8 = some (E.g.toNat : Int) := by
+    have := h.p_g; rwa [show E.A + 0 = E.A from BitVec.add_zero _] at this
+  refine At.seq (blk_entry E.s0 E.A E.lab E.count E.bucket E.g E.ws (BitVec.ofNat 64 lc) E.P.m E.P.wlo E.P.wn
+    (by omega) (by omega) (by omega) hA h104 h.p_lab h.p_count h.p_bucket h76 h84 h88 h0 h.p_ws) ?_
+  intro d hr hz hmd hdf
+  have O : Outer E st 0 d := ⟨by rw [hr]; exact hA, by rw [hr], by rw [hr], by rw [hr], by rw [hr], by rw [hr],
+    by rw [hr], by rw [hr], by rw [hr], by rw [hz]; rfl, by rw [hr]; rfl, by rw [hz, hlc], hdf,
+    by rw [hmd]; exact himg⟩
+  have hwf : Wf E.P st := ⟨hD.lab, hptn, hD.last, hD.longcode⟩
+  exact reload h O _ fun d' O' L' =>
+    outer h st' ra hret E.P.n 0 st d' O' L' hwf (Nat.zero_le _) (by omega) hrun
+
+/-- `refine_cells.S`, linked anywhere, implements `RefineCells.onBytes`. -/
+theorem cells_native [Kraken.WellFormedLayout cellsProgram] : CellsNative cellsProgram.toExecutable :=
+  cells_native_of_ctx ctx_spec
+
+end NautyVerified.Hybrid.CellsAsm
