@@ -1,12 +1,13 @@
 # Track 2: what you have to trust
 
-Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers (track 1's trivout3a C source, `c/opt/naugraph.c` at opt/track1 8a0a149), the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 `7c664de736e4505ffdbd84468879a634b0a61ccc8959ed4aa8ccf5cf56a0751d` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40b461`.
+Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers (the `cellspureg` C source, `c/opt/naugraph.c`, with `nextelement` and `refine_cells` declared external), the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `refine_cells` (from [asm/refine_cells.S](asm/refine_cells.S)), `io_stdio.o` and `libcompcert.a`. SHA-256 `ed3d1ecfaf02dfcbc98d15cd6a54a822f844372317b0767cac9659385eb218d4` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40af01` and `refine_cells` at `0x40af4a`.
 
 Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). It is the conjunction of:
 
-1. `compileExternal_eq`: CompCert4Lean compiles the dense C sources, with `nextelement` declared external, to `externalTarget`;
-2. `densenauty_track2_correct`: on every valid input (`0 < n ≤ 65536`, `k ≤ 65536`, `Encodes G ins`), every input-consistent behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes exactly `expected G`. In `frameCalls`, `nextelement` is `FrameExternal`, whose result is defined by Kraken's execution of the linked leaf bytes;
-3. `Abi.leaf_bridge` (an instance of the routine-independent `Abi.external_bridge`): every CompCert Asm step from the entry of the external `nextelement` is realized by every Kraken execution of the linked bytes. This holds for every placement and every native state related by `Abi.AtCall`, and that execution ends in `Abi.AtReturn` with data memory unchanged.
+1. `compileExternal_eq`: CompCert4Lean compiles the dense C sources, with `nextelement` and `refine_cells` declared external, to `externalTarget`;
+2. `densenauty_track2_correct`: on every valid input (`0 < n ≤ 65536`, `k ≤ 65536`, `Encodes G ins`), every input-consistent behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes exactly `expected G`. In `frameCalls`, `nextelement` is `FrameExternal`, whose result is defined by Kraken's execution of the linked leaf bytes, and `refine_cells` is `Footprint.Sem RefineCells.spec`, the footprint semantics of nauty's cell loop (`NautyVerified/Proofs/RefineCells/Spec.lean`);
+3. `Abi.leaf_bridge` (an instance of the routine-independent `Abi.external_bridge`): every CompCert Asm step from the entry of the external `nextelement` is realized by every Kraken execution of the linked bytes. This holds for every placement and every native state related by `Abi.AtCall`, and that execution ends in `Abi.AtReturn` with data memory unchanged;
+4. `Abi.cells_bridge`: the same for the external `refine_cells` and the linked `refine_cells` bytes, ending in `Abi.AtReturn` (the routine writes memory, so the post-call memory images are those of CompCert's post-call memory).
 
 Axioms (checked by `check.sh` via `#audit`): `propext`, `Classical.choice`, `Quot.sound`.
 
@@ -14,7 +15,7 @@ There are no hypotheses about caller, callee or search correctness. The leaf's p
 
 ## Sparse
 
-Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness. SHA-256 `7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf`. The leaf symbol is at `0x40f341`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the same three parts:
+Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness. SHA-256 `7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf`. The leaf symbol is at `0x40f341`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the first three parts (the sparse harness has no `refine_cells`):
 
 1. `Sparse.compileExternal_eq`;
 2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`;
@@ -30,11 +31,11 @@ Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse ha
 | E2 | CompCert's C frontend semantics, memory model, and CompCert4Lean's x86-64 Asm semantics, expansion and printer | CompCert4Lean | yes |
 | E3 | System assembler and linker (`cc`, GNU binutils) produce an ELF whose behaviour is a behaviour of the CompCert Asm program, with the external calls realized at the native ABI | `link.py` | yes |
 | E4 | `io_stdio.c`, libc and the linking model: the I/O externals behave as `Statement.extSem` | `NautyVerified/Statement`, `NautyVerified/Source/Link.lean` | yes |
-| E5 | Kraken x86-64 instruction semantics and decoder at `7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21`, for the 23 instructions of the leaf | Kraken | no |
-| E6 | Extraction of the leaf from the linked ELF: `extract.py` (LLVM disassembly compared byte-for-byte with `.text`), the parser under Kraken's nightly (checked by a definitional equality) and `layout.py`. Lean checks the extracted addresses against the ELF's | `extract.py`, `layout.py`, `check.sh` | no |
-| E7 | The ABI realization model `Abi.Placement`, `Abi.AtCall`, `Abi.AtReturn`, with the memory images `MemoryIn` (64-bit words) and `BytesIn` (bytes) and the placement property `Separated` (accessible locations have distinct native addresses) (about 60 lines). The trusted claim, a refinement of E3 at the replaced symbol: when the linked program reaches `call nextelement` from CompCert state `State rs m`, the native state at `0x40b461` satisfies `AtCall p rs m` for some placement `p`; and from a native state satisfying `AtReturn p rs' m'` the program continues as CompCert Asm continues from `State rs' m'` | [Abi.lean](Abi.lean) | new; it states explicitly what track 1 assumes implicitly at every libc call |
+| E5 | Kraken x86-64 instruction semantics and decoder at `7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21`, for the 23 instructions of the leaf and the instructions of `refine_cells` | Kraken | no |
+| E6 | Extraction of the leaf and of `refine_cells` from the linked ELF: `extract.py` (LLVM disassembly compared byte-for-byte with `.text`), the parser under Kraken's nightly (checked by a definitional equality) and `layout.py`. Lean checks the extracted addresses against the ELF's | `extract.py`, `layout.py`, `check.sh` | no |
+| E7 | The ABI realization model `Abi.Placement`, `Abi.AtCall`, `Abi.AtReturn`, with the memory images `MemoryIn` (64-bit words) and `BytesIn` (bytes) and the placement property `Separated` (accessible locations have distinct native addresses) (about 60 lines). The trusted claim, a refinement of E3 at the replaced symbol: when the linked program reaches `call nextelement` or `call refine_cells` from CompCert state `State rs m`, the native state at the callee's linked address satisfies `AtCall p rs m` for some placement `p`; and from a native state satisfying `AtReturn p rs' m'` the program continues as CompCert Asm continues from `State rs' m'` | [Abi.lean](Abi.lean) | new; it states explicitly what track 1 assumes implicitly at every libc call |
 
-The leaf's own assembler run is **not** trusted. Its bytes are re-read from the linked ELF (E6) and proved under Kraken (E5).
+The assembler run of the leaf and of `refine_cells` is **not** trusted. Their bytes are re-read from the linked ELF (E6) and proved under Kraken (E5).
 
 What `AtCall` requires:
 - integer registers other than RSP hold CompCert's values (`Vundef` is unconstrained);
@@ -74,10 +75,11 @@ XMM registers and arithmetic flags are unconstrained. CompCert treats every one 
 
 - the whole dense search, refinement, pruning, orbits, canonical form and statistics (the existing CompCert-level proof, re-targeted to the externalized Clight program);
 - the leaf's functional correctness on all inputs in its domain. Its result is nauty's `nextelement` (`KrakenPilot.nextelement_correct`, shared `NextSpec`). It preserves memory, callee-saved registers and DF, and returns via the pushed address;
-- the CompCert external-call laws (determinacy, memory extension and injection) for the Kraken-defined external (`leaf_external_properties`);
+- the CompCert external-call laws (determinacy, memory extension and injection) for the Kraken-defined external (`leaf_external_properties`) and for every footprint semantics (`Footprint.properties`);
+- `refine_cells`: the C function satisfies its specification (`RefineCells.refineCells_satisfies`), so every call of it in the verified run is a step of `Footprint.Sem RefineCells.spec`, up to memories with the same contents (`SameContents.Same`); the linked bytes realize that semantics for every input in its domain (`CellsAsm.cells_native`, `CellsRealize.cells_realize`, `Abi.cells_realizes`). The regions it writes must hold plain bytes before the call (`WrittenBytes` in `funSpecB`). For `active`, which it reads as 64-bit words, refine establishes this itself just before the call by storing it back word by word (`Refine/ActiveCopy.lean`); the other written regions are read as bytes. So it is a proved precondition, not an assumption;
 - the argument locations CompCert uses for the call (RDI, RSI, RDX), and CompCert's post-call register clobbers (`Abi.undef_caller_save_ireg`).
 
 ## Not covered
 
 - The route-(a) files (`Pc*.lean`, `EntryPoint.lean`, `NativeFrame.lean`, ...) are checked, but the theorem does not use them. They would be needed only to remove E3 from track 2.
-- Sparse: no track-2 artifact yet.
+- The sparse harness does not link `naugraph.c`, so it has no `refine_cells`; its track-2 theorem replaces only `nextelement`.

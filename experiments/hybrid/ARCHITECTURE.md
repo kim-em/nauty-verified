@@ -175,6 +175,36 @@ zero test). User-mode instructions over the 214 graphs, all outputs identical:
 | cellspureg with gcc -O2 -mpopcnt `refine_cells` | 13.494 G | 1.376x, 1.052x |
 | cellspureg with `asm/refine_cells.S` | 10.889 G | 1.705x, 1.095x |
 
+**Status: done.** `densenauty_track2` now has a fourth conjunct, `Abi.cells_bridge`,
+and `refine_cells` is a CompCert external with semantics
+`Footprint.Sem RefineCells.spec`. The pieces:
+- `RefineCells.refineCells_satisfies` proves the C function against `funSpecB`,
+  whose precondition includes `WrittenBytes`: the written regions hold plain
+  bytes. `active` is also read as 64-bit words (`wide` in the spec). On x86-64
+  a 64-bit load of a stored `long`'s fragments also yields a `Vlong`, so a load does
+  not prove plainness. `refine` therefore stores `active` back word by word just
+  before the call (`for (i = 0; i < M; ++i) active[i] = active[i];`,
+  `Refine/ActiveCopy.lean`), which writes plain bytes; the other written regions
+  are read as bytes, which already shows they are plain. The fact is proved locally in
+  `refine`, not derived from `nauty_zalloc`.
+- `Mixed.lean`, `DenseMixed.lean` and `ExternalClight.lean` treat a recorded call as
+  one footprint step and carry the run up to `SameContents.Same`
+  (`SameXi.lean`, `SameCalls.lean`: every external respects `Same`).
+- The sparse harness does not link `naugraph.c`; a recorded call is unreachable
+  there because every pending call is to a function of the sparse program
+  (`SparseExternalClight.lean`, `Found`).
+- `CellsAsm.cells_native` is the Kraken proof of the linked instructions
+  (`CellsMem` … `CellsSpecProof`). `CellsImage` and `CellsRealize` derive its native
+  hypotheses from `AtCall` and turn its exit into `AtReturn`'s memory images.
+  This needed one more E7 fact, `SlotApart` (the pushed return address is not the
+  image of an accessible CompCert location), and `PointersIn` (TRUST.md).
+- Two overflow bounds in the first block lemmas (`blk_mash`, `blk_gstep1`) were
+  false at the stated 2^31 range; the proof uses corrected versions, and the
+  assembly is unchanged.
+
+With the self-copy the linked ELF (`ed3d1ecf…`) runs 10.802 G instructions,
+1.719x total and 1.111x paired against frame 7.
+
 **Model.** `NautyVerified/Proofs/RefineCells/Model.lean` mirrors the C loop by
 loop on decoded contents (`RefineCells.run`) and on the region bytes
 (`RefineCells.onBytes`). It is the common target of the Clight proof, the Kraken
