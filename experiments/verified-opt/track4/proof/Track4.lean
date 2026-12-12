@@ -9,3 +9,5 @@ import Track4.Statement
 import Track4.Syscall
 import Track4.Mem
 import Track4.Dense.All
+import Track4.Fn.Nextelement
+import Track4.Fn.DenseNextelement
