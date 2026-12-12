@@ -192,7 +192,7 @@ def nautyContract {n k : Nat} (G : Hex.GraphIso.Colored n k) (g : BitVec 64)
       Tabs t ∧
       0 < n ∧ n ≤ 64 * M ∧ M ≤ 1024 ∧ 2 * wsPairs * M ≤ capD ∧
       g.toNat + 8 * (M * n) ≤ 2 ^ 47 ∧ pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧
-      po.toNat + 4 * n ≤ 2 ^ 47 ∧ pc.toNat + 8 * (M * n) ≤ 2 ^ 47 ∧
+      po.toNat + 4 * n ≤ 2 ^ 47 ∧ pc ≠ 0 ∧ pc.toNat + 8 * (M * n) ≤ 2 ^ 47 ∧
       ws.toNat + 8 * capD ≤ 2 ^ 47)
     (fun os t os' s =>
       let r := hexNode true (ctxOf G) 1 (rootCells G) (rootSt G)
