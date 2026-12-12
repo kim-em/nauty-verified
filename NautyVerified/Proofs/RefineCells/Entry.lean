@@ -426,7 +426,19 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
     rw [← zofNat]; rw [mapM_byteOf_some hrb9] at hlb9; exact hlb9
   have hi9 := int_loads hl9 (by decide)
   refine { cells := hrunP, memOk := ?memOk, dims := ?dims, inv := ?inv, lev := ?lev, f0 := ?f0, f1 := ?f1, f2 := ?f2, f3 := ?f3, f4 := ?f4, f5 := ?f5, f6 := ?f6, f7 := ?f7, f8 := ?f8, f9 := ?f9, f10 := ?f10, f11 := ?f11, f12 := ?f12, f13 := ?f13, f14 := ?f14, hint := ?hint, maxpos := ?maxpos, wr92 := ?wr92, wr96 := ?wr96, cert := ?cert }
-  case memOk => sorry
+  case memOk =>
+    obtain ⟨ys, hys⟩ := hB' ⟨Bact, Oact, 8 * (intOfZ (Int.signed mI)).toNat, true, true⟩ (by simp) rfl
+    obtain ⟨hA, hAB⟩ := act_entry hlb5 hrb5 hys k5.1 k5.2.1 k5.2.2
+    have hnc := arr32_entry (n := 1) hlb3 hrb3 k3.1 k3.2.1 k3.2.2
+    rw [show 8 * (intOfZ (Int.signed mI)).toNat * (intOfZ (Int.signed nI)).toNat =
+      8 * ((intOfZ (Int.signed mI)).toNat * (intOfZ (Int.signed nI)).toNat) from Nat.mul_assoc _ _ _] at hlb0 k0
+    exact ⟨Agrees.refl _ _, arr32_entry hlb1 hrb1 k1.1 k1.2.1 k1.2.2,
+      arr32_entry hlb2 hrb2 k2.1 k2.2.1 k2.2.2,
+      hnc.congr (fun i hi => by obtain rfl : i = 0 := by omega
+                                rfl),
+      arr32_entry hlb4 hrb4 k4.1 k4.2.1 k4.2.2, hA, hAB,
+      arr32_entry hlb7 hrb7 k7.1 k7.2.1 k7.2.2, arr32_entry hlb8 hrb8 k8.1 k8.2.1 k8.2.2,
+      ro_entry hlb0 hrb0 k0.1 (by have h := k0.2.1; push_cast; rw [← Int.mul_assoc]; exact h), ro_entry hlb6 hrb6 k6.1 k6.2.1⟩
   case dims =>
     exact ⟨hn0, hnm, hm31, hwn0, hwin⟩
   case inv =>
