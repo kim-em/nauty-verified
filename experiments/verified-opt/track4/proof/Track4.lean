@@ -34,3 +34,4 @@ import Track4.Fn.Breakout
 import Track4.Lib.NautyStateRegion
 import Track4.Lib.NautyState
 import Track4.Lib.NautyStateSpec
+import Track4.Lib.RomInv
