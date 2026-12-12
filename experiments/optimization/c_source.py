@@ -829,7 +829,7 @@ SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_sou
                      "trivout2": lambda o: sparse_loops_out_source(o, hits=False),
                      "sgout3": lambda o: sparse_starts_out_source(o, base=lambda p: sparse_triv_out_source(
                          p, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)))}
-candidate_source = trivial_out3a_source
+candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_loops_out_source
 
 

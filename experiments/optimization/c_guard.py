@@ -97,8 +97,8 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
-    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="trivout3a",
-                    help="naugraph.c rewrite to check (default: trivout3a, the one in c/opt and the repository proof)")
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="isautomw2",
+                    help="naugraph.c rewrite to check (default: isautomw2, the one in c/opt and the repository proof)")
     ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="loopsout",
                     help="check the sparse program instead, with this nausparse.c rewrite (default: loopsout, "
                          "the one in c/opt and the repository proof; --proof defaults to SparseProof.lean)")

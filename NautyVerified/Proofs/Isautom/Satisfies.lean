@@ -71,8 +71,7 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
         nM := hnM }
     let base := intOfZ (Ptrofs.unsigned gofs)
     let le0 := entryTemps bg gofs bpm pofs n M
-    let Oth := fun le' : temp_env => ∀ x, x ≠ id.pg → x ≠ id.pos → x ≠ id.pgp → x ≠ id.posp →
-      x ≠ id.i → x ≠ id.t1 → x ≠ id.t2 → x ≠ id.t3 → PTree.get x le' = PTree.get x le0
+    let Oth := fun le' : temp_env => Keep isTemps le0 le'
     let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
       e' = empty_env ∧ m' = m ∧ ∃ c, c ≤ n ∧ k = n - c ∧ PTree.get id.i le' = some (.Vint (ir c)) ∧
         PTree.get id.pg le' = some (.Vptr bg (ptrTo base 8 (M * c))) ∧
@@ -90,10 +89,9 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
     refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0)
       ⟨rfl, rfl, rfl, 0, Nat.zero_le _, rfl, temps_gss _ _ _, by
         rw [temps_gso _ _ (by decide), temps_gss, Nat.mul_zero, Graph.ptrTo_zero],
-        fun v hv => absurd hv (by omega), fun x h1 _ _ _ h5 _ _ _ => by
-          rw [temps_gso _ _ h5, temps_gso _ _ h1]⟩
+        fun v hv => absurd hv (by omega), Keep.set (by decide) (Keep.set (by decide) (Keep.refl _ _))⟩
     · rintro k t e' le' m' ⟨rfl, rfl, rfl, c, hc, rfl, hi, hpg, hrows, ho⟩
-      have hf' := hf.temps fun x h1 h2 h3 h4 h5 h6 h7 h8 => ho x h1 h2 h3 h4 h5 h6 h7 h8
+      have hf' := hf.temps ho
       wp_step; wp_step; wp_step
       apply wp_if_eval
       rw [Exec.evalExpr, show Exec.evalExpr ge empty_env le' _ (tv id.i) = _ from hi,
@@ -135,20 +133,22 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
         simp only [typeof, cop]
         apply wp_set_eval
         simp only [Exec.evalExpr, temps_gss]
-        refine wp_scan (v := c) (hf'.temps fun x _ h2 h3 _ _ h6 _ _ => by
-            rw [temps_gso _ _ h2, temps_gso _ _ h6, ho2 x h3]) hcn ?_ ?_ (temps_gss _ _ _) ?_ ?_
+        have hk3 : Keep isTemps le' (PTree.set id.pos (.Vint (ir (c : Int)))
+            (PTree.set id.t1 (.Vint (ir (c : Int))) le2)) :=
+          Keep.set (by decide) (Keep.set (by decide) (Keep.set (by decide) (Keep.refl _ _)))
+        refine wp_scan (v := c) (hf'.temps hk3) hcn ?_ ?_ (temps_gss _ _ _) ?_ ?_
         · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), ho2 _ (by decide)]; exact hpg
         · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
         · intro hrow le5 ho5
-          refine ⟨by simp, rfl, rfl, c, hcn, rfl, ?_, ?_, fun v hv => ?_, fun x h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
-          · rw [ho5 _ (by decide) (by decide) (by decide) (by decide), temps_gso _ _ (by decide),
+          refine ⟨by simp, rfl, rfl, c, hcn, rfl, ?_, ?_, fun v hv => ?_,
+            ho.trans (hk3.trans (ho5.mono scan_sub))⟩
+          · rw [ho5 _ (by decide), temps_gso _ _ (by decide),
               temps_gso _ _ (by decide), ho2 _ (by decide)]; exact hi
-          · rw [ho5 _ (by decide) (by decide) (by decide) (by decide), temps_gso _ _ (by decide),
+          · rw [ho5 _ (by decide), temps_gso _ _ (by decide),
               temps_gso _ _ (by decide), ho2 _ (by decide)]; exact hpg
           · rcases Nat.lt_or_ge v c with h | h
             · exact hrows v h
             · rw [show v = c by omega]; exact hrow
-          · rw [ho5 x h2 h4 h7 h8, temps_gso _ _ h2, temps_gso _ _ h6, ho2 x h3, ho x h1 h2 h3 h4 h5 h6 h7 h8]
         · intro hbad
           refine ⟨by simp, rfl, ?_⟩
           have : Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm = false := by
@@ -166,7 +166,7 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
         refine ⟨by simp, rfl, ?_⟩
         rw [(isautom_iff_rows rows perm).2 hall]; rfl
     · rintro k t e' le' m' ⟨rfl, rfl, rfl, c, hcn, rfl, hi, hpg, hrows, ho⟩
-      have hf' := hf.temps fun x h1 h2 h3 h4 h5 h6 h7 h8 => ho x h1 h2 h3 h4 h5 h6 h7 h8
+      have hf' := hf.temps ho
       wp_step; wp_step; wp_step
       apply wp_set_eval
       simp only [Exec.evalExpr, hpg, hf'.hm, typeof, cop]
@@ -176,8 +176,7 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
       rw [temps_gso _ _ (by decide), hi]
       simp only [typeof, cop, ir_add]
       refine ⟨n - (c + 1), by omega, by simp, rfl, rfl, c + 1, by omega, rfl, by rw [temps_gss]; rfl,
-        ?_, hrows, fun x h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
-      · rw [temps_gso _ _ (by decide), temps_gss, Nat.mul_succ]
-      · rw [temps_gso _ _ h5, temps_gso _ _ h1, ho x h1 h2 h3 h4 h5 h6 h7 h8]
+        ?_, hrows, Keep.set (by decide) (Keep.set (by decide) ho)⟩
+      rw [temps_gso _ _ (by decide), temps_gss, Nat.mul_succ]
 
 end NautyVerified.Proofs.Isautom
