@@ -181,6 +181,23 @@ The artifact is the ELF `7c664de736e4505ffdbd84468879a634b0a61ccc8959ed4aa8ccf5c
 
 **Host load.** CPU 3 showed a transient burst in the before-sample (55% busy) and was 2% busy after. The load average was 65–76.
 
+### Frame 8 (sparse): track 1 loopsout
+
+The artifact is the ELF `d551c14cd6bb1afcaf36289f4c17e8ff7b050a2828554f85ea1b6b20d7422747` from opt/track1 @ 693319a, built into `.lake/guard-loopsout`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Optimization.SparseCandidate.Correct`, proved by `candidateCertified`.
+- **Audit:** `.lake/guard-loopsout.log` lines 70450–70452 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed for this sparse compiler input."
+
+**Run.** [runs/frame8-sparse](runs/frame8-sparse) interleaves it with track 1 hitlist (frame 6), the sparse track 2 hybrid and track 4 for 8 rounds. Every output matched the expected output. Dense frame 8 is identical to frame 7.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs hitlist (geomean, total) |
+|---|---:|---:|---:|
+| track 1 loopsout | 5.30 s | 0.543×, 0.524× | 1.029×, 1.042× |
+| track 1 hitlist | 5.53 s | 0.528×, 0.503× | 1 |
+| track 2 hybrid | 5.73 s | 0.521×, 0.485× | — (0.960×, 0.925× vs loopsout) |
+| track 4 | 2.78 s | 1 | — |
+
+**Host load.** CPU 15 was 11% busy before and 1% after. The load average was 20–31.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

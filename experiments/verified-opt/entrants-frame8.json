@@ -1,0 +1,13 @@
+{
+ "dense": [],
+ "sparse": [
+  {"label": "track1-loopsout", "role": "track1", "path": ".lake/verified-opt/track1-loopsout/sparse",
+   "build": "opt/track1 @ 693319a: c_guard.py --sparse ... --build .lake/guard-loopsout; ELF copied from that worktree's .lake/guard-loopsout/sparse, sha256 checked"},
+  {"label": "track1-hitlist", "role": "track1-previous", "path": ".lake/verified-opt/track1-hitlist/sparse",
+   "build": "frame 6 artifact (opt/track1 @ 0bf273f)"},
+  {"label": "track2-hybrid", "role": "track2", "path": ".lake/verified-opt/track2/sparse-hybrid",
+   "build": "frame 3 artifact (opt/track2 @ 3ec89bc)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ]
+}

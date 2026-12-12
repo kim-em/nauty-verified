@@ -905,6 +905,168 @@
     }
    ],
    "notes": "Dense: track 2 iteration 2 (trivout3a + Kraken nextelement), track 1 trivout3a and track 4 interleaved in runs/frame7-dense (6 rounds). Sparse unchanged from frame 6. HexGraphIso samples reused from frame 0. CPU 3 was the quietest over its 5 s selection window but read 55% busy in the runner's 2 s before-sample (host mean 62% at that moment, a transient burst); 2% busy after; load average 65 before, 76 after. Track 4 total 13.96 s (frame 0: 14.59 s); trivout3a vs track 4 geomean 0.845x here vs 0.849x in frame 5."
+  },
+  {
+   "id": "8",
+   "title": "Frame 8, track 1 loopsout",
+   "runs": {
+    "dense": "runs/frame7-dense",
+    "sparse": "runs/frame8-sparse"
+   },
+   "artifact": {
+    "dense": "track 2 hybrid ELF sha256 7c664de736e4…751d (trivout3a C + 73-byte Kraken nextelement; opt/track2 @ 01d153e); track 1 trivout3a 7ce9928041f6…4cc4; unchanged from frame 7",
+    "sparse": "track 1 loopsout CompCert4Lean ELF sha256 d551c14cd6bb…2747 (opt/track1 @ 693319a); track 2 hybrid 7f8596cde652…0caf"
+   },
+   "theorem": {
+    "dense": "track 1: NautyVerified.Optimization.Candidate.Correct, proved as Candidate.accepted by experiments/optimization/WindowProof.lean @ 8a0a149; track 2: NautyVerified.Hybrid.densenauty_track2; track 4: proof pending",
+    "sparse": "track 1: NautyVerified.Optimization.SparseCandidate.Correct, proved by SparseCandidate.accepted (candidateCertified); track 2: NautyVerified.Hybrid.Sparse.sparsenauty_track2; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "track 2 experiments/hybrid/check.sh passed (opt/track2 .lake/t2-check9.log); 'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]; trust check passes; track 1 as frame 5",
+    "sparse": "track 1 c_guard.py --sparse passed ('Full C proof passed for this sparse compiler input'); 'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]; track 2 as frame 3"
+   },
+   "guard": {
+    "dense": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "8a0a149",
+      "command": "c_guard.py ... --proof experiments/optimization/WindowProof.lean --build .lake/guard-trivout3a",
+      "guard_module": "experiments/optimization/WindowProof.lean",
+      "guard_module_sha256": "b798d67e29dbccc11bdee1abfe2cb5818d063f811704797d265d8e4897c71fe6",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-trivout3a.log lines 68520-68522",
+      "artifacts_sha256": {
+       "asm.json": "76fa0367d35f2949c6e5769216bb0a8a2425aff5999682c4b0824cf4c3267783",
+       "names.json": "64b52541675295874b4a203568b90b79a63e5e0c9b267a227d06a2a1caaf59cc",
+       "dense.s": "58c64e1f2b3bc47ddfce9d0ec3d450d4afa5434f5111fb55a5cbcdf93d05ea3a",
+       "dense": "7ce9928041f6dba23e3412e78d74905091c565322c656d2b92ead118b5b74cc4"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-trivout3a/ into .lake/verified-opt/track1-trivout3a/; hashes checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "01d153e",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check9 (log .lake/t2-check9.log lines 200017-200018); trust check passes (as reported by the coordinator)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      ],
+      "artifacts_sha256": {
+       "dense-hybrid": "7c664de736e4505ffdbd84468879a634b0a61ccc8959ed4aa8ccf5cf56a0751d",
+       "asm.json": "702181b333cedefa6f8e14527b27db767136c2ed1e26f004c33e08d88634575d"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check9/external/ into .lake/verified-opt/track2-t3a/; hash checked"
+     }
+    },
+    "sparse": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "693319a",
+      "command": "c_guard.py --sparse ... --build .lake/guard-loopsout",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "Built .lake/guard-loopsout/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-loopsout.log lines 70450-70452",
+      "artifacts_sha256": {
+       "asm.json": "7d6e47578c5382ca7342010ec96312dbc237e2dc8f57fd745f796109b8fc856c",
+       "names.json": "5d4bdb6edfbbacda46d530d52c9ed2e09750ae22f2b0c04382a3584014877f07",
+       "sparse.s": "2d159230d92fba9ce39b2a7cd4d484b527402fa1032705190b13735728fa56cc",
+       "sparse": "d551c14cd6bb1afcaf36289f4c17e8ff7b050a2828554f85ea1b6b20d7422747"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-loopsout/ into .lake/verified-opt/track1-loopsout/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "3ec89bc",
+      "trust_document": "experiments/hybrid/TRUST.md",
+      "hashes": "experiments/hybrid/SHA256SUMS",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check4 (log .lake/t2-check4.log lines 200491-200492)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]"
+      ],
+      "artifacts_sha256": {
+       "sparse-hybrid": "7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf",
+       "asm.json": "20c9de48b0b1fdc07e0e36909536f45f56365a79db150e279dc8dc6fe869ce37"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check4/ into .lake/verified-opt/track2/; hashes match SHA256SUMS"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-hybrid-trivout3a",
+     "label": "Track 2: trivout3a + Kraken nextelement",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-trivout3a",
+      "label": "track 1 trivout3a"
+     },
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track2-hybrid",
+     "label": "Track 2: CompCert4Lean + Kraken nextelement",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-loopsout",
+      "label": "track 1 loopsout"
+     },
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-trivout3a",
+     "label": "Track 1: trivout3a (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track1-loopsout",
+     "label": "Track 1: loopsout (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ],
+     "versus": {
+      "entrant": "track1-hitlist",
+      "label": "frame-6 hitlist"
+     }
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Sparse: track 1 loopsout, track 1 hitlist (frame 6), track 2 sparse hybrid and track 4 interleaved in runs/frame8-sparse (8 rounds, 4 entrants, rotations of shuffled orders). Dense unchanged from frame 7. HexGraphIso samples reused from frame 0. CPU 15: 11% busy before, 1% after; host mean 10% before, 6% after; load average 20-31. Track 4 total 2.78 s (frame 6: 2.84 s); hitlist vs track 4 geomean 0.528x here vs 0.526x in frame 6."
   }
  ]
 }
