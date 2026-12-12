@@ -103,14 +103,14 @@ theorem chainHead_drop {chain : List TcNode} {i : Nat} (hi : i < chain.length) :
   rw [List.drop_eq_getElem_cons hi]; rfl
 
 /-- With `ChainOk`, the head of `chain.drop i` is `NULL` iff `chain` has at most `i` nodes. -/
-theorem chainHead_drop_eq_zero {chain : List TcNode} (hok : ChainOk chain) (i : Nat) :
+theorem chainHead_drop_eq_zero {M : Nat} {chain : List TcNode} (hok : ChainOk M chain) (i : Nat) :
     chainHead (chain.drop i) = 0 ↔ chain.length ≤ i := by
   constructor
   · intro h
     apply Classical.byContradiction
     intro hc
     rw [chainHead_drop (by omega)] at h
-    exact hok _ (List.getElem_mem _) h
+    exact (hok _ (List.getElem_mem _)).1 h
   · intro h
     rw [List.drop_eq_nil_of_le h]; rfl
 

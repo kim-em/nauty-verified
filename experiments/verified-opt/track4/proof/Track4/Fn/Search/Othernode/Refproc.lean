@@ -65,7 +65,7 @@ def OAtD (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : S
     (pre nsp : Bool) (chain0 : List TcNode) (level nc : Nat) (Z : Mem 64 → Prop)
     (s : MachineData) : Prop :=
   ∃ (b : OP → Int) (chain : List TcNode) (nd : TcNode),
-    chain[level - 1]? = some nd ∧ ChainOk chain ∧ chain.take (level - 1) = chain0.take (level - 1) ∧
+    chain[level - 1]? = some nd ∧ ChainOk S.M chain ∧ chain.take (level - 1) = chain0.take (level - 1) ∧
     OBody E b (NautyStatics S ctx (st2 ctx level nc st) pre nsp chain ⋆ (Heap ⋆ Z)) s ∧
     OSaved E b ∧
     b .nc = (Hex.GraphIso.Nauty.refine ctx level st.lab st.ptn st.active nc).numcells ∧

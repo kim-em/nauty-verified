@@ -36,7 +36,7 @@ def OAtV (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : S
     (pre nsp : Bool) (chain0 : List TcNode) (level : Nat) (Z : Mem 64 → Prop)
     (s : MachineData) : Prop :=
   ∃ (b : OP → Int) (chain : List TcNode) (nd : TcNode),
-    chain[level - 1]? = some nd ∧ ChainOk chain ∧ chain.take (level - 1) = chain0.take (level - 1) ∧
+    chain[level - 1]? = some nd ∧ ChainOk S.M chain ∧ chain.take (level - 1) = chain0.take (level - 1) ∧
     OBody E b (NautyStatics S ctx st pre nsp chain ⋆ (Heap ⋆ Z)) s ∧ OSaved E b ∧
     b .nc = (BitVec.ofNat 32 E.t.regs.rcx.toNat).toInt ∧
     s.regs.rsp.toBitVec = E.a ∧ s.df = E.t.df ∧ s.regs.r14.toBitVec = nd.1 ∧
@@ -106,7 +106,7 @@ theorem oalloc_proc (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx
     (st : Search n) (pre nsp : Bool) (chain : List TcNode) (level : Nat) (Z : Mem 64 → Prop)
     (b : OP → Int) (s : MachineData) (os : OS) (G : Proc → Prop)
     (hD : 168 ≤ E.D) (hD' : E.D < 2 ^ 64) (hal : E.r.toNat % 16 = 8) (hdf : E.t.df = false)
-    (h1 : 1 ≤ level) (hlen : chain.length = level - 1) (hok : ChainOk chain)
+    (h1 : 1 ≤ level) (hlen : chain.length = level - 1) (hok : ChainOk S.M chain)
     (hr8 : E.t.regs.r8.toBitVec = tcParent chain level)
     (hA : OAtTest E b 0 (NautyStatics S ctx st pre nsp chain ⋆ (Heap ⋆ Z)) s) (hT : Tabs s)
     (hk : ∀ s', OAtV E S ctx st pre nsp chain level Z s' → Tabs s' →
@@ -194,9 +194,11 @@ theorem oalloc_proc (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx
     rcases List.mem_append.1 hx' with hx' | hx'
     · exact hok x hx'
     · rw [List.mem_singleton.1 hx']
-      intro h0
-      have := congrArg BitVec.toNat h0
-      simp at this; omega
+      refine ⟨fun h0 => ?_, ?_⟩
+      · have := congrArg BitVec.toNat h0
+        simp at this; omega
+      · show (BitVec.ofNat 64 c).toNat + 8 * S.M ≤ 2 ^ 47
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
   · rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
   · rw [congrArg UInt64.toBitVec hrsp5, hrsp4]; simp only [Env.a]; bv_omega
   · rw [hdf5, hdf4, hdf]
@@ -216,7 +218,7 @@ theorem ohead_proc (dR : Nat) (hdR : dR < 2 ^ 32) {n : Nat} (S : SLoc)
     (hcall : SysV.Call (nodeStack n level dR)
       (NautyStatics S ctx st pre nsp chain ⋆ (Heap ⋆ Z)) ra t)
     (hr8 : t.regs.r8.toBitVec = tcParent chain level) (hT : Tabs t)
-    (hl : level - 1 ≤ chain.length) (hok : ChainOk chain) (h1 : 1 ≤ level)
+    (hl : level - 1 ≤ chain.length) (hok : ChainOk S.M chain) (h1 : 1 ≤ level)
     (hk : ∀ s, OAtRef ⟨t, ra, nodeStack n level dR⟩ S ctx st pre nsp chain level Z s →
       Tabs s → Eventually (Proc.step denseImage) G
         ⟨⟨s, (letI := chunk019_layout; chunk019.toExecutable.addrOf 19)⟩, os, none⟩) :

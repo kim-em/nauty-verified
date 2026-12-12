@@ -15,8 +15,8 @@ import Track4.Fn.IOInit
   `O`, the heap and a frame `R`, the node returns `exitValue level r.1` with the statics holding
   `r.2` (`r = hexNode first ctx level numcells st`), the output extended by
   `decimalLines (emWords (ctxOf G) first level numcells st)`, the target-cell list keeping its first
-  `level - 1` nodes and having at least `level`, none at `NULL` (`ChainOk`); every unwind goes
-  above the node. The read-only tables stay readable (`Tabs`).
+  `level - 1` nodes and having at least `level`, none at `NULL` and each target cell below
+  `2 ^ 47` (`ChainOk`); every unwind goes above the node. The read-only tables stay readable (`Tabs`).
 * `nodeStack n level dR = 160 * (n + 1 - level) + nodeK dR`: both nodes have a 136-byte frame;
   firstpathnode0 enters a child 144 bytes below its own return address, othernode0 160 bytes
   below (breakout's pad and pushed `m` are popped only after the child returns, 0x4026fa..0x40277f),
@@ -122,9 +122,10 @@ theorem ProcSpec.tabs {entry ra : Int64} {Pre : OS → MachineData → Prop}
 
 /-! ## The user hook -/
 
-/-- The stack `emit_generator` may use below its return address (its 16-byte frame, a return
-address and `nv_write`'s use, with room to spare). -/
-abbrev emitStack : Nat := 64
+/-- The stack `emit_generator` may use below its return address: its 24 bytes (two pushes and
+`sub $8`), `nv_write`'s return address, and the 40 bytes `nv_write` writes below its `rsp`
+(the digit buffer in the red zone): 72 bytes, rounded up to 80. -/
+abbrev emitStack : Nat := 80
 
 /-- What the harness's `userautomproc` writes for the generator `g` on `n` points (verbatim
 copy of Clight `Proofs/Search/Spec.lean`'s `genWords`, a CompCert-dependent module). -/
@@ -167,9 +168,11 @@ def emWords {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n) (first : Bool) (level num
 abbrev ctxOf {n k : Nat} (G : Hex.GraphIso.Colored n k) : Hex.GraphIso.Nauty.Ctx n :=
   ⟨Hex.GraphIso.Nauty.rowsOf G⟩
 
-/-- The target-cell list's nodes are not at `NULL` (they come from `nauty_zalloc`): a node's
-`tcnode_parent->next == NULL` test then says exactly whether the list ends there. -/
-def ChainOk (chain : List TcNode) : Prop := ∀ nd ∈ chain, nd.1 ≠ 0
+/-- The target-cell list's nodes are not at `NULL` and their `M`-word target cells end below
+`2 ^ 47` (both come from `nauty_zalloc`): a node's `tcnode_parent->next == NULL` test then says
+exactly whether the list ends there, and `maketargetcell` gets its cell's no-wrap bound. -/
+def ChainOk (M : Nat) (chain : List TcNode) : Prop :=
+  ∀ nd ∈ chain, nd.1 ≠ 0 ∧ nd.2.1.toNat + 8 * M ≤ 2 ^ 47
 
 /-- `othernode0`'s entry in the dense image (chunk 19, `0x402200`). -/
 noncomputable def denseOthernode0 : Int64 := denseProg.toExecutable.addrOf 1266
@@ -205,12 +208,12 @@ def nodeSpec (dR : Nat) {n k : Nat} (G : Hex.GraphIso.Colored n k) (first : Bool
       t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 numcells ∧
       t.regs.r8.toBitVec = tcParent chain level ∧
       Tabs t ∧
-      level - 1 ≤ chain.length ∧ ChainOk chain ∧ 1 ≤ level ∧ level ≤ n ∧ numcells ≤ n ∧
+      level - 1 ≤ chain.length ∧ ChainOk S.M chain ∧ 1 ≤ level ∧ level ≤ n ∧ numcells ≤ n ∧
       denseNodeOk G first level numcells st)
     (fun os t os' s =>
       let r := hexNode first (ctxOf G) level numcells st
       os'.stdin = os.stdin ∧
-      (∃ chain' : List TcNode, level ≤ chain'.length ∧ ChainOk chain' ∧
+      (∃ chain' : List TcNode, level ≤ chain'.length ∧ ChainOk S.M chain' ∧
         chain'.take (level - 1) = chain.take (level - 1) ∧
         SysV.Ret (nodeStack n level dR)
           (NautyStatics S (ctxOf G) r.2 false (exitValue level r.1).2 chain' ⋆
