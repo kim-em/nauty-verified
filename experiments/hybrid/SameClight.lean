@@ -1,4 +1,4 @@
-import SameContents
+import NautyVerified.Logic.SameContents
 import CompCert4Lean.Cfrontend.Clight
 
 /-!

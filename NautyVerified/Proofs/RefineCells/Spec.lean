@@ -11,9 +11,10 @@ them) and the computation `RefineCells.onBytes`. Its external semantics is
 `Footprint.Sem spec`, and the assembly replacement is proved against it.
 
 `Cert` is what each call of the C function in the verified Clight run
-certifies (`Logic.recordedFunctions`): the same fields, regions and computation
-on the entry memory, the computed result, the computed contents of the written
-regions in the exit memory, and no other change.
+certifies (`Logic.recordedFunctions`): an event of `Sem spec` from the call's
+arguments and entry memory, with the call's result, whose memory has the
+contents of the call's exit memory. The C proof obtains it from
+`Footprint.sem_of_agrees`.
 -/
 
 namespace NautyVerified.RefineCells
@@ -84,19 +85,13 @@ def spec : Spec where
   scalar h := .inr (callRun_long h)
   typed h := by obtain ⟨_, rfl⟩ := callRun_long h; trivial
 
-/-- What a call of the C function certifies. The entry memory determines the
-fields, the regions, their bytes and the computation, as for `Sem spec`. The
-regions are pairwise disjoint and disjoint from the fields. The written regions
-are writable, hold the computed bytes at exit, and nothing else changes:
-contents outside the written regions, permissions and `nextblock`. -/
-def Cert (args : List val) (m : mem) (v : val) (m' : mem) : Prop :=
-  ∃ ptrs locs ins outs,
-    (∀ a ∈ args, Concrete a) ∧
-    loadFields m args spec.fields = some ptrs ∧
-    locate (args ++ ptrs) (spec.regions ((args ++ ptrs).map view)) = some locs ∧
-    Disjoint (fieldLocs args spec.fields ++ locs) ∧
-    readAll m locs = some ins ∧
-    spec.run ((args ++ ptrs).map view) ins = some (v, outs) ∧
-    Written m m' locs outs
+/-- What a call of the C function certifies: the footprint call's semantics
+yields the same result from the same entry memory, in a memory with the same
+contents as the C function's exit memory (`SameContents.Same`; the two can
+differ only in how CompCert represents unchanged locations). -/
+def Cert (ge : CompCert4Lean.Common.Globalenvs.Senv.t) (args : List val) (m : mem) (v : val)
+    (m' : mem) : Prop :=
+  ∃ m'', Sem spec ge args m CompCert4Lean.Common.Events.E0 v m'' ∧
+    NautyVerified.Hybrid.SameContents.Same m' m''
 
 end NautyVerified.RefineCells

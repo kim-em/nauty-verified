@@ -1,4 +1,5 @@
 import CompCert4Lean.Common.Events
+import NautyVerified.Logic.SameContents
 
 /-!
 # External calls that read and write argument regions
@@ -152,20 +153,120 @@ def InWritten (ls : List Loc) (b : block) (z : Z) : Prop :=
   ∃ l ∈ ls, l.writes = true ∧ l.b = b ∧ intOfZ (Ptrofs.unsigned l.ofs) ≤ intOfZ z ∧
     intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + l.len
 
-/-- The exit memory `m'` of a call that wrote `outs` to the written regions of `ls`
-from entry memory `m`: each written region was writable and holds its new bytes;
-contents outside the written regions, permissions and `nextblock` are unchanged. -/
-structure Written (m m' : mem) (ls : List Loc) (outs : List (List byte)) : Prop where
-  length : outs.length = ls.length
-  regions : ∀ p ∈ ls.zip outs, p.1.writes = true →
-    p.2.length = p.1.len ∧
-    Mem.range_perm m p.1.b (Ptrofs.unsigned p.1.ofs)
-      (ZArith.BinInt.Z.add (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len)) Cur Writable ∧
-    Mem.loadbytes m' p.1.b (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len) =
-      some (p.2.map .Byte)
-  unchanged : Mem.unchanged_on (fun b z => ¬ InWritten ls b z) m m'
-  perm : ∀ b z k p, Mem.perm m b z k p ↔ Mem.perm m' b z k p
-  nextblock : m'.nextblock = m.nextblock
+/-! ## Memories that differ only inside the written regions
+
+A C function replaced by a footprint call stores into its regions only. Its exit
+memory then has the contents of the call's result memory everywhere
+(`sem_of_agrees`), so the two are `SameContents.Same`. -/
+
+open NautyVerified.Hybrid.SameContents (Same)
+open CompCert4Lean.Lib.Maps
+
+/-- `m₁` arises from `m` by writes inside the written regions of `ls`: the same
+permissions and `nextblock`, and the same contents outside those regions. -/
+structure Agrees (m : mem) (ls : List Loc) (m₁ : mem) : Prop where
+  access : m₁.mem_access = m.mem_access
+  next : m₁.nextblock = m.nextblock
+  outside : ∀ b o, ¬ InWritten ls b o →
+    ZMap.get o (PMap.get b m₁.mem_contents) = ZMap.get o (PMap.get b m.mem_contents)
+
+theorem Agrees.refl (m : mem) (ls : List Loc) : Agrees m ls m := ⟨rfl, rfl, fun _ _ _ => rfl⟩
+
+/-- A `storebytes` inside the written regions keeps `Agrees`. -/
+theorem Agrees.storebytes {m ls m₁ m₂ b o bytes} (h : Agrees m ls m₁)
+    (e : Mem.storebytes m₁ b o bytes = some m₂)
+    (inside : ∀ z : Z, intOfZ o ≤ intOfZ z → intOfZ z < intOfZ o + bytes.length → InWritten ls b z) :
+    Agrees m ls m₂ := by
+  refine ⟨(Mem.storebytes_access _ _ _ _ _ e).trans h.access,
+    (Mem.nextblock_storebytes _ _ _ _ _ e).trans h.next, fun b' o' out => ?_⟩
+  rw [Mem.storebytes_mem_contents _ _ _ _ _ e, ← h.outside b' o' out]
+  by_cases eb : b' = b
+  · subst eb
+    rw [PMap.gss]
+    apply Mem.setN_other
+    intro r hr eq
+    subst eq
+    apply out
+    apply inside
+    · simp only [ZArith.BinInt.Z.le] at hr; exact hr.1
+    · have : intOfZ r < intOfZ (ZArith.BinInt.Z.add o (ZArith.BinInt.Z.of_nat bytes.length)) := hr.2
+      simp only [ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt] at this
+      simpa using this
+  · rw [PMap.gso _ _ eb]
+
+/-- A `store` inside the written regions keeps `Agrees`. -/
+theorem Agrees.store {m ls m₁ m₂ chunk b o v} (h : Agrees m ls m₁)
+    (e : Mem.store chunk m₁ b o v = some m₂)
+    (inside : ∀ z : Z, intOfZ o ≤ intOfZ z → intOfZ z < intOfZ o + size_chunk_nat chunk →
+      InWritten ls b z) :
+    Agrees m ls m₂ :=
+  h.storebytes (Mem.store_storebytes _ _ _ _ _ _ e)
+    (by rw [encode_val_length]; exact inside)
+
+private theorem writeAll_agrees_aux {m ls} :
+    ∀ {ks m₁ outs m'}, (∀ l ∈ ks, l ∈ ls) → Agrees m ls m₁ → writeAll m₁ ks outs = some m' →
+      Agrees m ls m'
+  | [], _, [], _, _, h, e => by
+    simp only [writeAll, Option.some.injEq] at e; subst e; exact h
+  | l :: ks, m₁, out :: outs, m', sub, h, e => by
+    simp only [writeAll] at e
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        split at e
+        · rename_i m₂ hs
+          refine writeAll_agrees_aux (fun k hk => sub k (by simp [hk])) (h.storebytes hs ?_) e
+          intro z lo hi
+          rw [List.length_map, len] at hi
+          exact ⟨l, sub l (by simp), w, rfl, lo, hi⟩
+        · cases e
+      · cases e
+    · exact writeAll_agrees_aux (fun k hk => sub k (by simp [hk])) h e
+  | [], _, _ :: _, _, _, _, e => by simp [writeAll] at e
+  | _ :: _, _, [], _, _, _, e => by simp [writeAll] at e
+
+/-- The result memory of the footprint call agrees with its entry memory. -/
+theorem writeAll_agrees {m ls outs m'} (e : writeAll m ls outs = some m') : Agrees m ls m' :=
+  writeAll_agrees_aux (fun _ h => h) (Agrees.refl m ls) e
+
+private theorem get_getN (c : ZMap.t memval) : ∀ (n : Nat) (o : Z),
+    ∀ i < n, ZMap.get (zOfInt (intOfZ o + i)) c = (Mem.getN n o c)[i]?.getD .Undef
+  | 0, _, i, hi => absurd hi (Nat.not_lt_zero _)
+  | n + 1, o, 0, _ => by simp [Mem.getN, zOfInt_intOfZ]
+  | n + 1, o, i + 1, hi => by
+    simp only [Mem.getN, List.getElem?_cons_succ]
+    rw [← get_getN c n (ZArith.BinInt.Z.add o (.Zpos .xH)) i (by omega)]
+    congr 2
+    simp only [ZArith.BinInt.Z.add, intOfZ_zOfInt]
+    simp [intOfZ, posToNat]
+    omega
+
+/-- The bytes `loadbytes` returns are the contents at each offset. -/
+theorem get_of_loadbytes {m b} {n : Nat} {o : Z} {bs : List memval}
+    (e : Mem.loadbytes m b o (ZArith.BinInt.Z.of_nat n) = some bs) :
+    ∀ i < n, ZMap.get (zOfInt (intOfZ o + i)) (PMap.get b m.mem_contents) = bs[i]?.getD .Undef := by
+  unfold Mem.loadbytes at e
+  split at e
+  · simp only [Option.some.injEq] at e
+    subst e
+    have hn : ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat n) = n := by
+      simp [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+    intro i hi
+    have := get_getN (PMap.get b m.mem_contents) (ZArith.BinInt.Z.to_nat (ZArith.BinInt.Z.of_nat n)) o i
+      (by rw [hn]; exact hi)
+    exact this
+  · cases e
+
+/-- Within the written regions, contents determine `Same`. -/
+theorem same_of_agrees {m ls m₁ m₂} (h₁ : Agrees m ls m₁) (h₂ : Agrees m ls m₂)
+    (inside : ∀ b o, InWritten ls b o →
+      ZMap.get o (PMap.get b m₁.mem_contents) = ZMap.get o (PMap.get b m₂.mem_contents)) :
+    Same m₁ m₂ := by
+  refine ⟨h₁.access.trans h₂.access.symm, h₁.next.trans h₂.next.symm, fun b o => ?_⟩
+  by_cases w : InWritten ls b o
+  · exact inside b o w
+  · rw [h₁.outside b o w, h₂.outside b o w]
 
 /-- The footprint call's semantics. -/
 inductive Sem (S : Spec) : extcall_sem where
@@ -178,6 +279,137 @@ inductive Sem (S : Spec) : extcall_sem where
       (ran : S.run ((args ++ ptrs).map view) ins = some (res, outs))
       (written : writeAll m locs outs = some m') :
       Sem S ge args m E0 res m'
+
+/-- `writeAll` succeeds when every written region is writable and gets bytes of its
+length. -/
+theorem writeAll_exists : ∀ {m : mem} {ls : List Loc} {outs : List (List byte)},
+    outs.length = ls.length →
+    (∀ p ∈ ls.zip outs, p.1.writes = true → p.2.length = p.1.len ∧
+      Mem.range_perm m p.1.b (Ptrofs.unsigned p.1.ofs)
+        (ZArith.BinInt.Z.add (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len)) Cur Writable) →
+    ∃ m', writeAll m ls outs = some m'
+  | m, [], [], _, _ => ⟨m, rfl⟩
+  | m, l :: ls, out :: outs, len, ok => by
+    have tail : ∀ {m₁ : mem}, (∀ b z k p, Mem.perm m b z k p → Mem.perm m₁ b z k p) →
+        ∃ m', writeAll m₁ ls outs = some m' := fun {m₁} perm =>
+      writeAll_exists (by simpa using len) fun p hp w =>
+        let h := ok p (by simp [hp]) w
+        ⟨h.1, fun z hz => perm _ _ _ _ (h.2 z hz)⟩
+    by_cases w : l.writes = true
+    · obtain ⟨hl, range⟩ := ok (l, out) (by simp) w
+      have range' : Mem.range_perm m l.b (Ptrofs.unsigned l.ofs)
+          (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat (out.map memval.Byte).length))
+          Cur Writable := by rw [List.length_map, hl]; exact range
+      obtain ⟨m₁, hs⟩ := Mem.range_perm_storebytes _ _ _ _ range'
+      obtain ⟨m', e⟩ := tail (Mem.perm_storebytes_1 _ _ _ _ _ hs)
+      exact ⟨m', by simp [writeAll, w, hl, hs, e]⟩
+    · obtain ⟨m', e⟩ := tail fun _ _ _ _ h => h
+      exact ⟨m', by simp [writeAll, w, e]⟩
+  | _, [], _ :: _, len, _ => by simp at len
+  | _, _ :: _, [], len, _ => by simp at len
+
+/-- Stores to locations apart from `l` leave its bytes alone. -/
+theorem writeAll_loadbytes_other (l : Loc) : ∀ {m ls outs m'}, writeAll m ls outs = some m' →
+    (∀ x ∈ ls, x.writes = true → Apart l x) →
+    Mem.loadbytes m' l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len) =
+      Mem.loadbytes m l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len)
+  | _, [], [], _, e, _ => by simp only [writeAll, Option.some.injEq] at e; subst e; rfl
+  | m, x :: ls, out :: outs, m', e, apart => by
+    simp only [writeAll] at e
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        split at e
+        · rename_i m₁ hs
+          rw [writeAll_loadbytes_other l e fun y hy => apart y (by simp [hy])]
+          apply Mem.loadbytes_storebytes_other _ _ _ _ _ hs
+          · show (0 : Int) ≤ intOfZ (ZArith.BinInt.Z.of_nat l.len)
+            simp [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+          · rcases apart x (by simp) w with h | h | h
+            · exact .inl h
+            · right; left
+              simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
+              simpa using h
+            · right; right
+              simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt,
+                List.length_map, len]
+              simpa using h
+        · cases e
+      · cases e
+    · exact writeAll_loadbytes_other l e fun y hy => apart y (by simp [hy])
+  | _, [], _ :: _, _, e, _ => by simp [writeAll] at e
+  | _, _ :: _, [], _, e, _ => by simp [writeAll] at e
+
+/-- After `writeAll` on disjoint locations, each written region holds its new bytes. -/
+theorem writeAll_loadbytes : ∀ {m ls outs m'}, writeAll m ls outs = some m' → Disjoint ls →
+    ∀ p ∈ ls.zip outs, p.1.writes = true →
+      Mem.loadbytes m' p.1.b (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len) =
+        some (p.2.map .Byte)
+  | _, [], [], _, _, _, p, hp, _ => by simp at hp
+  | m, l :: ls, out :: outs, m', e, d, p, hp, wp => by
+    rw [Disjoint, List.pairwise_cons] at d
+    simp only [writeAll] at e
+    simp only [List.zip_cons_cons, List.mem_cons] at hp
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        split at e
+        · rename_i m₁ hs
+          rcases hp with rfl | hp
+          · rw [writeAll_loadbytes_other _ e fun y hy _ => d.1 y hy]
+            have same := Mem.loadbytes_storebytes_same _ _ _ _ _ hs
+            rw [List.length_map, len] at same
+            exact same
+          · exact writeAll_loadbytes e d.2 p hp wp
+        · cases e
+      · cases e
+    · rcases hp with rfl | hp
+      · exact absurd wp ‹_›
+      · exact writeAll_loadbytes e d.2 p hp wp
+  | _, [], _ :: _, _, e, _, _, _, _ => by simp [writeAll] at e
+  | _, _ :: _, [], _, e, _, _, _, _ => by simp [writeAll] at e
+
+/-- The exit memory of a C function that stored the new bytes into the written
+regions and nothing else has the contents of the footprint call's result. -/
+theorem sem_of_agrees {S : Spec} {ge args m ptrs locs ins res outs m'}
+    (concrete : ∀ a ∈ args, Concrete a)
+    (fetched : loadFields m args S.fields = some ptrs)
+    (located : locate (args ++ ptrs) (S.regions ((args ++ ptrs).map view)) = some locs)
+    (disjoint : Disjoint (fieldLocs args S.fields ++ locs))
+    (read : readAll m locs = some ins)
+    (ran : S.run ((args ++ ptrs).map view) ins = some (res, outs))
+    (len : outs.length = locs.length)
+    (writable : ∀ p ∈ locs.zip outs, p.1.writes = true → p.2.length = p.1.len ∧
+      Mem.range_perm m p.1.b (Ptrofs.unsigned p.1.ofs)
+        (ZArith.BinInt.Z.add (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len)) Cur Writable)
+    (agrees : Agrees m locs m')
+    (contents : ∀ p ∈ locs.zip outs, p.1.writes = true →
+      Mem.loadbytes m' p.1.b (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len) =
+        some (p.2.map .Byte)) :
+    ∃ m'', Sem S ge args m E0 res m'' ∧ Same m' m'' := by
+  obtain ⟨m'', w⟩ := writeAll_exists len writable
+  refine ⟨m'', .exec _ _ _ _ _ _ _ _ _ concrete fetched located disjoint read ran w, ?_⟩
+  have d : Disjoint locs := (List.pairwise_append.mp disjoint).2.1
+  refine same_of_agrees agrees (writeAll_agrees w) fun b o ⟨l, mem, wl, hb, lo, hi⟩ => ?_
+  subst hb
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem mem
+  have hk' : k < outs.length := len ▸ hk
+  have pmem : (locs[k], outs[k]) ∈ locs.zip outs := by
+    rw [List.mem_iff_getElem]
+    exact ⟨k, by simp only [List.length_zip]; omega, by simp⟩
+  have e₁ := get_of_loadbytes (contents _ pmem wl) (intOfZ o - intOfZ (Ptrofs.unsigned locs[k].ofs)).toNat
+    (by dsimp only; omega)
+  have e₂ := get_of_loadbytes (writeAll_loadbytes w d _ pmem wl)
+    (intOfZ o - intOfZ (Ptrofs.unsigned locs[k].ofs)).toNat (by dsimp only; omega)
+  have ho : zOfInt (intOfZ (Ptrofs.unsigned locs[k].ofs) +
+      ((intOfZ o - intOfZ (Ptrofs.unsigned locs[k].ofs)).toNat : Nat)) = o := by
+    rw [show intOfZ (Ptrofs.unsigned locs[k].ofs) +
+        ((intOfZ o - intOfZ (Ptrofs.unsigned locs[k].ofs)).toNat : Nat) = intOfZ o by omega]
+    exact zOfInt_intOfZ o
+  rw [ho] at e₁ e₂
+  rw [e₁, e₂]
 
 /-! ## Arguments -/
 
