@@ -1120,6 +1120,176 @@ def sparse_run_brk_source(original, base=None):
 SPARSE_CANDIDATES.update({"runout": sparse_run_out_source, "runbrk": sparse_run_brk_source})
 
 
+SORTINTS_INST = '#define SORT_OF_SORT 1\n#define SORT_NAME sortints\n#define SORT_TYPE1 int\n#include "sorttemplates.c"\n'
+
+SHELL_KNUTH_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,h,v;
+
+    h = 1;
+    while (h < n / 3) h = 3 * h + 1;
+    for (; h > 0; h = h / 3)
+    {
+        for (i = h; i < n; ++i)
+        {
+            v = x[i];
+            for (j = i; j >= h && x[j-h] > v; j -= h)
+                x[j] = x[j-h];
+            x[j] = v;
+        }
+    }
+}
+"""
+
+SHELL_CIURA_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,h,v;
+
+    if (n > 1750) { h = 1; while (h < n / 3) h = 3 * h + 1; }
+    else if (n > 701) h = 701;
+    else if (n > 301) h = 301;
+    else if (n > 132) h = 132;
+    else if (n > 57) h = 57;
+    else if (n > 23) h = 23;
+    else if (n > 10) h = 10;
+    else if (n > 4) h = 4;
+    else h = 1;
+    for (;;)
+    {
+        for (i = h; i < n; ++i)
+        {
+            v = x[i];
+            for (j = i; j >= h && x[j-h] > v; j -= h)
+                x[j] = x[j-h];
+            x[j] = v;
+        }
+        if (h == 1) break;
+        if (h > 701) h = h / 3;
+        else if (h == 701) h = 301;
+        else if (h == 301) h = 132;
+        else if (h == 132) h = 57;
+        else if (h == 57) h = 23;
+        else if (h == 23) h = 10;
+        else if (h == 10) h = 4;
+        else h = 1;
+    }
+}
+"""
+
+INS_FN = """static void
+sortints(int *x, int n)
+{
+    int i,j,v;
+
+    for (i = 1; i < n; ++i)
+    {
+        v = x[i];
+        for (j = i; j > 0 && x[j-1] > v; --j)
+            x[j] = x[j-1];
+        x[j] = v;
+    }
+}
+"""
+
+
+def sparse_sortints_source(fn, base=None):
+    def f(original):
+        text = (base or sparse_loops_out_source)(original)
+        return replace_once(text, SORTINTS_INST, fn)
+    return f
+
+
+SPARSE_CANDIDATES.update({"shellk": sparse_sortints_source(SHELL_KNUTH_FN),
+                          "shellc": sparse_sortints_source(SHELL_CIURA_FN),
+                          "insall": sparse_sortints_source(INS_FN)})
+
+
+def _sortints_template():
+    t = (Path(__file__).resolve().parents[2] / "c/nauty-2.9.3/sorttemplates.c").read_text()
+    i = t.index("#if SORT_OF_SORT == 1\n") + len("#if SORT_OF_SORT == 1\n")
+    j = t.index("#endif", i)
+    body = t[i:j]
+    body = body.replace("SORT_FUNCTYPE\nSORT_NAME(SORT_TYPE1 *x, int n)", "static void\nsortints(int *x, int n)")
+    return body.replace("SORT_TYPE1", "int")
+
+
+QS_PART_OLD = """            while (xb <= xc && *xb <= v)
+            {
+                if (*xb == v)
+                {
+                    *xb = *xa; *xa = v; ++xa;
+                }
+                ++xb;
+            }
+            while (xc >= xb && *xc >= v)
+            {
+                if (*xc == v)
+                {
+                    *xc = *xd; *xd = v; --xd;
+                }
+                --xc;
+            }
+"""
+
+QS_PART_NEW = """            while (xb <= xc)
+            {
+                if (*xb > v) break;
+                if (*xb == v)
+                {
+                    *xb = *xa; *xa = v; ++xa;
+                }
+                ++xb;
+            }
+            while (xc >= xb)
+            {
+                if (*xc < v) break;
+                if (*xc == v)
+                {
+                    *xc = *xd; *xd = v; --xd;
+                }
+                --xc;
+            }
+"""
+
+
+def sortints_qsbrk_fn():
+    return replace_once(_sortints_template(), QS_PART_OLD, QS_PART_NEW)
+
+
+SPARSE_CANDIDATES.update({"qsbrk": lambda o: sparse_sortints_source(sortints_qsbrk_fn())(o)})
+
+
+QS_START_OLD = """    top = 0;
+    if (n > 1)
+"""
+
+QS_START_NEW = """    if (n < SORT_MINPARTITION)
+    {
+        for (i = 1; i < n; ++i)
+        {
+            tmp1 = x[i];
+            for (j = i; x[j-1] > tmp1; )
+            {
+                x[j] = x[j-1];
+                if (--j == 0) break;
+            }
+            x[j] = tmp1;
+        }
+        return;
+    }
+
+    top = 0;
+    if (n > 1)
+"""
+
+
+SPARSE_CANDIDATES.update({
+    "qsbrk2": lambda o: sparse_sortints_source(replace_once(sortints_qsbrk_fn(), QS_START_OLD, QS_START_NEW))(o),
+    "qssmall": lambda o: sparse_sortints_source(replace_once(_sortints_template(), QS_START_OLD, QS_START_NEW))(o)})
+
+
 candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_loops_out_source
 

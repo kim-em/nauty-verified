@@ -620,6 +620,39 @@ would need a different interface to prove.
 - None is a clear win, so none is proved.
 
 
+### sortints (sparse, measured, not proved)
+
+`sortints` is nauty's quicksort from `sorttemplates.c`, with insertion sort below 11
+elements. An instrumented gcc build of loopsout counted its calls over the corpus.
+
+| Call site | Calls | Sizes |
+| --- | ---: | --- |
+| refine_sg, trivial splitter (`HITCELL`) | 1.87M | 69% of calls have 2 elements; 0.17M calls have 17 to 512 |
+| refine_sg, nontrivial splitter (`HITCELL`) | 1.08M | 46% of calls have 2 elements; 0.13M calls have 17 to 512 |
+| `sortlists_sg` | 0 | |
+
+In the CompCert ELF, the samples sit in the partition loops. Each `while (xb <= xc && *xb <= v)`
+materializes the `&&` as a 0/1 value and then tests it.
+
+Every candidate's output was byte-identical to loopsout's on the whole corpus. Counts against
+guarded loopsout (`d551c14c…`), 3 rounds:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `shellk` | shell sort, Knuth gaps | 1.002 (0.999) | 0.996 (0.995) |
+| `shellc` | shell sort, Ciura gaps | 1.001 (0.998) | 0.996 (0.995) |
+| `insall` | insertion sort only | 0.943 (0.985) | 0.978 (1.003) |
+| `qsbrk` | the same quicksort, partition loops written with `break` instead of `&&` | 1.006 (1.002) | 1.019 (1.010) |
+| `qsbrk2` | `qsbrk`, plus insertion sort before the stack set-up below 11 elements | 1.007 (1.005) | 1.002 (1.002) |
+| `qssmall` | the stock quicksort, with that small-array path | 1.001 (1.003) | 1.005 (1.005) |
+
+- No other algorithm beats nauty's quicksort here.
+- `qsbrk` is the only one near the bar. But `qsbrk2` adds a fast path to it and measures 0.2%,
+  so the 1.9% is mostly layout noise.
+- At gcc parity sortints would save about 250 of 9026 Mcycles (2.8%). There is not a clear
+  source-level win left in it, so none is proved.
+
+
 ## The compiler: verified passes left off
 
 `Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:
