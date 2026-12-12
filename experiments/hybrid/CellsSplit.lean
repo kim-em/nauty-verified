@@ -568,6 +568,89 @@ theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 
     · rw [hm2, ← BitVec.ofInt_natCast]
       exact maxpos_store himg1 h _
 
+/-- Instructions 98-143: the group scan, from bucket index `i` to `bmax`. -/
+theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 < E.P.n)
+    (hbx : bmax ≤ E.P.n + 1)
+    (hrsi : r1.rsi.toBitVec = BitVec.ofNat 64 bmax) (hr15 : r1.r15.toBitVec = E.bucket)
+    (hrdi : r1.rdi.toBitVec = E.A) (hr14 : r1.r14.toBitVec = BitVec.ofNat 64 cell1)
+    (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (res : Scan)
+    (cont : ∀ (d : MachineData) (a b c e f g k : UInt64),
+      d.regs = { r1 with
+        rax := a, rcx := b, rdx := c, r11 := e, rbp := f, r8 := g, r12 := k,
+        r13 := .ofBitVec (BitVec.ofNat 64 res.longcode) } →
+      d.zmms = z → d.df = df → E.Img (scanSt S res) d.dmem → At 144 d Q) :
+    ∀ t i (sc : Scan) (d : MachineData) (a b c e : UInt64), i + t = bmax + 1 → 0 < t → bmin ≤ i →
+      scan E.P.level cell1 cell2 t i sc = res →
+      ScanInv E.P.n E.P.level cnt cell1 cell2 bmin bmax i sc →
+      d.regs = { r1 with
+        rax := a, rcx := b, rdx := c, r11 := e, rbp := .ofBitVec (BitVec.ofNat 64 i),
+        r8 := .ofBitVec (BitVec.ofNat 64 sc.c1.toNat),
+        r12 := .ofBitVec ((BitVec.ofInt 32 sc.maxcell).setWidth 64),
+        r13 := .ofBitVec (BitVec.ofNat 64 sc.longcode) } →
+      d.zmms = z → d.df = df → E.Img (scanSt S sc) d.dmem → At 98 d Q := by
+  have hn31 := h.n_lt
+  have := h.n_le
+  have := h.m_lt
+  intro t
+  induction t with
+  | zero => intro i sc d a b c e _ ht; omega
+  | succ t ih =>
+    intro i sc d a b c e hk _ hlo hres hinv hd hz hdf himg
+    obtain ⟨hb, hNle, hpos⟩ := hinv.visit (by omega)
+    have hc1lo := hinv.c1_lo
+    have hcode := hinv.code
+    have hmc : -1 ≤ sc.maxcell ∧ sc.maxcell < 2 ^ 31 := by
+      rcases hinv.max with ⟨-, h1⟩ | ⟨h1, h2, -⟩ <;> omega
+    obtain ⟨c1, hc1n⟩ : ∃ c1 : Nat, sc.c1 = c1 := ⟨sc.c1.toNat, by omega⟩
+    rw [hc1n, Int.toNat_natCast] at hd
+    have hl : Mem.loadInt d.dmem (E.bucket + BitVec.ofNat 64 (4 * i)) 4 = some (sc.bucket i % 2 ^ 32) :=
+      h.load_int himg 5 (by simp [Ctx.regions]) sc.bucket rfl i (by simp [Ctx.regions]; omega)
+    have hres' : scan E.P.level cell1 cell2 t (i + 1) (scanStep E.P.level cell1 cell2 i sc) = res := hres
+    have hinv' := hinv.step hlo (by omega)
+    -- from `.Lnext` (140) with the stepped scan state
+    have hnext : ∀ (d2 : MachineData) (a b c e : UInt64),
+        d2.regs = { r1 with
+          rax := a, rcx := b, rdx := c, r11 := e, rbp := .ofBitVec (BitVec.ofNat 64 i),
+          r8 := .ofBitVec (BitVec.ofNat 64 (scanStep E.P.level cell1 cell2 i sc).c1.toNat),
+          r12 := .ofBitVec ((BitVec.ofInt 32 (scanStep E.P.level cell1 cell2 i sc).maxcell).setWidth 64),
+          r13 := .ofBitVec (BitVec.ofNat 64 (scanStep E.P.level cell1 cell2 i sc).longcode) } →
+        d2.zmms = z → d2.df = df → E.Img (scanSt S (scanStep E.P.level cell1 cell2 i sc)) d2.dmem →
+        At 140 d2 Q := by
+      intro d2 a2 b2 c2 e2 hd2 hz2 hdf2 himg2
+      refine at_seq (blk_gnext d2 i bmax (by omega) (by omega) (by rw [hd2]) (by rw [hd2]; exact hrsi)) ?_
+      intro d3 hr3 hz3 hm3 hdf3
+      by_cases hc : i + 1 ≤ bmax
+      · rw [if_pos hc]
+        exact ih (i + 1) _ d3 a2 b2 c2 e2 (by omega) (by omega) (by omega) hres' hinv' (by rw [hr3, hd2])
+          (by rw [hz3, hz2]) (by rw [hdf3, hdf2]) (by rw [hm3]; exact himg2)
+      · rw [if_neg hc]
+        have ht0 : t = 0 := by omega
+        subst ht0
+        have e0 : scanStep E.P.level cell1 cell2 i sc = res := hres'
+        refine cont d3 a2 b2 c2 e2 _ _ _ (by rw [hr3, hd2, e0]) (by rw [hz3, hz2]) (by rw [hdf3, hdf2]) ?_
+        rw [hm3, ← e0]; exact himg2
+    refine at_seq (blk_gload d E.bucket i (N cnt cell1 cell2 i) (by omega) (by rw [hd]; exact hr15) (by rw [hd])
+      ?_) ?_
+    · rw [hl, hb, toNat_ofNat32' _ (by omega)]; congr 1; omega
+    intro d1 hr1 hz1 hm1 hdf1
+    by_cases hN : N cnt cell1 cell2 i = 0
+    · rw [if_pos hN]
+      have e0 : scanStep E.P.level cell1 cell2 i sc = sc := by simp [scanStep, hb, hN]
+      refine hnext d1 _ b c e (by rw [hr1, hd, e0, hc1n, Int.toNat_natCast]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
+      rw [hm1, e0]; exact himg
+    · rw [if_neg hN]
+      have hbne : sc.bucket i ≠ 0 := by omega
+      have hp := hpos (by omega)
+      refine grp_body h S Q sc i c1 (N cnt cell1 cell2 i) cell1 cell2 (by omega) (by omega) hc2 (by omega)
+        (by omega) hc1n hb hmc hcode d1 (by rw [hr1, hd]; exact hrdi) (by rw [hr1, hd]) (by rw [hr1])
+        (by rw [hr1, hd]; exact hr15) (by rw [hr1, hd]) (by rw [hr1, hd]) (by rw [hr1, hd])
+        (by rw [hr1, hd]; exact hr14) (by rw [hr1, hd]; exact hr9) (by rw [hm1]; exact himg) ?_
+      intro d2 a2 b2 c2 e2 hr2 hz2 hdf2 himg2
+      have e1 : ((c1 : Int) + (N cnt cell1 cell2 i : Int)).toNat = c1 + N cnt cell1 cell2 i := by omega
+      refine hnext d2 a2 b2 c2 e2 ?_ (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf]) himg2
+      rw [hr2, hr1, hd, scanStep_eq _ _ _ _ _ hbne]
+      simp only [hc1n, hb, e1, Int.toNat_natCast]
+
 end loops
 
 
