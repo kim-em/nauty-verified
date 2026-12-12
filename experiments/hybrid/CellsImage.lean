@@ -200,15 +200,18 @@ private theorem mapM_byteOf : ∀ {bs : List memval} {xs : List byte}, bs.mapM b
   | .Fragment _ _ _ :: bs, _, h => by simp [List.mapM_cons, byteOf] at h
 
 private theorem readAll_get {m : mem} : ∀ {ls : List Loc} {ins : List (List byte)}, readAll m ls = some ins →
-    ins.length = ls.length ∧ ∀ k (hk : k < ls.length) (hk' : k < ins.length), ls[k].len ≠ 0 ∧
-      Mem.loadbytes m ls[k].b (Ptrofs.unsigned ls[k].ofs) (ZArith.BinInt.Z.of_nat ls[k].len) =
-        some (ins[k].map .Byte)
+    ins.length = ls.length ∧ ∀ k (hk : k < ls.length) (hk' : k < ins.length), ls[k].len ≠ 0 ∧ Aligned ls[k] ∧
+      ∃ bs, Mem.loadbytes m ls[k].b (Ptrofs.unsigned ls[k].ofs) (ZArith.BinInt.Z.of_nat ls[k].len) = some bs ∧
+        readBytes ls[k].wide bs = some ins[k]
   | [], ins, e => by simp [readAll] at e; subst e; simp
   | l :: ls, ins, e => by
     simp only [readAll] at e
     split at e
     · cases e
     rename_i nz
+    split at e
+    · cases e
+    rename_i al
     split at e
     · cases e
     rename_i bs load
@@ -218,9 +221,59 @@ private theorem readAll_get {m : mem} : ∀ {ls : List Loc} {ins : List (List by
       obtain ⟨len, get⟩ := readAll_get hrest
       refine ⟨by simp [len], fun k hk hk' => ?_⟩
       cases k with
-      | zero => exact ⟨nz, by simpa [← mapM_byteOf hxs] using load⟩
+      | zero => exact ⟨nz, Decidable.of_not_not al, bs, load, hxs⟩
       | succ k => simpa using get k (by simpa using hk) (by simpa using hk')
     · cases e
+
+private theorem longBytes_length (w : int64) : (longBytes w).length = 8 :=
+  encode_int_length_proof_api 8 _
+
+private theorem readWord_some {vs : List memval} {x : List byte} (h : readWord vs = some x) :
+    vs.length = 8 ∧ ∃ w, decode_val .Mint64 vs = .Vlong w ∧ x = longBytes w := by
+  unfold readWord at h
+  split at h
+  · cases h
+  rename_i len
+  refine ⟨by simpa using len, ?_⟩
+  split at h
+  · rename_i w e
+    refine ⟨w, e, ?_⟩
+    have : (encode_val .Mint64 (.Vlong w)) = (longBytes w).map .Byte := rfl
+    rw [this, mapM_byteOf_bytes] at h
+    exact (Option.some.inj h).symm
+  · cases h
+
+private theorem readWords_get : ∀ {k : Nat} {bs : List memval} {xs : List byte}, readWords k bs = some xs →
+    bs.length = 8 * k ∧ xs.length = 8 * k ∧ ∀ q < k, ∃ w,
+      decode_val .Mint64 ((bs.drop (8 * q)).take 8) = .Vlong w ∧
+        ∀ r < 8, xs[8 * q + r]? = (longBytes w)[r]?
+  | 0, [], xs, e => by simp [readWords] at e; subst e; simp
+  | 0, _ :: _, _, e => by simp [readWords] at e
+  | k + 1, bs, xs, e => by
+    simp only [readWords] at e
+    split at e
+    · rename_i x rest hx hr
+      cases e
+      obtain ⟨l8, w, dec, rfl⟩ := readWord_some hx
+      obtain ⟨lb, lr, get⟩ := readWords_get hr
+      simp only [List.length_take, List.length_drop] at l8 lb
+      refine ⟨by omega, by simp [longBytes_length, lr]; omega, fun q hq => ?_⟩
+      cases q with
+      | zero => exact ⟨w, by simpa using dec, fun r hr => by simp [List.getElem?_append_left (by rw [longBytes_length]; omega : r < (longBytes w).length)]⟩
+      | succ q =>
+        obtain ⟨w', d', g'⟩ := get q (by omega)
+        refine ⟨w', by rw [List.drop_drop] at d'; rwa [show 8 * (q + 1) = 8 + 8 * q by omega], fun r hr => ?_⟩
+        rw [List.getElem?_append_right (by rw [longBytes_length]; omega), longBytes_length,
+          show 8 * (q + 1) + r - 8 = 8 * q + r by omega]
+        exact g' r hr
+    · cases e
+
+private theorem readBytes_length {wide : Bool} {bs : List memval} {xs : List byte}
+    (h : readBytes wide bs = some xs) : xs.length = bs.length := by
+  unfold readBytes at h
+  split at h
+  · obtain ⟨l1, l2, -⟩ := readWords_get h; omega
+  · simp [mapM_byteOf h]
 
 private theorem eq_add_sub (a b : BitVec 64) : a = b + BitVec.ofNat 64 (a - b).toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
@@ -263,6 +316,133 @@ private theorem inside_addr {l : Loc} {a : BitVec 64} (h : Inside (base place l)
     ∃ j < l.len, a = addr place l.b (zOfInt (intOfZ (Ptrofs.unsigned l.ofs) + j)) :=
   ⟨(a - base place l).toNat, h, by rw [addr_shift]; exact eq_add_sub _ _⟩
 
+private theorem mapM_id_get {α : Type} : ∀ {xs : List (Option α)} {l : List α}, xs.mapM id = some l →
+    l.length = xs.length ∧ ∀ r : Nat, xs[r]? = l[r]?.map some
+  | [], l, h => by simp at h; subst h; simp
+  | x :: xs, l, h => by
+    cases x with
+    | none => simp [List.mapM_cons] at h
+    | some a =>
+      cases e : xs.mapM id with
+      | none => simp [List.mapM_cons, e] at h
+      | some l' =>
+        simp [List.mapM_cons, e] at h
+        subst h
+        obtain ⟨len, get⟩ := mapM_id_get e
+        refine ⟨by simp [len], fun r => ?_⟩
+        cases r with
+        | zero => rfl
+        | succ r => simpa using get r
+
+private theorem loadInt_get {flat : DataMem} {a : BitVec 64} {n : Nat} {v : _root_.Int}
+    (h : _root_.Mem.loadInt flat a n = some v) :
+    ∃ l : List UInt8, l.length = n ∧ (∀ r < n, flat[a + BitVec.ofNat 64 r]? = l[r]?) ∧
+      Int.ofBytes l = v := by
+  unfold _root_.Mem.loadInt _root_.Mem.loadBytes at h
+  cases e : ((List.range n).map fun i => flat.get? (a + BitVec.ofNat 64 i)).mapM id with
+  | none => rw [e] at h; cases h
+  | some l =>
+    rw [e] at h
+    obtain ⟨len, get⟩ := mapM_id_get e
+    simp only [List.length_map, List.length_range] at len
+    refine ⟨l, len, fun r hr => ?_, Option.some.inj h⟩
+    have := get r
+    rw [List.getElem?_map, List.getElem?_range hr, List.getElem?_eq_getElem (by omega)] at this
+    simp only [Option.map_some, Option.some.injEq] at this
+    rw [List.getElem?_eq_getElem (by omega), ← this]
+    rfl
+
+private theorem ofBytes_inj : ∀ {l l' : List UInt8}, l.length = l'.length → Int.ofBytes l = Int.ofBytes l' → l = l'
+  | [], [], _, _ => rfl
+  | x :: l, y :: l', hl, h => by
+    simp only [Int.ofBytes, List.foldr_cons] at h
+    change Int.ofBytes l * 256 + _ = Int.ofBytes l' * 256 + _ at h
+    have hx := x.toNat_lt
+    have hy := y.toNat_lt
+    have e1 : x.toNat = y.toNat := by omega
+    have e2 : Int.ofBytes l = Int.ofBytes l' := by omega
+    rw [UInt8.toNat_inj.mp e1, ofBytes_inj (by simpa using hl) e2]
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
+
+private theorem longBytes_value (w : int64) : intOfZ (int_of_bytes (longBytes w)) = ((bv64 w).toNat : _root_.Int) := by
+  have de := decode_encode_val_general (.Vlong w) .Mint64 .Mint64
+  have enc : (encode_val .Mint64 (.Vlong w)) = (longBytes w).map .Byte := rfl
+  rw [enc] at de
+  have pb : proj_bytes ((longBytes w).map .Byte) = some (longBytes w) := by
+    clear de enc
+    generalize longBytes w = xs
+    induction xs with
+    | nil => rfl
+    | cons x xs ih => simp [proj_bytes, ih]
+  simp only [decode_encode_val, decode_val, pb, val.Vlong.injEq] at de
+  have : bv64 w = bv64 (CompCert4Lean.Lib.Integers.Int64.repr (decode_int (longBytes w))) :=
+    (congrArg bv64 de).symm
+  rw [this, bv64_repr, decode_int, rev_if_be_id, bytes_value (by rw [longBytes_length]; decide)]
+
+private theorem ptrofs_unsigned_repr {z : Z} (h0 : 0 ≤ intOfZ z) (h1 : intOfZ z < 2 ^ 64) :
+    Ptrofs.unsigned (Ptrofs.repr z) = z := by
+  apply intOfZ_injective
+  rw [intOfZ_Ptrofs_unsigned, bvp_repr, BitVec.toNat_ofInt, Int.toNat_of_nonneg (Int.emod_nonneg _ (by decide)),
+    Int.emod_eq_of_lt h0 (by exact_mod_cast h1)]
+
+/-- A word of a wide region: its native bytes are those of the `long` it loads as. -/
+private theorem wide_byte {m : mem} {flat : DataMem} (words : WordsOk place m flat) {l : Loc} {bs : List memval}
+    (lb : Mem.loadbytes m l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len) = some bs)
+    (al : intOfZ (Ptrofs.unsigned l.ofs) % 8 = 0) (fit : intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64)
+    {q : Nat} (hq : 8 * q + 8 ≤ l.len) {w : int64}
+    (dec : decode_val .Mint64 ((bs.drop (8 * q)).take 8) = .Vlong w) {r : Nat} (hr : r < 8) :
+    flat[base place l + BitVec.ofNat 64 (8 * q + r)]? = some (u8 ((longBytes w)[r]'(by rw [longBytes_length]; exact hr))) := by
+  have blen : bs.length = l.len := by
+    have := Mem.loadbytes_length _ _ _ _ _ lb
+    simpa [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt] using this
+  have u0 : 0 ≤ intOfZ (Ptrofs.unsigned l.ofs) := by rw [intOfZ_Ptrofs_unsigned]; omega
+  let o := zOfInt (intOfZ (Ptrofs.unsigned l.ofs) + (8 * q : Nat))
+  have valid : Mem.valid_access m .Mint64 l.b o .Readable := by
+    refine ⟨fun z hz => ?_, ⟨zOfInt ((intOfZ (Ptrofs.unsigned l.ofs) + (8 * q : Nat)) / 8), ?_⟩⟩
+    · apply Mem.loadbytes_range_perm _ _ _ _ _ lb
+      have hz1 : intOfZ o ≤ intOfZ z := hz.1
+      have hz2 := hz.2
+      change intOfZ z < intOfZ (ZArith.BinInt.Z.add o (size_chunk .Mint64)) at hz2
+      rw [intOfZ_add, show intOfZ (size_chunk .Mint64) = 8 from rfl] at hz2
+      simp only [o, intOfZ_zOfInt] at hz1 hz2
+      simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat,
+        intOfZ_zOfInt, Int.ofNat_eq_natCast]
+      omega
+    · apply intOfZ_injective
+      simp only [o, intOfZ_zOfInt, ZArith.BinInt.Z.mul]
+      show _ = 8 * _
+      omega
+  obtain ⟨v0, lv⟩ := Mem.valid_access_load m .Mint64 l.b o valid
+  obtain ⟨vl, len1, dec1, at1⟩ := load_bytes lv
+  have ev : vl = (bs.drop (8 * q)).take 8 := by
+    apply List.ext_getElem (by rw [len1, List.length_take, List.length_drop, blen,
+      show size_chunk_nat .Mint64 = 8 from rfl]; omega)
+    intro t h1 h2
+    have g := get_of_loadbytes lb (8 * q + t) (by rw [len1] at h1; exact (show 8 * q + t < l.len by have : t < 8 := h1; omega))
+    rw [← (at1 t h1).2]
+    simp only [o, intOfZ_zOfInt] at g ⊢
+    rw [show intOfZ (Ptrofs.unsigned l.ofs) + ((8 * q : Nat) : _root_.Int) + (t : _root_.Int) =
+      intOfZ (Ptrofs.unsigned l.ofs) + ((8 * q + t : Nat) : _root_.Int) by push_cast; omega, g]
+    simp [List.getElem?_eq_getElem (show 8 * q + t < bs.length by simp at h2; omega)]
+  rw [ev, dec] at dec1
+  subst dec1
+  have uo : Ptrofs.unsigned (Ptrofs.repr o) = o :=
+    ptrofs_unsigned_repr (by simp only [o, intOfZ_zOfInt]; omega) (by simp only [o, intOfZ_zOfInt]; omega)
+  have native := words l.b (Ptrofs.repr o) w (by rw [uo]; exact lv)
+  have ad : place l.b + bvp (Ptrofs.repr o) = base place l + BitVec.ofNat 64 (8 * q) := by
+    rw [bvp_repr, base, ← addr_shift]; rfl
+  rw [ad] at native
+  obtain ⟨l8, l8len, at8, v8⟩ := loadInt_get native
+  have e8 : l8 = (longBytes w).map u8 := by
+    apply ofBytes_inj (by simp [l8len, longBytes_length])
+    rw [v8, ofBytes_bytes, longBytes_value]
+  have := at8 r hr
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add] at this
+  rw [this]
+  subst e8
+  simp [List.getElem?_eq_getElem (show r < (longBytes w).length by rw [longBytes_length]; exact hr)]
+
 /-! ## Entry -/
 
 /-- `readAll` succeeds with region lengths and accessible bytes. -/
@@ -273,25 +453,48 @@ theorem readAll_shape {m : mem} {ls : List Loc} {ins : List (List byte)}
       ∀ l ∈ ls, ∀ j < l.len, Mem.perm m l.b (zOfInt (intOfZ (Ptrofs.unsigned l.ofs) + j)) .Cur .Readable := by
   obtain ⟨len, get⟩ := readAll_get read
   refine ⟨len, fun k hk hk' => ?_, fun l hl => Nat.pos_of_ne_zero (readAll_nonzero read l hl), ?_⟩
-  · have := Mem.loadbytes_length _ _ _ _ _ (get k hk hk').2
-    simpa [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt] using this
+  · obtain ⟨-, -, bs, lb, rb⟩ := get k hk hk'
+    have := Mem.loadbytes_length _ _ _ _ _ lb
+    rw [readBytes_length rb, this]
+    simp [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]
   · intro l hl j hj
     apply (readAll_held read l hl).2 <;> simp only [intOfZ_zOfInt] <;> omega
 
 
-/-- The bytes `readAll` returns are at the placed addresses of the regions. The
-lengths are assumed below `2 ^ 63`. -/
+/-- The bytes `readAll` returns are at the placed addresses of the regions: plain
+bytes through `BytesOk`, the words of a wide region through `WordsOk`. The lengths
+are assumed below `2 ^ 63`, and a wide region below offset `2 ^ 64`. -/
 theorem region_holds {m : mem} {flat : DataMem} {ls : List Loc} {ins : List (List byte)}
-    (bytes : BytesOk place m flat) (read : readAll m ls = some ins) (small : ∀ l ∈ ls, l.len < 2 ^ 63) :
+    (bytes : BytesOk place m flat) (words : WordsOk place m flat) (read : readAll m ls = some ins)
+    (small : ∀ l ∈ ls, l.len < 2 ^ 63)
+    (wideFits : ∀ l ∈ ls, l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64) :
     Holds flat (view (nativeRegions place ls ins) (flat[·]?)) := by
   obtain ⟨len, get⟩ := readAll_get read
-  have shape := (readAll_shape read).2.1
   apply holds_of_regions
   intro r hr j hj
   obtain ⟨k, hk, hk', rfl⟩ := mem_nativeRegions place hr
-  have hx : j < ins[k].length := by rw [shape k hk hk']; exact hj
+  obtain ⟨-, al, bs, lb, rb⟩ := get k hk hk'
+  have blen : bs.length = ls[k].len := by
+    have := Mem.loadbytes_length _ _ _ _ _ lb
+    simpa [ZArith.BinInt.Z.to_nat, ZArith.BinInt.Z.of_nat, intOfZ_zOfInt] using this
+  have hj' : j < ls[k].len := hj
+  have hx : j < ins[k].length := by rw [readBytes_length rb, blen]; exact hj
   simp only [nativeRegion, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, Option.getD_some]
-  exact region_byte place bytes (get k hk hk').2 hj hx
+  unfold readBytes at rb
+  split at rb
+  · rename_i w
+    obtain ⟨l1, -, words'⟩ := readWords_get rb
+    have hq : j / 8 < bs.length / 8 := by omega
+    obtain ⟨v, dec, at_⟩ := words' (j / 8) hq
+    have e := at_ (j % 8) (Nat.mod_lt _ (by decide))
+    rw [show 8 * (j / 8) + j % 8 = j by omega, List.getElem?_eq_getElem hx,
+      List.getElem?_eq_getElem (by rw [longBytes_length]; exact Nat.mod_lt _ (by decide))] at e
+    rw [Option.some.inj e]
+    have := wide_byte place words lb (al w) (wideFits _ (List.getElem_mem hk) w) (q := j / 8) (by omega) dec
+      (r := j % 8) (Nat.mod_lt _ (by decide))
+    rwa [show 8 * (j / 8) + j % 8 = j by omega] at this
+  · rw [mapM_byteOf rb] at lb
+    exact region_byte place bytes lb hj hx
 
 /-- An `int` field loads natively as its unsigned value. -/
 theorem field_int {m : mem} {flat : DataMem} (bytes : BytesOk place m flat) {b : block} {ofs : ptrofs}
@@ -464,6 +667,7 @@ result memory of `writeAll`: its words, bytes and pointers. -/
 theorem written_images {m m' : mem} {flat flat' : DataMem} {ls : List Loc} {ins outs : List (List byte)}
     (sep : Sep place m) (disjoint : Disjoint ls) (read : readAll m ls = some ins)
     (small : ∀ l ∈ ls, l.len < 2 ^ 63)
+    (wideFits : ∀ l ∈ ls, l.wide = true → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ 2 ^ 64)
     (written : writeAll m ls outs = some m')
     (readOnly : ∀ k (hk : k < ls.length), ls[k].writes = false → outs[k]? = ins[k]?)
     (lengths : ∀ k (hk : k < ls.length) (hk' : k < outs.length), outs[k].length = ls[k].len)
@@ -478,7 +682,7 @@ theorem written_images {m m' : mem} {flat flat' : DataMem} {ls : List Loc} {ins 
     Mem.perm_implies _ _ _ _ _ _ (shape.2.2.2 l hl j hj) (perm_any_N _)
   have apOut := regions_apart place sep disjoint acc small len
   have apIn := regions_apart place sep disjoint acc small shape.1
-  have holdsIn := region_holds place bytes read small
+  have holdsIn := region_holds place bytes words read small wideFits
   -- Outside the written regions the native bytes are unchanged.
   have same : ∀ b z, Mem.perm m b z .Cur .Nonempty → ¬ InWritten ls b z →
       flat'[addr place b z]? = flat[addr place b z]? := by
