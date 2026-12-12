@@ -364,7 +364,7 @@ theorem wp_nontrivial : NontrivialPass xi := by
   simp only [nontrivial]
   wp_step
   refine Set.wp_emptySetG (g := dense.id.«naugraph:workset») (mv := dense.id.m) (es := dense.id.es_)
-    (tmp := idOf 717) (by decide) rfl find_naugraphWorkset hwsp (Ne.symm d.bS_g2) hv0 hM1 (by omega)
+    (tmp := idOf 716) (by decide) rfl find_naugraphWorkset hwsp (Ne.symm d.bS_g2) hv0 hM1 (by omega)
     ht.m ?_
   intro le1 m1 hw1 hu1 _ hk1 g1
   have hm1 : Mem m1 L ctx st aw := by
@@ -374,7 +374,7 @@ theorem wp_nontrivial : NontrivialPass xi := by
       (Keep.unch hu1 d.bW_bS) hk1 (Keep.unch hu1 (Ne.symm d.bS_bB)) (hm.lab.unch hu1 d.bl_bS)
       (hm.ptn.unch hu1 d.bp_bS) (hm.nc.unch hu1 d.bn_bS) (hm.act.unch hu1 d.ba_bS) hm.actRep
       ⟨cv, hcv.unch hu1 d.bc_bS⟩
-  have ht1 : Tmp le1 L st := ht.away [dense.id.es_, idOf 717] (by decide) fun z hz => by
+  have ht1 : Tmp le1 L st := ht.away [dense.id.es_, idOf 716] (by decide) fun z hz => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
     exact g1 z hz.1 hz.2
   have hwsp1 : Mem.load .Mint64 m1 Block.naugraphWorkset (zOfInt 0) =
@@ -408,7 +408,7 @@ theorem wp_nontrivial : NontrivialPass xi := by
     rcases hx with hx | rfl | rfl | rfl
     · intro h; subst h; revert hx; decide
     all_goals decide)
-  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 717 → z ≠ dense.id.wlo →
+  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 716 → z ≠ dense.id.wlo →
       z ≠ dense.id.wn → PTree.get z le2' = PTree.get z le := fun z h1 h2 h3 h4 h5 => by
     rw [gw z h4 h5, g2 z h1, g1 z h2 h3]
   clear ht2

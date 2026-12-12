@@ -12,14 +12,16 @@ import NautyVerified.Proofs.Refine1.Syntax
 /-!
 # `refine`'s pass for a trivial splitting cell
 
-`trivial`, for a singleton splitter `{lab[split1]}`, splits every cell by
-adjacency to `lab[split1]`. `wp_swap`: the two-pointer loop `swapLoop` is
-HexGraphIso's `splitCellLoop`. `wp_trivSplit`: the bookkeeping after it is
-`trivialSplit`. `wp_trivial`: the whole pass is `refineTrivial`, through its
-`@[csimp]` form `refineTrivialFast`, whose cell boundaries come from the
-partition at the start of the pass. The C reads `ptn` live, but it writes
-`ptn` only at positions inside a cell it has already scanned, so the reads
-agree with the snapshot.
+`trivialG`, for a singleton splitter `{lab[split1]}`, splits every cell by
+adjacency to `lab[split1]`. It is the pass inline in `refine1`, and the body
+of `refine`'s outlined `refine_trivial` (`Refine/TrivialCall.lean`).
+`wp_swap`: the two-pointer loop `swapLoop` is HexGraphIso's `splitCellLoop`.
+`wp_trivSplit`: the bookkeeping after it is `trivialSplit`. `wp_trivialG`: the
+whole pass is `refineTrivial`, through its `@[csimp]` form
+`refineTrivialFast`, whose cell boundaries come from the partition at the
+start of the pass. The C reads `ptn` live, but it writes `ptn` only at
+positions inside a cell it has already scanned, so the reads agree with the
+snapshot.
 -/
 
 namespace NautyVerified.Proofs.Refine
@@ -138,8 +140,6 @@ abbrev trivialG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
     (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D tA tB)))
 
 end Generic
-
-theorem trivial_D0 : trivial = trivialG D0 (idOf 716) (idOf 715) := rfl
 
 theorem trivial_D1 : Refine1.trivial = trivialG D1 (idOf 714) (idOf 713) := rfl
 
@@ -1102,10 +1102,6 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA :
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
       maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep
 
-
-/-- `refine`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
-theorem wp_trivial : TrivialPass xi := fun hok =>
-  wp_trivialG D0_sem (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _ True.intro hok
 
 /-- `refine1`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
 theorem wp_trivial1 : TrivialPassG xi D1 (idOf 714) (idOf 713) dense.fn.refine1 :=

@@ -142,6 +142,45 @@ On the 149-instance corpus (opt-bench `bench.py`, 6 rounds, one pinned CPU, mach
 
 The guarded ELF is `2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c4673d0a231bd`.
 
+## trivout3a: refine's trivial pass outlined (proved)
+
+`trivout3a` (`c_source.trivial_out3a_source`, now `c/opt/naugraph.c`) moves refine's
+trivial-splitter pass, `gptr = GRAPHROW(g,lab[split1],M);` and the loop over the cells, into
+`static long refine_trivial(...)`. The function is defined after `refine` and declared before
+it. It takes refine's own argument and state temporaries under the same names, so its pass is
+the same Clight statement as the inline pass in `refine1`, and it returns
+`(long)hint * 32768 + longcode`. `refine` unpacks the result with `/ 32768` and `% 32768`.
+The pass then runs in its own register allocation, which is where the win comes from.
+
+Counts against the guarded window2 ELF on the 149 corpus, as total (paired geomean):
+
+| Placement of `refine_trivial` | Instructions | Cycles |
+| --- | --- | --- |
+| before `refine` (`trivout3`) | 1.052 | 0.980 to 0.983 |
+| after `refine` (`trivout3a`) | 1.052 (1.052) | 1.022 (1.031) |
+
+The instructions are the same in both placements, so the 4% cycle difference between them is
+code layout.
+
+The proof (`NautyVerified/Proofs/Refine/TrivialCall.lean`):
+
+- `wp_trivialThenG` is `wp_trivialG` for the pass followed by any statement. C's
+  `gptr = …; for (…) …; return …;` parses as `gptr; (for; return)`, not `(gptr; for); return`.
+- `refineTrivial_satisfies`: the function satisfies `trivialSpec`. On entry its temporaries
+  are exactly `Tmp`'s, so `wp_trivialG`'s premises hold, and the `return` evaluates to the
+  packed value (`pack_eq`).
+- `wp_trivial` proves the unchanged `TrivialPass` through `wp_call`. The unpacking
+  (`divs_mods_32768`) needs `longcode < 2^15`. That holds on entry to the pass because the
+  step before it is `longcode = MASH(...)`, so `TrivialPassAt` and `TrivialPass` gained the
+  premise `st.longcode < 32768`, which `wp_iterG` supplies with `mash_lt`.
+  `refineTrivial_code` shows that the pass keeps the bound, and `refineTrivial_maxpos` shows
+  that it does not change `maxpos`.
+- The new global is block 249 of 313. Dense block pins at 249 and above moved up by one.
+  Refine's SimplExpr temporaries after the call moved down by one, because the call needs one
+  temporary where the inline pass needed two. The dense genv bound in `Proofs/Top` became 314.
+- `Build/DenseAllocation/RefineTrivial.lean` is the new allocation certificate. It needs two
+  allocation rounds.
+
 ## Making future candidates cheap
 
 - **Generate the expected Clight.** `Syntax.lean` restates each function's Clight by hand, and `body_eq` checks it. Printing it with `Tools/PrintClight.lean` and keeping only the hand-named abbreviations would make step 4 mostly mechanical.
@@ -209,6 +248,190 @@ All three were measured against the guarded window2 ELF (`2e7b5a77…`) on the 1
 | `bcexit` | bestcell's word loop breaks once both setwords are nonzero | 0.943× | 0.964× |
 
 `hoist` and `bcexit` are slowdowns. The extra locals add register pressure, and the windows are short enough that a per-word exit test costs more than it saves. `trivout` is within the noise of this machine. It would also need a new function, with its own allocation certificate and a call in the proof, so it is not proved. It is worth re-measuring on a quiet machine.
+
+### Contention-robust counts
+
+`counters/counts.py` runs the baseline and the candidate alternately on each of the 149 instances. It uses `counters/ucount.c` (`perf_event_open`, user mode) to count instructions retired and cycles, and records user CPU time. Outputs must match byte for byte. Instruction counts repeat to within about 25 per run. Comparing window2 against a copy of itself gives cycle ratios of 0.996 to 1.002, so cycle differences above 1% are real, even on this saturated host. Every entry below is measured against the guarded window2 ELF and gives the base/candidate ratio as total (paired geomean).
+
+| Candidate | Instructions | Cycles |
+| --- | --- | --- |
+| `trivout` | 1.047 (1.045) | 1.028 (1.026) |
+| `hoist` | 1.002 (1.003) | 0.898 (0.918) |
+| `bcexit` | 0.969 (0.987) | 0.940 (0.961) |
+| `trivout2` (pass outlined with its own parameter list) | 1.043 | 1.027 |
+| `trivout3a` (proved, above) | 1.052 (1.052) | 1.022 (1.031) |
+
+## Outlining refine's nontrivial cell loop (measured, not proved)
+
+Track 2 measured outlining refine's nontrivial-splitter cell loop as a 1.038× instruction
+win under plain CompCert (`opt/track2`, `experiments/hybrid/ARCHITECTURE.md`). The track-1
+candidates use the struct interface that track 2 asked for. `c_source.cells_out_source`
+generates `static void refine_cells(struct nv_cells *a)`. Refine fills `g`, `lab`, `ptn`,
+`numcells`, `count`, `active`, `workset`, `bucket`, `workperm`, `level`, `m`, `n`, `wlo`,
+`wn`, `hint`, `maxpos` and `longcode`. The callee loads them into locals with refine's names,
+runs the loop text unchanged, and stores `longcode`, `hint` and `maxpos` back. The work
+arrays are read through naugraph.c's statics, so the loop's Clight stays the proved one.
+The counts, as total (paired geomean):
+
+| Candidate | Base | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `cellsout` (struct in refine's frame) | trivout3a | 0.992 (0.990) | 0.954 (0.951) |
+| `cellsoutg` (static struct) | trivout3a | 0.992 (0.990) | 0.991 (0.984) |
+| `cellsonlyg` (static struct, no trivout) | window2 | 1.019 (1.018) | 0.967 (0.980) |
+| track 2's `nontrivout` (16 scalar arguments, `&hint`) | window2 | 1.024 (1.025) | 0.967 (0.978) |
+
+Track 2's instruction gain does reproduce (1.024×), but every variant loses cycles. On top
+of trivout3a there is no instruction gain left either: once the trivial pass has its own
+allocation, refine's remaining body is no longer short of registers. None of these is a
+clear win, so none is proved.
+
+If track 2 still wants this unit as an assembly target, the natural spec has this shape. The
+precondition takes the struct block holding the field values, plus `Ok`, `Mem`, `StInv`, the
+splitter set's words in `workset` with its window `[wlo, wlo+wn)` (`SpWin`), and
+`st.numcells < n`. The postcondition gives `Mem` and `StInv` for the nontrivial pass's
+result, the struct's three scalar fields holding its `longcode`, `hint` and `maxpos`,
+`Unch m m' (L.writes ∨ the struct block)` and `Alloc.KeepA`. That is `NontrivialPassAt`
+moved behind a call. The proof would reuse `wp_cellLoopN` unchanged, but refine's proof
+would need a frame for the struct block: either a new stack block in refine's entry and exit,
+or a new global in `Loc.blocks`.
+
+Track 2's requirements for a replaceable function (`opt/track2`,
+`experiments/hybrid/ARCHITECTURE.md`, "Replacing a function that writes memory") go further.
+The function may make no calls, take no address-taken locals and read no global tables, so
+`bit[]` must be computed with shifts and `POPCOUNT`'s `bytecount[]` replaced. Every region it
+touches must be reached through the arguments, including `workset`, `bucket` and `workperm`.
+Its spec must give each written region's final contents as a pure function of the inputs,
+with `Mem.unchanged_on` elsewhere and unchanged permissions and `nextblock`, and a
+certificate definable before the program logic (as `LeafResult` is). That C differs from
+refine's loop in every set and table access. The D0 proofs would need a new dialect: shift
+bits, SWAR or loop popcount, and argument pointers for the work arrays. The pure-contents
+spec is a new model-level statement about `lab`/`ptn`/`count`/`bucket`/`workperm`/`active`,
+not the `Mem` predicates the current proofs produce. It would be a track-2 artifact. Under
+CompCert it is slower than refine's own loop: the measurements above, plus SWAR being a
+slowdown here.
+
+## The gap to gcc (track 4)
+
+`counters/profile.py` estimates cycles per function from `counters/psample.c`, which uses
+`perf_event_open` cycle sampling and works on static ELFs. Each table below covers one pass
+over the 149 corpus. gcc inlines `bestcell` into `targetcell` and `bestcell_sg` into
+`targetcell_sg`. Track 4 is gcc 11.5 `-O4 -mpopcnt`, linked against its freestanding I/O layer.
+
+Sparse (CompCert: stock sparse ELF), in Mcycles:
+
+| Function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 19949 | 9390 |
+| libc (`scanf`/`printf` behind `nv_read`/`nv_write`) | 6895 | 0 |
+| `nv_read` + `nv_write` | 82 | 888 |
+| `refine_sg` | 6605 | 4190 |
+| `bestcell_sg` (gcc: inside `targetcell_sg`) | 3148 + 64 | 2230 |
+| `sortints` | 1202 | 857 |
+| `cheapautom_sg` + `isautom_sg` | 983 | 604 |
+| `nauty_zalloc` (byte loop; gcc: `calloc`) | 224 | 26 |
+
+Dense (CompCert: `trivout3a`), in Mcycles:
+
+| Function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 48282 | 51009 |
+| libc | 4251 | 0 |
+| `refine` + `refine_trivial` | 28993 | 37246 |
+| `bestcell` + `targetcell` | 8438 | 9073 |
+| `isautom` | 2920 | 2538 |
+| `nextelement` | 2146 | 634 |
+
+**The I/O layer is a large part of the gap.** The CompCert ELFs link `c/harness/io_stdio.c`
+(glibc `scanf`/`printf`, outside the verified program). Track 4 links a buffered freestanding
+`nv_read`/`nv_write`. Linking the same CompCert objects against a buffered `nv_read`/`nv_write`
+over `read`/`write` with the same text format (`counters/io_fast.c`, outputs identical on the
+whole corpus) gives these counts. Ratios are base/candidate, as total (paired geomean):
+
+| Base | Candidate | Instructions | Cycles |
+| --- | --- | --- | --- |
+| sparse stock, stdio | sparse stock, fast I/O | 1.528 (1.612) | 1.401 (1.443) |
+| dense trivout3a, stdio | dense trivout3a, fast I/O | 1.096 (1.236) | 1.069 (1.156) |
+| sparse stock, stdio | gcc | 2.823 (2.898) | 2.127 (2.182) |
+| sparse stock, fast I/O | gcc | 1.847 (1.797) | 1.531 (1.518) |
+| dense trivout3a, stdio | gcc | 0.987 (1.291) | 0.948 (1.189) |
+| dense trivout3a, fast I/O | gcc | 0.901 (1.044) | 0.886 (1.027) |
+
+With the same kind of I/O layer, dense trivout3a is 13% faster than gcc in total cycles and
+2.7% slower in per-instance geomean. The dense geomean gap is mostly I/O and startup on the
+small instances. The sparse gap shrinks from 2.13× to 1.53×. Swapping the I/O layer is a
+harness and benchmark decision, not a verified-code change, so none of the frames here use it.
+
+**Sparse code.** With fast I/O the remaining gap is in `refine_sg` (1.6× in samples),
+`bestcell_sg` (1.45×) and `sortints`. The hot instructions are the dependent loads
+`e[vi+j]` → `CELLSTART`/`NNTCELL` → `HITS`/marks. CompCert also re-reads the work-array globals
+on every iteration and sign-extends every index. The `marks` result shows that hoisting the
+globals does not help. The load chains are the same for gcc, which simply executes fewer
+instructions around them (1.85× fewer).
+
+`hitlist` (`c_source.sparse_hitlist_source`) reduces the work instead. bestcell_sg's second
+pass over each cell's edges, which re-reads `NNTCELL[e[vi+j]]` for every edge, becomes a pass
+over the distinct cells that the first pass hit. They are recorded in a list in `HITS`'s unused
+upper half: at most `nnt <= n/2` cells are hit, and `HITS` is indexed below `nnt`. Against
+sparse stock (stdio):
+
+| Candidate | Instructions | Cycles |
+| --- | --- | --- |
+| `hitlist` | 1.044 (1.021) | 1.062 (1.026) |
+
+That is the largest sparse source-level win so far, and it would be larger behind a fast I/O
+layer. Proving it means reworking `Proofs/Sparse/Bestcell/Joins.lean`: a list invariant for
+the hit cells, the split of the `HITS` block, and a lemma that the list pass computes the same
+count as `countStep`. It is not proved yet.
+
+## The compiler: verified passes left off
+
+`Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:
+
+- SimplExpr, SimplLocals, Cshmgen, Cminorgen and Selection, whose if-conversion heuristic is off because it follows `optimConstprop`;
+- RTLgen, then Inlining (a no-op when disabled), Renumber and Unusedglob;
+- register allocation, which is CompCert's full IRC with coalescing (`Allocator.regalloc`), with reserved registers as its only knob;
+- Tunneling, Linearize, CleanupLabels, Stacking and Asmgen.
+
+The pipeline skips five passes. All are implemented and proved, and CompCert4Lean's `transf_c_program_clight_correct` is quantified over every configuration and inlining configuration, so enabling one adds nothing to the trusted base:
+
+- Tailcall (`optimTailcalls`);
+- Constprop with its Renumber, and float constants (`optimConstprop`, float level);
+- CSE (`optimCSE`);
+- Deadcode (`optimRedundancy`);
+- Inlining (`InliningConfig`: `enabled`, `functionsCalledOnce`, and a per-function `inlineStatus` that can force any function inline).
+
+`explore.py --passes` builds with any combination of these. With no passes it reproduces the guarded window2 ELF and the stock sparse ELF byte for byte.
+
+| Passes added (dense window2) | Instructions | Cycles |
+| --- | --- | --- |
+| tailcall | 1.000 (1.000) | 1.004 (0.998) |
+| constprop | 1.034 (1.036) | 0.986 (1.004) |
+| cse | 1.076 (1.065) | 1.012 (1.015) |
+| redundancy (Deadcode) | 1.001 (1.001) | 0.936 (0.946) |
+| inline-once (static functions called once) | 1.000 (1.000) | 0.996 (1.002) |
+| inline=nextelement | 1.030 (1.029) | 0.972 (0.985) |
+| constprop+cse+redundancy | 1.087 (1.076) | 1.029 (1.036) |
+| all five | 1.087 (1.076) | 1.026 (1.030) |
+| all five, plus inline=nextelement | 1.101 (1.087) | 1.069 (1.065) |
+
+| Passes added (sparse stock) | Instructions | Cycles |
+| --- | --- | --- |
+| all five | 1.080 (1.088) | 1.099 (1.070) |
+
+CSE removes the most instructions. The cycle effect of each pass is small and partly layout-driven: Deadcode and `nextelement` inlining remove almost no instructions but shift cycles by 3 to 6%. The best dense configuration gains about 7% in cycles, and sparse about 10%.
+
+### What bringing a pass into the compile equation would take
+
+The equation is built pass by pass from kernel-checked runs (`DenseRTL.lean`: `kernel_run` for RTLgen, Inlining, Renumber and Unusedglob), plus the certificate-checked register allocation.
+
+- A new configuration also changes Selection's output, through if-conversion, and every later equation.
+- Constprop, CSE and Deadcode each solve a Kildall dataflow problem per function, over a whole-program value analysis (`romem_for`). The kernel does not evaluate them as written. A `decide +kernel` of `CSE.transf_function` on bestcell alone, with an empty read-only memory map, gets stuck in reduction after 56 s.
+- Each pass would therefore need what allocation needed: a certificate for each function's analysis result (the fixpoint), checked by the kernel against the pass's own transfer function, with per-function caching as for the allocation certificates.
+- `backend_of_passes` would also need its `total_if`/`partial_if` branches taken.
+- That is a project comparable to the allocation-certificate work, for about 3% (dense) to 10% (sparse) in cycles.
+- Inlining alone is cheaper: no analysis, and `Inlining.transf_program` is already run by `kernel_run`. But inlining `nextelement` gains about 3% in cycles only together with the other passes.
+
+**Status: deferred.** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
 
 ### Remaining ideas
 

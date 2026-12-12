@@ -29,11 +29,11 @@ def naugraphWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 176
 /-- naugraph.c's `static set *workset`. -/
 def naugraphWorkset : Common.Values.block := PArith.BinPos.Pos.of_nat 245
 /-- naugraph.c's `static size_t workset_sz`. -/
-def naugraphWorksetSz : Common.Values.block := PArith.BinPos.Pos.of_nat 312
+def naugraphWorksetSz : Common.Values.block := PArith.BinPos.Pos.of_nat 313
 /-- `permset`'s block. -/
-def permset : Common.Values.block := PArith.BinPos.Pos.of_nat 300
+def permset : Common.Values.block := PArith.BinPos.Pos.of_nat 301
 /-- naugraph.c's static `bit[64]`. -/
-def naugraphBit : Common.Values.block := PArith.BinPos.Pos.of_nat 295
+def naugraphBit : Common.Values.block := PArith.BinPos.Pos.of_nat 296
 end Block
 
 kernel_rfl find_malloc : Genv.find_symbol ge.genv_genv dense.id.malloc = some Block.malloc
@@ -73,13 +73,13 @@ def naugraphBucket : Common.Values.block := PArith.BinPos.Pos.of_nat 246
 /-- naugraph.c's `static size_t bucket_sz`. -/
 def naugraphBucketSz : Common.Values.block := PArith.BinPos.Pos.of_nat 211
 /-- naugraph.c's `static set *dnwork`. -/
-def naugraphDnwork : Common.Values.block := PArith.BinPos.Pos.of_nat 278
+def naugraphDnwork : Common.Values.block := PArith.BinPos.Pos.of_nat 279
 /-- naugraph.c's `static size_t dnwork_sz`. -/
 def naugraphDnworkSz : Common.Values.block := PArith.BinPos.Pos.of_nat 193
 /-- naugraph.c's static `bytecount[256]`. -/
 def naugraphBytecount : Common.Values.block := PArith.BinPos.Pos.of_nat 210
 /-- nauty.c's static `bit[64]`. -/
-def nautyBit : Common.Values.block := PArith.BinPos.Pos.of_nat 289
+def nautyBit : Common.Values.block := PArith.BinPos.Pos.of_nat 290
 /-- dense_main.c's static `bit[64]`. -/
 def denseMainBit : Common.Values.block := PArith.BinPos.Pos.of_nat 87
 /-- nauty.c's `canonlab` (DYNALLSTAT pointer). -/

@@ -82,8 +82,8 @@ theorem Mem.setAct {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt
 def TrivialPass (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat},
-    Ok n L → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.numcells < n →
-    PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
+    Ok n L → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.longcode < 32768 →
+    st.numcells < n → PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) → Unch m m' L.writes → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') →
     Wp xi ge dense.fn.refine trivial Q empty_env le m
@@ -153,7 +153,7 @@ def TrivialPassAt (xi : ExternalCalls) (f : function) (tr : statement) {n : Nat}
     (ctx : Ctx n) : Prop :=
   ∀ {Q : Post} {le : temp_env} {m : mem} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
     {split1 : Nat},
-    Mem m L ctx st aw → Tmp le L st → StInv n L st → st.numcells < n →
+    Mem m L ctx st aw → Tmp le L st → StInv n L st → st.longcode < 32768 → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) → Unch m m' L.writes → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') →
@@ -243,7 +243,7 @@ theorem wp_iterG {D : Dialect} (hD : D.Sem) {f : function} {tr ntr : statement} 
   rw [ir_eq (a := (s : Int)) (b := (en : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
   by_cases hse : s = en
   · rw [ite_eq_left (by simp [hse])]
-    refine hT hm2 ht3 hi2 hnc hs1'' hsn fun le' m' hd hu hk => hQ' le' m' ?_ hu hk
+    refine hT hm2 ht3 hi2 (mash_lt _ _) hnc hs1'' hsn fun le' m' hd hu hk => hQ' le' m' ?_ hu hk
     have : refineStep ctx L.level s st = refineTrivial ctx L.level s st2 := by
       simp only [refineStep]; rw [ite_eq_left (by simp [en, ← hse])]
     rw [this]; exact hd
@@ -264,7 +264,7 @@ theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Po
     (hQ : ∀ le' m', Done le' m' L ctx (refineStep ctx L.level s st) → Unch m m' L.writes → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine step Q empty_env le m :=
-  wp_iterG D0_sem True.intro hok (fun hm ht hi hnc hs hsp hQ => hT hok hm ht hi hnc hs hsp hQ)
+  wp_iterG D0_sem True.intro hok (fun hm ht hi hc hnc hs hsp hQ => hT hok hm ht hi hc hnc hs hsp hQ)
     (fun hm ht hi hnc hs1 hs2 h12 he h2n hQ => hN hok hcS hm ht hi hnc hs1 hs2 h12 he h2n hQ)
     hm ht hi hnc hps hs1 hQ
 
@@ -316,7 +316,7 @@ theorem wp_mainLoop (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q 
       Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine mainLoop Q empty_env le m :=
   wp_mainLoopG D0_sem (by decide) True.intro hok
-    (fun hm ht hi hnc hs hsp hQ => hT hok hm ht hi hnc hs hsp hQ)
+    (fun hm ht hi hc hnc hs hsp hQ => hT hok hm ht hi hc hnc hs hsp hQ)
     (fun hm ht hi hnc hs1 hs2 h12 he h2n hQ => hN hok hcS hm ht hi hnc hs1 hs2 h12 he h2n hQ) hd hQ
 
 end NautyVerified.Proofs.Refine

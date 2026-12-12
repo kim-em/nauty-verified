@@ -174,6 +174,11 @@ updatecan(graph *g, graph *canong, int *lab, int samerows, int m, int n)
 *                                                                            *
 *****************************************************************************/
 
+static long
+refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n, int split1,
+       long longcode, int hint, int maxpos);
+
 void
 refine(graph *g, int *lab, int *ptn, int level, int *numcells,
        int *count, set *active, int *code, int m, int n)
@@ -189,7 +194,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     set *set1,*set2;
     int split1,split2,cell1,cell2;
     int cnt,bmin,bmax,wlo,wn;
-    long longcode;
+    long longcode,packed;
     set *gptr;
     int maxcell,maxpos,hint;
 
@@ -212,42 +217,10 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
         longcode = MASH(longcode,split1+split2);
         if (split1 == split2)       /* trivial splitting cell */
         {
-            gptr = GRAPHROW(g,lab[split1],M);
-            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
-            {
-                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
-                if (cell1 == cell2) continue;
-                c1 = cell1;
-                c2 = cell2;
-                while (c1 <= c2)
-                {
-                    labc1 = lab[c1];
-                    if (ISELEMENT(gptr,labc1))
-                        ++c1;
-                    else
-                    {
-                        lab[c1] = lab[c2];
-                        lab[c2] = labc1;
-                        --c2;
-                    }
-                }
-                if (c2 >= cell1 && c1 <= cell2)
-                {
-                    ptn[c2] = level;
-                    longcode = MASH(longcode,c2);
-                    ++*numcells;
-                    if (ISELEMENT(active,cell1) || c2-cell1 >= cell2-c1)
-                    {
-                        ADDELEMENT(active,c1);
-                        if (c1 == cell2) hint = c1;
-                    }
-                    else
-                    {
-                        ADDELEMENT(active,cell1);
-                        if (c2 == cell1) hint = cell1;
-                    }
-                }
-            }
+            packed = refine_trivial(g,lab,ptn,level,numcells,count,active,code,M,n,
+                                    split1,longcode,hint,maxpos);
+            hint = packed / 32768;
+            longcode = packed % 32768;
         }
 
         else        /* nontrivial splitting cell */
@@ -331,6 +304,53 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     *code = CLEANUP(longcode);
 }
 #endif /* else case of MAXM==1 */
+
+static long
+refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n, int split1,
+       long longcode, int hint, int maxpos)
+{
+    int c1,c2,labc1,cell1,cell2;
+    set *gptr;
+
+    gptr = GRAPHROW(g,lab[split1],M);
+    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    {
+        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        if (cell1 == cell2) continue;
+        c1 = cell1;
+        c2 = cell2;
+        while (c1 <= c2)
+        {
+            labc1 = lab[c1];
+            if (ISELEMENT(gptr,labc1))
+                ++c1;
+            else
+            {
+                lab[c1] = lab[c2];
+                lab[c2] = labc1;
+                --c2;
+            }
+        }
+        if (c2 >= cell1 && c1 <= cell2)
+        {
+            ptn[c2] = level;
+            longcode = MASH(longcode,c2);
+            ++*numcells;
+            if (ISELEMENT(active,cell1) || c2-cell1 >= cell2-c1)
+            {
+                ADDELEMENT(active,c1);
+                if (c1 == cell2) hint = c1;
+            }
+            else
+            {
+                ADDELEMENT(active,cell1);
+                if (c2 == cell1) hint = cell1;
+            }
+        }
+    }
+    return (long)hint * 32768 + longcode;
+}
 
 /*****************************************************************************
 *                                                                            *

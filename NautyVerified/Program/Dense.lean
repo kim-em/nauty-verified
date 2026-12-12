@@ -18,7 +18,9 @@ abbrev ge : genv := globalenv dense.locals
 
 namespace Block
 def nextelement : Common.Values.block := PArith.BinPos.Pos.of_nat 13
-def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 284
+def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 285
+/-- naugraph.c's static `refine_trivial`, `refine`'s outlined trivial-splitter pass. -/
+def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 249
 /-- nautil.c's static `bit[64]`. -/
 def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 215
 end Block
@@ -31,6 +33,13 @@ kernel_rfl find_leftbit :
 
 kernel_rfl find_nautilBit :
   Genv.find_symbol ge.genv_genv dense.id.«nautil:bit» = some Block.nautilBit
+
+kernel_rfl find_refineTrivial :
+  Genv.find_symbol ge.genv_genv dense.id.«naugraph:refine_trivial» = some Block.refineTrivial
+
+kernel_rfl funct_refineTrivial :
+  Genv.find_funct_ptr ge.genv_genv Block.refineTrivial =
+    some (.Internal dense.fn.«naugraph:refine_trivial»)
 
 kernel_rfl funct_nextelement :
   Genv.find_funct_ptr ge.genv_genv Block.nextelement = some (.Internal dense.fn.nextelement)

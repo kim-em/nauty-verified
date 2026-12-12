@@ -145,8 +145,146 @@ def bestcell_exit_source(original):
         "                if (setword1 != 0 && setword2 != 0) break;\n            }\n")
 
 
+def trivial_out2_source(original):
+    """window2, with refine's trivial-splitter pass outlined into a static function that takes
+    `hint` and `longcode` by value and returns both packed in one long: `hint` above bit 15,
+    `longcode` (already reduced by MASH to 15 bits) below. No local of refine is
+    address-taken."""
+    text = bestcell_window_source(original)
+    fn = ("static long\nrefine_trivial(set *gptr, int *lab, int *ptn, int level, int *numcells,\n"
+          "               set *active, int hint, long longcode, int n)\n{\n"
+          "    int c1,c2,labc1,cell1,cell2;\n\n"
+          + TRIVIAL_PASS.replace("\n            ", "\n    ").replace("            for (cell1", "    for (cell1", 1)
+          + "    return (long)hint * 32768 + longcode;\n}\n\n")
+    text = replace_once(text, "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,",
+                        fn + "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+    text = replace_once(text, "    int cnt,bmin,bmax,wlo,wn;\n    long longcode;\n",
+                        "    int cnt,bmin,bmax,wlo,wn;\n    long longcode,packed;\n")
+    i = text.index("            gptr = GRAPHROW(g,lab[split1],M);\n")
+    j = i + len("            gptr = GRAPHROW(g,lab[split1],M);\n")
+    if text[j:j + len(TRIVIAL_PASS)] != TRIVIAL_PASS:
+        raise ValueError("trivial pass not found")
+    text = (text[:j] + "            packed = refine_trivial(gptr,lab,ptn,level,numcells,active,hint,longcode,n);\n"
+            "            hint = packed / 32768;\n            longcode = packed % 32768;\n"
+            + text[j + len(TRIVIAL_PASS):])
+    return text
+
+
+def trivial_out3_source(original, place="before"):
+    """window2, with refine's trivial-splitter pass outlined into a static function. The callee
+    gets refine's own argument and state temporaries (so the pass's body, including the
+    `gptr` computation, is the same statement as in refine) and returns `hint` and
+    `longcode` packed in one long: `hint` above bit 15, `longcode` (below 2^15 after the
+    preceding MASH) below. No local of refine is address-taken."""
+    text = bestcell_window_source(original)
+    pass_body = "            gptr = GRAPHROW(g,lab[split1],M);\n" + TRIVIAL_PASS
+    body = pass_body.replace("\n            ", "\n    ").replace("            gptr", "    gptr", 1)
+    fn = ("static long\nrefine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n"
+          "       int *count, set *active, int *code, int m, int n, int split1,\n"
+          "       long longcode, int hint, int maxpos)\n{\n"
+          "    int c1,c2,labc1,cell1,cell2;\n    set *gptr;\n\n"
+          + body + "    return (long)hint * 32768 + longcode;\n}\n\n")
+    if place == "before":
+        text = replace_once(text, "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,",
+                            fn + "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+    else:
+        proto = fn[:fn.index("\n{\n")] + ";\n\n"
+        text = replace_once(text, "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,",
+                            proto + "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+        if place == "after":
+            text = replace_once(text, "#endif /* else case of MAXM==1 */\n",
+                                "#endif /* else case of MAXM==1 */\n\n" + fn.rstrip("\n") + "\n")
+        else:
+            text = text.rstrip("\n") + "\n\n" + fn.rstrip("\n") + "\n"
+    text = replace_once(text, "    int cnt,bmin,bmax,wlo,wn;\n    long longcode;\n",
+                        "    int cnt,bmin,bmax,wlo,wn;\n    long longcode,packed;\n")
+    text = replace_once(text, pass_body,
+        "            packed = refine_trivial(g,lab,ptn,level,numcells,count,active,code,M,n,\n"
+        "                                    split1,longcode,hint,maxpos);\n"
+        "            hint = packed / 32768;\n            longcode = packed % 32768;\n")
+    return text
+
+
+def trivial_out3a_source(original):
+    """trivout3 with `refine_trivial` defined after `refine` (forward-declared before it). The
+    accepted candidate: placed before `refine`, the same code loses about 2% of cycles to
+    layout."""
+    return trivial_out3_source(original, "after")
+
+NONTRIVIAL_LOOP_START = "            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n            {\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n                if (cell1 == cell2) continue;\n                i = cell1;\n"
+NONTRIVIAL_LOOP_END = "        }\n    }\n\n    longcode = MASH(longcode,*numcells);\n"
+
+CELLS_STRUCT = """/* The state of refine's nontrivial-splitter cell loop (refine_cells). workset, bucket and
+   workperm are naugraph.c's own work arrays, which refine_cells reads through the statics. */
+struct nv_cells
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n,wlo,wn;
+    int hint,maxpos;
+    long longcode;
+};
+
+static void refine_cells(struct nv_cells *a);
+
+"""
+
+
+def cells_out_source(original, struct_place="local", base=None):
+    """trivout3a, with refine's nontrivial-splitter cell loop (after the splitter set and its
+    word window are built) outlined into static void refine_cells(struct nv_cells *a). The
+    callee loads the fields into locals with refine's names, runs the loop unchanged, and
+    stores longcode, hint and maxpos back. struct_place: "local" (a struct in refine's
+    frame) or "global" (a static struct)."""
+    text = (base or trivial_out3a_source)(original)
+    a = text.index(NONTRIVIAL_LOOP_START)
+    b = text.index(NONTRIVIAL_LOOP_END, a)
+    loop = text[a:b]
+    if text.find(NONTRIVIAL_LOOP_START, b) >= 0 and text.index(NONTRIVIAL_LOOP_START, b) < text.index("#endif /* else case of MAXM==1 */"):
+        raise ValueError("second nontrivial loop before the end of refine")
+    body = loop.replace("\n            ", "\n    ").replace("            for (cell1", "    for (cell1", 1)
+    fn = ("static void\nrefine_cells(struct nv_cells *a)\n{\n"
+          "    graph *g;\n    int *lab,*ptn,*numcells,*count;\n    set *active;\n"
+          "    int level,m,n,wlo,wn,hint,maxpos,maxcell;\n    long longcode;\n"
+          "    int i,c1,c2,cell1,cell2,cnt,bmin,bmax;\n    setword x;\n    set *set1,*set2;\n\n"
+          "    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;\n"
+          "    active = a->active; level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;\n"
+          "    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;\n\n"
+          + body +
+          "    a->longcode = longcode; a->hint = hint; a->maxpos = maxpos;\n}\n")
+    ref = "a." if struct_place == "local" else "nv_cells_arg."
+    call = (f"            {ref}g = g; {ref}lab = lab; {ref}ptn = ptn; {ref}numcells = numcells;\n"
+            f"            {ref}count = count; {ref}active = active; {ref}workset = workset;\n"
+            f"            {ref}bucket = bucket; {ref}workperm = workperm; {ref}level = level;\n"
+            f"            {ref}m = M; {ref}n = n; {ref}wlo = wlo; {ref}wn = wn; {ref}hint = hint;\n"
+            f"            {ref}maxpos = maxpos; {ref}longcode = longcode;\n"
+            f"            refine_cells(&{ref[:-1]});\n"
+            f"            longcode = {ref}longcode; hint = {ref}hint; maxpos = {ref}maxpos;\n")
+    text = text[:a] + call + text[b:]
+    if struct_place == "local":
+        text = replace_once(text, "    long longcode,packed;\n    set *gptr;\n", "    long longcode,packed;\n    set *gptr;\n    struct nv_cells a;\n")
+        decl = CELLS_STRUCT
+    else:
+        decl = CELLS_STRUCT + "static struct nv_cells nv_cells_arg;\n\n"
+    k = text.find("static long\nrefine_trivial(graph *g")  # the forward declaration
+    if k < 0:
+        k = text.index("void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+    text = text[:k] + decl + text[k:]
+    text = replace_once(text, "#endif /* else case of MAXM==1 */\n",
+                        "#endif /* else case of MAXM==1 */\n\n" + fn.rstrip("\n") + "\n")
+    return text
+
+
+
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source,
-              "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source}
+              "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source,
+              "trivout2": trivial_out2_source, "trivout3": trivial_out3_source,
+              "trivout3a": trivial_out3a_source,
+              "trivout3e": lambda o: trivial_out3_source(o, "end"),
+              "cellsout": cells_out_source, "cellsoutg": lambda o: cells_out_source(o, "global"),
+              "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source)}
 
 
 def sparse_marks_source(original):
@@ -174,8 +312,51 @@ def sparse_marks_source(original):
     return text[:i] + macros + body + text[j:j + 3] + tail + text[j + 3:]
 
 
-SPARSE_CANDIDATES = {"marks": sparse_marks_source}
-candidate_source = bestcell_window_source
+def sparse_hitlist_source(original):
+    """nausparse.c: bestcell_sg's second pass over each cell's edges visits only the distinct
+    non-trivial cells the first pass hit, recorded in a list kept in HITS's unused upper half
+    (at most nnt <= n/2 cells are ever hit)."""
+    text = original.read_text()
+    i, j = _region(text, "bestcell_sg(graph *g, int *lab", "\n}\n")
+    body = text[i:j]
+    body = replace_once(body, "    int *work1b;\n", "    int *work1b,*hitlist;\n    int nhit,h;\n")
+    body = replace_once(body, "    work1b = work1 + (n/2);\n", "    work1b = work1 + (n/2);\n    hitlist = work3 + (n/2);\n")
+    body = replace_once(body, """        for (j = 0; j < di; ++j)
+        {
+            k = NNTCELL[e[vi+j]];
+            if (k != n) ++HITS[k];
+        }
+        for (j = 0; j < di; ++j)
+        {
+            k = NNTCELL[e[vi+j]];
+            if (k != n)
+            {
+                if (HITS[k] > 0 && HITS[k] < SIZE[k]) ++COUNT[i];
+                HITS[k] = 0;
+            }
+        }
+""", """        nhit = 0;
+        for (j = 0; j < di; ++j)
+        {
+            k = NNTCELL[e[vi+j]];
+            if (k != n)
+            {
+                if (HITS[k] == 0) hitlist[nhit++] = k;
+                ++HITS[k];
+            }
+        }
+        for (h = 0; h < nhit; ++h)
+        {
+            k = hitlist[h];
+            if (HITS[k] < SIZE[k]) ++COUNT[i];
+            HITS[k] = 0;
+        }
+""")
+    return text[:i] + body + text[j:]
+
+
+SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source}
+candidate_source = trivial_out3a_source
 
 
 if __name__ == "__main__":

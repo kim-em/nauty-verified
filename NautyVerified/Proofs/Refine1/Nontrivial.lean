@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine1.Satisfies
+import NautyVerified.Proofs.Refine.TrivialCall
 
 /-!
 # `refine1`'s pass for a nontrivial splitting cell
