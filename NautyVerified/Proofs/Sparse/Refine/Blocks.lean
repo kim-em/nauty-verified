@@ -19,20 +19,22 @@ open NautyVerified.Source
 
 namespace Block
 def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 262
-def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 339
+def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 341
 def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 210
-def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 289
-def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 252
-def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 333
+def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 290
+def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 251
+def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 334
 def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 240
-def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 322
-def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 352
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 147
-def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 204
-def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 307
-def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 296
+def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 325
+def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 354
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 148
+def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 205
+def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 308
+def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 297
 def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 216
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 90
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 89
+def hits : Common.Values.block := PArith.BinPos.Pos.of_nat 255
+def trivhits : Common.Values.block := PArith.BinPos.Pos.of_nat 337
 end Block
 
 kernel_rfl find_work2 :
@@ -73,5 +75,13 @@ kernel_rfl funct_sortindirect : Genv.find_funct_ptr sge.genv_genv Block.sortindi
   some (.Internal sparse.fn.«nausparse:sortindirect»)
 kernel_rfl funct_refine : Genv.find_funct_ptr sge.genv_genv Block.refine =
   some (.Internal sparse.fn.refine_sg)
+kernel_rfl find_hits :
+  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:refine_sg_hits» = some Block.hits
+kernel_rfl find_trivhits :
+  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:refine_sg_trivhits» = some Block.trivhits
+kernel_rfl funct_hits : Genv.find_funct_ptr sge.genv_genv Block.hits =
+  some (.Internal sparse.fn.«nausparse:refine_sg_hits»)
+kernel_rfl funct_trivhits : Genv.find_funct_ptr sge.genv_genv Block.trivhits =
+  some (.Internal sparse.fn.«nausparse:refine_sg_trivhits»)
 
 end NautyVerified.Proofs.Sparse.Refine

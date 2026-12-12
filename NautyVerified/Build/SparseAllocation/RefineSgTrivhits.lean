@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NausparseRefineSgTrivhits
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation «nausparse:refine_sg_trivhits» as refine_sg_trivhits
+
+end NautyVerified.Build.SparseAllocations

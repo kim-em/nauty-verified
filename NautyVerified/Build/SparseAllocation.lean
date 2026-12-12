@@ -69,6 +69,8 @@ import NautyVerified.Build.SparseAllocation.RanInitTime
 import NautyVerified.Build.SparseAllocation.RanNextran
 import NautyVerified.Build.SparseAllocation.Recover
 import NautyVerified.Build.SparseAllocation.RefineSg
+import NautyVerified.Build.SparseAllocation.RefineSgHits
+import NautyVerified.Build.SparseAllocation.RefineSgTrivhits
 import NautyVerified.Build.SparseAllocation.SchreierCheck
 import NautyVerified.Build.SparseAllocation.SchreierFails
 import NautyVerified.Build.SparseAllocation.SchreierFreedyn

@@ -46,14 +46,14 @@ theorem fixRes_true (level first v2 v3 : Nat) (u : RefineSt n) (h : (v2 != v3 &&
   rw [ite_eq_left h]
 
 /-- The temporaries the bookkeeping assigns besides `longcode` and `nactive`. -/
-abbrev fixTemps : List ident := [idOf 745, idOf 746, idOf 747, idOf 748]
+abbrev fixTemps : List ident := [idOf 744, idOf 745, idOf 746, idOf 747]
 
 /-- The test and `fixT`. -/
 abbrev fixStmt : statement :=
   .Ssequence
     (sk (.Sifthenelse (.Ebinop .One (tv id.«v2») (tv id.«v3») tint)
-      (sk (.Sset (idOf 748) (.Ecast (.Ebinop .One (tv id.«v2») (tv id.«v1») tint) tbool)))
-      (.Sset (idOf 748) (ci 0 tint))))
+      (sk (.Sset (idOf 747) (.Ecast (.Ebinop .One (tv id.«v2») (tv id.«v1») tint) tbool)))
+      (.Sset (idOf 747) (ci 0 tint))))
     fixT
 
 theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L G u S)
@@ -97,7 +97,7 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
     rw [Exec.evalExpr, eval_nei (eval_tv hv2) rfl (eval_tv hv1) rfl ⟨by omega, by omega⟩
       ⟨by omega, by omega⟩]
     simp only [typeof, cast_b]
-    let le1 := PTree.set (idOf 748) (Val.of_bool (!decide ((v2 : Int) = first))) le
+    let le1 := PTree.set (idOf 747) (Val.of_bool (!decide ((v2 : Int) = first))) le
     refine wp_if_ob (b := !decide ((v2 : Int) = first)) (eval_tv (temps_gss _ _ _)) rfl ?_
     have ht1 : Tmp le1 L u := ht.set _ (by decide)
     by_cases hv2f : v2 = first
@@ -117,13 +117,13 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
         have h2 : (fixMid L.level first v2 v3 u).numcells ≤ (fixPush first v2 v3 u (fixMid L.level first v2 v3 u)).numcells := by
           unfold fixPush; split <;> simp [RefineSt.push]
         omega
-      have ht1 : Tmp (PTree.set (idOf 748) (Val.of_bool true) le) L u := ht.set _ (by decide)
+      have ht1 : Tmp (PTree.set (idOf 747) (Val.of_bool true) le) L u := ht.set _ (by decide)
       wp_step; wp_step; wp_step
       refine wp_nc hok hm ht1 (x := u.numcells + 1)
         (rhs := .Ebinop .Oadd (.Ederef (pi id.numcells) tint) (ci 1 tint) tint) ?_ rfl ?_
       · rw [eval_binop (eval_nc hm ht1) rfl]; simp only [typeof, cop, ir_add]; push_cast; rfl
       intro m1 hm1 hf1
-      let le1 := PTree.set (idOf 748) (Val.of_bool true) le
+      let le1 := PTree.set (idOf 747) (Val.of_bool true) le
       have hv1' : PTree.get id.«v1» le1 = some (.Vint (ir first)) := by
         rw [temps_gso _ _ (by decide)]; exact hv1
       have hv2' : PTree.get id.«v2» le1 = some (.Vint (ir v2)) := by
@@ -158,18 +158,18 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
             (.Ssequence
               (sk (.Sifthenelse (.Ebinop .Ole (.Ebinop .Osub (tv id.«v2») (tv id.«v1») tint)
                   (.Ebinop .Osub (tv id.«v3») (tv id.«v2») tint) tint)
-                (sk (.Sset (idOf 747) (.Ecast (.Eunop .Onotbool
+                (sk (.Sset (idOf 746) (.Ecast (.Eunop .Onotbool
                   (Set.isElement id.active id.«nausparse:bit» (tv id.«v1»)) tint) tbool)))
-                (.Sset (idOf 747) (ci 0 tint))))
-              (.Sifthenelse (tv (idOf 747))
+                (.Sset (idOf 746) (ci 0 tint))))
+              (.Sifthenelse (tv (idOf 746))
                 (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v1»))
+                  (.Ssequence (.Ssequence (sk (.Sset (idOf 744) (tv id.nactive)))
+                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 744)) (ci 1 tint) tint)))
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 744))) (tv id.«v1»))))
+                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
                   (.Ssequence (.Ssequence (sk (.Sset (idOf 745) (tv id.nactive)))
                     (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 745)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v1»))))
-                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
-                  (.Ssequence (.Ssequence (sk (.Sset (idOf 746) (tv id.nactive)))
-                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 746)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 746))) (tv id.«v2»))))))))
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v2»))))))))
             Q' empty_env le1 m3 := by
         intro Q' hQ' m3 S3 hm3 hr3 e3 e4 e5 e6 e7 e8 hf3
         have ht3 : Tmp le1 L
@@ -218,18 +218,18 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
           omega
         have fin : ∀ (b : Bool), b = (decide (v2 - first ≤ v3 - v2) && !u.active.mem first) →
             Wp xi sge F
-              (.Sifthenelse (tv (idOf 747))
+              (.Sifthenelse (tv (idOf 746))
                 (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v1»))
+                  (.Ssequence (.Ssequence (sk (.Sset (idOf 744) (tv id.nactive)))
+                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 744)) (ci 1 tint) tint)))
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 744))) (tv id.«v1»))))
+                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
                   (.Ssequence (.Ssequence (sk (.Sset (idOf 745) (tv id.nactive)))
                     (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 745)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v1»))))
-                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
-                  (.Ssequence (.Ssequence (sk (.Sset (idOf 746) (tv id.nactive)))
-                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 746)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 746))) (tv id.«v2»)))))
-              Q' empty_env (PTree.set (idOf 747) (Val.of_bool b) le2) m4 := by
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v2»)))))
+              Q' empty_env (PTree.set (idOf 746) (Val.of_bool b) le2) m4 := by
           intro b hb
-          have ht5 : Tmp (PTree.set (idOf 747) (Val.of_bool b) le2) L (fixMid L.level first v2 v3 u) :=
+          have ht5 : Tmp (PTree.set (idOf 746) (Val.of_bool b) le2) L (fixMid L.level first v2 v3 u) :=
             ht4.set _ (by decide)
           refine wp_if_ob (b := b) (eval_tv (temps_gss _ _ _)) rfl ?_
           have hfin : ∀ le' m' S', Mem m' L G (fixPush first v2 v3 u (fixMid L.level first v2 v3 u)) S' →
@@ -237,8 +237,8 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
               Tmp le' L (fixPush first v2 v3 u (fixMid L.level first v2 v3 u)) →
               S'.w3 = S3.w3 → S'.w4 = S3.w4 → S'.st1 = S3.st1 → S'.mk1 = S3.mk1 →
               S'.st2 = S3.st2 → S'.mk2 = S3.mk2 → Frame L m4 m' →
-              (∀ y, y ∉ [idOf 745, idOf 746] → y ≠ id.nactive →
-                PTree.get y le' = PTree.get y (PTree.set (idOf 747) (Val.of_bool b) le2)) →
+              (∀ y, y ∉ [idOf 744, idOf 745] → y ≠ id.nactive →
+                PTree.get y le' = PTree.get y (PTree.set (idOf 746) (Val.of_bool b) le2)) →
               Q'.normal E0 empty_env le' m' := by
             intro le' m' S' a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11
             refine hQ' le' m' S' a1 a2 a3 (a4.trans e3) (a5.trans e4) (a6.trans e5) (a7.trans e6)
@@ -253,7 +253,7 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
             rw [hp] at hfin
             subst hbt
             simp only [ite_true]
-            refine wp_push hok hm5 hr5 ht5 (X := id.«v1») (T := idOf 745) (x := first)
+            refine wp_push hok hm5 hr5 ht5 (X := id.«v1») (T := idOf 744) (x := first)
               (by rw [temps_gso _ _ (by decide)]; exact hv1'') hfn hqm (by decide) (by decide) (by decide)
               fun le' m' S' a1 a2 a3 _ a5 a6 a7 a8 a9 a10 a11 a12 => hfin le' m' S' a1 a2 a3 a5 a6 a7 a8
                 a9 a10 a11 fun y hy hn => a12 y (fun h => hy (by simp [h])) hn
@@ -263,7 +263,7 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
             rw [hp] at hfin
             obtain rfl : b = false := by simpa using hbt
             simp only [Bool.false_eq_true, ite_false]
-            refine wp_push hok hm5 hr5 ht5 (X := id.«v2») (T := idOf 746) (x := v2)
+            refine wp_push hok hm5 hr5 ht5 (X := id.«v2») (T := idOf 745) (x := v2)
               (by rw [temps_gso _ _ (by decide)]; exact hv2'') (by omega) hqm (by decide) (by decide) (by decide)
               fun le' m' S' a1 a2 a3 _ a5 a6 a7 a8 a9 a10 a11 a12 => hfin le' m' S' a1 a2 a3 a5 a6 a7 a8
                 a9 a10 a11 fun y hy hn => a12 y (fun h => hy (by simp [h])) hn
@@ -306,18 +306,18 @@ theorem wp_fix {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L
             (.Ssequence
               (sk (.Sifthenelse (.Ebinop .Ole (.Ebinop .Osub (tv id.«v2») (tv id.«v1») tint)
                   (.Ebinop .Osub (tv id.«v3») (tv id.«v2») tint) tint)
-                (sk (.Sset (idOf 747) (.Ecast (.Eunop .Onotbool
+                (sk (.Sset (idOf 746) (.Ecast (.Eunop .Onotbool
                   (Set.isElement id.active id.«nausparse:bit» (tv id.«v1»)) tint) tbool)))
-                (.Sset (idOf 747) (ci 0 tint))))
-              (.Sifthenelse (tv (idOf 747))
+                (.Sset (idOf 746) (ci 0 tint))))
+              (.Sifthenelse (tv (idOf 746))
                 (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v1»))
+                  (.Ssequence (.Ssequence (sk (.Sset (idOf 744) (tv id.nactive)))
+                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 744)) (ci 1 tint) tint)))
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 744))) (tv id.«v1»))))
+                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
                   (.Ssequence (.Ssequence (sk (.Sset (idOf 745) (tv id.nactive)))
                     (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 745)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v1»))))
-                (.Ssequence (Set.addElementB id.active id.«nausparse:bit» (tv id.«v2»))
-                  (.Ssequence (.Ssequence (sk (.Sset (idOf 746) (tv id.nactive)))
-                    (.Sset id.nactive (.Ebinop .Oadd (tv (idOf 746)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 746))) (tv id.«v2»)))))))))
+                    (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v2»)))))))))
             Q' empty_env le1 m2 := by
         intro Q' hQ' m2 S2 cs hcsz hcse hm2 hr2 e3 e4 e5 e6 e7 e8 hf2
         have ht2 : Tmp le1 L { u with numcells := u.numcells + 1, cellstart := cs } := ht1.congr rfl rfl

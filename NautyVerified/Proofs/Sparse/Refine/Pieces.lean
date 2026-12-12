@@ -76,8 +76,8 @@ abbrev cellN : statement :=
         (.Ssequence (sk (.Sset id.«w2» (ci 2000000002 tint)))
           (.Ssequence
             (.Ssequence
-              (.Ssequence (sk (.Sset (idOf 754) (.Ecast (tv id.«v2») tint))) (.Sset id.«j» (tv (idOf 754))))
-              (.Sset id.«v3» (tv (idOf 754))))
+              (.Ssequence (sk (.Sset (idOf 751) (.Ecast (tv id.«v2») tint))) (.Sset id.«j» (tv (idOf 751))))
+              (.Sset id.«v3» (tv (idOf 751))))
             (.Ssequence minN installN)))))
 
 /-- The cell split of the distance (`true`) or nontrivial (`false`) pass. -/

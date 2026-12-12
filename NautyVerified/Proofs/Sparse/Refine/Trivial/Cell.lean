@@ -57,11 +57,11 @@ abbrev cellBody : statement :=
       (.Ssequence
         (.Ssequence
           (.Ssequence
-            (sk (.Sset (idOf 738) (.Ecast (gix id.«nausparse:work4» (tv id.«i»)) tint)))
-            (.Sset id.«v2» (tv (idOf 738))))
-          (.Sset (idOf 739) (.Ecast (tv (idOf 738)) tint)))
-        (.Sset id.«v1» (tv (idOf 739))))
-      (.Sset id.«j» (tv (idOf 739))))
+            (sk (.Sset (idOf 737) (.Ecast (gix id.«nausparse:work4» (tv id.«i»)) tint)))
+            (.Sset id.«v2» (tv (idOf 737))))
+          (.Sset (idOf 738) (.Ecast (tv (idOf 737)) tint)))
+        (.Sset id.«v1» (tv (idOf 738))))
+      (.Sset id.«j» (tv (idOf 738))))
     (.Ssequence (sk (mash (tv id.«v2»)))
       (.Ssequence (sk (.Sset id.«k» (ci 0 tint)))
         (.Ssequence partLoopT
@@ -71,7 +71,7 @@ abbrev cellBody : statement :=
 
 /-- The temporaries a touched cell assigns besides `longcode` and `nactive`. -/
 abbrev cellTempsT : List ident :=
-  partTemps ++ revTemps ++ fixTemps ++ [id.«v1», idOf 738, idOf 739]
+  partTemps ++ revTemps ++ fixTemps ++ [id.«v1», idOf 737, idOf 738]
 
 theorem wp_cell {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L G s S)
     (hr : Rep L s S) (ht : Tmp le L s) {stamp first i : Nat}
@@ -113,9 +113,9 @@ theorem wp_cell {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m 
   dsimp only
   simp only [E0_append]
   generalize hle0 : PTree.set id.«j» (.Vint (ir first)) (PTree.set id.«v1» (.Vint (ir first))
-    (PTree.set (idOf 739) (.Vint (ir first)) (PTree.set id.«v2» (.Vint (ir first))
-      (PTree.set (idOf 738) (.Vint (ir first)) le)))) = le0
-  have ho0 : ∀ x, x ∉ [id.«j», id.«v1», idOf 739, id.«v2», idOf 738] → PTree.get x le0 = PTree.get x le := by
+    (PTree.set (idOf 738) (.Vint (ir first)) (PTree.set id.«v2» (.Vint (ir first))
+      (PTree.set (idOf 737) (.Vint (ir first)) le)))) = le0
+  have ho0 : ∀ x, x ∉ [id.«j», id.«v1», idOf 738, id.«v2», idOf 737] → PTree.get x le0 = PTree.get x le := by
     intro x hx; rw [← hle0]
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
     rw [temps_gso _ _ hx.1, temps_gso _ _ hx.2.1, temps_gso _ _ hx.2.2.1, temps_gso _ _ hx.2.2.2.1,
@@ -198,7 +198,7 @@ theorem wp_cell {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m 
   have hP : x ∉ partTemps := fun h => hx (by simp only [cellTempsT, List.mem_append]; exact .inl (.inl (.inl h)))
   have hR : x ∉ revTemps := fun h => hx (by simp only [cellTempsT, List.mem_append]; exact .inl (.inl (.inr h)))
   have hF : x ∉ fixTemps := fun h => hx (by simp only [cellTempsT, List.mem_append]; exact .inl (.inr h))
-  have hO : x ∉ [id.«v1», idOf 738, idOf 739] := fun h => hx (by simp only [cellTempsT, List.mem_append]; exact .inr h)
+  have hO : x ∉ [id.«v1», idOf 737, idOf 738] := fun h => hx (by simp only [cellTempsT, List.mem_append]; exact .inr h)
   simp only [partTemps, revTemps, List.mem_cons, List.not_mem_nil, or_false, not_or] at hP hR hO
   rw [ho5 x hF hl hn, ho4 x (by simp [revTemps]; exact hR), temps_gso _ _ hR.2.2.1, temps_gso _ _ hl,
     ho2 x (by simp [partTemps]; exact hP), temps_gso _ _ hP.2.2.1, temps_gso _ _ hl, ← hle0,

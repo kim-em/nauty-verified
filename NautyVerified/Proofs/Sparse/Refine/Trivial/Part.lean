@@ -103,7 +103,7 @@ theorem partAt_inv (vm : Array Nat) (stamp first : Nat) (lab : Array Nat) (hn : 
       · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]; exact h5 i (by omega)
 
 /-- The temporaries the partition loop assigns. -/
-abbrev partTemps : List ident := [id.«j», id.«v2», id.«k», id.«lj», idOf 740, idOf 741, idOf 742]
+abbrev partTemps : List ident := [id.«j», id.«v2», id.«k», id.«lj», idOf 739, idOf 740, idOf 741]
 
 /-- `partLoopT` over the cell of length `len` at `first`, from `j = v2 = first`
 and `k = 0`, with `vmark2` marking exactly the vertices `v` with
@@ -190,9 +190,9 @@ theorem wp_partLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Me
       rw [eval_inc (temps_gss _ _ _)]
       dsimp only
       let le2 := PTree.set id.«k» (.Vint (ir (((P q).2.2.size + 1 : Nat) : Int)))
-        (PTree.set (idOf 741) (.Vint (ir ((P q).2.2.size : Int))) le1)
+        (PTree.set (idOf 740) (.Vint (ir ((P q).2.2.size : Int))) le1)
       have hsz : (P q).2.2.size < n := by omega
-      refine wp_w3 hok hm' hr'.w3size (eval_tv (show PTree.get (idOf 741) le2 = _ by
+      refine wp_w3 hok hm' hr'.w3size (eval_tv (show PTree.get (idOf 740) le2 = _ by
         rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)) rfl hsz
         (eval_tv (show PTree.get id.«lj» le2 = _ by
           rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hlj1)) rfl ?_
@@ -237,12 +237,12 @@ theorem wp_partLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Me
       rw [eval_inc (temps_gss _ _ _)]
       dsimp only
       let le2 := PTree.set id.«v2» (.Vint (ir (((P q).2.1 + 1 : Nat) : Int)))
-        (PTree.set (idOf 742) (.Vint (ir ((P q).2.1 : Int))) le1)
+        (PTree.set (idOf 741) (.Vint (ir ((P q).2.1 : Int))) le1)
       have ht2 : Tmp le2 L { t with lab := (P q).1 } :=
-        ht'.frame (ws := [id.«v2», idOf 742, id.«lj»]) (fun x hx => by
+        ht'.frame (ws := [id.«v2», idOf 741, id.«lj»]) (fun x hx => by
           simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
           rw [temps_gso _ _ hx.1, temps_gso _ _ hx.2.1, temps_gso _ _ hx.2.2]) (by decide)
-      refine wp_lab hok hm' ht2 (eval_tv (show PTree.get (idOf 742) le2 = _ by
+      refine wp_lab hok hm' ht2 (eval_tv (show PTree.get (idOf 741) le2 = _ by
         rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)) rfl (by omega)
         (eval_tv (show PTree.get id.«lj» le2 = _ by
           rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hlj1)) rfl i1 ?_
@@ -270,15 +270,15 @@ theorem wp_partLoop {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Me
     rw [eval_inc (temps_gss _ _ _)]
     dsimp only
     let le2 := PTree.set id.«j» (.Vint (ir ((first : Int) + q + 1)))
-      (PTree.set (idOf 740) (.Vint (ir ((first : Int) + q))) le')
+      (PTree.set (idOf 739) (.Vint (ir ((first : Int) + q))) le')
     have ht2 : Tmp le2 L { t with lab := (P (q + 1)).1 } :=
-      ht'.frame (ws := [id.«j», idOf 740]) (fun x hx => by
+      ht'.frame (ws := [id.«j», idOf 739]) (fun x hx => by
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
         rw [temps_gso _ _ hx.1, temps_gso _ _ hx.2]) (by decide)
     have hpt : t.ptn[first + q]! < 2147483648 := hr'.ptnSmall (first + q) hjn
     have hlv := hok.levlt
     refine wp_if_ob (b := decide (L.level < t.ptn[first + q]!)) ?_ rfl ?_
-    · rw [eval_binop (eval_ptn hok hm' ht2 (eval_tv (show PTree.get (idOf 740) le2 = _ by
+    · rw [eval_binop (eval_ptn hok hm' ht2 (eval_tv (show PTree.get (idOf 739) le2 = _ by
         rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)) rfl hjn) (eval_tv ht2.level)]
       simp only [typeof, cop]
       rw [ir_lt ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]

@@ -94,6 +94,8 @@ abbrev «vi» : Common.AST.ident := sparse.id.«vi»
 abbrev «w1» : Common.AST.ident := sparse.id.«w1»
 abbrev «w2» : Common.AST.ident := sparse.id.«w2»
 abbrev «w3» : Common.AST.ident := sparse.id.«w3»
+abbrev «nausparse:refine_sg_hits» : Common.AST.ident := sparse.id.«nausparse:refine_sg_hits»
+abbrev «nausparse:refine_sg_trivhits» : Common.AST.ident := sparse.id.«nausparse:refine_sg_trivhits»
 end id
 
 abbrev tv (x : Common.AST.ident) : expr := .Etempvar x tint
@@ -614,49 +616,23 @@ abbrev selectLoop : statement :=
           .Sskip)))
     (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
 
-abbrev edgeLoopT : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Olt (.Etempvar id.«ii» tulong) (tv id.«di») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (sk
-          (.Sset id.«j»
-            (ix id.«e» (.Ebinop .Oadd (.Etempvar id.«vi» tulong) (.Etempvar id.«ii» tulong) tulong))))
-        (.Ssequence
-          (sk
-            (.Sassign
-              (mk id.«nausparse:vmark2» (tv id.«j»))
-              (.Evar id.«nausparse:vmark2_val» tshort)))
-          (.Ssequence
-            (sk (.Sset id.«k» (gix id.«nausparse:work1» (tv id.«j»))))
-            (.Ssequence
-              (sk
-                (.Sifthenelse
-                  (.Ebinop .One (tv id.«k») (tv id.«n») tint)
-                  (sk
-                    (.Sset
-                      (idOf 737)
-                      (.Ecast
-                        (.Ebinop .One
-                          (mk id.«nausparse:vmark1» (tv id.«k»))
-                          (.Evar id.«nausparse:vmark1_val» tshort)
-                          tint)
-                        tbool)))
-                  (.Sset (idOf 737) (ci 0 tint))))
-              (.Sifthenelse
-                (tv (idOf 737))
-                (.Ssequence
-                  (sk
-                    (.Sassign
-                      (mk id.«nausparse:vmark1» (tv id.«k»))
-                      (.Evar id.«nausparse:vmark1_val» tshort)))
-                  (.Ssequence
-                    (.Ssequence
-                      (sk (.Sset (idOf 736) (tv id.«hitcells»)))
-                      (.Sset id.«hitcells» (.Ebinop .Oadd (tv (idOf 736)) (ci 1 tint) tint)))
-                    (.Sassign (gix id.«nausparse:work4» (tv (idOf 736))) (tv id.«k»))))
-                .Sskip))))))
-    (sk (.Sset id.«ii» (.Ebinop .Oadd (.Etempvar id.«ii» tulong) (ci 1 tint) tulong))))
+/-- `hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);` -/
+abbrev trivCall : statement :=
+  .Ssequence
+    (sk (.Scall (some (idOf 736))
+      (.Evar id.«nausparse:refine_sg_trivhits»
+        (tfun [(tptr tint), tint, (tptr tulong), (tptr tint), (tptr tint), tint] tint))
+      [pi id.«lab», tv id.«n», pv id.«v», pi id.«d», pi id.«e», tv id.«isplit»]))
+    (.Sset id.«hitcells» (tv (idOf 736)))
+
+/-- `hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);` -/
+abbrev hitsCall : statement :=
+  .Ssequence
+    (sk (.Scall (some (idOf 749))
+      (.Evar id.«nausparse:refine_sg_hits»
+        (tfun [(tptr tint), (tptr tint), tint, tint, (tptr tulong), (tptr tint), (tptr tint), tint] tint))
+      [pi id.«lab», pi id.«ptn», tv id.«level», tv id.«n», pv id.«v», pi id.«d», pi id.«e», tv id.«isplit»]))
+    (.Sset id.«hitcells» (tv (idOf 749)))
 
 abbrev partLoopT : statement :=
   (.Sloop
@@ -670,20 +646,20 @@ abbrev partLoopT : statement :=
             tint)
           (.Ssequence
             (.Ssequence
-              (sk (.Sset (idOf 741) (tv id.«k»)))
-              (.Sset id.«k» (.Ebinop .Oadd (tv (idOf 741)) (ci 1 tint) tint)))
-            (.Sassign (gix id.«nausparse:work3» (tv (idOf 741))) (tv id.«lj»)))
+              (sk (.Sset (idOf 740) (tv id.«k»)))
+              (.Sset id.«k» (.Ebinop .Oadd (tv (idOf 740)) (ci 1 tint) tint)))
+            (.Sassign (gix id.«nausparse:work3» (tv (idOf 740))) (tv id.«lj»)))
           (.Ssequence
             (.Ssequence
-              (sk (.Sset (idOf 742) (tv id.«v2»)))
-              (.Sset id.«v2» (.Ebinop .Oadd (tv (idOf 742)) (ci 1 tint) tint)))
-            (.Sassign (ix id.«lab» (tv (idOf 742))) (tv id.«lj»))))))
+              (sk (.Sset (idOf 741) (tv id.«v2»)))
+              (.Sset id.«v2» (.Ebinop .Oadd (tv (idOf 741)) (ci 1 tint) tint)))
+            (.Sassign (ix id.«lab» (tv (idOf 741))) (tv id.«lj»))))))
     (.Ssequence
       (.Ssequence
-        (sk (.Sset (idOf 740) (tv id.«j»)))
-        (.Sset id.«j» (.Ebinop .Oadd (tv (idOf 740)) (ci 1 tint) tint)))
+        (sk (.Sset (idOf 739) (tv id.«j»)))
+        (.Sset id.«j» (.Ebinop .Oadd (tv (idOf 739)) (ci 1 tint) tint)))
       (.Sifthenelse
-        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 740))) (tv id.«level») tint)
+        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 739))) (tv id.«level») tint)
         .Sskip
         .Sbreak)))
 
@@ -692,23 +668,23 @@ abbrev revLoopT : statement :=
     (.Ssequence
       (.Ssequence
         (.Ssequence
-          (sk (.Sset (idOf 743) (.Ecast (.Ebinop .Osub (tv id.«k») (ci 1 tint) tint) tint)))
-          (.Sset id.«k» (tv (idOf 743))))
-        (.Sifthenelse (.Ebinop .Oge (tv (idOf 743)) (ci 0 tint) tint) .Sskip .Sbreak))
+          (sk (.Sset (idOf 742) (.Ecast (.Ebinop .Osub (tv id.«k») (ci 1 tint) tint) tint)))
+          (.Sset id.«k» (tv (idOf 742))))
+        (.Sifthenelse (.Ebinop .Oge (tv (idOf 742)) (ci 0 tint) tint) .Sskip .Sbreak))
       (.Ssequence
         (sk (.Sset id.«j» (gix id.«nausparse:work3» (tv id.«k»))))
         (.Ssequence
           (sk (.Sassign (gix id.«nausparse:work1» (tv id.«j»)) (tv id.«v2»)))
           (.Ssequence
             (.Ssequence
-              (sk (.Sset (idOf 744) (tv id.«v3»)))
-              (.Sset id.«v3» (.Ebinop .Oadd (tv (idOf 744)) (ci 1 tint) tint)))
-            (.Sassign (ix id.«lab» (tv (idOf 744))) (tv id.«j»))))))
+              (sk (.Sset (idOf 743) (tv id.«v3»)))
+              (.Sset id.«v3» (.Ebinop .Oadd (tv (idOf 743)) (ci 1 tint) tint)))
+            (.Sassign (ix id.«lab» (tv (idOf 743))) (tv id.«j»))))))
     .Sskip)
 
 abbrev fixT : statement :=
   (.Sifthenelse
-    (tv (idOf 748))
+    (tv (idOf 747))
     (.Ssequence
       (sk
         (.Sassign
@@ -740,29 +716,29 @@ abbrev fixT : statement :=
                       tint)
                     (sk
                       (.Sset
-                        (idOf 747)
+                        (idOf 746)
                         (.Ecast
                           (.Eunop .Onotbool
                             (isElement id.«active» id.«nausparse:bit» (tv id.«v1»))
                             tint)
                           tbool)))
-                    (.Sset (idOf 747) (ci 0 tint))))
+                    (.Sset (idOf 746) (ci 0 tint))))
                 (.Sifthenelse
-                  (tv (idOf 747))
+                  (tv (idOf 746))
                   (.Ssequence
                     (addElementB id.«active» id.«nausparse:bit» (tv id.«v1»))
                     (.Ssequence
                       (.Ssequence
-                        (sk (.Sset (idOf 745) (tv id.«nactive»)))
-                        (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 745)) (ci 1 tint) tint)))
-                      (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v1»))))
+                        (sk (.Sset (idOf 744) (tv id.«nactive»)))
+                        (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 744)) (ci 1 tint) tint)))
+                      (.Sassign (gix id.«nausparse:work2» (tv (idOf 744))) (tv id.«v1»))))
                   (.Ssequence
                     (addElementB id.«active» id.«nausparse:bit» (tv id.«v2»))
                     (.Ssequence
                       (.Ssequence
-                        (sk (.Sset (idOf 746) (tv id.«nactive»)))
-                        (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 746)) (ci 1 tint) tint)))
-                      (.Sassign (gix id.«nausparse:work2» (tv (idOf 746))) (tv id.«v2»)))))))))))
+                        (sk (.Sset (idOf 745) (tv id.«nactive»)))
+                        (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 745)) (ci 1 tint) tint)))
+                      (.Sassign (gix id.«nausparse:work2» (tv (idOf 745))) (tv id.«v2»)))))))))))
     .Sskip)
 
 abbrev cellLoopT : statement :=
@@ -774,11 +750,11 @@ abbrev cellLoopT : statement :=
           (.Ssequence
             (.Ssequence
               (.Ssequence
-                (sk (.Sset (idOf 738) (.Ecast (gix id.«nausparse:work4» (tv id.«i»)) tint)))
-                (.Sset id.«v2» (tv (idOf 738))))
-              (.Sset (idOf 739) (.Ecast (tv (idOf 738)) tint)))
-            (.Sset id.«v1» (tv (idOf 739))))
-          (.Sset id.«j» (tv (idOf 739))))
+                (sk (.Sset (idOf 737) (.Ecast (gix id.«nausparse:work4» (tv id.«i»)) tint)))
+                (.Sset id.«v2» (tv (idOf 737))))
+              (.Sset (idOf 738) (.Ecast (tv (idOf 737)) tint)))
+            (.Sset id.«v1» (tv (idOf 738))))
+          (.Sset id.«j» (tv (idOf 738))))
         (.Ssequence
           (sk (mash (tv id.«v2»)))
           (.Ssequence
@@ -795,9 +771,9 @@ abbrev cellLoopT : statement :=
                           (.Ebinop .One (tv id.«v2») (tv id.«v3») tint)
                           (sk
                             (.Sset
-                              (idOf 748)
+                              (idOf 747)
                               (.Ecast (.Ebinop .One (tv id.«v2») (tv id.«v1») tint) tbool)))
-                          (.Sset (idOf 748) (ci 0 tint))))
+                          (.Sset (idOf 747) (ci 0 tint))))
                       fixT)))))))))
     (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
 
@@ -810,18 +786,7 @@ abbrev trivial : statement :=
       (resetmarks id.«nausparse:vmark2_val» id.«nausparse:vmark2_sz» id.«nausparse:vmark2»
         (idOf 735)
         id.«ij__1»)
-      (.Ssequence
-        (sk (.Sset id.«hitcells» (ci 0 tint)))
-        (.Ssequence
-          (sk (.Sset id.«splitv» (ix id.«lab» (tv id.«isplit»))))
-          (.Ssequence
-            (sk
-              (.Sset id.«vi»
-                (.Ederef (.Ebinop .Oadd (pv id.«v») (tv id.«splitv») (tptr tulong)) tulong)))
-            (.Ssequence
-              (sk (.Sset id.«di» (ix id.«d» (tv id.«splitv»))))
-              (.Ssequence
-                (.Ssequence (sk (.Sset id.«ii» (.Ecast (ci 0 tint) tulong))) edgeLoopT)
+      (.Ssequence trivCall
                 (.Ssequence
                   (sk
                     (.Sifthenelse
@@ -833,77 +798,7 @@ abbrev trivial : statement :=
                       .Sskip))
                   (.Ssequence
                     (sk (mash (tv id.«hitcells»)))
-                    (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) cellLoopT))))))))))
-
-abbrev clearLoop : statement :=
-  (.Sloop
-    (sk (.Sassign (gix id.«nausparse:work3» (ix id.«lab» (tv id.«k»))) (ci 0 tint)))
-    (.Ssequence
-      (.Ssequence
-        (sk (.Sset (idOf 752) (tv id.«k»)))
-        (.Sset id.«k» (.Ebinop .Oadd (tv (idOf 752)) (ci 1 tint) tint)))
-      (.Sifthenelse
-        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 752))) (tv id.«level») tint)
-        .Sskip
-        .Sbreak)))
-
-abbrev edgeLoopN : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Olt (.Etempvar id.«ii» tulong) (tv id.«di») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (sk
-          (.Sset id.«j»
-            (ix id.«e» (.Ebinop .Oadd (.Etempvar id.«vi» tulong) (.Etempvar id.«ii» tulong) tulong))))
-        (.Ssequence
-          (sk (.Sset id.«k» (gix id.«nausparse:work1» (tv id.«j»))))
-          (sk
-            (.Sifthenelse
-              (.Ebinop .One (tv id.«k») (tv id.«n») tint)
-              (.Ssequence
-                (sk
-                  (.Sifthenelse
-                    (.Ebinop .One
-                      (mk id.«nausparse:vmark1» (tv id.«k»))
-                      (.Evar id.«nausparse:vmark1_val» tshort)
-                      tint)
-                    (.Ssequence
-                      (sk
-                        (.Sassign
-                          (mk id.«nausparse:vmark1» (tv id.«k»))
-                          (.Evar id.«nausparse:vmark1_val» tshort)))
-                      (.Ssequence
-                        (.Ssequence
-                          (.Ssequence
-                            (sk (.Sset (idOf 751) (tv id.«hitcells»)))
-                            (.Sset id.«hitcells» (.Ebinop .Oadd (tv (idOf 751)) (ci 1 tint) tint)))
-                          (.Sassign (gix id.«nausparse:work4» (tv (idOf 751))) (tv id.«k»)))
-                        clearLoop))
-                    .Sskip))
-                (sk
-                  (.Sassign
-                    (gix id.«nausparse:work3» (tv id.«j»))
-                    (.Ebinop .Oadd (gix id.«nausparse:work3» (tv id.«j»)) (ci 1 tint) tint))))
-              .Sskip)))))
-    (sk (.Sset id.«ii» (.Ebinop .Oadd (.Etempvar id.«ii» tulong) (ci 1 tint) tulong))))
-
-abbrev countLoop : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk
-        (.Sset id.«vi»
-          (.Ederef (.Ebinop .Oadd (pv id.«v») (ix id.«lab» (tv id.«isplit»)) (tptr tulong)) tulong)))
-      (.Ssequence
-        (sk (.Sset id.«di» (ix id.«d» (ix id.«lab» (tv id.«isplit»)))))
-        (.Ssequence (sk (.Sset id.«ii» (.Ecast (ci 0 tint) tulong))) edgeLoopN)))
-    (.Ssequence
-      (.Ssequence
-        (sk (.Sset (idOf 750) (tv id.«isplit»)))
-        (.Sset id.«isplit» (.Ebinop .Oadd (tv (idOf 750)) (ci 1 tint) tint)))
-      (.Sifthenelse
-        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 750))) (tv id.«level») tint)
-        .Sskip
-        .Sbreak)))
+                    (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) cellLoopT))))))
 
 abbrev runN : statement :=
   (.Sloop
@@ -917,15 +812,15 @@ abbrev runN : statement :=
               tint)
             (sk
               (.Sset
-                (idOf 753)
+                (idOf 750)
                 (.Ecast
                   (.Ebinop .Oeq
                     (gix id.«nausparse:work3» (ix id.«lab» (tv id.«v2»)))
                     (tv id.«w1»)
                     tint)
                   tbool)))
-            (.Sset (idOf 753) (ci 0 tint))))
-        (.Sifthenelse (tv (idOf 753)) .Sskip .Sbreak))
+            (.Sset (idOf 750) (ci 0 tint))))
+        (.Sifthenelse (tv (idOf 750)) .Sskip .Sbreak))
       (sk (.Sset id.«v2» (.Ebinop .Oadd (tv id.«v2») (ci 1 tint) tint))))
     .Sskip)
 
@@ -984,10 +879,10 @@ abbrev minN : statement :=
                         .Sskip))))))))))
     (.Ssequence
       (.Ssequence
-        (sk (.Sset (idOf 755) (tv id.«j»)))
-        (.Sset id.«j» (.Ebinop .Oadd (tv (idOf 755)) (ci 1 tint) tint)))
+        (sk (.Sset (idOf 752) (tv id.«j»)))
+        (.Sset id.«j» (.Ebinop .Oadd (tv (idOf 752)) (ci 1 tint) tint)))
       (.Sifthenelse
-        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 755))) (tv id.«level») tint)
+        (.Ebinop .Ogt (ix id.«ptn» (tv (idOf 752))) (tv id.«level») tint)
         .Sskip
         .Sbreak)))
 
@@ -1007,7 +902,7 @@ abbrev runLoopN : statement :=
             (.Ebinop .Olt (tv id.«k») (.Ebinop .Osub (tv id.«j») (ci 1 tint) tint) tint)
             (sk
               (.Sset
-                (idOf 761)
+                (idOf 758)
                 (.Ecast
                   (.Ebinop .Oeq
                     (gix id.«nausparse:work3»
@@ -1015,8 +910,8 @@ abbrev runLoopN : statement :=
                     (tv id.«w3»)
                     tint)
                   tbool)))
-            (.Sset (idOf 761) (ci 0 tint))))
-        (.Sifthenelse (tv (idOf 761)) .Sskip .Sbreak))
+            (.Sset (idOf 758) (ci 0 tint))))
+        (.Sifthenelse (tv (idOf 758)) .Sskip .Sbreak))
       (sk
         (.Sassign
           (gix id.«nausparse:work1» (ix id.«lab» (.Ebinop .Oadd (tv id.«k») (ci 1 tint) tint)))
@@ -1045,9 +940,9 @@ abbrev fragLoopN : statement :=
               (.Ssequence
                 (.Ssequence
                   (.Ssequence
-                    (sk (.Sset (idOf 760) (tv id.«nactive»)))
-                    (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 760)) (ci 1 tint) tint)))
-                  (.Sassign (gix id.«nausparse:work2» (tv (idOf 760))) (tv id.«l»)))
+                    (sk (.Sset (idOf 757) (tv id.«nactive»)))
+                    (.Sset id.«nactive» (.Ebinop .Oadd (tv (idOf 757)) (ci 1 tint) tint)))
+                  (.Sassign (gix id.«nausparse:work2» (tv (idOf 757))) (tv id.«l»)))
                 (.Ssequence
                   (sk (.Sset id.«w3» (gix id.«nausparse:work3» (ix id.«lab» (tv id.«l»)))))
                   (.Ssequence
@@ -1126,31 +1021,31 @@ abbrev installN : statement :=
                               tint)
                             (sk
                               (.Sset
-                                (idOf 758)
+                                (idOf 755)
                                 (.Ecast
                                   (.Eunop .Onotbool
                                     (isElement id.«active» id.«nausparse:bit» (tv id.«v1»))
                                     tint)
                                   tbool)))
-                            (.Sset (idOf 758) (ci 0 tint))))
+                            (.Sset (idOf 755) (ci 0 tint))))
                         (.Sifthenelse
-                          (tv (idOf 758))
+                          (tv (idOf 755))
                           (.Ssequence
                             (addElementB id.«active» id.«nausparse:bit» (tv id.«v1»))
                             (.Ssequence
                               (.Ssequence
-                                (sk (.Sset (idOf 756) (tv id.«nactive»)))
+                                (sk (.Sset (idOf 753) (tv id.«nactive»)))
                                 (.Sset id.«nactive»
-                                  (.Ebinop .Oadd (tv (idOf 756)) (ci 1 tint) tint)))
-                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 756))) (tv id.«v1»))))
+                                  (.Ebinop .Oadd (tv (idOf 753)) (ci 1 tint) tint)))
+                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 753))) (tv id.«v1»))))
                           (.Ssequence
                             (addElementB id.«active» id.«nausparse:bit» (tv id.«v2»))
                             (.Ssequence
                               (.Ssequence
-                                (sk (.Sset (idOf 757) (tv id.«nactive»)))
+                                (sk (.Sset (idOf 754) (tv id.«nactive»)))
                                 (.Sset id.«nactive»
-                                  (.Ebinop .Oadd (tv (idOf 757)) (ci 1 tint) tint)))
-                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 757))) (tv id.«v2»))))))
+                                  (.Ebinop .Oadd (tv (idOf 754)) (ci 1 tint) tint)))
+                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 754))) (tv id.«v2»))))))
                       (.Ssequence
                         (sk (mash (tv id.«v3»)))
                         (.Ssequence
@@ -1164,10 +1059,10 @@ abbrev installN : statement :=
                           (.Ssequence
                             (.Ssequence
                               (.Ssequence
-                                (sk (.Sset (idOf 759) (tv id.«nactive»)))
+                                (sk (.Sset (idOf 756) (tv id.«nactive»)))
                                 (.Sset id.«nactive»
-                                  (.Ebinop .Oadd (tv (idOf 759)) (ci 1 tint) tint)))
-                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 759))) (tv id.«v2»)))
+                                  (.Ebinop .Oadd (tv (idOf 756)) (ci 1 tint) tint)))
+                              (.Sassign (gix id.«nausparse:work2» (tv (idOf 756))) (tv id.«v2»)))
                             (.Ssequence
                               (addElementB id.«active» id.«nausparse:bit» (tv id.«v2»))
                               (.Ssequence
@@ -1202,16 +1097,16 @@ abbrev installN : statement :=
                                         (.Ebinop .Oge (tv id.«bigpos») (ci 0 tint) tint)
                                         (sk
                                           (.Sset
-                                            (idOf 762)
+                                            (idOf 759)
                                             (.Ecast
                                               (.Eunop .Onotbool
                                                 (isElement id.«active» id.«nausparse:bit»
                                                   (tv id.«v1»))
                                                 tint)
                                               tbool)))
-                                        (.Sset (idOf 762) (ci 0 tint))))
+                                        (.Sset (idOf 759) (ci 0 tint))))
                                     (.Sifthenelse
-                                      (tv (idOf 762))
+                                      (tv (idOf 759))
                                       (.Ssequence
                                         (delElementB id.«active» id.«nausparse:bit»
                                           (gix id.«nausparse:work2» (tv id.«bigpos»)))
@@ -1251,20 +1146,18 @@ abbrev cellLoopN : statement :=
                     (.Ssequence
                       (.Ssequence
                         (.Ssequence
-                          (sk (.Sset (idOf 754) (.Ecast (tv id.«v2») tint)))
-                          (.Sset id.«j» (tv (idOf 754))))
-                        (.Sset id.«v3» (tv (idOf 754))))
+                          (sk (.Sset (idOf 751) (.Ecast (tv id.«v2») tint)))
+                          (.Sset id.«j» (tv (idOf 751))))
+                        (.Sset id.«v3» (tv (idOf 751))))
                       (.Ssequence minN installN))))))))))
     (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
 
 abbrev nontrivial : statement :=
   (.Ssequence
     (resetmarks id.«nausparse:vmark1_val» id.«nausparse:vmark1_sz» id.«nausparse:vmark1»
-      (idOf 749)
+      (idOf 748)
       id.«ij__2»)
-    (.Ssequence
-      (sk (.Sset id.«hitcells» (ci 0 tint)))
-      (.Ssequence countLoop
+    (.Ssequence hitsCall
         (.Ssequence
           (sk
             (.Sifthenelse
@@ -1276,7 +1169,7 @@ abbrev nontrivial : statement :=
               .Sskip))
           (.Ssequence
             (sk (mash (tv id.«hitcells»)))
-            (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) cellLoopN))))))
+            (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) cellLoopN)))))
 
 abbrev mainLoop : statement :=
   (.Sloop

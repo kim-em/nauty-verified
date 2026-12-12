@@ -643,6 +643,12 @@ distvals(sparsegraph *g, int v0, int *dist, int n)
 *                                                                            *
 *****************************************************************************/
 
+static int
+refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit);
+
+static int
+refine_sg_hits(int *lab, int *ptn, int level, int n, size_t *v, int *d, int *e, int isplit);
+
 void
 refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
        int *count, set *active, int *code, int m, int n)
@@ -886,21 +892,7 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
         {
             RESETMARKS1;
             RESETMARKS2;
-            hitcells = 0;
-            splitv = lab[isplit];
-            vi = v[splitv];
-            di = d[splitv];
-            for (ii = 0; ii < di; ++ii)
-            {
-                j = e[vi+ii];
-                MARK2(j);
-                k = CELLSTART[j];
-                if (k != n && ISNOTMARKED1(k))
-                {
-                    MARK1(k);
-                    HITCELL[hitcells++] = k;
-                }
-            }
+            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
 
             if (hitcells > 1) sortints(HITCELL,hitcells);
             longcode = MASH(longcode,hitcells);
@@ -957,30 +949,7 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
             HITCELL[0..hitcells-1] = starts of hit non-trivial cells */
 
             RESETMARKS1;
-            hitcells = 0;
-            do
-            {
-                vi = v[lab[isplit]];
-                di = d[lab[isplit]];
-                for (ii = 0; ii < di; ++ii)
-                {
-                    j = e[vi+ii];
-                    k = CELLSTART[j];
-                    if (k != n)
-                    {
-                        if (ISNOTMARKED1(k))
-                        {
-                            MARK1(k);
-                            HITCELL[hitcells++] = k;
-                            do
-                            {
-                                HITS[lab[k]] = 0;
-                            } while (ptn[k++] > level);
-                        }
-                        ++HITS[j];
-                    }
-                }
-            } while (ptn[isplit++] > level);
+            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
     
             if (hitcells > 1) sortints(HITCELL,hitcells);
     
@@ -1125,6 +1094,72 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
 
     longcode = MASH(longcode,*numcells);
     *code = CLEANUP(longcode);
+}
+
+static int
+refine_sg_hits(int *lab, int *ptn, int level, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di;
+    int *cst,*hts,*hcl,*ep;
+    short *vm,mv;
+
+    hitcells = 0;
+    cst = CELLSTART; hts = HITS; hcl = HITCELL;
+    vm = vmark1; mv = vmark1_val;
+    do
+    {
+        ep = e + v[lab[isplit]];
+        for (di = d[lab[isplit]]; di > 0; --di)
+        {
+            j = *ep;
+            ++ep;
+            k = cst[j];
+            if (k != n)
+            {
+                if (vm[k] != mv)
+                {
+                    vm[k] = mv;
+                    hcl[hitcells++] = k;
+                    do
+                    {
+                        hts[lab[k]] = 0;
+                    } while (ptn[k++] > level);
+                }
+                ++hts[j];
+            }
+        }
+    } while (ptn[isplit++] > level);
+    return hitcells;
+}
+
+static int
+refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di,splitv;
+    int *cst,*hcl,*ep;
+    short *vm1,*vm2,mv1,mv2;
+
+    hitcells = 0;
+    cst = CELLSTART; hcl = HITCELL;
+    vm1 = vmark1; mv1 = vmark1_val; vm2 = vmark2; mv2 = vmark2_val;
+    splitv = lab[isplit];
+    ep = e + v[splitv];
+    for (di = d[splitv]; di > 0; --di)
+    {
+        j = *ep;
+        ++ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+    return hitcells;
 }
 
 /*****************************************************************************

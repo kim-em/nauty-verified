@@ -27,15 +27,15 @@ attribute [local instance] NautyEnv.sparse
 
 namespace Block
 def vmark2 : block := PArith.BinPos.Pos.of_nat 240
-def vmark2Sz : block := PArith.BinPos.Pos.of_nat 322
+def vmark2Sz : block := PArith.BinPos.Pos.of_nat 325
 def work2 : block := PArith.BinPos.Pos.of_nat 262
-def work2Sz : block := PArith.BinPos.Pos.of_nat 339
+def work2Sz : block := PArith.BinPos.Pos.of_nat 341
 def work3 : block := PArith.BinPos.Pos.of_nat 210
-def work3Sz : block := PArith.BinPos.Pos.of_nat 289
-def work4 : block := PArith.BinPos.Pos.of_nat 252
-def work4Sz : block := PArith.BinPos.Pos.of_nat 333
-def snwork : block := PArith.BinPos.Pos.of_nat 232
-def snworkSz : block := PArith.BinPos.Pos.of_nat 312
+def work3Sz : block := PArith.BinPos.Pos.of_nat 290
+def work4 : block := PArith.BinPos.Pos.of_nat 251
+def work4Sz : block := PArith.BinPos.Pos.of_nat 334
+def snwork : block := PArith.BinPos.Pos.of_nat 231
+def snworkSz : block := PArith.BinPos.Pos.of_nat 314
 end Block
 
 kernel_rfl find_vmark2 :

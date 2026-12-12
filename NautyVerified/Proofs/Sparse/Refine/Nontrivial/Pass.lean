@@ -100,7 +100,7 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
   obtain ⟨hmk, -, hst⟩ := hfr
   have hmc := hok.mc1
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_resetmarks1K hm.k1 (t := idOf 749) (ij := id.«ij__2») ?_
+  refine wp_resetmarks1K hm.k1 (t := idOf 748) (ij := id.«ij__2») ?_
   intro le1 m1 st1 mk1 hM1 hbelow hu1 hg1 hk1 ho1
   have hm1 := Mem.setK1 hok hm hu1 st1 mk1 hM1
   have hf1 : Frame L m m1 := ⟨hu1.mono fun z hz => .inl (by
