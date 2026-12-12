@@ -128,6 +128,45 @@ def writeAll (m : mem) : List Loc → List (List byte) → Option mem
     else writeAll m ls outs
   | _, _ => none
 
+/-- The bytes each struct field is loaded from, as read-only locations. -/
+def fieldLocs (args : List val) : List (Nat × Nat × memory_chunk) → List Loc
+  | [] => []
+  | (i, off, chunk) :: fs =>
+    match args[i]? with
+    | some (.Vptr b o) =>
+      ⟨b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)), size_chunk_nat chunk, false⟩ ::
+        fieldLocs args fs
+    | _ => fieldLocs args fs
+
+/-- Two locations share no byte. -/
+def Apart (l l' : Loc) : Prop :=
+  l.b ≠ l'.b ∨
+    intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ intOfZ (Ptrofs.unsigned l'.ofs) ∨
+    intOfZ (Ptrofs.unsigned l'.ofs) + l'.len ≤ intOfZ (Ptrofs.unsigned l.ofs)
+
+/-- Pairwise disjoint locations. -/
+def Disjoint (ls : List Loc) : Prop := ls.Pairwise Apart
+
+/-- Location `(b, z)` lies in a written region. -/
+def InWritten (ls : List Loc) (b : block) (z : Z) : Prop :=
+  ∃ l ∈ ls, l.writes = true ∧ l.b = b ∧ intOfZ (Ptrofs.unsigned l.ofs) ≤ intOfZ z ∧
+    intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + l.len
+
+/-- The exit memory `m'` of a call that wrote `outs` to the written regions of `ls`
+from entry memory `m`: each written region was writable and holds its new bytes;
+contents outside the written regions, permissions and `nextblock` are unchanged. -/
+structure Written (m m' : mem) (ls : List Loc) (outs : List (List byte)) : Prop where
+  length : outs.length = ls.length
+  regions : ∀ p ∈ ls.zip outs, p.1.writes = true →
+    p.2.length = p.1.len ∧
+    Mem.range_perm m p.1.b (Ptrofs.unsigned p.1.ofs)
+      (ZArith.BinInt.Z.add (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len)) Cur Writable ∧
+    Mem.loadbytes m' p.1.b (Ptrofs.unsigned p.1.ofs) (ZArith.BinInt.Z.of_nat p.1.len) =
+      some (p.2.map .Byte)
+  unchanged : Mem.unchanged_on (fun b z => ¬ InWritten ls b z) m m'
+  perm : ∀ b z k p, Mem.perm m b z k p ↔ Mem.perm m' b z k p
+  nextblock : m'.nextblock = m.nextblock
+
 /-- The footprint call's semantics. -/
 inductive Sem (S : Spec) : extcall_sem where
   | exec (ge args m ptrs locs ins res outs m')
