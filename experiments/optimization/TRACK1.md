@@ -295,6 +295,21 @@ moved behind a call. The proof would reuse `wp_cellLoopN` unchanged, but refine'
 would need a frame for the struct block: either a new stack block in refine's entry and exit,
 or a new global in `Loc.blocks`.
 
+Track 2's requirements for a replaceable function (`opt/track2`,
+`experiments/hybrid/ARCHITECTURE.md`, "Replacing a function that writes memory") go further.
+The function may make no calls, take no address-taken locals and read no global tables, so
+`bit[]` must be computed with shifts and `POPCOUNT`'s `bytecount[]` replaced. Every region it
+touches must be reached through the arguments, including `workset`, `bucket` and `workperm`.
+Its spec must give each written region's final contents as a pure function of the inputs,
+with `Mem.unchanged_on` elsewhere and unchanged permissions and `nextblock`, and a
+certificate definable before the program logic (as `LeafResult` is). That C differs from
+refine's loop in every set and table access. The D0 proofs would need a new dialect: shift
+bits, SWAR or loop popcount, and argument pointers for the work arrays. The pure-contents
+spec is a new model-level statement about `lab`/`ptn`/`count`/`bucket`/`workperm`/`active`,
+not the `Mem` predicates the current proofs produce. It would be a track-2 artifact. Under
+CompCert it is slower than refine's own loop: the measurements above, plus SWAR being a
+slowdown here.
+
 ## The gap to gcc (track 4)
 
 `counters/profile.py` estimates cycles per function from `counters/psample.c`, which uses
