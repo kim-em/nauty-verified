@@ -19,3 +19,9 @@ import Track4.Fn.Shortprune
 import Track4.Fn.Longprune
 import Track4.Lib.IO
 import Track4.Fn.IOInit
+import Track4.Lib.Heap
+import Track4.Fn.KStep
+import Track4.Fn.Memset
+import Track4.Fn.Memcpy
+import Track4.Fn.Malloc
+import Track4.Fn.Calloc
