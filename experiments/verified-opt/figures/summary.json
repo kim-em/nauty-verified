@@ -56,6 +56,12 @@
       "Track 1: isautomw2 (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.867x, total-time ratio 1.079x; vs frame-5 trivout3a 1.022x, 1.035x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.94 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "10": [
+      "Track 2: trivout3a + Kraken nextelement: 149/149 solved; vs track 4 geomean speedup 0.831x, total-time ratio 1.030x; vs track 1 isautomw2 0.959x, 0.954x",
+      "Track 1: isautomw2 (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.867x, total-time ratio 1.079x; vs frame-5 trivout3a 1.022x, 1.035x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.94 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -114,6 +120,12 @@
       "Track 2: CompCert4Lean + Kraken nextelement: 149/149 solved; vs track 4 geomean speedup 0.521x, total-time ratio 0.485x; vs track 1 loopsout 0.960x, 0.925x",
       "Track 1: loopsout (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.543x, total-time ratio 0.524x; vs frame-6 hitlist 1.029x, 1.042x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "10": [
+      "Track 2: CompCert4Lean + Kraken nextelement: 149/149 solved; vs track 4 geomean speedup 0.521x, total-time ratio 0.484x; vs track 1 bcout 0.943x, 0.902x",
+      "Track 1: bcout (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.552x, total-time ratio 0.537x; vs frame-8 loopsout 1.016x, 1.025x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.77 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ]
   }

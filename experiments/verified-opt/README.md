@@ -215,6 +215,23 @@ The artifact is the ELF `d82c749206d86480972101ec15455f4a801e8a9913319a9270d2e6e
 
 **Host load.** CPU 58 was idle before and after. The load average rose from 31 to 64 during the run.
 
+### Frame 10 (sparse): track 1 bcout
+
+The artifact is the ELF `c89b8fbed6480af5acfa78a22f81d402707e02d1eb970c5b9f04db78c71ed93d` from opt/track1 @ 076a3fb, built into `.lake/guard-bcout`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Optimization.SparseCandidate.Correct`, proved by `SparseCandidate.accepted` (`candidateCertified`).
+- **Audit:** `.lake/guard-bcout.log` lines 70477–70479 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed for this sparse compiler input."
+
+**Run.** [runs/frame10-sparse](runs/frame10-sparse) interleaves it with track 1 loopsout (frame 8), the sparse track 2 hybrid and track 4 for 8 rounds. Every output matched the expected output. Dense frame 10 is identical to frame 9.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs loopsout (geomean, total) |
+|---|---:|---:|---:|
+| track 1 bcout | 5.16 s | 0.552×, 0.537× | 1.016×, 1.025× |
+| track 1 loopsout | 5.29 s | 0.543×, 0.524× | 1 |
+| track 2 hybrid | 5.72 s | 0.521×, 0.484× | — (0.943×, 0.902× vs bcout) |
+| track 4 | 2.77 s | 1 | — |
+
+**Host load.** CPU 90 was 1% busy before and after. The load average was 23–60.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
