@@ -111,9 +111,14 @@ first two are done.
    these give contents equality with `Sem S`.
 
 **ABI.** `Realizes` already relates the post-call memory `m'` to native memory.
-A writing routine also needs the placement to keep distinct blocks' accessible
-bytes disjoint, or native writes to one block could change another block's
-image. This becomes a new field of `AtCall`, which adds to the trusted base E7.
+A writing routine needs two more facts. First, the placement must keep
+accessible locations at distinct native addresses, or a native write to one
+block could change another block's image. Second, the memory image must be
+byte-granular, because `MemoryIn` sees only aligned 64-bit words and would miss
+a trailing `int`. `AtCall` now carries `BytesIn` and `Separated`, and
+`AtReturn` and `NativeReturn` carry `BytesIn`. These are additions to the
+trusted base E7. The leaf proofs discharge the new obligations from the
+unchanged data memory.
 The 16-argument C signature exceeds the six SysV integer registers, so either
 track 1's struct-pointer interface or stack arguments in `AtCall` are needed. A
 struct of pointers is supported by `Footprint` if its pointers are read as

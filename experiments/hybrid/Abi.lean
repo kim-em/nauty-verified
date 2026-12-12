@@ -40,6 +40,25 @@ def codeIn (p : Placement) : val → BitVec 64 → Prop
 def MemoryIn (p : Placement) (m : mem) (flat : DataMem) : Prop :=
   ∀ b, BlockImage m b (p.data b) flat
 
+/-- The native byte address of offset `ofs` in data block `b`. -/
+def byteAddress (p : Placement) (b : block) (ofs : Z) : BitVec 64 :=
+  p.data b + BitVec.ofInt 64 (intOfZ ofs)
+
+/-- Native memory realizes every readable CompCert byte, not only aligned
+    64-bit words. A routine that writes an `int` array needs this granularity. -/
+def BytesIn (p : Placement) (m : mem) (flat : DataMem) : Prop :=
+  ∀ b ofs (x : byte), Common.Memory.Mem.perm m b ofs .Cur .Readable →
+    Lib.Maps.ZMap.get ofs (Lib.Maps.PMap.get b m.mem_contents) = .Byte x →
+    _root_.Mem.loadInt flat (byteAddress p b ofs) 1 = some (intOfZ (Byte.unsigned x))
+
+/-- The placement keeps every accessible CompCert location at its own native
+    address. Native writes to one location then leave every other location's
+    image intact. -/
+def Separated (p : Placement) (m : mem) : Prop :=
+  ∀ b₁ o₁ b₂ o₂, (b₁, o₁) ≠ (b₂, o₂) →
+    Common.Memory.Mem.perm m b₁ o₁ .Cur .Nonempty → Common.Memory.Mem.perm m b₂ o₂ .Cur .Nonempty →
+    byteAddress p b₁ o₁ ≠ byteAddress p b₂ o₂
+
 /-- The native state at the first instruction of an external function, after
     the caller's `call`, realizing the CompCert Asm state `State rs m`. This
     state is the one in which CompCert's `exec_step_external` fires. Integer
@@ -53,6 +72,8 @@ structure AtCall (p : Placement) (rs : X86.Asm.regset) (m : mem) (s : MachineSta
   ret : ∃ ra : _root_.Int64, codeIn p (rs .RA) ra.toBitVec ∧
     _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int)
   memory : MemoryIn p m s.data.dmem
+  bytes : BytesIn p m s.data.dmem
+  separated : Separated p m
   df : s.data.df = false
 
 /-- The native state after the callee's `ret`, realizing the CompCert Asm state
@@ -64,6 +85,7 @@ structure AtReturn (p : Placement) (rs : X86.Asm.regset) (m : mem) (t : MachineS
   pc : codeIn p (rs .PC) t.pc.toBitVec
   regs : IntegerRegisters p.data rs t.data.regs
   memory : MemoryIn p m t.data.dmem
+  bytes : BytesIn p m t.data.dmem
   df : t.data.df = false
 
 /-! ## Generic bridge (proved)
@@ -87,6 +109,7 @@ structure NativeReturn (p : Placement) (v : val) (m' : mem) (ra : _root_.Int64)
     t.data.regs.r12 = s.data.regs.r12 ∧ t.data.regs.r13 = s.data.regs.r13 ∧
     t.data.regs.r14 = s.data.regs.r14 ∧ t.data.regs.r15 = s.data.regs.r15
   memory : MemoryIn p m' t.data.dmem
+  bytes : BytesIn p m' t.data.dmem
   df : t.data.df = s.data.df
 
 /-- The proof obligation for a routine with register arguments `args`. Each
@@ -99,7 +122,7 @@ def Realizes (exe : Executable) (sem : extcall_sem) (args : List X86.Machregs.mr
     sem ge (args.map fun r => rs (X86.Asm.preg_of r)) m t v m' →
     s.pc = exe.addrOf 0 →
     (∀ r, r ≠ .RSP → wordIn p.data (rs (.IR r)) (s.data.regs.get64 (physicalRegister r))) →
-    MemoryIn p m s.data.dmem →
+    MemoryIn p m s.data.dmem → BytesIn p m s.data.dmem → Separated p m →
     _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int) →
     t = E0 ∧ Eventually (step1 exe) (fun u => NativeReturn p v m' ra s u ∧ post s u) s
 
@@ -158,10 +181,10 @@ theorem external_bridge {ge : X86.Asm.genv} {xi : ExternalCalls} {b : block}
     obtain rfl := register_arguments args locs hargs
     obtain ⟨ra, retCode, slot⟩ := call.ret
     obtain ⟨rfl, run⟩ := real _ rs m _ res m' p s ra (calls _ _ _ _ _ _ hcall) entry call.regs
-      call.memory slot
+      call.memory call.bytes call.separated slot
     refine ⟨rfl, eventually_weaken _ _ _ _ ?_ run⟩
     rintro t ⟨ret, extra⟩
-    refine ⟨⟨?_, ?_, ret.memory, ?_⟩, extra⟩
+    refine ⟨⟨?_, ?_, ret.memory, ret.bytes, ?_⟩, extra⟩
     · subst hrs
       simpa [X86.Asm.Pregmap.set, X86.Asm.Pregmap.get, ret.pc] using retCode
     · intro r'
@@ -195,7 +218,7 @@ variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 /-- The linked leaf bytes realize `FrameExternal`, and leave data memory unchanged. -/
 theorem leaf_realizes :
     Realizes leafExe FrameExternal [.DI, .SI, .DX] (fun s u => u.data.dmem = s.data.dmem) := by
-  intro ge rs m t v m' p s ra sem entry regs memory slot
+  intro ge rs m t v m' p s ra sem entry regs memory bytes _ slot
   change FrameExternal ge [rs (.IR .RDI), rs (.IR .RSI), rs (.IR .RDX)] m t v m' at sem
   rw [frameExternal_eq (fun _ => 0)] at sem
   generalize hdi : rs (.IR .RDI) = vdi at sem
@@ -216,7 +239,7 @@ theorem leaf_realizes :
     subst entry
     refine eventually_weaken _ _ _ _ ?_ run
     rintro t ⟨tpc, r, value, ret, _⟩
-    refine ⟨⟨tpc, ?_, ret.sp, ret.saved, ret.mem ▸ memory, ret.df⟩, ret.mem⟩
+    refine ⟨⟨tpc, ?_, ret.sp, ret.saved, ret.mem ▸ memory, ret.mem ▸ bytes, ret.df⟩, ret.mem⟩
     rw [value]
     simp only [wordIn, bv32_ir, ret.value]
 
