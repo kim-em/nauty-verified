@@ -37,7 +37,7 @@ branch that discharges the site.
 | othernode0 0x402d01, 0x402f4c | writeperm | `writeautoms` | `options.writeautoms = FALSE` → static | othernode0 contract | pending |
 | firstpathnode0 0x403581 | writemarker | `domarkers` | `options.writemarkers = FALSE` → static | firstpathnode0 contract | pending |
 | othernode0 0x40237d (`call *%r10`, reached from 0x402353, 0x4025c0, 0x402c3c) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0` | othernode0 contract | pending |
-| othernode0 0x4029e7, 0x402ed2 (`call *%r10`) | userautomproc | `userautomproc != NULL` | taken: `bssOf … .userautomproc = emitGeneratorA`; called through the bundle's `UserautomC` | othernode0 contract | pending (reached, not discharged) |
+| othernode0 0x4029e7, 0x402ed2 (`call *%r10`) | userautomproc | `userautomproc != NULL` | taken: `bssOf … .userautomproc = emitGeneratorA`; called through the bundle's `UserautomC` | othernode0 contract, through `UserautomC`, which `Track4.Fn.Emit.dense_userautom` (Fn/EmitGenerator.lean) proves | hook contract done; othernode0 contract pending |
 | firstpathnode0 0x4038d2, othernode0 0x402560 | usercanonproc | `usercanonproc != NULL` | options field is NULL | search contracts | pending |
 | nautil_check 0x40641c/0x406426, 0x406441/0x40644b; naugraph_check 0x40917c/0x409186, 0x4091a1/0x4091ab | fwrite + exit | `WORDSIZE != 64`, version `<= 0x7273` | caller passes `rdi = 64`, `rcx = 0x7274` (`CheckC` pre) | `dense_nautil_check_spec`, `dense_naugraph_check_spec` (Fn/Nauty/Small.lean) | discharged (uncommitted) |
 | nauty 0x404e2f..0x404e6a | fwrite, fwrite, exit | `options->dispatch == NULL` | `OptsAt`: dispatch = `dispA` | `Track4.Fn.NautyBody.seg_a` (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
@@ -50,3 +50,7 @@ Indirect calls (`call *%rax`, `*%r10`, `dispatch+…`) target the slots of `disp
 the search contracts resolve to `isautomA`, `testcanlabA`, `updatecanA`, `refineA`/`refine1A`,
 `cheapautomA` and `targetcellA` (Lib/NautyState.lean). The user hooks (`userautomproc` is
 `emit_generator`; `userlevelproc` and `usernodeproc` are NULL) are discharged the same way.
+| nauty 0x404e25/0x404e2a (eight of the nine DYNALLOCs) | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Fn.NautyBody.d1`..`d8` (Fn/Nauty/Dyn*.lean), composed in `pdyn` | segment proved; nauty contract pending |
+| nauty DYNALLOC free arms (0x404bd0, 0x404bf0, 0x404c10..0x404cd0) | free | cached size too small | the size statics are 0 at entry (`NautyIn`) | `d0`..`d8` (Fn/Nauty/Dyn*.lean) | segment proved; nauty contract pending |
+| nv_write 0x4013f4, L401643 (exit(1)) | write retry / exit | `write` returns -EINTR or <= 0 | `dense_sys_write`: 1 <= c <= 65536 | `wr_post_sys` (Fn/NvWrite.lean) in `dense_nv_write_spec` | done |
+| main 0x40101c | (skips the program) | n <= 0 | `MainContract` pre: 0 < n | `Track4.Fn.Harness.Main.s8_seg` (Fn/Harness/MainA.lean) | segment proved; main contract pending |
