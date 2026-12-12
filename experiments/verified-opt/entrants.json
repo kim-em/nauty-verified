@@ -1,0 +1,18 @@
+{
+ "dense": [
+  {"label": "track1-stock-compcert", "role": "track1", "path": ".lake/verified-opt/stock-dense/dense",
+   "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-dense --check"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"},
+  {"label": "hexgraphiso", "role": "hexgraphiso", "path": ".lake/build/bin/nvDenseBench",
+   "build": "lake build nvDenseBench (experiments/threeway/DenseBench.lean, no arguments: one search, whole process)"}
+ ],
+ "sparse": [
+  {"label": "track1-stock-compcert", "role": "track1", "path": ".lake/verified-opt/stock-sparse/sparse",
+   "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-sparse --sparse --check"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"},
+  {"label": "hexgraphiso", "role": "hexgraphiso", "path": ".lake/build/bin/nvSparseExpected",
+   "build": "lake build nvSparseExpected (NautyVerified/Tools/SparseExpected.lean: prints sparseOutput (Sparse.run ...))"}
+ ]
+}
