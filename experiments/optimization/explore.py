@@ -37,8 +37,9 @@ end NautyVerified.Source
 
 open Lean NautyVerified.Build NautyVerified.Source
 
+{compile}
 def main : IO UInt32 := do
-  match compileJson prog.fresh prog.program with
+  match {compile_fn} prog.fresh prog.program with
   | .error e =>
     IO.eprintln e
     return 1
@@ -49,14 +50,67 @@ def main : IO UInt32 := do
     return 0
 """
 
+# `--passes`: compile with additional verified CompCert4Lean passes. Every configuration is
+# covered by CompCert4Lean's correctness theorem (`transf_c_program_clight_correct` is
+# universally quantified over the configuration and the inlining configuration).
+PASSES_COMPILE = """
+open CompCert4Lean in
+def passCfg : Config.CompilerConfig :=
+  Config.pinnedLinuxX86_64 false {float} {tailcall} {constprop} {cse} {redundancy} false
 
-def build(variant, rewrites, compcert, includes, work, out):
+/-- Static functions are the unit-qualified keys (`unit:name`). -/
+def staticIds : CompCert4Lean.Lib.Maps.PTree.t Unit :=
+  prog.names.foldl (fun t (j, k) => if k.contains ':' then CompCert4Lean.Lib.Maps.PTree.set (CompCert4Lean.Foundation.Numbers.Rocq.Coq.PArith.BinPos.Pos.of_nat j) () t else t) (CompCert4Lean.Lib.Maps.PTree.empty _)
+
+def forcedInline : List String := {forced}
+
+open CompCert4Lean in
+def passInline : Backend.Inlining.InliningConfig :=
+  {{ enabled := {inline}, functionsCalledOnce := {once},
+     inlineStatus := fun id => match prog.names.find? (fun (j, _) => CompCert4Lean.Foundation.Numbers.Rocq.Coq.PArith.BinPos.Pos.of_nat j == id) with
+       | some (_, k) => if forcedInline.contains k then .inline else .noSpecifier
+       | none => .noSpecifier,
+     isStatic := fun id => (CompCert4Lean.Lib.Maps.PTree.get id staticIds).isSome }}
+
+open CompCert4Lean Prototype in
+def passCompileJson (fresh : Foundation.Numbers.Rocq.Coq.positive) (p : Cfrontend.Csyntax.program) :
+    Except String Json := do
+  let target ← match Driver.Compiler.transf_c_program passCfg (selectionFor passCfg) passInline
+      (Allocator.regalloc passCfg .empty) enumeration (NautyVerified.Source.freshContext fresh) p with
+    | .OK t => pure t
+    | .Error e => throw ("Lean compiler: " ++ errorText e)
+  return Json.mkObj [("format", .str formatVersion), ("target", .str "x86_64-linux-sysv-O0"),
+    ("allocator", .str "irc"), ("program", ← enc_AProgram codecFuel target)]
+"""
+
+PASS_NAMES = ["tailcall", "constprop", "cse", "redundancy", "inline-once"]
+
+
+def passes_compile(spec):
+    """`spec`: comma-separated PASS_NAMES and `inline=<key>` (force-inline that function)."""
+    items = [x for x in spec.split(",") if x]
+    forced = [x.split("=", 1)[1] for x in items if x.startswith("inline=")]
+    flags = {x for x in items if not x.startswith("inline=")}
+    bad = flags - set(PASS_NAMES)
+    if bad:
+        raise SystemExit(f"unknown passes {sorted(bad)}")
+    b = lambda x: "true" if x in flags else "false"
+    return PASSES_COMPILE.format(
+        float=2 if "constprop" in flags else 0, tailcall=b("tailcall"), constprop=b("constprop"),
+        cse=b("cse"), redundancy=b("redundancy"),
+        inline="true" if ("inline-once" in flags or forced) else "false", once=b("inline-once"),
+        forced="[" + ", ".join(json.dumps(k) for k in forced) + "]")
+
+
+def build(variant, rewrites, compcert, includes, work, out, passes=""):
     """Build the variant's ELF from the pinned units with `rewrites` applied, into out/<variant>."""
     units = UNITS if variant == "dense" else SPARSE_UNITS
     regenerate(work, compcert, includes, stock=False, units_list=units, rewrites=rewrites)
     lean, env = lean_env(work)
     (work / "Explore.lean").write_text(PROGRAM.format(
-        units="".join(f'c_unit {u} from "c/csyntax/{u}.json"\n' for u in units), link=" ".join(units)))
+        units="".join(f'c_unit {u} from "c/csyntax/{u}.json"\n' for u in units), link=" ".join(units),
+        compile=passes_compile(passes) if passes else "",
+        compile_fn="passCompileJson" if passes else "compileJson"))
     subprocess.run([lean, "--run", "Explore.lean"], cwd=work, env=env, check=True)
     bridge = Bridge(compcert, work, time.monotonic() + 90)
     try:
@@ -104,19 +158,27 @@ def main():
     ap.add_argument("--bench", type=Path, required=True, help="experiments/verified-opt of the benchmark lane")
     ap.add_argument("--cpu", required=True)
     ap.add_argument("--rounds", type=int, default=6)
+    ap.add_argument("--passes", default="", help=f"extra verified passes: comma-separated {PASS_NAMES}, inline=<key>")
+    ap.add_argument("--build-only", action="store_true", help="build the candidate ELF and stop")
     args = ap.parse_args()
     if args.out.exists():
         ap.error("use a new output directory")
     table = CANDIDATES if args.variant == "dense" else SPARSE_CANDIDATES
     unit = "naugraph" if args.variant == "dense" else "nausparse"
-    if args.candidate not in table:
+    if args.candidate not in table and args.candidate != "none":
         ap.error(f"unknown {args.variant} candidate {args.candidate}")
     subprocess.run(["lake", "build", "NautyVerified.Build.Compile", "NautyVerified.Source.DenseKeys"], cwd=ROOT, check=True)
     args.out.mkdir(parents=True)
     compcert = args.compcert.resolve()
     with tempfile.TemporaryDirectory() as path:
-        candidate_sha = build(args.variant, {unit: table[args.candidate]}, compcert, args.includes,
-                              Path(path), args.out / "candidate")
+        rewrites = {} if args.candidate == "none" else {unit: table[args.candidate]}
+        if args.variant == "dense" and args.candidate == "none":
+            raise SystemExit("dense: name a candidate (window2 is the repository's)")
+        candidate_sha = build(args.variant, rewrites, compcert, args.includes,
+                              Path(path), args.out / "candidate", args.passes)
+    if args.build_only:
+        print(json.dumps(dict(candidate=str(args.out / "candidate" / args.variant), sha256=candidate_sha)))
+        return
     entrants = {args.variant: [
         dict(label=args.baseline_label, role="baseline", path=str(args.baseline.resolve())),
         dict(label=f"candidate-{args.candidate}", role="exploration",
