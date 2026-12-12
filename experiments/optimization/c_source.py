@@ -381,9 +381,10 @@ def cells_pure(original, base="cellsout"):
     replaces (experiments/hybrid): a global function that reaches every array through the
     struct, reads no global tables (set bits by shifts, popcount by SWAR) and makes no calls.
     Each cell's counts and their range come first, so the bucket is filled only for a cell
-    that splits. refine zeroes count, workperm and bucket on entry, so the arrays the
-    function reads hold plain bytes. It returns longcode (a long, so the replacement returns it
-    in RAX) and stores hint and maxpos back."""
+    that splits. refine zeroes count, workperm and bucket on entry and, before each call,
+    stores each word of active back to itself, so the arrays the function writes hold plain
+    bytes. It returns longcode (a long, so the replacement returns it in RAX) and stores hint
+    and maxpos back."""
     text = CANDIDATES[base](original)
     a = text.index("static void\nrefine_cells(struct nv_cells *a)")
     b = text.index("\n}\n", a) + 2
@@ -394,8 +395,11 @@ def cells_pure(original, base="cellsout"):
                         '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n\n'
                         '    for (i = 0; i < n; ++i)\n    {\n        count[i] = 0;\n        workperm[i] = 0;\n'
                         '        bucket[i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n')
+    # Just before the call, active's words are stored back to themselves, so they hold
+    # plain bytes (a word holding a long's fragments is stored back as the long's bytes).
     for ref in ("nv_cells_arg", "a"):
         text = text.replace(f"            refine_cells(&{ref});\n            longcode = {ref}.longcode; ",
+                            "            for (i = 0; i < M; ++i) active[i] = active[i];\n"
                             f"            longcode = refine_cells(&{ref});\n            ")
     return text.replace("static void refine_cells(struct nv_cells *a);", "long refine_cells(struct nv_cells *a);")
 

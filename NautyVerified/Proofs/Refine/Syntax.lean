@@ -295,6 +295,19 @@ abbrev zeroThen (rest : statement) : statement :=
           (ci 0 tint)))
         rest))
 
+/-- `active[p]` for refine's `set *` parameter. -/
+abbrev aix (a : expr) : expr :=
+  .Ederef (.Ebinop .Oadd (.Etempvar dense.id.«active» (tptr tulong)) a (tptr tulong)) tulong
+
+/-- `for (i = 0; i < m; ++i) active[i] = active[i];` -/
+abbrev activeLoop : statement :=
+  .Ssequence (sk (.Sset dense.id.«i» (ci 0 tint)))
+    (.Sloop
+      (.Ssequence
+        (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«m») tint) .Sskip .Sbreak))
+        (sk (.Sassign (aix (tv dense.id.«i»)) (aix (tv dense.id.«i»)))))
+      (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
+
 abbrev nontrivial : statement :=
   (.Ssequence
     (.Ssequence
@@ -329,7 +342,7 @@ abbrev nontrivial : statement :=
           (sk
             (mash
               (.Ebinop .Oadd (.Ebinop .Osub (tv dense.id.«split2») (tv dense.id.«split1») tint) (ci 1 tint) tint)))
-          (cellsArgs cellsCall)))))
+          (cellsArgs (.Ssequence activeLoop cellsCall))))))
 
 
 abbrev step : statement :=

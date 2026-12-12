@@ -4,6 +4,8 @@ import NautyVerified.Proofs.Refine.CellsBytes
 import NautyVerified.Proofs.Refine.CellsFoot
 import NautyVerified.Proofs.RefineCells.FunSpec
 import NautyVerified.Proofs.RefineCells.Corr
+import NautyVerified.Proofs.RefineCells.Satisfies
+import NautyVerified.Proofs.Refine.ActiveCopy
 
 /-!
 # `refine`'s call of `refine_cells`
@@ -11,12 +13,16 @@ import NautyVerified.Proofs.RefineCells.Corr
 The nontrivial-splitter pass builds the splitter's set in `workset`, its word
 window and code, stores the arguments into `nv_cells_arg` (`wp_cellsArgs`) and
 calls `refine_cells`. Against the function's specification
-(`RefineCells.funSpec`), `pre_cells` establishes the footprint call's premises
+(`funSpecB`: `RefineCells.funSpec` with the written regions holding plain
+bytes), `pre_cells` establishes the footprint call's premises
 from `refine`'s state: the loaded fields (`loadFields_cells`), the regions
 (`locate_cells`), their bytes (`readAll_cells`, decoded to the model's inputs
 `cellsIns`) and the model's run (`run_cells`, by `RunHex`). `post_cells` reads
 the certificate back: the written regions hold the model's outputs, which are
-`refineNontrivial`'s state (`Corr`), and nothing else changed.
+`refineNontrivial`'s state (`Corr`), and nothing else changed. The written
+regions hold plain bytes (`written_cells`): the narrow ones because they read
+as bytes, `active` because `refine` stores its words back to themselves just
+before the call (`wp_activeLoop`, in `wp_activeCall`).
 `wp_nontrivial_of` is the whole pass, `NontrivialPass`.
 -/
 
@@ -650,6 +656,58 @@ theorem pre_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
   exact ⟨N, _, _, ins, _, _, rfl, loadFields_cells hf, locate_cells _ _ _ _ (by omega) (by omega),
     cells_distinct hok, hread, hrun, regionsOk_cells hok hm hc hW hB hS hC⟩
 
+theorem mapM_byteOf_eq : ∀ {bs : List memval} {xs : List byte},
+    bs.mapM Hybrid.Footprint.byteOf = some xs → bs = xs.map memval.Byte
+  | [], xs, h => by simp at h; subst h; rfl
+  | b :: bs, xs, h => by
+    cases hr : bs.mapM Hybrid.Footprint.byteOf with
+    | none => cases b <;> simp [List.mapM_cons, Hybrid.Footprint.byteOf, hr] at h
+    | some r =>
+      cases b <;> simp [List.mapM_cons, Hybrid.Footprint.byteOf, hr] at h
+      subst h; simp [mapM_byteOf_eq hr]
+
+/-- A narrow region that reads holds plain bytes. -/
+theorem readAll_plain {m : mem} : ∀ {ls : List Hybrid.Footprint.Loc} {ins : List (List byte)},
+    Hybrid.Footprint.readAll m ls = some ins → ∀ l ∈ ls, l.wide = false →
+      PlainAt m l.b (Ptrofs.unsigned l.ofs) l.len
+  | [], _, _, _, hl, _ => absurd hl List.not_mem_nil
+  | l0 :: ls, ins, h, l, hl, hw => by
+    simp only [Hybrid.Footprint.readAll] at h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    rename_i bs hbs
+    split at h
+    · rename_i xs rest hx hr
+      rcases List.mem_cons.1 hl with rfl | hl
+      · simp only [Hybrid.Footprint.readBytes, hw, Bool.false_eq_true, ite_false] at hx
+        exact ⟨xs, by rw [hbs, mapM_byteOf_eq hx]⟩
+      · exact readAll_plain hr l hl hw
+    · cases h
+
+/-- The regions `refine_cells` writes hold plain bytes, given that `active`'s do. -/
+theorem written_cells {n : Nat} {L : Loc} {st : RefineSt n} {lo w : Nat} {m : mem}
+    {ins : List (List byte)} (hM : L.M < 2147483648) (hn : n < 2147483648)
+    (hf : FieldsAt m (cellsFields L st lo w))
+    (hread : Hybrid.Footprint.readAll m (cellsLocs L n) = some ins)
+    (ha : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)) :
+    NautyVerified.Proofs.RefineCells.WrittenBytes [.Vptr N Ptrofs.zero] m := by
+  intro ptrs locs hp hl l hlm hw
+  rw [show RefineCells.spec.fields = RefineCells.fields from rfl, loadFields_cells hf] at hp
+  cases hp
+  rw [locate_cells L st lo w hM hn] at hl
+  cases hl
+  have hP := readAll_plain hread
+  simp only [cellsLocs, List.mem_cons, List.mem_nil_iff, or_false] at hlm
+  rcases hlm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first
+    | exact ha
+    | exact hP _ (by simp [cellsLocs]) rfl
+    | exact absurd hw Bool.false_ne_true
+
 variable {xi : ExternalCalls}
 
 theorem eval_field_int {le : temp_env} {m : mem} {fld : ident} {o : Nat} {v : Lib.Integers.int}
@@ -665,7 +723,7 @@ theorem eval_field_int {le : temp_env} {m : mem} {fld : ident} {o : Nat} {v : Li
 
 /-- `longcode = refine_cells(&nv_cells_arg); hint = nv_cells_arg.hint; maxpos = nv_cells_arg.maxpos;` -/
 theorem wp_cellsCall
-    (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (RefineCells.funSpec ge))
+    (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (NautyVerified.Proofs.RefineCells.funSpecB ge))
     (hR : RunHex) (hBd : BoundsHex) {Q : Post} {le : temp_env}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
@@ -681,14 +739,20 @@ theorem wp_cellsCall
     (hS : ArrayAt m .Mint64 L.bS 0 (longs w2) L.M) (hC : CellsOk m)
     (hf : FieldsAt m (cellsFields L
       { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
+    (hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
     {st0 : RefineSt n} (ht : Tmp le L st0)
     (hQ : ∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
       Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine cellsCall Q empty_env le m := by
+  have hpre := pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf
+  obtain ⟨ins, hread, -⟩ := readAll_cells (st := st) hok hm hc hW hB hS
+    (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
+    (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields]))
+  have hwr := written_cells (by have := hok.Mlt; omega) (by have := hok.nlt; omega) hf hread hpa
   wp_step; wp_step; wp_step; wp_step
   refine wp_call (vf := .Vptr Block.refineCells Ptrofs.zero) (targs := [tptr cellsTy])
-    (tres := tlong) (cc := cc_default) _ (RefineCells.funSpec ge) hsat rfl ?_ ?_ ?_ rfl
-    (pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf) ?_
+    (tres := tlong) (cc := cc_default) _ (NautyVerified.Proofs.RefineCells.funSpecB ge) hsat rfl ?_ ?_ ?_ rfl
+    ⟨hpre, hwr⟩ ?_
   · simp only [Exec.evalExpr, Exec.lvalOfVar,
       show PTree.get dense.id.refine_cells (empty_env : env) = none from rfl,
       find_refineCells, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
@@ -719,6 +783,53 @@ theorem wp_cellsCall
   rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp (config := {decide := true}) only [temps_gso]
 
+/-- `for (i = 0; i < m; ++i) active[i] = active[i];` and then the call of `refine_cells`. -/
+theorem wp_activeCall
+    (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (NautyVerified.Proofs.RefineCells.funSpecB ge))
+    (hR : RunHex) (hBd : BoundsHex) {Q : Post} {le : temp_env}
+    {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
+    {m : mem}
+    (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (h12 : split1 < split2) (h2n : split2 < n)
+    (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
+    (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
+    (hz : ∀ j < L.M, (j < lo ∨ lo + w ≤ j) → bv64 (w2 j) = 0)
+    (hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cv i)) n)
+    (hW : ArrayAt m .Mint32 L.bW 0 (fun i => .Vint (wv i)) n)
+    (hB : ArrayAt m .Mint32 L.bB 0 (fun i => .Vint (bv i)) (n + 2))
+    (hS : ArrayAt m .Mint64 L.bS 0 (longs w2) L.M) (hC : CellsOk m)
+    (hf : FieldsAt m (cellsFields L
+      { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
+    {st0 : RefineSt n} (ht : Tmp le L st0)
+    (hQ : ∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
+      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
+    Wp xi ge dense.fn.refine (.Ssequence activeLoop cellsCall) Q empty_env le m := by
+  have D := hok.distinct
+  have aN : N ≠ L.ba := (pw_ne D 5 19 (by decide) (by simp [Loc.blocks])).symm
+  have aW : L.bW ≠ L.ba := (pw_ne D 5 7 (by decide) (by simp [Loc.blocks])).symm
+  have aS : L.bS ≠ L.ba := (pw_ne D 5 8 (by decide) (by simp [Loc.blocks])).symm
+  have aB : L.bB ≠ L.ba := (pw_ne D 5 9 (by decide) (by simp [Loc.blocks])).symm
+  wp_step
+  refine wp_activeLoop hm.act (by have := hok.Mlt; omega) ht.active ht.m ?_
+  intro le5 m5 ho5 ha5 hpa5 hu5 hk5
+  simp only [seqPost, Post.after, E0_append]
+  obtain ⟨cv0, hcv0⟩ := hm.cnt
+  have hm5 : Mem m5 L ctx st aw :=
+    hm.frame hok (hu5.mono fun z hz => .inr (.inr (.inr (.inr (.inl hz)))))
+      (Keep.unch hu5 aW) (Keep.unch hu5 aS) (Keep.unch hu5 aB)
+      (hm.lab.unch hu5 (pw_ne D 1 5 (by decide) (by simp [Loc.blocks])))
+      (hm.ptn.unch hu5 (pw_ne D 2 5 (by decide) (by simp [Loc.blocks])))
+      (hm.nc.unch hu5 (pw_ne D 3 5 (by decide) (by simp [Loc.blocks]))) ha5 hm.actRep
+      ⟨cv0, hcv0.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))⟩
+  refine wp_cellsCall hsat hR hBd hok hm5 hi hnc h12 h2n hwsR hwin hw0 hz
+    (hc.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))) (hW.unch hu5 aW) (hB.unch hu5 aB)
+    (hS.unch hu5 aS) (hC.unch hu5 aN) (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5
+    (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
+  intro le' m' hD hpl hu hk
+  exact hQ le' m' hD hpl ((hu5.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
+    (hk5.trans hk)
+
 /-- `Mem` survives stores into `nv_cells_arg`. -/
 theorem Mem.unchN {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} (hok : Ok n L) (hm : Mem m L ctx st aw)
@@ -740,7 +851,7 @@ open NautyVerified.Proofs.Alloc (malloced_array)
 /-- `refine`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`,
 given `refine_cells`'s specification and the model's two facts. -/
 theorem wp_nontrivial_of
-    (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (RefineCells.funSpec ge))
+    (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (NautyVerified.Proofs.RefineCells.funSpecB ge))
     (hR : RunHex) (hBd : BoundsHex) : NontrivialPass xi := by
   intro n Q le m L ctx st aw split1 split2 hok hcS hm hpl ht hi hnc hs1 hs2 h12 hse h2n hQ
   have d := hok.wd
@@ -825,7 +936,7 @@ theorem wp_nontrivial_of
   refine wp_cellsArgs ht3 (by rw [temps_gso _ _ (by decide)]; exact hlo)
     (by rw [temps_gso _ _ (by decide)]; exact hwn) hwsp2 hBp hWp hC2 ?_
   intro m4 hf4 hc4 hu4 hk4
-  refine wp_cellsCall hsat hR hBd hok (hm2.unchN hok hu4) hi hnc h12 h2n hr2 hwin hw0 hz
+  refine wp_activeCall hsat hR hBd hok (hm2.unchN hok hu4) hi hnc h12 h2n hr2 hwin hw0 hz
     (hcv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])))
     (hwv.unch hu4 (pw_ne D 7 19 (by decide) (by simp [Loc.blocks])))
     (hbv.unch hu4 (pw_ne D 9 19 (by decide) (by simp [Loc.blocks])))

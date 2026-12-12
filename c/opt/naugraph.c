@@ -264,6 +264,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
             nv_cells_arg.bucket = bucket; nv_cells_arg.workperm = workperm; nv_cells_arg.level = level;
             nv_cells_arg.m = M; nv_cells_arg.n = n; nv_cells_arg.wlo = wlo; nv_cells_arg.wn = wn; nv_cells_arg.hint = hint;
             nv_cells_arg.maxpos = maxpos; nv_cells_arg.longcode = longcode;
+            for (i = 0; i < M; ++i) active[i] = active[i];
             longcode = refine_cells(&nv_cells_arg);
             hint = nv_cells_arg.hint; maxpos = nv_cells_arg.maxpos;
         }
