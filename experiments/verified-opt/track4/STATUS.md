@@ -15,7 +15,7 @@ branch that discharges the site.
 
 | Call site (dense ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | densenauty 0x409895: discharged in `Fn/Harness/Densenauty.lean` `call_seg` (the `je` after `nauty_zalloc` is not taken: `rax = p`, `0 < p`), used by `dense_densenauty_spec`; nauty 0x404e2a: pending |
 | othernode0 0x402fa7 (`je` at 0x402b1f after `nauty_zalloc(16)`, `je` at 0x402b3f after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Search.Othernode.oseg_a2` and `oseg_a3` (Fn/Search/Othernode/Alloc.lean), composed in `oalloc_proc` and `ohead_proc` (Fn/Search/Othernode/Head.lean) | segment proved; othernode0 contract pending |
 | othernode0 kill return (`jne` at 0x402234 to 0x402f95, `return -12`; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` (`NautyStatics`) | `Track4.Search.Othernode.oseg_kill` (Fn/Search/Othernode/Found.lean), used by `okill_proc` | segment proved; othernode0 contract pending |
 | firstpathnode0 0x4039d7 (`je` at 0x403535 after `nauty_zalloc(16)`, `je` at 0x40355a after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Search.Firstpath.seg_a2` and `seg_a3b` (Fn/Search/Firstpath/Alloc.lean), composed in `alloc_proc` and `head_proc` (Fn/Search/Firstpath/Visit.lean) | segment proved; firstpathnode0 contract pending |
@@ -44,7 +44,7 @@ branch that discharges the site.
 | nauty 0x404079/0x404083 | fwrite + exit | a NULL dispatch slot | `DispAt` slot values | `seg_b2` (refine/refine1 slot), `seg_c` (updatecan, targetcell, cheapautom) (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
 | nauty 0x404968, 0x404008, 0x403ebc | fprintf tails (m too large, n out of range), n = 0 block | `m > 1024`, `n > 64*m`, `n == 0` | contract bounds `M ≤ 1024`, `n ≤ 64*M`, `0 < n` | `seg_c` (Fn/Nauty/Seg1.lean) | segment proved; nauty contract pending |
 | nauty 0x404dd0 | canong NULL tail | `canong == NULL` | contract `pc ≠ 0` | nauty contract | pending |
-| densenauty 0x4098b0/0x4098ba | fwrite + exit | allocation failure | zalloc contract | densenauty contract | pending |
+| densenauty 0x4098b0/0x4098ba | fwrite + exit | `options->dispatch != &dispatch_graph` (the 0x4096e0 `cmpq $0x410080,0x68(%r8)`; not an allocation failure) | `DnPre`'s `OptsAt outf` (`optVals` has `dispatch = dispatch_graph`) | `Fn/Harness/Densenauty.lean` `entry_seg1` (the `jne` to 0x40989a is not taken), used by `dense_densenauty_spec` | discharged |
 
 Indirect calls (`call *%rax`, `*%r10`, `dispatch+…`) target the slots of `dispatch_graph`, which
 the search contracts resolve to `isautomA`, `testcanlabA`, `updatecanA`, `refineA`/`refine1A`,
