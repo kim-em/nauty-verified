@@ -292,28 +292,47 @@ def isautom_words_source(original, base=None):
     nextelement once per element."""
     text = (base or trivial_out3a_source)(original)
     text = replace_once(text, "    set *pgp;\n    int posp,i;\n",
-                        "    set *pgp;\n    int posp,i;\n    int w,b;\n    setword sw;\n")
+                        "    set *pgp;\n    int posp,i;\n    int w,b;\n    setword setwd;\n")
     return replace_once(text, ISAUTOM_LOOP, """        if (pos < 0)
         {
             w = 0;
-            sw = pg[0];
+            setwd = pg[0];
         }
         else
         {
             w = SETWD(pos);
-            sw = pg[w] & BITMASK(SETBT(pos));
+            setwd = pg[w] & BITMASK(SETBT(pos));
         }
         for (;;)
         {
-            while (sw)
+            while (setwd)
             {
-                TAKEBIT(b,sw);
+                TAKEBIT(b,setwd);
                 posp = perm[TIMESWORDSIZE(w) + b];
                 if (!ISELEMENT(pgp,posp)) return FALSE;
             }
             if (++w == M) break;
-            sw = pg[w];
+            setwd = pg[w];
         }
+""")
+
+
+def isautom_words2_source(original):
+    """isautomw without the leftbit table: the first element of a setword by binary search on
+    shifts, and the element cleared with BITMASK, so isautom references no new global (a
+    FIRSTBITNZ would add naugraph's own static copy of leftbit and renumber the blocks)."""
+    text = isautom_words_source(original)
+    text = replace_once(text, "    int w,b;\n    setword setwd;\n", "    int w,b;\n    setword setwd,x;\n")
+    return replace_once(text, """                TAKEBIT(b,setwd);
+""", """                x = setwd;
+                b = 0;
+                if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
+                if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
+                if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
+                if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
+                if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
+                if ((x & 0x8000000000000000UL) == 0) b += 1;
+                setwd &= BITMASK(b);
 """)
 
 
@@ -322,6 +341,7 @@ CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_
               "trivout2": trivial_out2_source, "trivout3": trivial_out3_source,
               "trivout3a": trivial_out3a_source,
               "isautomw": isautom_words_source,
+              "isautomw2": isautom_words2_source,
               "trivout3e": lambda o: trivial_out3_source(o, "end"),
               "cellsout": cells_out_source, "cellsoutg": lambda o: cells_out_source(o, "global"),
               "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source)}
