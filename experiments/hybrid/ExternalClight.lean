@@ -3,6 +3,8 @@ import NautyVerified.Statement.DenseOf
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 set_option maxRecDepth 100000
 
 open CompCert4Lean Cfrontend Clight Ctypes Common.AST Common.Events Common.Globalenvs
@@ -32,18 +34,22 @@ private def identifiesLeaf : globdef Clight.fundef type → Bool
 private abbrev originalLeaf : ident × globdef Clight.fundef type :=
   (Source.dense.id.nextelement, .Gfun (.Internal Source.dense.fn.nextelement))
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem leafShape_unique :
     originalProgram.prog_defs.filter (identifiesLeaf ∘ Prod.snd) = [originalLeaf] := rfl
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem leafIdent_unique :
     originalProgram.prog_defs.filter (fun g => g.1 == Source.dense.id.nextelement) = [originalLeaf] := rfl
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem selected_def {g} (mem : g ∈ originalProgram.prog_defs)
     (id : g.1 = Source.dense.id.nextelement) : g = originalLeaf := by
   have h : g ∈ originalProgram.prog_defs.filter (fun g => g.1 == Source.dense.id.nextelement) :=
     List.mem_filter.mpr ⟨mem, by simp [id]⟩
   exact List.mem_singleton.mp (leafIdent_unique ▸ h)
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem selected_fun {id} {fn : function}
     (mem : (id, Gfun (.Internal fn)) ∈ originalProgram.prog_defs)
     (same : fn = Source.dense.fn.nextelement) : id = Source.dense.id.nextelement := by
@@ -53,6 +59,7 @@ private theorem selected_fun {id} {fn : function}
     List.mem_filter.mpr ⟨mem, by rfl⟩
   exact congrArg Prod.fst (List.mem_singleton.mp (leafShape_unique ▸ h))
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem externalized_eq :
     transform_program changedFun originalProgram = changedProgram := by
   classical
@@ -83,6 +90,7 @@ open Common.Linking
 
 private def changedRelation (_ : Unit) (f tf : Clight.fundef) : Prop := tf = changedFun f
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem matched :
     match_program_gen changedRelation Eq () originalProgram changedProgram := by
   rw [← externalized_eq]
@@ -103,9 +111,11 @@ private theorem matched :
 private abbrev oldEnv := globalenv Source.dense.locals
 private abbrev newEnv := globalenv externalSource
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem sameSymbols : Senv.equiv (Genv.to_senv oldEnv.genv_genv) (Genv.to_senv newEnv.genv_genv) :=
   Genv.senv_match _ _ _ _ _ changedRelation Eq () originalProgram changedProgram matched
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_eval {e le m} :
     (∀ a v, eval_expr oldEnv e le m a v → eval_expr newEnv e le m a v) ∧
     (∀ a b ofs bf, eval_lvalue oldEnv e le m a b ofs bf → eval_lvalue newEnv e le m a b ofs bf) := by
@@ -133,6 +143,7 @@ private theorem transfer_eval {e le m} :
   · exact fun _ _ _ _ _ _ _ _ _ _ _ ih htype hco hoff =>
       .eval_Efield_union _ _ _ _ _ _ _ _ _ _ ih htype hco hoff
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_exprlist {e le m args ts vals}
     (h : eval_exprlist oldEnv e le m args ts vals) : eval_exprlist newEnv e le m args ts vals := by
   induction h with
@@ -141,12 +152,14 @@ private theorem transfer_exprlist {e le m args ts vals}
     exact .cons _ _ _ _ _ _ _ (transfer_eval.1 _ _ he) hc ih
 
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_alloc {e m vars e' m'}
     (h : alloc_variables oldEnv e m vars e' m') : alloc_variables newEnv e m vars e' m' := by
   induction h with
   | nil => exact .nil _ _
   | cons _ _ _ _ _ _ _ _ _ heap _ ih => exact .cons _ _ _ _ _ _ _ _ _ heap ih
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_entry {f args m e le m'}
     (h : function_entry2 oldEnv f args m e le m') : function_entry2 newEnv f args m e le m' := by
   cases h with
@@ -180,12 +193,14 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
       exact ext c
   cases ef <;> first | exact call | exact ext call | exact builtin call
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_find {v f} (h : Genv.find_funct oldEnv.genv_genv v = some f) :
     Genv.find_funct newEnv.genv_genv v = some (changedFun f) := by
   obtain ⟨_, f', found, rfl, _⟩ :=
     Genv.find_funct_match _ _ _ _ _ changedRelation Eq () originalProgram changedProgram matched _ _ h
   exact found
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem same_type (f : Clight.fundef) : type_of_fundef (changedFun f) = type_of_fundef f := by
   classical
   cases f with
@@ -348,6 +363,7 @@ private theorem hybrid_first_match (oracle : MachineState → UInt64)
     (hybridStep_norm h₁) (hn ▸ hybridStep_norm h₂)).2 rfl⟩
 
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_initial {s}
     (init : initial_state Source.dense.locals s) : initial_state externalSource (changedState s) := by
   cases init with

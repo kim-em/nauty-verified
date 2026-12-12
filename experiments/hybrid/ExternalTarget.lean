@@ -2,6 +2,8 @@ import External
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Values
 open CompCert4Lean.Common.ExternalCalls CompCert4Lean.Common.Globalenvs
 open CompCert4Lean.Lib.Integers CompCert4Lean.Foundation.Numbers.Rocq.Coq
@@ -24,10 +26,12 @@ abbrev targetEnv := Genv.globalenv externalTarget
 
 private def leafBlock := (Genv.find_symbol targetEnv Source.dense.id.nextelement).getD (posOfNatDirect 1)
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 set_option maxRecDepth 100000 in
 private theorem leafAddress : Genv.symbol_address targetEnv Source.dense.id.nextelement Ptrofs.zero =
     .Vptr leafBlock Ptrofs.zero := by decide +kernel
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 set_option maxRecDepth 100000 in
 private theorem leafDefinition : Genv.find_funct_ptr targetEnv leafBlock = some (.External leafFunction) := by
   rfl

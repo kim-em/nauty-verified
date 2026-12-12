@@ -4,6 +4,8 @@ import Kraken.Tactics
 
 namespace NautyVerified.Hybrid.Stdio
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean Common.AST Common.Events Common.Values Common.Memory Common.Globalenvs
 open Common.Smallstep Common.ExternalCalls Foundation.Numbers.Rocq.Coq Lib.Integers NautyVerified.Word
 open MainInput PcReturnAddress
@@ -26,8 +28,10 @@ theorem read_event (oracle : MachineState → UInt64) (w : Lib.Integers.int64) (
   exact .intro _ _ _ _ (.ev_match_long w)
 
 private def readBlock := (Genv.find_symbol targetEnv readId).getD (posOfNatDirect 1)
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem readAt : Genv.symbol_address targetEnv readId Ptrofs.zero = .Vptr readBlock Ptrofs.zero :=
   by decide +kernel
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem readFun : Genv.find_funct_ptr targetEnv readBlock =
     some (.External (.EF_external Statement.nameRead Statement.sigRead)) := by
   have h : (match Genv.find_funct_ptr targetEnv readBlock with
@@ -58,6 +62,7 @@ instance : Kraken.WellFormedLayout retCode where
   unique_labels := by decide +kernel
   no_overflow := by decide +kernel
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 /-- RET itself always executes the pinned Kraken semantics and obtains the
     continuation by loading from memory. This rule can also serve a tail-called
     output provider when its linked return instruction is supplied. -/
@@ -97,6 +102,7 @@ def Provider (exec : MachineState → MachineState → Prop) (w : Lib.Integers.i
 def providerStep (exec : MachineState → MachineState → Prop) (w : Lib.Integers.int64) (entry : MachineState) (t : trace) (beforeRet : MachineState) :=
   exec entry beforeRet ∧ ReadSuccess w entry beforeRet ∧ t = readTrace w
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 theorem native_read (exec : MachineState → MachineState → Prop) (w : Lib.Integers.int64) (contract : Provider exec w) (entry : MachineState)
     (atRead : entry.pc = readAddress) (ra : _root_.Int64)
     (slot : _root_.Mem.loadInt entry.data.dmem entry.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int))
@@ -122,6 +128,7 @@ theorem native_read (exec : MachineState → MachineState → Prop) (w : Lib.Int
   exact ⟨pc,h.result,congrArg (· + 8) h.stack,h.callerMemory⟩
 
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 /-- The byte at the successful stdio return site is an ordinary near RET. -/
 theorem read_ret_bytes : readBytes[9]? = some [0xc3] ∧ readRetAddress = 0x40b223 ∧
     readAddress = 0x40b200 := by decide +kernel

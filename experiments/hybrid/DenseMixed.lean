@@ -3,6 +3,8 @@ import NautyVerified.Statement.DenseOf
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Common.Behaviors
 open CompCert4Lean.Common.Events CompCert4Lean.Common.Smallstep CompCert4Lean.Common.Values
 open NautyVerified.Statement Hex.GraphIso
@@ -11,6 +13,7 @@ open NautyVerified.Statement Hex.GraphIso
 def mixed (choose : MachineState → UInt64) : semantics :=
   {L with step := mixedStep choose xi}
 
+omit [SentinelFree] in
 private theorem determinate_mixed (choose : MachineState → UInt64) : determinate (mixed choose) := by
   let det := L_determinate Source.dense.locals
   refine ⟨?_, ?_, det.sd_initial_determ, ?_, det.sd_final_determ⟩
@@ -35,6 +38,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
     | foreign => cases final
 
+omit [SentinelFree] in
 private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStepsAgree (mixed choose) := by
   intro s a b t u ts us l r pre integer vt vu
   cases l with

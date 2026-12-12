@@ -3,6 +3,8 @@ import ExternalPipeline
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean Cfrontend Common.AST Common.Behaviors
 open NautyVerified.Statement Hex.GraphIso
 

@@ -3,6 +3,8 @@ import ExternalCompile
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean Common.Events Common.Behaviors Common.ExternalCalls
 open NautyVerified.Statement Hex.GraphIso
 

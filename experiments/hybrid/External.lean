@@ -4,6 +4,8 @@ import CompiledCalls
 
 namespace NautyVerified.Hybrid
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Values
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.ExternalCalls
 open CompCert4Lean.Lib.Integers CompCert4Lean.Foundation.Numbers.Rocq.Coq
@@ -26,6 +28,7 @@ inductive LeafExternal (oracle : MachineState → UInt64) : extcall_sem where
       LeafExternal oracle ge [.Vptr b ofs, .Vint count, .Vint pos] m E0
         (.Vint (ir (last.data.regs.rax.toBitVec.setWidth 32).toInt)) m
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem moveRow {f : Val.meminj} {m m' b tb delta ofs ws n}
     (inj : Mem.inject f m m') (atBlock : f b = some (tb, delta)) (row : WordsAt m b ofs ws n) :
     WordsAt m' tb (Ptrofs.add ofs (Ptrofs.repr delta)) ws n := by
@@ -38,6 +41,7 @@ private theorem moveRow {f : Val.meminj} {m m' b tb delta ofs ws n}
   rw [offset]
   exact load
 
+omit [SentinelFree] in
 /-- The relocated row produces exactly the same Kraken result, even when
     CompCert injects the source block into a larger target allocation. -/
 theorem leaf_external_inject {oracle ge args m t v endMem f m' args'}
@@ -56,6 +60,7 @@ theorem leaf_external_inject {oracle ge args m t v endMem f m' args'}
             cases rest
             exact .exec _ _ _ _ _ _ ws last (moveRow inj atBlock row) run domain
 
+omit [SentinelFree] in
 /-- The memory injection, extension, receptiveness and determinacy laws that
     CompCert's verified compiler requires of an external function. -/
 theorem leaf_external_properties (oracle : MachineState → UInt64) :

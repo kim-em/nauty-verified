@@ -67,7 +67,7 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,DenseMixed}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,DenseMixed}.lean "$work/modules/"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
 python3 "$here/native_globals.py" "$elf" "$out/external/asm.json" "$out/original/names.json" "$work/modules"
 python3 "$here/sites.py" --setup "$elf" "$out/original/asm.json" "$out/original/names.json" > "$work/modules/NativeSetup.lean"
@@ -91,7 +91,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
     printf '%s\0' LinkedDataVars*.lean | xargs -0 -P 3 -n 1 bash -ec '
         "$0" -o "${1%.lean}.olean" "$1"
     ' "$lean_bin"
-    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 NativeSetup Sites DenseMixed Audit; do
+    for mod in PcScalar PcScalarArithmetic PcScalarRegisters LinkedGlobals Programs Scan Leaf StackSlot ClightLeaf Call NativeStores Injection CompiledCalls Coupled Marshal Mixed External ExternalTarget PcScalarDispatch PcScalarRules PcScalarImage PcScalarBlock PcScalarCoupled NativeFrame PrologueSites LinkedPrologues FrameImage RegisterMoves PcErasure PcErasedDomain WordSlots PcScalarMemory PcScalarAbstract PcScalarNativeExit PcScalarTargetExit PcScalarFrame PcScalarWhole Spills FrameRegisters EntryPoint MainFrame SmallGlobal PcReturnAddress PcReturnImage PcReturnSite PcMainBytes PcMainNative PcMainSource PcMainInput PcStdioImage PcStdioRead ZeroFill ZeroAlloc LinkedZero Epilogue LinkedEpilogues ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline NativeSetup Sites DenseMixed Audit; do
         mod=${mod%.lean}
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
@@ -102,6 +102,7 @@ import DenseMixed
 import ExternalCompile
 import FrameProgram
 import Track2
+import SparseExternalPipeline
 import LinkedGlobals
 import NativeStores
 import EntryPoint
@@ -126,6 +127,7 @@ import Audit
 #audit NautyVerified.Hybrid.Abi.leaf_bridge
 #audit NautyVerified.Hybrid.Abi.external_bridge
 #audit NautyVerified.Hybrid.Abi.leaf_realizes
+#audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #print axioms NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.ZeroFill.linked_addresses
 #audit NautyVerified.Hybrid.ZeroFill.linked_instructions

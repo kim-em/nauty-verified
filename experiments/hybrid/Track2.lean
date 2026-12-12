@@ -25,6 +25,15 @@ in `SHA256SUMS` and in `TRUST.md`. It links two objects:
 
 namespace NautyVerified.Hybrid
 
+/-! The artifact: the leaf at its checked address in the dense linked ELF. -/
+local instance : Kraken.WellFormedLayout KrakenPilot.leaf := linkedLeafLayout
+
+local instance denseSentinelFree : SentinelFree where
+  outside := by
+    unfold Kraken.Executable.directivesAtAddress leafExe
+    rw [Kraken.Program.withAddresses_toExecutable]
+    decide +kernel
+
 open CompCert4Lean Common.Events Common.Behaviors Common.Globalenvs
 open NautyVerified.Statement Hex.GraphIso
 

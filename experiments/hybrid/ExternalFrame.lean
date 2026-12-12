@@ -5,7 +5,7 @@ namespace NautyVerified.Hybrid
 open CompCert4Lean Common.Events Common.Values CompCert4Lean.Lib.Integers
 open NautyVerified.Word NautyVerified.Proofs.Nextelement
 
-local instance : Kraken.WellFormedLayout KrakenPilot.leaf := linkedLeafLayout
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
 def MatchesEntry (ws : Nat → BitVec 64) (n : Nat) (pos : _root_.Int)
     (s : MachineData) (ra : _root_.Int64) : Prop :=

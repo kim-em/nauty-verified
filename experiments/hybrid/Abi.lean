@@ -190,6 +190,8 @@ set_option maxRecDepth 100000 in
 theorem leafDefinition : Genv.find_funct_ptr targetEnv leafBlock = some (.External leafFunction) := by
   rfl
 
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
 /-- The linked leaf bytes realize `FrameExternal`, and leave data memory unchanged. -/
 theorem leaf_realizes :
     Realizes leafExe FrameExternal [.DI, .SI, .DX] (fun s u => u.data.dmem = s.data.dmem) := by
