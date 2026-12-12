@@ -1,0 +1,53 @@
+import Track4.Lib.Dispatch
+import Track4.Fn.Refine
+import Track4.Fn.Refine1
+import Track4.Fn.Targetcell
+
+/-!
+# The dense dispatch bundle
+
+`denseDispatch` (Lib/Dispatch.lean) builds the bundle from the dense theorems for `isautom`,
+`testcanlab`, `updatecan` and `cheapautom`. Here its remaining hypotheses are discharged:
+`refine` and `refine1` from `dense_refine_spec` and `dense_refine1_spec` at the stack depth
+`dispatchDepth = 280`, which both satisfy (`280 ≤ d` and `248 ≤ d`), and `targetcell` from
+`dense_targetcell_spec`. The only parameter left is the user hook's contract `UA`.
+-/
+
+namespace Track4.Dispatch
+
+open Track4.Dense Track4.NautyState
+
+/-- The stack depth at which the bundle holds `refine` and `refine1`. -/
+abbrev dispatchDepth : Nat := 280
+
+section entries
+set_option maxRecDepth 100000
+
+theorem entry_refine : Track4.Fn.RefineP.denseRefine = Int64.ofInt refineA := by
+  rw [Track4.Fn.RefineP.denseRefine, ← chunk048_addrOf' 0 (by decide)]
+  letI := chunk048_layout; decide
+
+theorem entry_refine1 : Track4.Fn.Refine1.denseRefine1 = Int64.ofInt refine1A := by
+  rw [Track4.Fn.Refine1.denseRefine1, ← chunk049_addrOf' 0 (by decide)]
+  letI := chunk049_layout; decide
+
+end entries
+
+/-- The dense dispatch bundle, with every callee proved except the user hook. -/
+theorem denseDispatchFull {UA : Prop} (hua : UA) :
+    DispatchBundle UA dispatchDepth dispatchDepth :=
+  denseDispatch
+    (fun ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra => by
+      rw [← entry_refine]
+      exact Track4.Fn.RefineP.dense_refine_spec _ (by decide) ctx g gw M pl pp level pnc pcnt pact
+        pcode lab ptn active numcells dnSz dn R ra)
+    (fun ctx g gw pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra => by
+      rw [← entry_refine1]
+      exact Track4.Fn.Refine1.dense_refine1_spec _ (by decide) ctx g gw 1 rfl pl pp level pnc
+        pcnt pact pcode lab ptn active numcells dnSz dn R ra)
+    (fun rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra =>
+      Track4.Targetcell.dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M
+        dnSz dn R ra)
+    hua
+
+end Track4.Dispatch
