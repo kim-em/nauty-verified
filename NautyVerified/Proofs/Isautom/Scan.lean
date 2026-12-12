@@ -90,6 +90,17 @@ theorem type_nextelement :
     type_of_fundef (.Internal Source.dense.fn.nextelement) =
       tfun [tptr tulong, tint, tint] tint := rfl
 
+theorem inSet_iff {n M v : Nat} {ws : Nat → Lib.Integers.int64} {s : VSet n}
+    (hs : SetRep (fun w => bv64 (ws w)) M s) :
+    Nextelement.InSet (fun w => bv64 (ws w)) M v ↔ s.mem v = true := by
+  constructor
+  · rintro ⟨hv, hb⟩
+    rw [← hs.2 v hv]; exact hb
+  · intro hm
+    have hvn := VSet.mem_lt hm
+    have hv : v < 64 * M := Nat.lt_of_lt_of_le hvn hs.1
+    exact ⟨hv, by rw [← hs.2 v hv] at hm; exact hm⟩
+
 /-- A member of a represented set, by word and bit. -/
 theorem mem_word {n M : Nat} {ws : Nat → BitVec 64} {s : VSet n} (hs : SetRep ws M s) {W j : Nat}
     (hW : W < M) (hj : j < 64) : s.mem (64 * W + j) = (ws W).getMsbD j := by

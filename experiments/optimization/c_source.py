@@ -829,6 +829,260 @@ SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_sou
                      "trivout2": lambda o: sparse_loops_out_source(o, hits=False),
                      "sgout3": lambda o: sparse_starts_out_source(o, base=lambda p: sparse_triv_out_source(
                          p, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)))}
+SG_CS_LOOP = """    for (i = 0; i < n; )
+    {
+     /* Just here, i is a cell starting position */
+        if (ptn[i] <= level)
+        {
+            CELLSTART[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                CELLSTART[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+"""
+
+SG_CS_FN = """static void
+refine_sg_cellstart(int *lab, int *ptn, int level, int n, int *cs)
+{
+    int i,j;
+
+    for (i = 0; i < n; )
+    {
+        if (ptn[i] <= level)
+        {
+            cs[lab[i]] = n;
+            ++i;
+        }
+        else
+        {
+            j = i;
+            do
+            {
+                cs[lab[i]] = j;
+            } while (ptn[i++] > level);
+        }
+    }
+}
+"""
+
+
+def sparse_cs_out_source(original, base=None):
+    """loopsout, with refine_sg's CELLSTART set-up loop outlined into `refine_sg_cellstart`."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_CS_LOOP, "    refine_sg_cellstart(lab,ptn,level,n,CELLSTART);\n")
+    return _add_after_refine_sg(text, SG_CS_FN[:SG_CS_FN.index("\n{")], SG_CS_FN)
+
+
+SG_TSPLIT_LOOP = """                k = 0;
+                do
+                {
+                    lj = lab[j];
+                    if (ISMARKED2(lj))
+                        HITS[k++] = lj;
+                    else
+                        lab[v2++] = lj;
+                } while (ptn[j++] > level);
+
+                longcode = MASH(longcode,k);
+                v3 = v2;
+                while (--k >= 0)
+                {
+                    j = HITS[k];
+                    CELLSTART[j] = v2;
+                    lab[v3++] = j;
+                }
+"""
+
+SG_TSPLIT_FN = """static int refine_sg_tk;
+
+static int
+refine_sg_tsplit(int *lab, int *ptn, int level, int v1)
+{
+    int j,k,lj,v2,v3;
+    int *cst,*hts;
+    short *vm2,mv2;
+
+    cst = CELLSTART; hts = HITS; vm2 = vmark2; mv2 = vmark2_val;
+    j = v2 = v1;
+    k = 0;
+    do
+    {
+        lj = lab[j];
+        if (vm2[lj] == mv2)
+            hts[k++] = lj;
+        else
+            lab[v2++] = lj;
+    } while (ptn[j++] > level);
+    refine_sg_tk = k;
+    v3 = v2;
+    while (--k >= 0)
+    {
+        j = hts[k];
+        cst[j] = v2;
+        lab[v3++] = j;
+    }
+    return v2;
+}
+"""
+
+
+def sparse_tsplit_out_source(original, base=None):
+    """loopsout, with the trivial splitter's per-cell division outlined (exploratory: the
+    marked count comes back through a static)."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_TSPLIT_LOOP, """                v2 = refine_sg_tsplit(lab,ptn,level,v1);
+                k = refine_sg_tk;
+                longcode = MASH(longcode,k);
+                v3 = v2 + k;
+""")
+    sig = "static int refine_sg_tk;\n\nstatic int\nrefine_sg_tsplit(int *lab, int *ptn, int level, int v1)"
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + SG_TSPLIT_FN.replace("static int refine_sg_tk;\n\n", "") + text[j + 3:]
+
+
+SG_NT_LOOP = """                v1 = HITCELL[i];
+                w1 = HITS[lab[v1]];
+                longcode = MASH(longcode,v1);
+
+                v2 = v1+1;
+                while (ptn[v2-1] > level && HITS[lab[v2]] == w1) ++v2;
+
+                if (ptn[v2-1] <= level) continue;
+                w2 = NAUTY_INFINITY;
+                v3 = j = v2;
+    
+                do
+                {
+                    lj = lab[j];
+                    w3 = HITS[lj];
+                    if (w3 == w1)
+                    {
+                        lab[j] = lab[v3];
+                        lab[v3] = lab[v2];
+                        lab[v2] = lj;
+                        ++v2;
+                        ++v3;
+                    }
+                    else if (w3 == w2)
+                    {
+                        lab[j] = lab[v3];
+                        lab[v3] = lj;
+                        ++v3;
+                    }
+                    else if (w3 < w1)
+                    {
+                        lab[j] = lab[v2];
+                        lab[v2] = lab[v1];
+                        lab[v1] = lj;
+                        v3 = v2 + 1;
+                        v2 = v1 + 1;
+                        w2 = w1;
+                        w1 = w3;
+                    }
+                    else if (w3 < w2)
+                    {
+                        lab[j] = lab[v2];
+                        lab[v2] = lj;
+                        v3 = v2 + 1;
+                        w2 = w3;
+                    }
+                } while (ptn[j++] > level);
+"""
+
+SG_NT_FN = """static int refine_sg_nt[3];
+
+static int
+refine_sg_split(int *lab, int *ptn, int level, int v1)
+{
+    int j,lj,v2,v3,w1,w2,w3;
+    int *hts;
+
+    hts = HITS;
+    w1 = hts[lab[v1]];
+    v2 = v1+1;
+    while (ptn[v2-1] > level && hts[lab[v2]] == w1) ++v2;
+    if (ptn[v2-1] <= level) return -1;
+    w2 = NAUTY_INFINITY;
+    v3 = j = v2;
+    do
+    {
+        lj = lab[j];
+        w3 = hts[lj];
+        if (w3 == w1)
+        {
+            lab[j] = lab[v3];
+            lab[v3] = lab[v2];
+            lab[v2] = lj;
+            ++v2;
+            ++v3;
+        }
+        else if (w3 == w2)
+        {
+            lab[j] = lab[v3];
+            lab[v3] = lj;
+            ++v3;
+        }
+        else if (w3 < w1)
+        {
+            lab[j] = lab[v2];
+            lab[v2] = lab[v1];
+            lab[v1] = lj;
+            v3 = v2 + 1;
+            v2 = v1 + 1;
+            w2 = w1;
+            w1 = w3;
+        }
+        else if (w3 < w2)
+        {
+            lab[j] = lab[v2];
+            lab[v2] = lj;
+            v3 = v2 + 1;
+            w2 = w3;
+        }
+    } while (ptn[j++] > level);
+    refine_sg_nt[0] = w1;
+    refine_sg_nt[1] = v2;
+    refine_sg_nt[2] = v3;
+    return j;
+}
+"""
+
+
+def sparse_nt_out_source(original, base=None):
+    """loopsout, with the non-trivial splitter's per-cell three-way division outlined
+    (exploratory: w1, v2, v3 come back through a static array)."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_NT_LOOP, """                v1 = HITCELL[i];
+                longcode = MASH(longcode,v1);
+                j = refine_sg_split(lab,ptn,level,v1);
+                if (j < 0) continue;
+                w1 = refine_sg_nt[0];
+                v2 = refine_sg_nt[1];
+                v3 = refine_sg_nt[2];
+""")
+    sig = "static int refine_sg_nt[3];\n\nstatic int\nrefine_sg_split(int *lab, int *ptn, int level, int v1)"
+    text = replace_once(text, "void\nrefine_sg(graph *g, int *lab", sig + ";\n\nvoid\nrefine_sg(graph *g, int *lab")
+    i, j = _region(text, "void\nrefine_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + SG_NT_FN.replace("static int refine_sg_nt[3];\n\n", "") + text[j + 3:]
+
+
+SPARSE_CANDIDATES.update({
+    "csout": sparse_cs_out_source,
+    "tsplitout": sparse_tsplit_out_source,
+    "ntout": sparse_nt_out_source,
+    "ctnout": lambda o: sparse_nt_out_source(o, base=lambda p: sparse_tsplit_out_source(
+        p, base=sparse_cs_out_source)),
+})
+
+
 candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_loops_out_source
 
