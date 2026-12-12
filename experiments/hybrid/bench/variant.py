@@ -94,11 +94,11 @@ CELLS_PURE_MACROS = """/* refine_cells reads no global tables: set bits by shift
 """
 
 
-def cells_pure(original):
+def cells_pure(original, base="cellsout"):
     """trivout3a with the nontrivial cell loop outlined as track 1's refine_cells, in the
     form track 2 replaces: a global function that reaches workset, bucket and workperm
     through the struct and reads no global tables."""
-    text = CANDIDATES["cellsout"](original)
+    text = CANDIDATES[base](original)
     a = text.index("static void\nrefine_cells(struct nv_cells *a)")
     b = text.index("\n}\n", a)
     fn = text[a:b]
@@ -115,7 +115,12 @@ def cells_pure(original):
     return text.replace("static void refine_cells(struct nv_cells *a);", "void refine_cells(struct nv_cells *a);")
 
 
-EXTRA = {"popand": popand, "cellspure": cells_pure, "nontrivout": nontrivout, "trivout-global": global_trivout, "bestcell-global": global_bestcell}
+def cells_pure_global(original):
+    """cellspure with the struct a static global (track 1's cellsoutg), as the hybrid uses."""
+    return cells_pure(original, "cellsoutg")
+
+
+EXTRA = {"popand": popand, "cellspure": cells_pure, "cellspureg": cells_pure_global, "nontrivout": nontrivout, "trivout-global": global_trivout, "bestcell-global": global_bestcell}
 
 
 def main():
