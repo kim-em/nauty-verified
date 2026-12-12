@@ -134,8 +134,8 @@ def render(frames_path, frame_id, variant, out, root=None):
     spec = json.loads(Path(frames_path).read_text())
     root = Path(root) if root else Path(frames_path).resolve().parent
     frame = next(f for f in spec["frames"] if f["id"] == frame_id)
-    fig = plt.figure(figsize=(9, 6.2), dpi=120)
-    ax = fig.add_axes([0.1, 0.12, 0.86, 0.5])
+    fig = plt.figure(figsize=(9, 6.6), dpi=120)
+    ax = fig.add_axes([0.1, 0.12, 0.86, 0.46])
     run, lines = draw(ax, frame, variant, root)
     meta = run["meta"]
     fig.text(0.1, 0.95, f"{frame['title']}: {variant} nauty, {len(run['graphs'])} instances",

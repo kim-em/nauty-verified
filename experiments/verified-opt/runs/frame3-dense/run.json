@@ -1,0 +1,72 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 6,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 173,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "173": 0.2228
+    },
+    "host_mean": 0.7584,
+    "loadavg": [
+      136.53,
+      149.47,
+      182.72
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "173": 0.6414
+    },
+    "host_mean": 0.8512,
+    "loadavg": [
+      150.09,
+      173.24,
+      184.85
+    ]
+  },
+  "started": "2026-12-12T08:28:40Z",
+  "seconds": 363.1,
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "7296e4e23c24705b6e363bb1df50dc7936817a27",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track2-hybrid",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2/dense-hybrid",
+      "build": "opt/track2 @ 3ec89bc: experiments/hybrid/check.sh ... .lake/t2-check4; ELF copied from that worktree's .lake/t2-check4/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS",
+      "sha256": "6e80248e31644780b9b4ba82e2d2233f621cc6382b4ea50b1502da3bd80bbcbe"
+    },
+    {
+      "label": "track1-window2",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-window2/dense",
+      "build": "frame 2 artifact (opt/track1 @ b0886c8)",
+      "sha256": "2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c4673d0a231bd"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    }
+  ],
+  "failure": null
+}

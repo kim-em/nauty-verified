@@ -1,0 +1,18 @@
+{
+ "dense": [
+  {"label": "track2-hybrid", "role": "track2", "path": ".lake/verified-opt/track2/dense-hybrid",
+   "build": "opt/track2 @ 3ec89bc: experiments/hybrid/check.sh ... .lake/t2-check4; ELF copied from that worktree's .lake/t2-check4/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"},
+  {"label": "track1-window2", "role": "track1", "path": ".lake/verified-opt/track1-window2/dense",
+   "build": "frame 2 artifact (opt/track1 @ b0886c8)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": [
+  {"label": "track2-hybrid", "role": "track2", "path": ".lake/verified-opt/track2/sparse-hybrid",
+   "build": "opt/track2 @ 3ec89bc: experiments/hybrid/check.sh ... .lake/t2-check4; ELF copied from that worktree's .lake/t2-check4/sparse-external/sparse-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"},
+  {"label": "track1-stock-compcert", "role": "track1", "path": ".lake/verified-opt/stock-sparse/sparse",
+   "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-sparse --sparse --check"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ]
+}

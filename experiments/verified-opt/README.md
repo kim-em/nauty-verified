@@ -84,6 +84,31 @@ The artifact is the ELF `2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c467
 - Absolute times are about 20% above frame 0.
 - The paired within-run ratios are stable: window vs track 4 was 0.734× here and 0.738× in frame 1; stock vs track 4 was 0.621× here and 0.625× in frame 0.
 
+### Frame 3 (dense and sparse): track 2 joins
+
+The artifacts come from opt/track2 @ 3ec89bc and were built by `experiments/hybrid/check.sh` into `.lake/t2-check4`. I copied them from there; the hashes match `experiments/hybrid/SHA256SUMS`.
+- **dense:** `6e80248e31644780b9b4ba82e2d2233f621cc6382b4ea50b1502da3bd80bbcbe`, theorem `NautyVerified.Hybrid.densenauty_track2`.
+- **sparse:** `7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf`, theorem `NautyVerified.Hybrid.Sparse.sparsenauty_track2`.
+
+The audit is in `.lake/t2-check4.log`: both theorems depend only on [propext, Classical.choice, Quot.sound].
+
+**Runs.** [runs/frame3-dense](runs/frame3-dense) and [runs/frame3-sparse](runs/frame3-sparse) interleave track 2, the current best track 1 and track 4 for 6 rounds. Every output matched the expected output. This is the first full-corpus check of the sparse hybrid.
+
+| Variant | Entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 (geomean, total) |
+|---|---|---:|---:|---:|
+| dense | track 2 hybrid | 25.89 s | 0.619×, 0.639× | 0.755×, 0.630× (vs window2) |
+| dense | track 1 window2 | 16.30 s | 0.821×, 1.016× | 1 |
+| dense | track 4 | 16.55 s | 1 | — |
+| sparse | track 2 hybrid | 7.43 s | 0.529×, 0.490× | 1.021×, 1.027× (vs stock) |
+| sparse | track 1 stock CompCert | 7.64 s | 0.518×, 0.477× | 1 |
+| sparse | track 4 | 3.64 s | 1 | — |
+
+**Host load.** The host was heavily loaded.
+- **dense:** CPU 173 was 22% busy before and 64% after.
+- **sparse:** CPU 59 was 63% busy before and 66% after.
+- **Load average:** 137–202.
+- **Effect:** absolute times are 10–25% above frame 0. The within-run ratios are stable: window2 vs track 4 is again 0.821×, and stock sparse vs track 4 is 0.518× against 0.517× in frame 0.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
