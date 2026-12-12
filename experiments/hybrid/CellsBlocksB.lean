@@ -47,6 +47,46 @@ theorem blk_reload (s : MachineData) (A ptn : BitVec 64) (n c : Nat) (lv : BitVe
         exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 
+/-- Instructions 24-26: reload `n`, `ptn` and `level`. -/
+theorem blk_load (s : MachineData) (A ptn : BitVec 64) (n : Nat) (lv : BitVec 32) (hn : n < 2 ^ 31)
+    (hA : s.regs.rdi.toBitVec = A)
+    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
+    (h16 : Mem.loadInt s.dmem (A + 16#64) 8 = some (ptn.toNat : Int))
+    (h72 : Mem.loadInt s.dmem (A + 72#64) 4 = some (lv.toNat : Int)) :
+    At 23 s (Post 27
+      { s.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 n), rsi := .ofBitVec ptn,
+          rdx := .ofBitVec (lv.setWidth 64) }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h80
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h16
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h72
+    kstep 0
+    tactic =>
+      knorm [ofInt_toNat, ofInt_toNat32, BitVec.ofInt_natCast, setWidth_ofNat' n (by omega)]
+      kfin
+
+/-- Instructions 28-29: leave if `cell1 ≥ n`. -/
+theorem blk_test (s : MachineData) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
+    (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c) :
+    At 27 s (Post (if n ≤ c then 191 else 30) s.regs s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 2
+    tactic =>
+      knorm [hr8, hrcx, setWidth_ofNat c (by omega), setWidth_ofNat n (by omega)]
+      rw [ge32' _ _ _ _ rfl rfl, toInt_ofNat32 _ hc, toInt_ofNat32 _ hn]
+      by_cases h : n ≤ c
+      · simp only [h, decide_true, Int.ofNat_le, ↓reduceIte, Kraken.Effects.All]
+        exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+      · simp only [h, decide_false, Int.ofNat_le, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 omit [Kraken.WellFormedLayout cells] in
 theorem sw32_64 (x : BitVec 32) : (x.setWidth 64).setWidth 32 = x := by
   apply BitVec.eq_of_toNat_eq; simp
