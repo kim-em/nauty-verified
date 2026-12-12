@@ -25,3 +25,4 @@ import Track4.Fn.Memset
 import Track4.Fn.Memcpy
 import Track4.Fn.Malloc
 import Track4.Fn.Calloc
+import Track4.Fn.Isautom
