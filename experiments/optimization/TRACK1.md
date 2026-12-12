@@ -325,6 +325,46 @@ The proof:
 
 The dense program is untouched.
 
+## isautomw2: isautom walks the setwords itself (proved)
+
+`isautomw2` (`c_source.isautom_words2_source`, now `c/opt/naugraph.c`) replaces isautom's
+`nextelement` call per element with a walk over each row's setwords. The first word is masked
+above `i` with `BITMASK`. Each element is found by a branch-free halving search on a copy `x`
+of the word: if the top 32, 16, 8, 4 and 2 bits are zero, add to `b` and shift; then add 1 if
+the top bit is zero. The element is cleared with `setwd &= BITMASK(b)` and checked as before.
+
+- The measured `isautomw` used `TAKEBIT` (`FIRSTBITNZ`). In naugraph.c that adds the static
+  table `naugraph:leftbit` as a new definition, which renumbers global blocks 46 to 249.
+- The shift search needs no table, so the global blocks are the same as before. It also
+  measures better: 1.037 against 1.024 in cycles.
+- The new locals reuse names naugraph.c already has (`w`, `b`, `x`, `setwd`), so the dense
+  identifier numbering does not move.
+- Only the isautom RTL snapshot changed. The dense allocation certificates rebuilt unchanged.
+
+The proof:
+
+- `Proofs/Isautom/Clz.lean` models the search (`hstep`, `clzRun`, `clzOf`) on `BitVec 64`.
+  `clzOf_spec` says that for a nonzero word, bit `clzOf y` is set and no earlier bit is.
+- `Bits.lean` runs the Clight steps (`wp_cstep`, `wp_cstep0`, `wp_cstepLast`, `wp_clz`).
+- `Scan.lean` has `wp_rest` (clear and check one element), `wp_bits` (one word, with
+  invariant `WordInv`: `setwd` is the row's word from bit `c` on, and members below
+  `64 w + c` are checked) and `wp_scan` (the words of a row). The temporaries are tracked with
+  `Keep` over lists. `Satisfies.lean` changed only in its temporary lists.
+
+Guarded: `c_guard.py --candidate isautomw2 --build .lake/guard-isautomw2` printed "Full C
+proof passed for this compiler input". `candidateCertified` depends on propext,
+Classical.choice and Quot.sound. The ELF is
+`d82c749206d86480972101ec15455f4a801e8a9913319a9270d2e6e4c12f8f91`, byte-identical to the
+measured candidate. Counts against guarded trivout3a (`7ce99280…`), 3 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.010 | 1.008 |
+| Cycles | 1.036 | 1.024 |
+| User time | 1.032 | 1.031 |
+
+The sparse program is untouched.
+
 ## Next C optimizations
 
 ### window2 profile
