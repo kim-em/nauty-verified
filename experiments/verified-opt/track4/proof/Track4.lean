@@ -11,3 +11,4 @@ import Track4.Mem
 import Track4.Dense.All
 import Track4.Fn.Nextelement
 import Track4.Fn.DenseNextelement
+import Track4.Lib.Cells
