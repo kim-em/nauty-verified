@@ -39,3 +39,5 @@ import Track4.Lib.Canon
 import Track4.Fn.Updatecan
 import Track4.Lib.Refine
 import Track4.Fn.Doref
+import Track4.Fn.Fmperm
+import Track4.Fn.Testcanlab
