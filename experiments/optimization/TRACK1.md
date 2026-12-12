@@ -586,6 +586,40 @@ The sparse cycle gap fell from 1.531 (stock) to 1.333. Per function, from `profi
   with the leftbit `FIRSTBITNZ` inline. The new locals must reuse names naugraph.c already
   has, so that the dense identifier numbering stays the same.
 
+### refine_sg's cell loops after loopsout (measured, not proved)
+
+A PC-level profile of refine_sg in the fast-I/O loopsout ELF, as shares of its 1914 Mcycles:
+
+| Region | Share |
+| --- | ---: |
+| trivial splitter's per-cell division (`ISMARKED2` partition and reversal) | about 37% |
+| `CELLSTART` set-up loop | about 27% |
+| nontrivial splitter's per-cell division, mostly the first-fragment scan `while (ptn[v2-1] > level && HITS[lab[v2]] == w1)` | about 21% |
+
+All three reload `ptn`, `level` and the work-array globals from the stack on each iteration.
+`refine_sg_hits` is now memory-bound: its samples sit on the mark-array load, with no spill
+reloads in its loop.
+
+Candidates against guarded loopsout (`d551c14c…`), 3 rounds, total (paired geomean). The
+exploratory ones return their extra results through statics, which is fine for measuring but
+would need a different interface to prove.
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `tsplitout` | trivial per-cell division outlined | 1.007 (1.003) | 1.001 (0.998) |
+| `ntout` | nontrivial per-cell three-way division outlined | 1.002 (1.004) | 1.000 (0.987) |
+| `runout` | only the first-fragment scan outlined (`refine_sg_run`, one result) | 1.001 (0.999) | 1.014 (1.007) |
+| `runbrk` | the same scan written without `&&`, inline | 1.005 (1.005) | 1.004 (1.003) |
+| `ctnout` | `CELLSTART` fill, trivial and nontrivial divisions all outlined | 1.020 (1.018) | 1.024 (1.011) |
+
+`startsout` (the `CELLSTART` fill alone) measured 1.005 (1.012) during the loopsout work.
+
+- Outlining any one of these loops gains nothing, unlike the neighbour loops.
+- Only all three together reach about 2% in total, and the paired geomean stays near 1%.
+- That would mean three new callees, two of them with several results.
+- None is a clear win, so none is proved.
+
+
 ## The compiler: verified passes left off
 
 `Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:

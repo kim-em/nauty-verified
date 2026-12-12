@@ -1083,6 +1083,43 @@ SPARSE_CANDIDATES.update({
 })
 
 
+SG_RUN_OLD = """                v2 = v1+1;
+                while (ptn[v2-1] > level && HITS[lab[v2]] == w1) ++v2;
+"""
+
+SG_RUN_FN = """static int
+refine_sg_run(int *lab, int *ptn, int level, int *hts, int v2, int w1)
+{
+    while (ptn[v2-1] > level && hts[lab[v2]] == w1) ++v2;
+    return v2;
+}
+"""
+
+
+def sparse_run_out_source(original, base=None):
+    """loopsout, with the nontrivial splitter's scan over a cell's first fragment outlined
+    into `refine_sg_run`."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, SG_RUN_OLD,
+                        "                v2 = refine_sg_run(lab,ptn,level,HITS,v1+1,w1);\n")
+    return _add_after_refine_sg(text, SG_RUN_FN[:SG_RUN_FN.index("\n{")], SG_RUN_FN)
+
+
+def sparse_run_brk_source(original, base=None):
+    """loopsout, with the nontrivial splitter's first-fragment scan written without `&&`."""
+    text = (base or sparse_loops_out_source)(original)
+    return replace_once(text, SG_RUN_OLD, """                v2 = v1+1;
+                while (ptn[v2-1] > level)
+                {
+                    if (HITS[lab[v2]] != w1) break;
+                    ++v2;
+                }
+""")
+
+
+SPARSE_CANDIDATES.update({"runout": sparse_run_out_source, "runbrk": sparse_run_brk_source})
+
+
 candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_loops_out_source
 
