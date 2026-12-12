@@ -562,6 +562,95 @@ def sparse_starts_out_source(original, base=None):
 
 
 
+SG_HITS_FN = """static int
+refine_sg_hits(int *lab, int *ptn, int level, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di;
+    int *cst,*hts,*hcl,*ep;
+    short *vm,mv;
+
+    hitcells = 0;
+    cst = CELLSTART; hts = HITS; hcl = HITCELL;
+    vm = vmark1; mv = vmark1_val;
+    do
+    {
+        ep = e + v[lab[isplit]];
+        for (di = d[lab[isplit]]; di > 0; --di)
+        {
+            j = *ep;
+            ++ep;
+            k = cst[j];
+            if (k != n)
+            {
+                if (vm[k] != mv)
+                {
+                    vm[k] = mv;
+                    hcl[hitcells++] = k;
+                    do
+                    {
+                        hts[lab[k]] = 0;
+                    } while (ptn[k++] > level);
+                }
+                ++hts[j];
+            }
+        }
+    } while (ptn[isplit++] > level);
+    return hitcells;
+}
+"""
+
+SG_TRIVHITS_FN = """static int
+refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit)
+{
+    int j,k,hitcells,di,splitv;
+    int *cst,*hcl,*ep;
+    short *vm1,*vm2,mv1,mv2;
+
+    hitcells = 0;
+    cst = CELLSTART; hcl = HITCELL;
+    vm1 = vmark1; mv1 = vmark1_val; vm2 = vmark2; mv2 = vmark2_val;
+    splitv = lab[isplit];
+    ep = e + v[splitv];
+    for (di = d[splitv]; di > 0; --di)
+    {
+        j = *ep;
+        ++ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+    return hitcells;
+}
+"""
+
+
+def sparse_loops_out_source(original, hits=True, triv=True):
+    """hitlist, with refine_sg's two neighbour loops outlined (the marks are reset in
+    refine_sg): the non-trivial splitter's hit loop into `refine_sg_hits` and the trivial
+    splitter's into `refine_sg_trivhits`. Both read the work and mark arrays and the mark
+    values through locals and walk each row with a pointer, counting the degree down."""
+    text = sparse_hitlist_source(original)
+    if triv:
+        text = replace_once(text, SG_TRIV_LOOP, """            RESETMARKS1;
+            RESETMARKS2;
+            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
+""")
+        text = _add_after_refine_sg(text, SG_TRIVHITS_FN[:SG_TRIVHITS_FN.index("\n{")], SG_TRIVHITS_FN)
+    if hits:
+        text = replace_once(text, SG_HITS_LOOP, """            RESETMARKS1;
+            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
+""")
+        text = _add_after_refine_sg(text, SG_HITS_FN[:SG_HITS_FN.index("\n{")], SG_HITS_FN)
+    return text
+
+
 SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source,
                      "hlmarks": lambda o: sparse_marks_source(sparse_hitlist_source(o)),
                      "hitsout": sparse_hits_out_source,
@@ -570,6 +659,11 @@ SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_sou
                      "hitsoutc": lambda o: sparse_hits_out_source(o, hoist=True, pointer="count", names=True),
                      "trivout": sparse_triv_out_source,
                      "startsout": sparse_starts_out_source,
+                     "sgout2": lambda o: sparse_triv_out_source(
+                         o, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)),
+                     "loopsout": sparse_loops_out_source,
+                     "hitsout2": lambda o: sparse_loops_out_source(o, triv=False),
+                     "trivout2": lambda o: sparse_loops_out_source(o, hits=False),
                      "sgout3": lambda o: sparse_starts_out_source(o, base=lambda p: sparse_triv_out_source(
                          p, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)))}
 candidate_source = trivial_out3a_source
