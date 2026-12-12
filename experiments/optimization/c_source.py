@@ -1290,6 +1290,38 @@ SPARSE_CANDIDATES.update({
     "qssmall": lambda o: sparse_sortints_source(replace_once(_sortints_template(), QS_START_OLD, QS_START_NEW))(o)})
 
 
+def trivial_shift_source(original, base=None):
+    """isautomw2, with refine_trivial testing membership by a shift of the row word instead of
+    an AND with the bit table (one load fewer in its partition loop)."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = replace_once(text[i:j], "            if (ISELEMENT(gptr,labc1))\n",
+                        "            if ((gptr[SETWD(labc1)] << SETBT(labc1)) & 0x8000000000000000UL)\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["trivshift"] = trivial_shift_source
+
+
+def trivial_scan_source(original, base=None, pointer=False):
+    """isautomw2, with refine_trivial's cell-end scan as a do-while (one conditional branch per
+    element instead of a test and a jump); `pointer` walks ptn by pointer."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    if pointer:
+        body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int *pp;\n")
+        new = "        pp = ptn + cell1;\n        while (*pp > level) ++pp;\n        cell2 = (int)(pp - ptn);\n"
+    else:
+        new = "        cell2 = cell1 - 1;\n        do ++cell2; while (ptn[cell2] > level);\n"
+    body = replace_once(body, "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n", new)
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["trivscan"] = trivial_scan_source
+CANDIDATES["trivscanp"] = lambda o: trivial_scan_source(o, pointer=True)
+
+
 candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_loops_out_source
 

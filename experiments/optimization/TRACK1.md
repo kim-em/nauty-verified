@@ -653,6 +653,31 @@ guarded loopsout (`d551c14c…`), 3 rounds:
   source-level win left in it, so none is proved.
 
 
+### refine_trivial and bcout after isautomw2 (measured, not proved)
+
+A PC histogram of refine_trivial in the guarded isautomw2 ELF (about 30% of dense cycles)
+puts 95% of its samples in one loop pair:
+
+- the cell-end scan `for (cell2 = cell1; ptn[cell2] > level; ++cell2)`, about 40%, mostly
+  on the compare after the `ptn` load;
+- the partition loop's `ISELEMENT` test, about 55%.
+
+The ratios below are base over candidate, against `.lake/guard-isautomw2/dense`, 3 rounds,
+as total ratio (paired geomean):
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `trivshift` | `ISELEMENT` as `(gptr[SETWD(x)] << SETBT(x)) & TOPBIT`, saving the `bit[]` load | 1.012 (1.010) | 0.948 (0.947) |
+| `trivscan` | the scan as a do-while, one branch per element | 0.995 (0.995) | 1.005 (1.004) |
+
+Both are negative: the variable shift through `%cl` costs more than the load, and the scan
+is bound by the load and the branch. The remaining cost is algorithmic: each trivial split
+scans all of `ptn`.
+
+Sparse `bcout` against the loopsout guard, re-measured with 5 rounds, gives cycles 1.021
+(1.004) and instructions 1.021 (1.014), the same as before. The total clears the 1.02 bar,
+but the paired geomean does not, so it is not a clear win and was not proved.
+
 ## The compiler: verified passes left off
 
 `Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:
@@ -843,6 +868,75 @@ apply to every later C candidate and to track 2.
 **Recommendation.** Do the first milestone (sharded VA replay for bestcell and refine,
 about a week) before committing to the rest. If per-step cost stays superlinear, the 3.5% does
 not pay for the build time, and the project should stop there.
+
+#### Milestone 1: sharded value-analysis replay, measured
+
+`passcert/VaShard.lean` replays `ValueAnalysis.analyze` (the trio configuration) for one
+function of `denseRTL.renumbered`.
+
+- A native run records the projected solver state (`aval` tree and worklist) after every step.
+- Every K steps becomes one `kernel_run` of CompCert4Lean's own `Dataflow_Solver.step`:
+  `shard r_i = .inr r_{i+K}`, and the last shard is `= .inl result`.
+- The worklist's `bst` invariant is emitted as `of_decide_eq_true rfl`. `mk` fills the ghost
+  `visited` field with `fun _ => True`. `step_proj` (proved) shows that a step's projected
+  result does not read `visited`, so the shards compose. The composition lemma itself is not
+  written yet.
+- `romem_for`, the function body and `Liveness.last_uses` enter as literals. In the
+  pass equation they would be checked once per program (`romem`) or once per function
+  (`last_uses`, a backward Kildall that was not timed here).
+- Run with `VA_FN=<global> VA_K=<K> lake env lean experiments/optimization/passcert/VaShard.lean`.
+  `VA_ALL=1` instead prints every function's node count and native step count.
+- Logs are in `.lake/passcert/` (untracked).
+- The bestcell and refine runs were 5 concurrent jobs on the 192-core host (load about 20),
+  with one sample each. refine_sg ran alone, using the same file pointed at `sparseRTL`.
+
+Total kernel time (ms per solver step in brackets) and process peak memory. The process
+holds about 2.2 GB just from importing the environment.
+
+| Function | Steps | K = 30 | K = 100 | K = 300 | K = 1000 | unsharded |
+| --- | ---: | --- | --- | --- | --- | --- |
+| isautom | 640 | 7.5 s (11.7) | 8.7 s (13.6) | | | 10.3 s (16.1), 4 GB |
+| bestcell (225 nodes) | 1363 | 17.3 s (12.7), 2.3 GB | 19.2 s (14.1), 2.5 GB | 20.8 s (15.3), 3.3 GB | 23.8 s (17.4), 5.4 GB | 28.3 s (20.7), 6.8 GB |
+| refine (504 nodes) | 1810 | 28.2 s (15.6), 2.5 GB | 31.8 s (17.6), 2.7 GB | 32.7 s (18.1), 3.8 GB | 44.6 s (24.7), 7.1 GB | 50.0 s (27.6), 11.3 GB |
+| refine_sg (1123 nodes) | 4809 | | 76.5 s (15.9), 3.1 GB | | | |
+
+**Is the per-step cost superlinear?** No, not once the run is sharded.
+
+- **Along a run.** At K = 100, refine's shards take 0.6, 1.0, 0.9 and 1.6 s for the first
+  400 steps. After that they level off at 1.5 to 2.4 s per 100 steps, as the `aval` tree fills
+  up. bestcell levels off at 1.5 to 1.8 s, and refine_sg stays between 0.8 and 2.3 s over all
+  48 full shards, with no upward trend. So the per-step cost follows the state size, which is
+  bounded by the function, and does not grow with the step index.
+- **Across functions** (K = 100): refine_sg has 2.2× refine's nodes and 2.7× its steps, at
+  0.9× its cost per step. Time is linear in the step count, and the step count is close to
+  linear in nodes. The earlier n³ fit came from unsharded runs.
+- **In K.** Within one declaration the cost per step rises with the shard size: 1.6 to 1.8×
+  from K = 30 to unsharded, and peak memory grows from 2.5 GB to 11.3 GB on refine. That
+  growth is what made the unsharded runs look superlinear. Shards of 30 to 100 steps cost 0.4
+  to 2.4 s each and add at most 0.5 GB above the import baseline. The shards are independent
+  declarations, so they can also be checked in parallel.
+- The earlier unsharded refine CSE run (410 s, 17 GB) also computed `romem_for`,
+  `last_uses` and CSE's numbering in the kernel, all inside one declaration. Unsharded VA on
+  literal inputs takes 50 s here.
+
+**Projected build** (`VA_ALL`, native step counts over every internal function):
+
+| Program | Functions | Steps | Largest |
+| --- | ---: | ---: | --- |
+| dense | 74 | 22 752 | 1856 steps |
+| sparse | 93 | 32 813 | refine_sg, 4809 steps |
+
+- At about 16 ms per step, one value analysis of every function takes about 6 CPU minutes
+  dense and 9 sparse.
+- The trio analyses three different bodies (Constprop's input, CSE's input after Constprop
+  and Renumber, and Deadcode's), so about 3× that: roughly 20 CPU minutes dense and 30 sparse.
+- On top of that come each module's import (about 3 s and 2.2 GB, once per
+  module), the `last_uses` replays, and each pass's own transformation.
+- This is a large improvement on the 2.5 and 6.5 CPU hours extrapolated from the unsharded
+  runs. The fallback (`kernel_run … using` rewrite rules for `PTree`/`Z`) is not needed for
+  feasibility.
+
+Per the coordinator, the work stopped here; the per-function modules have not been started.
 
 ### Remaining ideas
 
