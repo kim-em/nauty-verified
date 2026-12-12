@@ -114,7 +114,11 @@ theorem satisfies_internal {f : function} {S : FunSpec} {Entry : List val → me
       ∃ r, t = E0 ∧ m' = m ∧ v = .Vint (Lib.Integers.Int.repr (zOfInt r)) ∧
         Proofs.Nextelement.LeafResult ge args m r := by
       intro eq
-      exact absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel)) :
+      exact absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel))
+    (record : ∀ R ∈ recordedFunctions, R.fn = f → ∀ args m t v m', S.pre args m → S.post args m t v m' →
+      t = E0 ∧ R.cert ge args m v m' := by
+      intro R mem eq
+      exact absurd eq (unrecorded_of_params (by decide +kernel) R mem)) :
     Satisfies xi ge (.Internal f) S := by
   intro args m hp k hk
   obtain ⟨e, le, m₁, hfe, hen⟩ := hentry args m hp
@@ -128,7 +132,13 @@ theorem satisfies_internal {f : function} {S : FunSpec} {Entry : List val → me
     · obtain ⟨r, rfl, rfl, rfl, result⟩ := cert leaf args m t v m' hp post
       subst f
       exact .leaf result (.star_step _ _ _ _ _ _ hin run.toStar rfl) (.refl _)
-    · exact Steps.silent hin run leaf
+    · by_cases recorded : Unrecorded f
+      · exact Steps.silent hin run ⟨leaf, recorded⟩
+      · obtain ⟨R, mem, eq⟩ : ∃ R ∈ recordedFunctions, R.fn = f := by
+          exact Classical.byContradiction fun none => recorded fun R mem eq => none ⟨R, mem, eq⟩
+        obtain ⟨rfl, certified⟩ := record R mem eq args m t v m' hp post
+        subst f
+        exact .recorded mem certified (.star_step _ _ _ _ _ _ hin run.toStar rfl) (.refl _)
   have hcc : call_cont k = k := by
     cases k <;> simp_all [is_call_cont, call_cont]
   rcases hbody args m hp k e le m₁ hen with ⟨t, le', m', hs, m'', hfree, hq⟩ |

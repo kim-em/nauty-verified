@@ -120,7 +120,7 @@ theorem external_of_leaf (oracle : MachineState → UInt64) {ge args m r}
   obtain ⟨_, b, ofs, n, pos, ws, rfl, lo, hi, positive, bound, row, _, _⟩ := cert
   generalize hv : (Vint (ir r)) = v at step ⊢
   cases step with
-  | ordinary ok => exact False.elim (ok rfl)
+  | ordinary ok => exact False.elim (ok.1 rfl)
   | foreign _ _ _ _ _ _ last readable run =>
     have size : (bv32 (ir n)).toNat = n := by rw [toNat_ir (by omega) (by omega)]; simp
     have eq := marshal_congr (bv32 (ir pos)).toInt

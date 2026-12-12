@@ -50,7 +50,8 @@ abbrev Step (s : state) (t : trace) (s' : state) : Prop :=
   step xi ge (function_entry2 ge) s t s'
 
 /-- A finite Clight execution and its trace, recording the arguments and result
-    of each invocation of the dense nextelement function. -/
+    of each invocation of the dense nextelement function and of each function in
+    `recordedFunctions`. -/
 inductive Steps : state → trace → state → Prop where
   | refl (s : state) : Steps s E0 s
   | step {s1 s2 s3 : state} {t1 t2 : trace} :
@@ -62,6 +63,12 @@ inductive Steps : state → trace → state → Prop where
         (.Returnstate (.Vint (Lib.Integers.Int.repr (zOfInt r))) k m) →
       Steps (.Returnstate (.Vint (Lib.Integers.Int.repr (zOfInt r))) k m) t s →
       Steps (.Callstate (.Internal Source.dense.fn.nextelement) args k m) t s
+  | recorded {R : RecordedFunction} {args k m v m' s t} :
+      R ∈ recordedFunctions → R.cert ge args m v m' →
+      Common.Smallstep.star (fun ge => Cfrontend.Clight.step xi ge (function_entry2 ge)) ge
+        (.Callstate (.Internal R.fn) args k m) E0 (.Returnstate v k m') →
+      Steps (.Returnstate v k m') t s →
+      Steps (.Callstate (.Internal R.fn) args k m) t s
 
 variable {xi ge}
 
@@ -73,6 +80,7 @@ theorem trans {s1 s2 s3 : state} {t1 t2 : trace} (h1 : Steps xi ge s1 t1 s2)
   | refl => simpa using h2
   | step hc h _ ih => rw [trace_append_assoc]; exact Steps.step hc h (ih h2)
   | leaf cert run _ ih => exact .leaf cert run (ih h2)
+  | recorded mem cert run _ ih => exact .recorded mem cert run (ih h2)
 
 theorem one {s1 s2 : state} {t : trace} (h : Step xi ge s1 t s2)
     (hc : Proofs.Nextelement.Ordinary s1 := by trivial) : Steps xi ge s1 t s2 := by
@@ -90,6 +98,7 @@ theorem toStar {s1 s2 : state} {t : trace} (h : Steps xi ge s1 t s2) :
   | refl s => exact .star_refl s
   | step _ h _ ih => exact .star_step _ _ _ _ _ _ h ih rfl
   | leaf _ run _ ih => exact Common.Smallstep.star_trans _ _ _ _ _ _ _ run _ _ _ ih rfl
+  | recorded _ _ run _ ih => exact Common.Smallstep.star_trans _ _ _ _ _ _ _ run _ _ _ ih rfl
 
 end Steps
 

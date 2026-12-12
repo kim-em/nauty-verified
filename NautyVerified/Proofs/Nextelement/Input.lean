@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Nextelement.Leftbit
 import NautyVerified.Proofs.Nextelement.Spec
+import NautyVerified.Logic.Recorded
 
 namespace NautyVerified.Proofs.Nextelement
 
@@ -20,9 +21,10 @@ def LeafResult (ge : genv) (args : List val) (m : mem) (r : _root_.Int) : Prop :
     -1 ≤ pos ∧ pos < 64*n ∧ 1 ≤ n ∧ 64*n < 2147483648 ∧ WordsAt m b ofs ws n ∧
     @LeftbitTable ge env m ∧ NextSpec (fun j => bv64 (ws j)) n pos r
 
-/-- The execution records an entire leaf invocation with its certificate. -/
+/-- The execution records an entire leaf invocation, or a call of a function in
+`Logic.recordedFunctions`, with its certificate. -/
 def Ordinary : state → Prop
-  | .Callstate (.Internal f) _ _ _ => f ≠ Source.dense.fn.nextelement
+  | .Callstate (.Internal f) _ _ _ => f ≠ Source.dense.fn.nextelement ∧ Logic.Unrecorded f
   | _ => True
 
 end NautyVerified.Proofs.Nextelement

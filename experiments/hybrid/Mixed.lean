@@ -125,5 +125,6 @@ theorem mixedStar (oracle : MachineState → UInt64) {xi ge s t s'} (steps : Ste
   | refl => exact .star_refl _
   | step ok h _ ih => exact .star_step _ _ _ _ _ _ (.ordinary ok h) ih rfl
   | leaf cert _ _ ih => exact .star_step _ _ _ _ _ _ (mixedStep_of_leaf oracle _ cert _) ih rfl
+  | recorded mem => exact absurd mem (by simp [Logic.recordedFunctions])
 
 end NautyVerified.Hybrid

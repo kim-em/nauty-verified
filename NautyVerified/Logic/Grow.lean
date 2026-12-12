@@ -82,12 +82,20 @@ theorem step_valid {s t s'} (h : Step xi ge s t s') (z : block) (hz : Mem.valid_
     exact external_call_valid_block_proof _ _ _ _ _ _ _ _ _ hcall hz
   | _ => exact hz
 
+theorem star_valid {s t s'}
+    (h : Common.Smallstep.star (fun ge => Cfrontend.Clight.step xi ge (function_entry2 ge)) ge s t s')
+    (z : block) (hz : Mem.valid_block (smem s) z) : Mem.valid_block (smem s') z := by
+  induction h with
+  | star_refl => exact hz
+  | star_step _ _ _ _ _ _ h1 _ _ ih => exact ih (step_valid h1 z hz)
+
 theorem steps_valid {s t s'} (h : Steps xi ge s t s') (z : block) (hz : Mem.valid_block (smem s) z) :
     Mem.valid_block (smem s') z := by
   induction h with
   | refl => exact hz
   | step _ h1 _ ih => exact ih (step_valid h1 z hz)
   | leaf _ _ _ ih => exact ih hz
+  | recorded _ _ run _ ih => exact ih (star_valid run z hz)
 
 /-- A satisfied specification, with validity growth added to the postcondition. -/
 theorem Satisfies.grow {fd : fundef} {S : FunSpec} (h : Satisfies xi ge fd S) :

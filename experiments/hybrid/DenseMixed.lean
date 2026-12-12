@@ -22,10 +22,10 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | ordinary ok h =>
       cases h₂ with
       | ordinary _ h' => exact det.sd_determ _ _ _ _ _ h h'
-      | foreign => exact False.elim (ok rfl)
+      | foreign => exact False.elim (ok.1 rfl)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
-      | ordinary ok => exact False.elim (ok rfl)
+      | ordinary ok => exact False.elim (ok.1 rfl)
       | foreign _ _ _ _ _ _ _ _ run' =>
         cases run.unique run'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
@@ -45,10 +45,10 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
   | ordinary ok step =>
     cases r with
     | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
-    | foreign => exact False.elim (ok rfl)
+    | foreign => exact False.elim (ok.1 rfl)
   | foreign _ _ _ _ _ _ _ _ run =>
     cases r with
-    | ordinary ok => exact False.elim (ok rfl)
+    | ordinary ok => exact False.elim (ok.1 rfl)
     | foreign _ _ _ _ _ _ _ _ run' =>
       cases run.unique run'
       exact ⟨rfl, rfl⟩

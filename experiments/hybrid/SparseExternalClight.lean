@@ -242,8 +242,8 @@ private theorem transfer_step (oracle : MachineState → UInt64) {s t s'}
     exact .step_switch _ _ _ _ _ _ _ _ _ (transfer_eval.1 _ _ ‹_›) ‹_›
   case step_internal_function =>
     rename_i f args k m e le m' entry
-    change f ≠ Source.dense.fn.nextelement at ok
-    simpa [changedState, changedFun, ok, step2] using
+    change f ≠ Source.dense.fn.nextelement ∧ _ at ok
+    simpa [changedState, changedFun, ok.1, step2] using
       (step_internal_function f args k m e le m' (transfer_entry entry) :
       step2 (hybridCalls oracle) newEnv (.Callstate (.Internal f) args k m) E0 _)
   case step_external_function =>
@@ -270,6 +270,7 @@ private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
   | refl => exact .star_refl _
   | step ok h _ ih => exact .star_step _ _ _ _ _ _ (transfer_step oracle ok h) ih rfl
   | leaf cert _ _ ih => exact .star_step _ _ _ _ _ _ (external_leaf_call oracle cert _) ih rfl
+  | recorded mem => exact absurd mem (by simp [Logic.recordedFunctions])
 
 
 open NautyVerified.Statement Hex.GraphIso Common.Behaviors
