@@ -11,10 +11,11 @@ A footprint call takes integer, long and pointer arguments. A `Spec` lists the
 regions the call accesses: for each one, the argument holding its base pointer,
 its length in bytes and whether the call writes it. Base pointers and scalars
 (such as a length) may also be loaded from a struct that an argument points to
-(`Spec.fields`). The
-regions must be pairwise disjoint and disjoint from the struct fields. The call
-reads every region, which must hold plain bytes. It computes a result and the new contents of the
-written regions from those bytes and from the non-pointer arguments. It then
+(`Spec.fields`). The regions must be pairwise disjoint and disjoint from the
+struct fields. The call reads every region, which must hold plain bytes, except
+that a word of a wide region (an 8-byte aligned array of 64-bit words) may also
+hold the fragments of a `long`, read as that `long`'s bytes. It computes a result
+and the new contents of the written regions from those bytes and from the non-pointer arguments. It then
 stores the new contents. The result memory is a function of the arguments and
 the entry memory, so the laws reduce to CompCert's `loadbytes` and `storebytes`
 lemmas.
