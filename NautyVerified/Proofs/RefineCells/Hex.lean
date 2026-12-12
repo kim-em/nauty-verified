@@ -7,11 +7,20 @@ import HexGraphIso.Nauty.Spec.Equivariance
 /-!
 # The model of `refine_cells` against HexGraphIso
 
-`run_refineNontrivial`: on the state a `refine` pass for a nontrivial splitter
-has after building `workset` and mashing the splitter size into `longcode`,
-`RefineCells.run` (the model of `refine_cells`) succeeds and leaves the state
-of HexGraphIso's `refineNontrivial`. `refineNontrivial_bounds` gives the
-bounds on that state the caller needs to continue.
+`run_refineNontrivial : RunHex` (`Corr.lean`): on the state a `refine` pass for
+a nontrivial splitter has after building `workset` and mashing the splitter size
+into `longcode`, `RefineCells.run` (the model of `refine_cells`) succeeds and
+leaves the state of HexGraphIso's `refineNontrivial`.
+`refineNontrivial_bounds : BoundsHex` gives the bounds on that state the caller
+needs to continue; it runs the same simulation on a model built from the state.
+
+The proof follows the model loop by loop: the member loop computes `countsOf`
+(`rowCount_eq`, the window holding all of the splitter's words), its extrema
+seeded with `n + 1` and `0` are HexGraphIso's (`foldl_min_seed`), the bucket
+scan replays `windowScan` (`scan_sim`), and placement plus copy-back give
+`writeSegment ∘ segmentOf` (`place_sim`, `seg_at`). The walk on the current
+`ptn` matches HexGraphIso's walk on the snapshot because a cell only writes
+positions before its end (`COut.pout`).
 -/
 
 namespace NautyVerified.RefineCells
@@ -910,5 +919,89 @@ theorem cells_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
           · exact .inr h
     · rw [ite_eq_right hcn, ite_eq_right hcn, refineNontrivial.go]
       exact ⟨s, rfl, hr, { hb with nc := by have := hb.nc; omega }⟩
+
+/-! ## The pass -/
+
+/-- The cell walk of `refineNontrivial`, from the state after the splitter mash. -/
+theorem pass_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par}
+    {s : St} (H : Hyp ctx (worksetOf n st.lab split1 split2) level P) (hok : StOk n level st)
+    (hr : Rel P s { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }) :
+    ∃ s', cells P n 0 s = some s' ∧ Rel P s' (refineNontrivial ctx level split1 split2 st) ∧
+      WBnd n level { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
+        (refineNontrivial ctx level split1 split2 st) n := by
+  have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
+  exact cells_sim H hok.ptnSize hend n 0 s _ (Nat.zero_le _) hr (fun _ _ _ => rfl)
+    ⟨⟨hok.labSize, hok.labOk, hok.ptnSize, hok.ptnEnd⟩, fun _ _ => .inl rfl, id, id,
+      Nat.le_add_right _ _, mash_lt' _ _⟩
+
+theorem run_refineNontrivial : RunHex := by
+  intro n ctx level split1 split2 st P s hn hl _ hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr
+  have H : Hyp ctx (worksetOf n st.lab split1 split2) level P := ⟨hn, hl, hg, hws, hwin, hwm⟩
+  obtain ⟨s', hs', hr', -⟩ := pass_sim H hok hr
+  refine ⟨s', ?_, hr'⟩
+  have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
+  have hdom : Dom P s :=
+    { n_pos := by omega
+      n_le := by rw [hn]; exact hws.1
+      m_lt := hm31
+      wn_pos := hwn
+      window := hwm
+      last := by rw [hn, hr.ptn _ (by omega), hl]; exact_mod_cast hend
+      lab := fun i hi => by
+        rw [hn] at hi
+        rw [hr.lab i hi, hn]
+        have := hok.labOk i (by rw [hok.labSize]; exact hi)
+        exact ⟨by omega, by exact_mod_cast this⟩
+      numcells := by rw [hr.numcells, hn]; simp only; omega
+      longcode := by rw [hr.longcode]; exact mash_lt' _ _ }
+  rw [run, if_pos hdom, hn]
+  exact hs'
+
+/-! ## The bounds, through a model of the state -/
+
+/-- A setword from its bits, most significant first. -/
+def wordOf (f : Nat → Bool) : BitVec 64 :=
+  (BitVec.ofBoolListBE ((List.range 64).map f)).cast (by simp)
+
+theorem getMsbD_wordOf (f : Nat → Bool) {j : Nat} (hj : j < 64) : (wordOf f).getMsbD j = f j := by
+  simp [wordOf, hj]
+
+theorem setRep_of {n M : Nat} (s : VSet n) (hn : n ≤ 64 * M) (ws : Nat → BitVec 64)
+    (hw : ∀ k < M, ws k = wordOf fun j => s.mem (64 * k + j)) : SetRep ws M s :=
+  ⟨hn, fun v hv => by
+    rw [SetwordsMem, hw _ (by omega), getMsbD_wordOf _ (Nat.mod_lt _ (by decide))]
+    congr 1; omega⟩
+
+theorem refineNontrivial_bounds : BoundsHex := by
+  intro n ctx level split1 split2 st hok hps hlv hnc hh hm h12 h2n
+  intro st'
+  let ws := worksetOf n st.lab split1 split2
+  let wd := fun (t : VSet n) (k : Nat) => wordOf fun j => t.mem (64 * k + j)
+  let gw : Nat → BitVec 64 := fun k => wd (ctx.g[k / n]!) (k % n)
+  let P : Par := ⟨n, n, 0, n, (level : Int), gw, wd ws⟩
+  let s : St := ⟨fun i => (st.lab[i]! : Int), fun i => (st.ptn[i]! : Int), fun _ => 0,
+    fun _ => 0, fun _ => 0, wd st.active, st.numcells, st.hint, st.maxpos,
+    Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1)⟩
+  have hn64 : n ≤ 64 * n := by omega
+  have H : Hyp ctx ws level P :=
+    { n_eq := rfl
+      level_eq := rfl
+      graph := fun v hv => setRep_of _ hn64 _ fun k hk => by
+        show wd (ctx.g[(v * n + k) / n]!) ((v * n + k) % n) = _
+        rw [show (v * n + k) / n = v by
+              rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hk]; omega,
+            show (v * n + k) % n = k by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hk]]
+      workset := setRep_of _ hn64 _ fun _ _ => rfl
+      window := fun j hj h => by change j < n at hj; change j < 0 ∨ 0 + n ≤ j at h; omega
+      wlo_wn := show 0 + n ≤ n by omega }
+  have hr : Rel P s { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } :=
+    ⟨fun _ _ => rfl, fun _ _ => rfl, setRep_of _ hn64 _ fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨-, -, -, hb⟩ := pass_sim H hok hr
+  refine ⟨hb.ok, fun i hi => ?_, ?_, hb.hint_lt hh, hb.maxpos_lt hm, hb.code⟩
+  · rcases hb.pkeep i hi with h | h
+    · rw [h]; exact hps i hi
+    · rw [h]; exact hlv
+  · have := hb.nc; change _ ≤ st.numcells + n at this
+    show (refineNontrivial ctx level split1 split2 st).numcells < 2 * n; omega
 
 end NautyVerified.RefineCells
