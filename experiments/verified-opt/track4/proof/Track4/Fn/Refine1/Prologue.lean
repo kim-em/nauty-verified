@@ -389,7 +389,7 @@ def Fin (E : Env n) (st : RefineSt n) (w : BitVec 64) (dnSz dn : Int) (A : Nat �
     BitVec.ofInt 32 (b .hint) = 0#32 ∧ BitVec.ofInt 32 (b .maxpos) = 0#32 ∧
     m.data.regs.r15.toBitVec.setWidth 32 = BitVec.ofNat 32 E.level ∧
     ((m.pc = A 47 ∧ st.numcells < n ∧ m.data.regs.rax.toBitVec = bitAt 0) ∨
-     (m.pc = A 538 ∧ m.data.regs.rax.toBitVec = BitVec.ofNat 64 st.numcells))
+     (m.pc = A 538 ∧ n ≤ st.numcells ∧ m.data.regs.rax.toBitVec = BitVec.ofNat 64 st.numcells))
 
 /-- Where the first stage stops: at index 26, or at a call (`free`, `nauty_zalloc`). -/
 def Out1 (E : Env n) (st : RefineSt n) (w : BitVec 64) (dnSz dn : Int) (d : Nat)
@@ -898,7 +898,7 @@ theorem b33 (E : Env n) (st : RefineSt n) (w : BitVec 64) (dnSz dn : Int) (hn : 
     kstep 0
     tactic =>
     refine .done _ ⟨_, nb, ⟨hrsp, hdf, hrom, habs4, hm4, ?_, hr12⟩, hw1, hb1, hd1, hd2, ?_, ?_, ?_,
-      ?_, hr15, Or.inr ⟨rfl, ?_⟩⟩
+      ?_, hr15, Or.inr ⟨rfl, hle, ?_⟩⟩
     · exact sl0_set4 hsl
     all_goals fin_vals
   · simp only [hle, decide_false, Bool.false_eq_true, ↓reduceIte]

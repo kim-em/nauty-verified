@@ -179,7 +179,8 @@ theorem fin_out (E : Env n) (d : Nat) (R : Mem 64 → Prop) (lab ptn : Array Nat
     ∃ nb : NaugraphF → Int, ({ E with nb := nb } : Env n).Ok ∧ nb .dnworkSz = dnSz ∧
       nb .dnwork = dn ∧
       ((m.pc = A049 47 ∧ Head { E with nb := nb } (initSt lab ptn active numcells) m.data) ∨
-        (m.pc = A049 538 ∧ ExitPt { E with nb := nb } (initSt lab ptn active numcells) m.data)) := by
+        (m.pc = A049 538 ∧ n ≤ numcells ∧
+          ExitPt { E with nb := nb } (initSt lab ptn active numcells) m.data)) := by
   obtain ⟨b, nb, hPS, hw1, hb1, hd1, hd2, hl8, hcode, hhint, hmax, hr15, hend⟩ := h
   let E' : Env n := { E with nb := nb }
   have hok : E'.Ok := ⟨hP.n0, by have := hP.nM; omega, hP.levlt, hrows, hw1, hb1, dense_bitTbl⟩
@@ -215,9 +216,9 @@ theorem fin_out (E : Env n) (d : Nat) (R : Mem 64 → Prop) (lab ptn : Array Nat
       ecancel
     exact h4
   refine ⟨nb, hok, hd1, hd2, ?_⟩
-  rcases hend with ⟨hpc, hlt, hrax⟩ | ⟨hpc, hrax⟩
+  rcases hend with ⟨hpc, hlt, hrax⟩ | ⟨hpc, hge, hrax⟩
   · exact Or.inl ⟨hpc, w, b, hat, hr15, hinv, hlt, hrax⟩
-  · exact Or.inr ⟨hpc, w, b, hat, hinv, hrax⟩
+  · exact Or.inr ⟨hpc, hge, w, b, hat, hinv, hrax⟩
 
 /-! ## The prologue -/
 

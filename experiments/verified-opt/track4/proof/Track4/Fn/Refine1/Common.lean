@@ -409,7 +409,7 @@ def PrologueSpec : Prop :=
     (∀ (E : Env n) (s : MachineData) (pc : Int64),
       EnvFor E d ctx g gw pl pp level pnc pcnt pact pcode dnSz dn R ra t → E.Ok →
       ((pc = A049 47 ∧ Head E (initSt lab ptn active numcells) s) ∨
-        (pc = A049 538 ∧ ExitPt E (initSt lab ptn active numcells) s)) →
+        (pc = A049 538 ∧ n ≤ numcells ∧ ExitPt E (initSt lab ptn active numcells) s)) →
       Eventually (Proc.step denseImage) P ⟨⟨s, pc⟩, os, none⟩) →
     Eventually (Proc.step denseImage) P ⟨⟨t, A049 0⟩, os, none⟩
 
