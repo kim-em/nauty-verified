@@ -198,6 +198,23 @@ The artifact is the ELF `d551c14cd6bb1afcaf36289f4c17e8ff7b050a2828554f85ea1b6b2
 
 **Host load.** CPU 15 was 11% busy before and 1% after. The load average was 20–31.
 
+### Frame 9 (dense): track 1 isautomw2
+
+The artifact is the ELF `d82c749206d86480972101ec15455f4a801e8a9913319a9270d2e6e4c12f8f91` from opt/track1 @ b0362bd, built into `.lake/guard-isautomw2`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Optimization.Candidate.Correct`, proved by `candidateCertified`. The guard module `WindowProof.lean` at b0362bd is byte-identical to the one in frame 5.
+- **Audit:** `.lake/guard-isautomw2.log` lines 68674–68676 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed for this compiler input."
+
+**Run.** [runs/frame9-dense](runs/frame9-dense) interleaves it with track 1 trivout3a (frame 5), the track 2 trivout3a hybrid (frame 7) and track 4 for 8 rounds. Every output matched the expected output. Sparse frame 9 is identical to frame 8.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs trivout3a (geomean, total) |
+|---|---:|---:|---:|
+| track 1 isautomw2 | 12.92 s | 0.867×, 1.079× | 1.022×, 1.035× |
+| track 1 trivout3a | 13.37 s | 0.848×, 1.043× | 1 |
+| track 2 hybrid (trivout3a) | 13.54 s | 0.831×, 1.030× | 0.980×, 0.988× (0.959×, 0.954× vs isautomw2) |
+| track 4 | 13.94 s | 1 | — |
+
+**Host load.** CPU 58 was idle before and after. The load average rose from 31 to 64 during the run.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

@@ -1,0 +1,13 @@
+{
+ "dense": [
+  {"label": "track1-isautomw2", "role": "track1", "path": ".lake/verified-opt/track1-isautomw2/dense",
+   "build": "opt/track1 @ b0362bd: c_guard.py ... --build .lake/guard-isautomw2; ELF copied from that worktree's .lake/guard-isautomw2/dense, sha256 checked"},
+  {"label": "track1-trivout3a", "role": "track1-previous", "path": ".lake/verified-opt/track1-trivout3a/dense",
+   "build": "frame 5 artifact (opt/track1 @ 8a0a149)"},
+  {"label": "track2-hybrid-trivout3a", "role": "track2", "path": ".lake/verified-opt/track2-t3a/dense-hybrid",
+   "build": "frame 7 artifact (opt/track2 @ 01d153e)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": []
+}
