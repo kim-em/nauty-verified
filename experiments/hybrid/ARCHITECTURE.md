@@ -139,6 +139,17 @@ build, it runs 14.45 G instructions against 19.56 G for window2, a total ratio
 of 1.354x with paired geomean 1.067x. This beats gcc's whole `refine` (1.324x)
 because of `popcnt` and the absence of the `memset` calls.
 
+**Measured against frame 7 (trivout3a, `7c664de7…`, 18.563 G).** The plan
+uses track 1's static global struct (`bench/variant.py cellspureg`), so
+`refine` gets no address-taken local. The outlined C under CompCert runs
+18.389 G (1.009x total, 0.995x paired). With gcc -O2 -mpopcnt as the
+assembly stand-in it runs 15.253 G (1.217x, 1.033x paired), which is the
+target. The same stand-in with the struct in `refine`'s frame
+(`cellspure`) runs 14.377 G (1.291x, 1.044x), about 6% fewer instructions
+on identical `refine_cells` calls; the cause is not understood. That
+placement is a possible later iteration. It gives `refine` an
+address-taken local, so `refine`'s proof needs a frame block for it.
+
 ## Choosing what to replace (measurements)
 
 Exploration tools in `bench/` (never frames): `variant.py` builds an unproved
