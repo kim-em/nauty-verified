@@ -65,6 +65,36 @@ private theorem addr_m4' (P : BitVec 64) (c : Nat) (h1 : 1 ≤ c) (h2 : c < 2 ^ 
   bv_omega
 
 omit [Kraken.WellFormedLayout cells] in
+private theorem min_sel (lo cn : Nat) (hlo : lo < 2 ^ 32) (hcn : cn < 2 ^ 32) :
+    BitVec.setWidth 64 (if decide (cn < lo) = true then BitVec.ofNat 32 cn else BitVec.ofNat 32 lo) =
+      BitVec.ofNat 64 (min lo cn) := by
+  by_cases h : cn < lo
+  · simp only [h, decide_true, ↓reduceIte, setWidth_ofNat' cn hcn, Nat.min_eq_right (Nat.le_of_lt h)]
+  · simp only [h, decide_false, ↓reduceIte, Bool.false_eq_true, setWidth_ofNat' lo hlo,
+      Nat.min_eq_left (Nat.le_of_not_lt h)]
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem max_sel (hi cn : Nat) (hhi : hi < 2 ^ 32) (hcn : cn < 2 ^ 32) :
+    BitVec.setWidth 64 (if decide (hi < cn) = true then BitVec.ofNat 32 cn else BitVec.ofNat 32 hi) =
+      BitVec.ofNat 64 (max hi cn) := by
+  by_cases h : hi < cn
+  · simp only [h, decide_true, ↓reduceIte, setWidth_ofNat' cn hcn, Nat.max_eq_right (Nat.le_of_lt h)]
+  · simp only [h, decide_false, ↓reduceIte, Bool.false_eq_true, setWidth_ofNat' hi hhi,
+      Nat.max_eq_left (Nat.le_of_not_lt h)]
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem lea_s (a b : Nat) (h : a + b < 2 ^ 31) :
+    BitVec.signExtend 64 (BitVec.setWidth 32 (BitVec.ofNat 64 a + BitVec.ofNat 64 (1 * b))) =
+      BitVec.ofNat 64 (a + b) := by
+  rw [Nat.one_mul, ← BitVec.ofNat_add, setWidth_ofNat _ (by omega), signExtend_ofNat _ h]
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem lea_z (a b : Nat) (h : a + b < 2 ^ 32) :
+    BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 a + BitVec.ofNat 64 (1 * b))) =
+      BitVec.ofNat 64 (a + b) := by
+  rw [Nat.one_mul, ← BitVec.ofNat_add, setWidth_ofNat _ h, setWidth_ofNat' _ h]
+
+omit [Kraken.WellFormedLayout cells] in
 private theorem succ64 (i : Nat) : BitVec.ofNat 64 i + 1 = BitVec.ofNat 64 (i + 1) := by
   rw [BitVec.ofNat_add]; rfl
 
@@ -105,7 +135,23 @@ theorem blk_cnt (s : MachineData) (C : BitVec 64) (cn i lo hi j : Nat) (hcn : cn
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
-  sorry
+  unfold At
+  sym =>
+    kstep 1
+    case mapped => tactic => knorm [hrbx, hr8]; exact hm
+    kstep 7
+    tactic =>
+      knorm [hrbx, hr8, hrax, hrbp, hrsi, hr9, setWidth_ofNat cn (by omega), setWidth_ofNat lo (by omega),
+        setWidth_ofNat hi (by omega), succ64, succ64'' i (by omega)]
+      rw [g32' _ _ _ _ rfl rfl, l32' _ _ _ _ rfl rfl, toInt_ofNat32 _ hcn, toInt_ofNat32 _ hlo, toInt_ofNat32 _ hhi]
+      rw [le64' _ _ _ _ rfl rfl, toInt_ofNat64 _ hi1, toInt_ofNat64 _ hj]
+      simp only [Int.ofNat_lt]
+      rw [min_sel lo cn (by omega) (by omega), max_sel hi cn (by omega) (by omega)]
+      by_cases h : i + 1 ≤ j
+      · simp only [h, decide_true, Int.ofNat_le, Int.ofNat_lt, Bool.not_true, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
+      · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
 
 /-- Instructions 64-67: restore the struct pointer and `cell1`; does the cell split? -/
 theorem blk_mdone (s : MachineData) (A : BitVec 64) (c lo hi : Nat) (hlo : lo < 2 ^ 31) (hhi : hi < 2 ^ 31)
@@ -286,7 +332,21 @@ theorem blk_gstep1 (s : MachineData) (B : BitVec 64) (c1 b i L : Nat) (mc : BitV
           rdx := .ofBitVec (BitVec.ofNat 64 (c1 + b)), rcx := .ofBitVec (BitVec.ofNat 64 (i + c1)),
           r13 := .ofBitVec (BitVec.ofNat 64 (mash L (i + c1))) }
       s.zmms (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 c1).toInt) s.df) := by
-  sorry
+  unfold At
+  sym =>
+    kstep 1
+    kstep 1
+    case mapped => tactic => knorm [hr15, hrbp]; exact hm
+    kstep 7
+    tactic =>
+      knorm [hr8, hrax, hr15, hrbp, hr13, hr12, sw32_64, setWidth_ofNat c1 (by omega), setWidth_ofNat b (by omega),
+        setWidth_ofNat i (by omega), lea_s i c1 h2, lea_z c1 b (by omega), mash_bv L (i + c1) hL h2]
+      rw [le32' _ _ _ _ rfl rfl, toInt_ofNat32 b (by omega)]
+      by_cases h : (b : Int) ≤ mc.toInt
+      · simp only [h, decide_true, Int.ofNat_le, Int.ofNat_lt, Bool.not_true, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
+      · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
 
 /-- Instructions 111-112: a new largest group: `maxcell`, `maxpos = c1`. -/
 theorem blk_gmax (s : MachineData) (A : BitVec 64) (c1 b : Nat) (hc1 : c1 < 2 ^ 32) (hb : b < 2 ^ 32)
@@ -449,7 +509,38 @@ theorem blk_place (s : MachineData) (C B LAB WP : BitVec 64) (i b p j : Nat) (v 
       s.zmms
       (Mem.storeInt (Mem.storeInt s.dmem (B + BitVec.ofNat 64 (4 * b)) 4 (BitVec.ofNat 32 (p + 1)).toInt)
         (WP + BitVec.ofNat 64 (4 * p)) 4 v.toInt) s.df) := by
-  sorry
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hrbx, hrax]; exact kread hc
+    kstep 1
+    case hread => tactic => knorm [hr15, signExtend_ofNat b hb]; exact kread hbk
+    kstep 2
+    case mapped => tactic =>
+      knorm [hr15, signExtend_ofNat b hb]
+      rw [hbk]; rfl
+    kstep 0
+    kstep 1
+    case hread => tactic =>
+      knorm [hr10, hrax, hr15, signExtend_ofNat b hb, signExtend_ofNat p (by omega), succ64,
+        i64_one, succ64', sw32_64, setWidth_ofNat (p + 1) (by omega), setWidth_ofNat' (p + 1) (by omega)]
+      exact kread hv
+    kstep 1
+    case mapped => tactic =>
+      knorm [hr11, hr15, signExtend_ofNat b hb, signExtend_ofNat p (by omega), succ64,
+        i64_one, succ64', sw32_64, setWidth_ofNat (p + 1) (by omega), setWidth_ofNat' (p + 1) (by omega)]
+      exact hm
+    kstep 0
+    kstep 3
+    tactic =>
+      knorm [hr11, hr15, hrax, hr9, signExtend_ofNat b hb, signExtend_ofNat p (by omega), succ64, i64_one, succ64',
+        sw32_64, setWidth_ofNat (p + 1) (by omega), setWidth_ofNat' (p + 1) (by omega), succ64'' i (by omega)]
+      rw [le64' _ _ _ _ rfl rfl, toInt_ofNat64 _ hi1, toInt_ofNat64 _ hj]
+      by_cases h : i + 1 ≤ j
+      · simp only [h, decide_true, Int.ofNat_le, Int.ofNat_lt, Bool.not_true, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
+      · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
 
 /-- Instruction 157. -/
 theorem blk_cset (s : MachineData) :
