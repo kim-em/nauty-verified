@@ -426,7 +426,7 @@ theorem baseOff_zero (A : Array Nat) (bmin : Nat) : baseOff A bmin 0 = 0 := by
 
 /-- The scan's state against `windowScan`'s, before the value `i`; `c1` and
 `mc` are `windowScan`'s position and largest group so far. -/
-structure SRel (n M level cell1 : Nat) (cs : List Nat) (bmin bmax : Nat) (st0 : RefineSt n)
+structure SRel (n M level cell1 cell2 : Nat) (cs : List Nat) (bmin bmax : Nat) (st0 : RefineSt n)
     (i : Nat) (sc : Scan) (c1 : Nat) (mc : Int) (st : RefineSt n) : Prop where
   pos : sc.c1 = c1
   pos_eq : c1 = cell1 + baseOff cs.toArray bmin (i - bmin)
@@ -443,9 +443,11 @@ structure SRel (n M level cell1 : Nat) (cs : List Nat) (bmin bmax : Nat) (st0 : 
     sc.bucket j = cell1 + baseOff cs.toArray bmin (j - bmin)
   lab : st.lab = st0.lab
   pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
+  pout : ∀ j < n, cell2 < j → st.ptn[j]! = st0.ptn[j]!
   hint_lt : st.hint < n
   maxpos_lt : st.maxpos < n
   nc : st.numcells ≤ st0.numcells + (c1 - cell1)
+  code : st.longcode < 32768
 
 theorem range_succ_map_add (i k : Nat) :
     (List.range (k + 1)).map (i + ·) = i :: (List.range k).map ((i + 1) + ·) := by
@@ -456,8 +458,8 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
     (hlen : cs.length = cell2 + 1 - cell1) (h12 : cell1 ≤ cell2) (h2n : cell2 < n)
     (hmin : ∀ x ∈ cs, bmin ≤ x) :
     ∀ (k i : Nat) (sc : Scan) (c1 : Nat) (mc : Int) (st : RefineSt n), bmin ≤ i →
-      i + k = bmax + 1 → SRel n M level cell1 cs bmin bmax st0 i sc c1 mc st →
-      ∃ c1' mc', SRel n M level cell1 cs bmin bmax st0 (i + k)
+      i + k = bmax + 1 → SRel n M level cell1 cell2 cs bmin bmax st0 i sc c1 mc st →
+      ∃ c1' mc', SRel n M level cell1 cell2 cs bmin bmax st0 (i + k)
         (scan (level : Int) cell1 cell2 k i sc) c1' mc'
         (windowScan level cell1 cell2 cs ((List.range k).map (i + ·)) c1 mc st)
   | 0, i, sc, c1, mc, st, _, _, h => ⟨c1, mc, by simpa [scan, windowScan] using h⟩
@@ -483,7 +485,7 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
       have hmc := h.maxcell
       have hptn := h.ptn
       have hps := h.psize
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [e1, hsc]; push_cast; rfl
       · omega
       · rw [e2, hmc, Int.ofNat_eq_natCast]
@@ -533,6 +535,10 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
           · right; rw [hjc, Array.getElem!_set!_self _ _ _ (by omega)]
           · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hjc)]; exact h.pkeep j hj
         · exact h.pkeep j hj
+      · intro j hj hj2
+        rw [f7]; split
+        · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]; exact h.pout j hj hj2
+        · exact h.pout j hj hj2
       · rw [f6]; split
         · exact hcn
         · exact h.hint_lt
@@ -540,6 +546,7 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
         · exact hcn
         · exact h.maxpos_lt
       · rw [f5]; have := h.nc; split <;> omega
+      · rw [f2]; exact mash_lt' _ _
     · rw [ite_eq_right hm]
       have hm0 : multOf cs i = 0 := by omega
       rw [hm0] at hb
@@ -552,5 +559,295 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
           rcases Nat.lt_or_ge j i with h' | h'
           · exact h'
           · exfalso; rw [show j = i by omega, hm0] at hj3; omega) hj3 }
+
+/-! ## Placement and copy-back -/
+
+theorem copy_eq (workperm : Nat → Int) : ∀ (k i : Nat) (lab : Nat → Int),
+    copy workperm k i lab = fun j => if i ≤ j ∧ j < i + k then workperm j else lab j
+  | 0, i, lab => by funext j; rw [copy, ite_eq_right (by omega)]
+  | k + 1, i, lab => by
+    rw [copy, copy_eq workperm k (i + 1)]
+    funext j
+    simp only [upd]
+    by_cases h1 : i + 1 ≤ j ∧ j < i + 1 + k
+    · rw [ite_eq_left h1, ite_eq_left (by omega)]
+    · rw [ite_eq_right h1]
+      by_cases h2 : j = i
+      · subst h2; rw [ite_eq_left rfl, ite_eq_left (by omega)]
+      · rw [ite_eq_right h2, ite_eq_right (by omega)]
+
+theorem toArray_get (cs : List Nat) (o : Nat) : cs.toArray[o]! = cs[o]! := by simp
+
+theorem multOf_pos {cs : List Nat} {o : Nat} (ho : o < cs.length) : 0 < multOf cs cs[o]! := by
+  rw [multOf, List.countP_pos_iff]
+  exact ⟨cs[o], List.getElem_mem ho, by rw [getElem!_pos cs o ho]; simp⟩
+
+/-- The placement after `o` members. -/
+structure PInv (cell1 : Nat) (cs : List Nat) (bmin bmax : Nat) (lab : Nat → Int) (o : Nat)
+    (bucket workperm : Nat → Int) : Prop where
+  bucket : ∀ v, bmin ≤ v → v ≤ bmax → 0 < multOf cs v →
+    bucket v = (cell1 + baseOff cs.toArray bmin (v - bmin) + placed cs.toArray bmin o (v - bmin) : Nat)
+  wp : ∀ o' < o, workperm (cell1 + destOff cs.toArray bmin o') = lab (cell1 + o')
+
+theorem place_sim {cell1 : Nat} {cs : List Nat} {bmin bmax : Nat} {count lab : Nat → Int}
+    (hmin : ∀ x ∈ cs, bmin ≤ x) (hmax : ∀ x ∈ cs, x ≤ bmax)
+    (hcount : ∀ o < cs.length, count (cell1 + o) = (cs[o]! : Int)) :
+    ∀ (k o : Nat) (bucket workperm : Nat → Int), o + k = cs.length →
+      PInv cell1 cs bmin bmax lab o bucket workperm →
+      PInv cell1 cs bmin bmax lab cs.length (place count lab k (cell1 + o) bucket workperm).1
+        (place count lab k (cell1 + o) bucket workperm).2
+  | 0, o, bucket, workperm, hk, h => by rw [Nat.add_zero] at hk; subst hk; exact h
+  | k + 1, o, bucket, workperm, hk, h => by
+    have ho : o < cs.length := by omega
+    rw [place, show cell1 + o + 1 = cell1 + (o + 1) by omega]
+    have hb : (count (cell1 + o)).toNat = cs[o]! := by rw [hcount o ho, Int.toNat_natCast]
+    simp only [hb]
+    have hmem : cs[o]! ∈ cs := by rw [getElem!_pos cs o ho]; exact List.getElem_mem ho
+    have hp := h.bucket cs[o]! (hmin _ hmem) (hmax _ hmem) (multOf_pos ho)
+    have hdo : cell1 + baseOff cs.toArray bmin (cs[o]! - bmin) +
+        placed cs.toArray bmin o (cs[o]! - bmin) = cell1 + destOff cs.toArray bmin o := by
+      rw [destOff, toArray_get]; omega
+    rw [hdo] at hp
+    refine place_sim hmin hmax hcount k (o + 1) _ _ (by omega) ⟨fun v hv1 hv2 hv3 => ?_, fun o' ho' => ?_⟩
+    · simp only [upd]
+      by_cases hv : v = cs[o]!
+      · subst hv
+        rw [ite_eq_left rfl, hp, placed_succ, toArray_get, ite_eq_left (by simp), hdo.symm]
+        push_cast; omega
+      · rw [ite_eq_right hv, h.bucket v hv1 hv2 hv3, placed_succ, toArray_get,
+          ite_eq_right (by have := hmin _ hmem; simp only [beq_iff_eq]; omega), Nat.add_zero]
+    · simp only [upd]
+      rw [hp, Int.toNat_natCast]
+      by_cases he : o' = o
+      · subst he; rw [ite_eq_left rfl]
+      · have hne := destOff_inj cs.toArray bmin (o := o') (o' := o) (by simp; omega) (by simp; omega) he
+        rw [ite_eq_right (by omega)]
+        exact h.wp o' (by omega)
+
+/-! ## One cell -/
+
+theorem nontrivialCell_eqc {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet n) {cell1 cell2 : Nat}
+    (st : RefineSt n) (h12 : cell1 < cell2)
+    (he : cmin (countsOf ctx st.lab ws cell1 cell2) = cmax (countsOf ctx st.lab ws cell1 cell2)) :
+    nontrivialCell ctx level ws cell1 cell2 st =
+      { st with longcode := (Hex.GraphIso.Nauty.mash st.longcode
+          (cmin (countsOf ctx st.lab ws cell1 cell2) + cell1)) } := by
+  rw [nontrivialCell, ite_eq_right (by simp; omega), ite_eq_left (by simp only [beq_iff_eq]; exact he)]
+
+theorem nontrivialCell_nec {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet n) {cell1 cell2 : Nat}
+    (st : RefineSt n) (h12 : cell1 < cell2)
+    (he : cmin (countsOf ctx st.lab ws cell1 cell2) ≠ cmax (countsOf ctx st.lab ws cell1 cell2)) :
+    nontrivialCell ctx level ws cell1 cell2 st =
+      nontrivialFix cell1
+        { windowScan level cell1 cell2 (countsOf ctx st.lab ws cell1 cell2)
+            (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st with
+          lab := writeSegment st.lab cell1 (segmentOf st.lab cell1 (countsOf ctx st.lab ws cell1 cell2)
+            (countValues (countsOf ctx st.lab ws cell1 cell2))) } := by
+  rw [nontrivialCell, ite_eq_right (by simp; omega), ite_eq_right (by simp only [beq_iff_eq]; exact he)]
+  simp only [windowScan_lab]
+
+/-- The bounds one cell keeps, against the state `st0` before it. -/
+structure COut (n level : Nat) (st0 st : RefineSt n) (cell2 k : Nat) : Prop where
+  pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
+  pout : ∀ j < n, cell2 < j → st.ptn[j]! = st0.ptn[j]!
+  hint_lt : st.hint < n
+  maxpos_lt : st.maxpos < n
+  nc : st.numcells ≤ st0.numcells + k
+  code : st.longcode < 32768
+
+/-- On the cell's positions, the segment write-back is the placement. -/
+theorem seg_at {lab : Array Nat} {cs : List Nat} {cell1 n : Nat} (hls : lab.size = n)
+    (hc : cell1 + cs.length ≤ n) {o : Nat} (ho : o < cs.length) :
+    (writeSegment lab cell1 (segmentOf lab cell1 cs (countValues cs)))[cell1 +
+        destOff cs.toArray (cmin cs) o]! = lab[cell1 + o]! := by
+  have hsz : cs.toArray.size = cs.length := by simp
+  have hmem : ∀ q, q < cs.toArray.size → cmin cs ≤ cs.toArray[q]! := fun q hq => by
+    rw [toArray_get, getElem!_pos cs q (by omega)]; exact cmin_le (List.getElem_mem _)
+  have hbd : ∀ q, q < cs.toArray.size → cs.toArray[q]! - cmin cs < cmax cs + 1 - cmin cs :=
+    fun q hq => by
+      have h1 := hmem q hq
+      rw [toArray_get, getElem!_pos cs q (by omega)] at h1 ⊢
+      have := le_cmax (List.getElem_mem (l := cs) (by omega : q < cs.length))
+      omega
+  have hcv : countValues cs.toArray.toList =
+      (List.range (cmax cs + 1 - cmin cs)).map (cmin cs + ·) := by
+    rw [List.toList_toArray]; rfl
+  have hlen := seg_length lab cs.toArray cell1 (cmin cs) _ hmem hbd hcv
+  rw [List.toList_toArray] at hlen
+  have hlt := destOff_lt cs.toArray (cmin cs) _ hbd o (by omega)
+  have hw := writeSegment_getElem! (segmentOf lab cell1 cs (countValues cs)) lab cell1
+    (destOff cs.toArray (cmin cs) o) (by omega) (by omega)
+  rw [hw]
+  have hp := segmentOf_getElem!_placement lab cs.toArray cell1 (cmin cs) _ o hcv hmem (by omega)
+    (hbd o (by omega))
+  rw [List.toList_toArray] at hp
+  exact hp
+
+theorem cell_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
+    (H : Hyp ctx ws level P) {s : St} {st : RefineSt n} (hr : Rel P s st) (hok : StOk n level st)
+    {cell1 cell2 : Nat} (h12 : cell1 < cell2) (h2n : cell2 < n)
+    (hh : st.hint < n) (hm : st.maxpos < n) (hc : st.longcode < 32768) :
+    ∃ s', cell P cell1 cell2 s = some s' ∧ Rel P s' (nontrivialCell ctx level ws cell1 cell2 st) ∧
+      COut n level st (nontrivialCell ctx level ws cell1 cell2 st) cell2 (cell2 + 1 - cell1) := by
+  have hlab : ∀ i < n, st.lab[i]! < n := fun i hi =>
+    hok.labOk i (by rw [hok.labSize]; exact hi)
+  have hL := counts_eq H hr hlab (cell1 := cell1) h2n
+  generalize hcs : countsOf ctx st.lab ws cell1 cell2 = cs at hL
+  have hlen : cs.length = cell2 + 1 - cell1 := by rw [← hcs, countsOf_length]
+  have hne : cs ≠ [] := fun h => by rw [h] at hlen; simp at hlen; omega
+  have hcle : ∀ x ∈ cs, x ≤ n := by rw [← hcs]; exact countsOf_le' ctx st.lab ws cell1 cell2
+  have hBn : cmax cs ≤ n := foldl_max_le cs _ (by
+    cases cs with
+    | nil => exact absurd rfl hne
+    | cons c l => exact hcle c (by simp)) hcle
+  have hAB : cmin cs ≤ cmax cs := by
+    cases cs with
+    | nil => exact absurd rfl hne
+    | cons c l => exact Nat.le_trans (cmin_le (by simp)) (le_cmax (c := c) (by simp))
+  have hcount : ∀ o < cs.length,
+      (fun j => if cell1 ≤ j ∧ j < cell1 + (cell2 + 1 - cell1) then
+        ((rowCount P (s.lab j).toNat : Nat) : Int) else s.count j) (cell1 + o) = (cs[o]! : Int) := by
+    intro o ho
+    simp only
+    rw [ite_eq_left (by omega), ← hL, getElem!_pos _ o (by simp; omega)]
+    simp
+  unfold cell
+  dsimp only
+  rw [members_eq]
+  dsimp only
+  rw [hL, H.n_eq, foldl_min_seed hne hcle, foldl_max_seed hne]
+  generalize (fun j => if cell1 ≤ j ∧ j < cell1 + (cell2 + 1 - cell1) then
+      ((rowCount P (s.lab j).toNat : Nat) : Int) else s.count j) = count at hcount ⊢
+  by_cases hE : cmin cs = cmax cs
+  · rw [ite_eq_left hE]
+    refine ⟨_, rfl, ?_, ?_⟩
+    · rw [nontrivialCell_eqc ctx level ws st h12 (hcs ▸ hE), hcs]
+      exact { hr with longcode := by simp only; rw [hr.longcode, mash_eq] }
+    · rw [nontrivialCell_eqc ctx level ws st h12 (hcs ▸ hE)]
+      exact ⟨fun j _ => .inl rfl, fun j _ _ => rfl, hh, hm, Nat.le_add_right _ _, mash_lt' _ _⟩
+  · rw [ite_eq_right hE, ite_eq_right (by omega)]
+    refine ⟨_, rfl, ?_⟩
+    have hmin : ∀ x ∈ cs, cmin cs ≤ x := fun x hx => cmin_le hx
+    have hmax : ∀ x ∈ cs, x ≤ cmax cs := fun x hx => le_cmax hx
+    -- the scan
+    have hS0 : SRel n P.m level cell1 cell2 cs (cmin cs) (cmax cs) st (cmin cs)
+        { c1 := cell1, maxcell := -1,
+          bucket := fill count (zero s.bucket (cmax cs + 1 - cmin cs) (cmin cs))
+            (cell2 + 1 - cell1) cell1,
+          ptn := s.ptn, active := s.active, numcells := s.numcells, hint := s.hint,
+          maxpos := s.maxpos, longcode := s.longcode } cell1 (-1) st :=
+      { pos := rfl
+        pos_eq := by rw [Nat.sub_self, baseOff_zero, Nat.add_zero]
+        maxcell := rfl
+        ptn := hr.ptn
+        psize := hok.ptnSize
+        active := hr.active
+        numcells := hr.numcells
+        hint := hr.hint
+        maxpos := hr.maxpos
+        longcode := hr.longcode
+        todo := fun j hj1 hj2 => by
+          simp only
+          rw [fill_eq, zero_eq]
+          dsimp only
+          rw [ite_eq_left (by omega), Int.zero_add]
+          have : ((List.range (cell2 + 1 - cell1)).countP fun o => (count (cell1 + o)).toNat == j) =
+              (List.range cs.length).countP fun o => cs[o]! == j := by
+            rw [hlen]
+            apply List.countP_congr
+            intro o ho
+            rw [hcount o (by simp at ho; omega), Int.toNat_natCast]
+          rw [this, countP_range_getElem! cs (· == j) cs.length (Nat.le_refl _),
+            List.take_of_length_le (Nat.le_refl _)]
+          rfl
+        done := fun j hj1 hj2 _ => absurd hj2 (by omega)
+        lab := rfl
+        pkeep := fun j _ => .inl rfl
+        pout := fun j _ _ => rfl
+        hint_lt := hh
+        maxpos_lt := hm
+        nc := by omega
+        code := hc }
+    obtain ⟨c1', mc', hS⟩ := scan_sim (M := P.m) (level := level) hlen (by omega) h2n hmin
+      (cmax cs + 1 - cmin cs) (cmin cs) _ cell1 (-1) st (Nat.le_refl _) (by omega) hS0
+    rw [H.level_eq]
+    generalize scan (level : Int) cell1 cell2 (cmax cs + 1 - cmin cs) (cmin cs) _ = r at hS
+    have hcv : (List.range (cmax cs + 1 - cmin cs)).map (cmin cs + ·) = countValues cs := rfl
+    rw [hcv] at hS
+    generalize hst1 : windowScan level cell1 cell2 cs (countValues cs) cell1 (-1) st = st1 at hS
+    -- the placement
+    have hP0 : PInv cell1 cs (cmin cs) (cmax cs) s.lab 0 r.bucket s.workperm :=
+      ⟨fun v hv1 hv2 hv3 => by
+        rw [placed_zero, Nat.add_zero]; exact hS.done v hv1 (by omega) hv3,
+       fun o' ho' => absurd ho' (by omega)⟩
+    have hP := place_sim hmin hmax hcount (cs.length) 0 r.bucket s.workperm (by omega) hP0
+    simp only [Nat.add_zero] at hP
+    rw [hlen] at hP
+    generalize place count s.lab (cell2 + 1 - cell1) cell1 r.bucket s.workperm = pr at hP
+    have hnc := nontrivialCell_nec ctx level ws st h12 (hcs ▸ hE)
+    rw [hcs, hst1] at hnc
+    rw [hnc]
+    have hfx : ∀ s : RefineSt n, (nontrivialFix cell1 s).ptn = s.ptn ∧
+        (nontrivialFix cell1 s).numcells = s.numcells ∧ (nontrivialFix cell1 s).hint = s.hint ∧
+        (nontrivialFix cell1 s).maxpos = s.maxpos ∧ (nontrivialFix cell1 s).longcode = s.longcode ∧
+        (nontrivialFix cell1 s).lab = s.lab ∧
+        (nontrivialFix cell1 s).active = if ¬ s.active.mem cell1 = true then
+          (s.active.insert cell1).erase s.maxpos else s.active :=
+      fun s => by simp only [nontrivialFix]; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hfx { st1 with
+      lab := writeSegment st.lab cell1 (segmentOf st.lab cell1 cs (countValues cs)) }
+    have hlab1 : ∀ i < n, (copy pr.2 (cell2 + 1 - cell1) cell1 s.lab) i =
+        (writeSegment st.lab cell1 (segmentOf st.lab cell1 cs (countValues cs)))[i]! := by
+      intro i hi
+      rw [copy_eq]
+      simp only
+      by_cases hin : cell1 ≤ i ∧ i < cell1 + (cell2 + 1 - cell1)
+      · rw [ite_eq_left hin]
+        have hsz : cs.toArray.size = cs.length := by simp
+        have hbd : ∀ q, q < cs.toArray.size → cs.toArray[q]! - cmin cs < cmax cs + 1 - cmin cs :=
+          fun q hq => by
+            rw [toArray_get, getElem!_pos cs q (by omega)]
+            have := le_cmax (List.getElem_mem (l := cs) (by omega : q < cs.length))
+            omega
+        obtain ⟨o, ho, hoj⟩ := destOff_surj cs.toArray (cmin cs) _ hbd (i - cell1) (by omega)
+        have hi' : i = cell1 + destOff cs.toArray (cmin cs) o := by omega
+        rw [hi', hP.wp o (by omega), seg_at hok.labSize (by omega) (by omega),
+          hr.lab _ (by omega)]
+      · rw [ite_eq_right hin, writeSegment_outside _ _ _ _ (by
+          rw [seg_length st.lab cs.toArray cell1 (cmin cs) (cmax cs + 1 - cmin cs)]
+          · simp; omega
+          · intro q hq; rw [toArray_get, getElem!_pos cs q (by simp at hq; omega)]
+            exact cmin_le (List.getElem_mem _)
+          · intro q hq; simp only [List.size_toArray] at hq
+            rw [toArray_get, getElem!_pos cs q hq]
+            have := le_cmax (List.getElem_mem (l := cs) hq)
+            have := cmin_le (List.getElem_mem (l := cs) hq)
+            omega
+          · rw [List.toList_toArray]; rfl), hr.lab i hi]
+    have hcm : cell1 < 64 * P.m := by have := hS.active.1; omega
+    refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    · intro i hi; rw [g6]; exact hlab1 i hi
+    · intro i hi; rw [g1]; exact hS.ptn i hi
+    · rw [g7]
+      simp only
+      rw [isElt_eq hS.active hcm]
+      by_cases hmem : st1.active.mem cell1 = true
+      · rw [ite_eq_left hmem, ite_eq_right (by simp [hmem])]; exact hS.active
+      · rw [ite_eq_right hmem, ite_eq_left hmem, hS.maxpos, Int.toNat_natCast]
+        exact setRep_delElt (setRep_addElt hS.active (by omega)) _
+    · rw [g2]; exact hS.numcells
+    · rw [g3]; exact hS.hint
+    · rw [g4]; exact hS.maxpos
+    · rw [g5]; exact hS.longcode
+    · have hc1' := hS.pos_eq
+      have := baseOff_le cs.toArray (cmin cs) (cmin cs + (cmax cs + 1 - cmin cs) - cmin cs)
+      simp only [List.size_toArray] at this
+      refine ⟨fun j hj => ?_, fun j hj hj2 => ?_, ?_, ?_, ?_, ?_⟩
+      · rw [g1]; exact hS.pkeep j hj
+      · rw [g1]; exact hS.pout j hj hj2
+      · rw [g3]; exact hS.hint_lt
+      · rw [g4]; exact hS.maxpos_lt
+      · rw [g2]; have := hS.nc; simp only at this ⊢; omega
+      · rw [g5]; exact hS.code
 
 end NautyVerified.RefineCells
