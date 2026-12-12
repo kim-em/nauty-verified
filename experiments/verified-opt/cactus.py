@@ -110,16 +110,17 @@ def render(frames_path, frame_id, variant, out, root=None):
     root = Path(root) if root else Path(frames_path).resolve().parent
     frame = next(f for f in spec["frames"] if f["id"] == frame_id)
     fig = plt.figure(figsize=(9, 6.2), dpi=120)
-    ax = fig.add_axes([0.1, 0.1, 0.86, 0.6])
+    ax = fig.add_axes([0.1, 0.12, 0.86, 0.58])
     run, lines = draw(ax, frame, variant, root)
     meta = run["meta"]
     fig.text(0.1, 0.95, f"{frame['title']}: {variant} nauty, {len(run['graphs'])} instances",
              fontsize=14, weight="bold", color=INK)
     caption = [f"Artifact: {frame['artifact'][variant]}", f"Theorem: {frame['theorem'][variant]}", *lines]
     fig.text(0.1, 0.915, "\n".join(caption), fontsize=8.4, color=INK2, va="top", linespacing=1.45)
-    fig.text(0.1, 0.015, f"{meta['cpu_model']}, CPU {meta['cpu']}, {meta['rounds']} rounds, median per instance; "
-             f"timeout {meta['timeout_s']:g} s; track 4 = gcc as nauty's configure --enable-generic selects "
-             f"(not the default host-tuned -march=native build)", fontsize=7, color=INK2)
+    fig.text(0.1, 0.012, f"{meta['cpu_model']}, CPU {meta['cpu']}, {meta['rounds']} rounds, median per instance, "
+             f"timeout {meta['timeout_s']:g} s. Speedups are track-4 time / entrant time (<1: slower than track 4).\n"
+             f"Track 4 is gcc as nauty's configure --enable-generic selects, not nauty's default host-tuned "
+             f"-march=native build.", fontsize=7, color=INK2, linespacing=1.4)
     fig.savefig(out)
     plt.close(fig)
     return lines

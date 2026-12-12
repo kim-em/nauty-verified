@@ -1,0 +1,24 @@
+{
+ "description": "Frames of the verified-optimization animation (VERIFIED-OPTIMIZATION-PLAN.md section 6). Each frame lists, per variant, its recorded run (bench.py output, relative to this file) and the curves it draws: the current best proved artifact of each track, the track-4 stock line (grey 'proof pending' until proved) and HexGraphIso (dashed). Only proved artifacts become frames (plan section 4).",
+ "frames": [
+  {
+   "id": "0",
+   "title": "Frame 0, baselines",
+   "runs": {"dense": "runs/frame0-dense", "sparse": "runs/frame0-sparse"},
+   "artifact": {
+    "dense": "track 1 stock CompCert4Lean ELF sha256 2f3e216e2c94…51cd (nauty 2.9.3 unmodified)",
+    "sparse": "track 1 stock CompCert4Lean ELF sha256 9e445e8aad6e…a469 (nauty 2.9.3 unmodified)"
+   },
+   "theorem": {
+    "dense": "NautyVerified.Statement.densenauty_compiled_binary_correct (track 4: proof pending)",
+    "sparse": "NautyVerified.Statement.sparsenauty_compiled_binary_correct (track 4: proof pending)"
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {"entrant": "track1-stock-compcert", "label": "Track 1: stock CompCert4Lean", "proved": true, "color": "#257de0"},
+    {"entrant": "track4-gcc-generic", "label": "Track 4: gcc, nauty configure --enable-generic", "proved": false},
+    {"entrant": "hexgraphiso", "label": "HexGraphIso (native Lean)", "reference": true, "color": "#f47230"}
+   ]
+  }
+ ]
+}
