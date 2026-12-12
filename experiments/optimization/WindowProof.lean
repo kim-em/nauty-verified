@@ -1,0 +1,16 @@
+import Candidate
+
+/-! The `window` candidate (`c_source.window_source`, `c/opt/naugraph.c`) is the
+repository's own dense program, so its acceptance is the repository theorem
+after the same two kernel checks of program identity as for stock. -/
+
+namespace NautyVerified.Optimization.Candidate
+
+theorem accepted : Correct := by
+  have fresh : dense.fresh = Source.dense.fresh := by decide +kernel
+  have program : dense.program = Source.dense.program := by rfl
+  unfold Correct
+  rw [fresh, program]
+  exact Statement.densenauty_compiles_and_is_correct
+
+end NautyVerified.Optimization.Candidate
