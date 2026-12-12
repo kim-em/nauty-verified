@@ -35,3 +35,5 @@ import Track4.Lib.NautyStateRegion
 import Track4.Lib.NautyState
 import Track4.Lib.NautyStateSpec
 import Track4.Lib.RomInv
+import Track4.Lib.Canon
+import Track4.Fn.Updatecan

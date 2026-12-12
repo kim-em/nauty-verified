@@ -15,7 +15,8 @@ branch that discharges the site.
 
 | Call site (dense ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| refine 0x4087a8, refine1 0x409098, targetcell 0x40965b, fmperm 0x4073e6, testcanlab 0x407bda, updatecan 0x407d08, doref 0x407864, firstpathnode0 0x4039d7, othernode0 0x402fa7, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| refine 0x4087a8, refine1 0x409098, targetcell 0x40965b, fmperm 0x4073e6, testcanlab 0x407bda, doref 0x407864, firstpathnode0 0x4039d7, othernode0 0x402fa7, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| updatecan 0x407d08 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.dense_updatecan_spec` (Fn/Updatecan.lean), branch lemma `zalloc_back` | done |
 | doref 0x4077c7 | sortparallel | `invarproc != NULL` and the invariant pass ran | `options.invarproc = NULL` (options block); passed to doref as an argument | doref contract | pending |
 | doref 0x40751e, 0x4076fa (`*0xc8(%rsp)`) | invarproc | `invarproc != NULL` | as above | doref contract | pending |
 | nauty 0x4049ea | schreier_check | `options->schreier` | `options.schreier = FALSE` | nauty contract | pending |
