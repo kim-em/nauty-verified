@@ -487,6 +487,65 @@ sparse stock (stdio):
 That is the largest sparse source-level win so far, and it would be larger behind a fast I/O
 layer. It is now proved (section "hitlist" above).
 
+### After loopsout, with equal I/O
+
+The same CompCert objects are linked against `counters/io_fast.c` (the guarded loopsout
+`sparse.s`, and trivout3a for dense) and compared with track 4's gcc ELFs. This is a
+measurement aid only; the frames keep `io_stdio.c`. `counts.py`, base CompCert, candidate gcc,
+3 rounds, as total (paired geomean):
+
+| Program | Instructions | Cycles |
+| --- | --- | --- |
+| sparse loopsout, fast I/O vs gcc | 1.568 (1.659) | 1.333 (1.417) |
+
+The sparse cycle gap fell from 1.531 (stock) to 1.333. Per function, from `profile.py`
+(1 round, Mcycles). gcc's `refine_sg` and `targetcell_sg` include what it inlined:
+
+| Sparse function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 9026 | 6921 |
+| `refine_sg` + `refine_sg_hits` + `refine_sg_trivhits` | 1914 + 1408 + 648 = 3970 | 3051 |
+| `bestcell_sg` + `targetcell_sg` | 1519 + 50 = 1569 | 1593 |
+| `sortints` | 865 | 614 |
+| `cheapautom_sg` + `isautom_sg` | 372 + 315 = 687 | 233 + 206 = 439 |
+| `nauty_zalloc` (harness) | 213 | 24 (`calloc`) |
+| `nv_read` + `peek` + `nv_write` | 994 | 717 |
+| `main` | 159 | 60 |
+
+| Dense function (trivout3a) | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 30806 | 34440 |
+| `refine` + `refine_trivial` | 9715 + 9977 = 19691 | 25128 |
+| `bestcell` + `targetcell` | 5639 + 24 = 5663 | 6012 |
+| `isautom` | 2043 | 1534 |
+| `nextelement` | 1396 | 613 |
+| `permset` | 374 | 235 |
+| `cheapautom` | 296 | 219 |
+
+- **Sparse.** `bestcell_sg` is now at parity with gcc, because hitlist does less work than
+  stock's two passes. The remaining gap is `refine_sg` (1.30×, about 920 Mcycles), then
+  `sortints` (1.41×), `isautom_sg`/`cheapautom_sg`, and the harness's byte-loop
+  `nauty_zalloc`, which is outside the verified program.
+- **Dense.** CompCert is ahead in total. It is behind in `isautom` and in `nextelement`, which
+  `isautom` calls once per row element.
+
+### Measured after loopsout, not yet proved
+
+3 rounds, as total (paired geomean). The sparse rows are against guarded loopsout
+(`d551c14c…`), the dense row against guarded trivout3a (`7ce99280…`):
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| `bcout` (sparse) | bestcell_sg's per-cell hit count outlined into `bestcell_sg_count`, with a row pointer | 1.021 (1.014) | 1.021 (1.007) |
+| `sortsmall` (sparse) | refine_sg's two HITCELL sorts insertion-sort short arrays before calling `sortints` | 1.001 (1.003) | 1.004 (1.003) |
+| `isautomw` (dense) | isautom walks each row's setwords with `TAKEBIT`, with no `nextelement` call per element | 1.023 (1.021) | 1.024 (1.017) |
+
+- `sortsmall` shows that `sortints`' cost is not the call and stack setup on short arrays.
+- `bcout` is at the 2% bar in total and below it in geomean.
+- `isautomw` is the clearest of the three. Proving it means re-proving isautom's row scan
+  with the leftbit `FIRSTBITNZ` inline. The new locals must reuse names naugraph.c already
+  has, so that the dense identifier numbering stays the same.
+
 ## The compiler: verified passes left off
 
 `Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:
