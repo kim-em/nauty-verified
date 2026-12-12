@@ -113,8 +113,8 @@ abbrev countRestG (hd : statement → statement) (t1 t2 t3 : Common.AST.ident) :
     .Sskip
 
 theorem countRest_D0 : countRest =
-    countRestG (cntHeadW (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724) (idOf 729)
-      (idOf 730) := rfl
+    countRestG (cntHeadW (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723) (idOf 728)
+      (idOf 729) := rfl
 
 theorem countRest_D1 : Refine1.countRest =
     countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest) (idOf 718) (idOf 720)
@@ -197,7 +197,7 @@ theorem SpOk.mono {Sp : temp_env → mem → Prop} {L : Loc} {T T' : List Common
 
 /-- `refine`'s. -/
 abbrev cntTemps : List Common.AST.ident :=
-  cntTempsG (idOf 724) (idOf 729) (idOf 730) [idOf 725, idOf 726, idOf 727, idOf 728]
+  cntTempsG (idOf 723) (idOf 728) (idOf 729) [idOf 724, idOf 725, idOf 726, idOf 727]
 
 theorem cntTemps_away {t1 t2 t3 : Common.AST.ident} {hts : List Common.AST.ident}
     (hT : NTemps ([t1, t2, t3] ++ hts)) :

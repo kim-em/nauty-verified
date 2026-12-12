@@ -173,7 +173,7 @@ def main():
     with tempfile.TemporaryDirectory() as path:
         rewrites = {} if args.candidate == "none" else {unit: table[args.candidate]}
         if args.variant == "dense" and args.candidate == "none":
-            raise SystemExit("dense: name a candidate (window2 is the repository's)")
+            raise SystemExit("dense: name a candidate (trivout3a is the repository's)")
         candidate_sha = build(args.variant, rewrites, compcert, args.includes,
                               Path(path), args.out / "candidate", args.passes)
     if args.build_only:

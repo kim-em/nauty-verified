@@ -227,7 +227,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
     have hM1 : D1.okM (L.withWork capW bW L.capS bS capB bB).M := hL
-    refine wp_mainLoopG D1_sem (by decide) hM1 hok (fun hm ht hi hnc hs hsp hQ =>
+    refine wp_mainLoopG D1_sem (by decide) hM1 hok (fun hm ht hi _ hnc hs hsp hQ =>
         wp_trivial1 hM1 hok hm ht hi hnc hs hsp hQ) (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ ?_
     intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=

@@ -55,9 +55,9 @@ abbrev cellNG (hd1 : statement → statement) (tA tB : Common.AST.ident) (cr sp 
       (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.cnt)) (ci 1 tint)))
         (.Ssequence cr sp))))
 
-theorem cellN_D0 : cellN = cellNG (cntHeadW (idOf 718) (idOf 719) (idOf 720) (idOf 721)) (idOf 722)
-    (idOf 723) (countRestG (cntHeadW (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724)
-      (idOf 729) (idOf 730)) (splitNG D0 (idOf 731)) := rfl
+theorem cellN_D0 : cellN = cellNG (cntHeadW (idOf 717) (idOf 718) (idOf 719) (idOf 720)) (idOf 721)
+    (idOf 722) (countRestG (cntHeadW (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723)
+      (idOf 728) (idOf 729)) (splitNG D0 (idOf 730)) := rfl
 
 theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 715)) rest)
     (idOf 716) (idOf 717) (countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest)
@@ -183,7 +183,7 @@ theorem place_target {n : Nat} {cs : List Nat} {lab : Array Nat} {cell1 cell2 : 
   exact h
 
 /-- `refine`'s temporaries of `splitN`. -/
-abbrev splitTemps : List Common.AST.ident := splitTempsG (idOf 731)
+abbrev splitTemps : List Common.AST.ident := splitTempsG (idOf 730)
 
 theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps [t])
     {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc} {ctx : Ctx n}
@@ -433,8 +433,8 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
 
 /-- `refine`'s temporaries of one cell. -/
 abbrev cellTemps : List Common.AST.ident :=
-  cellTempsG (idOf 724) (idOf 729) (idOf 730) [idOf 725, idOf 726, idOf 727, idOf 728]
-    [idOf 718, idOf 719, idOf 720, idOf 721] (idOf 722) (idOf 723) (idOf 731)
+  cellTempsG (idOf 723) (idOf 728) (idOf 729) [idOf 724, idOf 725, idOf 726, idOf 727]
+    [idOf 717, idOf 718, idOf 719, idOf 720] (idOf 721) (idOf 722) (idOf 730)
 
 theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AST.ident}
     {tA tB t t1 t2 t3 : Common.AST.ident} (hT : NTemps ([tA, tB, t, t1, t2, t3] ++ hts2 ++ hts1))

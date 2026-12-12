@@ -1,6 +1,6 @@
 import Candidate
 
-/-! The repository's own candidate (`c_source.candidate_source`, currently `window2`,
+/-! The repository's own candidate (`c_source.candidate_source`, currently `trivout3a`,
 i.e. `c/opt/naugraph.c`) is the repository's dense program, so its acceptance is the repository theorem
 after the same two kernel checks of program identity as for stock. -/
 

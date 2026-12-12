@@ -49,7 +49,7 @@ def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 23
 def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 67
 def main : Common.Values.block := PArith.BinPos.Pos.of_nat 77
 def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 175
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 309
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 310
 def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 2
 def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 243
 end Block
