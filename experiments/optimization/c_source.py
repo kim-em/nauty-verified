@@ -651,6 +651,108 @@ def sparse_loops_out_source(original, hits=True, triv=True):
     return text
 
 
+BC_LOOP = """        hitcells = 0;
+        for (j = 0; j < di; ++j)
+        {
+            k = NNTCELL[e[vi+j]];
+            if (k != n)
+            {
+                if (HITS[k] == 0) stack[hitcells++] = k;
+                ++HITS[k];
+            }
+        }
+        for (h = 0; h < hitcells; ++h)
+        {
+            k = stack[h];
+            if (HITS[k] < SIZE[k]) ++COUNT[i];
+            HITS[k] = 0;
+        }
+"""
+
+BC_COUNT_FN = """static int
+bestcell_sg_count(int *e, size_t vi, int di, int n, int *nntc, int *hts, int *stk, int *sz)
+{
+    int k,hitcells,h,cnt;
+    int *ep;
+
+    hitcells = 0;
+    ep = e + vi;
+    for (; di > 0; --di)
+    {
+        k = nntc[*ep];
+        ++ep;
+        if (k != n)
+        {
+            if (hts[k] == 0) stk[hitcells++] = k;
+            ++hts[k];
+        }
+    }
+    cnt = 0;
+    for (h = 0; h < hitcells; ++h)
+    {
+        k = stk[h];
+        if (hts[k] < sz[k]) ++cnt;
+        hts[k] = 0;
+    }
+    return cnt;
+}
+"""
+
+
+def _add_after_bestcell_sg(text, sig, fn):
+    text = replace_once(text, "static int\nbestcell_sg(graph *g, int *lab",
+                        sig + ";\n\nstatic int\nbestcell_sg(graph *g, int *lab")
+    i, j = _region(text, "static int\nbestcell_sg(graph *g, int *lab", "\n}\n")
+    return text[:j + 3] + "\n" + fn + text[j + 3:]
+
+
+def sparse_bc_out_source(original, base=None):
+    """loopsout, with bestcell_sg's per-cell hit count outlined into `bestcell_sg_count`,
+    which reads the arrays through its parameters and walks the row with a pointer."""
+    text = (base or sparse_loops_out_source)(original)
+    text = replace_once(text, BC_LOOP,
+                        "        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);\n")
+    return _add_after_bestcell_sg(text, BC_COUNT_FN[:BC_COUNT_FN.index("\n{")], BC_COUNT_FN)
+
+
+SORT_SMALL_FN = """
+static void
+sortints_small(int *x, int n)
+{
+    int i,j,t;
+
+    if (n >= 11)
+    {
+        sortints(x,n);
+        return;
+    }
+    for (i = 1; i < n; ++i)
+    {
+        t = x[i];
+        for (j = i; x[j-1] > t; )
+        {
+            x[j] = x[j-1];
+            if (--j == 0) break;
+        }
+        x[j] = t;
+    }
+}
+"""
+
+
+def sparse_sort_small_source(original, base=None):
+    """loopsout, with refine_sg's two `sortints(HITCELL,hitcells)` calls going through
+    `sortints_small`, which insertion-sorts short arrays itself (sortints' own cutoff, 11)
+    and leaves longer ones to sortints."""
+    text = (base or sparse_loops_out_source)(original)
+    inst = '#define SORT_NAME sortints\n#define SORT_TYPE1 int\n#include "sorttemplates.c"\n'
+    text = replace_once(text, inst, inst + SORT_SMALL_FN)
+    call = "if (hitcells > 1) sortints(HITCELL,hitcells);"
+    if text.count(call) != 2:
+        raise ValueError("expected refine_sg's two HITCELL sorts")
+    return text.replace(call, "if (hitcells > 1) sortints_small(HITCELL,hitcells);")
+
+
 SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_source,
                      "hlmarks": lambda o: sparse_marks_source(sparse_hitlist_source(o)),
                      "hitsout": sparse_hits_out_source,
@@ -662,6 +764,8 @@ SPARSE_CANDIDATES = {"marks": sparse_marks_source, "hitlist": sparse_hitlist_sou
                      "sgout2": lambda o: sparse_triv_out_source(
                          o, base=lambda q: sparse_hits_out_source(q, hoist=True, pointer=True)),
                      "loopsout": sparse_loops_out_source,
+                     "bcout": sparse_bc_out_source,
+                     "sortsmall": sparse_sort_small_source,
                      "hitsout2": lambda o: sparse_loops_out_source(o, triv=False),
                      "trivout2": lambda o: sparse_loops_out_source(o, hits=False),
                      "sgout3": lambda o: sparse_starts_out_source(o, base=lambda p: sparse_triv_out_source(
