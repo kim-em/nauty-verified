@@ -719,25 +719,28 @@ def AutosAt {n : Nat} (ws : BitVec 64) (M capD : Nat) (autos : Array (VSet n × 
 
 /-- A `DYNALLSTAT` block: `cap` cells of `k` bytes at the pointer `p` (both as the values of
 their statics), contents unknown. With `cap = 0` it is empty, whatever `p` holds. A nonempty
-block does not wrap (`0 ≤ p`, `p + k * cap ≤ 2^47`, which `nauty_zalloc`'s contract gives for
+block does not wrap (`0 ≤ p`, `p + k * cap ≤ 2^47`; the size cell is nonnegative, since code compares it unsigned, which `nauty_zalloc`'s contract gives for
 fresh blocks): code that reuses a cached block compares `p < p + k * m`. -/
 def DynBlock (k : Nat) (cap p : Int) : Mem 64 → Prop := fun m =>
-  (cap.toNat = 0 ∨ (0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47)) ∧
+  0 ≤ cap ∧ (cap.toNat = 0 ∨ (0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47)) ∧
     Owned (k * cap.toNat) (BitVec.ofInt 64 p) m
 
 theorem DynBlock.bound {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m)
     (hc : cap.toNat ≠ 0) : 0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47 :=
-  h.1.resolve_left hc
+  h.2.1.resolve_left hc
+
+theorem DynBlock.cap_nonneg {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m) :
+    0 ≤ cap := h.1
 
 theorem DynBlock.owned {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m) :
-    Owned (k * cap.toNat) (BitVec.ofInt 64 p) m := h.2
+    Owned (k * cap.toNat) (BitVec.ofInt 64 p) m := h.2.2
 
-theorem DynBlock.intro {k : Nat} {cap p : Int} {m : Mem 64}
+theorem DynBlock.intro {k : Nat} {cap p : Int} {m : Mem 64} (hc : 0 ≤ cap)
     (hb : cap.toNat = 0 ∨ (0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47))
-    (h : Owned (k * cap.toNat) (BitVec.ofInt 64 p) m) : DynBlock k cap p m := ⟨hb, h⟩
+    (h : Owned (k * cap.toNat) (BitVec.ofInt 64 p) m) : DynBlock k cap p m := ⟨hc, hb, h⟩
 
 theorem DynBlock.zero (k : Nat) (p : Int) : DynBlock k 0 p = emp := by
-  funext m; simp only [DynBlock, Int.toNat_zero, true_or, true_and, Nat.mul_zero]
+  funext m; simp only [DynBlock, Int.le_refl, Int.toNat_zero, true_or, true_and, Nat.mul_zero]
   have h : Owned 0 (BitVec.ofInt 64 p) = emp := by simp
   rw [h]
 
