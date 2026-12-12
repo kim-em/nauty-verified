@@ -1052,6 +1052,77 @@ Quot.sound], and so do `densenauty_compiles_and_is_correct` and
 | dense | 1.046 (1.034) | 1.036 (1.022) | 1.040 (1.024) |
 | sparse | 1.046 (1.062) | 1.051 (1.045) | 1.054 (1.025) |
 
+### Staged allocation certificates for the hosted runner
+
+The CI runner (commit `821ff0c` on main) has 4 cores and 16 GB, and runs two Lake jobs at a
+time. The target is no module over about 10 min and peaks under about 7 GB.
+
+`Build/StagedAllocation.lean` generalizes refine_sg's split to any function, dense or sparse.
+- `prepare_allocation` publishes the input and the native trace.
+- `allocation_stage` proves one checkpoint per module, using the generator the one-module
+  certificate uses: `built`, `cleaned`, `validator`, `round<k>.prepared`, `round<k>.colored`.
+  A large round's colouring can instead be split into `data`, `liveness`, `interference`,
+  `worklist` (start plus the single-interval worklist replay), `assign` and `join`.
+- `certify_allocation from_prepared` composes the checkpoints, through
+  `SparseAllocationCertificate.verifyPrepared`.
+
+`scripts/staged_allocation_modules.py` writes the modules from a table of functions and per-round
+choices. Cutting the worklist into intervals (refine_sg's `ColorWorkIntervals`) was tried and
+lost: every interval boundary costs minutes in its bounds, endpoint and join modules. The
+four functions took 30 min wall with four intervals per round, against 8 min without.
+
+Each module re-checked alone against built oleans (`.lake/tools/peaks.py`). Before: 4 at a
+time. After: 8 at a time.
+
+| Function | Before: wall, peak | After: slowest module | After: largest peak |
+| --- | --- | --- | --- |
+| dense refine (2 rounds) | 1752 s, 9.87 GB | 437 s (round 2 worklist) | 7.84 GB (validator, 41 s) |
+| dense refine1 (4 rounds) | 2549 s, 9.57 GB | 330 s (round 4 worklist) | 6.80 GB (validator, 32 s) |
+| sparse nauty (2 rounds) | 1487 s, 6.21 GB | 340 s (built) | 4.57 GB |
+| sparse sortweights (4 rounds) | 1211 s, 6.74 GB | about 350 s (a round's colouring) | 4.71 GB (validator) |
+
+The rebuild then showed three more modules near or over the limit under full load:
+`distances_sg` (681 s), `firstpathnode0` (563 s) and `sortindirect` (517 s). They are staged
+the same way; their slowest modules now take 187 s.
+
+The rebuild of the whole allocation layer under `Statement.Final` and `SparseFinal` took
+11:42 wall, peak 5.4 GB for Lake's whole process tree. It took 43 min before.
+
+The one module over 7 GB is refine's validator (7.84 GB, 41 s). It is one `kernel_run` of
+`Allocation.check_function`, whose cost is the allocator's own backward dataflow analysis.
+Sharding it like the value analysis would need each `eqs` boundary state reified with a proof
+of its `eqs_same` field, so it is left as one module. On the runner it fits when built one
+module at a time; `scripts/ci-heavy-modules.txt` on main should be regenerated with
+`ci_heavy_modules.py` at the merge.
+
+### Tailcall on top of the trio (measured, not proved)
+
+`explore.py --passes constprop,cse,redundancy` reproduces both guarded trio ELFs byte for byte
+(`3e1b9b24…`, `a44b9adb…`). Adding `tailcall` gives (counts.py, 5 rounds, base = trio guard,
+total (paired)):
+
+| Program | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dense (`5aa83f38…`) | 1.000 (1.000) | 1.000 (0.999) | 0.994 (0.980) |
+| sparse (`a5859ee7…`) | 1.000 (1.000) | 0.992 (0.998) | 0.988 (1.012) |
+
+No gain on either program, so it is not proved.
+
+### Earlier near-misses under the trio (measured, not proved)
+
+Each is rebuilt on the current default (`w2swar`, `w2hoist` on isautomw2; `bcmarks`,
+`bcqsbrk` on bcout; `c_source.py`) with the trio passes, against the trio guards, 5 rounds:
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| `w2swar` (SWAR popcount) | 0.959 (0.952) | 0.926 (0.925) | 0.923 (0.913) |
+| `w2hoist` (refine's work arrays through locals) | 1.002 (1.003) | 0.999 (0.999) | 1.002 (1.005) |
+| `bcmarks` (refine_sg's mark arrays through locals) | 1.000 (0.999) | 0.975 (0.988) | 0.966 (0.980) |
+| `bcqsbrk` (sortints partition loops with `break`) | 1.000 (1.000) | 1.003 (1.003) | 1.000 (0.991) |
+
+None reaches the bar. With CSE the hoisted loads are already shared, so `hoist` and `marks` no
+longer remove anything; SWAR is still a call per word.
+
 ### Remaining ideas
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.

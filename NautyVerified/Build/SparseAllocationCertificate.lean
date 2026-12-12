@@ -147,6 +147,16 @@ private def verifySparse (o : Output) (name : Ident) (staged prepared : Bool) (h
   elabCommand (← `(attribute [sparse_allocation] $(o.ref `rtl_eq) $(o.ref `regalloc_eq)
     $(o.ref `validator_accepts) $(o.ref `transf_eq)))
 
+/-- Resume a prepared certificate (`StagedAllocation`) for a function read from `source`,
+in the current namespace, with checkpoint proofs `hints`. -/
+def verifyPrepared (source : InputSource) (name : Ident) (hints : NameMap Term) (sparse : Bool) :
+    CommandElabM Unit := do
+  let o : Output := ⟨.anonymous, ← getCurrNamespace⟩
+  verify source o name true true (← IO.mkRef hints)
+  if sparse then
+    elabCommand (← `(attribute [sparse_allocation] $(o.ref `rtl_eq) $(o.ref `regalloc_eq)
+      $(o.ref `validator_accepts) $(o.ref `transf_eq)))
+
 /-- Certify an internal function from a supplied RTL program using the staged checker. -/
 def verifyStaged (o : Output) (name : Ident) (source : InputSource) : CommandElabM Unit := do
   verify source o name true false (← IO.mkRef {})

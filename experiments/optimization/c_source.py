@@ -14,7 +14,7 @@ def replace_once(text, old, new):
 
 
 def swar_source(original):
-    text = original.read_text()
+    text = _text(original)
     marker = '#include "nauty.h"'
     # Keep CompCert's generated names for the anonymous stats and dispatch
     # structs identical in every unit by introducing the helper after the header.
@@ -64,10 +64,10 @@ def _region(text, start, end):
     return i, j
 
 
-def hoist_source(original):
-    """window2, with refine's nontrivial pass reading `workset`, `bucket` and
+def hoist_source(original, base=None):
+    """window2 (or `base`), with refine's nontrivial pass reading `workset`, `bucket` and
     `workperm` through locals instead of reloading the globals."""
-    text = bestcell_window_source(original)
+    text = (base or bestcell_window_source)(original)
     text = replace_once(text, "    int cnt,bmin,bmax,wlo,wn;\n",
                         "    int cnt,bmin,bmax,wlo,wn;\n    set *wss;\n    int *bkt,*wpm;\n")
     i, j = _region(text, "        else        /* nontrivial splitting cell */", "    longcode = MASH(longcode,*numcells);")
@@ -1323,6 +1323,13 @@ def trivial_scan_source(original, base=None, pointer=False):
 CANDIDATES["trivscan"] = trivial_scan_source
 CANDIDATES["trivscanp"] = lambda o: trivial_scan_source(o, pointer=True)
 
+
+# Earlier near-misses on top of the current defaults, re-measured under the trio configuration.
+CANDIDATES.update({"w2swar": lambda o: swar_source(isautom_words2_source(o)),
+                   "w2hoist": lambda o: hoist_source(o, base=isautom_words2_source)})
+SPARSE_CANDIDATES.update({
+    "bcmarks": lambda o: sparse_marks_source(sparse_bc_out_source(o)),
+    "bcqsbrk": lambda o: sparse_sortints_source(sortints_qsbrk_fn(), base=sparse_bc_out_source)(o)})
 
 candidate_source = isautom_words2_source
 sparse_candidate_source = sparse_bc_out_source
