@@ -203,7 +203,9 @@ and `refine_cells` is a CompCert external with semantics
   assembly is unchanged.
 
 With the self-copy the linked ELF (`ed3d1ecf…`) runs 10.802 G instructions,
-1.719x total and 1.111x paired against frame 7.
+1.719x total and 1.111x paired against frame 7. Rebased on track 1's isautomw2
+(`ae23e8f8…`) it runs 10.858 G: isautomw2 no longer calls `nextelement`, so the
+leaf saves less there (against isautomw2 itself, 18.639 G, 1.717x and 1.112x).
 
 **Model.** `NautyVerified/Proofs/RefineCells/Model.lean` mirrors the C loop by
 loop on decoded contents (`RefineCells.run`) and on the region bytes
