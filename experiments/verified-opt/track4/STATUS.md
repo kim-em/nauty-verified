@@ -15,10 +15,12 @@ branch that discharges the site.
 
 | Call site (dense ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| refine 0x4087a8, refine1 0x409098, targetcell 0x40965b, fmperm 0x4073e6, testcanlab 0x407bda, doref 0x407864, firstpathnode0 0x4039d7, othernode0 0x402fa7, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| refine 0x4087a8, refine1 0x409098, targetcell 0x40965b, doref 0x407864, firstpathnode0 0x4039d7, othernode0 0x402fa7, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| fmperm 0x4073e6 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.dense_fmperm_spec` (Fn/Fmperm.lean): the `je` at chunk041 index 24 is not taken, by `Fmperm.after_zalloc_spec` (used in `Fmperm.alloc_path`) | done (uncommitted) |
+| testcanlab 0x407bda | alloc_error | `DYNALLOC` result is NULL (workperm and workset) | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.dense_testcanlab_spec` (Fn/Testcanlab.lean): the `je` at chunk046 index 25 (workperm) is not taken, by `Testcanlab.wpz_back` (via `wpb_proc`); the `je` at index 39 (workset), by `Testcanlab.wsz_back` (via `wsb_proc`) | done (uncommitted) |
 | updatecan 0x407d08 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.dense_updatecan_spec` (Fn/Updatecan.lean), branch lemma `zalloc_back` | done |
-| doref 0x4077c7 | sortparallel | `invarproc != NULL` and the invariant pass ran | `options.invarproc = NULL` (options block); passed to doref as an argument | doref contract | pending |
-| doref 0x40751e, 0x4076fa (`*0xc8(%rsp)`) | invarproc | `invarproc != NULL` | as above | doref contract | pending |
+| doref 0x407864 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `dense_doref_spec`, `Doref.seg_stored` (Fn/Doref/Alloc.lean) | done |
+| doref 0x4075aa (`call *%rbx`), 0x4075ca (memset), 0x4076fa (second refproc call), 0x4077c7 (sortparallel) | invarproc, memset, refproc, sortparallel on the invariant path | `invarproc != NULL` (`test %rbx,%rbx; je` at 0x40752c) | the stack argument `invarproc` is the cell `0` (doref's precondition `Doref.DArgs`); the callers pass options.invarproc = NULL | `dense_doref_spec`, `Doref.seg_tail` (Fn/Doref/Tail.lean): the jump is taken since rbx = 0 | done (the caller must still establish the argument) |
 | nauty 0x4049ea | schreier_check | `options->schreier` | `options.schreier = FALSE` | nauty contract | pending |
 | nauty 0x404b95 | newgroup | `doschreier` | as above | nauty contract | pending |
 | nauty 0x404946, 0x40495b | freeschreier, schreier_freedyn | `doschreier` | as above | nauty contract | pending |

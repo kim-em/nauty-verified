@@ -37,3 +37,5 @@ import Track4.Lib.NautyStateSpec
 import Track4.Lib.RomInv
 import Track4.Lib.Canon
 import Track4.Fn.Updatecan
+import Track4.Lib.Refine
+import Track4.Fn.Doref
