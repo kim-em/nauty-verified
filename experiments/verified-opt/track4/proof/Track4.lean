@@ -47,3 +47,4 @@ import Track4.Fn.Search.Spec
 import Track4.Fn.Search.Firstpath.Frame
 import Track4.Fn.Search.Firstpath.Entry
 import Track4.Fn.Targetcell
+import Track4.Fn.Exit
