@@ -87,7 +87,7 @@ first two are done.
    `S`, with axioms propext, Classical.choice and Quot.sound only. The
    routine's Kraken-defined semantics is then shown equal to `Sem S`, as
    `frameExternal_eq` does for the leaf.
-3. **Clight agreement (open).** The result memory of `Sem S` is the canonical
+3. **Clight agreement.** The result memory of `Sem S` is the canonical
    `storebytes` chain, but the C function's exit memory comes from its own
    stores. CompCert memories are equal only if their contents maps are
    represented identically. A location with an explicit `Undef` entry differs
@@ -97,18 +97,21 @@ first two are done.
    specification stated with loads and `Mem.unchanged_on` does not determine
    the representation. So the recorded call's memory and the external's memory
    are known to agree only up to *contents equality*: the same `ZMap.get` at
-   every location, the same permissions and the same `nextblock`. The plan is to prove that a Clight
-   execution under `hybridCalls` transfers between memories with equal
-   contents. That is a per-constructor lemma over Clight steps and expression
-   evaluation, in the style of `ExternalClight.transfer_step`, plus one fact
-   per external call that it reads memory only through loads. The certificate
-   needed from track 1's specification of the outlined function is:
+   every location, the same permissions and the same `nextblock`
+   (`SameContents.Same`). Every memory operation preserves `Same`
+   (`SameContents.lean`), and so does every Clight step and run
+   (`SameClight.lean`: `SameState.step`, `SameState.star`), given that each
+   external call does (`Respects`). The certificate needed from the
+   specification of the outlined function is:
    - the final contents of each written region;
    - `Mem.unchanged_on` outside the regions;
    - unchanged permissions and `nextblock` (no address-taken locals and no calls).
 
-   With a lemma that a call-free Clight run stores only at writable locations,
-   these give contents equality with `Sem S`.
+   The last item and the contents of locations that are not even readable come
+   from `Frame.star`: a run of `Quiet` states (no local variables, no builtins,
+   no external calls) keeps permissions and `nextblock` and changes only
+   locations writable at its start. With these, the exit memory is `Same` as
+   the `storebytes` chain of `Sem S`.
 
 **ABI.** `Realizes` already relates the post-call memory `m'` to native memory.
 A writing routine needs two more facts. First, the placement must keep

@@ -95,7 +95,7 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     python3 "$here/layout.py" "$sparse_elf" sparseLeafLayout
 } > "$work/modules/SparsePrograms.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,Footprint}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,Footprint,SameContents,SameClight}.lean "$work/modules/"
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
 # to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
 # checked only with HYBRID_ROUTE_A=1.
@@ -119,7 +119,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal Mixed External ExternalTarget RegisterMoves ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Footprint Audit; do
+    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal Mixed External ExternalTarget RegisterMoves ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Footprint SameContents SameClight Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -128,9 +128,12 @@ import DenseMixed
 import Track2
 import SparseTrack2
 import Footprint
+import SameClight
 import Audit
 #audit NautyVerified.Hybrid.densenauty_track2
 #audit NautyVerified.Hybrid.Footprint.properties
+#audit NautyVerified.Hybrid.SameContents.SameState.star
+#audit NautyVerified.Hybrid.SameContents.Frame.star
 #audit NautyVerified.Hybrid.densenauty_track2_correct
 #audit NautyVerified.Hybrid.Abi.leaf_bridge
 #audit NautyVerified.Hybrid.Abi.external_bridge
