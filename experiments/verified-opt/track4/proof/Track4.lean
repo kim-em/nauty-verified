@@ -26,3 +26,8 @@ import Track4.Fn.Memcpy
 import Track4.Fn.Malloc
 import Track4.Fn.Calloc
 import Track4.Fn.Isautom
+import Track4.Lib.Memset
+import Track4.Fn.Free
+import Track4.Fn.Permset
+import Track4.Fn.Fmptn
+import Track4.Fn.Breakout
