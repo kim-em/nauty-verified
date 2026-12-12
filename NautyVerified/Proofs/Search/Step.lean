@@ -266,7 +266,8 @@ theorem WorkAt.next {n : Nat} {m m' : mem} {S : SLoc} {L : List block} (h : Work
     (fSB : ¬ Mem.valid_block m bS' → ¬ Mem.valid_block m bB' → 0 < cS' → 0 < cB' → bS' ≠ bB')
     (fNW : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bW' → 0 < cN' → 0 < cW' → bN' ≠ bW')
     (fNS : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bS' → 0 < cN' → 0 < cS' → bN' ≠ bS')
-    (fNB : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bB' → 0 < cN' → 0 < cB' → bN' ≠ bB') :
+    (fNB : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bB' → 0 < cN' → 0 < cB' → bN' ≠ bB')
+    (hc' : Refine.CellsOk m') :
     WorkAt n m' S L := by
   obtain ⟨cW, bW, cS, bS, cB, bB, cN, bN, dW, dS, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.arr
@@ -277,7 +278,7 @@ theorem WorkAt.next {n : Nat} {m m' : mem} {S : SLoc} {L : List block} (h : Work
   exact ⟨⟨cW', bW', cS', bS', cB', bB', cN', bN', dW', dS', dB', dN',
     slot_notin hL nW rW, slot_notin hL nS rS, slot_notin hL nB rB, slot_notin hL nN rN,
     slot_ne dW dS pWS rW rS fWS, slot_ne dW dB pWB rW rB fWB, slot_ne dS dB pSB rS rB fSB,
-    slot_ne dN dW pNW rN rW fNW, slot_ne dN dS pNS rN rS fNS, slot_ne dN dB pNB rN rB fNB⟩⟩
+    slot_ne dN dW pNW rN rW fNW, slot_ne dN dS pNS rN rS fNS, slot_ne dN dB pNB rN rB fNB⟩, hc'⟩
 
 /-- An unchanged pair. -/
 theorem SlotRel.unch {m m' : mem} {W : block → Prop} {bp bs : block} {k c : Nat} {b : block}
@@ -400,8 +401,8 @@ theorem SearchAt.afterWP {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       Block.naugraphBucket, Block.naugraphBucketSz, Block.nautilWorkperm, Block.nautilWorkpermSz]) ∨
       (0 < cW ∧ z = bW) ∨ (z ∉ S.blocks ∧ ¬ IsWork m z))
     {cap' : Nat} {b' : block} (dW' : DynAt m' Block.naugraphWorkperm Block.naugraphWorkpermSz 4 cap' b')
-    (hrel : (cap' = cW ∧ b' = bW) ∨ ¬ Mem.valid_block m b') :
-    WorkMono m m' ∧ WorkAt n m' S S.blocks := by
+    (hrel : (cap' = cW ∧ b' = bW) ∨ ¬ Mem.valid_block m b')
+    (hc' : Refine.CellsOk m') : WorkMono m m' ∧ WorkAt n m' S S.blocks := by
   obtain ⟨cW0, bW0, cS, bS, cB, bB, cN, bN, dW0, dS, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.work.arr
   have hcW : cW0 = cW := by
@@ -444,7 +445,7 @@ theorem SearchAt.afterWP {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fresh_old' dS) (fresh_old' dB) (fresh_old dS) (fresh_old dN) (fresh_old dN)
-      (fresh_old dN)⟩
+      (fresh_old dN) hc'⟩
 
 /-- After a call that reallocates naugraph.c's `workperm` and `workset`. -/
 theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}
@@ -461,8 +462,8 @@ theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st :
     (dS' : DynAt m' Block.naugraphWorkset Block.naugraphWorksetSz 8 cS' bS')
     (hrW : (cW' = cW ∧ bW' = bW) ∨ ¬ Mem.valid_block m bW')
     (hrS : (cS' = cS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS')
-    (hne : 0 < cW' → 0 < cS' → bW' ≠ bS') :
-    WorkMono m m' ∧ WorkAt n m' S S.blocks := by
+    (hne : 0 < cW' → 0 < cS' → bW' ≠ bS')
+    (hc' : Refine.CellsOk m') : WorkMono m m' ∧ WorkAt n m' S S.blocks := by
   obtain ⟨cW0, bW0, cS0, bS0, cB, bB, cN, bN, dW0, dS0, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.work.arr
   have hcW : cW0 = cW := by
@@ -510,7 +511,7 @@ theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st :
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fun _ _ => hne) (fresh_old' dB) (fresh_old' dB) (fresh_old dN) (fresh_old dN)
-      (fresh_old dN)⟩
+      (fresh_old dN) hc'⟩
 
 /-- After a call that reallocates only nautil.c's `workperm`. -/
 theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}
@@ -521,8 +522,8 @@ theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Se
       Block.naugraphWorkset, Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz]) ∨
       (0 < cN ∧ z = bN) ∨ (z ∉ S.blocks ∧ ¬ IsWork m z))
     {cap' : Nat} {b' : block} (dN' : DynAt m' Block.nautilWorkperm Block.nautilWorkpermSz 4 cap' b')
-    (hrel : (cap' = cN ∧ b' = bN) ∨ ¬ Mem.valid_block m b') :
-    WorkMono m m' ∧ WorkAt n m' S S.blocks := by
+    (hrel : (cap' = cN ∧ b' = bN) ∨ ¬ Mem.valid_block m b')
+    (hc' : Refine.CellsOk m') : WorkMono m m' ∧ WorkAt n m' S S.blocks := by
   obtain ⟨cW, bW, cS, bS, cB, bB, cN0, bN0, dW, dS, dB, dN0, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.work.arr
   have hcN : cN0 = cN := by
@@ -566,7 +567,7 @@ theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Se
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fresh_old dW) (fresh_old dW) (fresh_old dS) (fresh_old' dW) (fresh_old' dS)
-      (fresh_old' dB)⟩
+      (fresh_old' dB) hc'⟩
 
 /-! ### For any dispatch representation
 

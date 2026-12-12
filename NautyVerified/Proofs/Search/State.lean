@@ -270,6 +270,8 @@ structure WorkAt (n : Nat) (m : mem) (S : SLoc) (fixedBlocks : List block) : Pro
     (0 < capW → 0 < capS → bW ≠ bS) ∧ (0 < capW → 0 < capB → bW ≠ bB) ∧
     (0 < capS → 0 < capB → bS ≠ bB) ∧ (0 < capN → 0 < capW → bN ≠ bW) ∧
     (0 < capN → 0 < capS → bN ≠ bS) ∧ (0 < capN → 0 < capB → bN ≠ bB)
+  /-- `refine`'s argument struct `nv_cells_arg` is writable. -/
+  cells : Refine.CellsOk m
 
 /-- The target-cell list from `tcnode0`: node `i` (a `tcnode`, `next` at 0 and
 `tcellptr` at 8) owns the `M`-word target cell of level `i + 1`. Both blocks
@@ -305,7 +307,7 @@ def SLoc.blocks (S : SLoc) : List block :=
    Block.nautilWorkperm, Block.nautilWorkpermSz,
    Program.Block.nautyBit, Block.naugraphBit, Block.nautilBit, Block.naugraphBytecount,
    Block.leftbit, Block.mininvarlevel, Block.maxinvarlevel, Block.invararg,
-   Block.naugraphDnwork, Block.naugraphDnworkSz]
+   Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg]
 
 /-- The blocks of `S` a search function may change: all but the harness
 callback's block and the target-cell list's head `tcnode0`, which no callee writes
@@ -776,7 +778,7 @@ theorem WorkAt.toG {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkAt n
     · obtain ⟨rfl, h1⟩ := dyn_eq dW d hc; exact nW h1
     · obtain ⟨rfl, h1⟩ := dyn_eq dS d hc; exact nS h1
     · obtain ⟨rfl, h1⟩ := dyn_eq dB d hc; exact nB h1
-  refine ⟨⟨⟨fun p hp => ?_, fun z hz hzL => notL z hz (hL z hzL), ?_⟩, hv⟩,
+  refine ⟨⟨⟨fun p hp => ?_, fun z hz hzL => notL z hz (hL z hzL), ?_⟩, hv, h.cells⟩,
     ⟨cN, bN, dN, nN, fun hc hu => ?_⟩, fun z hz => notL z hz⟩
   · simp only [denseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl
@@ -801,7 +803,7 @@ theorem WorkAt.toG {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkAt n
 
 theorem WorkG.dense {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkG denseRep m L) :
     WorkAt n m S L := by
-  obtain ⟨⟨hs, -⟩, ⟨cN, bN, dN, nN, uN⟩, hn⟩ := h
+  obtain ⟨⟨hs, -, hcells⟩, ⟨cN, bN, dN, nN, uN⟩, hn⟩ := h
   obtain ⟨cW, bW, dW⟩ := hs.dyn (Block.naugraphWorkperm, Block.naugraphWorkpermSz, 4)
     (by simp [denseSlots])
   obtain ⟨cS, bS, dS⟩ := hs.dyn (Block.naugraphWorkset, Block.naugraphWorksetSz, 8)
@@ -822,7 +824,7 @@ theorem WorkG.dense {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkG d
     fun h1 h2 => sep (by simp [denseSlots]) (by simp [denseSlots]) (by decide) h1 h2 dW dB,
     fun h1 h2 => sep (by simp [denseSlots]) (by simp [denseSlots]) (by decide) h1 h2 dS dB,
     fun h1 h2 e => uN h1 (e ▸ uW h2), fun h1 h2 e => uN h1 (e ▸ uS h2),
-    fun h1 h2 e => uN h1 (e ▸ uB h2)⟩⟩
+    fun h1 h2 e => uN h1 (e ▸ uB h2)⟩, hcells⟩
 
 /-- `SInv` as `SInvG` for dense nauty's operations. -/
 theorem SInv.toG {n : Nat} {ctx : Ctx n} {st : Search n} (h : SInv st) : SInvG denseOps ctx st :=
@@ -844,13 +846,14 @@ theorem SearchAt.toG {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Search n
     simp only [denseL, denseGlobs, denseWGlobs, envAvoid, List.cons_append, List.nil_append,
       List.mem_cons, List.mem_nil_iff, or_false] at hz
     rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl
+      rfl | rfl | rfl
     · exact dyn_vp dW
     · exact dyn_vs dW
     · exact dyn_vp dS
     · exact dyn_vs dS
     · exact dyn_vp dB
     · exact dyn_vs dB
+    · exact Alloc.valid_of_access (h.work.cells 0 (by decide))
     · exact load_v (hB.naugraphBit 0 (by decide))
     · exact load_v (hB.bytes 0 (by decide))
     · exact dyn_vp hD.workspace

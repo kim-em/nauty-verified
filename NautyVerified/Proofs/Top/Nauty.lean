@@ -231,7 +231,8 @@ def consts : List block :=
    Search.Block.maxinvarlevel,
    Search.Block.invararg,
    Program.Block.naugraphDnwork,
-   Program.Block.naugraphDnworkSz]
+   Program.Block.naugraphDnworkSz,
+   Program.Block.nvCellsArg]
 
 theorem blocks_eq (S : SLoc) : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF,
     S.bWP, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bUA] ++ consts := rfl
@@ -921,7 +922,8 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
-      fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0)⟩⟩
+      fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0)⟩,
+      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb)⟩
   have htab : Tables m11 := by
     have h0 : Tables m₀ := ⟨hgl.nautyBit, hgl.naugraphBit, hgl.nautilBit, hgl.leftbit, hgl.bytecount⟩
     refine (h0.unch U01 ?_).unch B6 ?_

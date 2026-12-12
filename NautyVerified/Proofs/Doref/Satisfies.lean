@@ -373,7 +373,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
     rw [Refine.Loc.blocks_eq]
     rcases List.mem_append.1 hz with h | h
     · exact List.mem_append.2 (.inl (List.mem_append.2 (.inl h)))
-    · exact List.mem_append.2 (.inr h)
+    · exact List.mem_append.2 (.inr (List.mem_append_left [Block.nvCellsArg] h))
   have nS : ∀ z ∈ L.blocks, Mem.valid_block m z → ¬ NSet m capN bN z := fun z hz hzv h => by
     rcases h with h | h | h | h
     · exact (hsep z hz).2.2.1 h
@@ -383,6 +383,8 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
   have hLW : L.bW ∈ L.blocks := by simp [Loc.blocks]
   have hLS : L.bS ∈ L.blocks := by simp [Loc.blocks]
   have hLB : L.bB ∈ L.blocks := by simp [Loc.blocks]
+  have hLN : Block.nvCellsArg ∈ L.blocks := by simp [Loc.blocks]
+  have hvN : Mem.valid_block m Block.nvCellsArg := Alloc.valid_of_access (hnc.2 0 (by decide))
   refine ⟨dorefSpecR (n := n) xi (refineSpec L ctx lab ptn active numcells aw) L aw bq qofs bf mi ma
     ia dg capN bN, doref_satisfiesR _ _ _ _ _ _ _ _ _ _ _ _, ⟨hargs, ⟨fd, hfd, hfty,
       hsat L rfl ctx lab ptn active numcells aw⟩, ?_, ?_, hm.act, hm.left, ?_, hp.M1, hp.Mlt,
@@ -395,7 +397,8 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
       (fun hc => nS _ hLS (Alloc.Malloced.valid (hm.dS.mal hc)))
       (fun hc => nS _ hLB (Alloc.Malloced.valid (hm.dB.mal hc)))
     have hk1 := hk.unch hu (nS _ (by simp [Loc.blocks]) (hv _ (by simp)))
-    exact ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc⟩
+    exact ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc.1,
+      hnc.2.unch hu (nS _ hLN hvN)⟩
   · intro m₁ c' b' hu hg hD1 hb' t v m₂ hpost
     obtain ⟨rfl, cW, bW', cS, bS', cB, bB', aw', -, -, -, -, -, -, -, -, -, -, hu2, -⟩ := hpost
     -- what `refine` may have changed
@@ -404,12 +407,13 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
          Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
          Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], z ≠ y) →
         (0 < L.capW → z ≠ L.bW) → (0 < L.capS → z ≠ L.bS) → (0 < L.capB → z ≠ L.bB) →
-        Mem.valid_block m₁ z →
+        z ≠ Block.nvCellsArg → Mem.valid_block m₁ z →
         ¬ ((z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.bc ∨ z = L.ba) ∨ z = L.bk ∨
-          Alloc.dyn3Set m₁ L.capW L.bW L.capS L.bS L.capB L.bB z) := by
-      intro z hy hW hS hB hzv
-      rintro ((h | h | h | h | h) | h | h | h | h | h | h | h | ⟨hc, h⟩ | ⟨hc, h⟩ | ⟨hc, h⟩ | h)
+          Alloc.dyn3Set m₁ L.capW L.bW L.capS L.bS L.capB L.bB z ∨ z = Block.nvCellsArg) := by
+      intro z hy hW hS hB hN hzv
+      rintro ((h | h | h | h | h) | h | (h | h | h | h | h | h | ⟨hc, h⟩ | ⟨hc, h⟩ | ⟨hc, h⟩ | h) | h)
       all_goals first
+        | exact hN h
         | exact hW hc h
         | exact hS hc h
         | exact hB hc h
@@ -417,15 +421,15 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
         | exact hy _ (by simp) h
     refine ⟨rfl, _, hu2, nR bq (fun y hy h => (hsep y (hfix y hy)).1 h.symm)
         (fun _ h => (hsep _ hLW).1 h.symm) (fun _ h => (hsep _ hLS).1 h.symm)
-        (fun _ h => (hsep _ hLB).1 h.symm) (hg _ hvq), ?_, ?_, ?_⟩
+        (fun _ h => (hsep _ hLB).1 h.symm) (fun h => (hsep _ hLN).1 h.symm) (hg _ hvq), ?_, ?_, ?_⟩
     · have hvNWP := Alloc.valid_of_access hD1.bpW
       exact nR NWP (fun y hy h => (hsep y (hfix y hy)).2.1 h.symm)
         (fun _ h => (hsep _ hLW).2.1 h.symm) (fun _ h => (hsep _ hLS).2.1 h.symm)
-        (fun _ h => (hsep _ hLB).2.1 h.symm) hvNWP
+        (fun _ h => (hsep _ hLB).2.1 h.symm) (fun h => (hsep _ hLN).2.1 h.symm) hvNWP
     · have hvNWPS := Alloc.valid_of_access hD1.bsW
       exact nR NWPS (fun y hy h => (hsep y (hfix y hy)).2.2.1 h.symm)
         (fun _ h => (hsep _ hLW).2.2.1 h.symm) (fun _ h => (hsep _ hLS).2.2.1 h.symm)
-        (fun _ h => (hsep _ hLB).2.2.1 h.symm) hvNWPS
+        (fun _ h => (hsep _ hLB).2.2.1 h.symm) (fun h => (hsep _ hLN).2.2.1 h.symm) hvNWPS
     · intro hc
       exact nR b' (fun y hy => Ne.symm (Alloc.ne_new hb' (hvF y hy)
             (fun _ h => (hsep y (hfix y hy)).2.2.2 (by omega) h) hc))
@@ -435,6 +439,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
             (fun _ h => (hsep _ hLS).2.2.2 (by omega) h) hc))
           (fun hcb => Ne.symm (Alloc.ne_new hb' (Alloc.Malloced.valid (hm.dB.mal hcb))
             (fun _ h => (hsep _ hLB).2.2.2 (by omega) h) hc))
+          (Ne.symm (Alloc.ne_new hb' hvN (fun _ h => (hsep _ hLN).2.2.2 (by omega) h) hc))
           (Alloc.Malloced.valid (hD1.mal hc))
   · intro z hz
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz

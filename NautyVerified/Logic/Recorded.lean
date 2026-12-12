@@ -1,4 +1,5 @@
 import NautyVerified.Source.Dense
+import NautyVerified.Proofs.RefineCells.Spec
 
 /-!
 # C functions whose calls are recorded whole
@@ -12,9 +13,10 @@ place of each call, as route (b) of `experiments/hybrid` does for
 The certificate relates a call's arguments and entry memory to its result and
 exit memory. It is the function's specification, and it must be definable
 before the program logic. `satisfies_internal` obliges a function's proof to
-produce the certificate from its specification. The registry is empty until a
-function is replaced. While it is empty, every obligation is discharged by
-default.
+produce the certificate from its specification. The registry holds naugraph.c's
+`refine_cells`, with `RefineCells.Cert` (its footprint semantics, up to the
+contents of memory) as the certificate. For every other function the obligation
+is discharged by default, from its parameter names.
 -/
 
 namespace NautyVerified.Logic
@@ -28,8 +30,11 @@ structure RecordedFunction where
   fn : function
   cert : genv → List val → mem → val → mem → Prop
 
-/-- The recorded functions, besides `nextelement`. -/
-def recordedFunctions : List RecordedFunction := []
+/-- The recorded functions, besides `nextelement`: `refine_cells`. -/
+def recordedFunctions : List RecordedFunction :=
+  [{ fn := Source.dense.fn.refine_cells
+     cert := fun ge args m v m' =>
+       RefineCells.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
 
 /-- Not a recorded function. -/
 def Unrecorded (f : function) : Prop := ∀ R ∈ recordedFunctions, R.fn ≠ f

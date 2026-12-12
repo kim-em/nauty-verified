@@ -42,8 +42,9 @@ local notation "BKS" => Block.naugraphBucketSz
 /-- naugraph.c's scratch pairs `workperm`, `workset`, `bucket`. -/
 def denseSlots : List Slot := [(WP, WPS, 4), (WS, WSS, 8), (BK, BKS, 4)]
 
-/-- The globals naugraph.c's procedures write. -/
-def denseWGlobs : List block := [WP, WPS, WS, WSS, BK, BKS]
+/-- The globals naugraph.c's procedures write: the scratch pairs and `refine`'s
+argument struct `nv_cells_arg`. -/
+def denseWGlobs : List block := [WP, WPS, WS, WSS, BK, BKS, Block.nvCellsArg]
 
 /-- naugraph.c's globals. -/
 def denseGlobs : List block :=
@@ -91,7 +92,7 @@ def denseRep : DispatchRep Program.ge denseOps where
   wsS := Block.naugraphDnworkSz
   globs := denseGlobs
   wglobs := denseWGlobs
-  Work m := SlotsOk m denseSlots denseL ∧ ∀ z ∈ denseL, Mem.valid_block m z
+  Work m := SlotsOk m denseSlots denseL ∧ (∀ z ∈ denseL, Mem.valid_block m z) ∧ Refine.CellsOk m
   IsWork m z := InUse m denseSlots z
   Tables m := BitTable m Block.naugraphBit ∧ BytecountTable m
   GLoc := Unit
@@ -113,12 +114,12 @@ def denseRep : DispatchRep Program.ge denseOps where
     have := hw.1.notin _ hz
     simp only [List.mem_append, not_or] at this
     exact this
-  globs_valid hw z hz := hw.2 z (List.mem_append_left _ hz)
+  globs_valid hw z hz := hw.2.1 z (List.mem_append_left _ hz)
   work_unch hw hu hg hk hv :=
     let h := hw.1.unch hu (fun p hp => by
       simp only [denseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
       rcases hp with rfl | rfl | rfl <;> exact ⟨hg _ (by simp [denseWGlobs]), hg _ (by simp [denseWGlobs])⟩) hk
-    ⟨⟨h.1, fun z hz => hv z (hw.2 z hz)⟩, h.2⟩
+    ⟨⟨h.1, fun z hz => hv z (hw.2.1 z hz), hw.2.2.unch hu (hg _ (by simp [denseWGlobs]))⟩, h.2⟩
   tables_unch ht hu hg := by
     refine ⟨fun i hi => ?_, fun i hi => ?_⟩
     · rw [hu.load _ _ _ (hg _ (by simp [denseGlobs]) (by decide))]; exact ht.1 i hi
@@ -169,7 +170,8 @@ theorem denseWork_next {m m' : mem} (hw : denseRep.Work m)
     (rB : (cB' = cB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB')
     (fWS : ¬ Mem.valid_block m bW' → ¬ Mem.valid_block m bS' → 0 < cW' → 0 < cS' → bW' ≠ bS')
     (fWB : ¬ Mem.valid_block m bW' → ¬ Mem.valid_block m bB' → 0 < cW' → 0 < cB' → bW' ≠ bB')
-    (fSB : ¬ Mem.valid_block m bS' → ¬ Mem.valid_block m bB' → 0 < cS' → 0 < cB' → bS' ≠ bB') :
+    (fSB : ¬ Mem.valid_block m bS' → ¬ Mem.valid_block m bB' → 0 < cS' → 0 < cB' → bS' ≠ bB')
+    (hc' : Refine.CellsOk m') :
     denseRep.Work m' ∧ ∀ z, denseRep.IsWork m' z → denseRep.IsWork m z ∨ ¬ Mem.valid_block m z := by
   have hn : ∀ p ∈ denseSlots, Alloc.Slot.Next m m' p := by
     intro p hp
@@ -178,7 +180,7 @@ theorem denseWork_next {m m' : mem} (hw : denseRep.Work m)
     · exact Alloc.Slot.next_of dW dW' rW
     · exact Alloc.Slot.next_of dS dS' rS
     · exact Alloc.Slot.next_of dB dB' rB
-  have r := hw.1.next hw.2 hn (by
+  have r := hw.1.next hw.2.1 hn (by
     intro p hp q hq c c' z hc hc' dp dq hnv
     simp only [denseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp hq
     have eW : ∀ {c z}, 0 < c → DynAt m' WP WPS 4 c z → z = bW' ∧ 0 < cW' := fun hc d =>
@@ -203,7 +205,7 @@ theorem denseWork_next {m m' : mem} (hw : denseRep.Work m)
     · obtain ⟨e1, h1⟩ := eB hc dp; obtain ⟨e2, h2⟩ := eS hc' dq
       subst e1; exact absurd e2.symm (fSB (e2 ▸ hnv) hnv h2 h1)
     · rfl)
-  exact ⟨⟨r.1, fun z hz => hv z (hw.2 z hz)⟩, r.2⟩
+  exact ⟨⟨r.1, fun z hz => hv z (hw.2.1 z hz), hc'⟩, r.2⟩
 
 /-- An unchanged pair's block is not new: the fresh-distinctness side condition. -/
 theorem fresh_l {m : mem} {bp bs : block} {k c c' : Nat} {b b' : block} (d : DynAt m bp bs k c b) :

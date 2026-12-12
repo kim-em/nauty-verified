@@ -215,16 +215,17 @@ theorem WorkAt.unch {n : Nat} {m m' : mem} {S : SLoc} {L : List block} {W : bloc
     (h : WorkAt n m S L) (hu : Unch m m' W)
     (hG : ∀ z ∈ [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
       Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-      Block.nautilWorkperm, Block.nautilWorkpermSz], ¬ W z)
+      Block.nautilWorkperm, Block.nautilWorkpermSz, Block.nvCellsArg], ¬ W z)
     (hwk : ∀ z, IsWork m z → ¬ W z) : WorkAt n m' S L := by
   simp only [List.forall_mem_cons] at hG
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, -⟩ := hG
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, -⟩ := hG
   obtain ⟨cW, bW, cS, bS, cB, bB, cN, bN, dW, dS, dB, dN, rest⟩ := h.arr
   exact ⟨⟨cW, bW, cS, bS, cB, bB, cN, bN,
     dW.keep hu g1 g2 fun hc => Keep.unch hu (hwk _ (.inl ⟨cW, hc, dW⟩)),
     dS.keep hu g3 g4 fun hc => Keep.unch hu (hwk _ (.inr (.inl ⟨cS, hc, dS⟩))),
     dB.keep hu g5 g6 fun hc => Keep.unch hu (hwk _ (.inr (.inr (.inl ⟨cB, hc, dB⟩)))),
-    dN.keep hu g7 g8 fun hc => Keep.unch hu (hwk _ (.inr (.inr (.inr ⟨cN, hc, dN⟩)))), rest⟩⟩
+    dN.keep hu g7 g8 fun hc => Keep.unch hu (hwk _ (.inr (.inr (.inr ⟨cN, hc, dN⟩)))), rest⟩,
+    h.cells.unch hu g9⟩
 
 /-- `SearchAt` across a change avoiding every block of `S` and the work blocks in use. -/
 theorem SearchAt.unch {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}

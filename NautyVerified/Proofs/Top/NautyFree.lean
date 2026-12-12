@@ -42,7 +42,7 @@ def freeGlobals : List block :=
    Block.nautyWorkperm, Block.nautyWorkpermSz, Block.nautyCanonlab, Block.nautyCanonlabSz,
    Block.nautyFirstlab, Block.nautyFirstlabSz, Block.nautyDefltwork, Block.nautyDefltworkSz,
    Block.nautyFixedpts, Block.nautyFixedptsSz, Block.nautyActive, Block.nautyActiveSz,
-   Search.Block.allocM, Search.Block.tcnode0]
+   Search.Block.allocM, Search.Block.tcnode0, Block.nvCellsArg]
 
 /-- What the release may change: those globals, the arrays' blocks, the work
 blocks and the list. -/

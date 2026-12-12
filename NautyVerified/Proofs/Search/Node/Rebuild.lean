@@ -65,7 +65,7 @@ def globs : List block :=
    Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz, Block.nautilWorkperm,
    Block.nautilWorkpermSz, Program.Block.nautyBit, Block.naugraphBit, Block.nautilBit,
    Block.naugraphBytecount, Block.leftbit, Block.mininvarlevel, Block.maxinvarlevel,
-   Block.invararg, Block.naugraphDnwork, Block.naugraphDnworkSz]
+   Block.invararg, Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg]
 
 theorem SLoc.blocks_split (S : SLoc) : S.blocks = S.vars ++ globs := rfl
 

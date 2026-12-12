@@ -32,7 +32,7 @@ theorem loc_distinct {S : SLoc} {bnc bq bk bW bS bB : block} (hd : S.blocks.Pair
     [S.bg, S.bl, S.bp, bnc, S.bWP, S.bA, bk, bW, bS, bB,
      Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
      Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit].Pairwise (· ≠ ·) := by
+     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg].Pairwise (· ≠ ·) := by
   have h1 := hlocS bnc (by simp)
   have h3 := hlocS bk (by simp)
   have hnq : bnc ≠ bq := List.rel_of_pairwise_cons hloc (by simp)
@@ -75,7 +75,7 @@ theorem loc_sep {S : SLoc} {bnc bq bk bW bS bB bN : block} {cN : Nat}
     ∀ z ∈ [S.bg, S.bl, S.bp, bnc, S.bWP, S.bA, bk, bW, bS, bB,
      Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
      Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit],
+     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
       z ≠ bq ∧ z ≠ Block.nautilWorkperm ∧ z ≠ Block.nautilWorkpermSz ∧ (0 < cN → z ≠ bN) := by
   have h1 := hlocS bnc (by simp)
   have h2 := hlocS bq (by simp)

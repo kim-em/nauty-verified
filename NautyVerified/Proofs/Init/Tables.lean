@@ -296,6 +296,37 @@ theorem dynAt_nautyFirstlab {m : mem} (hm : Genv.init_mem prog = some m) (c : Na
     Alloc.DynAt m Block.nautyFirstlab Block.nautyFirstlabSz c 0 b :=
   dynAt_zero hm c b (by decide) info_nautyFirstlabSz info_nautyFirstlab
 
+/-! ## `nv_cells_arg` -/
+
+kernel_rfl info_nvCellsArg : info Block.nvCellsArg = some ([.Init_space (zOfInt 112)], false, false)
+
+/-- `nv_cells_arg`'s fourteen aligned 8-byte words are writable (`Refine.CellsOk`). -/
+theorem cells_writable {m : mem} (hm : Genv.init_mem prog = some m) :
+    ∀ i < 14, Mem.valid_access m .Mint64 Block.nvCellsArg (zOfInt (8 * i : Nat)) .Writable := by
+  obtain ⟨v, hv, hi, hro, hvol⟩ := var_of_map info_nvCellsArg
+  have h1 := (var_init hm hv hvol).1
+  have hp : Genv.perm_globvar v = .Writable := by
+    unfold Genv.perm_globvar; rw [hro, hvol]; rfl
+  rw [hp, hi] at h1
+  intro i hi'
+  refine ⟨fun z hz => h1 z ⟨?_, ?_⟩, ⟨zOfInt (i : Int), ?_⟩⟩
+  · have := hz.1
+    change intOfZ _ ≤ intOfZ _ at this
+    show intOfZ _ ≤ intOfZ _
+    simp only [intOfZ_zOfInt, intOfZ_Z0] at this ⊢
+    omega
+  · have := hz.2
+    change intOfZ _ < intOfZ _ at this
+    show intOfZ _ < intOfZ _
+    simp only [intOfZ_add, intOfZ_zOfInt] at this
+    have e8 : intOfZ (size_chunk .Mint64) = 8 := rfl
+    have e112 : intOfZ (init_data_list_size [.Init_space (zOfInt 112)]) = 112 := rfl
+    rw [e8] at this; rw [e112]; omega
+  · apply intOfZ_injective
+    simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul]
+    have e8 : intOfZ (align_chunk .Mint64) = 8 := rfl
+    rw [e8]; push_cast; omega
+
 /-! ## Validity and the whole bundle -/
 
 /-- Every global's block is valid in the initial memory. -/
@@ -328,6 +359,7 @@ structure Globals (m : mem) : Prop where
   nautyWorkperm : ∀ c b, Alloc.DynAt m Block.nautyWorkperm Block.nautyWorkpermSz c 0 b
   nautyFirsttc : ∀ c b, Alloc.DynAt m Block.nautyFirsttc Block.nautyFirsttcSz c 0 b
   nautyFirstlab : ∀ c b, Alloc.DynAt m Block.nautyFirstlab Block.nautyFirstlabSz c 0 b
+  cells : ∀ i < 14, Mem.valid_access m .Mint64 Block.nvCellsArg (zOfInt (8 * i : Nat)) .Writable
 
 theorem globals {m : mem} (hm : Genv.init_mem prog = some m) : Globals m where
   nautilBit := bitTable hm info_nautilBit
@@ -350,5 +382,6 @@ theorem globals {m : mem} (hm : Genv.init_mem prog = some m) : Globals m where
   nautyWorkperm := dynAt_nautyWorkperm hm
   nautyFirsttc := dynAt_nautyFirsttc hm
   nautyFirstlab := dynAt_nautyFirstlab hm
+  cells := cells_writable hm
 
 end NautyVerified.Proofs.Init

@@ -4,6 +4,7 @@ import NautyVerified.Proofs.Testcanlab.Satisfies
 import NautyVerified.Proofs.Updatecan.Satisfies
 import NautyVerified.Proofs.Targetcell.Satisfies
 import NautyVerified.Proofs.Refine1.Nontrivial
+import NautyVerified.Proofs.Refine.Cells
 import NautyVerified.Proofs.Cheapautom.Satisfies
 import NautyVerified.Proofs.Top.Freedyn
 import NautyVerified.Proofs.Top.Check
@@ -126,6 +127,32 @@ theorem sep_ne {m : mem} (hw : denseRep.Work m) {bs : List block} (h : denseRep.
   exact ⟨h.valid z hz, ne_globs (h.notGlobs z hz), hT.2.1, hT.2.2, hT.1,
     fun hb e => h.notWork z hz (e ▸ hb)⟩
 
+/-- `nv_cells_arg` is valid while the scratch state holds. -/
+theorem cells_valid {m : mem} (hw : denseRep.Work m) : Mem.valid_block m Block.nvCellsArg :=
+  hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
+
+/-- A scratch block in use is not `nv_cells_arg`. -/
+theorem work_ne_cells {m : mem} (hw : denseRep.Work m) {b : block} (hb : InUse m denseSlots b) :
+    b ≠ Block.nvCellsArg :=
+  fun e => hw.1.notin _ hb (List.mem_append_left _ (e ▸ by simp [denseGlobs, denseWGlobs]))
+
+/-- A call's argument is not `nv_cells_arg`. -/
+theorem sep_cells {m : mem} {bs : List block} (h : denseRep.Sep m bs) {z : block} (hz : z ∈ bs) :
+    z ≠ Block.nvCellsArg :=
+  fun e => h.notGlobs z hz (e ▸ by simp [denseRep, denseGlobs, denseWGlobs])
+
+/-- `nv_cells_arg` is none of `dyn3Set`'s blocks. -/
+theorem dyn3_cells {m : mem} (hw : denseRep.Work m) {cP cS cB : Nat} {bP bS bB : block}
+    (dP : DynAt m WP WPS 4 cP bP) (dS : DynAt m WS WSS 8 cS bS) (dB : DynAt m BK BKS 4 cB bB) :
+    ¬ Alloc.dyn3Set m cP bP cS bS cB bB Block.nvCellsArg := by
+  rintro (h | h | h | h | h | h | ⟨hc, h⟩ | ⟨hc, h⟩ | ⟨hc, h⟩ | h)
+  all_goals first
+    | exact absurd h (by decide)
+    | exact work_ne_cells hw (dense_inUseW dP hc) h.symm
+    | exact work_ne_cells hw (dense_inUseS dS hc) h.symm
+    | exact work_ne_cells hw (dense_inUseB dB hc) h.symm
+    | exact h (cells_valid hw)
+
 theorem pw2 {a b : block} {l : List block} (h : (a :: b :: l).Pairwise (· ≠ ·)) : a ≠ b :=
   List.rel_of_pairwise_cons h (by simp)
 
@@ -198,8 +225,8 @@ theorem dense_testcanlab (xi : ExternalCalls) : denseRep.TestcanlabFn xi denseRe
   have nB : ∀ z, z = BK ∨ z = BKS ∨ (0 < cB ∧ z = bB) → ¬ (z = bs ∨ z = WPS ∨ z = WP ∨ z = WSS ∨
       z = WS ∨ (0 < cP ∧ z = bP) ∨ (0 < cS ∧ z = bS) ∨ (¬ Mem.valid_block m bP' ∧ z = bP') ∨
       (¬ Mem.valid_block m bS' ∧ z = bS')) := by
-    have vBK : Mem.valid_block m BK := hw.2 _ (by simp [denseGlobs, denseWGlobs])
-    have vBKS : Mem.valid_block m BKS := hw.2 _ (by simp [denseGlobs, denseWGlobs])
+    have vBK : Mem.valid_block m BK := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
+    have vBKS : Mem.valid_block m BKS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
     rintro z (rfl | rfl | ⟨hcB, ez⟩)
     · rintro (e | e | e | e | e | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩)
       · exact zs.2.1.2.2.2.2.1 e.symm
@@ -229,8 +256,19 @@ theorem dense_testcanlab (xi : ExternalCalls) : denseRep.TestcanlabFn xi denseRe
       · exact h (e ▸ vb)
   have dB' := dB.keep hu (nB _ (.inl rfl)) (nB _ (.inr (.inl rfl)))
     fun h => Keep.unch hu (nB _ (.inr (.inr ⟨h, rfl⟩)))
+  have nC : ¬ (Block.nvCellsArg = bs ∨ Block.nvCellsArg = WPS ∨ Block.nvCellsArg = WP ∨
+      Block.nvCellsArg = WSS ∨ Block.nvCellsArg = WS ∨ (0 < cP ∧ Block.nvCellsArg = bP) ∨
+      (0 < cS ∧ Block.nvCellsArg = bS) ∨ (¬ Mem.valid_block m bP' ∧ Block.nvCellsArg = bP') ∨
+      (¬ Mem.valid_block m bS' ∧ Block.nvCellsArg = bS')) := by
+    rintro (e | e | e | e | e | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩)
+    all_goals first
+      | exact sep_cells hsep (z := bs) (by simp) e.symm
+      | exact absurd e (by decide)
+      | exact work_ne_cells hw (dense_inUseW dP h) e.symm
+      | exact work_ne_cells hw (dense_inUseS dS h) e.symm
+      | exact h (by rw [← e]; exact cells_valid hw)
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP rS (.inl ⟨rfl, rfl⟩)
-    (fun _ _ h1 h2 => hne h1) (fresh_r dB) (fresh_r dB)
+    (fun _ _ h1 h2 => hne h1) (fresh_r dB) (fresh_r dB) (hw.2.2.unch hu nC)
   refine ⟨rfl, hv, harr, denseStep hw' hu ?_ hval fun z e _ => e ▸ hkeep⟩
   rintro z (e | e | e | e | e | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩)
   · exact .inl e
@@ -272,10 +310,10 @@ theorem dense_updatecan (xi : ExternalCalls) : denseRep.UpdatecanFn xi denseRep.
       fun e => zl.2.2.2.2.2 (dense_inUseW dP h) e.symm, fun e => zg.2.2.2.2.2 (dense_inUseW dP h) e.symm,
       (wP h).2.1, (wP h).2.2.1⟩
   rintro t v m' ⟨⟨rfl, cw', cP', bP', hg', dP', -, rP, hu, hkeep⟩, hval⟩
-  have vWS : Mem.valid_block m WS := hw.2 _ (by simp [denseGlobs, denseWGlobs])
-  have vWSS : Mem.valid_block m WSS := hw.2 _ (by simp [denseGlobs, denseWGlobs])
-  have vBK : Mem.valid_block m BK := hw.2 _ (by simp [denseGlobs, denseWGlobs])
-  have vBKS : Mem.valid_block m BKS := hw.2 _ (by simp [denseGlobs, denseWGlobs])
+  have vWS : Mem.valid_block m WS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
+  have vWSS : Mem.valid_block m WSS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
+  have vBK : Mem.valid_block m BK := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
+  have vBKS : Mem.valid_block m BKS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
   have nU : ∀ z, Mem.valid_block m z → z ≠ bc → z ≠ WPS → z ≠ WP → (0 < cP → z ≠ bP) →
       ¬ (z = bc ∨ z = WPS ∨ z = WP ∨ (0 < cP ∧ z = bP) ∨ (¬ Mem.valid_block m bP' ∧ z = bP')) := by
     rintro z hz h1 h2 h3 h4 (e | e | e | ⟨h, e⟩ | ⟨h, e⟩)
@@ -298,7 +336,9 @@ theorem dense_updatecan (xi : ExternalCalls) : denseRep.UpdatecanFn xi denseRep.
       (fun e => zc.2.2.2.2.2 (dense_inUseB dB hs) e.symm) (wB hs).1.2.1 (wB hs).1.1
       fun h e => sPB h hs e.symm)
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP (.inl ⟨rfl, rfl⟩) (.inl ⟨rfl, rfl⟩)
-    (fresh_r dS) (fresh_r dB) (fresh_l dS)
+    (fresh_r dS) (fresh_r dB) (fresh_l dS) (hw.2.2.unch hu (nU _ (cells_valid hw)
+      (sep_cells hsep (z := bc) (by simp)).symm (by decide) (by decide)
+      fun h e => work_ne_cells hw (dense_inUseW dP h) e.symm))
   refine ⟨rfl, ⟨cw', hg'.arr, hg'.rep⟩, (Spec.updatecan_size _ _ _ _).trans hok,
     denseStep hw' hu ?_ hval fun z e _ => (by simpa using e : z = bc) ▸ hkeep⟩
   rintro z (e | e | e | ⟨h, e⟩ | ⟨h, e⟩)
@@ -322,13 +362,16 @@ theorem dense_step3 {m m' : mem} {out : block → Prop} (hw : denseRep.Work m)
     (fPS : 0 < cP' → 0 < cS' → bP' ≠ bS') (fPB : 0 < cP' → 0 < cB' → bP' ≠ bB')
     (fSB : 0 < cS' → 0 < cB' → bS' ≠ bB')
     {W : block → Prop} (hu : Unch m m' W)
-    (hW : ∀ z, W z → out z ∨ Alloc.dyn3Set m cP bP cS bS cB bB z)
-    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z) : denseRep.Step m m' out := by
+    (hW : ∀ z, W z → out z ∨ Alloc.dyn3Set m cP bP cS bS cB bB z ∨ z = Block.nvCellsArg)
+    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z) (hc' : Refine.CellsOk m') :
+    denseRep.Step m m' out := by
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP rS rB (fun _ _ => fPS)
-    (fun _ _ => fPB) (fun _ _ => fSB)
+    (fun _ _ => fPB) (fun _ _ => fSB) hc'
   refine denseStep hw' hu (fun z hz => ?_) hval hk
-  rcases hW z hz with h | h
+  rcases hW z hz with h | h | h
   · exact .inl h
+  rotate_left
+  · subst h; exact .inr (.inl (by simp [denseWGlobs]))
   rcases h with e | e | e | e | e | e | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | h
   · subst e; exact .inr (.inl (by simp [denseWGlobs]))
   · subst e; exact .inr (.inl (by simp [denseWGlobs]))
@@ -391,11 +434,13 @@ theorem dense_targetcell (xi : ExternalCalls) : denseRep.TargetcellFn xi denseRe
   rintro t v m' ⟨⟨rfl, hv, cP', bP', cS', bS', cB', bB', dP', dS', dB', rP, rS, rB, hu, fPS, fPB,
     fSB⟩, hval⟩
   exact ⟨rfl, hv, dense_step3 hw hval dP dS dB dP' dS' dB' rP rS rB fPS fPB fSB hu
-    (fun z h => .inr h) (fun _ h => h.elim)⟩
+    (fun z h => .inr (.inl h)) (fun _ h => h.elim)
+    (hw.2.2.unch hu (dyn3_cells hw dP dS dB))⟩
 
 /-- naugraph.c's globals `refine` reads, and `leftbit`. -/
 abbrev refineGlobs : List block :=
-  [WP, WPS, WS, WSS, BK, BKS, Block.naugraphBit, Block.naugraphBytecount, Block.leftbit]
+  [WP, WPS, WS, WSS, BK, BKS, Block.naugraphBit, Block.naugraphBytecount, Block.leftbit,
+   Block.nvCellsArg]
 
 kernel_rfl refineGlobs_dec : decide (refineGlobs.Pairwise (· ≠ ·) ∧
   Block.naugraphDnwork ∉ refineGlobs ∧ Block.naugraphDnworkSz ∉ refineGlobs ∧
@@ -447,7 +492,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
     rcases e with ⟨_, rfl, hu⟩ | ⟨_, rfl⟩
     · have ww := work_ne hw hu
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hy
-      rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact ww.1.1
       · exact ww.1.2.1
       · exact ww.1.2.2.1
@@ -457,6 +502,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
       · exact ww.1.2.2.2.2.2.2.1
       · exact ww.1.2.2.2.2.2.2.2
       · exact ww.2.2.1
+      · exact work_ne_cells hw hu
     · rcases hd with rfl | rfl | rfl
       · exact fun e => G0.2.1 (e ▸ hy)
       · exact fun e => G0.2.2.1 (e ▸ hy)
@@ -503,7 +549,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
       rcases List.mem_append.1 hz with hz | hz
       · have zz := sep_ne hw hsep hz
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at hy
-        rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact zz.2.1.1
         · exact zz.2.1.2.1
         · exact zz.2.1.2.2.1
@@ -513,6 +559,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
         · exact zz.2.1.2.2.2.2.2.2.1
         · exact zz.2.1.2.2.2.2.2.2.2
         · exact zz.2.2.2.1
+        · exact sep_cells hsep hz
       · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
         rcases hz with rfl | rfl | rfl
         · exact globNe eP (.inl rfl) y hy
@@ -522,7 +569,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
   refine ⟨_, Satisfies.grow (hsat L rfl G lab ptn active numcells aw),
     ⟨hargs, ⟨hd, hc.n0, hc.nM, hc.M1, hc.Mlt, hlev, hc.nlt⟩,
       ⟨hg, hl, hp, hnc, ha, har, hcnt, dP', dS', dB', hc.tables.1, hc.tables.2, hc.etables.left⟩,
-      hk, hvA, hok, hps, hncl⟩, ?_⟩
+      hk, hvA, hok, hps, hncl, hw.2.2⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, cW₁, bW₁, cS₁, bS₁, cB₁, bB₁, aw', hm', hk', -, -, rW, rS, rB, nWS, nWB, nSB, hu,
     hkeep⟩, hval⟩
   -- the relations to the pairs before, through the stand-ins
@@ -581,17 +628,20 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
       · omega
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))
   refine ⟨rfl, hm'.lab, hm'.ptn, hm'.nc, hm'.cnt, ⟨aw', hm'.act, hm'.actRep⟩, hk',
-    dense_step3 hw hval dP dS dB dW₃ dS₃ dB₃ rW₃ rS₃ rB₃ nPS nPB nSB' hu ?_ ?_⟩
-  · rintro z ((e | e | e | e | e) | e | h)
+    dense_step3 hw hval dP dS dB dW₃ dS₃ dB₃ rW₃ rS₃ rB₃ nPS nPB nSB' hu ?_ ?_
+      (hw.2.2.keep (hkeep _ (by simp)))⟩
+  · rintro z ((e | e | e | e | e) | e | h | e)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)
-    · exact .inr (d3 z h)
+    · exact .inr (.inl (d3 z h))
+    · exact .inr (.inr e)
   · intro z hz _
-    exact hkeep z (by simpa using hz)
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+    exact hkeep z (by rcases hz with h | h | h | h | h | h <;> simp [h, L])
 
 theorem dense_refine (xi : ExternalCalls) (M : Nat) :
     denseRep.RefineFn xi M (.Vptr (denseRep.refineAt M) Ptrofs.zero) := by

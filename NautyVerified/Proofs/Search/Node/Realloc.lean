@@ -125,6 +125,7 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       work := ⟨⟨cW', bW', cS', bS', cB', bB', cN, bN, dW', dS', dB',
         dN.keep hu (gN _ (by simp)) (gN _ (by simp)) fun hc => Keep.unch hu (kN hc),
         notIn nW fW, notIn nS fS, notIn nB fB, nN, pWS, pWB, pSB,
-        neN pNW fW, neN pNS fS, neN pNB fB⟩⟩ }
+        neN pNW fW, neN pNS fS, neN pNB fB⟩,
+        h.work.cells.unch hu (key _ (by simp [SLoc.blocks]) (by decide))⟩ }
 
 end NautyVerified.Proofs.Search

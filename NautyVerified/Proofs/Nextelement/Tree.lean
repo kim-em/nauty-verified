@@ -41,7 +41,7 @@ theorem wp_leaf {f : function} {Q : Post} {e : env} {le : temp_env} {m} (r : Com
   simp (config := {decide := true}) [typeof]
   repeat wp_step
   simp (config := {decide := true}) [typeof]
-  exact hQ
+  simpa only [ir_add] using hQ
 
 /-- The leaf's value is the leading-bit index. -/
 theorem leaf_value (x : BitVec 64) (s c : Nat) (hc : c + s = 56) (h1 : 2 ^ s ≤ x.toNat)

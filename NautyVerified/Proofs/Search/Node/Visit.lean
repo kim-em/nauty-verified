@@ -110,12 +110,12 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     hu2, hk2⟩ := hrp
   -- one frame for the whole call
   let X : block → Prop := fun z => z = S.bl ∨ z = S.bp ∨ z = bnc ∨ z = S.bWP ∨ z = S.bA ∨
-    z = bk ∨ z = bq
+    z = bk ∨ z = bq ∨ z = Block.nvCellsArg
   have hU : Unch m m' (fun z => dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z ∨
       nautilSet m cN bN z ∨ X z) := by
     refine ((hu1.mono fun z hz => .inr (.inl hz)).trans (hu2.mono fun z hz => ?_)).trans
-      (hu3.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hz))))))))
-    rcases hz with (e | e | e | e | e) | e | h6
+      (hu3.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))))
+    rcases hz with (e | e | e | e | e) | e | h6 | e
     · exact .inr (.inr (.inl (e.trans hbl)))
     · exact .inr (.inr (.inr (.inl (e.trans hbp))))
     · exact .inr (.inr (.inr (.inr (.inl (e.trans hbn)))))
@@ -135,6 +135,7 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl e)))))))
       · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl e))))))))
       · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr fun hv => hnv (hg1 z hv)))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr e))))))))
   -- old work blocks in use are not blocks of `S`
   have nW : 0 < L.capW → L.bW ∉ S.blocks := fun hc => h.work_not (iW hc)
   have nS : 0 < L.capS → L.bS ∉ S.blocks := fun hc => h.work_not (iS hc)
@@ -163,9 +164,10 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       · exact nN hc (e ▸ hz)
       · exact hnv (hv z hz)
     · exact hx hx'
-  have notX : ∀ z ∈ S.blocks, z ≠ S.bl → z ≠ S.bp → z ≠ S.bWP → z ≠ S.bA → ¬ X z := by
-    intro z hz h1 h2 h3 h4
-    rintro (e | e | e | e | e | e | e)
+  have notX : ∀ z ∈ S.blocks, z ≠ S.bl → z ≠ S.bp → z ≠ S.bWP → z ≠ S.bA →
+      z ≠ Block.nvCellsArg → ¬ X z := by
+    intro z hz h1 h2 h3 h4 h5
+    rintro (e | e | e | e | e | e | e | e)
     · exact h1 e
     · exact h2 e
     · exact hl1'.1 (e ▸ hz)
@@ -173,9 +175,11 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     · exact h4 e
     · exact hl3'.1 (e ▸ hz)
     · exact hl2'.1 (e ▸ hz)
+    · exact h5 e
   have kz : ∀ z ∈ S.blocks, ¬ G8 z → z ≠ S.bl → z ≠ S.bp → z ≠ S.bWP → z ≠ S.bA →
+      z ≠ Block.nvCellsArg →
       ¬ (dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z ∨ nautilSet m cN bN z ∨ X z) :=
-    fun z hz hg h1 h2 h3 h4 => key z hz hg (notX z hz h1 h2 h3 h4)
+    fun z hz hg h1 h2 h3 h4 h5 => key z hz hg (notX z hz h1 h2 h3 h4 h5)
   -- `Keep` for the eight `DYNALLSTAT` targets
   have nq : ∀ z ∈ S.blocks, z ≠ bq := fun z hz e => hl2'.1 (e ▸ hz)
   have k1 : ∀ z ∈ S.blocks, ¬ G8 z → Keep m m₁ z := fun z hz hg => Keep.unch hu1 (by
@@ -192,7 +196,7 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       (hbc ▸ hk2 L.bc (by simp))).trans (hkA3 _)
   have hKo : ∀ z ∈ [S.bF, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bws], Keep m m' z := by
     intro z hz
-    refine Keep.unch hU (kz z (by revert z hz; simp [SLoc.blocks]) ?_ ?_ ?_ ?_ ?_) <;>
+    refine Keep.unch hU (kz z (by revert z hz; simp [SLoc.blocks]) ?_ ?_ ?_ ?_ ?_ ?_) <;>
       revert z hz <;> sep_all hd
   -- refinement's arrays, under `S`'s names, after the `qinvar` store
   have hl : ArrayAt m' .Mint32 S.bl S.lb
@@ -274,35 +278,39 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     rw [← blkN h1, ← blkS h2]; exact pNS0 (sameN ▸ h1) (sameS ▸ h2)
   have oB : 0 < cN → 0 < L.capB → bN ≠ L.bB := fun h1 h2 => by
     rw [← blkN h1, ← blkB h2]; exact pNB0 (sameN ▸ h1) (sameB ▸ h2)
-  have hX : ∀ z ∈ S.blocks, X z → z ∈ S.wr := by
+  have hX : ∀ z ∈ S.blocks, X z → z ∈ S.wr ∨ z = Block.nvCellsArg := by
     intro z hz hx
-    rcases hx with e | e | e | e | e | e | e
-    · subst e; simp [SLoc.wr, SLoc.wrV]
-    · subst e; simp [SLoc.wr, SLoc.wrV]
+    rcases hx with e | e | e | e | e | e | e | e
+    · subst e; exact .inl (by simp [SLoc.wr, SLoc.wrV])
+    · subst e; exact .inl (by simp [SLoc.wr, SLoc.wrV])
     · exact absurd (e ▸ hz) hl1'.1
-    · subst e; simp [SLoc.wr, SLoc.wrV]
-    · subst e; simp [SLoc.wr, SLoc.wrV]
+    · subst e; exact .inl (by simp [SLoc.wr, SLoc.wrV])
+    · subst e; exact .inl (by simp [SLoc.wr, SLoc.wrV])
     · exact absurd (e ▸ hz) hl3'.1
     · exact absurd (e ▸ hz) hl2'.1
+    · exact .inr e
   have hK : ∀ z ∈ [S.bA, S.bF, S.bWP, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bws], Keep m m' z := by
     simp only [List.forall_mem_cons] at hKo ⊢
     exact ⟨hKA, hKo.1, hKW, hKo.2.1, hKo.2.2.1, hKo.2.2.2.1, hKo.2.2.2.2.1, hKo.2.2.2.2.2.1,
       hKo.2.2.2.2.2.2.1, fun _ h => absurd h (List.not_mem_nil)⟩
   have hsc0 : Scalars m' st false := by
-    refine h.scalars.unch hU fun z hz => kz z (by revert z hz; simp [SLoc.blocks]) ?_ ?_ ?_ ?_ ?_ <;>
+    refine h.scalars.unch hU fun z hz => kz z (by revert z hz; simp [SLoc.blocks]) ?_ ?_ ?_ ?_ ?_ ?_ <;>
       revert z hz <;> sep_all hd
   have hsc : Scalars m' (visitSt ctx level numcells st) false := { hsc0 with }
   have hst0 : Stats m' S st pre :=
     h.stats.unch hU (kz _ (by simp [SLoc.blocks])
       (by simp only [G8, G6, not_or]; refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩ <;> sep_ne hd)
-      (by sep_ne hd) (by sep_ne hd) (by sep_ne hd) (by sep_ne hd))
+      (by sep_ne hd) (by sep_ne hd) (by sep_ne hd) (by sep_ne hd) (by sep_ne hd))
   have hst : Stats m' S (visitSt ctx level numcells st) pre := { hst0 with }
   have har : Arrays m' S ctx (visitSt ctx level numcells st) :=
     h.arrays.setRefine hU (fun z hz => kz z (by revert z hz; simp [SLoc.blocks])
       (by revert z hz; sep_all hd) (by revert z hz; sep_all hd) (by revert z hz; sep_all hd)
-      (by revert z hz; sep_all hd) (by revert z hz; sep_all hd)) hl hp ha hw
+      (by revert z hz; sep_all hd) (by revert z hz; sep_all hd) (by revert z hz; sep_all hd))
+      hl hp ha hw
   have hSA : SearchAt m' S ctx (visitSt ctx level numcells st) pre false :=
-    h.reallocW hvU hvT nW nS nB nN hU hX hK dW' dS' dB' dN' (back fW) (back fS) (back fB) fN'
+    h.reallocW hvU hvT nW nS nB nN hU hX
+      (((h.work.cells.keep (k1 _ (by simp [SLoc.blocks]) (by decide))).keep (hk2 _ (by simp))).keep
+        (hkA3 _)) hK dW' dS' dB' dN' (back fW) (back fS) (back fB) fN'
       (fun _ _ => pWS) (fun _ _ => pWB) (fun _ _ => pSB)
       (pN fW oW fun hc => Alloc.Malloced.valid (dW.mal hc))
       (pN fS oS fun hc => Alloc.Malloced.valid (dS.mal hc))
@@ -323,7 +331,9 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     rcases hz with rfl | rfl | rfl
     · exact ((k1' _ hl1'.1 hl1'.2.1 hl1'.2.2).trans (hbn ▸ hk2 L.bn (by simp))).trans (hkA3 _)
     · refine ((k1' _ hl2'.1 hl2'.2.1 hl2'.2.2).trans (Keep.unch hu2 ?_)).trans (hkA3 _)
-      rintro ((e | e | e | e | e) | e | h6)
+      rintro ((e | e | e | e | e) | e | h6 | e)
+      rotate_right
+      · exact hl2'.1 (e ▸ by simp [SLoc.blocks])
       · exact hl2'.1 (e.trans hbl ▸ by simp [SLoc.blocks])
       · exact hl2'.1 (e.trans hbp ▸ by simp [SLoc.blocks])
       · exact hloc.1.1 (e.trans hbn).symm
@@ -359,7 +369,7 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     · exact .inl (by subst e; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
     · exact .inr (.inr (.inl (e ▸ iN hc)))
     · exact .inr (.inl hnv)
-  · rcases hx with e | e | e | e | e | e | e
+  · rcases hx with e | e | e | e | e | e | e | e
     · exact .inl (by subst e; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
     · exact .inl (by subst e; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
     · exact .inr (.inr (.inr (.inl e)))
@@ -367,6 +377,7 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     · exact .inl (by subst e; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
     · exact .inr (.inr (.inr (.inr (.inr e))))
     · exact .inr (.inr (.inr (.inr (.inl e))))
+    · exact .inl (by subst e; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
 
 /-! ### For any dispatch representation -/
 
