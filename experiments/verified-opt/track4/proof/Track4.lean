@@ -12,3 +12,8 @@ import Track4.Dense.All
 import Track4.Fn.Nextelement
 import Track4.Fn.DenseNextelement
 import Track4.Lib.Cells
+import Track4.Lib.Nauty
+import Track4.Fn.Cheapautom
+import Track4.Fn.Orbjoin
+import Track4.Fn.Shortprune
+import Track4.Fn.Longprune
