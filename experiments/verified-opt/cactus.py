@@ -118,9 +118,10 @@ def draw(ax, frame, variant, root=HERE):
         if st["paired"]:
             line = (f"{c['label']}: {st['solved']}/{n} solved; vs track 4 geomean speedup "
                     f"{st['geomean']:.3f}x, total-time ratio {st['total_ratio']:.3f}x")
-            if c.get("versus"):
-                sv = stats(r, c["versus"]["entrant"], c["entrant"])
-                line += f"; vs {c['versus']['label']} {sv['geomean']:.3f}x, {sv['total_ratio']:.3f}x"
+            for key in ("versus", "versus2"):
+                if c.get(key):
+                    sv = stats(r, c[key]["entrant"], c["entrant"])
+                    line += f"; vs {c[key]['label']} {sv['geomean']:.3f}x, {sv['total_ratio']:.3f}x"
             if c.get("runs", {}).get(variant, frame["runs"][variant]) != frame["runs"][variant]:
                 line += " (samples reused from an earlier frame's run)"
             lines.append(line)

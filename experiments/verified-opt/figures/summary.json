@@ -9,6 +9,11 @@
       "Track 1: window refine (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.738x, total-time ratio 0.771x; vs stock CompCert 1.179x, 1.197x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 15.65 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "2": [
+      "Track 1: window2 refine (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.821x, total-time ratio 1.026x; vs frame-1 window 1.119x, 1.318x; vs stock CompCert 1.322x, 1.592x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 17.96 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -18,6 +23,11 @@
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x"
     ],
     "1": [
+      "Track 1: stock CompCert4Lean: 149/149 solved; vs track 4 geomean speedup 0.517x, total-time ratio 0.477x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.91 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x"
+    ],
+    "2": [
       "Track 1: stock CompCert4Lean: 149/149 solved; vs track 4 geomean speedup 0.517x, total-time ratio 0.477x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.91 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x"

@@ -59,6 +59,31 @@ The artifact is the CompCert4Lean ELF `3c2513c9c72d304e6e651b192ee14794a8e085583
 - Absolute times are about 5–7% above frame 0; track 4 ran at 0.948× its frame-0 speed.
 - The within-run interleaved ratios are stable: stock vs track 4 was 0.626× here and 0.625× in frame 0.
 
+### Frame 2 (dense): track 1 window2 refine
+
+The artifact is the ELF `2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c4673d0a231bd` from opt/track1 @ b0886c8. I copied it from `.lake/guard-window2/` and checked the hash.
+- **Guard:** `c_guard.py ... --proof experiments/optimization/WindowProof.lean --build .lake/guard-window2`, with `WindowProof.lean` sha256 `0dad7fde…6207`.
+- **Audit:** `'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]` and "Full C proof passed for this compiler input".
+- **Theorem:** `NautyVerified.Optimization.Candidate.Correct`, proved as `Candidate.accepted`.
+
+**Run.** [runs/frame2-dense](runs/frame2-dense) interleaves window2, the frame-1 window ELF, stock CompCert and track 4 for 8 rounds. Eight is the smallest multiple of four entrants that is at least six. Every output matched the expected output. HexGraphIso's samples are reused from frame 0.
+
+**Results:**
+
+| | Total of medians | vs track 4 (geomean, total) | vs stock CompCert (geomean, total) | vs frame-1 window (geomean, total) |
+|---|---:|---:|---:|---:|
+| window2 | 17.51 s | 0.821×, **1.026×** | 1.322×, 1.592× | **1.119×, 1.318×** |
+| window (frame 1) | 23.07 s | 0.734×, 0.778× | 1.181×, 1.208× | 1 |
+| stock CompCert | 27.87 s | 0.621×, 0.644× | 1 | — |
+| track 4 | 17.96 s | 1 | — | — |
+
+- window2 beats track 4 on 54 of 149 instances, and its total time is now below track 4's.
+- It is more than 2% slower than the frame-1 window on 13 instances, mostly small or startup-dominated ones.
+
+**Host load.** The host was extremely loaded: load average 120 before and 284 after. The quietest CPU, 29, was 6% busy at selection and 100% busy by the end.
+- Absolute times are about 20% above frame 0.
+- The paired within-run ratios are stable: window vs track 4 was 0.734× here and 0.738× in frame 1; stock vs track 4 was 0.621× here and 0.625× in frame 0.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

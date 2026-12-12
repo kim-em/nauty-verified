@@ -117,6 +117,91 @@
     }
    ],
    "notes": "Dense: track 1 window, stock CompCert and track 4 measured together in runs/frame1-dense (same protocol as frame 0). HexGraphIso dense samples are reused from runs/frame0-dense (HexGraphIso unchanged, same binary hash, same corpus); its ratios are paired with frame 0's track-4 samples. Sparse is unchanged from frame 0. Host load during runs/frame1-dense was high (load average 90 before, 147 after; the pinned CPU 56 was 48% busy before and 98% after from other jobs), so absolute times are about 5-7% above frame 0 (track 4 paired geomean 0.948x of its frame-0 time); the interleaved within-run ratios are stable (stock CompCert vs track 4 geomean 0.626x here, 0.625x in frame 0)."
+  },
+  {
+   "id": "2",
+   "title": "Frame 2, track 1 window2 refine",
+   "runs": {
+    "dense": "runs/frame2-dense",
+    "sparse": "runs/frame0-sparse"
+   },
+   "artifact": {
+    "dense": "track 1 window2 CompCert4Lean ELF sha256 2e7b5a77211f…31bd (opt/track1 @ b0886c8)",
+    "sparse": "track 1 stock CompCert4Lean ELF sha256 9e445e8aad6e…a469 (nauty 2.9.3 unmodified); unchanged from frame 0"
+   },
+   "theorem": {
+    "dense": "NautyVerified.Optimization.Candidate.Correct, proved as Candidate.accepted by experiments/optimization/WindowProof.lean @ b0886c8 (track 4: proof pending)",
+    "sparse": "NautyVerified.Statement.sparsenauty_compiled_binary_correct (track 4: proof pending)"
+   },
+   "audit": {
+    "dense": "c_guard.py passed ('Full C proof passed for this compiler input'); 'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "dense": {
+     "branch": "opt/track1",
+     "commit": "b0886c8",
+     "command": "c_guard.py ... --proof experiments/optimization/WindowProof.lean --build .lake/guard-window2",
+     "guard_module": "experiments/optimization/WindowProof.lean",
+     "guard_module_sha256": "0dad7fde01b8ba6a7f4fb43d79efa56e88eed473b77cd976af9e69aaca746207",
+     "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+     "audit_output": [
+      "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "Full C proof passed for this compiler input."
+     ],
+     "audit_output_source": "opt-track1 .lake/guard-window2.log lines 68510-68512 (ends 'Built .lake/guard-window2/dense.')",
+     "artifacts_sha256": {
+      "asm.json": "351170ac6152e850d41a0dad194d3058bde4e848fe2778dc17f2e85a56738c32",
+      "names.json": "9504160b44ff8c548b85416677f87596ba16d59a580535110f47d1945ecac6e3",
+      "dense.s": "df4f05a7fa1df820bcf8855d6f77b2848f39e326e7ab8aa8ef2d2e8554c0daf8",
+      "dense": "2e7b5a77211f7602f5378355ad148e0d2506c02e324a50e6e04c4673d0a231bd"
+     },
+     "measured_copy": "copied from opt-track1 .lake/guard-window2/ into .lake/verified-opt/track1-window2/; dense hash checked"
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track1-window2",
+     "label": "Track 1: window2 refine (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-window",
+      "label": "frame-1 window"
+     },
+     "versus2": {
+      "entrant": "track1-stock-compcert",
+      "label": "stock CompCert"
+     }
+    },
+    {
+     "entrant": "track1-stock-compcert",
+     "label": "Track 1: stock CompCert4Lean",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense"
+     }
+    }
+   ],
+   "notes": "Dense: window2, the frame-1 window ELF, stock CompCert and track 4 interleaved in runs/frame2-dense (8 rounds, the smallest multiple of 4 entrants >= 6, rotations of shuffled orders), so the frame 1->2 ratio is paired. HexGraphIso dense samples reused from runs/frame0-dense, paired with frame 0's track 4. Sparse unchanged from frame 0. Host load was extreme during runs/frame2-dense: load average 120 before and 284 after; the pinned CPU 29 (quietest over 5 s, 6% busy) was 100% busy by the end from other jobs. Absolute times are about 20% above frame 0 (track 4 total 17.96 s vs 14.59 s), but within-run paired ratios stay stable: frame-1 window vs track 4 geomean 0.734x here vs 0.738x in frame 1; stock CompCert vs track 4 0.621x vs 0.625x in frame 0."
   }
  ]
 }
