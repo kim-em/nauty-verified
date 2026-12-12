@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Refine.Trivial.Edge
+import NautyVerified.Proofs.Sparse.Refine.Trivial.TrivCall
 import NautyVerified.Proofs.Sparse.Refine.Trivial.ResetK2
 import NautyVerified.Proofs.Sparse.Refine.Nontrivial.Pass
 
@@ -6,7 +6,7 @@ import NautyVerified.Proofs.Sparse.Refine.Nontrivial.Pass
 # `refine_sg`'s singleton splitter meets `TrivialPass`
 
 `trivialPass`: `trivial` (`RESETMARKS1`, `RESETMARKS2`, the reads of the
-splitting vertex's row, the neighbour scan `wp_edgeLoop`, `sortints` of the
+splitting vertex's row and the neighbour scan in `wp_trivCall`, `sortints` of the
 touched starts, the hash of their number and the touched-cell loop
 `wp_cellLoop`) computes HexGraphIso's `splitSingleton` (`splitSingleton_eq`).
 -/
@@ -26,10 +26,6 @@ open Hex.GraphIso.Nauty (IsCell)
 attribute [local instance] NautyEnv.sparse
 
 variable {xi : ExternalCalls} {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {S : Scr}
-
-/-- The neighbour scan of the splitting vertex at position `split`. -/
-abbrev scan (G : Hex.SparseGraph n) (s : RefineSt n) (split : Nat) : Array Nat × Array Nat × Array Nat :=
-  markScan (.ofGraph G) s.cellstart s.marks s.vmarks (s.stamp + 1) s.lab[split]!
 
 /-- HexGraphIso's `mark_neighbors` for `scan`: the sorted touched starts are
 distinct nontrivial cells of the partition. -/
@@ -134,63 +130,13 @@ theorem trivialPass : TrivialPass (xi := xi) := by
     rw [ho12 _ (by decide) (by decide) (by decide) (by decide)]; exact hisp
   let S2 : Scr := { { S with st1 := st1, mk1 := mk1 } with st2 := st2, mk2 := mk2 }
   have hr2 : Rep L s S2 := ⟨hr.starts, hr.queue, hr.w3size, hr.w3small, hr.ptnSmall⟩
-  -- hitcells = 0
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr]
-  let le3 := PTree.set id.«hitcells» (.Vint (ir 0)) le2
-  have ht3 : Tmp le3 L s := ht2.set _ (by decide)
-  -- splitv = lab[isplit]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  rw [eval_lab hok hm2 ht3 (show Exec.evalExpr sge empty_env le3 m2 (tv id.«isplit») = _ by
-    simp only [Exec.evalExpr, le3]; rw [temps_gso _ _ (by decide)]; exact hisp2) rfl hsp]
-  let le4 := PTree.set id.«splitv» (.Vint (ir s.lab[split]!)) le3
-  have ht4 : Tmp le4 L s := ht3.set _ (by decide)
-  have hsv4 : Exec.evalExpr sge empty_env le4 m2 (tv id.«splitv») = some (.Vint (ir s.lab[split]!)) := by
-    simp only [Exec.evalExpr, le4, temps_gss]
-  -- vi = v[splitv]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  rw [eval_idx (pe := .Etempvar id.«v» (tptr tulong)) hm2.graph.varr (by omega) ht4.v rfl rfl rfl
-    _ _ hlq hsv4 rfl]
-  let le5 := PTree.set id.«vi» (vVals G s.lab[split]!) le4
-  have ht5 : Tmp le5 L s := ht4.set _ (by decide)
-  -- di = d[splitv]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  rw [eval_idx (pe := .Etempvar id.«d» (tptr tint)) hm2.graph.darr (by omega) ht5.d rfl rfl rfl
-    _ _ hlq (show Exec.evalExpr sge empty_env le5 m2 (tv id.«splitv») = _ by
-      simp only [Exec.evalExpr, le5]; rw [temps_gso _ _ (by decide)]; exact hsv4) rfl]
-  let le6 := PTree.set id.«di» (dVals G s.lab[split]!) le5
-  have ht6 : Tmp le6 L s := ht5.set _ (by decide)
-  -- ii = 0; the neighbour scan
-  apply wp_seq; simp only [seqPost, Post.after]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, typeof, cop, cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]
-  let le7 := PTree.set id.«ii» (.Vlong (lr 0)) le6
-  have ht7 : Tmp le7 L s := ht6.set _ (by decide)
-  have hg7 : ∀ x, x ≠ id.«ii» → x ≠ id.«di» → x ≠ id.«vi» → x ≠ id.«splitv» → x ≠ id.«hitcells» →
-      PTree.get x le7 = PTree.get x le2 := fun x h1 h2 h3 h4 h5 => by
-    simp only [le7, le6, le5, le4, le3]
-    rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, temps_gso _ _ h4, temps_gso _ _ h5]
-  let v := s.lab[split]!
-  have hlo := G.offset_mono (i := v) (j := v + 1) (by omega) (by omega)
-  have hhi := G.offset_le (i := v + 1) (by omega)
-  have hdeg : (Graph.ofGraph G).degree v ≤ n := degree_lt G hlq
   have hinv : MarkInv n (s.stamp + 1) (s.marks, #[], s.vmarks) := by
     refine ⟨fun k hk => ?_, List.nodup_nil, by simp, by rw [hmk]; simp, by rw [hvmk]; simp⟩
     rw [hmk, hst, getElem!_pos (Array.replicate n 0) k (by simp; omega), Array.getElem_replicate]
     simp
-  refine wp_edgeLoop (s := s) (S := S2) (stamp := s.stamp + 1) (VI := (Graph.ofGraph G).offsets[v]!)
-    (D := (Graph.ofGraph G).degree v) (marks := s.marks) (vmarks := s.vmarks) hok hm2 hr2 ht7 hinv
-    (fun k hk => ?_) (fun k hk => ?_) (fun w hw => hv.index.vertex_le hv.size hv.closed hv.lab hw)
-    (by simp only [Graph.degree, Graph.ofGraph] at hdeg ⊢; omega) (by omega)
-    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact temps_gss _ _ _)
-    (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _) (temps_gss _ _ _)
-    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide),
-      temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]) ?_
+  -- the scan, outlined
+  apply wp_seq; simp only [seqPost, Post.after]
+  refine wp_trivCall (S := S2) hok hm2 hr2 ht2 hv hsp (fun k hk => ?_) (fun k hk => ?_) hinv hisp2 ?_
   · rw [hmk, hst, getElem!_pos (Array.replicate n 0) k (by simp; omega), Array.getElem_replicate]
     have := hbelow1 k (by omega)
     constructor
@@ -201,21 +147,16 @@ theorem trivialPass : TrivialPass (xi := xi) := by
     constructor
     · intro h; exact absurd (show mk2 k = (st2 : Int) from h) (by omega)
     · intro h; omega
-  intro le8 m8 S8 hm8 hr8 _ _ _ _ _ _ r2 r4 hmi hhc8 hf8 ho8
-  have hsc : scanAt (Graph.ofGraph G) s.cellstart s.marks s.vmarks (s.stamp + 1)
-      (Graph.ofGraph G).offsets[v]! ((Graph.ofGraph G).degree v) = scan G s split := rfl
-  rw [hsc] at r2 r4 hmi hhc8
-  have ht8 : Tmp le8 L s := ht7.frame ho8 (by decide)
+  intro le8 m8 S8 hm8 hr8 r2 r4 hmi hhc8 hf8 ho8
+  have ht8 : Tmp le8 L s := ht2.frame ho8 (by decide)
   let X := (scan G s split).2.1
   have hXn : X.size ≤ n := hmi.size_le
   have hXnd : X.toList.Nodup := hmi.2.1
   have hXv : ∀ i < X.size, X[i]! < n := fun i hi => by
     rw [getElem!_pos X i hi]; exact hmi.2.2.1 _ (Array.getElem_mem_toList _)
   have ho8' : ∀ x, x ∉ passTemps → PTree.get x le8 = PTree.get x le := fun x hx => by
-    have hsubE : ∀ y ∈ edgeTemps, y ∈ passTemps := by decide
-    rw [ho8 x (fun h => hx (hsubE x h)), hg7 x (fun h => hx (by rw [h]; decide))
-      (fun h => hx (by rw [h]; decide)) (fun h => hx (by rw [h]; decide))
-      (fun h => hx (by rw [h]; decide)) (fun h => hx (by rw [h]; decide))]
+    have hsubE : ∀ y ∈ [id.«hitcells», idOf 736], y ∈ passTemps := by decide
+    rw [ho8 x (fun h => hx (hsubE x h))]
     exact ho2' x hx
   have hfinal : ∀ le' m' S', After L G (splitSingleton (.ofGraph G) L.level split s) passTemps le8 m8
       le' m' S' → Q.normal E0 empty_env le' m' := fun le' m' S' hA =>
