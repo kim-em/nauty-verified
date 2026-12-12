@@ -20,21 +20,28 @@ UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zal
 CONFIGURATION = dict(pic=False, pie=False, common=False, optimization="O0")
 
 
-def regenerate(work, compcert, includes, stock, rewrite=candidate_source):
-    """Run the CompCert frontend on the seven C units into work/c/csyntax."""
+SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc"]
+
+
+def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_list=UNITS, rewrites=None):
+    """Run the CompCert frontend on the C units (by default the dense program's seven) into
+    work/c/csyntax. Units are read from the pinned sources; `rewrites` maps a unit name to a
+    rewrite of its text (by default `rewrite` for naugraph unless `stock`)."""
+    if rewrites is None:
+        rewrites = {} if stock else {"naugraph": rewrite}
     src = ROOT/"c/nauty-2.9.3"
     tags = subprocess.check_output(["bash", "-c",
         '. "$1"; printf "%s\\n" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG', "_", ROOT/"c/flags.sh"], text=True).splitlines()
     units = work/"c/csyntax"
     units.mkdir(parents=True)
     includes = [f"-I{path.resolve()}" for path in includes]
-    for name in UNITS:
+    for name in units_list:
         dest = units / (name + ".json")
-        source_dir = ROOT / "c/harness" if name in ["dense_main", "zalloc"] else src
+        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc"] else src
         source = source_dir / (name + ".c")
-        if name == "naugraph" and not stock:
+        if name in rewrites:
             wrapper = work / source.name
-            wrapper.write_text(rewrite(source))
+            wrapper.write_text(rewrites[name](source))
             source = wrapper
         # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
         macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
