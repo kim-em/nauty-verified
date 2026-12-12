@@ -150,6 +150,30 @@ on identical `refine_cells` calls; the cause is not understood. That
 placement is a possible later iteration. It gives `refine` an
 address-taken local, so `refine`'s proof needs a frame block for it.
 
+**The replaced form (`cellspureg`, `c_source.cells_pure`).** Each cell's counts
+and their range `[bmin, bmax]` come first (`bmin = n + 1`, `bmax = 0`, then a
+running min and max), and the bucket is zeroed and filled only for a cell that
+splits. That is the order of HexGraphIso's `nontrivialCellFast`. Of 39.5 M
+nonsingleton cells over the corpus only 0.43 M split, so the common path is
+counting plus one `MASH`. `refine` zeroes `count`, `workperm` and `bucket` on
+entry. The external semantics reads every region as plain bytes, and the zeroing
+makes that a fact local to `refine`'s proof. It costs 0.7% of instructions
+(20,407 `refine` calls with 6.8 M vertices in total, against 468,140
+`refine_cells` calls).
+
+`asm/refine_cells.S` is written by hand (about 150 instructions, `bench/cells.sh`
+links it). It uses no stack memory: the callee-saved registers it needs and the
+struct pointer are kept in `xmm0`–`xmm7`, and `hint`, `maxpos` and `longcode`
+stay in the struct. The word loop is six instructions (`popcnt` without the
+zero test). User-mode instructions over the 214 graphs, all outputs identical:
+
+| build | instructions | vs frame 7 (total, paired geomean) |
+|---|---|---|
+| frame 7 (`7c664de7…`) | 18.563 G | 1.000x, 1.000x |
+| cellspureg C under CompCert (SWAR) | 22.825 G | 0.813x, 0.954x |
+| cellspureg with gcc -O2 -mpopcnt `refine_cells` | 13.494 G | 1.376x, 1.052x |
+| cellspureg with `asm/refine_cells.S` | 10.888 G | 1.705x, 1.095x |
+
 ## Choosing what to replace (measurements)
 
 Exploration tools in `bench/` (never frames): `variant.py` builds an unproved

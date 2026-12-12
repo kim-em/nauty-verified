@@ -76,51 +76,7 @@ def nontrivout(original):
                         fn + "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
 
 
-CELLS_PURE_MACROS = """/* refine_cells reads no global tables: set bits by shifts, POPCOUNT by SWAR
-   (or the popcnt instruction in the gcc stand-in, with -DNV_HWPOP). */
-#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
-#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
-#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
-#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
-#ifdef NV_HWPOP
-#define NV_POP(x) __builtin_popcountl(x)
-#else
-#define NV_POP(x) (nv_t = (x) - (((x) >> 1) & 0x5555555555555555UL), \\
-    nv_t = (nv_t & 0x3333333333333333UL) + ((nv_t >> 2) & 0x3333333333333333UL), \\
-    nv_t = (nv_t + (nv_t >> 4)) & 0x0F0F0F0F0F0F0F0FUL, \\
-    (int)((nv_t * 0x0101010101010101UL) >> 56))
-#endif
-
-"""
-
-
-def cells_pure(original, base="cellsout"):
-    """trivout3a with the nontrivial cell loop outlined as track 1's refine_cells, in the
-    form track 2 replaces: a global function that reaches workset, bucket and workperm
-    through the struct and reads no global tables."""
-    text = CANDIDATES[base](original)
-    a = text.index("static void\nrefine_cells(struct nv_cells *a)")
-    b = text.index("\n}\n", a)
-    fn = text[a:b]
-    fn = fn.replace("static void\nrefine_cells", "void\nrefine_cells", 1)
-    fn = fn.replace("    set *set1,*set2;\n", "    set *set1,*set2,*workset;\n    int *bucket,*workperm;\n    setword nv_t;\n", 1)
-    fn = fn.replace("hint = a->hint;", "workset = a->workset; bucket = a->bucket; workperm = a->workperm;\n    hint = a->hint;", 1)
-    for old, new in [("ADDELEMENT(", "NV_ADD("), ("DELELEMENT(", "NV_DEL("), ("ISELEMENT(", "NV_IS("),
-                     ("POPCOUNT(", "NV_POP(")]:
-        fn = fn.replace(old, new)
-    for bad in ["bit[", "bytecount", "ELEMENT(", "POPCOUNT("]:
-        if bad in fn:
-            raise ValueError(f"refine_cells still uses {bad}")
-    text = text[:a] + CELLS_PURE_MACROS + fn + text[b:]
-    return text.replace("static void refine_cells(struct nv_cells *a);", "void refine_cells(struct nv_cells *a);")
-
-
-def cells_pure_global(original):
-    """cellspure with the struct a static global (track 1's cellsoutg), as the hybrid uses."""
-    return cells_pure(original, "cellsoutg")
-
-
-EXTRA = {"popand": popand, "cellspure": cells_pure, "cellspureg": cells_pure_global, "nontrivout": nontrivout, "trivout-global": global_trivout, "bestcell-global": global_bestcell}
+EXTRA = {"popand": popand, "nontrivout": nontrivout, "trivout-global": global_trivout, "bestcell-global": global_bestcell}
 
 
 def main():

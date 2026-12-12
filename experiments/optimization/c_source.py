@@ -278,13 +278,137 @@ def cells_out_source(original, struct_place="local", base=None):
 
 
 
+# Track 2 (experiments/hybrid): refine_cells in the form its assembly replaces.
+CELLS_PURE_MACROS = """/* refine_cells reads no global tables: set bits by shifts, POPCOUNT by SWAR
+   (or the popcnt instruction in the gcc stand-in, with -DNV_HWPOP). */
+#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
+#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
+#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
+#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+#ifdef NV_HWPOP
+#define NV_POP(x) __builtin_popcountl(x)
+#else
+#define NV_POP(x) (nv_t = (x) - (((x) >> 1) & 0x5555555555555555UL), \\
+    nv_t = (nv_t & 0x3333333333333333UL) + ((nv_t >> 2) & 0x3333333333333333UL), \\
+    nv_t = (nv_t + (nv_t >> 4)) & 0x0F0F0F0F0F0F0F0FUL, \\
+    (int)((nv_t * 0x0101010101010101UL) >> 56))
+#endif
+
+"""
+
+
+CELLS_PURE_FN = """void
+refine_cells(struct nv_cells *a)
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count,*bucket,*workperm;
+    set *active,*workset,*set1,*set2;
+    int level,m,n,wlo,wn,hint,maxpos,maxcell;
+    long longcode;
+    int i,c1,c2,cell1,cell2,cnt,bmin,bmax;
+    setword x,nv_t;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
+    active = a->active; workset = a->workset; bucket = a->bucket; workperm = a->workperm;
+    level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;
+    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;
+
+    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    {
+        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        if (cell1 == cell2) continue;
+        bmin = n + 1;
+        bmax = 0;
+        for (i = cell1; i <= cell2; ++i)
+        {
+            set1 = workset + wlo;
+            set2 = GRAPHROW(g,lab[i],m) + wlo;
+            cnt = 0;
+            for (c1 = wn; --c1 >= 0;)
+            {
+                x = (*set1++) & (*set2++);
+                cnt += NV_POP(x);
+            }
+            count[i] = cnt;
+            if (cnt < bmin) bmin = cnt;
+            if (cnt > bmax) bmax = cnt;
+        }
+        if (bmin == bmax)
+        {
+            longcode = MASH(longcode,bmin+cell1);
+            continue;
+        }
+        for (i = bmin; i <= bmax; ++i) bucket[i] = 0;
+        for (i = cell1; i <= cell2; ++i) ++bucket[count[i]];
+        c1 = cell1;
+        maxcell = -1;
+        for (i = bmin; i <= bmax; ++i)
+            if (bucket[i])
+            {
+                c2 = c1 + bucket[i];
+                bucket[i] = c1;
+                longcode = MASH(longcode,i+c1);
+                if (c2-c1 > maxcell)
+                {
+                    maxcell = c2-c1;
+                    maxpos = c1;
+                }
+                if (c1 != cell1)
+                {
+                    NV_ADD(active,c1);
+                    if (c2-c1 == 1) hint = c1;
+                    ++*numcells;
+                }
+                if (c2 <= cell2) ptn[c2-1] = level;
+                c1 = c2;
+            }
+        for (i = cell1; i <= cell2; ++i)
+            workperm[bucket[count[i]]++] = lab[i];
+        for (i = cell1; i <= cell2; ++i) lab[i] = workperm[i];
+        if (!NV_IS(active,cell1))
+        {
+            NV_ADD(active,cell1);
+            NV_DEL(active,maxpos);
+        }
+    }
+    a->longcode = longcode; a->hint = hint; a->maxpos = maxpos;
+}"""
+
+
+def cells_pure(original, base="cellsout"):
+    """trivout3a with the nontrivial cell loop outlined as refine_cells, in the form track 2
+    replaces (experiments/hybrid): a global function that reaches every array through the
+    struct, reads no global tables (set bits by shifts, popcount by SWAR) and makes no calls.
+    Each cell's counts and their range come first, so the bucket is filled only for a cell
+    that splits. refine zeroes count, workperm and bucket on entry, so the arrays the
+    function reads hold plain bytes."""
+    text = CANDIDATES[base](original)
+    a = text.index("static void\nrefine_cells(struct nv_cells *a)")
+    b = text.index("\n}\n", a) + 2
+    text = text[:a] + CELLS_PURE_MACROS + CELLS_PURE_FN + text[b:]
+    text = replace_once(text, "workset, bucket and\n   workperm are naugraph.c's own work arrays, which refine_cells reads through the statics. */",
+                        "refine_cells reaches every\n   array it reads or writes through the struct. */")
+    text = replace_once(text, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+                        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n\n'
+                        '    for (i = 0; i < n; ++i)\n    {\n        count[i] = 0;\n        workperm[i] = 0;\n'
+                        '        bucket[i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n')
+    return text.replace("static void refine_cells(struct nv_cells *a);", "void refine_cells(struct nv_cells *a);")
+
+
+def cells_pure_global(original):
+    """cellspure with the struct a static global (track 1's cellsoutg). This is c/opt/naugraph.c
+    on opt/track2, where refine_cells is replaced by assembly (experiments/hybrid)."""
+    return cells_pure(original, "cellsoutg")
+
+
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source,
               "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source,
               "trivout2": trivial_out2_source, "trivout3": trivial_out3_source,
               "trivout3a": trivial_out3a_source,
               "trivout3e": lambda o: trivial_out3_source(o, "end"),
               "cellsout": cells_out_source, "cellsoutg": lambda o: cells_out_source(o, "global"),
-              "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source)}
+              "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source),
+              "cellspure": cells_pure, "cellspureg": cells_pure_global}
 
 
 def sparse_marks_source(original):

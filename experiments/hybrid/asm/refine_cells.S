@@ -1,0 +1,215 @@
+/* refine_cells (c/opt/naugraph.c) for SysV AMD64, replacing the CompCert-compiled C.
+   The argument is the struct nv_cells pointer. The routine uses no stack memory: the
+   callee-saved registers it uses and the struct pointer live in xmm0-xmm7 (CompCert treats
+   every xmm register as clobbered by a call), and in the rare cells that split, four of the
+   loop registers move to xmm8-xmm11. hint, maxpos and longcode are kept in the struct.
+
+   struct nv_cells: g 0, lab 8, ptn 16, numcells 24, count 32, active 40, workset 48,
+   bucket 56, workperm 64, level 72, m 76, n 80, wlo 84, wn 88, hint 92, maxpos 96,
+   longcode 104.
+
+   Registers across cells: r10 lab, rbx count, r15 bucket, r12 m, r13 workset + wlo + wn,
+   r11 g + wlo + wn (in words), r14 -wn, r8 cell1. */
+.text
+.globl refine_cells
+.type refine_cells,@function
+refine_cells:
+    vmovq %rbx, %xmm0
+    vmovq %rbp, %xmm1
+    vmovq %r12, %xmm2
+    vmovq %r13, %xmm3
+    vmovq %r14, %xmm4
+    vmovq %r15, %xmm5
+    vmovq %rdi, %xmm6
+    movq 8(%rdi), %r10
+    movq 32(%rdi), %rbx
+    movq 56(%rdi), %r15
+    movslq 76(%rdi), %r12
+    movslq 84(%rdi), %rax
+    movslq 88(%rdi), %r14
+    addq %r14, %rax
+    movq (%rdi), %r11
+    leaq (%r11,%rax,8), %r11
+    movq 48(%rdi), %r13
+    leaq (%r13,%rax,8), %r13
+    negq %r14
+    xorl %r8d, %r8d
+.Lreload:
+    movl 80(%rdi), %ecx                 /* n */
+    movq 16(%rdi), %rsi                 /* ptn */
+    movl 72(%rdi), %edx                 /* level */
+.Louter:
+    cmpl %ecx, %r8d
+    jge .Ldone
+    cmpl %edx, (%rsi,%r8,4)
+    jg .Lcell
+    incq %r8                            /* a singleton cell */
+    jmp .Louter
+.Lcell:
+    movq %r8, %r9
+.Lend:
+    incq %r9
+    cmpl %edx, (%rsi,%r9,4)
+    jg .Lend
+    /* cell1 = r8 < cell2 = r9 */
+    leal 1(%rcx), %ebp                  /* bmin = n + 1 */
+    xorl %esi, %esi                     /* bmax = 0 */
+    vmovq %r8, %xmm7
+.Lmember:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq %r14, %rcx
+    xorl %eax, %eax
+.Lword:
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    incq %rcx
+    jne .Lword
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .Lmember
+    vmovq %xmm6, %rdi
+    vmovq %xmm7, %rcx                   /* cell1 */
+    cmpl %esi, %ebp
+    jne .Lsplit
+    addl %ebp, %ecx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %ecx, %rcx
+    movq 104(%rdi), %rax
+    xorq $27421, %rax
+    addq %rcx, %rax
+    andl $32767, %eax
+    movq %rax, 104(%rdi)
+    jmp .Lreload                        /* r8 = cell2 + 1 */
+.Lsplit:
+    vmovq %r11, %xmm8
+    vmovq %r12, %xmm9
+    vmovq %r13, %xmm10
+    vmovq %r14, %xmm11
+    movq %rcx, %r14                     /* cell1 */
+    movl %ebp, %eax
+.Lzero:
+    movl $0, (%r15,%rax,4)
+    incl %eax
+    cmpl %esi, %eax
+    jle .Lzero
+    movq %r14, %rax
+.Lfill:
+    movslq (%rbx,%rax,4), %rdx
+    incl (%r15,%rdx,4)
+    incq %rax
+    cmpq %r9, %rax
+    jle .Lfill
+    movl %r14d, %r8d                    /* c1 = cell1 */
+    movl $-1, %r12d                     /* maxcell = -1 */
+    movq 104(%rdi), %r13                /* longcode */
+.Lgroup:                                /* i = rbp */
+    movl (%r15,%rbp,4), %eax
+    testl %eax, %eax
+    je .Lgnext
+    leal (%r8,%rax), %edx               /* c2 = c1 + bucket[i] */
+    movl %r8d, (%r15,%rbp,4)            /* bucket[i] = c1 */
+    leal (%rbp,%r8), %ecx
+    movslq %ecx, %rcx
+    xorq $27421, %r13
+    addq %rcx, %r13
+    andl $32767, %r13d
+    cmpl %r12d, %eax
+    jle .Lsmall
+    movl %eax, %r12d                    /* maxcell = c2 - c1 */
+    movl %r8d, 96(%rdi)                 /* maxpos = c1 */
+.Lsmall:
+    cmpl %r14d, %r8d
+    je .Lfirst
+    cmpl $1, %eax
+    jne .Lwide
+    movl %r8d, 92(%rdi)                 /* hint = c1 */
+.Lwide:
+    movq 24(%rdi), %rax
+    incl (%rax)                         /* ++*numcells */
+    movq 40(%rdi), %r11
+    movl %r8d, %ecx
+    sarl $6, %ecx
+    movslq %ecx, %rcx
+    leaq (%r11,%rcx,8), %r11
+    movl %r8d, %ecx
+    movabsq $-9223372036854775808, %rax
+    shrq %cl, %rax
+    orq %rax, (%r11)                    /* ADDELEMENT(active, c1) */
+.Lfirst:
+    cmpl %r9d, %edx
+    jg .Lpast
+    movq 16(%rdi), %r11
+    movl 72(%rdi), %eax
+    movslq %edx, %rcx
+    movl %eax, -4(%r11,%rcx,4)          /* ptn[c2 - 1] = level */
+.Lpast:
+    movl %edx, %r8d                     /* c1 = c2 */
+.Lgnext:
+    incl %ebp
+    cmpl %esi, %ebp
+    jle .Lgroup
+    movq %r13, 104(%rdi)
+    movq 64(%rdi), %r11                 /* workperm */
+    movq %r14, %rax
+.Lplace:
+    movslq (%rbx,%rax,4), %rdx
+    movslq (%r15,%rdx,4), %rcx
+    leal 1(%rcx), %r8d
+    movl %r8d, (%r15,%rdx,4)
+    movl (%r10,%rax,4), %r8d
+    movl %r8d, (%r11,%rcx,4)            /* workperm[bucket[count[i]]++] = lab[i] */
+    incq %rax
+    cmpq %r9, %rax
+    jle .Lplace
+    movq %r14, %rax
+.Lcopy:
+    movl (%r11,%rax,4), %ecx
+    movl %ecx, (%r10,%rax,4)
+    incq %rax
+    cmpq %r9, %rax
+    jle .Lcopy
+    movq 40(%rdi), %r11                 /* active */
+    movl %r14d, %ecx
+    sarl $6, %ecx
+    movslq %ecx, %rcx
+    leaq (%r11,%rcx,8), %rdx
+    movl %r14d, %ecx
+    movabsq $-9223372036854775808, %rax
+    shrq %cl, %rax
+    testq %rax, (%rdx)
+    jne .Lfixed
+    orq %rax, (%rdx)                    /* ADDELEMENT(active, cell1) */
+    movl 96(%rdi), %ecx
+    movl %ecx, %eax
+    sarl $6, %eax
+    movslq %eax, %rax
+    leaq (%r11,%rax,8), %rdx
+    movabsq $-9223372036854775808, %rax
+    shrq %cl, %rax
+    notq %rax
+    andq %rax, (%rdx)                   /* DELELEMENT(active, maxpos) */
+.Lfixed:
+    vmovq %xmm8, %r11
+    vmovq %xmm9, %r12
+    vmovq %xmm10, %r13
+    vmovq %xmm11, %r14
+    leaq 1(%r9), %r8
+    jmp .Lreload
+.Ldone:
+    vmovq %xmm0, %rbx
+    vmovq %xmm1, %rbp
+    vmovq %xmm2, %r12
+    vmovq %xmm3, %r13
+    vmovq %xmm4, %r14
+    vmovq %xmm5, %r15
+    ret
+.size refine_cells, .-refine_cells
+.section .note.GNU-stack,"",@progbits
