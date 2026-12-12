@@ -36,12 +36,12 @@ namespace Track4.Fn.Harness.MainPure
 
 open Track4 Track4.NautyState Track4.NautyTop Track4.Search Track4.Fn.Harness.DN
 open Track4.Fn.Harness.MainDefs
-open NautyVerified.Spec (SetRep SetwordsMem)
+open NautyVerified.Spec (SetRep SetwordsMem bitAt setRep_insert)
 open NautyVerified.Statement (maxN expected setwordsNeeded rowWords finalState asInt asLong)
 open Hex.GraphIso
 open Hex.GraphIso.Nauty (VSet initialPartition colorClass rowsOf updatecan runColoredTraced runState
   finish TraceRun RunResult canonlab_size canonlab_cellsReach cellsReach_lt runState_orbits OrbitsOk
-  OrbSound canongInv_size canong_inv emitted_admitted)
+  OrbSound canongInv_size canong_inv emitted_admitted rowOf mem_rowOf)
 
 /-! ## Cell ends (Clight `Part.lean`) -/
 
@@ -742,5 +742,158 @@ theorem dnOut_expected {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ 
   simp only [hlab, hob, hwords, i32_nat, i64_nat, s1, s2, s3, s4, s5, s6, s7,
     List.append_assoc]
   rfl
+
+/-! ## The edge loop (Clight `Harness/Graph.lean`) -/
+
+theorem edgeWords_zero {n : Nat} (M : Nat) (es : List (Fin n × Fin n)) :
+    edgeWords M es 0 = fun _ => 0 := by
+  simp [edgeWords]
+
+theorem edgeWords_succ {n : Nat} (M : Nat) (es : List (Fin n × Fin n)) {k : Nat}
+    (hk : k < es.length) :
+    edgeWords M es (k + 1) =
+      setEdge M (setEdge M (edgeWords M es k) es[k].1.val es[k].2.val) es[k].2.val es[k].1.val := by
+  simp only [edgeWords, List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+/-- Row `v` after one edge: `ADDONEEDGE(g, a, b)` sets `b` in row `a`, then `a` in row `b`. -/
+def edgeStep {n : Nat} (v : Nat) (s : VSet n) (e : Fin n × Fin n) : VSet n :=
+  let s := if e.1.val = v then s.insert e.2.val else s
+  if e.2.val = v then s.insert e.1.val else s
+
+/-- Row `v` after the first `k` edges. -/
+def edgeRow {n : Nat} (es : List (Fin n × Fin n)) (k v : Nat) : VSet n :=
+  (es.take k).foldl (edgeStep v) .empty
+
+theorem row_eq {Mw v a w c : Nat} (hw : w < Mw) (hc : c < Mw) (h : Mw * v + w = Mw * a + c) :
+    v = a ∧ w = c := by
+  have hMw : 0 < Mw := by omega
+  have h1 : (Mw * v + w) / Mw = v := by rw [Nat.mul_add_div hMw, Nat.div_eq_of_lt hw]; omega
+  have h2 : (Mw * a + c) / Mw = a := by rw [Nat.mul_add_div hMw, Nat.div_eq_of_lt hc]; omega
+  rw [h] at h1
+  have hva : v = a := by omega
+  subst hva
+  omega
+
+theorem setRep_congr {n M : Nat} {ws wt : Nat → BitVec 64} {s : VSet n} (h : SetRep ws M s)
+    (he : ∀ w < M, ws w = wt w) : SetRep wt M s :=
+  ⟨h.1, fun u hu => by
+    rw [← h.2 u hu]; simp only [SetwordsMem]; rw [he _ (by omega)]⟩
+
+theorem setRep_setEdge {n M : Nat} {W : Nat → BitVec 64} {s : VSet n} {a b v : Nat}
+    (h : SetRep (fun w => W (M * v + w)) M s) (hb : b < n) :
+    SetRep (fun w => setEdge M W a b (M * v + w)) M (if a = v then s.insert b else s) := by
+  have hbM : b / 64 < M := by have := h.1; omega
+  by_cases hav : a = v
+  · subst hav
+    rw [if_pos rfl]
+    refine setRep_congr (setRep_insert h hb) fun w hw => ?_
+    simp only [setEdge]
+    by_cases hwb : w = b / 64
+    · subst hwb; simp
+    · rw [ite_eq_right hwb, ite_eq_right (by omega)]
+  · rw [if_neg hav]
+    refine setRep_congr h fun w hw => ?_
+    simp only [setEdge]
+    rw [ite_eq_right fun he => hav (row_eq hw hbM he).1.symm]
+
+theorem setRep_edgeWords {n M : Nat} (es : List (Fin n × Fin n)) (hn : n ≤ 64 * M) :
+    ∀ k v, SetRep (fun w => edgeWords M es k (M * v + w)) M (edgeRow es k v) := by
+  intro k
+  induction k with
+  | zero =>
+    intro v
+    simp only [edgeWords, edgeRow, List.take_zero, List.foldl_nil]
+    exact ⟨hn, fun u _ => by simp [SetwordsMem]⟩
+  | succ k ih =>
+    intro v
+    rcases Nat.lt_or_ge k es.length with hk | hk
+    · simp only [edgeWords, edgeRow, List.take_add_one, List.getElem?_eq_getElem hk,
+        Option.toList_some, List.foldl_append, List.foldl_cons, List.foldl_nil]
+      have h1 := setRep_setEdge (a := es[k].1.val) (b := es[k].2.val) (ih v) es[k].2.isLt
+      have h2 := setRep_setEdge (a := es[k].2.val) (b := es[k].1.val) h1 es[k].1.isLt
+      exact h2
+    · rw [show edgeWords M es (k + 1) = edgeWords M es k by
+          simp only [edgeWords]; rw [List.take_of_length_le (by omega),
+            List.take_of_length_le (by omega)],
+        show edgeRow es (k + 1) v = edgeRow es k v by
+          simp only [edgeRow]; rw [List.take_of_length_le (by omega),
+            List.take_of_length_le (by omega)]]
+      exact ih v
+
+theorem mem_edgeStep {n : Nat} (v u : Nat) (s : VSet n) (e : Fin n × Fin n) :
+    (edgeStep v s e).mem u =
+      (s.mem u || decide ((e.1.val = v ∧ e.2.val = u) ∨ (e.2.val = v ∧ e.1.val = u))) := by
+  have h1 := e.1.isLt
+  have h2 := e.2.isLt
+  unfold edgeStep
+  by_cases ha : e.1.val = v <;> by_cases hb : e.2.val = v
+  · simp only [ha, hb, ite_true, VSet.mem_insert_of_lt _ (show v < n by omega)]
+    cases s.mem u <;> by_cases hu : v = u <;> simp [hu]
+  · simp only [ha, hb, ite_true, ite_false, VSet.mem_insert_of_lt _ h2]
+    cases s.mem u <;> by_cases hu : e.2.val = u <;> simp [hu, hb, ha]
+  · simp only [ha, hb, ite_true, ite_false, VSet.mem_insert_of_lt _ h1]
+    cases s.mem u <;> by_cases hu : e.1.val = u <;> simp [hu, hb, ha]
+  · simp only [ha, hb, ite_false]
+    cases s.mem u <;> simp [ha, hb]
+
+theorem mem_foldl_edgeStep {n : Nat} (v u : Nat) :
+    ∀ (l : List (Fin n × Fin n)) (s : VSet n), (l.foldl (edgeStep v) s).mem u =
+      (s.mem u || decide (∃ e ∈ l, (e.1.val = v ∧ e.2.val = u) ∨ (e.2.val = v ∧ e.1.val = u)))
+  | [], s => by simp
+  | e :: l, s => by
+    rw [List.foldl_cons, mem_foldl_edgeStep v u l, mem_edgeStep, Bool.or_assoc, ← Bool.decide_or]
+    congr 1
+    apply decide_eq_decide.2
+    constructor
+    · rintro (h | ⟨e', he', h⟩)
+      · exact ⟨e, List.mem_cons_self, h⟩
+      · exact ⟨e', List.mem_cons_of_mem _ he', h⟩
+    · rintro ⟨e', he', h⟩
+      rcases List.mem_cons.1 he' with rfl | he'
+      · exact .inl h
+      · exact .inr ⟨e', he', h⟩
+
+/-- After all edges, the rows are `G`'s. -/
+theorem edgeRow_rowsOf {n k : Nat} {G : Colored n k} {es : List (Fin n × Fin n)}
+    (hadj : ∀ u v : Fin n, G.graph.adj u v = true ↔ ((u, v) ∈ es ∨ (v, u) ∈ es)) {v : Nat}
+    (hv : v < n) : edgeRow es es.length v = (rowsOf G)[v]! := by
+  apply VSet.ext
+  intro u
+  simp only [edgeRow, List.take_length]
+  rw [mem_foldl_edgeStep, VSet.mem_empty, Bool.false_or]
+  have hrow : (rowsOf G)[v]! = rowOf G v := by
+    simp [rowsOf, hv]
+  rw [hrow, mem_rowOf]
+  by_cases hu : u < n
+  · rw [dite_eq_left ⟨hv, hu⟩]
+    rcases hA : G.graph.adj ⟨v, hv⟩ ⟨u, hu⟩ with _ | _
+    · simp only [decide_eq_false_iff_not]
+      rintro ⟨e, he, (⟨h1, h2⟩ | ⟨h1, h2⟩)⟩
+      · have : (⟨v, hv⟩, ⟨u, hu⟩) = e := by ext <;> simp [h1, h2]
+        have := (hadj ⟨v, hv⟩ ⟨u, hu⟩).2 (.inl (this ▸ he))
+        rw [hA] at this; cases this
+      · have : (⟨u, hu⟩, ⟨v, hv⟩) = e := by ext <;> simp [h1, h2]
+        have := (hadj ⟨v, hv⟩ ⟨u, hu⟩).2 (.inr (this ▸ he))
+        rw [hA] at this; cases this
+    · simp only [decide_eq_true_eq]
+      rcases (hadj ⟨v, hv⟩ ⟨u, hu⟩).1 hA with h | h
+      · exact ⟨_, h, .inl ⟨rfl, rfl⟩⟩
+      · exact ⟨_, h, .inr ⟨rfl, rfl⟩⟩
+  · rw [dite_eq_right (fun h => hu h.2)]
+    simp only [decide_eq_false_iff_not]
+    rintro ⟨e, -, (⟨-, h2⟩ | ⟨-, h2⟩)⟩
+    · exact hu (h2 ▸ e.2.isLt)
+    · exact hu (h2 ▸ e.1.isLt)
+
+/-- **The edge loop builds `G`'s rows**: after all `es.length` edges, row `v` of the words
+represents `(rowsOf G)[v]!`. -/
+theorem edgeWords_rows {n k : Nat} (G : Colored n k) (M : Nat) (es : List (Fin n × Fin n))
+    (hn : n ≤ 64 * M)
+    (hadj : ∀ u v : Fin n, G.graph.adj u v = true ↔ ((u, v) ∈ es ∨ (v, u) ∈ es)) :
+    ∀ v < n, SetRep (fun w => edgeWords M es es.length (M * v + w)) M (rowsOf G)[v]! := by
+  intro v hv
+  rw [← edgeRow_rowsOf hadj hv]
+  exact setRep_edgeWords es hn _ v
 
 end Track4.Fn.Harness.MainPure
