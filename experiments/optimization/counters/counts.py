@@ -40,6 +40,7 @@ def main():
     ap.add_argument("--inputs", type=Path, default=INPUTS)
     ap.add_argument("--rounds", type=int, default=1, help="cycles/utime take the minimum over rounds")
     a = ap.parse_args()
+    a.base, a.cand = a.base.resolve(), a.cand.resolve()
     exe = ucount()
     rows = []
     for inp in sorted(a.inputs.glob(f"*.{a.variant}.in")):
