@@ -1,4 +1,7 @@
-import NautyVerified.Build.SparseCompile
+import NautyVerified.Build.Compile
+import NautyVerified.Build.BackendToExpr
+import NautyVerified.Source.Dense
+import CompCert4Lean.Driver.ClightCompiler
 
 namespace NautyVerified.Build
 

@@ -1,5 +1,4 @@
 import NautyVerified.Build.DenseCompile
-import NautyVerified.Build.SparseSelection
 
 namespace NautyVerified.Build
 

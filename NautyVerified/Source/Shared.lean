@@ -1,3 +1,4 @@
+import NautyVerified.Source.Dense
 import NautyVerified.Source.Sparse
 
 /-! # The functions the dense and the sparse program share

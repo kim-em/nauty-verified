@@ -1,5 +1,5 @@
 import NautyVerified.Build.DenseSelection
-import NautyVerified.Build.SparseRTL
+import NautyVerified.Build.KernelRun
 
 namespace NautyVerified.Build
 

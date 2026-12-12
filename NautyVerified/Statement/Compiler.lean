@@ -1,3 +1,4 @@
+import NautyVerified.Source.Dense
 import NautyVerified.Statement.Harness
 import CompCert4Lean.Driver.ClightCompiler
 

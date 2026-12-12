@@ -1,3 +1,4 @@
+import NautyVerified.Source.Dense
 import NautyVerified.Statement.Corollaries
 import HexGraphIso.Nauty.Policy.Generated.Root
 

@@ -8,12 +8,6 @@ open Driver.Compiler
 
 namespace sparseRTL
 
-instance : ToExpr Registers.reg := inferInstanceAs (ToExpr positive)
-instance : ToExpr RTL.node := inferInstanceAs (ToExpr positive)
-deriving instance ToExpr for RTL.instruction
-instance : ToExpr RTL.code := inferInstanceAs (ToExpr (Lib.Maps.PTree.tree RTL.instruction))
-deriving instance ToExpr for RTL.function
-instance : ToExpr RTL.fundef := inferInstanceAs (ToExpr (Common.AST.fundef RTL.function))
 
 private def emit (name : Name) (result : Common.Errors.res RTL.program) : CommandElabM Unit := do
   let .OK p := result | throwError "compilation of the sparse harness failed at {name}"

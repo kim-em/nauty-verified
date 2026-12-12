@@ -1,4 +1,10 @@
-import NautyVerified.Source.Dense
+import NautyVerified.Source.Link
+import NautyVerified.Source.DenseKeys
+import NautyVerified.Source.Nauty
+import NautyVerified.Source.Nautil
+import NautyVerified.Source.Schreier
+import NautyVerified.Source.Naurng
+import NautyVerified.Source.Zalloc
 import NautyVerified.Source.Nausparse
 import NautyVerified.Source.SparseMain
 

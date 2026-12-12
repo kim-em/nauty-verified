@@ -1,3 +1,4 @@
+import NautyVerified.Source.Dense
 import NautyVerified.Build.Compile
 import NautyVerified.Source.Sparse
 
