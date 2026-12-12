@@ -289,7 +289,7 @@ import Audit
 LEAN
 )
 fi
-cp "$work/modules"/{Programs,SparsePrograms}.lean "$out/"
+cp "$work/modules"/{Programs,CellsPrograms,SparsePrograms}.lean "$out/"
 if [[ $route_a = 1 ]]; then
     cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 fi
@@ -303,10 +303,10 @@ done
 echo "sparse hybrid: all fixtures match"
 # Repository-wide trust check over every constant of the hybrid modules.
 "$root/scripts/check_trust.sh" --hybrid "$work"
-hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean SparsePrograms.lean)
+hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean SparsePrograms.lean)
 if [[ $route_a = 1 ]]; then
     hashed+=(NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json)
     for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
 fi
 (cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
-echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf and the ABI bridge; see TRUST.md) and the listed linked-machine theorems."
+echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf and refine_cells and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."
