@@ -59,3 +59,4 @@ import Track4.Fn.Nauty.Common
 import Track4.Fn.Nauty.NaugraphFreedyn
 import Track4.Fn.Nauty.NautyFreedyn
 import Track4.Fn.NvRead
+import Track4.Fn.Search.Emit
