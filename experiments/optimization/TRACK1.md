@@ -190,7 +190,7 @@ The proof (`NautyVerified/Proofs/Refine/TrivialCall.lean`):
 
 ## Sparse
 
-`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. No sparse C change is proved in this track: the one candidate measured, below, does not win.
+`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. The proved sparse change is `hitlist` (next section). `marks`, below, does not win.
 
 The sparse program does not call `POPCOUNT`. It appears only in `naugraph.c`, in refine and refine1, and `nausparse.c`, `nautil.c` and `nauty.c` never use it. The sparse program's bit operations are:
 
@@ -218,6 +218,40 @@ The `marks` candidate (`c_source.sparse_marks_source`) targets `refine_sg`'s mar
 - paired geomean 1.006×.
 
 That is within noise, so it is not proved. Under CompCert the global reloads are not where `refine_sg` spends its time.
+
+## hitlist: bestcell_sg visits only the cells a row hits (proved)
+
+`hitlist` (`c_source.sparse_hitlist_source`, now `c/opt/nausparse.c`) is described in the
+gcc-gap section below. Its new locals reuse names nausparse.c already has (`stack`,
+`hitcells`, `h`). New names would renumber the identifiers above the stock table and with them
+149 sparse global blocks, so reusing names keeps every other function's proof unchanged.
+
+Guarded: `c_guard.py --sparse --build DIR` printed "Full C proof passed for this sparse
+compiler input". The axioms are propext, Classical.choice and Quot.sound. The ELF is
+`d190530d4540e80250787f264c7d6c7978a54408693e4f0e2df2149d4b5ea877`. Counts against sparse
+stock (`9e445e8a…`) on the 149 corpus, as total (paired geomean):
+
+| Candidate | Instructions | Cycles |
+| --- | --- | --- |
+| `hitlist` (guarded) | 1.044 (1.021) | 1.058 (1.022) |
+
+The proof is all in `NautyVerified/Proofs/Sparse/Bestcell`:
+
+- `Cells.lean`. `hitL` is the first pass, which also lists a cell on its first hit, and
+  `listStep` is the list pass. `list_joins` shows that, from all-zero hits, the list is `dd`
+  (first occurrences) of the row's cells and the list pass ends where `joins` does. The key
+  step is `cstep_dd`: `countStep` reads a cell only at its first occurrence, because it clears
+  that cell's hits there. `list_bound` shows that the list is duplicate-free, its entries are
+  below `nnt`, and so its length is at most `nnt`.
+- `Joins.lean`. `wp_hits` and `wp_list` replace `wp_counts`/`wp_th`, and `wp_joins` keeps its
+  postcondition (`COUNT[i] = countAt i`, zero hits). The list lives at `work3 + n/2`, which is
+  disjoint from `HITS[0, nnt)` because `nnt <= n/2`. `HOut` now covers the first `n` entries,
+  and `Kept` records that every changed entry is a natural below `2^31`.
+- `Satisfies.lean`. `HitsOk` after the call is rebuilt from `Kept`.
+- `Frame.lean`. `stack` joins the temporaries the loops only read.
+
+Only the `nausparse:bestcell_sg` RTL snapshot changed, and its existing allocation certificate
+re-checks it. The dense program is untouched.
 
 ## Next C optimizations
 
@@ -379,9 +413,7 @@ sparse stock (stdio):
 | `hitlist` | 1.044 (1.021) | 1.062 (1.026) |
 
 That is the largest sparse source-level win so far, and it would be larger behind a fast I/O
-layer. Proving it means reworking `Proofs/Sparse/Bestcell/Joins.lean`: a list invariant for
-the hit cells, the split of the `HITS` block, and a lemma that the list pass computes the same
-count as `countStep`. It is not proved yet.
+layer. It is now proved (section "hitlist" above).
 
 ## The compiler: verified passes left off
 
