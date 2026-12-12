@@ -1209,6 +1209,9 @@ cheapautom_sg(int *ptn, int level, boolean digraph, int n)
 *****************************************************************************/
 
 static int
+bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz);
+
+static int
 bestcell_sg(graph *g, int *lab, int *ptn, int level,
                                           int tc_level, int m, int n)
 {
@@ -1274,22 +1277,7 @@ bestcell_sg(graph *g, int *lab, int *ptn, int level,
         vi = v[lab[START[i]]];
         di = d[lab[START[i]]];
 
-        hitcells = 0;
-        for (j = 0; j < di; ++j)
-        {
-            k = NNTCELL[e[vi+j]];
-            if (k != n)
-            {
-                if (HITS[k] == 0) stack[hitcells++] = k;
-                ++HITS[k];
-            }
-        }
-        for (h = 0; h < hitcells; ++h)
-        {
-            k = stack[h];
-            if (HITS[k] < SIZE[k]) ++COUNT[i];
-            HITS[k] = 0;
-        }
+        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);
     }
 
      /* find first greatest bucket value */
@@ -1304,6 +1292,34 @@ bestcell_sg(graph *g, int *lab, int *ptn, int level,
         }
 
     return (int)START[j];
+}
+
+static int
+bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz)
+{
+    int k,hitcells,h,cnt;
+    int *ep;
+
+    hitcells = 0;
+    ep = e + vi;
+    for (; di > 0; --di)
+    {
+        k = nn[*ep];
+        ++ep;
+        if (k != n)
+        {
+            if (hts[k] == 0) stack[hitcells++] = k;
+            ++hts[k];
+        }
+    }
+    cnt = 0;
+    for (h = 0; h < hitcells; ++h)
+    {
+        k = stack[h];
+        if (hts[k] < sz[k]) ++cnt;
+        hts[k] = 0;
+    }
+    return cnt;
 }
 /*****************************************************************************
 *                                                                            *

@@ -729,7 +729,7 @@ BC_LOOP = """        hitcells = 0;
 """
 
 BC_COUNT_FN = """static int
-bestcell_sg_count(int *e, size_t vi, int di, int n, int *nntc, int *hts, int *stk, int *sz)
+bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz)
 {
     int k,hitcells,h,cnt;
     int *ep;
@@ -738,18 +738,18 @@ bestcell_sg_count(int *e, size_t vi, int di, int n, int *nntc, int *hts, int *st
     ep = e + vi;
     for (; di > 0; --di)
     {
-        k = nntc[*ep];
+        k = nn[*ep];
         ++ep;
         if (k != n)
         {
-            if (hts[k] == 0) stk[hitcells++] = k;
+            if (hts[k] == 0) stack[hitcells++] = k;
             ++hts[k];
         }
     }
     cnt = 0;
     for (h = 0; h < hitcells; ++h)
     {
-        k = stk[h];
+        k = stack[h];
         if (hts[k] < sz[k]) ++cnt;
         hts[k] = 0;
     }
@@ -767,7 +767,9 @@ def _add_after_bestcell_sg(text, sig, fn):
 
 def sparse_bc_out_source(original, base=None):
     """loopsout, with bestcell_sg's per-cell hit count outlined into `bestcell_sg_count`,
-    which reads the arrays through its parameters and walks the row with a pointer."""
+    which reads the arrays through its parameters and walks the row with a pointer. Its
+    parameters and locals reuse names nausparse.c already has, so only the function's own
+    name is a new identifier."""
     text = (base or sparse_loops_out_source)(original)
     text = replace_once(text, BC_LOOP,
                         "        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);\n")
@@ -1323,7 +1325,7 @@ CANDIDATES["trivscanp"] = lambda o: trivial_scan_source(o, pointer=True)
 
 
 candidate_source = isautom_words2_source
-sparse_candidate_source = sparse_loops_out_source
+sparse_candidate_source = sparse_bc_out_source
 
 
 if __name__ == "__main__":

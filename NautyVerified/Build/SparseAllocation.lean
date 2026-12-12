@@ -6,6 +6,7 @@ import NautyVerified.Build.SparseAllocation.AllocError
 import NautyVerified.Build.SparseAllocation.Applyperm
 import NautyVerified.Build.SparseAllocation.AresameSg
 import NautyVerified.Build.SparseAllocation.BestcellSg
+import NautyVerified.Build.SparseAllocation.BestcellSgCount
 import NautyVerified.Build.SparseAllocation.Breakout
 import NautyVerified.Build.SparseAllocation.CheapautomSg
 import NautyVerified.Build.SparseAllocation.CleanupSg

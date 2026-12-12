@@ -257,7 +257,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
     simp only [seqPost, Post.after, E0_append]
     -- the workspace
     obtain ⟨hW0, hNW0, hTb0, hSN0⟩ := statics_init hm0
-    have nS : ∀ {z : block}, posToNat z < 355 → z ≠ Block.options →
+    have nS : ∀ {z : block}, posToNat z < 356 → z ≠ Block.options →
         ¬ (z = Block.options ∨ ¬ Mem.valid_block m₀ z) :=
       fun hz hne h => h.elim hne (fun h => h (valid_init hm0 hz))
     have hD0 : DynAt m Sparse.Block.snwork Sparse.Block.snworkSz 8 0 bg :=
@@ -329,7 +329,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         rcases hbD with ⟨h, -⟩ | h
         · omega
         · exact h.2
-      have hv0 : ∀ {z : block}, posToNat z < 355 → Mem.valid_block m₀ z := fun hz => valid_init hm0 hz
+      have hv0 : ∀ {z : block}, posToNat z < 356 → Mem.valid_block m₀ z := fun hz => valid_init hm0 hz
       -- a harness block: valid now, fresh relative to the initial memory
       have nH : ∀ z, Mem.valid_block m z → ¬ Mem.valid_block m₀ z →
           ¬ (z = Sparse.Block.snworkSz ∨ z = Sparse.Block.snwork ∨ (0 < 0 ∧ z = bg) ∨
@@ -342,7 +342,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
       have hH : ∀ z ∈ callerBlocks gl bg bl bp bo bst bc, ¬ (z = Sparse.Block.snworkSz ∨
           z = Sparse.Block.snwork ∨ (0 < 0 ∧ z = bg) ∨ (¬ Mem.valid_block m bD ∧ z = bD)) :=
         fun z hz => nH z (hfresh z hz).2 (hfresh z hz).1
-      have nG : ∀ {z : block}, posToNat z < 355 → z ≠ Sparse.Block.snworkSz → z ≠ Sparse.Block.snwork →
+      have nG : ∀ {z : block}, posToNat z < 356 → z ≠ Sparse.Block.snworkSz → z ≠ Sparse.Block.snwork →
           ¬ (z = Sparse.Block.snworkSz ∨ z = Sparse.Block.snwork ∨ (0 < 0 ∧ z = bg) ∨
             (¬ Mem.valid_block m bD ∧ z = bD)) := by
         rintro z hz h1 h2 (h | h | ⟨h, -⟩ | ⟨-, rfl⟩)

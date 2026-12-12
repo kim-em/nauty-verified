@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Bestcell.Joins
+import NautyVerified.Proofs.Sparse.Bestcell.Count
 import NautyVerified.Proofs.Sparse.Sort.Pivot
 import NautyVerified.Spec.Processnode
 
