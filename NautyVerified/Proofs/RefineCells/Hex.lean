@@ -954,7 +954,7 @@ theorem run_refineNontrivial : RunHex := by
         exact ⟨by omega, by exact_mod_cast this⟩
       numcells := by rw [hr.numcells, hn]; simp only; omega
       longcode := by rw [hr.longcode]; exact mash_lt' _ _ }
-  rw [run, if_pos hdom, hn]
+  rw [run, ite_eq_left hdom, hn]
   exact hs'
 
 /-! ## The bounds, through a model of the state -/
