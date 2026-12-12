@@ -1,6 +1,6 @@
 # Track 2: what you have to trust
 
-Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers, the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 `6e80248e31644780b9b4ba82e2d2233f621cc6382b4ea50b1502da3bd80bbcbe` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40b1b1`.
+Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers (track 1's window2 C source), the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 `6a2eeb7eb638edcd8394bec96786f949c80175bd0cde69cc4877d538c609decc` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40b2b1`.
 
 Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). It is the conjunction of:
 
@@ -32,7 +32,7 @@ Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse ha
 | E4 | `io_stdio.c`, libc and the linking model: the I/O externals behave as `Statement.extSem` | `NautyVerified/Statement`, `NautyVerified/Source/Link.lean` | yes |
 | E5 | Kraken x86-64 instruction semantics and decoder at `7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21`, for the 23 instructions of the leaf | Kraken | no |
 | E6 | Extraction of the leaf from the linked ELF: `extract.py` (LLVM disassembly compared byte-for-byte with `.text`), the parser under Kraken's nightly (checked by a definitional equality) and `layout.py`. Lean checks the extracted addresses against the ELF's | `extract.py`, `layout.py`, `check.sh` | no |
-| E7 | The ABI realization model `Abi.Placement`, `Abi.AtCall`, `Abi.AtReturn` (about 40 lines). The trusted claim, a refinement of E3 at the replaced symbol: when the linked program reaches `call nextelement` from CompCert state `State rs m`, the native state at `0x40b1b1` satisfies `AtCall p rs m` for some placement `p`; and from a native state satisfying `AtReturn p rs' m'` the program continues as CompCert Asm continues from `State rs' m'` | [Abi.lean](Abi.lean) | new; it states explicitly what track 1 assumes implicitly at every libc call |
+| E7 | The ABI realization model `Abi.Placement`, `Abi.AtCall`, `Abi.AtReturn` (about 40 lines). The trusted claim, a refinement of E3 at the replaced symbol: when the linked program reaches `call nextelement` from CompCert state `State rs m`, the native state at `0x40b2b1` satisfies `AtCall p rs m` for some placement `p`; and from a native state satisfying `AtReturn p rs' m'` the program continues as CompCert Asm continues from `State rs' m'` | [Abi.lean](Abi.lean) | new; it states explicitly what track 1 assumes implicitly at every libc call |
 
 The leaf's own assembler run is **not** trusted. Its bytes are re-read from the linked ELF (E6) and proved under Kraken (E5).
 
