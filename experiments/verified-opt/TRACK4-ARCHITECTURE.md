@@ -62,7 +62,7 @@ The work is linear: one contract per reachable machine function, proved bottom-u
 | Lean kernel | | trusted |
 | Kraken x86-64 model | `Kraken.X64.Semantics` at `7e805ea`, plus the extension patch series in `experiments/verified-opt/track4/kraken/` (§5): the instruction semantics of every `.text` instruction | trusted; fuzzable against hardware or Intel SDE with Kraken's own fuzzer |
 | x86-64 byte decoder | `Track4/Decode.lean`: bytes → Kraken `Instr` and length, covering the encodings in the two ELFs | trusted; differential-tested against `llvm-objdump` and Kraken's AT&T parser on every instruction of both ELFs |
-| ELF loader model | `Track4/Elf.lean`: ELF64 header and `PT_LOAD` → code (R E segment, decoded), data memory (R and RW segments, `.bss` zero), entry PC | trusted (short, audited definition) |
+| ELF loader model | `Track4/Elf.lean`: ELF64 header and `PT_LOAD` → code (R E segment, decoded), writable data memory (RW segments, `.bss` zero), read-only memory (R segments, Kraken's `MachineData.rom`, where loads fall back and stores fault), entry PC. Code is in neither memory, so loads and stores to it fault | trusted (short, audited definition) |
 | Process and OS model | `Track4/Proc.lean`: `syscall` dispatch for `read(0)`, `write(fd)`, `mmap(anon, private, rw)` and `exit`. Reads and writes may be partial (any length from 1 up to the requested and available length); `read` returns 0 at EOF. `mmap` returns a fresh, page-aligned, zero-filled region disjoint from every mapped byte and from the code. `syscall` clobbers `rcx` and `r11` (any values). No signals, no `EINTR`, no resource exhaustion: `mmap` succeeds. | trusted; named environment assumptions |
 | Entry state | `EntryState`: SysV process entry (§1), a stack of `stackBytes` mapped bytes below `rsp`, condition `stackNeed n ≤ stackBytes` | trusted; named environment assumption |
 | Text I/O encoding | `decimalLines`: each number in decimal, `-` for negatives, followed by `\n` | part of the specification |
@@ -112,7 +112,8 @@ The extensions form a patch series against `7e805ea` in `experiments/verified-op
 
 - sign extension: `cltq`, `cltd`, `cwtl` (`cqto` is included for completeness);
 - `bts` (memory or register, immediate or register index);
-- `syscall` and `hlt` as instructions that hand control to the environment (`Effects` gains no new constructor: the process layer intercepts `syscall`, and Kraken alone faults);
+- `syscall` as an instruction that hands control to the environment: `Effects` gains a constructor `syscall (s : MachineData) (k : MachineData → Effects)`, where `s` already has `rcx` and `r11` replaced (any `r11`). Kraken's own `run` and `All` treat it as a fault, and the process layer (`Proc.Sys`) interprets it. `hlt` does not occur in the reachable code and decodes to `unimplemented`;
+- read-only memory: a `MachineData.rom` field. Loads that miss `dmem` read it, and stores to it fault through the existing `nonmem_store`, so existing store proofs need no new side conditions;
 - SSE integer: `pxor`, `por`, `pand`, `pandn`, `movd` and `movq` (register, memory and xmm), `movddup`, `psrldq`, `pinsrq`, `pminsd`, `pabsd`, `pcmpeqd`, `psubd`, `psubq`, `paddq`, `pcmpgtq`, `pblendvb`, `pmovsxdq`;
 - SSE2 scalar double: `movsd`, `addsd`, `subsd`, `mulsd`, `divsd`, `comisd`, `cvtsi2sd(q)`, `cvttsd2si`;
 - the indirect-branch `*` syntax in the AT&T parser.
