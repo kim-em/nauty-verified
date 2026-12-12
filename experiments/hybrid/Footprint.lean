@@ -8,8 +8,9 @@ CompCert's external-call laws (`extcall_properties`) for every such function.
 
 A footprint call takes integer, long and pointer arguments. A `Spec` lists the
 regions the call accesses: for each one, the argument holding its base pointer,
-its length in bytes and whether the call writes it. A base pointer may also be
-loaded from a struct of pointers that an argument points to (`Spec.fields`). The
+its length in bytes and whether the call writes it. Base pointers and scalars
+(such as a length) may also be loaded from a struct that an argument points to
+(`Spec.fields`). The
 call reads every region,
 which must hold plain bytes. It computes a result and the new contents of the
 written regions from those bytes and from the non-pointer arguments. It then
@@ -50,11 +51,11 @@ see the arguments through `view`. The computation yields a result and the new
 contents of each region, in order. -/
 structure Spec where
   sg : signature
-  /-- Pointers the call loads from memory before locating its regions: each entry
-  `(i, off)` loads a pointer at byte offset `off` from the pointer in argument `i`,
-  as a C function taking a struct of pointers does. A region's `arg` indexes the
-  arguments followed by these pointers. -/
-  fields : List (Nat × Nat) := []
+  /-- Fields the call loads from memory before locating its regions, as a C function
+  taking a struct does: each entry `(i, off, chunk)` loads an integer, long or pointer
+  with `chunk` at byte offset `off` from the pointer in argument `i`. A region's `arg`
+  indexes the arguments followed by these fields, and `regions` and `run` see both. -/
+  fields : List (Nat × Nat × memory_chunk) := []
   regions : List val → List Region
   run : List val → List (List byte) → Option (val × List (List byte))
   /-- The result is an integer or a long, so injections and extensions preserve it. -/
@@ -68,15 +69,23 @@ structure Loc where
   len : Nat
   writes : Bool
 
-/-- The pointers loaded from struct fields. -/
-def loadFields (m : mem) (args : List val) : List (Nat × Nat) → Option (List val)
+/-- A concrete value, as an option. -/
+def concreteVal : val → Option val
+  | .Vint n => some (.Vint n)
+  | .Vlong n => some (.Vlong n)
+  | .Vptr b o => some (.Vptr b o)
+  | _ => none
+
+/-- The values loaded from struct fields. -/
+def loadFields (m : mem) (args : List val) : List (Nat × Nat × memory_chunk) → Option (List val)
   | [] => some []
-  | (i, off) :: fs =>
+  | (i, off, chunk) :: fs =>
     match args[i]? with
     | some (.Vptr b o) =>
-      match Mem.loadv Mptr m (.Vptr b (Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)))) with
-      | some (.Vptr b' o') => (loadFields m args fs).map (.Vptr b' o' :: ·)
-      | _ => none
+      match (Mem.loadv chunk m (.Vptr b (Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat off))))).bind
+          concreteVal with
+      | some v => (loadFields m args fs).map (v :: ·)
+      | none => none
     | _ => none
 
 /-- The address of each region. -/
@@ -121,9 +130,9 @@ inductive Sem (S : Spec) : extcall_sem where
   | exec (ge args m ptrs locs ins res outs m')
       (concrete : ∀ a ∈ args, Concrete a)
       (fetched : loadFields m args S.fields = some ptrs)
-      (located : locate (args ++ ptrs) (S.regions (args.map view)) = some locs)
+      (located : locate (args ++ ptrs) (S.regions ((args ++ ptrs).map view)) = some locs)
       (read : readAll m locs = some ins)
-      (ran : S.run (args.map view) ins = some (res, outs))
+      (ran : S.run ((args ++ ptrs).map view) ins = some (res, outs))
       (written : writeAll m locs outs = some m') :
       Sem S ge args m E0 res m'
 
@@ -191,17 +200,22 @@ theorem locate_inject {f} {args args' : List val}
         .cons _ _ ⟨delta, map, rfl, rfl, rfl⟩ all⟩
     · cases e
 
+theorem concreteVal_some {v w : val} (h : concreteVal v = some w) : w = v ∧ Concrete v := by
+  cases v <;> simp only [concreteVal, Option.some.injEq, reduceCtorEq] at h <;> exact ⟨h.symm, trivial⟩
+
 theorem loadFields_concrete {m args} : ∀ {fs ptrs}, loadFields m args fs = some ptrs → ∀ a ∈ ptrs, Concrete a
   | [], _, e => by simp only [loadFields, Option.some.injEq] at e; subst e; simp
-  | (i, off) :: fs, ptrs, e => by
+  | (i, off, chunk) :: fs, ptrs, e => by
     simp only [loadFields] at e
     split at e
     · split at e
-      · obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+      · rename_i v hv
+        obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+        obtain ⟨w, _, hw⟩ := Option.bind_eq_some_iff.mp hv
         intro a ha
         simp only [List.mem_cons] at ha
         rcases ha with rfl | ha
-        · trivial
+        · obtain ⟨rfl, c⟩ := concreteVal_some hw; exact c
         · exact loadFields_concrete hrest a ha
       · cases e
     · cases e
@@ -209,17 +223,21 @@ theorem loadFields_concrete {m args} : ∀ {fs ptrs}, loadFields m args fs = som
 theorem loadFields_extends {m m' args} (ext : Mem.«extends» m m') :
     ∀ {fs ptrs}, loadFields m args fs = some ptrs → loadFields m' args fs = some ptrs
   | [], _, e => e
-  | (i, off) :: fs, ptrs, e => by
+  | (i, off, chunk) :: fs, ptrs, e => by
     simp only [loadFields] at e ⊢
     split at e
     · rename_i b o hi
       split at e
-      · rename_i b' o' load
+      · rename_i v hv
+        obtain ⟨w, load, hw⟩ := Option.bind_eq_some_iff.mp hv
+        obtain ⟨rfl, c⟩ := concreteVal_some hw
         obtain ⟨v₂, load₂, less⟩ := Mem.loadv_extends _ _ _ _ _ _ ext load (.lessdef_refl _)
-        cases less
-        rw [load₂]
-        obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
-        simp [loadFields_extends ext hrest]
+        cases less with
+        | lessdef_undef => exact absurd c id
+        | lessdef_refl =>
+          rw [load₂]
+          obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+          simp [hw, loadFields_extends ext hrest]
       · cases e
     · cases e
 
@@ -235,13 +253,15 @@ theorem loadFields_inject {f m m' args args'} (inj : Mem.inject f m m')
       ∃ ptrs', loadFields m' args' fs = some ptrs' ∧ Val.inject_list f ptrs ptrs'
   | [], _, e => by
     simp only [loadFields, Option.some.injEq] at e; subst e; exact ⟨[], rfl, .inject_list_nil⟩
-  | (i, off) :: fs, ptrs, e => by
+  | (i, off, chunk) :: fs, ptrs, e => by
     simp only [loadFields] at e
     split at e
     · rename_i b o hi
       obtain ⟨b₂, delta, map, hi'⟩ := h _ _ _ hi
       split at e
-      · rename_i b' o' load
+      · rename_i v hv
+        obtain ⟨w, load, hw⟩ := Option.bind_eq_some_iff.mp hv
+        obtain ⟨rfl, c⟩ := concreteVal_some hw
         obtain ⟨v₂, load₂, vinj⟩ := Mem.loadv_inject _ _ _ _ _
           (.Vptr b₂ (Ptrofs.add (Ptrofs.add o (Ptrofs.repr delta)) (Ptrofs.repr (ZArith.BinInt.Z.of_nat off))))
           _ inj load (.inject_ptr _ _ _ _ delta map (by
@@ -249,10 +269,10 @@ theorem loadFields_inject {f m m' args args'} (inj : Mem.inject f m m')
               Ptrofs.add_commut_proof_api (Ptrofs.repr delta)]))
         obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
         obtain ⟨rest', hrest', all⟩ := loadFields_inject inj h hrest
-        cases vinj with
-        | inject_ptr _ _ b₃ o₃ d₃ map₃ eq₃ =>
-          exact ⟨.Vptr b₃ o₃ :: rest', by simp [loadFields, hi', load₂, hrest'], .inject_list_cons _ _ _ _
-            (.inject_ptr _ _ _ _ d₃ map₃ eq₃) all⟩
+        refine ⟨v₂ :: rest', ?_, .inject_list_cons _ _ _ _ vinj all⟩
+        have c₂ : concreteVal v₂ = some v₂ := by
+          cases vinj <;> first | rfl | exact absurd c id
+        simp [loadFields, hi', load₂, c₂, hrest']
       · cases e
     · cases e
 
@@ -594,12 +614,12 @@ theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
         rcases List.mem_append.mp ha with ha | ha
         · exact c a ha
         · exact loadFields_concrete fetched a ha
-      obtain ⟨_, _, ptrs₂⟩ := inject_concrete (inject_list_append vals fsinj) call
+      obtain ⟨views₂, _, ptrs₂⟩ := inject_concrete (inject_list_append vals fsinj) call
       obtain ⟨locs', located', all⟩ := locate_inject ptrs₂ located
       have nz := readAll_nonzero read
       obtain ⟨n₂, w₂, inj₂⟩ := writeAll_inject all inj nz w
-      refine ⟨f, res, n₂, .exec _ _ _ _ _ _ _ _ _ c' fetched' (by rw [views]; exact located')
-          (readAll_inject inj all read) (by rw [views]; exact ran) w₂,
+      refine ⟨f, res, n₂, .exec _ _ _ _ _ _ _ _ _ c' fetched' (by rw [views₂]; exact located')
+          (readAll_inject inj all read) (by rw [views₂]; exact ran) w₂,
         scalar_inject f ran, inj₂, ?_, ?_, fun _ _ _ h => h, fun _ _ _ h h' => by simp_all⟩
       · refine writeAll_unchanged _ m₁ (fun _ _ _ _ => .rfl) w fun l mem _ _ _ _ _ unmapped => ?_
         obtain ⟨l', _, delta, map, _⟩ := forall2_left all l mem
