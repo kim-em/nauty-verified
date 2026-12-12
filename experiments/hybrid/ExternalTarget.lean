@@ -1,4 +1,5 @@
 import External
+import NautyVerified.Proofs.RefineCells.Spec
 
 namespace NautyVerified.Hybrid
 
@@ -13,6 +14,8 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
   inlineAssembly := Statement.xi.inlineAssembly
   external := {
     sem := fun name sg => if name = leafName ∧ sg = leafSignature then LeafExternal oracle
+                          else if name = cellsName ∧ sg = cellsSignature then
+                            Footprint.Sem RefineCells.spec
                           else Statement.extSem name sg
     properties := by
       intro name sg
@@ -20,7 +23,11 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
       · rename_i eq
         rw [eq.2]
         exact leaf_external_properties oracle
-      · exact Statement.extSem_properties _ _ }
+      · split
+        · rename_i eq
+          rw [eq.2]
+          exact Footprint.properties RefineCells.spec
+        · exact Statement.extSem_properties _ _ }
 
 abbrev targetEnv := Genv.globalenv externalTarget
 
@@ -36,6 +43,7 @@ set_option maxRecDepth 100000 in
 private theorem leafDefinition : Genv.find_funct_ptr targetEnv leafBlock = some (.External leafFunction) := by
   rfl
 
+omit [SentinelFree] in
 set_option maxRecDepth 100000 in
 /-- The real CompCert Asm CALL and external return, including its register
     clobbers and continuation. The external result is taken from the linked
@@ -60,7 +68,8 @@ theorem external_call_returns (oracle : MachineState → UInt64) {caller index}
       exact leafAddress
     · exact arguments_at_call mid m
     · change (if leafName = leafName ∧ leafSignature = leafSignature then LeafExternal oracle else
-        Statement.extSem leafName leafSignature) _ _ _ _ _ _
+        if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
+        else Statement.extSem leafName leafSignature) _ _ _ _ _ _
       simpa using leaf
   exact ⟨final, .star_step _ _ _ _ _ _ (checked_call_steps _ checked rs m pc (hybridCalls oracle))
     (.star_step _ _ _ _ _ _ ret (.star_refl _) rfl) rfl, rfl, rfl⟩

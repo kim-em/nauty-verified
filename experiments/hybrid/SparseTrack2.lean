@@ -63,6 +63,7 @@ theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
   refine Abi.external_bridge leafDefinition ?_ rfl rfl Abi.leaf_realizes p pc step s entry call
   intro se vs m t v m' h
   change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
+    else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 

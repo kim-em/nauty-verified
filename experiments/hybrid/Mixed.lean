@@ -2,6 +2,7 @@ import Marshal
 import NautyVerified.Proofs.Nextelement.Input
 import NautyVerified.Logic.Triple
 import NautyVerified.Word.Repr
+import SameXi
 
 namespace NautyVerified.Hybrid
 
@@ -78,7 +79,9 @@ def readWord (m : mem) (b : block) (ofs : ptrofs) (i : Nat) : Option (BitVec 64)
   | _ => none
 
 /-- The operational rule obtains its answer by executing the ELF instructions.
-    Other Clight steps use their ordinary transitions; the replaced C body has no entry rule. -/
+    A call of `refine_cells` takes one step of its footprint semantics
+    (`Footprint.Sem RefineCells.spec`). Other Clight steps use their ordinary
+    transitions; the replaced C bodies have no entry rule. -/
 inductive mixedStep (oracle : MachineState → UInt64) (xi : ExternalCalls) (ge : genv) :
     state → trace → state → Prop
   | ordinary {s t s'} (ok : Ordinary s) (step : Step xi ge s t s') : mixedStep oracle xi ge s t s'
@@ -90,6 +93,10 @@ inductive mixedStep (oracle : MachineState → UInt64) (xi : ExternalCalls) (ge 
       mixedStep oracle xi ge
         (.Callstate (.Internal Source.dense.fn.nextelement) [.Vptr b ofs, .Vint count, .Vint position] k m)
         E0 (.Returnstate (.Vint (ir (last.data.regs.rax.toBitVec.setWidth 32).toInt)) k m)
+  | cells (args k m v m')
+      (sem : Footprint.Sem RefineCells.spec (Common.Globalenvs.Genv.to_senv ge.genv_genv) args m E0 v m') :
+      mixedStep oracle xi ge (.Callstate (.Internal Source.dense.fn.refine_cells) args k m) E0
+        (.Returnstate v k m')
 
 theorem mixedStep_of_leaf (oracle : MachineState → UInt64) (xi : ExternalCalls) {ge args m r}
     (cert : LeafResult ge args m r) (k : cont) :
@@ -119,12 +126,67 @@ theorem mixedStep_of_leaf (oracle : MachineState → UInt64) (xi : ExternalCalls
     rw [show (fun i => (readWord m b ofs i).getD 0) = snap by rfl, Int.toNat_natCast, inputEq]
     exact run
 
-theorem mixedStar (oracle : MachineState → UInt64) {xi ge s t s'} (steps : Steps xi ge s t s') :
-    Common.Smallstep.star (mixedStep oracle xi) ge s t s' := by
+open NautyVerified.Hybrid.SameContents in
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+theorem readWord_same {m m' : mem} (h : Same m m') (b : block) (ofs : ptrofs) :
+    readWord m b ofs = readWord m' b ofs := by
+  funext i
+  simp only [readWord, h.load]
+
+open NautyVerified.Hybrid.SameContents in
+omit [SentinelFree] in
+/-- A mixed step transfers between states with the same contents. -/
+theorem mixedStep_same (oracle : MachineState → UInt64) {xi ge} (hext : ∀ ef, Respects xi ef)
+    {s t s₁ s'} (st : mixedStep oracle xi ge s t s₁) (r : SameState s s') :
+    ∃ s₁', mixedStep oracle xi ge s' t s₁' ∧ SameState s₁ s₁' := by
+  cases st with
+  | ordinary ok h =>
+    obtain ⟨s₁', h', r'⟩ := r.step hext h
+    refine ⟨s₁', .ordinary ?_ h', r'⟩
+    cases r with
+    | state => exact ok
+    | call fd => cases fd <;> exact ok
+    | ret => exact ok
+  | foreign b ofs count position k m last readable run =>
+    cases r with
+    | call _ _ _ h =>
+      rw [readWord_same h] at readable run
+      exact ⟨_, .foreign b ofs count position k _ last readable run, .ret _ _ h⟩
+  | cells args k m v m₁ sem =>
+    cases r with
+    | call _ _ _ h =>
+      obtain ⟨m₁', sem', h'⟩ := sem.same h
+      exact ⟨_, .cells args k _ v m₁' sem', .ret _ _ h'⟩
+
+open NautyVerified.Hybrid.SameContents in
+/-- A verified run is a mixed run, up to memories with the same contents: each
+    recorded call of `refine_cells` is one footprint step to a memory with the
+    contents of the C function's exit memory. -/
+theorem mixedStar (oracle : MachineState → UInt64) {xi ge s t s'} (hext : ∀ ef, Respects xi ef)
+    (steps : Steps xi ge s t s') :
+    ∀ {s₂}, SameState s s₂ → ∃ s₂', Common.Smallstep.star (mixedStep oracle xi) ge s₂ t s₂' ∧
+      SameState s' s₂' := by
   induction steps with
-  | refl => exact .star_refl _
-  | step ok h _ ih => exact .star_step _ _ _ _ _ _ (.ordinary ok h) ih rfl
-  | leaf cert _ _ ih => exact .star_step _ _ _ _ _ _ (mixedStep_of_leaf oracle _ cert _) ih rfl
-  | recorded mem => exact absurd mem (by simp [Logic.recordedFunctions])
+  | refl => exact fun r => ⟨_, .star_refl _, r⟩
+  | step ok h _ ih =>
+    intro s₂ r
+    obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.ordinary ok h) r
+    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+  | leaf cert _ _ ih =>
+    intro s₂ r
+    obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (mixedStep_of_leaf oracle _ cert _) r
+    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+  | recorded mem cert _ _ ih =>
+    intro s₂ r
+    obtain ⟨hfn, hcert⟩ := recorded_cells mem
+    obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+    rw [hfn] at r
+    obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.cells _ _ _ _ _ sem) r
+    cases r₃ with
+    | ret _ _ h =>
+      obtain ⟨s₄, run, r₄⟩ := ih (.ret _ _ (same.trans h))
+      exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
 
 end NautyVerified.Hybrid

@@ -11,22 +11,37 @@ def leafSignature : Common.AST.signature :=
 def leafName := Prototype.rocqString "nextelement"
 def leafFunction := Common.AST.EF_external leafName leafSignature
 
-/-- The compiled callers with just the replaced definition delegated to Kraken. -/
+/-- `long refine_cells(struct nv_cells *)` (`RefineCells.sg`). -/
+def cellsSignature : Common.AST.signature :=
+  ⟨[.Xptr], .Xlong, Common.AST.cc_default⟩
+
+def cellsName := Prototype.rocqString "refine_cells"
+def cellsFunction := Common.AST.EF_external cellsName cellsSignature
+
+/-- The replaced definitions: `nextelement` and `refine_cells` become externals. -/
+def replaced {F V : Type} (id : Common.AST.ident) (leaf cells : F) (gd : globdef F V) : globdef F V :=
+  if id = Source.dense.id.nextelement then .Gfun leaf
+  else if id = Source.dense.id.refine_cells then .Gfun cells
+  else gd
+
+/-- The compiled callers with the replaced definitions delegated to the linked routines. -/
 def externalTarget : X86.Asm.program :=
   { Build.denseAsm.program with prog_defs := Build.denseAsm.program.prog_defs.map fun (id, gd) =>
-      (id, if id = Source.dense.id.nextelement then .Gfun (.External leafFunction) else gd) }
+      (id, replaced id (.External leafFunction) (.External cellsFunction) gd) }
+
+/-- The C declaration of an external with an original function's type. -/
+def externalDecl (ef : Common.AST.external_function) (f : Clight.function) : Clight.fundef :=
+  Ctypes.fundef.External ef (Ctypes.type_of_params f.fn_params) f.fn_return f.fn_callconv
 
 def externalSource : Clight.program :=
   { Source.dense.locals with prog_defs := Source.dense.locals.prog_defs.map fun (id, gd) =>
-      let original := Source.dense.fn.nextelement
-      let fd := Ctypes.fundef.External leafFunction (Ctypes.type_of_params original.fn_params)
-        original.fn_return original.fn_callconv
-      (id, if id = Source.dense.id.nextelement then .Gfun fd else gd) }
+      (id, replaced id (externalDecl leafFunction Source.dense.fn.nextelement)
+        (externalDecl cellsFunction Source.dense.fn.refine_cells) gd) }
 
 def compileExternal := Driver.Compiler.transf_clight2_program Build.config (Prototype.selectionFor Build.config)
   Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration externalSource
 
-/-- Export the result of compiling the program with an external leaf.
+/-- Export the result of compiling the program with the external routines.
     The complete interchange is checked against the fixed target used by the call proofs. -/
 def compileExternalJson : Except String Lean.Json := do
   let .OK actual := compileExternal | throw "externalized dense program failed to compile"

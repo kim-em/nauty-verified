@@ -14,6 +14,8 @@ def frameCalls : ExternalCalls where
   inlineAssembly := xi.inlineAssembly
   external := {
     sem := fun name sg => if name = leafName ∧ sg = leafSignature then FrameExternal
+                          else if name = cellsName ∧ sg = cellsSignature then
+                            Footprint.Sem RefineCells.spec
                           else extSem name sg
     properties := by
       intro name sg
@@ -21,7 +23,11 @@ def frameCalls : ExternalCalls where
       · rename_i eq
         rw [eq.2, frameExternal_eq (fun _ => 0)]
         exact leaf_external_properties _
-      · exact extSem_properties _ _ }
+      · split
+        · rename_i eq
+          rw [eq.2]
+          exact Footprint.properties RefineCells.spec
+        · exact extSem_properties _ _ }
 
 theorem frameCalls_eq (oracle : MachineState → UInt64) : frameCalls = hybridCalls oracle := by
   apply congrArg (fun provider => ExternalCalls.mk provider xi.inlineAssembly)

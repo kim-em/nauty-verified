@@ -59,6 +59,7 @@ mkdir "$work/modules"
 python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
 python3 "$here/extract.py" "$sparse_elf" sparseLeafProgram > "$work/modules/SparseDecode.lean"
 python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
+python3 "$here/extract.py" "$elf" cellsProgram refine_cells > "$work/modules/CellsDecode.lean"
 (
     cd "$work/parser"
     lake build Kraken.X64.Parser Kraken.X64.OmniSemantics
@@ -77,6 +78,12 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
         echo "import SparseDecode
 #eval IO.println (reprStr sparseLeafProgram)" | lean --stdin > sparse.ast
         { echo "import SparseDecode"; echo "example : sparseLeafProgram ="; cat sparse.ast; echo ":= rfl"; } | lean --stdin
+        lean -o CellsDecode.olean CellsDecode.lean
+        echo "import CellsDecode
+#eval IO.println (reprStr cellsProgram)" | lean --stdin > cells.ast
+        # Kraken'"'"'s Repr omits movsx'"'"'s source width; every movsx in refine_cells is movslq.
+        sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" cells.ast
+        { echo "import CellsDecode"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
     ' _ "$work/modules"
 )
 {
@@ -85,6 +92,13 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
     cat "$work/modules/ast"
 } > "$work/modules/Programs.lean"
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
+{
+    echo "import Kraken.X64.OmniSemantics"
+    echo "/-- \`refine_cells\` decoded from the dense hybrid ELF. -/"
+    echo "def cellsProgram : Program :="
+    cat "$work/modules/cells.ast"
+    python3 "$here/layout.py" "$elf" linkedCellsLayout cellsProgram refine_cells
+} > "$work/modules/CellsPrograms.lean"
 {
     echo "import Programs"
     echo "/-- The leaf decoded from the sparse hybrid ELF. -/"
@@ -95,7 +109,9 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     python3 "$here/layout.py" "$sparse_elf" sparseLeafLayout
 } > "$work/modules/SparsePrograms.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,SameClight}.lean "$work/modules/"
+cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,SameClight,SameXi,SameCalls,CellsBridge}.lean "$work/modules/"
+# The Kraken proof of refine_cells (asm/refine_cells.S) and its bridge.
+cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsImgOps,CellsLoopA,CellsLoopB,CellsSplit,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
 # to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
 # checked only with HYBRID_ROUTE_A=1.
@@ -119,7 +135,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in ExternalProgram Programs Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal Mixed External ExternalTarget RegisterMoves ExternalFrame ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed SameClight Audit; do
+    for mod in ExternalProgram Programs CellsPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsImgOps CellsLoopA CellsLoopB CellsSplit CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -128,6 +144,7 @@ import DenseMixed
 import Track2
 import SparseTrack2
 import NautyVerified.Logic.Footprint
+import NautyVerified.Proofs.RefineCells.Satisfies
 import SameClight
 import Audit
 #audit NautyVerified.Hybrid.densenauty_track2
@@ -138,6 +155,11 @@ import Audit
 #audit NautyVerified.Hybrid.Abi.leaf_bridge
 #audit NautyVerified.Hybrid.Abi.external_bridge
 #audit NautyVerified.Hybrid.Abi.leaf_realizes
+#audit NautyVerified.Hybrid.Abi.cells_bridge
+#audit NautyVerified.Hybrid.Abi.cells_realizes
+#audit NautyVerified.Hybrid.CellsAsm.cells_native
+#audit NautyVerified.Hybrid.CellsRealize.cells_realize
+#audit NautyVerified.Proofs.RefineCells.refineCells_satisfies
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct

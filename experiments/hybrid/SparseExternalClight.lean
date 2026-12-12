@@ -169,6 +169,7 @@ private theorem transfer_entry {f args m e le m'}
   cases h with
   | intro vars params disj alloc bind => exact .intro vars params disj (transfer_alloc alloc) bind
 
+omit [SentinelFree] in
 private theorem transfer_external (oracle : MachineState → UInt64) {ef args m t v m'}
     (h : external_call Statement.xi ef (Genv.to_senv oldEnv.genv_genv) args m t v m') :
     external_call (hybridCalls oracle) ef (Genv.to_senv newEnv.genv_genv) args m t v m' := by
@@ -183,9 +184,16 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
         have nr : leafName ≠ Statement.nameRead := by decide +kernel
         have nw : leafName ≠ Statement.nameWrite := by decide +kernel
         simp [Statement.extSem, Statement.noSem, nr, nw] at c)
-    · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
-        else Statement.extSem name sg) _ _ _ _ _ _
-      simpa only [ite_eq_right leaf] using c
+    · by_cases cells : name = cellsName ∧ sg = cellsSignature
+      · obtain ⟨rfl, rfl⟩ := cells
+        exact False.elim (by
+          have nr : cellsName ≠ Statement.nameRead := by decide +kernel
+          have nw : cellsName ≠ Statement.nameWrite := by decide +kernel
+          simp [Statement.extSem, Statement.noSem, nr, nw] at c)
+      · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
+          else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
+          else Statement.extSem name sg) _ _ _ _ _ _
+        simpa only [ite_eq_right leaf, ite_eq_right cells] using c
   have builtin {name sg} (c : builtin_or_external_sem Statement.xi name sg
       (Genv.to_senv newEnv.genv_genv) args m t v m') :
       builtin_or_external_sem (hybridCalls oracle) name sg (Genv.to_senv newEnv.genv_genv) args m t v m' := by
@@ -260,17 +268,63 @@ private theorem external_leaf_call (oracle : MachineState → UInt64) {args m r}
   apply step_external_function
   have leaf := external_of_leaf oracle cert (Genv.to_senv newEnv.genv_genv)
   change (if leafName = leafName ∧ leafSignature = leafSignature then LeafExternal oracle
+    else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else Statement.extSem leafName leafSignature) _ _ _ _ _ _
   simpa using leaf
 
+-- `refine_cells` belongs to `naugraph.c`, which the sparse harness does not link.
+-- A recorded call of it is unreachable: every pending call of a sparse run is to
+-- a function of the sparse program.
+private def identifiesCells : globdef Clight.fundef type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.dense.fn.refine_cells.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.dense.fn.refine_cells.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.dense.fn.refine_cells.fn_temps.map Prod.fst)
+  | _ => false
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem cells_absent : originalProgram.prog_defs.filter (identifiesCells ∘ Prod.snd) = [] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem cells_not_def {id} (mem : (id, Gfun (.Internal Source.dense.fn.refine_cells)) ∈ originalProgram.prog_defs) :
+    False := by
+  have h : (id, Gfun (.Internal Source.dense.fn.refine_cells)) ∈
+      originalProgram.prog_defs.filter (identifiesCells ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by simp [identifiesCells]⟩
+  rw [cells_absent] at h
+  exact List.not_mem_nil h
+
+/-- Every pending call is to a function of the sparse program. -/
+private def Found (s : state) : Prop :=
+  ∀ fd args k m, s = .Callstate fd args k m → ∃ id, (id, Gfun fd) ∈ originalProgram.prog_defs
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem found_step {s t s'} (h : step2 Statement.xi oldEnv s t s') : Found s' := by
+  intro fd args k m e
+  cases h <;> cases e
+  exact Genv.find_funct_inversion _ _ _ _ _ ‹_›
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem found_initial {s} (init : initial_state Source.sparse.locals s) : Found s := by
+  cases init with
+  | intro b f m hm hs hf ht =>
+    intro fd args k m' e
+    cases e
+    exact Genv.find_funct_ptr_inversion _ _ _ _ _ hf
+
 private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
-    (run : Steps Statement.xi oldEnv s t s') :
+    (run : Steps Statement.xi oldEnv s t s') (found : Found s) :
     star (step2 (hybridCalls oracle)) newEnv (changedState s) t (changedState s') := by
   induction run with
   | refl => exact .star_refl _
-  | step ok h _ ih => exact .star_step _ _ _ _ _ _ (transfer_step oracle ok h) ih rfl
-  | leaf cert _ _ ih => exact .star_step _ _ _ _ _ _ (external_leaf_call oracle cert _) ih rfl
-  | recorded mem => exact absurd mem (by simp [Logic.recordedFunctions])
+  | step ok h _ ih => exact .star_step _ _ _ _ _ _ (transfer_step oracle ok h) (ih (found_step h)) rfl
+  | leaf cert _ _ ih =>
+    exact .star_step _ _ _ _ _ _ (external_leaf_call oracle cert _) (ih fun _ _ _ _ e => by cases e) rfl
+  | recorded mem =>
+    simp only [Logic.recordedFunctions, List.mem_singleton] at mem
+    subst mem
+    obtain ⟨id, def_⟩ := found _ _ _ _ rfl
+    exact (cells_not_def def_).elim
 
 
 open NautyVerified.Statement Hex.GraphIso Common.Behaviors
@@ -279,17 +333,23 @@ open NautyVerified.Statement Hex.GraphIso Common.Behaviors
 abbrev externalClight (oracle : MachineState → UInt64) : semantics :=
   semantics2 (hybridCalls oracle) externalSource
 
+omit [SentinelFree] in
 private theorem hybridExt_norm (oracle : MachineState → UInt64) {name sg ge args m t v m'}
     (h : external_functions_sem (hybridCalls oracle) name sg ge args m t v m') :
     external_functions_sem (hybridCalls oracle) name sg ge args m (norm t) v m' := by
   change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
+    else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
     else extSem name sg) _ _ _ _ _ _ at h ⊢
   by_cases leaf : name = leafName ∧ sg = leafSignature
   · simp only [ite_eq_left leaf] at h ⊢
     cases h
     constructor <;> assumption
-  · simp only [ite_eq_right leaf] at h ⊢
-    exact extSem_norm h
+  · by_cases cells : name = cellsName ∧ sg = cellsSignature
+    · simp only [ite_eq_right leaf, ite_eq_left cells] at h ⊢
+      cases h
+      constructor <;> assumption
+    · simp only [ite_eq_right leaf, ite_eq_right cells] at h ⊢
+      exact extSem_norm h
 
 private theorem hybridCall_norm {oracle : MachineState → UInt64} {ef : Common.AST.external_function} {ge : Common.Globalenvs.Senv.t}
     {vargs : List val} {m : Common.Memory.mem} {t : trace} {v : val} {m' : Common.Memory.mem}
@@ -407,7 +467,8 @@ theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64)
       (Word.ir 0) := .intro _ last
   obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (L := externalClight oracle)
     (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle)
-    (transfer_initial (initial_main_sparse init)) (externalStar oracle steps) endState reads loads runs input
+    (transfer_initial (initial_main_sparse init))
+    (externalStar oracle steps (found_initial (initial_main_sparse init))) endState reads loads runs input
   exact ⟨trace, eq, same.trans output⟩
 
 end NautyVerified.Hybrid.Sparse

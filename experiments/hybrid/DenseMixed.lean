@@ -23,20 +23,29 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       cases h₂ with
       | ordinary _ h' => exact det.sd_determ _ _ _ _ _ h h'
       | foreign => exact False.elim (ok.1 rfl)
+      | cells => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
       | ordinary ok => exact False.elim (ok.1 rfl)
       | foreign _ _ _ _ _ _ _ _ run' =>
         cases run.unique run'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
+    | cells _ _ _ _ _ sem =>
+      cases h₂ with
+      | ordinary ok => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+      | cells _ _ _ _ _ sem' =>
+        obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
+        exact ⟨.match_traces_E0, fun _ => rfl⟩
   · intro s t s' h
     cases h with
     | ordinary _ step => exact det.sd_traces _ _ _ step
     | foreign => exact Nat.zero_le _
+    | cells => exact Nat.zero_le _
   · intro s r final t s' h
     cases h with
     | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
     | foreign => cases final
+    | cells => cases final
 
 omit [SentinelFree] in
 private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStepsAgree (mixed choose) := by
@@ -46,11 +55,18 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
     cases r with
     | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
     | foreign => exact False.elim (ok.1 rfl)
+    | cells => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
   | foreign _ _ _ _ _ _ _ _ run =>
     cases r with
     | ordinary ok => exact False.elim (ok.1 rfl)
     | foreign _ _ _ _ _ _ _ _ run' =>
       cases run.unique run'
+      exact ⟨rfl, rfl⟩
+  | cells _ _ _ _ _ sem =>
+    cases r with
+    | ordinary ok => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+    | cells _ _ _ _ _ sem' =>
+      obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
       exact ⟨rfl, rfl⟩
 
 /-- For every graph in the dense harness domain, the search with the machine-code leaf
@@ -64,10 +80,14 @@ theorem densenauty_mixed_correct (choose : MachineState → UInt64)
   obtain ⟨m, init⟩ := init_mem_some
   obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
     Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
-  have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last) (Word.ir 0) :=
-    .intro _ last
+  obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (SameContents.SameState.refl _)
+  cases final with
+  | ret _ _ same₀ =>
+  rename_i last'
+  have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last') (Word.ir 0) :=
+    .intro _ last'
   obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (determinate_mixed choose) (mixed_first_match choose)
-    (initial_main init) (mixedStar choose steps) endState reads loads runs input
+    (initial_main init) run endState reads loads runs input
   exact ⟨trace, eq, same.trans output⟩
 
 end NautyVerified.Hybrid

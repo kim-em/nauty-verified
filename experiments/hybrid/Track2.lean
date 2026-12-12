@@ -1,4 +1,4 @@
-import Abi
+import CellsBridge
 import ExternalPipeline
 
 /-!
@@ -27,6 +27,7 @@ namespace NautyVerified.Hybrid
 
 /-! The artifact: the leaf at its checked address in the dense linked ELF. -/
 local instance : Kraken.WellFormedLayout KrakenPilot.leaf := linkedLeafLayout
+local instance : Kraken.WellFormedLayout cellsProgram := linkedCellsLayout
 
 local instance denseSentinelFree : SentinelFree where
   outside := by
@@ -64,9 +65,15 @@ theorem densenauty_track2 :
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = leafExe.addrOf 0 → Abi.AtCall p rs m s →
         tr = E0 ∧ Eventually (step1 leafExe)
-          (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) :=
+          (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.dense.id.refine_cells Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.cellsExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.cellsExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     densenauty_track2_correct G hn hmax hk hins runs input,
-   fun p _ _ _ _ _ pc step s entry call => Abi.leaf_bridge p pc step s entry call⟩
+   fun p _ _ _ _ _ pc step s entry call => Abi.leaf_bridge p pc step s entry call,
+   fun p _ _ _ _ _ pc step s entry call => Abi.cells_bridge p pc step s entry call⟩
 
 end NautyVerified.Hybrid

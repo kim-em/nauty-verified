@@ -67,6 +67,13 @@ def Separated (p : Placement) (m : mem) : Prop :=
     Common.Memory.Mem.perm m b₁ o₁ .Cur .Nonempty → Common.Memory.Mem.perm m b₂ o₂ .Cur .Nonempty →
     byteAddress p b₁ o₁ ≠ byteAddress p b₂ o₂
 
+/-- The slot of the pushed return address, the 8 bytes at native `sp`, is not the
+    image of any accessible CompCert location. It lies in the native stack below
+    the caller's frame, which no CompCert block occupies. A routine that writes
+    memory needs this to know that its stores leave the return address intact. -/
+def SlotApart (p : Placement) (m : mem) (sp : BitVec 64) : Prop :=
+  ∀ b o, Common.Memory.Mem.perm m b o .Cur .Nonempty → 8 ≤ (byteAddress p b o - sp).toNat
+
 /-- The native state at the first instruction of an external function, after
     the caller's `call`, realizing the CompCert Asm state `State rs m`. This
     state is the one in which CompCert's `exec_step_external` fires. Integer
@@ -83,6 +90,7 @@ structure AtCall (p : Placement) (rs : X86.Asm.regset) (m : mem) (s : MachineSta
   bytes : BytesIn p m s.data.dmem
   pointers : PointersIn p m s.data.dmem
   separated : Separated p m
+  slot : SlotApart p m s.data.regs.rsp.toBitVec
   df : s.data.df = false
 
 /-- The native state after the callee's `ret`, realizing the CompCert Asm state
@@ -134,6 +142,7 @@ def Realizes (exe : Executable) (sem : extcall_sem) (args : List X86.Machregs.mr
     s.pc = exe.addrOf 0 →
     (∀ r, r ≠ .RSP → wordIn p.data (rs (.IR r)) (s.data.regs.get64 (physicalRegister r))) →
     MemoryIn p m s.data.dmem → BytesIn p m s.data.dmem → PointersIn p m s.data.dmem → Separated p m →
+    SlotApart p m s.data.regs.rsp.toBitVec →
     _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int) →
     t = E0 ∧ Eventually (step1 exe) (fun u => NativeReturn p v m' ra s u ∧ post s u) s
 
@@ -192,7 +201,7 @@ theorem external_bridge {ge : X86.Asm.genv} {xi : ExternalCalls} {b : block}
     obtain rfl := register_arguments args locs hargs
     obtain ⟨ra, retCode, slot⟩ := call.ret
     obtain ⟨rfl, run⟩ := real _ rs m _ res m' p s ra (calls _ _ _ _ _ _ hcall) entry call.regs
-      call.memory call.bytes call.pointers call.separated slot
+      call.memory call.bytes call.pointers call.separated call.slot slot
     refine ⟨rfl, eventually_weaken _ _ _ _ ?_ run⟩
     rintro t ⟨ret, extra⟩
     refine ⟨⟨?_, ?_, ret.memory, ret.bytes, ret.pointers, ?_⟩, extra⟩
@@ -229,7 +238,7 @@ variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 /-- The linked leaf bytes realize `FrameExternal`, and leave data memory unchanged. -/
 theorem leaf_realizes :
     Realizes leafExe FrameExternal [.DI, .SI, .DX] (fun s u => u.data.dmem = s.data.dmem) := by
-  intro ge rs m t v m' p s ra sem entry regs memory bytes pointers _ slot
+  intro ge rs m t v m' p s ra sem entry regs memory bytes pointers _ _ slot
   change FrameExternal ge [rs (.IR .RDI), rs (.IR .RSI), rs (.IR .RDX)] m t v m' at sem
   rw [frameExternal_eq (fun _ => 0)] at sem
   generalize hdi : rs (.IR .RDI) = vdi at sem
@@ -273,6 +282,7 @@ theorem leaf_bridge (p : Placement) {rs m tr rs' m'}
   refine external_bridge leafDefinition ?_ rfl rfl leaf_realizes p pc step s entry call
   intro se vs m t v m' h
   change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
+    else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 

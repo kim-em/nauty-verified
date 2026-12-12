@@ -43,6 +43,25 @@ What `AtCall` requires:
 - every readable 64-bit CompCert word is at its placed address;
 - DF is clear.
 
+The memory and placement parts of E7, each a definition of a few lines in
+[Abi.lean](Abi.lean), with why the real program satisfies it. Each is a property
+of one native state and one placement, so it can be checked against a run of
+the linked ELF (for example under a debugger at the call), given the placement.
+
+| Definition | Claim | Why the real program satisfies it |
+|---|---|---|
+| `MemoryIn` | every readable 64-bit CompCert word `w` at `(b, o)` is the 8 native bytes at `data b + o` | the assembler and linker lay out each global and stack frame contiguously, and the compiled stores write CompCert's encoding (little-endian) |
+| `BytesIn` | every readable CompCert byte is the native byte at its placed address | the same, at byte granularity; needed because a routine that writes `int` arrays sees unaligned 4-byte data |
+| `PointersIn` | a 64-bit load that yields a pointer `(b', o')` finds the native address `data b' + o'` | pointers are stored as native addresses; a routine that reads array pointers from a struct needs it |
+| `Separated` | distinct accessible CompCert locations have distinct native addresses | globals, heap blocks and stack frames occupy disjoint native ranges |
+| `SlotApart` | the 8 bytes at native `RSP` (the pushed return address) are not the image of any accessible CompCert location | the caller's CompCert stack frame starts at native `RSP + 8` (part of `AtCall`), and `call` pushes the return address just below it, into native stack that belongs to no live CompCert block (the frames of callees that have returned are freed and have no permissions); needed because a routine that writes memory must not overwrite it |
+
+None of these follows from the facts already trusted: E2 and E3 say nothing about
+native addresses, and the leaf does not need `PointersIn` or `SlotApart` (it
+reads one row and writes nothing). They are therefore stated as part of E7, and
+`Abi.external_bridge` proves that a routine satisfying `Realizes` behaves as
+CompCert Asm prescribes under them.
+
 What `AtReturn` requires:
 - the PC is the image of CompCert's PC;
 - all sixteen integer registers hold CompCert's values;
