@@ -7,7 +7,7 @@ MACROS = [
   ('ix', ['p', 'a'], '(.Ederef (.Ebinop .Oadd (pi ?p) ?a (tptr tint)) tint)'),
   ('fld', ['f', 't'],
    '(.Efield (.Ederef (.Etempvar id.«a» (tptr (Tstruct id.«nv_cells» noattr))) (Tstruct id.«nv_cells» noattr)) ?f ?t)'),
-  ('mash', ['e'],
+  ('mashS', ['e'],
    '(.Sset id.«longcode» (.Ebinop .Oand (.Ebinop .Oadd (.Ebinop .Oxor (.Etempvar id.«longcode» tlong) (ci 27421 tint) tlong) ?e tlong) (ci 32767 tint) tlong))'),
   ('nvBit', ['a'],
    '(.Ebinop .Oshr (.Ebinop .Oshl (.Ecast (ci 1 tint) tulong) (.Ebinop .Osub (ci 64 tint) (ci 1 tint) tint) tulong) (.Ebinop .Oand ?a (ci 63 tint) tint) tulong)'),

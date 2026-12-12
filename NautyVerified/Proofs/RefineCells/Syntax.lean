@@ -34,7 +34,7 @@ abbrev fld (f : Common.AST.ident) (t : type) : expr :=
     (Tstruct dense.id.«nv_cells» noattr)) f t
 
 /-- `longcode = MASH(longcode, e)`. -/
-abbrev mash (e : expr) : statement :=
+abbrev mashS (e : expr) : statement :=
   .Sset dense.id.«longcode» (.Ebinop .Oand (.Ebinop .Oadd (.Ebinop .Oxor
     (.Etempvar dense.id.«longcode» tlong) (ci 27421 tint) tlong) e tlong) (ci 32767 tint) tlong)
 
@@ -185,7 +185,7 @@ abbrev scanGroup : statement :=
     (.Ssequence
       (sk (.Sassign (ix dense.id.«bucket__1» (tv dense.id.«i»)) (tv dense.id.«c1»)))
       (.Ssequence
-        (sk (mash (.Ebinop .Oadd (tv dense.id.«i») (tv dense.id.«c1») tint)))
+        (sk (mashS (.Ebinop .Oadd (tv dense.id.«i») (tv dense.id.«c1») tint)))
         (.Ssequence
           (sk
             (.Sifthenelse
@@ -282,7 +282,7 @@ abbrev splitS : statement :=
     (sk
       (.Sifthenelse
         (.Ebinop .Oeq (tv dense.id.«bmin») (tv dense.id.«bmax») tint)
-        (.Ssequence (sk (mash (.Ebinop .Oadd (tv dense.id.«bmin») (tv dense.id.«cell1») tint))) .Scontinue)
+        (.Ssequence (sk (mashS (.Ebinop .Oadd (tv dense.id.«bmin») (tv dense.id.«cell1») tint))) .Scontinue)
         .Sskip))
     (.Ssequence
       (.Ssequence (sk (.Sset dense.id.«i» (tv dense.id.«bmin»))) zeroLoop)
