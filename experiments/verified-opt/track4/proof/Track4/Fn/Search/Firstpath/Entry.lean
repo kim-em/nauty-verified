@@ -7,7 +7,7 @@ import Track4.Fn.Search.Firstpath.Frame
   the stack outside it and `X`.
 * `seg_entry` (`0x402fb0`, index 0, to the `je` at `0x402fd5`): the six `push`es, `lab` and
   `ptn` to `r13`/`r14`, `level` to `ebx`, `sub $0x58, %rsp`, `tcnode_this = tcnode_parent->next`
-  (the cell `pp` of `X`, value `v`), `numcells` and `tcnode_this` to their slots. Exit
+  (the cell `pp`, value `v`, which `X` holds: `hx`), `numcells` and `tcnode_this` to their slots. Exit
   `AtTest`: at `L403520` (index 356, the allocation of a new `tcnode`) when
   `BitVec.ofInt 64 v = 0`, else at index 15 (`tcell = tcnode_this->tcellptr`).
 * `sep_pull3`, `body_load`, `body_store`, `body_x_load`: frame and `X` accesses.
@@ -54,6 +54,7 @@ structure AtTest (E : Env) (b : FP → Int) (v : Int) (X : Mem 64 → Prop) (s :
   rbp : s.regs.rbp = E.t.regs.rbp
   r12 : s.regs.r12 = E.t.regs.r12
   r15 : s.regs.r15 = E.t.regs.r15
+  r8 : s.regs.r8 = E.t.regs.r8
 
 theorem body_x_load {E : Env} {b : FP → Int} {pp : BitVec 64} {v : Int} {Y : Mem 64 → Prop}
     {s : MachineData} (h : Body E b (cell 8 pp v ⋆ Y) s) :
@@ -87,14 +88,15 @@ attribute [local instance] chunk020_layout
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
 /-- The entry block, `0x402fb0` to the `je` at `0x402fd5`. -/
-theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (Y : Mem 64 → Prop)
-    (hr8 : E.t.regs.r8.toBitVec = pp) (hm : Body E b (cell 8 pp v ⋆ Y) E.t) :
+theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (X : Mem 64 → Prop)
+    (hr8 : E.t.regs.r8.toBitVec = pp) (hm : Body E b X E.t)
+    (hx : ∀ (m : Mem 64) (F : Mem 64 → Prop), (m =⋆ X ⋆ F) → ∃ F', m =⋆ cell 8 pp v ⋆ F') :
     Eventually (step1 chunk020.toExecutable) (fun st =>
-      ∃ b', AtTest E b' v (cell 8 pp v ⋆ Y) st.data ∧
+      ∃ b', AtTest E b' v X st.data ∧
         st.pc = (if BitVec.ofInt 64 v = 0 then chunk020.toExecutable.addrOf 356
           else chunk020.toExecutable.addrOf 15))
       ⟨E.t, chunk020.toExecutable.addrOf 0⟩ := by
-  have hm0 : E.t.dmem =⋆ (frameR E.a).At b ⋆ (Outer E ⋆ (cell 8 pp v ⋆ Y)) := hm
+  have hm0 : E.t.dmem =⋆ (frameR E.a).At b ⋆ (Outer E ⋆ X) := hm
   clear hm
   obtain ⟨F0, h0⟩ : ∃ F, E.t.dmem =⋆ _ ⋆ F := ⟨_, frame_load hm0 .sR15⟩
   sym =>
@@ -188,7 +190,12 @@ theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (Y : Mem
   generalize Mem.storeInt _ _ _ _ = dm6 at hm6 ⊢
   generalize hb6 : setF _ FP.sRbx _ = b6 at hm6
   obtain ⟨Fx, hx⟩ : ∃ F, dm6 =⋆ Eq ((Int.toBytes 8 v).At pp) ⋆ F := by
-    exact ⟨_, sep_pull3 hm6⟩
+    have e : ((frameR E.a).At b6 ⋆ (Outer E ⋆ X)) = (X ⋆ ((frameR E.a).At b6 ⋆ Outer E)) := by
+      ac_rfl
+    rw [e] at hm6
+    have hm6' := hm6
+    rw [← e] at hm6
+    exact hx _ _ hm6'
   obtain ⟨Fn, hn⟩ : ∃ F, dm6 =⋆ _ ⋆ F := ⟨_, frame_load hm6 .nc⟩
   sym =>
   kstep 3
@@ -203,7 +210,7 @@ theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (Y : Mem
   tactic =>
   generalize hA7 : Mem.storeInt dm6 _ 4 _ = dm7
   have hm7 : dm7 =⋆ (frameR E.a).At (setF b6 .nc (BitVec.ofNat 32 E.t.regs.rcx.toNat).toInt) ⋆
-      (Outer E ⋆ (cell 8 pp v ⋆ Y)) := by
+      (Outer E ⋆ X) := by
     rw [← hA7]
     exact store_at (by simp only [FP.off]; daddr) (frame_store hm6 .nc _)
   obtain ⟨Ft, ht⟩ : ∃ F, dm7 =⋆ _ ⋆ F := ⟨_, frame_load hm7 .tcThis⟩
@@ -216,7 +223,7 @@ theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (Y : Mem
   tactic =>
   generalize hA8 : Mem.storeInt dm7 _ 8 _ = dm8
   have hm8 : dm8 =⋆ (frameR E.a).At (setF (setF b6 .nc (BitVec.ofNat 32 E.t.regs.rcx.toNat).toInt)
-      .tcThis (BitVec.ofInt 64 v).toInt) ⋆ (Outer E ⋆ (cell 8 pp v ⋆ Y)) := by
+      .tcThis (BitVec.ofInt 64 v).toInt) ⋆ (Outer E ⋆ X) := by
     rw [← hA8]
     simp only [ofInt_bytes8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact store_at (by simp only [FP.off]; daddr) (frame_store hm7 .tcThis _)
@@ -239,14 +246,14 @@ theorem seg_entry (E : Env) (b : FP → Int) (pp : BitVec 64) (v : Int) (Y : Mem
     exact .done _ ⟨_, ⟨hm8, hS,
       by simp (config := { zetaDelta := true }) only [FP.off]; bv_omega, rfl, rfl, rfl,
       by simp only [ofInt_bytes8], rfl, rfl,
-      by rw [Track4.IO.ofNat32_toNat]; simp, rfl, rfl, rfl⟩, rfl⟩
+      by rw [Track4.IO.ofNat32_toNat]; simp, rfl, rfl, rfl, rfl⟩, rfl⟩
   · have hc : (BitVec.ofInt 64 v == BitVec.zero 64) = false := by
       rw [beq_eq_false_iff_ne]; exact hz
     simp only [hc, Bool.false_eq_true, ↓reduceIte, hz]
     exact .done _ ⟨_, ⟨hm8, hS,
       by simp (config := { zetaDelta := true }) only [FP.off]; bv_omega, rfl, rfl, rfl,
       by simp only [ofInt_bytes8], rfl, rfl,
-      by rw [Track4.IO.ofNat32_toNat]; simp, rfl, rfl, rfl⟩, rfl⟩
+      by rw [Track4.IO.ofNat32_toNat]; simp, rfl, rfl, rfl, rfl⟩, rfl⟩
 
 end Entry
 
