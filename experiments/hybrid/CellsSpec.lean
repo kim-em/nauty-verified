@@ -10,7 +10,7 @@ struct and read-only inputs described by `Ctx.Ok`, the routine returns to the
 pushed address with `longcode` in `rax`, the callee-saved registers, `rsp + 8`
 and DF, and memory holding the state that `run` computes.
 
-`native_of_ctx` turns it into the agreed byte-level contract `CellsNative`.
+`CellsSpecProof.cells_native_of_ctx` turns it into the agreed byte-level contract `CellsNative`.
 -/
 
 namespace NautyVerified.Hybrid.CellsAsm
@@ -35,10 +35,5 @@ def CtxSpec [Kraken.WellFormedLayout cells] : Prop :=
         u.data.regs.r14 = E.s0.regs.r14 ∧ u.data.regs.r15 = E.s0.regs.r15) ∧
       u.data.df = E.s0.df ∧
       E.Img st' u.data.dmem) ⟨E.s0, cells.toExecutable.addrOf 0⟩
-
-/-- The bridge to the byte-level contract (pure memory and byte reasoning). -/
-theorem native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
-    CellsNative cellsProgram.toExecutable := by
-  sorry
 
 end NautyVerified.Hybrid.CellsAsm
