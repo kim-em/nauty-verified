@@ -17,8 +17,10 @@ import Track4.Fn.IOInit
   `decimalLines (emWords (ctxOf G) first level numcells st)`, the target-cell list keeping its first
   `level - 1` nodes and having at least `level`, none at `NULL` (`ChainOk`); every unwind goes
   above the node. The read-only tables stay readable (`Tabs`).
-* `nodeStack n level dR = 144 * (n + 1 - level) + nodeK dR`: both nodes have a 136-byte frame,
-  so a child (at `level + 1`) is entered 144 bytes below its parent's return address;
+* `nodeStack n level dR = 160 * (n + 1 - level) + nodeK dR`: both nodes have a 136-byte frame;
+  firstpathnode0 enters a child 144 bytes below its own return address, othernode0 160 bytes
+  below (breakout's pad and pushed `m` are popped only after the child returns, 0x4026fa..0x40277f),
+  so 160 bytes per level bounds both;
   `nodeK dR` covers every non-recursive call of a node (`doref` with a refinement procedure of
   `dR` bytes the deepest).
 * `UserautomC`: the contract of the user hook `userautomproc` (`emit_generator`, `0x401fe0`):
@@ -183,9 +185,9 @@ the pushed arguments, the callee's return address and its own need. The deepest 
 `emit_generator` (`emitStack`), `isautom` (`96`) and the rest fit in `1024`. -/
 abbrev nodeK (dR : Nat) : Nat := 1024 + dR
 
-/-- The stack of a node at `level` of `n`: its own `144` bytes for each level below it, and
+/-- The stack of a node at `level` of `n`: at most `160` bytes for each level below it, and
 `nodeK dR`. -/
-abbrev nodeStack (n level dR : Nat) : Nat := 144 * (n + 1 - level) + nodeK dR
+abbrev nodeStack (n level dR : Nat) : Nat := 160 * (n + 1 - level) + nodeK dR
 
 /-- **The contract of the search node at `level`** (`firstpathnode0` for `first`, `othernode0`
 otherwise) on the coloured graph `G`: Clight `nodeSpec` with its parameters pinned as the dense

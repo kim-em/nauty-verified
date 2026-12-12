@@ -15,7 +15,9 @@ branch that discharges the site.
 
 | Call site (dense ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| refine1 0x409098, doref 0x407864, othernode0 0x402fa7, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| refine1 0x409098, doref 0x407864, nauty 0x404e2a, densenauty 0x409895 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec` gives `0 < p` | each caller's contract, at the test after its nauty_zalloc call | pending |
+| othernode0 0x402fa7 (`je` at 0x402b1f after `nauty_zalloc(16)`, `je` at 0x402b3f after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Search.Othernode.oseg_a2` and `oseg_a3` (Fn/Search/Othernode/Alloc.lean), composed in `oalloc_proc` and `ohead_proc` (Fn/Search/Othernode/Head.lean) | segment proved; othernode0 contract pending |
+| othernode0 kill return (`jne` at 0x402234 to 0x402f95, `return -12`; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` (`NautyStatics`) | `Track4.Search.Othernode.oseg_kill` (Fn/Search/Othernode/Found.lean), used by `okill_proc` | segment proved; othernode0 contract pending |
 | firstpathnode0 0x4039d7 (`je` at 0x403535 after `nauty_zalloc(16)`, `je` at 0x40355a after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Search.Firstpath.seg_a2` and `seg_a3b` (Fn/Search/Firstpath/Alloc.lean), composed in `alloc_proc` and `head_proc` (Fn/Search/Firstpath/Visit.lean) | segment proved; firstpathnode0 contract pending |
 | refine 0x4087a8 | alloc_error | `DYNALLOC` result is NULL (workperm, workset, bucket) | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.RefineP.segPrologue` (Fn/Refine/Prologue*.lean): the `je` at chunk048 index 25 (workperm) and index 42 (workset) are not taken, by `pr_s23`/`pr_s40`; the `jne` at index 692 (bucket) is taken, by `pr_s690`. `refine`'s contract is assembled from its segments in `mn_contract` (Fn/Refine/Main.lean); all segments but `segNontrivial` are proved | segment proved; contract pending `segNontrivial` |
 | fmperm 0x4073e6 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `Track4.Fn.dense_fmperm_spec` (Fn/Fmperm.lean): the `je` at chunk041 index 24 is not taken, by `Fmperm.after_zalloc_spec` (used in `Fmperm.alloc_path`) | done |
@@ -31,6 +33,8 @@ branch that discharges the site.
 | othernode0 0x402d22, 0x402f74 | addgenerator | `doschreier` | as above | othernode0 contract | pending |
 | othernode0 0x402d01, 0x402f4c | writeperm | `writeautoms` | `options.writeautoms = FALSE` → static | othernode0 contract | pending |
 | firstpathnode0 0x403581 | writemarker | `domarkers` | `options.writemarkers = FALSE` → static | firstpathnode0 contract | pending |
+| othernode0 0x40237d (`call *%r10`, reached from 0x402353, 0x4025c0, 0x402c3c) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0` | othernode0 contract | pending |
+| othernode0 0x4029e7, 0x402ed2 (`call *%r10`) | userautomproc | `userautomproc != NULL` | taken: `bssOf … .userautomproc = emitGeneratorA`; called through the bundle's `UserautomC` | othernode0 contract | pending (reached, not discharged) |
 | firstpathnode0 0x4038d2, othernode0 0x402560 | usercanonproc | `usercanonproc != NULL` | options field is NULL | search contracts | pending |
 | nauty 0x404079/0x404083, 0x404e45..0x404e6a; densenauty 0x4098b0/0x4098ba | fwrite + exit | bad options, or allocation failure | options valid; zalloc contract | nauty / densenauty contracts | pending |
 
