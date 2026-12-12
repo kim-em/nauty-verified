@@ -155,6 +155,7 @@ import Audit
 theorem candidateCertified : NautyVerified.Optimization.Candidate.Correct :=
   NautyVerified.Optimization.Candidate.accepted
 #audit candidateCertified
+#print axioms candidateCertified
 """)
         print("Full C proof passed for this compiler input.", flush=True)
         if args.build is not None:
