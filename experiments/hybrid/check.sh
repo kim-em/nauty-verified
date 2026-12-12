@@ -109,7 +109,7 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     python3 "$here/layout.py" "$sparse_elf" sparseLeafLayout
 } > "$work/modules/SparsePrograms.lean"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
-cp "$here"/{ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,SameClight,SameXi,SameCalls,CellsBridge}.lean "$work/modules/"
+cp "$here"/{PassCongr,ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseExternalClight,SparseExternalCompile,SparseTrack2,DenseMixed,RegisterMoves,SameClight,SameXi,SameCalls,CellsBridge}.lean "$work/modules/"
 # The Kraken proof of refine_cells (asm/refine_cells.S) and its bridge.
 cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsImgOps,CellsLoopA,CellsLoopB,CellsSplit,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
@@ -135,7 +135,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in ExternalProgram Programs CellsPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsImgOps CellsLoopA CellsLoopB CellsSplit CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Audit; do
+    for mod in PassCongr ExternalProgram Programs CellsPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsImgOps CellsLoopA CellsLoopB CellsSplit CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SparseExternalClight SparseExternalCompile SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'

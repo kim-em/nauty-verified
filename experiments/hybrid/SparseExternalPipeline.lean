@@ -1,4 +1,5 @@
 import SparseExternalProgram
+import PassCongr
 import NautyVerified.Build.SparseBackendRun
 
 namespace NautyVerified.Hybrid.Sparse
@@ -77,6 +78,141 @@ private theorem replace_total {f : fundef α → fundef β}
   · subst id
     cases g <;> simp [replaceDef, transform_program_globdef, ext]
   · cases g <;> simp [replaceDef, transform_program_globdef, key]
+
+-- The middle-end passes. Constprop, CSE and Deadcode read the program's read-only
+-- globals (`romem_for`) and, CSE and Deadcode, its known runtime functions
+-- (`is_known_runtime_function`). Neither changes when an internal function is
+-- declared external, so the original per-function results carry over.
+private def keyed (id : ident) : Bool :=
+  id == Source.sparse.id.nextelement
+
+private def shapedB (l : List (ident × globdef (fundef RTL.function) Unit)) : Bool :=
+  l.all fun g => !keyed g.1 || (match g.2 with | .Gfun (.Internal _) => true | _ => false)
+
+private def Shaped (l : List (ident × globdef (fundef RTL.function) Unit)) : Prop :=
+  ∀ g ∈ l, keyed g.1 = true → ∃ f, g.2 = .Gfun (.Internal f)
+
+private theorem shaped_of {l} (h : shapedB l = true) : Shaped l := by
+  intro g mem key
+  have := List.all_eq_true.mp h g mem
+  rw [key] at this
+  obtain ⟨id, gd⟩ := g
+  rcases gd with (f | ef) | v <;> simp_all <;> exact ⟨_, rfl⟩
+
+private theorem keyed_iff {id : ident} : keyed id = true ↔ id = Source.sparse.id.nextelement := by
+  simp [keyed]
+
+private theorem replaced_keyed {id : ident} {gd : globdef (fundef RTL.function) Unit} (k : keyed id = false) :
+    (if id = Source.sparse.id.nextelement then .Gfun (.External leafFunction) else gd) = gd := by
+  have : ¬ id = Source.sparse.id.nextelement := fun h => by rw [← keyed_iff] at h; simp_all
+  simp [this]
+
+private theorem alloc_replace {cfg rm} {g : ident × globdef (fundef RTL.function) Unit}
+    (h : keyed g.1 = true → ∃ f, g.2 = .Gfun (.Internal f)) :
+    ValueAnalysis.alloc_global cfg rm (replaceDef g) = ValueAnalysis.alloc_global cfg rm g := by
+  obtain ⟨id, gd⟩ := g
+  cases k : keyed id
+  · simp only [replaceDef]
+    rw [replaced_keyed k]
+  · obtain ⟨f, rfl⟩ := h k
+    simp [replaceDef, keyed_iff.mp k, ValueAnalysis.alloc_global] <;> rfl
+
+private theorem foldl_alloc {cfg} : ∀ (l : List (ident × globdef (fundef RTL.function) Unit)) (init), Shaped l →
+    (l.map replaceDef).foldl (fun rm g => ValueAnalysis.alloc_global cfg rm g) init =
+      l.foldl (fun rm g => ValueAnalysis.alloc_global cfg rm g) init
+  | [], _, _ => rfl
+  | g :: l, _, sh =>
+    (congrArg (fun r => (l.map replaceDef).foldl (fun rm g => ValueAnalysis.alloc_global cfg rm g) r)
+      (alloc_replace (sh g (.head _)))).trans (foldl_alloc l _ fun g m => sh g (.tail _ m))
+
+private theorem romem_replace {cfg} {p : RTL.program} (shape : Shaped p.prog_defs) :
+    ValueAnalysis.romem_for cfg (replaceLeaf p) = ValueAnalysis.romem_for cfg p :=
+  foldl_alloc _ _ shape
+
+private def known (o : Option (globdef (fundef RTL.function) Unit)) : Option Common.Builtins.builtin_function :=
+  match o with
+  | some (.Gfun (.External (.EF_runtime name sg))) => Common.Builtins.lookup_builtin_function name sg
+  | _ => none
+
+private theorem known_fold : ∀ (l : List (ident × globdef (fundef RTL.function) Unit))
+    (m m' : Lib.Maps.PTree.t (globdef (fundef RTL.function) Unit)), Shaped l →
+    (∀ id, known (Lib.Maps.PTree.get id m') = known (Lib.Maps.PTree.get id m)) →
+    ∀ id, known (Lib.Maps.PTree.get id ((l.map replaceDef).foldl (fun m g => Lib.Maps.PTree.set g.1 g.2 m) m')) =
+      known (Lib.Maps.PTree.get id (l.foldl (fun m g => Lib.Maps.PTree.set g.1 g.2 m) m))
+  | [], _, _, _, hm => hm
+  | g :: l, m, m', sh, hm => by
+    simp only [List.map_cons, List.foldl_cons]
+    apply known_fold l _ _ (fun g mem => sh g (.tail _ mem))
+    intro id
+    obtain ⟨gi, gd⟩ := g
+    simp only [replaceDef]
+    by_cases e : id = gi
+    · subst e
+      rw [Lib.Maps.PTree.gss, Lib.Maps.PTree.gss]
+      cases k : keyed id
+      · rw [replaced_keyed k]
+      · obtain ⟨f, rfl⟩ := sh _ (.head _) k
+        simp [keyed_iff.mp k, known, leafFunction]
+    · rw [Lib.Maps.PTree.gso _ _ e, Lib.Maps.PTree.gso _ _ e]
+      exact hm id
+
+private theorem known_replace {p : RTL.program} (shape : Shaped p.prog_defs) :
+    RTL.is_known_runtime_function (prog_defmap (replaceLeaf p)) =
+      RTL.is_known_runtime_function (prog_defmap p) := by
+  funext ros
+  cases ros with
+  | inl r => rfl
+  | inr id => exact known_fold p.prog_defs _ _ shape (fun _ => rfl) id
+
+private theorem replace_constprop {p q : RTL.program} (shape : Shaped p.prog_defs)
+    (h : Constprop.transf_program Build.config p = q) :
+    Constprop.transf_program Build.config (replaceLeaf p) = replaceLeaf q := by
+  subst h
+  show transform_program (Constprop.transf_fundef Build.config
+    (ValueAnalysis.romem_for Build.config (replaceLeaf p))) (replaceLeaf p) = _
+  rw [romem_replace shape]
+  exact replace_total rfl p
+
+private theorem replace_cse {p q : RTL.program} (shape : Shaped p.prog_defs)
+    (h : CSE.transf_program Build.config p = .OK q) :
+    CSE.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
+  unfold CSE.transf_program at h ⊢
+  rw [romem_replace shape, PassCongr.cse_fundef (known_replace shape)]
+  exact replace_pass (f := CSE.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl h
+
+private theorem replace_deadcode {p q : RTL.program} (shape : Shaped p.prog_defs)
+    (h : Deadcode.transf_program Build.config p = .OK q) :
+    Deadcode.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
+  unfold Deadcode.transf_program at h ⊢
+  rw [romem_replace shape, PassCongr.deadcode_fundef (known_replace shape)]
+  exact replace_pass (f := Deadcode.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl h
+
+set_option maxRecDepth 100000 in
+private theorem shaped_renumbered : Shaped Build.sparseRTL.renumbered.prog_defs :=
+  shaped_of (by decide +kernel)
+set_option maxRecDepth 100000 in
+private theorem shaped_cpRenumbered : Shaped Build.sparseRTL.cpRenumbered.prog_defs :=
+  shaped_of (by decide +kernel)
+set_option maxRecDepth 100000 in
+private theorem shaped_cse : Shaped Build.sparseRTL.cse.prog_defs :=
+  shaped_of (by decide +kernel)
+
+private theorem constprop_eq :
+    Constprop.transf_program Build.config (replaceLeaf Build.sparseRTL.renumbered) =
+      replaceLeaf Build.sparseRTL.propagated :=
+  replace_constprop shaped_renumbered Build.sparseRTL.propagated.pass_eq
+
+private theorem cpRenumber_eq :
+    Renumber.transf_program (replaceLeaf Build.sparseRTL.propagated) = replaceLeaf Build.sparseRTL.cpRenumbered :=
+  (replace_total (f := Renumber.transf_fundef) rfl _).trans (congrArg replaceLeaf Build.sparseRTL.cpRenumbered_eq)
+
+private theorem cse_eq :
+    CSE.transf_program Build.config (replaceLeaf Build.sparseRTL.cpRenumbered) = .OK (replaceLeaf Build.sparseRTL.cse) :=
+  replace_cse shaped_cpRenumbered Build.sparseRTL.cse.pass_eq
+
+private theorem deadcode_eq :
+    Deadcode.transf_program Build.config (replaceLeaf Build.sparseRTL.cse) = .OK (replaceLeaf Build.sparseRTL.deadcode) :=
+  replace_deadcode shaped_cse Build.sparseRTL.deadcode.pass_eq
 
 set_option maxRecDepth 100000 in
 private theorem external_backend : Build.finishBackend (replaceLeaf Build.sparseRTL.live) = .OK externalTarget := by
@@ -158,7 +294,7 @@ set_option maxHeartbeats 20000000 in
 kernel_run renumber_eq : Renumber.transf_program (replaceLeaf Build.sparseRTL.inlined) = replaceLeaf Build.sparseRTL.renumbered
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 20000000 in
-kernel_run unused_eq : Unusedglob.transform_program (replaceLeaf Build.sparseRTL.renumbered) = .OK (replaceLeaf Build.sparseRTL.live)
+kernel_run unused_eq : Unusedglob.transform_program (replaceLeaf Build.sparseRTL.deadcode) = .OK (replaceLeaf Build.sparseRTL.live)
 
 set_option maxRecDepth 100000 in
 /-- The configured Clight compiler produces exactly the assembly program used
@@ -166,6 +302,7 @@ set_option maxRecDepth 100000 in
 theorem compileExternal_eq : compileExternal = .OK externalTarget := by
   unfold compileExternal transf_clight2_program
   rw [cminor_eq]
-  exact Build.backend_of_passes select_eq rtl_eq inline_eq renumber_eq unused_eq external_backend
+  exact Build.backend_of_passes select_eq rtl_eq inline_eq renumber_eq constprop_eq cpRenumber_eq cse_eq
+    deadcode_eq unused_eq external_backend
 
 end NautyVerified.Hybrid.Sparse
