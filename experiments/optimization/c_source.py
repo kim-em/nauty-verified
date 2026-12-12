@@ -279,10 +279,49 @@ def cells_out_source(original, struct_place="local", base=None):
 
 
 
+ISAUTOM_LOOP = """        while ((pos = nextelement(pg,M,pos)) >= 0)
+        {
+            posp = perm[pos];
+            if (!ISELEMENT(pgp,posp)) return FALSE;
+        }
+"""
+
+
+def isautom_words_source(original, base=None):
+    """trivout3a, with isautom walking each row's setwords itself (TAKEBIT) instead of calling
+    nextelement once per element."""
+    text = (base or trivial_out3a_source)(original)
+    text = replace_once(text, "    set *pgp;\n    int posp,i;\n",
+                        "    set *pgp;\n    int posp,i;\n    int w,b;\n    setword sw;\n")
+    return replace_once(text, ISAUTOM_LOOP, """        if (pos < 0)
+        {
+            w = 0;
+            sw = pg[0];
+        }
+        else
+        {
+            w = SETWD(pos);
+            sw = pg[w] & BITMASK(SETBT(pos));
+        }
+        for (;;)
+        {
+            while (sw)
+            {
+                TAKEBIT(b,sw);
+                posp = perm[TIMESWORDSIZE(w) + b];
+                if (!ISELEMENT(pgp,posp)) return FALSE;
+            }
+            if (++w == M) break;
+            sw = pg[w];
+        }
+""")
+
+
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source,
               "hoist": hoist_source, "trivout": trivial_out_source, "bcexit": bestcell_exit_source,
               "trivout2": trivial_out2_source, "trivout3": trivial_out3_source,
               "trivout3a": trivial_out3a_source,
+              "isautomw": isautom_words_source,
               "trivout3e": lambda o: trivial_out3_source(o, "end"),
               "cellsout": cells_out_source, "cellsoutg": lambda o: cells_out_source(o, "global"),
               "cellsonlyg": lambda o: cells_out_source(o, "global", bestcell_window_source)}
