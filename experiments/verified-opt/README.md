@@ -109,6 +109,22 @@ The audit is in `.lake/t2-check4.log`: both theorems depend only on [propext, Cl
 - **Load average:** 137–202.
 - **Effect:** absolute times are 10–25% above frame 0. The within-run ratios are stable: window2 vs track 4 is again 0.821×, and stock sparse vs track 4 is 0.518× against 0.517× in frame 0.
 
+### Frame 4 (dense): track 2 iteration 1, window2 + Kraken `nextelement`
+
+The artifact is the ELF `6a2eeb7eb638edcd8394bec96786f949c80175bd0cde69cc4877d538c609decc` from opt/track2 @ 527de6c, built into `.lake/t2-check5`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Hybrid.densenauty_track2`.
+- **Audit:** `.lake/t2-check5.log` shows only [propext, Classical.choice, Quot.sound]. The coordinator reports that `scripts/check_trust.sh --hybrid` passes.
+
+**Run.** [runs/frame4-dense](runs/frame4-dense) interleaves it with track 1 window2 and track 4 for 6 rounds. Every output matched the expected output. Sparse frame 4 is identical to frame 3.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs window2 (geomean, total) |
+|---|---:|---:|---:|
+| track 2 hybrid (window2) | 17.08 s | 0.815×, 0.990× | 0.989×, 0.978× |
+| track 1 window2 | 16.70 s | 0.824×, 1.012× | 1 |
+| track 4 | 16.91 s | 1 | — |
+
+**Host load.** CPU 84 was 29% busy before and 9% after. The load average was 181 before and 157 after.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

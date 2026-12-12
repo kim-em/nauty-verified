@@ -319,6 +319,121 @@
     }
    ],
    "notes": "Track 2, the current best track 1 (dense window2, sparse stock CompCert) and track 4 interleaved in runs/frame3-{dense,sparse} (6 rounds). HexGraphIso samples reused from frame 0, paired with frame 0's track 4. Host heavily loaded: dense CPU 173 (quietest over 5 s) 22% busy before, 64% after, load average 137 -> 150; sparse CPU 59 63% busy before, 66% after, load average 148 -> 202. Absolute times are about 10-25% above frame 0 (track 4 dense 16.55 s vs 14.59 s; sparse 3.64 s vs 2.91 s); within-run ratios stay stable (window2 vs track 4 geomean 0.821x, as in frame 2; stock sparse vs track 4 0.518x vs 0.517x in frame 0). First full-corpus check of the sparse hybrid: all 149 x 6 outputs matched expectedSparse."
+  },
+  {
+   "id": "4",
+   "title": "Frame 4, track 2 on window2",
+   "runs": {
+    "dense": "runs/frame4-dense",
+    "sparse": "runs/frame3-sparse"
+   },
+   "artifact": {
+    "dense": "track 2 hybrid ELF sha256 6a2eeb7eb638…decc (window2 C + 73-byte Kraken nextelement; opt/track2 @ 527de6c); track 1 window2 2e7b5a77211f…31bd",
+    "sparse": "track 2 hybrid ELF sha256 7f8596cde652…0caf (opt/track2 @ 3ec89bc); track 1 stock CompCert4Lean 9e445e8aad6e…a469; unchanged from frame 3"
+   },
+   "theorem": {
+    "dense": "track 2: NautyVerified.Hybrid.densenauty_track2; track 1: NautyVerified.Optimization.Candidate.Correct (window2); track 4: proof pending",
+    "sparse": "track 2: NautyVerified.Hybrid.Sparse.sparsenauty_track2; track 1: NautyVerified.Statement.sparsenauty_compiled_binary_correct; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "opt/track2 experiments/hybrid/check.sh passed (.lake/t2-check5.log); 'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]; scripts/check_trust.sh --hybrid passes",
+    "sparse": "opt/track2 experiments/hybrid/check.sh passed (.lake/t2-check4.log); 'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]; 'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "dense": {
+     "branch": "opt/track2",
+     "commit": "527de6c",
+     "check": "experiments/hybrid/check.sh, output directory .lake/t2-check5 (log .lake/t2-check5.log lines 200007-200008); scripts/check_trust.sh --hybrid passes (as reported by the coordinator)",
+     "audit_output": [
+      "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]"
+     ],
+     "artifacts_sha256": {
+      "dense-hybrid": "6a2eeb7eb638edcd8394bec96786f949c80175bd0cde69cc4877d538c609decc",
+      "asm.json": "2be1ce11d26c48abb1d4386a32a2cfd7d33b6d40c43f9a53d63410fcc262c88d"
+     },
+     "measured_copy": "copied from opt-track2 .lake/t2-check5/external/ into .lake/verified-opt/track2-w2/; hash checked"
+    },
+    "sparse": {
+     "branch": "opt/track2",
+     "commit": "3ec89bc",
+     "trust_document": "experiments/hybrid/TRUST.md",
+     "hashes": "experiments/hybrid/SHA256SUMS",
+     "check": "experiments/hybrid/check.sh, output directory .lake/t2-check4 (log .lake/t2-check4.log lines 200491-200492)",
+     "audit_output": [
+      "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]"
+     ],
+     "artifacts_sha256": {
+      "sparse-hybrid": "7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf",
+      "asm.json": "20c9de48b0b1fdc07e0e36909536f45f56365a79db150e279dc8dc6fe869ce37"
+     },
+     "measured_copy": "copied from opt-track2 .lake/t2-check4/ into .lake/verified-opt/track2/; hashes match SHA256SUMS"
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-hybrid-window2",
+     "label": "Track 2: window2 + Kraken nextelement",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-window2",
+      "label": "track 1 window2"
+     },
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track2-hybrid",
+     "label": "Track 2: CompCert4Lean + Kraken nextelement",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-stock-compcert",
+      "label": "track 1 stock"
+     },
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-window2",
+     "label": "Track 1: window2 refine (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track1-stock-compcert",
+     "label": "Track 1: stock CompCert4Lean",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Dense: track 2 iteration 1 (window2 + Kraken nextelement), track 1 window2 and track 4 interleaved in runs/frame4-dense (6 rounds). Sparse unchanged from frame 3. HexGraphIso samples reused from frame 0. Host heavily loaded: CPU 84 (quietest over 5 s) 29% busy before, 9% after; load average 181 before, 157 after. Within-run ratios stable (window2 vs track 4 geomean 0.824x here, 0.821x in frames 2-3)."
   }
  ]
 }
