@@ -507,7 +507,23 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
     simp only [add_repr0] at hloc0 hread0
     refine sem_of_agrees (S := RefineCells.spec) (fun a ha => by simp at ha; subst ha; trivial) hfld0 hloc0
       ?disj hread0 hrun0 ?len ?wr hag ?cont
-    case disj => sorry
+    case disj =>
+      have hd := hdist'
+      simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+        forall_eq, List.Pairwise.nil, and_true, ne_eq] at hd
+      obtain ⟨⟨d0_1, d0_2, d0_3, d0_4, d0_5, d0_6, d0_7, d0_8, d0_9⟩, ⟨d1_2, d1_3, d1_4, d1_5, d1_6, d1_7, d1_8, d1_9⟩, ⟨d2_3, d2_4, d2_5, d2_6, d2_7, d2_8, d2_9⟩, ⟨d3_4, d3_5, d3_6, d3_7, d3_8, d3_9⟩, ⟨d4_5, d4_6, d4_7, d4_8, d4_9⟩, ⟨d5_6, d5_7, d5_8, d5_9⟩, ⟨d6_7, d6_8, d6_9⟩, ⟨d7_8, d7_9⟩, d8_9, -⟩ := hd
+      have s64 : size_chunk_nat .Mint64 = 8 := by decide
+      have s32 : size_chunk_nat .Mint32 = 4 := by decide
+      simp only [Disjoint, RefineCells.spec, RefineCells.fields, fieldLocs, List.getElem?_cons_zero,
+        List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+        forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, s64, s32]
+      repeat' apply And.intro
+      all_goals first
+        | (intro _ h; exact h.elim)
+        | (left; dsimp only; intro h; first | exact absurd h ‹_› | exact absurd h.symm ‹_›)
+        | (right; dsimp only
+           try simp (disch := decide) only [fofs_unsigned, intOfZ_zOfInt]
+           omega)
     case len => simp [RefineCells.encode]
     case wr =>
       intro p hp hw
