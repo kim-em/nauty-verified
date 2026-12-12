@@ -24,6 +24,7 @@ def CtxSpec [Kraken.WellFormedLayout cells] : Prop :=
     E.s0.regs.rdi.toBitVec = E.A →
     Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int) →
     E.Img st E.s0.dmem →
+    (∀ j < E.P.n, -2 ^ 31 ≤ st.ptn j ∧ st.ptn j < 2 ^ 31) →
     st.longcode = lc →
     run E.P st = some st' →
     Eventually (step1 cells.toExecutable) (fun u =>
