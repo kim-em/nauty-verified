@@ -701,7 +701,148 @@ The equation is built pass by pass from kernel-checked runs (`DenseRTL.lean`: `k
 - That is a project comparable to the allocation-certificate work, for about 3% (dense) to 10% (sparse) in cycles.
 - Inlining alone is cheaper: no analysis, and `Inlining.transf_program` is already run by `kernel_run`. But inlining `nextelement` gains about 3% in cycles only together with the other passes.
 
-**Status: deferred.** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
+**Status: deferred (re-opened below, in "Pass certificates: re-measurement, feasibility and design").** It is not worth an allocation-sized effort for 7 to 10% now. It stays on record as a reusable investment. Certified Constprop, CSE and Deadcode runs, cached per function, would speed up every later C candidate and track 2 at no cost in trust. Forcing `nextelement` inline is skipped for now.
+
+### Pass certificates: re-measurement, feasibility and design
+
+The project was restarted after isautomw2 (dense frame 9) and loopsout (sparse frame 8).
+
+#### Re-measured on the current candidates
+
+Base: guarded isautomw2 (`d82c7492…`) for dense, guarded loopsout (`d551c14c…`) for sparse.
+3 rounds, total (paired geomean). Every build's output was byte-identical to its base on the
+whole corpus.
+
+| Passes added | Dense instructions | Dense cycles | Sparse instructions | Sparse cycles |
+| --- | --- | --- | --- | --- |
+| tailcall | 1.000 (1.000) | 1.005 (1.002) | 1.000 (1.000) | 0.984 (0.977) |
+| constprop | 1.001 (1.001) | 1.003 (1.005) | 1.008 (1.009) | 1.027 (1.025) |
+| cse | 1.048 (1.035) | **0.983 (0.975)** | 1.025 (1.032) | 1.014 (1.002) |
+| redundancy (Deadcode) | 1.001 (1.001) | 1.009 (1.009) | 1.005 (1.005) | 1.017 (1.007) |
+| constprop+cse+redundancy | 1.046 (1.034) | **1.035 (1.024)** | 1.048 (1.065) | **1.038 (1.041)** |
+| all five | 1.039 (1.030) | 0.953 (0.962) | 1.052 (1.066) | 1.045 (1.030) |
+
+- The source changes since window2 took most of what the passes used to find. The earlier 7%
+  (dense) and 10% (sparse) are now about 3.5% and 4%.
+- No single pass gains on both programs. CSE alone removes 4.8% of the dense instructions but
+  costs 1.7% in cycles.
+- The smallest set that gains on both is **Constprop + CSE + Deadcode**, at about 3.5% on
+  each. All three need the value analysis.
+- Tailcall and inline-once hurt, so they stay off.
+
+#### Kernel feasibility, measured
+
+`.lake/tools/CseTry.lean` (untracked) runs `kernel_run` directly on
+`CSE.transf_function cfg (prog_defmap p) (romem_for cfg p) f` for one dense function of
+`denseRTL.renumbered`.
+
+- This works: KernelRun's rewrite of `WellFounded.fix` also covers `PrimIter.iter`, which is
+  why the earlier `decide +kernel` got stuck. The resulting theorems depend only on propext,
+  Classical.choice and Quot.sound.
+- Measured, as wall time and peak memory: isautom 0.5 s; bestcell (225 RTL nodes) 36 s and
+  8 GB; refine (504 nodes) 410 s and 17 GB.
+- About 90% of the time is the value analysis (`vanalyze`, a Kildall fixpoint over
+  `VA.State`). CSE's own numbering analysis takes 3 of bestcell's 36 s.
+- The cost grows as about n³ in the number of nodes. Unsharded, CSE alone would take about
+  47 CPU minutes dense and 2.2 CPU hours sparse, with refine_sg (1123 nodes) at about 75 min
+  and well over 17 GB.
+- The trio runs the value analysis three times (Constprop, CSE, Deadcode), so about 3× that.
+  This does not fit the hosted runner, so sharding is required.
+
+#### What the equation needs
+
+- **Configuration.** `config` becomes `Config.pinnedLinuxX86_64 false 2 false true true true
+  false`. If-conversion depends only on `optimConstprop` (`selectionFor`). Selection,
+  RTLgen, Inlining and Renumber are re-run by the existing `kernel_run`s on the new
+  CminorSel.
+- **Backend.** `transf_rtl_program` then takes the `total_if`/`partial_if` branches for
+  Constprop, the second Renumber, CSE and Deadcode. `backend_of_passes` gains one hypothesis
+  per pass, each discharged by a program-level theorem below. `finishBackend` is unchanged.
+  Allocation and the later passes start from the Unusedglob of the Deadcode output.
+- **Correctness.** It still comes from `transf_c_program_clight_correct`, which is quantified
+  over every configuration. The theorem keeps its form, compile = `transf_c_program config …`,
+  with no hypotheses.
+- **Trust.** The trusted base is unchanged: CompCert4Lean's definitions and theorem, the Lean
+  kernel, and the harness. The only visible change is the configuration constant in the
+  statement, which the trust note must state.
+
+#### Design: the solver states as the certificate
+
+**1. Whole-program context, checked once per program.** These are `kernel_run`s on the pass
+input:
+
+- `rm_eq : romem_for cfg p = rmVal`;
+- `dm_eq : prog_defmap p = dmVal`.
+
+The read-only tables (`bit`, `bytecount`, `leftbit`) enter here once.
+
+**2. One module per function and pass**, `Build/{Dense,Sparse}{Constprop,CSE,Deadcode}/<Fn>.lean`,
+generated and cached by lake like the allocation certificates.
+
+- The input body comes from an RTL snapshot of that pass's input. The snapshots move to
+  `renumbered`, and the allocation snapshots to the new `live`. A stale snapshot is still a
+  build error.
+- The certificate is the sequence of **Kildall solver states** that the native run records
+  every K steps. Each state is the `aval` tree and the worklist of
+  `Dataflow_Solver.state`. Its `visited : positive → Prop` field is ghost: a generic lemma,
+  proved once, says `step` commutes with forgetting it.
+- Each shard is its own declaration: `stepN K s_i = .inr s_{i+1}`, checked by `kernel_run`
+  against CompCert4Lean's own `step`, which runs `transfer'`, `VA.lub` and the worklist. The
+  last shard ends in `.inl result`.
+- A generic lemma, proved once, unfolds `PrimIter.iter (fuel) a` through k steps and
+  composes the shards, giving `vanalyze cfg rm f = approxVal`. The fuel is 10¹², so it is
+  never exhausted.
+- The result is the exact fixpoint the compiler computes. It is not just some post-fixpoint:
+  VA's `lub` is not a least upper bound, so the solver's order matters and a fixpoint check
+  alone would not determine it.
+- The rest of the pass, given the analysis results, is one direct `kernel_run`. For CSE that
+  is `CSE.analyze cfg f dmVal approxVal = some numVal` (cheap: 3 s on bestcell) followed by
+  `transf_code`. For Deadcode it is its backward liveness solver, sharded the same way if it
+  is large, then `transf_function`. For Constprop it is `transf_function` from `approxVal`.
+  The module exports `transf_eq : Pass.transf_function cfg … f = .OK g`.
+- New types need `ToExpr`: VA's `aval`, `aptr`, `ablock`, `acontent`, `amem`, `AE.t` and
+  CSE's `numbering`. All are first-order (trees, `Z`, `int`, `positive`), so they can be
+  derived.
+
+**3. Program composition.** Each pass's `transform_partial_program` or
+`transform_program` over `prog_defs` is rebuilt from the per-function `transf_eq`s by list
+induction, as `AllocationProgram.certifyDefs` does. Externals and variables carry through.
+
+**4. Reuse across passes and programs.**
+
+- The sharded VA replay is shared by all three passes.
+- Dense functions with the same body and context as a sparse one reuse its certificate, as
+  in `DenseAllocation/Shared.lean`.
+- A C change re-checks only the changed functions' modules. Changing whole-program data
+  (`romem`, `defmap`) re-checks everything, but that happens only when globals change.
+
+#### Cost estimate
+
+**Engineering**, about four weeks of track-1 time:
+
+| Item | Time |
+| --- | --- |
+| VA `ToExpr` instances, the native state recorder, the shard command and the iteration-composition lemma (modelled on the coloring shards and `FoldRun`) | 1 to 1.5 weeks |
+| Per-function modules and generator for CSE, then Constprop and Deadcode (Deadcode adds the backward solver); program composition; `backend_of_passes` with the passes; new Final statement | 1.5 weeks |
+| Re-generating every allocation certificate on the new bodies (the tooling exists, but refine and refine_sg need new shard boundaries); snapshots; trust-note update; guard runs | 1 week |
+
+**Build.** Sharding is meant to cap each declaration at about a minute and a few GB. The
+total CPU time is uncertain. The unsharded extrapolation for the trio is about 2.5 CPU hours
+dense and 6.5 sparse.
+
+- If the n³ comes from the iteration count, sharding makes it roughly linear, and a full
+  rebuild becomes tens of CPU minutes.
+- If it comes from per-step state size (each node's state holds a whole `amem`), sharding
+  bounds memory but not time. The fallback is `kernel_run … using` rewrite rules for the hot
+  `PTree`/`Z` operations, as the allocation certificates use for arrays.
+- The first milestone answers this: shard bestcell's value analysis and time it.
+
+**Payoff.** About 3.5% in cycles on each program now, and the same certified passes would
+apply to every later C candidate and to track 2.
+
+**Recommendation.** Do the first milestone (sharded VA replay for bestcell and refine,
+about a week) before committing to the rest. If per-step cost stays superlinear, the 3.5% does
+not pay for the build time, and the project should stop there.
 
 ### Remaining ideas
 
