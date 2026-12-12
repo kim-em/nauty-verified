@@ -7,7 +7,8 @@ import NautyVerified.Source.Sparse
 
 The Clight of nausparse.c's `refine_sg`, in named pieces; `body_eq` pins it
 to `sparse.body.refine_sg`. The pieces were cut out of the printed body by
-`scripts/factor_clight.py` with `scripts/factor/refine_sg.py`.
+`scripts/factor_clight.py` with `scripts/factor/refine_sg.py`, before the neighbour
+loops moved into `refine_sg_hits` and `refine_sg_trivhits` (`Callee/Syntax.lean`).
 
 - `queueLoop`: `ACTIVE[0..nactive-1]`, the active cell starts in ascending
   order (`nextelement`);
@@ -18,10 +19,11 @@ to `sparse.body.refine_sg`. The pieces were cut out of the printed body by
   `fragLoopD` and `runLoopD`);
 - `mainLoop`: the splitter choice (`selectLoop`, the first singleton among the
   first ten queue entries), then `trivial` (the singleton splitter: the
-  neighbour scan `edgeLoopT`, then `cellLoopT` over the touched cells with
-  `partLoopT`, `revLoopT` and `fixT`) or `nontrivial` (the hit counts
-  `countLoop` with `edgeLoopN` and `clearLoop`, then `cellLoopN` with `runN`,
-  `minN` and `installN`, with `startsN`, `fragLoopN` and `runLoopN`);
+  neighbour scan, the call `trivCall` of `refine_sg_trivhits`, then `cellLoopT`
+  over the touched cells with `partLoopT`, `revLoopT` and `fixT`) or
+  `nontrivial` (the hit counts, the call `hitsCall` of `refine_sg_hits`, then
+  `cellLoopN` with `runN`, `minN` and `installN`, with `startsN`, `fragLoopN`
+  and `runLoopN`);
 - `finish`: the final code.
 -/
 
