@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.RefineCells.Model
+import NautyVerified.Proofs.RefineCells.Corr
 import NautyVerified.Spec.Setwords
 import NautyVerified.Spec.NtcPlace
 import NautyVerified.Spec.Fmptn
@@ -203,15 +203,8 @@ theorem rowCount_eq {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par
   exact (wsum_window (b := fun w => P.g (v * P.m + w)) H.wlo_wn H.window).trans
     (wsum_cardInter H.workset (H.graph v hv))
 
-/-- The model's state holds HexGraphIso's. -/
-structure Rel {n : Nat} (P : Par) (s : St) (st : RefineSt n) : Prop where
-  lab : ∀ i < n, s.lab i = st.lab[i]!
-  ptn : ∀ i < n, s.ptn i = st.ptn[i]!
-  active : SetRep s.active P.m st.active
-  numcells : s.numcells = st.numcells
-  hint : s.hint = st.hint
-  maxpos : s.maxpos = st.maxpos
-  longcode : s.longcode = st.longcode
+/-- The model's state holds HexGraphIso's, with `P.m` words per set. -/
+abbrev Rel {n : Nat} (P : Par) (s : St) (st : RefineSt n) : Prop := Corr P.m s st
 
 /-! ## Extrema -/
 
@@ -444,8 +437,8 @@ structure SRel (n M level cell1 cell2 : Nat) (cs : List Nat) (bmin bmax : Nat) (
   lab : st.lab = st0.lab
   pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
   pout : ∀ j < n, cell2 < j → st.ptn[j]! = st0.ptn[j]!
-  hint_lt : st.hint < n
-  maxpos_lt : st.maxpos < n
+  hint_lt : st0.hint < n → st.hint < n
+  maxpos_lt : st0.maxpos < n → st.maxpos < n
   nc : st.numcells ≤ st0.numcells + (c1 - cell1)
   code : st.longcode < 32768
 
@@ -539,12 +532,12 @@ theorem scan_sim {n M level cell1 cell2 : Nat} {cs : List Nat} {bmin bmax : Nat}
         rw [f7]; split
         · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]; exact h.pout j hj hj2
         · exact h.pout j hj hj2
-      · rw [f6]; split
+      · intro h0; rw [f6]; split
         · exact hcn
-        · exact h.hint_lt
-      · rw [f3]; split
+        · exact h.hint_lt h0
+      · intro h0; rw [f3]; split
         · exact hcn
-        · exact h.maxpos_lt
+        · exact h.maxpos_lt h0
       · rw [f5]; have := h.nc; split <;> omega
       · rw [f2]; exact mash_lt' _ _
     · rw [ite_eq_right hm]
@@ -650,8 +643,8 @@ theorem nontrivialCell_nec {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet n) {
 structure COut (n level : Nat) (st0 st : RefineSt n) (cell2 k : Nat) : Prop where
   pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
   pout : ∀ j < n, cell2 < j → st.ptn[j]! = st0.ptn[j]!
-  hint_lt : st.hint < n
-  maxpos_lt : st.maxpos < n
+  hint_lt : st0.hint < n → st.hint < n
+  maxpos_lt : st0.maxpos < n → st.maxpos < n
   nc : st.numcells ≤ st0.numcells + k
   code : st.longcode < 32768
 
@@ -686,7 +679,7 @@ theorem seg_at {lab : Array Nat} {cs : List Nat} {cell1 n : Nat} (hls : lab.size
 theorem cell_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     (H : Hyp ctx ws level P) {s : St} {st : RefineSt n} (hr : Rel P s st) (hok : StOk n level st)
     {cell1 cell2 : Nat} (h12 : cell1 < cell2) (h2n : cell2 < n)
-    (hh : st.hint < n) (hm : st.maxpos < n) (hc : st.longcode < 32768) :
+    (hc : st.longcode < 32768) :
     ∃ s', cell P cell1 cell2 s = some s' ∧ Rel P s' (nontrivialCell ctx level ws cell1 cell2 st) ∧
       COut n level st (nontrivialCell ctx level ws cell1 cell2 st) cell2 (cell2 + 1 - cell1) := by
   have hlab : ∀ i < n, st.lab[i]! < n := fun i hi =>
@@ -724,7 +717,7 @@ theorem cell_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     · rw [nontrivialCell_eqc ctx level ws st h12 (hcs ▸ hE), hcs]
       exact { hr with longcode := by simp only; rw [hr.longcode, mash_eq] }
     · rw [nontrivialCell_eqc ctx level ws st h12 (hcs ▸ hE)]
-      exact ⟨fun j _ => .inl rfl, fun j _ _ => rfl, hh, hm, Nat.le_add_right _ _, mash_lt' _ _⟩
+      exact ⟨fun j _ => .inl rfl, fun j _ _ => rfl, id, id, Nat.le_add_right _ _, mash_lt' _ _⟩
   · rw [ite_eq_right hE, ite_eq_right (by omega)]
     refine ⟨_, rfl, ?_⟩
     have hmin : ∀ x ∈ cs, cmin cs ≤ x := fun x hx => cmin_le hx
@@ -764,8 +757,8 @@ theorem cell_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
         lab := rfl
         pkeep := fun j _ => .inl rfl
         pout := fun j _ _ => rfl
-        hint_lt := hh
-        maxpos_lt := hm
+        hint_lt := id
+        maxpos_lt := id
         nc := by omega
         code := hc }
     obtain ⟨c1', mc', hS⟩ := scan_sim (M := P.m) (level := level) hlen (by omega) h2n hmin
@@ -845,9 +838,77 @@ theorem cell_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
       refine ⟨fun j hj => ?_, fun j hj hj2 => ?_, ?_, ?_, ?_, ?_⟩
       · rw [g1]; exact hS.pkeep j hj
       · rw [g1]; exact hS.pout j hj hj2
-      · rw [g3]; exact hS.hint_lt
-      · rw [g4]; exact hS.maxpos_lt
+      · intro h0; rw [g3]; exact hS.hint_lt h0
+      · intro h0; rw [g4]; exact hS.maxpos_lt h0
       · rw [g2]; have := hS.nc; simp only at this ⊢; omega
       · rw [g5]; exact hS.code
+
+/-! ## The cell walk -/
+
+theorem cellEnd_eq {n : Nat} (f : Nat → Int) (ptn0 : Array Nat) (level c1 : Nat)
+    (hf : ∀ j, c1 ≤ j → j < n → f j = (ptn0[j]! : Int)) :
+    ∀ fuel j, c1 ≤ j → j + fuel ≤ n →
+      RefineCells.cellEnd f (level : Int) fuel j = Hex.GraphIso.Nauty.cellEnd.go ptn0 level fuel j
+  | 0, j, _, _ => rfl
+  | fuel + 1, j, hj, hjn => by
+    rw [RefineCells.cellEnd, Hex.GraphIso.Nauty.cellEnd.go, hf j hj (by omega)]
+    by_cases h : ptn0[j]! > level
+    · rw [ite_eq_left (by omega), ite_eq_left h]
+      exact cellEnd_eq f ptn0 level c1 hf fuel (j + 1) (by omega) (by omega)
+    · rw [ite_eq_right (by omega), ite_eq_right h]
+
+/-- The bounds the walk keeps, against the state `st0` before the pass. -/
+structure WBnd (n level : Nat) (st0 st : RefineSt n) (c : Nat) : Prop where
+  ok : StOk n level st
+  pkeep : ∀ j < n, st.ptn[j]! = st0.ptn[j]! ∨ st.ptn[j]! = level
+  hint_lt : st0.hint < n → st.hint < n
+  maxpos_lt : st0.maxpos < n → st.maxpos < n
+  nc : st.numcells ≤ st0.numcells + c
+  code : st.longcode < 32768
+
+theorem cells_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
+    (H : Hyp ctx ws level P) {ptn0 : Array Nat} (hp0 : ptn0.size = n)
+    (hend : ptn0[n - 1]! ≤ level) {st0 : RefineSt n} :
+    ∀ (k c1 : Nat) (s : St) (st : RefineSt n), c1 ≤ n → Rel P s st →
+      (∀ j, c1 ≤ j → j < n → st.ptn[j]! = ptn0[j]!) → WBnd n level st0 st c1 →
+      ∃ s', cells P k c1 s = some s' ∧
+        Rel P s' (refineNontrivial.go ctx level ws (cells.go ptn0 level n k c1) st) ∧
+        WBnd n level st0 (refineNontrivial.go ctx level ws (cells.go ptn0 level n k c1) st) n
+  | 0, c1, s, st, hc, hr, _, hb => by
+    rw [cells.go, refineNontrivial.go]
+    exact ⟨s, rfl, hr, { hb with nc := by have := hb.nc; omega }⟩
+  | k + 1, c1, s, st, hc, hr, hag, hb => by
+    rw [RefineCells.cells, cells.go, H.n_eq]
+    by_cases hcn : c1 < n
+    · rw [ite_eq_left hcn, ite_eq_left hcn, refineNontrivial.go]
+      have hspec := Spec.cellEnd_spec hp0 hcn hend
+      have hce : RefineCells.cellEnd s.ptn P.level (n - c1) c1 =
+          Hex.GraphIso.Nauty.cellEnd ptn0 level c1 := by
+        rw [H.level_eq, Hex.GraphIso.Nauty.cellEnd, hp0]
+        exact cellEnd_eq s.ptn ptn0 level c1 (fun j h1 h2 => by rw [hr.ptn j h2, hag j h1 h2])
+          _ _ (Nat.le_refl _) (by omega)
+      rw [hce]
+      obtain ⟨h1, h2, -, -⟩ := hspec
+      generalize Hex.GraphIso.Nauty.cellEnd ptn0 level c1 = c2 at h1 h2 ⊢
+      by_cases he : c1 = c2
+      · rw [ite_eq_left he]
+        subst he
+        have hself : nontrivialCell ctx level ws c1 c1 st = st := by simp [nontrivialCell]
+        rw [hself]
+        exact cells_sim H hp0 hend k (c1 + 1) s st (by omega) hr
+          (fun j hj1 hj2 => hag j (by omega) hj2) { hb with nc := by have := hb.nc; omega }
+      · rw [ite_eq_right he]
+        obtain ⟨s', hs', hr', hco⟩ := cell_sim H hr hb.ok (cell1 := c1) (cell2 := c2) (by omega) h2 hb.code
+        rw [hs']
+        refine cells_sim H hp0 hend k (c2 + 1) s' _ (by omega) hr' (fun j hj1 hj2 => ?_) ?_
+        · rw [hco.pout j hj2 (by omega)]; exact hag j (by omega) hj2
+        · refine ⟨nontrivialCell_stOk hb.ok h2, fun j hj => ?_, fun h0 => hco.hint_lt (hb.hint_lt h0),
+            fun h0 => hco.maxpos_lt (hb.maxpos_lt h0), by have := hco.nc; have := hb.nc; omega,
+            hco.code⟩
+          rcases hco.pkeep j hj with h | h
+          · rw [h]; exact hb.pkeep j hj
+          · exact .inr h
+    · rw [ite_eq_right hcn, ite_eq_right hcn, refineNontrivial.go]
+      exact ⟨s, rfl, hr, { hb with nc := by have := hb.nc; omega }⟩
 
 end NautyVerified.RefineCells
