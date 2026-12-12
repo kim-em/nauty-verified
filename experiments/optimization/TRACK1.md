@@ -190,7 +190,7 @@ The proof (`NautyVerified/Proofs/Refine/TrivialCall.lean`):
 
 ## Sparse
 
-`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. The proved sparse change is `hitlist` (next section). `marks`, below, does not win.
+`Statement.sparsenauty_compiles_and_is_correct` still holds and is re-checked by `scripts/check_trust.sh`. The proved sparse changes are `hitlist` and, on top of it, `loopsout` (next sections). `marks`, below, does not win.
 
 The sparse program does not call `POPCOUNT`. It appears only in `naugraph.c`, in refine and refine1, and `nausparse.c`, `nautil.c` and `nauty.c` never use it. The sparse program's bit operations are:
 
@@ -221,7 +221,7 @@ That is within noise, so it is not proved. Under CompCert the global reloads are
 
 ## hitlist: bestcell_sg visits only the cells a row hits (proved)
 
-`hitlist` (`c_source.sparse_hitlist_source`, now `c/opt/nausparse.c`) is described in the
+`hitlist` (`c_source.sparse_hitlist_source`, the base of `loopsout` below) is described in the
 gcc-gap section below. Its new locals reuse names nausparse.c already has (`stack`,
 `hitcells`, `h`). New names would renumber the identifiers above the stock table and with them
 149 sparse global blocks, so reusing names keeps every other function's proof unchanged.
@@ -252,6 +252,78 @@ The proof is all in `NautyVerified/Proofs/Sparse/Bestcell`:
 
 Only the `nausparse:bestcell_sg` RTL snapshot changed, and its existing allocation certificate
 re-checks it. The dense program is untouched.
+
+## loopsout: refine_sg's neighbour loops outlined (proved)
+
+`loopsout` (`c_source.sparse_loops_out_source`, now `c/opt/nausparse.c`) moves both of
+refine_sg's neighbour loops into static functions, keeping `RESETMARKS1`/`RESETMARKS2` in
+refine_sg:
+
+- `refine_sg_hits(lab,ptn,level,n,v,d,e,isplit)` is the nontrivial splitter's hit count
+  (the old `countLoop`/`edgeLoopN`/`clearLoop`), returning `hitcells`;
+- `refine_sg_trivhits(lab,n,v,d,e,isplit)` is the singleton splitter's neighbour scan
+  (the old `edgeLoopT`), returning `hitcells`.
+
+Both read `CELLSTART`, `HITS`, `HITCELL`, the mark arrays and the mark values through locals,
+walk the row with a pointer `ep`, and count the degree `di` down. In refine_sg, CompCert's hit
+loop was about 27 instructions per edge against gcc's 12, because refine_sg's register
+pressure spills the loop's pointers. In a small function they stay in registers.
+
+Every variant measured on the way, against guarded hitlist (`d190530d…`) on the 149 corpus,
+as total (paired geomean) cycles. Rows marked r3 are minima over 3 rounds:
+
+| Candidate | Change | Cycles |
+| --- | --- | --- |
+| `hlmarks` | hitlist plus `marks` | 1.012 (1.010) |
+| `hitsout` | hit loop outlined, globals as before | 1.007 (0.994) |
+| `hitsouth` | ... with the globals in locals | 1.013 (1.015) |
+| `hitsoutp` | ... and a row pointer (r3) | 1.025 (1.022) |
+| `hitsoutc` | ... and a count-down degree | 1.030 (1.017) |
+| `trivout` | trivial scan outlined (r3) | 1.017 (1.012) |
+| `startsout` | `CELLSTART` fill outlined | 1.005 (1.012) |
+| `hitsout2` | hit loop only, final form (r3) | 1.027 (1.021) |
+| `trivout2` | trivial scan only, final form (r3) | 1.018 (1.017) |
+| `sgout2` | `hitsoutp` plus `trivout` | 1.050 (1.037) |
+| `sgout3` | `sgout2` plus `startsout` (r3) | 1.048 (1.036) |
+| `loopsout` (r3, chosen) | both loops, final form | 1.047 (1.034) |
+
+`loopsout` is within noise of `sgout2`/`sgout3`, and it is the smallest of the three to prove,
+with two callees sharing one shape. `startsout` adds nothing.
+
+Guarded: `c_guard.py --sparse loopsout --build DIR` printed "Full C proof passed for this
+sparse compiler input". `candidateCertified` depends on propext, Classical.choice and
+Quot.sound. The ELF is `d551c14cd6bb1afcaf36289f4c17e8ff7b050a2828554f85ea1b6b20d7422747`,
+byte-identical to the measured candidate. Counts of the guarded ELF against guarded hitlist,
+3 rounds:
+
+| Measure | Total | Paired geomean |
+| --- | --- | --- |
+| Instructions | 1.063 | 1.035 |
+| Cycles | 1.046 | 1.035 |
+| User time | 1.077 | 1.065 |
+
+The proof:
+
+- `Proofs/Sparse/Refine/Callee/Syntax.lean` factors the two callees' Clight, and `Access.lean`
+  has the reads and stores through the local pointers (`HT`/`TT`: the callee temporaries
+  hold the arguments, the array pointers and the mark values), the row pointer `epOf` and its
+  increment.
+- `Nontrivial/Clear.lean`, `Edges.lean` and `Count.lean` are the old count-loop lemmas over
+  the callee's statements. The edge loop is now `downLoop`, with `ep` at `offset + r` and
+  `di = deg - r`. `HitsCall.lean` has `hits_satisfies` (the callee meets `hitsSpec`, the
+  count phase `countPhase`) and `wp_hitsCall`, which gives refine_sg the same postcondition
+  as the inline loop did.
+- `Trivial/Edge.lean` is the scan over `downLoop edgeBodyT`. `TrivCall.lean` has
+  `trivhits_satisfies` and `wp_trivCall`. `Nontrivial/Pass.lean` and `Trivial/Pass.lean` call
+  them.
+- The two new function names and their locals renumber about 30 sparse-only identifiers
+  above the stock table, and the two new definitions shift the global blocks. 13 sparse RTL
+  snapshots changed, and every block pin was remapped. Two new allocation certificates
+  (`Build/SparseAllocation/RefineSgHits.lean`, `RefineSgTrivhits.lean`) were added. The
+  refine_sg certificate's coloring shards moved to 1504 (first round) and 11117 (last round)
+  steps, and its first round now spills 16 registers instead of 17.
+
+The dense program is untouched.
 
 ## Next C optimizations
 
