@@ -1,0 +1,13 @@
+{
+ "dense": [
+  {"label": "track1-trivout3a", "role": "track1", "path": ".lake/verified-opt/track1-trivout3a/dense",
+   "build": "opt/track1 @ 8a0a149: c_guard.py ... --proof experiments/optimization/WindowProof.lean --build .lake/guard-trivout3a; ELF copied from that worktree's .lake/guard-trivout3a/dense, sha256 checked"},
+  {"label": "track1-window2", "role": "track1-previous", "path": ".lake/verified-opt/track1-window2/dense",
+   "build": "frame 2 artifact (opt/track1 @ b0886c8)"},
+  {"label": "track2-hybrid-window2", "role": "track2", "path": ".lake/verified-opt/track2-w2/dense-hybrid",
+   "build": "frame 4 artifact (opt/track2 @ 527de6c)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": []
+}

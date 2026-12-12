@@ -125,6 +125,25 @@ The artifact is the ELF `6a2eeb7eb638edcd8394bec96786f949c80175bd0cde69cc4877d53
 
 **Host load.** CPU 84 was 29% busy before and 9% after. The load average was 181 before and 157 after.
 
+### Frame 5 (dense): track 1 trivout3a
+
+The artifact is the ELF `7ce9928041f6dba23e3412e78d74905091c565322c656d2b92ead118b5b74cc4` from opt/track1 @ 8a0a149. I copied it from `.lake/guard-trivout3a/` and checked the hash.
+- **Guard:** `c_guard.py ... --proof experiments/optimization/WindowProof.lean --build .lake/guard-trivout3a`, with `WindowProof.lean` sha256 `b798d67e…fe6`.
+- **Audit:** `'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]` and "Full C proof passed for this compiler input", from `.lake/guard-trivout3a.log` lines 68520–68522.
+
+**Run.** [runs/frame5-dense](runs/frame5-dense) interleaves trivout3a, window2, the track-2 window2 hybrid and track 4 for 8 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs window2 (geomean, total) |
+|---|---:|---:|---:|
+| track 1 trivout3a | 13.93 s | 0.849×, **1.045×** | 1.031×, 1.026× |
+| track 1 window2 | 14.29 s | 0.823×, 1.019× | 1 |
+| track 2 hybrid (window2) | 14.60 s | 0.812×, 0.997× | 0.986×, 0.978× |
+| track 4 | 14.56 s | 1 | — |
+
+trivout3a against track 2 is 1.046× on geomean and 1.048× on total time.
+
+**Host load.** Load was lighter than in frames 1–4. CPU 102 was 21% busy before and 11% after, and the load average went from 67 to 74. Track 4's total, 14.56 s, matches frame 0's 14.59 s.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
