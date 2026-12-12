@@ -130,9 +130,15 @@ set_option maxHeartbeats 8000000 in
 private theorem externalFetches : ∀ i : Fin {len(indices)}, checkedCall targetEnv
     abstractSites[i.val]!.1 abstractSites[i.val]!.2 = true := by decide +kernel
 
-/-- CompCert executes CALL and return for the Kraken external at each listed site. -/
+section
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+
+/-- CompCert executes CALL and return for the Kraken external at each listed site,
+    for any linked layout of the leaf. -/
 abbrev external_calls_return (i : Fin {len(indices)}) (oracle : MachineState → UInt64) :=
-  @target_returns_source_result oracle abstractSites[i.val]!.1 abstractSites[i.val]!.2 (externalFetches i)
+  target_returns_source_result oracle (externalFetches i)
+
+end
 
 private theorem atSite : ∀ i : Fin {len(indices)}, code[sites[i.val]!]?
     = some directCall := by decide +kernel

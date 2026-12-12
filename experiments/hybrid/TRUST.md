@@ -1,4 +1,4 @@
-# Track 2 (dense): what you have to trust
+# Track 2: what you have to trust
 
 Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers, the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `io_stdio.o` and `libcompcert.a`. SHA-256 is in [SHA256SUMS](SHA256SUMS). The leaf symbol is at `0x40b1b1`.
 
@@ -11,6 +11,16 @@ Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). 
 Axioms (checked by `check.sh` via `#audit`): `propext`, `Classical.choice`, `Quot.sound`.
 
 There are no hypotheses about caller, callee or search correctness. The leaf's preconditions are part of `FrameExternal`. Any reachable call that violated them would make the CompCert semantics go wrong, and part 2 excludes that.
+
+## Sparse
+
+Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness. The leaf symbol is at `0x40f341`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the same three parts:
+
+1. `Sparse.compileExternal_eq`;
+2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`;
+3. `Sparse.leaf_bridge`.
+
+`SparsePrograms.lean` is generated from the sparse ELF. It proves that the decoded leaf is exactly the dense leaf's instruction list (`sparseLeafProgram_eq`) and checks `sparseLeafLayout`'s addresses against the ELF. The Kraken proofs are generic in the layout. Each artifact instantiates them with its own checked layout and a `SentinelFree` fact. The trusted base is the same list as below, with the sparse ELF and the sparse I/O models of the stock sparse theorem.
 
 ## Named environment models (trusted)
 

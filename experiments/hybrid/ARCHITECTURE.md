@@ -60,4 +60,6 @@ The ABI definitions and `Abi.external_bridge` hold for every program, provider a
 4. **Clight agreement.** Show that each call of the C function in the verified Clight run produces an event of that semantics, in the style of `external_of_leaf` and `ExternalClight.lean`. The whole-program proof then transfers through CompCert's backward simulation as before.
 5. **Bridge.** Prove `Abi.Realizes exe sem args post` from the contract. Then apply `external_bridge`. Its side conditions `locs` and `result` hold by `rfl` for register-only signatures with an integer or pointer result.
 
+Sparse was ported this way: the compiler equation, the Clight transfer and the Asm-level theorem are file-for-file copies of the dense ones, and the generic bridge needed no change. The leaf semantics is parametrized by its linked layout, so the sparse ELF's different leaf address is a separate instance (`SparsePrograms.lean`).
+
 Not covered yet: stack-passed arguments, floating-point arguments and results, and routines that perform I/O. Each of these needs only an extension of `AtCall`/`AtReturn` and `Realizes`.
