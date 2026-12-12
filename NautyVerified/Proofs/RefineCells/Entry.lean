@@ -192,6 +192,54 @@ theorem act_entry {m : mem} {b : block} {o : ptrofs} {M : Nat} {bs : List memval
     rw [show zOfInt 8 = size_chunk .Mint64 from rfl]
     exact hs'
   
+theorem intAt_inInt {bs : List Nat} (hb : ∀ x ∈ bs, x < 256) (i : Nat) : InInt (RefineCells.intAt bs i) := by
+  unfold RefineCells.intAt
+  dsimp only
+  have h1 := le_lt ((bs.drop (4 * i)).take 4) (fun x hx => hb x (List.mem_of_mem_drop (List.mem_of_mem_take hx)))
+  have h2 : ((bs.drop (4 * i)).take 4).length ≤ 4 := List.length_take_le _ _
+  have h3 : (256 : Nat) ^ ((bs.drop (4 * i)).take 4).length ≤ 256 ^ 4 := Nat.pow_le_pow_right (by decide) h2
+  generalize RefineCells.le ((bs.drop (4 * i)).take 4) = u at h1
+  split <;> constructor <;> omega
+
+/-- The field offset `k` of the struct. -/
+abbrev fofs (k : Nat) : ptrofs := Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat k))
+
+theorem fofs_unsigned {k : Nat} (hk : k < 2 ^ 64) : Ptrofs.unsigned (fofs k) = zOfInt k := by
+  apply intOfZ_injective
+  rw [intOfZ_Ptrofs_unsigned, bvp_add, bvp_zero, bvp_repr, intOfZ_zOfInt, zofNat, intOfZ_zOfInt]
+  simp [Nat.mod_eq_of_lt hk]
+
+/-- What the footprint premises give the C proof. -/
+structure Start (C : Ctx) (s sF : St) : Prop where
+  memOk : MemOk C C.m0 s
+  dims : Dims C.P
+  inv : Inv C.P s
+  lev : InInt C.P.level
+  cells : RefineCells.cells C.P C.P.n 0 s = some sF
+  f0 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 0)) = some (.Vptr C.bg C.og)
+  f1 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 8)) = some (.Vptr C.blab C.olab)
+  f2 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 16)) = some (.Vptr C.bptn C.optn)
+  f3 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 24)) = some (.Vptr C.bnc C.onc)
+  f4 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 32)) = some (.Vptr C.bcnt C.ocnt)
+  f5 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 40)) = some (.Vptr C.bact C.oact)
+  f6 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 48)) = some (.Vptr C.bws C.ows)
+  f7 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 56)) = some (.Vptr C.bbk C.obk)
+  f8 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 64)) = some (.Vptr C.bwp C.owp)
+  f9 : Mem.loadv .Mint32 C.m0 (.Vptr C.bs (fofs 72)) = some (.Vint (ir C.P.level))
+  f10 : Mem.loadv .Mint32 C.m0 (.Vptr C.bs (fofs 76)) = some (.Vint (ir C.P.m))
+  f11 : Mem.loadv .Mint32 C.m0 (.Vptr C.bs (fofs 80)) = some (.Vint (ir C.P.n))
+  f12 : Mem.loadv .Mint32 C.m0 (.Vptr C.bs (fofs 84)) = some (.Vint (ir C.P.wlo))
+  f13 : Mem.loadv .Mint32 C.m0 (.Vptr C.bs (fofs 88)) = some (.Vint (ir C.P.wn))
+  f14 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 104)) = some (.Vlong (lr s.longcode))
+  hint : Mem.load .Mint32 C.m0 C.bs (zOfInt 92) = some (.Vint (ir s.hint))
+  maxpos : Mem.load .Mint32 C.m0 C.bs (zOfInt 96) = some (.Vint (ir s.maxpos))
+  wr92 : Mem.valid_access C.m0 .Mint32 C.bs (zOfInt 92) .Writable
+  wr96 : Mem.valid_access C.m0 .Mint32 C.bs (zOfInt 96) .Writable
+  cert : ∀ (g : CompCert4Lean.Common.Globalenvs.Senv.t) (m' : mem), Agrees C.m0 C.locs m' → MemOk C m' sF →
+    Mem.loadbytes m' C.bs (zOfInt 92) (zOfInt 8) =
+      some (toMem (RefineCells.intBytes sF.hint ++ RefineCells.intBytes sF.maxpos)) →
+    RefineCells.Cert g [.Vptr C.bs Ptrofs.zero] C.m0 (.Vlong (lr sF.longcode)) m'
+
 /-- Every written region holds plain bytes (no `long` fragments): the spec allows
 fragments in the wide `active`, which the C leaves in the words it does not store
 to, so its exit memory could not have the bytes `writeAll` stores. -/
@@ -202,8 +250,12 @@ def WrittenBytes (args : List val) (m : mem) : Prop :=
       Mem.loadbytes m l.b (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len) = some (ys.map .Byte)
 
 theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀) (hB : WrittenBytes args m₀) :
-    False := by
+    ∃ C s sF, args = [.Vptr C.bs Ptrofs.zero] ∧ C.m0 = m₀ ∧ Start C s sF := by
   obtain ⟨b, ptrs, locs, ins, res, outs, rfl, hfld, hloc, hdist, hread, hrun, hok⟩ := h
+  have hfld0 := hfld
+  have hloc0 := hloc
+  have hread0 := hread
+  have hrun0 := hrun
   have hB' := hB ptrs locs hfld hloc
   simp only [RefineCells.spec, RefineCells.fields] at hfld
   obtain ⟨b0, o0, v0, p0, hb0, hv0, hf0, rfl⟩ := loadFields_cons hfld
@@ -332,7 +384,96 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
   rotate_left
   · cases hrunP
   rename_i hdom
-  trace_state
-  sorry
+  have hdist' : [b, Bg, Blab, Bptn, Bnc, Bcnt, Bact, Bws, Bbk, Bwp].Pairwise (· ≠ ·) := by
+    simpa using hdist
+  generalize hPe : (Par.mk (intOfZ (Int.signed nI)).toNat (intOfZ (Int.signed mI)).toNat
+      (intOfZ (Int.signed wloI)).toNat (intOfZ (Int.signed wnI)).toNat (intOfZ (Int.signed lvl))
+      (RefineCells.wordAt (List.map RefineCells.byteNat xs0))
+      (RefineCells.wordAt (List.map RefineCells.byteNat xs6))) = P at hrunP hdom
+  generalize hse : (St.mk (RefineCells.intAt (List.map RefineCells.byteNat xs1))
+      (RefineCells.intAt (List.map RefineCells.byteNat xs2))
+      (RefineCells.intAt (List.map RefineCells.byteNat xs4))
+      (RefineCells.intAt (List.map RefineCells.byteNat xs7))
+      (RefineCells.intAt (List.map RefineCells.byteNat xs8))
+      (RefineCells.wordAt (List.map RefineCells.byteNat xs5))
+      (RefineCells.intAt (List.map RefineCells.byteNat xs3) 0)
+      (RefineCells.intAt (List.map RefineCells.byteNat xs9) 0)
+      (RefineCells.intAt (List.map RefineCells.byteNat xs9) 1)
+      (intOfZ (Int64.signed lc)).toNat) = s at hrunP hdom
+  have hD := hdom
+  obtain ⟨hn0, hnm, hm31, hwn0, hwin, hlast, hlab, hnc, hcode⟩ := hD
+  refine ⟨⟨b, Bg, Blab, Bptn, Bnc, Bcnt, Bact, Bws, Bbk, Bwp, Og, Olab, Optn, Onc, Ocnt, Oact, Ows, Obk,
+    Owp, P, m₀, hdist'⟩, s, sF, rfl, rfl, ?_⟩
+  subst hPe hse
+  obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := hpos
+  have hok' := fun i => hok i
+  have k0 := hok 0 _ rfl
+  have k1 := hok 1 _ rfl
+  have k2 := hok 2 _ rfl
+  have k3 := hok 3 _ rfl
+  have k4 := hok 4 _ rfl
+  have k5 := hok 5 _ rfl
+  have k6 := hok 6 _ rfl
+  have k7 := hok 7 _ rfl
+  have k8 := hok 8 _ rfl
+  have k9 := hok 9 _ rfl
+  simp only [RefineCells.aligns, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
+    Option.getD_some, forall_const] at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9
+  push_cast at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9
+  have h92 : Ptrofs.unsigned (fofs 92) = zOfInt 92 := fofs_unsigned (by decide)
+  rw [h92] at k9 hlb9
+  have hl9 : Mem.loadbytes m₀ b (zOfInt 92) (zOfInt (4 * 2 : Nat)) = some (xs9.map .Byte) := by
+    rw [← zofNat]; rw [mapM_byteOf_some hrb9] at hlb9; exact hlb9
+  have hi9 := int_loads hl9 (by decide)
+  refine { cells := hrunP, memOk := ?memOk, dims := ?dims, inv := ?inv, lev := ?lev, f0 := ?f0, f1 := ?f1, f2 := ?f2, f3 := ?f3, f4 := ?f4, f5 := ?f5, f6 := ?f6, f7 := ?f7, f8 := ?f8, f9 := ?f9, f10 := ?f10, f11 := ?f11, f12 := ?f12, f13 := ?f13, f14 := ?f14, hint := ?hint, maxpos := ?maxpos, wr92 := ?wr92, wr96 := ?wr96, cert := ?cert }
+  case memOk => sorry
+  case dims =>
+    exact ⟨hn0, hnm, hm31, hwn0, hwin⟩
+  case inv =>
+    exact ⟨fun j => intAt_inInt (bytes_lt_of xs2) j, hlast, hlab, hcode⟩
+  case lev =>
+    show InInt (intOfZ (Int.signed lvl))
+    rw [intOfZ_Int_signed]
+    exact ⟨by have := BitVec.le_toInt (bv32 lvl); simpa using this, by have := @BitVec.toInt_lt 32 (bv32 lvl); simpa using this⟩
+  case f0 =>
+    exact bind_concrete hv0
+  case f1 =>
+    exact bind_concrete hv1
+  case f2 =>
+    exact bind_concrete hv2
+  case f3 =>
+    exact bind_concrete hv3
+  case f4 =>
+    exact bind_concrete hv4
+  case f5 =>
+    exact bind_concrete hv5
+  case f6 =>
+    exact bind_concrete hv6
+  case f7 =>
+    exact bind_concrete hv7
+  case f8 =>
+    exact bind_concrete hv8
+  case f9 =>
+    rw [ir_signed]; exact bind_concrete hv9
+  case f10 =>
+    rw [Int.toNat_of_nonneg hp1, ir_signed]; exact bind_concrete hv10
+  case f11 =>
+    rw [Int.toNat_of_nonneg hp2, ir_signed]; exact bind_concrete hv11
+  case f12 =>
+    rw [Int.toNat_of_nonneg hp3, ir_signed]; exact bind_concrete hv12
+  case f13 =>
+    rw [Int.toNat_of_nonneg hp4, ir_signed]; exact bind_concrete hv13
+  case f14 =>
+    rw [Int.toNat_of_nonneg hp5, lr_signed]; exact bind_concrete hv14
+  case hint =>
+    simpa using hi9 0 (by decide)
+  case maxpos =>
+    simpa using hi9 1 (by decide)
+  case wr92 =>
+    refine va_of_range k9.2.2 (by rw [intOfZ_zOfInt]; decide) (by rw [intOfZ_zOfInt]; decide) (by decide)
+  case wr96 =>
+    refine va_of_range k9.2.2 (by rw [intOfZ_zOfInt]; decide) (by rw [intOfZ_zOfInt]; decide) (by decide)
+  case cert => sorry
+
 
 end NautyVerified.Proofs.RefineCells
