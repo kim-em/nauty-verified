@@ -31,3 +31,6 @@ import Track4.Fn.Free
 import Track4.Fn.Permset
 import Track4.Fn.Fmptn
 import Track4.Fn.Breakout
+import Track4.Lib.NautyStateRegion
+import Track4.Lib.NautyState
+import Track4.Lib.NautyStateSpec
