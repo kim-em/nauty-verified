@@ -411,6 +411,51 @@ theorem sem_of_agrees {S : Spec} {ge args m ptrs locs ins res outs m'}
   rw [ho] at e₁ e₂
   rw [e₁, e₂]
 
+/-! ## Memories with the same contents -/
+
+theorem loadFields_same {m m'} (h : Same m m') (args : List val) :
+    ∀ fs, loadFields m args fs = loadFields m' args fs
+  | [] => rfl
+  | (i, off, chunk) :: fs => by
+    simp only [loadFields, h.loadv, loadFields_same h args fs]
+
+theorem readAll_same {m m'} (h : Same m m') : ∀ ls, readAll m ls = readAll m' ls
+  | [] => rfl
+  | l :: ls => by simp only [readAll, h.loadbytes, readAll_same h ls]
+
+theorem writeAll_same : ∀ {m m' m₁} (_ : Same m m') {ls outs}, writeAll m ls outs = some m₁ →
+    ∃ m₁', writeAll m' ls outs = some m₁' ∧ Same m₁ m₁'
+  | _, _, _, h, [], [], e => by
+    simp only [writeAll, Option.some.injEq] at e; subst e; exact ⟨_, rfl, h⟩
+  | m, m', m₁, h, l :: ls, out :: outs, e => by
+    simp only [writeAll] at e ⊢
+    split at e
+    · rename_i w
+      split at e
+      · rename_i len
+        simp only [w, len, ite_true]
+        split at e
+        · rename_i k hs
+          obtain ⟨k', hs', hk⟩ := h.storebytes hs
+          rw [hs']
+          exact writeAll_same hk e
+        · cases e
+      · cases e
+    · rename_i w
+      simp only [w]
+      exact writeAll_same h e
+  | _, _, _, _, [], _ :: _, e => by simp [writeAll] at e
+  | _, _, _, _, _ :: _, [], e => by simp [writeAll] at e
+
+/-- A footprint call transfers between memories with the same contents. -/
+theorem Sem.same {S : Spec} {ge args m m' t v m₁} (h : Same m m') (e : Sem S ge args m t v m₁) :
+    ∃ m₁', Sem S ge args m' t v m₁' ∧ Same m₁ m₁' := by
+  cases e with
+  | exec _ _ _ ptrs locs ins _ outs _ c fetched located disjoint read ran w =>
+    obtain ⟨m₁', w', hs⟩ := writeAll_same h w
+    exact ⟨m₁', .exec _ _ _ _ _ _ _ _ _ c (loadFields_same h args _ ▸ fetched) located disjoint
+      (readAll_same h locs ▸ read) ran w', hs⟩
+
 /-! ## Arguments -/
 
 theorem lessdef_concrete {args args' : List val} (h : Val.lessdef_list args args')
