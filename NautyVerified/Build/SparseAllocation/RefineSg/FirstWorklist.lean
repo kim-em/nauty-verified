@@ -1,9 +1,11 @@
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstEndpoint
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo264
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo593
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo887
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1210
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1504
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo300
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo600
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo900
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1200
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1500
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1800
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo2111
 
 namespace NautyVerified.Build.RefineAllocation
 

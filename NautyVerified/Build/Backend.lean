@@ -25,12 +25,6 @@ private theorem map_value {α β : Type} (x : α) (f : α → β) :
 private theorem bind_value {α β : Type} (x : α) (f : α → Common.Errors.res β) :
     apply_partial _ _ (.OK x) f = f x := rfl
 
-private theorem total_on {α : Type} (f : α → α) (x : α) :
-    total_if (fun _ => true) f x = f x := rfl
-
-private theorem partial_on {α : Type} (f : α → Common.Errors.res α) (x : α) :
-    partial_if (fun _ => true) f x = f x := rfl
-
 /-- Successful pass results give the same assembly as the configured Cminor compiler. -/
 theorem backend_of_passes {cm : Cminor.program} {selected : CminorSel.program}
     {rtl inlined renumbered propagated cpRenumbered cse deadcode live : RTL.program}
@@ -55,8 +49,8 @@ theorem backend_of_passes {cm : Cminor.program} {selected : CminorSel.program}
     show Driver.Compopts.optim_CSE config = true from rfl,
     show Driver.Compopts.optim_redundancy config = true from rfl,
     show Driver.Compopts.debug config = false from rfl,
-    map_print, total_on, partial_on, map_value, bind_value, hi, hn, hc, hn', he, hd, hl]
-  simp only [total_if, Bool.false_eq_true, ite_false, map_print, map_value, bind_value,
+    map_print, skip_pass]
+  simp only [total_if, partial_if, ite_true, Bool.false_eq_true, ite_false, map_value, bind_value,
     hi, hn, hc, hn', he, hd, hl]
   exact hf
 

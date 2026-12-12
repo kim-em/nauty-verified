@@ -1,4 +1,4 @@
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstBounds
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastBounds
 
 namespace NautyVerified.Build.RefineAllocation
 
@@ -7,6 +7,6 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 32000000
 
 run_cmd
-  firstShards.checkTo 1210 cwFirstLayout cwFirstStart (← `(cwFirstLayout)) (← `(cwFirstStart))
+  lastShards.checkTo 9577 cwLastLayout cwLastStart (← `(cwLastLayout)) (← `(cwLastStart))
 
 end NautyVerified.Build.RefineAllocation

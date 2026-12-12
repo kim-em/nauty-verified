@@ -7,6 +7,6 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 32000000
 
 run_cmd
-  lastShards.checkTo 10200 cwLastLayout cwLastStart (← `(cwLastLayout)) (← `(cwLastStart))
+  lastShards.checkTo 485 cwLastLayout cwLastStart (← `(cwLastLayout)) (← `(cwLastStart))
 
 end NautyVerified.Build.RefineAllocation
