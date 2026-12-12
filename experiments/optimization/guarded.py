@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,10 @@ def main():
     ap.add_argument("-I", action="append", default=[], type=Path, dest="includes", help="frontend include directory")
     ap.add_argument("--swar-lemmas", action="store_true", help="load the SWAR helper and loop proofs for the candidate")
     ap.add_argument("--candidate-proof", type=Path, help="include the modified C program after it passes the same gate")
+    ap.add_argument("--stock-run", type=Path, metavar="RUN_JSON",
+                    help="take the stock entrant from an earlier guarded run (with --stock-elf) instead of "
+                         "re-auditing it; needed once the repository proof covers a later frame")
+    ap.add_argument("--stock-elf", type=Path, help="the stock ELF whose hash that run recorded")
     ap.add_argument("--cpu", type=int, required=True)
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--seed", type=int, default=81287)
@@ -89,6 +94,8 @@ def main():
         ap.error("--swar-lemmas is used with --candidate-proof")
     if args.rounds < 1 or (args.candidate_proof and args.rounds % 2):
         ap.error("use positive rounds and an even count for paired runs")
+    if (args.stock_run is None) != (args.stock_elf is None):
+        ap.error("--stock-run and --stock-elf go together")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     proofs = {"stock": HERE / "StockProof.lean"}
     if args.candidate_proof:
@@ -96,8 +103,17 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as path:
         work = Path(path)
         compcert = args.compcert.resolve()
-        builds = {k: build(k, compcert, proof, args.includes, args.swar_lemmas, work) for k, proof in proofs.items()}
-        binaries = {k: work / k / "dense" for k in proofs}
+        builds, binaries = {}, {}
+        if args.stock_run is not None:
+            prior = json.loads(args.stock_run.read_text())["builds"]["stock"]
+            (work / "stock").mkdir()
+            shutil.copy2(args.stock_elf, work / "stock" / "dense")
+            if sha((work / "stock" / "dense").read_bytes()) != prior["artifacts"]["dense"]:
+                raise ValueError("stock ELF differs from the audited run's recorded executable")
+            builds["stock"] = dict(prior, audited_in=str(args.stock_run))
+            del proofs["stock"]
+        builds.update({k: build(k, compcert, proof, args.includes, args.swar_lemmas, work) for k, proof in proofs.items()})
+        binaries = {k: work / k / "dense" for k in builds}
         subprocess.run(["lake", "build", "nvDenseBench"], cwd=ROOT, check=True)
         graphs = corpus()
         os.sched_setaffinity(0, {args.cpu})

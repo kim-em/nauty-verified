@@ -1,3 +1,4 @@
+import NautyVerified.Source.Dense
 import NautyVerified.Statement.Dense
 import NautyVerified.Statement.Compiler
 import CompCert4Lean.Cfrontend.ClightDeterm

@@ -71,10 +71,10 @@ abbrev popcount : expr :=
     (.Ebinop .Oadd (byteAt 56) (byteAt 48) tint) (byteAt 40) tint) (byteAt 32) tint)
     (byteAt 24) tint) (byteAt 16) tint) (byteAt 8) tint) byte0 tint
 
-/-- `for (c1 = m; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);`
-with SimplExpr's temporaries `a b c d`. -/
-abbrev popLoop (a b c d : Common.AST.ident) : statement :=
-  .Ssequence (sk (.Sset dense.id.«c1» (tv dense.id.«m»)))
+/-- `for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);`
+over `w` words, with SimplExpr's temporaries `a b c d`. -/
+abbrev popLoopG (w a b c d : Common.AST.ident) : statement :=
+  .Ssequence (sk (.Sset dense.id.«c1» (tv w)))
     (.Sloop
       (.Ssequence
         (.Ssequence
@@ -97,6 +97,39 @@ abbrev popLoop (a b c d : Common.AST.ident) : statement :=
           (.Sifthenelse (.Ebinop .One (.Etempvar d tulong) (ci 0 tint) tint)
             (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») popcount tint))) .Sskip)))
       .Sskip)
+
+/-- The word loop over all `m` words of a set. -/
+abbrev popLoop (a b c d : Common.AST.ident) : statement := popLoopG dense.id.«m» a b c d
+
+/-- `p + wlo`: the first word of the splitter's window. -/
+abbrev winPtr (p : expr) : expr := .Ebinop .Oadd p (tv dense.id.«wlo») (tptr tulong)
+
+/-- `workset[e] == 0`. -/
+abbrev wsZero (e : expr) : expr :=
+  .Ebinop .Oeq (.Ederef (.Ebinop .Oadd (.Evar dense.id.«naugraph:workset» (tptr tulong)) e (tptr tulong)) tulong)
+    (ci 0 tint) tint
+
+/-- `for (wlo = 0; workset[wlo] == 0; ++wlo) {}` -/
+abbrev scanLo : statement :=
+  .Ssequence (sk (.Sset dense.id.«wlo» (ci 0 tint)))
+    (.Sloop (.Ssequence (sk (.Sifthenelse (wsZero (tv dense.id.«wlo»)) .Sskip .Sbreak)) .Sskip)
+      (sk (.Sset dense.id.«wlo» (.Ebinop .Oadd (tv dense.id.«wlo») (ci 1 tint) tint))))
+
+/-- `for (wn = m; workset[wn-1] == 0; --wn) {}` -/
+abbrev scanHi : statement :=
+  .Ssequence (sk (.Sset dense.id.«wn» (tv dense.id.«m»)))
+    (.Sloop
+      (.Ssequence
+        (sk (.Sifthenelse (wsZero (.Ebinop .Osub (tv dense.id.«wn») (ci 1 tint) tint)) .Sskip .Sbreak))
+        .Sskip)
+      (sk (.Sset dense.id.«wn» (.Ebinop .Osub (tv dense.id.«wn») (ci 1 tint) tint))))
+
+/-- The splitter's word window `[wlo, wlo + wn)`, then `rest`:
+`for (wlo = 0; …) {} for (wn = m; …) {} wn -= wlo;` -/
+abbrev windowThen (rest : statement) : statement :=
+  .Ssequence scanLo
+    (.Ssequence scanHi
+      (.Ssequence (sk (.Sset dense.id.«wn» (.Ebinop .Osub (tv dense.id.«wn») (tv dense.id.«wlo») tint))) rest))
 
 abbrev guard : statement :=
   (.Ssequence
@@ -263,18 +296,18 @@ abbrev countRest : statement :=
           (.Sset dense.id.«i» (tv (idOf 724))))
         (.Sifthenelse (.Ebinop .Ole (tv (idOf 724)) (tv dense.id.«cell2») tint) .Sskip .Sbreak))
       (.Ssequence
-        (sk (.Sset dense.id.«set1» (.Evar dense.id.«naugraph:workset» (tptr tulong))))
+        (sk (.Sset dense.id.«set1» (winPtr (.Evar dense.id.«naugraph:workset» (tptr tulong)))))
         (.Ssequence
           (sk
             (.Sset dense.id.«set2»
-              (.Ebinop .Oadd
+              (winPtr (.Ebinop .Oadd
                 (.Ecast (pv dense.id.«g») (tptr tulong))
                 (.Ebinop .Omul (tv dense.id.«m») (.Ecast (ix dense.id.«lab» (tv dense.id.«i»)) tulong) tulong)
-                (tptr tulong))))
+                (tptr tulong)))))
           (.Ssequence
             (sk (.Sset dense.id.«cnt» (ci 0 tint)))
             (.Ssequence
-              (popLoop (idOf 725) (idOf 726) (idOf 727) (idOf 728))
+              (popLoopG dense.id.«wn» (idOf 725) (idOf 726) (idOf 727) (idOf 728))
               (.Ssequence
                 (.Sloop
                   (.Ssequence
@@ -422,18 +455,18 @@ abbrev cellN : statement :=
   (.Ssequence
     (sk (.Sset dense.id.«i» (tv dense.id.«cell1»)))
     (.Ssequence
-      (sk (.Sset dense.id.«set1» (.Evar dense.id.«naugraph:workset» (tptr tulong))))
+      (sk (.Sset dense.id.«set1» (winPtr (.Evar dense.id.«naugraph:workset» (tptr tulong)))))
       (.Ssequence
         (sk
           (.Sset dense.id.«set2»
-            (.Ebinop .Oadd
+            (winPtr (.Ebinop .Oadd
               (.Ecast (pv dense.id.«g») (tptr tulong))
               (.Ebinop .Omul (tv dense.id.«m») (.Ecast (ix dense.id.«lab» (tv dense.id.«i»)) tulong) tulong)
-              (tptr tulong))))
+              (tptr tulong)))))
         (.Ssequence
           (sk (.Sset dense.id.«cnt» (ci 0 tint)))
           (.Ssequence
-            (popLoop (idOf 718) (idOf 719) (idOf 720) (idOf 721))
+            (popLoopG dense.id.«wn» (idOf 718) (idOf 719) (idOf 720) (idOf 721))
             (.Ssequence
               (.Ssequence
                 (.Ssequence
@@ -488,11 +521,12 @@ abbrev nontrivial : statement :=
             (.Sassign (.Ederef (pv (idOf 717)) tulong) (ci 0 tint))))
         .Sskip))
     (.Ssequence fillWS
-      (.Ssequence
-        (sk
-          (mash
-            (.Ebinop .Oadd (.Ebinop .Osub (tv dense.id.«split2») (tv dense.id.«split1») tint) (ci 1 tint) tint)))
-        (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopN))))
+      (windowThen
+        (.Ssequence
+          (sk
+            (mash
+              (.Ebinop .Oadd (.Ebinop .Osub (tv dense.id.«split2») (tv dense.id.«split1») tint) (ci 1 tint) tint)))
+          (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopN)))))
 
 abbrev step : statement :=
   (.Ssequence

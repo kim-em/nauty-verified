@@ -1,4 +1,4 @@
-import NautyVerified.Build.DenseAllocation
+import NautyVerified.Build.DenseAllocationProgram
 
 /-! Report a certificate for every internal function in the retained dense RTL.
 Run `lake env lean --run scripts/check_dense_allocation.lean` after building DenseAllocation. -/
@@ -22,7 +22,10 @@ run_cmd
     let allocEq ← member `regalloc_eq
     let valid ← member `validator_accepts
     let passEq ← member `transf_eq
-    elabCommand (← `(example : $src = .Gfun (.Internal $rtl) := $sourceEq))
+    -- Certificates read their function's snapshot; `allocation_eq` links it to the global.
+    let link := Source.rootIdent (`NautyVerified.Build.denseLTL.snapshot_eq ++ key)
+    elabCommand (← `(example : $src = .Gfun (.Internal $rtl) := by
+      first | exact $sourceEq | exact Eq.trans $link $sourceEq))
     elabCommand (← `(example : Allocator.regalloc config .empty $rtl = .OK $out := $allocEq))
     elabCommand (← `(example : Allocation.check_function config $rtl $out $types = .OK () := $valid))
     elabCommand (← `(example :

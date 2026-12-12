@@ -1,4 +1,5 @@
 import NautyVerified.Build.Compile
+import NautyVerified.Build.BackendToExpr
 import NautyVerified.Source.Sparse
 import CompCert4Lean.Driver.ClightCompiler
 
@@ -8,16 +9,6 @@ open Lean CompCert4Lean Cfrontend Backend Driver.Compiler
 
 namespace sparseCminor
 
-deriving instance ToExpr for Lib.Integers.comparison
-deriving instance ToExpr for Cminor.constant
-deriving instance ToExpr for Cminor.unary_operation
-deriving instance ToExpr for Cminor.binary_operation
-deriving instance ToExpr for Cminor.expr
-instance : ToExpr Cminor.label := inferInstanceAs (ToExpr Common.AST.ident)
-deriving instance ToExpr for Cminor.stmt
-deriving instance ToExpr for Cminor.function
-deriving instance ToExpr for Common.AST.fundef
-instance : ToExpr Cminor.fundef := inferInstanceAs (ToExpr (Common.AST.fundef Cminor.function))
 
 /-- The two compiler passes immediately after simplification of Clight locals. -/
 def translate :=

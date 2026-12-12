@@ -1,4 +1,5 @@
 import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NautyOthernode0
 
 namespace NautyVerified.Build.SparseAllocations
 

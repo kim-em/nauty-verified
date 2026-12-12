@@ -25,7 +25,7 @@ Both sides name concrete data. Several register assignments could preserve the b
 
 | Declaration | What the equation says |
 | --- | --- |
-| `rtl_eq` | The named global in the checked sparse RTL program contains this exact input body. |
+| `rtl_eq` | The function's RTL snapshot (`Build/Snapshot/Sparse/<Fn>.lean`) contains this exact input body. The whole-program proof checks by the kernel that the snapshot equals the named global in the checked sparse RTL program, so a stale snapshot is a build error. |
 | `regalloc_eq` | Running the production allocator on this body returns this exact LTL body. |
 | `validator_accepts` | The compiler’s validator accepts the input and output together, with the inferred types. |
 | `transf_eq` | The full per-function allocation pass type-checks the input, calls the allocator, validates the result, and returns this body successfully. |

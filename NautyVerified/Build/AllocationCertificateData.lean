@@ -1,4 +1,8 @@
-import NautyVerified.Build.SparseRTL
+import NautyVerified.Build.KernelRun
+import NautyVerified.Build.Compile
+import NautyVerified.Build.BackendToExpr
+import NautyVerified.Build.RTLSnapshot
+import CompCert4Lean.Driver.ClightCompiler
 import NautyVerified.Build.AllocationIndex
 
 /-! Reification instances shared by the per-function allocation certificates. -/

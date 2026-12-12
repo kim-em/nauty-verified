@@ -55,8 +55,8 @@ abbrev cellNG (hd1 : statement → statement) (tA tB : Common.AST.ident) (cr sp 
       (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.cnt)) (ci 1 tint)))
         (.Ssequence cr sp))))
 
-theorem cellN_D0 : cellN = cellNG (cntHead (idOf 718) (idOf 719) (idOf 720) (idOf 721)) (idOf 722)
-    (idOf 723) (countRestG (cntHead (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724)
+theorem cellN_D0 : cellN = cellNG (cntHeadW (idOf 718) (idOf 719) (idOf 720) (idOf 721)) (idOf 722)
+    (idOf 723) (countRestG (cntHeadW (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724)
       (idOf 729) (idOf 730)) (splitNG D0 (idOf 731)) := rfl
 
 theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 715)) rest)

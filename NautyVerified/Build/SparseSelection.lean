@@ -6,17 +6,6 @@ open Lean CompCert4Lean Backend Common.AST Common.Switch Foundation.Numbers.Rocq
 
 namespace sparseCminorSel
 
-deriving instance ToExpr for X86.Op.condition
-deriving instance ToExpr for X86.Op.addressing
-deriving instance ToExpr for X86.Op.operation
-deriving instance ToExpr for CminorSel.expr, CminorSel.exprlist, CminorSel.condexpr
-deriving instance ToExpr for CminorSel.exitexpr
-deriving instance ToExpr for builtin_arg
-deriving instance ToExpr for builtin_res
-deriving instance ToExpr for Sum
-deriving instance ToExpr for CminorSel.stmt
-deriving instance ToExpr for CminorSel.function
-instance : ToExpr CminorSel.fundef := inferInstanceAs (ToExpr (Common.AST.fundef CminorSel.function))
 
 set_option maxRecDepth 100000 in
 run_cmd

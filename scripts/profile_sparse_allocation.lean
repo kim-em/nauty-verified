@@ -1,3 +1,4 @@
+import NautyVerified.Build.SparseRTL
 import NautyVerified.Build.AllocationCertificateData
 import NautyVerified.Build.AllocationRounds
 import NautyVerified.Build.ColorWorkRun

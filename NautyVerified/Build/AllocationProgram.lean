@@ -28,9 +28,27 @@ def certifyDefs (rtl : RTL.program) (nameOf : ident → Name) (input output : Na
       let cert ← liftCoreM <| certificateFor key
       let sourceEq ← liftCoreM <| SparseAllocationIndex.member cert `rtl_eq
       let passEq ← liftCoreM <| SparseAllocationIndex.member cert `transf_eq
-      elabCommand (← `(private theorem $id : GlobalPass.one allocate $src = .OK $dst := by
-        rw [($sourceEq)]
-        exact internal $passEq))
+      -- A certificate's input equation may be about its function's snapshot
+      -- (`RTLSnapshot`); link the retained global to it by the kernel.
+      let sourceName ← liftCoreM <| resolveGlobalConstNoOverloadCore (cert ++ `rtl_eq)
+      let some (_, .const lhs _, _) := (← getConstInfo sourceName).type.eq?
+        | throwError "unexpected input equation {sourceEq}"
+      let srcName := input ++ `global ++ key
+      if lhs != srcName then
+        let env ← getEnv
+        unless (env.find? srcName).bind (·.value?) == (env.find? lhs).bind (·.value?) do
+          throwError "the RTL snapshot {lhs} differs from {srcName}; regenerate the snapshots with \
+            `lake env lean scripts/snapshot_rtl.lean`"
+        let link := (← getCurrNamespace) ++ `snapshot_eq ++ key
+        Source.addKernelRfl link (← Source.elabType (← `($src = $(Source.rootIdent lhs))))
+        elabCommand (← `(attribute [sparse_allocation] $(Source.rootIdent link)))
+        elabCommand (← `(private theorem $id : GlobalPass.one allocate $src = .OK $dst := by
+          rw [$(Source.rootIdent link):ident, ($sourceEq)]
+          exact internal $passEq))
+      else
+        elabCommand (← `(private theorem $id : GlobalPass.one allocate $src = .OK $dst := by
+          rw [($sourceEq)]
+          exact internal $passEq))
     | _ => elabCommand (← `(private theorem $id : GlobalPass.one allocate $src = .OK $dst := rfl))
     proof ← `(GlobalPass.cons $identTerm $id $proof)
   let result := mkIdent `defs_eq

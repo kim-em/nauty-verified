@@ -5,7 +5,8 @@ A candidate enters the performance series for its track once Lean proves that th
 | Candidate | Strongest whole-program result | Eligible for its next optimization |
 | --- | --- | --- |
 | Stock dense C | All harness outputs at CompCert Asm under the documented toolchain and I/O assumptions | Yes |
-| SWAR-modified C | Changed refinement and whole-program theorem open | No |
+| Word-window refine (`c/opt/naugraph.c`) | All harness outputs at CompCert Asm, same assumptions as stock; it is now the repository's dense program ([Track 1](TRACK1.md)) | Yes |
+| SWAR-modified C | Dropped: 0.83× stock under CompCert4Lean (helper not inlined at O0); whole-program theorem not pursued | No |
 | C with handwritten `nextelement` | All harness outputs at CompCert Asm with the Kraken leaf. Whole linked-ELF theorem open | No |
 | Handwritten dense search | Whole linked-ELF theorem open | No |
 

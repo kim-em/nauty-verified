@@ -1,4 +1,4 @@
-import NautyVerified.Source.Dense
+import NautyVerified.Source.Link
 
 /-!
 # Compiling the linked program

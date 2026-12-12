@@ -5,7 +5,7 @@ open Lean Elab Command
 /-- Preserve the stock identifier table. When SWAR replaces the bytecount table,
     give the new helper its vacated identifier. -/
 local elab "use_stable_dense_keys" : command => do
-  let .defnInfo info ← getConstInfo ``NautyVerified.Source.dense.keys
+  let .defnInfo info ← getConstInfo ``NautyVerified.Source.denseStock.keys
     | throwError "expected the pinned dense key table definition"
   let some keys := NautyVerified.Source.stringsOf info.value
     | throwError "expected a literal list of dense keys"

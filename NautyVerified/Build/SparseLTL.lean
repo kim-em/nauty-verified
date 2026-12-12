@@ -1,3 +1,4 @@
+import NautyVerified.Build.SparseRTL
 import NautyVerified.Build.AllocationCertificateData
 
 namespace NautyVerified.Build.sparseLTL

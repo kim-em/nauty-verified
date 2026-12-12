@@ -9,10 +9,80 @@ import sys
 import tempfile
 import time
 
-from c_source import candidate_source
+from c_source import CANDIDATES, candidate_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT/".lake/packages/compcert4lean/scripts"))
+from prototype import Bridge
+
+UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc"]
+CONFIGURATION = dict(pic=False, pie=False, common=False, optimization="O0")
+
+
+SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc"]
+
+
+def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_list=UNITS, rewrites=None):
+    """Run the CompCert frontend on the C units (by default the dense program's seven) into
+    work/c/csyntax. Units are read from the pinned sources; `rewrites` maps a unit name to a
+    rewrite of its text (by default `rewrite` for naugraph unless `stock`)."""
+    if rewrites is None:
+        rewrites = {} if stock else {"naugraph": rewrite}
+    src = ROOT/"c/nauty-2.9.3"
+    tags = subprocess.check_output(["bash", "-c",
+        '. "$1"; printf "%s\\n" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG', "_", ROOT/"c/flags.sh"], text=True).splitlines()
+    units = work/"c/csyntax"
+    units.mkdir(parents=True)
+    includes = [f"-I{path.resolve()}" for path in includes]
+    for name in units_list:
+        dest = units / (name + ".json")
+        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc"] else src
+        source = source_dir / (name + ".c")
+        if name in rewrites:
+            wrapper = work / source.name
+            wrapper.write_text(rewrites[name](source))
+            source = wrapper
+        # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
+        macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
+        bridge = Bridge(compcert, work, time.monotonic()+90)
+        try:
+            bridge.request(dict(root=str(compcert), source=str(source),
+                                preprocessor=[*macros, f"-I{src}", f"-I{ROOT / 'c/harness'}", *includes],
+                                language=[], standard="c99", configuration=CONFIGURATION,
+                                preprocessed=str(work/"input.i"), csyntax=str(dest)))
+        finally:
+            bridge.close()
+
+
+def lean_env(work):
+    lean = Path(subprocess.check_output(["lean","--print-prefix"], cwd=ROOT, text=True).strip())/"bin/lean"
+    paths = subprocess.check_output(["lake","env","printenv","LEAN_PATH"], cwd=ROOT, text=True).strip()
+    return lean, {**os.environ,"LEAN_PATH":f"{work}:{paths}"}
+
+
+def emit(work, compcert, lean, env, out):
+    """Compile the Candidate program in work with CompCert4Lean, print, assemble and link into out."""
+    shutil.copy(HERE/"EmitC.lean", work/"EmitC.lean")
+    subprocess.run([lean, "--run", "EmitC.lean"], cwd=work, env=env, check=True)
+    bridge = Bridge(compcert, work, time.monotonic()+90)
+    try:
+        bridge.request(dict(operation="print_named", root=str(compcert),
+                            configuration=CONFIGURATION, names=json.loads((work/"names.json").read_text()),
+                            input=str(work/"asm.json"), output=str(work/"dense.s")))
+    finally:
+        bridge.close()
+    cc = os.environ.get("CC", "cc")
+    subprocess.run([cc, "-c", "dense.s", "-o", "dense.o"], cwd=work, check=True)
+    subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",
+                    "-o", "io_stdio.o"], cwd=work, check=True)
+    subprocess.run([cc, "-no-pie", "-o", "dense", "dense.o", "io_stdio.o",
+                    compcert/"runtime/libcompcert.a"], cwd=work, check=True)
+    out.mkdir(parents=True)
+    for name in ["asm.json", "names.json", "dense.s", "dense"]:
+        shutil.copy2(work/name, out/name)
+
+
 
 
 def main():
@@ -25,6 +95,8 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="window2",
+                    help="naugraph.c rewrite to check (default: window2, the one in c/opt and the repository proof)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")
     ap.add_argument("--check-swar", action="store_true",
@@ -34,40 +106,16 @@ def main():
         ap.error("--check-swar audits partial SWAR proofs; use --proof for a full build")
     if args.build is not None and args.build.exists():
         ap.error("--build requires a new output directory")
+    rewrite = CANDIDATES["swar" if args.check_swar else args.candidate]
+    # The repository's own optimized unit must be the default candidate's text.
+    if (ROOT/"c/opt/naugraph.c").read_text() != candidate_source(ROOT/"c/nauty-2.9.3/naugraph.c"):
+        raise SystemExit("c/opt/naugraph.c is not c_source.candidate_source of the pinned naugraph.c")
     subprocess.run(["lake", "build", "NautyVerified.Statement.Final"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
-    src = ROOT/"c/nauty-2.9.3"
-    tags = subprocess.check_output(["bash", "-c",
-        '. "$1"; printf "%s\\n" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG', "_", ROOT/"c/flags.sh"], text=True).splitlines()
-    sys.path.insert(0, str(ROOT/".lake/packages/compcert4lean/scripts"))
-    from prototype import Bridge
-    lean = Path(subprocess.check_output(["lean","--print-prefix"], cwd=ROOT, text=True).strip())/"bin/lean"
-    paths = subprocess.check_output(["lake","env","printenv","LEAN_PATH"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        units = work/"c/csyntax"
-        units.mkdir(parents=True)
-        includes = [f"-I{path.resolve()}" for path in args.includes]
-        configuration = dict(pic=False, pie=False, common=False, optimization="O0")
-        for name in ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc"]:
-            dest = units / (name + ".json")
-            source_dir = ROOT / "c/harness" if name in ["dense_main", "zalloc"] else src
-            source = source_dir / (name + ".c")
-            if name == "naugraph" and not args.stock:
-                wrapper = work / source.name
-                wrapper.write_text(candidate_source(source))
-                source = wrapper
-            # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
-            macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
-            bridge = Bridge(compcert, work, time.monotonic()+90)
-            try:
-                bridge.request(dict(root=str(compcert), source=str(source),
-                                    preprocessor=[*macros, f"-I{src}", f"-I{ROOT / 'c/harness'}", *includes],
-                                    language=[], standard="c99", configuration=configuration,
-                                    preprocessed=str(work/"input.i"), csyntax=str(dest)))
-            finally:
-                bridge.close()
-        env = {**os.environ,"LEAN_PATH":f"{work}:{paths}"}
+        regenerate(work, compcert, args.includes, args.stock, rewrite)
+        lean, env = lean_env(work)
         def module(source, name):
             shutil.copy(source, work / (name + ".lean"))
             subprocess.run([lean, "-o", name + ".olean", name + ".lean"], cwd=work, env=env, check=True)
@@ -114,27 +162,11 @@ import Audit
 theorem candidateCertified : NautyVerified.Optimization.Candidate.Correct :=
   NautyVerified.Optimization.Candidate.accepted
 #audit candidateCertified
+#print axioms candidateCertified
 """)
         print("Full C proof passed for this compiler input.", flush=True)
         if args.build is not None:
-            shutil.copy(HERE/"EmitC.lean", work/"EmitC.lean")
-            subprocess.run([lean, "--run", "EmitC.lean"], cwd=work, env=env, check=True)
-            bridge = Bridge(compcert, work, time.monotonic()+90)
-            try:
-                bridge.request(dict(operation="print_named", root=str(compcert),
-                                    configuration=configuration, names=json.loads((work/"names.json").read_text()),
-                                    input=str(work/"asm.json"), output=str(work/"dense.s")))
-            finally:
-                bridge.close()
-            cc = os.environ.get("CC", "cc")
-            subprocess.run([cc, "-c", "dense.s", "-o", "dense.o"], cwd=work, check=True)
-            subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",
-                            "-o", "io_stdio.o"], cwd=work, check=True)
-            subprocess.run([cc, "-no-pie", "-o", "dense", "dense.o", "io_stdio.o",
-                            compcert/"runtime/libcompcert.a"], cwd=work, check=True)
-            args.build.mkdir(parents=True)
-            for name in ["asm.json", "names.json", "dense.s", "dense"]:
-                shutil.copy2(work/name, args.build/name)
+            emit(work, compcert, lean, env, args.build)
             print(f"Built {args.build/'dense'}.")
 
 

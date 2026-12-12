@@ -171,6 +171,9 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
     {ws : Nat → Lib.Integers.int64} (hws : ArrayAt m .Mint64 bS 0 (longs ws) M) {W : VSet n}
     (hW : SetRep (fun w => bv64 (ws w)) M W)
+    {lo hi : Nat} (hlo : PTree.get Source.dense.id.wlo le = some (.Vint (ir lo)))
+    (hhi : PTree.get Source.dense.id.wn le = some (.Vint (ir hi))) (hlh : lo ≤ hi) (hhM : hi ≤ M)
+    (hz : ∀ w < M, (w < lo ∨ hi ≤ w) → bv64 (ws w) = 0)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {j v2 : Nat} (hj : j < v2) (hv2 : v2 < S.length)
@@ -226,7 +229,8 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
   wp_step
   refine wp_orLoop (le := le1) h.wsP hws (by simp only [le1]; rw [temps_gso _ _ (by decide),
       temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]) (h.graph.row hu)
-    (by omega) (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact h.hm)
+    (by omega) (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact hlo)
+    (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact hhi) hlh hhM hz
     (temps_gss _ _ _) (by simp only [le1]; rw [temps_gso _ _ (by decide), temps_gss])
     ⟨rfl, rfl⟩ ?_
   intro le2 c1 c2 hc1 hc2 hor ho2
@@ -259,6 +263,9 @@ theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
     {ws : Nat → Lib.Integers.int64} (hws : ArrayAt m .Mint64 bS 0 (longs ws) M) {W : VSet n}
     (hW : SetRep (fun w => bv64 (ws w)) M W)
+    {lo hi : Nat} (hlo : PTree.get Source.dense.id.wlo le = some (.Vint (ir lo)))
+    (hhi : PTree.get Source.dense.id.wn le = some (.Vint (ir hi))) (hlh : lo ≤ hi) (hhM : hi ≤ M)
+    (hz : ∀ w < M, (w < lo ∨ hi ≤ w) → bv64 (ws w) = 0)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {v2 : Nat} (hv2 : v2 < S.length)
@@ -291,7 +298,9 @@ theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
   · rintro k le' m' hk ⟨-, hv1, bv', hb', hbv', hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
       fun x hx => ho x (by unfold PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_pair hf (hw.unch hu h.dPB) hwS hSn (hws.unch hu h.dSB) hW hb'
+    refine wp_pair hf (hw.unch hu h.dPB) hwS hSn (hws.unch hu h.dSB) hW
+      (by rw [ho _ (by unfold PairT; decide)]; exact hlo)
+      (by rw [ho _ (by unfold PairT; decide)]; exact hhi) hlh hhM hz hb'
       (fun x hx => by rw [hRs] at hx; exact hbv' x hx) (by rw [hRs]; exact hBs) hSlen hk hv2 hv1
       (hv2' le' ho) ?_
     intro le2 m2 bv2 hb2 hbv2 hu2 hk2 ho2

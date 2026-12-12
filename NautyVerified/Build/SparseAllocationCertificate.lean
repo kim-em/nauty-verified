@@ -143,7 +143,7 @@ private def verify (source : InputSource) (o : Output) (name : Ident) (staged pr
     fromOracle _ _ _ _ $(o.ref `types_eq) $(o.ref `regalloc_eq) $(o.ref `validator_accepts)))
 
 private def verifySparse (o : Output) (name : Ident) (staged prepared : Bool) (hints : Checkpoints) : CommandElabM Unit := do
-  verify sparseInputSource o name staged prepared hints
+  verify (← snapshotSource sparseSnapshots name) o name staged prepared hints
   elabCommand (← `(attribute [sparse_allocation] $(o.ref `rtl_eq) $(o.ref `regalloc_eq)
     $(o.ref `validator_accepts) $(o.ref `transf_eq)))
 

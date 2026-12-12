@@ -118,6 +118,6 @@ partial def lsS (d : Nat) : labeled_statements → String
 end
 
 def names : Nat → Option String := fun i =>
-  NautyVerified.Source.dense.keys[i - 1]?
+  NautyVerified.Source.dense.names.lookup i
 
 end NautyVerified.Tools
