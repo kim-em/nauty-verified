@@ -149,6 +149,8 @@ private theorem mash_sx (L x : Nat) (hL : L < 2 ^ 63) (hx : x < 2 ^ 32) :
     Nat.mod_mod_of_dvd _ (by decide : 2 ^ 15 ∣ 2 ^ 32), Nat.mod_mod_of_dvd _ (by decide : 2 ^ 15 ∣ 2 ^ 64),
     Nat.add_comm x]
 
+private theorem m1_32 : (4294967295#64) = (BitVec.ofInt 32 (-1)).setWidth 64 := by decide
+
 private theorem lea_x1 (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 (1 * b) = BitVec.ofNat 64 (a + b) := by
   rw [Nat.one_mul, ← BitVec.ofNat_add]
 
@@ -832,6 +834,129 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
         zmm12 := vx (BitVec.ofNat 64 st'.longcode) } →
       d'.df = d.df → E.Img st' d'.dmem → At 23 d' Q) :
     At 76 d Q := by
-  sorry
+  have hn31 := h.n_lt
+  have := h.n_le
+  have := h.m_lt
+  obtain ⟨hm1, hm2, hm3, hm4, hm5⟩ :=
+    members_spec E.P st.lab (cell2 + 1 - cell1) cell1 st.count (E.P.n + 1) 0
+  rw [hmem] at hm1 hm2 hm3 hm4 hm5
+  simp only at hm1 hm2 hm3 hm4 hm5
+  simp only [cell, hmem] at hcell
+  rw [if_neg hne] at hcell
+  by_cases hbx : bmax > E.P.n + 1
+  · rw [if_pos hbx] at hcell; cases hcell
+  rw [if_neg hbx] at hcell
+  simp only [Option.some.injEq] at hcell
+  subst hcell
+  have hcnt : ∀ j, cell1 ≤ j → j ≤ cell2 → bmin ≤ (cnt j).toNat ∧ (cnt j).toNat ≤ bmax := by
+    intro j h1 h2
+    have e := hm2 j h1 (by omega)
+    have := hm3 j h1 (by omega)
+    rw [e, Int.toNat_natCast]; omega
+  have hcnt0 : ∀ j, cell1 ≤ j → j ≤ cell2 → 0 ≤ cnt j := by
+    intro j h1 h2; rw [hm2 j h1 (by omega)]; omega
+  have hcnt1 : ∀ j, cell1 ≤ j → j ≤ cell2 → 0 ≤ cnt j ∧ cnt j ≤ E.P.n + 1 := by
+    intro j h1 h2; have := hcnt j h1 h2; have := hcnt0 j h1 h2; omega
+  have hbm1 : bmin ≤ bmax := by have := hcnt cell1 (by omega) (by omega); omega
+  have hbk : ∀ v, bmin ≤ v → v ≤ bmax →
+      fill cnt (zero st.bucket (bmax + 1 - bmin) bmin) (cell2 + 1 - cell1) cell1 v =
+        N cnt cell1 cell2 v := by
+    intro v h1 h2
+    rw [fill_eq, zero_eq, if_pos ⟨h1, by omega⟩]
+    simp [N]
+  generalize hS0 : (⟨cell1, -1, fill cnt (zero st.bucket (bmax + 1 - bmin) bmin) (cell2 + 1 - cell1) cell1,
+    st.ptn, st.active, st.numcells, st.hint, st.maxpos, st.longcode⟩ : Scan) = S0 at cont
+  have hinv := ScanInv.init (n := E.P.n) (level := E.P.level) (cnt := cnt) (cell1 := cell1) (cell2 := cell2)
+    (bmin := bmin) (bmax := bmax) S0 (by rw [← hS0]) (by rw [← hS0]) (by rw [← hS0]; exact hbk)
+    (fun j h1 h2 => (hcnt j h1 h2).1) (by rw [← hS0]; exact hwf.last) (by rw [← hS0]; exact hwf.code)
+    (Nat.le_of_lt hc)
+  have hsc := scan_inv (bmax + 1 - bmin) bmin S0 hinv (Nat.le_refl _) (by omega)
+  have hfin := ScanInv.final hsc (Nat.le_of_lt hc) (fun j h1 h2 => (hcnt j h1 h2).2)
+  generalize hR : scan E.P.level cell1 cell2 (bmax + 1 - bmin) bmin S0 = R at cont hsc hfin
+  -- 76-82
+  refine at_seq (blk_split d bmin (by omega) hrbp) ?_
+  intro d1 hr1 hz1 hmm1 hdf1
+  have e14' : d1.regs.r14.toBitVec = BitVec.ofNat 64 cell1 := by rw [hr1]; exact hrcx
+  have e14 : d1.regs.r14 = .ofBitVec (BitVec.ofNat 64 cell1) := uint64_ext e14'
+  -- 83-87
+  refine loop_zero h { st with count := cnt } d1.regs d1.zmms d1.df Q bmax (by omega)
+    (by rw [hr1]; exact hrsi) (by rw [hr1]; exact hr15) _ ?_ (bmax + 1 - bmin) bmin st.bucket d1 (by omega)
+    (by omega) rfl (by rw [hr1]) rfl rfl (by rw [hmm1]; exact himg)
+  intro d2 hd2 hz2 hdf2 himg2
+  -- 88
+  refine at_seq (blk_fset d2) ?_
+  intro d3 hr3 hz3 hmm3 hdf3
+  -- 89-94
+  refine loop_fill h { st with count := cnt } d1.regs d1.zmms d1.df Q cell1 cell2 hc2 hcnt1
+    (by rw [hr1]; exact hrbx) (by rw [hr1]; exact hr15) (by rw [hr1]; exact hr9) _ ?_ (cell2 + 1 - cell1) cell1
+    _ d3 d1.regs.rdx (by omega) (by omega) (Nat.le_refl _) rfl (by rw [hr3, hd2, ← e14])
+    (by rw [hz3, hz2]) (by rw [hdf3, hdf2]) (by rw [hmm3]; exact himg2)
+  intro d4 a4 hd4 hz4 hdf4 himg4
+  -- 95-97
+  refine at_seq (blk_gset d4 cell1 (by omega) (BitVec.ofNat 64 st.longcode) (by rw [hd4]; exact e14')
+    (by rw [hz4, hz1]; exact hz12)) ?_
+  intro d5 hr5 hz5 hmm5 hdf5
+  have e5bp : d5.regs.rbp = .ofBitVec (BitVec.ofNat 64 bmin) :=
+    uint64_ext (by rw [hr5, hd4, hr1]; exact hrbp)
+  have e58 : d5.regs.r8 = .ofBitVec (BitVec.ofNat 64 S0.c1.toNat) := by
+    rw [hr5, ← hS0]; rfl
+  have e512 : d5.regs.r12 = .ofBitVec ((BitVec.ofInt 32 S0.maxcell).setWidth 64) := by
+    rw [hr5, ← hS0]; apply uint64_ext; exact m1_32
+  have e513 : d5.regs.r13 = .ofBitVec (BitVec.ofNat 64 S0.longcode) := by
+    rw [hr5, ← hS0]
+  -- 98-143
+  refine loop_grp h { st with count := cnt } d5.regs d1.zmms d1.df Q cnt cell1 cell2 bmin bmax hc2 (by omega)
+    (by rw [hr5, hd4, hr1]; exact hrsi) (by rw [hr5, hd4, hr1]; exact hr15)
+    (by rw [hr5, hd4, hr1]; exact hrdi) (by rw [hr5, hd4]; exact e14') (by rw [hr5, hd4, hr1]; exact hr9)
+    R ?_ (bmax + 1 - bmin) bmin S0 d5 d5.regs.rax d5.regs.rcx d5.regs.rdx d5.regs.r11 (by omega) (by omega)
+    (Nat.le_refl _) hR hinv (by rw [← e5bp, ← e58, ← e512, ← e513]) (by rw [hz5, hz4]) (by rw [hdf5, hdf4])
+    (by rw [hmm5, ← hS0]; exact himg4)
+  intro d6 a6 b6 c6 e6 f6 g6 k6 hd6 hz6 hdf6 himg6
+  -- 144-146
+  refine at_seq (blk_gtail d6 E.A E.wp (BitVec.ofNat 64 R.longcode) (by rw [hd6])
+    (by rw [hd6, hr5, hd4, hr1]; exact hrdi) ((h.load_struct himg6 64 8 (by omega)).trans h.p_wp)) ?_
+  intro d7 hr7 hz7 hmm7 hdf7
+  have e7ax : d7.regs.rax = .ofBitVec (BitVec.ofNat 64 cell1) := by
+    rw [hr7, hd6, hr5, hd4]; exact e14
+  -- 147-156
+  refine loop_place h (scanSt { st with count := cnt } R) d7.regs d7.zmms d7.df Q R.bucket cell1 cell2 bmin bmax
+    hc2 (by omega) hcnt hcnt0 (fun v h1 h2 h3 => hsc.start v h1 (by omega) h3)
+    (fun j _ h2 => hwf.lab j (by omega)) (by rw [hr7, hd6, hr5, hd4, hr1]; exact hrbx)
+    (by rw [hr7, hd6, hr5, hd4, hr1]; exact hr15) (by rw [hr7, hd6, hr5, hd4, hr1]; exact hr10)
+    (by rw [hr7]) (by rw [hr7, hd6, hr5, hd4, hr1]; exact hr9) _ ?_ (cell2 + 1 - cell1) cell1 R.bucket st.workperm
+    d7 d7.regs.rdx d7.regs.rcx d7.regs.r8 (by omega) (by omega) (Nat.le_refl _) rfl (PlaceInv.init _ _)
+    (by rw [← e7ax]) rfl rfl (by rw [hmm7]; exact himg6)
+  intro d8 a8 c8 g8 hd8 hz8 hdf8 himg8
+  -- 157
+  refine at_seq (blk_cset d8) ?_
+  intro d9 hr9' hz9 hmm9 hdf9
+  have e9ax : d9.regs.rax = .ofBitVec (BitVec.ofNat 64 cell1) := by
+    rw [hr9', hd8, hr7, hd6, hr5, hd4]; exact e14
+  -- 158-163
+  refine loop_copy h { scanSt { st with count := cnt } R with
+    bucket := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).1,
+    workperm := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).2 } d9.regs d9.zmms d9.df Q cell2 hc2 (by rw [hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hr10)
+    (by rw [hr9', hd8, hr7]) (by rw [hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hr9) _ ?_ (cell2 + 1 - cell1) cell1
+    st.lab d9 d9.regs.rcx (by omega) (by omega) rfl (by rw [← e9ax]) rfl rfl (by rw [hmm9]; exact himg8)
+  intro d10 c10 hd10 hz10 hdf10 himg10
+  -- 164-183
+  refine grp_active h { scanSt { st with count := cnt } R with
+    bucket := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).1,
+    workperm := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).2,
+    lab := copy (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).2 (cell2 + 1 - cell1) cell1 st.lab }
+    Q cell1 (by omega) (by simp only [scanSt]; omega) d10
+    (by rw [hd10, hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hrdi)
+    (by rw [hd10, hr9', hd8, hr7, hd6, hr5, hd4]; exact e14') himg10 ?_
+  intro d11 a11 b11 c11 e11 hd11 hz11 hdf11 himg11
+  -- 184-190
+  refine at_seq (blk_cdone d11 d.regs.r11.toBitVec d.regs.r12.toBitVec d.regs.r13.toBitVec d.regs.r14.toBitVec
+    cell2 (by omega) ?_ ?_ ?_ ?_ (by rw [hd11, hd10, hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hr9)) ?_
+  any_goals (rw [hz11, hz10, hz9, hz8, hz7, hz6, hz1])
+  intro d12 hr12 hz12' hmm12 hdf12
+  refine cont d12 d12.regs.rax d12.regs.rcx d12.regs.rdx d12.regs.rbp d12.regs.rsi ?_ ?_ ?_ ?_
+  · rw [hr12, hd11, hd10, hr9', hd8, hr7, hd6, hr5, hd4, hr1]
+  · rw [hz12']
+  · rw [hdf12, hdf11, hdf10, hdf9, hdf8, hdf7, hdf6, hdf1]
+  · rw [hmm12]; exact Ctx.img_congr rfl himg11
 
 end NautyVerified.Hybrid.CellsAsm
