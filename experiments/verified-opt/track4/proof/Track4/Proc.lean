@@ -25,47 +25,47 @@ Every result the kernel may choose is quantified universally: a theorem of the f
 `Eventually (Proc.step img) Q σ` covers every partial read and write and every address `mmap`
 may return. The model is otherwise conservative, because whatever it does not describe has no
 successor (`False`). That covers any other system call or argument, a buffer that is not entirely
-mapped (or not writable, for `read`), a write to a read-only segment, and every Kraken fault.
+mapped writable memory, and every Kraken fault.
 A proof must therefore show that none of these happens.
 
 **Named environment assumptions.** There are no signals (so no `EINTR`), and the kernel does not
-run out of memory: `mmap` succeeds. The stack is the one `EntryState` describes. Kraken itself does
-not model page permissions, so `Proc.step` enforces the read-only segments by checking every
-write's span (`Kraken.Effects.require_write_access`). Code is not in Kraken's data memory, so reading or
-writing it is a fault.
+run out of memory: `mmap` succeeds. The stack is the one `EntryState` describes. Read-only
+segments are Kraken's read-only memory (`MachineData.rom`), where stores fault. Code is in
+neither memory, so reading or writing it is a fault.
 -/
 
 namespace Track4
 
-open Kraken (AddressBound)
-
-/-- A loaded executable: its code, the initial contents of its data segments, which of their
-address ranges are read-only, and its entry point. Built by `Track4.load` from the ELF's bytes. -/
+/-- A loaded executable: its code, the initial contents of its writable and read-only data
+segments, and its entry point. Built by `Track4.load` from the ELF's bytes. -/
 structure Image where
   /-- The decoded code, placed at its addresses. -/
   exe : Executable
   /-- The first address after the code. -/
   codeEnd : Nat
-  /-- The data segments: each start address and the bytes it holds (file bytes, then zeros). -/
+  /-- The writable data segments: each start address and the bytes it holds (file bytes, then
+  zeros). -/
   segments : List (Nat × List UInt8)
-  /-- The address ranges `[lo, hi)` that may not be written. -/
-  readOnly : List (Nat × Nat)
+  /-- The read-only data segments, in the same form. -/
+  romSegments : List (Nat × List UInt8)
   /-- The entry point. -/
   entry : Int64
 
-/-- The initial data memory: every data segment's bytes at its addresses. -/
-def Image.dataMem (img : Image) : DataMem :=
-  img.segments.foldl (fun m seg => Mem.storeBytes m (BitVec.ofNat 64 seg.1) seg.2) ∅
+/-- Memory holding each segment's bytes at its addresses. -/
+def segmentMem (segs : List (Nat × List UInt8)) : DataMem :=
+  segs.foldl (fun m seg => Mem.storeBytes m (BitVec.ofNat 64 seg.1) seg.2) ∅
+
+/-- The initial writable data memory. -/
+def Image.dataMem (img : Image) : DataMem := segmentMem img.segments
+
+/-- The read-only memory. -/
+def Image.romMem (img : Image) : DataMem := segmentMem img.romSegments
 
 /-- The code occupies `[codeStart, codeEnd)`. -/
 def Image.codeStart (img : Image) : Nat := img.exe.startAddr.toUInt64.toNat
 
 /-- `[lo, lo + n)` and `[lo', hi')` do not meet. -/
 def Apart (lo n lo' hi' : Nat) : Prop := lo + n ≤ lo' ∨ hi' ≤ lo
-
-/-- A write to `span` misses every read-only range of the image. -/
-def Image.Writable (img : Image) (span : Std.Rco AddressBound) : Prop :=
-  ∀ r ∈ img.readOnly, span.upper.val ≤ r.1 ∨ r.2 ≤ span.lower.val
 
 /-- What the operating system holds for the process: the standard input not yet read, and each
 `write` so far, in order, as its file descriptor and the bytes written. -/
@@ -90,10 +90,11 @@ def pageRound (n : Nat) : Nat := (n + pageSize - 1) / pageSize * pageSize
 
 /-- `mmap` may return `a` for `n` bytes: `a` is page aligned and nonzero, and the `n` bytes,
 rounded up to whole pages, are in user space, outside the code, and not mapped. -/
-def Image.Fresh (img : Image) (mem : DataMem) (a n : Nat) : Prop :=
+def Image.Fresh (img : Image) (s : MachineData) (a n : Nat) : Prop :=
   a % pageSize = 0 ∧ 0 < a ∧ a + pageRound n ≤ userTop ∧
   Apart a (pageRound n) img.codeStart img.codeEnd ∧
-  ∀ i < pageRound n, mem.get? (BitVec.ofNat 64 (a + i)) = none
+  ∀ i < pageRound n, s.dmem.get? (BitVec.ofNat 64 (a + i)) = none ∧
+    s.rom.get? (BitVec.ofNat 64 (a + i)) = none
 
 /-- How many bytes `read` may return when `avail` bytes of input are left and `len` are asked
 for: 0 at end of input or for an empty request, and otherwise from 1 to the smaller of the two. -/
@@ -104,7 +105,7 @@ def ReadCount (avail len n : Nat) : Prop :=
 def WriteCount (len n : Nat) : Prop :=
   if len = 0 then n = 0 else 1 ≤ n ∧ n ≤ len
 
-/-- `len` bytes from `a` are mapped. -/
+/-- `len` bytes from `a` are mapped writable memory. -/
 def Mapped (mem : DataMem) (a : BitVec 64) (len : Nat) : Prop :=
   (Mem.loadBytes mem a len).isSome
 
@@ -120,8 +121,6 @@ def Syscall (img : Image) (os : OS) (s : MachineData) (resume : OS → MachineDa
   match r.rax.toNat with
   | 0 => -- read
     r.rdi.toNat = 0 ∧ Mapped s.dmem r.rsi.toBitVec r.rdx.toNat ∧
-    img.Writable ⟨r.rsi.toBitVec.toFin.castSucc, ⟨min (r.rsi.toNat + r.rdx.toNat) (2 ^ 64), by
-      simp only [UInt64.size]; omega⟩⟩ ∧
     ∀ n, ReadCount os.stdin.length r.rdx.toNat n →
       resume { os with stdin := os.stdin.drop n }
         (result n { s with dmem := Mem.storeBytes s.dmem r.rsi.toBitVec (os.stdin.take n) })
@@ -133,7 +132,7 @@ def Syscall (img : Image) (os : OS) (s : MachineData) (resume : OS → MachineDa
   | 9 => -- mmap
     r.rdi.toNat = 0 ∧ 0 < r.rsi.toNat ∧ r.rdx.toNat = 3 ∧ r.r10.toNat = 0x22 ∧
     r.r8.toNat = 2 ^ 64 - 1 ∧ r.r9.toNat = 0 ∧
-    ∀ a, img.Fresh s.dmem a r.rsi.toNat →
+    ∀ a, img.Fresh s a r.rsi.toNat →
       resume os (result a { s with
         dmem := (Mem.storeBytes s.dmem (BitVec.ofNat 64 a) (List.replicate (pageRound r.rsi.toNat) 0)) })
   | 60 | 231 => exit (r.rdi.toNat % 256) -- exit, exit_group
@@ -151,7 +150,7 @@ def Sys (img : Image) (post : Proc → Prop) : OS → Effects → Prop
   | _, .nonmem_store .. => False
   | os, @Kraken.Effects.undefined _ α _ cont => ∀ v : α, Sys img post os (cont v)
   | os, .require_read_access _ ok => Sys img post os (ok ())
-  | os, .require_write_access span ok => img.Writable span ∧ Sys img post os (ok ())
+  | os, .require_write_access _ ok => Sys img post os (ok ())
   | os, .require_exec_access _ ok => Sys img post os (ok ())
   | os, .syscall s k =>
     Syscall img os s (fun os' s' => Sys img post os' (k s'))
@@ -164,9 +163,9 @@ def Proc.step (img : Image) (σ : Proc) (Q : Proc → Prop) : Prop :=
 
 /-- The process `σ` as Linux starts the image with `stdin` on standard input and a stack of
 `stackBytes` bytes. `rsp` is 16-byte aligned, and the stack is the `stackBytes` bytes below it,
-with any contents. They lie in user space, apart from the code and the data segments, and are
-the only memory besides the segments. The direction flag is clear. Every other register, flag and
-vector register may hold anything. -/
+with any contents. They lie in user space, apart from the code and the segments, and are the
+only memory besides the segments. The read-only segments are the read-only memory. The
+direction flag is clear. Every other register, flag and vector register may hold anything. -/
 structure EntryState (img : Image) (stdin : List UInt8) (stackBytes : Nat) (σ : Proc) : Prop where
   pc : σ.m.pc = img.entry
   os : σ.os = ⟨stdin, []⟩
@@ -176,11 +175,12 @@ structure EntryState (img : Image) (stdin : List UInt8) (stackBytes : Nat) (σ :
   stackLow : stackBytes ≤ σ.m.data.regs.rsp.toNat
   stackHigh : σ.m.data.regs.rsp.toNat ≤ userTop
   stackApartCode : Apart (σ.m.data.regs.rsp.toNat - stackBytes) stackBytes img.codeStart img.codeEnd
-  stackApartData : ∀ seg ∈ img.segments,
+  stackApartData : ∀ seg ∈ img.segments ++ img.romSegments,
     Apart (σ.m.data.regs.rsp.toNat - stackBytes) stackBytes seg.1 (seg.1 + seg.2.length)
   mem : ∃ stack : List UInt8, stack.length = stackBytes ∧
     σ.m.data.dmem = Mem.storeBytes img.dataMem
       (σ.m.data.regs.rsp.toBitVec - BitVec.ofNat 64 stackBytes) stack
+  rom : σ.m.data.rom = img.romMem
 
 /-! ## The text format of the harness's input and output -/
 
