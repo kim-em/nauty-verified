@@ -1027,6 +1027,30 @@ direct `kernel_run`s and could be sharded if the hosted runner needs it.
 The allocation certificates follow from new snapshots (sparse: 79 of 94 rewritten; dense: 11
 of 12). refine_sg's colouring shard plan (`RefineSg/ColorWorkIntervals`) was re-cut for the
 new run lengths, 2111 and 13477 steps (they were 1504 and 11117).
+`firstSpills` now has 15 members (it had 16).
+
+The allocation certificates now dominate the build. The slowest in the first full build were
+dense `refine1` (2552 s), `refine` (1789 s), and sparse `nauty` (1581 s) and `sortweights`
+(1326 s). The whole of `Statement.Final` and `SparseFinal` took 43 min wall at 13.5 GB peak.
+The O0 code had needed about 458 s for the sparse allocation. This is the main risk for the
+hosted runner.
+
+**Guarded and measured.** `c_guard.py --build` passes for dense (the default candidate) and
+for sparse `bcout`. Both report `candidateCertified` with [propext, Classical.choice,
+Quot.sound], and so do `densenauty_compiles_and_is_correct` and
+`sparsenauty_compiles_and_is_correct`.
+
+| Program | ELF | sha256 | Baseline |
+| --- | --- | --- | --- |
+| dense | `.lake/guard-trio-dense/dense` | `3e1b9b24…aad4703` | `.lake/guard-isautomw2/dense` (`d82c7492…`) |
+| sparse | `.lake/guard-trio-sparse/sparse` | `a44b9adb…12c3448` | `.lake/guard-bcout/sparse` (`c89b8fbe…`) |
+
+`counts.py`, 5 rounds, base over candidate, total (paired geomean):
+
+| Program | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dense | 1.046 (1.034) | 1.036 (1.022) | 1.040 (1.024) |
+| sparse | 1.046 (1.062) | 1.051 (1.045) | 1.054 (1.025) |
 
 ### Remaining ideas
 
