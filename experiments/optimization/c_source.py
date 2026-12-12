@@ -297,7 +297,7 @@ CELLS_PURE_MACROS = """/* refine_cells reads no global tables: set bits by shift
 """
 
 
-CELLS_PURE_FN = """void
+CELLS_PURE_FN = """long
 refine_cells(struct nv_cells *a)
 {
     graph *g;
@@ -371,7 +371,8 @@ refine_cells(struct nv_cells *a)
             NV_DEL(active,maxpos);
         }
     }
-    a->longcode = longcode; a->hint = hint; a->maxpos = maxpos;
+    a->hint = hint; a->maxpos = maxpos;
+    return longcode;
 }"""
 
 
@@ -381,7 +382,8 @@ def cells_pure(original, base="cellsout"):
     struct, reads no global tables (set bits by shifts, popcount by SWAR) and makes no calls.
     Each cell's counts and their range come first, so the bucket is filled only for a cell
     that splits. refine zeroes count, workperm and bucket on entry, so the arrays the
-    function reads hold plain bytes."""
+    function reads hold plain bytes. It returns longcode (a long, so the replacement returns it
+    in RAX) and stores hint and maxpos back."""
     text = CANDIDATES[base](original)
     a = text.index("static void\nrefine_cells(struct nv_cells *a)")
     b = text.index("\n}\n", a) + 2
@@ -392,7 +394,10 @@ def cells_pure(original, base="cellsout"):
                         '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n\n'
                         '    for (i = 0; i < n; ++i)\n    {\n        count[i] = 0;\n        workperm[i] = 0;\n'
                         '        bucket[i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n')
-    return text.replace("static void refine_cells(struct nv_cells *a);", "void refine_cells(struct nv_cells *a);")
+    for ref in ("nv_cells_arg", "a"):
+        text = text.replace(f"            refine_cells(&{ref});\n            longcode = {ref}.longcode; ",
+                            f"            longcode = refine_cells(&{ref});\n            ")
+    return text.replace("static void refine_cells(struct nv_cells *a);", "long refine_cells(struct nv_cells *a);")
 
 
 def cells_pure_global(original):

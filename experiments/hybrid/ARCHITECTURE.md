@@ -163,8 +163,9 @@ makes that a fact local to `refine`'s proof. It costs 0.7% of instructions
 
 `asm/refine_cells.S` is written by hand (about 150 instructions, `bench/cells.sh`
 links it). It uses no stack memory: the callee-saved registers it needs and the
-struct pointer are kept in `xmm0`–`xmm7`, and `hint`, `maxpos` and `longcode`
-stay in the struct. The word loop is six instructions (`popcnt` without the
+struct pointer are kept in `xmm0`–`xmm7`, `longcode` in `xmm12`, and `hint` and
+`maxpos` stay in the struct. `refine_cells` returns `longcode` (a `long`, in
+RAX), so the only struct bytes it writes are `hint` and `maxpos`. The word loop is six instructions (`popcnt` without the
 zero test). User-mode instructions over the 214 graphs, all outputs identical:
 
 | build | instructions | vs frame 7 (total, paired geomean) |
@@ -172,7 +173,14 @@ zero test). User-mode instructions over the 214 graphs, all outputs identical:
 | frame 7 (`7c664de7…`) | 18.563 G | 1.000x, 1.000x |
 | cellspureg C under CompCert (SWAR) | 22.825 G | 0.813x, 0.954x |
 | cellspureg with gcc -O2 -mpopcnt `refine_cells` | 13.494 G | 1.376x, 1.052x |
-| cellspureg with `asm/refine_cells.S` | 10.888 G | 1.705x, 1.095x |
+| cellspureg with `asm/refine_cells.S` | 10.889 G | 1.705x, 1.095x |
+
+**Model.** `NautyVerified/Proofs/RefineCells/Model.lean` mirrors the C loop by
+loop on decoded contents (`RefineCells.run`) and on the region bytes
+(`RefineCells.onBytes`). It is the common target of the Clight proof, the Kraken
+proof and the pure proof against HexGraphIso. On 180 random instances (cells
+that split and that do not, garbage in `count`, `bucket` and `workperm`) the
+model, the C under gcc and `asm/refine_cells.S` agree on every output.
 
 ## Choosing what to replace (measurements)
 

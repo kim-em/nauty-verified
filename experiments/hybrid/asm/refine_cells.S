@@ -2,7 +2,8 @@
    The argument is the struct nv_cells pointer. The routine uses no stack memory: the
    callee-saved registers it uses and the struct pointer live in xmm0-xmm7 (CompCert treats
    every xmm register as clobbered by a call), and in the rare cells that split, four of the
-   loop registers move to xmm8-xmm11. hint, maxpos and longcode are kept in the struct.
+   loop registers move to xmm8-xmm11. longcode is kept in xmm12 and returned in rax; hint and
+   maxpos are kept in the struct.
 
    struct nv_cells: g 0, lab 8, ptn 16, numcells 24, count 32, active 40, workset 48,
    bucket 56, workperm 64, level 72, m 76, n 80, wlo 84, wn 88, hint 92, maxpos 96,
@@ -21,6 +22,8 @@ refine_cells:
     vmovq %r14, %xmm4
     vmovq %r15, %xmm5
     vmovq %rdi, %xmm6
+    movq 104(%rdi), %rax
+    vmovq %rax, %xmm12                  /* longcode */
     movq 8(%rdi), %r10
     movq 32(%rdi), %rbx
     movq 56(%rdi), %r15
@@ -82,11 +85,11 @@ refine_cells:
     jne .Lsplit
     addl %ebp, %ecx                     /* longcode = MASH(longcode, bmin + cell1) */
     movslq %ecx, %rcx
-    movq 104(%rdi), %rax
+    vmovq %xmm12, %rax
     xorq $27421, %rax
     addq %rcx, %rax
     andl $32767, %eax
-    movq %rax, 104(%rdi)
+    vmovq %rax, %xmm12
     jmp .Lreload                        /* r8 = cell2 + 1 */
 .Lsplit:
     vmovq %r11, %xmm8
@@ -109,7 +112,7 @@ refine_cells:
     jle .Lfill
     movl %r14d, %r8d                    /* c1 = cell1 */
     movl $-1, %r12d                     /* maxcell = -1 */
-    movq 104(%rdi), %r13                /* longcode */
+    vmovq %xmm12, %r13                  /* longcode */
 .Lgroup:                                /* i = rbp */
     movl (%r15,%rbp,4), %eax
     testl %eax, %eax
@@ -156,7 +159,7 @@ refine_cells:
     incl %ebp
     cmpl %esi, %ebp
     jle .Lgroup
-    movq %r13, 104(%rdi)
+    vmovq %r13, %xmm12
     movq 64(%rdi), %r11                 /* workperm */
     movq %r14, %rax
 .Lplace:
@@ -204,6 +207,7 @@ refine_cells:
     leaq 1(%r9), %r8
     jmp .Lreload
 .Ldone:
+    vmovq %xmm12, %rax                  /* return longcode */
     vmovq %xmm0, %rbx
     vmovq %xmm1, %rbp
     vmovq %xmm2, %r12
