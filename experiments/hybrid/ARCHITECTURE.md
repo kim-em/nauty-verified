@@ -63,3 +63,30 @@ The ABI definitions and `Abi.external_bridge` hold for every program, provider a
 Sparse was ported this way: the compiler equation, the Clight transfer and the Asm-level theorem are file-for-file copies of the dense ones, and the generic bridge needed no change. The leaf semantics is parametrized by its linked layout, so the sparse ELF's different leaf address is a separate instance (`SparsePrograms.lean`).
 
 Not covered yet: stack-passed arguments, floating-point arguments and results, and routines that perform I/O. Each of these needs only an extension of `AtCall`/`AtReturn` and `Realizes`.
+
+## Choosing what to replace (measurements)
+
+Exploration tools in `bench/` (never frames): `variant.py` builds an unproved
+variant with CompCert4Lean, `proxy.sh` swaps named functions for gcc -O2 code
+as a stand-in for hand-written assembly, and `icount.py` counts user-mode
+instructions retired (perf_event_open) over the 214-graph corpus. Ratios are
+total instructions against the CompCert window2 build (19.56 G).
+
+| replacement (gcc -O2 stand-in) | ratio |
+|---|---|
+| `isautom` | 1.001x |
+| intersection count outlined as `nv_popand` (CompCert / SWAR / popcnt) | 0.933x / 0.979x / 0.979x |
+| `refine_trivial` outlined (CompCert / gcc) | 1.046x / 1.071x |
+| `bestcell` | 1.034x |
+| refine's nontrivial cell loop outlined (CompCert / gcc) | 1.038x / 1.276x |
+| whole `refine` | 1.324x |
+| `bestcell` + `refine` | 1.384x |
+
+Small leaf routines lose: the call overhead per row is larger than the saving.
+The gain is in register allocation across refine's nontrivial cell loop.
+Outlining that loop is also a 1.04x win for plain CompCert code. Replacing it
+writes `lab`, `ptn`, `count`, `bucket`, `workperm` and `active`. That needs
+three things. First, `Steps.leaf` certificates must cover functions other than
+`nextelement`. Second, footprint proofs are needed for the extcall laws. Third,
+because there are 16 arguments, they must be packed into a struct or
+stack arguments must be supported in `Abi`.
