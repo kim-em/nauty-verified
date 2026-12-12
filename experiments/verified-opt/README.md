@@ -1,0 +1,194 @@
+# Verified optimization: benchmark infrastructure and frame 0
+
+The shared benchmark of [VERIFIED-OPTIMIZATION-PLAN.md](../../VERIFIED-OPTIMIZATION-PLAN.md) (§5–§6): one corpus, one whole-process runner, one cactus/animation renderer for all eight lanes, the track-4 ELFs, and frame 0.
+
+## Results (frame 0, 2026-12-12, AMD EPYC 9R14, shared 192-core host)
+
+| Variant | Entrant | Solved | Total of medians | Paired geomean speedup vs track 4 | Total-time ratio vs track 4 |
+|---|---|---:|---:|---:|---:|
+| dense | track 1, stock CompCert4Lean | 149/149 | 22.37 s | 0.625× | 0.652× |
+| dense | track 4, gcc `--enable-generic` (proof pending) | 149/149 | 14.59 s | 1 | 1 |
+| dense | HexGraphIso, native Lean | 148/149 (tree3072 timed out at 30 s) | 232.25 s | 0.057× | 0.057× |
+| sparse | track 1, stock CompCert4Lean | 149/149 | 6.10 s | 0.517× | 0.477× |
+| sparse | track 4 (proof pending) | 149/149 | 2.91 s | 1 | 1 |
+| sparse | HexGraphIso, native Lean | 149/149 | 33.96 s | 0.059× | 0.086× |
+
+Speedup = track-4 time / entrant time (<1: slower than track 4). Each run had 6 rounds, with the median per instance.
+- **Dense run:** CPU 133, busy 0.0 before and 0.12 after; load average 66 before, 102 after.
+- **Sparse run:** CPU 111, busy 0.15 before and 0.13 after.
+
+Both runs and the exploration run below were concurrent, on different CPUs. Raw samples are in [runs/](runs). The frame-0 figures are [figures/dense/frame-0.png](figures/dense/frame-0.png) and [figures/sparse/frame-0.png](figures/sparse/frame-0.png); the animations are `figures/{dense,sparse}.{gif,mp4}`.
+
+**Track-4 ELFs:**
+- `dense`: SHA-256 `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408`, 73,528 bytes.
+- `sparse`: SHA-256 `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875`, 90,880 bytes.
+
+Both are static and use no libc.
+
+**Stock CompCert ELFs (track 1):**
+- dense `2f3e216e2c947ff4bc0636556fc7e0ed6dcc8d59e8873302746abd18f6f251cd`, the same hash as `experiments/optimization/guarded-stock`;
+- sparse `9e445e8aad6e91d7d7712de1db5371e077ea2bd0be078730d0fc6124dea7a469`.
+
+**HexGraphIso entrants:**
+- `nvDenseBench` `d988c020480f28544d2b6cfa789a1eedbeba7ec9bde3cfa8a728b6653c07894e`;
+- `nvSparseExpected` `fcb9ce7397f0d2cba4a32f21c4bfeedc3405d86cbbc57be2adcb764883fa0042`.
+
+### Corpus: 149 instances, the same graphs for dense and sparse
+
+| Family | Instances | n |
+|---|---:|---|
+| bliss-ag | 3 | 171–351 |
+| bliss-cfi | 16 | 200–500 |
+| bliss-mz | 9 | 160–480 |
+| bliss-triang | 5 | 325–435 |
+| cfi | 7 | 378–1050 |
+| circulant-12 | 8 | 640–3072 |
+| circulant-1248 | 7 | 641–2049 |
+| cubic | 6 | 128–768 |
+| grid | 3 | 1024–2304 |
+| hadamard | 3 | 512–2048 |
+| hypercube | 3 | 512–2048 |
+| johnson | 13 | 378–2016 |
+| kneser | 11 | 231–1326 |
+| latin | 6 | 441–2025 |
+| lattice | 9 | 361–1849 |
+| multipede | 5 | 176–616 |
+| paley | 4 | 577–1181 |
+| projective-plane | 3 | 614–1986 |
+| random | 9 | 512–3072 |
+| shrunken-multipede | 3 | 228–420 |
+| sparse-random | 3 | 1024–3072 |
+| steiner | 5 | 286–1334 |
+| tree | 3 | 1024–3072 |
+| union | 5 | 512–2048 |
+
+The 5 ms floor was applied with the probe's timings, which used a subprocess pipe and ran about 1 ms slower than the runner. With the runner's lower-overhead boundary, the smallest track-4 instances take 1.1 ms; process startup for the static ELF is about 1 ms.
+- Sparse is the faster variant, so on the same graph set many sparse instances sit at 1–3 ms and are startup-dominated.
+- The `bliss-ag` exception (under 5 ms in both variants) is recorded in the manifest.
+
+### Exploration (not frames)
+
+**(a) The existing standalone dense assembly search** (`experiments/optimization/standalone`, ELF `5f972bfe…45c6`, reproduced byte for byte) against track 4 dense, at the same boundary: [runs/explore-standalone-dense](runs/explore-standalone-dense), CPU 40, 6 rounds, all outputs correct.
+- Totals: standalone 52.22 s, track 4 14.72 s.
+- Paired geomean speedup of the standalone over track 4: **0.319×**; total-time ratio **0.282×**.
+- On the 59 instances where track 4 takes over 50 ms (search-dominated, not I/O): geomean 0.326×, total-time ratio 0.284×.
+- The standalone is faster on only 2 of 149 instances (tree2048, tree3072).
+- It still links glibc stdio dynamically. Even so, its search alone is about 3× slower than track 4. Track 3 route (b) would start far below the speed floor; route (a), seeding from track 4's gcc output, starts at it.
+
+**(b) Kraken census** ([census/census.md](census/census.md), [census/census.json](census/census.json); script [kraken_census.py](kraken_census.py)). Every `.text` instruction (llvm-objdump, AT&T) was elaborated by Kraken's own parser at the pinned revision 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21, fetched into `.lake/verified-opt/kraken`. Every `Instr` that elaborates has an interpretation in `Kraken.X64.Semantics`, so "not accepted" means "no decoding and no semantics". The run includes a negative and a positive control.
+- **dense:** 243 of 12,119 instructions are not accepted, in 38 shapes.
+- **sparse:** 277 of 16,209 instructions are not accepted, in 41 shapes.
+
+The gaps, by kind:
+- **Sign extension** `cltq` (dense 101, sparse 108), `cltd` (2) and `cwtl` (1). These are on hot paths: `refine`, `refine_sg`, `othernode0`, `targetcell`, `isautom`, `doref`, `maketargetcell`, `main`, `nv_write`.
+- **`syscall`** (23, all in the freestanding layer) and **`hlt`** (1, `_start`). Track 3 and track 4 need a syscall model in any case.
+- **`btsq $imm, mem`** (1, `nauty`).
+- **SSE2 integer and moves:** `pxor`, `por`, `pand`, `pandn`, `movd`/`movq` between GPR and xmm, `movq` xmm↔mem, `psrldq`, `pcmpeqd`, `psubd`, `psubq`, `paddq`. These appear in `targetcell`, `fmptn`, `doref`, `sortparallel`, `shortprune`, `longprune`, `addpermutation`, `copy_sg`, `memset`, `calloc` and `main`.
+- **SSE3/SSSE3/SSE4.1/SSE4.2 from gcc's default x86-64-v2:** `movddup`, `pabsd` (in `doref`), `pminsd` (in `fmptn`), `pinsrq` (in `nauty` and `addpermutation`), `pmovsxdq`, `pcmpgtq` and `pblendvb` (all in `copy_sg`, sparse only).
+- **Scalar double-precision SSE2:** `movsd`, `comisd`, `mulsd`, `divsd`, `addsd`, `subsd`, `cvtsi2sd`, `cvttsd2si`. These are in `grouporder`, `firstpathnode0`, `extra_level`, `writegroupsize` (group-size arithmetic) and `ran_init_time` (not reachable).
+- **Indirect branches:** `jmp *table(,%reg,8)` for switch tables (29 in each ELF) is accepted once the AT&T `*` is dropped. Kraken models `jmp %reg` and `jmp mem` without it.
+
+`popcnt` and `bsr` (from `-mpopcnt` and `__builtin_clzl`) are accepted.
+
+
+## Track 4: the ELFs
+
+`track4/build.sh` builds both ELFs from scratch and writes `build.json` (copied to [track4/receipt.json](track4/receipt.json)).
+
+1. It fetches the official nauty 2.9.3 tarball (`https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_3.tar.gz`, SHA-256 `9fc4edae04f88a0f5883985be3b39cf7f898fd6cc96e96b9ee25452743cc1b5b`, the hash HexGraphIso's SPEC pins) and runs `./configure --enable-generic` in a fresh copy.
+2. It takes `CC` and `CFLAGS` from the generated makefile, and checks that the makefile's `libnautyL` rule is `-DWORDSIZE=64 <unit>.c`. On this host configure selects **`gcc -O4 -mpopcnt`**. libtool's static-object command is `gcc -O4 -mpopcnt -c -DWORDSIZE=64 nauty.c -o nautyL.o`.
+3. It checks that every pinned file in `c/nauty-2.9.3` matches `SHA256SUMS` and is byte-identical to the tarball's file. This includes `nauty.h` and `naututil.h`, which this configure run regenerates byte for byte.
+4. It compiles:
+   - nauty (`nauty nautil naugraph nausparse schreier naurng`) and the harness (`dense_main.c`, `sparse_main.c`) with `gcc -O4 -mpopcnt -c -DWORDSIZE=64 -Dmalloc=nauty_zalloc`;
+   - `zalloc.c` with `gcc -O4 -mpopcnt -c -DWORDSIZE=64`;
+   - the freestanding layer with the same flags plus `-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -fno-strict-aliasing`.
+
+   It then links with `gcc -static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack`. The exact command lines are in the receipt.
+
+**Deviations from nauty's own build, and why:**
+- `-Dmalloc=nauty_zalloc` comes from the harness contract (`c/flags.sh`): every allocation is zero-filled.
+- `WORDSIZE=64` is nauty's `L` library variant, as the contract requires.
+- The contract's `HAVE_HWPOPCNT=0`/`HAVE_HWLZCNT=0` are **not** used. They exist only because CompCert cannot compile the builtins. Track 4 keeps configure's `HAVE_HWPOPCNT=1`/`HAVE_HWLZCNT=1` (`__builtin_popcountl`/`__builtin_clzl`). The values computed are identical, and so is the output (checked below).
+- libc is replaced by the freestanding layer. libtool, and nauty's other units (traces, gtools, ...), are not used.
+
+**Judgement call:** this gcc build defaults to `--with-arch_64=x86-64-v2` (Amazon Linux 2023). So "no `-march`" still means x86-64-v2 code: SSE3/SSSE3/SSE4.1/SSE4.2/POPCNT. That is gcc's default here, not a flag configure adds, so it is kept, as the plan's "exactly what configure selects" requires. The census below shows the SSE4 instructions this brings in. Pass `-march=x86-64` to get the SSE2 baseline if Kraken coverage makes that preferable; that would be a deliberate deviation.
+
+**Freestanding layer** ([track4/start.S](track4/start.S), [track4/freestanding.c](track4/freestanding.c)):
+- `_start` aligns the stack and calls `nv_start`, which runs `main`, flushes and exits.
+- The only system calls are `read` (fd 0), `write` (fd 1; fd 2 only for the malformed-input diagnostic), `mmap` (anonymous) and `exit`.
+- `nv_read`/`nv_write` reproduce `io_stdio.c`'s text format (`scanf("%ld")`, `printf("%ld\n")`) with 64 KiB buffers.
+- `malloc` is a bump allocator over mmap'd 4 MiB chunks that never reuses memory. `free` is a no-op. gcc compiles `zalloc.c`'s malloc-and-zero loop into `calloc`. The layer's `calloc` zero-fills explicitly, so zero-filling does not rely on the kernel.
+- The layer supplies `memset` and `memcpy`, which gcc emits.
+- The libc entry points nauty reaches only on paths the pinned configuration never takes are traps that exit with status 127. These are `fprintf`, `fwrite`, `putc`, `fputc`, `gettimeofday` and the `stdin`/`stdout`/`stderr` objects.
+- No `.init_array`, no TLS, no dynamic section.
+
+**Checks:**
+- Two builds in different directories give the same hashes.
+- `track4/check_fixtures.sh` finds all 104 fixture runs (52 graphs × 2 variants) byte-identical to the stock CompCert binaries and to the recorded golden outputs.
+- `expected.py` finds the same on all 149 × 2 corpus instance-variants.
+
+## Corpus
+
+[corpus.py](corpus.py) does the following.
+- **`generate`** imports hex-dev's `scripts/bench/graphiso_corpus.py` read-only, with `--max-n 3072 --max-hard-n 2048`, the arguments of its comparison sweep. That gives 333 graphs in 20 families. It adds the 64 bliss graphs from the pinned archives of `experiments/threeway/bliss.py`, then encodes each graph once from a sorted edge list for both harnesses. The hex-dev file hash and its last commit are recorded in the manifest.
+- **`probe`** times the track-4 ELFs whole-process on all 397 candidates, with a 10 s timeout.
+- **`select`** applies the trim rule:
+  1. Keep an instance only if track 4 finishes within 5 s in both variants and takes at least 5 ms in at least one. A family with fewer than 3 such instances keeps its 3 largest under 5 s; this applies only to `bliss-ag`, which never reaches 5 ms.
+  2. Then, while the dense total exceeds 15 s, drop the largest remaining instance of the family with the largest dense total. Never take a family below 3 instances.
+- **`materialize`** regenerates exactly the manifest's inputs and checks their hashes.
+
+[corpus/manifest.json](corpus/manifest.json) pins, for every kept instance:
+- the input SHA-256 for both encodings;
+- the expected output's SHA-256 and length for both variants;
+- the probe times;
+- every dropped candidate, with its reason.
+
+[expected.py](expected.py) produces the expected output with HexGraphIso. That is `nvDenseBench` (experiments/threeway/DenseBench.lean, no arguments) for dense and `nvSparseExpected` for sparse; both print `TraceRun.emitted` generators, labelling, orbits, canonical graph and statistics. It then requires stock CompCert and track 4 to reproduce that output byte for byte. All 298 instance-variants agreed.
+
+## Runner
+
+[bench.py](bench.py) is the consolidated whole-process runner. Entrants are listed in [entrants.json](entrants.json).
+
+- **Boundary.** Each observation is one fresh process, with stdin a file and stdout a tmpfs file. Wall time runs from just before fork/exec to the return of `wait4`.
+- **Checks on every observation.** Exit status 0, empty stderr, and the SHA-256 of the whole output equal to the manifest's expected output. A mismatch aborts the run.
+- **CPU.** Runner and child are pinned to one CPU. `--cpu auto` picks the least busy CPU over 5 s. The selected CPU's busy fraction, the host mean and the load average are recorded before and after the run.
+- **Schedule.** At least 6 rounds per instance. The entrant orders are position balanced: every permutation equally often for up to three entrants. The instance order is shuffled from the seed.
+- **Timeouts.** A timeout is recorded as `timeout`, and that entrant's remaining rounds on the instance are recorded as `skipped-after-timeout`. It is never imputed; the cactus curve just stops earlier.
+- **Records.**
+  - `run.json`: seed, CPU, CPU model, load, toolchains, repository revision, manifest hash, entrant hashes.
+  - `samples.csv`: every raw sample with wall, user and system time.
+  - `cases.csv`: the per-instance median.
+
+## Plots
+
+- [cactus.py](cactus.py) renders one frame and variant. The x-axis is instances solved; the y-axis is the per-instance median wall time on a log scale. The caption names the artifact and theorem, plus each curve's solved count, paired geometric-mean speedup and total-time ratio against track 4.
+- [animate.py](animate.py) renders every frame of [frames.json](frames.json) to a PNG per variant, then assembles `<variant>.gif` and `<variant>.mp4`. The MP4 uses the ffmpeg shipped in `imageio-ffmpeg`.
+- Track 4 is grey and labelled "proof pending". HexGraphIso is dashed.
+- Committed outputs are in [figures/](figures).
+
+```sh
+python3 -m venv .lake/verified-opt/plot-env
+.lake/verified-opt/plot-env/bin/pip install matplotlib==3.10.8 imageio-ffmpeg==0.8.2
+.lake/verified-opt/plot-env/bin/python experiments/verified-opt/animate.py \
+    experiments/verified-opt/frames.json experiments/verified-opt/figures
+```
+
+## Reproduce
+
+```sh
+# stock CompCert binaries (track 1 baseline); CompCert configured at /tmp/CompCert
+scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-dense --check
+scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-sparse --sparse --check
+experiments/verified-opt/track4/build.sh
+experiments/verified-opt/track4/check_fixtures.sh .lake/verified-opt/track4 \
+    .lake/verified-opt/stock-dense/dense .lake/verified-opt/stock-sparse/sparse
+lake build nvDenseBench nvSparseExpected
+python3 experiments/verified-opt/corpus.py materialize experiments/verified-opt/corpus/manifest.json .lake/verified-opt/inputs
+python3 experiments/verified-opt/bench.py experiments/verified-opt/entrants.json dense  NEW_DIR --cpu auto
+python3 experiments/verified-opt/bench.py experiments/verified-opt/entrants.json sparse NEW_DIR --cpu auto
+# Kraken census (pinned checkout built with `lake build Kraken.X64.Parser`)
+python3 experiments/verified-opt/kraken_census.py KRAKEN_CHECKOUT \
+    .lake/verified-opt/track4/dense .lake/verified-opt/track4/sparse --out OUT
+```
+
+To rebuild the corpus from scratch, run `corpus.py generate DIR`, then `probe DIR/candidates.json PROBE.json --cpu N`, then `select`, then `expected.py`. Probe timings depend on the host, so a re-selection on another machine can differ; the committed manifest is the corpus.

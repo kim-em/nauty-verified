@@ -1,0 +1,72 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 6,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 133,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "133": 0.0
+    },
+    "host_mean": 0.2755,
+    "loadavg": [
+      66.41,
+      63.09,
+      51.32
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "133": 0.1224
+    },
+    "host_mean": 0.4021,
+    "loadavg": [
+      85.2,
+      103.23,
+      101.85
+    ]
+  },
+  "started": "2026-12-12T04:48:05Z",
+  "seconds": 1669.2,
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "678fd341d5a91922210b7b2c4bff86bdd804f2e2",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track1-stock-compcert",
+      "role": "track1",
+      "path": ".lake/verified-opt/stock-dense/dense",
+      "build": "scripts/build_binary.sh .lake/packages/compcert4lean /tmp/CompCert .lake/verified-opt/stock-dense --check",
+      "sha256": "2f3e216e2c947ff4bc0636556fc7e0ed6dcc8d59e8873302746abd18f6f251cd"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    },
+    {
+      "label": "hexgraphiso",
+      "role": "hexgraphiso",
+      "path": ".lake/build/bin/nvDenseBench",
+      "build": "lake build nvDenseBench (experiments/threeway/DenseBench.lean, no arguments: one search, whole process)",
+      "sha256": "d988c020480f28544d2b6cfa789a1eedbeba7ec9bde3cfa8a728b6653c07894e"
+    }
+  ],
+  "failure": null
+}

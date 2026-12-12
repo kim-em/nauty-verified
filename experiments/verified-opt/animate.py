@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 from PIL import Image
 
@@ -53,7 +54,7 @@ def main():
                        duration=[ms] * (len(images) - 1) + [2 * ms], loop=0)
         exe = ffmpeg()
         if exe:
-            listing = folder / "frames.txt"
+            listing = Path(tempfile.mkdtemp()) / "frames.txt"
             listing.write_text("".join(f"file '{p.resolve()}'\nduration {args.seconds * (2 if i == len(paths) - 1 else 1)}\n"
                                        for i, p in enumerate(paths)) + f"file '{paths[-1].resolve()}'\n")
             subprocess.run([exe, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing),

@@ -1,0 +1,16 @@
+{
+  "dense": {
+    "0": [
+      "Track 1: stock CompCert4Lean: 149/149 solved; vs track 4 geomean speedup 0.625x, total-time ratio 0.652x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.59 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x"
+    ]
+  },
+  "sparse": {
+    "0": [
+      "Track 1: stock CompCert4Lean: 149/149 solved; vs track 4 geomean speedup 0.517x, total-time ratio 0.477x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.91 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x"
+    ]
+  }
+}
