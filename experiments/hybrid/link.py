@@ -1,4 +1,7 @@
-"""Print the compiler's externalized assembly, assemble the leaf, and link both objects."""
+"""Print the compiler's externalized assembly, assemble the replaced routines, and link the objects.
+
+The dense program also calls `refine_cells`, linked from `asm/refine_cells.S`;
+the sparse program does not link `naugraph`."""
 import json
 import os
 from pathlib import Path
@@ -18,10 +21,17 @@ def link(c4l, compcert, original, out, kind="dense"):
         raise ValueError(response.stdout)
     subprocess.run([cc, "-c", out / f"{kind}.s", "-o", out / f"{kind}.o"], check=True)
     subprocess.run([cc, "-c", here.parent / "kraken/nextelement.S", "-o", out / "leaf.o"], check=True)
+    routines = [("nextelement", out / "leaf.o")]
+    if kind == "dense":
+        subprocess.run([cc, "-c", here / "asm/refine_cells.S", "-o", out / "cells.o"], check=True)
+        routines.append(("refine_cells", out / "cells.o"))
     # Require an actual reference resolved by the linker across these objects.
-    if "nextelement" not in subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split():
-        raise ValueError("compiled callers have no external nextelement reference")
-    subprocess.run([cc, "-no-pie", "-o", out / f"{kind}-hybrid", out / f"{kind}.o", out / "leaf.o",
+    undefined = subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split()
+    for name, _ in routines:
+        if name not in undefined:
+            raise ValueError(f"compiled callers have no external {name} reference")
+    subprocess.run([cc, "-no-pie", "-o", out / f"{kind}-hybrid", out / f"{kind}.o",
+                    *[obj for _, obj in routines],
                     original / "io_stdio.o", compcert / "runtime/libcompcert.a"], check=True)
 
 
