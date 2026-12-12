@@ -251,6 +251,36 @@ This is the first proved entrant whose geomean is at least as fast as track 4's.
 
 **Host load.** CPU 9 was idle before and after. The load average was 21–31.
 
+### Frame 12 (dense and sparse): track 1 with Constprop, CSE and Deadcode
+
+These artifacts are track 1's proved builds with CompCert's Constprop, CSE and Deadcode passes inside the compile equation (opt/track1 @ 77b6fee). The C source is unchanged: isautomw2 for dense and bcout for sparse. I copied both ELFs and checked their hashes.
+- **Dense ELF:** `3e1b9b249cead04a4718aff8d617bf701b3e2c11335c36a9f86492b3aaad4703`.
+- **Sparse ELF:** `a44b9adb2d1601e0737724df2f955d38217c1f2a338bf88ca1b0fd160abc3448`.
+- **Theorems:** `Candidate.Correct` (dense) and `SparseCandidate.Correct` (sparse), both proved by `candidateCertified`.
+- **Audit:** `.lake/guard-trio-dense.log` lines 74075–74077 and `.lake/guard-trio-sparse.log` lines 73652–73654 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed".
+
+**Run.** Every output matched the expected output in both variants.
+- [runs/frame12-dense](runs/frame12-dense) interleaves the dense build with isautomw2 (frame 9), the track 2 refine_cells hybrid (frame 11) and track 4 for 8 rounds.
+- [runs/frame12-sparse](runs/frame12-sparse) interleaves the sparse build with bcout (frame 10), the sparse track 2 hybrid and track 4 for 8 rounds.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs isautomw2 (geomean, total) |
+|---|---:|---:|---:|
+| track 2 refine_cells | 11.87 s | 1.009×, 1.231× | 1.166×, 1.137× |
+| track 1 trio | 13.04 s | 0.885×, 1.120× | 1.023×, 1.035× (0.877×, 0.910× vs track 2) |
+| track 1 isautomw2 | 13.49 s | 0.865×, 1.083× | 1 |
+| track 4 | 14.61 s | 1 | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs bcout (geomean, total) |
+|---|---:|---:|---:|
+| track 1 trio | 5.12 s | 0.572×, 0.561× | 1.034×, 1.043× (1.095×, 1.155× vs track 2) |
+| track 1 bcout | 5.34 s | 0.553×, 0.538× | 1 |
+| track 2 hybrid | 5.91 s | 0.522×, 0.486× | — |
+| track 4 | 2.87 s | 1 | — |
+
+**Host load.** The host was heavily loaded throughout.
+- **Dense:** CPU 143 was 36% busy before and 3% after, and the load average was 74–145. Absolute times are about 5% above frame 11, but the paired ratios match (isautomw2 against track 4 is 0.865× here and 0.866× in frame 11).
+- **Sparse:** the first run, kept as [runs/frame12-sparse-busy](runs/frame12-sparse-busy), was on a CPU that was 56–80% busy. I re-ran it on CPU 46, which was 3–4% busy. The paired ratios of the two sparse runs agree to within 0.003.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
