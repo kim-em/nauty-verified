@@ -23,13 +23,397 @@ structure Wf (P : Par) (s : St) : Prop where
   last : s.ptn (P.n - 1) ≤ P.level
   code : s.longcode < 32768
 
+/-- The scan keeps `ScanInv` to its end. -/
+theorem scan_inv {n : Nat} {level : Int} {cnt : Nat → Int} {cell1 cell2 bmin bmax : Nat} :
+    ∀ (k i : Nat) (st : Scan), ScanInv n level cnt cell1 cell2 bmin bmax i st → bmin ≤ i →
+      i + k = bmax + 1 → ScanInv n level cnt cell1 cell2 bmin bmax (bmax + 1) (scan level cell1 cell2 k i st)
+  | 0, i, st, h, _, hk => by simp only [scan]; rw [show i = bmax + 1 by omega] at h; exact h
+  | k + 1, i, st, h, hi, hk => by
+    simp only [scan]
+    exact scan_inv k (i + 1) _ (h.step hi (by omega)) (by omega) (by omega)
+
+/-- The scan writes only `level` into `ptn`. -/
+theorem scan_ptn (level : Int) (cell1 cell2 : Nat) (R : Nat → Int → Prop) (hl : ∀ j, R j level) :
+    ∀ (k i : Nat) (st : Scan), (∀ j, R j (st.ptn j)) → ∀ j, R j ((scan level cell1 cell2 k i st).ptn j)
+  | 0, i, st, h => by simp only [scan]; exact h
+  | k + 1, i, st, h => by
+    simp only [scan]
+    refine scan_ptn level cell1 cell2 R hl k (i + 1) _ ?_
+    intro j
+    by_cases hb : st.bucket i = 0
+    · have e : scanStep level cell1 cell2 i st = st := by simp [scanStep, hb]
+      rw [e]; exact h j
+    · rw [scanStep_eq _ _ _ _ _ hb]
+      simp only
+      split
+      · simp only [upd]; split
+        · exact hl j
+        · exact h j
+      · exact h j
+
+/-- The placement keeps `PlaceInv` to the end of the cell. -/
+theorem place_inv {n : Nat} {cnt : Nat → Int} {cell1 cell2 bmin bmax : Nat} {S : Nat → Int} (lab : Nat → Int)
+    (hcnt : ∀ j, cell1 ≤ j → j ≤ cell2 → bmin ≤ (cnt j).toNat ∧ (cnt j).toNat ≤ bmax)
+    (hS : ∀ v, bmin ≤ v → v ≤ bmax → 0 < N cnt cell1 cell2 v →
+      (cell1 : Int) ≤ S v ∧ S v + N cnt cell1 cell2 v ≤ cell2 + 1)
+    (hlab : ∀ j, cell1 ≤ j → j ≤ cell2 → 0 ≤ lab j ∧ lab j < n) :
+    ∀ (k i : Nat) (bucket wp : Nat → Int), PlaceInv n cnt cell1 cell2 bmin bmax S i bucket wp →
+      cell1 ≤ i → i + k = cell2 + 1 →
+      PlaceInv n cnt cell1 cell2 bmin bmax S (cell2 + 1) (place cnt lab k i bucket wp).1
+        (place cnt lab k i bucket wp).2
+  | 0, i, bucket, wp, h, _, hk => by simp only [place]; rw [show i = cell2 + 1 by omega] at h; exact h
+  | k + 1, i, bucket, wp, h, hi, hk => by
+    simp only [place]
+    obtain ⟨-, -, h'⟩ := h.step lab hi (by omega) hcnt hS (hlab i hi (by omega))
+    exact place_inv lab hcnt hS hlab k (i + 1) _ _ h' (by omega) (by omega)
+
 /-- The model's `cell` keeps `Wf`. -/
 theorem cell_wf (P : Par) (st st' : St) (cell1 cell2 : Nat) (hc : cell1 < cell2) (hc2 : cell2 < P.n)
     (hlv : -2 ^ 31 ≤ P.level ∧ P.level < 2 ^ 31)
     (hwf : Wf P st) (hcell : cell P cell1 cell2 st = some st') : Wf P st' := by
-  sorry
+  obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ :=
+    members_spec P st.lab (cell2 + 1 - cell1) cell1 st.count (P.n + 1) 0
+  generalize hR : members P st.lab (cell2 + 1 - cell1) cell1 st.count (P.n + 1) 0 = R
+    at hr1 hr2 hr3 hr4 hr5
+  obtain ⟨cnt, bmin, bmax⟩ := R
+  simp only at hr1 hr2 hr3 hr4 hr5
+  simp only [cell, hR] at hcell
+  by_cases hb : bmin = bmax
+  · rw [if_pos hb] at hcell
+    cases hcell
+    exact ⟨hwf.lab, hwf.ptn, hwf.last, mash_lt _ _⟩
+  rw [if_neg hb] at hcell
+  by_cases hbx : bmax > P.n + 1
+  · rw [if_pos hbx] at hcell; cases hcell
+  rw [if_neg hbx] at hcell
+  simp only [Option.some.injEq] at hcell
+  subst hcell
+  have hcnt : ∀ j, cell1 ≤ j → j ≤ cell2 → bmin ≤ (cnt j).toNat ∧ (cnt j).toNat ≤ bmax := by
+    intro j h1 h2
+    have e := hr2 j h1 (by omega)
+    have := hr3 j h1 (by omega)
+    rw [e, Int.toNat_natCast]; omega
+  have hbm1 : bmin ≤ bmax := by have := hcnt cell1 (by omega) (by omega); omega
+  have hbk : ∀ v, bmin ≤ v → v ≤ bmax →
+      fill cnt (zero st.bucket (bmax + 1 - bmin) bmin) (cell2 + 1 - cell1) cell1 v =
+        N cnt cell1 cell2 v := by
+    intro v h1 h2
+    rw [fill_eq, zero_eq, if_pos ⟨h1, by omega⟩]
+    simp [N]
+  generalize hS0 : (⟨cell1, -1, fill cnt (zero st.bucket (bmax + 1 - bmin) bmin) (cell2 + 1 - cell1) cell1,
+    st.ptn, st.active, st.numcells, st.hint, st.maxpos, st.longcode⟩ : Scan) = S0
+  have hinv := ScanInv.init (n := P.n) (level := P.level) (cnt := cnt) (cell1 := cell1) (cell2 := cell2)
+    (bmin := bmin) (bmax := bmax) S0 (by rw [← hS0]) (by rw [← hS0]) (by rw [← hS0]; exact hbk)
+    (fun j h1 h2 => (hcnt j h1 h2).1) (by rw [← hS0]; exact hwf.last) (by rw [← hS0]; exact hwf.code)
+    (Nat.le_of_lt hc)
+  have hsc := scan_inv (bmax + 1 - bmin) bmin S0 hinv (Nat.le_refl _) (by omega)
+  have hfin := ScanInv.final hsc (Nat.le_of_lt hc) (fun j h1 h2 => (hcnt j h1 h2).2)
+  have hpl := place_inv (n := P.n) st.lab hcnt (fun v h1 h2 h3 => hsc.start v h1 (by omega) h3)
+    (fun j _ h2 => hwf.lab j (by omega)) (cell2 + 1 - cell1) cell1 _ st.workperm (PlaceInv.init _ _)
+    (Nat.le_refl _) (by omega)
+  refine ⟨fun i hi => ?_, fun j _ => ?_, hsc.last, hsc.code⟩
+  · dsimp only
+    rw [copy_eq]
+    split
+    · rename_i hin
+      refine PlaceInv.final hpl ?_ i hin.1 (by omega)
+      intro p hp1 hp2
+      exact hsc.cover p hp1 (by omega)
+    · exact hwf.lab i hi
+  · refine scan_ptn P.level cell1 cell2 (fun j x => j < P.n → -2 ^ 31 ≤ x ∧ x < 2 ^ 31) (fun _ _ => hlv)
+      _ _ S0 ?_ j (by assumption)
+    intro j hj
+    rw [← hS0]
+    exact hwf.ptn j hj
 
 variable [Kraken.WellFormedLayout cells]
+
+/-- Sequencing a block with what follows it (as `At.seq` in `CellsLoopA`). -/
+private theorem at_seq {pc K : Nat} {s : MachineData} {r : Reg64s} {z : RegZmms} {m : DataMem} {df : Bool}
+    {P : MachineState → Prop} (h1 : At pc s (Post K r z m df))
+    (h2 : ∀ d : MachineData, d.regs = r → d.zmms = z → d.dmem = m → d.df = df → At K d P) :
+    At pc s P := by
+  unfold At at *
+  refine eventually_trans _ _ _ _ h1 ?_
+  rintro ⟨d, pc'⟩ ⟨hpc, hr, hz, hm, hdf⟩
+  simp only at hpc hr hz hm hdf
+  subst hpc
+  exact h2 d hr hz hm hdf
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem toInt_ofInt_zero : (BitVec.ofInt 32 0).toInt = 0 := by decide
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem toNat_ofInt32' (x : Int) : ((BitVec.ofInt 32 x).toNat : Int) = x % 2 ^ 32 := by
+  rw [BitVec.toNat_ofInt]; simp; omega
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem ofInt32_succ (x : Int) : BitVec.ofInt 32 x + 1 = BitVec.ofInt 32 (x + 1) := by
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_add, BitVec.toInt_ofInt, BitVec.toInt_ofInt]
+  simp only [show (1 : BitVec 32).toInt = 1 by decide]
+  rw [Int.bmod_add_bmod]
+
+/-- Close a region-list equation after a store. -/
+syntax "kregs" "[" Lean.Parser.Tactic.simpArg,* "]" : tactic
+macro_rules
+  | `(tactic| kregs [$args,*]) => `(tactic| (
+    simp only [Ctx.regions, List.set_cons_succ, List.set_cons_zero, List.getElem_cons_succ,
+      List.getElem_cons_zero, $args,*]
+    try rfl))
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem toNat_ofNat32' (v : Nat) (h : v < 2 ^ 32) : ((BitVec.ofNat 32 v).toNat : Int) = v := by
+  simp [Nat.mod_eq_of_lt h]
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem a92 (A : BitVec 64) : A + 92#64 = (A + 92) + BitVec.ofNat 64 (4 * 0) := by bv_omega
+
+omit [Kraken.WellFormedLayout cells] in
+private theorem a96 (A : BitVec 64) : A + 96#64 = (A + 92) + BitVec.ofNat 64 (4 * 1) := by bv_omega
+
+section loops
+variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (S : St) (r1 : Reg64s) (z : RegZmms) (df : Bool)
+  (Q : MachineState → Prop)
+include h
+
+
+omit [Kraken.WellFormedLayout cells] h in
+private theorem hint_load {s : St} {m : DataMem} (hm : E.Img s m) (h : E.Ok lc) :
+    Mem.loadInt m (E.A + 92#64) 4 = some (s.hint % 2 ^ 32) := by
+  rw [a92]; exact h.load_int hm 7 (by simp [Ctx.regions]) (hmf s) rfl 0 (by simp [Ctx.regions])
+
+omit [Kraken.WellFormedLayout cells] h in
+private theorem maxpos_load {s : St} {m : DataMem} (hm : E.Img s m) (h : E.Ok lc) :
+    Mem.loadInt m (E.A + 96#64) 4 = some (s.maxpos % 2 ^ 32) := by
+  rw [a96]; exact h.load_int hm 7 (by simp [Ctx.regions]) (hmf s) rfl 1 (by simp [Ctx.regions])
+
+omit [Kraken.WellFormedLayout cells] h in
+private theorem hint_store {s : St} {m : DataMem} (hm : E.Img s m) (h : E.Ok lc) (x : Int) :
+    E.Img { s with hint := x } (Mem.storeInt m (E.A + 92#64) 4 (BitVec.ofInt 32 x).toInt) := by
+  rw [a92]
+  exact h.store_int hm 7 (by simp [Ctx.regions]) (hmf s) rfl 0 (by simp [Ctx.regions]) x _
+    (by kregs [hmf_hint])
+
+omit [Kraken.WellFormedLayout cells] h in
+private theorem maxpos_store {s : St} {m : DataMem} (hm : E.Img s m) (h : E.Ok lc) (x : Int) :
+    E.Img { s with maxpos := x } (Mem.storeInt m (E.A + 96#64) 4 (BitVec.ofInt 32 x).toInt) := by
+  rw [a96]
+  exact h.store_int hm 7 (by simp [Ctx.regions]) (hmf s) rfl 1 (by simp [Ctx.regions]) x _
+    (by kregs [hmf_maxpos])
+
+/-- `.Lzero`: `bucket[i] = 0` for `i ∈ [i, bmax]`. -/
+theorem loop_zero (bmax : Nat) (hbx : bmax ≤ E.P.n + 1) (hrsi : r1.rsi.toBitVec = BitVec.ofNat 64 bmax)
+    (hr15 : r1.r15.toBitVec = E.bucket) (res : Nat → Int)
+    (cont : ∀ d : MachineData, d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 (bmax + 1)) } →
+      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 88 d Q) :
+    ∀ t i (b : Nat → Int) (d : MachineData), i + t = bmax + 1 → 0 < t → zero b t i = res →
+      d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
+      E.Img { S with bucket := b } d.dmem → At 83 d Q := by
+  have hn31 := h.n_lt
+  have := h.n_le
+  have := h.m_lt
+  intro t
+  induction t with
+  | zero => intro i b d _ ht; omega
+  | succ t ih =>
+    intro i b d hk _ hres hd hz hdf himg
+    have hl : Mem.loadInt d.dmem (E.bucket + BitVec.ofNat 64 (4 * i)) 4 = some (b i % 2 ^ 32) :=
+      h.load_int himg 5 (by simp [Ctx.regions]) b rfl i (by simp [Ctx.regions]; omega)
+    refine at_seq (blk_zero d E.bucket i bmax (by omega) (by omega) (by rw [hd]) (by rw [hd]; exact hrsi)
+      (by rw [hd]; exact hr15) (by rw [hl]; rfl)) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    have himg1 : E.Img { S with bucket := upd b i 0 } d1.dmem := by
+      rw [hm1, ← toInt_ofInt_zero]
+      exact h.store_int himg 5 (by simp [Ctx.regions]) b rfl i (by simp [Ctx.regions]; omega) _ _ rfl
+    have hres' : zero (upd b i 0) t (i + 1) = res := hres
+    by_cases hc : i + 1 ≤ bmax
+    · rw [if_pos hc]
+      exact ih (i + 1) _ d1 (by omega) (by omega) hres' (by rw [hr1, hd]) (by rw [hz1, hz])
+        (by rw [hdf1, hdf]) himg1
+    · rw [if_neg hc]
+      have ht0 : t = 0 := by omega
+      subst ht0
+      have hi : i = bmax := by omega
+      subst hi
+      refine cont d1 (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
+      rw [← hres']; exact himg1
+
+/-- `.Lfill`: `++bucket[count[i]]` for `i ∈ [i, cell2]`. -/
+theorem loop_fill (lo cell2 : Nat) (hc2 : cell2 < E.P.n)
+    (hcnt : ∀ j, lo ≤ j → j ≤ cell2 → 0 ≤ S.count j ∧ S.count j ≤ E.P.n + 1)
+    (hrbx : r1.rbx.toBitVec = E.count) (hr15 : r1.r15.toBitVec = E.bucket)
+    (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (res : Nat → Int)
+    (cont : ∀ (d : MachineData) (a : UInt64),
+      d.regs = { r1 with rdx := a, rax := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
+      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 95 d Q) :
+    ∀ t i (b : Nat → Int) (d : MachineData) (a : UInt64), i + t = cell2 + 1 → 0 < t → lo ≤ i →
+      fill S.count b t i = res →
+      d.regs = { r1 with rdx := a, rax := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
+      E.Img { S with bucket := b } d.dmem → At 89 d Q := by
+  have hn31 := h.n_lt
+  have := h.n_le
+  have := h.m_lt
+  intro t
+  induction t with
+  | zero => intro i b d a _ ht; omega
+  | succ t ih =>
+    intro i b d a hk _ hlo hres hd hz hdf himg
+    obtain ⟨hc0, hc1⟩ := hcnt i hlo (by omega)
+    have hcv : S.count i = ((S.count i).toNat : Int) := (Int.toNat_of_nonneg hc0).symm
+    have hl : Mem.loadInt d.dmem (E.count + BitVec.ofNat 64 (4 * i)) 4 = some (S.count i % 2 ^ 32) :=
+      h.load_int himg 3 (by simp [Ctx.regions]) S.count rfl i (by simp [Ctx.regions]; omega)
+    have hlb : Mem.loadInt d.dmem (E.bucket + BitVec.ofNat 64 (4 * (S.count i).toNat)) 4 =
+        some (b (S.count i).toNat % 2 ^ 32) :=
+      h.load_int himg 5 (by simp [Ctx.regions]) b rfl (S.count i).toNat (by simp [Ctx.regions]; omega)
+    refine at_seq (blk_fill d E.count E.bucket i (S.count i).toNat cell2 (BitVec.ofInt 32 (b (S.count i).toNat))
+      (by omega) (by omega) (by omega) (by rw [hd]; exact hrbx) (by rw [hd]) (by rw [hd]; exact hr15)
+      (by rw [hd]; exact hr9) ?_ ?_) ?_
+    · rw [hl, toNat_ofNat32' _ (by omega)]; congr 1; omega
+    · rw [hlb, toNat_ofInt32']
+    intro d1 hr1 hz1 hm1 hdf1
+    have himg1 : E.Img { S with bucket := upd b (S.count i).toNat (b (S.count i).toNat + 1) } d1.dmem := by
+      rw [hm1, ofInt32_succ]
+      exact h.store_int himg 5 (by simp [Ctx.regions]) b rfl _ (by simp [Ctx.regions]; omega) _ _ rfl
+    have hres' : fill S.count (upd b (S.count i).toNat (b (S.count i).toNat + 1)) t (i + 1) = res := hres
+    by_cases hc : i + 1 ≤ cell2
+    · rw [if_pos hc]
+      exact ih (i + 1) _ d1 _ (by omega) (by omega) (by omega) hres' (by rw [hr1, hd]) (by rw [hz1, hz])
+        (by rw [hdf1, hdf]) himg1
+    · rw [if_neg hc]
+      have ht0 : t = 0 := by omega
+      subst ht0
+      have hi : i = cell2 := by omega
+      subst hi
+      refine cont d1 _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
+      rw [← hres']; exact himg1
+
+/-- The memory image during the group scan. -/
+def scanSt (S : St) (sc : Scan) : St :=
+  { S with bucket := sc.bucket, ptn := sc.ptn, active := sc.active, numcells := sc.numcells,
+           hint := sc.hint, maxpos := sc.maxpos }
+
+/-- Instructions 131-139: `ptn[c2 - 1] = level` if the group ends inside the cell; `c1 = c2`. -/
+theorem grp_ptn (sc : Scan) (c2 cell2 : Nat) (h1 : 1 ≤ c2) (h2 : c2 < 2 ^ 31) (hc2 : cell2 < E.P.n)
+    (d : MachineData) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
+    (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2) (hrdi : d.regs.rdi.toBitVec = E.A)
+    (himg : E.Img (scanSt S sc) d.dmem)
+    (cont : ∀ (d' : MachineData) (a b e : UInt64),
+      d'.regs = { d.regs with rax := a, rcx := b, r11 := e, r8 := .ofBitVec (BitVec.ofNat 64 c2) } →
+      d'.zmms = d.zmms → d'.df = d.df →
+      E.Img (scanSt S (if (c2 : Int) ≤ cell2 then { sc with ptn := upd sc.ptn (c2 - 1) E.P.level } else sc))
+        d'.dmem → At 140 d' Q) :
+    At 131 d Q := by
+  have hn31 := h.n_lt
+  refine at_seq (blk_gptn d c2 cell2 h2 (by omega) hrdx hr9) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  by_cases hc : cell2 < c2
+  · rw [if_pos hc]
+    refine at_seq (blk_gc1 d1 c2 (by omega) (by rw [hr1]; exact hrdx)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine cont d2 d.regs.rax d.regs.rcx d.regs.r11 (by rw [hr2, hr1]) (by rw [hz2, hz1])
+      (by rw [hdf2, hdf1]) ?_
+    rw [if_neg (by omega), hm2, hm1]; exact himg
+  · rw [if_neg hc]
+    have h16 : Mem.loadInt d1.dmem (E.A + 16#64) 8 = some (E.ptn.toNat : Int) := by
+      rw [hm1, h.load_struct himg 16 8 (by omega)]; exact h.p_ptn
+    have h72 : Mem.loadInt d1.dmem (E.A + 72#64) 4 = some ((BitVec.ofInt 32 E.P.level).toNat : Int) := by
+      rw [hm1, h.load_struct himg 72 4 (by omega), toNat_ofInt32']; exact h.f_level
+    have hl : Mem.loadInt d.dmem (E.ptn + BitVec.ofNat 64 (4 * (c2 - 1))) 4 = some (sc.ptn (c2 - 1) % 2 ^ 32) :=
+      h.load_int himg 1 (by simp [Ctx.regions]) sc.ptn rfl (c2 - 1) (by simp [Ctx.regions]; omega)
+    refine at_seq (blk_gptnw d1 E.A E.ptn (BitVec.ofInt 32 E.P.level) c2 h1 h2 (by rw [hr1]; exact hrdi)
+      (by rw [hr1]; exact hrdx) h16 h72 (by rw [hm1, hl]; rfl)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine at_seq (blk_gc1 d2 c2 (by omega) (by rw [hr2, hr1]; exact hrdx)) ?_
+    intro d3 hr3 hz3 hm3 hdf3
+    refine cont d3 _ _ _ (by rw [hr3, hr2, hr1]) (by rw [hz3, hz2, hz1]) (by rw [hdf3, hdf2, hdf1]) ?_
+    rw [if_pos (by omega), hm3, hm2, hm1]
+    exact h.store_int himg 1 (by simp [Ctx.regions]) sc.ptn rfl (c2 - 1) (by simp [Ctx.regions]; omega) _ _ rfl
+
+/-- Instructions 120-130 on the image: `++*numcells`, `ADDELEMENT(active, c1)`. -/
+theorem grp_add (sc : Scan) (c1 : Nat) (hc1 : c1 < E.P.n) (d : MachineData)
+    (hrdi : d.regs.rdi.toBitVec = E.A) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c1)
+    (himg : E.Img (scanSt S sc) d.dmem)
+    (cont : ∀ (d' : MachineData) (a e f : UInt64),
+      d'.regs = { d.regs with rax := a, r11 := e, rcx := f } → d'.zmms = d.zmms → d'.df = d.df →
+      E.Img (scanSt S { sc with active := addElt sc.active c1, numcells := sc.numcells + 1 }) d'.dmem →
+      At 131 d' Q) :
+    At 119 d Q := by
+  have hn31 := h.n_lt
+  have hnm := h.n_le
+  have h24 : Mem.loadInt d.dmem (E.A + 24#64) 8 = some (E.nc.toNat : Int) := by
+    rw [h.load_struct himg 24 8 (by omega)]; exact h.p_nc
+  have hy : Mem.loadInt d.dmem (E.nc + BitVec.ofNat 64 (4 * 0)) 4 = some (ncf (scanSt S sc) 0 % 2 ^ 32) :=
+    h.load_int himg 2 (by simp [Ctx.regions]) (ncf (scanSt S sc)) rfl 0 (by simp [Ctx.regions])
+  simp only [Nat.mul_zero, BitVec.add_zero] at hy
+  have himg1 : E.Img (scanSt S { sc with numcells := sc.numcells + 1 })
+      (Mem.storeInt d.dmem E.nc 4 (BitVec.ofInt 32 (sc.numcells + 1)).toInt) := by
+    have := h.store_int himg 2 (by simp [Ctx.regions]) (ncf (scanSt S sc)) rfl 0 (by simp [Ctx.regions])
+      (sc.numcells + 1) (scanSt S { sc with numcells := sc.numcells + 1 }) (by
+        rw [show scanSt S { sc with numcells := sc.numcells + 1 } =
+          { scanSt S sc with numcells := sc.numcells + 1 } from rfl]
+        kregs [ncf_upd])
+    rw [show E.nc = E.nc + BitVec.ofNat 64 (4 * 0) by simp]
+    exact this
+  have h40 : Mem.loadInt (Mem.storeInt d.dmem E.nc 4 (BitVec.ofInt 32 (sc.numcells + 1)).toInt)
+      (E.A + 40#64) 8 = some (E.active.toNat : Int) :=
+    (h.load_struct himg1 40 8 (by omega)).trans h.p_active
+  have hw := h.load_word himg1 (c1 / 64) (by omega)
+  refine at_seq (blk_gwide d E.A E.nc E.active ((scanSt S { sc with numcells := sc.numcells + 1 }).active (c1 / 64))
+    c1 (BitVec.ofInt 32 sc.numcells) (by omega) hrdi hr8 h24 ?_ ?_ ?_) ?_
+  · rw [hy, toNat_ofInt32']; rfl
+  · rw [ofInt32_succ]; exact h40
+  · rw [ofInt32_succ]; exact hw
+  intro d1 hr1 hz1 hm1 hdf1
+  refine cont d1 _ _ _ (by rw [hr1]) hz1 hdf1 ?_
+  rw [hm1, ofInt32_succ]
+  exact h.store_word himg1 (c1 / 64) (by omega) _ _ rfl
+
+/-- Instructions 114-130: a group other than the first: `hint` if a singleton, then
+    `++*numcells` and `ADDELEMENT(active, c1)`. -/
+theorem grp_first (sc : Scan) (c1 cell1 b : Nat) (hc1 : c1 < E.P.n) (hb : b < 2 ^ 32) (hcl : cell1 < 2 ^ 32)
+    (d : MachineData) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell1)
+    (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c1) (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 b)
+    (hrdi : d.regs.rdi.toBitVec = E.A) (himg : E.Img (scanSt S sc) d.dmem)
+    (cont : ∀ (d' : MachineData) (a e f : UInt64),
+      d'.regs = { d.regs with rax := a, r11 := e, rcx := f } → d'.zmms = d.zmms → d'.df = d.df →
+      E.Img (scanSt S (if c1 = cell1 then sc else
+        { sc with active := addElt sc.active c1, numcells := sc.numcells + 1,
+                  hint := if b = 1 then (c1 : Int) else sc.hint })) d'.dmem →
+      At 131 d' Q) :
+    At 113 d Q := by
+  have hn31 := h.n_lt
+  refine at_seq (blk_gfirst d cell1 c1 hcl (by omega) hr14 hr8) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  by_cases hc : c1 = cell1
+  · rw [if_pos hc]
+    refine cont d1 d.regs.rax d.regs.r11 d.regs.rcx (by rw [hr1]) hz1 hdf1 ?_
+    rw [if_pos hc, hm1]; exact himg
+  rw [if_neg hc]
+  refine at_seq (blk_gone d1 b hb (by rw [hr1]; exact hrax)) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  by_cases hb1 : b = 1
+  · rw [if_pos hb1]
+    refine at_seq (blk_ghint d2 E.A c1 (by omega) (by rw [hr2, hr1]; exact hrdi) (by rw [hr2, hr1]; exact hr8)
+      (by rw [hm2, hm1, hint_load himg h]; rfl)) ?_
+    intro d3 hr3 hz3 hm3 hdf3
+    have himg3 : E.Img (scanSt S { sc with hint := (c1 : Int) }) d3.dmem := by
+      rw [hm3, hm2, hm1, ← BitVec.ofInt_natCast]; exact hint_store himg h _
+    refine grp_add h S Q _ c1 hc1 d3 (by rw [hr3, hr2, hr1]; exact hrdi) (by rw [hr3, hr2, hr1]; exact hr8)
+      himg3 ?_
+    intro d4 a e f hr4 hz4 hdf4 himg4
+    refine cont d4 a e f (by rw [hr4, hr3, hr2, hr1]) (by rw [hz4, hz3, hz2, hz1])
+      (by rw [hdf4, hdf3, hdf2, hdf1]) ?_
+    rw [if_neg hc, if_pos hb1]; exact himg4
+  · rw [if_neg hb1]
+    refine grp_add h S Q sc c1 hc1 d2 (by rw [hr2, hr1]; exact hrdi) (by rw [hr2, hr1]; exact hr8)
+      (by rw [hm2, hm1]; exact himg) ?_
+    intro d4 a e f hr4 hz4 hdf4 himg4
+    refine cont d4 a e f (by rw [hr4, hr2, hr1]) (by rw [hz4, hz2, hz1]) (by rw [hdf4, hdf2, hdf1]) ?_
+    rw [if_neg hc, if_neg hb1]; exact himg4
+
+end loops
+
 
 /-- Instructions 76-190: a cell `[cell1, cell2]` whose counts `cnt` (from the member
     loop, with minimum `bmin` and maximum `bmax`) are not all equal. -/
