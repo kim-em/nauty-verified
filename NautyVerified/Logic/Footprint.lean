@@ -11,8 +11,8 @@ regions the call accesses: for each one, the argument holding its base pointer,
 its length in bytes and whether the call writes it. Base pointers and scalars
 (such as a length) may also be loaded from a struct that an argument points to
 (`Spec.fields`). The
-call reads every region,
-which must hold plain bytes. It computes a result and the new contents of the
+regions must be pairwise disjoint and disjoint from the struct fields. The call
+reads every region, which must hold plain bytes. It computes a result and the new contents of the
 written regions from those bytes and from the non-pointer arguments. It then
 stores the new contents. The result memory is a function of the arguments and
 the entry memory, so the laws reduce to CompCert's `loadbytes` and `storebytes`
@@ -173,6 +173,7 @@ inductive Sem (S : Spec) : extcall_sem where
       (concrete : ∀ a ∈ args, Concrete a)
       (fetched : loadFields m args S.fields = some ptrs)
       (located : locate (args ++ ptrs) (S.regions ((args ++ ptrs).map view)) = some locs)
+      (disjoint : Disjoint (fieldLocs args S.fields ++ locs))
       (read : readAll m locs = some ins)
       (ran : S.run ((args ++ ptrs).map view) ins = some (res, outs))
       (written : writeAll m locs outs = some m') :
@@ -608,6 +609,141 @@ theorem forall2_left {P : Loc → Loc → Prop} {ls ls'} (h : list_forall2 P ls 
     · obtain ⟨y, my, hy⟩ := ih x mem
       exact ⟨y, by simp [my], hy⟩
 
+/-! ## Disjointness under injections -/
+
+/-- Every byte of `l` is currently readable, and `l` is nonempty. -/
+def Held (m : mem) (l : Loc) : Prop :=
+  l.len ≠ 0 ∧ ∀ z : Z, intOfZ (Ptrofs.unsigned l.ofs) ≤ intOfZ z →
+    intOfZ z < intOfZ (Ptrofs.unsigned l.ofs) + l.len → Mem.perm m l.b z Cur Readable
+
+private theorem z_bounds {lo z : Z} {len : Nat} (h1 : intOfZ lo ≤ intOfZ z)
+    (h2 : intOfZ z < intOfZ lo + len) :
+    ZArith.BinInt.Z.le lo z ∧ ZArith.BinInt.Z.lt z (ZArith.BinInt.Z.add lo (ZArith.BinInt.Z.of_nat len)) := by
+  simp only [ZArith.BinInt.Z.le, ZArith.BinInt.Z.lt, ZArith.BinInt.Z.add, ZArith.BinInt.Z.of_nat,
+    intOfZ_zOfInt, Int.ofNat_eq_natCast]
+  omega
+
+theorem apart_inject {f m m'} (inj : Mem.inject f m m') {l x l' x' : Loc} (hl : Held m l)
+    (hx : Held m x) (a : Apart l x) (il : LocInject f l l') (ix : LocInject f x x') : Apart l' x' := by
+  obtain ⟨δ₁, map₁, ofs₁, len₁, _⟩ := il
+  obtain ⟨δ₂, map₂, ofs₂, len₂, _⟩ := ix
+  have base {k : Loc} {k' : Loc} {δ} (hk : Held m k) (map : f k.b = some (k'.b, δ))
+      (ofs : k'.ofs = Ptrofs.add k.ofs (Ptrofs.repr δ)) :
+      intOfZ (Ptrofs.unsigned k'.ofs) = intOfZ (Ptrofs.unsigned k.ofs) + intOfZ δ := by
+    have perm := hk.2 (Ptrofs.unsigned k.ofs) (Int.le_refl _) (by have := hk.1; omega)
+    rw [ofs, Mem.address_inject _ _ _ _ _ _ _ _ inj perm map]
+    exact intOfZ_zOfInt _
+  have b₁ := base hl map₁ ofs₁
+  have b₂ := base hx map₂ ofs₂
+  unfold Apart at a ⊢
+  by_cases hb : l'.b = x'.b
+  · right
+    rw [len₁, len₂]
+    by_cases hbx : l.b = x.b
+    · rw [hbx, map₂] at map₁
+      simp only [Option.some.injEq, Prod.mk.injEq] at map₁
+      obtain ⟨-, rfl⟩ := map₁
+      rcases a with a | a
+      · exact absurd hbx a
+      · omega
+    · apply Classical.byContradiction
+      intro ov
+      have n₁ := hl.1
+      have n₂ := hx.1
+      have p₁ := hl.2 (zOfInt (max (intOfZ (Ptrofs.unsigned l'.ofs)) (intOfZ (Ptrofs.unsigned x'.ofs)) - intOfZ δ₁))
+        (by rw [intOfZ_zOfInt]; omega) (by rw [intOfZ_zOfInt]; omega)
+      have p₂ := hx.2 (zOfInt (max (intOfZ (Ptrofs.unsigned l'.ofs)) (intOfZ (Ptrofs.unsigned x'.ofs)) - intOfZ δ₂))
+        (by rw [intOfZ_zOfInt]; omega) (by rw [intOfZ_zOfInt]; omega)
+      rcases inj.mi_no_overlap _ _ _ _ _ _ _ _ hbx map₁ map₂
+          (Mem.perm_cur_max _ _ _ _ (Mem.perm_implies _ _ _ _ _ _ p₁ (perm_any_N _)))
+          (Mem.perm_cur_max _ _ _ _ (Mem.perm_implies _ _ _ _ _ _ p₂ (perm_any_N _))) with h | h
+      · exact h hb
+      · apply h
+        apply intOfZ_injective
+        simp only [ZArith.BinInt.Z.add, intOfZ_zOfInt]
+        omega
+  · exact .inl hb
+
+theorem disjoint_inject {f m m'} (inj : Mem.inject f m m') {ls ls'}
+    (h : list_forall2 (LocInject f) ls ls') (held : ∀ l ∈ ls, Held m l) (d : Disjoint ls) :
+    Disjoint ls' := by
+  induction h with
+  | nil => exact List.Pairwise.nil
+  | cons l l' hl rest ih =>
+    rw [Disjoint, List.pairwise_cons] at d ⊢
+    refine ⟨fun x' mem' => ?_, ih (fun k hk => held k (by simp [hk])) d.2⟩
+    obtain ⟨x, mem, hx⟩ := forall2_right rest x' mem'
+    exact apart_inject inj (held l (by simp)) (held x (by simp [mem])) (d.1 x mem) hl hx
+
+theorem readAll_held {m} : ∀ {ls ins}, readAll m ls = some ins → ∀ l ∈ ls, Held m l
+  | [], _, _ => by simp
+  | l :: ls, ins, e => by
+    simp only [readAll] at e
+    split at e
+    · cases e
+    rename_i nz
+    split at e
+    · cases e
+    rename_i bs load
+    split at e
+    · rename_i _ rest _ hrest
+      intro k mem
+      simp only [List.mem_cons] at mem
+      rcases mem with rfl | mem
+      · exact ⟨nz, fun z h1 h2 => Mem.loadbytes_range_perm _ _ _ _ _ load _ (z_bounds h1 h2)⟩
+      · exact readAll_held hrest k mem
+    · cases e
+
+theorem loadFields_held {m args} : ∀ {fs ptrs}, loadFields m args fs = some ptrs →
+    ∀ l ∈ fieldLocs args fs, Held m l
+  | [], _, _ => by simp [fieldLocs]
+  | (i, off, chunk) :: fs, ptrs, e => by
+    simp only [loadFields] at e
+    split at e
+    · rename_i b o hi
+      split at e
+      · rename_i v hv
+        obtain ⟨w, load, _⟩ := Option.bind_eq_some_iff.mp hv
+        obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+        intro l mem
+        simp only [fieldLocs, hi, List.mem_cons] at mem
+        rcases mem with rfl | mem
+        · have acc := (Mem.load_valid_access _ _ _ _ _ load).1
+          refine ⟨?_, fun z h1 h2 => acc z ?_⟩
+          · show size_chunk_nat chunk ≠ 0
+            cases chunk <;> decide
+          · have hs : size_chunk chunk = ZArith.BinInt.Z.of_nat (size_chunk_nat chunk) := by
+              cases chunk <;> rfl
+            rw [hs]
+            exact z_bounds h1 h2
+        · exact loadFields_held hrest l mem
+      · cases e
+    · cases e
+
+theorem fieldLocs_inject {f m args args'}
+    (h : ∀ (i : Nat) (b : block) (o : ptrofs), args[i]? = some (val.Vptr b o) → ∃ b' delta,
+      f b = some (b', delta) ∧ args'[i]? = some (val.Vptr b' (Ptrofs.add o (Ptrofs.repr delta)))) :
+    ∀ {fs ptrs}, loadFields m args fs = some ptrs →
+      list_forall2 (LocInject f) (fieldLocs args fs) (fieldLocs args' fs)
+  | [], _, _ => .nil _
+  | (i, off, chunk) :: fs, ptrs, e => by
+    simp only [loadFields] at e
+    split at e
+    · rename_i b o hi
+      obtain ⟨b', delta, map, hi'⟩ := h _ _ _ hi
+      split at e
+      · obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp e
+        simp only [fieldLocs, hi, hi']
+        refine .cons _ _ ⟨delta, map, ?_, rfl, rfl⟩ (fieldLocs_inject h hrest)
+        simp only [Ptrofs.add_assoc_proof_api, Ptrofs.add_commut_proof_api (Ptrofs.repr delta)]
+      · cases e
+    · cases e
+
+theorem forall2_append {P : Loc → Loc → Prop} : ∀ {a a' b b' : List Loc}, list_forall2 P a a' →
+    list_forall2 P b b' → list_forall2 P (a ++ b) (a' ++ b')
+  | _, _, _, _, .nil _, h => h
+  | _, _, _, _, .cons x x' hx rest, h => .cons x x' hx (forall2_append rest h)
+
 private theorem scalar_inject {S : Spec} {vs ins res outs} (f : Val.meminj)
     (h : S.run vs ins = some (res, outs)) : Val.inject f res res := by
   rcases S.scalar h with ⟨n, rfl⟩ | ⟨n, rfl⟩
@@ -618,31 +754,31 @@ private theorem scalar_inject {S : Spec} {vs ins res outs} (f : Val.meminj)
 theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
   ec_well_typed := by
     intro _ _ _ _ _ _ h
-    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ ran _ => exact S.typed ran
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ ran _ => exact S.typed ran
   ec_symbols_preserved := by
     intro _ _ _ _ _ _ _ _ h
     cases h with
-    | exec _ _ _ _ _ _ _ _ _ c fe l r ran w => exact .exec _ _ _ _ _ _ _ _ _ c fe l r ran w
+    | exec _ _ _ _ _ _ _ _ _ c fe l d r ran w => exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
   ec_valid_block := by
     intro _ _ _ _ _ _ b h hb
-    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ w => exact writeAll_valid w b hb
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ w => exact writeAll_valid w b hb
   ec_max_perm := by
     intro _ _ _ _ _ _ b ofs p h _ hp
-    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ w => exact (writeAll_perm w b ofs Max p).mpr hp
+    cases h with | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ w => exact (writeAll_perm w b ofs Max p).mpr hp
   ec_readonly := by
     intro _ _ m₁ _ _ m₂ b ofs n bytes h hb load ro
     cases h with
-    | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ w =>
+    | exec _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ w =>
       refine unchanged_on_readonly m₁ m₂ b ofs n bytes ?_ hb load ro
       exact writeAll_unchanged _ m₁ (fun _ _ _ _ => .rfl) w
         fun _ _ _ i _ _ perm nw => nw (Mem.perm_cur_max _ _ _ _ perm)
   ec_mem_extends := by
     intro _ args m₁ _ res m₂ m₁' args' h ext less
     cases h with
-    | exec _ _ _ ptrs locs ins _ outs _ c fetched located read ran w =>
+    | exec _ _ _ ptrs locs ins _ outs _ c fetched located d read ran w =>
       obtain rfl := lessdef_concrete less c
       obtain ⟨n₂, w₂, ext₂⟩ := writeAll_extends ext w
-      refine ⟨res, n₂, .exec _ _ _ _ _ _ _ _ _ c (loadFields_extends ext fetched) located
+      refine ⟨res, n₂, .exec _ _ _ _ _ _ _ _ _ c (loadFields_extends ext fetched) located d
         (readAll_extends ext read) ran w₂,
         .lessdef_refl _, ext₂, ?_⟩
       refine writeAll_unchanged _ m₁' (fun _ _ _ _ => .rfl) w₂ fun l mem wr i lo hi _ out => out ?_
@@ -651,7 +787,7 @@ theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
   ec_mem_inject := by
     intro _ _ args m₁ _ res m₂ f m₁' args' _ h inj vals
     cases h with
-    | exec _ _ _ fs locs ins _ outs _ c fetched located read ran w =>
+    | exec _ _ _ fs locs ins _ outs _ c fetched located d read ran w =>
       obtain ⟨views, c', ptrs⟩ := inject_concrete vals c
       obtain ⟨fs', fetched', fsinj⟩ := loadFields_inject inj ptrs fetched
       have call : ∀ a ∈ args ++ fs, Concrete a := fun a ha => by
@@ -663,6 +799,11 @@ theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
       have nz := readAll_nonzero read
       obtain ⟨n₂, w₂, inj₂⟩ := writeAll_inject all inj nz w
       refine ⟨f, res, n₂, .exec _ _ _ _ _ _ _ _ _ c' fetched' (by rw [views₂]; exact located')
+          (disjoint_inject inj (forall2_append (fieldLocs_inject ptrs fetched) all)
+            (fun l hl => by
+              rcases List.mem_append.mp hl with hl | hl
+              · exact loadFields_held fetched l hl
+              · exact readAll_held read l hl) d)
           (readAll_inject inj all read) (by rw [views₂]; exact ran) w₂,
         scalar_inject f ran, inj₂, ?_, ?_, fun _ _ _ h => h, fun _ _ _ h h' => by simp_all⟩
       · refine writeAll_unchanged _ m₁ (fun _ _ _ _ => .rfl) w fun l mem _ _ _ _ _ unmapped => ?_
@@ -694,15 +835,15 @@ theorem properties (S : Spec) : extcall_properties (Sem S) S.sg where
   ec_receptive := by
     intro _ _ _ _ _ _ _ h traces
     cases h with
-    | exec _ _ _ _ _ _ _ _ _ c fe l r ran w =>
+    | exec _ _ _ _ _ _ _ _ _ c fe l d r ran w =>
       cases traces
-      exact ⟨_, _, .exec _ _ _ _ _ _ _ _ _ c fe l r ran w⟩
+      exact ⟨_, _, .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w⟩
   ec_determ := by
     intro _ _ _ _ _ _ _ _ _ h h'
     cases h with
-    | exec _ _ _ _ _ _ _ _ _ _ fe l r ran w =>
+    | exec _ _ _ _ _ _ _ _ _ _ fe l _ r ran w =>
       cases h' with
-      | exec _ _ _ _ _ _ _ _ _ _ fe' l' r' ran' w' =>
+      | exec _ _ _ _ _ _ _ _ _ _ fe' l' _ r' ran' w' =>
         rw [fe] at fe'; cases fe'
         rw [l] at l'; cases l'
         rw [r] at r'; cases r'
