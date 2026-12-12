@@ -1,5 +1,5 @@
 import NautyVerified.Proofs.Alloc.KeepV
-import NautyVerified.Proofs.Refine.CountN
+import NautyVerified.Proofs.Refine.CountW
 import NautyVerified.Proofs.Refine.WindowN
 import NautyVerified.Spec.CountWin
 import NautyVerified.Proofs.Refine.Temps
@@ -113,7 +113,7 @@ abbrev countRestG (hd : statement → statement) (t1 t2 t3 : Common.AST.ident) :
     .Sskip
 
 theorem countRest_D0 : countRest =
-    countRestG (cntHead (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724) (idOf 729)
+    countRestG (cntHeadW (idOf 725) (idOf 726) (idOf 727) (idOf 728)) (idOf 724) (idOf 729)
       (idOf 730) := rfl
 
 theorem countRest_D1 : Refine1.countRest =
@@ -233,6 +233,21 @@ theorem SpWords.ok {n : Nat} {L : Loc} {ws : VSet n} {wsw : Nat → Lib.Integers
     exact hp
   temps := fun hs _ => hs
 
+/-- The optimized `refine`'s splitter set: `SpWords`, and the window `[lo, lo + w)` of
+its nonzero words in the temporaries `wlo` and `wn`. -/
+def SpWin {n : Nat} (L : Loc) (ws : VSet n) (wsw : Nat → Lib.Integers.int64) (lo w : Nat)
+    (le : temp_env) (m : mem) : Prop :=
+  SpWords L ws wsw le m ∧ PTree.get dense.id.wlo le = some (.Vint (ir lo)) ∧
+    PTree.get dense.id.wn le = some (.Vint (ir w)) ∧ lo + w ≤ L.M ∧
+    ∀ j < L.M, (j < lo ∨ lo + w ≤ j) → bv64 (wsw j) = 0
+
+theorem SpWin.ok {n : Nat} {L : Loc} {ws : VSet n} {wsw : Nat → Lib.Integers.int64} {lo w : Nat}
+    (d : WDist L) (T : List Common.AST.ident) (hT : dense.id.wlo ∉ T ∧ dense.id.wn ∉ T) :
+    SpOk (SpWin L ws wsw lo w) L T where
+  unch := fun ⟨hs, h1, h2, h3, h4⟩ hu hS => ⟨(SpWords.ok d T).unch hs hu hS, h1, h2, h3, h4⟩
+  temps := fun ⟨hs, h1, h2, h3, h4⟩ ho =>
+    ⟨hs, by rw [ho _ hT.1]; exact h1, by rw [ho _ hT.2]; exact h2, h3, h4⟩
+
 /-- `Tmp` survives assignments to temporaries outside `args` and the three scalars. -/
 theorem Tmp.away {n : Nat} {le le' : temp_env} {L : Loc} {st : RefineSt n} (h : Tmp le L st)
     (T : List Common.AST.ident)
@@ -253,6 +268,21 @@ theorem cntHead_ok {f : function} {a b c d : Common.AST.ident}
     CountHead xi f (cntHead a b c d) [a, b, c, d] L ctx ws (SpWords L ws wsw) := by
   intro Q le m rest st i ⟨hA, hR, hp⟩ hf ht hi hin hQ
   refine wp_cntHead hd hf.ok ht hf.graph hf.larr hA hR hp hi hin (hf.labs i hin) hf.bytes ?_
+  intro le' hc ho
+  refine hQ le' hc fun z hz => ?_
+  have e : ∀ y ∈ hdTemps [a, b, c, d], z ≠ y := fun y hy h => hz (h ▸ hy)
+  exact ho z (e _ (by simp)) (e _ (by simp)) (e _ (by simp)) (e _ (by simp)) (e _ (by simp))
+    (e _ (by simp)) (e _ (by simp)) (e _ (by simp)) (e _ (by simp))
+
+/-- The optimized `refine`'s per-member count: the word loop over the splitter's window. -/
+theorem cntHeadW_ok {f : function} {a b c d : Common.AST.ident}
+    (hd : [dense.id.c1, a, b, c, d, dense.id.x, dense.id.set1, dense.id.set2, dense.id.cnt,
+      dense.id.wn].Pairwise (· ≠ ·)) {n : Nat} {L : Loc} {ctx : Ctx n} {ws : VSet n}
+    {wsw : Nat → Lib.Integers.int64} {lo w : Nat} :
+    CountHead xi f (cntHeadW a b c d) [a, b, c, d] L ctx ws (SpWin L ws wsw lo w) := by
+  intro Q le m rest st i ⟨⟨hA, hR, hp⟩, hlo, hwn, hwin, hz⟩ hf ht hi hin hQ
+  refine wp_cntHeadW hd hf.ok ht hf.graph hf.larr hA hR hp hlo hwn hwin hz hi hin (hf.labs i hin)
+    hf.bytes ?_
   intro le' hc ho
   refine hQ le' hc fun z hz => ?_
   have e : ∀ y ∈ hdTemps [a, b, c, d], z ≠ y := fun y hy h => hz (h ▸ hy)

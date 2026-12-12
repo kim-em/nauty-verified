@@ -57,7 +57,7 @@ def bestcell_window_source(original):
 
 
 CANDIDATES = {"swar": swar_source, "window": window_source, "window2": bestcell_window_source}
-candidate_source = swar_source
+candidate_source = window_source
 
 
 if __name__ == "__main__":

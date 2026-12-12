@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Refine.CellN
+import NautyVerified.Proofs.Refine.WindowScan
 
 /-!
 # The nontrivial-splitter pass
@@ -354,6 +355,29 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
       fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
     rw [temps_gss]; push_cast; rw [Int.add_assoc]
 
+/-- The splitter cell's first vertex is in its set, so some word of the set is nonzero. -/
+theorem wsPre_mem {n : Nat} (lab : Array Nat) (split1 : Nat) (hl : lab[split1]! < n) :
+    ∀ k, 0 < k → (wsPre lab split1 k : VSet n).mem lab[split1]! = true
+  | 0, h => absurd h (Nat.lt_irrefl 0)
+  | 1, _ => by rw [wsPre_succ, Nat.add_zero]; exact VSet.mem_insert_self _ hl
+  | k + 2, _ => by
+    rw [wsPre_succ]; exact VSet.mem_insert_mono _ _ (wsPre_mem lab split1 hl (k + 1) (by omega))
+
+theorem worksetOf_words_ne {n M : Nat} {lab : Array Nat} {split1 split2 : Nat}
+    {w : Nat → Lib.Integers.int64} (h12 : split1 ≤ split2) (hl : lab[split1]! < n)
+    (hr : SetRep (fun x => bv64 (w x)) M (worksetOf n lab split1 split2)) :
+    ∃ j < M, bv64 (w j) ≠ bv64 (lr 0) := by
+  have hmem : (worksetOf n lab split1 split2).mem lab[split1]! = true := by
+    have : (wsPre lab split1 (split2 + 1 - split1) : VSet n) = worksetOf n lab split1 split2 := rfl
+    rw [← this]; exact wsPre_mem lab split1 hl _ (by omega)
+  have hv : lab[split1]! < 64 * M := by have := hr.1; omega
+  have hw := hr.2 _ hv
+  rw [hmem] at hw
+  refine ⟨lab[split1]! / 64, by omega, fun h => ?_⟩
+  simp only [SetwordsMem] at hw
+  rw [h] at hw
+  exact absurd hw (by simp [show bv64 (lr 0) = 0 from rfl])
+
 /-- `refine`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial : NontrivialPass xi := by
   intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi hnc hs1 hs2 h12 hse h2n hQ
@@ -401,13 +425,31 @@ theorem wp_nontrivial : NontrivialPass xi := by
     rcases hx with hx | rfl | rfl | rfl
     · intro h; subst h; revert hx; decide
     all_goals decide)
-  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 717 →
-      PTree.get z le2 = PTree.get z le := fun z h1 h2 h3 => by rw [g2 z h1, g1 z h2 h3]
+  have hwsp2 : Mem.load .Mint64 m2 Block.naugraphWorkset (zOfInt 0) =
+      some (.Vptr L.bS Ptrofs.zero) := by rw [hu2.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp1
+  -- the splitter's word window
+  dsimp only
+  refine wp_windowThen hwsp2 hw2 (by omega) ht2.m
+    (worksetOf_words_ne (Nat.le_of_lt h12) (hlabs split1 (by omega)) hr2) ?_
+  intro lo w hwin _ hz le2' hlo hwn gw
+  have ht2' : Tmp le2' L st := ht2.temps fun x hx => gw x (by
+    rcases hx with hx | rfl | rfl | rfl
+    · intro h; subst h; revert hx; decide
+    all_goals decide) (by
+    rcases hx with hx | rfl | rfl | rfl
+    · intro h; subst h; revert hx; decide
+    all_goals decide)
+  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 717 → z ≠ dense.id.wlo →
+      z ≠ dense.id.wn → PTree.get z le2' = PTree.get z le := fun z h1 h2 h3 h4 h5 => by
+    rw [gw z h4 h5, g2 z h1, g1 z h2 h3]
+  clear ht2
+  have ht2 := ht2'
   -- MASH(longcode, split2 - split1 + 1)
   wp_step; wp_step; wp_step
   refine wp_mash ht2.longcode hi.code (i := split2 - split1 + 1) ?_ rfl (by omega) ?_
   · simp only [Exec.evalExpr, typeof, cop]
-    rw [gs _ (by decide) (by decide) (by decide), gs _ (by decide) (by decide) (by decide), hs1, hs2]
+    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide),
+      gs _ (by decide) (by decide) (by decide) (by decide) (by decide), hs1, hs2]
     simp only [cop, ir_sub, ir_add]
     congr 3; omega
   let st1 : RefineSt n := { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
@@ -418,21 +460,21 @@ theorem wp_nontrivial : NontrivialPass xi := by
   have hR : refineNontrivial ctx L.level split1 split2 st =
       refineNontrivialFast.go ctx L.level (worksetOf n st.lab split1 split2) st1.ptn n 0 st1 := by
     rw [refineNontrivial_eq_fast]; rfl
-  have hwsp2 : Mem.load .Mint64 m2 Block.naugraphWorkset (zOfInt 0) =
-      some (.Vptr L.bS Ptrofs.zero) := by rw [hu2.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp1
   have hCP : CellPass xi Source.dense.fn.refine cellN cellTemps L ctx
-      (worksetOf n st.lab split1 split2) (SpWords L (worksetOf n st.lab split1 split2) w2) :=
+      (worksetOf n st.lab split1 split2) (SpWin L (worksetOf n st.lab split1 split2) w2 lo w) :=
     fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ =>
-      wp_cellN (by decide) D0_sem (cntHead_ok (by decide)) (cntHead_ok (by decide)) hSp
-        (SpWords.ok d _) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ
-  refine wp_cellLoopN (by decide) hCP (SpWords.ok d _) (st0 := st1) (stc := st1)
+      wp_cellN (by decide) D0_sem (cntHeadW_ok (by decide)) (cntHeadW_ok (by decide)) hSp
+        (SpWin.ok d _ (by decide)) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ
+  refine wp_cellLoopN (by decide) hCP (SpWin.ok d _ (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
     { mem := ⟨aw, hm2.congr rfl rfl rfl rfl⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _
       tmp := ht3.set _ (by decide)
-      sp := ⟨hw2, hr2, hwsp2⟩
+      sp := ⟨⟨hw2, hr2, hwsp2⟩,
+        by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hlo,
+        by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hwn, hwin, hz⟩
       pn := Nat.zero_le _
       fuel := ⟨n, by omega, hR⟩
       agree := fun _ _ _ => rfl

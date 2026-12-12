@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from c_source import candidate_source
+from c_source import CANDIDATES, candidate_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -88,6 +88,8 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="window",
+                    help="naugraph.c rewrite to check (default: window, the one in c/opt and the repository proof)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")
     ap.add_argument("--check-swar", action="store_true",
@@ -97,11 +99,15 @@ def main():
         ap.error("--check-swar audits partial SWAR proofs; use --proof for a full build")
     if args.build is not None and args.build.exists():
         ap.error("--build requires a new output directory")
+    rewrite = CANDIDATES["swar" if args.check_swar else args.candidate]
+    # The repository's own optimized unit must be the default candidate's text.
+    if (ROOT/"c/opt/naugraph.c").read_text() != candidate_source(ROOT/"c/nauty-2.9.3/naugraph.c"):
+        raise SystemExit("c/opt/naugraph.c is not c_source.candidate_source of the pinned naugraph.c")
     subprocess.run(["lake", "build", "NautyVerified.Statement.Final"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        regenerate(work, compcert, args.includes, args.stock)
+        regenerate(work, compcert, args.includes, args.stock, rewrite)
         lean, env = lean_env(work)
         def module(source, name):
             shutil.copy(source, work / (name + ".lean"))

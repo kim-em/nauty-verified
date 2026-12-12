@@ -220,14 +220,14 @@ theorem pops_le (a b : Nat → Lib.Integers.int64) : ∀ j, pops a b j ≤ 64 * 
     omega
 
 /-- `for (c1 = m; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);` -/
-theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d : Common.AST.ident}
+theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b c d : Common.AST.ident}
     (hd : [dense.id.c1, a, b, c, d, dense.id.x, dense.id.set1, dense.id.set2, dense.id.cnt,
-      dense.id.m].Pairwise (· ≠ ·))
+      mv].Pairwise (· ≠ ·))
     {bA bB : block} {baseA baseB : Int} {wa wb : Nat → Lib.Integers.int64} {M k : Nat}
     (ha : ArrayAt m .Mint64 bA baseA (longs wa) M) (hb : ArrayAt m .Mint64 bB baseB (longs wb) M)
     (hs1 : PTree.get dense.id.set1 le = some (.Vptr bA (ptrTo baseA 8 0)))
     (hs2 : PTree.get dense.id.set2 le = some (.Vptr bB (ptrTo baseB 8 0)))
-    (hm : PTree.get dense.id.m le = some (.Vint (ir M)))
+    (hm : PTree.get mv le = some (.Vint (ir M)))
     (hc : PTree.get dense.id.cnt le = some (.Vint (ir k)))
     (hk : k + 64 * M < 2147483648) (hbt : BytecountTable m)
     (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (k + pops wa wb M : Nat))) →
@@ -235,7 +235,7 @@ theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
         z ≠ dense.id.set1 → z ≠ dense.id.set2 → z ≠ dense.id.cnt →
         PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m) :
-    Wp xi ge f (popLoop a b c d) Q empty_env le m := by
+    Wp xi ge f (popLoopG mv a b c d) Q empty_env le m := by
   have n01 := pwNe hd 0 1 (by decide) (by simp)
   have n02 := pwNe hd 0 2 (by decide) (by simp)
   have n03 := pwNe hd 0 3 (by decide) (by simp)
@@ -282,7 +282,7 @@ theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
       PTree.get dense.id.set1 le' = some (.Vptr bA (ptrTo baseA 8 j)) ∧
       PTree.get dense.id.set2 le' = some (.Vptr bB (ptrTo baseB 8 j)) ∧
       PTree.get dense.id.cnt le' = some (.Vint (ir ((k + pops wa wb j : Nat) : Int))) ∧ Oth le'
-  simp only [popLoop, Set.sk]
+  simp only [popLoopG, Set.sk]
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hm, E0_append]
@@ -387,5 +387,24 @@ theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
   · rintro v t e' le' m' hJ
     apply wp_skip
     simpa using hJ
+
+/-- The word loop over all `m` words. -/
+theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d : Common.AST.ident}
+    (hd : [dense.id.c1, a, b, c, d, dense.id.x, dense.id.set1, dense.id.set2, dense.id.cnt,
+      dense.id.m].Pairwise (· ≠ ·))
+    {bA bB : block} {baseA baseB : Int} {wa wb : Nat → Lib.Integers.int64} {M k : Nat}
+    (ha : ArrayAt m .Mint64 bA baseA (longs wa) M) (hb : ArrayAt m .Mint64 bB baseB (longs wb) M)
+    (hs1 : PTree.get dense.id.set1 le = some (.Vptr bA (ptrTo baseA 8 0)))
+    (hs2 : PTree.get dense.id.set2 le = some (.Vptr bB (ptrTo baseB 8 0)))
+    (hm : PTree.get dense.id.m le = some (.Vint (ir M)))
+    (hc : PTree.get dense.id.cnt le = some (.Vint (ir k)))
+    (hk : k + 64 * M < 2147483648) (hbt : BytecountTable m)
+    (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (k + pops wa wb M : Nat))) →
+      (∀ z, z ≠ dense.id.c1 → z ≠ a → z ≠ b → z ≠ c → z ≠ d → z ≠ dense.id.x →
+        z ≠ dense.id.set1 → z ≠ dense.id.set2 → z ≠ dense.id.cnt →
+        PTree.get z le' = PTree.get z le) →
+      Q.normal E0 empty_env le' m) :
+    Wp xi ge f (popLoop a b c d) Q empty_env le m :=
+  wp_popLoopG hd ha hb hs1 hs2 hm hc hk hbt hQ
 
 end NautyVerified.Proofs.Refine
