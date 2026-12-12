@@ -1,5 +1,6 @@
 import Track4.Fn.Search.Spec
 import Track4.Fn.DenseDispatch
+import Track4.Lib.RomInv
 
 /-!
 # The contract of `nauty()` in the dense image
@@ -166,6 +167,17 @@ abbrev nautyStack (n : Nat) : Nat := 144 + nodeStack n 1 dispatchDepth
 /-- `nauty()`'s entry in the dense image (chunk 25, `0x403da0`). -/
 noncomputable def denseNauty : Int64 := denseProg.toExecutable.addrOf 3021
 
+/-- The `.rodata` constants `nauty()` loads beyond `Tabs`: the four 16-byte SSE constants at
+`0x40d030`..`0x40d06f` (the `orbits[i] = i` initialisation and the stats store at `0x403ed9`). -/
+abbrev nautyRoA : BitVec 64 := 0x40d030#64
+
+/-- The 8-byte constant `1.0` (`grpsize1`) at `0x40d948`. -/
+abbrev nautyOneA : BitVec 64 := 0x40d948#64
+
+/-- The harness's `stdout` global (0x410108). `nauty()` reads it at 0x4043fd through a `cmove`,
+whose source Kraken always loads, so the contract owns it even though `outfile` is set. -/
+abbrev stdoutA : BitVec 64 := 0x410108#64
+
 /-! ## The contract -/
 
 /-- **The contract of `nauty()`** as `densenauty` calls it on the coloured graph `G`
@@ -179,17 +191,17 @@ def nautyContract {n k : Nat} (G : Hex.GraphIso.Colored n k) (g : BitVec 64)
   ProcSpec denseImage denseNauty ra
     (fun os t =>
       SysV.Call (nautyStack n)
-        (NautyArgs t.regs.rsp.toBitVec sb ws pc M n ⋆ (OptsAt outf ⋆ (DispAt ⋆
+        (NautyArgs t.regs.rsp.toBitVec sb ws pc M n ⋆ (OptsAt outf ⋆ (DispAt ⋆ (Owned 8 stdoutA ⋆
           (NautyIn capD ws ⋆ (Zeros (8 * capD) ws ⋆
           (GraphAt g M gw (Hex.GraphIso.Nauty.rowsOf G) ⋆
           (CellsAt 4 pl (arrInt (Hex.GraphIso.Nauty.initialPartition G).1) n ⋆
           (CellsAt 4 pp (arrInt (harnessPtn n (Hex.GraphIso.Nauty.initialPartition G).2)) n ⋆
           ((fun m => ∃ v, CellsAt 4 po v n m) ⋆
           ((fun m => ∃ cw : Nat → BitVec 64, CellsAt 8 pc (words cw) (M * n) m) ⋆
-          (Owned 88 sb ⋆ (OutState os.out O ⋆ (Heap ⋆ R))))))))))))) ra t ∧
+          (Owned 88 sb ⋆ (OutState os.out O ⋆ (Heap ⋆ R)))))))))))))) ra t ∧
       t.regs.rdi.toBitVec = g ∧ t.regs.rsi.toBitVec = pl ∧ t.regs.rdx.toBitVec = pp ∧
       t.regs.rcx.toBitVec = 0 ∧ t.regs.r8.toBitVec = po ∧ t.regs.r9.toBitVec = optA ∧
-      Tabs t ∧
+      Tabs t ∧ RomInv denseImage.romMem nautyRoA 64 t ∧ RomInv denseImage.romMem nautyOneA 8 t ∧
       0 < n ∧ n ≤ 64 * M ∧ M ≤ 1024 ∧ 2 * wsPairs * M ≤ capD ∧
       g.toNat + 8 * (M * n) ≤ 2 ^ 47 ∧ pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧
       po.toNat + 4 * n ≤ 2 ^ 47 ∧ pc ≠ 0 ∧ pc.toNat + 8 * (M * n) ≤ 2 ^ 47 ∧
@@ -198,7 +210,7 @@ def nautyContract {n k : Nat} (G : Hex.GraphIso.Colored n k) (g : BitVec 64)
       let r := hexNode true (ctxOf G) 1 (rootCells G) (rootSt G)
       os'.stdin = os.stdin ∧
       SysV.Ret (nautyStack n)
-        (NautyArgs t.regs.rsp.toBitVec sb ws pc M n ⋆ (OptsAt outf ⋆ (DispAt ⋆
+        (NautyArgs t.regs.rsp.toBitVec sb ws pc M n ⋆ (OptsAt outf ⋆ (DispAt ⋆ (Owned 8 stdoutA ⋆
           (GraphAt g M gw (Hex.GraphIso.Nauty.rowsOf G) ⋆
           (CellsAt 4 pl (arrInt r.2.canonlab) n ⋆
           (CellsAt 4 po (arrInt r.2.orbits) n ⋆
@@ -206,7 +218,7 @@ def nautyContract {n k : Nat} (G : Hex.GraphIso.Colored n k) (g : BitVec 64)
             r.2.canonlab r.2.samerows) n ⋆
           (StatsAt sb r.2 false ⋆
           (OutState os'.out (O ++ decimalLines (emWords (ctxOf G) true 1 (rootCells G) (rootSt G))) ⋆
-          (Heap ⋆ (Junk ⋆ R)))))))))))
+          (Heap ⋆ (Junk ⋆ R))))))))))))
         ra t s ∧
       Tabs s)
 
