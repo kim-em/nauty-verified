@@ -18,6 +18,36 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Source NautyVerified.Program
 open NautyVerified.RefineCells (Par St Scan bit mash)
 
+theorem mem_lr_mul (a b : Nat) : Lib.Integers.Int64.mul (lr a) (lr b) = lr (a * b) := by
+  apply bv64_inj.1
+  simp only [bv64_mul, bv64_repr, intOfZ_zOfInt, ← BitVec.ofInt_mul]
+
+/-- As `Graph.mul_lr`. -/
+theorem mem_mul_lr {a b : Nat} (ha : a < 2147483648) :
+    Lib.Integers.Int64.mul (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir a))) (lr b) =
+      lr (a * b) := by
+  have := cast_int_long_ir (a := a) ⟨by omega, by omega⟩
+  rw [show Cfrontend.Cop.cast_int_long .Signed (ir a) =
+    Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir a)) from rfl] at this
+  rw [this, mem_lr_mul]
+
+/-- As `Graph.add_ptrTo_long`. -/
+theorem mem_add_ptrTo_long (ce : Cfrontend.Ctypes.composite_env) (ofs : ptrofs) (k : Nat) :
+    Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr (Cfrontend.Ctypes.sizeof ce tulong))
+      (Ptrofs.of_int64 (lr k))) = ptrTo (intOfZ (Ptrofs.unsigned ofs)) 8 k := by
+  apply bvp_inj.1
+  have h8 : intOfZ (Cfrontend.Ctypes.sizeof ce tulong) = 8 := rfl
+  rw [bvp_add, bvp_mul, bvp_repr, bvp_of_int64, bv64_repr, intOfZ_zOfInt, bvp_repr, intOfZ_zOfInt,
+    h8, bvp_eq_ofInt ofs, ← BitVec.ofInt_mul, ← BitVec.ofInt_add]
+
+/-- `p + 1` for an `unsigned long *` at element `j` (as `Refine.add_ptr8`). -/
+theorem mem_add_ptr8_one (ce : Cfrontend.Ctypes.composite_env) (base : Int) (j : Nat) :
+    Ptrofs.add (ptrTo base 8 j) (Ptrofs.mul (Ptrofs.repr (Cfrontend.Ctypes.sizeof ce tulong))
+      (Ptrofs.of_ints (ir 1))) = ptrTo base 8 (j + 1) := by
+  have h := add_ptrTo_ptrTo base (Cfrontend.Ctypes.sizeof ce tulong) j 1 (by decide)
+  rw [show intOfZ (Cfrontend.Ctypes.sizeof ce tulong) = 8 from rfl] at h
+  exact h
+
 variable {xi : ExternalCalls}
 
 /-- The temporaries the members loop sets. -/
@@ -179,13 +209,13 @@ theorem mem_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem}
       simp (disch := decide) only [Exec.evalExpr, temps_gso, hp1]
       mem_struct
       apply wp_set_eval
-      simp only [Exec.evalExpr, temps_gss, typeof, cop, Proofs.Refine.add_ptr8]
+      simp only [Exec.evalExpr, temps_gss, typeof, cop, mem_add_ptr8_one]
       mem_struct
       apply wp_set_eval
       simp (disch := decide) only [Exec.evalExpr, temps_gso, hp2]
       mem_struct
       apply wp_set_eval
-      simp only [Exec.evalExpr, temps_gss, typeof, cop, Proofs.Refine.add_ptr8]
+      simp only [Exec.evalExpr, temps_gss, typeof, cop, mem_add_ptr8_one]
       mem_struct
       apply wp_set_eval
       simp (disch := decide) only [Exec.evalExpr, temps_gss, temps_gso, typeof, cop, Exec.derefLoc,
@@ -287,9 +317,9 @@ theorem mem_member {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx}
         simp (disch := decide) only [Exec.evalExpr, le1, temps_gso, hF.g, typeof, cop],
       Exec.evalExpr, show Exec.evalExpr ge empty_env le1 m (tv dense.id.«m») = some (.Vint (ir C.P.m)) from by
         simp (disch := decide) only [Exec.evalExpr, le1, temps_gso, hF.m], e3]
-    simp only [typeof, cop, Graph.mul_lr (show C.P.m < 2147483648 by omega)]
+    simp only [typeof, cop, mem_mul_lr (show C.P.m < 2147483648 by omega)]
     rw [show ((C.P.m : Int) * (v : Int)) = ((C.P.m * v : Nat) : Int) by push_cast; rfl,
-      Graph.add_ptrTo_long]
+      mem_add_ptrTo_long]
   rw [Exec.evalExpr, einner, show Exec.evalExpr ge empty_env le1 m (tv dense.id.«wlo») =
       some (.Vint (ir C.P.wlo)) from by simp (disch := decide) only [Exec.evalExpr, le1, temps_gso, hF.wlo]]
   simp only [typeof, cop]

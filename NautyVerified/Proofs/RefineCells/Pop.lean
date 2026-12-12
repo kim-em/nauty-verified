@@ -1,4 +1,3 @@
-import NautyVerified.Proofs.Refine.Pop
 import NautyVerified.Proofs.RefineCells.Hex
 
 /-!
@@ -13,6 +12,40 @@ lane at a time and checks the byte function on all 256 bytes with
 
 namespace NautyVerified.Proofs.RefineCells
 open Hex.GraphIso.Nauty (popCount)
+
+/-- The bytes of a word split its population count (as `Refine.popCount_bytes`). -/
+theorem pop_bytes (x : Nat) (hx : x < 2 ^ 64) :
+    popCount (x / 2 ^ 56 % 256) + popCount (x / 2 ^ 48 % 256) + popCount (x / 2 ^ 40 % 256) +
+      popCount (x / 2 ^ 32 % 256) + popCount (x / 2 ^ 24 % 256) + popCount (x / 2 ^ 16 % 256) +
+      popCount (x / 2 ^ 8 % 256) + popCount (x % 256) = popCount x := by
+  have step : ∀ k, popCount (x / 2 ^ k) = popCount (x / 2 ^ k % 256) + popCount (x / 2 ^ (k + 8)) := by
+    intro k
+    rw [Hex.GraphIso.Nauty.popCount_split_pow 8 (x / 2 ^ k), Nat.div_div_eq_div_mul, ← Nat.pow_add]
+  have h0 : popCount (x / 2 ^ 0) = popCount (x / 2 ^ 0 % 256) + popCount (x / 2 ^ 8) := step 0
+  have h8 : popCount (x / 2 ^ 8) = popCount (x / 2 ^ 8 % 256) + popCount (x / 2 ^ 16) := step 8
+  have h16 : popCount (x / 2 ^ 16) = popCount (x / 2 ^ 16 % 256) + popCount (x / 2 ^ 24) := step 16
+  have h24 : popCount (x / 2 ^ 24) = popCount (x / 2 ^ 24 % 256) + popCount (x / 2 ^ 32) := step 24
+  have h32 : popCount (x / 2 ^ 32) = popCount (x / 2 ^ 32 % 256) + popCount (x / 2 ^ 40) := step 32
+  have h40 : popCount (x / 2 ^ 40) = popCount (x / 2 ^ 40 % 256) + popCount (x / 2 ^ 48) := step 40
+  have h48 : popCount (x / 2 ^ 48) = popCount (x / 2 ^ 48 % 256) + popCount (x / 2 ^ 56) := step 48
+  have h56 : popCount (x / 2 ^ 56) = popCount (x / 2 ^ 56 % 256) + popCount (x / 2 ^ 64) := step 56
+  have h64 : x / 2 ^ 64 = 0 := Nat.div_eq_of_lt hx
+  rw [h64, Hex.GraphIso.Nauty.popCount_zero] at h56
+  simp only [Nat.pow_zero, Nat.div_one] at h0
+  omega
+
+/-- As `Refine.popCount_msb`. -/
+theorem pop_msb (x : BitVec 64) :
+    popCount x.toNat = (List.range 64).countP fun j => x.getMsbD j := by
+  rw [Hex.GraphIso.Nauty.popCount_eq_bitCount 64 _ x.isLt, Hex.GraphIso.Nauty.bitCount]
+  have h1 : ((List.range 64).countP fun i => x.toNat.testBit i) =
+      (List.range 64).countP ((fun j => x.getMsbD j) ∘ fun i => 0 + 64 - 1 - i) := by
+    apply List.countP_congr
+    intro i hi
+    have hi := List.mem_range.mp hi
+    simp only [BitVec.testBit_toNat, BitVec.getLsbD_eq_getMsbD, Function.comp, hi, decide_true,
+      Bool.true_and]
+  rw [h1, ← List.countP_map, ← List.reverse_range', List.countP_reverse, ← List.range_eq_range']
 
 /-- Parallel bit counts in each byte of the unsigned C word. -/
 def lanes (x : BitVec 64) : BitVec 64 :=
@@ -187,7 +220,7 @@ private theorem numeric (y : Nat) (lim : y < 2^64) :
     rw [← bytePop (y/2^k)]
     exact byteBound _
   have sum : digit y 56 + digit y 48 + digit y 40 + digit y 32 + digit y 24 + digit y 16 + digit y 8 + digit y 0 = popCount y := by
-    simpa only [digit, Nat.pow_zero, Nat.div_one] using Proofs.Refine.popCount_bytes y lim
+    simpa only [digit, Nat.pow_zero, Nat.div_one] using pop_bytes y lim
   rw [countWord]
   exact (horizontal _ _ _ _ _ _ _ _ (small 0) (small 8) (small 16) (small 24)
     (small 32) (small 40) (small 48) (small 56)).trans
@@ -200,9 +233,9 @@ theorem swar_correct (x : BitVec 64) : swar x = BitVec.ofNat 64 (popCount x.toNa
 
 
 theorem swar_cpop (x : BitVec 64) : (swar x).toNat = x.cpop.toNat := by
-  rw [swar_correct, NautyVerified.RefineCells.cpop_msb, ← Proofs.Refine.popCount_msb, BitVec.toNat_ofNat]
+  rw [swar_correct, NautyVerified.RefineCells.cpop_msb, ← pop_msb, BitVec.toNat_ofNat]
   apply Nat.mod_eq_of_lt
-  rw [Proofs.Refine.popCount_msb]
+  rw [pop_msb]
   exact Nat.lt_of_le_of_lt List.countP_le_length (by simp)
 
 end NautyVerified.Proofs.RefineCells
