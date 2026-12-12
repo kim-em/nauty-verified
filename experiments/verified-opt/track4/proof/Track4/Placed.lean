@@ -48,4 +48,24 @@ theorem placed_eq_apply (start : Int64) (ds : List (Directive × Nat)) (h : ds.a
   simp only [List.length_map] at h1
   simp only [List.getElem_map, List.getElem_mapIdx, placedLayout_size start ds h i h1]
 
+/-- Each string is smaller than the next. A linear check, unlike `Nodup`, so the kernel can
+decide it for the thousands of labels of a whole program. -/
+def Ascending : List String → Bool
+  | a :: b :: l => decide (a < b) && Ascending (b :: l)
+  | _ => true
+
+theorem pairwise_of_ascending : ∀ {l : List String}, Ascending l = true → l.Pairwise (· < ·)
+  | [], _ => .nil
+  | [_], _ => List.pairwise_singleton _ _
+  | a :: b :: l, h => by
+    simp only [Ascending, Bool.and_eq_true, decide_eq_true_eq] at h
+    have ih := pairwise_of_ascending h.2
+    refine List.Pairwise.cons (fun c hc => ?_) ih
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact h.1
+    · exact String.lt_trans h.1 (List.rel_of_pairwise_cons ih hc)
+
+theorem nodup_of_ascending {l : List String} (h : Ascending l = true) : l.Nodup :=
+  List.nodup_iff_pairwise_ne.mpr ((pairwise_of_ascending h).imp fun h' e => by subst e; exact String.lt_irrefl _ h')
+
 end Track4
