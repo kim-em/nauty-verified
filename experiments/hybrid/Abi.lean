@@ -51,6 +51,14 @@ def BytesIn (p : Placement) (m : mem) (flat : DataMem) : Prop :=
     Lib.Maps.ZMap.get ofs (Lib.Maps.PMap.get b m.mem_contents) = .Byte x →
     _root_.Mem.loadInt flat (byteAddress p b ofs) 1 = some (intOfZ (Byte.unsigned x))
 
+/-- Native memory realizes every readable CompCert pointer word: a 64-bit load
+    that yields a pointer finds that pointer's native address. A routine that
+    reads pointers from memory, such as a struct of array pointers, needs this. -/
+def PointersIn (p : Placement) (m : mem) (flat : DataMem) : Prop :=
+  ∀ b (ofs : ptrofs) b' (o' : ptrofs),
+    Common.Memory.Mem.load .Mint64 m b (Ptrofs.unsigned ofs) = some (.Vptr b' o') →
+    _root_.Mem.loadInt flat (p.data b + bvp ofs) 8 = some ((p.data b' + bvp o').toNat : _root_.Int)
+
 /-- The placement keeps every accessible CompCert location at its own native
     address. Native writes to one location then leave every other location's
     image intact. -/
@@ -73,6 +81,7 @@ structure AtCall (p : Placement) (rs : X86.Asm.regset) (m : mem) (s : MachineSta
     _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int)
   memory : MemoryIn p m s.data.dmem
   bytes : BytesIn p m s.data.dmem
+  pointers : PointersIn p m s.data.dmem
   separated : Separated p m
   df : s.data.df = false
 
@@ -86,6 +95,7 @@ structure AtReturn (p : Placement) (rs : X86.Asm.regset) (m : mem) (t : MachineS
   regs : IntegerRegisters p.data rs t.data.regs
   memory : MemoryIn p m t.data.dmem
   bytes : BytesIn p m t.data.dmem
+  pointers : PointersIn p m t.data.dmem
   df : t.data.df = false
 
 /-! ## Generic bridge (proved)
@@ -110,6 +120,7 @@ structure NativeReturn (p : Placement) (v : val) (m' : mem) (ra : _root_.Int64)
     t.data.regs.r14 = s.data.regs.r14 ∧ t.data.regs.r15 = s.data.regs.r15
   memory : MemoryIn p m' t.data.dmem
   bytes : BytesIn p m' t.data.dmem
+  pointers : PointersIn p m' t.data.dmem
   df : t.data.df = s.data.df
 
 /-- The proof obligation for a routine with register arguments `args`. Each
@@ -122,7 +133,7 @@ def Realizes (exe : Executable) (sem : extcall_sem) (args : List X86.Machregs.mr
     sem ge (args.map fun r => rs (X86.Asm.preg_of r)) m t v m' →
     s.pc = exe.addrOf 0 →
     (∀ r, r ≠ .RSP → wordIn p.data (rs (.IR r)) (s.data.regs.get64 (physicalRegister r))) →
-    MemoryIn p m s.data.dmem → BytesIn p m s.data.dmem → Separated p m →
+    MemoryIn p m s.data.dmem → BytesIn p m s.data.dmem → PointersIn p m s.data.dmem → Separated p m →
     _root_.Mem.loadInt s.data.dmem s.data.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : _root_.Int) →
     t = E0 ∧ Eventually (step1 exe) (fun u => NativeReturn p v m' ra s u ∧ post s u) s
 
@@ -181,10 +192,10 @@ theorem external_bridge {ge : X86.Asm.genv} {xi : ExternalCalls} {b : block}
     obtain rfl := register_arguments args locs hargs
     obtain ⟨ra, retCode, slot⟩ := call.ret
     obtain ⟨rfl, run⟩ := real _ rs m _ res m' p s ra (calls _ _ _ _ _ _ hcall) entry call.regs
-      call.memory call.bytes call.separated slot
+      call.memory call.bytes call.pointers call.separated slot
     refine ⟨rfl, eventually_weaken _ _ _ _ ?_ run⟩
     rintro t ⟨ret, extra⟩
-    refine ⟨⟨?_, ?_, ret.memory, ret.bytes, ?_⟩, extra⟩
+    refine ⟨⟨?_, ?_, ret.memory, ret.bytes, ret.pointers, ?_⟩, extra⟩
     · subst hrs
       simpa [X86.Asm.Pregmap.set, X86.Asm.Pregmap.get, ret.pc] using retCode
     · intro r'
@@ -218,7 +229,7 @@ variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 /-- The linked leaf bytes realize `FrameExternal`, and leave data memory unchanged. -/
 theorem leaf_realizes :
     Realizes leafExe FrameExternal [.DI, .SI, .DX] (fun s u => u.data.dmem = s.data.dmem) := by
-  intro ge rs m t v m' p s ra sem entry regs memory bytes _ slot
+  intro ge rs m t v m' p s ra sem entry regs memory bytes pointers _ slot
   change FrameExternal ge [rs (.IR .RDI), rs (.IR .RSI), rs (.IR .RDX)] m t v m' at sem
   rw [frameExternal_eq (fun _ => 0)] at sem
   generalize hdi : rs (.IR .RDI) = vdi at sem
@@ -239,7 +250,8 @@ theorem leaf_realizes :
     subst entry
     refine eventually_weaken _ _ _ _ ?_ run
     rintro t ⟨tpc, r, value, ret, _⟩
-    refine ⟨⟨tpc, ?_, ret.sp, ret.saved, ret.mem ▸ memory, ret.mem ▸ bytes, ret.df⟩, ret.mem⟩
+    refine ⟨⟨tpc, ?_, ret.sp, ret.saved, ret.mem ▸ memory, ret.mem ▸ bytes,
+      ret.mem ▸ pointers, ret.df⟩, ret.mem⟩
     rw [value]
     simp only [wordIn, bv32_ir, ret.value]
 
