@@ -232,6 +232,25 @@ The artifact is the ELF `c89b8fbed6480af5acfa78a22f81d402707e02d1eb970c5b9f04db7
 
 **Host load.** CPU 90 was 1% busy before and after. The load average was 23–60.
 
+### Frame 11 (dense): track 2 with the Kraken-proved `refine_cells`
+
+The artifact is the ELF `ed3d1ecfaf02dfcbc98d15cd6a54a822f844372317b0767cac9659385eb218d4` from opt/track2 @ 690a183, built into `.lake/t2-check11/external`. It replaces refine's cell loop with the Kraken-proved assembly `refine_cells`, on top of the Kraken `nextelement`. I copied it and checked the hash, which matches `experiments/hybrid/SHA256SUMS`.
+- **Theorem:** `NautyVerified.Hybrid.densenauty_track2`.
+- **Audit:** `.lake/t2-check11.log` lines 205098–205099 show only [propext, Classical.choice, Quot.sound], and line 275892 shows that the trust check passed.
+
+**Run.** [runs/frame11-dense](runs/frame11-dense) interleaves it with the frame-7 track 2 hybrid, track 1 isautomw2 (frame 9) and track 4 for 8 rounds. Every output matched the expected output. Sparse frame 11 is identical to frame 10.
+
+This is the first proved entrant whose geomean is at least as fast as track 4's.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs isautomw2 (geomean, total) | vs frame-7 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 refine_cells | 11.35 s | 1.011×, 1.226× | 1.168×, 1.134× | 1.218×, 1.188× |
+| track 1 isautomw2 | 12.87 s | 0.866×, 1.081× | 1 | — |
+| track 2 frame 7 | 13.49 s | 0.830×, 1.031× | 0.959×, 0.955× | 1 |
+| track 4 | 13.91 s | 1 | — | — |
+
+**Host load.** CPU 9 was idle before and after. The load average was 21–31.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
