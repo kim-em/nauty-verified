@@ -1,7 +1,7 @@
 From be035af359a082abc639b716cdc9fbbd1d95a819 Mon Sep 17 00:00:00 2001
 From: Kim Morrison <kmorrsn@amazon.com>
 Date: Sat, 12 Dec 2026 05:35:41 +0000
-Subject: [PATCH 2/4] x64: read-only memory (MachineData.rom): loads fall back
+Subject: [PATCH 2/5] x64: read-only memory (MachineData.rom): loads fall back
  to it, stores fault on it
 
 ---

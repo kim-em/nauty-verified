@@ -1,0 +1,1149 @@
+From 711d3a8c8fd59b8e74d3c0ffa0f8fafbdd3833f4 Mon Sep 17 00:00:00 2001
+From: Kim Morrison <kmorrsn@amazon.com>
+Date: Sat, 12 Dec 2026 10:00:52 +0000
+Subject: [PATCH 5/5] x64: hardware differential tests for the new instructions
+ (asm_tests.py)
+
+---
+ Kraken/X64/Test/asm/test_bts.S               |  42 ++++
+ Kraken/X64/Test/asm/test_cbw_cwd.S           |  45 ++++
+ Kraken/X64/Test/asm/test_comisd.S            | 156 ++++++++++++++
+ Kraken/X64/Test/asm/test_cvtsi2sd.S          | 108 ++++++++++
+ Kraken/X64/Test/asm/test_cvttsd2si.S         | 111 ++++++++++
+ Kraken/X64/Test/asm/test_movsd.S             |  28 +++
+ Kraken/X64/Test/asm/test_pblendvb.S          |  41 ++++
+ Kraken/X64/Test/asm/test_sse_int_ops.S       | 173 +++++++++++++++
+ Kraken/X64/Test/asm/test_sse_moves.S         | 142 +++++++++++++
+ Kraken/X64/Test/asm/test_sse_scalar_double.S | 211 +++++++++++++++++++
+ 10 files changed, 1057 insertions(+)
+ create mode 100644 Kraken/X64/Test/asm/test_bts.S
+ create mode 100644 Kraken/X64/Test/asm/test_cbw_cwd.S
+ create mode 100644 Kraken/X64/Test/asm/test_comisd.S
+ create mode 100644 Kraken/X64/Test/asm/test_cvtsi2sd.S
+ create mode 100644 Kraken/X64/Test/asm/test_cvttsd2si.S
+ create mode 100644 Kraken/X64/Test/asm/test_movsd.S
+ create mode 100644 Kraken/X64/Test/asm/test_pblendvb.S
+ create mode 100644 Kraken/X64/Test/asm/test_sse_int_ops.S
+ create mode 100644 Kraken/X64/Test/asm/test_sse_moves.S
+ create mode 100644 Kraken/X64/Test/asm/test_sse_scalar_double.S
+
+diff --git a/Kraken/X64/Test/asm/test_bts.S b/Kraken/X64/Test/asm/test_bts.S
+new file mode 100644
+index 0000000..9998ccf
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_bts.S
+@@ -0,0 +1,42 @@
++# Undefined flags: of, sf, af, pf
++
++# Test: bit test and set (btsw, btsl, btsq) on registers and memory, with immediate and register
++# bit offsets. A register offset into memory addresses the bit string (and may be negative); an
++# immediate offset is taken modulo the operand width. CF is the old bit and ZF is preserved.
++
++xorq %rax, %rax                  # ZF = 1
++movq $0x10, %rbx
++btsq $4, %rbx                    # rbx = 0x10, CF = 1
++setc %r8b
++movq $69, %rcx
++btsq %rcx, %rbx                  # 69 mod 64 = 5: rbx = 0x30, CF = 0
++setc %r9b
++movabsq $0xffffffff00000000, %rdx
++btsl $31, %edx                   # rdx = 0x80000000, CF = 0
++movabsq $0x1122334455660000, %rsi
++btsw $15, %si                    # rsi = 0x1122334455668000
++pushq $0                         # 24(%rsp)
++pushq $0                         # 16(%rsp)
++pushq $0                         # 8(%rsp)
++pushq $0                         # 0(%rsp)
++leaq 16(%rsp), %rax
++movq $70, %rcx
++btsq %rcx, (%rax)                # bit 6 of 24(%rsp), CF = 0
++setc %r10b
++movq $-1, %rcx
++btsq %rcx, (%rax)                # bit 63 of 8(%rsp), CF = 0
++movl $-33, %ecx
++btsl %ecx, (%rax)                # bit 31 of 8(%rsp)
++movw $-1, %cx
++btsw %cx, (%rax)                 # bit 15 of 14(%rsp), i.e. bit 63 of 8(%rsp) again: CF = 1
++setc %r11b
++btsq $0x3f, (%rax)               # bit 63 of 16(%rsp)
++btsq $65, (%rax)                 # bit 1 of 16(%rsp)
++btsl $35, 4(%rax)                # bit 3 of 20(%rsp), i.e. bit 35 of 16(%rsp)
++popq %r12
++popq %r13
++popq %r14
++popq %r15
++xorq %rax, %rax                  # ZF = 1
++movq $1, %rbp
++btsq $0, %rbp                    # CF = 1, ZF preserved
+diff --git a/Kraken/X64/Test/asm/test_cbw_cwd.S b/Kraken/X64/Test/asm/test_cbw_cwd.S
+new file mode 100644
+index 0000000..8c4fd9b
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_cbw_cwd.S
+@@ -0,0 +1,45 @@
++# Test: sign extension within the accumulator (cbtw, cwtl, cltq) and into the data register
++# (cwtd, cltd, cqto), for a negative and a non-negative source at each width
++
++movabsq $0x123456789abcde80, %rax
++cbtw
++movq %rax, %r8
++movabsq $0x123456789abcde7f, %rax
++cbtw
++movq %rax, %r9
++movabsq $0x123456789abcde80, %rax
++cwtl
++movq %rax, %r10
++movabsq $0x123456789abc7e80, %rax
++cwtl
++movq %rax, %r11
++movabsq $0x123456789abcde80, %rax
++cltq
++movq %rax, %r12
++movabsq $0x123456787abcde80, %rax
++cltq
++movq %rax, %r13
++movabsq $0x1111222233334444, %rdx
++movabsq $0x123456789abcde80, %rax
++cwtd
++movq %rdx, %r14
++movabsq $0x1111222233334444, %rdx
++movabsq $0x123456789abc7e80, %rax
++cwtd
++movq %rdx, %r15
++movabsq $0x1111222233334444, %rdx
++movabsq $0x123456789abcde80, %rax
++cltd
++movq %rdx, %rsi
++movabsq $0x1111222233334444, %rdx
++movabsq $0x123456787abcde80, %rax
++cltd
++movq %rdx, %rdi
++movabsq $0x1111222233334444, %rdx
++movabsq $0x923456789abcde80, %rax
++cqto
++movq %rdx, %rbp
++movabsq $0x1111222233334444, %rdx
++movabsq $0x123456789abcde80, %rax
++cqto
++movq %rdx, %rcx
+diff --git a/Kraken/X64/Test/asm/test_comisd.S b/Kraken/X64/Test/asm/test_comisd.S
+new file mode 100644
+index 0000000..d439661
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_comisd.S
+@@ -0,0 +1,156 @@
++# Test: comisd sets ZF, PF and CF (all for unordered, CF for less, ZF for equal) and clears OF, SF
++# and AF
++
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x4000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # 1 < 2
++setz %r8b
++setp %al
++setc %bl
++shlb $1, %r8b
++orb %al, %r8b
++shlb $1, %r8b
++orb %bl, %r8b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x4000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # 2 > 1
++setz %r9b
++setp %al
++setc %bl
++shlb $1, %r9b
++orb %al, %r9b
++shlb $1, %r9b
++orb %bl, %r9b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # 1 == 1
++setz %r10b
++setp %al
++setc %bl
++shlb $1, %r10b
++orb %al, %r10b
++shlb $1, %r10b
++orb %bl, %r10b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x8000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # -0 == 0
++setz %r11b
++setp %al
++setc %bl
++shlb $1, %r11b
++orb %al, %r11b
++shlb $1, %r11b
++orb %bl, %r11b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff8000000000123, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # unordered
++setz %r12b
++setp %al
++setc %bl
++shlb $1, %r12b
++orb %al, %r12b
++shlb $1, %r12b
++orb %bl, %r12b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000001, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # unordered
++setz %r13b
++setp %al
++setc %bl
++shlb $1, %r13b
++orb %al, %r13b
++shlb $1, %r13b
++orb %bl, %r13b
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xfff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++comisd %xmm2, %xmm1           # -inf < inf
++setz %r14b
++setp %al
++setc %bl
++shlb $1, %r14b
++orb %al, %r14b
++shlb $1, %r14b
++orb %bl, %r14b
++movb $0x7f, %al
++addb $0x01, %al                 # OF, SF and AF set
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++pushq %rax
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3fe0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++comisd 8(%rsp), %xmm3          # 0.5 < 1: CF = 1, OF = SF = AF = 0
++leaq 16(%rsp), %rsp
+diff --git a/Kraken/X64/Test/asm/test_cvtsi2sd.S b/Kraken/X64/Test/asm/test_cvtsi2sd.S
+new file mode 100644
+index 0000000..dbb3357
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_cvtsi2sd.S
+@@ -0,0 +1,108 @@
++# Test: cvtsi2sd converts a signed 32- or 64-bit integer to double precision, rounding to nearest
++# even, into bits 0 to 63 of the destination
++
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x0020000000000001, %rax
++cvtsi2sdq %rax, %xmm1
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++movabsq $0x0020000000000003, %rax
++cvtsi2sdq %rax, %xmm2
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++movabsq $0x8000000000000000, %rax
++cvtsi2sdq %rax, %xmm3
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm4
++leaq 16(%rsp), %rsp
++movabsq $0x7fffffffffffffff, %rax
++cvtsi2sdq %rax, %xmm4
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm5
++leaq 16(%rsp), %rsp
++movq $-1, %rax
++cvtsi2sdq %rax, %xmm5
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm6
++leaq 16(%rsp), %rsp
++movabsq $0x7ffffffffffffdff, %rax
++cvtsi2sdq %rax, %xmm6
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm7
++leaq 16(%rsp), %rsp
++movabsq $0x8000000000000401, %rax
++cvtsi2sdq %rax, %xmm7
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm8
++leaq 16(%rsp), %rsp
++movq $-2147483648, %rax
++cvtsi2sdl %eax, %xmm8
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm9
++leaq 16(%rsp), %rsp
++movabsq $0x00000005fffffffb, %rax
++cvtsi2sdl %eax, %xmm9
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xdeadbeefdeadbeef, %rax
++pushq %rax
++movdqu (%rsp), %xmm10
++leaq 16(%rsp), %rsp
++movabsq $0x123456787fffffff, %rax
++cvtsi2sdl %eax, %xmm10
++movabsq $0x80000001fffffffd, %rax
++pushq %rax
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm11
++leaq 16(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm12
++leaq 16(%rsp), %rsp
++cvtsi2sdl (%rsp), %xmm11
++cvtsi2sdq (%rsp), %xmm12
++leaq 8(%rsp), %rsp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm13
++leaq 16(%rsp), %rsp
++movl $-7, %ebp
++cvtsi2sd %ebp, %xmm13
+diff --git a/Kraken/X64/Test/asm/test_cvttsd2si.S b/Kraken/X64/Test/asm/test_cvttsd2si.S
+new file mode 100644
+index 0000000..4dddd93
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_cvttsd2si.S
+@@ -0,0 +1,111 @@
++# Test: cvttsd2si truncates toward zero to a 32- or 64-bit integer; a NaN, an infinity, or a value
++# out of range gives the integer indefinite 0x80000000 or 0x8000000000000000
++
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ffe666666666666, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rbx
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xbffe666666666666, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rcx
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff8000000000123, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rdx
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x43e0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rsi
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xc3e0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rdi
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x43dfffffffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %rbp
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %r8
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xfff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %r9
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xbfe0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++cvttsd2si %xmm0, %r10
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x41dffffffff9999a, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %r11
++cvttsd2si %xmm0, %r11d
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x41e0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %r12
++cvttsd2si %xmm0, %r12d
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xc1e00000001ccccd, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %r13
++cvttsd2si %xmm0, %r13d
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xc1e0000000200000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %r14
++cvttsd2si %xmm0, %r14d
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xfff8000000000456, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %r15
++cvttsd2si %xmm0, %r15d
++movabsq $0xc00c000000000000, %rax
++pushq %rax
++pushq %rax
++cvttsd2si 4(%rsp), %eax
++leaq 16(%rsp), %rsp
+diff --git a/Kraken/X64/Test/asm/test_movsd.S b/Kraken/X64/Test/asm/test_movsd.S
+new file mode 100644
+index 0000000..9861084
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_movsd.S
+@@ -0,0 +1,28 @@
++# Test: movsd between xmm registers moves the low 64 bits only; a load clears bits 64 to 127 and a
++# store writes 8 bytes. Neither needs alignment.
++
++movabsq $0xfedcba9876543210, %rax
++pushq %rax
++movabsq $0x0123456789abcdef, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movsd %xmm0, %xmm1
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++pushq $-1
++pushq $-1
++movsd %xmm0, 4(%rsp)
++movsd 4(%rsp), %xmm2
++popq %rax
++popq %rbx
+diff --git a/Kraken/X64/Test/asm/test_pblendvb.S b/Kraken/X64/Test/asm/test_pblendvb.S
+new file mode 100644
+index 0000000..4cd6cc9
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_pblendvb.S
+@@ -0,0 +1,41 @@
++# Test: pblendvb takes the bytes of the source where the mask byte in xmm0 has its top bit set,
++# in the three-operand AT&T form with an explicit %xmm0, the two-operand form, and from memory
++
++movabsq $0x00ff00ffc0407f81, %rax
++pushq %rax
++movabsq $0x807fff0001fe8000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0xbbbbbbbbbbbbbbbb, %rax
++pushq %rax
++movabsq $0xaaaaaaaaaaaaaaaa, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++pblendvb %xmm0, %xmm2, %xmm1
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++pblendvb %xmm2, %xmm3
++movabsq $0xfedcba9876543210, %rax
++pushq %rax
++movabsq $0x0123456789abcdef, %rax
++pushq %rax
++movdqu (%rsp), %xmm4
++leaq 16(%rsp), %rsp
++movabsq $0xcccccccccccccccc, %rax
++pushq %rax
++movabsq $0xdddddddddddddddd, %rax
++pushq %rax
++pblendvb %xmm0, (%rsp), %xmm4
++leaq 16(%rsp), %rsp
+diff --git a/Kraken/X64/Test/asm/test_sse_int_ops.S b/Kraken/X64/Test/asm/test_sse_int_ops.S
+new file mode 100644
+index 0000000..bba7931
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_sse_int_ops.S
+@@ -0,0 +1,173 @@
++# Test: SSE packed integer logic, arithmetic, comparison, minimum and absolute value
++
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pxor %xmm0, %xmm1
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++por %xmm0, %xmm2
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pand %xmm0, %xmm3
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm4
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pandn %xmm0, %xmm4
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm5
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++paddq %xmm0, %xmm5
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm6
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++psubd %xmm0, %xmm6
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm7
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++psubq %xmm0, %xmm7
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm8
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pcmpeqd %xmm0, %xmm8
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm9
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pcmpgtq %xmm0, %xmm9
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0x80000001ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm10
++leaq 16(%rsp), %rsp
++movabsq $0x000000017fffffff, %rax
++pushq %rax
++movabsq $0xffffffff00000002, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pminsd %xmm0, %xmm10
++movabsq $0x8000000000000000, %rax
++pushq %rax
++movq $-2, %rax
++pushq %rax
++movdqu (%rsp), %xmm11
++leaq 16(%rsp), %rsp
++movabsq $0x7fffffffffffffff, %rax
++pushq %rax
++movabsq $0x8000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm12
++leaq 16(%rsp), %rsp
++pcmpgtq %xmm11, %xmm12
++movabsq $0x800000007fffffff, %rax
++pushq %rax
++movabsq $0x0000000100000001, %rax
++pushq %rax
++movdqu (%rsp), %xmm13
++leaq 16(%rsp), %rsp
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movabsq $0xffffffff00000001, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pcmpeqd %xmm0, %xmm13
++movabsq $0x7fffffff00000005, %rax
++pushq %rax
++movabsq $0x80000000ffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm14
++leaq 16(%rsp), %rsp
++pabsd %xmm14, %xmm14
++movabsq $0x80000001fffffffb, %rax
++pushq %rax
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++pabsd (%rsp), %xmm15
++pxor %xmm0, %xmm0
++psubq (%rsp), %xmm0
++leaq 16(%rsp), %rsp
+diff --git a/Kraken/X64/Test/asm/test_sse_moves.S b/Kraken/X64/Test/asm/test_sse_moves.S
+new file mode 100644
+index 0000000..c49b453
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_sse_moves.S
+@@ -0,0 +1,142 @@
++# Test: SSE moves and lane operations: pmovsxdq, movddup, psrldq, pinsrq, and legacy movd/movq
++# between general-purpose registers or memory and xmm registers, which clear bits 32 or 64 to 127
++
++movabsq $0x0123456789abcdef, %rax
++pushq %rax
++movabsq $0x7fffffff80000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++pmovsxdq %xmm0, %xmm1
++movabsq $0x00000001fffffffe, %rax
++pushq %rax
++pushq %rax
++pmovsxdq 4(%rsp), %xmm2  # unaligned, 8 bytes
++leaq 16(%rsp), %rsp
++movabsq $0x0123456789abcdef, %rax
++pushq %rax
++movabsq $0xfedcba9876543210, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++movddup %xmm3, %xmm4
++movabsq $0x4000000000000000, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movddup 8(%rsp), %xmm5
++leaq 16(%rsp), %rsp
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm6
++leaq 16(%rsp), %rsp
++psrldq $0, %xmm6
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm7
++leaq 16(%rsp), %rsp
++psrldq $1, %xmm7
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm8
++leaq 16(%rsp), %rsp
++psrldq $8, %xmm8
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm9
++leaq 16(%rsp), %rsp
++psrldq $15, %xmm9
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm10
++leaq 16(%rsp), %rsp
++psrldq $16, %xmm10
++movabsq $0x0706050403020100, %rax
++pushq %rax
++movabsq $0x0f0e0d0c0b0a0908, %rax
++pushq %rax
++movdqu (%rsp), %xmm11
++leaq 16(%rsp), %rsp
++psrldq $255, %xmm11
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm12
++leaq 16(%rsp), %rsp
++movabsq $0x0123456789abcdef, %rax
++pinsrq $0, %rax, %xmm12
++movabsq $0xfedcba9876543210, %rbx
++pinsrq $3, %rbx, %xmm12
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm13
++leaq 16(%rsp), %rsp
++pushq %rbx
++pinsrq $1, (%rsp), %xmm13
++pinsrq $2, (%rsp), %xmm13
++leaq 8(%rsp), %rsp
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm14
++leaq 16(%rsp), %rsp
++movabsq $0x89abcdef01234567, %rcx
++movd %ecx, %xmm14
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm15
++leaq 16(%rsp), %rsp
++movq %rcx, %xmm15
++movabsq $0x2222222222222222, %rax
++pushq %rax
++movabsq $0x1111111111111111, %rax
++pushq %rax
++movdqu (%rsp), %xmm5
++leaq 16(%rsp), %rsp
++pushq %rcx
++movd (%rsp), %xmm5
++movq (%rsp), %xmm7
++leaq 8(%rsp), %rsp
++movabsq $0xfedcba9876543210, %rax
++pushq %rax
++movabsq $0x89abcdef01234567, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++movq $-1, %rdx
++movd %xmm0, %edx                 # rdx = 0x01234567
++movq %xmm0, %rsi
++pushq $-1
++movd %xmm0, (%rsp)
++popq %rdi
++pushq $-1
++movq %xmm0, (%rsp)
++popq %rbp
++movabsq $0x5555555555555555, %rax
++pushq %rax
++pushq %rax
++pushq %rax
++pushq %rax
++vmovdqu (%rsp), %ymm3
++vmovdqu (%rsp), %ymm8
++vmovdqu (%rsp), %ymm9
++leaq 32(%rsp), %rsp
++movq %rcx, %xmm3
++pxor %xmm0, %xmm8
++psrldq $4, %xmm9
+diff --git a/Kraken/X64/Test/asm/test_sse_scalar_double.S b/Kraken/X64/Test/asm/test_sse_scalar_double.S
+new file mode 100644
+index 0000000..b8424c2
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_sse_scalar_double.S
+@@ -0,0 +1,211 @@
++# Test: SSE2 scalar double precision arithmetic on the low 64 bits, keeping bits 64 to 127 of the
++# destination: rounding, overflow, denormals, signed zeros, NaN propagation (a quieted NaN, the
++# destination winning) and the default NaN 0xfff8000000000000 of an invalid operation
++
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3fb999999999999a, %rax
++pushq %rax
++movdqu (%rsp), %xmm1
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x3fc999999999999a, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm1
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000001, %rax
++pushq %rax
++movdqu (%rsp), %xmm2
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x7ff8000000000123, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm2
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm3
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x7ff0000000000001, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm3
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff8000000000123, %rax
++pushq %rax
++movdqu (%rsp), %xmm4
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0xfff8000000000456, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm4
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm5
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0xfff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm5
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7fefffffffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm6
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x7fefffffffffffff, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++addsd %xmm0, %xmm6
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm7
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++subsd %xmm0, %xmm7
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x8000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm8
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++subsd %xmm0, %xmm8
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $1, %rax
++pushq %rax
++movdqu (%rsp), %xmm9
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x3fe0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++mulsd %xmm0, %xmm9
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm10
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x7ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++mulsd %xmm0, %xmm10
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xbff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm11
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++mulsd %xmm0, %xmm11
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm12
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++divsd %xmm0, %xmm12
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm13
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++divsd %xmm0, %xmm13
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x3ff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm14
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movabsq $0x4008000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++divsd %xmm0, %xmm14
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0xbff0000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm15
++leaq 16(%rsp), %rsp
++movabsq $0x5555666677778888, %rax
++pushq %rax
++movq $0, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++divsd %xmm0, %xmm15
++pushq $0
++movabsq $0x4008000000000000, %rax
++pushq %rax
++pushq $0
++movabsq $0x1111222233334444, %rax
++pushq %rax
++movabsq $0x4000000000000000, %rax
++pushq %rax
++movdqu (%rsp), %xmm0
++leaq 16(%rsp), %rsp
++mulsd 8(%rsp), %xmm0
++leaq 24(%rsp), %rsp
+-- 
+2.50.1
+

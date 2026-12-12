@@ -1,7 +1,7 @@
 From f79a1c60c48ffdb95deffcb6dc65969f506666b6 Mon Sep 17 00:00:00 2001
 From: Kim Morrison <kmorrsn@amazon.com>
 Date: Sat, 12 Dec 2026 05:28:52 +0000
-Subject: [PATCH 4/4] x64: parse and print indirect call and jmp targets with
+Subject: [PATCH 4/5] x64: parse and print indirect call and jmp targets with
  AT&T `*`
 
 ---
