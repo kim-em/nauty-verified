@@ -124,8 +124,9 @@ trusted base E7. The leaf proofs discharge the new obligations from the
 unchanged data memory.
 The 16-argument C signature exceeds the six SysV integer registers, so either
 track 1's struct-pointer interface or stack arguments in `AtCall` are needed. A
-struct of pointers is supported by `Footprint` if its pointers are read as
-`Mptr` loads, a small extension. Direct pointer arguments need no change.
+struct of pointers is supported by `Footprint`: `Spec.fields` lists the
+pointers loaded (as `Mptr`) from the struct before the regions are located.
+Direct pointer arguments need no change.
 
 **Assembly.** `asm/refine_nontrivial.draft.s` is the starting point, built by
 `bench/nontrivial.sh`. It is gcc -O2 -mpopcnt output of the loop, with the
