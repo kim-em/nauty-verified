@@ -210,6 +210,64 @@ All three were measured against the guarded window2 ELF (`2e7b5a77…`) on the 1
 
 `hoist` and `bcexit` are slowdowns. The extra locals add register pressure, and the windows are short enough that a per-word exit test costs more than it saves. `trivout` is within the noise of this machine. It would also need a new function, with its own allocation certificate and a call in the proof, so it is not proved. It is worth re-measuring on a quiet machine.
 
+### Contention-robust counts
+
+`counters/counts.py` runs the baseline and the candidate alternately on each of the 149 instances. It uses `counters/ucount.c` (`perf_event_open`, user mode) to count instructions retired and cycles, and records user CPU time. Outputs must match byte for byte. Instruction counts repeat to within about 25 per run. Comparing window2 against a copy of itself gives cycle ratios of 0.996 to 1.002, so cycle differences above 1% are real, even on this saturated host. Every entry below is measured against the guarded window2 ELF and gives the base/candidate ratio as total (paired geomean).
+
+| Candidate | Instructions | Cycles |
+| --- | --- | --- |
+| `trivout` | 1.047 (1.045) | 1.028 (1.026) |
+| `hoist` | 1.002 (1.003) | 0.898 (0.918) |
+| `bcexit` | 0.969 (0.987) | 0.940 (0.961) |
+
+## The compiler: verified passes left off
+
+`Build.compile` runs `Driver.Compiler.transf_c_program` with `Prototype.cfg` (`pinnedLinuxX86_64 false 0 false false false false false`) and `Prototype.inlineCfg` (inlining disabled). Its passes are:
+
+- SimplExpr, SimplLocals, Cshmgen, Cminorgen and Selection, whose if-conversion heuristic is off because it follows `optimConstprop`;
+- RTLgen, then Inlining (a no-op when disabled), Renumber and Unusedglob;
+- register allocation, which is CompCert's full IRC with coalescing (`Allocator.regalloc`), with reserved registers as its only knob;
+- Tunneling, Linearize, CleanupLabels, Stacking and Asmgen.
+
+The pipeline skips five passes. All are implemented and proved, and CompCert4Lean's `transf_c_program_clight_correct` is quantified over every configuration and inlining configuration, so enabling one adds nothing to the trusted base:
+
+- Tailcall (`optimTailcalls`);
+- Constprop with its Renumber, and float constants (`optimConstprop`, float level);
+- CSE (`optimCSE`);
+- Deadcode (`optimRedundancy`);
+- Inlining (`InliningConfig`: `enabled`, `functionsCalledOnce`, and a per-function `inlineStatus` that can force any function inline).
+
+`explore.py --passes` builds with any combination of these. With no passes it reproduces the guarded window2 ELF and the stock sparse ELF byte for byte.
+
+| Passes added (dense window2) | Instructions | Cycles |
+| --- | --- | --- |
+| tailcall | 1.000 (1.000) | 1.004 (0.998) |
+| constprop | 1.034 (1.036) | 0.986 (1.004) |
+| cse | 1.076 (1.065) | 1.012 (1.015) |
+| redundancy (Deadcode) | 1.001 (1.001) | 0.936 (0.946) |
+| inline-once (static functions called once) | 1.000 (1.000) | 0.996 (1.002) |
+| inline=nextelement | 1.030 (1.029) | 0.972 (0.985) |
+| constprop+cse+redundancy | 1.087 (1.076) | 1.029 (1.036) |
+| all five | 1.087 (1.076) | 1.026 (1.030) |
+| all five, plus inline=nextelement | 1.101 (1.087) | 1.069 (1.065) |
+
+| Passes added (sparse stock) | Instructions | Cycles |
+| --- | --- | --- |
+| all five | 1.080 (1.088) | 1.099 (1.070) |
+
+CSE removes the most instructions. The cycle effect of each pass is small and partly layout-driven: Deadcode and `nextelement` inlining remove almost no instructions but shift cycles by 3 to 6%. The best dense configuration gains about 7% in cycles, and sparse about 10%.
+
+### What bringing a pass into the compile equation would take
+
+The equation is built pass by pass from kernel-checked runs (`DenseRTL.lean`: `kernel_run` for RTLgen, Inlining, Renumber and Unusedglob), plus the certificate-checked register allocation.
+
+- A new configuration also changes Selection's output, through if-conversion, and every later equation.
+- Constprop, CSE and Deadcode each solve a Kildall dataflow problem per function, over a whole-program value analysis (`romem_for`). The kernel does not evaluate them as written. A `decide +kernel` of `CSE.transf_function` on bestcell alone, with an empty read-only memory map, gets stuck in reduction after 56 s.
+- Each pass would therefore need what allocation needed: a certificate for each function's analysis result (the fixpoint), checked by the kernel against the pass's own transfer function, with per-function caching as for the allocation certificates.
+- `backend_of_passes` would also need its `total_if`/`partial_if` branches taken.
+- That is a project comparable to the allocation-certificate work, for about 3% (dense) to 10% (sparse) in cycles.
+- Inlining alone is cheaper: no analysis, and `Inlining.transf_program` is already run by `kernel_run`. But inlining `nextelement` gains about 3% in cycles only together with the other passes.
+
 ### Remaining ideas
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
