@@ -287,4 +287,139 @@ theorem bytes_of_array32 {m : mem} {b : block} {base : Int} {x : Nat → Lib.Int
     rw [this]
     exact h2
 
+theorem zofNat (k : Nat) : ZArith.BinInt.Z.of_nat k = zOfInt k := by
+  apply intOfZ_injective; rw [intOfZ_of_nat, intOfZ_zOfInt]
+
+/-! ## Fixed-width chunks of a concatenation -/
+
+theorem chunk_flatMap {α : Type} (w : Nat) (g : Nat → List α) (hg : ∀ i, (g i).length = w) :
+    ∀ (n i : Nat), i < n → (((List.range n).flatMap g).drop (w * i)).take w = g i := by
+  have hlen : ∀ n, ((List.range n).flatMap g).length = w * n := by
+    intro n; induction n with
+    | zero => simp
+    | succ n ih => simp [List.range_succ, List.flatMap_append, ih, hg, Nat.mul_succ]
+  intro n i hi
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
+    by_cases h : i < n
+    · rw [List.drop_append_of_le_length (by rw [hlen]; exact Nat.mul_le_mul_left _ (by omega)),
+        List.take_append_of_le_length (by
+          rw [List.length_drop, hlen]
+          have : w * i + w ≤ w * n := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ h
+          omega)]
+      exact ih h
+    · have e : i = n := by omega
+      subst e
+      rw [List.drop_left' (hlen i), List.take_of_length_le (by rw [hg]; exact Nat.le_refl _)]
+
+theorem length_intBytes (v : Int) : (intBytes v).length = 4 := length_leBytes _ _
+
+theorem ints_chunk {f : Nat → Int} {n i : Nat} (hi : i < n) :
+    (((ints f n).drop (4 * i)).take 4) = intBytes (f i) :=
+  chunk_flatMap 4 (fun i => intBytes (f i)) (fun _ => length_intBytes _) n i hi
+
+theorem words_chunk {f : Nat → BitVec 64} {n i : Nat} (hi : i < n) :
+    (((words f n).drop (8 * i)).take 8) = leBytes 8 (f i).toNat :=
+  chunk_flatMap 8 (fun i => leBytes 8 (f i).toNat) (fun _ => length_leBytes _ _) n i hi
+
+theorem le_intBytes (v : Int) : (le (intBytes v) : Int) = v % 2 ^ 32 := by
+  unfold intBytes
+  rw [le_leBytes _ _ (by have := Int.emod_lt_of_pos v (show (0 : Int) < 2 ^ 32 by decide); omega)]
+  have := Int.emod_nonneg v (show (2 : Int) ^ 32 ≠ 0 by decide); omega
+
+theorem intAt_ints {f : Nat → Int} {n i : Nat} (hi : i < n) (h : InInt (f i)) :
+    intAt (ints f n) i = f i := by
+  unfold intAt
+  rw [ints_chunk hi]
+  have e := le_intBytes (f i)
+  dsimp only
+  split <;> omega
+
+theorem wordAt_words {f : Nat → BitVec 64} {n i : Nat} (hi : i < n) : wordAt (words f n) i = f i := by
+  unfold wordAt
+  rw [words_chunk hi, le_leBytes _ _ (by have := (f i).isLt; simpa using this)]
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+theorem intBytes_lt (v : Int) : ∀ x ∈ intBytes v, x < 256 := leBytes_lt _ _
+
+theorem ints_lt (f : Nat → Int) (n : Nat) : ∀ x ∈ ints f n, x < 256 := by
+  intro x hx
+  simp only [ints, List.mem_flatMap] at hx
+  obtain ⟨_, _, hx⟩ := hx
+  exact intBytes_lt _ x hx
+
+theorem words_lt (f : Nat → BitVec 64) (n : Nat) : ∀ x ∈ words f n, x < 256 := by
+  intro x hx
+  simp only [words, List.mem_flatMap] at hx
+  obtain ⟨_, _, hx⟩ := hx
+  exact leBytes_lt _ _ x hx
+
+theorem ints_one (f : Nat → Int) : ints f 1 = intBytes (f 0) := by
+  simp [ints]
+
+/-! ## `long`s in wide regions -/
+
+theorem longBytes_map (i : Lib.Integers.int64) :
+    (Hybrid.Footprint.longBytes i).map byteNat = leBytes 8 (bv64 i).toNat := by
+  unfold Hybrid.Footprint.longBytes encode_int
+  rw [show rev_if_be (bytes_of_int 8 (Int64.unsigned i)) = bytes_of_int 8 (Int64.unsigned i) from rfl,
+    bytes_of_int_map _ _ (by rw [intOfZ_Int64_unsigned]; omega), intOfZ_Int64_unsigned]
+  simp
+
+theorem longs_map (k : Nat) (w : Nat → Lib.Integers.int64) :
+    ((List.range k).flatMap fun i => Hybrid.Footprint.longBytes (w i)).map byteNat =
+      words (fun i => bv64 (w i)) k := by
+  rw [List.map_flatMap]
+  simp only [longBytes_map, words]
+
+/-! ## Arrays from bytes -/
+
+theorem toMem_drop_take (l : List Nat) (s k : Nat) : ((toMem l).drop s).take k = toMem ((l.drop s).take k) := by
+  simp [toMem, List.map_drop, List.map_take]
+
+theorem ir_emod (v : Int) : Lib.Integers.Int.repr (zOfInt ((v % 2 ^ 32 : Int))) = ir v := by
+  apply bv32_inj.1
+  show bv32 (ir _) = bv32 (ir _)
+  rw [bv32_ir, bv32_ir]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofInt]
+  congr 1
+  simp
+
+theorem array32_of_bytes {m : mem} {b : block} {base : Int} {f : Nat → Int} {n : Nat}
+    (h : Mem.loadbytes m b (zOfInt base) (zOfInt (4 * n : Nat)) = some (toMem (ints f n)))
+    (hw : ∀ i < n, Mem.valid_access m .Mint32 b (elemOfs .Mint32 base i) .Writable)
+    (h0 : 0 ≤ base) (hfit : base + 4 * n < 2 ^ 64) :
+    ArrayAt m .Mint32 b base (fun i => .Vint (ir (f i))) n := by
+  have c4 : intOfZ (size_chunk .Mint32) = 4 := rfl
+  refine ⟨h0, by simpa [csize, c4] using hfit, fun i hi => ?_, hw⟩
+  have hs := loadbytes_sub h (s := 4 * i) (k := 4) (by omega)
+  rw [toMem_drop_take, ints_chunk hi] at hs
+  have hl := load32_of_bytes (intBytes_lt (f i)) (o := elemOfs .Mint32 base i) (m := m) (b := b)
+    (by simp only [elemOfs, csize, c4]; exact hs) (hw i hi).2
+  rw [hl]
+  have e : (zOfInt (le (intBytes (f i)) : Int)) = zOfInt (f i % 2 ^ 32) := by rw [le_intBytes]
+  simp only [Option.some.injEq, val.Vint.injEq]
+  rw [show ((le (intBytes (f i)) : Nat) : Int) = (le (intBytes (f i)) : Int) from rfl, e, ir_emod]
+
+theorem array64_of_bytes {m : mem} {b : block} {base : Int} {f : Nat → BitVec 64} {n : Nat}
+    (h : Mem.loadbytes m b (zOfInt base) (zOfInt (8 * n : Nat)) = some (toMem (words f n)))
+    (hw : ∀ i < n, Mem.valid_access m .Mint64 b (elemOfs .Mint64 base i) .Writable)
+    (h0 : 0 ≤ base) (hfit : base + 8 * n < 2 ^ 64) :
+    ArrayAt m .Mint64 b base (fun i => .Vlong (Int64.repr (zOfInt (f i).toNat))) n := by
+  have c8 : intOfZ (size_chunk .Mint64) = 8 := rfl
+  refine ⟨h0, by simpa [csize, c8] using hfit, fun i hi => ?_, hw⟩
+  have hs := loadbytes_sub h (s := 8 * i) (k := 8) (by omega)
+  rw [toMem_drop_take, words_chunk hi] at hs
+  have hl := load64_of_bytes (leBytes_lt 8 (f i).toNat) (o := elemOfs .Mint64 base i) (m := m) (b := b)
+    (by simp only [elemOfs, csize, c8]; exact hs) (hw i hi).2
+  rw [hl, le_leBytes _ _ (by have := (f i).isLt; simpa using this)]
+
+theorem bv64_toNat_repr (x : BitVec 64) : bv64 (Int64.repr (zOfInt x.toNat)) = x := by
+  rw [bv64_repr, intOfZ_zOfInt]
+  apply BitVec.eq_of_toNat_eq
+  simp
+
 end NautyVerified.RefineCells.CB
