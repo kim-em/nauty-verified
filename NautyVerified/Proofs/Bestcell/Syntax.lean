@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Updatecan.Syntax
 import NautyVerified.Proofs.Set.Global
 import NautyVerified.Logic.ForFrom
+import NautyVerified.Proofs.Refine.Syntax
 
 /-!
 # `bestcell`, factored
@@ -136,15 +137,16 @@ abbrev addCell : statement :=
 abbrev gpAt (e : expr) : expr :=
   .Ederef (.Ebinop .Oadd (pv id.gp) e (tptr tulong)) tulong
 
-/-- `for (i = m; --i >= 0;) { setword1 |= …; setword2 |= …; }` -/
+/-- `for (i = wn; --i >= wlo;) { setword1 |= …; setword2 |= …; }`: the word loop over the
+cell set's window `[wlo, wn)` (see `Refine.scanLo`, `Refine.scanHi`). -/
 abbrev orLoop : statement :=
-  .Ssequence (sk (.Sset id.i (tv id.m)))
+  .Ssequence (sk (.Sset id.i (tv dense.id.wn)))
     (.Sloop
       (.Ssequence
         (.Ssequence
           (.Ssequence (sk (.Sset id.t14 (.Ecast (.Ebinop .Osub (tv id.i) (ci 1 tint) tint) tint)))
             (.Sset id.i (tv id.t14)))
-          (.Sifthenelse (.Ebinop .Oge (tv id.t14) (ci 0 tint) tint) .Sskip .Sbreak))
+          (.Sifthenelse (.Ebinop .Oge (tv id.t14) (tv dense.id.wlo) tint) .Sskip .Sbreak))
         (.Ssequence
           (sk (.Sset id.sw1 (.Ebinop .Oor (lv id.sw1)
             (.Ebinop .Oand (wsAt (tv id.i)) (gpAt (tv id.i)) tulong) tulong)))
@@ -180,7 +182,7 @@ abbrev pairs : statement := NautyVerified.Logic.forLoop id.v1 id.v2 pair
 abbrev rowBody : statement :=
   .Ssequence clearWS
     (.Ssequence (sk (.Sset id.i (.Ebinop .Osub (gat id.wp (tv id.v2)) (ci 1 tint) tint)))
-      (.Ssequence addCell pairs))
+      (.Ssequence addCell (.Ssequence Refine.scanLo (.Ssequence Refine.scanHi pairs))))
 
 /-- `for (v2 = 1; v2 < nnt; ++v2) rowBody` -/
 abbrev rows : statement := NautyVerified.Logic.forLoopFrom 1 id.v2 id.nnt rowBody

@@ -95,8 +95,8 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
-    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="window",
-                    help="naugraph.c rewrite to check (default: window, the one in c/opt and the repository proof)")
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="window2",
+                    help="naugraph.c rewrite to check (default: window2, the one in c/opt and the repository proof)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")
     ap.add_argument("--check-swar", action="store_true",

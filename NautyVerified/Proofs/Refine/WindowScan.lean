@@ -210,4 +210,35 @@ theorem wp_windowThen {f : function} {Q : Post} {le : temp_env} {m : mem} {bS : 
     · intro z hz1 hz2
       rw [temps_gso _ _ hz2, o2 _ hz2, o1 _ hz1]
 
+/-- The splitter's set after its first `k` members. -/
+def wsPre {n : Nat} (lab : Array Nat) (split1 k : Nat) : VSet n :=
+  (List.range k).foldl (fun w o => w.insert lab[split1 + o]!) .empty
+
+theorem wsPre_succ {n : Nat} (lab : Array Nat) (split1 k : Nat) :
+    (wsPre lab split1 (k + 1) : VSet n) = (wsPre lab split1 k : VSet n).insert lab[split1 + k]! := by
+  simp [wsPre, List.range_succ]
+
+/-- The splitter cell's first vertex is in its set, so some word of the set is nonzero. -/
+theorem wsPre_mem {n : Nat} (lab : Array Nat) (split1 : Nat) (hl : lab[split1]! < n) :
+    ∀ k, 0 < k → (wsPre lab split1 k : VSet n).mem lab[split1]! = true
+  | 0, h => absurd h (Nat.lt_irrefl 0)
+  | 1, _ => by rw [wsPre_succ, Nat.add_zero]; exact VSet.mem_insert_self _ hl
+  | k + 2, _ => by
+    rw [wsPre_succ]; exact VSet.mem_insert_mono _ _ (wsPre_mem lab split1 hl (k + 1) (by omega))
+
+theorem worksetOf_words_ne {n M : Nat} {lab : Array Nat} {split1 split2 : Nat}
+    {w : Nat → Lib.Integers.int64} (h12 : split1 ≤ split2) (hl : lab[split1]! < n)
+    (hr : SetRep (fun x => bv64 (w x)) M (worksetOf n lab split1 split2)) :
+    ∃ j < M, bv64 (w j) ≠ bv64 (lr 0) := by
+  have hmem : (worksetOf n lab split1 split2).mem lab[split1]! = true := by
+    have : (wsPre lab split1 (split2 + 1 - split1) : VSet n) = worksetOf n lab split1 split2 := rfl
+    rw [← this]; exact wsPre_mem lab split1 hl _ (by omega)
+  have hv : lab[split1]! < 64 * M := by have := hr.1; omega
+  have hw := hr.2 _ hv
+  rw [hmem] at hw
+  refine ⟨lab[split1]! / 64, by omega, fun h => ?_⟩
+  simp only [SetwordsMem] at hw
+  rw [h] at hw
+  exact absurd hw (by simp [show bv64 (lr 0) = 0 from rfl])
+
 end NautyVerified.Proofs.Refine

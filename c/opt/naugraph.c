@@ -536,7 +536,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     int i;
     set *gp;
     setword setword1,setword2;
-    int v1,v2,nnt;
+    int v1,v2,nnt,wlo,wn;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
@@ -574,6 +574,8 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
             ADDELEMENT(workset,lab[i]);
         }
         while (ptn[i] > level);
+        for (wlo = 0; workset[wlo] == 0; ++wlo) {}
+        for (wn = m; workset[wn-1] == 0; --wn) {}
         for (v1 = 0; v1 < v2; ++v1)
         {
             gp = GRAPHROW(g,lab[workperm[v1]],m);
@@ -582,7 +584,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
             setword2 = *workset & ~*gp;
 #else
             setword1 = setword2 = 0;
-            for (i = m; --i >= 0;)
+            for (i = wn; --i >= wlo;)
             {
                 setword1 |= workset[i] & gp[i];
                 setword2 |= workset[i] & ~gp[i];

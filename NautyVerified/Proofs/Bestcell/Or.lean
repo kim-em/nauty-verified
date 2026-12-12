@@ -3,10 +3,11 @@ import NautyVerified.Proofs.Bestcell.Frame
 /-!
 # `bestcell`'s word loop
 
-`wp_orLoop`: `for (i = m; --i >= 0;) { setword1 |= workset[i] & gp[i];
+`wp_orLoop`: `for (i = wn; --i >= wlo;) { setword1 |= workset[i] & gp[i];
 setword2 |= workset[i] & ~gp[i]; }` leaves `setword1` zero exactly when the
 words of `workset` and row `gp` share no bit, and `setword2` zero exactly
-when `workset`'s words lie inside the row's. `setRep_eq_empty` turns those
+when `workset`'s words lie inside the row's, given that `workset` is zero outside the
+window `[wlo, wn)`. `setRep_eq_empty` turns those
 into HexGraphIso's `interIsEmpty` and `subset`.
 -/
 
@@ -91,13 +92,38 @@ theorem OrInv.step {ws rw : Nat → Lib.Integers.int64} {k M : Nat} {b1 b2 : Lib
       · exact h1 w (by omega) hw2
     · intro hw; exact ⟨fun w h1 h2 => hw w (by omega) h2, hw k (Nat.le_refl _) hk⟩
 
+/-- The loop's result over the window `[lo, hi)` is its result over all `M` words when every
+word of `ws` outside the window is zero. -/
+theorem OrInv.widen {ws rw : Nat → Lib.Integers.int64} {lo hi M : Nat} {b1 b2 : Lib.Integers.int64}
+    (h : OrInv ws rw lo hi b1 b2) (hhM : hi ≤ M)
+    (hz : ∀ w < M, (w < lo ∨ hi ≤ w) → bv64 (ws w) = 0) : OrInv ws rw 0 M b1 b2 := by
+  constructor
+  · rw [h.1]
+    constructor
+    · intro hw w _ h2
+      by_cases hin : lo ≤ w ∧ w < hi
+      · exact hw w hin.1 hin.2
+      · rw [hz w h2 (by omega)]; simp
+    · intro hw w h1 h2; exact hw w (Nat.zero_le _) (by omega)
+  · rw [h.2]
+    constructor
+    · intro hw w _ h2
+      by_cases hin : lo ≤ w ∧ w < hi
+      · exact hw w hin.1 hin.2
+      · rw [hz w h2 (by omega)]; simp
+    · intro hw w h1 h2; exact hw w (Nat.zero_le _) (by omega)
+
+/-- The word loop over the window `[lo, hi)` of `ws`, outside which every word is zero. -/
 theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : ptrofs}
-    {ws rw : Nat → Lib.Integers.int64} {M : Nat} {b1 b2 : Lib.Integers.int64}
+    {ws rw : Nat → Lib.Integers.int64} {M lo hi : Nat} {b1 b2 : Lib.Integers.int64}
     (hp : Mem.load .Mint64 m WS (zOfInt 0) = some (.Vptr bS Ptrofs.zero))
     (hws : ArrayAt m .Mint64 bS 0 (longs ws) M)
     (hgp : PTree.get id.gp le = some (.Vptr bg gofs))
     (hrw : ArrayAt m .Mint64 bg (intOfZ (Ptrofs.unsigned gofs)) (longs rw) M)
-    (hM : M < 2147483648) (hm : PTree.get id.m le = some (.Vint (ir M)))
+    (hM : M < 2147483648)
+    (hlo : PTree.get Source.dense.id.wlo le = some (.Vint (ir lo)))
+    (hhi : PTree.get Source.dense.id.wn le = some (.Vint (ir hi))) (hlh : lo ≤ hi) (hhM : hi ≤ M)
+    (hz : ∀ w < M, (w < lo ∨ hi ≤ w) → bv64 (ws w) = 0)
     (hs1 : PTree.get id.sw1 le = some (.Vlong b1)) (hs2 : PTree.get id.sw2 le = some (.Vlong b2))
     (h0 : bv64 b1 = 0 ∧ bv64 b2 = 0)
     (hQ : ∀ le' c1 c2, PTree.get id.sw1 le' = some (.Vlong c1) →
@@ -107,33 +133,36 @@ theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : p
     Wp xi ge Source.dense.fn.«naugraph:bestcell» orLoop Q empty_env le m := by
   wp_step; wp_step; wp_step
   apply wp_set_eval
-  simp only [Exec.evalExpr, hm, E0_append]
+  simp only [Exec.evalExpr, hhi, E0_append]
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ m' = m ∧ v ≤ M ∧ PTree.get id.i le' = some (.Vint (ir v)) ∧ ∃ c1 c2,
+    e' = empty_env ∧ m' = m ∧ lo ≤ v ∧ v ≤ hi ∧ PTree.get id.i le' = some (.Vint (ir v)) ∧ ∃ c1 c2,
     PTree.get id.sw1 le' = some (.Vlong c1) ∧ PTree.get id.sw2 le' = some (.Vlong c2) ∧
-    OrInv ws rw v M c1 c2 ∧
+    OrInv ws rw v hi c1 c2 ∧
     ∀ x, x ≠ id.i → x ≠ id.t14 → x ≠ id.sw1 → x ≠ id.sw2 → PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := fun v t e' le' m' => ∃ v', v' < v ∧ I v' t e' le' m') ?_ ?_
-    (n := M) ⟨rfl, rfl, rfl, Nat.le_refl _, temps_gss _ _ _, b1, b2,
+    (n := hi) ⟨rfl, rfl, rfl, hlh, Nat.le_refl _, temps_gss _ _ _, b1, b2,
       by rw [temps_gso _ _ (by decide)]; exact hs1, by rw [temps_gso _ _ (by decide)]; exact hs2,
       ⟨by rw [h0.1]; exact ⟨fun _ w h1 h2 => absurd h2 (by omega), fun _ => rfl⟩,
        by rw [h0.2]; exact ⟨fun _ w h1 h2 => absurd h2 (by omega), fun _ => rfl⟩⟩,
       fun x hx _ _ _ => temps_gso _ _ hx⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, rfl, hv, hi, c1, c2, hc1, hc2, hor, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, rfl, hlv, hv, hiv0, c1, c2, hc1, hc2, hor, ho⟩
+    have hlo' : PTree.get Source.dense.id.wlo le' = some (.Vint (ir lo)) := by
+      rw [ho _ (by decide) (by decide) (by decide) (by decide)]; exact hlo
     wp_step; wp_step; wp_step; wp_step; wp_step
     apply wp_set_eval
-    simp only [Exec.evalExpr, hi, typeof, cop, ir_sub]
+    simp only [Exec.evalExpr, hiv0, typeof, cop, ir_sub]
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss, E0_append]
     apply wp_if_eval
-    simp (config := {decide := true}) only [Exec.evalExpr, temps_gso, temps_gss, typeof, cop]
-    rw [ir_lt (a := (v : Int) - 1) (b := 0) ⟨by omega, by omega⟩ ⟨by decide, by decide⟩]
-    by_cases hz : v = 0
-    · subst hz
-      rw [ite_eq_right (by simp)]
+    simp (config := {decide := true}) only [Exec.evalExpr, temps_gso, temps_gss, typeof, cop, hlo']
+    rw [ir_lt (a := (v : Int) - 1) (b := (lo : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    by_cases hz' : v = lo
+    · subst hz'
+      rw [ite_eq_right (by simp; omega)]
       apply wp_break
       refine hQ _ c1 c2 (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hc1)
-        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hc2) hor fun x h1 h2 h3 h4 => ?_
+        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hc2)
+        (hor.widen hhM hz) fun x h1 h2 h3 h4 => ?_
       rw [temps_gso _ _ h1, temps_gso _ _ h2, ho x h1 h2 h3 h4]
     · rw [ite_eq_left (by simp; omega)]
       apply wp_skip
@@ -171,7 +200,7 @@ theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : p
       rw [Exec.evalExpr, hc2'', Exec.evalExpr, ews', Exec.evalExpr, egp']
       simp only [typeof, cop]
       have hv1 : v - 1 + 1 = v := by omega
-      refine ⟨v - 1, by omega, by simp, rfl, rfl, by omega, ?_, _, _,
+      refine ⟨v - 1, by omega, by simp, rfl, rfl, by omega, by omega, ?_, _, _,
         by rw [temps_gso _ _ (by decide), temps_gss], temps_gss _ _ _,
         OrInv.step (by rw [hv1]; exact hor) (by omega), fun x h1 h2 h3 h4 => ?_⟩
       · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hiv

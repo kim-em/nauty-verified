@@ -107,7 +107,7 @@ def sparse_marks_source(original):
 
 
 SPARSE_CANDIDATES = {"marks": sparse_marks_source}
-candidate_source = window_source
+candidate_source = bestcell_window_source
 
 
 if __name__ == "__main__":

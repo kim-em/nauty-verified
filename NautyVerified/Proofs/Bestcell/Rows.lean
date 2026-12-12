@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Bestcell.Pair
 import NautyVerified.Proofs.Bestcell.Starts
+import NautyVerified.Proofs.Refine.WindowScan
 
 /-!
 # The row loop of `bestcell`
@@ -115,7 +116,8 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
       rw [hik]; congr 3; push_cast; omega
 
 /-- The temporaries one row sets. -/
-def RowT (x : Common.AST.ident) : Prop := PairT x ∧ x ≠ id.es ∧ x ≠ id.t12
+def RowT (x : Common.AST.ident) : Prop :=
+  PairT x ∧ x ≠ id.es ∧ x ≠ id.t12 ∧ x ≠ Source.dense.id.wlo ∧ x ≠ Source.dense.id.wn
 
 theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
@@ -160,16 +162,39 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
   intro le3 m3 ws3 hws3 hW3 hu3 hk3 ho3
   have hf3 := (hf2.unch (m' := m3) (hu3.mono fun _ hz => .inr (.inl hz))).temps (le' := le3)
     fun x hx => ho3 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-  refine wp_pairs hf3 (hw1.unch hu3 h.dPS) hwS hSn hws3 hW3 (hb1.unch hu3 h.dSB.symm) hbv hBs hSlen
-    hk (by rw [ho3 _ (by decide), temps_gso _ _ (by decide)]; exact hv2') ?_
-  intro le4 m4 bv4 hb4 hbv4 hu4 hk4 ho4
-  refine hQ le4 m4 ws3 bv4 (hws3.unch hu4 h.dSB) hb4 (fun x hx => ?_)
+  -- The cell's set is nonempty, so it has a word window; the two scans find it.
+  have hz0 : bv64 (lr 0) = 0 := rfl
+  obtain ⟨lo, hi, hlh, hhM, hslo, shi, glo, ghi⟩ := Refine.window_exists
+    (Refine.worksetOf_words_ne (cellEnd_spec h.psize hsk h.plast).1 (h.lsmall _ hsk) hW3)
+  have nlw : Source.dense.id.wlo ≠ Source.dense.id.wn := by decide
+  wp_step
+  refine Refine.wp_scanLo hf3.wsP hws3 (by omega) (by omega) hslo glo ?_
+  intro le4 h4 o4
+  have hf4 := hf3.temps (le' := le4) fun x hx => o4 x (by
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  wp_step
+  refine Refine.wp_scanHi hf4.wsP hws3 (by omega) (by decide) hf4.hm (by omega) hhM shi ghi ?_
+  intro le5 h5 o5
+  have hf5 := hf4.temps (le' := le5) fun x hx => o5 x (by
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  refine wp_pairs hf5 (hw1.unch hu3 h.dPS) hwS hSn hws3 hW3 (by rw [o5 _ nlw]; exact h4) h5
+    (by omega) hhM (fun w hw hout => by
+      rw [← hz0]; rcases hout with hout | hout
+      · exact glo w hout
+      · exact ghi w hout hw)
+    (hb1.unch hu3 h.dSB.symm) hbv hBs hSlen
+    hk (by
+      rw [o5 _ (by decide), o4 _ (by decide), ho3 _ (by decide), temps_gso _ _ (by decide)]
+      exact hv2') ?_
+  intro le6 m6 bv6 hb6 hbv6 hu6 hk6 ho6
+  refine hQ le6 m6 ws3 bv6 (hws3.unch hu6 h.dSB) hb6 (fun x hx => ?_)
     (((hu1.mono fun _ hz => .inl hz).trans (hu3.mono fun _ hz => .inl hz)).trans
-      (hu4.mono fun _ hz => .inr hz))
-    ((hk1.trans hk3).trans (Keep.unch hu4 h.dSB))
-    ((Keep.unch hu1 h.dSB.symm).trans ((Keep.unch hu3 h.dSB.symm).trans hk4)) fun x hx => ?_
-  · rw [hbv4 x hx]; simp only [rowsStep, List.getElem!_toArray]
-  · rw [ho4 x hx.1, ho3 x hx.1.2.2.2.2.2.1, temps_gso _ _ hx.1.2.2.2.2.2.1, ho1 x hx.2.1 hx.2.2]
+      (hu6.mono fun _ hz => .inr hz))
+    ((hk1.trans hk3).trans (Keep.unch hu6 h.dSB))
+    ((Keep.unch hu1 h.dSB.symm).trans ((Keep.unch hu3 h.dSB.symm).trans hk6)) fun x hx => ?_
+  · rw [hbv6 x hx]; simp only [rowsStep, List.getElem!_toArray]
+  · rw [ho6 x hx.1, o5 x hx.2.2.2.2, o4 x hx.2.2.2.1, ho3 x hx.1.2.2.2.2.2.1,
+      temps_gso _ _ hx.1.2.2.2.2.2.1, ho1 x hx.2.1 hx.2.2.1]
 
 theorem size_rows (ctx : Ctx n) (startArr : Array Nat) :
     ∀ (l : List Nat) (B : Array Nat),

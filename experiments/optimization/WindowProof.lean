@@ -1,7 +1,7 @@
 import Candidate
 
-/-! The `window` candidate (`c_source.window_source`, `c/opt/naugraph.c`) is the
-repository's own dense program, so its acceptance is the repository theorem
+/-! The repository's own candidate (`c_source.candidate_source`, currently `window2`,
+i.e. `c/opt/naugraph.c`) is the repository's dense program, so its acceptance is the repository theorem
 after the same two kernel checks of program identity as for stock. -/
 
 namespace NautyVerified.Optimization.Candidate
