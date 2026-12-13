@@ -139,6 +139,144 @@ theorem loop_sr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
     exact ih (k + 1) _ d2 (by omega) hR ⟨_, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf])
       (by rw [m2]; exact himg1)
 
+
+/-- The registers of the division's scan at `j`. -/
+abbrev dsRegs (r0 : Reg64s) (a b c : UInt64) (j : Nat) (D : Div) : Reg64s :=
+  { r0 with
+    rax := a, rbx := b, rdi := c, rcx := .ofBitVec (BitVec.ofNat 64 j),
+    rdx := .ofBitVec (BitVec.ofNat 64 D.v2), rsi := .ofBitVec (BitVec.ofNat 64 D.v3),
+    r13 := .ofBitVec ((BitVec.ofInt 32 D.w1).setWidth 64), r14 := .ofBitVec ((BitVec.ofInt 32 D.w2).setWidth 64) }
+
+/-- One step of the division's scan (`divStep`), instructions 382-430. -/
+theorem step_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (v1 : Nat)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr11 : r0.r11.toBitVec = E.hits)
+    (hrbp : r0.rbp.toBitVec = BitVec.ofNat 64 v1) (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i))
+    (j : Nat) (D : Div) (hj : j < E.P.n) (hD : Proofs.RefineSg.DivOK E.P.n v1 j D)
+    (cont : ∀ d : MachineData, (∃ a b c, d.regs = dsRegs r0 a b c j (Proofs.RefineSg.divStep S.hits j D)) →
+      d.zmms = z → d.df = df → E.Img { S with lab := (Proofs.RefineSg.divStep S.hits j D).lab } d.dmem →
+      At 393 d Q)
+    (d : MachineData) (hd : ∃ a b c, d.regs = dsRegs r0 a b c j D) (hz : d.zmms = z) (hdf : d.df = df)
+    (himg : E.Img { S with lab := D.lab } d.dmem) : At 382 d Q := by
+  have hn := h.n_lt
+  obtain ⟨a, b, c, hd⟩ := hd
+  obtain ⟨lab, v1', v2, v3, w1, w2⟩ := D
+  obtain ⟨e1, v12, v23, v3j, ⟨hl1, hl2⟩, hw1, hw2⟩ := hD
+  dsimp only at e1 v12 v23 v3j hl1 hl2 hw1 hw2 himg cont hd
+  subst e1
+  obtain ⟨l0, l1⟩ := hl1 j hj
+  generalize hx : (lab j).toNat = x
+  have hxn : x < E.P.n := by omega
+  have hxe : lab j = (x : Int) := by omega
+  have hl := h.load_lab himg j hj
+  simp only [] at hl
+  rw [hxe, nat_word x (by omega)] at hl
+  have hw := h.load_hits himg x hxn
+  rw [← toNat_ofInt32] at hw
+  refine At.seq (blk_nds1 d E.lab E.hits j x (BitVec.ofInt 32 w1) (BitVec.ofInt 32 (S.hits x)) (by omega) (by omega)
+    (by rw [hd]; exact hr8) (by rw [hd]; exact hr11) (by rw [hd]) (by rw [hd]) hl hw) fun d1 r1 z1 m1 df1 => ?_
+  have hstep := fun (e : Prop) [Decidable e] => (rfl : Proofs.RefineSg.divStep S.hits j ⟨lab, v1', v2, v3, w1, w2⟩ =
+    Proofs.RefineSg.divStep S.hits j ⟨lab, v1', v2, v3, w1, w2⟩)
+  clear hstep
+  unfold Proofs.RefineSg.divStep at cont
+  dsimp only at cont
+  rw [hxe, Int.toNat_natCast] at cont
+  have q1 := ofInt32_inj _ _ (hhits x) hw1
+  have q2 := ofInt32_inj _ _ (hhits x) hw2
+  have hv1n : v1' < E.P.n := by omega
+  have hv2n : v2 < E.P.n := by omega
+  have hv3n : v3 < E.P.n := by omega
+  by_cases c1 : S.hits x = w1
+  · rw [if_pos (q1.mpr c1)]
+    rw [if_pos c1] at cont
+    have himg1 := h.store_lab himg j hj (lab v3)
+    have hy3 := h.load_lab himg v3 hv3n
+    rw [← toNat_ofInt32] at hy3
+    have hy2 := h.load_lab himg1 v2 hv2n
+    rw [← toNat_ofInt32] at hy2
+    have himg2 := h.store_lab himg1 v3 hv3n (upd lab j (lab v3) v2)
+    have himg3 := h.store_lab himg2 v2 hv2n (x : Int)
+    rw [BitVec.ofInt_natCast] at himg3
+    rw [← m1] at hy3 hy2 himg3
+    refine At.seq (blk_nd57 d1 E.lab j x v2 v3 (BitVec.ofInt 32 (lab v3)) (BitVec.ofInt 32 (upd lab j (lab v3) v2))
+      (by omega) (by omega) (by omega) (by omega) (by rw [r1, hd]; exact hr8) (by rw [r1, hd]) (by rw [r1, hd])
+      (by rw [r1, hd]) (by rw [r1]) hy3 (by rw [m1, h.load_lab himg j hj]; rfl) hy2
+      (by rw [m1, h.load_lab himg1 v3 hv3n]; rfl) (by rw [m1, h.load_lab himg2 v2 hv2n]; rfl))
+      fun d2 r2 z2 m2 df2 => ?_
+    refine cont d2 ⟨_, _, _, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf]) ?_
+    rw [m2]; dsimp only; exact himg3
+  rw [if_neg (fun e => c1 (q1.mp e))]
+  rw [if_neg c1] at cont
+  refine At.seq (blk_nds2 d1 (BitVec.ofInt 32 w2) (BitVec.ofInt 32 (S.hits x)) (by rw [r1]) (by rw [r1, hd]))
+    fun d2 r2 z2 m2 df2 => ?_
+  by_cases c2 : S.hits x = w2
+  · rw [if_pos (q2.mpr c2)]
+    rw [if_pos c2] at cont
+    have himg1 := h.store_lab himg j hj (lab v3)
+    have hy3 := h.load_lab himg v3 hv3n
+    rw [← toNat_ofInt32] at hy3
+    have himg2 := h.store_lab himg1 v3 hv3n (x : Int)
+    rw [BitVec.ofInt_natCast] at himg2
+    rw [← m1, ← m2] at hy3 himg2
+    refine At.seq (blk_nd58 d2 E.lab j x v3 (BitVec.ofInt 32 (lab v3)) (by omega) (by omega) (by omega)
+      (by rw [r2, r1, hd]; exact hr8) (by rw [r2, r1, hd]) (by rw [r2, r1, hd]) (by rw [r2, r1]) hy3
+      (by rw [m2, m1, h.load_lab himg j hj]; rfl) (by rw [m2, m1, h.load_lab himg1 v3 hv3n]; rfl))
+      fun d3 r3 z3 m3 df3 => ?_
+    refine cont d3 ⟨_, _, _, by rw [r3, r2, r1, hd]⟩ (by rw [z3, z2, z1, hz]) (by rw [df3, df2, df1, hdf]) ?_
+    rw [m3]; dsimp only; exact himg2
+  rw [if_neg (fun e => c2 (q2.mp e))]
+  rw [if_neg c2] at cont
+  refine At.seq (blk_nds3 d2 (BitVec.ofInt 32 w1) (BitVec.ofInt 32 (S.hits x)) (by rw [r2, r1]) (by rw [r2, r1, hd]))
+    fun d3 r3 z3 m3 df3 => ?_
+  rw [toInt32 (hhits x), toInt32 hw1]
+  by_cases c3 : S.hits x < w1
+  · rw [if_pos c3]
+    rw [if_pos c3] at cont
+    have himg1 := h.store_lab himg j hj (lab v2)
+    have hy2 := h.load_lab himg v2 hv2n
+    rw [← toNat_ofInt32] at hy2
+    have hy1 := h.load_lab himg1 v1' hv1n
+    rw [← toNat_ofInt32] at hy1
+    have himg2 := h.store_lab himg1 v2 hv2n (upd lab j (lab v2) v1')
+    have himg3 := h.store_lab himg2 v1' hv1n (x : Int)
+    rw [BitVec.ofInt_natCast] at himg3
+    rw [← m1, ← m2, ← m3] at hy2 hy1 himg3
+    refine At.seq (blk_nd59 d3 E.lab j x v1' v2 (BitVec.ofInt 32 (lab v2)) (BitVec.ofInt 32 (upd lab j (lab v2) v1'))
+      (BitVec.ofInt 32 w1) (BitVec.ofInt 32 (S.hits x)) (by omega) (by omega) (by omega) (by omega)
+      (by rw [r3, r2, r1, hd]; exact hr8) (by rw [r3, r2, r1, hd]) (by rw [r3, r2, r1, hd])
+      (by rw [r3, r2, r1, hd]; exact hrbp) (by rw [r3, r2, r1]) (by rw [r3, r2, r1]) (by rw [r3, r2, r1, hd]) hy2
+      (by rw [m3, m2, m1, h.load_lab himg j hj]; rfl) hy1
+      (by rw [m3, m2, m1, h.load_lab himg1 v2 hv2n]; rfl) (by rw [m3, m2, m1, h.load_lab himg2 v1' hv1n]; rfl))
+      fun d4 r4 z4 m4 df4 => ?_
+    refine cont d4 ⟨_, _, _, by rw [r4, r3, r2, r1, hd]⟩ (by rw [z4, z3, z2, z1, hz])
+      (by rw [df4, df3, df2, df1, hdf]) ?_
+    rw [m4]; dsimp only; exact himg3
+  rw [if_neg c3]
+  rw [if_neg c3] at cont
+  refine At.seq (blk_nds4 d3 (BitVec.ofInt 32 w2) (BitVec.ofInt 32 (S.hits x)) (by rw [r3, r2, r1])
+    (by rw [r3, r2, r1, hd])) fun d4 r4 z4 m4 df4 => ?_
+  rw [toInt32 (hhits x), toInt32 hw2]
+  by_cases c4 : S.hits x < w2
+  · rw [if_pos c4]
+    rw [if_pos c4] at cont
+    have himg1 := h.store_lab himg j hj (lab v2)
+    have hy2 := h.load_lab himg v2 hv2n
+    rw [← toNat_ofInt32] at hy2
+    have himg2 := h.store_lab himg1 v2 hv2n (x : Int)
+    rw [BitVec.ofInt_natCast] at himg2
+    rw [← m1, ← m2, ← m3, ← m4] at hy2 himg2
+    refine At.seq (blk_nd60 d4 E.lab j x v2 (BitVec.ofInt 32 (lab v2)) (BitVec.ofInt 32 (S.hits x)) (by omega)
+      (by omega) (by omega) (by rw [r4, r3, r2, r1, hd]; exact hr8) (by rw [r4, r3, r2, r1, hd])
+      (by rw [r4, r3, r2, r1, hd]) (by rw [r4, r3, r2, r1]) (by rw [r4, r3, r2, r1]) hy2
+      (by rw [m4, m3, m2, m1, h.load_lab himg j hj]; rfl) (by rw [m4, m3, m2, m1, h.load_lab himg1 v2 hv2n]; rfl))
+      fun d5 r5 z5 m5 df5 => ?_
+    refine cont d5 ⟨_, _, _, by rw [r5, r4, r3, r2, r1, hd]⟩ (by rw [z5, z4, z3, z2, z1, hz])
+      (by rw [df5, df4, df3, df2, df1, hdf]) ?_
+    rw [m5]; dsimp only; exact himg2
+  rw [if_neg c4]
+  rw [if_neg c4] at cont
+  exact cont d4 ⟨_, _, _, by rw [r4, r3, r2, r1, hd]⟩ (by rw [z4, z3, z2, z1, hz]) (by rw [df4, df3, df2, df1, hdf])
+    (by rw [m4, m3, m2, m1]; exact himg)
+
 end
 
 end NautyVerified.Hybrid.SgAsm
