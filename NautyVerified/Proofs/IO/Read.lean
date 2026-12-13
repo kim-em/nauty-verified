@@ -139,11 +139,30 @@ theorem At.e0 {σ0 : InState} {t : trace} {pos len : Nat} {rem : List Nat}
 
 /-- Decide a condition by `omega`. -/
 macro "ifc" : tactic => `(tactic| first
+  | rw [if_pos (by omega)]
+  | rw [if_neg (by omega)]
   | rw [if_pos (by simp; omega)]
   | rw [if_neg (by simp; omega)])
 
-/-- One step of straight-line code, evaluating with the given facts. -/
+/-- Steps of straight-line code, evaluating with the given facts. -/
 macro "rdx" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| repeat (first
+  | (apply wp_seq; try simp only [seqPost, Post.after])
+  | (apply wp_skip; try simp only [seqPost, Post.after, E0_append, append_E0])
+  | (apply wp_set_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
+      temps_gss, temps_gso, typeof, $hs,*, cop, Rd.eq_ss, Rd.le_si, Rd.lt_ss, Rd.add_si, Rd.mul_ui,
+      Rd.sub_uu, Rd.gt_uiui, Rd.cast_is, Rd.cast_su, Rd.cast_us, Rd.cast_ss, Rd.cast_iui, Rd.cast_us_i,
+      Rd.lr_incr, Rd.cast_ir0, Rd.byte_eq, Rd.byte_lt, Rd.byte_gt, Rd.not_digit_ltu, Rd.lr_digit,
+      Rd.lr_neg, Rd.cast_ib_ofbool, Rd.notbool_ofbool, Rd.cast_ib_zero, Rd.one_ne_zero, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
+      ite_true, ite_false, Bool.false_eq_true, reduceIte])
+  | (apply wp_if_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
+      temps_gss, temps_gso, typeof, $hs,*, cop, Rd.eq_ss, Rd.le_si, Rd.lt_ss, Rd.add_si, Rd.mul_ui,
+      Rd.sub_uu, Rd.gt_uiui, Rd.cast_is, Rd.cast_su, Rd.cast_us, Rd.cast_ss, Rd.cast_iui, Rd.cast_us_i,
+      Rd.lr_incr, Rd.cast_ir0, Rd.byte_eq, Rd.byte_lt, Rd.byte_gt, Rd.not_digit_ltu, Rd.lr_digit,
+      Rd.lr_neg, Rd.cast_ib_ofbool, Rd.notbool_ofbool, Rd.cast_ib_zero, Rd.one_ne_zero, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
+      ite_true, ite_false, Bool.false_eq_true, reduceIte])))
+
+/-- Exactly one step of straight-line code, evaluating with the given facts. -/
+macro "rds" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (first
   | (apply wp_seq; try simp only [seqPost, Post.after])
   | (apply wp_skip; try simp only [seqPost, Post.after, E0_append, append_E0])
   | (apply wp_set_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
@@ -346,10 +365,16 @@ theorem At.congr {σ0 : InState} {t t' : trace} {pos len : Nat} {rem : List Nat}
 theorem tnil_app (a : trace) : (show trace from []) ++ a = a := List.nil_append a
 
 /-- Prove an equation of traces. -/
+macro "tassoc" : tactic => `(tactic| first
+  | rfl
+  | exact List.append_assoc _ _ _
+  | exact (List.append_assoc _ _ _).symm)
+
 macro "treq" : tactic => `(tactic| first
   | rfl
-  | (simp only [tapp_nil, tnil_app, trace_append_assoc, append_E0, E0_append]; done)
-  | (simp only [E0, List.append_assoc, List.append_nil, List.nil_append]; done))
+  | (simp only [List.append_assoc, List.nil_append, List.append_nil, trace_append_assoc, tapp_nil,
+      tnil_app, append_E0, E0_append]; try tassoc; done)
+  | (simp only [E0, List.append_assoc, List.append_nil, List.nil_append]; try tassoc; done))
 
 /-- The white-space loop, over the spaces `sp` to the byte `b`. -/
 theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident}
@@ -408,6 +433,93 @@ theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
   · rintro n t e' le' m' hJ
     apply wp_skip
     exact ⟨n - 1, by omega, by simpa using hJ.2⟩
+
+theorem At.load {σ0 : InState} {t : trace} {p l b : Nat} {rem : List Nat}
+    (h : At ib σ0 t p l (b :: rem)) (hlt : p < l) :
+    At ib σ0 (t ++ (show trace from [byteEv ib p b])) (p + 1) l rem ∧ b < 256 := by
+  obtain ⟨σ, hrun, hok, hc⟩ := h
+  obtain ⟨hcell, hb, hc2⟩ := cursor_load hc hlt
+  have hl := hc.le
+  have hnv : nvCap = 32768 := rfl
+  exact ⟨⟨σ, inRunS_append_of hrun (inRunS_byte (by omega) hcell), hok.append (sysOK_byte _ _ _), hc2⟩, hb⟩
+
+/-- The sign, at `+` or `-`: `k = (c == '-')`, then the next byte `d`. -/
+theorem wp_sign (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident}
+    {σ0 : InState} {t0 : trace} {pos len : Nat} {b d : Nat} {rem : List Nat}
+    (hb : b = 43 ∨ b = 45) (hc : PTree.get R.c le = some (.Vint (ir b)))
+    (hA : At ib σ0 t0 pos len (d :: rem)) (hPL : PL le pos len)
+    (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem → PL le' pos' len' →
+      PTree.get R.c le' = some (.Vint (ir d)) → d < 256 →
+      PTree.get R.k le' = some (Val.of_bool (decide ((b : Int) = 45))) →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.k → x ≠ R.t706 → x ≠ R.t707 → x ≠ R.t708 →
+        PTree.get x le' = PTree.get x le) →
+      Q.normal tr empty_env le' m) :
+    Wp Statement.xi ge f (signS sr fl ib) Q empty_env le m := by
+  unfold signS
+  have hb256 : b < 256 := by omega
+  have hnv : nvCap = 32768 := rfl
+  rdx [hc]
+  have tail : ∀ v8 : Common.Values.val,
+      Wp Statement.xi ge f (refill sr fl ib R.t706)
+        (seqPost Statement.xi ge f (.Ssequence (load ib R.t707) incr) (Q.after E0)) empty_env
+        (PTree.set R.k (Val.of_bool (decide ((b : Int) = 45))) (PTree.set R.t708 v8 le)) m := by
+    intro v8
+    refine wp_refill E (t := R.t706) (by decide) (by decide) hA (List.cons_ne_nil _ _) ⟨?_, ?_⟩ ?_
+    · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hPL.1
+    · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hPL.2
+    intro tr1 le1 p1 l1 hA1 hlt1 hPL1 hfr1
+    simp only [seqPost]
+    apply wp_seq
+    obtain ⟨hA2, hd⟩ := hA1.load hlt1
+    have hl1 := hA1.le
+    refine wp_load E (by decide) (pos := p1) (by omega) hd hPL1.1 ?_
+    intro le2 hc2 hfr2
+    simp only [seqPost, Post.after_after]
+    refine wp_incr (p := p1) (by rw [hfr2 _ (by decide) (by decide)]; exact hPL1.1) ?_
+    simp only [Post.after]
+    refine hQ _ _ (p1 + 1) l1 (hA2.congr (by treq)) ⟨by simp, ?_⟩ ?_ hd ?_ ?_
+    · rw [temps_gso _ _ (by decide), hfr2 _ (by decide) (by decide)]; exact hPL1.2
+    · rw [temps_gso _ _ (by decide)]; exact hc2
+    · rw [temps_gso _ _ (by decide), hfr2 _ (by decide) (by decide),
+        hfr1 _ (by decide) (by decide) (by decide)]
+      simp
+    · intro x hx1 hx2 hx3 hx4 hx5 hx6 hx7
+      rw [temps_gso _ _ hx1, hfr2 x hx3 hx6, hfr1 x hx1 hx2 hx5, temps_gso _ _ hx4, temps_gso _ _ hx7]
+  rcases hb with rfl | rfl
+  · rw [if_neg (by decide)]
+    rdx [hc]
+    exact tail _
+  · rw [if_pos (by decide)]
+    rdx [hc]
+    exact tail _
+
+/-- The sign, at a digit: nothing. -/
+theorem wp_sign_digit {f : function} {Q : Post} {le : temp_env} {m : mem} {sr fl : ident} {b : Nat}
+    (hb : Statement.IsDigit b) (hc : PTree.get R.c le = some (.Vint (ir b)))
+    (hQ : ∀ le', (∀ x, x ≠ R.t708 → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
+    Wp Statement.xi ge f (signS sr fl ib) Q empty_env le m := by
+  unfold signS
+  unfold Statement.IsDigit at hb
+  have hb256 : b < 256 := by omega
+  rdx [hc]
+  ifc
+  rdx [hc]
+  ifc
+  apply wp_skip
+  exact hQ _ fun x hx => temps_gso _ _ hx
+
+/-- The digit check, at a digit: `nv_fail` is not called. -/
+theorem wp_chk {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident} {b : Nat}
+    (hb : Statement.IsDigit b) (hc : PTree.get R.c le = some (.Vint (ir b)))
+    (hQ : Q.normal E0 empty_env le m) :
+    Wp Statement.xi ge f (chkS fl) Q empty_env le m := by
+  unfold chkS
+  unfold Statement.IsDigit at hb
+  have hb256 : b < 256 := by omega
+  rdx [hc]
+  ifc
+  apply wp_skip
+  exact hQ
 
 end
 
