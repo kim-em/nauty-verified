@@ -50,8 +50,8 @@ theorem split_pure (P : TP) (s : St) (C B : Nat → Int) (bmin bmax cell1 cell2 
     (∀ j < P.n, I32 ((scR P s B bmin bmax cell1 cell2).ptn j)) ∧
     (∀ p, cell1 ≤ p → p ≤ cell2 →
       0 ≤ (plR P s C B bmin bmax cell1 cell2).2 p ∧ (plR P s C B bmin bmax cell1 cell2).2 p < P.n) ∧
-    NcInv P (cellS P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx) ∧
-    (rlR P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 < P.n := by
+    NcInv P (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx) ∧
+    (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 < P.n := by
   have hSI0 : ScanInv P.n P.level C cell1 cell2 bmin bmax bmin (sc0 s B cell1) :=
     ScanInv.init (sc0 s B cell1) rfl rfl (fun v h1 h2 => hM.mult v h1 h2)
       (fun j h1 h2 => (hM.win j h1 h2).2.1) hI.last hI.lc (Nat.le_of_lt hc12)
@@ -64,23 +64,23 @@ theorem split_pure (P : TP) (s : St) (C B : Nat → Int) (bmin bmax cell1 cell2 
     (fun v h1 h2 h3 => hSI.start v h1 (by omega) h3) hI.lab (cell2 + 1 - cell1) cell1 _ _ rfl
     (Nat.le_refl _) (by omega) (PlaceInv.init _ _) hsb.1 hI.scr.workperm
   have hwp := hpo.1.final (fun p h1 h2 => hSI.cover p h1 (by rw [fin.1]; exact h2))
-  have hrb := relink_bnd P.par (scR P s B bmin bmax cell1 cell2).ptn cell1 cell2 nx P.n P.n hnx hc2
-    (by omega) (cell2 + 1 - cell1) cell1 cell1 (upd C cell1 nx)
+  have hrb := relinkE_bnd P.par (scR P s B bmin bmax cell1 cell2).ptn cell1 cell2 nx P.n P.n hnx hc2
+    (by omega) (by simp only [TP.par_n]; omega) (cell2 + 1 - cell1) cell1 cell1 (upd C cell1 nx)
     (fun j hj => by simp only [upd]; split; exact hnx; exact hC j hj) (by omega)
   refine ⟨hSI0, hSI, fin.1, fin.2.1, fin.2.2, hsb.2, hwp, ⟨?_, hsb.2, hSI.last, ?_,
     ⟨hrb.1, hpo.2.1, hpo.2.2, ?_⟩, hSI.code⟩, hrb.2⟩
   · intro i hi
-    simp only [cellS, sS]
+    simp only [cellSE, sS]
     rw [copy_eq]
     split
     · exact hwp i (by omega) (by omega)
     · exact hI.lab i hi
   · have := scan_nc P.level cell1 cell2 (bmax + 1 - bmin) bmin (sc0 s B cell1)
     have h0 := hI.nc
-    simp only [cellS, sS, scR, sc0] at this ⊢
+    simp only [cellSE, sS, scR, sc0] at this ⊢
     omega
   · have := hSI.code
-    simp only [cellS, sS, scR] at this ⊢
+    simp only [cellSE, sS, scR] at this ⊢
     omega
 
 end Track3.Refine.Nc
