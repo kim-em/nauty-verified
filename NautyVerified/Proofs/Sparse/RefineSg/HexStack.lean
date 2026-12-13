@@ -1,5 +1,7 @@
 import NautyVerified.Proofs.Sparse.RefineSg.HexPart
 import NautyVerified.Proofs.Sparse.Sort.Main
+import NautyVerified.Proofs.Sparse.RefineSg.HexShell
+import HexGraphIso.Nauty.Sparse.TouchSort
 
 /-!
 # The model's indirect sort against HexGraphIso's `Sort.indirect`
@@ -238,5 +240,19 @@ theorem sortIndirect_rep {y lab stk : Nat → Int} {x Y : Array Nat} {n x0 len :
     refine ⟨lab, stk, rfl, ?_⟩
     rw [NautyVerified.Proofs.Sparse.Sort.iterF_nil]
     exact ⟨hl, hb, rfl⟩
+
+/-- The shellsort of the hit-cell list is HexGraphIso's `sortCells` of the touched cells. -/
+theorem shellsort_cells (x : Nat → Int) (len : Nat) (t : Array Nat)
+    (h : Shell.vals x len = t.toList.map (fun k : Nat => (k : Int))) :
+    Shell.vals (shellsort x len) len =
+      (Hex.GraphIso.Nauty.Sparse.sortCells t).toList.map (fun k : Nat => (k : Int)) := by
+  obtain ⟨hp, hs, -⟩ := Shell.shellsort_spec x len
+  apply List.Perm.eq_of_pairwise (le := (· ≤ ·))
+  · intro a b _ _ h1 h2; omega
+  · exact hs
+  · exact List.Pairwise.map _ (fun a b (hab : a ≤ b) => by omega)
+      (Hex.GraphIso.Nauty.Sparse.sortCells_order t)
+  · rw [h] at hp
+    exact hp.trans ((Hex.GraphIso.Nauty.Sparse.sortCells_perm t).map _).symm
 
 end NautyVerified.Sparse.RefineSg.SortRep
