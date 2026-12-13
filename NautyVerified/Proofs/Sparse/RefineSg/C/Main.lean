@@ -60,17 +60,6 @@ theorem wp_init {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
     rw [this] at hQ
     exact hQ le' m' (fun z hz => (hfr z hz).trans (hfr0 z hz)) hM'
 
-theorem cast_bool (b : Bool) (m : mem) :
-    Cfrontend.Cop.sem_cast (Val.of_bool b) tint tbool m = some (Val.of_bool b) := by
-  cases b <;> rfl
-
-theorem bool_val_of_bool (b : Bool) (m : mem) :
-    Cfrontend.Cop.bool_val (Val.of_bool b) tint m = some b := by
-  cases b <;> rfl
-
-theorem bool_val_zero (m : mem) :
-    Cfrontend.Cop.bool_val (.Vint (Lib.Integers.Int.repr (zOfInt 0))) tint m = some false := rfl
-
 theorem wp_main {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s s2 : St} {k : Nat}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
     (hrun : Sparse.RefineSg.mainLoop C.P k s = some s2)

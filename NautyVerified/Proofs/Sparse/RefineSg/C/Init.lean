@@ -20,6 +20,17 @@ open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base)
 
 variable {xi : ExternalCalls} {ge : genv}
 
+theorem cast_bool (b : Bool) (m : mem) :
+    Cfrontend.Cop.sem_cast (Val.of_bool b) tint tbool m = some (Val.of_bool b) := by
+  cases b <;> rfl
+
+theorem bool_val_of_bool (b : Bool) (m : mem) :
+    Cfrontend.Cop.bool_val (Val.of_bool b) tint m = some b := by
+  cases b <;> rfl
+
+theorem bool_val_zero (m : mem) :
+    Cfrontend.Cop.bool_val (.Vint (Lib.Integers.Int.repr (zOfInt 0))) tint m = some false := rfl
+
 /-- What `CELLSTART` reads of the state. -/
 structure InitOk (P : Par) (s : St) : Prop where
   last : s.ptn (P.n - 1) ≤ P.level

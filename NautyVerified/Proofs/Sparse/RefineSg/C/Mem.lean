@@ -22,7 +22,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Word
 open NautyVerified.Hybrid.Footprint
 open NautyVerified.Sparse.RefineSg (Par St)
-open NautyVerified.Proofs.RefineCells (base I32 W64 RO toMem unch_of inW actB_store upd_I32 fofs)
+open NautyVerified.Proofs.RefineCells (base I32 W64 RO toMem unch_of inW actB_store upd_I32 fofs w2l bv64_w2l encode_long)
 
 /-- A read-only `int` array: its loads. -/
 structure ROI (m : mem) (b : block) (base : Int) (f : Nat → Int) (K : Nat) : Prop where
@@ -363,6 +363,40 @@ theorem MemOk.setVm2 {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bvm2, C.ovm2, 2 * C.P.vm2sz, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
     h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), upd_I32' s.vm2 c x ▸ harr, h.stk.unch hu (by bne), tail_store h.tail hst⟩
+
+theorem MemOk.setAs {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k < C.P.m) {x : BitVec 64}
+    (hst : Mem.store .Mint64 m C.bas (elemOfs .Mint64 (base C.oas) k) (.Vlong (w2l x)) = some m')
+    (harr : ArrayAt m' .Mint64 C.bas (base C.oas) (W64 (Sparse.RefineSg.upd s.active k x)) C.P.m) :
+    MemOk C m' { s with active := Sparse.RefineSg.upd s.active k x } := by
+  have hu := unch_of hst
+  have hB : ∀ j < C.P.m, Mem.loadbytes m' C.bas (elemOfs .Mint64 (base C.oas) j) (zOfInt 8) =
+      some (toMem (RefineCells.leBytes 8 ((Sparse.RefineSg.upd s.active k x) j).toNat)) := by
+    intro j hj
+    by_cases e : j = k
+    · subst e
+      have := Mem.loadbytes_store_same _ _ _ _ _ _ hst
+      rw [encode_long, bv64_w2l] at this
+      rw [show zOfInt 8 = size_chunk .Mint64 from rfl]
+      simpa [Sparse.RefineSg.upd] using this
+    · rw [Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ ?_, h.asB j hj]
+      · simp [Sparse.RefineSg.upd, e]
+      · right; right
+        rcases Nat.lt_or_gt_of_ne e with e | e
+        · left
+          simp only [Z_le_iff, intOfZ_add, elemOfs, intOfZ_zOfInt]
+          show _ + 8 ≤ _
+          have : (j : Int) + 1 ≤ k := by omega
+          simp only [csize]
+          show _ + 8 * (j : Int) + 8 ≤ _ + 8 * (k : Int)
+          omega
+        · right
+          simp only [Z_le_iff, intOfZ_add, elemOfs, intOfZ_zOfInt]
+          simp only [csize]
+          show _ + 8 * (k : Int) + 8 ≤ _ + 8 * (j : Int)
+          omega
+  exact ⟨agrees_store (l := ⟨C.bas, C.oas, 8 * C.P.m, true, true⟩) (by simp [Ctx.locs]) rfl
+      h.agrees hst rfl rfl hk,
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), harr, hB, h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
 
 end
 
