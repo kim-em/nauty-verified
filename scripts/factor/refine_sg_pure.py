@@ -28,7 +28,7 @@ PIECES = [
   ('cstLoop', 870), ('sortLoop', 950), ('insSortLoop', 978), ('insShiftLoop', 998),
   ('partLoop', 1374), ('scanLLoop', 1380), ('scanRLoop', 1418), ('swapLoop1', 1506),
   ('swapLoop2', 1560), ('fragsLoop', 1694), ('fragRunLoop', 1738),
-  ('stepS', 147), ('hitsS', 254), ('trivHitsS', 255), ('shellS', 424), ('divS', 501),
+  ('stepS', 147), ('selS', 174), ('reset1S', 218), ('reset2S', 256), ('hitsS', 254), ('trivHitsS', 255), ('shellS', 424), ('divS', 501),
   ('trivCellS', 513), ('ntCellS', 684), ('extraS', 925), ('partStepS', 1027), ('bigFixS', 1786),
 ]
 TOP = 'body'

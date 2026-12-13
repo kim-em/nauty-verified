@@ -120,6 +120,34 @@ abbrev firstLoop : statement :=
           .Sskip)))
     (incr sparse.id.«i»))
 
+abbrev selS : statement :=
+  (.Ssequence
+    (sk
+      (.Sifthenelse
+        (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«nactive») tint)
+        (sk (.Sset (idOf 708) (.Ecast (.Ebinop .Olt (tv sparse.id.«i») (ci 10 tint) tint) tbool)))
+        (.Sset (idOf 708) (ci 0 tint))))
+    (.Sifthenelse
+      (tv (idOf 708))
+      (.Ssequence
+        (sk (.Sset sparse.id.«trivsplit» (ci 1 tint)))
+        (.Ssequence
+          (sk (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv sparse.id.«i»))))
+          (.Ssequence
+            (.Ssequence
+              (sk
+                (.Sset (idOf 706) (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
+              (.Sset sparse.id.«nactive» (tv (idOf 706))))
+            (.Sassign (ix sparse.id.«act» (tv sparse.id.«i»)) (ix sparse.id.«act» (tv (idOf 706)))))))
+      (.Ssequence
+        (.Ssequence
+          (.Ssequence
+            (sk (.Sset (idOf 707) (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
+            (.Sset sparse.id.«nactive» (tv (idOf 707))))
+          (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv (idOf 707)))))
+        (sk
+          (.Sset sparse.id.«trivsplit» (.Ebinop .Ole (ix sparse.id.«ptn» (tv sparse.id.«isplit»)) (tv sparse.id.«level») tint))))))
+
 abbrev clear1Loop : statement :=
   (.Sloop
     (.Ssequence
@@ -131,6 +159,18 @@ abbrev clear1Loop : statement :=
       (sk (.Sassign (sx sparse.id.«vm1» (.Etempvar sparse.id.«ij» tulong)) (ci 0 tint))))
     (sk (.Sset sparse.id.«ij» (.Ebinop .Oadd (.Etempvar sparse.id.«ij» tulong) (ci 1 tint) tulong))))
 
+abbrev reset1S : statement :=
+  (.Ssequence
+    (.Ssequence
+      (sk (.Sset (idOf 709) (tv sparse.id.«mv1»)))
+      (.Sset sparse.id.«mv1» (.Ebinop .Oadd (tv (idOf 709)) (ci 1 tint) tint)))
+    (.Sifthenelse
+      (.Ebinop .Oge (tv (idOf 709)) (ci 32000 tint) tint)
+      (.Ssequence
+        (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear1Loop)
+        (sk (.Sset sparse.id.«mv1» (ci 1 tint))))
+      .Sskip))
+
 abbrev clear2Loop : statement :=
   (.Sloop
     (.Ssequence
@@ -141,6 +181,18 @@ abbrev clear2Loop : statement :=
           .Sbreak))
       (sk (.Sassign (sx sparse.id.«vm2» (.Etempvar sparse.id.«ij» tulong)) (ci 0 tint))))
     (sk (.Sset sparse.id.«ij» (.Ebinop .Oadd (.Etempvar sparse.id.«ij» tulong) (ci 1 tint) tulong))))
+
+abbrev reset2S : statement :=
+  (.Ssequence
+    (.Ssequence
+      (sk (.Sset (idOf 710) (tv sparse.id.«mv2»)))
+      (.Sset sparse.id.«mv2» (.Ebinop .Oadd (tv (idOf 710)) (ci 1 tint) tint)))
+    (.Sifthenelse
+      (.Ebinop .Oge (tv (idOf 710)) (ci 32000 tint) tint)
+      (.Ssequence
+        (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear2Loop)
+        (sk (.Sset sparse.id.«mv2» (ci 1 tint))))
+      .Sskip))
 
 abbrev trivHitsLoop : statement :=
   (.Sloop
@@ -172,17 +224,7 @@ abbrev trivHitsLoop : statement :=
     (sk (.Sset sparse.id.«di» (.Ebinop .Osub (tv sparse.id.«di») (ci 1 tint) tint))))
 
 abbrev trivHitsS : statement :=
-  (.Ssequence
-    (.Ssequence
-      (.Ssequence
-        (sk (.Sset (idOf 710) (tv sparse.id.«mv2»)))
-        (.Sset sparse.id.«mv2» (.Ebinop .Oadd (tv (idOf 710)) (ci 1 tint) tint)))
-      (.Sifthenelse
-        (.Ebinop .Oge (tv (idOf 710)) (ci 32000 tint) tint)
-        (.Ssequence
-          (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear2Loop)
-          (sk (.Sset sparse.id.«mv2» (ci 1 tint))))
-        .Sskip))
+  (.Ssequence reset2S
     (.Ssequence
       (sk (.Sset sparse.id.«x» (ix sparse.id.«lab» (tv sparse.id.«isplit»))))
       (.Ssequence
@@ -1439,39 +1481,7 @@ abbrev divS : statement :=
 abbrev stepS : statement :=
   (.Ssequence
     (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) firstLoop)
-    (.Ssequence
-      (.Ssequence
-        (sk
-          (.Sifthenelse
-            (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«nactive») tint)
-            (sk (.Sset (idOf 708) (.Ecast (.Ebinop .Olt (tv sparse.id.«i») (ci 10 tint) tint) tbool)))
-            (.Sset (idOf 708) (ci 0 tint))))
-        (.Sifthenelse
-          (tv (idOf 708))
-          (.Ssequence
-            (sk (.Sset sparse.id.«trivsplit» (ci 1 tint)))
-            (.Ssequence
-              (sk (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv sparse.id.«i»))))
-              (.Ssequence
-                (.Ssequence
-                  (sk
-                    (.Sset
-                      (idOf 706)
-                      (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
-                  (.Sset sparse.id.«nactive» (tv (idOf 706))))
-                (.Sassign (ix sparse.id.«act» (tv sparse.id.«i»)) (ix sparse.id.«act» (tv (idOf 706)))))))
-          (.Ssequence
-            (.Ssequence
-              (.Ssequence
-                (sk
-                  (.Sset
-                    (idOf 707)
-                    (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
-                (.Sset sparse.id.«nactive» (tv (idOf 707))))
-              (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv (idOf 707)))))
-            (sk
-              (.Sset sparse.id.«trivsplit»
-                (.Ebinop .Ole (ix sparse.id.«ptn» (tv sparse.id.«isplit»)) (tv sparse.id.«level») tint))))))
+    (.Ssequence selS
       (.Ssequence
         (sk
           (.Sassign
@@ -1482,17 +1492,7 @@ abbrev stepS : statement :=
               tulong)))
         (.Ssequence
           (sk (mashS (tv sparse.id.«isplit»)))
-          (.Ssequence
-            (.Ssequence
-              (.Ssequence
-                (sk (.Sset (idOf 709) (tv sparse.id.«mv1»)))
-                (.Sset sparse.id.«mv1» (.Ebinop .Oadd (tv (idOf 709)) (ci 1 tint) tint)))
-              (.Sifthenelse
-                (.Ebinop .Oge (tv (idOf 709)) (ci 32000 tint) tint)
-                (.Ssequence
-                  (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear1Loop)
-                  (sk (.Sset sparse.id.«mv1» (ci 1 tint))))
-                .Sskip))
+          (.Ssequence reset1S
             (.Ssequence
               (sk (.Sset sparse.id.«hitcells» (ci 0 tint)))
               (.Ssequence
