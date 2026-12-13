@@ -1,6 +1,7 @@
 import Abi
 import SparseExternalCompile
-import SgPrograms
+import SgAsm
+import SgRealize
 
 /-!
 # The bridge for `refine_sg_pure`
@@ -12,9 +13,10 @@ every native state related to the CompCert state by `Abi.AtCall`, and the execut
 ends in `Abi.AtReturn`. This is `Abi.cells_bridge` for the sparse routine.
 
 It is proved from `SgRealizes`, that the linked bytes realize the footprint semantics
-`Footprint.Sem RefineSg.spec` in the sense of `Abi.Realizes`. That is the Kraken proof
-of `asm/refine_sg.S` (the `Sg*.lean` modules), as `Abi.cells_realizes` is for
-`refine_cells`; until it lands it is a hypothesis of `sg_bridge`.
+`Footprint.Sem RefineSg.spec` in the sense of `Abi.Realizes`. `sg_realizes` proves it,
+as `Abi.cells_realizes` does for `refine_cells`, from the Kraken contract
+`SgAsm.sg_native` and `SgRealize.sg_realize` (the `Sg*.lean` modules). Until those are
+free of `sorry`, `sg_bridge` and `sparsenauty_track2` take `SgRealizes` as a hypothesis.
 -/
 
 namespace NautyVerified.Hybrid.Sparse
@@ -42,7 +44,22 @@ set_option maxRecDepth 100000 in
 theorem sgDefinition : Genv.find_funct_ptr targetEnv sgBlock = some (.External sgFunction) := by
   rfl
 
-variable [Kraken.WellFormedLayout sgProgram] [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
+variable [Kraken.WellFormedLayout sgProgram]
+
+/-- The linked bytes of `refine_sg_pure` realize its footprint semantics: the Kraken
+    contract `SgAsm.sg_native` gives the native run, and `SgRealize.sg_realize` supplies
+    its hypotheses from the ABI facts and turns its exit into the post-call images. -/
+theorem sg_realizes : SgRealizes := by
+  intro ge rs m t v m' p s ra sem entry regs memory bytes pointers separated slot ret
+  have rdi := regs .RDI (by decide)
+  obtain ⟨rfl, run⟩ := SgRealize.sg_realize SgAsm.sg_native p.data sem s ra (rs (.IR .RDI)) rfl
+    (fun b o h => by rw [h] at rdi; exact rdi) entry (fun b ofs w h => memory b ofs w h) bytes pointers
+    separated slot ret
+  refine ⟨rfl, eventually_weaken _ _ _ _ ?_ run⟩
+  rintro u ⟨pc, ⟨n, rfl, rax⟩, sp, saved, df, words', bytes', ptrs'⟩
+  exact ⟨⟨pc, rax, sp, saved, fun b ofs w h => words' b ofs w h, bytes', ptrs', df⟩, trivial⟩
+
+variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
 set_option maxRecDepth 100000 in
 /-- **Bridge for `refine_sg_pure`.** Every CompCert Asm step from the entry of the
