@@ -125,4 +125,133 @@ theorem eval_pospE {e : env} {le : temp_env} {m : mem} {b : block} {n : Nat}
   rw [show ((n : Int) + 2) = ((n + 2 : Nat) : Int) by push_cast; rfl, this]
   rfl
 
+/-- Store through a pointer `p` to element `k` of an `int` array at base `0`: element
+`k + c` of the whole array. -/
+theorem wp_storeW {xi : ExternalCalls} {f : function} {Q : Post} {e : env} {le : temp_env}
+    {m : mem} {bo : block} {ofs : ptrofs} {vals : Nat → val} {N k : Nat}
+    (harr : ArrayAt m .Mint32 bo 0 vals N) (hN : N < 2147483648)
+    (hofs : intOfZ (Ptrofs.unsigned ofs) = 4 * (k : Int))
+    (p : Common.AST.ident) (hp : PTree.get p le = some (.Vptr bo ofs))
+    (a : expr) (c : Nat) (hc : k + c < N)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (x : Int) (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x)))
+    (hrty : typeof rhs = tint)
+    (hQ : ∀ m', ArrayAt m' .Mint32 bo 0 (upd vals (k + c) (.Vint (ir x))) N →
+      Unch m m' (· = bo) → Alloc.KeepA m m' → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar p (tptr tint)) a (tptr tint)) tint) rhs)
+      Q e le m := by
+  have hup := harr.upper (k := k) (n := N - k) (by omega)
+  rw [← hofs] at hup
+  have h4 : csize .Mint32 = 4 := rfl
+  have hel : elemOfs .Mint32 (intOfZ (Ptrofs.unsigned ofs)) c = elemOfs .Mint32 0 (k + c) := by
+    simp only [elemOfs, h4, hofs]; congr 1; push_cast; omega
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) rfl
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hrhs, hrty]
+  simp only [typeof, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode]
+  show match Mem.store .Mint32 m bo (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 e le m' | none => False
+  rw [addr_int_at ofs hup (c := c) (by omega) (by omega), hel, hst]
+  exact hQ m' harr' (Unch.store hst rfl) (Alloc.KeepA.storeArr harr hst)
+
+open CellList in
+/-- The window scan's record of the cell `[cell1, cell2]` so far: below `c1` every start has
+its end at `pu`, from `c1` to `cell2` the old cell's run is intact. -/
+structure ScanPos (ptn : Array Nat) (level cell1 cell2 c1 : Nat) (pu : Nat → val) : Prop where
+  run : ∀ i, c1 ≤ i → i < cell2 → level < ptn[i]!
+  stop : ptn[cell2]! ≤ level
+  size : cell2 < ptn.size
+  done : ∀ c, cell1 ≤ c → c < c1 → Start ptn level c → ∃ e : Nat, pu c = .Vint (ir (e : Int)) ∧
+    IsEnd ptn level c e ∧ e < c1
+
+open CellList in
+theorem ScanPos.init {ptn : Array Nat} {level cell1 cell2 : Nat} {pu : Nat → val}
+    (h : IsEnd ptn level cell1 cell2) : ScanPos ptn level cell1 cell2 cell1 pu :=
+  ⟨h.run, h.stop, h.size, fun _ h1 h2 => absurd h2 (by omega)⟩
+
+open CellList in
+/-- One group `[c1, c2)`: `ptn[c2 - 1] := level` if `c2 ≤ cell2`, and `pu[c1] := c2 - 1`. -/
+theorem ScanPos.step {ptn : Array Nat} {level cell1 cell2 c1 c2 : Nat} {pu : Nat → val}
+    (h : ScanPos ptn level cell1 cell2 c1 pu) (h1 : cell1 ≤ c1) (h12 : c1 < c2)
+    (h2 : c2 ≤ cell2 + 1) :
+    ScanPos (if c2 ≤ cell2 then ptn.set! (c2 - 1) level else ptn) level cell1 cell2 c2
+      (upd pu c1 (.Vint (ir ((c2 - 1 : Nat) : Int)))) := by
+  have hsz := h.size
+  -- the new partition agrees with the old one off `c2 - 1`, and is `≤ level` at `c2 - 1`
+  have hoff : ∀ i, i ≠ c2 - 1 → (if c2 ≤ cell2 then ptn.set! (c2 - 1) level else ptn)[i]! = ptn[i]! :=
+    fun i hi => by
+      split
+      · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hi)]
+      · rfl
+  have hat : (if c2 ≤ cell2 then ptn.set! (c2 - 1) level else ptn)[c2 - 1]! ≤ level := by
+    split
+    · rw [Array.getElem!_set!_self _ _ _ (by omega)]; exact Nat.le_refl _
+    · rw [show c2 - 1 = cell2 by omega]; exact h.stop
+  have hsz' : (if c2 ≤ cell2 then ptn.set! (c2 - 1) level else ptn).size = ptn.size := by
+    split
+    · exact Array.size_set! ..
+    · rfl
+  refine ⟨fun i hi1 hi2 => by rw [hoff i (by omega)]; exact h.run i (by omega) hi2,
+    by
+      by_cases hc : c2 ≤ cell2
+      · rw [hoff cell2 (by omega)]; exact h.stop
+      · rw [if_neg hc]; exact h.stop, by rw [hsz']; exact hsz, fun c hc1 hc2 hst => ?_⟩
+  by_cases hcc : c < c1
+  · have hst0 : Start ptn level c := by
+      rcases hst with h0 | h0
+      · exact .inl h0
+      · right; rw [hoff _ (by omega)] at h0; exact h0
+    obtain ⟨e, hpe, hie, hec⟩ := h.done c hc1 hcc hst0
+    refine ⟨e, by rw [Logic.upd_ne _ _ (by omega)]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩,
+      by omega⟩
+    · rw [hoff _ (by omega)]; exact hie.stop
+    · rw [hoff _ (by omega)]; exact hie.run i i1 i2
+    · rw [hsz']; exact hie.size
+  · by_cases hce : c = c1
+    · subst hce
+      refine ⟨c2 - 1, by rw [Logic.upd_same], ⟨by omega, hat, fun i i1 i2 => ?_, by rw [hsz']; omega⟩,
+        by omega⟩
+      rw [hoff _ (by omega)]; exact h.run i i1 (by omega)
+    · exfalso
+      rcases hst with h0 | h0
+      · omega
+      · rw [hoff _ (by omega)] at h0
+        have := h.run (c - 1) (by omega) (by omega)
+        omega
+
+open CellList in
+/-- A cell `[cell1, cell2]` redone: `ptn` and the ends `pv'` may change on the cell only, and
+on the cell every start has its end at `pv'`. -/
+theorem PospOk.cell {pv pv' : Nat → val} {ptn ptn' : Array Nat} {level n cell1 cell2 : Nat}
+    (h : PospOk pv ptn level n) (hs : Start ptn level cell1)
+    (hsz : ptn'.size = ptn.size)
+    (hpt : ∀ i, (i < cell1 ∨ cell2 ≤ i) → ptn'[i]! = ptn[i]!)
+    (hpv : ∀ c, (c < cell1 ∨ cell2 < c) → pv' c = pv c)
+    (hin : ∀ c, cell1 ≤ c → c ≤ cell2 → Start ptn' level c →
+      ∃ e : Nat, pv' c = .Vint (ir (e : Int)) ∧ IsEnd ptn' level c e) :
+    PospOk pv' ptn' level n := by
+  intro c hcn hst
+  by_cases hc1 : c < cell1
+  · have hst0 : Start ptn level c := by
+      rcases hst with h0 | h0
+      · exact .inl h0
+      · right; rw [hpt _ (.inl (by omega))] at h0; exact h0
+    obtain ⟨e, hpe, hie⟩ := h c hcn hst0
+    have hec := hie.apart hs hc1
+    refine ⟨e, by rw [hpv c (.inl hc1)]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
+    · rw [hpt _ (.inl hec)]; exact hie.stop
+    · rw [hpt _ (.inl (by omega))]; exact hie.run i i1 i2
+    · rw [hsz]; exact hie.size
+  · by_cases hc2 : c ≤ cell2
+    · exact hin c (by omega) hc2 hst
+    · have hst0 : Start ptn level c := by
+        rcases hst with h0 | h0
+        · exact .inl h0
+        · right; rw [hpt _ (.inr (by omega))] at h0; exact h0
+      obtain ⟨e, hpe, hie⟩ := h c hcn hst0
+      refine ⟨e, by rw [hpv c (.inr (by omega))]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
+      · rw [hpt _ (.inr (by have := hie.le; omega))]; exact hie.stop
+      · rw [hpt _ (.inr (by omega))]; exact hie.run i i1 i2
+      · rw [hsz]; exact hie.size
+
 end NautyVerified.Proofs.Refine

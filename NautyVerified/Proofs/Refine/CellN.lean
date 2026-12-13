@@ -111,12 +111,6 @@ theorem wp_fixN {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp_
       (by simp [nontrivialFix, hmem]) (by simp [nontrivialFix, hmem])) (Unch.refl _ _)
       (Alloc.KeepA.refl _)
 
-theorem le_cmax {cs : List Nat} {c : Nat} (h : c ∈ cs) : c ≤ cmax cs := by
-  obtain ⟨o, ho, rfl⟩ := List.mem_iff_getElem.1 h
-  have hk : cs.length - 1 + 1 = cs.length := by omega
-  rw [cmax, ← pmax_last hk, ← getElem!_pos cs o ho]
-  exact le_pmax (by omega) (by omega)
-
 theorem nontrivialCell_eqc {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet n) {cell1 cell2 : Nat}
     (st : RefineSt n) (h12 : cell1 < cell2)
     (he : cmin (countsOf ctx st.lab ws cell1 cell2) = cmax (countsOf ctx st.lab ws cell1 cell2)) :
