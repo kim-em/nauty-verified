@@ -1,5 +1,5 @@
-import NautyVerified.Proofs.SparseHarness.Spec
-import NautyVerified.Proofs.Harness.Phases
+import NautyVerified.Proofs.SparseHarness.Base
+import NautyVerified.Proofs.Sparsenauty.Spec
 import NautyVerified.Proofs.Sparse.Arr
 
 /-!
@@ -54,7 +54,7 @@ def SgAt (m : mem) (b : block) (vals : Nat → Option val) : Prop :=
 
 theorem SgAt.unch {m m' : mem} {S : block → Prop} {b : block} {vals : Nat → Option val}
     (h : SgAt m b vals) (hu : Unch m m' S) (hb : ¬ S b) : SgAt m' b vals := by
-  refine ⟨fun i hi => ?_, Harness.Unch.range_perm hu hb h.2⟩
+  refine ⟨fun i hi => ?_, unch_range_perm hu hb h.2⟩
   have := h.1 i hi
   cases hv : vals i with
   | none => rw [hv] at this; exact hu.access _ _ _ _ hb this

@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Harness.Syntax
+import NautyVerified.Proofs.SparseHarness.Base
 import NautyVerified.Source.Sparse
 
 /-!
@@ -11,7 +11,7 @@ colour, after `nv_read_ints` has read the colours), `degLoop` (`sg.v[i]` the
 running sum `nde` of the degrees `nv_read_ints` read), `cellLoop` and
 `endLoop` (the partition) and `rowOut` (the canonical graph's rows, through
 `nv_put` and `nv_put_ints`); `sgInit` and `cgInit` are `SG_INIT(sg)` and
-`SG_INIT(canong)`. `cellLoop` is the dense `cellLoop`.
+`SG_INIT(canong)`.
 -/
 
 namespace NautyVerified.Proofs.SparseHarness
@@ -19,7 +19,6 @@ namespace NautyVerified.Proofs.SparseHarness
 open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Harness (tv pi pl ix rd wr za)
 
 abbrev maxLoop : statement :=
   (.Sloop
@@ -784,8 +783,5 @@ abbrev body : statement :=
 
 
 kernel_rfl body_eq : sparse.body.main = body
-
-/-- The partition's cell loop is the dense harness's. -/
-theorem cellLoop_dense : cellLoop = Harness.cellLoop := rfl
 
 end NautyVerified.Proofs.SparseHarness
