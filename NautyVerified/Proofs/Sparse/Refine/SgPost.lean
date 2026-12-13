@@ -329,6 +329,12 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
         (fun i hi => hacc _ _ _ (hm.k2.arr.writable i hi)) (Int.le_refl _) (by omega)
     · exact ⟨(hscr.vm2 i hi).1, by rw [est2]; exact (hscr.vm2 i hi).2⟩
   · rw [l148, hcorr.numcells]
-  · exact ⟨fun o ho => hsame.perm.2 ((Hybrid.Footprint.writeAll_perm written _ _ _ _).1 (hsg.1 o ho)), l8⟩
+  · have hnot : Block.nvSgE0 ∉ [L.bl, L.bp, L.ba, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N] := by
+      simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
+      all_goals exact fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm
+    obtain ⟨x0, hx0⟩ := hsg.2.2
+    exact ⟨fun o ho => hsame.perm.2 ((Hybrid.Footprint.writeAll_perm written _ _ _ _).1 (hsg.1 o ho)), l8,
+      x0, hx0.unch hu hnot⟩
 
 end NautyVerified.Proofs.Sparse.Refine

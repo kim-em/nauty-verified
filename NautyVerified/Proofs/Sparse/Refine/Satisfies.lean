@@ -96,7 +96,7 @@ theorem ScrAt.base_valid {m : mem} {L : Loc} (hs : SgSep n m L) (hscr : ScrAt n 
   · exact hs.valid z (List.mem_append_left _ h)
   · exact hs.valid z (List.mem_append_right _ h)
   · simp only [scrGlobals, List.mem_cons, List.mem_nil_iff, or_false] at h
-    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact Alloc.valid_of_access hscr.d1.bpW
     · exact Alloc.valid_of_access hscr.d1.bsW
     · exact Alloc.valid_of_access hscr.d2.bpW
@@ -110,6 +110,7 @@ theorem ScrAt.base_valid {m : mem} {L : Loc} (hs : SgSep n m L) (hscr : ScrAt n 
     · exact Alloc.valid_of_access hk2.dyn.bpW
     · exact Alloc.valid_of_access hk2.dyn.bsW
     · exact hsg.valid
+    · exact hsg.e0valid
   · simp only [tblGlobals, List.mem_cons, List.mem_nil_iff, or_false] at h
     rcases h with rfl | rfl | rfl | rfl
     · exact Alloc.valid_of_access hk1.valW
@@ -264,8 +265,10 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
       s1 s2 s3 s4 s5 s6 (hu12.trans (hu3.mono fun z hz => .inl (by rw [hz]; simp [Loc.cblocks, Loc.withScr])))
       (fun z hz => ((hk1 z hz).trans (Keep.unch hu2 fun h => hcp z hz (h ▸ hb2p))).trans (hka3 z))
       (fun z h => hg3 _ (hg2 _ (hg1 _ h)))
-      ((hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)).unch hu3
-        (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm))⟩
+      ((hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)
+          (fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm)).unch hu3
+        (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)
+        (fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm))⟩
   · rw [show decide (((Hex.GraphIso.Nauty.Sparse.Refinement.queue active).size : Int) = 0) = false from
       decide_eq_false (by omega)]
     simp (config := {decide := true}) only [Val.of_bool, cop, ite_false]
@@ -287,11 +290,12 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
     have hbe : Mem.valid_block m2 L.be :=
       hg2 _ (hg1 _ (hs.valid _ (List.mem_append_right _ (by simp [Loc.gblocks]))))
     have hsg2 : SgArgOk m2 := hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)
+      (fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm)
     wp_step
     refine wp_dist hC hok hm2' hr2 ((ht2.congr (t' := t2) rfl rfl)) hv2 hb3
       (show numcells < 2 ^ 31 by omega) hgs hbe hsg2 ?_
     intro b4' c4' le4 m4 S4 hor4 hn4 hm4 hr4 ht4 hv4 hb4 hc4 hwf4 hsg4 hin4 ho4
-    have hok2 := hok.with4 hm2' hbe hsg2.valid hn4 hor4
+    have hok2 := hok.with4 hm2' hbe hsg2.valid hsg2.e0valid hn4 hor4
     have hne : (Hex.GraphIso.Nauty.Sparse.Refinement.queue active).isEmpty = false := by
       cases h : (Hex.GraphIso.Nauty.Sparse.Refinement.queue active).isEmpty
       · rfl

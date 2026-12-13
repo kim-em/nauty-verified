@@ -367,7 +367,7 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         intro z hz
         have hz' : z ∈ Dispatch.sparseWGlobs := hz
         simp only [Dispatch.sparseWGlobs, List.mem_cons, List.mem_nil_iff, or_false] at hz'
-        rcases hz' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        rcases hz' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
           exact fun h => by
             rcases h with h | h | h | h
             · exact absurd h (by decide)

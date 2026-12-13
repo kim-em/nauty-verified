@@ -95,16 +95,22 @@ theorem SgArgOk.access {m : mem} (h : SgArgOk m) {o : Nat} {c : memory_chunk}
       simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
       rw [hk, Int.mul_comm]⟩
 
+/-- A store into `nv_sg_arg` keeps `nv_sg_e0`. -/
+theorem SgArgOk.e0store {m m' : mem} {c : memory_chunk} {o : Z} {v : val} (h : SgArgOk m)
+    (hst : Mem.store c m N o v = some m') : SgE0 m' :=
+  let ⟨x, hx⟩ := h.2.2; ⟨x, hx.unch (Unch.store hst rfl) (by decide)⟩
+
 /-- A store below the tail keeps `SgArgOk`. -/
 theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Nat} {v : val} (h : SgArgOk m)
     (hst : Mem.store c m N (zOfInt o) v = some m') (hlo : o + size_chunk_nat c ≤ 148) : SgArgOk m' :=
   ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => by
-    obtain ⟨x, hx⟩ := h.2 p h1 h2
+    obtain ⟨x, hx⟩ := h.2.1 p h1 h2
     refine ⟨x, ?_⟩
     rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr ?_))]
     · exact hx
     · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
-      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega⟩
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega,
+    h.e0store hst⟩
 
 /-! ## Plain bytes
 
@@ -192,7 +198,8 @@ theorem load8_of_loadbytes {m : mem} {b : block} {o : Int} {k : Nat} {ys : List 
 /-- A `Mint32` store of an `int` keeps `SgArgOk`. -/
 theorem SgArgOk.store32 {m m' : mem} {o : Nat} {x : Lib.Integers.int} (h : SgArgOk m)
     (hst : Mem.store .Mint32 m N (zOfInt o) (.Vint x) = some m') : SgArgOk m' := by
-  refine ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => ?_⟩
+  refine ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => ?_,
+    h.e0store hst⟩
   by_cases hin : o ≤ p ∧ p < o + 4
   · have hb : Mem.loadbytes m' N (zOfInt (o : Int)) (ZArith.BinInt.Z.of_nat 4) =
         some ((encode_int 4 (Lib.Integers.Int.unsigned x)).map .Byte) :=
@@ -200,7 +207,7 @@ theorem SgArgOk.store32 {m m' : mem} {o : Nat} {x : Lib.Integers.int} (h : SgArg
     have := load8_of_loadbytes hb (p - o) (by omega)
     rw [show (o : Int) + ((p - o : Nat) : Int) = (p : Int) by omega] at this
     exact this
-  · obtain ⟨y, hy⟩ := h.2 p h1 h2
+  · obtain ⟨y, hy⟩ := h.2.1 p h1 h2
     refine ⟨y, ?_⟩
     rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr ?_)]
     · exact hy

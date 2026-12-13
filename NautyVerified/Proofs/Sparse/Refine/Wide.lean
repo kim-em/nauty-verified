@@ -31,12 +31,12 @@ attribute [local instance] NautyEnv.sparse
 
 variable {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
 
-/-- The pointer and size globals of the work and mark arrays, and `nv_sg_arg`, the
-argument struct of `refine_sg_pure`. -/
+/-- The pointer and size globals of the work and mark arrays, `nv_sg_arg`, the
+argument struct of `refine_sg_pure`, and `nv_sg_e0`, its `e` for a graph without edges. -/
 def scrGlobals : List block :=
   [Sparse.Block.work1, Sparse.Block.work1Sz, Block.work2, Block.work2Sz, Block.work3,
    Block.work3Sz, Block.work4, Block.work4Sz, Sparse.Block.vmark1, Sparse.Block.vmark1Sz,
-   Block.vmark2, Block.vmark2Sz, Block.nvSgArg]
+   Block.vmark2, Block.vmark2Sz, Block.nvSgArg, Block.nvSgE0]
 
 /-- `nv_sg_arg`'s 480 bytes are writable. -/
 def SgPerm (m : mem) : Prop :=
@@ -47,13 +47,21 @@ plain bytes, which `refine_sg_pure`'s footprint reads: each loads as an `unsigne
 def SgPlain (m : mem) : Prop :=
   ∀ o : Nat, 148 ≤ o → o < 480 → ∃ x, Mem.load .Mint8unsigned m Block.nvSgArg (zOfInt o) = some (.Vint x)
 
-/-- `nv_sg_arg` is writable and its tail plain. -/
-def SgArgOk (m : mem) : Prop := SgPerm m ∧ SgPlain m
+/-- `nv_sg_e0` holds an `int`: the region `refine_sg_pure` reads as `e` for a graph
+without edges. -/
+def SgE0 (m : mem) : Prop := ∃ x, ArrayAt m .Mint32 Block.nvSgE0 0 (fun _ => .Vint x) 1
+
+/-- `nv_sg_arg` is writable and its tail plain, and `nv_sg_e0` holds an `int`. -/
+def SgArgOk (m : mem) : Prop := SgPerm m ∧ SgPlain m ∧ SgE0 m
 
 theorem SgArgOk.unch {m m' : mem} {S : block → Prop} (h : SgArgOk m) (hu : Unch m m' S)
-    (hn : ¬ S Block.nvSgArg) : SgArgOk m' :=
+    (hn : ¬ S Block.nvSgArg) (hn0 : ¬ S Block.nvSgE0) : SgArgOk m' :=
   ⟨fun o ho => (Keep.unch hu hn).perm o _ (h.1 o ho),
-    fun o h1 h2 => let ⟨x, hx⟩ := h.2 o h1 h2; ⟨x, (hu.load _ _ _ hn).trans hx⟩⟩
+    fun o h1 h2 => let ⟨x, hx⟩ := h.2.1 o h1 h2; ⟨x, (hu.load _ _ _ hn).trans hx⟩,
+    let ⟨x, hx⟩ := h.2.2; ⟨x, hx.unch hu hn0⟩⟩
+
+theorem SgArgOk.e0valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgE0 :=
+  let ⟨_, hx⟩ := h.2.2; Alloc.valid_of_access (hx.writable 0 (by decide))
 
 theorem SgArgOk.valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgArg :=
   Mem.perm_valid_block _ _ _ _ _ (h.1 (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; simp only [intOfZ_zOfInt]; omega,
@@ -274,7 +282,7 @@ theorem Mem.sgArg {m m' : mem} (hok : Ok n L) (hm : Mem m L G t S) (hu : Unch m 
 
 /-- `Ok` with `work4` at a block that is the old one or new to memory. -/
 theorem Ok.with4 {m : mem} (hok : Ok n L) (hm : Mem m L G t S) (hbe : Mem.valid_block m L.be)
-    (hsv : Mem.valid_block m Block.nvSgArg)
+    (hsv : Mem.valid_block m Block.nvSgArg) (hev : Mem.valid_block m Block.nvSgE0)
     {c4 : Nat} {b4 : block} (hc : n ≤ c4) (hb : (c4 = L.c4 ∧ b4 = L.b4) ∨ ¬ Mem.valid_block m b4) :
     Ok n (L.with4 b4 c4) := by
   rcases hb with ⟨rfl, rfl⟩ | hnv
@@ -282,7 +290,14 @@ theorem Ok.with4 {m : mem} (hok : Ok n L) (hm : Mem m L G t S) (hbe : Mem.valid_
   have hwv := hm.wvalid hok
   have hrv := hm.rvalid hok hbe
   have hne : ∀ z ∈ L.wblocks, z ≠ b4 := fun z hz e => hnv (e ▸ hwv z hz)
-  refine { hok with wdistinct := ?_, rw := ?_, c4 := hc, sgw := ?_ }
+  refine { hok with wdistinct := ?_, rw := ?_, c4 := hc, sgw := ?_, e0w := ?_ }
+  rotate_right
+  · intro z hz
+    simp only [Loc.with4, Loc.wblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz
+    rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | (intro e; exact hnv (e ▸ hev))
+      | exact hok.e0w _ (by simp [Loc.wblocks])
   rotate_right
   · intro z hz
     simp only [Loc.with4, Loc.wblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz

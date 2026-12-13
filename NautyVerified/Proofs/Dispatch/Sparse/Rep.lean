@@ -58,6 +58,7 @@ local notation "W4" => Sparse.Refine.Block.work4
 local notation "W4S" => Sparse.Refine.Block.work4Sz
 local notation "BIT" => Sparse.Refine.Block.bit
 local notation "NSG" => Sparse.Refine.Block.nvSgArg
+local notation "NE0" => Sparse.Refine.Block.nvSgE0
 local notation "SN" => Sparse.Block.snwork
 local notation "SNS" => Sparse.Block.snworkSz
 
@@ -95,7 +96,7 @@ def sparseSlots : List Slot :=
 
 /-- The globals nausparse.c's procedures write. -/
 def sparseWGlobs : List block :=
-  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S, NSG]
+  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S, NSG, NE0]
 
 /-- nausparse.c's globals. -/
 def sparseGlobs : List block := sparseWGlobs ++ [BIT, SN, SNS]
@@ -252,7 +253,7 @@ def sparseRep : DispatchRep sparseGe sparseOps where
     have hk3 := fun (hc : 0 < c3) => hk b3 ⟨(W3, W3S, 4), by simp [sparseSlots], c3, hc, d3⟩
     refine ⟨⟨h.1, fun z hz => hv z (hL z hz), ⟨c1, b1, s1, k1, ?_⟩, ⟨c2, b2, s2, k2, ?_⟩,
       ⟨c3, b3, d3.keep hu (hg _ (by decide)) (hg _ (by decide)) fun hc => Keep.unch hu (hk3 hc), ?_⟩,
-      hsg.unch hu (hg _ (by decide))⟩, h.2⟩
+      hsg.unch hu (hg _ (by decide)) (hg _ (by decide))⟩, h.2⟩
     · exact h1.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
         fun hc => hk _ (vm1_inUse h1 hc)
     · exact h2.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
@@ -402,18 +403,25 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
     (hm1 : ∃ c b s k, MarksAt m' c b s k) (hm2 : ∃ c b s k, Sparse.Marks2.MarksAt m' c b s k)
     (hm3 : ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b)
     (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z)
-    (hsg : NSG ∉ Gs ∨ Sparse.Refine.SgArgOk m') : sparseRep.Step m m' out := by
+    (hsg : (NSG ∉ Gs ∧ NE0 ∉ Gs) ∨ Sparse.Refine.SgArgOk m') : sparseRep.Step m m' out := by
   have h := slots_step hw hu hGs hPs hGq hW hout hch hfresh
   have hsg' : Sparse.Refine.SgArgOk m' := by
-    rcases hsg with hg | hsg
-    · refine hw.2.2.2.2.2.unch hu fun hwz => ?_
-      have hG : NSG ∈ sparseWGlobs := by decide
-      have hL := wglobs_L hG
-      rcases hW _ hwz with h | h | h | h
-      · exact hg h
-      · exact hw.1.notin _ (inUse_sub h hPs) hL
-      · exact h (hw.2.1 _ hL)
-      · exact (hout _ h (hw.2.1 _ hL)).1 hG
+    rcases hsg with ⟨hg, hg0⟩ | hsg
+    · refine hw.2.2.2.2.2.unch hu (fun hwz => ?_) (fun hwz => ?_)
+      · have hG : NSG ∈ sparseWGlobs := by decide
+        have hL := wglobs_L hG
+        rcases hW _ hwz with h | h | h | h
+        · exact hg h
+        · exact hw.1.notin _ (inUse_sub h hPs) hL
+        · exact h (hw.2.1 _ hL)
+        · exact (hout _ h (hw.2.1 _ hL)).1 hG
+      · have hG : NE0 ∈ sparseWGlobs := by decide
+        have hL := wglobs_L hG
+        rcases hW _ hwz with h | h | h | h
+        · exact hg0 h
+        · exact hw.1.notin _ (inUse_sub h hPs) hL
+        · exact h (hw.2.1 _ hL)
+        · exact (hout _ h (hw.2.1 _ hL)).1 hG
     · exact hsg
   refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hsg'⟩, h.2, hk⟩
   rcases hW z hz with h | h | h | h

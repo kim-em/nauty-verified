@@ -205,7 +205,33 @@ theorem Ok.withScr {n : Nat} {m0 m1 m2 m3 m4 m5 m6 : mem} {L : Loc} (hs : SgSep 
       fun e => hs.glob z (List.mem_append_left _ hz) (by rw [e]; simp [tblGlobals])⟩
   refine
     { wdistinct := ?_, rw := ?_, n0 := hs.n0, nlt := hs.nlt, nM := hs.nM, M1 := hs.M1, Mlt := hs.Mlt,
-      levlt := hs.levlt, c1 := hc1, c2 := hc2, c3 := hc3, c4 := hc4, mc1 := hc5, mc2 := hc6, sgw := ?_, sgr := ?_ }
+      levlt := hs.levlt, c1 := hc1, c2 := hc2, c3 := hc3, c4 := hc4, mc1 := hc5, mc2 := hc6, sgw := ?_, sgr := ?_,
+      e0w := ?_, e0r := ?_ }
+  rotate_right
+  · intro z hz
+    simp only [Loc.withScr, Loc.rblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz
+    have gg : ∀ y ∈ L.gblocks, y ≠ Block.nvSgE0 := fun y hy e =>
+      hs.glob y (List.mem_append_right _ hy) (by rw [e]; decide)
+    rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | (refine gg _ ?_; simp [Loc.gblocks]; done)
+      | decide
+  rotate_right
+  · have hsb : Block.nvSgE0 ∈ L.base := mb _ (.inr (.inr (.inl (by decide))))
+    intro z hz
+    simp only [Loc.withScr, Loc.wblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz
+    have cg : ∀ y ∈ L.cblocks, y ≠ Block.nvSgE0 := fun y hy e =>
+      hs.glob y (List.mem_append_left _ hy) (by rw [e]; decide)
+    rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | (refine cg _ ?_; simp [Loc.cblocks]; done)
+      | exact x1 _ hsb
+      | exact x2 _ hsb
+      | exact x3 _ hsb
+      | exact x4 _ hsb
+      | exact x5 _ hsb
+      | exact x6 _ hsb
+      | decide
   rotate_right
   · intro z hz
     simp only [Loc.withScr, Loc.rblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz

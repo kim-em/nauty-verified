@@ -151,6 +151,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
     have hr0 : Rep L t S0 := ⟨hw10, fun i hi => by rw [hw20]; exact hr.queue i hi,
       by rw [hw30]; exact hr.w3size, fun i hi => by rw [hw30]; exact hr.w3small i hi, hr.ptnSmall⟩
     have hsg0 : SgArgOk m0 := hsg.unch hu0 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)
+      (fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm)
     have hbe0 : Mem.valid_block m0 L.be := hg0 _ hbe
     simp only [E0_append]
     wp_step; wp_step; wp_step; wp_step; wp_step
@@ -173,7 +174,10 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
     have hsg1 : SgArgOk m1 := hsg0.unch hf1.unch (by
       rintro (h | h)
       · exact hok.sgw _ h rfl
-      · exact h hsg0.valid)
+      · exact h hsg0.valid) (by
+      rintro (h | h)
+      · exact hok.e0w _ h rfl
+      · exact h hsg0.e0valid)
     let s0 := Hex.GraphIso.Nauty.Sparse.Refinement.distanceStart (.ofGraph G) t
     have hm3 : Mem m1 L G s0 { S0 with aw } := hm2.congr rfl rfl rfl rfl
     have hlq := perm_bound' hv hq0
@@ -230,7 +234,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
           · exact .inr (.inl h)
           · exact .inr (.inr (.inr (.inr (h ▸ hnv))))) hk3 hd4 hw4 harr
         (let ⟨T, hT, ha⟩ := hm3.hi; ⟨T, hT, ha.past hout3 (Int.le_refl _)⟩)
-      have hok' := hok.with4 hm3 hbe1 hsg1.valid hn4 hor
+      have hok' := hok.with4 hm3 hbe1 hsg1.valid hsg1.e0valid hn4 hor
       have hor' : (c4' = L.c4 ∧ b4' = L.b4) ∨ ¬ Mem.valid_block m b4' :=
         hor.imp_right fun h hv => h (hf1.valid _ (hg0 _ hv))
       have hdb := (Hex.GraphIso.Nauty.Sparse.distvals_correct G ⟨t.lab[t.queue[0]!]!, hlq⟩).bound
@@ -304,11 +308,20 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
         · exact absurd h (by decide)
         · exact absurd h (by decide)
         · exact hok.sgw _ (by simp [Loc.wblocks]) h.symm
-        · exact hnv (h ▸ hsg1.valid))
+        · exact hnv (h ▸ hsg1.valid)) (by
+        rintro (h | h | h | ⟨-, h⟩ | ⟨hnv, h⟩)
+        · exact hok.e0w _ (by simp [Loc.wblocks]) h.symm
+        · exact absurd h (by decide)
+        · exact absurd h (by decide)
+        · exact hok.e0w _ (by simp [Loc.wblocks]) h.symm
+        · exact hnv (h ▸ hsg1.e0valid))
       have hsg3 : SgArgOk m' := hsg2.unch hf'.unch (by
         rintro (h | h)
         · exact hok'.sgw _ h rfl
-        · exact h hsg2.valid)
+        · exact h hsg2.valid) (by
+        rintro (h | h)
+        · exact hok'.e0w _ h rfl
+        · exact h hsg2.e0valid)
       rw [show distRes (.ofGraph G) L.level t = Hex.GraphIso.Nauty.Sparse.Refinement.distance L.level s0
         from if_pos hd] at hQ
       simp only [E0_append]

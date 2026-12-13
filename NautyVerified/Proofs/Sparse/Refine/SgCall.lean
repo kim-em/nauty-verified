@@ -151,7 +151,7 @@ theorem tail_bytes {m : mem} {a b c : Lib.Integers.int}
         some (toMem (RefineCells.leBytes 4 (bv32 a).toNat ++ RefineCells.leBytes 4 (bv32 b).toNat ++
           RefineCells.leBytes 4 (bv32 c).toNat ++ stk)) := by
   obtain ⟨ys, hys⟩ := loadbytes_of_load8 (m := m) (b := N) 320 160 fun j hj =>
-    hsg.2 (160 + j) (by omega) (by omega) |>.imp fun x hx => by
+    hsg.2.1 (160 + j) (by omega) (by omega) |>.imp fun x hx => by
       rw [show ((160 + j : Nat) : Int) = 160 + (j : Int) by omega] at hx; exact hx
   have h1 := bytes_of_load32 ha
   have h2 := bytes_of_load32 hb

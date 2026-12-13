@@ -69,6 +69,8 @@ kernel_rfl info_vm1v : infoG sparseGe VM1V = some ([.Init_int16 (ir 32000)], fal
 kernel_rfl info_vm2v : infoG sparseGe VM2V = some ([.Init_int16 (ir 32000)], false, false)
 kernel_rfl info_nsg :
   infoG sparseGe Sparse.Refine.Block.nvSgArg = some ([.Init_space (zOfInt 480)], false, false)
+kernel_rfl info_e0 :
+  infoG sparseGe Sparse.Refine.Block.nvSgE0 = some ([.Init_space (zOfInt 4)], false, false)
 kernel_rfl info_bit : infoG sparseGe BIT = some (Init.bitWords.map .Init_int64, true, false)
 kernel_rfl info_dispatchSparse :
   (infoG sparseGe Block.dispatchSparse).map (fun x => (init_data_list_size x.1, x.2)) =
@@ -151,8 +153,26 @@ theorem dyn_zero_ne {m : mem} {bp bs : block} {c cap : Nat} {b₀ b : block}
   omega
 
 /-- `nv_sg_arg` is writable in the initial memory. -/
+theorem e0_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgE0 m := by
+  obtain ⟨v, hv, hi, -, hvol⟩ := Top.var_of_mapG info_e0
+  have h := (Top.var_initG sparse_ge_eq hm hv hvol).2
+  rw [hi] at h
+  have hw := Top.globWritableG sparse_ge_eq hm info_e0
+  have e0 : NautyVerified.Logic.elemOfs .Mint32 0 0 = zOfInt 0 := rfl
+  refine ⟨Lib.Integers.Int.zero, by decide, by decide, fun i hi => ?_, fun i hi => ?_⟩
+  · obtain rfl : i = 0 := by omega
+    rw [e0]
+    refine h.1 .Mint32 (zOfInt 0) ?_ ?_ ⟨zOfInt 0, rfl⟩
+    · show intOfZ _ ≤ intOfZ _
+      simp only [intOfZ_zOfInt, intOfZ_Z0]; omega
+    · decide
+  · obtain rfl : i = 0 := by omega
+    rw [e0]
+    exact ⟨fun o ho => hw o ⟨ho.1, by have := ho.2; exact this⟩, ⟨zOfInt 0, rfl⟩⟩
+
 theorem nsg_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgArgOk m := by
-  refine ⟨Top.globWritableG sparse_ge_eq hm info_nsg, fun o h1 h2 => ⟨Lib.Integers.Int.zero, ?_⟩⟩
+  refine ⟨Top.globWritableG sparse_ge_eq hm info_nsg, fun o h1 h2 => ⟨Lib.Integers.Int.zero, ?_⟩,
+    e0_init hm⟩
   obtain ⟨v, hv, hi, -, hvol⟩ := Top.var_of_mapG info_nsg
   have h := (Top.var_initG sparse_ge_eq hm hv hvol).2
   rw [hi] at h
