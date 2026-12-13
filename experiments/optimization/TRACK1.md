@@ -2058,7 +2058,7 @@ asserts `firstSpills.size = 18`, so both need updating by hand. The generator it
 `certify_*_allocation` commands) runs the oracle at elaboration time, so it is generic apart from
 these points.
 
-### Cell ends in bucket's upper half: `cellend` (3511d22, proof in progress)
+### Cell ends in bucket's upper half: `cellend` (3511d22, proved and guarded)
 
 `refine`'s two passes find each listed cell's end by scanning `ptn` from its start, and the
 nontrivial pass re-scans every fragment when it re-links the list. `cellend` keeps the end of
@@ -2089,7 +2089,7 @@ Prototypes, counts against `guard-br-dense`, 3 rounds, total / paired geomean:
 
 Outputs match on 214 of 214 inputs.
 
-### Pruned bestcell_sg count loop: `bcprune` (26ebd35, proof in progress)
+### Pruned bestcell_sg count loop: `bcprune` (26ebd35, proved and guarded)
 
 Found by a measurement sub-agent. bestcell_sg counted every nontrivial cell
 (`bestcell_sg_count`) and then took the first maximum. A cell's count is the number of distinct
@@ -2116,3 +2116,32 @@ nor does that minus `nnt`, and it ends equal to `k`. So once it exceeds both `nn
 final test `k <= nnt + 1 || k <= 4` is false.
 
 Outputs match on 214 of 214 inputs.
+
+### Proofs and guards for cellend and bcprune (guard tag `ce`)
+
+cellend (sub-agents; the commits from 5e26dc1 to 6c00f21):
+
+- `Proofs/Refine/Posp.lean` (new): `PospOk`, `IsEnd.unique`, `PospOk.split`, `PospOk.cell`,
+  `ScanPos`, `ArrayAt.upper`.
+- `Step.CntList` now includes `PospMem`. `TrivialList`, `ScanN` (`grpPos`), `CellN`, `LinkLoop`
+  (`LinkHead`, a generic walk head) and `NontrivialList` (`CellPassP`) read and keep the ends.
+- `Alloc/Dyn3.wp_dyn3G` takes the bucket size.
+- `2*n+2` is an `int`, so refine's `PreOk.nlt` is now `n < 2^30 - 1`. `SearchAt`, `SearchAtG` and
+  `DispatchRep.Ctx` carry `nlt'` with that bound, and the old `nlt` is derived from it. The top
+  level gets it from `n <= maxN`, and no `Statement` changed.
+
+bcprune: in `Proofs/Sparse/Bestcell`:
+
+- `Model.bestAt`, `bestAt_skip` and `bestAt_choose`.
+- `Count.countAt_le` (count <= degree, count <= nnt) and `wp_prune`. A skipped call is sound
+  because `HITS[0..nnt-1]` is zero between cells.
+- `bestcellSpec` is unchanged.
+
+Both guards print the full C proof passed, with `candidateCertified` depending on [propext,
+Classical.choice, Quot.sound]. The alignment checks pass (76 and 96 lines). The guarded ELFs are
+byte-identical to the measured builds. Their outputs match `guard-br-*` on 214 of 214 inputs.
+
+| ELF | sha256 | Cycles vs guard-br, 5 rounds |
+| --- | --- | --- |
+| `.lake/guard-ce-dense/dense` | `2fbb62aadf9402c58baf2337d9e3d4a4ed66660fe70d007a120b769ba5fc3436` | 1.095 / 1.070 |
+| `.lake/guard-ce-sparse/sparse` | `9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984` | 1.063 / 1.080 |

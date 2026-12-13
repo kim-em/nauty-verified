@@ -103,9 +103,9 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
-    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="cellend",
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="chexit",
                     help="naugraph.c rewrite to check (default: clistca, the one in c/opt and the repository proof)")
-    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="bcprune",
+    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="chexit",
                     help="check the sparse program instead, with this nausparse.c rewrite (default: sgscan, "
                          "the one in c/opt and the repository proof; --proof defaults to SparseProof.lean)")
     ap.add_argument("--swar-lemmas", action="store_true",

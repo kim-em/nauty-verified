@@ -5,13 +5,33 @@ Written by the track-1 lead at the coordinator's request (context budget), on br
 
 ## State
 
-- Latest winner: `bcrep` (3f3fa77, proof; bc21a04, TRACK1 section). Dense guard
-  `.lake/guard-br-dense/dense` sha256 `5b36681e…7c88`, sparse `.lake/guard-br-sparse/sparse`
-  `63b70ffd…5332` (= sgscan). Counts vs `guard-bp-dense`, 5 rounds: cycles 1.028 / 1.021.
-- `c_guard.py` defaults: `--candidate bcrep`, `--sparse sgscan`. `c_source.candidate_source =
-  bestcell_rep_source`. `.lake/sg/regen.py` regenerates naugraph with `bestcell_rep_source`.
-- Working tree clean apart from untracked `VERIFIED-OPTIMIZATION-PLAN.md` (not ours).
-- Open decisions: none.
+- Latest winners (guard tag `ce`):
+  - dense: `cellend` (3511d22 source, proofs 5e26dc1..6c00f21). ELF `.lake/guard-ce-dense/dense`,
+    sha256 `2fbb62aa…3436`; cycles 1.095 / 1.070 vs `guard-br-dense`.
+  - sparse: `bcprune` (26ebd35, proofs dcc25e9..198c4c4). ELF `.lake/guard-ce-sparse/sparse`,
+    `9efadae9…9984`; cycles 1.063 / 1.080 vs `guard-br-sparse`.
+  - TRACK1 "Round after bcrep" has the details. Both are reported to the coordinator.
+- `c_guard.py` defaults: `--candidate cellend`, `--sparse bcprune`. `.lake/sg/regen.py` regenerates
+  both units from `candidate_source` / `sparse_candidate_source`.
+- Allocator heuristic (loop-depth weights): prototyped in `experiments/optimization/rap/`. It is
+  under threshold (cycles ~1.00 dense, ~1.007 sparse), so it is dropped. The certificate-cost
+  notes are in TRACK1.
+- In flight at handoff: `chexit` (cheapautom early exit, both variants; `c_source.cheap_exit_*`).
+  It must change dense and sparse together, because dense `cheapautom` shares sparse's
+  allocation certificate (`DenseAllocation/Shared.lean`). Measured as cha1: sparse 1.031x on top
+  of bcprune (cb2 = 1.100x vs guard-br). Not yet regenerated or proved.
+- Next, the coordinator's priority: the block-shim I/O. It is approved under decision 6 = d. The
+  shim does only `read(0, buf, cap)` / `write(1, buf, len)` (looping on short writes) plus
+  `nv_fail`. All buffering, EOF handling, parsing and formatting move into verified C (nv_io.c).
+  Document the shim's exact semantics in TRUST.md and the trust note, with a diff of the
+  trusted-file list. The statement stays `writes t = render (expected G)` over the same grammar.
+  Keep the interface identical for track 2. Target: nv_write 977 vs gcc 704, nv_read 472 vs 374
+  Mcycles (sparse).
+- Lesson: never run two sub-agents' builds in one tree while one has uncommitted changes in
+  shared modules. Use a separate worktree, or keep the work in progress off the shared tree.
+  Heavy builds take `mkdir .lake/heavy.lock`. `.lake/p2/cmp.sh` writes fixed files: run one at a
+  time. In zsh, `set -- $var` does not split words, and an unmatched glob aborts the line.
+- Sub-agents must report to the lead, not to the coordinator.
 
 ## Rules (from the coordinator, still in force)
 
