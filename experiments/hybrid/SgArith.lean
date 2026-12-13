@@ -154,4 +154,42 @@ theorem sw_ofInt32 (x : Int) : (BitVec.ofInt 32 x).setWidth 64 = BitVec.ofNat 64
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   rfl
 
+theorem test_le0 (x : BitVec 32) : (x.msb != false || x == 0#32) = decide (x.toInt ≤ 0) := by
+  have h1 : x.msb = decide (x.toInt < 0) := by
+    rw [BitVec.msb_eq_decide, BitVec.toInt_eq_toNat_cond]
+    split <;> simp <;> omega
+  have h2 : (x == 0#32) = decide (x.toInt = 0) := by
+    by_cases hx : x = 0#32
+    · subst hx; rfl
+    · have : x.toInt ≠ 0 := fun e => hx (by rw [← BitVec.toInt_inj]; simpa using e)
+      simp [hx, this]
+  rw [h1, h2]
+  by_cases a : x.toInt < 0 <;> by_cases b : x.toInt = 0 <;> simp [a, b] <;> omega
+
+theorem ofNat16_sw (m : BitVec 32) : BitVec.ofNat 16 (m.setWidth 64).toNat = m.setWidth 16 := by
+  apply BitVec.eq_of_toNat_eq; simp [Nat.mod_mod_of_dvd _ (by decide : 2 ^ 16 ∣ 2 ^ 32)]
+
+theorem ofNat16_u (x : UInt64) (m : BitVec 32) (h : x.toBitVec = m.setWidth 64) :
+    BitVec.ofNat 16 x.toNat = m.setWidth 16 := by
+  rw [← ofNat16_sw, ← h]; rfl
+
+theorem beq_ofNat32_sub (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
+    (BitVec.ofNat 32 a - BitVec.ofNat 32 b == 0#32) = decide (a = b) := by
+  by_cases h : a = b
+  · subst h; simp
+  · have : BitVec.ofNat 32 a - BitVec.ofNat 32 b ≠ 0#32 := by
+      intro e; apply h
+      have := congrArg BitVec.toNat e
+      simp [BitVec.toNat_sub] at this; omega
+    simp [h, this]
+
+theorem sub_beq0 {w : Nat} (a b : BitVec w) : (a - b == 0#w) = decide (a = b) := by
+  by_cases h : a = b
+  · subst h; simp
+  · have : a - b ≠ 0#w := fun e => h (by
+      have := congrArg (· + b) e
+      simp only [BitVec.sub_add_cancel, BitVec.zero_add] at this
+      exact this)
+    simp [h, this]
+
 end NautyVerified.Hybrid.SgAsm

@@ -77,6 +77,9 @@ structure Wf (P : Par) (s : St) : Prop where
   mv1 : 1 ≤ s.mv1 ∧ s.mv1 ≤ 32000
   mv2 : 1 ≤ s.mv2 ∧ s.mv2 ≤ 32000
   longcode : s.longcode < 2 ^ 31
+  /-- The graph's rows (a fact of `P`, from `Dom`). -/
+  rows : ∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧
+    ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n
 
 /-! ## Model lemmas
 

@@ -361,4 +361,98 @@ theorem blk_mvone1 (s : MachineData) (A : BitVec 64) (hA : s.regs.rdi.toBitVec =
       knorm [hA, show Int64.toInt 152 = 152 by decide]
       exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Instructions 100-103: `if (mv2++ >= 32000)`. -/
+theorem blk_mv2 (s : MachineData) (A : BitVec 64) (v : BitVec 32) (hA : s.regs.rdi.toBitVec = A)
+    (hv : Mem.loadInt s.dmem (A + 156#64) 4 = some (v.toNat : Int))
+    (hm : (Mem.loadInt s.dmem (A + 156#64) 4).isSome) :
+    At 99 s (Post (if v.toInt < 32000 then 115 else 104)
+      { s.regs with rax := .ofBitVec (v.setWidth 64), rdx := .ofBitVec ((v + 1#32).setWidth 64) }
+      s.zmms (Mem.storeInt s.dmem (A + 156#64) 4 (v + 1#32).toInt) s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread hv
+    kstep 1
+    kstep 1
+    kstep 0
+    tactic =>
+      refine hide_flags fun S hS => ?_
+      sym =>
+        kstep 2
+        tactic =>
+          knorm [hA, i64_one, sw32_64', sw_add1, show Int64.toInt 156 = 156 by decide]
+          rw [l32' _ (32000#32) _ 32000 rfl (by decide)]
+          by_cases h : v.toInt < 32000
+          · simp only [h, decide_true, ↓reduceIte]
+            simp only [Kraken.Effects.All]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+          · simp only [h, decide_false, ↓reduceIte]
+            simp only [Kraken.Effects.All, Bool.false_eq_true, ↓reduceIte]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Instructions 105-107: clear `vm2[0..vm2sz-1]`. -/
+theorem blk_clrinit2 (s : MachineData) (A VM SZ : BitVec 64) (hA : s.regs.rdi.toBitVec = A)
+    (hp : Mem.loadInt s.dmem (A + 88#64) 8 = some (VM.toNat : Int))
+    (hz : Mem.loadInt s.dmem (A + 104#64) 8 = some (SZ.toNat : Int)) :
+    At 104 s (Post 111
+      { s.regs with rsi := .ofBitVec VM, rcx := .ofBitVec SZ, rax := .ofBitVec (BitVec.ofNat 64 0) }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread hp
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread hz
+    kstep 2
+    tactic =>
+      knorm [hA, ofInt_toNat, BitVec.xor_self, BitVec.setWidth_zero]
+      kfin
+
+/-- Instructions 112-113: `i < vm2sz`? -/
+theorem blk_clrt2 (s : MachineData) (i : Nat) (SZ : BitVec 64) (hi : i < 2 ^ 64)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hrcx : s.regs.rcx.toBitVec = SZ) :
+    At 111 s (Post (if i < SZ.toNat then 108 else 114) s.regs s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    tactic =>
+      refine hide_flags fun S hS => ?_
+      sym =>
+        kstep 1
+        tactic =>
+          subst hS
+          knorm [hrax, hrcx, cf64]
+          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi]
+          by_cases h : i < SZ.toNat
+          · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+          · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Instructions 109-110: `vm2[i] = 0`, `i++`. -/
+theorem blk_clr2 (s : MachineData) (VM : BitVec 64) (i : Nat) (hi : i + 1 < 2 ^ 64)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hrsi : s.regs.rsi.toBitVec = VM)
+    (hm : (Mem.loadInt s.dmem (VM + BitVec.ofNat 64 (2 * i)) 2).isSome) :
+    At 108 s (Post 111 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) } s.zmms
+      (Mem.storeInt s.dmem (VM + BitVec.ofNat 64 (2 * i)) 2 0) s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case mapped => tactic => knorm [hrax, hrsi]; exact hm
+    kstep 1
+    tactic =>
+      knorm [hrax, hrsi, succ64', Int.cast_ofNat_Int]
+      kfin
+
+/-- Instruction 114: `mv2 = 1`. -/
+theorem blk_mvone2 (s : MachineData) (A : BitVec 64) (hA : s.regs.rdi.toBitVec = A)
+    (hm : (Mem.loadInt s.dmem (A + 156#64) 4).isSome) :
+    At 114 s (Post 115 s.regs s.zmms (Mem.storeInt s.dmem (A + 156#64) 4 1) s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    tactic =>
+      knorm [hA, show Int64.toInt 156 = 156 by decide]
+      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 end NautyVerified.Hybrid.SgAsm
