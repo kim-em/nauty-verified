@@ -2,20 +2,47 @@
 
 ## State (third lead)
 
-- **check23 passed** (`.lake/t2-check23.log`, opt/track2 65fc2ab6, docs d8daa172). refine_trivial is now
-  asm (`asm/refine_trivial.S`, struct `nv_triv` in union `nv_arg` with nv_cells), the third replaced dense
-  routine. Dense `9f230c2c…`: 1.156x / 1.122x cycles (total / geomean) over check22, 1.290x / 1.313x over
-  track 1's cellend guard. Sparse unchanged (`985c4947…`). Trust check 933778 constants.
-  - Model `Proofs/RefineTrivial/*` (TM); C `Proofs/Refine/{TrivFoot,TrivModel,TrivCall}` (C1); Kraken
-    `experiments/hybrid/Triv*.lean` (K1); integration (I1). Trace tools `bench/triv_*`.
-- **In flight (check24):** merges of opt/track1 6c00f21 (cellend, bcprune; 6caf0bf9) and ecf5808 (chexit;
-  5758fb3b), agent MG doing JSON/pins/snapshots/caller proofs; agent MD porting posp into both footprint
-  models (posp as its own region in the bucket block, plan by agent PL). Then: Clight (trivial, cells),
-  Kraken (P1's asm deltas in `.lake/t2-cl/P1/asm/{triv,cells}.diff`, measured 1.047x), pure proofs.
-- **Measured candidates after that:** dense bestcell (gcc 1.36x faster than CompCert on it, ~2.9 G of
-  25 G cycles); refine itself (gcc 1.036x overall). Sparse: no bestcell_sg asm (only 1.024x over
-  bcprune). nv_write/nv_read and block I/O are track 1's; merge when guarded.
-- Measurements: `.lake/t2-cl/{M1,D1,P1}/`, `.lake/t2-cl/m19/c23/`.
+- **check23 passed** (`.lake/t2-check23.log`, 65fc2ab6). refine_trivial is asm (`asm/refine_trivial.S`,
+  struct `nv_triv` in union `nv_arg` with nv_cells): the third replaced dense routine. Dense `9f230c2c…`,
+  1.156x / 1.122x cycles (total / geomean) over check22.
+- **check24 passed** (`.lake/t2-check24.log`, fc24d820, docs ca1f0dc0): merges of opt/track1 6c00f21
+  (cellend, bcprune) and ecf5808 (chexit); posp (cell ends, `bucket + (n+2)`) ported into both dense asm
+  routines and models (posp is its own footprint region in the bucket block; traces 0 failures).
+  Dense `9b09335f…`: 1.060x / 1.054x over check23, 1.356x / 1.378x over track 1's chx guard. Sparse
+  `ada9f53b…`: 1.109x / 1.122x over check23, 1.104x / 1.118x over chx. Trust check 936574 constants.
+  - Files: models `Proofs/RefineTrivial/*`, `Proofs/RefineCells/{Model,Spec,Posp,...}`; C proofs
+    `Proofs/Refine/{TrivFoot,TrivModel,TrivCall,TrivialList,CellsCall}`; Kraken `Triv*.lean`, `Cells*.lean`;
+    trace checks `bench/{triv,cells}_model_test.sh`.
+- **check25 in flight: merge of opt/track1 5a02aae0 (block-shim I/O, tag blk).** Agent MB: merge, pins,
+  snapshots, full build. Agent MH: hybrid port. Plan (agent PB, `git merge-tree` in `.lake/t2-cl/PB/mt.txt`,
+  base ecf5808, 59 conflicts):
+  - Build/Snapshot (33): generated; take either side, regenerate (step 4). Accept track 1's deletion of
+    Dense/Sparse NvWrite; keep our deletion of Sparse NausparseRefineSg{Hits,Trivhits}.
+  - Pins (20): union of names, fixpins (add track 1's Program/IOBlocks.lean), inline numbers; genv_next
+    expected dense 324 / sparse 365 (confirm by kernel_rfl). Harness/Spec, Sparsenauty/Spec: track 1's names.
+  - Code (5): Harness/IO.lean deleted; Harness/Calls, Search/EmitSparse: theirs; IO/Read, IO/Write: theirs
+    plus our `(hrec : Unrecorded f)` / `record :=` on the generic satisfies theorems (read, read_ints, put,
+    flush, put_ints, put_ints_nil) and `Logic.unrecorded_of_params (by decide +kernel)` at the link sites.
+  - No c_source/JSON change (naugraph/nausparse don't call nv_*).
+  - Hybrid port: SameXi.extSem_same (nameSysread/nameSyswrite cases, memory unchanged); ExternalClight and
+    SparseExternalClight (nr/nw lemmas -> sysread/syswrite; delete *_first_match; NormSteps via
+    hybridStep_norm; RefRuns: `intro s cs hs hc` + `Proofs.Top.main_ok …` / `SparseHarness.sparse_main_ok`);
+    DenseMixed (NormSteps (mixed choose)). Route (a) files stay stale (HYBRID_ROUTE_A only).
+  - **Required by the coordinator in check25:** hybrid `*_track2_shim_calls_ok` (thread SysOK from
+    behavior_of_reference_run up to the Asm statement) and `*_track2_reference_exists` (forward simulation:
+    transf_clight2_program_forward with hybridCalls + compileExternal_eq, reference_behaves generalised
+    from xi, frameCalls_eq), both in check.sh #audit and check_trust's audited list; also audit track 1's
+    `Statement.{densenauty,sparsenauty}_{shim_calls_ok,reference_exists}`. If reference_exists is much
+    bigger than ~100 lines per program, tell the coordinator before spending a day.
+  - TRUST.md E4: block shim (NV_CAP 32768 volatile buffers, nv_sysread/nv_syswrite/nv_fail, exits 3/4).
+  - After check25: re-profile sparse (I/O gap table below is stale).
+- **Next candidates:** dense bestcell in asm (gcc 1.36x faster than CompCert on it, ~2.9 G of 25 G cycles
+  at check22); refine itself (gcc 1.036x overall). Sparse: no bestcell_sg asm (1.024x over bcprune).
+- Measurements: `.lake/t2-cl/{M1,D1,P1}/`, `.lake/t2-cl/m19/c23/`, `c24/`. check scripts
+  `.lake/t2-cl/m19/checkNN.sh` (sed the number from check24.sh).
+- Agent habits seen this round: agents commit Kraken proofs against uncommitted model edits before the
+  freeze; it worked because the frozen files were identical, but check that. Clight agents reach 300k+
+  tokens per routine port.
 
 ## State (second lead)
 
