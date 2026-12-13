@@ -181,10 +181,9 @@ else, if `split1` is a cell start (`split1 = 0` or `ptn[split1-1] <= level`), th
 `count[split1+1]` (`none` if it fails `endAt`'s guard); else the scan `.Lsplit2` (`cellEnd`).
 RefineContract does not say that `active` holds only cell starts, hence the scan. -/
 @[inline] def split2E (P : Par) (s : St) (split1 : Nat) : Option Nat :=
-  if s.ptn split1 > P.level then
-    if split1 = 0 ∨ s.ptn (split1 - 1) ≤ P.level then endAt P s.count split1
-    else some (cellEnd s.ptn P.level (P.n - split1) split1)
-  else some split1
+  if s.ptn split1 ≤ P.level then some split1
+  else if split1 = 0 ∨ s.ptn (split1 - 1) ≤ P.level then endAt P s.count split1
+  else some (cellEnd s.ptn P.level (P.n - split1) split1)
 
 /-- The main loop (`.Lmain`): `while (*numcells < n && pick) { DELELEMENT(active, split1);
 split2 = split2E; longcode = MASH(longcode, split1 + split2); passE }`, at most `k`
