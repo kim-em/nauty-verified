@@ -1,0 +1,731 @@
+
+=====  agent-ad9e9159276d04ed5.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N3, final (supersedes the interim block's FILES list) ====
+DONE (scratch build of Track4.Fn.Nauty.Seg1, 76 s incl. Frame; no sorry; #print axioms of seg_a,
+seg_b, seg_b2, seg_c, entry_frame, pair_store: propext, Classical.choice, Quot.sound).
+Files (new): proof/Track4/Fn/Nauty/Frame.lean (336 lines), proof/Track4/Fn/Nauty/Seg1.lean (774 lines),
+namespace Track4.Fn.NautyBody, chunk025 with `attribute [local instance] chunk025_layout`, A k = addrOf k.
+Segments (Eventually (step1 chunk025.toExecutable) … ⟨s, A i⟩):
+- seg_a t fv ov Z (hm : t.dmem =⋆ frR (rsp-136) .At fv ⋆ (optR.At ov ⋆ Z)) (hr9 : r9 = optA)
+  (hdisp : ov .dispatch = ptr dispA): 0 → 21. Post ∃ fv', mem, `Sl t fv fv'` (saved regs, args unchanged,
+  l18 = rdi, l28 = r8, l30 ≈ aWs, l24 ≈ aWsz low 32), rsp = rsp-136, df, rom, rax = ofInt (ov .dispatch),
+  rbp = rsi, rbx/rcx/rdx/r9/r13/r14 unchanged, r12 = ofInt (fv .aSb), esi = low32 (fv .aM),
+  r8d = low32 (fv .aN), r15 = ofInt (fv .aPc). Discharges the 0x404e2f→0x404e45/0x404e60/0x404e6a
+  (fwrite, fwrite, exit) path: options->dispatch = &dispatch_graph ≠ 0.
+- seg_b s fv ov b Z (hm : s.dmem =⋆ frR s.rsp .At fv ⋆ (optR.At ov ⋆ (nautyR.At b ⋆ (DispAt ⋆ Z))))
+  (hrax : rax = dispA) (hr9) (hurp : ov .userrefproc = 0): 21 → 154. Post ∃ b', nautyR.At b' ⋆ (frR ⋆ (optR ⋆
+  (DispAt ⋆ Z))), ∀ f, b' f = dispB 0 b f; rbx = rdx, r13 = rcx, r14 = r9, others kept.
+- seg_b2 s b b6 W M (hm : s.dmem =⋆ nautyR.At b6 ⋆ W) (hb : ∀ f, b6 f = dispB 0 b f) (hM : M < 2^31)
+  (hsi : esi = M): 154 → 41, post ∃ b', … ∀ f, b' f = dispB M b f (dRefine = refine1 iff M = 1).
+  Discharges 0x404063→0x404079/0x404083 (fwrite+exit) on this path (refine1/refine slots ≠ 0).
+- seg_c s b X M n (hm : s.dmem =⋆ nautyR.At b ⋆ X) (hU hT hC : dUpdatecan/dTargetcell/dCheapautom slots)
+  (hsi hr8) (hM : M ≤ 1024) (hn0 : 0 < n) (hn : n ≤ 64 M): 41 → 172 (0x404090), post SameX s st (all but
+  rax/flags). Discharges 0x404063→fwrite/exit (the three NULL tests), 0x404968 (fprintf tail, m too
+  big: M ≤ 1024), 0x404008 (fprintf tail: n > 2e9 or 64m < n: n ≤ 64 M), 0x403ebc (n == 0: 0 < n).
+  dispB M b satisfies hU/hT/hC by `simp [dispB]`.
+NEXT (in order):
+1. Glue 0 → 172 (lemma seg1): entry_frame gives frR (sp-136) and slot facts; rearrange the contract's
+   pre with ac_rfl so optR (from OptsAt's ∃ fr), nautyR (NautyIn's nautyR.At 0) and DispAt are where seg_a/
+   seg_b/seg_c expect them; ov = optVals outf fr gives hdisp/hurp by rfl; seg_a's rsp fact rewrites
+   seg_b's `frR s.rsp`. Use eventually_trans.
+2. 172 → nautil_check call (idx of 0x4040aa, see map.txt): two nautyR stores (m, n: 4-byte fields .m/.n),
+   then `call` to 0x4063f0: Small.dense_nautil_check_spec (CheckC, Call 0) via call_step1/chunk025_eventually'
+   pattern of Fn/Isautom.lean; then naugraph_check through `call *%rax` (rax = dispatch.check slot =
+   naugraphCheckA, dense_naugraph_check_spec).
+3. The 9 DYNALLOCs (0x4040d3..0x404326): each is zero-statics → store sz, `call nauty_zalloc`
+   (dense_nauty_zalloc_cells + RomInv corollary dense_nauty_zalloc_cells_romInv for Tabs/RomInv), test rax
+   → alloc_error 0x404e2a dead from zalloc's 0 < p; the `jne 404bd0…` free arms dead since sz statics = 0;
+   the `jbe` arms dead since sz > 0. These are ProcSpec calls: segments are step1 pieces lifted with
+   `lift`/call_proc. Use `nr_st` (8-byte stores into nautyR fields) and Sl for the frame.
+4. Then N's items e-m (tcnode loop zero times, option copies incl. the stdout cmove (Owned 8 stdoutA),
+   defaultptn = 0 path 0x404a20, active memset + ADDELEMENT 0x404cf0, init NULL 0x404b08, orbits init
+   (movdqa from .rodata 0x40d030/0x40d050: RomInv nautyRoA, load_rom/use_load_rom), stats stores
+   (grpsize1 load at 0x4046ce: RomInv nautyOneA), memset(fixedpts), firstpathnode0 via hN,
+   updatecan via denseDispatchFull trivial (UA := True), lab copy, freedyns if n ≥ 320, epilogue.
+GOTCHAS FOUND
+- Any module importing Lib/NautyTop sees two global AVX kspecs (Fn/KStep and Fn/Shortprune's Prune copy):
+  kstep fails with "TODO" (Kraken/Tactics.lean:590). Put `use_prune_avx` (TargetcellCore) at the top of the
+  section (done in Seg1). Aligned movaps needs `attribute [local kspec] nb_storeAvx_sep_al` (Seg1).
+- A memory operand must be the LAST instruction of a `kstep k` batch that has `case h_mem` (else
+  "could not step through the remaining 1 steps"). Labels count as steps.
+- After cmp/test the status (or the test result) is an opaque let: `rename_i st0` (status is last) or
+  `rename_i vt _` (test value), prove the flag with `simp (config := { zetaDelta := true }) only [st0, …]` and
+  cond_g32/cond_l32/cond_z32/zero_iff32, `clear_value`, step the jcc, `simp only [hz, …, ↓reduceIte]`.
+  kstep can leave `if False then` (use Track4.IO.ite_False'). shl's count is an opaque let too (= 6).
+- Per-declaration heartbeats run out after about 15 SSE steps or one 80-way `cases f <;> simp`: split
+  segments, put field-function facts (dispB_one, dispB_ne) in separate lemmas, maxHeartbeats 400000.
+- `toInt_ofNat32` needs `(x := M)` inside rw. Literal `(31250001#32).toInt` needs `decide` before omega.
+EOF
+
+===== 2026-12-12T20:08:41.209Z agent-acebb4f0e7aa29622.jsonl =====
+[Write]
+HANDOFF: nauty() dense contract (track 4, agent N). Context nearly full; stopped cleanly.
+
+STATE (all build, no sorry, axioms clean: propext, Classical.choice, Quot.sound)
+- proof/Track4/Lib/NautyTop.lean (213 lines). THE CONTRACT, approved by the lead and FROZEN
+  (the lead commits it; tell the lead before changing it):
+  `Track4.NautyTop.nautyContract G g gw pl pp po sb pc ws capD M outf O R ra`.
+  Also defines OptF/optR/optVals/OptsAt (the 128-byte options block at 0x410000), dispVals/DispAt
+  (dispatch_graph at 0x410080, CellsAt 8 … 11), ArgPtr, NautyArgs (stack args at rsp+8..+48),
+  NautyIn (nautyR all zero ⋆ NautilAt ⋆ NaugraphAt capD (ptr ws)), harnessPtn (copied from
+  Clight), rootSt G = SearchInf.initialC n (initialPartition G).1 (initialPartition G).2,
+  rootCells G = (initialPartition G).2.length, nautyStack n = 144 + nodeStack n 1 dispatchDepth,
+  denseNauty = addrOf 3021 (0x403da0).
+  Theorem still to prove:
+    dense_nauty_spec G (hN : ∀ S, NodesAt dispatchDepth G S 1) … : nautyContract G …
+- proof/Track4/Fn/Nauty/Small.lean (169 lines): CheckC entry R ra (Call 0, rdi low32 = 64,
+  rcx low32 = 0x7274; post os'=os, Ret 0 R, dmem unchanged, rom unchanged).
+  dense_nautil_check_spec : CheckC denseNautilCheck R ra (denseNautilCheck = addrOf 5756 =
+  0x4063f0, entry_nautilCheck). dense_naugraph_check_spec : CheckC (Int64.ofInt naugraphCheckA) R ra.
+  These discharge the fwrite+exit error paths inside nautil_check (0x40641c/0x406426,
+  0x406441/0x40644b) and naugraph_check (0x40917c/0x409186, 0x4091a1/0x4091ab).
+- proof/Track4/Fn/Nauty/Freedyn.lean (251 lines): NautilFreedyn.dense_nautil_freedyn_spec b R ra :
+  ProcSpec denseImage denseNautilFreedyn ra (Call 16 (nautilR.At b ⋆ R))
+    (os'=os ∧ Ret 16 (nautilR.At (freed b) ⋆ R)), freed b = setF (setF b .workperm 0) .workpermSz 0.
+  This is the WORKED PATTERN for "static load, test, je over `call free`, stores, ret" (seg1 ends
+  either at the label after the call or at the free entry; `call` composes Free.free_spec through
+  chunk008_eventually'; seg2 is from the label to ret). Build time 2.4 s.
+
+TODO (in order)
+1. naugraph_freedyn (chunk045, dense offset 7363, 0x407980): four copies of the nautil_freedyn
+   pattern over naugraphR (workset, workperm, bucket, dnwork, each followed by a zero store of
+   ptr+sz). Call 16. Post: naugraphR.At (setF… 8 fields 0) ⋆ R.
+2. nauty_freedyn (chunk024, dense offset 2934, 0x403bf0): push rbp, push rbx, sub 8, so Call 32.
+   Loop over the tcnode list from tcnode0.next (0x4301b0): free(node->tcellptr); free(node);
+   by induction on `chain` with TcChainAt M chain (memory is unchanged, so the chain stays owned).
+   Then 9 DYNFREEs of nauty.c's arrays, alloc_m = 0, tcnode0.next = 0. A post of
+   `∃ b', nautyR.At b' ⋆ TcChainAt M chain ⋆ R` suffices (nauty puts it all in Junk).
+3. nauty() body (chunk025, 1040 directives incl. labels, chunk025_addrOf k ≤ 1040, offset 3021).
+   Use the concrete layout (attribute [local instance] chunk025_layout, chunk025_eventually').
+   The disassembly is compacted in /tmp/track4-agent/agNw/nauty.s.
+   Reached path with the harness options (OptsAt, DispAt, nautyR zero):
+   a. prologue, dispatch copy (movdqu x5 from 0x410080 to 0x4302c0 + mov of slot 10; KStep.lean
+      has the SSE kspec lemmas), userrefproc NULL (0x403e55 je to 0x404040); refine1 != 0 and
+      m==1 → dispatch.refine = refine1 (0x40404f), else 0x404055 → 0x403e62. Null tests of
+      refine/updatecan/targetcell/cheapautom fail, so 0x404063..0x404083 (fwrite+exit) is
+      unreachable.
+   b. size checks: m > 0x1dcd651 → 0x404968 (fprintf tail jump: errstatus=MTOOBIG, then
+      `jmp fprintf`); n > 0x77359400 or 64m < n → 0x404008 (same). Discharge with M ≤ 1024 and
+      n ≤ 64M. n == 0 → 0x403ebc (discharge with 0 < n).
+   c. stores m, n; call nautil_check (0x4040aa; rdi=64, ecx=0x7274; CheckC); dispatch.check !=
+      NULL → call *%rax (0x4040d1, naugraph_check, dense_naugraph_check_spec).
+   d. 9 DYNALLOC1s (defltwork 2m words, fixedpts m, active m, workperm n ints, firstlab n,
+      canonlab n, firstcode n+2 shorts, canoncode n+2, firsttc n+2 ints). With zero statics each
+      takes "sz > 0 = old_sz, old_sz == 0 → no free", stores sz, calls nauty_zalloc
+      (dense_nauty_zalloc_cells or the RomInv corollary for Tabs), and tests rax == 0 → alloc_error
+      (0x404e2a). Discharge from 0 < p. The `old_sz != 0 → free` arms (0x404bd0…) are dead
+      because the statics are zero. The `jbe` to "already large enough" is dead because sz > 0.
+   e. m > alloc_m (= 0) → the tcnode loop reads tcnode0.next = 0, so it runs zero times; alloc_m = m
+      and next = NULL.
+   f. option copies to statics; schreier = 0, so the schreier_check at 0x4049ea is dead
+      (0x403f??: `test %edx; jne`); digraph = 0 → tc_level = 100; outfile != NULL (cmove);
+      mininvarlevel/maxinvarlevel sign tests (≥ 0, so the negation arms are not taken);
+      getcanon && canong == NULL → 0x404e45.. error (discharge: pc != 0, from canong being a
+      fresh allocation; pc ≠ 0 is NOT in the precondition, but `pc.toNat + 8*(M*n) ≤ 2^47`
+      does not give it either!). SEE ISSUE 1.
+   g. defaultptn = 0: ptn[n-1] = 0; loop `ptn[i] != 0 ? INF : ++numcells` (0x404a1c area);
+      active_arg == NULL: memset(active, 0, 8m) (0x404???) then ADDELEMENT loop over cell starts
+      using nauty bit[] (0x40d740, Tabs). Needs pure lemmas: after the loop ptn = initPtn n INF
+      ends and numcells = ends.length; active words SetRep the set initActive n ends (copy
+      Clight Proofs/Top/NautyRoot / Nauty.lean part_facts; harnessPtn n ends from initialPartition).
+   h. init == NULL (skip the call at 0x403f82/the second one), g = g_arg, canong = canong_arg
+      (0x404e6f/0x404a0c paths: g/canong NULL → store args); doschreier = 0, so newgroup (0x404b95)
+      is dead.
+   i. orbits[i] = i (vectorised with paddd plus a scalar tail; Kraken supports paddd); stats
+      stores (grpsize1 = 1.0 is an integer move of 0x3ff0000000000000 from .rodata 0x40d948, a
+      `bit+0x208` alias inside Tabs' nautyBit range? CHECK: 0x40d948 = 0x40d740 + 0x208, outside
+      the 512-byte bit table, so you need a load_rom for it or a RomCells fact); memset(fixedpts,
+      0, 8m); noncheaplevel = 1; eqlev_canon = -1; worksize ≥ 2m → workspace = ws; worktop; fmptr;
+      errstatus = 0; needshortprune = 0; invarsuclevel = INF; invapplics = invsuccesses = 0.
+      Then close NautyStatics S (ctxOf G) (rootSt G) true false [] with SInv (rootSt G) and S.Ok n.
+   j. call firstpathnode0(lab, ptn, 1, numcells, &tcnode0) at 0x404???: use hN S true …
+      (nodeSpec; level-1 tcParent [] 1 = nautyBase + 0x30; denseNodeOk from
+      SearchInf.nodeOk_root plus ActiveOk). Its post: rax low32 = exitValue 1 r.1 .1 ∈ {0,1}
+      (unwind targets < 1), so the -11/-12 tests (NAUTY_ABORTED/KILLED: 0x404xxx cmp $0xfffffff5 /
+      $0xfffffff4) fail.
+   k. getcanon: call *dispatch.updatecan (UpdatecanC via DispatchBundle.updatecan / the dense
+      theorem; Call 128 ≤ budget); copy canonlab→lab (vectorised movdqu loop plus tail, and the
+      overlap check `lab - (canonlab+4) ≤ 8` → scalar loop at 0x404e0a; both arms reached
+      depending on addresses, so prove both); stats->invarsuclevel/invapplics/invsuccesses
+      (movq+pinsrq+movups 16 bytes at stats+0x40).
+   l. n ≥ 320 (cmp $0x13f) → nautil_freedyn, dispatch.freedyn (naugraph_freedyn), nauty_freedyn;
+      else skip. cleanup == NULL → skip; doschreier = 0, so freeschreier/schreier_freedyn at
+      0x404946/0x40495b are dead. Epilogue, ret.
+   m. Post assembly: NautyStatics r.2 ⋯ → open; lab, orbits, canong (updatecan post), StatsAt sb
+      r.2 false (statsOf's free fields absorb the invarsuclevel etc. stores); the rest goes to Junk.
+
+ISSUES FOR THE LEAD
+1. nauty() tests canong_arg == NULL (getcanon = 1) and then errors at 0x404e45..0x404e6a. The
+   contract has no `pc ≠ 0`. It may follow from Owned/CellsAt at pc with M*n > 0 (a CellsAt of
+   8*(M*n) bytes at address 0 is satisfiable in Kraken memory), so it probably does NOT follow.
+   The same applies to `g = NULL`? No: g only feeds `if (g == NULL) g = g_arg` (after init it is
+   the static, 0, so it is set to g_arg, and that branch is reached and harmless). Likewise
+   canong static NULL → canong = canong_arg (reached). Only the canong_arg == NULL error path
+   needs pc ≠ 0. Options: add `pc ≠ 0` (or `0 < pc.toNat`) to nautyContract's pre (densenauty
+   gets it from main's malloc, `0 < p`), or prove it from the frame. A decision is needed before
+   the body proof reaches step f.
+2. grpsize1 = 1.0 loads 8 bytes from .rodata 0x40d948 (not in Tabs' ranges). The value is
+   irrelevant (grpsize1 is free in statsOf), but the load needs the address to be readable: use
+   `load_rom` with a RomCells/InRom fact derived from denseImage.romMem (like dense_nautyBit),
+   plus `Absent` in dmem, which follows from RomInv-style facts. Check with the lead what is
+   available; Tabs covers only the bit tables and revMask.
+
+
+===== 2026-12-12T20:09:27.254Z agent-a8375f085896fd3dc.jsonl =====
+cd /local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4 && git add STATUS.md proof/Track4/Fn/Nauty && git commit -q -m "track4: nautil_check, naugraph_check and nautil_freedyn contracts" && git log --oneline -1; cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+[lead, 20:40] Decision: nautyContract now requires `pc ≠ 0` (committed 81f15f7); the fwrite/exit
+path at 0x404e45..0x404e6a is discharged from it. Small.lean and Freedyn.lean are committed.
+EOF
+echo ok
+
+===== 2026-12-12T20:29:28.591Z agent-a5014ee1bcc12f9a3.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N2 (track 4), 2026-12-12 ====
+DONE (builds in scratch /tmp/track4-agent/agN2, no sorry, #print axioms: propext, Classical.choice, Quot.sound)
+- Track4/Fn/Nauty/Common.lean (59 lines), namespace Track4.Fn.NautyCommon:
+  freeEntry (chunk008 addrOf 0, layout chunk008_layout);
+  free_call r sp F s (hrsp: rsp = sp) (hal: sp%16 = 8) (hdf) (hm: dmem =⋆ RetCell r sp ⋆ F) :
+    Eventually (step1 denseProg) (pc = r ∧ rsp = sp+8 ∧ df ∧ SavedRegs s st ∧ dmem =⋆ Owned 8 sp ⋆ F) ⟨s, freeEntry⟩.
+    This is the generic `call free` lemma. Reuse it for every DYNFREE/free in nauty().
+  savedRegs_trans; owned16.
+- Track4/Fn/Nauty/NaugraphFreedyn.lean (506 lines), namespace Track4.Fn.NaugraphFreedyn:
+  dense_naugraph_freedyn_spec (b : NaugraphF → Int) R ra :
+    ProcSpec denseImage (Int64.ofInt naugraphFreedynA) ra (fun _ t => Call 16 (naugraphR.At b ⋆ R) ra t)
+      (fun os t os' s => os' = os ∧ Ret 16 (naugraphR.At (freed b) ⋆ R) ra t s)
+  where freed b = clr(clr(clr(clr b workset worksetSz) workperm workpermSz) bucket bucketSz) dnwork dnworkSz
+  (clr b f g = setF (setF b f 0) g 0). Build time about 4 s.
+- Track4/Fn/Nauty/NautyFreedyn.lean (1340 lines), namespace Track4.Fn.NautyFreedyn:
+  denseNautyFreedyn = denseProg addrOf 2934 (0x403bf0).
+  dense_nauty_freedyn_spec (b : NautyF → Int) M (chain : List TcNode) R ra :
+    ProcSpec denseImage denseNautyFreedyn ra
+      (fun _ t => Call 32 (nautyR.At b ⋆ (TcChainAt M chain ⋆ R)) ra t ∧ b .tc0next = ptr (chainHead chain))
+      (fun os t os' s => os' = os ∧ Ret 32 (nautyR.At (freed b) ⋆ (TcChainAt M chain ⋆ R)) ra t s)
+  where freed b clears allocM (4-byte field), tc0next and the nine DYNALLOC pairs (firsttc, canoncode,
+  firstcode, workperm, canonlab, firstlab, defltwork, fixedpts, active). The list walk is proved by
+  induction (`loop`). A node whose address is 0 is harmless, because memory never changes.
+  Build: about 19 s wall, 45 s cpu.
+  Reusable: Sv (saved-register cell), the Fr/Fr8/At/CallSt frame pattern, push_mem, ret_mem, entry_split,
+  owned32, chain_cons/chain_shift (TcChainAt head to front / shift into the frame), At.congr.
+  Gotchas: `set_option maxRecDepth 8192` is needed once chunk indices pass about 60 (the `decide` on
+  addrOf). Stores leave `Mem.storeInt m addr 8 0` with a literal width, but Region.store gives
+  `R.width f`: `rw [show R.width f = 8 from rfl] at h` before `generalize`. Register-relative addresses
+  appear as `BitVec.ofNat 64 s.regs.rbx.toNat`: prove `= nd.1` first, then `simp`.
+- No STATUS.md rows changed: neither freedyn has an unreached call (free is reached and has a contract).
+
+BLOCKER FOR STEP 3 (reported to the lead)
+  nautyContract's Pre cannot support the body proof. nauty() loads .rodata outside Tabs:
+  0x403ec0 (8 bytes at 0x40d948, grpsize1), 0x403ed9 (16 bytes at 0x40d040, stored to stats+0x18,
+  the value matters), and 0x4044c1/0x4044cb/0x4044d6/0x40465a/0x404662 (16 bytes each at 0x40d030,
+  0x40d050, 0x40d060: the orbits[i]=i SSE constants, the values matter). R is arbitrary, so dmem may
+  hold those bytes. Proposed: Pre gets `RomInv denseImage.romMem 0x40d030#64 64 t ∧ RomInv denseImage.romMem
+  0x40d948#64 8 t` (or a NautyTabs). Callers obtain these from eventually_romInv, as they obtain Tabs.
+  Their InRom facts come from the image, like dense_nautilBit_inRom.
+
+STEP 3 NOTES (not started)
+- Frame: 6 pushes (r15,r14,r13,r12,rbp,rbx) then sub 0x58, so rsp = t.rsp - 136. Locals: 0x18 = g,
+  0x28 = orbits, 0x30 = ws, 0x24 = worksize, 0x38 = m copy, 0x4c, ... Registers: r12 = stats, r15 = canong,
+  rbp = lab, rbx = ptn, r13 = active (0), r14 = options, esi = m, r8d = n.
+  Use the Doref/Frame.lean pattern (items list + sepList + indexed load/store lemmas). A single nested
+  ⋆ chain is too big for this frame.
+- The dispatch copy is 5 movdqu (16 bytes) from DispAt cells 2i,2i+1 plus movaps into nautyR fields
+  dIsautom.. (pairs at 0x4302c0..0x430300) and an 8-byte mov for slot 10. You need pair lemmas:
+  CellsAt 8 two adjacent cells = 16 bytes (toBytes 8 a ++ toBytes 8 b) at cellAddr, the 16-byte round
+  trip toBytes 16 (ofBytes (x ++ y)) = x ++ y, and a nautyR two-field focus/store. The movaps is aligned
+  (0x4302c0): Doref/Entry.lean has storeAvx_sep_al.
+- The reached path to the first DYNALLOC is as in agent N's items a-d above. The dead arms are
+  0x404e2f (options->dispatch NULL: it is ptr dispA ≠ 0), 0x404063 (fwrite+exit: the slots are nonzero
+  by dispVals), 0x404968/0x404008 (M ≤ 1024, n ≤ 64M), and 0x403ebc (0 < n).
+EOF
+
+===== 2026-12-12T20:51:49.592Z agent-ad9e9159276d04ed5.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N3 (track 4), 2026-12-12 (interim; see the final block below if present) ====
+CONTRACT: the lead added `Owned 8 stdoutA` (0x410108, stdout) after DispAt in nautyContract's pre and
+post (commit 38c5cfd): `cmove 0xbd03(%rip),%rax` at 0x4043fd always reads its source in Kraken.
+REACHED-PATH CORRECTIONS to N's notes: defaultptn = 0 jumps at 0x40448f to 0x404a20, so the vectorised
+lab/ptn init at 0x4044c1..0x40454b (and its .rodata loads 0x4044c1/cb/d6) is DEAD; the n == 0 block
+0x403ebc.. (loads 0x403ec0, 0x403ed9) is DEAD (0 < n). Reached .rodata loads: 0x40465a/0x404662
+(orbits init, 0x40d030/0x40d050) and 0x4046ce (grpsize1 at 0x40d948), plus nautyBit at 0x404d87.
+init (dispatch+0x48) = NULL: 0x403f41 je 0x404a00 (g = g_arg, canong = canong_arg) and 0x4045c1
+je 0x404b08. active_arg = NULL (r13 = 0): 0x404a6a je 0x404cf0 (memset + ADDELEMENT loop).
+TOOLS: /tmp/track4-agent/agN3w/map.txt = "index address asm" for chunk025 (labels marked LABEL);
+/tmp/track4-agent/agN3w/bld.sh <Module> [lines] builds in scratch agN3 and prints errors compactly
+(full log in /tmp/track4-agent/agN3w/b.log). Scratch project: /tmp/track4-agent/agN3.
+FILES (new, build, no sorry):
+- Track4/Fn/Nauty/Frame.lean: namespace Track4.Fn.NautyBody. FrF (27 slots: locals l00..l50 at their
+  rsp offsets, saved sRbx..sR15 at 0x58..0x80, ret 0x88, args aSb aWs aWsz aM aN aPc 0x90..0xb8),
+  frR a (Region over the 192 bytes from the body rsp a = entry rsp - 136), frame_load/frame_store/
+  slot_st, pre_of_owned/owned_of_pre (the 136 bytes), cells_append, cells_post, reserve_split,
+  pair_focus/pair_load/pair_store (two adjacent 8-byte Region fields as one 16-byte block, for the
+  movdqu/movaps dispatch copy), entry_frame (Call memory → frR (sp-136) ⋆ (Owned (d-136) (sp-d) ⋆ Y)
+  with the slot facts for ret and the six arguments).
+- Track4/Fn/Nauty/Seg1.lean: seg_a (indices 0 → 21): pushes, argument copies, options->dispatch
+  load and its NULL test (the 0x404e2f fwrite+exit path is discharged here from ov .dispatch =
+  ptr dispA). Post: frame `Sl t fv fv'`, registers. 16 s. Helpers: cell8_low4 (4-byte load of an
+  8-byte slot), naddr (address macro), nsimp (slot-value simp set), sep_swap, setWidth_ofInt32.
+STYLE THAT WORKS: `sym => kstep 1; case h_mem => tactic => exact sep_at_eq (frame_load hm .f) (by naddr)`;
+after a store `generalize hd : Mem.storeInt dmK _ _ _ = dmK1; have := slot_st hm .f hd (by naddr) rfl`;
+end a segment with `refine .done _ ⟨rfl, _, hm, ?_, rfl, …⟩` and `nsimp` for the values. Rewrite a
+loaded register value to a literal (`rw [show BitVec.ofInt 64 (…) = dispA by …]`) before a test+jcc,
+then `kstep 2` evaluates the branch.
+EOF
+
+===== 2026-12-12T21:33:42.955Z agent-ad9e9159276d04ed5.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N3, final (supersedes the interim block's FILES list) ====
+DONE (scratch build of Track4.Fn.Nauty.Seg1, 76 s incl. Frame; no sorry; #print axioms of seg_a,
+seg_b, seg_b2, seg_c, entry_frame, pair_store: propext, Classical.choice, Quot.sound).
+Files (new): proof/Track4/Fn/Nauty/Frame.lean (336 lines), proof/Track4/Fn/Nauty/Seg1.lean (774 lines),
+namespace Track4.Fn.NautyBody, chunk025 with `attribute [local instance] chunk025_layout`, A k = addrOf k.
+Segments (Eventually (step1 chunk025.toExecutable) … ⟨s, A i⟩):
+- seg_a t fv ov Z (hm : t.dmem =⋆ frR (rsp-136) .At fv ⋆ (optR.At ov ⋆ Z)) (hr9 : r9 = optA)
+  (hdisp : ov .dispatch = ptr dispA): 0 → 21. Post ∃ fv', mem, `Sl t fv fv'` (saved regs, args unchanged,
+  l18 = rdi, l28 = r8, l30 ≈ aWs, l24 ≈ aWsz low 32), rsp = rsp-136, df, rom, rax = ofInt (ov .dispatch),
+  rbp = rsi, rbx/rcx/rdx/r9/r13/r14 unchanged, r12 = ofInt (fv .aSb), esi = low32 (fv .aM),
+  r8d = low32 (fv .aN), r15 = ofInt (fv .aPc). Discharges the 0x404e2f→0x404e45/0x404e60/0x404e6a
+  (fwrite, fwrite, exit) path: options->dispatch = &dispatch_graph ≠ 0.
+- seg_b s fv ov b Z (hm : s.dmem =⋆ frR s.rsp .At fv ⋆ (optR.At ov ⋆ (nautyR.At b ⋆ (DispAt ⋆ Z))))
+  (hrax : rax = dispA) (hr9) (hurp : ov .userrefproc = 0): 21 → 154. Post ∃ b', nautyR.At b' ⋆ (frR ⋆ (optR ⋆
+  (DispAt ⋆ Z))), ∀ f, b' f = dispB 0 b f; rbx = rdx, r13 = rcx, r14 = r9, others kept.
+- seg_b2 s b b6 W M (hm : s.dmem =⋆ nautyR.At b6 ⋆ W) (hb : ∀ f, b6 f = dispB 0 b f) (hM : M < 2^31)
+  (hsi : esi = M): 154 → 41, post ∃ b', … ∀ f, b' f = dispB M b f (dRefine = refine1 iff M = 1).
+  Discharges 0x404063→0x404079/0x404083 (fwrite+exit) on this path (refine1/refine slots ≠ 0).
+- seg_c s b X M n (hm : s.dmem =⋆ nautyR.At b ⋆ X) (hU hT hC : dUpdatecan/dTargetcell/dCheapautom slots)
+  (hsi hr8) (hM : M ≤ 1024) (hn0 : 0 < n) (hn : n ≤ 64 M): 41 → 172 (0x404090), post SameX s st (all but
+  rax/flags). Discharges 0x404063→fwrite/exit (the three NULL tests), 0x404968 (fprintf tail, m too
+  big: M ≤ 1024), 0x404008 (fprintf tail: n > 2e9 or 64m < n: n ≤ 64 M), 0x403ebc (n == 0: 0 < n).
+  dispB M b satisfies hU/hT/hC by `simp [dispB]`.
+NEXT (in order):
+1. Glue 0 → 172 (lemma seg1): entry_frame gives frR (sp-136) and slot facts; rearrange the contract's
+   pre with ac_rfl so optR (from OptsAt's ∃ fr), nautyR (NautyIn's nautyR.At 0) and DispAt are where seg_a/
+   seg_b/seg_c expect them; ov = optVals outf fr gives hdisp/hurp by rfl; seg_a's rsp fact rewrites
+   seg_b's `frR s.rsp`. Use eventually_trans.
+2. 172 → nautil_check call (idx of 0x4040aa, see map.txt): two nautyR stores (m, n: 4-byte fields .m/.n),
+   then `call` to 0x4063f0: Small.dense_nautil_check_spec (CheckC, Call 0) via call_step1/chunk025_eventually'
+   pattern of Fn/Isautom.lean; then naugraph_check through `call *%rax` (rax = dispatch.check slot =
+   naugraphCheckA, dense_naugraph_check_spec).
+3. The 9 DYNALLOCs (0x4040d3..0x404326): each is zero-statics → store sz, `call nauty_zalloc`
+   (dense_nauty_zalloc_cells + RomInv corollary dense_nauty_zalloc_cells_romInv for Tabs/RomInv), test rax
+   → alloc_error 0x404e2a dead from zalloc's 0 < p; the `jne 404bd0…` free arms dead since sz statics = 0;
+   the `jbe` arms dead since sz > 0. These are ProcSpec calls: segments are step1 pieces lifted with
+   `lift`/call_proc. Use `nr_st` (8-byte stores into nautyR fields) and Sl for the frame.
+4. Then N's items e-m (tcnode loop zero times, option copies incl. the stdout cmove (Owned 8 stdoutA),
+   defaultptn = 0 path 0x404a20, active memset + ADDELEMENT 0x404cf0, init NULL 0x404b08, orbits init
+   (movdqa from .rodata 0x40d030/0x40d050: RomInv nautyRoA, load_rom/use_load_rom), stats stores
+   (grpsize1 load at 0x4046ce: RomInv nautyOneA), memset(fixedpts), firstpathnode0 via hN,
+   updatecan via denseDispatchFull trivial (UA := True), lab copy, freedyns if n ≥ 320, epilogue.
+GOTCHAS FOUND
+- Any module importing Lib/NautyTop sees two global AVX kspecs (Fn/KStep and Fn/Shortprune's Prune copy):
+  kstep fails with "TODO" (Kraken/Tactics.lean:590). Put `use_prune_avx` (TargetcellCore) at the top of the
+  section (done in Seg1). Aligned movaps needs `attribute [local kspec] nb_storeAvx_sep_al` (Seg1).
+- A memory operand must be the LAST instruction of a `kstep k` batch that has `case h_mem` (else
+  "could not step through the remaining 1 steps"). Labels count as steps.
+- After cmp/test the status (or the test result) is an opaque let: `rename_i st0` (status is last) or
+  `rename_i vt _` (test value), prove the flag with `simp (config := { zetaDelta := true }) only [st0, …]` and
+  cond_g32/cond_l32/cond_z32/zero_iff32, `clear_value`, step the jcc, `simp only [hz, …, ↓reduceIte]`.
+  kstep can leave `if False then` (use Track4.IO.ite_False'). shl's count is an opaque let too (= 6).
+- Per-declaration heartbeats run out after about 15 SSE steps or one 80-way `cases f <;> simp`: split
+  segments, put field-function facts (dispB_one, dispB_ne) in separate lemmas, maxHeartbeats 400000.
+- `toInt_ofNat32` needs `(x := M)` inside rw. Literal `(31250001#32).toInt` needs `decide` before omega.
+EOF
+
+===== 2026-12-12T23:23:38.876Z agent-a0f86e1cc6ef0d0b2.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N4 (track 4), 2026-12-12 ====
+DONE (scratch /tmp/track4-agent/agN3 reused; all build, no sorry; #print axioms of seg1, p172, pdyn,
+A_eq, stk_call, eventually_nt: propext, Classical.choice, Quot.sound). Frame.lean/Seg1.lean NOT edited.
+New files (proof/Track4/Fn/Nauty/, namespace Track4.Fn.NautyBody), import chain
+Seg1 → Addr → Proc → {Seg3 (also imports Seg2), Dyn → Dyn2 → Dyn3}; Seg2 imports Seg1:
+- Addr.lean (57): FAST ADDRESSES. `decide` on `A k` costs 6-10 s + kernel each (it re-evaluates the
+  layout); `A_eq k : A k = 0x403da0 + Int64.ofNat ((szs.take k).sum)` (szs = literal size list, proved
+  = chunk025_sizes once) and macro `aval` (simp only [A_eq, address_size, rip_addr]; decide) prove any
+  rip-relative/target address equation in ms. USE `aval` EVERYWHERE instead of `decide`.
+- Proc.lean (139): process-level composition. `NT s` (= Tabs ∧ RomInv nautyRoA 64 ∧ RomInv nautyOneA 8;
+  nb_nautyRoA_inRom/nb_nautyOneA_inRom, same as O's dense_nautyRoA_inRom), `eventually_nt`, `pt_nt`.
+  `Pt pc Q σ := σ.exit = none ∧ σ.m.pc = pc ∧ Q σ.os σ.m.data`, pt_trans/pt_weaken/pt_done.
+  `pt_run h` (chunk-25 step1 segment → Proc: post `exit = none ∧ os = os ∧ P σ.m`, P arbitrary: avoids
+  the higher-order unification failure a `pc ∧ Q` form hits), `pt_call h spec hP` (post
+  `exit = none ∧ pc = ra ∧ ∃ σ, P σ ∧ Post σ.os σ.m.data σ'.os σ'.m.data`). Pattern: get NT where needed
+  (firstpathnode0 pre, load_rom at the orbits/grpsize1 loads, final post) with pt_nt on the prefix from
+  the entry (NT holds at entry from the contract pre).
+  `stk_call sp D d (144+d ≤ D) (D < 2^64) : Owned (D-136) (sp-D) = Owned 8 (sp-144) ⋆ (Reserve d (sp-144) ⋆
+  Owned (D-144-d) (sp-D))` (sp = entry rsp, body rsp = sp-136, callee rsp = sp-144).
+- Seg2.lean (95): `seg1 t fv outf fr Z M n hm hr9 haM haN hM hn0 hn` : indices 0 → 172 (seg_a/b/b2/c
+  chained). Pre hm : t.dmem =⋆ frR (rsp-136) .At fv ⋆ (optR.At (optVals outf fr) ⋆ (nautyR.At 0 ⋆
+  (DispAt ⋆ Z))), haM/haN from entry_frame. Post: pc = A 172 ∧ ∃ fv', At172 t fv M n (optR ⋆ (DispAt ⋆ Z))
+  fv' st (structure: mem = nautyR.At (dispB M 0) ⋆ (frR(rsp-136).At fv' ⋆ W), Sl t fv fv', rsp, df, rom,
+  rbp = t.rsi, rbx = t.rdx, r13 = t.rcx, r14 = t.r9, r12 = ofInt (fv .aSb), rsi/r8 low32 = M/n, r15).
+- Seg3.lean (189): s172 (172→178 stores m,n, call nautil_check), s179 (179→186 dispatch.check ≠ 0,
+  call *%rax), and `p172 os s b X sp M n hm hsp hal hdf hsi hr8 hM hn hc` (Proc, 172 → 187, both checks
+  via dense_nautil_check_spec / dense_naugraph_check_spec): pre hm : nautyR.At b ⋆ (Owned 8 (sp-144) ⋆ X),
+  hc : b .dCheck = naugraphCheckA; post Pt (A 187) (os' = os ∧ rsp = sp-136 ∧ df = false ∧ SavedRegs s d ∧
+  d.dmem =⋆ nautyR.At (setF (setF b .m M) .n n) ⋆ (Owned 8 (sp-144) ⋆ X)).
+  Helpers retcell_res0 / res0_owned / retcell_owned (Reserve 0 and RetCell→Owned 8).
+- Dyn.lean (944): d0 d1 d2 d4 d5 d7 d8 (step1 segments, each from just after a zalloc return to the next
+  `call nauty_zalloc`), `zcall` (Proc: segment ending at denseNautyZalloc + dense_nauty_zalloc_cells →
+  Pt (A r) with ∃ p, rax = p, 0 < p, p + k*c ≤ 2^47, DynMem with the new CellsAt k p 0 c prepended),
+  `DynMem sp b fv W := nautyR.At b ⋆ (frR(sp-136).At fv ⋆ (Owned 8 (sp-144) ⋆ (Reserve 24 (sp-144) ⋆
+  (Heap ⋆ W))))`, lemmas zallocA (denseNautyZalloc = 0x402020), naddrs h (naddr with an rsp fact),
+  lo32_val, sx_val, q8_val, sext_small (register-value normalisers).
+  Dyn2.lean (305): d3, d6. Dyn3.lean (122): dynB/dynF/dynW/DynOk/SzZero/setF_app and
+  `pdyn os s b fv W sp M n hm hsp hal hdf hbm hbn hz hM0 hM hn0 hn` : Proc 187 → 321: post Pt (A 321)
+  (os' = os ∧ ∃ p0..p8, DynOk ∧ rax = p8 ∧ rsp ∧ df ∧ SavedRegs s d ∧ dmem =⋆ DynMem sp (dynB b M n p0..p7)
+  (dynF fv M n) (dynW M n p0..p8 W)). p8 = firsttc, stored at index 321 by the next segment.
+  UNREACHED SITES DISCHARGED: every `je 404e25` (alloc_error 0x404e2a) after the nine nauty_zalloc calls:
+  inside d1,d2,d3,d4,d5,d6,d7,d8 (hpz from zcall's 0 < p, p < 2^47); the 9th (index 323) is in the next
+  segment (TODO). The `jne 404bd0/404bf0/404c90/404cb0/404cd0/404c10/404c30/404c50/404c70` free arms:
+  d0..d8 (size static = 0, SzZero). The `jbe` "large enough" arms: d0..d8 (hcz, size > 0).
+  Build: Dyn ≈ 4-5 min (lake env lean), Dyn2 ≈ 1 min, Seg3 ≈ 50 s, the rest seconds.
+NEXT (in order):
+1. Glue entry → 172 → 187 → 321 (lemma top_a): from the contract pre, entry_frame (Frame.lean) gives
+   frR (sp-136) ⋆ (Owned (D-136) (sp-D) ⋆ Y), D = nautyStack n; rearrange (ac_rfl) so OptsAt's optR, nautyR 0
+   (NautyIn) and DispAt are where seg1 wants them; lift seg1 with pt_run; then use stk_call sp D 24 to turn
+   Z's Owned (D-136) into Owned 8 (sp-144) ⋆ (Reserve 24 (sp-144) ⋆ rest), p172 (X = everything else,
+   hc by simp [setF, dispB]), then rearrange to DynMem (Heap from the contract frame) for pdyn: hbm/hbn by
+   simp [setF], SzZero by simp [setF, dispB] (all statics 0). hal: EntryAligned gives sp%16=8, so
+   (sp-144)%16 = 8 (bv_omega). n ≤ 65536 follows from n ≤ 64 M, M ≤ 1024.
+2. Index 321 →: store firsttc (rax = p8), test/je (9th alloc_error site, from DynOk), 324: `mov 0x38(%rsp),%eax`
+   (dynF .l38 = M), `cmp alloc_m,%eax; jle` (alloc_m = 0 < M, not taken), tcnode0 load (tc0next = 0) → je
+   0x40436d taken (loop 332..343 skipped), store tcnode0 = 0, alloc_m = M (4-byte), 348: option copies from
+   r14 = options (optVals: getcanon 1, digraph 0, writeautoms 0, ...), doschreier = 0 → `jne 4049d8`
+   (schreier_check 0x4049ea) NOT taken: discharge from optVals .schreier = 0. digraph = 0 → `je 4049a0`
+   (tc_level path) TAKEN (index 371; read map 0x4049a0). 377 cmove stdout (Owned 8 stdoutA; load always happens),
+   mininvarlevel/maxinvarlevel `js` not taken, 399-402: r15 = pc ≠ 0 → `jne 40447a` taken, so the canong NULL
+   tail 0x404dd0 is discharged from the contract's `pc ≠ 0`. Then N's items g-m (HANDOFF agent N block).
+   Indices: /tmp/track4-agent/agN3w/map.txt.
+3. Remaining unreached sites (not yet discharged): alloc_error after firsttc (index 323), schreier_check
+   0x4049ea, newgroup 0x404b95, freeschreier/schreier_freedyn 0x404946/0x40495b, canong NULL tail 0x404dd0.
+TIPS
+- Template for a straight-line segment with flags: see d1 (Dyn.lean). cmp of a known-positive value vs 0
+  then jbe: `rename_i v st; have hcz : (st.cf || st.zf) = false := by simp (config := { zetaDelta := true })
+  [st, v, BitVec.unsigned]; intro h; have := congrArg BitVec.toNat h; simp at this; omega`.
+  test reg; je/jne: `rename_i vt _`, prove vt's value, `clear_value vt; subst`, simp the `==` to a literal.
+- Opaque register values that kstep leaves inside the next instruction's lets: `generalize hE :
+  BitVec.signExtend 64 (BitVec.ofNat 32 _) = e` then prove e's value (d6).
+- `set_option pp.showLetValues true in` before a theorem shows the ⋯ let values in trace_state.
+- The worktree's Lib/NautyState.lean was edited by others mid-session (SLoc.Ok.pAlt); that rebuilds the
+  whole scratch (≈ 30 min). The harness moves commands > 180 s to the background: wait on an EXIT marker.
+- pAlt (S.pA.toNat + 8*M ≤ 2^47) for SLoc.Ok: from DynOk's p2 bound (active).
+EOF
+echo done
+
+===== 2026-12-13T00:15:02.908Z agent-ab34b9f743df4627b.jsonl =====
+cd /local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4/proof/Track4/Fn/Nauty; sed -i '/^  trace_state$/d' Opt3.lean; wc -l Top1.lean Opt1.lean Opt2.lean OptLem.lean Opt3.lean Top2.lean PtnPure.lean | tail -8; cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N5 (track 4), 2026-12-13 ====
+Scratch: /tmp/track4-agent/agN3 (reused). Build helper: /tmp/track4-agent/agN5w/bld.sh <Module> (log in
+agN5w/b.log, ends with "EXIT n"; builds > 180 s go to the background, wait for ^EXIT).
+New files (proof/Track4/Fn/Nauty/, namespace Track4.Fn.NautyBody, uncommitted):
+BUILD, axioms clean (propext, Classical.choice, Quot.sound; nb_arrInt_normP_ne only propext, Quot.sound):
+- Top1.lean (126): STEP 1 DONE. `top_a os t ra D sb ws pc M n outf X hm hal hdf hr9 hD hD' hM hn0 hn`:
+  Proc, ⟨⟨t, A 0⟩, os, none⟩ → Pt (A 321) (os' = os ∧ ∃ fv0 fv fr p0..p8, At321 t ra sb ws pc M n fv0 fv d ∧
+  DynOk ∧ rax = p8 ∧ dmem =⋆ DynMem sp (dynB (chkB M n) M n p0..p7) (dynF fv M n) (dynW … (topW sp D outf fr X))).
+  Pre hm: t.dmem =⋆ RetCell ra sp ⋆ (Reserve D sp ⋆ (NautyArgs sp sb ws pc M n ⋆ (OptsAt outf ⋆ (DispAt ⋆
+  (nautyR.At 0 ⋆ (Heap ⋆ X)))))), 168 ≤ D < 2^32 (D = nautyStack n). The final theorem must ac_rfl the
+  contract's memory into this (X = Owned 8 stdoutA ⋆ NautilAt ⋆ NaugraphAt ⋆ Zeros ⋆ graph ⋆ lab ⋆ … ⋆ R;
+  e2b wants Owned 8 stdoutA first in X). At321 = entry-frame facts (fv0 .ret/.aSb/…), Sl t fv0 fv, rsp, df,
+  rbp/rbx/r13/r14/r12/r15. chkB M n = setF (setF (dispB M 0) .m M) .n n; topW = optR ⋆ (DispAt ⋆
+  (Owned (D-168) (sp-D) ⋆ X)). 1.5 min build.
+- Opt1.lean (150): `e1` 321 → 348 (step1): firsttc = p, `je 404e25` (alloc_error 0x404e2a, 9th site, index 323)
+  DISCHARGED from 0 < p; `jle 404382` not taken (M > 0 = alloc_m); tcnode0 = NULL → `je 40436d` taken, so the
+  free loop 0x404340..0x40436b (two `call free`) is never entered; tcnode0 = 0, alloc_m = M.
+- OptLem.lean (45): opt_st32 f c (hw : optR.width f = 4) / opt_st64 (f : FrF) x / opt_lo32: value
+  normalisers for option copies (give the field explicitly: `rw [opt_st32 .getcanon 1 rfl (by decide) (by decide)]`;
+  a `_ rfl` width argument instantiates the width to the literal and then fails to match).
+- Opt2.lean (205): `e2a` 348 → 366: stats = sb.toInt, writeautoms 0, orbits = po.toInt, domarkers 0,
+  getcanon 1, cartesian 0, digraph 0, doschreier 0 (post: nautyR.At (e2aB b sb po), rax low32 = 0).
+  `jne 4049d8` (schreier_check 0x4049ea) DISCHARGED: options->schreier = 0 (optVals).
+- PtnPure.lean (165): nb_part_facts (copy of Clight part_facts), nb_normP/nb_zeros/nb_ptn1 + nb_normP_ptn1
+  (normP (ptn1 n ends) n = initPtn n nautyInfinity ends), nb_zeros_ptn1 (= ends.length), nb_arrInt_normP_ne,
+  nb_normP_eq, nb_normP_at: everything the ptn loop (indices 744-768) needs, over CellsAt 4 pp (arrInt (nb_normP h i)) n.
+DOES NOT BUILD YET:
+- Opt3.lean: e2b1 366 → 379 PROVED (linelength 78; digraph 0 → `je 4049a0` taken, tc_level = options->tc_level;
+  outfile via test+cmove: stdout's 8 bytes from Owned 8 stdoutA (Owned.elim/intro, pull4/push4), value
+  forgotten via nr_st_any (outfile is free in bssOf); post rdx low32 = 1 = maxinvarlevel).
+  e2b2 379 → 403 TIMES OUT (whnf, 1M heartbeats) at its FIRST STORE (index 380, `mov %rax,usernodeproc`),
+  even after rewriting rax to the literal 0#64. Not diagnosed. Ideas: the store right after an 8-byte
+  optR load into rax (all earlier 8-byte stores stored frame/cmove values); try `set_option pp.showLetValues`
+  + trace before the store, or step the load and store in one `kstep 2` with h_mem on the store, or restate
+  hm with `optR.At ov` for an opaque `ov` plus `hov : ∀ f, ov f = optVals outf fr f` (maybe whnf unfolds
+  optVals/OptF.width at the store). The rest of e2b2 (user hooks, mininvarlevel/maxinvarlevel `js` tests,
+  invararg, `test r15; jne 40447a` with pc ≠ 0) is written; wrapper `e2b` (366 → 403) is written.
+  Discharges once it builds: `js 4049b0` / `js 404b50` (negation arms, mininvarlevel = 0, maxinvarlevel = 1),
+  canong NULL tail 0x404dd0 (`jne 40447a` taken since r15 = pc ≠ 0).
+- Top2.lean (125): `top_b` (321 → 403, step1, chains e1 e2a e2b from top_a's post; extra hyps
+  hr8 : t.r8 = po, po < 2^63, pc ≠ 0) and mem403/b403. Written, unbuilt (needs Opt3).
+UNREACHED-SITE LEDGER (this session): alloc_error after firsttc (0x404320 je, idx 323) → e1 (0 < p8 from DynOk);
+  tcnode free loop 0x404340..0x40436b → e1 (tcnode0 = 0); schreier_check 0x4049d8/0x4049ea → e2a (optVals
+  .schreier = 0); pending e2b2: 0x4049b0, 0x404b50 arms, 0x404dd0 canong-NULL tail.
+NEXT: fix e2b2; then 403 → 744 (movslq n, defaultptn = 0 → `je 404a20`; rsi = pp + 4n - 4), the ptn loop
+  744 → 768 by induction with PtnPure (r12 is CLOBBERED by numcells here: restore r12 = stats later from the
+  frame/statics, check the disassembly), then 769+ (m, active_arg NULL → `je 404cf0`: memset + ADDELEMENT
+  loop), and items h-m of agent N's block.
+EOF
+echo ok
+
+===== 2026-12-13T01:00:42.498Z agent-a5c34a49ccf2cc84c.jsonl =====
+cd /local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4/proof/Track4/Fn/Nauty/; wc -l Opt3.lean Ptn.lean; cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N6 (track 4), 2026-12-13 ====
+Scratch: /tmp/track4-agent/agN3 (reused). Helpers: /tmp/track4-agent/agN6w/bld.sh "<Mod> [<Mod>]" (lake build,
+log agN6w/b.log ending "EXIT n"); agN6w/lean.sh File.lean (lake env lean on a Nauty/ file, log agN6w/l.log; can
+run while a lake build runs, since it writes nothing); agN6w/idx.txt (index address size); agN6w/dis.sh a b;
+agN6w/Ax.lean (#print axioms for everything below).
+ALL BUILD, no sorry, axioms propext/Classical.choice/Quot.sound: e2b1 e2b2a e2b2b e2b2 e2b top_b f403 ptn_init
+ptn_tail ptn_body ptn_loop ptn_seg.
+- Opt3.lean (N5's file, edited, ~390 lines): e2b2 is now split into e2b2a (379 → 389, the five 8-byte hook
+  copies; post also keeps rdx) and e2b2b (389 → 403); e2b2 is a wrapper with the same statement as before, so
+  e2b and Top2.top_b are unchanged and build (Top2 2.4 s). Opt3 itself takes several minutes.
+  ROOT CAUSE of the timeout (not the store): (1) per-declaration heartbeats (24 instructions is too many);
+  (2) `kstep 2` over `test r; js/jle` (or jne) when the tested value is SYMBOLIC (or an un-normalised load)
+  times out in whnf (kstep tries to decide the branch). FIX PATTERN: `kstep 1` (the test only); `rename_i vt _`;
+  prove `vt = literal/var`; `clear_value vt; subst hvt`; `simp only [flag facts]` (rewrites the flags inline in
+  the state; use `try` if they may be absent); then `kstep 1` for the jcc and `simp only [..., ↓reduceIte]`.
+  Also rewrite a loaded option to a literal straight after the load (`rw [show BitVec.setWidth 64 (BitVec.ofInt
+  32 (Int.ofBytes (Int.toBytes (optR.width f) 0))) = 0#64 by decide]`).
+  Stored edx (maxinvarlevel) is `(BitVec.ofNat 32 s.regs.rdx.toNat).toInt`; turned into 1 via hrdx (hmx).
+- Ptn.lean (NEW, ~370 lines, 37 s): namespace Track4.Fn.NautyBody.
+  `PtnK s d` (rsp df rbx rbp r13 r14 r15 rcx r8 rom equal; PtnK.trans, PtnK.rfl').
+  `f403 s b fv outf fr Q sp pp n hm hbn hn0 hn hr14 hrbx` : 403 → 744 (step1). Pre hm: nautyR.At b ⋆ (frR (sp-136)
+    .At fv ⋆ (optR.At (optVals outf fr) ⋆ Q)), b .n = n, 0 < n < 2^31, r14 = optA, rbx = pp. Post: pc = A 744,
+    rsp, df, SavedRegs, rom, dmem UNCHANGED, rax = r8 = ofNat 64 n, rcx = 0#64 (defaultptn), rsi = cellAddr 4 pp
+    (n-1). `je 404a20` taken: the vectorised lab/ptn init 0x404495..0x40454b (and its .rodata loads) is dead.
+  `ptn_seg s ends pp n F hn0 hn hpp hsort hlt hlast hm hrax hr8 hrbx hrsi` : 744 → 768. Pre hm: s.dmem =⋆
+    CellsAt 4 pp (arrInt (harnessPtn n ends)) n ⋆ F (+ f403's register facts; hsort/hlt/hlast from nb_part_facts).
+    Post: pc = A 768, PtnK s st, r12 low32 = ofNat 32 ends.length (numcells), dmem =⋆ CellsAt 4 pp (arrInt
+    (initPtn n nautyInfinity ends)) n ⋆ F. `jle 404a5d` (n ≤ 0) not taken. Built from ptn_init (744 → 760),
+    ptn_loop (strong induction; ptn_body = one pass from the head 760, ptn_tail = 756 → 768/760).
+  Gotchas: name clashes (nb_lo32 exists in Seg3; PK/LoopAt elsewhere) so names are Ptn-prefixed; after
+  `refine K _ ?_ ?_`-style continuations, give PtnK proofs only after the state is fixed (`hk.trans ⟨rfl,…⟩`
+  as an argument assigns the metavariable state to the OLD state); a cmp+jcc pair `kstep 4` from a label
+  must include the jcc before simp-ing the condition; the xor-zero result is an opaque let: `simp (config :=
+  { zetaDelta := true }) [nb_zeros]`.
+NOT DONE (next, in order):
+1. Glue top_b's post (index 403, mem403/b403) to f403 then ptn_seg: f403 needs nautyR first, frame, optR
+   (mem403 has that order: Q = Owned 8 stdoutA ⋆ …); b403 .n = n by simp [setF, e2bB, e2aB, dynB, chkB];
+   ptn_seg needs the ptn CellsAt pulled to the front of the memory (it sits in X; ac_rfl). rbx = pp from
+   At321.rbx + contract rdx = pp; hpp from the contract.
+2. 768 → 924 → memset (indices 769-936): `mov m,%r9d`; `test r13; je 404cf0` (r13 = active_arg = 0, contract
+   rcx = 0: rewrite r13 to 0#64 BEFORE the test per the pattern above); 925 `mov active,%r13` (= p2 from DynOk);
+   movslq/shl $3 (shl count is an opaque let = 3)/lea; `cmp %rdi,%r13; jae 404d2e` NOT taken (p2 < p2+8M,
+   use the kstep 1 + flag + kstep 1 pattern); stores r9d/r8d/ecx to frame slots 0x28/0x10/0x8 (l28/l10/l08,
+   free by then); `call memset` (dense_memset_spec; Breakout.lean is the worked example; RetCell at sp-144
+   from Owned 8 (sp-144) in mem403). Then the ADDELEMENT loop 940-970 (bit[] via nautyBit at 0x40d740,
+   Tabs) over cell starts using the normalised ptn (INF ≠ 0); result must be SetCap S.pA M capA
+   (rootSt G).active (needs a pure lemma: loop result = initialC's active).
+3. Then N's items h-m and dense_nauty_spec (unchanged from N5's list).
+UNREACHED-SITE LEDGER (cumulative additions this session):
+  js 0x404449 → 0x4049b0 (mininvarlevel < 0 arm): e2b2b (optVals .mininvarlevel = 0, loaded as literal 0).
+  js 0x404457 → 0x404b50 (maxinvarlevel < 0 arm): e2b2b (edx low32 = 1 from e2b1's rdx post).
+  jne 0x404470 taken / 0x404474 → 0x404dd0 (getcanon && canong == NULL tail): e2b2b (r15 = pc, pc ≠ 0).
+  Still open: newgroup 0x404b95, freeschreier/schreier_freedyn 0x404946/0x40495b (doschreier = 0 statics),
+  plus the active_arg != NULL arm 0x404a70.. (r13 = 0) and memset's `jae 404d2e` skip (both in step 2).
+EOF
+echo ok
+
+===== 2026-12-13T01:51:09.916Z agent-a922cd45fa57d8f39.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N7 (track 4), 2026-12-13 ====
+Scratch: /tmp/track4-agent/agN3 (reused). Helpers: /tmp/track4-agent/agN7w/lean.sh File.lean [log] (lake env lean on
+a Nauty/ file, log agN7w/l.log, ends "EXIT n"); agN7w/bld.sh "<Mod> <Mod>"; agN7w/ax/Ax.lean (#print axioms for all
+of the below: `cd scratch; lake env lean /tmp/track4-agent/agN7w/ax/Ax.lean`).
+NOTE: the lead changed Lib/NautyState.lean (SLoc.Ok gained pAlt and wsLt : S.ws.toNat + 8*S.capD ≤ 2^47, from the
+contract's ws bound), so `lake build` in the scratch recompiles nearly everything (~30 min). To avoid that I wrote
+oleans directly: `cd scratch; O=.lake/build/lib/lean/Track4/Fn/Nauty; R=<worktree>/experiments/verified-opt/track4/proof;
+lake env lean --root=$R -o $O/X.olean -i $O/X.ilean $R/Track4/Fn/Nauty/X.lean` (done for Slot4, Act, Top4, ActPure).
+ALL ELABORATE, no sorry, axioms propext/Classical.choice/Quot.sound (pure ones propext/Quot.sound only):
+NEW FILES (proof/Track4/Fn/Nauty/, namespace Track4.Fn.NautyBody, uncommitted):
+- Top3.lean (105, 2 s): TASK 1 DONE. `At768 t ra sb ws pc M n fv0 fv nc d` (At321's frame facts + rsp df rbp rbx r13
+  r14 r15, rcx = 0, r8 = n, r12 low32 = nc; NO r12 = stats: r12 is numcells from here on). `mem403_pull` (mem403 …
+  (C ⋆ Y) = C ⋆ mem403 … Y). `top_c` : step1 321 → 768, top_b's hyps plus X := CellsAt 4 pp (arrInt (harnessPtn n
+  ends)) n ⋆ Y, hrdx : t.rdx = pp, hpp, hn0, hn : n ≤ 64M, hsort/hlt/hlast (nb_part_facts). Post: pc = A 768 ∧ At768 …
+  ends.length ∧ rom ∧ ∃ outv, dmem =⋆ mem403 … (b403 … outv) (CellsAt 4 pp (arrInt (initPtn n nautyInfinity ends)) n ⋆ Y).
+- Slot4.lean (73): 4-byte stores into 8-byte frame slots (l28/l10/l08 are 8 bytes in frR). `lo4 old v` (slot value after
+  `mov %r32, slot`), `slot_st4 h f (hw : f.width = 8) hm' hx` (store), `slot_lo4 h f hw` (the h_mem for that store,
+  h_len = `nb_take4_len _`), `slot_ld4 h f hw (hv : b f = lo4 o v)` (4-byte RELOAD after memset: gives
+  Eq ((toBytes 4 v).At slot) ⋆ …, use as the load's h_mem, h_len Int.toBytes_length).
+- Act.lean (242, ~4 min): TASK 2 DONE. `memsetA : denseMemset = 0x401900`, `slot_st4'` (store with a value equation),
+  `nb_toInt32`, `nb_sep_ac`. `m768` : step1 768 → memset entry (r9d = m; `test r13; je 404cf0` TAKEN with r13 = 0 →
+  the active_arg != NULL arm 0x404a70.. is NOT reached; 925 r13 = active = p; `cmp rdi,r13; jae 404d2e` NOT taken
+  (cf = 1 since p < p + 8M); spills l28 := lo4 _ M, l10 := lo4 _ n, l08 := lo4 _ 0; call). `fvM fv M n` = that frame.
+  `pm768 os s b fv vs Q sp M n p hm …` : Proc 768 → Pt (A 937), memset through dense_memset_spec; pre hm : nautyR.At b ⋆
+  (frR.At fv ⋆ (Owned 8 (sp-144) ⋆ (CellsAt 8 (ofNat p) vs M ⋆ Q))), b .m = M, b .active = p, r13 = 0, r8 = n, rcx = 0,
+  alignment; post: os, rsp = sp-136, df, rbx rbp r12 r14 r15 unchanged, r13 = ofNat p, dmem =⋆ nautyR.At b ⋆ (frR.At
+  (fvM fv M n) ⋆ (Owned 8 (sp-144) ⋆ (CellsAt 8 (ofNat p) (fun _ => 0) M ⋆ Q))).
+- Top4.lean (88): `rest403`, `mem403_act` (mem403 = nautyR ⋆ (frR ⋆ (Owned 8 (sp-144) ⋆ (CellsAt 8 p2 0 M ⋆ rest403 …)))),
+  `top_d os t d …` : Proc 321 → Pt (A 937) (top_c then pm768); extra hyps hal (entry rsp %16 = 8), hrcx : t.rcx = 0.
+  Post: ∃ outv, rsp = sp-136, df, rbx = pp, rbp = t.rsi (lab), r12 low32 = ends.length, r14 = optA, r15 = ofInt
+  (fv0 .aPc), r13 = p2, dmem =⋆ nautyR.At (b403 … outv) ⋆ (frR.At (fvM (dynF fv M n) M n) ⋆ (Owned 8 (sp-144) ⋆
+  (CellsAt 8 p2 0 M ⋆ rest403 … (CellsAt 4 pp (initPtn …) n ⋆ Y)))). NB: top_d drops At321's frame facts (fv0 .ret,
+  aSb, …, Sl): add them to the post (from hA1 : At768) when you need them for the epilogue (just extend the ∃ tuple).
+- ActPure.lean (122, pure): `nb_actStep`, `nb_actPre ends j` (copies of Clight actStep/actPre), nb_actPre_zero/_succ,
+  `nb_actPre_all : (nb_actPre ends ends.length).1 = initActive n ends`, `nb_actPre_snd : (nb_actPre ends (j+1)).2 =
+  ends[j] + 1`, `nb_initPtn_get : (initPtn n a ends)[q]! = if q ∈ ends then 0 else a`, `nb_cell_scan` (from cell j's
+  start, ptn ≠ 0 before ends[j], = 0 at ends[j]), `nb_start_le` (start ≤ ends[j]), `nb_end_last` (ends[j]+1 < n ↔
+  j+1 < ends.length). Use with Setwords.setRep_insert / setRep_empty for the loop.
+NEXT (in order):
+1. ADDELEMENT loop, indices 937-970 (0x404d20..0x404d8f): 937-939 reload ecx/r8d/r9d from l08/l10/l28 (slot_ld4 with
+   hv : fvM … f = lo4 _ v by simp [fvM, setF]); 941 rdx = 0x8000000000000000 (= bitAt 0); `test r8d; jle 404599` not
+   taken (n > 0). Loop head 945 (0x404d48) invariant: ecx = (nb_actPre ends j).2, rdx = bitAt (ecx % 64) (j = 0: the
+   movabs; else the rom load 969 `mov 0x40d740(,%rax,8),%rdx`: dense_nautilBit / load_rom, needs NT/Tabs, as in
+   Breakout.lean 692-830, the worked machine ADDELEMENT), active words SetRep ws M (nb_actPre ends j).1, CellsAt 4 pp
+   (initPtn) n, j < ends.length. Body: 946-949 `or rdx, active[ecx>>6]` (setRep_insert); 950-953 ptn[ecx] = 0 → je
+   963 (cell of size 1), else 954-962 inner scan by induction up to ends[j] (nb_cell_scan); 964 ecx+1 = ends[j]+1 =
+   (nb_actPre (j+1)).2; `cmp r8d,ecx; jge 404599` exits iff j+1 = ends.length (nb_end_last); 967-970 loop back.
+   Exit at 0x404599 (index: grep idx.txt) with SetCap-able words for initActive n ends (= (rootSt G).active;
+   rootSt's active is initialC's, check `initial`'s active field = initActive n ends by rfl/simp).
+2. Then items h-m of agent N's block and dense_nauty_spec. At 0x404599: `mov dispatch+0x48,%rax` (dInit = 0) → `je
+   404b08` TAKEN (the init call 0x4045c7..0x4045f5 is unreached: dispB/dInit = 0); 404b08: g = l18 (g_arg); 404b14:
+   canong = r15 (pc); jmp 40462c; doschreier = 0 → jne 404b88 NOT taken (newgroup 0x404b95 unreached, discharged
+   there by statics doschreier = 0 from e2a); orbits init: n-1 ≤ 2 → scalar 404dc9 else the paddd loop
+   0x404657..0x4046c3 (SSE constants from nautyRoA, RomInv; both arms reachable); 4046c7..: stats (r13 := stats,
+   1.0 from 0x40d948 = nautyOneA RomInv), memset(fixedpts) (as pm768: copy its pattern, l08 spill again), ...
+   worksize check `cmp 0x24(%rsp),%ecx; jg 404af0` (l24 = 2*wsPairs*M ≥ 2M: not taken), firstpathnode0 call at
+   0x4047bf (rdi = rbp = lab, rsi = rbx = ptn, edx = 1, ecx = r12d = numcells, r8 = 0x4301b0 = tcParent [] 1).
+   SLoc.Ok needs pAlt (DynOk p2 bound) and wsLt (contract's ws bound).
+UNREACHED-SITE LEDGER (this session):
+  active_arg != NULL arm 0x404a70..0x404a9x (`je 404cf0` at 0x404a6a taken): m768 (r13 = active_arg = 0, from
+    contract rcx = 0 via At768.r13 / top_d's hrcx).
+  memset skip `jae 404d2e` at 0x404d06: m768 (not taken; M > 0, no wrap: DynOk p2 + 8M ≤ 2^47).
+  Still open: newgroup 0x404b95 (doschreier = 0, at 0x404634), freeschreier/schreier_freedyn 0x404946/0x40495b,
+  init call 0x4045f5 (dispatch init = 0, at 0x4045c1), alloc/size/abort tests after firstpathnode0
+  (cmp $0xfffffff5/$0xfffffff4 at 0x4047c4/0x4047d4).
+EOF
+echo ok
+
+===== 2026-12-13T03:17:08.777Z agent-a0b41c22256382a50.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-nauty.txt <<'EOF'
+
+==== HANDOFF: agent N8 (track 4), 2026-12-13 ====
+Scratch: /tmp/track4-agent/agN3 (reused; the NautyState rebuild has been done, ~45 min, everything through Top4 is
+built there as oleans by lake). Helpers: /tmp/track4-agent/agN8w/{bld.sh "<Mod> <Mod>" (log b.log, "EXIT n"),
+lean.sh File.lean (log l.log), dis.sh a b, idx.txt, ax/Ax.lean (#print axioms of everything below)}.
+NOTE: run lean.sh/bld.sh under `timeout 170` or wait on the EXIT marker; a lean.sh run that is killed leaves no
+EXIT line (check `tail -1 l.log` before trusting an empty error grep).
+ALL ELABORATE, no sorry, axioms propext/Classical.choice/Quot.sound (ax/Ax.lean). NEW FILES (uncommitted):
+- Fn/Nauty/AddLoop.lean (647 lines, ~2 min). TASK 1 DONE (indices 937-970, exit 0x404599 = A 473).
+  `AeK s d` (rsp df rbx rbp r8 r9 r12-r15 rom equal), `aePtn n ends` (= initPtn n INF ends), `AeMem n M ends pp pa F ws`
+  (= CellsAt 8 pa (words ws) M ⋆ (CellsAt 4 pp (arrInt (aePtn n ends)) n ⋆ F)), `AeAt … j s` (head invariant: rcx
+  low32 = (nb_actPre ends j).2, rdx = bitAt (that % 64), ∃ ws SetRep (nb_actPre j).1 ∧ AeMem, Absent nautyBit 512),
+  `AeMid` (after the pass-j OR), `AeFix` (rbx = pp, r13 = pa, r8 low32 = n, RomCells nautyBit, sizes, ends facts),
+  `AeDone` (pc = A 473, AeK, ∃ ws SetRep ws M (initActive n ends) ∧ AeMem, Absent).
+  Blocks: ae0 (937→945 reloads, `jle 404599` not taken: n > 0), ae_bit (969 rom load of nauty.c bit[], own section with
+  use_load_rom), ae_tail (963: ++i, `jge` exit iff j+1 = length via nb_end_last), ae_in0 (954 lea/cltq), ae_inner1/ae_inner
+  (scan, induction on ends[j]-i, nb_cell_scan), ae_body (945: sar/cltq/or-store via CellsAt.addW + Absent.store, ptn[c]
+  test, je), ae_loop (induction on length-j), and
+  `ae_seg s b fv G sp n M ends pp pa F hm hma hsp hrbx hr13 hrom habs hM hn0 hn hnM hpp hpa hsort hlt hlast` : step1
+  937 → 473; hm = frame view (nautyR ⋆ (frR (fvM fv M n) ⋆ G)), hma = AeMem view with ws = 0; post: pc = A 473,
+  rsp df rbx rbp r12 r13 r14 r15 rom unchanged, r8 low32 = n, r9 low32 = M, ∃ ws SetRep (initActive n ends) ∧ AeMem, Absent.
+  Reusable helpers: ae_u32 (ofNat 32 x.toNat = x.toBitVec.setWidth 32), ae_sw32, ae_sx (signExtend of ofNat 32 x),
+  ae_sar6, ae_lo_add1, ae_addr_m4 (cell i = base + (i+1)*4 - 4), ae_ptn_val.
+- Fn/Nauty/Top5.lean (70 lines, 1 s). `mem937 sp D outf fr fv M n p0..p8 B ends pp Y ws` (= top_d's post memory with
+  active's cells `ws`), `pae os d sp D outf fr fv M n p0..p8 B ends pp Y hm hsp hrbx hr13 hnt hM hn0 hnM hpp hp2 hsort hlt
+  hlast` : Proc ⟨⟨d, A 937⟩, os, none⟩ → Pt (A 473) (os' = os, rsp df rbx rbp r12 r13 r14 r15 unchanged, r8/r9 low32 =
+  n/M, ∃ ws, SetRep ws M (initActive n ends) ∧ dmem =⋆ mem937 … (words ws)). hm is exactly top_d's post memory with
+  B = b403 … and fv = dynF fv M n; hnt : NT d from pt_nt on the prefix. Chain: top_d then pae (pt_trans).
+  initActive n ends vs (rootSt G).active: not yet checked (rootSt = initialC …; initialC's active is `initial`'s).
+LESSONS: (1) `refine lemma _ …` where a later explicit hypothesis mentions the local `s` unifies the state with `s`,
+  not the kstep state: pass that hypothesis as `?_` and close it after (ae_tail/ae_in0 calls). (2) AeK-style
+  transitivity through an intermediate kstep state: build the structure fieldwise (`k'.rsp.trans hk.rsp`, …), not
+  `hk.trans ⟨rfl,…⟩`. (3) after a jcc's `kstep 1` + `simp only [flag, ↓reduceIte]` the goal may still be
+  `Effects.All … (done …)`: `sym => kstep 0` before applying the next block. (4) omega does not see through `aePtn`
+  (abbrev) vs `initPtn`: pass bounds explicitly (`Nat.lt_trans hvl (by decide)`). (5) labels are ksteps (each label
+  index costs one step).
+NEXT (in order): 473 → 505 (0x40462c): 474 `mov dispatch+0x48,%rax` (dInit = 0 from b403 statics), 475 `movl $0,0x4c(%rsp)`
+  (frame l4c, slot_st4-style 4-byte store), 476/477 canong := 0, g := 0 (statics), `test rax; je 404b08` TAKEN → index 810:
+  the init call 0x4045c7..0x4045f5 is UNREACHED (discharge here: dispatch init static = 0); 811 `mov 0x18(%rsp),%rax`
+  (frame l18 = t.rdi = g, Sl.l18), 812 store g, 813 store canong = r15 (= pc), 814 jmp 40462c (505). 506-508 doschreier = 0
+  → `jne 404b88` not taken (newgroup 0x404b95 UNREACHED, discharge here from the static doschreier = 0, set in e2a).
+  509-510 `test r8d; jle` not taken (r8 low32 = n > 0 from pae), 511 `lea -1(%r8),%eax` (32-bit lea: M2 pitfall),
+  512 rcx = orbits static (= po), 513-514 `cmp $2; jbe 404dc9` (n ≤ 3 → scalar tail 404dc9 → 4046a1; else paddd loop
+  0x404657..0x404693 with SSE constants 0x40d030/0x40d050 (RomInv nautyRoA from NT) and the tail 4046a1..4046c3).
+  Then items h-m from agent N's block. Still-open unreached sites: newgroup 0x404b95, freeschreier/schreier_freedyn
+  0x404946/0x40495b (doschreier = 0 at 0x40492e), init call 0x4045f5, NAUTY_ABORTED/KILLED 0x4047c4/0x4047d4.
+EOF
+echo ok
+
+==== HANDOFF: agent N10 (track 4), 2026-12-13 ====
+Scratch: ~/track4-scratch/agN3 (oleans for Lanes, OrbPure, Orb, Root1, Orb2 written directly with
+~/track4-scratch/agN10w/olean.sh X). Helpers in ~/track4-scratch/agN10w: lean.sh File.lean [abs log]
+(ends "EXIT n"), olean.sh X, dis.sh a b, idx.txt (index<TAB>addr<TAB>insn for chunk025; regenerate
+with python3 -I mkidx.py), Ax.lean (#print axioms; all clean).
+COMMITTED by lead (003073c): Lanes.lean, OrbPure.lean, Orb.lean, Root1.lean. READY (sent): Orb2.lean.
+- Root1: g473_514 s b fv Q sp gv n hm hsp hdi hds hl18 hr8 hn0 hn : step1 473 → 514. Pre hm : dmem =⋆
+  nautyR.At b ⋆ (frR (sp-136) fv ⋆ Q); hdi : b .dInit = 0; hds : b .doschreier = 0; hl18 : fv .l18 = gv.toInt;
+  r8 low32 = n. Post: pc = A 514, rsp df SavedRegs rom r8 unchanged, rax low32 = n-1, rcx = ofInt (b .orbits),
+  dmem =⋆ nautyR.At (setF (setF b .g gv.toInt) .canong r15.toInt) ⋆ (frR (setF fv .l4c 0) ⋆ Q).
+  Unreached: init call 0x4045f5 (hdi), newgroup 0x404b95 (hds).
+- Orb2: orb_seg s po n v F hn0 hn hpo hrax hr8 hrcx hrom hab hm : step1 514 → 548 (0x4046c7). hrom : rom =
+  denseImage.romMem, hab : Absent nautyRoA 64 dmem (both from RomInv nautyRoA 64), hm : dmem =⋆ CellsAt 4 po v n
+  ⋆ F. Post: pc = A 548, OrbK s (rsp df rbx rbp r12-r15 r8 rom), rcx unchanged, CellsAt 4 po (fun i => i) n ⋆ F.
+  NOTE r13 is unchanged through 473..548 too (OrbK.r13, SavedRegs).
+KERNEL PITFALL (cost me hours): after a 32-bit lea, continuing to step (or a .done post with several rfl's)
+  in the same lemma gives "(kernel) deep recursion". End the lemma right after the lea with post
+  `∃ v, st.data = { s with regs := { s.regs with rax := v } } ∧ fact v` (g512, orb_tl). Also never
+  `rfl`/`decide` `BitVec.ofInt 64 (-1 : Int64).toInt = BitVec.ofNat 64 (2^64-1)`; use `= -1#64 := rfl`.
+  rip-relative movdqa (checkAlign true): rw addrOf k → literal via `(A_eq k).trans (by decide)`, simp
+  [rip_addr], rw orb_loadAvx_rom, rw back (orb_setup). Goals containing zmm terms reject rw/simp
+  ("not type-correct under implicit"): prove facts as separate lemmas over BitVec 512 and `exact` them.
+NEXT (in order):
+1. Process glue 473 → 548: pt_run of g473_514 then orb_seg from pae's post (mem937): need b403 .dInit = 0,
+   .doschreier = 0 (b403/e2aB statics), (dynF fv M n) .l18 = g (frame fact: top_d dropped At321's frame facts,
+   extend its ∃ tuple as N7 noted), and RomInv nautyRoA from ProcSpec.romInv / Proc.lean line 50 invariant.
+   orbits cells: po's CellsAt is inside rest403's Y (the contract's `∃ v, CellsAt 4 po v n`).
+2. 548 → firstpathnode0 call 0x4047bf (see dis.sh 4046c7 4047e0): stats stores (r13 := stats; 1.0 from
+   0x40d948: load_rom with RomInv nautyOneA 8), memset(fixedpts) (pattern of pm768), worksize `jg 404af0`
+   at 0x404750 not taken (l24 = 2*wsPairs*M ≥ 2M), static stores. Beware 32-bit leas (pitfall above).
+3. Then items j-m of agent N's block; still-open unreached sites: NAUTY_ABORTED/KILLED 0x4047c4/0x4047d4,
+   freeschreier/schreier_freedyn 0x404946/0x40495b (doschreier = 0 at 0x40492e).
+
+HANDOFF: agent N12 (back half of nauty(), firstpathnode0's return 0x4047c4 -> nauty ret)
+Files (proof/Track4/Fn/Nauty/, all build with no sorry; axioms only propext/Classical.choice/Quot.sound;
+oleans in ~/track4-scratch/agN12/.lake via ~/track4-scratch/agN12w/olean.sh X):
+- BackDefs.lean: structure BackFr t0 ra sb ws pc M n fv (frame-slot facts), abbrev BackR sp fv outf fr Y R0
+  (frR (sp-136).At fv ⋆ (optR.At (optVals outf fr) ⋆ (DispAt ⋆ (Owned 8 stdoutA ⋆ (Y ⋆ R0))))). Agreed with N11:
+  at A 599 the Ret memory of firstpathnode0 is Owned 8 (sp-144) ⋆ Reserve (nodeStack n 1 280) (sp-144) ⋆
+  (NautyStatics S ctx r.2 false nsp chain' ⋆ (OutState ⋆ (Heap ⋆ BackR ..))), te.rsp = sp-144, te.rbp = pl.
+- BackCall.lean: b599 (599->607; ABORTED 0x4047c7 / KILLED 0x4047d7 / getcanon 0x4047e5 not taken),
+  b607 (607 -> updatecan entry Int64.ofInt updatecanA, RetCell (A 613) (sp-144), args rdi g rsi pc rdx pCL).
+- BackCopy.lean: cp_seg (613 -> 654, lab := canonlab bytes; jle 0x40481d not taken (n>0); both arms).
+- BackStats.lean: st654 (654 -> 664; statsR sb fields invarsuclevel/invapplics/invsuccesses change only).
+- BackFree.lean: f664 (664 -> 667 if n ≤ 319 else 851, continuation style), f851 (call nautil_freedyn,
+  RetCell A 853), f853 (dispatch.freedyn = naugraphFreedynA, je 0x404bbf not taken, call *rax, RetCell A 857),
+  f857 (call nauty_freedyn, RetCell A 859), f859 (jmp -> A 667), bk_nautilFA/bk_nautyFA (entries).
+- BackEpi.lean: e667 (667 -> ret; cleanup call 0x404928 unreached (dCleanup=0, je 0x4048f8 taken);
+  freeschreier 0x404946 / schreier_freedyn 0x40495b unreached (doschreier=0, je 0x404936 taken)).
+  Post: pc = ra, rsp = sp+8, df, SavedRegs t0, dmem unchanged.
+- probe ~/track4-scratch/agN12w/probe/P9.lean (builds; not yet a file): bk_exit_frame (frR At fv + BackFr ->
+  Owned 136 (sp-136) ⋆ (Owned 8 sp ⋆ (NautyArgs sp sb ws pc M n ⋆ Y))), bk_exit_stack (Owned 136 ⋆ Owned 8 ⋆
+  Reserve d (sp-144) = Reserve (144+d) sp; nautyStack n = 144 + nodeStack n 1 280).
+NOT DONE: BackTop (process composition A 599 -> nautyContract post). Plan:
+  pt_run b599+b607 (Tabs via eventually_romInv as in Fn/Search/Othernode/Entry.lean run019); carve statics
+  like Leaf721P.ocan_carve (NautyStatics.open; ArraysAt pieces; ArrCap pCL = CellsAt ⋆ Owned); call
+  ProcSpec.call (ProcSpec.tabs (Fn.dense_updatecan_spec ctx.g S.g S.gw st.canong S.canong st.canonlab S.pCL
+  st.samerows S.M S.capD (ptr S.ws) _ _)) exactly as Leaf721P.o721_proc line 200; canonlab bounds/surjectivity
+  for r.2 = rootRes G from Fn/Harness/MainPure (finish_rootRes, canonlab_cellsReach, cellsReach_lt,
+  canonlab_perm_range); CellsAt->bytes for lab/canonlab then cp_seg, st654 (StatsAt fr free on those fields:
+  statsOf), f664; n≥320: f851 + dense_nautil_freedyn_spec (NautilAt), f853 + dense_naugraph_freedyn_spec
+  (NaugraphAt), f857 + dense_nauty_freedyn_spec (TcChainAt chain', tc0next = ptr head from bssOf), f859;
+  e667 (freed keeps dCleanup/doschreier); final memory: bk_exit_frame, bk_exit_stack, OptsAt from optR,
+  orbits/GraphAt from ArraysAt, CanongAt from updatecan post, StatsAt, rest -> Junk.
+UPDATE agent N12: BackTop.lean now DONE (builds, no sorry, axioms clean). It contains bk_exit_frame,
+  bk_exit_stack, bk_res_split, bk_callee/bk_uncallee, bk_ex, bk_naug, bk_nautil, bk_carve, bk_stats, bk_fin,
+  bk_conv, bk_run025, bk_t5 (667->ret), bk_t4 (851->667 via the 3 freedyn ProcSpecs), bk_t3 (613->667),
+  bk_top (A 599 -> nautyContract-shaped Ret (nautyStack n) ... ∧ Tabs, σ.os = os).
+  bk_top hyps beyond N11's interface: rax low32 = kk ≤ 1 (from nodeSpec exitValue 1 / unwind < 1),
+  n ≤ 65536, S.canong.toNat + 8*(S.M*n) ≤ 2^47 (contract pre; scratch oleans predate SLoc.Ok.canongLt),
+  hcl/hcls (canonlab of st in range / surjective; for rootRes G use Fn/Harness/MainPure finish_rootRes +
+  canonlab_cellsReach + cellsReach_lt + canonlab_perm_range). Unreached also: 0x404bbf je (f853).
+  REMAINING: dense_nauty_spec assembly = N11 front half + bk_top + discharge kk/hcl/hcls; rebuild Back*
+  against the current tree (canongLt commit 7fa656e changed SLoc.Ok).
+UPDATE 2 agent N12: BackRoot.lean (bk_kk: nodeSpec level-1 rax/unwind facts -> ∃ kk ≤ 1, rax low32 = ofNat 32 kk)
+  builds, no sorry. hcl/hcls NOT written (no Harness oleans in my scratch). Asked N11 to do the final
+  dense_nauty_spec assembly. N12 stopping (context).

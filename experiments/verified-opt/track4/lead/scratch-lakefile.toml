@@ -1,0 +1,32 @@
+# The track-4 proof: Kraken's semantics of the linked track-4 ELFs.
+# Built with Kraken's toolchain, separately from the parent project.
+# The pure parts of the parent project (HexGraphIso's model, NautyVerified's
+# specification lemmas and the `expected` output) are compiled here from the
+# same sources.
+name = "track4"
+defaultTargets = ["Track4"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "Kraken"
+path = "/local/home/kmorrsn/nauty-verified.worktrees/opt-track4/.lake/kraken"
+
+[[require]]
+name = "hex-graph-iso"
+git = "https://github.com/leanprover/hex-graph-iso.git"
+rev = "v0.12.0"
+
+# The CompCert-free modules of the parent project, from the parent's sources.
+[[lean_lib]]
+name = "NautyVerified"
+srcDir = "/local/home/kmorrsn/nauty-verified.worktrees/opt-track4"
+globs = ["NautyVerified.Spec.+", "NautyVerified.Proofs.Nextelement.Bits",
+  "NautyVerified.Proofs.Nextelement.Spec", "NautyVerified.Statement.Expected",
+  "NautyVerified.Statement.SparseExpected"]
+
+[[lean_lib]]
+name = "Track4"
+srcDir = "/local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4/proof"

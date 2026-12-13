@@ -1,0 +1,607 @@
+
+=====  agent-a8b4a2e4cfcf90880.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ CORRECTION (O5, final build result): the bisection finding above is WRONG. With `(v := pl)` the segment up
+   to the first load is fine, but once the later steps are restored rd61_seg again exhausts 20M heartbeats; the
+   first failing step is `sym => kstep 1` for idx 62 `mov %ebp,%r12d` (MainF.lean:133). So the blow-up is the
+   32-bit register mov (or its unnormalized setWidth/have term), not the implicit `v`. Try normalizing rbp's
+   value before the step, or splitting rd61_seg at idx 62 into two declarations.
+ Also: `List.Nodup.subperm` does not exist in this core; edges_len still needs a subperm/length lemma
+   (e.g. prove `l.Nodup → l ⊆ List.range N → l.length ≤ N` by induction or via List.Sublist/Perm in core).
+EOF
+echo ok
+
+===== 2026-12-12T22:25:08.848Z agent-a7b04e86cd7c47ab5.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O2, harness) -- latest ====
+STATUS: task 2 DONE; task 3 top composition DONE as a segment lemma; main (chunk000) NOT started.
+All new files sorry-free, axioms [propext, Classical.choice, Quot.sound] (checked: dense_correct_of_main,
+dense_entry_mem, entry_tt). Scratch: /local/home/kmorrsn/track4-scratch/agO2, build script
+/tmp/track4-agent/agO2.build.sh <Module> (log /tmp/track4-agent/agO2.b.log; grep '^error').
+Warm build of Track4.Fn.Harness.Top (incl. Densenauty) ~15 s after deps.
+
+New files (proof/Track4/Fn/Harness/):
+ Entry.lean (ns Track4.Fn.Harness.Entry)
+  - initial_io_rest: dense_initial_io with its frame named EntryRest (copy of IOInit's proof; IOInit's
+    statement hides R under ∃, so it could not be reused. Lead may want to restate dense_initial_io).
+  - region_cells_bytes, cellsAt_bytes (Region / CellsAt = Eq bytes), optInit (DEFAULTOPTIONS_GRAPH as .data
+    holds it: defaultptn 1, linelength 78, tcLevel 100, maxinvarlevel 1, dispatch ptr dispA), opt_bytes,
+    disp_bytes, piece_split (decide +kernel), rest_split.
+  - dense_entry_mem stdin sb σ (h : EntryState denseImage stdin sb σ) :
+      (dmem =⋆ optR.At optInit ⋆ (DispAt ⋆ (Owned 8 stdoutA ⋆ (Heap ⋆ (nautyR.At (fun _ => 0) ⋆ (NautilAt ⋆
+        (NaugraphAt 0 0 ⋆ (Junk ⋆ (InState σ.os.stdin stdin ⋆ (OutState σ.os.out [] ⋆
+        Owned sb (rsp - sb)))))))))) ∧ RomOk σ.m.data
+    (0x410100..0x410128 = stderr, stdout, stdin, arena_end, arena: stdout -> Owned 8 stdoutA, arena* -> Heap.init.)
+  - dummyfileA = 0x430160; opts_main: optR.At (setF^4 optInit getcanon:=1, defaultptn:=0,
+    userautomproc:=emitGeneratorA, outfile:=ptr dummyfileA) m → OptsAt (ptr dummyfileA) m  (main's 4 stores
+    at 0x401267/76/86/91; use Region.store four times then this).
+ Start.lean (ns Track4.Fn.Harness.Start): start_seg (chunk001 _start: xor, and -16 [and16], call nv_start),
+   nvstart_head (chunk015 idx 0..1: sub 8, call main; target addrOf 2 + -3929 = 0x401000).
+ Top.lean (ns Track4.Fn.Harness.Top):
+  - entry_absent / entry_tt : EntryState → TT σ.m.data.
+  - mainStack n := 512 + (144 + nautyStack n); denseStackNeed n := mainStack n + 24; denseMain := addrOf 0.
+  - MainMem stdin I out R := optR.At optInit ⋆ (DispAt ⋆ (Owned 8 stdoutA ⋆ (Heap ⋆ (nautyR.At 0 ⋆ (NautilAt ⋆
+      (NaugraphAt 0 0 ⋆ (InState stdin I ⋆ (OutState out [] ⋆ R))))))))
+  - MainPre G ins R ra os t := SysV.Call (mainStack n) (MainMem os.stdin (decimalLines ins) os.out R) ra t ∧ TT t
+  - MainPost G ra os t os' s := SysV.Ret (mainStack n) (OutState os'.out (decimalLines (expected G)) ⋆ Junk) ra t s
+      ∧ s.regs.rax.toBitVec = 0
+  - MainContract := ∀ {n k} (G : Colored n k) ins R ra, Encodes G ins → 0 < n → n ≤ maxN → k ≤ maxN →
+      ProcSpec denseImage denseMain ra (MainPre G ins R ra) (MainPost G ra)
+  - dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage denseStackNeed   [SEGMENT LEMMA]
+    The final theorem is dense_correct_of_main dense_main_spec once main is proved. mainStack has slack
+    (exact need: 272 + 144 + nautyStack n; nv_write 40, zalloc 24, nv_read 0 are smaller).
+NEXT: prove `dense_main_spec : MainContract` (chunk000, 253 directives; disassembly 0x401000-0x4013b0).
+ Plan of segments (indices by address; extract with sed from /tmp/track4-agent/dense.dis lines 8-245):
+  A 0x401000-0x401011 prologue (6 push, sub 0xb8) + call nv_read (n). Pre gives InState (decimalLines ins);
+    use readsAs_lines (Fn/NvRead.lean) for each number; Encodes G ins gives the list.
+  B 0x401016-0x4010a5: m = ((n-1)>>6)+1 (=setwordsNeeded n), 6 calls nauty_zalloc (malloc is
+    -Dmalloc=nauty_zalloc; no NULL check in main): colour, lab, ptn, orbits (4n each), g, canong (8 m n).
+    dense_nauty_zalloc_cells gives CellsAt zeros.
+  C 0x4010d0-0x4010e5 colour loop (n nv_reads, maxc via cmovl), then nv_read ne.
+  D 0x401100-0x401123 EMPTYGRAPH = memset(g,0,8mn) [already zero, still executed]; 0x4011d0.. edge loop
+    0x401158-0x4011b7 (2 nv_reads, two ORs with bit table 0x40d080 = naugraph? check: it is `bit[]` in nautil
+    .rodata; ADDONEEDGE). Need GraphAt g M gw (rowsOf G) at the end (Encodes: every edge once, u≠v).
+  E 0x4011d0-0x40124a lab/ptn double loop + ptn fix loop; result must be arrInt (initialPartition G).1 and
+    arrInt (harnessPtn n (initialPartition G).2) (pure lemma; Clight analogue in
+    NautyVerified/Proofs/Harness/Main.lean, CompCert-dependent so copy the pure parts).
+  F 0x40124c-0x4012a1: sub 8, push m(0x18 slot), push n, push canong, 4 option stores (opts_main),
+    r8 = 0x410000, r9 = rsp+0x70 (stats, 88 bytes in main's frame), call densenauty:
+    dense_densenauty_spec (Fn/Harness/Densenauty.lean; hypothesis hnauty = nautyContract, agent N4).
+    DnMem needs Owned 88 sb, the 4 caller arrays, OutState, Heap, statics (from MainMem).
+  G 0x4012a6-0x40138c output: nv_write(2), lab loop, 3, orbits loop, 4, canong loop (m*n words via
+    imul 0x28(%rsp),(%rsp) 32-bit), 5, 8 stats (slots 0x5c.. 0x88 of rsp after add 0x20). nv_write contract
+    from M2 (planned, not yet proved, message received):
+      theorem dense_nv_write_spec (x : Int) (hx : -2^63 ≤ x ∧ x < 2^63) (O) (R) (ra) :
+        ProcSpec denseImage denseNvWrite ra
+          (fun os t => SysV.Call 40 (OutState os.out O ⋆ R) ra t ∧ RomOk t ∧ t.regs.rdi.toBitVec = BitVec.ofInt 64 x)
+          (fun os t os' s => os'.stdin = os.stdin ∧ SysV.Ret 40 (OutState os'.out (O ++ decimal x ++ [10]) ⋆ R) ra t s
+             ∧ s.rom = t.rom ∧ SameKeys t.dmem s.dmem)
+      denseNvWrite := denseProg addrOf 258 (chunk002, 0x4013c0). Take it as a hypothesis of G's segment lemmas only.
+    Output math: DnOut (canonlab/orbits of rootRes G, CanongAt updatecan..., StatsAt, emWords) must be turned into
+    decimalLines (expected G): copy emWords_root, gensWords_*, and the canonlab/orbits/canong/stat identities from
+    NautyVerified/Proofs/Top/Nauty.lean:1000-1260 (uses SearchInf.runTraced_inf from NautyVerified.Spec, importable).
+  H 0x401391-0x4013a4 epilogue: xor eax (rax = 0), pops, ret.
+ Unreached branches in main / nv_start / _start (discharge list):
+  - 0x40101c jle 0x4013a5 (n ≤ 0: nv_write(-1), return): not taken; nv_read returns n, 0 < n from MainContract.
+  - 0x40110d jae 0x401128 (skip memset when g + 8mn ≤ g): not taken; 0 < 8mn and p + 8mn ≤ 2^47 (zalloc).
+  - 0x40112d jle 0x4011d0 (ne ≤ 0): REACHABLE (edgeless graphs); both arms must be proved.
+  - nv_start 0x401f86 jle 0x401fba (write error -> exit 1): inside dense_nv_start_tail_spec (Exit.lean, done).
+  - _start hlt 0x4013bb (decoded as byteArray): never reached; start_seg goes to nv_start, which exits.
+EOF
+echo ok
+
+===== 2026-12-12T23:01:56.597Z agent-a7b04e86cd7c47ab5.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ UPDATE (O2): M2 reports dense_nv_write_spec PROVED (Fn/NvWrite.lean, uncommitted, ns Track4.Fn, axioms clean).
+  Final statement (supersedes the planned one above; x range moved into Pre):
+   noncomputable def denseNvWrite : Int64 := denseProg.toExecutable.addrOf 258
+   theorem dense_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : Int64) :
+     ProcSpec denseImage denseNvWrite ra
+       (fun os t => SysV.Call 40 (OutState os.out O ⋆ R) ra t ∧ RomOk t ∧
+         t.regs.rdi.toBitVec = BitVec.ofInt 64 x ∧ -2 ^ 63 ≤ x ∧ x < 2 ^ 63)
+       (fun os t os' s => os'.stdin = os.stdin ∧
+         SysV.Ret 40 (OutState os'.out (O ++ decimal x ++ [10]) ⋆ R) ra t s ∧ s.rom = t.rom ∧
+         SameKeys t.dmem s.dmem)
+  Since it is proved, main's output segment can use it directly (no hypothesis needed once committed).
+  Note O ++ decimal x ++ [10] accumulates to O ++ decimalLines xs (decimalLines = flatMap (decimal x ++ [10])).
+EOF
+echo ok
+
+===== 2026-12-12T23:02:00.191Z agent-a239b2809b74c9003.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+UPDATE (from M2): dense_nv_write_spec is final, Track4/Fn/NvWrite.lean (uncommitted), namespace Track4.Fn:
+  noncomputable def denseNvWrite : Int64 := denseProg.toExecutable.addrOf 258
+  theorem dense_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : Int64) :
+    ProcSpec denseImage denseNvWrite ra
+      (fun os t => SysV.Call 40 (OutState os.out O ⋆ R) ra t ∧ RomOk t ∧
+        t.regs.rdi.toBitVec = BitVec.ofInt 64 x ∧ -2 ^ 63 ≤ x ∧ x < 2 ^ 63)
+      (fun os t os' s => os'.stdin = os.stdin ∧
+        SysV.Ret 40 (OutState os'.out (O ++ decimal x ++ [10]) ⋆ R) ra t s ∧ s.rom = t.rom ∧
+        SameKeys t.dmem s.dmem)
+  (RomOk follows from Tabs via Tabs.romOk.)
+EOF
+echo ok
+
+===== 2026-12-12T23:11:53.216Z agent-af54b2a226841357e.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O3, main) -- latest ====
+STATUS: main (chunk000) begun. 2 step1 segments proved; Proc-level composition NOT started; dense_main_spec NOT proved.
+All new files sorry-free; axioms [propext, Classical.choice, Quot.sound] (checked pro_seg, s8_seg).
+Scratch: /local/home/kmorrsn/track4-scratch/agO3 (copy of agO2's .lake), build script
+ /tmp/track4-agent/agO3.build.sh <Module> [nlines] (log /tmp/track4-agent/agO3.b.log; prints `^error` blocks + rc).
+ Index table of chunk000 (directive index -> address, instruction): /tmp/track4-agent/agO3.idx (labels are directives:
+ 53 L4010d0, 77 L401128, 90 L401158, 122 L4011d0, 127 L4011e0, 131 L4011e8, 133 L4011eb, 140 L401203, 151 L401220,
+ 153 L401223, 161 L40123a, 163 L401243, 190 L4012c0, 202 L4012f0, 215 L401320, 239 L401391, 249 L4013a5; idx 252 = jmp).
+
+Files (proof/Track4/Fn/Harness/):
+ MainDefs.lean (COMMITTED 8d156ce by lead, ns Track4.Fn.Harness.MainDefs): colours, keyOf, maxc, clsOf, listed, labAfter,
+   ptnAfter, endPtn, i32, i64, mainTail, mainOut, setEdge, edgeWords.
+ MainPure.lean (agent Q ab2346cf3d65a1efc, ns Track4.Fn.Harness.MainPure, imports MainDefs; committed with it), proved:
+   listed_full_length, mainLab_eq, mainPtn_eq, dnOut_expected (hcw over v < n, as CanongAt ... n has it),
+   listed_succ/next, labAfter_succ/skip/next/zero, ptnAfter_*, endPtn_zero/mark/keep, mainPtnOnes, keyOf_le_maxc,
+   keyOf_bound, maxc_lt, maxc_take_succ, maxc_take_full, initialLab_lt, i32_nat, i64_nat, edgeWords_rows,
+   edgeWords_succ, edgeWords_zero (see Q's messages / the file for exact statements).
+ MainA.lean (NEW, uncommitted, 310 lines, builds 18 s warm; ns Track4.Fn.Harness.Main; imports Top, MainDefs):
+  - Saved r t: six `cell 8 (r - 8k) <reg>.toBitVec.toInt` (r15 at r-8 ... rbx at r-48).
+  - store_at (h : m =⋆ Eq (bs.At a') ⋆ F) (hl) (e : a = a') v : Mem.storeInt m a k v =⋆ cell k a' v ⋆ F
+    [use: `generalize hA : Mem.storeInt dm _ k _ = dm'; have hm := hA ▸ store_at hF hb (by simp (config :=
+    { zetaDelta := true }) [hR]) _; clear hA`].
+  - normalisers: i64_neg1, sub1_32 (32-bit lea -1), sw_ofNat (setWidth 32 (ofNat 64 x) = ofNat 32 x), zx_ofNat,
+    lea_scale k n (hn : n < 2^63) (lea (,r,k): `0#64 + ofInt 64 ((ofNat 64 n).toInt * ↑k) + ofInt 64 (Int64.toInt 0)
+    = ofNat 64 (k*n)`; use with `rw`, NOT simp: simp normalises ↑4 first and misses).
+  - pro_seg t X (hm : t.dmem =⋆ Owned 8 (rsp-8) ⋆ ... ⋆ Owned 8 (rsp-48) ⋆ (Owned 8 (rsp-240) ⋆ X)) :
+      idx 0 -> pc = addrOf 8 + 1626 (nv_read entry), rsp = rsp0-240, df, SavedRegs t, dmem =⋆ RetCell (addrOf 8)
+      (rsp0-240) ⋆ (Saved rsp0 t ⋆ X).
+  - s8_seg s n X (0<n) (n≤65536) (hrax : rax = ofInt 64 n) (hm : dmem =⋆ Owned 8 sp ⋆ (Owned 4 (sp+40) ⋆
+      (Owned 4 (sp+44) ⋆ (Owned 8 (sp-8) ⋆ X)))) : idx 8 -> pc = addrOf 22 + 4050 (first nauty_zalloc), rsp = sp-8,
+      rdi = r12 = ofNat 64 (4n), rbp = ofNat 64 n, r15 = ofNat 64 (n-1), rbx/r13/r14 kept, dmem =⋆ RetCell (addrOf 22)
+      (sp-8) ⋆ (cell 8 sp n ⋆ (cell 4 (sp+40) ((n-1)/64+1) ⋆ (cell 4 (sp+44) (n-1) ⋆ X))).
+      Discharges the unreached branch 0x40101c (jle, n <= 0) from 0 < n, n ≤ 65536 (flags zf/sf rewritten to false).
+NEXT (in order):
+ 1. Address facts (section with `attribute [local instance] chunk000_layout`, `decide`, as Top.lean's c0a0):
+    addrOf 8 + 1626 = denseNvRead (= denseProg addrOf 431, chunk003 0x401670); addrOf 22 + 4050 etc. = denseNautyZalloc
+    (addrOf 1151; chunk017 0x402020); memset = denseMemset (addrOf 616, 0x401900); densenauty = denseDensenauty
+    (addrOf 9341, 0x4096d0); nv_write = denseProg addrOf 258 (0x4013c0). Pattern: Densenauty.lean zalloc_target53.
+    Lift chunk segments with `lift_tt (by rw [denseImage_exe]; exact chunk000_eventually' h) htt k` (see run053).
+ 2. Proc composition of A: MainPre -> stack split (Reserve (mainStack n) r = six Owned 8 + Owned 184 (r-232)
+    + Owned 8 (r-240) + Reserve (mainStack n - 240) (r-240); Owned 184 split: Owned 8 sp, Owned 32, Owned 4 (sp+40),
+    Owned 4 (sp+44), ... (Owned.split; see Top.stack_split, DN.reserve_split)), pro_seg, call_proc/ProcSpec.call with
+    dense_nv_read_spec I rest n (R := everything else) using readsAs_lines on LinesLeft ins (decimalLines ins) (Or.inl rfl)
+    and Encodes (ins = n :: colours ++ ne :: edges); then s8_seg.
+ 3. Zalloc glue segments idx 22-24, 25-27, 28-30 (mov rdi,r12; mov reg,rax; call), 31-38 (slot 0x8 = orbits, M movslq
+    from 0x28, rbp = n*M, slot 0x40 = M, r12 = 8 M n, slot 0x20 = 8Mn, call), 39-42, 43-54 (stores slots 0x30 lab,
+    0x10 canong, 0x18 = 4n, 0x38 g; rbx = col+4n; ebp = 0; r12 = col; enters colour loop at 53/54).
+    Use dense_nauty_zalloc_cells 4 n / 8 (M*n) (Call 24: needs Reserve 24 (sp-8) in the frame; p>0, p+sz≤2^47).
+    Order: colour=r14, lab=rbx, ptn=r13, orbits=0x8(%rsp), g=rbp, canong=0x10(%rsp).
+ 4. Loops (Proc-level induction, one nv_read per iteration in the colour loop, 2 in the edge loop; invariants with
+    MainDefs/MainPure: colour cells = keyOf G, ebp = foldl max of the prefix (maxc_take_succ), edge words =
+    edgeWords M es k (edgeWords_succ; bit table at 0x40d080 via Densenauty bitB1-style rom loads, `use_load_rom`),
+    lab/ptn = labAfter/ptnAfter (c, j), end loop = endPtn). Unreached: 0x40110d jae (memset skipped) from 0 < 8Mn and
+    g + 8Mn ≤ 2^47; 0x40112d jle (ne ≤ 0) is REACHABLE (es = []).
+ 5. densenauty call (idx ~164-187: sub 8, pushes, 4 option stores = Entry.opts_main) with dense_densenauty_spec and
+    hnauty; then output loops with nv_write (hNvWrite) and dnOut_expected; epilogue.
+Hypotheses planned for dense_main_spec (not yet written): hNvWrite := M2's planned dense_nv_write_spec statement
+ (∀ x, -2^63 ≤ x < 2^63 → ∀ O R ra, ProcSpec denseImage (denseProg addrOf 258) ra ...); hNauty :=
+ ∀ {n k} G g gw pl pp po sb pc ws capD M outf O R ra, nautyContract G ... (pass to dense_densenauty_spec's hnauty).
+PITFALLS learned:
+ - A memory hypothesis whose ⋆-order differs from the goal's makes `exact` time out in whnf (4M heartbeats, ~200 s):
+   always state the reordered shape with `show ... by ecancel` before the final `.done`.
+ - `decide` on Int64/BitVec constants inside a kstep proof caused kernel deep recursion; prove such facts as separate
+   top-level lemmas (i64_neg1, sub1_32).
+ - movslq/mov of 32-bit regs leave `have v := ...` inside the goal state: normalise with
+   `simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq, sw_ofNat, DN.sw32_64, DN.sext_small h]`.
+ - sar $6: `rename_i cnt; have : cnt = 6 := by simp (config := { zetaDelta := true }); subst; simp only
+   [Nat.reduceBEq, Bool.false_eq_true, ↓reduceIte]`, then DN.sar6 (after `Nat.mod_eq_of_lt` on the 2^64 mod).
+ - jle on a known-positive value: compute the test result (v = ofNat 32 n), rewrite zf/msb to false, then
+   `simp only [Track4.IO.ite_False']` after stepping the jcc (pattern from Densenauty entry_seg2).
+ - The scratch build recompiles whatever the worktree changed (other agents); a build can take 3+ min even for
+   a 5 s file. Background the build and wait on the log's rc line.
+EOF
+echo ok
+
+===== 2026-12-12T23:56:51.667Z agent-ad022a0327549a1e2.jsonl =====
+cat /tmp/track4-agent/agO4.handoff.txt >> /tmp/track4-agent/HANDOFF-harness.txt; cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ BUILD: Track4.Fn.Harness.MainD builds with no errors/sorry; axioms of head_seg, zalloc_seg, g31_seg, g43_seg:
+   [propext, Classical.choice, Quot.sound] (checked with T/Ax4.lean in the scratch project).
+ Key statements:
+  head_seg : MainPre G ((n:Int) :: xs) R ra os t → (∀ os' s, Z1 n xs (t.rsp - 232) t ra R os.out os' s → TT s →
+     Eventually P ⟨⟨s, c0 addrOf 22⟩, os', none⟩) → Eventually P ⟨⟨t, denseMain⟩, os, none⟩   (needs 0<n, n≤65536)
+  zalloc_seg xs sp t0 ra R out0 os s hn0 hn (hal : sp.toNat % 16 = 0) (hz : Z1 ...) (htt : TT s)
+     (hk : ∀ os' s', C0 n xs sp t0 ra R out0 os' s' → TT s' → Eventually P ⟨⟨s', addrOf 53⟩, os', none⟩) :
+     Eventually P ⟨⟨s, addrOf 22⟩, os, none⟩
+  C0 (colour-loop entry, addrOf 53 = label L4010d0): ∃ p1..p6 I, Blk6 (0<p_i, p_i+size ≤ 2^47), rsp = sp, df,
+     rbx = ofNat p1 + ofNat (4n), rbp = 0, r12 = p1, r13 = p3 (ptn), r14 = p1 (colour), r15 = n-1, os.out = out0,
+     LinesLeft xs I, mem: Heap ⋆ (Arr6 (colour p1, lab p2, ptn p3, orbits p4 : CellsAt 4 0 n; g p5, canong p6 :
+     CellsAt 8 0 (n*M)) ⋆ (Fr1 (slots: 0 n, 8 orbits, 0x10 canong, 0x18 4n, 0x20 8nM, 0x28 M(4), 0x2c n-1(4),
+     0x30 lab, 0x38 g, 0x40 M, Owned 8 0x48, Owned 88 0x50 (= stats sb), Owned 16 0xa8) ⋆ (Owned 8 (sp-8) ⋆
+     (Low n sp ⋆ (InState os.stdin I ⋆ (OutState out0 [] ⋆ (Stat ⋆ Top sp t0 ra R))))))).  M = (n-1)/64+1.
+  Note DnPre uses M * n, C0 uses n * M (Nat.mul_comm when assembling DnMem).
+ Unreached branches discharged so far: 0x40101c (jle, n ≤ 0) in s8_seg (O3) from 0 < n.
+NEXT (in order):
+ 0. dense_main_spec skeleton: from Encodes G ins get es, ins = (n:Int) :: xs (List.singleton_append), apply head_seg,
+    then zalloc_seg (hal: t.rsp%16 = 8 ⇒ (t.rsp-232)%16 = 0 by bv_omega), then the loops below. Hypothesis: only
+    hNauty : NautyHyp (MainAddr). Use Track4.Fn.dense_nv_write_spec directly (needs `import Track4.Fn.NvWrite`
+    once the lead commits it; then delete NvWriteContract from MainAddr.lean).
+ 1. Colour loop (idx 53-60, one nv_read per iteration at c0_read55, ret addrOf 55): invariant at addrOf 53 with i read:
+    r12 = p1 + 4i, ebp = (colours.take i).foldl max 0 (maxc_take_succ), colour cells = keyOf G for < i (CellsAt.update),
+    InState holding LinesLeft (cols.drop i ++ ne :: ef). Proc-level induction on n - i. Generic nv_read call lemma
+    analogous to zcall (Call 0: Reserve 0 = emp via reserve0; RetCell at sp-8). After loop: idx 61-66 (rbx = lab from
+    0x30, r12d = maxc, rbp = g from 0x38, nv_read ne at c0_read65), then 67-70: memset unless g+8Mn ≤ g
+    (0x40110d jae: discharge from 0 < 8nM, p5 + 8nM ≤ 2^47), memset at c0_memset76 (dense_memset_spec: Owned (8nM) g;
+    get Owned from CellsAt via CellsAt.owned_sep; result replicate 0 = CellsAt zeros again via CellsAt.zeros).
+ 2. Edge loop 0x401158 (both arms of 0x40112d reachable), lab/ptn loops 0x4011e0/0x401220 (pure, MainPure lemmas),
+    densenauty (c0_dn184; DN.dense_densenauty_spec with hnauty := hNauty), output loops (c0_w*), epilogue 239-248.
+EOF
+echo ok
+
+===== 2026-12-13T01:05:36.313Z agent-a8b4a2e4cfcf90880.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O5, main) -- latest ====
+STATUS: colour loop composed at Proc level (MainE, builds, no sorry). MainF in progress (has a `sorry`).
+dense_main_spec NOT proved. NvWriteContract NOT yet deleted from MainAddr.lean.
+Build: my copy of O3's script /tmp/track4-agent/agO5.build.sh <Mod> [n] (log /tmp/track4-agent/agO5.b.log;
+ the log contains ~52k lines of other modules' info: find your file with `grep -n "MainF.lean"`).
+ Run builds with run_in_background (they take 2-10 min; foreground tool calls cap at 180 s).
+
+Files (proof/Track4/Fn/Harness/, ns Track4.Fn.Harness.Main, uncommitted):
+ MainE.lean (BUILDS, imports MainD + MainPure; axioms NOT yet audited):
+  - rdcall x xs I F Q (hS : S%16=0) ht (htgt : target = denseNvRead) hx1 hx2 (hll : LinesLeft (x::xs) I)
+      (hseg : step1 segment ending at target with rsp = S-8, df, Q, mem RetCell ret (S-8) ⋆ (InState os.stdin I ⋆ F))
+      (hk : ∀ d s os' I', Q d → SavedRegs d s → rsp = S → df → rax = ofInt 64 x → os'.out = os.out →
+        LinesLeft xs I' → mem Owned 8 (S-8) ⋆ (InState os'.stdin I' ⋆ F) → TT s → ...) — generic nv_read call.
+      Pass (ret := ...) explicitly.
+  - store_cells (CellsAt.store up to address/value equality), toInt32_ofNat, cmovl_max, i64_0, ofNat_add4,
+    ofNat_eqz.
+  - rd53_seg (idx 53-54, call at L4010d0), col_body (idx 55-60; post `if i+1=n then pc=addrOf 61 else addrOf 53`).
+  - csI G (colours as Int list), colPre G i, colPre_zero/succ/full, csI_drop, csI_drop_full, take_max_lt.
+  - col_loop G rest sp p1 W v13 v14 v15 out0 (hk' : k ≤ 65536) hn hp1 hal hk : ∀ j i os s I, n-i=j → i<n →
+      os.out=out0 → rsp=sp → df → rbx = ofNat (p1+4n) → rbp = ofNat ((colours G).take i).foldl max 0 →
+      r12 = ofNat (p1+4i) → r13/r14/r15 = v13/v14/v15 → LinesLeft ((csI G).drop i ++ rest) I →
+      mem Owned 8 (sp-8) ⋆ (InState os.stdin I ⋆ (CellsAt 4 (ofNat p1) (colPre G i) n ⋆ W)) → TT s →
+      Eventually .. ⟨⟨s, addrOf 53⟩, os, none⟩;  hk gets at addrOf 61: rbp = ofNat (maxc G), colour cells
+      `fun v => (keyOf G v : Int)`, LinesLeft rest I'. From C0 use i=0 (colPre_zero, rbx: BitVec.ofNat_add).
+ MainF.lean (IN PROGRESS):
+  - ld8_nat (USE with explicit (v := ..)), sw32_nat, nodup_map_inj, pair_code_inj, edges_len
+    (2*|es| + n ≤ n*n from Encodes' Nodup/asym/no-loop), edges_lt (|es| < 2^31; needed for the 32-bit
+    test/jle at 0x40112d and the edge counter). The last build fixed `List.Nodup.subperm` usage; not yet confirmed.
+  - rd61_seg (idx 61-64): loads lab (0x30), r12d = ebp, g (0x38), call; ends with `trace_state; sorry` for the
+    r12 conjunct (st.r12 = setWidth64(setWidth32 rbp) presumably; close with hrbp + sw32_nat).
+  - Draft of m65_seg (idx 65-75, memset call; jae 0x40110d via cond_b64 on rbp - rdi with rdi = pg+L) is in
+    /tmp/track4-agent/agO5.m65.txt (not yet in the file; untested; stops at a trace after the lea).
+ BISECTION FINDING: `rw [ld8_nat (by omega)]` with the implicit `v` left to unification blew the 20M heartbeat
+   budget of the whole declaration (every later step then reported "timeout at whnf", and also the decl line).
+   Giving `(v := pl)` explicitly fixed it. Same pitfall likely for any `rw [lemma (by omega)]` with implicit args.
+ Memory/frame notes for the next segments: 0x30 gets ne (4 bytes; split Owned 8 (sp+48) into Owned 4 ⋆ Owned 4
+   after rd61), 0x38 gets ne (8 bytes, r9 spill), memset takes Owned/CellsAt of g: use memset_cells_dense
+   (Lib/Memset.lean, step1, Absent b 0 trivial) with c0_memset76; denseMemset = denseProg addrOf 616 = chunk004 0.
+   At 0x4011d0 (idx 122) only slots 0x0 n, 0x8 orbits, 0x10 canong, 0x18 4n, 0x28 M, 0x2c n-1, 0x50 stats are live
+   (densenauty reads 0x0, 0x8, 0x10, 0x28, 0x50; the output loop 0x18; endPtn loop 0x2c).
+ Unreached branches discharged so far: 0x40101c (O3). 0x40110d planned in m65_seg (0 < 8nM, g+8nM ≤ 2^47).
+NEXT: finish rd61_seg, m65_seg, memset + idx 76-80 (jle 0x40112d: both arms reachable, ne = |es|), then the edge
+ loop, lab/ptn loops, densenauty, output, epilogue, skeleton (see O4's list).
+EOF
+echo done
+
+===== 2026-12-13T01:16:45.533Z agent-a8b4a2e4cfcf90880.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ CORRECTION (O5, final build result): the bisection finding above is WRONG. With `(v := pl)` the segment up
+   to the first load is fine, but once the later steps are restored rd61_seg again exhausts 20M heartbeats; the
+   first failing step is `sym => kstep 1` for idx 62 `mov %ebp,%r12d` (MainF.lean:133). So the blow-up is the
+   32-bit register mov (or its unnormalized setWidth/have term), not the implicit `v`. Try normalizing rbp's
+   value before the step, or splitting rd61_seg at idx 62 into two declarations.
+ Also: `List.Nodup.subperm` does not exist in this core; edges_len still needs a subperm/length lemma
+   (e.g. prove `l.Nodup → l ⊆ List.range N → l.length ≤ N` by induction or via List.Sublist/Perm in core).
+EOF
+echo ok
+
+===== 2026-12-13T01:54:34.077Z agent-ad50e752b6b8845a1.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O6, main) -- latest ====
+STATUS: dense_main_spec NOT proved. MainF.lean (uncommitted, ns Track4.Fn.Harness.Main, imports MainE + Track4.Fn.Memset)
+ now holds idx 61..80 as small step1 segments, mostly building; pc61 (Proc-level 61 -> 76) written, not yet confirmed.
+Build: /tmp/track4-agent/agO6.build.sh <Mod> [n] (scratch agO3; log /tmp/track4-agent/agO6.b.log). Builds of MainF alone
+ take 5-15 min (other agents' worktree edits trigger rebuilds). Run with `( ./agO6.build.sh M 120 > agO6.out 2>&1;
+ echo "EXIT $?" >> agO6.out ) &` and wait for ^EXIT in a bounded loop.
+MainF contents (state at my last build, 01:54):
+ - edges_len / edges_lt: FIXED (List.Nodup.length_le_of_subset, core Init/Data/List/Perm.lean:487). Builds.
+ - rd61a_seg (idx 61, rbx = lab from 0x30, to addrOf 62), rd62_seg (idx 62 `mov %ebp,%r12d`, r12 = ofNat mx),
+   rd63_seg (idx 63, rbp = g from 0x38, to 64), rd64_seg (idx 64 call nv_read, RetCell addrOf 65): BUILD, no sorry.
+   O5's rd61_seg blow-up: splitting the segment into 1-instruction lemmas fixed it (each 4M heartbeats, fast).
+   r12d mov: after kstep the goal is `setWidth 64 (ofNat 32 rbp.toNat) = ofNat 64 mx`; close with
+   `rw [← UInt64.toNat_toBitVec, hrbp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt _, zx_ofNat _]`.
+ - m65_seg (idx 65-67: 4-byte store of ne at 0x30, r9 = ne, rax = L from 0x20; to 68): BUILDS. 4-byte store value:
+   `rw [← UInt64.toNat_toBitVec, hrax, BitVec.toNat_ofNat, Nat.mod_eq_of_lt _, toInt32_ofNat hne] at hm1`.
+ - lea1_nat, m68_seg (idx 68-70: lea, cmp, jae NOT taken; to 71): BUILDS. Discharges UNREACHED 0x40110d (jae, memset
+   skipped) from 0 < L and g + L ≤ 2^47. Pattern for cmp+jae: `kstep 1; kstep 1`, then `rw [if_neg ?hc]`,
+   `case hc => intro hc; simp (config := {zetaDelta := true}) only [Nat.shiftRight_zero, BitVec.ofNat_toNat,
+   BitVec.setWidth_eq, BitVec.unsigned, hrbp, cond_b64] at hc; simp [BitVec.toNat_ofNat] at hc; omega`.
+ - toInt64_ofNat, m71_seg (idx 71-74: rdx = L, esi = 0, 0x38 = ne (8 bytes), rdi = g; to addrOf 75; 20M heartbeats):
+   ONE LINE LEFT (MainF ~470, the final `.done` tuple): the rsi field `by decide` fails ("free variables": use
+   `by simp (config := { zetaDelta := true })` or rfl) and the rdx field `by simp; omega` fails (trace the goal; rdx is
+   `ofNat 64 L` after ld8_nat). Everything before it elaborates.
+ - m75_seg (idx 75 call memset, RetCell addrOf 76): written like rd64 (expected to build).
+ - mcall (generic Proc-level memset(d,0,L) call after a step1 segment; post Zeros L d), cell8_split,
+   sep_eqv (= Emit's sep_ac, use `exact sep_eqv (by ac_rfl) h` where ecancel fails), sep_owned_of_cell.
+ - e76z_seg (ne = 0: idx 76-80, jle TAKEN to addrOf 122) and e76p_seg (0 < ne < 2^31: jle not taken, to addrOf 81,
+   rsi = 0#64): written; at my second-to-last build e76z had no error; e76p's last fix (`simp <;> omega`) unconfirmed.
+   NOTE the label at idx 77 costs one `kstep 1`; the xor at 78 leaves an opaque `v✝ : BitVec 32` (= 0): rename_i, prove
+   `= 0#32` by `simp (config := { zetaDelta := true })`, subst; then the test gives another one (= ofNat 32 ne).
+ - pc61 (section Proc61): Proc-level from addrOf 61 (col_loop's hk state; frame: Owned 8 (sp-8) ⋆ InState ⋆ cell 8 (sp+48)
+   p2 ⋆ cell 8 (sp+56) p5 ⋆ cell 8 (sp+32) (8N) ⋆ CellsAt 8 g zeros N ⋆ F) through rdcall (ne) and mcall to addrOf 76;
+   hk gets cell 4 (sp+48) ne ⋆ Owned 4 (sp+48+4) ⋆ cell 8 (sp+56) ne ⋆ cell 8 (sp+32) (8N) ⋆ CellsAt zeros ⋆ F, rbx = p2
+   (lab), rbp = p5 (g), r12 = mx. Its first build reported only two ecancel failures (now replaced by sep_eqv/ac_rfl)
+   plus a PANIC (ecancel, Expr.appFn!) at the decl; the last build had not finished it when I stopped. If ac_rfl is slow,
+   state the reordered shape and use ecancel on a single hypothesis after `clear`ing the others.
+Unreached branches discharged: 0x40101c (O3, s8_seg), 0x40110d (O6, m68_seg). 0x40112d: both arms reachable (e76z/e76p).
+NEXT: fix m71's last tuple fields; confirm pc61/e76*; e81 (idx 81-89: 0x38 <- r14, 0x20 <- r12d (4 bytes; split the
+ 0x20 cell 8 with cell8_split), r12 <- M (0x40), 0x40 <- rbx, ebx <- ne (0x30, 4-byte load), 0x48 <- r13, r13 <- rbp,
+ ebp <- esi (=0)); then the edge loop (90-116, two nv_read per edge, bit table at 0x40d080 via use_load_rom, edgeWords),
+ 117-121 restore, then idx 122+ (lab/ptn loops), densenauty, output loops (Emit.nv_call / dense_nv_write_spec needs
+ Call 40 and RomOk), epilogue, dense_main_spec.
+NvWriteContract deletion (MainAddr.lean, committed): delete lines 21-31 (the docstring "`dense_nv_write_spec`'s
+ statement ..." through `SameKeys t.dmem s.dmem)` and the blank line after), and in the header replace lines 8-9 by
+ "* `NautyHyp`: `nautyContract` for every argument (`densenauty`'s `hnauty`)." and "the two hypotheses" (line 5) by
+ "the nauty hypothesis". Nothing else references NvWriteContract.
+EOF
+echo ok
+
+===== 2026-12-13T01:54:55.050Z agent-ad50e752b6b8845a1.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ UPDATE (O6, final build 02:10): the whole of MainF elaborates; the ONLY errors are the two m71_seg tuple fields at
+ MainF.lean:470 (col 40 rsi `by decide`: "free variables"; col 57 rdx `by simp; omega`). pc61, e76z_seg, e76p_seg,
+ m75_seg, mcall: no errors, no sorry (pc61 depends on m71). Fix line 470, rebuild, then audit axioms of pc61, e76z_seg,
+ e76p_seg (#print axioms in a T/Ax file in the scratch project, as O4 did).
+EOF
+echo ok
+
+===== 2026-12-13T02:25:10.544Z agent-a539b69764012e47c.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O7, main) -- latest ====
+STATUS: dense_main_spec NOT proved. New uncommitted files (proof/Track4/Fn/Harness/), all building, no sorry:
+ MainF.lean (O6's; line 470 fixed: rdx field `show (BitVec.ofNat 64 L).toNat = L; rw [BitVec.toNat_ofNat]; omega`,
+   rsi field `first | rfl | simp (config := { zetaDelta := true })`; stray trace_state removed).
+   Axioms pc61, e76z_seg, e76p_seg, m71_seg: [propext, Classical.choice, Quot.sound].
+ MainBit.lean (ns Track4.Fn.Harness.MainBit; imports IOInit, RomInv, Memset, Densenauty): mainBitA = 0x40d080#64
+   (main's own bit[] table used by the edge loop; NOT covered by TT), mainBit_bytes, dense_mainBit
+   (RomCells 8 mainBitA bitU 64 denseImage.romMem), dense_mainBit_inRom, mainBit_addr (address of
+   0x40d080(,%reg,8) for reg = j < 64), carry_ri (Proc segment + continuation that may assume RomInv),
+   lift_tt_ri (DN.lift_tt also carrying RomInv … mainBitA 512).
+ MainG.lean (imports MainF, MainBit): sep_swap; e81_seg (81-82: 0x38 <- r14, 0x20 <- r12d=mx (4 bytes); needs Owned 8
+   (sp+56) ⋆ Owned 4 (sp+32) ⋆ X; post regs = s.regs, cell 4 (sp+32) mx ⋆ cell 8 (sp+56) r14.toBitVec.toInt ⋆ X),
+   e83_seg (83-84: r12 = M from cell 8 (sp+64) M; 0x40 <- rbx), e85_seg (85: rbx = ofNat ne from cell 4 (sp+48) ne,
+   dmem unchanged), e86_seg (86-90: 0x48 <- r13 (Owned 8 (sp+72)), r13 = rbp, rbp = 0 (needs rsi = 0#64), to addrOf 90).
+ MainH.lean (imports MainG): the edge-loop body as step1 segments (see its header): Keep, n_toNat, c8_addr, or_v,
+   or_words, c90_seg (90-91 call, RetCell addrOf 92, target addrOf 92 + 1299 = c0_read92), c92_seg (92-94: ebp=k+1,
+   r14 = rax, call, RetCell addrOf 95, target c0_read95), b95_seg, b101_seg (rom load, use_load_rom section),
+   b102_seg, b108_seg, b109_seg (or into CellsAt 8 g (words W) N: post words (fun w => if w = i then W i ||| b else W w),
+   Absent kept), b110_seg, b114_seg, b115_seg (cmp/jne: pc = if k = ne then addrOf 117 else addrOf 90).
+   Bounds used: x, y, M < 2^16 (n ≤ 65536 gives x,y < 2^16; M = (n-1)/64+1 ≤ 1024).
+   setEdge M W x y = fun w => if w = M*x + y/64 then W w ||| bitAt (y%64) else W w: b109 gives exactly this
+   with i := M*x + y/64 (b102's rcx), b114 with i := M*y + x/64 (b110's rax); use funext/if_congr to match
+   (the `W i` vs `W w` under the if: rewrite `if w = i then W i ||| b` via `by split <;> simp_all`).
+PENDING LEAD CHANGE (sent to a8375f085896fd3dc, tested as scratch T/TopX.lean, compiles): MainContract's pre becomes
+   `fun os t => MainPre G ins R ra os t ∧ RomInv denseImage.romMem MainBit.mainBitA 512 t`; Top imports MainBit;
+   dense_correct_of_main uses MainBit.lift_tt_ri and entry_absent for 0x40d080. Without this, main is unprovable
+   (MainPre's frame R could own the table's bytes). MainPre itself is unchanged (head_seg unaffected).
+ In dense_main_spec: carry RomInv through committed stage lemmas (head_seg, zalloc_seg, col_loop, pc61, which only
+   carry TT) with carry_ri: instantiate the stage lemma's P := (fun σ => ∃ os' s, σ = ⟨⟨s, pcX⟩, os', none⟩ ∧ facts),
+   closing its hk with `.done`, then carry_ri dense_mainBit_inRom h hri (fun σ ⟨…⟩ hri' => …). Same for each nv_read
+   call inside the edge loop (write an `rdcall_ri` wrapper once: rdcall + carry_ri).
+NEXT:
+ 1. e81_all (Proc or step1 composition 81->90) from pc61's hk state + e76p_seg: frame slots: (sp+56) cell 8 ne ->
+    owned (sep_owned_of_cell), (sp+32) cell 8 (8N) -> cell8_split gives Owned 4 (sp+32) ⋆ Owned 4 (sp+36); (sp+64) cell 8 M
+    (Fr1's 0x40 slot), (sp+48) cell 4 ne, (sp+72) Owned 8 (Fr1's 0x48).
+ 2. Edge loop lemma at addrOf 90 by induction on ne - k: invariant rsp = sp, df, rbx = ofNat ne, rbp = ofNat k,
+    r12 = ofNat M, r13 = ofNat p5 (g), r15 kept, os.out = out0, LinesLeft ((es.drop k).flatMap pair ++ rest) I, TT, RomInv,
+    mem Owned 8 (sp-8) ⋆ InState ⋆ CellsAt 8 g (words (edgeWords M es k)) N ⋆ W. Iteration: rdcall_ri(c90) x=es[k].1;
+    rdcall_ri(c92) y=es[k].2 (r14 = ofInt 64 x preserved by SavedRegs); lift b95..b115 (lift_tt_ri / chunk000_eventually'
+    with denseImage_exe as in pc61); edgeWords_succ + the two b109/b114 posts; RomCells at s.rom from dense_mainBit and
+    RomInv.1, Absent from RomInv.2. Words at start: words_zero + edgeWords_zero (pc61 gives CellsAt zeros N).
+    Index bounds: M*x + y/64 < M*n = N (x < n, y/64 < M since n ≤ 64 M).
+ 3. 117-121 restore (r12d from 0x20, r14 from 0x38, rbx from 0x40, r13 from 0x48), and for ne = 0 the e76z path joins at 122.
+    Then 122+ (lab/ptn loops), densenauty, output, epilogue, dense_main_spec (O4/O6 lists).
+WORKFLOW (big speedup): develop segments in a scratch file T/X.lean in /local/home/kmorrsn/track4-scratch/agO3 with
+ `timeout 115 lake env lean T/X.lean > log 2>&1` (3-10 s per run once the imported module is built!), then paste into
+ the worktree file and run one lake build (/tmp/track4-agent/agO7.build.sh <Mod> [n], log agO7.b.log).
+ PITFALL: an unknown identifier inside a tactic (e.g. Permset's `cell8_addr`, which is namespaced Track4.Fn.Permset)
+ under `lake env lean` (autoImplicit on) made the elaborator hang for 10+ min instead of erroring; define local copies.
+ PITFALL: never `pkill -f` (it killed my own shell).
+Unreached branches discharged: 0x40101c (O3, s8_seg), 0x40110d (O6, m68_seg). 0x40112d both arms reachable.
+ 0x4011b7 (jne) both arms reachable (b115_seg covers both).
+EOF
+echo ok
+
+===== 2026-12-13T02:25:28.362Z agent-a539b69764012e47c.jsonl =====
+cd /local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4/proof/Track4/Fn/Harness; wc -l MainBit.lean MainG.lean MainH.lean; echo " Axiom audit (T/Ax7.lean, after the final MainH build): every lemma listed above plus e81..e86, dense_mainBit, lift_tt_ri, b95..b115, c90, c92: [propext, Classical.choice, Quot.sound]. Final MainH build: rc=0, 0 sorry." >> /tmp/track4-agent/HANDOFF-harness.txt
+
+===== 2026-12-13T02:56:19.059Z agent-a2ef2c9c6eb9f106f.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+
+==== HANDOFF (agent O8, main) -- latest ====
+STATUS: dense_main_spec NOT proved. New uncommitted files (proof/Track4/Fn/Harness/), all build (agO3 scratch,
+ /tmp/track4-agent/agO8.build.sh <Mod>, log agO8.b.log), 0 sorry, axioms of all 17 theorems below
+ [propext, Classical.choice, Quot.sound] (T/Ax8.lean in agO3). Chain: MainH <- MainI <- MainJ <- MainK <- MainL.
+ MainI.lean (248 l.): setEdge_or; body95 (step1 idx 95->115 exit: pc = if k = ne then 117 else 90, regs kept,
+   mem CellsAt 8 g (words (setEdge M (setEdge M W x y) y x)) N ⋆ R, Absent kept); rdcall_ri (rdcall + RomInv into
+   hk); edge_idx; def edgeIns es = es.flatMap (fun e => [e.1, e.2]); edge_loop (Proc, at addrOf 90, induction on
+   ne - k, k < ne; invariant rbx=ne, rbp=k, r12=M, r13=p5, r15=v15, LinesLeft (edgeIns (es.drop k)),
+   mem Owned 8 (sp-8) ⋆ InState ⋆ CellsAt 8 p5 (words (edgeWords M es k)) N ⋆ F, TT, RomInv; hk at addrOf 117).
+ MainJ.lean (342 l.): r117_seg (117..121 restore; ends at label addrOf 122), pre90 (76..90 for 0<ne: e76p,e81,e83,
+   e85,e86 composed), owned8_of_o4/_c4, slots_z/slots_p/slots_pre (frame reshuffles; ecancel FAILS on these shapes
+   with `Owned 4 (sp+32+4)` -- generalize the atoms then `sep_eqv (by ac_rfl)`), and
+   **graph76** (Proc, addrOf 76 -> addrOf 122, both ne = 0 and 0 < ne). Pre = pc61's hk state with ne := es.length
+   and pc61's F := cell 8 (sp+64) M ⋆ (Owned 8 (sp+72) ⋆ F) (these are Fr1's 0x40/0x48 slots), LinesLeft (edgeIns es) I,
+   TT, RomInv. Its hk at addrOf 122: rbx=p2, rbp=p5, r12=mx, r13.toBitVec=v13.toBitVec, r14.toBitVec=v14.toBitVec,
+   r15=v15, LinesLeft [] I', mem Owned 8 (sp-8) ⋆ (InState ⋆ (CellsAt 8 p5 (words (edgeWords M es es.length)) N ⋆
+   (Owned 8 (sp+32) ⋆ (Owned 8 (sp+48) ⋆ (Owned 8 (sp+56) ⋆ (Owned 8 (sp+64) ⋆ (Owned 8 (sp+72) ⋆ F)))))))).
+   (In main: v13 = p3 ptn, v14 = p1 colours, v15 = n-1, p2 = lab, p5 = g; N = M*n -- graph76 has hN : N = M*n,
+   Fr1 writes n*M: rewrite with Nat.mul_comm.)
+ MainK.lean (311 l.): c4_addr, l122_seg, l127_seg, l133_seg, l140_seg, l144_seg (idx 122..146, see header).
+ MainL.lean (192 l.): lab_inner, lab_outer, **lab_all** (step1, addrOf 122 -> addrOf 147): needs df, r12 = mx,
+   r14 = p1, rbx = p2, r13 = p3, r15 = n-1, key v < 2^31, mx+1 < 2^31, mem CellsAt 4 p1 (fun v => key v) n ⋆
+   (CellsAt 4 p2 zeros n ⋆ (CellsAt 4 p3 zeros n ⋆ X)); post lab = labAfter key n (mx+1) 0, ptn = ptnAfter key n (mx+1) 0,
+   rsp/rbp kept, r13/r14/rbx/r15 as before. Use key := keyOf G, mx := maxc G (MainPure.mainLab_eq / mainPtnOnes).
+   Lift at graph76's hk with lift_tt_ri (rw [← denseImage_exe] at (chunk000_eventually' (lab_all ...))).
+Unreached branches: none new. Both arms covered of 0x40112d (graph76), 0x4011b7 (edge_loop), 0x4011ef (l133),
+ 0x40120a (l140), 0x401212 (l144).
+PITFALLS: kstep leaves jcc as `Effects.All (if (!st.zf) = true ...)`: do `kstep 1` on the jcc, then `by_cases` +
+ `simp only [hzf, h, decide_true/false, ...]`, then `.done` or `sym => kstep 0; kstep k` (l133). After an
+ `add`/`xor`, count the hidden `v✝`s (statuses too) before `rename_i`. Nested sep_mono needs `fun _ h => sep_mono .. h`
+ and an explicit `have` type (else eta-expanded lambdas break ac_rfl).
+NEXT (plan):
+ 1. End-marking loop idx 147..166 (MainM): p147 (mov 0x2c(%rsp),%esi = n-1 from Fr1's cell 4 (sp+44); xor eax; jmp
+    to 153); p153 (cmp %eax,%esi; je 161 when i = n-1; else movslq 4(%rbx,%rax,4) / (%rbx,%rax,4) = L[i+1], L[i]
+    (labAfter values, < n by listed_lt), mov (%r14,%rdx,4),%edi; cmp %edi,(%r14,%rcx,4); je 163 when same key);
+    p161 (movl $0,(%r13,%rax,4): endPtn_mark); p163 (lea 1(%rax),%rdx; cmp %r15,%rax; jne 151 -> mov rdx,rax -> 153,
+    like l140). Invariant at 153: rax = i < n, ptn = endPtn key L n i (CellsAt.congr from ptnAfter via mainPtnOnes,
+    endPtn_zero), exits at 167 with endPtn key L n n (mainPtn_eq).
+ 2. densenauty call 167..181 (DnPre: DArgs pushes, OptsAt from optR.At optInit with the 4 stores at 0x410000..30,
+    GraphAt from edgeWords_rows + setRep), dense_densenauty_spec with hnauty := hNauty; 3. output loops; 4. epilogue;
+    5. assemble dense_main_spec (head_seg, zalloc_seg, col_loop, pc61, graph76, lab_all, ...), carrying RomInv with
+    carry_ri through head_seg/zalloc_seg/col_loop/pc61 (they only carry TT).
+EOF
+echo ok
+
+===== 2026-12-13T03:04:41.106Z agent-a2ef2c9c6eb9f106f.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-harness.txt <<'EOF'
+ UPDATE (O8, final): MainM.lean (295 l., imports MainL, builds, 0 sorry, axioms clean; T/Ax8.lean audits all 21):
+   p147_seg (147..152: esi = n-1 from cell 4 (rsp+44) (n-1 : Nat), eax = 0, to addrOf 153),
+   p153_seg (153..160: pc = if i+1 = n ∨ key (lf i) ≠ key (lf (i+1)) then addrOf 161 else addrOf 163; needs
+     keys CellsAt 4 p1 (fun v => key v) n ⋆ (CellsAt 4 p2 (fun x => lf x) n ⋆ X), lf x < n, key v < 2^31; regs/dmem kept),
+   p161_seg (161..162: ptn[i] = 0 via upd; regs kept), p163_seg (163..166 + 151..152: pc = if i+1 = n then
+     addrOf 167 else addrOf 153, rax = i+1 when looping).
+   So step 1 of NEXT is now only the loop lemma `endptn_loop` (induction on n - i at addrOf 153, using
+   endPtn_mark / endPtn_keep, ptn = endPtn key L n i) plus its entry from p147 (endPtn_zero; ptnAfter = 1 on
+   [0,n) by mainPtnOnes, CellsAt.congr). For p153's lab array: labAfter key n (mx+1) 0 = fun x => (L[x]! : Int)
+   on x < n (L = listed key n (mx+1) 0 has length n by listed_full_length); pass lf := fun x => L[x]! via CellsAt.congr.
+   Unreached branches: none (0x401225 and 0x401238 je: both arms covered in p153; 0x40124a in p163).
+EOF
+echo ok
+
+==== HANDOFF (agent O10, main) -- latest ====
+STATUS: dense_main_spec NOT proved. Every step1 segment of main (idx 0..248) is now proved; what is left is
+ Proc-level composition. New files, all committed by the lead (0 sorry, EXIT 0, axioms clean):
+ MainN (lab_ptn 122->167, endptn_loop), MainO (dn setup), MainP/Q/R/S (output + epilogue segs), MainT (output loops).
+ Chain: MainM <- MainN, MainM <- MainO <- MainP <- MainQ <- MainR <- MainS <- MainT. (MainN is only imported by Top-level later.)
+ Chunk-0 index table (labels count as an index!): 167 sub; 171 push canong; 175 push n; 178 push m; 183 call densenauty
+  (ret 184); 186 call nv_write(2) ret 187; 190 label L4012c0; 193 call ret 194; 195 jne; 197 call(3) ret 198; 202 label;
+  205 call ret 206; 207 jne; 209 call(4) ret 210; 215 label; 218 call ret 219; 220 jne; 222 call(5) ret 223;
+  224/226/228/230/232/234/236/238 calls (stats) ret +1; 239 label L401391 epilogue; 248 ret; 249..252 error path
+  `or $-1,%rdi; call nv_write; jmp L401391` (reached only from the head's error branches -- check whether any
+  committed stage reaches 0x4013a5; I did not see one).
+ Frame (sp = main's rsp after prologue, Fr1): sp:n(8) sp+8:p4 orbits sp+16:p6 canong sp+24:4n sp+32:8nM sp+40:M(4)
+  sp+44:n-1(4) sp+48:p2/ne sp+56:p5 g/ne sp+64:M(8) sp+72 owned sp+80:stats(88) sp+168:16 owned;
+  Saved (sp+232) t0, RetCell ra (sp+232); Low n sp = Reserve (mainStack n - 240) (sp - 8).
+ Segment interfaces (all `Eventually (step1 chunk000.toExecutable)` from ⟨s, addrOf k⟩):
+  lab_ptn G p1 p2 p3 Y s ...: 122 -> 167, needs r12 = maxc G, mem keys ⋆ (zeros p2 ⋆ (zeros p3 ⋆ (cell 4 (rsp+44) (n-1) ⋆ Y)));
+    post lab = arrInt (initialPartition G).1, ptn = arrInt (harnessPtn n ...); rbp,rbx,r13,r14 kept.
+  dnA_seg (167, rsp=R): needs cell 8 (R+16) p6 ⋆ (Owned 8 (R-16) ⋆ X) -> 172, rsp R-16.
+  dnB_seg (172): cell 4 (rsp+16) n ⋆ (optR.At ov ⋆ (Owned 8 (rsp-8) ⋆ X)) -> 176 (getcanon:=1).
+  dnC_seg (176): cell 4 (rsp+64) M ⋆ (optR.At ov ⋆ (Owned 8 (rsp-8) ⋆ X)) -> 179 (defaultptn:=0).
+  dnD_seg (179): cell 8 (rsp+40) p4 ⋆ (optR.At ov ⋆ (Owned 8 (rsp-8) ⋆ X)) -> pc addrOf 184 + 33834 (= c0_dn184
+    denseDensenauty), rcx = p4, r9 = rsp+112, RetCell (addrOf 184) (rsp-8); options = setF (setF ov userautomproc
+    emitGeneratorA) outfile (ptr dummyfileA). Need: optR.At(final ov) = OptsAt (ptr dummyfileA) (∃ fr, optVals ..):
+    from optInit; prove by funext/cases on OptF with fr := fun _ => 0 (pads are 0 in optInit).
+  w184_seg (184): Owned 8 (rsp+24) ⋆ X -> nv_write(2) target addrOf 187 + 268 (c0_w187), rsp+24.
+  w187_seg (187): rbx = a, cell 8 (rsp+24) (4n) -> 190, rbp = a+4n.  out_lab a n vs sp F O0 (Proc, 190 -> 196).
+  w196_seg (196): Owned 8 (rsp-8) ⋆ X -> nv_write(3) (c0_w198).  w198_seg: cell 8 (rsp+8) p4 ⋆ (cell 8 (rsp+24) 4n ⋆ X)
+    -> 202, rbx=p4, rbp=p4+4n.  out_orb (202 -> 208).  w208_seg: nv_write(4) (c0_w210).
+  w210_seg: cell 4 (rsp+40) M ⋆ (cell 4 rsp n ⋆ (cell 8 (rsp+16) p6 ⋆ X)) -> 215 (cell 8 sp n -> cell8_split, MainF).
+  out_cg (215 -> 221; values i64 (words cw j) = words cw j by BitVec.ofInt_toInt).  w221_seg: nv_write(5) (c0_w223).
+  stNNN_seg (223..237): Eq ((toBytes w v).At (rsp+off)) ⋆ (Owned 8 (rsp-8) ⋆ X) -> RetCell ⋆ (Eq .. ⋆ X), rdi = i32 v /
+    i64 v; offsets 92 numorbits,96 numgenerators,104 numnodes,112 numbadleaves,120 maxlevel,128 tctotal,136 canupdates,
+    100 errstatus (sb = sp+80; statsR addr = sb + off: 12,16,24,32,40,48,56,20). Get the Eq cells from StatsAt.sep_iff +
+    Region.load (gives Eq ⋆ (rest b f ⋆ F)); refold with R.focus.
+  epi_seg (239, rsp = sp): Saved (sp+232) t0 ⋆ (RetCell ra (sp+232) ⋆ X) -> pc = ra, rsp+240, SavedRegs t0, rax=0, dmem same.
+ Proc helpers: wcall (MainP: nv_write call, needs RetCell ret (S-8) ⋆ (Owned 40 (S-48) ⋆ (OutState os.out O ⋆ F)), S
+  aligned; continuation gets OutState (O ++ decimal x ++ [10]) and SavedRegs), decLines_succ, i32_bounds, i64_bounds,
+  lift_tt (DN), lift_tt_ri / carry_ri (MainBit), rdcall_ri (MainI). Pattern for a step1 segment before a call:
+  `rw [denseImage_exe]; refine chunk000_eventually' ?_; refine eventually_weaken _ _ _ _ ?_ (seg ...)`;
+  for one not ending in a call: `have hseg := chunk000_eventually' (...); rw [← denseImage_exe] at hseg; refine lift_tt hseg htt ?_`.
+  For wcall pass (target := chunk000.toExecutable.addrOf K + D) explicitly and htgt := `by rw [c0_wK]; rfl`.
+NEXT (plan, in this order):
+ 1. MainU: out_tail (Proc, 221 -> after ret): w221 + 8 st-calls + epi_seg; then out_mid (184 -> 221): w184, w187,
+    out_lab, w196, w198, out_orb, w208, w210, out_cg. Output list must match mainTail G M cw.
+ 2. MainV: dn_call (Proc, 167 -> 184): dnA..dnD, then ProcSpec.call (ProcSpec.tt? see wcall) (dense_densenauty_spec G g gw
+    pl pp po sb pc M outf O R ra (hnauty := fun ws capD R' ra' => hNauty ...)) with DnPre: SysV.Call (144+nautyStack n)
+    at r = sp-40 (DArgs at sp-32,-24,-16 from the 3 pushes; ArgInt from cell 8 of a zero-extended 32-bit value);
+    Reserve (144+nautyStack n) (sp-40) carved from Low with reserve_cut (MainB). GraphAt g M (edgeWords M es es.length)
+    rows from edgeWords_rows (hN : N = M*n; DnMem wants M*n, Fr1 has n*M -> Nat.mul_comm). DnTail needs orbits as
+    ∃ v CellsAt, canong as ∃ cw CellsAt 8 pc (words cw) (M*n), Owned 88 (sp+80), OutState out O, Heap ⋆ R.
+    Bounds: Blk6 gives p_i + size ≤ 2^47; M = (n-1)/64+1 ≤ 1024, n ≤ 64 M.
+ 3. dense_main_spec: pro_seg/head_seg -> zalloc_seg -> col_loop -> pc61 -> graph76 -> lab_ptn -> dn_call -> out_mid ->
+    out_tail; carry RomInv only up to graph76 (carry_ri around head_seg/zalloc_seg/col_loop/pc61); final MainPost via
+    dnOut_expected G hn hmax cw hcw (hcw from CanongAt in DnOut with samerows = n? check DnOut's CanongAt ... n).
+ Unreached branches discharged by O10: none new (all segments O10 added are straight-line or have both arms covered:
+  0x4012cf, 0x4012ff, 0x40132f jne both arms in w194/w206/w219).
+ PITFALL: an identifier from an unopened namespace (dummyfileA lives in Track4.Fn.Harness.Entry) under `lake env lean`
+  is auto-bound and the proof hangs; always run `lake env lean -DautoImplicit=false T/X.lean`.
+ Scratch: ~/track4-scratch/agO3/T/O10*.lean (tests), logs T/*.log, b.log.
+
+==== HANDOFF (agent O11, main) -- latest ====
+STATUS: dense_main_spec NOT proved. Steps 1 and 2 of O10's plan are DONE. Every new file builds with 0 sorry and clean axioms:
+ MainU.lean (committed 6a83cea; imports MainT):
+  - statOut b: the 8 statistics as i32/i64 of b : StatsF → Int.
+  - stat_eq; stcall (one statistics load + nv_write).
+  - out_tail: addrOf 221 to ra. Needs rsp = sp, df, TT, and mem
+      Owned 8 (sp-8) ⋆ (Owned 40 (sp-48) ⋆ (OutState out O ⋆ ((statsR (sp+80)).At b ⋆ (Saved (sp+232) t0 ⋆ (RetCell ra (sp+232) ⋆ F))))).
+    hk at pc = ra gets: rsp = sp+240, df, SavedRegs t0 s', rax = 0, and the same mem with
+      OutState (O ++ decimalLines (5 :: statOut b)).
+  - MidFr sp n M pl po pc vl vo vc F = CellsAt 4 pl vl n ⋆ CellsAt 4 po vo n ⋆ CellsAt 8 pc vc (M*n) ⋆
+      cell 8 (sp+8) po ⋆ cell 8 (sp+24) (4n) ⋆ cell 4 (sp+40) M ⋆ cell 4 sp n ⋆ cell 8 (sp+16) pc ⋆ F
+    (right-nested; pl/po/pc are Nats under BitVec.ofNat).
+  - midOut n M vl vo vc = (2 :: map i32 vl) ++ (3 :: map i32 vo) ++ (4 :: map i64 vc over range (M*n)).
+  - out_mid: addrOf 184 to 221. Needs rsp = sp-32, rbx = ofNat pl, mem
+      Owned 8 (sp-8) ⋆ (Owned 40 (sp-48) ⋆ (OutState O ⋆ MidFr ..)), and bounds 0<n, 0<M, M*n<2^31,
+      pl+4n<2^63, po+4n<2^63, pc+8Mn<2^63.
+    hk gets OutState (O ++ decimalLines (midOut ..)) ⋆ MidFr.
+ Top.lean (committed 7a92f7f): MainContract's pre gains `mainStack n ≤ T.toNat ∧ T.toNat ≤ 2^47`, where T is main's entry rsp.
+   This was needed because densenauty's DnPre wants sb + 88 ≤ 2^47.
+ MainV.lean (uncommitted at writing; reported to the lead; imports MainU):
+  - LowW, low_dn, low_out.
+  - argInt_cell, argPtr_cell, dnTail_frame, dnOut_frame, dn_seg, dn_pre_mem, dn_post_mem.
+  - dn_call G hNauty sp hal (hspb : sp.toNat + 232 ≤ 2^47) M p2 p3 p4 p5 p6 gw O F os s, with
+      bounds hn0, hn (n ≤ 65536), hnM (n ≤ 64M), hM (M ≤ 1024), p_i bounds ≤ 2^47, and 0 < p6.
+    Regs: rsp = sp, df, TT, rbp = g (p5), rbx = lab (p2), r13 = ptn (p3).
+    mem: cell 8 (sp+16) p6 ⋆ cell 4 sp n ⋆ cell 4 (sp+40) M ⋆ cell 8 (sp+8) p4 ⋆ Owned 8 (sp-8) ⋆ Low n sp ⋆
+      optR.At optInit ⋆ DispAt ⋆ Owned 8 stdoutA ⋆ nautyR.At 0 ⋆ NautilAt ⋆ NaugraphAt 0 0 ⋆
+      GraphAt g M gw (rowsOf G) ⋆ DnTail G pl pp po pc (sp+80) M os.out O (Heap ⋆ F).
+    hk at addrOf 184 gets: rsp = sp-32, df, rbx kept, TT, and mem
+      Owned 8 (sp-8) ⋆ (Owned 40 (sp-48) ⋆ (Reserve (mainStack n - 280) (sp-48) ⋆ (cell 8 (sp+16) p6 ⋆
+      (cell 4 sp n ⋆ (cell 4 (sp+40) M ⋆ (cell 8 (sp+8) p4 ⋆ (OptsAt (ptr dummyfileA) ⋆ (DispAt ⋆
+      (Owned 8 stdoutA ⋆ DnOut G g gw pl po (sp+80) pc M os'.out O (Heap ⋆ (Junk ⋆ F))))))))))).
+    Note low_out: Low n sp = Owned 40 (sp-48) ⋆ Reserve (mainStack n - 280) (sp-48). Use it to rebuild Low, then main_stack_split
+    (MainB) backwards to get Reserve (mainStack n) T for MainPost.
+NEXT: MainW = dense_main_spec (hNauty : NautyHyp) : MainContract.
+ Chain: head_seg -> zalloc_seg -> col_loop -> pc61 -> graph76 -> lab_ptn -> dn_call -> out_mid -> out_tail -> .done.
+  - Carry RomInv with carry_ri through head_seg, zalloc_seg, col_loop and pc61 (only graph76 needs it).
+  - hspb = (T-232).toNat + 232 ≤ 2^47, from the new pre bound plus mainStack n ≤ T.toNat.
+  - DnTail at 167 needs: lab = arrInt (initialPartition G).1 and ptn = arrInt harnessPtn (lab_ptn's post);
+    orbits as ∃ v, canong as ∃ cw (words cw) (sep_mono from CellsAt zeros: zeros = words (fun _ => 0)?); Owned 88 (sp+80)
+    (Fr1 slot 0x50); OutState out [] (O = []); GraphAt from edgeWords_rows + graph76's CellsAt 8 p5 (words (edgeWords ..)) (M*n).
+    Fr1 writes n*M (Nat.mul_comm). M = (n-1)/64+1 = setwordsNeeded n (check).
+  - After dn_call: unfold DnOut. CanongAt gives ∃ cw, SetRep facts ∧ CellsAt 8 pc (words cw) (M*n). Feed out_mid with
+    vl = arrInt canonlab, vo = arrInt orbits, vc = words cw; then out_tail with
+    b = statsOf (rootRes G).2 false fr (from StatsAt sb's ∃ fr).
+    Output: decimalLines (emWords ..) ++ decimalLines (midOut) ++ decimalLines (5 :: statOut b)
+      = decimalLines (mainOut G M cw), using i64 (words cw j) = words cw j; then dnOut_expected G hn hmax cw hcw.
+    hcw needs samerows = n: check CanongAt's `samerows` argument in DnOut (it is `n` there).
+  - Final MainPost: SysV.Ret (mainStack n) (OutState ⋆ Junk) ra t s'. Owned 8 T comes from the RetCell (cell_owned / sep_owned_of_cell);
+    Reserve (mainStack n) T comes from main_stack_split T n hn with Saved's 6 cells -> Owned 8, the frame slots -> Owned 184
+    (frame_split / o32_split / o136_split, MainD), and Owned 8 (sp-8) + low_out. Everything else goes into Junk via sep_mono.
+ PITFALLS (new):
+  - ecancel FAILS (and PANICs at Expr.appFn!) whenever an atom is a lambda after unfolding: ArgInt, OptsAt, (statsR _).At,
+    Saved?, StatsAt. Fix: `generalize <atom> = A at h ⊢` for each such atom, then `exact sep_eqv (by ac_rfl) h`.
+  - `have h := sep_mono (fun _ h => ..) ..` gets eta-expanded atoms (fun x => A x), and then ac_rfl fails. Always state the type
+    of h explicitly.
+  - `rw [a, show X = Y by ..] at h1 h2` fails if one target lacks the pattern; use `simp only [show ..] at h1 h2`.
+  - I generate the long sep expressions with a python template: ~/track4-scratch/agO3/T/genV.py (nest()).
+    Tests are T/O11*.lean, run with `timeout 500 lake env lean -DautoImplicit=false`.
+  - One monolithic 40M-heartbeat proof (T/O11e) ran for over 10 min with no output. Splitting it into
+    dn_seg/dn_pre_mem/dn_post_mem/dn_call made each piece fast.
+ Unreached branches: nothing new (dn_seg and the output segments are straight-line, or both arms are covered).

@@ -1,0 +1,930 @@
+
+===== 2026-12-12T18:42:12.954Z agent-a837853719e3671ba.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE (from K2, after this handoff was written): a doref call lemma that works for any frame now
+exists: Track4.Search.doref_call in Fn/Search/Firstpath/Docall.lean (uncommitted, no sorry). It
+does not mention frameR or FP.
+- Starting point: doref's entry, with r = t.rsp the return-address cell.
+- Memory before: RetCell ra r ⋆ (NautyStatics S ctx st pre nsp chain ⋆ (CellsAt 8 (r+8) vs 12 ⋆
+  (Reserve (176+dR) r ⋆ (cell 4 pnc nc ⋆ (Owned 4 pq ⋆ (Owned 4 pcode ⋆ (Heap ⋆ W))))))).
+- Facts on the call-area cells vs (as seg_d1b/c produce them): ofInt (vs 0) = ptr S.pWP,
+  vs 1 = pA, vs 2 = pcode, vs 3 = S.refineFn, vs 4 = 0. vs 9 and vs 10 are given as
+  ∃ c, c.setWidth 32 = ofInt 32 M (resp. n).
+- Registers: rdi = S.g, rsi = S.lab, rdx = S.ptn, rcx.setWidth 32 = level, r8 = pnc, r9 = pq.
+- Other hypotheses: Tabs t, 1 ≤ level ≤ n, nc ≤ n, and hsi : SInv (refSt ctx level nc st).
+  For hsi use SInv.visitSt.
+- Continuation: os' = os, rsp = r+8, df = false, SavedRegs, Tabs, and memory
+  Owned 8 r ⋆ (Reserve (176+dR) r ⋆ (Owned 96 (r+8) ⋆ (NautyStatics … (refSt …) … ⋆
+  (cell 4 pnc rs.numcells ⋆ (cell 4 pq 0 ⋆ (cell 4 pcode rs.longcode ⋆ (Heap ⋆ W))))))).
+- Helpers: Firstpath/RefView.lean, and Firstpath/Area.lean (area_dargs, dargs_owned,
+  cell8_congr, stackInt_of_cell, own_cons).
+For othernode0, only the chunk019 push segments (index 19 to 46) remain to be written. Use
+pnc = a+0x2c, pq = a+0x48, pcode = a+0x3c, taken from the oframeR slots nc/qinv/code.
+EOF
+echo ok
+
+===== 2026-12-12T19:01:14.888Z agent-a837853719e3671ba.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 2 (agent L, later the same session). The doref call is proved, from index 19 to 47.
+No sorry; the axioms of orefproc and ohead_proc are clean.
+- Othernode/Refcall.lean: ODW, obody_area, OD1Regs, and oseg_d1a (19 to 34), oseg_d1b (34 to 40)
+  and oseg_d1c (40 to doref's entry; pc = addrOf 47 + 20791). These are chunk019 copies of
+  Firstpath/Refcall's seg_d1*, produced by a script:
+  - index map: firstpath k -> k+2 for k <= 22, k+1 for k >= 24;
+  - one kstep 2 became kstep 1 at the start, and another after `mov r12,rsi`, because there is
+    no label at 19 and no movslq;
+  - &numcells = E.a+44, &code = E.a+60.
+  The build takes about 6.5 min, mostly the decides on c19aNN.
+- Othernode/Refproc.lean: OP.rest3, oframe3, orest3_congr, odoref_target, owned2, al240.
+  OAtD is the state at index 47 (after the call): statics at Firstpath.st2 ctx level nc st; slot nc =
+  refine.numcells, qinv = 0, code = refine.longcode; rsp = E.a - 96; r14 = nd.1, r13 = nd.2.1,
+  r15 = 0, r12 = lab, rbp = ptn, ebx = level. orefproc (dR) (hdR) (hD : DispatchBundle UA dR dR)
+  takes OAtRef to OAtD. Its side conditions: 240 + (176 + dR) ≤ E.D, the entry registers,
+  1 ≤ level ≤ n, nc ≤ n, and SInv (st2 ctx level nc st), which comes from SInv.visitSt.
+  NOTE: E.D = nodeStack n level dR = 160*(n+1-level) + 1024 + dR ≥ 416 + dR. Check this.
+
+NEXT: index 47 to 55. Load qinv into edx and code into eax, then `add $0x60,%rsp`. qinv = 0, so the
+jle to L4022e0 is taken and the invapplics/invsuccesses path (52-54, L402a58) is not reached.
+Then compareCodes (from L4022e0 to 0x40232a). After that, follow the list under REMAINING above.
+EOF
+echo ok
+
+===== 2026-12-12T19:01:39.192Z agent-a837853719e3671ba.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+NOTE (lead): Fn/Search/Firstpath/* is now owned by K3 (aff2dd4a51523bc07). Send helper
+requests to K3. K3 is porting the sweep invariants (SweepOkFirst₀ etc.) into
+Track4/Fn/Search/Sweep.lean, so do not port them. SInv.lean, Docall.lean, Area.lean and
+RefView.lean are committed in d45e75f.
+EOF
+echo ok
+
+===== 2026-12-12T22:16:23.834Z agent-a9cbf47729dff3cd0.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 3 (agent L2, 2026-12-12). Nothing committed except Head/Refproc ChainOk edits (lead, 3650ed2).
+Worktree files (proof/Track4/Fn/Search/Othernode/), all uncommitted:
+- Rip.lean: c19aK addrOf lemmas (decide +kernel) for K in 57 63 67 69 72 78 85 236 514 518 538 542
+  547 551 552 555 561 565 595 600 605 609 615 618 620 624 626 632 633 641 645 648 654 655.
+  Build ~22-26 min under load. Add new ones in a NEW file (do not grow Rip.lean).
+- CmpLib.lean: 16-bit compare lemmas (cmp_z16/cmp_le16/cmp_ge16), store_mod, addr_disp0, cmp_zi32,
+  CCRest/statics_cc/statics_cc_load/statics_cc_store (canoncode focus), sinv_ofRest.
+- Compare.lean: oseg_q (47-55, qinv=0 so invapplics path L402a58 not reached), oseg_cf (55-61,
+  cmpFirst, ret slot := level-1), oseg_ccstore, oseg_cceqA/B, oseg_cceq, oseg_cc (61-76 cmpCanon).
+- CompareProc.lean: cmpCanon_eqlevFirst, OAtC (state at 76), ocompare_proc (OAtD@47 -> OAtC@76).
+- Half.lean: toBytes_add, lo4, lo4_bytes, lo4_low, half_load/half_store (Region), obody_load4 /
+  obody_store4 (4-byte access at offset 0 of the 8-byte slots v08/s10). Compiles (lake env lean).
+Scratch (/tmp/track4-agent/agL2/Scratch): C0.lean = oseg_t0 (76-82: tc slot := -1, to 230 if
+nc<n else 83; proved), oseg_t1 (83-103: usernodeproc=0, je taken => call 0x40237d not reached;
+proved), oseg_t2 (230: to 601 if level=eqlev_first else 536 via getcanon=1), oseg_t3 (601: to
+607 if compCanon<0 else 540), oseg_t4 (536: to 109 if compCanon<0 (L402c2c: usernodeproc=0 so
+jne 402360 not taken) else 540). t2-t4 were in progress. C1.lean = ODW64/obody_area64, oseg_u0
+(540-543: m load, eax -> v08 low half), oseg_u1 (543 -> maketargetcell entry, generated from K4's
+seg_c1; return address addrOf 561, displacement 13647; hinted call return 632, displacement 13366).
+K4 added mtc_call'/area_margs' (any tcLevel, hint) in Firstpath/ChooseCall.lean; tc_level=100,
+digraph=0 from bssOf.
+Pitfalls: jcc on a symbolic flag -> name the let (rename_i), prove the condition (zetaDelta simp
+with Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq), clear_value, simp; use
+Bool.false_eq_true with ite_false. Pass implicit args explicitly to lemmas whose hypotheses use
+`by omega` (else metavariables). Keep each declaration small (4M heartbeats per decl).
+EOF
+echo ok
+
+===== 2026-12-12T22:47:03.156Z agent-a9cbf47729dff3cd0.jsonl =====
+D=/local/home/kmorrsn/nauty-verified.worktrees/opt-track4/experiments/verified-opt/track4/proof/Track4/Fn/Search/Othernode; cp /tmp/track4-agent/agL2/Scratch/C1.lean $D/ChooseU.lean; sed -i '1i /-! # `othernode0`: the unhinted `maketargetcell` call (index 540 to the call). `ODW64`, `obody_area64`, `oseg_u0` (540-543), `oseg_u1` (543 to entry). -/' $D/ChooseU.lean; head -3 $D/ChooseU.lean; wc -l $D/*.lean | tail -8
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 4 (agent L2, final, context exhausted). STATUS AT STOP:
+Build state (all scratch builds in /tmp/track4-agent/agL2; none committed):
+- Module builds OK: Rip, CmpLib, Compare (segments 47-76), CompareProc (OAtC, ocompare_proc), Half.
+  Axioms: ocompare_proc, obody_store4 and obody_load4 depend only on [propext, Classical.choice, Quot.sound].
+  Rip.lean is FINAL (no further edits planned; put new c19a lemmas in another file).
+- Othernode/ChooseU.lean (copy of Scratch/C1.lean): ODW64, obody_area64, oseg_u0 (540-543), and
+  oseg_u1 (543 -> maketargetcell entry, pc = addrOf 561 + 13647). It compiles with
+  `lake env lean`, EXIT 0, no sorry. It is not yet built as a module, and its axioms have not been checked.
+- Scratch/C0.lean (NOT in the worktree):
+  - nat32_val, cmp_l32n, eq32n and msb_ofInt32.
+  - oseg_t0 (76-82) is PROVED.
+  - oseg_t1 (83-103, discharges the usernodeproc call 0x40237d) is PROVED.
+  - oseg_t2 (230: to 601 if level = eqlev, else 536) is PROVED.
+  - oseg_t3 (601) and oseg_t4 (536) are done except for 6 errors. All six are at
+    `have hx : x.msb = <b> := rfl`, after `kstep 1` over the `test`. Fix one of two ways:
+    - try `by simp (config := {zetaDelta := true})` or `by decide`;
+    - or `rename_i` picked the wrong let: check the goal, where v✝¹ is the test value and v✝ is af.
+  - The case split on compCanon ∈ {-1,0,1} (scalars), with `rw [h] at hcc`, makes the loaded value
+    concrete (rdx = 4294967295#64 etc.).
+  Once the file compiles, move it to Othernode/Choose0.lean.
+NEXT STEPS:
+(a) After the unhinted call: use K4's mtc_call' (Firstpath/ChooseCall.lean) with tcLevel 100 and hint -1.
+    The memory comes from oseg_u1's post, by carving the tcsz/tc slots out of oframeR (like
+    oframe3/orest3_congr in Refproc, with OP.tcsz at E.a+64 and OP.tc at E.a+68). r8 = r13 = nd.2.1.
+(b) 561-562: eax := low half of v08 (obody_load4 plus lo4_low gives back the saved eax = code);
+    add $0x40 to rsp. Then L402ad9 (563-568): tctotal += tcsz, using K4's stats_tctotal (Choose2.lean
+    seg_c2 is the template); r8d := nc; jmp 83, then oseg_t1 to 103.
+(c) Hinted path 607-641: s10 4-byte store of eax (obody_store4 .s10); movslq ebx -> r10; firsttc[level]
+    as the hint (SInv.firsttcRange gives -1 <= hint < n); and an 8-byte store of r10 into v08 at
+    0x28(%rsp) when rsp = a-32. Call return at 632 (displacement 13366). Then: compare firsttc[level]
+    with the tc slot; if they differ, eqlev_first := the ret slot (level-1, CompareProc's OAtC fact);
+    eax := low half of s10; jmp 563.
+(d) Process-level composition from OAtC (76) to the state at 103/109, matching
+    Hex chooseTarget false. Its condition is nc<n && (eqlevFirst==level || compCanon>=0), and it is
+    hinted iff compCanon<0. Then REMAINING steps 4-7 from the original list.
+STATUS.md: usernodeproc 0x40237d is discharged by oseg_t1 (in scratch C0) together with the bssOf
+usernodeproc = 0 fact; 0x402360 via L402c2c is discharged by oseg_t4 (same fact). Update the rows
+when C0 lands.
+EOF
+echo done
+
+===== 2026-12-12T23:55:09.906Z agent-a7048a1f8ecc5b1f7.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 5 (agent L3, 2026-12-12). chooseTarget false is proved in the process, index 76 to 442/109.
+Nothing committed. All files build in scratch /tmp/track4-agent/agL2
+(`lake build Track4.Fn.Search.Othernode.ChooseProc`). No sorry. Axioms of every theorem below:
+[propext, Classical.choice, Quot.sound] (Scratch/AxL3.lean).
+New worktree files (proof/Track4/Fn/Search/Othernode/):
+- Target.lean (L2's Scratch/C0 fixed; 132 s): nat32_val, cmp_l32n, eq32n, msb_ofInt32, oseg_t0 (76-82),
+  oseg_t1 (83-103, usernodeproc = 0), oseg_t2 (230), oseg_t3 (601), oseg_t4 (536). The fix for the six
+  errors: `have hx : x.msb = b := by simp only [x]; decide` (x is a let-bound literal), plus
+  `simp only [ite_True']` after the `js` in t4. oseg_t4's post now has r8 unconditional:
+  `t.r8 = s.r8 ∧ (0 ≤ compCanon → t.r9 = s.r9)`.
+- Rip2.lean (89 s): c19a105, c19a107, omret/omret' (addrOf 561/632), omtc_target
+  (omret + 13647 = denseMaketargetcell), omtc_target' (omret' + 13366 = ...).
+- ChooseT.lean (154 s): ofInt_lo4, cmp_iz32, u64_toNat_mk, ofNat32_setWidth, ret_val, oseg_tct (563 to 83:
+  tctotal += tcsz, r8d = nc), oseg_ru (561 to 563), oseg_t5 (103 to 442 if eqlev_first = level, else
+  109; post includes `eqlevFirst = level → rax = s.rax`), oseg_h1 (632 to 563, the hinted return:
+  statics `if firsttc[level]! = pos then st else {st with eqlevFirst := level - 1}`).
+- ChooseH.lean (347 s): oseg_h0a (607-610), oseg_h0b (610-622, v08 := level), oseg_h0c (622 to the
+  maketargetcell entry, return 632).
+- ChooseProc.lean (43 s): chooseTarget_false_no/_unh/_h, omtc_bounds (mtc_bounds for any hint < n),
+  OP.rest2/oframe2/orest2_congr, OAtM (state at 540/607) + OAtM.congr, OChosen + OChosen.congr,
+  otail_proc (83 to 442/109), ounh_proc (540 to 83), ohint_proc (607 to 83),
+  abbrevs ocmpOf/ocodeOf/octOf, and
+  ochoose_proc E S ctx st pre nsp chain0 level nc Z s os G hED hED' hal hrdi hrsi hrdx hl1 hln
+    (hpf : PartFacts n level (ncvOf ctx level nc st) (ocmpOf ctx level nc st))
+    (hA : OAtC E S ctx st pre nsp chain0 level nc Z s) (hT : Tabs s)
+    (hk : ∀ s', OChosen E S ctx pre nsp chain0 level (ncvOf ..) (ocodeOf ..) Z (octOf ctx level nc st) s' →
+      ((octOf ..).2.2.2.eqlevFirst = level → s'.rax.setWidth 32 = ofNat 32 (ocodeOf ..)) → Tabs s' →
+      Eventually G ⟨⟨s', if (octOf ..).2.2.2.eqlevFirst = level then addrOf 442 else addrOf 109⟩, os, none⟩) :
+    Eventually G ⟨⟨s, addrOf 76⟩, os, none⟩.
+  OChosen: b, chain, nd with the chain facts, OBody b (NautyStatics ct.2.2.2 ⋆ (Heap ⋆ Z)), OSaved, b.nc = nc,
+  b.code = code, ret slot = level-1, b.tc = ct.1, (ct.1 ≠ -1 → tcsz = ct.2.2.1 ∧ SetRep tw ct.2.1 ∧
+  nd.2.2 = words tw), -1 ≤ ct.1 < n, rsp = E.a, df, r14 = nd.1, r13 = nd.2.1, r15 = 0, r12 = lab,
+  rbp = ptn, ebx = level, r8d = nc.
+Depends on uncommitted: ChooseU.lean (L2), Firstpath/ChooseCall.lean's mtc_call' (K4's diff), and the
+committed-by-lead Compare/CompareProc/CmpLib/Half/Rip.
+Unreached sites discharged here (STATUS rows):
+- usernodeproc call 0x40237d: oseg_t1 (je at 0x402353 taken; bssOf usernodeproc = 0), reached via otail_proc.
+- usernodeproc via 0x402360 from L402c2c (0x402c3c jne): oseg_t4 (usernodeproc = 0).
+- usernodeproc via 0x4025b0..0x402360 (getcanon = 0 path): oseg_t2 (esi = getcanon = 1, jne 0x4025aa taken).
+- je 0x40239d to L4025d0 on getcanon = 0: oseg_t5 (getcanon = 1).
+Pitfalls found: (1) after a cmp with a memory operand, `simp only [hz]` must come after the jcc is stepped
+(the flag sits in the status let); (2) store_at needs the target address `(a' := ...)` given explicitly
+when its proof is `?_`; (3) `simp [hq]` with hq : firsttc[level]! = (maketargetcell .. firsttc[level]!).1
+loops (the RHS contains the LHS): rewrite the ifs with Bool facts instead (chooseTarget_false_h);
+(4) `swap` is not available (no Mathlib).
+NEXT (REMAINING 4-7 unchanged): classification from OChosen at 442 (L4028e0: numcells == n test, then
+the automorphism leaf) and at 109 (L4023a3: comp_canon < 0 → L4025d0 bad leaf; numcells ≠ n → 0x402690
+internal; else 0x4023be canonical-leaf path), then the child loop and return block. Also give the caller
+of ochoose_proc `hpf` (PartFacts of ocmpOf: compareCodes does not touch lab/ptn, so it is the PartFacts
+of st2 after refine), and hED/hal from the Env (E.D = nodeStack n level dR).
+EOF
+echo ok
+
+===== 2026-12-13T00:40:37.118Z agent-a336b72a0ab5f97c2.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 6 (agent L4, 2026-12-13). The classification entry, the bad leaf and the start of the prune
+tail are proved. Nothing is committed. Scratch: /tmp/track4-agent/agL2. Both modules build:
+`lake build Track4.Fn.Search.Othernode.Prune` (which pulls in Classify). No sorry. Axioms of all
+theorems below are within [propext, Classical.choice, Quot.sound] (Scratch/AxL4.lean).
+New worktree files (proof/Track4/Fn/Search/Othernode/):
+- Rip3.lean (385 s, mostly building Fn/Fmptn the first time; it imports Track4.Lib.Target and
+  Track4.Fn.Fmptn): c19aK for K in 111 114 242 250 253 254 255 258 267 268 274 276 277 286 289 294
+  298 299 302 308 444 575, plus ofmret := addrOf 266 and ofmptn_target : ofmret + 14564 =
+  Track4.Fn.denseFmptn (the `call fmptn` at index 265). Leave Rip3 alone; put further c19a lemmas in
+  a new file.
+- Classify.lean (about 3 min with lake env lean):
+  * ostats_load / ostats_store: any statsblk member as a load or a store. The store needs SInv st',
+    bssOf st' = bssOf st, ArraysAt st' = ArraysAt st, and `∀ fr, ∃ fr', setF (statsOf st pre fr) f v =
+    statsOf st' pre fr'`; prove the last with `fun fr => ⟨fr, by funext g; cases g <;> rfl⟩`.
+    ostats_nbl: numbadleaves += 1 at S.stats + 0x20. store_bytes: a store depends only on the toBytes.
+    cmp_le32n: the jle flag on naturals below 2^31.
+  * obadSt level st (maxlevel if deeper, then numbadleaves + 1), and
+    leafExit_bad : leafExit .bad level st = pruneReturn level (obadSt level st).
+  * oseg_c0 (109): pc = if compCanon < 0 then 240 else 113; rcx.setWidth 32 = ofInt 32 compCanon;
+    dmem and all other registers unchanged.
+  * oseg_cn k (hk : k = 113 ∨ k = 443): `cmp %r8d,n; jne`. Needs hr8 : r8.setWidth 32 = ofNat 32 nc
+    and nc ≤ n. pc = if nc = n then addrOf (k+2) else addrOf 292. Nothing else changes.
+  * oseg_bad (240 to 248, pre = false): NautyStatics (obadSt level st) false nsp chain; rax = S.stats
+    (not stated); every other register unchanged. Needs level ≤ n and hrbx.
+- Prune.lean: osave/onewlevel (pruneReturn's save and newlevel, written with Int.ofNat exactly as in
+  HexGraphIso), onewlevel_lt (noncheaplevel ≤ level → onewlevel < level), onewlevel_nonneg
+  (1 ≤ noncheaplevel, 0 ≤ eqlevCanon → 0 ≤ onewlevel). oseg_p0 (248): rdx.setWidth 32 = ofNat 32
+  noncheaplevel; pc = if level = noncheaplevel then 274 else 252.
+PURE FACTS FOR THE LEAF PATHS (NautyVerified.Spec, importable):
+- NodeExit.node_hlt: every unwind the leaf code asks for is < level.
+- NodeProc.proc_eqlevCanon (0 ≤ eqlevCanon), proc_noncheap (1 ≤ noncheaplevel), proc_firstlab,
+  proc_canonlab, proc_cosetindex: all about ct.2.2.2 = octOf's state.
+- GcaOk (from NodeOk ... .2 rfl): gcaFirst < level, gcaCanon < level, noncheaplevel ≤ level.
+- Processnode.classify_eq/classify_cases; LeafInv.
+So newlevel lies in [0, level). The jle 402690 at 0x40257a and the fall-through past the jg at
+0x402688 are therefore never taken, and the tail always ends at L402580 (217) with eax = newlevel.
+IN PROGRESS: oseg_p3 (274 to 217, after the newlevel computation). Draft in
+/tmp/track4-agent/agL2/Scratch/PruneP3.lean; it is NOT in the worktree.
+  Statement: hrdx (edx = noncheaplevel), hr15 : r15.setWidth 32 = if ok then 1#32 else 0#32, nsp = false,
+  1 ≤ nch ≤ level, 0 ≤ eqlevCanon. Post: pc 217, NautyStatics st pre (ok && onewlevel st != gcaFirst),
+  and eax = ofInt 32 (onewlevel st).
+  The steps up to the first cmovg work: two loads (c19a276/277), lea, lea32m1n, the cmp, and
+  hg : (!fl.zf && fl.sf == fl.of) = decide (eqlevCanon < allsame), proved with sw32_64, cond_g32,
+  toInt32_ofInt and toInt32_ofNat. After `rename_i d fl`, clear_value d fl BEFORE stepping the
+  cmov/jcc; otherwise whnf times out.
+  OPEN: lea32m1's omega proof hits a kernel "deep recursion", even with maxRecDepth 100000.
+  Re-prove it another way (e.g. rw [← hr]; bv_omega, or via BitVec.toInt). Then step the cmovg; rax
+  is a let `v`. Prove v = {toBitVec := setWidth 64 (ofInt 32 (osave st))} with zetaDelta and hg,
+  then clear_value and subst. Then the cmp edx,eax and cmovge give onewlevel the same way. Then the
+  test of r15d, the je 214, the cmp with gca_first (c19a286), and the needshortprune := 1 store
+  (c19a289, NautyStatics.store .needshortprune 1 with nsp' = true). Then the jg to 217 (taken by
+  onewlevel_lt), or 214 then jle (not taken).
+REMAINING after oseg_p3 (prune tail):
+- 252-273: fmptr/worktop. If fmptr == worktop (autos.size = 500 = wsCap), L402af3 (569-575)
+  sets fmptr -= 16M. Model that state as {st with autos := st.autos.pop}: bssOf fmptr matches, and
+  AutosAt weakens to 499 pairs. pushAuto st p = (that state's autos).push p (size 500). Then the
+  pushes, the `call fmptn` (dense_fmptn_spec, Call 80; its stack arg is n; rcx = fmptr,
+  r8 = fmptr + 8M, edx = noncheaplevel, rdi = lab = r12, rsi = ptn = rbp), then the pops and
+  fmptr += 16M. This needs an AutosAt lemma (none exists yet): carve the two M-word blocks at
+  ws + 8*(2M*k) and + 8M out of ArrCap 8 ws (words ww) (2*500*M) capD, then put them back with the
+  SetRep of fmptn's two sets. bssOf_setF_fmptr (Lib/NautyState.lean:1251) handles the static.
+  r15d := 1 on this path (ok = level != noncheaplevel, matching pruneReturn's ispruneok).
+- Return block 217/219-228: ret slot := eax, eax := ret slot, add 0x58, six pops, ret. There is
+  no Firstpath epilogue to copy; build SysV.Ret from OSaved (Frame.lean) and Outer/Env.
+- The other classifications: 442 (eqlev_first == level): oseg_cn 443, then the workperm scatter
+  loop 445-458 and the isautom/gca_first >= noncheaplevel test at 460. The canonical path at 115
+  (L4023be): sr slot := 0, then comp_canon == 0 and the canonlevel test, then updatecan/testcanlab
+  (L402d65) or the better-leaf install 122-185. The install includes the SSE copy loop 132-169,
+  canoncode[level+1] := 0x7fff, and the usercanonproc test at 186 (bssOf usercanonproc = 0, so
+  0x402560 is not reached; it jumps to 248).
+- The internal path at 292: needshortprune = nsp = false, so the jne to L402a29 is not taken.
+  Then the cheapautom dispatch at 301 (DispatchBundle.cheapautom; Firstpath/Cheap.lean is the
+  template), nextelement at 310, and the child loop from 315 on.
+EOF
+echo done
+
+===== 2026-12-13T01:06:52.367Z agent-aaae830c09ba555b9.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 7 (agent L5, 2026-12-13). Nothing committed. Three new worktree files in
+proof/Track4/Fn/Search/Othernode/, all build in scratch /tmp/track4-agent/agL2
+(`lake build Track4.Fn.Search.Othernode.{Newlevel,Ret,Autos}`), no sorry, axioms within
+[propext, Classical.choice, Quot.sound] (Scratch/AxL5.lean). Track4.lean does not import them yet.
+- Newlevel.lean (imports Prune; 300 lines, ~52 s):
+  * lea32m1i / lea32m1 / lea32m1n: the 32-bit `lea -1(%r),%e` WITHOUT omega on bitvectors
+    (BitVec.setWidth_add, then ofInt_add). This fixes the kernel deep recursion.
+    toInt32_ofInt, toInt32_ofNat, eq32ni (ofNat 32 a = ofInt 32 b ↔ b = a, bounded).
+  * oseg_p214 (214 -> 217): `cmp %eax,%ebx; jle 402690` is NOT taken, given
+    eax.setWidth 32 = ofInt 32 nl, -1 ≤ nl < level < 2^31, ebx = level. Post: pc 217, regs, dmem
+    and df unchanged. Use it for EVERY leaf path that reaches L402578 (indices 284, 286, 510, 812,
+    816 and 844). Bound the unwind value with onewlevel_lt, or with GcaOk (gcaFirst/gcaCanon < level).
+    This is the "jle at 0x40257a never taken" fact.
+  * oseg_p3 (274 -> 217) is proved as drafted: pc 217, NautyStatics st pre
+    (ok && onewlevel st != gcaFirst) chain ⋆ R, eax = ofInt 32 (onewlevel st); rsp, df, rbx, rbp,
+    r12-r15 unchanged. (Statics nsp = false on entry.) On the fmptn path apply it to
+    st' = pushAuto st _ : the scalars it reads are the same.
+  * Tricks: after a cmov, `rename_i v0; have : v0 = … := by simp only [v0, hg, …]`, then
+    clear_value and subst. For a jcc on clear_value'd flags, state the fact about fl.zf (etc.),
+    not about the difference d. When omega sees two different `↑level` atoms after `sym`, prove
+    the Int bounds BEFORE `sym` and pass them as terms.
+- Ret.lean (imports Newlevel; 10 s):
+  * oret_mem: frame ⋆ (Outer E ⋆ X) gives Owned 8 E.r ⋆ (Reserve E.D E.r ⋆ X). osaved_reg.
+  * oseg_ret (219 -> ret): given hD : 136 ≤ E.D, hD' : E.D < 2^64, rsp = E.a, df = false,
+    OBody E b X s and OSaved E b. Post: t.pc = E.ra ∧ SysV.Ret E.D X E.ra E.t t.data ∧
+    eax = ofInt 32 (b .ret).
+  * oseg_ret217 (217 -> ret): the same, with eax kept: rax.setWidth 32 = w gives the same w on
+    return. Both are chunk019 step1 lemmas. To use them in the process: run019 does not apply,
+    because pc leaves the chunk. Do what firstpath's or Isautom's dense spec does at its ret:
+    chunk019_eventually, then ProcSpec.of_step1-style lifting. CHECK how the process-level body
+    lemma (`hk` continuations) turns the step1 Eventually into Proc.step; this is not done yet.
+- Autos.lean (imports Firstpath.Alloc; 3 s):
+  * autosAt_carve (h : m =⋆ AutosAt ws M capD autos ⋆ Q) (hk : autos.size < 500) :
+    ∃ wf wm F, (m =⋆ CellsAt 8 (cellAddr 8 ws (2*M*size)) (words wf) M ⋆
+      (CellsAt 8 (cellAddr 8 ws (2*M*size + M)) (words wm) M ⋆ (F ⋆ Q))) ∧
+    ∀ p wf' wm' m', SetRep wf' M p.1 → SetRep wm' M p.2 → (m' =⋆ the same with wf' wm') →
+      m' =⋆ AutosAt ws M capD (autos.push p) ⋆ Q.
+    Here cellAddr 8 ws j = ws + ofNat 64 (8*j), which is exactly bssOf's fmptr pointer.
+  * autosAt_pop (AutosAt autos → AutosAt autos.pop), and pop_push_eq_set
+    (a.size = k+1 → a.pop.push p = a.set! k p): with k = wsCap - 1 = 499, this is pushAuto's full case.
+    setRep_congrM.
+DESIGN ISSUE FOR THE LEAD (blocks the fmptn call): dense_fmptn_spec needs
+pf.toNat + 8*M < 2^64 and pm.toNat + 8*M < 2^64 for pf = ws + 8*(2*M*k). Nothing in
+NautyStatics bounds S.ws. NaugraphAt has dnwork only as a static value, with no DynBlock bound, and
+SLoc.Ok has pAlt only for `active`. Suggested fix: add a field
+`wsLt : S.ws.toNat + 8 * S.capD ≤ 2 ^ 47` to SLoc.Ok, as pAlt does. Then the bounds follow, because
+M < 2^25 and 2*500*M ≤ capD. fmptr == worktop iff size = 500 needs no bound:
+16*M*k < 2^64 for k ≤ 500.
+NEXT STEPS (in order):
+1. Prune tail 252-273 (+569-575), chunk-level. 252: rcx = fmptr (c19a253), cmp with worktop
+   (c19a254), r9d = m (c19a255), je 569 iff size = 500 (worktop = ws + 8*(2*500*M)).
+   569-575: fmptr := rcx - 16M (c19a575), i.e. bssOf_setF_fmptr with st' = {st with autos :=
+   st.autos.pop}, where hs holds because autos is not among the first 11 scal entries. Then jmp 256.
+   256-265: n (c19a258), sub 8, push rsi=n (the StackInt arg), rdi = r12 = lab, r8 = rcx + 8M,
+   r15d := 1, rsi = rbp = ptn, call (ofmptn_target in Rip3). Carve the frame with
+   obody_call E k d (pushes k = 16) as Refcall/Target do, carve the arrays (lab/ptn CellsAt from
+   ArraysAt; see how Target/Refcall carve RefineMem) and autosAt_carve, call dense_fmptn_spec through
+   call_proc, then write back. 266-273: eax = m (c19a267), edx = noncheaplevel (c19a268), 2 pops,
+   fmptr += 16M (c19a274; bssOf_setF_fmptr with st' = pushAuto st (fmptn …)). Then oseg_p3 on
+   pushAuto st … with ok = true (r15d = 1), and oseg_ret217.
+   The pruneReturn bad/better result is then: unwind (onewlevel st).toNat with (ispruneok && …),
+   and exitValue gives eax = onewlevel (≥ 0 by onewlevel_nonneg).
+2. Still open from UPDATE 6: the 442/115/292 paths, the child loop and the body lemma. Unreached
+   sites: pruneset 0x4028d3 (doschreier = 0), addgenerator 0x402d22/0x402f74 (doschreier = 0),
+   writeperm 0x402d01/0x402f4c (writeautoms = 0), usercanonproc 0x402560 (bssOf usercanonproc = 0,
+   test at 186; the je at 188 goes to 248). None of these is discharged yet.
+EOF
+echo ok
+
+===== 2026-12-13T01:09:03.748Z agent-aaae830c09ba555b9.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+- ADDENDUM (L5): Canonproc.lean (imports Ret; 17 s) proves oseg_uc (index 186 -> 248) and
+  c19a187. usercanonproc = 0 (bssOf, rfl), so the je at 0x4024ee is taken and the call at
+  0x402560 is NOT reached. Before the je, the v08 slot := rax.toInt (a dead store). Post:
+  pc 248, OBody E (setF b .v08 rax.toInt) (NautyStatics … ⋆ Y), regs and df unchanged.
+  This DISCHARGES usercanonproc 0x402560 at the chunk level; it still has to be wired into the
+  better-leaf path. Axioms clean.
+  Index convention: line k+1 of idx.txt is index k. A LABEL is a step of its own (kstep 2 from a
+  label index); the instruction at index 186 has no label in front, so it needs kstep 1.
+EOF
+echo done
+
+===== 2026-12-13T01:55:58.249Z agent-abb4ebd5bbbc9658d.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 8 (agent L6, 2026-12-13). Nothing committed. Three new worktree files in
+proof/Track4/Fn/Search/Othernode/; all build in scratch /tmp/track4-agent/agL2 with
+`lake build Track4.Fn.Search.Othernode.PruneProc` (pulls in Fmseg, Fmproc). No sorry. Axioms of all
+19 main theorems are within [propext, Classical.choice, Quot.sound] (Scratch/AxL6.lean, axl6.log).
+Track4.lean does not import them yet. They use the new SLoc.Ok.wsLt field.
+- Fmseg.lean (imports Ret, Autos, Rip3; 463 lines, 160 s). Chunk-level segments over nauty.c's
+  statics opened as `nautyR.At bs ⋆ R` for any bs (needed because the `fmptr == worktop` store
+  happens before the workspace changes, so NautyStatics does not hold in between):
+  * wsAt ws M k := ws + ofNat 64 (8*(2*M*k)) (abbrev; equal to cellAddr 8 ws (2*M*k) by rfl).
+    wsAt_eq_top (k ≤ 500, 0 < M < 2^25: wsAt = worktop ↔ k = 500), wsAt_pred, wsAt_succ,
+    ofNat32_add_self, lea_2x (the 32-bit `lea (%r,%r,1),%e` term as kstep leaves it), fmul8 (the
+    64-bit `lea (%rcx,%rax,8)` term).
+  * oseg_f0 (252): pc = if k = 500 then 569 else 256; rcx = wsAt ws M k; r9d = M; dmem, rsp, df,
+    rdx, rbx, rbp, r12-r15 unchanged. Hyps: bs .fmptr = ptr (wsAt ws M k), bs .worktop, bs .m = M.
+  * oseg_f1 (569 to 256): memory nautyR.At (setF bs .fmptr (ptr (wsAt ws M (k-1)))) ⋆ R,
+    rcx = wsAt ws M (k-1).
+  * oseg_f2 (256 to fmptn's entry, pc = addrOf 266 + 14564): memory
+    Owned 8 (E.a-24) ⋆ (Owned 8 (E.a-16) ⋆ (nautyR.At bs ⋆ R)) becomes
+    RetCell (addrOf 266) (E.a-24) ⋆ (StackInt (E.a-16) nn ⋆ (nautyR.At bs ⋆ R)); rsp = E.a-24,
+    rdi = r12, rsi = rbp, r8 = rcx + 8M, r15d = 1, rcx r9 rdx rbx rbp r12-r14 kept.
+  * oseg_f3 (266 to 274): the pops, fmptr += 16M: Owned 8 (E.a-16) ⋆ (Owned 8 (E.a-8) ⋆
+    (nautyR.At (setF bs .fmptr (ptr (pf + ofNat 64 (8*(2*M))))) ⋆ R)); rsp = E.a; edx = nch.
+- Fmproc.lean (imports Fmseg; 358 lines, ~3 min):
+  * sinv_autos (SInv {st with autos := a}), autos0 st (= pop if size = 500, else autos),
+    autos0_size, pushAuto_with (pushAuto st p = {st with autos := (autos0 st).push p}, from
+    wsCap = 500 and size ≤ 500), pruneReturn_eq:
+      pruneReturn level st = if level = st.noncheaplevel then (.unwind (onewlevel st).toNat false, st)
+        else (.unwind (onewlevel st).toNat (onewlevel st != st.gcaFirst), pushAuto st (fmptn st.lab st.ptn st.noncheaplevel n))
+  * ORestA, nrest_split (NautyRest = lab ⋆ (ptn ⋆ (AutosAt ⋆ ORestA))), orestA_autos (rfl),
+    autosAt_size(2), wsAt_bound (from wsLt and capWs: fmptn's pf/pm no-wrap bounds), sep_mid,
+    sep_mid2, owned16.
+  * ofm_tail (256 to 274, process): the fmptn call through ProcSpec.call (ProcSpec.tabs
+    dense_fmptn_spec), with autosAt_carve applied to the AutosAt SUBMEMORY with Q := emp (its
+    back-function is tied to its frame Q, which the call changes). Continuation gets
+    nautyR.At (bssOf {st with autos := a0.push p}) and AutosAt (a0.push p).
+  * ofm_proc (252 to 274, process): from OBody E b (NautyStatics S ctx st false false chain ⋆ Y)
+    to hk on OBody E b (NautyStatics S ctx (pushAuto st (fmptn st.lab st.ptn st.noncheaplevel n))
+    false false chain ⋆ Y), rsp = E.a, df, edx = nch, r15d = 1, rbx/rbp/r12/r13/r14 kept.
+    Hyps: 240 ≤ E.D < 2^64, E.r % 16 = 8, 1 ≤ nch, rsp = E.a, df = false, edx = nch,
+    r12 = S.lab, rbp = S.ptn, Tabs.
+- PruneProc.lean (imports Fmproc):
+  * pushAuto_eqs, onewlevel_pushAuto, obadSt_eqs.
+  * oprune_proc E S ctx st chain level b Y s os G (hED : 240 ≤ E.D) hED' (hal : E.r.toNat % 16 = 8)
+      (hl : level < 2^31) (hnc1 : 1 ≤ nch) (hncl : nch ≤ level) (hec : 0 ≤ eqlevCanon)
+      (hB : OBody E b (NautyStatics S ctx st false false chain ⋆ Y) s) (hsv : OSaved E b)
+      hrsp (rsp = E.a) hdf hrbx (ebx = level) hr12 (= S.lab) hrbp (= S.ptn)
+      (hr15 : r15.setWidth 32 = 0#32) hT
+      (hk : ∀ t, SysV.Ret E.D (NautyStatics S ctx (pruneReturn level st).2 false
+          (exitValue level (pruneReturn level st).1).2 chain ⋆ Y) E.ra E.t t →
+        t.rax.setWidth 32 = ofInt 32 (exitValue level (pruneReturn level st).1).1 → Tabs t →
+        Eventually (Proc.step denseImage) G ⟨⟨t, E.ra⟩, os, none⟩) :
+      Eventually (Proc.step denseImage) G ⟨⟨s, addrOf 248⟩, os, none⟩
+    This is the prune tail AND its return lifted into the process (task 2 done: run019 works
+    with pc = E.ra as the post; lift does not care that pc leaves the chunk).
+  * obad_proc: the same from 240 (adds hln : level ≤ n), with leafExit .bad level st in hk.
+NOTES / PITFALLS
+- r15d must be 0 at 240/248 (ok = false when level = noncheaplevel): OChosen gives r15 = 0.
+- `rw [bssOf_setF_fmptr (st := …) (st' := …) k hk rfl]`: give `st` explicitly, else `rfl` for hs
+  unifies st := st'. Unfold wsAt first (`simp only [wsAt] at h`).
+- Nested `sep_mono (fun _ h => h) (fun _ h => sep_mono …)` infers eta-expanded lambdas
+  (`fun x => Owned 8 a x`) that ac_rfl/fp_conv cannot match: use sep_mid/sep_mid2 with (Q' := …).
+- A structure-instance field value split across lines (`{ st with autos :=\n a.push (f …) }`)
+  does not parse: parenthesize the value. `simp only at h1 …` cannot continue on the next line.
+- A memory read-modify-write (`add %rax,mem`) under kstep needs two h_mem/h_len pairs
+  (load_sep then store_sep), each followed by `kstep 0`; then `rename_i v st`.
+- 32-bit `mov` of a static then `push`: Firstpath.push32 gives the StackInt witness.
+REMAINING (in order)
+1. Better leaf (115 to 186): sr slot := 0, comp_canon == 0 / canonlevel test, updatecan +
+   testcanlab (L402d65) or the install 122-185 (SSE copy loop 132-169, canoncode[level+1] :=
+   0x7fff), then oseg_uc (186 to 248) and oprune_proc. Needs the better-leaf leafExit equation
+   (like leafExit_bad) relating leafExit .better to pruneReturn of the installed state.
+2. 442 (automorphism leaf), 292 internal path (needshortprune test at 293: nsp = false so the jne
+   to L402a29 is not taken; cheapautom dispatch call at 301 (Firstpath/Cheap.lean template);
+   noncheaplevel := level+1 if it returns 0; nextelement at 310 (js 402584 if none)); child loop
+   from 315; the othernode0 body lemma for nodes_spec (Spec.lean: hbody).
+3. Unreached sites still open (none discharged this session): pruneset 0x4028d3 (doschreier = 0),
+   addgenerator 0x402d22/0x402f74, writeperm 0x402d01/0x402f4c (writeautoms = 0). usercanonproc
+   0x402560 is discharged by oseg_uc (L5) at chunk level; it becomes part of the contract once the
+   better-leaf path calls oseg_uc.
+EOF
+echo appended
+
+===== 2026-12-13T02:45:06.211Z agent-a3d6f433f825366c1.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+
+UPDATE 9 (agent L7, 2026-12-13). Nothing committed. Three new worktree files in
+proof/Track4/Fn/Search/Othernode/ (Track4.lean does not import them). Scratch /tmp/track4-agent/agL2.
+Better.lean is built there (`lake build Track4.Fn.Search.Othernode.Better`); check the other two
+with `lake env lean <file>` (each takes 4 to 8 min). See STATUS AT STOP below for what compiles.
+- Better.lean (imports PruneProc, Canonproc, Refine1.PlaceQuad; 3 s; no errors):
+  * obetSt level sr st := install level sr (maxlevel-updated st);
+    leafExit_better : leafExit (.better sr) level st = pruneReturn level (obetSt level sr st).
+  * OArrX S ctx st (ArraysAt minus lab, canonlab, canoncode, canong); arrays_split;
+    canongAt_mono (samerows can only go down).
+  * oinst_carve (h : m =⋆ NautyStatics S ctx st pre nsp chain ⋆ R) : ∃ fr K,
+      (m =⋆ nautyR.At (bssOf .. st .. fr) ⋆ (CellsAt 4 S.lab (arrInt st.lab) n ⋆
+        (CellsAt 4 S.pCL (arrInt st.canonlab) n ⋆ (ArrCap 2 S.pCC (arrInt st.canoncode) (n+2) S.capCC ⋆ (K ⋆ R))))) ∧
+      ∀ st' fr' m', SInv st' → st'.lab = st.lab → st'.canong = st.canong → st'.samerows ≤ st.samerows →
+        OArrX S ctx st' = OArrX S ctx st → StatsAt S.stats st' pre = StatsAt S.stats st pre →
+        (m' =⋆ the same with st' (bssOf st' fr', arrInt st'.canonlab, arrInt st'.canoncode)) →
+        m' =⋆ NautyStatics S ctx st' pre nsp chain ⋆ R.
+    Use it at index 132 (or 130), on the state after the maxlevel/canupdates stores, with
+    st' = obetSt level sr st0. The 170-186 segment writes the scalars to the OPEN region
+    (nautyR.At bs, bs evolving by setF), which avoids SInv for the intermediate states.
+- BetterSeg.lean (imports Better): oinstB bs level sr (the five setF's), c19a172/175/177/181/182/183/184,
+  bsc2 and macro `bsaddr` (the daddr simp set plus ofInt 64 ↑2 = 2#64, needed for scaled-index
+  addresses: daddr alone leaves `(↑k % 2^64).toNat` atoms that omega cannot use),
+  oseg_b5a (170 to 178: canoncode[level+1] := 0x7fff (2-byte cell store in CellsAt 2 pCC),
+  gca_canon := level, edi = getcanon = 1), oseg_b5b (178 to 186: eqlev_canon, canonlevel,
+  comp_canon := 0, samerows := b .sr from the frame slot; je on getcanon not taken; needs
+  maxHeartbeats 16000000), oseg_b5 (170 to 186, the composition through eventually_trans).
+  Memory form: nautyR.At bs ⋆ (CellsAt 2 pCC vcc (n+2) ⋆ ((oframeR E.a).At b ⋆ K)).
+  The 64-bit `lea (%rdx,%rdx,1),%rax` at 179 must be normalized right after it (simp only
+  [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, Track4.Fn.ofInt_zero64,
+  BitVec.add_zero]), or the following kstep times out.
+- BetterCopy.lean (imports Better): ocp vs wd i (the first i cells copied), ocp_succ, ocp_full,
+  ocp_quad, OCp (memory CellsAt 4 pL vs n ⋆ (CellsAt 4 pD (ocp vs wd i) n ⋆ K), plus r12 rdx rsp
+  rbx rbp r9 r13-r15 df kept from s0), OCp.mk', cp_bytes, bsc1/bsc4 and macro `bcaddr`.
+  ocs_step (714, scalar L402d50 iteration; CPS with hk at `if i+1<n then 714 else 720`) and
+  ocq_step (146, the movdqu/movups iteration; uses Refine1.Place.cells_quad/store_quad'/qx_val/
+  ckpt'/Hd/ofN64_inj, hk at `if j+1<n/4 then 146 else 152`).
+STATUS AT STOP: see the last lines of this update (agent L7 appends them).
+REMAINING for the better leaf (in order):
+ a. Loops: induction over ocs_step (i from 0 to n, then 720 `jmp 170`), entry 710-713
+    (esi = r9d = n, eax = 0); induction over ocq_step; the tail 152-169 (up to 3 cells at
+    4*(n/4)+0..2; 32-bit lea at 160 (lea32m1i-style), signed jle on r9d); the entry 132-145
+    (canonlab load c19a133 = 0x40240f, the alias jbe at 137: split on the flag, both branches
+    are correct; the jbe at 140 needs n-1 >u 2 → n ≥ 4 for the SSE path, see Refine1/PlaceCopy
+    alias_spec for cond_b32/cond_z32). Then ocp_full turns the result into CellsAt 4 pCL vs n.
+ b. 124-131 (oseg_b3): copy oseg_bad (Classify) with rdx = stats and canupdates at stats+0x38
+    (write an ostats_cu like ostats_nbl), test r9d,r9d jle 170 (n = 0).
+ c. 115-123 and 656-665 (L402c5c): sr slot := 0; test ecx: jne 656; canonlevel cmp (c19a120,
+    c19a121), jge 721 (updatecan/testcanlab path L402d65); 122 comp_canon := 1 (c19a123), rdx =
+    stats (c19a124). At 656: rax = rdx = stats, r9d = n (c19a658/659), jg 124 if compCanon > 0,
+    else the bad leaf at 244/246 (needs an oseg_bad variant entered after the cmp at 242).
+ d. Pure: SInv (obetSt ..), bssOf (obetSt ..) fr = oinstB (bssOf (cu-state) fr) level sr (funext;
+    cases; rfl), StatsAt equality, arrInt (canoncode.set! (level+1) 32767) via
+    Firstpath.arrInt_set!. Then the process lemma obetter_proc: oseg chain 115..186, oseg_uc
+    (186 to 248), oprune_proc with leafExit_better, mirroring obad_proc.
+ e. 721-739 (updatecan via dispatch+0x10, testcanlab via dispatch+0x8 with rcx = &sr slot; the
+    result goes to comp_canon and to 656), and 740 on (autoCanon: scatter canonlab, fmperm,
+    orbjoin, writeautoms = 0 discharges writeperm 0x402f4c, userautomproc 0x402ed2 via UA,
+    doschreier = 0 discharges addgenerator 0x402f74).
+Items 2-4 of the task (442/292 paths, child loop, body lemma) are untouched.
+EOF
+echo done
+
+===== 2026-12-13T03:25:53.559Z agent-a3d6f433f825366c1.jsonl =====
+cat >> /tmp/track4-agent/HANDOFF-othernode.txt <<'EOF'
+STATUS AT STOP (L7):
+- Better.lean: builds (olean in agL2), no errors, no sorry.
+- BetterSeg.lean: builds (`lake build Track4.Fn.Search.Othernode.BetterSeg` ok, about 8 min), no
+  sorry. Axioms of leafExit_better, arrays_split, canongAt_mono, oinst_carve, oseg_b5a, oseg_b5b,
+  oseg_b5 are [propext, Classical.choice, Quot.sound] (Scratch/AxL7.lean).
+- BetterCopy.lean: NOT verified. Run 4 (bc4.log, 4M heartbeats): ocs_step timed out at its
+  `kstep 3` (add, cmp, jne after the cell store); ocq_step had only two small errors, both fixed
+  since (the final OCp built field by field, `hv` with `hr`/`hrcx`). Run 5 (bc5.log, ocs_step at
+  maxHeartbeats 16000000) was still running when L7 stopped: check `grep '^EXIT\|error' bc5.log`.
+  If ocs_step still times out, split its tail as the N6/K9 pitfall says: kstep 1 (add), name and
+  subst rax; kstep 1 (cmp), `rename_i d fl`, prove fl.zf = decide (n = i+1), clear_value; then
+  kstep 1 (jne). Or cut ocs_step in two declarations at index 717.
+EOF
+echo ok
+
+UPDATE 10 (agent L9, 2026-12-13). Scratch ~/track4-scratch/agL2. c19.txt there is the chunk019 listing by index (labels count).
+COMMITTED or BUILT (no sorry): BetterCopy.lean (ocs_step fixed: ckpt' after the store, explicit value via
+cp_val, kstep 1 per add/cmp/jne; ocq_step hv normalisation), BetterLoop.lean (ocs_loop, ocq_loop,
+ocs_path 710->170, ocq_entry 141->152, otail2 163->170, helpers ocl_sw64 oq_rcx ot_zf ot_lea1 od4 od8, macro otaddr,
+c19a133), BetterStats.lean (d32226d: obcuSt, ostats_cu, otest_le32, oseg_b3t 128->, oseg_b3 124 -> if n=0 then 170 else 132,
+CPS), BetterPure.lean (0fdaaef: obetSt_sinv, obet_bss, obet_stats, obet_arrx, obet_fields).
+NOT YET BUILDING: BetterTail.lean (imports BetterLoop): ot_zf8, ot_sw64n, ot_and_m4, odm1, od1, otail1 (156),
+ocq_tail (152), OCpOut + OCpOut.of, ocopy_b (138->170), ocopy (132->170). Last check bt8.log: only error is
+"(kernel) deep recursion detected" at ocopy_b's first `sym =>` (line ~283); everything else elaborates.
+Suspects: the hra proof (bv_omega over the 32-bit lea -0x1(%r9) with odm1 = -1#64), or the subst-heavy haves after
+ckpt'. Next step: sorry hra to bisect; if hra, prove it via a pure helper lemma (setWidth 32 (x + -1#64) = ofNat 32 (n-1)
+from x.setWidth 32 = ofNat 32 n, n ≥ 1) applied after simp, like ot_lea1. If the kernel keeps recursing, split ocopy_b
+again at 139 (after the lea).
+Pitfalls learned: register reads appear as BitVec.ofNat 32 ((BitVec.ofNat 64 (x.toBitVec.toNat >>> 0)).toNat >>> 0)
+(normalise with Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq, Refine1.Place.u64_ofNat, then state
+hyps as x.toBitVec.setWidth 32 = ...). When passing a continuation/lemma whose state is a literal (status changed by
+cmp/test), `_` for the state gets solved from later hyps: give the literal state explicitly or use `refine L _ ?_ ?_ ...`.
+`test r,r; jle` with symbolic value: subst the value, simp msb/zf to literals by cases on n = 0, then kstep 1.
+`split` fails on Effects.All (if ..): use by_cases + simp only [hc, ↓reduceIte].
+REMAINING (better leaf): obetter_seg 124->186: oseg_b3, then oinst_carve on obcuSt state (bs = bssOf .. (obcuSt) fr,
+pCL via rfl), ocopy (n>0) or CellsAt 0 congr (n=0), oseg_b5 (ArrCap 2 pCC = CellsAt ⋆ Owned by rfl; frame from R as in
+obad_proc), close with oinst_carve.2 at st' = obetSt level sr st using BetterPure (needs b .sr = sr, sr ≤ st.samerows; on
+the 115->124 path sr = 0 from the movl at 116). Then obetter_proc: oseg_uc (186->248), oprune_proc + leafExit_better.
+Then 115-123 / 656-665 classification, 721/740 paths, 442/292, the child loop, the body (task items 2-5): untouched.
+L9 bisect result: with hra sorried (Scratch/BTbis.lean, btbis.log) the kernel deep recursion at ocopy_b persists, so hra is
+NOT the cause. Next suspects in ocopy_b: the `fe`/f* haves (subst hs over the post-lea literal), or the kstep over
+`cmp $2,%eax` + jbe. Bisect further by sorrying the two branch bodies, or split ocopy_b at 139/141 (separate declarations
+for the lea, the cmp/jbe decision, and each branch). ocopy itself (132->138 and the alias test) elaborates and passes the kernel.
+L9 STOP (context).
+
+UPDATE 11 (L10, 2026-12-13). Scratch ~/track4-scratch/agL2. All files below build (lake build), no sorry, axioms
+[propext, Classical.choice, Quot.sound]. Lead committed BetterTail+BetterEntry (8d4a91f), BetterLeaf (f66b84d);
+Rip4, LeafCanon, LeafDispatch reported, commit pending.
+- Kernel deep recursion at ocopy_b FIXED: cause was the f-haves `subst hs; exact hr12` after ckpt' over the 32-bit
+  lea at 138 (the kernel compares post-lea regs with s.regs structurally and recurses into the lea value). Fix: after
+  `kstep 1`, `simp only [address_size, ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq, ofInt_zero64,
+  BitVec.add_zero, odm1]` on the goal, prove the fact about the value, then `generalize <value> = w at h ⊢`; no ckpt'.
+  Pass `_` for states and prove register hyps with `exact hr12`. Use this pattern after any 32-bit lea.
+- BetterEntry.lean: ocopy_b (138), ocopy (132->170). BetterTail.lean keeps otail1, ocq_tail, OCpOut(.of).
+- BetterLeaf.lean: obetter_seg (124->186 chunk-level, NautyStatics (obetSt level sr st)), obetSt_eqs,
+  obetter_proc (124 -> return, hk on leafExit (.better sr); discharges usercanonproc 0x402560 via oseg_uc).
+- Rip4.lean: c19aK for 120 121 123 124 658 659 723-729 732-737 741 742 (label 124 = 0x4023f2).
+- LeafCanon.lean: oseg_s0 (115), oseg_s119 (119 -> 721 / 124 with compCanon := 1), oseg_s656 (656 with ecx=1 -> 124),
+  ocanSt, ocanon_proc (115 -> better return or hk721).
+- LeafDispatch.lean: OLeafAt, oleaf_proc (109 from OChosen: hkbad / hkint (292, OChosen) / hkb / hk721).
+REMAINING (my scope, leaf classification):
+ 1. 721-739: updatecan via call *dispatch+0x10 (UpdatecanC, Call 128: GraphAt g, CanongAt canong samerows, CellsAt
+    canonlab, NaugraphAt, Heap; rdi=g, rsi=canong, rdx=canonlab, ecx=samerows, r8d=m, r9d=n), then samerows := n,
+    testcanlab via *dispatch+0x8 (TestcanlabC, Call 144: GraphAt c=canong, CellsAt lab=r12, cell 4 psr = sr slot at
+    0x4c(%rsp)=E.a+0x4c via lea, rcx=psr), comp_canon := eax, ecx := eax, jne 656. Templates: Firstpath/Cheap.lean
+    seg_ch1 (dispatch call, owned_pull/RetCell), Refcall/Docall for frames; DispatchBundle.updatecan/.testcanlab.
+    Classify: compCanon := testcanlab.1, canong := updatecan .., samerows := n, sr := testcanlab.2.
+ 2. 656 with compCanon ≤ 0 (only from 721): cmp esi(maxlevel),ebx; jg 244 else 246 -> bad tail (oseg_bad suffix).
+    And 656 with compCanon = 1 from 721 -> obetter_proc with sr = testcanlab.2 (needs sr ≤ samerows (=n)).
+ 3. 740+: autoCanon (scatter canonlab into workperm, fmperm, orbjoin, writeautoms=0 -> writeperm 0x402f4c not reached,
+    userautomproc 0x402ed2 via UA, doschreier=0 -> addgenerator 0x402f74 not reached). Coordinate with L11 (owns 442
+    autoFirst, 292 internal, child loop, return block; files Auto*, Internal*, Child*, Ret*).
+ 4. Classify equations: relate oleaf_proc's cases to Processnode.classify ctx level nc st (eqlevFirst != level):
+    compCanon<0 -> .bad st; nc≠n -> .internal; compCanon>0 or (=0, level<canonlevel) -> (.better 0, ocanSt st).
+ 5. body_other_full (mirroring firstpath body_first_full in LeafM.lean): not started; L11 suggested L10 assemble it.
+
+UPDATE (L11, 2026-12-13). Internal path 292 -> 320 in the process. Scratch ~/track4-scratch/agL11
+(its .lake/build was copied from agL2). New files in Othernode/, none committed:
+- InternalA.lean (BUILDS, no sorry, axioms clean):
+  - oseg_i0 (292 to cheapautom's entry): needshortprune = 0 since nsp = false, so the jne at
+    0x40269a to L402a29 (the shortprune at 0x402a4e) is NOT reached. Needs NautyStatics ... pre false.
+  - oseg_i1 (302 to 307: noncheaplevel := level+1 unless cheapautom says yes), c19a306.
+  - oseg_i2 (307 to nextelement's entry, pc = addrOf 311 + 12825).
+- InternalB.lean (BUILDS, axioms clean):
+  - lea32p1.
+  - oseg_i3 (311: v08 := lo4 v _, r15 = setWidth 64 (ofInt 32 v); pc = if v < 0 then 219 else 315).
+  - oseg_i4a (315: the 32-bit lea, ON ITS OWN, with post ∃ v, data = {s with rax := v}).
+  - oseg_i4 (316 to 320: tcThis := r14, r14 = r12 (lab), r12 = setWidth 64 (ofNat 32 (level+1))).
+- InternalP.lean (BUILDS, axioms clean):
+  - OAtI and OAtN: the state at 307 and at 311. Same as OChosen with tc ≥ 0 and the target-cell
+    words tw explicit; r8, r15 and rax are dropped; OAtN adds NextSpec on eax.
+  - onret0 / onret0_target.
+  - oint_cheap: OChosen E S ctx pre false chain0 level nc code Z ct s at 292, with htc : ct.1 ≠ -1,
+    hrsi : E.t.rsi = S.ptn and hrdx. Goes to OAtI ... (cheapCheck false level ct.2.2.2) at 307.
+  - oint_next: OAtI at 307 to OAtN at onret0 (= addrOf 311).
+- InternalQ.lean (checking at stop; see the STATUS line below):
+  - OAtL E S ctx pre chain0 level nc Z tc tv1 cl st tv s: the loop head at 320. Contents:
+    b.nc = nc; ret slot = level-1; b.tc = tc; b.tcThis = nd.1.toInt; ∃ w, b.v08 = lo4 tv1 w;
+    SetRep tw M cl; nd.2.2 = words tw; 0 ≤ tc < n; rsp = E.a; df; r13 = nd.2.1; r14 = E.t.rdi (lab);
+    rbp = E.t.rsi (ptn); ebx = level; r12 = setWidth 64 (ofNat 32 (level+1));
+    r15 = setWidth 64 (ofInt 32 tv).
+  - onext_first: the NextSpec/VSet case split.
+  - oint_first: OAtN to either (a) or (b):
+    (a) hkE (cl.nextElem none = none): E.ra with SysV.Ret E.D (NautyStatics st pre false chain ⋆
+        (Heap ⋆ Z)) and eax = level-1. This matches the model: sweep none -> .done -> unwind (level-1);
+        afterSweep false is the identity.
+    (b) hkL tv1 (nextElem none = some tv1): OAtL ... ct.1 tv1 ct.2.1 st tv1 at 320.
+- ChildA.lean (fixing at stop): c19a321, c19a325, and oseg_bk (320 to breakout's entry,
+  pc = addrOf 330 + 15013, rsp = E.a-24, pushed m cell at E.a-16 with c.setWidth 32 = M,
+  rcx = ofInt 32 (b .tc), r8d = r15d, rdx = r12d, r9 = pA, Low E 16 64). The first run timed out at
+  the tc frame load (line ~115: obtain ... ⟨_, oframe_load hm3 .tc⟩). It was changed to
+  `have hfa := oframe_load hm3 .tc`. If it still times out, split oseg_bk after the push (index 328).
+CHILD LOOP PLAN (from OAtL at 320; the model is Track4Sweep.otherChild / sweep_false_some, Sweep.lean:219):
+ 1. obk_proc: copy Firstpath/BkCall bk_proc. Use statics_bk and Fn.dense_breakout_spec
+    (level+1) tc.toNat tv. Get SInv from SInv.brokenSt (SInv.lean:625; it needs SweepOkOff₀).
+    Positions: write SweepOkOff.pos, copying the proof of SweepOkFirst.pos (Firstpath/LoopPure.lean:29).
+    Get the StackInt for m from stackInt_of_cell' with oseg_bk's c.
+ 2. 330-348: r9d = tv>>6, edx = tv&63, r11 = bit[tv&63] (0x40d740, nautyBit). Then:
+    - s18 := 8*(tv>>6) (0x28(%rsp) at rsp = E.a-16);
+    - fixedpts word |= r11 (ADDELEMENT);
+    - s10 := r11;
+    - ecx = nc slot + 1;
+    - r8 = tcThis slot (0x30(%rsp));
+    - edx = level+1; rdi = r14 (lab), rsi = rbp (ptn).
+    The call to othernode0 is at 348 (ret addrOf 349, rsp = E.a-16, child E.r = E.a-24).
+    Template: Firstpath/Child.lean fx_proc.
+    Child contract: the NodesAt dR G S (level+1) premise with first = false:
+    - st := child false level tc tv st;
+    - denseNodeOk from NautyVerified.Spec.SearchInf.sweepOkOff_child (Spec/NodeOkOff.lean:158);
+    - stack: nodeStack(level) = nodeStack(level+1) + 160.
+ 3. 349-357: reload r11/r9, fixedpts &= ~bit (DELELEMENT), pop pop (rsp = E.a), cmp eax,ebx;
+    jg 217. If target < level, return through oseg_ret217 (Ret.lean) with eax = target.
+    Template: Firstpath/Ret.lean seg_or and RetProc.
+ 4. 358: the needshortprune (= the child's exitValue .2) test.
+    - Set: 412-423, needshortprune := 0, then shortprune(tcell, fmptr-M, M). Template:
+      Firstpath/Sp, SpProc.
+    - Then 362/422: cmp tv,0x8(%rsp) (v08 low half = tv1; use obody_load4 + lo4_low).
+ 5. 424: longprune(tcell, fixedpts, workspace, fmptr) (Fn longprune contract). Then doschreier = 0
+    (bssOf), so the je at 0x4028a9 is taken and pruneset 0x4028d3 is NOT reached: discharge it in
+    that segment.
+ 6. 364-401: recover inline. The ptn rescan is a copy of Firstpath/RecLoop (rl_loop, seg_r0) with
+    rax = rbp. Then the clamps: noncheaplevel (383), eqlev_first (387), getcanon = 1 so gca_canon
+    (394), eqlev_canon + comp_canon := 0 (398). This is Hex recoverLevels. Template: Firstpath/RecProc.
+ 7. 402-410: nextelement(tcell, m, tv) (r15 = tv). jns 320 loops; otherwise jmp 219, the return with
+    ret slot = level-1.
+ 8. Loop induction: copy Firstpath/Loop.lean loop_proc and Vertex.lean, using the SweepOkOff
+    invariant (Sweep.lean sweepOkOff_next; start: NautyVerified.Spec.SearchInf.nodeOk_sweepOff).
+BODY_OTHER_FULL ASSEMBLY (L11 owned it; now open). Mirror Firstpath/Body.lean body_first:
+ - Chain: ohead_proc (Head), orefproc, ocompare_proc, ochoose_proc (ChooseProc), then
+   L12's oleaf_full from 109, or the 442 path. Its hkint gives OChosen at 292, then
+   oint_cheap, oint_next, oint_first, then the loop.
+ - Unfold hexNode false with Track4Sweep.node_false_succ (fuel n+2 > 0).
+ - The internal case is leafExit = .done. ct.1 ≠ -1 when ncv ≠ n: chooseTarget false, as
+   Firstpath/BodyPure ctOf_tc_nonneg.
+ - The 442 autoFirst path (445-510) is NOT written. L12 may take it: it shares its code with
+   autoCanon (748-844).
+STATUS AT STOP (L11):
+- InternalQ.lean BUILDS (lake build). oint_first and onext_first: axioms clean.
+- ChildA.lean does NOT build. oseg_bk times out (whnf) at the `hm3` proof (line ~115:
+  rw [← hA1]; exact fp_conv ... Mem.storeInt_sep). Probable cause: the pushed value in hA1 is the
+  raw load expression, so `generalize hcv` (the m value as cv) did not match it.
+  Fix: either
+  (a) split oseg_bk at 327 (the push), with a post ∃ c, rax = c ∧ c.setWidth 32 = M, so that the
+      push lemma starts from a plain register; or
+  (b) state the cell value as s'.rax.toBitVec.toInt of the pre-push state, as seg_bk does with rdx.
+
+UPDATE 12 (L12, 2026-12-13). Scratch ~/track4-scratch/agL2; logs l12_*.log there. Nothing committed by me.
+SLoc.Ok gained canongLt : S.canong.toNat + 8*(S.M*n) ≤ 2^47 (lead added it, Lib/NautyState.lean); agL2 is rebuilt
+up to LeafDispatch (EXIT 0).
+EDITED (L10's uncommitted files): LeafCanon.ocanon_proc hk and LeafDispatch.oleaf_proc hkb now take an extra
+premise `(st.compCanon = 0 → level < st.canonlevel)` (needed for the classify equation). LeafDispatch builds.
+NEW FILES (Othernode/):
+- Leaf721A.lean: oseg_w0 (721 -> updatecan entry, ra addrOf 728, Reserve 128). COMPILES, no sorry.
+- LeafAutoA.lean: oseg_p287 (L40267c: nsp := 1, jg 217 taken if eax = nl < level). COMPILES, no sorry.
+- Leaf721B.lean: oseg_w1 (728 -> testcanlab entry over nautyR.At bs, samerows := n, rcx = E.a+0x4c,
+  ra addrOf 736, Reserve 144). Last check: only the rcx goal was open (fixed with setWidth_eq/ofInt_toInt/hrsp; rerun).
+- Leaf721C.lean: oseg_w2 (736: comp_canon := eax, ecx := eax, to 740 if 0 else 656), oseg_s656n (656 with
+  ecx = -1 -> bad counters (obadSt) -> 248). Last fixes: test is x &&& x (BitVec.and_self), the jg literal is
+  4294967295#32, cmp_le32n needs (a := level) (c := st.maxlevel). Rerun pending (l12_Leaf721C.log).
+- Leaf721P.lean (NOT YET COMPILED): OArrW, arrays_splitW, ocan_carve (statics opened as nautyR.At ⋆ GraphAt ⋆
+  CanongAt ⋆ canonlab cells ⋆ lab cells ⋆ NaugraphAt ⋆ K, with the way back), o721U/o721St/o721Sr (canonTestS's
+  state/sr on the updatecan path), canonTestS_721, canong_graph/graph_canong, oframe_focus_sr/oframe_unfocus_sr,
+  upd_target/tcl_target, o721U_sinv, o721St_sinv, o721Sr_le, and o721_proc (721 -> 740/656 through
+  dense_updatecan_spec and dense_testcanlab_spec via ProcSpec.call/ProcSpec.tabs; needs 288 ≤ E.D, canonlab perm).
+- Leaf721L.lean (NOT YET COMPILED): o721_leaf (721: o721_proc, then 656 -> obetter_proc (sr = o721Sr) /
+  656 -> oseg_s656n -> oprune_proc with leafExit_bad / 740 -> hka).
+- LeafEq.lean (NOT YET COMPILED): classify_obad/oint/canon/ob0/o721 and oleaf_full (interface agreed with L13:
+  hED 288, hcl/hcls from proc_canonlab, hne : eqlevFirst ≠ level, hA OChosen false false, hkint (classify = internal,
+  to 292), hkret (classify ∉ {internal, autoCanon}: SysV.Ret with leafExit (classify ..) ), hka (autoCanon, state
+  OLeafAt (o721St ..) at 740)).
+Check order: Leaf721B, Leaf721C, then Leaf721P, Leaf721L, LeafEq with `lake env lean` (each needs the previous
+built: use `lake build Track4.Fn.Search.Othernode.Leaf721P` etc.).
+UNREACHED SITES: none newly discharged yet (writeperm 0x402f4c, addgenerator 0x402f74 are in the autoCanon part).
+REMAINING (L12's scope, untouched): autoCanon 740-844 and (lead's request) autoFirst 442-510. Plan:
+  740-754 scatter loop: workperm[canonlab[i]] := lab[i]; the same code as 449-458 (firstlab, r9 = firstlab) -> write
+  the loop step for k ∈ {452, 748} (as oseg_cn does with hk : k = 113 ∨ k = 443). Memory: carve ArrCap 4 S.pWP (∃ vs)
+  as CellsAt 4 S.pWP vs n; after the loop vs agrees with arrInt (scatter ..).workperm on [0,n) (perm ref; use
+  NautyVerified.Spec.scatterW_at). 755-759 maxlevel. 760-768 fmptr/worktop (as Fmseg oseg_f0/f1: full iff size 500,
+  817-823 fmptr -= 16M) and `call fmperm` (Fn/Fmperm dense spec; workspace pair carved with autosAt_carve), 769-780
+  numorbits saved to 0x8(%rsp) (frame v08 low half, Half.lean obody_store4), fmptr += 16M, `call orbjoin` (Fn/Orbjoin),
+  781-785 numorbits := eax, je 840 if unchanged. 786-788 writeautoms = 0 (bssOf, rfl): jne 824 NOT taken ->
+  writeperm 0x402f4c not reached. 789-801 numgenerators += 1, userautomproc = emitGeneratorA ≠ 0 so the call at
+  0x402ed2 is made: UserautomC via Fn.dense_userautom (Spec.lean; output O ++ decimalLines (genWords workperm n)).
+  802-805 doschreier = 0: jne 833 NOT taken -> addgenerator 0x402f74 not reached. 806-816 / 840-844: eax = gcaFirst
+  (orbits[ci] < ci, jg 214) or gcaCanon (jne 287 if ≠ gcaFirst else 214); then Newlevel.oseg_p214 / LeafAutoA.oseg_p287
+  -> 217 -> Ret.oseg_ret217 (lift as in PruneProc.oprune_proc). Spec: leafExit .autoCanon (admit, numgenerators,
+  emitted push). For 442 autoFirst also: 460-463 `gca_first < noncheaplevel` jl 402c85 -> isautom via dispatch
+  (Lib/Dispatch IsautomC / dense_isautom_spec), 670-681; writeautoms at 477-483 (writeperm 0x402d01 not reached),
+  doschreier at 505-507 (addgenerator 0x402d22 not reached); exit eax = gcaFirst at 509 -> 214.
+L13 owns body_other_full and the child loop; send L13 the exact statements of the autoCanon theorem (discharging hka)
+and the 442 theorem.
+
+UPDATE (L13, 2026-12-13). Child loop, 320 -> 349. Scratch ~/track4-scratch/agL11 (logs l13*.log, AxL13.lean).
+Nothing is committed. All files are in Othernode/.
+- ChildA.lean (L11's, FIXED; BUILDS, axioms clean). oseg_bk is split in two:
+  - oseg_bk0 (320 -> 321): eax = m, post ∃ v, v.setWidth 32 = M ∧ data = {s with rax := v};
+  - oseg_bk1 (321 -> breakout's entry, pc = addrOf 330 + 15013): the pushed cell is s.regs.rax.toInt.
+- ChildB.lean (BUILDS, axioms clean): SweepOkOff₀.pos', obret/obret_target, OAtBk (330: statics
+  brokenSt level tc.toNat tv st, rsp = E.a-16), and obk_proc (OAtL@320 -> OAtBk@obret; hyps
+  hsw : SweepOkOff₀ G level nc tc.toNat cl (some tv) st, hl : level+1 < 2^31, 224 ≤ E.D).
+- ChildP.lean (BUILDS): sweepOkOff_tc', denseNodeOk_childOff (from SweepOkOff), and child_false_eq (rfl).
+- ChildC.lean (being checked at stop, l13cc.log). It contains r15_tv, oseg_fx0 (330 -> 338),
+  oseg_fx1 (338, r11 = bit, CPS), oseg_fx2a (339 -> 343, rax = cellAddr 8 pF (tv/64)), oseg_fx2b
+  (343, s18 store), oseg_fx2c (344, ADDELEMENT: statics {st with fixedpts := insert tv}), oseg_fx2d
+  (345 -> 348: eax = nc, s10 store, the lea gives ecx = nc+1), oseg_oc (348, the call; pc = addrOf 349
+  + -1384), and ocret/ocret_target. In the previous run fx0, fx1, fx2b, fx2d and oc had no errors.
+  fx2a and fx2c were fixed afterwards (zetaDelta on the rax let; hrax.symm; rename_i vor _ _ with
+  storeInt_congr). If rename_i still fails in fx2c, look at the lets after the `or` kstep.
+- ChildD.lean (written, NOT yet checked): ofxB b tv (s18/s10 set), ochR, OAtCh (349, rsp = E.a-16,
+  statics at the child's result, output appended, rax = exitValue (level+1), unwind < level+1), and
+  ochild_proc (OAtBk@obret -> OAtCh@ocret), which goes through the recursive call
+  hN false (child false level tc.toNat tv st) (nc+1) chain O R'. Its hypothesis is the full
+  SweepOkOff (for denseNodeOk_childOff). Likely fix points: the register-chain rewrites
+  (g_rdi ... g_df), and the `rw [ocret_target, show denseOthernode0 = nodeEntry false from rfl]`
+  (nodeEntry is a def with an `if`, so use `by simp [nodeEntry]` if rfl fails).
+REMAINING (in order):
+ 1. Ret*.lean, 349-357: s10/s18 reloads, `add fixedpts`, `not`, then the DELELEMENT `and r11,(r9)`. The
+    model is {r.2 with fixedpts := erase tv}; use Firstpath/RetPure setRep_eraseW and Firstpath/Ret
+    seg_or/seg_fr for the RMW. Then pop pop (rsp = E.a), cmp eax,ebx; jg 217. If the target < level,
+    return through oseg_ret217 (Ret.lean). Template: Firstpath/RetProc ret_proc / AtRet.
+    Rip addresses needed: c19a352 = 0x402779 (fixedpts at 351), c19a359 = 0x40278f (needshortprune at 358).
+ 2. 358: the needshortprune (= exitValue .2) test. If set, 412-423: needshortprune := 0, then
+    shortprune (Firstpath/Sp, SpProc). Then 362/422: cmp tv with the low half of v08 (= tv1).
+ 3. 424: longprune(tcell, fixedpts, workspace, fmptr), only when tv = tv1. doschreier = 0 (bssOf), so
+    the je at 0x4028a9 is taken and pruneset 0x4028d3 is NOT reached; discharge it in that segment.
+ 4. 364-401: recover (Firstpath/RecLoop rl_loop with rax = rbp, Clamp, RecProc).
+ 5. 402-410: nextelement(tcell, m, tv). jns 320 loops; otherwise jmp 219 (return level-1).
+ 6. Loop induction (Firstpath/Loop loop_proc, Vertex vertex_proc), with SweepOkOff and
+    sweepOkOff_next (Sweep.lean:480). The start comes from nodeOk_sweepOff, then oint_first/hkL.
+ 7. BodyOther*.lean: body_other_full, chaining ohead_proc, orefproc, ocompare_proc, ochoose_proc,
+    then L12's oleaf_full (hkint -> oint_cheap -> oint_next -> oint_first -> the loop; hkret ->
+    the return), and the 442 theorem from L12. L12's agreed interface (LeafEq.lean): oleaf_full needs
+    hED 288 ≤ E.D, hcl/hcls from proc_canonlab, hne : eqlevFirst ≠ level, hA : OChosen false false,
+    hkint/hkret/hka. hka (740 autoCanon) and the 442 side are L12's open obligations. ct.1 ≠ -1 on
+    the internal path comes from chooseTarget (Firstpath/BodyPure ctOf_tc_nonneg style).
+STATUS AT STOP (L13): ChildA, ChildB, ChildC, ChildP and ChildD all BUILD (lake build in agL11), with no
+sorry. Axioms are clean (AxL13*.lean). ochild_proc (ChildD) is proved: OAtBk@obret (330) -> OAtCh@ocret
+(349). The child loop is therefore done from 320 through the recursive call. Next is REMAINING item 1
+(Ret*, 349 on), which starts from OAtCh.
+UPDATE 12 addendum (L12, final): ALL of Leaf721A/B/C/P/L, LeafEq, LeafAutoA now BUILD (lake build ...LeafEq ...LeafAutoA,
+EXIT 0, agL2/l12_bP.log), no sorry; axioms [propext, Classical.choice, Quot.sound] (agL2/Scratch/AxL12.lean).
+Fixes worth knowing: ocan_carve's way back is generic in the frame R' (the carve's K is frame-independent);
+`decide` on `(Leaf.bad, x).1 ≠ .internal` fails (free vars) -> `simp`. Remaining: autoCanon (hka of oleaf_full)
+and autoFirst 442, as planned above. L12 stopped (context).
+NOTE (L13, from L12 at stop): LeafEq.lean oleaf_full BUILDS in the agreed interface (no sorry, clean axioms).
+hka = nc = n → compCanon = 0 → canonlevel ≤ level → (o721St ctx ct.2.2.2).compCanon = 0 → ∀ b chain nd s',
+OLeafAt … (o721St …) b chain nd s' → Tabs s' → Eventually ⟨s', addrOf 740⟩; classify_o721 gives
+(.autoCanon, scatter …). The hka discharge (740 autoCanon) and the 442 autoFirst theorem are NOT written,
+and the 442 statement is not fixed. See UPDATE 12 (L12); the lead will reassign them.
+
+UPDATE (L14, 2026-12-13). Child loop after the recursive call, 349 -> 382. Scratch ~/track4-scratch/agL11 (logs l14_*.log,
+axiom file T/AxL14.lean). Nothing committed. New files in Othernode/:
+- ChildE.lean (BUILDS): c19a352; oseg_er0 (349->354: r11 = s10, r9 = s18 + fixedpts, DELELEMENT; statics
+  {st with fixedpts := erase tv}; hyps hb10 : b .s10 = (bitAt (tv%64)).toInt, hb18 : b .s18 = (ofNat 64 (8*(tv/64))).toInt);
+  oseg_er1 (354->357: pop pop with obody_call E 8 0, rsp = E.a; cmp eax,ebx; jg: pc = if rv < level then 217 else 358).
+- ChildF.lean (BUILDS): ofInt32_nat_eq, c19a359/362/422, oseg_nsp (358: pc = if nsp then 412 else 361),
+  oseg_tv361 / oseg_tv421 (r8d = m, pc = if tv = tv1 then 424 else 364; v08 = lo4 tv1 w, r15 = setWidth 64 (ofInt 32 tv)).
+- RetC.lean (BUILDS): oretSt (ochR's state with fixedpts.erase tv), OAtW (the working state at rsp = E.a: OAtL's fields
+  with statics at st and needshortprune = nsp; OAtL = OAtW .. false), ofxB_s10/s18/ne, and
+  oret_proc (OAtCh@ocret(349) -> kret: SysV.Ret with statics oretSt, nsp = exitValue.2, eax = rtn, when rtn < level;
+  else kgo: OAtW .. (oretSt ..) (exitValue ..).2 tv at 358). Hyps: 152 <= E.D, hrdx, level+1 < 2^31, tv < n.
+- ChildG.lean (BUILDS): c19a414/416/417, oseg_sp (412 -> shortprune entry, ra addrOf 421, disp 14542),
+  osret/osret_target, osp_proc (OAtW .. true @412 -> OAtW .. (cl.inter st.autos[size-1]!.2) st false @osret = addrOf 421;
+  hK : 0 < st.autos.size, from Track4Sweep.node_short_autos as in Firstpath/Vertex; turn the cell into
+  Hex shortprune with Track4Sweep.shortprune_last as in Firstpath/After).
+- ChildH.lean (BUILDS): LpQ0, statics_lp_eq, pairsAt_of, statics_lp (target-cell words, fixedpts words, the 2*M*K
+  used workspace words with Long.PairsAt ww M 0 autos.toList, and the way back with the node's words replaced).
+- ChildI.lean (BUILDS): c19a426/427/429/431, oseg_lp (424 -> longprune entry, Reserve 80, ra addrOf 430, disp 14767),
+  oseg_ds (430 -> 364: doschreier = 0, je taken: **pruneset 0x4028d3 NOT reached**), olret/olret_target, mul16,
+  olp_proc (OAtW .. false @424 with r8d = M -> OAtW .. (longprune cl st.fixedpts st.autos) st false @364).
+- ChildJ.lean (being checked at stop, l14_j.log): RecLoop port (ptn in rbp; cmp %rax,%rcx order swapped, fixed):
+  oreopen_arrInt, oseg_rl_a, oseg_rl_b, oseg_rl, orl_loop, c19a366, oseg_r0, orec_loop (364 -> 382, statics
+  reopenK level n st). Index map firstpath -> ours: 199->364, 200..206 -> +165, 208..218 -> +164.
+REMAINING (in order):
+ 1. Clamps 382-402 (port of Firstpath/Clamp; ChildK.lean): cl1 (382-386) stores r12d (= level+1) instead of a slot
+    load: `cmp noncheaplevel,%ebx; jge 386; mov %r12d,noncheaplevel` (rip next: 384 = 0x4027dc, 386 = 0x4027e5);
+    cl2 = fp 223..227 shifted +163 (c19a388 = 0x4027eb, c19a390 = 0x4027f3); cl3 (390-393): `mov getcanon,%eax`
+    (next 392 = 0x4027f9), test, je 402 NOT taken (getcanon = 1); cl4 = fp 233..236 shifted +161 (395 = 0x402803,
+    397 = 0x40280b); cl5 = fp 236..240 shifted +161 (399 = 0x402811, 401 = 0x402819, 402 = 0x402823), ending at 402
+    by fall-through, jg target 402 (no jmp). Then orec_proc 364 -> 402 with statics recover nautyInf level st
+    (Firstpath.clamps_recover).
+ 2. 402-410: esi = m, edx = r15d, rdi = r13, call nextelement (ret addrOf 407, 0x402834); r15d := eax; jns 320, else
+    jmp 219 (oseg_ret: eax = ret slot = level-1). Template: Firstpath/Adv seg_nx0 and InternalB oseg_i3.
+ 3. overtex_proc (OAtL@320 cursor tv -> kdone OAtW at 402 (or OAtL at the next cursor) / kunw Ret): obk_proc ->
+    ochild_proc -> oret_proc -> [nsp: osp_proc -> oseg_tv421 | oseg_tv361] -> [tv = tv1: olp_proc] -> recover. The
+    model is Track4Sweep.otherChild ctx nautyInf 100 (nodeFuel n (level+1)) ..; .fuel excluded by
+    NautyVerified.Spec.SearchInf.nodeOk_noFuel (as Firstpath/Vertex). Note otherChild applies shortprune/longprune
+    to oretSt (fixedpts erased), which matches the code (DELELEMENT before both).
+ 4. Loop induction (Firstpath/Loop loop_proc) with SweepOkOff + Track4Sweep.sweepOkOff_next; start from
+    NautyVerified.Spec.SearchInf.nodeOk_sweepOff and oint_first's hkL.
+ 5. BodyOther*.lean: body_other_full. L15 (successor of L12) agreed: hkint as in oleaf_full (OChosen at 292,
+    classify = internal); HKRET for all non-internal leaves with words gensWords (added c.2 r.2) n; oleaf_first_full at
+    442 and oleaf_full2 at 109 (no hka). Extra premises: hgf/hgc from GcaOk (NodeOk.2 rfl, gcaF_visit/compare/target),
+    hci proc_cosetindex, firstlab/canonlab perms proc_firstlab/proc_canonlab, heq from ochoose_proc's pc branch.
+UNREACHED SITES (STATUS rows): pruneset 0x4028d3: oseg_ds (ChildI), bssOf doschreier = 0.
+STATUS AT STOP (L14): ChildE, ChildF, RetC, ChildG, ChildH, ChildI and ChildJ all BUILD (lake build Track4.Fn.Search.
+Othernode.ChildJ in agL11, EXIT 0), with no sorry. The axioms of oseg_er0/er1, oseg_nsp, oseg_tv361/421, oret_proc, oseg_sp,
+osp_proc, statics_lp, oseg_lp, oseg_ds, olp_proc and orec_loop are [propext, Classical.choice, Quot.sound]
+(T/AxL14.lean, l14_ax.log). Next is REMAINING item 1 (the clamps, ChildK.lean).
+
+UPDATE (L16, 2026-12-13). Scratch ~/track4-scratch/agL11 (logs l16_*.log, axiom files T/AxL16.lean, T/AxL16b.lean).
+Nothing committed by me. `lake build Track4.Fn.Search.Othernode.BodyOther` EXIT 0, no sorry, axioms clean.
+New files in Othernode/:
+- ChildK.lean: c19a384..402, clamps ocl1 (382->386, noncheaplevel := r12d), ocl2, ocl3 (getcanon=1: je 0x4027fb
+  to 402 NOT taken), ocl4, ocl5 (->402 by fall-through).
+- ChildL.lean (imports ChildJ): c19a404, oseg_nx (402 -> nextelement, ret addrOf 407, disp 12476), oseg_nx1 (407:
+  r15 := eax, jns 320 / jmp 219), onret1, onret1_target.
+- ChildM.lean: orec_seg (364->402), orec_proc (OAtW@364 -> OAtW recover @402), oprunedCell, oafter_proc (358->402),
+  onx_proc (402 -> OAtL next @320 / return via oseg_ret with eax = level-1).
+- ChildN.lean: ocR, oc_fuel/unw_lt/unw_ge/done, overtex_proc (OAtL@320 -> kdone OAtW@402 / kunw Ret), oswR, oswE,
+  osw_*/oswE_*, oloop_proc (induction on sweep fuel).
+- BodyOtherPure.lean: oclassify_int, opf_cmp, osinv_st2, ogca_ct, oleafExit_int, ohexNode_eq, oclOf, ohexNode_leaf,
+  oclOf_emitted, oemWords_leaf, onodeSw, ohexNode_int, ohexNode_none, oemWords_int.
+- BodyOther.lean: OLeafK, OLeafFirst, OLeafSecond (L15's agreed statements as Props), ONodeK, oct_tc_nonneg,
+  sweepEm_none', oint_path, oleafK_of, oret_conv, body_other_of, body_other_at
+  (body_other_at dR hdR hDB G S (hLF : OLeafFirst) (hLS : OLeafSecond) : ∀ level ≤ n, NodesAt (level+1) → nodeSpec false).
+REMAINING: body_other_full := body_other_at ... oleaf_first_full oleaf_full2 once L15's theorems (442 / 109) land.
+
+UPDATE (L15, 2026-12-13). Autom leaves (442 autoFirst, 740 autoCanon). Scratch ~/track4-scratch/agL2 (logs l15_*.log,
+Scratch/AxL15.lean). Nothing committed by me. L17 (lead-assigned) writes the remaining chunk segments listed below.
+AGREED INTERFACE (sent to L14/L16; L16's BodyOther.lean has it as the Props OLeafFirst / OLeafSecond, committed 3feb3d1):
+  oleaf_first_full (442) and oleaf_full2 (109): binders (E) {n} (S) (ctx) (chain0) (level nc code) (O) (R) (ct) (s) (os) (G),
+  hyps hED 288, hED', hal, hl, hl1, hln, hnc, hrdi, hrsi, hrdx, hnc1, hncl, hec, hgf : gcaFirst < level,
+  hgc : gcaCanon < level, hci : cosetindex < n, [hfl hfls firstlab perm: 442 only], hcl hcls (canonlab perm),
+  heq : eqlevFirst = level (442) / hne : ≠ (109), hA : OChosen .. false false .. (OutState os.out O ⋆ R) ct s, hT,
+  hkint (as in oleaf_full), hkret (every non-internal leaf: os' with os'.stdin = os.stdin, SysV.Ret E.D (NautyStatics ..
+  r.2 false (exitValue level r.1).2 chain ⋆ (Heap ⋆ (OutState os'.out (O ++ decimalLines (gensWords (added c.2 r.2) n)) ⋆ R))),
+  rax, Tabs → Eventually at E.ra with os'), c = classify ctx level nc ct.2.2.2, r = leafExit c.1 level c.2.
+  MATCH L16's OLeafFirst/OLeafSecond EXACTLY (read BodyOther.lean). oleaf_full2 = LeafEq.oleaf_full + oauto_canon for hka
+  (+ leaf_added to turn added=[] for bad/better into the old hkret form).
+BUILT, no sorry, axioms [propext, Classical.choice, Quot.sound] (AxL15):
+- LeafAutoB/B1/B2/B3: rip addresses c19aN (index N-1's rip) for 446..510, 669..687, 709, 745..843 (see file). ~40 s each
+  (decide +kernel); one 58-lemma file timed out at 1800 s, hence the split. Never rebuild needlessly.
+- LeafAutoC: OSc (scatter memory: ∃ W, lab cells ⋆ ref cells ⋆ CellsAt 4 pW W n ⋆ K with ∀ j<i, W ref[j]! = arrInt lab j;
+  regs r12 r9 rdi r8 rsp rbx rbp r13-15 df kept), osc_upd, osc_final (W = arrInt (scatterW ref lab w n) on [0,n), via
+  NautyVerified.Spec.scatterW_at; scatter_eq rewrites scatter to scatterW), osc_sext, osc_step, osc_loop
+  (k ∈ {452,748}, exit k+7; d-induction form `∀ d i, n - i = d → ...`).
+- LeafAutoD: OAV S ctx st nsp hd fr W (nautyR.At bssOf ⋆ StatsAt ⋆ lab ⋆ orbits ⋆ firstlab ⋆ canonlab cells ⋆
+  CellsAt 4 S.pWP W n ⋆ AutosAt ⋆ NautilAt ⋆ GraphAt), OKeep S st chain, oav_iff (NautyStatics .. false nsp chain ⋆ R ↔
+  SInv ∧ S.Ok n ∧ ∃ fr W, OAV ⋆ (OKeep ⋆ R)). Use it to pin workperm's cells (ArraysAt hides them).
+CHECKED at stop (see l15_E/F/G.log; fix and rerun with lake env lean):
+- LeafAutoE: otest_pos, oseg_a740 (740 -> 748; ends in `sorry` after the `test r8d; jle` kstep: finish as oseg_cn:
+  simp the flags with otest_pos (jle cond = zf || sf != of), kstep the canonlab load (c19a745, hv3), movslq (rsi =
+  signExtend_ofNat32'), xor, nopl, then .done). Imports Rip4 for c19a741/742.
+- LeafAutoF: oexA/opcA, orbits_cells (pre = false, via oav_iff), oload32, oseg_a806 (806 -> opcA st; the
+  `cmp (%rsi,%rdi,4),%edi` h_mem and the rest are `sorry`: address cellAddr 4 S.orbits ci via bcaddr/daddr; jg via
+  cond_g32 with toInt32_ofNat; then kstep 813-816 with eq32n like oseg_a840), oseg_a755 (maxlevel, raw statsR),
+  oseg_a840, oseg_a509.
+- LeafAutoG: oseg_a760, oseg_a817 (copies of Fmseg f0/f1 with rsi/rcx), oseg_afm (k ∈ {765,472} -> fmperm entry, pc =
+  addrOf (k+4) + Int64.ofNat off, off 17463 / 18701; prove `addrOf 769 + 17463 = Track4.Fn.denseFmperm` via
+  chunk041_addrOf' 0 + decide +kernel, as Rip3.ofmptn_target).
+STILL TO WRITE (L17 has the chunk-level part of 2-4):
+ 1. 442-side copies: maxlevel 464-467 and 673-679 (as oseg_a755), fmptr 468-471 / 703-709 (as a760/a817; ecx=m from 462/680).
+ 2. orbjoin calls 769-780 (frame v08 lo4 store at 777, fmptr += 16M at 779) and 476-489 (writeautoms test at 482-483:
+    jne 688 -> writeperm 0x402d01 NOT taken since bssOf .writeautoms = 0).
+ 3. 781-805: numorbits := eax (stats 0xc), je 840 if unchanged; writeautoms (786-788: writeperm 0x402f4c NOT reached);
+    numgenerators += 1 (stats 0x10); userautomproc = emitGeneratorA ≠ 0 so the `call *%r10` at 0x402ed2 is made:
+    ProcSpec.call (ProcSpec.tabs (UserautomC via Track4.Fn.Emit.dense_userautom workperm n S.pWP O ..)), emitStack 80,
+    obody_call E 0 80; doschreier = 0 (803-805): addgenerator 0x402f74 NOT reached. 490-507 same (0x4029e7 call,
+    addgenerator 0x402d22 NOT reached).
+ 4. 442 dispatch: 460-463 `gca_first < noncheaplevel` jl 666 -> isautom via call *dispatch (667-672; IsautomC /
+    Fn.dense_isautom_spec ctx.g S.g S.gw S.pWP workperm S.M; target Dispatch.entry_isautom); eax≠0 -> 673-681 -> 469;
+    eax=0 -> 683-687: getcanon=1, ecx = comp_canon, jmp 115 (LeafCanon.ocanon_proc if compCanon ≥ 0; if -1, 115's
+    `test ecx; jne 656` -> Leaf721C.oseg_s656n -> bad).
+ 5. Process level (nothing written): from OLeafAt@740 (oauto_canon) and OChosen@442 (oleaf_first_full). Model:
+    st0 = scatter ref st (NautyVerified.Spec.scatter_eq), stM = maxlevel update (SInv.leafExit_eq / lxBody), then
+    admit = genTrace push, pushAuto (fmperm workperm n) (mirror Fmproc.ofm_proc/ofm_tail: autos0, pushAuto_with,
+    autosAt_carve, bssOf_setF_fmptr), orbits/numorbits := orbjoin (dense_orbjoin_spec), numgenerators+1 and emitted push.
+    fmperm needs workperm injective (scatterW_inj) and size n (scatterW_size). SInv of the final state: SRest.leafExit +
+    lab/ptn unchanged (rebuild SInv like SInv.of). Exits: oseg_a806/oseg_a840/oseg_a509 -> Newlevel.oseg_p214 (needs
+    gca < level: hgf/hgc) or LeafAutoA.oseg_p287 (nsp := true) -> Ret.oseg_ret217. classify equations for 442:
+    classify with eqlevFirst = level: scatter firstlab; autoFirst iff gcaFirst ≥ noncheaplevel ∨ isautom; else the
+    compCanon part (as classify_canon/o721 in LeafEq).
+UNREACHED SITES (to discharge in the segments above): writeperm 0x402d01 (483 jne, writeautoms=0), 0x402f4c (788 jne),
+addgenerator 0x402d22 (507 jne, doschreier=0), 0x402f74 (805 jne). Reached: userautomproc 0x4029e7, 0x402ed2 (UserautomC).
+L15 STOP (context).
+UPDATE (L16, later): Track4/Fn/Search/Nodes.lean: nodes_all_of (hLF hLS) : ∀ level, NodesAt dR G S level
+(nodes_spec; first=true body_first_full, first=false body_other_at). Builds in agL11 (l16_nodes.log), axioms clean
+(l16_axc.log). Remaining: nodes_all := nodes_all_of ... oleaf_first_full oleaf_full2 when L15 lands.
+L15 final check: LeafAutoG passes lake env lean (EXIT 0, no sorry). LeafAutoE: only the planned sorry at the end of
+oseg_a740. LeafAutoF: oseg_a755, oseg_a509 and orbits_cells are fine. Two problems remain: the planned sorry in oseg_a806,
+and oseg_a840 line ~260, where `exact eq32n (a := st.gcaCanon) (c := st.gcaFirst) ..` fails with a type mismatch. The
+zf goal's operands are not yet in the BitVec.ofNat 32 form. Fix: `simp only [hv1, hv2, Track4.IO.ofInt_cell4]` (with
+zetaDelta) before it, or `rw [cond_z32]` and then eq32ni. L17 owns AutoOj/AutoUa*/AutoFirst*/AutoFirst3 (464-471, 703-709).
+L15 correction (clean rerun, agL2/l15_F2.log): LeafAutoF still fails with three errors. 142:4 is omega in oseg_a806 (a
+`by omega` side goal; the scalar bound needs `hsc` destructured or a stated bound). 158:4 and 192:4 are `simp only [hvK]`
+making no progress after a load: the loaded value already appears in another form, so drop that simp, or use `rw`
+under zetaDelta. 192 is in oseg_a755 or oseg_a806 (check the line). Treat LeafAutoF as not yet compiling; only B..D and G are done.
+
+UPDATE (L17)
+- Done, lake-built, no sorry, axioms only propext/Classical.choice/Quot.sound (audit: ~/track4-scratch/agL17/Ax17.lean, ax.log):
+  AutoOj, AutoOjT, AutoOjP (oj_call), AutoUa, AutoUa2 (hng dropped), AutoUa3, AutoUaP (ua_call),
+  AutoFirst, AutoFirst2, AutoFirst3, AutoFirst4, AutoFirst5, AutoFirstR, LeafAutoE (oseg_a740), LeafAutoF (oseg_a806, oseg_a840).
+- Unreached: writeperm 0x402d01 <- oseg_oj476; writeperm 0x402f4c <- oseg_ua786;
+  addgenerator 0x402f74 <- oseg_uad k=802; addgenerator 0x402d22 <- oseg_uad k=504 (bssOf writeautoms=0, doschreier=0).
+- LeafAutoF fix: scaled-index load address in oseg_a806 uses the BetterCopy pattern
+  (simp [address_size, ofNat_toNat_u64, ofInt_toInt, setWidth_eq, hv2, bsc1, bsc4]; bcaddr).
+- Uncommitted: AutoUa2 edit, AutoUa3, AutoUaP, AutoOjP, AutoUa, AutoFirst, AutoFirst2, AutoFirst4, AutoFirst5, AutoFirstR, LeafAutoF.
+- Remaining: process-level composition of these segments (L18's job).
