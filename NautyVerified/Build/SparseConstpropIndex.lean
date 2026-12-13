@@ -58,8 +58,11 @@ import NautyVerified.Build.SparseConstprop.NautyToSg
 import NautyVerified.Build.SparseConstprop.NautyZalloc
 import NautyVerified.Build.SparseConstprop.Newgroup
 import NautyVerified.Build.SparseConstprop.Nextelement
+import NautyVerified.Build.SparseConstprop.NvFlush
+import NautyVerified.Build.SparseConstprop.NvPut
+import NautyVerified.Build.SparseConstprop.NvPutInts
 import NautyVerified.Build.SparseConstprop.NvRead
-import NautyVerified.Build.SparseConstprop.NvWrite
+import NautyVerified.Build.SparseConstprop.NvReadInts
 import NautyVerified.Build.SparseConstprop.Orbjoin
 import NautyVerified.Build.SparseConstprop.Permset
 import NautyVerified.Build.SparseConstprop.Pruneset

@@ -44,8 +44,11 @@ import NautyVerified.Build.DenseConstprop.NautyFreedyn
 import NautyVerified.Build.DenseConstprop.NautyZalloc
 import NautyVerified.Build.DenseConstprop.Newgroup
 import NautyVerified.Build.DenseConstprop.Nextelement
+import NautyVerified.Build.DenseConstprop.NvFlush
+import NautyVerified.Build.DenseConstprop.NvPut
+import NautyVerified.Build.DenseConstprop.NvPutInts
 import NautyVerified.Build.DenseConstprop.NvRead
-import NautyVerified.Build.DenseConstprop.NvWrite
+import NautyVerified.Build.DenseConstprop.NvReadInts
 import NautyVerified.Build.DenseConstprop.Orbjoin
 import NautyVerified.Build.DenseConstprop.Permset
 import NautyVerified.Build.DenseConstprop.Pruneset
