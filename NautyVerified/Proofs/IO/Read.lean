@@ -364,17 +364,22 @@ theorem At.congr {σ0 : InState} {t t' : trace} {pos len : Nat} {rem : List Nat}
 
 theorem tnil_app (a : trace) : (show trace from []) ++ a = a := List.nil_append a
 
+theorem tassoc3 (a b c d : trace) : a ++ (b ++ c) ++ d = a ++ (b ++ (c ++ d)) := by
+  rw [trace_append_assoc, trace_append_assoc]
+
 /-- Prove an equation of traces. -/
 macro "tassoc" : tactic => `(tactic| first
   | rfl
   | exact List.append_assoc _ _ _
-  | exact (List.append_assoc _ _ _).symm)
+  | exact (List.append_assoc _ _ _).symm
+  | exact tassoc3 _ _ _ _)
 
 macro "treq" : tactic => `(tactic| first
   | rfl
   | (simp only [List.append_assoc, List.nil_append, List.append_nil, trace_append_assoc, tapp_nil,
       tnil_app, append_E0, E0_append]; try tassoc; done)
-  | (simp only [E0, List.append_assoc, List.append_nil, List.nil_append]; try tassoc; done))
+  | (simp only [E0, List.append_assoc, List.append_nil, List.nil_append]; try tassoc; done)
+  | exact tassoc3 _ _ _ _)
 
 /-- The white-space loop, over the spaces `sp` to the byte `b`. -/
 theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident}
@@ -520,6 +525,152 @@ theorem wp_chk {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident} 
   ifc
   apply wp_skip
   exact hQ
+
+/-- The value of decimal digits `ds` after `V`, as `v = v * 10 + (c - '0')` computes it. -/
+def dval (V : Int) (ds : List Nat) : Int := ds.foldl (fun (v : Int) (b : Nat) => v * 10 + ((b : Int) - 48)) V
+
+theorem dval_snoc (V : Int) (ds : List Nat) (d : Nat) :
+    dval V (ds ++ [d]) = dval V ds * 10 + ((d : Int) - 48) := by
+  simp [dval, List.foldl_append]
+
+theorem digitsValue_dval (ds : List Nat) (h : ∀ d ∈ ds, Statement.IsDigit d) :
+    (Statement.digitsValue ds : Int) = dval 0 ds := by
+  have key : ∀ (a : Nat), ((ds.foldl (fun (v : Nat) (b : Nat) => 10 * v + (b - 48)) a : Nat) : Int) =
+      dval (a : Int) ds := by
+    induction ds with
+    | nil => intro a; rfl
+    | cons d ds ih =>
+      intro a
+      have hd := h d (by simp); unfold Statement.IsDigit at hd
+      simp only [List.foldl_cons]
+      rw [ih (fun x hx => h x (by simp [hx]))]
+      show dval _ ds = dval _ ds
+      rw [show ((10 * a + (d - 48) : Nat) : Int) = (a : Int) * 10 + ((d : Int) - 48) by omega]
+  exact key 0
+
+/-- The digit loop, over the digits `d0 :: ds` (the first in `c`), then the
+text `after`: a byte that is not a digit (consumed) or the end of the text. -/
+theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
+    {σ0 : InState} {t0 : trace} {pos len : Nat} (V : Int) (d0 : Nat) (ds : List Nat)
+    (hdig : ∀ d ∈ d0 :: ds, Statement.IsDigit d) (after rem' : List Nat)
+    (hafter : (∃ c', after = c' :: rem' ∧ ¬ Statement.IsDigit c') ∨ (after = [] ∧ rem' = []))
+    (hA : At ib σ0 t0 pos len (ds ++ after)) (hPL : PL le pos len)
+    (hc : PTree.get R.c le = some (.Vint (ir d0))) (hv : PTree.get R.v le = some (.Vlong (lr V)))
+    (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem' → PL le' pos' len' →
+      PTree.get R.v le' = some (.Vlong (lr (dval V (d0 :: ds)))) →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+        PTree.get x le' = PTree.get x le) →
+      Q.normal tr empty_env le' m) :
+    Wp Statement.xi ge f (dlLoop sr ib) Q empty_env le m := by
+  unfold dlLoop
+  have hnv : nvCap = 32768 := rfl
+  let I := fun (n : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧ m' = m ∧
+    ∃ (pre : List Nat) (d : Nat) (rest : List Nat) (p l : Nat), d0 :: ds = pre ++ d :: rest ∧
+      n = rest.length ∧
+      At ib σ0 (t0 ++ t) p l (rest ++ after) ∧ PL le' p l ∧
+      PTree.get R.c le' = some (.Vint (ir d)) ∧ PTree.get R.v le' = some (.Vlong (lr (dval V pre))) ∧
+      ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+        PTree.get x le' = PTree.get x le
+  refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := ds.length) ?_ ?_
+    ⟨rfl, rfl, [], d0, ds, pos, len, rfl, rfl, hA.congr (by treq), hPL, hc, hv,
+      fun _ _ _ _ _ _ _ => rfl⟩
+  · rintro n t e' le' m' ⟨rfl, rfl, pre, d, rest, p, l, hsplit, rfl, hA', hPL', hc', hv', hfr⟩
+    have hd : Statement.IsDigit d := hdig d (by rw [hsplit]; simp)
+    have hd' := hd
+    unfold Statement.IsDigit at hd'
+    have hd256 : d < 256 := by omega
+    apply wp_sk_skip
+    rds [hc', hv']; rds [hc', hv']; rds [hc', hv']; rds [hc', hv']
+    rw [← dval_snoc]
+    have hP1 : PTree.get R.pos (PTree.set R.v (.Vlong (lr (dval V (pre ++ [d])))) le') = some (.Vlong (lr p)) := by
+      rw [temps_gso _ _ (by decide)]; exact hPL'.1
+    have hP2 : PTree.get R.len (PTree.set R.v (.Vlong (lr (dval V (pre ++ [d])))) le') = some (.Vlong (lr l)) := by
+      rw [temps_gso _ _ (by decide)]; exact hPL'.2
+    apply wp_seq
+    refine wp_refillEof E (t := R.t709) (by decide) (by decide) hA' ⟨hP1, hP2⟩ ?_ ?_
+    · intro tr1 le1 p1 l1 hne hA1 hlt1 hPL1 hfr1
+      simp only [seqPost]
+      obtain ⟨b, more, hbm⟩ : ∃ b more, rest ++ after = b :: more := by
+        cases h : rest ++ after with
+        | nil => exact absurd h hne
+        | cons b more => exact ⟨b, more, rfl⟩
+      rw [hbm] at hA1
+      obtain ⟨hA2, hb⟩ := hA1.load hlt1
+      have hl1 := hA1.le
+      apply wp_seq
+      refine wp_load E (t := R.t710) (by decide) (pos := p1) (by omega) hb hPL1.1 ?_
+      intro le2 hc2 hfr2
+      simp only [seqPost, Post.after_after]
+      apply wp_seq
+      refine wp_incr (p := p1) (by rw [hfr2 _ (by decide) (by decide)]; exact hPL1.1) ?_
+      simp only [seqPost, Post.after_after]
+      have hc3 : PTree.get R.c (PTree.set R.pos (.Vlong (lr (p1 + 1 : Nat))) le2) = some (.Vint (ir b)) := by
+        rw [temps_gso _ _ (by decide)]; exact hc2
+      have hfr3 : ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+          PTree.get x (PTree.set R.pos (.Vlong (lr (p1 + 1 : Nat))) le2) = PTree.get x le := by
+        intro x hx1 hx2 hx3 hx4 hx5 hx6
+        rw [temps_gso _ _ hx1, hfr2 x hx3 hx6, hfr1 x hx1 hx2 hx5, temps_gso _ _ hx4,
+          hfr x hx1 hx2 hx3 hx4 hx5 hx6]
+      have hPL3 : PL (PTree.set R.pos (.Vlong (lr (p1 + 1 : Nat))) le2) (p1 + 1) l1 :=
+        ⟨by simp, by rw [temps_gso _ _ (by decide), hfr2 _ (by decide) (by decide)]; exact hPL1.2⟩
+      by_cases hdb : Statement.IsDigit b
+      · have hdb' := hdb
+        unfold Statement.IsDigit at hdb'
+        obtain ⟨b', rest', rfl, hbr⟩ : ∃ b' rest', rest = b' :: rest' ∧ b' = b := by
+          cases rest with
+          | cons b' rest' => exact ⟨b', rest', rfl, (List.cons.inj hbm).1⟩
+          | nil =>
+            simp only [List.nil_append] at hbm
+            rcases hafter with ⟨c', rfl, hc'⟩ | ⟨rfl, -⟩
+            · exact absurd ((List.cons.inj hbm).1 ▸ hdb) hc'
+            · exact absurd hbm (List.cons_ne_nil _ _).symm
+        subst hbr
+        have hmore : more = rest' ++ after := (List.cons.inj hbm).2.symm
+        subst hmore
+        rdx [hc3]
+        ifc
+        apply wp_skip
+        simp only [Post.after]
+        refine ⟨by simp, rfl, rfl, pre ++ [d], b', rest', p1 + 1, l1, by rw [hsplit]; simp, by simp,
+          hA2.congr (by treq), hPL3, hc3, ?_, hfr3⟩
+        rw [temps_gso _ _ (by decide), hfr2 _ (by decide) (by decide), hfr1 _ (by decide) (by decide)
+          (by decide)]
+        simp
+      · have hrest : rest = [] := by
+          cases rest with
+          | nil => rfl
+          | cons b' rest' => exact absurd (hdig b' (by rw [hsplit]; simp) |> ((List.cons.inj hbm).1 ▸ ·)) hdb
+        subst hrest
+        simp only [List.nil_append] at hbm
+        have hrem : more = rem' := by
+          rcases hafter with ⟨c', rfl, -⟩ | ⟨rfl, -⟩
+          · exact (List.cons.inj hbm).2.symm
+          · exact absurd hbm (List.cons_ne_nil _ _).symm
+        subst hrem
+        have hb' := hdb
+        unfold Statement.IsDigit at hb'
+        rdx [hc3]
+        ifc
+        apply wp_break
+        simp only [Post.after]
+        refine hQ _ _ (p1 + 1) l1 (hA2.congr (by treq)) hPL3 ?_ hfr3
+        rw [temps_gso _ _ (by decide), hfr2 _ (by decide) (by decide), hfr1 _ (by decide) (by decide)
+          (by decide), temps_gss, hsplit]
+    · intro tr1 le1 hnil hA1 hPL1 hfr1
+      obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hnil
+      have hrem : rem' = [] := by
+        rcases hafter with ⟨c', h, -⟩ | ⟨-, h⟩
+        · exact absurd h (List.cons_ne_nil _ _).symm
+        · exact h
+      subst hrem
+      simp only [seqPost, Post.after]
+      refine hQ _ _ 0 0 (hA1.congr (by treq)) hPL1 ?_ ?_
+      · rw [hfr1 _ (by decide) (by decide) (by decide), temps_gss, hsplit]
+      · intro x hx1 hx2 hx3 hx4 hx5 hx6
+        rw [hfr1 x hx1 hx2 hx5, temps_gso _ _ hx4, hfr x hx1 hx2 hx3 hx4 hx5 hx6]
+  · rintro n t e' le' m' hJ
+    apply wp_skip
+    exact ⟨n - 1, by omega, by simpa using hJ.2⟩
 
 end
 
