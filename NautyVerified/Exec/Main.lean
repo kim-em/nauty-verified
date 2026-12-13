@@ -12,14 +12,18 @@ open NautyVerified NautyVerified.Exec
 def main (args : List String) : IO UInt32 := do
   let prog := if args == ["--sparse"] then Source.sparse.locals else Source.dense.locals
   let text ← (← IO.getStdin).readToEnd
-  let input := (text.splitOn " " |>.flatMap (·.splitOn "\n")).filterMap (·.trimAscii.toString.toInt?)
+  let input := text.toUTF8.toList.map fun b => (b.toNat : Int)
+  let put (out : Array Int) : IO Unit := do
+    let stdout ← IO.getStdout
+    stdout.write (ByteArray.mk (out.map fun b => b.toNat.toUInt8))
+    stdout.flush
   match runProgram prog input 2000000000 with
   | none => IO.eprintln "nvInterp: no initial state"; return 1
   | some (.done code out steps) =>
-      for x in out do IO.println x
+      put out
       IO.eprintln s!"nvInterp: exit {code} after {steps} steps"
       return 0
   | some (.stuck w out steps) =>
-      for x in out do IO.println x
+      put out
       IO.eprintln s!"nvInterp: stuck at {w} after {steps} steps"; return 1
   | some (.outOfFuel _) => IO.eprintln "nvInterp: out of fuel"; return 1

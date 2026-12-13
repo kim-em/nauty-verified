@@ -6,9 +6,10 @@ import NautyVerified.Build.DenseBackendRun
 
 Compiling the linked dense Csyntax program produces `Build.denseAsm.program`.
 For every valid encoding of a nonempty coloured graph within the harness bounds,
-every consistent behavior of this assembly terminates and writes `expected G`,
-including the generators in order, canonical labelling, orbits, canonical
-graph and search statistics.
+every consistent behavior of this assembly (one whose `nv_getc` calls return
+the bytes of the text `render ins`) terminates and writes the text
+`render (expected G)`: the generators in order, canonical labelling, orbits,
+canonical graph and search statistics, one decimal per line.
 -/
 
 namespace NautyVerified.Statement
@@ -20,7 +21,7 @@ open Hex.GraphIso
 theorem densenauty_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN)
     (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   densenauty_binary_correct_of G hn hmax hk hins hc
 
 /-- Correctness of the fixed x86-64 program produced from the linked dense nauty source. -/
@@ -28,7 +29,7 @@ theorem densenauty_compiled_binary_correct {n k : Nat} (G : Colored n k) (hn : 0
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi Build.denseAsm.program) beh →
       Consistent ins beh →
-        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   densenauty_binary_correct G hn hmax hk hins Build.dense_compile_eq
 
 /-- One successful compilation supplies the same correct assembly program for every graph. -/
@@ -37,7 +38,7 @@ theorem densenauty_compiles_and_is_correct :
       ∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
         ∀ {ins : List Int}, Encodes G ins →
           ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   ⟨Build.denseAsm.program, Build.dense_compile_eq, fun G hn hmax hk _ hins =>
     densenauty_compiled_binary_correct G hn hmax hk hins⟩
 

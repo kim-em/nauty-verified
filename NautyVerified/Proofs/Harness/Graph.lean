@@ -431,10 +431,11 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (hbit'.unch hu1 (Ne.symm hbb)) he heg ?_
     intro m2 ha2 hu2 hg2
-    have hrAB : Reads (tr1 (readEv (lr (A : Int))) ++ (tr1 (readEv (lr (B : Int))) ++ E0 ++ (E0 ++ E0)))
+    have hrAB : Reads (rdTr (lr (A : Int)) ++ (rdTr (lr (B : Int)) ++ E0 ++ (E0 ++ E0)))
         [(A : Int), (B : Int)] := by
-      have := Reads.cons (lr (A : Int)) (Reads.cons (lr (B : Int)) Reads.nil)
-      rwa [signed_lr (by omega) (by omega), signed_lr (by omega) (by omega)] at this
+      have := Reads.cons (lr (A : Int)) (Reads.one (lr (B : Int)))
+      rw [signed_lr (by omega) (by omega), signed_lr (by omega) (by omega)] at this
+      simpa only [append_E0] using this
     refine ⟨by simp (config := {decide := true}) only [temps_gso]; exact hi, by omega, temps_gss _ _ _,
       ?_, ?_, hu.trans (hu1.trans hu2), fun z hz => hg2 _ (hg1 _ (hgr _ hz)), ?_⟩
     · have h := hr.append hrAB

@@ -24,38 +24,67 @@ open NautyVerified.Proofs.Alloc (Fresh zallocSpec zalloc_satisfies zb)
 /-- Two identifiers differ: by evaluation, or by a hypothesis either way round. -/
 macro "id_ne" : tactic => `(tactic| first | decide | assumption | (apply Ne.symm; assumption))
 
-/-- The blocks of `nv_read` and `nv_write` in a program's global environment. -/
+/-- `nv_read` and `nv_write` in a program's global environment: their blocks,
+their functions, and the functions' specifications. -/
 structure IOEnv (ge : genv) where
   nvRead : block
   nvWrite : block
+  fRead : function
+  fWrite : function
   find_nvRead : Genv.find_symbol ge.genv_genv dense.id.nv_read = some nvRead
   find_nvWrite : Genv.find_symbol ge.genv_genv dense.id.nv_write = some nvWrite
-  funct_nvRead : Genv.find_funct_ptr ge.genv_genv nvRead =
-    some (.External (.EF_external Statement.nameRead Statement.sigRead) [] tlong cc_default)
-  funct_nvWrite : Genv.find_funct_ptr ge.genv_genv nvWrite =
-    some (.External (.EF_external Statement.nameWrite Statement.sigWrite) [tlong] .Tvoid cc_default)
+  funct_nvRead : Genv.find_funct_ptr ge.genv_genv nvRead = some (.Internal fRead)
+  funct_nvWrite : Genv.find_funct_ptr ge.genv_genv nvWrite = some (.Internal fWrite)
+  ty_read : type_of_fundef (.Internal fRead) = .Tfunction [] tlong cc_default
+  ty_write : type_of_fundef (.Internal fWrite) = .Tfunction [tlong] .Tvoid cc_default
+  sat_read : ∀ x, Satisfies Statement.xi ge (.Internal fRead) (readSpec x)
+  sat_write : ∀ x, Satisfies Statement.xi ge (.Internal fWrite) (writeSpec x)
+
+theorem read_body : dense.fn.nv_read.fn_body = IO.readBody dense.id.nv_getc dense.id.nv_fail := by
+  rw [dense.fn.nv_read.fn_body_eq]; with_unfolding_all rfl
+
+theorem write_body : dense.fn.nv_write.fn_body = IO.writeBody dense.id.nv_putc := by
+  rw [dense.fn.nv_write.fn_body_eq]; with_unfolding_all rfl
+
+theorem write_disjoint :
+    CompCert4Lean.Lib.Coqlib.list_disjoint [IO.W.x] (var_names dense.fn.nv_write.fn_temps) := by
+  intro a b ha hb; simp only [List.mem_singleton] at ha; subst ha; revert b hb; decide +kernel
 
 /-- The dense program's `nv_read` and `nv_write`. -/
-def ioDense : IOEnv ge := ⟨_, _, find_nvRead, find_nvWrite, funct_nvRead, funct_nvWrite⟩
+def ioDense : IOEnv ge where
+  nvRead := Block.nvRead
+  nvWrite := Block.nvWrite
+  fRead := dense.fn.nv_read
+  fWrite := dense.fn.nv_write
+  find_nvRead := find_nvRead
+  find_nvWrite := find_nvWrite
+  funct_nvRead := funct_nvRead
+  funct_nvWrite := funct_nvWrite
+  ty_read := rfl
+  ty_write := rfl
+  sat_read := read_satisfiesB shimDense read_body rfl rfl rfl
+    (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel))
+  sat_write := write_satisfiesB shimDense write_body rfl rfl write_disjoint
+    (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel))
 
 /-- `nv_read()` in an environment without a local of that name, in any program. -/
 theorem wp_rdG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}
     {m : mem} (t : ident) (x : Lib.Integers.int64)
     (he : PTree.get dense.id.nv_read e = none)
-    (hQ : Q.normal (tr1 (readEv x)) e (PTree.set t (.Vlong x) le) m) :
+    (hQ : Q.normal (rdTr x) e (PTree.set t (.Vlong x) le) m) :
     Wp Statement.xi ge f (rd t) Q e le m := by
   refine wp_call (vf := .Vptr io.nvRead Ptrofs.zero) (targs := []) (tres := tlong)
-    (cc := cc_default) _ (readSpec x) (read_satisfies x) rfl
+    (cc := cc_default) _ (readSpec x) (io.sat_read x) rfl
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvRead, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    rfl (by simp [Genv.find_funct, io.funct_nvRead]) rfl rfl ?_
+    rfl (by simp [Genv.find_funct, io.funct_nvRead]) io.ty_read rfl ?_
   rintro t' v m' ⟨rfl, rfl, rfl⟩
   exact hQ
 
 /-- `nv_read()` in an environment without a local of that name. -/
 theorem wp_rd {Q : Post} {e : env} {le : temp_env} {m : mem} (t : ident) (x : Lib.Integers.int64)
     (he : PTree.get dense.id.nv_read e = none)
-    (hQ : Q.normal (tr1 (readEv x)) e (PTree.set t (.Vlong x) le) m) :
+    (hQ : Q.normal (rdTr x) e (PTree.set t (.Vlong x) le) m) :
     Wp Statement.xi ge dense.fn.main (rd t) Q e le m :=
   wp_rdG ioDense t x he hQ
 
@@ -67,10 +96,10 @@ theorem wp_wrG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {
     (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
     Wp Statement.xi ge f (wr a) Q e le m := by
   refine wp_call (vf := .Vptr io.nvWrite Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
-    (cc := cc_default) _ (writeSpec x) (write_satisfies x) rfl
+    (cc := cc_default) _ (writeSpec x) (io.sat_write x) rfl
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvWrite, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, io.funct_nvWrite]) rfl rfl ?_
+    ha (by simp [Genv.find_funct, io.funct_nvWrite]) io.ty_write rfl ?_
   rintro t' v m' ⟨hw, rfl⟩
   exact hQ t' hw
 

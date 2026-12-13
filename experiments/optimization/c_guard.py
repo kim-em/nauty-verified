@@ -16,11 +16,11 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT/".lake/packages/compcert4lean/scripts"))
 from prototype import Bridge
 
-UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc"]
+UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc", "nv_io"]
 CONFIGURATION = dict(pic=False, pie=False, common=False, optimization="O0")
 
 
-SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc"]
+SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc", "nv_io"]
 
 
 def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_list=UNITS, rewrites=None):
@@ -37,14 +37,14 @@ def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_
     includes = [f"-I{path.resolve()}" for path in includes]
     for name in units_list:
         dest = units / (name + ".json")
-        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc"] else src
+        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc", "nv_io"] else src
         source = source_dir / (name + ".c")
         if name in rewrites:
             wrapper = work / source.name
             wrapper.write_text(rewrites[name](source))
             source = wrapper
         # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
-        macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
+        macros = [] if name in ("zalloc", "nv_io") else [*tags, "-U__POPCNT__"]
         bridge = Bridge(compcert, work, time.monotonic()+90)
         try:
             bridge.request(dict(root=str(compcert), source=str(source),

@@ -4,6 +4,8 @@ import NautyVerified.Build.DenseAllocation.Isautom
 import NautyVerified.Build.DenseAllocation.Main
 import NautyVerified.Build.DenseAllocation.NaugraphCheck
 import NautyVerified.Build.DenseAllocation.NaugraphFreedyn
+import NautyVerified.Build.DenseAllocation.NvRead
+import NautyVerified.Build.DenseAllocation.NvWrite
 import NautyVerified.Build.DenseAllocation.Refine
 import NautyVerified.Build.DenseAllocation.Refine1
 import NautyVerified.Build.DenseAllocation.RefineCells

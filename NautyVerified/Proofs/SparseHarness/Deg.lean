@@ -19,7 +19,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
 open NautyVerified.Proofs.Harness (tv pi rd IOEnv wp_rdG forT wp_forT prefixArr prefixArr_get
-  ints_prefixArr_succ Reads readEv tr1 signed_lr)
+  ints_prefixArr_succ Reads rdTr signed_lr)
 open NautyVerified.Proofs.Sparse (sgTy eval_idx wp_idx_store lr_add)
 
 /-- `sg.d`, `sg.v`. -/
@@ -137,7 +137,7 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
       rw [cast_int_long_ir ⟨by omega, by omega⟩, show ((ds[k]! : Nat) : Int) = ((ds[k]! : Nat) : Int) from rfl,
         lr_add]
     wp_seqs
-    have hrk : Reads (t ++ tr1 (readEv (lr (ds[k]! : Int))))
+    have hrk : Reads (t ++ rdTr (lr (ds[k]! : Int)))
         ((ds.take (k + 1)).map (fun c : Nat => (c : Int))) := by
       rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
         List.map_append]

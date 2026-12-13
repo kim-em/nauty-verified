@@ -7,9 +7,10 @@ import NautyVerified.Build.SparseBackendRun
 
 Compiling the linked sparse Csyntax program produces `Build.sparseAsm.program`.
 For every input encoding a nonempty coloured graph within the harness bounds,
-every consistent behavior of this assembly terminates and writes exactly the
-generators, canonical labelling, orbits, canonical graph and statistics in
-`expectedSparse G`. The assembly witness is shared by all inputs.
+every consistent behavior of this assembly (one whose `nv_getc` calls return
+the bytes of the text `render ins`) terminates and writes exactly the text
+`render (expectedSparse G)`: the generators, canonical labelling, orbits,
+canonical graph and statistics, one decimal per line. The assembly witness is shared by all inputs.
 -/
 
 namespace NautyVerified.Statement
@@ -21,7 +22,7 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
   have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
     have : maxN = 65536 := rfl
     simp only [Spec.SearchInf.nautyInfinity]; omega
@@ -45,7 +46,7 @@ theorem sparsenauty_compiles_and_is_correct_of_backend
       ∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
         ∀ {ins : List Int}, SparseEncodes G ins →
           ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
+            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   obtain ⟨tp, htp⟩ := exists_ok_of_resOK backend_ok
   have hc := Build.sparse_compile_of_live htp
   exact ⟨tp, hc, fun G hn hnmax hk _ hins => sparsenauty_binary_correct G hn hnmax hk hins hc⟩
@@ -55,7 +56,7 @@ theorem sparsenauty_compiled_binary_correct {n k : Nat} (G : Sparse.Colored n k)
     (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi Build.sparseAsm.program) beh →
       Consistent ins beh →
-        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
   sparsenauty_binary_correct G hn hmax hk hins Build.sparse_compile_eq
 
 /-- One successful compilation supplies the same correct assembly program for every graph. -/
@@ -64,7 +65,7 @@ theorem sparsenauty_compiles_and_is_correct :
       ∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
         ∀ {ins : List Int}, SparseEncodes G ins →
           ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+            ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
   ⟨Build.sparseAsm.program, Build.sparse_compile_eq, fun G hn hmax hk _ hins =>
     sparsenauty_compiled_binary_correct G hn hmax hk hins⟩
 

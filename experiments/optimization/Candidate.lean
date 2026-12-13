@@ -32,8 +32,9 @@ c_unit naugraph from "c/csyntax/naugraph.json"
 c_unit schreier from "c/csyntax/schreier.json"
 c_unit naurng from "c/csyntax/naurng.json"
 c_unit zalloc from "c/csyntax/zalloc.json"
+c_unit nv_io from "c/csyntax/nv_io.json"
 use_stable_dense_keys
-c_link dense := dense_main nauty nautil naugraph schreier naurng zalloc extending pinnedDense
+c_link dense := dense_main nauty nautil naugraph schreier naurng zalloc nv_io extending pinnedDense
 
 /-- The exact claim to establish before accepting a C change. Successful
     compilation and full reference-output equality refer to this candidate. -/
@@ -42,6 +43,6 @@ def Correct : Prop :=
     ∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, Encodes G ins →
         ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-          ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G
+          ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G)
 
 end NautyVerified.Optimization.Candidate

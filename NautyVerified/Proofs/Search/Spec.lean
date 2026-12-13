@@ -1,10 +1,12 @@
 import NautyVerified.Proofs.Search.State
 import NautyVerified.Statement.Harness
+import NautyVerified.Proofs.IO.Trace
 
 /-!
 # Specifications of nauty.c's search functions
 
-`Writes t l`: the trace `t` is `nv_write` events of the values `l`.
+`Writes t l`: the trace `t` is `nv_write` calls of the values `l`, each the
+`nv_putc` events of its line.
 `genWords g n`: what the harness's `userautomproc` writes for a generator `g`.
 `AutomCb xi b`: block `b` holds that callback.
 
@@ -27,19 +29,19 @@ open NautyVerified.Source
 open NautyVerified.Proofs.Alloc (DynAt)
 open Hex.GraphIso.Nauty
 
-/-- `t` is `nv_write` events of the values `l`. -/
+/-- `t` is `nv_write` calls of the values `l`: for each, the `nv_putc` events
+of its line. -/
 inductive Writes : trace → List Int → Prop
   | nil : Writes [] []
-  | cons (x : Lib.Integers.int64) (r : Lib.Integers.int) {t : trace} {l : List Int} :
-      Writes t l →
-      Writes (.Event_syscall Statement.nameWrite [.EVlong x] (.EVint r) :: t)
-        (intOfZ (Lib.Integers.Int64.signed x) :: l)
+  | cons (x : Lib.Integers.int64) {t₀ t : trace} {l : List Int} :
+      IO.Putcs t₀ (IO.lineD (intOfZ (Lib.Integers.Int64.signed x))) → Writes t l →
+      Writes (t₀ ++ t) (intOfZ (Lib.Integers.Int64.signed x) :: l)
 
 theorem Writes.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Writes t₁ l₁) (h₂ : Writes t₂ l₂) :
     Writes (t₁ ++ t₂) (l₁ ++ l₂) := by
   induction h₁ with
   | nil => exact h₂
-  | cons x r _ ih => exact .cons x r ih
+  | cons x hp _ ih => rw [IO.tapp_assoc]; exact .cons x hp ih
 
 /-- What the harness's `userautomproc` writes for the generator `g` on `n` points. -/
 def genWords (g : Array Nat) (n : Nat) : List Int :=

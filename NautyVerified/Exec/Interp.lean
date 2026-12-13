@@ -6,8 +6,9 @@ import NautyVerified.Exec.Expr
 `doStep` executes one transition of CompCert4Lean's Clight `step` with
 `function_entry2` (the semantics of SimplLocals output), and `runProgram` runs a
 whole program from its initial state. The harness's external functions act on
-a `World`: `nv_read` takes the next input value, `nv_write` appends to the
-output, and volatile loads (nauty's `nauty_kill_request`) read zero.
+a `World`: `nv_getc` takes the next input byte (`-1` at the end of the input,
+as `io_stdio.c`'s does), `nv_putc` appends a byte to the output, and volatile
+loads (nauty's `nauty_kill_request`) read zero.
 
 This is a testing tool: running the linked program on the fixtures and
 comparing with the native binary checks the exported program and the
@@ -30,7 +31,7 @@ variable [binary64_certificate : BinaryNormalizeCertificate
 variable [binary32_certificate : BinaryNormalizeCertificate
   (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
-/-- The harness's input and output. -/
+/-- The harness's input and output bytes. -/
 structure World where
   input : List Int
   output : Array Int := #[]
@@ -52,14 +53,14 @@ def externalCall (ge : genv) (w : World) (ef : external_function) (vargs : List 
     (m : mem) : Option (World × val × mem) :=
   match ef, vargs with
   | .EF_external name _, [] =>
-      if nameIs name "nv_read" then
+      if nameIs name "nv_getc" then
         match w.input with
-        | x :: rest => some ({ w with input := rest }, .Vlong (Int64.repr (zOfInt x)), m)
-        | [] => none
+        | x :: rest => some ({ w with input := rest }, .Vint (Lib.Integers.Int.repr (zOfInt x)), m)
+        | [] => some (w, .Vint (Lib.Integers.Int.repr (zOfInt (-1))), m)
       else none
-  | .EF_external name _, [.Vlong x] =>
-      if nameIs name "nv_write" then
-        some ({ w with output := w.output.push (intOfZ (Int64.signed x)) }, .Vundef, m)
+  | .EF_external name _, [.Vint x] =>
+      if nameIs name "nv_putc" then
+        some ({ w with output := w.output.push (intOfZ (Lib.Integers.Int.unsigned x) % 256) }, .Vundef, m)
       else none
   | .EF_vload chunk, [.Vptr b ofs] =>
       if Genv.block_is_volatile ge.genv_genv b then

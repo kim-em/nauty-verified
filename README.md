@@ -49,14 +49,17 @@ Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
 assembly expansion and printer; the assembler and linker; the identifier
 renaming and C linking that combine the translation units into one program
 (`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
-`c/harness/io_stdio.c`, the I/O provider, which turns the trace of `nv_read`
-and `nv_write` calls into text (each `nv_read` returns the next
-whitespace-separated decimal integer on standard input, which must fit in a
-`long`; each `nv_write` appends the decimal value and a newline to standard
-output, buffered and written out with `write(2)` at exit; its header states
-the contract in full); and
-CompCert's memory model, in which allocation never fails and the stack is
-unbounded.
+`c/harness/io_stdio.c`, the byte shim, which implements `nv_getc` (the next
+byte of standard input, or `-1` at its end), `nv_putc` (append one byte to
+standard output, buffered and written out with `write(2)` at exit) and
+`nv_fail` (print a message and exit with status 2), whose header states the
+contract in full; and CompCert's memory model, in which allocation never fails
+and the stack is unbounded.
+
+The parsing and printing of numbers (`nv_read` and `nv_write`, in
+`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes:
+the input is the text `render ins` of the numbers `ins`, one decimal per line,
+and the output is the text `render (expected G)`.
 
 nauty reads `firstcode[0]` without writing it (nauty.c:884), which CompCert's
 semantics treats as undefined behaviour. All allocations therefore go through
@@ -67,7 +70,7 @@ the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
 | Path | Contents |
 | --- | --- |
 | `c/nauty-2.9.3/` | pinned nauty sources |
-| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.h`; `io_stdio.c`, the trusted I/O provider linked into every native build |
+| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.c` (verified `nv_read`/`nv_write`), `nv_io.h`, `nv_sys.h`; `io_stdio.c`, the trusted byte shim linked into every native build |
 | `c/flags.sh` | the one build configuration |
 | `c/csyntax/` | the CompCert frontend's output for each unit (generated, committed) |
 | `NautyVerified/Source/` | the units as Lean terms, their linking, and the pinned Clight |
