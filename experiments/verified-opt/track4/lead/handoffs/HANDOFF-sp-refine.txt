@@ -745,3 +745,35 @@ New/edited files (all build, no sorry): DistCTD (edited), DistCTE (defs), DistCT
 DistCTH, DistCTI, DistCTJ, DistCTK, DistCTL, DistCTZ. Committed DistCTDefs/A/B/R/C were not edited.
 Import root for the tail: Track4.Sp.Fn.RefineSg.DistCTZ (imports L, J, K, B, SortProps).
 Next: lead commits these files; cellSeg_of instSeg tailSeg_of gives CellSeg.
+
+=== spDistI update (InstSeg), 2026-12-13 ===
+Interface fix done (lead-approved, logged): DistCDefs.InstSeg += AddrOk; DistCCell passes hAd.
+Scratch ~/track4-scratch/spDistI (chk.sh NAME = lake env lean RefineSg/NAME.lean -> NAME.log).
+Files (proof/Track4/Sp/Fn/RefineSg/): DistCIA (model iaH/iaA/iaL/iaB/iaS/iaI, ia_fin2, ia_qlt, DM.w1st,
+  DM.sethash2, ia_rep_ins/push, points IR/IP/IP4/I19/IL) built; DistCIB (ia_1292, ia_1302) built;
+  DistCIC (ia_1306, ia_1310, ia_1315; rip loads via hAd.ripA) built; DistCIE (iaP, ia_1319) built;
+  DistCIF (ia_rom1341/1363, ia_1332, ia_1336) built; DistCID (ia_1527, ia_1537 loop body) checking;
+  DistCIG (DM.push, ia_1346, ia_1355) checking; DistCIZ (ia_loop, instSeg : InstSeg) unchecked.
+Lesson: `congr 1` on `Mem.storeInt` equalities can time out (rfl attempts whnf on rip/BitVec terms):
+  use ia_st_eq (a = a' -> v = v' -> storeInt) instead.
+
+=== spNtT2 (NtTailSeg, 998 -> 674): DONE, 2026-12-13 ===
+Scratch ~/track4-scratch/spNtT2 (SEED=spNtT; chk.sh <File> <log> = lake env lean; bld.sh <Module> <log> = lake build).
+All lake-built, no sorry, logged in ready.log. ntTailSeg : NtTailSeg in RefineSg/NtLT.lean;
+#print axioms ntTailSeg: propext, Classical.choice, Quot.sound (T/ax.lean in the scratch).
+New/finished files (proof/Track4/Sp/Fn/RefineSg/), on top of spNtT's committed A-G, Defs, Pure, Q, R:
+  NtLTH  lt_1083 (run-loop step), TI.mv, TI.starts, lt_starts_rep, lt_lea4q, lt_eq32
+  NtLTI  lt_1088 (run end -> 1136 FE+rdx | 1100 FE of ltPost), lt_post_one/big/small, RepQ.ce, TI.fe
+         (imports NtLTD added for tcSlots/TC.mv)
+  NtLTJ  lt_1136 (singleton, CELLSTART[lab l] = n via pk_n_load), lt_1100 (latch), R1.fe, FE.st
+  NtLTK  lt_1104 (exit: r14 = bp, r12 = level, slot 0x08 = longcode; 674 | 1109), K1109, TC.nle, lt_bp_none
+  NtLTL  lt_1109 (first active? 674 | 1122), K1122, NlE.mv, lt_and_bitAt
+  NtLTM  lt_1122 (1122-1131 -> K1132), lt_1132 (two RMW on active + ACTIVE[bp] = first -> 674),
+         NlE.repl, ltAw, lt_replace_none/mem/some (d = false)
+  NtLTN  lt_run, lt_frag, lt_loop (inductions), LTI invariant (+ lt_LTI_step/iter), lt_post_k
+  NtLT   lt_main (1014 -> 674), lt_big_lt/ge, lt_labLt (Sort.indirect_perm), ntTailSeg
+Lessons: (1) kernel "deep recursion" came from `simp only [Int.bmod]; split <;> omega` on a bmod goal:
+  rewrite toInt of setWidth 64 (ofNat 32 x) to x first, then omega. (2) [reg] addresses come out as
+  `reg + ofInt 64 (Int64.toInt 0)`: state the address equation with that `+ 0` (else a `generalize` of the
+  stored memory misses and the whole proof times out). (3) Splitting a long kstep run (lt_1122 | lt_1132)
+  cut the check from >15 min to ~1 min.
