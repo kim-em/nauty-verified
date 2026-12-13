@@ -1,0 +1,29 @@
+{
+ "dense": [
+  {
+   "label": "track2-check21",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check21/external/dense-hybrid",
+   "build": "opt/track2 @ 06927cb (docs 84fb6d6): experiments/hybrid/check.sh ... .lake/t2-check21 (C base opt/track1 9054a47, bcrep); ELF copied from that worktree's .lake/t2-check21/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS @ 84fb6d6"
+  },
+  {
+   "label": "track2-check20",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check20/external/dense-hybrid",
+   "build": "frame 24 artifact (opt/track2 @ 98cb581)"
+  },
+  {
+   "label": "track1-bcrep",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-br-dense/dense",
+   "build": "frame 22 artifact (opt/track1 @ 3f3fa77)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}
