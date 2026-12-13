@@ -227,5 +227,154 @@ theorem gi473 (s : MachineData) (b : NautyF → Int) (fv : FrF → Int) (Q : Mem
   · rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide), show nautyR.width .active = 8 from rfl,
       ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_toInt]
   · naddrs cellAddr
+set_option maxHeartbeats 2000000 in
+theorem gi494 (s : MachineData) (b : NautyF → Int) (fv : FrF → Int) (Q : Mem 64 → Prop)
+    (sp gv : BitVec 64) (n : Nat)
+    (hm : s.dmem =⋆ nautyR.At b ⋆ ((frR (sp - 136)).At fv ⋆ Q))
+    (hsp : s.regs.rsp.toBitVec = sp - 184) (hl4c : fv .l4c = 0) (hg : b .g = 0)
+    (hc : b .canong = 0) (hds : b .doschreier = 0) (hbn : b .n = n)
+    (hl18 : fv .l18 = gv.toInt) (hn0 : 0 < n) (hn : n < 2 ^ 31) :
+    Eventually (step1 chunk025.toExecutable) (fun st => st.pc = A 511 ∧
+      st.data.status.zf = false ∧ st.data.status.sf = false ∧ st.data.status.of = false ∧
+      st.data.regs.rsp.toBitVec = sp - 136 ∧ st.data.df = s.df ∧ SavedRegs s st.data ∧
+      st.data.rom = s.rom ∧ st.data.regs.r8.toBitVec = BitVec.ofNat 64 n ∧
+      (st.data.dmem =⋆ nautyR.At (setF (setF b .g gv.toInt) .canong s.regs.r15.toBitVec.toInt) ⋆
+        ((frR (sp - 136)).At fv ⋆ Q))) ⟨s, A 494⟩ := by
+  have hf := frame_load (sep_swap hm) .l4c
+  rw [hl4c] at hf
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq hf (by naddrs hsp)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  kstep 1
+  tactic =>
+  rename_i vr _
+  have hvr : vr = sp - 136 := by
+    simp (config := { zetaDelta := true }) only [vr, hsp]; bv_omega
+  clear_value vr; subst hvr
+  rw [show BitVec.setWidth 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes FrF.l4c.width 0))) = 0#64
+    by decide]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vt _
+  have hvt : vt = 0#32 := by
+    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, BitVec.and_self]
+  clear_value vt; subst hvt
+  simp only [show ((0#32) == BitVec.zero 32) = true from rfl, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte]
+  have h1 := nautyR.load hm .g
+  rw [hg] at h1
+  sym =>
+  kstep 0
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h1 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i st0
+  have hz : st0.zf = true := by
+    simp (config := { zetaDelta := true }) only [st0]
+    decide
+  clear_value st0
+  have h2 := nautyR.load hm .canong
+  rw [hc] at h2
+  have h3 := nautyR.load hm .n
+  rw [hbn] at h3
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h2 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h3 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rw [show BitVec.ofInt 64 (Int.ofBytes (Int.toBytes (nautyR.width NautyF.canong) 0)) = 0#64
+    by decide]
+  sym =>
+  kstep 1
+  tactic =>
+  simp only [hz, ↓reduceIte]
+  have hl := frame_load (sep_swap hm) .l18
+  rw [hl18] at hl
+  sym =>
+  kstep 0
+  kstep 2
+  case h_mem => tactic => exact sep_at_eq hl (by naddrs cellAddr)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  have h4 := nautyR.load hm .g
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h4 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  generalize hd4 : Mem.storeInt s.dmem _ _ _ = dm4
+  have hn4 := nr_st .g hm hd4 (by aval) rfl
+  clear hd4
+  sym =>
+  kstep 4
+  tactic =>
+  rename_i vt _
+  have hvt : vt = 0#64 := by
+    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, BitVec.and_self]
+  clear_value vt; subst hvt
+  simp only [show ((0#64) == BitVec.zero 64) = true from rfl, ↓reduceIte]
+  have h5 := nautyR.load hn4 .canong
+  sym =>
+  kstep 0
+  kstep 2
+  case h_mem => tactic => exact sep_at_eq h5 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  generalize hd5 : Mem.storeInt dm4 _ _ _ = dm5
+  have hn5 := nr_st .canong hn4 hd5 (by aval) rfl
+  clear hd5
+  have h6 := nautyR.load hn5 .doschreier
+  rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide), hds] at h6
+  rw [show nautyR.width NautyF.n = 4 from rfl, lo32_val n hn]
+  sym =>
+  kstep 3
+  case h_mem => tactic => exact sep_at_eq h6 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rw [show BitVec.setWidth 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes
+    (nautyR.width NautyF.doschreier) 0))) = 0#64 by decide]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vt _
+  have hvt : vt = 0#32 := by
+    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, BitVec.and_self]
+  clear_value vt; subst hvt
+  simp only [show ((0#32) == BitVec.zero 32) = true from rfl, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte]
+  sym =>
+  kstep 0
+  kstep 2
+  tactic =>
+  rename_i vt _
+  have hvt : vt = BitVec.ofNat 32 n := by
+    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.and_self]
+    apply BitVec.eq_of_toNat_eq; simp
+  clear_value vt; subst hvt
+  have hz : (BitVec.ofNat 32 n == BitVec.zero 32) = false := by
+    simp only [beq_eq_false_iff_ne, ne_eq]; intro e
+    have := congrArg BitVec.toNat e; simp [BitVec.zero] at this; omega
+  have hms : (BitVec.ofNat 32 n).msb = false := by
+    rw [BitVec.msb_eq_decide]; simp; omega
+  simp only [show FrF.width .l18 = 8 from rfl, ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_toInt,
+    BitVec.ofNat_toNat, BitVec.setWidth_eq] at hn5
+  exact .done _ ⟨rfl, hz, hms, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, hn5⟩
 end
 end Track4.Sp.Fn.NautyBody
