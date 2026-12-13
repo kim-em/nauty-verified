@@ -148,4 +148,35 @@ theorem afterPick_triv {P : Par} {G : Hex.SparseGraph n} {level split : Nat} {s 
     · rw [h]; exact hscr.hits i hi
     · omega
 
+theorem queue_lt {level : Nat} {b : RefineSt n} (hV : b.Valid level) : ∀ i < b.queue.size, b.queue[i]! < n :=
+  fun _ hi => (hV.queue_cell hi).1
+
+theorem removed_valid {level pos : Nat} {b : RefineSt n} (hV : b.Valid level) (hp : pos < b.queue.size) :
+    (removed pos b).Valid level := by
+  have := (hV.remove hp).hash b.queue[pos]!
+  simpa only [removed, Array.set!_eq_setIfInBounds] using this
+
+/-- A trivial splitter: `step` is HexGraphIso's `selected` at `position`. -/
+theorem step_triv {P : Par} {G : Hex.SparseGraph n} {level : Nat} {s : St} {b : RefineSt n}
+    (hG : GraphRep P G) (hlev : P.level = (level : Int)) (hn30 : n < 2 ^ 30) (hM : n ≤ 64 * P.m)
+    (hv1 : n ≤ P.vm1sz) (hv2 : n ≤ P.vm2sz)
+    (hc : Corr P s b) (hcs : CstRep s b) (hscr : ScrOk P s) (hV : b.Valid level)
+    (hbud : b.numcells + n ≤ 2 * n + bcount b.ptn level n) (hne : 0 < b.queue.size)
+    (htr : b.ptn[b.queue[RefineSt.position level b]!]! ≤ level) :
+    ∃ s', step P s = some s' ∧
+      TInv P s' level (b.stamp + 1) (RefineSt.selected (.ofGraph G) level (RefineSt.position level b) b) ∧
+      ScrOk P s' := by
+  have hp : RefineSt.position level b < b.queue.size := RefineSt.position_lt level b hne
+  obtain ⟨p1, p2, ⟨A, p3⟩, p4⟩ := pick_rep hc (queue_lt hV) hlev hne (pos := RefineSt.position level b) rfl
+  have hsel : RefineSt.selected (.ofGraph G) level (RefineSt.position level b) b =
+      Hex.GraphIso.Nauty.Sparse.splitSingleton (.ofGraph G) level b.queue[RefineSt.position level b]!
+        (removed (RefineSt.position level b) b) := by
+    unfold RefineSt.selected removed
+    simp only [RefineSt.hash, htr, ↓reduceIte]
+  rw [step_eq, p1, p2, decide_eq_true htr, hsel]
+  rw [p3] at p4 ⊢
+  have hR := removed_valid hV hp
+  exact afterPick_triv hG hlev hn30 hM hv1 hv2 p4 hcs ⟨hscr.mv1, hscr.mv2, hscr.vm1, hscr.vm2, hscr.hits⟩ hR
+    (by simpa [removed, RefineSt.hash] using hbud) (hV.queue_cell hp).1
+
 end NautyVerified.Sparse.RefineSg
