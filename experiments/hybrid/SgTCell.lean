@@ -1,0 +1,288 @@
+import SgTDiv
+
+/-!
+# The trivial division: one hit cell (`trivCell`), the loop over `hcl` (`divide`), `part_tdiv`
+
+`Fx` is what the division never changes, `TD` the state at `.Ltd`, the loop head.
+-/
+
+namespace NautyVerified.Hybrid.SgAsm
+
+open NautyVerified.Hybrid.CellsAsm NautyVerified.Sparse NautyVerified.Sparse.RefineSg
+
+set_option linter.deprecated false
+
+/-- The registers the trivial division never changes, with `mv2` in `r14` and the end of
+    `hcl` in `xmm10`. -/
+def Fx (E : Ctx) (m2 : Int) (hc : Nat) (r : Reg64s) (z : RegZmms) (df : Bool) : Prop :=
+  r.rdi.toBitVec = E.A ∧ r.rsp = E.s0.regs.rsp ∧
+  ((z.zmm0, z.zmm1, z.zmm2, z.zmm3, z.zmm4, z.zmm5) =
+    (vx E.s0.regs.rbx.toBitVec, vx E.s0.regs.rbp.toBitVec, vx E.s0.regs.r12.toBitVec,
+      vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec)) ∧
+  df = E.s0.df ∧ r.r8.toBitVec = E.lab ∧ r.r9.toBitVec = E.ptn ∧ r.r10.toBitVec = E.cst ∧
+  r.r11.toBitVec = E.hits ∧ r.r13.toBitVec = E.vm2 ∧
+  r.r14.toBitVec = (BitVec.ofInt 32 m2).setWidth 64 ∧
+  r.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 ∧
+  z.zmm10 = vx (E.hcl + BitVec.ofNat 64 (4 * hc))
+
+section fx
+variable {E : Ctx} {m2 : Int} {hc : Nat} {r : Reg64s} {zz : RegZmms} {ff : Bool} (hF : Fx E m2 hc r zz ff)
+include hF
+theorem Fx.rdi : r.rdi.toBitVec = E.A := hF.1
+theorem Fx.rsp : r.rsp = E.s0.regs.rsp := hF.2.1
+theorem Fx.z : (zz.zmm0, zz.zmm1, zz.zmm2, zz.zmm3, zz.zmm4, zz.zmm5) =
+    (vx E.s0.regs.rbx.toBitVec, vx E.s0.regs.rbp.toBitVec, vx E.s0.regs.r12.toBitVec,
+      vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec) := hF.2.2.1
+theorem Fx.df : ff = E.s0.df := hF.2.2.2.1
+theorem Fx.r8 : r.r8.toBitVec = E.lab := hF.2.2.2.2.1
+theorem Fx.r9 : r.r9.toBitVec = E.ptn := hF.2.2.2.2.2.1
+theorem Fx.r10 : r.r10.toBitVec = E.cst := hF.2.2.2.2.2.2.1
+theorem Fx.r11 : r.r11.toBitVec = E.hits := hF.2.2.2.2.2.2.2.1
+theorem Fx.r13 : r.r13.toBitVec = E.vm2 := hF.2.2.2.2.2.2.2.2.1
+theorem Fx.r14 : r.r14.toBitVec = (BitVec.ofInt 32 m2).setWidth 64 := hF.2.2.2.2.2.2.2.2.2.1
+theorem Fx.r15 : r.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 := hF.2.2.2.2.2.2.2.2.2.2.1
+theorem Fx.z10 : zz.zmm10 = vx (E.hcl + BitVec.ofNat 64 (4 * hc)) := hF.2.2.2.2.2.2.2.2.2.2.2
+end fx
+
+/-- At `.Ltd` before the `i`th hit cell of `hc`. -/
+structure TD (E : Ctx) (s : St) (i hc : Nat) (d : MachineData) : Prop where
+  fx : Fx E s.mv2 hc d.regs d.zmms d.df
+  r12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * i)
+  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s.longcode
+  z9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s.nactive)
+  img : E.Img s d.dmem
+
+theorem ptr4 (X : BitVec 64) (i : Nat) : X + BitVec.ofNat 64 (4 * i) + 4#64 = X + BitVec.ofNat 64 (4 * (i + 1)) := by
+  rw [BitVec.add_assoc, show 4 * (i + 1) = 4 * i + 4 by omega, BitVec.ofNat_add]
+
+theorem i32_of {x : Int} (hx : NautyVerified.Word.InInt x) : I32 x := by
+  obtain ⟨a, b⟩ := hx; exact ⟨by omega, by omega⟩
+
+section
+variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
+include h
+
+theorem Ctx.Ok.l132 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 132#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int) := by
+  have := h.load_struct hm 132 4 (by decide)
+  have hf := h.f_n
+  have hn := h.n_lt
+  rw [show (E.A + 132 : BitVec 64) = E.A + 132#64 from rfl] at hf
+  rw [show E.A + 132#64 = E.A + BitVec.ofNat 64 132 from rfl, this, hf, toNat_ofNat32' _ (by omega)]
+
+theorem Ctx.Ok.l148 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 148#64) 4 = some ((BitVec.ofInt 32 s.numcells).toNat : Int) := by
+  have := h.load_tail hm 0 (by decide)
+  rw [show tailf s 0 = s.numcells by simp [tailf]] at this
+  rw [toNat_ofInt32]; exact this
+
+theorem Ctx.Ok.l156 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 156#64) 4 = some ((BitVec.ofInt 32 s.mv2).toNat : Int) := by
+  have := h.load_tail hm 2 (by decide)
+  rw [show tailf s 2 = s.mv2 by simp [tailf]] at this
+  rw [toNat_ofInt32]; exact this
+
+theorem Ctx.Ok.l16 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 16#64) 8 = some (E.active.toNat : Int) := by
+  rw [show E.A + 16#64 = E.A + BitVec.ofNat 64 16 from rfl, h.load_struct hm 16 8 (by decide)]
+  exact h.p_active
+
+theorem Ctx.Ok.l56 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 56#64) 8 = some (E.act.toNat : Int) := by
+  rw [show E.A + 56#64 = E.A + BitVec.ofNat 64 56 from rfl, h.load_struct hm 56 8 (by decide)]
+  exact h.p_act
+
+theorem Ctx.Ok.l72 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 72#64) 8 = some (E.hcl.toNat : Int) := by
+  rw [show E.A + 72#64 = E.A + BitVec.ofNat 64 72 from rfl, h.load_struct hm 72 8 (by decide)]
+  exact h.p_hcl
+
+theorem Ctx.Ok.l88 {s : St} {m : DataMem} (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 88#64) 8 = some (E.vm2.toNat : Int) := by
+  rw [show E.A + 88#64 = E.A + BitVec.ofNat 64 88 from rfl, h.load_struct hm 88 8 (by decide)]
+  exact h.p_vm2
+
+/-- `.Lsplit` from the `ptn` store (instruction 313): `pushSmaller`, back to `.Ltd`. -/
+theorem split_tail {s3 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
+    (hF : Fx E s3.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
+    (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s3.longcode) (hlc : s3.longcode < 32768)
+    (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 v1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 v2)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 v3) (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s3.nactive))
+    (himg : E.Img s3 d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
+    (ht : pushSmaller E.P v1 v2 v3 { s3 with
+      ptn := upd s3.ptn (v2 - 1) E.P.level, longcode := mash s3.longcode v2 } = some t)
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 253 d' Q) : At 313 d Q := by
+  have hn := h.n_lt
+  unfold pushSmaller enqueue at ht
+  split at ht
+  case isFalse => cases ht
+  rename_i hna
+  dsimp only at hna
+  simp only [Option.some.injEq] at ht
+  subst ht
+  have hlv := h.level
+  generalize hX : (if v2 - v1 ≤ v3 - v2 ∧ !isElt s3.active v1 then v1 else v2) = X at cont
+  have himg1 := h.store_ptn himg (v2 - 1) (by omega) E.P.level
+  refine At.seq (blk_tdptn d E.ptn (BitVec.ofInt 32 E.P.level) s3.longcode v1 v2 v3 (by omega) (by omega)
+    (by omega) (by omega) (by omega) hF.r15 hF.r9 hrdx hrbx hrbp hrcx
+    (by rw [h.load_ptn himg (v2 - 1) (by omega)]; rfl)) fun d1 r1 z1 m1 df1 => ?_
+  have F1 : Fx E s3.mv2 hc d1.regs d1.zmms d1.df := by rw [r1, z1, df1]; exact hF
+  rw [← m1] at himg1
+  -- the push of `x`, `rax = x`, the word of `active` already stored
+  have push : ∀ (x : Nat) (d2 : MachineData), x < E.P.n → X = x →
+      Fx E s3.mv2 hc d2.regs d2.zmms d2.df → d2.regs.r12 = d1.regs.r12 → d2.regs.rbx = d1.regs.rbx →
+      d2.regs.rax.toBitVec = BitVec.ofNat 64 x → d2.zmms.zmm9 = d1.zmms.zmm9 →
+      E.Img { s3 with
+        ptn := upd s3.ptn (v2 - 1) E.P.level, longcode := mash s3.longcode v2,
+        active := addElt s3.active x } d2.dmem → At 342 d2 Q := by
+    intro x d2 hx eX F2 e12 ebx hrax ez9 himg2
+    rw [eX] at cont
+    have himg3 := h.store_act himg2 s3.nactive hna (x : Int)
+    rw [BitVec.ofInt_natCast] at himg3
+    refine At.seq (blk_tdpush d2 E.A E.act s3.nactive x (by omega) (by omega)
+      (by rw [ez9, z1, hz9]) F2.rdi hrax (h.l56 himg2)
+      (by rw [h.load_act himg2 s3.nactive hna]; rfl)) fun d3 r3 z3 m3 df3 => ?_
+    refine cont d3 ⟨by rw [r3, z3, df3]; exact F2, ?_, ?_, by rw [z3], ?_⟩
+    · rw [r3]; simp only; rw [e12, r1]; exact h12
+    · rw [r3]; simp only; rw [ebx, r1]
+    · rw [m3]; exact Ctx.img_congr rfl himg3
+  have hm64 : ∀ c, c < E.P.n → c / 64 < E.P.m := by intro c hc; have := h.n_le; omega
+  by_cases hlt : v3 - v2 < v2 - v1
+  · rw [if_pos hlt]
+    have eX : X = v2 := by rw [← hX, if_neg (by omega)]
+    refine At.seq (blk_tdbit2 d1 E.A E.active v2 (by omega) F1.rdi (by rw [r1]; exact hrdx) (h.l16 himg1))
+      fun d2 r2 z2 m2 df2 => ?_
+    have lw := h.load_word himg1 (v2 / 64) (hm64 v2 (by omega))
+    rw [← m2] at lw
+    refine At.seq (blk_tdor2 d2 E.active (s3.active (v2 / 64)) v2 (by omega) (by rw [r2]) (by rw [r2])
+      (by rw [r2]) (by rw [r2, r1]; exact hrdx) lw) fun d3 r3 z3 m3 df3 => ?_
+    refine push v2 d3 (by omega) eX (by rw [r3, z3, df3, r2, z2, df2]; exact F1) (by rw [r3, r2])
+      (by rw [r3, r2]) (by rw [r3]) (by rw [z3, z2]) ?_
+    rw [m3, m2]
+    exact h.store_word himg1 (v2 / 64) (hm64 v2 (by omega)) _ _ rfl
+  · rw [if_neg hlt]
+    refine At.seq (blk_tdbit1 d1 E.A E.active v1 (by omega) F1.rdi (by rw [r1]; exact hrbp) (h.l16 himg1))
+      fun d2 r2 z2 m2 df2 => ?_
+    have lw := h.load_word himg1 (v1 / 64) (hm64 v1 (by omega))
+    rw [← m2] at lw
+    refine At.seq (blk_tdtest d2 E.active (s3.active (v1 / 64)) v1 (by omega) (by rw [r2]) (by rw [r2])
+      (by rw [r2]) lw) fun d3 r3 z3 m3 df3 => ?_
+    by_cases hw : (s3.active (v1 / 64) &&& bit v1) = 0#64
+    · rw [if_pos hw]
+      have eX : X = v1 := by
+        rw [← hX, if_pos]
+        refine ⟨by omega, ?_⟩
+        simp [isElt, hw]
+      rw [← m3] at lw
+      refine At.seq (blk_tdor1 d3 E.active (s3.active (v1 / 64)) v1 (by omega) (by rw [r3, r2]) (by rw [r3])
+        (by rw [r3, r2]) (by rw [r3, r2, r1]; exact hrbp) lw) fun d4 r4 z4 m4 df4 => ?_
+      refine push v1 d4 (by omega) eX (by rw [r4, z4, df4, r3, z3, df3, r2, z2, df2]; exact F1)
+        (by rw [r4, r3, r2]) (by rw [r4, r3, r2]) (by rw [r4]) (by rw [z4, z3, z2]) ?_
+      rw [m4, m3, m2]
+      exact h.store_word himg1 (v1 / 64) (hm64 v1 (by omega)) _ _ rfl
+    · rw [if_neg hw]
+      have eX : X = v2 := by
+        rw [← hX, if_neg]
+        simp [isElt, hw]
+      refine At.seq (blk_tdbit2 d3 E.A E.active v2 (by omega) (by rw [r3, r2]; exact F1.rdi)
+        (by rw [r3, r2, r1]; exact hrdx) (by rw [m3, m2]; exact h.l16 himg1)) fun d4 r4 z4 m4 df4 => ?_
+      have lw2 := h.load_word himg1 (v2 / 64) (hm64 v2 (by omega))
+      rw [← m2, ← m3, ← m4] at lw2
+      refine At.seq (blk_tdor2 d4 E.active (s3.active (v2 / 64)) v2 (by omega) (by rw [r4]) (by rw [r4])
+        (by rw [r4]) (by rw [r4, r3, r2, r1]; exact hrdx) lw2) fun d5 r5 z5 m5 df5 => ?_
+      refine push v2 d5 (by omega) eX (by rw [r5, z5, df5, r4, z4, df4, r3, z3, df3, r2, z2, df2]; exact F1)
+        (by rw [r5, r4, r3, r2]) (by rw [r5, r4, r3, r2]) (by rw [r5]) (by rw [z5, z4, z3, z2]) ?_
+      rw [m5, m4, m3, m2]
+      exact h.store_word himg1 (v2 / 64) (hm64 v2 (by omega)) _ _ rfl
+
+
+/-- Instructions 306-312: the second fragment's `CELLSTART` if it is a singleton. -/
+theorem split_306 {s2 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
+    (hF : Fx E s2.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
+    (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s2.longcode) (hlc : s2.longcode < 32768)
+    (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 v1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 v2)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 v3) (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s2.nactive))
+    (himg : E.Img s2 d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
+    (hlab : ∀ i < E.P.n, 0 ≤ s2.lab i ∧ s2.lab i < E.P.n)
+    (ht : pushSmaller E.P v1 v2 v3
+      (let s := if v3 = v2 + 1 then { s2 with cst := upd s2.cst (s2.lab v2).toNat E.P.n } else s2
+       { s with ptn := upd s.ptn (v2 - 1) E.P.level, longcode := mash s.longcode v2 }) = some t)
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 253 d' Q) : At 306 d Q := by
+  have hn := h.n_lt
+  dsimp only at ht
+  refine At.seq (blk_tdsplit2 d v2 v3 (by omega) (by omega) hrdx hrcx) fun d1 r1 z1 m1 df1 => ?_
+  have F1 : Fx E s2.mv2 hc d1.regs d1.zmms d1.df := by rw [r1, z1, df1]; exact hF
+  by_cases e2 : v3 = v2 + 1
+  · rw [if_pos e2]
+    rw [if_pos e2] at ht
+    obtain ⟨l0, l1⟩ := hlab v2 (by omega)
+    generalize hx : (s2.lab v2).toNat = x at ht
+    have hxn : x < E.P.n := by omega
+    have hl := h.load_lab himg v2 (by omega)
+    rw [show s2.lab v2 = (x : Int) by omega, nat_word x (by omega)] at hl
+    have himg1 := h.store_cst himg x hxn (E.P.n : Int)
+    rw [BitVec.ofInt_natCast] at himg1
+    refine At.seq (blk_tdcs2 d1 E.A E.lab E.cst v2 x E.P.n (by omega) (by omega) (by omega) F1.rdi F1.r8
+      (by rw [r1]; exact hrdx) F1.r10 (by rw [m1]; exact hl) (by rw [m1]; exact h.l132 himg)
+      (by rw [m1, h.load_cst himg x hxn]; rfl)) fun d2 r2 z2 m2 df2 => ?_
+    exact split_tail h (s3 := { s2 with cst := upd s2.cst x E.P.n })
+      (by rw [r2, z2, df2]; exact F1) (by rw [r2, r1]; exact h12) (by rw [r2, r1]; exact hrbx) hlc
+      (by rw [r2, r1]; exact hrbp) (by rw [r2, r1]; exact hrdx) (by rw [r2, r1]; exact hrcx)
+      (by rw [z2, z1]; exact hz9) (by rw [m2, m1]; exact himg1) hv12 hv23 hv3 ht Q cont
+  · rw [if_neg e2]
+    rw [if_neg e2] at ht
+    exact split_tail h F1 (by rw [r1]; exact h12) (by rw [r1]; exact hrbx) hlc (by rw [r1]; exact hrbp)
+      (by rw [r1]; exact hrdx) (by rw [r1]; exact hrcx) (by rw [z1]; exact hz9) (by rw [m1]; exact himg)
+      hv12 hv23 hv3 ht Q cont
+
+/-- Instructions 299-305: `++numcells` and the first fragment's `CELLSTART` if it is a singleton. -/
+theorem split_299 {sc t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
+    (hF : Fx E sc.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
+    (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 sc.longcode) (hlc : sc.longcode < 32768)
+    (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 v1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 v2)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 v3) (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 sc.nactive))
+    (himg : E.Img sc d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
+    (hlab : ∀ i < E.P.n, 0 ≤ sc.lab i ∧ sc.lab i < E.P.n)
+    (ht : pushSmaller E.P v1 v2 v3
+      (let s := { sc with numcells := i32 (sc.numcells + 1) }
+       let s := if v2 = v1 + 1 then { s with cst := upd s.cst (s.lab v1).toNat E.P.n } else s
+       let s := if v3 = v2 + 1 then { s with cst := upd s.cst (s.lab v2).toNat E.P.n } else s
+       { s with ptn := upd s.ptn (v2 - 1) E.P.level, longcode := mash s.longcode v2 }) = some t)
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 253 d' Q) : At 299 d Q := by
+  have hn := h.n_lt
+  dsimp only at ht
+  refine At.seq (blk_tdsplit1 d E.A (BitVec.ofInt 32 sc.numcells) v1 v2 (by omega) (by omega) hF.rdi hrdx hrbp
+    (h.l148 himg)) fun d1 r1 z1 m1 df1 => ?_
+  have F1 : Fx E sc.mv2 hc d1.regs d1.zmms d1.df := by rw [r1, z1, df1]; exact hF
+  have himg1 : E.Img { sc with numcells := i32 (sc.numcells + 1) } d1.dmem := by
+    rw [m1]
+    have := h.store_numcells himg (i32 (sc.numcells + 1))
+    rw [ofInt_i32_succ] at this
+    exact this
+  by_cases e1 : v2 = v1 + 1
+  · rw [if_pos e1]
+    rw [if_pos e1] at ht
+    obtain ⟨l0, l1⟩ := hlab v1 (by omega)
+    generalize hx : (sc.lab v1).toNat = x at ht
+    have hxn : x < E.P.n := by omega
+    have hl := h.load_lab himg1 v1 (by omega)
+    rw [show sc.lab v1 = (x : Int) by omega, nat_word x (by omega)] at hl
+    have himg2 := h.store_cst himg1 x hxn (E.P.n : Int)
+    rw [BitVec.ofInt_natCast] at himg2
+    refine At.seq (blk_tdcs1 d1 E.A E.lab E.cst v1 x E.P.n (by omega) (by omega) (by omega) F1.rdi F1.r8
+      (by rw [r1]; exact hrbp) F1.r10 hl (h.l132 himg1)
+      (by rw [h.load_cst himg1 x hxn]; rfl)) fun d2 r2 z2 m2 df2 => ?_
+    exact split_306 h (s2 := { { sc with numcells := i32 (sc.numcells + 1) } with
+        cst := upd sc.cst x E.P.n })
+      (by rw [r2, z2, df2]; exact F1) (by rw [r2, r1]; exact h12) (by rw [r2, r1]; exact hrbx) hlc
+      (by rw [r2, r1]; exact hrbp) (by rw [r2, r1]; exact hrdx) (by rw [r2, r1]; exact hrcx)
+      (by rw [z2, z1]; exact hz9) (by rw [m2]; exact himg2) hv12 hv23 hv3 hlab ht Q cont
+  · rw [if_neg e1]
+    rw [if_neg e1] at ht
+    exact split_306 h (s2 := { sc with numcells := i32 (sc.numcells + 1) }) F1 (by rw [r1]; exact h12)
+      (by rw [r1]; exact hrbx) hlc (by rw [r1]; exact hrbp) (by rw [r1]; exact hrdx) (by rw [r1]; exact hrcx)
+      (by rw [z1]; exact hz9) himg1 hv12 hv23 hv3 hlab ht Q cont
+
+end
+
+end NautyVerified.Hybrid.SgAsm
