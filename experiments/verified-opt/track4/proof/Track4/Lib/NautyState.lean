@@ -828,6 +828,8 @@ structure SLoc.Ok (S : SLoc) (n : Nat) : Prop where
   pAlt : S.pA.toNat + 8 * S.M ≤ 2 ^ 47
   /-- The workspace does not wrap: `fmptn` needs it. -/
   wsLt : S.ws.toNat + 8 * S.capD ≤ 2 ^ 47
+  /-- `canong` (`M*n` setwords) does not wrap: `updatecan` needs it. -/
+  canongLt : S.canong.toNat + 8 * (S.M * n) ≤ 2 ^ 47
 
 /-- The dispatch table's refinement procedure: `refine1` when `M = 1`. -/
 def SLoc.refineFn (S : SLoc) : Int := if S.M = 1 then refine1A else refineA
