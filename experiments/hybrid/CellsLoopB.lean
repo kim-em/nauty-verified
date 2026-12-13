@@ -1,7 +1,11 @@
 import CellsLoopA
 
 /-!
-# The search for `cell2`
+# Reading a cell end from `posp`
+
+The routine reads each listed cell's end, and in the relinking scan each fragment's end,
+from `posp = bucket + (n + 2)` (`Ctx.posp`). `load_posp` reads entry `q` from the image;
+`sext_posp` is its sign extension once the model's guard `c ≤ posp[c] < n` holds.
 -/
 
 namespace NautyVerified.Hybrid.CellsAsm
@@ -10,42 +14,23 @@ open NautyVerified.RefineCells
 
 set_option linter.deprecated false
 
-variable [Kraken.WellFormedLayout cells]
+theorem load_posp {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {m : DataMem} (hm : E.Img st m) (q : Nat)
+    (hq : q < E.P.n) :
+    Mem.loadInt m (E.posp + BitVec.ofNat 64 (4 * q)) 4 = some ((BitVec.ofInt 32 (st.posp q)).toNat : Int) := by
+  rw [toNat_ofInt32]
+  exact h.load_int hm 8 (by simp [Ctx.regions]) st.posp rfl q (by show 4 * q + 4 ≤ 4 * E.P.n; omega)
 
-theorem loop_end (PT : BitVec 64) (lv : BitVec 32) (ptn : Nat → Int) (n : Nat) (r0 : Reg64s)
-    (z : RegZmms) (m : DataMem) (df : Bool) (Q : MachineState → Prop) (res : Nat) (hn : n < 2 ^ 31)
-    (hrsi : r0.rsi.toBitVec = PT) (hrdx : r0.rdx.toBitVec = lv.setWidth 64)
-    (hld : ∀ q < n, Mem.loadInt m (PT + BitVec.ofNat 64 (4 * q)) 4 =
-      some ((BitVec.ofInt 32 (ptn q)).toNat : Int))
-    (hrange : ∀ q < n, -2 ^ 31 ≤ ptn q ∧ ptn q < 2 ^ 31) (hlast : ptn (n - 1) ≤ lv.toInt)
-    (cont : ∀ d : MachineData, d.regs = { r0 with r9 := .ofBitVec (BitVec.ofNat 64 res) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 48 d Q) :
-    ∀ (k j : Nat) (d : MachineData), j + 1 + k = n → j + 1 < n → cellEnd ptn lv.toInt k (j + 1) = res →
-      d.regs = { r0 with r9 := .ofBitVec (BitVec.ofNat 64 j) } → d.zmms = z → d.dmem = m → d.df = df →
-      At 44 d Q := by
-  intro k
-  induction k with
-  | zero => intro j d hk hj; omega
-  | succ k ih =>
-    intro j d hk hj hres hd hz hm hdf
-    obtain ⟨hr1, hr2⟩ := hrange (j + 1) hj
-    have hp := toInt_ofInt32 (ptn (j + 1)) hr1 hr2
-    refine At.seq (blk_end d PT j lv (BitVec.ofInt 32 (ptn (j + 1))) (by omega) (by rw [hd]; exact hrsi)
-      (by rw [hd]) (by rw [hd]; exact hrdx) (by rw [hm]; exact hld (j + 1) hj)) ?_
-    intro d' hr' hz' hm' hdf'
-    rw [hp]
-    simp only [cellEnd] at hres
-    by_cases hc : lv.toInt < ptn (j + 1)
-    · rw [if_pos hc]
-      rw [if_pos hc] at hres
-      have hj2 : j + 2 < n := by
-        have : j + 1 ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-        omega
-      exact ih (j + 1) d' (by omega) (by omega) hres (by rw [hr', hd]) (by rw [hz', hz]) (by rw [hm', hm])
-        (by rw [hdf', hdf])
-    · rw [if_neg hc]
-      rw [if_neg (by omega)] at hres
-      subst hres
-      exact cont d' (by rw [hr', hd]) (by rw [hz', hz]) (by rw [hm', hm]) (by rw [hdf', hdf])
+theorem sext_posp (x : Int) (c : Nat) (hx : x = (c : Int)) (hc : c < 2 ^ 31) :
+    (BitVec.ofInt 32 x).signExtend 64 = BitVec.ofNat 64 c := by
+  subst hx; exact sext_ofInt c hc
+
+theorem ofNat_inj64 (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
+  constructor
+  · intro e
+    have := congrArg BitVec.toNat e
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+    exact this
+  · intro e; rw [e]
 
 end NautyVerified.Hybrid.CellsAsm

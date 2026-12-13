@@ -16,7 +16,7 @@ variable [Kraken.WellFormedLayout cells]
 
 set_option maxRecDepth 20000 in
 /-- Instructions 1-23: park the callee-saved registers and load the loop constants; `cell1 = 0`;
-    jump to the scan for the ends flag (`.Lscan`, instruction 237). -/
+    jump to the scan for the ends flag (`.Lscan`, instruction 231). -/
 theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : BitVec 64) (m wlo wn : Nat)
     (hm : m < 2 ^ 31) (hwlo : wlo < 2 ^ 31) (hwn : wn < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
@@ -29,7 +29,7 @@ theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : Bi
     (h88 : Mem.loadInt s.dmem (A + 88#64) 4 = some ((BitVec.ofNat 32 wn).toNat : Int))
     (h0 : Mem.loadInt s.dmem A 8 = some (g.toNat : Int))
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (ws.toNat : Int)) :
-    At 0 s (Post 237
+    At 0 s (Post 231
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (wlo + wn)), rbx := .ofBitVec cnt,
           r8 := .ofBitVec 0, r10 := .ofBitVec lab,

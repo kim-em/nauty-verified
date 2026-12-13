@@ -66,12 +66,12 @@ theorem loop_word (P : Par) (v : Nat) (W R : BitVec 64) (r0 : Reg64s) (z : RegZm
     (cont : ∀ (d : MachineData) (w : UInt64),
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowCount P v)), rcx := .ofBitVec 0#64 } →
-      d.zmms = z → d.dmem = m → d.df = df → At 64 d Q) :
+      d.zmms = z → d.dmem = m → d.df = df → At 59 d Q) :
     ∀ (t k : Nat) (d : MachineData) (w : UInt64), k + t = P.wn → 0 < t →
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v k)),
         rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 57 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 52 d Q := by
   intro t
   induction t with
   | zero => intro k d w _ ht; omega
@@ -152,14 +152,14 @@ theorem loop_member (res : (Nat → Int) × Nat × Nat)
       d.regs = { r1 with
         rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 res.2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 res.2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 72 d Q) :
+      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 67 d Q) :
     ∀ (k i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → mn ≤ E.P.n + 1 → mx ≤ 64 * E.P.wn →
       members E.P st.lab k i cnt mn mx = res →
       d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 mn),
         rsi := .ofBitVec (BitVec.ofNat 64 mx), r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 51 d Q := by
+      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 46 d Q := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window

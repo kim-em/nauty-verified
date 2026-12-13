@@ -141,14 +141,14 @@ private theorem toNat_of_nonneg {w : Nat} (x : BitVec w) (h : 0 ≤ x.toInt) : (
 
 theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
     CellsNative cellsProgram.toExecutable := by
-  intro s ra sa R level m n wlo wn lc lc' outs hpc hrdi hret hlen hptr h9 hlv hm hn hwlo hwn hlc hlens hholds
+  intro s ra sa R level m n wlo wn lc lc' outs hpc hrdi hret hlen hptr h9 h10 hlv hm hn hwlo hwn hlc hlens hholds
     hpair hstruct hslot hsmall hon
-  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, rfl⟩ :
-      ∃ r0 r1 r2 r3 r4 r5 r6 r7 r8 r9, R = [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9] := by
+  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, rfl⟩ :
+      ∃ r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10, R = [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] := by
     match R, hlen with
-    | [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9], _ => exact ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, rfl⟩
+    | [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], _ => exact ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, rfl⟩
   simp only [List.map_cons, List.map_nil, lengths, List.cons.injEq] at hlens
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, -⟩ := hlens
+  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, -⟩ := hlens
   unfold onBytes at hon
   split at hon
   rotate_left
@@ -174,28 +174,29 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
     (wordAt (regionBytes r0)) (wordAt (regionBytes r6)) = P at hrun hon dom ⊢
   generalize hst : St.mk (intAt (regionBytes r1)) (intAt (regionBytes r2)) (intAt (regionBytes r4))
     (intAt (regionBytes r7)) (intAt (regionBytes r8)) (wordAt (regionBytes r5)) (intAt (regionBytes r3) 0)
-    (intAt (regionBytes r9) 0) (intAt (regionBytes r9) 1) lc.toInt.toNat = st at hrun dom
+    (intAt (regionBytes r9) 0) (intAt (regionBytes r9) 1) lc.toInt.toNat (intAt (regionBytes r10)) = st at hrun dom
   have hPn : P.n = n.toInt.toNat := by rw [← hPdef]
   have hPm : P.m = m.toInt.toNat := by rw [← hPdef]
-  rw [← hPn] at e1 e2 e4 e7 e8
+  rw [← hPn] at e1 e2 e4 e7 e8 e10 h10
   rw [← hPm] at e5 e6
   rw [← hPm, ← hPn] at e0
-  simp only [List.getElem!_cons_succ, List.getElem!_cons_zero] at h9
-  have hL : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9], r.2.1 < 2 ^ 64 := fun r hr => by
+  simp only [List.getElem!_cons_succ, List.getElem!_cons_zero] at h9 h10
+  have hL : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], r.2.1 < 2 ^ 64 := fun r hr => by
     have := hsmall r hr; omega
   have pw := List.pairwise_iff_getElem.mp hpair
   let E : Ctx := ⟨sa, r0.1, r1.1, r2.1, r3.1, r4.1, r5.1, r6.1, r7.1, r8.1, P, data⟩
-  have shapeE : ∀ s, (E.regions s).map shape = [r1, r2, r3, r4, r5, r7, r8, r9].map shape := by
+  have shapeE : ∀ s, (E.regions s).map shape = [r1, r2, r3, r4, r5, r7, r8, r9, r10].map shape := by
     intro s
-    simp only [Ctx.regions, List.map_cons, List.map_nil, shape, E, e1, e2, e3, e4, e5, e7, e8, e9, h9]
-  have sub : [r1, r2, r3, r4, r5, r7, r8, r9].Sublist [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9] := by
+    simp only [Ctx.regions, Ctx.posp, List.map_cons, List.map_nil, shape, E, e1, e2, e3, e4, e5, e7, e8, e9, e10,
+      h9, h10]
+  have sub : [r1, r2, r3, r4, r5, r7, r8, r9, r10].Sublist [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] := by
     repeat (first | exact List.Sublist.slnil | apply List.Sublist.cons₂ | apply List.Sublist.cons)
   have apartE : ∀ s, (E.regions s).Pairwise Apart := fun s => pairwise_of_shape (hpair.sublist sub) (shapeE s)
   -- the regions apart from the graph and `workset`
-  have away : ∀ r ∈ [r1, r2, r3, r4, r5, r7, r8, r9], ∀ a, Inside r.1 r.2.1 a →
+  have away : ∀ r ∈ [r1, r2, r3, r4, r5, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a →
       ¬ Inside r0.1 r0.2.1 a ∧ ¬ Inside r6.1 r6.2.1 a := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) a ha
+    rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) a ha
     · exact ⟨fun h0 => pw 0 1 (by simp) (by simp) (by decide) a h0 ha,
         fun h6 => pw 1 6 (by simp) (by simp) (by decide) a ha h6⟩
     · exact ⟨fun h0 => pw 0 2 (by simp) (by simp) (by decide) a h0 ha,
@@ -212,14 +213,16 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
         fun h6 => pw 6 8 (by simp) (by simp) (by decide) a h6 ha⟩
     · exact ⟨fun h0 => pw 0 9 (by simp) (by simp) (by decide) a h0 ha,
         fun h6 => pw 6 9 (by simp) (by simp) (by decide) a h6 ha⟩
-  have memE : ∀ s, ∀ r ∈ E.regions s, ∃ r' ∈ [r1, r2, r3, r4, r5, r7, r8, r9], r.1 = r'.1 ∧ r.2.1 = r'.2.1 := by
+    · exact ⟨fun h0 => pw 0 10 (by simp) (by simp) (by decide) a h0 ha,
+        fun h6 => pw 6 10 (by simp) (by simp) (by decide) a h6 ha⟩
+  have memE : ∀ s, ∀ r ∈ E.regions s, ∃ r' ∈ [r1, r2, r3, r4, r5, r7, r8, r9, r10], r.1 = r'.1 ∧ r.2.1 = r'.2.1 := by
     intro s r hr
     have : shape r ∈ (E.regions s).map shape := List.mem_map_of_mem hr
     rw [shapeE] at this
     obtain ⟨r', hr', e⟩ := List.mem_map.mp this
     simp only [shape, Prod.mk.injEq] at e
     exact ⟨r', hr', e.1.symm, e.2.symm⟩
-  have sub' : ∀ r ∈ [r1, r2, r3, r4, r5, r7, r8, r9], r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9] :=
+  have sub' : ∀ r ∈ [r1, r2, r3, r4, r5, r7, r8, r9, r10], r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] :=
     fun r hr => sub.subset hr
   have ok : E.Ok lc.toInt.toNat := by
     refine ⟨dom.n_pos, dom.n_le, dom.m_lt, dom.wn_pos, dom.window, ?_, ?_, apartE, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
@@ -272,25 +275,26 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
   have agree6 : ∀ a, Inside r6.1 r6.2.1 a → data.dmem[a]? = some (r6.2.2 (a - r6.1).toNat) := fun a ha => by
     rw [hholds a]; exact view_inside hpair (k := 6) (by simp) ha
   -- dropping the read-only regions from a view with the shape of `R`
-  have drop : ∀ (q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 : Region), [q0, q1, q2, q3, q4, q5, q6, q7, q8, q9].Pairwise Apart →
+  have drop : ∀ (q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 : Region),
+      [q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, q10].Pairwise Apart →
       (∀ a, Inside q0.1 q0.2.1 a → data.dmem[a]? = some (q0.2.2 (a - q0.1).toNat)) →
       (∀ a, Inside q6.1 q6.2.1 a → data.dmem[a]? = some (q6.2.2 (a - q6.1).toNat)) →
-      ∀ a, view [q0, q1, q2, q3, q4, q5, q6, q7, q8, q9] (data.dmem[·]?) a =
-        view [q1, q2, q3, q4, q5, q7, q8, q9] (data.dmem[·]?) a := by
-    intro q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 hp a0 a6 a
+      ∀ a, view [q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, q10] (data.dmem[·]?) a =
+        view [q1, q2, q3, q4, q5, q7, q8, q9, q10] (data.dmem[·]?) a := by
+    intro q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 hp a0 a6 a
     have d0 := view_drop (d := fun x => data.dmem[x]?) (a := a) [] q0 _ hp a0
     have d6 := view_drop (d := fun x => data.dmem[x]?) (a := a) [q1, q2, q3, q4, q5] q6
-      [q7, q8, q9] (List.pairwise_cons.mp hp).2 a6
+      [q7, q8, q9, q10] (List.pairwise_cons.mp hp).2 a6
     simp only [List.nil_append, List.cons_append] at d0 d6
     rw [d0, d6]
   have img : E.Img st data.dmem := by
     intro a
-    rw [hholds a, drop _ _ _ _ _ _ _ _ _ _ hpair agree0 agree6 a]
+    rw [hholds a, drop _ _ _ _ _ _ _ _ _ _ _ hpair agree0 agree6 a]
     apply view_congr
     simp only [Ctx.regions, AllSame, E]
     refine ⟨⟨rfl, e1, fun j hj => ?_⟩, ⟨rfl, e2, fun j hj => ?_⟩, ⟨rfl, e3, fun j hj => ?_⟩,
       ⟨rfl, e4, fun j hj => ?_⟩, ⟨rfl, e5, fun j hj => ?_⟩, ⟨rfl, e7, fun j hj => ?_⟩,
-      ⟨rfl, e8, fun j hj => ?_⟩, ⟨h9, e9, fun j hj => ?_⟩, trivial⟩
+      ⟨rfl, e8, fun j hj => ?_⟩, ⟨h9, e9, fun j hj => ?_⟩, ⟨h10, e10, fun j hj => ?_⟩, trivial⟩
     · exact (ib_region r1 _ (by omega) (by rw [← hst])).symm
     · exact (ib_region r2 _ (by omega) (by rw [← hst])).symm
     · exact (ib_region r3 _ (by omega) (by rw [show j / 4 = 0 by omega, ← hst]; rfl)).symm
@@ -300,6 +304,7 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
     · exact (ib_region r8 _ (by omega) (by rw [← hst])).symm
     · refine (ib_region r9 _ (by omega) ?_).symm
       rcases (by omega : j / 4 = 0 ∨ j / 4 = 1) with e | e <;> rw [e, ← hst] <;> rfl
+    · exact (ib_region r10 _ (by omega) (by rw [← hst])).symm
   have hptn : ∀ j < E.P.n, -2 ^ 31 ≤ st.ptn j ∧ st.ptn j < 2 ^ 31 := fun j _ => by
     rw [← hst]; exact intAt_range _ (regionBytes_lt r2) j
   have hcnt : ∀ j < E.P.n, -2 ^ 31 ≤ st.count j ∧ st.count j < 2 ^ 31 := fun j _ => by
@@ -308,7 +313,7 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
   refine eventually_weaken _ _ _ _ ?_ key
   rintro u ⟨hpc, hrax, hrsp, hregs, hdf, himg⟩
   refine ⟨hpc, hrax, hrsp, hregs, hdf, ?_⟩
-  have hW : written [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9] (encode P st' (List.map regionBytes [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9])) =
+  have hW : written [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] (encode P st' (List.map regionBytes [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10])) =
       [(r0.1, r0.2.1, fun j => UInt8.ofNat ((regionBytes r0).getD j 0)),
       (r1.1, r1.2.1, fun j => UInt8.ofNat ((ints st'.lab P.n).getD j 0)),
       (r2.1, r2.2.1, fun j => UInt8.ofNat ((ints st'.ptn P.n).getD j 0)),
@@ -318,7 +323,8 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
       (r6.1, r6.2.1, fun j => UInt8.ofNat ((regionBytes r6).getD j 0)),
       (r7.1, r7.2.1, fun j => UInt8.ofNat ((ints st'.bucket (P.n + 2)).getD j 0)),
       (r8.1, r8.2.1, fun j => UInt8.ofNat ((ints st'.workperm P.n).getD j 0)),
-      (r9.1, r9.2.1, fun j => UInt8.ofNat ((intBytes st'.hint ++ intBytes st'.maxpos).getD j 0))] := rfl
+      (r9.1, r9.2.1, fun j => UInt8.ofNat ((intBytes st'.hint ++ intBytes st'.maxpos).getD j 0)),
+      (r10.1, r10.2.1, fun j => UInt8.ofNat ((ints st'.posp P.n).getD j 0))] := rfl
   rw [hW]
   intro a
   rw [himg a]
@@ -331,15 +337,17 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
       (r6.1, r6.2.1, fun j => UInt8.ofNat ((regionBytes r6).getD j 0)),
       (r7.1, r7.2.1, fun j => UInt8.ofNat ((ints st'.bucket (P.n + 2)).getD j 0)),
       (r8.1, r8.2.1, fun j => UInt8.ofNat ((ints st'.workperm P.n).getD j 0)),
-      (r9.1, r9.2.1, fun j => UInt8.ofNat ((intBytes st'.hint ++ intBytes st'.maxpos).getD j 0))]) (by simp [shape])
-  rw [drop _ _ _ _ _ _ _ _ _ _ pW
+      (r9.1, r9.2.1, fun j => UInt8.ofNat ((intBytes st'.hint ++ intBytes st'.maxpos).getD j 0)),
+      (r10.1, r10.2.1, fun j => UInt8.ofNat ((ints st'.posp P.n).getD j 0))]) (by simp [shape])
+  rw [drop _ _ _ _ _ _ _ _ _ _ _ pW
     (fun a ha => by rw [agree0 a ha]; dsimp only; rw [regionBytes_getD r0 ha, UInt8.ofNat_toNat])
     (fun a ha => by rw [agree6 a ha]; dsimp only; rw [regionBytes_getD r6 ha, UInt8.ofNat_toNat]) a]
   apply view_congr
   simp only [Ctx.regions, AllSame, E]
   refine ⟨⟨rfl, e1.symm, fun j hj => ?_⟩, ⟨rfl, e2.symm, fun j hj => ?_⟩, ⟨rfl, e3.symm, fun j hj => ?_⟩,
     ⟨rfl, e4.symm, fun j hj => ?_⟩, ⟨rfl, e5.symm, fun j hj => ?_⟩, ⟨rfl, e7.symm, fun j hj => ?_⟩,
-    ⟨rfl, e8.symm, fun j hj => ?_⟩, ⟨h9.symm, e9.symm, fun j hj => ?_⟩, trivial⟩
+    ⟨rfl, e8.symm, fun j hj => ?_⟩, ⟨h9.symm, e9.symm, fun j hj => ?_⟩, ⟨h10.symm, e10.symm, fun j hj => ?_⟩,
+    trivial⟩
   · dsimp only at hj ⊢
     rw [ib, ints_getD _ _ _ hj]
   · dsimp only at hj ⊢
@@ -362,5 +370,7 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
         show j % 4 = j by omega]; rfl
     · rw [← List.getD_eq_getElem?_getD, l4, intBytes_getD _ (by omega), show j / 4 = 1 by omega,
         show j % 4 = j - 4 by omega]; rfl
+  · dsimp only at hj ⊢
+    rw [ib, ints_getD _ _ _ hj]
 
 end NautyVerified.Hybrid.CellsAsm

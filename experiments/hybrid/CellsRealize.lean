@@ -107,7 +107,7 @@ private theorem u8_natByte (v : Nat) : u8 (RefineCells.natByte v) = UInt8.ofNat 
 private theorem onBytes_some {level m n wlo wn lc : _root_.Int} {ins : List (List Nat)} {lc' : Nat}
     {outs : List (List Nat)} (h : RefineCells.onBytes level m n wlo wn lc ins = some (lc', outs)) :
     ∃ P st st', P.n = n.toNat ∧ P.m = m.toNat ∧ RefineCells.Dom P st ∧
-      outs = RefineCells.encode P st' ins ∧ ins.length = 10 := by
+      outs = RefineCells.encode P st' ins ∧ ins.length = 11 := by
   unfold RefineCells.onBytes at h
   split at h
   · rename_i P st hd
@@ -324,10 +324,11 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
   obtain ⟨pb7, po7, rest7, e7, loc7, rfl⟩ := locate_cons loc6
   obtain ⟨pb8, po8, rest8, e8, loc8, rfl⟩ := locate_cons loc7
   obtain ⟨pb9, po9, rest9, e9, loc9, rfl⟩ := locate_cons loc8
-  simp only [locate, Option.some.injEq] at loc9
-  subst loc9
-  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at e0 e1 e2 e3 e4 e5 e6 e7 e8 e9
-  clear loc0 loc1 loc2 loc3 loc4 loc5 loc6 loc7 loc8
+  obtain ⟨pb10, po10, rest10, e10, loc10, rfl⟩ := locate_cons loc9
+  simp only [locate, Option.some.injEq] at loc10
+  subst loc10
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10
+  clear loc0 loc1 loc2 loc3 loc4 loc5 loc6 loc7 loc8 loc9
   subst e0
   subst e1
   subst e2
@@ -338,11 +339,12 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
   subst e7
   subst e8
   obtain ⟨rfl, rfl⟩ := e9
+  obtain ⟨rfl, rfl⟩ := e10
   dsimp only at read written disjoint
   have shape := readAll_shape read
-  obtain ⟨i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, rfl⟩ : ∃ i0 i1 i2 i3 i4 i5 i6 i7 i8 i9, ins = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9] := by
+  obtain ⟨i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, rfl⟩ : ∃ i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 i10, ins = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10] := by
     match ins, shape.1 with
-    | [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9], _ => exact ⟨i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, rfl⟩
+    | [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10], _ => exact ⟨i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, rfl⟩
   generalize hL : ([⟨pb0, Ptrofs.add po0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 8 * (intOfZ (Int.signed mI)).toNat * (intOfZ (Int.signed nI)).toNat, false, true⟩,
       ⟨pb1, Ptrofs.add po1 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
       ⟨pb2, Ptrofs.add po2 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
@@ -352,7 +354,9 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
       ⟨pb6, Ptrofs.add po6 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 8 * (intOfZ (Int.signed mI)).toNat, false, true⟩,
       ⟨pb7, Ptrofs.add po7 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * ((intOfZ (Int.signed nI)).toNat + 2), true, false⟩,
       ⟨pb8, Ptrofs.add po8 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
-      ⟨b0, Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92)), 8, true, false⟩] : List Loc) = locs at read written disjoint shape
+      ⟨b0, Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92)), 8, true, false⟩,
+      ⟨pb7, Ptrofs.add po7 (Ptrofs.repr (ZArith.BinInt.Z.of_nat (4 * ((intOfZ (Int.signed nI)).toNat + 2)))),
+        4 * (intOfZ (Int.signed nI)).toNat, true, false⟩] : List Loc) = locs at read written disjoint shape
   obtain ⟨P, st, st', hPn, hPm, dom, hout, -⟩ := onBytes_some run
   have hN : 0 < (intOfZ (Int.signed nI)).toNat ∧ (intOfZ (Int.signed nI)).toNat ≤ 64 * (intOfZ (Int.signed mI)).toNat ∧ 64 * (intOfZ (Int.signed mI)).toNat < 2 ^ 31 := by
     rw [← hPn, ← hPm]; exact ⟨dom.n_pos, dom.n_le, dom.m_lt⟩
@@ -365,14 +369,14 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
   have small : ∀ l ∈ locs, l.len < 2 ^ 63 := by
     subst hL
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro l (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> dsimp only <;> (try rw [Nat.mul_assoc]) <;> omega
+    rintro l (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> dsimp only <;> (try rw [Nat.mul_assoc]) <;> omega
   have shape' := readAll_shape read
   have acc : Accessible m locs := fun l hl j hj =>
     Mem.perm_implies _ _ _ _ _ _ (shape'.2.2.2 l hl j hj) (perm_any_N _)
   have holds := region_holds place bytes words read small
-  refine eventually_weaken _ _ _ _ ?post (native s ra (place b0 + bvp o0) (nativeRegions place locs [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9])
+  refine eventually_weaken _ _ _ _ ?post (native s ra (place b0 + bvp o0) (nativeRegions place locs [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10])
     (bv32 level) (bv32 mI) (bv32 nI) (bv32 wlo) (bv32 wn) (bv64 lc) lc' outsN entry
-    (rdi _ _ rfl) ret ?len ?ptr ?r9 ?lv ?mm ?nn ?wl ?wn ?lc ?lens holds ?pair ?struct ?slot ?small ?on)
+    (rdi _ _ rfl) ret ?len ?ptr ?r9 ?r10 ?lv ?mm ?nn ?wl ?wn ?lc ?lens holds ?pair ?struct ?slot ?small ?on)
   case len => subst hL; rfl
   case r9 =>
     subst hL
@@ -380,6 +384,11 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
       base]
     show place b0 + bvp (Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92))) = _
     rw [struct_addr]; rfl
+  case r10 =>
+    subst hL
+    simp only [nativeRegions, List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil, nativeRegion,
+      base, List.getElem!_cons_succ, List.getElem!_cons_zero]
+    rw [struct_addr, struct_addr, intOfZ_Int_signed]; simp
   case lv => have h := field_int place bytes l9; rw [struct_addr] at h; exact h
   case mm => have h := field_int place bytes l10; rw [struct_addr] at h; exact h
   case nn => have h := field_int place bytes l11; rw [struct_addr] at h; exact h
@@ -414,7 +423,7 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
     simp [nativeRegions, nativeRegion, lengths]
   case pair =>
     have := native_apart place sep (List.pairwise_append.mp disjoint).2.1 acc small
-    rw [← nativeRegions_shape' place (xss := [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9]) (by rw [shape'.1]),
+    rw [← nativeRegions_shape' place (xss := [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10]) (by rw [shape'.1]),
       List.pairwise_map] at this
     exact this
   case slot =>
@@ -481,8 +490,8 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
       have il := shape'.2.1
       subst hL hout
       refine ⟨rfl, fun k h1 h2 => ?_⟩
-      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
-        k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 := by simp at h1; omega
+      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨
+        k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 := by simp at h1; omega
       · simpa [RefineCells.encode] using il 0 (by simp) (by simp)
       · simp [RefineCells.encode, ints_length, hPn]
       · simp [RefineCells.encode, ints_length, hPn]
@@ -493,14 +502,15 @@ theorem cells_realize {exe : Executable} (native : CellsAsm.CellsNative exe) (pl
       · simp [RefineCells.encode, ints_length, hPn]
       · simp [RefineCells.encode, ints_length, hPn]
       · simp [RefineCells.encode, intBytes_length]
+      · simp [RefineCells.encode, ints_length, hPn]
     have readOnly : ∀ k (hk : k < locs.length), locs[k].writes = false →
-        (outsN.map (·.map RefineCells.natByte))[k]? = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9][k]? := by
+        (outsN.map (·.map RefineCells.natByte))[k]? = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10][k]? := by
       subst hL hout
       intro k hk hw
       have id : ∀ xs : List byte, (xs.map RefineCells.byteNat).map RefineCells.natByte = xs := fun xs => by
         simp [List.map_map, Function.comp_def, natByte_byteNat]
-      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
-        k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 := by simp at hk; omega
+      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨
+        k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 := by simp at hk; omega
       all_goals first
         | (simp at hw; done)
         | simp [RefineCells.encode, id]

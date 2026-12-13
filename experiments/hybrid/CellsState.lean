@@ -9,7 +9,7 @@ import Kraken.X64.OmniSemantics
 
 `Ctx` fixes the struct address, the region bases, the read-only model inputs and
 the native entry state. `Ctx.Img E s m` says that native memory `m` holds the
-model contents `s` in the eight written regions and the entry memory elsewhere.
+model contents `s` in the nine written regions (`posp` is the ninth, in `bucket`'s block) and the entry memory elsewhere.
 -/
 
 namespace NautyVerified.Hybrid.CellsAsm
@@ -37,11 +37,14 @@ def ncf (s : St) (i : Nat) : Int := if i = 0 then s.numcells else 0
 /-- `hint` and `maxpos` as a two-element array. -/
 def hmf (s : St) (i : Nat) : Int := if i = 0 then s.hint else if i = 1 then s.maxpos else 0
 
+/-- `posp = bucket + (n + 2)`: each listed cell's end, after `bucket`'s `n + 2` entries. -/
+def Ctx.posp (E : Ctx) : BitVec 64 := E.bucket + BitVec.ofNat 64 (4 * (E.P.n + 2))
+
 def Ctx.regions (E : Ctx) (s : St) : List Region :=
   [(E.lab, 4 * E.P.n, ib s.lab), (E.ptn, 4 * E.P.n, ib s.ptn), (E.nc, 4, ib (ncf s)),
    (E.count, 4 * E.P.n, ib s.count), (E.active, 8 * E.P.m, wb s.active),
    (E.bucket, 4 * (E.P.n + 2), ib s.bucket), (E.wp, 4 * E.P.n, ib s.workperm),
-   (E.A + 92, 8, ib (hmf s))]
+   (E.A + 92, 8, ib (hmf s)), (E.posp, 4 * E.P.n, ib s.posp)]
 
 def Ctx.Img (E : Ctx) (s : St) (m : DataMem) : Prop := Holds m (view (E.regions s) (E.s0.dmem[·]?))
 
@@ -134,9 +137,9 @@ theorem Ctx.Ok.load_int (hm : E.Img s m) (k : Nat) (hk : k < (E.regions s).lengt
     Mem.loadInt m ((E.regions s)[k].1 + BitVec.ofNat 64 (4 * i)) 4 = some (f i % 2 ^ 32) := by
   have hL : (E.regions s)[k].2.1 < 2 ^ 64 := by
     have := h.n_lt; have := h.m_lt'
-    have hl : (E.regions s).length = 8 := rfl
-    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) with
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
+    have hl : (E.regions s).length = 9 := rfl
+    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
   rw [load_region hm (h.apart s) hk hi hL, hf, ofBytes_ib]
 
 theorem Ctx.Ok.load_word (hm : E.Img s m) (i : Nat) (hi : i < E.P.m) :
@@ -153,9 +156,9 @@ theorem Ctx.Ok.store_int (hm : E.Img s m) (k : Nat) (hk : k < (E.regions s).leng
     E.Img s' (Mem.storeInt m ((E.regions s)[k].1 + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofInt 32 x).toInt) := by
   have hL : (E.regions s)[k].2.1 < 2 ^ 64 := by
     have := h.n_lt; have := h.m_lt'
-    have hl : (E.regions s).length = 8 := rfl
-    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) with
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
+    have hl : (E.regions s).length = 9 := rfl
+    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
   have := holds_store hm (h.apart s) hk hi hL (BitVec.ofInt 32 x).toInt
   rw [hf, ib_store] at this
   unfold Ctx.Img

@@ -171,7 +171,8 @@ theorem scanStep_eq (level : Int) (cell1 cell2 i : Nat) (st : Scan) (hb : st.buc
         numcells := if st.c1 ≠ cell1 then st.numcells + 1 else st.numcells
         hint := if st.c1 ≠ cell1 ∧ st.bucket i = 1 then st.c1 else st.hint
         maxpos := if st.bucket i > st.maxcell then st.c1 else st.maxpos
-        longcode := mash st.longcode (i + st.c1.toNat) } := by
+        longcode := mash st.longcode (i + st.c1.toNat)
+        posp := upd st.posp st.c1.toNat (st.c1 + st.bucket i - 1) } := by
   unfold scanStep
   have hsub : st.c1 + st.bucket i - st.c1 = st.bucket i := by omega
   simp only [hb, ↓reduceIte, hsub]

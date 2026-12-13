@@ -4,10 +4,10 @@ import CellsBlocksD
 /-!
 # Relinking the fragments of a cell that split
 
-`loop_relink` runs instructions 203-220: the scan over the fragments of the
+`loop_relink` runs instructions 202-214: the scan over the fragments of the
 cell `[cell1, cell2]` after it split, which links each nonsingleton fragment
 other than the first into the cell list after `prev`, as the model's `relink`.
-`loop_subend` is its inner search for the end of a fragment.
+Each fragment's end is read from `posp` (written by the group scan).
 -/
 
 namespace NautyVerified.Hybrid.CellsAsm
@@ -17,127 +17,73 @@ open NautyVerified.RefineCells
 set_option linter.deprecated false
 
 /-- Once the scan has passed `cell2`, `relink` leaves `count` and `prev`. -/
-theorem relink_past (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) (k c1 pv : Nat)
-    (cnt : Nat → Int) (h : cell2 < c1) : relink P ptn cell1 cell2 next k c1 pv cnt = (cnt, pv) := by
+theorem relink_past (P : Par) (posp : Nat → Int) (cell1 cell2 : Nat) (next : Int) (k c1 pv : Nat)
+    (cnt : Nat → Int) (h : cell2 < c1) : relink P posp cell1 cell2 next k c1 pv cnt = some (cnt, pv) := by
   cases k with
   | zero => rfl
   | succ k => simp only [relink]; rw [if_neg (by omega)]
 
-theorem cellEnd_bounds (ptn : Nat → Int) (lv : Int) (n : Nat) (hlast : ptn (n - 1) ≤ lv) :
-    ∀ (k j : Nat), j < n → n ≤ j + k + 1 → j ≤ cellEnd ptn lv k j ∧ cellEnd ptn lv k j < n := by
-  intro k
-  induction k with
-  | zero => intro j hj _; simp [cellEnd]; exact hj
-  | succ k ih =>
-    intro j hj hk
-    simp only [cellEnd]
-    split
-    · rename_i hp
-      have : j ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-      have := ih (j + 1) (by omega) (by omega)
-      omega
-    · exact ⟨Nat.le_refl _, hj⟩
-
 variable [Kraken.WellFormedLayout cells]
-
-theorem loop_subend (PT : BitVec 64) (lv : BitVec 32) (ptn : Nat → Int) (n : Nat) (r0 : Reg64s)
-    (z : RegZmms) (m : DataMem) (df : Bool) (Q : MachineState → Prop) (res : Nat) (hn : n < 2 ^ 31)
-    (hrsi : r0.rsi.toBitVec = PT) (hrdx : r0.rdx.toBitVec = lv.setWidth 64)
-    (hld : ∀ q < n, Mem.loadInt m (PT + BitVec.ofNat 64 (4 * q)) 4 =
-      some ((BitVec.ofInt 32 (ptn q)).toNat : Int))
-    (hrange : ∀ q < n, -2 ^ 31 ≤ ptn q ∧ ptn q < 2 ^ 31) (hlast : ptn (n - 1) ≤ lv.toInt)
-    (cont : ∀ d : MachineData, d.regs = { r0 with rcx := .ofBitVec (BitVec.ofNat 64 res) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 210 d Q) :
-    ∀ (k j : Nat) (d : MachineData) (y : UInt64), j + k = n → j < n → cellEnd ptn lv.toInt k j = res →
-      y.toBitVec + 1#64 = BitVec.ofNat 64 j →
-      d.regs = { r0 with rcx := y } → d.zmms = z → d.dmem = m → d.df = df →
-      At 206 d Q := by
-  intro k
-  induction k with
-  | zero => intro j d y hk hj; omega
-  | succ k ih =>
-    intro j d y hk hj hres hy hd hz hm hdf
-    obtain ⟨hr1, hr2⟩ := hrange j hj
-    have hp := toInt_ofInt32 (ptn j) hr1 hr2
-    refine At.seq (blk_subend d PT j lv (BitVec.ofInt 32 (ptn j)) (by rw [hd]; exact hrsi)
-      (by rw [hd]; exact hy) (by rw [hd]; exact hrdx) (by rw [hm]; exact hld j hj)) ?_
-    intro d' hr' hz' hm' hdf'
-    rw [hp]
-    simp only [cellEnd] at hres
-    by_cases hc : lv.toInt < ptn j
-    · rw [if_pos hc]
-      rw [if_pos hc] at hres
-      have hj2 : j + 1 < n := by
-        have : j ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-        omega
-      exact ih (j + 1) d' (.ofBitVec (BitVec.ofNat 64 j)) (by omega) hj2 hres
-        (by rw [UInt64.toBitVec_ofBitVec, BitVec.ofNat_add]) (by rw [hr', hd])
-        (by rw [hz', hz]) (by rw [hm', hm]) (by rw [hdf', hdf])
-    · rw [if_neg hc]
-      rw [if_neg hc] at hres
-      subst hres
-      exact cont d' (by rw [hr', hd]) (by rw [hz', hz]) (by rw [hm', hm]) (by rw [hdf', hdf])
-
-theorem load_ptn {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {m : DataMem} (hm : E.Img st m) (q : Nat)
-    (hq : q < E.P.n) :
-    Mem.loadInt m (E.ptn + BitVec.ofNat 64 (4 * q)) 4 = some ((BitVec.ofInt 32 (st.ptn q)).toNat : Int) := by
-  rw [toNat_ofInt32]
-  exact h.load_int hm 1 (by simp [Ctx.regions]) st.ptn rfl q (by show 4 * q + 4 ≤ 4 * E.P.n; omega)
 
 section relink
 
 variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool)
   (Q : MachineState → Prop) (cell1 cell2 : Nat) (X : BitVec 64) (next : Int)
-  (hc2 : cell2 < E.P.n) (hcl : cell1 < E.P.n) (hptn : ∀ j < E.P.n, -2 ^ 31 ≤ S.ptn j ∧ S.ptn j < 2 ^ 31)
-  (hlast : S.ptn (E.P.n - 1) ≤ E.P.level)
+  (hc2 : cell2 < E.P.n) (hcl : cell1 < E.P.n)
   (hX : X.setWidth 32 = BitVec.ofInt 32 next)
-  (hrax : r0.rax.toBitVec = X) (hrsi : r0.rsi.toBitVec = E.ptn)
-  (hrdx : r0.rdx.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+  (hrax : r0.rax.toBitVec = X) (hrsi : r0.rsi.toBitVec = E.posp)
   (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 cell2) (hr14 : r0.r14.toBitVec = BitVec.ofNat 64 cell1)
   (hrbx : r0.rbx.toBitVec = E.count)
-include h hc2 hcl hptn hlast hX hrax hrsi hrdx hr9 hr14 hrbx
+include h hc2 hcl hX hrax hrsi hr9 hr14 hrbx
 
-/-- Instructions 203-220, with at most `k` fragments left. -/
+/-- Instructions 202-214, with at most `k` fragments left. -/
 theorem loop_relink (res : (Nat → Int) × Nat)
     (cont : ∀ (d : MachineData) (y w : UInt64),
       d.regs = { r0 with rcx := y, r8 := w, r12 := .ofBitVec (BitVec.ofNat 64 res.2) } →
-      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 221 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 215 d Q) :
     ∀ (k c1 pv : Nat) (cnt : Nat → Int) (d : MachineData) (y : UInt64),
       c1 ≤ cell2 → cell2 + 1 - c1 ≤ k → pv < E.P.n →
-      relink E.P S.ptn cell1 cell2 next k c1 pv cnt = res →
+      relink E.P S.posp cell1 cell2 next k c1 pv cnt = some res →
       d.regs = { r0 with
         rcx := y, r8 := .ofBitVec (BitVec.ofNat 64 c1), r12 := .ofBitVec (BitVec.ofNat 64 pv) } →
-      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 203 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 202 d Q := by
   have hn31 := h.n_lt
-  have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   intro k
   induction k with
   | zero => intro c1 pv cnt d y hc1 hk; omega
   | succ k ih =>
     intro c1 pv cnt d y hc1 hk hpv hres hd hz hdf himg
-    have hb := cellEnd_bounds S.ptn E.P.level E.P.n hlast (E.P.n - c1) c1 (by omega) (by omega)
-    generalize hc2e : cellEnd S.ptn E.P.level (E.P.n - c1) c1 = c2 at hb
     have hres' := hres
     simp only [relink] at hres'
-    rw [if_pos hc1, hc2e] at hres'
+    rw [if_pos hc1] at hres'
+    split at hres'
+    · cases hres'
+    rename_i hb
+    simp only [Decidable.not_not] at hb
+    obtain ⟨c2, hc2e⟩ : ∃ c2 : Nat, S.posp c1 = c2 := ⟨(S.posp c1).toNat, by omega⟩
+    have hb' : c1 ≤ c2 ∧ c2 < E.P.n := by omega
+    rw [hc2e, Int.toNat_natCast] at hres'
     have e8d : d.regs.r8.toBitVec = BitVec.ofNat 64 c1 := by rw [hd]
-    refine At.seq (blk_sub d) ?_
-    intro d1 hr1 hz1 hm1 hdf1
-    refine loop_subend E.ptn (BitVec.ofInt 32 E.P.level) S.ptn E.P.n
-      { r0 with r8 := .ofBitVec (BitVec.ofNat 64 c1), r12 := .ofBitVec (BitVec.ofNat 64 pv) }
-      d.zmms d.dmem d.df Q c2 hn31 hrsi hrdx (fun q hq => load_ptn h himg q hq) hptn (by rw [hlv]; exact hlast)
-      ?_ (E.P.n - c1) c1 d1 (.ofBitVec (d.regs.r8.toBitVec - 1#64)) (by omega) (by omega)
-      (by rw [hlv]; exact hc2e) (by rw [UInt64.toBitVec_ofBitVec, e8d]; exact BitVec.sub_add_cancel _ _) (by rw [hr1, hd]) hz1 hm1 hdf1
+    refine At.seq (blk_subload d E.posp c1 (BitVec.ofInt 32 (S.posp c1)) (by rw [hd]; exact hrsi) e8d
+      (load_posp h himg c1 (by omega))) ?_
     intro d2 hr2 hz2 hm2 hdf2
+    rw [sext_posp _ c2 hc2e (by omega)] at hr2
+    replace hr2 : d2.regs = { r0 with
+        rcx := .ofBitVec (BitVec.ofNat 64 c2), r8 := .ofBitVec (BitVec.ofNat 64 c1),
+        r12 := .ofBitVec (BitVec.ofNat 64 pv) } := by rw [hr2, hd]
+    replace hz2 : d2.zmms = d.zmms := hz2
+    replace hm2 : d2.dmem = d.dmem := hm2
+    replace hdf2 : d2.df = d.df := hdf2
+    have hb := hb'
     have e8 : d2.regs.r8.toBitVec = BitVec.ofNat 64 c1 := by rw [hr2]
     have ecx : d2.regs.rcx.toBitVec = BitVec.ofNat 64 c2 := by rw [hr2]
     -- after the link step (or none), at 216
     have tail : ∀ (d3 : MachineData) (pv' : Nat) (cnt' : Nat → Int), pv' < E.P.n →
-        relink E.P S.ptn cell1 cell2 next k (c2 + 1) pv' cnt' = res →
+        relink E.P S.posp cell1 cell2 next k (c2 + 1) pv' cnt' = some res →
         d3.regs = { r0 with
           rcx := .ofBitVec (BitVec.ofNat 64 c2), r8 := .ofBitVec (BitVec.ofNat 64 c1),
           r12 := .ofBitVec (BitVec.ofNat 64 pv') } →
-        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 217 d3 Q := by
+        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 211 d3 Q := by
       intro d3 pv' cnt' hpv' hr3 e3 hz3 hdf3 himg3
       refine At.seq (blk_subnext d3 c2 cell2 (by omega) (by omega) (by rw [e3]) (by rw [e3]; exact hr9)) ?_
       intro d4 hr4 hz4 hm4 hdf4
@@ -146,7 +92,7 @@ theorem loop_relink (res : (Nat → Int) × Nat)
         exact ih (c2 + 1) pv' cnt' d4 (.ofBitVec (BitVec.ofNat 64 c2)) hn (by omega) hpv' hr3
           (by rw [hr4, e3]) (by rw [hz4, hz3]) (by rw [hdf4, hdf3]) (by rw [hm4]; exact himg3)
       · rw [if_neg hn]
-        rw [relink_past _ _ _ _ _ _ _ _ _ (by omega)] at hr3
+        rw [relink_past _ _ _ _ _ _ _ _ _ (by omega), Option.some.injEq] at hr3
         subst hr3
         exact cont d4 _ _ (by rw [hr4, e3]) (by rw [hz4, hz3]) (by rw [hdf4, hdf3]) (by rw [hm4]; exact himg3)
     refine At.seq (blk_subt1 d2 c1 c2 (by omega) (by omega) e8 ecx) ?_

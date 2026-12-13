@@ -10,7 +10,7 @@ import CellsSpec
 `Outer E st c pv d` is the native state at the head of the cell loop: the loop
 registers, the parked callee-saved registers and struct pointer, `longcode` in
 `xmm12`, `cell1 = c` in `r8`, `prev = pv` in `xmm13`, and memory holding the
-model state `st`. `Loaded` adds the reloaded `n`, `ptn` and `level`. `outer`
+model state `st`. `Loaded` adds the reloaded `n` and `posp`. `outer`
 follows the model's list walk `RefineCells.cells`.
 -/
 
@@ -48,8 +48,7 @@ structure Outer (E : Ctx) (st : St) (c pv : Nat) (d : MachineData) : Prop where
 
 structure Loaded (E : Ctx) (d : MachineData) : Prop where
   rcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 E.P.n
-  rsi : d.regs.rsi.toBitVec = E.ptn
-  rdx : d.regs.rdx.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64
+  rsi : d.regs.rsi.toBitVec = E.posp
 
 /-- The routine's postcondition, as in `CtxSpec`. -/
 def Final (E : Ctx) (ra : _root_.Int64) (st' : St) (u : MachineState) : Prop :=
@@ -157,21 +156,23 @@ theorem cell_cntOk (P : Par) (c1 c2 : Nat) (s s' : St) (hwn : 64 * P.wn < 2 ^ 31
     have := rowCount_le P (s.lab j).toNat
     omega
 
-theorem relink_cntOk (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) (hc2 : cell2 < P.n)
+theorem relink_cntOk (P : Par) (posp : Nat → Int) (cell1 cell2 : Nat) (next : Int) (hc2 : cell2 < P.n)
     (hn1 : 0 ≤ next) (hn2 : next < 2 ^ 31) (hn : P.n < 2 ^ 31) :
-    ∀ (k c1 pv : Nat) (cnt : Nat → Int), (∀ j < P.n, -2 ^ 31 ≤ cnt j ∧ cnt j < 2 ^ 31) → pv < P.n →
-      (∀ j < P.n, -2 ^ 31 ≤ (relink P ptn cell1 cell2 next k c1 pv cnt).1 j ∧
-        (relink P ptn cell1 cell2 next k c1 pv cnt).1 j < 2 ^ 31) ∧
-      (relink P ptn cell1 cell2 next k c1 pv cnt).2 < P.n := by
+    ∀ (k c1 pv : Nat) (cnt : Nat → Int) (r : (Nat → Int) × Nat),
+      (∀ j < P.n, -2 ^ 31 ≤ cnt j ∧ cnt j < 2 ^ 31) → pv < P.n →
+      relink P posp cell1 cell2 next k c1 pv cnt = some r →
+      (∀ j < P.n, -2 ^ 31 ≤ r.1 j ∧ r.1 j < 2 ^ 31) ∧ r.2 < P.n := by
   intro k
   induction k with
-  | zero => intro c1 pv cnt h hp; exact ⟨h, hp⟩
+  | zero => intro c1 pv cnt r h hp hr; cases hr; exact ⟨h, hp⟩
   | succ k ih =>
-    intro c1 pv cnt h hp
-    simp only [relink]
-    split
-    · split
-      · refine ih _ _ _ ?_ (by omega)
+    intro c1 pv cnt r h hp hr
+    simp only [relink] at hr
+    split at hr
+    · split at hr
+      · cases hr
+      split at hr
+      · refine ih _ _ _ _ ?_ (by omega) hr
         intro j hj
         simp only [upd]
         split
@@ -179,64 +180,67 @@ theorem relink_cntOk (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : I
         · split
           · omega
           · exact h j hj
-      · exact ih _ _ _ h hp
-    · exact ⟨h, hp⟩
+      · exact ih _ _ _ _ h hp hr
+    · cases hr; exact ⟨h, hp⟩
 
 /-- The state and `prev` after a nonsingleton cell `[c, cell2]` with link `next`, from the
-    result `s2` of `cell`: as the model's `cells`. -/
-def after (P : Par) (c cell2 : Nat) (next : Int) (s s2 : St) : St × Nat :=
+    result `s2` of `cell`: as the model's `cells` (`none` if a fragment's end is out of range). -/
+def after (P : Par) (c cell2 : Nat) (next : Int) (s s2 : St) : Option (St × Nat) :=
   if splits P c cell2 s then
-    let r := relink P s2.ptn c cell2 next (cell2 + 1 - c) c c (upd s2.count c next)
-    ({ s2 with count := r.1 }, r.2)
-  else ({ s2 with count := upd s2.count c next }, c)
+    match relink P s2.posp c cell2 next (cell2 + 1 - c) c c (upd s2.count c next) with
+    | none => none
+    | some r => some ({ s2 with count := r.1 }, r.2)
+  else some ({ s2 with count := upd s2.count c next }, c)
 
 theorem after_ok (P : Par) (c cell2 : Nat) (next : Int) (s s2 : St) (hc2 : cell2 < P.n) (hc : c ≤ cell2)
-    (hn1 : 0 ≤ next) (hn2 : next < 2 ^ 31) (hn : P.n < 2 ^ 31) (hcnt : CntOk P s2) :
-    CntOk P (after P c cell2 next s s2).1 ∧ (after P c cell2 next s s2).2 < P.n := by
+    (hn1 : 0 ≤ next) (hn2 : next < 2 ^ 31) (hn : P.n < 2 ^ 31) (hcnt : CntOk P s2) (st3 : St) (pv3 : Nat)
+    (ha : after P c cell2 next s s2 = some (st3, pv3)) : CntOk P st3 ∧ pv3 < P.n := by
   have hu : ∀ j < P.n, -2 ^ 31 ≤ upd s2.count c next j ∧ upd s2.count c next j < 2 ^ 31 :=
     cntOk_upd hcnt c next (by omega) hn2 { s2 with count := upd s2.count c next } rfl
-  unfold after
-  split
-  · exact relink_cntOk P s2.ptn c cell2 next hc2 hn1 hn2 hn _ _ _ _ hu (by omega)
-  · exact ⟨hu, by omega⟩
+  unfold after at ha
+  split at ha
+  · split at ha
+    · cases ha
+    · rename_i r hr
+      cases ha
+      exact relink_cntOk P s2.posp c cell2 next hc2 hn1 hn2 hn _ _ _ _ _ hu (by omega) hr
+  · cases ha; exact ⟨hu, by omega⟩
 
 theorem wf_count {P : Par} {s : St} (h : Wf P s) (cnt : Nat → Int) : Wf P { s with count := cnt } :=
   ⟨h.lab, h.ptn, h.last, h.code⟩
 
-theorem after_wf (P : Par) (c cell2 : Nat) (next : Int) (s s2 : St) (h : Wf P s2) :
-    Wf P (after P c cell2 next s s2).1 := by
-  unfold after
-  split
-  · exact wf_count h _
-  · exact wf_count h _
+theorem after_wf (P : Par) (c cell2 : Nat) (next : Int) (s s2 : St) (h : Wf P s2) (st3 : St) (pv3 : Nat)
+    (ha : after P c cell2 next s s2 = some (st3, pv3)) : Wf P st3 := by
+  unfold after at ha
+  split at ha
+  · split at ha
+    · cases ha
+    · cases ha; exact wf_count h _
+  · cases ha; exact wf_count h _
 
 variable [Kraken.WellFormedLayout cells]
 
 /-! ## Entry and exit -/
 
-/-- Instructions 25-27 from the cell-loop head. -/
+/-- Instructions 25-26 from the cell-loop head. -/
 theorem reload {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d)
-    (Q : MachineState → Prop) (cont : ∀ d', Outer E st c pv d' → Loaded E d' → At 28 d' Q) : At 24 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', Outer E st c pv d' → Loaded E d' → At 27 d' Q) : At 24 d Q := by
   have hn := h.n_lt
   have h80 : Mem.loadInt d.dmem (E.A + 80#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int) := by
     rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct O.img 80 4 (by omega)).trans h.f_n
-  have h16 : Mem.loadInt d.dmem (E.A + 16#64) 8 = some (E.ptn.toNat : Int) :=
-    (h.load_struct O.img 16 8 (by omega)).trans h.p_ptn
-  have h72 : Mem.loadInt d.dmem (E.A + 72#64) 4 = some ((BitVec.ofInt 32 E.P.level).toNat : Int) := by
-    rw [toNat_ofInt32]; exact (h.load_struct O.img 72 4 (by omega)).trans h.f_level
-  refine At.seq (blk_load d E.A E.ptn E.P.n (BitVec.ofInt 32 E.P.level) hn O.rdi h80 h16 h72) ?_
+  refine At.seq (blk_load d E.A E.bucket E.P.n hn O.rdi O.r15 h80) ?_
   intro d' hr hz hm hdf
   refine cont d' (O.next st c pv d' (by rw [hr]; rfl) (by rw [hr]; exact O.rdi) (by rw [hz])
     (by rw [hr]; exact O.r8) (by rw [hz]; exact O.z12) (by rw [hz]; exact O.z13) (by rw [hdf])
-    (by rw [hm]; exact O.img)) ⟨by rw [hr], by rw [hr], by rw [hr]⟩
+    (by rw [hm]; exact O.img)) ⟨by rw [hr], by rw [hr]; rfl⟩
 
-/-- Leaving when `cell1 ≥ n`: instructions 29-30 and 229-236. -/
+/-- Leaving when `cell1 ≥ n`: instructions 28-29 and 223-230. -/
 theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d)
     (L : Loaded E d) (hc : E.P.n ≤ c) (hc' : c < 2 ^ 31) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 28 d (Final E ra st) := by
+    At 27 d (Final E ra st) := by
   have hn := h.n_lt
   refine At.seq (blk_test d E.P.n c hn hc' L.rcx O.r8) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -257,13 +261,13 @@ theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : Ma
     by rw [hr], by rw [hr]⟩, by rw [hdf, hdf1, O.df], by rw [hm, hm1]; exact O.img⟩
 
 theorem Loaded.same {E : Ctx} {d d2 : MachineData} (L : Loaded E d) (hr : d2.regs = d.regs) : Loaded E d2 :=
-  ⟨by rw [hr]; exact L.rcx, by rw [hr]; exact L.rsi, by rw [hr]; exact L.rdx⟩
+  ⟨by rw [hr]; exact L.rcx, by rw [hr]; exact L.rsi⟩
 
-/-- Instructions 80-87 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
+/-- Instructions 75-82 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
 theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : L < 2 ^ 63)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hz12 : s.zmms.zmm12 = vx (BitVec.ofNat 64 L)) :
-    At 80 s (Post 24
+    At 75 s (Post 24
       { s.regs with
           rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.ofNat 32 (lo + c))),
           rax := .ofBitVec (BitVec.ofNat 64 (mash L (lo + c))) }
@@ -279,25 +283,22 @@ theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : 
         Nat.mod_eq_of_lt (show lo < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show c < 2 ^ 64 by omega),
         ← BitVec.ofNat_add, mash_sx32 L (lo + c) hL hc]
 
-/-- Instructions 41-195 or 41-87 and 196-227: a nontrivial cell `[c, cell2]`, `next` in `rax`. -/
+/-- Instructions 41-82 (a cell that does not split) or 41-221: a nontrivial cell `[c, cell2]`,
+    `next` in `rax` and `cell2` in `r9`. -/
 theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
-    (O : Outer E st c pv d) (L : Loaded E d) (hwf : Wf E.P st) (hc : c < E.P.n)
-    (hp : E.P.level < st.ptn c) (cell2 : Nat)
-    (hce : cellEnd st.ptn E.P.level (E.P.n - c - 1) (c + 1) = cell2) (st2 : St)
+    (O : Outer E st c pv d) (L : Loaded E d) (hwf : Wf E.P st) (cell2 : Nat) (hcc : c < cell2)
+    (hc2 : cell2 < E.P.n) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2) (st2 : St)
     (hcell : cell E.P c cell2 st = some st2) (next : Int) (hn1 : (c : Int) < next) (hn2 : next < 2 ^ 31)
-    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 next.toNat) (Q : MachineState → Prop)
-    (cont : ∀ d', Outer E (after E.P c cell2 next st st2).1 next.toNat (after E.P c cell2 next st st2).2 d' →
-      At 24 d' Q) : At 41 d Q := by
+    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 next.toNat) (st3 : St) (pv3 : Nat)
+    (ha : after E.P c cell2 next st st2 = some (st3, pv3)) (Q : MachineState → Prop)
+    (cont : ∀ d', Outer E st3 next.toNat pv3 d' → At 24 d' Q) : At 41 d Q := by
   have hn := h.n_lt
   have := h.n_le
   have := h.m_lt
-  have hc1 : c + 1 < E.P.n := by
-    have : c ≠ E.P.n - 1 := fun e => by have := hwf.last; rw [← e] at this; omega
-    omega
-  have hb := cellEnd_bounds st.ptn E.P.level E.P.n hwf.last (E.P.n - c - 1) (c + 1) hc1 (by omega)
-  rw [hce] at hb
-  have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
+  have hc : c < E.P.n := by omega
+  have hb : c + 1 ≤ cell2 ∧ cell2 < E.P.n := ⟨hcc, hc2⟩
   have e8 : d.regs.r8 = .ofBitVec (BitVec.ofNat 64 c) := uint64_ext (by rw [UInt64.toBitVec_ofBitVec]; exact O.r8)
+  have e9 : d.regs.r9 = .ofBitVec (BitVec.ofNat 64 cell2) := uint64_ext (by rw [UInt64.toBitVec_ofBitVec]; exact hr9)
   have hz6 : d.zmms.zmm6 = vx E.A := congrArg (fun p => p.2.2.2.2.2.2.1) O.z
   have hz15 : d.zmms.zmm15 = vx (BitVec.ofNat 64 (endsFlag E.P)) := congrArg (fun p => p.2.2.2.2.2.2.2) O.z
   generalize hX : BitVec.ofNat 64 next.toNat = X at hrax
@@ -310,16 +311,12 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   simp only at hml
   have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
   have hsplits : splits E.P c cell2 st = (bmin != bmax) := by simp only [splits, hmem]
-  have hcc := cell_count E.P c cell2 st st2 hcell
-  rw [hmem] at hcc
-  simp only at hcc
+  have hcc' := cell_count E.P c cell2 st st2 hcell
+  rw [hmem] at hcc'
+  simp only at hcc'
   refine At.seq (blk_cell d) ?_
-  intro d3 hr3 hz3 hm3 hdf3
-  refine loop_end E.ptn (BitVec.ofInt 32 E.P.level) st.ptn E.P.n d.regs
-    { d.zmms with zmm14 := vx d.regs.rax.toBitVec } d.dmem d.df Q cell2 hn L.rsi L.rdx
-    (fun q hq => load_ptn h O.img q hq) hwf.ptn (by rw [hlv]; exact hwf.last) ?_ (E.P.n - c - 1) c d3
-    (by omega) hc1 (by rw [hlv]; exact hce) (by rw [hr3]; simp only [e8]) hz3 hm3 hdf3
   intro d4 hr4 hz4 hm4 hdf4
+  replace hr4 : d4.regs = { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) } := by rw [hr4, ← e9]
   refine At.seq (blk_mset d4 E.P.n (by omega) (by rw [hr4]; exact L.rcx)) ?_
   intro d5 hr5 hz5 hm5 hdf5
   refine At.seq (blk_pick d5 (endsFlag E.P) (endsFlag_lt _) (by rw [hz5, hz4]; exact hz15)) ?_
@@ -329,7 +326,7 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
         r9 := .ofBitVec (BitVec.ofNat 64 cell2), rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
       d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } → d6.df = d.df →
-      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 72 d6 Q by
+      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 67 d6 Q by
     by_cases hf : endsFlag E.P = 0
     · rw [if_pos hf]
       exact loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
@@ -355,7 +352,7 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   have h7cx : d7.regs.rcx.toBitVec = BitVec.ofNat 64 c := by rw [hr7]
   have h7z14 : d7.zmms.zmm14 = vx X := by rw [hz7, hz6', ← hrax]
   have hl7 : Mem.loadInt d7.dmem (E.count + BitVec.ofNat 64 (4 * c)) 4 = some (st2.count c % 2 ^ 32) := by
-    rw [hm7, hcc]
+    rw [hm7, hcc']
     exact h.load_int himg6 3 (by simp [Ctx.regions]) cnt rfl c (by simp [Ctx.regions]; omega)
   by_cases heq : bmin = bmax
   · rw [if_pos heq]
@@ -373,9 +370,10 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
       (by rw [hr8, hr7, hr6]) (by rw [hz8, hz7, hz6']; exact O.z12)) ?_
     intro d9 hr9 hz9 hm9 hdf9
     have hafter : after E.P c cell2 next st { st with count := cnt, longcode := mash st.longcode (bmin + c) } =
-        ({ st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) }, c) := by
+        some ({ st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) }, c) := by
       unfold after; rw [hsplits, heq]; simp
-    rw [hafter] at cont
+    rw [hafter, Option.some.injEq, Prod.mk.injEq] at ha
+    obtain ⟨rfl, rfl⟩ := ha
     exact cont d9 (O.next _ _ _ d9 (by simp only [hr9, hr8, hr7, hr6, fixRegs]) (by rw [hr9, hr8, hr7] <;> rfl)
       (by simp only [hz9, hz8, hz7, hz6', fixZ]) (by rw [hr9, hr8, hX] <;> rfl) (by rw [hz9] <;> rfl)
       (by rw [hz9, hz8] <;> rfl)
@@ -387,32 +385,31 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
       (by rw [hz7, hz6']; exact O.z12) (by rw [hm7]; exact himg6) ?_
     intro d' a b c' e f g i j k hr' hz' hdf' himg'
     have hwf2 := cell_wf E.P st st2 c cell2 (by omega) hb.2 h.level hwf hcell
-    have h16 : Mem.loadInt d'.dmem (E.A + 16#64) 8 = some (E.ptn.toNat : Int) :=
-      (h.load_struct himg' 16 8 (by omega)).trans h.p_ptn
-    have h72 : Mem.loadInt d'.dmem (E.A + 72#64) 4 = some ((BitVec.ofInt 32 E.P.level).toNat : Int) := by
-      rw [toNat_ofInt32]; exact (h.load_struct himg' 72 4 (by omega)).trans h.f_level
+    have h80 : Mem.loadInt d'.dmem (E.A + 80#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int) := by
+      rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct himg' 80 4 (by omega)).trans h.f_n
     have hl' : Mem.loadInt d'.dmem (E.count + BitVec.ofNat 64 (4 * c)) 4 = some (st2.count c % 2 ^ 32) :=
       h.load_int himg' 3 (by simp [Ctx.regions]) st2.count rfl c (by simp [Ctx.regions]; omega)
-    refine At.seq (blk_fixed d' E.A E.count E.ptn X (BitVec.ofInt 32 E.P.level) c
-      (by rw [hr', hr7]) (by rw [hr', hr7, hr6]; exact O.rbx) (by rw [hr', hr7])
-      (by rw [hz', hz7, hz6', ← hrax]) h16 h72 (by rw [hl']; rfl)) ?_
+    refine At.seq (blk_fixed d' E.A E.bucket E.count X E.P.n c hn
+      (by rw [hr', hr7]) (by rw [hr', hr7, hr6]; exact O.r15) (by rw [hr', hr7, hr6]; exact O.rbx) (by rw [hr', hr7])
+      (by rw [hz', hz7, hz6', ← hrax]) h80 (by rw [hl']; rfl)) ?_
     intro d1 hr1 hz1 hm1 hdf1
     have himg1 : E.Img { st2 with count := upd st2.count c next } d1.dmem := by
       rw [hm1, hXs]
       exact h.store_int himg' 3 (by simp [Ctx.regions]) st2.count rfl c (by simp [Ctx.regions]; omega) next _ rfl
     have hsp : splits E.P c cell2 st = true := by rw [hsplits]; simpa using heq
-    have hafter : after E.P c cell2 next st st2 =
-        ({ st2 with count := (relink E.P st2.ptn c cell2 next (cell2 + 1 - c) c c (upd st2.count c next)).1 },
-         (relink E.P st2.ptn c cell2 next (cell2 + 1 - c) c c (upd st2.count c next)).2) := by
-      unfold after; rw [hsp]; rfl
-    rw [hafter] at cont
+    unfold after at ha
+    rw [if_pos hsp] at ha
+    split at ha
+    · cases ha
+    rename_i res hres
+    rw [Option.some.injEq, Prod.mk.injEq] at ha
+    obtain ⟨rfl, rfl⟩ := ha
     refine loop_relink h { st2 with count := upd st2.count c next }
-      { d'.regs with
-        rsi := .ofBitVec E.ptn, rdx := .ofBitVec ((BitVec.ofInt 32 E.P.level).setWidth 64), rax := .ofBitVec X }
-      d1.zmms d1.df Q c cell2 X next hb.2 hc hwf2.ptn hwf2.last hXs rfl rfl rfl
-      (by rw [hr', hr7, hr6]) (by rw [hr', hr7]) (by rw [hr', hr7, hr6]; exact O.rbx) _ ?_
-      (cell2 + 1 - c) c c (upd st2.count c next) d1 d'.regs.rcx (by omega) (by omega) hc rfl
-      (by rw [hr1]) rfl rfl himg1
+      { d'.regs with rsi := .ofBitVec E.posp, rax := .ofBitVec X }
+      d1.zmms d1.df Q c cell2 X next hb.2 hc hXs rfl rfl
+      (by rw [hr', hr7, hr6]) (by rw [hr', hr7]) (by rw [hr', hr7, hr6]; exact O.rbx) res ?_
+      (cell2 + 1 - c) c c (upd st2.count c next) d1 d'.regs.rcx (by omega) (by omega) hc hres
+      (by rw [hr1]; rfl) rfl rfl himg1
     intro d2 y w hr2 hz2 hdf2 himg2
     refine At.seq (blk_cdone d2 d.regs.r11.toBitVec d.regs.r12.toBitVec d.regs.r13.toBitVec d.regs.r14.toBitVec
       (by rw [hz2, hz1, hz', hr7, hr6]) (by rw [hz2, hz1, hz', hr7, hr6]) (by rw [hz2, hz1, hz', hr7, hr6])
@@ -424,12 +421,12 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
       (by rw [hz3', hz2, hz1, hz'] <;> rfl) (by rw [hz3', hr2] <;> rfl)
       (by rw [hdf3', hdf2, hdf1, hdf', hdf7, hdf6]) (by rw [hm3']; exact Ctx.img_congr rfl himg2))
 
-/-- The cell loop, from its head at instruction 28, with at most `k` listed cells left. -/
+/-- The cell loop, from its head at instruction 27, with at most `k` listed cells left. -/
 theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (st' : St) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
     ∀ (k c pv : Nat) (st : St) (d : MachineData), Outer E st c pv d → Loaded E d → Wf E.P st →
       CntOk E.P st → pv < E.P.n → c < 2 ^ 31 →
-      RefineCells.cells E.P k c pv st = some st' → At 28 d (Final E ra st') := by
+      RefineCells.cells E.P k c pv st = some st' → At 27 d (Final E ra st') := by
   have hn := h.n_lt
   have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   intro k
@@ -449,6 +446,13 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (st' : St) (ra : _root_.Int64)
       split at hcells
       · cases hcells
       rename_i hnext
+      split at hcells
+      · cases hcells
+      rename_i hpb
+      simp only [Decidable.not_not] at hpb
+      obtain ⟨cell2, hc2e⟩ : ∃ cell2 : Nat, st.posp c = cell2 := ⟨(st.posp c).toNat, by omega⟩
+      have hcb : c ≤ cell2 ∧ cell2 < E.P.n := by omega
+      rw [hc2e, Int.toNat_natCast] at hcells
       have hnb := hcnt c hcn
       have hn1 : (c : Int) < st.count c := by omega
       have hX : BitVec.signExtend 64 (BitVec.ofInt 32 (st.count c)) = BitVec.ofNat 64 (st.count c).toNat := by
@@ -456,59 +460,21 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (st' : St) (ra : _root_.Int64)
       refine At.seq (blk_test d E.P.n c hn hc31 L.rcx O.r8) ?_
       intro d1 hr1 hz1 hm1 hdf1
       rw [if_neg (by omega)]
-      have hpr := hwf.ptn c hcn
-      refine At.seq (blk_ptn d1 E.count E.ptn c (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 (st.ptn c))
-        (BitVec.ofInt 32 (st.count c)) (by rw [hr1]; exact O.rbx)
-        (by rw [hr1]; exact L.rsi) (by rw [hr1]; exact O.r8) (by rw [hr1]; exact L.rdx)
+      refine At.seq (blk_posp d1 E.count E.posp c (BitVec.ofInt 32 (st.posp c)) (BitVec.ofInt 32 (st.count c))
+        (by rw [hr1]; exact O.rbx) (by rw [hr1]; exact L.rsi) (by rw [hr1]; exact O.r8)
         (by rw [hm1, toNat_ofInt32]
             exact h.load_int O.img 3 (by simp [Ctx.regions]) st.count rfl c (by simp [Ctx.regions]; omega))
-        (by rw [hm1]; exact load_ptn h O.img c hcn)) ?_
+        (by rw [hm1]; exact load_posp h O.img c hcn)) ?_
       intro d2 hr2 hz2 hm2 hdf2
-      rw [hlv, toInt_ofInt32 _ hpr.1 hpr.2]
+      rw [sext_posp _ cell2 hc2e (by omega)] at hr2 ⊢
       have O2 : Outer E st c pv d2 := O.next st c pv d2 (by rw [hr2, hr1]; rfl) (by rw [hr2, hr1]; exact O.rdi)
         (by rw [hz2, hz1]) (by rw [hr2, hr1]; exact O.r8) (by rw [hz2, hz1]; exact O.z12)
         (by rw [hz2, hz1]; exact O.z13) (by rw [hdf2, hdf1]) (by rw [hm2, hm1]; exact O.img)
-      have L2 : Loaded E d2 := ⟨by rw [hr2, hr1]; exact L.rcx, by rw [hr2, hr1]; exact L.rsi,
-        by rw [hr2, hr1]; exact L.rdx⟩
+      have L2 : Loaded E d2 := ⟨by rw [hr2, hr1]; exact L.rcx, by rw [hr2, hr1]; exact L.rsi⟩
       have h2ax : d2.regs.rax.toBitVec = BitVec.ofNat 64 (st.count c).toNat := by rw [hr2]; exact hX
-      by_cases hp : E.P.level < st.ptn c
-      · rw [if_pos hp]
-        have hce : cellEnd st.ptn E.P.level (E.P.n - c) c =
-            cellEnd st.ptn E.P.level (E.P.n - c - 1) (c + 1) := by
-          rw [show E.P.n - c = (E.P.n - c - 1) + 1 by omega]
-          simp only [cellEnd, gt_iff_lt, if_pos hp]
-          rfl
-        rw [hce] at hcells
-        have hc1 : c + 1 < E.P.n := by
-          have : c ≠ E.P.n - 1 := fun e => by have := hwf.last; rw [← e] at this; omega
-          omega
-        have hb := cellEnd_bounds st.ptn E.P.level E.P.n hwf.last (E.P.n - c - 1) (c + 1) hc1 (by omega)
-        generalize hc2 : cellEnd st.ptn E.P.level (E.P.n - c - 1) (c + 1) = cell2 at hcells hb
-        rw [if_neg (by omega)] at hcells
-        cases hcl : cell E.P c cell2 st with
-        | none => rw [hcl] at hcells; simp at hcells
-        | some st2 =>
-          rw [hcl] at hcells
-          simp only at hcells
-          have hwf2 := cell_wf E.P st st2 c cell2 (by omega) hb.2 h.level hwf hcl
-          have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
-          have hcnt2 := cell_cntOk E.P c cell2 st st2 hwn hcl hcnt
-          obtain ⟨hcA, hpA⟩ := after_ok E.P c cell2 (st.count c) st st2 hb.2 (by omega) (by omega) hnb.2 hn hcnt2
-          have hcells' : RefineCells.cells E.P k (st.count c).toNat (after E.P c cell2 (st.count c) st st2).2
-              (after E.P c cell2 (st.count c) st st2).1 = some st' := by
-            unfold after
-            split
-            · rename_i hs; rw [if_pos hs] at hcells; exact hcells
-            · rename_i hs; rw [if_neg hs] at hcells; exact hcells
-          refine step_cell h O2 L2 hwf hcn hp cell2 hc2 st2 hcl (st.count c) hn1 hnb.2 h2ax _ ?_
-          intro d3 O3
-          exact reload h O3 _ fun d4 O4 L4 => ih _ _ _ d4 O4 L4 (after_wf E.P c cell2 _ st st2 hwf2) hcA hpA
-            (by omega) hcells'
-      · rw [if_neg hp]
-        have hce : cellEnd st.ptn E.P.level (E.P.n - c) c = c := by
-          rw [show E.P.n - c = (E.P.n - c - 1) + 1 by omega]
-          simp only [cellEnd, gt_iff_lt, if_neg hp]
-        rw [hce, if_pos rfl] at hcells
+      by_cases hce : c = cell2
+      · rw [if_pos (by rw [hce])]
+        rw [if_pos hce] at hcells
         refine At.seq (blk_stest d2 c (by omega) O2.r8) ?_
         intro d3 hr3 hz3 hm3 hdf3
         have O3 := O2.same (d2 := d3) hr3 hz3 hm3 hdf3
@@ -523,7 +489,7 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (st' : St) (ra : _root_.Int64)
           exact ih _ _ _ d5 (O4.next st3 _ pv d5 (by rw [hr5]; rfl) (by rw [hr5]; exact O4.rdi) (by rw [hz5])
               (by rw [hr5]; exact hax) (by rw [hz5]; exact O4.z12) (by rw [hz5]; exact O4.z13) hdf5
               (by rw [hm5]; exact O4.img))
-            ⟨by rw [hr5]; exact L4.rcx, by rw [hr5]; exact L4.rsi, by rw [hr5]; exact L4.rdx⟩ hw4 hc4 hpv
+            ⟨by rw [hr5]; exact L4.rcx, by rw [hr5]; exact L4.rsi⟩ hw4 hc4 hpv
             (by omega) hcl
         by_cases h0 : c = 0
         · rw [if_pos h0]
@@ -542,9 +508,41 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (st' : St) (ra : _root_.Int64)
               (st.count c) _ rfl
           exact head _ d4 (O3.next _ c pv d4 (by rw [hr4]; rfl) (by rw [hr4]; exact O3.rdi) (by rw [hz4])
               (by rw [hr4]; exact O3.r8) (by rw [hz4]; exact O3.z12) (by rw [hz4]; exact O3.z13) hdf4 himg4)
-            ⟨by rw [hr4]; exact L3.rcx, by rw [hr4]; exact L3.rsi, by rw [hr4]; exact L3.rdx⟩
+            ⟨by rw [hr4]; exact L3.rcx, by rw [hr4]; exact L3.rsi⟩
             (cntOk_upd hcnt pv (st.count c) hnb.1 hnb.2 _ rfl) (wf_count hwf _) (by rw [hr4, hr3]; exact h2ax)
             hcells
+      · rw [if_neg (fun e => hce ((ofNat_inj64 _ _ (by omega) (by omega)).mp e).symm)]
+        rw [if_neg hce] at hcells
+        cases hcl : cell E.P c cell2 st with
+        | none => rw [hcl] at hcells; simp at hcells
+        | some st2 =>
+          rw [hcl] at hcells
+          simp only at hcells
+          have hwf2 := cell_wf E.P st st2 c cell2 (by omega) hcb.2 h.level hwf hcl
+          have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
+          have hcnt2 := cell_cntOk E.P c cell2 st st2 hwn hcl hcnt
+          obtain ⟨st3, pv3, ha, hcells'⟩ : ∃ st3 pv3, after E.P c cell2 (st.count c) st st2 = some (st3, pv3) ∧
+              RefineCells.cells E.P k (st.count c).toNat pv3 st3 = some st' := by
+            unfold after
+            split
+            · rename_i hs
+              rw [if_pos hs] at hcells
+              split at hcells
+              · cases hcells
+              · rename_i r hr
+                rw [show relink E.P st2.posp c cell2 (st.count c) (cell2 + 1 - c) c c (upd st2.count c (st.count c)) =
+                  some r from hr]
+                exact ⟨_, _, rfl, hcells⟩
+            · rename_i hs
+              rw [if_neg hs] at hcells
+              exact ⟨_, _, rfl, hcells⟩
+          obtain ⟨hcA, hpA⟩ := after_ok E.P c cell2 (st.count c) st st2 hcb.2 (by omega) (by omega) hnb.2 hn
+            hcnt2 st3 pv3 ha
+          refine step_cell h O2 L2 hwf cell2 (by omega) hcb.2 (by rw [hr2]) st2 hcl (st.count c) hn1 hnb.2 h2ax
+            st3 pv3 ha _ ?_
+          intro d3 O3
+          exact reload h O3 _ fun d4 O4 L4 => ih _ _ _ d4 O4 L4 (after_wf E.P c cell2 _ st st2 hwf2 st3 pv3 ha)
+            hcA hpA (by omega) hcells'
     · rw [RefineCells.cells, if_neg hcn] at hcells
       cases hcells
       exact finish h O L (by omega) hc31 ra hret
