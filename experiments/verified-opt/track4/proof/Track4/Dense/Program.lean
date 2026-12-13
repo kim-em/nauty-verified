@@ -19,7 +19,7 @@ def denseSplits : List Nat :=
     0x403da0, 0x404ea0, 0x4058f0, 0x4059a0, 0x405aa0, 0x405ae0, 0x405e50, 0x405f10,
     0x406020, 0x406140, 0x4061c0, 0x406250, 0x4063a0, 0x4063f0, 0x406450, 0x406480,
     0x407270, 0x4073f0, 0x407870, 0x4078a0, 0x407980, 0x407a30, 0x407be0, 0x407d10,
-    0x4087e0, 0x4090d0, 0x409150, 0x4091b0, 0x4096d0, 0x4098c0]
+    0x4087e0, 0x4090d0, 0x409150, 0x4091b0, 0x4096d0, 0x4098c0, 0x409ffc]
 
 /-- The code bytes, as pieces. -/
 noncomputable def denseTextPieces : List (List UInt8) :=
@@ -37,7 +37,7 @@ noncomputable def denseTextPieces : List (List UInt8) :=
     chunk040_bytes, chunk041_bytes, chunk042_bytes, chunk043_bytes,
     chunk044_bytes, chunk045_bytes, chunk046_bytes, chunk047_bytes,
     chunk048_bytes, chunk049_bytes, chunk050_bytes, chunk051_bytes,
-    chunk052_bytes, chunk053_bytes, chunk054_bytes]
+    chunk052_bytes, chunk053_bytes, chunk054_bytes, chunk055_bytes]
 
 /-- The decoded chunks. -/
 noncomputable def denseDss : List (List (Directive × Nat)) :=
@@ -55,7 +55,7 @@ noncomputable def denseDss : List (List (Directive × Nat)) :=
     chunk040_expected, chunk041_expected, chunk042_expected, chunk043_expected,
     chunk044_expected, chunk045_expected, chunk046_expected, chunk047_expected,
     chunk048_expected, chunk049_expected, chunk050_expected, chunk051_expected,
-    chunk052_expected, chunk053_expected, chunk054_expected]
+    chunk052_expected, chunk053_expected, chunk054_expected, chunk055_expected]
 
 /-- The chunks' programs. -/
 noncomputable def denseProgs : List Program :=
@@ -66,7 +66,7 @@ noncomputable def denseProgs : List Program :=
     chunk024, chunk025, chunk026, chunk027, chunk028, chunk029, chunk030, chunk031,
     chunk032, chunk033, chunk034, chunk035, chunk036, chunk037, chunk038, chunk039,
     chunk040, chunk041, chunk042, chunk043, chunk044, chunk045, chunk046, chunk047,
-    chunk048, chunk049, chunk050, chunk051, chunk052, chunk053, chunk054]
+    chunk048, chunk049, chunk050, chunk051, chunk052, chunk053, chunk054, chunk055]
 
 /-- The chunks' size lists. -/
 noncomputable def denseSizeLists : List (List Nat) :=
@@ -84,7 +84,7 @@ noncomputable def denseSizeLists : List (List Nat) :=
     chunk040_sizes, chunk041_sizes, chunk042_sizes, chunk043_sizes,
     chunk044_sizes, chunk045_sizes, chunk046_sizes, chunk047_sizes,
     chunk048_sizes, chunk049_sizes, chunk050_sizes, chunk051_sizes,
-    chunk052_sizes, chunk053_sizes, chunk054_sizes]
+    chunk052_sizes, chunk053_sizes, chunk054_sizes, chunk055_sizes]
 
 /-- The decoded code: directives with their sizes. -/
 noncomputable def denseDecoded : List (Directive × Nat) :=
@@ -141,8 +141,9 @@ noncomputable def denseDecoded : List (Directive × Nat) :=
   chunk050_expected ++ (
   chunk051_expected ++ (
   chunk052_expected ++ (
-  chunk053_expected ++
-  chunk054_expected)))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk053_expected ++ (
+  chunk054_expected ++
+  chunk055_expected))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 /-- The program. -/
 noncomputable def denseProg : Program :=
@@ -199,8 +200,9 @@ noncomputable def denseProg : Program :=
   chunk050 ++ (
   chunk051 ++ (
   chunk052 ++ (
-  chunk053 ++
-  chunk054)))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk053 ++ (
+  chunk054 ++
+  chunk055))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 /-- The sizes of the program's directives. -/
 noncomputable def denseSizes : List Nat :=
@@ -257,8 +259,9 @@ noncomputable def denseSizes : List Nat :=
   chunk050_sizes ++ (
   chunk051_sizes ++ (
   chunk052_sizes ++ (
-  chunk053_sizes ++
-  chunk054_sizes)))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk053_sizes ++ (
+  chunk054_sizes ++
+  chunk055_sizes))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 theorem denseDecoded_eq : denseDecoded = catAll denseDss := by
   simp only [denseDecoded, denseDss, catAll_cons_cons, catAll_singleton]
@@ -332,7 +335,8 @@ theorem denseText_decode :
   decodePieces_catAll_cons chunk051_decode (by rw [chunk051_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
   decodePieces_catAll_cons chunk052_decode (by rw [chunk052_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
   decodePieces_catAll_cons chunk053_decode (by rw [chunk053_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_one chunk054_decode
+  decodePieces_catAll_cons chunk054_decode (by rw [chunk054_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
+  decodePieces_catAll_one chunk055_decode
 
 /-- The image `load` produces. -/
 noncomputable def denseImage : Image where

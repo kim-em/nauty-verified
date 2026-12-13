@@ -676,6 +676,10 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
-	/* filler up to the end of track 4's code segment */
+	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
+	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
+	.globl t3_free
+	.type t3_free,@function
+t3_free:
 	.nops 0x40ce15 - 0x4098c0 - (. - t3_refine), 11
 	.section .note.GNU-stack,"",@progbits
