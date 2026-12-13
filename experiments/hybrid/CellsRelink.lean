@@ -4,7 +4,7 @@ import CellsBlocksD
 /-!
 # Relinking the fragments of a cell that split
 
-`loop_relink` runs instructions 202-219: the scan over the fragments of the
+`loop_relink` runs instructions 203-220: the scan over the fragments of the
 cell `[cell1, cell2]` after it split, which links each nonsingleton fragment
 other than the first into the cell list after `prev`, as the model's `relink`.
 `loop_subend` is its inner search for the end of a fragment.
@@ -47,11 +47,11 @@ theorem loop_subend (PT : BitVec 64) (lv : BitVec 32) (ptn : Nat → Int) (n : N
       some ((BitVec.ofInt 32 (ptn q)).toNat : Int))
     (hrange : ∀ q < n, -2 ^ 31 ≤ ptn q ∧ ptn q < 2 ^ 31) (hlast : ptn (n - 1) ≤ lv.toInt)
     (cont : ∀ d : MachineData, d.regs = { r0 with rcx := .ofBitVec (BitVec.ofNat 64 res) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 209 d Q) :
+      d.zmms = z → d.dmem = m → d.df = df → At 210 d Q) :
     ∀ (k j : Nat) (d : MachineData) (y : UInt64), j + k = n → j < n → cellEnd ptn lv.toInt k j = res →
       y.toBitVec + 1#64 = BitVec.ofNat 64 j →
       d.regs = { r0 with rcx := y } → d.zmms = z → d.dmem = m → d.df = df →
-      At 205 d Q := by
+      At 206 d Q := by
   intro k
   induction k with
   | zero => intro j d y hk hj; omega
@@ -97,17 +97,17 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (S : St) (r0 : Reg64s) (z : RegZmms)
   (hrbx : r0.rbx.toBitVec = E.count)
 include h hc2 hcl hptn hlast hX hrax hrsi hrdx hr9 hr14 hrbx
 
-/-- Instructions 202-219, with at most `k` fragments left. -/
+/-- Instructions 203-220, with at most `k` fragments left. -/
 theorem loop_relink (res : (Nat → Int) × Nat)
     (cont : ∀ (d : MachineData) (y w : UInt64),
       d.regs = { r0 with rcx := y, r8 := w, r12 := .ofBitVec (BitVec.ofNat 64 res.2) } →
-      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 220 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 221 d Q) :
     ∀ (k c1 pv : Nat) (cnt : Nat → Int) (d : MachineData) (y : UInt64),
       c1 ≤ cell2 → cell2 + 1 - c1 ≤ k → pv < E.P.n →
       relink E.P S.ptn cell1 cell2 next k c1 pv cnt = res →
       d.regs = { r0 with
         rcx := y, r8 := .ofBitVec (BitVec.ofNat 64 c1), r12 := .ofBitVec (BitVec.ofNat 64 pv) } →
-      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 202 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 203 d Q := by
   have hn31 := h.n_lt
   have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   intro k
@@ -131,13 +131,13 @@ theorem loop_relink (res : (Nat → Int) × Nat)
     intro d2 hr2 hz2 hm2 hdf2
     have e8 : d2.regs.r8.toBitVec = BitVec.ofNat 64 c1 := by rw [hr2]
     have ecx : d2.regs.rcx.toBitVec = BitVec.ofNat 64 c2 := by rw [hr2]
-    -- after the link step (or none), at 215
+    -- after the link step (or none), at 216
     have tail : ∀ (d3 : MachineData) (pv' : Nat) (cnt' : Nat → Int), pv' < E.P.n →
         relink E.P S.ptn cell1 cell2 next k (c2 + 1) pv' cnt' = res →
         d3.regs = { r0 with
           rcx := .ofBitVec (BitVec.ofNat 64 c2), r8 := .ofBitVec (BitVec.ofNat 64 c1),
           r12 := .ofBitVec (BitVec.ofNat 64 pv') } →
-        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 216 d3 Q := by
+        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 217 d3 Q := by
       intro d3 pv' cnt' hpv' hr3 e3 hz3 hdf3 himg3
       refine At.seq (blk_subnext d3 c2 cell2 (by omega) (by omega) (by rw [e3]) (by rw [e3]; exact hr9)) ?_
       intro d4 hr4 hz4 hm4 hdf4

@@ -14,7 +14,9 @@ set_option maxHeartbeats 1000000
 
 variable [Kraken.WellFormedLayout cells]
 
-/-- Instructions 1-23: park the callee-saved registers and load the loop constants; `cell1 = prev = 0`. -/
+set_option maxRecDepth 20000 in
+/-- Instructions 1-23: park the callee-saved registers and load the loop constants; `cell1 = 0`;
+    jump to the scan for the ends flag (`.Lscan`, instruction 237). -/
 theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : BitVec 64) (m wlo wn : Nat)
     (hm : m < 2 ^ 31) (hwlo : wlo < 2 ^ 31) (hwn : wn < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
@@ -27,7 +29,7 @@ theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : Bi
     (h88 : Mem.loadInt s.dmem (A + 88#64) 4 = some ((BitVec.ofNat 32 wn).toNat : Int))
     (h0 : Mem.loadInt s.dmem A 8 = some (g.toNat : Int))
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (ws.toNat : Int)) :
-    At 0 s (Post 24
+    At 0 s (Post 237
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (wlo + wn)), rbx := .ofBitVec cnt,
           r8 := .ofBitVec 0, r10 := .ofBitVec lab,
@@ -38,7 +40,7 @@ theorem blk_entry (s : MachineData) (A lab cnt bucket g ws : BitVec 64) (lc : Bi
           zmm0 := vx s.regs.rbx.toBitVec, zmm1 := vx s.regs.rbp.toBitVec,
           zmm2 := vx s.regs.r12.toBitVec, zmm3 := vx s.regs.r13.toBitVec,
           zmm4 := vx s.regs.r14.toBitVec, zmm5 := vx s.regs.r15.toBitVec, zmm6 := vx A,
-          zmm12 := vx lc, zmm13 := vx 0#64 }
+          zmm12 := vx lc }
       s.dmem s.df) := by
   unfold At
   sym =>

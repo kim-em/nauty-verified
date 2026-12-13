@@ -4,9 +4,9 @@ import CellsImgOps
 /-!
 # A cell that splits
 
-`cell_split` runs instructions 87-194 for a nontrivial cell whose counts are not
+`cell_split` runs instructions 88-195 for a nontrivial cell whose counts are not
 all equal: zero and fill the buckets, scan the groups, place and copy the
-vertices and fix `active`, up to `.Lfixed` (instruction 195).
+vertices and fix `active`, up to `.Lfixed` (instruction 196).
 `cell_wf` says the model's `cell` keeps the facts the native code needs.
 -/
 
@@ -212,7 +212,7 @@ private theorem blk_gstep1x (s : MachineData) (B : BitVec 64) (c1 b i L : Nat) (
     (hr15 : s.regs.r15.toBitVec = B) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 i)
     (hr13 : s.regs.r13.toBitVec = BitVec.ofNat 64 L) (hr12 : s.regs.r12.toBitVec = mc.setWidth 64)
     (hm : (Mem.loadInt s.dmem (B + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 113 s (Post (if (b : Int) ≤ mc.toInt then 124 else 122)
+    At 114 s (Post (if (b : Int) ≤ mc.toInt then 125 else 123)
       { s.regs with
           rdx := .ofBitVec (BitVec.ofNat 64 (c1 + b)),
           rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.setWidth 32 (BitVec.ofNat 64 (i + c1)))),
@@ -268,10 +268,10 @@ private theorem maxpos_store {s : St} {m : DataMem} (hm : E.Img s m) (h : E.Ok l
 theorem loop_zero (bmax : Nat) (hbx : bmax ≤ E.P.n + 1) (hrsi : r1.rsi.toBitVec = BitVec.ofNat 64 bmax)
     (hr15 : r1.r15.toBitVec = E.bucket) (res : Nat → Int)
     (cont : ∀ d : MachineData, d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 (bmax + 1)) } →
-      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 99 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 100 d Q) :
     ∀ t i (b : Nat → Int) (d : MachineData), i + t = bmax + 1 → 0 < t → zero b t i = res →
       d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
-      E.Img { S with bucket := b } d.dmem → At 94 d Q := by
+      E.Img { S with bucket := b } d.dmem → At 95 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -308,11 +308,11 @@ theorem loop_fill (lo cell2 : Nat) (hc2 : cell2 < E.P.n)
     (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (res : Nat → Int)
     (cont : ∀ (d : MachineData) (a : UInt64),
       d.regs = { r1 with rdx := a, rax := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 106 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with bucket := res } d.dmem → At 107 d Q) :
     ∀ t i (b : Nat → Int) (d : MachineData) (a : UInt64), i + t = cell2 + 1 → 0 < t → lo ≤ i →
       fill S.count b t i = res →
       d.regs = { r1 with rdx := a, rax := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
-      E.Img { S with bucket := b } d.dmem → At 100 d Q := by
+      E.Img { S with bucket := b } d.dmem → At 101 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -380,7 +380,7 @@ theorem step_st (level : Int) (sc sc2 sc3 : Scan) (i c1 b cell1 cell2 : Nat) (hb
     by_cases hgt : (b : Int) > sc.maxcell <;> by_cases hp : (c1 : Int) + b ≤ cell2 <;>
       by_cases hb1 : b = 1 <;> (simp [hgt, hp, hidx, hc, hcI, hbI]; try simp [hb1])
 
-/-- Instructions 142-150: `ptn[c2 - 1] = level` if the group ends inside the cell; `c1 = c2`. -/
+/-- Instructions 143-151: `ptn[c2 - 1] = level` if the group ends inside the cell; `c1 = c2`. -/
 theorem grp_ptn (sc : Scan) (c2 cell2 : Nat) (h1 : 1 ≤ c2) (h2 : c2 < 2 ^ 31) (hc2 : cell2 < E.P.n)
     (d : MachineData) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
     (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2) (hrdi : d.regs.rdi.toBitVec = E.A)
@@ -389,8 +389,8 @@ theorem grp_ptn (sc : Scan) (c2 cell2 : Nat) (h1 : 1 ≤ c2) (h2 : c2 < 2 ^ 31) 
       d'.regs = { d.regs with rax := a, rcx := b, r11 := e, r8 := .ofBitVec (BitVec.ofNat 64 c2) } →
       d'.zmms = d.zmms → d'.df = d.df →
       E.Img (scanSt S (if (c2 : Int) ≤ cell2 then { sc with ptn := upd sc.ptn (c2 - 1) E.P.level } else sc))
-        d'.dmem → At 151 d' Q) :
-    At 142 d Q := by
+        d'.dmem → At 152 d' Q) :
+    At 143 d Q := by
   have hn31 := h.n_lt
   refine at_seq (blk_gptn d c2 cell2 h2 (by omega) hrdx hr9) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -417,15 +417,15 @@ theorem grp_ptn (sc : Scan) (c2 cell2 : Nat) (h1 : 1 ≤ c2) (h2 : c2 < 2 ^ 31) 
     rw [if_pos (by omega), hm3, hm2, hm1]
     exact h.store_int himg 1 (by simp [Ctx.regions]) sc.ptn rfl (c2 - 1) (by simp [Ctx.regions]; omega) _ _ rfl
 
-/-- Instructions 131-141 on the image: `++*numcells`, `ADDELEMENT(active, c1)`. -/
+/-- Instructions 132-142 on the image: `++*numcells`, `ADDELEMENT(active, c1)`. -/
 theorem grp_add (sc : Scan) (c1 : Nat) (hc1 : c1 < E.P.n) (d : MachineData)
     (hrdi : d.regs.rdi.toBitVec = E.A) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c1)
     (himg : E.Img (scanSt S sc) d.dmem)
     (cont : ∀ (d' : MachineData) (a e f : UInt64),
       d'.regs = { d.regs with rax := a, r11 := e, rcx := f } → d'.zmms = d.zmms → d'.df = d.df →
       E.Img (scanSt S { sc with active := addElt sc.active c1, numcells := sc.numcells + 1 }) d'.dmem →
-      At 142 d' Q) :
-    At 130 d Q := by
+      At 143 d' Q) :
+    At 131 d Q := by
   have hn31 := h.n_lt
   have hnm := h.n_le
   have h24 : Mem.loadInt d.dmem (E.A + 24#64) 8 = some (E.nc.toNat : Int) := by
@@ -456,7 +456,7 @@ theorem grp_add (sc : Scan) (c1 : Nat) (hc1 : c1 < E.P.n) (d : MachineData)
   rw [hm1, ofInt32_succ]
   exact h.store_word himg1 (c1 / 64) (by omega) _ _ rfl
 
-/-- Instructions 125-141: a group other than the first: `hint` if a singleton, then
+/-- Instructions 126-142: a group other than the first: `hint` if a singleton, then
     `++*numcells` and `ADDELEMENT(active, c1)`. -/
 theorem grp_first (sc : Scan) (c1 cell1 b : Nat) (hc1 : c1 < E.P.n) (hb : b < 2 ^ 32) (hcl : cell1 < 2 ^ 32)
     (d : MachineData) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell1)
@@ -467,8 +467,8 @@ theorem grp_first (sc : Scan) (c1 cell1 b : Nat) (hc1 : c1 < E.P.n) (hb : b < 2 
       E.Img (scanSt S (if c1 = cell1 then sc else
         { sc with active := addElt sc.active c1, numcells := sc.numcells + 1,
                   hint := if b = 1 then (c1 : Int) else sc.hint })) d'.dmem →
-      At 142 d' Q) :
-    At 124 d Q := by
+      At 143 d' Q) :
+    At 125 d Q := by
   have hn31 := h.n_lt
   refine at_seq (blk_gfirst d cell1 c1 hcl (by omega) hr14 hr8) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -504,7 +504,7 @@ private theorem sw_ofInt_nat (b : Nat) (hb : b < 2 ^ 32) :
     (BitVec.ofInt 32 (b : Int)).setWidth 64 = BitVec.ofNat 64 b := by
   rw [BitVec.ofInt_natCast, setWidth_ofNat' b hb]
 
-/-- Instructions 113-150: a nonempty group, as the model's `scanStep`. -/
+/-- Instructions 114-151: a nonempty group, as the model's `scanStep`. -/
 theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 + b ≤ cell2 + 1)
     (hc2 : cell2 < E.P.n) (hc1lo : cell1 ≤ c1) (hi : i ≤ E.P.n + 1) (hsc1 : sc.c1 = c1)
     (hsb : sc.bucket i = b) (hmc : -1 ≤ sc.maxcell ∧ sc.maxcell < 2 ^ 31) (hlc : sc.longcode < 32768)
@@ -521,8 +521,8 @@ theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 
         r12 := .ofBitVec ((BitVec.ofInt 32 (if (b : Int) > sc.maxcell then b else sc.maxcell)).setWidth 64),
         r13 := .ofBitVec (BitVec.ofNat 64 (mash sc.longcode (i + c1))) } →
       d'.zmms = d.zmms → d'.df = d.df →
-      E.Img (scanSt S (scanStep E.P.level cell1 cell2 i sc)) d'.dmem → At 151 d' Q) :
-    At 113 d Q := by
+      E.Img (scanSt S (scanStep E.P.level cell1 cell2 i sc)) d'.dmem → At 152 d' Q) :
+    At 114 d Q := by
   have hn31 := h.n_lt
   have hl : Mem.loadInt d.dmem (E.bucket + BitVec.ofNat 64 (4 * i)) 4 = some (sc.bucket i % 2 ^ 32) :=
     h.load_int himg 5 (by simp [Ctx.regions]) sc.bucket rfl i (by simp [Ctx.regions]; omega)
@@ -542,7 +542,7 @@ theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 
         else { sc with bucket := upd sc.bucket i (c1 : Int) }) →
       d2.regs = { d1.regs with
         r12 := .ofBitVec ((BitVec.ofInt 32 (if (b : Int) > sc.maxcell then b else sc.maxcell)).setWidth 64) } →
-      d2.zmms = d1.zmms → d2.df = d1.df → E.Img (scanSt S sc2) d2.dmem → At 124 d2 Q := by
+      d2.zmms = d1.zmms → d2.df = d1.df → E.Img (scanSt S sc2) d2.dmem → At 125 d2 Q := by
     intro sc2 d2 hsc2 hr2 hz2 hdf2 himg2
     refine grp_first h S Q sc2 c1 cell1 b (by omega) (by omega) (by omega) d2
       (by rw [hr2, hr1]; exact hr14) (by rw [hr2, hr1]; exact hr8) (by rw [hr2, hr1]; exact hrax)
@@ -570,7 +570,7 @@ theorem grp_body (sc : Scan) (i c1 b cell1 cell2 : Nat) (hb0 : 0 < b) (hcb : c1 
     · rw [hm2, ← BitVec.ofInt_natCast]
       exact maxpos_store himg1 h _
 
-/-- Instructions 109-154: the group scan, from bucket index `i` to `bmax`. -/
+/-- Instructions 110-155: the group scan, from bucket index `i` to `bmax`. -/
 theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 < E.P.n)
     (hbx : bmax ≤ E.P.n + 1)
     (hrsi : r1.rsi.toBitVec = BitVec.ofNat 64 bmax) (hr15 : r1.r15.toBitVec = E.bucket)
@@ -580,7 +580,7 @@ theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 
       d.regs = { r1 with
         rax := a, rcx := b, rdx := c, r11 := e, rbp := f, r8 := g, r12 := k,
         r13 := .ofBitVec (BitVec.ofNat 64 res.longcode) } →
-      d.zmms = z → d.df = df → E.Img (scanSt S res) d.dmem → At 155 d Q) :
+      d.zmms = z → d.df = df → E.Img (scanSt S res) d.dmem → At 156 d Q) :
     ∀ t i (sc : Scan) (d : MachineData) (a b c e : UInt64), i + t = bmax + 1 → 0 < t → bmin ≤ i →
       scan E.P.level cell1 cell2 t i sc = res →
       ScanInv E.P.n E.P.level cnt cell1 cell2 bmin bmax i sc →
@@ -589,7 +589,7 @@ theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 
         r8 := .ofBitVec (BitVec.ofNat 64 sc.c1.toNat),
         r12 := .ofBitVec ((BitVec.ofInt 32 sc.maxcell).setWidth 64),
         r13 := .ofBitVec (BitVec.ofNat 64 sc.longcode) } →
-      d.zmms = z → d.df = df → E.Img (scanSt S sc) d.dmem → At 109 d Q := by
+      d.zmms = z → d.df = df → E.Img (scanSt S sc) d.dmem → At 110 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -609,7 +609,7 @@ theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 
       h.load_int himg 5 (by simp [Ctx.regions]) sc.bucket rfl i (by simp [Ctx.regions]; omega)
     have hres' : scan E.P.level cell1 cell2 t (i + 1) (scanStep E.P.level cell1 cell2 i sc) = res := hres
     have hinv' := hinv.step hlo (by omega)
-    -- from `.Lnext` (140) with the stepped scan state
+    -- from `.Lnext` (141) with the stepped scan state
     have hnext : ∀ (d2 : MachineData) (a b c e : UInt64),
         d2.regs = { r1 with
           rax := a, rcx := b, rdx := c, r11 := e, rbp := .ofBitVec (BitVec.ofNat 64 i),
@@ -617,7 +617,7 @@ theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 
           r12 := .ofBitVec ((BitVec.ofInt 32 (scanStep E.P.level cell1 cell2 i sc).maxcell).setWidth 64),
           r13 := .ofBitVec (BitVec.ofNat 64 (scanStep E.P.level cell1 cell2 i sc).longcode) } →
         d2.zmms = z → d2.df = df → E.Img (scanSt S (scanStep E.P.level cell1 cell2 i sc)) d2.dmem →
-        At 151 d2 Q := by
+        At 152 d2 Q := by
       intro d2 a2 b2 c2 e2 hd2 hz2 hdf2 himg2
       refine at_seq (blk_gnext d2 i bmax (by omega) (by omega) (by rw [hd2]) (by rw [hd2]; exact hrsi)) ?_
       intro d3 hr3 hz3 hm3 hdf3
@@ -653,7 +653,7 @@ theorem loop_grp (cnt : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 
       rw [hr2, hr1, hd, scanStep_eq _ _ _ _ _ hbne]
       simp only [hc1n, hb, e1, Int.toNat_natCast]
 
-/-- Instructions 158-167: the placement loop, from `i` to `cell2`. -/
+/-- Instructions 159-168: the placement loop, from `i` to `cell2`. -/
 theorem loop_place (Sv : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2 < E.P.n)
     (hbx : bmax ≤ E.P.n + 1)
     (hcnt : ∀ j, cell1 ≤ j → j ≤ cell2 → bmin ≤ (S.count j).toNat ∧ (S.count j).toNat ≤ bmax)
@@ -666,12 +666,12 @@ theorem loop_place (Sv : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2
     (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (res : (Nat → Int) × (Nat → Int))
     (cont : ∀ (d : MachineData) (a c g : UInt64),
       d.regs = { r1 with rdx := a, rcx := c, r8 := g, rax := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { S with bucket := res.1, workperm := res.2 } d.dmem → At 168 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with bucket := res.1, workperm := res.2 } d.dmem → At 169 d Q) :
     ∀ t i (bk wp : Nat → Int) (d : MachineData) (a c g : UInt64), i + t = cell2 + 1 → 0 < t → cell1 ≤ i →
       place S.count S.lab t i bk wp = res →
       PlaceInv E.P.n S.count cell1 cell2 bmin bmax Sv i bk wp →
       d.regs = { r1 with rdx := a, rcx := c, r8 := g, rax := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { S with bucket := bk, workperm := wp } d.dmem → At 158 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with bucket := bk, workperm := wp } d.dmem → At 159 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -725,17 +725,17 @@ theorem loop_place (Sv : Nat → Int) (cell1 cell2 bmin bmax : Nat) (hc2 : cell2
       refine cont d1 _ _ _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
       rw [← hres']; exact himg2
 
-/-- Instructions 169-174: the copy back to `lab`, from `i` to `cell2`. -/
+/-- Instructions 170-175: the copy back to `lab`, from `i` to `cell2`. -/
 theorem loop_copy (cell2 : Nat) (hc2 : cell2 < E.P.n)
     (hr10 : r1.r10.toBitVec = E.lab) (hr11 : r1.r11.toBitVec = E.wp)
     (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (res : Nat → Int)
     (cont : ∀ (d : MachineData) (c : UInt64),
       d.regs = { r1 with rcx := c, rax := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { S with lab := res } d.dmem → At 175 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with lab := res } d.dmem → At 176 d Q) :
     ∀ t i (l : Nat → Int) (d : MachineData) (c : UInt64), i + t = cell2 + 1 → 0 < t →
       copy S.workperm t i l = res →
       d.regs = { r1 with rcx := c, rax := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { S with lab := l } d.dmem → At 169 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with lab := l } d.dmem → At 170 d Q := by
   have hn31 := h.n_lt
   intro t
   induction t with
@@ -765,7 +765,7 @@ theorem loop_copy (cell2 : Nat) (hc2 : cell2 < E.P.n)
       refine cont d1 _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) ?_
       rw [← hres']; exact himg1
 
-/-- Instructions 175-194: put `cell1` into `active` and take `maxpos` out, unless
+/-- Instructions 176-195: put `cell1` into `active` and take `maxpos` out, unless
     `cell1` is already there. -/
 theorem grp_active (cell1 : Nat) (hc1 : cell1 < E.P.n) (hmp : 0 ≤ S.maxpos ∧ S.maxpos < E.P.n)
     (d : MachineData) (hrdi : d.regs.rdi.toBitVec = E.A) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell1)
@@ -774,8 +774,8 @@ theorem grp_active (cell1 : Nat) (hc1 : cell1 < E.P.n) (hmp : 0 ≤ S.maxpos ∧
       d'.regs = { d.regs with rax := a, rcx := b, rdx := c, r11 := e } → d'.zmms = d.zmms → d'.df = d.df →
       E.Img { S with
         active := if isElt S.active cell1 then S.active else delElt (addElt S.active cell1) S.maxpos.toNat }
-        d'.dmem → At 195 d' Q) :
-    At 175 d Q := by
+        d'.dmem → At 196 d' Q) :
+    At 176 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -811,7 +811,7 @@ theorem grp_active (cell1 : Nat) (hc1 : cell1 < E.P.n) (hmp : 0 ≤ S.maxpos ∧
 end loops
 
 
-/-- Instructions 87-194: a cell `[cell1, cell2]` whose counts `cnt` (from the member
+/-- Instructions 88-195: a cell `[cell1, cell2]` whose counts `cnt` (from the member
     loop, with minimum `bmin` and maximum `bmax`) are not all equal. -/
 theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2 bmin bmax : Nat)
     (cnt : Nat → Int) (hc : cell1 < cell2) (hc2 : cell2 < E.P.n) (hwf : Wf E.P st)
@@ -832,8 +832,8 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
         zmm8 := vx d.regs.r11.toBitVec, zmm9 := vx d.regs.r12.toBitVec,
         zmm10 := vx d.regs.r13.toBitVec, zmm11 := vx d.regs.r14.toBitVec,
         zmm12 := vx (BitVec.ofNat 64 st'.longcode) } →
-      d'.df = d.df → E.Img st' d'.dmem → At 195 d' Q) :
-    At 87 d Q := by
+      d'.df = d.df → E.Img st' d'.dmem → At 196 d' Q) :
+    At 88 d Q := by
   have hn31 := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -873,26 +873,26 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
   have hsc := scan_inv (bmax + 1 - bmin) bmin S0 hinv (Nat.le_refl _) (by omega)
   have hfin := ScanInv.final hsc (Nat.le_of_lt hc) (fun j h1 h2 => (hcnt j h1 h2).2)
   generalize hR : scan E.P.level cell1 cell2 (bmax + 1 - bmin) bmin S0 = R at cont hsc hfin
-  -- 87-93
+  -- 88-94
   refine at_seq (blk_split d bmin (by omega) hrbp) ?_
   intro d1 hr1 hz1 hmm1 hdf1
   have e14' : d1.regs.r14.toBitVec = BitVec.ofNat 64 cell1 := by rw [hr1]; exact hrcx
   have e14 : d1.regs.r14 = .ofBitVec (BitVec.ofNat 64 cell1) := uint64_ext e14'
-  -- 94-98
+  -- 95-99
   refine loop_zero h { st with count := cnt } d1.regs d1.zmms d1.df Q bmax (by omega)
     (by rw [hr1]; exact hrsi) (by rw [hr1]; exact hr15) _ ?_ (bmax + 1 - bmin) bmin st.bucket d1 (by omega)
     (by omega) rfl (by rw [hr1]) rfl rfl (by rw [hmm1]; exact himg)
   intro d2 hd2 hz2 hdf2 himg2
-  -- 99
+  -- 100
   refine at_seq (blk_fset d2) ?_
   intro d3 hr3 hz3 hmm3 hdf3
-  -- 100-105
+  -- 101-106
   refine loop_fill h { st with count := cnt } d1.regs d1.zmms d1.df Q cell1 cell2 hc2 hcnt1
     (by rw [hr1]; exact hrbx) (by rw [hr1]; exact hr15) (by rw [hr1]; exact hr9) _ ?_ (cell2 + 1 - cell1) cell1
     _ d3 d1.regs.rdx (by omega) (by omega) (Nat.le_refl _) rfl (by rw [hr3, hd2, ← e14])
     (by rw [hz3, hz2]) (by rw [hdf3, hdf2]) (by rw [hmm3]; exact himg2)
   intro d4 a4 hd4 hz4 hdf4 himg4
-  -- 106-108
+  -- 107-109
   refine at_seq (blk_gset d4 cell1 (by omega) (BitVec.ofNat 64 st.longcode) (by rw [hd4]; exact e14')
     (by rw [hz4, hz1]; exact hz12)) ?_
   intro d5 hr5 hz5 hmm5 hdf5
@@ -904,7 +904,7 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
     rw [hr5, ← hS0]; apply uint64_ext; exact m1_32
   have e513 : d5.regs.r13 = .ofBitVec (BitVec.ofNat 64 S0.longcode) := by
     rw [hr5, ← hS0]
-  -- 109-154
+  -- 110-155
   refine loop_grp h { st with count := cnt } d5.regs d1.zmms d1.df Q cnt cell1 cell2 bmin bmax hc2 (by omega)
     (by rw [hr5, hd4, hr1]; exact hrsi) (by rw [hr5, hd4, hr1]; exact hr15)
     (by rw [hr5, hd4, hr1]; exact hrdi) (by rw [hr5, hd4]; exact e14') (by rw [hr5, hd4, hr1]; exact hr9)
@@ -912,13 +912,13 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
     (Nat.le_refl _) hR hinv (by rw [← e5bp, ← e58, ← e512, ← e513]) (by rw [hz5, hz4]) (by rw [hdf5, hdf4])
     (by rw [hmm5, ← hS0]; exact himg4)
   intro d6 a6 b6 c6 e6 f6 g6 k6 hd6 hz6 hdf6 himg6
-  -- 155-157
+  -- 156-158
   refine at_seq (blk_gtail d6 E.A E.wp (BitVec.ofNat 64 R.longcode) (by rw [hd6])
     (by rw [hd6, hr5, hd4, hr1]; exact hrdi) ((h.load_struct himg6 64 8 (by omega)).trans h.p_wp)) ?_
   intro d7 hr7 hz7 hmm7 hdf7
   have e7ax : d7.regs.rax = .ofBitVec (BitVec.ofNat 64 cell1) := by
     rw [hr7, hd6, hr5, hd4]; exact e14
-  -- 158-167
+  -- 159-168
   refine loop_place h (scanSt { st with count := cnt } R) d7.regs d7.zmms d7.df Q R.bucket cell1 cell2 bmin bmax
     hc2 (by omega) hcnt hcnt0 (fun v h1 h2 h3 => hsc.start v h1 (by omega) h3)
     (fun j _ h2 => hwf.lab j (by omega)) (by rw [hr7, hd6, hr5, hd4, hr1]; exact hrbx)
@@ -927,19 +927,19 @@ theorem cell_split {E : Ctx} {lc : Nat} (h : E.Ok lc) (st st' : St) (cell1 cell2
     d7 d7.regs.rdx d7.regs.rcx d7.regs.r8 (by omega) (by omega) (Nat.le_refl _) rfl (PlaceInv.init _ _)
     (by rw [← e7ax]) rfl rfl (by rw [hmm7]; exact himg6)
   intro d8 a8 c8 g8 hd8 hz8 hdf8 himg8
-  -- 168
+  -- 169
   refine at_seq (blk_cset d8) ?_
   intro d9 hr9' hz9 hmm9 hdf9
   have e9ax : d9.regs.rax = .ofBitVec (BitVec.ofNat 64 cell1) := by
     rw [hr9', hd8, hr7, hd6, hr5, hd4]; exact e14
-  -- 169-174
+  -- 170-175
   refine loop_copy h { scanSt { st with count := cnt } R with
     bucket := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).1,
     workperm := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).2 } d9.regs d9.zmms d9.df Q cell2 hc2 (by rw [hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hr10)
     (by rw [hr9', hd8, hr7]) (by rw [hr9', hd8, hr7, hd6, hr5, hd4, hr1]; exact hr9) _ ?_ (cell2 + 1 - cell1) cell1
     st.lab d9 d9.regs.rcx (by omega) (by omega) rfl (by rw [← e9ax]) rfl rfl (by rw [hmm9]; exact himg8)
   intro d10 c10 hd10 hz10 hdf10 himg10
-  -- 175-194
+  -- 176-195
   refine grp_active h { scanSt { st with count := cnt } R with
     bucket := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).1,
     workperm := (place cnt st.lab (cell2 + 1 - cell1) cell1 R.bucket st.workperm).2,

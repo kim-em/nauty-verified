@@ -11,7 +11,13 @@
 
    Registers across cells: r10 lab, rbx count, r15 bucket, r12 m, r13 workset + wlo + wn,
    r11 g + wlo + wn (in words), r14 -wn, r8 cell1; xmm13 prev, xmm14 next. count[c] links
-   the cell list: for c = 0 and each nonsingleton cell start, the next one after c, or n. */
+   the cell list: for c = 0 and each nonsingleton cell start, the next one after c, or n.
+
+   The ends flag in xmm15 is decided once at entry (.Lscan): 1 if wn >= 2 and the interior
+   words workset[wlo+1 .. wlo+wn-2] are zero, else 0. With the flag set, each count is the
+   sum over the two end words of the window (.Lfast, the member loop of every 2-member
+   splitter). The entry and the cell setup jump out to .Lscan and .Lpick, placed after the
+   return, so that the instructions before them keep their positions. */
 .text
 .globl refine_cells
 .type refine_cells,@function
@@ -38,7 +44,7 @@ refine_cells:
     leaq (%r13,%rax,8), %r13
     negq %r14
     xorl %r8d, %r8d                     /* cell1 = 0 */
-    vmovq %r8, %xmm13                   /* prev = 0 */
+    jmp .Lscan                          /* prev = 0, decide the ends flag */
 .Lreload:
     movl 80(%rdi), %ecx                 /* n */
     movq 16(%rdi), %rsi                 /* ptn */
@@ -66,7 +72,7 @@ refine_cells:
     /* cell1 = r8 < cell2 = r9 */
     leal 1(%rcx), %ebp                  /* bmin = n + 1 */
     xorl %esi, %esi                     /* bmax = 0 */
-    vmovq %r8, %xmm7
+    jmp .Lpick                          /* cell1 to xmm7, select the member loop */
 .Lmember:
     movslq (%r10,%r8,4), %rdx
     imulq %r12, %rdx
@@ -88,6 +94,7 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .Lmember
+.Lcounted:
     vmovq %xmm6, %rdi
     vmovq %xmm7, %rcx                   /* cell1 */
     cmpl %esi, %ebp
@@ -252,5 +259,51 @@ refine_cells:
     vmovq %xmm4, %r14
     vmovq %xmm5, %r15
     ret
+    /* The ends flag (xmm15): 1 if wn >= 2 and the interior words workset[wlo+1 .. wlo+wn-2]
+       are all zero, else 0. Each count is then the sum over the two end words. */
+.Lscan:
+    vmovq %r8, %xmm13                   /* prev = 0 */
+    xorl %eax, %eax                     /* flag = 0 */
+    cmpq $-2, %r14
+    jg .Lflag                           /* wn < 2 */
+    leaq 1(%r14), %rcx                  /* k = 1 - wn: word wlo + 1 */
+.Linner:
+    cmpq $-1, %rcx
+    jge .Lset
+    movq (%r13,%rcx,8), %rdx
+    testq %rdx, %rdx
+    jne .Lflag
+    incq %rcx
+    jmp .Linner
+.Lset:
+    movl $1, %eax
+.Lflag:
+    vmovq %rax, %xmm15
+    jmp .Lreload
+.Lpick:
+    vmovq %r8, %xmm7                    /* cell1 */
+    vmovq %xmm15, %rax
+    testq %rax, %rax
+    je .Lmember
+.Lfast:                                 /* the member loop on the two end words */
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq (%r13,%r14,8), %rax
+    andq (%rdx,%r14,8), %rax
+    popcntq %rax, %rax
+    movq -8(%r13), %rdi
+    andq -8(%rdx), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .Lfast
+    jmp .Lcounted
 .size refine_cells, .-refine_cells
 .section .note.GNU-stack,"",@progbits

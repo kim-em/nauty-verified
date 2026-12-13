@@ -1,4 +1,5 @@
 import CellsLoopB
+import CellsEnds
 import CellsSplit
 import CellsRelink
 import CellsSpec
@@ -22,8 +23,9 @@ set_option linter.deprecated false
 /-- The registers that stay fixed between cells. -/
 def fixRegs (r : Reg64s) := (r.r10, r.rbx, r.r15, r.r12, r.r13, r.r11, r.r14, r.rsp)
 
-/-- The vector registers that stay fixed between cells. -/
-def fixZ (z : RegZmms) := (z.zmm0, z.zmm1, z.zmm2, z.zmm3, z.zmm4, z.zmm5, z.zmm6)
+/-- The vector registers that stay fixed between cells: the parked callee-saved registers
+    and struct pointer, and the ends flag. -/
+def fixZ (z : RegZmms) := (z.zmm0, z.zmm1, z.zmm2, z.zmm3, z.zmm4, z.zmm5, z.zmm6, z.zmm15)
 
 structure Outer (E : Ctx) (st : St) (c pv : Nat) (d : MachineData) : Prop where
   rdi : d.regs.rdi.toBitVec = E.A
@@ -36,7 +38,8 @@ structure Outer (E : Ctx) (st : St) (c pv : Nat) (d : MachineData) : Prop where
   r14 : d.regs.r14.toBitVec = -BitVec.ofNat 64 E.P.wn
   rsp : d.regs.rsp = E.s0.regs.rsp
   z : fixZ d.zmms = (vx E.s0.regs.rbx.toBitVec, vx E.s0.regs.rbp.toBitVec, vx E.s0.regs.r12.toBitVec,
-    vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec, vx E.A)
+    vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec, vx E.A,
+    vx (BitVec.ofNat 64 (endsFlag E.P)))
   r8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c
   z12 : d.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode)
   z13 : d.zmms.zmm13 = vx (BitVec.ofNat 64 pv)
@@ -228,7 +231,7 @@ theorem reload {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : Ma
     (by rw [hr]; exact O.r8) (by rw [hz]; exact O.z12) (by rw [hz]; exact O.z13) (by rw [hdf])
     (by rw [hm]; exact O.img)) ⟨by rw [hr], by rw [hr], by rw [hr]⟩
 
-/-- Leaving when `cell1 ≥ n`: instructions 29-30 and 228-235. -/
+/-- Leaving when `cell1 ≥ n`: instructions 29-30 and 229-236. -/
 theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d)
     (L : Loaded E d) (hc : E.P.n ≤ c) (hc' : c < 2 ^ 31) (ra : _root_.Int64)
@@ -256,11 +259,11 @@ theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : Ma
 theorem Loaded.same {E : Ctx} {d d2 : MachineData} (L : Loaded E d) (hr : d2.regs = d.regs) : Loaded E d2 :=
   ⟨by rw [hr]; exact L.rcx, by rw [hr]; exact L.rsi, by rw [hr]; exact L.rdx⟩
 
-/-- Instructions 79-86 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
+/-- Instructions 80-87 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
 theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : L < 2 ^ 63)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hz12 : s.zmms.zmm12 = vx (BitVec.ofNat 64 L)) :
-    At 79 s (Post 24
+    At 80 s (Post 24
       { s.regs with
           rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.ofNat 32 (lo + c))),
           rax := .ofBitVec (BitVec.ofNat 64 (mash L (lo + c))) }
@@ -276,7 +279,7 @@ theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : 
         Nat.mod_eq_of_lt (show lo < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show c < 2 ^ 64 by omega),
         ← BitVec.ofNat_add, mash_sx32 L (lo + c) hL hc]
 
-/-- Instructions 41-194 or 41-86 and 195-226: a nontrivial cell `[c, cell2]`, `next` in `rax`. -/
+/-- Instructions 41-195 or 41-87 and 196-227: a nontrivial cell `[c, cell2]`, `next` in `rax`. -/
 theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d) (L : Loaded E d) (hwf : Wf E.P st) (hc : c < E.P.n)
     (hp : E.P.level < st.ptn c) (cell2 : Nat)
@@ -295,7 +298,8 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   rw [hce] at hb
   have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   have e8 : d.regs.r8 = .ofBitVec (BitVec.ofNat 64 c) := uint64_ext (by rw [UInt64.toBitVec_ofBitVec]; exact O.r8)
-  have hz6 : d.zmms.zmm6 = vx E.A := congrArg (fun p => p.2.2.2.2.2.2) O.z
+  have hz6 : d.zmms.zmm6 = vx E.A := congrArg (fun p => p.2.2.2.2.2.2.1) O.z
+  have hz15 : d.zmms.zmm15 = vx (BitVec.ofNat 64 (endsFlag E.P)) := congrArg (fun p => p.2.2.2.2.2.2.2) O.z
   generalize hX : BitVec.ofNat 64 next.toNat = X at hrax
   have hXs : X.setWidth 32 = BitVec.ofInt 32 next := by
     rw [← hX, setWidth_ofNat _ (by omega), ← BitVec.ofInt_natCast, Int.toNat_of_nonneg (by omega)]
@@ -318,12 +322,30 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   intro d4 hr4 hz4 hm4 hdf4
   refine At.seq (blk_mset d4 E.P.n (by omega) (by rw [hr4]; exact L.rcx)) ?_
   intro d5 hr5 hz5 hm5 hdf5
-  refine loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
-    { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 O.r11
-    O.r13 O.r14 O.rbx rfl hb.2
-    hwf.lab (cnt, bmin, bmax) ?_ (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5 _ _ _ _ (by omega) (by omega)
-    (by omega) (by omega) hmem (by rw [hr5, hr4, ← e8] <;> rfl) (by rw [hz5, hz4, hr4, e8] <;> rfl)
-    (by rw [hdf5, hdf4]) (by rw [hm5, hm4]; exact O.img)
+  refine At.seq (blk_pick d5 (endsFlag E.P) (endsFlag_lt _) (by rw [hz5, hz4]; exact hz15)) ?_
+  intro d5' hr5' hz5' hm5' hdf5'
+  suffices mcont : ∀ (d6 : MachineData) (b1 b2 b3 b4 : UInt64),
+      d6.regs = { d.regs with
+        r9 := .ofBitVec (BitVec.ofNat 64 cell2), rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.1),
+        rsi := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
+      d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } → d6.df = d.df →
+      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 72 d6 Q by
+    by_cases hf : endsFlag E.P = 0
+    · rw [if_pos hf]
+      exact loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+        { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 O.r11
+        O.r13 O.r14 O.rbx rfl hb.2
+        hwf.lab (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _ (by omega) (by omega)
+        (by omega) (by omega) hmem (by rw [hr5', hr5, hr4, ← e8] <;> rfl) (by rw [hz5', hz5, hz4, hr5, hr4, e8] <;> rfl)
+        (by rw [hdf5', hdf5, hdf4]) (by rw [hm5', hm5, hm4]; exact O.img)
+    · rw [if_neg hf]
+      have hE : Ends E.P := by unfold endsFlag at hf; split at hf <;> simp_all
+      exact loop_fast h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+        { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 O.r11
+        O.r13 O.r14 O.rbx rfl hb.2
+        hwf.lab hE (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _ (by omega) (by omega)
+        (by omega) (by omega) hmem (by rw [hr5', hr5, hr4, ← e8] <;> rfl) (by rw [hz5', hz5, hz4, hr5, hr4, e8] <;> rfl)
+        (by rw [hdf5', hdf5, hdf4]) (by rw [hm5', hm5, hm4]; exact O.img)
   intro d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6
   simp only at hr6
   refine At.seq (blk_mdone d6 E.A c bmin bmax (by omega) (by omega) (by rw [hz6']; exact hz6) (by rw [hz6'])

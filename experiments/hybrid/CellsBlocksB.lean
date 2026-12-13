@@ -42,7 +42,7 @@ theorem blk_load (s : MachineData) (A ptn : BitVec 64) (n : Nat) (lv : BitVec 32
 /-- Instructions 29-30: leave if `cell1 ≥ n`. -/
 theorem blk_test (s : MachineData) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c) :
-    At 28 s (Post (if n ≤ c then 227 else 31) s.regs s.zmms s.dmem s.df) := by
+    At 28 s (Post (if n ≤ c then 228 else 31) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -133,12 +133,14 @@ theorem blk_end (s : MachineData) (ptn : BitVec 64) (j : Nat) (lv p : BitVec 32)
           · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
             kfin
 
+set_option maxRecDepth 20000 in
+/-- Instructions 48-50: `bmin = n + 1`, `bmax = 0`; jump to `.Lpick` (instruction 256). -/
 theorem blk_mset (s : MachineData) (n : Nat) (hn : n + 1 < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) :
-    At 48 s (Post 51
+    At 48 s (Post 256
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (n + 1)), rsi := .ofBitVec 0#64 }
-      { s.zmms with zmm7 := vx s.regs.r8.toBitVec } s.dmem s.df) := by
+      s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 3
