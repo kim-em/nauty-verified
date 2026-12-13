@@ -412,3 +412,9 @@ REMAINING: prove K190 (pure step1 inside chunk052, no more calls), then Sp/Fn/Ta
    (argStep: cnt i > s.2 strict); rdi=rax, ecx=edx; rax++; cmp; jne; 257 r8 = work1 + 4rdi; 259 eax = (r8) =
    W1 best = starts[best]; then A260.  Invariant: (rdi, ecx) = (range' 1 (i-1)).foldl argStep (0, countAt 0) (arg_succ).
 UNREACHED SITES: unchanged from spTgtF (none added: idx 175-189 straight line, memsets are contract calls).
+
+=== spTgtH handoff ===
+DONE. sparse_targetcell_sg_spec proved in proof/Track4/Sp/Fn/TargetcellSg.lean (via targetcell_sg_of_k190 + k190).
+New files in TargetcellSg/: JoinsMem, JoinsHit, JoinsCnt, JoinsCell, JoinsMax, K190 (no sorry).
+lake build Track4.Sp.Fn.TargetcellSg: EXIT 0 (1902 jobs). Axioms: [propext, Classical.choice, Quot.sound].
+No unreached sites added; no contract/Lib changes. Nothing remaining.
