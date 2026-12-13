@@ -43,6 +43,8 @@ structure NtMid (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W 
   sti : StI P st
   lt : split < P.n
   nontriv : P.level < st.ptn[split]!
+  /-- `split` is a cell start (`PassIn.start`). -/
+  start : split = 0 ∨ st.ptn[split - 1]! ≤ P.level
   hits : ∀ v < P.n, V.w3 v = ((ntS P st W split).hits[v]! : Int)
   cells : ∀ i < (ntT P st W split).size, V.w4 i = ((ntT P st W split)[i]! : Int)
   pos : 0 < (ntT P st W split).size
