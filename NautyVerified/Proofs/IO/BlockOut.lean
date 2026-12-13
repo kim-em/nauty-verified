@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.IO.Block
+import NautyVerified.Proofs.IO.BlockIn
 
 /-!
 # Output traces
@@ -45,12 +45,6 @@ theorem outRun_single (s : OutState) (e : event) :
     outRun s (show trace from [e]) = outStep s e := rfl
 
 theorem writes_eq (t : trace) : Statement.writes t = (outRun ⟨Cells.none, []⟩ t).out := rfl
-
-theorem inRunS_nil (σ : InState) : inRunS σ ([] : trace) = some σ := rfl
-
-theorem inRunS_append (σ : InState) (t1 t2 : trace) :
-    inRunS σ (t1 ++ t2) = (inRunS σ t1).bind (inRunS · t2) :=
-  List.foldlM_append ..
 
 theorem OutOnly.append {ob : ident} {t1 t2 : trace} (h1 : OutOnly ob t1) (h2 : OutOnly ob t2) :
     OutOnly ob (t1 ++ t2) := by
@@ -203,12 +197,6 @@ theorem OutOnly.sysOK {ob : ident} {t : trace} (h : OutOnly ob t) (ib : ident) :
   · cases he'
     exact ⟨fun h => absurd h nameSyswrite_ne_sysread, fun _ => ⟨len, rfl, h0, h1⟩⟩
 
-theorem SysOK.append {ib ob : ident} {t1 t2 : trace} (h1 : SysOK ib ob t1) (h2 : SysOK ib ob t2) :
-    SysOK ib ob (t1 ++ t2) := by
-  intro e he
-  rcases List.mem_append.1 he with h | h
-  · exact h1 e h
-  · exact h2 e h
 
 /-! ## Storing bytes -/
 
