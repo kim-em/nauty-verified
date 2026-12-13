@@ -24,7 +24,8 @@ rev = "v0.12.0"
 name = "NautyVerified"
 srcDir = "../../../.."
 globs = ["NautyVerified.Spec.+", "NautyVerified.Proofs.Nextelement.Bits",
-  "NautyVerified.Proofs.Nextelement.Spec", "NautyVerified.Statement.Expected",
+  "NautyVerified.Proofs.Nextelement.Spec",
+  "NautyVerified.Proofs.Refine.CellList", "NautyVerified.Statement.Expected",
   "NautyVerified.Statement.SparseExpected"]
 
 [[lean_lib]]
