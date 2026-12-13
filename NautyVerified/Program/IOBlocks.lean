@@ -80,23 +80,23 @@ namespace SparseIOBlock
 /-- The sparse program's block of harness's `nv_read`. -/
 def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 362
 /-- The sparse program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 236
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 226
 /-- The sparse program's block of harness's `nv_put`. -/
-def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 140
+def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 128
 /-- The sparse program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 309
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 308
 /-- The sparse program's block of harness's `nv_flush`. -/
-def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 83
+def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 76
 /-- The sparse program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 204
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 332
 /-- The sparse program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 357
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 31
 /-- The sparse program's block of shim's `nv_fail`. -/
-def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 10
+def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 229
 /-- The sparse program's block of shim's `nv_inbuf`. -/
-def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 95
+def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 249
 /-- The sparse program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 283
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 156
 end SparseIOBlock
 
 namespace SparseIOBlock

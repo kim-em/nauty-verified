@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.BestcellSgCore
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation bestcell_sg_core
+
+end NautyVerified.Build.SparseAllocations
