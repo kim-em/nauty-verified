@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Sparse.Refine.Satisfies
 import NautyVerified.Proofs.Sparse.Refine.Count.Cell
 import NautyVerified.Proofs.Sparse.RefineSg.C.Satisfies
+import NautyVerified.Proofs.Sparse.RefineSg.HexLoop
 
 /-!
 # `refine_sg` meets its specification
@@ -8,10 +9,8 @@ import NautyVerified.Proofs.Sparse.RefineSg.C.Satisfies
 `refine_sg_satisfies`: `refine_sg_satisfies_of` with the distance pass's cell
 pass (`Count.countPass`), `refine_sg_pure`'s contract
 (`RefineSg.refineSgPure_satisfies`, Sparse/RefineSg/C) and the model's
-correspondence with HexGraphIso's main loop (`RunHex`, Sparse/RefineSg/Corr.lean).
-
-`runHex` is not yet proved: it is the correspondence half of the `refine_sg_pure`
-contract, pending (`sorry`) until its proof lands in Sparse/RefineSg.
+correspondence with HexGraphIso's main loop (`RunHex`, Sparse/RefineSg/Corr.lean,
+proved in Sparse/RefineSg/HexLoop.lean).
 -/
 
 namespace NautyVerified.Proofs.Sparse.Refine
@@ -24,10 +23,9 @@ attribute [local instance] NautyVerified.Program.NautyEnv.sparse
 
 variable {xi : ExternalCalls} {n : Nat}
 
-/-- The model of `refine_sg_pure` computes HexGraphIso's main loop (pending: the
-`RunHex` half of the `refine_sg_pure` contract). -/
-theorem runHex : NautyVerified.Sparse.RefineSg.RunHex := by
-  sorry
+/-- The model of `refine_sg_pure` computes HexGraphIso's main loop (the `RunHex` half
+of the `refine_sg_pure` contract). -/
+theorem runHex : NautyVerified.Sparse.RefineSg.RunHex := NautyVerified.Sparse.RefineSg.runHex
 
 theorem refine_sg_satisfies (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat)
     (active : VSet n) (numcells : Nat) :

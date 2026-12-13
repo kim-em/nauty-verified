@@ -8,7 +8,7 @@ import NautyVerified.Proofs.Sparse.RefineSg.HexStarts
 model's (`withHits`). `loop_rep`: by induction on HexGraphIso's iteration count, the
 model's `mainLoop` computes `iterF (loopStep ..)`; at each step HexGraphIso's state takes
 the model's `HITS` (`withHits`, the same state up to scratch: `loop_same`).
-`runHexPos`: `RunHex` with `0 < n` (`Dom` needs it; at `n = 0`, `run` fails).
+`runHex`: `RunHex`, from the `Dom` facts, `CELLSTART` (`starts_rep`) and `loop_rep`.
 -/
 
 namespace NautyVerified.Sparse.RefineSg
@@ -145,20 +145,6 @@ theorem loop_rep {P : Par} {G : Hex.SparseGraph n} {level : Nat}
       · exact (loop_same G level (F + 1) t' t hV' hV (withHits_same s t)).2.1
       · rw [← hL.numcells, ← hL.ptn]; exact hb2
 
-/-- `RunHex` with `0 < n`. -/
-def RunHexPos : Prop :=
-  ∀ {n : Nat} {G : Hex.SparseGraph n} {level : Nat} {t : RefineSt n} {P : Par} {s : St}, 0 < n →
-    GraphRep P G → P.level = (level : Int) → level < 2 ^ 31 → n < 2 ^ 30 →
-    n ≤ 64 * P.m → 64 * P.m < 2 ^ 31 → n ≤ P.vm1sz → n ≤ P.vm2sz →
-    t.Valid level → t.numcells + n ≤ 2 * n + bcount t.ptn level n → t.longcode < 2 ^ 31 →
-    (let fin := iterF (loopStep (.ofGraph G) level) n t
-     fin.queue.isEmpty = true ∨ n ≤ fin.numcells) →
-    Corr P s t → ScrOk P s → (P.init = false → CstRep s t) →
-    let fin := iterF (loopStep (.ofGraph G) level) n t
-    ∃ s', run P s = some s' ∧
-      Corr P s' { fin with longcode := Hex.GraphIso.Nauty.mash fin.longcode fin.numcells } ∧
-      ScrOk P s' ∧ fin.Valid level ∧ fin.numcells + n ≤ 2 * n + bcount fin.ptn level n
-
 /-- From the state after the `CELLSTART` scan: the main loop and the final `MASH`. -/
 theorem fin_rep {P : Par} {G : Hex.SparseGraph n} {level : Nat} {s0 : St} {t : RefineSt n}
     (hG : GraphRep P G) (hlev : P.level = (level : Int)) (hn30 : n < 2 ^ 30) (hM : n ≤ 64 * P.m)
@@ -180,7 +166,8 @@ theorem fin_rep {P : Par} {G : Hex.SparseGraph n} {level : Nat} {s0 : St} {t : R
   show mash s'.longcode s'.numcells = _
   rw [hc'.longcode, hc'.numcells, mash_nat]
 
-theorem runHexPos : RunHexPos := by
+/-- `refine_sg_pure`'s model computes HexGraphIso's main loop and the final `MASH`. -/
+theorem runHex : RunHex := by
   intro n G level t P s hn0 hG hlev _ hn30 hM hm hv1 hv2 hV hbud hlc hsat hc hscr hcs
   have hn := hG.size
   have hD : Dom P s := {
