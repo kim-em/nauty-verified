@@ -303,7 +303,12 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
     have hsat := entry_saturated (.ofGraph G) L.level lab ptn active numcells (Scratch.fresh n) hne hcard
     rw [entry_eq] at hsat
     simp only [E0_append]
-    refine wp_tail hP hR hok2 hm4 hr4 ht4 hv4 hb4 hc4 hsat hsg4 hin4 ?_
+    -- The first `n` entries of `work1`, `work2` and `work4` are `int`s: `Mem` does not
+    -- record it yet (pending its `ints` invariant).
+    have hi1 : ∀ i < n, ∃ x, S4.w1 i = .Vint x := sorry
+    have hi2 : ∀ i < n, ∃ x, S4.w2 i = .Vint x := sorry
+    have hi4 : ∀ i < n, ∃ x, S4.w4 i = .Vint x := sorry
+    refine wp_tail hP hR hok2 hm4 hr4 ht4 hv4 hb4 hc4 hsat hsg4 hin4 hs.gdistinct hi1 hi2 hi4 ?_
     intro le5 m5 S5 hm5 hw5 hk5 hwf5 hsg5
     have hfin : Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells =
         Hex.GraphIso.Nauty.Sparse.Refinement.finish (loopRes G L.level

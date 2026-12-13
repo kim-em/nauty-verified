@@ -251,6 +251,7 @@ theorem wp_setFieldSAcc {Q : Post} {le : temp_env} {m₀ m : mem} {rest : statem
     {fs : List (Nat × memory_chunk × val)} {fld : ident} {ty : Cfrontend.Ctypes.type} {rhs : expr}
     {o : Nat} {c : memory_chunk} {v : val}
     (hf : SgFieldsAt m fs) (hc : SgArgOk m) (hu : Unch m₀ m (· = N)) (hk : Alloc.KeepA m₀ m)
+    (hvd : ∀ z, Mem.valid_block m₀ z → Mem.valid_block m z)
     (hl : FieldOfs fld o)
     (hmode : Cfrontend.Ctypes.access_mode ty = .By_value c)
     (hv : Exec.evalExpr sge empty_env le m rhs = some v)
@@ -259,7 +260,8 @@ theorem wp_setFieldSAcc {Q : Post} {le : temp_env} {m₀ m : mem} {rest : statem
     (hhi : o + size_chunk_nat c ≤ 148)
     (hal : (intOfZ (align_chunk c)) ∣ (o : Int)) (hd : fs.all (SgApart o c) = true)
     (hQ : ∀ m', SgFieldsAt m' ((o, c, v) :: fs) → SgArgOk m' → Unch m₀ m' (· = N) →
-      Alloc.KeepA m₀ m' → Wp xi sge sparse.fn.refine_sg rest Q empty_env le m') :
+      Alloc.KeepA m₀ m' → (∀ z, Mem.valid_block m₀ z → Mem.valid_block m' z) →
+      Wp xi sge sparse.fn.refine_sg rest Q empty_env le m') :
     Wp xi sge sparse.fn.refine_sg
       (.Ssequence (sk (.Sassign (.Efield (.Evar id.«nausparse:nv_sg_arg» sgArgTy) fld ty) rhs)) rest)
       Q empty_env le m := by
@@ -269,6 +271,7 @@ theorem wp_setFieldSAcc {Q : Post} {le : temp_env} {m₀ m : mem} {rest : statem
   simp only [seqPost, Post.after, E0_append]
   exact hQ m' (hf.store hst hlr hd) (hc.store hst hhi) (hu.trans (Unch.store hst rfl))
     (hk.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega)))
+    (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ (hvd z h))
 
 /-- A change of `nv_sg_arg` alone is a `WFrame`. -/
 theorem WFrame.ofSgArg {n : Nat} {L : Loc} {m m' : mem} (hok : Ok n L) (hu : Unch m m' (· = N))

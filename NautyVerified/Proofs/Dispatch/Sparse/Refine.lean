@@ -129,6 +129,7 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
           simp only [Loc.cblocks, L, List.mem_cons, List.mem_nil_iff, or_false] at hx
           rcases hx with h | h | h | h | h <;> simp [h]
         exact pw_ab hd hy hx' e.symm
+      gdistinct := (List.pairwise_append.1 hd).1.sublist (.cons _ (.refl _))
       valid := fun z hz => hsepL.valid z (mCG z hz)
       glob := fun z hz => hnotG z (mCG z hz)
       scrValid := fun z hz => ⟨fun hm => hsepL.notWork z (mCG z hm) (hU z hz),

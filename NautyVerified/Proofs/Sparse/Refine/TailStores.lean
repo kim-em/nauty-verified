@@ -105,12 +105,14 @@ theorem wp_setFieldSAcc32 {Q : Post} {le : temp_env} {m₀ m : mem} {rest : stat
     {fs : List (Nat × memory_chunk × val)} {fld : ident} {rhs : expr} {o : Nat}
     {x : Lib.Integers.int}
     (hf : SgFieldsAt m fs) (hc : SgArgOk m) (hu : Unch m₀ m (· = N)) (hk : Alloc.KeepA m₀ m)
+    (hvd : ∀ z, Mem.valid_block m₀ z → Mem.valid_block m z)
     (hl : FieldOfs fld o)
     (hv : Exec.evalExpr sge empty_env le m rhs = some (.Vint x))
     (hcast : Cfrontend.Cop.sem_cast (.Vint x) (typeof rhs) tint m = some (.Vint x))
     (hhi : o + 4 ≤ 480) (hal : (4 : Int) ∣ (o : Int)) (hd : fs.all (SgApart o .Mint32) = true)
     (hQ : ∀ m', SgFieldsAt m' ((o, .Mint32, .Vint x) :: fs) → SgArgOk m' → Unch m₀ m' (· = N) →
-      Alloc.KeepA m₀ m' → Wp xi sge sparse.fn.refine_sg rest Q empty_env le m') :
+      Alloc.KeepA m₀ m' → (∀ z, Mem.valid_block m₀ z → Mem.valid_block m' z) →
+      Wp xi sge sparse.fn.refine_sg rest Q empty_env le m') :
     Wp xi sge sparse.fn.refine_sg
       (.Ssequence (sk (.Sassign (.Efield (.Evar id.«nausparse:nv_sg_arg» sgArgTy) fld tint) rhs)) rest)
       Q empty_env le m := by
@@ -120,6 +122,7 @@ theorem wp_setFieldSAcc32 {Q : Post} {le : temp_env} {m₀ m : mem} {rest : stat
   simp only [seqPost, Post.after, E0_append]
   exact hQ m' (hf.store hst rfl hd) (hc.store32 hst) (hu.trans (Unch.store hst rfl))
     (hk.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega)))
+    (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ (hvd z h))
 
 open Hex.GraphIso.Nauty.Sparse (RefineSt)
 
@@ -148,84 +151,84 @@ theorem wp_tailStores {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc}
     (hok : Ok n L) (hm : Mem m L G t S) (ht : Tmp le L t) (hsg : SgArgOk m)
     (hinit : Mem.load .Mint32 m N (zOfInt 144) = some (.Vint iv))
     (hQ : ∀ m1, SgFieldsAt m1 (sgFields L G t S iv) → SgArgOk m1 → Unch m m1 (· = N) →
-      Alloc.KeepA m m1 → Wp xi sge sparse.fn.refine_sg afterStores Q empty_env le m1) :
+      Alloc.KeepA m m1 → (∀ z, Mem.valid_block m z → Mem.valid_block m1 z) → Wp xi sge sparse.fn.refine_sg afterStores Q empty_env le m1) :
     Wp xi sge sparse.fn.refine_sg tail Q empty_env le m := by
   have hn0 := hok.n0
   have hm' : ∀ {m'}, Unch m m' (· = N) → Mem m' L G t S := fun hu => hm.sgArg hok hu
   have hf0 : SgFieldsAt m [(144, .Mint32, .Vint iv)] := fun x hx => by
     simp only [List.mem_singleton] at hx; subst hx; exact hinit
-  refine wp_setFieldSAcc hf0 hsg (Unch.refl _ _) (Alloc.KeepA.refl _) field_lab rfl
+  refine wp_setFieldSAcc hf0 hsg (Unch.refl _ _) (Alloc.KeepA.refl _) (fun _ h => h) field_lab rfl
     (by simp only [Exec.evalExpr, ht.lab]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m1 hf1 hc1 hu1 hk1
-  refine wp_setFieldSAcc hf1 hc1 hu1 hk1 field_ptn rfl
+  intro m1 hf1 hc1 hu1 hk1 hv1
+  refine wp_setFieldSAcc hf1 hc1 hu1 hk1 hv1 field_ptn rfl
     (by simp only [Exec.evalExpr, ht.ptn]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m2 hf2 hc2 hu2 hk2
-  refine wp_setFieldSAcc hf2 hc2 hu2 hk2 field_active rfl
+  intro m2 hf2 hc2 hu2 hk2 hv2
+  refine wp_setFieldSAcc hf2 hc2 hu2 hk2 hv2 field_active rfl
     (by simp only [Exec.evalExpr, ht.active]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m3 hf3 hc3 hu3 hk3
-  refine wp_setFieldSAcc hf3 hc3 hu3 hk3 field_v rfl
+  intro m3 hf3 hc3 hu3 hk3 hv3
+  refine wp_setFieldSAcc hf3 hc3 hu3 hk3 hv3 field_v rfl
     (by simp only [Exec.evalExpr, ht.v]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m4 hf4 hc4 hu4 hk4
-  refine wp_setFieldSAcc hf4 hc4 hu4 hk4 field_d rfl
+  intro m4 hf4 hc4 hu4 hk4 hv4
+  refine wp_setFieldSAcc hf4 hc4 hu4 hk4 hv4 field_d rfl
     (by simp only [Exec.evalExpr, ht.d]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m5 hf5 hc5 hu5 hk5
-  refine wp_setFieldSAcc hf5 hc5 hu5 hk5 field_e rfl
+  intro m5 hf5 hc5 hu5 hk5 hv5
+  refine wp_setFieldSAcc hf5 hc5 hu5 hk5 hv5 field_e rfl
     (by simp only [Exec.evalExpr, ht.e]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m6 hf6 hc6 hu6 hk6
-  refine wp_setFieldSAcc hf6 hc6 hu6 hk6 field_cst rfl (eval_w1 hok (hm' hu6)) rfl rfl
+  intro m6 hf6 hc6 hu6 hk6 hv6
+  refine wp_setFieldSAcc hf6 hc6 hu6 hk6 hv6 field_cst rfl (eval_w1 hok (hm' hu6)) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m7 hf7 hc7 hu7 hk7
-  refine wp_setFieldSAcc hf7 hc7 hu7 hk7 field_act rfl (eval_w2 hok (hm' hu7)) rfl rfl
+  intro m7 hf7 hc7 hu7 hk7 hv7
+  refine wp_setFieldSAcc hf7 hc7 hu7 hk7 hv7 field_act rfl (eval_w2 hok (hm' hu7)) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m8 hf8 hc8 hu8 hk8
-  refine wp_setFieldSAcc hf8 hc8 hu8 hk8 field_hits rfl (eval_w3 hok (hm' hu8)) rfl rfl
+  intro m8 hf8 hc8 hu8 hk8 hv8
+  refine wp_setFieldSAcc hf8 hc8 hu8 hk8 hv8 field_hits rfl (eval_w3 hok (hm' hu8)) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m9 hf9 hc9 hu9 hk9
-  refine wp_setFieldSAcc hf9 hc9 hu9 hk9 field_hcl rfl (eval_w4 hok (hm' hu9)) rfl rfl
+  intro m9 hf9 hc9 hu9 hk9 hv9
+  refine wp_setFieldSAcc hf9 hc9 hu9 hk9 hv9 field_hcl rfl (eval_w4 hok (hm' hu9)) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m10 hf10 hc10 hu10 hk10
-  refine wp_setFieldSAcc hf10 hc10 hu10 hk10 field_vm1 rfl
+  intro m10 hf10 hc10 hu10 hk10 hv10
+  refine wp_setFieldSAcc hf10 hc10 hu10 hk10 hv10 field_vm1 rfl
     (Sparse.eval_vmark1 ((hm' hu10).k1.dyn.ptr (by have := hok.mc1; omega))) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m11 hf11 hc11 hu11 hk11
-  refine wp_setFieldSAcc hf11 hc11 hu11 hk11 field_vm2 rfl
+  intro m11 hf11 hc11 hu11 hk11 hv11
+  refine wp_setFieldSAcc hf11 hc11 hu11 hk11 hv11 field_vm2 rfl
     (Marks2.eval_vmark2 ((hm' hu11).k2.dyn.ptr (by have := hok.mc2; omega))) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m12 hf12 hc12 hu12 hk12
-  refine wp_setFieldSAcc hf12 hc12 hu12 hk12 field_vm1sz rfl
+  intro m12 hf12 hc12 hu12 hk12 hv12
+  refine wp_setFieldSAcc hf12 hc12 hu12 hk12 hv12 field_vm1sz rfl
     (Sparse.eval_sz (hm' hu12).k1.dyn.capLd) rfl rfl (by decide) (by decide) rfl ?_
-  intro m13 hf13 hc13 hu13 hk13
-  refine wp_setFieldSAcc hf13 hc13 hu13 hk13 field_vm2sz rfl
+  intro m13 hf13 hc13 hu13 hk13 hv13
+  refine wp_setFieldSAcc hf13 hc13 hu13 hk13 hv13 field_vm2sz rfl
     (Marks2.eval_sz (hm' hu13).k2.dyn.capLd) rfl rfl (by decide) (by decide) rfl ?_
-  intro m14 hf14 hc14 hu14 hk14
-  refine wp_setFieldSAcc hf14 hc14 hu14 hk14 field_elen rfl
+  intro m14 hf14 hc14 hu14 hk14 hv14
+  refine wp_setFieldSAcc hf14 hc14 hu14 hk14 hv14 field_elen rfl
     (Sparse.eval_sgField ht.g (lval_nde _ _) rfl (hm' hu14).graph.nde) rfl rfl
     (by decide) (by decide) rfl ?_
-  intro m15 hf15 hc15 hu15 hk15
-  refine wp_setFieldSAcc hf15 hc15 hu15 hk15 field_longcode rfl
+  intro m15 hf15 hc15 hu15 hk15 hv15
+  refine wp_setFieldSAcc hf15 hc15 hu15 hk15 hv15 field_longcode rfl
     (by simp only [Exec.evalExpr, ht.longcode]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m16 hf16 hc16 hu16 hk16
-  refine wp_setFieldSAcc hf16 hc16 hu16 hk16 field_level rfl
+  intro m16 hf16 hc16 hu16 hk16 hv16
+  refine wp_setFieldSAcc hf16 hc16 hu16 hk16 hv16 field_level rfl
     (by simp only [Exec.evalExpr, ht.level]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m17 hf17 hc17 hu17 hk17
-  refine wp_setFieldSAcc hf17 hc17 hu17 hk17 field_n rfl
+  intro m17 hf17 hc17 hu17 hk17 hv17
+  refine wp_setFieldSAcc hf17 hc17 hu17 hk17 hv17 field_n rfl
     (by simp only [Exec.evalExpr, ht.n]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m18 hf18 hc18 hu18 hk18
-  refine wp_setFieldSAcc hf18 hc18 hu18 hk18 field_m rfl
+  intro m18 hf18 hc18 hu18 hk18 hv18
+  refine wp_setFieldSAcc hf18 hc18 hu18 hk18 hv18 field_m rfl
     (by simp only [Exec.evalExpr, ht.m]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m19 hf19 hc19 hu19 hk19
-  refine wp_setFieldSAcc hf19 hc19 hu19 hk19 field_nactive rfl
+  intro m19 hf19 hc19 hu19 hk19 hv19
+  refine wp_setFieldSAcc hf19 hc19 hu19 hk19 hv19 field_nactive rfl
     (by simp only [Exec.evalExpr, ht.nactive]; rfl) rfl rfl (by decide) (by decide) rfl ?_
-  intro m20 hf20 hc20 hu20 hk20
-  refine wp_setFieldSAcc32 hf20 hc20 hu20 hk20 field_numcells (eval_nc (hm' hu20) ht) rfl
+  intro m20 hf20 hc20 hu20 hk20 hv20
+  refine wp_setFieldSAcc32 hf20 hc20 hu20 hk20 hv20 field_numcells (eval_nc (hm' hu20) ht) rfl
     (by decide) (by decide) rfl ?_
-  intro m21 hf21 hc21 hu21 hk21
-  refine wp_setFieldSAcc32 hf21 hc21 hu21 hk21 field_mv1
+  intro m21 hf21 hc21 hu21 hk21 hv21
+  refine wp_setFieldSAcc32 hf21 hc21 hu21 hk21 hv21 field_mv1
     (Sparse.eval_val (hm' hu21).k1.valLd) rfl (by decide) (by decide) rfl ?_
-  intro m22 hf22 hc22 hu22 hk22
-  refine wp_setFieldSAcc32 hf22 hc22 hu22 hk22 field_mv2
+  intro m22 hf22 hc22 hu22 hk22 hv22
+  refine wp_setFieldSAcc32 hf22 hc22 hu22 hk22 hv22 field_mv2
     (Marks2.eval_val (hm' hu22).k2.valLd) rfl (by decide) (by decide) rfl ?_
-  intro m23 hf23 hc23 hu23 hk23
-  exact hQ m23 hf23 hc23 hu23 hk23
+  intro m23 hf23 hc23 hu23 hk23 hv23
+  exact hQ m23 hf23 hc23 hu23 hk23 hv23
 
 end NautyVerified.Proofs.Sparse.Refine

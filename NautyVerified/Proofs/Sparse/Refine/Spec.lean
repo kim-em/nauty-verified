@@ -71,6 +71,8 @@ def Loc.gblocks (L : Loc) : List block := [L.bsg, L.bv, L.bd, L.be]
 structure SgSep (n : Nat) (m : mem) (L : Loc) : Prop where
   cdistinct : L.cblocks.Pairwise (· ≠ ·)
   cg : ∀ x ∈ L.cblocks, ∀ y ∈ L.gblocks, x ≠ y
+  /-- The graph's `v`, `d` and `e` arrays are in distinct blocks. -/
+  gdistinct : [L.bv, L.bd, L.be].Pairwise (· ≠ ·)
   valid : ∀ z ∈ L.cblocks ++ L.gblocks, Mem.valid_block m z
   glob : ∀ z ∈ L.cblocks ++ L.gblocks, z ∉ scrGlobals ++ tblGlobals
   scrValid : ∀ z, L.scrUsed z → z ∉ L.cblocks ++ L.gblocks ∧ z ∉ scrGlobals ++ tblGlobals

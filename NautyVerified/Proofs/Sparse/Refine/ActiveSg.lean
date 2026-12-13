@@ -77,12 +77,13 @@ theorem wp_activeLoopS {f : function} {Q : Post} {le : temp_env} {m : mem} {b : 
     (hQ : ∀ le' m', (∀ x, x ≠ id.«i» → PTree.get x le' = PTree.get x le) →
       ArrayAt m' .Mint64 b (intOfZ (Ptrofs.unsigned ofs)) (longs aw) M →
       R.PlainAt m' b (Ptrofs.unsigned ofs) (8 * M) → Unch m m' (· = b) → Alloc.KeepA m m' →
-      Q.normal E0 empty_env le' m') :
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 empty_env le' m') :
     Wp xi sge f (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) activeLoop) Q empty_env le m := by
   let A (k : Nat) (le' : temp_env) (m' : mem) : Prop :=
     (∀ x, x ≠ id.«i» → PTree.get x le' = PTree.get x le) ∧
     ArrayAt m' .Mint64 b (intOfZ (Ptrofs.unsigned ofs)) (longs aw) M ∧
-    R.PlainAt m' b (Ptrofs.unsigned ofs) (8 * k) ∧ Unch m m' (· = b) ∧ Alloc.KeepA m m'
+    R.PlainAt m' b (Ptrofs.unsigned ofs) (8 * k) ∧ Unch m m' (· = b) ∧ Alloc.KeepA m m' ∧
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
   have hfit := harr.fits
   have hb0 := harr.base_nonneg
   refine wp_forLoop id.«i» id.«m» _ M hM
@@ -92,15 +93,15 @@ theorem wp_activeLoopS {f : function} {Q : Post} {le : temp_env} {m : mem} {b : 
   · rintro k le' m' ⟨hk, hi, ho, -⟩
     exact ⟨hk, hi, by rw [ho _ (by decide)]; exact hm⟩
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx, harr,
-      ⟨[], Mem.loadbytes_empty _ _ _ _ (by decide)⟩, Unch.refl _ _, Alloc.KeepA.refl _⟩
-  · rintro k le' m' hk ⟨-, hi, ho, ha, ⟨ys, hys⟩, hu, hka⟩
+      ⟨[], Mem.loadbytes_empty _ _ _ _ (by decide)⟩, Unch.refl _ _, Alloc.KeepA.refl _, fun _ h => h⟩
+  · rintro k le' m' hk ⟨-, hi, ho, ha, ⟨ys, hys⟩, hu, hka, hvd⟩
     have hp' : PTree.get id.«active» le' = some (.Vptr b ofs) := by
       rw [ho _ (by decide)]; exact hp
     wp_step; wp_step
     refine wp_selfStoreS ha hM hp' hk hi ?_
     intro m2 hst
     refine ⟨rfl, hk, hi, ho, ?_, ?_, hu.trans (Unch.store hst rfl),
-      hka.trans (Alloc.KeepA.storeArr ha hst)⟩
+      hka.trans (Alloc.KeepA.storeArr ha hst), fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ (hvd z h)⟩
     · obtain ⟨m3, hst3, harr3, -⟩ := store_array ha hk (.Vlong (aw k)) rfl
       rw [hst] at hst3
       cases hst3
@@ -130,7 +131,7 @@ theorem wp_activeLoopS {f : function} {Q : Post} {le : temp_env} {m : mem} {b : 
         (by decide)
   · rintro k le' m' ⟨hkn, hi, ho, rest⟩
     exact ⟨hi, hkn, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
-  · rintro le' m' ⟨-, -, ho, ha, hpl, hu, hka⟩
-    exact hQ le' m' ho ha hpl hu hka
+  · rintro le' m' ⟨-, -, ho, ha, hpl, hu, hka, hvd⟩
+    exact hQ le' m' ho ha hpl hu hka hvd
 
 end NautyVerified.Proofs.Sparse.Refine

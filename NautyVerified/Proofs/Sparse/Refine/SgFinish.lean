@@ -189,7 +189,8 @@ theorem wp_e0Fix {Q : Post} {le : temp_env} {m : mem} {fs : List (Nat × memory_
     (he : Mem.load .Mint64 m N (zOfInt 40) = some (.Vptr b o)) (hnde : nde < 2 ^ 63)
     (hQ : ∀ m', SgFieldsAt m' ((112, .Mint64, .Vlong (lr (eLoc b o nde).len)) ::
         (40, .Mint64, .Vptr (eLoc b o nde).b (eLoc b o nde).ofs) :: fs.filter notEL) →
-      SgArgOk m' → Unch m m' (· = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le m') :
+      SgArgOk m' → Unch m m' (· = N) → Alloc.KeepA m m' →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 empty_env le m') :
     Wp xi sge F e0Fix Q empty_env le m := by
   have hfa : (fs.filter notEL).all (SgApart 40 .Mint64) = true := List.all_eq_true.2 fun x hx => by
     have := (List.mem_filter.1 hx).2
@@ -225,11 +226,12 @@ theorem wp_e0Fix {Q : Post} {le : temp_env} {m : mem} {fs : List (Nat × memory_
       ((Unch.store hst1 (S := (· = N)) rfl).trans (Unch.store hst2 (S := (· = N)) rfl))
       ((Alloc.KeepA.store hst1 (by rw [intOfZ_zOfInt]; omega)).trans
         (Alloc.KeepA.store hst2 (by rw [intOfZ_zOfInt]; omega)))
+      (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst2 _ (Mem.store_valid_block_1 _ _ _ _ _ _ hst1 _ h))
     simp only [List.all_cons, hfb, Bool.and_true]
     decide
   · simp only [h0, decide_false]
     apply wp_skip
-    refine hQ m (fun x hx => ?_) hc (Unch.refl _ _) (Alloc.KeepA.refl _)
+    refine hQ m (fun x hx => ?_) hc (Unch.refl _ _) (Alloc.KeepA.refl _) (fun _ h => h)
     simp only [eLoc, h0, ite_false, List.mem_cons] at hx
     rcases hx with rfl | rfl | hx
     · exact hl
