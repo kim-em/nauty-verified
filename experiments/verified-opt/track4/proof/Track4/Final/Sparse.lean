@@ -6,6 +6,10 @@ import Track4.Sp.Fn.Distvals
 import Track4.Sp.Fn.SortStmt
 import Track4.Sp.Fn.Harness.Top
 import Track4.Sparse.Load
+import Track4.Sp.Fn.Harness.MainZ
+import Track4.Sp.Fn.Harness.Sparsenauty
+import Track4.Sp.Fn.Sortints
+import Track4.Sp.Fn.Sortindirect
 
 /-!
 # The sparse end-to-end theorem, from the components still to be proved
@@ -110,6 +114,19 @@ theorem sparse_correct_of_components
     hsn G sg L pl pp po sb pc outf O R ra fun ws capD R' ra' =>
       nauty_all (hrefine distvals_spec hsints hsind) G sg L pl pp po sb pc ws capD _ outf
         O R' ra'
+
+/-- **Sparse nauty, end to end, given `refine_sg`'s contract.** Every other component is
+proved: `sparse_main_spec`, `sparse_sparsenauty_spec`, `sortints_spec`, `sortindirect_spec`. -/
+theorem sparse_correct_of_refine
+    (hrefine : DistvalsSpec → SortintsSpec → SortindirectSpec → RefineSgSpec) :
+    SparseCorrect sparseImage sparseStackNeed :=
+  sparse_correct_of_components
+    Track4.Sp.Fn.Harness.Main.sparse_main_spec
+    (fun G sg L pl pp po sb pc outf O R ra h =>
+      Track4.Sp.Fn.Harness.SN.sparse_sparsenauty_spec G sg L pl pp po sb pc outf O R ra h)
+    hrefine
+    Track4.Sp.Fn.Sortints.sortints_spec
+    Track4.Sp.Fn.Sortindirect.sortindirect_spec
 
 /-
 Templates, for when the components land (names as their handoffs give them):
