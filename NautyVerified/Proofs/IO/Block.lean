@@ -72,6 +72,15 @@ def ConsumesL : List Int → List Nat → List Nat → Prop
   | [], rem, rem' => rem' = rem
   | x :: xs, rem, rem' => ∃ r, Consumes x rem r ∧ ConsumesL xs r rem'
 
+/-- Every shim call in `t` is one the shim accepts (it exits with status 4
+otherwise): `nv_sysread(nv_inbuf, nvCap)` and `nv_syswrite(nv_outbuf, len)`
+with `0 ≤ len ≤ nvCap`, at offset 0. -/
+def SysOK (ib ob : ident) (t : trace) : Prop :=
+  ∀ e ∈ (show List event from t), ∀ name args res, e = .Event_syscall name args res →
+    (name = Statement.nameSysread → args = [.EVptr_global ib Ptrofs.zero, .EVlong (lr nvCap)]) ∧
+    (name = Statement.nameSyswrite → ∃ len, args = [.EVptr_global ob Ptrofs.zero, .EVlong len] ∧
+      0 ≤ longOf len ∧ longOf len ≤ nvCap)
+
 /-- The low 32 bits of a value read, as `(int)` keeps them. -/
 def lo32 (x : Int) : Nat := (x % 2 ^ 32).toNat
 
@@ -82,7 +91,7 @@ def readSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (x : 
     (rem' : List Nat) : FunSpec where
   pre args _ := (∃ lo < 2 ^ 32, args = [.Vlong (packSt pos len lo)]) ∧
     Cursor ib σ pos len rem ∧ Consumes x rem rem'
-  post _ m t v m' := m' = m ∧ ∃ σ' pos' len', inRunS σ t = some σ' ∧
+  post _ m t v m' := m' = m ∧ ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧
     Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' (lo32 x))
 
 /-- `nv_read_ints(st, a, n)` reading `xs` (`n` of them) into the `int`
@@ -94,8 +103,8 @@ def readIntsSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (
       .Vlong (lr xs.length)]) ∧ Cursor ib σ pos len rem ∧ ConsumesL xs rem rem' ∧
     xs.length < 2 ^ 31 ∧
     ∃ vals, ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length
-  post _ m t v m' := ∃ σ' pos' len', inRunS σ t = some σ' ∧ Cursor ib σ' pos' len' rem' ∧
-    v = .Vlong (packSt pos' len' 0) ∧
+  post _ m t v m' := ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧
+    Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' 0) ∧
     ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
       (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length ∧
     Unch m m' (· = b) ∧ (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z)
