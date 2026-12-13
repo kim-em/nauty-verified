@@ -681,6 +681,50 @@ From cycle counts, the track 2 lead had estimated about 1.018× over check20. Th
 
 **Host load.** CPU 120 was 3.0% busy before and 3.7% after, and the load average went from 51 to 61. The paired ratios held: check20 against track 4 is 0.834× (0.834× in frame 24), and sgscan is 0.778× (0.778×).
 
+### Frame 27 (dense and sparse): track 1 cellend (dense) and bcprune (sparse)
+
+The artifacts are track 1's guard tag `ce`, from opt/track1 @ 6c00f21. The `TRACK1.md` section on them is at 254e75e. The coordinator cited the docs commit as d60ac24, but that hash resolves neither in the opt-track1 worktree nor in the main repository.
+- **Dense, `cellend`:** refine keeps each cell's end in the upper half of `bucket` (3511d22). It sits on top of bcrep.
+- **Sparse, `bcprune`:** `bestcell_sg` counts only the cells that could beat the best so far (26ebd35). It sits on top of sgscan.
+- **Precondition:** refine's internal precondition now carries n < 2^30 − 1, because `2*n+2` must fit in an `int`. It is derived from n ≤ maxN at the top level, and no statement changed.
+
+| Build | sha256 | Guard log (opt-track1) |
+|---|---|---|
+| cellend (dense) | `2fbb62aadf9402c58baf2337d9e3d4a4ed66660fe70d007a120b769ba5fc3436` | `.lake/guard-ce-dense.log` 68836–68840 |
+| bcprune (sparse) | `9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984` | `.lake/guard-ce-sparse.log` 70719–70723 |
+
+- **Guard output:** both guards show `candidateCertified` depending only on [propext, Classical.choice, Quot.sound], then "Full C proof passed", then 76 (dense) and 96 (sparse) functions aligned to 64 bytes.
+- **End-to-end theorems:** the coordinator reports that the end-to-end theorems also depend only on those axioms. On dense these are `densenauty_binary_correct`, `_compiled_binary_correct` and `_compiles_and_is_correct`; on sparse they are `sparsenauty_compiled_binary_correct` and `_compiles_and_is_correct`. The guard logs do not print those theorem-level lines, so I could not confirm them from the logs.
+- **Trusted harness:** unchanged.
+- **Uncommitted edit:** opt-track1 has an uncommitted `c_source.py` edit that adds new candidates. It was saved after both guard logs were written and does not change these builds.
+- **Copies:** I copied both ELFs and checked their hashes.
+
+**Run.** [runs/frame27-dense](runs/frame27-dense) and [runs/frame27-sparse](runs/frame27-sparse) each have 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 bcrep (geomean, total) | vs track 2 check21 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check21 (frame 25) | 6.95 s | 1.573×, 2.004× | — | 1 |
+| track 1 cellend | 7.72 s | 1.368×, 1.804× | 1.086×, 1.105× | 0.869×, 0.900× |
+| track 1 bcrep (frame 22) | 8.53 s | 1.259×, 1.633× | 1 | — |
+| track 4 | 13.94 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 sgscan (geomean, total) | vs track 2 check22 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check22 (frame 26) | 3.02 s | 0.841×, 0.943× | — | 1 |
+| track 1 bcprune | 3.10 s | 0.832×, 0.920× | 1.065×, 1.058× | 0.989×, 0.975× |
+| track 1 sgscan (frame 20) | 3.27 s | 0.781×, 0.870× | 1 | — |
+| track 4 | 2.85 s | 1 | — | — |
+
+From cycle counts, the track 1 lead had estimated 1.095× over bcrep on dense and 1.063× over sgscan on sparse. The measured gains are 1.086× and 1.065× by geomean. Track 2 still leads on both sides, by about 13% on dense and about 1% on sparse (geomean). The track 3 curve is drawn from frame 24's run.
+
+**Host load.**
+- **Dense:** CPU 180 was idle before and 0.5% busy after, and the load average went from 81 to 61.
+- **Sparse, first attempt:** it picked CPU 132 at 27.8% busy, so I stopped it at once and kept its log as `.lake/verified-opt/frame27-sparse-aborted.log`.
+- **Sparse, second attempt:** I waited 410 s for a quiet CPU, while the load average was 199 and a lake build was using about 57 cores. CPU 131 was 3.6% busy before and 14.9% after, and the load average went from 105 to 83.
+- **Paired ratios held:**
+  - dense: bcrep against track 4 is 1.259× (1.258× in frame 25), and check21 is 1.573× (1.573×);
+  - sparse: sgscan is 0.781× (0.778× in frame 26), and check22 is 0.841× (0.839×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
