@@ -220,6 +220,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     set *set1,*set2;
     int split1,split2,cell1,cell2;
     int cnt,bmin,bmax,wlo,wn;
+    int v1,v2;
     long longcode,packed;
     set *gptr;
     int maxcell,maxpos,hint;
@@ -271,6 +272,8 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
             for (wlo = 0; workset[wlo] == 0; ++wlo) {}
             for (wn = m; workset[wn-1] == 0; --wn) {}
             wn -= wlo;
+            v1 = lab[split1];
+            v2 = lab[split2];
             longcode = MASH(longcode,split2-split1+1);
 
             prev = 0;
@@ -286,23 +289,43 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                 do
                 {
                 i = cell1;
-                set1 = workset + wlo;
-                set2 = GRAPHROW(g,lab[i],m) + wlo;
                 cnt = 0;
-                for (c1 = wn; --c1 >= 0;)
-                    if ((x = ((*set1++) & (*set2++))) != 0)
-                        cnt += POPCOUNT(x);
+                if (split2 == split1 + 1)
+                {
+                    set2 = GRAPHROW(g,lab[i],m);
+                    if (ISELEMENT(set2,v1)) ++cnt;
+                    if (v2 != v1)
+                        if (ISELEMENT(set2,v2)) ++cnt;
+                }
+                else
+                {
+                    set1 = workset + wlo;
+                    set2 = GRAPHROW(g,lab[i],m) + wlo;
+                    for (c1 = wn; --c1 >= 0;)
+                        if ((x = ((*set1++) & (*set2++))) != 0)
+                            cnt += POPCOUNT(x);
+                }
 
                 count[i] = bmin = bmax = cnt;
                 bucket[cnt] = 1;
                 while (++i <= cell2)
                 {
-                    set1 = workset + wlo;
-                    set2 = GRAPHROW(g,lab[i],m) + wlo;
                     cnt = 0;
-                    for (c1 = wn; --c1 >= 0;)
-                        if ((x = ((*set1++) & (*set2++))) != 0)
-                            cnt += POPCOUNT(x);
+                    if (split2 == split1 + 1)
+                    {
+                        set2 = GRAPHROW(g,lab[i],m);
+                        if (ISELEMENT(set2,v1)) ++cnt;
+                        if (v2 != v1)
+                            if (ISELEMENT(set2,v2)) ++cnt;
+                    }
+                    else
+                    {
+                        set1 = workset + wlo;
+                        set2 = GRAPHROW(g,lab[i],m) + wlo;
+                        for (c1 = wn; --c1 >= 0;)
+                            if ((x = ((*set1++) & (*set2++))) != 0)
+                                cnt += POPCOUNT(x);
+                    }
 
                     while (bmin > cnt) bucket[--bmin] = 0;
                     while (bmax < cnt) bucket[++bmax] = 0;

@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Refine.PlaceN
+import NautyVerified.Proofs.Refine.CountP
 
 /-!
 # One cell of the nontrivial pass
@@ -55,8 +56,8 @@ abbrev cellNG (hd1 : statement → statement) (tA tB : Common.AST.ident) (cr sp 
       (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.cnt)) (ci 1 tint)))
         (.Ssequence cr sp))))
 
-theorem cellN_D0 : cellN = cellNG (cntHeadW (idOf 717) (idOf 718) (idOf 719) (idOf 720)) (idOf 721)
-    (idOf 722) (countRestG (cntHeadW (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723)
+theorem cellN_D0 : cellN = cellNG (cntHeadP (idOf 717) (idOf 718) (idOf 719) (idOf 720)) (idOf 721)
+    (idOf 722) (countRestG (cntHeadP (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723)
       (idOf 728) (idOf 729)) (splitNG D0 (idOf 730)) := rfl
 
 theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 715)) rest)

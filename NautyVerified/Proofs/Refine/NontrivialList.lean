@@ -448,13 +448,28 @@ theorem wp_nontrivial : NontrivialPass xi := by
       z ≠ dense.id.wn → PTree.get z le2' = PTree.get z le := fun z h1 h2 h3 h4 h5 => by
     rw [gw z h4 h5, g2 z h1, g1 z h2 h3]
   clear ht2
-  have ht2 := ht2'
+  have hs1' : PTree.get dense.id.split1 le2' = some (.Vint (ir split1)) := by
+    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hs1
+  have hs2' : PTree.get dense.id.split2 le2' = some (.Vint (ir split2)) := by
+    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hs2
+  -- v1 = lab[split1]; v2 = lab[split2];
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_at hm2.lab (by omega) dense.id.lab ht2'.lab (tv dense.id.split1) split1 (by omega) hs1' rfl]
+  dsimp only
+  have ht2v := ht2'.set (x := dense.id.v1) (ints st.lab split1) (by decide)
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_at hm2.lab (by omega) dense.id.lab ht2v.lab (tv dense.id.split2) split2 (by omega)
+    (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide)]; exact hs2') rfl]
+  dsimp only
+  have ht2 := ht2v.set (x := dense.id.v2) (ints st.lab split2) (by decide)
   -- MASH(longcode, split2 - split1 + 1)
   wp_step; wp_step; wp_step
   refine wp_mash ht2.longcode hi.code (i := split2 - split1 + 1) ?_ rfl (by omega) ?_
   · simp only [Exec.evalExpr, typeof, cop]
-    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide),
-      gs _ (by decide) (by decide) (by decide) (by decide) (by decide), hs1, hs2]
+    simp (disch := decide) only [temps_gso]
+    rw [hs1', hs2']
     simp only [cop, ir_sub, ir_add]
     congr 3; omega
   let st1 : RefineSt n := { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
@@ -469,21 +484,28 @@ theorem wp_nontrivial : NontrivialPass xi := by
       refineNontrivialFast.go ctx L.level (worksetOf n st.lab split1 split2) st1.ptn n 0 st1 := by
     rw [refineNontrivial_eq_fast]; rfl
   have hCP : CellPass xi Source.dense.fn.refine cellN cellTemps L ctx
-      (worksetOf n st.lab split1 split2) (SpWin L (worksetOf n st.lab split1 split2) w2 lo w) :=
+      (worksetOf n st.lab split1 split2) (SpPair L (worksetOf n st.lab split1 split2) w2 lo w split1
+        split2 st.lab[split1]! st.lab[split2]!) :=
     fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ =>
-      wp_cellN (by decide) D0_sem (cntHeadW_ok (by decide)) (cntHeadW_ok (by decide)) hSp
-        (SpWin.ok d _ (by decide)) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ
-  refine wp_cellLoopNL (by decide) hCP (SpWin.ok d _ (by decide)) (st0 := st1) (stc := st1)
+      wp_cellN (by decide) D0_sem (cntHeadP_ok (by decide)) (cntHeadP_ok (by decide)) hSp
+        (SpPair.ok d _ (by decide)) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ
+  refine wp_cellLoopNL (by decide) hCP (SpPair.ok d _ (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
     ⟨{  mem := ⟨aw, hm2.congr rfl rfl rfl rfl⟩
         unch := Unch.refl _ _
         keep := Alloc.KeepA.refl _
         tmp := (ht3.set _ (by decide)).set _ (by decide)
-        sp := ⟨⟨hw2, hr2, hwsp2⟩,
-          by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hlo,
-          by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hwn,
-          hwin, hz⟩
+        sp := ⟨⟨⟨hw2, hr2, hwsp2⟩,
+          by simp (disch := decide) only [temps_gso]; exact hlo,
+          by simp (disch := decide) only [temps_gso]; exact hwn,
+          hwin, hz⟩,
+          by simp (disch := decide) only [temps_gso]; exact hs1',
+          by simp (disch := decide) only [temps_gso]; exact hs2',
+          by simp (disch := decide) only [temps_gso, temps_gss]; rfl,
+          by simp (disch := decide) only [temps_gso, temps_gss]; rfl,
+          hlabs _ (by omega), hlabs _ (by omega), h12, h2n,
+          fun hp r => by subst hp; exact cardInter_pair st.lab split1 r⟩
         pn := Nat.zero_le _
         fuel := ⟨n, by omega, hR⟩
         agree := fun _ _ _ => rfl

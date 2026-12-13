@@ -1783,7 +1783,67 @@ def sparse_sg_loops_source(original, base=None):
 CANDIDATES["clistca"] = cheap_loop_source
 SPARSE_CANDIDATES["sgloops"] = sparse_sg_loops_source
 
-candidate_source = cheap_loop_source
+def _pair_count(ind):
+    """The per-member count of `pair_count_source` at indentation `ind`."""
+    s = " " * ind
+    return f"""{s}cnt = 0;
+{s}if (split2 == split1 + 1)
+{s}{{
+{s}    set2 = GRAPHROW(g,lab[i],m);
+{s}    if (ISELEMENT(set2,v1)) ++cnt;
+{s}    if (v2 != v1)
+{s}        if (ISELEMENT(set2,v2)) ++cnt;
+{s}}}
+{s}else
+{s}{{
+{s}    set1 = workset + wlo;
+{s}    set2 = GRAPHROW(g,lab[i],m) + wlo;
+{s}    for (c1 = wn; --c1 >= 0;)
+{s}        if ((x = ((*set1++) & (*set2++))) != 0)
+{s}            cnt += POPCOUNT(x);
+{s}}}
+"""
+
+
+def _word_count(ind):
+    s = " " * ind
+    return f"""{s}set1 = workset + wlo;
+{s}set2 = GRAPHROW(g,lab[i],m) + wlo;
+{s}cnt = 0;
+{s}for (c1 = wn; --c1 >= 0;)
+{s}    if ((x = ((*set1++) & (*set2++))) != 0)
+{s}        cnt += POPCOUNT(x);
+"""
+
+
+def pair_count_source(original, base=None):
+    """clistca, with `refine`'s per-member count specialised to a two-position splitter
+    (`split2 == split1 + 1`): the members `v1 = lab[split1]` and `v2 = lab[split2]`, read
+    before the pass, are tested in the row directly instead of intersecting the word
+    window. `v2 != v1` guards the second test: the proof's `lab` invariant does not give
+    distinct entries. `v1`/`v2` are stock dense key names."""
+    text = (base or cheap_loop_source)(original)
+    text = replace_once(text, """    int cnt,bmin,bmax,wlo,wn;
+    long longcode,packed;
+""", """    int cnt,bmin,bmax,wlo,wn;
+    int v1,v2;
+    long longcode,packed;
+""")
+    text = replace_once(text, """            wn -= wlo;
+            longcode = MASH(longcode,split2-split1+1);
+""", """            wn -= wlo;
+            v1 = lab[split1];
+            v2 = lab[split2];
+            longcode = MASH(longcode,split2-split1+1);
+""")
+    text = replace_once(text, _word_count(16), _pair_count(16))
+    text = replace_once(text, _word_count(20), _pair_count(20))
+    return text
+
+
+CANDIDATES["clpair"] = pair_count_source
+
+candidate_source = pair_count_source
 sparse_candidate_source = sparse_sg_loops_source
 
 

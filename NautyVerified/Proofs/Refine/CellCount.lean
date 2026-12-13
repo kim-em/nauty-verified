@@ -112,10 +112,6 @@ abbrev countRestG (hd : statement → statement) (t1 t2 t3 : Common.AST.ident) :
           (Set.sk (.Sassign (ix dense.id.count (tv dense.id.i)) (tv dense.id.cnt))))))))
     .Sskip
 
-theorem countRest_D0 : countRest =
-    countRestG (cntHeadW (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723) (idOf 728)
-      (idOf 729) := rfl
-
 theorem countRest_D1 : Refine1.countRest =
     countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest) (idOf 718) (idOf 720)
       (idOf 721) := rfl
