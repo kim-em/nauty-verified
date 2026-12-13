@@ -12,6 +12,14 @@ Options:
   --diff           with an existing Sp file: write nothing, show a diff of the fresh port
                    against it (to see which hand fixes a file carries)
   --quiet          only print warnings and the program-check result
+  --fn a=b,...     treat dense function a as sparse function b (same role, e.g. a dispatch
+                   slot): its entry address, chunk and entry global index map to b's; if the
+                   two have the same instruction shapes, every address/index inside maps too
+  --dispatch       --fn for all dispatch_graph -> dispatch_sparse slots, and the renames of
+                   naugraph_check/naugraph_freedyn names to nausparse_check/nausparse_freedyn
+                   (use it for every module that mentions the dispatch functions, so names agree)
+  --rename a=b,... substring rename inside identifiers, and whole-word in comments
+                   (e.g. naugraph_check=nausparse_check,naugraphCheck=nausparseCheck)
 
 The port of `Track4/X.lean` is `Track4/Sp/X.lean`:
   * imports: `Track4.Dense.*` -> `Track4.Sparse.*` (generic `Dense.Basic`, `Dense.Layout` stay);
@@ -127,7 +135,9 @@ def insn_fields(text):
 
 
 class AddrMap:
-    def __init__(self):
+    def __init__(self, fnmap=None):
+        self.fnmap = dict(fnmap or {})      # dense function -> sparse function (by role)
+        self.fn_aligned = set()
         self.dsyms = [s for s in read_nm(ELF['dense']) if s[1] > 0]
         self.ssyms = [s for s in read_nm(ELF['sparse']) if s[1] > 0]
         self.dstarts = [s[0] for s in self.dsyms]
@@ -137,12 +147,14 @@ class AddrMap:
         self.disp = {}            # dense displacement -> set of sparse displacements
         self.shared = []
         for name, dins in ddis.items():
-            sins = sdis.get(name)
+            sins = sdis.get(self.fnmap.get(name, name))
             if not sins or len(sins) != len(dins) or name in ('main',):
                 continue
             ok = all(a[1].split()[0] == b[1].split()[0] for a, b in zip(dins, sins))
             if not ok:
                 continue
+            if name in self.fnmap:
+                self.fn_aligned.add(name)
             self.shared.append(name)
             for i, ((da, dt), (sa, st)) in enumerate(zip(dins, sins)):
                 dm, dabs, drip, dtg = insn_fields(dt)
@@ -167,6 +179,13 @@ class AddrMap:
         for s in self.dsyms:
             dcount[s[3]] = dcount.get(s[3], 0) + 1
         for i, s in enumerate(self.dsyms):
+            if s[3] in self.fnmap:
+                c = byname.get(self.fnmap[s[3]], [])
+                if len(c) == 1:
+                    self.symmap[i] = c[0]
+                else:
+                    warn(f'--fn {s[3]}={self.fnmap[s[3]]}: no unique sparse symbol')
+                continue
             cands = byname.get(s[3], [])
             if len(cands) == 1 and dcount[s[3]] == 1:
                 self.symmap[i] = cands[0]
@@ -215,6 +234,10 @@ class AddrMap:
                     return x + da
             return pair
         d, s = self.dsyms[j], self.symmap[j]
+        if d[3] in self.fnmap and d[3] not in self.fn_aligned and x != d[0]:
+            warn(f'address 0x{x:x} inside {d[3]}, whose --fn counterpart {s[3]} has different '
+                 f'code: only its entry maps')
+            return None
         y = s[0] + (x - d[0])
         if pair is not None and pair != y:
             warn(f'address 0x{x:x}: symbol map gives 0x{y:x}, disassembly gives 0x{pair:x}')
@@ -252,6 +275,27 @@ def read_segments(which):
                 a += lens[pm.group(0)]
             rep = re.search(r'List\.replicate (0x[0-9a-f]+|\d+) 0', expr)
             out.append((kind, va, expr, pieces, rep.group(1) if rep else None))
+    return out
+
+
+def read_chunks(which):
+    """chunk index -> (lo, hi, [functions], global start, ndirs), from the L0 files."""
+    base = 'Dense' if which == 'dense' else 'Sparse'
+    d = os.path.join(PROOF, 'Track4', base)
+    out = {}
+    for f in sorted(os.listdir(d)):
+        if f.startswith('Code'):
+            src = open(os.path.join(d, f)).read()
+            for m in re.finditer(r'^/-! ## chunk(\d{3}): \[(0x[0-9a-f]+), (0x[0-9a-f]+)\) (.*?) -/', src,
+                                 re.M):
+                c = int(m.group(1))
+                ln = re.search(r'theorem chunk%03d_length : chunk%03d\.length = (\d+)' % (c, c), src)
+                out[c] = [int(m.group(2), 16), int(m.group(3), 16), m.group(4).split(), None,
+                          int(ln.group(1)) if ln else None]
+    src = open(os.path.join(d, 'Chunks.lean')).read()
+    for m in re.finditer(r'theorem chunk(\d{3})_off : .* = (\d+) :=', src):
+        if int(m.group(1)) in out:
+            out[int(m.group(1))][3] = int(m.group(2))
     return out
 
 
@@ -369,6 +413,7 @@ class Inventory:
     def __init__(self):
         self.dnames, self.dns, self.gnames, self.gns = set(), set(), set(), set()
         self.mod_ns = {}
+        self.sections = set()
         for root, _, fs in os.walk(os.path.join(PROOF, 'Track4')):
             for f in fs:
                 if not f.endswith('.lean'):
@@ -378,6 +423,8 @@ class Inventory:
                     continue
                 names, nss = scan_decls(mod)
                 self.mod_ns[mod] = nss
+                self.sections |= set(re.findall(r'^section\s+(\S+)', open(path_of(mod)).read(),
+                                                re.M))
                 if dense_specific(mod):
                     self.dnames |= names
                     self.dns |= nss
@@ -472,9 +519,21 @@ def segments(src):
 # --------------------------------------------------------------------------------------
 
 class Porter:
-    def __init__(self):
-        self.am = AddrMap()
+    def __init__(self, fnmap=None, renames=None):
+        self.am = AddrMap(fnmap)
         self.cm, self.gl = read_chunkmap()
+        self.renames = list(renames or [])
+        dch, sch = read_chunks('dense'), read_chunks('sparse')
+        for a, b in (fnmap or {}).items():
+            dc = [c for c, v in dch.items() if v[2] == [a]]
+            sc = [c for c, v in sch.items() if v[2] == [b]]
+            if len(dc) != 1 or len(sc) != 1:
+                warn(f'--fn {a}={b}: not one chunk each')
+                continue
+            dv, sv = dch[dc[0]], sch[sc[0]]
+            self.cm[dc[0]] = sc[0]
+            same = a in self.am.fn_aligned and dv[4] == sv[4]
+            self.gl.append((dv[3], dv[4] if same else 1, sv[3], sv[4], dc[0], True))
         self.inv = Inventory()
         self.counts = {}
         self.unknown_dense = set()
@@ -506,7 +565,17 @@ class Porter:
         y = self.am.map(val)
         if y is None:
             warn(f'unmapped address {tok} ({self.am.symname(val)}) in: {ctx.strip()[:100]}')
-            return tok
+            return self.unmapped_mark + tok
+        if y != val:
+            self.bump('address')
+        if tok.startswith('0x'):
+            h = f'{y:x}'
+            if tok[2:].isupper():
+                h = h.upper()
+            return '0x' + h.rjust(len(tok) - 2, '0')
+        return str(y)
+
+    def _unused(self, tok, y):
         if y != val:
             self.bump('address')
         if tok.startswith('0x'):
@@ -547,7 +616,10 @@ class Porter:
             self.bump('chunk')
         return self.cm[c]
 
-    def numbers(self, text, line_of, prose=False):
+    unmapped_mark = ''
+
+    def numbers(self, text, line_of, prose=False, code=False):
+        self.unmapped_mark = '/- port: unmapped dense address -/ ' if code else ''
         # global directive indices first (they are small numbers and context-dependent)
         def g1(m):
             return m.group(1) + '\x00' + str(self.map_global(int(m.group(2)),
@@ -645,28 +717,46 @@ class Porter:
         return re.sub(r'(densePiece_[0-9a-f]+)(_length)?(?![0-9a-f])', pname, text)
 
     # --- names ---------------------------------------------------------------------
+    def apply_renames(self, tok):
+        for a, b in self.renames:
+            if a in tok:
+                self.bump('--rename')
+                tok = tok.replace(a, b)
+        return tok
+
     def rename_dense_ident(self, tok):
         """rename dense components of an identifier token (possibly qualified)."""
+        orig = tok
+        tok = self.apply_renames(tok)
         if 'dense' not in tok and 'Dense' not in tok:
             return tok
+        oparts = orig.split('.')
         if tok.startswith('Track4.Dense.') or tok == 'Track4.Dense':
             return 'Track4.Sparse' + tok[len('Track4.Dense'):]
         parts = tok.split('.')
+        if len(oparts) != len(parts):
+            oparts = parts
         out = []
-        for p in parts:
+        for p, op in zip(parts, oparts):
             base = p.rstrip("'?!")
+            obase = op.rstrip("'?!")
             if re.search(r'(?<![A-Za-z0-9])dense(?![a-z0-9])|Dense(?![a-z0-9])', base) and \
-                    base in self.inv.dshort:
+                    (obase in self.inv.dshort or op in self.inv.dshort):
                 p = re.sub(r'(?<![A-Za-z0-9])dense(?![a-z0-9])', 'sparse', p)
                 p = re.sub(r'Dense(?![a-z0-9])', 'Sparse', p)
                 self.bump('dense name')
-            elif re.search(r'(?<![A-Za-z0-9])dense(?![a-z0-9])|Dense(?![a-z0-9])', base):
+            elif re.search(r'(?<![A-Za-z0-9])dense(?![a-z0-9])|Dense(?![a-z0-9])', base) \
+                    and base not in self.inv.sections:
                 self.unknown_dense.add(p)
             out.append(p)
         return '.'.join(out)
 
     def qualify(self, tok):
         if tok.startswith('Track4.') and not tok.startswith(('Track4.Sparse', 'Track4.Sp.')):
+            if os.path.exists(path_of(tok)):          # a module name
+                if tok.startswith('Track4.Dense.'):
+                    return 'Track4.Sparse.' + tok[len('Track4.Dense.'):]
+                return 'Track4.Sp.' + tok[len('Track4.'):] if dense_specific(tok) else tok
             c = self.inv.classify(tok)
             if c == 'd':
                 self.bump('qualified name')
@@ -680,21 +770,26 @@ class Porter:
 
         def f(m):
             t = m.group(1)
-            t2 = self.rename_dense_ident(t)
-            if t2 == t or not t2.startswith('Track4.Sparse'):
-                t2 = self.qualify(t2) if t2.startswith('Track4.') else t2
-            return t2
+            if t.startswith('Track4.') and not t.startswith(('Track4.Dense', 'Track4.Sp.')):
+                q = self.qualify(t)
+                return q[:len('Track4.Sp.')] + self.rename_dense_ident(q[len('Track4.Sp.'):]) \
+                    if q != t else 'Track4.' + self.rename_dense_ident(t[len('Track4.'):])
+            return self.rename_dense_ident(t)
         return ident.sub(f, text)
 
     def comment(self, text):
         text = re.sub(r'`([^`\n]+)`', lambda m: '`' + self.code(m.group(1)) + '`', text)
+        for a, b in self.renames:
+            text = re.sub(r'(?<![\w])%s(?![\w])' % re.escape(a), b, text)
         return re.sub(r'\bdense\b', 'sparse', re.sub(r'\bDense\b', 'Sparse', text))
 
     # --- line-level directives -----------------------------------------------------
     def open_targets(self, ns):
         """namespaces to open in the Sp module for dense `open ns`."""
         if ns == 'Track4.Dense':
-            return ['Track4.Sparse']
+            # Track4.Dense also holds the generic L0 helpers (Dense.Basic, Dense.Layout), which
+            # the sparse L0 imports; no chunk names come with them
+            return ['Track4.Sparse', 'Track4.Dense']
         if not ns.startswith('Track4.') or ns.startswith(('Track4.Sp.', 'Track4.Sparse')):
             return [ns]
         ind, ing = ns in self.inv.dns, ns in self.inv.gns
@@ -812,7 +907,7 @@ class Porter:
                     else:
                         buf.append(self.code(p))
                 seg = ''.join(buf)
-                seg = self.numbers(seg, lambda o, s=seg: line_of(o, s))
+                seg = self.numbers(seg, lambda o, s=seg: line_of(o, s), code=True)
             elif kind == 'comment':
                 seg = self.comment(seg)
                 seg = self.numbers(seg, lambda o, s=seg: line_of(o, s), prose=True)
@@ -922,6 +1017,20 @@ def check_programs(text):
 
 # --------------------------------------------------------------------------------------
 
+# The dispatch-table slots: dense `dispatch_graph` -> sparse `dispatch_sparse` (from the .data
+# contents; refine and refine1 both hold refine_sg; init is NULL in dense, init_sg in sparse).
+DISPATCH = {'isautom': 'isautom_sg', 'testcanlab': 'testcanlab_sg', 'updatecan': 'updatecan_sg',
+            'refine': 'refine_sg', 'refine1': 'refine_sg', 'cheapautom': 'cheapautom_sg',
+            'targetcell': 'targetcell_sg', 'naugraph_freedyn': 'nausparse_freedyn',
+            'naugraph_check': 'nausparse_check'}
+
+
+DISPATCH_RENAMES = [('naugraph_check', 'nausparse_check'), ('naugraphCheck', 'nausparseCheck'),
+                    ('NaugraphCheck', 'NausparseCheck'),
+                    ('naugraph_freedyn', 'nausparse_freedyn'),
+                    ('naugraphFreedyn', 'nausparseFreedyn')]
+
+
 def deps_order(mods):
     order, seen = [], set()
 
@@ -939,6 +1048,19 @@ def deps_order(mods):
 
 
 def main(argv):
+    fnmap, renames, rest = {}, [], []
+    it = iter(argv)
+    for a in it:
+        if a in ('--fn', '--rename'):
+            for pair in next(it).split(','):
+                x, y = pair.split('=')
+                (fnmap.__setitem__(x, y) if a == '--fn' else renames.append((x, y)))
+        elif a == '--dispatch':
+            fnmap.update(DISPATCH)
+            renames += DISPATCH_RENAMES
+        else:
+            rest.append(a)
+    argv = rest
     opts = {a for a in argv if a.startswith('--')}
     files = [a for a in argv if not a.startswith('--')]
     if not files:
@@ -949,7 +1071,7 @@ def main(argv):
         for m in deps_order([mod_of(p) for p in paths]):
             print(m.replace('.', '/') + '.lean')
         return 0
-    porter = Porter()
+    porter = Porter(fnmap, renames)
     rc = 0
     for p in paths:
         warnings.clear()

@@ -26,7 +26,7 @@ set_option linter.unusedSimpArgs false
 namespace Track4.Sp.Fn
 open Track4.Fn
 
-open Track4.Sparse
+open Track4.Sparse Track4.Dense
 
 namespace Memset
 

@@ -13,5 +13,5 @@ sed "s|\"\.\./\.\./\.\./\.\./\.lake/kraken\"|\"/local/home/kmorrsn/nauty-verifie
 cp -r $W/proof/.lake/packages "$d/.lake/"
 cp -r $W/proof/.lake/build "$d/.lake/"
 # Optionally overlay another scratch project's build (e.g. SEED=spL0, which has the sparse L0).
-[ -n "$SEED" ] && cp -r $HOME/track4-scratch/$SEED/.lake/build/. "$d/.lake/build/"
+if [ -n "$SEED" ]; then cp -r $HOME/track4-scratch/$SEED/.lake/build/. "$d/.lake/build/"; fi
 echo "created $d"
