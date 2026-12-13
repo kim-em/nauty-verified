@@ -61,9 +61,16 @@ contract in full; and CompCert's memory model, in which allocation never fails
 and the stack is unbounded.
 
 The parsing and printing of numbers (`nv_read` and `nv_write`, in
-`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes:
-the input is the text `render ins` of the numbers `ins`, one decimal per line,
-and the output is the text `render (expected G)`.
+`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes.
+The input is any text in which the numbers `ins` appear in order as
+`scanf("%ld")` reads them (`InputText` in `NautyVerified/Statement/Harness.lean`):
+each number may be preceded by white space (space, `\t`, `\n`, `\v`, `\f`,
+`\r`), has an optional `+` or `-` and one or more decimal digits, leading zeros
+allowed; two numbers are separated by at least one white-space byte; the last
+number ends at the end of the input or at any byte that is not a digit, and
+nothing after that byte is read. The values are those of `ins`, which the
+encoding keeps well inside the range of `long`. The output is the text
+`render (expected G)`, one decimal per line.
 
 nauty reads `firstcode[0]` without writing it (nauty.c:884), which CompCert's
 semantics treats as undefined behaviour. All allocations therefore go through

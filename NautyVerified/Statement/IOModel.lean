@@ -10,7 +10,8 @@ The verified program's only external calls are the trusted shim's
 * `int nv_getc(void)`: returns any `int`, recorded as a system-call event (as
   for any input function in CompCert's semantics). The shim returns the next
   byte of standard input, or -1 at its end; `Consistent` in
-  `Statement/Harness.lean` ties the results to the input text.
+  `Statement/Harness.lean` ties the results to an input text, one whose
+  bytes `nv_read` parses as the input numbers (`InputText`).
 * `void nv_putc(int c)`: records `c`; the event's (ignored) result is any
   `int`. The shim appends the byte `c mod 256` to standard output.
 

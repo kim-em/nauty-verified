@@ -6,11 +6,30 @@ import NautyVerified.Build.SparseBackendRun
 # The end-to-end theorem for sparse nauty
 
 Compiling the linked sparse Csyntax program produces `Build.sparseAsm.program`.
-For every input encoding a nonempty coloured graph within the harness bounds,
-every consistent behavior of this assembly (one whose `nv_getc` calls return
-the bytes of the text `render ins`) terminates and writes exactly the text
-`render (expectedSparse G)`: the generators, canonical labelling, orbits,
-canonical graph and statistics, one decimal per line. The assembly witness is shared by all inputs.
+For every input `ins` encoding a nonempty coloured graph `G` within the
+harness bounds, every behavior of this assembly consistent with `ins`
+terminates and writes exactly the text `render (expectedSparse G)`: the
+generators, canonical labelling, orbits, canonical graph and statistics, one
+decimal per line. The assembly witness is shared by all inputs.
+
+A behaviour is consistent with `ins` (`Consistent ins`) when there is one
+input text of `ins` such that the results of its `nv_getc` calls, in order,
+are a prefix of the bytes of the text followed by -1 (end of input), and every
+read of `nauty_kill_request` returns 0. An input text of `ins`
+(`InputText ins`) is a sequence of bytes in which the numbers `ins` appear in
+order, as C's `scanf("%ld")` reads them:
+
+* before each number, any amount of white space: space, `\t`, `\n`, `\v`,
+  `\f`, `\r`;
+* each number is an optional `+` or `-`, then one or more decimal digits;
+  leading zeros are allowed;
+* between two numbers, at least one white-space byte;
+* the last number ends at the end of the text or at any byte that is not a
+  digit, and nothing after that byte is read.
+
+The values are those of `ins`, which the encoding keeps well inside the range
+of `long`. The text `render ins`, one decimal per line, is one such text
+(`Proofs.IO.inputText_render`).
 -/
 
 namespace NautyVerified.Statement
