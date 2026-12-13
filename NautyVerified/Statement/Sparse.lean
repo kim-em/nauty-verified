@@ -7,7 +7,8 @@ import NautyVerified.Source.Sparse
 The verified sparse program is `sparse_main.c` linked with nauty's sparse
 sources (`Source.sparse`). It talks to its environment as `dense_main.c` does,
 through `nv_read` and `nv_write` under the same environment `xi`, so
-`reads`, `writes` and `Consistent` (`Statement/Harness.lean`) apply unchanged.
+`reads`, `writes`, `InputText` and `Consistent` (`Statement/Harness.lean`)
+apply unchanged.
 This module fixes
 
 * `sparseInput G`: the numbers `sparse_main` reads for the coloured sparse

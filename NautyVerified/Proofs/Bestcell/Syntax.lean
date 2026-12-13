@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Updatecan.Syntax
 import NautyVerified.Proofs.Set.Global
+import NautyVerified.Proofs.Set.Elem
 import NautyVerified.Logic.ForFrom
 import NautyVerified.Proofs.Refine.Syntax
 
@@ -178,11 +179,37 @@ abbrev pair : statement :=
 /-- `for (v1 = 0; v1 < v2; ++v1) pair` -/
 abbrev pairs : statement := NautyVerified.Logic.forLoop id.v1 id.v2 pair
 
-/-- The body of the `v2` loop. -/
-abbrev rowBody : statement :=
+/-- The window path of the `v2` loop: build the cell's set, find its window, test each row. -/
+abbrev rowWin : statement :=
   .Ssequence clearWS
     (.Ssequence (sk (.Sset id.i (.Ebinop .Osub (gat id.wp (tv id.v2)) (ci 1 tint) tint)))
       (.Ssequence addCell (.Ssequence Refine.scanLo (.Ssequence Refine.scanHi pairs))))
+
+/-- `if (ISELEMENT(gp, wlo) != ISELEMENT(gp, wn)) { ++bucket[v1]; ++bucket[v2]; }` -/
+abbrev testB : statement :=
+  sk (.Sifthenelse
+    (.Ebinop .One (Set.isElement id.gp id.bit (tv dense.id.wlo))
+      (Set.isElement id.gp id.bit (tv dense.id.wn)) tint)
+    (.Ssequence (bump (tv id.v1)) (bump (tv id.v2))) .Sskip)
+
+/-- The body of the `v1` loop for a two-member cell. -/
+abbrev pairB : statement :=
+  .Ssequence (sk (.Sset id.gp (row id.g (labAt (gat id.wp (tv id.v1)))))) testB
+
+/-- `for (v1 = 0; v1 < v2; ++v1) pairB` -/
+abbrev pairsB : statement := NautyVerified.Logic.forLoop id.v1 id.v2 pairB
+
+/-- The two-member path: `wlo = lab[i]; wn = lab[i+1];` and the `v1` loop. -/
+abbrev rowPair : statement :=
+  .Ssequence (sk (.Sset dense.id.wlo (labAt (tv id.i))))
+    (.Ssequence (sk (.Sset dense.id.wn (labAt (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint))))
+      pairsB)
+
+/-- The body of the `v2` loop: `i = workperm[v2]; if (ptn[i+1] <= level) rowPair else rowWin`. -/
+abbrev rowBody : statement :=
+  .Ssequence (sk (.Sset id.i (gat id.wp (tv id.v2))))
+    (sk (.Sifthenelse (.Ebinop .Ole (ptnAt (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)) (tv id.level) tint)
+      rowPair rowWin))
 
 /-- `for (v2 = 1; v2 < nnt; ++v2) rowBody` -/
 abbrev rows : statement := NautyVerified.Logic.forLoopFrom 1 id.v2 id.nnt rowBody

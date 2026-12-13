@@ -76,18 +76,22 @@ theorem exec_of_main_sparse {S : FunSpec}
 
 /-! ## The end-to-end theorem -/
 
-/-- `sparsenauty_binary_correct`, given that `main` meets `sparseMainSpec G ins`. -/
+/-- `sparsenauty_binary_correct`, given that `main` meets `sparseMainSpec G ins W`
+for the segments `W` of every input text of `ins`. -/
 theorem sparse_binary_of_main {n k : Nat} (G : Sparse.Colored n k) {ins : List Int}
     {tp : X86.Asm.program} (hc : SparseCompiled tp)
-    (hmain : Satisfies xi Program.sparseGe (.Internal Source.sparse.fn.main)
-      (SparseHarness.sparseMainSpec G ins)) :
+    (hmain : ∀ W, Proofs.IO.SegsFor W 0 ins →
+      Satisfies xi Program.sparseGe (.Internal Source.sparse.fn.main)
+        (SparseHarness.sparseMainSpec G ins W)) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   refine binary_of_backward (sparse_backward tp hc xi) ?_
+  intro s hs
+  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
   obtain ⟨m₀, t, v, m', hinit, hstar, hv, hr, hw, hz⟩ :=
-    exec_of_main_sparse hmain fun _ hm => ⟨rfl, hm⟩
+    exec_of_main_sparse (hmain W hW) fun _ hm => ⟨rfl, hm⟩
   subst hv
-  exact ⟨_, _, t, hinit, hstar, .intro _ m', hr, hz, hw⟩
+  exact ⟨_, _, t, hinit, hstar, .intro _ m', by rw [hr]; exact hpre, hz, hw⟩
 
 /-- `sparsenauty_binary_correct`, given generators `gens` whose words are
 `expectedSparse G`'s first block and an `Em` with the emission laws whose words
@@ -103,8 +107,8 @@ theorem sparsenauty_binary_correct_of {n k : Nat} (G : Sparse.Colored n k) (hn :
       Search.gensWords gens n) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
-  sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hgens
-    (Sparsenauty.sparsenauty_ok G hn hmax Em hOff hFirst gens hEm))
+  sparse_binary_of_main G hc fun W hW => SparseHarness.sparse_main_satisfies G gens ins W hW hins hn
+    hmax hk hgens (Sparsenauty.sparsenauty_ok G hn hmax Em hOff hFirst gens hEm)
 
 /-- The words of the emitted generators are `expectedSparse`'s first block. -/
 theorem sparse_gensWords_emitted {n k : Nat} (G : Sparse.Colored n k) :

@@ -66,9 +66,14 @@ theorem cheapautom_satisfies {xi : ExternalCalls} (bp : block) (pofs : ptrofs) (
     let le2 := PTree.set id.nnt (.Vint (ir 0)) (PTree.set id.k (.Vint (ir n)) (entryTemps bp pofs level n))
     have hf2 : Frame m le2 bp pofs ptn level n :=
       hf.temps fun x _ h2 h3 _ _ => by simp only [le2]; rw [temps_gso _ _ h3, temps_gso _ _ h2]
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
     wp_step
-    refine wp_cells hf2 (by rw [temps_gso _ _ (by decide), temps_gss])
-      (by rw [temps_gss]) ?_
+    have hf3 : Frame m (PTree.set id.i (.Vint (ir 0)) le2) bp pofs ptn level n :=
+      hf2.temps fun x h1 _ _ _ _ => temps_gso _ _ h1
+    refine wp_cells hf3 (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
+      (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) ?_
     intro le3 hk3 hn3 ho3
     dsimp only
     obtain ⟨K, NN, hR⟩ : ∃ K NN, Hex.GraphIso.Nauty.cheapautom.go ptn level n 0 n 0 = (K, NN) :=

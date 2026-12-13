@@ -4,7 +4,7 @@ import NautyVerified.Proofs.Alloc.Zero
 /-!
 # The harness's calls
 
-`wp_rd`: `t = nv_read()` returning any chosen `long`. `wp_wr`: `nv_write(e)`
+`wp_rd`: `t = nv_read()` returning any chosen `long`, reading any values that spell it. `wp_wr`: `nv_write(e)`
 for an `int` or `long` expression. `wp_za`: `t = nauty_zalloc(e)`, giving a
 fresh zero-filled block. All in `main`'s environment `e`, which holds only the
 local `stats`.
@@ -37,7 +37,8 @@ structure IOEnv (ge : genv) where
   funct_nvWrite : Genv.find_funct_ptr ge.genv_genv nvWrite = some (.Internal fWrite)
   ty_read : type_of_fundef (.Internal fRead) = .Tfunction [] tlong cc_default
   ty_write : type_of_fundef (.Internal fWrite) = .Tfunction [tlong] .Tvoid cc_default
-  sat_read : ∀ x, Satisfies Statement.xi ge (.Internal fRead) (readSpec x)
+  sat_read : ∀ x w, IO.Seg (intOfZ (Lib.Integers.Int64.signed x)) w →
+    Satisfies Statement.xi ge (.Internal fRead) (readSpec x w)
   sat_write : ∀ x, Satisfies Statement.xi ge (.Internal fWrite) (writeSpec x)
 
 theorem read_body : dense.fn.nv_read.fn_body = IO.readBody dense.id.nv_getc dense.id.nv_fail := by
@@ -71,12 +72,13 @@ def ioDense : IOEnv ge where
 
 /-- `nv_read()` in an environment without a local of that name, in any program. -/
 theorem wp_rdG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}
-    {m : mem} (t : ident) (x : Lib.Integers.int64)
+    {m : mem} (t : ident) (x : Lib.Integers.int64) (w : List Int)
+    (hw : IO.Seg (intOfZ (Lib.Integers.Int64.signed x)) w)
     (he : PTree.get dense.id.nv_read e = none)
-    (hQ : Q.normal (rdTr x) e (PTree.set t (.Vlong x) le) m) :
+    (hQ : Q.normal (rdTr w) e (PTree.set t (.Vlong x) le) m) :
     Wp Statement.xi ge f (rd t) Q e le m := by
   refine wp_call (vf := .Vptr io.nvRead Ptrofs.zero) (targs := []) (tres := tlong)
-    (cc := cc_default) _ (readSpec x) (io.sat_read x) rfl
+    (cc := cc_default) _ (readSpec x w) (io.sat_read x w hw) rfl
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvRead, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
     rfl (by simp [Genv.find_funct, io.funct_nvRead]) io.ty_read rfl ?_
@@ -85,10 +87,11 @@ theorem wp_rdG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {
 
 /-- `nv_read()` in an environment without a local of that name. -/
 theorem wp_rd {Q : Post} {e : env} {le : temp_env} {m : mem} (t : ident) (x : Lib.Integers.int64)
+    (w : List Int) (hw : IO.Seg (intOfZ (Lib.Integers.Int64.signed x)) w)
     (he : PTree.get dense.id.nv_read e = none)
-    (hQ : Q.normal (rdTr x) e (PTree.set t (.Vlong x) le) m) :
+    (hQ : Q.normal (rdTr w) e (PTree.set t (.Vlong x) le) m) :
     Wp Statement.xi ge dense.fn.main (rd t) Q e le m :=
-  wp_rdG ioDense t x he hQ
+  wp_rdG ioDense t x w hw he hQ
 
 /-- `nv_write(a)` for a `long` value, in any program. -/
 theorem wp_wrG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}

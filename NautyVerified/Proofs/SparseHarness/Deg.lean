@@ -19,7 +19,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
 open NautyVerified.Proofs.Harness (tv pi rd IOEnv wp_rdG forT wp_forT prefixArr prefixArr_get
-  ints_prefixArr_succ Reads rdTr signed_lr)
+  ints_prefixArr_succ Reads rdTr signed_lr seg_lr)
 open NautyVerified.Proofs.Sparse (sgTy eval_idx wp_idx_store lr_add)
 
 /-- `sg.d`, `sg.v`. -/
@@ -65,6 +65,7 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (io : IOEnv sparseGe) {bsg bv bd : block} {vals : Nat → Option val} {N : Nat}
     (ds : List Nat) (hlen : ds.length = N) (hN : N < 2147483648)
     (hds : ∀ j < N, ds[j]! < 2147483648) (hsum : ds.sum < 2 ^ 63)
+    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (ds.map (fun c : Nat => (c : Int))))
     (he : PTree.get dense.id.nv_read e = none)
     (hsg : PTree.get sparse.id.sg e = some (bsg, sgTy)) (hS : SgAt m bsg vals)
     (hv1 : vals 1 = some (.Vptr bv Ptrofs.zero)) (hv3 : vals 3 = some (.Vptr bd Ptrofs.zero))
@@ -73,7 +74,7 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (hd0 : ArrayAt m .Mint32 bd 0 (fun _ => .Vint (ir 0)) N)
     (hv0 : ArrayAt m .Mint64 bv 0 (fun _ => .Vlong (lr 0)) N)
     (hb1 : bv ≠ bd) (hb2 : bsg ≠ bv) (hb3 : bsg ≠ bd)
-    (hQ : ∀ t le' m', Reads t (ds.map (fun c : Nat => (c : Int))) →
+    (hQ : ∀ t le' m', Reads W o t (ds.map (fun c : Nat => (c : Int))) →
       ArrayAt m' .Mint32 bd 0 (ints (prefixArr ds N N)) N →
       ArrayAt m' .Mint64 bv 0 (sumsArr ds N) N → SgAt m' bsg vals →
       Unch m m' (fun z => z = bv ∨ z = bd) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
@@ -83,7 +84,7 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     Wp Statement.xi sparseGe f (forT sparse.id.i (tv sparse.id.n) degBody) Q e le m := by
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     k ≤ N ∧ PTree.get sparse.id.i le' = some (.Vint (ir k)) ∧
-    Reads t ((ds.take k).map (fun c : Nat => (c : Int))) ∧
+    Reads W o t ((ds.take k).map (fun c : Nat => (c : Int))) ∧
     ArrayAt m' .Mint32 bd 0 (ints (prefixArr ds N k)) N ∧
     ArrayAt m' .Mint64 bv 0 (sumsArr ds k) N ∧ SgAt m' bsg vals ∧
     Unch m m' (fun z => z = bv ∨ z = bd) ∧
@@ -105,7 +106,9 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     have hsk : (ds.take k).sum + ds[k]! < 2 ^ 63 := by
       have := sum_take_le ds (k + 1); rw [sum_take_succ (by omega)] at this; omega
     wp_seqs
-    refine wp_rdG io (idOf 721) (lr (ds[k]! : Int)) he ?_
+    have hsk : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (ds[k]! : Int)))) (W (o + k)) :=
+      seg_lr (by omega) (by omega) (hW.seg_map (by omega))
+    refine wp_rdG io (idOf 721) (lr (ds[k]! : Int)) (W (o + k)) hsk he ?_
     let le1 := PTree.set (idOf 721) (.Vlong (lr (ds[k]! : Int))) le'
     have hi1 : PTree.get sparse.id.i le1 = some (.Vint (ir k)) := by
       rw [temps_gso _ _ (by decide)]; exact hi
@@ -137,14 +140,9 @@ theorem wp_degs {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
       rw [cast_int_long_ir ⟨by omega, by omega⟩, show ((ds[k]! : Nat) : Int) = ((ds[k]! : Nat) : Int) from rfl,
         lr_add]
     wp_seqs
-    have hrk : Reads (t ++ rdTr (lr (ds[k]! : Int)))
-        ((ds.take (k + 1)).map (fun c : Nat => (c : Int))) := by
-      rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
-        List.map_append]
-      refine hr.append ?_
-      have := Reads.one (lr (ds[k]! : Int))
-      rw [signed_lr (by omega) (by omega)] at this
-      simpa [getElem!_pos ds k (by omega)] using this
+    have hrk : Reads W o (t ++ rdTr (W (o + k)))
+        ((ds.take (k + 1)).map (fun c : Nat => (c : Int))) :=
+      hr.snoc_map (by omega) hsk (signed_lr (by omega) (by omega))
     refine ⟨by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi, by omega,
       temps_gss _ _ _, ?_, ha2, ?_, hS2, ?_, ?_, ?_, ?_⟩
     · simpa using hrk

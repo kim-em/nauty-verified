@@ -1782,6 +1782,328 @@ sparse_candidate_source = sparse_bc_out_source
 # Track 2 (opt/track2): the current dense C with refine_cells in the form its assembly replaces.
 CANDIDATES["w2cellspureg"] = cells_pure_w2
 
+# Loop shapes CompCert compiles well: a counted loop as `if (c) do ... while (c)`, one
+# conditional branch per iteration instead of a test at the top and a jump at the bottom.
+CHEAP_LOOP_OLD = """    k = n;
+    nnt = 0;
+    for (i = 0; i < n; ++i)
+    {
+        --k;
+        if (ptn[i] > level)
+        {
+            ++nnt;
+            while (ptn[++i] > level) {}
+        }
+    }
+"""
+CHEAP_LOOP_NEW = """    k = n;
+    nnt = 0;
+    i = 0;
+    if (n > 0)
+        do
+        {
+            --k;
+            if (ptn[i] > level)
+            {
+                ++nnt;
+                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
+"""
+
+
+def cheap_loop_source(original, base=None):
+    """clist, with cheapautom's cell loop as do-whiles. The sparse program's `cheapautom_sg` gets
+    the same text (`sparse_sg_loops_source`), so the two keep one Clight and one proof."""
+    return replace_once((base or cell_list_source2)(original), CHEAP_LOOP_OLD, CHEAP_LOOP_NEW)
+
+
+def sparse_sg_loops_source(original, base=None):
+    """bcout, with the counted loops of `isautom_sg`, `cheapautom_sg`, `refine_sg_trivhits` and
+    `bestcell_sg_count` as do-whiles. isautom_sg's mark loops also walk the row by pointer and
+    read `vmark1`/`vmark1_val` once per vertex through locals. The locals take names from the
+    stock dense key table (`denseStock.keys`) and `vi`/`vpi` stay, so no sparse-only key moves
+    in the identifier numbering."""
+    text = (base or sparse_bc_out_source)(original)
+    text = replace_once(text, """    int i,pi,di;
+    size_t vi,vpi,j;
+
+    SG_VDE(g,v,d,e);
+""", """    int i,pi,di;
+    size_t vi,vpi;
+    int *wp;
+    short *mark,tv;
+
+    SG_VDE(g,v,d,e);
+""")
+    text = replace_once(text, """        for (j = 0; j < di; ++j) MARK1(p[e[vi+j]]);
+        for (j = 0; j < di; ++j) if (ISNOTMARKED1(e[vpi+j])) return FALSE;
+""", """        if (di > 0)
+        {
+            mark = vmark1; tv = vmark1_val;
+            wp = e + vi;
+            do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
+            wp = e + vpi; di = d[pi];
+            do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);
+        }
+""")
+    text = replace_once(text, CHEAP_LOOP_OLD, CHEAP_LOOP_NEW)
+    text = replace_once(text, """    for (di = d[splitv]; di > 0; --di)
+    {
+        j = *ep;
+        ++ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+""", """    di = d[splitv];
+    if (di > 0)
+        do
+        {
+            j = *ep;
+            ++ep;
+            vm2[j] = mv2;
+            k = cst[j];
+            if (k != n)
+            {
+                if (vm1[k] != mv1)
+                {
+                    vm1[k] = mv1;
+                    hcl[hitcells++] = k;
+                }
+            }
+        } while (--di > 0);
+""")
+    text = replace_once(text, """    for (; di > 0; --di)
+    {
+        k = nn[*ep];
+        ++ep;
+        if (k != n)
+        {
+            if (hts[k] == 0) stack[hitcells++] = k;
+            ++hts[k];
+        }
+    }
+    cnt = 0;
+    for (h = 0; h < hitcells; ++h)
+    {
+        k = stack[h];
+        if (hts[k] < sz[k]) ++cnt;
+        hts[k] = 0;
+    }
+""", """    if (di > 0)
+        do
+        {
+            k = nn[*ep];
+            ++ep;
+            if (k != n)
+            {
+                if (hts[k] == 0) stack[hitcells++] = k;
+                ++hts[k];
+            }
+        } while (--di > 0);
+    cnt = 0;
+    h = 0;
+    if (hitcells > 0)
+        do
+        {
+            k = stack[h];
+            if (hts[k] < sz[k]) ++cnt;
+            hts[k] = 0;
+        } while (++h < hitcells);
+""")
+    return text
+
+
+CANDIDATES["clistca"] = cheap_loop_source
+SPARSE_CANDIDATES["sgloops"] = sparse_sg_loops_source
+
+def _pair_count(ind):
+    """The per-member count of `pair_count_source` at indentation `ind`."""
+    s = " " * ind
+    return f"""{s}cnt = 0;
+{s}if (split2 == split1 + 1)
+{s}{{
+{s}    set2 = GRAPHROW(g,lab[i],m);
+{s}    if (ISELEMENT(set2,v1)) ++cnt;
+{s}    if (v2 != v1)
+{s}        if (ISELEMENT(set2,v2)) ++cnt;
+{s}}}
+{s}else
+{s}{{
+{s}    set1 = workset + wlo;
+{s}    set2 = GRAPHROW(g,lab[i],m) + wlo;
+{s}    for (c1 = wn; --c1 >= 0;)
+{s}        if ((x = ((*set1++) & (*set2++))) != 0)
+{s}            cnt += POPCOUNT(x);
+{s}}}
+"""
+
+
+def _word_count(ind):
+    s = " " * ind
+    return f"""{s}set1 = workset + wlo;
+{s}set2 = GRAPHROW(g,lab[i],m) + wlo;
+{s}cnt = 0;
+{s}for (c1 = wn; --c1 >= 0;)
+{s}    if ((x = ((*set1++) & (*set2++))) != 0)
+{s}        cnt += POPCOUNT(x);
+"""
+
+
+def pair_count_source(original, base=None):
+    """clistca, with `refine`'s per-member count specialised to a two-position splitter
+    (`split2 == split1 + 1`): the members `v1 = lab[split1]` and `v2 = lab[split2]`, read
+    before the pass, are tested in the row directly instead of intersecting the word
+    window. `v2 != v1` guards the second test: the proof's `lab` invariant does not give
+    distinct entries. `v1`/`v2` are stock dense key names."""
+    text = (base or cheap_loop_source)(original)
+    text = replace_once(text, """    int cnt,bmin,bmax,wlo,wn;
+    long longcode,packed;
+""", """    int cnt,bmin,bmax,wlo,wn;
+    int v1,v2;
+    long longcode,packed;
+""")
+    text = replace_once(text, """            wn -= wlo;
+            longcode = MASH(longcode,split2-split1+1);
+""", """            wn -= wlo;
+            v1 = lab[split1];
+            v2 = lab[split2];
+            longcode = MASH(longcode,split2-split1+1);
+""")
+    text = replace_once(text, _word_count(16), _pair_count(16))
+    text = replace_once(text, _word_count(20), _pair_count(20))
+    return text
+
+
+CANDIDATES["clpair"] = pair_count_source
+
+
+BC_PAIR_OLD = """    for (v2 = 1; v2 < nnt; ++v2)
+    {
+        EMPTYSET(workset,m);
+        i = workperm[v2] - 1;
+        do
+        {
+            ++i;
+            ADDELEMENT(workset,lab[i]);
+        }
+        while (ptn[i] > level);
+        for (wlo = 0; workset[wlo] == 0; ++wlo) {}
+        for (wn = m; workset[wn-1] == 0; --wn) {}
+        for (v1 = 0; v1 < v2; ++v1)
+        {"""
+
+BC_PAIR_NEW = """    for (v2 = 1; v2 < nnt; ++v2)
+    {
+        i = workperm[v2];
+        if (ptn[i+1] <= level)
+        {
+            wlo = lab[i];
+            wn = lab[i+1];
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,lab[workperm[v1]],m);
+                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))
+                {
+                    ++bucket[v1];
+                    ++bucket[v2];
+                }
+            }
+        }
+        else
+        {
+        EMPTYSET(workset,m);
+        i = workperm[v2] - 1;
+        do
+        {
+            ++i;
+            ADDELEMENT(workset,lab[i]);
+        }
+        while (ptn[i] > level);
+        for (wlo = 0; workset[wlo] == 0; ++wlo) {}
+        for (wn = m; workset[wn-1] == 0; --wn) {}
+        for (v1 = 0; v1 < v2; ++v1)
+        {"""
+
+BC_PAIR_TAIL_OLD = """                ++bucket[v1];
+                ++bucket[v2];
+            }
+        }
+    }
+
+    /* find first greatest bucket value */"""
+
+BC_PAIR_TAIL_NEW = """                ++bucket[v1];
+                ++bucket[v2];
+            }
+        }
+        }
+    }
+
+    /* find first greatest bucket value */"""
+
+
+def bestcell_pair_source(original, base=None):
+    """clpair, with bestcell testing a two-member cell `{lab[i], lab[i+1]}` against each row by
+    two `ISELEMENT`s instead of building its set and scanning the word window. The row splits
+    the cell exactly when it holds one of the two members and not the other, which needs no
+    distinctness: if they are equal, both tests agree and the cell is not split, as with the
+    set `{lab[i]}`. A cell starting at `i` has `ptn[i] > level`, so `i+1 < n`."""
+    text = (base or pair_count_source)(original)
+    text = replace_once(text, BC_PAIR_OLD, BC_PAIR_NEW)
+    text = replace_once(text, BC_PAIR_TAIL_OLD, BC_PAIR_TAIL_NEW)
+    return text
+
+
+CANDIDATES["bcpair"] = bestcell_pair_source
+
+SG_SCAN = """if (hitcells > 1)
+            {
+                if (hitcells >= (n >> 4))
+                {
+                    k = 0;
+                    lj = vmark1_val;
+                    for (j = 0; j < n; ++j)
+                        if (vmark1[j] == lj)
+                        {
+                            HITCELL[k] = j;
+                            ++k;
+                        }
+                }
+                else sortints(HITCELL,hitcells);
+            }"""
+
+
+def sparse_sg_scan_source(original, base=None):
+    """sgloops, with `refine_sg` putting the touched cells in order by a scan of `vmark1`
+    instead of `sortints` when there are at least `n >> 4` of them. The touched cells are
+    exactly the vertices with the current mark, so the scan writes them in increasing order.
+    The mark is read once into `lj` (free at both sites) rather than once per vertex.
+    The scan's `HITCELL[k] = j; ++k;` needs no SimplExpr temporary, so the numbering of the
+    later temporaries is unchanged."""
+    text = (base or sparse_sg_loops_source)(original)
+    for call in ("""            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
+
+            """, """            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
+    
+            """):
+        text = replace_once(text, call + "if (hitcells > 1) sortints(HITCELL,hitcells);",
+                            call + SG_SCAN)
+    return text
+
+
+SPARSE_CANDIDATES["sgscan"] = sparse_sg_scan_source
+
+
 
 if __name__ == "__main__":
     import sys
@@ -2454,3 +2776,27 @@ def sparse_sg_pure_source(original):
 
 SPARSE_CANDIDATES["sgpure"] = sparse_sg_pure_source
 sparse_candidate_source = sparse_sg_pure_source
+
+
+def cells_list_bcpair(original):
+    """clistcells with track 1's changes outside refine_cells (opt/track1 634fa6f): cheapautom's
+    do-while cell loop (clistca) and bestcell's two-member cells (bcpair). clpair is not taken:
+    it rewrites the count loop that refine_cells (asm/refine_cells.S) replaces. This is
+    c/opt/naugraph.c on opt/track2."""
+    text = cells_list_source(cheap_loop_source(original))
+    text = replace_once(text, BC_PAIR_OLD, BC_PAIR_NEW)
+    return replace_once(text, BC_PAIR_TAIL_OLD, BC_PAIR_TAIL_NEW)
+
+
+def sparse_sg_pure_loops_source(original):
+    """sgpure on track 1's sgloops (opt/track1 634fa6f): isautom_sg, cheapautom_sg and
+    bestcell_sg_count as do-whiles (and the now-unused refine_sg_trivhits). sgscan is not taken:
+    it rewrites the hit-cell sort inside refine_sg_pure (asm/refine_sg.S). This is
+    c/opt/nausparse.c on opt/track2."""
+    return sg_pure(sparse_sg_loops_source(original))
+
+
+CANDIDATES["cellsbp"] = cells_list_bcpair
+candidate_source = cells_list_bcpair
+SPARSE_CANDIDATES["sgpureloops"] = sparse_sg_pure_loops_source
+sparse_candidate_source = sparse_sg_pure_loops_source

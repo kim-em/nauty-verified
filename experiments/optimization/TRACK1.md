@@ -1554,3 +1554,340 @@ is faster):
 So verifying the parser and printer costs nothing measurable in time. The CompCert-compiled
 byte loop runs about 5% more instructions on sparse than phase 1's gcc -O2 chunk parser, and this
 is hidden in cycles. What phase 2 buys is trust: the shim is now three byte functions.
+
+### Layout stability: 64-byte function alignment (aba7e9a, guarded)
+
+CompCert's printer starts every function at a 16-byte boundary. Inserting 16, 32 or 48 bytes of
+padding before the first function of a guarded ELF moves every function by that much. That
+alone changes total cycles (3 rounds, total ratio / paired geomean against the unshifted ELF):
+
+| Shift | dense, 16-byte alignment | dense, 64-byte | sparse, 16-byte | sparse, 64-byte |
+| --- | --- | --- | --- | --- |
+| 16 | 0.980 / 0.978 | 1.001 / 1.000 | 0.972 / 0.987 | 1.001 / 1.001 |
+| 32 | 0.996 / 0.998 | 1.000 / 0.999 | 0.966 / 0.996 | 1.003 / 1.001 |
+| 48 | 0.990 / 0.985 | 1.003 / 1.001 | 0.989 / 1.007 | 1.002 / 1.001 |
+
+Instructions are identical in every row. User time is noisier than cycles at this level, at ±2%
+even for the 64-byte rows.
+
+`scripts/align_functions.py` rewrites each function's `.text` / `.align 16` to `.align 64` in the
+printed assembly. Nothing else changes, and the padding lies between functions and is never
+executed. `c_guard.py`, `explore.py` and `scripts/build_binary.sh` all run it. With it, a later
+change to one function no longer moves the others within a cache line, and the swing drops to
+0.3%. So frames from here on need no layout caveat beyond that.
+
+Its cost against the current, luckier 16-byte layout is dense cycles 0.987 / 0.988 and sparse
+0.999 / 1.012. Instructions are again identical.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-al-dense/dense` | `adfda4391aad88bf181feae06d18be3fc15239f582f57432c1b3ff0044122977` |
+| `.lake/guard-al-sparse/sparse` | `f4066aae4781dbb16956c9eea119948ca3ec5e51bf553217005be71d803a4ae4` |
+
+Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound]. The
+ELFs are byte-identical to the experiment's realigned builds. The full `run_interp.sh` passes all
+104 checks with the byte model.
+
+### Sparse loop shapes: `sgloops` / `clistca` (f4947aa, guarded)
+
+I compared CompCert's assembly with gcc's for the hot sparse functions. Three source shapes cost
+CompCert time that gcc does not pay:
+
+- A `for` loop is compiled as a test at the top plus a `jmp` back. A do-while, guarded by one
+  test when the count can be zero, removes a jump and a compare from every iteration.
+- `vmark1` and `vmark1_val` are globals. CompCert reloads them after every store, so a mark loop
+  that writes `vmark1[...]` re-reads both on each iteration. Copying them into locals once per
+  vertex removes the reloads.
+- refine_sg spills `ptn` and `level` in its cell loops. Copying them into locals helped only about
+  0.8% (candidate `split2` below), so I did not pursue it.
+
+Candidates, measured against the aligned sparse guard (3 rounds, total ratio / paired geomean).
+All 214 outputs were identical for each.
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| shape: all loops, including refine_sg_hits | 1.044 / 1.029 | 1.025 / 1.012 | 1.047 / 1.043 |
+| split: shape, plus refine_sg locals | 1.062 / 1.040 | 1.031 / 1.019 | 1.042 / 0.997 |
+| small: shape, without the hits change | 1.033 / 1.023 | 1.040 / 1.018 | 1.027 / 0.991 |
+| split2: split, without the hits change | 1.051 / 1.035 | 1.048 / 1.025 | 1.034 / 1.023 |
+| **sgloops (proved)** | 1.030 / 1.021 | 1.040 / 1.019 | 1.027 / 1.005 |
+
+The do-while in refine_sg_hits costs 154 Mcycles per round, so it is left out.
+
+`sgloops` changes these loops:
+
+- isautom_sg: both neighbour loops walk the row by pointer, with `mark`/`tv` locals for the marks.
+- cheapautom: the cell loop is a do-while. The function is shared, so this is the dense `clistca`.
+- refine_sg_trivhits: the neighbour scan is a do-while.
+- bestcell_sg_count: both of its loops are do-whiles.
+
+New locals use names from the stock dense key table (`denseStock.keys`), so no sparse-only
+identifier changes its first occurrence and the block numbering is unchanged. A first version used
+the names `ep`/`vm`/`mv`, which first occur later in nausparse.c. Using them earlier reordered the
+sparse keys and moved every block.
+
+The four proofs share `Proofs/DoWhile.lean`, which gives `wp_doDown` for
+`if (di > 0) do B while (--di > 0)` and `wp_doUp` for `if (hi > 0) do B while (++h < hi)`, both
+reduced to an invariant indexed by the iteration count. The existing loop-body proofs carried over
+unchanged.
+
+The per-function profile is 1 round of Mcycles: the aligned guard, then `sgloops`, then gcc -O2.
+
+| Function | guard-al | sgloops | gcc |
+| --- | --- | --- | --- |
+| total | 11690 | 11275 | 9452 |
+| bestcell_sg_count | 1437 | 1306 | (inlined) |
+| refine_sg_trivhits | 762 | 694 | (inlined) |
+| cheapautom_sg | 509 | 392 | 318 |
+| isautom_sg | 460 | 338 | 246 |
+
+Sparse now takes 1.19× as long as gcc in total, down from 1.24×. Dense is neutral (cycles
+1.003 / 1.003, instructions 1.001 / 1.000).
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-sl-dense/dense` | `9818a68368e42b5f6a6c047bfb1718ec172b9c6423ad2a52daa69143f1532eb9` |
+| `.lake/guard-sl-sparse/sparse` | `1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00` |
+
+Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound].
+`c_guard.py` now defaults to `--candidate clistca` and `--sparse sgloops`.
+
+### The alignment rewrite in the trusted base
+
+`scripts/align_functions.py` edits the `.s` that CompCert4Lean's printer produced, so it belongs
+to the trusted print-and-assemble step. It is listed in the README's trusted-base paragraph.
+Merge-ready text for `docs/trust.md`, after the printer:
+
+> `scripts/align_functions.py`, which changes each function's `.align 16` to `.align 64` in the
+> printed assembly. Alignment only inserts padding between functions, which is never executed,
+> so the program is unchanged. `scripts/check_align_diff.py` checks this on every guard and
+> `build_binary.sh` run: the aligned file must have the printer's lines, except that `.align`
+> directives may differ.
+
+`c_guard.py` and `scripts/build_binary.sh` keep the printer's output as `<variant>.printed.s`
+and run the check after the rewrite. The build fails on any other difference. The check is
+written separately from the rewrite, so a bug in one is not hidden by the other. I tested it on
+the guarded sparse assembly. It accepted the real rewrite, with 96 changed `.align` lines, and
+rejected a one-character edit to a `.text` line.
+
+### Two-position splitters in refine's count: `clpair` (436e495, guarded)
+
+With the layout noise gone, `smallw2` and `smallw3` measured 1.026 / 1.022 in instructions and
+1.040 / 1.036 in cycles against the `sgloops` dense guard. That clears the bar, but their proof
+is out of reach: they loop over the splitter's `lab` slice during the pass, and the `lab`
+invariant (`StOk.labOk`) gives only `lab[i] < n`, with no distinctness. A splitter with
+repeated entries would be counted twice.
+
+`clpair` keeps only the two-position case, which is where the gain is. Before the pass,
+`v1 = lab[split1]` and `v2 = lab[split2]` are read into locals. When `split2 == split1 + 1`,
+each member's count is `ISELEMENT(row, v1)` plus, if `v2 != v1`, `ISELEMENT(row, v2)`. Every
+other splitter uses the word window as before. The `v2 != v1` test makes the count right
+without distinctness, and it costs one compare per row. `v1`/`v2` are stock dense key names,
+so the identifier numbering is unchanged.
+
+The proof is in `Proofs/Refine/CountP.lean`:
+
+- `cardInter_pair`: the count into `worksetOf lab s (s + 1)` is `pairCnt r lab[s] lab[s+1]`, which
+  counts `b` only when `b ≠ a`. The proof splits with `worksetOf_split` and uses
+  `cardInter_union_disjoint` when the two differ and `union` idempotence when they are equal.
+- `wp_cntPair`: the two bit tests (`eval_isElement` on the row) leave `cnt = pairCnt`.
+- `wp_cntBodyW`: the window loop without its `cnt = 0`, for the else branch.
+- `cntHeadP_ok`: the whole per-member count is a `CountHead` for `SpPair`. `SpPair` is `SpWin`
+  plus `split1`, `split2`, `v1` and `v2` in temporaries, and the `pairCnt` fact for a
+  two-position splitter. `wp_nontrivial` establishes it after the window scan, from the `lab`
+  the pass starts with, so later writes to `lab` during the pass do not matter.
+
+`wp_cellN` and `wp_cellLoopNL` were already generic in the count head, so they are unchanged.
+
+Counts against `guard-sl-dense` (3 rounds, total ratio / paired geomean, 214/214 outputs
+identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dpair (`&&` form, measured) | 1.056 / 1.053 | 1.057 / 1.064 | 1.056 / 1.077 |
+| **clpair (guarded ELF)** | 1.057 / 1.054 | 1.066 / 1.071 | 1.066 / 1.057 |
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-cp-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` |
+| `.lake/guard-cp-sparse/sparse` | `1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00` (unchanged) |
+
+Both guards print "Full C proof passed", with `candidateCertified` depending on
+[propext, Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align`
+lines). `c_guard.py` now defaults to `--candidate clpair`.
+
+### Ordering refine_sg's touched cells by a scan: `sgscan` (48cbca1, 8c25bf8, guarded)
+
+refine_sg sorts `HITCELL[0..hitcells-1]` with `sortints` after each splitter. When many cells
+are touched, it is cheaper to rebuild the list in order. The touched cells are exactly the
+vertices with the current `vmark1` mark, so a scan of the marks finds them in increasing order.
+At both sort sites (after `refine_sg_trivhits` and after `refine_sg_hits`):
+
+```c
+if (hitcells > 1)
+{
+    if (hitcells >= (n >> 4))
+    {
+        k = 0;
+        lj = vmark1_val;
+        for (j = 0; j < n; ++j)
+            if (vmark1[j] == lj) { HITCELL[k] = j; ++k; }
+    }
+    else sortints(HITCELL,hitcells);
+}
+```
+
+`k`, `j` and `lj` are free at both sites. `HITCELL[k] = j; ++k;` needs no SimplExpr temporary,
+unlike `HITCELL[k++] = j`, so the later temporaries keep their numbers. Thresholds and forms,
+against `guard-sl-sparse` (3 rounds, total ratio / paired geomean, 214/214 outputs identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| s4 (`n/4`) | — | 1.010 | — |
+| s16 (`n/16`) | 1.004 / 0.996 | 1.043 / 1.010 | 1.040 / 0.995 |
+| s16x (`n >> 4`, `HITCELL[k++] = j`) | 1.004 / 0.997 | 1.045 / 1.012 | 1.044 / 0.994 |
+| s16n (nontrivial site only) | — | 1.027 / 1.005 | — |
+| s16t (trivial site only) | — | 1.022 / 1.004 | — |
+| s32 | — | 1.026 / 0.999 | — |
+| s64 | — | 0.996 / 0.966 | — |
+| first guarded form (`++k`, mark reloaded per vertex; 7 rounds) | 1.004 / 0.997 | 1.020 / 0.997 | 1.009 / 0.969 |
+| ve (stop when `k == hitcells`) | 1.003 / 0.996 | 1.018 / 0.996 | 1.029 / 1.044 |
+| vbe (`lj` and early stop) | 1.006 / 0.998 | 1.038 / 1.008 | 1.011 / 0.978 |
+| vb (`lj`; 7 rounds) | 1.007 / 0.998 | 1.038 / 1.006 | 1.056 / 0.974 |
+| **sgscan (guarded ELF, = vb; 7 rounds)** | 1.007 / 0.998 | 1.038 / 1.006 | 1.037 / 1.011 |
+
+The first guarded form executed the same instructions as s16x but measured only 1.020 in cycles.
+Its register assignment differed throughout refine_sg because the temporaries are numbered
+differently. Reading the mark once into `lj` recovered the gain. The instruction counts barely
+move: the gain is in cycles.
+
+The proof is `Proofs/Sparse/Refine/Nontrivial/SortScan.lean`:
+
+- `scanTo X p` is the members of `X` below `p` in order. `scanTo_eq_sortCells` shows that
+  `scanTo X n` is `sortCells X` for a duplicate-free `X` below `n`: both lists strictly increase
+  and have the same members (`eq_of_lt_mem`).
+- `wp_scanLoop` runs the loop with invariant `HITCELL[0..] = scanTo X j`, `k = |scanTo X j|`.
+- `wp_sortOrScan` has `wp_sortHitcell`'s postcondition and also frees `j`, `k` and `lj`. It
+  needs `∀ k < n, vmark1[k] = vmark1_val ↔ k ∈ X`. The nontrivial pass gets this from
+  `hcr3.marks` and the hits scan. For the trivial pass, `trivhitsSpec` now exports the mark fact
+  that `wp_edgeLoop` already proved.
+
+The staged refine_sg allocation certificate needed a re-shard. The colour worklists grew shorter
+(1925 and 11612 steps), so `FirstBounds`/`LastBounds` now end there, and `spill_count` went
+from 15 to 18.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-sv-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` (= clpair, unchanged) |
+| `.lake/guard-sv-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` |
+
+Both guards print "Full C proof passed". The sparse `candidateCertified` depends on [propext,
+Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align` lines).
+The guarded sparse ELF is byte-identical to the measured `vb` build. `c_guard.py` now defaults
+to `--sparse sgscan`.
+
+## Round after sgscan
+
+### Profile at clpair and sgscan
+
+One pass over the 149 corpus, Mcycles, via `counters/profile.py`. The CompCert ELFs are the
+guarded `clpair` dense and `sgscan` sparse. gcc is `gcc -O2` of the same `c/opt` sources with
+the verified `nv_io.c` and the same shim (`.lake/gcc/build2.sh`). gcc inlines `refine_trivial`
+into `refine`, `bestcell` into `targetcell`, and the sparse helpers into their callers.
+
+| Dense function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 35686 | 31888 |
+| refine + refine_trivial | 22693 | 20854 |
+| bestcell (gcc: in targetcell) | 7233 | 6169 |
+| isautom | 3101 | 2637 |
+| nv_write + nv_read | 769 | 580 |
+
+| Sparse function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 10882 | 9001 |
+| refine_sg + hits + trivhits + sortints | 5669 | 4685 |
+| bestcell_sg + count (gcc: in targetcell_sg) | 1838 | 1483 |
+| nv_write | 938 | 678 |
+| cheapautom_sg + isautom_sg | 733 | 630 |
+
+### nv_write (measured, not taken)
+
+`nv_write` is 8.6% of sparse cycles. Two forms, against the sgscan/clpair guards, 5 rounds,
+total / paired geomean:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| qa | emit loop: one division (`w = v / 10; putc('0' + (v - w * 10)); v = w;`) | 1.008 / 1.010 | 1.008 / 1.009 (sparse) |
+| qb | qa, plus a one-digit fast path | 1.007 / 1.010 | 1.008 / 1.010 (sparse), 1.001 / 1.004 (dense) |
+
+CompCert already merges `w % 10` and `w / 10` into one multiply in the first loop. What is left
+is the call per byte into the trusted shim.
+
+### Two-member cells in bestcell: `bcpair` (41d9183, guarded)
+
+For each nontrivial cell `v2`, `bestcell` builds the cell's set in `workset`, finds its word
+window, and tests every earlier cell's representative row over that window. For a two-member
+cell `{lab[i], lab[i+1]}` (`ptn[i+1] <= level`), `bcpair` skips all of that:
+
+```c
+i = workperm[v2];
+if (ptn[i+1] <= level)
+{
+    wlo = lab[i];
+    wn = lab[i+1];
+    for (v1 = 0; v1 < v2; ++v1)
+    {
+        gp = GRAPHROW(g,lab[workperm[v1]],m);
+        if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn)) { ++bucket[v1]; ++bucket[v2]; }
+    }
+}
+else { /* the window path as before */ }
+```
+
+A row splits `{a, b}` (meets it and does not contain it) exactly when it holds one of `a`, `b`
+and not the other. This needs no distinctness: if `a = b` the two tests agree, and the set
+`{a}` is never split either. `wlo` and `wn` are reused as the two members, and the if/else
+form avoids `continue`. There are no new identifiers or temporaries.
+
+Against the clpair dense guard (5 rounds, total / paired geomean, 214/214 outputs identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| bpair (`continue` form, measured) | 1.112 / 1.047 | 1.109 / 1.050 | 1.096 / 1.020 |
+| bsm4 (members tested by a loop, cells up to 4) | 1.082 / 1.020 | 1.071 / 1.015 | 1.071 / 0.976 |
+| bctri (bcpair plus three-member cells) | 1.122 / 1.049 | 1.123 / 1.053 | 1.120 / 1.024 |
+| **bcpair (guarded ELF)** | 1.112 / 1.047 | 1.112 / 1.052 | 1.126 / 1.090 |
+
+`bctri` adds only 1% over `bcpair`, so it is not proved.
+
+The proof:
+
+- `Proofs/Bestcell/PairB.lean`:
+  - `pairCell_test`: for `W = worksetOf lab s (s+1)`, the condition `¬ W.interIsEmpty r ∧ ¬ W.subset r` is
+    `r.mem lab[s] ≠ r.mem lab[s+1]`.
+  - `wp_testB`: two `eval_isElement`s on the row and the `!=`.
+  - `wp_pairB` and `wp_pairsB`: the `v1` loop as the fold of `rowStep` over `W`, like `wp_pairs`.
+- `Rows.lean`:
+  - The old body is `wp_rowWin`.
+  - `wp_rowBody` evaluates `ptn[i+1]`. `i+1 < n` because `i` starts a nontrivial cell and `ptn[n-1] <= level`.
+  - `cellEnd_pair` gives `cellEnd = i+1` on the pair path.
+  - The fact that each start has `level < ptn[start]` now comes down from `wp_starts` (`mem_starts`).
+- The bestcell allocation certificate was re-checked from its new snapshot with no change to the
+  bounds.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-bp-dense/dense` | `110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0` |
+| `.lake/guard-bp-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` (= sgscan) |
+
+Both guards print "Full C proof passed", with `candidateCertified` depending on [propext,
+Classical.choice, Quot.sound], and the alignment check passes (76 and 96 lines). The guarded dense
+ELF is byte-identical to the measured `bcpair` build. `c_guard.py` now defaults to
+`--candidate bcpair`.
+
+Guard logs are now written by `.lake/tools/guards.sh TAG`. It refuses to start if any of
+`.lake/guard-TAG-{dense,sparse}` or their logs exist, and makes the logs read-only when done.
+The per-tag scripts are retired, and all existing guard logs are read-only. `guard-sv-dense.log`
+had already been overwritten by a later usage error, so the sgscan dense evidence is
+`guard-d8-dense.log`, whose ELF is byte-identical.

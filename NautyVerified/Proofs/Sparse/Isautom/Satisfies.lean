@@ -75,7 +75,8 @@ theorem rowOk_iff {n : Nat} (G : Hex.SparseGraph n) (perm : Array Nat) {c : Nat}
 
 /-- The temporaries a row of the loop changes. -/
 def RowLocal (x : ident) : Prop :=
-  x = id.pi ∨ x = id.di ∨ x = id.vi ∨ x = id.vpi ∨ x = id.j ∨ x = id.ij ∨ x = id.t1 ∨ x = id.t2
+  x = id.pi ∨ x = id.di ∨ x = id.vi ∨ x = id.vpi ∨ x = id.ij ∨ x = id.t1 ∨ x = id.t2 ∨
+    x = id.wp ∨ x = id.mark ∨ x = id.tv ∨ x = id.t3 ∨ x = id.t4
 
 instance (x : ident) : Decidable (RowLocal x) := by unfold RowLocal; infer_instance
 
@@ -252,42 +253,123 @@ theorem wp_row {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseGra
         rw [ho6 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact temps_gss _ _ _
       have hvpi6 : PTree.get id.vpi le6 = some (.Vlong (lr g.offsets[P]!)) := by
         rw [ho6 _ (by decide) (by decide)]; exact temps_gss _ _ _
-      have hL6 : LoopCtx m6 le6 G be eo bp pofs perm (g.degree c) :=
-        ⟨hf6.he, hf6.hp, hdi6, hf6.graph.earr, hf6.parr, hf6.psmall, hn31, by omega⟩
       have hsepb : 0 < cap → b ≠ be ∧ b ≠ bp := fun h0 =>
         ⟨fun h => (hsep be (.inr (.inr (.inr (.inl rfl))))).1 h0 h.symm,
          fun h => (hsep bp (.inr (.inr (.inr (.inr rfl))))).1 h0 h.symm⟩
-      wp_step
-      refine wp_markLoop hL6 hvi6 (by omega) hM6 hnc hbelow hsepb ?_
-      intro le7 m7 marks7 hM7 hhit hu7 hg7 ho7
-      have hL7 : LoopCtx m7 le7 G be eo bp pofs perm (g.degree c) :=
-        (hL6.temps ho7).mem hu7 (fun ⟨h0, h⟩ => (hsepb h0).1 h.symm) (fun ⟨h0, h⟩ => (hsepb h0).2 h.symm)
-      have hvpi7 : PTree.get id.vpi le7 = some (.Vlong (lr g.offsets[P]!)) := by
-        rw [ho7 _ (by decide)]; exact hvpi6
-      have hu : Unch m m7 (fun z => z = Block.vmark1Val ∨ (0 < cap ∧ z = b)) :=
-        hu6.trans (hu7.mono fun z hz => .inr hz)
-      have hrow : ∀ j < g.degree c, (marks7 (g.neighbor (g.offsets[P]! + j)) = st6 ↔
-          ∃ j' < g.degree c, perm[g.neighbor (g.offsets[c]! + j')]! = g.neighbor (g.offsets[P]! + j)) :=
-        fun j hj => hhit _ (by
-          have : g.neighbor (g.offsets[P]! + j) < n := neighbor_lt G (by omega)
-          omega)
-      refine wp_checkLoop hL7 hvpi7 (by omega) hM7 hnc ?_ ?_
-      · intro hall le8 ho8
-        simp only [E0_append]
-        refine hQn (fun _ => (rowOk_iff G perm hc hP hdeg).2 fun j hj => (hrow j hj).1 (hall j hj))
-          le8 m7 st6 marks7 hM7 hu (fun z h => hg7 _ (hg6 _ h)) fun x hx => ?_
-        have hx1 : x ≠ id.j := fun h => hx (by subst h; decide)
-        have hx2 : x ≠ id.t1 := fun h => hx (by subst h; decide)
-        have hx3 : x ≠ id.ij := fun h => hx (by subst h; decide)
-        rw [ho8 x hx1, ho7 x hx1, ho6 x hx2 hx3]
+      -- the temporaries outside the row are those of `le`
+      have hback : ∀ x, ¬ RowLocal x → PTree.get x le6 = PTree.get x le := fun x hx => by
+        rw [ho6 x (fun h => hx (by subst h; decide)) (fun h => hx (by subst h; decide))]
         simp only [le5, le4, le3, le2, le1]
         rw [temps_gso _ _ (fun h => hx (by subst h; decide)), temps_gso _ _ (fun h => hx (by subst h; decide)),
           temps_gso _ _ (fun h => hx (by subst h; decide)), temps_gso _ _ (fun h => hx (by subst h; decide)),
           temps_gso _ _ (fun h => hx (by subst h; decide))]
+      wp_step; wp_step
+      apply wp_if_eval
+      rw [Exec.evalExpr, show Exec.evalExpr sge empty_env le6 m6 (tv id.di) = _ from hdi6]
+      simp only [Exec.evalExpr, typeof, cop]
+      rw [ir_lt (a := (0 : Int)) (b := (g.degree c : Int)) ⟨by decide, by decide⟩ ⟨by omega, by omega⟩]
+      by_cases hD0 : 0 < g.degree c
+      rotate_left
+      · rw [show decide ((0 : Int) < (g.degree c : Int)) = false from decide_eq_false (by omega)]
+        simp (config := {decide := true}) only [cop, ite_false]
+        apply wp_skip
+        exact hQn (fun _ => (rowOk_iff G perm hc hP hdeg).2 fun j hj =>
+          absurd (show j < g.degree c from hj) (by omega))
+          le6 m6 st6 marks6 hM6 hu6 hg6 hback
+      rw [show decide ((0 : Int) < (g.degree c : Int)) = true from decide_eq_true (by omega)]
+      simp (config := {decide := true}) only [cop, ite_true]
+      have hcap0 : 0 < cap := by omega
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      rw [eval_vmark1 (hM6.dyn.ptr hcap0)]
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      rw [Exec.evalExpr, eval_val hM6.valLd]
+      simp only [typeof, Search.cast_ss]
+      rw [Search.sign_ext16_ir (by omega) (by have := hM6.val32; omega)]
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      let le8 := PTree.set id.tv (.Vint (ir st6)) (PTree.set id.mark (.Vptr b Ptrofs.zero) le6)
+      have hback8 : ∀ x, ¬ RowLocal x → PTree.get x le8 = PTree.get x le := fun x hx => by
+        rw [temps_gso _ _ (fun h => hx (by subst h; decide)), temps_gso _ _ (fun h => hx (by subst h; decide))]
+        exact hback x hx
+      have hf8 : Frame m6 le8 G bsg sofs bv vo bd dofs be eo bp pofs perm :=
+        hf6.temps fun x hx => by
+          rw [temps_gso _ _ (fun h => hx (by subst h; decide)), temps_gso _ _ (fun h => hx (by subst h; decide))]
+      have hvi8 : PTree.get id.vi le8 = some (.Vlong (lr g.offsets[c]!)) := by
+        rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hvi6
+      rw [eval_wpInit hf8.he hvi8]
+      let le9 := PTree.set id.wp (.Vptr be (wpOf eo g.offsets[c]!)) le8
+      have hL9 : LoopCtx m6 le9 G be eo bp pofs perm (g.degree c) :=
+        ⟨by rw [temps_gso _ _ (by decide)]; exact hf8.he, by rw [temps_gso _ _ (by decide)]; exact hf8.hp,
+          hf6.graph.earr, hf6.parr, hf6.psmall, hn31, by omega⟩
+      wp_step
+      refine wp_markLoop hL9 hD0 (temps_gss _ _ _)
+        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi6)
+        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact temps_gss _ _ _)
+        (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)
+        (by omega) hM6 hnc hbelow hsepb ?_
+      intro le10 m10 marks10 hM10 hhit hu10 hg10 ho10
+      have hS10 : ∀ z, z = bsg ∨ z = bv ∨ z = bd ∨ z = be ∨ z = bp → ¬ (0 < cap ∧ z = b) :=
+        fun z hz h => hsepS z hz (.inr h)
+      have hf10 : Frame m10 le10 G bsg sofs bv vo bd dofs be eo bp pofs perm :=
+        (hf8.mem hu10 hS10).temps fun x hx => by
+          rw [ho10 x (fun h => hx (by unfold LoopLocal at h; rcases h with h | h | h | h <;> subst h <;> decide)),
+            temps_gso _ _ (fun h => hx (by subst h; decide))]
+      have hvpi10 : PTree.get id.vpi le10 = some (.Vlong (lr g.offsets[P]!)) := by
+        rw [ho10 _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+          temps_gso _ _ (by decide)]; exact hvpi6
+      have hpi10 : PTree.get id.pi le10 = some (.Vint (ir P)) := by
+        rw [ho10 _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+          temps_gso _ _ (by decide), ho6 _ (by decide) (by decide)]
+        simp only [le5, le4]
+        rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hpi3
+      have hmk10 : PTree.get id.mark le10 = some (.Vptr b Ptrofs.zero) := by
+        rw [ho10 _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
+        exact temps_gss _ _ _
+      have htv10 : PTree.get id.tv le10 = some (.Vint (ir st6)) := by
+        rw [ho10 _ (by decide), temps_gso _ _ (by decide)]; exact temps_gss _ _ _
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      rw [eval_wpInit hf10.he hvpi10]
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      rw [eval_tidx (ge := sge) hf10.graph.darr hn31 (by rw [temps_gso _ _ (by decide)]; exact hf10.hd)
+        rfl rfl (tv id.pi) P hP (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide)]; exact hpi10)
+        rfl, dVals_eq]
+      rw [show (Graph.ofGraph G).degree P = g.degree c from hdeg]
+      let le12 := PTree.set id.di (.Vint (ir (g.degree c)))
+        (PTree.set id.wp (.Vptr be (wpOf eo g.offsets[P]!)) le10)
+      have hL12 : LoopCtx m10 le12 G be eo bp pofs perm (g.degree c) :=
+        ⟨by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hf10.he,
+          by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hf10.hp,
+          hf10.graph.earr, hf10.parr, hf10.psmall, hn31, by omega⟩
+      have hu : Unch m m10 (fun z => z = Block.vmark1Val ∨ (0 < cap ∧ z = b)) :=
+        hu6.trans (hu10.mono fun z hz => .inr hz)
+      have hrow : ∀ j < g.degree c, (marks10 (g.neighbor (g.offsets[P]! + j)) = st6 ↔
+          ∃ j' < g.degree c, perm[g.neighbor (g.offsets[c]! + j')]! = g.neighbor (g.offsets[P]! + j)) :=
+        fun j hj => hhit _ (by
+          have : g.neighbor (g.offsets[P]! + j) < n := neighbor_lt G (by omega)
+          omega)
+      refine wp_checkLoop hL12 hD0
+        (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _) (temps_gss _ _ _)
+        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hmk10)
+        (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact htv10)
+        (by omega) hM10 hnc ?_ ?_
+      · intro hall le13 ho13
+        simp only [E0_append]
+        refine hQn (fun _ => (rowOk_iff G perm hc hP hdeg).2 fun j hj => (hrow j hj).1 (hall j hj))
+          le13 m10 st6 marks10 hM10 hu (fun z h => hg10 _ (hg6 _ h)) fun x hx => ?_
+        have hxl : ¬ LoopLocal x := fun h => hx (by
+          unfold LoopLocal at h; rcases h with h | h | h | h <;> subst h <;> decide)
+        rw [ho13 x hxl, temps_gso _ _ (fun h => hx (by subst h; decide)),
+          temps_gso _ _ (fun h => hx (by subst h; decide)), ho10 x hxl,
+          temps_gso _ _ (fun h => hx (by subst h; decide))]
+        exact hback8 x hx
       · rintro ⟨j, hj, hne⟩
         simp only [E0_append]
-        refine hQr (fun hok => hne ((hrow j hj).2 ((rowOk_iff G perm hc hP hdeg).1 hok j hj))) hfix
-          m7 st6 marks7 hM7 hu (fun z h => hg7 _ (hg6 _ h))
+        exact hQr (fun hok => hne ((hrow j hj).2 ((rowOk_iff G perm hc hP hdeg).1 hok j hj))) hfix
+          m10 st6 marks10 hM10 hu (fun z h => hg10 _ (hg6 _ h))
     · rw [show decide ((g.degree P : Int) = g.degree c) = false from decide_eq_false (by omega)]
       simp (config := {decide := true}) only [cop, ite_true]
       wp_step; wp_step

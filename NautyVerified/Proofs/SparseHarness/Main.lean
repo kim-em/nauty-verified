@@ -5,8 +5,9 @@ import NautyVerified.Proofs.Search.EmitSparse
 # `sparse_main`'s `main`, relative to `sparsenautySpec`
 
 `sparse_main_satisfies`: from the sparse program's initial memory, reading
-the numbers `ins` that encode `G` (`Statement.SparseEncodes`), `main`
-returns 0 with a trace whose reads are `ins` and whose writes are
+the numbers `ins` that encode `G` (`Statement.SparseEncodes`) through the
+segments `W 0, W 1, ...` of the input (`IO.SegsFor`), `main` returns 0 with a
+trace whose reads are those segments and whose writes are
 `Statement.expectedSparse G`, given that `sparsenauty` satisfies
 `sparsenautySpec` for the generators `gens` whose words are
 `expectedSparse`'s first block (`autosWordsS G`), and that `G` has fewer
@@ -23,7 +24,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Harness (tv za IOEnv wp_rdG wp_zaG Reads rdTr signed_lr Since NewIn
+open NautyVerified.Proofs.Harness (tv za IOEnv wp_rdG wp_zaG Reads rdTr signed_lr seg_lr Since NewIn
   colours)
 open NautyVerified.Proofs.Search (Emits gensWords)
 open NautyVerified.Proofs.Sparse (sgTy)
@@ -108,12 +109,13 @@ theorem input_eq {n k : Nat} (G : Sparse.Colored n k) :
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 2000000 in
 theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat))
-    (ins : List Int) (hins : Statement.SparseEncodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
+    (ins : List Int) (W : Nat → List Int) (hW : Proofs.IO.SegsFor W 0 ins)
+    (hins : Statement.SparseEncodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
     (hkmax : k ≤ Statement.maxN)
     (hgens : gensWords gens n = autosWordsS G)
     (hsn : ∀ gl bg bl bp bo bst bc, Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
       (Sparsenauty.sparsenautySpec G gens gl bg bl bp bo bst bc)) :
-    Satisfies Statement.xi sparseGe (.Internal sparse.fn.main) (sparseMainSpec G ins) := by
+    Satisfies Statement.xi sparseGe (.Internal sparse.fn.main) (sparseMainSpec G ins W) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bst bsg bc, e = envS bst bsg bc ∧
     le = create_undef_temps sparse.fn.main.fn_temps ∧ Genv.init_mem sparseProg = some m₀ ∧
     Since m₀ m ∧ (∀ z ∈ [bst, bsg, bc], NewIn m₀ m z) ∧ [bst, bsg, bc].Pairwise (· ≠ ·) ∧
@@ -168,9 +170,13 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
     have hEn : ∀ x, x ≠ sparse.id.canong → x ≠ sparse.id.sg → x ≠ dense.id.stats →
         PTree.get x (envS bst bsg bc) = none := fun x h1 h2 h3 => by
       rw [PTree.gso _ _ h1, PTree.gso _ _ h2, PTree.gso _ _ h3]; rfl
+    have hW' := hW
+    rw [hins, ← input_eq] at hW'
+    have hsg0 : Proofs.IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (n : Int)))) (W 0) :=
+      seg_lr (by omega) (by omega) hW'.left.head
     apply wp_seq; apply wp_seq; apply wp_seq; apply wp_seq; apply wp_skip
     simp only [seqPost, Post.after, E0_append]
-    refine wp_rdG ioSparse (idOf 703) (lr (n : Int)) (hEn _ (by decide) (by decide) (by decide)) ?_
+    refine wp_rdG ioSparse (idOf 703) (lr (n : Int)) _ hsg0 (hEn _ (by decide) (by decide) (by decide)) ?_
     apply wp_set_eval
     rw [show Exec.evalExpr sparseGe (envS bst bsg bc) (PTree.set (idOf 703) (.Vlong (lr (n : Int)))
         (create_undef_temps sparse.fn.main.fn_temps)) m
@@ -234,7 +240,7 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
     refine wp_restS G gens ioSparse hn0 hmax hk hE hsn hm₀ S4.1 S4.2 ?_ ?_ (pr nst.2 hfst) (pr nsg.2 hfsg)
       (pr nc.2 hfc) (PTree.gso _ _ (by decide) |>.trans (PTree.gso _ _ (by decide)) |>.trans (PTree.gss _ _ _))
       (PTree.gso _ _ (by decide) |>.trans (PTree.gss _ _ _)) (PTree.gss _ _ _) hEn
-      (fun m' a b c => free_envS (Ne.symm e23) (Ne.symm e13) (Ne.symm e12) a b c)
+      (fun m' a b c => free_envS (Ne.symm e23) (Ne.symm e13) (Ne.symm e12) a b c) hW'.right
       (by simp (config := {decide := true}) only [temps_gso]; exact hn)
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
@@ -256,13 +262,13 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
         ⟨f2.ne v1, f3.ne (f2.grow _ v1), f4.ne (f3.grow _ (f2.grow _ v1))⟩,
         ⟨f3.ne v2, f4.ne (f3.grow _ v2)⟩, f4.ne v3, fun _ h => h.elim⟩
     · intro t1 t2 m' hr hw
-      show (sparseMainSpec G _).post [] m₀ (rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2)) _ m'
-      have hrd : Reads (rdTr (lr (n : Int))) [(n : Int)] := by
-        have := Reads.one (lr (n : Int))
+      show (sparseMainSpec G _ W).post [] m₀ (rdTr (W 0) ++ E0 ++ (t1 ++ t2)) _ m'
+      have hrd : Reads W 0 (rdTr (W 0)) [(n : Int)] := by
+        have := Reads.one (lr (n : Int)) hsg0
         rwa [signed_lr (by omega) (by omega)] at this
       have hR := hrd.append hr
-      have eT : rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2) =
-          (rdTr (lr (n : Int)) ++ t1) ++ (t2 ++ E0) := by
+      have eT : rdTr (W 0) ++ E0 ++ (t1 ++ t2) =
+          (rdTr (W 0)) ++ t1 ++ (t2 ++ E0) := by
         rw [append_E0, append_E0, trace_append_assoc]
       obtain ⟨hw1, hw2, hw3⟩ := hw
       refine ⟨rfl, ?_, ?_, ?_⟩

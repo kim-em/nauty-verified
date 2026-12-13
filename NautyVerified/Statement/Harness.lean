@@ -15,10 +15,17 @@ This module fixes
 * `Encodes G ins`: the numbers read encode the coloured graph `G`;
 * `reads t`, `writes t`: the bytes `nv_getc` returned and the bytes passed to
   `nv_putc` in the trace `t`;
-* `Consistent ins beh`: in the behaviour `beh`, the bytes `nv_getc` returned
-  follow `render ins`, the numbers `ins` in decimal, one per line, and every
-  read of nauty's volatile `nauty_kill_request` returned 0 (nothing asked
-  nauty to stop);
+* `InputText ins s`: the bytes `s` are a text that `nv_read` parses as the
+  numbers `ins`, in the grammar of C's `scanf("%ld")`. White space (space,
+  `\t`, `\n`, `\v`, `\f`, `\r`) may come before each number. A number is an
+  optional `+` or `-` and then one or more decimal digits; leading zeros are
+  allowed. Consecutive numbers are separated by at least one white-space
+  byte. The last number ends at the end of the text or at any byte that is not
+  a digit, and whatever follows it is never read;
+* `Consistent ins beh`: in the behaviour `beh`, the values `nv_getc` returned
+  are a prefix of the bytes of one such text, followed by -1 (end of input),
+  and every read of nauty's volatile `nauty_kill_request` returned 0 (nothing
+  asked nauty to stop);
 * `expected G`: the numbers the harness writes when nauty computes what
   HexGraphIso's search computes on `G`; the theorems say the program writes
   the bytes `render (expected G)`.
@@ -66,8 +73,38 @@ def writes : trace → List Nat
       else writes t
   | _ :: t => writes t
 
-/-- The input text of the numbers `ins`, as the byte values `nv_getc` returns. -/
-def inputBytes (ins : List Int) : List Int := (render ins).map (fun b : Nat => (b : Int))
+/-! ## The input text -/
+
+/-- C's `isspace` in the "C" locale: space, `\t`, `\n`, `\v`, `\f`, `\r`. -/
+def IsSpace (b : Nat) : Prop := b = 32 ∨ (9 ≤ b ∧ b ≤ 13)
+
+/-- A decimal digit, `0` to `9`. -/
+def IsDigit (b : Nat) : Prop := 48 ≤ b ∧ b ≤ 57
+
+/-- The value of decimal digit bytes, most significant first, leading zeros allowed. -/
+def digitsValue (ds : List Nat) : Nat := ds.foldl (fun v b => 10 * v + (b - 48)) 0
+
+/-- `Token x w`: the bytes `w` are white space, an optional `+` or `-`, then
+one or more digits, and they denote `x`. -/
+def Token (x : Int) (w : List Nat) : Prop :=
+  ∃ sp sg ds, w = sp ++ sg ++ ds ∧ (∀ b ∈ sp, IsSpace b) ∧ (sg = [] ∨ sg = [43] ∨ sg = [45]) ∧
+    ds ≠ [] ∧ (∀ b ∈ ds, IsDigit b) ∧
+    x = if sg = [45] then -(digitsValue ds : Int) else digitsValue ds
+
+/-- `Tokens l s`: the text `s` starts with the numbers `l`. Each is a `Token`.
+Each but the last is followed by one white-space byte. The last is followed by
+the end of the text or by a byte that is not a digit. Anything may come after
+that. -/
+def Tokens : List Int → List Nat → Prop
+  | [], _ => True
+  | [x], s => ∃ w r, s = w ++ r ∧ Token x w ∧ ∀ b r', r = b :: r' → ¬ IsDigit b
+  | x :: y :: l, s => ∃ w b r, s = w ++ b :: r ∧ Token x w ∧ IsSpace b ∧ Tokens (y :: l) r
+
+/-- `s` is an input text of the numbers `ins`: bytes, which start with `ins`. -/
+def InputText (ins : List Int) (s : List Nat) : Prop := (∀ b ∈ s, b < 256) ∧ Tokens ins s
+
+/-- What `nv_getc` returns on the text `s`: its bytes, then -1 (end of input). -/
+def stream (s : List Nat) : List (Option Int) := s.map (fun b : Nat => some (b : Int)) ++ [some (-1)]
 
 /-- Every volatile read in the trace returned 0. -/
 def VloadsZero (t : trace) : Prop :=
@@ -75,12 +112,13 @@ def VloadsZero (t : trace) : Prop :=
     ev = .EVint Lib.Integers.Int.zero
 
 /-- The behaviour is consistent with the input `ins` and with nobody setting
-`nauty_kill_request`: every finite part of its trace read a prefix of the
-text `render ins` and read 0 from every volatile location. -/
+`nauty_kill_request`: there is one input text `s` of `ins` such that every
+finite part of the trace read a prefix of what `nv_getc` returns on `s`, and
+read 0 from every volatile location. -/
 def Consistent (ins : List Int) : program_behavior → Prop
   | .Terminates t _ | .Diverges t | .Goes_wrong t =>
-      reads t <+: (inputBytes ins).map some ∧ VloadsZero t
-  | .Reacts T => ∀ k, reads ((List.range k).map T) <+: (inputBytes ins).map some ∧
+      ∃ s, InputText ins s ∧ reads t <+: stream s ∧ VloadsZero t
+  | .Reacts T => ∃ s, InputText ins s ∧ ∀ k, reads ((List.range k).map T) <+: stream s ∧
       VloadsZero ((List.range k).map T)
 
 /-! ## Output -/

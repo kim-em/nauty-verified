@@ -7,8 +7,9 @@ import NautyVerified.Statement.Dense
 
 `main_satisfies`: from the program's initial memory, reading the numbers
 `ins` that encode `G` (`Statement.Encodes`: each edge once, in one
-orientation, so the edge count fits in an `int`), `main` returns 0 with a trace whose reads
-are `ins` and whose writes are `Statement.expected G`, given that
+orientation, so the edge count fits in an `int`) through the segments
+`W 0, W 1, ...` of the input (`IO.SegsFor`), `main` returns 0 with a trace
+whose reads are those segments and whose writes are `Statement.expected G`, given that
 `densenauty` satisfies `densenautySpec` for the generators `gens` whose
 words are `expected`'s first block. The facts about HexGraphIso's result that
 the output loops need (`ResultFacts G`) are `resultFacts`.
@@ -101,18 +102,20 @@ volatile loads). -/
 def IOOnly (t : trace) : Prop :=
   ∀ ev ∈ (show List event from t), ∃ name args res, ev = .Event_syscall name args res
 
-/-- `main` from the initial memory. -/
-def mainSpec {n k : Nat} (G : Colored n k) (ins : List Int) : FunSpec where
+/-- `main` from the initial memory, reading the numbers `ins` through the
+segments `W 0, W 1, ...`. -/
+def mainSpec {n k : Nat} (G : Colored n k) (ins : List Int) (W : Nat → List Int) : FunSpec where
   pre args m := args = [] ∧ Genv.init_mem Init.prog = some m
-  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = (Statement.inputBytes ins).map some ∧
+  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = (IO.segsAt W 0 ins.length).map some ∧
     Statement.writes t = Statement.render (Statement.expected G) ∧ Statement.VloadsZero t
 
-theorem Reads.ioOnly {t : trace} {l : List Int} (h : Reads t l) : IOOnly t := by
+theorem Reads.ioOnly {W : Nat → List Int} {o : Nat} {t : trace} {l : List Int} (h : Reads W o t l) :
+    IOOnly t := by
   induction h with
   | nil => intro ev hev; exact absurd hev (by simp)
-  | cons x _ ih =>
+  | cons x _ _ ih =>
     intro ev hev
-    have hev' : ev ∈ List.map IO.getcEv _ ++ _ := hev
+    have hev' : ev ∈ List.map IO.getcEvI _ ++ _ := hev
     rcases List.mem_append.1 hev' with h | h
     · obtain ⟨b, -, rfl⟩ := List.mem_map.1 h
       exact ⟨_, _, _, rfl⟩
@@ -234,12 +237,12 @@ theorem expected_eq {n k : Nat} (G : Colored n k) :
 
 set_option maxRecDepth 100000 in
 theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (ins : List Int)
-    (hins : Statement.Encodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
+    (W : Nat → List Int) (hW : IO.SegsFor W 0 ins) (hins : Statement.Encodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
     (hkmax : k ≤ Statement.maxN)
     (hgens : gensWords gens n = autosWords G)
     (hdn : ∀ bg bl bp bo bst bc, Satisfies Statement.xi ge (.Internal dense.fn.densenauty)
       (densenautySpec G gens bg bl bp bo bst bc)) :
-    Satisfies Statement.xi ge (.Internal dense.fn.main) (mainSpec G ins) := by
+    Satisfies Statement.xi ge (.Internal dense.fn.main) (mainSpec G ins W) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bst, e = envOf bst ∧
     le = create_undef_temps dense.fn.main.fn_temps ∧ Genv.init_mem Init.prog = some m₀ ∧
     Since m₀ m ∧ ¬ Mem.valid_block m₀ bst ∧ Mem.valid_block m bst ∧
@@ -270,9 +273,17 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
     have hN : n < 2147483648 := by omega
     have hE : ∀ x, x ≠ dense.id.stats → PTree.get x (envOf bst) = none := fun x hx => by
       rw [PTree.gso _ _ hx]; rfl
+    have hins : [(n : Int)] ++ (List.finRange n).map (fun v => ((G.coloring.cells.get v).val : Int)) ++
+        [(es.length : Int)] ++ es.flatMap (fun e => [(e.1.val : Int), (e.2.val : Int)]) =
+        (n : Int) :: ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
+          edgeIns es es.length) := by
+      simp [colours, edgeIns, List.map_map, Function.comp_def]
+    rw [hins] at hW
+    have hsn : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (n : Int)))) (W 0) :=
+      seg_lr (by omega) (by omega) hW.head
     apply wp_seq; apply wp_seq; apply wp_seq; apply wp_seq; apply wp_skip
     simp only [seqPost, Post.after, E0_append]
-    refine wp_rd (idOf 703) (lr (n : Int)) (hE _ (by decide)) ?_
+    refine wp_rd (idOf 703) (lr (n : Int)) _ hsn (hE _ (by decide)) ?_
     apply wp_set_eval
     rw [show Exec.evalExpr ge (envOf bst) (PTree.set (idOf 703) (.Vlong (lr (n : Int)))
         (create_undef_temps dense.fn.main.fn_temps)) m
@@ -393,7 +404,7 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (by simp (config := {decide := true}) only [temps_gss])
-      a1 a2 a3 a4 a5 a6 ?_
+      a1 a2 a3 a4 a5 a6 hW.tail ?_
     · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
       exact ⟨⟨hnb, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ vs0))))⟩, ⟨n1, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ v1))))⟩,
         ⟨n2, g6 _ (g5 _ (g4 _ (g3 _ v2)))⟩, ⟨n3, g6 _ (g5 _ (g4 _ v3))⟩, ⟨n4, g6 _ (g5 _ v4)⟩,
@@ -403,19 +414,19 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
       exact ⟨⟨d01, d02, d03, d04, d05, d06⟩, ⟨d12, d13, d14, d15, d16⟩, ⟨d23, d24, d25, d26⟩,
         ⟨d34, d35, d36⟩, ⟨d45, d46⟩, d56, fun _ h => h.elim⟩
     · intro t1 t2 m' hr hw
-      show (mainSpec G _).post [] m₀ (rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2)) _ m'
-      have hrd : Reads (rdTr (lr (n : Int))) [(n : Int)] := by
-        have := Reads.one (lr (n : Int))
+      show (mainSpec G _ W).post [] m₀ (rdTr (W 0) ++ E0 ++ (t1 ++ t2)) _ m'
+      have hrd : Reads W 0 (rdTr (W 0)) [(n : Int)] := by
+        have := Reads.one (lr (n : Int)) hsn
         rwa [signed_lr (by omega) (by omega)] at this
       have hR := hrd.append hr
-      have eT : rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2) =
-          (rdTr (lr (n : Int)) ++ t1) ++ (t2 ++ E0) := by
+      have eT : rdTr (W 0) ++ E0 ++ (t1 ++ t2) =
+          (rdTr (W 0) ++ t1) ++ (t2 ++ E0) := by
         rw [append_E0, append_E0, trace_append_assoc]
       obtain ⟨hw1, hw2, hw3⟩ := hw
       refine ⟨rfl, ?_, ?_, ?_⟩
       · rw [eT, hR.reads, append_E0, hw2]
         show _ ++ ([] : List (Option Int)) = _
-        simp [colours, edgeIns, List.map_map, Function.comp_def]
+        rw [List.append_nil, hins]; rfl
       · rw [eT, hR.writes, append_E0, hw1, hgens, expected_eq]
       · rw [eT, append_E0]
         intro c i o ev hm

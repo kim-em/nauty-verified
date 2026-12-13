@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Sparse.Testcanlab.Syntax
 import NautyVerified.Proofs.Sparse.Freedyn
+import NautyVerified.Proofs.DoWhile
 
 /-!
 # `bestcell_sg`, factored
@@ -61,7 +62,9 @@ abbrev ep : Common.AST.ident := sparse.id.ep
 /-- The call's result in `bestcell_sg`. -/
 abbrev tc : Common.AST.ident := idOf 714
 /-- `hitcells++`'s old value in `bestcell_sg_count`. -/
-abbrev ch : Common.AST.ident := idOf 703
+abbrev ch : Common.AST.ident := idOf 704
+abbrev td : Common.AST.ident := idOf 703
+abbrev th : Common.AST.ident := idOf 705
 end id
 
 /-- `w[a]` for the `int *` global `w`. -/
@@ -148,11 +151,8 @@ abbrev hitBody : statement :=
           (sk (.Sassign (iat id.hts (tv id.k)) (.Ebinop .Oadd (iat id.hts (tv id.k)) (ci 1 tint) tint))))
         .Sskip)))
 
-/-- `for (; di > 0; --di) body` -/
-abbrev downLoop (body : statement) : statement :=
-  .Sloop
-    (.Ssequence (sk (.Sifthenelse (.Ebinop .Ogt (tv id.di) (ci 0 tint) tint) .Sskip .Sbreak)) body)
-    (sk (.Sset id.di (.Ebinop .Osub (tv id.di) (ci 1 tint) tint)))
+/-- `if (di > 0) do body while (--di > 0);` -/
+abbrev downLoop (body : statement) : statement := DoWhile.doDown id.di id.td body
 
 /-- `k = stack[h]; if (hts[k] < sz[k]) ++cnt; hts[k] = 0;` -/
 abbrev listBody : statement :=
@@ -164,22 +164,18 @@ abbrev listBody : statement :=
         .Sskip))
       (sk (.Sassign (iat id.hts (tv id.k)) (ci 0 tint))))
 
-/-- `for (h = 0; h < hitcells; ++h) s` -/
-abbrev hloop (s : statement) : statement :=
-  .Ssequence
-    (sk (.Sset id.h (ci 0 tint)))
-    (.Sloop
-      (.Ssequence (sk (.Sifthenelse (.Ebinop .Olt (tv id.h) (tv id.hitcells) tint) .Sskip .Sbreak)) s)
-      (sk (.Sset id.h (.Ebinop .Oadd (tv id.h) (ci 1 tint) tint))))
+/-- `if (hitcells > 0) do s while (++h < hitcells);` -/
+abbrev hloop (s : statement) : statement := DoWhile.doUp id.h id.th id.hitcells s
 
 /-- `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`:
-`hitcells = 0; ep = e + vi; downLoop hitBody; cnt = 0; hloop listBody; return cnt;` -/
+`hitcells = 0; ep = e + vi; downLoop hitBody; cnt = 0; h = 0; hloop listBody; return cnt;` -/
 abbrev countBody : statement :=
   .Ssequence (sk (.Sset id.hitcells (ci 0 tint)))
     (.Ssequence (sk (.Sset id.ep (.Ebinop .Oadd (pi id.e) (tl id.vi) (tptr tint))))
       (.Ssequence (downLoop hitBody)
         (.Ssequence (sk (.Sset id.cnt (ci 0 tint)))
-          (.Ssequence (hloop listBody) (sk (.Sreturn (some (tv id.cnt))))))))
+          (.Ssequence (sk (.Sset id.h (ci 0 tint)))
+            (.Ssequence (hloop listBody) (sk (.Sreturn (some (tv id.cnt)))))))))
 
 /-- The call type of `bestcell_sg_count`. -/
 abbrev countTy : Cfrontend.Ctypes.type :=

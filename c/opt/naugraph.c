@@ -662,15 +662,18 @@ cheapautom(int *ptn, int level, boolean digraph, int n)
 
     k = n;
     nnt = 0;
-    for (i = 0; i < n; ++i)
-    {
-        --k;
-        if (ptn[i] > level)
+    i = 0;
+    if (n > 0)
+        do
         {
-            ++nnt;
-            while (ptn[++i] > level) {}
-        }
-    }
+            --k;
+            if (ptn[i] > level)
+            {
+                ++nnt;
+                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
 
     return (k <= nnt + 1 || k <= 4);
 }
@@ -724,6 +727,23 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
 
     for (v2 = 1; v2 < nnt; ++v2)
     {
+        i = workperm[v2];
+        if (ptn[i+1] <= level)
+        {
+            wlo = lab[i];
+            wn = lab[i+1];
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,lab[workperm[v1]],m);
+                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))
+                {
+                    ++bucket[v1];
+                    ++bucket[v2];
+                }
+            }
+        }
+        else
+        {
         EMPTYSET(workset,m);
         i = workperm[v2] - 1;
         do
@@ -753,6 +773,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
                 ++bucket[v1];
                 ++bucket[v2];
             }
+        }
         }
     }
 

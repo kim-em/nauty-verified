@@ -46,7 +46,11 @@ The project checks that its theorems depend only on `propext`, `Classical.choice
 
 Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
 (preprocessor, parser, elaboration); CompCert4Lean's x86-64 assembly semantics,
-assembly expansion and printer; the assembler and linker; the identifier
+assembly expansion and printer; `scripts/align_functions.py`, which only raises each
+function's start alignment in the printed assembly from 16 to 64 bytes (alignment only adds
+padding between functions that is never executed, so it does not change the program's
+behaviour; `scripts/check_align_diff.py` checks on every build that only `.align` lines
+changed); the assembler and linker; the identifier
 renaming and C linking that combine the translation units into one program
 (`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
 `c/harness/io_stdio.c`, the byte shim, which implements `nv_getc` (the next
@@ -57,9 +61,16 @@ contract in full; and CompCert's memory model, in which allocation never fails
 and the stack is unbounded.
 
 The parsing and printing of numbers (`nv_read` and `nv_write`, in
-`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes:
-the input is the text `render ins` of the numbers `ins`, one decimal per line,
-and the output is the text `render (expected G)`.
+`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes.
+The input is any text in which the numbers `ins` appear in order as
+`scanf("%ld")` reads them (`InputText` in `NautyVerified/Statement/Harness.lean`):
+each number may be preceded by white space (space, `\t`, `\n`, `\v`, `\f`,
+`\r`), has an optional `+` or `-` and one or more decimal digits, leading zeros
+allowed; two numbers are separated by at least one white-space byte; the last
+number ends at the end of the input or at any byte that is not a digit, and
+nothing after that byte is read. The values are those of `ins`, which the
+encoding keeps well inside the range of `long`. The output is the text
+`render (expected G)`, one decimal per line.
 
 nauty reads `firstcode[0]` without writing it (nauty.c:884), which CompCert's
 semantics treats as undefined behaviour. All allocations therefore go through

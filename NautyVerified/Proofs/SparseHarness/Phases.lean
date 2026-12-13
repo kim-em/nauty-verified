@@ -78,6 +78,9 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
       Mem.range_perm m' bc (zOfInt 0) (zOfInt 80) .Cur .Freeable →
       Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable →
       ∃ m'', Mem.free_list m' (blocks_of_env sparseGe e) = some m'')
+    {W : Nat → List Int} {o : Nat}
+    (hW : IO.SegsFor W o ((colours G.toDense).map (fun c : Nat => (c : Int)) ++
+        ((degs G.graph).map (fun c : Nat => (c : Int)) ++ (nbrList G.graph).map (fun c : Nat => (c : Int)))))
     (hn : PTree.get sparse.id.n le = some (.Vint (ir n)))
     (hcol : PTree.get sparse.id.colour le = some (.Vptr bcol Ptrofs.zero))
     (hlab : PTree.get sparse.id.lab le = some (.Vptr bl Ptrofs.zero))
@@ -87,7 +90,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
     (hlz : ArrayAt m .Mint32 bl 0 (fun _ => .Vint (ir 0)) n)
     (hpz : ArrayAt m .Mint32 bp 0 (fun _ => .Vint (ir 0)) n)
     (hoz : ArrayAt m .Mint32 bo 0 (fun _ => .Vint (ir 0)) n)
-    (hQ : ∀ t1 t2 m', Reads t1 ((colours G.toDense).map (fun c : Nat => (c : Int)) ++
+    (hQ : ∀ t1 t2 m', Reads W o t1 ((colours G.toDense).map (fun c : Nat => (c : Int)) ++
         ((degs G.graph).map (fun c : Nat => (c : Int)) ++ (nbrList G.graph).map (fun c : Nat => (c : Int)))) →
       Emits t2 (gensWords gens n ++ outWordsS G) → Q.ret (t1 ++ t2) (.Vint (ir 0)) m') :
     Wp Statement.xi sparseGe sparse.fn.main restS Q e le m := by
@@ -110,7 +113,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
   have hcs : ∀ j < n, (colours G.toDense)[j]! < 2147483648 := fun j hj => by
     have := keyOf_bound G.toDense hj; simp only [Harness.keyOf] at this; omega
   refine wp_coloursG io (idOf 708) (by decide) (by decide) (by decide) (by decide) (colours G.toDense)
-    (colours_length _) hN hcs he (by rw [temps_gso _ _ (by decide)]; exact hcol)
+    (colours_length _) hN hcs hW.left he (by rw [temps_gso _ _ (by decide)]; exact hcol)
     (by rw [temps_gso _ _ (by decide)]; exact hn) (temps_gss _ _ _)
     (hcz.congr (ints_prefixArr_zero _ n)) fun t1 le1 m1 hr1 hca1 hu1 hg1 hmx1 ho1 => ?_
   simp only [seqPost, Post.after]
@@ -121,7 +124,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
   have hgsg1 : SgAt m1 bsg (fun _ => none) := sgAt_perm (Harness.Unch.range_perm hu1 d13 hfsg)
   have hgc1 : SgAt m1 bc (fun _ => none) := sgAt_perm (Harness.Unch.range_perm hu1 d23 hfc)
   refine wp_graphS G io hn0 hN hE he hz hsg hcg d12 hgsg1 hgc1
-    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hn)
+    (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hn) hW.right
     fun t2 le2 m2 bv bd be hr2 hout ho2 => ?_
   obtain ⟨hgr2, -, hsgi2, hfc2, hu2, hg2, hnew2, hd2⟩ := hout
   simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hnew2

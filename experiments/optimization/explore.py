@@ -119,6 +119,7 @@ def build(variant, rewrites, compcert, includes, work, out, passes=""):
                             input=str(work / "asm.json"), output=str(work / f"{variant}.s")))
     finally:
         bridge.close()
+    subprocess.run([sys.executable, ROOT / "scripts/align_functions.py", work / f"{variant}.s"], check=True)
     cc = os.environ.get("CC", "cc")
     subprocess.run([cc, "-c", f"{variant}.s", "-o", f"{variant}.o"], cwd=work, check=True)
     subprocess.run([cc, "-O2", "-I", ROOT / "c/harness", "-c", ROOT / "c/harness/io_stdio.c",
@@ -163,7 +164,9 @@ def main():
     args = ap.parse_args()
     if args.out.exists():
         ap.error("use a new output directory")
-    table = CANDIDATES if args.variant == "dense" else SPARSE_CANDIDATES
+    table = dict(CANDIDATES if args.variant == "dense" else SPARSE_CANDIDATES)
+    # `file`: the unit's text is read from the file named by NV_CANDIDATE_FILE.
+    table["file"] = lambda source: Path(os.environ["NV_CANDIDATE_FILE"]).read_text()
     unit = "naugraph" if args.variant == "dense" else "nausparse"
     if args.candidate not in table and args.candidate != "none":
         ap.error(f"unknown {args.variant} candidate {args.candidate}")

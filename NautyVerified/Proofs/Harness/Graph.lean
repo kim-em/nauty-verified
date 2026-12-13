@@ -372,7 +372,8 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
     (hbit : Set.BitTable m Block.denseMainBit) (he : PTree.get dense.id.«dense_main:bit» e = none)
     (heg : PTree.get dense.id.g e = none) (her : PTree.get dense.id.nv_read e = none)
     (hbb : bg ≠ Block.denseMainBit)
-    (hQ : ∀ t le' m', Reads t (edgeIns es es.length) →
+    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (edgeIns es es.length))
+    (hQ : ∀ t le' m', Reads W o t (edgeIns es es.length) →
       ArrayAt m' .Mint64 bg 0 (longs (edgeWords Mw es es.length)) (Mw * N) → Unch m m' (· = bg) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ dense.id.i → x ≠ dense.id.a → x ≠ dense.id.b → x ≠ idOf 713 → x ≠ idOf 714 →
@@ -382,7 +383,7 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
   let Oth := fun le' : temp_env => ∀ x, x ≠ dense.id.i → x ≠ dense.id.a → x ≠ dense.id.b →
     x ≠ idOf 713 → x ≠ idOf 714 → PTree.get x le' = PTree.get x le
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
-    k ≤ es.length ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ Reads t (edgeIns es k) ∧
+    k ≤ es.length ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ Reads W o t (edgeIns es k) ∧
     ArrayAt m' .Mint64 bg 0 (longs (edgeWords Mw es k)) (Mw * N) ∧ Unch m m' (· = bg) ∧
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ Oth le'
   refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.ne) edgeBody es.length hne ?_ ?_ ?_ ?_
@@ -391,7 +392,7 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
     show PTree.get _ _ = _
     rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hnev
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, by
-      show Reads E0 _
+      show Reads W o E0 _
       simp only [edgeIns, List.take_zero, List.flatMap_nil]; exact Reads.nil, harr, Unch.refl _ _,
       fun _ h => h, fun x h1 _ _ _ _ => temps_gso _ _ h1⟩
   · rintro k t le' m' hk ⟨-, hi, hr, ha, hu, hgr, ho⟩
@@ -404,14 +405,29 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
     have hA : A < N := es[k].1.isLt
     have hB : B < N := es[k].2.isLt
     have hN : N ≤ Mw * N := Nat.le_mul_of_pos_left _ (by omega)
+    have hpre : edgeIns es k ++ [(A : Int), (B : Int)] <+: edgeIns es es.length := by
+      have h1 : edgeIns es (k + 1) = edgeIns es k ++ [(A : Int), (B : Int)] := by
+        simp only [edgeIns, List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some,
+          List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+        rfl
+      rw [← h1]
+      refine ⟨(es.drop (k + 1)).flatMap fun e => [(e.1.val : Int), (e.2.val : Int)], ?_⟩
+      simp only [edgeIns, ← List.flatMap_append, List.take_append_drop, List.take_length]
+    have hWAB := (hW.prefix hpre).right
+    have hsA : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (A : Int))))
+        (W (o + (edgeIns es k).length)) :=
+      seg_lr (by omega) (by omega) hWAB.head
+    have hsB : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (B : Int))))
+        (W (o + (edgeIns es k).length + 1)) :=
+      seg_lr (by omega) (by omega) hWAB.tail.head
     wp_step; wp_step; wp_step; wp_step
-    refine wp_rd (idOf 713) (lr (A : Int)) her ?_
+    refine wp_rd (idOf 713) (lr (A : Int)) _ hsA her ?_
     dsimp only
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss, typeof, cop]
     rw [Refine.repr_unsigned_lr (by omega)]
     wp_step; wp_step; wp_step; wp_step
-    refine wp_rd (idOf 714) (lr (B : Int)) her ?_
+    refine wp_rd (idOf 714) (lr (B : Int)) _ hsB her ?_
     dsimp only
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss, typeof, cop]
@@ -431,9 +447,9 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (hbit'.unch hu1 (Ne.symm hbb)) he heg ?_
     intro m2 ha2 hu2 hg2
-    have hrAB : Reads (rdTr (lr (A : Int)) ++ (rdTr (lr (B : Int)) ++ E0 ++ (E0 ++ E0)))
-        [(A : Int), (B : Int)] := by
-      have := Reads.cons (lr (A : Int)) (Reads.one (lr (B : Int)))
+    have hrAB : Reads W (o + (edgeIns es k).length) (rdTr (W (o + (edgeIns es k).length)) ++
+        (rdTr (W (o + (edgeIns es k).length + 1)) ++ E0 ++ (E0 ++ E0))) [(A : Int), (B : Int)] := by
+      have := Reads.cons (lr (A : Int)) hsA (Reads.one (lr (B : Int)) hsB)
       rw [signed_lr (by omega) (by omega), signed_lr (by omega) (by omega)] at this
       simpa only [append_E0] using this
     refine ⟨by simp (config := {decide := true}) only [temps_gso]; exact hi, by omega, temps_gss _ _ _,
