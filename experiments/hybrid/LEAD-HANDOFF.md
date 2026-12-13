@@ -250,8 +250,8 @@ then measure with `experiments/optimization/counters/counts.py OUT.json {dense|s
 ## Pointers
 
 - Logs: `.lake/t2-check18.log`; measurements in `.lake/t2-cl/m18/`; the dom trace
-  re-check in `.lake/t2-cl/H2/dom/results.txt` (3667 records pass; 23 large traces
-  timed out at 600 s).
+  re-check in `.lake/t2-cl/H2/dom/results.txt` (final: 180 of 206 traces pass all
+  4402 records, no Dom failure; 26 large traces timed out at 600 s and are unchecked).
 - Helper scripts: `scripts/env/{blocks2.lean,fixpins.py,regen_json.py}`. They are
   copies of the ones used in this rebase. regen_json.py has the worktree path and the
   unit (nausparse) hard-coded; edit both before use.
