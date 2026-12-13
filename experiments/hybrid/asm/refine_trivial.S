@@ -4,23 +4,19 @@
    kept in xmm12 and returned in rax. hint is written in place in the struct.
 
    struct nv_triv: g 0, lab 8, ptn 16, numcells 24, count 32, active 40, bucket 48, level 56,
-   m 60, n 64, split1 68, hint 72, (pad 76), longcode 80; size 88. bucket is unused here; it is
-   for the cellend variant (posp = bucket + (n+2)).
+   m 60, n 64, split1 68, hint 72, (pad 76), longcode 80; size 88. The cell ends live in
+   posp = bucket + (n+2): for each cell start c, posp[c] is the cell's last index.
 
-   Registers across cells: rdi struct, rbx count, r10 lab, r11 ptn, edx level, r12 gptr
+   Registers across cells: rdi struct, rbx count, r10 lab, r11 posp, edx level, r12 gptr
    (g + lab[split1]*m in words), r13 the constant 1 << 63 (bit 0 of a set word), r8 cell1,
-   rsi prev; n is compared from the struct. Within a cell: r14 cell2, rbp c1, r9 c2; rax, rcx,
-   r15 scratch. count[c] links the cell list: for c = 0 and each nonsingleton cell start, the
-   next one after c, or n.
+   rsi prev; n is compared from the struct. Within a cell: r14 cell2 = posp[cell1], rbp c1,
+   r9 c2; rax, rcx, r15 scratch. count[c] links the cell list: for c = 0 and each nonsingleton
+   cell start, the next one after c, or n. A cell is a singleton iff posp[cell1] = cell1.
 
    The partition loop keeps labc1 in ecx: after a swap, the new lab[c1] is the value just
-   moved, so it is not reloaded (.Lhave). The "not adjacent" case falls through, and the cell
-   end scan looks at two ptn entries per step; both layouts measured faster.
-
-   Cellend variant (posp = bucket + (n+2)): load posp into r11 at entry, replace the .Lend scan
-   by movslq (%r11,%r8,4), %r14 (the singleton test at .Louter becomes cmpq %r8, %r14), load
-   ptn from 16(%rdi) for the ptn[c2] store, and on a split store posp[cell1] = c2 and
-   posp[c1] = cell2. */
+   moved, so it is not reloaded (.Lhave). The "not adjacent" case falls through. ptn is only
+   written, on a split (ptn[c2] = level, its address reloaded from 16(%rdi)), together with
+   posp[cell1] = c2 and posp[c1] = cell2. */
 .text
 .globl refine_trivial
 .type refine_trivial,@function
@@ -34,7 +30,9 @@ refine_trivial:
     movq 80(%rdi), %rax
     vmovq %rax, %xmm12                  /* longcode */
     movq 8(%rdi), %r10                  /* lab */
-    movq 16(%rdi), %r11                 /* ptn */
+    movq 48(%rdi), %r11                 /* bucket */
+    movslq 64(%rdi), %rax               /* n */
+    leaq 8(%r11,%rax,4), %r11           /* posp = bucket + (n+2) */
     movq 32(%rdi), %rbx                 /* count */
     movl 56(%rdi), %edx                 /* level */
     movabsq $-9223372036854775808, %r13 /* bit 0 */
@@ -49,8 +47,9 @@ refine_trivial:
 .Louter:
     cmpl 64(%rdi), %r8d                 /* cell1 < n */
     jge .Ldone
-    cmpl %edx, (%r11,%r8,4)
-    jg .Lcell
+    movslq (%r11,%r8,4), %r14           /* cell2 = posp[cell1] */
+    cmpq %r8, %r14
+    jne .Lcell
     movslq (%rbx,%r8,4), %rax           /* a singleton cell: next = count[cell1] */
     testl %r8d, %r8d
     je .Lhead
@@ -59,17 +58,6 @@ refine_trivial:
     movq %rax, %r8                      /* cell1 = next */
     jmp .Louter
 .Lcell:
-    movq %r8, %r14
-.Lend:
-    cmpl %edx, 4(%r11,%r14,4)
-    jle .Lend1
-    addq $2, %r14
-    cmpl %edx, (%r11,%r14,4)
-    jg .Lend
-    jmp .Lend0
-.Lend1:
-    incq %r14
-.Lend0:
     /* cell1 = r8 < cell2 = r14 */
     movq %r8, %rbp                      /* c1 = cell1 */
     movq %r14, %r9                      /* c2 = cell2 */
@@ -99,7 +87,10 @@ refine_trivial:
     jl .Lnosplit                        /* c2 < cell1 */
     cmpq %r14, %rbp
     jg .Lnosplit                        /* c1 > cell2 */
-    movl %edx, (%r11,%r9,4)             /* ptn[c2] = level */
+    movq 16(%rdi), %rax
+    movl %edx, (%rax,%r9,4)             /* ptn[c2] = level */
+    movl %r9d, (%r11,%r8,4)             /* posp[cell1] = c2 */
+    movl %r14d, (%r11,%rbp,4)           /* posp[c1] = cell2 */
     vmovq %xmm12, %rax                  /* longcode = MASH(longcode, c2) */
     xorq $27421, %rax
     addq %r9, %rax
