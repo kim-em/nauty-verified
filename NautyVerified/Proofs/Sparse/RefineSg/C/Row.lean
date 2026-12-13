@@ -156,4 +156,20 @@ theorem wp_sxStore {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
   rw [addr_short harr hc hc31, hst]
   exact hQ m' hst harr'
 
+/-- `p[a]` for a read-only `int` array. -/
+theorem eval_ixR {e : env} {le : temp_env} {m : mem} {b : block} {ofs : ptrofs} {f : Nat → Int}
+    {K : Nat} (hR : ROI m b (base ofs) f K) {p y : ident}
+    (hp : PTree.get p le = some (.Vptr b ofs)) {c : Nat} (hc : c < K) (hc31 : c < 2147483648)
+    (hy : PTree.get y le = some (.Vint (ir c))) :
+    Exec.evalExpr ge e le m (ix p (tv y)) = some (.Vint (ir (f c))) := by
+  have hf := hR.fits
+  have hb := hR.base_nonneg
+  simp only [ix, pi, Exec.evalExpr, hp, hy, typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  show Mem.loadv .Mint32 m (.Vptr b _) = _
+  simp only [Mem.loadv]
+  rw [addr_elem ofs (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) .Mint32 rfl rfl (i := c) (by omega) (by
+    have : csize .Mint32 = 4 := by decide
+    rw [this]; unfold base at hf; omega)]
+  exact hR.load c hc
+
 end NautyVerified.Proofs.RefineSg

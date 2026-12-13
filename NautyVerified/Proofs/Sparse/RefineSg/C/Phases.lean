@@ -103,6 +103,36 @@ theorem reset1_inv (hD : Dims P) (hI : Inv P s) : Inv P (reset1St P s) := by
   · rw [if_neg h]
     exact { hI with mv1 := by dsimp only; omega }
 
+theorem reset2_inv (hD : Dims P) (hI : Inv P s) : Inv P (reset2St P s) := by
+  have hm := hI.mv2
+  unfold reset2St resetMarks
+  by_cases h : s.mv2 ≥ 32000
+  · rw [if_pos h]
+    exact { hI with
+      mv2 := by dsimp only; decide
+      vm2 := fun i => by
+        dsimp only; split
+        · decide
+        · exact hI.vm2 i }
+  · rw [if_neg h]
+    exact { hI with mv2 := by dsimp only; omega }
+
+/-- The trivial pass keeps the scalars. -/
+theorem trivHits_scal (P : Par) : ∀ k p (s : St) hc {r : St × Nat}, trivHits P k p (s, hc) = some r →
+    r.1.nactive = s.nactive ∧ r.1.numcells = s.numcells ∧ r.1.mv1 = s.mv1 ∧ r.1.mv2 = s.mv2 ∧
+      r.1.longcode = s.longcode := by
+  intro k
+  induction k with
+  | zero => intro p s hc r h; simp only [trivHits, Option.some.injEq] at h; subst h; simp
+  | succ k ih =>
+    intro p s hc r h
+    simp only [trivHits] at h
+    split at h
+    · split at h
+      · have := ih (p + 1) _ (hc + 1) h; exact this
+      · cases h
+    · have := ih (p + 1) _ hc h; exact this
+
 /-- After the hit pass: `Inv`, and `hitcells` cells, each a cell start below `n`. -/
 theorem hits_facts (hD : Dims P) (hI : Inv P s) {triv : Bool} {isplit : Nat} (hi : isplit < P.n)
     {r : St × Nat} (hr : hitsSt P triv isplit s = some r) :
