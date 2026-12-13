@@ -555,6 +555,8 @@ structure Dom (P : Par) (s : St) : Prop where
   m_lt : 64 * P.m < 2 ^ 31
   last : s.ptn (P.n - 1) ≤ P.level
   lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
+  /-- With `lab`'s bound, `lab` is a permutation of `[0, n)`; `CELLSTART` then covers every vertex. -/
+  lab_inj : ∀ i < P.n, ∀ j < P.n, s.lab i = s.lab j → i = j
   rows : ∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧
     ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n
   cst : P.init = false → ∀ i < P.n, 0 ≤ s.cst i ∧ s.cst i ≤ P.n
@@ -569,6 +571,7 @@ structure Dom (P : Par) (s : St) : Prop where
 instance (P : Par) (s : St) : Decidable (Dom P s) :=
   if h : 0 < P.n ∧ P.n ≤ 64 * P.m ∧ 64 * P.m < 2 ^ 31 ∧ s.ptn (P.n - 1) ≤ P.level ∧
       (∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n) ∧
+      (∀ i < P.n, ∀ j < P.n, s.lab i = s.lab j → i = j) ∧
       (∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧
         ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n) ∧
       (P.init = false → ∀ i < P.n, 0 ≤ s.cst i ∧ s.cst i ≤ P.n) ∧
@@ -576,9 +579,10 @@ instance (P : Par) (s : St) : Decidable (Dom P s) :=
       s.nactive ≤ P.n ∧ (∀ i < s.nactive, 0 ≤ s.act i ∧ s.act i < P.n) ∧ s.longcode < 2 ^ 31 then
     isTrue ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
       h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.1,
-      h.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+      h.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   else
-    isFalse fun d => h ⟨d.n_pos, d.n_le, d.m_lt, d.last, d.lab, d.rows, d.cst, d.vm1sz, d.vm2sz,
+    isFalse fun d => h ⟨d.n_pos, d.n_le, d.m_lt, d.last, d.lab, d.lab_inj, d.rows, d.cst, d.vm1sz, d.vm2sz,
       d.mv1, d.mv2, d.nactive, d.act, d.longcode⟩
 
 /-- `refine_sg_pure`: `CELLSTART` if `init`, then the main loop and the final `MASH`.
