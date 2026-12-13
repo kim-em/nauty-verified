@@ -12,8 +12,8 @@ MED = '''(sk (.Sifthenelse (.Ebinop .Ole ?a ?b tint)
     (sk (.Sifthenelse (.Ebinop .Ole ?c ?b tint)
       (.Ssequence (.Ssequence (sk (.Sset ?t (.Ecast ?b tint))) (castT ?t)) (castT ?t))
       (.Ssequence (.Ssequence (sk (.Sset ?t (.Ecast ?c tint))) (castT ?t)) (castT ?t))))))))'''
-STK = ('(.Efield (.Ederef (.Ebinop .Oadd (.Evar id.«stack» (tarray (Tstruct id.«_1786» noattr) 40)) '
-       '(.Etempvar id.«top» tint) (tptr (Tstruct id.«_1786» noattr))) (Tstruct id.«_1786» noattr)) ?f ?t)')
+STK = ('(.Efield (.Ederef (.Ebinop .Oadd (.Evar id.«stack» (tarray (Tstruct id.«_1788» noattr) 40)) '
+       '(.Etempvar id.«top» tint) (tptr (Tstruct id.«_1788» noattr))) (Tstruct id.«_1788» noattr)) ?f ?t)')
 MACROS = [
   ('sk', ['s'], SK),
   ('tv', ['x'], '(.Etempvar ?x tint)'),

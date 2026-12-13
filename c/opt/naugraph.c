@@ -601,15 +601,18 @@ cheapautom(int *ptn, int level, boolean digraph, int n)
 
     k = n;
     nnt = 0;
-    for (i = 0; i < n; ++i)
-    {
-        --k;
-        if (ptn[i] > level)
+    i = 0;
+    if (n > 0)
+        do
         {
-            ++nnt;
-            while (ptn[++i] > level) {}
-        }
-    }
+            --k;
+            if (ptn[i] > level)
+            {
+                ++nnt;
+                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
 
     return (k <= nnt + 1 || k <= 4);
 }

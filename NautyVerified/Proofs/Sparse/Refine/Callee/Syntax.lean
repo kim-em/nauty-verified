@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.Refine.Syntax
+import NautyVerified.Proofs.DoWhile
 
 /-!
 # `refine_sg`'s outlined neighbour loops, factored
@@ -142,11 +143,19 @@ abbrev edgeBodyT : statement :=
                 (sk (.Sassign (sx id.«vm1» (tv id.«k»)) (.Etempvar id.«mv1» tshort)))
                 (.Ssequence
                   (.Ssequence
-                    (sk (.Sset (idOf 703) (tv id.«hitcells»)))
-                    (.Sset id.«hitcells» (.Ebinop .Oadd (tv (idOf 703)) (ci 1 tint) tint)))
-                  (.Sassign (ix id.«hcl» (tv (idOf 703))) (tv id.«k»))))
+                    (sk (.Sset (idOf 704) (tv id.«hitcells»)))
+                    (.Sset id.«hitcells» (.Ebinop .Oadd (tv (idOf 704)) (ci 1 tint) tint)))
+                  (.Sassign (ix id.«hcl» (tv (idOf 704))) (tv id.«k»))))
               .Sskip))
           .Sskip)))
+
+/-- `j = *ep; ++ep; <body>` -/
+abbrev epBody (body : statement) : statement :=
+  .Ssequence (sk (.Sset id.«j» (.Ederef (pi id.«ep») tint)))
+    (.Ssequence (sk (.Sset id.«ep» (.Ebinop .Oadd (pi id.«ep») (ci 1 tint) (tptr tint)))) body)
+
+/-- `if (di > 0) do { j = *ep; ++ep; edgeBodyT } while (--di > 0);` -/
+abbrev edgeLoopT : statement := DoWhile.doDown id.«di» (idOf 703) (epBody edgeBodyT)
 
 abbrev trivhitsBody : statement :=
   .Ssequence (sk (.Sset id.«hitcells» (ci 0 tint)))
@@ -160,10 +169,8 @@ abbrev trivhitsBody : statement :=
                 (sk (.Sset id.«mv2» (.Ecast (.Evar id.«nausparse:vmark2_val» tshort) tshort)))
                 (.Ssequence (sk (.Sset id.«splitv» (ix id.«lab» (tv id.«isplit»))))
                   (.Ssequence (setEp (tv id.«splitv»))
-                    (.Ssequence
-                      (.Ssequence (sk (.Sset id.«di» (ix id.«d» (tv id.«splitv»))))
-                        (downLoop edgeBodyT))
-                      (sk (.Sreturn (some (tv id.«hitcells»)))))))))))))
+                    (.Ssequence (sk (.Sset id.«di» (ix id.«d» (tv id.«splitv»))))
+                      (.Ssequence edgeLoopT (sk (.Sreturn (some (tv id.«hitcells»))))))))))))))
 
 kernel_rfl trivhits_body_eq : sparse.body.«nausparse:refine_sg_trivhits» = trivhitsBody
 

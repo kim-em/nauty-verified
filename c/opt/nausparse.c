@@ -155,7 +155,9 @@ isautom_sg(graph *g, int *p, boolean digraph, int m, int n)
     int *d,*e;
     size_t *v;
     int i,pi,di;
-    size_t vi,vpi,j;
+    size_t vi,vpi;
+    int *wp;
+    short *mark,tv;
 
     SG_VDE(g,v,d,e);
 
@@ -171,8 +173,14 @@ isautom_sg(graph *g, int *p, boolean digraph, int m, int n)
         vi = v[i];
         vpi = v[pi];
         RESETMARKS1;
-        for (j = 0; j < di; ++j) MARK1(p[e[vi+j]]);
-        for (j = 0; j < di; ++j) if (ISNOTMARKED1(e[vpi+j])) return FALSE;
+        if (di > 0)
+        {
+            mark = vmark1; tv = vmark1_val;
+            wp = e + vi;
+            do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
+            wp = e + vpi; di = d[pi];
+            do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);
+        }
     }
 
     return TRUE;
@@ -1144,21 +1152,23 @@ refine_sg_trivhits(int *lab, int n, size_t *v, int *d, int *e, int isplit)
     vm1 = vmark1; mv1 = vmark1_val; vm2 = vmark2; mv2 = vmark2_val;
     splitv = lab[isplit];
     ep = e + v[splitv];
-    for (di = d[splitv]; di > 0; --di)
-    {
-        j = *ep;
-        ++ep;
-        vm2[j] = mv2;
-        k = cst[j];
-        if (k != n)
+    di = d[splitv];
+    if (di > 0)
+        do
         {
-            if (vm1[k] != mv1)
+            j = *ep;
+            ++ep;
+            vm2[j] = mv2;
+            k = cst[j];
+            if (k != n)
             {
-                vm1[k] = mv1;
-                hcl[hitcells++] = k;
+                if (vm1[k] != mv1)
+                {
+                    vm1[k] = mv1;
+                    hcl[hitcells++] = k;
+                }
             }
-        }
-    }
+        } while (--di > 0);
     return hitcells;
 }
 
@@ -1184,15 +1194,18 @@ cheapautom_sg(int *ptn, int level, boolean digraph, int n)
 
     k = n;
     nnt = 0;
-    for (i = 0; i < n; ++i)
-    {
-        --k;
-        if (ptn[i] > level)
+    i = 0;
+    if (n > 0)
+        do
         {
-            ++nnt;
-            while (ptn[++i] > level) {}
-        }
-    }
+            --k;
+            if (ptn[i] > level)
+            {
+                ++nnt;
+                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
 
     return (k <= nnt + 1 || k <= 4); 
 }
@@ -1302,23 +1315,26 @@ bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stac
 
     hitcells = 0;
     ep = e + vi;
-    for (; di > 0; --di)
-    {
-        k = nn[*ep];
-        ++ep;
-        if (k != n)
+    if (di > 0)
+        do
         {
-            if (hts[k] == 0) stack[hitcells++] = k;
-            ++hts[k];
-        }
-    }
+            k = nn[*ep];
+            ++ep;
+            if (k != n)
+            {
+                if (hts[k] == 0) stack[hitcells++] = k;
+                ++hts[k];
+            }
+        } while (--di > 0);
     cnt = 0;
-    for (h = 0; h < hitcells; ++h)
-    {
-        k = stack[h];
-        if (hts[k] < sz[k]) ++cnt;
-        hts[k] = 0;
-    }
+    h = 0;
+    if (hitcells > 0)
+        do
+        {
+            k = stack[h];
+            if (hts[k] < sz[k]) ++cnt;
+            hts[k] = 0;
+        } while (++h < hitcells);
     return cnt;
 }
 /*****************************************************************************

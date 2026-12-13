@@ -28,8 +28,13 @@ abbrev vi : Common.AST.ident := sparse.id.vi
 abbrev vpi : Common.AST.ident := sparse.id.vpi
 abbrev j : Common.AST.ident := sparse.id.j
 abbrev ij : Common.AST.ident := sparse.id.ij
+abbrev wp : Common.AST.ident := sparse.id.wp
+abbrev mark : Common.AST.ident := sparse.id.mark
+abbrev tv : Common.AST.ident := sparse.id.tv
 abbrev t1 : Common.AST.ident := idOf 703
-abbrev t2 : Common.AST.ident := idOf 704
+abbrev t3 : Common.AST.ident := idOf 704
+abbrev t4 : Common.AST.ident := idOf 705
+abbrev t2 : Common.AST.ident := idOf 706
 end id
 
 abbrev sk (s : statement) : statement := .Ssequence .Sskip s
@@ -45,9 +50,11 @@ abbrev lat (q : Common.AST.ident) (a : expr) : expr :=
 /-- `vmark1[a]`. -/
 abbrev mat (a : expr) : expr :=
   .Ederef (.Ebinop .Oadd (.Evar Sparse.id.vmark1 (tptr tshort)) a (tptr tshort)) tshort
-/-- `e[x + j]`. -/
-abbrev eat (x : Common.AST.ident) : expr :=
-  iat id.e (.Ebinop .Oadd (tl x) (tl id.j) tulong)
+/-- `mark[a]`, for the `short *` temporary `mark`. -/
+abbrev kat (a : expr) : expr :=
+  .Ederef (.Ebinop .Oadd (.Etempvar id.mark (tptr tshort)) a (tptr tshort)) tshort
+/-- `*wp`. -/
+abbrev wat : expr := .Ederef (.Etempvar id.wp (tptr tint)) tint
 
 /-- `SG_VDE(g, v, d, e)`. -/
 abbrev vde : statement :=
@@ -59,24 +66,44 @@ abbrev vde : statement :=
         (sk (.Sset id.e (sgField id.g sparse.id.e (tptr tint))))))
     (sk .Sbreak)
 
-/-- `for (j = 0; j < di; ++j) <s>`. -/
-abbrev jloop (s : statement) : statement :=
+/-- `++wp;` -/
+abbrev bump : statement :=
+  sk (.Sset id.wp (.Ebinop .Oadd (.Etempvar id.wp (tptr tint)) (ci 1 tint) (tptr tint)))
+
+/-- `while (--di > 0)`, through the temporary `t`. -/
+abbrev dec (t : Common.AST.ident) : statement :=
   .Ssequence
-    (sk (.Sset id.j (.Ecast (ci 0 tint) tulong)))
-    (.Sloop
-      (.Ssequence
-        (sk (.Sifthenelse (.Ebinop .Olt (tl id.j) (tv id.di) tint) .Sskip .Sbreak))
-        (sk s))
-      (sk (.Sset id.j (.Ebinop .Oadd (tl id.j) (ci 1 tint) tulong))))
+    (.Ssequence
+      (sk (.Sset t (.Ecast (.Ebinop .Osub (tv id.di) (ci 1 tint) tint) tint)))
+      (.Sset id.di (tv t)))
+    (.Sifthenelse (.Ebinop .Ogt (tv t) (ci 0 tint) tint) .Sskip .Sbreak)
 
-/-- `MARK1(p[e[vi+j]])`. -/
-abbrev mark : statement :=
-  .Sassign (mat (iat id.p (eat id.vi))) (.Evar Sparse.id.vmark1Val tshort)
+/-- `do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);` -/
+abbrev markLoop : statement :=
+  .Sloop (.Ssequence (sk (.Sassign (kat (iat id.p wat)) (.Etempvar id.tv tshort))) bump) (dec id.t3)
 
-/-- `if (ISNOTMARKED1(e[vpi+j])) return FALSE;` -/
-abbrev check : statement :=
-  .Sifthenelse (.Ebinop .One (mat (eat id.vpi)) (.Evar Sparse.id.vmark1Val tshort) tint)
-    (sk (.Sreturn (some (ci 0 tint)))) .Sskip
+/-- `do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);` -/
+abbrev checkLoop : statement :=
+  .Sloop
+    (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .One (kat wat) (.Etempvar id.tv tshort) tint)
+        (sk (.Sreturn (some (ci 0 tint)))) .Sskip))
+      bump)
+    (dec id.t4)
+
+/-- `if (di > 0) { mark = vmark1; tv = vmark1_val; wp = e + vi; <markLoop>;
+wp = e + vpi; di = d[pi]; <checkLoop> }` -/
+abbrev loops : statement :=
+  sk (.Sifthenelse (.Ebinop .Ogt (tv id.di) (ci 0 tint) tint)
+    (.Ssequence (sk (.Sset id.mark (.Evar Sparse.id.vmark1 (tptr tshort))))
+      (.Ssequence (sk (.Sset id.tv (.Ecast (.Evar Sparse.id.vmark1Val tshort) tshort)))
+        (.Ssequence
+          (sk (.Sset id.wp (.Ebinop .Oadd (.Etempvar id.e (tptr tint)) (tl id.vi) (tptr tint))))
+          (.Ssequence markLoop
+            (.Ssequence
+              (sk (.Sset id.wp (.Ebinop .Oadd (.Etempvar id.e (tptr tint)) (tl id.vpi) (tptr tint))))
+              (.Ssequence (sk (.Sset id.di (iat id.d (tv id.pi)))) checkLoop))))))
+    .Sskip)
 
 /-- The body for a moved vertex `i`. -/
 abbrev moved : statement :=
@@ -87,8 +114,7 @@ abbrev moved : statement :=
           (sk (.Sreturn (some (ci 0 tint)))) .Sskip))
         (.Ssequence (sk (.Sset id.vi (lat id.v (tv id.i))))
           (.Ssequence (sk (.Sset id.vpi (lat id.v (tv id.pi))))
-            (.Ssequence (resetmarks1 id.t1 id.ij)
-              (.Ssequence (jloop mark) (jloop check)))))))
+            (.Ssequence (resetmarks1 id.t1 id.ij) loops)))))
 
 /-- The body of the loop over `i`. -/
 abbrev row : statement :=

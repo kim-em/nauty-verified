@@ -19,7 +19,7 @@ open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
 open NautyVerified.Source
 
 /-- The stack entry type `struct {int *addr; int len;}`. -/
-abbrev entry : type := Tstruct sparse.id.«_1786» noattr
+abbrev entry : type := Tstruct sparse.id.«_1788» noattr
 
 /-- `stack[top].f`. -/
 abbrev stk (f : Common.AST.ident) (t : type) : expr :=

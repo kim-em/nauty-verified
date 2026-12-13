@@ -1638,8 +1638,153 @@ SPARSE_CANDIDATES.update({
     "bcmarks": lambda o: sparse_marks_source(sparse_bc_out_source(o)),
     "bcqsbrk": lambda o: sparse_sortints_source(sortints_qsbrk_fn(), base=sparse_bc_out_source)(o)})
 
-candidate_source = cell_list_source2
-sparse_candidate_source = sparse_bc_out_source
+
+# Loop shapes CompCert compiles well: a counted loop as `if (c) do ... while (c)`, one
+# conditional branch per iteration instead of a test at the top and a jump at the bottom.
+CHEAP_LOOP_OLD = """    k = n;
+    nnt = 0;
+    for (i = 0; i < n; ++i)
+    {
+        --k;
+        if (ptn[i] > level)
+        {
+            ++nnt;
+            while (ptn[++i] > level) {}
+        }
+    }
+"""
+CHEAP_LOOP_NEW = """    k = n;
+    nnt = 0;
+    i = 0;
+    if (n > 0)
+        do
+        {
+            --k;
+            if (ptn[i] > level)
+            {
+                ++nnt;
+                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
+"""
+
+
+def cheap_loop_source(original, base=None):
+    """clist, with cheapautom's cell loop as do-whiles. The sparse program's `cheapautom_sg` gets
+    the same text (`sparse_sg_loops_source`), so the two keep one Clight and one proof."""
+    return replace_once((base or cell_list_source2)(original), CHEAP_LOOP_OLD, CHEAP_LOOP_NEW)
+
+
+def sparse_sg_loops_source(original, base=None):
+    """bcout, with the counted loops of `isautom_sg`, `cheapautom_sg`, `refine_sg_trivhits` and
+    `bestcell_sg_count` as do-whiles. isautom_sg's mark loops also walk the row by pointer and
+    read `vmark1`/`vmark1_val` once per vertex through locals. The locals take names from the
+    stock dense key table (`denseStock.keys`) and `vi`/`vpi` stay, so no sparse-only key moves
+    in the identifier numbering."""
+    text = (base or sparse_bc_out_source)(original)
+    text = replace_once(text, """    int i,pi,di;
+    size_t vi,vpi,j;
+
+    SG_VDE(g,v,d,e);
+""", """    int i,pi,di;
+    size_t vi,vpi;
+    int *wp;
+    short *mark,tv;
+
+    SG_VDE(g,v,d,e);
+""")
+    text = replace_once(text, """        for (j = 0; j < di; ++j) MARK1(p[e[vi+j]]);
+        for (j = 0; j < di; ++j) if (ISNOTMARKED1(e[vpi+j])) return FALSE;
+""", """        if (di > 0)
+        {
+            mark = vmark1; tv = vmark1_val;
+            wp = e + vi;
+            do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
+            wp = e + vpi; di = d[pi];
+            do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);
+        }
+""")
+    text = replace_once(text, CHEAP_LOOP_OLD, CHEAP_LOOP_NEW)
+    text = replace_once(text, """    for (di = d[splitv]; di > 0; --di)
+    {
+        j = *ep;
+        ++ep;
+        vm2[j] = mv2;
+        k = cst[j];
+        if (k != n)
+        {
+            if (vm1[k] != mv1)
+            {
+                vm1[k] = mv1;
+                hcl[hitcells++] = k;
+            }
+        }
+    }
+""", """    di = d[splitv];
+    if (di > 0)
+        do
+        {
+            j = *ep;
+            ++ep;
+            vm2[j] = mv2;
+            k = cst[j];
+            if (k != n)
+            {
+                if (vm1[k] != mv1)
+                {
+                    vm1[k] = mv1;
+                    hcl[hitcells++] = k;
+                }
+            }
+        } while (--di > 0);
+""")
+    text = replace_once(text, """    for (; di > 0; --di)
+    {
+        k = nn[*ep];
+        ++ep;
+        if (k != n)
+        {
+            if (hts[k] == 0) stack[hitcells++] = k;
+            ++hts[k];
+        }
+    }
+    cnt = 0;
+    for (h = 0; h < hitcells; ++h)
+    {
+        k = stack[h];
+        if (hts[k] < sz[k]) ++cnt;
+        hts[k] = 0;
+    }
+""", """    if (di > 0)
+        do
+        {
+            k = nn[*ep];
+            ++ep;
+            if (k != n)
+            {
+                if (hts[k] == 0) stack[hitcells++] = k;
+                ++hts[k];
+            }
+        } while (--di > 0);
+    cnt = 0;
+    h = 0;
+    if (hitcells > 0)
+        do
+        {
+            k = stack[h];
+            if (hts[k] < sz[k]) ++cnt;
+            hts[k] = 0;
+        } while (++h < hitcells);
+""")
+    return text
+
+
+CANDIDATES["clistca"] = cheap_loop_source
+SPARSE_CANDIDATES["sgloops"] = sparse_sg_loops_source
+
+candidate_source = cheap_loop_source
+sparse_candidate_source = sparse_sg_loops_source
 
 
 if __name__ == "__main__":

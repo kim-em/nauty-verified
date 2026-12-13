@@ -121,7 +121,6 @@ theorem trivhits_satisfies {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (s : Refi
     let le3 := PTree.set id.«ep» (.Vptr L.be (Callee.epOf L (Graph.ofGraph G).offsets[v]!)) le2
     have tt3 : Callee.TT le3 L n S.st1 S.st2 := tt2.set _ (by decide)
     -- di = d[splitv]
-    apply wp_seq; simp only [seqPost, Post.after]
     wp_step; wp_step; wp_step
     apply wp_set_eval
     rw [eval_idx (pe := .Etempvar id.«d» (tptr tint)) hm.graph.darr (by omega) tt3.d rfl rfl rfl
@@ -132,6 +131,7 @@ theorem trivhits_satisfies {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (s : Refi
     have hlo := G.offset_mono (i := v) (j := v + 1) (by omega) (by omega)
     have hhi := G.offset_le (i := v + 1) (by omega)
     have hdeg : (Graph.ofGraph G).degree v ≤ n := degree_lt G hlq
+    wp_step
     refine wp_edgeLoop (s := s) (S := S) (stamp := s.stamp + 1) (VI := (Graph.ofGraph G).offsets[v]!)
       (D := (Graph.ofGraph G).degree v) (marks := s.marks) (vmarks := s.vmarks) hok hm hr tt4 hinv
       h1 h2 (fun w hw => hv.index.vertex_le hv.size hv.closed hv.lab hw)

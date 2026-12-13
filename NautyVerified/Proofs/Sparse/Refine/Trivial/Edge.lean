@@ -75,9 +75,9 @@ theorem scanAt_succ (g : Graph n) (starts marks vmarks : Array Nat) (stamp vi q 
   simp only [scanAt, List.range'_concat, List.foldl_append, List.foldl_cons, List.foldl_nil, Nat.one_mul]
 
 /-- The temporaries the scan assigns. -/
-abbrev edgeTemps : List ident := [id.«j», id.«k», id.«hitcells», idOf 703, id.«ep», id.«di»]
+abbrev edgeTemps : List ident := [id.«j», id.«k», id.«hitcells», idOf 703, idOf 704, id.«ep», id.«di»]
 
-/-- `downLoop edgeBodyT` over the `D` edges from `VI`, from `ep` at `VI`, `di = D` and
+/-- `edgeLoopT` over the `D` edges from `VI`, from `ep` at `VI`, `di = D` and
 `hitcells = 0`. -/
 theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)
     (hm : Mem m L G s S) (hr : Rep L s S) (tt : Callee.TT le L n S.st1 S.st2)
@@ -103,7 +103,7 @@ theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : O
         some (.Vint (ir (scanAt (Graph.ofGraph G) s.cellstart marks vmarks stamp VI D).2.1.size)) →
       Frame L m m' → (∀ x, x ∉ edgeTemps → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi sge f (downLoop edgeBodyT) Q empty_env le m := by
+    Wp xi sge f edgeLoopT Q empty_env le m := by
   have hnl := hok.nlt
   have hn0 := hok.n0
   let g := Graph.ofGraph G
@@ -115,30 +115,15 @@ theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : O
       (∀ i < (R q).2.1.size, S'.w4 i = .Vint (ir (R q).2.1[i]!)) ∧ MarkInv n stamp (R q) ∧
       PTree.get id.«hitcells» le' = some (.Vint (ir (R q).2.1.size)) ∧ Frame L m m' ∧
       ∀ x, x ∉ edgeTemps → PTree.get x le' = PTree.get x le
-  let I := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
-    e' = empty_env ∧ ∃ q S', v = D - q ∧ q ≤ D ∧ Inv q le' m' S' ∧
-      PTree.get id.«ep» le' = some (.Vptr L.be (Callee.epOf L (VI + q))) ∧
-      PTree.get id.«di» le' = some (.Vint (ir ((D - q : Nat) : Int)))
-  let J := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
-    e' = empty_env ∧ ∃ q S', v = D - q ∧ q < D ∧ Inv (q + 1) le' m' S' ∧
-      PTree.get id.«ep» le' = some (.Vptr L.be (Callee.epOf L (VI + q + 1))) ∧
-      PTree.get id.«di» le' = some (.Vint (ir ((D - q : Nat) : Int)))
-  refine wp_loop (I := I) (J := J) ?_ ?_ (n := D - 0)
-    ⟨rfl, rfl, 0, S, rfl, Nat.zero_le _, ⟨hm, hr, rfl, rfl, rfl, rfl, rfl, h1, h2,
+  let P := fun (q : Nat) (le' : temp_env) (m' : mem) => ∃ S', Inv q le' m' S' ∧
+      PTree.get id.«ep» le' = some (.Vptr L.be (Callee.epOf L (VI + q)))
+  refine DoWhile.wp_doDown P hD (by decide) ?_ ?_ ?_
+    ⟨S, ⟨hm, hr, rfl, rfl, rfl, rfl, rfl, h1, h2,
       fun i hi => by simp [R, scanAt] at hi, hinv, by simpa [R, scanAt] using hhc, Frame.refl _ _,
-      fun _ _ => rfl⟩, hep, by simpa using hdi⟩
-  · rintro v tr e' le' m' ⟨rfl, rfl, q, S', rfl, hqD, ⟨hm', hr', e1, e2, e3, e5, e6, r1, r2, r4, hmi,
-      hhc', hf, ho⟩, hep', hdi'⟩
+      fun _ _ => rfl⟩, by simpa using hep⟩ hdi
+  · rintro q le' m' hq ⟨S', ⟨hm', hr', e1, e2, e3, e5, e6, r1, r2, r4, hmi, hhc', hf, ho⟩, hep'⟩ hdi'
     have tt' : Callee.TT le' L n S'.st1 S'.st2 := by rw [e5, e6]; exact tt.frame ho (by decide)
-    wp_step; wp_step; wp_step
-    apply wp_if_eval
-    rw [eval_binop (show Exec.evalExpr sge empty_env le' m' (tv id.«di») = _ from hdi') (by rfl)]
-    simp only [typeof, cop]
-    rw [ir_lt (a := (0 : Int)) (b := ((D - q : Nat) : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
-    by_cases hq : q < D
-    · rw [show decide ((0 : Int) < ((D - q : Nat) : Int)) = true from decide_eq_true (by omega)]
-      simp (config := {decide := true}) only [cop, ite_true]
-      apply wp_skip
+    · have hqD : q ≤ D := Nat.le_of_lt hq
       have hidx : VI + q < G.neighbors.size := by omega
       have hJ : g.neighbor (VI + q) < n := neighbor_lt G hidx
       wp_step; wp_step; wp_step
@@ -203,13 +188,15 @@ theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : O
         · subst he; rw [Array.getElem!_set!_self _ _ _ (by omega)]; simp
         · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm he)]; simp only [he, ite_false]; exact r2 v hv
       -- no new cell: `R (q + 1)` only marks `J0`
+      have hep2' : PTree.get id.«ep» le2 = some (.Vptr L.be (Callee.epOf L (VI + (q + 1)))) := by
+        rw [← Nat.add_assoc]; exact hep2
       have skipCase : ¬ (K0 ≠ n ∧ (R q).1[K0]! ≠ stamp) →
-          J (D - q) E0 empty_env le2 m1 := by
+          P (q + 1) le2 m1 ∧ PTree.get id.«di» le2 = some (.Vint (ir ((D - q : Nat) : Int))) := by
         intro hc
         have hR : R (q + 1) = ((R q).1, (R q).2.1, (R q).2.2.set! J0 stamp) := by
           simp only [R, hRs, markStep]; rw [ite_eq_right (by simpa using hc)]
-        refine ⟨rfl, rfl, q, _, rfl, hq, ⟨hm1, ⟨hr'.starts, hr'.queue, hr'.w3size, hr'.w3small,
-          hr'.ptnSmall⟩, e1, e2, e3, e5, e6, ?_, r2', ?_, hmi', ?_, hf.trans hf1, ho2⟩, hep2, hdi2⟩
+        refine ⟨⟨_, ⟨hm1, ⟨hr'.starts, hr'.queue, hr'.w3size, hr'.w3small,
+          hr'.ptnSmall⟩, e1, e2, e3, e5, e6, ?_, r2', ?_, hmi', ?_, hf.trans hf1, ho2⟩, hep2'⟩, hdi2⟩
         · rw [hR]; exact r1
         · rw [hR]; exact r4
         · rw [hR]; exact hhc2
@@ -269,17 +256,17 @@ theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : O
           rw [eval_inc (temps_gss _ _ _)]
           dsimp only
           let le4 := PTree.set id.«hitcells» (.Vint (ir (((R q).2.1.size : Int) + 1)))
-            (PTree.set (idOf 703) (.Vint (ir ((R q).2.1.size : Int))) le2)
+            (PTree.set (idOf 704) (.Vint (ir ((R q).2.1.size : Int))) le2)
           have tt4 : Callee.TT le4 L n S'.st1 S'.st2 := (tt2.set _ (by decide)).set _ (by decide)
           refine Callee.wp_storeHcl hok hm2 tt4.hcl
-            (eval_tv (show PTree.get (idOf 703) le4 = some (.Vint (ir (R q).2.1.size)) by
+            (eval_tv (show PTree.get (idOf 704) le4 = some (.Vint (ir (R q).2.1.size)) by
               rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _)) rfl (by have := hok.c4; omega)
             (eval_tv (show PTree.get id.«k» le4 = _ by
               rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk2)) rfl ?_
           intro m3 hm3 hf3
-          refine ⟨by simp, rfl, q, _, rfl, hq, ⟨hm3, ⟨hr'.starts, hr'.queue, hr'.w3size, hr'.w3small,
+          refine ⟨by simp, rfl, ⟨_, ⟨hm3, ⟨hr'.starts, hr'.queue, hr'.w3size, hr'.w3small,
             hr'.ptnSmall⟩, e1, e2, e3, e5, e6, ?_, ?_, ?_, hmi', ?_, hf.trans (hf1.trans (hf2.trans hf3)),
-            ?_⟩, ?_, ?_⟩
+            ?_⟩, ?_⟩, ?_⟩
           · intro k hk
             rw [hR]
             simp only [setMark]
@@ -298,26 +285,16 @@ theorem wp_edgeLoop {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : O
           · intro x hx
             rw [temps_gso _ _ (fun h => hx (by simp [h])), temps_gso _ _ (fun h => hx (by simp [h]))]
             exact ho2 x hx
-          · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep2
+          · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep2'
           · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi2
-    · rw [show decide ((0 : Int) < ((D - q : Nat) : Int)) = false from decide_eq_false (by omega)]
-      simp (config := {decide := true}) only [cop, ite_false]
-      apply wp_break
-      have hqe : q = D := by omega
-      subst hqe
-      exact hQ le' m' S' hm' hr' e1 e2 e3 e5 e6 r1 r2 r4 hmi hhc' hf
-        fun x hx => ho x hx
-  · rintro v tr e' le' m' ⟨rfl, rfl, q, S', rfl, hqD, hinv', hep', hdi'⟩
-    wp_step; wp_step
-    apply wp_set_eval
-    rw [eval_binop (show Exec.evalExpr sge empty_env le' m' (tv id.«di») = _ from hdi') (by rfl)]
-    simp only [typeof, cop, ir_sub]
-    refine ⟨D - (q + 1), by omega, by simp, rfl, q + 1, S', rfl, hqD, ?_, ?_, ?_⟩
-    · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14⟩ := hinv'
-      exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11,
-        by rw [temps_gso _ _ (by decide)]; exact a12, a13,
-        fun x hx => by rw [temps_gso _ _ (fun h => hx (by rw [h]; simp [edgeTemps])), a14 x hx]⟩
-    · rw [temps_gso _ _ (by decide), hep', Nat.add_assoc]
-    · rw [temps_gss, show ((D - q : Nat) : Int) - 1 = ((D - (q + 1) : Nat) : Int) by omega]
+  · rintro q le' m' v w ⟨S', ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14⟩, hep'⟩
+    exact ⟨S', ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11,
+      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact a12, a13,
+      fun x hx => by
+        rw [temps_gso _ _ (fun h => hx (by rw [h]; simp [edgeTemps])),
+          temps_gso _ _ (fun h => hx (by rw [h]; simp [edgeTemps])), a14 x hx]⟩,
+      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep'⟩
+  · rintro le' m' ⟨S', ⟨hm', hr', e1, e2, e3, e5, e6, r1, r2, r4, hmi, hhc', hf, ho⟩, _⟩
+    exact hQ le' m' S' hm' hr' e1 e2 e3 e5 e6 r1 r2 r4 hmi hhc' hf fun x hx => ho x hx
 
 end NautyVerified.Proofs.Sparse.Refine.Trivial
