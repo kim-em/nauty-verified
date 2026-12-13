@@ -18,9 +18,9 @@ MACROS = [
    '(.Sloop (.Ssequence (sk (.Sifthenelse (.Ebinop .Ogt (ix id.«ptn» (tv ?y)) (tv id.«level») tint) .Sskip .Sbreak)) .Sskip) (incr ?y))'),
 ]
 PIECES = [
-  ('cellsLoop', 78), ('cellBody', 119), ('membersLoop', 132), ('member', 139),
-  ('popLoop', 156), ('popBody', 167), ('splitS', 211), ('zeroLoop', 234), ('fillLoop', 252),
-  ('scanLoop', 278), ('scanGroup', 288), ('placeLoop', 352), ('copyLoop', 374), ('fixS', 390),
-  ('tailS', 399), ('relinkLoop', 411),
+  ('cellsLoop', 82), ('cellBody', 111), ('membersLoop', 124), ('member', 131),
+  ('popLoop', 148), ('popBody', 159), ('splitS', 203), ('zeroLoop', 226), ('fillLoop', 244),
+  ('scanLoop', 270), ('scanGroup', 280), ('placeLoop', 348), ('copyLoop', 370), ('fixS', 386),
+  ('tailS', 395), ('relinkLoop', 407),
 ]
 TOP = 'body'

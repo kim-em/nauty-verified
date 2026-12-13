@@ -9,11 +9,12 @@ printed body by `scripts/factor_clight.py` with `scripts/factor/refine_cells.py`
 `body_eq` pins it to `dense.body.refine_cells`.
 
 - `cellsLoop`: `for (cell1 = 0; cell1 < n; cell1 = next)` over clist's cell list in `count`;
-  `endLoop y` is `for (y = ...; ptn[y] > level; ++y) {}`, which finds `cell2`;
+  each cell's end is `cell2 = posp[cell1]` (`posp = bucket + (n + 2)`, set at entry);
 - `cellBody`: the members' counts (`membersLoop`, `member`, the SWAR popcount loop
   `popLoop`), then `splitS`: the equitable case, `zeroLoop`, `fillLoop`, `scanLoop`
-  (`scanGroup`), `placeLoop`, `copyLoop`, the active-set fix `fixS`, and `tailS`: the
-  cell's link and `relinkLoop`, which links the other nonsingleton fragments in.
+  (`scanGroup`, which also stores `posp[c1] = c2 - 1`), `placeLoop`, `copyLoop`, the active-set fix `fixS`, and `tailS`: the
+  cell's link and `relinkLoop`, which reads each fragment's end `c2 = posp[c1]` and links the
+  other nonsingleton fragments in.
 -/
 
 namespace NautyVerified.Proofs.RefineCells
@@ -222,7 +223,12 @@ abbrev scanGroup : statement :=
                       (ix dense.id.«ptn» (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint))
                       (tv dense.id.«level»)))
                   .Sskip))
-              (sk (.Sset dense.id.«c1» (tv dense.id.«c2»)))))))))
+              (.Ssequence
+                (sk
+                  (.Sassign
+                    (ix dense.id.«posp» (tv dense.id.«c1»))
+                    (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint)))
+                (sk (.Sset dense.id.«c1» (tv dense.id.«c2»))))))))))
 
 abbrev scanLoop : statement :=
   (.Sloop
@@ -278,7 +284,7 @@ abbrev relinkLoop : statement :=
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«cell2») tint) .Sskip .Sbreak))
       (.Ssequence
-        (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«c1»))) (endLoop dense.id.«c2»))
+        (sk (.Sset dense.id.«c2» (ix dense.id.«posp» (tv dense.id.«c1»))))
         (.Ssequence
           (sk
             (.Sifthenelse
@@ -344,7 +350,7 @@ abbrev cellsLoop : statement :=
       (.Ssequence
         (sk (.Sset dense.id.«next» (ix dense.id.«count» (tv dense.id.«cell1»))))
         (.Ssequence
-          (.Ssequence (sk (.Sset dense.id.«cell2» (tv dense.id.«cell1»))) (endLoop dense.id.«cell2»))
+          (sk (.Sset dense.id.«cell2» (ix dense.id.«posp» (tv dense.id.«cell1»))))
           (.Ssequence
             (sk
               (.Sifthenelse
@@ -396,14 +402,22 @@ abbrev body : statement :=
                                   (.Ssequence
                                     (sk (.Sset dense.id.«longcode» (fld dense.id.«longcode» tlong)))
                                     (.Ssequence
-                                      (sk (.Sset dense.id.«prev» (ci 0 tint)))
+                                      (sk
+                                        (.Sset dense.id.«posp»
+                                          (.Ebinop .Oadd
+                                            (pi dense.id.«bucket__1»)
+                                            (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint)
+                                            (tptr tint))))
                                       (.Ssequence
-                                        (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellsLoop)
+                                        (sk (.Sset dense.id.«prev» (ci 0 tint)))
                                         (.Ssequence
-                                          (sk (.Sassign (fld dense.id.«hint» tint) (tv dense.id.«hint»)))
+                                          (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellsLoop)
                                           (.Ssequence
-                                            (sk (.Sassign (fld dense.id.«maxpos» tint) (tv dense.id.«maxpos»)))
-                                            (sk (.Sreturn (some (.Etempvar dense.id.«longcode» tlong)))))))))))))))))))))))))
+                                            (sk (.Sassign (fld dense.id.«hint» tint) (tv dense.id.«hint»)))
+                                            (.Ssequence
+                                              (sk
+                                                (.Sassign (fld dense.id.«maxpos» tint) (tv dense.id.«maxpos»)))
+                                              (sk (.Sreturn (some (.Etempvar dense.id.«longcode» tlong))))))))))))))))))))))))))
 
 kernel_rfl body_eq : dense.body.refine_cells = body
 
