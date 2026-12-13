@@ -31,3 +31,34 @@ NEXT (in --deps order after RefView): Area, Docall, Refproc, Focus, Code (visit_
   (childP; hNO.1 / nodeOk_bounds; `obtain ⟨⟨_, _, _, h1, _⟩, _⟩ := hsw` still works), Ret, RetProc, ...,
   Vertex, Loop (sweepOkFirst_next hn0 hn hsw (ctxOf G) rfl (nodeFuel n (level+1)) hd), BodyPure (hand),
   LeafPure (hand), Leaf*, Body, LeafM (body_first_full).
+
+===== spSearchB handoff (2026-12-13, stopped at ~200k tokens) =====
+Scratch: ~/track4-scratch/spSearchB (SEED=spDoref). Logs b0..b13.log; ax.lean = axiom audit (12 top lemmas clean).
+READ FIRST: proof/Track4/Sp/Fn/Search/PORT-NOTES.md section 6 (interfaces, script workflow, unreached sites).
+SCRIPT: hand fixes of search files are POST_FIXES in gen/port_sparse_post.py (generated). Workflow: edit the Sp
+  file, then `python3 gen/port_sparse.py --mkfix Track4/Fn/Search/Firstpath/X.lean`; check `--diff` is empty.
+  New MODEL_FIXES: GraphAt/CanongAt -> SgAt/CanonAt; Fn.Refine.Pick / Fn.Refine1.Place* stay DENSE (do not port
+  Fn/Refine*, Fn/Refine1*, though --deps lists them).
+BUILT, no sorry (ready.log): Sp/Fn/Search/{SpFacts,Bridge}.lean (new, hand-maintained, NOT yet in HAND_MAINTAINED
+  -- they are not ports, so the script never writes them); Firstpath/{Docall,Refproc,Focus,Code,Hooks,Choose,
+  Choose1,ChooseView,ChooseCall,Choose2,ChoosePure,ChooseProc,Kill,HookProc,Cheap,Loop0,LoopEntry,Loop1,Loop2,Orb,
+  Adv,Bk,BkCall,Fx,Child,Call,Ret,RetProc,Nsp,SpView,Sp,SpProc,RecLoop,Clamp,RecProc,After,Vertex}.
+KEY NEW LEMMAS: Loop2: vP/ctP/st6P (policy's visit/target/loop state), sweep_start (sparse), loop_bridge
+  (ncvOf/ctOf = policy's, Same st6 st6P, Same firstterminal); Bridge: first_bridge, sp_targetOk_record,
+  hxTarget_congr, Same.{recordFirst,cheapCheck,firstterminal}; After: atMid_same; ChooseCall: reserve312.
+NEXT (in order):
+ 1. Loop.lean l.171: `Track4SpSweep.sweepOkFirst_next hS.n0 (..) hsw (ctxOf G) 100 (nodeFuel n (level + 1)) hd`
+    -> drop the `100`, pass `rfl`: `... hsw (ctxOf G) rfl (nodeFuel n (level + 1)) hd`. swR already uses
+    Generic.sweep (post fix). Then build BodyPure (hand-written, untested: pf_st3/sinv_st2 new signatures,
+    hexNode_int/emWords_int over vP/ctP/st6P), Tail1, TailProc (afterSweep -> Track4SpSweep.afterSweepP in the
+    tail's statement; rewrite memory with NautyStatics_afterSweepP, or convert in Body as for AtMid).
+ 2. Leaf chain (LeafView..LeafK ported, not built; LeafPure hand: hexNode_leaf from node_true_succ's
+    `v.1 = n` branch (firstterminal of ctP.2.2.2), emWords_leaf from emLawFirst; sinv_ft/lv_ft as dense;
+    memory firstterminal(ctOf..) -> policy's via loop_bridge.2.2.2.2.2 + NautyStatics_same).
+ 3. Body (hand): body_first: sinv_st2 hn0 hnl hsiSt hnok, pf_st3 hn0 hnl hnok, refproc ... hsi
+    ⟨sp_lab_perm hsiSt.labSize hsiSt.labSurj, hnok.2.1.1, hnok.2.1.2⟩ hA1 ..., choose_proc hDB ...;
+    int_proc: add hDB; use loop_bridge/sweep_start, loop_entry hDB, l1_proc with hne' (e3 ▸ hne), convert the
+    AtHead (rw e1..e4; unfold AtHead; simp only [← NautyStatics_same hsame] -- rw fails under the ∃ binders,
+    use simp only as in atMid_same), loop_proc at vP/ctP/st6P. LeafObl/LeafM: likewise.
+ 4. Re-run --mkfix on every hand-edited file; add Bridge/SpFacts to the lead's commit; axiom audit body_first_full.
+NOTE: Same.compareCodes (for othernode) failed with `split <;> split`; not in Bridge.

@@ -209,3 +209,71 @@ Sweep §1, `sparse_sweepOff_start/child` in `Spec.SparseSweepOk`), sparse `other
 `Hx.classify` (needs `-1 ≤ (Sparse.testcanlab g R lab).1 ≤ 1`: prove with the mvcgen pattern of
 `Sparse.testcanlab_bound`; and `Sparse.updatecan_sizes` for `canongSize`), and the classify
 `Same` bridge (Hx.classify = Sparse.classify by `classify_eq`, rfl).
+
+## 6. firstpathnode0 call sites and the loop entry (spSearchB)
+
+Built (no sorry, axioms ⊆ propext/Classical.choice/Quot.sound): Firstpath/{Docall, Refproc,
+Focus, Code, Hooks, Choose, Choose1, ChooseView, ChooseCall, Choose2, ChoosePure, ChooseProc, Kill,
+HookProc, Cheap, Loop0, LoopEntry, Loop1, Loop2, Orb, Adv, Bk}; new hand-maintained
+`Sp/Fn/Search/SpFacts.lean`, `Sp/Fn/Search/Bridge.lean` (both shared with othernode0).
+
+**Script.** Hand fixes of ported search files are now *post fixes*: `gen/port_sparse_post.py`
+(generated, `POST_FIXES`), literal pairs applied after MODEL_FIXES, each matching once. Workflow:
+port, edit the Sp file, `port_sparse.py --mkfix Track4/Fn/X.lean` (re-records X's pairs from the
+diff); `--diff` must then be empty. New MODEL_FIXES: `GraphAt S.g S.M S.gw ctx.g` → `SgAt S.g
+S.gl ctx`; `CanongAt S.canong S.M x.canong y.samerows` → `CanonAt S.canong S.cl ctx
+x.canong.toRows y.samerows`; `Track4.Sp.Fn.{RefineP,Refine1.Place}.` and the imports
+`Fn.Refine.Pick`, `Fn.Refine1.PlaceQuad` stay dense (their helpers are image-free; do NOT port
+Fn/Refine*, which `--deps` lists). Files using `NausparseAt` need
+`open Track4.SparseDispatch (NausparseAt)` (post fix).
+
+**Interface changes (callers must follow).**
+* `doref_call` (Docall): extra `(hspre : SRefinePre n level st.lab st.ptn st.active nc)` after
+  `hsi`; `Dispatch.refineFn_contract` (Sp/Lib/Dispatch) replaces the local one; `dR` is
+  `refineSgD` (`hD.dR_eq`), budget `176 + dR` unchanged. `refproc` (Refproc): same extra `hspre`.
+  At the node (Body): `⟨sp_lab_perm hsiSt.labSize hsiSt.labSurj, hnok.2.1.1, hnok.2.1.2⟩`.
+* `mtc_call'`, `mtc_call` (ChooseCall): first explicit arg `hD : Dispatch.DispatchBundle UA dR dR`
+  (`targetcell_sg` is the bundle's); the caller's `Reserve 312` is kept (`reserve312` splits off
+  48 bytes; maketargetcell reserves `112 + targetcellSgD`); the dense `hx : ∃ x < n, level <
+  ptn[x]!` is kept (→ `sp_bcount_lt`), perm from `SInv` (`sp_lab_perm`). Othernode's ChooseProc
+  (`mtc_call'` twice) must pass `hD`.
+* `choose_proc` (ChooseProc), `loop_entry` (LoopEntry): first explicit arg `hD` (cheapautom via
+  `hD.cheapautom`, entry `Dispatch.entry_cheapautom`). `mtc_bounds` uses `sparse_targetcell_lt`.
+* Loop2: `vP ctx level nc st` (= `Sparse.visit`), `ctP` (`Sparse.chooseTarget true … 100 level
+  (vP).1 (recordFirst level (vP).2.1 (vP).2.2)`), `st6P` (`cheapCheck true level (ctP).2.2.2`);
+  `sweep_start G hn0 hnl (h : sparseNodeOk G true level nc st) (hnc : (vP G.graph …).1 ≠ n)` gives
+  `SweepOkFirst … (st6P …)`; **`loop_bridge G hn0 hnl h`**: `ncvOf = (vP).1`, `ctOf.1/.2.1/.2.2.1
+  = ctP…`, `Same (st6 …) (st6P …)`, `Same (firstterminal level ctOf.2.2.2) (firstterminal level
+  ctP.2.2.2)`.
+* Bridge.lean (ns `Track4.Sp.NautyState`): `Same.recordFirst/cheapCheck/firstterminal`,
+  `hxTarget_congr` (Hx.chooseTarget ignores the store), `sp_targetOk`, `sp_targetOk_record`
+  (Clight `sparse_targetOk[_node]`, `first = true`), `sp_visitOk`, **`first_bridge`**. Othernode:
+  add `Same.compareCodes` (the `split <;> split` proof failed; unfold `compareCodes` with
+  `Id.run` and split each `if`) and a `compareCodes` variant of `sp_targetOk_record`.
+* SpFacts.lean: `sp_lab_perm` (size + surjective ⇒ `Perm (range n)`), `sp_bcount_lt`.
+
+**Not yet built (hand edits written, untested): BodyPure, Loop (`swR` is now
+`Generic.sweep true (Sparse.Graph.ofGraph ctx)`), and the rest of the chain (BkCall … LeafM,
+script-ported only).** BodyPure (hand, written): `pf_st3 hn0 hnl (h : sparseNodeOk …)`,
+`sinv_st2 hn0 hnl hs h` (no `h1`/`ctx` args; ctx is `G.graph`), `hexNode_true_eq` at
+`Generic.node`, `nodeSw`/`hexNode_int`/`emWords_int` over `vP/ctP/st6P` (+`afterSweepP`).
+Remaining plan for the loop region: in `Call`'s statements and Vertex's `vEm` replace
+`Hex.GraphIso.Nauty.child true` by `Track4SpSweep.childP true` and in the proofs rewrite the
+breakout memory with `NautyStatics_childP` (the child's `hN` call takes `childP`); After/Vertex
+`fc_child`: `recover` → `recoverP` (`NautyStatics_recoverP`); Tail: `afterSweep` → `afterSweepP`
+(`NautyStatics_afterSweepP`). Body `int_proc` (add `hD`): `loop_bridge`, `sweep_start`, run
+`loop_entry hD`/`nx0_proc`/`l1_proc` with `hne' := e3 ▸ hne`, then turn l1_proc's `AtHead …
+(ncvOf) (ctOf).1 … (st6)` into `AtHead … (vP).1 (ctP).1 … (st6P)` (rewrite e1–e4, `unfold AtHead`,
+`NautyStatics_same hsame`) and call `loop_proc` with the policy's values. Leaf (LeafPure/LeafM):
+`hexNode_leaf` from `node_true_succ` (`if v.1 = n then (.unwind (level-1) false, firstterminal
+level ct.2.2.2)`), memory `firstterminal level (ctOf).2.2.2` → policy's via `loop_bridge`'s last
+conjunct and `NautyStatics_same`.
+
+**Unreached call sites of firstpathnode0 (dense STATUS.md rows), sparse discharging lemmas.**
+Names are the dense ones under `Track4.Sp.Search.Firstpath` (the files are script ports):
+alloc_error (`je` after both `nauty_zalloc`s): `seg_a2`/Alloc.lean (built, spSearchA);
+usernodeproc (Hooks): `seg_hook` (built); kill return: `seg_kill` (Kill.lean, built); writemarker
+/ userlevelproc after the loop: `seg_t2` (Tail2.lean, built, spSearchA); leaf `n <= 0`:
+`seg_la` (LeafA, ported, not built); leaf getcanon skip: `seg_lb` (LeafF, ported, not built);
+leaf userlevelproc / usercanonproc (0x40383a, 0x403888, 0x4038d2 in dense): `seg_lc` (LeafK,
+ported, not built). The sparse addresses are the porter's (see each file's `c20aNNN` lemmas).
