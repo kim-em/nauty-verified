@@ -826,6 +826,8 @@ structure SLoc.Ok (S : SLoc) (n : Nat) : Prop where
   capWs : 2 * wsPairs * S.M ≤ S.capD
   /-- `active` (M setwords) does not wrap: `breakout` needs it. -/
   pAlt : S.pA.toNat + 8 * S.M ≤ 2 ^ 47
+  /-- The workspace does not wrap: `fmptn` needs it. -/
+  wsLt : S.ws.toNat + 8 * S.capD ≤ 2 ^ 47
 
 /-- The dispatch table's refinement procedure: `refine1` when `M = 1`. -/
 def SLoc.refineFn (S : SLoc) : Int := if S.M = 1 then refine1A else refineA
