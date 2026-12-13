@@ -998,6 +998,34 @@ Track 2's check25 is from opt/track2 @ e1564b9b, with docs (TRUST.md, SHA256SUMS
 - **Dense:** CPU 113 was 0.5% busy before and 12% after, and the load average went from 52 to 89. Check24 is 1.813× (1.811× in frame 34) and blk 1.394× (1.392×). Track 3 iteration 4 is 1.712× (1.721×, 0.5% low). Track 4's total is 14.27 s.
 
 
+### Frame 36 (dense): track 3 iteration 5, a faster `t3_refine` partition
+
+Track 3's iteration 5 (T1) is from opt/track3 @ 8456c588. It gives `t3_refine` a bottom-tested partition loop and faster `ptn` scans, on top of iteration 4. Sparse frame 36 is identical to frame 35, and the track 1 blk curve is drawn from frame 35's dense run.
+- **ELF:** `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198`. It matches `experiments/verified-opt/track3/receipt.json` at 8456c588. I copied it from `.lake/verified-opt/track3/frames/8f340347/dense` and checked the hash of the copy.
+- **Audit:** in `~/track3-scratch/logs/check_trust5.log`:
+  - line 125392: `Track3.dense_elf_correct` depends only on [propext, Classical.choice, Quot.sound];
+  - line 125401: the trust check passed on 38474 constants;
+  - lines 125404–125406: the built ELF's hash (`8f340347…`), then "track 3 dense trust check passed" and "EXIT 0".
+- **A `sorry` warning outside the theorem:** line 207 reads "declaration uses `sorry`" in `Kraken/X64/Examples/IncrementDMA.lean`, one of Kraken's own examples. It is outside the theorem's closure, as the axiom line shows (no `sorryAx`). The same warning is in the earlier track 3 logs: `check_trust1.log` line 207, `check_trust2.log` line 160 and `check_trust4.log` line 207.
+
+**Run.** [runs/frame36-dense](runs/frame36-dense) has 4 entrants and 8 rounds; it is the second attempt. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 iter 4 (geomean, total) | vs track 2 check25 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 3 iter 5 | 5.81 s | 1.906×, 2.408× | 1.115×, 1.147× | 1.054×, 0.983× |
+| track 2 check25 (frame 35) | 5.72 s | 1.808×, 2.449× | 1.058×, 1.166× | 1 |
+| track 3 iter 4 (frame 34) | 6.66 s | 1.709×, 2.100× | 1 | 0.945×, 0.858× |
+| track 4 | 14.00 s | 1 | — | — |
+
+- **Against the lead's estimate:** from cycle counts, the track 3 lead had estimated 1.147 and 1.129 over iteration 4. The measured values are 1.115× by geomean and 1.147× by total.
+- **Against track 2:** track 3 iteration 5 now leads track 2 check25 on dense by geomean (1.054×), but not by total (0.983×).
+
+**Host load, and a discrepancy with frame 35.**
+- **First attempt:** kept as [runs/frame36-dense-first](runs/frame36-dense-first). CPU 72 was 0.5% busy before and 6% after, and the load average went from 85 to 75. Check25 came out at 1.800× against track 4, against 1.848× in frame 35.
+- **Second attempt:** CPU 72 was 0% busy before and 6% after, the load average went from 67 to 63, and track 4's total was 14.00 s. Check25 is 1.808×, and track 3 iteration 4 is 1.709× (1.721× in frame 34, 1.712× in frame 35).
+- **The two attempts agree:** iteration 5 over iteration 4 is 1.115× and 1.147× in both.
+- **Unexplained:** both attempts put check25 about 2.4% below frame 35, and check25 against iteration 4 at 1.057×, against 1.079× in frame 35. The shift is broad across families, largest on bliss-ag and circulant-12. Iteration 4 moved only 0.5% in the same comparison. Frame 35's dense check25 figure may be high; a re-run of frame 35 dense would show it.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
