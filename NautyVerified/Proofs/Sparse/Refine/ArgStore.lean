@@ -106,6 +106,114 @@ theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Nat} {v : val} (h : S
     · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
       simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega⟩
 
+/-! ## Plain bytes
+
+A byte that loads as an `int` with `Mint8unsigned` is a plain byte, so `SgPlain`'s
+per-byte loads are the plain bytes the footprint call reads (`loadbytes_of_load8`),
+and plain bytes load as `int`s byte by byte (`load8_of_loadbytes`). -/
+
+theorem zle_of_nat (k : Nat) : ZArith.BinInt.Z.le Z0 (ZArith.BinInt.Z.of_nat k) := by
+  show intOfZ _ ≤ intOfZ _
+  rw [intOfZ_of_nat]; exact Int.natCast_nonneg _
+
+/-- Bytes that load as `int`s one at a time are plain. -/
+theorem loadbytes_of_load8 {m : mem} {b : block} : ∀ (k : Nat) (o : Int),
+    (∀ j < k, ∃ x, Mem.load .Mint8unsigned m b (zOfInt (o + j)) = some (.Vint x)) →
+    ∃ ys : List byte, Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat k) = some (ys.map .Byte)
+  | 0, o, _ => ⟨[], Mem.loadbytes_empty _ _ _ _ (by
+      simp [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt])⟩
+  | k + 1, o, h => by
+    obtain ⟨x, hx⟩ := h 0 (by omega)
+    rw [show o + ((0 : Nat) : Int) = o by simp] at hx
+    obtain ⟨bs, l1, d1⟩ := Mem.load_loadbytes _ _ _ _ _ hx
+    obtain ⟨ys, l2⟩ := loadbytes_of_load8 k (o + 1) fun j hj => by
+      have := h (j + 1) (by omega)
+      rw [show o + ((j + 1 : Nat) : Int) = o + 1 + j by omega] at this
+      exact this
+    have len1 : bs.length = 1 := by rw [Mem.loadbytes_length _ _ _ _ _ l1]; rfl
+    obtain ⟨y, rfl⟩ : ∃ y, bs = [.Byte y] := by
+      rcases bs with _ | ⟨mv, _ | ⟨_, _⟩⟩
+      · simp at len1
+      · cases mv with
+        | Byte y => exact ⟨y, rfl⟩
+        | Undef => simp [decode_val, proj_bytes] at d1
+        | Fragment _ _ _ => simp [decode_val, proj_bytes] at d1
+      · simp at len1
+    have hs : intOfZ (size_chunk .Mint8unsigned) = 1 := rfl
+    have e1 : ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint8unsigned) = zOfInt (o + 1) := by
+      apply intOfZ_injective; simp only [intOfZ_add, intOfZ_zOfInt, hs]
+    have l2' : Mem.loadbytes m b (ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint8unsigned))
+        (ZArith.BinInt.Z.of_nat k) = some (ys.map .Byte) := by rw [e1]; exact l2
+    have c := Mem.loadbytes_concat _ _ _ _ _ _ _ l1 l2'
+      (by show intOfZ _ ≤ intOfZ _; rw [hs]; decide) (zle_of_nat k)
+    refine ⟨y :: ys, ?_⟩
+    rw [show ZArith.BinInt.Z.of_nat (k + 1) =
+        ZArith.BinInt.Z.add (size_chunk .Mint8unsigned) (ZArith.BinInt.Z.of_nat k) from ?_]
+    · exact c
+    · apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat, hs]; omega
+
+/-- Plain bytes load as `int`s one at a time. -/
+theorem load8_of_loadbytes {m : mem} {b : block} {o : Int} {k : Nat} {ys : List byte}
+    (h : Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat k) = some (ys.map .Byte)) :
+    ∀ j < k, ∃ x, Mem.load .Mint8unsigned m b (zOfInt (o + j)) = some (.Vint x) := by
+  intro j hj
+  have e1 : ZArith.BinInt.Z.of_nat k = ZArith.BinInt.Z.add (ZArith.BinInt.Z.of_nat j)
+      (ZArith.BinInt.Z.of_nat (k - j)) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat]; omega
+  rw [e1] at h
+  obtain ⟨b1, b2, -, h2, e2⟩ := Mem.loadbytes_split _ _ _ _ _ _ h (zle_of_nat _) (zle_of_nat _)
+  have e3 : ZArith.BinInt.Z.of_nat (k - j) = ZArith.BinInt.Z.add (ZArith.BinInt.Z.of_nat 1)
+      (ZArith.BinInt.Z.of_nat (k - j - 1)) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat]; omega
+  rw [e3] at h2
+  obtain ⟨c1, c2, h3, -, e4⟩ := Mem.loadbytes_split _ _ _ _ _ _ h2 (zle_of_nat _) (zle_of_nat _)
+  have hl := Mem.loadbytes_length _ _ _ _ _ h3
+  have hz : ZArith.BinInt.Z.add (zOfInt o) (ZArith.BinInt.Z.of_nat j) = zOfInt (o + j) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat, intOfZ_zOfInt]
+  have h3' : Mem.loadbytes m b (zOfInt (o + j)) (ZArith.BinInt.Z.of_nat 1) = some c1 := by
+    rw [← hz]; exact h3
+  rcases c1 with _ | ⟨mv, _ | ⟨_, _⟩⟩
+  · simp at hl
+  · have hmem : mv ∈ ys.map memval.Byte := by rw [e2, e4]; simp
+    obtain ⟨y, -, rfl⟩ := List.mem_map.1 hmem
+    have hs1 : size_chunk .Mint8unsigned = ZArith.BinInt.Z.of_nat 1 := by
+      apply intOfZ_injective; rw [intOfZ_of_nat]; rfl
+    have hal : ZArith.BinInt.Z.divide (align_chunk .Mint8unsigned) (zOfInt (o + j)) :=
+      ⟨zOfInt (o + j), by
+        apply intOfZ_injective; simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
+        rw [show intOfZ (align_chunk .Mint8unsigned) = 1 from rfl, Int.one_mul]⟩
+    have hld := Mem.loadbytes_load .Mint8unsigned m b (zOfInt (o + j)) [.Byte y]
+      (by rw [hs1]; exact h3') hal
+    rw [hld]
+    simp only [decode_val, proj_bytes]
+    exact ⟨_, rfl⟩
+  · simp at hl
+
+/-- A `Mint32` store of an `int` keeps `SgArgOk`. -/
+theorem SgArgOk.store32 {m m' : mem} {o : Nat} {x : Lib.Integers.int} (h : SgArgOk m)
+    (hst : Mem.store .Mint32 m N (zOfInt o) (.Vint x) = some m') : SgArgOk m' := by
+  refine ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => ?_⟩
+  by_cases hin : o ≤ p ∧ p < o + 4
+  · have hb : Mem.loadbytes m' N (zOfInt (o : Int)) (ZArith.BinInt.Z.of_nat 4) =
+        some ((encode_int 4 (Lib.Integers.Int.unsigned x)).map .Byte) :=
+      Mem.loadbytes_store_same _ _ _ _ _ _ hst
+    have := load8_of_loadbytes hb (p - o) (by omega)
+    rw [show (o : Int) + ((p - o : Nat) : Int) = (p : Int) by omega] at this
+    exact this
+  · obtain ⟨y, hy⟩ := h.2 p h1 h2
+    refine ⟨y, ?_⟩
+    rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr ?_)]
+    · exact hy
+    rcases Nat.lt_or_ge p o with hp | hp
+    · left
+      show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]
+      show (p : Int) + 1 ≤ o; omega
+    · right
+      show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]
+      show (o : Int) + 4 ≤ p; omega
+
 /-- `nv_sg_arg.f = rhs;` for a field at offset `o` with chunk `c`. -/
 theorem wp_setFieldS {Q : Post} {le : temp_env} {m : mem} {fld : ident}
     {ty : Cfrontend.Ctypes.type} {rhs : expr} {o : Nat} {c : memory_chunk} {v : val}
