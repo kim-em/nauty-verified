@@ -1,8 +1,8 @@
 import NautyVerified.Build.SparseAllocationCertificate
-import NautyVerified.Build.Snapshot.Sparse.NvWrite
+import NautyVerified.Build.Snapshot.Sparse.NvPut
 
 namespace NautyVerified.Build.SparseAllocations
 
-certify_sparse_allocation nv_write
+certify_sparse_allocation nv_put
 
 end NautyVerified.Build.SparseAllocations

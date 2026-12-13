@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NvReadInts
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation nv_read_ints
+
+end NautyVerified.Build.SparseAllocations

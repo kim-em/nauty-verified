@@ -11,6 +11,7 @@ import NautyVerified.Spec.VSet
 import NautyVerified.Exec.Cop
 import NautyVerified.Program.Dense
 import NautyVerified.Program.Env
+import NautyVerified.Program.IOBlocks
 import NautyVerified.Program.Sparse
 import NautyVerified.Word.Machine
 import NautyVerified.Proofs.Nextelement.Leftbit
