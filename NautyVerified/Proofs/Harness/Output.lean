@@ -173,6 +173,7 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
           some (.Vlong (cw k)) by
         rw [Exec.evalExpr, hpk]; rfl]
       simp only [Exec.evalExpr, hop1, typeof, cop]
+      rfl
     · refine ⟨by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi, by omega,
         temps_gss _ _ _, rfl, ⟨P', ?_, by rw [temps_gso _ _ (by decide), temps_gss]⟩,
         fun x h1 h2 h3 => by rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, ho x h1 h2 h3]⟩

@@ -100,6 +100,10 @@ theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitI
     e = empty_env ∧ le = emitTemps op count bp pofs bo oofs no sv n ∧ m = m₀) ?_ ?_
     (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq)
       (by show ¬ emitParams.map Prod.fst = _; decide +kernel))
+    (record := fun R mem eq => absurd eq (Logic.unrecorded_of_params (by
+      show (Logic.recordedFunctions.all fun R => R.fn.fn_params.map Prod.fst !=
+        emitParams.map Prod.fst) = true
+      decide +kernel) R mem))
   · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, emitTemps op count bp pofs bo oofs no sv n, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩,
       rfl, rfl, rfl⟩
