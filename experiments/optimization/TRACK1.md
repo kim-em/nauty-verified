@@ -2088,3 +2088,31 @@ Prototypes, counts against `guard-br-dense`, 3 rounds, total / paired geomean:
 | **cellend** | rce4, pointer named `posp` (`2fbb62aa…`) | 1.136 / 1.123 | 1.095 / 1.070 (5 rounds) |
 
 Outputs match on 214 of 214 inputs.
+
+### Pruned bestcell_sg count loop: `bcprune` (26ebd35, proof in progress)
+
+Found by a measurement sub-agent. bestcell_sg counted every nontrivial cell
+(`bestcell_sg_count`) and then took the first maximum. A cell's count is the number of distinct
+nontrivial cells that its representative's edges hit, so it is at most the degree `di` and at most
+`nnt`. `bcprune` merges the two loops and skips a cell with `di <= maxcnt`. It stops once
+`maxcnt >= nnt`. Replacement needs a strictly larger count, so the first maximum is unchanged.
+`k` was an unused local, so the identifiers are unchanged. The `&&` loop guard is written as a
+`break` so that SimplExpr introduces no temporary.
+
+Counts against `guard-br-sparse`, total / paired geomean:
+
+| Candidate | Change | Rounds | Instructions | Cycles |
+| --- | --- | --- | --- | --- |
+| bcp1 | skip when `di <= maxcnt` | 3 | 1.010 / 1.030 | 1.012 / 1.032 |
+| bcp3 | stop when `maxcnt >= nnt` | 3 | 1.045 / 1.043 | 1.055 / 1.052 |
+| **bcprune** | both (`9efadae9…`) | 5 | 1.055 / 1.072 | 1.063 / 1.080 |
+| cha1 | cheapautom_sg: return FALSE once the final test must fail | 3 | 1.024 / 1.015 | 1.031 / 1.020 |
+| cb2 | bcprune + cha1 | 5 | 1.081 / 1.090 | 1.100 / 1.104 |
+
+cha1 is deferred. Dense's `cheapautom` has the same body, and its allocation certificate is
+shared with sparse's (`DenseAllocation/Shared.lean`), so both must change together, after
+`cellend` lands. Its argument: `i + 1 + k - n` (vertices seen minus cells seen) never decreases,
+nor does that minus `nnt`, and it ends equal to `k`. So once it exceeds both `nnt + 1` and 4, the
+final test `k <= nnt + 1 || k <= 4` is false.
+
+Outputs match on 214 of 214 inputs.
