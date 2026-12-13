@@ -51,9 +51,9 @@ def inRunS (s : InState) (t : trace) : Option InState :=
 /-- The input cursor: `nv_inbuf`'s first `len` bytes are the chunk `cur`,
 the program is at `pos` in it, and the text not yet consumed is the rest of
 `cur` and the chunks `read` has not yet returned (each nonempty, of at most
-`nvCap` bytes). -/
+`nvCap` bytes); every byte of `rem` is below 256. -/
 def Cursor (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) : Prop :=
-  pos ≤ len ∧ len ≤ nvCap ∧ (∀ c ∈ σ.rest, c ≠ [] ∧ c.length ≤ nvCap) ∧
+  pos ≤ len ∧ len ≤ nvCap ∧ (∀ c ∈ σ.rest, c ≠ [] ∧ c.length ≤ nvCap) ∧ (∀ b ∈ rem, b < 256) ∧
     ∃ cur : List Nat, cur.length = len ∧ (∀ i < len, σ.cells ib i = some cur[i]!) ∧
       rem = cur.drop pos ++ σ.rest.flatten
 
