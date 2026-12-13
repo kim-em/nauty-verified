@@ -1,12 +1,13 @@
 import NautyVerified.Proofs.IO.Block
 import NautyVerified.Program.IOBlocks
 import NautyVerified.Logic.Wp
+import NautyVerified.Proofs.IO.WriteLink
 
 /-!
 # The sparse harness's calls of `nv_io.c`
 
-`IOFacts`: the five functions of `nv_io.c` in the sparse program meet their
-block contracts (`Proofs/IO/Block.lean`), for the sparse program's buffers
+`IOFacts`: the two input functions of `nv_io.c` in the sparse program meet
+their block contracts (the output ones are proved, `Proofs/IO/WriteLink.lean`) (`Proofs/IO/Block.lean`), for the sparse program's buffers
 `nv_inbuf` (`ibS`) and `nv_outbuf` (`obS`). The proof of `main` takes these
 as a hypothesis; the proofs of `nv_io.c` discharge it.
 
@@ -37,10 +38,17 @@ structure IOFacts : Prop where
     (.Internal sparse.fn.nv_read) (readSpecB ibS σ pos len rem x rem')
   readInts : ∀ (σ : InState) pos len rem xs rem' b ofs, Satisfies Statement.xi sparseGe
     (.Internal sparse.fn.nv_read_ints) (readIntsSpecB ibS σ pos len rem xs rem' b ofs)
-  put : ∀ P x, Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put) (putSpecB obS P x)
-  putInts : ∀ P b ofs xs, Satisfies Statement.xi sparseGe
-    (.Internal sparse.fn.nv_put_ints) (putIntsSpecB obS P b ofs xs)
-  flush : ∀ P, Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_flush) (flushSpecB obS P)
+
+/-- The output functions, from `Proofs/IO/WriteLink.lean`. -/
+theorem IOFacts.put (_ : IOFacts) (P : List Nat) (x : Int) :
+    Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put) (putSpecB obS P x) :=
+  IO.sparse_put_satisfies P x
+theorem IOFacts.putInts (_ : IOFacts) (P : List Nat) (b : block) (ofs : ptrofs) (xs : List Int) :
+    Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put_ints) (putIntsSpecB obS P b ofs xs) :=
+  IO.sparse_put_ints_satisfies P b ofs xs
+theorem IOFacts.flush (_ : IOFacts) (P : List Nat) :
+    Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_flush) (flushSpecB obS P) :=
+  IO.sparse_flush_satisfies P
 
 theorem ty_read : type_of_fundef (.Internal sparse.fn.nv_read : fundef) = tfun [tlong] tlong := rfl
 theorem ty_readInts : type_of_fundef (.Internal sparse.fn.nv_read_ints : fundef) =
