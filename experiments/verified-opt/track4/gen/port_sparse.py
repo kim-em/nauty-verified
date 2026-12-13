@@ -1128,6 +1128,27 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
          'docstring'),
         ("(`densenauty`'s `dnwork`", "(`sparsenauty`'s `snwork`", 'docstring'),
     ],
+    'Track4.Fn.Search.Firstpath.RetPure': [
+        # spSearchA: `node_short_autos` is the sparse node's (Sp/Fn/Search/Sweep.lean, Clight
+        # `sparse_short_autos`); the state type `Search` is the sparse model's.
+        (r're:^theorem autos_pos_of_back .*?^  · exact autos_pos_of_back h\.1\n  · exact autos_pos_of_back h\.1\n\n',
+         '', 'node_short_autos is in Sp/Fn/Search/Sweep.lean'),
+        ('open Track4.Sp.NautyState (SInv nautyInf)', 'open Track4.Sp.NautyState (Search SInv nautyInf)',
+         'the sparse state type'),
+    ],
+    'Track4.Fn.Search.Firstpath.RefView': [
+        # spSearchA: refine_sg's memory (RefineMemS): the sparse graph, nausparse.c's statics
+        # (DISPATCH_RENAMES), the canonical store's arrays; doref's contract is not ported yet
+        # (only its frame helpers are used here).
+        ('import Track4.Sp.Fn.Doref\n', 'import Track4.Sp.Fn.Doref.Frame\n',
+         'only the Doref frame helpers are used'),
+        ('GraphAt S.g S.M S.gw ctx.g ⋆', 'SgAt S.g S.gl ctx ⋆', 'the sparse graph (SgAt)'),
+        ('open NautyVerified.Spec (SetRep)\n',
+         'open NautyVerified.Spec (SetRep)\nopen Track4.SparseDispatch (NausparseAt)\n',
+         "nausparse.c's statics"),
+        ('(CanongAt S.canong S.M st.canong st.samerows ⋆',
+         '(CanonAt S.canong S.cl ctx st.canong.toRows st.samerows ⋆', 'the canonical store'),
+    ],
     'Track4.Fn.IOInit': [
         ('List.replicate 0x320 0', 'List.replicate 0x340 0',
          'the .bss tail after the I/O buffers (dummyfile.0 .. _end) is 0x340 bytes in sparse'),
@@ -1178,6 +1199,8 @@ MODEL_FIXES = [
     # files: the sparse versions live in their own namespaces (both are imported by Track4.lean)
     (r'\bTrack4Sweep\b', 'Track4SpSweep'),
     (r'\bTrack4Emit\b', 'Track4SpEmit'),
+    # (the porter's `end` rewrite turns `end Track4Sweep` into `end Track4.SpSweep`)
+    (r'\bTrack4\.Sp(Sweep|Emit)\b', r'Track4Sp\1'),
 ]
 
 # Modules of the model layer, written by hand from a port: never (re)written by the script, even
@@ -1186,7 +1209,8 @@ HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4
                    'Track4.Lib.Refine',
                    'Track4.Fn.Search.Spec',
                    # spSearchA: the search's sparse pure layer (PORT-NOTES section 5)
-                   'Track4.Fn.Search.SInv'}
+                   'Track4.Fn.Search.SInv', 'Track4.Fn.Search.Sweep', 'Track4.Fn.Search.Emit',
+                   'Track4.Fn.Search.Firstpath.LoopPure', 'Track4.Fn.Search.Firstpath.ChildPure'}
 
 
 def deps_order(mods):
