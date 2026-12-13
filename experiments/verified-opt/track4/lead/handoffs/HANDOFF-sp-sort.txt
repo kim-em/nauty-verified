@@ -290,3 +290,32 @@ TODO PartAll.lean: part_b := part_of_regions P hok (piv_b P hok) (runl_b ..) (ru
  simp with the `simp only [address_size, ...]` + `rw [show rsp + ofInt 0 + ofInt (-112) = r - 0x2c0 by rw [hrsp]; bv_omega]`
  pattern used for the l0 store in piv_entry, and bisect with trace_state. Statement still has a placeholder post (pc 147 only).
  spSortF stopped here (context budget). No sorry in any worktree file I created (PartPiv, PartSimd).
+
+=== spSortG handoff (2026-12-13), RunLB of sortindirect. Scratch build dir ~/track4-scratch/spSortD (PartRunL olean built by `lake build Track4.Sp.Fn.Sortindirect.PartRunL`); my notes ~/track4-scratch/spSortG (run.sh <file> <log> [timeout]; T/ = drafts) ===
+DONE, NO SORRY (ready.log): Sortindirect/PartRunL.lean (imports PartSimd + Track4.Sp.Fn.Memcpy). Contents:
+ runl_pre (idx 66 → 85, BEFORE the jle): post pc 85 ∧ LQ P s0 nn rest x aa b c d left ∧ (sf != of || zf) = decide (left = 0),
+   left = min (aa - s0) (b - aa). LQ = PSb x (b-aa) (d-c) ∧ rdx = p+4b ∧ rax+4 = p+4d ∧ r10 = ofNat64 (b-aa) ∧ r11 = ofNat64 (d-c)
+   ∧ esi(32) = left ∧ r8 = ofNat64 left ∧ rbp = ofNat64 (4 left) ∧ rcx = p+4(b-left).
+ Generic swap pieces (memory `s.dmem =⋆ CellsAt 4 p (arrInt x) N ⋆ R`, x.size = N; post `SwP s p N R y st` = memory of y ∧ Kp s st,
+   Kp = rsp/df/r12/r13/r15/r9/r14/rdx/rax/r10/r11 unchanged; Kp.trans):
+   rl_sc_entry (idx 501 → 147, scalar loop, r13 = p+4i, rcx = p+4j, r8 = ofNat64 k, 1 ≤ k, i+k ≤ j): SwP (swapRun i j k x).
+   rl_one1 (idx 142 → 147, rdi = p+4u, rcx = p+4v): SwP (swapRun u v 1 y).
+   rl_two (idx 125 → 147, q+2 ≤ k ≤ q+3; r8 = ofNat64 q, rbp = 4k, rdx = p+4(j+k), r13 = p+4i, ebx = k-q, rcx = p+4(j+q), rdi = p+4(i+q)):
+     SwP (swapRun (i+q) (j+q) (k-q) y)  (uses rl_one1 when k-q = 3).
+   rl_q_body (idx 105 → 105 / 113, one 16-byte chunk; invariant QI s0 p x N R i j m t: memory swapRun i j (4t) x, Kp s0, rdi = 16t,
+     r8 = 16m, rcx = p+4j, rsi/rbp = s0's).
+TODO for RunLB: (1) rl_q_loop: induction on m - t from rl_q_body (copy rl_sc_loop). (2) rl_q_tail idx 113 → 147: ebx = k & ~3 = 4m,
+ r8 = 4m, rdi = lea 0(,r8,4) = 16m, rcx += rdi, rdi += r13, cmp esi,ebx; je 147 (k = 4m) | esi -= ebx; cmp $1; je 142 → rl_one1 |
+ fallthrough 125 → rl_two with q = 4m; compose with swapRun_add. (3) rl_sw idx 86 → 147: 86..95 alias test (keep the setae/or
+ values opaque, by_cases on the je flag; both branches are correct: 501 → rl_sc_entry), 96/97 left = 1 → 501, 98..100 left ≤ 3 →
+ 530 (531 rdi = r13, 532 r8d = 0, 533 jmp 125 → rl_two with q = 0), else 101..104 r8 = 16(k/4), rdi = 0 → 105 loop.
+ (4) the jle at 85 as its own tiny lemma (kstep 1 with the status opaque, then `simp only [hflag]`), (5) runl_b: unfold PExit;
+ b = c (c ≤ b ∧ Bd); i = s0, j = b - left, k = left (s0 + left ≤ b - left since left ≤ both); memory via fr_rest; PRunL from LQ.
+PITFALLS (new): (a) a kstep of a jcc right after a long run in the same declaration hung/timed out (runl_pre's jle at 85): end the
+ lemma before the jcc. (b) movdqu/movups with Track4.Sp.Fn.KStep in scope: "error: TODO" from kstep = two kspecs match; the
+ `use_sort_avx` command in PartRunL (after `variable` in the section) erases the extra copies. (c) after stores, include
+ BitVec.ofNat_toNat in the simp so the store address is normalized, else the next h_mem's sep_at_eq' whnf-times out.
+ (d) the stored values of movq/movups: `simp only [movq_int]` / `simp only [xmm_int]` first, then Memcpy.toBytes_ofInt_ofBytes 8/16
+ for blk_store's hv. (e) `simp only [hm]` with hm : m = t+1 rewrites m inside the post: use decide_eq_true hm instead.
+ RunRB (147 → 223) and PartAll not started.
+ spSortG addendum: rl_q_loop (idx 105 → 113 with QI .. m m, induction on m - t) PROVED and in PartRunL.lean; TODO (1) above is done. spSortG stopped here (context budget). No sorry in PartRunL.lean.
