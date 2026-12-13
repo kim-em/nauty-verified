@@ -116,4 +116,103 @@ theorem wp_enq {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s 
   intro m2 hst2 harr2
   exact hQ m2 ((hM1.setAq hna hst2 harr2).scal (s.nactive + 1) _ _ _ _)
 
+/-- The queueing of the smaller fragment. -/
+abbrev pushS : statement :=
+  (.Ssequence
+    (sk
+      (.Sifthenelse
+        (.Ebinop .Ole
+          (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
+          (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
+          tint)
+        (sk
+          (.Sset
+            (idOf 725)
+            (.Ecast (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint) tbool)))
+        (.Sset (idOf 725) (ci 0 tint))))
+    (.Sifthenelse
+      (tv (idOf 725))
+      (.Ssequence
+        (addA (tv sparse.id.«v1»))
+        (.Ssequence
+          (.Ssequence
+            (sk (.Sset (idOf 723) (tv sparse.id.«nactive»)))
+            (.Sset sparse.id.«nactive»
+              (.Ebinop .Oadd (tv (idOf 723)) (ci 1 tint) tint)))
+          (.Sassign (ix sparse.id.«act» (tv (idOf 723))) (tv sparse.id.«v1»))))
+      (.Ssequence
+        (addA (tv sparse.id.«v2»))
+        (.Ssequence
+          (.Ssequence
+            (sk (.Sset (idOf 724) (tv sparse.id.«nactive»)))
+            (.Sset sparse.id.«nactive»
+              (.Ebinop .Oadd (tv (idOf 724)) (ci 1 tint) tint)))
+          (.Sassign (ix sparse.id.«act» (tv (idOf 724))) (tv sparse.id.«v2»))))))
+
+abbrev pushIds : List ident := [idOf 725, idOf 723, idOf 724, sparse.id.«nactive»]
+
+theorem wp_push {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)
+    {v1 v2 v3 : Nat} (h12 : v1 < v2) (h23 : v2 < v3) (h3n : v3 ≤ C.P.n)
+    (hv1t : PTree.get sparse.id.«v1» le = some (.Vint (ir v1)))
+    (hv2t : PTree.get sparse.id.«v2» le = some (.Vint (ir v2)))
+    (hv3t : PTree.get sparse.id.«v3» le = some (.Vint (ir v3)))
+    (hnt : PTree.get sparse.id.«nactive» le = some (.Vint (ir s.nactive)))
+    {s' : St} (hd : Sparse.RefineSg.pushSmaller C.P v1 v2 v3 s = some s')
+    (hQ : ∀ le' m', Frame pushIds le le' →
+      PTree.get sparse.id.«nactive» le' = some (.Vint (ir s'.nactive)) →
+      (s'.numcells = s.numcells ∧ s'.mv1 = s.mv1 ∧ s'.mv2 = s.mv2 ∧ s'.longcode = s.longcode) →
+      MemOk C m' s' → Q.normal E0 empty_env le' m') :
+    Wp xi sge f pushS Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  simp only [Sparse.RefineSg.pushSmaller, Sparse.RefineSg.enqueue] at hd
+  split at hd
+  · rename_i hna
+    simp only [Option.some.injEq] at hd
+    subst hd
+    have fin : ∀ (x : Nat) (t : ident) (le1 : temp_env), Frame pushIds le le1 → t ∈ pushIds →
+        x = (if v2 - v1 ≤ v3 - v2 ∧ !Sparse.RefineSg.isElt s.active v1 then v1 else v2) →
+        ∀ m', MemOk C m' { s with active := Sparse.RefineSg.addElt s.active x, act := Sparse.RefineSg.upd s.act s.nactive x, nactive := s.nactive + 1 } →
+        Q.normal E0 empty_env (PTree.set sparse.id.«nactive» (.Vint (ir ((s.nactive : Int) + 1)))
+          (PTree.set t (.Vint (ir s.nactive)) le1)) m' := by
+      intro x t le1 hfr ht hx m' hM'
+      subst hx
+      refine hQ _ m' (Frame.set' (Frame.set' hfr ht _) (by simp) _) ?_ ⟨rfl, rfl, rfl, rfl⟩ hM'
+      rw [temps_gss, show ((s.nactive + 1 : Nat) : Int) = (s.nactive : Int) + 1 by omega]
+    adv
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hv1t, hv2t, hv3t, typeof, cop, ir_sub]
+    rw [ir_lt (a := (v3 : Int) - v2) (b := (v2 : Int) - v1) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    by_cases hle : v2 - v1 ≤ v3 - v2
+    · simp only [show ¬ ((v3 : Int) - v2 < (v2 : Int) - v1) by omega, decide_false, Bool.not_false, ite_true]
+      adv
+      apply wp_set_eval
+      rw [eval_notIsA hF hM hD (c := v1) (by omega) hv1t]
+      apply wp_if_eval
+      simp only [Exec.evalExpr, temps_gss, typeof, bool_val_of_bool]
+      have hF1 := hF.frame (xs := pushIds) (Frame.set' (Frame.refl _ _) (by simp) _)
+        (le' := PTree.set (idOf 725) (Val.of_bool (!Sparse.RefineSg.isElt s.active v1)) le)
+      cases hie : Sparse.RefineSg.isElt s.active v1
+      · simp only [Bool.not_false, ite_true]
+        rw [hie] at hF1
+        exact wp_enq hF1 hM hD (by omega) (by tget; exact hv1t) (by decide) (by decide) (by decide)
+          (by decide) hna (by tget; exact hnt)
+          (fin v1 (idOf 723) _ (Frame.set' (Frame.refl _ _) (by simp) _) (by simp) (by simp [hle, hie]))
+      · simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+        rw [hie] at hF1
+        exact wp_enq hF1 hM hD (by omega) (by tget; exact hv2t) (by decide) (by decide) (by decide)
+          (by decide) hna (by tget; exact hnt)
+          (fin v2 (idOf 724) _ (Frame.set' (Frame.refl _ _) (by simp) _) (by simp) (by simp [hie]))
+    · simp only [show ((v3 : Int) - v2 < (v2 : Int) - v1) by omega, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_set_eval
+      simp only [Exec.evalExpr]
+      apply wp_if_eval
+      simp only [Exec.evalExpr, temps_gss, typeof, bool_val_zero, Bool.false_eq_true, ite_false]
+      have hF1 := hF.frame (xs := pushIds) (Frame.set' (Frame.refl _ _) (by simp) _)
+        (le' := PTree.set (idOf 725) (.Vint (Lib.Integers.Int.repr (zOfInt 0))) le)
+      exact wp_enq hF1 hM hD (by omega) (by tget; exact hv2t) (by decide) (by decide) (by decide)
+        (by decide) hna (by tget; exact hnt)
+        (fin v2 (idOf 724) _ (Frame.set' (Frame.refl _ _) (by simp) _) (by simp) (by simp [hle]))
+  · cases hd
+
 end NautyVerified.Proofs.RefineSg
