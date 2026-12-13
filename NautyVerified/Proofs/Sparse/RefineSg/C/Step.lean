@@ -107,7 +107,7 @@ theorem wp_step {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
   intro le5 m5 hF5 hT5 hhc5 htv5 hM5
   -- the shellsort, MASH(hitcells), the divisions
   obtain ⟨hI2, hcl2⟩ := shell_facts hD hI1 hcn hcl
-  refine wp_shell hF5 hM5 hD hhc5 hcn hcl ?_
+  refine wp_shell hF5 hM5 hD hhc5 hcn hI1.hcl ?_
   intro le6 m6 hfr6 hM6
   have hT6 := hT5.frame hfr6
   apply wp_seq; simp only [seqPost, Post.after]

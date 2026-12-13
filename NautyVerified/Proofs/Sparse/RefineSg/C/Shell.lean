@@ -269,15 +269,116 @@ theorem wp_shellStart {f : function} {Q : Post} {le : temp_env} {m : mem} {C : C
     apply wp_skip
     exact ⟨w', hw', by rw [append_E0]; exact hI⟩
 
+/-- `for (; h > 0; h /= 3) pass`. -/
+theorem wp_shellPasses {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hD : Dims C.P) {hc h g : Nat} {x : Nat → Int}
+    (hM : MemOk C m { s with hcl := x }) (hxI : ∀ k, InInt (x k))
+    (hcn : hc ≤ C.P.n) (h2 : h ≤ hc + 1) (hg : h ≤ g)
+    (hht : PTree.get sparse.id.«h» le = some (.Vint (ir h)))
+    (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir hc)))
+    (hQ : ∀ le' m', Frame [sparse.id.«h», sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le' →
+      MemOk C m' { s with hcl := Sparse.RefineSg.shellPasses hc g h x } →
+      Q.normal E0 empty_env le' m') :
+    Wp xi sge f shellPassesLoop Q empty_env le m := by
+  have hn' : C.P.n + 1 < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  generalize hr : Sparse.RefineSg.shellPasses hc g h x = r at hQ
+  let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ h g x, h ≤ hc + 1 ∧ h ≤ g ∧ w = h ∧
+      Sparse.RefineSg.shellPasses hc g h x = r ∧ PTree.get sparse.id.«h» le' = some (.Vint (ir h)) ∧
+      MemOk C m' { s with hcl := x } ∧ (∀ k, InInt (x k)) ∧
+      Frame [sparse.id.«h», sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le'
+  let J := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ h g x, 0 < h ∧ h ≤ hc + 1 ∧ h / 3 ≤ g ∧ w = h ∧
+      Sparse.RefineSg.shellPasses hc g (h / 3) x = r ∧ PTree.get sparse.id.«h» le' = some (.Vint (ir h)) ∧
+      MemOk C m' { s with hcl := x } ∧ (∀ k, InInt (x k)) ∧
+      Frame [sparse.id.«h», sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le'
+  refine wp_loop (I := I) (J := J) ?_ ?_ (n := h)
+    ⟨rfl, rfl, h, g, x, h2, hg, rfl, hr, hht, hM, hxI, Frame.refl _ _⟩
+  · rintro w t e' le' m' ⟨rfl, rfl, h, g, x, h2, hg, hw, hrun, hht', hM', hxI', hfr⟩
+    subst w
+    have hhc' : PTree.get sparse.id.«hitcells» le' = some (.Vint (ir hc)) := (hfr _ (by decide)).trans hhc
+    adv
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hht', typeof, cop]
+    rw [ir_lt (a := 0) (b := (h : Int)) ⟨by decide, by decide⟩ ⟨by omega, by omega⟩]
+    by_cases hh : 0 < h
+    · simp only [show (0 : Int) < h by omega, decide_true, ite_true]
+      apply wp_skip
+      obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
+      simp only [Sparse.RefineSg.shellPasses, hh, ite_true] at hrun
+      adv
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hht']
+      refine wp_shellPass (g := hc) (hF.frame hfr |>.frame (xs := [sparse.id.«si»]) (by frm)) hD hM' hxI' hh
+        (Nat.le_refl _) h2 hcn (by omega) (by tget; exact hht') (by tget; exact hhc') (by tget) ?_
+      intro le2 m2 hfr2 hM2 hxI2
+      refine ⟨rfl, rfl, h, g, _, hh, h2, by omega, rfl, hrun, ?_, hM2, hxI2, ?_⟩
+      · rw [hfr2 _ (by decide)]; tget; exact hht'
+      · intro z hz
+        rw [hfr2 z (fun h => hz (by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at h ⊢
+          rcases h with h | h | h | h <;> simp [h]))]
+        rw [temps_gso (h := fun e => hz (by subst e; simp))]
+        exact hfr z hz
+    · simp only [show ¬ (0 : Int) < h by omega, decide_false, Bool.false_eq_true, ite_false]
+      apply wp_break
+      have : Sparse.RefineSg.shellPasses hc g h x = x := by
+        cases g <;> simp [Sparse.RefineSg.shellPasses, hh]
+      rw [this] at hrun
+      subst hrun
+      exact hQ _ _ hfr hM'
+  · rintro w t e' le' m' ⟨rfl, rfl, h, g, x, hh, h2, hg, hw, hrun, hht', hM', hxI', hfr⟩
+    subst w
+    adv
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hht', typeof, Exec.div_ii]
+    rw [show Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 3)) Lib.Integers.Int.zero = false
+      from by decide,
+      show Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 3)) Lib.Integers.Int.mone = false
+      from by decide, Bool.and_false, Bool.false_or]
+    simp only [Bool.false_eq_true, ite_false]
+    rw [show (Lib.Integers.Int.repr (zOfInt 3)) = ir ((3 : Nat) : Int) from rfl,
+      Sparse.Sort.ir_divs (by omega) (by decide) (by decide)]
+    exact ⟨h / 3, by omega, by simp, rfl, h / 3, g, x, by omega, hg, rfl, hrun, temps_gss _ _ _, hM', hxI',
+      Frame.set' hfr (by simp) _⟩
+
 theorem wp_shell {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     {K : statement} (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) {hc : Nat}
     (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir hc))) (hcn : hc ≤ C.P.n)
-    (hcl : ∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < C.P.n)
+    (hclI : ∀ i, InInt (s.hcl i))
     (hK : ∀ le' m', Frame [sparse.id.«h», sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le' →
       MemOk C m' { s with hcl := Sparse.RefineSg.shellsort s.hcl hc } →
       Wp xi sge f K Q empty_env le' m') :
     Wp xi sge f (.Ssequence shellS (.Ssequence shellStartLoop (.Ssequence shellPassesLoop K)))
       Q empty_env le m := by
-  sorry
+  apply wp_seq; simp only [seqPost, Post.after]
+  adv
+  apply wp_set_eval
+  simp only [Exec.evalExpr]
+  apply wp_seq; simp only [seqPost, Post.after]
+  refine wp_shellStart (g := hc) hD hcn (h := 1) (Nat.le_refl _) (by omega) (by omega)
+    (by tget; rfl) (by tget; exact hhc) ?_
+  intro le1 hfr1 hht1
+  simp only [E0_append]
+  have hS : Sparse.RefineSg.shellStart hc hc 1 ≤ max 1 hc := by
+    suffices ∀ g h, 1 ≤ h → h ≤ max 1 hc → Sparse.RefineSg.shellStart hc g h ≤ max 1 hc from
+      this _ _ (Nat.le_refl _) (by omega)
+    intro g
+    induction g with
+    | zero => intro h _ h2; exact h2
+    | succ g ih =>
+      intro h h1 h2
+      simp only [Sparse.RefineSg.shellStart]
+      split
+      · exact ih _ (by omega) (by omega)
+      · exact h2
+  apply wp_seq; simp only [seqPost, Post.after]
+  have hfr1' : Frame [sparse.id.«h», sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le1 :=
+    fun z hz => (hfr1 z (fun h => hz (by simp at h; simp [h]))).trans
+      (temps_gso (h := fun e => hz (by subst e; simp)) _ _)
+  refine wp_shellPasses (s := s) (x := s.hcl) (g := hc + 1) (hF.frame hfr1') hD hM hclI hcn (by omega)
+    (by omega) hht1 ((hfr1' _ (by decide)).trans hhc) ?_
+  intro le2 m2 hfr2 hM2
+  exact hK le2 m2 (fun z hz => (hfr2 z hz).trans (hfr1' z hz)) hM2
 
 end NautyVerified.Proofs.RefineSg
