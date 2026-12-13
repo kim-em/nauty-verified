@@ -385,7 +385,7 @@ def EdgeIn (σ₀ : Statement.InState) (t₀ t : trace) {n : Nat} (es : List (Fi
   ∃ pos len lo rem, PTree.get dense.id.st le = some (.Vlong (packSt pos len lo)) ∧ lo < 2 ^ 32 ∧
     RdAt dense.id.nv_inbuf σ₀ (t₀ ++ t) pos len rem ∧ ConsumesL (edgeRest es k) rem remEnd
 
-theorem wp_edges (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block}
+theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block}
     {Mw N : Nat}
     (es : List (Fin N × Fin N)) (hne : es.length < 2147483648)
     (hMN : Mw * N < 2147483648) (hNM : N ≤ 64 * Mw)
@@ -434,7 +434,7 @@ theorem wp_edges (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : m
     rw [edgeRest_succ hk] at hc
     obtain ⟨r1, hcA, r2, hcB, hc'⟩ := hc
     apply wp_seq
-    refine wp_rdstG (ioDense hio) (idOf 714) dense.id.st her hst hlo hR hcA ?_
+    refine wp_rdstG ioDense (idOf 714) dense.id.st her hst hlo hR hcA ?_
     intro t1 pos1 len1 hR1
     obtain ⟨hp1, hl1⟩ := hR1.bound
     simp only [seqPost, Post.after]
@@ -444,9 +444,9 @@ theorem wp_edges (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : m
     rw [repr_unsigned_packSt _ hp1 hl1]
     simp only [seqPost, Post.after, E0_append]
     apply wp_seq
-    refine wp_rdstG (ioDense hio) (idOf 715) dense.id.st her
+    refine wp_rdstG ioDense (idOf 715) dense.id.st her
       (by rw [temps_gso _ _ (by decide), temps_gss]) (lo32_lt _) (by
-        rw [← trace_append_assoc] at hR1 ⊢; simpa only [append_E0] using hR1) hcB ?_
+        simpa only [append_E0, E0_append, trace_append_assoc] using hR1) hcB ?_
     intro t2 pos2 len2 hR2
     obtain ⟨hp2, hl2⟩ := hR2.bound
     simp only [seqPost, Post.after]
@@ -460,20 +460,20 @@ theorem wp_edges (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : m
     refine wp_addEdgeS (X := A) (Y := B) dense.id.a dense.id.b ha hMN hA (by omega) (by omega)
       (by simp (config := {decide := true}) only [temps_gso]; exact hg')
       (by simp (config := {decide := true}) only [temps_gso]; exact hm')
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss]) hbit' he heg ?_
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl) hbit' he heg ?_
     intro m1 ha1 hu1 hg1
     refine wp_addEdgeS (X := B) (Y := A) dense.id.b dense.id.a ha1 hMN hB (by omega) (by omega)
       (by simp (config := {decide := true}) only [temps_gso]; exact hg')
       (by simp (config := {decide := true}) only [temps_gso]; exact hm')
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
       (hbit'.unch hu1 (Ne.symm hbb)) he heg ?_
     intro m2 ha2 hu2 hg2
     refine ⟨by simp (config := {decide := true}) only [temps_gso]; exact hi, by omega, temps_gss _ _ _,
       ⟨pos2, len2, lo32 (B : Int), r2, ?_, lo32_lt _, ?_, hc'⟩, ?_, hu.trans (hu1.trans hu2),
       fun z hz => hg2 _ (hg1 _ (hgr _ hz)), ?_⟩
-    · simp (config := {decide := true}) only [temps_gso, temps_gss]
+    · simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl
     · simp only [append_E0, trace_append_assoc] at hR2 ⊢
       exact hR2
     · have hw : edgeWords Mw es (k + 1) = setEdge Mw (setEdge Mw (edgeWords Mw es k) A B) B A := by

@@ -33,7 +33,7 @@ theorem lo32_colour {cs : List Nat} {N j : Nat} (hlen : cs.length = N) (hcs : �
     simp [List.getElem!_eq_getElem?_getD, hlen, hj]
   rw [h1, lo32_of (by have := hcs j hj; omega)]
 
-theorem wp_tInput (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : block}
+theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : block}
     {Mw N : Nat}
     (cs : List Nat) (hlen : cs.length = N) (hcs : ∀ j < N, cs[j]! < 2147483648)
     (es : List (Fin N × Fin N)) (hne : es.length < 2147483648)
@@ -74,7 +74,7 @@ theorem wp_tInput (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : 
   apply wp_seq
   let le0 := PTree.set dense.id.maxc (.Vint (ir 0)) le
   have hxs : (cs.map (fun c : Nat => (c : Int))).length = N := by simp [hlen]
-  refine wp_readIntsStG (ioDense hio) (idOf 711) dense.id.st (b := bcol) (ofs := Ptrofs.zero)
+  refine wp_readIntsStG ioDense (idOf 711) dense.id.st (b := bcol) (ofs := Ptrofs.zero)
     (vals := fun _ => .Vint (ir 0)) heri
     (by rw [temps_gso _ _ (by decide)]; exact hst) hlo
     (by
@@ -84,7 +84,7 @@ theorem wp_tInput (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : 
       simp only [cop, cast_int_long_ir (a := N) ⟨by omega, by omega⟩]
       rfl)
     hR hC0 (by omega) (by rw [hxs]; exact hcz) ?_
-  intro t1 pos1 len1 m1 hR1 ha1 hu1 hv1
+  intro t1 pos1 len1 m1 hR1 ha1 hu1 hv1 _
   have ha1' : ArrayAt m1 .Mint32 bcol 0 (ints (prefixArr cs N N)) N := by
     rw [hxs] at ha1
     refine ha1.congr fun j hj => ?_
@@ -108,7 +108,7 @@ theorem wp_tInput (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : 
   have hst2 : PTree.get dense.id.st le2 = some (.Vlong (packSt pos1 len1 0)) := by
     rw [ho2 _ (by decide) (by decide)]; simp only [le1]; rw [temps_gss]
   apply wp_seq
-  refine wp_rdstG (ioDense hio) (idOf 712) dense.id.st her hst2 (by decide) hR1 hCn' ?_
+  refine wp_rdstG ioDense (idOf 712) dense.id.st her hst2 (by decide) hR1 hCn' ?_
   intro t3 pos3 len3 hR3
   obtain ⟨hp3, hl3⟩ := hR3.bound
   simp only [seqPost, Post.after]
@@ -141,7 +141,7 @@ theorem wp_tInput (hio : DenseReadOK) {Q : Post} {e : env} {le : temp_env} {m : 
     ((hbit.unch hu1 hb2.symm).unch hu4 hb1.symm)
   apply wp_seq
   rw [edgeLoop_eq]
-  refine wp_edges hio es hne hMN hNM ha4
+  refine wp_edges es hne hMN hNM ha4
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)]; exact hg)
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)

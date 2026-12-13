@@ -31,7 +31,7 @@ open NautyVerified.Proofs.IO (Appends putMax lineD)
 def OutAt (ob : ident) (t : trace) (bs P : List Nat) : Prop :=
   Appends ob t [] bs P ∧ P.length ≤ putMax ∧ ∀ b ∈ P, b < 256
 
-theorem OutAt.start (ob : ident) : OutAt ob [] [] [] :=
+theorem OutAt.start (ob : ident) : OutAt ob E0 [] [] :=
   ⟨IO.Appends.nil _ _, Nat.zero_le _, fun _ h => absurd h List.not_mem_nil⟩
 
 theorem OutAt.step {ob : ident} {t t' : trace} {bs bs' P P' : List Nat} (h : OutAt ob t bs P)
@@ -93,8 +93,7 @@ theorem wp_putintsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
     (xs := (List.range N).map fun j => ((o[j]! : Nat) : Int)) he
     (by
       simp only [Exec.evalExprlist, Exec.evalExpr, hop, hp, hn, typeof, cop, hxs,
-        cast_int_long_ir (a := N) ⟨by omega, by omega⟩]
-      rfl)
+        cast_int_long_ir (a := N) ⟨by omega, by omega⟩])
     hO.2.1 (by omega) hO.2.2
     (by
       intro x hx
@@ -116,7 +115,7 @@ theorem wp_flushOutG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     (hQ : ∀ t, Appends io.ob (t₀ ++ t) [] bs [] → Q.normal t e le m) :
     Wp Statement.xi ge f (.Scall none (.Evar io.idFlush (tfun [tint] .Tvoid)) [.Etempvar op tint])
       Q e le m := by
-  refine wp_flushG io he (by simp only [Exec.evalExprlist, Exec.evalExpr, hop, typeof, cop]; rfl)
+  refine wp_flushG io he (by simp only [Exec.evalExprlist, Exec.evalExpr, hop, typeof, cop])
     hO.2.1 hO.2.2 fun t hap => hQ t ?_
   have := hO.1.append hap
   rwa [List.append_nil] at this
@@ -162,7 +161,8 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
     push_cast; rfl
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, rfl, ⟨P, ?_, by rw [temps_gso _ _ (by decide)]; exact hop⟩,
       fun x h1 _ _ => temps_gso _ _ h1⟩
-    simpa [E0] using hO
+    simp only [List.range_zero, List.map_nil, List.flatMap_nil, List.append_nil]
+    first | exact hO | exact (append_E0 t₀).symm ▸ hO
   · rintro k t le' m' hk ⟨-, hi, rfl, ⟨P1, hO1, hop1⟩, ho⟩
     have hpk := Set.eval_word (e := e) harr (by omega) dense.id.canong
       (by rw [ho _ (by decide) (by decide) (by decide)]; exact hp) (tv dense.id.i) k hk hi rfl
@@ -173,14 +173,14 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
           some (.Vlong (cw k)) by
         rw [Exec.evalExpr, hpk]; rfl]
       simp only [Exec.evalExpr, hop1, typeof, cop]
-      rfl
     · refine ⟨by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi, by omega,
         temps_gss _ _ _, rfl, ⟨P', ?_, by rw [temps_gso _ _ (by decide), temps_gss]⟩,
         fun x h1 h2 h3 => by rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, ho x h1 h2 h3]⟩
       rw [List.range_succ, List.map_append, List.flatMap_append, ← List.append_assoc,
         ← trace_append_assoc]
-      rw [intOfZ_Int64_signed] at hO'
-      simpa using hO'
+      have hO'' : OutAt dense.id.nv_outbuf _ _ _ := hO'
+      rw [intOfZ_Int64_signed] at hO''
+      simpa using hO''
   · rintro t le' m' ⟨-, -, rfl, ⟨P', hO', hop'⟩, ho⟩
     exact hQ t le' P' hO' hop' ho
 
@@ -193,6 +193,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Source NautyVerified.Word NautyVerified.Spec
 open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.Common.AST
 open NautyVerified.Proofs.Set (sk longs)
+open NautyVerified.Proofs.IO (Appends lineD)
 
 set_option maxRecDepth 100000 in
 theorem lval_numorbits (b : block) :
@@ -344,46 +345,69 @@ theorem wp_statsG {ge : genv} (io : PutEnv ge) (L : StatsLay ge) {f : function}
   have hopv : ∀ (le' : temp_env) (P' : List Nat) (tmp : ident),
       PTree.get dense.id.op (PTree.set dense.id.op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le')) =
         some (.Vint (ir P'.length)) := fun _ _ _ => temps_gss _ _ _
+  have hopE : ∀ (le' : temp_env) (P' : List Nat) (tmp : ident),
+      Exec.evalExpr ge e (PTree.set dense.id.op (.Vint (ir P'.length))
+        (PTree.set tmp (.Vint (ir P'.length)) le')) m (.Etempvar dense.id.op tint) =
+        some (.Vint (ir P'.length)) := fun _ _ _ => by simp only [Exec.evalExpr, temps_gss]
+  apply wp_seq
   refine wp_putopW io (idOf 723) dense.id.op hw (hc le P hop) hO fun t1 P1 h1 => ?_
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 724) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir no)) hw ?_ h1
     fun t2 P2 h2 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
+  · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.numorbits bst) ofs_numorbits rfl hno.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 725) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ng)) hw ?_ h2
     fun t3 P3 h3 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
+  · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.numgenerators bst) ofs_numgenerators rfl hng.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 726) dense.id.op (w := lr nn) hw ?_ h3 fun t4 P4 h4 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
-    rw [eval_stats he (L.numnodes bst) ofs_numnodes rfl hnn.load]
+  · simp only [Exec.evalExprlist, hopE]
+    rw [Exec.evalExpr, eval_stats he (L.numnodes bst) ofs_numnodes rfl hnn.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 727) dense.id.op (w := lr nb) hw ?_ h4 fun t5 P5 h5 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
-    rw [eval_stats he (L.numbadleaves bst) ofs_numbadleaves rfl hnb.load]
+  · simp only [Exec.evalExprlist, hopE]
+    rw [Exec.evalExpr, eval_stats he (L.numbadleaves bst) ofs_numbadleaves rfl hnb.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 728) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ml)) hw ?_ h5
     fun t6 P6 h6 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
+  · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.maxlevel bst) ofs_maxlevel rfl hml.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 729) dense.id.op (w := lr tc) hw ?_ h6 fun t7 P7 h7 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
-    rw [eval_stats he (L.tctotal bst) ofs_tctotal rfl htc.load]
+  · simp only [Exec.evalExprlist, hopE]
+    rw [Exec.evalExpr, eval_stats he (L.tctotal bst) ofs_tctotal rfl htc.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 730) dense.id.op (w := lr cu) hw ?_ h7 fun t8 P8 h8 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
-    rw [eval_stats he (L.canupdates bst) ofs_canupdates rfl hcu.load]
+  · simp only [Exec.evalExprlist, hopE]
+    rw [Exec.evalExpr, eval_stats he (L.canupdates bst) ofs_canupdates rfl hcu.load]
     rfl
+  simp only [seqPost, Post.after]
+  apply wp_seq
   refine wp_putopW io (idOf 731) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir 0)) hw ?_ h8
     fun t9 P9 h9 => ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, hopv]
+  · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.errstatus bst) ofs_errstatus rfl her.load]
     rfl
+  simp only [seqPost, Post.after]
   apply wp_seq; apply wp_seq; apply wp_skip
   simp only [seqPost, Post.after, E0_append]
   refine wp_flushOutG io dense.id.op hf (hopv _ _ _) h9 fun t10 hap => ?_
+  simp only [seqPost, Post.after]
   obtain ⟨m', hfm⟩ := hfl
   apply wp_seq; apply wp_skip
   simp only [seqPost, Post.after, E0_append]
@@ -394,7 +418,9 @@ theorem wp_statsG {ge : genv} (io : PutEnv ge) (L : StatsLay ge) {f : function}
   simp only [hfm]
   refine hQ _ _ ?_
   rw [show (ir 0 : Lib.Integers.int) = ir ((0 : Nat) : Int) from rfl] at hap
-  simp only [write_ir, write_lr, List.flatMap_cons, List.flatMap_nil, List.append_assoc,
+  have h5 : Statement.asInt 5 = 5 := by decide
+  have h0 : Statement.asInt 0 = 0 := by decide
+  simp only [write_ir, write_lr, h5, h0, List.flatMap_cons, List.flatMap_nil, List.append_assoc,
     trace_append_assoc, List.append_nil, append_E0] at hap ⊢
   exact hap
 

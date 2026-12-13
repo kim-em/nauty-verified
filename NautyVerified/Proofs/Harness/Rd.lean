@@ -22,7 +22,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.IO (Cursor Consumes ConsumesL packSt lo32 inRunS SysOK InOnly)
+open NautyVerified.Proofs.IO (Cursor Consumes ConsumesL packSt lo32 inRunS SysOK InOnly InOnly.nil InOnly.append)
 open NautyVerified.Statement (InState)
 
 /-- `Int64.signed (lr a) = a` in range. -/
@@ -68,14 +68,6 @@ theorem consumesL_append : ∀ {xs ys : List Int} {rem rem'' : List Nat},
       exact ⟨r', ⟨r, h1, h3⟩, h4⟩
     · rintro ⟨r', ⟨r, h1, h3⟩, h4⟩
       exact ⟨r, h1, consumesL_append.2 ⟨r', h3, h4⟩⟩
-
-theorem InOnly.nil : InOnly [] := fun _ h => absurd h List.not_mem_nil
-
-theorem InOnly.append {t₁ t₂ : trace} (h₁ : InOnly t₁) (h₂ : InOnly t₂) : InOnly (t₁ ++ t₂) := by
-  intro e he
-  rcases List.mem_append.1 he with h | h
-  · exact h₁ e h
-  · exact h₂ e h
 
 /-- The input read so far: `t` passes `inRunS` from `σ₀`, its shim calls are
 accepted reads of `ib`, it writes nothing, and the cursor is at `(pos, len)`
@@ -137,6 +129,7 @@ theorem wp_readIntsStG {f : function} {Q : Post} {e : env} {le : temp_env} {m : 
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
         (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
       Unch m m' (· = b) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) →
       Q.normal t e (PTree.set st (.Vlong (packSt pos' len' 0))
         (PTree.set tmp (.Vlong (packSt pos' len' 0)) le)) m') :
     Wp Statement.xi ge f (.Ssequence (sk (.Scall (some tmp)
@@ -146,11 +139,11 @@ theorem wp_readIntsStG {f : function} {Q : Post} {e : env} {le : temp_env} {m : 
   apply wp_seq; apply wp_seq; apply wp_skip
   simp only [seqPost, Post.after, E0_append]
   refine wp_readIntsG io tmp he ha hlo hc hx hxs harr ?_
-  intro t σ' pos' len' m' hr hok' hin' hc' harr' hu hv
+  intro t σ' pos' len' m' hr hok' hin' hc' harr' hu hv hp
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss]
   simp only [append_E0]
-  refine hQ t pos' len' m' ⟨σ', ?_, IO.SysOK.append hok hok', InOnly.append hin hin', hc'⟩ harr' hu hv
+  refine hQ t pos' len' m' ⟨σ', ?_, IO.SysOK.append hok hok', InOnly.append hin hin', hc'⟩ harr' hu hv hp
   rw [IO.inRunS_append, hσ]; exact hr
 
 end

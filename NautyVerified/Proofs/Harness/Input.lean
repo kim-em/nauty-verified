@@ -98,7 +98,8 @@ theorem wp_colourMax {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_
     rw [ho _ (by decide) (by decide)]; exact hn
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, rfl, rfl, ?_, fun x h1 _ => temps_gso _ _ h1⟩
     rw [temps_gso _ _ (by decide)]; exact hmaxc
-  · rintro k t le' m' hk ⟨-, hi, rfl, rfl, hmx, ho⟩
+  · rintro k t le' m' hk ⟨-, hi, rfl, hm, hmx, ho⟩
+    subst m'
     have hck := hcs k hk
     have hcol' : PTree.get dense.id.colour le' = some (.Vptr bcol Ptrofs.zero) := by
       rw [ho _ (by decide) (by decide)]; exact hcol
@@ -109,7 +110,7 @@ theorem wp_colourMax {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_
     have hmk : maxPrefix cs k < 2147483648 :=
       maxPrefix_lt (by decide) fun j hj => hcs j (by omega)
     have hms := maxPrefix_succ (cs := cs) (k := k) (by omega)
-    wp_step
+    wp_step; wp_step
     apply wp_if_eval
     rw [Exec.evalExpr, hel, show Exec.evalExpr ge e le' m (tv dense.id.maxc) = _ from hmx]
     simp only [typeof, cop]
@@ -132,7 +133,8 @@ theorem wp_colourMax {ge : genv} {f : function} {Q : Post} {e : env} {le : temp_
         exact hmx
       · intro x h1 h2
         rw [temps_gso _ _ h1, ho x h1 h2]
-  · rintro t le' m' ⟨-, -, rfl, rfl, hmx, ho⟩
+  · rintro t le' m' ⟨-, -, rfl, hm, hmx, ho⟩
+    subst m'
     exact hQ le' hmx ho
 
 end NautyVerified.Proofs.Harness
