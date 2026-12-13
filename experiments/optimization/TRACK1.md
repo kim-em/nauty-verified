@@ -1515,3 +1515,42 @@ ratio, paired geomean): dense instructions 1.002/1.011, cycles 0.978/0.971, user
 loss is not in `nauty_zalloc` (its own cycles drop from 75 to 14 M per round) but in `refine`
 and `refine_trivial`, which follow it in `.text` and move by 0x30 bytes: a layout effect, like the
 trio/clist difference under the new provider (`refine_trivial` +1.9 G cycles in trio-dense only).
+
+**Phase 2, milestone 2: both programs end to end (7028b25), guarded.** `c/harness/nv_io.c` is
+linked into the dense and the sparse program (`c_link ... zalloc nv_io`), so `nv_read` and
+`nv_write` are verified Clight over the trusted byte shim (`nv_getc`, `nv_putc`, `nv_fail` in
+`io_stdio.c`). Notes:
+
+- `IOEnv` now carries each program's `nv_read`/`nv_write` functions and their specifications
+  (`sat_read`, `sat_write`), derived from `Proofs/IO` with `read_satisfiesB`/`write_satisfiesB`.
+  The dense and sparse functions differ only in the shim identifiers, so the proofs are stated once.
+- The input-consistency condition is the single definition `Statement.inputBytes` (the bytes of
+  `render ins`). Widening the accepted grammar changes that definition and the parser lemma only.
+- The three new externals get identifiers that land inside the global order, so global blocks
+  move (dense 313 to 316 globals, sparse 355 to 358). Every hard-coded block numeral was remapped
+  by name from the old and new link (`.lake/p2/OldBlk.lean`), plus the `genv_next` bounds.
+- New per-function pass certificates (`scripts/passcert_modules.lean`), snapshots and allocation
+  certificates cover `nv_read`/`nv_write` in both programs.
+- The interpreter (`nvInterp`) now models `nv_getc`/`nv_putc` on bytes. `run_native.sh` compiles
+  `nv_io.c`; all 104 fixture checks pass.
+
+Guards (`c_guard.py` with `nv_io` in `UNITS`/`SPARSE_UNITS`) print "Full C proof passed", with
+axioms [propext, Classical.choice, Quot.sound]:
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-io2-dense/dense` | `9b40f85bcf6f73fa531280947d3be6c4b5dd243cc170a7aeac1128d795eef781` |
+| `.lake/guard-io2-sparse/sparse` | `fb8a15b560c87b653c1a4076860e7a7d4e33646f7fc4218434be661a0d145288` |
+
+The outputs, stderr and exit status agree with the zalloc guard ELFs on all 214 inputs per
+program. Counts, paired against the zalloc guards (3 rounds; total ratio, paired geomean; above 1
+is faster):
+
+| Program | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dense | 0.996 / 0.986 | 1.021 / 1.026 | 1.022 / 1.013 |
+| sparse | 0.952 / 0.938 | 0.998 / 0.978 | 1.004 / 1.004 |
+
+So verifying the parser and printer costs nothing measurable in time. The CompCert-compiled
+byte loop runs about 5% more instructions on sparse than phase 1's gcc -O2 chunk parser, and this
+is hidden in cycles. What phase 2 buys is trust: the shim is now three byte functions.

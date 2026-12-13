@@ -1,6 +1,6 @@
 # Register allocation for dense nauty
 
-The dense compiler run reaches register allocation with 74 internal functions among 313 retained globals. For each internal function, Lean checks that the production allocator and validator return its named LTL body. The program-level theorem joins those results in source order, including all external functions and variables, to produce `Build.denseLTL.program`. [Retained RTL](../DenseRTL.lean) · [Allocation theorem](../DenseAllocationProgram.lean)
+The dense compiler run reaches register allocation with 76 internal functions among 316 retained globals. For each internal function, Lean checks that the production allocator and validator return its named LTL body. The program-level theorem joins those results in source order, including all external functions and variables, to produce `Build.denseLTL.program`. [Retained RTL](../DenseRTL.lean) · [Allocation theorem](../DenseAllocationProgram.lean)
 
 ## The 62 shared bodies
 
