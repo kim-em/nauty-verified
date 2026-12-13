@@ -12,10 +12,10 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 | 1 | `dd34893a…` | t3_refine 0x4098c0 | passed, 35355 constants (`~/track3-scratch/logs/check_trust1.log`) | 1.624 / 1.530 vs it 0 |
 | 2 | `c6b654f9…` | t3_targetcell 0x40a000 | passed, 37540 (`check_trust2.log`) | 1.272 / 1.123 (`~/track3-scratch/lead/counts-c6b654f9.json`) |
 | 3 | `fabe1075…` | t3_isautom 0x40a300 | passed, 37977 (`check_trust3.log`) | 1.031 / 1.032 (`counts-fabe1075.json`) |
-| 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | **running at handoff**: `~/track3-scratch/logs/check_trust4.log`, PID in `check_trust4.pid` (started at `eb334360`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
+| 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | passed, 38398 (`check_trust4.log`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
 
 - Iterations 2 and 3 were accepted by the coordinator, and iteration 2 is in the benchmark.
-- The coordinator wants to hear when iteration 4's check_trust passes, then benchmarks 3 and 4 together. **First action:** read the tail of `check_trust4.log`. If it passes:
+- Iteration 4's check_trust passed and was reported to the coordinator. (Old note: the coordinator wanted to hear when it passed, then benchmarks 3 and 4 together. **First action:** read the tail of `check_trust4.log`. If it passes:
   - add the TRUST row (as for iterations 2 and 3);
   - commit;
   - report to the coordinator: ELF path/sha, log, constant count and axioms, 149/149 (checked at `cb2050e0`), counts as above, and the empty `git diff a7c25255 -- '…/Track4/Statement*' '…/Track4/Final'`. The coordinator requires that diff to be empty in every iteration report.
