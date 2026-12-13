@@ -1,19 +1,58 @@
 /-!
-# The model of `refine_sg_pure` (draft, unproved)
+# The model of `refine_sg_pure`
 
-`refine_sg_pure` (`experiments/hybrid/bench/sg_pure.py`) is nausparse.c's `refine_sg`
-after its prologue (work arrays, marks, the scan of `active` into `ACTIVE`) and its
-distance split: the `CELLSTART` scan (when `init` is set), the main loop with both hit
-passes inlined, the sorts (Knuth's shellsort of `HITCELL`, sorttemplates.c's
+`refine_sg_pure` (`c/opt/nausparse.c`, `experiments/hybrid/bench/sg_pure.py`) is
+nausparse.c's `refine_sg` after its prologue (work arrays, marks, the scan of `active` into
+`ACTIVE`) and its distance split: the `CELLSTART` scan (when `init` is set), the main loop
+with both hit passes inlined, the sorts (Knuth's shellsort of `HITCELL`, sorttemplates.c's
 `sortindirect` with its work stack in the struct) and the final `MASH`. On track 2 it is
 replaced by `asm/refine_sg.S` (`experiments/hybrid`). Like `RefineCells.Model`, this file is
-meant to be the meeting point of the C proof, the assembly proof and the proof against
-HexGraphIso's `refineWith` (through `Proofs/Sparse/Refine/Model.lean`).
+the meeting point of the C proof, the assembly proof and the proof against HexGraphIso's
+`refineWith` (`Corr.lean`).
 
 The model mirrors the C loop by loop on decoded contents: `int` and `short` arrays as
 `Nat → Int`, `size_t` arrays as `Nat → Nat`, `set` arrays as `Nat → BitVec 64`, indexed
-by element. Inner loops carry fuel that the domain makes sufficient; the main loop returns
-`none` if it does not end within its fuel. `Dom` is a first draft of the domain.
+by element. `int` arithmetic that the domain does not bound (`++hits[j]`, `++numcells`)
+wraps (`i32`), as in C's and the machine's semantics.
+
+`Dom` is only what keeps every access in bounds by local reasoning: the sizes, `lab`,
+`act` and (without `init`) `cst` within range, the rows within `e`, the last cell closed,
+the marks' values. Three bounds need the global invariant of the refinement (a queue of
+distinct cell starts; distinct hit cells; the sort's stack depth); the model checks them
+and fails (`none`) instead: `nactive < n` at each push onto `act`, `hitcells < n` at each
+write of `hcl`, and `top < 40` at each push onto `stk`. The model also fails if the main
+loop or `sortindirect`'s loop does not stop within its fuel. Every other inner loop has
+fuel that the local bounds make sufficient (a cell ends by `n - 1`, a scan is within its
+segment). So when `run` succeeds, its result is what the C computes.
+
+## Test coverage
+
+`experiments/hybrid/bench/sg_model_test.sh` (see its header) builds the sparse program
+with gcc from `c/opt/nausparse.c`, with `refine_sg_pure` called through a tracer
+(`sg_trace.py`, `sg_trace.inc`) that dumps the struct scalars and all thirteen regions
+before and after a call, and checks each dumped call with a compiled Lean checker
+(`SgModelCheck.lean`): `Dom` holds on the decoded entry state, `run` succeeds (no guard
+fails, no fuel runs out), and the returned `longcode` and every region's bytes equal the
+C's. Calls with `n ≤ 100` go through `onBytes` itself; larger ones through `run` on the
+decoded state with its functions tabulated after each splitter (extensionally the same,
+and checked equal to `onBytes` on the small calls).
+
+At freezing: 4637 calls checked, all equal, on the 52 `tests/fixtures` graphs, the
+opt-bench sparse inputs with `n ≤ 1100` and `elen ≤ 200000` (bliss ag/cfi/mz, cfi,
+circulant, cubic, grids, ...; the first 40 calls of each search, every 997th, and the
+first 25 that take each rare path), and five generated inputs (`sg_rare_inputs.py`).
+Paths covered (calls): `init` 2940 and the distance-split entry (`init = 0`) 1587;
+singleton splitters 4027, nontrivial ones 3514; `mv1`/`mv2` wraparound 244/221; extra
+fragments 1386 (bigpos exchange 442); `sortindirect`'s insertion sort 1067, partition
+(`nn ≥ 11`) 310, median of nine (`nn ≥ 320`) 8; `n` up to 1206.
+
+Found by the test: the caller passes the graph's `elen` (`nv_sg_arg.elen =
+((sparsegraph*)g)->elen`), which the harness never sets (0), while `e` has `nde`
+entries; the test's copy passes `nde`, and so must `c/opt/nausparse.c` (`SparseGraphAt`
+knows `nde`). Fixed in the draft model: `int` wrap of `++hits[j]` and `++numcells`, the
+three global-invariant bounds as checked failures, `sortindirect`'s loop failing on
+exhausted fuel, `CELLSTART` in range in `Dom` when not `init`, and `numcells` dropped
+from `Dom`.
 -/
 
 namespace NautyVerified.Sparse.RefineSg
@@ -55,7 +94,10 @@ structure St where
 @[inline] def upd {α : Type} (f : Nat → α) (i : Nat) (x : α) : Nat → α :=
   fun j => if j = i then x else f j
 
-/-- `MASH(l, i)` on a `long` `l` in `[0, 32768)`: the low 15 bits of `(l ^ 0o65435) + i`. -/
+/-- An `int` result: `x` reduced into `[-2^31, 2^31)`. -/
+@[inline] def i32 (x : Int) : Int := (x + 2 ^ 31) % 2 ^ 32 - 2 ^ 31
+
+/-- `MASH(l, i)` on a `long` `l ≥ 0` and an `int` `i`: the low 15 bits of `(l ^ 0o65435) + i`. -/
 @[inline] def mash (l : Nat) (i : Int) : Nat := ((((l ^^^ 27421 : Nat) : Int) + i) % 32768).toNat
 
 /-- `NV_SGBIT(c)` within its word `c / 64`. -/
@@ -74,6 +116,12 @@ def infinity : Int := 2000000002
 
 /-- `x[p] <-> x[q]`. -/
 @[inline] def swap (x : Nat → Int) (p q : Nat) : Nat → Int := upd (upd x p (x q)) q (x p)
+
+/-- `NV_SGADD(x); act[nactive++] = x;`, checking `nactive < n`. -/
+@[inline] def enqueue (P : Par) (s : St) (x : Nat) : Option St :=
+  if s.nactive < P.n then
+    some { s with active := addElt s.active x, act := upd s.act s.nactive x, nactive := s.nactive + 1 }
+  else none
 
 /-! ## `CELLSTART` -/
 
@@ -97,21 +145,23 @@ def starts (P : Par) (lab ptn : Nat → Int) : Nat → Nat → (Nat → Int) →
 
 /-! ## The marks -/
 
-/-- `RESETMARKS`: `if (mv++ >= 32000) { clear the sz marks; mv = 1; }`. -/
+/-- `if (mv++ >= 32000) { for (ij = 0; ij < sz; ++ij) vm[ij] = 0; mv = 1; }`. -/
 def resetMarks (sz : Nat) (vm : Nat → Int) (mv : Int) : (Nat → Int) × Int :=
   if mv ≥ 32000 then (fun i => if i < sz then 0 else vm i, 1) else (vm, mv + 1)
 
 /-! ## The hit passes; `hc` is `hitcells` -/
 
 /-- The trivial pass over `k` neighbours from `e[p]`. -/
-def trivHits (P : Par) : Nat → Nat → St × Nat → St × Nat
-  | 0, _, st => st
+def trivHits (P : Par) : Nat → Nat → St × Nat → Option (St × Nat)
+  | 0, _, st => some st
   | k + 1, p, (s, hc) =>
     let j := (P.e p).toNat
     let s := { s with vm2 := upd s.vm2 j s.mv2 }
     let c : Int := s.cst j
     if c ≠ (P.n : Int) ∧ s.vm1 c.toNat ≠ s.mv1 then
-      trivHits P k (p + 1) ({ s with vm1 := upd s.vm1 c.toNat s.mv1, hcl := upd s.hcl hc c }, hc + 1)
+      if hc < P.n then
+        trivHits P k (p + 1) ({ s with vm1 := upd s.vm1 c.toNat s.mv1, hcl := upd s.hcl hc c }, hc + 1)
+      else none
     else trivHits P k (p + 1) (s, hc)
 
 /-- `do { hits[lab[k]] = 0; } while (ptn[k++] > level);`, at most `f` steps. -/
@@ -122,26 +172,28 @@ def zeroCell (P : Par) (lab ptn : Nat → Int) : Nat → Nat → (Nat → Int) �
     if ptn k > P.level then zeroCell P lab ptn f (k + 1) hits else hits
 
 /-- The nontrivial pass over `k` neighbours from `e[p]`. -/
-def rowHits (P : Par) : Nat → Nat → St × Nat → St × Nat
-  | 0, _, st => st
+def rowHits (P : Par) : Nat → Nat → St × Nat → Option (St × Nat)
+  | 0, _, st => some st
   | k + 1, p, (s, hc) =>
     let j := (P.e p).toNat
     let c : Int := s.cst j
     if c = (P.n : Int) then rowHits P k (p + 1) (s, hc) else
-    let (s, hc) :=
-      if s.vm1 c.toNat ≠ s.mv1 then
-        ({ s with vm1 := upd s.vm1 c.toNat s.mv1, hcl := upd s.hcl hc c,
-                  hits := zeroCell P s.lab s.ptn (P.n - c.toNat) c.toNat s.hits }, hc + 1)
-      else (s, hc)
-    rowHits P k (p + 1) ({ s with hits := upd s.hits j (s.hits j + 1) }, hc)
+    if s.vm1 c.toNat ≠ s.mv1 then
+      if hc < P.n then
+        let s := { s with vm1 := upd s.vm1 c.toNat s.mv1, hcl := upd s.hcl hc c,
+                          hits := zeroCell P s.lab s.ptn (P.n - c.toNat) c.toNat s.hits }
+        rowHits P k (p + 1) ({ s with hits := upd s.hits j (i32 (s.hits j + 1)) }, hc + 1)
+      else none
+    else rowHits P k (p + 1) ({ s with hits := upd s.hits j (i32 (s.hits j + 1)) }, hc)
 
 /-- `do { row of lab[isplit] } while (ptn[isplit++] > level);`, at most `f` members. -/
-def cellHits (P : Par) : Nat → Nat → St × Nat → St × Nat
-  | 0, _, st => st
+def cellHits (P : Par) : Nat → Nat → St × Nat → Option (St × Nat)
+  | 0, _, st => some st
   | f + 1, i, (s, hc) =>
     let x := (s.lab i).toNat
-    let st := rowHits P (P.d x).toNat (P.v x) (s, hc)
-    if st.1.ptn i > P.level then cellHits P f (i + 1) st else st
+    match rowHits P (P.d x).toNat (P.v x) (s, hc) with
+    | none => none
+    | some st => if st.1.ptn i > P.level then cellHits P f (i + 1) st else some st
 
 /-! ## Knuth's shellsort of `hcl[0..len-1]` -/
 
@@ -192,11 +244,10 @@ def trivBack (hits : Nat → Int) (v2 : Int) : Nat → Nat → (Nat → Int) × 
     trivBack hits v2 k (v3 + 1) (upd lab v3 j, upd cst j.toNat v2)
 
 /-- Push the smaller of two fragments `v1`, `v2` (`v3` ends the second) onto the queue. -/
-def pushSmaller (v1 v2 v3 : Nat) (s : St) : St :=
-  let x := if v2 - v1 ≤ v3 - v2 ∧ !isElt s.active v1 then v1 else v2
-  { s with active := addElt s.active x, act := upd s.act s.nactive x, nactive := s.nactive + 1 }
+def pushSmaller (P : Par) (v1 v2 v3 : Nat) (s : St) : Option St :=
+  enqueue P s (if v2 - v1 ≤ v3 - v2 ∧ !isElt s.active v1 then v1 else v2)
 
-def trivCell (P : Par) (v1 : Nat) (s : St) : St :=
+def trivCell (P : Par) (v1 : Nat) (s : St) : Option St :=
   let s := { s with longcode := mash s.longcode v1 }
   let ((lab, hits, v2, k), _) := trivScan P s.ptn s.vm2 s.mv2 (P.n - v1) v1 (s.lab, s.hits, v1, 0)
   let s := { s with lab, hits, longcode := mash s.longcode k }
@@ -204,18 +255,18 @@ def trivCell (P : Par) (v1 : Nat) (s : St) : St :=
   let v3 := v2 + k
   let s := { s with lab, cst }
   if v2 ≠ v3 ∧ v2 ≠ v1 then
-    let s := { s with numcells := s.numcells + 1 }
+    let s := { s with numcells := i32 (s.numcells + 1) }
     let s := if v2 = v1 + 1 then { s with cst := upd s.cst (s.lab v1).toNat P.n } else s
     let s := if v3 = v2 + 1 then { s with cst := upd s.cst (s.lab v2).toNat P.n } else s
     let s := { s with ptn := upd s.ptn (v2 - 1) P.level, longcode := mash s.longcode v2 }
-    pushSmaller v1 v2 v3 s
-  else s
+    pushSmaller P v1 v2 v3 s
+  else some s
 
 /-! ## `sortindirect(lab + x, hits, len)`, sorttemplates.c's algorithm
 
 `stk[2t]`, `stk[2t+1]` hold the `t`th pending `(offset in lab, length)`. -/
 
-/-- The C's `SORT_MEDIAN_OF_3`. -/
+/-- The C's `NV_SGMED3`. -/
 def med3 (a b c : Int) : Int :=
   if a ≤ b then (if b ≤ c then b else if c ≤ a then a else c)
   else (if a ≤ c then a else if c ≤ b then b else c)
@@ -247,7 +298,7 @@ def pivot (y lab : Nat → Int) (x0 nn : Nat) : Int :=
   else med3 (med3 (k 0) (k 1) (k 2)) (med3 (k (nn / 2 - 1)) (k (nn / 2)) (k (nn / 2 + 1)))
     (med3 (k (nn - 3)) (k (nn - 2)) (k (nn - 1)))
 
-/-- The partition's state: `lab` and the cursors `xa xb xc xd` as signed offsets. -/
+/-- The partition's state: `lab` and the cursors `xa xb xc xd` as signed offsets from `x0`. -/
 structure Part where
   lab : Nat → Int
   xa : Int
@@ -259,10 +310,12 @@ structure Part where
 def scanL (y : Nat → Int) (x0 : Nat) (v : Int) : Nat → Part → Part
   | 0, p => p
   | f + 1, p =>
-    let kb := y (p.lab (x0 + p.xb.toNat)).toNat
-    if p.xb ≤ p.xc ∧ kb ≤ v then
-      let p := if kb = v then { p with lab := swap p.lab (x0 + p.xa.toNat) (x0 + p.xb.toNat), xa := p.xa + 1 } else p
-      scanL y x0 v f { p with xb := p.xb + 1 }
+    if p.xb ≤ p.xc then
+      let kb := y (p.lab (x0 + p.xb.toNat)).toNat
+      if kb ≤ v then
+        let p := if kb = v then { p with lab := swap p.lab (x0 + p.xa.toNat) (x0 + p.xb.toNat), xa := p.xa + 1 } else p
+        scanL y x0 v f { p with xb := p.xb + 1 }
+      else p
     else p
 
 /-- `while (xc >= xb && y[*xc] >= v) { if (y[*xc] == v) { swap(*xc, *xd); --xd; } --xc; }` -/
@@ -291,46 +344,52 @@ def swapRun (p q : Nat) : Nat → Nat → (Nat → Int) → (Nat → Int)
   | 0, _, lab => lab
   | k + 1, i, lab => swapRun p q k (i + 1) (swap lab (p + i) (q + i))
 
-/-- Push `(off, len)` at `top`. -/
-@[inline] def push (stk : Nat → Int) (top : Nat) (off len : Int) : Nat → Int :=
-  upd (upd stk (2 * top) off) (2 * top + 1) len
+/-- `stk[2*top] = off; stk[2*top+1] = len; ++top;`, checking `top < 40`. -/
+@[inline] def push (stk : Nat → Int) (top : Nat) (off len : Int) : Option ((Nat → Int) × Nat) :=
+  if top < 40 then some (upd (upd stk (2 * top) off) (2 * top + 1) len, top + 1) else none
 
-/-- One partition step of `lab[x0..x0+nn-1]`, `nn >= 11`: the new `lab`, `stk` and `top`. -/
+/-- `if (len > 1) push`. -/
+@[inline] def pushIf (st : Option ((Nat → Int) × Nat)) (off len : Int) : Option ((Nat → Int) × Nat) :=
+  match st with
+  | none => none
+  | some (stk, top) => if len > 1 then push stk top off len else some (stk, top)
+
+/-- One partition step of `lab[x0..x0+nn-1]`, `nn >= 11`, after its pop (`top` entries
+left): the new `lab`, `stk` and `top`. -/
 def partStep (y : Nat → Int) (x0 nn : Nat) (lab stk : Nat → Int) (top : Nat) :
-    (Nat → Int) × (Nat → Int) × Nat :=
+    Option ((Nat → Int) × (Nat → Int) × Nat) :=
   let v := pivot y lab x0 nn
   let p := partLoop y x0 nn v (nn + 1) ⟨lab, 0, 0, nn - 1, nn - 1⟩
-  let a := p.xa
+  let sa := p.xa
   let ba := p.xb - p.xa
-  let s := if ba > a then a else ba
+  let s := if ba > sa then sa else ba
   let lab := swapRun x0 (x0 + (p.xb - s).toNat) s.toNat 0 p.lab
-  let d := p.xd
+  let sd := p.xd
   let dc := p.xd - p.xc
-  let s := if dc > nn - 1 - d then nn - 1 - d else dc
+  let s := if dc > (nn : Int) - 1 - sd then (nn : Int) - 1 - sd else dc
   let lab := swapRun (x0 + p.xb.toNat) (x0 + nn - s.toNat) s.toNat 0 lab
-  let right : Int := x0 + (nn - dc)
-  let (stk, top) :=
-    if ba > dc then
-      let (stk, top) := if ba > 1 then (push stk top x0 ba, top + 1) else (stk, top)
-      if dc > 1 then (push stk top right dc, top + 1) else (stk, top)
-    else
-      let (stk, top) := if dc > 1 then (push stk top right dc, top + 1) else (stk, top)
-      if ba > 1 then (push stk top x0 ba, top + 1) else (stk, top)
-  (lab, stk, top)
+  let right : Int := (x0 : Int) + ((nn : Int) - dc)
+  let st :=
+    if ba > dc then pushIf (pushIf (some (stk, top)) x0 ba) right dc
+    else pushIf (pushIf (some (stk, top)) right dc) x0 ba
+  st.map fun (stk, top) => (lab, stk, top)
 
-/-- `while (top > 0) { pop; insertion sort or partition }`, at most `f` pops. -/
-def sortLoop (y : Nat → Int) : Nat → (Nat → Int) × (Nat → Int) × Nat → (Nat → Int) × (Nat → Int)
-  | 0, (lab, stk, _) => (lab, stk)
-  | _ + 1, (lab, stk, 0) => (lab, stk)
+/-- `while (top > 0) { --top; pop; insertion sort or partition }`, at most `f` pops; `none`
+if the fuel runs out. -/
+def sortLoop (y : Nat → Int) : Nat → (Nat → Int) × (Nat → Int) × Nat → Option ((Nat → Int) × (Nat → Int))
+  | _, (lab, stk, 0) => some (lab, stk)
+  | 0, (_, _, _ + 1) => none
   | f + 1, (lab, stk, t + 1) =>
     let x0 := (stk (2 * t)).toNat
     let nn := (stk (2 * t + 1)).toNat
     if nn < 11 then sortLoop y f (insSort y x0 nn nn 1 lab, stk, t)
-    else sortLoop y f (partStep y x0 nn lab stk t)
+    else match partStep y x0 nn lab stk t with
+      | none => none
+      | some st => sortLoop y f st
 
 /-- `sortindirect(lab + x, y, len)`: the new `lab` and `stk`. -/
-def sortIndirect (y lab stk : Nat → Int) (x len : Nat) : (Nat → Int) × (Nat → Int) :=
-  if len > 1 then sortLoop y (2 * len + 1) (lab, push stk 0 x len, 1) else (lab, stk)
+def sortIndirect (y lab stk : Nat → Int) (x len : Nat) : Option ((Nat → Int) × (Nat → Int)) :=
+  if len > 1 then sortLoop y (2 * len + 1) (lab, upd (upd stk 0 x) 1 len, 1) else some (lab, stk)
 
 /-! ## The nontrivial division of one hit cell `v1` -/
 
@@ -356,17 +415,24 @@ def divScan (P : Par) (ptn hits : Nat → Int) : Nat → Nat → Div → Div × 
     let w3 := hits lj.toNat
     let s :=
       if w3 = s.w1 then
-        { s with lab := upd (upd (upd s.lab j (s.lab s.v3)) s.v3 (upd s.lab j (s.lab s.v3) s.v2)) s.v2 lj,
-                 v2 := s.v2 + 1, v3 := s.v3 + 1 }
+        let lab := upd s.lab j (s.lab s.v3)
+        let lab := upd lab s.v3 (lab s.v2)
+        { s with lab := upd lab s.v2 lj, v2 := s.v2 + 1, v3 := s.v3 + 1 }
       else if w3 = s.w2 then
         { s with lab := upd (upd s.lab j (s.lab s.v3)) s.v3 lj, v3 := s.v3 + 1 }
       else if w3 < s.w1 then
-        { s with lab := upd (upd (upd s.lab j (s.lab s.v2)) s.v2 (upd s.lab j (s.lab s.v2) s.v1)) s.v1 lj,
-                 v3 := s.v2 + 1, v2 := s.v1 + 1, w2 := s.w1, w1 := w3 }
+        let lab := upd s.lab j (s.lab s.v2)
+        let lab := upd lab s.v2 (lab s.v1)
+        { s with lab := upd lab s.v1 lj, v3 := s.v2 + 1, v2 := s.v1 + 1, w2 := s.w1, w1 := w3 }
       else if w3 < s.w2 then
         { s with lab := upd (upd s.lab j (s.lab s.v2)) s.v2 lj, v3 := s.v2 + 1, w2 := w3 }
       else s
     if ptn j > P.level then divScan P ptn hits f (j + 1) s else (s, j + 1)
+
+/-- `for (k = v2; k < v3; ++k) cst[lab[k]] = v2;`, from `k`, at most `f` steps. -/
+def setRun (lab : Nat → Int) (v2 v3 : Nat) : Nat → Nat → (Nat → Int) → (Nat → Int)
+  | 0, _, cst => cst
+  | f + 1, k, cst => if k < v3 then setRun lab v2 v3 f (k + 1) (upd cst (lab k).toNat v2) else cst
 
 /-- `for (k = l; k < j-1 && hits[lab[k+1]] == w3; ++k) cst[lab[k+1]] = l;` -/
 def fragRun (lab hits : Nat → Int) (jm1 : Nat) (l : Nat) (w3 : Int) : Nat → Nat → (Nat → Int) → Nat × (Nat → Int)
@@ -376,60 +442,69 @@ def fragRun (lab hits : Nat → Int) (jm1 : Nat) (l : Nat) (w3 : Int) : Nat → 
     else (k, cst)
 
 /-- `for (k = v3-1; k < j-1;) { ... }` over the extra fragments: state `(s, k, bigsize, bigpos)`. -/
-def frags (P : Par) (jm1 : Nat) : Nat → St × Nat × Int × Int → St × Nat × Int × Int
-  | 0, st => st
+def frags (P : Par) (jm1 : Nat) : Nat → St × Nat × Int × Int → Option (St × Nat × Int × Int)
+  | 0, st => some st
   | f + 1, (s, k, bigsize, bigpos) =>
     if k < jm1 then
       let l := k + 1
-      let s := { s with ptn := upd s.ptn k P.level, numcells := s.numcells + 1, active := addElt s.active l,
-                        act := upd s.act s.nactive l, nactive := s.nactive + 1 }
-      let w3 := s.hits (s.lab l).toNat
-      let s := { s with longcode := mash s.longcode w3 }
-      let (k, cst) := fragRun s.lab s.hits jm1 l w3 (jm1 - l) l s.cst
-      let size : Int := k - l + 1
-      let s := { s with cst := upd cst (s.lab l).toNat (if size = 1 then P.n else l) }
-      let (bigsize, bigpos) := if size ≠ 1 ∧ size > bigsize then (size, (s.nactive : Int) - 1) else (bigsize, bigpos)
-      frags P jm1 f (s, k, bigsize, bigpos)
-    else (s, k, bigsize, bigpos)
+      let s := { s with ptn := upd s.ptn k P.level, numcells := i32 (s.numcells + 1) }
+      match enqueue P s l with
+      | none => none
+      | some s =>
+        let w3 := s.hits (s.lab l).toNat
+        let s := { s with longcode := mash s.longcode w3 }
+        let (k, cst) := fragRun s.lab s.hits jm1 l w3 (jm1 - l) l s.cst
+        let size : Int := (k : Int) - l + 1
+        let s := { s with cst := upd cst (s.lab l).toNat (if size = 1 then P.n else l) }
+        let (bigsize, bigpos) := if size ≠ 1 ∧ size > bigsize then (size, (s.nactive : Int) - 1) else (bigsize, bigpos)
+        frags P jm1 f (s, k, bigsize, bigpos)
+    else some (s, k, bigsize, bigpos)
 
 /-- Fragments `v1..v2-1`, `v2..v3-1` and the extra ones `v3..j-1`, after the cell split. -/
-def extra (P : Par) (v1 v2 v3 j : Nat) (s : St) : St :=
+def extra (P : Par) (v1 v2 v3 j : Nat) (s : St) : Option St :=
   let s := { s with longcode := mash s.longcode v3 }
-  let (lab, stk) := sortIndirect s.hits s.lab s.stk v3 (j - v3)
-  let s := { s with lab, stk, act := upd s.act s.nactive v2, nactive := s.nactive + 1,
-                    active := addElt s.active v2 }
+  match sortIndirect s.hits s.lab s.stk v3 (j - v3) with
+  | none => none
+  | some (lab, stk) =>
+  match enqueue P { s with lab, stk } v2 with
+  | none => none
+  | some s =>
   let (bigpos, bigsize, s) :=
     if v2 - v1 ≥ v3 - v2 then ((-1 : Int), ((v2 - v1 : Nat) : Int), s)
-    else (((s.nactive : Int) - 1), ((v3 - v2 : Nat) : Int), { s with longcode := mash s.longcode (v3 - v2) })
-  let (s, _, _, bigpos) := frags P (j - 1) (j - v3) (s, v3 - 1, bigsize, bigpos)
+    else (((s.nactive : Int) - 1), ((v3 - v2 : Nat) : Int), { s with longcode := mash s.longcode (v3 - v2 : Nat) })
+  match frags P (j - 1) (j - v3) (s, v3 - 1, bigsize, bigpos) with
+  | none => none
+  | some (s, _, _, bigpos) =>
   if bigpos ≥ 0 ∧ !isElt s.active v1 then
     let a := delElt s.active (s.act bigpos.toNat).toNat
-    { s with active := addElt a v1, act := upd s.act bigpos.toNat v1 }
-  else s
+    some { s with active := addElt a v1, act := upd s.act bigpos.toNat v1 }
+  else some s
 
-def ntCell (P : Par) (v1 : Nat) (s : St) : St :=
+def ntCell (P : Par) (v1 : Nat) (s : St) : Option St :=
   let w1 := s.hits (s.lab v1).toNat
   let s := { s with longcode := mash s.longcode v1 }
   let v2 := sameRun P s.lab s.ptn s.hits w1 (P.n - v1) (v1 + 1)
-  if s.ptn (v2 - 1) ≤ P.level then s else
+  if s.ptn (v2 - 1) ≤ P.level then some s else
   let (r, j) := divScan P s.ptn s.hits (P.n - v2) v2 ⟨s.lab, v1, v2, v2, w1, infinity⟩
   let s := { s with lab := r.lab, longcode := mash (mash s.longcode r.w1) r.v2 }
   let v1 := r.v1; let v2 := r.v2; let v3 := r.v3
-  if j = v2 then s else
+  if j = v2 then some s else
   let s := if v2 = v1 + 1 then { s with cst := upd s.cst (s.lab v1).toNat P.n } else s
   let s := if v3 = v2 + 1 then { s with cst := upd s.cst (s.lab v2).toNat P.n }
-    else { s with cst := fun i => if (List.range (v3 - v2)).any (fun t => (s.lab (v2 + t)).toNat = i) then v2 else s.cst i }
-  let s := { s with numcells := s.numcells + 1, ptn := upd s.ptn (v2 - 1) P.level }
-  if j = v3 then pushSmaller v1 v2 v3 s else extra P v1 v2 v3 j s
+    else { s with cst := setRun s.lab v2 v3 (v3 - v2) v2 s.cst }
+  let s := { s with numcells := i32 (s.numcells + 1), ptn := upd s.ptn (v2 - 1) P.level }
+  if j = v3 then pushSmaller P v1 v2 v3 s else extra P v1 v2 v3 j s
 
 /-- The division over `hcl[i..hc-1]`. -/
-def divide (P : Par) (triv : Bool) : Nat → Nat → Nat → St → St
-  | 0, _, _, s => s
+def divide (P : Par) (triv : Bool) : Nat → Nat → Nat → St → Option St
+  | 0, _, _, s => some s
   | f + 1, i, hc, s =>
     if i < hc then
       let v1 := (s.hcl i).toNat
-      divide P triv f (i + 1) hc (if triv then trivCell P v1 s else ntCell P v1 s)
-    else s
+      match (if triv then trivCell P v1 s else ntCell P v1 s) with
+      | none => none
+      | some s => divide P triv f (i + 1) hc s
+    else some s
 
 /-! ## The main loop -/
 
@@ -438,7 +513,7 @@ def firstTrivial (P : Par) (s : St) : Option Nat :=
   ((List.range (min s.nactive 10)).find? fun i => s.ptn (s.act i).toNat ≤ P.level)
 
 /-- One splitter. -/
-def step (P : Par) (s : St) : St :=
+def step (P : Par) (s : St) : Option St :=
   let (isplit, triv, s) :=
     match firstTrivial P s with
     | some i => ((s.act i).toNat, true, { s with act := upd s.act i (s.act (s.nactive - 1)), nactive := s.nactive - 1 })
@@ -448,38 +523,68 @@ def step (P : Par) (s : St) : St :=
   let s := { s with active := delElt s.active isplit, longcode := mash s.longcode isplit }
   let (vm1, mv1) := resetMarks P.vm1sz s.vm1 s.mv1
   let s := { s with vm1, mv1 }
-  let (s, hc) :=
+  let hits :=
     if triv then
       let (vm2, mv2) := resetMarks P.vm2sz s.vm2 s.mv2
       let s := { s with vm2, mv2 }
       let x := (s.lab isplit).toNat
       trivHits P (P.d x).toNat (P.v x) (s, 0)
     else cellHits P (P.n - isplit) isplit (s, 0)
-  let s := { s with hcl := shellsort s.hcl hc, longcode := mash s.longcode hc }
-  divide P triv hc 0 hc s
+  match hits with
+  | none => none
+  | some (s, hc) =>
+    let s := { s with hcl := shellsort s.hcl hc, longcode := mash s.longcode hc }
+    divide P triv hc 0 hc s
 
-/-- `while (nactive > 0 && numcells < n) step`, at most `f` steps. -/
+/-- `while (nactive > 0 && numcells < n) step`, at most `f` steps; `none` if the fuel runs
+out. -/
 def mainLoop (P : Par) : Nat → St → Option St
   | 0, s => if s.nactive > 0 ∧ s.numcells < P.n then none else some s
-  | f + 1, s => if s.nactive > 0 ∧ s.numcells < P.n then mainLoop P f (step P s) else some s
+  | f + 1, s =>
+    if s.nactive > 0 ∧ s.numcells < P.n then
+      match step P s with
+      | none => none
+      | some s => mainLoop P f s
+    else some s
 
-/-- The domain of the model, on the entry contents (draft): the sizes, `lab` within
-`[0, n)`, the last cell closed, the rows of `lab`'s vertices within `e` and pointing into
-`[0, n)`, marks large enough with values in `[1, 32000]`, the queue within `[0, n)`. -/
-def Dom (P : Par) (s : St) : Prop :=
-  0 < P.n ∧ P.n ≤ 64 * P.m ∧ 64 * P.m < 2 ^ 31 ∧ s.ptn (P.n - 1) ≤ P.level ∧
-  (∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n) ∧
-  (∀ x < P.n, 0 ≤ P.d x ∧ P.v x + (P.d x).toNat ≤ P.elen ∧
-    ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n) ∧
-  P.n ≤ P.vm1sz ∧ P.n ≤ P.vm2sz ∧ 1 ≤ s.mv1 ∧ s.mv1 ≤ 32000 ∧ 1 ≤ s.mv2 ∧ s.mv2 ≤ 32000 ∧
-  s.nactive ≤ P.n ∧ (∀ i < s.nactive, 0 ≤ s.act i ∧ s.act i < P.n) ∧
-  0 ≤ s.numcells ∧ s.numcells ≤ P.n
+/-- The domain of the model, on the entry contents: what keeps every access in bounds by
+local reasoning (see the module docstring). -/
+structure Dom (P : Par) (s : St) : Prop where
+  n_pos : 0 < P.n
+  n_le : P.n ≤ 64 * P.m
+  m_lt : 64 * P.m < 2 ^ 31
+  last : s.ptn (P.n - 1) ≤ P.level
+  lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
+  rows : ∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧
+    ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n
+  cst : P.init = false → ∀ i < P.n, 0 ≤ s.cst i ∧ s.cst i ≤ P.n
+  vm1sz : P.n ≤ P.vm1sz
+  vm2sz : P.n ≤ P.vm2sz
+  mv1 : 1 ≤ s.mv1 ∧ s.mv1 ≤ 32000
+  mv2 : 1 ≤ s.mv2 ∧ s.mv2 ≤ 32000
+  nactive : s.nactive ≤ P.n
+  act : ∀ i < s.nactive, 0 ≤ s.act i ∧ s.act i < P.n
+  longcode : s.longcode < 2 ^ 31
 
-instance (P : Par) (s : St) : Decidable (Dom P s) := by unfold Dom; infer_instance
+instance (P : Par) (s : St) : Decidable (Dom P s) :=
+  if h : 0 < P.n ∧ P.n ≤ 64 * P.m ∧ 64 * P.m < 2 ^ 31 ∧ s.ptn (P.n - 1) ≤ P.level ∧
+      (∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n) ∧
+      (∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧
+        ∀ p < (P.d x).toNat, 0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n) ∧
+      (P.init = false → ∀ i < P.n, 0 ≤ s.cst i ∧ s.cst i ≤ P.n) ∧
+      P.n ≤ P.vm1sz ∧ P.n ≤ P.vm2sz ∧ (1 ≤ s.mv1 ∧ s.mv1 ≤ 32000) ∧ (1 ≤ s.mv2 ∧ s.mv2 ≤ 32000) ∧
+      s.nactive ≤ P.n ∧ (∀ i < s.nactive, 0 ≤ s.act i ∧ s.act i < P.n) ∧ s.longcode < 2 ^ 31 then
+    isTrue ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+  else
+    isFalse fun d => h ⟨d.n_pos, d.n_le, d.m_lt, d.last, d.lab, d.rows, d.cst, d.vm1sz, d.vm2sz,
+      d.mv1, d.mv2, d.nactive, d.act, d.longcode⟩
 
 /-- `refine_sg_pure`: `CELLSTART` if `init`, then the main loop and the final `MASH`.
-The main loop runs at most `nactive + n` splitters: each one takes an entry off the
-queue, and an entry is only added with a new cell. -/
+The main loop runs at most `nactive + n` splitters: each takes an entry off the queue,
+and an entry is only added with a new cell boundary (`ptn[x] = level` where `ptn[x] >
+level`, `x < n - 1`). -/
 def run (P : Par) (s : St) : Option St :=
   if Dom P s then
     let s := if P.init then { s with cst := starts P s.lab s.ptn P.n 0 s.cst } else s
