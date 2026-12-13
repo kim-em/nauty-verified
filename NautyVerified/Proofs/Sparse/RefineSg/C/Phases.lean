@@ -59,13 +59,49 @@ variable {P : Par} {s : St}
 
 theorem select_facts (hD : Dims P) (hI : Inv P s) (hg : 0 < s.nactive) :
     (selectSt P s).1 < P.n ∧ Inv P (selectSt P s).2.2 ∧ (selectSt P s).2.2.numcells = s.numcells := by
-  sorry
+  have hna := hI.nact
+  have hl := hI.act (s.nactive - 1) (by omega)
+  unfold selectSt
+  cases h : firstTrivial P s with
+  | some i =>
+    have hi : i < s.nactive := by
+      unfold firstTrivial at h
+      have := List.mem_range.1 (List.mem_of_find?_eq_some h); omega
+    have ha := hI.act i hi
+    refine ⟨by simp only; omega, ?_, rfl⟩
+    exact { hI with
+      act := fun k hk => by
+        simp only [upd] at hk ⊢
+        split
+        · exact hl
+        · exact hI.act k (by omega)
+      actI := fun k => by
+        simp only [upd]; split
+        · exact hI.actI _
+        · exact hI.actI _
+      nact := by simp only; omega }
+  | none =>
+    refine ⟨by simp only; omega, ?_, rfl⟩
+    exact { hI with
+      act := fun k hk => hI.act k (by simp only at hk; omega)
+      nact := by simp only; omega }
 
-theorem del_inv (hD : Dims P) (hI : Inv P s) (i : Nat) : Inv P (delSt i s) := by
-  sorry
+theorem del_inv (hD : Dims P) (hI : Inv P s) (i : Nat) : Inv P (delSt i s) :=
+  { hI with code := by have := mash_lt s.longcode i; simp only [delSt]; omega }
 
 theorem reset1_inv (hD : Dims P) (hI : Inv P s) : Inv P (reset1St P s) := by
-  sorry
+  have hm := hI.mv1
+  unfold reset1St resetMarks
+  by_cases h : s.mv1 ≥ 32000
+  · rw [if_pos h]
+    exact { hI with
+      mv1 := by dsimp only; decide
+      vm1 := fun i => by
+        dsimp only; split
+        · decide
+        · exact hI.vm1 i }
+  · rw [if_neg h]
+    exact { hI with mv1 := by dsimp only; omega }
 
 /-- After the hit pass: `Inv`, and `hitcells` cells, each a cell start below `n`. -/
 theorem hits_facts (hD : Dims P) (hI : Inv P s) {triv : Bool} {isplit : Nat} (hi : isplit < P.n)
