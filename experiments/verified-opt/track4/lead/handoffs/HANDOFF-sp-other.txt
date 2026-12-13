@@ -46,3 +46,37 @@ ChildN does NOT build yet (b9.log): 187:2 `Generic.sweep` unknown -> write `Hex.
 204:6 "No goals" in osw_done (drop the trailing `conv => lhs; rw [e]` or its last step; sweep_false_some closes it);
 123:6 application type mismatch in overtex_proc (check the childP/recoverP spelling against ChildM's onx_proc/orec
 statements). Already done in ChildN: import EmitOff, sweepOkOff_next (ctxOf G) rfl fuel hd. Re-run --mkfix after.
+
+=== spOtherB (2026-12-13) ===
+Scratch: ~/track4-scratch/spOtherA (shared with spOtherA's oleans; my scratch files in ~/track4-scratch/spOtherB).
+DONE (lake env lean, no errors/sorry; axioms of body_other_at / body_other_of = propext, Classical.choice, Quot.sound):
+  ChildN (lake build OK, ready.log), BodyOtherPure, BodyOther (hand rewrites; --mkfix recorded, --diff empty).
+DESIGN (BodyOther): switch from Hx's states to the policy's right after ochoose_proc. BodyOtherPure defines
+  ovP/ocmpP/octP/oclP (Sparse.visit, compareCodes, Sparse.chooseTarget false, Sparse.classify), and proves
+  other_bridge (ncvOf = ovP.1; octOf.1/.2.1/.2.2.1 = octP's; Same octOf.2.2.2 octP.2.2.2, via Same.compareCodes and
+  sp_targetOk_compare from Bridge2), opf_cmp/osinv_st2 (sparseNodeOk hyps), oproc_leafI (LeafI ∧ Sent at octP),
+  ogca_ct, oclassify_internal/oclassify_int (Sparse.classify), onode_hDone, onodeOk_unwind_lt (Generic.bound_node),
+  ohexNode_leaf/int/none, oemWords_leaf/int (policy). BodyOther: ochosen_congr turns ochoose_proc's OChosen(octOf) into
+  OChosen(ovP.1, octP) (NautyStatics_same), then hLF/hLS are applied at ct := octP, nc := ovP.1 (OLeafFirst/Second are
+  ∀ ct, so the leaf files need NO change of statement; Hx.classify = Sparse.classify by rfl). oint_path takes hDB.
+  No classify/leafExit Same bridge needed.
+LEAF CHAIN (lake build Track4.Sp.Fn.Search.Othernode.LeafFull2, log spOtherA/b11.log):
+  * BLOCKER outside my paths: Othernode/AutoUaP imports Track4.Sp.Fn.EmitGenerator (missing). The script port
+    `cd proof; python3 ../gen/port_sparse.py Track4/Fn/EmitGenerator.lean` is clean (no warnings) and gives
+    `Track4.Sp.Fn.Emit.sparse_userautom : Search.UserautomC`; lead must create it (Sp/Fn/ is not mine).
+    Blocks AutoUaP -> AutoProcD..H, J, K -> LeafFull, LeafFullA, LeafFull2.
+  * Better.lean: CanongAt -> CanonAt (canonAt_mono via CanonRowsI monotonicity), edited, not yet rebuilt; needs --mkfix.
+  * Leaf721P (mem=49): still dense (CanongAt/GraphAt, canonTestS, dense updatecan/testcanlab_spec) -> rewrite with
+    hDB.updatecan/hDB.testcanlab (frames NausparseAt S.capD (ptr S.ws), HeapS), CanonAt, Hx.updatecan; not started.
+UPDATE at stop (spOtherB): lake build (spOtherA/b12.log) OK, no sorry, ready.log appended for BodyOtherPure, BodyOther,
+  Better, Fmseg, Fmproc, Autos, AutoFirst/2/3/4/R, AutoOj/P/T, AutoUa/2/3, AutoProcT, LeafAutoA, LeafAutoB/B1/B2/B3,
+  Canonproc, PruneProc, Rip4. #print axioms body_other_at: propext, Classical.choice, Quot.sound (spOtherB/ax.lean).
+  Unreached sites built: oseg_uc, oseg_oj476, oseg_ua786, oseg_uad, ocl3. Not built: oseg_s656n (Leaf721C).
+NEXT: (1) lead ports Sp/Fn/EmitGenerator.lean (script, clean). (2) `lake build ...Othernode.LeafFull2` and fix the
+  leaf files lake never reached (Leaf721A/B/C/P/L, LeafEq, LeafCanon, LeafDispatch, LeafAutoC..G, AutoProcA..M,
+  Better* rest). Leaf721P is the big one: replace Fn.sparse_updatecan_spec/testcanlab_spec (dense shapes, ctx.g,
+  S.gw, CanongAt/GraphAt, canong_graph/graph_canong, NautyVerified.Spec.canonTestS/testcanlab_range/updatecan_size)
+  by hDB.updatecan/hDB.testcanlab (SparseDispatch contracts; frames NausparseAt S.capD (ptr S.ws), HeapS; CanonAt
+  (.1 size fact, .2 CanonSgAt); Fits/neighbors.size pre for updatecan; CanonSgAt … n for testcanlab), with
+  ClassifyPure's sparse_testcanlab_range/sparse_update_offsets for the SInv facts. Then LeafFull/LeafFull2 give
+  oleaf_first_full : OLeafFirst, oleaf_full2 : OLeafSecond (statements unchanged; body_other_at consumes them).

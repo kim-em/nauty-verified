@@ -360,3 +360,31 @@ name in `Track4.Sp.Search.Othernode` (mechanical port; the guards read the same 
 | writeperm 0x402d01, 0x402f4c → 0x402d51, 0x402f9c | `writeautoms = 0` | `oseg_oj476` (AutoOj), `oseg_ua786` (AutoUa2); not yet built |
 | addgenerator 0x402d22, 0x402f74 → 0x402d72, 0x402fc4 | `doschreier = 0` | `oseg_uad` k=504/802 (AutoUa3); not yet built |
 | userautomproc 0x4029e7, 0x402ed2 → 0x402a37, 0x402f22 (reached) | — | `UserautomC` at 0x402030 (`Sp/Fn/Search/Spec.lean` `Tabs`/bundle) |
+
+## 8. `othernode0` body (spOtherB)
+
+Built (lake, no sorry; `body_other_at`/`body_other_of` axioms propext/Classical.choice/Quot.sound):
+Othernode/{ChildN, BodyOtherPure, BodyOther, Better, Fmseg, Fmproc, Autos, AutoFirst, AutoFirst2..4,
+AutoFirstR, AutoOj, AutoOjP, AutoOjT, AutoUa, AutoUa2, AutoUa3, AutoProcT, LeafAutoA, LeafAutoB,
+LeafAutoB1..3, Canonproc, PruneProc, Rip4}. All hand edits are POST_FIXES (`--diff` empty).
+
+* **Switch point.** The segments up to `ochoose_proc` track `Hx` states (`ncvOf`, `ocmpOf`,
+  `octOf`). BodyOtherPure's `other_bridge hn0 hnl (h : sparseNodeOk G false …)` gives `ncvOf = ovP.1`,
+  `octOf.1/.2.1/.2.2.1 = octP`'s and `Same octOf.2.2.2 octP.2.2.2` (`ovP`/`ocmpP`/`octP`/`oclP` = the
+  policy's `Sparse.visit`/`compareCodes`/`Sparse.chooseTarget false`/`Sparse.classify`). BodyOther's
+  `ochosen_congr` turns `OChosen … (ncvOf) code (octOf)` into `OChosen … (ovP).1 code (octP)`
+  (`NautyStatics_same`); `OLeafFirst`/`OLeafSecond` are then applied at `ct := octP`, `nc := ovP.1`.
+  Since they quantify over `ct` and `Hx.classify = Sparse.classify` (rfl), the leaf files keep their
+  statements and no `classify`/`leafExit` `Same` bridge is needed.
+* BodyOtherPure (policy versions of dense NodeProc/NodeExit/NodeBound facts): `oproc_leafI` (LeafI ∧
+  Sent at `octP`), `ogca_ct`, `oclassify_internal`/`oclassify_int`, `onode_hDone` (`ovP.1 < n ∧
+  0 ≤ octP.1`), `onodeOk_unwind_lt` (`Generic.bound_node`), `opf_cmp`, `osinv_st2`, `ohexNode_leaf/int/
+  none`, `oemWords_leaf/int`, `oafterSweepP_false` (rfl). `oint_path` takes `hDB` (for `oint_cheap`).
+* Better: `canonAt_mono` (CanonRowsI monotone in `sr`) replaces `canongAt_mono`.
+* **Unreached sites now built:** `oseg_uc` (Canonproc), `oseg_oj476` (AutoOj), `oseg_ua786` (AutoUa2),
+  `oseg_uad` (AutoUa3), `ocl3` (ChildK). `oseg_s656n` (Leaf721C) not yet built.
+* **Missing:** `Track4.Sp.Fn.EmitGenerator` (AutoUaP imports it; `port_sparse.py
+  Track4/Fn/EmitGenerator.lean` ports it cleanly, `Emit.sparse_userautom : Search.UserautomC`).
+  Until it exists AutoUaP, AutoProcD..H/J/K, LeafFull, LeafFullA, LeafFull2 cannot build, and lake
+  never reached the other leaf files (Leaf721*, LeafEq, LeafCanon, LeafDispatch, LeafAutoC..G,
+  AutoProcA..C/I/L/M, Better{Copy,Entry,Leaf,Loop,Pure,Seg,Stats,Tail}).
