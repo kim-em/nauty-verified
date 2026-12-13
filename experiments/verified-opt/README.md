@@ -598,6 +598,40 @@ As expected, the track 3 and track 4 curves coincide. The per-instance ratio (tr
 
 **Host load.** The load average was 41–66. CPU 56 was idle before and after. The paired ratios held: bcrep against track 4 is 1.255× here and 1.259× in frame 22, and track 2 is 1.342× here and 1.344× in frame 22.
 
+### Frame 24 (dense and sparse): track 2 check20, rebased onto track 1 634fa6f
+
+**Track 2 is now on track 1's C at opt/track1 634fa6f, and its functions are now 64-byte aligned.** 634fa6f brings clistca/sgloops, bcpair, the token grammar and alignment. It does not include track 1's later bcrep (3f3fa77). The dense `refine_cells` also gains an "ends" fast path for windows whose interior words are zero. The trusted harness is unchanged: `io_stdio.c` `d5d96d88…`, `nv_io.c` `e94416cc…` and `zalloc.c` `e7cb4571…` are identical at 5e13bd2, 634fa6f and 98cb581.
+
+- **Source:** opt/track2 @ 98cb581, built into `.lake/t2-check20`. The relevant commits are the merge ad028fe, the ends path 87fe472 (proof d5c2aa7), alignment 55c7fb3, and the token-grammar input matching 4ccb76d.
+- **ELFs:** dense `bcd664c9a2bb8ca7778279d20615c875e91309d95f41c5bc729e4ba2eebd27bd`, sparse `1aa6e3a6879b83af8a2164b6ef71d18f46e5fe56692f030ad2dad5ad8e4c1072`. Both match `experiments/hybrid/SHA256SUMS` at 98cb581. I copied them to `.lake/verified-opt/track2-check20/` and checked the hashes of the copies. The sidecar hashes are in `frames.json`.
+- **Theorems:** `NautyVerified.Hybrid.densenauty_track2` and `NautyVerified.Hybrid.Sparse.sparsenauty_track2`. Neither takes hypotheses.
+- **Audit:** `.lake/t2-check20.log` lines 226717–226718 show only [propext, Classical.choice, Quot.sound] for both theorems. Line 299711 shows that the trust check passed on 929630 constants. Lines 201631 and 201635 show that 75 dense and 93 sparse functions were aligned to 64 bytes, and in each case the alignment check found only `.align` lines changed.
+- **Sparse composition:** track 1's sgscan lives inside `refine_sg`, which track 2 replaces with Kraken assembly. So on sparse, the rebase brings only sgloops and alignment.
+
+**Run.** [runs/frame24-dense](runs/frame24-dense) has 5 entrants and 10 rounds, and [runs/frame24-sparse](runs/frame24-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 bcrep (geomean, total) | vs frame-21 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check20 | 7.23 s | 1.530×, 1.939× | 1.219×, 1.187× | 1.141×, 1.207× |
+| track 1 bcrep (frame 22) | 8.58 s | 1.255×, 1.633× | 1 | — |
+| track 2 frame 21 | 8.72 s | 1.340×, 1.606× | — | 1 |
+| track 3 iter 0 (frame 23) | 13.99 s | 1.000×, 1.001× | — | — |
+| track 4 | 14.01 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 sgscan (geomean, total) | vs frame-21 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check20 | 3.02 s | 0.834×, 0.930× | 1.071×, 1.070× | 1.007×, 1.016× |
+| track 2 frame 21 | 3.07 s | 0.828×, 0.915× | — | 1 |
+| track 1 sgscan (frame 20) | 3.24 s | 0.778×, 0.869× | 1 | — |
+| track 4 | 2.81 s | 1 | — | — |
+
+On dense, track 2 now leads track 1 on both geomean and total. The track 2 lead had estimated, by cycle counts, 1.23× over bcpair on dense and 1.08× over sgscan on sparse. Measured against bcrep, which is a little faster than bcpair, dense is 1.219× by geomean; sparse is 1.071× against sgscan. Sparse still trails track 4.
+
+**Host load.** The load average was 63–98 throughout, with a large lake build and several Lean processes running.
+- **Dense:** CPU 139 was 6.5% busy before and 5.9% after, and the load average went from 79 to 63.
+- **Sparse:** I waited 270 s for a quiet CPU. CPU 191 was 3.1% busy before and 1.5% after, and the load average went from 98 to 75.
+- **Effect:** the paired ratios held. On dense, frame-21 track 2 against track 4 is 1.340× (1.342× in frame 23), bcrep is 1.255× (1.255×) and track 3 is 1.000×. On sparse, frame-21 track 2 is 0.828× (0.828×) and sgscan is 0.778× (0.780×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
