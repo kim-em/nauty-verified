@@ -1,17 +1,15 @@
-import NautyVerified.Proofs.Sparse.Bestcell.Count
-import NautyVerified.Proofs.Sparse.Sort.Pivot
+import NautyVerified.Proofs.Sparse.Bestcell.Core
+import NautyVerified.Proofs.Sparse.Prep
 import NautyVerified.Spec.Processnode
 
 /-!
 # `bestcell_sg` meets its specification
 
 `bestcell_satisfies`: nausparse.c's `bestcell_sg` meets `bestcellSpec`. The
-four `DYNALLOC1`s (`wp_dynW`), `work1b = work1 + n/2`, the cell scan
-(`wp_cellLoop`), `if (nnt == 0) return n;`, the zero loop (`wp_zero`), the
-pruned loop over the cells (`wp_prune`, HexGraphIso's `choose` through
-`bestAt_choose`), then `return START[j]` with `size_t j`. The scan keeps
-at most `n/2` cells (`Good.half`), so `START` and `SIZE` stay apart inside
-`work1`.
+four `DYNALLOC1`s (`wp_dynW`), the twelve stores of `bestcell_sg_core`'s arguments into
+`nv_bcsg_arg` (`wp_bcsgArgs`), `nv_sg_e0` for a graph without edges (`wp_e0FixB`), then
+`return (int)bestcell_sg_core(&nv_bcsg_arg);` (`wp_coreCall`, the one use of `coreSpec`, which
+`bestcellSgCore_satisfies` proves for the C function).
 -/
 
 namespace NautyVerified.Proofs.Sparse.Bestcell
@@ -29,6 +27,10 @@ open Hex.GraphIso.Nauty.Sparse (Graph)
 
 attribute [local instance] NautyEnv.sparse
 
+set_option linter.unusedSimpArgs false
+
+local notation "NB" => Refine.Block.nvBcsgArg
+
 variable {xi : ExternalCalls}
 
 def entryTemps (bsg : block) (sofs : ptrofs) (bl : block) (lofs : ptrofs) (bp : block)
@@ -36,7 +38,7 @@ def entryTemps (bsg : block) (sofs : ptrofs) (bl : block) (lofs : ptrofs) (bp : 
   PTree.set id.n (.Vint (ir n)) (PTree.set sparse.id.m (.Vint (ir M))
     (PTree.set sparse.id.tc_level (.Vint (ir tcLevel)) (PTree.set id.level (.Vint (ir level))
       (PTree.set id.ptn (.Vptr bp pofs) (PTree.set id.lab (.Vptr bl lofs)
-        (PTree.set id.g (.Vptr bsg sofs) (create_undef_temps F.fn_temps)))))))
+        (PTree.set id.g (.Vptr bsg sofs) (create_undef_temps FW.fn_temps)))))))
 
 theorem fset_cases {α : Type} (f : Fin 4 → α) (x0 x1 x2 x3 : α) :
     fset (fset (fset (fset f 0 x0) 1 x1) 2 x2) 3 x3 0 = x0 ∧
@@ -51,11 +53,197 @@ theorem fin4_all {P : Fin 4 → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3
   | ⟨2, _⟩ => h2
   | ⟨3, _⟩ => h3
 
+
+/-- Where `bestcell_sg_core` reads `e`: `nv_sg_e0` for a graph without edges. -/
+def eB (be : block) (k : Nat) : block := if k = 0 then Refine.Block.nvSgE0 else be
+def eO (eo : ptrofs) (k : Nat) : ptrofs := if k = 0 then Ptrofs.zero else eo
+def eL (k : Nat) : Nat := if k = 0 then 1 else k
+
+/-- What the twelve stores leave in `nv_bcsg_arg`, the last first. -/
+def storedFields (bv : block) (vo : ptrofs) (bd : block) (dofs : ptrofs) (be : block) (eo : ptrofs)
+    (nde : Nat) (bl : block) (lofs : ptrofs) (bp : block) (pofs : ptrofs) (level n : Nat)
+    (w : Fin 4 → block) : List (Nat × memory_chunk × val) :=
+  [(84, .Mint32, .Vint (ir n)), (80, .Mint32, .Vint (ir level)), (72, .Mint64, .Vlong (lr nde)),
+   (64, .Mint64, .Vptr (w 3) Ptrofs.zero), (56, .Mint64, .Vptr (w 2) Ptrofs.zero),
+   (48, .Mint64, .Vptr (w 1) Ptrofs.zero), (40, .Mint64, .Vptr (w 0) Ptrofs.zero),
+   (32, .Mint64, .Vptr bp pofs), (24, .Mint64, .Vptr bl lofs), (16, .Mint64, .Vptr be eo),
+   (8, .Mint64, .Vptr bd dofs), (0, .Mint64, .Vptr bv vo)]
+
+/-- `bestcell_sg`'s twelve stores into `nv_bcsg_arg`. -/
+theorem wp_bcsgArgs {Q : Logic.Post} {le : temp_env} {m : mem} {rest : statement} {n : Nat}
+    {bsg : block} {sofs : ptrofs} {bv : block} {vo : ptrofs} {bd : block} {dofs : ptrofs}
+    {be : block} {eo : ptrofs} {nde : Nat} {bl : block} {lofs : ptrofs} {bp : block}
+    {pofs : ptrofs} {level : Nat} {w : Fin 4 → block}
+    (hg : PTree.get id.g le = some (.Vptr bsg sofs))
+    (hv : PTree.get id.v le = some (.Vptr bv vo))
+    (hd : PTree.get id.d le = some (.Vptr bd dofs))
+    (he : PTree.get id.e le = some (.Vptr be eo))
+    (hl : PTree.get id.lab le = some (.Vptr bl lofs))
+    (hp : PTree.get id.ptn le = some (.Vptr bp pofs))
+    (hlv : PTree.get id.level le = some (.Vint (ir level)))
+    (hn : PTree.get id.n le = some (.Vint (ir n)))
+    (hptr : ∀ k, Mem.load .Mint64 m (wp k) (zOfInt 0) = some (.Vptr (w k) Ptrofs.zero))
+    (hnde : Mem.load .Mint64 m bsg (fofs sofs 0) = some (.Vlong (lr nde))) (hbsg : bsg ≠ NB)
+    (hc : BcPerm m)
+    (hQ : ∀ m', BFieldsAt m' (storedFields bv vo bd dofs be eo nde bl lofs bp pofs level n w) →
+      BcPerm m' → Unch m m' (· = NB) → Alloc.KeepA m m' →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Wp xi sge FW rest Q empty_env le m') :
+    Wp xi sge FW (bcsgArgs rest) Q empty_env le m := by
+  have hf0 : BFieldsAt m [] := fun _ h => absurd h List.not_mem_nil
+  have gp : ∀ k, wp k ≠ NB := by decide
+  have gv : ∀ {m'}, Unch m m' (· = NB) → ∀ (k : Fin 4) (x : ident),
+      Genv.find_symbol sge.genv_genv x = some (wp k) →
+      Exec.evalExpr sge empty_env le m' (.Evar x (tptr tint)) = some (.Vptr (w k) Ptrofs.zero) :=
+    fun hu k x hx => eval_gvar hx (by rw [hu.load _ _ _ (gp k)]; exact hptr k)
+  refine wp_setFieldBAcc hf0 hc (Unch.refl _ _) (Alloc.KeepA.refl _) (fun _ h => h) field_v rfl
+    (by simp only [Exec.evalExpr]; exact hv) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m1 hf1 hc1 hu1 hk1 hv1
+  refine wp_setFieldBAcc hf1 hc1 hu1 hk1 hv1 field_d rfl
+    (by simp only [Exec.evalExpr]; exact hd) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m2 hf2 hc2 hu2 hk2 hv2
+  refine wp_setFieldBAcc hf2 hc2 hu2 hk2 hv2 field_e rfl
+    (by simp only [Exec.evalExpr]; exact he) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m3 hf3 hc3 hu3 hk3 hv3
+  refine wp_setFieldBAcc hf3 hc3 hu3 hk3 hv3 field_lab rfl
+    (by simp only [Exec.evalExpr]; exact hl) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m4 hf4 hc4 hu4 hk4 hv4
+  refine wp_setFieldBAcc hf4 hc4 hu4 hk4 hv4 field_ptn rfl
+    (by simp only [Exec.evalExpr]; exact hp) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m5 hf5 hc5 hu5 hk5 hv5
+  refine wp_setFieldBAcc hf5 hc5 hu5 hk5 hv5 field_w1 rfl (gv hu5 0 _ find_work1) rfl rfl
+    (by decide) (by decide) (by rfl) ?_
+  intro m6 hf6 hc6 hu6 hk6 hv6
+  refine wp_setFieldBAcc hf6 hc6 hu6 hk6 hv6 field_w2 rfl (gv hu6 1 _ find_work2) rfl rfl
+    (by decide) (by decide) (by rfl) ?_
+  intro m7 hf7 hc7 hu7 hk7 hv7
+  refine wp_setFieldBAcc hf7 hc7 hu7 hk7 hv7 field_w3 rfl (gv hu7 2 _ find_work3) rfl rfl
+    (by decide) (by decide) (by rfl) ?_
+  intro m8 hf8 hc8 hu8 hk8 hv8
+  refine wp_setFieldBAcc hf8 hc8 hu8 hk8 hv8 field_w4 rfl (gv hu8 3 _ find_work4) rfl rfl
+    (by decide) (by decide) (by rfl) ?_
+  intro m9 hf9 hc9 hu9 hk9 hv9
+  refine wp_setFieldBAcc hf9 hc9 hu9 hk9 hv9 field_elen rfl
+    (Sparse.eval_sgField hg (lval_nde _ _) rfl (by rw [hu9.load _ _ _ hbsg]; exact hnde)) rfl rfl
+    (by decide) (by decide) (by rfl) ?_
+  intro m10 hf10 hc10 hu10 hk10 hv10
+  refine wp_setFieldBAcc hf10 hc10 hu10 hk10 hv10 field_level rfl
+    (by simp only [Exec.evalExpr, tv]; exact hlv) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m11 hf11 hc11 hu11 hk11 hv11
+  refine wp_setFieldBAcc hf11 hc11 hu11 hk11 hv11 field_n rfl
+    (by simp only [Exec.evalExpr, tv]; exact hn) rfl rfl (by decide) (by decide) (by rfl) ?_
+  intro m12 hf12 hc12 hu12 hk12 hv12
+  exact hQ m12 hf12 hc12 hu12 hk12 hv12
+
+/-- A field apart from `e` and `elen`. -/
+def notEB (x : Nat × memory_chunk × val) : Bool :=
+  Refine.SgApart 16 .Mint64 x && Refine.SgApart 72 .Mint64 x
+
+/-- `if (nv_bcsg_arg.elen == 0) { nv_bcsg_arg.e = nv_sg_e0; nv_bcsg_arg.elen = 1; }` -/
+theorem wp_e0FixB {Q : Logic.Post} {le : temp_env} {m : mem} {fs : List (Nat × memory_chunk × val)}
+    {be : block} {eo : ptrofs} {nde : Nat}
+    (hf : BFieldsAt m fs) (hc : BcPerm m)
+    (hl : Mem.load .Mint64 m NB (zOfInt 72) = some (.Vlong (lr nde)))
+    (he : Mem.load .Mint64 m NB (zOfInt 16) = some (.Vptr be eo)) (hnde : nde < 2 ^ 63)
+    (hQ : ∀ m', BFieldsAt m' ((72, .Mint64, .Vlong (lr (eL nde))) ::
+        (16, .Mint64, .Vptr (eB be nde) (eO eo nde)) :: fs.filter notEB) →
+      BcPerm m' → Unch m m' (· = NB) → Alloc.KeepA m m' →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 empty_env le m') :
+    Wp xi sge FW e0Fix Q empty_env le m := by
+  have hff : BFieldsAt m (fs.filter notEB) := fun x hx => hf x (List.mem_filter.1 hx).1
+  have hfa : (fs.filter notEB).all (Refine.SgApart 16 .Mint64) = true := List.all_eq_true.2 fun x hx => by
+    have := (List.mem_filter.1 hx).2
+    simp only [notEB, Bool.and_eq_true] at this
+    exact this.1
+  have hfb : (fs.filter notEB).all (Refine.SgApart 72 .Mint64) = true := List.all_eq_true.2 fun x hx => by
+    have := (List.mem_filter.1 hx).2
+    simp only [notEB, Bool.and_eq_true] at this
+    exact this.2
+  apply wp_if_eval
+  rw [Exec.evalExpr, eval_bf field_elen (by decide) rfl hl]
+  simp only [Exec.evalExpr, typeof, cop]
+  have heq := Sparse.Prep.eq_lr (a := nde) (b := 0) hnde (by decide)
+  simp only [Int.natCast_zero] at heq
+  rw [show Lib.Integers.Int.repr (zOfInt 0) = ir 0 from rfl, cast_int_long_ir (by unfold InInt; omega), heq]
+  by_cases h0 : nde = 0
+  · subst h0
+    simp only [decide_true, ite_true]
+    wp_step
+    refine wp_setFieldB (v := .Vptr Refine.Block.nvSgE0 Ptrofs.zero) field_e (by decide) rfl ?_ rfl
+      (hc.access (by decide) (by decide)) ?_
+    · simp only [Exec.evalExpr, Exec.lvalOfVar,
+        show PTree.get sparse.id.«nausparse:nv_sg_e0» (empty_env : env) = none from rfl,
+        Refine.find_nvSgE0, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+    intro m1 hst1
+    simp only [E0_append]
+    have hc1 := hc.store hst1
+    refine wp_setFieldB (v := .Vint (ir 1)) (v' := .Vlong (lr 1)) field_elen (by decide) rfl rfl rfl
+      (hc1.access (by decide) (by decide)) ?_
+    intro m2 hst2
+    have f1 := hff.store hst1 rfl hfa
+    refine hQ m2 (f1.store hst2 rfl ?_) (hc1.store hst2)
+      ((Unch.store hst1 (S := (· = NB)) rfl).trans (Unch.store hst2 (S := (· = NB)) rfl))
+      ((Alloc.KeepA.store hst1 (by rw [intOfZ_zOfInt]; omega)).trans
+        (Alloc.KeepA.store hst2 (by rw [intOfZ_zOfInt]; omega)))
+      (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst2 _ (Mem.store_valid_block_1 _ _ _ _ _ _ hst1 _ h))
+    simp only [List.all_cons, hfb, Bool.and_true]
+    decide
+  · simp only [h0, decide_false]
+    apply wp_skip
+    refine hQ m (fun x hx => ?_) hc (Unch.refl _ _) (Alloc.KeepA.refl _) (fun _ h => h)
+    simp only [eL, eB, eO, h0, ite_false, List.mem_cons] at hx
+    rcases hx with rfl | rfl | hx
+    · exact hl
+    · exact he
+    · exact hff x hx
+
+/-- The `int` cast of a small `long`. -/
+theorem repr_unsigned_lr {c : Nat} (hc : c < 2147483648) :
+    Lib.Integers.Int.repr (Lib.Integers.Int64.unsigned (lr c)) = ir c := by
+  apply bv32_inj.1
+  rw [bv32_repr, bv32_repr, intOfZ_Int64_unsigned, bv64_repr, intOfZ_zOfInt]
+  congr 1
+  rw [BitVec.toNat_ofInt]
+  omega
+
+theorem cast_li {x : Lib.Integers.int64} {m : mem} :
+    Cfrontend.Cop.sem_cast (.Vlong x) tlong tint m =
+      some (.Vint (Lib.Integers.Int.repr (Lib.Integers.Int64.unsigned x))) := rfl
+
+/-- `return (int)bestcell_sg_core(&nv_bcsg_arg);`: the one use of `coreSpec`. -/
+theorem wp_coreCall {Q : Logic.Post} {le : temp_env} {m : mem} {n : Nat} {G : Hex.SparseGraph n}
+    {bv : block} {vo : ptrofs} {bd : block} {dofs : ptrofs} {be : block} {eo : ptrofs} {elen : Nat}
+    {bl : block} {lofs : ptrofs} {lab : Array Nat} {bp : block} {pofs : ptrofs} {ptn : Array Nat}
+    {level : Nat} {w : Fin 4 → block}
+    (hf : BFieldsAt m (bcsgFields bv vo bd dofs be eo elen bl lofs bp pofs level n w))
+    (hpre : CorePre m G bv vo bd dofs be eo elen bl lofs lab bp pofs ptn level w)
+    (hQ : ∀ m', CorePost m m' w n →
+      Q.ret E0 (.Vint (ir (Hex.GraphIso.Nauty.Sparse.bestcell (Graph.ofGraph G) lab ptn level : Int))) m') :
+    Wp xi sge FW coreCall Q empty_env le m := by
+  wp_step; wp_step; wp_step
+  refine wp_call (vf := .Vptr Refine.Block.bcsgCore Ptrofs.zero) (targs := [tptr bcsgT])
+    (tres := tlong) (cc := cc_default) _ (coreSpec G bv vo bd dofs be eo elen bl lofs lab bp pofs ptn level w)
+    (bestcellSgCore_satisfies G bv vo bd dofs be eo elen bl lofs lab bp pofs ptn level w) rfl ?_ ?_ ?_ rfl
+    ⟨rfl, hf, hpre⟩ ?_
+  · simp only [Exec.evalExpr, Exec.lvalOfVar,
+      show PTree.get sparse.id.bestcell_sg_core (empty_env : env) = none from rfl,
+      Refine.find_bcsgCore, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  · simp only [Exec.evalExprlist, Exec.evalExpr, lval_bcsgArg, typeof]
+    rfl
+  · simp [Genv.find_funct, Refine.funct_bcsgCore]
+  rintro t v m' ⟨rfl, rfl, hle, hpost⟩
+  simp only [set_opttemp, seqPost, Logic.Post.after, E0_append]
+  apply wp_return_some_eval
+  have hr : Hex.GraphIso.Nauty.Sparse.bestcell (Graph.ofGraph G) lab ptn level < 2147483648 := by
+    have := hpre.nlt; omega
+  simp only [Exec.evalExpr, temps_gss, typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq,
+    Isautom.free_empty, cast_li, repr_unsigned_lr hr]
+  exact hQ m' hpost
+
 theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs)
     (bv : block) (vo : ptrofs) (bd : block) (dofs : ptrofs) (be : block) (eo : ptrofs) (bl : block)
     (lofs : ptrofs) (lab : Array Nat) (bp : block) (pofs : ptrofs) (ptn : Array Nat)
     (level tcLevel M : Nat) (c : Fin 4 → Nat) (b : Fin 4 → block) :
-    Satisfies xi sge (.Internal F)
+    Satisfies xi sge (.Internal FW)
       (bestcellSpec G bsg sofs bv vo bd dofs be eo bl lofs lab bp pofs ptn level tcLevel M c b) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
     e = empty_env ∧ le = entryTemps bsg sofs bl lofs bp pofs level tcLevel M n ∧ m = m₀) ?_ ?_
@@ -126,27 +314,34 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       rw [hCd, hBd]; simpa [fset] using h4
     have hc1' : 0 < cap1 := by omega
     have hc2' : 0 < cap2 := by omega
+    have hc3' : 0 < cap3 := by omega
     have hc4' : 0 < cap4 := by omega
-    have hI4 : ∀ k : Fin 4, k ≠ 2 → IntsOk m (c k) (b k) → IntsOk m4 (C k) (B k) := by
-      refine fin4_all ?_ ?_ (fun h => absurd rfl h) ?_
-      · intro _ hI
+    have hW4' : Works m4 (fset (fset (fset (fset c 0 cap1) 1 cap2) 2 cap3) 3 cap4)
+        (fset (fset (fset (fset b 0 b1) 1 b2) 2 b3) 3 b4) := by rw [← hCd, ← hBd]; exact hW4
+    have hI4 : ∀ k : Fin 4, IntsOk m (c k) (b k) → IntsOk m4 (C k) (B k) := by
+      refine fin4_all ?_ ?_ ?_ ?_
+      · intro hI
         have h1 := ints_new hW1 hc1' hI hz1
         have h2 := ints_other hW1 (j := 1) (k := 0) (by decide) hf2 (by simpa [fset] using h1)
         have h3 := ints_other hW2 (j := 2) (k := 0) (by decide) hf3 (by simpa [fset] using h2)
         have h4 := ints_other hW3 (j := 3) (k := 0) (by decide) hf4 (by simpa [fset] using h3)
         rw [hCd, hBd]; simpa [fset] using h4
-      · intro _ hI
+      · intro hI
         have h1 := ints_other hpre.works (j := 0) (k := 1) (by decide) hf1 hI
         have h2 := ints_new hW2 hc2' (by simpa [fset] using h1) hz2
         have h3 := ints_other hW2 (j := 2) (k := 1) (by decide) hf3 (by simpa [fset] using h2)
         have h4 := ints_other hW3 (j := 3) (k := 1) (by decide) hf4 (by simpa [fset] using h3)
         rw [hCd, hBd]; simpa [fset] using h4
-      · intro _ hI
+      · intro hI
+        have h1 := ints_other hpre.works (j := 0) (k := 2) (by decide) hf1 hI
+        have h2 := ints_other hW1 (j := 1) (k := 2) (by decide) hf2 (by simpa [fset] using h1)
+        have h3 := ints_new hW3 hc3' (by simpa [fset] using h2) hz3
+        have h4 := ints_other hW3 (j := 3) (k := 2) (by decide) hf4 (by simpa [fset] using h3)
+        rw [hCd, hBd]; simpa [fset] using h4
+      · intro hI
         have h1 := ints_other hpre.works (j := 0) (k := 3) (by decide) hf1 hI
         have h2 := ints_other hW1 (j := 1) (k := 3) (by decide) hf2 (by simpa [fset] using h1)
         have h3 := ints_other hW2 (j := 2) (k := 3) (by decide) hf3 (by simpa [fset] using h2)
-        have hW4' : Works m4 (fset (fset (fset (fset c 0 cap1) 1 cap2) 2 cap3) 3 cap4)
-            (fset (fset (fset (fset b 0 b1) 1 b2) 2 b3) 3 b4) := by rw [← hCd, ← hBd]; exact hW4
         have h4 := ints_new hW4' hc4' (by simpa [fset] using h3) hz4
         rw [hCd, hBd]; simpa [fset] using h4
     have hle4 : ∀ x, x ≠ idOf 703 → x ≠ idOf 704 → x ≠ idOf 705 → x ≠ idOf 706 → x ≠ idOf 707 →
@@ -158,257 +353,141 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
         (by decide)]; exact hn0'
     have hptr : ∀ k, Mem.load .Mint64 m4 (wp k) (zOfInt 0) = some (.Vptr (B k) Ptrofs.zero) :=
       fun k => (hW4.dyn k).ptr (hC0 k)
-    have hcall : ∀ z ∈ [bv, bd, be, bl, bp], Apart m c b z := fun z hz =>
-      hpre.caller z (List.mem_cons_of_mem _ hz)
-    dsimp only
-    simp only [E0_append]
-    -- `work1b = work1 + n/2;`
-    have ediv : ∀ le', PTree.get id.n le' = some (.Vint (ir n)) →
-        Exec.evalExpr sge empty_env le' m4 (.Ebinop .Odiv (tv id.n) (ci 2 tint) tint) =
-        some (.Vint (ir ((n / 2 : Nat) : Int))) := by
-      intro le' hn'
-      simp only [Exec.evalExpr, hn', typeof, cop]
-      have e1 : Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 2)) Lib.Integers.Int.zero = false :=
-        by decide
-      have e2 : Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 2)) Lib.Integers.Int.mone = false :=
-        by decide
-      rw [e1, e2, Bool.and_false, Bool.or_false]
-      simp only [Bool.false_eq_true, ite_false]
-      exact congrArg (fun z => some (val.Vint z)) (Sort.ir_divs (a := n) (b := 2) (by omega) (by decide)
-        (by decide))
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    rw [Exec.evalExpr, eval_gvar (k := 0) find_work1 (hptr 0), ediv le4 hn4]
-    simp only [typeof, cop]
-    obtain ⟨o1b, ho1b⟩ : ∃ o, o = Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr
-        (Cfrontend.Ctypes.sizeof sge.genv_cenv tint)) (Ptrofs.of_ints (ir ((n / 2 : Nat) : Int)))) :=
-      ⟨_, rfl⟩
-    rw [← ho1b]
-    have ho1b' : intOfZ (Ptrofs.unsigned o1b) = 0 + csize .Mint32 * ((n / 2 : Nat) : Int) := by
-      rw [ho1b, addr_elem Ptrofs.zero (Cfrontend.Ctypes.sizeof sge.genv_cenv tint) .Mint32 rfl
-        (base := 0) rfl (i := n / 2) (by omega) (by simp only [show csize .Mint32 = 4 from rfl]; omega), intOfZ_zOfInt]
-    -- `stack = work3 + n/2;`
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    rw [Exec.evalExpr, eval_gvar (k := 2) find_work3 (hptr 2),
-      ediv _ (by rw [temps_gso _ _ (by decide)]; exact hn4)]
-    simp only [typeof, cop]
-    rw [← ho1b]
-    -- `i = nnt = 0;`
-    wp_step; wp_step; wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, typeof, cop]
-    apply wp_set_eval
-    simp only [Exec.evalExpr, temps_gss]
-    apply wp_set_eval
-    simp only [Exec.evalExpr, temps_gso _ _ (show id.t0 ≠ id.nnt by decide), temps_gss, E0_append]
-    let le5 := PTree.set id.i (.Vint (ir 0)) (PTree.set id.nnt (.Vint (ir 0))
-      (PTree.set id.t0 (.Vint (ir 0)) (PTree.set id.stack (.Vptr (B 2) o1b)
-        (PTree.set id.work1b (.Vptr (B 0) o1b) le4))))
-    show Wp xi sge F _ _ empty_env le5 m4
-    have g5 : ∀ x, Args x → x ≠ id.work1b → x ≠ id.stack → PTree.get x le5 = PTree.get x le0 := by
-      intro x hx hw hs
-      have h1 : x ≠ id.i ∧ x ≠ id.nnt ∧ x ≠ id.t0 ∧ x ≠ idOf 703 ∧ x ≠ idOf 704 ∧ x ≠ idOf 705 ∧
-          x ≠ idOf 706 ∧ x ≠ idOf 707 ∧ x ≠ idOf 708 ∧ x ≠ idOf 709 ∧ x ≠ idOf 710 := by
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          first | exact absurd rfl hw | exact absurd rfl hs | decide
-      obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩ := h1
-      simp only [le5]
-      rw [temps_gso _ _ a1, temps_gso _ _ a2, temps_gso _ _ a3, temps_gso _ _ hs, temps_gso _ _ hw,
-        hle4 _ a4 a5 a6 a7 a8 a9 a10 a11]
-    have nA : ∀ z ∈ [bv, bd, be, bl, bp], ¬ worksSet m c b z := fun z hz =>
+    have hcall : ∀ z ∈ [bsg, bv, bd, be, bl, bp], Apart m c b z := hpre.caller
+    -- the stores into `nv_bcsg_arg`
+    have hBN : ∀ k, B k ≠ NB := fun k => by
+      rcases hO k with ⟨e1, e2⟩ | hnv
+      · rw [e2]; exact (hpre.gsep k (e1 ▸ hC0 k)).1
+      · exact fun h => hnv (h ▸ hpre.bc.valid)
+    have hBE : ∀ k, B k ≠ Refine.Block.nvSgE0 := fun k => by
+      rcases hO k with ⟨e1, e2⟩ | hnv
+      · rw [e2]; exact (hpre.gsep k (e1 ▸ hC0 k)).2
+      · exact fun h => hnv (h ▸ hpre.e0.valid)
+    have nWS : ∀ z, (∀ k, 0 < c k → b k ≠ z) → Mem.valid_block m z → z ∉ wglobs →
+        ¬ worksSet m c b z := by
+      rintro z hb hv hg (h | ⟨k, hk, rfl⟩ | h)
+      · exact hg h
+      · exact hb k hk rfl
+      · exact h hv
+    have hNBw : ¬ worksSet m c b NB :=
+      nWS _ (fun k hk => (hpre.gsep k hk).1) hpre.bc.valid (by decide)
+    have hE0w : ¬ worksSet m c b Refine.Block.nvSgE0 :=
+      nWS _ (fun k hk => (hpre.gsep k hk).2) hpre.e0.valid (by decide)
+    have hbc4 : BcPerm m4 := hpre.bc.unch hU hNBw
+    have he04 : E0Int m4 := hpre.e0.unch hU hE0w
+    have nA : ∀ z ∈ [bsg, bv, bd, be, bl, bp], ¬ worksSet m c b z := fun z hz =>
       (hcall z hz).not_mem
-    have hF : Frame m4 le5 G bv vo bd dofs be eo bl lofs lab bp pofs ptn level B o1b :=
-      { hlab := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss]
-        hptn := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss]
-        hlev := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss]
-        hn := by rw [g5 _ (by decide) (by decide) (by decide)]; exact hn0'
-        hv := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, temps_gso, temps_gss]
-        hd := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, temps_gso, temps_gss]
-        he := by
-          rw [g5 _ (by decide) (by decide) (by decide)]
-          simp (config := {decide := true}) only [le0, temps_gss]
-        h1b := by
-          simp only [le5]
-          rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
-            temps_gso _ _ (by decide), temps_gss]
-        o1b := ho1b'
-        hst := by
-          simp only [le5]
-          rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
-        varr := hpre.graph.varr.unch hU (nA bv (by simp))
-        darr := hpre.graph.darr.unch hU (nA bd (by simp))
-        earr := hpre.graph.earr.unch hU (nA be (by simp))
-        larr := hpre.larr.unch hU (nA bl (by simp))
+    have nN : ∀ z ∈ [bsg, bv, bd, be, bl, bp], z ≠ NB := fun z hz => (hcall z hz).nb
+    have g4 : ∀ x, x ∈ [id.g, id.v, id.d, id.e, id.lab, id.ptn, id.level, id.n] →
+        PTree.get x le4 = PTree.get x le0 := by
+      intro x hx
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        exact hle4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)
+    have hfit := hpre.graph.earr.fits
+    have hbase := hpre.graph.earr.base_nonneg
+    have c4 : csize .Mint32 = 4 := rfl
+    rw [c4] at hfit
+    refine wp_bcsgArgs (bsg := bsg) (sofs := sofs) (bv := bv) (vo := vo) (bd := bd) (dofs := dofs)
+      (be := be) (eo := eo) (bl := bl) (lofs := lofs) (bp := bp) (pofs := pofs) (level := level)
+      (nde := G.neighbors.size) (w := B)
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, temps_gso, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, temps_gso, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss])
+      (by rw [g4 _ (by simp)]; simp (config := {decide := true}) only [le0, E, entryTemps, temps_gso, temps_gss])
+      hn4 hptr (by rw [hU.load _ _ _ (nA bsg (by simp))]; exact hpre.graph.nde) (nN bsg (by simp))
+      hbc4 ?_
+    intro m5 hf5 hc5 hu5 hk5 hv5
+    wp_step; wp_step; wp_step
+    refine wp_e0FixB (be := be) (eo := eo) (nde := G.neighbors.size) hf5 hc5
+      (hf5 (72, .Mint64, .Vlong (lr G.neighbors.size)) (by simp [storedFields]))
+      (hf5 (16, .Mint64, .Vptr be eo) (by simp [storedFields])) (by omega) ?_
+    intro m6 hf6 hc6 hu6 hk6 hv6
+    simp only [E0_append]
+    have hu56 := hu5.trans hu6
+    have nNB : ∀ z ∈ [bv, bd, be, bl, bp], ¬ (z = NB) := fun z hz => nN z (List.mem_cons_of_mem _ hz)
+    have nWB : ∀ z ∈ [bv, bd, be, bl, bp], ¬ worksSet m c b z := fun z hz => nA z (List.mem_cons_of_mem _ hz)
+    have hfields : BFieldsAt m6 (bcsgFields bv vo bd dofs (eB be G.neighbors.size)
+        (eO eo G.neighbors.size) (eL G.neighbors.size) bl lofs bp pofs level n B) := by
+      have s8 : Common.Memdata.size_chunk_nat .Mint64 = 8 := rfl
+      have s4 : Common.Memdata.size_chunk_nat .Mint32 = 4 := rfl
+      intro x hx
+      apply hf6
+      simp only [bcsgFields, List.mem_cons, List.mem_nil_iff, or_false] at hx
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals simp [storedFields, notEB, Refine.SgApart, s8, s4]
+    have ez : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := by
+      rw [show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, intOfZ_zOfInt]
+    have hcore : CorePre m6 G bv vo bd dofs (eB be G.neighbors.size) (eO eo G.neighbors.size)
+        (eL G.neighbors.size) bl lofs lab bp pofs ptn level B :=
+      { varr := (hpre.graph.varr.unch hU (nWB bv (by simp))).unch hu56 (nNB bv (by simp))
+        darr := (hpre.graph.darr.unch hU (nWB bd (by simp))).unch hu56 (nNB bd (by simp))
+        earr := by
+          by_cases h0 : G.neighbors.size = 0
+          · simp only [eB, eO, h0, ite_true]
+            obtain ⟨x0, hx0⟩ := he04.unch hu56 (by decide)
+            have hs := hx0.slice 0 0 (by omega)
+            rw [ez]
+            simp only [Int.mul_zero, Int.add_zero, Int.natCast_zero] at hs
+            exact hs.congr fun i hi => absurd hi (Nat.not_lt_zero _)
+          · simp only [eB, eO, h0, ite_false]
+            exact (hpre.graph.earr.unch hU (nWB be (by simp))).unch hu56 (nNB be (by simp))
+        eint := by
+          by_cases h0 : G.neighbors.size = 0
+          · simp only [eB, eO, eL, h0, ite_true]
+            obtain ⟨x0, hx0⟩ := he04.unch hu56 (by decide)
+            exact ⟨fun _ => x0, by rw [ez]; exact hx0⟩
+          · simp only [eB, eO, eL, h0, ite_false]
+            exact ⟨fun j => ir ((Graph.ofGraph G).neighbor j : Int),
+              (hpre.graph.earr.unch hU (nWB be (by simp))).unch hu56 (nNB be (by simp))⟩
+        elenEq := by simp only [eL]
+        larr := (hpre.larr.unch hU (nWB bl (by simp))).unch hu56 (nNB bl (by simp))
         lsmall := hpre.lsmall
-        linj := Spec.surj_inj (f := fun j => lab[j]!) hpre.lsmall fun v hv => by
-          obtain ⟨j, hj, he⟩ := hpre.lonto v hv
-          exact ⟨j, hj, he⟩
         lonto := hpre.lonto
-        parr := hpre.parr.unch hU (nA bp (by simp))
+        parr := (hpre.parr.unch hU (nWB bp (by simp))).unch hu56 (nNB bp (by simp))
         psize := hpre.psize
         psmall := hpre.psmall
         plast := hpre.plast
         levlt := hpre.levlt
-        wptr := hptr
+        wA := fun k => by
+          obtain ⟨W, hW⟩ := (hI4 k (hpre.wints k)).head (hCn k)
+          exact ⟨W, hW.unch hu56 (hBN k)⟩
         wdist := fun k k' h => hW4.distinct k k' h (hC0 k) (hC0 k')
         wapart := fun k z hz => by
-          rcases List.mem_append.1 hz with hz | hz
-          · have hA := hcall z hz
+          have hz' : z ∈ [bv, bd, be, bl, bp] ∨ z = Refine.Block.nvSgE0 := by
+            simp only [eB] at hz
+            split at hz
+            · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+              rcases hz with rfl | rfl | rfl | rfl | rfl <;> simp
+            · exact .inl hz
+          rcases hz' with hz' | rfl
+          · have hA := hcall z (List.mem_cons_of_mem _ hz')
             rcases hO k with ⟨e1, e2⟩ | hnv
             · rw [e2]; exact fun h => hA.blk k (e1 ▸ hC0 k) h.symm
             · exact fun h => hnv (h ▸ hA.valid)
-          · exact fun h => hW4.apart k (hC0 k) (h ▸ hz)
+          · exact hBE k
         n0 := hn0
         nlt := hnlt }
-    obtain ⟨W1, hw1⟩ := Alloc.malloced_array ((hW4.dyn 0).mal (hC0 0)) .Mint32 4 rfl rfl n
-      (Nat.mul_le_mul_left 4 (hCn 0))
-    obtain ⟨W2, hw2⟩ := Alloc.malloced_array ((hW4.dyn 1).mal (hC0 1)) .Mint32 4 rfl rfl n
-      (Nat.mul_le_mul_left 4 (hCn 1))
-    obtain ⟨W3, hw3⟩ := Alloc.malloced_array ((hW4.dyn 2).mal (hC0 2)) .Mint32 4 rfl rfl n
-      (Nat.mul_le_mul_left 4 (hCn 2))
-    obtain ⟨W4, hw4⟩ := Alloc.malloced_array ((hW4.dyn 3).mal (hC0 3)) .Mint32 4 rfl rfl n
-      (Nat.mul_le_mul_left 4 (hCn 3))
-    have post : ∀ mF, Mod m4 mF B → (∀ z, Mem.valid_block m4 z → Mem.valid_block mF z) →
-        (HitsOk m (c 2) (b 2) → HitsOk mF (C 2) (B 2)) → IKeeps m4 mF B → Post m mF c b :=
-        fun mF hmod hgF hH hIK => by
-      have nB : ∀ z ∈ wglobs, ¬ ∃ k, z = B k := fun z hz ⟨k, he⟩ => hW4.apart k (hC0 k) (he ▸ hz)
-      exact ⟨C, B, ⟨fun k => (hW4.dyn k).keep hmod.1 (nB _ (wp_mem k)) (nB _ (ws_mem k))
-          (fun _ => hmod.2 k), hW4.apart, hW4.distinct⟩, hO,
-        hU.trans (hmod.1.mono (worksSet_of hO hC0)), fun z h => hgF _ (hg _ h), hH,
-        fun k hk hI => hIK k hk _ (hI4 k hk hI)⟩
-    -- the cell scan
-    wp_step
-    refine wp_cellLoop hF hw1 hw2 (temps_gss _ _ _)
-      (by simp only [le5]; rw [temps_gso _ _ (by decide), temps_gss]) ?_
-    intro le6 m6 W1' W2' hw1' hw2' hS1 hW2' hnnt6 hgood hmod6 h016 hg6 ho6 hik6
-    have hH6 : HitsOk m (c 2) (b 2) → HitsOk m6 (C 2) (B 2) := fun hH =>
-      (hH4 hH).unch h016 (by rintro (e | e); exact hF.wdist 2 0 (by decide) e; exact hF.wdist 2 1 (by decide) e)
-    have hF6 := (hF.unch hmod6.1).temps (le' := le6) fun x hx => ho6 x (args_not_scan x hx)
-    have harr : ∀ mF, Mod m4 mF B → ∀ k, ∃ vals, ArrayAt mF .Mint32 (B k) 0 vals n := by
-      intro mF hmod k
-      have nB : ∀ z ∈ wglobs, ¬ ∃ k, z = B k := fun z hz ⟨k, he⟩ => hW4.apart k (hC0 k) (he ▸ hz)
-      have hD := (hW4.dyn k).keep hmod.1 (nB _ (wp_mem k)) (nB _ (ws_mem k)) (fun _ => hmod.2 k)
-      exact Alloc.malloced_array (hD.mal (hC0 k)) .Mint32 4 rfl rfl n (Nat.mul_le_mul_left 4 (hCn k))
-    have hgK := hgood.half
-    have hfK := hgood.fle
-    dsimp only
-    -- `if (nnt == 0) return n;`
-    wp_step; wp_step; wp_step
-    apply wp_if_eval
-    simp only [Exec.evalExpr, hnnt6, typeof, cop]
-    rw [ir_eq (a := ((cells n lab ptn level).starts.size : Int)) (b := 0) ⟨by omega, by omega⟩
-      ⟨by decide, by decide⟩]
-    by_cases hK0 : (cells n lab ptn level).starts.size = 0
-    · rw [ite_eq_left (by simp [hK0])]
-      wp_step; wp_step
-      apply wp_return_some_eval
-      simp only [Exec.evalExpr, hF6.hn, typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq,
-        Isautom.free_empty]
-      refine ⟨rfl, ?_, post m6 hmod6 hg6 hH6 hik6⟩
-      rw [bestcell_eq, ite_eq_left (by simp [Array.isEmpty, hK0])]
-    rw [ite_eq_right (by simpa using hK0)]
-    apply wp_skip
-    -- `HITS[i] = COUNT[i] = 0;`
-    obtain ⟨W3a, hw3a⟩ := harr m6 hmod6 2
-    obtain ⟨W4a, hw4a⟩ := harr m6 hmod6 3
-    wp_step
-    refine wp_zero hF6 hw3a hw4a hnnt6 (by omega) ?_
-    intro le7 m7 W3z W4z hw3z hw4z hz hu7 hout7 hk72 hk73 hik7 hg7 ho7
-    have hF7 := (hF6.unch (hu7.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
-      (le' := le7) fun x hx => ho7 x
-        (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-        (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    have hmod7 := hF6.mod23 hu7 hk72 hk73
-    have hnnt7 : PTree.get id.nnt le7 = some (.Vint (ir ((cells n lab ptn level).starts.size : Int))) := by
-      rw [ho7 _ (by decide) (by decide)]; exact hnnt6
-    -- `j = 0; maxcnt = -1;`
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, typeof, cop]
-    rw [cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, typeof, cop, ir_neg, E0_append]
-    let le7' := PTree.set id.maxcnt (.Vint (ir (-1))) (PTree.set id.j (.Vlong (lr 0)) le7)
-    show Wp xi sge F _ _ empty_env le7' m7
-    have hF7' := hF7.temps (le' := le7') fun x hx => by
-      simp only [le7']
-      rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-        temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
-    -- the pruned loop over the cells
-    wp_step
-    refine wp_prune hF7' hgood (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))) hS1
-      (hw2'.unch hu7 (hF6.not23 1 (.inr rfl))) hW2' hw3z (fun k hk => (hz k hk).1)
-      (by simp only [le7']; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hnnt7)
-      (by simp only [le7']; rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) ?_
-    intro le8 m8 hj8 hu8 ⟨W3f, hw3f, hz3f, hkf⟩ hout8 hk82 hk83 hik8 hg8 ho8
-    have hH8 : HitsOk m (c 2) (b 2) → HitsOk m8 (C 2) (B 2) := fun hH => by
-      obtain ⟨T, hT, ha⟩ := hH6 hH
-      have hC2 := hCn 2
-      -- in `m7`, `HITS` past the cells still holds `T`
-      have hO7 : Outside m6 m7 (B 2) (0 + csize .Mint32 * ((0 : Nat) : Int))
-          (0 + csize .Mint32 * (((0 + (cells n lab ptn level).starts.size : Nat)) : Int)) := by
-        have h7 : Outside m6 m7 (B 2) 0 (0 + csize .Mint32 * ((cells n lab ptn level).starts.size : Int)) :=
-          hout7
-        simpa using h7
-      have ha7 := ha.outside 0 _ (hw3z.slice 0 (cells n lab ptn level).starts.size (by omega)) hO7
-      have hN7 : ∀ i < n, Nat31 (W3z i) := fun i hi => by
-        by_cases hik : i < (cells n lab ptn level).starts.size
-        · exact ⟨0, by decide, (hz i hik).1⟩
-        · have e := (hw3z.load i hi).symm.trans (ha7.load i (by omega))
-          simp only [Nat.zero_le, true_and, Nat.zero_add, hik, ite_false] at e
-          exact ⟨T i, hT i, Option.some.inj e⟩
-      have hN8 : ∀ i < n, Nat31 (W3f i) := fun i hi => by
-        rcases hkf i hi with e | e
-        · rw [e]; exact hN7 i hi
-        · exact e
-      have ho : Outside m6 m8 (B 2) (0 + csize .Mint32 * ((0 : Nat) : Int))
-          (0 + csize .Mint32 * (((0 + n : Nat)) : Int)) := by
-        have := (outside_mono hout7 (Int.le_refl _) (show (0 : Int) + csize .Mint32 *
-          ((cells n lab ptn level).starts.size : Int) ≤ 0 + csize .Mint32 * (n : Int) by
-            simp only [show csize .Mint32 = 4 from rfl]; omega)).trans hout8
-        simpa using this
-      have hf := ha.outside 0 _ (hw3f.slice 0 n (by omega)) ho
-      refine ⟨fun i => if hi : i < n then Classical.choose (hN8 i hi) else T i, fun i => ?_,
-        hf.congr fun i _ => ?_⟩
-      · by_cases hi : i < n
-        · simp only [dite_eq_left hi]; exact (Classical.choose_spec (hN8 i hi)).1
-        · simp only [dite_eq_right hi]; exact hT i
-      · by_cases hi : i < n
-        · simp only [Nat.zero_le, true_and, Nat.zero_add, hi, ite_true, Nat.sub_zero, dite_eq_left hi]
-          exact (Classical.choose_spec (hN8 i hi)).2
-        · simp only [Nat.zero_le, true_and, Nat.zero_add, hi, ite_false, dite_false]
-    have hF8 := (hF7'.unch (hu8.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
-      (le' := le8) fun x hx => ho8 x (args_not_p x hx)
-    have hmod8 := hF7'.mod23 hu8 hk82 hk83
-    have hw1c := (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))).unch hu8 (hF7.not23 0 (.inl rfl))
-    let K := (cells n lab ptn level).starts.size
-    let cnt := countAt (Graph.ofGraph G) lab (cells n lab ptn level)
-    have hb1 : (bestAt cnt K).1 < (cells n lab ptn level).starts.size := by
-      rcases bestAt_bound cnt K with ⟨h0, -⟩ | ⟨-, h1, -⟩
-      · exact absurd h0 hK0
-      · exact h1
-    -- `return START[j];`
-    wp_step; wp_step
-    apply wp_return_some_eval
-    rw [Exec.evalExpr, eval_idx_l (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-      hw1c (by omega) (eval_gvar (k := 0) find_work1 (hF8.wptr 0)) rfl rfl rfl (tl id.j) (bestAt cnt K).1 (by omega) hj8 rfl,
-      (hS1 (bestAt cnt K).1 hb1).1]
-    simp only [typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq, Isautom.free_empty]
-    refine ⟨rfl, ?_, post m8 ((hmod6.trans hmod7).trans hmod8) (fun z h => hg8 _ (hg7 _ (hg6 _ h))) hH8
-      ((hik6.trans hik7).trans hik8)⟩
-    rw [bestcell_eq, ite_eq_right (by simpa [Array.isEmpty] using hK0),
-      bestAt_choose (Graph.ofGraph G) lab (cells n lab ptn level) (by omega)]
+    refine wp_coreCall hfields hcore ?_
+    intro m' ⟨hmod, hik, hH, hgv⟩
+    refine ⟨rfl, rfl, ?_⟩
+    have nB : ∀ z ∈ wglobs, ¬ (z = NB ∨ ∃ k, z = B k) := fun z hz h => by
+      rcases h with rfl | ⟨k, rfl⟩
+      · exact absurd hz (by decide)
+      · exact hW4.apart k (hC0 k) hz
+    have hU' : Unch m4 m' (fun z => z = NB ∨ ∃ k, z = B k) :=
+      (hu56.mono fun _ h => .inl h).trans (hmod.1.mono fun _ h => .inr h)
+    refine ⟨C, B, ⟨fun k => (hW4.dyn k).keep hU' (nB _ (wp_mem k)) (nB _ (ws_mem k))
+        (fun _ => (Alloc.Keep.unch hu56 (hBN k)).trans (hmod.2 k)), hW4.apart, hW4.distinct⟩, hO,
+      (hU.mono fun _ h => .inl h).trans ((hu56.mono fun _ h => .inr h).trans
+        (hmod.1.mono fun z h => .inl (worksSet_of hO hC0 z h))),
+      fun z h => hgv _ (hv6 _ (hv5 _ (hg _ h))),
+      fun _ => hc6.unch hmod.1 (fun ⟨k, e⟩ => hBN k e.symm),
+      fun hH0 => hH (C 2) (hCn 2) ((hH4 hH0).unch hu56 (hBN 2)),
+      fun k hk hI => hik k hk _ ((hI4 k hI).unch hu56 (hBN k))⟩
 
 end NautyVerified.Proofs.Sparse.Bestcell

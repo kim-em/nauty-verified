@@ -120,23 +120,23 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
       fun _ h => h, fun x hx _ => temps_gso _ _ hx⟩
   · rintro k le' m' hk ⟨-, hi, hn', W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hik, hg, ho⟩
     have hf := (h.unch (hu.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps (le' := le') fun x hx => ho x
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     wp_step; wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, typeof, cop]
     have hi1 : PTree.get id.i (PTree.set id.tz (.Vint (ir 0)) le') = some (.Vint (ir k)) := by
       rw [temps_gso _ _ (by decide)]; exact hi
-    refine wp_idx_store_at (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
-      (eval_gvar (k := 3) find_work4 (hf.wptr 3)) rfl rfl rfl (tv id.i) k (by omega)
+    refine wp_idx_store_at (pe := .Etempvar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
+      (eval_wt (by rw [temps_gso _ _ (by decide)]; exact hf.t4)) rfl rfl rfl (tv id.i) k (by omega)
       (Int.le_refl _) (Int.le_refl _)
       (by simp only [Exec.evalExpr]; exact hi1) rfl (tv id.tz) tint rfl (.Vint (ir 0)) (.Vint (ir 0))
       (by simp only [Exec.evalExpr, temps_gss]) rfl rfl ?_
     intro m1 hw4a hout1 hu1 hk1 hg1
     have hf1 := hf.unch (m' := m1) (hu1.mono fun _ hz => ⟨3, hz⟩)
-    refine wp_idx_store_at (pe := .Evar id.work3 (tptr tint)) (ofs := Ptrofs.zero)
+    refine wp_idx_store_at (pe := .Etempvar id.work3 (tptr tint)) (ofs := Ptrofs.zero)
       (hw3'.unch hu1 (hf.wdist 2 3 (by decide))) (by omega)
-      (eval_gvar (k := 2) find_work3 (hf1.wptr 2)) rfl rfl rfl (tv id.i) k (by omega)
+      (eval_wt (by rw [temps_gso _ _ (by decide)]; exact hf1.t3)) rfl rfl rfl (tv id.i) k (by omega)
       (zero_lo k) (zero_hi hk) (by simp only [Exec.evalExpr]; exact hi1) rfl (tv id.tz) tint rfl (.Vint (ir 0)) (.Vint (ir 0))
       (by simp only [Exec.evalExpr, temps_gss]) rfl rfl ?_
     intro m2 hw3a hout2 hu2 hk2' hg2

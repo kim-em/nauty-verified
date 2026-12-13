@@ -58,11 +58,11 @@ kernel_rfl type_freedynS : type_of_fundef (.Internal sparse.fn.nausparse_freedyn
 kernel_rfl type_initS : type_of_fundef (.Internal sparse.fn.init_sg) = initType
 kernel_rfl type_refineS : type_of_fundef (.Internal sparse.fn.refine_sg) = refineType
 
-kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 200) =
+kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 301) =
   some (.Internal sparse.fn.cheapautom_sg)
-kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 314) =
+kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 24) =
   some (.Internal sparse.fn.nausparse_check)
-kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 92) =
+kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 220) =
   some (.Internal sparse.fn.nausparse_freedyn)
 
 theorem ng {z x : block} (h : z ∉ sparseGlobs) (hx : x ∈ sparseGlobs := by decide) : z ≠ x :=
@@ -196,31 +196,41 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
   subst hG
   have hw := hc.work
   obtain ⟨c, b, hW4, hu4⟩ := works_of hw
+  have hH2 : HitsOk m (c 2) (b 2) := by
+    obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2.1
+    have e := (hW4.dyn 2).same_cap d3
+    by_cases hc : 0 < c 2
+    · rw [← (hW4.dyn 2).same_block d3 hc, ← e]; exact hH3
+    · rw [show c 2 = 0 by omega]; exact HitsOk.zero _ _
+  have hints : ∀ k, Sparse.IntsOk m (c k) (b k) :=
+    fin4 (hw.2.2.2.2.2.1.1.at (hW4.dyn 0)) (hw.2.2.2.2.2.1.2.1.at (hW4.dyn 1)) hH2.ints
+      (hw.2.2.2.2.2.1.2.2.at (hW4.dyn 3))
+  have hgsep : ∀ k, 0 < c k → b k ≠ Sparse.Refine.Block.nvBcsgArg ∧ b k ≠ Sparse.Refine.Block.nvSgE0 :=
+    fun k hk => ⟨fun e => hw.1.notin _ (hu4 k hk) (e ▸ wglobs_L (by decide)),
+      fun e => hw.1.notin _ (hu4 k hk) (e ▸ wglobs_L (by decide))⟩
   refine ⟨_, Satisfies.grow (Sparse.Targetcell.targetcell_satisfies G bg gofs gl.bv gl.vo gl.bd
     gl.dofs gl.be gl.eo bl lofs lab bp pofs ptn level tcLevel dg hint M c b),
-    ⟨hargs, ⟨hg, hl, hlsm, hlon, hp, hps, hpsm, hpl, hlev, hW4, fun z hz => ?_, hc.n0, hc.nlt⟩,
+    ⟨hargs, ⟨hg, hl, hlsm, hlon, hp, hps, hpsm, hpl, hlev, hW4, hints, hw.2.2.2.2.2.2.2,
+      hw.2.2.2.2.2.2.1.2.2, hgsep, fun z hz => ?_, hc.n0, hc.nlt⟩,
       hh, hh0, htc⟩, ?_⟩
   · have hz' : z ∈ sparseRep.graphBlocks gl bg ++ [bl, bp] := by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
       rcases hz with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
     obtain ⟨hv, hgl, -, hne⟩ := sep_z hsep hz'
     exact ⟨hv, fun hm => hgl (List.mem_append_left _ (bwglobs_sub _ hm)), fun k hk e =>
-      hne (hu4 k hk) e⟩
-  · rintro t v m' ⟨⟨rfl, hv, c', b', hW4', hr, hu, -, hH, hI⟩, hval⟩
-    have hH2 : HitsOk m (c 2) (b 2) := by
-      obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2.1
-      have e := (hW4.dyn 2).same_cap d3
-      by_cases hc : 0 < c 2
-      · rw [← (hW4.dyn 2).same_block d3 hc, ← e]; exact hH3
-      · rw [show c 2 = 0 by omega]; exact HitsOk.zero _ _
-    have hW : ∀ z, Sparse.Bestcell.worksSet m c b z → z ∈ Sparse.Bestcell.wglobs ∨
+      hne (hu4 k hk) e, fun e => hgl (by rw [e]; decide)⟩
+  · rintro t v m' ⟨⟨rfl, hv, c', b', hW4', hr, hu, -, hbcI, hH, hI⟩, hval⟩
+    have hW : ∀ z, (Sparse.Bestcell.worksSet m c b z ∨ z = Sparse.Refine.Block.nvBcsgArg) →
+        z ∈ Sparse.Bestcell.wglobs ++ [Sparse.Refine.Block.nvBcsgArg] ∨
         InUse m workSlots z ∨ ¬ Mem.valid_block m z ∨ False := by
-      rintro z (h | ⟨k, hk, rfl⟩ | h)
-      · exact .inl h
+      rintro z ((h | ⟨k, hk, rfl⟩ | h) | rfl)
+      · exact .inl (List.mem_append_left _ h)
       · exact .inr (.inl ⟨_, workSlot_mem k, _, hk, hW4.dyn k⟩)
       · exact .inr (.inr (.inl h))
+      · exact .inl (by decide)
     have hPs : ∀ p ∈ workSlots, p ∈ sparseSlots := by decide
-    refine ⟨rfl, hv, sparse_step hw hval hu Sparse.Bestcell.wglobs workSlots (by decide) hPs
+    refine ⟨rfl, hv, sparse_step hw hval hu (Sparse.Bestcell.wglobs ++ [Sparse.Refine.Block.nvBcsgArg])
+      workSlots (by decide) hPs
       (by decide) hW (fun _ h => h.elim) ?_ ?_
       (marks1_keep hw hu (by decide) hPs hW (fun _ h => h.elim) (by decide) (by decide) (by decide)
         (by decide))
@@ -229,7 +239,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
         ⟨⟨c' 0, b' 0, hW4'.dyn 0, hI 0 (by decide) (hw.2.2.2.2.2.1.1.at (hW4.dyn 0))⟩,
           ⟨c' 1, b' 1, hW4'.dyn 1, hI 1 (by decide) (hw.2.2.2.2.2.1.2.1.at (hW4.dyn 1))⟩,
           ⟨c' 3, b' 3, hW4'.dyn 3, hI 3 (by decide) (hw.2.2.2.2.2.1.2.2.at (hW4.dyn 3))⟩⟩
-        (fun _ h => h.elim) (.inl (by decide))⟩
+        (fun _ h => h.elim) (.inl (by decide)) (.inr (hbcI hw.2.2.2.2.2.2.2))⟩
     · intro p hp
       obtain ⟨k, rfl⟩ := workSlot_inv hp
       exact ⟨c k, b k, c' k, b' k, hW4.dyn k, hW4'.dyn k, hr k⟩

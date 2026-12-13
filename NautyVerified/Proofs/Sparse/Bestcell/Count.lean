@@ -42,7 +42,7 @@ variable {xi : ExternalCalls}
 abbrev FC := sparse.fn.«nausparse:bestcell_sg_count»
 
 namespace Block
-def count : Common.Values.block := PArith.BinPos.Pos.of_nat 229
+def count : Common.Values.block := PArith.BinPos.Pos.of_nat 99
 end Block
 
 kernel_rfl find_count :
@@ -112,7 +112,7 @@ instance (x : ident) : Decidable (CLocal x) := by unfold CLocal; infer_instance
 
 theorem cargs_not_local : ∀ x, CArgs x → ¬ CLocal x := by
   intro x hx hs
-  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> revert hx <;> decide
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> revert hx <;> decide
 
 theorem CF.temps (h : CF m le G be eo w o1b) {le' : temp_env}
     (hle : ∀ x, CArgs x → PTree.get x le' = PTree.get x le) : CF m le' G be eo w o1b :=
@@ -696,7 +696,7 @@ theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val} {H : 
       show PTree.get sparse.id.«nausparse:bestcell_sg_count» (empty_env : env) = none from rfl,
       find_count, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   · simp only [Exec.evalExprlist, eval_ptmp h.he, eval_ptmp hvi, eval_ptmp hdi, eval_ptmp h.hn,
-      eval_gvar (k := 1) find_work2 (h.wptr 1), eval_gvar (k := 2) find_work3 (h.wptr 2),
+      eval_wt h.t2, eval_wt h.t3,
       eval_ptmp h.hst, eval_ptmp h.h1b, typeof, cop, countArgs]
   · simp [Genv.find_funct, funct_count]
   rintro t v m' ⟨rfl, rfl, W3', hw3', hW3', hkp, hu, hout, hk, hg⟩
@@ -868,8 +868,8 @@ theorem wp_prune {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val}
       -- `k = lab[START[i]];`
       wp_step; wp_step; wp_step
       apply wp_set_eval
-      have e1 := eval_idx (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-        (le := le') hw1' (by omega) (eval_gvar (k := 0) find_work1 (hf.wptr 0)) rfl rfl rfl (tv id.i) q
+      have e1 := eval_idx (pe := .Etempvar id.work1 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
+        (le := le') hw1' (by omega) (eval_wt hf.t1) rfl rfl rfl (tv id.i) q
         (by omega) hi rfl
       rw [(hW1 q hqk).1, ← hst'] at e1
       have e2 := eval_tidx (e := empty_env) (ty := tint) hf.larr (by omega) hf.hlab rfl rfl _ st hst e1 rfl
@@ -880,7 +880,7 @@ theorem wp_prune {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val}
       let le1 := PTree.set id.k (.Vint (ir (u : Int))) le'
       have hk1 : PTree.get id.k le1 = some (.Vint (ir (u : Int))) := temps_gss _ _ _
       have hf1 := hf.temps (le' := le1) fun x hx => temps_gso _ _ (by
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
       -- `di = d[k];`
       wp_step; wp_step; wp_step
       apply wp_set_eval
@@ -889,7 +889,7 @@ theorem wp_prune {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val}
       let le2 := PTree.set id.di (dVals G u) le1
       show Wp xi sge F _ _ empty_env le2 m'
       have hf2 := hf1.temps (le' := le2) fun x hx => temps_gso _ _ (by
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
       have ho2 : ∀ x, ¬ PLocal x → PTree.get x le2 = PTree.get x le :=
         plocal_set (plocal_set ho (.inr (.inl rfl)) _) (.inr (.inr (.inr (.inl rfl)))) _
       have hDn : g.degree u ≤ n := degree_lt G hu'
@@ -917,7 +917,7 @@ theorem wp_prune {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val}
         let le3 := PTree.set id.vi (vVals G u) le2
         show Wp xi sge F _ _ empty_env le3 m'
         have hf3 := hf2.temps (le' := le3) fun x hx => temps_gso _ _ (by
-          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
         have hvi3 : PTree.get id.vi le3 = some (.Vlong (lr ((g.offsets[u]! : Nat) : Int))) :=
           temps_gss _ _ _
         have hdi3 : PTree.get id.di le3 = some (.Vint (ir ((g.degree u : Nat) : Int))) := by

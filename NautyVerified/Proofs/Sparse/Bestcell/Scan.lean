@@ -128,7 +128,7 @@ abbrev markLoop : statement :=
 
 theorem args_ne_j : ∀ x, Args x → x ≠ id.j ∧ x ≠ id.tj := by
   intro x hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
@@ -166,8 +166,8 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
     have hnnt' : PTree.get id.nnt le' = some (.Vint (ir idx)) := by
       rw [ho _ (by decide) (by decide)]; exact hnnt
     wp_step; wp_step
-    refine wp_idx_store_at (pe := .Evar id.work2 (tptr tint)) (ofs := Ptrofs.zero) harr' (by omega)
-      (eval_gvar (k := 1) find_work2 (hf'.wptr 1)) rfl rfl rfl _ lab[j']! (h.lsmall j' (by omega))
+    refine wp_idx_store_at (pe := .Etempvar id.work2 (tptr tint)) (ofs := Ptrofs.zero) harr' (by omega)
+      (eval_wt hf'.t2) rfl rfl rfl _ lab[j']! (h.lsmall j' (by omega))
       (Int.le_refl _) (Int.le_refl _)
       (eval_idx_l (pe := .Etempvar id.lab (tptr tint)) hf'.larr (by omega)
         (by simp only [Exec.evalExpr]; exact hf'.hlab) rfl rfl rfl (tl id.j) j' (by omega) hjv rfl)
@@ -261,8 +261,8 @@ theorem wp_single {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
   have hnlt := h.nlt
   have hlf := h.lsmall _ hf
   wp_step; wp_step; wp_step
-  refine wp_idx_store_at (pe := .Evar id.work2 (tptr tint)) (ofs := Ptrofs.zero) hw2 (by omega)
-    (eval_gvar (k := 1) find_work2 (hf'.wptr 1)) rfl rfl rfl _ lab[s.first]! hlf
+  refine wp_idx_store_at (pe := .Etempvar id.work2 (tptr tint)) (ofs := Ptrofs.zero) hw2 (by omega)
+    (eval_wt hf'.t2) rfl rfl rfl _ lab[s.first]! hlf
     (Int.le_refl _) (Int.le_refl _)
     (eval_tidx (ty := tint) hf'.larr (by omega) hf'.hlab rfl rfl (tv id.i) s.first hf hi rfl)
     rfl (tv id.n) tint rfl (.Vint (ir n)) (.Vint (ir n)) (by simp only [Exec.evalExpr]; exact hf'.hn)
@@ -307,8 +307,8 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
   have hsz : s.starts.size + 1 ≤ n / 2 := by omega
   -- `START[nnt] = i;`
   wp_step; wp_step; wp_step
-  refine wp_idx_store_at (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) hw1 (by omega)
-    (eval_gvar (k := 0) find_work1 (hf'.wptr 0)) rfl rfl rfl (tv id.nnt) s.starts.size (by omega)
+  refine wp_idx_store_at (pe := .Etempvar id.work1 (tptr tint)) (ofs := Ptrofs.zero) hw1 (by omega)
+    (eval_wt hf'.t1) rfl rfl rfl (tv id.nnt) s.starts.size (by omega)
     (Int.le_refl _) (Int.le_refl _)
     (by simp only [Exec.evalExpr]; exact hnnt) rfl (tv id.i) tint rfl (.Vint (ir s.first)) (.Vint (ir s.first))
     (by simp only [Exec.evalExpr]; exact hi) rfl rfl ?_
