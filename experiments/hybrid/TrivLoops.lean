@@ -2,39 +2,24 @@ import TrivBlocksD
 import TrivState
 
 /-!
-# The loops of `refine_trivial`: the cell end scan and the partition
+# The partition loop of `refine_trivial`
 
 Loop lemmas in continuation-passing style, as `CellsLoopA`: from the loop head every
 execution reaches the continuation's state, given what the continuation needs of the
 exit state. Registers are tracked against a base record `r0`.
 
-- `loop_end`: the scan for `cell2` (`.Lend`, instructions 36-44), two `ptn` entries per
-  step; it computes `RefineCells.cellEnd` given `ptn[n-1] ≤ level`.
-- `loop_part`: the partition loop from `.Lhave` (instruction 50), which computes
-  `RefineTrivial.part`; `.Ltest` (48) is `blk_lload` followed by it.
+- `loop_part`: the partition loop from `.Lhave` (instruction 42), which computes
+  `RefineTrivial.part`; `.Ltest` (40) is `blk_lload` followed by it.
+
+Also the loads of the `int` regions and the image after an `int` store.
 -/
 
 namespace NautyVerified.Hybrid.TrivAsm
 
 open NautyVerified.Hybrid.CellsAsm NautyVerified.RefineTrivial
-open NautyVerified.RefineCells (upd bit isElt cellEnd)
+open NautyVerified.RefineCells (upd bit isElt)
 
 set_option linter.deprecated false
-
-theorem cellEnd_bounds' (ptn : Nat → Int) (lv : Int) (n : Nat) (hlast : ptn (n - 1) ≤ lv) :
-    ∀ (k j : Nat), j < n → n ≤ j + k + 1 → j ≤ cellEnd ptn lv k j ∧ cellEnd ptn lv k j < n := by
-  intro k
-  induction k with
-  | zero => intro j hj _; simp [cellEnd]; exact hj
-  | succ k ih =>
-    intro j hj hk
-    simp only [cellEnd]
-    split
-    · rename_i hp
-      have : j ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-      have := ih (j + 1) (by omega) (by omega)
-      omega
-    · exact ⟨Nat.le_refl _, hj⟩
 
 theorem toNat_ofInt32' (x : Int) : ((BitVec.ofInt 32 x).toNat : Int) = x % 2 ^ 32 := by
   rw [BitVec.toNat_ofInt]; simp; omega
@@ -58,70 +43,14 @@ theorem load_count {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {m : DataMem} (h
   rw [toNat_ofInt32']
   exact h.load_int hm 3 (by simp [Ctx.regions]) st.count rfl q (by show 4 * q + 4 ≤ 4 * E.P.n; omega)
 
+theorem load_posp {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {m : DataMem} (hm : E.Img st m) (q : Nat)
+    (hq : q < E.P.n) :
+    Mem.loadInt m (E.posp + BitVec.ofNat 64 (4 * q)) 4 =
+      some ((BitVec.ofInt 32 (st.posp q)).toNat : Int) := by
+  rw [toNat_ofInt32']
+  exact h.load_int hm 6 (by simp [Ctx.regions]) st.posp rfl q (by show 4 * q + 4 ≤ 4 * E.P.n; omega)
+
 variable [Kraken.WellFormedLayout triv]
-
-/-! ## The cell end scan -/
-
-theorem loop_end (PT : BitVec 64) (lv : BitVec 32) (ptn : Nat → Int) (n : Nat) (r0 : Reg64s)
-    (z : RegZmms) (m : DataMem) (df : Bool) (Q : MachineState → Prop) (res : Nat) (hn : n < 2 ^ 31)
-    (hr11 : r0.r11.toBitVec = PT) (hrdx : r0.rdx.toBitVec = lv.setWidth 64)
-    (hld : ∀ q < n, Mem.loadInt m (PT + BitVec.ofNat 64 (4 * q)) 4 =
-      some ((BitVec.ofInt 32 (ptn q)).toNat : Int))
-    (hrange : ∀ q < n, -2 ^ 31 ≤ ptn q ∧ ptn q < 2 ^ 31) (hlast : ptn (n - 1) ≤ lv.toInt)
-    (cont : ∀ d : MachineData, d.regs = { r0 with r14 := .ofBitVec (BitVec.ofNat 64 res) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 45 d Q) :
-    ∀ (k j : Nat) (d : MachineData), j + 1 + k = n → j + 1 < n → cellEnd ptn lv.toInt k (j + 1) = res →
-      d.regs = { r0 with r14 := .ofBitVec (BitVec.ofNat 64 j) } → d.zmms = z → d.dmem = m → d.df = df →
-      At 36 d Q := by
-  intro k
-  induction k using Nat.strongRecOn with
-  | _ k ih =>
-    intro j d hk hj hres hd hz hm hdf
-    obtain ⟨hr1, hr2⟩ := hrange (j + 1) hj
-    have hp := toInt_ofInt32 (ptn (j + 1)) hr1 hr2
-    refine At.seq (blk_end d PT j lv (BitVec.ofInt 32 (ptn (j + 1))) (by rw [hd]; exact hr11)
-      (by rw [hd]) (by rw [hd]; exact hrdx) (by rw [hm]; exact hld (j + 1) hj)) ?_
-    intro d' hr' hz' hm' hdf'
-    rw [hp]
-    obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-    simp only [cellEnd] at hres
-    by_cases hc : ptn (j + 1) ≤ lv.toInt
-    · rw [if_pos hc]
-      rw [if_neg (by omega)] at hres
-      subst hres
-      refine At.seq (blk_end1 d' j (by rw [hr', hd])) ?_
-      intro d2 hr2' hz2 hm2 hdf2
-      exact cont d2 (by rw [hr2', hr', hd]) (by rw [hz2, hz', hz]) (by rw [hm2, hm', hm])
-        (by rw [hdf2, hdf', hdf])
-    · rw [if_neg hc]
-      rw [if_pos (by omega)] at hres
-      have hj2 : j + 2 < n := by
-        have : j + 1 ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-        omega
-      obtain ⟨hs1, hs2⟩ := hrange (j + 2) hj2
-      have hp2 := toInt_ofInt32 (ptn (j + 2)) hs1 hs2
-      refine At.seq (blk_end2 d' PT j lv (BitVec.ofInt 32 (ptn (j + 2))) (by rw [hr', hd]; exact hr11)
-        (by rw [hr', hd]) (by rw [hr', hd]; exact hrdx) (by rw [hm', hm]; exact hld (j + 2) hj2)) ?_
-      intro d2 hr2' hz2 hm2 hdf2
-      rw [hp2]
-      obtain ⟨k'', rfl⟩ : ∃ k'', k' = k'' + 1 := ⟨k' - 1, by omega⟩
-      simp only [cellEnd] at hres
-      by_cases hc2 : lv.toInt < ptn (j + 2)
-      · rw [if_pos hc2]
-        rw [if_pos hc2] at hres
-        have hj3 : j + 3 < n := by
-          have : j + 2 ≠ n - 1 := fun e => by rw [← e] at hlast; omega
-          omega
-        exact ih k'' (by omega) (j + 2) d2 (by omega) (by omega) hres
-          (by rw [hr2', hr', hd]) (by rw [hz2, hz', hz]) (by rw [hm2, hm', hm])
-          (by rw [hdf2, hdf', hdf])
-      · rw [if_neg hc2]
-        rw [if_neg hc2] at hres
-        subst hres
-        refine At.seq (blk_end0 d2) ?_
-        intro d3 hr3 hz3 hm3 hdf3
-        exact cont d3 (by rw [hr3, hr2', hr', hd]) (by rw [hz3, hz2, hz', hz])
-          (by rw [hm3, hm2, hm', hm]) (by rw [hdf3, hdf2, hdf', hdf])
 
 /-! ## The partition loop -/
 
@@ -166,13 +95,13 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (v0 cell1 cell2 : Nat) (r1
   (hr13 : r1.r13.toBitVec = top) (hv0 : v0 < E.P.n) (hcell2 : cell2 < E.P.n)
 include h hr10 hr12 hr13 hv0 hcell2
 
-/-- The partition loop from `.Lhave` (instruction 50): `labc1 = lab[c1]` in `rcx`, `c1 ≤ c2`. -/
+/-- The partition loop from `.Lhave` (instruction 42): `labc1 = lab[c1]` in `rcx`, `c1 ≤ c2`. -/
 theorem loop_part (res : (Nat → Int) × Int × Int)
     (cont : ∀ (d : MachineData) (b1 b2 b3 : UInt64),
       d.regs = { r1 with
         rbp := .ofBitVec (BitVec.ofNat 64 res.2.1.toNat), r9 := .ofBitVec (BitVec.ofInt 64 res.2.2),
         rcx := b1, rax := b2, r15 := b3 } →
-      d.zmms = z → d.df = df → E.Img { st with lab := res.1 } d.dmem → At 69 d Q) :
+      d.zmms = z → d.df = df → E.Img { st with lab := res.1 } d.dmem → At 61 d Q) :
     ∀ (k : Nat) (lab : Nat → Int) (c1 : Nat) (c2 : Int) (d : MachineData) (a1 a2 : UInt64),
       (k : Int) = c2 - c1 + 2 → cell1 ≤ c1 → (c1 : Int) ≤ c2 → c2 ≤ cell2 →
       (∀ i < E.P.n, 0 ≤ lab i ∧ lab i < E.P.n) →
@@ -180,7 +109,7 @@ theorem loop_part (res : (Nat → Int) × Int × Int)
       d.regs = { r1 with
         rbp := .ofBitVec (BitVec.ofNat 64 c1), r9 := .ofBitVec (BitVec.ofInt 64 c2),
         rcx := .ofBitVec (BitVec.ofNat 64 (lab c1).toNat), rax := a1, r15 := a2 } →
-      d.zmms = z → d.df = df → E.Img { st with lab := lab } d.dmem → At 50 d Q := by
+      d.zmms = z → d.df = df → E.Img { st with lab := lab } d.dmem → At 42 d Q := by
   have hn31 := h.n_lt
   intro k
   induction k with

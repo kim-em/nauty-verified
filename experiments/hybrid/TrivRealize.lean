@@ -111,7 +111,7 @@ private theorem u8_natByte (v : Nat) : u8 (RefineCells.natByte v) = UInt8.ofNat 
 private theorem onBytes_some {level m n split1 lc : _root_.Int} {ins : List (List Nat)} {lc' : Nat}
     {outs : List (List Nat)} (h : RefineTrivial.onBytes level m n split1 lc ins = some (lc', outs)) :
     ∃ P st st', P.n = n.toNat ∧ P.m = m.toNat ∧ RefineTrivial.Dom P st ∧
-      outs = RefineTrivial.encode P st' ins ∧ ins.length = 7 := by
+      outs = RefineTrivial.encode P st' ins ∧ ins.length = 8 := by
   unfold RefineTrivial.onBytes at h
   split at h
   · rename_i P st hd
@@ -230,7 +230,7 @@ private theorem fieldLocs_len {args : List val} : ∀ {fs : List (Nat × Nat × 
       · exact fieldLocs_len l h
     · exact fieldLocs_len l h
 
-private theorem fields_wide : ∀ q < 6, ((0, 8 * q, memory_chunk.Mint64) : Nat × Nat × memory_chunk) ∈ RefineTrivial.fields := by
+private theorem fields_wide : ∀ q < 7, ((0, 8 * q, memory_chunk.Mint64) : Nat × Nat × memory_chunk) ∈ RefineTrivial.fields := by
   decide
 
 private theorem fields_int : ∀ q < 4, ((0, 56 + 4 * q, memory_chunk.Mint32) : Nat × Nat × memory_chunk) ∈ RefineTrivial.fields := by
@@ -272,9 +272,10 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   obtain ⟨b8, o8, v8, r8, a8, l8, c8, f8, rfl⟩ := loadFields_cons f7
   obtain ⟨b9, o9, v9, r9, a9, l9, c9, f9, rfl⟩ := loadFields_cons f8
   obtain ⟨b10, o10, v10, r10, a10, l10, c10, f10, rfl⟩ := loadFields_cons f9
-  simp only [loadFields, Option.some.injEq] at f10
-  subst f10
-  simp only [List.getElem?_cons_zero, Option.some.injEq] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
+  obtain ⟨b11, o11, v11, r11, a11, l11, c11, f11, rfl⟩ := loadFields_cons f10
+  simp only [loadFields, Option.some.injEq] at f11
+  subst f11
+  simp only [List.getElem?_cons_zero, Option.some.injEq] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11
   subst a0
   obtain ⟨rfl, rfl⟩ := a1
   obtain ⟨rfl, rfl⟩ := a2
@@ -286,6 +287,7 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   obtain ⟨rfl, rfl⟩ := a8
   obtain ⟨rfl, rfl⟩ := a9
   obtain ⟨rfl, rfl⟩ := a10
+  obtain ⟨rfl, rfl⟩ := a11
   change RefineTrivial.callRun _ ins = some (v, outs) at ran
   unfold RefineTrivial.callRun at ran
   split at ran
@@ -299,15 +301,15 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   obtain rfl := view_int h9
   obtain rfl := view_int h10
   obtain rfl := view_long h11
-  clear h7 h8 h9 h10 h11 f0 f1 f2 f3 f4 f5 f6 f7 f8 f9
+  clear h7 h8 h9 h10 h11 f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
   obtain ⟨lc', outsN, run, rfl, rfl⟩ : ∃ lc' outsN, RefineTrivial.onBytes _ _ _ _ _ _ = some (lc', outsN) ∧
       v = .Vlong (lr lc') ∧ outs = outsN.map (·.map RefineCells.natByte) := by
     obtain ⟨⟨lc', outsN⟩, h, e⟩ := Option.map_eq_some_iff.mp ran
     simp only [Prod.mk.injEq] at e
     exact ⟨lc', outsN, h, e.1.symm, e.2.symm⟩
   clear ran
-  change locate (Vptr b0 o0 :: [v0, v1, v2, v3, v4, v5, .Vint level, .Vint mI, .Vint nI, .Vint sp, .Vlong lc])
-    (RefineTrivial.regions (List.map Footprint.view (Vptr b0 o0 :: [v0, v1, v2, v3, v4, v5, .Vint level, .Vint mI, .Vint nI, .Vint sp, .Vlong lc]))) = some locs at located
+  change locate (Vptr b0 o0 :: [v0, v1, v2, v3, v4, v5, .Vint level, .Vint mI, .Vint nI, .Vint sp, .Vlong lc, v11])
+    (RefineTrivial.regions (List.map Footprint.view (Vptr b0 o0 :: [v0, v1, v2, v3, v4, v5, .Vint level, .Vint mI, .Vint nI, .Vint sp, .Vlong lc, v11]))) = some locs at located
   simp only [RefineTrivial.regions, List.map_cons, List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero, Footprint.view, RefineCells.len] at located
   obtain ⟨pb0, po0, rest0, e0, loc0, rfl⟩ := locate_cons located
   obtain ⟨pb1, po1, rest1, e1, loc1, rfl⟩ := locate_cons loc0
@@ -316,10 +318,11 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   obtain ⟨pb4, po4, rest4, e4, loc4, rfl⟩ := locate_cons loc3
   obtain ⟨pb5, po5, rest5, e5, loc5, rfl⟩ := locate_cons loc4
   obtain ⟨pb6, po6, rest6, e6, loc6, rfl⟩ := locate_cons loc5
-  simp only [locate, Option.some.injEq] at loc6
-  subst loc6
-  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at e0 e1 e2 e3 e4 e5 e6
-  clear loc0 loc1 loc2 loc3 loc4 loc5
+  obtain ⟨pb7, po7, rest7, e7, loc7, rfl⟩ := locate_cons loc6
+  simp only [locate, Option.some.injEq] at loc7
+  subst loc7
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at e0 e1 e2 e3 e4 e5 e6 e7
+  clear loc0 loc1 loc2 loc3 loc4 loc5 loc6
   subst e0
   subst e1
   subst e2
@@ -327,18 +330,21 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   subst e4
   subst e5
   obtain ⟨rfl, rfl⟩ := e6
+  subst e7
   dsimp only at read written disjoint
   have shape := readAll_shape read
-  obtain ⟨i0, i1, i2, i3, i4, i5, i6, rfl⟩ : ∃ i0 i1 i2 i3 i4 i5 i6, ins = [i0, i1, i2, i3, i4, i5, i6] := by
+  obtain ⟨i0, i1, i2, i3, i4, i5, i6, i7, rfl⟩ : ∃ i0 i1 i2 i3 i4 i5 i6 i7, ins = [i0, i1, i2, i3, i4, i5, i6, i7] := by
     match ins, shape.1 with
-    | [i0, i1, i2, i3, i4, i5, i6], _ => exact ⟨i0, i1, i2, i3, i4, i5, i6, rfl⟩
+    | [i0, i1, i2, i3, i4, i5, i6, i7], _ => exact ⟨i0, i1, i2, i3, i4, i5, i6, i7, rfl⟩
   generalize hL : ([⟨pb0, Ptrofs.add po0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 8 * (intOfZ (Int.signed mI)).toNat * (intOfZ (Int.signed nI)).toNat, false, true⟩,
       ⟨pb1, Ptrofs.add po1 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
       ⟨pb2, Ptrofs.add po2 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
       ⟨pb3, Ptrofs.add po3 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4, true, false⟩,
       ⟨pb4, Ptrofs.add po4 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 4 * (intOfZ (Int.signed nI)).toNat, true, false⟩,
       ⟨pb5, Ptrofs.add po5 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), 8 * (intOfZ (Int.signed mI)).toNat, true, true⟩,
-      ⟨b0, Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72)), 4, true, false⟩] : List Loc) = locs at read written disjoint shape
+      ⟨b0, Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72)), 4, true, false⟩,
+      ⟨pb7, Ptrofs.add po7 (Ptrofs.repr (ZArith.BinInt.Z.of_nat (4 * ((intOfZ (Int.signed nI)).toNat + 2)))),
+        4 * (intOfZ (Int.signed nI)).toNat, true, false⟩] : List Loc) = locs at read written disjoint shape
   obtain ⟨P, st, st', hPn, hPm, dom, hout, -⟩ := onBytes_some run
   have hN : 0 < (intOfZ (Int.signed nI)).toNat ∧ (intOfZ (Int.signed nI)).toNat ≤ 64 * (intOfZ (Int.signed mI)).toNat ∧ 64 * (intOfZ (Int.signed mI)).toNat < 2 ^ 31 := by
     rw [← hPn, ← hPm]; exact ⟨dom.n_pos, dom.n_le, dom.m_lt⟩
@@ -351,14 +357,25 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
   have small : ∀ l ∈ locs, l.len < 2 ^ 63 := by
     subst hL
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro l (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> dsimp only <;> (try rw [Nat.mul_assoc]) <;> omega
+    rintro l (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> dsimp only <;> (try rw [Nat.mul_assoc]) <;> omega
   have shape' := readAll_shape read
   have acc : Accessible m locs := fun l hl j hj =>
     Mem.perm_implies _ _ _ _ _ _ (shape'.2.2.2 l hl j hj) (perm_any_N _)
   have holds := region_holds place bytes words read small
-  refine eventually_weaken _ _ _ _ ?post (native s ra (place b0 + bvp o0) (nativeRegions place locs [i0, i1, i2, i3, i4, i5, i6])
-    (bv32 level) (bv32 mI) (bv32 nI) (bv32 sp) (bv64 lc) lc' outsN entry
-    (rdi _ _ rfl) ret ?len ?ptr ?r6 ?lv ?mm ?nn ?sp ?lc ?lens holds ?pair ?struct ?slot ?small ?on)
+  have pf : ∀ {off : Nat} {b' : block} {o' : ptrofs},
+      Mem.load .Mint64 m b0 (Ptrofs.unsigned (Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)))) = some (.Vptr b' o') →
+      _root_.Mem.loadInt s.data.dmem (place b0 + bvp o0 + BitVec.ofNat 64 off) 8 =
+        some ((place b' + bvp (Ptrofs.add o' (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)))).toNat : _root_.Int) := by
+    intro off b' o' h
+    have := ptrs _ _ _ _ h
+    rw [struct_addr] at this
+    rw [struct_addr]
+    simpa using this
+  refine eventually_weaken _ _ _ _ ?post (native s ra (place b0 + bvp o0)
+    (nativeRegions place locs [i0, i1, i2, i3, i4, i5, i6, i7])
+    (bv32 level) (bv32 mI) (bv32 nI) (bv32 sp) (bv64 lc)
+    (place pb7 + bvp (Ptrofs.add po7 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)))) lc' outsN entry
+    (rdi _ _ rfl) ret ?len ?ptr ?r6 (pf l11) ?r7 ?lv ?mm ?nn ?sp ?lc ?lens holds ?pair ?struct ?slot ?small ?on)
   case len => subst hL; rfl
   case r6 =>
     subst hL
@@ -366,21 +383,18 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
       base]
     show place b0 + bvp (Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72))) = _
     rw [struct_addr]; rfl
+  case r7 =>
+    subst hL
+    simp only [nativeRegions, List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil, nativeRegion,
+      base, List.getElem!_cons_succ, List.getElem!_cons_zero]
+    rw [struct_addr, struct_addr]
+    simp
   case lv => have h := field_int place bytes l6; rw [struct_addr] at h; exact h
   case mm => have h := field_int place bytes l7; rw [struct_addr] at h; exact h
   case nn => have h := field_int place bytes l8; rw [struct_addr] at h; exact h
   case sp => have h := field_int place bytes l9; rw [struct_addr] at h; exact h
   case lc => have h := words _ _ _ l10; rw [struct_addr] at h; exact h
   case ptr =>
-    have pf : ∀ {off : Nat} {b' : block} {o' : ptrofs},
-        Mem.load .Mint64 m b0 (Ptrofs.unsigned (Ptrofs.add o0 (Ptrofs.repr (ZArith.BinInt.Z.of_nat off)))) = some (.Vptr b' o') →
-        _root_.Mem.loadInt s.data.dmem (place b0 + bvp o0 + BitVec.ofNat 64 off) 8 =
-          some ((place b' + bvp (Ptrofs.add o' (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)))).toNat : _root_.Int) := by
-      intro off b' o' h
-      have := ptrs _ _ _ _ h
-      rw [struct_addr] at this
-      rw [struct_addr]
-      simpa using this
     subst hL
     intro k hk
     obtain rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
@@ -395,7 +409,7 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
     simp [nativeRegions, nativeRegion, TrivAsm.lengths]
   case pair =>
     have := native_apart place sep (List.pairwise_append.mp disjoint).2.1 acc small
-    rw [← nativeRegions_shape' place (xss := [i0, i1, i2, i3, i4, i5, i6]) (by rw [shape'.1]),
+    rw [← nativeRegions_shape' place (xss := [i0, i1, i2, i3, i4, i5, i6, i7]) (by rw [shape'.1]),
       List.pairwise_map] at this
     exact this
   case slot =>
@@ -440,22 +454,20 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
       rw [struct_addr] at this
       exact this hin ha
     have ho := (a - (place b0 + bvp o0)).isLt
-    refine ⟨?_, ?_, ?_⟩
+    refine ⟨?_, ?_⟩
     · intro hin
       simp only [Inside] at hin
-      apply field _ _ (fields_wide ((a - (place b0 + bvp o0)).toNat / 8) (by omega))
-      simp only [Inside]
-      rw [offset_shift _ _ _ (by omega)]
-      show _ < 8
-      omega
-    · intro hin
-      simp only [Inside] at hin
-      rw [show (56 : BitVec 64) = BitVec.ofNat 64 56 from rfl, offset_shift _ _ _ (by omega)] at hin
-      apply field _ _ (fields_int ((((a - (place b0 + bvp o0)).toNat + (2 ^ 64 - 56)) % 2 ^ 64) / 4) (by omega))
-      simp only [Inside]
-      rw [offset_shift _ _ _ (by omega)]
-      show _ < 4
-      omega
+      by_cases h56 : (a - (place b0 + bvp o0)).toNat < 56
+      · apply field _ _ (fields_wide ((a - (place b0 + bvp o0)).toNat / 8) (by omega))
+        simp only [Inside]
+        rw [offset_shift _ _ _ (by omega)]
+        show _ < 8
+        omega
+      · apply field _ _ (fields_int (((a - (place b0 + bvp o0)).toNat - 56) / 4) (by omega))
+        simp only [Inside]
+        rw [offset_shift _ _ _ (by omega)]
+        show _ < 4
+        omega
     · intro hin
       exact field 80 .Mint64 (by decide) hin
   case post =>
@@ -464,8 +476,8 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
       have il := shape'.2.1
       subst hL hout
       refine ⟨rfl, fun k h1 h2 => ?_⟩
-      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
-        k = 5 ∨ k = 6 := by simp at h1; omega
+      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
+        k = 5 ∨ k = 6 ∨ k = 7 := by simp at h1; omega
       · simpa [RefineTrivial.encode] using il 0 (by simp) (by simp)
       · simp [RefineTrivial.encode, ints_length, hPn]
       · simp [RefineTrivial.encode, ints_length, hPn]
@@ -473,14 +485,15 @@ theorem triv_realize {exe : Executable} (native : TrivAsm.TrivNative exe) (place
       · simp [RefineTrivial.encode, ints_length, hPn]
       · simp [RefineTrivial.encode, words_length, hPm]
       · simp [RefineTrivial.encode, intBytes_length]
+      · simp [RefineTrivial.encode, ints_length, hPn]
     have readOnly : ∀ k (hk : k < locs.length), locs[k].writes = false →
-        (outsN.map (·.map RefineCells.natByte))[k]? = [i0, i1, i2, i3, i4, i5, i6][k]? := by
+        (outsN.map (·.map RefineCells.natByte))[k]? = [i0, i1, i2, i3, i4, i5, i6, i7][k]? := by
       subst hL hout
       intro k hk hw
       have id : ∀ xs : List byte, (xs.map RefineCells.byteNat).map RefineCells.natByte = xs := fun xs => by
         simp [List.map_map, Function.comp_def, natByte_byteNat]
-      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
-        k = 5 ∨ k = 6 := by simp at hk; omega
+      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨
+        k = 5 ∨ k = 6 ∨ k = 7 := by simp at hk; omega
       all_goals first
         | (simp at hw; done)
         | simp [RefineTrivial.encode, id]

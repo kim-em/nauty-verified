@@ -6,8 +6,8 @@ import NautyVerified.Proofs.RefineTrivial.Model
 
 `Ctx` fixes the struct address, the region bases, the read-only model inputs and the
 native entry state. `Ctx.Img E s m` says that native memory `m` holds the model contents
-`s` in the six written regions (`lab`, `ptn`, `*numcells`, `count`, `active` and the
-struct's `hint`) and the entry memory elsewhere. As `CellsState`, on `CellsMem` views.
+`s` in the seven written regions (`lab`, `ptn`, `*numcells`, `count`, `active`, the
+struct's `hint` and `posp = bucket + 4 (n + 2)`) and the entry memory elsewhere. As `CellsState`, on `CellsMem` views.
 -/
 
 namespace NautyVerified.Hybrid.TrivAsm
@@ -25,6 +25,7 @@ structure Ctx where
   nc : BitVec 64
   count : BitVec 64
   active : BitVec 64
+  bucket : BitVec 64
   P : Par
   s0 : MachineData
 
@@ -33,17 +34,20 @@ def ncf (s : St) (i : Nat) : Int := if i = 0 then s.numcells else 0
 /-- `hint` as a one-element array. -/
 def hf (s : St) (i : Nat) : Int := if i = 0 then s.hint else 0
 
+/-- The cell ends: `posp = bucket + (n + 2)` in `int`s. -/
+def Ctx.posp (E : Ctx) : BitVec 64 := E.bucket + BitVec.ofNat 64 (4 * (E.P.n + 2))
+
 def Ctx.regions (E : Ctx) (s : St) : List Region :=
   [(E.lab, 4 * E.P.n, ib s.lab), (E.ptn, 4 * E.P.n, ib s.ptn), (E.nc, 4, ib (ncf s)),
-   (E.count, 4 * E.P.n, ib s.count), (E.active, 8 * E.P.m, wb s.active), (E.A + 72, 4, ib (hf s))]
+   (E.count, 4 * E.P.n, ib s.count), (E.active, 8 * E.P.m, wb s.active), (E.A + 72, 4, ib (hf s)),
+   (E.posp, 4 * E.P.n, ib s.posp)]
 
 def Ctx.Img (E : Ctx) (s : St) (m : DataMem) : Prop := Holds m (view (E.regions s) (E.s0.dmem[·]?))
 
-/-- Addresses the routine reads but never writes: the struct fields it loads (`0..47` and
-    `56..71`; the `bucket` pointer at `48` is not loaded), `longcode`, the graph and the
-    return address slot. -/
+/-- Addresses the routine reads but never writes: the struct fields it loads (`0..71`: the
+    seven pointers and the four `int`s), `longcode`, the graph and the return address slot. -/
 def Ctx.Fixed (E : Ctx) (a : BitVec 64) : Prop :=
-  (Inside E.A 48 a ∨ Inside (E.A + 56) 16 a) ∨ Inside (E.A + 80) 8 a ∨ Inside E.g (8 * E.P.m * E.P.n) a ∨
+  Inside E.A 72 a ∨ Inside (E.A + 80) 8 a ∨ Inside E.g (8 * E.P.m * E.P.n) a ∨
     Inside E.s0.regs.rsp.toBitVec 8 a
 
 structure Ctx.Ok (E : Ctx) (lc : Nat) : Prop where
@@ -61,6 +65,7 @@ structure Ctx.Ok (E : Ctx) (lc : Nat) : Prop where
   p_nc : Mem.loadInt E.s0.dmem (E.A + 24) 8 = some (E.nc.toNat : Int)
   p_count : Mem.loadInt E.s0.dmem (E.A + 32) 8 = some (E.count.toNat : Int)
   p_active : Mem.loadInt E.s0.dmem (E.A + 40) 8 = some (E.active.toNat : Int)
+  p_bucket : Mem.loadInt E.s0.dmem (E.A + 48) 8 = some (E.bucket.toNat : Int)
   f_level : Mem.loadInt E.s0.dmem (E.A + 56) 4 = some (E.P.level % 2 ^ 32)
   f_m : Mem.loadInt E.s0.dmem (E.A + 60) 4 = some (E.P.m : Int)
   f_n : Mem.loadInt E.s0.dmem (E.A + 64) 4 = some (E.P.n : Int)
@@ -78,9 +83,9 @@ theorem Ctx.Ok.m_lt' : E.P.m < 2 ^ 25 := by have := h.m_lt; omega
 
 theorem Ctx.Ok.regions_len (k : Nat) (hk : k < (E.regions s).length) : (E.regions s)[k].2.1 < 2 ^ 64 := by
   have := h.n_lt; have := h.m_lt'
-  have hl : (E.regions s).length = 6 := rfl
-  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5) with
-    rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
+  have hl : (E.regions s).length = 7 := rfl
+  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Ctx.regions] <;> omega
 
 /-- A load among the fixed addresses reads the entry memory. -/
 theorem Ctx.Ok.load_fixed (hm : E.Img s m) (a : BitVec 64) (w : Nat)
@@ -88,19 +93,11 @@ theorem Ctx.Ok.load_fixed (hm : E.Img s m) (a : BitVec 64) (w : Nat)
     Mem.loadInt m a w = Mem.loadInt E.s0.dmem a w :=
   load_outside hm fun j hj => h.out _ (hf j hj) s
 
-theorem Ctx.Ok.load_struct (hm : E.Img s m) (o w : Nat) (hw : o + w ≤ 48 ∨ 56 ≤ o ∧ o + w ≤ 72) :
+theorem Ctx.Ok.load_struct (hm : E.Img s m) (o w : Nat) (hw : o + w ≤ 72) :
     Mem.loadInt m (E.A + BitVec.ofNat 64 o) w = Mem.loadInt E.s0.dmem (E.A + BitVec.ofNat 64 o) w := by
   apply h.load_fixed hm
   intro j hj
-  rcases hw with hw | hw
-  · exact .inl (.inl (inside_add _ _ _ _ (by omega) (by decide)))
-  · refine .inl (.inr ?_)
-    have e : E.A + BitVec.ofNat 64 o = E.A + 56 + BitVec.ofNat 64 (o - 56) := by
-      rw [BitVec.add_assoc]; congr 1
-      rw [show o = 56 + (o - 56) by omega, BitVec.ofNat_add]
-      simp
-    rw [e]
-    exact inside_add _ _ _ _ (by omega) (by decide)
+  exact .inl (inside_add _ _ _ _ (by omega) (by decide))
 
 theorem Ctx.Ok.load_lc (hm : E.Img s m) :
     Mem.loadInt m (E.A + 80#64) 8 = Mem.loadInt E.s0.dmem (E.A + 80#64) 8 := by
