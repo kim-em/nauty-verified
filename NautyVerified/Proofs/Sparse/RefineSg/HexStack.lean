@@ -75,7 +75,7 @@ theorem StkRep.pushIf {stk : Nat → Int} {l : List (Nat × Nat)} (h : StkRep st
       refine ⟨?_, ?_⟩ <;> (repeat rw [if_neg (by omega)]) <;> simp [this]
     · have e : i = l.length := by omega
       subst e
-      simp [upd_apply, List.getElem!_eq_getElem?_getD]
+      simp [upd_apply]
   · have hm : maybe q x = [] := by simp [maybe, hx]
     rw [hm]
     simp only [List.append_nil, show ¬ ((x : Int) > 1) from by omega, if_false]
@@ -151,5 +151,92 @@ theorem partStep_rep {y lab stk : Nat → Int} {x Y : Array Nat} {n x0 nn : Nat}
     0 _ _ w1 w2 (by omega) (by omega)
   simp only [Spec.SortC.swapRun]
   exact ⟨_, stk', rfl, hw2.1, hw2.2.1, hst⟩
+
+open Hex.GraphIso.Nauty.Sparse.Sort (partition insertion) in
+/-- The stack loop: from the segments `l` with fuel above their weight, the model's loop
+succeeds and ends where `bodyS` does. -/
+theorem sortLoop_rep {y : Nat → Int} {Y : Array Nat} {n lo hi len : Nat} (hk : KeyRep y Y n)
+    (hhi : len < 2147483648) :
+    ∀ (f : Nat) (lab stk : Nat → Int) (x : Array Nat) (l : List (Nat × Nat)),
+      LabRep lab x → Bnd x n → StkRep stk l → Pend lo hi len l → hi ≤ x.size → (l = [] ∨ wt l < f) →
+      ∃ lab' stk', sortLoop y f (lab, stk, l.length) = some (lab', stk') ∧
+        LabRep lab' (iterF (bodyS Y) f (x, l.reverse)).1 ∧ Bnd (iterF (bodyS Y) f (x, l.reverse)).1 n ∧
+        (iterF (bodyS Y) f (x, l.reverse)).1.size = x.size := by
+  intro f
+  induction f with
+  | zero =>
+    intro lab stk x l hl hb hS hP hx hw
+    rcases hw with rfl | hw
+    · exact ⟨lab, stk, by simp [sortLoop], hl, hb, rfl⟩
+    · simp at hw
+  | succ f ih =>
+    intro lab stk x l hl hb hS hP hx hw
+    rcases List.eq_nil_or_concat l with rfl | ⟨l0, ⟨p, sz⟩, rfl⟩
+    · exact ⟨lab, stk, by simp [sortLoop], by simpa [iterF, bodyS] using hl,
+        by simpa [iterF, bodyS] using hb, by simp [iterF, bodyS]⟩
+    simp only [List.concat_eq_append] at hS hP hw ⊢
+    obtain ⟨hP0, hpl, hpe, hsz1, hdep⟩ := hP.pop
+    obtain ⟨hS0, hsp, hss⟩ := hS.pop
+    simp only at hpl hpe hsz1 hdep hsp hss
+    have hwl : wt (l0 ++ [(p, sz)]) = wt l0 + sz := by
+      simp [wt]
+    have hwf : wt l0 + sz ≤ f := by rcases hw with h0 | h0 <;> simp_all <;> omega
+    have hRev : (l0 ++ [(p, sz)]).reverse = (p, sz) :: l0.reverse := by simp
+    rw [hRev, List.length_append, List.length_singleton]
+    simp only [sortLoop, hsp, hss, Int.toNat_natCast]
+    by_cases hsmall : sz < 11
+    · rw [if_pos hsmall]
+      obtain ⟨i1, i2, i3⟩ := insSort_rep hk p sz sz 1 lab x hl hb (Nat.le_refl _) (by omega) (by omega)
+      obtain ⟨lab', stk', e, h1, h2, h3⟩ := ih _ stk _ l0 i1 i2 hS0 hP0 (by omega)
+        (.inr (by omega))
+      refine ⟨lab', stk', e, ?_⟩
+      have hI : insertion x Y p sz = (List.range' 1 (sz - 1)).foldl (NautyVerified.Spec.SortC.insStep Y p) x :=
+        NautyVerified.Spec.SortC.insertion_eq x Y p sz
+      simp only [iterF, bodyS, hsmall, if_true]
+      rw [hI]
+      exact ⟨h1, h2, by rw [h3, i3]⟩
+    · rw [if_neg hsmall]
+      have hprop := (Hex.GraphIso.Nauty.Sparse.Sort.partition_proper x Y p sz (by omega) (by omega)).1
+      have hP1 := hP0.push hpl hpe hdep hprop
+      have hl30 := hP1.len_le hhi
+      obtain ⟨lab1, stk1, e1, h1, h2, h3⟩ := partStep_rep (l0 := l0) (x0 := p) (nn := sz) hk hl hb hS0 (by omega) (by omega)
+        (by omega)
+      rw [e1]
+      simp only
+      have hsz := Hex.GraphIso.Nauty.Sparse.Sort.partition_size x Y p sz
+      obtain ⟨lab', stk', e, g1, g2, g3⟩ := ih lab1 stk1 _ _ h1 h2 h3 hP1 (by omega) (by
+        have := NautyVerified.Proofs.Sparse.Sort.wt_pushList p sz (partition x Y p sz).2.1
+          (partition x Y p sz).2.2
+        rw [NautyVerified.Proofs.Sparse.Sort.wt_append]; right; omega)
+      refine ⟨lab', stk', e, ?_⟩
+      have hc := NautyVerified.Proofs.Sparse.Sort.children_eq p sz (partition x Y p sz).2.1
+        (partition x Y p sz).2.2 l0
+      simp only [iterF, bodyS, hsmall, if_false]
+      rw [hc]
+      exact ⟨g1, g2, by rw [g3, hsz]⟩
+
+open Hex.GraphIso.Nauty.Sparse.Sort (indirect) in
+/-- `sortindirect`: the model succeeds and sorts as `Sort.indirect` does. -/
+theorem sortIndirect_rep {y lab stk : Nat → Int} {x Y : Array Nat} {n x0 len : Nat} (hk : KeyRep y Y n)
+    (hl : LabRep lab x) (hb : Bnd x n) (hs : x0 + len ≤ x.size) (hhi : len < 2147483648) :
+    ∃ lab' stk', sortIndirect y lab stk x0 len = some (lab', stk') ∧ LabRep lab' (indirect x Y x0 len) ∧
+      Bnd (indirect x Y x0 len) n ∧ (indirect x Y x0 len).size = x.size := by
+  rw [NautyVerified.Spec.SortC.indirect_eq]
+  unfold sortIndirect
+  by_cases h1 : len > 1
+  · simp only [h1, if_true]
+    have hS : StkRep (upd (upd stk 0 x0) 1 len) [(x0, len)] := by
+      intro i hi
+      simp at hi
+      subst hi
+      simp [upd_apply]
+    have hP : Pend x0 (x0 + len) len [(x0, len)] :=
+      ⟨by simp; omega, by intro i hi; simp at hi; subst hi; simp⟩
+    exact sortLoop_rep (lo := x0) (hi := x0 + len) hk hhi (2 * len + 1) lab _ x [(x0, len)] hl hb hS hP hs
+      (.inr (by simp [wt]; omega))
+  · simp only [h1, if_false]
+    refine ⟨lab, stk, rfl, ?_⟩
+    rw [NautyVerified.Proofs.Sparse.Sort.iterF_nil]
+    exact ⟨hl, hb, rfl⟩
 
 end NautyVerified.Sparse.RefineSg.SortRep
