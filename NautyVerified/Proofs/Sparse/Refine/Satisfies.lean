@@ -1,7 +1,5 @@
 import NautyVerified.Proofs.Sparse.Refine.Prologue
-import NautyVerified.Proofs.Sparse.Refine.DistPass
-import NautyVerified.Proofs.Sparse.Refine.Starts
-import NautyVerified.Proofs.Sparse.Refine.Code
+import NautyVerified.Proofs.Sparse.Refine.PureCall
 
 /-!
 # `refine_sg` meets its specification
@@ -57,7 +55,7 @@ def SgOut (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat) (active : VSet
       Slot m L.c1 L.b1 c1 b1 ∧ Slot m L.c2 L.b2 c2 b2 ∧ Slot m L.c3 L.b3 c3 b3 ∧
       Slot m L.c4 L.b4 c4 b4 ∧ Slot m L.mc1 L.mb1 mc1 mb1 ∧ Slot m L.mc2 L.mb2 mc2 mb2) ∧
     Unch m m' (fun z => z ∈ L.cblocks ∨ proSet L m z) ∧ (∀ z ∈ L.cblocks, Keep m m' z) ∧
-    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ SgArgOk m'
 
 /-- The specification of `refine_sg`. -/
 def refineSgSpec (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat) (active : VSet n)
@@ -70,7 +68,7 @@ def refineSgSpec (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat) (active
     ArrayAt m .Mint32 L.bn L.nb (fun _ => .Vint (ir numcells)) 1 ∧
     (∃ aw, ArrayAt m .Mint64 L.ba L.ab (longs aw) L.M ∧ SetRep (fun w => bv64 (aw w)) L.M active) ∧
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧ ScrAt n m L ∧ BitTable m Block.bit ∧
-    LeftbitTable m ∧ lab.toList.Perm (List.range n) ∧ ptn.size = n ∧ ptn[n - 1]! ≤ L.level ∧
+    LeftbitTable m ∧ SgArgOk m ∧ lab.toList.Perm (List.range n) ∧ ptn.size = n ∧ ptn[n - 1]! ≤ L.level ∧
     (∀ i < n, ptn[i]! < 2147483648) ∧ numcells ≤ n ∧
     (∀ v, active.mem v = true → v = 0 ∨ ptn[v - 1]! ≤ L.level) ∧ active.card ≤ numcells
   post _ m t _ m' := t = E0 ∧ SgOut G L lab ptn active numcells m m'
@@ -89,7 +87,7 @@ theorem entry_args (L : Loc) (n : Nat) : Args (entryTemps L n) L n := by
 
 /-- The blocks the prologue may not move onto are valid. -/
 theorem ScrAt.base_valid {m : mem} {L : Loc} (hs : SgSep n m L) (hscr : ScrAt n m L)
-    (hbit : BitTable m Block.bit) (hleft : LeftbitTable m) : ∀ z ∈ L.base, Mem.valid_block m z := by
+    (hbit : BitTable m Block.bit) (hleft : LeftbitTable m) (hsg : SgArgOk m) : ∀ z ∈ L.base, Mem.valid_block m z := by
   obtain ⟨_, _, hk1⟩ := hscr.k1
   obtain ⟨_, _, hk2⟩ := hscr.k2
   intro z hz
@@ -98,7 +96,7 @@ theorem ScrAt.base_valid {m : mem} {L : Loc} (hs : SgSep n m L) (hscr : ScrAt n 
   · exact hs.valid z (List.mem_append_left _ h)
   · exact hs.valid z (List.mem_append_right _ h)
   · simp only [scrGlobals, List.mem_cons, List.mem_nil_iff, or_false] at h
-    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact Alloc.valid_of_access hscr.d1.bpW
     · exact Alloc.valid_of_access hscr.d1.bsW
     · exact Alloc.valid_of_access hscr.d2.bpW
@@ -111,6 +109,7 @@ theorem ScrAt.base_valid {m : mem} {L : Loc} (hs : SgSep n m L) (hscr : ScrAt n 
     · exact Alloc.valid_of_access hk1.dyn.bsW
     · exact Alloc.valid_of_access hk2.dyn.bpW
     · exact Alloc.valid_of_access hk2.dyn.bsW
+    · exact hsg.valid
   · simp only [tblGlobals, List.mem_cons, List.mem_nil_iff, or_false] at h
     rcases h with rfl | rfl | rfl | rfl
     · exact Alloc.valid_of_access hk1.valW
@@ -147,12 +146,12 @@ theorem sgOut_of {G : Hex.SparseGraph n} {L : Loc} {lab ptn : Array Nat} {active
     (s1 : Slot m L.c1 L.b1 c1 b1) (s2 : Slot m L.c2 L.b2 c2 b2) (s3 : Slot m L.c3 L.b3 c3 b3)
     (s4 : Slot m L.c4 L.b4 c4 b4) (s5 : Slot m L.mc1 L.mb1 mc1 mb1) (s6 : Slot m L.mc2 L.mb2 mc2 mb2)
     (hu : Unch m m' (fun z => z ∈ L.cblocks ∨ proSet L m z)) (hkp : ∀ z ∈ L.cblocks, Keep m m' z)
-    (hv : ∀ z, Mem.valid_block m z → Mem.valid_block m' z) :
+    (hv : ∀ z, Mem.valid_block m z → Mem.valid_block m' z) (hsg : SgArgOk m') :
     SgOut G L lab ptn active numcells m m' := by
   refine ⟨hl ▸ hm.lab, hp ▸ hm.ptn, hn ▸ hm.nc, ⟨S.aw, hm.act, ha ▸ hm.actRep⟩, hk,
     ⟨c1, b1, c2, b2, c3, b3, c4, b4, mc1, mb1, mc2, mb2,
       ⟨hm.d1, hm.d2, hm.d3, hm.d4, (let ⟨_, hT, ht⟩ := hm.hi; HitsOk.join hm.w3 hwl hT ht hok.c3),
-        ⟨_, _, hm.k1⟩, ⟨_, _, hm.k2⟩⟩, hok, hok.c1, hok.c2, hok.c3, hok.c4, hok.mc1, hok.mc2, s1, s2, s3, s4, s5, s6⟩, hu, hkp, hv⟩
+        ⟨_, _, hm.k1⟩, ⟨_, _, hm.k2⟩⟩, hok, hok.c1, hok.c2, hok.c3, hok.c4, hok.mc1, hok.mc2, s1, s2, s3, s4, s5, s6⟩, hu, hkp, hv, hsg⟩
 
 theorem slot_pro {m : mem} {L : Loc} {c c' : Nat} {b b' : block} (s : Slot m c b c' b') (hc : 0 < c')
     (hu : 0 < c → L.scrUsed b) : proSet L m b' := by
@@ -187,8 +186,14 @@ theorem withScr_writes {m : mem} {L : Loc} {c1 c2 c3 c4 mc1 mc2 : Nat} {b1 b2 b3
       | exact .inr (.inr (.inr (.inl rfl)))
   · exact .inr (.inl h)
 
-theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hT : TrivialPass (xi := xi))
-    (hN : NontrivialPass (xi := xi)) (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat)
+/-- `entry` is the distance pass's result from the indexed start. -/
+theorem entry_eq (g : Graph n) (level : Nat) (lab ptn : Array Nat) (active : VSet n) (numcells : Nat) :
+    entry g level lab ptn active numcells (Scratch.fresh n) =
+      distRes g level (Hex.GraphIso.Nauty.Sparse.Refinement.indexed level
+        (Hex.GraphIso.Nauty.Sparse.Refinement.start lab ptn active numcells (Scratch.fresh n))) := rfl
+
+theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
+    (hR : NautyVerified.Sparse.RefineSg.RunHex) (G : Hex.SparseGraph n) (L : Loc) (lab ptn : Array Nat)
     (active : VSet n) (numcells : Nat) :
     Satisfies xi sge (.Internal sparse.fn.refine_sg) (refineSgSpec G L lab ptn active numcells) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
@@ -198,17 +203,17 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hT : TrivialPass (xi
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  rintro args m₀ ⟨rfl, hs, hgr, hlab, hptn, hnc, ⟨aw, hact, hrep⟩, hcode, hscr, hbit, hleft, hperm, hpsz,
+  rintro args m₀ ⟨rfl, hs, hgr, hlab, hptn, hnc, ⟨aw, hact, hrep⟩, hcode, hscr, hbit, hleft, hsg, hperm, hpsz,
     hpend, hps, hncn, hcs, hcard⟩
   rw [triple_iff_wp]
   rintro e le m ⟨rfl, rfl, rfl⟩
   rw [sparse.fn.refine_sg.fn_body_eq, body_eq, body_pro]
   have hn0 := hs.n0
   have hnl := hs.nlt
-  refine wp_prologue hs (hscr.base_valid hs hbit hleft) hscr.used_valid hgr hlab hptn hnc (by omega)
-    hact hrep hcode hscr hbit hleft (entry_args L n) ?_
+  refine wp_prologue hs (hscr.base_valid hs hbit hleft hsg) hscr.used_valid hgr hlab hptn hnc (by omega)
+    hact hrep hcode hscr hbit hleft hsg (entry_args L n) ?_
   intro c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2 le1 m1 S1 hok hm1 ht1 hHs hHl s1 s2 s3 s4 s5 s6 hun1 hg1
-    ho1
+    hsg1 ho1
   wp_step; wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, typeof, cop]
@@ -258,7 +263,8 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hT : TrivialPass (xi
       (by rw [hr0]) (by rw [hr0]) (by rw [hr0]) (by rw [hr0]) (by rw [hr0]; exact hk3)
       s1 s2 s3 s4 s5 s6 (hu12.trans (hu3.mono fun z hz => .inl (by rw [hz]; simp [Loc.cblocks, Loc.withScr])))
       (fun z hz => ((hk1 z hz).trans (Keep.unch hu2 fun h => hcp z hz (h ▸ hb2p))).trans (hka3 z))
-      (fun z h => hg3 _ (hg2 _ (hg1 _ h)))⟩
+      (fun z h => hg3 _ (hg2 _ (hg1 _ h)))
+      ((hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)).keep (hka3 _))⟩
   · rw [show decide (((Hex.GraphIso.Nauty.Sparse.Refinement.queue active).size : Int) = 0) = false from
       decide_eq_false (by omega)]
     simp (config := {decide := true}) only [Val.of_bool, cop, ite_false]
@@ -268,57 +274,42 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hT : TrivialPass (xi
       (Hex.GraphIso.Nauty.Sparse.Refinement.start lab ptn active numcells (Scratch.fresh n))
     have hv2 : t2.Valid L.level := Hex.GraphIso.Nauty.Sparse.Refinement.initial_valid L.level lab ptn active
       numcells (Scratch.fresh n) hperm hpsz hpend hcs (Scratch.fresh_valid n lab ptn L.level).toBounded
-    wp_step; wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr]
-    refine wp_startLoop hok (hm2.congr (t' := t2) rfl rfl rfl rfl)
-      ((ht2.set (x := id.«i») _ (by decide)).congr (t' := t2) rfl rfl) hv2 hps (by rw [temps_gss]) ?_
-    intro le3 m3 S3 hm3 hw13 hw23 hw33 ht3 hu3 hg3 ho3
-    have hr3 : Rep (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) t2 S3 :=
-      ⟨hw13, fun i hi => by rw [hw23]; exact hw2 i hi, by rw [hw33, hw32]; exact hHs,
-        fun i hi => by rw [hw33, hw32]; exact hHl i hi, hps⟩
+    have hm2' : Mem m2 (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) G t2 S2 := hm2.congr rfl rfl rfl rfl
+    have hr2 : RepD false (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) t2 S2 :=
+      ⟨fun h => absurd h (by decide), fun i hi => hw2 i hi, by rw [hw32]; exact hHs,
+        fun i hi => by rw [hw32]; exact hHl i hi, hps⟩
     have hbc := Hex.GraphIso.Nauty.bcount_le t2.ptn L.level n
     have hb3 : Budget L.level t2 := by unfold Budget; show numcells + n ≤ _; omega
     have hgs : GSep (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) := fun z hz =>
       ⟨fun e => hs.glob z (List.mem_append_right _ hz) (by rw [e]; decide),
         fun e => hs.glob z (List.mem_append_right _ hz) (by rw [e]; decide)⟩
-    have hbe : Mem.valid_block m3 L.be :=
-      hg3 _ (hg2 _ (hg1 _ (hs.valid _ (List.mem_append_right _ (by simp [Loc.gblocks])))))
-    simp only [E0_append]
+    have hbe : Mem.valid_block m2 L.be :=
+      hg2 _ (hg1 _ (hs.valid _ (List.mem_append_right _ (by simp [Loc.gblocks]))))
+    have hsg2 : SgArgOk m2 := hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)
     wp_step
-    refine wp_dist hC hok hm3 hr3 ht3 hv2 hb3 (show numcells < 2 ^ 62 by omega) hgs hbe ?_
-    intro b4' c4' le4 m4 S4 hor4 hn4 hm4 hr4 ht4 hv4 hb4 hc4 hwf4 ho4
-    have hok2 := hok.with4 hm3 hbe hn4 hor4
+    refine wp_dist hC hok hm2' hr2 ((ht2.congr (t' := t2) rfl rfl)) hv2 hb3
+      (show numcells < 2 ^ 31 by omega) hgs hbe hsg2 ?_
+    intro b4' c4' le4 m4 S4 hor4 hn4 hm4 hr4 ht4 hv4 hb4 hc4 hwf4 hsg4 hin4 ho4
+    have hok2 := hok.with4 hm2' hbe hsg2.valid hn4 hor4
     have hne : (Hex.GraphIso.Nauty.Sparse.Refinement.queue active).isEmpty = false := by
       cases h : (Hex.GraphIso.Nauty.Sparse.Refinement.queue active).isEmpty
       · rfl
       · rw [Array.isEmpty_iff_size_eq_zero] at h; omega
     have hsat := entry_saturated (.ofGraph G) L.level lab ptn active numcells (Scratch.fresh n) hne hcard
+    rw [entry_eq] at hsat
     simp only [E0_append]
-    wp_step
-    refine wp_mainLoop hT hN hok2 hsat ⟨_, S4, hm4, hr4, ht4, hv4, hb4, hc4, Frame.refl _ _, Same.refl _,
-      fun _ _ _ _ _ => rfl⟩ ?_
-    intro le5 m5 t5 S5 hm5 hr5 ht5 hv5 hsame hf5 ho5
+    refine wp_tail hP hR hok2 hm4 hr4 ht4 hv4 hb4 hc4 hsat hsg4 hin4 ?_
+    intro le5 m5 S5 hm5 hw5 hk5 hwf5 hsg5
     have hfin : Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells =
-        Hex.GraphIso.Nauty.Sparse.Refinement.finish (iterF (loopStep (.ofGraph G) L.level) n
-          (entry (.ofGraph G) L.level lab ptn active numcells (Scratch.fresh n))) :=
-      refineWith_entry _ _ _ _ _ _ _ hne
-    have hcut := (Hex.GraphIso.Nauty.Sparse.refineWith_state G L.level lab ptn active numcells
-      (Scratch.fresh n) hperm hpsz hpend hcs (Scratch.fresh_valid n lab ptn L.level).toBounded).2.2.1.count
-    have hbr := Hex.GraphIso.Nauty.bcount_le
-      (Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells).ptn L.level n
-    have hrn : (Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells).numcells =
-        t5.numcells := by rw [hfin]; exact hsame.numcells
-    have hnc5 : t5.numcells < 2147483648 := by
-      have : (Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells).numcells ≤ 2 * n := by
-        unfold Hex.GraphIso.Nauty.Sparse.refine at hbr ⊢; omega
-      omega
-    refine wp_finish hok2 hm5 ht5 hnc5 ?_
-    intro m6 hm6 hk6 hu6 hka6 hg6
+        Hex.GraphIso.Nauty.Sparse.Refinement.finish (loopRes G L.level
+          (distRes (.ofGraph G) L.level t2)) := by
+      rw [show loopRes G L.level (distRes (.ofGraph G) L.level t2) = iterF (loopStep (.ofGraph G) L.level) n
+        (entry (.ofGraph G) L.level lab ptn active numcells (Scratch.fresh n)) from by rw [entry_eq]]
+      exact refineWith_entry _ _ _ _ _ _ _ hne
     have s4' : Slot m L.c4 L.b4 c4' b4' := by
       rcases hor4 with ⟨h1, h2⟩ | hnv
       · rw [h1, h2]; exact s4
-      · exact .inr fun hv => hnv (hg3 _ (hg2 _ (hg1 _ hv)))
+      · exact .inr fun hv => hnv (hg2 _ (hg1 _ hv))
     have cpos : ∀ {c : Nat}, n ≤ c → 0 < c := fun h => by omega
     have hok' := hok
     simp only [Loc.withScr] at hok'
@@ -329,35 +320,21 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hT : TrivialPass (xi
     have p4' := slot_pro s4' (cpos hn4) u4
     have p5 := slot_pro s5 (cpos hok'.mc1) u5
     have p6 := slot_pro s6 (cpos hok'.mc2) u6
-    have hv3 : ∀ z, Mem.valid_block m z → Mem.valid_block m3 z := fun z h => hg3 _ (hg2 _ (hg1 _ h))
-    have hv4 : ∀ z, Mem.valid_block m z → Mem.valid_block m4 z := fun z h => hwf4.valid _ (hv3 _ h)
-    have hu : Unch m m6 (fun z => z ∈ L.cblocks ∨ proSet L m z) := by
-      refine (((hu12.trans (hu3.mono fun z hz => .inr (hz ▸ p1))).trans (hwf4.unch.mono fun z hz => ?_)).trans
-        (hf5.unch.mono fun z hz => ?_)).trans (hu6.mono fun z hz => .inl (by
-          rw [hz]; simp [Loc.cblocks, Loc.withScr]))
+    have hv2m : ∀ z, Mem.valid_block m z → Mem.valid_block m2 z := fun z h => hg2 _ (hg1 _ h)
+    have hv4m : ∀ z, Mem.valid_block m z → Mem.valid_block m4 z := fun z h => hwf4.valid _ (hv2m _ h)
+    have hu : Unch m m5 (fun z => z ∈ L.cblocks ∨ proSet L m z) := by
+      refine (hu12.trans (hwf4.unch.mono fun z hz => ?_)).trans (hwf5.unch.mono fun z hz => ?_)
       · rcases hz with hz | hz
         · exact withScr_writes p1 p2 p3 p4 p5 p6 hz
-        · exact .inr (.inr (.inr (.inr (.inr fun h => hz (hv3 _ h)))))
+        · exact .inr (.inr (.inr (.inr (.inr fun h => hz (hv2m _ h)))))
       · rcases hz with hz | hz
-        · exact withScr_writes (c4 := c4') p1 p2 p3 p4' p5 p6 (.inl hz)
-        · exact .inr (.inr (.inr (.inr (.inr fun h => hz (hv4 _ h)))))
-    have hkp : ∀ z ∈ L.cblocks, Keep m m6 z := fun z hz =>
-      (((((hk1 z hz).trans (Keep.unch hu2 fun h => hcp z hz (h ▸ p2))).trans
-        (Keep.unch hu3 fun h => hcp z hz (h ▸ p1))).trans (hwf4.keep z hz)).trans
-        (hf5.keep z (hv4 _ (hcv z hz)))).trans (hka6 z)
-    have hfl : ∀ s : RefineSt n, (Hex.GraphIso.Nauty.Sparse.Refinement.finish s).lab = s.lab ∧
-        (Hex.GraphIso.Nauty.Sparse.Refinement.finish s).ptn = s.ptn ∧
-        (Hex.GraphIso.Nauty.Sparse.Refinement.finish s).numcells = s.numcells ∧
-        (Hex.GraphIso.Nauty.Sparse.Refinement.finish s).active = s.active ∧
-        (Hex.GraphIso.Nauty.Sparse.Refinement.finish s).longcode =
-          Hex.GraphIso.Nauty.cleanup (Hex.GraphIso.Nauty.mash s.longcode s.numcells) :=
-      fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
-    refine ⟨m6, Nextelement.free_empty m6, by simp, sgOut_of (c4 := c4') (b4 := b4') hm6 hok2
-      hr5.w3small (by rw [hfin, (hfl _).1]; exact hsame.lab.symm)
-      (by rw [hfin, (hfl _).2.1]; exact hsame.ptn.symm)
-      (by rw [hfin, (hfl _).2.2.1]; exact hsame.numcells.symm)
-      (by rw [hfin, (hfl _).2.2.2.1]; exact hsame.active.symm)
-      (by rw [hfin, (hfl _).2.2.2.2, hsame.longcode, hsame.numcells]; exact hk6)
-      s1 s2 s3 s4' s5 s6 hu hkp fun z h => hg6 _ (hf5.valid _ (hv4 _ h))⟩
+        · exact withScr_writes (c4 := c4') p1 p2 p3 p4' p5 p6 hz
+        · exact .inr (.inr (.inr (.inr (.inr fun h => hz (hv4m _ h)))))
+    have hkp : ∀ z ∈ L.cblocks, Keep m m5 z := fun z hz =>
+      (((hk1 z hz).trans (Keep.unch hu2 fun h => hcp z hz (h ▸ hb2p))).trans (hwf4.keep z hz)).trans
+        (hwf5.keep z hz)
+    refine ⟨m5, Nextelement.free_empty m5, by simp, sgOut_of (c4 := c4') (b4 := b4') hm5 hok2
+      hw5 (by rw [hfin]; rfl) (by rw [hfin]; rfl) (by rw [hfin]; rfl) (by rw [hfin]; rfl) (by rw [hfin]; exact hk5)
+      s1 s2 s3 s4' s5 s6 hu hkp (fun z h => hwf5.valid _ (hv4m _ h)) hsg5⟩
 
 end NautyVerified.Proofs.Sparse.Refine

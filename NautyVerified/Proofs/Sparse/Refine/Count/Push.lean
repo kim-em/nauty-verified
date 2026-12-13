@@ -226,7 +226,7 @@ theorem Rep.hashIf (h : Rep L t S) (b : Bool) (i : Nat) : Rep L (hashIf b t i) S
   · exact h
   · exact { h with }
 
-theorem hashIf_code {b : Bool} {i : Nat} (h : t.longcode < 2 ^ 62) : (hashIf b t i).longcode < 2 ^ 62 := by
+theorem hashIf_code {b : Bool} {i : Nat} (h : t.longcode < 2 ^ 31) : (hashIf b t i).longcode < 2 ^ 31 := by
   cases b
   · exact h
   · show Hex.GraphIso.Nauty.mash _ _ < _
@@ -234,7 +234,7 @@ theorem hashIf_code {b : Bool} {i : Nat} (h : t.longcode < 2 ^ 62) : (hashIf b t
 
 /-- `MASH(a); rest` when `b`, else `rest`. -/
 theorem wp_optMash {Q : Post} {le : temp_env} {m : mem} (b : Bool) {a : expr} {i : Nat}
-    {rest : statement} (ht : Tmp le L t) (hc : t.longcode < 2 ^ 62)
+    {rest : statement} (ht : Tmp le L t) (hc : t.longcode < 2 ^ 31)
     (ha : Exec.evalExpr sge empty_env le m a = some (.Vint (ir i))) (hty : typeof a = tint)
     (hi : i < 2147483648)
     (hQ : ∀ le', Tmp le' L (hashIf b t i) → (∀ x, x ≠ id.longcode → PTree.get x le' = PTree.get x le) →
@@ -244,7 +244,7 @@ theorem wp_optMash {Q : Post} {le : temp_env} {m : mem} (b : Bool) {a : expr} {i
   · exact hQ le ht (fun _ _ => rfl)
   · apply wp_seq
     wp_step; wp_step
-    refine wp_mash ht.longcode hc ha hty hi ?_
+    refine wp_mash ht.longcode (by omega) ha hty hi ?_
     exact hQ _ (ht.hash i) (fun x hx => temps_gso _ _ hx)
 
 end NautyVerified.Proofs.Sparse.Refine.Count

@@ -108,7 +108,7 @@ theorem sparse_isautom (xi : ExternalCalls) : sparseRep.IsautomFn xi sparseRep.i
       (marks2_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
         (by decide) (by decide) (by decide))
       (hits_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
-        (by decide) (by decide)) (fun _ h => h.elim)⟩
+        (by decide) (by decide)) (fun _ h => h.elim) (.inl (by decide))⟩
     · intro p hp
       rw [List.mem_singleton] at hp; subst hp
       exact ⟨cap, b, cap', b', hM.dyn, hM'.dyn, hr⟩
@@ -205,7 +205,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
       hne (hu4 k hk) e⟩
   · rintro t v m' ⟨⟨rfl, hv, c', b', hW4', hr, hu, -, hH⟩, hval⟩
     have hH2 : HitsOk m (c 2) (b 2) := by
-      obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2
+      obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2.1
       have e := (hW4.dyn 2).same_cap d3
       by_cases hc : 0 < c 2
       · rw [← (hW4.dyn 2).same_block d3 hc, ← e]; exact hH3
@@ -222,7 +222,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
       (marks1_keep hw hu (by decide) hPs hW (fun _ h => h.elim) (by decide) (by decide) (by decide)
         (by decide))
       (marks2_keep hw hu (by decide) hPs hW (fun _ h => h.elim) (by decide) (by decide) (by decide)
-        (by decide)) ⟨c' 2, b' 2, hW4'.dyn 2, hH hH2⟩ (fun _ h => h.elim)⟩
+        (by decide)) ⟨c' 2, b' 2, hW4'.dyn 2, hH hH2⟩ (fun _ h => h.elim) (.inl (by decide))⟩
     · intro p hp
       obtain ⟨k, rfl⟩ := workSlot_inv hp
       exact ⟨c k, b k, c' k, b' k, hW4.dyn k, hW4'.dyn k, hr k⟩

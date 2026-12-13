@@ -401,6 +401,8 @@ import NautyVerified.Proofs.Search.Node.Laws
 import NautyVerified.Proofs.Search.Node.SparseOk
 import NautyVerified.Proofs.Search.Node.SparseLaws
 import NautyVerified.Proofs.Sparse.Refine.Trivial.CellModel
+import NautyVerified.Proofs.Sparse.Refine.ArgStore
+import NautyVerified.Proofs.Sparse.Refine.PureCall
 import NautyVerified.Proofs.Sparse.Refine.Final
 import NautyVerified.Proofs.Sparsenauty.Syntax
 import NautyVerified.Proofs.Sparsenauty.Spec

@@ -67,6 +67,8 @@ kernel_rfl info_szs :
   szGlobs.map (infoG sparseGe) = szGlobs.map fun _ => some ([.Init_int64 (lr 0)], false, false)
 kernel_rfl info_vm1v : infoG sparseGe VM1V = some ([.Init_int16 (ir 32000)], false, false)
 kernel_rfl info_vm2v : infoG sparseGe VM2V = some ([.Init_int16 (ir 32000)], false, false)
+kernel_rfl info_nsg :
+  infoG sparseGe Sparse.Refine.Block.nvSgArg = some ([.Init_space (zOfInt 480)], false, false)
 kernel_rfl info_bit : infoG sparseGe BIT = some (Init.bitWords.map .Init_int64, true, false)
 kernel_rfl info_dispatchSparse :
   (infoG sparseGe Block.dispatchSparse).map (fun x => (init_data_list_size x.1, x.2)) =
@@ -148,6 +150,10 @@ theorem dyn_zero_ne {m : mem} {bp bs : block} {c cap : Nat} {b₀ b : block}
   have := Search.lr_nat_inj h0.capLt h.capLt this
   omega
 
+/-- `nv_sg_arg` is writable in the initial memory. -/
+theorem nsg_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgArgOk m :=
+  Top.globWritableG sparse_ge_eq hm info_nsg
+
 /-- nausparse.c's statics in the initial memory. -/
 theorem statics_init {m : mem} (hm : Genv.init_mem sparseProg = some m) :
     sparseRep.Work m ∧ (∀ z, ¬ sparseRep.IsWork m z) ∧ sparseRep.Tables m ∧
@@ -175,7 +181,7 @@ theorem statics_init {m : mem} (hm : Genv.init_mem sparseProg = some m) :
         by decide, by decide, ⟨Int.le_refl 0, by simp, fun _ h => absurd h (Nat.not_lt_zero _),
           fun _ h => absurd h (Nat.not_lt_zero _)⟩, fun i hi => absurd hi (Nat.not_lt_zero _),
         fun h => absurd h (Nat.lt_irrefl 0)⟩⟩,
-      ⟨0, W3, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.HitsOk.zero _ _⟩⟩,
+      ⟨0, W3, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.HitsOk.zero _ _⟩, nsg_init hm⟩,
     hnw, ?_, fun b => dyn_init hm 8 b (by decide) (by decide) (by decide)⟩
   intro i hi
   have := Top.table64G sparse_ge_eq hm info_bit i (by simpa [Init.bitWords] using hi)

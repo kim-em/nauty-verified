@@ -157,7 +157,7 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
     (hnc : ArrayAt m .Mint32 L.bn L.nb (fun _ => .Vint (ir numcells)) 1) (hncn : numcells < 2147483648)
     (hact : ArrayAt m .Mint64 L.ba L.ab (longs aw) L.M) (hrep : SetRep (fun w => bv64 (aw w)) L.M active)
     (hcode : ∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) (hscr : ScrAt n m L) (hbit : BitTable m Block.bit)
-    (hleft : LeftbitTable m) (ha : Args le L n)
+    (hleft : LeftbitTable m) (hsg : SgArgOk m) (ha : Args le L n)
     (hQ : ∀ c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2 le1 m1 S1,
       Ok n (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) →
       Mem m1 (L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2) G (start0 lab ptn active numcells) S1 →
@@ -165,7 +165,7 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       S1.w3.size = n → (∀ i < n, S1.w3[i]! < 2147483648) →
       Slot m L.c1 L.b1 c1 b1 → Slot m L.c2 L.b2 c2 b2 → Slot m L.c3 L.b3 c3 b3 →
       Slot m L.c4 L.b4 c4 b4 → Slot m L.mc1 L.mb1 mc1 mb1 → Slot m L.mc2 L.mb2 mc2 mb2 →
-      Unch m m1 (proSet L m) → (∀ z, Mem.valid_block m z → Mem.valid_block m1 z) →
+      Unch m m1 (proSet L m) → (∀ z, Mem.valid_block m z → Mem.valid_block m1 z) → SgArgOk m1 →
       (∀ x, x ∉ proTemps → x ≠ id.longcode → x ≠ id.nactive → PTree.get x le1 = PTree.get x le) →
       Wp xi sge F rest Q empty_env le1 m1) :
     Wp xi sge F (pro rest) Q empty_env le m := by
@@ -494,6 +494,42 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       · exact .inr (.inr (.inr (.inl (u6 hc))))
       · exact .inr (.inr (.inr (.inr fun h => hnv (g5 _ h))))
   have g6 : ∀ z, Mem.valid_block m z → Mem.valid_block m6 z := fun z h => hg6 _ (g5 _ h)
+  have hsg6 : SgArgOk m6 := by
+    have nvv : Mem.valid_block m Block.nvSgArg := hsg.valid
+    have nsu : ¬ L.scrUsed Block.nvSgArg := fun h => (hs.scrValid _ h).2 (by decide)
+    refine (((((hsg.unch hu1 ?_).unch hu2 ?_).unch hu3 ?_).unch hu4 ?_).unch hu5 ?_).unch hu6 ?_
+    · rintro (h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u1 hc)
+      · exact hnv (h ▸ nvv)
+    · rintro (h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u2 hc)
+      · exact hnv (h ▸ hg1 _ nvv)
+    · rintro (h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u3 hc)
+      · exact hnv (h ▸ g12 _ nvv)
+    · rintro (h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u4 hc)
+      · exact hnv (h ▸ g3 _ nvv)
+    · rintro (h | h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u5 hc)
+      · exact hnv (h ▸ g4 _ nvv)
+    · rintro (h | h | h | ⟨hc, h⟩ | ⟨hnv, h⟩)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact nsu (h ▸ u6 hc)
+      · exact hnv (h ▸ g5 _ nvv)
   have nbase : ∀ z, z ∈ L.cblocks ++ L.gblocks → ¬ proSet L m z := fun z hz h => by
     have hg := hs.glob z hz
     rcases h with h | h | h | h | h
@@ -598,7 +634,7 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
         · exact .inl ⟨h1, h2⟩
         · exact .inr fun hv => hnv (g12 _ hv))
     (hor4.imp_right fun h hv => h (g3 _ hv)) (hor5.imp_right fun h hv => h (g4 _ hv))
-    (hor6.imp_right fun h hv => h (g5 _ hv)) hun g6 fun y hy h1 h2 => by
+    (hor6.imp_right fun h hv => h (g5 _ hv)) hun g6 hsg6 fun y hy h1 h2 => by
       rw [temps_gso _ _ h2, temps_gso _ _ h1, e4 y hy]
 
 end NautyVerified.Proofs.Sparse.Refine

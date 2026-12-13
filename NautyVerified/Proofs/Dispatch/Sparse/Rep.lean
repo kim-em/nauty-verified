@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Dispatch.DenseRep
 import NautyVerified.Proofs.Sparse.Init.Satisfies
 import NautyVerified.Proofs.Sparse.Refine.Marks2
+import NautyVerified.Proofs.Sparse.Refine.Wide
 import NautyVerified.Proofs.Sparse.Freedyn
 import NautyVerified.Proofs.Sparse.Targetcell.Syntax
 import NautyVerified.Proofs.Sparse.Updatecan.Rows
@@ -56,6 +57,7 @@ local notation "W3S" => Sparse.Refine.Block.work3Sz
 local notation "W4" => Sparse.Refine.Block.work4
 local notation "W4S" => Sparse.Refine.Block.work4Sz
 local notation "BIT" => Sparse.Refine.Block.bit
+local notation "NSG" => Sparse.Refine.Block.nvSgArg
 local notation "SN" => Sparse.Block.snwork
 local notation "SNS" => Sparse.Block.snworkSz
 
@@ -93,7 +95,7 @@ def sparseSlots : List Slot :=
 
 /-- The globals nausparse.c's procedures write. -/
 def sparseWGlobs : List block :=
-  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S]
+  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S, NSG]
 
 /-- nausparse.c's globals. -/
 def sparseGlobs : List block := sparseWGlobs ++ [BIT, SN, SNS]
@@ -188,11 +190,12 @@ theorem valid_of_load {m : mem} {chunk : memory_chunk} {b : block} {ofs : Z} {v 
   Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ h)
 
 /-- The scratch state: the six pairs, the globals valid, both mark invariants,
-and `HITS` (`work3`) holding naturals below `2^31` up to its capacity. -/
+`HITS` (`work3`) holding naturals below `2^31` up to its capacity, and
+`nv_sg_arg` writable. -/
 def sparseWork (m : mem) : Prop :=
   SlotsOk m sparseSlots sparseL ∧ (∀ z ∈ sparseL, Mem.valid_block m z) ∧
     (∃ c b s k, MarksAt m c b s k) ∧ (∃ c b s k, Sparse.Marks2.MarksAt m c b s k) ∧
-    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b)
+    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b) ∧ Sparse.Refine.SgArgOk m
 
 theorem vm1_inUse {m : mem} {c : Nat} {b : block} {s : Nat} {k : Nat → Int} (h : MarksAt m c b s k)
     (hc : 0 < c) : InUse m sparseSlots b := ⟨(VM1, VM1S, 2), by simp [sparseSlots], c, hc, h.dyn⟩
@@ -244,12 +247,12 @@ def sparseRep : DispatchRep sparseGe sparseOps where
     exact this
   globs_valid hw z hz := hw.2.1 z (List.mem_append_left _ hz)
   work_unch hw hu hg hk hv := by
-    obtain ⟨hs, hL, ⟨c1, b1, s1, k1, h1⟩, ⟨c2, b2, s2, k2, h2⟩, ⟨c3, b3, d3, h3⟩⟩ := hw
+    obtain ⟨hs, hL, ⟨c1, b1, s1, k1, h1⟩, ⟨c2, b2, s2, k2, h2⟩, ⟨c3, b3, d3, h3⟩, hsg⟩ := hw
     have h := hs.unch hu (fun p hp => ⟨hg _ (slot_globs hp).1, hg _ (slot_globs hp).2⟩) hk
     have hk3 := fun (hc : 0 < c3) => hk b3 ⟨(W3, W3S, 4), by simp [sparseSlots], c3, hc, d3⟩
     refine ⟨⟨h.1, fun z hz => hv z (hL z hz), ⟨c1, b1, s1, k1, ?_⟩, ⟨c2, b2, s2, k2, ?_⟩,
-      ⟨c3, b3, d3.keep hu (hg _ (by decide)) (hg _ (by decide)) fun hc => Keep.unch hu (hk3 hc), ?_⟩⟩,
-      h.2⟩
+      ⟨c3, b3, d3.keep hu (hg _ (by decide)) (hg _ (by decide)) fun hc => Keep.unch hu (hk3 hc), ?_⟩,
+      hsg.unch hu (hg _ (by decide))⟩, h.2⟩
     · exact h1.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
         fun hc => hk _ (vm1_inUse h1 hc)
     · exact h2.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
@@ -398,9 +401,21 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
       ¬ Mem.valid_block m z → p = q)
     (hm1 : ∃ c b s k, MarksAt m' c b s k) (hm2 : ∃ c b s k, Sparse.Marks2.MarksAt m' c b s k)
     (hm3 : ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b)
-    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z) : sparseRep.Step m m' out := by
+    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z)
+    (hsg : NSG ∉ Gs ∨ Sparse.Refine.SgArgOk m') : sparseRep.Step m m' out := by
   have h := slots_step hw hu hGs hPs hGq hW hout hch hfresh
-  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3⟩, h.2, hk⟩
+  have hsg' : Sparse.Refine.SgArgOk m' := by
+    rcases hsg with hg | hsg
+    · refine hw.2.2.2.2.2.unch hu fun hwz => ?_
+      have hG : NSG ∈ sparseWGlobs := by decide
+      have hL := wglobs_L hG
+      rcases hW _ hwz with h | h | h | h
+      · exact hg h
+      · exact hw.1.notin _ (inUse_sub h hPs) hL
+      · exact h (hw.2.1 _ hL)
+      · exact (hout _ h (hw.2.1 _ hL)).1 hG
+    · exact hsg
+  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hsg'⟩, h.2, hk⟩
   rcases hW z hz with h | h | h | h
   · exact .inr (.inl (hGs z h))
   · exact .inr (.inr (.inl (inUse_sub h hPs)))
@@ -459,7 +474,7 @@ theorem hits_keep {m m' : mem} (hw : sparseWork m) {W out : block → Prop} (hu 
     (hout : ∀ z, out z → Mem.valid_block m z → z ∉ sparseWGlobs ∧ ¬ InUse m sparseSlots z)
     (hP : (W3, W3S, 4) ∉ Ps) (h1 : W3 ∉ Gs) (h2 : W3S ∉ Gs) :
     ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b := by
-  obtain ⟨c, b, d, hH⟩ := hw.2.2.2.2
+  obtain ⟨c, b, d, hH⟩ := hw.2.2.2.2.1
   obtain ⟨k1, k2, k3⟩ := keep_pair hw hGs hPs hW hout (q := (W3, W3S, 4)) (by simp [sparseSlots])
     hP h1 h2
   refine ⟨c, b, d.keep hu k1 k2 fun hc => Keep.unch hu (k3 c b hc d), ?_⟩

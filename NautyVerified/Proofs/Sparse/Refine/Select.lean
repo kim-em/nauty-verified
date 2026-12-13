@@ -2,15 +2,12 @@ import NautyVerified.Proofs.Sparse.Refine.Ops
 import NautyVerified.Proofs.Sparse.Distvals.Search
 
 /-!
-# The splitter choice of `refine_sg`'s main loop
+# Queue helpers of `refine_sg`
 
-`for (i = 0; i < nactive && i < 10; ++i) if (ptn[ACTIVE[i]] <= level) break;`
-(`selectLoop`) stops at HexGraphIso's `RefineSt.position` when it finds a
-singleton among the first ten queue entries, and at `min nactive 10`
-otherwise (`position_found`, `position_none`): `wp_selectLoop`. `wp_pick` then
-takes the entry at `RefineSt.position` out of the queue as the C does
-(`ACTIVE[i] = ACTIVE[--nactive]`, `dropAt`), sets `isplit` to it and
-`trivsplit` to whether it is a singleton.
+What the wrapper's proofs still use from the old splitter choice: HexGraphIso's
+`RefineSt.position` as a scan (`scan_found`, `scan_none`, `position_found`,
+`position_none`), `eval_binop`, `queue_lt` (queue entries are vertices) and
+`wp_storeW2K` (a store into `ACTIVE`). The main loop itself is `refine_sg_pure`'s.
 -/
 
 namespace NautyVerified.Proofs.Sparse.Refine

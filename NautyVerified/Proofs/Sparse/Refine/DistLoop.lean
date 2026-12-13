@@ -42,7 +42,7 @@ theorem iterF_dist_stop {level : Nat} {s : RefineSt n} {first : Nat} (h : n ≤ 
 def DistInv (L : Loc) (G : Hex.SparseGraph n) (s0 res : RefineSt n) (m0 : mem) (le0 : temp_env)
     (first : Nat) (le : temp_env) (m : mem) : Prop :=
   ∃ s S F, DistanceState L.level s0 s first ∧ Mem m L G s S ∧ Rep L s S ∧
-    (∀ v < n, S.w3[v]! = s.hits[v]!) ∧ Tmp le L s ∧ Budget L.level s ∧ s.longcode < 2 ^ 62 ∧
+    (∀ v < n, S.w3[v]! = s.hits[v]!) ∧ Tmp le L s ∧ Budget L.level s ∧ s.longcode < 2 ^ 31 ∧
     Frame L m0 m ∧ n ≤ F + first ∧ res = (iterF (distStep L.level) F (s, first)).1 ∧
     PTree.get id.«v1» le = some (.Vint (ir first)) ∧
     ∀ x, x ∉ distTemps → x ∉ args → x ≠ id.longcode → x ≠ id.nactive →
@@ -52,7 +52,7 @@ theorem wp_distLoop (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : 
     {s0 res : RefineSt n} (hv0 : s0.Valid L.level) (hd : ∀ v, v < n → s0.hits[v]! ≤ n)
     (h0 : DistInv L G s0 res m le 0 le m)
     (hQ : ∀ le' m' S, Mem m' L G res S → Rep L res S → (∀ v < n, S.w3[v]! = res.hits[v]!) →
-      Tmp le' L res → DistanceState L.level s0 res n → Budget L.level res → res.longcode < 2 ^ 62 →
+      Tmp le' L res → DistanceState L.level s0 res n → Budget L.level res → res.longcode < 2 ^ 31 →
       Frame L m m' →
       (∀ x, x ∉ distTemps → x ∉ args → x ≠ id.longcode → x ≠ id.nactive →
         PTree.get x le' = PTree.get x le) →
@@ -119,7 +119,7 @@ theorem wp_distLoop (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : 
             rw [this, Nat.add_sub_cancel_left, Nat.add_sub_cancel] at hend
             exact hsg hend
         wp_step; wp_step; wp_step
-        refine wp_mash ht.longcode hc (show Exec.evalExpr sge empty_env le' m' (tv id.«v1») = _ from hv1)
+        refine wp_mash ht.longcode (by omega) (show Exec.evalExpr sge empty_env le' m' (tv id.«v1») = _ from hv1)
           rfl (by omega) ?_
         simp only [E0_append]
         have ht2 := ht.hash first

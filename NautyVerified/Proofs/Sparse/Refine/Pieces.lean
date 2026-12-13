@@ -118,7 +118,7 @@ structure After {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (t : RefineSt n)
   rep : Rep L t S'
   frame : Frame L m m'
   tmp : Tmp le' L t
-  code : t.longcode < 2 ^ 62
+  code : t.longcode < 2 ^ 31
   temps : ∀ x, x ∉ temps → x ∉ args → x ≠ id.longcode → x ≠ id.nactive →
     PTree.get x le' = PTree.get x le
 
@@ -132,7 +132,7 @@ def CountPass : Prop :=
   ∀ {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {Q : Post} {le : temp_env} {m : mem}
     {s : RefineSt n} {S : Scr} {first : Nat},
     Ok n L → Mem m L G s S → Rep L s S → Tmp le L (s.hash first) → s.Valid L.level →
-    Budget L.level s → s.longcode < 2 ^ 62 →
+    Budget L.level s → s.longcode < 2 ^ 31 →
     (∀ v < n, S.w3[v]! = s.hits[v]!) →
     IsCell s.ptn L.level first (s.cellend[first]! + 1 - first) → first < s.cellend[first]! →
     s.cellend[first]! < n →

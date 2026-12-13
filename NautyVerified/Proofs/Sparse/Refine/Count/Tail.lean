@@ -163,11 +163,11 @@ abbrev bigS (d : Bool) : statement :=
 
 theorem wp_big {Q : Post} {le : temp_env} {m : mem} {d : Bool} (hok : Ok n L) (ht : Tmp le L t)
     {first v2 v3 : Nat} (h12 : first + 1 ≤ v2) (h23 : v2 ≤ v3) (h3n : v3 ≤ n) (hq : 1 ≤ t.queue.size)
-    (hqn : t.queue.size ≤ n) (hc : t.longcode < 2 ^ 62)
+    (hqn : t.queue.size ≤ n) (hc : t.longcode < 2 ^ 31)
     (hv1 : PTree.get id.«v1» le = some (.Vint (ir first)))
     (hv2 : PTree.get id.«v2» le = some (.Vint (ir v2)))
     (hv3 : PTree.get id.«v3» le = some (.Vint (ir v3)))
-    (hQ : ∀ le', Tmp le' L (big first d t v2 v3).1 → (big first d t v2 v3).1.longcode < 2 ^ 62 →
+    (hQ : ∀ le', Tmp le' L (big first d t v2 v3).1 → (big first d t v2 v3).1.longcode < 2 ^ 31 →
       PTree.get id.«bigpos» le' = some (.Vint (ir (bpInt (big first d t v2 v3).2.1))) →
       PTree.get id.«bigsize» le' = some (.Vint (ir (big first d t v2 v3).2.2)) →
       (∀ x, x ≠ id.«bigpos» → x ≠ id.«bigsize» → x ≠ id.longcode → PTree.get x le' = PTree.get x le) →
@@ -206,7 +206,7 @@ theorem wp_big {Q : Post} {le : temp_env} {m : mem} {d : Bool} (hok : Ok n L) (h
       simp only [seqPost, after_E0, E0_append]
       have ht2 := ht1.set (x := id.«bigsize») (.Vint (ir ((v3 - v2 : Nat) : Int))) (by decide)
       wp_step; wp_step
-      refine wp_mash (i := v3 - v2) ht2.longcode hc (show Exec.evalExpr sge empty_env _ m (tv id.«bigsize») = _ by
+      refine wp_mash (i := v3 - v2) ht2.longcode (by omega) (show Exec.evalExpr sge empty_env _ m (tv id.«bigsize») = _ by
         simp only [Exec.evalExpr, temps_gss]) rfl (by omega) ?_
       refine hQ _ (ht2.hash _) ?_ ?_ ?_ ?_
       · show Hex.GraphIso.Nauty.mash _ _ < _
@@ -291,11 +291,11 @@ theorem replace_some (first : Nat) (d : Bool) (s : RefineSt n) (pos : Nat) :
 theorem wp_replace {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t5 : ident} (h5 : TT t5)
     (hok : Ok n L) (hm : Mem m L G t S) (hr : Rep L t S) (ht : Tmp le L t) {first : Nat}
     {bp : Option Nat} (hf : first < n) (hqs : t.queue.size ≤ n) (hbp : ∀ p, bp = some p → p < t.queue.size)
-    (hqe : ∀ i < t.queue.size, t.queue[i]! < n) (hc : t.longcode < 2 ^ 62)
+    (hqe : ∀ i < t.queue.size, t.queue[i]! < n) (hc : t.longcode < 2 ^ 31)
     (hv1 : PTree.get id.«v1» le = some (.Vint (ir first)))
     (hbpv : PTree.get id.«bigpos» le = some (.Vint (ir (bpInt bp))))
     (hQ : ∀ le' m' S', After2 L G S m le [t5] (replace first d t bp) le' m' S' →
-      (replace first d t bp).longcode < 2 ^ 62 → Q.normal E0 empty_env le' m') :
+      (replace first d t bp).longcode < 2 ^ 31 → Q.normal E0 empty_env le' m') :
     Wp xi sge F (replaceS d t5) Q empty_env le m := by
   have hnl := hok.nlt
   have hc2 := hok.c2

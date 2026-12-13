@@ -104,6 +104,7 @@ abbrev «vm2» : Common.AST.ident := sparse.id.«vm2»
 abbrev «vm1sz» : Common.AST.ident := sparse.id.«vm1sz»
 abbrev «vm2sz» : Common.AST.ident := sparse.id.«vm2sz»
 abbrev «elen» : Common.AST.ident := sparse.id.«elen»
+abbrev «nde» : Common.AST.ident := sparse.id.«nde»
 abbrev «mv1» : Common.AST.ident := sparse.id.«mv1»
 abbrev «mv2» : Common.AST.ident := sparse.id.«mv2»
 end id
@@ -697,7 +698,7 @@ abbrev tail : statement :=
                                       (.Ederef
                                         (.Ecast (pv id.«g») (tptr (Tstruct id.«_1406» noattr)))
                                         (Tstruct id.«_1406» noattr))
-                                      id.«elen»
+                                      id.«nde»
                                       tulong)))
                                 (.Ssequence
                                   (sk

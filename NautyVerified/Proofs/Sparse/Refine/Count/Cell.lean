@@ -199,7 +199,7 @@ theorem wp_inner {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t1 t2 t3 t4 t5
     (hv1t : id.«v1» ∉ fragTemps tv0 tv1) (hok : Ok n L) (hm : Mem m L G t S) (hr : Rep L t S)
     (ht : Tmp le L t) {first v2 v3 last : Nat} (h12 : first + 1 ≤ v2) (h23 : v2 ≤ v3) (h3l : v3 ≤ last)
     (hl : last ≤ n) (hlab : ∀ q < n, t.lab[q]! < n) (hsz : t.lab.size = n)
-    (hcs : t.cellstart.size = n) (hps : t.ptn.size = n) (hc : t.longcode < 2 ^ 62)
+    (hcs : t.cellstart.size = n) (hps : t.ptn.size = n) (hc : t.longcode < 2 ^ 31)
     (hhits : ∀ v < n, S.w3[v]! = t.hits[v]!) (hqe : ∀ i < t.queue.size, t.queue[i]! < n)
     (hfin : (finRes L.level first last d t v2 v3).queue.size ≤ n)
     (hfl : ∀ q < n, (finRes L.level first last d t v2 v3).lab[q]! < n)
@@ -209,7 +209,7 @@ theorem wp_inner {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t1 t2 t3 t4 t5
     (hj : PTree.get id.«j» le = some (.Vint (ir last)))
     (hQ : ∀ le' m' S', After2 L G S m le (innerTemps t1 t2 t3 t4 t5 tv0 tv1)
       (finRes L.level first last d t v2 v3) le' m' S' →
-      (finRes L.level first last d t v2 v3).longcode < 2 ^ 62 → Q.normal E0 empty_env le' m') :
+      (finRes L.level first last d t v2 v3).longcode < 2 ^ 31 → Q.normal E0 empty_env le' m') :
     Wp xi sge F (innerG d t1 t2 t3 t4 t5 (fragG d tv0 (runLoopG tv1))) Q empty_env le m := by
   have hnl := hok.nlt
   rw [innerG_eq]
@@ -358,7 +358,7 @@ theorem wp_cellG {d : Bool} {tr tm tc t1 t2 t3 t4 t5 tv0 tv1 : ident}
     (hT : CellT d tr tm tc t1 t2 t3 t4 t5 tv0 tv1) {n : Nat} {L : Loc} {G : Hex.SparseGraph n}
     {Q : Post} {le : temp_env} {m : mem} {s : RefineSt n} {S : Scr} {first : Nat}
     (hok : Ok n L) (hm : Mem m L G s S) (hr : Rep L s S) (ht : Tmp le L (s.hash first))
-    (hv : s.Valid L.level) (hb : Budget L.level s) (hc : s.longcode < 2 ^ 62)
+    (hv : s.Valid L.level) (hb : Budget L.level s) (hc : s.longcode < 2 ^ 31)
     (hh : ∀ v < n, S.w3[v]! = s.hits[v]!)
     (hcell : IsCell s.ptn L.level first (s.cellend[first]! + 1 - first)) (hlt : first < s.cellend[first]!)
     (hce : s.cellend[first]! < n)
@@ -387,7 +387,7 @@ theorem wp_cellG {d : Bool} {tr tm tc t1 t2 t3 t4 t5 tv0 tv1 : ident}
   have hlen : first + (last - first) = last := by omega
   have hk : Keys n L s0 S first (last - first) :=
     ⟨hcell, by omega, hlabn, hh, fun q h1 h2 => hkey' q h1 (by omega)⟩
-  have hc0 : s0.longcode < 2 ^ 62 :=
+  have hc0 : s0.longcode < 2 ^ 31 :=
     Nat.lt_of_lt_of_le (NautyVerified.Proofs.Refine.mash_lt _ _) (by decide)
   have hsub := hT.hsub
   have hin : ∀ x, x ∈ [id.«v1», id.«v2», id.«v3», id.«w2», id.«j», tr, tc] ++ minTemps tm ++
@@ -532,7 +532,7 @@ theorem wp_cellG {d : Bool} {tr tm tc t1 t2 t3 t4 t5 tv0 tv1 : ident}
       · have := hmin.tw2; simp only at this; rw [cw_of_lt hmb2] at this; exact this
     apply wp_seq
     wp_step; wp_step
-    refine wp_mash (i := if d then W2 else W1) ht6.longcode hc0
+    refine wp_mash (i := if d then W2 else W1) ht6.longcode (Nat.lt_trans hc0 (by decide))
       (show Exec.evalExpr sge empty_env le6 m6 (tv _) = _ from hw6) rfl
       (by cases d <;> simp only [ite_true, ite_false, Bool.false_eq_true] <;> omega) ?_
     simp only [seqPost, after_E0, E0_append]
@@ -567,7 +567,7 @@ theorem wp_cellG {d : Bool} {tr tm tc t1 t2 t3 t4 t5 tv0 tv1 : ident}
       · rw [hmin.win.out q (by omega)]; exact hlabn q hq
     have hj6 : PTree.get id.«j» le8 = some (.Vint (ir last)) := by rw [ho8 _ (by decide)]; exact hmin.tj
     have hI : ∀ Q' : Post, (∀ le' m' S', After2 L G S m6 le8 (innerTemps t1 t2 t3 t4 t5 tv0 tv1)
-        (finRes L.level first last d t8 V2 V3) le' m' S' → (finRes L.level first last d t8 V2 V3).longcode < 2 ^ 62 →
+        (finRes L.level first last d t8 V2 V3) le' m' S' → (finRes L.level first last d t8 V2 V3).longcode < 2 ^ 31 →
         Q'.normal E0 empty_env le' m') →
         Wp xi sge F (innerG d t1 t2 t3 t4 t5 (fragG d tv0 (runLoopG tv1))) Q' empty_env le8 m6 :=
       fun Q' hQ' => wp_inner (t := t8) hT.h1 hT.h2 hT.h3 hT.h4 hT.h5 hT.hfrag hT.hv1f hok
@@ -578,7 +578,7 @@ theorem wp_cellG {d : Bool} {tr tm tc t1 t2 t3 t4 t5 tv0 tv1 : ident}
         (by rw [ho8 _ (by decide), hmin.temps _ (v1_not hT.htm)]; exact hv15)
         (by rw [ho8 _ (by decide)]; exact hmin.tv2) (by rw [ho8 _ (by decide)]; exact hmin.tv3) hj6 hQ'
     have hfin : ∀ le' m' S', After2 L G S m6 le8 (innerTemps t1 t2 t3 t4 t5 tv0 tv1)
-        (finRes L.level first last d t8 V2 V3) le' m' S' → (finRes L.level first last d t8 V2 V3).longcode < 2 ^ 62 →
+        (finRes L.level first last d t8 V2 V3) le' m' S' → (finRes L.level first last d t8 V2 V3).longcode < 2 ^ 31 →
         After L G (finRes L.level first last d t8 V2 V3) cellTemps le m le' m' S' ∧ Keeps S S' :=
       fun le' m' S' ⟨hm', hr', ht', hf', hk', ho'⟩ hc' => ⟨⟨hm', hr', hmin.frame.trans hf', ht', hc',
         fun x hx _ h1 h2 => by

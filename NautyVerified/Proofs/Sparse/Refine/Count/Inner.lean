@@ -78,7 +78,7 @@ theorem big_fields (first : Nat) (d : Bool) (s : RefineSt n) (v2 v3 : Nat) :
       (big first d s v2 v3).1.hits = s.hits ∧ (big first d s v2 v3).1.cellstart = s.cellstart ∧
       (big first d s v2 v3).1.ptn = s.ptn ∧ (big first d s v2 v3).1.numcells = s.numcells ∧
       (big first d s v2 v3).1.active = s.active ∧
-      (s.longcode < 2 ^ 62 → (big first d s v2 v3).1.longcode < 2 ^ 62) := by
+      (s.longcode < 2 ^ 31 → (big first d s v2 v3).1.longcode < 2 ^ 31) := by
   unfold big
   split
   · cases d
@@ -92,7 +92,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t4 t5 tv0 tv1 :
     (hv1t : id.«v1» ∉ fragTemps tv0 tv1)
     (hr : Rep L t S) (ht : Tmp le L t) {first v2 v3 last : Nat} (h12 : first + 1 ≤ v2) (h23 : v2 ≤ v3)
     (h3l : v3 < last) (hl : last ≤ n) (hlab : ∀ q < n, t.lab[q]! < n) (hsz : t.lab.size = n)
-    (hcs : t.cellstart.size = n) (hps : t.ptn.size = n) (hc : t.longcode < 2 ^ 62)
+    (hcs : t.cellstart.size = n) (hps : t.ptn.size = n) (hc : t.longcode < 2 ^ 31)
     (hhits : ∀ v < n, S.w3[v]! = t.hits[v]!) (hqe : ∀ i < t.queue.size, t.queue[i]! < n)
     (hfin : (restRes L.level first last d t v2 v3).queue.size ≤ n)
     (hfl : ∀ q < n, (restRes L.level first last d t v2 v3).lab[q]! < n)
@@ -102,7 +102,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t4 t5 tv0 tv1 :
     (hj : PTree.get id.«j» le = some (.Vint (ir last)))
     (hQ : ∀ le' m' S', After2 L G S m le ([t4, t5, id.«bigpos», id.«bigsize»] ++ fragTemps tv0 tv1)
       (restRes L.level first last d t v2 v3) le' m' S' →
-      (restRes L.level first last d t v2 v3).longcode < 2 ^ 62 → Q.normal E0 empty_env le' m') :
+      (restRes L.level first last d t v2 v3).longcode < 2 ^ 31 → Q.normal E0 empty_env le' m') :
     Wp xi sge F (restS d t4 t5 tv0 tv1) Q empty_env le m := by
   have hnl := hok.nlt
   let s1 := hashIf (!d) t v3
@@ -114,7 +114,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {d : Bool} {t4 t5 tv0 tv1 :
       replace first d (iterF (fragStep L.level last d) (last - v3) st).1
         (iterF (fragStep L.level last d) (last - v3) st).2.1 := rfl
   have hs1 : s1.lab = t.lab ∧ s1.hits = t.hits ∧ s1.queue = t.queue ∧ s1.cellstart = t.cellstart ∧
-      s1.ptn = t.ptn ∧ s1.active = t.active ∧ s1.longcode < 2 ^ 62 := by
+      s1.ptn = t.ptn ∧ s1.active = t.active ∧ s1.longcode < 2 ^ 31 := by
     cases d
     · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl,
         Nat.lt_of_lt_of_le (NautyVerified.Proofs.Refine.mash_lt _ _) (by decide)⟩

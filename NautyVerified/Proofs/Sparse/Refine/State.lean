@@ -134,6 +134,10 @@ structure Ok (n : Nat) (L : Loc) : Prop where
   c4 : n ≤ L.c4
   mc1 : n ≤ L.mc1
   mc2 : n ≤ L.mc2
+  /-- `nv_sg_arg` is none of the written blocks. -/
+  sgw : ∀ z ∈ L.wblocks, z ≠ Block.nvSgArg
+  /-- `nv_sg_arg` is none of the read blocks. -/
+  sgr : ∀ z ∈ L.rblocks, z ≠ Block.nvSgArg
 
 /-- The contents of `refine_sg`'s scratch arrays and of the active set. -/
 structure Scr where

@@ -59,7 +59,7 @@ kernel_rfl refW_dec : decide (∀ y ∈ scrGlobals ++ [Sparse.Block.vmark1Val, S
 /-- The `HITS` pair's `DynAt` agrees with `sparseWork`'s, so its contents are `HitsOk`. -/
 theorem hits_at {m : mem} (hw : sparseWork m) {c : Nat} {b : block} (d : DynAt m W3 W3S 4 c b) :
     HitsOk m c b := by
-  obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2
+  obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2.1
   have e := d.same_cap d3
   by_cases hc : 0 < c
   · rw [← d.same_block d3 hc, ← e]; exact hH3
@@ -142,10 +142,10 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
   have hend : ptn[n - 1]! ≤ level := by have := hok.ptnEnd; simp only [hptnSz] at this; exact this
   refine ⟨_, Satisfies.grow (Sparse.Refine.refine_sg_satisfies G' L lab ptn active numcells),
     ⟨hargs, hSep, hg, hl, hp, hnc, hact, hk, ⟨d1, d2, d3, d4, hits_at hw d3, ⟨_, _, hM1⟩, ⟨_, _, hM2⟩⟩,
-      hc.tables, hc.etables.left, hperm, hptnSz, hend, hps, hncl, hact1, hcard⟩, ?_⟩
+      hc.tables, hc.etables.left, hw.2.2.2.2.2, hperm, hptnSz, hend, hps, hncl, hact1, hcard⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, hlab', hptn', hnc', hact', hk', ⟨c1', b1', c2', b2', c3', b3', c4', b4', mc1',
     mb1', mc2', mb2', hscr', hok', hn1, hn2, hn3, hn4, hn5, hn6, e1, e2, e3, e4, e5, e6⟩, hu, hkp,
-    hv⟩, -⟩
+    hv, hsg'⟩, -⟩
   have hbcW : ¬ (bc ∈ L.cblocks ∨ proSet L m bc) := by
     have hbc : bc ∈ [bg, gl.bv, gl.bd, gl.be] ++ [bl, bp, bn, bc, ba, bk] := by simp
     rintro (h | h | h | h | h | h)
@@ -183,7 +183,7 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
   have cp : ∀ {c : Nat}, n ≤ c → 0 < c := fun h => by have := hc.n0; omega
   refine ⟨rfl, hlab', hptn', hnc', ⟨cv, hcnt.unch hu hbcW⟩, hact', hk', sparse_step hw hv hu
     sparseWGlobs sparseSlots (fun _ h => h) (fun _ h => h) (fun q hq hn => absurd hq hn) hW hout
-    ?_ ?_ ⟨_, _, _, _, hM1'⟩ ⟨_, _, _, _, hM2'⟩ ⟨c3', b3', hscr'.d3, hscr'.w3⟩ ?_⟩
+    ?_ ?_ ⟨_, _, _, _, hM1'⟩ ⟨_, _, _, _, hM2'⟩ ⟨c3', b3', hscr'.d3, hscr'.w3⟩ ?_ (.inr hsg')⟩
   · intro p hp
     simp only [sparseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl

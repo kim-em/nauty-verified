@@ -69,7 +69,8 @@ abbrev distTest : statement :=
 
 /-- The test: `t728` holds `distCond`. -/
 theorem wp_distTest {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {S : Scr} (hok : Ok n L)
-    (hm : Mem m L G t S) (hr : Rep L t S) (ht : Tmp le L t) (hv : t.Valid L.level)
+    (hm : Mem m L G t S) (hrq : ∀ i < t.queue.size, S.w2 i = .Vint (ir t.queue[i]!))
+    (hps : ∀ i < n, t.ptn[i]! < 2147483648) (ht : Tmp le L t) (hv : t.Valid L.level)
     (hnc : t.numcells ≤ 2 * n)
     (hQ : ∀ v726 v727, Q.normal E0 empty_env (PTree.set (idOf 728) (Val.of_bool (distCond L.level t))
       (PTree.set (idOf 727) v727 (PTree.set (idOf 726) v726 le))) m) :
@@ -94,13 +95,13 @@ theorem wp_distTest {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {S : S
     · rw [show decide ((t.queue.size : Int) = 1) = true from decide_eq_true (by omega)]
       simp (config := {decide := true}) only [Val.of_bool, cop, ite_true]
       have hq0 := queue_lt hv (show 0 < t.queue.size by omega)
-      have hp0 := hr.ptnSmall _ hq0
+      have hp0 := hps _ hq0
       wp_step; wp_step
       apply wp_set_eval
       have ht1 := ht.set (x := idOf 726) Vtrue (by decide)
       have hw := eval_gw2 (le := PTree.set (idOf 726) Vtrue le) (S := S) hok hm
         (a := ci 0 tint) (c := 0) rfl rfl (by have := hok.c2; omega)
-      rw [hr.queue 0 (by omega)] at hw
+      rw [hrq 0 (by omega)] at hw
       rw [Exec.evalExpr, eval_binop (eval_ptn hok hm ht1 hw rfl hq0)
         (show Exec.evalExpr sge empty_env _ m (tv id.«level») = _ from ht1.level)]
       simp only [typeof, cop, cast_b]

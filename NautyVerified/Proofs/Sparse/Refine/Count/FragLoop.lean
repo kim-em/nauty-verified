@@ -156,7 +156,7 @@ theorem wp_fragBody {Q : Post} {le : temp_env} {m : mem} {d : Bool} {tv0 tv1 : i
     (htv : FragT tv0 tv1) (hok : Ok n L) {s : RefineSt n} {bp : Option Nat} {bs k last : Nat}
     (hm : Mem m L G s S) (hr : Rep L s S) (ht : Tmp le L s)
     (hlab : ∀ q < n, s.lab[q]! < n) (hhits : ∀ v < n, S.w3[v]! = s.hits[v]!)
-    (hcs : s.cellstart.size = n) (hps : s.ptn.size = n) (hc : s.longcode < 2 ^ 62)
+    (hcs : s.cellstart.size = n) (hps : s.ptn.size = n) (hc : s.longcode < 2 ^ 31)
     (hbs : bs ≤ n) (hk : k + 1 < last) (hlast : last ≤ n) (hq : s.queue.size < n)
     (hkv : PTree.get id.«k» le = some (.Vint (ir k)))
     (hj : PTree.get id.«j» le = some (.Vint (ir last)))
@@ -229,7 +229,7 @@ theorem wp_fragBody {Q : Post} {le : temp_env} {m : mem} {d : Bool} {tv0 tv1 : i
   let w := s.hits[s.lab[k + 1]!]!
   have hwl : w < 2147483648 := by have := hr.w3small _ hlk; rw [hhits _ hlk] at this; exact this
   have ht5 := ht4.set (x := id.«w3») (.Vint (ir w)) (by decide)
-  have hc3 : s3.longcode < 2 ^ 62 := by
+  have hc3 : s3.longcode < 2 ^ 31 := by
     show (hashIf d _ k).longcode < _
     exact hashIf_code hc
   refine wp_optMash (t := s3) (!d) ht5 hc3 (show Exec.evalExpr sge empty_env _ m3 (tv id.«w3») = _ by
@@ -416,7 +416,7 @@ structure FragOk (n : Nat) (lab hits : Array Nat) (st : RefineSt n × Option Nat
   hits : st.1.hits = hits
   cs : st.1.cellstart.size = n
   ps : st.1.ptn.size = n
-  code : st.1.longcode < 2 ^ 62
+  code : st.1.longcode < 2 ^ 31
   bp : ∀ p, st.2.1 = some p → p < st.1.queue.size
   bs : st.2.2.1 ≤ n
   qe : ∀ i < st.1.queue.size, st.1.queue[i]! < n
@@ -425,7 +425,7 @@ theorem fragPre_fields (level : Nat) (d : Bool) (s : RefineSt n) (k : Nat) :
     (fragPre level d s k).lab = s.lab ∧ (fragPre level d s k).hits = s.hits ∧
       (fragPre level d s k).cellstart = s.cellstart ∧ (fragPre level d s k).ptn = s.ptn.set! k level ∧
       (fragPre level d s k).queue = s.queue.push (k + 1) ∧
-      (fragPre level d s k).longcode < 2 ^ 62 ∨ ((fragPre level d s k).lab = s.lab ∧
+      (fragPre level d s k).longcode < 2 ^ 31 ∨ ((fragPre level d s k).lab = s.lab ∧
         (fragPre level d s k).hits = s.hits ∧ (fragPre level d s k).cellstart = s.cellstart ∧
         (fragPre level d s k).ptn = s.ptn.set! k level ∧ (fragPre level d s k).queue = s.queue.push (k + 1) ∧
         (fragPre level d s k).longcode = s.longcode) := by
@@ -450,12 +450,12 @@ theorem FragOk.next {level last : Nat} {d : Bool} {lab hits : Array Nat} {s : Re
   obtain ⟨hRq, -, hR2a, hR2b⟩ := hRf
   have hpre : (fragPre level d s k).lab = s.lab ∧ (fragPre level d s k).hits = s.hits ∧
       (fragPre level d s k).cellstart = s.cellstart ∧ (fragPre level d s k).ptn = s.ptn.set! k level ∧
-      (fragPre level d s k).queue = s.queue.push (k + 1) ∧ (fragPre level d s k).longcode < 2 ^ 62 := by
+      (fragPre level d s k).queue = s.queue.push (k + 1) ∧ (fragPre level d s k).longcode < 2 ^ 31 := by
     rcases fragPre_fields level d s k with h' | ⟨h1, h2, h3, h4, h5, h6⟩
     · exact h'
     · exact ⟨h1, h2, h3, h4, h5, h6 ▸ h.code⟩
   obtain ⟨p1, p2, p3, p4, p5, p6⟩ := hpre
-  have hs : (R.1.lab = lab ∧ R.1.hits = hits ∧ R.1.ptn.size = n ∧ R.1.longcode < 2 ^ 62 ∧
+  have hs : (R.1.lab = lab ∧ R.1.hits = hits ∧ R.1.ptn.size = n ∧ R.1.longcode < 2 ^ 31 ∧
       R.1.queue = s.queue.push (k + 1)) ∧ R.1.cellstart.size = n := by
     rw [hR1]
     exact ⟨⟨p1.trans h.lab, p2.trans h.hits, by rw [p4]; simp [h.ps], p6, p5⟩, by rw [hcs, p3]; exact h.cs⟩

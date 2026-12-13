@@ -31,11 +31,27 @@ attribute [local instance] NautyEnv.sparse
 
 variable {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
 
-/-- The pointer and size globals of the work and mark arrays. -/
+/-- The pointer and size globals of the work and mark arrays, and `nv_sg_arg`, the
+argument struct of `refine_sg_pure`. -/
 def scrGlobals : List block :=
   [Sparse.Block.work1, Sparse.Block.work1Sz, Block.work2, Block.work2Sz, Block.work3,
    Block.work3Sz, Block.work4, Block.work4Sz, Sparse.Block.vmark1, Sparse.Block.vmark1Sz,
-   Block.vmark2, Block.vmark2Sz]
+   Block.vmark2, Block.vmark2Sz, Block.nvSgArg]
+
+/-- `nv_sg_arg`'s 480 bytes are writable. -/
+def SgArgOk (m : mem) : Prop :=
+  Mem.range_perm m Block.nvSgArg (zOfInt 0) (zOfInt 480) .Cur .Writable
+
+theorem SgArgOk.keep {m m' : mem} (h : SgArgOk m) (hk : Keep m m' Block.nvSgArg) : SgArgOk m' :=
+  fun o ho => hk.perm o _ (h o ho)
+
+theorem SgArgOk.unch {m m' : mem} {S : block → Prop} (h : SgArgOk m) (hu : Unch m m' S)
+    (hn : ¬ S Block.nvSgArg) : SgArgOk m' :=
+  h.keep (Keep.unch hu hn)
+
+theorem SgArgOk.valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgArg :=
+  Mem.perm_valid_block _ _ _ _ _ (h (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; simp only [intOfZ_zOfInt]; omega,
+    by change intOfZ _ < intOfZ _; simp only [intOfZ_zOfInt]; omega⟩)
 
 /-- The caller's blocks `refine_sg` writes. -/
 def Loc.cblocks (L : Loc) : List block := [L.bl, L.bp, L.bn, L.ba, L.bk]
@@ -212,8 +228,47 @@ theorem Mem.swap4 {m m' : mem} {W : block → Prop} (hok : Ok n L) (hm : Mem m L
         erw [hu.load _ _ _ (nr (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by decide) (by decide))]
         exact hm.left q hq }
 
+/-- Memory unchanged on `L`'s blocks. -/
+theorem Mem.unch {m m' : mem} {W : block → Prop} (hm : Mem m L G t S) (hu : Unch m m' W)
+    (hw : ∀ z ∈ L.wblocks, ¬ W z) (hr : ∀ z ∈ L.rblocks, ¬ W z) : Mem m' L G t S :=
+  { graph := hm.graph.unch hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+    lab := hm.lab.unch hu (hw _ (by simp [Loc.wblocks]))
+    ptn := hm.ptn.unch hu (hw _ (by simp [Loc.wblocks]))
+    nc := hm.nc.unch hu (hw _ (by simp [Loc.wblocks]))
+    act := hm.act.unch hu (hw _ (by simp [Loc.wblocks]))
+    actRep := hm.actRep
+    code := let ⟨kv, hkv⟩ := hm.code; ⟨kv, hkv.unch hu (hw _ (by simp [Loc.wblocks]))⟩
+    d1 := hm.d1.keep hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (fun _ => Keep.unch hu (hw _ (by simp [Loc.wblocks])))
+    d2 := hm.d2.keep hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (fun _ => Keep.unch hu (hw _ (by simp [Loc.wblocks])))
+    d3 := hm.d3.keep hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (fun _ => Keep.unch hu (hw _ (by simp [Loc.wblocks])))
+    d4 := hm.d4.keep hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (fun _ => Keep.unch hu (hw _ (by simp [Loc.wblocks])))
+    w1 := hm.w1.unch hu (hw _ (by simp [Loc.wblocks]))
+    w2 := hm.w2.unch hu (hw _ (by simp [Loc.wblocks]))
+    w3 := hm.w3.unch hu (hw _ (by simp [Loc.wblocks]))
+    hi := hm.hi.unch hu (hw _ (by simp [Loc.wblocks]))
+    w4 := hm.w4.unch hu (hw _ (by simp [Loc.wblocks]))
+    k1 := hm.k1.unch hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (hw _ (by simp [Loc.wblocks])) (fun _ => hw _ (by simp [Loc.wblocks]))
+    k2 := hm.k2.unch hu (hr _ (by simp [Loc.rblocks])) (hr _ (by simp [Loc.rblocks]))
+      (hw _ (by simp [Loc.wblocks])) (fun _ => hw _ (by simp [Loc.wblocks]))
+    bit := fun q hq => by rw [hu.load _ _ _ (hr _ (by simp [Loc.rblocks]))]; exact hm.bit q hq
+    left := fun q hq => by
+      erw [hu.load _ _ _ (hr (NautyEnv.leftbit : block) (by simp [Loc.rblocks]))]
+      exact hm.left q hq }
+
+/-- A change of `nv_sg_arg` alone keeps `Mem`. -/
+theorem Mem.sgArg {m m' : mem} (hok : Ok n L) (hm : Mem m L G t S) (hu : Unch m m' (· = Block.nvSgArg)) :
+    Mem m' L G t S :=
+  hm.unch hu (fun z hz => hok.sgw z hz) (fun z hz => hok.sgr z hz)
+
 /-- `Ok` with `work4` at a block that is the old one or new to memory. -/
 theorem Ok.with4 {m : mem} (hok : Ok n L) (hm : Mem m L G t S) (hbe : Mem.valid_block m L.be)
+    (hsv : Mem.valid_block m Block.nvSgArg)
     {c4 : Nat} {b4 : block} (hc : n ≤ c4) (hb : (c4 = L.c4 ∧ b4 = L.b4) ∨ ¬ Mem.valid_block m b4) :
     Ok n (L.with4 b4 c4) := by
   rcases hb with ⟨rfl, rfl⟩ | hnv
@@ -221,7 +276,14 @@ theorem Ok.with4 {m : mem} (hok : Ok n L) (hm : Mem m L G t S) (hbe : Mem.valid_
   have hwv := hm.wvalid hok
   have hrv := hm.rvalid hok hbe
   have hne : ∀ z ∈ L.wblocks, z ≠ b4 := fun z hz e => hnv (e ▸ hwv z hz)
-  refine { hok with wdistinct := ?_, rw := ?_, c4 := hc }
+  refine { hok with wdistinct := ?_, rw := ?_, c4 := hc, sgw := ?_ }
+  rotate_right
+  · intro z hz
+    simp only [Loc.with4, Loc.wblocks, List.mem_cons, List.mem_nil_iff, or_false] at hz
+    rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | (intro e; exact hnv (e ▸ hsv))
+      | exact hok.sgw _ (by simp [Loc.wblocks])
   · have d := hok.wdistinct
     simp only [Loc.wblocks, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false,
       forall_eq_or_imp, forall_eq] at d hne ⊢
