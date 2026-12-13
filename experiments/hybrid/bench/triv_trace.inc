@@ -4,8 +4,9 @@
    it is among the first NV_FIRST calls, is sampled (every NV_EVERY-th), or took a rare path
    (a category with fewer than NV_RARE dumps so far), and n <= NV_MAXN. Records go to
    $NV_TRACE. The graph is dumped as "G hex" before the first record that sees new graph
-   contents. Record format: "R level m n split1 hint longcode", 5 hex lines (lab, ptn,
-   *numcells, count, active), "A ret hint cov...", 5 hex lines, "E"; at exit
+   contents. Record format: "R level m n split1 hint longcode", 6 hex lines (lab, ptn,
+   *numcells, count, active, posp = bucket + (n+2)), "A ret hint cov...", 6 hex lines, "E";
+   at exit
    "T calls cov-totals...". */
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,9 +61,9 @@ static void nv_report(void)
 long nv_trace_triv(struct nv_triv *a)
 {
     size_t n = (size_t)a->n, m = (size_t)a->m, i;
-    size_t len[5];
-    const unsigned char *ptr[5];
-    unsigned char *before[5];
+    size_t len[6];
+    const unsigned char *ptr[6];
+    unsigned char *before[6];
     long cov0[NV_NCOV], ret;
     int c, rare = 0, dump;
 
@@ -77,7 +78,8 @@ long nv_trace_triv(struct nv_triv *a)
     len[2] = 4;   ptr[2] = (void*)a->numcells;
     len[3] = 4*n; ptr[3] = (void*)a->count;
     len[4] = 8*m; ptr[4] = (void*)a->active;
-    for (i = 0; i < 5; ++i) before[i] = nv_dup(ptr[i], len[i]);
+    len[5] = 4*n; ptr[5] = (void*)(a->bucket + (n + 2));
+    for (i = 0; i < 6; ++i) before[i] = nv_dup(ptr[i], len[i]);
     memcpy(cov0, nv_cov, sizeof cov0);
     struct nv_triv s0 = *a;
 
@@ -102,13 +104,13 @@ long nv_trace_triv(struct nv_triv *a)
         }
         fprintf(nv_out, "R %d %d %d %d %d %ld\n", s0.level, s0.m, s0.n, s0.split1, s0.hint,
                 s0.longcode);
-        for (i = 0; i < 5; ++i) nv_hex(before[i], len[i]);
+        for (i = 0; i < 6; ++i) nv_hex(before[i], len[i]);
         fprintf(nv_out, "A %ld %d", ret, a->hint);
         for (c = 0; c < NV_NCOV; ++c) fprintf(nv_out, " %ld", nv_cov[c] - cov0[c]);
         fputc('\n', nv_out);
-        for (i = 0; i < 5; ++i) nv_hex(ptr[i], len[i]);
+        for (i = 0; i < 6; ++i) nv_hex(ptr[i], len[i]);
         fprintf(nv_out, "E\n");
     }
-    for (i = 0; i < 5; ++i) free(before[i]);
+    for (i = 0; i < 6; ++i) free(before[i]);
     return ret;
 }

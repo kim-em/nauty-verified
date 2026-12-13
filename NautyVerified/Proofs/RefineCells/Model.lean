@@ -12,7 +12,13 @@ The model mirrors the C loop by loop (and the assembly, which skips the relinkin
 cell that does not split, as the C does) on decoded contents: `int` arrays as
 `Nat → Int`, `set` arrays as `Nat → BitVec 64`, indexed by element. It returns
 `none` outside its domain (`Dom`, and a count above `n + 1` in a cell that
-splits), where the C function's behaviour is not defined or not claimed.
+splits, and a cell end `posp[c]` outside `[c, n)`), where the C function's behaviour is
+not defined or not claimed.
+
+Each listed cell's end is read from `posp = bucket + (n + 2)` (`St.posp`), which the
+routine keeps up to date (`posp[c1] = c2-1` for each fragment in the group scan) and reads
+again in the relinking scan; `ptn` is only written. The domain's `last` is no longer used
+by the routine (only by the plain walk `cellsPlain`, which scans `ptn`).
 -/
 
 namespace NautyVerified.RefineCells
@@ -40,6 +46,8 @@ structure St where
   hint : Int
   maxpos : Int
   longcode : Nat
+  /-- Each listed cell's end, kept in `posp = bucket + (n + 2)`. -/
+  posp : Nat → Int
 
 /-- Pointwise update. -/
 @[inline] def upd {α : Type} (f : Nat → α) (i : Nat) (v : α) : Nat → α :=
@@ -122,6 +130,7 @@ structure Scan where
   hint : Int
   maxpos : Int
   longcode : Nat
+  posp : Nat → Int
 
 /-- One step of the group scan at bucket index `i`. -/
 def scanStep (level : Int) (cell1 cell2 : Nat) (i : Nat) (s : Scan) : Scan :=
@@ -137,7 +146,7 @@ def scanStep (level : Int) (cell1 cell2 : Nat) (i : Nat) (s : Scan) : Scan :=
                numcells := s.numcells + 1 }
     else s
   let s := if c2 ≤ (cell2 : Int) then { s with ptn := upd s.ptn (c2 - 1).toNat level } else s
-  { s with c1 := c2 }
+  { s with posp := upd s.posp c1.toNat (c2 - 1), c1 := c2 }
 
 /-- `for (i = lo; i < lo + k; ++i) if (bucket[i]) { ... }` -/
 def scan (level : Int) (cell1 cell2 : Nat) : Nat → Nat → Scan → Scan
@@ -169,12 +178,13 @@ def cell (P : Par) (cell1 cell2 : Nat) (s : St) : Option St :=
   let bucket := fill count bucket len cell1
   let r := scan P.level cell1 cell2 (bmax + 1 - bmin) bmin
     { c1 := cell1, maxcell := -1, bucket, ptn := s.ptn, active := s.active,
-      numcells := s.numcells, hint := s.hint, maxpos := s.maxpos, longcode := s.longcode }
+      numcells := s.numcells, hint := s.hint, maxpos := s.maxpos, longcode := s.longcode,
+      posp := s.posp }
   let (bucket, workperm) := place count s.lab len cell1 r.bucket s.workperm
   let lab := copy workperm len cell1 s.lab
   let active := if isElt r.active cell1 then r.active
     else delElt (addElt r.active cell1) r.maxpos.toNat
-  some (St.mk lab r.ptn count bucket workperm active r.numcells r.hint r.maxpos r.longcode)
+  some (St.mk lab r.ptn count bucket workperm active r.numcells r.hint r.maxpos r.longcode r.posp)
 
 /-- `for (cell1 = j; cell1 < n; cell1 = cell2 + 1)`, with at most `k` cells left: the plain
 walk over every cell (`refine_cells` before clist), which the list walk `cells` computes on
@@ -198,19 +208,21 @@ def splits (P : Par) (cell1 cell2 : Nat) (s : St) : Bool :=
 
 /-- After a cell `[cell1, cell2]` splits, its fragments other than the first are linked
 in after `prev`, with at most `k` fragments left:
-`for (c1 = j; c1 <= cell2; c1 = c2 + 1) { for (c2 = c1; ptn[c2] > level; ++c2) {}
+`for (c1 = j; c1 <= cell2; c1 = c2 + 1) { c2 = posp[c1];
 if (c1 != c2 && c1 != cell1) { count[c1] = next; count[prev] = c1; prev = c1; } }`.
-Returns `count` and `prev`. -/
-def relink (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) :
-    Nat → Nat → Nat → (Nat → Int) → (Nat → Int) × Nat
-  | 0, _, prev, count => (count, prev)
+Returns `count` and `prev`; `none` if a fragment's end `posp[c1]` is not in `[c1, n)`. -/
+def relink (P : Par) (posp : Nat → Int) (cell1 cell2 : Nat) (next : Int) :
+    Nat → Nat → Nat → (Nat → Int) → Option ((Nat → Int) × Nat)
+  | 0, _, prev, count => some (count, prev)
   | k + 1, c1, prev, count =>
     if c1 ≤ cell2 then
-      let c2 := cellEnd ptn P.level (P.n - c1) c1
+      let e := posp c1
+      if ¬ ((c1 : Int) ≤ e ∧ e < P.n) then none else
+      let c2 := e.toNat
       if c1 ≠ c2 ∧ c1 ≠ cell1 then
-        relink P ptn cell1 cell2 next k (c2 + 1) c1 (upd (upd count c1 next) prev c1)
-      else relink P ptn cell1 cell2 next k (c2 + 1) prev count
-    else (count, prev)
+        relink P posp cell1 cell2 next k (c2 + 1) c1 (upd (upd count c1 next) prev c1)
+      else relink P posp cell1 cell2 next k (c2 + 1) prev count
+    else some (count, prev)
 
 /-- The list walk `for (cell1 = j; cell1 < n; cell1 = next)` from `cell1` with the last kept
 listed start `prev`, at most `k` listed cells left. `count[c]` links the listed cell starts
@@ -224,7 +236,9 @@ def cells (P : Par) : Nat → Nat → Nat → St → Option St
     if cell1 < P.n then
       let next := s.count cell1
       if next ≤ (cell1 : Int) then none else
-      let cell2 := cellEnd s.ptn P.level (P.n - cell1) cell1
+      let e := s.posp cell1
+      if ¬ ((cell1 : Int) ≤ e ∧ e < P.n) then none else
+      let cell2 := e.toNat
       if cell1 = cell2 then
         cells P k next.toNat prev (if cell1 = 0 then s else { s with count := upd s.count prev next })
       else
@@ -233,8 +247,9 @@ def cells (P : Par) : Nat → Nat → Nat → St → Option St
       | some s' =>
         let s' := { s' with count := upd s'.count cell1 next }
         if splits P cell1 cell2 s then
-          let r := relink P s'.ptn cell1 cell2 next (cell2 + 1 - cell1) cell1 cell1 s'.count
-          cells P k next.toNat r.2 { s' with count := r.1 }
+          match relink P s'.posp cell1 cell2 next (cell2 + 1 - cell1) cell1 cell1 s'.count with
+          | none => none
+          | some r => cells P k next.toNat r.2 { s' with count := r.1 }
         else cells P k next.toNat cell1 s'
     else some s
 
@@ -247,8 +262,9 @@ def run (P : Par) (s : St) : Option St :=
 The routine's regions, as byte lists (each byte a `Nat` below 256), in the order
 the external semantics lists them: the graph (`8mn` bytes, read), `lab`, `ptn`
 (`4n`), `*numcells` (4), `count` (`4n`), `active` (`8m`), `workset` (`8m`,
-read), `bucket` (`4(n+2)`), `workperm` (`4n`) and the struct's `hint` and
-`maxpos` (8). The other inputs are the `int` fields `level`, `m`, `n`, `wlo`,
+read), `bucket` (`4(n+2)`), `workperm` (`4n`), the struct's `hint` and
+`maxpos` (8) and `posp` (`4n`, at `bucket + (n + 2)`, so in `bucket`'s block after the
+`4(n+2)` bytes of `bucket`). The other inputs are the `int` fields `level`, `m`, `n`, `wlo`,
 `wn` and the `long` field `longcode`. -/
 
 /-- Little-endian value of a byte list. -/
@@ -276,13 +292,14 @@ def words (f : Nat → BitVec 64) (len : Nat) : List Nat :=
 
 /-- The model's inputs from the scalar fields and the region bytes. -/
 def decode (level m n wlo wn longcode : Int) : List (List Nat) → Option (Par × St)
-  | [g, lab, ptn, nc, count, active, ws, bucket, wp, hm] =>
+  | [g, lab, ptn, nc, count, active, ws, bucket, wp, hm, posp] =>
     if 0 ≤ m ∧ 0 ≤ n ∧ 0 ≤ wlo ∧ 0 ≤ wn ∧ 0 ≤ longcode then
       some ({ n := n.toNat, m := m.toNat, wlo := wlo.toNat, wn := wn.toNat, level,
               g := wordAt g, ws := wordAt ws },
             { lab := intAt lab, ptn := intAt ptn, count := intAt count, bucket := intAt bucket,
               workperm := intAt wp, active := wordAt active, numcells := intAt nc 0,
-              hint := intAt hm 0, maxpos := intAt hm 1, longcode := longcode.toNat })
+              hint := intAt hm 0, maxpos := intAt hm 1, longcode := longcode.toNat,
+              posp := intAt posp })
     else none
   | _ => none
 
@@ -290,7 +307,7 @@ def decode (level m n wlo wn longcode : Int) : List (List Nat) → Option (Par �
 def encode (P : Par) (s : St) (ins : List (List Nat)) : List (List Nat) :=
   [ins.getD 0 [], ints s.lab P.n, ints s.ptn P.n, intBytes s.numcells, ints s.count P.n,
    words s.active P.m, ins.getD 6 [], ints s.bucket (P.n + 2), ints s.workperm P.n,
-   intBytes s.hint ++ intBytes s.maxpos]
+   intBytes s.hint ++ intBytes s.maxpos, ints s.posp P.n]
 
 /-- `refine_cells` on bytes: the returned `longcode` and the new region contents. -/
 def onBytes (level m n wlo wn longcode : Int) (ins : List (List Nat)) :

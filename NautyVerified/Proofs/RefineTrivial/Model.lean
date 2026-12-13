@@ -12,16 +12,18 @@ the assembly against the model (Kraken), and the model against HexGraphIso's
 
 The model mirrors the C loop by loop on decoded contents (`int` arrays as `Nat → Int`,
 `set` arrays as `Nat → BitVec 64`, indexed by element): the list walk (`cells`), the cell
-end scan (`RefineCells.cellEnd`), the swap partition (`part`, HexGraphIso's
+end read from `posp = bucket + (n + 2)` (`St.posp`), the swap partition (`part`, HexGraphIso's
 `splitCellLoop` with its fuel), the split with the hint rule (`split`, HexGraphIso's
 `trivialSplit`) and the relink. The splitter row is fixed at entry from `lab[split1]`.
-It returns `none` outside its domain (`Dom`), and when a link of the list does not move
-forward (`count[cell1] ≤ cell1`), where the C function's behaviour is not claimed.
+It returns `none` outside its domain (`Dom`), when a link of the list does not move
+forward (`count[cell1] ≤ cell1`), and when a cell end `posp[cell1]` is not in `[cell1, n)`,
+where the C function's behaviour is not claimed. On a split the routine stores
+`posp[cell1] = c2; posp[c1] = cell2`; `ptn` is only written.
 -/
 
 namespace NautyVerified.RefineTrivial
 
-open NautyVerified.RefineCells (upd mash bit addElt isElt cellEnd)
+open NautyVerified.RefineCells (upd mash bit addElt isElt)
 
 /-- The inputs `refine_trivial` only reads. `g k` is the `k`th word of the graph. -/
 structure Par where
@@ -40,9 +42,11 @@ structure St where
   numcells : Int
   hint : Int
   longcode : Nat
+  /-- Each listed cell's end, kept in `posp = bucket + (n + 2)`. -/
+  posp : Nat → Int
 
-/-- The domain of the model, on the entry contents. The assembly relies on `last` (the
-end scan stops inside `ptn`), on `lab` (each label indexes a bit of the row) and on
+/-- The domain of the model, on the entry contents. `last` is no longer used by the
+routine (it reads each cell's end from `posp`). The assembly relies on `lab` (each label indexes a bit of the row) and on
 `split1 < n`; `numcells` keeps `++*numcells` from wrapping (at most `n` splits). -/
 structure Dom (P : Par) (s : St) : Prop where
   n_pos : 0 < P.n
@@ -83,12 +87,14 @@ def part (gr : Nat → BitVec 64) : Nat → (Nat → Int) → Int → Int → (N
 abbrev Splits (cell1 cell2 : Nat) (c1 c2 : Int) : Prop := (cell1 : Int) ≤ c2 ∧ c1 ≤ cell2
 
 /-- The split of `[cell1, cell2]` after the partition ended at `c1`, `c2` (HexGraphIso's
-`trivialSplit`): `ptn[c2] = level`, the code, the count, and the smaller fragment (or the
-second one if `cell1` is active) made active, with the hint on a singleton. -/
+`trivialSplit`): `ptn[c2] = level`, `posp[cell1] = c2; posp[c1] = cell2`, the code, the
+count, and the smaller fragment (or the second one if `cell1` is active) made active, with
+the hint on a singleton. -/
 def split (level : Int) (cell1 cell2 : Nat) (c1 c2 : Int) (s : St) : St :=
   if Splits cell1 cell2 c1 c2 then
-    let s := { s with ptn := upd s.ptn c2.toNat level, longcode := mash s.longcode c2.toNat,
-                      numcells := s.numcells + 1 }
+    let s := { s with ptn := upd s.ptn c2.toNat level,
+                      posp := upd (upd s.posp cell1 c2) c1.toNat cell2,
+                      longcode := mash s.longcode c2.toNat, numcells := s.numcells + 1 }
     if isElt s.active cell1 || decide (c2 - cell1 ≥ cell2 - c1) then
       { s with active := addElt s.active c1.toNat, hint := if c1 = cell2 then c1 else s.hint }
     else
@@ -101,14 +107,17 @@ links the listed cell starts (`Refine/CellList.lean`). A listed singleton other 
 unlinked (`count[prev] = next`); a nonsingleton cell `[cell1, cell2]` is partitioned and, if
 it splits, its second fragment `c1` is linked in after it (`count[c1] = next;
 count[cell1] = c1; prev = c1`), otherwise `prev = cell1`. `none` if a link does not move
-forward, or the walk does not end within `k` cells. -/
+forward, a cell end `posp[cell1]` is not in `[cell1, n)`, or the walk does not end within
+`k` cells. -/
 def cells (P : Par) (gr : Nat → BitVec 64) : Nat → Nat → Nat → St → Option St
   | 0, cell1, _, s => if cell1 < P.n then none else some s
   | k + 1, cell1, prev, s =>
     if cell1 < P.n then
       let next := s.count cell1
       if next ≤ (cell1 : Int) then none else
-      let cell2 := cellEnd s.ptn P.level (P.n - cell1) cell1
+      let e := s.posp cell1
+      if ¬ ((cell1 : Int) ≤ e ∧ e < P.n) then none else
+      let cell2 := e.toNat
       if cell1 = cell2 then
         cells P gr k next.toNat prev
           (if cell1 = 0 then s else { s with count := upd s.count prev next })
@@ -129,7 +138,8 @@ def run (P : Par) (s : St) : Option St :=
 
 The routine's regions, as byte lists (each byte a `Nat` below 256), in the order the
 external semantics lists them: the graph (`8mn` bytes, read), `lab`, `ptn` (`4n`),
-`*numcells` (4), `count` (`4n`), `active` (`8m`) and the struct's `hint` (4). The other
+`*numcells` (4), `count` (`4n`), `active` (`8m`), the struct's `hint` (4) and `posp`
+(`4n`, at `bucket + (n + 2)`). The other
 inputs are the `int` fields `level`, `m`, `n`, `split1` and the `long` field `longcode`.
 The byte helpers are `RefineCells`'. -/
 
@@ -137,18 +147,19 @@ open NautyVerified.RefineCells (intAt wordAt intBytes ints words)
 
 /-- The model's inputs from the scalar fields and the region bytes. -/
 def decode (level m n split1 longcode : Int) : List (List Nat) → Option (Par × St)
-  | [g, lab, ptn, nc, count, active, h] =>
+  | [g, lab, ptn, nc, count, active, h, posp] =>
     if 0 ≤ m ∧ 0 ≤ n ∧ 0 ≤ split1 ∧ 0 ≤ longcode then
       some ({ n := n.toNat, m := m.toNat, level, split1 := split1.toNat, g := wordAt g },
             { lab := intAt lab, ptn := intAt ptn, count := intAt count, active := wordAt active,
-              numcells := intAt nc 0, hint := intAt h 0, longcode := longcode.toNat })
+              numcells := intAt nc 0, hint := intAt h 0, longcode := longcode.toNat,
+              posp := intAt posp })
     else none
   | _ => none
 
 /-- The new contents of every region (the graph unchanged). -/
 def encode (P : Par) (s : St) (ins : List (List Nat)) : List (List Nat) :=
   [ins.getD 0 [], ints s.lab P.n, ints s.ptn P.n, intBytes s.numcells, ints s.count P.n,
-   words s.active P.m, intBytes s.hint]
+   words s.active P.m, intBytes s.hint, ints s.posp P.n]
 
 /-- `refine_trivial` on bytes: the returned `longcode` and the new region contents. -/
 def onBytes (level m n split1 longcode : Int) (ins : List (List Nat)) :

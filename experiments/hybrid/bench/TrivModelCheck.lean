@@ -30,7 +30,7 @@ def firstDiff (a b : List Nat) : Option Nat :=
   let a := a.toArray; let b := b.toArray
   ((List.range (max a.size b.size)).find? fun i => a[i]? != b[i]?)
 
-def names : List String := ["g", "lab", "ptn", "numcells", "count", "active", "hint"]
+def names : List String := ["g", "lab", "ptn", "numcells", "count", "active", "hint", "posp"]
 
 def mkTab {α : Type} (f : Nat → α) (len : Nat) : Array α := Array.ofFn (n := len) fun i => f i
 
@@ -63,11 +63,13 @@ def fastPS (P : Par) (s : St) (ins : List (List Nat)) : IO (Par × St) := do
   let ptn ← intsTab (a 2) P.n
   let count ← intsTab (a 4) P.n
   let active ← wordsTab (a 5) P.m
+  let posp ← intsTab (a 7) P.n
   return ({ P with g := fun k => if k < P.m * P.n then g k else P.g k },
     { s with lab := fun i => if i < P.n then lab i else s.lab i,
              ptn := fun i => if i < P.n then ptn i else s.ptn i,
              count := fun i => if i < P.n then count i else s.count i,
-             active := fun k => if k < P.m then active k else s.active k })
+             active := fun k => if k < P.m then active k else s.active k,
+             posp := fun i => if i < P.n then posp i else s.posp i })
 
 def check (idx : Nat) (hdr : List Int) (ins : List (List Nat)) (ret hint' : Int)
     (outs : List (List Nat)) : IO (Option String) := do
@@ -87,8 +89,8 @@ def check (idx : Nat) (hdr : List Int) (ins : List (List Nat)) (ret hint' : Int)
         | some (lc', outs') =>
           if (lc' : Int) ≠ ret then some s!"record {idx}: longcode {lc'} vs C {ret}"
           else
-            let outs := outs ++ [NautyVerified.RefineCells.intBytes hint']
-            let bad := (List.range 7).filterMap fun r =>
+            let outs := outs.take 6 ++ [NautyVerified.RefineCells.intBytes hint'] ++ outs.drop 6
+            let bad := (List.range 8).filterMap fun r =>
               match firstDiff (outs'.getD r []) (outs.getD r []) with
               | none => none
               | some i => some s!"{names.getD r "?"}@{i}"
@@ -114,10 +116,11 @@ def main (args : List String) : IO UInt32 := do
       if !l.startsWith "R " then rest := ls; continue
       let hdr := ints (l.drop 2).toString
       let hint := hdr.getD 4 0
-      let ins := g :: (ls.take 5).map unhex ++ [NautyVerified.RefineCells.intBytes hint]
-      let a := ints ((ls.getD 5 "").drop 2).toString
-      let outs := g :: ((ls.drop 6).take 5).map unhex
-      rest := ls.drop 11
+      let ins := g :: (ls.take 5).map unhex ++ [NautyVerified.RefineCells.intBytes hint] ++
+        [unhex (ls.getD 5 "")]
+      let a := ints ((ls.getD 6 "").drop 2).toString
+      let outs := g :: ((ls.drop 7).take 6).map unhex
+      rest := ls.drop 13
       maxn := max maxn (hdr.getD 2 0).toNat
       let c := (a.drop 2).map fun x => if x > 0 then 1 else 0
       if cov.isEmpty then cov := Array.replicate c.length 0

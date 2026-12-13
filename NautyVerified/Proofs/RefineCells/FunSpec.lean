@@ -6,7 +6,8 @@ import NautyVerified.Proofs.RefineCells.Spec
 
 `funSpec`: called with the address of a struct (offset 0) whose fields and
 regions satisfy the premises of the footprint semantics `Footprint.Sem spec`,
-with the nine argument regions in distinct blocks apart from the struct's, each
+with the nine argument regions in distinct blocks apart from the struct's (`posp` lies in
+`bucket`'s block after `bucket`'s bytes: `RegionsOk` keeps both below `2^64`), each
 region aligned for its element type and below `2^64`, and the written regions
 writable, the C function returns silently and certifies the call (`Cert`): the
 post is the certificate `Logic.recordedFunctions` asks for.
@@ -21,7 +22,7 @@ open CompCert4Lean.Lib.Integers CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Hybrid.Footprint NautyVerified.Logic
 
 /-- The element alignment of each region, in the order of `regions`. -/
-def aligns : List Nat := [8, 4, 4, 4, 4, 8, 8, 4, 4, 4]
+def aligns : List Nat := [8, 4, 4, 4, 4, 8, 8, 4, 4, 4, 4]
 
 /-- Each region is aligned, ends below `2^64`, and is writable if written. -/
 def RegionsOk (m : mem) (locs : List Loc) : Prop :=

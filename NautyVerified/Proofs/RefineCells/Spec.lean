@@ -6,7 +6,7 @@ import NautyVerified.Proofs.RefineCells.Model
 # `refine_cells` as a footprint call
 
 `spec` is the `Footprint.Spec` of `long refine_cells(struct nv_cells *a)`: the
-struct fields it loads, the ten regions it reads (`RefineCells.encode` lists
+struct fields it loads, the eleven regions it reads (`RefineCells.encode` lists
 them) and the computation `RefineCells.onBytes`. Its external semantics is
 `Footprint.Sem spec`, and the assembly replacement is proved against it.
 
@@ -44,14 +44,15 @@ def len : Option val → Nat
   | _ => 0
 
 /-- The regions, in the order of `RefineCells.encode`. The `set` arrays (the graph,
-`active` and `workset`) are wide: each word may hold a `long`'s fragments. -/
+`active` and `workset`) are wide: each word may hold a `long`'s fragments. `posp` (last) is
+the `4n` bytes at `4(n+2)` from `bucket`, in `bucket`'s block just after `bucket`'s region. -/
 def regions (vs : List val) : List Region :=
   let m := len vs[11]?
   let n := len vs[12]?
   [⟨1, 8 * m * n, false, 0, true⟩, ⟨2, 4 * n, true, 0, false⟩, ⟨3, 4 * n, true, 0, false⟩,
    ⟨4, 4, true, 0, false⟩, ⟨5, 4 * n, true, 0, false⟩, ⟨6, 8 * m, true, 0, true⟩,
    ⟨7, 8 * m, false, 0, true⟩, ⟨8, 4 * (n + 2), true, 0, false⟩, ⟨9, 4 * n, true, 0, false⟩,
-   ⟨0, 8, true, 92, false⟩]
+   ⟨0, 8, true, 92, false⟩, ⟨8, 4 * n, true, 4 * (n + 2), false⟩]
 
 /-- A CompCert byte as a `Nat` below 256. -/
 def byteNat (x : byte) : Nat := (intOfZ (Byte.unsigned x)).toNat

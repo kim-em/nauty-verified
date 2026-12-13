@@ -5,10 +5,10 @@ import NautyVerified.Proofs.RefineTrivial.Model
 # `refine_trivial` as a footprint call
 
 `spec` is the `Footprint.Spec` of `long refine_trivial(struct nv_triv *a)`: the struct
-fields it loads, the seven regions it reads (`RefineTrivial.encode` lists them) and the
+fields it loads, the eight regions it reads (`RefineTrivial.encode` lists them) and the
 computation `RefineTrivial.onBytes`. Its external semantics is `Footprint.Sem spec`, and
-the assembly replacement is proved against it. The struct's `bucket` field is not loaded
-and is not a region: the pass does not use it.
+the assembly replacement is proved against it. The struct's `bucket` field is loaded only
+to locate `posp = bucket + (n + 2)`, the last region.
 
 `Cert` is what each call of the C function in the verified Clight run certifies
 (`Logic.recordedFunctions`), as `RefineCells.Cert`.
@@ -25,24 +25,25 @@ open NautyVerified.RefineCells (len byteNat natByte)
 /-- `long refine_trivial(struct nv_triv *)`. -/
 def sg : signature := ⟨[.Xptr], .Xlong, cc_default⟩
 
-/-- `struct nv_triv`: `g 0, lab 8, ptn 16, numcells 24, count 32, active 40` (pointers,
-loaded), `bucket 48` (a pointer, not loaded), `level 56, m 60, n 64, split1 68` (`int`),
-`hint 72` (`int`, a region) and `longcode 80` (`long`); size 88. The loaded values follow
-the argument: indices 1 to 6 are the pointers, 7 to 10 the `int` fields and 11
-`longcode`. -/
+/-- `struct nv_triv`: `g 0, lab 8, ptn 16, numcells 24, count 32, active 40, bucket 48`
+(pointers), `level 56, m 60, n 64, split1 68` (`int`), `hint 72` (`int`, a region) and
+`longcode 80` (`long`); size 88. The loaded values follow the argument: indices 1 to 6 are
+the pointers up to `active`, 7 to 10 the `int` fields, 11 `longcode` and 12 `bucket`
+(appended last, so the other indices are those of the routine before `posp`). -/
 def fields : List (Nat × Nat × memory_chunk) :=
   [(0, 0, .Mint64), (0, 8, .Mint64), (0, 16, .Mint64), (0, 24, .Mint64), (0, 32, .Mint64),
    (0, 40, .Mint64), (0, 56, .Mint32), (0, 60, .Mint32), (0, 64, .Mint32), (0, 68, .Mint32),
-   (0, 80, .Mint64)]
+   (0, 80, .Mint64), (0, 48, .Mint64)]
 
 /-- The regions, in the order of `RefineTrivial.encode`. The `set` arrays (the graph and
-`active`) are wide: each word may hold a `long`'s fragments. -/
+`active`) are wide: each word may hold a `long`'s fragments. `posp` is the `4n` bytes at
+`4(n+2)` from `bucket`. -/
 def regions (vs : List val) : List Region :=
   let m := len vs[8]?
   let n := len vs[9]?
   [⟨1, 8 * m * n, false, 0, true⟩, ⟨2, 4 * n, true, 0, false⟩, ⟨3, 4 * n, true, 0, false⟩,
    ⟨4, 4, true, 0, false⟩, ⟨5, 4 * n, true, 0, false⟩, ⟨6, 8 * m, true, 0, true⟩,
-   ⟨0, 4, true, 72, false⟩]
+   ⟨0, 4, true, 72, false⟩, ⟨12, 4 * n, true, 4 * (n + 2), false⟩]
 
 /-- The computation on the viewed arguments and fields and the region bytes. -/
 def callRun (vs : List val) (ins : List (List byte)) : Option (val × List (List byte)) :=
