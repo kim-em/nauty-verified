@@ -131,7 +131,7 @@ cp "$here"/{PassCongr,ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Co
 cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsBlocksD,CellsImgOps,CellsLoopA,CellsLoopB,CellsSplit,CellsRelink,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # The Kraken proof of refine_sg_pure (asm/refine_sg.S), in dependency order. SgBridge
 # instantiates Abi.external_bridge with it.
-sg_modules=()
+sg_modules=(SgNative SgBytes SgState SgStep SgSpec SgSpecProof SgModel SgParts SgAsm SgRealize)
 for mod in "${sg_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
 # to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
@@ -189,6 +189,7 @@ import Audit
 #audit NautyVerified.Hybrid.Sparse.frameCalls_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_external_clight_correct
 #audit NautyVerified.Hybrid.Sparse.sg_bridge
+#audit NautyVerified.Hybrid.Sparse.sg_realizes
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_track2
 #print axioms NautyVerified.Hybrid.Sparse.sparsenauty_track2
 #print axioms NautyVerified.Hybrid.densenauty_track2
