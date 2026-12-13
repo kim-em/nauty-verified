@@ -232,6 +232,7 @@ theorem wp_trivHitsS {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ct
     {r : St × Nat} (hr : hitsSt C.P true isplit s = some r)
     (hQ : ∀ le' m', Fix C le' → StT le' r.1 →
       PTree.get sparse.id.«hitcells» le' = some (.Vint (ir r.2)) →
+      PTree.get sparse.id.«trivsplit» le' = PTree.get sparse.id.«trivsplit» le →
       MemOk C m' r.1 → Q.normal E0 empty_env le' m') :
     Wp xi sge f trivHitsS Q empty_env le m := by
   have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
@@ -265,7 +266,8 @@ theorem wp_trivHitsS {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ct
     obtain ⟨e1, e2, e3, e4, e5⟩ := trivHits_scal C.P _ _ _ _ hr
     refine hQ le3 m3 (hF1.frame (xs := sparse.id.«di» :: sparse.id.«ep» :: sparse.id.«x» :: thIds)
       (fun z hz => g le3 hfr3 z (fun h => hz (by simp [h])) (fun h => hz (by simp [h]))
-        (fun h => hz (by simp [h])) (fun h => hz (by simp [h])))) ⟨?_, ?_, ?_, ?_, ?_⟩ hhc3 hM3
+        (fun h => hz (by simp [h])) (fun h => hz (by simp [h])))) ⟨?_, ?_, ?_, ?_, ?_⟩ hhc3
+      (by rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide)]; exact hfr1 _ (by decide)) hM3
     · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e1]; exact hT1.nactive
     · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e2]; exact hT1.numcells
     · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e3]; exact hT1.mv1

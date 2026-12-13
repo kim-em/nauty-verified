@@ -1,5 +1,4 @@
-import NautyVerified.Proofs.Sparse.RefineSg.C.Marks
-import NautyVerified.Proofs.Sparse.RefineSg.C.Select
+import NautyVerified.Proofs.Sparse.RefineSg.C.CellHits
 
 /-!
 # The hit passes
@@ -32,6 +31,21 @@ theorem wp_hits {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
       PTree.get sparse.id.«trivsplit» le' = some (Val.of_bool triv) →
       MemOk C m' r.1 → Q.normal E0 empty_env le' m') :
     Wp xi sge f (sk hitsS) Q empty_env le m := by
-  sorry
+  adv
+  apply wp_if_eval
+  cases triv
+  · simp only [Exec.evalExpr, htv, typeof, bool_val_of_bool, Bool.false_eq_true, ite_false]
+    simp only [hitsSt, Bool.false_eq_true, ite_false] at hr
+    refine wp_cellHitsLoop hF hD hM hI hi hip hhc hT.mv1 hr ?_
+    intro le' m' hfr hhc' hM'
+    obtain ⟨e1, e2, e3, e4, e5⟩ := cellHits_scal C.P _ _ _ _ hr
+    exact hQ le' m' (hF.frame hfr) ⟨by rw [hfr _ (by decide), e1]; exact hT.nactive,
+      by rw [hfr _ (by decide), e2]; exact hT.numcells, by rw [hfr _ (by decide), e3]; exact hT.mv1,
+      by rw [hfr _ (by decide), e4]; exact hT.mv2, by rw [hfr _ (by decide), e5]; exact hT.longcode⟩
+      hhc' (by rw [hfr _ (by decide)]; exact htv) hM'
+  · simp only [Exec.evalExpr, htv, typeof, bool_val_of_bool, ite_true]
+    refine wp_trivHitsS hF hM hD hT hI hi hip hhc hr ?_
+    intro le' m' hF' hT' hhc' htv' hM'
+    exact hQ le' m' hF' hT' hhc' (htv'.trans htv) hM'
 
 end NautyVerified.Proofs.RefineSg
