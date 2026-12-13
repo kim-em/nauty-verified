@@ -308,7 +308,7 @@ theorem cells4 (a : BitVec 64) (vs : Nat → Int) :
 /-- The six pushed slots are `nauty()`'s stack arguments. -/
 theorem nargs_mem {m : Mem 64} {L : Loc} {f : FV} {ov : OptF → Int} {nb : NausparseF → Int}
     {Z : Mem 64 → Prop} {sb ws : BitVec 64} {M n : Nat} {v0 v1 v2 : BitVec 64}
-    (h : m =⋆ MmC L f ov nb Z) (h0 : f.va 0 = ptr sb) (h1 : f.va 1 = ptr ws)
+    (h : m =⋆ MmC L f ov nb Z) (h0 : f.va 0 = sb.toInt) (h1 : f.va 1 = ptr ws)
     (hz0 : f.vz 0 = v0.toInt) (hv0 : v0.setWidth 32 = BitVec.ofInt 32 ((2 * wsPairs * M : Nat) : Int))
     (hz1 : f.vz 1 = v1.toInt) (hv1 : v1.setWidth 32 = BitVec.ofInt 32 (M : Int))
     (hz2 : f.vz 2 = v2.toInt) (hv2 : v2.setWidth 32 = BitVec.ofInt 32 (n : Int))
@@ -316,8 +316,8 @@ theorem nargs_mem {m : Mem 64} {L : Loc} {f : FV} {ov : OptF → Int} {nb : Naus
     m =⋆ NautyArgs (L.r - 160) sb ws L.pc M n ⋆ (Reserve L.K (L.r - 160) ⋆
       (optR.At ov ⋆ (nausparseR.At nb ⋆ (Z ⋆ NFr L f)))) := by
   unfold MmC Fr Xs at h
-  rw [cells2, cells4, h0, h1, hz0, hz1, hz2, hz3] at h
-  have hA : ∀ m', (cell 8 (L.r - 152) (ptr sb) ⋆ (cell 8 (L.r - 152 + 8) (ptr ws) ⋆
+  rw [cells2, cells4, h0, h1, hz0, hz1, hz2, hz3, Track4.Sp.cell_toInt _ sb rfl] at h
+  have hA : ∀ m', (cell 8 (L.r - 152) (sb.toNat : Int) ⋆ (cell 8 (L.r - 152 + 8) (ptr ws) ⋆
       (cell 8 (L.r - 136) v0.toInt ⋆ (cell 8 (L.r - 136 + 8) v1.toInt ⋆
         (cell 8 (L.r - 136 + 16) v2.toInt ⋆ cell 8 (L.r - 136 + 24) (ptr L.pc)))))) m' →
       NautyArgs (L.r - 160) sb ws L.pc M n m' := by
@@ -332,7 +332,7 @@ theorem nargs_mem {m : Mem 64} {L : Loc} {f : FV} {ov : OptF → Int} {nb : Naus
     refine sep_mono (fun _ h => ⟨v0, hv0, h⟩) (fun _ h => ?_) h
     refine sep_mono (fun _ h => ⟨v1, hv1, h⟩) (fun _ h => ?_) h
     exact sep_mono (fun _ h => ⟨v2, hv2, h⟩) (fun _ h => h) h
-  have h' := sep_cast h (Q := (cell 8 (L.r - 152) (ptr sb) ⋆ (cell 8 (L.r - 152 + 8) (ptr ws) ⋆
+  have h' := sep_cast h (Q := (cell 8 (L.r - 152) (sb.toNat : Int) ⋆ (cell 8 (L.r - 152 + 8) (ptr ws) ⋆
       (cell 8 (L.r - 136) v0.toInt ⋆ (cell 8 (L.r - 136 + 8) v1.toInt ⋆
         (cell 8 (L.r - 136 + 16) v2.toInt ⋆ cell 8 (L.r - 136 + 24) (ptr L.pc)))))) ⋆
       (Reserve L.K (L.r - 160) ⋆ (optR.At ov ⋆ (nausparseR.At nb ⋆ (Z ⋆ NFr L f))))) (by
