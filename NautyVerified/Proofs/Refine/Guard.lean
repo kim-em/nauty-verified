@@ -225,9 +225,12 @@ theorem wp_guardG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
     (hMok : D.okM L.M) (hok : Ok n L) (hm : Mem m L ctx st aw)
     (ht : Tmp le L st) (hi : StInv n L st)
     (hQb : ∀ le', (¬ st.numcells < n ∨ pickSplit st.active st.hint = none) → Tmp le' L st →
+      (∀ z, z ∉ [u0, u1, u2, u3, u4, u5, dense.id.split1] → PTree.get z le' = PTree.get z le) →
       Q.brk E0 empty_env le' m)
     (hQn : ∀ le' s, st.numcells < n → pickSplit st.active st.hint = some s → Tmp le' L st →
-      PTree.get dense.id.split1 le' = some (.Vint (ir s)) → Q.normal E0 empty_env le' m) :
+      PTree.get dense.id.split1 le' = some (.Vint (ir s)) →
+      (∀ z, z ∉ [u0, u1, u2, u3, u4, u5, dense.id.split1] → PTree.get z le' = PTree.get z le) →
+      Q.normal E0 empty_env le' m) :
     Wp xi ge f (guardG D u0 u1 u2 u3 u4 u5) Q empty_env le m := by
   have hn0 := hok.n0
   have hnM := hok.nM
@@ -311,7 +314,11 @@ theorem wp_guardG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
           refine wp_tail u0 false (by rw [temps_gss]; rfl) (fun h => absurd h (by gscr))
             (fun _ => ?_)
           exact hQb _ (.inr (by simp [pickSplit, hmem, hnone, hnone2])) ((ht3.set _ (by gscr)).set _
-            (by gscr))
+            (by gscr)) (fun z hz => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+            obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hz
+            simp only [temps_gso _ _ h0, temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3,
+              temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
         · simp only [show decide ((v : Int) < 0) = false by simp, Bool.not_false, Val.of_bool,
             ite_true, cop]
           apply wp_set_eval
@@ -320,7 +327,11 @@ theorem wp_guardG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
           refine wp_tail u0 true (by rw [temps_gss]; rfl) (fun _ => ?_)
             (fun h => absurd h (by gscr))
           refine hQn _ v hlt (by simp [pickSplit, hmem, hnone, hv]) ((ht3.set _ (by gscr)).set _
-            (by gscr)) ?_
+            (by gscr)) ?_ (fun z hz => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+            obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hz
+            simp only [temps_gso _ _ h0, temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3,
+              temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
           simp (disch := gscr) only [temps_gso, temps_gss]
       · simp only [show decide ((v : Int) < 0) = false by simp, Bool.not_false, Val.of_bool,
           ite_true, cop]
@@ -335,7 +346,11 @@ theorem wp_guardG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
         refine wp_tail u0 true (by rw [temps_gss]; rfl) (fun _ => ?_) (fun h => absurd h (by gscr))
         refine hQn _ v hlt (by simp [pickSplit, hmem, hv])
           ((((ht1.set _ (by gscr)).set _ (by gscr)).set _ (by gscr)).set _ (by gscr) |>.set _
-            (by gscr)) ?_
+            (by gscr)) ?_ (fun z hz => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+            obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hz
+            simp only [temps_gso _ _ h0, temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3,
+              temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
         simp (disch := gscr) only [temps_gso, temps_gss]
     · simp only [typeof, cop, ite_true]
       apply wp_set_eval
@@ -348,14 +363,22 @@ theorem wp_guardG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
       simp only [Exec.evalExpr, typeof, cop]
       simp only [seqPost, Post.after, E0_append]
       refine wp_tail u0 true (by rw [temps_gss]; rfl) (fun _ => ?_) (fun h => absurd h (by gscr))
-      refine hQn _ st.hint hlt (by simp [pickSplit, hmem]) ((ht1.set _ (by gscr)).set _ (by gscr)) ?_
+      refine hQn _ st.hint hlt (by simp [pickSplit, hmem]) ((ht1.set _ (by gscr)).set _ (by gscr)) ?_ (fun z hz => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+            obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hz
+            simp only [temps_gso _ _ h0, temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3,
+              temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
       rw [temps_gso _ _ (by gscr), temps_gso _ _ (by gscr), temps_gss]
   · rw [ite_eq_right (by simpa using hlt)]
     apply wp_set_eval
     simp only [Exec.evalExpr, seqPost, Post.after, E0_append]
     refine wp_tail u0 false (by rw [temps_gss]; rfl) (fun h => absurd h (by gscr))
       (fun _ => ?_)
-    exact hQb _ (.inl hlt) (ht.set _ (by gscr))
+    exact hQb _ (.inl hlt) (ht.set _ (by gscr)) (fun z hz => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+            obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hz
+            simp only [temps_gso _ _ h0, temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3,
+              temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
 
 
 /-- The loop guard: continue with `split1 = pickSplit active hint`, or break. -/
@@ -367,7 +390,8 @@ theorem wp_guard {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx :
     (hQn : ∀ le' s, st.numcells < n → pickSplit st.active st.hint = some s → Tmp le' L st →
       PTree.get dense.id.split1 le' = some (.Vint (ir s)) → Q.normal E0 empty_env le' m) :
     Wp xi ge dense.fn.refine guard Q empty_env le m :=
-  wp_guardG D0_sem (by decide) True.intro hok hm ht hi hQb hQn
+  wp_guardG D0_sem (by decide) True.intro hok hm ht hi (fun le' h1 h2 _ => hQb le' h1 h2)
+    (fun le' s h1 h2 h3 h4 _ => hQn le' s h1 h2 h3 h4)
 
 theorem guard_D0 : guard = guardG D0 (idOf 709) (idOf 710) (idOf 711) (idOf 712) (idOf 713)
     (idOf 714) := rfl

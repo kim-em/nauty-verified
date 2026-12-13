@@ -66,6 +66,13 @@ abbrev swapLoopG (D : Dialect) : statement :=
                 (sk (.Sset dense.id.«c2» (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint)))))))))
     .Sskip)
 
+/-- `posp[cell1] = c2; posp[c1] = cell2;` after a split, in `refine_trivial` only. -/
+abbrev posT (D : Dialect) (r : statement) : statement :=
+  cond D.pos
+    (.Ssequence (sk (pospStore (tv dense.id.«cell1») (tv dense.id.«c2»)))
+      (.Ssequence (sk (pospStore (tv dense.id.«c1») (tv dense.id.«cell2»))) r))
+    r
+
 abbrev trivSplitG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
   (.Ssequence
     (sk
@@ -77,7 +84,7 @@ abbrev trivSplitG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
       (tv tA)
       (.Ssequence
         (sk (.Sassign (ix dense.id.«ptn» (tv dense.id.«c2»)) (tv dense.id.«level»)))
-        (.Ssequence
+        (posT D (.Ssequence
           (sk (mash (tv dense.id.«c2»)))
           (.Ssequence
             (sk
@@ -113,7 +120,7 @@ abbrev trivSplitG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
                     (.Sifthenelse
                       (.Ebinop .Oeq (tv dense.id.«c2») (tv dense.id.«cell1») tint)
                       (sk (.Sset dense.id.«hint» (tv dense.id.«cell1»)))
-                      .Sskip))))))))
+                      .Sskip)))))))))
       .Sskip))
 
 abbrev cellLoopTG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
@@ -156,6 +163,7 @@ structure Scratch (x : Common.AST.ident) : Prop where
   gptr : x ≠ dense.id.gptr
   labc1 : x ≠ dense.id.labc1
   split1 : x ≠ dense.id.split1
+  posp : x ≠ dense.id.posp
 
 theorem Scratch.ne_arg {x y : Common.AST.ident} (h : Scratch x) (hy : y ∈ args) : x ≠ y :=
   fun e => h.notArg (e ▸ hy)
@@ -178,9 +186,10 @@ theorem Scratch.tmp {x : Common.AST.ident} (h : Scratch x) :
 
 theorem scratch_of (x : Common.AST.ident) (h : x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧
     x ≠ dense.id.maxpos ∧ x ≠ dense.id.cell1 ∧ x ≠ dense.id.cell2 ∧ x ≠ dense.id.c1 ∧
-    x ≠ dense.id.c2 ∧ x ≠ dense.id.gptr ∧ x ≠ dense.id.labc1 ∧ x ≠ dense.id.split1) : Scratch x :=
+    x ≠ dense.id.c2 ∧ x ≠ dense.id.gptr ∧ x ≠ dense.id.labc1 ∧ x ≠ dense.id.split1 ∧
+    x ≠ dense.id.posp) : Scratch x :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1,
-    h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2⟩
+    h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2⟩
 
 
 /-! ## The two-pointer loop -/
@@ -464,6 +473,35 @@ theorem trivialSplit_stop {n : Nat} (level cell1 cell2 c1 : Nat) (c2 : Int) (st 
   simp only [Int.ofNat_eq_natCast]
   rw [ite_eq_right (by intro h'; exact h ⟨h'.1, by omega⟩)]
 
+/-- The two `posp` stores of a trivial split (`refine_trivial` only). -/
+theorem wp_posT {D : Dialect} {f : function} {r : statement} {Q : Post} {le : temp_env} {m : mem}
+    {n : Nat} {L : Loc} {pv : Nat → val} {cell1 cell2 c1 k : Nat}
+    (hn : n < 1073741824) (h1 : cell1 < n) (hc1 : c1 < n)
+    (hcell1 : PTree.get dense.id.cell1 le = some (.Vint (ir cell1)))
+    (hcell2 : PTree.get dense.id.cell2 le = some (.Vint (ir cell2)))
+    (hc1e : PTree.get dense.id.c1 le = some (.Vint (ir c1)))
+    (hc2e : PTree.get dense.id.c2 le = some (.Vint (ir k)))
+    (hP : D.pos = true → PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧
+      ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) pv n)
+    (hr : ∀ m', Unch m m' (· = L.bB) → Alloc.KeepA m m' →
+      (D.pos = true → ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+        (upd (upd pv cell1 (.Vint (ir k))) c1 (.Vint (ir cell2))) n) →
+      Wp xi ge f r Q empty_env le m') :
+    Wp xi ge f (posT D r) Q empty_env le m := by
+  cases hDp : D.pos
+  · simp only [posT, hDp, cond]
+    exact hr m (Unch.refl _ _) (Alloc.KeepA.refl _) (fun h => by rw [hDp] at h; exact absurd h (by decide))
+  · obtain ⟨hpt, hpa⟩ := hP hDp
+    simp only [posT, hDp, cond]
+    wp_step; wp_step; wp_step
+    refine wp_storeV hpa (by omega) dense.id.posp hpt (tv dense.id.cell1) cell1 h1 hcell1 rfl
+      (tv dense.id.c2) k hc2e rfl ?_
+    intro m1 ha1 hu1 hk1
+    wp_step; wp_step; wp_step
+    refine wp_storeV ha1 (by omega) dense.id.posp hpt (tv dense.id.c1) c1 hc1 hc1e rfl
+      (tv dense.id.cell2) cell2 hcell2 rfl ?_
+    intro m2 ha2 hu2 hk2
+    exact hr m2 (hu1.trans hu2) (hk1.trans hk2) fun _ => ha2
 
 theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
     (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m : mem}
@@ -474,10 +512,15 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
     (hcell1 : PTree.get dense.id.cell1 le = some (.Vint (ir cell1)))
     (hcell2 : PTree.get dense.id.cell2 le = some (.Vint (ir cell2)))
     (hc1 : PTree.get dense.id.c1 le = some (.Vint (ir c1)))
-    (hc2 : PTree.get dense.id.c2 le = some (.Vint (ir c2)))
+    (hc2 : PTree.get dense.id.c2 le = some (.Vint (ir c2))) {pv : Nat → val}
+    (hP : D.pos = true → PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧
+      ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) pv n)
     (hQ : ∀ le' m' aw', Mem m' L ctx (trivialSplit L.level cell1 cell2 c1 c2 st) aw' →
       Tmp le' L (trivialSplit L.level cell1 cell2 c1 c2 st) →
-      Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) → Alloc.KeepA m m' →
+      (D.pos = true → ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+        (if (cell1 : Int) ≤ c2 ∧ c1 ≤ cell2 then
+          upd (upd pv cell1 (.Vint (ir c2))) c1 (.Vint (ir cell2)) else pv) n) →
+      Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba ∨ z = L.bB) → Alloc.KeepA m m' →
       (∀ x, x ≠ tB → x ≠ tA → x ≠ dense.id.longcode → x ≠ dense.id.hint →
         PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi ge f (trivSplitG D tA tB) Q empty_env le m := by
@@ -485,14 +528,15 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
   have b0 := hsB.notArg; have b1 := hsB.longcode; have b2 := hsB.hint; have b3 := hsB.maxpos
   have b4 := hsB.cell1; have b5 := hsB.cell2; have b6 := hsB.c1; have b7 := hsB.c2
+  have aP := hsA.posp; have bP := hsB.posp
   have hn := hok.nlt
   have hc2n : c2 < n := by omega
   -- the cases where nothing is split
   have stop : ∀ v, ¬ ((cell1 : Int) ≤ c2 ∧ c1 ≤ cell2) →
       Q.normal E0 empty_env (PTree.set tA v le) m := fun v h => by
     rw [trivialSplit_stop L.level cell1 cell2 c1 c2 st h] at hQ
-    exact hQ _ m aw hm (ht.set (x := tA) v hsA.tmp) (Unch.refl _ _) (Alloc.KeepA.refl _)
-      fun x _ h2 _ _ => temps_gso _ _ h2
+    exact hQ _ m aw hm (ht.set (x := tA) v hsA.tmp) (fun hd => by rw [if_neg h]; exact (hP hd).2)
+      (Unch.refl _ _) (Alloc.KeepA.refl _) fun x _ h2 _ _ => temps_gso _ _ h2
   wp_step; wp_step; wp_step
   apply wp_if_eval
   simp only [Exec.evalExpr, hc2, hcell1, typeof, cop]
@@ -523,6 +567,18 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         (tv dense.id.level) L.level ht2.level rfl ?_
       intro m1 hp1 hu1 hk1
       rw [← ints_set (by omega)] at hp1
+      have hbp := hok.ne 2 9 (by omega)
+      have hbn := hok.ne 3 9 (by omega)
+      have hba := hok.ne 5 9 (by omega)
+      refine wp_posT (pv := pv) (cell1 := cell1) (cell2 := cell2) (c1 := c1) (k := k) (by omega) (by omega) (by omega)
+        (by rw [ho2 _ (by scr)]; exact hcell1) (by rw [ho2 _ (by scr)]; exact hcell2)
+        (by rw [ho2 _ (by scr)]; exact hc1) (by rw [ho2 _ (by scr)]; exact hc2)
+        (fun h => ⟨by rw [ho2 _ (by scr)]; exact (hP h).1, (hP h).2.unch hu1 (Ne.symm hbp)⟩) ?_
+      intro m1' hu1' hk1' hpp1
+      replace hp1 := hp1.unch hu1' hbp
+      replace hu1 : Unch m m1' (fun z => z = L.bp ∨ z = L.bB) :=
+        (hu1.mono fun _ h => .inl h).trans (hu1'.mono fun _ h => .inr h)
+      replace hk1 := hk1.trans hk1'
       -- longcode = MASH(longcode, c2)
       wp_step; wp_step; wp_step
       refine wp_mash ht2.longcode hcode (hc2e _) rfl (by omega) ?_
@@ -538,8 +594,8 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
       have hpn := hok.ne 2 3 (by omega)
       have hpa := hok.ne 2 5 (by omega)
       have hna := hok.ne 3 5 (by omega)
-      have hnc1 := hm.nc.unch hu1 (Ne.symm hpn)
-      have hne : Exec.evalExpr ge empty_env le3 m1
+      have hnc1 := hm.nc.unch hu1 (by rintro (h | h); exact hpn h.symm; exact hbn h)
+      have hne : Exec.evalExpr ge empty_env le3 m1'
           (.Ebinop .Oadd (.Ederef (pi dense.id.numcells) tint) (ci 1 tint) tint) =
           some (.Vint (ir ((st.numcells + 1 : Nat) : Int))) := by
         rw [Exec.evalExpr, eval_cell hnc1 hnum3]
@@ -548,15 +604,18 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
       wp_step; wp_step; wp_step
       refine wp_cellStore hnc1 hnum3 hne rfl ?_
       intro m2 hnc2 hu2 hk2
-      have hu12 : Unch m m2 (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) :=
-        (hu1.mono fun _ h => .inl h).trans (hu2.mono fun _ h => .inr (.inl h))
-      have hact2 := (hm.act.unch hu1 (Ne.symm hpa)).unch hu2 (Ne.symm hna)
+      have hu12 : Unch m m2 (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba ∨ z = L.bB) :=
+        (hu1.mono fun _ h => by rcases h with h | h; exact .inl h; exact .inr (.inr (.inr h))).trans
+          (hu2.mono fun _ h => .inr (.inl h))
+      have hact2 := (hm.act.unch hu1 (by rintro (h | h); exact hpa h.symm; exact hba h)).unch hu2
+        (Ne.symm hna)
       have hbit2 : BitTable m2 Block.naugraphBit :=
         hm.bit.unch hu12 (by
-          rintro (h | h | h)
+          rintro (h | h | h | h)
           · exact (hok.ne 2 16 (by omega)) h.symm
           · exact (hok.ne 3 16 (by omega)) h.symm
-          · exact (hok.ne 5 16 (by omega)) h.symm)
+          · exact (hok.ne 5 16 (by omega)) h.symm
+          · exact (hok.ne 9 16 (by omega)) h.symm)
       have hact3 : PTree.get dense.id.active le3 = some (.Vptr L.ba L.aofs) := by
         rw [ho3 _ (by scr)]; exact ht2.active
       have hcl3 : PTree.get dense.id.cell1 le3 = some (.Vint (ir cell1)) := by
@@ -575,23 +634,26 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           (∀ y, y ≠ dense.id.hint → y ≠ tB → PTree.get y le' = PTree.get y le3) →
           Q.normal E0 empty_env le' m' := by
         intro x h' le' m' hx heq harr' hu' hk' hh ho'
-        have hu : Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) :=
-          hu12.trans (hu'.mono fun _ h => .inr (.inr h))
+        have hu : Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba ∨ z = L.bB) :=
+          hu12.trans (hu'.mono fun _ h => .inr (.inr (.inl h)))
         have hw : Unch m m' L.writes := hu.mono fun _ h => by
-          rcases h with h | h | h
+          rcases h with h | h | h | h
           · exact .inr (.inl h)
           · exact .inr (.inr (.inl h))
           · exact .inr (.inr (.inr (.inr (.inl h))))
-        have nk : ∀ i j : Nat, (hij : i < j) → (hj : j < L.blocks.length) → j ∈ [7, 8, 9] →
-            i ∈ [2, 3, 5] → ¬ (L.blocks[j] = L.bp ∨ L.blocks[j] = L.bn ∨ L.blocks[j] = L.ba) := by
+          · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
+        have nk : ∀ i j : Nat, (hij : i < j) → (hj : j < L.blocks.length) → j ∈ [7, 8] →
+            i ∈ [2, 3, 5] → ¬ (L.blocks[j] = L.bp ∨ L.blocks[j] = L.bn ∨ L.blocks[j] = L.ba ∨
+              L.blocks[j] = L.bB) := by
           intro i j hij hj hjm him
-          rintro (h | h | h)
+          rintro (h | h | h | h)
           · exact (hok.ne 2 j (by simp at hjm; omega) hj) h.symm
           · exact (hok.ne 3 j (by simp at hjm; omega) hj) h.symm
           · exact (hok.ne 5 j (by simp at hjm; omega) hj) h.symm
+          · exact (hok.ne j 9 (by simp at hjm; omega)) h
         have kW : Keep m m' L.bW := Keep.unch hu (nk 2 7 (by omega) (by simp [Loc.blocks]) (by simp) (by simp))
         have kS : Keep m m' L.bS := Keep.unch hu (nk 2 8 (by omega) (by simp [Loc.blocks]) (by simp) (by simp))
-        have kB : Keep m m' L.bB := Keep.unch hu (nk 2 9 (by omega) (by simp [Loc.blocks]) (by simp) (by simp))
+        have kB : Keep m m' L.bB := ((hk1.trans hk2).trans hk') L.bB
         have hlp := hok.ne 1 2 (by omega)
         have hln := hok.ne 1 3 (by omega)
         have hla := hok.ne 1 5 (by omega)
@@ -603,20 +665,26 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           rw [heq]
           refine Mem.frame hok hm hw kW kS kB ?_ ?_ ?_ ?_ ?_ ?_
           · refine hm.lab.unch hu ?_
-            rintro (h | h | h)
+            rintro (h | h | h | h)
             · exact hlp h
             · exact hln h
             · exact hla h
+            · exact (hok.ne 1 9 (by omega)) h
           · exact (hp1.unch hu2 hpn).unch hu' hpa
           · exact hnc2.unch hu' hna
           · exact harr'
           · exact Set.setRep_add hm.actRep hx
           · refine ⟨cv, hcv.unch hu ?_⟩
-            rintro (h | h | h)
+            rintro (h | h | h | h)
             · exact hcp h.symm
             · exact hcnb h.symm
             · exact hca h
-        refine hQ le' m' (Set.addW aw x) hmem' ?_ hu ((hk1.trans hk2).trans hk') ?_
+            · exact (hok.ne 4 9 (by omega)) h
+        refine hQ le' m' (Set.addW aw x) hmem' ?_
+          (fun h => by
+            rw [if_pos ⟨hA, hB⟩]
+            exact ((hpp1 h).unch hu2 (Ne.symm hbn)).unch hu' (Ne.symm hba))
+          hu ((hk1.trans hk2).trans hk') ?_
         · rw [heq]
           refine ht.update (fun y hy => ?_) ?_ hh ?_
           · rw [ho' y (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy) (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy),
@@ -849,7 +917,8 @@ structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
 theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
     (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
-    (hMok : D.okM L.M) (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
+    (hMok : D.okM L.M) (hDp : D.pos = false) (hok : Ok n L) (hv0 : v0 < n)
+    (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
     (hI : PassInv le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
     (hQ : ∀ le' m', PassInv le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
@@ -965,8 +1034,8 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         refine wp_trivSplit hD hsA hsB hAB hMok hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
           (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr)]; exact hc)
           (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
-          hc13 hc23 ?_
-        intro le4 m4 aw4 hm4 ht4 hu4 hk4 ho4
+          hc13 hc23 (pv := fun _ => .Vundef) (fun h => absurd (hDp.symm.trans h) (by decide)) ?_
+        intro le4 m4 aw4 hm4 ht4 _ hu4 hk4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
             trivialSplit L.level c en (c1 : Int) c2 stL := by
           rw [trivialCell_ne _ _ _ hce', hRs]
@@ -998,10 +1067,11 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
           { mem := ⟨aw4, hm4⟩
             unch := hP.unch.trans (hw3.trans (hu4.mono fun _ h => by
-              rcases h with h | h | h
+              rcases h with h | h | h | h
               · exact .inr (.inl h)
               · exact .inr (.inr (.inl h))
-              · exact .inr (.inr (.inr (.inr (.inl h))))))
+              · exact .inr (.inr (.inr (.inr (.inl h))))
+              · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))
             keep := hP.keep.trans (hk3.trans hk4)
             tmp := ht4
             gptr := by
@@ -1051,8 +1121,9 @@ def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (
     Wp xi ge f (trivialG D tA tB) Q empty_env le m
 
 /-- The trivial-splitter pass is HexGraphIso's `refineTrivial`, in either dialect. -/
-theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
-    (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) : TrivialPassG xi D tA tB f := by
+theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Common.AST.ident}
+    (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) :
+    TrivialPassG xi D tA tB f := by
   intro n Q le m L ctx st aw split1 hMok hok hm ht hi hnc hs1 hsp hQ
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -1081,7 +1152,7 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA :
   have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
       Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
     rw [Hex.GraphIso.Nauty.refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hok hv0 hok0
+  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _
@@ -1105,6 +1176,6 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA :
 
 /-- `refine1`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
 theorem wp_trivial1 : TrivialPassG xi D1 (idOf 714) (idOf 713) dense.fn.refine1 :=
-  wp_trivialG D1_sem (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
+  wp_trivialG D1_sem rfl (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
 
 end NautyVerified.Proofs.Refine
