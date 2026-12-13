@@ -725,6 +725,30 @@ theorem rl_q_body (s0 s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat)
     sym => kstep 0; tactic =>
     exact .done _ (Or.inl ⟨rfl, by omega, m2, hkp, rfl, h8, hcx, hsi, hbp⟩)
 
+
+theorem rl_q_loop (s0 : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j m : Nat) (hij : i + 4 * m ≤ j) (hjN : j + 4 * m ≤ N) (hm : m < 2 ^ 30) (hN : x.size = N)
+    (hpN : p.toNat + 4 * N ≤ 2 ^ 47) (h13 : s0.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i)) :
+    ∀ n t s, m = t + n + 1 → QI s0 p x N R i j m t s →
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 113 ∧ QI s0 p x N R i j m m st.data)
+      ⟨s, sortindirectProg.toExecutable.addrOf 105⟩ := by
+  intro n
+  induction n with
+  | zero =>
+    intro t s hk hI
+    refine eventually_weaken _ _ _ _ ?_ (rl_q_body s0 s p x N R i j m t hij hjN (by omega) hm hN hpN h13 hI)
+    rintro st (⟨_, hlt, _⟩ | ⟨hpc, he, hI'⟩)
+    · omega
+    · rw [he] at hI'; exact ⟨hpc, hI'⟩
+  | succ n ih =>
+    intro t s hk hI
+    refine eventually_trans _ _ _ _ (rl_q_body s0 s p x N R i j m t hij hjN (by omega) hm hN hpN h13 hI) ?_
+    rintro ⟨d, pc⟩ (⟨hpc, _, hI'⟩ | ⟨hpc, he, hI'⟩)
+    · simp only at hpc; subst hpc
+      exact ih (t + 1) d (by omega) hI'
+    · omega
+
 end Blocks
 
 end Track4.Sp.Fn.Sortindirect.Part
