@@ -152,3 +152,32 @@ REMAINING for sparse_updatecan_sg_spec (chunk048 indices; see scripts/idx.py out
  UPDATE spSgC: item c DONE: UpdatecanSgExit.lean (imports Alloc): UpdDone t X ra st := pc = ra ∧ SysV.Ret 152 X ra t;
   exit_spec (SavedOk t vs, rsp = r-120, df, BodyMem r vs ra X) at idx 106 -> UpdDone. Built, axioms clean, in ready.log.
   Next agent: start at item a/b (new file UpdatecanSgRow.lean importing Inv + Exit), then d/e (UpdatecanSg.lean).
+
+=== HANDOFF spSgD (continuing spSgC: updatecan_sg), 2026-12-13 ===
+DONE: updatecan_sg fully proved, contract unchanged.
+ `Track4.Sp.Fn.UpdatecanSg.sparse_updatecan_sg_spec : UpdatecanSgC (Int64.ofInt updatecanSgA) G sg L Rw c cl lab pl sr M snSz sn R ra`
+ axioms propext, Classical.choice, Quot.sound (~/track4-scratch/spSg/ax/AxU2.lean). All oleans built in ~/track4-scratch/spSg; in ready.log.
+ New files (proof/Track4/Sp/Fn/), import chain Inv+Exit <- Disp <- Row <- Conv <- UpdatecanSg:
+  UpdatecanSgDisp.lean: u_jge/u_jle (32-bit signed cmp flags), beq32_ofNat, addr_mc/addr_m4/addr_m8 (negative-displacement
+    addresses, algebraic proofs: omega on 2^64 mods hit kernel deep recursion), SS/DG/NB abbrevs (startRows / degree / relabelled nbr),
+    RowInv (machine arrays after j rewritten rows; fields match upd_canon's hypotheses), RR (regs at row head), RM, RowAt, RowEnd,
+    disp_spec (idx 59: sr=0 -> RowAt 0; sr>0: k = c->d[sr-1]+c->v[sr-1] = baseRows; sr=n -> RowEnd), RowInv.ev_upd/vd_upd/succ, ss_*.
+  UpdatecanSgRow.lean: off_le, H120/head_spec (idx 68..78; weighted branch 79..99 unreachable: je at 78 taken since r12 = 0),
+    CopyAt/TailAt/C100, h120_spec (deg 0 -> tail), copy_step/copy_loop (idx 129..136), c100_spec, u_jg, tail_spec (idx 102..105),
+    row_one, row_loop, XU, rows_exit (InvDone at 59 -> exit_spec -> UpdDone, with work1[x] = inverse[x] from inverse_get).
+  UpdatecanSgConv.lean: OthU (statics minus work1 block), othU_set, nsAt_funU, dyn_fun, canon_fun, open_pre (contract mem -> UX with
+    W = Owned(4 cap) work1, Z = OthU b * (HeapS * R)), close_post (UX with CellsAt work1 -> contract mem, store at U).
+  UpdatecanSg.lean: free_entry48/zalloc_entry48/entry48, seg48, ev48, ux_split/ux_cells, free_pre48/post48, za_pre48/post48
+    (old work1 block absorbed into Sp.Heap), Done48, from44 (s44 -> inv_loop -> rows_exit), fin48 (upd_canon + close_post),
+    zcall48, sparse_updatecan_sg_spec.
+ Unreached branches of updatecan_sg: alloc_error (43 -> 151): zb_spec (p > 0); n <= 0 jle (49 -> 147): s44_spec (n > 0);
+  weighted copy (78 not taken -> 79..99): head_spec (r12 = g->w = 0 from SgAt cell sg+40).
+ Tips: `kstep 1` on a label only steps the label; stores need an Eq frame (load lemma) for h_mem, then generalize the storeInt and
+  use store_eq + *_store; `simp only [h0]` with an abbrev-valued hypothesis can rewrite the post too -- use decide_eq_true h instead;
+  omega sees abbrevs (DG/SS) and their unfoldings as different atoms -- `simp only [DG, SS] at ...` first.
+
+NOT STARTED: testcanlab_sg (chunk054, 0x409ca0, ~0x300 bytes) -> TestcanlabSgC. Structure from sparse.dis: two DYNALLOC1s
+ (work1 at 0x409ce0.., work2 at 0x409d22..; each: jbe skip / free+jmp back / nauty_zalloc / je alloc_error), PREPAREMARKS-like
+ vmark reset with memset at 0x409ede (cf IsautomSgMs), INVLAB loop 0x409d90, row loop 0x409dd0..0x409e94 with mark/compare
+ inner loops 0x409e28/0x409e50/0x409e60, three ret sites (0x409ebc, 0x409f43, 0x409f83) for result -1/0/1, a final comparison
+ loop 0x409f18..0x409f6e. Model: Proofs.Sparse.Testcanlab.Rows (importable). Reuse UpdatecanSg Base/Pro/Alloc patterns.
