@@ -5,6 +5,8 @@ import NautyVerified.Build.SparseAllocation.RefineSgPure.Validator
 import NautyVerified.Build.SparseAllocation.RefineSgPure.Round1Join
 import NautyVerified.Build.SparseAllocation.RefineSgPure.Round2Prepared
 import NautyVerified.Build.SparseAllocation.RefineSgPure.Round2Join
+import NautyVerified.Build.SparseAllocation.RefineSgPure.Round3Prepared
+import NautyVerified.Build.SparseAllocation.RefineSgPure.Round3Join
 
 namespace NautyVerified.Build.SparseAllocations.refine_sg_pure
 
