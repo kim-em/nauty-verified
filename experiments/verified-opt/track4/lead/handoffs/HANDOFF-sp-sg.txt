@@ -365,3 +365,50 @@ IN PROGRESS / PROBLEM: head_b1 (79..81) and head_a (74..78) text is in ~/track4-
   `open Track4.Sp.Fn.UpdatecanSg (store_eq setW_toInt W4)`). Logged. Files done this session: Row (rename),
   Head, HeadA, Stamp, Mark, Ms. Next agent: build oleans for HeadA/Ms (`lake build Track4.Sp.Fn.TestcanlabSgMs`,
   `...HeadA`), then ms_back_spec, candidate pass, 128..141, final pass, proc level (notes above).
+
+=== HANDOFF spSgH (continuing spSgG: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg. New capped scripts there:
+ chk2.sh <File.lean> [timeout_s]  (lake env lean, ulimit -v 60 GB, timeout; log chk_<File>.log ends "EXIT n")
+ bld.sh <Mod> <log> [vmem_kb]     (lake build Track4.Sp.Fn.<Mod>, timeout 40 min; HeadA/Head needed 150 GB vmem:
+                                   pass 157286400; at 60 GB Head's rebuild died "INTERNAL PANIC: out of memory").
+Oleans built this session: Ms, HeadA (and Head rebuilt), Cand.
+DONE (all logged in ready.log):
+ TestcanlabSgBack.lean (imports Ms): ms_back_spec (160..166 -> At90 with stamp 1, marks fun _ => 0). Takes the
+  post-memset facts explicitly (TR, rbx, rbp, rax = vmark1, SlR, h4, vs 7/8/9 spills, WInv, memory with zero marks).
+ TestcanlabSgNext.lean (imports Mark): c54a137, all_exit (137..: *psr = n, exit0 -> TFin given testcanlab = (0,n)),
+  next_spec (At131 -> RowAt (i+1) [PS = cell 4 psr x0] or, if i+1 = n, vmark1_val := cx, all_exit via scan_all).
+ TestcanlabSgCand.lean (imports Mark): cmp16m_beq (mem - cx), u_jg (jg/cmovg cond = decide (b < a)), winv_get
+  (WInv -> w x = inverse[x]), cmov_val, CandL j (116), At128, c104_spec (104..108 -> CandL 0), cand_step (116..127,
+  both branches: marked -> unP_marked + mk := 0; unmarked -> cmovg + unP_unmarked).
+IN PROGRESS:
+ TestcanlabSgFinal.lean (imports Cand): c54a171, cf_ofNat (jb borrow), At167, FinL i j (174), c128_spec (128..130:
+  At131 via row_none / At167), f167_spec (167..173 -> FinL 0, stores vmark1_val and *psr = i), fin_tail (180..185,
+  exit1 via row_gt), fin_step (174..179, exitm via row_lt), fin_loop, cand_loop. Last check: one error (a redundant
+  `exact` at old line 375, removed); re-check running at handoff time -> see chk_TestcanlabSgFinal.lean.log.
+ TestcanlabSgRows.lean (imports Final, Next, Back, HeadA, Memset, Lift): DRAFT, NEVER CHECKED (needs Final olean:
+  ./bld.sh TestcanlabSgFinal bX.log 157286400; also Next/Back oleans). seg54, ms_entry54 (addrOf 160 + -34195 =
+  sparseMemset), ms_pre54/ms_post54 (TX versions of IsautomSgRows.ms_pre/post), RowStop, structure RowsOk (cap, cap1,
+  2cap < 2^64, CanonRowsI Rw n, sizes, n < 2^30, LabOk, offsets < 2^40 for Rw and G, Scan), from90 (At90 -> TFin or
+  RowAt (i+1)), row_chunk (RowAt i -> RowStop), rows_proc (process level, measure n - i, memset via ProcSpec.call
+  sparse_memset_spec then ms_back_spec + from90).
+REMAINING: fix Rows; then the top level (new file, e.g. TestcanlabSg.lean): entry Int64.ofInt testcanlabSgA =
+ chunk054.addrOf 0; pro1/pro2 (Pro) -> K at 33/26/194; work1 allocation at proc level (ZCall1/FCall1, zalloc target
+ sparseNautyZalloc via sparse_nauty_zalloc_cells, free via sparse_free_spec; old blocks into Sp.Heap; pattern
+ UpdatecanSg.zcall48 / free_pre48 / za_pre48/za_post48), vm_spec + vmark1 (ZCall2/FCall2), s51_spec -> inv_loop ->
+ s64_spec -> RowAt 0 (needs v0 = stamp read; MkOk), rows_proc, then TFin -> contract post (conv: NausparseAt opened
+ like UpdatecanSgConv.open_pre but also MarksAt vmark1 -> MK/ST (MarksAt from OthU), CanonSgAt c cl Rw n -> CS +
+ cells + CanonRowsI; post: MarksAt with final stamp sv (MkOk), cell 4 psr (testcanlab ..).2, eax). Scan from
+ NautyVerified.Proofs.Sparse.testcanlab_rows (Rows.lean; hR from CanonRowsI.small/mono, baseRows Rw n).
+ RowsOk.off/goff: Rw.offsets[i] <= baseRows <= nde (4 nde <= 2^40 from SgBounds.ndeLt), G.offset_le similarly.
+Unreached-branch ledger (testcanlab_sg): alloc_error 32 (zb1_spec, p > 0), alloc_error 47 (zb2_spec, p > 0),
+ jle 54 n <= 0 (s51_spec), je 153 vmark1_sz = 0 (ms_call_spec, cap >= n > 0). No others in 74..185.
+TIPS (new): hypotheses obtained from a predicate on ⟨s, pc⟩ are stated about `{data := s, pc := ..}.data.regs..`:
+ `rw` with them works but `simp only [h]` does not; `replace h : s.regs.r9.toBitVec = .. := h` first. Register
+ structures (RM, TR) must be passed as inline anonymous constructors after steps, not as a named `have`. Give
+ existential witnesses explicitly when a field is closed by simp (else `?m`). Kstep counts: labels are one step;
+ a jcc/jmp lands on the target label's own index (e.g. CandL at 116, FinL at 174).
+ UPDATE spSgH (final): TestcanlabSgFinal.lean BUILDS (logged); TestcanlabSgRows.lean BUILDS (logged; RowsOk moved
+  out of the section, fields ncap/ncap1/cb/cr/sz/n30/hlab/off/goff/scan). Oleans built: Back, Next, Final (Rows olean
+  build started, log bH6.log). rows_proc is the process-level rows loop: from RowAt (cell 4 psr x0) i, given
+  hal (entry rsp % 16 = 8) and hfin : TFin -> P, Eventually P. Next agent: only the top level remains (entry ->
+  RowAt 0 with the two DYNALLOCs at process level, then TFin -> contract post, + conv); see REMAINING above.
