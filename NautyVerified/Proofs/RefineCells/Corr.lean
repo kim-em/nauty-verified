@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.RefineCells.Model
 import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Spec.Equivariance
+import NautyVerified.Proofs.Refine.CellList
 
 /-!
 # The model's state against HexGraphIso's refinement state
@@ -10,8 +11,11 @@ refinement state `st` on `n` vertices with `M` words per set: `lab` and `ptn`
 below `n`, the active set, and the scalars.
 
 `RunHex` and `BoundsHex` are the two pure facts `refine`'s proof takes about the
-model and `refineNontrivial`; `Proofs/RefineCells/Hex.lean` proves them
-(`run_refineNontrivial`, `refineNontrivial_bounds`).
+model and `refineNontrivial`. `Proofs/RefineCells/Hex.lean` proves `BoundsHex`
+(`refineNontrivial_bounds`) and `RunPlainHex` (`plain_refineNontrivial`), the same
+fact for the plain walk over every cell; `Proofs/RefineCells/HexList.lean` proves
+`RunHex` (`run_refineNontrivial`) from it, for the list walk on a valid list
+(`Refine/CellList.lean`).
 -/
 
 namespace NautyVerified.RefineCells
@@ -29,8 +33,23 @@ structure Corr {n : Nat} (M : Nat) (s : St) (st : RefineSt n) : Prop where
   longcode : s.longcode = st.longcode
 
 /-- On the state of a nontrivial-splitter pass after `workset` is built and the
-splitter size is mashed into the code, the model runs and leaves the state of
-`refineNontrivial`. -/
+splitter size is mashed into the code, the plain walk over every cell runs on the
+model's domain and leaves the state of `refineNontrivial`. -/
+def RunPlainHex : Prop :=
+  ∀ {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par} {s : St},
+    P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
+    (∀ v < n, SetRep (fun k => P.g (v * P.m + k)) P.m ctx.g[v]!) →
+    SetRep P.ws P.m (worksetOf n st.lab split1 split2) →
+    (∀ k < P.m, (k < P.wlo ∨ P.wlo + P.wn ≤ k) → P.ws k = 0) →
+    0 < P.wn → P.wlo + P.wn ≤ P.m →
+    StOk n level st → st.numcells < n → split1 < split2 → split2 < n →
+    Corr P.m s { st with longcode := mash st.longcode (split2 - split1 + 1) } →
+    Dom P s ∧ ∃ s', cellsPlain P P.n 0 s = some s' ∧ Corr P.m s' (refineNontrivial ctx level split1 split2 st)
+
+/-- On the state of a nontrivial-splitter pass after `workset` is built and the
+splitter size is mashed into the code, with `count` holding the list of cells of `st`,
+the model runs, leaves the state of `refineNontrivial`, and leaves in `count` the list
+of cells of the new partition. -/
 def RunHex : Prop :=
   ∀ {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par} {s : St},
     P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
@@ -40,7 +59,10 @@ def RunHex : Prop :=
     0 < P.wn → P.wlo + P.wn ≤ P.m →
     StOk n level st → st.numcells < n → split1 < split2 → split2 < n →
     Corr P.m s { st with longcode := mash st.longcode (split2 - split1 + 1) } →
-    ∃ s', run P s = some s' ∧ Corr P.m s' (refineNontrivial ctx level split1 split2 st)
+    NautyVerified.Proofs.Refine.CellList.ListOk (fun j => (s.count j).toNat) st.ptn level n →
+    ∃ s', run P s = some s' ∧ Corr P.m s' (refineNontrivial ctx level split1 split2 st) ∧
+      NautyVerified.Proofs.Refine.CellList.ListOk (fun j => (s'.count j).toNat)
+        (refineNontrivial ctx level split1 split2 st).ptn level n
 
 /-- The bounds `refine` needs after a nontrivial-splitter pass. -/
 def BoundsHex : Prop :=

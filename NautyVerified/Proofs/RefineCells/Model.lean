@@ -2,12 +2,14 @@
 # The model of `refine_cells`
 
 `refine_cells` (`c/opt/naugraph.c`) is refine's loop over the cells for a
-nontrivial splitting cell. On track 2 it is replaced by `asm/refine_cells.S`
+nontrivial splitting cell, in clist's form: it walks the list of cells kept in `count` and
+keeps the list up to date. On track 2 it is replaced by `asm/refine_cells_list.S`
 (`experiments/hybrid`). This file is the meeting point of three proofs: the C
 function against the model (Clight), the assembly against the model (Kraken),
 and the model against HexGraphIso's `refineNontrivial` cell pass (pure).
 
-The model mirrors the C loop by loop on decoded contents: `int` arrays as
+The model mirrors the C loop by loop (and the assembly, which skips the relinking scan of a
+cell that does not split, as the C does) on decoded contents: `int` arrays as
 `Nat → Int`, `set` arrays as `Nat → BitVec 64`, indexed by element. It returns
 `none` outside its domain (`Dom`, and a count above `n + 1` in a cell that
 splits), where the C function's behaviour is not defined or not claimed.
@@ -174,21 +176,71 @@ def cell (P : Par) (cell1 cell2 : Nat) (s : St) : Option St :=
     else delElt (addElt r.active cell1) r.maxpos.toNat
   some (St.mk lab r.ptn count bucket workperm active r.numcells r.hint r.maxpos r.longcode)
 
-/-- `for (cell1 = j; cell1 < n; cell1 = cell2 + 1)`, with at most `k` cells left. -/
-def cells (P : Par) : Nat → Nat → St → Option St
+/-- `for (cell1 = j; cell1 < n; cell1 = cell2 + 1)`, with at most `k` cells left: the plain
+walk over every cell (`refine_cells` before clist), which the list walk `cells` computes on
+everything but `count` when the list is valid. -/
+def cellsPlain (P : Par) : Nat → Nat → St → Option St
   | 0, _, s => some s
   | k + 1, cell1, s =>
     if cell1 < P.n then
       let cell2 := cellEnd s.ptn P.level (P.n - cell1) cell1
-      if cell1 = cell2 then cells P k (cell1 + 1) s else
+      if cell1 = cell2 then cellsPlain P k (cell1 + 1) s else
       match cell P cell1 cell2 s with
-      | some s => cells P k (cell2 + 1) s
+      | some s => cellsPlain P k (cell2 + 1) s
       | none => none
+    else some s
+
+/-- Whether the cell `[cell1, cell2]` splits: its counts are not all equal (the test
+`bmin == bmax` after the member loop). -/
+def splits (P : Par) (cell1 cell2 : Nat) (s : St) : Bool :=
+  let r := members P s.lab (cell2 + 1 - cell1) cell1 s.count (P.n + 1) 0
+  r.2.1 != r.2.2
+
+/-- After a cell `[cell1, cell2]` splits, its fragments other than the first are linked
+in after `prev`, with at most `k` fragments left:
+`for (c1 = j; c1 <= cell2; c1 = c2 + 1) { for (c2 = c1; ptn[c2] > level; ++c2) {}
+if (c1 != c2 && c1 != cell1) { count[c1] = next; count[prev] = c1; prev = c1; } }`.
+Returns `count` and `prev`. -/
+def relink (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) :
+    Nat → Nat → Nat → (Nat → Int) → (Nat → Int) × Nat
+  | 0, _, prev, count => (count, prev)
+  | k + 1, c1, prev, count =>
+    if c1 ≤ cell2 then
+      let c2 := cellEnd ptn P.level (P.n - c1) c1
+      if c1 ≠ c2 ∧ c1 ≠ cell1 then
+        relink P ptn cell1 cell2 next k (c2 + 1) c1 (upd (upd count c1 next) prev c1)
+      else relink P ptn cell1 cell2 next k (c2 + 1) prev count
+    else (count, prev)
+
+/-- The list walk `for (cell1 = j; cell1 < n; cell1 = next)` from `cell1` with the last kept
+listed start `prev`, at most `k` listed cells left. `count[c]` links the listed cell starts
+(`Refine/CellList.lean`). A listed singleton other than `0` is unlinked; a nonsingleton
+cell is processed by `cell`, keeps its link and, if it split, has its other nonsingleton
+fragments linked in after it. `none` if a link does not move forward, or the walk does not
+end within `k` cells. -/
+def cells (P : Par) : Nat → Nat → Nat → St → Option St
+  | 0, cell1, _, s => if cell1 < P.n then none else some s
+  | k + 1, cell1, prev, s =>
+    if cell1 < P.n then
+      let next := s.count cell1
+      if next ≤ (cell1 : Int) then none else
+      let cell2 := cellEnd s.ptn P.level (P.n - cell1) cell1
+      if cell1 = cell2 then
+        cells P k next.toNat prev (if cell1 = 0 then s else { s with count := upd s.count prev next })
+      else
+      match cell P cell1 cell2 s with
+      | none => none
+      | some s' =>
+        let s' := { s' with count := upd s'.count cell1 next }
+        if splits P cell1 cell2 s then
+          let r := relink P s'.ptn cell1 cell2 next (cell2 + 1 - cell1) cell1 cell1 s'.count
+          cells P k next.toNat r.2 { s' with count := r.1 }
+        else cells P k next.toNat cell1 s'
     else some s
 
 /-- `refine_cells` on its domain. -/
 def run (P : Par) (s : St) : Option St :=
-  if Dom P s then cells P P.n 0 s else none
+  if Dom P s then cells P (P.n + 1) 0 0 s else none
 
 /-! ## Bytes
 

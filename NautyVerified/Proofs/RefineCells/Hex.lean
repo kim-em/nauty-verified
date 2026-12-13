@@ -7,9 +7,9 @@ import HexGraphIso.Nauty.Spec.Equivariance
 /-!
 # The model of `refine_cells` against HexGraphIso
 
-`run_refineNontrivial : RunHex` (`Corr.lean`): on the state a `refine` pass for
+`plain_refineNontrivial : RunPlainHex` (`Corr.lean`): on the state a `refine` pass for
 a nontrivial splitter has after building `workset` and mashing the splitter size
-into `longcode`, `RefineCells.run` (the model of `refine_cells`) succeeds and
+into `longcode`, the plain walk `RefineCells.cellsPlain` succeeds on the model's domain and
 leaves the state of HexGraphIso's `refineNontrivial`.
 `refineNontrivial_bounds : BoundsHex` gives the bounds on that state the caller
 needs to continue; it runs the same simulation on a model built from the state.
@@ -880,14 +880,14 @@ theorem cells_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     (hend : ptn0[n - 1]! ≤ level) {st0 : RefineSt n} :
     ∀ (k c1 : Nat) (s : St) (st : RefineSt n), c1 ≤ n → Rel P s st →
       (∀ j, c1 ≤ j → j < n → st.ptn[j]! = ptn0[j]!) → WBnd n level st0 st c1 →
-      ∃ s', cells P k c1 s = some s' ∧
+      ∃ s', cellsPlain P k c1 s = some s' ∧
         Rel P s' (refineNontrivial.go ctx level ws (cells.go ptn0 level n k c1) st) ∧
         WBnd n level st0 (refineNontrivial.go ctx level ws (cells.go ptn0 level n k c1) st) n
   | 0, c1, s, st, hc, hr, _, hb => by
     rw [cells.go, refineNontrivial.go]
     exact ⟨s, rfl, hr, { hb with nc := by have := hb.nc; omega }⟩
   | k + 1, c1, s, st, hc, hr, hag, hb => by
-    rw [RefineCells.cells, cells.go, H.n_eq]
+    rw [RefineCells.cellsPlain, cells.go, H.n_eq]
     by_cases hcn : c1 < n
     · rw [ite_eq_left hcn, ite_eq_left hcn, refineNontrivial.go]
       have hspec := Spec.cellEnd_spec hp0 hcn hend
@@ -926,7 +926,7 @@ theorem cells_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
 theorem pass_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par}
     {s : St} (H : Hyp ctx (worksetOf n st.lab split1 split2) level P) (hok : StOk n level st)
     (hr : Rel P s { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }) :
-    ∃ s', cells P n 0 s = some s' ∧ Rel P s' (refineNontrivial ctx level split1 split2 st) ∧
+    ∃ s', cellsPlain P n 0 s = some s' ∧ Rel P s' (refineNontrivial ctx level split1 split2 st) ∧
       WBnd n level { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
         (refineNontrivial ctx level split1 split2 st) n := by
   have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
@@ -934,11 +934,10 @@ theorem pass_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : Refin
     ⟨⟨hok.labSize, hok.labOk, hok.ptnSize, hok.ptnEnd⟩, fun _ _ => .inl rfl, id, id,
       Nat.le_add_right _ _, mash_lt' _ _⟩
 
-theorem run_refineNontrivial : RunHex := by
+theorem plain_refineNontrivial : RunPlainHex := by
   intro n ctx level split1 split2 st P s hn hl _ hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr
   have H : Hyp ctx (worksetOf n st.lab split1 split2) level P := ⟨hn, hl, hg, hws, hwin, hwm⟩
   obtain ⟨s', hs', hr', -⟩ := pass_sim H hok hr
-  refine ⟨s', ?_, hr'⟩
   have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
   have hdom : Dom P s :=
     { n_pos := by omega
@@ -954,8 +953,7 @@ theorem run_refineNontrivial : RunHex := by
         exact ⟨by omega, by exact_mod_cast this⟩
       numcells := by rw [hr.numcells, hn]; simp only; omega
       longcode := by rw [hr.longcode]; exact mash_lt' _ _ }
-  rw [run, ite_eq_left hdom, hn]
-  exact hs'
+  exact ⟨hdom, s', by rw [hn]; exact hs', hr'⟩
 
 /-! ## The bounds, through a model of the state -/
 
