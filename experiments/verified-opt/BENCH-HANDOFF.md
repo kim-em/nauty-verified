@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–33 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–34 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -105,11 +105,12 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 - The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
 - The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
 
-## Current entrants (after frame 33)
+## Current entrants (after frame 34)
 
 | Side | Label | Path | sha256 | Source |
 |---|---|---|---|---|
 | dense | `track2-check24` | `.lake/verified-opt/track2-check24/external/dense-hybrid` | `9b09335ff3eb5cf59bba971b0eda0039c24cb9a0794cfd9530d94d7242fa61c2` | opt/track2 fc24d820, docs ca1f0dc0 (frame 33; current dense best; pre-blk byte shim) |
+| dense | `track3-iter4` | `.lake/verified-opt/track3-iter4/dense` | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | opt/track3 256b5332, TRUST row 820686ed (frame 34; iterations 3 and 4) |
 | dense | `track3-iter2` | `.lake/verified-opt/track3-iter2/dense` | `c6b654f965e9dcd08cf4eaab8cc2986f17fd9eda8e9a7e30912bb785038234f2` | opt/track3 4b82d7dc (frame 32) |
 | dense | `track1-blk` | `.lake/verified-opt/track1-blk-dense/dense` | `8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140` | opt/track1 5a02aae0, guard blk (frame 31; block-shim I/O) |
 | dense | `track1-chexit` | `.lake/verified-opt/track1-chx-dense/dense` | `24a4eb4bfbc93d9878858b60100bb499ad38cfbab096b1394773138d40f4f623` | opt/track1 ecf5808, guard chx (frame 28) |
@@ -138,25 +139,26 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | sparse | `hexgraphiso` | `.lake/build/bin/nvSparseExpected` | (see `runs/frame0-sparse/run.json`) | samples reused from `runs/frame0-sparse` |
 
 The latest runs are:
-- dense: `runs/frame33-dense` (check24, check23, track 3 iter 2, blk, track 4; 10 rounds; second attempt, about 0.5% low), `runs/frame33-dense-busy` (first attempt, 1–2% low), `runs/frame32-dense` (track 3 iter 2 and iter 1, check23, blk, track 4; 10 rounds; quiet host), `runs/frame31-dense` (blk, chexit, check23, track 3 iter 1, track 4; 10 rounds), `runs/frame30-dense` (check23, check21, chexit, track 3 iter 1, track 4; 10 rounds), `runs/frame29-dense` (track 3 iter 1 and iter 0, check21, chexit, track 4; 10 rounds; busy host, see the caveat below), `runs/frame28-dense` (chexit, cellend, check21, track 4), `runs/frame27-dense` (cellend, bcrep), `runs/frame25-dense` (check21, check20), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair);
+- dense: `runs/frame34-dense` (track 3 iter 4 and iter 2, check24, blk, track 4; 10 rounds; quiet, track 4 13.94 s), `runs/frame33-dense` (check24, check23, track 3 iter 2, blk, track 4; 10 rounds; second attempt, about 0.5% low), `runs/frame33-dense-busy` (first attempt, 1–2% low), `runs/frame32-dense` (track 3 iter 2 and iter 1, check23, blk, track 4; 10 rounds; quiet host), `runs/frame31-dense` (blk, chexit, check23, track 3 iter 1, track 4; 10 rounds), `runs/frame30-dense` (check23, check21, chexit, track 3 iter 1, track 4; 10 rounds), `runs/frame29-dense` (track 3 iter 1 and iter 0, check21, chexit, track 4; 10 rounds; busy host, see the caveat below), `runs/frame28-dense` (chexit, cellend, check21, track 4), `runs/frame27-dense` (cellend, bcrep), `runs/frame25-dense` (check21, check20), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair);
 - sparse: `runs/frame33-sparse` (check24, check22, blk, track 4; 8 rounds), `runs/frame31-sparse` (blk, chexit, check22, track 4; 8 rounds), `runs/frame28-sparse` (chexit, bcprune, check22, track 4), `runs/frame27-sparse` (bcprune, sgscan) and `runs/frame26-sparse` (check22, check20).
 
-Latest standings against track 4 (geomean, total), from frame 33 (dense run about 0.5% low; frame 32 had check23 1.736×, iteration 2 1.653× and blk 1.395×):
+Latest standings against track 4 (geomean, total), dense from frame 34 and sparse from frame 33:
 
 | Entrant | Dense | Sparse |
 |---|---:|---:|
-| track 2 check24 (frame 33) | 1.807×, 2.435× | 0.926×, 1.034× |
-| track 2 check23 (dense) / check22 (sparse) | 1.725×, 2.298× | 0.846×, 0.945× |
-| track 3 iter 2 (frame 32) | 1.648×, 2.032× | — |
-| track 1 blk (frame 31) | 1.389×, 1.835× | 0.906×, 1.038× |
+| track 2 check24 (frame 33) | 1.811×, 2.441× | 0.926×, 1.034× |
+| track 3 iter 4 (frame 34) | 1.721×, 2.107× | — |
+| track 3 iter 2 (frame 32) | 1.652×, 2.036× | — |
+| track 1 blk (frame 31) | 1.392×, 1.839× | 0.906×, 1.038× |
+| track 2 check22 (sparse) | — | 0.846×, 0.945× |
 
-Track 2 check24 leads on dense: 1.097× over track 3 iteration 2 and 1.301× over blk by geomean. Sparse is level: check24 leads blk by 1.022× by geomean, and blk leads by 1.003× by total. Check24 still links the pre-blk trusted byte shim; blk links the block shim.
+Track 2 check24 leads on dense: 1.052× over track 3 iteration 4 and 1.301× over blk by geomean. Sparse is level: check24 leads blk by 1.022× by geomean, and blk leads by 1.003× by total. Check24 still links the pre-blk trusted byte shim; blk links the block shim.
 
 Track 1 guard logs print only `candidateCertified`'s axioms. Since frame 27, track 1 guards also write `.lake/guard-TAG-axioms.log`, which holds `#print axioms` for the end-to-end theorems. Cite it for each track 1 frame and grep it for `depends on axioms` and `exit 0`. Frame 27 cites `.lake/axioms-ce.log`, a one-off made before that convention.
 
 Comparability caveats to carry forward:
 - **Frame 33 (I/O differs by track):** track 2 check24 links the pre-blk byte shim (`io_stdio.c` d5d96d88…, as chexit), while track 1 blk links the frame-31 block shim. The dense run's carried-over ratios are 0.3–0.6% low (check23 1.725× against 1.736× in frame 32). The first attempt, `runs/frame33-dense-busy`, was 0.6–1.7% low.
-  The coordinator decided not to re-run, because the relative ratios are what matter. Expected next: track 3 iterations 3 and 4 together (dense), and track 2 check25, which brings blk I/O to track 2 on both sides. Pair check25 against check24 to measure the I/O change.
+  The coordinator decided not to re-run, because the relative ratios are what matter. Expected next: track 2 check25 (frame 34, track 3 iterations 3 and 4, is done), which brings blk I/O to track 2 on both sides. Pair check25 against check24 to measure the I/O change.
 - **Frame 31 (trust base):** from frame 31 the track 1 ELFs link the block shim (`io_stdio.c` 1df37ed2…, `nv_sys.h` 84ad887f…, verified `nv_io.c` 0601b013…), which completes decision 6. Track 1 chexit and earlier, and all track 2 and track 3 entrants, still use their own I/O. Track 1 guards now prove 15 end-to-end theorems, not 11.
 - **Frames 31–32 (host load):** the carried-over ratios mostly returned to frame 28's level (chexit 1.371× against 1.374×). Frame 32 ran on a quiet host (CPU 179 at 3%, track 4 total 13.91 s) and reproduced frame 31's ratios to within 0.002. Frame 31 dense's CPU 17 was 93% busy afterwards, but its ratios agree with frame 32's.
 - **Frame 29:** the host was loaded throughout. In all three completed runs, the carried-over ratios came out about 1% low (check21 1.550–1.560× against 1.572×; chexit 1.359–1.365× against 1.374×), and track 4's total was 14.2–14.65 s. Before relying on frame 29's run as a baseline, compare against frame 28. Waiting until the load average is below 80 (see `.lake/verified-opt/wait-frame29-load.log`) helped more than `quiet_cpu.py` alone.
