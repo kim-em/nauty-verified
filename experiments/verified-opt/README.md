@@ -725,6 +725,47 @@ From cycle counts, the track 1 lead had estimated 1.095× over bcrep on dense an
   - dense: bcrep against track 4 is 1.259× (1.258× in frame 25), and check21 is 1.573× (1.573×);
   - sparse: sgscan is 0.781× (0.778× in frame 26), and check22 is 0.841× (0.839×).
 
+### Frame 28 (dense and sparse): track 1 chexit, cheapautom's early exit
+
+The artifacts are track 1's guard tag `chx`, from opt/track1 @ ecf5808. The code commits are 4f8c5f2 (candidate), 8a9b57a (re-transcribed Clight), 324b314 (the RTL snapshot for `cheapautom_sg`, which dense shares) and ecf5808 (proof). The docs are at 73f79d2.
+- **Change:** `cheapautom` and `cheapautom_sg` return FALSE as soon as their final test must fail. The C change is one line in each of `naugraph.c` and `nausparse.c`. It sits on top of cellend (dense) and bcprune (sparse).
+- **Dense:** per the track 1 lead, the dense ELF changes mainly because it shares cheapautom's allocation certificate.
+- **Trusted harness:** unchanged.
+
+| Build | sha256 | Guard log (opt-track1) |
+|---|---|---|
+| chexit (dense) | `24a4eb4bfbc93d9878858b60100bb499ad38cfbab096b1394773138d40f4f623` | `.lake/guard-chx-dense.log` 68836–68840 |
+| chexit (sparse) | `faae10294de681e76f46445c79043ac16970065468ae62f092a7cbdbc5d2939f` | `.lake/guard-chx-sparse.log` 70719–70723 |
+
+- **Guard output:** both guards show `candidateCertified` depending only on [propext, Classical.choice, Quot.sound], then "Full C proof passed", then 76 (dense) and 96 (sparse) functions aligned to 64 bytes.
+- **End-to-end theorems:** in `.lake/guard-chx-axioms.log`, lines 4–17, all 11 `endToEndTheorems` depend only on [propext, Classical.choice, Quot.sound]. One entry, `sparsenauty_compiles_and_is_correct_of_backend`, wraps across three lines. The log ends with `exit 0`.
+- **Copies:** I copied both ELFs and checked their hashes.
+
+**Run.** [runs/frame28-dense](runs/frame28-dense) and [runs/frame28-sparse](runs/frame28-sparse) each have 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 cellend (geomean, total) | vs track 2 check21 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check21 (frame 25) | 6.95 s | 1.572×, 2.005× | — | 1 |
+| track 1 chexit | 7.65 s | 1.374×, 1.820× | 1.006×, 1.009× | 0.874×, 0.908× |
+| track 1 cellend (frame 27) | 7.72 s | 1.365×, 1.804× | 1 | — |
+| track 4 | 13.93 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 bcprune (geomean, total) | vs track 2 check22 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 chexit | 2.93 s | 0.846×, 0.948× | 1.019×, 1.029× | 1.008×, 1.004× |
+| track 2 check22 (frame 26) | 2.94 s | 0.840×, 0.944× | — | 1 |
+| track 1 bcprune (frame 27) | 3.02 s | 0.830×, 0.921× | 1 | — |
+| track 4 | 2.78 s | 1 | — | — |
+
+From cycle counts, the track 1 lead had estimated 1.009× (dense) and 1.033× (sparse) over ce. The measured gains are 1.006× and 1.019× by geomean, or 1.009× and 1.029× by total. On sparse, track 1 now narrowly leads track 2, by 1.008× by geomean and 1.004× by total. On dense, track 2 still leads by about 13%. The track 3 curve is drawn from frame 24's run.
+
+**Host load.**
+- **Dense:** CPU 180 was 2.0% busy before and after, and the load average went from 45 to 52.
+- **Sparse:** CPU 159 was 3.1% busy before and 8.7% after, and the load average went from 50 to 47.
+- **Paired ratios held:**
+  - dense: cellend against track 4 is 1.365× (1.368× in frame 27), and check21 is 1.572× (1.573×);
+  - sparse: bcprune is 0.830× (0.832×), and check22 is 0.840× (0.841×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
