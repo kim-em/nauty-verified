@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–25 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–26 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -105,7 +105,7 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 - The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
 - The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
 
-## Current entrants (after frame 25)
+## Current entrants (after frame 26)
 
 | Side | Label | Path | sha256 | Source |
 |---|---|---|---|---|
@@ -119,6 +119,7 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | dense | `track4-gcc-generic` | `.lake/verified-opt/track4/dense` | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `track4/build.sh` (reproducible) |
 | dense | `hexgraphiso` | `.lake/build/bin/nvDenseBench` | (see `runs/frame0-dense/run.json`) | samples reused from `runs/frame0-dense` |
 | sparse | `track1-sgscan` | `.lake/verified-opt/track1-sv-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` | opt/track1 52f342c (frames 20–23) |
+| sparse | `track2-check22` | `.lake/verified-opt/track2-check22/sparse-external/sparse-hybrid` | `985c494765bc8230ff1f6dd25fc4839eed5e8aa751077e71363984658fac9f6a` | opt/track2 88be4ec (frame 26) |
 | sparse | `track2-check20` | `.lake/verified-opt/track2-check20/sparse-external/sparse-hybrid` | `1aa6e3a6879b83af8a2164b6ef71d18f46e5fe56692f030ad2dad5ad8e4c1072` | opt/track2 98cb581 (frame 24) |
 | sparse | `track2-check18` | `.lake/verified-opt/track2-check18/sparse-external/sparse-hybrid` | `8a53b5f21f27599c1ed427db70dcbf2cc787333c173e6d48f892365dbd52f1f1` | opt/track2 5e13bd2 (frame 21) |
 | sparse | `track2-hybrid-rebase` | `.lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid` | `972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6` | opt/track2 f940aa3 (old I/O; previous sparse track 2) |
@@ -127,13 +128,13 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 
 The latest runs are:
 - dense: `runs/frame25-dense` (track 2 check21 and check20, bcrep, track 4; 8 rounds), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair). `runs/frame25-dense-busy` is an earlier, busy run kept for the record;
-- sparse: `runs/frame24-sparse`. Frame 25 reuses it, and check22, a sparse change, is expected next.
+- sparse: `runs/frame26-sparse` (check22, check20, sgscan, track 4; 8 rounds) and `runs/frame24-sparse` (with check18).
 
 Latest standings against track 4 (geomean, total):
 
 | Entrant | Dense | Sparse |
 |---|---:|---:|
-| track 2 check21 | 1.573×, 2.004× | — |
+| track 2 check21 (dense) / check22 (sparse) | 1.573×, 2.004× | 0.839×, 0.942× |
 | track 2 check20 | 1.534×, 1.940× | 0.834×, 0.930× |
 | track 1 (bcrep dense, sgscan sparse) | 1.258×, 1.633× | 0.778×, 0.869× |
 | track 3 iter 0 | 1.000×, 1.001× | — |

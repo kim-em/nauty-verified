@@ -656,6 +656,31 @@ From cycle counts, the track 2 lead had estimated 1.033× over check20 and 1.237
 - **Agreement:** the two runs agree to within 0.002 on every ratio.
 - **Paired ratios held:** check20 against track 4 is 1.534× (1.530× in frame 24), and bcrep is 1.258× (1.255×).
 
+### Frame 26 (sparse): track 2 check22, Kraken `refine_sg` layout and sort rotation
+
+Only track 2's Kraken-proved `refine_sg_pure` assembly changes. Dense frame 26 is identical to frame 25.
+
+- **Source:** opt/track2 @ 88be4ec, built into `.lake/t2-check22`. The docs commit d324f00 records the check22 hashes.
+- **Change since check20:** `refine_sg.S` changes in two ways.
+  - 06927cb gives 15 cold instructions long encodings so that the hot loops stay within 64-byte lines.
+  - 88be4ec rotates the shellsort loops and updates the Kraken proof.
+- **Unchanged parts:** `sg.o` is the only object that differs from check20. `sparse.o`, `sparse.s`, `asm.json` and `leaf.o` are byte-identical. The trusted harness is unchanged.
+- **ELF:** `985c494765bc8230ff1f6dd25fc4839eed5e8aa751077e71363984658fac9f6a`. It matches `experiments/hybrid/SHA256SUMS` at d324f00. I copied it to `.lake/verified-opt/track2-check22/` and checked the hash of the copy.
+- **Audit:** `.lake/t2-check22.log` line 226715 shows that `sparsenauty_track2` depends only on [propext, Classical.choice, Quot.sound]. Line 299707 shows the same for `sparsenauty_track2_correct`, and line 299709 shows that the trust check passed on 932770 constants.
+
+**Run.** [runs/frame26-sparse](runs/frame26-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 sgscan (geomean, total) | vs frame-24 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check22 | 2.97 s | 0.839×, 0.942× | 1.078×, 1.084× | 1.005×, 1.013× |
+| track 2 check20 (frame 24) | 3.01 s | 0.834×, 0.930× | — | 1 |
+| track 1 sgscan (frame 20) | 3.22 s | 0.778×, 0.869× | 1 | — |
+| track 4 | 2.80 s | 1 | — | — |
+
+From cycle counts, the track 2 lead had estimated about 1.018× over check20. The measured gain is 1.005× by geomean and 1.013× by total. Sparse still trails track 4.
+
+**Host load.** CPU 120 was 3.0% busy before and 3.7% after, and the load average went from 51 to 61. The paired ratios held: check20 against track 4 is 0.834× (0.834× in frame 24), and sgscan is 0.778× (0.778×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
