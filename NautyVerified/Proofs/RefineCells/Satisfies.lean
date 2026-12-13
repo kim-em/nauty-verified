@@ -249,9 +249,10 @@ theorem refineCells_satisfies :
     rintro e le m ⟨C, s, sF, rfl, rfl, hS, rfl, rfl, rfl⟩
     rw [dense.fn.refine_cells.fn_body_eq, body_eq]
     exact refineCells_body hS fun m' hc => ⟨rfl, hc _⟩
-  · intro R hR _ args m t v m' _ hpost
+  · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    subst hR
-    exact hpost
+    rcases hR with rfl | rfl
+    · exact hpost
+    · exact absurd (congrArg (fun g : function => g.fn_temps.length) heq) (by decide +kernel)
 
 end NautyVerified.Proofs.RefineCells
