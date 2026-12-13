@@ -39,6 +39,19 @@ structure Ranged (P : Par) (s : St) : Prop where
   mv2 : I32 s.mv2
   stk : ∀ i < 80, I32 (s.stk i)
 
+/-- The decoded contents are in the ranges of their C types at every index (decoding gives
+    this beyond the regions too); the model lemmas of `SgModel` need it. -/
+structure Wide (s : St) : Prop where
+  lab : ∀ i, I32 (s.lab i)
+  ptn : ∀ i, I32 (s.ptn i)
+  cst : ∀ i, I32 (s.cst i)
+  act : ∀ i, I32 (s.act i)
+  hits : ∀ i, I32 (s.hits i)
+  hcl : ∀ i, I32 (s.hcl i)
+  vm1 : ∀ i, I16 (s.vm1 i)
+  vm2 : ∀ i, I16 (s.vm2 i)
+  stk : ∀ i, I32 (s.stk i)
+
 /-- The routine's postcondition. -/
 def Final (E : Ctx) (ra : _root_.Int64) (st' : St) (u : MachineState) : Prop :=
   u.pc = ra ∧ u.data.regs.rax.toBitVec = BitVec.ofNat 64 st'.longcode ∧
@@ -56,6 +69,7 @@ def CtxSpec [Kraken.WellFormedLayout sg] : Prop :=
     Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int) →
     E.Img st E.s0.dmem →
     Ranged E.P st →
+    Wide st →
     Mem.loadInt E.s0.dmem (E.A + 120) 8 = some (st.longcode : Int) →
     Mem.loadInt E.s0.dmem (E.A + 140) 4 = some (st.nactive : Int) →
     run E.P st = some st' →

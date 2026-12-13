@@ -263,7 +263,7 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12] := fun r hr => sub.subset hr
   have ok : E.Ok := by
     refine ⟨dom.n_pos, dom.n_le, dom.m_lt, dom.vm1sz, dom.vm2sz, ?_, ?_, ?_, ?_, ?_, apartE, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · have := hsmall r10 (by simp); dsimp only [E]; omega
     · have := hsmall r11 (by simp); dsimp only [E]; omega
     · have := hsmall r5 (by simp); dsimp only [E]; omega
@@ -326,6 +326,13 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       dsimp only [E]; rw [← hPdef]; dsimp only; rw [sAt4]
       have := le_take_lt _ (regionBytes_lt r4) (4 * x) 4
       simp only [RefineCells.intAt]; split <;> omega
+    · intro x
+      dsimp only [E]; rw [← hPdef]; dsimp only; rw [sAt4]
+      have := le_take_lt _ (regionBytes_lt r5) (4 * x) 4
+      simp only [RefineCells.intAt]; split <;> omega
+    · intro x
+      dsimp only [E]; rw [← hPdef]; dsimp only; rw [uAt8 _ _ (regionBytes_lt r3)]
+      exact BitVec.isLt _
   have agree : ∀ k (hk : k < 13), ∀ a, Inside [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].1
       [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].2.1 a →
       data.dmem[a]? = some ([r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].2.2
@@ -392,11 +399,19 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
     exact ⟨fun i _ => i32 _ _, fun i _ => i32 _ _, fun i _ => i32 _ _, fun i _ => i32 _ _,
       fun i _ => i32 _ _, fun i _ => i32 _ _, fun i _ => i16 _ _, fun i _ => i16 _ _, i32 _ _, i32 _ _,
       i32 _ _, fun i _ => i32 _ _⟩
+  have wide : Wide st := by
+    have i32 : ∀ r : Region, ∀ i, I32 (sAt 4 (regionBytes r) i) := fun r i => by
+      rw [sAt4]; exact intAt_range _ (regionBytes_lt r) i
+    have i16 : ∀ r : Region, ∀ i, I16 (sAt 2 (regionBytes r) i) := fun r i =>
+      sAt2_range _ (regionBytes_lt r) i
+    rw [← hst]
+    exact ⟨fun _ => i32 _ _, fun _ => i32 _ _, fun _ => i32 _ _, fun _ => i32 _ _, fun _ => i32 _ _,
+      fun _ => i32 _ _, fun _ => i16 _ _, fun _ => i16 _ _, fun _ => i32 _ _⟩
   have hlc : Mem.loadInt data.dmem (sa + 120) 8 = some (st.longcode : Int) := by
     rw [h120, ← hst, toNat_of_nonneg lc hc.2.2.2.1]
   have hna : Mem.loadInt data.dmem (sa + 140) 4 = some (st.nactive : Int) := by
     rw [h140, ← hst, toNat_of_nonneg na hc.2.2.2.2.2.2]
-  have key := h E st st' ra ok hrdi hret img rng hlc hna hrun
+  have key := h E st st' ra ok hrdi hret img rng wide hlc hna hrun
   refine eventually_weaken _ _ _ _ ?_ key
   rintro u ⟨hpc, hrax, hrsp, hregs, hdf, himg⟩
   refine ⟨hpc, hrax, hrsp, hregs, hdf, ?_⟩

@@ -77,14 +77,14 @@ theorem main_loop {ra : _root_.Int64}
 end
 
 theorem ctx_spec [Kraken.WellFormedLayout sg] : CtxSpec := by
-  intro E st st' ra h hA hret himg hR hlc hna hrun
+  intro E st st' ra h hA hret himg hR hWd hlc hna hrun
   unfold run at hrun
   split at hrun
   case isFalse => simp at hrun
   rename_i hD
   obtain ⟨st'', hl, rfl⟩ := Option.map_eq_some_iff.mp hrun
   exact part_entry h hA himg hR hlc hna hD _ fun d hM =>
-    main_loop h hret _ _ _ d hM (wf_init E.P st hD hR) hl
+    main_loop h hret _ _ _ d hM (wf_init E.P st hD hR (dims_of E h st hD) hWd) hl
 
 /-- `refine_sg.S`, linked anywhere, implements `RefineSg.onBytes`. -/
 theorem sg_native [Kraken.WellFormedLayout sgProgram] : SgNative sgProgram.toExecutable :=
