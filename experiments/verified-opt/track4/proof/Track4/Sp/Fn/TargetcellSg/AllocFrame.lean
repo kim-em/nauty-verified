@@ -203,8 +203,8 @@ theorem loc_store {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs : Nat → I
 
 /-- The spilled `g->v`, `g->d`, `g->e` at offsets `0x10`, `0x18`, `0x20`. -/
 def LocOk (bs : List UInt8) (L : SgLoc) : Prop :=
-  window bs 16 8 = Int.toBytes 8 (ptr L.v) ∧ window bs 24 8 = Int.toBytes 8 (ptr L.d) ∧
-    window bs 32 8 = Int.toBytes 8 (ptr L.e)
+  window bs 16 8 = Int.toBytes 8 L.v.toInt ∧ window bs 24 8 = Int.toBytes 8 L.d.toInt ∧
+    window bs 32 8 = Int.toBytes 8 L.e.toInt
 
 /-- A 4-byte store at offset 8 keeps the spills. -/
 theorem LocOk.set8 {bs : List UInt8} {L : SgLoc} (h : LocOk bs L) (hbl : bs.length = 72)
