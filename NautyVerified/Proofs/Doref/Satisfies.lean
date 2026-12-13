@@ -386,7 +386,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
   refine ⟨dorefSpecR (n := n) xi (refineSpec L ctx lab ptn active numcells aw) L aw bq qofs bf mi ma
     ia dg capN bN, doref_satisfiesR _ _ _ _ _ _ _ _ _ _ _ _, ⟨hargs, ⟨fd, hfd, hfty,
       hsat L rfl ctx lab ptn active numcells aw⟩, ?_, ?_, hm.act, hm.left, ?_, hp.M1, hp.Mlt,
-      hp.n0, hp.nlt, hDN, hq, hvq, hqN, hqNS, hqbN⟩,
+      hp.n0, (by have := hp.nlt; omega), hDN, hq, hvq, hqN, hqNS, hqbN⟩,
     fun t v m' ⟨h1, m₁, m₂, c, b, a1, a2, ⟨_, a3⟩, r1, r2, r3, r4, r5, r6, r7, _⟩ =>
       ⟨h1, m₁, m₂, c, b, a1, a2, a3, r1, r2, r3, r4, r5, r6, r7⟩⟩
   · intro m₁ hu hg
