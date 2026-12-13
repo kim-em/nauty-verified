@@ -15,7 +15,7 @@ not link.
 
 `SgRegistered` is what the sparse C proof provides through the registry: `refine_sg_pure`
 is a recorded function, with `RefineSg.Cert` as its certificate, and every recorded
-function is it or `refine_cells`.
+function is it or `refine_cells`. `sgRegistered` proves it from `Logic.recordedFunctions`.
 -/
 
 namespace NautyVerified.Hybrid.Sparse
@@ -27,6 +27,17 @@ structure SgRegistered : Prop where
   cases : ∀ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.refine_cells ∨
     (R.fn = Source.sparse.fn.refine_sg_pure ∧ ∀ ge args m v m', R.cert ge args m v m' →
       Sparse.RefineSg.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
+
+/-- `Logic.recordedFunctions` lists `refine_cells` and `refine_sg_pure`, the latter with
+    `RefineSg.Cert` as its certificate. -/
+theorem sgRegistered : SgRegistered where
+  recorded := ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), rfl⟩
+  cases := by
+    intro R hR
+    simp only [Logic.recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
+    rcases hR with rfl | rfl
+    · exact .inl rfl
+    · exact .inr ⟨rfl, fun _ _ _ _ _ h => h⟩
 
 variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
@@ -247,14 +258,14 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
     by_cases leaf : name = leafName ∧ sg = leafSignature
     · obtain ⟨rfl, rfl⟩ := leaf
       exact False.elim (by
-        have nr : leafName ≠ Statement.nameRead := by decide +kernel
-        have nw : leafName ≠ Statement.nameWrite := by decide +kernel
+        have nr : leafName ≠ Statement.nameGetc := by decide +kernel
+        have nw : leafName ≠ Statement.namePutc := by decide +kernel
         simp [Statement.extSem, Statement.noSem, nr, nw] at c)
     · by_cases sgc : name = sgName ∧ sg = sgSignature
       · obtain ⟨rfl, rfl⟩ := sgc
         exact False.elim (by
-          have nr : sgName ≠ Statement.nameRead := by decide +kernel
-          have nw : sgName ≠ Statement.nameWrite := by decide +kernel
+          have nr : sgName ≠ Statement.nameGetc := by decide +kernel
+          have nw : sgName ≠ Statement.namePutc := by decide +kernel
           simp [Statement.extSem, Statement.noSem, nr, nw] at c)
       · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
           else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
@@ -520,14 +531,14 @@ private theorem hybrid_first_match (oracle : MachineState → UInt64)
     cases hm with
     | match_traces_E0 => rfl
     | match_traces_syscall id args r1 r2 _ _ _ =>
-      by_cases hk : id = nameRead ∧ args = []
+      by_cases hk : id = nameGetc ∧ args = []
       · obtain ⟨rfl, rfl⟩ := hk
         simp only [reads, ite_true, List.singleton_append] at hr hnone
         have hh := (List.cons_prefix_cons.1 hr).1
         cases r2 with
-        | EVlong x2 =>
+        | EVint x2 =>
           cases r1 with
-          | EVlong x1 =>
+          | EVint x1 =>
             simp only [Option.some.injEq] at hh
             rw [intOfZ_signed_inj hh]
           | _ => simp at hh
@@ -565,7 +576,7 @@ theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (
     {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : SparseEncodes G ins)
     {beh : program_behavior} (runs : program_behaves (externalClight oracle) beh) (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
     have : maxN = 65536 := rfl
     simp only [Spec.SearchInf.nautyInfinity]; omega

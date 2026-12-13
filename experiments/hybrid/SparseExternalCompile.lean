@@ -32,7 +32,7 @@ theorem sparsenauty_external_asm_correct (oracle : MachineState → UInt64) (reg
     {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config (hybridCalls oracle) externalTarget) beh)
     (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   obtain ⟨source, sourceRuns, improves⟩ :=
     backward_simulation_behavior_improves _ _ (external_backward oracle) beh runs
   rcases improves with rfl | ⟨trace, rfl, rest, rfl⟩
@@ -48,7 +48,7 @@ theorem sparsenauty_frame_asm_correct (reg : SgRegistered)
     {ins : List _root_.Int} (hins : SparseEncodes G ins) {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config frameCalls externalTarget) beh)
     (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   rw [frameCalls_eq (fun _ => 0)] at runs
   exact sparsenauty_external_asm_correct _ reg G hn hmax hk hins runs input
 
