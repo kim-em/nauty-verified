@@ -8,7 +8,7 @@ import NautyVerified.Proofs.DoWhile
 The Clight of nausparse.c's `bestcell_sg`, in named pieces; `body_eq` pins
 it to `sparse.body.«nausparse:bestcell_sg»`. `START` is `work1`, `SIZE` is
 `work1b = work1 + n/2`, `NNTCELL` is `work2`, `HITS` is `work3` and
-`COUNT` is `work4`. The cells a row hits are listed in `stack = work3 + n/2`,
+`COUNT` is `work4` (zeroed, no longer read). The cells a row hits are listed in `stack = work3 + n/2`,
 `hitcells` of them (`c_source.sparse_hitlist_source`). Both passes over a row
 are in the static `bestcell_sg_count` (`c_source.sparse_bc_out_source`), which
 reads `NNTCELL`, `HITS`, `stack` and `SIZE` through its parameters `nn`, `hts`,
@@ -182,33 +182,31 @@ abbrev countTy : Cfrontend.Ctypes.type :=
   .Tfunction [tptr tint, tulong, tint, tint, tptr tint, tptr tint, tptr tint, tptr tint] tint
     Common.AST.cc_default
 
-/-- `COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);` -/
+/-- `k = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);` -/
 abbrev countCall : statement :=
   .Ssequence
     (sk (.Scall (some id.tc) (.Evar sparse.id.«nausparse:bestcell_sg_count» countTy)
       [pi id.e, tl id.vi, tv id.di, tv id.n, .Evar id.work2 (tptr tint), .Evar id.work3 (tptr tint),
         pi id.stack, pi id.work1b]))
-    (.Sassign (gat id.work4 (tv id.i)) (tv id.tc))
+    (.Sset id.k (tv id.tc))
 
-/-- The joins of cell `i`. -/
-abbrev cellJoins : statement :=
-  .Ssequence
-    (sk (.Sset id.vi (lat id.v firstV)))
-    (.Ssequence (sk (.Sset id.di (iat id.d firstV))) countCall)
+/-- `if (k > maxcnt) { j = i; maxcnt = k; }` -/
+abbrev better : statement :=
+  sk (.Sifthenelse (.Ebinop .Ogt (tv id.k) (tv id.maxcnt) tint)
+    (.Ssequence
+      (sk (.Sset id.j (.Ecast (tv id.i) tulong)))
+      (sk (.Sset id.maxcnt (tv id.k))))
+    .Sskip)
 
-/-- `for (i = 1; i < nnt; ++i) if (COUNT[i] > maxcnt) { j = i; maxcnt = COUNT[i]; }` -/
-abbrev argLoop : statement :=
-  .Ssequence
-    (sk (.Sset id.i (ci 1 tint)))
-    (.Sloop
-      (.Ssequence
-        (sk (.Sifthenelse (.Ebinop .Olt (tv id.i) (tv id.nnt) tint) .Sskip .Sbreak))
-        (sk (.Sifthenelse (.Ebinop .Ogt (gat id.work4 (tv id.i)) (tv id.maxcnt) tint)
-          (.Ssequence
-            (sk (.Sset id.j (.Ecast (tv id.i) tulong)))
-            (sk (.Sset id.maxcnt (gat id.work4 (tv id.i)))))
-          .Sskip)))
-      (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint))))
+/-- Cell `i` of the pruned loop: `if (maxcnt >= nnt) break; k = lab[START[i]]; di = d[k];
+if (di > maxcnt) { vi = v[k]; k = bestcell_sg_count(...); if (k > maxcnt) { j = i; maxcnt = k; } }` -/
+abbrev pruneBody : statement :=
+  .Ssequence (sk (.Sifthenelse (.Ebinop .Oge (tv id.maxcnt) (tv id.nnt) tint) .Sbreak .Sskip))
+    (.Ssequence (sk (.Sset id.k firstV))
+      (.Ssequence (sk (.Sset id.di (iat id.d (tv id.k))))
+        (sk (.Sifthenelse (.Ebinop .Ogt (tv id.di) (tv id.maxcnt) tint)
+          (.Ssequence (sk (.Sset id.vi (lat id.v (tv id.k)))) (.Ssequence countCall better))
+          .Sskip))))
 
 /-- `DYNALLOC1(int, work<k>, work<k>_sz, n, "bestcell_sg")`. -/
 abbrev dyn (gs gp t1 t2 : Common.AST.ident) : statement :=
@@ -237,15 +235,14 @@ abbrev body : statement :=
                     (sk (.Sifthenelse (.Ebinop .Oeq (tv id.nnt) (ci 0 tint) tint)
                       (sk (.Sreturn (some (tv id.n)))) .Sskip))
                     (.Ssequence (cloop zero)
-                      (.Ssequence (cloop cellJoins)
+                      (.Ssequence
+                        (sk (.Sset id.j (.Ecast (ci 0 tint) tulong)))
                         (.Ssequence
-                          (sk (.Sset id.j (.Ecast (ci 0 tint) tulong)))
-                          (.Ssequence
-                            (sk (.Sset id.maxcnt (gat id.work4 (ci 0 tint))))
-                            (.Ssequence argLoop
-                              (sk (.Sreturn (some (.Ecast (.Ederef (.Ebinop .Oadd
-                                (.Evar id.work1 (tptr tint)) (tl id.j) (tptr tint)) tint)
-                                tint))))))))))))))))))
+                          (sk (.Sset id.maxcnt (.Eunop .Oneg (ci 1 tint) tint)))
+                          (.Ssequence (cloop pruneBody)
+                            (sk (.Sreturn (some (.Ecast (.Ederef (.Ebinop .Oadd
+                              (.Evar id.work1 (tptr tint)) (tl id.j) (tptr tint)) tint)
+                              tint)))))))))))))))))
 
 kernel_rfl body_eq : sparse.body.«nausparse:bestcell_sg» = body
 
