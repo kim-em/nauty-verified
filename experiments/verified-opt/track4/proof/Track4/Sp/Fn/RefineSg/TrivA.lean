@@ -1,4 +1,5 @@
-import Track4.Sp.Fn.RefineSg.NtReset
+import Track4.Sp.Fn.RefineSg.Pick
+import Track4.Sp.Fn.RefineSg.Pro0
 import Track4.Sp.Fn.RefineSg.Callees
 
 /-!
@@ -17,6 +18,74 @@ open Track4.Sparse Track4.NautyState Track4.RefineC Track4.SparseDispatch
 open Hex.GraphIso.Nauty.Sparse (RefineSt)
 open Track4.IO (rip_addr bv_ne_zero)
 
+theorem tr_ax16 {x : Int} (h0 : 1 ≤ x) (h1 : x ≤ 32000) :
+    (BitVec.ofInt 16 x).toNat = x.toNat := by
+  rw [BitVec.toNat_ofInt]; omega
+
+theorem tr_cmp16 {x : Int} (h0 : 1 ≤ x) (h1 : x ≤ 32000) :
+    ((BitVec.ofInt 16 x - 31999#16) == BitVec.zero 16) = decide (x = 31999) ∧
+    (BitVec.ofInt 16 x - 31999#16).msb = decide (x < 31999) ∧
+    ((BitVec.ofInt 16 x - 31999#16).toInt != (BitVec.ofInt 16 x).toInt - 31999) = false := by
+  have ha := tr_ax16 h0 h1
+  have hs : (BitVec.ofInt 16 x - 31999#16).toNat = (x.toNat + 65536 - 31999) % 65536 := by
+    rw [BitVec.toNat_sub, ha]; simp; omega
+  refine ⟨?_, ?_, ?_⟩
+  · by_cases h : x = 31999
+    · subst h; decide
+    · rw [decide_eq_false h]
+      simp only [beq_eq_false_iff_ne, ne_eq]
+      intro e; have := congrArg BitVec.toNat e; rw [hs] at this; simp at this; omega
+  · rw [BitVec.msb_eq_decide, hs]; simp only [decide_eq_decide]; omega
+  · rw [BitVec.toInt_eq_toNat_cond, BitVec.toInt_eq_toNat_cond, hs, ha]
+    simp only [bne_eq_false_iff_eq]
+    split <;> split <;> omega
+
+/-- `Rep` with a larger stamp `vmark1_val`. -/
+theorem tr_rep_st1 {P : RP} {V : BV} {st : RefineSt P.n} (h : Rep P V st) (x : Int) (h1 : 1 ≤ x)
+    (h2 : x ≤ 32000) (h3 : V.st1 ≤ x) : Rep P { V with st1 := x } st :=
+  ⟨h.lab, h.ptn, h.nc, h.act, h.starts, h.queue, h.nactive,
+    ⟨⟨h1, h2⟩, h.marks.st2, fun i hi => ⟨(h.marks.mk1 i hi).1, Int.le_trans (h.marks.mk1 i hi).2 h3⟩,
+      h.marks.mk2, h.marks.hits⟩, h.ptnSmall⟩
+
+/-- The body but the return-address slot and `vmark1` (`memset`'s frame). -/
+def TMsR (P : RP) (V : BV) : Mem 64 → Prop :=
+  Owned 720 (P.r - 912#64) ⋆ sepList (((items P V).eraseIdx 0).eraseIdx 11)
+
+theorem tms_body_eq (P : RP) (V : BV) :
+    Body P V = Owned 8 (P.r - 192#64) ⋆ (CellsAt 2 P.pm1 V.mk1 P.mc1 ⋆ TMsR P V) := by
+  rw [body_focus P V 0 (by decide)]
+  have e1 : rest P V 0 = CellsAt 2 P.pm1 V.mk1 P.mc1 ⋆
+      sepList (((items P V).eraseIdx 0).eraseIdx 11) :=
+    sgSepList_focus _ 11 (by simp [items])
+  have e0 : (items P V)[0]'(by simp [items]) = Owned 728 (P.r - 912#64) := rfl
+  rw [e1, e0, show (728 : Nat) = 720 + 8 from rfl, Owned.split 720 8 _ (by omega),
+    show P.r - 912#64 + BitVec.ofNat 64 720 = P.r - 192#64 by bv_omega]
+  unfold TMsR; ac_rfl
+
+theorem tmsR_mk1 (P : RP) (V : BV) (x : Nat → Int) : TMsR P { V with mk1 := x } = TMsR P V := by
+  simp only [TMsR, items, List.eraseIdx_cons_succ, List.eraseIdx_cons_zero]
+
+/-- At `memset`'s entry (from 1203, returning to `ret`): `vmark1` as `Owned`, the arguments in
+`rdi`/`esi`/`rdx`; `x` is slot `0x08` (its low 4 bytes are `r11d = level`). -/
+structure TrK (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (x : Int)
+    (ret : Int64) (s : MachineData) : Prop where
+  rsp : s.regs.rsp.toBitVec = P.r - 192#64
+  df : s.df = false
+  fr : FrOk t P V.fr
+  mem : s.dmem =⋆ RetCell ret (P.r - 192#64) ⋆
+    (Owned (2 * P.mc1) P.pm1 ⋆ TMsR P { V with st1 := 32001, fr := setF V.fr .s08 x })
+  rep : Rep P V st
+  lab : s.regs.r15.toBitVec = P.pl
+  ptn : s.regs.r12.toBitVec = P.pp
+  lt : split < P.n
+  rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * split)
+  code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
+  x4 : Int.toBytes 4 x = Int.toBytes 4 (BitVec.ofNat 32 P.level).toInt
+  rdi : s.regs.rdi.toBitVec = P.pm1
+  rsi : s.regs.rsi.toBitVec.setWidth 8 = (0 : UInt8).toBitVec
+  rdx : s.regs.rdx.toBitVec.toNat = 2 * P.mc1
+  lc : st.longcode < 32768
+
 /-- `Rep` with a larger stamp `vmark2_val`. -/
 theorem rep_st2 {P : RP} {V : BV} {st : RefineSt P.n} (h : Rep P V st) (x : Int) (h1 : 1 ≤ x)
     (h2 : x ≤ 32000) (h3 : V.st2 ≤ x) : Rep P { V with st2 := x } st :=
@@ -34,6 +103,7 @@ structure TrC (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   lt : split < P.n
   rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * split)
   code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
+  lc : st.longcode < 32768
 
 /-- **After `RESETMARKS1`** (775): the new stamp in `vmark1_val` and `bx`, every mark below it. -/
 structure TrA (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV)
@@ -52,6 +122,7 @@ structure TrOv1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V 
   rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * split)
   code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
   ov : V.st1 = 32000
+  lc : st.longcode < 32768
 
 /-- **After `RESETMARKS2`** (781): both new stamps (`bx`, `r13w`), every mark below its stamp. -/
 structure T781 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV)
@@ -74,6 +145,7 @@ structure TrOv2 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V 
   rbx : s.regs.rbx.toBitVec.setWidth 16 = BitVec.ofInt 16 V.st1
   fresh1 : ∀ i < P.mc1, V.mk1 i < V.st1
   ov : V.st2 = 32000
+  lc : st.longcode < 32768
 
 theorem tr_lea16 {x : Int} (h0 : 1 ≤ x) (h1 : x ≤ 32000) (r : UInt64)
     (hr : r.toBitVec = BitVec.ofInt 64 x) :
@@ -173,7 +245,7 @@ theorem tr_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
   clear_value vt
   subst hvt
   simp (config := { zetaDelta := true }) only [fl, hax]
-  have hfl := nt_cmp16 hst.1 hst.2
+  have hfl := tr_cmp16 hst.1 hst.2
   rw [hfl.1, hfl.2.1, hfl.2.2]
   have hregs : LoopRegs P s := hP.regs
   by_cases hov : V.st1 = 32000
@@ -190,14 +262,15 @@ theorem tr_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
     kstep 0
     tactic =>
     exact .done _ (Or.inr ⟨rfl, ⟨⟨hP.at_.mach.rsp, hP.at_.mach.df, hP.at_.mach.rom.1, hab1⟩,
-      hP.at_.fr, hm1'⟩, hP.rep, ⟨hregs.lab, hregs.ptn, hregs.level⟩, hP.lt, hP.rbp, hP.code, hov⟩)
+      hP.at_.fr, hm1'⟩, hP.rep, ⟨hregs.lab, hregs.ptn, hregs.level⟩, hP.lt, hP.rbp, hP.code, hov,
+      hP.code15⟩)
   · have hout : ∀ (fl' : StatusFlags) (x : UInt64), x.toBitVec.setWidth 16 =
         BitVec.ofInt 16 (V.st1 + 1) →
         TrA t P st split { V with st1 := V.st1 + 1 }
           { s with dmem := dm1, status := fl', regs := s.regs.set .rbx x } := fun _ x hx =>
       ⟨⟨⟨⟨hP.at_.mach.rsp, hP.at_.mach.df, hP.at_.mach.rom.1, hab1⟩, hP.at_.fr, hm1⟩,
-        rep_st1 hP.rep _ (by omega) (by omega) (by omega), ⟨hregs.lab, hregs.ptn, hregs.level⟩,
-        hP.lt, hP.rbp, hP.code⟩, hx,
+        tr_rep_st1 hP.rep _ (by omega) (by omega) (by omega), ⟨hregs.lab, hregs.ptn, hregs.level⟩,
+        hP.lt, hP.rbp, hP.code, hP.code15⟩, hx,
         fun i hi => Int.lt_of_le_of_lt (hP.rep.marks.mk1 i hi).2 (by show V.st1 < V.st1 + 1; omega)⟩
     by_cases h9 : V.st1 = 31999
     · rw [decide_eq_true h9, decide_eq_false (show ¬ V.st1 < 31999 by omega)]
@@ -288,7 +361,7 @@ theorem tr_b (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
   clear_value vt
   subst hvt
   simp (config := { zetaDelta := true }) only [fl]
-  have hfl := nt_cmp16 hst.1 hst.2
+  have hfl := tr_cmp16 hst.1 hst.2
   simp only [hax]
   rw [hfl.1, hfl.2.1, hfl.2.2]
   have hregs : LoopRegs P s := hC.regs
@@ -311,7 +384,7 @@ theorem tr_b (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
     tactic =>
     exact .done _ (Or.inr ⟨rfl, ⟨⟨hC.at_.mach.rsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       hC.at_.fr, hm1'⟩, hC.rep, ⟨hregs.lab, hregs.ptn, hregs.level⟩, hC.lt, hC.rbp, hC.code,
-      hP.rbx, hP.fresh1, hov⟩)
+      hP.rbx, hP.fresh1, hov, hC.lc⟩)
   · have hout : ∀ (fl' : StatusFlags) (x : UInt64), x.toBitVec.setWidth 16 =
         BitVec.ofInt 16 (V.st2 + 1) → ∀ y : UInt64,
         T781 t P st split { V with st2 := V.st2 + 1 }
@@ -319,7 +392,7 @@ theorem tr_b (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
       fun _ x hx _ =>
       ⟨⟨⟨⟨hC.at_.mach.rsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩, hC.at_.fr, hm1⟩,
         rep_st2 hC.rep _ (by omega) (by omega) (by omega), ⟨hregs.lab, hregs.ptn, hregs.level⟩,
-        hC.lt, hC.rbp, hC.code⟩, hP.rbx, hx, hP.fresh1,
+        hC.lt, hC.rbp, hC.code, hC.lc⟩, hP.rbx, hx, hP.fresh1,
         fun i hi => Int.lt_of_le_of_lt (hC.rep.marks.mk2 i hi).2 (by show V.st2 < V.st2 + 1; omega)⟩
     by_cases h9 : V.st2 = 31999
     · rw [decide_eq_true h9, decide_eq_false (show ¬ V.st2 < 31999 by omega)]

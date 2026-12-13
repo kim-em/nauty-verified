@@ -350,6 +350,11 @@ structure PassIn (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V
   eax : s.regs.rax.toBitVec = BitVec.ofInt 64 V.st1
   /-- Slot `0x40` = the `ACTIVE` (`work2`) pointer (the pass appends to `ACTIVE` through it). -/
   s40 : BitVec.ofInt 64 (V.fr .s40) = P.p2
+  /-- The code is a `MASH` result (`st = preSplit … = (…).hash split`): the trivial pass's
+  no-neighbour exit (791) stores `longcode xor 0x6b1d` unmasked as `mash longcode 0`. -/
+  code15 : st.longcode < 32768
+  /-- `split` is a cell start (it was in the queue, `CellQueue.starts`). -/
+  start : split = 0 ∨ st.ptn[split - 1]! ≤ P.level
 
 /-- The epilogue's result: `*code` written, the frame and the callees' stack given back. -/
 def Done (t : MachineData) (P : RP) (V : BV) (code : Nat) (st : MachineState) : Prop :=

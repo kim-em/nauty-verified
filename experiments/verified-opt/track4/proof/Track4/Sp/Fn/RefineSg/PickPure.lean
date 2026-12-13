@@ -419,6 +419,10 @@ theorem pk_out {t : MachineData} {P : RP} {st : RefineSt P.n} {A : Nat → Int64
   unfold PickOut
   rw [hpos]
   exact Or.inr ⟨hlt, _, ⟨hat, pk_rep hrep hp fr' w2' hw2 h24, pk_sti hsti hp, hregs,
-    pk_queue_lt hsti hp, hrbp, by rw [pk_preSplit_lc]; exact h28, hrax, h40⟩, hexit⟩
+    pk_queue_lt hsti hp, hrbp, by rw [pk_preSplit_lc]; exact h28, hrax, h40,
+    by rw [pk_preSplit_lc]; unfold mash; exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide),
+    hsti.valid.queue.starts _ ((hsti.valid.queue.set.mem _).1
+      (by rw [getElem!_pos st.queue pos hp]; exact Array.getElem_mem_toList ..))⟩,
+    hexit⟩
 
 end Track4.Sp.Fn.RefineSg
