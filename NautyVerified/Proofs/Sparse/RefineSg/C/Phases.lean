@@ -210,11 +210,165 @@ theorem shell_facts (hD : Dims P) {r : St × Nat} (hI : Inv P r.1) (hc : r.2 ≤
       · rw [h2 k hk]; exact hI.hcl k
     code := by have := mash_lt r.1.longcode r.2; show _ < _; simp only [shellSt]; omega }, h1⟩
 
+theorem upd_all {R : Int → Prop} {f : Nat → Int} (hf : ∀ i, R (f i)) (c : Nat) {x : Int} (hx : R x) :
+    ∀ i, R (upd f c x i) := fun i => by
+  simp only [upd]; split
+  · exact hx
+  · exact hf i
+
+theorem upd_below {R : Int → Prop} {N : Nat} {f : Nat → Int} (hf : ∀ i < N, R (f i)) (c : Nat) {x : Int}
+    (hx : R x) : ∀ i < N, R (upd f c x i) := fun i hi => by
+  simp only [upd]; split
+  · exact hx
+  · exact hf i hi
+
+theorem upd_ext {R : Int → Prop} {k : Nat} {f : Nat → Int} (hf : ∀ i < k, R (f i)) {x : Int}
+    (hx : R x) : ∀ i < k + 1, R (upd f k x i) := fun i hi => by
+  simp only [upd]; split
+  · exact hx
+  · exact hf i (by omega)
+
+/-- The scan keeps the ranges and ends at a cell end `j' ≤ n` with `v2' + k' = j'`. -/
+theorem trivScan_facts (hD : Dims P) {ptn vm2 : Nat → Int} {mv2 : Int} (hlast : ptn (P.n - 1) ≤ P.level) :
+    ∀ f j (lab hits : Nat → Int) (v2 k : Nat), j < P.n → P.n - j ≤ f → v2 + k = j →
+      (∀ i < P.n, 0 ≤ lab i ∧ lab i < P.n) → (∀ i < k, 0 ≤ hits i ∧ hits i < P.n) →
+      (∀ i, NautyVerified.Word.InInt (lab i)) → (∀ i, NautyVerified.Word.InInt (hits i)) →
+      ∀ {lab' hits' : Nat → Int} {v2' k' j' : Nat},
+      trivScan P ptn vm2 mv2 f j (lab, hits, v2, k) = ((lab', hits', v2', k'), j') →
+      v2 ≤ v2' ∧ v2' + k' = j' ∧ j' ≤ P.n ∧ (∀ i < P.n, 0 ≤ lab' i ∧ lab' i < P.n) ∧
+        (∀ i < k', 0 ≤ hits' i ∧ hits' i < P.n) ∧ (∀ i, NautyVerified.Word.InInt (lab' i)) ∧ (∀ i, NautyVerified.Word.InInt (hits' i)) := by
+  have hn : P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  intro f
+  induction f with
+  | zero => intro j _ _ _ _ hj hf; omega
+  | succ f ih =>
+    intro j lab hits v2 k hj hf hvk hlab hhits hlI hhI lab' hits' v2' k' j' h
+    have hl := hlab j hj
+    have hlI' : NautyVerified.Word.InInt (lab j) := ⟨by omega, by omega⟩
+    have hnext : P.level < ptn j → j + 1 < P.n := fun hgt => by
+      rcases Nat.lt_or_ge (j + 1) P.n with h | h
+      · exact h
+      · have : j = P.n - 1 := by omega
+        subst this; omega
+    simp only [trivScan] at h
+    by_cases hv : vm2 (lab j).toNat = mv2
+    · simp only [hv, ite_true] at h
+      split at h
+      · rename_i hgt
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := ih (j + 1) lab (upd hits k (lab j)) v2 (k + 1) (hnext hgt)
+          (by omega) (by omega) hlab (upd_ext (R := fun c : Int => 0 ≤ c ∧ c < (P.n : Int)) hhits hl) hlI (upd_all (R := NautyVerified.Word.InInt) hhI k hlI') h
+        exact ⟨g1, g2, g3, g4, g5, g6, g7⟩
+      · simp only [Prod.mk.injEq] at h
+        obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := h
+        exact ⟨Nat.le_refl _, by omega, by omega, hlab, upd_ext (R := fun c : Int => 0 ≤ c ∧ c < (P.n : Int)) hhits hl, hlI, upd_all (R := NautyVerified.Word.InInt) hhI k hlI'⟩
+    · simp only [hv, ite_false] at h
+      split at h
+      · rename_i hgt
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := ih (j + 1) (upd lab v2 (lab j)) hits (v2 + 1) k (hnext hgt)
+          (by omega) (by omega) (upd_below (R := fun c : Int => 0 ≤ c ∧ c < (P.n : Int)) hlab v2 hl) hhits (upd_all (R := NautyVerified.Word.InInt) hlI v2 hlI') hhI h
+        exact ⟨by omega, g2, g3, g4, g5, g6, g7⟩
+      · simp only [Prod.mk.injEq] at h
+        obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := h
+        exact ⟨by omega, by omega, by omega, upd_below (R := fun c : Int => 0 ≤ c ∧ c < (P.n : Int)) hlab v2 hl, hhits, upd_all (R := NautyVerified.Word.InInt) hlI v2 hlI', hhI⟩
+
+/-- The write-back keeps the ranges; `cst` gets `v2 ≤ n`. -/
+theorem trivBack_facts {hits : Nat → Int} {v2 : Nat} (hv2 : v2 ≤ P.n) :
+    ∀ k v3 (lab cst : Nat → Int), (∀ i < k, 0 ≤ hits i ∧ hits i < P.n) →
+      (∀ i < P.n, 0 ≤ lab i ∧ lab i < P.n) → (∀ i, NautyVerified.Word.InInt (lab i)) →
+      (∀ i < P.n, 0 ≤ cst i ∧ cst i ≤ P.n) → (∀ i, NautyVerified.Word.InInt (cst i)) → P.n < 2147483648 →
+      (∀ i < P.n, 0 ≤ (trivBack hits v2 k v3 (lab, cst)).1 i ∧ (trivBack hits v2 k v3 (lab, cst)).1 i < P.n) ∧
+      (∀ i, NautyVerified.Word.InInt ((trivBack hits v2 k v3 (lab, cst)).1 i)) ∧
+      (∀ i < P.n, 0 ≤ (trivBack hits v2 k v3 (lab, cst)).2 i ∧ (trivBack hits v2 k v3 (lab, cst)).2 i ≤ P.n) ∧
+      (∀ i, NautyVerified.Word.InInt ((trivBack hits v2 k v3 (lab, cst)).2 i)) := by
+  intro k
+  induction k with
+  | zero => intro v3 lab cst _ h1 h2 h3 h4 _; exact ⟨h1, h2, h3, h4⟩
+  | succ k ih =>
+    intro v3 lab cst hh h1 h2 h3 h4 hn
+    simp only [trivBack]
+    have hk := hh k (by omega)
+    exact ih (v3 + 1) _ _ (fun i hi => hh i (by omega)) (upd_below (R := fun c : Int => 0 ≤ c ∧ c < (P.n : Int)) h1 v3 hk)
+      (upd_all h2 v3 (R := NautyVerified.Word.InInt) ⟨by omega, by omega⟩)
+      (upd_below h3 _ (R := fun c => 0 ≤ c ∧ c ≤ P.n) ⟨by omega, by omega⟩)
+      (upd_all h4 _ (R := NautyVerified.Word.InInt) ⟨by omega, by omega⟩) hn
+
+/-- A conditional singleton `cst[lab[v]] = n` keeps the `cst` ranges. -/
+theorem cstN_cases (c : Prop) [Decidable c] (t : St) (v : Nat)
+    (h1 : ∀ i < P.n, 0 ≤ t.cst i ∧ t.cst i ≤ P.n) (h2 : ∀ i, NautyVerified.Word.InInt (t.cst i))
+    (hn : P.n < 2147483648) :
+    ∃ c2 : Nat → Int, (∀ i < P.n, 0 ≤ c2 i ∧ c2 i ≤ P.n) ∧ (∀ i, NautyVerified.Word.InInt (c2 i)) ∧
+      (if c then { t with cst := upd t.cst (t.lab v).toNat P.n } else t) = { t with cst := c2 } := by
+  split
+  · exact ⟨_, upd_below (R := fun x : Int => 0 ≤ x ∧ x ≤ (P.n : Int)) h1 _ ⟨by omega, by omega⟩,
+      upd_all (R := NautyVerified.Word.InInt) h2 _ ⟨by omega, by omega⟩, rfl⟩
+  · exact ⟨t.cst, h1, h2, rfl⟩
+
+theorem trivCell_facts (hD : Dims P) (hI : Inv P s) {v1 : Nat} (hv : v1 < P.n) {t : St}
+    (ht : trivCell P v1 s = some t) : Inv P t ∧ t.hcl = s.hcl := by
+  have hn : P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  simp only [trivCell] at ht
+  generalize hsc : trivScan P s.ptn s.vm2 s.mv2 (P.n - v1) v1 (s.lab, s.hits, v1, 0) = sc at ht
+  obtain ⟨⟨lab, hits, v2, k⟩, j⟩ := sc
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := trivScan_facts hD hI.last _ v1 s.lab s.hits v1 0 hv
+    (by omega) rfl hI.lab (fun i h => absurd h (by omega)) hI.labI hI.hits hsc
+  obtain ⟨b1, b2, b3, b4⟩ := trivBack_facts (hits := hits) (v2 := v2) (by omega) k v2 lab s.cst g5 g4 g6
+    hI.cst hI.cstI hn
+  generalize hbk : trivBack hits (v2 : Int) k v2 (lab, s.cst) = bk at ht b1 b2 b3 b4
+  obtain ⟨L, Cs⟩ := bk
+  simp only at ht b1 b2 b3 b4
+  have hcode := fun (l : Nat) (i : Int) => mash_lt l i
+  split at ht
+  · rename_i hcond
+    obtain ⟨c2, h21, h22, e2⟩ := cstN_cases (P := P) (v2 = v1 + 1)
+      { s with lab := L, hits := hits, longcode := mash (mash s.longcode v1) k, cst := Cs, numcells := i32 (s.numcells + 1) } v1 b3 b4 hn
+    rw [e2] at ht
+    obtain ⟨c3, h31, h32, e3⟩ := cstN_cases (P := P) (v2 + k = v2 + 1)
+      { s with lab := L, hits := hits, longcode := mash (mash s.longcode v1) k, cst := c2, numcells := i32 (s.numcells + 1) } v2 h21 h22 hn
+    rw [e3] at ht
+    simp only [pushSmaller, enqueue] at ht
+    split at ht
+    · rename_i hna
+      simp only [Option.some.injEq] at ht
+      subst ht
+      refine ⟨{ ptn := ?_, last := ?_, lab := b1, labI := b2, cst := h31, cstI := h32, hits := g7,
+                hcl := hI.hcl, act := ?_, actI := ?_, nact := ?_, nc := ?_,
+                mv1 := hI.mv1, mv2 := hI.mv2, vm1 := hI.vm1, vm2 := hI.vm2, stk := hI.stk, code := ?_ }, rfl⟩
+      · exact upd_all (R := NautyVerified.Word.InInt) hI.ptn _ hD.lev
+      · show upd s.ptn (v2 - 1) P.level (P.n - 1) ≤ P.level
+        simp only [upd]; split
+        · omega
+        · exact hI.last
+      · intro i hi
+        show 0 ≤ upd s.act s.nactive _ i ∧ upd s.act s.nactive _ i < P.n
+        simp only [upd]; split
+        · split <;> omega
+        · exact hI.act i (by have : i < s.nactive + 1 := hi; omega)
+      · intro i
+        show NautyVerified.Word.InInt (upd s.act s.nactive _ i)
+        simp only [upd]; split
+        · split <;> omega
+        · exact hI.actI i
+      · show _ + 1 ≤ _; omega
+      · show NautyVerified.Word.InInt (i32 _); simp only [i32]; omega
+      · dsimp only; have := mash_lt (mash (mash s.longcode v1) k) v2; omega
+    · cases ht
+  · simp only [Option.some.injEq] at ht
+    subst ht
+    refine ⟨{ hI with lab := b1, labI := b2, cst := b3, cstI := b4, hits := g7, code := ?_ }, rfl⟩
+    dsimp only; have := mash_lt (mash s.longcode v1) k; omega
+
+/-- One cell's nontrivial division keeps `Inv` and the hit cells. -/
+theorem ntCell_facts (hD : Dims P) (hI : Inv P s) {v1 : Nat} (hv : v1 < P.n) {t : St}
+    (ht : ntCell P v1 s = some t) : Inv P t ∧ t.hcl = s.hcl := by
+  sorry
+
 /-- One cell's division keeps `Inv` and the hit cells. -/
 theorem cell_facts (hD : Dims P) (hI : Inv P s) (triv : Bool) {v1 : Nat} (hv : v1 < P.n)
     {t : St} (ht : (if triv then trivCell P v1 s else ntCell P v1 s) = some t) :
     Inv P t ∧ t.hcl = s.hcl := by
-  sorry
+  cases triv
+  · exact ntCell_facts hD hI hv ht
+  · exact trivCell_facts hD hI hv ht
 
 theorem divide_facts (hD : Dims P) (triv : Bool) {hc : Nat} (hcn : hc ≤ P.n) :
     ∀ f i (s : St), Inv P s → (∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < P.n) → ∀ {s' : St},
