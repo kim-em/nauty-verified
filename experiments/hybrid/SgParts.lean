@@ -19,7 +19,8 @@ Every lemma holds for every well-formed layout of `sgProgram`. The part lemmas a
 continuation-passing: from their start, every execution reaches the continuation's state.
 
 * `part_entry`: entry to `.Lmain` (the prologue and `CELLSTART`);
-* `part_exit`: `.Lmain` with the loop condition false, the final `MASH` and the epilogue;
+* `part_exit` (in `SgExit`): `.Lmain` with the loop condition false, the final `MASH` and the
+  epilogue;
 * `part_select`: `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
 * `part_hits_triv`, `part_hits_nt`: `.Lm1ok` to `.Lsort`;
 * `part_shellsort`: `.Lsort` to `.Lsorted`;
@@ -103,14 +104,6 @@ theorem part_entry {st : St} (hA : E.s0.regs.rdi.toBitVec = E.A) (himg : E.Img s
     (hR : Ranged E.P st) (hlc : Mem.loadInt E.s0.dmem (E.A + 120) 8 = some (st.longcode : Int))
     (hna : Mem.loadInt E.s0.dmem (E.A + 140) 4 = some (st.nactive : Int)) (hD : Dom E.P st)
     (Q : MachineState → Prop) (cont : ∀ d, Main E (initSt E.P st) d → At 37 d Q) : At 0 E.s0 Q := by
-  sorry
-
-/-- `.Lmain` with the loop condition false: `longcode = MASH(longcode, numcells)`, restore
-    the callee-saved registers and return. -/
-theorem part_exit {s : St} {d : MachineData} {ra : _root_.Int64} (hM : Main E s d) (hW : Wf E.P s)
-    (hc : ¬ Cond E.P s)
-    (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 37 d (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
   sorry
 
 /-- `.Lmain` with the loop condition true, to `.Lm1ok`: the choice of the splitter,
