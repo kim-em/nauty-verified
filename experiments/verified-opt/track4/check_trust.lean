@@ -20,6 +20,7 @@ open Lean
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 def endToEndTheorems : List Name := [
+  `Track3.dense_elf_correct,
   `Track4.Final.dense_elf_correct,
   `Track4.Final.dense_correct,
   `Track4.Final.dense_correct_of_leaves,
