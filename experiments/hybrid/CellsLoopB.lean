@@ -19,10 +19,10 @@ theorem loop_end (PT : BitVec 64) (lv : BitVec 32) (ptn : Nat → Int) (n : Nat)
       some ((BitVec.ofInt 32 (ptn q)).toNat : Int))
     (hrange : ∀ q < n, -2 ^ 31 ≤ ptn q ∧ ptn q < 2 ^ 31) (hlast : ptn (n - 1) ≤ lv.toInt)
     (cont : ∀ d : MachineData, d.regs = { r0 with r9 := .ofBitVec (BitVec.ofNat 64 res) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 40 d Q) :
+      d.zmms = z → d.dmem = m → d.df = df → At 48 d Q) :
     ∀ (k j : Nat) (d : MachineData), j + 1 + k = n → j + 1 < n → cellEnd ptn lv.toInt k (j + 1) = res →
       d.regs = { r0 with r9 := .ofBitVec (BitVec.ofNat 64 j) } → d.zmms = z → d.dmem = m → d.df = df →
-      At 36 d Q := by
+      At 44 d Q := by
   intro k
   induction k with
   | zero => intro j d hk hj; omega

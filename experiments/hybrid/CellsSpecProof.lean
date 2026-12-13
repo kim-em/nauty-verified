@@ -302,7 +302,9 @@ theorem cells_native_of_ctx [Kraken.WellFormedLayout cells] (h : CtxSpec) :
       rcases (by omega : j / 4 = 0 ∨ j / 4 = 1) with e | e <;> rw [e, ← hst] <;> rfl
   have hptn : ∀ j < E.P.n, -2 ^ 31 ≤ st.ptn j ∧ st.ptn j < 2 ^ 31 := fun j _ => by
     rw [← hst]; exact intAt_range _ (regionBytes_lt r2) j
-  have key := h E lc.toInt.toNat st st' ra ok hrdi hret img hptn (by rw [← hst]) hrun
+  have hcnt : ∀ j < E.P.n, -2 ^ 31 ≤ st.count j ∧ st.count j < 2 ^ 31 := fun j _ => by
+    rw [← hst]; exact intAt_range _ (regionBytes_lt r4) j
+  have key := h E lc.toInt.toNat st st' ra ok hrdi hret img hptn hcnt (by rw [← hst]) hrun
   refine eventually_weaken _ _ _ _ ?_ key
   rintro u ⟨hpc, hrax, hrsp, hregs, hdf, himg⟩
   refine ⟨hpc, hrax, hrsp, hregs, hdf, ?_⟩

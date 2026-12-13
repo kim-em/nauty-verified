@@ -17,7 +17,7 @@ open NautyVerified.RefineCells
 set_option linter.deprecated false
 
 theorem ctx_spec [Kraken.WellFormedLayout cells] : CtxSpec := by
-  intro E lc st st' ra h hA hret himg hptn hlc hrun
+  intro E lc st st' ra h hA hret himg hptn hcnt hlc hrun
   unfold run at hrun
   split at hrun
   case isFalse => simp at hrun
@@ -40,12 +40,12 @@ theorem ctx_spec [Kraken.WellFormedLayout cells] : CtxSpec := by
   refine At.seq (blk_entry E.s0 E.A E.lab E.count E.bucket E.g E.ws (BitVec.ofNat 64 lc) E.P.m E.P.wlo E.P.wn
     (by omega) (by omega) (by omega) hA h104 h.p_lab h.p_count h.p_bucket h76 h84 h88 h0 h.p_ws) ?_
   intro d hr hz hmd hdf
-  have O : Outer E st 0 d := ⟨by rw [hr]; exact hA, by rw [hr], by rw [hr], by rw [hr], by rw [hr], by rw [hr],
-    by rw [hr], by rw [hr], by rw [hr], by rw [hz]; rfl, by rw [hr]; rfl, by rw [hz, hlc], hdf,
+  have O : Outer E st 0 0 d := ⟨by rw [hr]; exact hA, by rw [hr], by rw [hr], by rw [hr], by rw [hr], by rw [hr],
+    by rw [hr], by rw [hr], by rw [hr], by rw [hz]; rfl, by rw [hr]; rfl, by rw [hz, hlc], by rw [hz], hdf,
     by rw [hmd]; exact himg⟩
   have hwf : Wf E.P st := ⟨hD.lab, hptn, hD.last, hD.longcode⟩
   exact reload h O _ fun d' O' L' =>
-    outer h st' ra hret E.P.n 0 st d' O' L' hwf (Nat.zero_le _) (by omega) hrun
+    outer h st' ra hret (E.P.n + 1) 0 0 st d' O' L' hwf hcnt hD.n_pos (by omega) hrun
 
 /-- `refine_cells.S`, linked anywhere, implements `RefineCells.onBytes`. -/
 theorem cells_native [Kraken.WellFormedLayout cellsProgram] : CellsNative cellsProgram.toExecutable :=
