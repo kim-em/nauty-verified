@@ -59,40 +59,40 @@ theorem g_zalloc_entry :
   decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cf1 : gA 26 + -34305 = Track4.Fn.denseFree := by
+theorem g_cf1 : gA 26 + -34369 = Track4.Fn.denseFree := by
   rw [Track4.Fn.denseFree, ← chunk008_addrOf' 0 (by decide), g_free_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cf2 : gA 43 + -34384 = Track4.Fn.denseFree := by
+theorem g_cf2 : gA 43 + -34448 = Track4.Fn.denseFree := by
   rw [Track4.Fn.denseFree, ← chunk008_addrOf' 0 (by decide), g_free_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cf3 : gA 61 + -34463 = Track4.Fn.denseFree := by
+theorem g_cf3 : gA 61 + -34527 = Track4.Fn.denseFree := by
   rw [Track4.Fn.denseFree, ← chunk008_addrOf' 0 (by decide), g_free_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cz1 : gA 31 + -33819 = Track4.Fn.denseNautyZalloc := by
+theorem g_cz1 : gA 31 + -33883 = Track4.Fn.denseNautyZalloc := by
   rw [Track4.Fn.denseNautyZalloc, ← chunk017_addrOf' 0 (by decide), g_zalloc_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cz2 : gA 48 + -33898 = Track4.Fn.denseNautyZalloc := by
+theorem g_cz2 : gA 48 + -33962 = Track4.Fn.denseNautyZalloc := by
   rw [Track4.Fn.denseNautyZalloc, ← chunk017_addrOf' 0 (by decide), g_zalloc_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_cz3 : gA 67 + -33981 = Track4.Fn.denseNautyZalloc := by
+theorem g_cz3 : gA 67 + -34045 = Track4.Fn.denseNautyZalloc := by
   rw [Track4.Fn.denseNautyZalloc, ← chunk017_addrOf' 0 (by decide), g_zalloc_entry]
   letI := chunk060_layout; decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem g_t3 : gA 79 + -3131 = Int64.ofInt 0x4098c0 := by
+theorem g_t3 : gA 79 + -3195 = Int64.ofInt 0x4098c0 := by
   letI := chunk060_layout; decide +kernel
 
-theorem g_grow : gA 10 = Int64.ofInt 0x40a3f1 := ra_grow
+theorem g_grow : gA 10 = Int64.ofInt 0x40a431 := ra_grow
 
 /-! ## The calls -/
 
@@ -285,7 +285,7 @@ theorem g_st1 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
   have hz : ∀ s1, GB t P nb (NB3 nb ⋆ X) s1 →
       Eventually (Proc.step denseImage) Q ⟨⟨s1, gA 26⟩, os, none⟩ := by
     intro s1 hB1
-    refine g_run (F := fun A m => m.pc = A 31 + -33819 ∧
+    refine g_run (F := fun A m => m.pc = A 31 + -33883 ∧
         GK t P (setF nb .workpermSz P.n) (NB3 nb ⋆ X) (A 31) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (4 * P.n))
       (g_wa t P hok nb _ s1 hB1) ?_
@@ -306,7 +306,7 @@ theorem g_st1 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
     refine hk s4 _ (GB.mono hB4 fun _ h => ?_) (by intro f h1 h2; simp [setF, h1, h2])
     exact g_buildW (by omega) h
   refine g_run (F := fun A m => ((m.pc = A 34 ∨ m.pc = A 26) ∧ GB t P nb (NB3 nb ⋆ X) m.data) ∨
-      (m.pc = A 26 + -34305 ∧ GK t P nb (NB3 nb ⋆ X) (A 26) m.data))
+      (m.pc = A 26 + -34369 ∧ GK t P nb (NB3 nb ⋆ X) (A 26) m.data))
     (g_wh t P nb _ s hB) ?_
   rintro ⟨s1, pc⟩ (⟨hpc | hpc, hB1⟩ | ⟨hpc, hK⟩)
   · obtain rfl : pc = _ := hpc
@@ -330,7 +330,7 @@ theorem g_st2 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
   have hz : ∀ s1, GB t P nb (NB3 nb ⋆ X) s1 →
       Eventually (Proc.step denseImage) Q ⟨⟨s1, gA 43⟩, os, none⟩ := by
     intro s1 hB1
-    refine g_run (F := fun A m => m.pc = A 48 + -33898 ∧
+    refine g_run (F := fun A m => m.pc = A 48 + -33962 ∧
         GK t P (setF nb .worksetSz P.M) (NB3 nb ⋆ X) (A 48) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M))
       (g_sa t P hok nb _ s1 hB1) ?_
@@ -351,7 +351,7 @@ theorem g_st2 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
     refine hk s4 _ (GB.mono hB4 fun _ h => ?_) (by intro f h1 h2; simp [setF, h1, h2])
     exact g_buildS (by omega) h
   refine g_run (F := fun A m => ((m.pc = A 51 ∨ m.pc = A 43) ∧ GB t P nb (NB3 nb ⋆ X) m.data) ∨
-      (m.pc = A 43 + -34384 ∧ GK t P nb (NB3 nb ⋆ X) (A 43) m.data))
+      (m.pc = A 43 + -34448 ∧ GK t P nb (NB3 nb ⋆ X) (A 43) m.data))
     (g_sh t P nb _ s hB) ?_
   rintro ⟨s1, pc⟩ (⟨hpc | hpc, hB1⟩ | ⟨hpc, hK⟩)
   · obtain rfl : pc = _ := hpc
@@ -375,7 +375,7 @@ theorem g_st3 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
   have hz : ∀ s1, GB t P nb (NB3 nb ⋆ X) s1 →
       Eventually (Proc.step denseImage) Q ⟨⟨s1, gA 61⟩, os, none⟩ := by
     intro s1 hB1
-    refine g_run (F := fun A m => m.pc = A 67 + -33981 ∧
+    refine g_run (F := fun A m => m.pc = A 67 + -34045 ∧
         GK t P (setF nb .bucketSz ((P.n : Int) + 2)) (NB3 nb ⋆ X) (A 67) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (4 * (P.n + 2)))
       (g_ba t P hok nb _ s1 hB1) ?_
@@ -396,7 +396,7 @@ theorem g_st3 {nb : NaugraphF → Int} {s : MachineData} (hok : P.Ok)
     refine hk s4 _ (GB.mono hB4 fun _ h => ?_) (by intro f h1 h2; simp [setF, h1, h2])
     exact g_buildB (by omega) h
   refine g_run (F := fun A m => ((m.pc = A 70 ∨ m.pc = A 61) ∧ GB t P nb (NB3 nb ⋆ X) m.data) ∨
-      (m.pc = A 61 + -34463 ∧ GK t P nb (NB3 nb ⋆ X) (A 61) m.data))
+      (m.pc = A 61 + -34527 ∧ GK t P nb (NB3 nb ⋆ X) (A 61) m.data))
     (g_bh t P nb _ s hB) ?_
   rintro ⟨s1, pc⟩ (⟨hpc | hpc, hB1⟩ | ⟨hpc, hK⟩)
   · obtain rfl : pc = _ := hpc

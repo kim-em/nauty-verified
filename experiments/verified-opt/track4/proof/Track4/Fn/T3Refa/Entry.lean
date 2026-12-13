@@ -9,7 +9,7 @@ import Track4.Fn.T3Refine.PlumbDefs
 movslq 32(%rsp), %rax;  cmpq 0x4303b0, %rax;  ja .Lra_grow
 movslq 24(%rsp), %r10;  cmpq 0x4303c0, %r10;  ja .Lra_grow
 leaq 2(%rax), %r11;     cmpq 0x4303a0, %r11;  ja .Lra_grow
-jmp t3_refine                                    # directive 9, target addrOf 10 - 2865
+jmp t3_refine                                    # directive 9, target addrOf 10 - 2929
 .Lra_grow:                                       # label, directive 10
 ```
 `entry_spec`: the routine reaches `t3_refine` (the `jmp`'s target) or `.Lra_grow`, having
@@ -31,7 +31,7 @@ set_option maxRecDepth 100000
 /-- Where the hot path leaves the entry block. -/
 def EntryPost [WellFormedLayout refaProg] (t : MachineData) (st : MachineState) : Prop :=
   Agree t st.data ∧
-    (st.pc = refaProg.toExecutable.addrOf 10 + -2865 ∨ st.pc = refaProg.toExecutable.addrOf 10)
+    (st.pc = refaProg.toExecutable.addrOf 10 + -2929 ∨ st.pc = refaProg.toExecutable.addrOf 10)
 
 macro "gagree" ha:ident : term => `(⟨($ha).rsp, ($ha).rdi, ($ha).rsi, ($ha).rdx, ($ha).rcx, ($ha).r8,
   ($ha).r9, ($ha).rbx, ($ha).rbp, ($ha).r12, ($ha).r13, ($ha).r14, ($ha).r15, ($ha).df,

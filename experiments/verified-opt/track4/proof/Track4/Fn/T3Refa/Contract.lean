@@ -6,12 +6,12 @@ import Track4.Dense.All
 # `t3_refa`'s contract (Tier C)
 
 `chunk060` is `t3_refa` (`chunk060_eq`). `dense_entry`: from `RefineContract`'s precondition at
-`0x40a3c0` the entry block (`entry_spec`) reaches `t3_refine` (`0x4098c0`) or `.Lra_grow`
-(`0x40a3f1`), changing only `rax`, `r10`, `r11` and the flags. `SegGrow`: from `.Lra_grow`,
+`0x40a400` the entry block (`entry_spec`) reaches `t3_refine` (`0x4098c0`) or `.Lra_grow`
+(`0x40a431`), changing only `rax`, `r10`, `r11` and the flags. `SegGrow`: from `.Lra_grow`,
 the three `DYNALLOC1`s and the `jmp` reach `t3_refine` with `RefineContract`'s precondition
 again (same parameters; naugraph.c's blocks regrown inside `NaugraphAt dnSz dn`, the old ones
 in the heap's `Junk`), the same `rsp` and callee-saved registers, and the same OS.
-`dense_t3_refa_spec_of`: `RefineContract` at `0x40a3c0` from `SegGrow` and t3_refine's.
+`dense_t3_refa_spec_of`: `RefineContract` at `0x40a400` from `SegGrow` and t3_refine's.
 -/
 
 namespace Track3.Refa
@@ -29,13 +29,13 @@ set_option maxRecDepth 100000
 theorem chunk060_eq : chunk060 = refaProg := by decide
 
 theorem ra_entry : (letI := chunk060_layout; chunk060.toExecutable.addrOf 0) =
-    Int64.ofInt 0x40a3c0 := by
+    Int64.ofInt 0x40a400 := by
   letI := chunk060_layout; decide
 theorem ra_grow : (letI := chunk060_layout; chunk060.toExecutable.addrOf 10) =
-    Int64.ofInt 0x40a3f1 := by
+    Int64.ofInt 0x40a431 := by
   letI := chunk060_layout; decide
 set_option maxHeartbeats 0 in
-theorem ra_t3 : (letI := chunk060_layout; chunk060.toExecutable.addrOf 10 + -2865) =
+theorem ra_t3 : (letI := chunk060_layout; chunk060.toExecutable.addrOf 10 + -2929) =
     Int64.ofInt 0x4098c0 := by
   letI := chunk060_layout; decide +kernel
 
@@ -50,13 +50,13 @@ variable (d : Nat) {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n) (g : BitVec 64)
   (pnc pcnt pact pcode : BitVec 64) (lab ptn : Array Nat) (active : VSet n) (numcells : Nat)
   (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64)
 
-/-- **The entry block at `0x40a3c0`**: to `t3_refine` or `.Lra_grow`. -/
+/-- **The entry block at `0x40a400`**: to `t3_refine` or `.Lra_grow`. -/
 theorem dense_entry (t : MachineData)
     (hpre : RefPre d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn
       R ra t) :
     Eventually (step1 denseImage.exe)
-      (fun st => Agree t st.data ∧ (st.pc = Int64.ofInt 0x4098c0 ∨ st.pc = Int64.ofInt 0x40a3f1))
-      ⟨t, Int64.ofInt 0x40a3c0⟩ := by
+      (fun st => Agree t st.data ∧ (st.pc = Int64.ofInt 0x4098c0 ∨ st.pc = Int64.ofInt 0x40a431))
+      ⟨t, Int64.ofInt 0x40a400⟩ := by
   obtain ⟨⟨-, -, hm⟩, -, -, -, -, -, -, -, -, -⟩ := hpre
   obtain ⟨vn, vM, nb, -, -, -, -, -, ⟨F1, h1⟩, ⟨F2, h2⟩, ⟨F3, h3⟩⟩ :=
     guard_cells d ctx g gw M pl pp pnc pcnt pact pcode _ dnSz dn _ ra t.regs.rsp.toBitVec t.dmem hm
@@ -71,7 +71,7 @@ theorem dense_entry (t : MachineData)
     show naugraphR.addr .worksetSz = Track3.Refine.worksetSzA by decide, ← toBytes8_ofInt] at hs
   have key : ∀ q : Program, q = refaProg → ∀ [WellFormedLayout q],
       Eventually (step1 q.toExecutable) (fun st => Agree t st.data ∧
-        (st.pc = q.toExecutable.addrOf 10 + -2865 ∨ st.pc = q.toExecutable.addrOf 10))
+        (st.pc = q.toExecutable.addrOf 10 + -2929 ∨ st.pc = q.toExecutable.addrOf 10))
         ⟨t, q.toExecutable.addrOf 0⟩ := by
     intro q hq; subst hq; intro _
     exact entry_spec t vn vM _ _ _ h1 h2 hw hb hs
@@ -90,7 +90,7 @@ def SegGrow : Prop :=
       (fun σ => σ.exit = none ∧ σ.m.pc = Int64.ofInt 0x4098c0 ∧ σ.os = os ∧ Keep t σ.m.data ∧
         RefPre d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra
           σ.m.data)
-      ⟨⟨t, Int64.ofInt 0x40a3f1⟩, os, none⟩
+      ⟨⟨t, Int64.ofInt 0x40a431⟩, os, none⟩
 
 variable {d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra}
 
@@ -121,13 +121,13 @@ theorem Keep.trans {t s u : MachineData} (h1 : Keep t s) (h2 : Keep s u) : Keep 
 
 variable (d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra)
 
-/-- **`t3_refa`'s contract** at `0x40a3c0`, from the grow path and `t3_refine`'s contract. -/
+/-- **`t3_refa`'s contract** at `0x40a400`, from the grow path and `t3_refine`'s contract. -/
 theorem dense_t3_refa_spec_of
     (hgrow : SegGrow d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn
       R ra)
     (h3 : RefineContract (Int64.ofInt 0x4098c0) d ctx g gw M pl pp level pnc pcnt pact pcode
       lab ptn active numcells dnSz dn R ra) :
-    RefineContract (Int64.ofInt 0x40a3c0) d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
+    RefineContract (Int64.ofInt 0x40a400) d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
       active numcells dnSz dn R ra := by
   rw [refineContract_eq] at h3 ⊢
   intro os t hpre

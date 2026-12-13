@@ -30,7 +30,7 @@ theorem nc_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
     (hdx : d.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 P.level) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (s.ptn j ≤ P.level ∧ st.pc = tA kNScanned ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA kNScan ∧ st.data.regs = { d.regs with r9 := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df))
+      (P.level < s.ptn j ∧ st.pc = tA 316 ∧ st.data.regs = { d.regs with r9 := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, tA kNScan⟩ := by
   obtain ⟨F, hF⟩ := ptn_load ha.mem hj
   sym =>
@@ -57,7 +57,7 @@ theorem nc_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
     exact .done _ (Or.inl ⟨hp, rfl, rfl, rfl, rfl, rfl⟩)
   · simp only [hle, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
     sym =>
-    kstep 2
+    kstep 1
     tactic =>
     rename_i w _
     have hw : w = BitVec.ofNat 64 (j + 1) := by
@@ -66,6 +66,85 @@ theorem nc_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
     clear_value w; subst hw
     exact .done _ (Or.inr ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩)
 
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 100000 in
+theorem nc_bot_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (j : Nat)
+    (ha : At t P s fr d) (hj : j < P.n) (hn : P.n < 1073741824) (hlev : P.level < 2147483648)
+    (hpI : I32 (s.ptn j))
+    (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 j) (hsi : d.regs.rsi.toBitVec = P.pp)
+    (hdx : d.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 P.level) :
+    Eventually (step1 t3Prog.toExecutable) (fun st =>
+      (s.ptn j ≤ P.level ∧ st.pc = tA kNScanned ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df) ∨
+      (P.level < s.ptn j ∧ st.pc = tA 316 ∧ st.data.regs = { d.regs with r9 := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df))
+      ⟨d, tA 316⟩ := by
+  obtain ⟨F, hF⟩ := ptn_load ha.mem hj
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hF ?_
+    tsimp; rw [hsi, h9, idx_addrK 4 j (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i v st
+  have hle : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < s.ptn j) := by
+    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (s.ptn j)))) (BitVec.ofNat 32 P.level)
+    rw [nc_toInt32 _ hpI, toInt_ofNat32 (by omega)] at this
+    rw [← this]
+    simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hdx, nc_toInt32 _ hpI,
+      toInt_ofNat32 (show P.level < 2^31 by omega)]
+  clear_value st v
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hp : (P.level : Int) < s.ptn j
+  · simp only [hle, decide_eq_true hp, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    rename_i w _
+    have hw : w = BitVec.ofNat 64 (j + 1) := by
+      simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h9]
+      exact nc_succ j
+    clear_value w; subst hw
+    exact .done _ (Or.inr ⟨hp, rfl, rfl, rfl, rfl, rfl⟩)
+  · simp only [hle, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ (Or.inl ⟨Int.not_lt.mp hp, rfl, rfl, rfl, rfl, rfl⟩)
+
+theorem nc_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
+    (hn : P.n < 1073741824) (hlev : P.level < 2147483648)
+    (hpI : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
+    ∀ (k j : Nat) (d : MachineData), P.n - j = k → j < P.n → At t P s fr d →
+      d.regs.r9.toBitVec = BitVec.ofNat 64 j → d.regs.rsi.toBitVec = P.pp →
+      d.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 P.level →
+      Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNScanned ∧
+        st.data.regs = { d.regs with r9 := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
+        st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
+      ⟨d, tA 316⟩ := by
+  intro k
+  induction k with
+  | zero => intro j d hk hj; omega
+  | succ k ih =>
+    intro j d hk hj ha h9 hsi hdx
+    refine eventually_trans _ _ _ _ (nc_bot_step t P s fr d j ha hj hn hlev (hpI j hj) h9 hsi hdx) ?_
+    rintro ⟨d1, pc1⟩ (⟨hp, hpc, hr, hm, hro, hdf⟩ | ⟨hp, hpc, hr, hm, hro, hdf⟩)
+    · obtain rfl : pc1 = tA kNScanned := hpc
+      refine .done _ ⟨rfl, ?_, hm, hro, hdf⟩
+      simp only at hr
+      rw [hr, cellEnd, if_neg (by omega)]
+      have e : d.regs.r9 = ⟨BitVec.ofNat 64 j⟩ := by rw [← h9]
+      rw [← e]
+    · obtain rfl : pc1 = tA 316 := hpc
+      simp only at hr hm hro hdf
+      have hj1 : j + 1 < P.n := by
+        rcases Nat.lt_or_ge (j + 1) P.n with h | h
+        · exact h
+        · exfalso; rw [show j = P.n - 1 by omega] at hp; omega
+      refine eventually_weaken _ _ _ _ ?_ (ih (j + 1) d1 (by omega) hj1
+        (ha.ncCongr (by rw [hr]) hdf hro hm) (by rw [hr]) (by rw [hr]; exact hsi) (by rw [hr]; exact hdx))
+      rintro st ⟨h1, h2, h3, h4, h5⟩
+      refine ⟨h1, ?_, h3.trans hm, h4.trans hro, h5.trans hdf⟩
+      rw [h2, hr, cellEnd, if_pos (by omega)]
 theorem nc_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
     (hn : P.n < 1073741824) (hlev : P.level < 2147483648)
     (hpI : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
@@ -77,9 +156,9 @@ theorem nc_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
       ⟨d, tA kNScan⟩ := by
   intro k
-  induction k with
+  cases k with
   | zero => intro j d hk hj; omega
-  | succ k ih =>
+  | succ k =>
     intro j d hk hj ha h9 hsi hdx
     refine eventually_trans _ _ _ _ (nc_scan_step t P s fr d j ha hj hn hlev (hpI j hj) h9 hsi hdx) ?_
     rintro ⟨d1, pc1⟩ (⟨hp, hpc, hr, hm, hro, hdf⟩ | ⟨hp, hpc, hr, hm, hro, hdf⟩)
@@ -89,13 +168,13 @@ theorem nc_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
       rw [hr, cellEnd, if_neg (by omega)]
       have e : d.regs.r9 = ⟨BitVec.ofNat 64 j⟩ := by rw [← h9]
       rw [← e]
-    · obtain rfl : pc1 = tA kNScan := hpc
+    · obtain rfl : pc1 = tA 316 := hpc
       simp only at hr hm hro hdf
       have hj1 : j + 1 < P.n := by
         rcases Nat.lt_or_ge (j + 1) P.n with h | h
         · exact h
         · exfalso; rw [show j = P.n - 1 by omega] at hp; omega
-      refine eventually_weaken _ _ _ _ ?_ (ih (j + 1) d1 (by omega) hj1
+      refine eventually_weaken _ _ _ _ ?_ (nc_scan_bot t P s fr hn hlev hpI hlast k (j + 1) d1 (by omega) hj1
         (ha.ncCongr (by rw [hr]) hdf hro hm) (by rw [hr]) (by rw [hr]; exact hsi) (by rw [hr]; exact hdx))
       rintro st ⟨h1, h2, h3, h4, h5⟩
       refine ⟨h1, ?_, h3.trans hm, h4.trans hro, h5.trans hdf⟩

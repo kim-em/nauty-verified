@@ -16,7 +16,7 @@ import Track4.Fn.T3Targetcell.StartsOk
 /-!
 # `t3_targetcell`'s contract at its dispatch slot (Tier C, the top)
 
-`dense_t3_targetcell_spec`: `targetcellContractAt` at `0x40a000` (the slot value `targetcellA`
+`dense_t3_targetcell_spec`: `targetcellContractAt` at `0x40a040` (the slot value `targetcellA`
 after the switch) from the old `targetcell`'s contract at `0x4091b0` (`hold`, track 4's
 `dense_targetcell_spec`), the guard (`dense_tguard`, proved), and the fast path
 (`tc_fast` from `SegFastW`, which `seg_fast_of'` gives from the proved segments `segsOk`).
@@ -61,7 +61,7 @@ theorem segFastW_of (hfx : ∀ P, FxW P → Fx P) (hS : SegsOk) [WellFormedLayou
   seg_fast_of' hS.hst hS.hH hS.hHno hS.hF hS.hPro hS.hS hS.hSdone hS.hI hS.hR hS.hA hS.hRet
     t P s fr d res s' (hfx P hw)
 
-/-- **`t3_targetcell` meets `targetcellContractAt` at `0x40a000`**, from the fast path's
+/-- **`t3_targetcell` meets `targetcellContractAt` at `0x40a040`**, from the fast path's
 interface `SegFastW` and the old `targetcell`'s contract. -/
 theorem dense_t3_targetcell_spec_of (hF : ∀ [WellFormedLayout t3tcProg], SegFastW) {n : Nat}
     (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64) (lab ptn : BitVec 64)
@@ -69,12 +69,12 @@ theorem dense_t3_targetcell_spec_of (hF : ∀ [WellFormedLayout t3tcProg], SegFa
     (R : Mem 64 → Prop) (ra : Int64)
     (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
       tcLevel hint M dnSz dn R ra) :
-    targetcellContractAt (Int64.ofInt 0x40a000) rows g gw lab ptn labv ptnv level tcLevel hint M
+    targetcellContractAt (Int64.ofInt 0x40a040) rows g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra :=
   t3tc_contract_of_fast rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra hold
     (tc_fast hF rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
 
-/-- **`t3_targetcell` meets `targetcellContractAt` at `0x40a000`** (`targetcellA` after the
+/-- **`t3_targetcell` meets `targetcellContractAt` at `0x40a040`** (`targetcellA` after the
 switch), from the segments `hS`, `hfx` (see the module doc) and the old `targetcell`'s contract. -/
 theorem dense_t3_targetcell_spec (hfx : ∀ P, FxW P → Fx P) (hS : SegsOk) {n : Nat}
     (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64) (lab ptn : BitVec 64)
@@ -82,7 +82,7 @@ theorem dense_t3_targetcell_spec (hfx : ∀ P, FxW P → Fx P) (hS : SegsOk) {n 
     (R : Mem 64 → Prop) (ra : Int64)
     (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
       tcLevel hint M dnSz dn R ra) :
-    targetcellContractAt (Int64.ofInt 0x40a000) rows g gw lab ptn labv ptnv level tcLevel hint M
+    targetcellContractAt (Int64.ofInt 0x40a040) rows g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra :=
   dense_t3_targetcell_spec_of (fun {_} => segFastW_of hfx hS) rows g gw lab ptn labv ptnv level
     tcLevel hint M dnSz dn R ra hold
@@ -95,7 +95,7 @@ theorem dense_t3_targetcell_spec' (hfx : ∀ P, FxW P → Fx P) {n : Nat}
     (R : Mem 64 → Prop) (ra : Int64)
     (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
       tcLevel hint M dnSz dn R ra) :
-    targetcellContractAt (Int64.ofInt 0x40a000) rows g gw lab ptn labv ptnv level tcLevel hint M
+    targetcellContractAt (Int64.ofInt 0x40a040) rows g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra :=
   dense_t3_targetcell_spec hfx segsOk rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R
     ra hold

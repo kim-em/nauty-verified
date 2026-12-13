@@ -5,7 +5,7 @@ import Track4.Fn.T3Targetcell.PureMain
 /-!
 # `t3_targetcell`'s fast path in the dense image (Tier C)
 
-`tc_fast`: `FastContract … (Int64.ofInt 0x40a038)` (the contract's pre with the guard's
+`tc_fast`: `FastContract … (Int64.ofInt 0x40a078)` (the contract's pre with the guard's
 `GuardMem` and `FastRegs`, the contract's post) from the fast path's segment interface
 `SegFastW` (the literal program from `kFast`), transported to the dense image by
 `chunk056_eq`/`chunk056_eventually'` and `t3tc_fast`, with the entry (`tc_mem`, `tc_fx`), TM's
@@ -24,13 +24,13 @@ open Hex.GraphIso.Nauty (VSet)
 
 set_option maxRecDepth 100000
 
-/-- **The fast path at `0x40a038`** meets `FastContract`, given the segment interface. -/
+/-- **The fast path at `0x40a078`** meets `FastContract`, given the segment interface. -/
 theorem tc_fast (hF : ∀ [WellFormedLayout t3tcProg], SegFastW) {n : Nat}
     (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64) (lab ptn : BitVec 64)
     (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat) (dnSz dn : Int)
     (R : Mem 64 → Prop) (ra : Int64) :
     FastContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
-      (Int64.ofInt 0x40a038) := by
+      (Int64.ofInt 0x40a078) := by
   intro os t ⟨hpre, hgm, hfr⟩
   obtain ⟨⟨hal, hdf, hm⟩, hrdi, hrsi, hrdx, hrcx, hr8, -, -, hP⟩ := hpre
   have hn : n < 2 ^ 30 := by have := hP.nlt; omega

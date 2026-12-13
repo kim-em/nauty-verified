@@ -38,26 +38,26 @@ open Track4.NautyState (Region setF sepList)
 /-- The directive indices of A1's labels and of the other segment boundaries. -/
 abbrev kPush : Nat := 9          -- first `pushq` (after the guard)
 abbrev kInit : Nat := 39         -- `.Linit` (head: rax cell1, rdx prev)
-abbrev kInitScan : Nat := 43     -- `.Linit_scan`
-abbrev kInitCell : Nat := 48     -- `.Linit_cell`
-abbrev kInitNext : Nat := 56     -- `.Linit_next`
-abbrev kInitDone : Nat := 59     -- `.Linit_done`
-abbrev kMain : Nat := 64         -- `.Lmain` (head)
-abbrev kCall1 : Nat := 78        -- `call nextelement(active, m, hint)`
-abbrev kRet1 : Nat := 79         -- return address of the first call
-abbrev kCall2 : Nat := 84        -- `call nextelement(active, m, -1)`
-abbrev kRet2 : Nat := 85         -- return address of the second call
-abbrev kFound : Nat := 87        -- `.Lfound`
-abbrev kPicked : Nat := 89       -- `.Lpicked`
-abbrev kSplit2 : Nat := 100      -- `.Lsplit2` (head: rsi split2)
-abbrev kSplit2Done : Nat := 105  -- `.Lsplit2_done`
-abbrev kT : Nat := 114           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
-abbrev kTCell : Nat := 119       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 219          -- `.Lnt`
-abbrev kNCell : Nat := 300       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 506       -- `.Ln_done`
-abbrev kFinish : Nat := 511      -- `.Lfinish`
-abbrev kOld : Nat := 531         -- `.Lold` (`jmp 0x407d10`)
+abbrev kInitScan : Nat := 43     -- the scan's entry test (`.Linit_scan` is the bottom-tested loop at 45)
+abbrev kInitCell : Nat := 49     -- `.Linit_cell`
+abbrev kInitNext : Nat := 57     -- `.Linit_next`
+abbrev kInitDone : Nat := 60     -- `.Linit_done`
+abbrev kMain : Nat := 65         -- `.Lmain` (head)
+abbrev kCall1 : Nat := 79        -- `call nextelement(active, m, hint)`
+abbrev kRet1 : Nat := 80         -- return address of the first call
+abbrev kCall2 : Nat := 85        -- `call nextelement(active, m, -1)`
+abbrev kRet2 : Nat := 86         -- return address of the second call
+abbrev kFound : Nat := 88        -- `.Lfound`
+abbrev kPicked : Nat := 90       -- `.Lpicked`
+abbrev kSplit2 : Nat := 101      -- `.Lsplit2` (head: rsi split2)
+abbrev kSplit2Done : Nat := 106  -- `.Lsplit2_done`
+abbrev kT : Nat := 115           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
+abbrev kTCell : Nat := 120       -- `.Lt_cell` (head: r8 cell1, r11 prev)
+abbrev kNt : Nat := 224          -- `.Lnt`
+abbrev kNCell : Nat := 305       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 513       -- `.Ln_done`
+abbrev kFinish : Nat := 518      -- `.Lfinish`
+abbrev kOld : Nat := 538         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 
