@@ -3,6 +3,7 @@ per-chunk decoding theorems and layout facts, and the theorem that `Track4.load`
 a concrete image.
 
 Usage: python3 -I gen_dense.py ELF OUTDIR [--regions FILE] [--decodercheck PATH] [--groups N]
+                                [--name NAME]
 
 The chunks are the regions of `--regions` (lines `lo hi` in hex, tiling .text; default: computed
 from `nm` and `objdump` as `decoder-check/gen_chunks.py` does). The expected directives of each
@@ -20,6 +21,12 @@ Output (all in namespace `Track4.Dense`, module prefix `Track4.Dense`):
   Whole.lean     `denseLayout` and `denseImage_exe`
   Chunks.lean    for each chunk: its layout, start, address translation and `Eventually` transfer
   All.lean       imports everything
+
+`--name Sparse` (default `Dense`) puts the output in namespace and module prefix `Track4.Sparse`,
+opens `Track4.Dense` for the generic lemmas of `Track4.Dense.Basic` and `Track4.Dense.Layout`
+(which it imports, not copies), and renames every identifier `dense…` to `sparse…` (`sparseElf`,
+`sparse_load`, …). The hand-written `Transfer.lean` must exist in the same namespace, with the
+same lemma names under the new prefix.
 """
 import hashlib, os, re, struct, subprocess, sys, bisect
 
@@ -33,6 +40,8 @@ checker = opt("--decodercheck",
               os.path.join(here, "..", "decoder-check", ".lake", "build", "bin", "decodercheck"))
 regions_in = opt("--regions", None)
 ngroups = int(opt("--groups", "16"))
+ns_name = opt("--name", "Dense")
+assert re.fullmatch(r"[A-Z][A-Za-z0-9]*", ns_name)
 elf_path, outdir = args
 data = open(elf_path, "rb").read()
 sha = hashlib.sha256(data).hexdigest()
@@ -150,7 +159,21 @@ def lit_list(xs, per_line=8, indent="  "):
 def bytes_lit(bs):
     return "[" + ", ".join(f"0x{b:02x}" for b in bs) + "]"
 
+def rename(text):
+    """the output for `--name`: identity for the default `Dense`"""
+    if ns_name == "Dense":
+        return text
+    keep = ("import Track4.Dense.Basic\n", "import Track4.Dense.Layout\n")
+    text = text.replace(keep[0], "\0B").replace(keep[1], "\0L")
+    text = re.sub(r"\bdense", ns_name[0].lower() + ns_name[1:], text)
+    text = text.replace("Track4.Dense", "Track4." + ns_name)
+    text = text.replace("\0B", keep[0]).replace("\0L", keep[1])
+    text = text.replace(f"namespace Track4.{ns_name}\n",
+                        f"namespace Track4.{ns_name}\n\nopen Track4.Dense\n")
+    return text
+
 def w(name, text):
+    text = rename(text)
     with open(os.path.join(outdir, name), "w") as f:
         f.write(text)
 
