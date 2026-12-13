@@ -1,5 +1,4 @@
-import Abi
-import SparseExternalCompile
+import SgBridge
 import SparsePrograms
 
 /-!
@@ -9,7 +8,13 @@ This is the counterpart of `Track2.lean` for `sparse-external/sparse-hybrid`.
 `SparsePrograms.lean` is generated from that ELF. It decodes the leaf at its
 `nextelement` symbol, proves those are exactly the dense leaf's instructions
 (`sparseLeafProgram_eq`), and checks the per-instruction addresses of
-`sparseLeafLayout` against the ELF.
+`sparseLeafLayout` against the ELF. `SgPrograms.lean` decodes `refine_sg_pure`
+(`asm/refine_sg.S`) from the same ELF and checks `linkedSgLayout`.
+
+The theorem has two hypotheses until their proofs land:
+* `SgRegistered`: the sparse C proof records each call of `refine_sg_pure` with
+  `RefineSg.Cert` (its registry entry in `Logic.recordedFunctions`);
+* `SgRealizes`: the Kraken proof of `asm/refine_sg.S` against `RefineSg.spec`.
 -/
 
 namespace NautyVerified.Hybrid.Sparse
@@ -19,14 +24,13 @@ open NautyVerified.Statement Hex.GraphIso Foundation.Numbers.Rocq.Coq
 
 /-! The artifact: the leaf at its checked address in the sparse linked ELF. -/
 local instance : Kraken.WellFormedLayout KrakenPilot.leaf := sparseLeafLayout
+local instance : Kraken.WellFormedLayout sgProgram := linkedSgLayout
 
 local instance sparseSentinelFree : SentinelFree where
   outside := by
     unfold Kraken.Executable.directivesAtAddress leafExe
     rw [Kraken.Program.withAddresses_toExecutable]
     decide +kernel
-
-abbrev targetEnv := Genv.globalenv externalTarget
 
 /-- The block of the external `nextelement` in the compiled sparse program. -/
 def leafBlock := (Genv.find_symbol targetEnv Source.sparse.id.nextelement).getD (posOfNatDirect 1)
@@ -44,12 +48,12 @@ abbrev track2Semantics := X86.Asm.semantics Build.config frameCalls externalTarg
 
 /-- Every valid sparse input: every behaviour of the track-2 program terminates
     with exit status 0, and its whole write trace is `expectedSparse G`. -/
-theorem sparsenauty_track2_correct
+theorem sparsenauty_track2_correct (reg : SgRegistered)
     {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : SparseEncodes G ins) {beh : program_behavior}
     (runs : program_behaves track2Semantics beh) (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
-  sparsenauty_frame_asm_correct G hn hmax hk hins runs input
+  sparsenauty_frame_asm_correct reg G hn hmax hk hins runs input
 
 set_option maxRecDepth 100000 in
 /-- **Bridge for the sparse ELF's `nextelement`.** -/
@@ -63,12 +67,13 @@ theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
   refine Abi.external_bridge leafDefinition ?_ rfl rfl Abi.leaf_realizes p pc step s entry call
   intro se vs m t v m' h
   change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
-    else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
+    else if leafName = sgName ∧ leafSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 
-/-- The complete track-2 sparse statement. -/
-theorem sparsenauty_track2 :
+/-- The complete track-2 sparse statement: compilation, whole-program output, and the
+    native realization of every call to the two replaced routines. -/
+theorem sparsenauty_track2 (reg : SgRegistered) (real : SgRealizes) :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, SparseEncodes G ins → ∀ {beh : program_behavior},
@@ -79,9 +84,15 @@ theorem sparsenauty_track2 :
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = leafExe.addrOf 0 → Abi.AtCall p rs m s →
         tr = E0 ∧ Eventually (step1 leafExe)
-          (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) :=
+          (fun t => Abi.AtReturn p rs' m' t ∧ t.data.dmem = s.data.dmem) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.sparse.id.refine_sg_pure Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = sgExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 sgExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
-    sparsenauty_track2_correct G hn hmax hk hins runs input,
-   fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call⟩
+    sparsenauty_track2_correct reg G hn hmax hk hins runs input,
+   fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call,
+   fun p _ _ _ _ _ pc step s entry call => sg_bridge real p pc step s entry call⟩
 
 end NautyVerified.Hybrid.Sparse

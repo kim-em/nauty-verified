@@ -8,7 +8,7 @@ open CompCert4Lean Cfrontend Backend Common.AST Driver.Compiler Common.Errors
 open Common.Switch Foundation.Numbers.Rocq.Coq
 
 private def replaceDef (g : ident × globdef (fundef α) V) : ident × globdef (fundef α) V :=
-  (g.1, if g.1 = Source.sparse.id.nextelement then .Gfun (.External leafFunction) else g.2)
+  (g.1, replaced g.1 (.External leafFunction) (.External sgFunction) g.2)
 
 private def replaceLeaf (p : program (fundef α) V) : program (fundef α) V :=
   {p with prog_defs := p.prog_defs.map replaceDef}
@@ -17,6 +17,7 @@ private def replaceLeaf (p : program (fundef α) V) : program (fundef α) V :=
 -- certified results for every other global. (Sparse copy of ExternalPipeline.lean.)
 private theorem replaceDefs_pass {f : fundef α → res (fundef β)}
     (ext : f (.External leafFunction) = .OK (.External leafFunction))
+    (ext' : f (.External sgFunction) = .OK (.External sgFunction))
     {xs : List (ident × globdef (fundef α) V)}
     {zs : List (ident × globdef (fundef β) V)}
     (h : transf_globdefs (fun _ => f) (fun _ v => .OK v) xs = .OK zs) :
@@ -41,18 +42,23 @@ private theorem replaceDefs_pass {f : fundef α → res (fundef β)}
           simp [transf_globdefs, hf, ht] at h
           subst zs
           by_cases key : id = Source.sparse.id.nextelement
-          · simp [replaceDef, key, transf_globdefs, ext, tailEq]
-          · simp [replaceDef, key, transf_globdefs, hf, tailEq]
+          · simp [replaceDef, replaced, key, transf_globdefs, ext, tailEq]
+          · by_cases key' : id = Source.sparse.id.refine_sg_pure
+            · subst key'; simp [replaceDef, replaced, key, transf_globdefs, ext', tailEq]
+            · simp [replaceDef, replaced, key, key', transf_globdefs, hf, tailEq]
       | Gvar v =>
         cases v
         simp [transf_globdefs, transf_globvar, ht] at h
         subst zs
         by_cases key : id = Source.sparse.id.nextelement
-        · simp [replaceDef, key, transf_globdefs, ext, tailEq]
-        · simp [replaceDef, key, transf_globdefs, transf_globvar, tailEq]
+        · simp [replaceDef, replaced, key, transf_globdefs, ext, tailEq]
+        · by_cases key' : id = Source.sparse.id.refine_sg_pure
+          · subst key'; simp [replaceDef, replaced, key, transf_globdefs, ext', tailEq]
+          · simp [replaceDef, replaced, key, key', transf_globdefs, transf_globvar, tailEq]
 
 private theorem replace_pass {f : fundef α → res (fundef β)}
     (ext : f (.External leafFunction) = .OK (.External leafFunction))
+    (ext' : f (.External sgFunction) = .OK (.External sgFunction))
     {p : program (fundef α) V} {q : program (fundef β) V}
     (pass : transform_partial_program f p = .OK q) :
     transform_partial_program f (replaceLeaf p) = .OK (replaceLeaf q) := by
@@ -62,11 +68,12 @@ private theorem replace_pass {f : fundef α → res (fundef β)}
   | OK defs =>
     simp [h] at pass
     subst q
-    have ht := replaceDefs_pass ext h
+    have ht := replaceDefs_pass ext ext' h
     simp [replaceLeaf, ht]
 
 private theorem replace_total {f : fundef α → fundef β}
-    (ext : f (.External leafFunction) = .External leafFunction) (p : program (fundef α) V) :
+    (ext : f (.External leafFunction) = .External leafFunction)
+    (ext' : f (.External sgFunction) = .External sgFunction) (p : program (fundef α) V) :
     transform_program f (replaceLeaf p) = replaceLeaf (transform_program f p) := by
   unfold transform_program replaceLeaf
   simp only [List.map_map]
@@ -76,15 +83,18 @@ private theorem replace_total {f : fundef α → fundef β}
   obtain ⟨id, g⟩ := x
   by_cases key : id = Source.sparse.id.nextelement
   · subst id
-    cases g <;> simp [replaceDef, transform_program_globdef, ext]
-  · cases g <;> simp [replaceDef, transform_program_globdef, key]
+    cases g <;> simp [replaceDef, replaced, transform_program_globdef, ext]
+  · by_cases key' : id = Source.sparse.id.refine_sg_pure
+    · subst id
+      cases g <;> simp [replaceDef, replaced, key, transform_program_globdef, ext']
+    · cases g <;> simp [replaceDef, replaced, transform_program_globdef, key, key']
 
 -- The middle-end passes. Constprop, CSE and Deadcode read the program's read-only
 -- globals (`romem_for`) and, CSE and Deadcode, its known runtime functions
 -- (`is_known_runtime_function`). Neither changes when an internal function is
 -- declared external, so the original per-function results carry over.
 private def keyed (id : ident) : Bool :=
-  id == Source.sparse.id.nextelement
+  id == Source.sparse.id.nextelement || id == Source.sparse.id.refine_sg_pure
 
 private def shapedB (l : List (ident × globdef (fundef RTL.function) Unit)) : Bool :=
   l.all fun g => !keyed g.1 || (match g.2 with | .Gfun (.Internal _) => true | _ => false)
@@ -99,13 +109,18 @@ private theorem shaped_of {l} (h : shapedB l = true) : Shaped l := by
   obtain ⟨id, gd⟩ := g
   rcases gd with (f | ef) | v <;> simp_all <;> exact ⟨_, rfl⟩
 
-private theorem keyed_iff {id : ident} : keyed id = true ↔ id = Source.sparse.id.nextelement := by
+private theorem sg_ne' : Source.sparse.id.refine_sg_pure ≠ Source.sparse.id.nextelement := by decide
+
+private theorem keyed_iff {id : ident} :
+    keyed id = true ↔ id = Source.sparse.id.nextelement ∨ id = Source.sparse.id.refine_sg_pure := by
   simp [keyed]
 
 private theorem replaced_keyed {id : ident} {gd : globdef (fundef RTL.function) Unit} (k : keyed id = false) :
-    (if id = Source.sparse.id.nextelement then .Gfun (.External leafFunction) else gd) = gd := by
-  have : ¬ id = Source.sparse.id.nextelement := fun h => by rw [← keyed_iff] at h; simp_all
-  simp [this]
+    replaced id (.External leafFunction) (.External sgFunction) gd = gd := by
+  have : ¬ (id = Source.sparse.id.nextelement ∨ id = Source.sparse.id.refine_sg_pure) :=
+    fun h => by rw [← keyed_iff] at h; simp_all
+  simp only [not_or] at this
+  simp [replaced, this.1, this.2]
 
 private theorem alloc_replace {cfg rm} {g : ident × globdef (fundef RTL.function) Unit}
     (h : keyed g.1 = true → ∃ f, g.2 = .Gfun (.Internal f)) :
@@ -115,7 +130,7 @@ private theorem alloc_replace {cfg rm} {g : ident × globdef (fundef RTL.functio
   · simp only [replaceDef]
     rw [replaced_keyed k]
   · obtain ⟨f, rfl⟩ := h k
-    simp [replaceDef, keyed_iff.mp k, ValueAnalysis.alloc_global] <;> rfl
+    rcases keyed_iff.mp k with e | e <;> subst e <;> simp [replaceDef, replaced, sg_ne', ValueAnalysis.alloc_global] <;> rfl
 
 private theorem foldl_alloc {cfg} : ∀ (l : List (ident × globdef (fundef RTL.function) Unit)) (init), Shaped l →
     (l.map replaceDef).foldl (fun rm g => ValueAnalysis.alloc_global cfg rm g) init =
@@ -152,7 +167,7 @@ private theorem known_fold : ∀ (l : List (ident × globdef (fundef RTL.functio
       cases k : keyed id
       · rw [replaced_keyed k]
       · obtain ⟨f, rfl⟩ := sh _ (.head _) k
-        simp [keyed_iff.mp k, known, leafFunction]
+        rcases keyed_iff.mp k with e | e <;> subst e <;> simp [replaced, sg_ne', known, leafFunction, sgFunction]
     · rw [Lib.Maps.PTree.gso _ _ e, Lib.Maps.PTree.gso _ _ e]
       exact hm id
 
@@ -171,21 +186,21 @@ private theorem replace_constprop {p q : RTL.program} (shape : Shaped p.prog_def
   show transform_program (Constprop.transf_fundef Build.config
     (ValueAnalysis.romem_for Build.config (replaceLeaf p))) (replaceLeaf p) = _
   rw [romem_replace shape]
-  exact replace_total rfl p
+  exact replace_total rfl rfl p
 
 private theorem replace_cse {p q : RTL.program} (shape : Shaped p.prog_defs)
     (h : CSE.transf_program Build.config p = .OK q) :
     CSE.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
   unfold CSE.transf_program at h ⊢
   rw [romem_replace shape, PassCongr.cse_fundef (known_replace shape)]
-  exact replace_pass (f := CSE.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl h
+  exact replace_pass (f := CSE.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl h
 
 private theorem replace_deadcode {p q : RTL.program} (shape : Shaped p.prog_defs)
     (h : Deadcode.transf_program Build.config p = .OK q) :
     Deadcode.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
   unfold Deadcode.transf_program at h ⊢
   rw [romem_replace shape, PassCongr.deadcode_fundef (known_replace shape)]
-  exact replace_pass (f := Deadcode.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl h
+  exact replace_pass (f := Deadcode.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl h
 
 set_option maxRecDepth 100000 in
 private theorem shaped_renumbered : Shaped Build.sparseRTL.renumbered.prog_defs :=
@@ -204,7 +219,7 @@ private theorem constprop_eq :
 
 private theorem cpRenumber_eq :
     Renumber.transf_program (replaceLeaf Build.sparseRTL.propagated) = replaceLeaf Build.sparseRTL.cpRenumbered :=
-  (replace_total (f := Renumber.transf_fundef) rfl _).trans (congrArg replaceLeaf Build.sparseRTL.cpRenumbered_eq)
+  (replace_total (f := Renumber.transf_fundef) rfl rfl _).trans (congrArg replaceLeaf Build.sparseRTL.cpRenumbered_eq)
 
 private theorem cse_eq :
     CSE.transf_program Build.config (replaceLeaf Build.sparseRTL.cpRenumbered) = .OK (replaceLeaf Build.sparseRTL.cse) :=
@@ -216,12 +231,12 @@ private theorem deadcode_eq :
 
 set_option maxRecDepth 100000 in
 private theorem external_backend : Build.finishBackend (replaceLeaf Build.sparseRTL.live) = .OK externalTarget := by
-  have alloc := replace_pass (f := Allocation.transf_fundef Build.config (Allocator.regalloc Build.config .empty)) rfl Build.sparseLTL.allocation_eq
-  have tunnel := replace_total (f := Tunneling.tunnel_fundef) rfl Build.sparseLTL.program
-  have linear := replace_pass (f := Linearize.transf_fundef Prototype.enumeration) rfl Build.sparseLinear.linearized_eq
-  have clean := replace_total (f := CleanupLabels.transf_fundef) rfl Build.sparseLinear.linearized
-  have mach := replace_pass (f := Stacking.transf_fundef Build.config) rfl Build.sparseMach.program_eq
-  have asm := replace_pass (f := X86.Asmgen.transf_fundef) rfl Build.sparseAsm.program_eq
+  have alloc := replace_pass (f := Allocation.transf_fundef Build.config (Allocator.regalloc Build.config .empty)) rfl rfl Build.sparseLTL.allocation_eq
+  have tunnel := replace_total (f := Tunneling.tunnel_fundef) rfl rfl Build.sparseLTL.program
+  have linear := replace_pass (f := Linearize.transf_fundef Prototype.enumeration) rfl rfl Build.sparseLinear.linearized_eq
+  have clean := replace_total (f := CleanupLabels.transf_fundef) rfl rfl Build.sparseLinear.linearized
+  have mach := replace_pass (f := Stacking.transf_fundef Build.config) rfl rfl Build.sparseMach.program_eq
+  have asm := replace_pass (f := X86.Asmgen.transf_fundef) rfl rfl Build.sparseAsm.program_eq
   have allocated : Allocation.transf_program Build.config (Allocator.regalloc Build.config .empty)
       (replaceLeaf Build.sparseRTL.live) = .OK (replaceLeaf Build.sparseLTL.program) := alloc
   have tunneled : Tunneling.tunnel_program (replaceLeaf Build.sparseLTL.program) =

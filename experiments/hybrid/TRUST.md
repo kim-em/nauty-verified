@@ -15,13 +15,20 @@ There are no hypotheses about caller, callee or search correctness. The leaf's p
 
 ## Sparse
 
-Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness (track 1's bcout `c/opt/nausparse.c`). SHA-256 `ed7e4c186cbc814f7dabe415a840afcf6594b7e17a6bad48aa10b24ef1988d30`. The leaf symbol is at `0x40d35d`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the first three parts (the sparse harness has no `refine_cells`):
+Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness (the sgpure form of track 1's bcout, `c/opt/nausparse.c`: `refine_sg` outlines its main loop, sorts and final MASH as `long refine_sg_pure(struct nv_sg *)`, with `nextelement` and `refine_sg_pure` declared external). It links `refine_sg_pure` from [asm/refine_sg.S](asm/refine_sg.S). SHA-256: see [SHA256SUMS](SHA256SUMS) (to be refreshed by the next `check.sh` run on the sgpure C). Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has four parts (the sparse harness has no `refine_cells`; its replaced routines are `nextelement` and `refine_sg_pure`):
 
 1. `Sparse.compileExternal_eq`;
-2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`;
-3. `Sparse.leaf_bridge`.
+2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`. In the sparse `frameCalls`, `refine_sg_pure` is `Footprint.Sem RefineSg.spec` (`NautyVerified/Proofs/Sparse/RefineSg/Spec.lean`);
+3. `Sparse.leaf_bridge`;
+4. `Sparse.sg_bridge` ([SgBridge.lean](SgBridge.lean)): `Abi.external_bridge` for the external `refine_sg_pure` and the linked bytes `sgProgram`, ending in `Abi.AtReturn`.
 
-`SparsePrograms.lean` is generated from the sparse ELF. It proves that the decoded leaf is exactly the dense leaf's instruction list (`sparseLeafProgram_eq`) and checks `sparseLeafLayout`'s addresses against the ELF. The Kraken proofs are generic in the layout. Each artifact instantiates them with its own checked layout and a `SentinelFree` fact. The trusted base is the same list as below, with the sparse ELF and the sparse I/O models of the stock sparse theorem.
+**Open hypotheses.** Until their proofs land, `sparsenauty_track2` takes two hypotheses, both stated in the theorem:
+- `SgRegistered` ([SparseExternalClight.lean](SparseExternalClight.lean)): the sparse C proof records each call of `refine_sg_pure` with `RefineSg.Cert` (its entry in `Logic.recordedFunctions`, from `RefineSg.refineSgPure_satisfies`);
+- `SgRealizes` ([SgBridge.lean](SgBridge.lean)): the Kraken proof of `asm/refine_sg.S`, that the linked bytes realize `Footprint.Sem RefineSg.spec` in the sense of `Abi.Realizes`.
+
+`SparsePrograms.lean` is generated from the sparse ELF. It proves that the decoded leaf is exactly the dense leaf's instruction list (`sparseLeafProgram_eq`) and checks `sparseLeafLayout`'s addresses against the ELF. `SgPrograms.lean` decodes `refine_sg_pure` from the same ELF and checks `linkedSgLayout` (E6). The Kraken proofs are generic in the layout. Each artifact instantiates them with its own checked layout and a `SentinelFree` fact. The trusted base is the same list as below, with the sparse ELF, the sparse I/O models of the stock sparse theorem, and E5 for the instructions of `refine_sg_pure` (it uses `vmovq` between general and xmm registers to keep the callee-saved registers, and no stack memory).
+
+**No new E7 fact.** `refine_sg_pure` takes its one argument in RDI, returns a `long` in RAX, reads the struct's pointer fields (`PointersIn`), its `int`, `short` and 64-bit regions (`BytesIn`, `MemoryIn`) and writes into accessible CompCert locations only (`Separated`). It does not touch the stack, so it does not need `SlotApart`, which `Realizes` provides anyway. It keeps callee-saved registers in xmm0-xmm5, which `AtReturn` leaves unconstrained (CompCert treats every xmm register as clobbered by a call). These are the E7 definitions `refine_cells` already uses; `Abi.lean` is unchanged.
 
 ## Named environment models (trusted)
 
@@ -82,4 +89,4 @@ XMM registers and arithmetic flags are unconstrained. CompCert treats every one 
 ## Not covered
 
 - The route-(a) files (`Pc*.lean`, `EntryPoint.lean`, `NativeFrame.lean`, ...) are checked, but the theorem does not use them. They would be needed only to remove E3 from track 2.
-- The sparse harness does not link `naugraph.c`, so it has no `refine_cells`; its track-2 theorem replaces only `nextelement`.
+- The sparse harness does not link `naugraph.c`, so it has no `refine_cells`; its track-2 theorem replaces `nextelement` and `refine_sg_pure`, under the two open hypotheses above.

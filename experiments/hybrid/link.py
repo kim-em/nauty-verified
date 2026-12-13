@@ -1,7 +1,8 @@
 """Print the compiler's externalized assembly, assemble the replaced routines, and link the objects.
 
-The dense program also calls `refine_cells`, linked from `asm/refine_cells.S`;
-the sparse program does not link `naugraph`."""
+Both programs call the leaf `nextelement`. The dense program also calls `refine_cells`,
+linked from `asm/refine_cells.S`; the sparse program (which does not link `naugraph`)
+calls `refine_sg_pure`, linked from `asm/refine_sg.S`."""
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,9 @@ def link(c4l, compcert, original, out, kind="dense"):
     if kind == "dense":
         subprocess.run([cc, "-c", here / "asm/refine_cells.S", "-o", out / "cells.o"], check=True)
         routines.append(("refine_cells", out / "cells.o"))
+    else:
+        subprocess.run([cc, "-c", here / "asm/refine_sg.S", "-o", out / "sg.o"], check=True)
+        routines.append(("refine_sg_pure", out / "sg.o"))
     # Require an actual reference resolved by the linker across these objects.
     undefined = subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split()
     for name, _ in routines:

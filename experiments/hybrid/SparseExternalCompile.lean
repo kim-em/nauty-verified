@@ -1,6 +1,5 @@
 import SparseExternalClight
 import SparseExternalPipeline
-import FrameProgram
 
 namespace NautyVerified.Hybrid.Sparse
 
@@ -27,7 +26,7 @@ theorem external_backward (oracle : MachineState → UInt64) :
 /-- Every input-consistent behavior of the compiled CompCert assembly with
     the linked instructions as its external-call provider produces the
     full output of sparse nauty's reference search. -/
-theorem sparsenauty_external_asm_correct (oracle : MachineState → UInt64)
+theorem sparsenauty_external_asm_correct (oracle : MachineState → UInt64) (reg : SgRegistered)
     {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : SparseEncodes G ins)
     {beh : program_behavior}
@@ -37,19 +36,20 @@ theorem sparsenauty_external_asm_correct (oracle : MachineState → UInt64)
   obtain ⟨source, sourceRuns, improves⟩ :=
     backward_simulation_behavior_improves _ _ (external_backward oracle) beh runs
   rcases improves with rfl | ⟨trace, rfl, rest, rfl⟩
-  · exact sparsenauty_external_clight_correct oracle G hn hmax hk hins sourceRuns input
+  · exact sparsenauty_external_clight_correct oracle reg G hn hmax hk hins sourceRuns input
   · obtain ⟨_, impossible, _⟩ :=
-      sparsenauty_external_clight_correct oracle G hn hmax hk hins sourceRuns (consistent_prefix input)
+      sparsenauty_external_clight_correct oracle reg G hn hmax hk hins sourceRuns (consistent_prefix input)
     cases impossible
 
-/-- The sparse whole-program result with the arbitrary-frame Kraken contract. -/
-theorem sparsenauty_frame_asm_correct
+/-- The sparse whole-program result with the arbitrary-frame Kraken contract and the
+    footprint semantics of `refine_sg_pure`. -/
+theorem sparsenauty_frame_asm_correct (reg : SgRegistered)
     {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : SparseEncodes G ins) {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config frameCalls externalTarget) beh)
     (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
   rw [frameCalls_eq (fun _ => 0)] at runs
-  exact sparsenauty_external_asm_correct _ G hn hmax hk hins runs input
+  exact sparsenauty_external_asm_correct _ reg G hn hmax hk hins runs input
 
 end NautyVerified.Hybrid.Sparse
