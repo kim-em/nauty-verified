@@ -210,4 +210,25 @@ theorem blk_th4 (s : MachineData) (k : Nat) (hk1 : 1 ≤ k) (hk : k < 2 ^ 31)
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 
+/-- Instructions 147-151: reload `lab`, `ptn`, `hits`; `trivsplit = 1`; to `.Lsort`. -/
+theorem blk_thdone (s : MachineData) (A LAB PTN HITS : BitVec 64) (hA : s.regs.rdi.toBitVec = A)
+    (h0 : Mem.loadInt s.dmem A 8 = some (LAB.toNat : Int))
+    (h8 : Mem.loadInt s.dmem (A + 8#64) 8 = some (PTN.toNat : Int))
+    (h64 : Mem.loadInt s.dmem (A + 64#64) 8 = some (HITS.toNat : Int)) :
+    At 146 s (Post 202
+      { s.regs with r8 := .ofBitVec LAB, r9 := .ofBitVec PTN, r11 := .ofBitVec HITS, r14 := .ofBitVec 1#64 }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h0
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h8
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread h64
+    kstep 2
+    tactic =>
+      knorm [hA, ofInt_toNat]
+      kfin
+
 end NautyVerified.Hybrid.SgAsm

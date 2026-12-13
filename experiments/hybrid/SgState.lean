@@ -89,6 +89,8 @@ structure Ctx.Ok (E : Ctx) : Prop where
   vw : ∀ x < E.P.n, Mem.loadInt E.s0.dmem (E.v + BitVec.ofNat 64 (8 * x)) 8 = some (E.P.v x : Int)
   dw : ∀ x < E.P.n, Mem.loadInt E.s0.dmem (E.d + BitVec.ofNat 64 (4 * x)) 4 = some (E.P.d x % 2 ^ 32)
   ew : ∀ p < E.P.elen, Mem.loadInt E.s0.dmem (E.e + BitVec.ofNat 64 (4 * p)) 4 = some (E.P.e p % 2 ^ 32)
+  /-- The degrees are `int`s (`P.d` is decoded from bytes). -/
+  dI : ∀ x, -2 ^ 31 ≤ E.P.d x ∧ E.P.d x < 2 ^ 31
 
 theorem inside_add (b : BitVec 64) (L o j : Nat) (hj : o + j < L) (hL : L < 2 ^ 64) :
     Inside b L (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by

@@ -263,7 +263,7 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12] := fun r hr => sub.subset hr
   have ok : E.Ok := by
     refine ⟨dom.n_pos, dom.n_le, dom.m_lt, dom.vm1sz, dom.vm2sz, ?_, ?_, ?_, ?_, ?_, apartE, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · have := hsmall r10 (by simp); dsimp only [E]; omega
     · have := hsmall r11 (by simp); dsimp only [E]; omega
     · have := hsmall r5 (by simp); dsimp only [E]; omega
@@ -322,6 +322,10 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       rw [← hPdef]
       simp only [List.getElem_cons_succ, List.getElem_cons_zero] at this
       rw [this]; dsimp only; rw [sAt4]
+    · intro x
+      dsimp only [E]; rw [← hPdef]; dsimp only; rw [sAt4]
+      have := le_take_lt _ (regionBytes_lt r4) (4 * x) 4
+      simp only [RefineCells.intAt]; split <;> omega
   have agree : ∀ k (hk : k < 13), ∀ a, Inside [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].1
       [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].2.1 a →
       data.dmem[a]? = some ([r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k].2.2
