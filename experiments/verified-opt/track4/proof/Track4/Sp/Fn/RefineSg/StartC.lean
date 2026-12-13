@@ -322,7 +322,10 @@ theorem g_175 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.
       obtain ⟨hm1, hab1⟩ := bfr_st hm hab .s30 hX
         (by kaddr; rw [hrsp, show BitVec.ofInt 64 (Int64.toInt 48) = 48#64 from rfl]; rfl) rfl
       clear hX
-      generalize (BitVec.ofNat 64 (BitVec.ofNat 64 (BitVec.ofInt 64 (P.b NausparseF.work2)).toNat).toNat).toInt = v30 at hm1
+      generalize hv30e : (BitVec.ofNat 64 (BitVec.ofNat 64 (BitVec.ofInt 64 (P.b NausparseF.work2)).toNat).toNat).toInt = v30 at hm1
+      have h30 : BitVec.ofInt 64 v30 = P.p2 := by
+        rw [← hv30e, BitVec.ofInt_toInt]; simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      clear hv30e
       obtain ⟨Fp, hFp⟩ := ptn_load hm1 hq0n
       sym =>
       kstep 1
@@ -466,7 +469,13 @@ theorem g_175 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.
           refine .done _ (Or.inr ⟨rfl, ?_, { V with fr := setF (setF V.fr .s30 v30) .s24 (1#32).toInt },
             ⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab2⟩,
             by exact hfr2, by exact hm2⟩, by exact hrep2, hsti, by rw [hstq], hC.r11, hC.r14,
-            hC.r15, hq1', by exact hcode2 v30 (1#32).toInt⟩)
+            hC.r15, hq1', by exact hcode2 v30 (1#32).toInt,
+            by show BitVec.ofNat 64 (BitVec.ofNat 64 (BitVec.ofNat 64 q[0]!).toNat).toNat = _
+               simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]; rw [hstq], ?_, hC.r12, ?_⟩)
+          rotate_left
+          · exact Track4.Fn.RefineP.pk_sw3264 _
+          · show BitVec.ofInt 64 (setF (setF V.fr .s30 v30) .s24 (1#32).toInt .s30) = _
+            rw [setF_ne _ _ (by decide), setF_self]; exact h30
           have hb1 : decide (P.level ≤ 2) = true := by simp; omega
           have hb2 : (q.size == 1) = true := by simp [h1]
           have hb3 : decide (ptn[q[0]!]! ≤ P.level) = true := by simp; omega

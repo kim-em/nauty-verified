@@ -200,6 +200,7 @@ structure S145 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P
   s08 : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 numcells
   s24 : BitVec.ofInt 32 (V.fr .s24) = BitVec.ofNat 32 q.size
   q : ∀ i < q.size, V.w2 i = (q[i]! : Int)
+  r12 : s.regs.r12.toBitVec = P.sg
 
 /-- The exits of one turn of the scan from 137. -/
 def ScanOut (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
@@ -543,10 +544,12 @@ theorem sc_ret (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P
     · simp only [hzf, h0, decide_false, Bool.false_eq_true, ↓reduceIte]
       refine .done _ (Or.inr (Or.inr ⟨rfl, e, by omega, _, ⟨⟨⟨hrsp, hC.at_.mach.df,
         hC.at_.mach.rom.1, hab1⟩, by exact frOk_set hC.at_.fr (by decide) _, hm1⟩,
-        by exact hC.sv.setfr _, ?_, hC.r14, hC.r15, ?_, hs24, by exact hC.q⟩⟩))
+        by exact hC.sv.setfr _, ?_, hC.r14, hC.r15, ?_, hs24, by exact hC.q, ?_⟩⟩))
       · simp only [setF, reduceCtorEq, ↓reduceIte, RSF.width, ofInt_ofBytes_toBytes 64 8 rfl]
         exact hC.s18
       · simp only [setF, reduceCtorEq, ↓reduceIte]; exact hC.s08
+      · simp only [setF, reduceCtorEq, ↓reduceIte, RSF.width, ofInt_ofBytes_toBytes 64 8 rfl]
+        exact hC.s10
   · simp only [Bool.not_eq_true] at hmsb
     simp only [hsf', hmsb, Bool.not_false, ↓reduceIte]
     have r129 := hA.ripB.r129

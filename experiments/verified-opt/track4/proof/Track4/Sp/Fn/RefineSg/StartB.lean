@@ -81,6 +81,7 @@ structure CsC (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.
   s08 : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 numcells
   s24 : BitVec.ofInt 32 (V.fr .s24) = BitVec.ofNat 32 q.size
   q : ∀ i < q.size, V.w2 i = (q[i]! : Int)
+  r12 : s.regs.r12.toBitVec = P.sg
 
 /-- **The outer head `L40acda` (157)**: `edx = i`, a cell start below `n`. -/
 structure OutH (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
@@ -137,10 +138,11 @@ theorem csc_w1 {t : MachineData} {P : RP} {lab ptn : Array Nat} {active : VSet P
     (h : CsC t P lab ptn active numcells V q s) (x : Nat → Int)
     (hat : At t P { V with w1 := x } s') (hr11 : s'.regs.r11 = s.regs.r11)
     (hr14 : s'.regs.r14 = s.regs.r14) (hr15 : s'.regs.r15 = s.regs.r15)
-    (hrsi : s'.regs.rsi = s.regs.rsi) (hrdi : s'.regs.rdi = s.regs.rdi) :
+    (hrsi : s'.regs.rsi = s.regs.rsi) (hrdi : s'.regs.rdi = s.regs.rdi)
+    (hr12 : s'.regs.r12 = s.regs.r12) :
     CsC t P lab ptn active numcells { V with w1 := x } q s' :=
   ⟨hat, h.sv.setw1 x, hr11 ▸ h.r11, hr14 ▸ h.r14, hr15 ▸ h.r15, hrsi ▸ h.rsi, hrdi ▸ h.rdi,
-    h.s08, h.s24, h.q⟩
+    h.s08, h.s24, h.q, hr12 ▸ h.r12⟩
 
 section
 variable [WellFormedLayout refineSgProg]
@@ -218,7 +220,7 @@ theorem cs_entry (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
   kstep 0
   tactic =>
   refine .done _ ⟨rfl, ⟨⟨⟨⟨hrsp, hS.at_.mach.df, hS.at_.mach.rom⟩, hS.at_.fr, hm⟩, hS.sv, hS.r11,
-    hS.r14, hS.r15, ?_, ?_, hS.s08, hS.s24, hS.q⟩, ?_, hn0, w1_zero _ _ _ _, ix_init _ _ _,
+    hS.r14, hS.r15, ?_, ?_, hS.s08, hS.s24, hS.q, hS.r12⟩, ?_, hn0, w1_zero _ _ _ _, ix_init _ _ _,
     by simp⟩⟩
   · exact ofInt_ofBytes_toBytes 64 8 rfl _
   · show BitVec.setWidth 32 (BitVec.setWidth 64 _) = _
@@ -351,7 +353,7 @@ theorem cs_outer (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
     · simp only [hcnd2, hend, decide_true, ↓reduceIte]
       refine .done _ (Or.inr (Or.inl ⟨rfl, _, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
         by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-        by exact hC.s08, by exact hC.s24, by exact hC.q⟩, ?_⟩⟩))
+        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, ?_⟩⟩))
       rw [ix_done hix hend]
       have h2 := hw1
       rw [show i + 1 = P.n by omega] at h2
@@ -359,7 +361,7 @@ theorem cs_outer (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
     · simp only [hcnd2, hend, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact .done _ (Or.inl ⟨rfl, _, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
         by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-        by exact hC.s08, by exact hC.s24, by exact hC.q⟩, hrdx', by omega, hw1, hix,
+        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdx', by omega, hw1, hix,
         by simp [hH.ssz]⟩⟩)
   · simp only [hcnd, hle, decide_false, Bool.false_eq_true, ↓reduceIte]
     sym =>
@@ -387,7 +389,7 @@ theorem cs_outer (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
     kstep 1
     tactic =>
     refine .done _ (Or.inr (Or.inr ⟨rfl, V, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom⟩, hC.at_.fr,
-      hm⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q⟩, hH.rdx, rfl,
+      hm⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hH.rdx, rfl,
       Nat.le_refl _, hi, by omega, fun x h1 h2 => absurd h2 (by omega), ?_, hH.ix, hH.ssz⟩⟩))
     rw [show i + 1 - 1 - i = 0 by omega, show i + 1 - 1 = i by omega]
     exact hH.w1
@@ -511,7 +513,7 @@ theorem cs_inner (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
       · have := hR.ptnLast; rw [show P.n - 1 = k - 1 by omega] at this; omega
     refine .done _ (Or.inl ⟨rfl, _, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-      by exact hC.s08, by exact hC.s24, by exact hC.q⟩, hH.rdx, rfl, by omega, by omega, hH.pi,
+      by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.rdx, rfl, by omega, by omega, hH.pi,
       fun x h1 h2 => ?_, ?_, hH.ix, hH.ssz⟩⟩)
     · rcases Nat.lt_or_ge x (k - 1) with h | h
       · exact hH.hlt x h1 h
@@ -556,11 +558,11 @@ theorem cs_inner (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
     · simp only [hcnd2, hend, decide_true, ↓reduceIte]
       exact .done _ (Or.inr (Or.inl ⟨rfl, _, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
         by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-        by exact hC.s08, by exact hC.s24, by exact hC.q⟩, hrdx', hend, hw1, hix, hsz'⟩⟩))
+        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdx', hend, hw1, hix, hsz'⟩⟩))
     · simp only [hcnd2, hend, decide_false, Bool.false_eq_true, ↓reduceIte]
       refine .done _ (Or.inr (Or.inr ⟨rfl, _, ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
         by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-        by exact hC.s08, by exact hC.s24, by exact hC.q⟩, ?_⟩⟩))
+        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, ?_⟩⟩))
       rw [ix_done hix (by omega)]
       have e : k = P.n := by omega
       rw [e] at hw1 ⊢
