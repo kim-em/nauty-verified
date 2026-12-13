@@ -72,14 +72,8 @@ def ConsumesL : List Int → List Nat → List Nat → Prop
   | [], rem, rem' => rem' = rem
   | x :: xs, rem, rem' => ∃ r, Consumes x rem r ∧ ConsumesL xs r rem'
 
-/-- Every shim call in `t` is one the shim accepts (it exits with status 4
-otherwise): `nv_sysread(nv_inbuf, nvCap)` and `nv_syswrite(nv_outbuf, len)`
-with `0 ≤ len ≤ nvCap`, at offset 0. -/
-def SysOK (ib ob : ident) (t : trace) : Prop :=
-  ∀ e ∈ (show List event from t), ∀ name args res, e = .Event_syscall name args res →
-    (name = Statement.nameSysread → args = [.EVptr_global ib Ptrofs.zero, .EVlong (lr nvCap)]) ∧
-    (name = Statement.nameSyswrite → ∃ len, args = [.EVptr_global ob Ptrofs.zero, .EVlong len] ∧
-      0 ≤ longOf len ∧ longOf len ≤ nvCap)
+/-- `Statement.SysOK`, the shim-call condition of the end-to-end statements. -/
+abbrev SysOK (ib ob : ident) (t : trace) : Prop := Statement.SysOK ib ob t
 
 /-- `t` is only volatile loads and `nv_sysread` calls: it writes nothing. -/
 def InOnly (t : trace) : Prop :=
