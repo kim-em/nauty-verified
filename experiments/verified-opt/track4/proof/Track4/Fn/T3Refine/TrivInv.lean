@@ -7,14 +7,14 @@ import Track4.Fn.T3Refine.TrivPart
 namespace Track3.Refine
 
 /-- The facts about the model state at `.Lt_cell` that region T's code needs. -/
-structure TInv (P : TP) (s : St) : Prop where
-  lab : LabOk P s.lab
+structure TvInv (P : TP) (s : St) : Prop where
+  lab : TvLabOk P s.lab
   ptn : ∀ i < P.n, I32 (s.ptn i)
   last : s.ptn (P.n - 1) ≤ P.level
   nc : 0 ≤ s.numcells
   scr : Scr P s
 
-theorem trivSplit_nc (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : St) :
+theorem tv_trivSplit_nc (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : St) :
     s.numcells ≤ (trivSplit P cell1 cell2 next c1 c2 s).1.numcells := by
   unfold trivSplit
   split
@@ -22,7 +22,7 @@ theorem trivSplit_nc (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : St) :
     split <;> (show s.numcells ≤ s.numcells + 1; omega)
   · exact Int.le_refl _
 
-theorem trivSplit_nc_pos (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : St)
+theorem tv_trivSplit_nc_pos (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : St)
     (h : c2 ≥ cell1 ∧ c1 ≤ cell2) :
     (trivSplit P cell1 cell2 next c1 c2 s).1.numcells = s.numcells + 1 := by
   unfold trivSplit
@@ -30,7 +30,7 @@ theorem trivSplit_nc_pos (P : Par) (cell1 cell2 : Nat) (next c1 c2 : Int) (s : S
   show (if _ then _ else _ : St).numcells = _
   split <;> rfl
 
-theorem trivCells_nc (P : Par) (v : Nat) :
+theorem tv_trivCells_nc (P : Par) (v : Nat) :
     ∀ (k cell1 prev : Nat) (s s' : St), trivCells P v k cell1 prev s = some s' →
       s.numcells ≤ s'.numcells := by
   intro k
@@ -55,7 +55,7 @@ theorem trivCells_nc (P : Par) (v : Nat) :
         · split at h
           · exact absurd h (by simp)
           · rename_i lab c1 c2 _
-            exact Int.le_trans (trivSplit_nc P cell1 _ _ c1 c2 { s with lab := lab })
+            exact Int.le_trans (tv_trivSplit_nc P cell1 _ _ c1 c2 { s with lab := lab })
               (ih _ _ _ _ h)
     · simp only [Option.some.injEq] at h; subst h; exact Int.le_refl _
 

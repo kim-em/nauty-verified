@@ -24,7 +24,7 @@ theorem tt_setup (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     {Q : MachineState → Prop} (split1 : Nat) (hF : Fx P) (ha : At t P s fr d) (hl : Loc s fr)
     (hT : MapT P d) (hs : split1 < P.n) (hlab : 0 ≤ s.lab split1 ∧ s.lab split1 < P.n)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 split1)
-    (hK : THide (∀ d' : MachineData, TB t P (s.lab split1).toNat s fr d' →
+    (hK : THide (∀ d' : MachineData, TvB t P (s.lab split1).toNat s fr d' →
       d'.regs.r8.toBitVec = BitVec.ofNat 64 0 → d'.regs.r11.toBitVec = BitVec.ofNat 64 0 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA kT⟩ := by
@@ -67,27 +67,27 @@ theorem tt_setup (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     ?_ ?_
   · tsimp
     rw [ofInt_ofBytes_toBytes 64 8 rfl, ha.fix.g, BitVec.ofInt_toInt, ofInt_ofBytes_toBytes 64 8 rfl,
-      ha.fix.stride, BitVec.ofInt_natCast, sx_nat hv' hv, gRow, ← BitVec.ofNat_mul]
+      ha.fix.stride, BitVec.ofInt_natCast, tv_sx_nat hv' hv, tvRow, ← BitVec.ofNat_mul]
     congr 2
     ac_rfl
   · tsimp; rw [BitVec.xor_self]; rfl
   · tsimp; rw [BitVec.xor_self]; rfl
 
 /-- The pass's exit: `.Lmain` with the final state. -/
-def TPost (t : MachineData) (P : TP) (s' : St) (st : MachineState) : Prop :=
+def TvPost (t : MachineData) (P : TP) (s' : St) (st : MachineState) : Prop :=
   st.pc = tA kMain ∧ AtT t P s' st.data ∧ Scr P s'
 
-theorem ofInt_toNat64 {x : Int} (h : 0 ≤ x) : BitVec.ofInt 64 x = BitVec.ofNat 64 x.toNat := by
+theorem tv_ofInt_toNat64 {x : Int} (h : 0 ≤ x) : BitVec.ofInt 64 x = BitVec.ofNat 64 x.toNat := by
   rw [← BitVec.ofInt_natCast, Int.toNat_of_nonneg h]
 
 /-- **`.Lt_cell`** (head): the trivial pass from `cell1` (`r8`), `prev` (`r11`), fuel `k`. -/
 theorem t_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv : v < P.n)
     (hfin : s'.numcells < 2 * P.n) :
-    ∀ (k cell1 prev : Nat) (s : St) (fr : SF → Int) (d : MachineData), TInv P s → prev < P.n →
-      cell1 < 2 ^ 31 → TB t P v s fr d → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
+    ∀ (k cell1 prev : Nat) (s : St) (fr : SF → Int) (d : MachineData), TvInv P s → prev < P.n →
+      cell1 < 2 ^ 31 → TvB t P v s fr d → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
       d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
       trivCells P.par v k cell1 prev s = some s' →
-      Eventually (step1 t3Prog.toExecutable) (TPost t P s') ⟨d, tA kTCell⟩ := by
+      Eventually (step1 t3Prog.toExecutable) (TvPost t P s') ⟨d, tA kTCell⟩ := by
   have hn := hF.nlt
   intro k
   induction k with
@@ -125,14 +125,14 @@ theorem t_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv :
         split at h
         · exact absurd h (by simp)
         rename_i lab c1 c2 hsp
-        have hfin' := Int.lt_of_le_of_lt (trivCells_nc _ _ _ _ _ _ _ h) hfin
+        have hfin' := Int.lt_of_le_of_lt (tv_trivCells_nc _ _ _ _ _ _ _ h) hfin
         refine t_splitcell t P v s fr cell1 _ (s.count cell1) d4 hF hv hce1 hce2 hnext hinv lab c1 c2
           hsp (by omega) hc4 e11 e12 (THide.mk fun hinv' hprev' fr' d5 hb5 e13 e14 => ?_)
         exact ih _ _ _ fr' d5 hinv' hprev' (by have := hnext.2; omega) hb5
-          (by rw [e13, ofInt_toNat64 (by omega)]) e14 h
+          (by rw [e13, tv_ofInt_toNat64 (by omega)]) e14 h
       · simp only [TP.par_level] at h
         simp only [eq_true heq, ↓reduceIte] at h
-        have hinv1 : TInv P (if cell1 = 0 then s else
+        have hinv1 : TvInv P (if cell1 = 0 then s else
             { s with count := upd s.count prev (s.count cell1) }) := by
           split
           · exact hinv
@@ -141,6 +141,14 @@ theorem t_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv :
               · exact hnext
               · exact hinv.scr.count i hi, hinv.scr.bucket, hinv.scr.workperm, hinv.scr.lc⟩⟩
         exact ih _ _ _ fr d4 hinv1 hprev (by have := hnext.2; omega) hb4
-          (by rw [e11, ofInt_toNat64 (by omega)]) (by rw [e12, e9, e4, e2]; exact hr11) h
+          (by rw [e11, tv_ofInt_toNat64 (by omega)]) (by rw [e12, e9, e4, e2]; exact hr11) h
+
+/-- **Region T** (`kT` to `.Lmain`): the trivial pass of `split1`. -/
+theorem seg_triv : SegTriv := by
+  intro t P s fr d split1 s' hF ha hl hT hg hsc hs hrdx htc hfin
+  have hv := hg.lab split1 hs
+  refine tt_setup t P s fr d split1 hF ha hl hT hs hv hrdx (THide.mk fun d' hb hr8 hr11 => ?_)
+  exact t_cells t P _ s' hF (by omega) hfin (P.n + 1) 0 0 s fr d'
+    ⟨hg.lab, hg.ptn32, hg.ptnLast, hg.nc.1, hsc⟩ hF.n0 (by decide) hb hr8 hr11 htc
 
 end Track3.Refine

@@ -14,15 +14,15 @@ open Track4.NautyState (Region setF sepList)
 
 /-- The member loop's pure invariant: `int` ranges; after the first member the window
 `[bmin, bmax]` inside the bucket, its cells in `[0, i - cell1]`. -/
-structure MI (P : TP) (cell1 i : Nat) (cnt bk : Nat → Int) (bmin bmax : Nat) : Prop where
+structure NcMI (P : TP) (cell1 i : Nat) (cnt bk : Nat → Int) (bmin bmax : Nat) : Prop where
   hcnt : ∀ j < P.n, I32 (cnt j)
   hbk : ∀ j < P.n + 2, I32 (bk j)
   hwin : cell1 < i → bmin ≤ bmax ∧ bmax ≤ P.n + 1 ∧
     ∀ j, bmin ≤ j → j ≤ bmax → 0 ≤ bk j ∧ bk j ≤ ((i - cell1 : Nat) : Int)
 
-theorem MI.first {P : TP} {cell1 : Nat} {cnt bk : Nat → Int} {bmin bmax c : Nat}
-    (h : MI P cell1 cell1 cnt bk bmin bmax) (hc : c ≤ P.n + 1) (hn : P.n < 1073741824) :
-    MI P cell1 (cell1 + 1) (upd cnt cell1 c) (upd bk c 1) c c := by
+theorem NcMI.first {P : TP} {cell1 : Nat} {cnt bk : Nat → Int} {bmin bmax c : Nat}
+    (h : NcMI P cell1 cell1 cnt bk bmin bmax) (hc : c ≤ P.n + 1) (hn : P.n < 1073741824) :
+    NcMI P cell1 (cell1 + 1) (upd cnt cell1 c) (upd bk c 1) c c := by
   refine ⟨fun j hj => ?_, fun j hj => ?_, fun _ => ⟨Nat.le_refl _, hc, fun j h1 h2 => ?_⟩⟩
   · simp only [upd]; split
     · constructor <;> omega
@@ -33,12 +33,12 @@ theorem MI.first {P : TP} {cell1 : Nat} {cnt bk : Nat → Int} {bmin bmax c : Na
   · have : j = c := by omega
     subst this; simp [upd]
 
-theorem MI.step {P : TP} {cell1 i : Nat} {cnt bk : Nat → Int} {bmin bmax c : Nat}
-    (h : MI P cell1 i cnt bk bmin bmax) (hci : cell1 < i) (hin : i < P.n) (hc : c ≤ P.n + 1)
+theorem NcMI.step {P : TP} {cell1 i : Nat} {cnt bk : Nat → Int} {bmin bmax c : Nat}
+    (h : NcMI P cell1 i cnt bk bmin bmax) (hci : cell1 < i) (hin : i < P.n) (hc : c ≤ P.n + 1)
     (hn : P.n < 1073741824) :
     let z := members.zeroUp (members.zeroDown bk bmin c) bmax c
     (0 ≤ z c ∧ z c ≤ P.n) ∧
-    MI P cell1 (i + 1) (upd cnt i c) (upd z c (z c + 1)) (min bmin c) (max bmax c) := by
+    NcMI P cell1 (i + 1) (upd cnt i c) (upd z c (z c + 1)) (min bmin c) (max bmax c) := by
   intro z
   obtain ⟨hw1, hw2, hw3⟩ := h.hwin hci
   have hz : ∀ j, min bmin c ≤ j → j ≤ max bmax c → 0 ≤ z j ∧ z j ≤ ((i - cell1 : Nat) : Int) := by

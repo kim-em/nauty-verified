@@ -18,9 +18,9 @@ set_option maxHeartbeats 1000000 in
 /-- `next = count[cell1]` (`r10`), `cell2 = cell1` (`r9`). -/
 theorem tc_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (d : MachineData)
     {Q : MachineState → Prop} (hn : P.n < 1073741824) (cell1 : Nat) (hlt : cell1 < P.n)
-    (hcnt : I32 (s.count cell1)) (hb : TB t P v s fr d)
+    (hcnt : I32 (s.count cell1)) (hb : TvB t P v s fr d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
-    (hK : THide (∀ d' : MachineData, TB t P v s fr d' →
+    (hK : THide (∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r11 = d.regs.r11 →
       d'.regs.r10.toBitVec = BitVec.ofInt 64 (s.count cell1) →
       d'.regs.r9.toBitVec = BitVec.ofNat 64 cell1 →
@@ -41,18 +41,18 @@ theorem tc_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
   sym => kstep 1; tactic =>
   refine hK.out _ (hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl ?_ ?_
-  · tsimp; exact sx_int hcnt.1 hcnt.2
+  · tsimp; exact tv_sx_int hcnt.1 hcnt.2
   · tsimp; exact hr8
 
 set_option maxHeartbeats 1000000 in
 /-- `.Lt_cell`: `cell1 ≥ n` leaves to `.Lmain`. -/
 theorem tc_head (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (d : MachineData)
     {Q : MachineState → Prop} (hn : P.n < 1073741824) (cell1 : Nat) (hc1 : cell1 < 2 ^ 31)
-    (hb : TB t P v s fr d)
+    (hb : TvB t P v s fr d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
-    (hX : THide (¬ cell1 < P.n → ∀ d' : MachineData, TB t P v s fr d' →
+    (hX : THide (¬ cell1 < P.n → ∀ d' : MachineData, TvB t P v s fr d' →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 64⟩))
-    (hK : THide (cell1 < P.n → ∀ d' : MachineData, TB t P v s fr d' →
+    (hK : THide (cell1 < P.n → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 122⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA kTCell⟩ := by
@@ -84,13 +84,13 @@ set_option maxHeartbeats 1000000 in
 /-- One step of `.Lt_scan` at `j`. -/
 theorem ts_step (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (d : MachineData)
     {Q : MachineState → Prop} (hn : P.n < 1073741824) (hlev : P.level < 2147483648)
-    (j : Nat) (hj : j < P.n) (hpj : I32 (s.ptn j)) (hb : TB t P v s fr d)
+    (j : Nat) (hj : j < P.n) (hpj : I32 (s.ptn j)) (hb : TvB t P v s fr d)
     (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 j)
-    (hX : THide (s.ptn j ≤ P.level → ∀ d' : MachineData, TB t P v s fr d' →
+    (hX : THide (s.ptn j ≤ P.level → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9 = d.regs.r9 → d'.regs.r10 = d.regs.r10 →
       d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 129⟩))
-    (hK : THide ((P.level : Int) < s.ptn j → ∀ d' : MachineData, TB t P v s fr d' →
+    (hK : THide ((P.level : Int) < s.ptn j → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9.toBitVec = BitVec.ofNat 64 (j + 1) →
       d'.regs.r10 = d.regs.r10 → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 124⟩)) :
@@ -134,10 +134,10 @@ theorem ts_step (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
 theorem t_scan (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (d0 : MachineData)
     {Q : MachineState → Prop} (hn : P.n < 1073741824) (hlev : P.level < 2147483648)
     (hptn : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
-    ∀ (k j : Nat) (d : MachineData), j < P.n → P.n - j ≤ k → TB t P v s fr d →
+    ∀ (k j : Nat) (d : MachineData), j < P.n → P.n - j ≤ k → TvB t P v s fr d →
       d.regs.r9.toBitVec = BitVec.ofNat 64 j → d.regs.r8 = d0.regs.r8 →
       d.regs.r10 = d0.regs.r10 → d.regs.r11 = d0.regs.r11 →
-      THide (∀ d' : MachineData, TB t P v s fr d' →
+      THide (∀ d' : MachineData, TvB t P v s fr d' →
         d'.regs.r8 = d0.regs.r8 → d'.regs.r10 = d0.regs.r10 → d'.regs.r11 = d0.regs.r11 →
         d'.regs.r9.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level k j) →
         Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 129⟩) →
@@ -166,17 +166,17 @@ singleton is unlinked (`count[prev] = next` unless `cell1 = 0`) and `cell1 = nex
 theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (d : MachineData) {Q : MachineState → Prop} (hn : P.n < 1073741824)
     (cell1 cell2 prev : Nat) (next : Int) (hc1 : cell1 < P.n) (hc2 : cell2 < P.n)
-    (hprev : prev < P.n) (hnext : I32 next) (hb : TB t P v s fr d)
+    (hprev : prev < P.n) (hnext : I32 next) (hb : TvB t P v s fr d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
     (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (hr10 : d.regs.r10.toBitVec = BitVec.ofInt 64 next)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 prev)
-    (hSplit : THide (cell1 ≠ cell2 → ∀ d' : MachineData, TC t P v s fr cell1 cell2 next d' →
+    (hSplit : THide (cell1 ≠ cell2 → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi.toBitVec = BitVec.ofNat 64 cell1 →
       d'.regs.rdx.toBitVec = BitVec.ofInt 64 (cell2 : Int) →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 141⟩))
     (hSingle : THide (cell1 = cell2 → ∀ d' : MachineData,
-      TB t P v (if cell1 = 0 then s else { s with count := upd s.count prev next }) fr d' →
+      TvB t P v (if cell1 = 0 then s else { s with count := upd s.count prev next }) fr d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 129⟩ := by
@@ -239,7 +239,7 @@ theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
       tactic =>
       simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
       tsimp
-      rw [hb.mapT.r14, hr11, ea, hr10, lo32_val' hnext]
+      rw [hb.mapT.r14, hr11, ea, hr10, tv_lo32_val' hnext]
       sym => kstep 2; tactic =>
       refine hSingle.out heq _ ?_ ?_ rfl
       · rw [if_neg h0]

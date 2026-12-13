@@ -153,46 +153,46 @@ theorem nc_pred (j : Nat) (h : 0 < j) (h' : j < 2 ^ 63) : BitVec.ofNat 64 j - 1 
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-theorem At.congr' {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d' : MachineData}
+theorem At.ncCongr {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d' : MachineData}
     (h : At t P s fr d) (hr : d'.regs.rsp = d.regs.rsp) (hdf : d'.df = d.df) (hrom : d'.rom = d.rom)
     (hm : d'.dmem = d.dmem) : At t P s fr d' :=
   ⟨hr ▸ h.rsp, hdf ▸ h.df, hrom ▸ h.rom, hm ▸ h.mem, h.fix⟩
 
-theorem ModeRegs.congr {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
+theorem ModeRegs.ncCongr {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
     (h : ModeRegs P sp fr d)
     (hbx : d'.regs.rbx = d.regs.rbx) (h13 : d'.regs.r13 = d.regs.r13)
     (h15 : d'.regs.r15 = d.regs.r15) (hbp : d'.regs.rbp = d.regs.rbp) : ModeRegs P sp fr d' := by
   unfold ModeRegs at *
   rw [hbx, h13, h15, hbp]; exact h
 
-theorem ModeRegs.fr {P : TP} {sp : Spl} {fr fr' : SF → Int} {d : MachineData}
+theorem ModeRegs.ncFr {P : TP} {sp : Spl} {fr fr' : SF → Int} {d : MachineData}
     (h : ModeRegs P sp fr d) (hm : fr' .mode = fr .mode) : ModeRegs P sp fr' d := by
   unfold ModeRegs at *
   rw [hm]; exact h
 
-theorem MapN.congr {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
+theorem MapN.ncCongr {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
     (h : MapN P sp fr d) (h12 : d'.regs.r12 = d.regs.r12) (h14 : d'.regs.r14 = d.regs.r14)
     (hbx : d'.regs.rbx = d.regs.rbx) (h13 : d'.regs.r13 = d.regs.r13)
     (h15 : d'.regs.r15 = d.regs.r15) (hbp : d'.regs.rbp = d.regs.rbp) : MapN P sp fr d' :=
-  ⟨h12 ▸ h.r12, h14 ▸ h.r14, h.mode.congr hbx h13 h15 hbp⟩
+  ⟨h12 ▸ h.r12, h14 ▸ h.r14, h.mode.ncCongr hbx h13 h15 hbp⟩
 
-theorem MapN.fr {P : TP} {sp : Spl} {fr fr' : SF → Int} {d : MachineData}
+theorem MapN.ncFr {P : TP} {sp : Spl} {fr fr' : SF → Int} {d : MachineData}
     (h : MapN P sp fr d) (hm : fr' .mode = fr .mode) : MapN P sp fr' d :=
-  ⟨h.r12, h.r14, h.mode.fr hm⟩
+  ⟨h.r12, h.r14, h.mode.ncFr hm⟩
 
 /-- What the count part's blocks keep: the registers but `rax`, `rcx`, `rdx`, `rsi` and the
 status, memory, `rom`, `df`. -/
-def NKeep (d d' : MachineData) : Prop :=
+def NcKeep (d d' : MachineData) : Prop :=
   d'.regs.rdi = d.regs.rdi ∧ d'.regs.rsp = d.regs.rsp ∧ d'.regs.r8 = d.regs.r8 ∧
     d'.regs.r9 = d.regs.r9 ∧ d'.regs.r10 = d.regs.r10 ∧ d'.regs.r11 = d.regs.r11 ∧
     d'.regs.r12 = d.regs.r12 ∧ d'.regs.r13 = d.regs.r13 ∧ d'.regs.r14 = d.regs.r14 ∧
     d'.regs.r15 = d.regs.r15 ∧ d'.regs.rbx = d.regs.rbx ∧ d'.regs.rbp = d.regs.rbp ∧
     d'.dmem = d.dmem ∧ d'.rom = d.rom ∧ d'.df = d.df
 
-theorem NKeep.refl (d : MachineData) : NKeep d d :=
+theorem NcKeep.refl (d : MachineData) : NcKeep d d :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem NKeep.trans {d1 d2 d3 : MachineData} (h1 : NKeep d1 d2) (h2 : NKeep d2 d3) : NKeep d1 d3 :=
+theorem NcKeep.trans {d1 d2 d3 : MachineData} (h1 : NcKeep d1 d2) (h2 : NcKeep d2 d3) : NcKeep d1 d3 :=
   ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1,
     h2.2.2.2.2.1.trans h1.2.2.2.2.1, h2.2.2.2.2.2.1.trans h1.2.2.2.2.2.1,
     h2.2.2.2.2.2.2.1.trans h1.2.2.2.2.2.2.1, h2.2.2.2.2.2.2.2.1.trans h1.2.2.2.2.2.2.2.1,
@@ -204,44 +204,44 @@ theorem NKeep.trans {d1 d2 d3 : MachineData} (h1 : NKeep d1 d2) (h2 : NKeep d2 d
     h2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.trans h1.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     h2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.trans h1.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
 
-theorem NKeep.at {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d' : MachineData}
-    (h : NKeep d d') (ha : At t P s fr d) : At t P s fr d' :=
-  ha.congr' h.2.1 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2 h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem NcKeep.at {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d' : MachineData}
+    (h : NcKeep d d') (ha : At t P s fr d) : At t P s fr d' :=
+  ha.ncCongr h.2.1 h.2.2.2.2.2.2.2.2.2.2.2.2.2.2 h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     h.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem NKeep.mapN {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
-    (h : NKeep d d') (hN : MapN P sp fr d) : MapN P sp fr d' :=
-  hN.congr h.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.1
+theorem NcKeep.mapN {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
+    (h : NcKeep d d') (hN : MapN P sp fr d) : MapN P sp fr d' :=
+  hN.ncCongr h.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.1
     h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- `NKeep` without `r10`, `r11` and memory. -/
-def NKeepR (d d' : MachineData) : Prop :=
+/-- `NcKeep` without `r10`, `r11` and memory. -/
+def NcKeepR (d d' : MachineData) : Prop :=
   d'.regs.rdi = d.regs.rdi ∧ d'.regs.rsp = d.regs.rsp ∧ d'.regs.r8 = d.regs.r8 ∧
     d'.regs.r9 = d.regs.r9 ∧ d'.regs.r12 = d.regs.r12 ∧ d'.regs.r13 = d.regs.r13 ∧
     d'.regs.r14 = d.regs.r14 ∧ d'.regs.r15 = d.regs.r15 ∧ d'.regs.rbx = d.regs.rbx ∧
     d'.regs.rbp = d.regs.rbp ∧ d'.rom = d.rom ∧ d'.df = d.df
 
-theorem NKeepR.refl (d : MachineData) : NKeepR d d :=
+theorem NcKeepR.refl (d : MachineData) : NcKeepR d d :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem NKeepR.trans {d1 d2 d3 : MachineData} (h1 : NKeepR d1 d2) (h2 : NKeepR d2 d3) :
-    NKeepR d1 d3 := by
+theorem NcKeepR.trans {d1 d2 d3 : MachineData} (h1 : NcKeepR d1 d2) (h2 : NcKeepR d2 d3) :
+    NcKeepR d1 d3 := by
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := h1
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ := h2
   exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6,
     b7.trans a7, b8.trans a8, b9.trans a9, b10.trans a10, b11.trans a11, b12.trans a12⟩
 
-theorem NKeep.toR {d d' : MachineData} (h : NKeep d d') : NKeepR d d' := by
+theorem NcKeep.toR {d d' : MachineData} (h : NcKeep d d') : NcKeepR d d' := by
   obtain ⟨a1, a2, a3, a4, _, _, a7, a8, a9, a10, a11, a12, _, a14, a15⟩ := h
   exact ⟨a1, a2, a3, a4, a7, a8, a9, a10, a11, a12, a14, a15⟩
 
-theorem NKeepR.mapN {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
-    (h : NKeepR d d') (hN : MapN P sp fr d) : MapN P sp fr d' := by
+theorem NcKeepR.mapN {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
+    (h : NcKeepR d d') (hN : MapN P sp fr d) : MapN P sp fr d' := by
   obtain ⟨_, _, _, _, a5, a6, a7, a8, a9, a10, _, _⟩ := h
-  exact hN.congr a5 a7 a9 a6 a8 a10
+  exact hN.ncCongr a5 a7 a9 a6 a8 a10
 
-theorem NKeepR.at {t : MachineData} {P : TP} {s s' : St} {fr : SF → Int} {d d' : MachineData}
-    (h : NKeepR d d') (ha : At t P s fr d) (hm : d'.dmem =⋆ Body P s' fr) : At t P s' fr d' :=
+theorem NcKeepR.at {t : MachineData} {P : TP} {s s' : St} {fr : SF → Int} {d d' : MachineData}
+    (h : NcKeepR d d') (ha : At t P s fr d) (hm : d'.dmem =⋆ Body P s' fr) : At t P s' fr d' :=
   ⟨h.2.1 ▸ ha.rsp, h.2.2.2.2.2.2.2.2.2.2.2 ▸ ha.df, h.2.2.2.2.2.2.2.2.2.2.1 ▸ ha.rom, hm, ha.fix⟩
 
 theorem nc_low32n {c : Nat} (h : c < 2 ^ 31) : (BitVec.setWidth 32 (BitVec.ofNat 64 c)).toInt = c := by

@@ -13,7 +13,7 @@ open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
 /-- `ADDELEMENT(active, a)` and `if (x == y) hint = a` (`trivSplit`'s second `let`). -/
-def addS (s : St) (a : Nat) (x y : Int) : St :=
+def tvAddS (s : St) (a : Nat) (x y : Int) : St :=
   { s with active := addElt s.active a, hint := if x = y then (a : Int) else s.hint }
 
 variable [WellFormedLayout t3Prog]
@@ -23,12 +23,12 @@ set_option maxHeartbeats 1000000 in
 theorem tq_or1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hc1 : cell1 < P.n) (c2 : Nat) (hc2 : c2 < P.n)
-    (hc : TC t P v s fr cell1 cell2 next d)
+    (hc : TvC t P v s fr cell1 cell2 next d)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
     (hrbx : d.regs.rbx.toBitVec = cellAddr 8 P.pact (cell1 / 64))
     (hrax : d.regs.rax.toBitVec = bit cell1)
     (hK : THide (∀ (fr' : SF → Int) (d' : MachineData),
-      TC t P v (addS s cell1 (c2 : Int) (cell1 : Int)) fr' cell1 cell2 next d' →
+      TvC t P v (tvAddS s cell1 (c2 : Int) (cell1 : Int)) fr' cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 212⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 195⟩ := by
@@ -89,13 +89,13 @@ theorem tq_or1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     have hs2 := fr_store' hs hc.b.at_.rsp .hint (k := 16) rfl (cell1 : Int)
     sym => kstep 1; tactic =>
     refine hK.out _ _ ⟨hc.b.mem hs2 (hc.b.at_.fix.set .hint rfl _)
-      ⟨by simp [setF, addS]; exact hc.b.loc.lc, by simp [setF, addS, heq],
-       by simp [setF, addS]; exact hc.b.loc.maxpos⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl,
+      ⟨by simp [setF, tvAddS]; exact hc.b.loc.lc, by simp [setF, tvAddS, heq],
+       by simp [setF, tvAddS]; exact hc.b.loc.maxpos⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl,
       hc.r8, hc.r9, hc.r10⟩ rfl
   · simp only [heq, decide_false, Bool.not_false, ↓reduceIte]
     sym => kstep 0; tactic =>
     refine hK.out _ _ ⟨hc.b.mem hs hc.b.at_.fix
-      ⟨hc.b.loc.lc, by simp [addS, heq]; exact hc.b.loc.hint, hc.b.loc.maxpos⟩
+      ⟨hc.b.loc.lc, by simp [tvAddS, heq]; exact hc.b.loc.hint, hc.b.loc.maxpos⟩
       rfl rfl rfl rfl rfl rfl rfl rfl rfl, hc.r8, hc.r9, hc.r10⟩ rfl
 
 set_option maxHeartbeats 1000000 in
@@ -103,12 +103,12 @@ set_option maxHeartbeats 1000000 in
 theorem tq_or2 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hc2 : cell2 < P.n) (c1 : Nat) (hc1 : c1 < P.n)
-    (hc : TC t P v s fr cell1 cell2 next d)
+    (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
     (hrbx : d.regs.rbx.toBitVec = cellAddr 8 P.pact (c1 / 64))
     (hrax : d.regs.rax.toBitVec = bit c1)
     (hK : THide (∀ (fr' : SF → Int) (d' : MachineData),
-      TC t P v (addS s c1 (c1 : Int) (cell2 : Int)) fr' cell1 cell2 next d' →
+      TvC t P v (tvAddS s c1 (c1 : Int) (cell2 : Int)) fr' cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 212⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 208⟩ := by
@@ -168,13 +168,13 @@ theorem tq_or2 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     have hs2 := fr_store' hs hc.b.at_.rsp .hint (k := 16) rfl (c1 : Int)
     sym => kstep 0; tactic =>
     refine hK.out _ _ ⟨hc.b.mem hs2 (hc.b.at_.fix.set .hint rfl _)
-      ⟨by simp [setF, addS]; exact hc.b.loc.lc, by simp [setF, addS, heq],
-       by simp [setF, addS]; exact hc.b.loc.maxpos⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl,
+      ⟨by simp [setF, tvAddS]; exact hc.b.loc.lc, by simp [setF, tvAddS, heq],
+       by simp [setF, tvAddS]; exact hc.b.loc.maxpos⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl,
       hc.r8, hc.r9, hc.r10⟩ rfl
   · simp only [heq, decide_false, Bool.not_false, ↓reduceIte]
     sym => kstep 0; tactic =>
     refine hK.out _ _ ⟨hc.b.mem hs hc.b.at_.fix
-      ⟨hc.b.loc.lc, by simp [addS, heq]; exact hc.b.loc.hint, hc.b.loc.maxpos⟩
+      ⟨hc.b.loc.lc, by simp [tvAddS, heq]; exact hc.b.loc.hint, hc.b.loc.maxpos⟩
       rfl rfl rfl rfl rfl rfl rfl rfl rfl, hc.r8, hc.r9, hc.r10⟩ rfl
 
 set_option maxHeartbeats 1000000 in
@@ -182,10 +182,10 @@ set_option maxHeartbeats 1000000 in
 theorem tq_link (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hn : P.n < 1073741824) (hc1 : cell1 < P.n) (c1 : Nat) (hc1' : c1 < P.n) (hnext : I32 next)
-    (hc : TC t P v s fr cell1 cell2 next d)
+    (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
     (hK : THide (∀ d' : MachineData,
-      TC t P v { s with count := upd (upd s.count c1 next) cell1 (c1 : Int) } fr cell1 cell2 next d' →
+      TvC t P v { s with count := upd (upd s.count c1 next) cell1 (c1 : Int) } fr cell1 cell2 next d' →
       d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 216⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 212⟩ := by
@@ -209,7 +209,7 @@ theorem tq_link (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
   tactic =>
   simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
   tsimp
-  rw [hc.b.mapT.r14, hrsi, ea1, hc.r10, lo32_val' hnext]
+  rw [hc.b.mapT.r14, hrsi, ea1, hc.r10, tv_lo32_val' hnext]
   sym =>
   kstep 1
   case h_mem => tactic =>
@@ -219,7 +219,7 @@ theorem tq_link (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
   tactic =>
   simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
   tsimp
-  rw [hc.b.mapT.r14, hc.r8, ea2, hrsi, ← BitVec.ofInt_natCast, lo32_val' hc32]
+  rw [hc.b.mapT.r14, hc.r8, ea2, hrsi, ← BitVec.ofInt_natCast, tv_lo32_val' hc32]
   sym => kstep 1; tactic =>
   refine hK.out _ ⟨hc.b.mem hs2 hc.b.at_.fix ⟨hc.b.loc.lc, hc.b.loc.hint, hc.b.loc.maxpos⟩
     rfl rfl rfl rfl rfl rfl rfl rfl rfl, hc.r8, hc.r9, hc.r10⟩ ?_
@@ -228,8 +228,8 @@ theorem tq_link (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
 set_option maxHeartbeats 1000000 in
 /-- `.Lt_next`: `cell1 = next`, back to `.Lt_cell`. -/
 theorem tq_next (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
-    (d : MachineData) {Q : MachineState → Prop} (hb : TB t P v s fr d)
-    (hK : THide (∀ d' : MachineData, TB t P v s fr d' → d'.regs.r8 = d.regs.r10 →
+    (d : MachineData) {Q : MachineState → Prop} (hb : TvB t P v s fr d)
+    (hK : THide (∀ d' : MachineData, TvB t P v s fr d' → d'.regs.r8 = d.regs.r10 →
       d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 216⟩ := by

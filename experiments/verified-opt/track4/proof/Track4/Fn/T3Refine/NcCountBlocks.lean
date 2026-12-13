@@ -32,7 +32,7 @@ theorem nc_count (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     (hvn : v < P.n) (hlv : s.lab i = v)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i) :
     Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNCounted ∧
-      st.data.regs.rax.toBitVec = BitVec.ofNat 64 (vcount P.par s.ws sp v) ∧ NKeep d st.data)
+      st.data.regs.rax.toBitVec = BitVec.ofNat 64 (vcount P.par s.ws sp v) ∧ NcKeep d st.data)
       ⟨d, tA kNElem⟩ := by
   have hlab : 0 ≤ s.lab i ∧ s.lab i < P.n := by rw [hlv]; omega
   have hMl := hF.Mlt; have hnl := hF.nlt
@@ -99,10 +99,10 @@ theorem nc_count (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
       omega
     clear_value w; subst hw
     refine eventually_weaken _ _ _ _ ?_ (nc_window t P s fr hF v sp.wlo sp.wn hvn hS.win
-      (sp.wn - 0) 0 _ rfl (hS.wn hp) (ha.congr' rfl rfl rfl rfl) (by rw [Nat.sub_zero]; exact hm.2.2.2)
+      (sp.wn - 0) 0 _ rfl (hS.wn hp) (ha.ncCongr rfl rfl rfl rfl) (by rw [Nat.sub_zero]; exact hm.2.2.2)
       rfl rfl hm.2.2.1)
     rintro st ⟨h1, h2, h3, h4⟩
-    refine ⟨h1, ?_, NKeep.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    refine ⟨h1, ?_, NcKeep.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       rfl⟩ h4⟩
     rw [h2, ncPS_win]; simp [vcount, hp]
   · simp only [hp, ↓reduceIte] at hm
@@ -167,7 +167,7 @@ theorem nc_count (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
           by_cases e2 : P.gw (P.M * v + sp.v2 / 64) &&& bit sp.v2 = 0#64 <;>
           simp [e1, e2, beq_false_of_ne]
     clear_value w; subst hw
-    exact .done _ ⟨rfl, rfl, NKeep.refl d⟩
+    exact .done _ ⟨rfl, rfl, NcKeep.refl d⟩
 
 
 set_option maxHeartbeats 1000000 in
@@ -181,7 +181,7 @@ theorem nc_counted (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Ma
       (i = cell1 ∧ st.pc = tA kNEnext ∧
         At t P { s with count := upd s.count i c, bucket := upd s.bucket c 1 } fr st.data ∧
         st.data.regs.r10.toBitVec = BitVec.ofNat 64 c ∧ st.data.regs.r11.toBitVec = BitVec.ofNat 64 c ∧
-        NKeepR d st.data) ∨
+        NcKeepR d st.data) ∨
       (i ≠ cell1 ∧ st.pc = tA kNBmin ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, tA kNCounted⟩ := by
@@ -230,8 +230,8 @@ theorem nc_counted (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Ma
     sym =>
     kstep 1
     tactic =>
-    exact .done _ (Or.inl ⟨he, rfl, NKeepR.at (d := d) (NKeepR.refl d) ha
-      (bucket_store hm1 (by omega) 1), rfl, rfl, NKeepR.refl d⟩)
+    exact .done _ (Or.inl ⟨he, rfl, NcKeepR.at (d := d) (NcKeepR.refl d) ha
+      (bucket_store hm1 (by omega) 1), rfl, rfl, NcKeepR.refl d⟩)
   · simp only [hz, decide_eq_false he, Bool.not_false, ↓reduceIte]
     exact .done _ (Or.inr ⟨he, rfl, rfl, rfl, rfl, rfl⟩)
 
@@ -330,7 +330,7 @@ theorem nc_bmin (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNBmax ∧
         At t P { s with bucket := members.zeroDown s.bucket b c } fr st.data ∧
         st.data.regs.r10.toBitVec = BitVec.ofNat 64 (min b c) ∧
-        st.data.regs.rax = d.regs.rax ∧ st.data.regs.r11 = d.regs.r11 ∧ NKeepR d st.data)
+        st.data.regs.rax = d.regs.rax ∧ st.data.regs.r11 = d.regs.r11 ∧ NcKeepR d st.data)
       ⟨d, tA kNBmin⟩ := by
   intro k
   induction k with
@@ -340,9 +340,9 @@ theorem nc_bmin (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
     rintro ⟨d1, pc1⟩ (⟨hbc, hpc, hr, hm, hro, hdf⟩ | ⟨hbc, _⟩)
     · simp only at hpc hr hm hro hdf
       refine ⟨hpc, ?_, ?_, by rw [hr], by rw [hr], ?_⟩
-      · rw [nc_zeroDown_le _ hbc]; exact ha.congr' (by rw [hr]) hdf hro hm
+      · rw [nc_zeroDown_le _ hbc]; exact ha.ncCongr (by rw [hr]) hdf hro hm
       · rw [hr, h10, Nat.min_eq_left hbc]
-      · rw [NKeepR, hr, hro, hdf]; exact NKeepR.refl d
+      · rw [NcKeepR, hr, hro, hdf]; exact NcKeepR.refl d
     · omega
   | succ k ih =>
     intro b s d hk hb ha h10 hax hdi
@@ -357,8 +357,8 @@ theorem nc_bmin (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
     refine ⟨h1, ?_, ?_, by rw [h4, hr], by rw [h5, hr], ?_⟩
     · simp only at h2; rwa [nc_zeroDown_step _ hbc] at h2
     · rw [h3, Nat.min_eq_right (by omega), Nat.min_eq_right (by omega)]
-    · refine NKeepR.trans ?_ h6
-      rw [NKeepR, hr]
+    · refine NcKeepR.trans ?_ h6
+      rw [NcKeepR, hr]
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha1.rom.trans ha.rom.symm,
         ha1.df.trans ha.df.symm⟩
 
@@ -430,7 +430,7 @@ theorem nc_bmax (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNBump ∧
         At t P { s with bucket := members.zeroUp s.bucket b c } fr st.data ∧
         st.data.regs.r11.toBitVec = BitVec.ofNat 64 (max b c) ∧
-        st.data.regs.rax = d.regs.rax ∧ st.data.regs.r10 = d.regs.r10 ∧ NKeepR d st.data)
+        st.data.regs.rax = d.regs.rax ∧ st.data.regs.r10 = d.regs.r10 ∧ NcKeepR d st.data)
       ⟨d, tA kNBmax⟩ := by
   intro k
   induction k with
@@ -440,9 +440,9 @@ theorem nc_bmax (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
     rintro ⟨d1, pc1⟩ (⟨hbc, hpc, hr, hm, hro, hdf⟩ | ⟨hbc, _⟩)
     · simp only at hpc hr hm hro hdf
       refine ⟨hpc, ?_, ?_, by rw [hr], by rw [hr], ?_⟩
-      · rw [nc_zeroUp_le _ hbc]; exact ha.congr' (by rw [hr]) hdf hro hm
+      · rw [nc_zeroUp_le _ hbc]; exact ha.ncCongr (by rw [hr]) hdf hro hm
       · rw [hr, h11, Nat.max_eq_left hbc]
-      · rw [NKeepR, hr, hro, hdf]; exact NKeepR.refl d
+      · rw [NcKeepR, hr, hro, hdf]; exact NcKeepR.refl d
     · omega
   | succ k ih =>
     intro b s d hk hb ha h11 hax hdi
@@ -457,8 +457,8 @@ theorem nc_bmax (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (c : Na
     refine ⟨h1, ?_, ?_, by rw [h4, hr], by rw [h5, hr], ?_⟩
     · simp only at h2; rwa [nc_zeroUp_step _ hbc] at h2
     · rw [h3, Nat.max_eq_right (by omega), Nat.max_eq_right (by omega)]
-    · refine NKeepR.trans ?_ h6
-      rw [NKeepR, hr]
+    · refine NcKeepR.trans ?_ h6
+      rw [NcKeepR, hr]
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha1.rom.trans ha.rom.symm,
         ha1.df.trans ha.df.symm⟩
 

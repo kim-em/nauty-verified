@@ -16,7 +16,7 @@ open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
 /-- The list update of `.Lt_link`. -/
-def linkS (s : St) (cell1 c1 : Nat) (next : Int) : St :=
+def tvLinkS (s : St) (cell1 c1 : Nat) (next : Int) : St :=
   { s with count := upd (upd s.count c1 next) cell1 (c1 : Int) }
 
 variable [WellFormedLayout t3Prog]
@@ -25,10 +25,10 @@ variable [WellFormedLayout t3Prog]
 theorem t_add_c1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hc1 : cell1 < P.n) (hc2 : cell2 < P.n) (c1 : Nat) (hc1' : c1 < P.n)
-    (hnext : I32 next) (hc : TC t P v s fr cell1 cell2 next d)
+    (hnext : I32 next) (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
     (hEnd : THide (∀ (fr' : SF → Int) (d' : MachineData),
-      TB t P v (linkS (addS s c1 (c1 : Int) (cell2 : Int)) cell1 c1 next) fr' d' →
+      TvB t P v (tvLinkS (tvAddS s c1 (c1 : Int) (cell2 : Int)) cell1 c1 next) fr' d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 200⟩ := by
@@ -45,11 +45,11 @@ theorem t_add_c1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
 theorem t_add_cell1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hc1 : cell1 < P.n) (c1 c2 : Nat) (hc1' : c1 < P.n) (hc2' : c2 < P.n)
-    (hnext : I32 next) (hc : TC t P v s fr cell1 cell2 next d)
+    (hnext : I32 next) (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
     (hEnd : THide (∀ (fr' : SF → Int) (d' : MachineData),
-      TB t P v (linkS (addS s cell1 (c2 : Int) (cell1 : Int)) cell1 c1 next) fr' d' →
+      TvB t P v (tvLinkS (tvAddS s cell1 (c2 : Int) (cell1 : Int)) cell1 c1 next) fr' d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 188⟩ := by
@@ -66,34 +66,34 @@ end Track3.Refine
 
 namespace Track3.Refine
 
-theorem tinv_lab {P : TP} {s : St} (hs : TInv P s) {lab : Nat → Int} (hl : LabOk P lab) :
-    TInv P { s with lab := lab } :=
+theorem tinv_lab {P : TP} {s : St} (hs : TvInv P s) {lab : Nat → Int} (hl : TvLabOk P lab) :
+    TvInv P { s with lab := lab } :=
   ⟨hl, hs.ptn, hs.last, hs.nc, ⟨hs.scr.count, hs.scr.bucket, hs.scr.workperm, hs.scr.lc⟩⟩
 
-theorem tinv_link {P : TP} (hn : P.n < 1073741824) (hlev : P.level < 2147483648) {s : St} (hs : TInv P s)
+theorem tinv_link {P : TP} (hn : P.n < 1073741824) (hlev : P.level < 2147483648) {s : St} (hs : TvInv P s)
     (a : Nat) (x y : Int) {cell1 c1 c2 : Nat} {next : Int} (hc1 : c1 < P.n) (hcell : cell1 < P.n)
-    (hnext : I32 next) : TInv P (linkS (addS (bumpS P s c2) a x y) cell1 c1 next) where
+    (hnext : I32 next) : TvInv P (tvLinkS (tvAddS (tvBumpS P s c2) a x y) cell1 c1 next) where
   lab := hs.lab
   ptn i hi := by
-    simp only [linkS, addS, bumpS, upd]
+    simp only [tvLinkS, tvAddS, tvBumpS, upd]
     split
     · exact ⟨by omega, by omega⟩
     · exact hs.ptn i hi
   last := by
-    simp only [linkS, addS, bumpS, upd]
+    simp only [tvLinkS, tvAddS, tvBumpS, upd]
     split
     · exact Int.le_refl _
     · exact hs.last
-  nc := by simp only [linkS, addS, bumpS]; have := hs.nc; omega
+  nc := by simp only [tvLinkS, tvAddS, tvBumpS]; have := hs.nc; omega
   scr := by
     refine ⟨fun i hi => ?_, hs.scr.bucket, hs.scr.workperm, ?_⟩
-    · simp only [linkS, addS, bumpS, upd]
+    · simp only [tvLinkS, tvAddS, tvBumpS, upd]
       split
       · exact ⟨by omega, by omega⟩
       · split
         · exact hnext
         · exact hs.scr.count i hi
-    · simp only [linkS, addS, bumpS]; have := mash_lt s.longcode c2; omega
+    · simp only [tvLinkS, tvAddS, tvBumpS]; have := tv_mash_lt s.longcode c2; omega
 
 end Track3.Refine
 
@@ -109,16 +109,16 @@ set) to `.Lt_cell` with `trivSplit`'s state and `prev`. -/
 theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hv : v < P.n) (hc12 : cell1 ≤ cell2) (hc2 : cell2 < P.n) (hnext : I32 next)
-    (hinv : TInv P s) (lab : Nat → Int) (c1 c2 : Int)
+    (hinv : TvInv P s) (lab : Nat → Int) (c1 c2 : Int)
     (hsp : split P.par v (cell2 + 1 - cell1) s.lab cell1 cell2 = some (lab, c1, c2))
     (hfin : (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).1.numcells < 2147483648)
-    (hc : TC t P v s fr cell1 cell2 next d)
+    (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 cell1)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 (cell2 : Int))
-    (hEnd : THide (TInv P (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).1 →
+    (hEnd : THide (TvInv P (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).1 →
       (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).2 < P.n →
       ∀ (fr' : SF → Int) (d' : MachineData),
-      TB t P v (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).1 fr' d' →
+      TvB t P v (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).1 fr' d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next →
       d'.regs.r11.toBitVec =
         BitVec.ofNat 64 (trivSplit P.par cell1 cell2 next c1 c2 { s with lab := lab }).2 →
@@ -143,8 +143,8 @@ theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
     obtain ⟨c1n, rfl⟩ : ∃ k : Nat, c1 = k := ⟨c1.toNat, by omega⟩
     have hc1' : c1n < P.n := by omega
     have hc2' : c2n < P.n := by omega
-    have hnc := trivSplit_nc_pos P.par cell1 cell2 next _ _ { s with lab := lab } hyes
-    have hs1 : TInv P { s with lab := lab } := tinv_lab hinv hlab
+    have hnc := tv_trivSplit_nc_pos P.par cell1 cell2 next _ _ { s with lab := lab } hyes
+    have hs1 : TvInv P { s with lab := lab } := tinv_lab hinv hlab
     have erdx : d2.regs.rdx.toBitVec = BitVec.ofNat 64 c2n := by
       rw [e4, e2, BitVec.ofInt_natCast]
     have ersi : d2.regs.rsi.toBitVec = BitVec.ofNat 64 c1n := by
@@ -156,7 +156,7 @@ theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
     refine tq_test t P v _ _ cell1 cell2 next d4 hF hc1n hc4 hrbx hrax
       (THide.mk fun hact d5 hc5 e9 e10 => ?_) (THide.mk fun hact d5 hc5 e9 e10 => ?_)
     · have hr : trivSplit P.par cell1 cell2 next c1n c2n { s with lab := lab } =
-          (linkS (addS (bumpS P { s with lab := lab } c2n) c1n (c1n : Int) (cell2 : Int)) cell1 c1n
+          (tvLinkS (tvAddS (tvBumpS P { s with lab := lab } c2n) c1n (c1n : Int) (cell2 : Int)) cell1 c1n
             next, c1n) := by
         have hact' : isElt s.active cell1 = true := hact
         simp only [trivSplit, if_pos hyes, Int.toNat_natCast, hact', true_or, ↓reduceIte]
@@ -171,7 +171,7 @@ theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
         (by rw [e9, e7, e5]; exact ersi) (by rw [e10, e8, e6]; exact erdx)
         (THide.mk fun hge d6 hc6 e11 e12 => ?_) (THide.mk fun hge d6 hc6 e11 e12 => ?_)
       · have hr : trivSplit P.par cell1 cell2 next c1n c2n { s with lab := lab } =
-            (linkS (addS (bumpS P { s with lab := lab } c2n) c1n (c1n : Int) (cell2 : Int)) cell1
+            (tvLinkS (tvAddS (tvBumpS P { s with lab := lab } c2n) c1n (c1n : Int) (cell2 : Int)) cell1
               c1n next, c1n) := by
           simp only [trivSplit, if_pos hyes, Int.toNat_natCast, hact', hge, or_true, ↓reduceIte]
           rfl
@@ -181,7 +181,7 @@ theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
           (THide.mk fun fr' d7 hb7 e13 e14 =>
             hEnd.out (tinv_link hn hF.levlt hs1 _ _ _ hc1' hc1n hnext) hc1' fr' d7 hb7 e13 e14)
       · have hr : trivSplit P.par cell1 cell2 next c1n c2n { s with lab := lab } =
-            (linkS (addS (bumpS P { s with lab := lab } c2n) cell1 (c2n : Int) (cell1 : Int)) cell1
+            (tvLinkS (tvAddS (tvBumpS P { s with lab := lab } c2n) cell1 (c2n : Int) (cell1 : Int)) cell1
               c1n next, c1n) := by
           simp only [trivSplit, if_pos hyes, Int.toNat_natCast, hact', hge, Bool.false_eq_true,
             false_or, ↓reduceIte]

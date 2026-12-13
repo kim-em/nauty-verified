@@ -52,7 +52,7 @@ theorem nc_word_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
       st.data.regs.rax.toBitVec =
         BitVec.ofNat 64 (sum + (s.ws (wlo + j) &&& P.gw (P.M * v + wlo + j)).cpop.toNat) ∧
       st.data.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - (j + 1)) ∧
-      st.data.regs.rdx = d.regs.rdx ∧ NKeep d st.data)
+      st.data.regs.rdx = d.regs.rdx ∧ NcKeep d st.data)
       ⟨d, tA kNWord⟩ := by
   have hMl := hF.Mlt; have hnl := hF.nlt
   have hMv : P.M * v + P.M ≤ P.M * P.n := by
@@ -107,9 +107,9 @@ theorem nc_word_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
   tactic =>
   by_cases h0 : wn - (j + 1) = 0
   · simp only [hz, decide_eq_true h0, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    exact .done _ ⟨Or.inr ⟨by omega, rfl⟩, rfl, rfl, rfl, NKeep.refl d⟩
+    exact .done _ ⟨Or.inr ⟨by omega, rfl⟩, rfl, rfl, rfl, NcKeep.refl d⟩
   · simp only [hz, decide_eq_false h0, Bool.not_false, ↓reduceIte]
-    exact .done _ ⟨Or.inl ⟨by omega, rfl⟩, rfl, rfl, rfl, NKeep.refl d⟩
+    exact .done _ ⟨Or.inl ⟨by omega, rfl⟩, rfl, rfl, rfl, NcKeep.refl d⟩
 
 theorem nc_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hF : Fx P) (v wlo wn : Nat)
     (hv : v < P.n) (hwin : wlo + wn ≤ P.M) :
@@ -120,7 +120,7 @@ theorem nc_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hF : Fx
       d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn)) →
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNCounted ∧
         st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS P s.ws wlo v wn) ∧
-        st.data.regs.rdx = d.regs.rdx ∧ NKeep d st.data)
+        st.data.regs.rdx = d.regs.rdx ∧ NcKeep d st.data)
       ⟨d, tA kNWord⟩ := by
   intro k
   induction k with

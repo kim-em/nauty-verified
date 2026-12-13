@@ -289,7 +289,8 @@ theorem nc_grp_loop (P : TP) (s0 : St) (cnt : Nat → Int) (cell1 cell2 bmin bma
       rw [hstep] at hncs hnF'
       have hnc : 0 ≤ (scS s0 sc).numcells ∧ (c1 ≠ cell1 → (scS s0 sc).numcells + 1 < 2147483648) := by
         refine ⟨hn0, fun hne => ?_⟩
-        simp only [hne, ite_false] at hncs
+        dsimp only at hncs
+        simp only [hne, ite_false] at hncs hnF'
         show sc.numcells + 1 < 2147483648
         omega
       have h8 : d1.regs.r8.toBitVec = BitVec.ofNat 64 c1 := by
@@ -305,7 +306,8 @@ theorem nc_grp_loop (P : TP) (s0 : St) (cnt : Nat → Int) (cell1 cell2 bmin bma
       have hmem : d2.dmem =⋆ Body P (scS s0 (scanStep P.level cell1 cell2 i sc))
           (grpFr' fr sc.longcode i c1 b cell1) := by
         rw [body_eq (s := grpS P (scS s0 sc) i c1 b cell1 cell2)] <;>
-          first | exact hm2 | (rw [hstep]; simp only [scS, grpS, grpS0]; split <;> rfl)
+          first | exact hm2 | (rw [hstep]; by_cases h1 : c1 + b ≤ cell2 <;>
+            simp only [scS, grpS, grpS0, h1, ite_true, ite_false])
       have hmcF : fr .maxcell = sc.maxcell := hM.maxcell
       refine nc_grp_loop P s0 cnt cell1 cell2 bmin bmax Q hnlt hnM hlv hc12 hc2 hbmax k (i + 1)
         (scanStep P.level cell1 cell2 i sc) (grpFr' fr sc.longcode i c1 b cell1) d2 (by omega)

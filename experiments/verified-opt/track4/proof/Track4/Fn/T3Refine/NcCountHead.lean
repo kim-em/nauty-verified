@@ -96,7 +96,7 @@ theorem nc_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
         · exact h
         · exfalso; rw [show j = P.n - 1 by omega] at hp; omega
       refine eventually_weaken _ _ _ _ ?_ (ih (j + 1) d1 (by omega) hj1
-        (ha.congr' (by rw [hr]) hdf hro hm) (by rw [hr]) (by rw [hr]; exact hsi) (by rw [hr]; exact hdx))
+        (ha.ncCongr (by rw [hr]) hdf hro hm) (by rw [hr]) (by rw [hr]; exact hsi) (by rw [hr]; exact hdx))
       rintro st ⟨h1, h2, h3, h4, h5⟩
       refine ⟨h1, ?_, h3.trans hm, h4.trans hro, h5.trans hdf⟩
       rw [h2, hr, cellEnd, if_pos (by omega)]
@@ -225,7 +225,7 @@ theorem nc_head_post (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
       sym =>
       kstep 2
       tactic =>
-      exact .done _ (Or.inr ⟨trivial, rfl, rfl, by rw [if_pos h0]; exact ha.congr' rfl rfl rfl rfl⟩)
+      exact .done _ (Or.inr ⟨trivial, rfl, rfl, by rw [if_pos h0]; exact ha.ncCongr rfl rfl rfl rfl⟩)
     · simp only [hz, decide_eq_false h0, Bool.false_eq_true, ↓reduceIte]
       obtain ⟨F, hF⟩ := count_load ha.mem hp
       sym =>
@@ -247,7 +247,7 @@ theorem nc_head_post (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
       rw [h14, h11, h10, idx_addrK 4 prev (by omega), ← cellAddr, nc_low32 _ hnx]
       exact count_store ha.mem hp next
   · simp only [hz, decide_eq_false hc, Bool.not_false, ↓reduceIte]
-    exact .done _ (Or.inl ⟨Ne.symm hc, rfl, rfl, ha.congr' rfl rfl rfl rfl⟩)
+    exact .done _ (Or.inl ⟨Ne.symm hc, rfl, rfl, ha.ncCongr rfl rfl rfl rfl⟩)
 
 theorem seg_ncHead : SegNcHead := by
   intro t P sp s fr d cell1 prev hF ha hN hpI hlast hcI hc1 hp h8 h11
@@ -259,31 +259,31 @@ theorem seg_ncHead : SegNcHead := by
     e14, e15, ebx, ebp, esp, hm, hro, hdf⟩)
   · obtain rfl : pc1 = tA kNDone := hpc
     simp only at hr hm hro hdf
-    exact .done _ (Or.inl ⟨hc, rfl, ha.congr' (by rw [hr]) hdf hro hm,
-      hN.congr (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr])⟩)
+    exact .done _ (Or.inl ⟨hc, rfl, ha.ncCongr (by rw [hr]) hdf hro hm,
+      hN.ncCongr (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr])⟩)
   obtain rfl : pc1 = tA kNScan := hpc
   simp only at h9' h10' hsi hdx e8 e11 e12 e13 e14 e15 ebx ebp esp hm hro hdf
-  have ha1 : At t P s fr d1 := ha.congr' esp hdf hro hm
+  have ha1 : At t P s fr d1 := ha.ncCongr esp hdf hro hm
   refine eventually_trans _ _ _ _
     (nc_scan t P s fr hn hlev hpI hlast (P.n - cell1) cell1 d1 rfl hcl ha1 h9' hsi hdx) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hr2, hm2, hro2, hdf2⟩
   obtain rfl : pc2 = tA kNScanned := hpc2
   simp only at hr2 hm2 hro2 hdf2
   have hce := cellEnd_spec s.ptn P.level P.n hlast (P.n - cell1) cell1 hcl (Nat.le_refl _)
-  have ha2 : At t P s fr d2 := ha1.congr' (by rw [hr2]) hdf2 hro2 hm2
+  have ha2 : At t P s fr d2 := ha1.ncCongr (by rw [hr2]) hdf2 hro2 hm2
   refine eventually_trans _ _ _ _
     (nc_head_post t P s fr d2 cell1 (cellEnd s.ptn P.level (P.n - cell1) cell1) prev
       (s.count cell1) ha2 hn hcl hce.2.1 hp (hcI cell1 hcl)
       (by rw [hr2]; show d1.regs.r8.toBitVec = _; rw [e8]; exact h8) (by rw [hr2])
       (by rw [hr2]; exact h10') (by rw [hr2]; show d1.regs.r11.toBitVec = _; rw [e11]; exact h11)
       (by rw [hr2]; show d1.regs.r14.toBitVec = _; rw [e14]; exact hN.r14)) ?_
-  have hN2 : MapN P sp fr d2 := hN.congr (by rw [hr2, e12]) (by rw [hr2, e14]) (by rw [hr2, ebx])
+  have hN2 : MapN P sp fr d2 := hN.ncCongr (by rw [hr2, e12]) (by rw [hr2, e14]) (by rw [hr2, ebx])
     (by rw [hr2, e13]) (by rw [hr2, e15]) (by rw [hr2, ebp])
   rintro ⟨d3, pc3⟩ (⟨hne, hpc3, hr3, ha3⟩ | ⟨heq, hpc3, hr3, ha3⟩)
   · obtain rfl : pc3 = tA kNSplit := hpc3
     simp only at hr3 ha3
     refine .done _ (Or.inr (Or.inr ⟨hcl, hne, rfl, ha3, ?_, ?_, ?_, ?_, ?_⟩))
-    · exact hN2.congr (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3])
+    · exact hN2.ncCongr (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3])
         (by rw [hr3])
     · rw [hr3, hr2]; show d1.regs.r8.toBitVec = _; rw [e8]; exact h8
     · rw [hr3, hr2]
@@ -292,7 +292,7 @@ theorem seg_ncHead : SegNcHead := by
   · obtain rfl : pc3 = tA kNCell := hpc3
     simp only at hr3 ha3
     refine .done _ (Or.inr (Or.inl ⟨hcl, heq, rfl, ha3, ?_, ?_, ?_⟩))
-    · exact hN2.congr (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3])
+    · exact hN2.ncCongr (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3]) (by rw [hr3])
         (by rw [hr3])
     · rw [hr3, hr2]; exact h10'
     · rw [hr3, hr2]; show d1.regs.r11.toBitVec = _; rw [e11]; exact h11
