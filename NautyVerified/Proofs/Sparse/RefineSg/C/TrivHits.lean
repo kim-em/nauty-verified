@@ -206,4 +206,105 @@ theorem wp_trivHitsLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {C :
       by tget; exact hep', by tget; exact hhc', hM', Frame.set' hfr (by simp) _⟩
     rw [temps_gss, show ((k + 1 : Nat) : Int) - 1 = (k : Int) by omega]
 
+/-- The trivial hit loop with a non-positive degree exits at once. -/
+theorem wp_trivHitsLoop_neg {f : function} {Q : Post} {le : temp_env} {m : mem} {d : Int}
+    (hd : d ≤ 0) (hdI : InInt d) (hdi : PTree.get sparse.id.«di» le = some (.Vint (ir d)))
+    (hQ : Q.normal E0 empty_env le m) :
+    Wp xi sge f trivHitsLoop Q empty_env le m := by
+  refine wp_loop (I := fun _ t e' le' m' => t = E0 ∧ e' = empty_env ∧ le' = le ∧ m' = m)
+    (J := fun _ _ _ _ _ => False) ?_ ?_ (n := 0) ⟨rfl, rfl, rfl, rfl⟩
+  · rintro w t e' le' m' ⟨rfl, rfl, rfl, rfl⟩
+    adv
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hdi, typeof, cop]
+    rw [ir_lt (a := 0) (b := d) ⟨by decide, by decide⟩ hdI]
+    simp only [show ¬ (0 : Int) < d by omega, decide_false, Bool.false_eq_true, ite_false]
+    apply wp_break
+    exact hQ
+  · intro _ _ _ _ _ h; exact h.elim
+
+/-- `RESETMARKS(vm2); x = lab[isplit]; ep = e + v[x]; di = d[x];` and the loop. -/
+theorem wp_trivHitsS {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
+    {isplit : Nat} (hi : isplit < C.P.n)
+    (hip : PTree.get sparse.id.«isplit» le = some (.Vint (ir isplit)))
+    (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir 0)))
+    {r : St × Nat} (hr : hitsSt C.P true isplit s = some r)
+    (hQ : ∀ le' m', Fix C le' → StT le' r.1 →
+      PTree.get sparse.id.«hitcells» le' = some (.Vint (ir r.2)) →
+      MemOk C m' r.1 → Q.normal E0 empty_env le' m') :
+    Wp xi sge f trivHitsS Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  simp only [hitsSt, ite_true] at hr
+  have hI2 := reset2_inv hD hI
+  apply wp_seq; simp only [seqPost, Post.after]
+  refine wp_reset2 hF hM hD hI.mv2 hT.mv2 ?_
+  intro le1 m1 hfr1 hmt1 hM1
+  have hM2 : MemOk C m1 (reset2St C.P s) := hM1.scal _ _ _ _ _
+  have hF1 := hF.frame hfr1
+  have hT1 : StT le1 (reset2St C.P s) := ⟨(hfr1 _ (by decide)).trans hT.nactive,
+    (hfr1 _ (by decide)).trans hT.numcells, (hfr1 _ (by decide)).trans hT.mv1, hmt1,
+    (hfr1 _ (by decide)).trans hT.longcode⟩
+  have hlab := hI.lab isplit hi
+  have hx : ((s.lab isplit).toNat : Int) = s.lab isplit := Int.toNat_of_nonneg hlab.1
+  have hxn : (s.lab isplit).toNat < C.P.n := by omega
+  have hdI := hD.d (s.lab isplit).toNat
+  have hrows := hD.rows _ hxn
+  have g : ∀ le3 : temp_env, Frame thIds (PTree.set sparse.id.«di» (.Vint (ir (C.P.d (s.lab isplit).toNat)))
+      (PTree.set sparse.id.«ep» (.Vptr C.be (epOf C.oe (C.P.v (s.lab isplit).toNat)))
+      (PTree.set sparse.id.«x» (RefineCells.I32 (reset2St C.P s).lab isplit) le1))) le3 →
+      ∀ z, z ∉ thIds → z ≠ sparse.id.«di» → z ≠ sparse.id.«ep» → z ≠ sparse.id.«x» →
+      PTree.get z le3 = PTree.get z le1 := fun le3 h z h1 h2 h3 h4 => by
+    rw [h z h1]; repeat rw [temps_gso (h := by assumption)]
+  have fin : ∀ le3 m3, Frame thIds (PTree.set sparse.id.«di» (.Vint (ir (C.P.d (s.lab isplit).toNat)))
+      (PTree.set sparse.id.«ep» (.Vptr C.be (epOf C.oe (C.P.v (s.lab isplit).toNat)))
+      (PTree.set sparse.id.«x» (RefineCells.I32 (reset2St C.P s).lab isplit) le1))) le3 →
+      PTree.get sparse.id.«hitcells» le3 = some (.Vint (ir r.2)) → MemOk C m3 r.1 →
+      Q.normal E0 empty_env le3 m3 := by
+    intro le3 m3 hfr3 hhc3 hM3
+    obtain ⟨e1, e2, e3, e4, e5⟩ := trivHits_scal C.P _ _ _ _ hr
+    refine hQ le3 m3 (hF1.frame (xs := sparse.id.«di» :: sparse.id.«ep» :: sparse.id.«x» :: thIds)
+      (fun z hz => g le3 hfr3 z (fun h => hz (by simp [h])) (fun h => hz (by simp [h]))
+        (fun h => hz (by simp [h])) (fun h => hz (by simp [h])))) ⟨?_, ?_, ?_, ?_, ?_⟩ hhc3 hM3
+    · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e1]; exact hT1.nactive
+    · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e2]; exact hT1.numcells
+    · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e3]; exact hT1.mv1
+    · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e4]; exact hT1.mv2
+    · rw [g le3 hfr3 _ (by decide) (by decide) (by decide) (by decide), e5]; exact hT1.longcode
+  -- x = lab[isplit]
+  adv
+  apply wp_set_eval
+  rw [eval_ix hM2.lab hn hF1.lab (c := isplit) hi
+    (by simp only [Exec.evalExpr]; rw [hfr1 _ (by decide), hip]) rfl]
+  adv
+  -- ep = e + v[x]
+  apply wp_set_eval
+  rw [eval_setEp (y := sparse.id.«x») (x := (s.lab isplit).toNat)
+    (hF1.frame (xs := [sparse.id.«x»])
+      (le' := PTree.set sparse.id.«x» (RefineCells.I32 (reset2St C.P s).lab isplit) le1) (by frm))
+    hM2 hD hxn (by tget; simp only [RefineCells.I32, reset2St]; rw [hx])]
+  adv
+  -- di = d[x]
+  apply wp_set_eval
+  rw [eval_ixR hM2.d (p := sparse.id.«d») (y := sparse.id.«x») (by tget; exact hF1.d)
+    (c := (s.lab isplit).toNat) hxn (by omega)
+    (by tget; simp only [RefineCells.I32, reset2St]; rw [hx])]
+  have hl2 : (reset2St C.P s).lab = s.lab := rfl
+  rw [hl2] at hr
+  by_cases hd0 : 0 ≤ C.P.d (s.lab isplit).toNat
+  · have hdk : (((C.P.d (s.lab isplit).toNat).toNat : Nat) : Int) = C.P.d (s.lab isplit).toNat :=
+      Int.toNat_of_nonneg hd0
+    refine wp_trivHitsLoop (s := reset2St C.P s) (k := (C.P.d (s.lab isplit).toNat).toNat)
+      (p := C.P.v (s.lab isplit).toNat) (hc := 0)
+      (hF1.frame (xs := [sparse.id.«di», sparse.id.«ep», sparse.id.«x»]) ?fr) hD hM2 hI2
+      (by have := hdI.2; omega) hrows.1 (fun q hq => hrows.2 q hq) (Nat.zero_le _)
+      (by tget; rw [hdk]) (by tget) (by tget; rw [hfr1 _ (by decide)]; exact hhc)
+      (by tget; exact hT1.mv1) (by tget; exact hT1.mv2) hr fin
+    case fr => frm
+  · simp only [show (C.P.d (s.lab isplit).toNat).toNat = 0 by omega, Sparse.RefineSg.trivHits,
+      Option.some.injEq] at hr
+    subst hr
+    refine wp_trivHitsLoop_neg (d := C.P.d (s.lab isplit).toNat) (by omega) hdI (by tget) ?_
+    exact fin _ _ (Frame.refl _ _) (by tget; rw [hfr1 _ (by decide)]; exact hhc) hM2
+
 end NautyVerified.Proofs.RefineSg
