@@ -13,6 +13,11 @@
    r11 g + wlo + wn (in words), r14 -wn, r8 cell1; xmm13 prev, xmm14 next. count[c] links
    the cell list: for c = 0 and each nonsingleton cell start, the next one after c, or n.
 
+   Each cell's end is read from posp = bucket + (n + 2) (rsi in the cell walk, recomputed
+   where no register is free): posp[c] is the last position of the cell starting at c. The
+   group scan writes posp[c1] = c2 - 1 for each fragment (.Lpast), and the relinking scan
+   (.Lsub) reads the fragment ends back. ptn is only written.
+
    The ends flag in xmm15 is decided once at entry (.Lscan): 1 if wn >= 2 and the interior
    words workset[wlo+1 .. wlo+wn-2] are zero, else 0. With the flag set, each count is the
    sum over the two end words of the window (.Lfast, the member loop of every 2-member
@@ -47,14 +52,14 @@ refine_cells:
     jmp .Lscan                          /* prev = 0, decide the ends flag */
 .Lreload:
     movl 80(%rdi), %ecx                 /* n */
-    movq 16(%rdi), %rsi                 /* ptn */
-    movl 72(%rdi), %edx                 /* level */
+    leaq 8(%r15,%rcx,4), %rsi           /* posp = bucket + (n+2) */
 .Louter:
     cmpl %ecx, %r8d
     jge .Ldone
     movslq (%rbx,%r8,4), %rax           /* next = count[cell1] */
-    cmpl %edx, (%rsi,%r8,4)
-    jg .Lcell
+    movslq (%rsi,%r8,4), %r9            /* cell2 = posp[cell1] */
+    cmpq %r8, %r9
+    jne .Lcell
     testl %r8d, %r8d                    /* a singleton cell: unlink it */
     je .Lhead
     vmovq %xmm13, %r9
@@ -64,11 +69,6 @@ refine_cells:
     jmp .Louter
 .Lcell:
     vmovq %rax, %xmm14
-    movq %r8, %r9
-.Lend:
-    incq %r9
-    cmpl %edx, (%rsi,%r9,4)
-    jg .Lend
     /* cell1 = r8 < cell2 = r9 */
     leal 1(%rcx), %ebp                  /* bmin = n + 1 */
     xorl %esi, %esi                     /* bmax = 0 */
@@ -173,6 +173,10 @@ refine_cells:
     movslq %edx, %rcx
     movl %eax, -4(%r11,%rcx,4)          /* ptn[c2 - 1] = level */
 .Lpast:
+    movslq 80(%rdi), %rax
+    leaq 8(%r15,%rax,4), %r11           /* posp */
+    leal -1(%rdx), %eax
+    movl %eax, (%r11,%r8,4)             /* posp[c1] = c2 - 1 */
     movl %edx, %r8d                     /* c1 = c2 */
 .Lgnext:
     incl %ebp
@@ -219,19 +223,14 @@ refine_cells:
     notq %rax
     andq %rax, (%rdx)                   /* DELELEMENT(active, maxpos) */
 .Lfixed:
-    movq 16(%rdi), %rsi                 /* ptn */
-    movl 72(%rdi), %edx                 /* level */
+    movslq 80(%rdi), %rsi
+    leaq 8(%r15,%rsi,4), %rsi           /* posp */
     vmovq %xmm14, %rax                  /* next */
     movl %eax, (%rbx,%r14,4)            /* count[cell1] = next */
     movq %r14, %r12                     /* prev = cell1 */
     movq %r14, %r8                      /* c1 = cell1 */
 .Lsub:
-    movq %r8, %rcx
-    decq %rcx                           /* c2 = c1 - 1 */
-.Lsubend:
-    incq %rcx                           /* c2 */
-    cmpl %edx, (%rsi,%rcx,4)
-    jg .Lsubend
+    movslq (%rsi,%r8,4), %rcx           /* c2 = posp[c1] */
     cmpq %rcx, %r8
     je .Lsubnext
     cmpq %r14, %r8
