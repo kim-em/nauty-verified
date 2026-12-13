@@ -3,7 +3,10 @@ refine's list-walking nontrivial pass outlined into the global
 `long refine_clist(struct nv_cl *a)`, the form a track-2 replacement would take. Built with
 the trio passes; measure a gcc stand-in with proxy.sh (PROXY_CFLAGS="-mpopcnt -DNV_HWPOP").
 
-usage: clist_variant.py CLIST_NAUGRAPH_C COMPCERT OUT_DIR [--c FILE]"""
+With --cells, the pass is outlined instead as cellslist (c_source.cells_list_source), the
+form asm/refine_cells_list.S replaces (cells_list.sh links it).
+
+usage: clist_variant.py CLIST_NAUGRAPH_C [--cells] COMPCERT OUT_DIR | [--cells] --c FILE"""
 from pathlib import Path
 import sys
 import tempfile
@@ -11,7 +14,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "experiments/optimization"))
-from c_source import replace_once  # noqa: E402
+from c_source import cells_list_source, replace_once  # noqa: E402
 
 START = "            prev = 0;\n            for (cell1 = 0; cell1 < n; cell1 = next)\n"
 END = "        }\n    }\n\n    longcode = MASH(longcode,*numcells);\n"
@@ -63,13 +66,17 @@ def outline(text):
 
 
 def main():
-    src = Path(sys.argv[1]).read_text()
-    out_c = outline(src)
-    if sys.argv[2] == "--c":
-        Path(sys.argv[3]).write_text(out_c)
+    args = sys.argv[1:]
+    src = Path(args.pop(0)).read_text()
+    cells = args[0] == "--cells"
+    if cells:
+        args.pop(0)
+    out_c = cells_list_source(src) if cells else outline(src)
+    if args[0] == "--c":
+        Path(args[1]).write_text(out_c)
         return
     from explore import build  # noqa: E402
-    compcert, out = Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
+    compcert, out = Path(args[0]).resolve(), Path(args[1]).resolve()
     with tempfile.TemporaryDirectory() as w:
         print(build("dense", {"naugraph": lambda p: out_c}, compcert, [ROOT / ".lake/guard-headers"], Path(w), out,
                     "constprop,cse,redundancy"))

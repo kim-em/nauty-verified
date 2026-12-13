@@ -1473,3 +1473,146 @@ candidate_source = cells_pure_w2
 if __name__ == "__main__":
     import sys
     Path(sys.argv[3]).write_text(CANDIDATES[sys.argv[1]](Path(sys.argv[2])))
+
+
+# Track 2 on clist (track 1's dense frame on opt/track1 a88f156): refine_cells walks the
+# cell list kept in count (count[c] is the start of the next nonsingleton cell after c, or n,
+# for c = 0 and each nonsingleton cell start) and keeps it up to date.
+CLIST_PASS_START = "            prev = 0;\n            for (cell1 = 0; cell1 < n; cell1 = next)\n"
+CLIST_PASS_END = "        }\n    }\n\n    longcode = MASH(longcode,*numcells);\n"
+
+CELLS_LIST_FN = """long
+refine_cells(struct nv_cells *a)
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count,*bucket,*workperm;
+    set *active,*workset,*set1,*set2;
+    int level,m,n,wlo,wn,hint,maxpos,maxcell;
+    long longcode;
+    int i,c1,c2,cell1,cell2,cnt,bmin,bmax,prev,next;
+    setword x,nv_t;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
+    active = a->active; workset = a->workset; bucket = a->bucket; workperm = a->workperm;
+    level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;
+    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;
+
+    prev = 0;
+    for (cell1 = 0; cell1 < n; cell1 = next)
+    {
+        next = count[cell1];
+        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        if (cell1 == cell2)
+        {
+            if (cell1 != 0) count[prev] = next;
+            continue;
+        }
+        bmin = n + 1;
+        bmax = 0;
+        for (i = cell1; i <= cell2; ++i)
+        {
+            set1 = workset + wlo;
+            set2 = GRAPHROW(g,lab[i],m) + wlo;
+            cnt = 0;
+            for (c1 = wn; --c1 >= 0;)
+            {
+                x = (*set1++) & (*set2++);
+                cnt += NV_POP(x);
+            }
+            count[i] = cnt;
+            if (cnt < bmin) bmin = cnt;
+            if (cnt > bmax) bmax = cnt;
+        }
+        if (bmin == bmax)
+        {
+            longcode = MASH(longcode,bmin+cell1);
+            count[cell1] = next;
+            prev = cell1;
+            continue;
+        }
+        for (i = bmin; i <= bmax; ++i) bucket[i] = 0;
+        for (i = cell1; i <= cell2; ++i) ++bucket[count[i]];
+        c1 = cell1;
+        maxcell = -1;
+        for (i = bmin; i <= bmax; ++i)
+            if (bucket[i])
+            {
+                c2 = c1 + bucket[i];
+                bucket[i] = c1;
+                longcode = MASH(longcode,i+c1);
+                if (c2-c1 > maxcell)
+                {
+                    maxcell = c2-c1;
+                    maxpos = c1;
+                }
+                if (c1 != cell1)
+                {
+                    NV_ADD(active,c1);
+                    if (c2-c1 == 1) hint = c1;
+                    ++*numcells;
+                }
+                if (c2 <= cell2) ptn[c2-1] = level;
+                c1 = c2;
+            }
+        for (i = cell1; i <= cell2; ++i)
+            workperm[bucket[count[i]]++] = lab[i];
+        for (i = cell1; i <= cell2; ++i) lab[i] = workperm[i];
+        if (!NV_IS(active,cell1))
+        {
+            NV_ADD(active,cell1);
+            NV_DEL(active,maxpos);
+        }
+        count[cell1] = next;
+        prev = cell1;
+        for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)
+        {
+            for (c2 = c1; ptn[c2] > level; ++c2) {}
+            if (c1 != c2 && c1 != cell1)
+            {
+                count[c1] = next;
+                count[prev] = c1;
+                prev = c1;
+            }
+        }
+    }
+    a->hint = hint; a->maxpos = maxpos;
+    return longcode;
+}
+"""
+
+
+def cells_list_source(clist_text):
+    """clist naugraph.c (track 1, opt/track1 a88f156) with refine's whole list-walking
+    nontrivial pass outlined as the global `long refine_cells(struct nv_cells *a)`, in the
+    form track 2 replaces with assembly: the same struct and conventions as cellspure (no
+    global tables, SWAR popcount, each cell's counts and range first, refine zeroing count,
+    workperm and bucket on entry and storing active's words back to themselves before the
+    call). An unsplit cell's single subcell is cell1 itself, so it skips the relinking scan."""
+    text = clist_text
+    a = text.index(CLIST_PASS_START)
+    b = text.index(CLIST_PASS_END, a)
+    ref = "nv_cells_arg."
+    call = (f"            {ref}g = g; {ref}lab = lab; {ref}ptn = ptn; {ref}numcells = numcells;\n"
+            f"            {ref}count = count; {ref}active = active; {ref}workset = workset;\n"
+            f"            {ref}bucket = bucket; {ref}workperm = workperm; {ref}level = level;\n"
+            f"            {ref}m = M; {ref}n = n; {ref}wlo = wlo; {ref}wn = wn; {ref}hint = hint;\n"
+            f"            {ref}maxpos = maxpos; {ref}longcode = longcode;\n"
+            "            for (i = 0; i < M; ++i) active[i] = active[i];\n"
+            f"            longcode = refine_cells(&nv_cells_arg);\n"
+            f"            hint = {ref}hint; maxpos = {ref}maxpos;\n")
+    text = text[:a] + call + text[b:]
+    decl = (CELLS_STRUCT.replace("workset, bucket and\n   workperm are naugraph.c's own work arrays, which refine_cells reads through the statics. */",
+                                 "refine_cells reaches every\n   array it reads or writes through the struct. */")
+            .replace("static void refine_cells(struct nv_cells *a);", "long refine_cells(struct nv_cells *a);")
+            + "static struct nv_cells nv_cells_arg;\n\n")
+    k = text.find("static long\nrefine_trivial(graph *g")
+    if k < 0:
+        k = text.index("void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,")
+    text = text[:k] + decl + text[k:]
+    text = replace_once(text, "#endif /* else case of MAXM==1 */\n",
+                        "#endif /* else case of MAXM==1 */\n\n" + CELLS_PURE_MACROS + CELLS_LIST_FN)
+    text = replace_once(text, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n    count[0] = n;\n',
+                        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n\n'
+                        '    for (i = 0; i < n; ++i)\n    {\n        count[i] = 0;\n        workperm[i] = 0;\n'
+                        '        bucket[i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n    count[0] = n;\n')
+    return text
