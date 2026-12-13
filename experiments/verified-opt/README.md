@@ -972,15 +972,17 @@ Track 2's check25 is from opt/track2 @ e1564b9b, with docs (TRUST.md, SHA256SUMS
   - lines 202353 and 202358: 77 (dense) and 96 (sparse) functions are aligned to 64 bytes.
 - **Worktree:** opt-track2 was clean. The ELFs date from 21:15 and the log from 21:45.
 
-**Run.** [runs/frame35-dense](runs/frame35-dense) has 5 entrants and 10 rounds, and [runs/frame35-sparse](runs/frame35-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+**Run.** [runs/frame35-dense](runs/frame35-dense) (a re-run) has 5 entrants and 10 rounds, and [runs/frame35-sparse](runs/frame35-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
 
 | Dense entrant | Total of medians | vs track 4 (geomean, total) | vs check24 (geomean, total) | vs track 1 blk (geomean, total) |
 |---|---:|---:|---:|---:|
-| track 2 check25 | 5.79 s | 1.848×, 2.466× | 1.019×, 1.012× | 1.326×, 1.346× |
-| track 2 check24 (frame 33, byte shim) | 5.85 s | 1.813×, 2.438× | 1 | 1.301×, 1.330× |
-| track 3 iter 4 (frame 34) | 6.81 s | 1.712×, 2.097× | 0.944×, 0.860× | 1.229×, 1.144× |
-| track 1 blk (frame 31) | 7.78 s | 1.394×, 1.833× | 0.769×, 0.752× | 1 |
-| track 4 | 14.27 s | 1 | — | — |
+| track 2 check25 | 5.66 s | 1.857×, 2.472× | 1.019×, 1.013× | 1.326×, 1.345× |
+| track 2 check24 (frame 33, byte shim) | 5.74 s | 1.823×, 2.440× | 1 | 1.302×, 1.328× |
+| track 3 iter 4 (frame 34) | 6.65 s | 1.717×, 2.104× | 0.942×, 0.862× | 1.226×, 1.145× |
+| track 1 blk (frame 31) | 7.62 s | 1.400×, 1.838× | 0.768×, 0.753× | 1 |
+| track 4 | 14.00 s | 1 | — | — |
+
+The dense table is from the re-run, [runs/frame35-dense](runs/frame35-dense). The original dense run is kept as [runs/frame35-dense-first](runs/frame35-dense-first), and the re-run reproduces it to within 0.01 on every ratio. The original had check25 at 1.848× and 2.466× against track 4, 1.019× and 1.012× against check24, and 1.326× against blk. See frame 36 for why it was re-run.
 
 | Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs check24 (geomean, total) | vs track 1 blk (geomean, total) |
 |---|---:|---:|---:|---:|
@@ -995,7 +997,8 @@ Track 2's check25 is from opt/track2 @ e1564b9b, with docs (TRUST.md, SHA256SUMS
 
 **Host load.** Before the runs I waited about 30 minutes for the load average to fall from about 430 to below 80 (`.lake/verified-opt/wait-frame35-load.log`).
 - **Sparse:** CPU 184 was 0% busy at selection, 86% by the runner's before sample and 8% after. The load average went from 68 to 58. The carried-over ratios are 0.005 low: check24 is 0.921× (0.926× in frame 33) and blk 0.901× (0.906×). The ratio between them, 0.978× by geomean, is the same as in frame 33.
-- **Dense:** CPU 113 was 0.5% busy before and 12% after, and the load average went from 52 to 89. Check24 is 1.813× (1.811× in frame 34) and blk 1.394× (1.392×). Track 3 iteration 4 is 1.712× (1.721×, 0.5% low). Track 4's total is 14.27 s.
+- **Dense, original run:** CPU 113 was 0.5% busy before and 12% after, and the load average went from 52 to 89. Check24 was 1.813× (1.811× in frame 34) and blk 1.394× (1.392×). Track 3 iteration 4 was 1.712× (1.721×). Track 4's total was 14.27 s.
+- **Dense re-run:** CPU 152 was 15% busy by the runner's before sample and 5% after, and the load average went from 77 to 66. Check24 is 1.823×, blk 1.400× and track 3 iteration 4 1.717×. Track 4's total is 14.00 s.
 
 
 ### Frame 36 (dense): track 3 iteration 5, a faster `t3_refine` partition
@@ -1024,7 +1027,7 @@ Track 3's iteration 5 (T1) is from opt/track3 @ 8456c588. It gives `t3_refine` a
 - **First attempt:** kept as [runs/frame36-dense-first](runs/frame36-dense-first). CPU 72 was 0.5% busy before and 6% after, and the load average went from 85 to 75. Check25 came out at 1.800× against track 4, against 1.848× in frame 35.
 - **Second attempt:** CPU 72 was 0% busy before and 6% after, the load average went from 67 to 63, and track 4's total was 14.00 s. Check25 is 1.808×, and track 3 iteration 4 is 1.709× (1.721× in frame 34, 1.712× in frame 35).
 - **The two attempts agree:** iteration 5 over iteration 4 is 1.115× and 1.147× in both.
-- **Unexplained:** both attempts put check25 about 2.4% below frame 35, and check25 against iteration 4 at 1.057×, against 1.079× in frame 35. The shift is broad across families, largest on bliss-ag and circulant-12. Iteration 4 moved only 0.5% in the same comparison. Frame 35's dense check25 figure may be high; a re-run of frame 35 dense would show it.
+- **The two frames disagree, and both reproduce.** Both attempts here put check25 at 1.800–1.808× against track 4, and at 1.057× against iteration 4. Frame 35 had 1.848× and 1.079×. The shift is broad across families, largest on bliss-ag and circulant-12, while iteration 4 moved only 0.5%. I re-ran frame 35 dense with the same entrants on a quiet host, and it reproduced frame 35: check25 1.857×, 1.081× against iteration 4. So neither run is an outlier. Check25's figure depends on which other entrants share the run: about 1.85× alongside check24, iteration 4 and blk (10 rounds), and about 1.80× alongside iterations 5 and 4 (8 rounds). Iteration 4 is stable at 1.709–1.717× in both sets. The cause is unknown. Within this frame, iteration 5 against check25 is 1.054× by geomean. With check25 at frame 35's level, the gap would be about 2.5% smaller.
 
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
