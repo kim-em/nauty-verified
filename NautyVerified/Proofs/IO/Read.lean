@@ -504,7 +504,7 @@ theorem cons_tail_snoc (b : Nat) (sp : List Nat) : nxt b sp :: (sp ++ [b]).tail 
 
 theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hret : f.fn_return = tlong) {Q : Post} {le : temp_env} {m : mem} (x : Int)
-    (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) (w : List Int) (hw : Seg x w)
+    (w : List Int) (hw : Seg x w)
     (hQ : Q.ret (getcTrI w) (.Vlong (lr x)) m) :
     Wp Statement.xi ge f (readBody getc fail) Q empty_env le m := by
   obtain ⟨tok, c, rfl, -, ⟨sp, sg, ds, rfl, hsp, hsg, hdsne, hdsd, hx⟩, hterm⟩ := hw
@@ -614,12 +614,12 @@ def readSpecB (x : Int) (w : List Int) : FunSpec where
   pre args _ := args = []
   post _ m t v m' := t = getcTrI w ∧ v = .Vlong (lr x) ∧ m' = m
 
-/-- `nv_read` meets `readSpecB x w`, for any `long` `x` and `Seg x w`, in a
+/-- `nv_read` meets `readSpecB x w`, for any `x` and `Seg x w`, in a
 program where its Clight is `readBody` over the shim's identifiers. -/
 theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hbody : f.fn_body = readBody getc fail) (hparams : f.fn_params = []) (hvars : f.fn_vars = [])
     (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement)
-    (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) (w : List Int) (hw : Seg x w) :
+    (x : Int) (w : List Int) (hw : Seg x w) :
     Satisfies Statement.xi ge (.Internal f) (readSpecB x w) := by
   refine satisfies_internal
     (Entry := fun _ m₀ e le m => e = empty_env ∧ le = create_undef_temps f.fn_temps ∧ m = m₀) ?_ ?_
@@ -635,6 +635,6 @@ theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [hbody]
-    exact wp_read S hret x hx1 hx2 w hw ⟨rfl, rfl, rfl⟩
+    exact wp_read S hret x w hw ⟨rfl, rfl, rfl⟩
 
 end NautyVerified.Proofs.IO

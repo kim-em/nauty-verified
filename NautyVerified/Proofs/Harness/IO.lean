@@ -138,8 +138,7 @@ theorem read_satisfiesB {ge : genv} {getc putc fail : ident} (S : IO.ShimEnv ge 
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement)
     (x : Lib.Integers.int64) (w : List Int) (hw : Seg (intOfZ (Lib.Integers.Int64.signed x)) w) :
     Satisfies Statement.xi ge (.Internal f) (readSpec x w) := by
-  obtain ⟨h1, h2⟩ := signed_range x
-  have h := IO.read_satisfies S hbody hparams hvars hret hne _ h1 h2 w hw
+  have h := IO.read_satisfies S hbody hparams hvars hret hne _ w hw
   intro args m hp k hk
   obtain ⟨t, v, m', hs, ht, hv, hm⟩ := h args m hp k hk
   exact ⟨t, v, m', hs, ht, by rw [hv, lr_signed], hm⟩
