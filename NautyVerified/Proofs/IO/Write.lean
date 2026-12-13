@@ -1,12 +1,19 @@
-import NautyVerified.Proofs.IO.Read
+import NautyVerified.Proofs.IO.BlockOut
+import NautyVerified.Logic.Wp
+import NautyVerified.Logic.Simp
+import NautyVerified.Exec.Cop
+import NautyVerified.Proofs.Syntax
+import NautyVerified.Source.Dense
 
 /-!
-# `nv_write` meets its specification
+# `nv_put`, `nv_put_ints` and `nv_flush` meet their specifications
 
-`nv_write` (`c/harness/nv_io.c`) over the shim's `nv_putc`: called with the
-`long` `x`, its trace is `nv_putc` events of the bytes `lineD x` (`Putcs`) and
-memory is unchanged. As for `nv_read`, the body is stated over the shim's
-identifier.
+The output functions of `c/harness/nv_io.c` over the shim's buffer
+`nv_outbuf` and its block write `nv_syswrite`: `nv_put` meets `putSpecB`,
+`nv_put_ints` meets `putIntsSpecB` and `nv_flush` meets `flushSpecB`
+(`Block.lean`). The bodies are stated over the identifiers of the two shim
+globals (`OutEnv`), which the dense and the sparse program may number
+differently; their locals and temporaries are the same in both.
 -/
 
 namespace NautyVerified.Proofs.IO
@@ -16,128 +23,44 @@ open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lea
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Word
+open NautyVerified.Statement (offsetOf longOf nvCap)
 
-namespace W
-abbrev x : ident := Source.dense.id.x
-abbrev w : ident := Source.dense.id.w
-abbrev v : ident := Source.dense.id.v
-abbrev cnt : ident := Source.dense.id.cnt
-end W
+/-- `volatile unsigned char`, the type of `nv_outbuf`'s elements. -/
+abbrev vuchar : Cfrontend.Ctypes.type := .Tint .I8 .Unsigned vattr
 
-/-! `nv_write`'s Clight, in pieces. -/
+/-- The shim's `nv_syswrite` and `nv_outbuf` in the program `ge`: the external
+function at its declared signature, and a public volatile global. -/
+structure OutEnv (ge : genv) (sw ob : ident) where
+  bSw : block
+  bOb : block
+  find_sw : Genv.find_symbol ge.genv_genv sw = some bSw
+  funct_sw : Genv.find_funct_ptr ge.genv_genv bSw =
+    some (.External (.EF_external Statement.nameSyswrite Statement.sigSyswrite)
+      [tptr vuchar, tlong] .Tvoid cc_default)
+  find_ob : Genv.find_symbol ge.genv_genv ob = some bOb
+  public_ob : Genv.public_symbol ge.genv_genv ob = true
+  volatile_ob : Genv.block_is_volatile ge.genv_genv bOb = true
 
-@[irreducible] def wrSign (putc : ident) : statement :=
-  (.Ssequence
-    .Sskip
-    (.Sifthenelse (.Ebinop .Olt (.Etempvar W.x tlong) (ci 0 tint) tint)
-      (.Ssequence
-        (.Ssequence
-          .Sskip
-          (.Scall none (.Evar putc (tfun [tint] .Tvoid)) [(ci 45 tint)]))
-        (.Ssequence
-          .Sskip
-          (.Sset W.w (.Ebinop .Osub (cl 0 tulong) (.Ecast (.Etempvar W.x tlong) tulong) tulong))))
-      (.Ssequence
-        .Sskip
-        (.Sset W.w (.Ecast (.Etempvar W.x tlong) tulong)))))
+namespace PutAux
 
-abbrev wrInit1 : statement :=
-  (.Ssequence
-    .Sskip
-    (.Sset W.v (.Ecast (ci 0 tint) tulong)))
+/-! ## The shim calls -/
 
-abbrev wrInit2 : statement :=
-  (.Ssequence
-    .Sskip
-    (.Sset W.cnt (ci 0 tint)))
+/-- `nv_syswrite(nv_outbuf, n)`. -/
+def swSpec (ob : ident) (bOb : block) (n : Nat) : FunSpec where
+  pre args _ := args = [.Vptr bOb Ptrofs.zero, .Vlong (lr n)]
+  post _ m t v m' := (∃ r, t = [swEv ob n r]) ∧ m' = m ∧ v = .Vundef
 
-@[irreducible] def wrL1 : statement :=
-  (.Sloop
-    (.Ssequence
-      (.Ssequence
-        .Sskip
-        (.Sset W.v (.Ebinop .Oadd (.Ebinop .Omul (.Etempvar W.v tulong) (ci 10 tint) tulong) (.Ebinop .Omod (.Etempvar W.w tulong) (ci 10 tint) tulong) tulong)))
-      (.Ssequence
-        (.Ssequence
-          .Sskip
-          (.Sset W.w (.Ebinop .Odiv (.Etempvar W.w tulong) (ci 10 tint) tulong)))
-        (.Ssequence
-          .Sskip
-          (.Sset W.cnt (.Ebinop .Oadd (.Etempvar W.cnt tint) (ci 1 tint) tint)))))
-    (.Ssequence
-      .Sskip
-      (.Sifthenelse (.Ebinop .One (.Etempvar W.w tulong) (ci 0 tint) tint)
-        .Sskip
-        .Sbreak)))
-
-@[irreducible] def wrL2 (putc : ident) : statement :=
-  (.Sloop
-    (.Ssequence
-      (.Ssequence
-        .Sskip
-        (.Sifthenelse (.Ebinop .Ogt (.Etempvar W.cnt tint) (ci 0 tint) tint)
-          .Sskip
-          .Sbreak))
-      (.Ssequence
-        (.Ssequence
-          .Sskip
-          (.Scall none (.Evar putc (tfun [tint] .Tvoid)) [(.Ecast (.Ebinop .Oadd (ci 48 tint) (.Ebinop .Omod (.Etempvar W.v tulong) (ci 10 tint) tulong) tulong) tint)]))
-        (.Ssequence
-          (.Ssequence
-            .Sskip
-            (.Sset W.v (.Ebinop .Odiv (.Etempvar W.v tulong) (ci 10 tint) tulong)))
-          (.Ssequence
-            .Sskip
-            (.Sset W.cnt (.Ebinop .Osub (.Etempvar W.cnt tint) (ci 1 tint) tint))))))
-    .Sskip)
-
-@[irreducible] def wrNl (putc : ident) : statement :=
-  (.Ssequence
-    .Sskip
-    (.Scall none (.Evar putc (tfun [tint] .Tvoid)) [(ci 10 tint)]))
-
-/-- `nv_write`'s Clight. -/
-def writeBody (putc : ident) : statement :=
-  .Ssequence (wrSign putc) (.Ssequence wrInit1 (.Ssequence wrInit2 (.Ssequence wrL1
-    (.Ssequence (wrL2 putc) (wrNl putc)))))
-
-/-- The `nv_putc` event of the byte `b`. -/
-abbrev putcEv (b : Nat) (r : Lib.Integers.int) : event :=
-  .Event_syscall Statement.namePutc [.EVint (Lib.Integers.Int.repr (zOfInt b))] (.EVint r)
-
-/-- `nv_putc(b)`. -/
-def putcSpec (b : Nat) : FunSpec where
-  pre args _ := args = [.Vint (ir b)]
-  post _ m t _ m' := (∃ r, t = [putcEv b r]) ∧ m' = m
-
-theorem putc_satisfies {ge : genv} (b : Nat) :
+theorem sw_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) (n : Nat) :
     Satisfies Statement.xi ge
-      (.External (.EF_external Statement.namePutc Statement.sigPutc) [tint] .Tvoid cc_default)
-      (putcSpec b) :=
+      (.External (.EF_external Statement.nameSyswrite Statement.sigSyswrite)
+        [tptr vuchar, tlong] .Tvoid cc_default) (swSpec ob E.bOb n) :=
   satisfies_external fun args m hargs => by
     subst hargs
-    refine ⟨[putcEv b Lib.Integers.Int.zero], .Vundef, m, ?_, ⟨_, rfl⟩, rfl⟩
+    refine ⟨[swEv ob n Lib.Integers.Int.zero], .Vundef, m, ?_, ⟨_, rfl⟩, rfl, rfl⟩
     show Statement.extSem _ _ _ _ _ _ _ _
-    simp only [Statement.extSem, and_self, ite_true]
-    rw [ite_eq_right (by intro h; exact absurd h.1 (by decide +kernel))]
-    exact .intro _ m _ _
-
-/-- `nv_putc(a)` for an expression with the value of the byte `b`. -/
-theorem wp_putc {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} {a : expr} (b : Nat)
-    (ha : Exec.evalExprlist ge empty_env le m [a] [tint] = some [.Vint (ir b)])
-    (hQ : ∀ r, Q.normal [putcEv b r] empty_env le m) :
-    Wp Statement.xi ge f (.Scall none (.Evar putc (tfun [tint] .Tvoid)) [a]) Q empty_env le m := by
-  refine wp_call (vf := .Vptr S.bPutc Ptrofs.zero) (targs := [tint]) (tres := .Tvoid)
-    (cc := cc_default) _ (putcSpec b) (putc_satisfies b) rfl
-    (by simp [Exec.evalExpr, Exec.lvalOfVar, empty_env, S.find_putc,
-      Exec.derefLoc, Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, S.funct_putc]) rfl rfl ?_
-  rintro t' v m' ⟨⟨r, rfl⟩, rfl⟩
-  exact hQ r
-
-theorem toNat_lrN {a : Nat} (h : a < 2 ^ 64) : (bv64 (lr a)).toNat = a := by
-  rw [bv64_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+    simp only [Statement.extSem]
+    rw [ite_eq_right (by intro h; exact absurd h.1 nameSyswrite_ne_sysread), ite_eq_left (by constructor <;> first | rfl | trivial)]
+    exact .intro _ m _ _ _ _ _ (.ev_match_ptr _ _ _ E.public_ob E.find_ob)
 
 theorem intOfZ_div_pos (p q : Z) (hq : 0 < intOfZ q) :
     intOfZ (ZArith.BinInt.Z.div p q) = Int.ediv (intOfZ p) (intOfZ q) := by
@@ -147,7 +70,7 @@ theorem intOfZ_div_pos (p q : Z) (hq : 0 < intOfZ q) :
         let q' := Int.ediv (intOfZ p) d
         let r := Int.emod (intOfZ p) d
         if r = 0 then -q' else -(q' + 1)) = _
-  rw [if_neg (by omega), if_pos hq]
+  rw [ite_eq_right (by omega), ite_eq_left hq]
 
 theorem intOfZ_mod_pos (p q : Z) (hq : 0 < intOfZ q) :
     intOfZ (ZArith.BinInt.Z.modulo p q) = Int.emod (intOfZ p) (intOfZ q) := by
@@ -156,7 +79,590 @@ theorem intOfZ_mod_pos (p q : Z) (hq : 0 < intOfZ q) :
         let d := -intOfZ q
         let r := Int.emod (intOfZ p) d
         if r = 0 then 0 else r - d) = _
-  rw [if_neg (by omega), if_pos hq]
+  rw [ite_eq_right (by omega), ite_eq_left hq]
+
+theorem zext8 {b : Nat} (hb : b < 256) : Lib.Integers.Int.zero_ext (zOfInt 8) (ir b) = ir b := by
+  apply bv32_inj.1
+  apply BitVec.eq_of_toNat_eq
+  have h := Lib.Integers.Int.zero_ext_mod_proof_api (zOfInt 8) (ir b)
+    ⟨by change (0 : Int) ≤ 8; omega, by change (8 : Int) < 32; omega⟩
+  have h2 := congrArg intOfZ h
+  have e1 : intOfZ (two_p (zOfInt 8)) = 256 := by decide
+  rw [intOfZ_mod_pos _ _ (by rw [e1]; omega), e1] at h2
+  simp only [intOfZ_Int_unsigned] at h2
+  rw [toNat_ir (a := (b : Int)) (by omega) (by omega)] at h2
+  rw [toNat_ir (by omega) (by omega)]
+  simp only [Int.toNat_natCast] at h2 ⊢
+  have : ((b : Int)).emod 256 = b := Int.emod_eq_of_lt (by omega) (by omega)
+  omega
+
+/-! ## The Clight, in pieces -/
+
+namespace PI
+abbrev pos : ident := Source.dense.id.pos
+abbrev x : ident := Source.dense.id.x
+abbrev w : ident := Source.dense.id.w
+abbrev t : ident := Source.dense.id.t
+abbrev len : ident := Source.dense.id.len
+abbrev i : ident := Source.dense.id.i
+abbrev j : ident := Source.dense.id.j
+abbrev n : ident := Source.dense.id.n
+abbrev a : ident := Source.dense.id.a
+abbrev tmp : ident := Proofs.idOf 703
+end PI
+
+/-- `nv_outbuf`. -/
+abbrev obArr (ob : ident) : expr := .Evar ob (tarray vuchar 32768)
+
+/-- `&nv_outbuf[k]`. -/
+abbrev obAt (ob k : ident) : expr :=
+  .Eaddrof (.Ederef (.Ebinop .Oadd (obArr ob) (.Etempvar k tint) (tptr vuchar)) vuchar) (tptr vuchar)
+
+/-- `nv_outbuf[k] = a`. -/
+abbrev vst (ob k : ident) (a : expr) : statement :=
+  .Sbuiltin none (.EF_vstore .Mint8unsigned) [tptr vuchar, vuchar] [obAt ob k, a]
+
+/-- `nv_syswrite(nv_outbuf, pos)`. -/
+abbrev swCall (sw ob : ident) : statement :=
+  .Scall none (.Evar sw (tfun [tptr vuchar, tlong] .Tvoid)) [obArr ob, .Etempvar PI.pos tint]
+
+@[irreducible] def putFlush (sw ob : ident) : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sifthenelse (.Ebinop .Ogt (.Etempvar PI.pos tint) (.Ebinop .Osub (ci 32768 tint) (ci 24 tint) tint) tint)
+      (.Ssequence
+        (.Ssequence
+          .Sskip
+          (swCall sw ob))
+        (.Ssequence
+          .Sskip
+          (.Sset PI.pos (ci 0 tint))))
+      .Sskip))
+
+@[irreducible] def putSign (ob : ident) : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sifthenelse (.Ebinop .Olt (.Etempvar PI.x tlong) (ci 0 tint) tint)
+      (.Ssequence
+        (.Ssequence
+          .Sskip
+          (vst ob PI.pos (ci 45 tint)))
+        (.Ssequence
+          (.Ssequence
+            .Sskip
+            (.Sset PI.pos (.Ebinop .Oadd (.Etempvar PI.pos tint) (ci 1 tint) tint)))
+          (.Ssequence
+            .Sskip
+            (.Sset PI.w (.Ebinop .Osub (cl 0 tulong) (.Ecast (.Etempvar PI.x tlong) tulong) tulong)))))
+      (.Ssequence
+        .Sskip
+        (.Sset PI.w (.Ecast (.Etempvar PI.x tlong) tulong)))))
+
+abbrev putLen : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sset PI.len (ci 1 tint)))
+
+abbrev putT : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sset PI.t (.Ecast (ci 10 tint) tulong)))
+
+@[irreducible] def putCount : statement :=
+  (.Sloop
+    (.Ssequence
+      (.Ssequence
+        (.Ssequence
+          .Sskip
+          (.Sifthenelse (.Ebinop .Olt (.Etempvar PI.len tint) (ci 19 tint) tint)
+            (.Ssequence
+              .Sskip
+              (.Sset PI.tmp (.Ecast (.Ebinop .Oge (.Etempvar PI.w tulong) (.Etempvar PI.t tulong) tint) tbool)))
+            (.Sset PI.tmp (ci 0 tint))))
+        (.Sifthenelse (.Etempvar PI.tmp tint)
+          .Sskip
+          .Sbreak))
+      (.Ssequence
+        (.Ssequence
+          .Sskip
+          (.Sset PI.t (.Ebinop .Omul (.Etempvar PI.t tulong) (ci 10 tint) tulong)))
+        (.Ssequence
+          .Sskip
+          (.Sset PI.len (.Ebinop .Oadd (.Etempvar PI.len tint) (ci 1 tint) tint)))))
+    .Sskip)
+
+abbrev putI : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sset PI.i (.Ebinop .Oadd (.Etempvar PI.pos tint) (.Etempvar PI.len tint) tint)))
+
+@[irreducible] def putNl (ob : ident) : statement :=
+  (.Ssequence
+    .Sskip
+    (vst ob PI.i (ci 10 tint)))
+
+/-- `'0' + w % 10`, as an `unsigned char`. -/
+abbrev digitE : expr :=
+  .Ecast (.Ebinop .Oadd (ci 48 tint) (.Ebinop .Omod (.Etempvar PI.w tulong) (ci 10 tint) tulong) tulong) tuchar
+
+@[irreducible] def putDigits (ob : ident) : statement :=
+  (.Sloop
+    (.Ssequence
+      (.Ssequence
+        .Sskip
+        (.Sset PI.i (.Ebinop .Osub (.Etempvar PI.i tint) (ci 1 tint) tint)))
+      (.Ssequence
+        (.Ssequence
+          .Sskip
+          (vst ob PI.i digitE))
+        (.Ssequence
+          .Sskip
+          (.Sset PI.w (.Ebinop .Odiv (.Etempvar PI.w tulong) (ci 10 tint) tulong)))))
+    (.Ssequence
+      .Sskip
+      (.Sifthenelse (.Ebinop .Ogt (.Etempvar PI.i tint) (.Etempvar PI.pos tint) tint)
+        .Sskip
+        .Sbreak)))
+
+/-- The body of `nv_put` and of `nv_put_ints`'s loop, up to `tail`. -/
+def putCore (sw ob : ident) (tail : statement) : statement :=
+  .Ssequence (putFlush sw ob) (.Ssequence (putSign ob) (.Ssequence putLen (.Ssequence putT
+    (.Ssequence putCount (.Ssequence putI (.Ssequence (putNl ob) (.Ssequence (putDigits ob) tail)))))))
+
+/-- `pos + len + 1`. -/
+abbrev nextPos : expr :=
+  .Ebinop .Oadd (.Ebinop .Oadd (.Etempvar PI.pos tint) (.Etempvar PI.len tint) tint) (ci 1 tint) tint
+
+/-- `nv_put`'s Clight. -/
+def putBody (sw ob : ident) : statement :=
+  putCore sw ob (.Ssequence .Sskip (.Sreturn (some nextPos)))
+
+/-- `nv_put_ints`'s loop body. -/
+def putIntsStep (sw ob : ident) : statement :=
+  (.Ssequence
+    (.Ssequence
+      .Sskip
+      (.Sifthenelse (.Ebinop .Olt (.Etempvar PI.j tlong) (.Etempvar PI.n tlong) tint)
+        .Sskip
+        .Sbreak))
+    (.Ssequence
+      (.Ssequence
+        .Sskip
+        (.Sset PI.x (.Ecast (.Ederef (.Ebinop .Oadd (.Etempvar PI.a (tptr tint)) (.Etempvar PI.j tlong) (tptr tint)) tint) tlong)))
+      (putCore sw ob (.Ssequence .Sskip (.Sset PI.pos nextPos)))))
+
+/-- `nv_put_ints`'s Clight. -/
+def putIntsBody (sw ob : ident) : statement :=
+  (.Ssequence
+    (.Ssequence
+      (.Ssequence
+        .Sskip
+        (.Sset PI.j (.Ecast (ci 0 tint) tlong)))
+      (.Sloop
+        (putIntsStep sw ob)
+        (.Ssequence
+          .Sskip
+          (.Sset PI.j (.Ebinop .Oadd (.Etempvar PI.j tlong) (ci 1 tint) tlong)))))
+    (.Ssequence
+      .Sskip
+      (.Sreturn (some (.Etempvar PI.pos tint)))))
+
+/-- `nv_flush`'s Clight. -/
+def flushBody (sw ob : ident) : statement :=
+  (.Ssequence
+    .Sskip
+    (.Sifthenelse (.Ebinop .Ogt (.Etempvar PI.pos tint) (ci 0 tint) tint)
+      (.Ssequence
+        .Sskip
+        (swCall sw ob))
+      .Sskip))
+
+theorem dense_put_body :
+    Source.dense.fn.nv_put.fn_body = putBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf := by
+  unfold putBody putCore putFlush putSign putCount putNl putDigits; rfl
+
+theorem dense_put_ints_body :
+    Source.dense.fn.nv_put_ints.fn_body =
+      putIntsBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf := by
+  unfold putIntsBody putIntsStep putCore putFlush putSign putCount putNl putDigits; rfl
+
+theorem dense_flush_body :
+    Source.dense.fn.nv_flush.fn_body = flushBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf :=
+  rfl
+
+/-! ## Evaluation -/
+
+theorem after_after (Q : Post) (t1 t2 : trace) : (Q.after t1).after t2 = Q.after (t1 ++ t2) := by
+  simp only [Post.after, trace_append_assoc]
+
+theorem ir_lt' {a b : Int} (ha : InInt a) (hb : InInt b) :
+    Lib.Integers.Int.lt (ir a) (ir b) = decide (a < b) := ir_lt ha hb
+
+theorem cast_arr_ptr (b : block) (o : ptrofs) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vptr b o) (tarray vuchar 32768) (tptr vuchar) m = some (.Vptr b o) := rfl
+
+theorem cast_i_l (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vint n) tint tlong m = some (.Vlong (Cfrontend.Cop.cast_int_long .Signed n)) :=
+  rfl
+
+theorem lval_ob {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) :
+    Exec.lvalOfVar ge empty_env ob (tarray vuchar 32768) = some (E.bOb, Ptrofs.zero, .Full) := by
+  simp [Exec.lvalOfVar, empty_env, E.find_ob]
+
+theorem eval_obArr {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) (le : temp_env) (m : mem) :
+    Exec.evalExpr ge empty_env le m (obArr ob) = some (.Vptr E.bOb Ptrofs.zero) := by
+  simp [Exec.evalExpr, Exec.lvalOfVar, empty_env, E.find_ob, Exec.derefLoc,
+    Cfrontend.Ctypes.access_mode]
+
+/-- `nv_syswrite(nv_outbuf, pos)` with `pos = n`. -/
+theorem wp_sw {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (n : Nat) (hn : n ≤ nvCap)
+    (hpos : PTree.get PI.pos le = some (.Vint (ir n)))
+    (hQ : ∀ r, Q.normal [swEv ob n r] empty_env le m) :
+    Wp Statement.xi ge f (swCall sw ob) Q empty_env le m := by
+  refine wp_call (vf := .Vptr E.bSw Ptrofs.zero) (targs := [tptr vuchar, tlong]) (tres := .Tvoid)
+    (cc := cc_default) _ (swSpec ob E.bOb n) (sw_satisfies E n) rfl
+    (by simp [Exec.evalExpr, Exec.lvalOfVar, empty_env, E.find_sw,
+      Exec.derefLoc, Cfrontend.Ctypes.access_mode]) ?_
+    (by simp [Genv.find_funct, E.funct_sw]) rfl rfl ?_
+  · simp only [Exec.evalExprlist, eval_obArr E]
+    simp only [Exec.evalExpr, hpos, typeof, cast_arr_ptr, cast_i_l,
+      cast_int_long_ir (show InInt (n : Int) by unfold InInt nvCap at *; omega)]
+  · rintro t' v m' ⟨⟨r, rfl⟩, rfl, rfl⟩
+    exact hQ r
+
+/-- The test `pos > NV_CAP - 24` and the flush. -/
+theorem wp_putFlush {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (P : List Nat) (hP : P.length ≤ putMax)
+    (hpos : PTree.get PI.pos le = some (.Vint (ir P.length)))
+    (hQ : ∀ t le' (F B : List Nat), Wrote ob t P F (· < B.length) (fun i => B[i]!) → F ++ B = P →
+      B.length ≤ 32744 → PTree.get PI.pos le' = some (.Vint (ir B.length)) →
+      (∀ k, k ≠ PI.pos → PTree.get k le' = PTree.get k le) → Q.normal t empty_env le' m) :
+    Wp Statement.xi ge f (putFlush sw ob) Q empty_env le m := by
+  unfold putFlush
+  have hPm : P.length ≤ 32765 := hP
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  apply wp_if_eval
+  simp only [Exec.evalExpr, hpos, typeof, Exec.sub_ii, Exec.gt_ii, ir_sub,
+    ir_lt' (show InInt (32768 - 24) by unfold InInt; omega) (show InInt (P.length : Int) by unfold InInt; omega),
+    Exec.bool_of_bool]
+  by_cases hc : (32768 - 24 : Int) < P.length
+  · simp only [decide_eq_true hc, ↓reduceIte]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    refine wp_sw E P.length (by unfold putMax nvCap at *; omega) hpos fun r => ?_
+    simp only [Post.after]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, Post.after, E0_append, append_E0]
+    refine hQ _ _ P [] ((Wrote.flush ob (by unfold putMax nvCap at *; omega) r (fun _ => 0)).mono
+      (fun i h => absurd h (Nat.not_lt_zero i))) (by simp) (by simp) (by simp) ?_
+    · intro k hk; rw [temps_gso _ _ hk]
+  · simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    apply wp_skip
+    simp only [Post.after, E0_append, append_E0]
+    exact hQ [] le [] P (Wrote.start ob P) (by simp) (by omega) hpos (fun _ _ => rfl)
+
+theorem offset_at {ce : Cfrontend.Ctypes.composite_env} {p : Nat} (hp : p < 32768) :
+    offsetOf (Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr (Cfrontend.Ctypes.sizeof ce vuchar))
+      (Ptrofs.of_ints (ir p)))) = p := by
+  unfold offsetOf
+  rw [addr_elem Ptrofs.zero (Cfrontend.Ctypes.sizeof ce vuchar) .Mint8unsigned (base := 0) rfl rfl (by omega)
+    (by rw [show csize .Mint8unsigned = 1 from rfl]; omega)]
+  rw [elemOfs, intOfZ_zOfInt, show csize .Mint8unsigned = 1 from rfl]
+  omega
+
+theorem load_result_byte {b : Nat} (hb : b < 256) :
+    Val.load_result .Mint8unsigned (.Vint (ir b)) = .Vint (ir b) := by
+  show (Common.Values.val.Vint (Lib.Integers.Int.zero_ext (zOfInt 8) (ir b))) = _
+  rw [zext8 hb]
+
+/-- `nv_outbuf[k] = a` for `k` holding `p` and `a` the byte `b`. -/
+theorem wp_vst {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (k : ident) (p : Nat) (hp : p < 32768)
+    (hk : PTree.get k le = some (.Vint (ir p))) (a : expr) (b : Nat) (hb : b < 256) (v : Common.Values.val)
+    (ha : Exec.evalExpr ge empty_env le m a = some v)
+    (hc : Cfrontend.Cop.sem_cast v (typeof a) vuchar m = some (.Vint (ir b)))
+    (hQ : ∀ o, offsetOf o = p →
+      Q.normal [.Event_vstore .Mint8unsigned ob o (.EVint (ir b))] empty_env le m) :
+    Wp Statement.xi ge f (vst ob k a) Q empty_env le m := by
+  refine wp_builtin (vargs := [.Vptr E.bOb (Ptrofs.add Ptrofs.zero (Ptrofs.mul
+      (Ptrofs.repr (Cfrontend.Ctypes.sizeof ge.genv_cenv vuchar)) (Ptrofs.of_ints (ir p)))),
+      .Vint (ir b)]) (vres := .Vundef) (m' := m) ?_ ?_ (hQ _ (offset_at (ce := ge.genv_cenv) hp))
+  · simp only [Exec.evalExprlist, ha, hc]
+    simp only [Exec.evalExpr, Exec.evalLvalue, lval_ob E, hk, typeof, Exec.add_ai, Exec.cast_pp,
+      Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  · refine .volatile_store_sem_intro _ _ _ _ _ _ (.volatile_store_vol _ _ _ _ ob (.EVint (ir b)) _
+      E.volatile_ob E.find_ob ?_)
+    rw [load_result_byte hb]
+    exact .ev_match_int _
+
+theorem lt_l_i (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (y : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Olt (.Vlong x) tlong (.Vint y) tint m =
+      some (Val.of_bool (Lib.Integers.Int64.lt x (Cfrontend.Cop.cast_int_long .Signed y))) := rfl
+
+theorem lt0_lr {a : Int} (h1 : -2 ^ 63 ≤ a) (h2 : a < 2 ^ 63) :
+    Lib.Integers.Int64.lt (lr a) (Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 0))) =
+      decide (a < 0) := by
+  rw [cast_int_long_ir (by unfold InInt; omega)]
+  show WordCore.lt _ _ = _
+  rw [toBV_lt (by decide)]
+  apply decide_eq_decide.2
+  have e : ∀ b : Int, -2 ^ 63 ≤ b → b < 2 ^ 63 → (bv64 (lr b)).toInt = b := fun b h1 h2 => by
+    rw [bv64_repr, intOfZ_zOfInt, BitVec.toInt_ofInt]; apply Int.bmod_eq_of_le <;> omega
+  have := e a h1 h2
+  have h0 := e 0 (by decide) (by decide)
+  change (bv64 (lr a)).toInt < (bv64 (lr 0)).toInt ↔ _
+  rw [this, h0]
+
+theorem cast_l_ul (x : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vlong x) tlong tulong m = some (.Vlong x) := rfl
+
+theorem sub_ul (ce : Cfrontend.Ctypes.composite_env) (x y : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Osub (.Vlong x) tulong (.Vlong y) tulong m =
+      some (.Vlong (Lib.Integers.Int64.sub x y)) := rfl
+
+theorem lrI_sub (a b : Int) : Lib.Integers.Int64.sub (lr a) (lr b) = lr (a - b) := by
+  apply bv64_inj.1
+  simp only [bv64_sub, bv64_repr, intOfZ_zOfInt, Int.sub_eq_add_neg, BitVec.ofInt_add,
+    BitVec.ofInt_neg, BitVec.sub_eq_add_neg]
+
+theorem getD_append_left {A C : List Nat} {i : Nat} (h : i < A.length) : (A ++ C)[i]! = A[i]! := by
+  simp only [List.getElem!_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem getD_append_right {A C : List Nat} {i : Nat} (h : A.length ≤ i) :
+    (A ++ C)[i]! = C[i - A.length]! := by
+  simp only [List.getElem!_eq_getElem?_getD, List.getElem?_append_right h]
+
+/-- The sign: `-` if `x < 0`, nothing otherwise. -/
+def sgn (x : Int) : List Nat := if x < 0 then [45] else []
+
+/-- The sign, and `w = |x|`. -/
+theorem wp_putSign {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    {t0 : trace} {P F : List Nat} (Bf : List Nat) (hB : Bf.length ≤ 32744)
+    (hW : Wrote ob t0 P F (· < Bf.length) (fun i => Bf[i]!))
+    (hpos : PTree.get PI.pos le = some (.Vint (ir Bf.length)))
+    (hxv : PTree.get PI.x le = some (.Vlong (lr x)))
+    (hQ : ∀ t le', Wrote ob (t0 ++ t) P F (· < (Bf ++ sgn x).length) (fun i => (Bf ++ sgn x)[i]!) →
+      PTree.get PI.pos le' = some (.Vint (ir (Bf ++ sgn x).length)) →
+      PTree.get PI.w le' = some (.Vlong (lr x.natAbs)) →
+      (∀ k, k ≠ PI.pos → k ≠ PI.w → PTree.get k le' = PTree.get k le) →
+      Q.normal t empty_env le' m) :
+    Wp Statement.xi ge f (putSign ob) Q empty_env le m := by
+  unfold putSign
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  apply wp_if_eval
+  simp only [Exec.evalExpr, hxv, typeof, lt_l_i, lt0_lr hx1 hx2, Exec.bool_of_bool]
+  by_cases hneg : x < 0
+  · simp only [decide_eq_true hneg, ↓reduceIte]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    refine wp_vst E PI.pos Bf.length (by omega) hpos (ci 45 tint) 45 (by decide) _ rfl
+      (by simp only [typeof, Exec.cast_i_uc]
+          exact congrArg (fun z => some (Common.Values.val.Vint z)) (zext8 (b := 45) (by decide)))
+      fun o ho => ?_
+    simp only [Post.after]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hpos, typeof, Exec.add_ii, ir_add, Post.after]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gso _ _ (show PI.x ≠ PI.pos by decide), hxv, typeof, cast_l_ul,
+      sub_ul, Post.after, E0_append, append_E0]
+    have hsg : sgn x = [45] := by simp [sgn, hneg]
+    refine hQ _ _ ?_ ?_ ?_ ?_
+    · have := (hW.store ho (by unfold nvCap; omega) (show 45 < 256 by decide))
+      refine (this.mono fun i hi => ?_)
+      rw [hsg] at hi ⊢
+      simp only [List.length_append, List.length_singleton] at hi
+      by_cases hij : i = Bf.length
+      · subst hij
+        refine ⟨.inr rfl, ?_⟩
+        rw [ite_eq_left rfl, getD_append_right (Nat.le_refl _), Nat.sub_self]; rfl
+      · refine ⟨.inl (by omega), ?_⟩
+        rw [ite_eq_right hij, getD_append_left (by omega)]
+    · rw [temps_gso _ _ (by decide), temps_gss, hsg]
+      simp only [List.length_append, List.length_singleton]
+      congr 3
+    · rw [temps_gss, show Lib.Integers.Int64.repr (zOfInt 0) = lr 0 from rfl, lrI_sub]
+      congr 3; omega
+    · intro k h1 h2
+      rw [temps_gso _ _ h2, temps_gso _ _ h1]
+  · simp only [decide_eq_false hneg, Bool.false_eq_true, ↓reduceIte]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hxv, typeof, cast_l_ul, Post.after, E0_append, append_E0]
+    have hsg : sgn x = [] := by simp [sgn, hneg]
+    refine hQ _ _ ?_ ?_ ?_ ?_
+    · rw [hsg, List.append_nil]; simpa using hW
+    · rw [temps_gso _ _ (by decide), hsg, List.append_nil, hpos]
+    · rw [temps_gss]; congr 3; omega
+    · intro k _ h2
+      rw [temps_gso _ _ h2]
+
+theorem lrI_mul (a b : Int) : Lib.Integers.Int64.mul (lr a) (lr b) = lr (a * b) := by
+  apply bv64_inj.1
+  simp only [bv64_mul, bv64_repr, intOfZ_zOfInt, ← BitVec.ofInt_mul]
+
+theorem lrI_add (a b : Int) : Lib.Integers.Int64.add (lr a) (lr b) = lr (a + b) := by
+  apply bv64_inj.1
+  simp only [bv64_add, bv64_repr, intOfZ_zOfInt, ← BitVec.ofInt_add]
+
+theorem toNat_lrN {a : Nat} (h : a < 2 ^ 64) : (bv64 (lr a)).toNat = a := by
+  rw [bv64_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+
+theorem c10 : Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 10)) = lr ((10 : Nat) : Int) :=
+  cast_int_long_ir (by unfold InInt; omega)
+
+theorem ge_ul (ce : Cfrontend.Ctypes.composite_env) (x y : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Oge (.Vlong x) tulong (.Vlong y) tulong m =
+      some (Val.of_bool (!Lib.Integers.Int64.ltu x y)) := rfl
+
+theorem mul_ul_i (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Omul (.Vlong x) tulong (.Vint n) tint m =
+      some (.Vlong (Lib.Integers.Int64.mul x (Cfrontend.Cop.cast_int_long .Signed n))) := rfl
+
+theorem cast_i_ul (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vint n) tint tulong m = some (.Vlong (Cfrontend.Cop.cast_int_long .Signed n)) :=
+  rfl
+
+theorem ltu_lr {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    Lib.Integers.Int64.ltu (lr a) (lr b) = decide (a < b) := by
+  rw [bv64_ltu, toNat_lrN ha, toNat_lrN hb]
+
+theorem tbool_true (m : mem) :
+    Cfrontend.Cop.sem_cast (Val.of_bool true) tint tbool m = some (.Vint Lib.Integers.Int.one) := rfl
+
+theorem tbool_false (m : mem) :
+    Cfrontend.Cop.sem_cast (Val.of_bool false) tint tbool m = some (.Vint Lib.Integers.Int.zero) := rfl
+
+theorem bool_one (m : mem) : Cfrontend.Cop.bool_val (.Vint Lib.Integers.Int.one) tint m = some true := rfl
+
+theorem bool_zero (m : mem) : Cfrontend.Cop.bool_val (.Vint Lib.Integers.Int.zero) tint m = some false := rfl
+
+theorem bool_ci0 (m : mem) :
+    Cfrontend.Cop.bool_val (.Vint (Lib.Integers.Int.repr (zOfInt 0))) tint m = some false := rfl
+
+theorem lsb_length_le {n : Nat} (hn : n ≤ 2 ^ 63) : (lsb n).length ≤ 19 :=
+  length_lsb_le n 19 (by decide) (by omega)
+
+/-- For `j ≥ 1`, `w ≥ 10^j` exactly while `j` is below the number of digits. -/
+theorem ge_pow_iff {N j : Nat} (hj : 0 < j) : 10 ^ j ≤ N ↔ j < (lsb N).length := by
+  have h := div_pow_eq_zero N j hj
+  have h2 : N / 10 ^ j = 0 ↔ N < 10 ^ j := Nat.div_eq_zero_iff_lt (Nat.pow_pos (by decide))
+  constructor
+  · intro h1
+    rcases Nat.lt_or_ge j (lsb N).length with h3 | h3
+    · exact h3
+    · have := h2.1 (h.2 h3); omega
+  · intro h1
+    rcases Nat.lt_or_ge N (10 ^ j) with h3 | h3
+    · have := h.1 (h2.2 h3); omega
+    · exact h3
+
+/-- The count loop: `len` becomes the number of digits of `w`. -/
+theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : mem} (N : Nat)
+    (hN : N ≤ 2 ^ 63)
+    (hw : PTree.get PI.w le = some (.Vlong (lr N))) (hl : PTree.get PI.len le = some (.Vint (ir 1)))
+    (ht : PTree.get PI.t le = some (.Vlong (lr 10)))
+    (hQ : ∀ le', PTree.get PI.len le' = some (.Vint (ir (lsb N).length)) →
+      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ PI.tmp → PTree.get k le' = PTree.get k le) →
+      Q.normal E0 empty_env le' m) :
+    Wp Statement.xi ge f putCount Q empty_env le m := by
+  unfold putCount
+  let L := (lsb N).length
+  have hL : 0 < L := length_lsb_pos N
+  have hL19 : L ≤ 19 := lsb_length_le hN
+  have hpow : ∀ j, j ≤ 19 → 10 ^ j < 2 ^ 64 := fun j hj =>
+    Nat.lt_of_le_of_lt (Nat.pow_le_pow_right (by decide) hj) (by decide)
+  let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = empty_env ∧
+    m' = m ∧ ∃ j, 1 ≤ j ∧ j ≤ L ∧ r = L - j ∧ PTree.get PI.len le' = some (.Vint (ir j)) ∧
+      PTree.get PI.t le' = some (.Vlong (lr (10 ^ j : Nat))) ∧
+      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ PI.tmp → PTree.get k le' = PTree.get k le)
+  refine wp_loop (I := I) (J := fun r t e' le' m' => ∃ r', r' < r ∧ I r' t e' le' m') (n := L - 1) ?_ ?_
+    ⟨rfl, rfl, rfl, 1, Nat.le_refl _, hL, rfl, hl, by simpa using ht, fun _ _ _ _ => rfl⟩
+  · rintro r t e' le' m' ⟨rfl, rfl, rfl, j, hj1, hjL, rfl, hl', ht', ho⟩
+    have hw' : PTree.get PI.w le' = some (.Vlong (lr N)) := by rw [ho _ (by decide) (by decide) (by decide), hw]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hl', typeof, Exec.lt_ii, ir_lt' (show InInt (j : Int) by unfold InInt; omega)
+      (show InInt 19 by unfold InInt; omega), Exec.bool_of_bool]
+    by_cases hlt : j < L
+    · have hge : 10 ^ j ≤ N := (ge_pow_iff (by omega)).2 hlt
+      simp only [show (j : Int) < 19 by omega, decide_true, ↓reduceIte]
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hw', ht', typeof, ge_ul, ltu_lr (show N < 2 ^ 64 by omega) (hpow j (by omega)),
+        show ¬ N < 10 ^ j by omega, decide_false, Bool.not_false, tbool_true, Post.after, E0_append]
+      apply wp_if_eval
+      simp only [Exec.evalExpr, temps_gss, typeof, bool_one, ↓reduceIte]
+      apply wp_skip
+      simp only [Post.after, E0_append]
+      apply wp_seq; simp only [seqPost]
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      apply wp_set_eval
+      simp only [Exec.evalExpr, temps_gso _ _ (show PI.t ≠ PI.tmp by decide), ht', typeof, mul_ul_i, c10,
+        lrI_mul, Post.after, E0_append]
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      apply wp_set_eval
+      simp only [Exec.evalExpr, temps_gso _ _ (show PI.len ≠ PI.t by decide),
+        temps_gso _ _ (show PI.len ≠ PI.tmp by decide), hl', typeof, Exec.add_ii, ir_add, Post.after,
+        E0_append]
+      refine ⟨L - (j + 1), by omega, rfl, rfl, rfl, j + 1, by omega, by omega, rfl, ?_, ?_, ?_⟩
+      · rw [temps_gss]; congr 3
+      · rw [temps_gso _ _ (by decide), temps_gss]; congr 3
+      · intro k h1 h2 h3
+        rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
+        exact ho k h1 h2 h3
+    · have hjL' : j = L := by omega
+      have hng : ¬ 10 ^ j ≤ N := fun h => hlt ((ge_pow_iff (by omega)).1 h)
+      by_cases h19 : j < 19
+      · simp only [show (j : Int) < 19 by omega, decide_true, ↓reduceIte]
+        apply wp_seq; simp only [seqPost]
+        apply wp_skip
+        apply wp_set_eval
+        simp only [Exec.evalExpr, hw', ht', typeof, ge_ul, ltu_lr (show N < 2 ^ 64 by omega) (hpow j (by omega)),
+          show N < 10 ^ j by omega, decide_true, Bool.not_true, tbool_false, Post.after, E0_append]
+        apply wp_if_eval
+        simp only [Exec.evalExpr, temps_gss, typeof, bool_zero, Bool.false_eq_true, ↓reduceIte]
+        apply wp_break
+        simp only [Post.after, E0_append]
+        refine hQ _ ?_ ?_
+        · rw [temps_gso _ _ (by decide), hl', hjL']
+        · intro k h1 h2 h3
+          rw [temps_gso _ _ h3]
+          exact ho k h1 h2 h3
+      · simp only [show ¬ (j : Int) < 19 by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
+        apply wp_set_eval
+        simp only [Exec.evalExpr, Post.after, E0_append]
+        apply wp_if_eval
+        simp only [Exec.evalExpr, temps_gss, typeof, bool_ci0, Bool.false_eq_true, ↓reduceIte]
+        apply wp_break
+        simp only [Post.after, E0_append]
+        refine hQ _ ?_ ?_
+        · rw [temps_gso _ _ (by decide), hl', hjL']
+        · intro k h1 h2 h3
+          rw [temps_gso _ _ h3]
+          exact ho k h1 h2 h3
+  · rintro r t e' le' m' ⟨r', hr', hI⟩
+    apply wp_skip
+    exact ⟨r', hr', by simpa using hI⟩
 
 theorem divu_lr {a b : Nat} (ha : a < 2 ^ 64) (hb : 0 < b) (hb2 : b < 2 ^ 64) :
     Lib.Integers.Int64.divu (lr a) (lr b) = lr ((a / b : Nat) : Int) := by
@@ -176,124 +682,14 @@ theorem modu_lr {a b : Nat} (ha : a < 2 ^ 64) (hb : 0 < b) (hb2 : b < 2 ^ 64) :
     intOfZ_Int64_unsigned, intOfZ_Int64_unsigned, toNat_lrN ha, toNat_lrN hb2, bv64_repr, intOfZ_zOfInt]
   rfl
 
-theorem foldl_lt : ∀ (l : List Nat) (init k : Nat), (∀ d ∈ l, d < 10) → init < 10 ^ k →
-    l.foldl (fun v d => v * 10 + d) init < 10 ^ (k + l.length)
-  | [], _, _, _, h => by simpa using h
-  | d :: l, init, k, hl, h => by
-    simp only [List.foldl_cons, List.length_cons]
-    have hd := hl d (by simp)
-    have : (init + 1) * 10 ≤ 10 ^ k * 10 := Nat.mul_le_mul_right _ h
-    have h2 : init * 10 + d < 10 ^ (k + 1) := by rw [Nat.pow_succ]; omega
-    have := foldl_lt l (init * 10 + d) (k + 1) (fun x hx => hl x (by simp [hx])) h2
-    rwa [show k + 1 + l.length = k + (l.length + 1) by omega] at this
-
-theorem val_lt (l : List Nat) (h : ∀ d ∈ l, d < 10) : val l < 10 ^ l.length := by
-  have := foldl_lt l 0 0 h (by decide)
-  simpa [val] using this
-
-theorem c10 : Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 10)) = lr ((10 : Nat) : Int) :=
-  cast_int_long_ir (by unfold InInt; omega)
-
-theorem lsb_length_le {n : Nat} (hn : n ≤ 2 ^ 63) : (lsb n).length ≤ 19 :=
-  length_lsb_le n 19 (by decide) (by omega)
-
-theorem val_take_lt {n j : Nat} (hn : n ≤ 2 ^ 63) : val ((lsb n).take j) < 2 ^ 64 := by
-  have h := val_lt ((lsb n).take j) (fun d hd => lsb_lt n d (List.mem_of_mem_take hd))
-  have hl : ((lsb n).take j).length ≤ 19 := by
-    rw [List.length_take]; have := lsb_length_le hn; omega
-  have : 10 ^ ((lsb n).take j).length ≤ 10 ^ 19 := Nat.pow_le_pow_right (by decide) hl
-  have : (10 : Nat) ^ 19 < 2 ^ 64 := by decide
-  omega
-
-theorem eq0_lr {a : Nat} (ha : a < 2 ^ 64) :
-    Lib.Integers.Int64.eq (lr a) (Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 0))) =
-      decide (a = 0) := by
-  rw [cast_int_long_ir (by unfold InInt; omega), bv64_eq]
-  apply decide_eq_decide.2
-  constructor
-  · intro h; have := congrArg BitVec.toNat h
-    rw [toNat_lrN ha, show (0 : Int) = ((0 : Nat) : Int) from rfl, toNat_lrN (by decide)] at this
-    exact this
-  · rintro rfl; rfl
-
-macro "wsx" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| repeat (first
-  | (apply wp_seq; try simp only [seqPost, Post.after])
-  | (apply wp_skip; try simp only [seqPost, Post.after, E0_append, append_E0])
-  | (apply wp_set_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
-      temps_gss, temps_gso, typeof, $hs,*, cop, decide_eq_true,
-      decide_eq_false, Bool.not_true, Bool.not_false, ite_true, ite_false, Bool.false_eq_true, reduceIte])
-  | (apply wp_if_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
-      temps_gss, temps_gso, typeof, $hs,*, cop, decide_eq_true,
-      decide_eq_false, Bool.not_true, Bool.not_false, ite_true, ite_false, Bool.false_eq_true, reduceIte])))
-
-/-- The `do` loop: `v` gets the digits of `n` reversed, `cnt` their number. -/
-theorem wp_l1 {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : mem} (n : Nat)
-    (hn : n ≤ 2 ^ 63)
-    (hw : PTree.get W.w le = some (.Vlong (lr n))) (hv : PTree.get W.v le = some (.Vlong (lr 0)))
-    (hc : PTree.get W.cnt le = some (.Vint (ir 0)))
-    (hQ : ∀ le', PTree.get W.v le' = some (.Vlong (lr (val (lsb n)))) →
-      PTree.get W.cnt le' = some (.Vint (ir (lsb n).length)) →
-      (∀ k, k ≠ W.w → k ≠ W.v → k ≠ W.cnt → PTree.get k le' = PTree.get k le) →
-      Q.normal E0 empty_env le' m) :
-    Wp Statement.xi ge f wrL1 Q empty_env le m := by
-  unfold wrL1
-  let L := (lsb n).length
-  let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = empty_env ∧
-    m' = m ∧ ∃ j, j < L ∧ r = L - j ∧ PTree.get W.w le' = some (.Vlong (lr (n / 10 ^ j : Nat))) ∧
-      PTree.get W.v le' = some (.Vlong (lr (val ((lsb n).take j)))) ∧
-      PTree.get W.cnt le' = some (.Vint (ir j)) ∧
-      ∀ k, k ≠ W.w → k ≠ W.v → k ≠ W.cnt → PTree.get k le' = PTree.get k le
-  let J := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = empty_env ∧
-    m' = m ∧ ∃ j, j < L ∧ r = L - j ∧ PTree.get W.w le' = some (.Vlong (lr (n / 10 ^ (j + 1) : Nat))) ∧
-      PTree.get W.v le' = some (.Vlong (lr (val ((lsb n).take (j + 1))))) ∧
-      PTree.get W.cnt le' = some (.Vint (ir (j + 1 : Nat))) ∧
-      ∀ k, k ≠ W.w → k ≠ W.v → k ≠ W.cnt → PTree.get k le' = PTree.get k le
-  have hL : 0 < L := length_lsb_pos n
-  have hL19 : L ≤ 19 := lsb_length_le hn
-  refine wp_loop (I := I) (J := J) (n := L) ?_ ?_
-    ⟨rfl, rfl, rfl, 0, hL, rfl, by simpa using hw, by simpa [val_nil] using hv, by simpa using hc,
-      fun _ _ _ _ => rfl⟩
-  · rintro r t e' le' m' ⟨rfl, rfl, rfl, j, hj, rfl, hw', hv', hc', ho⟩
-    wsx [hw', hv', hc']
-    have hW : n / 10 ^ j < 2 ^ 64 := by
-      have := Nat.div_le_self n (10 ^ j); omega
-    refine ⟨rfl, rfl, rfl, j, hj, rfl, ?_, ?_, ?_, ?_⟩
-    · simp (config := {decide := true}) only [temps_gso, temps_gss]
-      refine congrArg (fun z => some (Vlong z)) ?_
-      show Lib.Integers.Int64.divu _ _ = _
-      rw [c10, divu_lr hW (by decide) (by decide), Nat.pow_succ, Nat.div_div_eq_div_mul]
-    · simp (config := {decide := true}) only [temps_gso, temps_gss]
-      refine congrArg (fun z => some (Vlong z)) ?_
-      show Lib.Integers.Int64.add (Lib.Integers.Int64.mul _ _) _ = _
-      rw [c10, modu_lr hW (by decide) (by decide), lrI_mul, lrI_add, List.take_succ_eq_append_getElem hj,
-        val_append_one, lsb_get n j hj]
-      push_cast; rfl
-    · simp (config := {decide := true}) only [temps_gso, temps_gss, ir_add]
-      congr 3
-    · intro k h1 h2 h3
-      simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
-      exact ho k h1 h2 h3
-  · rintro r t e' le' m' ⟨rfl, rfl, rfl, j, hj, rfl, hw', hv', hc', ho⟩
-    have hW : n / 10 ^ (j + 1) < 2 ^ 64 := by
-      have := Nat.div_le_self n (10 ^ (j + 1)); omega
-    wsx [hw', eq0_lr hW]
-    have hz := div_pow_eq_zero n (j + 1) (by omega)
-    by_cases hlt : j + 1 < L
-    · have hne : n / 10 ^ (j + 1) ≠ 0 := fun h => by have := hz.1 h; omega
-      simp only [hne, decide_false, Bool.not_false, ite_true]
-      apply wp_skip
-      exact ⟨L - (j + 1), by omega, rfl, rfl, rfl, j + 1, hlt, rfl, hw', hv', hc', ho⟩
-    · have he : n / 10 ^ (j + 1) = 0 := hz.2 (by omega)
-      simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
-      apply wp_break
-      have hjL : j + 1 = L := by omega
-      rw [hjL, List.take_of_length_le (Nat.le_refl _)] at hv'
-      rw [hjL] at hc'
-      exact hQ le' hv' hc' ho
-
 theorem mod10_ul (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (m : mem) :
     Cfrontend.Cop.sem_binary_operation ce .Omod (.Vlong x) tulong (.Vint (Lib.Integers.Int.repr (zOfInt 10))) tint m =
       some (.Vlong (Lib.Integers.Int64.modu x (lr ((10 : Nat) : Int)))) := by
+  rw [← c10]; rfl
+
+theorem div10_ul (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Odiv (.Vlong x) tulong (.Vint (Lib.Integers.Int.repr (zOfInt 10))) tint m =
+      some (.Vlong (Lib.Integers.Int64.divu x (lr ((10 : Nat) : Int)))) := by
   rw [← c10]; rfl
 
 theorem add48_ul (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (m : mem) :
@@ -302,192 +698,317 @@ theorem add48_ul (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) 
   rw [show lr ((48 : Nat) : Int) = Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 48)) from
     (cast_int_long_ir (by unfold InInt; omega)).symm]; rfl
 
-theorem cast_ul_i (x : Lib.Integers.int64) (m : mem) :
-    Cfrontend.Cop.sem_cast (.Vlong x) tulong tint m =
-      some (.Vint (Lib.Integers.Int.repr (Lib.Integers.Int64.unsigned x))) := rfl
+theorem cast_ul_uc (x : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vlong x) tulong tuchar m =
+      some (.Vint (Lib.Integers.Int.zero_ext (zOfInt 8) (Lib.Integers.Int.repr (Lib.Integers.Int64.unsigned x)))) :=
+  rfl
 
-theorem cast_i_i (x : Lib.Integers.int) (m : mem) :
-    Cfrontend.Cop.sem_cast (.Vint x) tint tint m = some (.Vint x) := rfl
-
-theorem lrN_add (a b : Nat) : Lib.Integers.Int64.add (lr a) (lr b) = lr ((a + b : Nat) : Int) := by
-  rw [lrI_add]; push_cast; rfl
+theorem cast_uc_vuc (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vint n) tuchar vuchar m = some (.Vint (Lib.Integers.Int.zero_ext (zOfInt 8) n)) :=
+  rfl
 
 theorem unsigned_lr {a : Nat} (ha : a < 2 ^ 64) : Lib.Integers.Int64.unsigned (lr a) = zOfInt a := by
   apply intOfZ_injective; rw [intOfZ_Int64_unsigned, toNat_lrN ha, intOfZ_zOfInt]
 
-/-- The printing loop: the digits of `v`, least significant first, `cnt` of them. -/
-theorem wp_l2 {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} (n : Nat) (hn : n ≤ 2 ^ 63)
-    (hv : PTree.get W.v le = some (.Vlong (lr (val (lsb n)))))
-    (hc : PTree.get W.cnt le = some (.Vint (ir (lsb n).length)))
-    (hQ : ∀ t le', Putcs t ((lsb n).reverse.map (48 + ·)) →
-      (∀ k, k ≠ W.v → k ≠ W.cnt → PTree.get k le' = PTree.get k le) →
+theorem lrN_add (a b : Nat) : Lib.Integers.Int64.add (lr a) (lr b) = lr ((a + b : Nat) : Int) := by
+  rw [lrI_add]; push_cast; rfl
+
+/-- `'0' + w % 10`, for `w` holding `V`. -/
+theorem eval_digit {ge : genv} {le : temp_env} {m : mem} {V : Nat} (hV : V < 2 ^ 64)
+    (hw : PTree.get PI.w le = some (.Vlong (lr V))) :
+    Exec.evalExpr ge empty_env le m digitE =
+      some (.Vint (Lib.Integers.Int.zero_ext (zOfInt 8) (ir (48 + V % 10 : Nat)))) := by
+  have hd : V % 10 < 10 := Nat.mod_lt _ (by decide)
+  simp only [Exec.evalExpr, hw, typeof, mod10_ul, modu_lr (b := 10) hV (by decide) (by decide), add48_ul,
+    lrN_add, cast_ul_uc, unsigned_lr (show 48 + V % 10 < 2 ^ 64 by omega)]
+
+theorem cast_digit {V : Nat} (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vint (Lib.Integers.Int.zero_ext (zOfInt 8) (ir (48 + V % 10 : Nat))))
+      (typeof digitE) vuchar m = some (.Vint (ir (48 + V % 10 : Nat))) := by
+  have hd : V % 10 < 10 := Nat.mod_lt _ (by decide)
+  rw [show typeof digitE = tuchar from rfl, cast_uc_vuc, zext8 (by omega), zext8 (by omega)]
+
+/-- The pending bytes after `nv_put` stores the digits of `N` after `B`. -/
+def lineT (B : List Nat) (N : Nat) : List Nat := B ++ (dig N).map (48 + ·) ++ [10]
+
+theorem length_dig (N : Nat) : (dig N).length = (lsb N).length := by
+  rw [dig_eq_reverse_lsb, List.length_reverse]
+
+theorem length_lineT (B : List Nat) (N : Nat) : (lineT B N).length = B.length + (lsb N).length + 1 := by
+  simp [lineT, length_dig]; omega
+
+theorem lineT_lt {B : List Nat} {N q : Nat} (h : q < B.length) : (lineT B N)[q]! = B[q]! := by
+  rw [lineT, List.append_assoc, getD_append_left h]
+
+theorem lineT_nl (B : List Nat) (N : Nat) : (lineT B N)[B.length + (lsb N).length]! = 10 := by
+  rw [lineT, getD_append_right (by simp [length_dig])]
+  simp [length_dig]
+
+theorem lineT_digit (B : List Nat) {N k : Nat} (hk : k < (lsb N).length) :
+    (lineT B N)[B.length + (lsb N).length - 1 - k]! = 48 + N / 10 ^ k % 10 := by
+  rw [lineT, List.append_assoc, getD_append_right (by omega),
+    getD_append_left (by simp [length_dig]; omega)]
+  have hl : (lsb N).length - 1 - k < ((dig N).map (48 + ·)).length := by simp [length_dig]; omega
+  rw [show B.length + (lsb N).length - 1 - k - B.length = (lsb N).length - 1 - k by omega,
+    List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some, List.getElem_map]
+  congr 1
+  simp only [dig_eq_reverse_lsb, List.getElem_reverse]
+  rw [lsb_get N _ (by omega)]
+  congr 3
+  omega
+
+theorem lineT_le (B : List Nat) (N : Nat) (hB : ∀ c ∈ B, c < 256) : ∀ c ∈ lineT B N, c < 256 := by
+  intro c hc
+  simp only [lineT, List.mem_append, List.mem_map, List.mem_singleton] at hc
+  rcases hc with (hc | ⟨d, hd, rfl⟩) | rfl
+  · exact hB c hc
+  · have := dig_lt N d hd; omega
+  · decide
+
+theorem sub_ii' (ce : Cfrontend.Ctypes.composite_env) (x y : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Osub (.Vint x) tint (.Vint y) tint m =
+      some (.Vint (Lib.Integers.Int.sub x y)) := rfl
+
+/-- The digit loop: the digits of `N` from the last, before the newline at `B.length + L`. -/
+theorem wp_putDigits {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} {t0 : trace} {P F : List Nat} (B : List Nat) (N : Nat)
+    (hN : N ≤ 2 ^ 63) (hB : B.length ≤ 32745)
+    (hW : Wrote ob t0 P F (fun q => q < B.length ∨ q = B.length + (lsb N).length)
+      (fun q => (lineT B N)[q]!))
+    (hi : PTree.get PI.i le = some (.Vint (ir (B.length + (lsb N).length : Nat))))
+    (hpos : PTree.get PI.pos le = some (.Vint (ir B.length)))
+    (hw : PTree.get PI.w le = some (.Vlong (lr N)))
+    (hQ : ∀ t le', Wrote ob (t0 ++ t) P F (· < (lineT B N).length) (fun q => (lineT B N)[q]!) →
+      (∀ k, k ≠ PI.i → k ≠ PI.w → PTree.get k le' = PTree.get k le) →
       Q.normal t empty_env le' m) :
-    Wp Statement.xi ge f (wrL2 putc) Q empty_env le m := by
-  unfold wrL2
-  let l := lsb n
+    Wp Statement.xi ge f (putDigits ob) Q empty_env le m := by
+  unfold putDigits
+  let L := (lsb N).length
+  let p0 := B.length
+  have hL : 0 < L := length_lsb_pos N
+  have hL19 : L ≤ 19 := lsb_length_le hN
+  let K := fun (k q : Nat) => q < p0 ∨ (p0 + L - k ≤ q ∧ q ≤ p0 + L)
   let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
-    m' = m ∧ r ≤ l.length ∧ PTree.get W.v le' = some (.Vlong (lr (val (l.take r)))) ∧
-      PTree.get W.cnt le' = some (.Vint (ir r)) ∧ Putcs t ((l.drop r).reverse.map (48 + ·)) ∧
-      ∀ k, k ≠ W.v → k ≠ W.cnt → PTree.get k le' = PTree.get k le
-  have hL19 : l.length ≤ 19 := lsb_length_le hn
-  refine wp_loop (I := I) (J := fun r t e' le' m' => 0 < r ∧ I (r - 1) t e' le' m') (n := l.length) ?_ ?_
-    ⟨rfl, rfl, Nat.le_refl _, by simpa [List.take_of_length_le] using hv, hc, by simp only [List.drop_length, List.reverse_nil, List.map_nil]; exact Putcs.nil,
-      fun _ _ _ => rfl⟩
-  · rintro r t e' le' m' ⟨rfl, rfl, hr, hv', hc', hp, ho⟩
-    wsx [hv', hc', byte_gt]
-    cases r with
-    | zero =>
-      simp only [Int.natCast_zero, Int.lt_irrefl, decide_false, Bool.false_eq_true, ite_false]
-      apply wp_break
-      simp only [List.drop_zero] at hp
-      simpa using hQ t le' hp ho
-    | succ k =>
-      simp only [show (0 : Int) < ((k + 1 : Nat) : Int) by omega, decide_true, ite_true]
-      apply wp_skip
-      have hk : k < l.length := by omega
-      have hV : val (l.take (k + 1)) < 2 ^ 64 := val_take_lt hn
-      have hVe : val (l.take (k + 1)) = val (l.take k) * 10 + l[k] := by
-        rw [List.take_succ_eq_append_getElem hk, val_append_one]
-      have hd : l[k] < 10 := lsb_lt n _ (List.getElem_mem hk)
-      wsx [hv']
-      refine wp_putc S (48 + l[k]) ?_ ?_
-      · have hm : val (l.take (k + 1)) % 10 = l[k] := by rw [hVe]; omega
-        simp only [Exec.evalExprlist, Exec.evalExpr, hv', typeof, mod10_ul, add48_ul, cast_ul_i, cast_i_i,
-          modu_lr (b := 10) hV (by decide) (by decide), hm, lrN_add, unsigned_lr (show 48 + l[k] < 2 ^ 64 by omega)]
-      · intro rr
-        wsx [hv', hc', c10]
-        refine ⟨by omega, rfl, rfl, by omega, ?_, ?_, ?_, ?_⟩
-        · simp (config := {decide := true}) only [temps_gso, temps_gss]
-          refine congrArg (fun z => some (Vlong z)) ?_
-          show Lib.Integers.Int64.divu _ _ = _
-          rw [divu_lr hV (by decide) (by decide), hVe, Nat.add_sub_cancel]
-          congr 2; omega
-        · simp only [temps_gss, ir_sub]
-          congr 3; omega
-        · have hdrop : (l.drop k).reverse = (l.drop (k + 1)).reverse ++ [l[k]] := by
-            rw [List.drop_eq_getElem_cons hk, List.reverse_cons]
-          have := hp.append (.cons (48 + l[k]) rr .nil)
-          rw [Nat.add_sub_cancel, hdrop, List.map_append]
-          exact this
-        · intro k' h1 h2
-          simp only [temps_gso _ _ h1, temps_gso _ _ h2]
-          exact ho k' h1 h2
-  · rintro r t e' le' m' hJ
+    m' = m ∧ ∃ k, k < L ∧ r = L - k ∧ PTree.get PI.i le' = some (.Vint (ir (p0 + L - k : Nat))) ∧
+      PTree.get PI.w le' = some (.Vlong (lr (N / 10 ^ k : Nat))) ∧
+      Wrote ob (t0 ++ t) P F (K k) (fun q => (lineT B N)[q]!) ∧
+      (∀ k', k' ≠ PI.i → k' ≠ PI.w → PTree.get k' le' = PTree.get k' le)
+  let J := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
+    m' = m ∧ ∃ k, k < L ∧ r = L - k ∧ PTree.get PI.i le' = some (.Vint (ir (p0 + L - (k + 1) : Nat))) ∧
+      PTree.get PI.w le' = some (.Vlong (lr (N / 10 ^ (k + 1) : Nat))) ∧
+      Wrote ob (t0 ++ t) P F (K (k + 1)) (fun q => (lineT B N)[q]!) ∧
+      (∀ k', k' ≠ PI.i → k' ≠ PI.w → PTree.get k' le' = PTree.get k' le)
+  have hpow : ∀ k, N / 10 ^ k < 2 ^ 64 := fun k => by
+    have := Nat.div_le_self N (10 ^ k); omega
+  refine wp_loop (I := I) (J := J) (n := L) ?_ ?_
+    ⟨rfl, rfl, 0, hL, rfl, by simpa using hi, by simpa using hw,
+      (by rw [append_E0]; exact hW.mono fun q hq => ⟨by omega, rfl⟩), fun _ _ _ => rfl⟩
+  · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hi', hw', hW', ho⟩
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
     apply wp_skip
-    exact ⟨r - 1, by omega, by simpa using hJ.2⟩
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hi', typeof, sub_ii', ir_sub, Post.after, E0_append]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    have hq : ((p0 + L - k : Nat) : Int) - 1 = ((p0 + L - 1 - k : Nat) : Int) := by omega
+    rw [hq]
+    have hw'' : PTree.get PI.w (PTree.set PI.i (.Vint (ir (p0 + L - 1 - k : Nat))) le') =
+        some (.Vlong (lr (N / 10 ^ k : Nat))) := by rw [temps_gso _ _ (by decide), hw']
+    refine wp_vst E PI.i (p0 + L - 1 - k) (by omega) (temps_gss _ _ _) digitE
+      (48 + N / 10 ^ k % 10) (by have := Nat.mod_lt (N / 10 ^ k) (show 10 > 0 by decide); omega) _
+      (eval_digit (hpow k) hw'') (cast_digit _) fun o ho' => ?_
+    simp only [Post.after]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hw'', typeof, div10_ul, divu_lr (hpow k) (show 0 < 10 by decide)
+      (show 10 < 2 ^ 64 by decide), Post.after, E0_append, append_E0]
+    refine ⟨rfl, rfl, k, hk, rfl, ?_, ?_, ?_, ?_⟩
+    · rw [temps_gso _ _ (by decide), temps_gss]; congr 4; omega
+    · rw [temps_gss, Nat.pow_succ, ← Nat.div_div_eq_div_mul]
+    · rw [← trace_append_assoc]
+      refine (hW'.store ho' (by unfold nvCap; omega)
+        (by have := Nat.mod_lt (N / 10 ^ k) (show 10 > 0 by decide); omega)).mono fun q hq => ?_
+      by_cases hqe : q = p0 + L - 1 - k
+      · subst hqe
+        refine ⟨.inr rfl, ?_⟩
+        rw [ite_eq_left rfl, lineT_digit B hk]
+      · refine ⟨.inl (by simp only [K] at hq ⊢; omega), ?_⟩
+        rw [ite_eq_right hqe]
+    · intro k' h1 h2
+      rw [temps_gso _ _ h2, temps_gso _ _ h1]
+      exact ho k' h1 h2
+  · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hi', hw', hW', ho⟩
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_if_eval
+    have hpos' : PTree.get PI.pos le' = some (.Vint (ir B.length)) := by
+      rw [ho PI.pos (by decide) (by decide), hpos]
+    simp only [Exec.evalExpr, hi', hpos', typeof, Exec.gt_ii,
+      ir_lt' (show InInt (B.length : Int) by unfold InInt; omega)
+        (show InInt ((p0 + L - (k + 1) : Nat) : Int) by unfold InInt; omega), Exec.bool_of_bool,
+      Post.after, E0_append]
+    by_cases hc : k + 1 < L
+    · simp only [show (B.length : Int) < ((p0 + L - (k + 1) : Nat) : Int) by omega, decide_true, ↓reduceIte]
+      apply wp_skip
+      exact ⟨L - (k + 1), by omega, rfl, rfl, k + 1, hc, rfl, hi', hw', by simpa using hW', ho⟩
+    · simp only [show ¬ (B.length : Int) < ((p0 + L - (k + 1) : Nat) : Int) by omega, decide_false,
+        Bool.false_eq_true, ↓reduceIte]
+      apply wp_break
+      refine hQ _ le' ?_ ?_
+      · rw [append_E0]
+        refine hW'.mono fun q hq => ⟨?_, rfl⟩
+        rw [length_lineT] at hq
+        simp only [K]; omega
+      · exact ho
 
-theorem lt0_lr {a : Int} (h1 : -2 ^ 63 ≤ a) (h2 : a < 2 ^ 63) :
-    Lib.Integers.Int64.lt (lr a) (Cfrontend.Cop.cast_int_long .Signed (Lib.Integers.Int.repr (zOfInt 0))) =
-      decide (a < 0) := by
-  rw [cast_int_long_ir (by unfold InInt; omega)]
-  show WordCore.lt _ _ = _
-  rw [toBV_lt (by decide)]
-  apply decide_eq_decide.2
-  have e : ∀ b : Int, -2 ^ 63 ≤ b → b < 2 ^ 63 → (bv64 (lr b)).toInt = b := fun b h1 h2 => by
-    rw [bv64_repr, intOfZ_zOfInt, BitVec.toInt_ofInt]; apply Int.bmod_eq_of_le <;> omega
-  have := e a h1 h2
-  have h0 := e 0 (by decide) (by decide)
-  change (bv64 (lr a)).toInt < (bv64 (lr 0)).toInt ↔ _
-  rw [this, h0]
+theorem after_after_list (Q : Post) (t1 : trace) (l : List event) :
+    (Q.after t1).after l = Q.after (t1 ++ (show trace from l)) := after_after Q t1 l
 
-theorem lt_l_i (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (y : Lib.Integers.int) (m : mem) :
-    Cfrontend.Cop.sem_binary_operation ce .Olt (.Vlong x) tlong (.Vint y) tint m =
-      some (Val.of_bool (Lib.Integers.Int64.lt x (Cfrontend.Cop.cast_int_long .Signed y))) := rfl
+theorem after_E0 (Q : Post) : Q.after E0 = Q := by
+  cases Q; simp only [Post.after, E0_append]
 
-theorem bool_val_of_bool (b : Bool) (m : mem) : Cfrontend.Cop.bool_val (Val.of_bool b) tint m = some b := by
-  cases b <;> rfl
+theorem lineT_eq {P F Bf : List Nat} (x : Int) (h : F ++ Bf = P) :
+    F ++ lineT (Bf ++ sgn x) x.natAbs = P ++ lineD x := by
+  rw [← h]
+  simp only [lineT, lineD, sgn, List.append_assoc]
 
-theorem cast_l_ul (x : Lib.Integers.int64) (m : mem) :
-    Cfrontend.Cop.sem_cast (.Vlong x) tlong tulong m = some (.Vlong x) := rfl
+/-- The body of `nv_put` up to `tail`: with `P` pending, appends `lineD x`. -/
+theorem wp_core {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} {tail : statement} (P : List Nat) (x : Int) (hP : P.length ≤ putMax)
+    (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    (hpos : PTree.get PI.pos le = some (.Vint (ir P.length)))
+    (hxv : PTree.get PI.x le = some (.Vlong (lr x)))
+    (hQ : ∀ t le' (P' : List Nat), P'.length ≤ putMax → Appends ob t P (lineD x) P' →
+      Exec.evalExpr ge empty_env le' m nextPos = some (.Vint (ir P'.length)) →
+      (∀ k, k ≠ PI.pos → k ≠ PI.w → k ≠ PI.t → k ≠ PI.len → k ≠ PI.i → k ≠ PI.tmp →
+        PTree.get k le' = PTree.get k le) →
+      Wp Statement.xi ge f tail (Q.after t) empty_env le' m) :
+    Wp Statement.xi ge f (putCore sw ob tail) Q empty_env le m := by
+  unfold putCore
+  apply wp_seq
+  refine wp_putFlush E P hP hpos fun t1 le1 F Bf hW1 hFB hBf hpos1 ho1 => ?_
+  simp only [seqPost]
+  have hxv1 : PTree.get PI.x le1 = some (.Vlong (lr x)) := by rw [ho1 _ (by decide), hxv]
+  apply wp_seq
+  refine wp_putSign E x hx1 hx2 Bf hBf hW1 hpos1 hxv1 fun t2 le2 hW2 hpos2 hw2 ho2 => ?_
+  simp only [seqPost, after_after]
+  -- `len = 1; t = 10;`
+  apply wp_seq; simp only [seqPost]
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  apply wp_set_eval
+  simp only [Exec.evalExpr, after_after, after_E0, append_E0]
+  apply wp_seq; simp only [seqPost]
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  apply wp_set_eval
+  simp only [Exec.evalExpr, typeof, cast_i_ul, c10, after_after, after_E0, append_E0]
+  -- the count loop
+  let B := Bf ++ sgn x
+  let N := x.natAbs
+  have hN : N ≤ 2 ^ 63 := by omega
+  have hBl : B.length ≤ 32745 := by
+    simp only [B, List.length_append, sgn]; split <;> simp <;> omega
+  apply wp_seq
+  refine wp_putCount N hN (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hw2])
+    (by rw [temps_gso _ _ (by decide), temps_gss]) (by rw [temps_gss]; rfl) fun le3 hl3 ho3 => ?_
+  simp only [seqPost, after_after, after_E0, append_E0]
+  have hpos3 : PTree.get PI.pos le3 = some (.Vint (ir B.length)) := by
+    rw [ho3 _ (by decide) (by decide) (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+      hpos2]
+  have hw3 : PTree.get PI.w le3 = some (.Vlong (lr N)) := by
+    rw [ho3 _ (by decide) (by decide) (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+      hw2]
+  -- `i = pos + len;`
+  apply wp_seq; simp only [seqPost]
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  apply wp_set_eval
+  simp only [Exec.evalExpr, hpos3, hl3, typeof, Exec.add_ii, ir_add, after_after, after_E0, append_E0]
+  -- the newline
+  have hL19 : (lsb N).length ≤ 19 := lsb_length_le hN
+  apply wp_seq
+  unfold putNl
+  apply wp_seq; simp only [seqPost]
+  apply wp_skip
+  simp only [after_E0]
+  refine wp_vst E PI.i (B.length + (lsb N).length) (by omega)
+    (by rw [temps_gss]; push_cast; rfl) (ci 10 tint) 10 (by decide) _ rfl
+    (by simp only [typeof, Exec.cast_i_uc]
+        exact congrArg (fun z => some (Common.Values.val.Vint z)) (zext8 (b := 10) (by decide)))
+    fun o ho => ?_
+  simp only [seqPost, after_after]
+  -- the digits
+  have hW3 := (hW2.store ho (by unfold nvCap; omega) (show 10 < 256 by decide)).mono
+    (K' := fun q => q < B.length ∨ q = B.length + (lsb N).length) (W' := fun q => (lineT B N)[q]!)
+    fun q hq => by
+      by_cases hqe : q = B.length + (lsb N).length
+      · subst hqe
+        exact ⟨.inr rfl, by rw [ite_eq_left rfl, lineT_nl]⟩
+      · have hq' : q < B.length := hq.resolve_right hqe
+        exact ⟨.inl hq', by rw [ite_eq_right hqe, lineT_lt hq']⟩
+  apply wp_seq
+  refine wp_putDigits E B N hN hBl hW3 (temps_gss _ _ _)
+    (by rw [temps_gso _ _ (by decide), hpos3])
+    (by rw [temps_gso _ _ (by decide), hw3]) fun t4 le4 hW4 ho4 => ?_
+  simp only [seqPost, after_after]
+  have hlen : (lineT B N).length ≤ putMax := by
+    rw [length_lineT]; unfold putMax nvCap; omega
+  rw [after_after_list, after_after]
+  refine hQ _ le4 (lineT B N) hlen (hW4.appends (fun q hq => ⟨hq, rfl⟩) (by unfold putMax at hlen; omega)
+    (lineT_eq x hFB)) ?_ ?_
+  · have hpos4 : PTree.get PI.pos le4 = some (.Vint (ir B.length)) := by
+      rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide), hpos3]
+    have hl4 : PTree.get PI.len le4 = some (.Vint (ir (lsb N).length)) := by
+      rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide), hl3]
+    simp only [nextPos, Exec.evalExpr, hpos4, hl4, typeof, Exec.add_ii, ir_add, length_lineT]
+    push_cast; rfl
+  · intro k h1 h2 h3 h4 h5 h6
+    rw [ho4 _ h5 h2, temps_gso _ _ h5, ho3 _ h4 h3 h6, temps_gso _ _ h3, temps_gso _ _ h4,
+      ho2 _ h1 h2, ho1 _ h1]
 
-/-- After the `do` loop: print the digits of `n` and the newline. -/
-theorem wp_tail {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} (n : Nat) (hn : n ≤ 2 ^ 63)
-    (hv : PTree.get W.v le = some (.Vlong (lr (val (lsb n)))))
-    (hc : PTree.get W.cnt le = some (.Vint (ir (lsb n).length)))
-    (hQ : ∀ t le', Putcs t ((dig n).map (48 + ·) ++ [10]) → Q.normal t empty_env le' m) :
-    Wp Statement.xi ge f (.Ssequence (wrL2 putc) (wrNl putc)) Q empty_env le m := by
-  rs
-  refine wp_l2 S n hn hv hc ?_
-  intro t1 le2 hp _
-  unfold wrNl
-  wsx [cur]
-  refine wp_putc S 10 ?_ ?_
-  · simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cast_i_i]; rfl
-  intro r
-  have := hp.append (.cons 10 r .nil)
-  exact hQ _ le2 (by rw [dig_eq_reverse_lsb]; exact this)
+theorem cast_ii' (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_cast (.Vint n) tint tint m = some (.Vint n) := rfl
 
-/-- `nv_write(x)`'s body: `nv_putc` events of the bytes `lineD x`. -/
-theorem wp_write {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
-    (hx : PTree.get W.x le = some (.Vlong (lr x)))
-    (hQ : ∀ t le', Putcs t (lineD x) → Q.normal t empty_env le' m) :
-    Wp Statement.xi ge f (writeBody putc) Q empty_env le m := by
-  rw [writeBody]
-  rs
-  unfold wrSign
-  wsx [hx, lt_l_i, lt0_lr hx1 hx2, bool_val_of_bool]
-  by_cases hneg : x < 0
-  · simp only [hneg, decide_true, ite_true]
-    rs; rs; rs
-    refine wp_putc S 45 rfl ?_
-    intro r
-    wsx [hx, cast_l_ul, sub_ul]
-    refine wp_l1 x.natAbs (by omega) ?_
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gss]) ?_
-    · simp (config := {decide := true}) only [temps_gso, temps_gss]
-      refine congrArg (fun z => some (Vlong z)) ?_
-      rw [show Lib.Integers.Int64.repr (zOfInt 0) = lr 0 from rfl, lrI_sub]
-      congr 2; omega
-    intro le1 hv1 hc1 _
-    refine wp_tail S x.natAbs (by omega) hv1 hc1 ?_
-    · intro t le' hp
-      apply hQ
-      rw [lineD, ite_eq_left hneg]
-      exact (Putcs.cons 45 r .nil).append hp
-  · simp only [hneg, decide_false, Bool.false_eq_true, ite_false]
-    wsx [hx, cast_l_ul]
-    refine wp_l1 x.natAbs (by omega) ?_
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gss]) ?_
-    · simp (config := {decide := true}) only [temps_gso, temps_gss]
-      congr 3; omega
-    intro le1 hv1 hc1 _
-    refine wp_tail S x.natAbs (by omega) hv1 hc1 ?_
-    · intro t le' hp
-      apply hQ
-      rw [lineD, ite_eq_right hneg]
-      exact hp
+end PutAux
 
-/-- `nv_write(x)`: the bytes `lineD x`, memory unchanged. -/
-def writeSpecB (x : Int) : FunSpec where
-  pre args _ := args = [.Vlong (lr x)]
-  post _ m t _ m' := Putcs t (lineD x) ∧ m' = m
+open PutAux
 
-/-- `nv_write` meets `writeSpecB x`, for any `long` `x`, in a program where its
-Clight is `writeBody` over the shim's identifier. -/
-theorem write_satisfies {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function}
-    (hbody : f.fn_body = writeBody putc) (hparams : f.fn_params = [(W.x, tlong)]) (hvars : f.fn_vars = [])
-    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [W.x] (var_names f.fn_temps)) (hne : f ≠ Source.dense.fn.nextelement)
-    (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) :
-    Satisfies Statement.xi ge (.Internal f) (writeSpecB x) := by
+/-- `nv_put` meets `putSpecB`, in a program where its Clight is `putBody` over
+the shim's identifiers. -/
+theorem put_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function}
+    (hbody : f.fn_body = putBody sw ob) (hparams : f.fn_params = [(PI.pos, tint), (PI.x, tlong)])
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tint)
+    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [PI.pos, PI.x] (var_names f.fn_temps))
+    (hne : f ≠ Source.dense.fn.nextelement) (P : List Nat) (x : Int) :
+    Satisfies Statement.xi ge (.Internal f) (putSpecB ob P x) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => e = empty_env ∧
-    le = PTree.set W.x (.Vlong (lr x)) (create_undef_temps f.fn_temps) ∧ m = m₀) ?_ ?_
-    (fun h => absurd h hne)
-  · rintro args m rfl
+    le = PTree.set PI.x (.Vlong (lr x)) (PTree.set PI.pos (.Vint (ir P.length))
+      (create_undef_temps f.fn_temps)) ∧ m = m₀) ?_ ?_ (fun h => absurd h hne)
+  · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
     · rw [hvars]; exact .nil _
-    · rw [hparams]; exact .cons _ (fun h => by cases h) (.nil _)
+    · rw [hparams]
+      exact .cons _ (fun h => by simp at h; exact absurd h (by decide)) (.cons _ (fun h => by cases h) (.nil _))
     · rw [hparams]; exact hdis
     · rw [hvars]; exact .nil _ _
     · rw [hparams]; rfl
-  · rintro args m₀ rfl
+  · rintro args m₀ ⟨rfl, hP, hx1, hx2, -⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [hbody]
-    exact wp_write S x hx1 hx2 (temps_gss _ _ _) fun t _ hp => ⟨m, rfl, hp, rfl⟩
+    rw [hbody, putBody]
+    refine wp_core E P x hP hx1 hx2 (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
+      fun t le' P' hP' hA hnext _ => ?_
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_return_some_eval
+    simp only [after_after, hnext, typeof, hret, cast_ii']
+    show match Mem.free_list m [] with | some m' => _ | none => False
+    simp only [Mem.free_list, Post.after, append_E0]
+    exact ⟨rfl, P', hP', rfl, hA⟩
+
 
 end NautyVerified.Proofs.IO
