@@ -1,0 +1,86 @@
+import SgParts
+import SgSpecProof
+
+/-!
+# `refine_sg.S` implements `RefineSg.onBytes`
+
+`main_step` runs one splitter from `.Lmain` back to `.Lmain` through the parts of
+`SgParts`, following `step_eq`; `main_loop` follows `RefineSg.mainLoop`; `ctx_spec` runs
+the routine from its entry and gives `CtxSpec`; `sg_native_of_ctx` turns it into the
+byte-level contract `SgNative` of the linked routine.
+-/
+
+namespace NautyVerified.Hybrid.SgAsm
+
+open NautyVerified.Hybrid.CellsAsm NautyVerified.Sparse NautyVerified.Sparse.RefineSg
+
+set_option linter.deprecated false
+
+section
+variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
+include h
+
+/-- One splitter, from `.Lmain` back to `.Lmain`. -/
+theorem main_step {s : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hc : Cond E.P s)
+    (Q : MachineState → Prop) (cont : ∀ d', Main E (step E.P s) d' → At 37 d' Q) : At 37 d Q := by
+  rw [step_eq] at cont
+  have hb := hits_bounds E.P s hW hc
+  refine part_select h hM hW hc Q fun d1 hS => ?_
+  cases ht : (pre E.P s).2.1
+  · rw [ht] at hS hb
+    refine part_hits_nt h hW hc ht hS Q fun d2 hS2 => ?_
+    refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
+    refine part_ndiv h hW hc ht hS3 Q fun d4 hM4 => ?_
+    apply cont
+    simp only [ht]
+    exact hM4
+  · rw [ht] at hS hb
+    refine part_hits_triv h hW hc ht hS Q fun d2 hS2 => ?_
+    refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
+    refine part_tdiv h hW hc ht hS3 Q fun d4 hM4 => ?_
+    apply cont
+    simp only [ht]
+    exact hM4
+
+/-- The main loop, as `RefineSg.mainLoop`, and the epilogue. -/
+theorem main_loop {ra : _root_.Int64}
+    (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
+    ∀ (f : Nat) (s st' : St) (d : MachineData), Main E s d → Wf E.P s → mainLoop E.P f s = some st' →
+      At 37 d (Final E ra { st' with longcode := mash st'.longcode st'.numcells }) := by
+  intro f
+  induction f with
+  | zero =>
+    intro s st' d hM hW hl
+    simp only [mainLoop] at hl
+    split at hl
+    · cases hl
+    · rename_i hc
+      cases hl
+      exact part_exit h hM hW hc hret
+  | succ f ih =>
+    intro s st' d hM hW hl
+    simp only [mainLoop] at hl
+    split at hl
+    · rename_i hc
+      exact main_step h hM hW hc _ fun d' hM' => ih (step E.P s) st' d' hM' (wf_step E.P s hW hc) hl
+    · rename_i hc
+      cases hl
+      exact part_exit h hM hW hc hret
+
+end
+
+theorem ctx_spec [Kraken.WellFormedLayout sg] : CtxSpec := by
+  intro E st st' ra h hA hret himg hR hlc hna hrun
+  unfold run at hrun
+  split at hrun
+  case isFalse => simp at hrun
+  rename_i hD
+  obtain ⟨st'', hl, rfl⟩ := Option.map_eq_some_iff.mp hrun
+  exact part_entry h hA himg hR hlc hna hD _ fun d hM =>
+    main_loop h hret _ _ _ d hM (wf_init E.P st hD hR) hl
+
+/-- `refine_sg.S`, linked anywhere, implements `RefineSg.onBytes`. -/
+theorem sg_native [Kraken.WellFormedLayout sgProgram] : SgNative sgProgram.toExecutable :=
+  sg_native_of_ctx ctx_spec
+
+end NautyVerified.Hybrid.SgAsm
