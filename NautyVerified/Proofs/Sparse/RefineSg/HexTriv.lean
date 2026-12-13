@@ -320,6 +320,28 @@ theorem cellT_tCell (level stamp first : Nat) (b : RefineSt n) :
   all_goals try (split <;> rename_i h6 <;> (try simp only [h6, ↓reduceIte, Bool.false_eq_true]))
   all_goals rfl
 
+open Hex.GraphIso.Nauty (bcount) in
+/-- Closing an open position adds one boundary. -/
+theorem bcount_cut (ptn : Array Nat) {level q : Nat} (hq : q < ptn.size) (ho : level < ptn[q]!) :
+    ∀ nn, bcount (ptn.set! q level) level nn = bcount ptn level nn + (if q < nn then 1 else 0)
+  | 0 => by simp [bcount]
+  | nn + 1 => by
+    have ih := bcount_cut ptn hq ho nn
+    unfold bcount at ih ⊢
+    rw [List.range_succ, List.countP_append, List.countP_append, ih]
+    simp only [List.countP_cons, List.countP_nil, Nat.zero_add]
+    by_cases e : nn = q
+    · subst e
+      rw [getElem!_set!_eq _ _ hq]
+      simp only [Nat.lt_irrefl, if_false, Nat.lt_succ_self, if_true, Nat.le_refl, decide_true]
+      rw [if_neg (by simp; omega)]
+    · rw [getElem!_set!_ne _ _ e]
+      have : (if q < nn + 1 then 1 else 0) = (if q < nn then 1 else 0) := by
+        by_cases h : q < nn
+        · rw [if_pos h, if_pos (by omega)]
+        · rw [if_neg h, if_neg (by omega)]
+      rw [this]; ac_rfl
+
 /-- The C state just before `pushSmaller` in the cut branch of `trivCell`. -/
 def cutSt (P : Par) (s : St) (lab2 hits1 X : Nat → Int) (first k v2 : Nat) : St :=
   { s with lab := lab2, ptn := upd s.ptn (v2 - 1) P.level, cst := X, hits := hits1, numcells := i32 (s.numcells + 1), longcode := mash (mash (mash s.longcode first) k) v2 }
@@ -331,7 +353,8 @@ theorem trivCut {P : Par} {s : St} {level : Nat} {b : RefineSt n} {first v2 k : 
     (hn : P.n = n) (hn30 : n < 2 ^ 30) (hM : n ≤ 64 * P.m) (hlev : P.level = (level : Int))
     (hc : Corr P s b) (hps : b.ptn.size = n) (hl : ∀ i < n, lab2 i = (y[i]! : Int))
     (hX : ∀ v < n, X v = (ST[v]! : Int)) (hfv : first < v2) (hv2n : v2 < n)
-    (hcut : b.ptn[v2 - 1]! > level) (hq : CellQueue b.ptn level b.active b.queue) (hnc : b.numcells ≤ 2 * n) :
+    (hcut : b.ptn[v2 - 1]! > level) (hq : CellQueue b.ptn level b.active b.queue) (hnc : b.numcells ≤ 2 * n)
+    (hst : first = 0 ∨ b.ptn[first - 1]! ≤ level) :
     ∃ s', pushSmaller P first v2 (v2 + k) (cutSt P s lab2 hits1 X first k v2) = some s' ∧
       let b1 := (b.hash first).hash k
       let b2 := ({ b1 with numcells := b1.numcells + 1, ptn := b1.ptn.set! (v2 - 1) level, cellend := (b1.cellend.set! first (v2 - 1)).set! v2 (v2 + k - 1) } : RefineSt n).hash v2
@@ -339,7 +362,8 @@ theorem trivCut {P : Par} {s : St} {level : Nat} {b : RefineSt n} {first v2 k : 
         else { b2.push v2 with lab := y, cellstart := ST }
       Corr P s' B ∧ CstRep s' B ∧
       s'.vm1 = s.vm1 ∧ s'.mv1 = s.mv1 ∧ s'.vm2 = s.vm2 ∧ s'.mv2 = s.mv2 ∧ s'.hcl = s.hcl ∧ s'.stk = s.stk ∧
-      s'.hits = hits1 := by
+      s'.hits = hits1 ∧ CellQueue B.ptn level B.active B.queue ∧
+      B.numcells + Hex.GraphIso.Nauty.bcount b.ptn level n = b.numcells + Hex.GraphIso.Nauty.bcount B.ptn level n := by
   have hfn : first < n := by omega
   have hact : isElt s.active first = b.active.mem first := isElt_eq hc.active (by omega)
   let S := cutSt P s lab2 hits1 X first k v2
@@ -363,14 +387,29 @@ theorem trivCut {P : Par} {s : St} {level : Nat} {b : RefineSt n} {first v2 k : 
     obtain ⟨e1, e2⟩ := hroom first hfn hD.2
     refine ⟨_, e1, ?_⟩
     simp only [hD']
-    exact ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    refine ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_⟩
+    · show CellQueue (b.ptn.set! (v2 - 1) level) level (b.active.insert first) (b.queue.push first)
+      rw [Array.set!_eq_setIfInBounds]
+      refine (hq.cut (v2 - 1)).push hfn ?_ hD.2
+      rcases hst with h | h
+      · exact .inl h
+      · by_cases h0 : first = 0
+        · exact .inl h0
+        · right; rw [← Array.set!_eq_setIfInBounds, getElem!_set!_ne _ _ (by omega)]; exact h
+    · show b.numcells + 1 + _ = b.numcells + Hex.GraphIso.Nauty.bcount (b.ptn.set! (v2 - 1) level) level n
+      rw [bcount_cut _ (by omega) hcut, if_pos (by omega)]; omega
   · rw [if_neg (by simpa using hD)]
     have hD' : ¬ (decide (v2 - first ≤ v2 + k - v2) && !b.active.mem first) = true := by
       simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']; exact hD
     obtain ⟨e1, e2⟩ := hroom v2 hv2n (hq.fresh (by omega) hcut)
     refine ⟨_, e1, ?_⟩
-    simp only [hD', if_false]
-    exact ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    simp only [hD']
+    refine ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_⟩
+    · show CellQueue (b.ptn.set! (v2 - 1) level) level (b.active.insert v2) (b.queue.push v2)
+      rw [Array.set!_eq_setIfInBounds]
+      exact hq.cut_push (by omega) hv2n (by omega) hcut
+    · show b.numcells + 1 + _ = b.numcells + Hex.GraphIso.Nauty.bcount (b.ptn.set! (v2 - 1) level) level n
+      rw [bcount_cut _ (by omega) hcut, if_pos (by omega)]; omega
 
 open Hex.GraphIso.Nauty (IsCell) in
 open Hex.GraphIso.Nauty.Sparse (CellQueue perm_bound) in
@@ -385,7 +424,12 @@ theorem trivCell_rep {P : Par} {s : St} {level stamp : Nat} {b : RefineSt n} {fi
       Corr P s' (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b) ∧
       CstRep s' (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b) ∧
       s'.vm1 = s.vm1 ∧ s'.mv1 = s.mv1 ∧ s'.vm2 = s.vm2 ∧ s'.mv2 = s.mv2 ∧ s'.hcl = s.hcl ∧ s'.stk = s.stk ∧
-      (∀ i, s'.hits i = s.hits i ∨ (0 ≤ s'.hits i ∧ s'.hits i < n)) := by
+      (∀ i, s'.hits i = s.hits i ∨ (0 ≤ s'.hits i ∧ s'.hits i < n)) ∧
+      CellQueue (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b).ptn level
+        (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b).active
+        (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b).queue ∧
+      (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b).numcells + Hex.GraphIso.Nauty.bcount b.ptn level n =
+        b.numcells + Hex.GraphIso.Nauty.bcount (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b).ptn level n := by
   have hls : b.lab.size = n := by simpa using hp.length_eq
   have hlb : ∀ i < n, b.lab[i]! < n := fun i hi => perm_bound hp hi
   have hin : ∀ q, q < b.cellend[first]! → first ≤ q → b.ptn[q]! > level :=
@@ -454,9 +498,9 @@ theorem trivCell_rep {P : Par} {s : St} {level stamp : Nat} {b : RefineSt n} {fi
         exact cst_set h1 h1s (t6 v2 hv2n) n
       · simp only [Xe, STe]
         rw [if_neg hC, if_neg (fun h => hC (beq_iff_eq.mp h))]; exact h1
-    obtain ⟨s', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := trivCut (k := hit.size) (first := first) lab2 hits1 Xe y STe
-      hn hn30 hM hlev hc hps t1 hX hv21 hv2n hcut hq hnc
-    refine ⟨s', ?_, e2, e3, e4, e5, e6, e7, e8, e9, fun i => by rw [e10]; exact hhits i⟩
+    obtain ⟨s', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := trivCut (k := hit.size) (first := first) lab2 hits1 Xe y STe
+      hn hn30 hM hlev hc hps t1 hX hv21 hv2n hcut hq hnc hcell.2.1
+    refine ⟨s', ?_, e2, e3, e4, e5, e6, e7, e8, e9, fun i => by rw [e10]; exact hhits i, e11, e12⟩
     rw [← e1]
     congr 1
     unfold cutSt
@@ -466,7 +510,7 @@ theorem trivCell_rep {P : Par} {s : St} {level stamp : Nat} {b : RefineSt n} {fi
       simp only [Bool.and_eq_true, bne_iff_ne, ne_eq]; exact hA
     rw [if_neg hA, if_neg hA']
     refine ⟨_, rfl, ⟨t1, hc.ptn, hc.active, hc.nactive, hc.queue, hc.numcells, ?_⟩, t3, rfl, rfl, rfl, rfl, rfl,
-      rfl, hhits⟩
+      rfl, hhits, hq, rfl⟩
     simp only [RefineSt.hash, hc.longcode, hlc]
 
 end NautyVerified.Sparse.RefineSg
