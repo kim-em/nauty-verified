@@ -676,6 +676,113 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
+	/* 4 bytes of padding 0x409ffc..0x40a000, its own chunk, so that t3_refine's chunk (chunk054)
+	   stays exactly t3_refine */
+	.globl t3_pad0
+	.type t3_pad0,@function
+t3_pad0:
+	.p2align 6
+	.size t3_pad0, .-t3_pad0
+
+/* t3_isautom(g, perm, digraph, m, n): naugraph.c's isautom for undirected graphs (contract
+   Dispatch.IsautomC: rdi g, rsi perm, edx digraph = 0 (ignored), ecx m, r8d n; SysV.Call 96;
+   no calls, no statics, no memory writes except the three pushes). The C
+   (iter2-design.md §3, track 1's isautom with bsr for the bit search):
+
+     for (i = 0; i < n; ++i) {                                          .Lia_row
+         pg = g + m*i; pgp = g + m*perm[i];
+         w = SETWD(i); x = pg[w] & (0x7fffffffffffffff >> SETBT(i));
+         for (;;) {                                                     .Lia_bits
+             while (x != 0) {
+                 b = 63 - bsr(x); x ^= 1 << bsr(x);
+                 pj = perm[64*w + b];
+                 if (!ISELEMENT(pgp, pj)) return FALSE;                 .Lia_false
+             }
+             if (++w == m) break;                                       .Lia_word
+             x = pg[w];
+         }
+     }                                                                  .Lia_next
+     return TRUE;                                                       .Lia_true
+
+   Stack: 3 pushes (rbx, rbp, r12) = 24 bytes below the return address, of the 96 allowed.
+   Register maps (all 64-bit, every index non-negative and < 2^37):
+     Map R (.Lia_row head): rdi g, rsi perm, r8 n, r9 m (zero-extended), r10 i,
+                            r11 pg = g + 8*m*i.
+     Map B (.Lia_bits head): Map R plus rbx pgp = g + 8*m*perm[i], rbp w, r12 x;
+                            rax, rcx, rdx scratch.
+   bsr(x) (x != 0) is 63 - clz(x), so b = clz(x) = 63 - bsr(x) and the index 64*w + b is
+   computed as 64*w + 63 - bsr(x). ISELEMENT(pgp, pj) is `test mask, pgp[pj >> 6]` with
+   mask = 0x8000000000000000 >> (pj & 63) (shrq %cl uses cl & 63). Flags are never read after
+   a shift by cl. perm entries are read with movslq (they are < n < 2^31).
+   Deviations from the C: none in the loop structure; inside .Lia_bits the bit is cleared
+   (xor with 1 << bsr(x)) before perm is read, as in the C. */
+	.p2align 6
+	.globl t3_isautom
+	.type t3_isautom,@function
+t3_isautom:
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	movl	%ecx, %r9d		/* m */
+	movl	%r8d, %r8d		/* n */
+	xorl	%r10d, %r10d		/* i = 0 */
+	movq	%rdi, %r11		/* pg = g */
+.Lia_row:				/* head, Map R */
+	cmpq	%r8, %r10
+	jae	.Lia_true		/* i >= n */
+	movslq	(%rsi,%r10,4), %rbx	/* perm[i] */
+	imulq	%r9, %rbx		/* m * perm[i] */
+	leaq	(%rdi,%rbx,8), %rbx	/* pgp */
+	movq	%r10, %rbp
+	shrq	$6, %rbp		/* w = SETWD(i) */
+	movq	%r10, %rcx		/* cl & 63 = SETBT(i) */
+	movabsq	$0x7fffffffffffffff, %r12
+	shrq	%cl, %r12
+	andq	(%r11,%rbp,8), %r12	/* x = pg[w] & bits after i */
+.Lia_bits:				/* head, Map B */
+	testq	%r12, %r12
+	je	.Lia_word		/* x == 0 */
+	bsrq	%r12, %rcx		/* rcx = bsr(x) = 63 - b */
+	movl	$1, %eax
+	shlq	%cl, %rax
+	xorq	%rax, %r12		/* x ^= 1 << bsr(x) */
+	movq	%rbp, %rax
+	shlq	$6, %rax
+	addq	$63, %rax
+	subq	%rcx, %rax		/* 64*w + b */
+	movslq	(%rsi,%rax,4), %rcx	/* pj = perm[64*w + b] */
+	movq	%rcx, %rdx
+	shrq	$6, %rdx		/* SETWD(pj) */
+	movq	(%rbx,%rdx,8), %rdx	/* pgp[SETWD(pj)] */
+	movabsq	$MIN, %rax
+	shrq	%cl, %rax		/* bit(pj) */
+	testq	%rax, %rdx
+	je	.Lia_false		/* !ISELEMENT(pgp, pj) */
+	jmp	.Lia_bits
+.Lia_word:
+	incq	%rbp			/* ++w */
+	cmpq	%r9, %rbp
+	je	.Lia_next		/* w == m */
+	movq	(%r11,%rbp,8), %r12	/* x = pg[w] */
+	jmp	.Lia_bits
+.Lia_next:
+	incq	%r10			/* ++i */
+	leaq	(%r11,%r9,8), %r11	/* pg += m */
+	jmp	.Lia_row
+.Lia_true:
+	movl	$1, %eax
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+.Lia_false:
+	xorl	%eax, %eax
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+	.size t3_isautom, .-t3_isautom
+
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
 	.globl t3_free
