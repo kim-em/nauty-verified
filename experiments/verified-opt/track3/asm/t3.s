@@ -204,7 +204,17 @@ t3_refine:
 	movq	%rdx, %rsi		/* split2 = split1 */
 	cmpl	%r15d, (%r13,%rdx,4)
 	jle	.Lsplit2_done
-	movslq	4(%r14,%rdx,4), %rsi	/* cellend */
+	testl	%edx, %edx
+	je	.Lsplit2_end		/* split1 = 0: a cell start */
+	cmpl	%r15d, -4(%r13,%rdx,4)
+	jle	.Lsplit2_end		/* ptn[split1-1] <= level: a cell start */
+.Lsplit2:				/* not a start: for (; ptn[split2] > level; ++split2) */
+	incq	%rsi
+	cmpl	%r15d, (%r13,%rsi,4)
+	jg	.Lsplit2
+	jmp	.Lsplit2_done
+.Lsplit2_end:
+	movslq	4(%r14,%rdx,4), %rsi	/* cellend: split2 = count[split1+1] */
 .Lsplit2_done:
 	leaq	(%rdx,%rsi), %rcx
 	movq	S_LC(%rsp), %rax
@@ -251,10 +261,10 @@ t3_refine:
 .Lt_test:				/* rcx = lab[c1] */
 	movq	%rcx, %rax
 	shrq	$6, %rax
-	movabsq	$MIN, %rbx
-	shrq	%cl, %rbx
-	testq	%rbx, (%rdi,%rax,8)	/* ISELEMENT(gptr, labc1) */
-	je	.Lt_out
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx		/* bit labc1 of the row to the sign */
+	testq	%rbx, %rbx		/* (shl by 0 leaves the flags unchanged) */
+	jns	.Lt_out			/* !ISELEMENT(gptr, labc1) */
 	incq	%rsi			/* ++c1 */
 	cmpq	%rdx, %rsi
 	jle	.Lt_part
