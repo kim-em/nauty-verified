@@ -520,6 +520,39 @@ The builds are from opt/track1 @ 52f342c, with 64-byte function alignment as in 
 - **During the runs:** dense CPU 127 was 4.5% busy before and 59% after. Sparse CPU 69 went from 15% to 43%, and the host mean from 46% to 80%.
 - **Effect:** absolute times are up (track 4 took 14.97 s dense against 13.96 s in frame 19). The paired ratios held: frame 19 against track 4 is 1.101× dense and 0.766× sparse, against 1.100× and 0.764× in frame 19.
 
+### Frame 21 (dense and sparse): track 2 on verified I/O, with a Kraken `refine_sg` core on sparse
+
+Both hybrids are rebased onto track 1's verified I/O, from opt/track2 @ 5e13bd2 (built into `.lake/t2-check18`). Both theorems take no hypotheses.
+- **C base:** opt/track1 e3bbf25. Its `io_stdio.c` byte shim, `nv_io.c` and `zalloc.c` are identical to track 1's at e3bbf25.
+- **Track 2 is not on track 1's latest C.** e3bbf25 predates track 1's clpair/sgscan (52f342c, frame 20).
+- **Sparse:** it also replaces `refine_sg`'s core with Kraken-proved assembly (`sg.o`).
+- **ELFs:** dense `b1ad7d337b63ca2483317c462fb4fb44ff5c0ce5a879123228519bd659f51956`, sparse `8a53b5f21f27599c1ed427db70dcbf2cc787333c173e6d48f892365dbd52f1f1`. I copied both and checked their hashes, which match `experiments/hybrid/SHA256SUMS`.
+- **Audit:** `.lake/t2-check18.log` lines 226319–226320 show only [propext, Classical.choice, Quot.sound] for both theorems, and line 299349 shows that the trust check passed.
+- **Caveat:** the last sparse closure commit, 44ead85, is Lean-only and came after check18. It changes only `SHA256SUMS` and `SparseTrack2.lean`. The ELFs are unchanged, and the coordinator re-audited `sparsenauty_track2` after it.
+
+**Run.** Each run interleaves the new hybrid with track 1 frame 20, the previous track 2 hybrid and track 4 for 8 rounds: [runs/frame21-dense](runs/frame21-dense) and [runs/frame21-sparse](runs/frame21-sparse). Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 clpair (geomean, total) | vs frame-17 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 frame 17 (trusted io_fast) | 9.01 s | 1.340×, 1.607× | — | 1 |
+| track 2 verified I/O | 9.05 s | 1.340×, 1.600× | 1.141×, 1.115× | 1.000×, 0.996× |
+| track 1 clpair (frame 20) | 10.09 s | 1.175×, 1.435× | 1 | — |
+| track 4 | 14.47 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 sgscan (geomean, total) | vs frame-14 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 verified I/O + Kraken refine_sg | 3.08 s | 0.828×, 0.913× | 1.061×, 1.047× | 1.453×, 1.643× |
+| track 1 sgscan (frame 20) | 3.22 s | 0.780×, 0.872× | 1 | — |
+| track 2 frame 14 (old I/O) | 5.06 s | 0.570×, 0.556× | — | 1 |
+| track 4 | 2.81 s | 1 | — | — |
+
+On dense, the verified I/O costs nothing. On sparse, the Kraken `refine_sg` core makes track 2 the fastest proved sparse entrant.
+
+**Host load.** When the request arrived, the host was swamped (load average 192, with one lake build using about 50 cores). I waited 310 s until the quietest CPU was under 5% busy.
+- **Dense:** CPU 179 was 9% busy over the selection window, 20.5% in the before-sample and 10% after.
+- **Sparse:** CPU 110 was 14% busy before and 28% after.
+- **Effect:** the load average was 77–139, but the paired ratios held. clpair against track 4 is 1.175× here and 1.178× in frame 20, and sgscan is 0.780× here and 0.777× in frame 20.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

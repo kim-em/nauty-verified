@@ -1,0 +1,54 @@
+{
+ "dense": [
+  {
+   "label": "track2-check18",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check18/external/dense-hybrid",
+   "build": "opt/track2 @ 5e13bd2: experiments/hybrid/check.sh ... .lake/t2-check18 (C base opt/track1 e3bbf25, verified I/O); ELF copied from that worktree's .lake/t2-check18/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"
+  },
+  {
+   "label": "track1-clpair",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-sv-dense/dense",
+   "build": "frame 20 artifact (opt/track1 @ 52f342c)"
+  },
+  {
+   "label": "track2-hybrid-clist-io",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check15/dense-hybrid",
+   "build": "frame 17 artifact (opt/track2 @ 1b6ea6b; trusted io_fast)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track2-check18",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check18/sparse-external/sparse-hybrid",
+   "build": "opt/track2 @ 5e13bd2: experiments/hybrid/check.sh ... .lake/t2-check18 (C base opt/track1 e3bbf25, verified I/O); ELF copied from that worktree's .lake/t2-check18/sparse-external/sparse-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS; refine_sg core as Kraken-proved assembly"
+  },
+  {
+   "label": "track1-sgscan",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-sv-sparse/sparse",
+   "build": "frame 20 artifact (opt/track1 @ 52f342c)"
+  },
+  {
+   "label": "track2-hybrid-rebase",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+   "build": "frame 14 artifact (opt/track2 @ f940aa3; old unbuffered io_stdio.c)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
