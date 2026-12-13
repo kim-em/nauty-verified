@@ -31,17 +31,17 @@ theorem extSem_same {name sg ge args m m' t v m₁} (h : Same m m')
     (e : Statement.extSem name sg ge args m t v m₁) :
     ∃ m₁', Statement.extSem name sg ge args m' t v m₁' ∧ Same m₁ m₁' := by
   unfold Statement.extSem at e ⊢
-  by_cases h1 : name = Statement.nameGetc ∧ sg = Statement.sigGetc
+  by_cases h1 : name = Statement.nameSysread ∧ sg = Statement.sigSysread
   · rw [ite_eq_left h1] at e ⊢
-    change Statement.GetcStep _ _ _ _ _ _ at e
+    change Statement.SysreadStep _ _ _ _ _ _ at e
     cases e
-    exact ⟨m', .intro _ _ _ _ ‹_›, h⟩
+    exact ⟨m', .intro _ _ _ _ _ _ _ _ ‹_› ‹_›, h⟩
   · rw [ite_eq_right h1] at e ⊢
-    by_cases h2 : name = Statement.namePutc ∧ sg = Statement.sigPutc
+    by_cases h2 : name = Statement.nameSyswrite ∧ sg = Statement.sigSyswrite
     · rw [ite_eq_left h2] at e ⊢
-      change Statement.PutcStep _ _ _ _ _ _ at e
+      change Statement.SyswriteStep _ _ _ _ _ _ at e
       cases e
-      exact ⟨m', .intro _ _ _ _, h⟩
+      exact ⟨m', .intro _ _ _ _ _ _ _ ‹_›, h⟩
     · rw [ite_eq_right h2] at e
       exact e.elim
 

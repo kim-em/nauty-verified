@@ -1,5 +1,6 @@
 import Mixed
 import NautyVerified.Statement.DenseOf
+import NautyVerified.Proofs.Top.Nauty
 
 namespace NautyVerified.Hybrid
 
@@ -69,33 +70,15 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | triv => cases final
 
 omit [SentinelFree] in
-private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStepsAgree (mixed choose) := by
-  intro s a b t u ts us l r pre integer vt vu
-  cases l with
-  | ordinary ok step =>
-    cases r with
-    | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
-    | foreign => exact False.elim (ok.1 rfl)
-    | cells => exact False.elim (notCells ok)
-    | triv => exact False.elim (notTriv ok)
-  | foreign _ _ _ _ _ _ _ _ run =>
-    cases r with
-    | ordinary ok => exact False.elim (ok.1 rfl)
-    | foreign _ _ _ _ _ _ _ _ run' =>
-      cases run.unique run'
-      exact ⟨rfl, rfl⟩
-  | cells _ _ _ _ _ sem =>
-    cases r with
-    | ordinary ok => exact False.elim (notCells ok)
-    | cells _ _ _ _ _ sem' =>
-      obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
-      exact ⟨rfl, rfl⟩
-  | triv _ _ _ _ _ sem =>
-    cases r with
-    | ordinary ok => exact False.elim (notTriv ok)
-    | triv _ _ _ _ _ sem' =>
-      obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
-      exact ⟨rfl, rfl⟩
+private theorem mixed_norm (choose : MachineState → UInt64) : NormSteps (mixed choose) := by
+  intro s s' t h
+  change mixedStep choose xi _ s t s' at h
+  change mixedStep choose xi _ s (norm t) s'
+  cases h with
+  | ordinary ok step => exact .ordinary ok (step_norm step)
+  | foreign _ _ _ _ _ _ _ readable run => exact .foreign _ _ _ _ _ _ _ readable run
+  | cells _ _ _ _ _ sem => exact .cells _ _ _ _ _ sem
+  | triv _ _ _ _ _ sem => exact .triv _ _ _ _ _ sem
 
 /-- For every graph in the dense harness domain, the search with the machine-code leaf
     terminates with exactly the reference output. This semantics marshals each row
@@ -105,19 +88,20 @@ theorem densenauty_mixed_correct (choose : MachineState → UInt64)
     {ins : List _root_.Int} (hins : Encodes G ins)
     {beh : program_behavior} (runs : program_behaves (mixed choose) beh) (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
-  refine behavior_of_reference_run (determinate_mixed choose) (mixed_first_match choose) ?_ runs input
-  intro s hs
-  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
-  obtain ⟨m, init⟩ := init_mem_some
-  obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
-    Proofs.Top.main_ok G ins W hW hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
-  obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (Found.initial (initial_main init))
-    (SameContents.SameState.refl _)
-  cases final with
-  | ret _ _ same₀ =>
-  rename_i last'
-  have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last') (Word.ir 0) :=
-    .intro _ last'
-  exact ⟨_, _, t, initial_main init, run, endState, by rw [reads]; exact hpre, loads, output⟩
+  obtain ⟨t, h1, h2, -⟩ := behavior_of_reference_run (ib := Source.dense.id.nv_inbuf)
+    (ob := Source.dense.id.nv_outbuf) (determinate_mixed choose) (mixed_norm choose) (by
+      intro s cs hs hc
+      obtain ⟨m, init⟩ := init_mem_some
+      obtain ⟨t, v, last, steps, rfl, ⟨σ, hσ⟩, hok, hw⟩ :=
+        Proofs.Top.main_ok G ins s cs hins hn hmax hk hs hc [] m ⟨rfl, init⟩ .Kstop trivial
+      obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (Found.initial (initial_main init))
+        (SameContents.SameState.refl _)
+      cases final with
+      | ret _ _ same₀ =>
+      rename_i last'
+      have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last')
+          (Word.ir 0) := .intro _ last'
+      exact ⟨_, _, t, initial_main init, run, endState, by rw [hσ]; rfl, hok, hw⟩) runs input
+  exact ⟨t, h1, h2⟩
 
 end NautyVerified.Hybrid

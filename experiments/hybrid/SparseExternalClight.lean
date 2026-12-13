@@ -263,14 +263,14 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
     by_cases leaf : name = leafName ∧ sg = leafSignature
     · obtain ⟨rfl, rfl⟩ := leaf
       exact False.elim (by
-        have nr : leafName ≠ Statement.nameGetc := by decide +kernel
-        have nw : leafName ≠ Statement.namePutc := by decide +kernel
+        have nr : leafName ≠ Statement.nameSysread := by decide +kernel
+        have nw : leafName ≠ Statement.nameSyswrite := by decide +kernel
         simp [Statement.extSem, Statement.noSem, nr, nw] at c)
     · by_cases sgc : name = sgName ∧ sg = sgSignature
       · obtain ⟨rfl, rfl⟩ := sgc
         exact False.elim (by
-          have nr : sgName ≠ Statement.nameGetc := by decide +kernel
-          have nw : sgName ≠ Statement.namePutc := by decide +kernel
+          have nr : sgName ≠ Statement.nameSysread := by decide +kernel
+          have nw : sgName ≠ Statement.nameSyswrite := by decide +kernel
           simp [Statement.extSem, Statement.noSem, nr, nw] at c)
       · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
           else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
@@ -546,42 +546,6 @@ private theorem hybridStep_norm {oracle : MachineState → UInt64} {ge : genv} {
   | _ => exact h0
 
 omit [SentinelFree] in
-private theorem hybrid_first_match (oracle : MachineState → UInt64)
-    {s s₁ s₂ : (externalClight oracle).state} {t₁ u₁ : trace} {t₂ u₂ : trace}
-    (h₁ : (externalClight oracle).step (externalClight oracle).globalenv s t₁ s₁) (h₂ : (externalClight oracle).step (externalClight oracle).globalenv s u₁ s₂)
-    (hr : reads (Eapp t₁ t₂) <+: reads (Eapp u₁ u₂)) (hnone : none ∉ reads (Eapp u₁ u₂))
-    (hv₁ : VloadsZero t₁) (hv₂ : VloadsZero u₁) : norm t₁ = norm u₁ ∧ s₁ = s₂ := by
-  let det := semantics2_determinate (hybridCalls oracle) externalSource
-  have hm := (det.sd_determ s t₁ s₁ u₁ s₂ h₁ h₂).1
-  rw [reads_append, reads_append] at hr
-  rw [reads_append] at hnone
-  have hn : norm t₁ = norm u₁ := by
-    cases hm with
-    | match_traces_E0 => rfl
-    | match_traces_syscall id args r1 r2 _ _ _ =>
-      by_cases hk : id = nameGetc ∧ args = []
-      · obtain ⟨rfl, rfl⟩ := hk
-        simp only [reads, ite_true, List.singleton_append] at hr hnone
-        have hh := (List.cons_prefix_cons.1 hr).1
-        cases r2 with
-        | EVint x2 =>
-          cases r1 with
-          | EVint x1 =>
-            simp only [Option.some.injEq] at hh
-            rw [intOfZ_signed_inj hh]
-          | _ => simp at hh
-        | _ => simp at hnone
-      · simp [norm, normEv, hk] <;> rfl
-    | match_traces_vload chunk id ofs r1 r2 _ _ _ =>
-      have e1 := hv₁ chunk id ofs r1 (List.Mem.head _)
-      have e2 := hv₂ chunk id ofs r2 (List.Mem.head _)
-      subst e1 e2; rfl
-    | match_traces_vstore => rfl
-    | match_traces_annot => rfl
-  exact ⟨hn, (det.sd_determ s _ s₁ _ s₂
-    (hybridStep_norm h₁) (hn ▸ hybridStep_norm h₂)).2 rfl⟩
-
-
 omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem transfer_initial {s}
     (init : initial_state Source.sparse.locals s) : initial_state externalSource (changedState s) := by
@@ -598,29 +562,17 @@ private theorem transfer_initial {s}
         Genv.find_funct_ptr_match _ _ _ _ _ changedRelation Eq () originalProgram changedProgram matched _ _ hf
       exact found
 
-/-- Every input-consistent behavior of the externalized sparse Clight
-    terminates with the sparse search result. -/
-theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (reg : SgRegistered)
+/-- The reference executions of the externalized Clight: for each input text and
+    chunking, the verified run of `main` with each recorded call made external. -/
+theorem sparsenauty_external_refRuns (oracle : MachineState → UInt64) (reg : SgRegistered)
     {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
-    {ins : List _root_.Int} (hins : SparseEncodes G ins)
-    {beh : program_behavior} (runs : program_behaves (externalClight oracle) beh) (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
-  have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
-    have : maxN = 65536 := rfl
-    simp only [Spec.SearchInf.nautyInfinity]; omega
-  refine behavior_of_reference_run (L := externalClight oracle)
-    (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle) ?_ runs input
-  intro s hs
-  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
-  have hmain := Proofs.SparseHarness.sparse_main_satisfies G _ ins W hW hins hn hmax hk
-    (sparse_gensWords_emitted G)
-    (Proofs.Sparsenauty.sparsenauty_ok G hn hmax
-      (Proofs.Search.emWordsG (Proofs.Sparsenauty.graphOf G))
-      (Proofs.Search.emLawOffG (Proofs.Search.sparseSteps _))
-      (Proofs.Search.emLawFirstG (Proofs.Search.sparseSteps _)) _
-      (Proofs.Sparsenauty.sparse_emWords_root G hn hn'))
+    {ins : List _root_.Int} (hins : SparseEncodes G ins) :
+    RefRuns (externalClight oracle) Source.sparse.id.nv_inbuf Source.sparse.id.nv_outbuf ins
+      (Lib.Integers.Int.repr .Z0) (render (expectedSparse G)) := by
+  intro s cs hs hc
   obtain ⟨m, init⟩ := init_mem_some_sparse
-  obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ := hmain [] m ⟨rfl, init⟩ .Kstop trivial
+  obtain ⟨t, v, last, steps, rfl, ⟨σ, hσ⟩, hok, hw⟩ :=
+    Proofs.SparseHarness.sparse_main_ok G ins s cs hins hn hmax hk hs hc [] m ⟨rfl, init⟩ .Kstop trivial
   obtain ⟨sF, run, final⟩ := externalStar oracle reg steps (found_initial (initial_main_sparse init))
     (SameState.refl _)
   cases final with
@@ -628,7 +580,18 @@ theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (
   rename_i last'
   have endState : (externalClight oracle).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last')
       (Word.ir 0) := .intro _ last'
-  exact ⟨_, _, t, transfer_initial (initial_main_sparse init), run, endState, by rw [reads]; exact hpre, loads,
-    output⟩
+  exact ⟨_, _, t, transfer_initial (initial_main_sparse init), run, endState, by rw [hσ]; rfl, hok, hw⟩
+
+/-- Every input-consistent behavior of the externalized sparse Clight
+    terminates with the sparse search result and calls the shim only as it accepts. -/
+theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (reg : SgRegistered)
+    {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : SparseEncodes G ins)
+    {beh : program_behavior} (runs : program_behaves (externalClight oracle) beh) (input : Consistent ins beh) :
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) ∧
+      SysOK Source.sparse.id.nv_inbuf Source.sparse.id.nv_outbuf t :=
+  behavior_of_reference_run (L := externalClight oracle)
+    (semantics2_determinate (hybridCalls oracle) externalSource) (fun h => hybridStep_norm h)
+    (sparsenauty_external_refRuns oracle reg G hn hmax hk hins) runs input
 
 end NautyVerified.Hybrid.Sparse
