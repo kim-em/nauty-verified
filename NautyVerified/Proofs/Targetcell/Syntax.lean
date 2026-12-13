@@ -16,7 +16,7 @@ open NautyVerified.Source
 
 namespace Block
 /-- naugraph.c's static `bestcell`. -/
-def bestcell : Common.Values.block := PArith.BinPos.Pos.of_nat 251
+def bestcell : Common.Values.block := PArith.BinPos.Pos.of_nat 254
 /-- naugraph.c's `targetcell`. -/
 def targetcell : Common.Values.block := PArith.BinPos.Pos.of_nat 128
 end Block

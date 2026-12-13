@@ -503,12 +503,12 @@ def readSpecB (x : Int) : FunSpec where
 Clight is `readBody` over the shim's identifiers. -/
 theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hbody : f.fn_body = readBody getc fail) (hparams : f.fn_params = []) (hvars : f.fn_vars = [])
-    (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement)
+    (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement) (hrec : Unrecorded f)
     (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) :
     Satisfies Statement.xi ge (.Internal f) (readSpecB x) := by
   refine satisfies_internal
     (Entry := fun _ m₀ e le m => e = empty_env ∧ le = create_undef_temps f.fn_temps ∧ m = m₀) ?_ ?_
-    (fun h => absurd h hne)
+    (fun h => absurd h hne) (record := fun R mem eq => absurd eq (hrec R mem))
   · rintro args m rfl
     refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
     · rw [hvars]; exact .nil _

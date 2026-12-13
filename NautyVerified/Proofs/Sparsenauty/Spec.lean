@@ -51,14 +51,14 @@ open Hex.GraphIso Hex.GraphIso.Nauty
 attribute [local instance] NautyEnv.sparse
 
 namespace Block
-def options : block := PArith.BinPos.Pos.of_nat 137
+def options : block := PArith.BinPos.Pos.of_nat 139
 def emitGenerator : block := PArith.BinPos.Pos.of_nat 234
-def dummyfile : block := PArith.BinPos.Pos.of_nat 302
+def dummyfile : block := PArith.BinPos.Pos.of_nat 306
 def main : block := PArith.BinPos.Pos.of_nat 93
-def sparsenauty : block := PArith.BinPos.Pos.of_nat 33
-def nvRead : block := PArith.BinPos.Pos.of_nat 353
+def sparsenauty : block := PArith.BinPos.Pos.of_nat 31
+def nvRead : block := PArith.BinPos.Pos.of_nat 357
 def nvWrite : block := PArith.BinPos.Pos.of_nat 2
-def dispatchSparse : block := PArith.BinPos.Pos.of_nat 323
+def dispatchSparse : block := PArith.BinPos.Pos.of_nat 326
 end Block
 
 kernel_rfl find_options :

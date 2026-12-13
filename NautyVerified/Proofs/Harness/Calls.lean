@@ -64,8 +64,10 @@ def ioDense : IOEnv ge where
   ty_write := rfl
   sat_read := read_satisfiesB shimDense read_body rfl rfl rfl
     (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel))
+    (Logic.unrecorded_of_params (by decide +kernel))
   sat_write := write_satisfiesB shimDense write_body rfl rfl write_disjoint
     (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq) (by decide +kernel))
+    (Logic.unrecorded_of_params (by decide +kernel))
 
 /-- `nv_read()` in an environment without a local of that name, in any program. -/
 theorem wp_rdG {ge : genv} (io : IOEnv ge) {f : function} {Q : Post} {e : env} {le : temp_env}

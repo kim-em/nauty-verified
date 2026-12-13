@@ -214,9 +214,9 @@ def sparseRep : DispatchRep sparseGe sparseOps where
   updatecan := Sparse.Block.updatecan
   refine := Sparse.Refine.Block.refine
   refine1 := Sparse.Refine.Block.refine
-  cheapautom := PArith.BinPos.Pos.of_nat 41
+  cheapautom := PArith.BinPos.Pos.of_nat 39
   targetcell := Sparse.Block.targetcell
-  freedyn := PArith.BinPos.Pos.of_nat 169
+  freedyn := PArith.BinPos.Pos.of_nat 171
   check := PArith.BinPos.Pos.of_nat 254
   init := .Vptr Sparse.Block.init Ptrofs.zero
   wsP := SN

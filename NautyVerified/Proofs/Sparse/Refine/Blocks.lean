@@ -8,7 +8,7 @@ besides those of `Proofs/Sparse/Blocks.lean`: the work arrays `work2`,
 `work3`, `work4` with their capacities, the second mark array `vmark2`
 with its capacity and stamp, `preparemarks2`, nausparse.c's `bit` table,
 `distvals`, `sortints`, `sortindirect`, `refine_sg` itself, the struct
-`nv_sg_arg` and `refine_sg_pure`, each fact checked by the kernel.
+`nv_sg_arg`, `refine_sg_pure` and `nv_sg_e0`, each fact checked by the kernel.
 -/
 
 namespace NautyVerified.Proofs.Sparse.Refine
@@ -18,23 +18,25 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Source
 
 namespace Block
-def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 159
+def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 160
 def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 106
-def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 207
+def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 210
 def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 1
 def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 107
-def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 54
-def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 130
-def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 79
-def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 82
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 288
-def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 203
-def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 32
-def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 49
-def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 177
+def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 53
+def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 131
+def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 78
+def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 81
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 292
+def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 205
+def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 30
+def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 48
+def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 180
 def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 240
-def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 136
-def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 216
+def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 138
+def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 289
+/-- `nv_sg_e0`, the one-int `e` passed when the graph has no edges. -/
+def nvSgE0 : Common.Values.block := PArith.BinPos.Pos.of_nat 84
 end Block
 
 kernel_rfl find_work2 :
@@ -78,6 +80,8 @@ kernel_rfl funct_refine : Genv.find_funct_ptr sge.genv_genv Block.refine =
 kernel_rfl find_nvSgArg :
   Genv.find_symbol sge.genv_genv sparse.id.«nausparse:nv_sg_arg» = some Block.nvSgArg
 kernel_rfl find_pure : Genv.find_symbol sge.genv_genv sparse.id.refine_sg_pure = some Block.pure
+kernel_rfl find_nvSgE0 :
+  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:nv_sg_e0» = some Block.nvSgE0
 kernel_rfl funct_pure : Genv.find_funct_ptr sge.genv_genv Block.pure =
   some (.Internal sparse.fn.refine_sg_pure)
 

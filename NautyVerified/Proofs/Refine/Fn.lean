@@ -18,7 +18,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Sourc
 open Hex.GraphIso.Nauty
 
 namespace Block
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 293
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 296
 def refine1 : Common.Values.block := PArith.BinPos.Pos.of_nat 38
 end Block
 

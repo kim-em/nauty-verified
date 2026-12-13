@@ -102,10 +102,10 @@ def shimDense : IO.ShimEnv ge dense.id.nv_getc dense.id.nv_putc :=
 
 theorem read_satisfiesB {ge : genv} {getc putc fail : ident} (S : IO.ShimEnv ge getc putc)
     {f : function} (hbody : f.fn_body = IO.readBody getc fail) (hparams : f.fn_params = [])
-    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement)
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement) (hrec : Unrecorded f)
     (x : Lib.Integers.int64) : Satisfies Statement.xi ge (.Internal f) (readSpec x) := by
   obtain ⟨h1, h2⟩ := signed_range x
-  have h := IO.read_satisfies S hbody hparams hvars hret hne _ h1 h2
+  have h := IO.read_satisfies S hbody hparams hvars hret hne hrec _ h1 h2
   intro args m hp k hk
   obtain ⟨t, v, m', hs, ht, hv, hm⟩ := h args m hp k hk
   exact ⟨t, v, m', hs, ht, by rw [hv, lr_signed], hm⟩
@@ -113,10 +113,10 @@ theorem read_satisfiesB {ge : genv} {getc putc fail : ident} (S : IO.ShimEnv ge 
 theorem write_satisfiesB {ge : genv} {getc putc : ident} (S : IO.ShimEnv ge getc putc)
     {f : function} (hbody : f.fn_body = IO.writeBody putc) (hparams : f.fn_params = [(IO.W.x, tlong)])
     (hvars : f.fn_vars = []) (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [IO.W.x] (var_names f.fn_temps))
-    (hne : f ≠ dense.fn.nextelement) (x : Lib.Integers.int64) :
+    (hne : f ≠ dense.fn.nextelement) (hrec : Unrecorded f) (x : Lib.Integers.int64) :
     Satisfies Statement.xi ge (.Internal f) (writeSpec x) := by
   obtain ⟨h1, h2⟩ := signed_range x
-  have h := IO.write_satisfies S hbody hparams hvars hdis hne _ h1 h2
+  have h := IO.write_satisfies S hbody hparams hvars hdis hne hrec _ h1 h2
   intro args m hp k hk
   obtain ⟨t, v, m', hs, hpt, hm⟩ := h args m (by show args = _; rw [hp, lr_signed]) k hk
   refine ⟨t, v, m', hs, ?_, hm⟩

@@ -472,11 +472,11 @@ Clight is `writeBody` over the shim's identifier. -/
 theorem write_satisfies {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function}
     (hbody : f.fn_body = writeBody putc) (hparams : f.fn_params = [(W.x, tlong)]) (hvars : f.fn_vars = [])
     (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [W.x] (var_names f.fn_temps)) (hne : f ≠ Source.dense.fn.nextelement)
-    (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) :
+    (hrec : Unrecorded f) (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) :
     Satisfies Statement.xi ge (.Internal f) (writeSpecB x) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => e = empty_env ∧
     le = PTree.set W.x (.Vlong (lr x)) (create_undef_temps f.fn_temps) ∧ m = m₀) ?_ ?_
-    (fun h => absurd h hne)
+    (fun h => absurd h hne) (record := fun R mem eq => absurd eq (hrec R mem))
   · rintro args m rfl
     refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
     · rw [hvars]; exact .nil _
