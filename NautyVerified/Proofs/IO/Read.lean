@@ -277,7 +277,7 @@ theorem wp_ws {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
       have hb256 : b < 256 := by omega
       rsx [hc', nxt]
       apply wp_break
-      simp only [E0_append, append_E0]
+      simp only [append_E0]
       rw [List.append_nil] at hsplit
       subst hsplit
       refine hQ _ (by simp (config := {decide := true}) only [temps_gso]; exact hc') fun k h1 h2 h3 => ?_
@@ -293,7 +293,7 @@ theorem wp_ws {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
         refine wp_getc S _ (nxt b rest) ?_
         rsx [nxt]
         refine ⟨by simp, rfl, rfl, pre ++ [32], rest, by rw [hsplit]; simp, by simp, ?_, by simp; cases rest <;> rfl, ?_⟩
-        · simp only [E0_append, append_E0, nxt, getcTr, ← tail_snoc, List.map_append]; rfl
+        · simp only [nxt, getcTr, ← tail_snoc, List.map_append]; rfl
         · intro k h1 h2 h3
           simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
           exact ho k h1 h2 h3
@@ -302,7 +302,7 @@ theorem wp_ws {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
         refine wp_getc S _ (nxt b rest) ?_
         rsx [nxt]
         refine ⟨by simp, rfl, rfl, pre ++ [s], rest, by rw [hsplit]; simp, by simp, ?_, by simp; cases rest <;> rfl, ?_⟩
-        · simp only [E0_append, append_E0, nxt, getcTr, ← tail_snoc, List.map_append]; rfl
+        · simp only [nxt, getcTr, ← tail_snoc, List.map_append]; rfl
         · intro k h1 h2 h3
           simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
           exact ho k h1 h2 h3
@@ -378,7 +378,7 @@ theorem wp_dl {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
       by_cases hlt : c < 48
       · rsx [hc', cur]
         apply wp_break
-        simp only [E0_append, append_E0]
+        simp only [append_E0]
         rw [List.append_nil] at hsplit
         subst hsplit
         exact hQ _ (by rw [temps_gso _ _ (by decide)]; exact hv')
@@ -386,7 +386,7 @@ theorem wp_dl {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
       · have hgt : 57 < c := by omega
         rsx [hc', cur]
         apply wp_break
-        simp only [E0_append, append_E0]
+        simp only [append_E0]
         rw [List.append_nil] at hsplit
         subst hsplit
         exact hQ _ (by rw [temps_gso _ _ (by decide)]; exact hv')
@@ -398,7 +398,7 @@ theorem wp_dl {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : fu
       rsx [cur]
       refine ⟨by simp, rfl, rfl, pre ++ [d], rest, by rw [hsplit]; simp, by simp, ?_,
         by simp; cases rest <;> simp [cur], ?_, ?_⟩
-      · simp only [E0_append, append_E0, ← consumed_step, getcTrI_append]
+      · simp only [← consumed_step, getcTrI_append]
         rfl
       · simp (config := {decide := true}) only [temps_gso, temps_gss]
         rw [val_append_one]; exact congrArg (fun z => some (Vlong z)) (lr_digit _ _ hd)
@@ -565,7 +565,7 @@ theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) 
       rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide), ho2 _ (by decide)]
       exact hk1
     refine wp_ret hret false _ _ hk4 rfl hv4 (key _ _ ?_ ?_)
-    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one,
         ← getcTrI_append]
       congr 1
       cases sp <;> simp [nxt]
@@ -584,7 +584,7 @@ theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) 
     have hk4 : PTree.get R.k le4 = some kv := by
       rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide)]; exact hk2
     refine wp_ret hret false kv _ hk4 hkv hv4 (key _ _ ?_ ?_)
-    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one,
         ← getcTrI_append]
       congr 1
       cases sp <;> simp [nxt]
@@ -603,7 +603,7 @@ theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) 
     have hk4 : PTree.get R.k le4 = some kv := by
       rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide)]; exact hk2
     refine wp_ret hret true kv _ hk4 hkv hv4 (key _ _ ?_ ?_)
-    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one,
         ← getcTrI_append]
       congr 1
       cases sp <;> simp [nxt]
