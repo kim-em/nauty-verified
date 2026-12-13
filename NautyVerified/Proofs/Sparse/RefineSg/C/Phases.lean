@@ -109,10 +109,82 @@ theorem hits_facts (hD : Dims P) (hI : Inv P s) {triv : Bool} {isplit : Nat} (hi
     Inv P r.1 ∧ r.2 ≤ P.n ∧ ∀ i < r.2, 0 ≤ r.1.hcl i ∧ r.1.hcl i < P.n := by
   sorry
 
+/-- The shellsort only moves values within `[0, len)`. -/
+theorem shellShift_pres (R : Int → Prop) {h len : Nat} (hh : 0 < h) (v : Int) :
+    ∀ f j (x : Nat → Int), j < len → (∀ k < len, R (x k)) →
+      (shellShift h v f j x).1 ≤ j ∧ (∀ k < len, R ((shellShift h v f j x).2 k)) ∧
+        ∀ k, len ≤ k → (shellShift h v f j x).2 k = x k := by
+  intro f
+  induction f with
+  | zero => intro j x _ hx; exact ⟨Nat.le_refl _, hx, fun _ _ => rfl⟩
+  | succ f ih =>
+    intro j x hj hx
+    simp only [shellShift]
+    split
+    · rename_i hc
+      have hx' : ∀ k < len, R (upd x j (x (j - h)) k) := fun k hk => by
+        simp only [upd]; split
+        · exact hx _ (by omega)
+        · exact hx k hk
+      obtain ⟨h1, h2, h3⟩ := ih (j - h) _ (by omega) hx'
+      refine ⟨by omega, h2, fun k hk => ?_⟩
+      rw [h3 k hk]; simp only [upd]; rw [if_neg (by omega)]
+    · exact ⟨Nat.le_refl _, hx, fun _ _ => rfl⟩
+
+theorem shellPass_pres (R : Int → Prop) {h len : Nat} (hh : 0 < h) :
+    ∀ f i (x : Nat → Int), (∀ k < len, R (x k)) →
+      (∀ k < len, R (shellPass h len f i x k)) ∧ ∀ k, len ≤ k → shellPass h len f i x k = x k := by
+  intro f
+  induction f with
+  | zero => intro i x hx; exact ⟨hx, fun _ _ => rfl⟩
+  | succ f ih =>
+    intro i x hx
+    simp only [shellPass]
+    split
+    · rename_i hi
+      obtain ⟨h1, h2, h3⟩ := shellShift_pres R hh (x i) (i / h + 1) i x hi hx
+      have hx' : ∀ k < len, R (upd (shellShift h (x i) (i / h + 1) i x).2
+          (shellShift h (x i) (i / h + 1) i x).1 (x i) k) := fun k hk => by
+        simp only [upd]; split
+        · exact hx i hi
+        · exact h2 k hk
+      obtain ⟨g1, g2⟩ := ih (i + 1) _ hx'
+      refine ⟨g1, fun k hk => ?_⟩
+      rw [g2 k hk]; simp only [upd]; rw [if_neg (by omega)]; exact h3 k hk
+    · exact ⟨hx, fun _ _ => rfl⟩
+
+theorem shellPasses_pres (R : Int → Prop) {len : Nat} :
+    ∀ f h (x : Nat → Int), (∀ k < len, R (x k)) →
+      (∀ k < len, R (shellPasses len f h x k)) ∧ ∀ k, len ≤ k → shellPasses len f h x k = x k := by
+  intro f
+  induction f with
+  | zero => intro h x hx; exact ⟨hx, fun _ _ => rfl⟩
+  | succ f ih =>
+    intro h x hx
+    simp only [shellPasses]
+    split
+    · rename_i hh
+      obtain ⟨h1, h2⟩ := shellPass_pres R hh len h x hx
+      obtain ⟨g1, g2⟩ := ih (h / 3) _ h1
+      exact ⟨g1, fun k hk => (g2 k hk).trans (h2 k hk)⟩
+    · exact ⟨hx, fun _ _ => rfl⟩
+
+theorem shellsort_pres (R : Int → Prop) {len : Nat} {x : Nat → Int} (hx : ∀ k < len, R (x k)) :
+    (∀ k < len, R (shellsort x len k)) ∧ ∀ k, len ≤ k → shellsort x len k = x k :=
+  shellPasses_pres R _ _ x hx
+
 theorem shell_facts (hD : Dims P) {r : St × Nat} (hI : Inv P r.1) (hc : r.2 ≤ P.n)
     (hcl : ∀ i < r.2, 0 ≤ r.1.hcl i ∧ r.1.hcl i < P.n) :
     Inv P (shellSt r) ∧ ∀ i < r.2, 0 ≤ (shellSt r).hcl i ∧ (shellSt r).hcl i < P.n := by
-  sorry
+  have hn : P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  obtain ⟨h1, h2⟩ := shellsort_pres (fun v => 0 ≤ v ∧ v < P.n) hcl
+  refine ⟨{ hI with
+    hcl := fun k => by
+      show NautyVerified.Word.InInt (shellsort r.1.hcl r.2 k)
+      rcases Nat.lt_or_ge k r.2 with hk | hk
+      · have := h1 k hk; exact ⟨by omega, by omega⟩
+      · rw [h2 k hk]; exact hI.hcl k
+    code := by have := mash_lt r.1.longcode r.2; show _ < _; simp only [shellSt]; omega }, h1⟩
 
 theorem div_inv (hD : Dims P) (hI : Inv P s) {triv : Bool} {hc : Nat} (hcn : hc ≤ P.n)
     (hcl : ∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < P.n) {s' : St} (hd : divide P triv hc 0 hc s = some s') :
