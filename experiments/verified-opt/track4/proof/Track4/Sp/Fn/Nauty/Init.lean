@@ -1,4 +1,4 @@
-import Track4.Sp.Fn.Nauty.Top5
+import Track4.Sp.Fn.Nauty.Root1
 
 /-!
 # `nauty()`: the `init_sg` call (sparse only; spNautyA, not a port)
@@ -376,5 +376,40 @@ theorem gi494 (s : MachineData) (b : NautyF → Int) (fv : FrF → Int) (Q : Mem
   simp only [show FrF.width .l18 = 8 from rfl, ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_toInt,
     BitVec.ofNat_toNat, BitVec.setWidth_eq] at hn5
   exact .done _ ⟨rfl, hz, hms, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, hn5⟩
+/-- **Indices 494 to 514** (after `init_sg` returns): `gi494`, then `g511` and `g513`. -/
+theorem gi494_514 (s : MachineData) (b : NautyF → Int) (fv : FrF → Int) (Q : Mem 64 → Prop)
+    (sp gv : BitVec 64) (n : Nat)
+    (hm : s.dmem =⋆ nautyR.At b ⋆ ((frR (sp - 136)).At fv ⋆ Q))
+    (hsp : s.regs.rsp.toBitVec = sp - 184) (hl4c : fv .l4c = 0) (hg : b .g = 0)
+    (hc : b .canong = 0) (hds : b .doschreier = 0) (hbn : b .n = n)
+    (hl18 : fv .l18 = gv.toInt) (hn0 : 0 < n) (hn : n < 2 ^ 31) :
+    Eventually (step1 chunk025.toExecutable) (fun st => st.pc = A 514 ∧
+      st.data.regs.rsp.toBitVec = sp - 136 ∧ st.data.df = s.df ∧ SavedRegs s st.data ∧
+      st.data.rom = s.rom ∧ st.data.regs.r8.toBitVec = BitVec.ofNat 64 n ∧
+      st.data.regs.rax.toBitVec.setWidth 32 = BitVec.ofNat 32 (n - 1) ∧
+      st.data.regs.rcx.toBitVec = BitVec.ofInt 64 (b .orbits) ∧
+      (st.data.dmem =⋆ nautyR.At (setF (setF b .g gv.toInt) .canong s.regs.r15.toBitVec.toInt) ⋆
+        ((frR (sp - 136)).At fv ⋆ Q))) ⟨s, A 494⟩ := by
+  refine eventually_trans _ _ _ _ (gi494 s b fv Q sp gv n hm hsp hl4c hg hc hds hbn hl18 hn0 hn)
+    fun σ ⟨hpc, hz, hs, ho, k1, k2, ⟨k3, k4, k5, k6, k7, k8⟩, k9, k10, hm1⟩ => ?_
+  obtain ⟨s1, pc1⟩ := σ
+  simp only at hpc hz hs ho k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 hm1
+  subst hpc
+  have hr8 : s1.regs.r8.toBitVec.setWidth 32 = BitVec.ofNat 32 n := by
+    rw [k10]; apply BitVec.eq_of_toNat_eq; simp
+  refine eventually_trans _ _ _ _ (g511 s1 n hz hs ho hr8 hn0)
+    fun σ ⟨hpc, j1, j2, ⟨j3, j4, j5, j6, j7, j8⟩, j9, j10, hax, hd⟩ => ?_
+  obtain ⟨s2, pc2⟩ := σ
+  simp only at hpc j1 j2 j3 j4 j5 j6 j7 j8 j9 j10 hax hd
+  subst hpc
+  rw [← hd] at hm1
+  refine eventually_weaken _ _ _ _ (fun σ ⟨hpc, i1, i2, ⟨i3, i4, i5, i6, i7, i8⟩, i9, i10, i11, hcx,
+    hd'⟩ => ⟨hpc, by rw [i1, j1]; exact k1, i2.trans (j2.trans k2),
+      ⟨i3.trans (j3.trans k3), i4.trans (j4.trans k4), i5.trans (j5.trans k5),
+        i6.trans (j6.trans k6), i7.trans (j7.trans k7), i8.trans (j8.trans k8)⟩,
+      i9.trans (j9.trans k9), by rw [i10, j10]; exact k10, by rw [i11]; exact hax, ?_,
+      by rw [hd']; exact hm1⟩) (g513 s2 _ _ hm1)
+  rw [hcx, setF_ne _ _ (by decide), setF_ne _ _ (by decide)]
+
 end
 end Track4.Sp.Fn.NautyBody
