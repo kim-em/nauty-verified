@@ -315,7 +315,7 @@ refine_sg_pure:
 .Ltd:
     vmovq %xmm10, %rax
     cmpq %rax, %r12
-    jae .Ltddone
+    je .Ltddone
     movslq (%r12), %rbp
     addq $4, %r12
     movl %ebp, %ecx
@@ -414,7 +414,7 @@ refine_sg_pure:
 .Lnd:
     vmovq %xmm10, %rax
     cmpq %rax, %r12
-    jae .Lnddone
+    je .Lnddone
     movslq (%r12), %rbp
     addq $4, %r12
     movslq (%r8,%rbp,4), %rax
