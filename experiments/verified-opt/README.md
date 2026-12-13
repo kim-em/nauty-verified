@@ -815,6 +815,87 @@ From cycle counts, the track 2 lead had estimated 1.156× over check21 and 1.290
 
 **Host load.** CPU 127 was 5% busy before the run and 70% after, and the load average went from 61 to 100. The carried-over ratios match frame 29: check21 against track 4 is 1.561× (1.558× in frame 29), chexit is 1.365× (1.365×) and track 3 iteration 1 is 1.476× (1.474×). Like every frame-29 run, they are about 1% below frame 28's 1.572× and 1.374×.
 
+### Frame 31 (dense and sparse): track 1 blk, block-shim I/O
+
+**The trusted base changed at this frame. This completes the user's decision 6 (verified I/O).** All buffering, end-of-input handling, number parsing and number formatting is now verified C in `c/harness/nv_io.c` (`nv_read`, `nv_read_ints`, `nv_put`, `nv_put_ints`, `nv_flush`). The trusted shim `c/harness/io_stdio.c` is now only `nv_sysread`, `nv_syswrite` and `nv_fail` over two volatile buffers. Unlike earlier frames, `io_stdio.c` and `nv_sys.h` changed on purpose.
+
+The artifacts are track 1's guard tag `blk`, from opt/track1 @ 5a02aae0. The C changes are in f2bab3f7 and 1a9d58fb (csyntax), and the docs are in `experiments/optimization/TRACK1.md`, section "Block-shim I/O". The candidate is otherwise chexit (frame 28).
+
+**The trusted shim, before and after** (`git diff ecf5808 5a02aae0 -- c/harness/io_stdio.c c/harness/nv_sys.h`):
+- **Removed:** `nv_getc` and `nv_putc`, the shim's 64 KiB input and output buffers, its end-of-file flag and its `atexit` flush. `nv_fail` no longer flushes the output before exiting.
+- **Added:**
+  - two `NV_CAP`-byte (32768) buffers, `nv_inbuf` and `nv_outbuf`, declared `extern volatile` to the verified program;
+  - `nv_sysread(buf, cap)`: `read(0, nv_inbuf, cap)`, retried on EINTR;
+  - `nv_syswrite(buf, len)`: writes `nv_outbuf[0..len)` to standard output, continuing after short writes and EINTR;
+  - `nv_fail`: writes "nv_read: malformed input" to standard error and calls `_exit(2)`.
+- **Exit statuses:**
+  - 2: malformed input;
+  - 3: `read` or `write` fails (including the standard-error write in `nv_fail`);
+  - 4 (new): a call with the wrong buffer, or with `cap`/`len` outside 0..`NV_CAP`. The new theorems `densenauty_shim_calls_ok` and `sparsenauty_shim_calls_ok` prove this never happens.
+- **New assumption:** the verified program touches the buffers only by volatile byte loads and stores, which CompCert records as events. The trust assumption is that the volatile buffers behave as ordinary memory shared with read(2) and write(2). The statement's `writes` and `Consistent` read the trace under exactly this assumption.
+- **Hashes** (`git show <commit>:c/harness/<file> | sha256sum`, ecf5808 → 5a02aae0):
+  - `io_stdio.c`: `d5d96d88…` → `1df37ed2…`;
+  - `nv_sys.h`: `96f171a0…` → `84ad887f…`;
+  - `nv_io.c` (verified, as since frame 18): `e94416cc…` → `0601b013…`;
+  - `zalloc.c`: `e7cb4571…`, unchanged.
+- **The statement:** `densenauty_binary_correct` and `sparsenauty_binary_correct` are unchanged as text, but the definitions under them changed. The models of `nv_sysread` and `nv_syswrite` (`Statement/IOModel.lean`) replace those of `nv_getc` and `nv_putc`. An unwritten or unknown output byte contributes the value 256, so `writes t = render …` cannot hold vacuously. Two non-vacuity theorems, `densenauty_reference_exists` and `sparsenauty_reference_exists`, show that for every input text and every chunking of it the binary has a terminating behaviour that produces the expected output.
+
+| Build | sha256 | Guard log (opt-track1) |
+|---|---|---|
+| blk (dense) | `8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140` | `.lake/guard-blk-dense.log` 69413–69417 |
+| blk (sparse) | `2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770` | `.lake/guard-blk-sparse.log` 71524–71528 |
+
+- **Guard output:** both guards show `candidateCertified` depending only on [propext, Classical.choice, Quot.sound], then "Full C proof passed", then 79 (dense) and 99 (sparse) functions aligned to 64 bytes. Both logs end with `exit 0`.
+- **End-to-end theorems:** in `.lake/guard-blk-axioms.log`, lines 4–20, all 15 end-to-end theorems depend only on [propext, Classical.choice, Quot.sound]. These are the original 11 plus `densenauty_shim_calls_ok`, `densenauty_reference_exists`, `sparsenauty_shim_calls_ok` and `sparsenauty_reference_exists`. One entry, `sparsenauty_compiles_and_is_correct_of_backend`, wraps across three lines. The log ends with `exit 0`.
+- **Trust check:** `.lake/blk/check-trust-blk.log` line 71712: "trust check passed: 900481 constants", with the 15 theorems listed at lines 71697–71711. The log ends with `exit 0`.
+- **Copies:** I copied both ELFs with their `asm.json`, `names.json` and `.s` files and checked the hashes.
+
+**Run.** [runs/frame31-dense](runs/frame31-dense) has 5 entrants and 10 rounds, and [runs/frame31-sparse](runs/frame31-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 chexit (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check23 (frame 30) | 6.11 s | 1.736×, 2.304× | 1.267×, 1.267× | 1.243×, 1.253× |
+| track 1 blk | 7.65 s | 1.397×, 1.838× | 1.019×, 1.011× | 1 |
+| track 1 chexit (frame 28) | 7.74 s | 1.371×, 1.819× | 1 | — |
+| track 3 iter 1 (frame 29) | 8.77 s | 1.482×, 1.604× | 1.081×, 0.882× | 1.060×, 0.873× |
+| track 4 | 14.07 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 chexit (geomean, total) | vs track 2 check22 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 blk | 2.68 s | 0.906×, 1.039× | 1.065×, 1.095× | 1.072×, 1.101× |
+| track 1 chexit (frame 28) | 2.94 s | 0.851×, 0.948× | 1 | 1.007×, 1.005× |
+| track 2 check22 (frame 26) | 2.95 s | 0.845×, 0.944× | 0.993×, 0.995× | 1 |
+| track 4 | 2.78 s | 1 | — | — |
+
+The verified block I/O is faster than chexit's trusted byte shim on both sides. From cycle counts, the track 1 lead had estimated 1.030× (dense) and 1.130× (sparse) by geomean, and 1.016× and 1.120× by total. The measured gains are 1.019× and 1.065× by geomean, and 1.011× and 1.095× by total. On sparse, track 1 now leads track 2 check22 by 1.072× by geomean. It is also the first track 1 sparse build to beat track 4 by total (1.039×), though not by geomean (0.906×). On dense, track 2 check23 still leads track 1 by 1.243× by geomean.
+
+**Host load.**
+- **Dense:** CPU 17 was 2.5% busy before and 93% after, and the load average went from 56 to 101.
+- **Sparse:** after the dense run the load average rose to about 220, because of a lake build using about 46 cores. I waited until it fell below 80 (`.lake/verified-opt/wait-frame31-load.log`). CPU 101 was then 0.5% busy before and 18% after, and the load average went from 72 to 60.
+- **Do the carried-over ratios return to frame 28's level?** Mostly, yes.
+  - Dense: chexit against track 4 is 1.371×. That is 1.374× in frame 28 and 1.365× in frames 29–30. Check23 is 1.736× (1.728× in frame 30), and track 3 iteration 1 is 1.482× (1.474–1.476×). Track 4's total is 14.07 s (13.93 s in frame 28, 14.29 s in frame 30). Check21, the entrant that frame 30 flagged, is not in this run.
+  - Sparse: chexit is 0.851× (0.846× in frame 28), check22 is 0.845× (0.840×), and track 4's total is 2.78 s (2.78 s).
+
+### Frame 32 (dense): track 3 iteration 2, `t3_targetcell` in assembly
+
+Track 3's iteration 2, from opt/track3 @ 4b82d7dc, adds `t3_targetcell` as hand-written assembly on top of iteration 1. Sparse frame 32 is identical to frame 31. The coordinator asked for this after frame 31's dense run had started, so it is a separate frame.
+- **ELF:** `c6b654f965e9dcd08cf4eaab8cc2986f17fd9eda8e9a7e30912bb785038234f2`. It matches `experiments/verified-opt/track3/receipt.json` at 4b82d7dc. I copied it from `.lake/verified-opt/track3/frames/c6b654f9/dense` and checked the hash of the copy.
+- **Audit:** `~/track3-scratch/logs/check_trust2.log` line 122881 shows that `Track3.dense_elf_correct` depends only on [propext, Classical.choice, Quot.sound]. Line 122890 shows that the trust check passed on 37540 constants. Lines 122893–122895 record the built ELF's hash (`c6b654f9…`), then "track 3 dense trust check passed" and "EXIT 0".
+
+**Run.** [runs/frame32-dense](runs/frame32-dense) has 5 entrants and 10 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 iter 1 (geomean, total) | vs track 2 check23 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check23 (frame 30) | 6.03 s | 1.736×, 2.307× | 1.171×, 1.438× | 1 |
+| track 3 iter 2 | 6.84 s | 1.653×, 2.033× | 1.115×, 1.267× | 0.952×, 0.881× |
+| track 1 blk (frame 31) | 7.57 s | 1.395×, 1.839× | 0.941×, 1.146× | 0.804×, 0.797× |
+| track 3 iter 1 (frame 29) | 8.67 s | 1.483×, 1.604× | 1 | 0.854×, 0.696× |
+| track 4 | 13.91 s | 1 | — | — |
+
+From cycle counts, the track 3 lead had estimated 1.123× by geomean and 1.272× by total over iteration 1. The measured values are 1.115× and 1.267×. Track 3 iteration 2 now beats track 1 blk both by geomean (1.185×) and by total (1.106×), and is second to track 2 check23 (0.952× by geomean, 0.881× by total).
+
+**Host load.** CPU 179 was 0.5% busy before and 3% after, and the load average went from 57 to 59. The carried-over ratios reproduce frame 31: track 3 iteration 1 is 1.483× against track 4 (1.482× in frame 31), check23 is 1.736× (1.736×) and blk is 1.395× (1.397×). Track 4's total is 13.91 s, its quiet-host level.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
