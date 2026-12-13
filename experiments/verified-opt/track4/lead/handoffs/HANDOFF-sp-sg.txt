@@ -1,0 +1,56 @@
+=== HANDOFF spSg (isautom_sg / updatecan_sg / testcanlab_sg), 2026-12-13 ===
+Worktree: /local/home/kmorrsn/nauty-verified.worktrees/opt-track4 (branch opt/track4), nothing committed.
+Scratch: ~/track4-scratch/spSg (lake project; chk.sh <File.lean> = lake env lean, errors grepped
+into chk_<File>.log; build oleans with `lake build Track4.Sp.Fn.<Mod>` there).
+All files in proof/Track4/Sp/Fn/, namespace Track4.Sp.Fn.IsautomSg, `attribute [local instance]
+chunk053_layout`. Import chain: Base <- Seg <- Loop <- Row <- Mark. All five build, 0 sorry, oleans
+built, axioms = propext, Classical.choice, Quot.sound. Listed in lead/sparse/ready.log.
+
+DONE (chunk053 = isautom_sg, directive indices; labels count as one kstep):
+ Base: frame model. BodyMem r vs ra X = Owned 24 (r-152) * Owned 8 (r-128) * 15 slots at r-120 *
+   RetCell * X; IsoX G sg L pp perm b MK ST Z (v,d,e cells, perm, marks MK, stamp ST, nausparseR, SgS, Z);
+   load/store lemmas (v/d/e/p/mk/st/ns load, mk_store, st_store, ns_store, slot_load/store, call_mem).
+ Seg: pro1_spec (0->11), pro2_spec (11: K34 / K20 realloc / KF free), za_spec (20 -> ZCall stop at
+   zalloc), fcall_spec (143 -> FCall stop), fb_spec (back from free at 147 -> za_spec), zb_spec (back from
+   zalloc at 26; alloc_error at 30/154 discharged with rax=p>0 via beq_zero_ofNat), exit0/exit1 (93/113),
+   HRegs/MOk/RowsOk/XF/LOk/Head defs.
+ Loop: setup_spec (34 -> Head 0; jle at 36 discharged by n>0).
+ Row: Fin0 := IsoDone t XF ra (isautom (.ofGraph G) perm); st90_spec (90), e150_spec (150, deg mismatch),
+   e109_spec (109, return 1), head_spec (50: Kn Nxt / K64 At64 / K122 At122 / Fin0), next_spec (105:
+   Head (c+1) or return 1 via isautom_rows), res_false, deg_le (degree <= n, copied from Clight Graph.lean),
+   RowR/RowF/At64/At122 defs.
+ Mark: MarkInv/MR/MarkL/ChkL, e103_spec, m64_spec, mark_step, chk_step, mark_loop, chk_loop,
+   tail_spec (At64 c st -> Eventually Q st, given hQ (Fin0 -> Q) and Kn (Nxt c -> ...)),
+   rowok_of_chk / not_rowok (RowOk from the marks).
+
+REMAINING for sparse_isautom_sg_spec (file IsautomSg.lean or more IsautomSg*.lean):
+ 1. memset path: At122 c (index 122) -> 123 cmpq $0,slot1 (vs 1 = cap >= n > 0, so je 139 is
+    unreachable: discharge with LOk.s1, LOk.ncap, LOk.n0) -> 125 rdx=slot2 (=2cap), xor esi, spill
+    r11,rcx,r10,r9,r8 to slots 7,6,5,4,3 -> call memset at 132 (stop: pc = addrOf 133 + -33517, CallMem
+    (addrOf 133)). Back segment from 133: reload r8,r9,r10,rcx (slots 3..6), rdi=rax (memset returns d),
+    r11 (slot 7), 140 edx=1, 141 jmp 64 -> At64 c with stn=1, marks = 0 (CellsAt 2 mp 0s cap, from
+    memset's Eq (replicate (2cap) 0).At mp via CellsAt.zeros). Note: rsi is zeroed here, harmless (At64 needs
+    no sil flag; r13b=1 is callee-saved).
+ 2. rows loop at chunk level: Head c -> Eventually (Fin0 OR memset-stop at row c' >= c), strong induction
+    on n-c, using head_spec + tail_spec + next_spec. Post-memset resume: back segment -> tail_spec ->
+    Next c -> Head (c+1) -> ... gives stops at rows > c (measure n - c).
+ 3. Proc level (pattern: dense Fn/Isautom.lean loop_dense + chunk044_entry/back + call_step1):
+    chunk053_eventually' / chunk053_addrOf' exist in Sparse/Chunks.lean. Callees: sparse_free_spec,
+    sparse_memset_spec (Sp/Fn/Memset.lean), nauty_zalloc (Sp/Fn/Calloc.lean, still written against Heap at
+    the dense arena, spPort was mid-edit; needs a HeapS version or a Heap<->HeapS bridge, plus HeapS.absorb
+    for the new block). The free -> zalloc -> zb_spec chain happens at most once (prologue).
+ 4. Entry/exit conversion: NausparseAt snSz sn (exists b) and SgAt -> IsoX with
+    MK = MarksAt vmark1 cells (CellsAt 2 ... cap) and ST = stamp cell; after realloc
+    b' = setF (setF b .vmark1Sz n) .vmark1 p. The end: XF -> NausparseAt/SgAt/perm cells again, eax =
+    isautom. Contract IsautomSgC unchanged so far.
+ Then UpdatecanSgC (chunk048, 0x409200) and TestcanlabSgC (chunk054, 0x409ca0): NOT STARTED.
+
+Unreached-branch sites so far: alloc_error (idx 30 -> 154): zb_spec, rax = p > 0 (beq_zero_ofNat);
+ jle at 36 (n <= 0): setup_spec, n > 0; digraph: r15b = 0 (HRegs.r15/RowR.r15), so the `or r13b,r15b`
+ at 54 is just r13b; memset skip at 124 (cap = 0): still to do, cap >= n > 0.
+Contract/shared-predicate changes: none.
+Tactics tips: kstep at a jcc times out (whnf) unless the flag is a literal: prove (v == 0) = decide P,
+ clear_value v, `simp (config := {zetaDelta := true}) only [hz]` (status is a let), by_cases P, simp,
+ then kstep 1; simp only [ite_true/ite_false]. Don't have hypotheses about s.regs.* in context that kstep
+ might rewrite with before a jcc (caused timeouts). Normalize sign-extended loads in the goal with
+ `simp only [sx4 ...]` before the next memory access, or kstep's address search times out in grind.
