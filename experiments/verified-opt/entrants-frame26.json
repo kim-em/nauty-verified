@@ -1,0 +1,29 @@
+{
+ "dense": [],
+ "sparse": [
+  {
+   "label": "track2-check22",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check22/sparse-external/sparse-hybrid",
+   "build": "opt/track2 @ 88be4ec (docs d324f00): experiments/hybrid/check.sh ... .lake/t2-check22 (refine_sg.S shellsort rotation and cold-instruction layout); ELF copied from that worktree's .lake/t2-check22/sparse-external/sparse-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS @ d324f00"
+  },
+  {
+   "label": "track2-check20",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check20/sparse-external/sparse-hybrid",
+   "build": "frame 24 artifact (opt/track2 @ 98cb581)"
+  },
+  {
+   "label": "track1-sgscan",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-sv-sparse/sparse",
+   "build": "frame 20 artifact (opt/track1 @ 52f342c)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
