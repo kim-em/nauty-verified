@@ -1,0 +1,142 @@
+# Benchmark handoff
+
+This note is for whoever adds the next frame to the cactus animation. Frames 0–23 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+
+All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
+
+## Adding a frame
+
+### 1. Check the artifact
+
+- **Hash:** `sha256sum` the ELF in the source worktree and compare it with the hash the coordinator gives. Do the same for the sidecar files (`asm.json`, `*.s`, `names.json`, `*.o`), and record those hashes in `frames.json`.
+- **Commit:** `git log --oneline -1 <commit>` in the source worktree. To see what C changed since the last frame, run `git diff --stat <prev> <commit> -- c/`. This is how frames 16–18 confirmed that only `zalloc.c` or `io_stdio.c` changed.
+- **Track 1 guard log:** for `.lake/guard-<name>.log`, run `grep -n "candidateCertified' depends\|Full C proof\|aligned\|^Built" .lake/guard-<name>.log | tail -4`. Record the line numbers. Expect `[propext, Classical.choice, Quot.sound]`, then "Full C proof passed…" and, since frame 19, "aligned N functions to 64 bytes".
+- **Track 2 check log:** for `.lake/t2-checkNN.log`, grep for `_track2' depends` and `trust check passed`. Also check the ELF hash against `git show <commit>:experiments/hybrid/SHA256SUMS`.
+- **Stale or overwritten logs:** a log can be overwritten by a failed re-run. In frame 20, `guard-sv-dense.log` held only a usage error. Look for a byte-identical rebuild (same ELF, `.s` and `asm.json` hashes). If you find one, cite its log and record the substitution. If you don't, say so.
+- **Claims about trusted code:** when a claim concerns trusted code (I/O, zalloc), compare `git show <commit>:c/harness/<file> | sha256sum` across the commits involved. Frames 15, 17, 18 and 21 record these hashes.
+- **Copy:** copy the files to `.lake/verified-opt/<short-name>/` and re-hash the copy. `bench.py` checks the hash again and records it in `run.json`.
+
+### 2. Write the entrants file
+
+Create `experiments/verified-opt/entrants-frameNN.json` with the form `{"dense": [...], "sparse": [...]}`. Leave a side empty if that side is unchanged. Each entrant is `{"label", "role", "path" (relative to the worktree root), "build"}`. Put the provenance in "build": the commit, the guard directory, "sha256 checked".
+
+Pair the new artifact against:
+- the previous frame's entrant on the same track (same-assembly or same-track baseline);
+- the other track's current best;
+- track 4;
+- any extra intermediate builds the coordinator asks for (frames 19 and 22).
+
+Reuse labels across frames for the same ELF. `frames.json` curves refer to entrants by label.
+
+The number of rounds must be a multiple of the entrant count: 8 rounds for 4 entrants, 10 for 5. With 3 or fewer, the runner uses all permutations, so the count must be a multiple of 6.
+
+### 3. Choose a CPU and run
+
+1. Check the host: `ps -eo pcpu,args --sort=-pcpu | head` and `cat /proc/loadavg`. There are 192 CPUs. Lean or lake builds using 10–50 cores are common.
+2. Wait for a quiet CPU: `python3 experiments/verified-opt/quiet_cpu.py`. It exits once the quietest CPU is under 5% busy.
+3. Start the run, and record **bench.py's own PID**:
+
+   ```sh
+   cd /local/home/kmorrsn/nauty-verified.worktrees/opt-bench
+   nohup python3 experiments/verified-opt/bench.py experiments/verified-opt/entrants-frameNN.json dense \
+       experiments/verified-opt/runs/frameNN-dense --cpu auto --rounds 8 > .lake/verified-opt/frameNN-dense.log 2>&1 &
+   echo $! > .lake/verified-opt/frameNN-dense.pid
+   ```
+
+   Run the two sides one after the other, not concurrently. Concurrent runs might pick the same CPU and would load each other.
+4. Read the first log line, `picked CPU N (busy X over 5 s)`. If X is well above 5%, stop the run (it was 33% in frame 20). Then kill its process, remove `runs/frameNN-*.partial` and its `/dev/shm/nv-bench-*` directory, wait for a quiet CPU, and restart.
+5. Wait on the PID without spinning: `while kill -0 $PID 2>/dev/null; do sleep 15; done` as a background command. Never use `until ! pgrep -f …`. A dense run with 4 entrants and 8 rounds takes about 7 minutes; sparse takes about 3.
+6. The last log line must read `149 graphs x R rounds, outputs all matched`. The runner compares every output's sha256 with the corpus manifest. On success it renames `OUT.partial` to `OUT`.
+
+**The PID lesson (frame 22).** I once started bench.py inside `python3 quiet_cpu.py && nohup python3 bench.py … &`. The whole `a && b` list then ran in a background subshell, so `$!` was the subshell's PID, and a later `pgrep -f` also matched the wrapper. The wait loop returned while bench.py was still at instance 30. Run `quiet_cpu.py` in the foreground first, then start bench.py as its own `nohup … &` and take `$!`. Confirm with `ps -o pid,ppid,args -p $PID` that the PID belongs to `python3 …/bench.py`.
+
+### 4. Paired-baseline sanity checks
+
+Compute ratios with `cactus.stats`:
+
+```sh
+.lake/verified-opt/plot-env/bin/python -c "
+import sys; sys.path.insert(0, 'experiments/verified-opt'); import cactus as c
+r = c.load_run('experiments/verified-opt/runs/frameNN-dense')
+s = c.stats(r, 'track4-gcc-generic', 'NEW-LABEL'); print(s)"   # geomean = speedup vs ref (>1 faster)
+```
+
+`stats(run, ref, entrant)` returns `solved`, `paired`, `geomean` (reference time / entrant time), `total_ratio`, `total_s` and `ref_total_s`.
+
+Before trusting a run, check that a carried-over entrant reproduces its previous ratio against track 4, to within about 0.005. Examples are clpair at 1.178–1.179× and track 2 at 1.340–1.344×. Absolute times move by up to 10% with host load, while paired ratios do not. If the carried-over ratio has moved, re-run. Frame 12 kept its busy sparse run as `runs/frame12-sparse-busy` and re-ran. Always report the host load you saw (`run.json` holds `load_before`/`load_after`).
+
+Track 4 totals on a quiet host are about 13.96 s dense and 2.76–2.87 s sparse.
+
+### 5. Add the frame to frames.json
+
+Deep-copy the last frame in Python and edit the copy. Write the file with `json.dump(..., indent=1, ensure_ascii=False)` plus a trailing newline. A frame has these fields:
+
+- `id`, `title`. Keep titles short; anything over about 45 characters is clipped in the PNG.
+- `runs: {dense, sparse}`. Point an unchanged side at the previous frame's run.
+- `artifact`, `theorem`, `audit`: one string per variant, kept short because they are printed in the caption.
+- `guard`: a detailed record per variant and track, with the commit, command, audit lines and their log source lines, the artifact hashes, the copy note, and any caveats. This is where precision goes.
+- `track4_entrant: "track4-gcc-generic"`.
+- `curves`: a list of `{entrant, label, proved, color, variants, versus, versus2, runs}`.
+  - `versus`/`versus2` add an extra ratio to the caption.
+  - `runs` overrides the run for that curve; HexGraphIso still points at `runs/frame0-*`.
+  - Colours: track 1 `#257de0`, track 1 extra or intermediate `#9ec5f0`, track 2 `#00b894`, track 3 `#8e5bd6`, HexGraphIso `#f47230` (dashed, `reference: true`). Track 4 is grey and labelled "proof pending".
+  - Every curve's `entrant` and `versus` entrant must exist in that frame's run.
+- `plot_note`: optional. It is printed as the first caption line and states anything that makes this frame not comparable with earlier ones: a trusted-I/O change, a trusted-base change, alignment, a widened theorem.
+- `regression`: when the new artifact is slower than its predecessor, record `{variant: {vs, geomean, total_ratio, cause}}`. Frames keep regressions.
+- `notes`: a full prose record, including the host load.
+
+### 6. README, render and commit
+
+1. Insert a `### Frame NN (...)` section into `README.md` just before `### Corpus: 149 instances`. Give the artifact hashes, the theorem, the audit log lines, the run directory, a ratio table per variant and a load paragraph. State trust-base or comparability changes in bold at the top. Use plain wording and avoid unexplained shorthand.
+2. Re-render everything:
+
+   ```sh
+   cd experiments/verified-opt && rm -rf figures && ../../.lake/verified-opt/plot-env/bin/python animate.py frames.json figures
+   ```
+
+3. Look at `figures/<variant>/frame-NN.png`. If the caption runs into the axes, shorten the `artifact`, `theorem`, `audit` or `plot_note` strings.
+4. Commit: `git add experiments/verified-opt && git commit -m "verified-opt: frame NN, …"`. Do not push.
+
+The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` and `cases.csv`.
+
+## Host-load notes
+
+- The host is shared (AMD EPYC 9R14, 192 CPUs). Load averages of 30–190 have been seen. Single lake builds can use about 50 cores, and `falcon-sensor-bpf` uses 3–5 cores all the time.
+- The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
+- The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
+
+## Current entrants (after frame 23)
+
+| Side | Label | Path | sha256 | Source |
+|---|---|---|---|---|
+| dense | `track1-bcrep` | `.lake/verified-opt/track1-br-dense/dense` | `5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88` | opt/track1 3f3fa77 (frame 22) |
+| dense | `track1-bcpair` | `.lake/verified-opt/track1-bp-dense/dense` | `110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0` | opt/track1 634fa6f (frame 22 extra) |
+| dense | `track1-clpair` | `.lake/verified-opt/track1-sv-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` | opt/track1 52f342c (frame 20) |
+| dense | `track2-check18` | `.lake/verified-opt/track2-check18/external/dense-hybrid` | `b1ad7d337b63ca2483317c462fb4fb44ff5c0ce5a879123228519bd659f51956` | opt/track2 5e13bd2 (frame 21) |
+| dense | `track3-iter0` | `.lake/verified-opt/track3-iter0/dense` | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | opt/track3 56feb86 (frame 23) |
+| dense | `track4-gcc-generic` | `.lake/verified-opt/track4/dense` | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `track4/build.sh` (reproducible) |
+| dense | `hexgraphiso` | `.lake/build/bin/nvDenseBench` | (see `runs/frame0-dense/run.json`) | samples reused from `runs/frame0-dense` |
+| sparse | `track1-sgscan` | `.lake/verified-opt/track1-sv-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` | opt/track1 52f342c (frames 20–23) |
+| sparse | `track2-check18` | `.lake/verified-opt/track2-check18/sparse-external/sparse-hybrid` | `8a53b5f21f27599c1ed427db70dcbf2cc787333c173e6d48f892365dbd52f1f1` | opt/track2 5e13bd2 (frame 21) |
+| sparse | `track2-hybrid-rebase` | `.lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid` | `972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6` | opt/track2 f940aa3 (old I/O; previous sparse track 2) |
+| sparse | `track4-gcc-generic` | `.lake/verified-opt/track4/sparse` | `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875` | `track4/build.sh` |
+| sparse | `hexgraphiso` | `.lake/build/bin/nvSparseExpected` | (see `runs/frame0-sparse/run.json`) | samples reused from `runs/frame0-sparse` |
+
+The latest runs are:
+- dense: `runs/frame23-dense` (track 3, track 4, bcrep, track 2) and `runs/frame22-dense` (with clpair and bcpair);
+- sparse: `runs/frame21-sparse`.
+
+Latest standings against track 4 (geomean, total):
+
+| Entrant | Dense | Sparse |
+|---|---:|---:|
+| track 2 | 1.342×, 1.613× | 0.828×, 0.913× |
+| track 1 (bcrep dense, sgscan sparse) | 1.255×, 1.626× | 0.780×, 0.872× |
+| track 3 iter 0 | 1.000×, 1.000× | — |
+
+Comparability caveats to carry forward:
+- Track 2's C base is opt/track1 e3bbf25, which is older than track 1's clpair, sgscan and bcrep.
+- `track2-hybrid-rebase` (sparse) still links the old unbuffered trusted I/O.
+- Frames 0–14 used the unbuffered trusted I/O; frame 15 switched to io_fast, and frame 18 to verified I/O.
+- Since frame 19, track 1 functions are 64-byte aligned.
+- Track 3 iteration 0 matches track 4 in time, but its disassembly is not identical to track 4's. Its symbol tables differ, and identity was not established statically.
