@@ -215,4 +215,182 @@ theorem wp_push {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
         (fin v2 (idOf 724) _ (Frame.set' (Frame.refl _ _) (by simp) _) (by simp) (by simp [hle]))
   · cases hd
 
+/-- The model's split bookkeeping after the write-back (`v3 = v2 + k`). -/
+def trivTailM (P : Par) (v1 v2 k : Nat) (s : St) : Option St :=
+  if v2 ≠ v2 + k ∧ v2 ≠ v1 then
+    let s := { s with numcells := Sparse.RefineSg.i32 (s.numcells + 1) }
+    let s := if v2 = v1 + 1 then { s with cst := Sparse.RefineSg.upd s.cst (s.lab v1).toNat P.n } else s
+    let s := if v2 + k = v2 + 1 then { s with cst := Sparse.RefineSg.upd s.cst (s.lab v2).toNat P.n } else s
+    let s := { s with ptn := Sparse.RefineSg.upd s.ptn (v2 - 1) P.level, longcode := Sparse.RefineSg.mash s.longcode v2 }
+    Sparse.RefineSg.pushSmaller P v1 v2 (v2 + k) s
+  else some s
+
+abbrev ttIds : List ident :=
+  [idOf 726, sparse.id.«numcells», sparse.id.«longcode», idOf 725, idOf 723, idOf 724, sparse.id.«nactive»]
+
+theorem LabR.ite {P : Par} {c : Prop} [Decidable c] {s t : St} (hs : LabR P s.lab) (ht : t.lab = s.lab) :
+    LabR P (if c then t else s).lab := by
+  split
+  · rw [ht]; exact hs
+  · exact hs
+
+theorem wp_trivTail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hlab : LabR C.P s.lab)
+    {v1 v2 k : Nat} (h12 : v1 ≤ v2) (hend : v2 + k ≤ C.P.n) (hv1n : v1 < C.P.n)
+    (hv1t : PTree.get sparse.id.«v1» le = some (.Vint (ir v1)))
+    (hv2t : PTree.get sparse.id.«v2» le = some (.Vint (ir v2)))
+    (hv3t : PTree.get sparse.id.«v3» le = some (.Vint (ir ((v2 + k : Nat) : Int))))
+    (hT : StT le s) (hcode : s.longcode < 2 ^ 63)
+    {s' : St} (hd : trivTailM C.P v1 v2 k s = some s')
+    (hQ : ∀ le' m', Frame ttIds le le' → StT le' s' → MemOk C m' s' → Q.normal E0 empty_env le' m') :
+    Wp xi sge f (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v3») tint)
+        (sk (.Sset (idOf 726) (.Ecast (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v1») tint) tbool)))
+        (.Sset (idOf 726) (ci 0 tint))))
+      (.Sifthenelse (tv (idOf 726))
+        (.Ssequence (incr sparse.id.«numcells»)
+          (.Ssequence
+            (sk (.Sifthenelse (.Ebinop .Oeq (tv sparse.id.«v2») (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint) tint)
+              (sk (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v1»))) (tv sparse.id.«n»))) .Sskip))
+            (.Ssequence
+              (sk (.Sifthenelse (.Ebinop .Oeq (tv sparse.id.«v3») (.Ebinop .Oadd (tv sparse.id.«v2») (ci 1 tint) tint) tint)
+                (sk (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v2»))) (tv sparse.id.«n»))) .Sskip))
+              (.Ssequence
+                (sk (.Sassign (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint)) (tv sparse.id.«level»)))
+                (.Ssequence (sk (mashS (tv sparse.id.«v2»))) pushS)))))
+        .Sskip)) Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  unfold trivTailM at hd
+  adv
+  apply wp_if_eval
+  simp only [Exec.evalExpr, hv2t, hv3t, typeof, cop]
+  rw [ir_eq (a := (v2 : Int)) (b := ((v2 + k : Nat) : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+  by_cases hk : k = 0
+  · subst hk
+    rw [if_neg (by omega)] at hd
+    simp only [Option.some.injEq] at hd
+    subst hd
+    simp only [Nat.add_zero, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, bool_val_zero, Bool.false_eq_true, ite_false]
+    apply wp_skip
+    exact hQ _ _ (Frame.set' (Frame.refl ttIds _) (by simp) _) (hT.frame (Frame.set' (Frame.refl [idOf 726] _) (by simp) _)) hM
+  · simp only [show ¬ ((v2 : Int) = ((v2 + k : Nat) : Int)) by omega, decide_false, Bool.not_false, ite_true]
+    adv
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hv2t, hv1t, typeof, cop]
+    rw [ir_eq (a := (v2 : Int)) (b := (v1 : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    simp only [cast_bool]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, bool_val_of_bool]
+    by_cases h21 : v2 = v1
+    · subst h21
+      rw [if_neg (by omega)] at hd
+      simp only [Option.some.injEq] at hd
+      subst hd
+      simp only [decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_skip
+      exact hQ _ _ (Frame.set' (Frame.refl ttIds _) (by simp) _) (hT.frame (Frame.set' (Frame.refl [idOf 726] _) (by simp) _)) hM
+    · rw [if_pos ⟨by omega, h21⟩] at hd
+      simp only [show ¬ ((v2 : Int) = (v1 : Int)) by omega, decide_false, Bool.not_false, ite_true]
+      adv
+      apply wp_set_eval
+      simp only [Exec.evalExpr]
+      rw [show PTree.get sparse.id.«numcells» _ = some (.Vint (ir s.numcells)) by tget; exact hT.numcells]
+      simp only [typeof, cop, ir_add]
+      have hM1 : MemOk C m { s with numcells := Sparse.RefineSg.i32 (s.numcells + 1) } := hM.scal _ _ _ _ _
+      apply wp_seq; simp only [seqPost, Post.after]
+      refine wp_cstIfN (hF.frame (xs := [sparse.id.«numcells», idOf 726]) ?fa) hM1 hD hlab
+        (a := sparse.id.«v2») (b := sparse.id.«v1») (va := v2) (vb := v1) hv1n (by omega) ?ha ?hb ?_
+      case fa => frm
+      case ha => tget; exact hv2t
+      case hb => tget; exact hv1t
+      intro m2 hM2
+      apply wp_seq; simp only [seqPost, Post.after]
+      refine wp_cstIfN (hF.frame (xs := [sparse.id.«numcells», idOf 726]) ?fa) hM2 hD
+        (LabR.ite hlab rfl) (a := sparse.id.«v3») (b := sparse.id.«v2») (va := v2 + k) (vb := v2)
+        (by omega) hend ?ha ?hb ?_
+      case fa => frm
+      case ha => tget; exact hv3t
+      case hb => tget; exact hv2t
+      intro m3 hM3
+      adv
+      refine wp_storeI hM3.ptn hn (by tget; exact hF.ptn) (c := v2 - 1) (by omega) ?_ rfl
+        (x := C.P.level) (by simp only [Exec.evalExpr]; tget; exact hF.level) rfl ?_
+      · simp only [Exec.evalExpr]
+        rw [show PTree.get sparse.id.«v2» _ = some (.Vint (ir v2)) by tget; exact hv2t]
+        simp only [typeof, cop, ir_sub]
+        rw [show ((v2 : Int) - 1) = ((v2 - 1 : Nat) : Int) by omega]
+      intro m4 hst4 harr4
+      have hM4 := hM3.setPtn (by omega) hst4 harr4
+      adv
+      refine wp_mashI (i := (v2 : Int)) (l := s.longcode) (by tget; exact hT.longcode) hcode
+        (by simp only [Exec.evalExpr]; tget; exact hv2t) rfl ⟨by omega, by omega⟩ ?_
+      refine wp_push (hF.frame (xs := [sparse.id.«longcode», sparse.id.«numcells», idOf 726]) ?fa)
+        ?hm hD (v1 := v1) (v2 := v2) (v3 := v2 + k) (by omega) (by omega) hend
+        ?h1 ?h2 ?h3 ?h4 hd ?_
+      case fa => frm
+      case h1 => tget; exact hv1t
+      case h2 => tget; exact hv2t
+      case h3 => tget; exact hv3t
+      case h4 => tget; (try dsimp only); split <;> (try split) <;> exact hT.nactive
+      case hm => exact hM4.scal _ _ _ _ _
+      intro le5 m5 hfr5 hnt5 ⟨e1, e2, e3, e4⟩ hM5
+      have hsub : ∀ z, z ∈ pushIds → z ∈ ttIds := by decide
+      have g : ∀ z, z ∉ ttIds → PTree.get z le5 = PTree.get z le := fun z hz => by
+        rw [hfr5 z (fun h => hz (hsub z h))]
+        repeat rw [temps_gso (h := fun e => hz (by subst e; simp))]
+      refine hQ le5 m5 g ⟨hnt5, ?_, ?_, ?_, ?_⟩ hM5
+      · rw [hfr5 _ (by decide), e1]; tget
+        (try dsimp only)
+        split <;> (try split) <;> simp only [ir_i32]
+      · rw [g _ (by decide), e2]; (try dsimp only); split <;> (try split) <;> exact hT.mv1
+      · rw [g _ (by decide), e3]; (try dsimp only); split <;> (try split) <;> exact hT.mv2
+      · rw [hfr5 _ (by decide), e4]; tget
+        (try dsimp only)
+        split <;> (try split) <;> rfl
+
+abbrev tcPre : List ident :=
+  [idOf 716, sparse.id.«v2», idOf 717, sparse.id.«v1», sparse.id.«j», sparse.id.«longcode», sparse.id.«k»]
+
+theorem wp_trivCell' : CellSpec xi trivCellS true := by
+  intro f Q le m C s i hc s' hF hM hD hT hI hcn hcl hi hit hhc hd hQ
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  simp only [ite_true] at hd
+  have hcli := hcl i hi
+  have hv1 : (((s.hcl i).toNat : Nat) : Int) = s.hcl i := Int.toNat_of_nonneg hcli.1
+  have hv1n : (s.hcl i).toNat < C.P.n := by omega
+  generalize hV1 : (s.hcl i).toNat = v1 at hv1 hv1n hd
+  -- the prologue
+  adv
+  apply wp_set_eval
+  rw [Exec.evalExpr, eval_ix hM.hcl hn hF.hcl (c := i) (by omega) (by simp only [Exec.evalExpr]; exact hit) rfl]
+  simp only [RefineCells.I32, typeof, cast_int_self, ← hv1]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss]
+  apply wp_set_eval
+  simp (disch := decide) only [Exec.evalExpr, temps_gso, temps_gss, typeof, cast_int_self]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss]
+  apply wp_set_eval
+  simp (disch := decide) only [Exec.evalExpr, temps_gso, temps_gss]
+  adv
+  refine wp_mashI (i := (v1 : Int)) (by tget; exact hT.longcode) hI.code
+    (by simp only [Exec.evalExpr]; tget) rfl ⟨by omega, by omega⟩ ?_
+  adv
+  apply wp_set_eval
+  simp only [Exec.evalExpr]
+  adv
+  refine wp_trivScan (s := s) (v1 := v1) (hF.frame (xs := tcPre) ?f1) hM hD hI hv1n (by tget) (by tget) (by tget)
+    (by tget; exact hT.mv2) ?_
+  case f1 => frm
+  intro le1 m1 lab hits v2 k j hfr1 hrs h12 hvk hjn hlab hhits hkt1 hv2t1 hM1
+  simp only [Sparse.RefineSg.trivCell] at hd
+  rw [hrs] at hd
+  simp only at hd
+  trace_state
+  sorry
+
 end NautyVerified.Proofs.RefineSg
