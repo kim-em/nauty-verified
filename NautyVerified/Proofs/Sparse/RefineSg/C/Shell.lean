@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Select
+import NautyVerified.Proofs.Sparse.Sort.Pivot
 
 /-!
 # The shellsort of `HITCELL`
@@ -18,6 +19,111 @@ open NautyVerified.Sparse.RefineSg (Par St)
 open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base)
 
 variable {xi : ExternalCalls}
+
+/-- `for (sj = si; sj >= h && hcl[sj-h] > sv; sj -= h) hcl[sj] = hcl[sj-h];` -/
+theorem wp_shellShift {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hD : Dims C.P) {hc h i g : Nat} {v : Int} {x : Nat → Int}
+    (hM : MemOk C m { s with hcl := x }) (hxI : ∀ k, InInt (x k)) (hvI : InInt v)
+    (hh : 0 < h) (hh2 : h < 2147483648) (hi : i < hc) (hcn : hc ≤ C.P.n) (hg : i / h + 1 ≤ g)
+    (hht : PTree.get sparse.id.«h» le = some (.Vint (ir h)))
+    (hsv : PTree.get sparse.id.«sv» le = some (.Vint (ir v)))
+    (hsj : PTree.get sparse.id.«sj» le = some (.Vint (ir i)))
+    (hQ : ∀ le' m', Frame [sparse.id.«sj», idOf 715] le le' →
+      PTree.get sparse.id.«sj» le' = some (.Vint (ir (Sparse.RefineSg.shellShift h v g i x).1)) →
+      MemOk C m' { s with hcl := (Sparse.RefineSg.shellShift h v g i x).2 } →
+      (∀ k, InInt ((Sparse.RefineSg.shellShift h v g i x).2 k)) →
+      Q.normal E0 empty_env le' m') :
+    Wp xi sge f shellShiftLoop Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  generalize hr : Sparse.RefineSg.shellShift h v g i x = r at hQ
+  let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ j g x, j < hc ∧ j / h + 1 ≤ g ∧ w = j ∧
+      Sparse.RefineSg.shellShift h v g j x = r ∧ PTree.get sparse.id.«sj» le' = some (.Vint (ir j)) ∧
+      MemOk C m' { s with hcl := x } ∧ (∀ k, InInt (x k)) ∧ Frame [sparse.id.«sj», idOf 715] le le'
+  let J := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ j g x, h ≤ j ∧ j < hc ∧ (j - h) / h + 1 ≤ g ∧ w = j ∧
+      Sparse.RefineSg.shellShift h v g (j - h) (Sparse.RefineSg.upd x j (x (j - h))) = r ∧
+      PTree.get sparse.id.«sj» le' = some (.Vint (ir j)) ∧
+      MemOk C m' { s with hcl := Sparse.RefineSg.upd x j (x (j - h)) } ∧ (∀ k, InInt (x k)) ∧
+      Frame [sparse.id.«sj», idOf 715] le le'
+  refine wp_loop (I := I) (J := J) ?_ ?_ (n := i)
+    ⟨rfl, rfl, i, g, x, hi, hg, rfl, hr, hsj, hM, hxI, Frame.refl _ _⟩
+  · rintro w t e' le' m' ⟨rfl, rfl, j, g, x, hj, hg, hw, hrun, hsj', hM', hxI', hfr⟩
+    subst w
+    have hF' := hF.frame hfr
+    have hht' : PTree.get sparse.id.«h» le' = some (.Vint (ir h)) := (hfr _ (by decide)).trans hht
+    have hsv' : PTree.get sparse.id.«sv» le' = some (.Vint (ir v)) := (hfr _ (by decide)).trans hsv
+    obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by have := hg; generalize j / h = q at this; omega⟩
+    simp only [Sparse.RefineSg.shellShift] at hrun
+    have hfr1 : ∀ y : val, Frame [sparse.id.«sj», idOf 715] le (PTree.set (idOf 715) y le') :=
+      fun y => Frame.set' hfr (by simp) y
+    adv
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hsj', hht', typeof, cop]
+    rw [ir_lt (a := (j : Int)) (b := (h : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    by_cases hjh : h ≤ j
+    · simp only [show ¬ (j : Int) < h by omega, decide_false, Bool.not_false, ite_true]
+      adv
+      apply wp_set_eval
+      have hidx : Exec.evalExpr sge empty_env le' m' (.Ebinop .Osub (tv sparse.id.«sj») (tv sparse.id.«h») tint) =
+          some (.Vint (ir ((j - h : Nat) : Int))) := by
+        simp only [Exec.evalExpr, hsj', hht', typeof, cop, ir_sub]
+        rw [show (j : Int) - h = ((j - h : Nat) : Int) by omega]
+      rw [Exec.evalExpr, Exec.evalExpr, eval_ix hM'.hcl hn hF'.hcl (c := j - h) (by omega) hidx rfl]
+      simp only [Exec.evalExpr, hsv']
+      simp only [RefineCells.I32, typeof, cop]
+      rw [ir_lt hvI (hxI' _)]
+      by_cases hgt : v < x (j - h)
+      · simp only [cast_bool, decide_eq_true hgt, E0_append]
+        apply wp_if_eval
+        simp only [Exec.evalExpr, temps_gss, typeof, bool_val_of_bool, ite_true]
+        apply wp_skip
+        rw [if_pos ⟨hjh, hgt⟩] at hrun
+        adv
+        have hF1 := hF'.frame (le' := PTree.set (idOf 715) (Val.of_bool true) le') (xs := [idOf 715]) (by frm)
+        refine wp_storeI hM'.hcl hn hF1.hcl (c := j) (by omega) (by simp only [Exec.evalExpr]; tget; exact hsj') rfl
+          (x := x (j - h)) ?_ rfl ?_
+        · rw [eval_ix hM'.hcl hn hF1.hcl (c := j - h) (by omega) ?_ rfl]
+          simp only [Exec.evalExpr]; tget; rw [hsj', hht']
+          simp only [typeof, cop, ir_sub]
+          rw [show (j : Int) - h = ((j - h : Nat) : Int) by omega]
+        · intro m2 hst harr
+          exact ⟨rfl, rfl, j, g, x, hjh, hj, by
+            have e : (j - h) / h + 1 = j / h := by
+              conv => rhs; rw [show j = (j - h) + h by omega]
+              rw [Nat.add_div_right _ hh]
+            have := hg
+            generalize j / h = q at e this
+            generalize (j - h) / h = q2 at e ⊢
+            omega, rfl, hrun, by tget; exact hsj', hM'.setHcl (by omega) hst harr, hxI', hfr1 _⟩
+      · simp only [cast_bool, decide_eq_false hgt, E0_append]
+        apply wp_if_eval
+        simp only [Exec.evalExpr, temps_gss, typeof, bool_val_of_bool, Bool.false_eq_true, ite_false]
+        rw [if_neg (fun h' => hgt h'.2)] at hrun
+        apply wp_break
+        subst hrun
+        exact hQ _ _ (hfr1 _) (by tget; exact hsj') hM' hxI'
+    · simp only [show (j : Int) < h by omega, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_set_eval
+      simp only [Exec.evalExpr, E0_append]
+      apply wp_if_eval
+      simp only [Exec.evalExpr, temps_gss, typeof, bool_val_zero, Bool.false_eq_true, ite_false]
+      rw [if_neg (fun h' => hjh h'.1)] at hrun
+      apply wp_break
+      subst hrun
+      exact hQ _ _ (hfr1 _) (by tget; exact hsj') hM' hxI'
+  · rintro w t e' le' m' ⟨rfl, rfl, j, g, x, hjh, hj, hg, hw, hrun, hsj', hM', hxI', hfr⟩
+    subst w
+    have hht' : PTree.get sparse.id.«h» le' = some (.Vint (ir h)) := (hfr _ (by decide)).trans hht
+    adv
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hsj', hht', typeof, cop, ir_sub]
+    refine ⟨j - h, by omega, by simp, rfl, j - h, g, _, by omega, hg, rfl, hrun, ?_, hM', fun k => ?_,
+      Frame.set' hfr (by simp) _⟩
+    · rw [temps_gss, show (j : Int) - h = ((j - h : Nat) : Int) by omega]
+    · simp only [Sparse.RefineSg.upd]; split
+      · exact hxI' _
+      · exact hxI' _
 
 theorem wp_shell {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     {K : statement} (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) {hc : Nat}
