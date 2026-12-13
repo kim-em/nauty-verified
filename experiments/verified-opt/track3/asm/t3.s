@@ -676,6 +676,341 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
+	/* 4 bytes of padding 0x409ffc..0x40a000, its own symbol (and chunk) so that t3_refine's
+	   chunk (chunk054) stays exactly t3_refine. */
+	.globl t3_pad0
+	.type t3_pad0,@function
+t3_pad0:
+	.p2align 6
+	.size t3_pad0, .-t3_pad0
+
+/* t3_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): naugraph.c's targetcell
+   (contract NautyState.targetcellContract), as the reference C of lead/iter2-design.md §2:
+   two-position cells v2 by two bit tests per earlier cell v1, other cells by the window
+   [wlo, whi] of workset.
+
+   Arguments: rdi g, rsi lab, rdx ptn, ecx level, r8d tc_level, r9d digraph (never read);
+   at entry 8(%rsp) hint, 16(%rsp) m, 24(%rsp) n (ints: the low 4 bytes, sign-extended).
+
+   Entry guard G: if workperm_sz < n, workset_sz < m or bucket_sz < n + 2 (unsigned 64-bit,
+   n and m sign-extended; the same compares in the same order as t3_refine's), tail-jump to the
+   old targetcell 0x4091b0 (.Ltc_old) with the entry state: only rax, r10, r11 and the flags
+   are written on that path, no memory.
+   H (hint) and F (level > tc_level) run before the prologue and return directly; they write
+   only caller-saved registers (rax, r9, r10, r11, flags) and no memory.
+
+   Stack (from .Ltc_S on): 6 pushes + a 72-byte frame = 120 bytes below the entry rsp (the
+   contract reserves 200). No calls.
+
+   Frame (offsets from rsp after the prologue), every slot 8 bytes:
+     T_G    g                         T_M    m (sign-extended)
+     T_LEV  level (zero-extended)     T_LAB  lab
+     T_PTN  ptn                       T_WP   workperm
+     T_NNT  nnt                       T_WS   workset
+     T_WPC  workperm + 4 * nnt (the cached first vertices lab[workperm[v]])
+   Saved registers above the frame: r15 at 72, r14 80, r13 88, r12 96, rbp 104, rbx 112;
+   return address at 120.
+
+   Register maps (at each loop head):
+     .Ltc_F    (F scan)   r9 i, rax n, rdx ptn, ecx level
+     .Ltc_S    (S cells)  rax i, rbp nnt, r9 n, r13 ptn, ecx level, r14 workperm
+     .Ltc_Sscan           same as .Ltc_S
+     .Ltc_I    (I init)   rax i, rbp nnt, r12 lab, r14 workperm, r15 bucket, r11 wpc
+     .Ltc_R    (R rows)   rbx v2, r15 bucket; everything else in the frame
+     .Ltc_P    (P pairs)  rcx v1, rdx c2, rsi maskA, rdi ga = g + 8 (a >> 6), r8 maskB,
+                          r9 gb = g + 8 (b >> 6), r11 wpc, rbp m, rbx v2, r15 bucket
+     .Ltc_W1   (W1 range) rsi j, rdi wlo, r8 whi, r11d level, r12 lab, r13 ptn, rdx c2 = 0,
+                          rbx v2, r15 bucket
+     .Ltc_W2   (W2 clear) r9 w, rdi wlo, r8 whi, r10 workset, (W1's rax s, r11d, r12, r13, rdx)
+     .Ltc_W3   (W3 add)   rsi j, r10 workset, r11d level, r12 lab, r13 ptn, rdi wlo, r8 whi,
+                          rdx c2 = 0, rbx v2, r15 bucket
+     .Ltc_W4   (W4 rows)  rcx v1, rdx c2, rdi wlo, r8 whi, r11 wpc, r12 workset, rbp m,
+                          rbx v2, r15 bucket
+     .Ltc_W5   (W5 words) W4's map + rax gp, rsi w, r9 s1, r10 s2 (r13, r14 scratch)
+     .Ltc_A    (A best)   rcx i, rax v1, rdx best (sign-extended), rsi nnt, r15 bucket
+   mask(v) = 0x8000000000000000 >> (v & 63) (shrq %cl, flags never read after it); v is in
+   word v >> 6. Every index and pointer computation is 64-bit; indices are non-negative. */
+
+	.set	T_G, 0
+	.set	T_M, 8
+	.set	T_LEV, 16
+	.set	T_LAB, 24
+	.set	T_PTN, 32
+	.set	T_WP, 40
+	.set	T_NNT, 48
+	.set	T_WS, 56
+	.set	T_WPC, 64
+	.set	TFRAME, 72
+
+	.p2align 6
+	.globl t3_targetcell
+	.type t3_targetcell,@function
+t3_targetcell:
+	/* G: the guard. */
+	movslq	24(%rsp), %rax		/* n */
+	cmpq	0x4303b0, %rax		/* workperm_sz */
+	ja	.Ltc_old
+	movslq	16(%rsp), %r10		/* m */
+	cmpq	0x4303c0, %r10		/* workset_sz */
+	ja	.Ltc_old
+	leaq	2(%rax), %r11		/* n + 2 */
+	cmpq	0x4303a0, %r11		/* bucket_sz */
+	ja	.Ltc_old
+	/* H: if (hint >= 0 && ptn[hint] > level && (hint == 0 || ptn[hint-1] <= level))
+	   return hint.  r9 hint (sign-extended). */
+	movslq	8(%rsp), %r9
+	testq	%r9, %r9
+	js	.Ltc_H_no
+	cmpl	%ecx, (%rdx,%r9,4)
+	jle	.Ltc_H_no
+	testq	%r9, %r9
+	je	.Ltc_H_yes
+	cmpl	%ecx, -4(%rdx,%r9,4)
+	jg	.Ltc_H_no
+.Ltc_H_yes:
+	movq	%r9, %rax
+	ret
+.Ltc_H_no:
+	cmpl	%r8d, %ecx		/* level <= tc_level: the S path */
+	jle	.Ltc_Sentry
+	/* F: for (i = 0; i < n && ptn[i] <= level; ++i) {} return i == n ? 0 : i; */
+	xorl	%r9d, %r9d		/* i = 0 */
+.Ltc_F:					/* loop head */
+	cmpq	%rax, %r9
+	jge	.Ltc_F_none		/* i == n */
+	cmpl	%ecx, (%rdx,%r9,4)
+	jg	.Ltc_F_found
+	incq	%r9
+	jmp	.Ltc_F
+.Ltc_F_none:
+	xorl	%eax, %eax
+	ret
+.Ltc_F_found:
+	movq	%r9, %rax
+	ret
+
+.Ltc_Sentry:
+	/* Prologue. */
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	pushq	%r13
+	pushq	%r14
+	pushq	%r15
+	subq	$TFRAME, %rsp
+	movq	%rdi, T_G(%rsp)
+	movq	%r10, T_M(%rsp)
+	movl	%ecx, %r11d
+	movq	%r11, T_LEV(%rsp)
+	movq	%rsi, T_LAB(%rsp)
+	movq	%rdx, T_PTN(%rsp)
+	movq	0x4303b8, %r14		/* workperm */
+	movq	%r14, T_WP(%rsp)
+	movq	0x4303c8, %r11		/* workset */
+	movq	%r11, T_WS(%rsp)
+	movq	0x4303a8, %r15		/* bucket */
+	movq	%rsi, %r12		/* lab */
+	movq	%rdx, %r13		/* ptn */
+	movq	%rax, %r9		/* n */
+	/* S: i = nnt = 0; while (i < n) { if (ptn[i] > level) { workperm[nnt++] = i;
+	   while (ptn[i] > level) ++i; } ++i; } */
+	xorl	%eax, %eax		/* i */
+	xorl	%ebp, %ebp		/* nnt */
+.Ltc_S:					/* loop head */
+	cmpq	%r9, %rax
+	jge	.Ltc_S_done
+	cmpl	%ecx, (%r13,%rax,4)
+	jle	.Ltc_S_next
+	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
+	incq	%rbp
+.Ltc_Sscan:				/* loop head: while (ptn[i] > level) ++i */
+	cmpl	%ecx, (%r13,%rax,4)
+	jle	.Ltc_S_next
+	incq	%rax
+	jmp	.Ltc_Sscan
+.Ltc_S_next:
+	incq	%rax
+	jmp	.Ltc_S
+.Ltc_S_done:
+	testq	%rbp, %rbp
+	jne	.Ltc_Iinit
+	movq	%r9, %rax		/* nnt == 0: return n */
+	jmp	.Ltc_ret
+.Ltc_Iinit:
+	/* I: for (i = 0; i < nnt; ++i) { bucket[i] = 0; workperm[nnt+i] = lab[workperm[i]]; } */
+	movq	%rbp, T_NNT(%rsp)
+	leaq	(%r14,%rbp,4), %r11	/* wpc = workperm + 4 nnt */
+	movq	%r11, T_WPC(%rsp)
+	xorl	%eax, %eax		/* i */
+.Ltc_I:					/* loop head */
+	cmpq	%rbp, %rax
+	jge	.Ltc_I_done
+	movl	$0, (%r15,%rax,4)	/* bucket[i] = 0 */
+	movslq	(%r14,%rax,4), %rcx
+	movl	(%r12,%rcx,4), %ecx
+	movl	%ecx, (%r11,%rax,4)	/* workperm[nnt + i] = lab[workperm[i]] */
+	incq	%rax
+	jmp	.Ltc_I
+.Ltc_I_done:
+	movl	$1, %ebx		/* v2 = 1 */
+.Ltc_R:					/* loop head: for (v2 = 1; v2 < nnt; ++v2) */
+	cmpq	T_NNT(%rsp), %rbx
+	jge	.Ltc_A0
+	movq	T_WP(%rsp), %r14
+	movslq	(%r14,%rbx,4), %rax	/* s = workperm[v2] */
+	xorl	%edx, %edx		/* c2 = 0 */
+	movq	T_LAB(%rsp), %r12
+	movq	T_PTN(%rsp), %r13
+	movq	T_LEV(%rsp), %r11
+	cmpl	%r11d, 4(%r13,%rax,4)	/* ptn[s + 1] > level: the window */
+	jg	.Ltc_W
+	/* P: a = lab[s], b = lab[s+1]; for (v1 = 0; v1 < v2; ++v1) {
+	   gp = g + m * workperm[nnt+v1]; d = ISELEMENT(gp,a) != ISELEMENT(gp,b);
+	   bucket[v1] += d; c2 += d; } */
+	movq	T_G(%rsp), %r10
+	movslq	(%r12,%rax,4), %rcx	/* a */
+	movabsq	$MIN, %rsi
+	shrq	%cl, %rsi		/* maskA */
+	shrq	$6, %rcx
+	leaq	(%r10,%rcx,8), %rdi	/* ga */
+	movslq	4(%r12,%rax,4), %rcx	/* b */
+	movabsq	$MIN, %r8
+	shrq	%cl, %r8		/* maskB */
+	shrq	$6, %rcx
+	leaq	(%r10,%rcx,8), %r9	/* gb */
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 (v2 >= 1: at least one pass) */
+.Ltc_P:					/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax	/* workperm[nnt + v1] */
+	imulq	%rbp, %rax		/* m * workperm[nnt + v1] */
+	xorl	%r10d, %r10d
+	testq	%rsi, (%rdi,%rax,8)
+	setne	%r10b			/* ISELEMENT(gp, a) */
+	testq	%r8, (%r9,%rax,8)
+	setne	%al			/* ISELEMENT(gp, b) */
+	movzbl	%al, %eax
+	xorl	%r10d, %eax		/* d */
+	addl	%eax, (%r15,%rcx,4)	/* bucket[v1] += d */
+	addq	%rax, %rdx		/* c2 += d */
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltc_P
+	jmp	.Ltc_R_store
+
+.Ltc_W:
+	/* W1: wlo = whi = SETWD(lab[s]); j = s;
+	   do { ++j; w = SETWD(lab[j]); wlo = min; whi = max; } while (ptn[j] > level); */
+	movslq	(%r12,%rax,4), %rdi
+	shrq	$6, %rdi		/* wlo */
+	movq	%rdi, %r8		/* whi */
+	movq	%rax, %rsi		/* j = s */
+.Ltc_W1:				/* loop head (do-while) */
+	incq	%rsi
+	movslq	(%r12,%rsi,4), %r9
+	shrq	$6, %r9			/* w */
+	cmpq	%rdi, %r9
+	cmovlq	%r9, %rdi		/* if (w < wlo) wlo = w */
+	cmpq	%r8, %r9
+	cmovgq	%r9, %r8		/* if (w > whi) whi = w */
+	cmpl	%r11d, (%r13,%rsi,4)
+	jg	.Ltc_W1
+	/* W2: for (w = wlo; w <= whi; ++w) workset[w] = 0; */
+	movq	T_WS(%rsp), %r10
+	movq	%rdi, %r9		/* w = wlo */
+.Ltc_W2:				/* loop head */
+	cmpq	%r8, %r9
+	jg	.Ltc_W2_done
+	movq	$0, (%r10,%r9,8)
+	incq	%r9
+	jmp	.Ltc_W2
+.Ltc_W2_done:
+	/* W3: j = s; do { ADDELEMENT(workset, lab[j]); } while (ptn[j++] > level); */
+	movq	%rax, %rsi		/* j = s */
+.Ltc_W3:				/* loop head (do-while) */
+	movslq	(%r12,%rsi,4), %rcx
+	movabsq	$MIN, %r9
+	shrq	%cl, %r9
+	shrq	$6, %rcx
+	orq	%r9, (%r10,%rcx,8)	/* ADDELEMENT(workset, lab[j]) */
+	cmpl	%r11d, (%r13,%rsi,4)
+	leaq	1(%rsi), %rsi		/* j++ (lea keeps the flags) */
+	jg	.Ltc_W3
+	/* W4: for (v1 = 0; v1 < v2; ++v1) { gp = g + m * workperm[nnt+v1]; s1 = s2 = 0;
+	   W5: for (w = wlo; w <= whi; ++w) { s1 |= workset[w] & gp[w];
+	   s2 |= workset[w] & ~gp[w]; }  d = s1 != 0 && s2 != 0; bucket[v1] += d; c2 += d; } */
+	movq	%r10, %r12		/* workset */
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 (v2 >= 1: at least one pass) */
+.Ltc_W4:				/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	movq	T_G(%rsp), %rsi
+	leaq	(%rsi,%rax,8), %rax	/* gp */
+	movq	%rdi, %rsi		/* w = wlo */
+	xorl	%r9d, %r9d		/* s1 */
+	xorl	%r10d, %r10d		/* s2 */
+.Ltc_W5:				/* loop head (bottom-tested: wlo <= whi) */
+	movq	(%r12,%rsi,8), %r13	/* workset[w] */
+	movq	(%rax,%rsi,8), %r14	/* gp[w] */
+	andq	%r13, %r14		/* workset[w] & gp[w] */
+	orq	%r14, %r9
+	xorq	%r14, %r13		/* workset[w] & ~gp[w] */
+	orq	%r13, %r10
+	incq	%rsi
+	cmpq	%r8, %rsi
+	jle	.Ltc_W5
+	xorl	%eax, %eax
+	xorl	%r13d, %r13d
+	testq	%r9, %r9
+	setne	%al
+	testq	%r10, %r10
+	setne	%r13b
+	andl	%r13d, %eax		/* d */
+	addl	%eax, (%r15,%rcx,4)	/* bucket[v1] += d */
+	addq	%rax, %rdx		/* c2 += d */
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltc_W4
+.Ltc_R_store:
+	movl	%edx, (%r15,%rbx,4)	/* bucket[v2] = c2 */
+	incq	%rbx
+	jmp	.Ltc_R
+
+.Ltc_A0:
+	/* A: v1 = 0; best = bucket[0];
+	   for (i = 1; i < nnt; ++i) if (bucket[i] > best) { v1 = i; best = bucket[i]; }
+	   return workperm[v1]; */
+	xorl	%eax, %eax		/* v1 */
+	movslq	(%r15), %rdx		/* best */
+	movl	$1, %ecx		/* i */
+	movq	T_NNT(%rsp), %rsi
+.Ltc_A:					/* loop head */
+	cmpq	%rsi, %rcx
+	jge	.Ltc_A_done
+	movslq	(%r15,%rcx,4), %rdi
+	cmpq	%rdx, %rdi
+	cmovgq	%rcx, %rax		/* bucket[i] > best: v1 = i */
+	cmovgq	%rdi, %rdx		/*                   best = bucket[i] */
+	incq	%rcx
+	jmp	.Ltc_A
+.Ltc_A_done:
+	movq	T_WP(%rsp), %rcx
+	movl	(%rcx,%rax,4), %eax	/* workperm[v1] */
+.Ltc_ret:
+	addq	$TFRAME, %rsp
+	popq	%r15
+	popq	%r14
+	popq	%r13
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+.Ltc_old:				/* blocks too small: the old targetcell allocates them */
+	jmp	0x4091b0
+	.size t3_targetcell, .-t3_targetcell
+
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
 	.globl t3_free

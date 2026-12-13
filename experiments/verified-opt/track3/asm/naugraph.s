@@ -2590,7 +2590,7 @@ dispatch_graph:
 	.quad	t3_refine
 	.quad	refine1
 	.quad	cheapautom
-	.quad	targetcell
+	.quad	t3_targetcell
 	.quad	naugraph_freedyn
 	.quad	naugraph_check
 	.quad	0
