@@ -274,4 +274,71 @@ theorem act1_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (S : St) (cell1 
     rw [e] at cont
     exact link_path h (act S cell1 S.hint) cell1 c1 d1 F1 hcell1 hc1 hnext hnext' h8' hbp' h12' himg1 Q cont
 
+/-! ## A cell that splits (instructions 74-120) -/
+
+/-- `ptn[c2] = level`, the code and the count, as in `split`. -/
+def marked (level : Int) (c2 : Nat) (s : St) : St :=
+  { s with ptn := upd s.ptn c2 level, longcode := mash s.longcode c2, numcells := s.numcells + 1 }
+
+set_option maxRecDepth 20000 in
+theorem split_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (s0 : St) (cell1 cell2 c1 c2 : Nat)
+    (d : MachineData) (F : Fix E v0 d) (hcc2 : cell1 ≤ c2) (hc1 : c1 = c2 + 1) (hc1' : c1 ≤ cell2)
+    (hcell2 : cell2 < E.P.n) (hnext : (cell1 : Int) < s0.count cell1) (hnext' : s0.count cell1 < 2 ^ 31)
+    (hcode : s0.longcode < 32768)
+    (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (hbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 c1)
+    (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 c2) (h14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell2)
+    (h12 : d.zmms.zmm12 = vx (BitVec.ofNat 64 s0.longcode)) (himg : E.Img s0 d.dmem) (Q : MachineState → Prop)
+    (cont : ∀ d', Outer E v0 (linked (split E.P.level cell1 cell2 c1 c2 s0) cell1 c1)
+      (s0.count cell1).toNat c1 d' → At 22 d' Q) : At 74 d Q := by
+  have hn := h.n_lt
+  have hsp : Splits cell1 cell2 (c1 : Int) (c2 : Int) := ⟨by omega, by omega⟩
+  simp only [split, if_pos hsp, Int.toNat_natCast] at cont
+  have himgp := img_ptn h himg c2 (by omega) E.P.level
+  have h24 := (h.load_struct himgp 24 8 (by omega)).trans h.p_nc
+  have hy := load_nc h himgp
+  have hmp : (Mem.loadInt d.dmem (E.ptn + BitVec.ofNat 64 (4 * c2)) 4).isSome := by
+    rw [load_ptn h himg c2 (by omega)]; rfl
+  refine At.seq (blk_split d E.A E.ptn E.nc (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 s0.numcells)
+    c1 c2 cell1 cell2 s0.longcode (by omega) (by omega) (by omega) (by omega) (by omega) F.rdi F.r11 h9 hbp h8
+    h14 F.rdx h12 hmp h24 hy) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have himg1 := img_nc h himgp (s0.numcells + 1)
+  rw [← ofInt32_succ, ← hm1] at himg1
+  -- the state after `ptn[c2] = level`, the code and the count
+  let S1 : St := marked E.P.level c2 s0
+  have himgS : E.Img S1 d1.dmem := himg1
+  have F1 : Fix E v0 d1 := F.of_eq (by rw [hr1]; rfl) (by rw [hz1]; rfl) (by rw [hdf1])
+  have h8' : d1.regs.r8.toBitVec = BitVec.ofNat 64 cell1 := by rw [hr1]; exact h8
+  have hbp' : d1.regs.rbp.toBitVec = BitVec.ofNat 64 c1 := by rw [hr1]; exact hbp
+  have h9' : d1.regs.r9.toBitVec = BitVec.ofNat 64 c2 := by rw [hr1]; exact h9
+  have h14' : d1.regs.r14.toBitVec = BitVec.ofNat 64 cell2 := by rw [hr1]; exact h14
+  have h12' : d1.zmms.zmm12 = vx (BitVec.ofNat 64 S1.longcode) := by rw [hz1]; rfl
+  by_cases hge : cell1 + cell2 ≤ c2 + c1
+  · rw [if_pos hge]
+    have hd : decide ((c2 : Int) - cell1 ≥ cell2 - c1) = true := decide_eq_true (by omega)
+    simp only [hd, Bool.or_true, ↓reduceIte] at cont
+    exact act2_path h S1 cell1 cell2 c1 d1 F1 (by omega) (by omega) hcell2 hnext hnext' h8' hbp' h14' h12' himgS
+      Q cont
+  · rw [if_neg hge]
+    have hd : decide ((c2 : Int) - cell1 ≥ cell2 - c1) = false := decide_eq_false (by omega)
+    simp only [hd, Bool.or_false] at cont
+    refine At.seq (blk_act1 d1 E.A E.active (s0.active (cell1 / 64)) cell1 (by omega) F1.rdi h8'
+      ((h.load_struct himgS 40 8 (by omega)).trans h.p_active) (load_active h himgS cell1 (by omega))) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    have F2 : Fix E v0 d2 := F1.of_eq (by rw [hr2]; rfl) (by rw [hz2]) (by rw [hdf2])
+    have himg2 : E.Img S1 d2.dmem := by rw [hm2]; exact himgS
+    by_cases hb : s0.active (cell1 / 64) &&& bit cell1 = 0#64
+    · rw [if_pos hb]
+      have hi : isElt s0.active cell1 = false := by simp [isElt, hb]
+      simp only [hi, Bool.false_eq_true, ↓reduceIte] at cont
+      exact act1_path h S1 cell1 c1 c2 d2 F2 (by omega) (by omega) (by omega) hnext hnext'
+        (by rw [hr2]; exact h8') (by rw [hr2]; exact hbp') (by rw [hr2]; exact h9') (by rw [hr2])
+        (by rw [hr2]) (by rw [hz2]; exact h12') himg2 Q cont
+    · rw [if_neg hb]
+      have hi : isElt s0.active cell1 = true := by simp only [isElt, bne_iff_ne, ne_eq]; exact hb
+      simp only [hi, Bool.true_or, ↓reduceIte] at cont
+      exact act2_path h S1 cell1 cell2 c1 d2 F2 (by omega) (by omega) hcell2 hnext hnext'
+        (by rw [hr2]; exact h8') (by rw [hr2]; exact hbp') (by rw [hr2]; exact h14') (by rw [hz2]; exact h12')
+        himg2 Q cont
+
 end NautyVerified.Hybrid.TrivAsm
