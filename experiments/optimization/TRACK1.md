@@ -2010,3 +2010,50 @@ Both guards print "Full C proof passed", with `candidateCertified` depending on 
 Classical.choice, Quot.sound]. The alignment check passes (76 and 96 lines). The guarded dense
 ELF is byte-identical to the measured `bh4` build, and its output matches `guard-bp-dense` on
 all 214 inputs. `c_guard.py` now defaults to `--candidate bcrep`.
+
+## Round after bcrep
+
+### Loop-depth-weighted spill costs (prototype, not taken)
+
+The allocator's spill cost is flat: every op, load, store or condition use costs 10, a move
+costs 1 (`Allocator/Analyses.lean` `instructionCosts`, as in CompCert 3.17). The prototype
+[rap/Weighted.lean.in](rap/Weighted.lean.in) multiplies each amount by `B^min(depth, 6)`.
+`depth` is the number of natural loops that contain the instruction's XTL block. The loops come
+from the back edges of a DFS from the entry, merged per header. `accesses`, which the George
+small-use test reads, stays flat. Only `instructionCosts`, `instructionInterference`,
+`buildInterference`, `findColoring`, `allocationRounds`, `allocate` and `regalloc` are copied
+(namespace `CompCert4Lean.Allocator.Rap`). Coloring, spilling and emission are the stock
+definitions. [rap/build.py](rap/build.py) splices it into `explore.build` as the
+`passCompileJson` slot, with `Build.config` and `Build.inlining`. With `--flat` (the stock
+allocator) it reproduces both guards byte for byte (`5b36681e…`, `63b70ffd…`).
+
+Static `N(%rsp)` loads, guard → B = 8 ([rap/spills.py](rap/spills.py)): refine 104 → 143,
+refine_trivial 14 → 18, bestcell 11 → 13, refine1 30 → 45; refine_sg 135 → 163, refine_sg_hits
+14 → 13, trivhits 4 → 4, bestcell_sg 11 → 11. The extra static reloads are on the paths outside
+the loops.
+
+Counts against `guard-br-dense` and `guard-br-sparse`, 5 rounds, total / paired geomean:
+
+| B | Dense instructions | Dense cycles | Sparse instructions | Sparse cycles |
+| --- | --- | --- | --- | --- |
+| 3 | 1.026 / 1.020 | 1.002 / 0.999 | 1.008 / 1.014 | 1.010 / 1.010 |
+| 8 | 1.038 / 1.030 | 1.000 / 0.992 | 1.008 / 1.015 | 1.007 / 1.013 |
+| 16 | 1.038 / 1.030 | 0.999 / 0.990 | 1.008 / 1.015 | 0.995 / 1.007 |
+
+Profile, B = 8 against the guard, Mcycles per corpus pass: refine 13754 → 13991, refine_trivial
+8732 → 8380, bestcell 2909 → 2987; refine_sg 2689 → 2734, refine_sg_hits 1839 → 1754, trivhits
+738 → 684. Dense executes 3.8% fewer instructions but takes as many cycles. The reloads it
+removes are L1 hits off the critical path, and the loops are bound by dependent loads. Even
+taking the better allocator per function, the gain is about 1.1% dense and 1.6% sparse. That is
+under the 1.02× threshold, so the certificate work is not started.
+
+Certificate cost, had it passed: the coloring replay (`ColorWork*`, `Assign*`, the worklist and
+start certificates) takes the `Interference` graph as data and carries over. What changes is the
+graph walk: `GraphActions.costs` is a hand copy of `instructionCosts` with fixed amounts, and
+`GraphWalk`/`GraphCertificate` unfold `buildInterference`. Those need a weight argument plus a
+kernel check of `loopDepths f = d`. Also needed: renames in about 5 round and coloring modules,
+the oracle swap in about 13 files, and a rerun of all 216 certificate modules (at least 12 min
+wall). `scripts/staged_allocation_modules.py` hard-codes round counts, and `SparseAllocation/RefineSg`
+asserts `firstSpills.size = 18`, so both need updating by hand. The generator itself (the
+`certify_*_allocation` commands) runs the oracle at elaboration time, so it is generic apart from
+these points.
