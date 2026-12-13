@@ -632,6 +632,30 @@ On dense, track 2 now leads track 1 on both geomean and total. The track 2 lead 
 - **Sparse:** I waited 270 s for a quiet CPU. CPU 191 was 3.1% busy before and 1.5% after, and the load average went from 98 to 75.
 - **Effect:** the paired ratios held. On dense, frame-21 track 2 against track 4 is 1.340× (1.342× in frame 23), bcrep is 1.255× (1.255×) and track 3 is 1.000×. On sparse, frame-21 track 2 is 0.828× (0.828×) and sgscan is 0.778× (0.780×).
 
+### Frame 25 (dense): track 2 check21, on track 1's bcrep
+
+**Track 2's C base is now opt/track1 9054a47, which includes bcrep.** The trusted harness is unchanged at 06927cb: `io_stdio.c` `d5d96d88…`, `nv_io.c` `e94416cc…` and `zalloc.c` `e7cb4571…`. Sparse frame 25 is identical to frame 24. Check21's sparse change is under 1%, and check22, a further sparse change, is close behind.
+
+- **Source:** opt/track2 @ 06927cb, built into `.lake/t2-check21`. The bcrep merge is 9afadf3. 06927cb's own change, a re-encoding of 15 cold instructions in `refine_sg.S`, affects sparse only. The docs commit 84fb6d6 records the check21 hashes. 88be4ec, which lies between 06927cb and 84fb6d6, also changes only `refine_sg.S`.
+- **ELF:** `c266a74ce42efbc0ae2d62b6c52a291f13a10225cd5de386cfad9bd37f39a930`. It matches `experiments/hybrid/SHA256SUMS` at 84fb6d6. I copied it to `.lake/verified-opt/track2-check21/` and checked the hash of the copy. Its `refine_cells` (`cells.o`) and `nextelement` (`leaf.o`) objects are byte-identical to check20's; only the CompCert-compiled `dense.o` changes.
+- **Audit:** `.lake/t2-check21.log` line 226722 shows that `densenauty_track2` depends only on [propext, Classical.choice, Quot.sound]. Line 299709 shows the same for `densenauty_track2_correct`, and line 299715 shows that the trust check passed on 932769 constants. Line 201635 shows that 75 dense functions were aligned to 64 bytes.
+
+**Run.** [runs/frame25-dense](runs/frame25-dense) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 bcrep (geomean, total) | vs frame-24 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check21 | 6.94 s | 1.573×, 2.004× | 1.250×, 1.228× | 1.025×, 1.033× |
+| track 2 check20 (frame 24) | 7.17 s | 1.534×, 1.940× | — | 1 |
+| track 1 bcrep (frame 22) | 8.53 s | 1.258×, 1.633× | 1 | — |
+| track 4 | 13.92 s | 1 | — | — |
+
+From cycle counts, the track 2 lead had estimated 1.033× over check20 and 1.237× over bcrep. The measured values are 1.025× by geomean (1.033× by total) and 1.250×. The track 3 curve in this frame is drawn from frame 24's run.
+
+**Host load.** The first run picked CPU 32, which was 0% busy before the run and 58% after. Its check20 ratio, 1.536× against track 4, was 0.006 off frame 24's value. I kept that run as [runs/frame25-dense-busy](runs/frame25-dense-busy) and re-ran.
+- **Re-run:** CPU 131 was 0% busy before and 18% after, and the load average went from 36 to 56.
+- **Agreement:** the two runs agree to within 0.002 on every ratio.
+- **Paired ratios held:** check20 against track 4 is 1.534× (1.530× in frame 24), and bcrep is 1.258× (1.255×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

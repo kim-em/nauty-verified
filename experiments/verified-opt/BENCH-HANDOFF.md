@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–24 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–25 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -105,13 +105,14 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 - The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
 - The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
 
-## Current entrants (after frame 24)
+## Current entrants (after frame 25)
 
 | Side | Label | Path | sha256 | Source |
 |---|---|---|---|---|
 | dense | `track1-bcrep` | `.lake/verified-opt/track1-br-dense/dense` | `5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88` | opt/track1 3f3fa77 (frame 22) |
 | dense | `track1-bcpair` | `.lake/verified-opt/track1-bp-dense/dense` | `110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0` | opt/track1 634fa6f (frame 22 extra) |
 | dense | `track1-clpair` | `.lake/verified-opt/track1-sv-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` | opt/track1 52f342c (frame 20) |
+| dense | `track2-check21` | `.lake/verified-opt/track2-check21/external/dense-hybrid` | `c266a74ce42efbc0ae2d62b6c52a291f13a10225cd5de386cfad9bd37f39a930` | opt/track2 06927cb (frame 25) |
 | dense | `track2-check20` | `.lake/verified-opt/track2-check20/external/dense-hybrid` | `bcd664c9a2bb8ca7778279d20615c875e91309d95f41c5bc729e4ba2eebd27bd` | opt/track2 98cb581 (frame 24) |
 | dense | `track2-check18` | `.lake/verified-opt/track2-check18/external/dense-hybrid` | `b1ad7d337b63ca2483317c462fb4fb44ff5c0ce5a879123228519bd659f51956` | opt/track2 5e13bd2 (frame 21) |
 | dense | `track3-iter0` | `.lake/verified-opt/track3-iter0/dense` | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | opt/track3 56feb86 (frame 23) |
@@ -124,19 +125,21 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | sparse | `track4-gcc-generic` | `.lake/verified-opt/track4/sparse` | `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875` | `track4/build.sh` |
 | sparse | `hexgraphiso` | `.lake/build/bin/nvSparseExpected` | (see `runs/frame0-sparse/run.json`) | samples reused from `runs/frame0-sparse` |
 
-The latest runs are `runs/frame24-dense` (track 2 check20 and check18, bcrep, track 3, track 4; 10 rounds) and `runs/frame24-sparse` (track 2 check20 and check18, sgscan, track 4). `runs/frame22-dense` has clpair and bcpair.
+The latest runs are:
+- dense: `runs/frame25-dense` (track 2 check21 and check20, bcrep, track 4; 8 rounds), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair). `runs/frame25-dense-busy` is an earlier, busy run kept for the record;
+- sparse: `runs/frame24-sparse`. Frame 25 reuses it, and check22, a sparse change, is expected next.
 
 Latest standings against track 4 (geomean, total):
 
 | Entrant | Dense | Sparse |
 |---|---:|---:|
-| track 2 check20 | 1.530×, 1.939× | 0.834×, 0.930× |
-| track 2 check18 (frame 21) | 1.340×, 1.606× | 0.828×, 0.915× |
-| track 1 (bcrep dense, sgscan sparse) | 1.255×, 1.633× | 0.778×, 0.869× |
+| track 2 check21 | 1.573×, 2.004× | — |
+| track 2 check20 | 1.534×, 1.940× | 0.834×, 0.930× |
+| track 1 (bcrep dense, sgscan sparse) | 1.258×, 1.633× | 0.778×, 0.869× |
 | track 3 iter 0 | 1.000×, 1.001× | — |
 
 Comparability caveats to carry forward:
-- Since frame 24, track 2's C base is opt/track1 634fa6f (bcpair, clistca/sgloops, alignment), which is older than bcrep (3f3fa77). Track 2's TRUST.md lists only clistca and bcpair (dense) and sgloops (sparse) from 634fa6f. sgscan lives in `refine_sg`, which track 2 replaces with Kraken assembly. check18's C base was e3bbf25.
+- Since frame 25, track 2's dense C base is opt/track1 9054a47, which includes bcrep. Frame 24 (check20) used opt/track1 634fa6f (bcpair, clistca/sgloops, alignment), which is older than bcrep (3f3fa77). Track 2's TRUST.md lists only clistca and bcpair (dense) and sgloops (sparse) from 634fa6f. sgscan lives in `refine_sg`, which track 2 replaces with Kraken assembly. check18's C base was e3bbf25.
 - Since frame 24, track 2 functions are 64-byte aligned.
 - `track2-hybrid-rebase` (sparse) still links the old unbuffered trusted I/O.
 - Frames 0–14 used the unbuffered trusted I/O; frame 15 switched to io_fast, and frame 18 to verified I/O.
