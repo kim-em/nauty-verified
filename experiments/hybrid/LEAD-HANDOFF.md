@@ -16,10 +16,10 @@
     - dense `c266a74c…`: 1.033x cycles over check20 and 1.237x over track 1's bcrep
       guard.
     - sparse `35fc3cdc…`: 1.009x over check20 and 1.086x over sgscan.
-    - SHA256SUMS and TRUST.md are from check21.
   - 88be4ec (agent S2) rotates the shellsort loops in refine_sg.S and re-proves SgBlocksF
-    and SgSort. check22 certifies it; see `.lake/t2-check22.log` and refresh
-    SHA256SUMS/TRUST if it passed.
+    and SgSort. **check22 passed** (`.lake/t2-check22.log`): sparse `985c4947…`, 1.009x
+    cycles over check21 and 1.094x over sgscan. Dense is unchanged (`c266a74c…`).
+    SHA256SUMS and TRUST.md are from check22.
 - **Rebase recipe as used** (both merges took about an hour plus a check run):
   - Resolve the conflicts:
     - In c/opt, keep our outlined refine/refine_sg callers and drop track 1's hunks
