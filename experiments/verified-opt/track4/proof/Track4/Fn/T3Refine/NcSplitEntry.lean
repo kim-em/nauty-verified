@@ -18,7 +18,8 @@ open Track4.NautyState (Region setF sepList)
 variable [WellFormedLayout t3Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **`bmin = bmax`**: `longcode = MASH(longcode, bmin + cell1)`, on to `.Ln_tail` (476). -/
+/-- **`bmin = bmax`** (381): `longcode = MASH(longcode, bmin + cell1)`, on to the CT3 stores (387;
+`count[cell1] = next`, `count[cell1+1] = cell2`, `prev = cell1`, `jmp .Ln_subdone`). -/
 theorem nc_mash (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (bmin cell1 lc : Nat)
     (Q : MachineState → Prop)
     (hm : d.dmem =⋆ Body P S fr) (hrsp : d.regs.rsp.toBitVec = P.r - 184#64)
@@ -27,8 +28,8 @@ theorem nc_mash (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (bmin cell
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.rax, .rcx] d d' →
       (d'.dmem =⋆ Body P S (setF fr .lc (mash lc (bmin + cell1) : Nat))) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 482⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 384⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 387⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 381⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -69,9 +70,6 @@ theorem nc_mash (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (bmin cell
     rw [← hdm]; tsimp; rw [toInt_ofNat64 (x := mash lc (bmin + cell1)) (by omega)]
     exact fr_store' hm hrsp .lc (k := 8) rfl _
   clear hdm
-  sym =>
-  kstep 1
-  tactic =>
   refine hk'.out _ ?_ ?_ ?_ hm2
   · rfl
   · rfl
@@ -83,8 +81,8 @@ theorem nc_groups (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (Q : Mac
     (hm : d.dmem =⋆ Body P S fr) (hrsp : d.regs.rsp.toBitVec = P.r - 184#64)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.regs = d.regs →
       (d'.dmem =⋆ Body P S (setF fr .maxcell (-1))) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 393⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 391⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 394⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 392⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>

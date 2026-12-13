@@ -61,14 +61,14 @@ theorem ntw_mash (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 s
     (d : MachineData) (h : NtWI t P s fr split1 split2 d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 wlo) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 hi) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 272 ∧
+      (fun st => st.pc = tA 274 ∧
         NtWI t P { s with longcode := mash s.longcode (split2 - split1 + 1) }
           (setF fr .lc (mash s.longcode (split2 - split1 + 1) : Nat)) split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 wlo ∧
         st.data.regs.r9.toBitVec = BitVec.ofNat 64 (hi - wlo) ∧
         st.data.regs.r10.toBitVec = BitVec.ofNat 64 (s.lab split1).toNat ∧
         st.data.regs.r11.toBitVec = BitVec.ofNat 64 (s.lab split2).toNat)
-      ⟨d, tA 261⟩ := by
+      ⟨d, tA 263⟩ := by
   obtain ⟨F1, hF1⟩ := lab_load h.ha.mem (i := split1) (by omega)
   obtain ⟨F2, hF2⟩ := lab_load h.ha.mem (i := split2) (by omega)
   sym =>
@@ -155,9 +155,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_go (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (sp : Spl) (d : MachineData)
     (h : NtWB t P s fr d) (hm : ModeRegs P sp fr d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ NtWB t P s fr st.data ∧ ModeRegs P sp fr st.data ∧
+      (fun st => st.pc = tA 307 ∧ NtWB t P s fr st.data ∧ ModeRegs P sp fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 302⟩ := by
+      ⟨d, tA 304⟩ := by
   sym =>
   kstep 2
   tactic =>
@@ -172,10 +172,10 @@ theorem ntw_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (h : NtWB t P s fr d) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 wlo)
     (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 wn) (hdi : d.regs.rdi.toBitVec = P.pS) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ NtWB t P s (setF fr .mode 0) st.data ∧
+      (fun st => st.pc = tA 307 ∧ NtWB t P s (setF fr .mode 0) st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ (setF fr .mode 0) st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 294⟩ := by
+      ⟨d, tA 296⟩ := by
   have hfm := fr_load h.ha.mem .mode
   sym =>
   kstep 1
@@ -230,10 +230,10 @@ theorem ntw_pair_c (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ NtWB t P s fr st.data ∧
+      (fun st => st.pc = tA 307 ∧ NtWB t P s fr st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 290⟩ := by
+      ⟨d, tA 292⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -281,10 +281,10 @@ theorem ntw_pair_b (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ NtWB t P s fr st.data ∧
+      (fun st => st.pc = tA 307 ∧ NtWB t P s fr st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 283⟩ := by
+      ⟨d, tA 285⟩ := by
   have hg := fr_load h.ha.mem .g
   sym =>
   kstep 2
@@ -343,10 +343,10 @@ theorem ntw_pair (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ NtWB t P s (setF fr .mode 1) st.data ∧
+      (fun st => st.pc = tA 307 ∧ NtWB t P s (setF fr .mode 1) st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ (setF fr .mode 1) st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 275⟩ := by
+      ⟨d, tA 277⟩ := by
   have hfm := fr_load h.ha.mem .mode
   sym =>
   kstep 1
@@ -427,10 +427,10 @@ theorem ntw_mode (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 s
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 305 ∧ ∃ fr', NtWB t P s fr' st.data ∧
+      (fun st => st.pc = tA 307 ∧ ∃ fr', NtWB t P s fr' st.data ∧
         ModeRegs P ⟨wlo, wn, decide (split2 = split1 + 1), v1, v2⟩ fr' st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 272⟩ := by
+      ⟨d, tA 274⟩ := by
   have hB : NtWB t P s fr d := ⟨h.ha, h.loc, h.mapT.r12, h.mapT.r14⟩
   sym =>
   kstep 2

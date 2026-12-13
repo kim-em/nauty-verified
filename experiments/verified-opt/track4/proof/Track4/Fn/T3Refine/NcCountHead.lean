@@ -188,7 +188,7 @@ theorem nc_head_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (¬ cell1 < P.n ∧ st.pc = tA kNDone ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (cell1 < P.n ∧ st.pc = tA kNScan ∧ st.data.regs.r9.toBitVec = BitVec.ofNat 64 cell1 ∧
+      (cell1 < P.n ∧ st.pc = tA kNScan ∧
         st.data.regs.r10.toBitVec = BitVec.ofInt 64 (s.count cell1) ∧
         st.data.regs.rsi.toBitVec = P.pp ∧
         st.data.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 P.level ∧
@@ -250,11 +250,7 @@ theorem nc_head_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
   case h_len => exact nc_low4_len _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-  sym =>
-  kstep 1
-  tactic =>
-  refine .done _ (Or.inr ⟨hcl, rfl, ?_, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
-  · exact h8
+  refine .done _ (Or.inr ⟨hcl, rfl, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
   · simp only [nc_ofInt8, ha.fix.ptn, BitVec.ofInt_toInt]
   · simp only [nc_low4_val, ha.fix.lev, BitVec.setWidth_setWidth_of_le _ (by omega : 32 ≤ 64),
       BitVec.setWidth_eq, BitVec.ofInt_natCast]

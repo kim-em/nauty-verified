@@ -1,6 +1,6 @@
 import Track4.Fn.T3Refine.NcSplitMem
 import Track4.Fn.T3Refine.NcSplitGrp
-import Track4.Fn.T3Refine.NcRelink
+import Track4.Fn.T3Refine.NcRelinkAct
 
 /-!
 # Pure facts for the nontrivial cell loop (K8)

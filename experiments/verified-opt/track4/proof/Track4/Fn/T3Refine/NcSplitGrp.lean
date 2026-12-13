@@ -152,8 +152,8 @@ theorem nc_grp_body (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (i c1 
       d'.regs.r8.toBitVec = BitVec.ofNat 64 (c1 + b) →
       d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
       (d'.dmem =⋆ Body P (grpS P S i c1 b cell1 cell2) (grpFr' fr lc i c1 b cell1)) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 393⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 399⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 394⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 400⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   refine nc_grp_mash P S fr d i c1 b lc Q hm hrsp hnlt hi (by omega) (by omega) hlc hlc2 hmc
@@ -185,7 +185,7 @@ theorem nc_grp_body (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (i c1 
       fr2 .ptn = P.pp.toInt → fr2 .lev = (P.level : Int) →
       S2 = grpS0 S i c1 cell1 →
       fr2 = grpFr' fr lc i c1 b cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d2, tA 427⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d2, tA 428⟩ := by
     intro S2 fr2 d2 hm2 hro2 hdf2 hreg2 hq2 hv2 hS2 hfr2
     have g2 : ∀ {r : Reg64}, r ∉ [Reg64.rcx, .rdx, .rsi] → d2.regs.get64 r = d.regs.get64 r :=
       fun h => hreg2 _ h
@@ -236,8 +236,8 @@ theorem nc_grp_loop (P : TP) (s0 : St) (cnt : Nat → Int) (cell1 cell2 bmin bma
       (∀ (fr' : SF → Int) (d' : MachineData),
         GrpM P s0 cell1 cell2 bmax (bmax + 1) (scan P.level cell1 cell2 k i sc) fr' d' →
         FrK grpSl fr fr' → RegK grpRegs d d' → d'.rom = d.rom → d'.df = d.df →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 439⟩) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 393⟩
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 440⟩) →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 394⟩
   | 0, i, sc, fr, d, hk0, hlo, hi, hM, hI, hn0, hnF, hk => by
     have hi' : i = bmax + 1 := by omega
     subst hi'

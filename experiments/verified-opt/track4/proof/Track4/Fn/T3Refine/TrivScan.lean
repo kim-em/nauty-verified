@@ -15,7 +15,7 @@ open Track4.NautyState (Region setF sepList)
 variable [WellFormedLayout t3Prog]
 
 set_option maxHeartbeats 1000000 in
-/-- `next = count[cell1]` (`r10`), `cell2 = cell1` (`r9`). -/
+/-- `next = count[cell1]` (`r10`), on to the `ptn[cell1]` test (123). -/
 theorem tc_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (d : MachineData)
     {Q : MachineState → Prop} (hn : P.n < 1073741824) (cell1 : Nat) (hlt : cell1 < P.n)
     (hcnt : I32 (s.count cell1)) (hb : TvB t P v s fr d)
@@ -23,9 +23,8 @@ theorem tc_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
     (hK : THide (∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r11 = d.regs.r11 →
       d'.regs.r10.toBitVec = BitVec.ofInt 64 (s.count cell1) →
-      d'.regs.r9.toBitVec = BitVec.ofNat 64 cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 125⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 123⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 123⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 122⟩ := by
   obtain ⟨Fc, hm⟩ := count_load hb.at_.mem hlt
   have ea : P.pcnt + BitVec.ofInt 64 ((BitVec.ofNat 64 cell1).toInt * ((4 : Nat) : Int)) =
       cellAddr 4 P.pcnt cell1 := by
@@ -39,10 +38,8 @@ theorem tc_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-  sym => kstep 1; tactic =>
-  refine hK.out _ (hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl ?_ ?_
-  · tsimp; exact tv_sx_int hcnt.1 hcnt.2
-  · tsimp; exact hr8
+  refine hK.out _ (hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl ?_
+  tsimp; exact tv_sx_int hcnt.1 hcnt.2
 
 set_option maxHeartbeats 1000000 in
 /-- `.Lt_cell`: `cell1 ≥ n` leaves to `.Lmain`. -/
@@ -51,10 +48,10 @@ theorem tc_head (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
     (hb : TvB t P v s fr d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
     (hX : THide (¬ cell1 < P.n → ∀ d' : MachineData, TvB t P v s fr d' →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 65⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 66⟩))
     (hK : THide (cell1 < P.n → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r11 = d.regs.r11 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 123⟩)) :
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 122⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA kTCell⟩ := by
   have e1 : (BitVec.ofNat 64 cell1).toInt = cell1 := toInt_ofNat64 (by omega)
   have e2 : (BitVec.ofNat 64 P.n).toInt = P.n := toInt_ofNat64 (by omega)
@@ -90,12 +87,12 @@ theorem ts_step (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) 
     (hX : THide (s.ptn j ≤ P.level → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9 = d.regs.r9 → d'.regs.r10 = d.regs.r10 →
       d'.regs.r11 = d.regs.r11 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 131⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 127⟩))
     (hK : THide ((P.level : Int) < s.ptn j → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9.toBitVec = BitVec.ofNat 64 (j + 1) →
       d'.regs.r10 = d.regs.r10 → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 129⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 125⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 123⟩ := by
   obtain ⟨Fp, hm⟩ := ptn_load hb.at_.mem hj
   have ea : P.pp + BitVec.ofInt 64 ((BitVec.ofNat 64 j).toInt * ((4 : Nat) : Int)) =
       cellAddr 4 P.pp j := by
@@ -140,7 +137,7 @@ theorem ts_bot (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (
     (hX : THide (s.ptn j ≤ P.level → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9 = d.regs.r9 → d'.regs.r10 = d.regs.r10 →
       d'.regs.r11 = d.regs.r11 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 131⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 127⟩))
     (hK : THide ((P.level : Int) < s.ptn j → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r9.toBitVec = BitVec.ofNat 64 (j + 1) →
       d'.regs.r10 = d.regs.r10 → d'.regs.r11 = d.regs.r11 →
@@ -191,7 +188,7 @@ theorem t_scan_bot (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
       THide (∀ d' : MachineData, TvB t P v s fr d' →
         d'.regs.r8 = d0.regs.r8 → d'.regs.r10 = d0.regs.r10 → d'.regs.r11 = d0.regs.r11 →
         d'.regs.r9.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level k j) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 131⟩) →
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 127⟩) →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 129⟩ := by
   intro k
   induction k with
@@ -222,8 +219,8 @@ theorem t_scan (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (
       THide (∀ d' : MachineData, TvB t P v s fr d' →
         d'.regs.r8 = d0.regs.r8 → d'.regs.r10 = d0.regs.r10 → d'.regs.r11 = d0.regs.r11 →
         d'.regs.r9.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level k j) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 131⟩) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 125⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 127⟩) →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 123⟩ := by
   intro k
   cases k with
   | zero => intro j d hj hk; omega
@@ -257,12 +254,12 @@ theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
     (hSplit : THide (cell1 ≠ cell2 → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi.toBitVec = BitVec.ofNat 64 cell1 →
       d'.regs.rdx.toBitVec = BitVec.ofInt 64 (cell2 : Int) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 143⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 137⟩))
     (hSingle : THide (cell1 = cell2 → ∀ d' : MachineData,
       TvB t P v (if cell1 = 0 then s else { s with count := upd s.count prev next }) fr d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 131⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 127⟩ := by
   have f1 : (BitVec.ofNat 64 cell2 = BitVec.ofNat 64 cell1) ↔ cell1 = cell2 := by
     constructor
     · intro h; have := congrArg BitVec.toNat h; simp at this; omega

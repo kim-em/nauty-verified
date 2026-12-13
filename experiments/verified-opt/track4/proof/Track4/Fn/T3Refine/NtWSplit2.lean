@@ -50,10 +50,10 @@ theorem sp2_and (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 : 
     (hdi : d.regs.rdi.toBitVec = cellAddr 8 P.pact (split1 / 64))
     (hrax : d.regs.rax.toBitVec = ~~~bit split1) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 101 ∧
+      (fun st => st.pc = tA 102 ∧
         Sp2I t P { s with active := delElt s.active split1 } fr split1 st.data ∧
         st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, tA 99⟩ := by
+      ⟨d, tA 100⟩ := by
   obtain ⟨F, hF⟩ := active_load h.ha.mem (i := split1 / 64) hc
   sym =>
   kstep 1
@@ -88,10 +88,10 @@ theorem sp2_not (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 : 
     (hdi : d.regs.rdi.toBitVec = cellAddr 8 P.pact (split1 / 64))
     (hrax : d.regs.rax.toBitVec = bit split1) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 101 ∧
+      (fun st => st.pc = tA 102 ∧
         Sp2I t P { s with active := delElt s.active split1 } fr split1 st.data ∧
         st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, tA 98⟩ := by
+      ⟨d, tA 99⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -104,10 +104,10 @@ theorem sp2_pick (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 :
     (hs1 : split1 < 2 ^ 31) (hc : split1 / 64 < P.M) (hM : P.M < 33554432) (d : MachineData)
     (h : Sp2I t P s fr split1 d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 101 ∧
+      (fun st => st.pc = tA 102 ∧
         Sp2I t P { s with active := delElt s.active split1 } fr split1 st.data ∧
         st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, tA 90⟩ := by
+      ⟨d, tA 91⟩ := by
   obtain ⟨F, hF⟩ := act_arg_load h.ha.mem
   sym =>
   kstep 1
@@ -165,9 +165,9 @@ theorem sp2_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 :
     ∀ (k j : Nat) (d : MachineData), j + k = P.n → j < P.n → Sp2I t P s fr split1 d →
       d.regs.rsi.toBitVec = BitVec.ofNat 64 j →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 106 ∧ Sp2I t P s fr split1 st.data ∧
+      (fun st => st.pc = tA 105 ∧ Sp2I t P s fr split1 st.data ∧
         st.data.regs.rsi.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn (P.level : Int) k j))
-      ⟨d, tA 101⟩
+      ⟨d, tA 102⟩
   | 0, j, d, hjk, hj, _, _ => by omega
   | k + 1, j, d, hjk, hj, h, hrsi => by
     obtain ⟨F, hF⟩ := ptn_load h.ha.mem (i := j) hj
@@ -230,7 +230,7 @@ theorem sp2_done (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 s
           (setF fr .lc (mash s.longcode (split1 + split2) : Nat)) split1 st.data ∧
         st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split2 ∧
         ((st.pc = tA kT ∧ split1 = split2) ∨ (st.pc = tA kNt ∧ split1 ≠ split2)))
-      ⟨d, tA 106⟩ := by
+      ⟨d, tA 105⟩ := by
   have hlcf := fr_load h.ha.mem .lc
   sym =>
   kstep 1

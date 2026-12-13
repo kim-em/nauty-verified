@@ -32,7 +32,7 @@ theorem sp_del_b (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
       At t P { s with active := delElt s.active split1 } fr st.data ∧ MapT P st.data ∧
       st.data.regs.rdx.toBitVec = BitVec.ofNat 64 split1 ∧
       st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, (Kraken.Layout.apply t3Prog inferInstance).addrOf 98⟩ := by
+      ⟨d, (Kraken.Layout.apply t3Prog inferInstance).addrOf 99⟩ := by
   have hw : split1 / 64 < P.M := by have := hP.nM; omega
   obtain ⟨F1, hF1⟩ := active_load ha.mem hw
   sym =>

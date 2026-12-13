@@ -1,6 +1,7 @@
 import Track4.Fn.T3Refine.NcLoopPure
 import Track4.Fn.T3Refine.NcSplitEntry
 import Track4.Fn.T3Refine.NcSegs
+import Track4.Fn.T3Refine.NcRelink
 
 /-!
 # One nonsingleton cell, the `bmin = bmax` branch (K8)
