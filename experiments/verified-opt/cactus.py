@@ -141,6 +141,8 @@ def render(frames_path, frame_id, variant, out, root=None):
     fig.text(0.1, 0.95, f"{frame['title']}: {variant} nauty, {len(run['graphs'])} instances",
              fontsize=14, weight="bold", color=INK)
     caption = [f"Artifact: {frame['artifact'][variant]}", f"Theorem: {frame['theorem'][variant]}"]
+    if frame.get("plot_note"):
+        caption.insert(0, f"Note: {frame['plot_note']}")
     if frame.get("audit", {}).get(variant):
         caption.append(f"Guard and audit: {frame['audit'][variant]}")
     caption += lines

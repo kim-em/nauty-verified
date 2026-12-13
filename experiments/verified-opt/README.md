@@ -330,6 +330,38 @@ On sparse, the Kraken `nextelement` no longer buys anything over the trio build.
 - **Dense:** CPU 28 was 4% busy before and 41% after. Absolute times are about 9% above frame 13, but the paired ratios held (clist against track 4 is 0.958× here and 0.960× in frame 13).
 - **Sparse:** CPU 104 was 6% busy before and 14% after.
 
+### Frame 15 (dense and sparse): trusted I/O: io_fast
+
+**The trusted I/O changed at this frame, so earlier and later frames are not comparable on the I/O part.**
+
+From this frame on, the track 1 builds link a buffered trusted `c/harness/io_stdio.c` (opt/track1 @ 2ff48d2, sha256 `999eefbe…`). Frames 0–14 linked the unbuffered file (`ba21fca3…`). The user chose this interim change of trusted provider under decision 6.
+- **What is unchanged:** the end-to-end theorems are about the trace of `nv_read`/`nv_write` calls, and `io_stdio.c` sits outside them. The verified assembly is also unchanged. The dense `dense.s` and `asm.json` are byte-identical to frame 13's clist guard, and the sparse `sparse.s` and `asm.json` to frame 12's trio guard.
+- **Other entrants:** the frame-14 track 2 hybrids measured here still link the old I/O. Track 4's freestanding layer has always had buffered I/O.
+
+The two artifacts are below. I copied both and checked their hashes.
+- **Dense (clist + io_fast):** `b664fcbcdec3e48e276dc3491092ea61a640f3eb370aea356f6d02ea4e85fd15`.
+- **Sparse (trio + io_fast):** `c839b9d26b0a4e9f9e24b0926b71a6b68aee39a55e0c7a20dc8e754abd8b1775`.
+- **Theorems:** `Candidate.Correct` and `SparseCandidate.Correct`, both proved by `candidateCertified`.
+- **Audit:** `.lake/guard-io-dense.log` lines 71887–71889 and `.lake/guard-io-sparse.log` lines 73894–73896 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed".
+
+**Run.** Each run interleaves the io_fast build with the same assembly on the old I/O, the frame-14 track 2 hybrid (old I/O) and track 4, for 8 rounds: [runs/frame15-dense](runs/frame15-dense) and [runs/frame15-sparse](runs/frame15-sparse). Every output matched the expected output. Because the assembly is identical, the "vs same assembly, old I/O" column measures the I/O change alone.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs same assembly, old I/O (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 clist + io_fast | 10.51 s | 1.109×, 1.370× | 1.163×, 1.099× | 1.092×, 1.086× |
+| track 2 frame 14 (old I/O) | 11.41 s | 1.016×, 1.262× | — | 1 |
+| track 1 clist (old I/O) | 11.56 s | 0.954×, 1.246× | 1 | — |
+| track 4 | 14.41 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs same assembly, old I/O (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 trio + io_fast | 3.82 s | 0.737×, 0.782× | 1.283×, 1.389× | 1.291×, 1.404× |
+| track 1 trio (old I/O) | 5.31 s | 0.575×, 0.563× | 1 | — |
+| track 2 frame 14 (old I/O) | 5.36 s | 0.571×, 0.557× | — | 1 |
+| track 4 | 2.99 s | 1 | — | — |
+
+**Host load.** Before starting, `ps` showed a few Lean builds using about 13 of the 192 CPUs. Dense ran on CPU 172 (8% busy before, 1% after) and sparse on CPU 113 (0.5% before, 11% after). The load average was 78–103. The paired ratios match the earlier frames: clist against track 4 is 0.954× here and 0.960× in frame 13, and trio against track 4 is 0.575× here and 0.576× in frame 14.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
@@ -461,6 +493,7 @@ The gaps, by kind:
 - [cactus.py](cactus.py) renders one frame and variant. The x-axis is instances solved; the y-axis is the per-instance median wall time on a log scale. The caption names the artifact and theorem, plus each curve's solved count, paired geometric-mean speedup and total-time ratio against track 4.
 - [animate.py](animate.py) renders every frame of [frames.json](frames.json) to a PNG per variant, then assembles `<variant>.gif` and `<variant>.mp4`. The MP4 uses the ffmpeg shipped in `imageio-ffmpeg`.
 - Track 4 is grey and labelled "proof pending". HexGraphIso is dashed.
+- A frame's optional `plot_note` is printed as the first caption line. Frame 15 uses it to flag the change of trusted I/O.
 - Committed outputs are in [figures/](figures).
 
 ```sh
