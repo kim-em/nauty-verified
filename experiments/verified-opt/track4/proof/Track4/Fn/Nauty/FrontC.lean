@@ -90,7 +90,7 @@ theorem fc573 (s : MachineData) (B : NautyF → Int) (fv : FrF → Int) (Q : Mem
     (hl24 : BitVec.ofInt 32 (fv .l24) = BitVec.ofInt 32 ((2 * wsPairs * M : Nat) : Int))
     (hM0 : 0 < M) (hM : M ≤ 1024) :
     Eventually (step1 chunk025.toExecutable) (fun st => st.pc = A 576 ∧ FK s st.data ∧
-      st.data.regs.r13 = s.regs.r13 ∧
+      st.data.regs.r13 = s.regs.r13 ∧ st.data.regs.rcx = s.regs.rcx ∧
       (st.data.dmem =⋆ nautyR.At (setF B .eqlevCanon (-1)) ⋆ ((frR (sp - 136)).At fv ⋆ Q)))
       ⟨s, A 573⟩ := by
   sym =>
@@ -130,7 +130,7 @@ theorem fc573 (s : MachineData) (B : NautyF → Int) (fv : FrF → Int) (Q : Mem
   kstep 1
   tactic =>
   simp only [hg, Bool.false_eq_true, ↓reduceIte]
-  exact .done _ ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, hm2⟩
+  exact .done _ ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, hm2⟩
 
 theorem fc_div (M : Nat) (h0 : 0 < M) :
     (((1000 * M : Nat) : Int).tdiv ((2 * M : Nat) : Int)) = 500 := by
