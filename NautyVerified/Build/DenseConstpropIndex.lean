@@ -2,6 +2,7 @@
 import NautyVerified.Build.DenseConstprop.Addgenerator
 import NautyVerified.Build.DenseConstprop.Addpermutation
 import NautyVerified.Build.DenseConstprop.AllocError
+import NautyVerified.Build.DenseConstprop.BestcellCore
 import NautyVerified.Build.DenseConstprop.Breakout
 import NautyVerified.Build.DenseConstprop.Cheapautom
 import NautyVerified.Build.DenseConstprop.Condaddgenerator

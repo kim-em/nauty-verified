@@ -46,11 +46,11 @@ open Hex.GraphIso Hex.GraphIso.Nauty
 
 namespace Block
 def options : Common.Values.block := PArith.BinPos.Pos.of_nat 114
-def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 23
+def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 24
 def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 69
 def main : Common.Values.block := PArith.BinPos.Pos.of_nat 79
 def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 180
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 320
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 321
 def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 251
 end Block
 
