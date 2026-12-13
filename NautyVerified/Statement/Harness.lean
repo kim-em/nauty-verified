@@ -90,6 +90,17 @@ def longOf (x : Lib.Integers.int64) : Int := intOfZ (Lib.Integers.Int64.signed x
 /-- The size of each of the shim's buffers (`NV_CAP` in `c/harness/nv_sys.h`). -/
 def nvCap : Nat := 32768
 
+/-- Every shim call in `t` is one the shim accepts (it exits with status 4
+otherwise): `nv_sysread(nv_inbuf, nvCap)` and `nv_syswrite(nv_outbuf, len)`
+with `0 ≤ len ≤ nvCap`, both at offset 0. `ib` and `ob` are the identifiers of
+`nv_inbuf` and `nv_outbuf` in the linked program. -/
+def SysOK (ib ob : Common.AST.ident) (t : trace) : Prop :=
+  ∀ e ∈ (show List event from t), ∀ name args res, e = .Event_syscall name args res →
+    (name = nameSysread →
+      args = [.EVptr_global ib Lib.Integers.Ptrofs.zero, .EVlong (Lib.Integers.Int64.repr (zOfInt nvCap))]) ∧
+    (name = nameSyswrite → ∃ len, args = [.EVptr_global ob Lib.Integers.Ptrofs.zero, .EVlong len] ∧
+      0 ≤ longOf len ∧ longOf len ≤ nvCap)
+
 /-! ## Output -/
 
 /-- What standard output has received, and the bytes of the volatile globals

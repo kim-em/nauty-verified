@@ -47,7 +47,7 @@ open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Behaviors
 open CompCert4Lean.Common.Smallstep CompCert4Lean.Common.ExternalCalls CompCert4Lean.Common.Values
 open CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Lib.Integers
-open NautyVerified.Proofs.IO (inStepS inRunS SysOK)
+open NautyVerified.Proofs.IO (inStepS inRunS)
 open Hex.GraphIso
 
 /-- Keep the result of `nv_sysread` (the input); forget the result of every other syscall. -/
@@ -329,16 +329,16 @@ theorem vload_res {σ σ₁ σ₂ : InState} {c : Common.AST.memory_chunk} {id :
       · cases h₂
     · cases h₁
 
-theorem _root_.NautyVerified.Proofs.IO.SysOK.left {ib ob : Common.AST.ident} {t₁ t₂ : trace} (h : SysOK ib ob (Eapp t₁ t₂)) :
+theorem SysOK.left {ib ob : Common.AST.ident} {t₁ t₂ : trace} (h : SysOK ib ob (Eapp t₁ t₂)) :
     SysOK ib ob t₁ :=
   fun e he => h e (List.mem_append_left (as := (t₁ : List event)) t₂ he)
 
-theorem _root_.NautyVerified.Proofs.IO.SysOK.right {ib ob : Common.AST.ident} {t₁ t₂ : trace} (h : SysOK ib ob (Eapp t₁ t₂)) :
+theorem SysOK.right {ib ob : Common.AST.ident} {t₁ t₂ : trace} (h : SysOK ib ob (Eapp t₁ t₂)) :
     SysOK ib ob t₂ :=
   fun e he => h e (List.mem_append_right (bs := (t₂ : List event)) t₁ he)
 
 /-- `SysOK` sees only the names and arguments of syscalls, which `norm` keeps. -/
-theorem _root_.NautyVerified.Proofs.IO.SysOK.of_norm {ib ob : Common.AST.ident} {t : trace} (h : SysOK ib ob (norm t)) :
+theorem SysOK.of_norm {ib ob : Common.AST.ident} {t : trace} (h : SysOK ib ob (norm t)) :
     SysOK ib ob t := by
   intro e he name args res hev
   subst hev
@@ -348,7 +348,7 @@ theorem _root_.NautyVerified.Proofs.IO.SysOK.of_norm {ib ob : Common.AST.ident} 
   · exact h _ hm name args res (by simp [normEv, hk])
   · exact h _ hm name args (.EVint Lib.Integers.Int.zero) (by simp [normEv, hk])
 
-theorem _root_.NautyVerified.Proofs.IO.SysOK.norm {ib ob : Common.AST.ident} {t : trace} (h : SysOK ib ob t) :
+theorem SysOK.norm {ib ob : Common.AST.ident} {t : trace} (h : SysOK ib ob t) :
     SysOK ib ob (norm t) := by
   intro e he name args res hev
   obtain ⟨e', he', rfl⟩ := List.mem_map.1 he

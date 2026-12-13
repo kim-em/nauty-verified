@@ -40,7 +40,7 @@ open CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic
-open NautyVerified.Proofs.IO (inRunS SysOK)
+open NautyVerified.Proofs.IO (inRunS)
 open Hex.GraphIso
 
 /-! ## The initial memory exists -/

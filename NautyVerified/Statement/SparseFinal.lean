@@ -68,7 +68,7 @@ terminating with 0 and writing `render (expectedSparse G)`.
 namespace NautyVerified.Statement
 
 open CompCert4Lean CompCert4Lean.Common.Behaviors
-open NautyVerified.Proofs.IO (SysOK)
+
 open Hex.GraphIso
 
 theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)

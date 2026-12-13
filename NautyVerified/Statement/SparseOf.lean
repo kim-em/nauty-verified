@@ -32,7 +32,7 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Memory
 open CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic
-open NautyVerified.Proofs.IO (inRunS SysOK)
+open NautyVerified.Proofs.IO (inRunS)
 open Hex.GraphIso
 
 /-! ## The initial memory exists -/

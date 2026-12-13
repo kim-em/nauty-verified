@@ -69,7 +69,7 @@ namespace NautyVerified.Statement
 
 open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Behaviors
 open CompCert4Lean.Lib.Integers
-open NautyVerified.Proofs.IO (SysOK)
+
 open Hex.GraphIso
 
 theorem densenauty_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN)
