@@ -1,0 +1,13 @@
+{
+ "dense": [
+  {"label": "track2-hybrid-clist-io", "role": "track2", "path": ".lake/verified-opt/track2-check15/dense-hybrid",
+   "build": "opt/track2 @ 1b6ea6b: experiments/hybrid/check.sh ... .lake/t2-check15 (clist + io_fast, clist's nontrivial pass as Kraken refine_cells; old zalloc.c, no zero fill); ELF copied from that worktree's .lake/t2-check15/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"},
+  {"label": "track1-zf", "role": "track1", "path": ".lake/verified-opt/track1-zf-dense/dense",
+   "build": "frame 16 artifact (opt/track1 @ d6e28e9)"},
+  {"label": "track1-clist-io-fast", "role": "track1-previous", "path": ".lake/verified-opt/track1-io-dense/dense",
+   "build": "frame 15 artifact (opt/track1 @ 2ff48d2)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": []
+}

@@ -2488,6 +2488,197 @@
      "cause": "code-layout shift in refine (per track 1); track 1's cycle measurement 0.978x"
     }
    }
+  },
+  {
+   "id": "17",
+   "title": "Frame 17, track 2 on clist + io_fast",
+   "runs": {
+    "dense": "runs/frame17-dense",
+    "sparse": "runs/frame16-sparse"
+   },
+   "artifact": {
+    "dense": "track 2 hybrid f321619d19c8…5d7d (clist + io_fast, nontrivial pass as Kraken refine_cells, old zalloc; opt/track2 @ 1b6ea6b); track 1 frame 16 84e31886ac51…d799; frame 15 b664fcbcdec3…fd15",
+    "sparse": "track 1 trio + io_fast + zalloc zero fill 2b37928867a4…19df4 (d6e28e9); frame-15 trio + io_fast c839b9d26b0a…1775; track 2 frame 14 972a1ff5ada2…3af6; unchanged from frame 16"
+   },
+   "theorem": {
+    "dense": "track 2: Hybrid.densenauty_track2 (Kraken leaf and refine_cells); track 1: Optimization.Candidate.Correct; track 4: proof pending",
+    "sparse": "track 1: Optimization.SparseCandidate.Correct via candidateCertified @ d6e28e9 (zalloc under the existing zallocSpec); track 2: Hybrid.Sparse.sparsenauty_track2; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "track 2 check.sh and trust check passed (.lake/t2-check15.log); axioms [propext, Classical.choice, Quot.sound]",
+    "sparse": "track 1 c_guard.py --sparse passed; axioms [propext, Classical.choice, Quot.sound]; track 2 as frame 14"
+   },
+   "guard": {
+    "dense": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "d6e28e9",
+      "command": "c_guard.py ... --build .lake/guard-zf-dense",
+      "change": "c/harness/zalloc.c zero-fills 8 bytes at a time, proved against the existing zallocSpec (NautyVerified/Proofs/Alloc/Zalloc.lean); the only C change since 2ff48d2 (git diff 2ff48d2 d6e28e9 -- c/ touches only zalloc.c and csyntax/zalloc.json); io_stdio.c is still io_fast",
+      "on_top_of": "frame 15 clist + io_fast",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "Built .lake/guard-zf-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-zf-dense.log lines 68731-68733",
+      "artifacts_sha256": {
+       "asm.json": "3199037021d8fc857c7825e4d707cab3a87d85e23a2bf7e94013446fd65f8dd7",
+       "names.json": "64b52541675295874b4a203568b90b79a63e5e0c9b267a227d06a2a1caaf59cc",
+       "dense.s": "9619ab1d80d02298be90cdc8d1846d7d8f22d53d5a75db806b5347673fc3732a",
+       "dense": "84e31886ac514d35745eb53d0f3bc140912f355a9bff0dcc463026946067d799"
+      },
+      "track1_reported_cycles": "about 0.978x (track 1's own cycle measurement, relayed by the coordinator): a code-layout shift in refine",
+      "measured_copy": "copied from opt-track1 .lake/guard-zf-dense/ into .lake/verified-opt/track1-zf-dense/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "1b6ea6b",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check15 (log .lake/t2-check15.log)",
+      "composition": "track 1 clist C with clist's whole nontrivial pass replaced by the Kraken-proved refine_cells assembly, plus the Kraken nextelement leaf",
+      "trusted_io": "c/harness/io_stdio.c sha256 999eefbebeacb444adc8c5a530e76a5187b5ff1f6ba8561c55f816cc4088cf71 (io_fast, identical to opt/track1 2ff48d2)",
+      "zalloc": "c/harness/zalloc.c identical to opt/track1 2ff48d2 (sha256 prefix 8a94975bdce09ecb), i.e. without the frame-16 8-byte zero fill (d6e28e9, prefix e7cb45716aea3220)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 854255 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check15.log lines 205813-205814 and 276976",
+      "sha256sums": "dense-hybrid matches experiments/hybrid/SHA256SUMS @ 1b6ea6b",
+      "artifacts_sha256": {
+       "dense-hybrid": "f321619d19c853cd5f1712281eb22906f0256919cf7a9ec5fa574cbf790d5d7d",
+       "asm.json": "73518085bee2552847af463e298a7ea847e78b7ce19d7db7cd70dcda26249f00",
+       "cells.o": "42ddffe909dffefd7a042a189798bcd27ee413dcc9f42d07e33479bdaee861d5",
+       "dense.o": "673a66c9bd4c77a734fe5dace54334cf7f5fda1e252f4041982b16b54a5031d8",
+       "dense.s": "5627f2f5b7a299a5f698bbf5290a8a0bc47b2866b0146b5ba2cb8d9e26dc3faf",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check15/external/ into .lake/verified-opt/track2-check15/; hash checked",
+      "sparse_note": "the check15 sparse hybrid only re-links; skipped at the coordinator's suggestion"
+     }
+    },
+    "sparse": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "d6e28e9",
+      "command": "c_guard.py --sparse ... --build .lake/guard-zf-sparse",
+      "change": "c/harness/zalloc.c zero-fills 8 bytes at a time, proved against the existing zallocSpec (NautyVerified/Proofs/Alloc/Zalloc.lean); the only C change since 2ff48d2 (git diff 2ff48d2 d6e28e9 -- c/ touches only zalloc.c and csyntax/zalloc.json); io_stdio.c is still io_fast",
+      "on_top_of": "frame 15 trio + io_fast",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "Built .lake/guard-zf-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-zf-sparse.log lines 70628-70630",
+      "artifacts_sha256": {
+       "asm.json": "e860daa60b5865b016c16178bdfc16b2d746246446d09643f299f4beeac25412",
+       "names.json": "d9524a243044d8bd4dd6d9bafa318b08a8fa49bb0f99490ce40652c580b6bf7f",
+       "sparse.s": "f71e09ebb8c81f29a7dd52f8d2b2926a7ec93dd78280710904e09b8a4a44edbb",
+       "sparse": "2b37928867a47c3696d0def85e04cb8c2b46939ee81ba2e8b4111fe4ff119df4"
+      },
+      "track1_reported_cycles": "about 1.033x (track 1's own cycle measurement, relayed by the coordinator)",
+      "measured_copy": "copied from opt-track1 .lake/guard-zf-sparse/ into .lake/verified-opt/track1-zf-sparse/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "f940aa3",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check14 (log .lake/t2-check14.log)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 846787 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check14.log lines 205241-205242 and 276176",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ f940aa3",
+      "artifacts_sha256": {
+       "sparse-hybrid": "972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6",
+       "asm.json": "996cbfe08dcf5396974484c8cefe39685b2ce9ef56a2495d817053dcf8dd82a3",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24",
+       "sparse.o": "f1e0757b5852c39c3d9526810507d20024946957708a7a7f2af825ee2ecf857d",
+       "sparse.s": "64a86a98dfc61144dfc50765f6d0758a1f9ba16afff3f6dfdeaa4c9c4520aa79"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check14/sparse-external/ into .lake/verified-opt/track2-rebase/sparse-external/; hash checked"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-hybrid-clist-io",
+     "label": "Track 2: clist + io_fast, Kraken refine_cells (no zero fill)",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-zf",
+      "label": "track 1 frame 16"
+     },
+     "variants": [
+      "dense"
+     ],
+     "versus2": {
+      "entrant": "track1-clist-io-fast",
+      "label": "frame 15"
+     }
+    },
+    {
+     "entrant": "track2-hybrid-rebase",
+     "label": "Track 2: trio build + Kraken nextelement (old I/O)",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-zf",
+      "label": "track 1 zero fill"
+     },
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-zf",
+     "label": "Track 1: clist + io_fast + zalloc zero fill (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-clist-io-fast",
+      "label": "frame 15"
+     }
+    },
+    {
+     "entrant": "track1-zf",
+     "label": "Track 1: trio + io_fast + zalloc zero fill (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ],
+     "versus": {
+      "entrant": "track1-trio-io-fast",
+      "label": "frame 15"
+     }
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Dense: track 2 re-established on track 1's clist + io_fast, with clist's whole nontrivial pass replaced by Kraken-proved refine_cells assembly (opt/track2 1b6ea6b, .lake/t2-check15). It links io_fast (io_stdio.c identical to opt/track1 2ff48d2) but NOT the frame-16 zalloc 8-byte zero fill (zalloc.c identical to 2ff48d2). Interleaved with track 1 frame 16 (zero fill), frame 15 (clist + io_fast) and track 4 in runs/frame17-dense (8 rounds). Sparse unchanged from frame 16 (the check15 sparse hybrid only re-links; skipped). HexGraphIso samples reused from frame 0. Before starting, ps showed a few Lean builds (~12 cores) on the 192-CPU host, load average 91. CPU 30: 0.5% busy before, 19% after; host mean 13% before, 24% after; load average 75-105. Track 4 total 14.13 s (frame 16: 14.00 s); frame 16 vs frame 15 0.977x / 0.981x, identical to frame 16's run.",
+   "plot_note": "track 2 now links io_fast too, but not track 1's zalloc zero fill (frame 16). Track 1 uses io_fast since frame 15; frames 0-14 not comparable on I/O. Sparse unchanged from frame 16."
   }
  ]
 }

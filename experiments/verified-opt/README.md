@@ -392,6 +392,24 @@ These builds come from opt/track1 @ d6e28e9. `c/harness/zalloc.c` now zero-fills
 - **Load:** before starting, the load average was 30 and no process used more than about 1.2 cores. Dense ran on CPU 17 (2% busy before and after) and sparse on CPU 66 (0% before, 5% after). The load average was 30–61.
 - **Absolute times are lower than in frame 15:** track 4 took 14.00 s dense (frame 15: 14.41 s) and 2.76 s sparse (frame 15: 2.99 s). The paired ratios held: clist + io_fast against track 4 is 1.113× here and 1.109× in frame 15, and trio + io_fast is 0.744× here and 0.737× in frame 15.
 
+### Frame 17 (dense): track 2 on clist + io_fast, with Kraken `refine_cells`
+
+The artifact is the ELF `f321619d19c853cd5f1712281eb22906f0256919cf7a9ec5fa574cbf790d5d7d` from opt/track2 @ 1b6ea6b, built into `.lake/t2-check15/external`. It is track 1's clist with the buffered trusted I/O, and clist's whole nontrivial pass replaced by Kraken-proved `refine_cells` assembly, plus the Kraken `nextelement` leaf. I copied it and checked the hash, which matches `experiments/hybrid/SHA256SUMS`.
+- **I/O and allocator:** it links io_fast (`io_stdio.c` is identical to opt/track1 2ff48d2). It does **not** include track 1's frame-16 zalloc 8-byte zero fill (`zalloc.c` is identical to 2ff48d2).
+- **Theorem:** `NautyVerified.Hybrid.densenauty_track2`.
+- **Audit:** `.lake/t2-check15.log` lines 205813–205814 show only [propext, Classical.choice, Quot.sound], and line 276976 shows that the trust check passed.
+
+**Run.** [runs/frame17-dense](runs/frame17-dense) interleaves it with track 1 frame 16 (zero fill), frame 15 (clist + io_fast) and track 4 for 8 rounds. Every output matched the expected output. Sparse frame 17 is identical to frame 16: the check15 sparse hybrid only re-links, so I skipped it.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 1 frame 16 (geomean, total) | vs frame 15 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 clist + io_fast + refine_cells | 8.75 s | 1.341×, 1.614× | 1.232×, 1.211× | 1.204×, 1.188× |
+| track 1 frame 15 (clist + io_fast) | 10.40 s | 1.114×, 1.359× | — | 1 |
+| track 1 frame 16 (+ zero fill) | 10.60 s | 1.088×, 1.333× | 1 | 0.977×, 0.981× |
+| track 4 | 14.13 s | 1 | — | — |
+
+**Host load.** Before starting, `ps` showed a few Lean builds using about 12 of the 192 CPUs. CPU 30 was 0.5% busy before and 19% after. The load average was 75–105. The frame-16 regression reproduces exactly: 0.977× and 0.981×, the same as frame 16's own run.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
