@@ -319,3 +319,14 @@ PITFALLS (new): (a) a kstep of a jcc right after a long run in the same declarat
  for blk_store's hv. (e) `simp only [hm]` with hm : m = t+1 rewrites m inside the post: use decide_eq_true hm instead.
  RunRB (147 → 223) and PartAll not started.
  spSortG addendum: rl_q_loop (idx 105 → 113 with QI .. m m, induction on m - t) PROVED and in PartRunL.lean; TODO (1) above is done. spSortG stopped here (context budget). No sorry in PartRunL.lean.
+
+=== spSortH (2026-12-13): PartB of sortindirect DONE. Scratch build dir ~/track4-scratch/spSortD (oleans through PartAll); my drafts ~/track4-scratch/spSortH/T ===
+DONE, NO SORRY (ready.log), axioms of runl_b/runr_b/part_b: propext/Classical.choice/Quot.sound.
+ PartRunL.lean (appended): andm4c (and $~3, no bv_decide), zx64, tw32, addq, cond_le3, ushr2, shl4q; rl_q_tail (113 → 147),
+   rl_alias (86 → 95, values opaque), rl_sw95 (je on opaque zf), rl_sw96 (96 → 147), rl_sw (86 → 147), rl_jle (85), runl_b : RunLB P.
+ PartRunR.lean (new): Kq (rsp df r12 r13 r15 r9 r14 r10 r11), SwQ, RScI, RQI; rr_sc_body/loop/entry (488), rr_one1 (218), rr_two (202,
+   GPR 8-byte moves), rr_q_body/loop (182), rr_q_tail (190), rr_sw172, rr_lea32m1, sarm1 (sar of 4w-4, w may be 0), subw32, part_of_pt
+   (partition = partFinish of PT via partition_eq), psb_kq, rr_pre1 (147 → 150, 32-bit lea split off), rr_pre2 (150 → 159), rr_jle,
+   rr_mid (160 → 165, l0 load), rr_alias, rr_sw171, rr_sw (165 → 223), runr_b : RunRB P.
+ PartAll.lean (new): part_b (P) (hok : P.Ok) : PartB P := part_of_regions P hok (piv_b ..) (runl_b ..) (runr_b ..) (push_b ..).
+ Note: a `bv_decide` helper leaks `._native.bv_decide.ax_*` into #print axioms; prove bit lemmas via toNat/testBit instead.
