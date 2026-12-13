@@ -3,6 +3,7 @@ import NautyVerified.Logic.Simp
 import NautyVerified.Logic.PtrArith
 import NautyVerified.Exec.Cop
 import NautyVerified.Proofs.Sparse.RefineSg.C.Temps
+import NautyVerified.Proofs.Sparse.Arr
 
 /-!
 # Reading and writing `refine_sg_pure`'s arrays
@@ -249,6 +250,73 @@ theorem wp_ifNotA {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
   · have hz' : (w (c / 64) &&& bit c != 0) = true := by simpa using hz
     simp only [hz, hz', decide_false, Bool.not_false, ite_true] at h ⊢
     exact h
+
+/-! ## Stores that keep the store
+
+`Sparse.wp_idx_store`, its continuation also given the store itself (for `Agrees`). -/
+
+theorem wp_idx_storeM {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {pe : expr}
+    {ty : Cfrontend.Ctypes.type} {chunk : memory_chunk} {bo : block} {ofs : ptrofs}
+    {vals : Nat → val} {n : Nat}
+    (harr : ArrayAt m chunk bo (intOfZ (Ptrofs.unsigned ofs)) vals n) (hn : n < 2147483648)
+    (hp : Exec.evalExpr ge e le m pe = some (.Vptr bo ofs)) (hpty : typeof pe = tptr ty)
+    (hmode : Cfrontend.Ctypes.access_mode ty = .By_value chunk)
+    (hsz : intOfZ (Cfrontend.Ctypes.sizeof ge.genv_cenv ty) = csize chunk)
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (rty : Cfrontend.Ctypes.type) (hrty : typeof rhs = rty) (v w : val)
+    (hrhs : Exec.evalExpr ge e le m rhs = some v)
+    (hcast : Cfrontend.Cop.sem_cast v rty ty m = some w)
+    (hw : Val.load_result chunk w = w)
+    (hQ : ∀ m', Mem.store chunk m bo (elemOfs chunk (intOfZ (Ptrofs.unsigned ofs)) c) w = some m' →
+      ArrayAt m' chunk bo (intOfZ (Ptrofs.unsigned ofs)) (Logic.upd vals c w) n →
+      Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd pe a (tptr ty)) ty) rhs) Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc w hw
+  have haddr : Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr
+      (Cfrontend.Ctypes.sizeof ge.genv_cenv ty)) (Ptrofs.of_ints (ir c)))) =
+      elemOfs chunk (intOfZ (Ptrofs.unsigned ofs)) c := by
+    apply addr_elem ofs _ chunk hsz rfl (by omega)
+    have hf := harr.fits
+    have : csize chunk * c ≤ csize chunk * n :=
+      Int.mul_le_mul_of_nonneg_left (by omega) (by have := csize_pos chunk; omega)
+    omega
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hpty, hrhs, hrty]
+  simp only [typeof, cop, hcast, Exec.assignLoc, hmode, Mem.storev]
+  rw [haddr, hst]
+  exact hQ m' hst harr'
+
+theorem wp_idx_storeM_l {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {pe : expr}
+    {ty : Cfrontend.Ctypes.type} {chunk : memory_chunk} {bo : block} {ofs : ptrofs}
+    {vals : Nat → val} {n : Nat}
+    (harr : ArrayAt m chunk bo (intOfZ (Ptrofs.unsigned ofs)) vals n) (hn : n < 2 ^ 63)
+    (hp : Exec.evalExpr ge e le m pe = some (.Vptr bo ofs)) (hpty : typeof pe = tptr ty)
+    (hmode : Cfrontend.Ctypes.access_mode ty = .By_value chunk)
+    (hsz : intOfZ (Cfrontend.Ctypes.sizeof ge.genv_cenv ty) = csize chunk)
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vlong (lr c))) (hty : typeof a = tulong)
+    (rhs : expr) (rty : Cfrontend.Ctypes.type) (hrty : typeof rhs = rty) (v w : val)
+    (hrhs : Exec.evalExpr ge e le m rhs = some v)
+    (hcast : Cfrontend.Cop.sem_cast v rty ty m = some w)
+    (hw : Val.load_result chunk w = w)
+    (hQ : ∀ m', Mem.store chunk m bo (elemOfs chunk (intOfZ (Ptrofs.unsigned ofs)) c) w = some m' →
+      ArrayAt m' chunk bo (intOfZ (Ptrofs.unsigned ofs)) (Logic.upd vals c w) n →
+      Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd pe a (tptr ty)) ty) rhs) Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc w hw
+  have hf := harr.fits
+  have hb := harr.base_nonneg
+  have hcp := csize_pos chunk
+  have : csize chunk * c ≤ csize chunk * n :=
+    Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
+  have haddr := Sparse.addr_elem_l ofs (Cfrontend.Ctypes.sizeof ge.genv_cenv ty) chunk hsz rfl (i := c)
+    (by omega) (by omega)
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hpty, hrhs, hrty]
+  simp only [typeof, cop, hcast, Exec.assignLoc, hmode, Mem.storev]
+  rw [haddr, hst]
+  exact hQ m' hst harr'
 
 /-! ## `MASH` -/
 
