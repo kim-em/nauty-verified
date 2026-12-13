@@ -20,8 +20,8 @@ setword arrays `k = 8` (`words`: the `BitVec.toInt` of each word; set membership
 `SetRep`, most significant bit first), pointers `k = 8` (the address as a natural number,
 `ptr`).
 
-* `GraphAt g M gw rows`: the graph, `n` rows of `M` setwords (`gw`); row `v` represents
-  `rows[v]`.
+* `SgAt g gl G` (`Lib/SparseDispatch.lean`): the input `sparsegraph` `G`; `CanonAt` the
+  canonical store's rows (`CanonSgAt`).
 * `PartAt lab ptn n level labv ptnv`: the `lab`/`ptn` arrays and the facts making them a
   partition nest whose finest level is closed at `level` (the `targetcell` precondition).
 * The file-scope variables are three `Region`s of cells at fixed addresses (`nautyR` for
@@ -43,7 +43,20 @@ open Track4.SparseDispatch (NausparseF nausparseR nausparseBase NausparseAt Mark
 open Std Std.ExtHashMap
 open Kraken.Stack (Owned)
 open NautyVerified.Spec (SetRep)
-open Hex.GraphIso.Nauty (VSet Search)
+open Hex.GraphIso.Nauty (VSet)
+
+/-! ## The sparse model
+
+The sparse search state is HexGraphIso's `Sparse.State n` (`SearchState n (Sparse.Storage n)`:
+the canonical store's rows and the ghost refinement scratch). It keeps the dense name `Search`
+so that the ported segment proofs (`st : Search n`) elaborate unchanged; the graph in the role of
+the dense `ctx : Ctx n` is the input `Hex.SparseGraph n`. -/
+
+/-- The sparse search state (dense: `Hex.GraphIso.Nauty.Search n`). -/
+abbrev Search (n : Nat) : Type := Hex.GraphIso.Nauty.Sparse.State n
+
+export Track4.SparseDispatch (SgLoc SgBounds SgAt CanonSgAt CanonRowsI baseRows SgInitAt
+  LabOk NM Fits startRows sparseNodeOk hexNodeS refineSgD initSgA)
 
 /-! ## Values of cells -/
 
@@ -65,6 +78,8 @@ abbrev targetcellA : Int := 0x409610
 abbrev nausparseFreedynA : Int := 0x4090e0
 abbrev nausparseCheckA : Int := 0x4095b0
 abbrev emitGeneratorA : Int := 0x402030
+/-- `init_sg`: sparse nauty's `dispatch.init` slot is not `NULL`. -/
+abbrev initA : Int := 0x409420
 
 /-! ## The regions of statics -/
 
@@ -617,35 +632,17 @@ def ArrCap (k : Nat) (p : BitVec 64) (vs : Nat → Int) (n cap : Nat) : Mem 64 �
 def SetCap {n : Nat} (p : BitVec 64) (M cap : Nat) (s : VSet n) : Mem 64 → Prop := fun m =>
   ∃ ws : Nat → BitVec 64, SetRep ws M s ∧ ArrCap 8 p (words ws) M cap m
 
-/-- A graph on `n` vertices at `g`: `n` rows of `M` setwords, the words `gw` (row `v` from word
-`M * v`), row `v` representing `rows[v]` (Clight `GraphAt`). -/
-def GraphAt {n : Nat} (g : BitVec 64) (M : Nat) (gw : Nat → BitVec 64) (rows : Array (VSet n)) :
-    Mem 64 → Prop := fun m =>
-  (∀ v < n, SetRep (fun w => gw (M * v + w)) M rows[v]!) ∧ CellsAt 8 g (words gw) (M * n) m
+-- `PartOk`/`PartAt` are the dense ones (`Lib/NautyState.lean`, generic): the sparse
+-- contracts (`TargetcellSgC`'s `TArgsS`) are stated with them.
+export Track4.NautyState (PartOk PartAt PartAt.intro PartAt.elim)
 
-/-- `lab` and `ptn` make a partition nest on `n` vertices whose finest partition is closed at
-`level`: `lab` is a permutation of `0 .. n-1`, `ptn`'s values fit an `int`, and the last
-position ends a cell at `level` (the facts `targetcell`, `bestcell` and `refine` read). The
-partition at level `l` has a cell end at `i` exactly when `ptn[i] ≤ l`
-(HexGraphIso's `cells ptn l n`). -/
-structure PartOk (n level : Nat) (lab ptn : Array Nat) : Prop where
-  labSize : lab.size = n
-  labSmall : ∀ j < n, lab[j]! < n
-  labSurj : ∀ v < n, ∃ j < n, lab[j]! = v
-  ptnSize : ptn.size = n
-  ptnSmall : ∀ x < n, ptn[x]! < 2147483648
-  ptnLast : ptn[n - 1]! ≤ level
-
-/-- The `lab` and `ptn` arrays at `pl` and `pp` hold the partition nest `(lab, ptn)`, closed at
-`level`. -/
-def PartAt (pl pp : BitVec 64) (n level : Nat) (lab ptn : Array Nat) : Mem 64 → Prop := fun m =>
-  PartOk n level lab ptn ∧ (CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n) m
-
-/-- `canong`'s first `samerows` rows represent `rows` (Clight `CanongAt`). -/
-def CanongAt {n : Nat} (c : BitVec 64) (M : Nat) (rows : Array (VSet n)) (samerows : Nat) :
-    Mem 64 → Prop := fun m =>
-  ∃ cw : Nat → BitVec 64, (∀ v < samerows, SetRep (fun w => cw (M * v + w)) M rows[v]!) ∧
-    CellsAt 8 c (words cw) (M * n) m
+/-- The canonical store of the search state (Clight `CanonRep` with `sparseOps.StoreOk`): the
+store's rows `st.canong.toRows` at `S.canong` with arrays `S.cl` (`CanonSgAt`, its first
+`st.samerows` rows meaningful), its edge array as long as the graph's. The ghost scratch of
+`st.canong` is not in memory. -/
+def CanonAt {n : Nat} (c : BitVec 64) (cl : SgLoc) (ctx : Hex.SparseGraph n)
+    (R : Hex.GraphIso.Nauty.Sparse.Rows n) (sr : Nat) : Mem 64 → Prop := fun m =>
+  R.neighbors.size = ctx.neighbors.size ∧ CanonSgAt c cl R sr m
 
 /-- The automorphism workspace holds `wsPairs` pairs of `M` setwords at `ws` (in a block of
 `capD` setwords); pair `i` represents the stored `(fix, mcr)` pair `autos[i]`
@@ -716,18 +713,20 @@ abbrev nautyInf : Nat := 2000000002
 /-- The automorphism workspace holds this many `(fix, mcr)` pairs. -/
 abbrev wsPairs : Nat := 500
 
-/-- Where one `nauty()` call keeps its data (Clight `SLoc`): the caller's graph (`g`, words
-`gw`), `lab`, `ptn`, `orbits`, `statsblk` and `canong`; the workspace (`sparsenauty`'s `snwork`,
+/-- Where one `nauty()` call keeps its data (Clight `SLoc`): the caller's `sparsegraph` (`g`,
+its arrays `gl`), `lab`, `ptn`, `orbits`, `statsblk` and `canong` (its arrays `cl`, allocated by
+`init_sg`); the workspace (`sparsenauty`'s `snwork`,
 `capD` setwords); nauty.c's `DYNALLSTAT` arrays (pointers and capacities); `M`. Function
 pointers need no locations: they are the image's fixed code addresses. -/
 structure SLoc where
   g : BitVec 64
-  gw : Nat → BitVec 64
+  gl : SgLoc
   lab : BitVec 64
   ptn : BitVec 64
   orbits : BitVec 64
   stats : BitVec 64
   canong : BitVec 64
+  cl : SgLoc
   ws : BitVec 64
   capD : Nat
   pA : BitVec 64
@@ -768,11 +767,10 @@ structure SLoc.Ok (S : SLoc) (n : Nat) : Prop where
   pAlt : S.pA.toNat + 8 * S.M ≤ 2 ^ 47
   /-- The workspace does not wrap: `fmptn` needs it. -/
   wsLt : S.ws.toNat + 8 * S.capD ≤ 2 ^ 47
-  /-- `canong` (`M*n` setwords) does not wrap: `updatecan` needs it. -/
-  canongLt : S.canong.toNat + 8 * (S.M * n) ≤ 2 ^ 47
 
-/-- The dispatch table's refinement procedure: `refine1` when `M = 1`. -/
-def SLoc.refineFn (S : SLoc) : Int := if S.M = 1 then refine1A else refineA
+/-- The dispatch table's refinement procedure: `refine_sg` in both slots (dense: `refine1`
+when `M = 1`). -/
+def SLoc.refineFn (_S : SLoc) : Int := refineA
 
 /-- The values of nauty.c's statics during the search (Clight `Fixed`, `Scalars` and
 `AutosAt.fmptr`): pointers, the option copies and the dispatch table as `nauty()` sets them for
@@ -829,7 +827,7 @@ def bssOf (S : SLoc) (n : Nat) (st : Search n) (nsp : Bool) (head : BitVec 64)
   | .dTargetcell => targetcellA
   | .dFreedyn => nausparseFreedynA
   | .dCheck => nausparseCheckA
-  | .dInit => 0
+  | .dInit => initA
   | .dCleanup => 0
   | .invarproc => 0
   | .usercanonproc => 0
@@ -875,7 +873,7 @@ def StatsAt {n : Nat} (sb : BitVec 64) (st : Search n) (pre : Bool) : Mem 64 →
   ∃ fr, (statsR sb).At (statsOf st pre fr) m
 
 /-- The arrays hold `st`'s (Clight `Arrays`). `workperm` is scratch. -/
-def ArraysAt {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search n) : Mem 64 → Prop :=
+def ArraysAt {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n) (st : Search n) : Mem 64 → Prop :=
   CellsAt 4 S.lab (arrInt st.lab) n ⋆ CellsAt 4 S.ptn (arrInt st.ptn) n ⋆
   CellsAt 4 S.orbits (arrInt st.orbits) n ⋆
   SetCap S.pA S.M S.capA st.active ⋆ SetCap S.pF S.M S.capF st.fixedpts ⋆
@@ -884,9 +882,9 @@ def ArraysAt {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search 
   ArrCap 2 S.pFC (arrInt st.firstcode) (n + 2) S.capFC ⋆
   ArrCap 2 S.pCC (arrInt st.canoncode) (n + 2) S.capCC ⋆
   ArrCap 4 S.pTC (intsZ st.firsttc) (n + 2) S.capTC ⋆
-  CanongAt S.canong S.M st.canong st.samerows ⋆
+  CanonAt S.canong S.cl ctx st.canong.toRows st.samerows ⋆
   AutosAt S.ws S.M S.capD st.autos ⋆
-  GraphAt S.g S.M S.gw ctx.g
+  SgAt S.g S.gl ctx
 
 
 /-- nautil.c's statics and its `workperm` array. -/
@@ -917,7 +915,7 @@ structure SInv {n : Nat} (st : Search n) : Prop where
   firstcodeSize : st.firstcode.size = n + 2
   canoncodeSize : st.canoncode.size = n + 2
   firsttcSize : st.firsttc.size = n + 2
-  canongSize : st.canong.size = n
+  canongSize : st.canong.offsets.size = n + 1
   scalars : st.gcaFirst < 2147483648 ∧ st.gcaCanon < 2147483648 ∧
     st.noncheaplevel < 2147483648 ∧ st.allsamelevel < 2147483648 ∧
     st.eqlevFirst < 2147483648 ∧ -1 ≤ st.eqlevCanon ∧ st.eqlevCanon < 2147483648 ∧
@@ -932,7 +930,7 @@ structure SInv {n : Nat} (st : Search n) : Prop where
 the target-cell list `TcChain` included): nauty.c's statics, the `statsblk`, the arrays, the
 work arrays and the list `chain`, with `SInv st` and the size facts. `pre`: before the first
 leaf (`maxlevel` not yet meaningful); `nsp`: `needshortprune`. -/
-def NautyStatics {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search n) (pre nsp : Bool)
+def NautyStatics {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n) (st : Search n) (pre nsp : Bool)
     (chain : List TcNode) : Mem 64 → Prop := fun m =>
   SInv st ∧ S.Ok n ∧
     (BssAt S n st nsp (chainHead chain) ⋆ (StatsAt S.stats st pre ⋆ (ArraysAt S ctx st ⋆
@@ -960,19 +958,7 @@ theorem cell_ne {k k' : Nat} {a c : BitVec 64} {v w : Int} {R : Mem 64 → Prop}
     (by rw [Int.toBytes_length]; exact hk')
   simpa using this
 
-/-! ## Graphs and partitions -/
-
-/-- Row `v` of a graph, with a frame, as `nextelement`'s `WordsAt` reads it. -/
-theorem GraphAt.row {n : Nat} {g : BitVec 64} {M : Nat} {gw : Nat → BitVec 64}
-    {rows : Array (VSet n)} {R : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ GraphAt g M gw rows ⋆ R)
-    {v : Nat} (hv : v < n) :
-    SetRep (fun w => gw (M * v + w)) M rows[v]! ∧
-      ∃ F, m =⋆ Fn.WordsAt (cellAddr 8 g (M * v)) (fun w => gw (M * v + w)) M ⋆ F := by
-  obtain ⟨hrep, hm⟩ := sep_pure.1 h
-  refine ⟨hrep v hv, ?_⟩
-  obtain ⟨F, hF⟩ := CellsAt.row (M := M) g (words gw) hv
-  rw [hF, sep_assoc] at hm
-  exact ⟨_, by rw [wordsAt_eq]; exact hm⟩
+/-! ## Partitions -/
 
 /-- The search's `lab` and `ptn` are a partition nest closed at every level from 1. -/
 theorem SInv.partOk {n : Nat} {st : Search n} (h : SInv st) (hn : n < 1073741824) {level : Nat}
@@ -983,18 +969,6 @@ theorem SInv.partOk {n : Nat} {st : Search n} (h : SInv st) (hn : n < 1073741824
   ptnSize := h.ptnSize
   ptnSmall x hx := by rcases h.ptnVals x hx with h' | h' <;> (try simp only [nautyInf] at h') <;> omega
   ptnLast := Nat.le_trans h.ptnLast hl
-
-/-- `PartAt` from the two arrays and `PartOk`. -/
-theorem PartAt.intro {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
-    {R : Mem 64 → Prop} {m : Mem 64} (hp : PartOk n level lab ptn)
-    (h : m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n ⋆ R) :
-    m =⋆ PartAt pl pp n level lab ptn ⋆ R :=
-  sep_pure.2 ⟨hp, h⟩
-
-theorem PartAt.elim {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
-    {R : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ PartAt pl pp n level lab ptn ⋆ R) :
-    PartOk n level lab ptn ∧ (m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n ⋆ R) :=
-  sep_pure.1 h
 
 /-! ## The statics at entry -/
 
@@ -1044,12 +1018,12 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
 `ArraysAt_congr` say which fields of `st` each part reads. -/
 
 /-- Everything `NautyStatics` holds besides nauty.c's statics. -/
-def NautyRest {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search n) (pre : Bool)
+def NautyRest {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n) (st : Search n) (pre : Bool)
     (chain : List TcNode) : Mem 64 → Prop :=
   StatsAt S.stats st pre ⋆ (ArraysAt S ctx st ⋆ (WorkAt S ⋆ TcChainAt S.M chain))
 
 section
-variable {n : Nat} {S : SLoc} {ctx : Hex.GraphIso.Nauty.Ctx n} {st : Search n} {pre nsp : Bool}
+variable {n : Nat} {S : SLoc} {ctx : Hex.SparseGraph n} {st : Search n} {pre nsp : Bool}
   {chain : List TcNode} {R : Mem 64 → Prop} {m : Mem 64}
 
 theorem NautyStatics.sep_iff :
@@ -1123,15 +1097,15 @@ theorem statsOf_congr {n : Nat} {st st' : Search n} (h : counters st' = counters
 /-- The fields of `st` the arrays hold. -/
 def arrs {n : Nat} (st : Search n) :=
   (st.lab, st.ptn, st.orbits, st.active, st.fixedpts, st.firstlab, st.canonlab, st.firstcode,
-   st.canoncode, st.firsttc, st.canong, st.samerows, st.autos)
+   st.canoncode, st.firsttc, st.canong.toRows, st.samerows, st.autos)
 
-theorem ArraysAt_congr {n : Nat} {S : SLoc} {ctx : Hex.GraphIso.Nauty.Ctx n} {st st' : Search n}
+theorem ArraysAt_congr {n : Nat} {S : SLoc} {ctx : Hex.SparseGraph n} {st st' : Search n}
     (h : arrs st' = arrs st) : ArraysAt S ctx st' = ArraysAt S ctx st := by
   simp only [arrs, Prod.mk.injEq] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   simp only [ArraysAt, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13]
 
-theorem NautyRest_congr {n : Nat} {S : SLoc} {ctx : Hex.GraphIso.Nauty.Ctx n} {st st' : Search n}
+theorem NautyRest_congr {n : Nat} {S : SLoc} {ctx : Hex.SparseGraph n} {st st' : Search n}
     {pre : Bool} {chain : List TcNode} (hc : counters st' = counters st)
     (ha : arrs st' = arrs st) : NautyRest S ctx st' pre chain = NautyRest S ctx st pre chain := by
   unfold NautyRest

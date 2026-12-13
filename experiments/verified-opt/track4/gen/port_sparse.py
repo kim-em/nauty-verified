@@ -19,6 +19,9 @@ Options:
                    dispatch_sparse slot, and the renames of naugraph_check/naugraph_freedyn and
                    naugraph.c's statics names (NaugraphF, naugraphR, NaugraphAt, ...) to the
                    nausparse ones (on by default so that names agree across modules)
+  --no-model       do not apply the sparse model layer's renames (MODEL_FIXES: Ctx ->
+                   Hex.SparseGraph, Colored -> Sparse.Colored, Search -> Sp.NautyState.Search,
+                   Hex.GraphIso.Nauty.<op> -> Track4.Sp.Hx.<op>)
   --rename a=b,... substring rename inside identifiers, and whole-word in comments
                    (e.g. naugraph_check=nausparse_check,naugraphCheck=nausparseCheck)
 
@@ -1131,6 +1134,48 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
 }
 
 
+# The sparse model layer (spModel; see proof/Track4/Sp/Fn/Search/PORT-NOTES.md): the dense
+# model's names are kept, with these types/operations. Applied to every ported module after the
+# hand fixes (--no-model disables):
+#   * the graph `ctx : Hex.GraphIso.Nauty.Ctx n` is the input `Hex.SparseGraph n`, the coloured
+#     graph `Hex.GraphIso.Colored n k` is `Hex.GraphIso.Sparse.Colored n k`;
+#   * the state type `Search n` is `Track4.Sp.NautyState.Search n` (= `Sparse.State n`), so
+#     `Search` is dropped from `open Hex.GraphIso.Nauty (...)` lists and hidden from wholesale
+#     `open Hex.GraphIso.Nauty` lines;
+#   * HexGraphIso's dense-only node operations and graph procedures `Hex.GraphIso.Nauty.<op>`
+#     (visit, chooseTarget, classify, refine, maketargetcell, targetcell, isautom, testcanlab,
+#     updatecan) are `Track4.Sp.Hx.<op>` (Sp/Lib/Link.lean: the dense texts over the sparse
+#     procedures). Lemma names (`<op>_foo`) are not renamed: they must be re-proved by hand.
+MODEL_OPS = ('visit', 'chooseTarget', 'classify', 'refine', 'maketargetcell', 'targetcell',
+             'isautom', 'testcanlab', 'updatecan')
+
+
+def _model_open_list(m):
+    names = [w for w in m.group(2).split() if w != 'Search']
+    return (m.group(1) + '(' + ' '.join(names) + ')' + m.group(3)) if names else ''
+
+
+def _model_open_whole(m):
+    words = m.group(1).split()
+    rest = [w for w in words if w != 'Hex.GraphIso.Nauty']
+    out = ('open ' + ' '.join(rest) + '\n') if rest else ''
+    return out + 'open Hex.GraphIso.Nauty hiding Search'
+
+
+MODEL_FIXES = [
+    (r'\bHex\.GraphIso\.Nauty\.Ctx\b', 'Hex.SparseGraph'),
+    (r'\bHex\.GraphIso\.Colored\b', 'Hex.GraphIso.Sparse.Colored'),
+    (r'\bHex\.GraphIso\.Nauty\.(' + '|'.join(MODEL_OPS) + r')\b(?!\.)', r'Track4.Sp.Hx.\1'),
+    (r'^(\s*open Hex\.GraphIso\.Nauty )\(([^)]*)\)([^\n]*)$', _model_open_list),
+    (r'^open ((?:[\w.]+ )*Hex\.GraphIso\.Nauty(?: [\w.]+)*)$', _model_open_whole),
+]
+
+# Modules of the model layer, written by hand from a port: never (re)written by the script, even
+# with --force (use --stdout/--diff to compare).
+HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4.Lib.Dispatch',
+                   'Track4.Fn.Search.Spec'}
+
+
 def deps_order(mods):
     order, seen = [], set()
 
@@ -1148,7 +1193,7 @@ def deps_order(mods):
 
 
 def main(argv):
-    fnmap, renames, rest, nodispatch = {}, [], [], False
+    fnmap, renames, rest, nodispatch, nomodel = {}, [], [], False, False
     it = iter(argv)
     for a in it:
         if a in ('--fn', '--rename'):
@@ -1157,6 +1202,8 @@ def main(argv):
                 (fnmap.__setitem__(x, y) if a == '--fn' else renames.append((x, y)))
         elif a == '--no-dispatch':
             nodispatch = True
+        elif a == '--no-model':
+            nomodel = True
         else:
             rest.append(a)
     if not nodispatch:
@@ -1192,6 +1239,11 @@ def main(argv):
             if not k:
                 warn(f'hand fix not applicable ({why}): {a[:60]!r}')
             porter.bump('hand fix', k)
+        if not nomodel:
+            for a, b in MODEL_FIXES:
+                text, k = re.subn(a, b, text, flags=re.M)
+                if k:
+                    porter.bump('model', k)
         rel = os.path.relpath(p, os.path.join(PROOF, 'Track4'))
         outp = os.path.join(PROOF, 'Track4/Sp', rel)
         if '--stdout' in opts:
@@ -1203,7 +1255,10 @@ def main(argv):
                                               lineterm='', n=1):
                     print(l)
         else:
-            if os.path.exists(outp) and '--force' not in opts:
+            if mod in HAND_MAINTAINED:
+                print(f'{outp}: hand-maintained model-layer module, not written '
+                      '(use --stdout or --diff)')
+            elif os.path.exists(outp) and '--force' not in opts:
                 print(f'{outp} exists (use --force to overwrite)')
             else:
                 os.makedirs(os.path.dirname(outp), exist_ok=True)
