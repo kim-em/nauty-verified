@@ -6,8 +6,9 @@ import NautyVerified.Source.Dense
 
 Both functions share the parse of one number (`parse`), with the same
 temporaries, over the shim's identifiers `sr` (`nv_sysread`), `fl`
-(`nv_fail`) and `ib` (`nv_inbuf`), which the dense and the sparse link may
-number differently. `parse tl` runs `tl` after the parse: `nv_read`'s
+(`nv_fail`) and `ib` (`nv_inbuf`) and the identifiers `st` and `u`, which the
+dense and the sparse link number differently (their other locals and
+temporaries are numbered alike). `parse tl` runs `tl` after the parse: `nv_read`'s
 return, or `nv_read_ints`'s store.
 -/
 
@@ -18,8 +19,6 @@ open CompCert4Lean.Common.AST
 open NautyVerified.Proofs
 
 namespace R
-abbrev st : ident := Source.dense.id.st
-abbrev u : ident := Source.dense.id.u
 abbrev v : ident := Source.dense.id.v
 abbrev pos : ident := Source.dense.id.pos
 abbrev len : ident := Source.dense.id.len
@@ -151,12 +150,12 @@ def parse (sr fl ib : ident) (tl : statement) : statement :=
             (.Ssequence (dlLoop sr ib) (.Ssequence negS tl))))))
 
 /-- `u = st; pos = (u >> 32) & 65535; len = u >> 48;`, then `tl`. -/
-def unpack (tl : statement) : statement :=
-  .Ssequence (sk (.Sset R.u (.Ecast (.Etempvar R.st tlong) tulong)))
+def unpack (st u : ident) (tl : statement) : statement :=
+  .Ssequence (sk (.Sset u (.Ecast (.Etempvar st tlong) tulong)))
     (.Ssequence
-      (sk (.Sset R.pos (.Ecast (.Ebinop .Oand (.Ebinop .Oshr (.Etempvar R.u tulong) (ci 32 tint) tulong)
+      (sk (.Sset R.pos (.Ecast (.Ebinop .Oand (.Ebinop .Oshr (.Etempvar u tulong) (ci 32 tint) tulong)
         (cl 65535 tulong) tulong) tlong)))
-      (.Ssequence (sk (.Sset R.len (.Ecast (.Ebinop .Oshr (.Etempvar R.u tulong) (ci 48 tint) tulong) tlong)))
+      (.Ssequence (sk (.Sset R.len (.Ecast (.Ebinop .Oshr (.Etempvar u tulong) (ci 48 tint) tulong) tlong)))
         tl))
 
 /-- `((unsigned long)len << 48) | ((unsigned long)pos << 32)` -/
@@ -170,7 +169,7 @@ def readRet : statement :=
     (.Ebinop .Oand (.Etempvar R.v tulong) (cl 4294967295 tulong) tulong) tulong) tlong)))
 
 /-- `nv_read`'s Clight. -/
-def readBody (sr fl ib : ident) : statement := unpack (parse sr fl ib readRet)
+def readBody (st u sr fl ib : ident) : statement := unpack st u (parse sr fl ib readRet)
 
 /-- `a[j] = (int)v;` -/
 def storeS : statement :=
@@ -186,17 +185,17 @@ def intsLoop (sr fl ib : ident) : statement :=
     (sk (.Sset R.j (.Ebinop .Oadd (.Etempvar R.j tlong) (ci 1 tint) tlong)))
 
 /-- `nv_read_ints`'s Clight. -/
-def readIntsBody (sr fl ib : ident) : statement :=
-  unpack (.Ssequence
+def readIntsBody (st u sr fl ib : ident) : statement :=
+  unpack st u (.Ssequence
     (.Ssequence (sk (.Sset R.j (.Ecast (ci 0 tint) tlong))) (intsLoop sr fl ib))
     (sk (.Sreturn (some (.Ecast packE tlong)))))
 
 theorem dense_read_body :
     Source.dense.fn.nv_read.fn_body =
-      readBody Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
+      readBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
 
 theorem dense_readInts_body :
     Source.dense.fn.nv_read_ints.fn_body =
-      readIntsBody Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
+      readIntsBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
 
 end NautyVerified.Proofs.IO

@@ -15,75 +15,75 @@ open NautyVerified.Program NautyVerified.Source
 
 namespace Block
 
-def getcanon : Common.Values.block := PArith.BinPos.Pos.of_nat 260
-def digraph : Common.Values.block := PArith.BinPos.Pos.of_nat 62
-def writeautoms : Common.Values.block := PArith.BinPos.Pos.of_nat 226
-def cartesian : Common.Values.block := PArith.BinPos.Pos.of_nat 152
-def linelength : Common.Values.block := PArith.BinPos.Pos.of_nat 295
+def getcanon : Common.Values.block := PArith.BinPos.Pos.of_nat 263
+def digraph : Common.Values.block := PArith.BinPos.Pos.of_nat 61
+def writeautoms : Common.Values.block := PArith.BinPos.Pos.of_nat 229
+def cartesian : Common.Values.block := PArith.BinPos.Pos.of_nat 153
+def linelength : Common.Values.block := PArith.BinPos.Pos.of_nat 299
 def outfile : Common.Values.block := PArith.BinPos.Pos.of_nat 41
-def userautomproc : Common.Values.block := PArith.BinPos.Pos.of_nat 208
-def userlevelproc : Common.Values.block := PArith.BinPos.Pos.of_nat 131
-def usernodeproc : Common.Values.block := PArith.BinPos.Pos.of_nat 277
+def userautomproc : Common.Values.block := PArith.BinPos.Pos.of_nat 212
+def userlevelproc : Common.Values.block := PArith.BinPos.Pos.of_nat 133
+def usernodeproc : Common.Values.block := PArith.BinPos.Pos.of_nat 281
 def usercanonproc : Common.Values.block := PArith.BinPos.Pos.of_nat 85
-def invarproc : Common.Values.block := PArith.BinPos.Pos.of_nat 244
-def tcLevel : Common.Values.block := PArith.BinPos.Pos.of_nat 176
-def mininvarlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 312
-def maxinvarlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 5
-def invararg : Common.Values.block := PArith.BinPos.Pos.of_nat 180
+def invarproc : Common.Values.block := PArith.BinPos.Pos.of_nat 248
+def tcLevel : Common.Values.block := PArith.BinPos.Pos.of_nat 178
+def mininvarlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 316
+def maxinvarlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 4
+def invararg : Common.Values.block := PArith.BinPos.Pos.of_nat 182
 def dispatch : Common.Values.block := PArith.BinPos.Pos.of_nat 92
-def orbits : Common.Values.block := PArith.BinPos.Pos.of_nat 159
+def orbits : Common.Values.block := PArith.BinPos.Pos.of_nat 160
 def domarkers : Common.Values.block := PArith.BinPos.Pos.of_nat 22
-def doschreier : Common.Values.block := PArith.BinPos.Pos.of_nat 109
-def m : Common.Values.block := PArith.BinPos.Pos.of_nat 263
-def n : Common.Values.block := PArith.BinPos.Pos.of_nat 65
-def g : Common.Values.block := PArith.BinPos.Pos.of_nat 230
-def canong : Common.Values.block := PArith.BinPos.Pos.of_nat 154
-def stats : Common.Values.block := PArith.BinPos.Pos.of_nat 298
-def gcaFirst : Common.Values.block := PArith.BinPos.Pos.of_nat 211
-def gcaCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 280
-def noncheaplevel : Common.Values.block := PArith.BinPos.Pos.of_nat 247
-def allsamelevel : Common.Values.block := PArith.BinPos.Pos.of_nat 315
-def eqlevFirst : Common.Values.block := PArith.BinPos.Pos.of_nat 179
-def eqlevCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 250
-def compCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 214
-def samerows : Common.Values.block := PArith.BinPos.Pos.of_nat 283
-def canonlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 196
-def stabvertex : Common.Values.block := PArith.BinPos.Pos.of_nat 111
-def cosetindex : Common.Values.block := PArith.BinPos.Pos.of_nat 67
-def needshortprune : Common.Values.block := PArith.BinPos.Pos.of_nat 157
-def tcnode0 : Common.Values.block := PArith.BinPos.Pos.of_nat 61
-def allocM : Common.Values.block := PArith.BinPos.Pos.of_nat 151
+def doschreier : Common.Values.block := PArith.BinPos.Pos.of_nat 110
+def m : Common.Values.block := PArith.BinPos.Pos.of_nat 266
+def n : Common.Values.block := PArith.BinPos.Pos.of_nat 64
+def g : Common.Values.block := PArith.BinPos.Pos.of_nat 233
+def canong : Common.Values.block := PArith.BinPos.Pos.of_nat 155
+def stats : Common.Values.block := PArith.BinPos.Pos.of_nat 302
+def gcaFirst : Common.Values.block := PArith.BinPos.Pos.of_nat 215
+def gcaCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 284
+def noncheaplevel : Common.Values.block := PArith.BinPos.Pos.of_nat 251
+def allsamelevel : Common.Values.block := PArith.BinPos.Pos.of_nat 320
+def eqlevFirst : Common.Values.block := PArith.BinPos.Pos.of_nat 181
+def eqlevCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 254
+def compCanon : Common.Values.block := PArith.BinPos.Pos.of_nat 218
+def samerows : Common.Values.block := PArith.BinPos.Pos.of_nat 287
+def canonlevel : Common.Values.block := PArith.BinPos.Pos.of_nat 199
+def stabvertex : Common.Values.block := PArith.BinPos.Pos.of_nat 112
+def cosetindex : Common.Values.block := PArith.BinPos.Pos.of_nat 66
+def needshortprune : Common.Values.block := PArith.BinPos.Pos.of_nat 158
+def tcnode0 : Common.Values.block := PArith.BinPos.Pos.of_nat 60
+def allocM : Common.Values.block := PArith.BinPos.Pos.of_nat 152
 def workspace : Common.Values.block := PArith.BinPos.Pos.of_nat 40
-def worktop : Common.Values.block := PArith.BinPos.Pos.of_nat 130
+def worktop : Common.Values.block := PArith.BinPos.Pos.of_nat 132
 def fmptr : Common.Values.block := PArith.BinPos.Pos.of_nat 84
 def invapplics : Common.Values.block := PArith.BinPos.Pos.of_nat 18
-def invsuccesses : Common.Values.block := PArith.BinPos.Pos.of_nat 191
-def invarsuclevel : Common.Values.block := PArith.BinPos.Pos.of_nat 106
+def invsuccesses : Common.Values.block := PArith.BinPos.Pos.of_nat 194
+def invarsuclevel : Common.Values.block := PArith.BinPos.Pos.of_nat 107
 def killRequest : Common.Values.block := PArith.BinPos.Pos.of_nat 32
 def firstpathnodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 12
-def othernodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 229
-def firstterminalFn : Common.Values.block := PArith.BinPos.Pos.of_nat 262
+def othernodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 232
+def firstterminalFn : Common.Values.block := PArith.BinPos.Pos.of_nat 265
 def processnodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 90
-def recoverFn : Common.Values.block := PArith.BinPos.Pos.of_nat 297
-def nautyFn : Common.Values.block := PArith.BinPos.Pos.of_nat 97
-def densenautyFn : Common.Values.block := PArith.BinPos.Pos.of_nat 177
-def isautomFn : Common.Values.block := PArith.BinPos.Pos.of_nat 59
-def testcanlabFn : Common.Values.block := PArith.BinPos.Pos.of_nat 225
-def updatecanFn : Common.Values.block := PArith.BinPos.Pos.of_nat 149
-def cheapautomFn : Common.Values.block := PArith.BinPos.Pos.of_nat 207
-def targetcellFn : Common.Values.block := PArith.BinPos.Pos.of_nat 128
-def maketargetcellFn : Common.Values.block := PArith.BinPos.Pos.of_nat 310
-def breakoutFn : Common.Values.block := PArith.BinPos.Pos.of_nat 206
+def recoverFn : Common.Values.block := PArith.BinPos.Pos.of_nat 301
+def nautyFn : Common.Values.block := PArith.BinPos.Pos.of_nat 98
+def densenautyFn : Common.Values.block := PArith.BinPos.Pos.of_nat 179
+def isautomFn : Common.Values.block := PArith.BinPos.Pos.of_nat 58
+def testcanlabFn : Common.Values.block := PArith.BinPos.Pos.of_nat 228
+def updatecanFn : Common.Values.block := PArith.BinPos.Pos.of_nat 150
+def cheapautomFn : Common.Values.block := PArith.BinPos.Pos.of_nat 211
+def targetcellFn : Common.Values.block := PArith.BinPos.Pos.of_nat 130
+def maketargetcellFn : Common.Values.block := PArith.BinPos.Pos.of_nat 314
+def breakoutFn : Common.Values.block := PArith.BinPos.Pos.of_nat 210
 def fmpermFn : Common.Values.block := PArith.BinPos.Pos.of_nat 82
-def fmptnFn : Common.Values.block := PArith.BinPos.Pos.of_nat 242
-def orbjoinFn : Common.Values.block := PArith.BinPos.Pos.of_nat 186
-def shortpruneFn : Common.Values.block := PArith.BinPos.Pos.of_nat 256
-def longpruneFn : Common.Values.block := PArith.BinPos.Pos.of_nat 173
-def dorefFn : Common.Values.block := PArith.BinPos.Pos.of_nat 127
-def permsetFn : Common.Values.block := PArith.BinPos.Pos.of_nat 304
-def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 246
+def fmptnFn : Common.Values.block := PArith.BinPos.Pos.of_nat 246
+def orbjoinFn : Common.Values.block := PArith.BinPos.Pos.of_nat 189
+def shortpruneFn : Common.Values.block := PArith.BinPos.Pos.of_nat 259
+def longpruneFn : Common.Values.block := PArith.BinPos.Pos.of_nat 175
+def dorefFn : Common.Values.block := PArith.BinPos.Pos.of_nat 129
+def permsetFn : Common.Values.block := PArith.BinPos.Pos.of_nat 308
+def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 250
 /-- naugraph.c's `naugraph_freedyn` (the dispatch table's `freedyn`). -/
-def naugraphFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 281
+def naugraphFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 285
 end Block
 
 kernel_rfl find_getcanon : Genv.find_symbol ge.genv_genv dense.id.«nauty:getcanon» = some Block.getcanon
@@ -210,10 +210,10 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Program NautyVerified.Source
 
 namespace Block
-def naugraphCheck : Common.Values.block := PArith.BinPos.Pos.of_nat 134
-def nautilCheck : Common.Values.block := PArith.BinPos.Pos.of_nat 220
-def nautilFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 143
-def nautyFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 185
+def naugraphCheck : Common.Values.block := PArith.BinPos.Pos.of_nat 136
+def nautilCheck : Common.Values.block := PArith.BinPos.Pos.of_nat 223
+def nautilFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 144
+def nautyFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 188
 end Block
 
 kernel_rfl find_naugraphCheck :
