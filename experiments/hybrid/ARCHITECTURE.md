@@ -166,7 +166,17 @@ links it). It uses no stack memory: the callee-saved registers it needs and the
 struct pointer are kept in `xmm0`–`xmm7`, `longcode` in `xmm12`, and `hint` and
 `maxpos` stay in the struct. `refine_cells` returns `longcode` (a `long`, in
 RAX), so the only struct bytes it writes are `hint` and `maxpos`. The word loop is six instructions (`popcnt` without the
-zero test). User-mode instructions over the 214 graphs, all outputs identical:
+zero test).
+
+Since the rebase onto opt/track1 634fa6f the routine has an "ends" path (about 255
+instructions in all). At entry it decides once whether `wn >= 2` and the window's
+interior words `workset[wlo+1 .. wlo+wn-2]` are all zero; this holds for every two-member
+splitter (track 1's `clpair` idea, which the outlined C keeps out). The flag lives in
+`xmm15`. For such a window each row's count is the popcount of its first and last window
+words (`.Lfast`). The model is unchanged: `CellsEnds.rowCount_ends` proves that the
+two-end sum is `rowCount` when the interior words are zero. Measured against the check18
+hybrid with only this change: 1.048x / 1.065x instructions and 1.060x / 1.076x cycles
+(total / paired geomean, 149 inputs). User-mode instructions over the 214 graphs, all outputs identical:
 
 | build | instructions | vs frame 7 (total, paired geomean) |
 |---|---|---|
