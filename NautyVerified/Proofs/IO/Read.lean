@@ -213,6 +213,36 @@ theorem wp_parse (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
     obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩ := hy
     rw [hfr3 y a1 a2 a3 a5 a12 a13, hfr12 y a1 a2 a3 a4 a6 a7 a8 a9 a10 a11, hfr0 y a4 a5]
 
+/-- The cursor out of `st`: `u = st`, `pos = (u >> 32) & 0xffff`, `len = u >> 48`. -/
+theorem wp_unpack {f : function} {Q : Post} {le : temp_env} {m : mem} {st u : ident} {tl : statement}
+    (hup : u ≠ R.pos) (hul : u ≠ R.len) {pos len lo : Nat} (hp : pos < 2 ^ 16) (hl : len < 2 ^ 16)
+    (ho : lo < 2 ^ 32) (hst : PTree.get st le = some (.Vlong (packSt pos len lo)))
+    (hT : ∀ le', PL le' pos len → (∀ y, y ≠ u → y ≠ R.pos → y ≠ R.len → PTree.get y le' = PTree.get y le) →
+      Wp Statement.xi ge f tl Q empty_env le' m) :
+    Wp Statement.xi ge f (unpack st u tl) Q empty_env le m := by
+  unfold unpack
+  pset [hst, Rd.cast_su]
+  pset [temps_gss, Rd.shr_ui, Rd.ltu32, ite_true, Rd.and_uu, Rd.unpack_pos hp hl ho, Rd.cast_us]
+  pset [temps_gso _ _ hup, temps_gss, Rd.shr_ui, Rd.ltu48, ite_true, Rd.unpack_len hp hl ho, Rd.cast_us]
+  refine hT _ ⟨?_, by simp⟩ fun y h1 h2 h3 => ?_
+  · rw [temps_gso _ _ (by decide), temps_gss]
+  · rw [temps_gso _ _ h3, temps_gso _ _ h2, temps_gso _ _ h1]
+
+/-- `return (long)(packE | (v & 0xffffffff))`. -/
+theorem wp_readRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f.fn_return = tlong)
+    {pos len : Nat} {x : Int} (hp : pos < 2 ^ 16) (hl : len < 2 ^ 16) (hPL : PL le pos len)
+    (hv : PTree.get R.v le = some (.Vlong (lr x)))
+    (hQ : Q.ret E0 (.Vlong (packSt pos len (lo32 x))) m) :
+    Wp Statement.xi ge f readRet Q empty_env le m := by
+  have ho : lo32 x < 2 ^ 32 := by unfold lo32; omega
+  unfold readRet
+  apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
+  apply wp_return_some_eval
+  simp only [Exec.evalExpr, typeof, hPL.1, hPL.2, hv, Rd.cast_su, Rd.shl_ui, Rd.ltu48, Rd.ltu32, ite_true,
+    Rd.or_uu, Rd.and_uu, Rd.pack_eq hp hl ho _ (Rd.lo_word x), Rd.cast_us, hret]
+  show match Mem.free_list m [] with | some m' => _ | none => False
+  exact hQ
+
 end
 
 end NautyVerified.Proofs.IO
