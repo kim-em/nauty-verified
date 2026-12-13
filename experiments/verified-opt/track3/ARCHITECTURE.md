@@ -121,7 +121,7 @@ still decodes. The proof changes are:
 1. `Lib/NautyState.lean`: the address abbreviation, for example `refineA`, becomes the new
    entry. `dispVals`, `DispAt`, `dispBytes` and the `bssOf` facts follow by `decide`/`rfl`.
 2. `Fn/DenseDispatch.lean`: the bundle field is proved from the new routine's contract
-   (`entry_refine` and `refine := …`). The old routine's proof drops out of the import graph.
+   (`entry_refine` and `refine := …`). The old routine's proof drops out of the import graph, unless the new routine falls back to it (iteration 1's `t3_refine` does, so `Fn/Refine*` stays).
 3. The new routine's own proof, against the unchanged contract. The stack budget `dR` is
    `dispatchDepth = 280` bytes, so the new routine must use at most that, callees included.
 4. Nothing else. The search, `nauty()`, harness and final composition are parametric in the

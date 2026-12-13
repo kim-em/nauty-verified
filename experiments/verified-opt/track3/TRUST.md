@@ -22,6 +22,7 @@ byte list of the track-3 ELF. Its sha256 is in `receipt.json` (`elf_sha256.dense
 | Iteration | ELF sha256 | Change |
 |---|---|---|
 | 0 | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | track 4's code with the unreachable `schreier.o`/`naurng.o` code removed (free region at 0x4098c0) |
+| 1 | `dd34893a00323526b3ef272c774e4731c10f77223a9b433b475437313eab18f7` | `t3_refine` (hand-written cell-list/clpair refine) at 0x4098c0, `dispatch_graph`'s refine slot repointed; falls back to the old refine at 0x407d10 when naugraph.c's work blocks are too small. Proof: `Track3.Refine.dense_t3_refine_spec` (`Fn/T3Refine/Contract.lean`) |
 
 ## Build (not trusted)
 
