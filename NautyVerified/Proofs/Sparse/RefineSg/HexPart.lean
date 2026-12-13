@@ -178,7 +178,7 @@ theorem scanR_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y Y n
 /-- The partition's outer loop. -/
 theorem partLoop_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y Y n) (x0 nn v : Nat) :
     ∀ (f : Nat) (p : Part) (x : Array Nat) (a b c d : Nat),
-      LabRep p.lab x → Bnd x n → d ≤ x.size → x0 ≤ a → a ≤ b → b ≤ c + 1 → c ≤ d →
+      LabRep p.lab x → Bnd x n → d ≤ x.size → x0 ≤ a → a ≤ b → b ≤ c + 1 → c ≤ d → b ≤ d →
       p.xa = (a : Int) - x0 → p.xb = (b : Int) - x0 → p.xc = (c : Int) - x0 - 1 →
       p.xd = (d : Int) - x0 - 1 →
       LabRep (partLoop y x0 nn v f p).lab (iterF (bodyP Y v nn) f (x, a, b, c, d)).1 ∧
@@ -189,14 +189,15 @@ theorem partLoop_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y 
       (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.1 ≤ (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.1 + 1 ∧
       (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.1 ≤ (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.2 ∧
       (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.2 ≤ d ∧
+      (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.1 ≤ (iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.2 ∧
       (partLoop y x0 nn v f p).xa = ((iterF (bodyP Y v nn) f (x, a, b, c, d)).2.1 : Int) - x0 ∧
       (partLoop y x0 nn v f p).xb = ((iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.1 : Int) - x0 ∧
       (partLoop y x0 nn v f p).xc = ((iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.1 : Int) - x0 - 1 ∧
       (partLoop y x0 nn v f p).xd = ((iterF (bodyP Y v nn) f (x, a, b, c, d)).2.2.2.2 : Int) - x0 - 1
-  | 0, p, x, a, b, c, d, hl, hb, hd, h0, hab, hbc, hcd, ea, eb, ec, ed => by
+  | 0, p, x, a, b, c, d, hl, hb, hd, h0, hab, hbc, hcd, hbd, ea, eb, ec, ed => by
     simp only [partLoop, iterF]
-    exact ⟨hl, hb, by simp, h0, hab, hbc, hcd, Nat.le_refl _, ea, eb, ec, ed⟩
-  | f + 1, p, x, a, b, c, d, hl, hb, hd, h0, hab, hbc, hcd, ea, eb, ec, ed => by
+    exact ⟨hl, hb, by simp, h0, hab, hbc, hcd, Nat.le_refl _, hbd, ea, eb, ec, ed⟩
+  | f + 1, p, x, a, b, c, d, hl, hb, hd, h0, hab, hbc, hcd, hbd, ea, eb, ec, ed => by
     obtain ⟨l1, l2, l3, l4, l5, l6, l7, l8, l9, l10⟩ :=
       scanL_rep hk x0 v c nn p x a b hl hb (by omega) h0 hab hbc ea eb ec
     generalize hL : iterF (bodyL Y v c) nn (x, a, b) = L at l1 l2 l3 l4 l5 l6 l7 l8
@@ -207,7 +208,10 @@ theorem partLoop_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y 
       scanR_rep hk x0 v b1 nn p1 x1 c d l1 l2 (by omega) (by omega) (by omega) hcd l8
         (by rw [l9, ec]) (by rw [l10, ed])
     generalize hR : iterF (bodyR Y v b1) nn (x1, c, d) = R at r1 r2 r3 r4 r4' r5 r6 r7 r8
+    have hRi := NautyVerified.Spec.SortC.scanR_inv Y v b1 nn x1 c d (by omega) hcd
+    rw [hR] at hRi
     obtain ⟨x2, c2, d2⟩ := R
+    simp only at hRi
     simp only at r1 r2 r3 r4 r4' r5 r6 r7 r8
     generalize hp2 : scanR y x0 (v : Int) nn p1 = p2 at r1 r7 r8 r9 r10
     have hB : bodyP Y v nn (x, a, b, c, d) = if b1 ≥ c2 then .done (x2, a1, b1, c2, d2)
@@ -218,7 +222,7 @@ theorem partLoop_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y 
     · rw [if_pos hs] at hB
       simp only [iterF, hB]
       rw [if_pos (by omega)]
-      exact ⟨r1, r2, by omega, l4, l5, by omega, r5, r6, by rw [r9, l7], by rw [r10, l8], r7, r8⟩
+      exact ⟨r1, r2, by omega, l4, l5, by omega, r5, r6, by omega, by rw [r9, l7], by rw [r10, l8], r7, r8⟩
     · rw [if_neg hs] at hB
       simp only [iterF, hB]
       rw [if_neg (by omega)]
@@ -227,10 +231,10 @@ theorem partLoop_rep {y : Nat → Int} {Y : Array Nat} {n : Nat} (hk : KeyRep y 
       rw [hxb, hxc]
       have := partLoop_rep hk x0 nn v f { p2 with lab := RefineSg.swap p2.lab b1 (c2 - 1), xb := p2.xb + 1, xc := p2.xc - 1 } (x2.swapIfInBounds b1 (c2 - 1)) a1 (b1 + 1) (c2 - 1) d2
         (r1.swap (i := b1) (j := c2 - 1) (by omega) (by omega)) (r2.swap (i := b1) (j := c2 - 1) (by omega) (by omega)) (by simp; omega) l4 (by omega)
-        (by omega) (by omega) (by show p2.xa = _; rw [r9, l7]) (by show p2.xb + 1 = _; rw [r10, l8]; omega)
+        (by omega) (by omega) (by omega) (by show p2.xa = _; rw [r9, l7]) (by show p2.xb + 1 = _; rw [r10, l8]; omega)
         (by show p2.xc - 1 = _; rw [r7]; omega) (by show p2.xd = _; rw [r8])
       simp only [Array.size_swapIfInBounds] at this
-      obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12⟩ := this
-      exact ⟨t1, t2, by omega, t4, t5, t6, t7, by omega, t9, t10, t11, t12⟩
+      obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8, t8', t9, t10, t11, t12⟩ := this
+      exact ⟨t1, t2, by omega, t4, t5, t6, t7, by omega, t8', t9, t10, t11, t12⟩
 
 end NautyVerified.Sparse.RefineSg.SortRep
