@@ -122,3 +122,67 @@ TASK 2 (targetcell_sg) PARTIAL. TargetcellSgC / TArgsS NOT changed.
  Unreached sites so far discharged: idx 25 (`jmp L409675` when n <= 0) in scan_start by TBounds.n0.
  Remaining unreached to discharge: alloc_error (4 sites, 0x4096f9/0x40973a/0x40977b/0x4099db), L409a58
    scalar path (or prove it too), the frees only when sz>0 (they ARE reachable: prove via free contract).
+=== spTgtC handoff (2026-12-13, at context limit) ===
+Scratch: ~/track4-scratch/spTgt (oleans built through Track4.Sp.Fn.TargetcellSg.Alloc1). Logs/tmp in ~/track4-scratch/spTgt/w/.
+  Fast check: cd ~/track4-scratch/spTgt; lake env lean <proof>/Track4/Sp/Fn/TargetcellSg/<F>.lean (Alloc1 ~3 min).
+  Contract TargetcellSgC / TArgsS NOT changed.
+NEW FILES (all build, no sorry, axioms clean; appended to ready.log):
+ Sp/Fn/TargetcellSg/Hint.lean: targs_nS, targs_hS, msb_ofInt32_neg', Wrap, nop52 (A52 nop -> A53; kstep cannot step a
+   nop when the continuation is a `.done` target: hide it in Wrap), at49, at17, and
+   front_spec : FAt .. s -> Eventually step1 (FrontPost ..) <s, A 10>.   (so push_spec ∘ front_spec covers 0..53)
+ Sp/Fn/TargetcellSg/AllocFrame.lean: SnOpen b (nausparseR.At b ⋆ marks ⋆ marks ⋆ DynBlock w1 ⋆ DynBlock w2 ⋆ HitsAt w3 ⋆
+   DynBlock w4, right-nested), sn_body, XArgsS (TArgsS with statics part Gs and rest F), xargs_pullS, targs_sn,
+   open_sn / close_sn (TFr(TArgsS) <-> ∃ b, TFr(XArgsS (SnOpen b) (HeapS ⋆ R))), frame_heapS, absorb_s (drop a part P
+   of Gs into HeapS's Junk: used for the old block on free/zero-size paths), frame_sn, dyn_factsS, hits_facts,
+   dyn_of_cellsS, hits_of_cells (zalloc zeros -> DynBlock / HitsAt), loc_load/loc_store (Loc = 72 B at r-120,
+   offset o), LocOk bs L (spills: window bs 16/24/32 8 = toBytes 8 L.v/d/e.toInt), LocOk.set8 (4-byte store at
+   offset 8 keeps them), structure XS (rsp=r-120, df, bsLen, saved, mem: TFr (XArgsS .. Gs (HeapS ⋆ R)), loc,
+   r13=lab, r12=ptn, rdx32=level, rbx32=n, rbp=ofNat n), Rest, tfr_call (TFr = Owned 8 (r-128) ⋆ Reserve 24 (r-128) ⋆
+   Rest), structure CallSt (rsp=r-128, mem RetCell ret (r-128) ⋆ Reserve 24 ⋆ Rest .., loc, lev: window bs 8 4 =
+   toBytes 4 level, r13 r12 rbx rbp), rest_heapS, ret_sameS, ret_zallocS,
+   call_free (Proc-level: free from CallSt -> continuation with rsp=r-120, mem unchanged, r13/r12/rbx/rbp kept),
+   call_zallocS k c (Proc-level: zalloc(k*c) from CallSt -> continuation with CellsAt k p 0 c ⋆ Gs, rax=p, 0<p,
+   p+k*c ≤ 2^47). NB both continuations get rsp=r-120 but rdx clobbered: restore edx from [rsp+8] (CallSt.lev).
+ Sp/Fn/TargetcellSg/Alloc1.lean: Sn1 b (SnOpen minus work1 block), sn_1, SgCx/sgAt_openX/SgP/sgC_ptrs{,2,3}/head_of,
+   sg_ptrs (cells sg+8/24/32 from TFr(XArgsS ..)), tc_ripS, sext_nS, loc_st, ofBytes_ptr, locOk_spill,
+   QW1 (∃ bs, (A75 ∧ XS (SnOpen b) ∧ n ≤ b.work1Sz) ∨ (A66 ∧ XS (Sn1 b)) ∨ (A305 ∧ XS (Sn1 b))),
+   p53 : (rsp,df,bsLen,saved, mem TFr(XArgsS (SnOpen b) (HeapS ⋆ R)), rdi=sg, r13, r12, rdx, rbx, n<2^30)
+         -> Eventually step1 (QW1 ..) <s, A 53>.  (spills idx 54-60 + work1 size test 61-65 done)
+   Pitfalls learned: at a label index `kstep 1` steps the label (kstep 0 does nothing); loads whose memory hyp
+   is syntactically right are auto-discharged (no h_mem case); rip loads: `simp only [address_size, tc_ripS]; decide`.
+REMAINING (work1 pattern then copy x3; idx from ~/track4-scratch/spTgt/idx052.txt):
+ (1) p305 (free path, work1): 306 mov work1(%rip),%rdi (nausparseR.load .work1 from Sn1's nausparseR.At b); 307 mov
+     %edx,8(%rsp) (loc_st o:=8 k:=4; CallSt.lev via window_setW_self; LocOk.set8); 308 call: push ret A 309 into
+     Owned 8 (r-128) (dense Fn/Targetcell.lean p52 tail lines ~1240-1270 shows the push: tfr_call, Owned.elim,
+     storeInt_sep); post pc = sparseFree ∧ CallSt .. (ret := A 309).  Target lemma: A 308 + disp = sparseFree
+     (call disps in Sparse/Code06.lean: idx70 -30331, 85 -30396, 100 -30461, 287 -31069(zalloc w4), 294 alloc_error,
+     302/308/314/320 free -31639/-31661/-31686/-31711; memset 170/174 -32529/-32544); prove as InitSg.tgt60:
+     unfold sparseFree; rw [← chunk008_addrOf 0 ..] (see Sp/Fn/Free.lean) ; decide (maxRecDepth).
+ (2) p309: 309 mov 8(%rsp),%edx (restore level from lev); 310 jmp L4096d3 -> A 66 with XS (Sn1 b).
+ (3) p66: 67 lea rdi=4*rbp; 68 mov %edx,8(%rsp); 69 mov %rbp,work1_sz(%rip) (nausparseR.store .work1Sz := n);
+     70 call zalloc -> CallSt (Gs := nausparseR.At (setF b .work1Sz n) ⋆ rest-of-Sn1), rdi.toNat = 4*n.
+ (4) p71: 71 restore edx; 72 test rax; 73 mov %rax,work1(%rip) (store .work1 := p); 74 je L4099e1 UNREACHED (p>0,
+     like InitSg s23 jz) -> A 75 with XS (SnOpen b') where b' = setF (setF b .work1Sz n) .work1 p and the new
+     block DynBlock 4 n p from dyn_of_cellsS (need lemma: Sn1 part depends only on other fields -> rewrite with
+     setF, by unfold Sn1 setF; simp).  Then glue at Proc level: seg-lift (InitSg.seg pattern with chunk052) +
+     call_free/call_zallocS chain = "alloc1 : ... -> Proc-Eventually from A 53 to A 75 with XS (SnOpen b') ∧
+     n ≤ b'.work1Sz ∧ b' .snworkSz/.snwork unchanged ∧ other fields unchanged".
+ (5) work2 (idx 75-89, free 311-316 -> L409714 idx 81, zalloc 85), work3 (90-104, free 317-322 -> idx 96, zalloc 100;
+     HitsAt: use hits_facts and hits_of_cells; the kept case keeps HitsAt), work4 (105-108: `ja L4099b0` idx 280
+     out of line: 281 test; 282 jne L4099f7 (free 299-304 -> jmp L4099b5 idx 283); 284-291 zalloc; 291 `jne L409791`
+     (TAKEN when p>0 -> idx 109) else falls to alloc_error idx 292 UNREACHED).
+     Unreached sites to list: alloc_error jumps idx 74 (0x4096f9), 89 (0x40973a), 104 (0x40977b), 291-fallthrough
+     (0x4099db jne not taken) -- all by call_zallocS's 0 < p.
+ (6) From idx 109 (L409791): cell scan (110-148) vs Bestcell.Model.cellRun/cellStep (work1=START at r8, SIZE at
+     r15 = work1 + 4*(n/2) via shr/add/sar = n/2 for n>0; work2 = nntcell at rbp; every work2[lab[j]] written
+     since lab is a permutation -> equals model nntcell (Cells.Good)); nnt=0 -> idx 297 (eax:=n, jmp L409675 idx 35,
+     exitv_spec) = bestcell_eq's isEmpty branch.  Then 152-162 overlap test: idx 162 `jb L409a58` (scalar loop
+     323-332) unreached when work3/work4 disjoint (HitsAt vs DynBlock separation: 4*nnt ≤ 4*cap each; prove
+     work3+4nnt ≤ work4 ∨ work4+4nnt ≤ work3 from disjoint footprints of Owned blocks); 164-174 two memset calls
+     (sparse_memset_spec, Owned 4nnt of each block; spills r8/rcx/r9/rdx to locals 0x38/0x30/0x08/0x28);
+     178-235 join loops (Model.joins/hitStep/countStep, Cells.hit_fold/count_fold/joins_zero/zero_pick; HITS
+     entries < 2^31 since hits ≤ degree ≤ n < 2^30); 236-260 argmax (Model.choose_arg/argStep); 259 eax = work1[best];
+     261-267 pops/ret (copy exitv_spec's tail at a different index, or prove Ret as in Front.exitv_spec).
+ (7) Restore NausparseAt (close_sn) with HitsAt: entries 0..nnt-1 are 0 after the loops, others untouched.
+ (8) Sp/Fn/TargetcellSg.lean: sparse_targetcell_sg_spec := ProcSpec.of ... : entry (Int64.ofInt targetcellSgA = A 0
+     by decide), push_spec, front_spec, FrontPost.inl -> done (step1 lifted), .inr -> open_sn, Proc-level bestcell.
