@@ -5,7 +5,7 @@ import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo9
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1200
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1500
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1800
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo2111
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo1925
 
 namespace NautyVerified.Build.RefineAllocation
 

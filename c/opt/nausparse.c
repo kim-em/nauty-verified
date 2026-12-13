@@ -902,7 +902,20 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
             RESETMARKS2;
             hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
 
-            if (hitcells > 1) sortints(HITCELL,hitcells);
+            if (hitcells > 1)
+            {
+                if (hitcells >= (n >> 4))
+                {
+                    k = 0;
+                    for (j = 0; j < n; ++j)
+                        if (vmark1[j] == vmark1_val)
+                        {
+                            HITCELL[k] = j;
+                            ++k;
+                        }
+                }
+                else sortints(HITCELL,hitcells);
+            }
             longcode = MASH(longcode,hitcells);
 
          /* divide cells according to which vertices are hit */
@@ -959,7 +972,20 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
             RESETMARKS1;
             hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
     
-            if (hitcells > 1) sortints(HITCELL,hitcells);
+            if (hitcells > 1)
+            {
+                if (hitcells >= (n >> 4))
+                {
+                    k = 0;
+                    for (j = 0; j < n; ++j)
+                        if (vmark1[j] == vmark1_val)
+                        {
+                            HITCELL[k] = j;
+                            ++k;
+                        }
+                }
+                else sortints(HITCELL,hitcells);
+            }
     
          /* divide cells according to hit counts */
     

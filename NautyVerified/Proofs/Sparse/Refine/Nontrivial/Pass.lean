@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.Refine.Nontrivial.ResetK
+import NautyVerified.Proofs.Sparse.Refine.Nontrivial.SortScan
 
 /-!
 # `refine_sg`'s nontrivial splitter meets `NontrivialPass`
@@ -150,13 +151,20 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
   by_cases h1 : 1 < X.size
   · rw [show decide ((1 : Int) < X.size) = true from decide_eq_true (by omega)]
     simp (config := {decide := true}) only [cop, ite_true]
+    have hmk3 : ∀ k < n, (S3.mk1 k = S3.st1 ↔ k ∈ X.toList) := fun k hk =>
+      (hcr3.marks k hk).trans ((hsc3.touch.marked hk).trans
+        ⟨fun h => (hsc3.touch.members k).2 ⟨hk, h⟩, fun h => ((hsc3.touch.members k).1 h).2⟩)
     wp_step; wp_step
-    refine wp_sortHitcell hok hm3 (X := X) (by omega) hXn hcr3.touched hXv hXnd hhc3 ?_
-    intro m4 w hm4 hw4' hf4
-    refine wp_rest hc hok hm4 ⟨hr3.starts, hr3.queue, hr3.w3size, hr3.w3small, hr3.ptnSmall⟩ ht3 hv
-      hbud hcode hcc hb hcr3.hits hw4' hXn hhc3 ?_
+    refine wp_sortOrScan hok hm3 ht3 (X := X) (by omega) hXn hcr3.touched hXv hXnd hhc3 hmk3 ?_
+    intro le4 m4 w hm4 hw4' hf4 ho4
+    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k»] := fun x hx h => hx (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl <;> unfold passTemps cellTemps <;> decide)
+    have ht4 : Tmp le4 L s := ht3.frame ho4 (by decide)
+    refine wp_rest hc hok hm4 ⟨hr3.starts, hr3.queue, hr3.w3size, hr3.w3small, hr3.ptnSmall⟩ ht4 hv
+      hbud hcode hcc hb hcr3.hits hw4' hXn (by rw [ho4 _ (by decide)]; exact hhc3) ?_
     intro le' m' S' hA
-    exact hfinal le' m' S' (After.pre hA hf4 fun _ _ _ _ _ => rfl)
+    exact hfinal le' m' S' (After.pre hA hf4 fun x h1 _ _ _ => ho4 x (hjk x h1))
   · rw [show decide ((1 : Int) < X.size) = false from decide_eq_false (by omega)]
     simp (config := {decide := true}) only [cop, ite_false]
     apply wp_skip

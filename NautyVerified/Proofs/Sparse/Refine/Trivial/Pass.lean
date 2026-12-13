@@ -147,7 +147,7 @@ theorem trivialPass : TrivialPass (xi := xi) := by
     constructor
     · intro h; exact absurd (show mk2 k = (st2 : Int) from h) (by omega)
     · intro h; omega
-  intro le8 m8 S8 hm8 hr8 r2 r4 hmi hhc8 hf8 ho8
+  intro le8 m8 S8 hm8 hr8 r1 r2 r4 hmi hhc8 hf8 ho8
   have ht8 : Tmp le8 L s := ht2.frame ho8 (by decide)
   let X := (scan G s split).2.1
   have hXn : X.size ≤ n := hmi.size_le
@@ -170,13 +170,19 @@ theorem trivialPass : TrivialPass (xi := xi) := by
   by_cases h1 : 1 < X.size
   · rw [show decide ((1 : Int) < X.size) = true from decide_eq_true (by omega)]
     simp (config := {decide := true}) only [cop, ite_true]
+    have hmk8 : ∀ k < n, (S8.mk1 k = S8.st1 ↔ k ∈ X.toList) := fun k hk =>
+      (r1 k hk).trans (hmi.1 k hk)
     wp_step; wp_step
-    refine Nontrivial.wp_sortHitcell hok hm8 (X := X) (by omega) hXn r4 hXv hXnd hhc8 ?_
-    intro m9 w hm9 hw9 hf9
-    refine wp_rest hok hm9 ⟨hr8.starts, hr8.queue, hr8.w3size, hr8.w3small, hr8.ptnSmall⟩ ht8 hv
-      hbud hcode hsp hXn r2 hw9 hhc8 ?_
+    refine Nontrivial.wp_sortOrScan hok hm8 ht8 (X := X) (by omega) hXn r4 hXv hXnd hhc8 hmk8 ?_
+    intro le9 m9 w hm9 hw9 hf9 ho9
+    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k»] := fun x hx h => hx (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl <;> unfold passTemps cellTemps <;> decide)
+    have ht9 : Tmp le9 L s := ht8.frame ho9 (by decide)
+    refine wp_rest hok hm9 ⟨hr8.starts, hr8.queue, hr8.w3size, hr8.w3small, hr8.ptnSmall⟩ ht9 hv
+      hbud hcode hsp hXn r2 hw9 (by rw [ho9 _ (by decide)]; exact hhc8) ?_
     intro le' m' S' hA
-    exact hfinal le' m' S' (Nontrivial.After.pre hA hf9 fun _ _ _ _ _ => rfl)
+    exact hfinal le' m' S' (Nontrivial.After.pre hA hf9 fun x h1 _ _ _ => ho9 x (hjk x h1))
   · rw [show decide ((1 : Int) < X.size) = false from decide_eq_false (by omega)]
     simp (config := {decide := true}) only [cop, ite_false]
     apply wp_skip

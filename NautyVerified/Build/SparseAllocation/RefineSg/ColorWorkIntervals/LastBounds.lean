@@ -8,7 +8,7 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 32000000
 
 def lastShards : ColorWorkShards.Plan :=
-  .named `lastBoundaries "lastThrough" [485, 1273, 3758, 6667, 9577, 12365, 13477]
+  .named `lastBoundaries "lastThrough" [418, 1097, 3237, 5745, 8251, 10654, 11612]
 
 run_cmd lastShards.saveBounds cwLastLayout cwLastStart (← `(cwLastStart))
 

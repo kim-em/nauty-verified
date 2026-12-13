@@ -20,7 +20,7 @@ open Lean CompCert4Lean Allocator Backend AllocationRounds
 set_option maxRecDepth 100000
 set_option maxHeartbeats 32000000
 
-kernel_rfl spill_count : firstSpills.size = 15
+kernel_rfl spill_count : firstSpills.size = 18
 
 /-- Coloring the function after dead-code elimination, before spill insertion. -/
 theorem first_colors_eq : findColoring config .empty trimmed liveTrimmed = .ok firstColors :=

@@ -1843,8 +1843,43 @@ def pair_count_source(original, base=None):
 
 CANDIDATES["clpair"] = pair_count_source
 
+SG_SCAN = """if (hitcells > 1)
+            {
+                if (hitcells >= (n >> 4))
+                {
+                    k = 0;
+                    for (j = 0; j < n; ++j)
+                        if (vmark1[j] == vmark1_val)
+                        {
+                            HITCELL[k] = j;
+                            ++k;
+                        }
+                }
+                else sortints(HITCELL,hitcells);
+            }"""
+
+
+def sparse_sg_scan_source(original, base=None):
+    """sgloops, with `refine_sg` putting the touched cells in order by a scan of `vmark1`
+    instead of `sortints` when there are at least `n >> 4` of them. The touched cells are
+    exactly the vertices with the current mark, so the scan writes them in increasing order.
+    The scan's `HITCELL[k] = j; ++k;` needs no SimplExpr temporary, so the numbering of the
+    later temporaries is unchanged."""
+    text = (base or sparse_sg_loops_source)(original)
+    for call in ("""            hitcells = refine_sg_trivhits(lab,n,v,d,e,isplit);
+
+            """, """            hitcells = refine_sg_hits(lab,ptn,level,n,v,d,e,isplit);
+    
+            """):
+        text = replace_once(text, call + "if (hitcells > 1) sortints(HITCELL,hitcells);",
+                            call + SG_SCAN)
+    return text
+
+
+SPARSE_CANDIDATES["sgscan"] = sparse_sg_scan_source
+
 candidate_source = pair_count_source
-sparse_candidate_source = sparse_sg_loops_source
+sparse_candidate_source = sparse_sg_scan_source
 
 
 if __name__ == "__main__":

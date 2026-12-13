@@ -49,6 +49,7 @@ def trivhitsSpec {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (s : RefineSt n) (S
     MarkInv n (s.stamp + 1) (s.marks, #[], s.vmarks)
   post _ m t v m' := t = E0 ∧ v = .Vint (ir (scan G s split).2.1.size) ∧
     ∃ S', Mem m' L G s S' ∧ Rep L s S' ∧
+      (∀ k < n, (S'.mk1 k = S'.st1 ↔ (scan G s split).1[k]! = s.stamp + 1)) ∧
       (∀ v < n, (S'.mk2 v = S'.st2 ↔ (scan G s split).2.2[v]! = s.stamp + 1)) ∧
       (∀ i < (scan G s split).2.1.size, S'.w4 i = .Vint (ir (scan G s split).2.1[i]!)) ∧
       MarkInv n (s.stamp + 1) (scan G s split) ∧ Frame L m m'
@@ -138,12 +139,12 @@ theorem trivhits_satisfies {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (s : Refi
       (by simp only [Graph.degree, Graph.ofGraph] at hdeg ⊢; omega) (by omega)
       (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _) (temps_gss _ _ _)
       rfl ?_
-    intro le5 m5 S5 hm5 hr5 _ _ _ _ _ _ r2 r4 hmi hhc5 hf5 _
+    intro le5 m5 S5 hm5 hr5 _ _ _ _ _ r1 r2 r4 hmi hhc5 hf5 _
     wp_step; wp_step
     apply wp_return_some_eval
     simp only [Exec.evalExpr, hhc5, typeof, cop,
       sparse.fn.«nausparse:refine_sg_trivhits».fn_return_eq, Isautom.free_empty]
-    exact ⟨by simp, rfl, S5, hm5, hr5, r2, r4, hmi, hf5⟩
+    exact ⟨by simp, rfl, S5, hm5, hr5, r1, r2, r4, hmi, hf5⟩
 
 /-! ## The call in `refine_sg` -/
 
@@ -162,6 +163,7 @@ theorem wp_trivCall {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {S : Scr} {Q : P
     (hinv : MarkInv n (s.stamp + 1) (s.marks, #[], s.vmarks))
     (hi : PTree.get id.«isplit» le = some (.Vint (ir split)))
     (hQ : ∀ le' m' S', Mem m' L G s S' → Rep L s S' →
+      (∀ k < n, (S'.mk1 k = S'.st1 ↔ (scan G s split).1[k]! = s.stamp + 1)) →
       (∀ v < n, (S'.mk2 v = S'.st2 ↔ (scan G s split).2.2[v]! = s.stamp + 1)) →
       (∀ i < (scan G s split).2.1.size, S'.w4 i = .Vint (ir (scan G s split).2.1[i]!)) →
       MarkInv n (s.stamp + 1) (scan G s split) →
@@ -182,11 +184,11 @@ theorem wp_trivCall {n : Nat} {L : Loc} {G : Hex.SparseGraph n} {S : Scr} {Q : P
   · simp only [Exec.evalExprlist, Exec.evalExpr, ht.lab, ht.n, ht.v, ht.d, ht.e,
       hi, typeof, cop, trivArgs]
   · simp [Genv.find_funct, funct_trivhits]
-  rintro t v m' ⟨rfl, rfl, S', hm', hr', r2, r4, hmi, hf'⟩
+  rintro t v m' ⟨rfl, rfl, S', hm', hr', r1, r2, r4, hmi, hf'⟩
   simp only [set_opttemp, E0_append]
   wp_step
   simp only [temps_gss, cop]
-  refine hQ _ m' S' hm' hr' r2 r4 hmi (temps_gss _ _ _) hf' fun x hx => ?_
+  refine hQ _ m' S' hm' hr' r1 r2 r4 hmi (temps_gss _ _ _) hf' fun x hx => ?_
   rw [temps_gso _ _ (fun h => hx (by simp [h])), temps_gso _ _ (fun h => hx (by simp [h]))]
 
 end NautyVerified.Proofs.Sparse.Refine.Trivial
