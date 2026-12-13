@@ -38,7 +38,7 @@ refine_cells:
     leaq (%r13,%rax,8), %r13
     negq %r14
     xorl %r8d, %r8d                     /* cell1 = 0 */
-    vpxor %xmm13, %xmm13, %xmm13        /* prev = 0 */
+    vmovq %r8, %xmm13                   /* prev = 0 */
 .Lreload:
     movl 80(%rdi), %ecx                 /* n */
     movq 16(%rdi), %rsi                 /* ptn */
