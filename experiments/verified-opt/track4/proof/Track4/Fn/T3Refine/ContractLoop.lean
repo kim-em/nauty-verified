@@ -86,6 +86,12 @@ theorem loop_none {P : Par} {k : Nat} {s : St} (h : pick P.m s.active s.hint.toN
     loop P (k + 1) s = some s := by
   simp only [loop, h]; split <;> rfl
 
+theorem nextSpec_range {a : Nat → BitVec 64} {M : Nat} {pos r : Int} (h : NextSpec a M pos r)
+    (hp : -1 ≤ pos) : r = -1 ∨ 0 ≤ r := by
+  rcases h with ⟨rfl, -⟩ | ⟨v, rfl, -, -, -⟩
+  · exact Or.inl rfl
+  · exact Or.inr (by omega)
+
 section
 variable (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2)
   (hTriv : ∀ [WellFormedLayout t3Prog], SegTriv) (hNt : ∀ [WellFormedLayout t3Prog], SegNt)
@@ -153,12 +159,6 @@ theorem t3_picked {k : Nat} {s' : St}
     obtain rfl : pc3 = dA3 kMain := hpc3
     exact ih s1 d3 hI1 hat3 hs3 hloop1
 
-
-theorem nextSpec_range {a : Nat → BitVec 64} {M : Nat} {pos r : Int} (h : NextSpec a M pos r)
-    (hp : -1 ≤ pos) : r = -1 ∨ 0 ≤ r := by
-  rcases h with ⟨rfl, -⟩ | ⟨v, rfl, -, -, -⟩
-  · exact Or.inl rfl
-  · exact Or.inr (by omega)
 
 /-- **The main loop** from `.Lmain`, by induction on the fuel. -/
 theorem t3_loop {s' : St} : ∀ (k : Nat) (s : St) (d : MachineData),

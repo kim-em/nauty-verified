@@ -2,6 +2,7 @@ import Track4.Fn.T3Refine.TrivPart
 import Track4.Fn.T3Refine.TrivScan
 import Track4.Fn.T3Refine.TrivSplit
 import Track4.Fn.T3Refine.TrivLink
+import Track4.Fn.T3Refine.TrivGlue
 
 /-!
 # The trivial pass: region T's setup, the `.Lt_cell` loop (model `trivCells`), `SegTriv`
@@ -71,5 +72,55 @@ theorem tt_setup (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     ac_rfl
   · tsimp; rw [BitVec.xor_self]; rfl
   · tsimp; rw [BitVec.xor_self]; rfl
+
+/-- The pass's exit: `.Lmain` with the final state. -/
+def TPost (t : MachineData) (P : TP) (s' : St) (st : MachineState) : Prop :=
+  st.pc = tA kMain ∧ AtT t P s' st.data ∧ Scr P s'
+
+theorem ofInt_toNat64 {x : Int} (h : 0 ≤ x) : BitVec.ofInt 64 x = BitVec.ofNat 64 x.toNat := by
+  rw [← BitVec.ofInt_natCast, Int.toNat_of_nonneg h]
+
+/-- **`.Lt_cell`** (head): the trivial pass from `cell1` (`r8`), `prev` (`r11`), fuel `k`. -/
+theorem t_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv : v < P.n)
+    (hfin : s'.numcells < 2 * P.n) :
+    ∀ (k cell1 prev : Nat) (s : St) (fr : SF → Int) (d : MachineData), TInv P s → prev < P.n →
+      cell1 < 2 ^ 31 → TB t P v s fr d → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
+      d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
+      trivCells P.par v k cell1 prev s = some s' →
+      Eventually (step1 t3Prog.toExecutable) (TPost t P s') ⟨d, tA kTCell⟩ := by
+  have hn := hF.nlt
+  intro k
+  induction k with
+  | zero =>
+    intro cell1 prev s fr d hinv hprev hc1 hb hr8 hr11 h
+    refine tc_head t P v s fr d hn cell1 hc1 hb hr8 (THide.mk fun hge d' hb' => ?_)
+      (THide.mk fun hlt _ _ _ _ => ?_)
+    · simp only [trivCells, TP.par_n, hge, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact .done _ ⟨rfl, ⟨fr, hb'.at_, hb'.loc, hb'.mapT⟩, hinv.scr⟩
+    · simp only [trivCells, TP.par_n, hlt, ↓reduceIte, reduceCtorEq] at h
+  | succ k ih =>
+    intro cell1 prev s fr d hinv hprev hc1 hb hr8 hr11 h
+    refine tc_head t P v s fr d hn cell1 hc1 hb hr8 (THide.mk fun hge d' hb' => ?_)
+      (THide.mk fun hlt d1 hb1 e1 e2 => ?_)
+    · simp only [trivCells, TP.par_n, hge, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact .done _ ⟨rfl, ⟨fr, hb'.at_, hb'.loc, hb'.mapT⟩, hinv.scr⟩
+    · simp only [trivCells, TP.par_n, hlt, ↓reduceIte] at h
+      split at h
+      · exact absurd h (by simp)
+      rename_i hnx
+      have hnext : I32 (s.count cell1) := hinv.scr.count cell1 hlt
+      obtain ⟨hce1, hce2, hce3, hce4⟩ := cellEnd_spec s.ptn (P.level : Int) P.n hinv.last
+        (P.n - cell1) cell1 hlt (Nat.le_refl _)
+      refine tc_load t P v s fr d1 hn cell1 hlt hnext hb1 (by rw [e1]; exact hr8)
+        (THide.mk fun d2 hb2 e3 e4 e5 e6 => ?_)
+      refine t_scan t P v s fr d2 hn hF.levlt hinv.ptn hinv.last (P.n - cell1) cell1 d2 hlt
+        (Nat.le_refl _) hb2 e6 rfl rfl rfl (THide.mk fun d3 hb3 e7 e8 e9 e10 => ?_)
+      refine ts_scanned t P v s fr d3 hn cell1 _ prev (s.count cell1) hlt hce2 hprev hnext hb3
+        (by rw [e7, e3, e1]; exact hr8) e10 (by rw [e8]; exact e5) (by rw [e9, e4, e2]; exact hr11)
+        (THide.mk fun hne d4 hc4 e11 e12 => ?_) (THide.mk fun heq d4 hb4 e11 e12 => ?_)
+      · sorry
+      · sorry
 
 end Track3.Refine

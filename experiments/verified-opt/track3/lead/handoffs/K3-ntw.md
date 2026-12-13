@@ -35,6 +35,14 @@ Files (namespace `Track3.Refine`, Tier A: import chain Segs -> NtWBase -> NtWLoo
   `by_cases c % 64 = 0`, else `simp [.., hlt]`, `intro`, `split`, `all_goals (try intro _; refine
   next_lemma ...)` — each leaf is the same continuation lemma (rax = `bit c` by `rfl` lemma).
 
-## Next (in progress)
-SegNDone: already K1's (`Finish.lean`). SegSplit2: not shown done in K1-state.md; K3 attempting
-in `NtWSplit2.lean` as `ntw_seg_split2 : SegSplit2` (lead: drop it if K1 has one).
+## SegSplit2 / SegNDone
+- SegNDone: K1's (`Finish.lean`, `seg_nDone`); not touched.
+- SegSplit2: K1-state.md did not list it as done when K3 started, so K3 proved it too:
+  `NtWSplit2.lean`, `ntw_seg_split2 : SegSplit2` (Sp2I invariant; `sp2_and` 98, `sp2_not` 97,
+  `sp2_pick` 89, `sp2_scan` 100 = `cellEnd` by induction, `sp2_done` 105). Axioms: propext,
+  Classical.choice, Quot.sound. K1's `Split2.lean` (`seg_split2`) appeared meanwhile:
+  `NtWSplit2.lean` is a DUPLICATE — lead: keep one, drop the other (no name clashes either way;
+  NtWSplit2 imports NtW for `nw_at`, `nw_r9`, `nw_bit_eq`, `nw_mash_val`).
+
+## Final
+Done; K3 stopped. Not touched: Segs/State/StateLib (no statement changes needed).
