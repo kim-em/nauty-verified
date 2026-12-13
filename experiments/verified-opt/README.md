@@ -828,6 +828,7 @@ The artifacts are track 1's guard tag `blk`, from opt/track1 @ 5a02aae0. The C c
   - `nv_sysread(buf, cap)`: `read(0, nv_inbuf, cap)`, retried on EINTR;
   - `nv_syswrite(buf, len)`: writes `nv_outbuf[0..len)` to standard output, continuing after short writes and EINTR;
   - `nv_fail`: writes "nv_read: malformed input" to standard error and calls `_exit(2)`.
+- **Deliberate behaviour change:** on malformed input, output that the verified code has buffered since its last flush is no longer written before the program exits with status 2. With chexit it was written out first. This is intended: malformed input is outside the theorem, which covers only valid `InputText`, and exit status 2 is the signal for it.
 - **Exit statuses:**
   - 2: malformed input;
   - 3: `read` or `write` fails (including the standard-error write in `nv_fail`);

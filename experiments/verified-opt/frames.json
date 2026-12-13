@@ -6044,7 +6044,8 @@
        "new_assumption": "the volatile buffers behave as ordinary memory shared between the program and read(2)/write(2); the verified program touches them only by volatile byte loads and stores (CompCert events), and writes/Consistent read the trace under this assumption",
        "verified_io": "c/harness/nv_io.c e94416cc… -> 0601b013… (verified since frame 18) now does all buffering, end-of-input handling, parsing and formatting: nv_read, nv_read_ints, nv_put, nv_put_ints, nv_flush",
        "zalloc": "c/harness/zalloc.c e7cb4571… unchanged",
-       "source": "git diff ecf5808 5a02aae0 -- c/harness; opt-track1 experiments/optimization/TRACK1.md, section 'Block-shim I/O' @ 5a02aae0"
+       "source": "git diff ecf5808 5a02aae0 -- c/harness; opt-track1 experiments/optimization/TRACK1.md, section 'Block-shim I/O' @ 5a02aae0",
+       "behaviour_change": "deliberate: nv_fail no longer flushes, so on malformed input the output buffered since the last flush is lost before exit 2; malformed input is outside the theorem (valid InputText only) and status 2 signals it"
       },
       "command": "c_guard.py ... --build .lake/guard-blk-dense (guard tag blk)",
       "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
