@@ -128,3 +128,40 @@ TODO (in order): next_pop + NextB; PopB (L407c38: shl rax; r9d = r14-1; r13 = st
  LeftRun (idx 66..147 + 501..514 + 530..533), RightRun (147..223 + 488..500 + 526..529), Push (223..249 + 414..436 + 472..484).
  Then the same for sortints (same structure; keys = values, Yid; copy semantics in the runs). Then SortStmt: drop/alias the two
  sorry placeholders. Axioms of finished pieces not audited yet (next_exit, SortMath*: no tactics beyond simp/omega/grind/decide).
+
+=== spSortC handoff (2026-12-13), continuing spSortB. Scratch ~/track4-scratch/spSortC (built: Next, Pop, Vals) ===
+DONE, NO SORRY (ready.log): Sortindirect/Next.lean (next_b : P.Ok → NextB P; helpers lea_dec, sext_ofNat, rev_top),
+ Sortindirect/Pop.lean (pop_b : P.Ok → PopB P; helpers rev_lt, stk_tail, g10 = jg-on-10 condition),
+ Sortindirect/Vals.lean (NEW: iterF_perm, outer_mem, out_vals : P.Ok → P.Out a stk → ∀ i ∈ [start,start+len), a[i]! < P.Y.size).
+ Axioms of next_b, pop_b, out_vals: propext, Classical.choice, Quot.sound.
+ NOTE: AtDisp/AtNext/AtPop carry no bound on a's entries; out_vals derives it (InsB and PartB both need it for y[x[k]] loads).
+WIP: Sortindirect/Ins.lean (compiles, sorries). Defs: ICm (r13 = x0, r15d = nn-1, r9d = |rest|, edx = i), ILoop (at idx 257,
+ rdi = p+4(s0+i)), ILv (at a level: rdi = p+4(s0+i+1), rax = p+4(s0+i), ecx = key, r8d = tmp), ITl (at idx 325 with res =
+ (array, hole): rsi = p+4(s0+hole)). Helpers proved: x_load/y_load (cellAddr/arrInt form), x_store, arrInt_set, sext32, ld32,
+ toInt64_ofNat, ofNat64_toNat, addrD (p+4b = p+4a+ofInt 0+ofInt c when 4a+c=4b), addrY (y address), sw32_ofNat, shift_succ, shift_zero.
+ ins_lv2 (level 2, idx 276, takes `hnext` = the level-3 lemma at idx 283): loads, lea, cmp, jle, the ≤ branch (→ 325, proved) and the
+ store of the > branch are done; remaining: `cmp $2,%edx; je 438` then j=0 → 438 (mov r13,rsi; jmp 325) with shift_zero, else hnext.
+ ins_lv0 (idx 257 → 325, the first two loads + y loads done, no cmp/jge yet) is parked in ~/track4-scratch/spSortC/T/lv0.txt (re-add).
+ PLAN: levels ℓ=1..8 lemmas as ins_lv2 (copy and change displacements/indices; level ℓ≥2 idx 276+7(ℓ-2), level 1 idx 270 (≤ → L407f80
+ idx 486: mov rax,rsi; jmp), level 4 uses `cmp mem,%ecx; jge` (cond_ge32), level 8 idx 318 has no edx test (j=1 forced: i ≤ 8);
+ prove 8 first, then 7 using 8, ...; level 0 = ins_lv0 + jge (idx 266) + store 4(%rax) + test edx; je 438 / level 1.
+ Then tail lemma at 325 (add $1,%edx; mov %r8d,(%rsi) [x_store at hole]; cmp %r15d,%edx; jne 257) and loop induction over i with
+ b_i = foldl (insStep Y s0) a (range' 1 i) (insertion_eq, List.range'_concat), invariants size/VB (prove shift/insStep keep segment
+ entries < Y.size), entry 250..256 (cmp $1 jle not taken; mov r13,rdi; sub $1,r15d; xor edx), exit to 330 → AtNext via outer_ins.
+KERNEL/ELAB PITFALLS FOUND (important, cost hours):
+ 1. Negative displacements: NEVER leave `ofInt 64 (-k).toInt` (from the decoded program) un-normalized in the state across further
+    ksteps: the kernel reports "deep recursion" for the whole sym block. Right after a 64-bit lea/store with negative disp do
+    `simp only [Int64.reduceToInt, address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, BitVec.ofNat_toNat, hax]`
+    then `rw [show <normalized> = <target> from (addrD _ _ _ _ (by omega)).symm]` (see ins_lv2). `rw [show Int64.toInt (-4) = -4 ...]`
+    does NOT match the program's literal; Int64.reduceToInt does.
+ 2. Address equalities: do not use omega on `% 2^64` toNat forms for negative offsets (addr_nat macro: kernel deep recursion,
+    15-min elaboration); use addrD/addrY (ofInt_add algebra, omega on Int only).
+ 3. cmp with a y-load operand then jcc: kstep on the jcc times out at whnf (status has ofBytes/toBytes of the loaded value).
+    Fix: generalize the loaded key (`generalize hK0 : P.Y[x[..]!]! = k0 at hk0 hy0 ⊢` BEFORE the cmp kstep), then after the cmp
+    `rename_i v st`, prove v and the flag combination (`hle : ((st.sf != st.of) || st.zf) = decide (k0 ≤ key)` via cond_le32 and
+    toInt32_ofNat), `clear_value st v`, kstep the jcc, `simp only [hle]` (rw fails: Decidable motive).
+ 4. Use run_in_background or bounded `until grep -q '^EXIT'` loops; a `lake env lean` of Ins.lean takes ~5-60 s when healthy.
+TODO after InsB: EntryB (idx 0..17; pushes into SortFrame slots via entry_mem; needs a slot store lemma (CellsAt.store on
+ CellsAt 8 (r-48) vs 6 inside Fr, cf. fr_rest), stk_addr_store/stk_len_store at k=0, r14=1, r9d=lea -1(r14)=0 [use lea_dec-like]),
+ PartB (unassigned after spSortD stopped), then big_spec := big_of_blocks P (entry) (next_b P hok) (pop_b P hok) (ins) (part) ...
+ in Sortindirect.lean and SortStmt's sparse_sortindirect_spec alias.
