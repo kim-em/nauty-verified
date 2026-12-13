@@ -171,7 +171,7 @@ set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
 /-- Index 59: the `samerows` dispatch. -/
 theorem disp_spec (Q : MachineState → Prop) (s : MachineData) (hn0 : 0 < n) (hn : n < 2 ^ 30) (hsr : sr ≤ n)
-    (hnde : G.neighbors.size < 2 ^ 38) (hsz : Rw.neighbors.size = G.neighbors.size)
+    (hnde : G.neighbors.size ≤ 2 ^ 38) (hsz : Rw.neighbors.size = G.neighbors.size)
     (hRw : CanonRowsI Rw sr vv0 dv0 ev0)
     (hR : IR t sg c pl sr n cl (BitVec.ofInt 64 (b .work1)) n s)
     (hmem : s.dmem =⋆ RM t ra G sg L c cl pl lab Z lens vs b cap w vv0 dv0 ev0)

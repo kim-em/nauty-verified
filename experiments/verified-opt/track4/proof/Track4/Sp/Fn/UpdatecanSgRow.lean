@@ -65,7 +65,7 @@ set_option maxRecDepth 100000 in
 /-- Index 68: `c->v[i] = k`, `c->d[i] = g->d[lab[i]]`, `rsi = g->v[lab[i]]`; the `je` at 78
 (`g->w == NULL`) is taken. -/
 theorem head_spec (Q : MachineState → Prop) (j : Nat) (s : MachineData) (hj : sr + j < n)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab)
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (hsl : SlOk t L cl vs)
     (h : RowAt t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 j
       ⟨s, chunk048.toExecutable.addrOf 68⟩)
@@ -206,7 +206,7 @@ set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
 /-- Index 120: degree `0` skips to the tail; otherwise set up the copy loop. -/
 theorem h120_spec (Q : MachineState → Prop) (j : Nat) (s : MachineData) (hj : sr + j < n)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab)
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (hsl : SlOk t L cl vs)
     (h : H120 t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 j
       ⟨s, chunk048.toExecutable.addrOf 120⟩)
@@ -316,7 +316,7 @@ set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
 /-- One entry of the copy loop: `c->e[k + jj] = work1[g->e[g->v[lab i] + jj]]`. -/
 theorem copy_step (j jj : Nat) (s : MachineData) (hj : sr + j < n) (hjj : jj < DG G lab sr j)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
     (hw : ∀ x < n, w x = ((Hex.GraphIso.Nauty.Sparse.inverse n lab)[x]! : Int))
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size)
     (h : CopyAt t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 j jj
@@ -425,7 +425,7 @@ theorem copy_step (j jj : Nat) (s : MachineData) (hj : sr + j < n) (hjj : jj < D
 
 /-- The copy loop from entry `jj` to its end. -/
 theorem copy_loop (j : Nat) (hj : sr + j < n)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
     (hw : ∀ x < n, w x = ((Hex.GraphIso.Nauty.Sparse.inverse n lab)[x]! : Int))
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (Q : MachineState → Prop)
     (K : ∀ st, C100 t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 j st →
@@ -525,7 +525,7 @@ theorem tail_spec (Q : MachineState → Prop) (j : Nat) (s : MachineData) (hj : 
 
 /-- One row, head to tail. -/
 theorem row_one (Q : MachineState → Prop) (j : Nat) (st : MachineState) (hj : sr + j < n)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
     (hw : ∀ x < n, w x = ((Hex.GraphIso.Nauty.Sparse.inverse n lab)[x]! : Int))
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (hsl : SlOk t L cl vs)
     (h : RowAt t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 j st)
@@ -563,7 +563,7 @@ theorem row_one (Q : MachineState → Prop) (j : Nat) (st : MachineState) (hj : 
 
 /-- All rows from `sr + j` on. -/
 theorem row_loop (Q : MachineState → Prop)
-    (hn : n < 2 ^ 30) (hnde : G.neighbors.size < 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
+    (hn : n < 2 ^ 30) (hnde : G.neighbors.size ≤ 2 ^ 38) (hlab : LabOk n lab) (hcap : n ≤ cap)
     (hw : ∀ x < n, w x = ((Hex.GraphIso.Nauty.Sparse.inverse n lab)[x]! : Int))
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (hsl : SlOk t L cl vs)
     (K2 : ∀ st, RowEnd t ra G sg L c cl pl lab sr Z lens vs b cap w Rw vv0 dv0 ev0 st →
@@ -586,7 +586,7 @@ abbrev XU (vv dv ev : Nat → Int) : Mem 64 → Prop :=
 
 /-- From `INVLAB`'s end (index 59) to the return: the rows rewritten. -/
 theorem rows_exit (s : MachineData) (hn0 : 0 < n) (hn : n < 2 ^ 30) (hsr : sr ≤ n)
-    (hnde : G.neighbors.size < 2 ^ 38) (hsz : Rw.neighbors.size = G.neighbors.size)
+    (hnde : G.neighbors.size ≤ 2 ^ 38) (hsz : Rw.neighbors.size = G.neighbors.size)
     (hRw : CanonRowsI Rw sr vv0 dv0 ev0) (hlab : LabOk n lab) (hcap : n ≤ cap)
     (hfit : SS G lab sr Rw (n - sr) ≤ G.neighbors.size) (hsl : SlOk t L cl vs)
     (h : InvDone t ra G sg L c cl pl lab sr Z lens vv0 dv0 ev0 vs b cap
