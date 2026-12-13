@@ -15,10 +15,11 @@ pinned `inf = nautyInf`, `tcLevel = 100`:
 - the trace writes `Em first level numcells st`, what nauty emits below the
   node (the `genWords` of `workperm` at each leaf where `numgenerators`
   increases, as `processnodeSpec` states it; `Em` is a parameter, to be
-  instantiated by the emitted sequence of the re-pinned HexGraphIso run), and
-  reads `nauty_kill_request` as 0 (`Emits`):
+  instantiated by the emitted sequence of the re-pinned HexGraphIso run),
+  through `nv_outbuf` from nothing pending to nothing pending, and reads
+  `nauty_kill_request` as 0 (`Emits`):
   `Satisfies` asks for one execution, and the one chosen is the one whose
-  volatile reads return 0, as the end-to-end theorem assumes (`VloadsZero`);
+  volatile reads return 0, which `Consistent` asks of every non-byte load;
 - the target-cell list keeps its first `level - 1` nodes, and has at least
   `level` nodes afterwards (node `level - 1`, allocated if missing, owns
   this level's target cell); every node of the new list was in the old one or
@@ -54,82 +55,43 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open Hex.GraphIso.Nauty
 
-/-- `t` writes the values `l`, reads no input, and reads 0 from every volatile
-location. -/
+section
+variable {ge : genv} [E : NautyEnv ge]
+
+/-- An event of the search: a volatile `int` load returning 0 (of
+`nauty_kill_request`), or an output event of `nv_outbuf`. -/
+def SearchEv (e : event) : Prop :=
+  (∃ id ofs, e = .Event_vload .Mint32 id ofs (.EVint Int.zero)) ∨ IO.OutOnly E.outbuf [e]
+
+/-- `t` writes the values `l` through `nv_outbuf` (from nothing pending to
+nothing pending), and its other events are volatile `int` loads returning 0. -/
 def Emits (t : trace) (l : List Int) : Prop :=
-  Statement.writes t = Statement.render l ∧ Statement.reads t = [] ∧ Statement.VloadsZero t
+  (∀ e ∈ (show List event from t), SearchEv (E := E) e) ∧
+    IO.Emits E.outbuf t [] (l.flatMap IO.lineD) []
 
-theorem Writes.writes {t : trace} {l : List Int} (h : Writes t l) :
-    Statement.writes t = Statement.render l := by
-  induction h with
-  | nil => rfl
-  | @cons x t₀ t' l' hp _ ih =>
-    rw [IO.writes_Putcs hp (IO.lineD_lt _), ih, IO.render_eq, IO.render_eq]
-    simp
+theorem Writes.emits {t : trace} {l : List Int} (h : Writes (E := E) t l) : Emits (E := E) t l :=
+  ⟨fun e he => .inr fun e' he' => by
+    rw [List.mem_singleton] at he'; subst he'; exact h.1 _ he, h.2⟩
 
-theorem Writes.reads {t : trace} {l : List Int} (h : Writes t l) : Statement.reads t = [] := by
-  induction h with
-  | nil => rfl
-  | @cons x t₀ t' l' hp _ ih => rw [IO.reads_Putcs hp, ih]
+theorem Emits.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Emits (E := E) t₁ l₁)
+    (h₂ : Emits (E := E) t₂ l₂) : Emits (E := E) (t₁ ++ t₂) (l₁ ++ l₂) := by
+  refine ⟨fun e he => ?_, ?_⟩
+  · rcases List.mem_append.1 he with h | h
+    · exact h₁.1 e h
+    · exact h₂.1 e h
+  · have := IO.Emits.append h₁.2 h₂.2
+    rwa [← List.flatMap_append] at this
 
-theorem Putcs.vloadsZero {t : trace} {bs : List Nat} (h : IO.Putcs t bs) : Statement.VloadsZero t := by
-  induction h with
-  | nil => intro _ _ _ _ hm; cases hm
-  | cons b r _ ih =>
-    intro c i o ev hm
-    cases hm with
-    | tail _ hm => exact ih c i o ev hm
+theorem Emits.nil : Emits (E := E) [] [] := Writes.nil.emits
 
-theorem Writes.vloadsZero {t : trace} {l : List Int} (h : Writes t l) : Statement.VloadsZero t := by
-  induction h with
-  | nil => intro _ _ _ _ hm; cases hm
-  | cons x hp _ ih =>
-    intro c i o ev hm
-    rcases List.mem_append.1 hm with hm | hm
-    · exact Putcs.vloadsZero hp c i o ev hm
-    · exact ih c i o ev hm
+/-- A volatile `int` load of 0. -/
+theorem emits_vload0 (id : ident) (ofs : ptrofs) :
+    Emits (E := E) [.Event_vload .Mint32 id ofs (.EVint Int.zero)] [] :=
+  ⟨fun e he => by rw [List.mem_singleton] at he; subst he; exact .inl ⟨_, _, rfl⟩,
+    IO.emits_neutral (fun e he => by
+      rw [List.mem_singleton] at he; subst he; exact .inl ⟨_, _, _, _, rfl⟩) []⟩
 
-theorem Writes.emits {t : trace} {l : List Int} (h : Writes t l) : Emits t l :=
-  ⟨h.writes, h.reads, h.vloadsZero⟩
-
-theorem writes_app : ∀ t₁ t₂ : List event, Statement.writes (List.append t₁ t₂) =
-    Statement.writes t₁ ++ Statement.writes t₂
-  | [], _ => rfl
-  | ev :: t₁, t₂ => by
-    have ih : Statement.writes (t₁ ++ t₂) = _ := writes_app t₁ t₂
-    show Statement.writes (ev :: List.append t₁ t₂) = _
-    rcases ev with ⟨name, args, res⟩ | _ | _ | _
-    · rcases args with _ | ⟨a, _ | ⟨b, rest⟩⟩
-      · simpa [Statement.writes] using ih
-      · rcases a <;> simp only [Statement.writes] <;> (try split) <;> simp [ih]
-      · simpa [Statement.writes] using ih
-    all_goals simpa [Statement.writes] using ih
-
-theorem reads_app : ∀ t₁ t₂ : List event, Statement.reads (List.append t₁ t₂) =
-    Statement.reads t₁ ++ Statement.reads t₂
-  | [], _ => rfl
-  | ev :: t₁, t₂ => by
-    have ih : Statement.reads (t₁ ++ t₂) = _ := reads_app t₁ t₂
-    show Statement.reads (ev :: List.append t₁ t₂) = _
-    rcases ev with ⟨name, args, res⟩ | _ | _ | _
-    · rcases args with _ | ⟨a, rest⟩
-      · simp only [Statement.reads]; split <;> simp [ih]
-      · simpa [Statement.reads] using ih
-    all_goals simpa [Statement.reads] using ih
-
-theorem Emits.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Emits t₁ l₁) (h₂ : Emits t₂ l₂) :
-    Emits (t₁ ++ t₂) (l₁ ++ l₂) := by
-  obtain ⟨w1, r1, v1⟩ := h₁
-  obtain ⟨w2, r2, v2⟩ := h₂
-  refine ⟨?_, ?_, ?_⟩
-  · exact (writes_app t₁ t₂).trans (by rw [w1, w2, IO.render_eq, IO.render_eq, IO.render_eq, List.flatMap_append])
-  · exact (reads_app t₁ t₂).trans (by rw [r1, r2]; rfl)
-  · intro c i o ev hm
-    rcases List.mem_append.1 hm with hm | hm
-    · exact v1 c i o ev hm
-    · exact v2 c i o ev hm
-
-theorem Emits.nil : Emits [] [] := Writes.nil.emits
+end
 
 /-- The node fuel HexGraphIso uses at `level`. -/
 abbrev nodeFuel (n level : Nat) : Nat := n + 3 - level

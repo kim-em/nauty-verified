@@ -1,12 +1,14 @@
 import NautyVerified.Proofs.Search.State
 import NautyVerified.Statement.Harness
 import NautyVerified.Proofs.IO.Trace
+import NautyVerified.Proofs.IO.BlockOut
 
 /-!
 # Specifications of nauty.c's search functions
 
-`Writes t l`: the trace `t` is `nv_write` calls of the values `l`, each the
-`nv_putc` events of its line.
+`Writes t l`: the trace `t` writes the lines of the values `l` through
+`nv_outbuf` as one self-contained segment: nothing pending before or after
+(`IO.Appends`), as `emit_generator`'s `nv_put`s and final `nv_flush` do.
 `genWords g n`: what the harness's `userautomproc` writes for a generator `g`.
 `AutomCb xi b`: block `b` holds that callback.
 
@@ -29,19 +31,22 @@ open NautyVerified.Source
 open NautyVerified.Proofs.Alloc (DynAt)
 open Hex.GraphIso.Nauty
 
-/-- `t` is `nv_write` calls of the values `l`: for each, the `nv_putc` events
-of its line. -/
-inductive Writes : trace → List Int → Prop
-  | nil : Writes [] []
-  | cons (x : Lib.Integers.int64) {t₀ t : trace} {l : List Int} :
-      IO.Putcs t₀ (IO.lineD (intOfZ (Lib.Integers.Int64.signed x))) → Writes t l →
-      Writes (t₀ ++ t) (intOfZ (Lib.Integers.Int64.signed x) :: l)
+section
+variable {ge : genv} [E : NautyEnv ge]
 
-theorem Writes.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Writes t₁ l₁) (h₂ : Writes t₂ l₂) :
-    Writes (t₁ ++ t₂) (l₁ ++ l₂) := by
-  induction h₁ with
-  | nil => exact h₂
-  | cons x hp _ ih => rw [IO.tapp_assoc]; exact .cons x hp ih
+/-- `t` writes the lines of the values `l` through the program's `nv_outbuf`
+(`E.outbuf`): from nothing pending to nothing pending, only output events. -/
+def Writes (t : trace) (l : List Int) : Prop :=
+  IO.Appends E.outbuf t [] (l.flatMap IO.lineD) []
+
+theorem Writes.nil : Writes (E := E) [] [] := IO.Appends.nil _ _
+
+theorem Writes.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Writes (E := E) t₁ l₁)
+    (h₂ : Writes (E := E) t₂ l₂) : Writes (E := E) (t₁ ++ t₂) (l₁ ++ l₂) := by
+  have := IO.Appends.append h₁ h₂
+  rwa [← List.flatMap_append] at this
+
+end
 
 /-- What the harness's `userautomproc` writes for the generator `g` on `n` points. -/
 def genWords (g : Array Nat) (n : Nat) : List Int :=

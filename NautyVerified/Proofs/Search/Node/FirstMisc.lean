@@ -32,11 +32,7 @@ variable {xi : ExternalCalls} {n : Nat}
 /-- The kill flag's volatile read of 0. -/
 abbrev killEv : event := .Event_vload .Mint32 dense.id.«nauty_kill_request» Ptrofs.zero (.EVint Int.zero)
 
-theorem emits_killEv : Emits [killEv] [] :=
-  ⟨rfl, rfl, fun c i o ev hm => by
-    cases hm with
-    | head => rfl
-    | tail _ h => cases h⟩
+theorem emits_killEv {ge : genv} [E : NautyEnv ge] : Emits (E := E) [killEv] [] := emits_vload0 _ _
 
 kernel_rfl senv_find_killRequest :
   Senv.find_symbol (Genv.to_senv ge.genv_genv) dense.id.«nauty_kill_request» = some Block.killRequest
