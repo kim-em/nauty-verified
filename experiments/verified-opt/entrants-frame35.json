@@ -1,0 +1,60 @@
+{
+ "dense": [
+  {
+   "label": "track2-check25",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check25/external/dense-hybrid",
+   "build": "opt/track2 @ e1564b9b (docs 76fcc21d): experiments/hybrid/check.sh ... .lake/t2-check25 (track 1 blk block-shim I/O merged, with hybrid shim_calls_ok and reference_exists; harness as track 1 blk); copied from that worktree's .lake/t2-check25/external/, sha256 checked against experiments/hybrid/SHA256SUMS @ 76fcc21d"
+  },
+  {
+   "label": "track2-check24",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check24/external/dense-hybrid",
+   "build": "frame 33 artifact (opt/track2 @ fc24d820)"
+  },
+  {
+   "label": "track3-iter4",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter4/dense",
+   "build": "frame 34 artifact (opt/track3 @ 256b5332)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track2-check25",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check25/sparse-external/sparse-hybrid",
+   "build": "opt/track2 @ e1564b9b (docs 76fcc21d): experiments/hybrid/check.sh ... .lake/t2-check25 (track 1 blk block-shim I/O merged, with hybrid shim_calls_ok and reference_exists; harness as track 1 blk); copied from that worktree's .lake/t2-check25/sparse-external/, sha256 checked against experiments/hybrid/SHA256SUMS @ 76fcc21d"
+  },
+  {
+   "label": "track2-check24",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check24/sparse-external/sparse-hybrid",
+   "build": "frame 33 artifact (opt/track2 @ fc24d820)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
