@@ -1502,3 +1502,16 @@ shim functions.
 
 The allocator's verified word fill is a separate half day, and is worth at most 1.6% of sparse
 cycles.
+
+**CompCert checkout (after the reboot of 2026-12-13).** `/tmp/CompCert` was lost. The guards and
+exploration builds of this track now use `.lake/CompCert` in the worktree: a fresh clone of
+CompCert at the pinned `7b1f02b09954b9b916eb2a91d283c9b5355bf172`, configured `x86_64-linux` and
+built (`make`, `.depend.extr`, `tools/modorder`) in the `compcert-3.17` opam switch. The guards
+rebuilt with it reproduce passing results (zalloc guards below).
+
+**zalloc 8-byte fill (d6e28e9), guarded.** Paired against the phase-1 guards (3 rounds; total
+ratio, paired geomean): dense instructions 1.002/1.011, cycles 0.978/0.971, user time
+0.984/0.993; sparse instructions 1.026/1.062, cycles 1.033/1.056, user time 1.044/1.020. The dense
+loss is not in `nauty_zalloc` (its own cycles drop from 75 to 14 M per round) but in `refine`
+and `refine_trivial`, which follow it in `.text` and move by 0x30 bytes: a layout effect, like the
+trio/clist difference under the new provider (`refine_trivial` +1.9 G cycles in trio-dense only).
