@@ -1,16 +1,16 @@
 import NautyVerified.Proofs.Refine.Trivial
-import NautyVerified.Proofs.Refine.Finish
+import NautyVerified.Proofs.Refine.DialectT
+import NautyVerified.Proofs.Refine.CellsArgs
 import NautyVerified.Proofs.Nextelement.Satisfies
 
 /-!
-# `refine`'s trivial-splitter pass, outlined
+# `refine_trivial`'s entry and exit
 
-`refine` calls the static `refine_trivial` for a singleton splitter. Its body
-is the pass `trivialG D0` followed by `return (long)hint * 32768 + longcode;`,
-and `refine` unpacks the result with `/ 32768` and `% 32768`.
-`Refine/TrivialList.lean` proves `refine_trivial` and the call.
-The packing is exact because the code entering the pass is a `MASH` result,
-below `2^15`, and the pass keeps it there (`refineTrivial_code`).
+`long refine_trivial(struct nv_triv *a)` loads its arguments from the struct into its
+temporaries (`trivLoads`, `wp_trivLoads`: the fields `refine` stored, `trivFields`), runs the
+pass `trivialG`'s list-walking form (`Refine/TrivialList.lean`), and ends with
+`a->hint = hint; return longcode;` (`trivTail`). Its temporaries have no `code` or
+`maxpos`, so the pass runs from `TmpB` rather than `Tmp`.
 -/
 
 namespace NautyVerified.Proofs.Refine
@@ -23,248 +23,129 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
-open Hex.GraphIso.Nauty
+open NautyVerified.Proofs.Set (sk)
+open Hex.GraphIso.Nauty (RefineSt)
 
 set_option linter.unusedSimpArgs false
 
 variable {xi : ExternalCalls}
 
-/-! ## The pass keeps `maxpos` and a small code -/
+local notation "N" => Block.nvCellsArg
 
-theorem trivialSplit_props {n : Nat} (level cell1 cell2 : Nat) (c1 c2 : Int) (st : RefineSt n) :
-    (trivialSplit level cell1 cell2 c1 c2 st).maxpos = st.maxpos ∧
-      (st.longcode < 32768 → (trivialSplit level cell1 cell2 c1 c2 st).longcode < 32768) := by
-  unfold trivialSplit
-  repeat' split
-  all_goals first | exact ⟨rfl, fun _ => mash_lt _ _⟩ | exact ⟨rfl, id⟩
+/-- `a->f` in `refine_trivial`. -/
+abbrev afld (f : Common.AST.ident) (t : type) : expr :=
+  .Efield (.Ederef (.Etempvar dense.id.«a» (tptr trivTy)) trivTy) f t
 
-theorem trivialCell_props {n : Nat} (level : Nat) (gRow : VSet n) (cell1 cell2 : Nat)
-    (st : RefineSt n) :
-    (trivialCell level gRow cell1 cell2 st).maxpos = st.maxpos ∧
-      (st.longcode < 32768 → (trivialCell level gRow cell1 cell2 st).longcode < 32768) := by
-  unfold trivialCell
-  split
-  · exact ⟨rfl, id⟩
-  · exact trivialSplit_props _ _ _ _ _ _
+/-- `refine_trivial`'s loads of its arguments, then `rest`. -/
+abbrev trivLoads (rest : statement) : statement :=
+  .Ssequence (sk (.Sset dense.id.«g» (afld dense.id.«g» (tptr tulong))))
+  (.Ssequence (sk (.Sset dense.id.«lab» (afld dense.id.«lab» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«ptn» (afld dense.id.«ptn» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«numcells» (afld dense.id.«numcells» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«count» (afld dense.id.«count» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«active» (afld dense.id.«active» (tptr tulong))))
+  (.Ssequence (sk (.Sset dense.id.«level» (afld dense.id.«level» tint)))
+  (.Ssequence (sk (.Sset dense.id.«m» (afld dense.id.«m» tint)))
+  (.Ssequence (sk (.Sset dense.id.«n» (afld dense.id.«n» tint)))
+  (.Ssequence (sk (.Sset dense.id.«split1» (afld dense.id.«split1» tint)))
+  (.Ssequence (sk (.Sset dense.id.«hint» (afld dense.id.«hint» tint)))
+  (.Ssequence (sk (.Sset dense.id.«longcode» (afld dense.id.«longcode» tlong))) rest)))))))))))
 
-theorem refineTrivial_go_props {n : Nat} (level : Nat) (gRow : VSet n) :
-    ∀ (cs : List (Nat × Nat)) (st : RefineSt n),
-      (refineTrivial.go level gRow cs st).maxpos = st.maxpos ∧
-        (st.longcode < 32768 → (refineTrivial.go level gRow cs st).longcode < 32768)
-  | [], _ => ⟨rfl, id⟩
-  | (a, b) :: rest, st => by
-    have h1 := trivialCell_props level gRow a b st
-    have h2 := refineTrivial_go_props level gRow rest (trivialCell level gRow a b st)
-    exact ⟨h2.1.trans h1.1, fun h => h2.2 (h1.2 h)⟩
-
-theorem refineTrivial_maxpos {n : Nat} (ctx : Ctx n) (level split1 : Nat) (st : RefineSt n) :
-    (refineTrivial ctx level split1 st).maxpos = st.maxpos :=
-  (refineTrivial_go_props level _ _ st).1
-
-theorem refineTrivial_code {n : Nat} (ctx : Ctx n) (level split1 : Nat) (st : RefineSt n)
-    (h : st.longcode < 32768) : (refineTrivial ctx level split1 st).longcode < 32768 :=
-  (refineTrivial_go_props level _ _ st).2 h
-
-/-! ## `long` arithmetic of the packing -/
-
-section Cop
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
-variable (ce : composite_env) (m : mem) (a b : attr) (x y : Lib.Integers.int64)
-  (k : Lib.Integers.int)
-
-@[simp, cop] theorem mul_sli : sem_binary_operation ce .Omul (.Vlong x) (Tlong .Signed a)
-    (.Vint k) (Tint .I32 .Signed b) m =
-      some (.Vlong (Lib.Integers.Int64.mul x (Lib.Integers.Int64.repr (Lib.Integers.Int.signed k)))) :=
-  rfl
-
-@[simp, cop] theorem add_sll : sem_binary_operation ce .Oadd (.Vlong x) (Tlong .Signed a)
-    (.Vlong y) (Tlong .Signed b) m = some (.Vlong (Lib.Integers.Int64.add x y)) := rfl
-
-@[simp, cop] theorem cast_sll : sem_cast (.Vlong x) (Tlong .Signed a) (Tlong .Signed b) m =
-    some (.Vlong x) := rfl
-
-/-- `x / 32768` on a signed `long`. -/
-@[simp, cop] theorem div_sl32768 : sem_binary_operation ce .Odiv (.Vlong x) (Tlong .Signed a)
-    (.Vint (ir 32768)) (Tint .I32 .Signed b) m =
-      some (.Vlong (Lib.Integers.Int64.divs x
-        (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768))))) := by
-  simp [sem_binary_operation, sem_div, sem_binarith, classify_binarith, sem_cast, classify_cast,
-    binarith_type, CompCert4Lean.X86_64.Archi.ptr64]
-  exact ⟨⟨by decide, fun _ => by decide⟩, rfl⟩
-
-/-- `x % 32768` on a signed `long`. -/
-@[simp, cop] theorem mod_sl32768 : sem_binary_operation ce .Omod (.Vlong x) (Tlong .Signed a)
-    (.Vint (ir 32768)) (Tint .I32 .Signed b) m =
-      some (.Vlong (Lib.Integers.Int64.mods x
-        (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768))))) := by
-  simp [sem_binary_operation, sem_mod, sem_binarith, classify_binarith, sem_cast, classify_cast,
-    binarith_type, CompCert4Lean.X86_64.Archi.ptr64]
-  exact ⟨⟨by decide, fun _ => by decide⟩, rfl⟩
-
-end Cop
-
-theorem lr_add' (a b : Nat) :
-    Lib.Integers.Int64.add (lr a) (lr b) = lr ((a + b : Nat) : Int) := by
-  apply bv64_inj.1
-  simp only [bv64_add, bv64_repr, intOfZ_zOfInt]
-  push_cast
-  rw [BitVec.ofInt_add]
-
-/-- The packed result. -/
-theorem pack_eq {h c : Nat} (hh : h < 2147483648) :
-    Lib.Integers.Int64.add
-      (Lib.Integers.Int64.mul (cast_int_long .Signed (ir h))
-        (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768)))) (lr c) =
-      lr ((h * 32768 + c : Nat) : Int) := by
-  rw [cast_int_long_ir (a := h) ⟨by omega, by omega⟩]
-  have h2 : Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768)) = lr (32768 : Nat) := by
-    apply bv64_inj.1
-    rw [bv64_repr, bv64_repr, intOfZ_zOfInt, show intOfZ (Lib.Integers.Int.signed (ir 32768)) =
-      ((32768 : Nat) : Int) from signed_ir (by decide)]
-  rw [h2, Alloc.lr_mul, ← Int.natCast_mul, lr_add']
-
-/-- `quot` and `rem` of small nonnegative `long`s by `32768`. -/
-theorem divs_mods_32768 {p : Nat} (hp : p < 2 ^ 62) :
-    Lib.Integers.Int64.divs (lr p) (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768))) =
-        lr ((p / 32768 : Nat) : Int) ∧
-      Lib.Integers.Int64.mods (lr p) (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (ir 32768))) =
-        lr ((p % 32768 : Nat) : Int) := by
-  have ed : ∀ x y : Lib.Integers.int64, Lib.Integers.Int64.divs x y = Lib.Integers.Int64.repr
-      (ZArith.BinInt.Z.quot (Lib.Integers.Int64.signed x) (Lib.Integers.Int64.signed y)) :=
-    fun _ _ => rfl
-  have em : ∀ x y : Lib.Integers.int64, Lib.Integers.Int64.mods x y = Lib.Integers.Int64.repr
-      (ZArith.BinInt.Z.sub (Lib.Integers.Int64.signed x) (ZArith.BinInt.Z.mul
-        (ZArith.BinInt.Z.quot (Lib.Integers.Int64.signed x) (Lib.Integers.Int64.signed y))
-        (Lib.Integers.Int64.signed y))) := fun _ _ => rfl
-  have h32 : intOfZ (Lib.Integers.Int.signed (ir 32768)) = ((32768 : Nat) : Int) :=
-    signed_ir (by decide)
-  have h1 : (BitVec.ofInt 64 (p : Int)).toInt = p := by
-    rw [BitVec.toInt_ofInt]; apply Int.bmod_eq_of_le <;> omega
-  have h2 : (BitVec.ofInt 64 ((32768 : Nat) : Int)).toInt = 32768 := by
-    rw [BitVec.toInt_ofInt]; apply Int.bmod_eq_of_le <;> decide
-  constructor
-  · apply bv64_inj.1
-    rw [ed, bv64_repr, bv64_repr]
-    simp only [ZArith.BinInt.Z.quot, intOfZ_zOfInt, intOfZ_Int64_signed, bv64_repr, h32]
-    rw [h1, h2]
-    congr 1
-    try (rw [Int.tdiv_eq_ediv_of_nonneg (by omega)]; omega)
-  · apply bv64_inj.1
-    rw [em, bv64_repr, bv64_repr]
-    simp only [intOfZ_sub, intOfZ_mul, ZArith.BinInt.Z.quot, intOfZ_zOfInt, intOfZ_Int64_signed,
-      bv64_repr, h32]
-    rw [h1, h2]
-    congr 1
-    rw [Int.tdiv_eq_ediv_of_nonneg (by omega)]
-    omega
-
-/-! ## `refine_trivial` -/
-
-/-- `refine_trivial`'s `return`. -/
-abbrev calleeRet : statement :=
-  .Ssequence .Sskip (.Sreturn (some (.Ebinop .Oadd
-    (.Ebinop .Omul (.Ecast (tv dense.id.hint) tlong) (ci 32768 tint) tlong)
-    (.Etempvar dense.id.longcode tlong) tlong)))
-
-/-- `trivialG D` followed by `tail`, as C's `gptr = …; for (…) …; tail` parses. -/
-abbrev trivialThenG (D : Dialect) (tA tB : Common.AST.ident) (tail : statement) : statement :=
-  (.Ssequence
-    (Set.sk
-      (.Sset dense.id.«gptr»
-        (.Ebinop .Oadd
-          (.Ecast (Set.pv dense.id.«g») (tptr tulong))
-          (.Ebinop .Omul D.mE (.Ecast (ix dense.id.«lab» (tv dense.id.«split1»)) tulong) tulong)
-          (tptr tulong))))
-    (.Ssequence (.Ssequence (Set.sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D tA tB))
-      tail))
-
-theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
-    (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) (tail : statement) {n : Nat} {Q : Post}
-    {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {split1 : Nat}
-    (hMok : D.okM L.M) (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
-    (hi : StInv n L st) (hnc : st.numcells < n)
-    (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
-    (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
-    Wp xi ge f (trivialThenG D tA tB tail) Q empty_env le m := by
-  have hn := hok.nlt
-  have hok0 := hi.ok
-  have hlsz : st.lab.size = n := hok0.labSize
-  have hv0 : st.lab[split1]! < n := hok0.labOk split1 (by omega)
-  have hle := eval_at (ge := ge) (e := empty_env) hm.lab (by omega) dense.id.lab ht.lab
-    (tv dense.id.split1) split1 hsp hs1 rfl
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  have e1 : Exec.evalExpr ge empty_env le m (.Ecast (Set.pv dense.id.g) (tptr tulong)) =
-      some (.Vptr L.bg L.gofs) := by simp only [Exec.evalExpr, ht.g, typeof, cop]
-  have e3 : Exec.evalExpr ge empty_env le m (.Ecast (ix dense.id.lab (tv dense.id.split1)) tulong) =
-      some (.Vlong (lr (st.lab[split1]! : Int))) := by
-    rw [Exec.evalExpr, hle]
-    simp only [ints, typeof, cop, cast_int_long_ir (a := (st.lab[split1]! : Int)) ⟨by omega, by omega⟩]
-  obtain ⟨hmE, hmT⟩ := hD.mE (e := empty_env) (le := le) (m := m) hMok ht.m
-  rw [Exec.evalExpr, e1, Exec.evalExpr, hmE, e3]
-  have hMlt := hok.Mlt
-  simp only [hmT]
-  simp only [typeof, cop, Graph.mul_lr (show L.M < 2147483648 by omega)]
-  rw [show ((L.M : Int) * (st.lab[split1]! : Int)) = ((L.M * st.lab[split1]! : Nat) : Int) by
-    push_cast; rfl, Graph.add_ptrTo_long]
-  wp_step; wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr]
-  have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
-      Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
-    rw [refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hok hv0 hok0
-    { mem := ⟨aw, hm⟩
-      unch := Unch.refl _ _
-      keep := Alloc.KeepA.refl _
-      tmp := (ht.set _ (by decide)).set _ (by decide)
-      gptr := by rw [temps_gso _ _ (by decide), temps_gss]
-      pn := Nat.zero_le _
-      fuel := ⟨n, by omega, hR⟩
-      agree := fun _ _ _ => rfl
-      ok := hok0
-      small := hi.ptnSmall
-      nc := Nat.le_add_right _ _
-      hint := hi.hint
-      maxpos := hi.maxpos
-      code := hi.code } (by rw [temps_gss]; rfl) ?_
-  intro le' m' hP
-  obtain ⟨aw', hm'⟩ := hP.mem
-  exact hQ le' m' ⟨aw', hm', hP.tmp,
-    { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
-      maxpos := hP.maxpos, code := hP.code }⟩ (hP.unch.mono fun _ h => L.writesC_writes h) hP.keep
-
-/-- The arguments of `refine_trivial`. -/
-def trivialArgs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=
-  [.Vptr L.bg L.gofs, .Vptr L.bl L.lofs, .Vptr L.bp L.pofs, .Vint (ir L.level),
-   .Vptr L.bn L.nofs, .Vptr L.bc L.cofs, .Vptr L.ba L.aofs, .Vptr L.bk L.kofs, .Vint (ir L.M),
-   .Vint (ir n), .Vint (ir split1), .Vlong (lr st.longcode), .Vint (ir st.hint),
-   .Vint (ir st.maxpos)]
+/-- `a->hint = hint; return longcode;` -/
+abbrev trivTail : statement :=
+  .Ssequence (sk (.Sassign (afld dense.id.«hint» tint) (tv dense.id.«hint»)))
+    (sk (.Sreturn (some (.Etempvar dense.id.«longcode» tlong))))
 
 /-- `refine_trivial`'s temporaries on entry. -/
-def trivialEntry {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : temp_env :=
-  PTree.set dense.id.maxpos (.Vint (ir st.maxpos)) (PTree.set dense.id.hint (.Vint (ir st.hint))
-    (PTree.set dense.id.longcode (.Vlong (lr st.longcode))
-      (PTree.set dense.id.split1 (.Vint (ir split1))
-        (PTree.set dense.id.n (.Vint (ir n)) (PTree.set dense.id.m (.Vint (ir L.M))
-          (PTree.set dense.id.code (.Vptr L.bk L.kofs) (PTree.set dense.id.active (.Vptr L.ba L.aofs)
-            (PTree.set dense.id.count (.Vptr L.bc L.cofs)
-              (PTree.set dense.id.numcells (.Vptr L.bn L.nofs)
-                (PTree.set dense.id.level (.Vint (ir L.level))
-                  (PTree.set dense.id.ptn (.Vptr L.bp L.pofs)
-                    (PTree.set dense.id.lab (.Vptr L.bl L.lofs)
-                      (PTree.set dense.id.g (.Vptr L.bg L.gofs)
-                        (create_undef_temps dense.fn.«naugraph:refine_trivial».fn_temps))))))))))))))
+def trivEntry : temp_env :=
+  PTree.set dense.id.a (.Vptr N Ptrofs.zero)
+    (create_undef_temps dense.fn.refine_trivial.fn_temps)
 
-/-! ## The call in `refine` -/
+/-- `refine_trivial`'s temporaries after the loads. -/
+def trivLoaded {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : temp_env :=
+  PTree.set dense.id.longcode (.Vlong (lr st.longcode))
+  (PTree.set dense.id.hint (.Vint (ir st.hint))
+  (PTree.set dense.id.split1 (.Vint (ir split1))
+  (PTree.set dense.id.n (.Vint (ir n))
+  (PTree.set dense.id.m (.Vint (ir L.M))
+  (PTree.set dense.id.level (.Vint (ir L.level))
+  (PTree.set dense.id.active (.Vptr L.ba L.aofs)
+  (PTree.set dense.id.count (.Vptr L.bc L.cofs)
+  (PTree.set dense.id.numcells (.Vptr L.bn L.nofs)
+  (PTree.set dense.id.ptn (.Vptr L.bp L.pofs)
+  (PTree.set dense.id.lab (.Vptr L.bl L.lofs)
+  (PTree.set dense.id.g (.Vptr L.bg L.gofs) trivEntry)))))))))))
 
-theorem type_refineTrivial :
-    type_of_fundef (.Internal dense.fn.«naugraph:refine_trivial») =
-      .Tfunction trivialArgTys tlong cc_default := rfl
+theorem trivLoaded_tmp {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
+    TmpB (trivLoaded L st split1) (trivLoaded L st split1) L st := by
+  constructor <;> rfl
+
+/-- `a->f`, for `a` pointing at `nv_triv_arg`. -/
+theorem eval_afld {le : temp_env} {m : mem} {fld : ident} {t : type} {o : Nat}
+    {c : memory_chunk} {v : val}
+    (ha : PTree.get dense.id.a le = some (.Vptr N Ptrofs.zero))
+    (hl : Exec.lvalOfField ge trivTy fld (.Vptr N Ptrofs.zero) = some (N, Ptrofs.repr (zOfInt o), .Full))
+    (ho : o < 2 ^ 63) (hmode : Cfrontend.Ctypes.access_mode t = .By_value c)
+    (hv : Mem.load c m N (zOfInt o) = some v) :
+    Exec.evalExpr ge empty_env le m (afld fld t) = some v := by
+  have hu : Ptrofs.unsigned (Ptrofs.repr (zOfInt o)) = zOfInt o := by
+    apply intOfZ_injective
+    rw [intOfZ_Ptrofs_unsigned, bvp_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+  simp only [afld, Exec.evalExpr, ha, Exec.derefLoc]
+  simp only [show Cfrontend.Ctypes.access_mode trivTy = .By_copy from rfl, typeof, hl, Exec.derefLoc, hmode, Mem.loadv, hu, hv]
+
+/-- One load `x = a->f;`. -/
+theorem wp_load1 {f : function} {Q : Post} {le : temp_env} {m : mem} {x fld : ident} {t : type}
+    {o : Nat} {c : memory_chunk} {v : val} {rest : statement}
+    (ha : PTree.get dense.id.a le = some (.Vptr N Ptrofs.zero))
+    (hl : Exec.lvalOfField ge trivTy fld (.Vptr N Ptrofs.zero) = some (N, Ptrofs.repr (zOfInt o), .Full))
+    (ho : o < 2 ^ 63) (hmode : Cfrontend.Ctypes.access_mode t = .By_value c)
+    (hv : Mem.load c m N (zOfInt o) = some v)
+    (hQ : Wp xi ge f rest Q empty_env (PTree.set x v le) m) :
+    Wp xi ge f (.Ssequence (sk (.Sset x (afld fld t))) rest) Q empty_env le m := by
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_afld ha hl ho hmode hv]
+  simp only [seqPost, Post.after, E0_append]
+  exact hQ
+
+/-- The twelve loads: the temporaries then hold the fields `refine` stored. -/
+theorem wp_trivLoads {f : function} {Q : Post} {m : mem} {rest : statement} {n : Nat} {L : Loc}
+    {st : RefineSt n} {split1 : Nat} (hf : FieldsAt m (trivFields L st split1))
+    (hQ : Wp xi ge f rest Q empty_env (trivLoaded L st split1) m) :
+    Wp xi ge f (trivLoads rest) Q empty_env trivEntry m := by
+  have g : ∀ o c v, (o, c, v) ∈ trivFields L st split1 → Mem.load c m N (zOfInt o) = some v :=
+    fun o c v h => hf _ h
+  refine wp_load1 rfl fieldT_g (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_lab (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_ptn (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_numcells (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_count (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_active (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_level (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_m (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_n (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_split1 (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_hint (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1 rfl fieldT_longcode (by decide) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  exact hQ
+
+/-- `a->hint = hint;`: the store into `nv_triv_arg`, at offset 72. -/
+theorem wp_storeHint {f : function} {Q : Post} {le : temp_env} {m : mem} {h : Nat}
+    (ha : PTree.get dense.id.a le = some (.Vptr N Ptrofs.zero))
+    (hh : PTree.get dense.id.hint le = some (.Vint (ir h))) (hc : CellsOk m)
+    (hQ : ∀ m', Mem.store .Mint32 m N (zOfInt 72) (.Vint (ir h)) = some m' →
+      Q.normal E0 empty_env le m') :
+    Wp xi ge f (sk (.Sassign (afld dense.id.«hint» tint) (tv dense.id.«hint»))) Q empty_env le m := by
+  have hacc : Mem.valid_access m .Mint32 N (zOfInt 72) .Writable :=
+    hc.access (i := 9) (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨m', hst⟩ := Mem.valid_access_store m .Mint32 N _ (.Vint (ir h)) hacc
+  wp_step; wp_step
+  apply wp_assign_eval
+  have hu : Ptrofs.unsigned (Ptrofs.repr (zOfInt 72)) = zOfInt 72 := by decide
+  simp only [afld, Exec.evalLvalue, Exec.evalExpr, ha, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  simp only [typeof, fieldT_hint, hh, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode,
+    Mem.storev, hu, hst]
+  exact hQ m' hst
 
 end NautyVerified.Proofs.Refine

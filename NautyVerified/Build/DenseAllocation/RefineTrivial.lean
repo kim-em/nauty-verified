@@ -1,8 +1,8 @@
 import NautyVerified.Build.DenseAllocationCertificate
-import NautyVerified.Build.Snapshot.Dense.NaugraphRefineTrivial
+import NautyVerified.Build.Snapshot.Dense.RefineTrivial
 
 namespace NautyVerified.Build.DenseAllocations
 
-certify_dense_allocation «naugraph:refine_trivial» as refine_trivial
+certify_dense_allocation refine_trivial
 
 end NautyVerified.Build.DenseAllocations

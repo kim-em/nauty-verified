@@ -345,13 +345,13 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
     let le5 := PTree.set dense.id.i (.Vint (ir cell1)) le4
     have ht4 : Tmp le4 L W := ht3.temps fun x hx => g4 x (by
       rcases hx with hx | hx | hx | hx
-      · simp [args] at hx; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      · simp [args] at hx; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
           nscr
       · subst hx; nscr
       · subst hx; nscr
       · subst hx; nscr) (by
       rcases hx with hx | hx | hx | hx
-      · simp [args] at hx; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      · simp [args] at hx; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
           nscr
       · subst hx; nscr
       · subst hx; nscr
@@ -379,7 +379,7 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
       (ht5.temps fun x hx => g6 x (by
         rcases hx with hx | hx | hx | hx
         · simp [args] at hx
-          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> nscr
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> nscr
         · subst hx; nscr
         · subst hx; nscr
         · subst hx; nscr)).congr rfl rfl rfl

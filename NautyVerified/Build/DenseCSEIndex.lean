@@ -26,7 +26,6 @@ import NautyVerified.Build.DenseCSE.Longprune
 import NautyVerified.Build.DenseCSE.Main
 import NautyVerified.Build.DenseCSE.Maketargetcell
 import NautyVerified.Build.DenseCSE.NaugraphBestcell
-import NautyVerified.Build.DenseCSE.NaugraphRefineTrivial
 import NautyVerified.Build.DenseCSE.NaugraphCheck
 import NautyVerified.Build.DenseCSE.NaugraphFreedyn
 import NautyVerified.Build.DenseCSE.NautilSortparallel
@@ -57,6 +56,7 @@ import NautyVerified.Build.DenseCSE.RanNextran
 import NautyVerified.Build.DenseCSE.Refine
 import NautyVerified.Build.DenseCSE.Refine1
 import NautyVerified.Build.DenseCSE.RefineCells
+import NautyVerified.Build.DenseCSE.RefineTrivial
 import NautyVerified.Build.DenseCSE.SchreierAddpermutationunmarked
 import NautyVerified.Build.DenseCSE.SchreierApplyperm
 import NautyVerified.Build.DenseCSE.SchreierClearfreelists

@@ -192,10 +192,11 @@ structure Tmp {n : Nat} (le : temp_env) (L : Loc) (st : RefineSt n) : Prop where
   hint : PTree.get dense.id.hint le = some (.Vint (ir st.hint))
   maxpos : PTree.get dense.id.maxpos le = some (.Vint (ir st.maxpos))
 
-/-- The argument temporaries, which no statement of `refine` assigns. -/
+/-- The argument temporaries, which no statement of `refine` assigns, and `a`, the argument
+of the outlined passes `refine_cells` and `refine_trivial`. -/
 def args : List Common.AST.ident :=
   [dense.id.g, dense.id.lab, dense.id.ptn, dense.id.level, dense.id.numcells, dense.id.count,
-   dense.id.active, dense.id.code, dense.id.m, dense.id.n]
+   dense.id.active, dense.id.code, dense.id.m, dense.id.n, dense.id.a]
 
 /-- `Tmp` survives assignments to temporaries other than the arguments and
 `longcode`, `hint`, `maxpos`. -/

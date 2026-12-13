@@ -7,6 +7,6 @@ set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 set_option Elab.async false
 
-certify_va_pass deadcode dcCert.«naugraph:refine_trivial» config dc_rm.rmV dc_dm cse.global.«naugraph:refine_trivial»
+certify_va_pass deadcode dcCert.«refine_trivial» config dc_rm.rmV dc_dm cse.global.«refine_trivial»
 
 end NautyVerified.Build.denseRTL

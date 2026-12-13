@@ -44,16 +44,16 @@ open NautyVerified.Proofs.Search (FieldAt Writes Emits gensWords)
 open Hex.GraphIso Hex.GraphIso.Nauty
 
 namespace Block
-def options : Common.Values.block := PArith.BinPos.Pos.of_nat 112
-def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 23
-def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 67
-def main : Common.Values.block := PArith.BinPos.Pos.of_nat 78
-def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 177
+def options : Common.Values.block := PArith.BinPos.Pos.of_nat 113
+def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 24
+def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 69
+def main : Common.Values.block := PArith.BinPos.Pos.of_nat 79
+def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 178
 def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 315
 def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 2
 def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 247
-def nvGetc : Common.Values.block := PArith.BinPos.Pos.of_nat 70
-def nvPutc : Common.Values.block := PArith.BinPos.Pos.of_nat 234
+def nvGetc : Common.Values.block := PArith.BinPos.Pos.of_nat 160
+def nvPutc : Common.Values.block := PArith.BinPos.Pos.of_nat 304
 end Block
 
 kernel_rfl find_options : Genv.find_symbol ge.genv_genv dense.id.«dense_main:options» = some Block.options

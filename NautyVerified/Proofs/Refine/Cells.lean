@@ -1,6 +1,6 @@
 import NautyVerified.Proofs.Refine.CellsCall
 import NautyVerified.Proofs.Refine.Fn
-import NautyVerified.Proofs.Refine.TrivialList
+import NautyVerified.Proofs.Refine.TrivCall
 import NautyVerified.Proofs.RefineCells.Hex
 import NautyVerified.Proofs.RefineCells.HexList
 import NautyVerified.Proofs.RefineCells.Satisfies

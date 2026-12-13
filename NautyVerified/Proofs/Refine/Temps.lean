@@ -18,7 +18,7 @@ open CompCert4Lean NautyVerified.Source
 
 /-- Every named variable of `refine` and `refine1`. -/
 def nNames : List Common.AST.ident :=
-  [dense.id.active, dense.id.bmax, dense.id.bmin, dense.id.c1, dense.id.c2, dense.id.cell1,
+  [dense.id.a, dense.id.active, dense.id.bmax, dense.id.bmin, dense.id.c1, dense.id.c2, dense.id.cell1,
    dense.id.cell2, dense.id.cnt, dense.id.code, dense.id.count, dense.id.es_, dense.id.g,
    dense.id.gptr, dense.id.hint, dense.id.i, dense.id.lab, dense.id.labc1, dense.id.level,
    dense.id.longcode, dense.id.m, dense.id.maxcell, dense.id.maxpos, dense.id.n,

@@ -215,12 +215,29 @@ struct nv_cells
 
 long refine_cells(struct nv_cells *a);
 
-static struct nv_cells nv_cells_arg;
+/* The state of refine's singleton-splitter pass (refine_trivial). bucket is not used by the
+   pass; it is there for a variant that keeps each cell's end in bucket + (n+2). */
+struct nv_triv
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active;
+    int *bucket;
+    int level,m,n,split1,hint;
+    long longcode;
+};
 
-static long
-refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
-       int *count, set *active, int *code, int m, int n, int split1,
-       long longcode, int hint, int maxpos);
+long refine_trivial(struct nv_triv *a);
+
+union nv_args
+{
+    struct nv_cells cells;
+    struct nv_triv triv;
+};
+
+static union nv_args nv_arg;
+#define nv_cells_arg (nv_arg.cells)
+#define nv_triv_arg (nv_arg.triv)
 
 void
 refine(graph *g, int *lab, int *ptn, int level, int *numcells,
@@ -237,7 +254,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     set *set1,*set2;
     int split1,split2,cell1,cell2;
     int cnt,bmin,bmax,wlo,wn;
-    long longcode,packed;
+    long longcode;
     set *gptr;
     int maxcell,maxpos,hint;
     int prev,next;
@@ -283,10 +300,13 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
         longcode = MASH(longcode,split1+split2);
         if (split1 == split2)       /* trivial splitting cell */
         {
-            packed = refine_trivial(g,lab,ptn,level,numcells,count,active,code,M,n,
-                                    split1,longcode,hint,maxpos);
-            hint = packed / 32768;
-            longcode = packed % 32768;
+            nv_triv_arg.g = g; nv_triv_arg.lab = lab; nv_triv_arg.ptn = ptn; nv_triv_arg.numcells = numcells;
+            nv_triv_arg.count = count; nv_triv_arg.active = active; nv_triv_arg.bucket = bucket;
+            nv_triv_arg.level = level; nv_triv_arg.m = M; nv_triv_arg.n = n; nv_triv_arg.split1 = split1;
+            nv_triv_arg.hint = hint; nv_triv_arg.longcode = longcode;
+            for (i = 0; i < M; ++i) active[i] = active[i];
+            longcode = refine_trivial(&nv_triv_arg);
+            hint = nv_triv_arg.hint;
         }
 
         else        /* nontrivial splitting cell */
@@ -428,14 +448,21 @@ refine_cells(struct nv_cells *a)
     return longcode;
 }
 
-static long
-refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
-       int *count, set *active, int *code, int m, int n, int split1,
-       long longcode, int hint, int maxpos)
+long
+refine_trivial(struct nv_triv *a)
 {
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active;
+    int level,m,n,split1,hint;
+    long longcode;
     int c1,c2,labc1,cell1,cell2;
     set *gptr;
     int prev,next;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
+    active = a->active; level = a->level; m = a->m; n = a->n; split1 = a->split1;
+    hint = a->hint; longcode = a->longcode;
 
     gptr = GRAPHROW(g,lab[split1],M);
     prev = 0;
@@ -453,7 +480,7 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
         while (c1 <= c2)
         {
             labc1 = lab[c1];
-            if (ISELEMENT(gptr,labc1))
+            if (NV_IS(gptr,labc1))
                 ++c1;
             else
             {
@@ -467,14 +494,14 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
             ptn[c2] = level;
             longcode = MASH(longcode,c2);
             ++*numcells;
-            if (ISELEMENT(active,cell1) || c2-cell1 >= cell2-c1)
+            if (NV_IS(active,cell1) || c2-cell1 >= cell2-c1)
             {
-                ADDELEMENT(active,c1);
+                NV_ADD(active,c1);
                 if (c1 == cell2) hint = c1;
             }
             else
             {
-                ADDELEMENT(active,cell1);
+                NV_ADD(active,cell1);
                 if (c2 == cell1) hint = cell1;
             }
         }
@@ -487,7 +514,8 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
                 prev = c1;
             }
     }
-    return (long)hint * 32768 + longcode;
+    a->hint = hint;
+    return longcode;
 }
 
 /*****************************************************************************

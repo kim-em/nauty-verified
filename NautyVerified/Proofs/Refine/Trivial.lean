@@ -424,6 +424,94 @@ theorem Tmp.update {n : Nat} {le le' : temp_env} {L : Loc} {st st' : RefineSt n}
   maxpos := hm
 
 
+/-- The temporaries the trivial pass reads hold `st`'s scalars, as in `Tmp`, and `code` and
+`maxpos`, which it neither reads nor assigns, are as in `le0`. `Tmp le L st` gives
+`TmpB le le L st` (`Tmp.toB`) and back (`TmpB.toTmp`); `refine_trivial`, which has no
+`code` or `maxpos` temporaries, runs the pass from its own `TmpB`. -/
+structure TmpB {n : Nat} (le0 le : temp_env) (L : Loc) (st : RefineSt n) : Prop where
+  g : PTree.get dense.id.g le = some (.Vptr L.bg L.gofs)
+  lab : PTree.get dense.id.lab le = some (.Vptr L.bl L.lofs)
+  ptn : PTree.get dense.id.ptn le = some (.Vptr L.bp L.pofs)
+  level : PTree.get dense.id.level le = some (.Vint (ir L.level))
+  numcells : PTree.get dense.id.numcells le = some (.Vptr L.bn L.nofs)
+  count : PTree.get dense.id.count le = some (.Vptr L.bc L.cofs)
+  active : PTree.get dense.id.active le = some (.Vptr L.ba L.aofs)
+  code : PTree.get dense.id.code le = PTree.get dense.id.code le0
+  m : PTree.get dense.id.m le = some (.Vint (ir L.M))
+  n : PTree.get dense.id.n le = some (.Vint (ir n))
+  longcode : PTree.get dense.id.longcode le = some (.Vlong (lr st.longcode))
+  hint : PTree.get dense.id.hint le = some (.Vint (ir st.hint))
+  maxpos : PTree.get dense.id.maxpos le = PTree.get dense.id.maxpos le0
+  a : PTree.get dense.id.a le = PTree.get dense.id.a le0
+
+theorem Tmp.toB {n : Nat} {le : temp_env} {L : Loc} {st : RefineSt n} (h : Tmp le L st) :
+    TmpB le le L st :=
+  { h with code := rfl, maxpos := rfl, a := rfl }
+
+theorem TmpB.toTmp {n : Nat} {le0 le : temp_env} {L : Loc} {st0 st : RefineSt n}
+    (h : TmpB le0 le L st) (h0 : Tmp le0 L st0) (hm : st.maxpos = st0.maxpos) : Tmp le L st :=
+  { h with code := h.code.trans h0.code, maxpos := by rw [h.maxpos, hm]; exact h0.maxpos }
+
+theorem TmpB.temps {n : Nat} {le0 le le' : temp_env} {L : Loc} {st : RefineSt n}
+    (h : TmpB le0 le L st)
+    (hle : ∀ x, x ∈ args ∨ x = dense.id.longcode ∨ x = dense.id.hint ∨ x = dense.id.maxpos →
+      PTree.get x le' = PTree.get x le) : TmpB le0 le' L st where
+  g := by rw [hle _ (.inl (by simp [args]))]; exact h.g
+  lab := by rw [hle _ (.inl (by simp [args]))]; exact h.lab
+  ptn := by rw [hle _ (.inl (by simp [args]))]; exact h.ptn
+  level := by rw [hle _ (.inl (by simp [args]))]; exact h.level
+  numcells := by rw [hle _ (.inl (by simp [args]))]; exact h.numcells
+  count := by rw [hle _ (.inl (by simp [args]))]; exact h.count
+  active := by rw [hle _ (.inl (by simp [args]))]; exact h.active
+  code := by rw [hle _ (.inl (by simp [args]))]; exact h.code
+  m := by rw [hle _ (.inl (by simp [args]))]; exact h.m
+  n := by rw [hle _ (.inl (by simp [args]))]; exact h.n
+  longcode := by rw [hle _ (.inr (.inl rfl))]; exact h.longcode
+  hint := by rw [hle _ (.inr (.inr (.inl rfl)))]; exact h.hint
+  maxpos := by rw [hle _ (.inr (.inr (.inr rfl)))]; exact h.maxpos
+  a := by rw [hle _ (.inl (by simp [args]))]; exact h.a
+
+theorem TmpB.set {n : Nat} {le0 le : temp_env} {L : Loc} {st : RefineSt n}
+    (h : TmpB le0 le L st) {x : Common.AST.ident} (v : val)
+    (hx : x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧ x ≠ dense.id.maxpos) :
+    TmpB le0 (PTree.set x v le) L st :=
+  h.temps fun y hy => by
+    apply temps_gso
+    rintro rfl
+    rcases hy with hy | hy | hy | hy
+    · exact hx.1 hy
+    · exact hx.2.1 hy
+    · exact hx.2.2.1 hy
+    · exact hx.2.2.2 hy
+
+theorem TmpB.congr {n : Nat} {le0 le : temp_env} {L : Loc} {st st' : RefineSt n}
+    (h : TmpB le0 le L st) (hc : st'.longcode = st.longcode) (hh : st'.hint = st.hint)
+    (_hm : st'.maxpos = st.maxpos) : TmpB le0 le L st' :=
+  { h with
+    longcode := by rw [hc]; exact h.longcode
+    hint := by rw [hh]; exact h.hint }
+
+/-- `TmpB` for a new state, from the temporaries holding its scalars. -/
+theorem TmpB.update {n : Nat} {le0 le le' : temp_env} {L : Loc} {st st' : RefineSt n}
+    (h : TmpB le0 le L st) (hle : ∀ x ∈ args, PTree.get x le' = PTree.get x le)
+    (hl : PTree.get dense.id.longcode le' = some (.Vlong (lr st'.longcode)))
+    (hh : PTree.get dense.id.hint le' = some (.Vint (ir st'.hint)))
+    (hm : PTree.get dense.id.maxpos le' = PTree.get dense.id.maxpos le) : TmpB le0 le' L st' where
+  g := by rw [hle _ (by simp [args])]; exact h.g
+  lab := by rw [hle _ (by simp [args])]; exact h.lab
+  ptn := by rw [hle _ (by simp [args])]; exact h.ptn
+  level := by rw [hle _ (by simp [args])]; exact h.level
+  numcells := by rw [hle _ (by simp [args])]; exact h.numcells
+  count := by rw [hle _ (by simp [args])]; exact h.count
+  active := by rw [hle _ (by simp [args])]; exact h.active
+  code := by rw [hle _ (by simp [args])]; exact h.code
+  m := by rw [hle _ (by simp [args])]; exact h.m
+  n := by rw [hle _ (by simp [args])]; exact h.n
+  longcode := hl
+  hint := hh
+  maxpos := hm.trans h.maxpos
+  a := by rw [hle _ (by simp [args])]; exact h.a
+
 /-! ## The bookkeeping after the two-pointer loop -/
 
 /-- The fields `trivialSplit` changes before its active-set choice. -/
@@ -468,7 +556,8 @@ theorem trivialSplit_stop {n : Nat} (level cell1 cell2 c1 : Nat) (c2 : Int) (st 
 theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
     (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
-    {cell1 cell2 c1 : Nat} {c2 : Int} (hMok : D.okM L.M) (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
+    {cell1 cell2 c1 : Nat} {c2 : Int} {le0 : temp_env} (hMok : D.okM L.M) (hok : Ok n L)
+    (hm : Mem m L ctx st aw) (ht : TmpB le0 le L st)
     (hcode : st.longcode < 2 ^ 62) (hpsz : st.ptn.size = n)
     (hc1c : cell1 ≤ c1) (hcc : (c1 : Int) = c2 + 1) (hc2c : c2 ≤ cell2) (hcn : cell2 < n)
     (hcell1 : PTree.get dense.id.cell1 le = some (.Vint (ir cell1)))
@@ -476,7 +565,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
     (hc1 : PTree.get dense.id.c1 le = some (.Vint (ir c1)))
     (hc2 : PTree.get dense.id.c2 le = some (.Vint (ir c2)))
     (hQ : ∀ le' m' aw', Mem m' L ctx (trivialSplit L.level cell1 cell2 c1 c2 st) aw' →
-      Tmp le' L (trivialSplit L.level cell1 cell2 c1 c2 st) →
+      TmpB le0 le' L (trivialSplit L.level cell1 cell2 c1 c2 st) →
       Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) → Alloc.KeepA m m' →
       (∀ x, x ≠ tB → x ≠ tA → x ≠ dense.id.longcode → x ≠ dense.id.hint →
         PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
@@ -511,7 +600,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
       generalize hv716 : PTree.set tA _ le = le2
       have ho2 : ∀ x, x ≠ tA → PTree.get x le2 = PTree.get x le := fun x hx => by
         rw [← hv716]; exact temps_gso _ _ hx
-      have ht2 : Tmp le2 L st := by rw [← hv716]; exact ht.set _ hsA.tmp
+      have ht2 : TmpB le0 le2 L st := by rw [← hv716]; exact ht.set _ hsA.tmp
       obtain ⟨k, hk⟩ : ∃ k : Nat, c2 = k := ⟨c2.toNat, by omega⟩
       subst hk
       have hkn : k < n := by omega
@@ -623,7 +712,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           · rw [ho' y (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy) (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy),
               ho3 _ (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy), ho2 _ (by rintro rfl; first | (revert hy; decide) | exact a0 hy | exact b0 hy)]
           · rw [ho' _ (by scr) (by scr)]; exact hl3
-          · rw [ho' _ (by scr) (by scr), ho3 _ (by scr), ho2 _ (by scr)]; exact ht.maxpos
+          · rw [ho' _ (by scr) (by scr), ho3 _ (by scr), ho2 _ (by scr)]
         · intro y h1 h2 h3 h4
           rw [ho' y h4 h1, ho3 y h3, ho2 y h2]
       apply wp_if_eval
@@ -827,12 +916,12 @@ theorem trivialCell_ne {n : Nat} (level : Nat) (gRow : VSet n) {c e : Nat} (st :
 
 /-- The state of the pass when the next cell starts at `p`: memory and
 temporaries hold `stc`, and finishing the pass from `p` gives `R`. -/
-structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
+structure PassInv {n : Nat} (le0 le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (v0 : Nat) (R : RefineSt n) (p : Nat) (stc : RefineSt n) : Prop where
   mem : ∃ aw, Mem m L ctx stc aw
   unch : Unch m0 m L.writesC
   keep : Alloc.KeepA m0 m
-  tmp : Tmp le L stc
+  tmp : TmpB le0 le L stc
   gptr : PTree.get dense.id.gptr le =
     some (.Vptr L.bg (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * v0)))
   pn : p ≤ n
@@ -850,10 +939,11 @@ structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
 theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
     (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
+    {le0 : temp_env}
     (hMok : D.okM L.M) (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
-    (hI : PassInv le m0 m L ctx st0 v0 R 0 stc)
+    (hI : PassInv le0 le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
-    (hQ : ∀ le' m', PassInv le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
+    (hQ : ∀ le' m', PassInv le0 le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
     Wp xi ge f (cellLoopTG D tA tB) Q empty_env le m := by
   have a0 := hsA.notArg; have a1 := hsA.longcode; have a2 := hsA.hint; have a3 := hsA.maxpos
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
@@ -866,11 +956,11 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
   have hend0 : st0.ptn[n - 1]! ≤ L.level := by have := hok0.ptnEnd; rwa [hsz0] at this
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c stc, v = n - c ∧ PTree.get dense.id.cell1 le' = some (.Vint (ir c)) ∧
-      PassInv le' m0 m' L ctx st0 v0 R c stc
+      PassInv le0 le' m0 m' L ctx st0 v0 R c stc
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c en stc, c ≤ en ∧ en < n ∧ v = n - c ∧
       PTree.get dense.id.cell2 le' = some (.Vint (ir en)) ∧
-      PassInv le' m0 m' L ctx st0 v0 R (en + 1) stc
+      PassInv le0 le' m0 m' L ctx st0 v0 R (en + 1) stc
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, 0, stc, rfl, hc, hI⟩
   · rintro v t e' le' m' ⟨rfl, rfl, c, stc, rfl, hc, hP⟩
     have ht := hP.tmp
@@ -957,7 +1047,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             (hm.nc.unch hu3 (nl 3 (by omega) (by simp [Loc.blocks])))
             (hm.act.unch hu3 (nl 5 (by omega) (by simp [Loc.blocks]))) hm.actRep
             ⟨cv, hcv.unch hu3 (nl 4 (by omega) (by simp [Loc.blocks]))⟩
-        have htL : Tmp le3 L stL := (ht.temps fun x hx => ho13 x
+        have htL : TmpB le0 le3 L stL := (ht.temps fun x hx => ho13 x
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
@@ -1040,6 +1130,47 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         gptr := by rw [temps_gso _ _ (by scr)]; exact hP.gptr }
 
 
+/-! ## The pass keeps `maxpos` and a small code -/
+
+section Props
+open Hex.GraphIso.Nauty
+
+theorem trivialSplit_props {n : Nat} (level cell1 cell2 : Nat) (c1 c2 : Int) (st : RefineSt n) :
+    (trivialSplit level cell1 cell2 c1 c2 st).maxpos = st.maxpos ∧
+      (st.longcode < 32768 → (trivialSplit level cell1 cell2 c1 c2 st).longcode < 32768) := by
+  unfold trivialSplit
+  repeat' split
+  all_goals first | exact ⟨rfl, fun _ => mash_lt _ _⟩ | exact ⟨rfl, id⟩
+
+theorem trivialCell_props {n : Nat} (level : Nat) (gRow : VSet n) (cell1 cell2 : Nat)
+    (st : RefineSt n) :
+    (trivialCell level gRow cell1 cell2 st).maxpos = st.maxpos ∧
+      (st.longcode < 32768 → (trivialCell level gRow cell1 cell2 st).longcode < 32768) := by
+  unfold trivialCell
+  split
+  · exact ⟨rfl, id⟩
+  · exact trivialSplit_props _ _ _ _ _ _
+
+theorem refineTrivial_go_props {n : Nat} (level : Nat) (gRow : VSet n) :
+    ∀ (cs : List (Nat × Nat)) (st : RefineSt n),
+      (refineTrivial.go level gRow cs st).maxpos = st.maxpos ∧
+        (st.longcode < 32768 → (refineTrivial.go level gRow cs st).longcode < 32768)
+  | [], _ => ⟨rfl, id⟩
+  | (a, b) :: rest, st => by
+    have h1 := trivialCell_props level gRow a b st
+    have h2 := refineTrivial_go_props level gRow rest (trivialCell level gRow a b st)
+    exact ⟨h2.1.trans h1.1, fun h => h2.2 (h1.2 h)⟩
+
+theorem refineTrivial_maxpos {n : Nat} (ctx : Ctx n) (level split1 : Nat) (st : RefineSt n) :
+    (refineTrivial ctx level split1 st).maxpos = st.maxpos :=
+  (refineTrivial_go_props level _ _ st).1
+
+theorem refineTrivial_code {n : Nat} (ctx : Ctx n) (level split1 : Nat) (st : RefineSt n)
+    (h : st.longcode < 32768) : (refineTrivial ctx level split1 st).longcode < 32768 :=
+  (refineTrivial_go_props level _ _ st).2 h
+
+end Props
+
 /-- The trivial-splitter pass in dialect `D`, as `TrivialPass` states it for `refine`. -/
 def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (f : function) :
     Prop :=
@@ -1086,7 +1217,7 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA :
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _
-      tmp := (ht.set _ (by decide)).set _ (by decide)
+      tmp := (ht.toB.set _ (by decide)).set _ (by decide)
       gptr := by rw [temps_gso _ _ (by decide), temps_gss]
       pn := Nat.zero_le _
       fuel := ⟨n, by omega, hR⟩
@@ -1099,7 +1230,7 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA :
       code := hi.code } (by rw [temps_gss]; rfl) ?_
   intro le' m' hP
   obtain ⟨aw', hm'⟩ := hP.mem
-  exact hQ le' m' ⟨aw', hm', hP.tmp,
+  exact hQ le' m' ⟨aw', hm', hP.tmp.toTmp ht (refineTrivial_maxpos ctx L.level split1 st),
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
       maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep
 

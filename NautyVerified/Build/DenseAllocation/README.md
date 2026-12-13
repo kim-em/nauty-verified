@@ -11,7 +11,7 @@ The dense and sparse harnesses link several of the same C files. Some functions 
 | Allocation rounds | Functions |
 | --- | --- |
 | 1 | [targetcell](Targetcell.lean), [naugraph_check](NaugraphCheck.lean), [updatecan](Updatecan.lean), [densenauty](Densenauty.lean), [naugraph:bestcell](Bestcell.lean), [naugraph_freedyn](NaugraphFreedyn.lean) |
-| 2 | [refine](Refine.lean), [refine1](Refine1.lean), [naugraph:refine_trivial](RefineTrivial.lean), [isautom](Isautom.lean), [main](Main.lean), [testcanlab](Testcanlab.lean) |
+| 2 | [refine](Refine.lean), [refine1](Refine1.lean), [refine_trivial](RefineTrivial.lean), [isautom](Isautom.lean), [main](Main.lean), [testcanlab](Testcanlab.lean) |
 
 Each module invokes `certify_dense_allocation` on its source global. This uses the same staged certificate checker as sparse nauty. The two largest dense bodies, `refine` and `refine1`, have 566 and 452 RTL instructions respectively. Both require the allocator to insert spill code and run a second round. [Dense certificate command](../DenseAllocationCertificate.lean) · [Worked explanation of allocation](../SparseAllocation/README.md)
 

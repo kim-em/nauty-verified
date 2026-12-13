@@ -12,11 +12,13 @@ the printed body by `scripts/factor_clight.py` with `scripts/factor/refine.py`.
   next active position after it, else the least active position);
 - `step`: `DELELEMENT(active, split1)`, `split2`, the code, then `trivial` or
   `nontrivial`;
-- `trivial`: the call of `refine_trivial`, the pass over all cells for a singleton
-  splitter, outlined (its body is `Trivial.trivialG`), and the unpacking of its result;
+- `trivial`: the stores of `refine_trivial`'s arguments into the static struct `nv_triv_arg`
+  (`trivArgs`), `active`'s words stored back to themselves, and the call of `refine_trivial`,
+  the pass over all cells for a singleton splitter, outlined (`trivCall`);
 - `nontrivial`: the splitter's vertex set (`fillWS`), its word window and
   code, then the call of `refine_cells` on the static struct `nv_cells_arg`
-  (`cellsArgs`, `cellsCall`), the pass over all cells, outlined;
+  (`cellsArgs`, `cellsCall`), the pass over all cells, outlined. `nv_cells_arg` and
+  `nv_triv_arg` are the members of one static union `nv_arg`;
 - `zeroThen`: the zeroing of `count`, `workperm` and `bucket` on entry;
 - `buildList`: then the list of nonsingleton cells in `count` (`linkLoopG`);
 - `copyLoop`: `lab[i] = workperm[i]` over a cell, used by the generic cell pass
@@ -175,34 +177,6 @@ abbrev guard : statement :=
         (.Sset (idOf 709) (ci 0 tint))))
     (.Sifthenelse (tv (idOf 709)) .Sskip .Sbreak))
 
-/-- The argument types of the outlined trivial pass `refine_trivial`. -/
-abbrev trivialArgTys : List type :=
-  [tptr tulong, tptr tint, tptr tint, tint, tptr tint, tptr tint, tptr tulong, tptr tint, tint, tint,
-   tint, tlong, tint, tint]
-
-/-- `refine_trivial(g,lab,ptn,level,numcells,count,active,code,M,n,split1,longcode,hint,maxpos)`
-into SimplExpr's temporary `(idOf 715)`. -/
-abbrev trivialCall : statement :=
-  .Scall (some (idOf 715))
-    (.Evar dense.id.«naugraph:refine_trivial» (tfun trivialArgTys tlong))
-    [.Etempvar dense.id.«g» (tptr tulong), .Etempvar dense.id.«lab» (tptr tint),
-     .Etempvar dense.id.«ptn» (tptr tint), tv dense.id.«level»,
-     .Etempvar dense.id.«numcells» (tptr tint), .Etempvar dense.id.«count» (tptr tint),
-     .Etempvar dense.id.«active» (tptr tulong), .Etempvar dense.id.«code» (tptr tint),
-     tv dense.id.«m», tv dense.id.«n», tv dense.id.«split1», .Etempvar dense.id.«longcode» tlong,
-     tv dense.id.«hint», tv dense.id.«maxpos»]
-
-/-- The trivial-splitter pass, outlined: `packed = refine_trivial(…); hint = packed / 32768;
-longcode = packed % 32768;` The callee's body is `Trivial.trivialG D0 (idOf 704) (idOf 703)`. -/
-abbrev trivial : statement :=
-  (.Ssequence
-    (.Ssequence (sk trivialCall) (.Sset dense.id.«packed» (.Etempvar (idOf 715) tlong)))
-    (.Ssequence
-      (sk (.Sset dense.id.«hint»
-        (.Ecast (.Ebinop .Odiv (.Etempvar dense.id.«packed» tlong) (ci 32768 tint) tlong) tint)))
-      (sk (.Sset dense.id.«longcode»
-        (.Ebinop .Omod (.Etempvar dense.id.«packed» tlong) (ci 32768 tint) tlong)))))
-
 abbrev fillWS : statement :=
   (.Ssequence
     (sk (.Sset dense.id.«i» (tv dense.id.«split1»)))
@@ -275,12 +249,49 @@ abbrev buildList (rest : statement) : statement :=
             (.Ebinop .Olt (tv dense.id.«cell1») (tv dense.id.«n») tint) (ci 0 tint) (tv dense.id.«n»)))
         rest))
 
-/-- The static struct `nv_cells_arg`. -/
-abbrev cellsArg : expr := .Evar dense.id.«naugraph:nv_cells_arg» (Tstruct dense.id.«nv_cells» noattr)
+/-- naugraph.c's static union `nv_arg` of the two argument structs. -/
+abbrev argU : expr := .Evar dense.id.«naugraph:nv_arg» (Tunion dense.id.«nv_args» noattr)
+
+/-- `nv_cells_arg`, the union's member `nv_arg.cells`. -/
+abbrev cellsArg : expr := .Efield argU dense.id.«cells» (Tstruct dense.id.«nv_cells» noattr)
+
+/-- `nv_triv_arg`, the union's member `nv_arg.triv`. -/
+abbrev trivArg : expr := .Efield argU dense.id.«triv» (Tstruct dense.id.«nv_triv» noattr)
 
 /-- `nv_cells_arg.f = e;` -/
 abbrev setField (f : Common.AST.ident) (ty : type) (e : expr) : statement :=
   sk (.Sassign (.Efield cellsArg f ty) e)
+
+/-- `nv_triv_arg.f = e;` -/
+abbrev setFieldT (f : Common.AST.ident) (ty : type) (e : expr) : statement :=
+  sk (.Sassign (.Efield trivArg f ty) e)
+
+/-- The thirteen stores of `refine_trivial`'s arguments into `nv_triv_arg`, then `rest`. -/
+abbrev trivArgs (rest : statement) : statement :=
+  .Ssequence (setFieldT dense.id.«g» (tptr tulong) (.Etempvar dense.id.«g» (tptr tulong)))
+  (.Ssequence (setFieldT dense.id.«lab» (tptr tint) (pi dense.id.«lab»))
+  (.Ssequence (setFieldT dense.id.«ptn» (tptr tint) (pi dense.id.«ptn»))
+  (.Ssequence (setFieldT dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
+  (.Ssequence (setFieldT dense.id.«count» (tptr tint) (pi dense.id.«count»))
+  (.Ssequence (setFieldT dense.id.«active» (tptr tulong) (pv dense.id.«active»))
+  (.Ssequence (setFieldT dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
+  (.Ssequence (setFieldT dense.id.«level» tint (tv dense.id.«level»))
+  (.Ssequence (setFieldT dense.id.«m» tint (tv dense.id.«m»))
+  (.Ssequence (setFieldT dense.id.«n» tint (tv dense.id.«n»))
+  (.Ssequence (setFieldT dense.id.«split1» tint (tv dense.id.«split1»))
+  (.Ssequence (setFieldT dense.id.«hint» tint (tv dense.id.«hint»))
+  (.Ssequence (setFieldT dense.id.«longcode» tlong (.Etempvar dense.id.«longcode» tlong)) rest))))))))))))
+
+/-- `longcode = refine_trivial(&nv_triv_arg); hint = nv_triv_arg.hint;`, through SimplExpr's
+temporary `(idOf 715)`. -/
+abbrev trivCall : statement :=
+  .Ssequence
+    (.Ssequence
+      (sk (.Scall (some (idOf 715))
+        (.Evar dense.id.«refine_trivial» (tfun [tptr (Tstruct dense.id.«nv_triv» noattr)] tlong))
+        [.Eaddrof trivArg (tptr (Tstruct dense.id.«nv_triv» noattr))]))
+      (.Sset dense.id.«longcode» (.Etempvar (idOf 715) tlong)))
+    (sk (.Sset dense.id.«hint» (.Efield trivArg dense.id.«hint» tint)))
 
 /-- The seventeen stores of `refine_cells`'s arguments into `nv_cells_arg`, then `rest`. -/
 abbrev cellsArgs (rest : statement) : statement :=
@@ -347,6 +358,11 @@ abbrev activeLoop : statement :=
         (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«m») tint) .Sskip .Sbreak))
         (sk (.Sassign (aix (tv dense.id.«i»)) (aix (tv dense.id.«i»)))))
       (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
+
+/-- The trivial-splitter pass, outlined: the stores into `nv_triv_arg`, `active`'s words
+stored back to themselves, and the call of `refine_trivial` (`trivArgs`, `activeLoop`,
+`trivCall`). -/
+abbrev trivial : statement := trivArgs (.Ssequence activeLoop trivCall)
 
 abbrev nontrivial : statement :=
   (.Ssequence

@@ -2863,3 +2863,107 @@ def cells_list_rep(original):
 
 CANDIDATES["cellsrep"] = cells_list_rep
 candidate_source = cells_list_rep
+
+
+# Track 2: refine's singleton-splitter pass refine_trivial takes the struct nv_triv, the
+# interface asm/refine_trivial.S implements, as refine_cells takes nv_cells.
+TRIV_PROTO_OLD = """static long
+refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n, int split1,
+       long longcode, int hint, int maxpos);
+"""
+
+TRIV_PROTO_NEW = """/* The state of refine's singleton-splitter pass (refine_trivial). bucket is not used by the
+   pass; it is there for a variant that keeps each cell's end in bucket + (n+2). */
+struct nv_triv
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active;
+    int *bucket;
+    int level,m,n,split1,hint;
+    long longcode;
+};
+
+long refine_trivial(struct nv_triv *a);
+
+"""
+
+TRIV_CALL_OLD = """            packed = refine_trivial(g,lab,ptn,level,numcells,count,active,code,M,n,
+                                    split1,longcode,hint,maxpos);
+            hint = packed / 32768;
+            longcode = packed % 32768;
+"""
+
+TRIV_CALL_NEW = """            nv_triv_arg.g = g; nv_triv_arg.lab = lab; nv_triv_arg.ptn = ptn; nv_triv_arg.numcells = numcells;
+            nv_triv_arg.count = count; nv_triv_arg.active = active; nv_triv_arg.bucket = bucket;
+            nv_triv_arg.level = level; nv_triv_arg.m = M; nv_triv_arg.n = n; nv_triv_arg.split1 = split1;
+            nv_triv_arg.hint = hint; nv_triv_arg.longcode = longcode;
+            for (i = 0; i < M; ++i) active[i] = active[i];
+            longcode = refine_trivial(&nv_triv_arg);
+            hint = nv_triv_arg.hint;
+"""
+
+# refine_cells' and refine_trivial's argument structs share one static block: nv_cells_arg and
+# nv_triv_arg name the two members of the union nv_arg.
+NV_ARG_OLD = "static struct nv_cells nv_cells_arg;\n\n"
+NV_ARG_NEW = ("union nv_args\n{\n    struct nv_cells cells;\n    struct nv_triv triv;\n};\n\n"
+              "static union nv_args nv_arg;\n#define nv_cells_arg (nv_arg.cells)\n"
+              "#define nv_triv_arg (nv_arg.triv)\n")
+
+TRIV_FN_OLD_HEAD = """static long
+refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n, int split1,
+       long longcode, int hint, int maxpos)
+{
+    int c1,c2,labc1,cell1,cell2;
+    set *gptr;
+    int prev,next;
+
+"""
+
+TRIV_FN_NEW_HEAD = """long
+refine_trivial(struct nv_triv *a)
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active;
+    int level,m,n,split1,hint;
+    long longcode;
+    int c1,c2,labc1,cell1,cell2;
+    set *gptr;
+    int prev,next;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
+    active = a->active; level = a->level; m = a->m; n = a->n; split1 = a->split1;
+    hint = a->hint; longcode = a->longcode;
+
+"""
+
+
+def cells_list_triv(original):
+    """cellsrep with refine_trivial taking `struct nv_triv *` (the interface of
+    asm/refine_trivial.S) through the static nv_triv_arg, like refine_cells. nv_triv_arg and
+    nv_cells_arg are the two members of one static union, so refine keeps a single argument
+    block (the proofs' `CellsOk` and write sets are unchanged). refine stores the
+    fields and active's words back to themselves before the call, refine_trivial writes hint
+    back and returns longcode (no packing), and tests and sets bits by shifts (NV_IS, NV_ADD)
+    instead of the bit table. This is c/opt/naugraph.c on opt/track2."""
+    text = cells_list_rep(original)
+    text = replace_once(text, NV_ARG_OLD, "")
+    text = replace_once(text, TRIV_PROTO_OLD, TRIV_PROTO_NEW + NV_ARG_NEW)
+    text = replace_once(text, "    long longcode,packed;\n", "    long longcode;\n")
+    text = replace_once(text, TRIV_CALL_OLD, TRIV_CALL_NEW)
+    a = text.index(TRIV_FN_OLD_HEAD)
+    b = text.index("    return (long)hint * 32768 + longcode;\n}\n", a)
+    body = text[a + len(TRIV_FN_OLD_HEAD):b]
+    body = replace_once(body, "if (ISELEMENT(gptr,labc1))", "if (NV_IS(gptr,labc1))")
+    body = replace_once(body, "if (ISELEMENT(active,cell1) ||", "if (NV_IS(active,cell1) ||")
+    body = replace_once(body, "ADDELEMENT(active,c1);", "NV_ADD(active,c1);")
+    body = replace_once(body, "ADDELEMENT(active,cell1);", "NV_ADD(active,cell1);")
+    return (text[:a] + TRIV_FN_NEW_HEAD + body + "    a->hint = hint;\n    return longcode;\n}\n"
+            + text[b + len("    return (long)hint * 32768 + longcode;\n}\n"):])
+
+
+CANDIDATES["cellstriv"] = cells_list_triv
+candidate_source = cells_list_triv

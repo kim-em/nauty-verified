@@ -45,23 +45,23 @@ abbrev cellLoopTL : statement :=
           (.Ssequence pruneG
             (.Ssequence (sk (.Sset dense.id.«c1» (tv dense.id.«cell1»)))
               (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»)))
-                (.Ssequence (swapLoopG D0)
-                  (.Ssequence (trivSplitG D0 (idOf 704) (idOf 703)) relinkT))))))))
+                (.Ssequence (swapLoopG DT)
+                  (.Ssequence (trivSplitG DT (idOf 704) (idOf 703)) relinkT))))))))
     (sk (.Sset dense.id.«cell1» (tv dense.id.«next»)))
 
-/-- `refine_trivial`'s body. -/
+/-- `refine_trivial`'s body after the loads. -/
 abbrev trivialBodyL : statement :=
   .Ssequence
     (sk
       (.Sset dense.id.«gptr»
         (.Ebinop .Oadd
           (.Ecast (Set.pv dense.id.«g») (tptr tulong))
-          (.Ebinop .Omul D0.mE (.Ecast (ix dense.id.«lab» (tv dense.id.«split1»)) tulong) tulong)
+          (.Ebinop .Omul DT.mE (.Ecast (ix dense.id.«lab» (tv dense.id.«split1»)) tulong) tulong)
           (tptr tulong))))
     (.Ssequence (sk (.Sset dense.id.«prev» (ci 0 tint)))
-      (.Ssequence (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopTL) calleeRet))
+      (.Ssequence (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopTL) trivTail))
 
-theorem callee_bodyL : dense.body.«naugraph:refine_trivial» = trivialBodyL := rfl
+theorem callee_bodyL : dense.body.refine_trivial = trivLoads trivialBodyL := rfl
 
 set_option linter.unusedSimpArgs false
 
@@ -185,9 +185,9 @@ theorem wp_relinkT {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat}
 
 /-- The pass invariant with the list: `count` holds the list for the current partition,
 valid before `p` with `prev` the last listed start, and from `p` on. -/
-def PassInvL {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
+def PassInvL {n : Nat} (lb le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (v0 : Nat) (R : RefineSt n) (p : Nat) (stc : RefineSt n) : Prop :=
-  PassInv le m0 m L ctx st0 v0 R p stc ∧ ∃ (prev : Nat) (v : Nat → val), PTree.get dense.id.prev le = some (.Vint (ir prev)) ∧
+  PassInv lb le m0 m L ctx st0 v0 R p stc ∧ ∃ (prev : Nat) (v : Nat → val), PTree.get dense.id.prev le = some (.Vint (ir prev)) ∧
     ArrayAt m .Mint32 L.bc L.cb v n ∧ IntArr v ∧
     CellList.PassL (fun j => dec (v j)) stc.ptn L.level n prev p
 
@@ -201,10 +201,10 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
     (hA : tA = idOf 704) (hB : tB = idOf 703)
     {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
-    (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
-    (hI : PassInvL le m0 m L ctx st0 v0 R 0 stc)
+    {lb : temp_env} (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
+    (hI : PassInvL lb le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
-    (hQ : ∀ le' m', PassInvL le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
+    (hQ : ∀ le' m', PassInvL lb le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
     Wp xi ge f cellLoopTL Q empty_env le m := by
   subst hA hB
   have hAB : idOf 704 ≠ idOf 703 := by decide
@@ -219,11 +219,11 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
   have hend0 : st0.ptn[n - 1]! ≤ L.level := by have := hok0.ptnEnd; rwa [hsz0] at this
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c stc, v = n - c ∧ PTree.get dense.id.cell1 le' = some (.Vint (ir c)) ∧
-      PassInvL le' m0 m' L ctx st0 v0 R c stc
+      PassInvL lb le' m0 m' L ctx st0 v0 R c stc
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c nx stc, c < nx ∧ nx ≤ n ∧ v = n - c ∧
       PTree.get dense.id.next le' = some (.Vint (ir nx)) ∧
-      PassInvL le' m0 m' L ctx st0 v0 R nx stc
+      PassInvL lb le' m0 m' L ctx st0 v0 R nx stc
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, 0, stc, rfl, hc, hI⟩
   · rintro v t e' le' m' ⟨rfl, rfl, c, stc, rfl, hc, hP, prev, cv, hprev, hcv, hiv, hL⟩
     have ht := hP.tmp
@@ -250,7 +250,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         rw [← hle0]; exact temps_gso _ _ hz
       have hnext0 : PTree.get dense.id.next le0 = some (.Vint (ir nx)) := by
         rw [← hle0]; exact temps_gss _ _ _
-      have ht0 : Tmp le0 L stc := ht.temps fun x hx => ho0 x (by
+      have ht0 : TmpB lb le0 L stc := ht.temps fun x hx => ho0 x (by
         rintro rfl; rcases hx with hx | hx | hx | hx <;> revert hx <;> decide)
       have hc0 : PTree.get dense.id.cell1 le0 = some (.Vint (ir c)) := by rw [ho0 _ (by decide)]; exact hc
       have hspec := Spec.cellEnd_spec hsz0 hcn hend0
@@ -282,7 +282,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         rw [ho1 _ (by decide)]; exact hnext0
       have hprev1 : PTree.get dense.id.prev le1 = some (.Vint (ir prev)) := by
         rw [ho1 _ (by decide), ho0 _ (by decide)]; exact hprev
-      have ht1 : Tmp le1 L stc := ht0.temps fun x hx => ho1 x (by
+      have ht1 : TmpB lb le1 L stc := ht0.temps fun x hx => ho1 x (by
         rcases hx with hx | rfl | rfl | rfl
         · intro h; subst h; revert hx; decide
         all_goals decide)
@@ -297,17 +297,17 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         have hsing : stc.ptn[c]! ≤ L.level := by rw [hP.agree c (Nat.le_refl _) hcn]; exact hstop
         rw [CellList.trivialCell_id] at hR
         -- the state at `nx`
-        have hJ : ∀ le2 m2, PassInv le2 m0 m2 L ctx st0 v0 R nx stc →
+        have hJ : ∀ le2 m2, PassInv lb le2 m0 m2 L ctx st0 v0 R nx stc →
             (∃ (prev : Nat) (v : Nat → val), PTree.get dense.id.prev le2 = some (.Vint (ir prev)) ∧
               ArrayAt m2 .Mint32 L.bc L.cb v n ∧ IntArr v ∧
               CellList.PassL (fun j => dec (v j)) stc.ptn L.level n prev nx) →
             PTree.get dense.id.next le2 = some (.Vint (ir nx)) →
             J (n - c) E0 empty_env le2 m2 := fun le2 m2 h1 h2 h3 =>
           ⟨rfl, rfl, c, nx, stc, hcnx, hnxn, rfl, h3, h1, h2⟩
-        have hPn : ∀ le2 m2, Tmp le2 L stc → (∃ aw, Mem m2 L ctx stc aw) →
+        have hPn : ∀ le2 m2, TmpB lb le2 L stc → (∃ aw, Mem m2 L ctx stc aw) →
             Unch m0 m2 L.writesC → Alloc.KeepA m0 m2 →
             PTree.get dense.id.gptr le2 = PTree.get dense.id.gptr le' →
-            PassInv le2 m0 m2 L ctx st0 v0 R nx stc := fun le2 m2 h1 h2 h3 h4 h5 =>
+            PassInv lb le2 m0 m2 L ctx st0 v0 R nx stc := fun le2 m2 h1 h2 h3 h4 h5 =>
           { hP with
             mem := h2, unch := h3, keep := h4, tmp := h1
             gptr := by rw [h5]; exact hP.gptr
@@ -363,7 +363,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         have hok' := hP.ok
         have hlsz : stc.lab.size = n := hok'.labSize
         wp_step
-        refine wp_swap D0_sem (v := v0) True.intro hm.graph hv0 hok.Mlt hok.nM hm.bit (hok.ne 0 1 (by omega))
+        refine wp_swap DT_sem (v := v0) True.intro hm.graph hv0 hok.Mlt hok.nM hm.bit (hok.ne 0 1 (by omega))
           (hok.ne 1 16 (by omega)).symm rfl hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
           (Nat.le_of_lt hlt) hen'
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr), ho0 _ (by decide)]; exact hP.gptr)
@@ -388,13 +388,13 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
             (hm.act.unch hu3 (nl 5 (by omega) (by simp [Loc.blocks]))) hm.actRep
             ⟨cv', hcv'.unch hu3 (nl 4 (by omega) (by simp [Loc.blocks]))⟩
         have hcv3 := hcv.unch hu3 (nl 4 (by omega) (by simp [Loc.blocks]))
-        have htL : Tmp le3 L stL := (ht1.temps fun x hx => ho13 x
+        have htL : TmpB lb le3 L stL := (ht1.temps fun x hx => ho13 x
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))).congr
             rfl rfl rfl
         wp_step
-        refine wp_trivSplit D0_sem hsA hsB hAB True.intro hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
+        refine wp_trivSplit DT_sem hsA hsB hAB True.intro hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
           (by rw [ho13 _ (by scr) (by scr) (by scr)]; exact hc1)
           (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
           hc13 hc23 ?_
@@ -453,7 +453,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         intro le5 m5 p' v' hp5 hcv5 hu5 hk5 ho5 hyes hno
         have hm5 : Mem m5 L ctx (trivialCell L.level ctx.g[v0]! c en stc) aw4 :=
           Mem.setCnt hok hm4 hu5 hcv5
-        have hT5 : Tmp le5 L (trivialCell L.level ctx.g[v0]! c en stc) :=
+        have hT5 : TmpB lb le5 L (trivialCell L.level ctx.g[v0]! c en stc) :=
           ht4.temps fun x hx => ho5 x (by
             rintro rfl; rcases hx with hx | hx | hx | hx <;> revert hx <;> decide)
         have hlist : CellList.PassL (fun j => dec (v' j)) (trivialCell L.level ctx.g[v0]! c en stc).ptn
@@ -531,15 +531,17 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
 /-! ## `refine_trivial` with the list -/
 
 theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
-    {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {le0 le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat}
-    (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
+    (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : TmpB le0 le L st)
     (hi : StInv n L st) (hnc : st.numcells < n)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hx : CntList L m st)
-    (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
+    (hQ : ∀ le' m', (∃ aw', Mem m' L ctx (refineTrivial ctx L.level split1 st) aw') →
+      TmpB le0 le' L (refineTrivial ctx L.level split1 st) →
+      StInv n L (refineTrivial ctx L.level split1 st) →
       CntList L m' (refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writesC → Alloc.KeepA m m' → Wp xi ge f calleeRet Q empty_env le' m') :
+      Unch m m' L.writesC → Alloc.KeepA m m' → Wp xi ge f trivTail Q empty_env le' m') :
     Wp xi ge f trivialBodyL Q empty_env le m := by
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -555,7 +557,7 @@ theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
       some (.Vlong (lr (st.lab[split1]! : Int))) := by
     rw [Exec.evalExpr, hle]
     simp only [ints, typeof, cop, cast_int_long_ir (a := (st.lab[split1]! : Int)) ⟨by omega, by omega⟩]
-  obtain ⟨hmE, hmT⟩ := D0_sem.mE (e := empty_env) (le := le) (m := m) True.intro ht.m
+  obtain ⟨hmE, hmT⟩ := DT_sem.mE (e := empty_env) (le := le) (m := m) True.intro ht.m
   rw [Exec.evalExpr, e1, Exec.evalExpr, hmE, e3]
   have hMlt := hok.Mlt
   simp only [hmT]
@@ -590,106 +592,84 @@ theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
         code := hi.code }, 0, cv, by rw [temps_gso _ _ (by decide), temps_gss]; rfl, hcv, hiv, CellList.PassL.init hL⟩
     (by rw [temps_gss]; rfl) ?_
   rintro le' m' ⟨hP, prev, cv', -, hcv', hiv', hL'⟩
-  obtain ⟨aw', hm'⟩ := hP.mem
-  exact hQ le' m' ⟨aw', hm', hP.tmp,
+  exact hQ le' m' hP.mem hP.tmp
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
-      maxpos := hP.maxpos, code := hP.code }⟩ ⟨cv', hcv', hiv', CellList.PassL.done (by omega) hL'⟩ hP.unch hP.keep
+      maxpos := hP.maxpos, code := hP.code } ⟨cv', hcv', hiv', CellList.PassL.done (by omega) hL'⟩
+    hP.unch hP.keep
 
-/-- `refine_trivial`'s specification: the pass is `refineTrivial`, the result packs its
-`hint` and `longcode`, and `count` keeps the list of cells. -/
-def trivialSpecL {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
+local notation "N" => Block.nvCellsArg
+
+/-- `refine_trivial`'s specification, as `refine`'s call uses it: called on `nv_triv_arg`
+holding `refine`'s state (`trivFields`), with `nv_arg` writable, the function returns the
+pass `refineTrivial`'s code and leaves its `hint` in the struct (offset 72); memory holds
+the pass's state, `count` keeps the list of cells, and only the pass's blocks and the
+struct's changed. -/
+def trivSpec {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
     (aw : Nat → Lib.Integers.int64) (split1 : Nat) : FunSpec where
-  pre args m := args = trivialArgs L st split1 ∧ Ok n L ∧ Mem m L ctx st aw ∧ StInv n L st ∧
-    st.numcells < n ∧ split1 < n ∧ CntList L m st
+  pre args m := args = [.Vptr N Ptrofs.zero] ∧ FieldsAt m (trivFields L st split1) ∧
+    CellsOk m ∧ Ok n L ∧ Mem m L ctx st aw ∧ StInv n L st ∧ st.numcells < n ∧ split1 < n ∧
+    CntList L m st
   post _ m t v m' := t = E0 ∧
-    v = .Vlong (lr (((refineTrivial ctx L.level split1 st).hint * 32768 +
-      (refineTrivial ctx L.level split1 st).longcode : Nat) : Int)) ∧
+    v = .Vlong (lr (refineTrivial ctx L.level split1 st).longcode) ∧
     (∃ aw', Mem m' L ctx (refineTrivial ctx L.level split1 st) aw') ∧
-    StInv n L (refineTrivial ctx L.level split1 st) ∧ Unch m m' L.writesC ∧ Alloc.KeepA m m' ∧
-    CntList L m' (refineTrivial ctx L.level split1 st)
+    StInv n L (refineTrivial ctx L.level split1 st) ∧
+    CntList L m' (refineTrivial ctx L.level split1 st) ∧
+    Mem.load .Mint32 m' N (zOfInt 72) = some (.Vint (ir (refineTrivial ctx L.level split1 st).hint)) ∧
+    Unch m m' (fun z => L.writesC z ∨ z = N) ∧ Alloc.KeepA m m'
 
-theorem refineTrivial_satisfiesL {n : Nat} (L : Loc) (ctx : Ctx n)
+/-- `refine_trivial` is not a recorded function: it has `refine_cells`'s parameter names, so
+the default check of `satisfies_internal` fails, but its temporaries differ. -/
+theorem trivial_unrecorded : Unrecorded dense.fn.refine_trivial := by
+  intro R hR eq
+  have h : (recordedFunctions.all fun R => R.fn.fn_temps.map Prod.fst !=
+      dense.fn.refine_trivial.fn_temps.map Prod.fst) = true := by decide +kernel
+  have := List.all_eq_true.mp h R hR
+  simp [eq] at this
+
+theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
-    Satisfies xi ge (.Internal dense.fn.«naugraph:refine_trivial») (trivialSpecL L ctx st aw split1) := by
+    Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpec L ctx st aw split1) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = trivialEntry L st split1 ∧ m = m₀) ?_ ?_
+    e = empty_env ∧ le = trivEntry ∧ m = m₀) ?_ ?_
+    (record := fun R hR eq => absurd eq (trivial_unrecorded R hR))
   · rintro args m ⟨rfl, -⟩
-    refine ⟨empty_env, trivialEntry L st split1, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
+    refine ⟨empty_env, trivEntry, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hok, hm, hi, hnc, hsp, hx⟩
+  · rintro args m₀ ⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [dense.fn.«naugraph:refine_trivial».fn_body_eq, callee_bodyL]
-    have ht : Tmp (trivialEntry L st split1) L st := by
-      constructor <;> rfl
-    have hs1 : PTree.get dense.id.split1 (trivialEntry L st split1) = some (.Vint (ir split1)) := rfl
-    have hhn := hok.nlt
-    refine wp_trivialBodyL _ hok hm ht hi hnc hs1 hsp hx ?_
-    intro le' m' ⟨aw', hm', ht', hi'⟩ hx' hu hk
+    rw [dense.fn.refine_trivial.fn_body_eq, callee_bodyL]
+    refine wp_trivLoads hf ?_
+    refine wp_trivialBodyL _ hok hm (trivLoaded_tmp L st split1) hi hnc rfl hsp hx ?_
+    intro le' m' ⟨aw', hm'⟩ ht' hi' hx' hu hk
+    have hC' : CellsOk m' := hC.unch hu (by
+      have D := hok.distinct
+      rintro ((h | h | h | h) | h)
+      · exact pw_ne D 1 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne D 2 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne D 3 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne D 5 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact pw_ne D 4 19 (by decide) (by simp [Loc.blocks]) h.symm)
     have hh := hi'.hint
+    have hhn := hok.nlt
+    wp_step
+    refine wp_storeHint (h := (refineTrivial ctx L.level split1 st).hint) ht'.a ht'.hint hC' ?_
+    intro m'' hst
+    simp only [seqPost, Post.after, E0_append]
+    have hu2 : Unch m' m'' (· = N) := Unch.store hst rfl
     wp_step; wp_step
-    apply wp_return_some (v := .Vlong (lr (((refineTrivial ctx L.level split1 st).hint * 32768 +
-      (refineTrivial ctx L.level split1 st).longcode : Nat) : Int)))
-    · simp only [Exec.evalExpr, ht'.hint, ht'.longcode, typeof, cop]
-      rw [pack_eq (by omega)]
-    · simp only [typeof, dense.fn.«naugraph:refine_trivial».fn_return_eq, cop]
+    apply wp_return_some (v := .Vlong (lr (refineTrivial ctx L.level split1 st).longcode))
+    · simp only [Exec.evalExpr, ht'.longcode]
+    · simp only [typeof, dense.fn.refine_trivial.fn_return_eq, cop]
       rfl
-    · exact Nextelement.free_empty m'
-    · exact ⟨rfl, rfl, ⟨aw', hm'⟩, hi', hu, hk, hx'⟩
-
-/-- `refine`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`, and keeps
-the list of cells in `count`. -/
-theorem wp_trivial : TrivialPass xi := by
-  intro n Q le m L ctx st aw split1 hok hm ht hi hc hnc hs1 hsp hx hQ
-  have hnl := hok.nlt
-  have hMl := hok.Mlt
-  wp_step; wp_step; wp_step; wp_step
-  refine wp_call (vf := .Vptr Block.refineTrivial Ptrofs.zero) (targs := trivialArgTys)
-    (tres := tlong) (cc := cc_default) _ (trivialSpecL L ctx st aw split1)
-    (refineTrivial_satisfiesL L ctx st aw split1) ?_ ?_ ?_ ?_ type_refineTrivial
-    ⟨rfl, hok, hm, hi, hnc, hsp, hx⟩ ?_
-  · rfl
-  · simp only [Exec.evalExpr, Exec.lvalOfVar,
-      show PTree.get dense.id.«naugraph:refine_trivial» (empty_env : env) = none from rfl,
-      find_refineTrivial, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
-  · simp only [Exec.evalExprlist, Exec.evalExpr, ht.g, ht.lab, ht.ptn, ht.level, ht.numcells,
-      ht.count, ht.active, ht.code, ht.m, ht.n, hs1, ht.longcode, ht.hint, ht.maxpos, typeof,
-      cop, trivialArgs]
-  · simp [Genv.find_funct, funct_refineTrivial]
-  rintro t v m' ⟨rfl, rfl, ⟨aw', hm'⟩, hi', hu, hk, hx'⟩
-  let st' := refineTrivial ctx L.level split1 st
-  have hh : st'.hint < n := hi'.hint
-  have hcode : st'.longcode < 32768 := refineTrivial_code ctx L.level split1 st hc
-  have hp : st'.hint * 32768 + st'.longcode < 2 ^ 62 := by omega
-  obtain ⟨hdiv, hmod⟩ := divs_mods_32768 hp
-  have hq : (st'.hint * 32768 + st'.longcode) / 32768 = st'.hint := by omega
-  have hr : (st'.hint * 32768 + st'.longcode) % 32768 = st'.longcode := by omega
-  simp only [set_opttemp, seqPost, Post.after, E0_append]
-  wp_step
-  simp only [temps_gss]
-  simp only [seqPost, Post.after, E0_append]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, temps_gss, typeof, cop]
-  rw [hdiv, hq, repr_unsigned_lr (by omega)]
-  simp only [seqPost, Post.after, E0_append]
-  wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, typeof, cop]
-  rw [temps_gso _ _ (by decide), temps_gss]
-  simp only [typeof, cop]
-  rw [hmod, hr]
-  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hx' hu hk
-  refine ht.update (fun x hx => ?_) (temps_gss _ _ _)
-    (by rw [temps_gso _ _ (by decide), temps_gss])
-    (by
-      rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
-        temps_gso _ _ (by decide), refineTrivial_maxpos]
-      exact ht.maxpos)
-  simp only [args, List.mem_cons, List.mem_nil_iff, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp (config := {decide := true}) only [temps_gso]
+    · exact Nextelement.free_empty m''
+    · refine ⟨rfl, rfl, ⟨aw', hm'.unchN hok hu2⟩, hi', ?_, ?_, ?_,
+        hk.trans (Alloc.KeepA.store hst (by decide))⟩
+      · obtain ⟨v, hv, hiv, hl⟩ := hx'
+        exact ⟨v, hv.unch hu2 (pw_ne hok.distinct 4 19 (by decide) (by simp [Loc.blocks])), hiv, hl⟩
+      · rw [Mem.load_store_same _ _ _ _ _ _ hst]; rfl
+      · exact (hu.mono fun _ h => .inl h).trans (hu2.mono fun _ h => .inr h)
 
 end NautyVerified.Proofs.Refine

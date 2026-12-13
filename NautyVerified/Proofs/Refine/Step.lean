@@ -163,16 +163,17 @@ theorem Plain.unch {n : Nat} {L : Loc} {m m' : mem} {S : block → Prop} (h : Pl
   obtain ⟨⟨c, hc'⟩, ⟨w, hw'⟩, ⟨b, hb'⟩, hC⟩ := h
   exact ⟨⟨c, hc'.unch hu hc⟩, ⟨w, hw'.unch hu hW⟩, ⟨b, hb'.unch hu hB⟩, hC.unch hu hN⟩
 
-/-- The trivial-splitter pass, as `Refine/Trivial.lean` proves it. -/
+/-- The trivial-splitter pass, as `Refine/TrivCall.lean` proves it: the call of
+`refine_trivial` on `nv_triv_arg`. -/
 def TrivialPass (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat},
-    Ok n L → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.longcode < 32768 →
+    Ok n L → Mem m L ctx st aw → Plain n L m → Tmp le L st → StInv n L st → st.longcode < 32768 →
     st.numcells < n → PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     CntList L m st →
-    (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      CntList L m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writesC → Alloc.KeepA m m' →
-      Q.normal E0 empty_env le' m') →
+    (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) → Plain n L m' →
+      CntList L m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writesN →
+      Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
     Wp xi ge dense.fn.refine trivial Q empty_env le m
 
 /-- The nontrivial-splitter pass, as `Refine/CellsCall.lean` proves it. -/
@@ -246,7 +247,7 @@ def TrivialPassAt (xi : ExternalCalls) (f : function) (tr : statement) {n : Nat}
     Mem m L ctx st aw → Tmp le L st → StInv n L st → st.longcode < 32768 → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n → X m st →
     (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      X m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writes → Alloc.KeepA m m' →
+      X m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writesN → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') →
     Wp xi ge f tr Q empty_env le m
 
@@ -343,7 +344,7 @@ theorem wp_iterG {D : Dialect} (hD : D.Sem) {f : function} {tr ntr : statement} 
     have : refineStep ctx L.level s st = refineTrivial ctx L.level s st2 := by
       simp only [refineStep]; rw [ite_eq_left (by simp [en, ← hse])]
     refine hT hm2 ht3 hi2 (mash_lt _ _) hnc hs1'' hsn hx2 fun le' m' hd hx' hu hk =>
-      hQ' le' m' (by rw [this]; exact hd) (by rw [this]; exact hx') (hu.mono fun _ h => .inl h) hk
+      hQ' le' m' (by rw [this]; exact hd) (by rw [this]; exact hx') hu hk
   · rw [ite_eq_right (by simp; omega)]
     have : refineStep ctx L.level s st = refineNontrivial ctx L.level s en st2 := by
       simp only [refineStep]; rw [ite_eq_right (by simpa [en] using hse)]
@@ -391,11 +392,8 @@ theorem CntList.ints {n : Nat} {L : Loc} {m : mem} {st : RefineSt n} (h : CntLis
 
 theorem trivialAt (hT : TrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok : Ok n L) :
     TrivialPassAt xi dense.fn.refine trivial L ctx (RX L) :=
-  fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx.1 fun le' m' hd hc' hu hk =>
-    hQ le' m' hd ⟨hc', hc'.ints, (hx.2.2.1.elim fun w hw => ⟨w, hw.unch hu (notWC hok).1⟩),
-      (hx.2.2.2.1.elim fun b hb => ⟨b, hb.unch hu (notWC hok).2.1⟩),
-      hx.2.2.2.2.unch hu (notWC hok).2.2⟩
-      (hu.mono fun _ h => L.writesC_writes h) hk
+  fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm hx.2 ht hi hc hnc hs hsp hx.1
+    fun le' m' hd hp hc' hu hk => hQ le' m' hd ⟨hc', hp⟩ hu hk
 
 theorem nontrivialAt (hN : NontrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok : Ok n L)
     (hcS : L.M ≤ L.capS) : NontrivialPassAt xi dense.fn.refine nontrivial L ctx (RX L) :=

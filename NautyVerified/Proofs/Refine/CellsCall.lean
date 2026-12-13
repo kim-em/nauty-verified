@@ -470,44 +470,8 @@ theorem regionsOk_cells {n : Nat} {m : mem} {L : Loc} {ctx : Ctx n} {st : Refine
 
 /-! ## After the call -/
 
-theorem nN {L : Loc} {g : block} (hw : ¬ L.writes g) (hn : g ≠ N) : ¬ L.writesN g :=
-  fun h => h.elim hw hn
-
 open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Graph (GraphAt)
-
-/-- `Mem` after `refine_cells`. -/
-theorem Mem.frameN {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st st' : RefineSt n}
-    {aw aw' : Nat → Lib.Integers.int64} (hok : Ok n L) (hm : Mem m L ctx st aw)
-    (hu : Unch m m' L.writesN) (hkW : Keep m m' L.bW) (hkS : Keep m m' L.bS) (hkB : Keep m m' L.bB)
-    (hl : ArrayAt m' .Mint32 L.bl L.lb (ints st'.lab) n)
-    (hp : ArrayAt m' .Mint32 L.bp L.pb (ints st'.ptn) n)
-    (hn : ArrayAt m' .Mint32 L.bn L.nb (fun _ => .Vint (ir st'.numcells)) 1)
-    (ha : ArrayAt m' .Mint64 L.ba L.ab (longs aw') L.M)
-    (har : SetRep (fun w => bv64 (aw' w)) L.M st'.active)
-    (hc : ∃ v, ArrayAt m' .Mint32 L.bc L.cb v n) : Mem m' L ctx st' aw' :=
-  have d := hok.wd
-  have D := hok.distinct
-  { graph := ⟨hm.graph.arr.unch hu (nN (notW_bg d) (pw_ne D 0 19 (by decide) (by simp [Loc.blocks]))), hm.graph.rep⟩
-    lab := hl
-    ptn := hp
-    nc := hn
-    act := ha
-    actRep := har
-    cnt := hc
-    dW := hm.dW.keep hu (nN (notW_glob d.bl_g0 d.bp_g0 d.bn_g0 d.bc_g0 d.ba_g0 d.bW_g0 d.bS_g0 d.bB_g0) (pw_ne D 10 19 (by decide) (by simp [Loc.blocks])))
-      (nN (notW_glob d.bl_g1 d.bp_g1 d.bn_g1 d.bc_g1 d.ba_g1 d.bW_g1 d.bS_g1 d.bB_g1) (pw_ne D 11 19 (by decide) (by simp [Loc.blocks]))) fun _ => hkW
-    dS := hm.dS.keep hu (nN (notW_glob d.bl_g2 d.bp_g2 d.bn_g2 d.bc_g2 d.ba_g2 d.bW_g2 d.bS_g2 d.bB_g2) (pw_ne D 12 19 (by decide) (by simp [Loc.blocks])))
-      (nN (notW_glob d.bl_g3 d.bp_g3 d.bn_g3 d.bc_g3 d.ba_g3 d.bW_g3 d.bS_g3 d.bB_g3) (pw_ne D 13 19 (by decide) (by simp [Loc.blocks]))) fun _ => hkS
-    dB := hm.dB.keep hu (nN (notW_glob d.bl_g4 d.bp_g4 d.bn_g4 d.bc_g4 d.ba_g4 d.bW_g4 d.bS_g4 d.bB_g4) (pw_ne D 14 19 (by decide) (by simp [Loc.blocks])))
-      (nN (notW_glob d.bl_g5 d.bp_g5 d.bn_g5 d.bc_g5 d.ba_g5 d.bW_g5 d.bS_g5 d.bB_g5) (pw_ne D 15 19 (by decide) (by simp [Loc.blocks]))) fun _ => hkB
-    bit := hm.bit.unch hu
-      (nN (notW_glob d.bl_g6 d.bp_g6 d.bn_g6 d.bc_g6 d.ba_g6 d.bW_g6 d.bS_g6 d.bB_g6) (pw_ne D 16 19 (by decide) (by simp [Loc.blocks])))
-    bytes := BytecountTable.unch hm.bytes hu
-      (nN (notW_glob d.bl_g7 d.bp_g7 d.bn_g7 d.bc_g7 d.ba_g7 d.bW_g7 d.bS_g7 d.bB_g7) (pw_ne D 17 19 (by decide) (by simp [Loc.blocks])))
-    left := LeftbitTable.unch hm.left hu
-      (nN (notW_glob d.bl_g8 d.bp_g8 d.bn_g8 d.bc_g8 d.ba_g8 d.bW_g8 d.bS_g8 d.bB_g8) (pw_ne D 18 19 (by decide) (by simp [Loc.blocks]))) }
-
 
 theorem arr32_after {m m' : mem} {b : block} {ofs : ptrofs} {k : Nat} {f : Nat → Int} {vals : Nat → val}
     (hold : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals k)
@@ -783,9 +747,7 @@ theorem wp_cellsCall
   · simp only [Exec.evalExpr, Exec.lvalOfVar,
       show PTree.get dense.id.refine_cells (empty_env : env) = none from rfl,
       find_refineCells, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
-  · simp only [Exec.evalExprlist, Exec.evalExpr, Exec.evalLvalue, Exec.lvalOfVar,
-      show PTree.get dense.id.«naugraph:nv_cells_arg» (empty_env : env) = none from rfl,
-      find_nvCellsArg, typeof]
+  · simp only [Exec.evalExprlist, Exec.evalExpr, lval_cellsArg, typeof]
     rfl
   · simp [Genv.find_funct, funct_refineCells]
   rintro t v m' ⟨rfl, hcert⟩
@@ -807,7 +769,7 @@ theorem wp_cellsCall
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
     (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
   simp only [args, List.mem_cons, List.mem_nil_iff, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp (config := {decide := true}) only [temps_gso]
 
 /-- `for (i = 0; i < m; ++i) active[i] = active[i];` and then the call of `refine_cells`. -/
@@ -858,22 +820,6 @@ theorem wp_activeCall
   intro le' m' hD hpl hcl hu hk
   exact hQ le' m' hD hpl hcl ((hu5.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
     (hk5.trans hk)
-
-/-- `Mem` survives stores into `nv_cells_arg`. -/
-theorem Mem.unchN {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} (hok : Ok n L) (hm : Mem m L ctx st aw)
-    (hu : Unch m m' (· = N)) : Mem m' L ctx st aw := by
-  have D := hok.distinct
-  obtain ⟨cv, hcv⟩ := hm.cnt
-  exact Mem.frameN hok hm (hu.mono fun _ h => .inr h)
-    (Keep.unch hu (pw_ne D 7 19 (by decide) (by simp [Loc.blocks])))
-    (Keep.unch hu (pw_ne D 8 19 (by decide) (by simp [Loc.blocks])))
-    (Keep.unch hu (pw_ne D 9 19 (by decide) (by simp [Loc.blocks])))
-    (hm.lab.unch hu (pw_ne D 1 19 (by decide) (by simp [Loc.blocks])))
-    (hm.ptn.unch hu (pw_ne D 2 19 (by decide) (by simp [Loc.blocks])))
-    (hm.nc.unch hu (pw_ne D 3 19 (by decide) (by simp [Loc.blocks])))
-    (hm.act.unch hu (pw_ne D 5 19 (by decide) (by simp [Loc.blocks]))) hm.actRep
-    ⟨cv, hcv.unch hu (pw_ne D 4 19 (by decide) (by simp [Loc.blocks]))⟩
 
 open NautyVerified.Proofs.Alloc (malloced_array)
 
