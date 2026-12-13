@@ -74,6 +74,7 @@ def emit(work, compcert, lean, env, out, variant="dense"):
                             input=str(work/"asm.json"), output=str(work/f"{variant}.s")))
     finally:
         bridge.close()
+    subprocess.run([sys.executable, ROOT/"scripts/align_functions.py", work/f"{variant}.s"], check=True)
     cc = os.environ.get("CC", "cc")
     subprocess.run([cc, "-c", f"{variant}.s", "-o", f"{variant}.o"], cwd=work, check=True)
     subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",

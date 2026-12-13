@@ -3,7 +3,8 @@
 # `NautyVerified.Source.dense.program` (or with --sparse
 # `NautyVerified.Source.sparse.program`), compiled as one program by
 # CompCert4Lean (`nvCompile`), expanded and printed by the CompCert4Lean
-# bridge, then assembled and linked with the I/O functions and CompCert's
+# bridge, with function starts aligned to 64 bytes (scripts/align_functions.py), then
+# assembled and linked with the I/O functions and CompCert's
 # runtime library. With --check, run it on every fixture.
 #
 # Usage: scripts/build_binary.sh COMPCERT4LEAN_CHECKOUT COMPCERT_CHECKOUT OUT_DIR [--sparse] [--check]
@@ -31,6 +32,7 @@ PY
 bridge="$c4l/.lake/prototype/bridge/bridge"
 [ -x "$bridge" ] || { echo "no bridge at $bridge: run scripts/export_csyntax.sh first" >&2; exit 1; }
 COMPCERT_CONFIG="$compcert/compcert.ini" "$bridge" < "$out/print.json" | grep -q '"ok":true'
+python3 "$here/scripts/align_functions.py" "$out/$kind.s"
 cc=${CC:-cc}
 $cc -c "$out/$kind.s" -o "$out/$kind.o"
 $cc -O2 -w -I "$here/c/harness" -c "$here/c/harness/io_stdio.c" -o "$out/io_stdio.o"
