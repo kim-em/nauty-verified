@@ -6,6 +6,7 @@ import Track4.Sp.Fn.Search.Othernode.CompareProc
 import NautyVerified.Spec.NodeBound
 import NautyVerified.Spec.NodeProc
 import Track4.Sp.Fn.Search.SpFacts
+import Track4.Sp.Fn.Search.Othernode.LeafSpec
 
 /-!
 # `othernode0`: the body composition
@@ -56,11 +57,11 @@ def OLeafK (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n)
       Tabs t → Eventually (Proc.step sparseImage) G ⟨⟨t, E.ra⟩, os', none⟩
 
 /-- The leaf side at 442 (`eqlev_first == level`): L15's `oleaf_first_full`. -/
-def OLeafFirst : Prop :=
-  ∀ (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n)
+def OLeafFirst (UA : Prop) (dR : Nat) : Prop :=
+  Dispatch.DispatchBundle UA dR dR → ∀ (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n)
     (chain0 : List TcNode) (level nc code : Nat) (O : List UInt8) (R : Mem 64 → Prop)
     (ct : Int × VSet n × Nat × Search n) (s : MachineData) (os : OS) (G : Proc → Prop),
-    288 ≤ E.D → E.D < 2 ^ 64 → E.r.toNat % 16 = 8 →
+    328 ≤ E.D → E.D < 2 ^ 64 → E.r.toNat % 16 = 8 →
     level < 2 ^ 31 → 1 ≤ level → level ≤ n → nc ≤ n →
     E.t.regs.rdi.toBitVec = S.lab → E.t.regs.rsi.toBitVec = S.ptn →
     E.t.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 level →
@@ -70,6 +71,7 @@ def OLeafFirst : Prop :=
     ct.2.2.2.cosetindex < n →
     (∀ i < n, ct.2.2.2.firstlab[i]! < n) → (∀ u < n, ∃ i < n, ct.2.2.2.firstlab[i]! = u) →
     (∀ i < n, ct.2.2.2.canonlab[i]! < n) → (∀ u < n, ∃ i < n, ct.2.2.2.canonlab[i]! = u) →
+    Fits ctx ct.2.2.2.canong.toRows ct.2.2.2.canonlab ct.2.2.2.samerows →
     ct.2.2.2.eqlevFirst = level →
     OChosen E S ctx false false chain0 level nc code (OutState os.out O ⋆ R) ct s → Tabs s →
     ((Track4.Sp.Hx.classify ctx level nc ct.2.2.2).1 = .internal → ∀ s',
@@ -79,11 +81,11 @@ def OLeafFirst : Prop :=
     Eventually (Proc.step sparseImage) G ⟨⟨s, chunk019.toExecutable.addrOf 442⟩, os, none⟩
 
 /-- The leaf side at 109 (`eqlev_first != level`): L15's `oleaf_full2`. -/
-def OLeafSecond : Prop :=
-  ∀ (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n)
+def OLeafSecond (UA : Prop) (dR : Nat) : Prop :=
+  Dispatch.DispatchBundle UA dR dR → ∀ (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.SparseGraph n)
     (chain0 : List TcNode) (level nc code : Nat) (O : List UInt8) (R : Mem 64 → Prop)
     (ct : Int × VSet n × Nat × Search n) (s : MachineData) (os : OS) (G : Proc → Prop),
-    288 ≤ E.D → E.D < 2 ^ 64 → E.r.toNat % 16 = 8 →
+    328 ≤ E.D → E.D < 2 ^ 64 → E.r.toNat % 16 = 8 →
     level < 2 ^ 31 → 1 ≤ level → level ≤ n → nc ≤ n →
     E.t.regs.rdi.toBitVec = S.lab → E.t.regs.rsi.toBitVec = S.ptn →
     E.t.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 level →
@@ -92,6 +94,7 @@ def OLeafSecond : Prop :=
     ct.2.2.2.gcaFirst < level → ct.2.2.2.gcaCanon < level →
     ct.2.2.2.cosetindex < n →
     (∀ i < n, ct.2.2.2.canonlab[i]! < n) → (∀ u < n, ∃ i < n, ct.2.2.2.canonlab[i]! = u) →
+    Fits ctx ct.2.2.2.canong.toRows ct.2.2.2.canonlab ct.2.2.2.samerows →
     ct.2.2.2.eqlevFirst ≠ level →
     OChosen E S ctx false false chain0 level nc code (OutState os.out O ⋆ R) ct s → Tabs s →
     ((Track4.Sp.Hx.classify ctx level nc ct.2.2.2).1 = .internal → ∀ s',
@@ -257,7 +260,7 @@ statements. -/
 theorem body_other_of {UA : Prop} (dR : Nat) (hdR : dR < 2 ^ 32)
     (hDB : Dispatch.DispatchBundle UA dR dR) {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k)
     (S : SLoc) (level : Nat) (hN : NodesAt dR G S (level + 1))
-    (hLF : OLeafFirst) (hLS : OLeafSecond)
+    (hLF : OLeafFirst UA dR) (hLS : OLeafSecond UA dR)
     (st : Search n) (nc : Nat) (chain : List TcNode) (O : List UInt8) (R : Mem 64 → Prop)
     (ra : Int64) : nodeSpec dR G false S st level nc chain O R ra := by
   intro os t hpre
@@ -305,6 +308,10 @@ theorem body_other_of {UA : Prop} (dR : Nat) (hdR : dR < 2 ^ 32)
       (octP (ctxOf G) level nc st) s4 := by
     rw [← e1]; exact ochosen_congr e2 e3 e4 hsame hA4
   rw [heqf]
+  have hfit : Fits (ctxOf G) (octP (ctxOf G) level nc st).2.2.2.canong.toRows
+      (octP (ctxOf G) level nc st).2.2.2.canonlab (octP (ctxOf G) level nc st).2.2.2.samerows :=
+    ostore_fits (ostore_octP hn0 (by unfold NautyVerified.Spec.SearchInf.nautyInfinity; omega)
+      hnok 100)
   have hK : ONodeK ⟨t, ra, nodeStack n level dR⟩ G S st level nc chain O R os
       (fun σ => σ.exit = none ∧ σ.m.pc = ra ∧
         (fun os t os' s =>
@@ -325,22 +332,22 @@ theorem body_other_of {UA : Prop} (dR : Nat) (hdR : dR < 2 ^ 32)
   have hkret := oleafK_of ⟨t, ra, nodeStack n level dR⟩ G S st level nc chain O R os _ hln hK
   by_cases heq : (octP (ctxOf G) level nc st).2.2.2.eqlevFirst = level
   · rw [if_pos heq]
-    exact hLF ⟨t, ra, nodeStack n level dR⟩ S (ctxOf G) chain level _ _ O R _ s4 os _
+    exact hLF hDB ⟨t, ra, nodeStack n level dR⟩ S (ctxOf G) chain level _ _ O R _ s4 os _
       (by simp only [nodeStack, nodeK]; omega) hED' hcall.1 (by omega) h1 hln hncn' hrdi hrsi hrdx
-      hnc1 hgca.2.2 hec hgca.1 hgca.2.1 hci hfl.1 hfl.2 hcl.1 hcl.2 heq hA4' hT4
+      hnc1 hgca.2.2 hec hgca.1 hgca.2.1 hci hfl.1 hfl.2 hcl.1 hcl.2 hfit heq hA4' hT4
       (fun hc s' hA' hT' => oint_path dR hDB ⟨t, ra, nodeStack n level dR⟩ G S st level nc
         chain O R s' os _ rfl hED' hcall.1 hrdi hrsi hrdx h1 hln hnok hN hc hA' hT' hK) hkret
   · rw [if_neg heq]
-    exact hLS ⟨t, ra, nodeStack n level dR⟩ S (ctxOf G) chain level _ _ O R _ s4 os _
+    exact hLS hDB ⟨t, ra, nodeStack n level dR⟩ S (ctxOf G) chain level _ _ O R _ s4 os _
       (by simp only [nodeStack, nodeK]; omega) hED' hcall.1 (by omega) h1 hln hncn' hrdi hrsi hrdx
-      hnc1 hgca.2.2 hec hgca.1 hgca.2.1 hci hcl.1 hcl.2 heq hA4' hT4
+      hnc1 hgca.2.2 hec hgca.1 hgca.2.1 hci hcl.1 hcl.2 hfit heq hA4' hT4
       (fun hc s' hA' hT' => oint_path dR hDB ⟨t, ra, nodeStack n level dR⟩ G S st level nc
         chain O R s' os _ rfl hED' hcall.1 hrdi hrsi hrdx h1 hln hnok hN hc hA' hT' hK) hkret
 
 /-- **`nodes_spec`'s `hbody`, `othernode0` half**, given the two leaf-side statements. -/
 theorem body_other_at {UA : Prop} (dR : Nat) (hdR : dR < 2 ^ 32)
     (hDB : Dispatch.DispatchBundle UA dR dR) {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k)
-    (S : SLoc) (hLF : OLeafFirst) (hLS : OLeafSecond) :
+    (S : SLoc) (hLF : OLeafFirst UA dR) (hLS : OLeafSecond UA dR) :
     ∀ level, level ≤ n → NodesAt dR G S (level + 1) →
       ∀ st nc chain O R ra, nodeSpec dR G false S st level nc chain O R ra :=
   fun level _ hN => body_other_of dR hdR hDB G S level hN hLF hLS
