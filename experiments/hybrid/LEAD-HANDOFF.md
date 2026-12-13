@@ -85,16 +85,9 @@
 - **Alignment matters for sparse.** Without `.align 64` on refine_sg.S, track 1's 64-byte
   layout cost sparse 5% cycles. link.py now aligns every routine; check_align_diff
   `--insert` checks this.
-- **H2 dom re-check** (`.lake/t2-cl/H2/dom/run.sh`, `results.txt`): about 191 of 621
-  traces were done at handoff time, with 0 mismatches. Its FAILs are 600 s timeouts with
-  empty output.
-
-## Original handoff (first lead)
-
-State at handoff: opt/track2 is at 5e13bd2 plus this file, not pushed. check18 passed
-(`.lake/t2-check18.log`). Both end-to-end theorems are closed. Each has no
-hypotheses, and their only axioms are propext, Classical.choice and Quot.sound:
-
+- **H2 dom re-check** (`.lake/t2-cl/H2/dom/results.txt`) finished. Of the 206 traces, 180
+  pass, covering 4402 records with 0 mismatches. The other 26 hit the 600 s timeout with no
+  output; they are large lattice, paley and similar traces.
 - `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)): ELF
   `b1ad7d33…`, with `nextelement` and `refine_cells` (asm/refine_cells.S) replaced.
 - `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)):
