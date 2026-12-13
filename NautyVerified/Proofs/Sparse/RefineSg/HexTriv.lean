@@ -1,6 +1,4 @@
-import NautyVerified.Proofs.Sparse.RefineSg.HexStack
-import NautyVerified.Proofs.Sparse.RefineSg.HexStarts
-import NautyVerified.Proofs.Sparse.RefineSg.HexSet
+import NautyVerified.Proofs.Sparse.RefineSg.HexCommon
 import NautyVerified.Proofs.Sparse.Refine.Trivial.Model
 
 /-!
@@ -18,26 +16,6 @@ open NautyVerified.Proofs.Sparse.Refine.Trivial (markStep markScan)
 
 variable {n : Nat}
 
-theorem length_le_of_nodup {l : List Nat} (hd : l.Nodup) (hb : ∀ x ∈ l, x < n) : l.length ≤ n := by
-  have hp : l.Perm ((List.range n).filter (fun x => decide (x ∈ l))) := by
-    apply (List.perm_ext_iff_of_nodup hd (List.nodup_range.filter _)).mpr
-    intro x
-    simp only [List.mem_filter, List.mem_range, decide_eq_true_eq]
-    exact ⟨fun h => ⟨hb x h, h⟩, fun h => h.2⟩
-  rw [hp.length_eq]
-  exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-
-/-- A nodup list of naturals below `n` missing some `k < n` is shorter than `n`. -/
-theorem length_lt_of_nodup {l : List Nat} (hd : l.Nodup) (hb : ∀ x ∈ l, x < n) {k : Nat} (hk : k < n)
-    (hn : k ∉ l) : l.length < n := by
-  have := length_le_of_nodup (n := n) (l := k :: l) (List.nodup_cons.mpr ⟨hn, hd⟩) (by
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact hk
-    · exact hb x hx)
-  simp at this
-  omega
-
 /-- The neighbour scan's state against `(marks, touched, vmarks)`. -/
 structure MarkRel (n stamp : Nat) (s : St) (hc : Nat) (r : Array Nat × Array Nat × Array Nat) : Prop where
   size : hc = r.2.1.size
@@ -48,18 +26,6 @@ structure MarkRel (n stamp : Nat) (s : St) (hc : Nat) (r : Array Nat × Array Na
   vsize : r.2.2.size = n
   nodup : r.2.1.toList.Nodup
   touched : ∀ k ∈ r.2.1.toList, k < n ∧ r.1[k]! = stamp
-
-theorem getElem!_push_lt (a : Array Nat) (x : Nat) {i : Nat} (hi : i < a.size) : (a.push x)[i]! = a[i]! := by
-  rw [getElem!_pos (a.push x) i (by simp; omega), getElem!_pos a i hi, Array.getElem_push_lt]
-
-theorem getElem!_push_eq (a : Array Nat) (x : Nat) : (a.push x)[a.size]! = x := by
-  rw [getElem!_pos (a.push x) a.size (by simp)]; simp
-
-theorem getElem!_set!_eq (a : Array Nat) {i : Nat} (x : Nat) (hi : i < a.size) : (a.set! i x)[i]! = x :=
-  Array.getElem!_set!_self a i x hi
-
-theorem getElem!_set!_ne (a : Array Nat) {i j : Nat} (x : Nat) (h : j ≠ i) : (a.set! i x)[j]! = a[j]! :=
-  Array.getElem!_set!_ne a i j x (Ne.symm h)
 
 /-- The trivial pass's neighbour scan. -/
 theorem trivHits_rep {P : Par} {g : Graph n} {starts : Array Nat} {stamp : Nat} (hn : P.n = n)
@@ -191,17 +157,6 @@ theorem trivHits_rep {P : Par} {g : Graph n} {starts : Array Nat} {stamp : Nat} 
 local notation "TpartStep" => NautyVerified.Proofs.Sparse.Refine.Trivial.partStep
 local notation "TrevStep" => NautyVerified.Proofs.Sparse.Refine.Trivial.revStep
 
-/-- `lab` holds `x` on `[0, n)`. -/
-def LR (n : Nat) (lab : Nat → Int) (x : Array Nat) : Prop := ∀ i < n, lab i = (x[i]! : Int)
-
-theorem LR.set {lab : Nat → Int} {x : Array Nat} (h : LR n lab x) {i : Nat} (hi : i < x.size) (v : Nat) :
-    LR n (upd lab i (v : Int)) (x.set! i v) := by
-  intro j hj
-  rw [upd_apply]
-  by_cases e : j = i
-  · subst e; rw [if_pos rfl, getElem!_set!_eq _ _ hi]
-  · rw [if_neg e, getElem!_set!_ne _ _ e, h j hj]
-
 /-- The partition of one cell into unmarked and marked vertices, from position `j`. -/
 theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp e : Nat}
     {pt vm : Array Nat} (hlev : P.level = (level : Int)) (hp : ∀ i < n, ptn i = (pt[i]! : Int))
@@ -222,7 +177,8 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
           ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2[i]! < n) ∧
         ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.1 +
           ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size = e + 1 ∧
-        (∀ i, hits' i = hits i ∨ hit.size ≤ i)
+        (∀ i, hits' i = hits i ∨ i < ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size) ∧
+        hit.size ≤ ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size
   | 0, j, _, _, _, _, _, h1, h2, h3, _, _, _, _, _, _ => by omega
   | f + 1, j, lab, hits, v2, x, hit, h1, h2, h3, hxs, hl, hxb, hh, hhb, hc => by
     have hjn : j < n := by omega
@@ -237,7 +193,7 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
         TpartStep vm stamp (x, v2, hit) j = (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!, v21, hit1) ∧
         LR n lab1 (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!) ∧
         (∀ i < hit1.size, hits1 i = (hit1[i]! : Int)) ∧ (∀ i < hit1.size, hit1[i]! < n) ∧
-        v21 + hit1.size = j + 1 ∧ (∀ i, hits1 i = hits i ∨ hit.size ≤ i) ∧ hit.size ≤ hit1.size := by
+        v21 + hit1.size = j + 1 ∧ (∀ i, hits1 i = hits i ∨ i < hit1.size) ∧ hit.size ≤ hit1.size := by
       by_cases hm : vm[x[j]!]! = stamp
       · have hv : vm2 x[j]! = mv2 := (hvm _ hxj).mpr hm
         refine ⟨lab, upd hits hit.size (x[j]! : Int), v2, hit.push x[j]!, by simp [hv], ?_, by simpa [hm] using hl,
@@ -253,7 +209,7 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
           · subst e; rw [getElem!_push_eq]; exact hxj
           · rw [getElem!_push_lt _ _ (by omega)]; exact hhb i (by omega)
         · rw [upd_apply]; split
-          · exact .inr (by omega)
+          · exact .inr (by simp; omega)
           · exact .inl rfl
       · have hv : ¬ vm2 x[j]! = mv2 := fun h => hm ((hvm _ hxj).mp h)
         refine ⟨upd lab v2 (x[j]! : Int), hits, v2 + 1, hit, by simp [hv], ?_, ?_, hh, hhb, by omega,
@@ -273,20 +229,20 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
     by_cases hj : j < e
     · have hpj : pt[j]! > level := hin j hj h1
       rw [if_pos (by omega)]
-      obtain ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, r8⟩ := trivScan_rep hlev hp hvm hen hin hend f (j + 1) lab1 hits1 v21
+      obtain ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, r8, r9⟩ := trivScan_rep hlev hp hvm hen hin hend f (j + 1) lab1 hits1 v21
         _ hit1 (by omega) (by omega) (by omega) hx1s q3 hx1b q4 q5 q6
-      rw [show e + 1 - (j + 1) = e - j by omega] at r1 r2 r3 r4 r5 r6 r7
-      refine ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, fun i => ?_⟩
+      rw [show e + 1 - (j + 1) = e - j by omega] at r1 r2 r3 r4 r5 r6 r7 r8 r9
+      refine ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, fun i => ?_, by omega⟩
       rcases r8 i with h | h
       · rcases q7 i with h' | h'
         · exact .inl (h.trans h')
-        · exact .inr h'
-      · exact .inr (by omega)
+        · exact .inr (by omega)
+      · exact .inr h
     · have hje : j = e := by omega
       subst hje
       rw [if_neg (by omega)]
       simp only [Nat.sub_self, List.range'_zero, List.foldl_nil]
-      exact ⟨lab1, hits1, rfl, q3, hx1s, hx1b, q4, q5, by omega, q7⟩
+      exact ⟨lab1, hits1, rfl, q3, hx1s, hx1b, q4, q5, by omega, q7, q8⟩
 
 /-- The write-back of the marked vertices, in reverse. -/
 theorem trivBack_rep {hits : Nat → Int} {hit : Array Nat} (v2 : Nat) (hh : ∀ i < hit.size, hits i = (hit[i]! : Int))
