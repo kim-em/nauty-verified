@@ -51,7 +51,7 @@ theorem build_I32 (Q : Par) (hn : Q.n < 2 ^ 30) (ptn : Nat → Int) :
     · exact hc
 
 theorem t3_kpush : dA3 kPush = Int64.ofInt 0x4098f8 :=
-  (chunk054_addrOf' 9 (by decide)).symm.trans t3_fast
+  (Track4.Dense.chunk054_addrOf' 9 (by decide)).symm.trans t3_fast
 
 /-! ## The fast path -/
 
@@ -80,7 +80,8 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
   let s := eS (initSt lab ptn active numcells) cnt bk wp ws aw
   have hbody' : t.dmem =⋆ Body P s fr := hbody
   have hx : Fx P := ⟨hP.n0, hP.nlt, hP.nM, hP.M0, hP.Mlt, hP.levlt,
-    by rw [hvM, BitVec.ofInt_natCast], by rw [hvN, BitVec.ofInt_natCast], hal⟩
+    by show vM.setWidth 32 = BitVec.ofNat 32 M; rw [hvM, BitVec.ofInt_natCast],
+    by show vN.setWidth 32 = BitVec.ofNat 32 n; rw [hvN, BitVec.ofInt_natCast], hal⟩
   have hrows' : ∀ v < P.n, SetRep (fun w => P.gw (P.M * v + w)) P.M ctx.g[v]! := hrows
   have hs : Holds M s (initSt lab ptn active numcells) :=
     ⟨fun _ _ => rfl, fun _ _ => rfl, haw, rfl⟩
@@ -91,8 +92,9 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
   have hI : Inv P.n P.par P.level (4 * P.n + 8) (initS P s) :=
     inv_init gw lab ptn active numcells s hP hs
   have hscr : Scr P (initS P s) := by
-    refine ⟨build_I32 P.par hn s.ptn _ _ _ _ (upd_I32 (fun i _ => I32_sx _) _
-      ⟨by omega, by omega⟩), fun i _ => I32_sx _, fun i _ => I32_sx _, ?_⟩
+    have hIn : I32 (P.n : Int) := ⟨by omega, by show (n : Int) < _; omega⟩
+    refine ⟨build_I32 P.par hn s.ptn _ _ _ _ (upd_I32 (fun i _ => I32_sx _) _ hIn),
+      fun i _ => I32_sx _, fun i _ => I32_sx _, ?_⟩
     show (numcells : Int).toNat < 2147483648
     have := hP.ncle
     omega
@@ -123,7 +125,7 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
   rintro ⟨d1, pc1⟩ ⟨hpc1, hat1⟩
   obtain rfl : pc1 = dA3 kMain := hpc1
   refine eventually_trans _ _ _ _
-    (t3_loop hSplit hTriv hNt (ctx := ctx) hx hrows' (4 * P.n + 8) (initS P s) d1 hI hat1 hscr hL) ?_
+    (t3_loop hSplit hTriv hNt (t := t) (P := P) (ctx := ctx) hx hrows' (4 * P.n + 8) (initS P s) d1 hI hat1 hscr hL) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, fr2, ha2, hl2, hs2, hnc0', hnc1'⟩
   obtain rfl : pc2 = dA3 kFinish := hpc2
   refine eventually_trans _ _ _ _
