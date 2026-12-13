@@ -135,10 +135,10 @@ def shimDense : IO.ShimEnv ge dense.id.nv_getc dense.id.nv_putc :=
 
 theorem read_satisfiesB {ge : genv} {getc putc fail : ident} (S : IO.ShimEnv ge getc putc)
     {f : function} (hbody : f.fn_body = IO.readBody getc fail) (hparams : f.fn_params = [])
-    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement)
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement) (hrec : Unrecorded f)
     (x : Lib.Integers.int64) (w : List Int) (hw : Seg (intOfZ (Lib.Integers.Int64.signed x)) w) :
     Satisfies Statement.xi ge (.Internal f) (readSpec x w) := by
-  have h := IO.read_satisfies S hbody hparams hvars hret hne _ w hw
+  have h := IO.read_satisfies S hbody hparams hvars hret hne hrec _ w hw
   intro args m hp k hk
   obtain ⟨t, v, m', hs, ht, hv, hm⟩ := h args m hp k hk
   exact ⟨t, v, m', hs, ht, by rw [hv, lr_signed], hm⟩

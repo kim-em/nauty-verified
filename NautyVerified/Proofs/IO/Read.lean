@@ -618,7 +618,7 @@ def readSpecB (x : Int) (w : List Int) : FunSpec where
 program where its Clight is `readBody` over the shim's identifiers. -/
 theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hbody : f.fn_body = readBody getc fail) (hparams : f.fn_params = []) (hvars : f.fn_vars = [])
-    (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement)
+    (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement) (hrec : Unrecorded f)
     (x : Int) (w : List Int) (hw : Seg x w) :
     Satisfies Statement.xi ge (.Internal f) (readSpecB x w) := by
   refine satisfies_internal

@@ -47,7 +47,7 @@ abbrev «dc» : Common.AST.ident := sparse.id.«dc»
 abbrev «s» : Common.AST.ident := sparse.id.«s»
 abbrev «addr» : Common.AST.ident := sparse.id.«addr»
 abbrev «len» : Common.AST.ident := sparse.id.«len»
-abbrev «_1759» : Common.AST.ident := sparse.id.«_1759»
+abbrev «_1761» : Common.AST.ident := sparse.id.«_1761»
 end id
 
 /-- `.Ssequence .Sskip s`, SimplExpr's shape for a statement. -/
@@ -76,7 +76,7 @@ abbrev med3 (t : Common.AST.ident) (a b c : expr) : statement :=
         (.Ssequence (.Ssequence (sk (.Sset t (.Ecast c tint))) (castT t)) (castT t)))))))
 
 /-- The stack entry type `struct {int *addr; int len;}`. -/
-abbrev entry : type := Tstruct id.«_1759» noattr
+abbrev entry : type := Tstruct id.«_1761» noattr
 
 /-- `stack[top].f`. -/
 abbrev stk (f : Common.AST.ident) (t : type) : expr :=
