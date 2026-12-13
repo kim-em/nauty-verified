@@ -27,6 +27,42 @@ theorem toInt32 {a : Int} (ha : NautyVerified.Word.InInt a) : (BitVec.ofInt 32 a
   obtain ⟨a0, a1⟩ := ha
   exact toInt_ofInt32 _ (by omega) (by omega)
 
+/-- The registers the nontrivial division keeps at `.Lnd`. -/
+def Fn (E : Ctx) (hc : Nat) (r : Reg64s) (z : RegZmms) (df : Bool) : Prop :=
+  r.rdi.toBitVec = E.A ∧ r.rsp = E.s0.regs.rsp ∧
+  ((z.zmm0, z.zmm1, z.zmm2, z.zmm3, z.zmm4, z.zmm5) =
+    (vx E.s0.regs.rbx.toBitVec, vx E.s0.regs.rbp.toBitVec, vx E.s0.regs.r12.toBitVec,
+      vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec)) ∧
+  df = E.s0.df ∧ r.r8.toBitVec = E.lab ∧ r.r9.toBitVec = E.ptn ∧ r.r10.toBitVec = E.cst ∧
+  r.r11.toBitVec = E.hits ∧ r.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 ∧
+  z.zmm10 = vx (E.hcl + BitVec.ofNat 64 (4 * hc))
+
+section fn
+variable {E : Ctx} {hc : Nat} {r : Reg64s} {zz : RegZmms} {ff : Bool} (hF : Fn E hc r zz ff)
+include hF
+theorem Fn.rdi : r.rdi.toBitVec = E.A := hF.1
+theorem Fn.rsp : r.rsp = E.s0.regs.rsp := hF.2.1
+theorem Fn.z : (zz.zmm0, zz.zmm1, zz.zmm2, zz.zmm3, zz.zmm4, zz.zmm5) =
+    (vx E.s0.regs.rbx.toBitVec, vx E.s0.regs.rbp.toBitVec, vx E.s0.regs.r12.toBitVec,
+      vx E.s0.regs.r13.toBitVec, vx E.s0.regs.r14.toBitVec, vx E.s0.regs.r15.toBitVec) := hF.2.2.1
+theorem Fn.df : ff = E.s0.df := hF.2.2.2.1
+theorem Fn.r8 : r.r8.toBitVec = E.lab := hF.2.2.2.2.1
+theorem Fn.r9 : r.r9.toBitVec = E.ptn := hF.2.2.2.2.2.1
+theorem Fn.r10 : r.r10.toBitVec = E.cst := hF.2.2.2.2.2.2.1
+theorem Fn.r11 : r.r11.toBitVec = E.hits := hF.2.2.2.2.2.2.2.1
+theorem Fn.r15 : r.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 := hF.2.2.2.2.2.2.2.2.1
+theorem Fn.z10 : zz.zmm10 = vx (E.hcl + BitVec.ofNat 64 (4 * hc)) := hF.2.2.2.2.2.2.2.2.2
+end fn
+
+/-- At `.Lnd` before the `i`th hit cell of `hc`. -/
+structure ND (E : Ctx) (s : St) (i hc : Nat) (d : MachineData) : Prop where
+  fn : Fn E hc d.regs d.zmms d.df
+  r12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * i)
+  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s.longcode
+  z9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s.nactive)
+  img : E.Img s d.dmem
+
+
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
@@ -319,6 +355,83 @@ theorem loop_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
       rw [if_neg hgt] at hR
       subst hR
       exact cont d2 ⟨a, b, c, by rw [r2, hd1]⟩ (by rw [z2, hz1]) (by rw [df2, hdf1]) (by rw [m2]; exact himg1)
+
+
+/-- `pushSmaller` after a nontrivial split (instruction 470), back to `.Lnd`. -/
+theorem nsplit_tail {s4 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
+    (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
+    (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s4.longcode)
+    (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 v1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 v2)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 v3) (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s4.nactive))
+    (himg : E.Img s4 d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
+    (ht : pushSmaller E.P v1 v2 v3 s4 = some t)
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 356 d' Q) : At 470 d Q := by
+  have hn := h.n_lt
+  unfold pushSmaller enqueue at ht
+  split at ht
+  case isFalse => cases ht
+  rename_i hna
+  simp only [Option.some.injEq] at ht
+  subst ht
+  generalize hX : (if v2 - v1 ≤ v3 - v2 ∧ !isElt s4.active v1 then v1 else v2) = X at cont
+  refine At.seq (blk_nd470 d v1 v2 v3 (by omega) (by omega) (by omega) hrdx hrbp hrsi) fun d1 r1 z1 m1 df1 => ?_
+  have F1 : Fn E hc d1.regs d1.zmms d1.df := by rw [r1, z1, df1]; exact hF
+  rw [← m1] at himg
+  have push : ∀ (x : Nat) (d2 : MachineData), x < E.P.n → X = x →
+      Fn E hc d2.regs d2.zmms d2.df → d2.regs.r12 = d1.regs.r12 → d2.regs.rbx = d1.regs.rbx →
+      d2.regs.rax.toBitVec = BitVec.ofNat 64 x → d2.zmms.zmm9 = d1.zmms.zmm9 →
+      E.Img { s4 with active := addElt s4.active x } d2.dmem → At 494 d2 Q := by
+    intro x d2 hx eX F2 e12 ebx hrax ez9 himg2
+    rw [eX] at cont
+    have himg3 := h.store_act himg2 s4.nactive hna (x : Int)
+    rw [BitVec.ofInt_natCast] at himg3
+    refine At.seq (blk_ndpush d2 E.A E.act s4.nactive x (by omega) (by omega)
+      (by rw [ez9, z1, hz9]) F2.rdi hrax (h.l56 himg2)
+      (by rw [h.load_act himg2 s4.nactive hna]; rfl)) fun d3 r3 z3 m3 df3 => ?_
+    refine cont d3 ⟨by rw [r3, z3, df3]; exact F2, ?_, ?_, by rw [z3], ?_⟩
+    · rw [r3]; simp only; rw [e12, r1]; exact h12
+    · rw [r3]; simp only; rw [ebx, r1]; exact hrbx
+    · rw [m3]; exact Ctx.img_congr rfl himg3
+  have hm64 : ∀ c, c < E.P.n → c / 64 < E.P.m := by intro c hc; have := h.n_le; omega
+  have v2path : X = v2 → ∀ d2 : MachineData, Fn E hc d2.regs d2.zmms d2.df → d2.regs.r12 = d1.regs.r12 →
+      d2.regs.rbx = d1.regs.rbx → d2.regs.rdx.toBitVec = BitVec.ofNat 64 v2 → d2.zmms.zmm9 = d1.zmms.zmm9 →
+      d2.dmem = d1.dmem → At 486 d2 Q := by
+    intro eX d2 F2 e12 ebx hrdx2 ez9 em
+    refine At.seq (blk_nd486 d2 v2 (by omega) hrdx2) fun d3 r3 z3 m3 df3 => ?_
+    have lw := h.load_word himg (v2 / 64) (hm64 v2 (by omega))
+    rw [← em, ← m3] at lw
+    refine At.seq (blk_ndor2 d3 E.A E.active (s4.active (v2 / 64)) v2 (by omega) (by rw [r3]; exact F2.rdi)
+      (by rw [r3]) (by rw [r3]) (by rw [r3]; exact hrdx2) (by rw [m3, em]; exact h.l16 himg) lw)
+      fun d4 r4 z4 m4 df4 => ?_
+    refine push v2 d4 (by omega) eX (by rw [r4, z4, df4, r3, z3, df3]; exact F2) (by rw [r4, r3, e12])
+      (by rw [r4, r3, ebx]) (by rw [r4]) (by rw [z4, z3, ez9]) ?_
+    rw [m4, m3, em]
+    exact h.store_word himg (v2 / 64) (hm64 v2 (by omega)) _ _ rfl
+  by_cases hlt : v3 - v2 < v2 - v1
+  · rw [if_pos hlt]
+    exact v2path (by rw [← hX, if_neg (by omega)]) d1 F1 rfl rfl (by rw [r1]; exact hrdx) rfl rfl
+  · rw [if_neg hlt]
+    refine At.seq (blk_nd476 d1 v1 (by omega) (by rw [r1]; exact hrbp)) fun d2 r2 z2 m2 df2 => ?_
+    have lw := h.load_word himg (v1 / 64) (hm64 v1 (by omega))
+    rw [← m2] at lw
+    refine At.seq (blk_ndtest d2 E.A E.active (s4.active (v1 / 64)) v1 (by omega) (by rw [r2]; exact F1.rdi)
+      (by rw [r2]) (by rw [r2]) (by rw [m2]; exact h.l16 himg) lw) fun d3 r3 z3 m3 df3 => ?_
+    by_cases hw : (s4.active (v1 / 64) &&& bit v1) = 0#64
+    · rw [if_pos hw]
+      have eX : X = v1 := by
+        rw [← hX, if_pos]
+        refine ⟨by omega, ?_⟩
+        simp [isElt, hw]
+      rw [← m3] at lw
+      refine At.seq (blk_nd483 d3 E.active (s4.active (v1 / 64)) v1 (by omega) (by rw [r3]) (by rw [r3])
+        (by rw [r3, r2]) (by rw [r3, r2, r1]; exact hrbp) lw) fun d4 r4 z4 m4 df4 => ?_
+      refine push v1 d4 (by omega) eX (by rw [r4, z4, df4, r3, z3, df3, r2, z2, df2]; exact F1)
+        (by rw [r4, r3, r2]) (by rw [r4, r3, r2]) (by rw [r4]) (by rw [z4, z3, z2]) ?_
+      rw [m4, m3, m2]
+      exact h.store_word himg (v1 / 64) (hm64 v1 (by omega)) _ _ rfl
+    · rw [if_neg hw]
+      exact v2path (by rw [← hX, if_neg]; simp [isElt, hw]) d3 (by rw [r3, z3, df3, r2, z2, df2]; exact F1)
+        (by rw [r3, r2]) (by rw [r3, r2]) (by rw [r3, r2, r1]; exact hrdx) (by rw [z3, z2]) (by rw [m3, m2])
 
 end
 
