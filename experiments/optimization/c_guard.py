@@ -99,8 +99,8 @@ def main():
                     help="additional frontend include directory, before system headers")
     ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="clistcells",
                     help="naugraph.c rewrite to check (default: clistcells, the one in c/opt and the repository proof)")
-    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="bcout",
-                    help="check the sparse program instead, with this nausparse.c rewrite (default: bcout, "
+    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="sgpure",
+                    help="check the sparse program instead, with this nausparse.c rewrite (default: sgpure, "
                          "the one in c/opt and the repository proof; --proof defaults to SparseProof.lean)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")
