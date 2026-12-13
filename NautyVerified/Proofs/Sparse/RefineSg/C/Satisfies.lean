@@ -318,9 +318,10 @@ theorem refineSgPure_satisfies :
     rintro e le m ⟨C, s, s2, rfl, rfl, hS, rfl, rfl, rfl⟩
     rw [sparse.fn.refine_sg_pure.fn_body_eq, body_eq]
     exact refineSgPure_body hS fun m' hc => ⟨rfl, hc _⟩
-  · intro R hR heq
+  · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    subst hR
-    exact absurd (congrArg (fun g : function => g.fn_temps.length) heq) (by decide +kernel)
+    rcases hR with rfl | rfl
+    · exact absurd (congrArg (fun g : function => g.fn_temps.length) heq) (by decide +kernel)
+    · exact hpost
 
 end NautyVerified.Proofs.RefineSg

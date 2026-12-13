@@ -133,12 +133,6 @@ theorem trivHits_scal (P : Par) : ∀ k p (s : St) hc {r : St × Nat}, trivHits 
       · cases h
     · have := ih (p + 1) _ hc h; exact this
 
-/-- After the hit pass: `Inv`, and `hitcells` cells, each a cell start below `n`. -/
-theorem hits_facts (hD : Dims P) (hI : Inv P s) {triv : Bool} {isplit : Nat} (hi : isplit < P.n)
-    {r : St × Nat} (hr : hitsSt P triv isplit s = some r) :
-    Inv P r.1 ∧ r.2 ≤ P.n ∧ ∀ i < r.2, 0 ≤ r.1.hcl i ∧ r.1.hcl i < P.n := by
-  sorry
-
 /-- The shellsort only moves values within `[0, len)`. -/
 theorem shellShift_pres (R : Int → Prop) {h len : Nat} (hh : 0 < h) (v : Int) :
     ∀ f j (x : Nat → Int), j < len → (∀ k < len, R (x k)) →
@@ -216,10 +210,36 @@ theorem shell_facts (hD : Dims P) {r : St × Nat} (hI : Inv P r.1) (hc : r.2 ≤
       · rw [h2 k hk]; exact hI.hcl k
     code := by have := mash_lt r.1.longcode r.2; show _ < _; simp only [shellSt]; omega }, h1⟩
 
+/-- One cell's division keeps `Inv` and the hit cells. -/
+theorem cell_facts (hD : Dims P) (hI : Inv P s) (triv : Bool) {v1 : Nat} (hv : v1 < P.n)
+    {t : St} (ht : (if triv then trivCell P v1 s else ntCell P v1 s) = some t) :
+    Inv P t ∧ t.hcl = s.hcl := by
+  sorry
+
+theorem divide_facts (hD : Dims P) (triv : Bool) {hc : Nat} (hcn : hc ≤ P.n) :
+    ∀ f i (s : St), Inv P s → (∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < P.n) → ∀ {s' : St},
+      divide P triv f i hc s = some s' → Inv P s' ∧ s'.hcl = s.hcl := by
+  intro f
+  induction f with
+  | zero => intro i s hI _ s' hd; simp only [divide, Option.some.injEq] at hd; subst hd; exact ⟨hI, rfl⟩
+  | succ f ih =>
+    intro i s hI hcl s' hd
+    simp only [divide] at hd
+    split at hd
+    · rename_i hi
+      split at hd
+      · cases hd
+      · rename_i t ht
+        have hv : (s.hcl i).toNat < P.n := by have := hcl i hi; omega
+        obtain ⟨hIt, hht⟩ := cell_facts hD hI triv hv ht
+        obtain ⟨h1, h2⟩ := ih (i + 1) t hIt (by rw [hht]; exact hcl) hd
+        exact ⟨h1, h2.trans hht⟩
+    · simp only [Option.some.injEq] at hd; subst hd; exact ⟨hI, rfl⟩
+
 theorem div_inv (hD : Dims P) (hI : Inv P s) {triv : Bool} {hc : Nat} (hcn : hc ≤ P.n)
     (hcl : ∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < P.n) {s' : St} (hd : divide P triv hc 0 hc s = some s') :
-    Inv P s' := by
-  sorry
+    Inv P s' :=
+  (divide_facts hD triv hcn hc 0 s hI hcl hd).1
 
 end
 
