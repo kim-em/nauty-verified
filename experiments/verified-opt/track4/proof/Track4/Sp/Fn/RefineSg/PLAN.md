@@ -126,7 +126,7 @@ SparseDispatch.lean.
 | `SegDist` | Dist*.lean | 196 → 335 / 692 | 196-310, 317-328, 1274-1366, 1371-1542; unreached 1546-1553 |
 | `SegPick` | Pick*.lean | 335 → 692 / 770 / 443 | 335-442, 748-769, 1227-1231 |
 | `SegTrivial` | Triv*.lean | 770 → 683 / 686 | 770-959 (cell loop 830-959), 960-981, 1140-1146 (sortints), 1165-1194 (RESETMARKS overflow: `memset`) |
-| `SegNontrivial` | Nt*.lean | 443 → 683 / 686 (no 686 exit in the code; the disjunct is unused) | 443-680, 717-747, 982-1139, 1147-1164, 1195-1209 |
+| `SegNontrivial` | Nt*.lean | 443 → 683 / 686 (no 686 exit in the code; the disjunct is unused) | 443-680, 717-747, 982-1139, 1147-1164, 1195-1209, 1267-1273 (`L40bdd5`/`L40bde4`, targets of 1036 and 1162) |
 | `SegBottom` | Bottom.lean | 683 (`PassEnd`) or 686 (`BotIn`) → 335 / 692 | 683-691 |
 | `SegFinish`, `SegEpi` | Finish.lean | 692 → ret, 705 → ret | 692-716 |
 | assembly | Main.lean, ../RefineSg.lean | `sparse_refine_sg_spec` | |
