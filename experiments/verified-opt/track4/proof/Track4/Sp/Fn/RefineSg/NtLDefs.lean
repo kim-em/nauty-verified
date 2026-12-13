@@ -60,6 +60,8 @@ structure NlH (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (b : RefineSt
   r11 : m.regs.r11.toBitVec = P.p1
   s10 : BitVec.ofInt 64 (V.fr .s10) = BitVec.ofNat 64 i
   lt : i < T.size
+  /-- `HITCELL[i]` is inside `work4` (`T.size ≤ n ≤ c4`). -/
+  tn : T.size ≤ P.n
 
 /-- **The join `L40b4d8` (674)** after turn `i` (`b` the state after the split). -/
 structure NlE (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (b : RefineSt P.n) (V : BV)

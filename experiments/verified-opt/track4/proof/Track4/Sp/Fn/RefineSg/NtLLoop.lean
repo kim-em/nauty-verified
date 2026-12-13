@@ -62,7 +62,7 @@ theorem segNtCells_of (hC : NtCellSeg) : SegNtCells SortindirectSpec := by
     simpa using this
   refine pro_lift (xfer (fun A m' => m'.pc = A 525 ∧
       ∃ V', NlH t P (ntT P st W split) 0 (ntS P st W split) V' m'.data) 519 (by omega) s
-    fun {_} _ => nl_519 t P st split W V s hF hM) hM.at_.mach.rom ?_
+    fun {_} _ => nl_519 t P st split W V s hF hM hT) hM.at_.mach.rom ?_
   rintro ⟨m1, pc1⟩ ⟨hpc, V1, hH⟩ _
   obtain rfl : pc1 = _ := hpc
   refine nl_loop hC hSI hF (s0 := ntS P st W split) hM.sti.budget hT (fun V' m' hP => k V' m' ?_)

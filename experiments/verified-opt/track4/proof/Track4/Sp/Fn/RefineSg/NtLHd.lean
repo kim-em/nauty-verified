@@ -51,7 +51,8 @@ variable [WellFormedLayout refineSgProg]
 
 set_option maxHeartbeats 8000000 in
 theorem nl_519 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
-    (V : BV) (s : MachineData) (hF : Fixed t P) (hM : NtMid t P st split W V s) :
+    (V : BV) (s : MachineData) (hF : Fixed t P) (hM : NtMid t P st split W V s)
+    (hT : (ntT P st W split).size ≤ P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 525 1555) ∧
         ∃ V', NlH t P (ntT P st W split) 0 (ntS P st W split) V' m.data)
@@ -99,7 +100,7 @@ theorem nl_519 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W :
       pk_frOk (pk_frOk hM.at_.fr .s10 (0#64).toInt (by decide)) .s30 s.regs.r12.toBitVec.toInt (by decide), hm2⟩,
     pk_rep_fr (pk_rep_fr hM.rep .s10 (0#64).toInt (by decide)) .s30 s.regs.r12.toBitVec.toInt (by decide), hM.hits, ?_,
     Nat.lt_of_lt_of_le (pk_mash_lt _ _) (by decide), hM.cells, ?_, ?_, ?_, ?_, hM.regs.lab,
-    hM.rbx, h12⟩, hM.r14, ?_, hM.pos⟩⟩
+    hM.rbx, h12⟩, hM.r14, ?_, hM.pos, hT⟩⟩
   · show BitVec.ofInt 64 (setF (setF V.fr .s10 (0#64).toInt) .s30 s.regs.r12.toBitVec.toInt .s08) = _
     rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact hM.code
   · show setF (setF V.fr .s10 (0#64).toInt) .s30 s.regs.r12.toBitVec.toInt .s74 = _
@@ -199,7 +200,7 @@ theorem nl_674 (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (b : RefineS
   by_cases hlt : i + 1 < T.size
   · simp only [hcnd, decide_eq_true hlt, ↓reduceIte]
     refine .done _ ⟨_, Or.inl ⟨rfl, hlt, ⟨hC.setfr .s10 _ (by decide) _ hm1 hab1 rfl rfl rfl rfl rfl
-      rfl, hE.r11, ?_, hlt⟩⟩⟩
+      rfl, hE.r11, ?_, hlt, hT⟩⟩⟩
     show BitVec.ofInt 64 (setF V.fr .s10 (1#64 + BitVec.ofNat 64 i).toInt .s10) = _
     rw [setF_self]; exact hv1
   · simp only [hcnd, decide_eq_false hlt, Bool.false_eq_true, ↓reduceIte]
