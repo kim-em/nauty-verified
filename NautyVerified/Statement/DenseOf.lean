@@ -115,7 +115,7 @@ theorem exec_of_main {S : FunSpec}
 theorem densenauty_binary_correct_of {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN)
     (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   refine binary_of_execution G hc ?_
   obtain ⟨m₀, t, v, m', hinit, hstar, hv, hr, hw, hz⟩ :=
     exec_of_main (Top.main_ok G ins hins hn hmax hk) fun _ hm => ⟨rfl, hm⟩

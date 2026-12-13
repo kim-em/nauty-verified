@@ -1352,6 +1352,30 @@ about 40 lines (prototype in `io-proto/chunk_provider.c`). It still buffers both
   from inside the search (`emit_generator` is nauty's `userautomproc`), and every search spec's
   memory frame would have to carry it.
 
+**Why the shim is faithful to read(2) and write(2).** (Written for the chunk model. The adopted
+byte model below is the case of chunks of one byte: `nv_getc` for `nv_in`, `nv_putc` for
+`nv_out`, and -1 for the empty chunk.) The shim is about 40 lines: `nv_in` and `nv_out` over a
+64 KiB buffer each.
+- **Input.** A sequence of read(2) calls on descriptor 0 returns successive pieces of the input
+  file in order, and 0 at end of file. The model asks the same of `nv_in`:
+  - the concatenation of the chunks the trace records is a prefix of standard input;
+  - a 0-byte chunk means end of input.
+
+  The model leaves the chunk sizes free (any `k ≤ 7` is a possible result), so the shim's
+  re-chunking needs no justification. It refills its buffer with read(2), hands out at most 7
+  bytes at a time, and loses or reorders nothing. It retries on EINTR and treats a read error
+  like end of file. The theorem is then about the bytes actually read, which is all a model of
+  read(2) can promise.
+- **Output.** `nv_out` appends its `k` bytes, in order, to a buffer. The buffer goes to descriptor
+  1 with write(2) when full and at exit. The shim loops over short writes and EINTR, and a
+  failed write ends the process with status 3.
+- **The assumption.** So when the process ends through `exit` (including returning from
+  `main`), standard output is exactly the concatenation of the `nv_out` chunks in the trace.
+  This is the one assumption, the same one stdio made before. A process killed by a signal may
+  lose the buffered tail.
+- **What it does not do.** The shim does not inspect, parse or format any byte, and it has no
+  other entry points. Everything that interprets bytes is in the verified program.
+
 **The verified layer.** A new C unit `nv_io.c`, compiled by CompCert4Lean and linked with the
 harness:
 - `nv_read` keeps its input state in globals: the current chunk, its count and one byte of
@@ -1376,6 +1400,62 @@ The cost is CompCert's code for the per-byte loops plus one external call per 7 
 variant whose output state persists across calls was slightly slower (0.968, 0.905). Option c
 keeps about 80% of the sparse gain from leaving scanf (16.54 → 12.78, 1.29×) and most of the
 dense one.
+
+#### Revised: byte calls, no state (adopted)
+
+Threading state through the specs is the expensive part of the design above:
+- `nv_write` is called from inside the search, so any output state in memory would have to
+  appear in every search spec's frame. A local array would too, since a stack frame changes
+  `nextblock`.
+- `nv_read`'s chunk state would have to be framed through the harness's input proofs.
+
+Both disappear if the layer never touches memory:
+- `int nv_getc(void)`: the event is `Event_syscall "nv_getc" [] (EVint c)`, with any `c`
+  allowed (as receptiveness requires). The shim returns the next byte of standard input, or -1
+  at end of input.
+- `void nv_putc(int c)`: the event is `Event_syscall "nv_putc" [EVint c] (EVint r)`, and the
+  shim appends the byte `c mod 256`.
+- `void nv_fail(void)`: no model, so a call is stuck. The theorem excludes it, because valid
+  input never reaches it. The shim prints "nv_read: malformed input" and exits with status 2.
+
+`nv_read` reads bytes with `nv_getc`. It skips whitespace, then reads the sign and the digits,
+and it consumes the one delimiter after the number. `nv_write` makes two digit loops over
+`unsigned long` temporaries: one builds the reversed decimal, the other emits it with
+`nv_putc`. CompCert turns both divisions by 10 into multiplications. Neither function has a
+local array or a global, so `readSpec` and `writeSpec` keep `m' = m`. Only their trace
+changes, and every harness and search proof keeps its shape.
+
+Prototypes, each with identical output on all 149 instances of both programs (ccomp -O without
+inlining or tail calls; 3 rounds against the phase-1 provider; total cycles, paired in
+brackets):
+
+| layer (`io-proto/`) | dense cyc | sparse cyc |
+| --- | --- | --- |
+| chunked, stateful output (`nv_layer_stateful.c`) | 0.968 | 0.905 |
+| chunked, stateless output (`nv_layer2.c`) | 0.973 | 0.922 (0.927 repeated) |
+| `nv_getc`, stateless chunked output (`nv_layer3.c`, `shim3.c`) | 0.986 (0.974) | 0.979 (0.987) |
+| `nv_getc`/`nv_putc` (`nv_layer4.c`, `shim4.c`), adopted | 0.987 (0.978) | 1.002 (1.006) |
+
+The byte-call design costs about 1% of dense and nothing measurable on sparse, compared with
+the trusted parser. The shim is then the size of `getchar`/`putchar` over two buffers.
+
+**Statement, revised.**
+- The model has `getcs t`, the `nv_getc` results, and `putcs t`, the bytes of the `nv_putc`
+  events.
+- `render l` is the concatenation of each value's decimal text followed by `'\n'`.
+- `Consistent text beh` says `getcs` of the trace is a prefix of `text`, with the volatile
+  clause as before.
+- The theorems assume `Consistent (render ins) beh` with `Encodes G ins`, and conclude
+  `putcs t = render (expected G)`.
+- `render ins` is the format every corpus generator writes. Accepting any whitespace is a later
+  generalization of the same parser proof.
+
+**Layout constraint.** CompCert orders definitions, and therefore global blocks, by identifier,
+and the proofs pin block numbers. So `nv_io` is linked last in both programs, and its only new
+keys are the three shim functions (its locals reuse stock names). The new keys therefore get
+the largest identifiers, and no existing block moves. They differ between the dense and sparse
+links, so the `nv_read`/`nv_write` proofs are stated once, over the identifiers of the three
+shim functions.
 
 **The statement change.**
 - `reads`/`writes` become `inBytes t` and `outBytes t`, the concatenated bytes of the `nv_in`

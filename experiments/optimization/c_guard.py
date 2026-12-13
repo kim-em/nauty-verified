@@ -37,14 +37,14 @@ def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_
     includes = [f"-I{path.resolve()}" for path in includes]
     for name in units_list:
         dest = units / (name + ".json")
-        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc"] else src
+        source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc", "nv_io"] else src
         source = source_dir / (name + ".c")
         if name in rewrites:
             wrapper = work / source.name
             wrapper.write_text(rewrites[name](source))
             source = wrapper
         # Use CompCert's supported portable popcount even if the host defines __POPCNT__.
-        macros = [] if name == "zalloc" else [*tags, "-U__POPCNT__"]
+        macros = [] if name in ("zalloc", "nv_io") else [*tags, "-U__POPCNT__"]
         bridge = Bridge(compcert, work, time.monotonic()+90)
         try:
             bridge.request(dict(root=str(compcert), source=str(source),

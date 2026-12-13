@@ -82,7 +82,7 @@ theorem sparse_binary_of_main {n k : Nat} (G : Sparse.Colored n k) {ins : List I
     (hmain : Satisfies xi Program.sparseGe (.Internal Source.sparse.fn.main)
       (SparseHarness.sparseMainSpec G ins)) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G := by
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) := by
   refine binary_of_backward (sparse_backward tp hc xi) ?_
   obtain ⟨m₀, t, v, m', hinit, hstar, hv, hr, hw, hz⟩ :=
     exec_of_main_sparse hmain fun _ hm => ⟨rfl, hm⟩
@@ -102,7 +102,7 @@ theorem sparsenauty_binary_correct_of {n k : Nat} (G : Sparse.Colored n k) (hn :
     (hEm : Em true 1 (Sparsenauty.partOf G).2.length (Sparsenauty.sparseRoot G) =
       Search.gensWords gens n) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G :=
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
   sparse_binary_of_main G hc (SparseHarness.sparse_main_satisfies G gens ins hins hn hmax hk hgens
     (Sparsenauty.sparsenauty_ok G hn hmax Em hOff hFirst gens hEm))
 

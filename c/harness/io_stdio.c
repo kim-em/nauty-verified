@@ -1,34 +1,24 @@
-/* nv_read and nv_write over standard input and output: the trusted I/O
-   provider linked into the native builds. Not part of the verified program.
+/* The trusted I/O shim: nv_getc, nv_putc and nv_fail (nv_sys.h) over read(2)
+   and write(2). Not part of the verified program; the verified nv_read and
+   nv_write (c/harness/nv_io.c) parse and format the numbers.
 
-   The end-to-end theorems are about the trace of nv_read and nv_write calls
-   (NautyVerified/Statement/Harness.lean): nv_read returns some long, and
-   nv_write records its argument. This file is trusted to turn that trace into
-   bytes as follows.
+   nv_getc returns the next byte of standard input, or -1 once read(2) reports
+   end of file (or an error other than EINTR); after that it keeps returning -1.
+   Input is read in 64 KiB pieces, so its length is not limited.
 
-   Input. Standard input is decimal integers separated by whitespace (space,
-   \t, \n, \v, \f, \r). Each nv_read skips whitespace and reads an optional
-   sign and one or more decimal digits; the value must lie in the range of
-   long. It returns that value. If the next token is missing (end of input) or
-   is not an integer, or the integer does not fit in a long, nv_read writes a
-   message to standard error and exits with status 2, after flushing the
-   output written so far. On every well-formed input this agrees with
-   scanf("%ld") (which saturates out-of-range values instead of rejecting
-   them).
+   nv_putc appends one byte to a 64 KiB buffer, which is written to standard
+   output with write(2) when full and at exit (atexit), continuing after short
+   writes and EINTR; a failed write ends the program with status 3. So when the
+   program ends by returning from main or calling exit, standard output is
+   exactly the bytes passed to nv_putc, in order.
 
-   Output. nv_write(x) appends the decimal form of x and a newline, as
-   printf("%ld\n", x) does. Output is buffered and written with write(2)
-   when the buffer fills and at exit (atexit), so it reaches standard output
-   whenever the program ends by returning from main or calling exit. If a
-   write fails, the program exits with status 3.
-
-   Reads and writes retry on EINTR and continue after short counts. The input
-   is read in 64 KiB chunks, so its length is not limited. */
+   nv_fail writes "nv_read: malformed input" to standard error and exits with
+   status 2, after the output so far. It inspects no byte; nothing here
+   parses or formats. */
 #include <errno.h>
-#include <limits.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "nv_io.h"
+#include "nv_sys.h"
 
 #define NV_BUF (1 << 16)
 
@@ -36,11 +26,11 @@ static unsigned char inbuf[NV_BUF];
 static size_t inlen, inpos;
 static int ineof;
 
-static char outbuf[NV_BUF];
+static unsigned char outbuf[NV_BUF];
 static size_t outlen;
 static int registered;
 
-static void put_all(int fd, const char *p, size_t n, int fail_status) {
+static void put_all(int fd, const unsigned char *p, size_t n, int fail_status) {
   while (n > 0) {
     ssize_t w = write(fd, p, n);
     if (w < 0 && errno == EINTR) continue;
@@ -56,15 +46,7 @@ static void flush_out(void) {
   put_all(1, outbuf, n, 3);
 }
 
-static void register_flush(void) {
-  if (!registered) {
-    registered = 1;
-    if (atexit(flush_out) != 0) _exit(3);
-  }
-}
-
-/* The next input byte, or -1 at end of input. */
-static int peek(void) {
+int nv_getc(void) {
   if (inpos == inlen) {
     ssize_t r;
     if (ineof) return -1;
@@ -73,49 +55,21 @@ static int peek(void) {
     inlen = (size_t)r;
     inpos = 0;
   }
-  return inbuf[inpos];
+  return inbuf[inpos++];
 }
 
-static void fail_input(const char *msg, size_t len) {
+void nv_putc(int c) {
+  if (!registered) {
+    registered = 1;
+    if (atexit(flush_out) != 0) _exit(3);
+  }
+  if (outlen == sizeof outbuf) flush_out();
+  outbuf[outlen++] = (unsigned char)c;
+}
+
+void nv_fail(void) {
+  static const unsigned char m[] = "nv_read: malformed input\n";
   flush_out();
-  put_all(2, msg, len, 2);
+  put_all(2, m, sizeof m - 1, 2);
   exit(2);
-}
-
-long nv_read(void) {
-  int c, neg = 0, any = 0;
-  /* The magnitude is accumulated as unsigned long, which holds -LONG_MIN. */
-  unsigned long v = 0, limit;
-  register_flush();
-  while ((c = peek()) == ' ' || (c >= '\t' && c <= '\r')) inpos++;
-  if (c == '-' || c == '+') { neg = c == '-'; inpos++; c = peek(); }
-  limit = neg ? (unsigned long)LONG_MAX + 1UL : (unsigned long)LONG_MAX;
-  while (c >= '0' && c <= '9') {
-    unsigned long d = (unsigned long)(c - '0');
-    if (v > (limit - d) / 10) {
-      static const char m[] = "nv_read: value out of range\n";
-      fail_input(m, sizeof m - 1);
-    }
-    v = v * 10 + d;
-    any = 1;
-    inpos++;
-    c = peek();
-  }
-  if (!any) {
-    static const char m[] = "nv_read: end of input\n";
-    fail_input(m, sizeof m - 1);
-  }
-  return neg ? (long)(0UL - v) : (long)v;
-}
-
-void nv_write(long x) {
-  char t[24];
-  int k = 0;
-  unsigned long u;
-  register_flush();
-  if (outlen > sizeof outbuf - 24) flush_out();
-  if (x < 0) { outbuf[outlen++] = '-'; u = 0UL - (unsigned long)x; } else u = (unsigned long)x;
-  do t[k++] = (char)('0' + u % 10); while ((u /= 10) != 0);
-  while (k) outbuf[outlen++] = t[--k];
-  outbuf[outlen++] = '\n';
 }

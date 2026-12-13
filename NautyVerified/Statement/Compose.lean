@@ -8,12 +8,12 @@ import NautyVerified.Word.Machine
 # From one execution to every behaviour of the binary
 
 The specifications of `main` describe one execution of the pinned Clight
-program: the one whose `nv_read`s return the input. This file turns that
+program: the one whose `nv_getc`s return the input text. This file turns that
 into a statement about every behaviour of the compiled binary.
 
-- `norm` sets the result of every syscall event other than `nv_read` to
+- `norm` sets the result of every syscall event other than `nv_getc` to
   `EVint 0`. Under `xi`, `step_norm`: a step with trace `t` is also a step
-  with trace `norm t` (only external calls produce events, and `nv_write`
+  with trace `norm t` (only external calls produce events, and `nv_putc`
   accepts any result); so two steps from the same state whose traces agree
   after `norm` reach the same state (`step_det`).
 - `follow`: an execution consistent with the input stays on the reference
@@ -33,10 +33,10 @@ open CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Lib.Integers
 open Hex.GraphIso
 
-/-- Forget the result of every syscall other than `nv_read`. -/
+/-- Forget the result of every syscall other than `nv_getc`. -/
 def normEv : event → event
   | .Event_syscall name args res =>
-      if name = nameRead ∧ args = [] then .Event_syscall name args res
+      if name = nameGetc ∧ args = [] then .Event_syscall name args res
       else .Event_syscall name args (.EVint Lib.Integers.Int.zero)
   | e => e
 
@@ -59,20 +59,20 @@ theorem extSem_norm {name : RString} {sg : Common.AST.signature}
     {v : val} {m' : Common.Memory.mem} (h : extSem name sg ge vargs m t v m') :
     extSem name sg ge vargs m (norm t) v m' := by
   unfold extSem at h ⊢
-  by_cases h1 : name = nameRead ∧ sg = sigRead
+  by_cases h1 : name = nameGetc ∧ sg = sigGetc
   · rw [ite_eq_left h1] at h ⊢
     cases h with
     | intro m ev v hm =>
-      have : norm [.Event_syscall nameRead [] ev] = [.Event_syscall nameRead [] ev] := by
+      have : norm [.Event_syscall nameGetc [] ev] = [.Event_syscall nameGetc [] ev] := by
         simp [norm, normEv] <;> rfl
       rw [this]; exact .intro _ m ev v hm
   · rw [ite_eq_right h1] at h ⊢
-    by_cases h2 : name = nameWrite ∧ sg = sigWrite
+    by_cases h2 : name = namePutc ∧ sg = sigPutc
     · rw [ite_eq_left h2] at h ⊢
       cases h with
       | intro m x r =>
-        have : norm [.Event_syscall nameWrite [.EVlong x] (.EVint r)] =
-            [.Event_syscall nameWrite [.EVlong x] (.EVint Lib.Integers.Int.zero)] := by
+        have : norm [.Event_syscall namePutc [.EVint x] (.EVint r)] =
+            [.Event_syscall namePutc [.EVint x] (.EVint Lib.Integers.Int.zero)] := by
           simp [norm, normEv] <;> rfl
         rw [this]; exact .intro _ m x _
     · rw [ite_eq_right h2] at h ⊢
@@ -141,13 +141,13 @@ theorem step_det {s s₁ s₂ : (LP P).state} {t₁ t₂ : trace} (h₁ : (LP P)
 
 theorem reads_cons_syscall (name : RString) (args : List eventval) (res : eventval) (t : List event) :
     reads (.Event_syscall name args res :: t) =
-      (if name = nameRead ∧ args = [] then
-        [(match res with | .EVlong x => some (Foundation.Numbers.Rocq.Coq.intOfZ
-            (Lib.Integers.Int64.signed x)) | _ => none)] else []) ++ reads t := by
+      (if name = nameGetc ∧ args = [] then
+        [(match res with | .EVint x => some (Foundation.Numbers.Rocq.Coq.intOfZ
+            (Lib.Integers.Int.signed x)) | _ => none)] else []) ++ reads t := by
   cases args with
   | nil =>
     simp only [reads]
-    by_cases h : name = nameRead
+    by_cases h : name = nameGetc
     · simp [h] <;> rfl
     · simp [h]
   | cons a args => simp [reads]
@@ -172,7 +172,7 @@ theorem reads_norm : ∀ t : List event, reads (norm t) = reads t
   | .Event_syscall name args res :: t => by
     show reads (normEv (.Event_syscall name args res) :: List.map normEv t) = _
     simp only [normEv]
-    by_cases h : name = nameRead ∧ args = []
+    by_cases h : name = nameGetc ∧ args = []
     · rw [ite_eq_left h, reads_cons_syscall, reads_cons_syscall]
       exact congrArg _ (reads_norm t)
     · rw [ite_eq_right h, reads_cons_syscall, reads_cons_syscall, ite_eq_right h, ite_eq_right h]
@@ -212,11 +212,11 @@ theorem VloadsZero.right {t₁ t₂ : trace} (h : VloadsZero (Eapp t₁ t₂)) :
 
 theorem L_determinate (P : Cfrontend.Clight.program) : determinate (LP P) := semantics2_determinate xi P
 
-theorem intOfZ_signed_inj {x y : Lib.Integers.int64}
-    (h : Foundation.Numbers.Rocq.Coq.intOfZ (Lib.Integers.Int64.signed x) =
-      Foundation.Numbers.Rocq.Coq.intOfZ (Lib.Integers.Int64.signed y)) : x = y := by
-  rw [NautyVerified.Word.intOfZ_Int64_signed, NautyVerified.Word.intOfZ_Int64_signed] at h
-  exact NautyVerified.Word.bv64_inj.1 (BitVec.toInt_inj.1 h)
+theorem intOfZ_signed_inj {x y : Lib.Integers.int}
+    (h : Foundation.Numbers.Rocq.Coq.intOfZ (Lib.Integers.Int.signed x) =
+      Foundation.Numbers.Rocq.Coq.intOfZ (Lib.Integers.Int.signed y)) : x = y := by
+  rw [NautyVerified.Word.intOfZ_Int_signed, NautyVerified.Word.intOfZ_Int_signed] at h
+  exact NautyVerified.Word.bv32_inj.1 (BitVec.toInt_inj.1 h)
 
 /-- Two first steps from the same state, with the read results of the first
 trace a prefix of the second's (which are all integers) and volatile loads of
@@ -232,14 +232,14 @@ theorem first_match {s s₁ s₂ : (LP P).state} {t₁ u₁ : trace} {t₂ u₂ 
     cases hm with
     | match_traces_E0 => rfl
     | match_traces_syscall id args r1 r2 _ _ _ =>
-      by_cases hk : id = nameRead ∧ args = []
+      by_cases hk : id = nameGetc ∧ args = []
       · obtain ⟨rfl, rfl⟩ := hk
         simp only [reads, ite_true, List.singleton_append] at hr hnone
         have hh := (List.cons_prefix_cons.1 hr).1
         cases r2 with
-        | EVlong x2 =>
+        | EVint x2 =>
           cases r1 with
-          | EVlong x1 =>
+          | EVint x1 =>
             simp only [Option.some.injEq] at hh
             rw [intOfZ_signed_inj hh]
           | _ => simp at hh
@@ -367,11 +367,11 @@ theorem reacts_prefix : ∀ (k : Nat) {s : (LP P).state} {T : traceinf},
 behaviour terminates with the return code and writes of the reference execution. -/
 theorem behavior_of_reference_run {L : semantics} (det : determinate L) (agree : FirstStepsAgree L) {s₀ sF : L.state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
     (hinit : L.initial_state s₀) (hstar : star L.step L.globalenv s₀ t₀ sF) (hfin : L.final_state sF r₀)
-    (hreads : reads t₀ = ins.map some) (hv₀ : VloadsZero t₀)
+    (hreads : reads t₀ = (inputBytes ins).map some) (hv₀ : VloadsZero t₀)
     {beh : program_behavior} (hbeh : program_behaves L beh) (hcons : Consistent ins beh) :
     ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ := by
   have hnone : none ∉ reads t₀ := by rw [hreads]; simp
-  have pre : ∀ {t : trace}, reads t <+: ins.map some → reads t <+: reads t₀ := fun h =>
+  have pre : ∀ {t : trace}, reads t <+: (inputBytes ins).map some → reads t <+: reads t₀ := fun h =>
     hreads ▸ h
   cases hbeh with
   | program_goes_initially_wrong hno => exact absurd hinit (hno s₀)
@@ -413,7 +413,7 @@ theorem behavior_of_reference_run {L : semantics} (det : determinate L) (agree :
 
 theorem behaves_unique {s₀ sF : (LP P).state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
     (hinit : (LP P).initial_state s₀) (hstar : LPStar P s₀ t₀ sF) (hfin : (LP P).final_state sF r₀)
-    (hreads : reads t₀ = ins.map some) (hv₀ : VloadsZero t₀)
+    (hreads : reads t₀ = (inputBytes ins).map some) (hv₀ : VloadsZero t₀)
     {beh : program_behavior} (hbeh : program_behaves (LP P) beh) (hcons : Consistent ins beh) :
     ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ :=
   behavior_of_reference_run (L := LP P) (L_determinate P) (@first_match P) hinit hstar hfin hreads hv₀ hbeh hcons
@@ -442,10 +442,10 @@ theorem consistent_prefix {ins : List Int} {t : trace} {beh : program_behavior}
 /-- One execution of a Clight program that reads the input and writes `out`
 determines every behaviour, consistent with the input, of a binary whose
 behaviours it backward-simulates. -/
-theorem binary_of_backward {tp : X86.Asm.program} {ins out : List Int}
+theorem binary_of_backward {tp : X86.Asm.program} {ins : List Int} {out : List Nat}
     (hsim : backward_simulation (LP P) (X86.Asm.semantics Build.config xi tp))
     (hex : ∃ s₀ sF t₀, (LP P).initial_state s₀ ∧ LPStar P s₀ t₀ sF ∧
-      (LP P).final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = ins.map some ∧
+      (LP P).final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = (inputBytes ins).map some ∧
       VloadsZero t₀ ∧ writes t₀ = out) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = out := by
@@ -473,10 +473,10 @@ the input. -/
 theorem binary_of_execution {n k : Nat} (G : Colored n k) {ins : List Int} {tp : X86.Asm.program}
     (hc : Compiled tp)
     (hex : ∃ s₀ sF t₀, L.initial_state s₀ ∧ LStar s₀ t₀ sF ∧
-      L.final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = ins.map some ∧ VloadsZero t₀ ∧
-      writes t₀ = expected G) :
+      L.final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = (inputBytes ins).map some ∧ VloadsZero t₀ ∧
+      writes t₀ = render (expected G)) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   binary_of_backward (dense_backward tp hc xi) hex
 
 end NautyVerified.Statement
