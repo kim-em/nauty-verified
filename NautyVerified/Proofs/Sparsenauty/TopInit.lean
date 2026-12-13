@@ -113,7 +113,7 @@ kernel_rfl ext_dec : decide (([Block.options, Block.dummyfile, Block.emitGenerat
     z ∉ (NautyEnv.sparse.blocks) ∧ z ∉ sparseGlobs) = true
 
 kernel_rfl small_env_dec : decide (∀ z ∈ NautyEnv.sparse.blocks ++ sparseGlobs ++
-  [Block.options, Block.dummyfile, Block.emitGenerator, Block.dispatchSparse], posToNat z < 359) = true
+  [Block.options, Block.dummyfile, Block.emitGenerator, Block.dispatchSparse], posToNat z < 364) = true
 
 theorem readOnly {m : mem} (hm : Genv.init_mem sparseProg = some m) {b : block} (hb : b ∈ roBlocks) :
     ReadOnlyG sparseRep Block.options m b := by

@@ -18,11 +18,11 @@ abbrev ge : genv := globalenv dense.locals
 
 namespace Block
 def nextelement : Common.Values.block := PArith.BinPos.Pos.of_nat 13
-def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 288
+def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 292
 /-- naugraph.c's static `refine_trivial`, `refine`'s outlined trivial-splitter pass. -/
-def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 252
+def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 202
 /-- nautil.c's static `bit[64]`. -/
-def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 218
+def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 221
 end Block
 
 kernel_rfl find_nextelement :

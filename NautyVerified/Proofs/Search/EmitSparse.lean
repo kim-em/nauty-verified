@@ -18,15 +18,9 @@ open NautyVerified NautyVerified.Program NautyVerified.Source
 
 namespace SparseBlock
 /-- `sparse_main.c`'s `emit_generator`. -/
-def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 219
+def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 179
 /-- The harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 355
-/-- The harness's `nv_write`. -/
-def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 1
-/-- The shim's `nv_getc`. -/
-def nvGetc : Common.Values.block := PArith.BinPos.Pos.of_nat 25
-/-- The shim's `nv_putc`. -/
-def nvPutc : Common.Values.block := PArith.BinPos.Pos.of_nat 218
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 360
 end SparseBlock
 
 kernel_rfl sparse_find_nvRead :

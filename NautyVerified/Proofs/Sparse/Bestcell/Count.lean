@@ -42,7 +42,7 @@ variable {xi : ExternalCalls}
 abbrev FC := sparse.fn.«nausparse:bestcell_sg_count»
 
 namespace Block
-def count : Common.Values.block := PArith.BinPos.Pos.of_nat 190
+def count : Common.Values.block := PArith.BinPos.Pos.of_nat 57
 end Block
 
 kernel_rfl find_count :
