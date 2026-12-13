@@ -2,6 +2,7 @@ import NautyVerified.Proofs.IO.Block
 import NautyVerified.Program.IOBlocks
 import NautyVerified.Logic.Wp
 import NautyVerified.Proofs.IO.WriteLink
+import NautyVerified.Proofs.Set.Syntax
 
 /-!
 # The sparse harness's calls of `nv_io.c`
@@ -134,5 +135,88 @@ theorem wp_flushS (io : IOFacts) {al : List expr} {vargs : List val} {P : List N
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, SparseIOBlock.find_nvFlush, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
     ha (by simp [Genv.find_funct, SparseIOBlock.funct_nvFlush]) ty_flush hpre hQ
+
+/-! ## The calls as `sparse_main` makes them -/
+
+open NautyVerified.Proofs.IO (Cursor ConsumesL Consumes packSt lo32 InOnly inRunS Appends putMax)
+open NautyVerified.Proofs.Set (sk)
+
+/-- `tmp = nv_read_ints(st, p, c); st = tmp;`. -/
+theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState}
+    {pos len lo : Nat} {rem : List Nat} {xs : List Int} {rem' : List Nat} {b : block} {ofs : ptrofs}
+    {vals : Nat → val}
+    (he : PTree.get sparse.id.nv_read_ints e = none)
+    (ha : Exec.evalExprlist sparseGe e le m [.Etempvar st tlong, p, c] [tlong, tptr tint, tlong] =
+      some [.Vlong (packSt pos len lo), .Vptr b ofs, .Vlong (lr xs.length)])
+    (hlo : lo < 2 ^ 32) (hcur : Cursor ibS σ pos len rem) (hcons : ConsumesL xs rem rem')
+    (hlen : xs.length < 2 ^ 31)
+    (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
+    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → InOnly ibS t → Cursor ibS σ' pos' len' rem' →
+      ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
+        (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
+      Unch m m' (· = b) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      Q.normal t e (PTree.set st (.Vlong (packSt pos' len' 0))
+        (PTree.set tmp (.Vlong (packSt pos' len' 0)) le)) m') :
+    Wp Statement.xi sparseGe f
+      (.Ssequence
+        (sk (.Scall (some tmp) (.Evar sparse.id.nv_read_ints (tfun [tlong, tptr tint, tlong] tlong))
+          [.Etempvar st tlong, p, c]))
+        (.Sset st (.Etempvar tmp tlong))) Q e le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_readIntsS io tmp (σ := σ) (pos := pos) (len := len) (rem := rem) (xs := xs) (rem' := rem')
+    (b := b) (ofs := ofs) he ha ⟨⟨lo, hlo, rfl⟩, hcur, hcons, hlen, vals, harr⟩ ?_
+  rintro t' v m' ⟨σ', pos', len', hrun, hin, hcur', rfl, harr', hu, hv⟩
+  simp only [seqPost, Post.after]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss, append_E0]
+  exact hQ t' σ' pos' len' m' hrun hin hcur' harr' hu hv
+
+/-- `tmp = nv_put(op, x); op = tmp;`. -/
+theorem wp_putOp (io : IOFacts) (tmp op : ident) {a : expr} {P : List Nat} {x : Int}
+    (he : PTree.get sparse.id.nv_put e = none)
+    (ha : Exec.evalExprlist sparseGe e le m [.Etempvar op tint, a] [tint, tlong] =
+      some [.Vint (ir P.length), .Vlong (lr x)])
+    (hP : P.length ≤ putMax) (hx : -2 ^ 63 ≤ x ∧ x < 2 ^ 63) (hb : ∀ c ∈ P, c < 256)
+    (hQ : ∀ t P', P'.length ≤ putMax → Appends obS t P (IO.lineD x) P' →
+      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m) :
+    Wp Statement.xi sparseGe f
+      (.Ssequence
+        (sk (.Scall (some tmp) (.Evar sparse.id.nv_put (tfun [tint, tlong] tint)) [.Etempvar op tint, a]))
+        (.Sset op (.Etempvar tmp tint))) Q e le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_putS io tmp (P := P) (x := x) he ha ⟨rfl, hP, hx.1, hx.2, hb⟩ ?_
+  rintro t' v m' ⟨rfl, P', hP', rfl, hap⟩
+  simp only [seqPost, Post.after]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss, append_E0]
+  exact hQ t' P' hP' hap
+
+/-- `tmp = nv_put_ints(op, p, c); op = tmp;`. -/
+theorem wp_putIntsOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat} {b : block}
+    {ofs : ptrofs} {xs : List Int}
+    (he : PTree.get sparse.id.nv_put_ints e = none)
+    (ha : Exec.evalExprlist sparseGe e le m [.Etempvar op tint, p, c] [tint, tptr tint, tlong] =
+      some [.Vint (ir P.length), .Vptr b ofs, .Vlong (lr xs.length)])
+    (hP : P.length ≤ putMax) (hlen : xs.length < 2 ^ 31) (hb : ∀ c ∈ P, c < 256)
+    (hxs : ∀ x ∈ xs, -2 ^ 31 ≤ x ∧ x < 2 ^ 31)
+    (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir xs[i]!)) xs.length)
+    (hQ : ∀ t P', P'.length ≤ putMax → Appends obS t P (xs.flatMap IO.lineD) P' →
+      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m) :
+    Wp Statement.xi sparseGe f
+      (.Ssequence
+        (sk (.Scall (some tmp) (.Evar sparse.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint))
+          [.Etempvar op tint, p, c]))
+        (.Sset op (.Etempvar tmp tint))) Q e le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_putIntsS io tmp (P := P) (b := b) (ofs := ofs) (xs := xs) he ha
+    ⟨rfl, hP, hlen, hb, hxs, harr⟩ ?_
+  rintro t' v m' ⟨rfl, P', hP', rfl, hap⟩
+  simp only [seqPost, Post.after]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss, append_E0]
+  exact hQ t' P' hP' hap
 
 end NautyVerified.Proofs.SparseHarness
