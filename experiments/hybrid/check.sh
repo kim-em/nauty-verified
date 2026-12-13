@@ -60,6 +60,7 @@ python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
 python3 "$here/extract.py" "$sparse_elf" sparseLeafProgram > "$work/modules/SparseDecode.lean"
 python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
 python3 "$here/extract.py" "$elf" cellsProgram refine_cells > "$work/modules/CellsDecode.lean"
+python3 "$here/extract.py" "$elf" trivProgram refine_trivial > "$work/modules/TrivDecode.lean"
 python3 "$here/extract.py" "$sparse_elf" sgProgram refine_sg_pure > "$work/modules/SgDecode.lean"
 (
     cd "$work/parser"
@@ -85,6 +86,12 @@ python3 "$here/extract.py" "$sparse_elf" sgProgram refine_sg_pure > "$work/modul
         # Kraken'"'"'s Repr omits movsx'"'"'s source width; every movsx in refine_cells is movslq.
         sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" cells.ast
         { echo "import CellsDecode"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
+        lean -o TrivDecode.olean TrivDecode.lean
+        echo "import TrivDecode
+#eval IO.println (reprStr trivProgram)" | lean --stdin > triv.ast
+        # As for refine_cells: every movsx in refine_trivial is movslq.
+        sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" triv.ast
+        { echo "import TrivDecode"; echo "example : trivProgram ="; cat triv.ast; echo ":= rfl"; } | lean --stdin
         lean -o SgDecode.olean SgDecode.lean
         echo "import SgDecode
 #eval IO.println (reprStr sgProgram)" | lean --stdin > sg.ast
@@ -106,6 +113,13 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     cat "$work/modules/cells.ast"
     python3 "$here/layout.py" "$elf" linkedCellsLayout cellsProgram refine_cells
 } > "$work/modules/CellsPrograms.lean"
+{
+    echo "import Kraken.X64.OmniSemantics"
+    echo "/-- \`refine_trivial\` decoded from the dense hybrid ELF. -/"
+    echo "def trivProgram : Program :="
+    cat "$work/modules/triv.ast"
+    python3 "$here/layout.py" "$elf" linkedTrivLayout trivProgram refine_trivial
+} > "$work/modules/TrivPrograms.lean"
 {
     echo "import Programs"
     echo "/-- The leaf decoded from the sparse hybrid ELF. -/"
@@ -133,6 +147,11 @@ cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,Cells
 # instantiates Abi.external_bridge with it.
 sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgBlocksI SgBlocksJ SgBlocksK SgBlocksL SgSortI SgPart SgSortQ SgSortL SgSortP SgSortS SgFrag SgFragT SgNExtra SgNDiv SgAsm SgImage SgRealize)
 for mod in "${sg_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
+# The Kraken proof of refine_trivial (asm/refine_trivial.S), in dependency order. It builds on
+# the refine_cells modules (CellsStep, CellsNative). TrivBridge instantiates
+# Abi.external_bridge with it.
+triv_modules=(TrivStep TrivBlocksA TrivBlocksB TrivBlocksC TrivBlocksD TrivState TrivLoops TrivSplit TrivOuter TrivSpec TrivNative TrivSpecProof TrivAsm TrivRealize TrivBridge)
+for mod in "${triv_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
 # to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
 # checked only with HYBRID_ROUTE_A=1.
@@ -156,7 +175,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in PassCongr ExternalProgram Programs CellsPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge SparseTrack2 DenseMixed Audit; do
+    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -181,6 +200,10 @@ import Audit
 #audit NautyVerified.Hybrid.CellsAsm.cells_native
 #audit NautyVerified.Hybrid.CellsRealize.cells_realize
 #audit NautyVerified.Proofs.RefineCells.refineCells_satisfies
+#audit NautyVerified.Hybrid.Abi.triv_bridge
+#audit NautyVerified.Hybrid.Abi.triv_realizes
+#audit NautyVerified.Hybrid.TrivAsm.triv_native
+#audit NautyVerified.Hybrid.TrivRealize.triv_realize
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
@@ -315,7 +338,7 @@ import Audit
 LEAN
 )
 fi
-cp "$work/modules"/{Programs,CellsPrograms,SparsePrograms,SgPrograms}.lean "$out/"
+cp "$work/modules"/{Programs,CellsPrograms,TrivPrograms,SparsePrograms,SgPrograms}.lean "$out/"
 if [[ $route_a = 1 ]]; then
     cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 fi
@@ -329,10 +352,10 @@ done
 echo "sparse hybrid: all fixtures match"
 # Repository-wide trust check over every constant of the hybrid modules.
 "$root/scripts/check_trust.sh" --hybrid "$work"
-hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean SparsePrograms.lean SgPrograms.lean)
+hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean TrivPrograms.lean SparsePrograms.lean SgPrograms.lean)
 if [[ $route_a = 1 ]]; then
     hashed+=(NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json)
     for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
 fi
 (cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
-echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells (dense) and refine_sg_pure (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."
+echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells and refine_trivial (dense) and refine_sg_pure (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."

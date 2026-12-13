@@ -10,34 +10,39 @@ records every call of `nextelement` with its result and every call of a function
 becomes one step of the Kraken-defined external, and each recorded `refine_sg_pure` call
 one step of its footprint semantics `Footprint.Sem RefineSg.spec`, to a memory with the
 contents of the C function's exit memory (`RefineSg.Cert`). A recorded call of
-`refine_cells` is unreachable: it belongs to `naugraph.c`, which the sparse harness does
-not link.
+`refine_cells` or `refine_trivial` is unreachable: they belong to `naugraph.c`, which the
+sparse harness does not link.
 
 `SgRegistered` is what the sparse C proof provides through the registry: `refine_sg_pure`
 is a recorded function, with `RefineSg.Cert` as its certificate, and every recorded
-function is it or `refine_cells`. `sgRegistered` proves it from `Logic.recordedFunctions`.
+function is it, `refine_cells` or `refine_trivial`. `sgRegistered` proves it from
+`Logic.recordedFunctions`.
 -/
 
 namespace NautyVerified.Hybrid.Sparse
 
 /-- `refine_sg_pure` is recorded by `Steps` with the certificate `RefineSg.Cert`, and
-    every recorded function is it or dense's `refine_cells`. -/
+    every recorded function is it or dense's `refine_cells` or `refine_trivial`. -/
 structure SgRegistered : Prop where
   recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.sparse.fn.refine_sg_pure
   cases : ∀ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.refine_cells ∨
+    R.fn = Source.dense.fn.refine_trivial ∨
     (R.fn = Source.sparse.fn.refine_sg_pure ∧ ∀ ge args m v m', R.cert ge args m v m' →
       Sparse.RefineSg.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
 
-/-- `Logic.recordedFunctions` lists `refine_cells` and `refine_sg_pure`, the latter with
-    `RefineSg.Cert` as its certificate. -/
+/-- `Logic.recordedFunctions` lists `refine_cells`, `refine_trivial` and `refine_sg_pure`,
+    the last with `RefineSg.Cert` as its certificate. -/
 theorem sgRegistered : SgRegistered where
-  recorded := ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), rfl⟩
+  recorded := by delta Logic.recordedFunctions; simp
   cases := by
     intro R hR
-    simp only [Logic.recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl
-    · exact .inl rfl
-    · exact .inr ⟨rfl, fun _ _ _ _ _ h => h⟩
+    delta Logic.recordedFunctions at hR
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
+    rcases hR with rfl | rfl | rfl <;>
+      first
+        | exact .inl rfl
+        | exact .inr (.inl rfl)
+        | exact .inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)
 
 variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
@@ -404,6 +409,26 @@ private theorem cells_not_def {id} (mem : (id, Gfun (.Internal Source.dense.fn.r
   rw [cells_absent] at h
   exact List.not_mem_nil h
 
+-- `refine_trivial` belongs to `naugraph.c` too.
+private def identifiesTriv : globdef Clight.fundef type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_temps.map Prod.fst)
+  | _ => false
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem triv_absent : originalProgram.prog_defs.filter (identifiesTriv ∘ Prod.snd) = [] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem triv_not_def {id} (mem : (id, Gfun (.Internal Source.dense.fn.refine_trivial)) ∈ originalProgram.prog_defs) :
+    False := by
+  have h : (id, Gfun (.Internal Source.dense.fn.refine_trivial)) ∈
+      originalProgram.prog_defs.filter (identifiesTriv ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by simp [identifiesTriv]⟩
+  rw [triv_absent] at h
+  exact List.not_mem_nil h
+
 /-- Every pending call is to a function of the sparse program. -/
 private def Found (s : state) : Prop :=
   ∀ fd args k m, s = .Callstate fd args k m → ∃ id, (id, Gfun fd) ∈ originalProgram.prog_defs
@@ -440,10 +465,13 @@ private theorem externalStar (oracle : MachineState → UInt64) (reg : SgRegiste
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    rcases reg.cases _ mem with hfn | ⟨hfn, hcert⟩
+    rcases reg.cases _ mem with hfn | hfn | ⟨hfn, hcert⟩
     · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
       rw [hfn] at def_
       exact (cells_not_def def_).elim
+    · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
+      rw [hfn] at def_
+      exact (triv_not_def def_).elim
     obtain ⟨m'', call, same⟩ := external_sg_call oracle hfn hcert cert _
     obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
     obtain ⟨s₄, run, r₄⟩ := ih (fun _ _ _ _ e => by cases e) (SameState.trans (.ret _ _ same) r₃)

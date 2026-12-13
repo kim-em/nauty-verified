@@ -79,8 +79,8 @@ def readWord (m : mem) (b : block) (ofs : ptrofs) (i : Nat) : Option (BitVec 64)
   | _ => none
 
 /-- The operational rule obtains its answer by executing the ELF instructions.
-    A call of `refine_cells` takes one step of its footprint semantics
-    (`Footprint.Sem RefineCells.spec`). Other Clight steps use their ordinary
+    A call of `refine_cells` or `refine_trivial` takes one step of its footprint
+    semantics (`Footprint.Sem RefineCells.spec`, `Footprint.Sem RefineTrivial.spec`). Other Clight steps use their ordinary
     transitions; the replaced C bodies have no entry rule. -/
 inductive mixedStep (oracle : MachineState → UInt64) (xi : ExternalCalls) (ge : genv) :
     state → trace → state → Prop
@@ -96,6 +96,10 @@ inductive mixedStep (oracle : MachineState → UInt64) (xi : ExternalCalls) (ge 
   | cells (args k m v m')
       (sem : Footprint.Sem RefineCells.spec (Common.Globalenvs.Genv.to_senv ge.genv_genv) args m E0 v m') :
       mixedStep oracle xi ge (.Callstate (.Internal Source.dense.fn.refine_cells) args k m) E0
+        (.Returnstate v k m')
+  | triv (args k m v m')
+      (sem : Footprint.Sem RefineTrivial.spec (Common.Globalenvs.Genv.to_senv ge.genv_genv) args m E0 v m') :
+      mixedStep oracle xi ge (.Callstate (.Internal Source.dense.fn.refine_trivial) args k m) E0
         (.Returnstate v k m')
 
 theorem mixedStep_of_leaf (oracle : MachineState → UInt64) (xi : ExternalCalls) {ge args m r}
@@ -157,11 +161,16 @@ theorem mixedStep_same (oracle : MachineState → UInt64) {xi ge} (hext : ∀ ef
     | call _ _ _ h =>
       obtain ⟨m₁', sem', h'⟩ := sem.same h
       exact ⟨_, .cells args k _ v m₁' sem', .ret _ _ h'⟩
+  | triv args k m v m₁ sem =>
+    cases r with
+    | call _ _ _ h =>
+      obtain ⟨m₁', sem', h'⟩ := sem.same h
+      exact ⟨_, .triv args k _ v m₁' sem', .ret _ _ h'⟩
 
 set_option maxRecDepth 100000 in
 open NautyVerified.Hybrid.SameContents in
 /-- A verified run is a mixed run, up to memories with the same contents: each
-    recorded call of `refine_cells` is one footprint step to a memory with the
+    recorded call of `refine_cells` or `refine_trivial` is one footprint step to a memory with the
     contents of the C function's exit memory. -/
 theorem mixedStar (oracle : MachineState → UInt64) {xi s t s'} (hext : ∀ ef, Respects xi ef)
     (steps : Steps xi (Cfrontend.Clight.globalenv Source.dense.locals) s t s')
@@ -182,13 +191,20 @@ theorem mixedStar (oracle : MachineState → UInt64) {xi s t s'} (hext : ∀ ef,
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    obtain ⟨hfn, hcert⟩ := recorded_cells mem found
-    obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
-    rw [hfn] at r
-    obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.cells _ _ _ _ _ sem) r
-    cases r₃ with
-    | ret _ _ h =>
-      obtain ⟨s₄, run, r₄⟩ := ih Found.ret (.ret _ _ (same.trans h))
-      exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+    rcases recorded_dense mem found with ⟨hfn, hcert⟩ | ⟨hfn, hcert⟩
+    · obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+      rw [hfn] at r
+      obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.cells _ _ _ _ _ sem) r
+      cases r₃ with
+      | ret _ _ h =>
+        obtain ⟨s₄, run, r₄⟩ := ih Found.ret (.ret _ _ (same.trans h))
+        exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+    · obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+      rw [hfn] at r
+      obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.triv _ _ _ _ _ sem) r
+      cases r₃ with
+      | ret _ _ h =>
+        obtain ⟨s₄, run, r₄⟩ := ih Found.ret (.ret _ _ (same.trans h))
+        exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
 
 end NautyVerified.Hybrid

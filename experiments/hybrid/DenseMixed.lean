@@ -13,6 +13,18 @@ open NautyVerified.Statement Hex.GraphIso
 def mixed (choose : MachineState → UInt64) : semantics :=
   {L with step := mixedStep choose xi}
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem notCells {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate (.Internal Source.dense.fn.refine_cells) args k m)) :
+    False := by
+  obtain ⟨R, mem, e⟩ := cells_recorded
+  exact ok.2 R mem e
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem notTriv {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate (.Internal Source.dense.fn.refine_trivial) args k m)) :
+    False := by
+  obtain ⟨R, mem, e⟩ := triv_recorded
+  exact ok.2 R mem e
+
 omit [SentinelFree] in
 private theorem determinate_mixed (choose : MachineState → UInt64) : determinate (mixed choose) := by
   let det := L_determinate Source.dense.locals
@@ -23,7 +35,8 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       cases h₂ with
       | ordinary _ h' => exact det.sd_determ _ _ _ _ _ h h'
       | foreign => exact False.elim (ok.1 rfl)
-      | cells => exact False.elim (ok.2 _ List.mem_cons_self rfl)
+      | cells => exact False.elim (notCells ok)
+      | triv => exact False.elim (notTriv ok)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
       | ordinary ok => exact False.elim (ok.1 rfl)
@@ -32,8 +45,14 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
         exact ⟨.match_traces_E0, fun _ => rfl⟩
     | cells _ _ _ _ _ sem =>
       cases h₂ with
-      | ordinary ok => exact False.elim (ok.2 _ List.mem_cons_self rfl)
+      | ordinary ok => exact False.elim (notCells ok)
       | cells _ _ _ _ _ sem' =>
+        obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
+        exact ⟨.match_traces_E0, fun _ => rfl⟩
+    | triv _ _ _ _ _ sem =>
+      cases h₂ with
+      | ordinary ok => exact False.elim (notTriv ok)
+      | triv _ _ _ _ _ sem' =>
         obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
   · intro s t s' h
@@ -41,11 +60,13 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | ordinary _ step => exact det.sd_traces _ _ _ step
     | foreign => exact Nat.zero_le _
     | cells => exact Nat.zero_le _
+    | triv => exact Nat.zero_le _
   · intro s r final t s' h
     cases h with
     | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
     | foreign => cases final
     | cells => cases final
+    | triv => cases final
 
 omit [SentinelFree] in
 private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStepsAgree (mixed choose) := by
@@ -55,7 +76,8 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
     cases r with
     | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
     | foreign => exact False.elim (ok.1 rfl)
-    | cells => exact False.elim (ok.2 _ List.mem_cons_self rfl)
+    | cells => exact False.elim (notCells ok)
+    | triv => exact False.elim (notTriv ok)
   | foreign _ _ _ _ _ _ _ _ run =>
     cases r with
     | ordinary ok => exact False.elim (ok.1 rfl)
@@ -64,8 +86,14 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
       exact ⟨rfl, rfl⟩
   | cells _ _ _ _ _ sem =>
     cases r with
-    | ordinary ok => exact False.elim (ok.2 _ List.mem_cons_self rfl)
+    | ordinary ok => exact False.elim (notCells ok)
     | cells _ _ _ _ _ sem' =>
+      obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
+      exact ⟨rfl, rfl⟩
+  | triv _ _ _ _ _ sem =>
+    cases r with
+    | ordinary ok => exact False.elim (notTriv ok)
+    | triv _ _ _ _ _ sem' =>
       obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
       exact ⟨rfl, rfl⟩
 

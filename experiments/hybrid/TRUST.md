@@ -4,10 +4,11 @@ Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is 
 
 Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). It is the conjunction of:
 
-1. `compileExternal_eq`: CompCert4Lean compiles the dense C sources, with `nextelement` and `refine_cells` declared external, to `externalTarget`;
-2. `densenauty_track2_correct`: on every valid input (`0 < n ≤ 65536`, `k ≤ 65536`, `Encodes G ins`), every input-consistent behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes exactly the bytes `render (expected G)`. In `frameCalls`, `nextelement` is `FrameExternal`, whose result is defined by Kraken's execution of the linked leaf bytes, and `refine_cells` is `Footprint.Sem RefineCells.spec`, the footprint semantics of nauty's cell loop (`NautyVerified/Proofs/RefineCells/Spec.lean`);
+1. `compileExternal_eq`: CompCert4Lean compiles the dense C sources, with `nextelement`, `refine_cells` and `refine_trivial` declared external, to `externalTarget`;
+2. `densenauty_track2_correct`: on every valid input (`0 < n ≤ 65536`, `k ≤ 65536`, `Encodes G ins`), every input-consistent behaviour of `X86.Asm.semantics Build.config frameCalls externalTarget` terminates with exit 0 and writes exactly the bytes `render (expected G)`. In `frameCalls`, `nextelement` is `FrameExternal`, whose result is defined by Kraken's execution of the linked leaf bytes, `refine_cells` is `Footprint.Sem RefineCells.spec`, the footprint semantics of nauty's cell loop (`NautyVerified/Proofs/RefineCells/Spec.lean`), and `refine_trivial` is `Footprint.Sem RefineTrivial.spec`, that of the singleton-splitter pass;
 3. `Abi.leaf_bridge` (an instance of the routine-independent `Abi.external_bridge`): every CompCert Asm step from the entry of the external `nextelement` is realized by every Kraken execution of the linked bytes. This holds for every placement and every native state related by `Abi.AtCall`, and that execution ends in `Abi.AtReturn` with data memory unchanged;
 4. `Abi.cells_bridge`: the same for the external `refine_cells` and the linked `refine_cells` bytes, ending in `Abi.AtReturn` (the routine writes memory, so the post-call memory images are those of CompCert's post-call memory).
+5. `Abi.triv_bridge` ([TrivBridge.lean](TrivBridge.lean)): the same for the external `refine_trivial` (`Footprint.Sem RefineTrivial.spec`, `NautyVerified/Proofs/RefineTrivial/Spec.lean`) and the linked bytes of [asm/refine_trivial.S](asm/refine_trivial.S), decoded from the ELF in `TrivPrograms.lean`, ending in `Abi.AtReturn`.
 
 Axioms (checked by `check.sh` via `#audit`): `propext`, `Classical.choice`, `Quot.sound`.
 

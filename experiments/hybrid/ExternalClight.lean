@@ -17,13 +17,15 @@ private abbrev changedProgram := program_of_program externalSource
 
 private def leafDecl : Clight.fundef := externalDecl leafFunction Source.dense.fn.nextelement
 private def cellsDecl : Clight.fundef := externalDecl cellsFunction Source.dense.fn.refine_cells
+private def trivDecl : Clight.fundef := externalDecl trivFunction Source.dense.fn.refine_trivial
 
 private noncomputable def changedFun : Clight.fundef → Clight.fundef
   | .External ef ts ty cc => .External ef ts ty cc
   | .Internal fn => by
     classical
     exact if fn = Source.dense.fn.nextelement then leafDecl
-      else if fn = Source.dense.fn.refine_cells then cellsDecl else .Internal fn
+      else if fn = Source.dense.fn.refine_cells then cellsDecl
+      else if fn = Source.dense.fn.refine_trivial then trivDecl else .Internal fn
 
 -- The parameter identifiers distinguish this function among the fixed globals.
 -- The state translation itself compares the entire internal function.
@@ -60,9 +62,13 @@ private theorem selected_fun {id} {fn : function}
     List.mem_filter.mpr ⟨mem, by rfl⟩
   exact congrArg Prod.fst (List.mem_singleton.mp (leafShape_unique ▸ h))
 
+-- `refine_cells` and `refine_trivial` both take one parameter `a`; their locals
+-- distinguish them.
 private def identifiesCells : globdef Clight.fundef type → Bool
   | .Gfun (.Internal fn) =>
-    (fn.fn_params.map Prod.fst) == (Source.dense.fn.refine_cells.fn_params.map Prod.fst)
+    (fn.fn_params.map Prod.fst) == (Source.dense.fn.refine_cells.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.dense.fn.refine_cells.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.dense.fn.refine_cells.fn_temps.map Prod.fst)
   | _ => false
 
 private abbrev originalCells : ident × globdef Clight.fundef type :=
@@ -100,6 +106,55 @@ private theorem cells_ne_leaf : Source.dense.fn.refine_cells ≠ Source.dense.fn
   revert this
   decide +kernel
 
+private def identifiesTriv : globdef Clight.fundef type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.dense.fn.refine_trivial.fn_temps.map Prod.fst)
+  | _ => false
+
+private abbrev originalTriv : ident × globdef Clight.fundef type :=
+  (Source.dense.id.refine_trivial, .Gfun (.Internal Source.dense.fn.refine_trivial))
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem trivShape_unique :
+    originalProgram.prog_defs.filter (identifiesTriv ∘ Prod.snd) = [originalTriv] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem trivIdent_unique :
+    originalProgram.prog_defs.filter (fun g => g.1 == Source.dense.id.refine_trivial) = [originalTriv] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem selected_triv_def {g} (mem : g ∈ originalProgram.prog_defs)
+    (id : g.1 = Source.dense.id.refine_trivial) : g = originalTriv := by
+  have h : g ∈ originalProgram.prog_defs.filter (fun g => g.1 == Source.dense.id.refine_trivial) :=
+    List.mem_filter.mpr ⟨mem, by simp [id]⟩
+  exact List.mem_singleton.mp (trivIdent_unique ▸ h)
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem selected_triv_fun {id} {fn : function}
+    (mem : (id, Gfun (.Internal fn)) ∈ originalProgram.prog_defs)
+    (same : fn = Source.dense.fn.refine_trivial) : id = Source.dense.id.refine_trivial := by
+  subst fn
+  have h : (id, Gfun (Ctypes.Internal Source.dense.fn.refine_trivial : Clight.fundef)) ∈
+      originalProgram.prog_defs.filter (identifiesTriv ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by rfl⟩
+  exact congrArg Prod.fst (List.mem_singleton.mp (trivShape_unique ▸ h))
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem triv_ne_leaf : Source.dense.fn.refine_trivial ≠ Source.dense.fn.nextelement := by
+  intro h
+  have := congrArg (fun f : function => f.fn_params.map Prod.fst) h
+  revert this
+  decide +kernel
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem triv_ne_cells : Source.dense.fn.refine_trivial ≠ Source.dense.fn.refine_cells := by
+  intro h
+  have := congrArg (fun f : function => f.fn_temps.map Prod.fst) h
+  revert this
+  decide +kernel
+
 omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem externalized_eq :
     transform_program changedFun originalProgram = changedProgram := by
@@ -108,7 +163,7 @@ private theorem externalized_eq :
     CompCert4Lean.Common.AST.program.mk _ originalProgram.prog_public originalProgram.prog_main
   congr 1
   change List.map (transform_program_globdef changedFun) originalProgram.prog_defs =
-    List.map (fun (id, gd) => (id, replaced id leafDecl cellsDecl gd)) originalProgram.prog_defs
+    List.map (fun (id, gd) => (id, replaced id leafDecl cellsDecl trivDecl gd)) originalProgram.prog_defs
   apply List.map_congr_left
   intro g mem
   by_cases key : g.1 = Source.dense.id.nextelement
@@ -119,18 +174,25 @@ private theorem externalized_eq :
     · have selected := selected_cells_def mem key'
       subst g
       simp [transform_program_globdef, changedFun, replaced, cells_ne_leaf, key]
-    · obtain ⟨id, gd⟩ := g
-      cases gd with
-      | Gvar v => simp [transform_program_globdef, replaced, key, key']
-      | Gfun f =>
-        cases f with
-        | External => simp [transform_program_globdef, changedFun, replaced, key, key']
-        | Internal fn =>
-          have other : fn ≠ Source.dense.fn.nextelement :=
-            fun same => key (selected_fun mem same)
-          have other' : fn ≠ Source.dense.fn.refine_cells :=
-            fun same => key' (selected_cells_fun mem same)
-          simp [transform_program_globdef, changedFun, replaced, other, other', key, key']
+    · by_cases key'' : g.1 = Source.dense.id.refine_trivial
+      · have selected := selected_triv_def mem key''
+        subst g
+        simp [transform_program_globdef, changedFun, replaced, triv_ne_leaf, triv_ne_cells, key, key']
+      · obtain ⟨id, gd⟩ := g
+        cases gd with
+        | Gvar v => simp [transform_program_globdef, replaced, key, key', key'']
+        | Gfun f =>
+          cases f with
+          | External => simp [transform_program_globdef, changedFun, replaced, key, key', key'']
+          | Internal fn =>
+            have other : fn ≠ Source.dense.fn.nextelement :=
+              fun same => key (selected_fun mem same)
+            have other' : fn ≠ Source.dense.fn.refine_cells :=
+              fun same => key' (selected_cells_fun mem same)
+            have other'' : fn ≠ Source.dense.fn.refine_trivial :=
+              fun same => key'' (selected_triv_fun mem same)
+            simp [transform_program_globdef, changedFun, replaced, other, other', other'', key, key',
+              key'']
 
 open Common.Linking
 
@@ -232,10 +294,17 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
           have nr : cellsName ≠ Statement.nameGetc := by decide +kernel
           have nw : cellsName ≠ Statement.namePutc := by decide +kernel
           simp [Statement.extSem, Statement.noSem, nr, nw] at c)
-      · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
-          else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
-          else Statement.extSem name sg) _ _ _ _ _ _
-        simpa only [ite_eq_right leaf, ite_eq_right cells] using c
+      · by_cases triv : name = trivName ∧ sg = trivSignature
+        · obtain ⟨rfl, rfl⟩ := triv
+          exact False.elim (by
+            have nr : trivName ≠ Statement.nameGetc := by decide +kernel
+            have nw : trivName ≠ Statement.namePutc := by decide +kernel
+            simp [Statement.extSem, Statement.noSem, nr, nw] at c)
+        · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
+            else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
+            else if name = trivName ∧ sg = trivSignature then Footprint.Sem RefineTrivial.spec
+            else Statement.extSem name sg) _ _ _ _ _ _
+          simpa only [ite_eq_right leaf, ite_eq_right cells, ite_eq_right triv] using c
   have builtin {name sg} (c : builtin_or_external_sem Statement.xi name sg
       (Genv.to_senv newEnv.genv_genv) args m t v m') :
       builtin_or_external_sem (hybridCalls oracle) name sg (Genv.to_senv newEnv.genv_genv) args m t v m' := by
@@ -266,7 +335,11 @@ private theorem same_type (f : Clight.fundef) : type_of_fundef (changedFun f) = 
     · by_cases key' : fn = Source.dense.fn.refine_cells
       · subst fn
         simp [changedFun, cellsDecl, externalDecl, type_of_fundef, type_of_function, cells_ne_leaf]
-      · simp [changedFun, key, key']
+      · by_cases key'' : fn = Source.dense.fn.refine_trivial
+        · subst fn
+          simp [changedFun, trivDecl, externalDecl, type_of_fundef, type_of_function, triv_ne_leaf,
+            triv_ne_cells]
+        · simp [changedFun, key, key', key'']
 
 -- Only a pending call changes its function declaration. Ordinary executions
 -- retain the caller body and continuation, including at the leaf return.
@@ -297,8 +370,13 @@ private theorem transfer_step (oracle : MachineState → UInt64) {s t s'}
   case step_internal_function =>
     rename_i f args k m e le m' entry
     change f ≠ Source.dense.fn.nextelement ∧ _ at ok
-    have notCells : f ≠ Source.dense.fn.refine_cells := fun e => ok.2 _ List.mem_cons_self e.symm
-    simpa [changedState, changedFun, ok.1, notCells, step2] using
+    have notCells : f ≠ Source.dense.fn.refine_cells := fun e => by
+      obtain ⟨R, mem, hR⟩ := cells_recorded
+      exact ok.2 R mem (hR.trans e.symm)
+    have notTriv : f ≠ Source.dense.fn.refine_trivial := fun e => by
+      obtain ⟨R, mem, hR⟩ := triv_recorded
+      exact ok.2 R mem (hR.trans e.symm)
+    simpa [changedState, changedFun, ok.1, notCells, notTriv, step2] using
       (step_internal_function f args k m e le m' (transfer_entry entry) :
       step2 (hybridCalls oracle) newEnv (.Callstate (.Internal f) args k m) E0 _)
   case step_external_function =>
@@ -316,33 +394,52 @@ private theorem external_leaf_call (oracle : MachineState → UInt64) {args m r}
   have leaf := external_of_leaf oracle cert (Genv.to_senv newEnv.genv_genv)
   change (if leafName = leafName ∧ leafSignature = leafSignature then LeafExternal oracle
     else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
+    else if leafName = trivName ∧ leafSignature = trivSignature then Footprint.Sem RefineTrivial.spec
     else Statement.extSem leafName leafSignature) _ _ _ _ _ _
   simpa using leaf
 
 omit [SentinelFree] in
-/-- A recorded call of `refine_cells` is one step of the external `refine_cells`, to a
-memory with the contents of the call's exit memory. -/
-private theorem external_cells_call (oracle : MachineState → UInt64) {R : RecordedFunction}
+/-- A recorded call of `refine_cells` or `refine_trivial` is one step of the external
+`refine_cells` or `refine_trivial`, to a memory with the contents of the call's exit memory. -/
+private theorem external_recorded_call (oracle : MachineState → UInt64) {R : RecordedFunction}
     (mem : R ∈ Logic.recordedFunctions) {args m v m'} (cert : R.cert oldEnv args m v m') (k : cont)
     (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
     ∃ m'', step2 (hybridCalls oracle) newEnv
       (changedState (.Callstate (.Internal R.fn) args k m)) E0 (.Returnstate v k m'') ∧ Same m' m'' := by
   classical
-  obtain ⟨hfn, hcert⟩ := recorded_cells mem found
-  obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
-  rw [hfn]
-  refine ⟨m'', ?_, same⟩
-  simp only [changedState, changedFun, cells_ne_leaf, ite_false, cellsDecl, externalDecl]
-  apply step_external_function
-  change (if cellsName = leafName ∧ cellsSignature = leafSignature then LeafExternal oracle
-    else if cellsName = cellsName ∧ cellsSignature = cellsSignature then Footprint.Sem RefineCells.spec
-    else Statement.extSem cellsName cellsSignature) _ _ _ _ _ _
-  have ne : ¬ (cellsName = leafName ∧ cellsSignature = leafSignature) := fun h => by
-    have := h.1; revert this; decide +kernel
-  rw [ite_eq_right ne, ite_eq_left ⟨rfl, rfl⟩]
-  cases sem with
-  | exec _ _ _ ptrs locs ins _ outs _ c fe l d r ran w =>
-    exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
+  rcases recorded_dense mem found with ⟨hfn, hcert⟩ | ⟨hfn, hcert⟩
+  · obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+    rw [hfn]
+    refine ⟨m'', ?_, same⟩
+    simp only [changedState, changedFun, cells_ne_leaf, ite_false, cellsDecl, externalDecl]
+    apply step_external_function
+    change (if cellsName = leafName ∧ cellsSignature = leafSignature then LeafExternal oracle
+      else if cellsName = cellsName ∧ cellsSignature = cellsSignature then Footprint.Sem RefineCells.spec
+      else if cellsName = trivName ∧ cellsSignature = trivSignature then Footprint.Sem RefineTrivial.spec
+      else Statement.extSem cellsName cellsSignature) _ _ _ _ _ _
+    have ne : ¬ (cellsName = leafName ∧ cellsSignature = leafSignature) := fun h => by
+      have := h.1; revert this; decide +kernel
+    rw [ite_eq_right ne, ite_eq_left ⟨rfl, rfl⟩]
+    cases sem with
+    | exec _ _ _ ptrs locs ins _ outs _ c fe l d r ran w =>
+      exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
+  · obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+    rw [hfn]
+    refine ⟨m'', ?_, same⟩
+    simp only [changedState, changedFun, triv_ne_leaf, triv_ne_cells, ite_false, trivDecl, externalDecl]
+    apply step_external_function
+    change (if trivName = leafName ∧ trivSignature = leafSignature then LeafExternal oracle
+      else if trivName = cellsName ∧ trivSignature = cellsSignature then Footprint.Sem RefineCells.spec
+      else if trivName = trivName ∧ trivSignature = trivSignature then Footprint.Sem RefineTrivial.spec
+      else Statement.extSem trivName trivSignature) _ _ _ _ _ _
+    have ne : ¬ (trivName = leafName ∧ trivSignature = leafSignature) := fun h => by
+      have := h.1; revert this; decide +kernel
+    have ne' : ¬ (trivName = cellsName ∧ trivSignature = cellsSignature) := fun h => by
+      have := h.1; revert this; decide +kernel
+    rw [ite_eq_right ne, ite_eq_right ne', ite_eq_left ⟨rfl, rfl⟩]
+    cases sem with
+    | exec _ _ _ ptrs locs ins _ outs _ c fe l d r ran w =>
+      exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
 
 private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
     (run : Steps Statement.xi oldEnv s t s') (found : Found Source.dense.locals s) :
@@ -362,7 +459,7 @@ private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    obtain ⟨m'', call, same⟩ := external_cells_call oracle mem cert _ found
+    obtain ⟨m'', call, same⟩ := external_recorded_call oracle mem cert _ found
     obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
     obtain ⟨s₄, run, r₄⟩ := ih Found.ret (SameState.trans (.ret _ _ same) r₃)
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
@@ -380,6 +477,7 @@ private theorem hybridExt_norm (oracle : MachineState → UInt64) {name sg ge ar
     external_functions_sem (hybridCalls oracle) name sg ge args m (norm t) v m' := by
   change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
     else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
+    else if name = trivName ∧ sg = trivSignature then Footprint.Sem RefineTrivial.spec
     else extSem name sg) _ _ _ _ _ _ at h ⊢
   by_cases leaf : name = leafName ∧ sg = leafSignature
   · simp only [ite_eq_left leaf] at h ⊢
@@ -389,8 +487,12 @@ private theorem hybridExt_norm (oracle : MachineState → UInt64) {name sg ge ar
     · simp only [ite_eq_right leaf, ite_eq_left cells] at h ⊢
       cases h
       constructor <;> assumption
-    · simp only [ite_eq_right leaf, ite_eq_right cells] at h ⊢
-      exact extSem_norm h
+    · by_cases triv : name = trivName ∧ sg = trivSignature
+      · simp only [ite_eq_right leaf, ite_eq_right cells, ite_eq_left triv] at h ⊢
+        cases h
+        constructor <;> assumption
+      · simp only [ite_eq_right leaf, ite_eq_right cells, ite_eq_right triv] at h ⊢
+        exact extSem_norm h
 
 omit [SentinelFree] in
 private theorem hybridCall_norm {oracle : MachineState → UInt64} {ef : Common.AST.external_function} {ge : Common.Globalenvs.Senv.t}
