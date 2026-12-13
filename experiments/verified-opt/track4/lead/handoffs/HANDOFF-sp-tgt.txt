@@ -1,0 +1,74 @@
+=== spTgt handoff (2026-12-13) ===
+Scratch: ~/track4-scratch/spTgt (seeded SEED=spL0; Track4.Lib.SparseDispatch, Track4.Sp.Fn.Calloc/Free/Memset built there).
+Fast check: cd ~/track4-scratch/spTgt; lake env lean <worktree>/experiments/verified-opt/track4/proof/Track4/Sp/Fn/InitSg.lean  (~10 s).
+(Sp/Lib/NautyState.lean, spPort's, failed to build at 667 -- not needed by InitSg.)
+
+ORDER CHANGE: I started with init_sg (small; learned the tooling) -- targetcell_sg not started.
+
+FILE proof/Track4/Sp/Fn/InitSg.lean (namespace Track4.Sp.Fn.InitSg): builds, NO sorry so far, but the contract
+theorem sparse_init_sg_spec is NOT yet written. Done (all proved, step1 on chunk049 with chunk049_layout, A k = addrOf k):
+  pro  : A 0 -> A 53  (prologue, getcanon=1 test (jz idx 6 discharged), vlen=0 < n so `ja` taken)
+         frame hyp: SysV.Call 56 (InitArgs r .. ⋆ (cell 4 (sg+16) n ⋆ (cell 8 (c+48) 0 ⋆ (cell 4 popt 1 ⋆ Y)))) ra t
+         post At t ra sg c W0 ∧ rax = 0 ∧ rdi = ofNat n.
+  s53  : A 53 -> call v-zalloc (pc = A 60 + -29794), CallSt .. (W1 c sg (upd f 6 n) nde Z) (A 60), rdi.toNat = 8n.
+         (free at idx 55 discharged: rax = vlen = 0)
+  s60  : A 60 -> call d-zalloc (A 23 + -29683), W1 (upd (upd f 1 p) 7 n); needs f 7 = 0 (dlen); jz idx 62 discharged by p>0,
+         jnc idx 16 (dlen>=nv) discharged by n>0, free idx 18 by dlen=0.
+  s23  : A 23 -> (A 41, nde = 0, W1 (upd f 3 p)) or (call e-zalloc A 37 + -29727, W1 (upd (upd f 3 p) 8 nde), rdi=4nde);
+         needs f 8 = 0; jz idx 25 by p>0; free idx 32 by elen = 0.
+  s37  : A 37 -> A 41, W1 (upd f 4 p), rdi = ofNat nde; jz idx 39 by p>0.
+  Key tools in the file: W1 c sg f nde Z := CellsAt 8 c f 10 ⋆ (cell 8 sg nde ⋆ (cell 4 (sg+16) n ⋆ (Heap ⋆ Z)))
+  (canong = ten 8-byte cells f; fld i: load/store field i via CellsAt.focus), Fr/At/CallSt frame (rsp0-24 body,
+  call slot rsp0-32, zalloc's 24 bytes rsp0-56..-32), pull1..4/push1..4, push_mem, st_cell, jbe0, jnc_neg, ja_pos.
+REMAINING for init_sg:
+  1. fin : A 41 -> ret. idx 42 eax <- sg+16 (n); 43 store field0 := nde; 44 4-byte store c+16 := n (split field 2's
+     8 zero bytes into two 4-byte cells: plan = lemma fields_split: CellsAt 8 c f 10 = cell 8 c (f 0) ⋆ cell 8 (c+8) (f 1)
+     ⋆ cell 4 (c+16) 0 ⋆ cell 4 (c+20) 0 ⋆ cell 8 (c+24) (f 3) ⋆ cell 8 (c+32) (f 4) ⋆ cell 8 (c+40) (f 5) ⋆
+     CellsAt 8 (c+48) (fun i => f (6+i)) 4, when f 2 = 0 -- matches CanonSgAt's layout, lens = f(6+i));
+     46 rax <- [rsp+0x30] = r+24 (InitArgs, pst); 47 movl $0,(pst) (Owned 4 pst); 48-51 add/pop rbx/pop rbp/ret.
+  2. call_zalloc glue at Proc level (pattern: Fn/Targetcell.lean `call_zalloc` + Sp/Fn/Calloc.lean
+     sparse_nauty_zalloc_cells; need lemmas `sparseNautyZalloc = 0x402070` and `A 60 + -29794 = 0x402070` etc. by decide,
+     as Targetcell's c52_358/denseNautyZalloc_eq). Reserve 24 (r-32) = Owned 24 (r-56).
+  3. sparse_init_sg_spec : InitSgC (Int64.ofInt initSgA) G sg L pgo c pco pl pp pact popt pst M R ra.
+     Open SgAt (sgAt_open/sgAt_close in file), SgInitAt = Zeros 80 = CellsAt 8 c 0 10 (CellsAt.zeros 8 10);
+     HeapS vs Track4.Sp.Heap should be defeq (arenaS = arenaAddr = 0x414140). cl := ⟨pv, pd, if nde = 0 then 0 else pe⟩.
+     CanonSgAt: nde field = G.neighbors.size, nv = n, lens = [n, n, nde, 0], CanonRowsI at sr = 0 trivial
+     (baseRows _ 0 = 0), blank offsets size n+1, neighbors size = G.neighbors.size; SgBounds from zalloc posts
+     (p + 8n ≤ 2^47 etc.), ndeLt from SgAt's SgBounds; for nde = 0, e = 0 and CellsAt _ 0 = emp.
+  Unreached sites for the report: getcanon==0 (idx 6), frees idx 18/32/55 (lens 0 from SgInitAt), alloc_error jz
+  idx 25/39/62 (zalloc post 0 < p), jnc idx 16 (0 < n). All are discharged inside pro/s53/s60/s23/s37.
+TARGETCELL_SG (not started): chunk052 of Track4.Sparse.Chunks (0x409610). Disassembly ~/track4-scratch/lead/sparse.dis.
+  Plan: same Fr/At technique (frame: 6 pushes + sub 0x48 => locals at r-0x78.., calls at r-0x80 ... ; budget 152).
+  Front: hint test (hint<n from TBounds), level>tcLevel scan loop (0x409660..), then 4 DYNALLOC1 (work1..4: free+zalloc
+  when n > sz; sizes in NausparseAt b; alloc_error unreached by zalloc p>0), cell scan (0x4097d0), memset x2 of work4/work3
+  (4*nnt bytes; overlap check at 0x409831: separated blocks => memset path; scalar path 0x409a58 unreached or also prove),
+  join loops (0x4098b0..0x409925), argmax (0x409949..). Model: NautyVerified.Proofs.Sparse.Bestcell.{Model,Cells}
+  (bestcell_eq, choose_arg, Good, hit_fold, count_fold, joins_zero, zero_pick). HITS(work3) must stay HitsAt (<2^31):
+  after the loops all touched HITS entries are 0 (count_fold), untouched ones unchanged.
+  The C's HITS reads/compare SIZE use signed 32-bit compares: need hits <= degree <= n-1 < 2^30.
+--- update (later, same agent, near context limit) ---
+InitSg.lean now ALSO has, proved, no sorry (lake env lean ~12 s):
+  fields_split (CellsAt 8 c f 10 = CanonSgAt-layout cells when f 2 = 0), cell8_zero, pullS/pushS, pullP/pushP, ret_frame.
+  fin : A 41 -> ret.  Hyp: At t ra sg c (W1 c sg f nde (InitArgs r pact popt pst M n ⋆ (Owned 4 pst ⋆ Z))) s,
+        rdi = ofNat nde, f 2 = 0, n < 2^30, nde < 2^40.
+        Post: pc = ra ∧ SysV.Ret 56 (SF c (upd f 0 nde) n ⋆ (cell 8 sg nde ⋆ (cell 4 (sg+16) n ⋆ (Heap ⋆
+              (InitArgs .. ⋆ (cell 4 pst 0 ⋆ Z)))))) ra t st.data      (SF = CanonSgAt's cell layout, lens = f (6+i)).
+So ALL instructions of init_sg are done. REMAINING (glue only, no kstep):
+  (a) Proc-level `call_zalloc` for CallSt t ra sg c (W1 c sg f nde Z) ret d: build SysV.Call 24 (Heap ⋆ R') ret d with
+      R' = W1-without-Heap ⋆ (RetCell ra r ⋆ Sv ⋆ Sv ⋆ Owned 8 (r-24)) (Reserve 24 (r-32) = Owned 24 (r-56)),
+      ProcSpec.call (sparse_nauty_zalloc_cells k cnt R' ret) ..., rebuild At t ra sg c (W1 .. (CellsAt k p 0 cnt ⋆ Z)) s'
+      from SysV.Ret (rsp = r-24, SavedRegs d s' gives rbx/rbp/r12-15). Entry equalities by decide:
+      sparseNautyZalloc = 0x402070 (rw [sparseNautyZalloc, ← chunk017_addrOf' 0 ..]; decide) and
+      A 60 + -29794 = 0x402070, A 23 + -29683 = 0x402070, A 37 + -29727 = 0x402070 (chunk049_layout; maxRecDepth).
+  (b) `seg` lift: lift (by rw [sparseImage_exe]; exact chunk049_eventually' h) (as Fn/Targetcell.lean `seg`);
+      entry: initSgA: Int64.ofInt 0x409420 = A 0 (chunk049_addrOf' 0 / chunk049_start).
+  (c) sparse_init_sg_spec: from Pre: sgAt_open; zeros: SgInitAt c = Zeros 80 c = CellsAt 8 c (fun _ => 0) 10
+      (Track4.CellsAt.zeros 8 10 c); focus field 6 to give pro its `cell 8 (c+48) 0`; choose Y so pro's W0 rearranges
+      (sep_ac + the CellsAt.focus equation) into W1 c sg (fun _ => 0) nde Z with
+      Z = arrays-so-far ⋆ (InitArgs ⋆ (Owned 4 pst ⋆ (cell 4 popt 1 ⋆ (SgC-rest ⋆ R)))) -- NB fin needs Z of the form
+      InitArgs ⋆ (Owned 4 pst ⋆ Z'), and the zalloc arrays get prepended in front of Z by call_zalloc: so either put
+      the arrays at the END (state call_zalloc's result as W1 .. (Z ⋆ CellsAt ..) via sep_ac) or reorder before fin.
+      Then chain: pro -> s53 -> zalloc(8n) -> s60 (f 7 = 0) -> zalloc(4n) -> s23 (f 8 = 0) -> [nde=0: fin] |
+      [zalloc(4 nde) -> s37 -> fin]; finally SysV.Ret 56 .. -> the InitSgC post: CanonSgAt c cl (blank) 0 with
+      cl = ⟨pv, pd, pe or 0⟩, nde field = G.neighbors.size, nv = n, lens = (n, n, nde or 0, 0), CanonRowsI at sr=0
+      trivial; SgBounds from zalloc posts; HeapS ↔ Track4.Sp.Heap (should be rfl).
