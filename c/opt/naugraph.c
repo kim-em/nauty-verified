@@ -53,7 +53,7 @@ DYNALLSTAT(set,dnwork,dnwork_sz);
 #else
 static TLS_ATTR set workset[MAXM];   /* used for scratch work */
 static TLS_ATTR int workperm[MAXN];
-static TLS_ATTR int bucket[MAXN+2];
+static TLS_ATTR int bucket[2*MAXN+2];
 static TLS_ATTR set dnwork[2*500*MAXM];
 #endif
 
@@ -215,8 +215,8 @@ struct nv_cells
 
 long refine_cells(struct nv_cells *a);
 
-/* The state of refine's singleton-splitter pass (refine_trivial). bucket is not used by the
-   pass; it is there for a variant that keeps each cell's end in bucket + (n+2). */
+/* The state of refine's singleton-splitter pass (refine_trivial). The pass reads and updates
+   each cell's end in bucket + (n+2) (posp). */
 struct nv_triv
 {
     graph *g;
@@ -258,11 +258,12 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     set *gptr;
     int maxcell,maxpos,hint;
     int prev,next;
+    int *posp;
 
 #if !MAXN
     DYNALLOC1(int,workperm,workperm_sz,n,"refine");
     DYNALLOC1(set,workset,workset_sz,m,"refine");
-    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");
+    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
 #endif
 
     for (i = 0; i < n; ++i)
@@ -270,14 +271,17 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
         count[i] = 0;
         workperm[i] = 0;
         bucket[i] = 0;
+        bucket[n+2+i] = 0;
     }
     bucket[n] = 0;
     bucket[n+1] = 0;
+    posp = bucket + (n + 2);
     count[0] = n;
     prev = 0;
     for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
     {
         for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        posp[cell1] = cell2;
         if (cell1 != cell2)
             if (cell1 != 0)
             {
@@ -359,18 +363,20 @@ refine_cells(struct nv_cells *a)
     int level,m,n,wlo,wn,hint,maxpos,maxcell;
     long longcode;
     int i,c1,c2,cell1,cell2,cnt,bmin,bmax,prev,next;
+    int *posp;
     setword x,nv_t;
 
     g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
     active = a->active; workset = a->workset; bucket = a->bucket; workperm = a->workperm;
     level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;
     hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;
+    posp = bucket + (n + 2);
 
     prev = 0;
     for (cell1 = 0; cell1 < n; cell1 = next)
     {
         next = count[cell1];
-        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        cell2 = posp[cell1];
         if (cell1 == cell2)
         {
             if (cell1 != 0) count[prev] = next;
@@ -421,6 +427,7 @@ refine_cells(struct nv_cells *a)
                     ++*numcells;
                 }
                 if (c2 <= cell2) ptn[c2-1] = level;
+                posp[c1] = c2-1;
                 c1 = c2;
             }
         for (i = cell1; i <= cell2; ++i)
@@ -435,7 +442,7 @@ refine_cells(struct nv_cells *a)
         prev = cell1;
         for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)
         {
-            for (c2 = c1; ptn[c2] > level; ++c2) {}
+            c2 = posp[c1];
             if (c1 != c2 && c1 != cell1)
             {
                 count[c1] = next;
@@ -459,17 +466,19 @@ refine_trivial(struct nv_triv *a)
     int c1,c2,labc1,cell1,cell2;
     set *gptr;
     int prev,next;
+    int *posp;
 
     g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
     active = a->active; level = a->level; m = a->m; n = a->n; split1 = a->split1;
     hint = a->hint; longcode = a->longcode;
 
     gptr = GRAPHROW(g,lab[split1],M);
+    posp = a->bucket + (n + 2);
     prev = 0;
     for (cell1 = 0; cell1 < n; cell1 = next)
     {
         next = count[cell1];
-        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        cell2 = posp[cell1];
         if (cell1 == cell2)
         {
             if (cell1 != 0) count[prev] = next;
@@ -492,6 +501,8 @@ refine_trivial(struct nv_triv *a)
         if (c2 >= cell1 && c1 <= cell2)
         {
             ptn[c2] = level;
+            posp[cell1] = c2;
+            posp[c1] = cell2;
             longcode = MASH(longcode,c2);
             ++*numcells;
             if (NV_IS(active,cell1) || c2-cell1 >= cell2-c1)

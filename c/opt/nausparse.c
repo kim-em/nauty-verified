@@ -1529,24 +1529,24 @@ bestcell_sg(graph *g, int *lab, int *ptn, int level,
 
     for (i = 0; i < nnt; ++i) HITS[i] = COUNT[i] = 0;
 
+    j = 0;
+    maxcnt = -1;
     for (i = 0; i < nnt; ++i)
     {
-        vi = v[lab[START[i]]];
-        di = d[lab[START[i]]];
-
-        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);
-    }
-
-     /* find first greatest bucket value */
-
-    j = 0;
-    maxcnt = COUNT[0];
-    for (i = 1; i < nnt; ++i)
-        if (COUNT[i] > maxcnt)
+        if (maxcnt >= nnt) break;
+        k = lab[START[i]];
+        di = d[k];
+        if (di > maxcnt)
         {
-            j = i;
-            maxcnt = COUNT[i];
+            vi = v[k];
+            k = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);
+            if (k > maxcnt)
+            {
+                j = i;
+                maxcnt = k;
+            }
         }
+    }
 
     return (int)START[j];
 }

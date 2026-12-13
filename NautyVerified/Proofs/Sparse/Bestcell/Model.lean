@@ -212,4 +212,77 @@ theorem choose_arg {n : Nat} (g : Graph n) (lab : Array Nat) (c : Cells) :
     · simp only [‹_ > _›, ite_true]
     · simp only [‹¬ _ > _›, ite_false]
 
+/-- The final loop's state after cells `1 .. q-1`. -/
+def argAt (cnt : Nat → Nat) (q : Nat) : Nat × Nat :=
+  (List.range' 1 (q - 1)).foldl (argStep cnt) (0, cnt 0)
+
+theorem argAt_succ (cnt : Nat → Nat) {q : Nat} (hq : 1 ≤ q) :
+    argAt cnt (q + 1) = argStep cnt (argAt cnt q) q := by
+  simp only [argAt]
+  rw [show q + 1 - 1 = (q - 1) + 1 by omega, List.range'_1_concat, List.foldl_append, List.foldl_cons,
+    List.foldl_nil, show 1 + (q - 1) = q by omega]
+
+theorem argAt_spec (cnt : Nat → Nat) : ∀ q, 1 ≤ q → (argAt cnt q).1 < q ∧
+    (argAt cnt q).2 = cnt (argAt cnt q).1
+  | 0, h => absurd h (by omega)
+  | 1, _ => ⟨by simp [argAt], by simp [argAt]⟩
+  | q + 2, _ => by
+    rw [argAt_succ cnt (by omega)]
+    obtain ⟨h1, h2⟩ := argAt_spec cnt (q + 1) (by omega)
+    simp only [argStep]
+    split
+    · exact ⟨by omega, rfl⟩
+    · exact ⟨by omega, h2⟩
+
+/-! ## The pruned loop
+
+`bestcell_sg` starts from `j = 0, maxcnt = -1` and, at cell `i`, skips the
+count when `d[k] <= maxcnt` and stops once `maxcnt >= nnt`. `bestAt q` is the
+state `(j, maxcnt)` before cell `q` of the full loop; a count of at most
+`maxcnt` leaves it unchanged (`bestAt_succ`), so cells whose count is bounded
+by `maxcnt` can be skipped (`bestAt_skip`). -/
+
+/-- `(j, maxcnt)` before cell `q`: `(0, -1)`, then `argAt`. -/
+def bestAt (cnt : Nat → Nat) (q : Nat) : Nat × Int :=
+  if q = 0 then (0, -1) else ((argAt cnt q).1, ((argAt cnt q).2 : Int))
+
+theorem bestAt_succ (cnt : Nat → Nat) (q : Nat) :
+    bestAt cnt (q + 1) =
+      if (bestAt cnt q).2 < (cnt q : Int) then (q, (cnt q : Int)) else bestAt cnt q := by
+  by_cases hq : q = 0
+  · subst hq
+    simp [bestAt, argAt]
+    omega
+  · simp only [bestAt, hq, ite_false, Nat.add_one_ne_zero]
+    rw [argAt_succ cnt (by omega)]
+    simp only [argStep, gt_iff_lt, Int.ofNat_lt]
+    split <;> rfl
+
+theorem bestAt_skip (cnt : Nat → Nat) (q : Nat) :
+    ∀ r, q ≤ r → (∀ i, q ≤ i → i < r → (cnt i : Int) ≤ (bestAt cnt q).2) →
+      bestAt cnt r = bestAt cnt q
+  | 0, h, _ => by rw [show q = 0 by omega]
+  | r + 1, h, hb => by
+    by_cases hr : q = r + 1
+    · rw [hr]
+    have ih := bestAt_skip cnt q r (by omega) fun i h1 h2 => hb i h1 (by omega)
+    rw [bestAt_succ, ih, ite_eq_right_iff.2 fun h' => absurd (hb r (by omega) (by omega)) (by omega)]
+
+theorem bestAt_bound (cnt : Nat → Nat) (q : Nat) :
+    (q = 0 ∧ bestAt cnt q = (0, -1)) ∨
+      (0 < q ∧ (bestAt cnt q).1 < q ∧ (bestAt cnt q).2 = (cnt (bestAt cnt q).1 : Int)) := by
+  by_cases hq : q = 0
+  · exact .inl ⟨hq, by simp [bestAt, hq]⟩
+  · obtain ⟨h1, h2⟩ := argAt_spec cnt q (by omega)
+    refine .inr ⟨by omega, ?_, ?_⟩ <;> simp only [bestAt, hq, ite_false]
+    · exact h1
+    · rw [h2]
+
+/-- After all `K ≥ 1` cells, `bestAt` is `choose`'s index. -/
+theorem bestAt_choose {n : Nat} (g : Graph n) (lab : Array Nat) (c : Cells) (hK : 0 < c.starts.size) :
+    (choose g lab c).2.1 = (bestAt (countAt g lab c) c.starts.size).1 := by
+  simp only [choose, bestAt, show c.starts.size ≠ 0 by omega, ite_false]
+  rw [choose_arg g lab c _ hK]
+  rfl
+
 end NautyVerified.Proofs.Sparse.Bestcell

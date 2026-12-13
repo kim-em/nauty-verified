@@ -305,7 +305,7 @@ theorem wp_nodeTargetG {D : DispatchC ge O} {n : Nat} {f : function} {Q : Post} 
   have hv := h.valid_all hvU hvT
   have hd := h.lit
   have hI := h.inv
-  have hnl := h.nlt
+  have hnl := h.nlt'
   obtain ⟨tv0, ht⟩ := ht
   obtain ⟨zv, hz⟩ := hz
   obtain ⟨cv, hc⟩ := hc
@@ -426,7 +426,7 @@ theorem wp_nodeTargetG {D : DispatchC ge O} {n : Nat} {f : function} {Q : Post} 
       by have := hI.ptnLast; omega, by omega, ht, hz, hc, h.tables.env.nautilBit,
       fun z hz => ⟨ne_loc' (oS z hz).1 (mL _ iL), ne_loc' (oS z hz).1 (mL _ iP),
         ne_loc' (oS z hz).1 (mL _ iBit)⟩,
-      hloc.1.1, hloc.1.2, hloc.2, h.n0, hnl, h.M1, h.Mlt, h.nM⟩ ?_
+      hloc.1.1, hloc.1.2, hloc.2, h.n0, h.nlt, h.M1, h.Mlt, h.nM⟩ ?_
   · simp only [Exec.evalExpr, Exec.lvalOfVar, g1, E.find_maketargetcellFn, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode]
   · simp only [Exec.evalExprlist, hhint, hhty]

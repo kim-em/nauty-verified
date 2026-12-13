@@ -2057,3 +2057,62 @@ wall). `scripts/staged_allocation_modules.py` hard-codes round counts, and `Spar
 asserts `firstSpills.size = 18`, so both need updating by hand. The generator itself (the
 `certify_*_allocation` commands) runs the oracle at elaboration time, so it is generic apart from
 these points.
+
+### Cell ends in bucket's upper half: `cellend` (3511d22, proof in progress)
+
+`refine`'s two passes find each listed cell's end by scanning `ptn` from its start, and the
+nontrivial pass re-scans every fragment when it re-links the list. `cellend` keeps the end of
+every cell starting at `c` in `posp[c]`, where `posp = bucket + (n + 2)`. `bucket` is allocated
+with `2n + 2` entries, so no new global is needed. The entries are kept up to date as follows:
+
+- The entry scan stores `posp[cell1] = cell2` for every cell.
+- A trivial split stores both fragments' ends.
+- The nontrivial bucket loop stores `posp[c1] = c2-1` for each fragment.
+
+The trivial pass, the nontrivial pass and the re-link loop then read `posp` instead of scanning.
+The splitter's end is still found by a scan, because an active position need not be a cell
+start (`refineSpec` does not require it). The pointer reuses naugraph.c's identifier `posp`, so
+the JSON `names` and `fresh` are unchanged.
+
+Prototypes, counts against `guard-br-dense`, 3 rounds, total / paired geomean:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| rq1 | refine_trivial: membership by shift, not `bit[]` | 1.000 / 1.000 | 0.999 / 1.000 |
+| rq2 | refine_trivial: `*numcells` in a local | 1.000 / 1.000 | 0.991 / 0.992 |
+| rq3 | refine_trivial: ptn scan by pointer | 1.009 / 1.006 | 1.000 / 0.999 |
+| rce1 | ends in a new global: the two passes' cell ends | 1.102 / 1.088 | 1.044 / 1.022 |
+| rce2 | rce1, plus the splitter, bucket loop and re-link | 1.133 / 1.120 | 1.087 / 1.066 |
+| rce3 | rce2 with the ends in `bucket + n + 2` | 1.136 / 1.123 | 1.107 / 1.093 |
+| rce4 | rce3 without the splitter lookup | 1.136 / 1.123 | 1.109 / 1.093 |
+| **cellend** | rce4, pointer named `posp` (`2fbb62aa…`) | 1.136 / 1.123 | 1.095 / 1.070 (5 rounds) |
+
+Outputs match on 214 of 214 inputs.
+
+### Pruned bestcell_sg count loop: `bcprune` (26ebd35, proof in progress)
+
+Found by a measurement sub-agent. bestcell_sg counted every nontrivial cell
+(`bestcell_sg_count`) and then took the first maximum. A cell's count is the number of distinct
+nontrivial cells that its representative's edges hit, so it is at most the degree `di` and at most
+`nnt`. `bcprune` merges the two loops and skips a cell with `di <= maxcnt`. It stops once
+`maxcnt >= nnt`. Replacement needs a strictly larger count, so the first maximum is unchanged.
+`k` was an unused local, so the identifiers are unchanged. The `&&` loop guard is written as a
+`break` so that SimplExpr introduces no temporary.
+
+Counts against `guard-br-sparse`, total / paired geomean:
+
+| Candidate | Change | Rounds | Instructions | Cycles |
+| --- | --- | --- | --- | --- |
+| bcp1 | skip when `di <= maxcnt` | 3 | 1.010 / 1.030 | 1.012 / 1.032 |
+| bcp3 | stop when `maxcnt >= nnt` | 3 | 1.045 / 1.043 | 1.055 / 1.052 |
+| **bcprune** | both (`9efadae9…`) | 5 | 1.055 / 1.072 | 1.063 / 1.080 |
+| cha1 | cheapautom_sg: return FALSE once the final test must fail | 3 | 1.024 / 1.015 | 1.031 / 1.020 |
+| cb2 | bcprune + cha1 | 5 | 1.081 / 1.090 | 1.100 / 1.104 |
+
+cha1 is deferred. Dense's `cheapautom` has the same body, and its allocation certificate is
+shared with sparse's (`DenseAllocation/Shared.lean`), so both must change together, after
+`cellend` lands. Its argument: `i + 1 + k - n` (vertices seen minus cells seen) never decreases,
+nor does that minus `nnt`, and it ends equal to `k`. So once it exceeds both `nnt + 1` and 4, the
+final test `k <= nnt + 1 || k <= 4` is false.
+
+Outputs match on 214 of 214 inputs.

@@ -229,7 +229,7 @@ theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {b
         ([bD, (cb 2).2, (cb 1).2, (cb 3).2, (cb 4).2, (cb 5).2, (cb 6).2, (cb 7).2, (cb 8).2, bua] ++ envSearch ++ D.globs) := by
     simp only [SLoc.blocksG, List.append_assoc]; rfl
   refine ⟨?fixed, ?scalars, ?stats, ?arrays, ?dyns, ?work, ?tables, ?distinct, hH.inv, hgok, hn0,
-    show n < 1073741824 by omega, hnM, hM0, show M < 33554432 by omega⟩
+    show n < 1073741823 by omega, hnM, hM0, show M < 33554432 by omega⟩
   case fixed =>
     obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩ :=
       (⟨hd 0 (by decide), hd 1 (by decide), hd 2 (by decide), hd 3 (by decide),

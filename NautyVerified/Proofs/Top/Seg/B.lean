@@ -138,7 +138,7 @@ theorem segB (I : TopIn ge O n) : SegB xi I := by
     have hWm' := D.work_unch hW7 hu' (fun z hz => by have hzg := D.wglobs_sub z hz; tgn)
       (fun z hz => absurd hz (hnW7 z)) hg'
     refine ⟨⟨hWm'.1, D.tables_unch hTab7 hu' (fun z hzg _ => by tgn),
-      hET7.unch hu' (by tgn) (by tgn) (by tgn), hn0, hn6, hM0, hMl', hnM⟩,
+      hET7.unch hu' (by tgn) (by tgn) (by tgn), hn0, (by omega), hM0, hMl', hnM⟩,
       D.graph_unch hb.graph hu' (fun z hzG => by
         have hz0 := (hC.fresh z (List.mem_append_left _ hzG)).1; tgn), hL.pre_unch hb.cpre hu' (by tgn),
       ⟨?_, ?_, fun z _ h => hnW7 z (hWm'.2 z h), ?_, ?_⟩⟩

@@ -41,6 +41,9 @@ structure Dialect where
   mE : expr
   /-- The numbers of words per set the code is written for. -/
   okM : Nat → Prop
+  /-- Whether the code keeps each cell's end in `posp = bucket + (n + 2)` (`refine` does,
+  `refine1` scans `ptn` instead). -/
+  pos : Bool
 
 /-- What a dialect's pieces do, on `M` words with `D.okM M`. -/
 structure Dialect.Sem (D : Dialect) : Prop where
@@ -84,6 +87,7 @@ abbrev D0 : Dialect where
   delE s a := Set.delElementB s dense.id.«naugraph:bit» a
   mE := tv dense.id.m
   okM _ := True
+  pos := true
 
 /-- `refine1`'s dialect. -/
 abbrev D1 : Dialect where
@@ -92,6 +96,7 @@ abbrev D1 : Dialect where
   delE s a := Set.delElement1 s dense.id.«naugraph:bit» a
   mE := ci 1 tint
   okM M := M = 1
+  pos := false
 
 theorem D0_sem : D0.Sem where
   isTy _ _ := rfl

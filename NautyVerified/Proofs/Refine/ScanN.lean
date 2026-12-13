@@ -62,6 +62,43 @@ theorem cmin_le {cs : List Nat} {c : Nat} (h : c ∈ cs) : cmin cs ≤ c := by
 theorem below_cmin (cs : List Nat) : below cs (cmin cs) = 0 :=
   List.countP_eq_zero.2 fun c hc h => by simp at h; have := cmin_le hc; omega
 
+theorem le_cmax {cs : List Nat} {c : Nat} (h : c ∈ cs) : c ≤ cmax cs := by
+  obtain ⟨o, ho, rfl⟩ := List.mem_iff_getElem.1 h
+  have hk : cs.length - 1 + 1 = cs.length := by omega
+  rw [cmax, ← pmax_last hk, ← getElem!_pos cs o ho]
+  exact le_pmax (by omega) (by omega)
+
+/-- `bucket` with its upper half (from element `n + 2`) read from `pu` when `pos`. -/
+def mixB (pos : Bool) (n : Nat) (f pu : Nat → val) (v : Nat) : val :=
+  if pos = true ∧ n + 2 ≤ v then pu (v - (n + 2)) else f v
+
+/-- `bucket` after one group `[c1, c2)` with value `v`. -/
+def grpBkt (pos : Bool) (n : Nat) (bv : Nat → val) (v c1 c2 : Nat) : Nat → val :=
+  match pos with
+  | true => upd (upd bv v (.Vint (ir (c1 : Int)))) (n + 2 + c1) (.Vint (ir ((c2 - 1 : Nat) : Int)))
+  | false => upd bv v (.Vint (ir (c1 : Int)))
+
+theorem grpBkt_mix {pos : Bool} {n : Nat} {f f' pu : Nat → val} {j c1 c2 : Nat} (hj : j < n + 2)
+    (hf : ∀ v, upd f j (.Vint (ir (c1 : Int))) v = f' v) (v : Nat) :
+    grpBkt pos n (mixB pos n f pu) j c1 c2 v =
+      mixB pos n f' (upd pu c1 (.Vint (ir ((c2 - 1 : Nat) : Int)))) v := by
+  cases pos
+  · simp only [grpBkt, mixB, Bool.false_eq_true, false_and, if_false]
+    rw [← hf v]; simp only [upd]; split <;> rfl
+  · simp only [grpBkt, mixB, true_and]
+    by_cases hv : v = n + 2 + c1
+    · subst hv
+      rw [Logic.upd_same, if_pos (by omega), show n + 2 + c1 - (n + 2) = c1 by omega, Logic.upd_same]
+    · rw [Logic.upd_ne _ _ hv]
+      by_cases hvj : v = j
+      · subst hvj
+        rw [Logic.upd_same, if_neg (by omega), ← hf, Logic.upd_same]
+      · rw [Logic.upd_ne _ _ hvj, ← hf v, Logic.upd_ne _ _ hvj]
+        simp only [mixB, true_and]
+        split
+        · rw [Logic.upd_ne _ _ (by omega)]
+        · rfl
+
 /-- The bucket after the scan: each nonempty group's start. -/
 def startVals (cs : List Nat) (cell1 : Nat) (bv0 : Nat → val) (v : Nat) : val :=
   if cmin cs ≤ v ∧ v ≤ cmax cs then
@@ -126,6 +163,13 @@ abbrev grpPtn : statement :=
       (tv dense.id.level)))
     .Sskip
 
+/-- `posp[c1] = c2 - 1; c1 = c2;` (`refine`), or `c1 = c2;` (`refine1`). -/
+abbrev grpPos (D : Dialect) : statement :=
+  cond D.pos
+    (.Ssequence (Set.sk (pospStore (tv dense.id.c1) (.Ebinop .Osub (tv dense.id.c2) (ci 1 tint) tint)))
+      (Set.sk (.Sset dense.id.c1 (tv dense.id.c2))))
+    (Set.sk (.Sset dense.id.c1 (tv dense.id.c2)))
+
 /-- One nonempty count group of the window scan. -/
 abbrev group (D : Dialect) : statement :=
   .Ssequence
@@ -137,7 +181,7 @@ abbrev group (D : Dialect) : statement :=
         (Set.sk (mash (.Ebinop .Oadd (tv dense.id.i) (tv dense.id.c1) tint)))
         (.Ssequence (Set.sk grpMax)
           (.Ssequence (Set.sk (grpAct D))
-            (.Ssequence (Set.sk grpPtn) (Set.sk (.Sset dense.id.c1 (tv dense.id.c2))))))))
+            (.Ssequence (Set.sk grpPtn) (grpPos D))))))
 
 /-- The window scan in dialect `D`. -/
 abbrev scanLoopG (D : Dialect) : statement :=
@@ -345,9 +389,11 @@ theorem wp_group {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp
     (hbkp : Mem.load .Mint64 m Block.naugraphBucket (zOfInt 0) = some (.Vptr L.bB Ptrofs.zero))
     (hcapB : L.capB < 2147483648) (hv : v < L.capB) (hvn : v ≤ n) (hk : 0 < k) (hck : c1 + k ≤ cell2 + 1)
     (h1c : cell1 ≤ c1) (h2n : cell2 < n) (hmc1 : -1 ≤ mc) (hmc2 : mc < 2147483648)
+    (hpos : D.pos = true → PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧
+      2 * n + 2 ≤ L.capB)
     (hQ : ∀ le' m' aw', Mem m' L ctx (windowStep L.level cell1 cell2 v c1 (c1 + k) mc st) aw' →
       Tmp le' L (windowStep L.level cell1 cell2 v c1 (c1 + k) mc st) →
-      ArrayAt m' .Mint32 L.bB 0 (upd bv v (.Vint (ir c1))) L.capB →
+      ArrayAt m' .Mint32 L.bB 0 (grpBkt D.pos n bv v c1 (c1 + k)) L.capB →
       Unch m m' (fun z => z = L.bp ∨ z = L.ba ∨ z = L.bn ∨ z = L.bB) → Alloc.KeepA m m' →
       PTree.get dense.id.c1 le' = some (.Vint (ir (c1 + k : Nat))) →
       PTree.get dense.id.maxcell le' =
@@ -422,41 +468,68 @@ theorem wp_group {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp
     (by rw [g4 _ (by decide), g3' _ (by decide) (by decide) (by decide) (by decide)]; exact hcl2)
     hk hck h2n ?_
   intro m5 hm5 hu5 hk5
-  wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr]
-  rw [g4 _ (by decide), g3 _ (by decide) (by decide), temps_gso _ _ (by decide), hc2]
   obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := windowStep_eq L.level cell1 cell2 v c1 k mc st
-  refine hQ _ m5 aw4 ?_ ?_ ?_ ?_ ?_ (temps_gss _ _ _) ?_ ?_
-  · refine hm5.congr ?_ ?_ ?_ ?_
-    · exact e1
-    · exact e7
-    · exact e5
-    · exact e4
-  · refine (ht4.set _ (by decide)).congr ?_ ?_ ?_
-    · exact e2
-    · exact e6
-    · exact e3
-  · have hu45 : Unch m1 m5 (fun z => z = L.ba ∨ z = L.bn ∨ z = L.bp) :=
-      (hu4.mono fun z hz => by rcases hz with h | h <;> simp [h]).trans
-        (hu5.mono fun z hz => by simp [hz])
-    exact hbkt1.unch hu45 (by
-      rintro (h | h | h)
-      · exact d.ba_bB h.symm
-      · exact d.bn_bB h.symm
-      · exact d.bp_bB h.symm)
-  · refine (hu1.mono fun z hz => ?_).trans ((hu4.mono fun z hz => ?_).trans (hu5.mono fun z hz => ?_))
+  have hm5' : Mem m5 L ctx (windowStep L.level cell1 cell2 v c1 (c1 + k) mc st) aw4 :=
+    hm5.congr e1 e7 e5 e4
+  have hu45 : Unch m1 m5 (fun z => z = L.ba ∨ z = L.bn ∨ z = L.bp) :=
+    (hu4.mono fun z hz => by rcases hz with h | h <;> simp [h]).trans
+      (hu5.mono fun z hz => by simp [hz])
+  have hbkt5 := hbkt1.unch hu45 (by
+    rintro (h | h | h)
+    · exact d.ba_bB h.symm
+    · exact d.bn_bB h.symm
+    · exact d.bp_bB h.symm)
+  have hu05 : Unch m m5 (fun z => z = L.bp ∨ z = L.ba ∨ z = L.bn ∨ z = L.bB) := by
+    refine (hu1.mono fun z hz => ?_).trans ((hu4.mono fun z hz => ?_).trans (hu5.mono fun z hz => ?_))
     · exact .inr (.inr (.inr hz))
     · rcases hz with h | h
       · exact .inr (.inl h)
       · exact .inr (.inr (.inl h))
     · exact .inl hz
-  · exact (Alloc.KeepA.of_keep hu1 hk1).trans (hk4.trans hk5)
-  · rw [temps_gso _ _ (by decide), g4 _ (by decide)]; exact hmc3
-  · intro z hz
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
-    obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hz
-    rw [temps_gso _ _ h0, g4 z h4, g3' z h2 h3 h5 h1]
+  have hk05 : Alloc.KeepA m m5 := (Alloc.KeepA.of_keep hu1 hk1).trans (hk4.trans hk5)
+  have hc2' : PTree.get dense.id.c2 le4 = some (.Vint (ir (c1 + k : Nat))) := by
+    rw [g4 _ (by decide), g3 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact hc2
+  have hfin : ∀ m6 bv6, Mem m6 L ctx (windowStep L.level cell1 cell2 v c1 (c1 + k) mc st) aw4 →
+      ArrayAt m6 .Mint32 L.bB 0 bv6 L.capB →
+      Unch m m6 (fun z => z = L.bp ∨ z = L.ba ∨ z = L.bn ∨ z = L.bB) → Alloc.KeepA m m6 →
+      bv6 = grpBkt D.pos n bv v c1 (c1 + k) →
+      Wp xi ge f (Set.sk (.Sset dense.id.c1 (tv dense.id.c2))) Q empty_env le4 m6 := by
+    intro m6 bv6 hm6 hbk6 hu6 hk6 hbe
+    wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    rw [hc2']
+    refine hQ _ m6 aw4 hm6 ?_ (hbe ▸ hbk6) hu6 hk6 (temps_gss _ _ _) ?_ ?_
+    · refine (ht4.set _ (by decide)).congr ?_ ?_ ?_
+      · exact e2
+      · exact e6
+      · exact e3
+    · rw [temps_gso _ _ (by decide), g4 _ (by decide)]; exact hmc3
+    · intro z hz
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+      obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hz
+      rw [temps_gso _ _ h0, g4 z h4, g3' z h2 h3 h5 h1]
+  cases hDp : D.pos
+  · simp only [grpPos, hDp, Bool.cond_false]
+    exact hfin m5 _ hm5' hbkt5 hu05 hk05 (by rw [hDp]; rfl)
+  · obtain ⟨hpt, hcap2⟩ := hpos hDp
+    simp only [grpPos, hDp, Bool.cond_true]
+    wp_step; wp_step; wp_step
+    have hpt4 : PTree.get dense.id.posp le4 = some (.Vptr L.bB (pospOfs n)) := by
+      rw [g4 _ (by decide), g3' _ (by decide) (by decide) (by decide) (by decide)]; exact hpt
+    have hsub : Exec.evalExpr ge empty_env le4 m5
+        (.Ebinop .Osub (tv dense.id.c2) (ci 1 tint) tint) = some (.Vint (ir (c1 + k - 1 : Nat))) := by
+      have h1k : ((c1 + k : Nat) : Int) - 1 = ((c1 + k - 1 : Nat) : Int) := by omega
+      simp only [Exec.evalExpr, hc2', typeof, cop, ir_sub, h1k]
+    refine wp_storeW hbkt5 hcapB (pospOfs_base (by omega)) dense.id.posp hpt4 (tv dense.id.c1) c1
+      (by omega)
+      (by show PTree.get _ _ = _; rw [g4 _ (by decide), g3' _ (by decide) (by decide) (by decide) (by decide)]; exact hc1)
+      rfl _ ((c1 + k - 1 : Nat) : Int) hsub rfl ?_
+    intro m6 hbk6 hu6 hk6
+    obtain ⟨cv6, hcv6⟩ := hm5'.cnt
+    refine hfin m6 _ (hm5'.away hok (hu6.mono fun z hz => .inr (.inl hz)) (hk6 L.bB)
+        (Keep.unch hu6 d.bW_bB) ⟨cv6, hcv6.unch hu6 d.bc_bB⟩) hbk6
+      (hu05.trans (hu6.mono fun z hz => .inr (.inr (.inr hz)))) (hk05.trans hk6) (by rw [hDp]; rfl)
 
 theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc} {ctx : Ctx n}
     {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {ws : VSet n}
@@ -475,6 +548,8 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
     (hbkt : ArrayAt m .Mint32 L.bB 0 (fun v =>
       if cmin (countsOf ctx st.lab ws cell1 cell2) ≤ v ∧ v ≤ cmax (countsOf ctx st.lab ws cell1 cell2)
       then .Vint (ir (multOf (countsOf ctx st.lab ws cell1 cell2) v : Nat)) else bv0 v) L.capB)
+    (hpos : D.pos = true → PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧
+      2 * n + 2 ≤ L.capB ∧ CellList.IsEnd st.ptn L.level cell1 cell2)
     (hQ : ∀ le' m' aw',
       Mem m' L ctx (windowScan L.level cell1 cell2 (countsOf ctx st.lab ws cell1 cell2)
         (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st) aw' →
@@ -482,7 +557,15 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
         (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st) →
       SBound n st (windowScan L.level cell1 cell2 (countsOf ctx st.lab ws cell1 cell2)
         (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st) cell1 (cell2 + 1) →
-      ArrayAt m' .Mint32 L.bB 0 (startVals (countsOf ctx st.lab ws cell1 cell2) cell1 bv0) L.capB →
+      (∃ bv1 : Nat → val,
+        ArrayAt m' .Mint32 L.bB 0 (startVals (countsOf ctx st.lab ws cell1 cell2) cell1 bv1) L.capB ∧
+        (∀ v, (D.pos = false ∨ v < n + 2 + cell1 ∨ n + 2 + cell2 < v) → bv1 v = bv0 v) ∧
+        (D.pos = true → ∀ c, cell1 ≤ c → c ≤ cell2 →
+          CellList.Start (windowScan L.level cell1 cell2 (countsOf ctx st.lab ws cell1 cell2)
+            (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st).ptn L.level c →
+          ∃ e : Nat, bv1 (n + 2 + c) = .Vint (ir (e : Int)) ∧
+            CellList.IsEnd (windowScan L.level cell1 cell2 (countsOf ctx st.lab ws cell1 cell2)
+              (countValues (countsOf ctx st.lab ws cell1 cell2)) cell1 (-1) st).ptn L.level c e)) →
       Unch m m' (fun z => z = L.bp ∨ z = L.ba ∨ z = L.bn ∨ z = L.bB) → Alloc.KeepA m m' →
       (∀ z, z ∉ [dense.id.i, dense.id.c1, dense.id.c2, dense.id.maxcell, dense.id.maxpos,
         dense.id.hint, dense.id.longcode] → PTree.get z le' = PTree.get z le) →
@@ -518,24 +601,31 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
   let Oth := fun le' : temp_env => ∀ z, z ∉ [dense.id.i, dense.id.c1, dense.id.c2, dense.id.maxcell,
     dense.id.maxpos, dense.id.hint, dense.id.longcode] → PTree.get z le' = PTree.get z le
   let P := fun (j : Nat) (le' : temp_env) (m' : mem) => ∃ (c1 : Nat) (mc : Int) (s : RefineSt n)
-      (aw' : Nat → Lib.Integers.int64),
+      (aw' : Nat → Lib.Integers.int64) (pu : Nat → val),
     A ≤ j ∧ j ≤ B + 1 ∧ c1 = cell1 + below cs j ∧
     PTree.get dense.id.c1 le' = some (.Vint (ir c1)) ∧
     PTree.get dense.id.maxcell le' = some (.Vint (ir mc)) ∧ -1 ≤ mc ∧ mc ≤ n ∧
     windowScan L.level cell1 cell2 cs (List.range' j (B + 1 - j)) c1 mc s = S ∧
     Mem m' L ctx s aw' ∧ Tmp le' L s ∧ SBound n st s cell1 c1 ∧
-    ArrayAt m' .Mint32 L.bB 0 (bk j) L.capB ∧
+    ArrayAt m' .Mint32 L.bB 0 (mixB D.pos n (bk j) pu) L.capB ∧
+    (D.pos = true → ScanPos s.ptn L.level cell1 cell2 c1 pu ∧
+      ∀ c, (c < cell1 ∨ c1 ≤ c) → pu c = bv0 (n + 2 + c)) ∧
     Unch m m' (fun z => z = L.bp ∨ z = L.ba ∨ z = L.bn ∨ z = L.bB) ∧ Alloc.KeepA m m' ∧ Oth le'
   let I := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
     e' = empty_env ∧ ∃ j, v = B + 1 - j ∧ PTree.get dense.id.i le' = some (.Vint (ir j)) ∧ P j le' m'
   let J := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
     e' = empty_env ∧ ∃ j, j ≤ B ∧ v = B + 1 - j ∧ PTree.get dense.id.i le' = some (.Vint (ir j)) ∧
       P (j + 1) le' m'
+  have hbelow : below cs (B + 1) = cs.length :=
+    List.countP_eq_length.2 fun c hc => by
+      have := le_cmax hc; rw [hB] at this; simp only [decide_eq_true_eq]; omega
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := B + 1 - A) ⟨rfl, rfl, A, rfl, hi, cell1, -1, st, aw,
+    fun c => bv0 (n + 2 + c),
     Nat.le_refl _, by omega, ?_, hc1, hmc, by decide, by omega, rfl, hm, ht, hb0,
-    hbkt.congr fun v _ => ?_, Unch.refl _ _, Alloc.KeepA.refl _, fun _ _ => rfl⟩
-  · rintro v tr e' le' m' ⟨rfl, rfl, j, rfl, hij, c1, mc, s, aw', hj1, hj2, hc1e, hc1', hmc',
-      hmc1, hmc2, hS, hms, hts, hsb, hbk, hu, hk, ho⟩
+    hbkt.congr fun v _ => ?_, fun h => ⟨ScanPos.init (hpos h).2.2, fun _ _ => rfl⟩,
+    Unch.refl _ _, Alloc.KeepA.refl _, fun _ _ => rfl⟩
+  · rintro v tr e' le' m' ⟨rfl, rfl, j, rfl, hij, c1, mc, s, aw', pu, hj1, hj2, hc1e, hc1', hmc',
+      hmc1, hmc2, hS, hms, hts, hsb, hbk, hsp, hu, hk, ho⟩
     have hbmax' : PTree.get dense.id.bmax le' = some (.Vint (ir (B : Nat))) := by
       rw [ho _ (by decide)]; exact hbmax
     have hcl1' : PTree.get dense.id.cell1 le' = some (.Vint (ir cell1)) := by
@@ -557,7 +647,9 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
         hcapB (tv dense.id.i) j (by omega) hij rfl
       have hread2 : Exec.evalExpr ge empty_env le' m' (gix dense.id.«naugraph:bucket» (tv dense.id.i)) =
           some (.Vint (ir (multOf cs j : Nat))) := by
-        rw [hread]; simp only [bk]; rw [ite_eq_left ⟨hj1, hjB⟩, ite_eq_right (Nat.lt_irrefl j)]
+        rw [hread]; simp only [mixB, bk]
+        rw [ite_eq_right (fun h => absurd h.2 (by omega)), ite_eq_left ⟨hj1, hjB⟩,
+          ite_eq_right (Nat.lt_irrefl j)]
       rw [hread2]
       simp only [typeof, cop]
       have hml := hmlt j
@@ -568,11 +660,13 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
       by_cases hm0 : multOf cs j = 0
       · rw [ite_eq_right (by simp [hm0])]
         apply wp_skip
-        refine ⟨rfl, rfl, j, hjB, rfl, hij, c1, mc, s, aw', by omega, by omega, ?_, hc1', hmc', hmc1,
-          hmc2, ?_, hms, hts, hsb, hbk.congr fun v _ => ?_, hu, hk, ho⟩
+        refine ⟨rfl, rfl, j, hjB, rfl, hij, c1, mc, s, aw', pu, by omega, by omega, ?_, hc1', hmc', hmc1,
+          hmc2, ?_, hms, hts, hsb, hbk.congr fun v _ => ?_, hsp, hu, hk, ho⟩
         · rw [below_succ, hm0, Nat.add_zero]; exact hc1e
         · rw [← hS, hrng, windowScan, ite_eq_right (show ¬ multOf cs j > 0 by omega)]
-        · simp only [bk]
+        · simp only [mixB, bk]
+          split
+          · rfl
           by_cases hv : A ≤ v ∧ v ≤ B
           · rw [ite_eq_left hv, ite_eq_left hv]
             by_cases hvj : v = j
@@ -586,21 +680,13 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
         rw [below_succ] at hbl1
         refine wp_group hD (k := multOf cs j) hMok hok hms hts hsb.psize hsb.code hij hc1' hmc' hcl1' hcl2'
           hbk ?_ hfu.bkp hcapB (by omega) (by omega) (by omega) (by omega) (by omega) h2n hmc1
-          (by omega) ?_
-        · simp only [bk]; rw [ite_eq_left ⟨hj1, hjB⟩, ite_eq_right (Nat.lt_irrefl j)]
+          (by omega) (fun h => ⟨by rw [ho _ (by decide)]; exact (hpos h).1, (hpos h).2.1⟩) ?_
+        · simp only [mixB, bk]
+          rw [ite_eq_right (fun h => absurd h.2 (by omega)), ite_eq_left ⟨hj1, hjB⟩,
+            ite_eq_right (Nat.lt_irrefl j)]
         intro le2 m2 aw2 hm2 ht2 hbk2 hu2 hk2 hc12 hmc22 ho2
-        refine ⟨rfl, rfl, j, hjB, rfl, ?_, c1 + multOf cs j,
-          (if Int.ofNat (multOf cs j) > mc then (multOf cs j : Int) else mc), _, aw2, by omega,
-          by omega, ?_, hc12, hmc22, ?_, ?_, ?_, hm2, ht2, ?_, hbk2.congr fun v _ => ?_,
-          hu.trans (hu2.mono fun z hz => hz), hk.trans hk2, fun z hz => ?_⟩
-        · rw [ho2 _ (by decide)]; exact hij
-        · rw [below_succ, hc1e, Nat.add_assoc]
-        · split <;> omega
-        · split <;> omega
-        · rw [← hS, hrng, windowScan, ite_eq_left (show multOf cs j > 0 by omega)]
-          rfl
-        · exact hsb.step (by omega) (by omega) h2n hlv (by omega)
-        · simp only [bk, upd]
+        have hnext : ∀ v, upd (bk j) j (.Vint (ir (c1 : Int))) v = bk (j + 1) v := fun v => by
+          simp only [bk, upd]
           by_cases hv : A ≤ v ∧ v ≤ B
           · rw [ite_eq_left hv, ite_eq_left hv]
             by_cases hvj : v = j
@@ -612,6 +698,23 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
               · rw [ite_eq_right hvj2, ite_eq_right (show ¬ v < j + 1 by omega)]
           · have hvj : ¬ v = j := fun h => hv (h ▸ ⟨hj1, hjB⟩)
             rw [ite_eq_right hvj, ite_eq_right hv, ite_eq_right hv]
+        obtain ⟨-, -, -, -, -, -, e7⟩ := windowStep_eq L.level cell1 cell2 j c1 (multOf cs j) mc s
+        refine ⟨rfl, rfl, j, hjB, rfl, ?_, c1 + multOf cs j,
+          (if Int.ofNat (multOf cs j) > mc then (multOf cs j : Int) else mc), _, aw2, _, by omega,
+          by omega, ?_, hc12, hmc22, ?_, ?_, ?_, hm2, ht2, ?_,
+          hbk2.congr fun v _ => grpBkt_mix (by omega) hnext v, fun h => ?_,
+          hu.trans (hu2.mono fun z hz => hz), hk.trans hk2, fun z hz => ?_⟩
+        · rw [ho2 _ (by decide)]; exact hij
+        · rw [below_succ, hc1e, Nat.add_assoc]
+        · split <;> omega
+        · split <;> omega
+        · rw [← hS, hrng, windowScan, ite_eq_left (show multOf cs j > 0 by omega)]
+          rfl
+        · exact hsb.step (by omega) (by omega) h2n hlv (by omega)
+        · obtain ⟨hs1, hs2⟩ := hsp h
+          refine ⟨?_, fun c hc => ?_⟩
+          · rw [e7]; exact hs1.step (by omega) (by omega) (by omega)
+          · rw [Logic.upd_ne _ _ (by omega)]; exact hs2 c (by omega)
         · have hz' : z ∉ [dense.id.c1, dense.id.c2, dense.id.maxcell, dense.id.maxpos, dense.id.hint,
               dense.id.longcode] := fun h => hz (List.mem_cons_of_mem _ h)
           rw [ho2 z hz', ho z hz]
@@ -623,25 +726,46 @@ theorem wp_scanLoop {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : t
         have h := hS
         simp only [Nat.sub_self, List.range'_zero, windowScan] at h
         exact h
-      refine hQ le' m' aw' hms hts ?_ (hbk.congr fun v _ => ?_) hu hk ho
+      refine hQ le' m' aw' hms hts ?_ ⟨mixB D.pos n bv0 pu, hbk.congr fun v _ => ?_, fun v hv => ?_,
+        fun h c hc1 hc2 hst => ?_⟩ hu hk ho
       · exact { hsb with nc := by have := hsb.nc; have := hbl (B + 1); omega }
-      · simp only [bk, startVals, hA, hB]
+      · simp only [mixB, bk, startVals, hA, hB]
         by_cases hv : A ≤ v ∧ v ≤ B
-        · rw [ite_eq_left hv, ite_eq_left hv, ite_eq_left (by omega)]
+        · rw [ite_eq_left hv, ite_eq_left hv, ite_eq_right (fun h => absurd h.2 (by omega)),
+            ite_eq_left (by omega)]
         · rw [ite_eq_right hv, ite_eq_right hv]
-  · rintro v tr e' le' m' ⟨rfl, rfl, j, hjB, rfl, hij, c1, mc, s, aw', hj1, hj2, hc1e, hc1', hmc',
-      hmc1, hmc2, hS, hms, hts, hsb, hbk, hu, hk, ho⟩
+      · simp only [mixB]
+        split
+        · rename_i hc
+          obtain ⟨hp, hv2⟩ := hc
+          have hv' : v < n + 2 + cell1 ∨ n + 2 + cell2 < v := by
+            rcases hv with hv | hv
+            · rw [hp] at hv; exact absurd hv (by decide)
+            · exact hv
+          rw [(hsp hp).2 _ (by omega), show n + 2 + (v - (n + 2)) = v by omega]
+        · rfl
+      · obtain ⟨e, hpe, hie, -⟩ := (hsp h).1.done c hc1 (by omega) hst
+        refine ⟨e, ?_, hie⟩
+        simp only [mixB, h, true_and]
+        rw [if_pos (by omega), show n + 2 + c - (n + 2) = c by omega]
+        exact hpe
+  · rintro v tr e' le' m' ⟨rfl, rfl, j, hjB, rfl, hij, c1, mc, s, aw', pu, hj1, hj2, hc1e, hc1', hmc',
+      hmc1, hmc2, hS, hms, hts, hsb, hbk, hsp, hu, hk, ho⟩
     wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hij, typeof, cop, ir_add]
     refine ⟨B + 1 - (j + 1), by omega, by simp, rfl, j + 1, rfl, by rw [temps_gss]; push_cast; rfl, c1, mc, s, aw',
-      hj1, hj2, hc1e, by rw [temps_gso _ _ (by decide)]; exact hc1',
+      pu, hj1, hj2, hc1e, by rw [temps_gso _ _ (by decide)]; exact hc1',
       by rw [temps_gso _ _ (by decide)]; exact hmc', hmc1, hmc2, hS, hms, hts.set _ (by decide),
-      hsb, hbk, hu, hk, fun z hz => ?_⟩
+      hsb, hbk, hsp, hu, hk, fun z hz => ?_⟩
     have : z ≠ dense.id.i := fun h => hz (h ▸ by simp)
     rw [temps_gso _ _ this, ho z hz]
   · rw [← hA, below_cmin, Nat.add_zero]
-  · simp only [bk]
+  · simp only [mixB, bk]
+    by_cases hc : D.pos = true ∧ n + 2 ≤ v
+    · have hv : ¬ (A ≤ v ∧ v ≤ B) := fun h => by have := h.2; have := hc.2; omega
+      rw [if_pos hc, ite_eq_right hv, show n + 2 + (v - (n + 2)) = v by omega]
+    rw [ite_eq_right hc]
     by_cases hv : A ≤ v ∧ v ≤ B
     · rw [ite_eq_left hv, ite_eq_left hv, ite_eq_right (by omega)]
     · rw [ite_eq_right hv, ite_eq_right hv]

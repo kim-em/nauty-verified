@@ -567,7 +567,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
         · exact globNe eB (.inr (.inr rfl)) y hy
   have hvA : ∀ z ∈ [bg, bl, bp, bn, bc, ba, bk], Mem.valid_block m z := hsep.valid
   refine ⟨_, Satisfies.grow (hsat L rfl G lab ptn active numcells aw),
-    ⟨hargs, ⟨hd, hc.n0, hc.nM, hc.M1, hc.Mlt, hlev, hc.nlt⟩,
+    ⟨hargs, ⟨hd, hc.n0, hc.nM, hc.M1, hc.Mlt, hlev, hc.nlt'⟩,
       ⟨hg, hl, hp, hnc, ha, har, hcnt, dP', dS', dB', hc.tables.1, hc.tables.2, hc.etables.left⟩,
       hk, hvA, hok, hps, hncl, hw.2.2⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, cW₁, bW₁, cS₁, bS₁, cB₁, bB₁, aw', hm', hk', -, -, rW, rS, rB, nWS, nWB, nSB, hu,
