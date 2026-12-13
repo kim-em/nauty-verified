@@ -1149,6 +1149,16 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
         ('(CanongAt S.canong S.M st.canong st.samerows ⋆',
          '(CanonAt S.canong S.cl ctx st.canong.toRows st.samerows ⋆', 'the canonical store'),
     ],
+    'Track4.Fn.Search.Firstpath.ChooseView': [
+        # spSearchA: maketargetcell's (targetcell_sg's) memory: the sparse graph, nausparse.c's
+        # statics, the canonical store's arrays.
+        ('GraphAt S.g S.M S.gw ctx.g ⋆', 'SgAt S.g S.gl ctx ⋆', 'the sparse graph (SgAt)'),
+        ('CanongAt S.canong S.M st.canong st.samerows ⋆',
+         'CanonAt S.canong S.cl ctx st.canong.toRows st.samerows ⋆', 'the canonical store'),
+        ('open Track4.Sp.NautyState Track4.Sparse\n',
+         'open Track4.Sp.NautyState Track4.Sparse\nopen Track4.SparseDispatch (NausparseAt)\n',
+         "nausparse.c's statics"),
+    ],
     'Track4.Fn.IOInit': [
         ('List.replicate 0x320 0', 'List.replicate 0x340 0',
          'the .bss tail after the I/O buffers (dummyfile.0 .. _end) is 0x340 bytes in sparse'),

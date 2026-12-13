@@ -151,3 +151,61 @@ Search/Firstpath/Run.lean                        55 mem=  1 leaf= 0 pure=  0 ope
 Search/Firstpath/ShortPure.lean                  24 mem=  0 leaf= 0 pure=  0 open=1
 Search/Othernode/Entry.lean                     222 mem=  1 leaf= 0 pure=  0 open=0
 ```
+
+## 5. The search's sparse pure layer (spSearchA)
+
+Built (no sorry, axioms ⊆ propext/Classical.choice/Quot.sound), all `HAND_MAINTAINED` except
+RetPure/RefView/ChooseView (script + `HAND_FIXES`):
+
+| file | what |
+|---|---|
+| `Sp/Fn/Search/SInv.lean` | dense SInv.lean over `Sparse.State`: `SRest` (`canongSize : offsets.size = n + 1`), all generic `SRest.*` steps, `codes_set`, `cmpFirst/cmpCanon`, `brokenSt`, `visitSt` (with `Hx.refine`), `visit_code_lt` (`Sparse.refineWith_code_lt`); **`PartFacts`** (κ-generic copy of the dense structure; model fix `NautyVerified.Spec.SearchInf.PartFacts` → `Track4.Sp.NautyState.PartFacts`), `PartFacts.congr`, `sparse_partFacts`, `sparseNodeOk₀_partFacts`, `sparse_visit_part`; `SInv.broken` (from `Sparse.Ready`, no `ctx/tcLevel` args), `SInv.brokenSt` (SparseSweepOff₀), `SInv.brokenStFirst` (SparseSweepFirst₀); `SInv.visitSt hn0 hn hs (h : sparseNodeOk G first level nc st)` : `SInv (visitSt G.graph …) ∧ PartFacts n level (Sparse.visit …).1 (visitSt …)`; `PartFacts.target_lt` (Hx.maketargetcell; extra `hperm : lab.toList.Perm (range n)`). NOT here: `SRest.classify/classifyCanon` (see below), `SInv.root`. |
+| `Sp/Fn/Search/Sweep.lean` (ns `Track4SpSweep`) | §1 verbatim Clight `Node/SparseOk.lean` (`sparse_sweepOff_next`, `sparse_sweepFirst_next`, `sparse_recover_sweepOff₀`, …). §2: `childP/recoverP/afterSweepP` (the policy's ops), `*_same`, **`NautyStatics_childP/recoverP/afterSweepP`** (HexGraphIso's op ↔ the policy's in memory); `firstChild` (dense text at the policy; `firstChild_eq : = Track4Sweep.firstChildG (.ofGraph ctx) …` by rfl), `sweep_true_none/some` (`Generic.sweep true (Sparse.Graph.ofGraph ctx)`), `node_true_succ` (Sparse.visit/chooseTarget, `afterSweepP`); `SweepOkFirst` = SparseSweepFirst₀ ∧ rows ∧ store ∧ `Scratch.Bounded` (flattened so the dense `⟨⟨t, st₂, e, hlevel, …⟩, -⟩` patterns work; `.toSparse`, `.bounded`); `nodeOk_sweepFirst hn0 hn (h : sparseNodeOk …)` (policy's start state), `sparseNodeOk_child hn0 h` (on `childP`), `sweepOkFirst_next hn0 hn h ctx (hctx : ctx = G.graph) fuel hdone` (tcLevel 100, `nautyInf`), `SweepOkFirst.orb_tv1/pos/ge_tv1`, `sweepOkFirst_tc`, `SInv.brokenFirst` (dense shape, ctx/tcLevel unused), `nodeOk_bounds (h : SparseNodeOk …)`, `child_true_eq` (Hex child), `activeOk_childP`, `node_short_autos` (sparse), `sparse_sweep_tc/args`; `export Track4Sweep (shortprune_last)`. |
+| `Sp/Fn/Search/Emit.lean` (ns `Track4SpEmit`) | Clight Emitted.lean's Sparse section (`sparseSteps`), `sweepEmFirst` (dense text, `childP`, sparse `firstChild`), `EmLawFirst` (policy ops), `sweepEmFirstG_sparse`, `emWords_eq` (rfl), `emLawFirst`. Generic laws are the dense file's `Track4Emit.*G`. |
+| `Firstpath/{LoopPure,ChildPure}.lean` | shims (content in Sweep.lean). `ShortPure` is generic (imported unchanged). |
+| `Firstpath/RetPure.lean` | script + HAND_FIXES (`node_short_autos` moved to Sweep). |
+| `Firstpath/RefView.lean`, `ChooseView.lean` | script + HAND_FIXES (`SgAt S.g S.gl ctx`, `CanonAt …`, `NausparseAt`). |
+
+Script changes: MODEL_FIXES `Track4Sweep`→`Track4SpSweep`, `Track4Emit`→`Track4SpEmit` (+ the
+porter's `end Track4.SpSweep` repair), `naugraphBit`→`sparseBit`,
+`sparse_naugraphBit_inRom`→`sparse_sparseBit_inRom`, the PartFacts rename.
+
+**Tracking strategy (decided; the remaining Firstpath files must follow it).** The segments track
+the `Hx` states (`st2 = visitSt` with `Hx.refine`, `st3`, `ctOf = Hx.chooseTarget …`, `st6`) up to
+the child loop, exactly as dense. The loop runs on the *policy's* states (that is what
+`hexNode`'s sweep computes): at the loop entry rewrite `NautyStatics … st6` to the policy's start
+state `cheapCheck true level (Sparse.chooseTarget true (.ofGraph ctx) 100 level v.1
+(recordFirst level v.2.1 v.2.2)).2.2.2` (v = `Sparse.visit`) with `NautyStatics_same`, from
+`visit_same` (needs `Scratch.Bounded` = sparseNodeOk.2.2 and `SparseVisitOk`, built as in
+`SInv.visitSt`) and `target_same` (needs `SparseTargetOk` of the recorded state: copy Clight
+`sparse_targetOk_node` / `sparse_targetOk` (SparseLaws.lean l.68, l.215; they need
+`sameAt_map`, `scratch_valid_sameAt`, `sparse_labPerm'`, all CompCert-free) and drop the
+Clight graph witness `⟨G.graph, rfl⟩`), plus a `Same` congruence for `recordFirst`/`cheapCheck`
+(record updates not touching canong/order). Numbers: `visit_numcells`, `visit_code`,
+`target_eq` give ncv/code/tc/tcell/size equal. Inside the loop: the child's call takes
+`childP true level tc tv s'` (rewrite the breakout result with `child_true_eq` then
+`NautyStatics_childP`); after `recover` rewrite with `NautyStatics_recoverP`; after the loop
+`NautyStatics_afterSweepP`. At the leaf (ncv = n) `firstterminal` of the Hx target state is
+`Same` as the policy's (same congruence). In the ported statements replace
+`Hex.GraphIso.Nauty.child true …` (Call, RetProc, Vertex's `vEm`, Child) by `Track4SpSweep.childP`,
+`Hex.GraphIso.Nauty.recover nautyInf …` (After, Vertex `fc_child`) by `recoverP`,
+`Hex.GraphIso.Nauty.sweep true ctx` (Loop `swR`) by `Generic.sweep true (Sparse.Graph.ofGraph ctx)`,
+`afterSweep` by `afterSweepP`; BodyPure's `hexNode_true_eq/hexNode_int/emWords_int/pf_st3/
+sinv_st2` must be rewritten (hand) against `node_true_succ`/`emLawFirst` above.
+
+**Blocked on other agents.** `Firstpath/Area.lean` needs `Fn.sparseDoref` (the doref entry, from
+the ported Doref contract) and `Docall/Refproc` the generalised doref contract (§1.4); every other
+Firstpath file imports Docall transitively. `ChooseCall` needs the maketargetcell contract
+(Lib/Target shim). `Cheap` imports `Fn.Cheapautom` (use `Track4.Sp.Lib.Dispatch`'s bundle),
+`Loop2` imports `Fn.Refine.Pick`, `LeafView` imports `Fn.Refine1.PlaceQuad`: check which generic
+helpers they use and import the dense modules directly if image-free.
+
+**For the Othernode agent.** Shared: everything above. Still to write (pattern as the first-path
+ones): `SweepOkOff` (= `SparseSweepOff₀ ∧ Store ∧ GcaSw ∧ Bounded`; `sparse_sweepOff_next` is in
+Sweep §1, `sparse_sweepOff_start/child` in `Spec.SparseSweepOk`), sparse `otherChild` /
+`sweep_false_some` / `node_false_succ` (from `Track4Sweep.otherChildG`/`sweep_false_someG`/
+`node_false_succG`, same as the first-path ones), `sweepEm`/`EmLawOff` (`Track4Emit.emLawOffG
+(sparseSteps _)` plus a `sweepEmG_sparse` like `sweepEmFirstG_sparse`), `SRest.classify` for
+`Hx.classify` (needs `-1 ≤ (Sparse.testcanlab g R lab).1 ≤ 1`: prove with the mvcgen pattern of
+`Sparse.testcanlab_bound`; and `Sparse.updatecan_sizes` for `canongSize`), and the classify
+`Same` bridge (Hx.classify = Sparse.classify by `classify_eq`, rfl).

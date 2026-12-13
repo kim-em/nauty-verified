@@ -1,0 +1,33 @@
+HANDOFF spSearchA (track 4 sparse: search pure layer + firstpathnode0) -- 2026-12-13
+Scratch: ~/track4-scratch/spSearchA (SEED=spModel). Logs b1..b10.log there; ax.lean = axiom audit (all clean).
+DONE (build, no sorry; ready.log lines appended):
+  Sp/Fn/Search/SInv.lean, Sweep.lean (ns Track4SpSweep), Emit.lean (ns Track4SpEmit)  [HAND_MAINTAINED]
+  Sp/Fn/Search/Firstpath/LoopPure.lean, ChildPure.lean (shims, content in Sweep.lean)  [HAND_MAINTAINED]
+  Sp/Fn/Search/Firstpath/RetPure.lean, RefView.lean (script + HAND_FIXES)
+  Sp/Fn/Search/Firstpath/{Entry,Stack,Chain,Alloc,Run,Epi,Tail2,Visit,Refcall}.lean (pure script)
+  ChooseView.lean ported with HAND_FIXES but NOT built (imports Area, blocked).
+SCRIPT (gen/port_sparse.py): MODEL_FIXES Track4Sweep->Track4SpSweep, Track4Emit->Track4SpEmit
+  (+ `Track4.Sp(Sweep|Emit)` repair of the porter's `end` rewrite), naugraphBit->sparseBit,
+  sparse_naugraphBit_inRom->sparse_sparseBit_inRom, NautyVerified.Spec.SearchInf.PartFacts ->
+  Track4.Sp.NautyState.PartFacts; HAND_FIXES for Firstpath/RetPure, RefView, ChooseView;
+  HAND_MAINTAINED += Fn/Search/{SInv,Sweep,Emit}, Firstpath/{LoopPure,ChildPure}.
+  Run.lean was re-ported with --force after the sparseBit fix (no hand edits in it).
+DESIGN (PORT-NOTES.md section 5, read it): segments track Hx states up to the loop; the loop runs on
+  the policy's states; transport with NautyStatics_same at loop entry (visit_same+target_same; needs a
+  copy of Clight sparse_targetOk_node/sparse_targetOk + a Same congruence for recordFirst/cheapCheck/
+  firstterminal -- NOT written yet), NautyStatics_childP at the child call, NautyStatics_recoverP after
+  recover, NautyStatics_afterSweepP after the loop.
+BLOCKED: Firstpath/Area.lean needs `Fn.sparseDoref` (dense Fn/Doref.lean:35 `denseDoref := addrOf 6983`),
+  i.e. the ported Sp/Fn/Doref.lean; when it exists, drop RefView's HAND_FIX `import ...Doref.Frame`
+  (go back to `import Track4.Sp.Fn.Doref`) and re-port RefView with --force. Docall/Refproc need the
+  generalised doref contract (design 1.4) with RefineSgC; every later Firstpath file imports Docall.
+  ChooseCall needs the generalised maketargetcell contract (Lib/Target shim).
+NEXT (in --deps order after RefView): Area, Docall, Refproc, Focus, Code (visit_code_lt/codes_set are in
+  Sp SInv), Hooks, Choose, Choose1, ChooseView, ChooseCall, Choose2, ChoosePure (hand: Hx.chooseTarget /
+  Hx.maketargetcell; it is unqualified `chooseTarget` in the dense text, the script does not catch it),
+  ChooseProc (PartFacts.target_lt now needs hperm), Kill, HookProc, Cheap (import Sp/Lib/Dispatch instead
+  of Fn.Cheapautom, hDB.cheapautom), Loop0, LoopEntry, Loop1, Loop2 (sweep_start: restate with the
+  policy's start state, Track4SpSweep.nodeOk_sweepFirst hn0 hn h), Orb, Adv, Bk, BkCall, Fx, Child, Call
+  (childP; hNO.1 / nodeOk_bounds; `obtain ⟨⟨_, _, _, h1, _⟩, _⟩ := hsw` still works), Ret, RetProc, ...,
+  Vertex, Loop (sweepOkFirst_next hn0 hn hsw (ctxOf G) rfl (nodeFuel n (level+1)) hd), BodyPure (hand),
+  LeafPure (hand), Leaf*, Body, LeafM (body_first_full).
