@@ -70,3 +70,48 @@ UPDATE spNautyA (final): gi494 PROVED and added to Sp/Fn/Nauty/Init.lean (axioms
     rom ∧ r8 = ofNat 64 n ∧ dmem =⋆ nautyR.At (setF (setF b .g gv.toInt) .canong s.r15.toInt) ⋆ (frR.At fv ⋆ Q)) ⟨s, A 494⟩.
   NEXT step 1 is therefore just gi494_514 (gi494 ; g511 ; g513 from Root1) and then step 2 (process glue in FrontA).
   Note r8 after gi494 is exactly ofNat 64 n (g511 needs only its low 32 bits).
+
+=== spNautyB (2026-12-13): sparse nauty() port, part 2 ===
+Scratch: ~/track4-scratch/spNautyA (b5..b7.log; t/A1,A2,D,F.lean = stubbed prototypes, t/parens.py checks Q-paren balance).
+DONE (paths under experiments/verified-opt/track4/proof/Track4/Sp/Fn/Nauty/):
+- Init.lean: now imports Root1 (was Top5); NEW gi494_514 (gi494 ; g511 ; g513): 494 -> 514, hyps as gi494, post pc = A 514,
+  rsp = sp-136 (toBitVec), df, SavedRegs s, rom, r8 = ofNat 64 n, rax low32 = n-1, rcx = ofInt (b .orbits), memory as gi494.
+  BUILT, logged.
+- FrontA.lean (rewritten, init path): fa473 {UA} (hDB : SparseDispatchBundle UA) os d B fv F sp sg po pc L G M D v outf fr
+  hm hsp hal hdf hdi(=initA) hds hbn(B .n = n) hor hl18(= sg.toInt) hr8 hr9(low32 = M) hr14(= optA) hr15(= pc) hn0 hnM hM
+  hD(248 ≤ D) hD' hpo hpc(pc+80 ≤ 2^47) hnt.
+  hm : nautyR.At B ⋆ (frR At fv ⋆ (CellsAt 4 po v n ⋆ (Owned 8 (sp-144) ⋆ ((Reserve 24 (sp-144) ⋆ Owned (D-168) (sp-D)) ⋆
+       (optR.At (optVals outf fr) ⋆ (SgAt sg L G ⋆ (SgInitAt pc ⋆ (Heap ⋆ F))))))))
+  post (Pt (A 548)): os, rsp = d.rsp, df = d.df, SavedRegs d e, r8 = ofNat 64 n, NT, memory: nautyR.At (setF (setF B .g sg)
+  .canong pc) ⋆ (frR At (setF fv .l4c 0) ⋆ (CellsAt 4 po id n ⋆ (... same ... ⋆ (SgAt ⋆ ((∃ cl, CanonSgAt pc cl
+  (blank (.ofGraph G)) 0) ⋆ (Heap ⋆ F)))))). Helpers: fa_stk (stack split at the call), fa_bytes/fa_cell_ptr, fa_args
+  (5 pushed cells -> InitArgs), fa_unargs (InitArgs -> Owned 40), fa_opt/fa_fr (cell 4 optA 1 / cell 4 (sp-60) 0 focus),
+  fa_B, fa_w32, fa_mono. Unreached: the old je 404b58 (init NULL) path; initstatus != 0 (jne 404b30) by InitSgC's post
+  cell 4 pst 0; newgroup (doschreier = 0).
+- FrontP.lean: fp_srest_root (sparseInitialC), fp_nodeOk_root := Sp/Lib/Link sparseNodeOk_init, fp_sinv_root via
+  SInv.of (sparseNodeOk₀_partFacts ...) (fp_srest_root ...).
+- FrontD.lean: frontS sg L pl pp po sb pc cl ws capD M n p1..p8 (SLoc with gl := L, cl := cl); fd_rootSt (rootSt G =
+  sparseInitialC (.ofGraph G.graph) (initialPartition G.toDense).1 .2 via Sparse.initialPartition_eq); fdCA has
+  CanonSgAt pc cl (blank) 0 and SgAt sg L G.graph; fd_ok without canongLt; fd_statics hyps hg : sg.toNat+80 ≤ 2^47,
+  hpc : pc.toNat+80 ≤ 2^47.
+- FrontF.lean: ff_front hDB G os t ra sg L pl pp po sb pc ws capD M outf OS R hm (contract order, rootPart) ...;
+  ffR/ffQ (no cw; ∃cl CanonSgAt; SgAt); everything after rw [initialPartition_eq] is stated with
+  initialPartition G.toDense (the dense PtnPure facts apply).
+- FrontG.lean: front_call hDB G os t ra sg L pl pp po sb pc ws capD M outf O R hm ... hc hpp hpo hpc0 hpc hws; post
+  ∃ p0..p8 cl fv fr, nodeSpec-shaped Call ⋆ ... (A 599) ∧ args ∧ sparseNodeOk ∧ BackFr ∧ rsp = sp-144 ∧ rbp = pl.
+- mkfix recorded for FrontA/P/D/F/G (--diff empty; port_sparse_post.py change additive only).
+NOT DONE: BackTop, BackRoot, FrontH (script ports untouched). Needed:
+ * BackTop: updatecan via hDB.updatecan (UpdatecanSgC: needs LabOk n r.2.canonlab, samerows ≤ n (SInv),
+   Rw.neighbors.size = G.neighbors.size (from CanonAt in NautyStatics), Fits G r.2.canong.toRows r.2.canonlab r.2.samerows,
+   NM); freedyn via hDB.freedyn (NausparseFreedynC hands over W = the workspace block, AutosAt/Zeros) instead of
+   naugraph_freedyn; drop import of Sp/Fn/Nauty/NaugraphFreedyn (not ported); CanongAt -> ∃ cl CanonSgAt ... updatecan.
+ * Pure facts for r := hexNode true (ctxOf G) 1 (rootCells G) (rootSt G): Store (ctxOf G) r.2 gives LabOk (Label.ofArray?)
+   and Fits (Othernode/LeafSpec ostore_fits). Store from NautyVerified.Spec.SearchInf.sparse_first_store (on HexGraphIso's
+   run; relate via sparseNodeOk_run / twG renaming, and hne : not fuel). No Sp/Fn/Harness/MainPure exists (dense FrontH
+   used Fn/Harness/MainPure finish_rootRes); FrontH must get canonlab facts from Store instead.
+ * FrontH: sparse_nauty_spec G sg L ... (hDB) (hN : ∀ S, NodesAt dispatchDepth G S 1) : nautyContract ...; chain
+   front_call, hN (frontS ... cl ...), bk_kk, bk_top.
+UPDATE spNautyB (final): Init, FrontA, FrontP, FrontD, FrontF, FrontG BUILD in ~/track4-scratch/spNautyA (b6/b7.log),
+  no sorry, axioms of front_call/fa473/gi494_514 = propext, Classical.choice, Quot.sound; logged in ready.log (FrontB..E
+  re-logged: rebuilt against the new FrontA, unchanged). front_call/ff_front/fa473 take hDB : SparseDispatchBundle UA
+  (only .init is used; lead says final assembly has hDB anyway via nodes_all). Remaining: BackTop, BackRoot, FrontH (see above).
