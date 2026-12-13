@@ -67,3 +67,35 @@ Int.toBytes_length _ _`; after a load/store `simp only [Kraken.Effects.All_requi
 (or _write_access), Kraken.Effects.All]` then `tsimp`; frame loads/stores of an earlier store's
 memory by nesting `fr_store' ... _` (unification fills the value), not `generalize`. For `rfl`
 offsets pass `(k := 8)` explicitly to `fr_store'`.
+
+## CHANGED: Glob.nc (and Glob.ptn, Glob.act removed), pass Segs (2026-12-13)
+
+- `Glob.nc : 0 ≤ s.numcells ∧ s.numcells < 2 * P.n` (was `≤ P.n`). `Glob.ptn` is now
+  `0 ≤ s.ptn i ∧ s.ptn i < 2^31` (`Glob.ptn32` gives `I32`); `Glob.act` REMOVED. Glob's fields
+  are now exactly P2's `inv_glob` conjuncts (`PureInv.lean`). Whoever needs `split1 < n` after
+  the pick (SegSplit2 takes `split1 < P.n` as a hypothesis) must get it from the pure side.
+- 32-bit `*numcells`: `HInv.nc` is now just `0 ≤ s.numcells`; `SegTriv`, `SegTCell`, `SegNt`,
+  `SegNCell` take `s'.numcells < 2 * P.n` for their result `s'` (numcells only grows inside a
+  pass, so every intermediate value is < 2n < 2^31; the composer gets the bound from `inv_glob`
+  at the next loop head). With n < 2^30, `numcells + 1 < 2^31` at every `incl`.
+- Also proved: `SegNDone` (`Finish.lean`, `seg_nDone`).
+- Pitfall: a frame-slot LOAD into a register (`mov disp(%rsp), %reg`) times out if
+  `fr_load ha.mem .f` is elaborated inside `case h_mem` (kstep's goal has
+  `Int.toBytes (match Width.W64 ..) ?v`); `have hf := fr_load ha.mem .f` BEFORE `sym`, then
+  `refine at_eq hf ?_; tsimp; exact slot_eq ha.rsp .f rfl`. Stores are fine inline.
+
+## Progress
+- `Finish.lean` builds, no sorry: `seg_nDone : SegNDone`, `seg_finish : SegFinish` (+ `mash_bv`,
+  `cleanup_bv`: the asm's MASH/CLEANUP in BitVec = Model's). Axioms: propext, Classical.choice,
+  Quot.sound. State.lean gained `frF_load`, `retF_load` (final body), `slot_eq0` (offset-0 slot:
+  kstep drops the `+ 0`).
+- Pitfall: `rename_i` names after a multi-instruction `kstep N` don't line up with intuition;
+  `set_option pp.deepTerms true` shows the let values; then `simp only [v...]` + `clear_value`.
+- Prologue.lean builds, no sorry (~75 s): `seg_pro : SegPro`. Axioms: propext, Classical.choice,
+  Quot.sound. Tips: `shl` → `rename_i cnt; cnt = 3` by zetaDelta simp then reduceIte (as Isautom);
+  `xorl` → `rename_i vx _ vy _`, zetaDelta `BitVec.xor_self`. FrFix of a setF chain closes by
+  `constructor <;> simp [setF, toInt_ofNat64 …, ha.*, h*]`.
+- Init.lean builds, no sorry: `seg_init : SegInit`, `seg_start : SegStart` (imports Prologue,
+  InitDone). Helpers `ini_scan_step`/`ini_scan` (the `.Linit_scan` ptn scan, by induction),
+  `ini_cell` (`.Linit_cell` → `.Linit`), `ini_head`, `ini_loop` (induction on fuel). Axioms:
+  propext, Classical.choice, Quot.sound.

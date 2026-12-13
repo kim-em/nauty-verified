@@ -19,7 +19,9 @@ kPush --SegStart--> kMain --SegHead--> kFinish --SegFinish--> ret
            = kNt --SegNtW--> kNCell --SegNCell--> kNDone --SegNDone--> kMain
 ```
 
-Conventions. A segment's model result is a hypothesis (`f ... = some s'`): the pure proof
+Conventions. `*numcells` only grows in a pass, so a pass segment takes the bound
+`s'.numcells < 2 n` of its result (from `inv_glob` at the next loop head) for its 32-bit
+increments. A segment's model result is a hypothesis (`f ... = some s'`): the pure proof
 (`run_refine`) gives `run P s = some _`, so every sub-result is `some`. The facts about the
 model state the code needs are `Glob` (global; supplied by the composer from the pure side)
 and `Scr` (scratch `int` ranges and `longcode`; each segment proves it of its output). The
@@ -116,7 +118,7 @@ structure HInv (P : TP) (cell1 : Nat) (s : St) : Prop where
   lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
   ptn : ∀ i < P.n, I32 (s.ptn i)
   ptnLast : s.ptn (P.n - 1) ≤ P.level
-  nc : 0 ≤ s.numcells ∧ s.numcells + (P.n - cell1) ≤ 2 * P.n
+  nc : 0 ≤ s.numcells
   hint : 0 ≤ s.hint ∧ s.hint < P.n
   maxpos : 0 ≤ s.maxpos ∧ s.maxpos < P.n
   scr : Scr P s
@@ -249,7 +251,7 @@ def SegTriv : Prop :=
     (s' : St),
     Fx P → At t P s fr d → Loc s fr → MapT P d → Glob P s → Scr P s → split1 < P.n →
     d.regs.rdx.toBitVec = BitVec.ofNat 64 split1 →
-    trivCells P.par (s.lab split1).toNat (P.n + 1) 0 0 s = some s' →
+    trivCells P.par (s.lab split1).toNat (P.n + 1) 0 0 s = some s' → s'.numcells < 2 * P.n →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kMain ∧ AtT t P s' st.data ∧ Scr P s')
       ⟨d, tA kT⟩
@@ -262,7 +264,7 @@ def SegTCell : Prop :=
     Fx P → At t P s fr d → Loc s fr → MapT P d → HInv P cell1 s → v < P.n → prev < P.n →
     d.regs.rdi.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v)) →
     d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 → d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
-    trivCells P.par v k cell1 prev s = some s' →
+    trivCells P.par v k cell1 prev s = some s' → s'.numcells < 2 * P.n →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kMain ∧ AtT t P s' st.data ∧ Scr P s')
       ⟨d, tA kTCell⟩
@@ -275,6 +277,7 @@ def SegNt : Prop :=
     split1 < split2 → split2 < P.n →
     d.regs.rdx.toBitVec = BitVec.ofNat 64 split1 → d.regs.rsi.toBitVec = BitVec.ofNat 64 split2 →
     ntCells P.par (ntSp P s split1 split2) (P.n + 1) 0 0 (ntS P s split1 split2) = some s' →
+    s'.numcells < 2 * P.n →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kMain ∧ AtT t P s' st.data ∧ Scr P s')
       ⟨d, tA kNt⟩
@@ -301,7 +304,7 @@ def SegNCell : Prop :=
     Fx P → At t P s fr d → Loc s fr → MapN P sp fr d → SpOk P sp → HInv P cell1 s →
     prev < P.n → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
     d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
-    ntCells P.par sp k cell1 prev s = some s' →
+    ntCells P.par sp k cell1 prev s = some s' → s'.numcells < 2 * P.n →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kNDone ∧
         ∃ fr', At t P s' fr' st.data ∧ Loc s' fr' ∧ st.data.regs.r12.toBitVec = P.pl ∧

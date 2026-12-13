@@ -304,6 +304,11 @@ theorem slot_eq {r x : BitVec 64} (hx : x = r - 184#64) (f : SF) {k : Int64}
     r - 184#64 + BitVec.ofNat 64 f.off = x + BitVec.ofInt 64 k.toInt := by
   rw [hx, hk, BitVec.ofInt_natCast]
 
+/-- Slot `pnc` (offset `0`): `kstep` drops the zero displacement. -/
+theorem slot_eq0 {r x : BitVec 64} (hx : x = r - 184#64) :
+    r - 184#64 + BitVec.ofNat 64 SF.pnc.off = x := by
+  rw [hx, show SF.pnc.off = 0 from rfl]; exact BitVec.add_zero _
+
 /-- Frame slot `f` (an explicit frame, so that it can be used inside `sym`). -/
 theorem fr_load (h : m =⋆ Body P s fr) (f : SF) :
     m =⋆ Eq ((Int.toBytes 8 (fr f)).At (P.r - 184#64 + BitVec.ofNat 64 f.off)) ⋆
@@ -340,6 +345,53 @@ theorem code_arg_load (h : m =⋆ Body P s fr) :
 
 theorem ng_get (h : m =⋆ Body P s fr) : m =⋆ NgPtrs P ⋆ rest P s fr (Owned 4 P.pcode) 14 :=
   body_get h 14 (by decide)
+
+theorem sep_second {A B R : Mem 64 → Prop} (h : m =⋆ A ⋆ (B ⋆ R)) : m =⋆ B ⋆ (A ⋆ R) := by
+  rwa [sep_comm_l A] at h
+
+theorem sep_third {A B C R : Mem 64 → Prop} (h : m =⋆ A ⋆ (B ⋆ (C ⋆ R))) :
+    m =⋆ C ⋆ (A ⋆ (B ⋆ R)) := by
+  rwa [sep_comm_l B, sep_comm_l A] at h
+
+theorem sep_fourth {A B C D R : Mem 64 → Prop} (h : m =⋆ A ⋆ (B ⋆ (C ⋆ (D ⋆ R)))) :
+    m =⋆ D ⋆ (A ⋆ (B ⋆ (C ⋆ R))) := by
+  rwa [sep_comm_l C, sep_comm_l B, sep_comm_l A] at h
+
+/-- The low 4 bytes of the stack word of `m` (`movslq A_M(%rsp)`). -/
+theorem vM_load (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 4 P.vM.toInt).At (P.r + 24#64)) ⋆ F := by
+  have := args_get h
+  simp only [ArgCells] at this
+  rw [cell8_split (P.r + 24#64)] at this
+  simp only [sep_assoc] at this
+  exact ⟨_, sep_third this⟩
+
+/-- The low 4 bytes of the stack word of `n` (`movslq A_N(%rsp)`). -/
+theorem vN_load (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 4 P.vN.toInt).At (P.r + 32#64)) ⋆ F := by
+  have := args_get h
+  simp only [ArgCells] at this
+  rw [cell8_split (P.r + 32#64)] at this
+  simp only [sep_assoc] at this
+  exact ⟨_, sep_fourth this⟩
+
+theorem ngB_load (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.pB)).At 0x4303a8#64) ⋆ F := by
+  have := ng_get h
+  simp only [NgPtrs, sep_assoc] at this
+  exact ⟨_, this⟩
+
+theorem ngW_load (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.pW)).At 0x4303b8#64) ⋆ F := by
+  have := ng_get h
+  simp only [NgPtrs, sep_assoc] at this
+  exact ⟨_, sep_second this⟩
+
+theorem ngS_load (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.pS)).At 0x4303c8#64) ⋆ F := by
+  have := ng_get h
+  simp only [NgPtrs, sep_assoc] at this
+  exact ⟨_, sep_third this⟩
 
 /-! ### Stores -/
 
@@ -397,6 +449,12 @@ theorem fr_store' (h : m =⋆ Body P s fr) {x : BitVec 64} (hx : x = P.r - 184#6
     m.storeInt (x + BitVec.ofInt 64 k.toInt) 8 v =⋆ Body P s (setF fr f v) :=
   slot_eq hx f hk ▸ fr_store h f v
 
+/-- A store into frame slot `f` at any address equal to the slot's. -/
+theorem fr_store_eq (h : m =⋆ Body P s fr) (f : SF) {a : BitVec 64}
+    (ha : P.r - 184#64 + BitVec.ofNat 64 f.off = a) (v : Int) :
+    m.storeInt a 8 v =⋆ Body P s (setF fr f v) :=
+  ha ▸ fr_store h f v
+
 /-- The final store of `*code`. -/
 theorem code_store (h : m =⋆ Body P s fr) (v : Int) :
     m.storeInt P.pcode 4 v =⋆ BodyF P s fr v := by
@@ -406,7 +464,30 @@ theorem code_store (h : m =⋆ Body P s fr) (v : Int) :
   rw [BodyF, bodyC_focus _ _ _ _ 4 (by decide), rest_code _ _ _ (Owned 4 P.pcode)]
   exact hs
 
+/-- Frame slot `f` of the final body. -/
+theorem frF_load {code : Int} (h : m =⋆ BodyF P s fr code) (f : SF) :
+    m =⋆ Eq ((Int.toBytes 8 (fr f)).At (P.r - 184#64 + BitVec.ofNat 64 f.off)) ⋆
+      ((frameR P.r).rest fr f ⋆ rest P s fr (cell 4 P.pcode code) 1) := by
+  rw [BodyF, bodyC_focus _ _ _ _ 1 (by decide)] at h
+  exact (frameR P.r).load (b := fr) h f
+
+/-- The return address in the final body. -/
+theorem retF_load {code : Int} (h : m =⋆ BodyF P s fr code) :
+    m =⋆ Eq ((Int.toBytes 8 P.ra.toBitVec.toInt).At P.r) ⋆ rest P s fr (cell 4 P.pcode code) 2 := by
+  rw [BodyF, bodyC_focus _ _ _ _ 2 (by decide)] at h
+  exact h
+
 end Focus
+
+/-- **Naming the memory** after a store: replace the data memory of the current state by a
+variable `m` with `m =⋆ Body P s fr` (from a store lemma whose memory term unifies with the
+state's). Use `refine gen_body _ _ (fr_store_eq hm .f (by ...) _) fun m1 hm1 => ?_`. -/
+theorem gen_body {q : Program} [Kraken.WellFormedLayout q] {Q : MachineState → Prop}
+    {P : TP} {s : St} {fr : SF → Int} (d : MachineData) (pc : Int64)
+    (hP : d.dmem =⋆ Body P s fr)
+    (h : ∀ m : Mem 64, (m =⋆ Body P s fr) →
+      Eventually (step1 q.toExecutable) Q ⟨{ d with dmem := m }, pc⟩) :
+    Eventually (step1 q.toExecutable) Q ⟨d, pc⟩ := h _ hP
 
 /-! ## The machine at a program point -/
 
@@ -503,17 +584,20 @@ structure SpOk (P : TP) (sp : Spl) : Prop where
 def I32 (x : Int) : Prop := -2147483648 ≤ x ∧ x < 2147483648
 
 /-- The global facts about the model state the machine code needs (memory safety of the
-reads through `lab`, `hint`, `maxpos`, `active`; `ptn` scans ending inside the array; `int`
-compares). They follow from HexGraphIso's invariants through P1/P2's correspondence
-(`Holds`), not from the segments: each segment assumes them of its input. -/
+reads through `lab`, `hint`, `maxpos`; `ptn` scans ending inside the array; `int`
+compares). The fields are those of P2's `inv_glob` (`PureInv.lean`); they are not proved by
+the segments: each segment assumes them of its input. `numcells < 2 n` (not `≤ n`: RefinePre's
+`numcells` need not be the number of cells). -/
 structure Glob (P : TP) (s : St) : Prop where
   lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
-  ptn : ∀ i < P.n, I32 (s.ptn i)
+  ptn : ∀ i < P.n, 0 ≤ s.ptn i ∧ s.ptn i < 2147483648
   ptnLast : s.ptn (P.n - 1) ≤ P.level
-  nc : 0 ≤ s.numcells ∧ s.numcells ≤ P.n
+  nc : 0 ≤ s.numcells ∧ s.numcells < 2 * P.n
   hint : 0 ≤ s.hint ∧ s.hint < P.n
   maxpos : 0 ≤ s.maxpos ∧ s.maxpos < P.n
-  act : ∀ c < 64 * P.M, isElt s.active c = true → c < P.n
+
+theorem Glob.ptn32 {P : TP} {s : St} (h : Glob P s) : ∀ i < P.n, I32 (s.ptn i) :=
+  fun i hi => ⟨by have := (h.ptn i hi).1; omega, (h.ptn i hi).2⟩
 
 /-- The facts about the scratch arrays and `longcode` (`int` values): local, each segment
 proves them of its output. -/

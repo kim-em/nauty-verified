@@ -68,6 +68,32 @@ theorem CellsAt.store {m : Mem 64} {k : Nat} {a : BitVec 64} {vs : Nat → Int} 
   rw [hF v, sep_assoc]
   exact hs
 
+theorem toBytes_add (v : Int) : ∀ i j : Nat,
+    Int.toBytes (i + j) v = Int.toBytes i v ++ Int.toBytes j (v / 256 ^ i)
+  | 0, j => by simp [Int.toBytes]
+  | i + 1, j => by
+    rw [show i + 1 + j = (i + j) + 1 by omega, Int.toBytes, Int.toBytes, toBytes_add (v / 256) i j,
+      Int.ediv_ediv_of_nonneg (by omega), show (256 : Int) * 256 ^ i = 256 ^ (i + 1) by
+        rw [Int.pow_succ, Int.mul_comm]]
+    rfl
+
+/-- The low 4 bytes of an 8-byte cell. -/
+theorem cell8_split (a : BitVec 64) (x : Int) :
+    cell 8 a x = cell 4 a x ⋆ cell 4 (a + 4#64) (x / 256 ^ 4) := by
+  unfold Track4.cell
+  rw [show (8 : Nat) = 4 + 4 from rfl, toBytes_add,
+    Track4.eqAt_append _ _ _ (by simp only [Int.toBytes_length]; omega), Int.toBytes_length]
+
+theorem ofInt32_toInt (v : BitVec 64) : BitVec.ofInt 32 v.toInt = v.setWidth 32 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofInt, BitVec.toNat_setWidth]
+  have := v.isLt
+  rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+
+/-- A store at an address proved equal to the lemma's. -/
+theorem store_eq {m : Mem 64} {a a' : BitVec 64} {k : Nat} {v : Int} {Q : Mem 64 → Prop}
+    (h : m.storeInt a k v =⋆ Q) (e : a = a') : m.storeInt a' k v =⋆ Q := e ▸ h
+
 theorem at_eq {m : Mem 64} {bs : List UInt8} {a a' : BitVec 64} {F : Mem 64 → Prop}
     (h : m =⋆ Eq (bs.At a) ⋆ F) (e : a = a') : m =⋆ Eq (bs.At a') ⋆ F := e ▸ h
 
