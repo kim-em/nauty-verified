@@ -1,0 +1,35 @@
+{
+ "dense": [
+  {
+   "label": "track3-iter2",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter2/dense",
+   "build": "opt/track3 @ 4b82d7dc: iteration 2, t3_targetcell in hand-written assembly; check_trust passed (37540 constants, ~/track3-scratch/logs/check_trust2.log); ELF copied from that worktree's .lake/verified-opt/track3/frames/c6b654f9/dense, sha256 checked against experiments/verified-opt/track3/receipt.json @ 4b82d7dc"
+  },
+  {
+   "label": "track3-iter1",
+   "role": "track3-previous",
+   "path": ".lake/verified-opt/track3-iter1/dense",
+   "build": "frame 29 artifact (opt/track3 @ a7c25255)"
+  },
+  {
+   "label": "track2-check23",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check23/external/dense-hybrid",
+   "build": "frame 30 artifact (opt/track2 @ 65fc2ab6)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}
