@@ -113,6 +113,92 @@ theorem wp_skipCell {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
       apply wp_skip
       exact ⟨ce - (j + 1), by omega, by simp, rfl, rfl, j + 1, by omega, by omega, rfl, hij, ho⟩
 
+theorem cast_bool (b : Bool) (m : mem) {a a' : Cfrontend.Ctypes.attr} :
+    Cfrontend.Cop.sem_cast (Val.of_bool b) (.Tint .I32 .Signed a) (.Tint .IBool .Signed a') m =
+      some (Val.of_bool b) := by
+  cases b <;> rfl
+
+/-- `gap` once `i`, `k` and `n` hold `a`, `b` and `c`. -/
+theorem eval_gap {e : env} {le : temp_env} {m : mem} {a b c : Nat}
+    (hi : PTree.get id.i le = some (.Vint (ir a))) (hk : PTree.get id.k le = some (.Vint (ir b)))
+    (hn : PTree.get id.n le = some (.Vint (ir c))) :
+    Exec.evalExpr ge e le m gap = some (.Vint (ir ((a : Int) + 1 + b - c))) := by
+  simp only [Exec.evalExpr, hi, hk, hn, typeof, cop, ir_add, ir_sub]
+
+/-- The early exit `if (gap > nnt + 1 && gap > 4) return FALSE;`, with `D` the gap. -/
+theorem wp_exit {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {a b c nn : Nat}
+    (hi : PTree.get id.i le = some (.Vint (ir a))) (hk : PTree.get id.k le = some (.Vint (ir b)))
+    (hn : PTree.get id.n le = some (.Vint (ir c)))
+    (hnn : PTree.get id.nnt le = some (.Vint (ir nn)))
+    (hc : c ≤ a + 1 + b) (hsmall : a + 1 + b < 2147483648) (hnn' : nn < 2147483647)
+    (hret : nn + 1 < a + 1 + b - c ∧ 4 < a + 1 + b - c → ∀ le',
+      Wp xi ge f (.Sreturn (some (ci 0 tint))) { normal := fun _ _ _ _ => False, ret := Q.ret }
+        e le' m)
+    (hnorm : ¬ (nn + 1 < a + 1 + b - c ∧ 4 < a + 1 + b - c) → ∀ le',
+      (∀ x, x ≠ id.t1 → PTree.get x le' = PTree.get x le) → Q.normal E0 e le' m) :
+    Wp xi ge f exit Q e le m := by
+  have hg := eval_gap (ge := ge) (e := e) (m := m) hi hk hn
+  obtain ⟨D, hD⟩ : ∃ D, D = a + 1 + b - c := ⟨_, rfl⟩
+  rw [show ((a : Int) + 1 + b - c) = ((D : Nat) : Int) by omega] at hg
+  rw [← hD] at hret hnorm
+  have hDs : D < 2147483648 := by omega
+  have hgt : ∀ x : Int, 0 ≤ x → x < 2147483648 → Cfrontend.Cop.sem_binary_operation ge.genv_cenv
+      .Ogt (.Vint (ir (D : Int))) tint (.Vint (ir x)) tint m =
+        some (Val.of_bool (decide (x < D))) := by
+    intro x hx0 hx
+    simp only [cop]
+    rw [ir_lt (a := x) (b := (D : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+  have hnn1 : Exec.evalExpr ge e le m (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint) =
+      some (.Vint (ir ((nn : Int) + 1))) := by
+    simp only [Exec.evalExpr, hnn, typeof, cop, ir_add]
+  have hg4 : Exec.evalExpr ge e le m (.Ebinop .Ogt gap (ci 4 tint) tint) =
+      some (Val.of_bool (decide ((4 : Int) < D))) := by
+    rw [Exec.evalExpr, hg]
+    exact hgt 4 (by decide) (by decide)
+  have hg1 : Exec.evalExpr ge e le m
+      (.Ebinop .Ogt gap (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint) tint) =
+      some (Val.of_bool (decide (((nn : Int) + 1) < D))) := by
+    rw [Exec.evalExpr, hg, hnn1]
+    exact hgt _ (by omega) (by omega)
+  wp_step; wp_step; wp_step
+  apply wp_if_eval
+  rw [hg1]
+  simp only [typeof, cop]
+  by_cases h1 : nn + 1 < D
+  · rw [show decide (((nn : Int) + 1) < (D : Int)) = true by simp; omega]
+    rw [ite_eq_left rfl]
+    wp_step; wp_step
+    apply wp_set_eval
+    rw [Exec.evalExpr, hg4]
+    simp only [typeof, cop, cast_bool, E0_append]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, cop]
+    by_cases h2 : 4 < D
+    · rw [show decide ((4 : Int) < (D : Int)) = true by simp; omega]
+      rw [ite_eq_left rfl]
+      wp_step; wp_step
+      refine wp_conseq ?_ ?_ ?_ ?_ (hret ⟨h1, h2⟩ _)
+      all_goals first
+        | (intro _ _ _ _ h; exact h.elim)
+        | (intro t v m h; simpa [seqPost, Post.after] using h)
+    · rw [show decide ((4 : Int) < (D : Int)) = false by simp; omega]
+      rw [ite_eq_right (by decide)]
+      apply wp_skip
+      first
+        | exact hnorm (by omega) _ fun x hx => temps_gso _ _ hx
+        | simpa [Post.after] using hnorm (by omega) _ fun x hx => temps_gso _ _ hx
+  · rw [show decide (((nn : Int) + 1) < (D : Int)) = false by simp; omega]
+    rw [ite_eq_right (by decide)]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, E0_append]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, cop]
+    rw [ite_eq_right (by decide)]
+    apply wp_skip
+    first
+      | exact hnorm (by omega) _ fun x hx => temps_gso _ _ hx
+      | simpa [Post.after] using hnorm (by omega) _ fun x hx => temps_gso _ _ hx
+
 theorem go_succ_lt (ptn : Array Nat) (level F c k nnt : Nat) (hc : c < ptn.size) :
     Hex.GraphIso.Nauty.cheapautom.go ptn level (F + 1) c k nnt =
       if ptn[c]! > level then
@@ -137,10 +223,40 @@ theorem go_bound (ptn : Array Nat) (level : Nat) :
       · have := go_bound ptn level F (c + 1) (k - 1) nnt; omega
     · simp
 
+/-- From position `c` with count `k` and `nnt` nontrivial cells, the final count is at least
+`k + c - size`, and exceeds the final number of nontrivial cells by at least that minus `nnt`. -/
+theorem go_gap (ptn : Array Nat) (level : Nat) (hlast : ptn[ptn.size - 1]! ≤ level) :
+    ∀ F c k nnt, c ≤ ptn.size → ptn.size ≤ k + c →
+      k + c - ptn.size ≤ (Hex.GraphIso.Nauty.cheapautom.go ptn level F c k nnt).1 ∧
+      k + c - ptn.size + (Hex.GraphIso.Nauty.cheapautom.go ptn level F c k nnt).2 ≤
+        (Hex.GraphIso.Nauty.cheapautom.go ptn level F c k nnt).1 + nnt
+  | 0, _, _, _, _, _ => by simp only [Hex.GraphIso.Nauty.cheapautom.go]; omega
+  | F + 1, c, k, nnt, hc, hk => by
+    rw [Hex.GraphIso.Nauty.cheapautom.go]
+    split
+    · rename_i hcs
+      dsimp only
+      split
+      · rename_i hgt
+        have hc1 : c + 1 < ptn.size := by
+          rcases Nat.lt_or_ge (c + 1) ptn.size with h1 | h1
+          · exact h1
+          · have hcn : c = ptn.size - 1 := by omega
+            rw [hcn] at hgt; omega
+        have hsp := cellEnd_spec (n := ptn.size) rfl hc1 hlast
+        have := go_gap ptn level hlast F (cellEnd ptn level (c + 1) + 1) (k - 1) (nnt + 1)
+          (by omega) (by omega)
+        omega
+      · have := go_gap ptn level hlast F (c + 1) (k - 1) nnt (by omega) (by omega); omega
+    · dsimp only; omega
+
 theorem wp_cells {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bp : block}
     {pofs : ptrofs} {ptn : Array Nat} {level n : Nat} (h : Frame m le bp pofs ptn level n)
     (hk : PTree.get id.k le = some (.Vint (ir n))) (hnnt : PTree.get id.nnt le = some (.Vint (ir 0)))
-    (hi : PTree.get id.i le = some (.Vint (ir 0)))
+    (hi : PTree.get id.i le = some (.Vint (ir 0))) (hn30 : n < 1073741824)
+    (hRet : Hex.GraphIso.Nauty.cheapautom ptn level n = false → ∀ le',
+      Wp xi ge f (.Sreturn (some (ci 0 tint))) { normal := fun _ _ _ _ => False, ret := Q.ret }
+        e le' m)
     (hQ : ∀ le', PTree.get id.k le' =
         some (.Vint (ir (((Hex.GraphIso.Nauty.cheapautom.go ptn level n 0 n 0).1 : Nat) : Int))) →
       PTree.get id.nnt le' =
@@ -214,6 +330,7 @@ theorem wp_cells {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {
       simp only [typeof, cop, ir_add]
       let le3 := PTree.set id.nnt (.Vint (ir ((nn : Int) + 1))) le2
       have hf3 : Frame m le3 bp pofs ptn level n := hf2.temps fun x _ _ h3 _ _ => temps_gso _ _ h3
+      wp_step
       refine wp_skipCell hf3 hc hgt (by rw [temps_gso _ _ (by decide)]; exact hi2) ?_
       intro le4 hi4 ho4
       have hc1 : c + 1 < n := by
@@ -222,18 +339,43 @@ theorem wp_cells {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {
         · have hcn : c = n - 1 := by omega
           rw [hcn] at hgt; have := h.last; omega
       have hsp := cellEnd_spec h.size hc1 h.last
+      have hk4 : PTree.get id.k le4 = some (.Vint (ir ((kH - 1 : Nat) : Int))) := by
+        rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact hk2'
+      have hnn4 : PTree.get id.nnt le4 = some (.Vint (ir ((nn + 1 : Nat) : Int))) := by
+        rw [ho4 _ (by decide) (by decide), temps_gss]; push_cast; rfl
+      have hn4 : PTree.get id.n le4 = some (.Vint (ir n)) := by
+        rw [ho4 _ (by decide) (by decide)]; exact hf3.hn
+      refine wp_exit hi4 hk4 hn4 hnn4 (by omega) (by omega) (by omega) ?_ ?_
+      · intro hcond le5
+        have hlast' : ptn[ptn.size - 1]! ≤ level := by rw [hsz]; exact h.last
+        have hg := go_gap ptn level hlast' F (cellEnd ptn level (c + 1) + 1) (kH - 1) (nn + 1)
+          (by omega) (by omega)
+        rw [hgo] at hg
+        obtain ⟨K, NN, hR⟩ : ∃ K NN, Hex.GraphIso.Nauty.cheapautom.go ptn level n 0 n 0 = (K, NN) :=
+          ⟨_, _, rfl⟩
+        rw [show R = (K, NN) from hR] at hg
+        have hfalse : Hex.GraphIso.Nauty.cheapautom ptn level n = false := by
+          simp only [Hex.GraphIso.Nauty.cheapautom, hR]
+          simp only at hg
+          simp only [decide_eq_false_iff_not]; omega
+        refine wp_conseq ?_ ?_ ?_ ?_ (hRet hfalse le5)
+        all_goals first
+          | (intro _ _ _ _ h; exact h.elim)
+          | (intro t v m h; simpa [seqPost, Post.after] using h)
+      intro _ le5 ho5
+      have hi5 : PTree.get id.i le5 = some (.Vint (ir (cellEnd ptn level (c + 1) : Nat))) := by
+        rw [ho5 _ (by decide)]; exact hi4
       wp_step; wp_step
       apply wp_set_eval
-      simp only [Exec.evalExpr, hi4, typeof, cop, ir_add]
+      simp only [Exec.evalExpr, hi5, typeof, cop, ir_add]
       refine ⟨by simp, rfl, rfl, c, cellEnd ptn level (c + 1) + 1, kH - 1, nn + 1, F, by omega,
         by omega, rfl, by omega, hgo, by omega, by omega, by omega, by rw [temps_gss] <;> first | rfl | (push_cast; rfl) | push_cast,
         ?_, ?_, ?_⟩
-      · rw [temps_gso _ _ (by decide), ho4 _ (by decide) (by decide), temps_gso _ _ (by decide)]
-        exact hk2'
-      · rw [temps_gso _ _ (by decide), ho4 _ (by decide) (by decide), temps_gss] <;>
-          first | rfl | (push_cast; rfl) | push_cast
+      · rw [temps_gso _ _ (by decide), ho5 _ (by decide)]; exact hk4
+      · rw [temps_gso _ _ (by decide), ho5 _ (by decide)]; exact hnn4
       · intro x h1 h2 h3 h4
-        rw [temps_gso _ _ h1, ho4 x h1 h4, temps_gso _ _ h3, temps_gso _ _ h2, ho x h1 h2 h3 h4]
+        rw [temps_gso _ _ h1, ho5 x h4, ho4 x h1 h4, temps_gso _ _ h3, temps_gso _ _ h2,
+          ho x h1 h2 h3 h4]
     · rw [ite_eq_right (by simpa using hgt)]
       rw [ite_eq_right (by simpa using hgt)] at hgo
       apply wp_skip
