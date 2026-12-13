@@ -433,12 +433,14 @@ import NautyVerified.Proofs.Sparsenauty.Scan
 import NautyVerified.Proofs.Sparsenauty.Satisfies
 import NautyVerified.Proofs.Sparsenauty.Nauty
 import NautyVerified.Statement.SparseOf
-import NautyVerified.Proofs.SparseHarness.Spec
+import NautyVerified.Proofs.SparseHarness.Base
 import NautyVerified.Proofs.SparseHarness.Syntax
+import NautyVerified.Proofs.SparseHarness.PutNil
+import NautyVerified.Proofs.SparseHarness.IOCalls
+import NautyVerified.Proofs.SparseHarness.Stats
 import NautyVerified.Proofs.SparseHarness.Fields
 import NautyVerified.Proofs.SparseHarness.SgInit
 import NautyVerified.Proofs.SparseHarness.Deg
-import NautyVerified.Proofs.SparseHarness.Edge
 import NautyVerified.Proofs.SparseHarness.Rows
 import NautyVerified.Proofs.SparseHarness.Layout
 import NautyVerified.Proofs.SparseHarness.Opts
