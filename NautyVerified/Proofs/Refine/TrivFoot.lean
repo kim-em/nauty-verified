@@ -43,7 +43,7 @@ set_option linter.unusedSimpArgs false
 def trivPtrs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=
   [.Vptr L.bg L.gofs, .Vptr L.bl L.lofs, .Vptr L.bp L.pofs, .Vptr L.bn L.nofs, .Vptr L.bc L.cofs,
    .Vptr L.ba L.aofs, .Vint (ir L.level), .Vint (ir L.M), .Vint (ir n), .Vint (ir split1),
-   .Vlong (lr st.longcode)]
+   .Vlong (lr st.longcode), .Vptr L.bB Ptrofs.zero]
 
 theorem loadFields_triv {n : Nat} {m : mem} {L : Loc} {st : RefineSt n} {split1 : Nat}
     (hf : FieldsAt m (trivFields L st split1)) :
@@ -59,7 +59,7 @@ theorem loadFields_triv {n : Nat} {m : mem} {L : Loc} {st : RefineSt n} {split1 
     g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
     g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
     g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide)]
+    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide)]
   rfl
 
 /-- The arguments as the computation sees them. -/
@@ -67,7 +67,14 @@ theorem view_triv {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
     (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1).map Hybrid.Footprint.view =
       [.Vundef, .Vundef, .Vundef, .Vundef, .Vundef, .Vundef, .Vundef,
        .Vint (ir L.level), .Vint (ir L.M), .Vint (ir n), .Vint (ir split1),
-       .Vlong (lr st.longcode)] := rfl
+       .Vlong (lr st.longcode), .Vundef] := rfl
+
+/-- `bucket + 4 (n + 2)`, as `locate` computes it, is `posp`. -/
+theorem padd_posp (n : Nat) :
+    Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat (4 * (n + 2)))) = pospOfs n := by
+  apply bvp_inj.1
+  rw [bvp_add, bvp_zero, bvp_repr, intOfZ_of_nat, pospOfs, ptrTo, bvp_repr, intOfZ_zOfInt]
+  simp
 
 theorem locate_triv {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) (hM : L.M < 2147483648)
     (hn : n < 2147483648) :
@@ -79,7 +86,7 @@ theorem locate_triv {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) (hM : L
   simp only [RefineTrivial.spec, RefineTrivial.regions, RefineCells.len, List.getElem?_cons_succ,
     List.getElem?_cons_zero, signed_ir hM, signed_ir hn, Int.toNat_natCast]
   simp only [Hybrid.Footprint.locate, trivPtrs, List.cons_append, List.nil_append,
-    List.getElem?_cons_succ, List.getElem?_cons_zero, padd0, Option.map_some, trivLocs]
+    List.getElem?_cons_succ, List.getElem?_cons_zero, padd0, padd_posp, Option.map_some, trivLocs]
 
 /-- The struct's `hint`. -/
 theorem readAll_consH {m : mem} {ls : List Hybrid.Footprint.Loc} {rest : List (List byte)}
@@ -96,25 +103,29 @@ theorem readAll_consH {m : mem} {ls : List Hybrid.Footprint.Loc} {rest : List (L
 
 /-- The bytes `refine_trivial` reads, decoded. -/
 def trivIns {n : Nat} (L : Loc) (st : RefineSt n) (aw : Nat → Lib.Integers.int64)
-    (cv : Nat → Lib.Integers.int) : List (List Nat) :=
+    (cv pv : Nat → Lib.Integers.int) : List (List Nat) :=
   [words (fun i => bv64 (L.gw i)) (L.M * n),
    ints (fun i => (bv32 (ir (st.lab[i]! : Int))).toInt) n,
    ints (fun i => (bv32 (ir (st.ptn[i]! : Int))).toInt) n,
    ints (fun _ => (bv32 (ir (st.numcells : Int))).toInt) 1,
    ints (fun i => (bv32 (cv i)).toInt) n,
    words (fun i => bv64 (aw i)) L.M,
-   leBytes 4 (bv32 (ir (st.hint : Int))).toNat]
+   leBytes 4 (bv32 (ir (st.hint : Int))).toNat,
+   ints (fun i => (bv32 (pv i)).toInt) n]
 
 theorem readAll_triv {n : Nat} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {cv : Nat → Lib.Integers.int}
+    {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int}
     (hok : Ok n L) (hm : Mem m L ctx st aw)
     (hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cv i)) n)
-    (hx : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint (ir st.hint))) :
+    (hx : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint (ir st.hint)))
+    (hp : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) (fun i => .Vint (pv i)) n) :
     ∃ ins, Hybrid.Footprint.readAll m (trivLocs L n) = some ins ∧
-      ins.map (·.map byteNat) = trivIns L st aw cv := by
+      ins.map (·.map byteNat) = trivIns L st aw cv pv := by
   have hn0 := hok.n0
   have hM1 := hok.M1
-  obtain ⟨i6, r6, e6⟩ := readAll_consH (ls := []) hx rfl
+  obtain ⟨i7, r7, e7⟩ := readAll_cons32 (l := ⟨L.bB, pospOfs n, 4 * n, true, false⟩) (ls := [])
+    rfl rfl hp hn0 rfl
+  obtain ⟨i6, r6, e6⟩ := readAll_consH hx r7
   obtain ⟨i5, r5, e5⟩ := readAll_cons64 (l := ⟨L.ba, L.aofs, 8 * L.M, true, true⟩) rfl rfl hm.act hM1 r6
   obtain ⟨i4, r4, e4⟩ := readAll_cons32 (l := ⟨L.bc, L.cofs, 4 * n, true, false⟩) rfl rfl hc hn0 r5
   obtain ⟨i3, r3, e3⟩ := readAll_cons32 (l := ⟨L.bn, L.nofs, 4, true, false⟩) (k := 1) rfl rfl hm.nc
@@ -123,7 +134,7 @@ theorem readAll_triv {n : Nat} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt 
   obtain ⟨i1, r1, e1⟩ := readAll_cons32 (l := ⟨L.bl, L.lofs, 4 * n, true, false⟩) rfl rfl hm.lab hn0 r2
   obtain ⟨i0, r0, e0⟩ := readAll_cons64 (l := ⟨L.bg, L.gofs, 8 * L.M * n, false, true⟩) (k := L.M * n)
     (Nat.mul_assoc _ _ _) rfl hm.graph.arr (Nat.mul_pos hM1 hn0) r1
-  exact ⟨_, r0, by simp only [List.map_cons, List.map_nil, e0, e1, e2, e3, e4, e5, e6, trivIns]⟩
+  exact ⟨_, r0, by simp only [List.map_cons, List.map_nil, e0, e1, e2, e3, e4, e5, e6, e7, trivIns]⟩
 
 open NautyVerified.RefineTrivial (Par St Corr)
 
@@ -134,35 +145,37 @@ def trivPar (n : Nat) (L : Loc) (split1 : Nat) : Par :=
 
 /-- The model's entry state, decoded from the bytes. -/
 def trivSt {n : Nat} (L : Loc) (st : RefineSt n) (aw : Nat → Lib.Integers.int64)
-    (cv : Nat → Lib.Integers.int) : St :=
+    (cv pv : Nat → Lib.Integers.int) : St :=
   { lab := intAt (ints (fun i => (bv32 (ir (st.lab[i]! : Int))).toInt) n),
     ptn := intAt (ints (fun i => (bv32 (ir (st.ptn[i]! : Int))).toInt) n),
     count := intAt (ints (fun i => (bv32 (cv i)).toInt) n),
     active := wordAt (words (fun i => bv64 (aw i)) L.M),
     numcells := intAt (ints (fun _ => (bv32 (ir (st.numcells : Int))).toInt) 1) 0,
     hint := intAt (leBytes 4 (bv32 (ir (st.hint : Int))).toNat) 0,
-    longcode := st.longcode }
+    longcode := st.longcode,
+    posp := intAt (ints (fun i => (bv32 (pv i)).toInt) n) }
 
 theorem ir_toInt (c : Lib.Integers.int) : ir (bv32 c).toInt = c := by
   rw [← intOfZ_Int_signed]; exact NautyVerified.Proofs.RefineCells.ir_signed c
 
 theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {cv : Nat → Lib.Integers.int} {split1 : Nat}
+    {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int} {split1 : Nat}
     {m : mem} {ins : List (List byte)}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
     (hsp : split1 < n) (hcode : st.longcode < 32768)
-    (hins : ins.map (·.map byteNat) = trivIns L st aw cv)
-    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n) :
-    ∃ sF, SetRep (RefineTrivial.row (trivPar n L split1) ((trivSt L st aw cv).lab split1).toNat)
+    (hins : ins.map (·.map byteNat) = trivIns L st aw cv pv)
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n)
+    (hP : PospOk (fun i => .Vint (pv i)) st.ptn L.level n) :
+    ∃ sF, RefineCells.PospI (trivSt L st aw cv pv).posp st.ptn L.level n ∧ SetRep (RefineTrivial.row (trivPar n L split1) ((trivSt L st aw cv pv).lab split1).toNat)
         L.M ctx.g[st.lab[split1]!]! ∧
-      Corr L.M (trivSt L st aw cv) st ∧
+      Corr L.M (trivSt L st aw cv pv) st ∧
       RefineTrivial.cells (trivPar n L split1)
-        (RefineTrivial.row (trivPar n L split1) ((trivSt L st aw cv).lab split1).toNat) (n + 1) 0 0
-        (trivSt L st aw cv) = some sF ∧
+        (RefineTrivial.row (trivPar n L split1) ((trivSt L st aw cv pv).lab split1).toNat) (n + 1) 0 0
+        (trivSt L st aw cv pv) = some sF ∧
       RefineTrivial.spec.run (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1 |>.map
         Hybrid.Footprint.view) ins =
         some (.Vlong (lr sF.longcode),
-          (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv)).map (·.map natByte)) := by
+          (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv pv)).map (·.map natByte)) := by
   have hn := hok.nlt
   have hMl := hok.Mlt
   have hlev := hok.levlt
@@ -171,7 +184,7 @@ theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {
   have hv0 : st.lab[split1]! < n := hso.labOk split1 (by rw [hso.labSize]; exact hsp)
   have hmh : leBytes 4 (bv32 (ir (st.hint : Int))).toNat = ints (fun _ => (st.hint : Int)) 1 := by
     rw [ints_one, ← intBytes_bv32, toInt_ir ⟨by omega, by have := hi.hint; omega⟩]
-  have hcorr : Corr L.M (trivSt L st aw cv) st :=
+  have hcorr : Corr L.M (trivSt L st aw cv pv) st :=
     { lab := fun i hi' => by
         have := hso.labOk i (by rw [hso.labSize]; exact hi')
         show intAt _ i = _
@@ -197,20 +210,26 @@ theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {
       have h1 := Nat.mul_le_mul_left L.M (show v + 1 ≤ n by omega)
       rw [Nat.mul_add, Nat.mul_one] at h1
       rw [Nat.mul_comm v L.M, wordAt_words (by omega)]
-  obtain ⟨sF, hrun, -, -⟩ := hR (ctx := ctx) (level := L.level) (split1 := split1)
-    (P := trivPar n L split1) (s := trivSt L st aw cv)
+  have hpI : RefineCells.PospI (trivSt L st aw cv pv).posp st.ptn L.level n := by
+    have e : ∀ c < n, (trivSt L st aw cv pv).posp c = (bv32 (pv c)).toInt := fun c hc =>
+      intAt_ints hc (inInt_bv32 (pv c))
+    refine (RefineCells.pospOk_iff (by rw [hso.ptnSize]; omega) (fun c hc => ?_) (fun c hc => ?_)).1 hP
+    · rw [e c hc, ir_toInt]
+    · rw [e c hc]; exact inInt_bv32 (pv c)
+  obtain ⟨sF, hrun, -, -, -⟩ := hR (ctx := ctx) (level := L.level) (split1 := split1)
+    (P := trivPar n L split1) (s := trivSt L st aw cv pv)
     rfl rfl rfl (show 64 * L.M < _ by omega) (by omega) hg hso hnc hsp hcode hcorr
     (CellList.Seg.congr hL (fun j _ hj => by
       show (intAt _ j).toNat = _
-      rw [intAt_ints hj (inInt_bv32 (cv j))]) fun _ _ _ => rfl)
+      rw [intAt_ints hj (inInt_bv32 (cv j))]) fun _ _ _ => rfl) hpI
   have hcells := hrun
   unfold RefineTrivial.run at hcells
   split at hcells
   rotate_left
   · cases hcells
-  have hl0 : ((trivSt L st aw cv).lab split1).toNat = st.lab[split1]! := by
+  have hl0 : ((trivSt L st aw cv pv).lab split1).toNat = st.lab[split1]! := by
     rw [hcorr.lab split1 hsp]; simp
-  refine ⟨sF, ?_, hcorr, hcells, ?_⟩
+  refine ⟨sF, hpI, ?_, hcorr, hcells, ?_⟩
   · show SetRep (fun k => (trivPar n L split1).g (_ * (trivPar n L split1).m + k)) _ _
     rw [hl0]
     exact hg _ hv0
@@ -222,7 +241,7 @@ theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {
   simp only [RefineTrivial.onBytes, trivIns, RefineTrivial.decode]
   rw [ite_eq_left_iff.2 fun h => absurd ⟨by omega, by omega, by omega, by omega⟩ h]
   change Option.map _ (Option.map (fun s' => (s'.longcode, RefineTrivial.encode (trivPar n L split1) s' _))
-    (RefineTrivial.run (trivPar n L split1) (trivSt L st aw cv))) = _
+    (RefineTrivial.run (trivPar n L split1) (trivSt L st aw cv pv))) = _
   rw [hrun]
   rfl
 
@@ -353,8 +372,8 @@ theorem setRep_words' {n M : Nat} {ws wt : Nat → BitVec 64} {s : VSet n} (hs :
 /-! ## The certificate -/
 
 theorem triv_distinct {n : Nat} {L : Loc} (hok : Ok n L) :
-    [N, L.bg, L.bl, L.bp, L.bn, L.bc, L.ba].Pairwise (· ≠ ·) := by
-  have := pw_idx hok.distinct [19, 0, 1, 2, 3, 4, 5] (by decide) (by simp [Loc.blocks]) N
+    [N, L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bB].Pairwise (· ≠ ·) := by
+  have := pw_idx hok.distinct [19, 0, 1, 2, 3, 4, 5, 9] (by decide) (by simp [Loc.blocks]) N
   simpa [Loc.blocks] using this
 
 theorem disjoint_triv {n : Nat} {L : Loc} (hok : Ok n L) :
@@ -378,16 +397,17 @@ theorem disjoint_triv {n : Nat} {L : Loc} (hok : Ok n L) :
        omega)
 
 theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {cv : Nat → Lib.Integers.int} {split1 : Nat}
+    {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int} {split1 : Nat}
     {m m' : mem} {ins : List (List byte)} {sF : St} {sg : Senv.t}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hC : CellsOk m)
     (hf : FieldsAt m (trivFields L st split1))
     (hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cv i)) n)
+    (hp : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) (fun i => .Vint (pv i)) n)
     (hread : Hybrid.Footprint.readAll m (trivLocs L n) = some ins)
     (hran : RefineTrivial.spec.run (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1 |>.map
         Hybrid.Footprint.view) ins =
         some (.Vlong (lr sF.longcode),
-          (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv)).map (·.map natByte)))
+          (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv pv)).map (·.map natByte)))
     (hag : Hybrid.Footprint.Agrees m (trivLocs L n) m')
     (hlab : ArrayAt m' .Mint32 L.bl L.lb (fun i => .Vint (ir (sF.lab i))) n)
     (hptn : ArrayAt m' .Mint32 L.bp L.pb (fun i => .Vint (ir (sF.ptn i))) n)
@@ -396,7 +416,9 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     (hact : Mem.loadbytes m' L.ba (Ptrofs.unsigned L.aofs) (ZArith.BinInt.Z.of_nat (8 * L.M)) =
       some (((words sF.active L.M).map natByte).map memval.Byte))
     (hhint : Mem.loadbytes m' N (Ptrofs.unsigned ofs72) (ZArith.BinInt.Z.of_nat 4) =
-      some (((intBytes sF.hint).map natByte).map memval.Byte)) :
+      some (((intBytes sF.hint).map natByte).map memval.Byte))
+    (hpos : ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+      (fun i => .Vint (ir (sF.posp i))) n) :
     RefineTrivial.Cert sg [.Vptr N Ptrofs.zero] m (.Vlong (lr sF.longcode)) m' := by
   have hn := hok.nlt
   have hMl := hok.Mlt
@@ -410,7 +432,7 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     intro p hp hw
     simp only [RefineTrivial.encode, trivLocs, trivPar, List.map, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, List.getD] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals (try simp at hw)
     all_goals dsimp only
     all_goals refine ⟨by simp [length_ints, length_words, intBytes, length_leBytes], ?_⟩
@@ -422,11 +444,12 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     · have hv := hC.access (i := 9) (c := .Mint32) (o := 72) (by decide) (by decide) (by decide) (by decide)
       rw [unsigned_off (by decide)]
       exact hv.1
+    · exact (region32 hp hn0).2.2 rfl
   case cont =>
     intro p hp hw
     simp only [RefineTrivial.encode, trivLocs, trivPar, List.map, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, List.getD] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals (try simp at hw)
     · exact NautyVerified.Proofs.RefineCells.cont_int hlab
     · exact NautyVerified.Proofs.RefineCells.cont_int hptn
@@ -436,6 +459,7 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     · exact NautyVerified.Proofs.RefineCells.cont_int hcnt
     · exact hact
     · exact hhint
+    · exact NautyVerified.Proofs.RefineCells.cont_int hpos
 
 /-! ## The function -/
 
@@ -461,14 +485,22 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx⟩, hcode, hpa⟩
+  · rintro args m₀ ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx, hbk⟩, hcode, hpa⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     have hn := hok.nlt
     have D := hok.distinct
     have hbcN : L.bc ≠ N := pw_ne D 4 19 (by decide) (by simp [Loc.blocks])
     -- The footprint call's premises.
-    obtain ⟨cv, hcv, hiv, hL⟩ := hx
+    obtain ⟨⟨cv, hcv, hiv, hL⟩, ⟨pv, hpv, hpo⟩, hcap⟩ := hx
+    obtain ⟨hlo, ⟨pvi, hpvi⟩⟩ := hbk
+    have hpvv : ∀ j < n, pv j = .Vint (pvi j) := fun j hj => by
+      have h1 := hpv.load j hj
+      rw [hpvi.load j hj] at h1
+      exact (Option.some.inj h1).symm
+    have hP : PospOk (fun i => .Vint (pvi i)) st.ptn L.level n := fun c hc hs => by
+      obtain ⟨e, he, hie⟩ := hpo c hc hs
+      exact ⟨e, (hpvv c hc).symm.trans he, hie⟩
     let cvi : Nat → Lib.Integers.int := fun j => Classical.choose (hiv j)
     have hcvi : ∀ j, cv j = .Vint (cvi j) := fun j => Classical.choose_spec (hiv j)
     have hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cvi i)) n :=
@@ -479,33 +511,51 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
         split <;> omega) fun _ _ _ => rfl
     have hx72 : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint (ir st.hint)) :=
       hf (72, .Mint32, .Vint (ir st.hint)) (by simp [trivFields])
-    obtain ⟨ins, hread, hins⟩ := readAll_triv hok hm hc hx72
-    obtain ⟨sF, hgr, hcorr, hcells, hran⟩ :=
-      run_triv RefineTrivial.run_refineTrivial hok hm hi hnc hsp hcode hins hL'
-    have hcs0 : ∀ v, ArrayAt m .Mint32 L.bc L.cb v n → CntRel n v (trivSt L st aw cvi) := by
+    obtain ⟨ins, hread, hins⟩ := readAll_triv hok hm hc hx72 hpvi
+    obtain ⟨sF, hpI0, hgr, hcorr, hcells, hran⟩ :=
+      run_triv RefineTrivial.run_refineTrivial hok hm hi hnc hsp hcode hins hL' hP
+    have hcs0 : ∀ v, ArrayAt m .Mint32 L.bc L.cb v n → CntRel n v (trivSt L st aw cvi pvi) := by
       intro v hv j hj
       have e : v j = .Vint (cvi j) := by
         have h1 := hv.load j hj
         rw [hc.load j hj] at h1
         exact (Option.some.inj h1).symm
-      have hs : (trivSt L st aw cvi).count j = (bv32 (cvi j)).toInt :=
+      have hs : (trivSt L st aw cvi pvi).count j = (bv32 (cvi j)).toInt :=
         intAt_ints hj (inInt_bv32 (cvi j))
       have hb := inInt_bv32 (cvi j)
       unfold InInt at hb
       rw [hs, e, ir_toInt]
       exact ⟨rfl, hb.1, hb.2⟩
+    have hps0 : ∀ v, ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) v n →
+        PospRel n v (trivSt L st aw cvi pvi).posp := by
+      intro v hv j hj
+      have e : v j = .Vint (pvi j) := by
+        have h1 := hv.load j hj
+        rw [hpvi.load j hj] at h1
+        exact (Option.some.inj h1).symm
+      have hs : (trivSt L st aw cvi pvi).posp j = (bv32 (pvi j)).toInt :=
+        intAt_ints hj (inInt_bv32 (pvi j))
+      have hb := inInt_bv32 (pvi j)
+      unfold InInt at hb
+      rw [hs, e, ir_toInt]
+      exact ⟨rfl, hb.1, hb.2⟩
+    have hB48 : Mem.load .Mint64 m N (zOfInt 48) = some (.Vptr L.bB Ptrofs.zero) :=
+      hf (48, .Mint64, .Vptr L.bB Ptrofs.zero) (by simp [trivFields])
     rw [dense.fn.refine_trivial.fn_body_eq, callee_bodyL]
     refine wp_trivLoads hf ?_
-    refine wp_trivialBodyL _ hok hm (trivLoaded_tmp L st split1) hi hnc rfl hsp ⟨cv, hcv, hiv, hL⟩
-      (P := trivPar n L split1) rfl rfl hgr hcorr hcs0 hcells ?_
-    intro le' m' ⟨aw', hm'⟩ ht' hi' hx' hu hk hag hcorrF ⟨cvF, hcvF, hcsF⟩
+    refine wp_trivialBodyL _ hok hm (trivLoaded_tmp L st split1) hi hnc rfl hsp
+      ⟨⟨cv, hcv, hiv, hL⟩, ⟨pv, hpv, hpo⟩, hcap⟩ ⟨hlo, pvi, hpvi⟩ rfl hB48
+      (P := trivPar n L split1) rfl rfl hgr hcorr hcs0 hps0 hpI0 hcells ?_
+    intro le' m' ⟨aw', hm'⟩ ht' hi' hx' hbk' hu hk hag hcorrF ⟨cvF, hcvF, hcsF⟩ ⟨pvF, hpvF, hpsF⟩
+    have hBN : L.bB ≠ N := pw_ne D 9 19 (by decide) (by simp [Loc.blocks])
     have hC' : CellsOk m' := hC.unch hu (by
-      rintro ((h | h | h | h) | h)
+      rintro ((h | h | h | h) | h | h)
       · exact pw_ne D 1 19 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne D 2 19 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne D 3 19 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne D 5 19 (by decide) (by simp [Loc.blocks]) h.symm
-      · exact pw_ne D 4 19 (by decide) (by simp [Loc.blocks]) h.symm)
+      · exact pw_ne D 4 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact hBN h.symm)
     have hh := hi'.hint
     have hhn := hok.nlt
     wp_step
@@ -520,10 +570,12 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       rfl
     · exact Nextelement.free_empty m''
     have hm'' := hm'.unchN hok hu2
-    refine ⟨⟨rfl, rfl, ⟨aw', hm''⟩, hi', ?_, ?_, ?_,
+    refine ⟨⟨rfl, rfl, ⟨aw', hm''⟩, hi', ?_, ?_, ?_, ?_,
       hk.trans (Alloc.KeepA.store hst (by decide))⟩, ?_⟩
-    · obtain ⟨v, hv, hiv, hl⟩ := hx'
-      exact ⟨v, hv.unch hu2 hbcN, hiv, hl⟩
+    · obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv', hpv', hpo'⟩, hcap'⟩ := hx'
+      exact ⟨⟨v, hv.unch hu2 hbcN, hiv, hl⟩, ⟨pv', hpv'.unch hu2 hBN, hpo'⟩, hcap'⟩
+    · obtain ⟨⟨lv, hlv⟩, ⟨pv', hpv'⟩⟩ := hbk'
+      exact ⟨⟨lv, hlv.unch hu2 hBN⟩, ⟨pv', hpv'.unch hu2 hBN⟩⟩
     · rw [Mem.load_store_same _ _ _ _ _ _ hst]; rfl
     · exact (hu.mono fun _ h => .inl h).trans (hu2.mono fun _ h => .inr h)
     -- The certificate.
@@ -541,13 +593,13 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       exact this
     have hlc : (refineTrivial ctx L.level split1 st).longcode = sF.longcode := hcorrF.longcode.symm
     rw [hlc]
-    exact cert_triv hok hm hC hf hc hread hran hag''.1
+    exact cert_triv hok hm hC hf hc hpvi hread hran hag''.1
       (hm''.lab.congr fun i hi => by rw [hcorrF.lab i hi]; rfl)
       (hm''.ptn.congr fun i hi => by rw [hcorrF.ptn i hi]; rfl)
       (hm''.nc.congr fun i hi => by rw [hcorrF.numcells])
       ((hcvF.unch hu2 hbcN).congr fun i hi => (hcsF i hi).1)
       (act_after hm''.act hpa'' fun k hk => setRep_words' hm''.actRep hcorrF.active k hk)
-      hhint
+      hhint ((hpvF.unch hu2 hBN).congr fun i hi => (hpsF i hi).1)
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl

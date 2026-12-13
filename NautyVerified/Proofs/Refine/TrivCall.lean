@@ -53,23 +53,23 @@ theorem wp_trivCall {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
     (hsp : split1 < n) (hC : CellsOk m) (hf : FieldsAt m (trivFields L st split1))
     (hcode : st.longcode < 32768) (hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
-    (hx : CntList L m st) (ht : Tmp le L st)
+    (hx : CntList L m st) (hbk : BucketInts n L m) (ht : Tmp le L st)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      CntList L m' (refineTrivial ctx L.level split1 st) →
+      CntList L m' (refineTrivial ctx L.level split1 st) → BucketInts n L m' →
       Unch m m' (fun z => L.writesC z ∨ z = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine trivCall Q empty_env le m := by
   wp_step; wp_step; wp_step; wp_step
   refine wp_call (vf := .Vptr Block.refineTrivial Ptrofs.zero) (targs := [tptr trivTy])
     (tres := tlong) (cc := cc_default) _ (trivSpecC L ctx st aw split1)
     (refineTrivial_satisfies L ctx st aw split1) rfl ?_ ?_ ?_ rfl
-    ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx⟩, hcode, hpa⟩ ?_
+    ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx, hbk⟩, hcode, hpa⟩ ?_
   · simp only [Exec.evalExpr, Exec.lvalOfVar,
       show PTree.get dense.id.refine_trivial (empty_env : env) = none from rfl,
       find_refineTrivial, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   · simp only [Exec.evalExprlist, Exec.evalExpr, lval_trivArg, typeof]
     rfl
   · simp [Genv.find_funct, funct_refineTrivial]
-  rintro t v m' ⟨⟨rfl, rfl, ⟨aw', hm'⟩, hi', hx', lh, hu, hk⟩, -⟩
+  rintro t v m' ⟨⟨rfl, rfl, ⟨aw', hm'⟩, hi', hx', hbk', lh, hu, hk⟩, -⟩
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
   simp only [temps_gss]
@@ -77,7 +77,7 @@ theorem wp_trivCall {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n}
   wp_step; wp_step
   apply wp_set_eval
   rw [eval_fieldT_int fieldT_hint (by decide) lh]
-  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hx' hu hk
+  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hx' hbk' hu hk
   refine ht.update (fun x hx => ?_) (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
     (by
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
@@ -92,9 +92,10 @@ theorem wp_activeCallT {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx
     {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {split1 : Nat} {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
     (hsp : split1 < n) (hC : CellsOk m) (hf : FieldsAt m (trivFields L st split1))
-    (hcode : st.longcode < 32768) (hx : CntList L m st) (ht : Tmp le L st)
+    (hcode : st.longcode < 32768) (hx : CntList L m st) (hbk : BucketInts n L m)
+    (ht : Tmp le L st)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      CntList L m' (refineTrivial ctx L.level split1 st) →
+      CntList L m' (refineTrivial ctx L.level split1 st) → BucketInts n L m' →
       Unch m m' (fun z => L.writesC z ∨ z = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine (.Ssequence activeLoop trivCall) Q empty_env le m := by
   have D := hok.distinct
@@ -116,13 +117,16 @@ theorem wp_activeCallT {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx
       (hm.nc.unch hu5 (pw_ne D 3 5 (by decide) (by simp [Loc.blocks]))) ha5 hm.actRep
       ⟨cv0, hcv0.unch hu5 aC⟩
   have hx5 : CntList L m5 st := by
-    obtain ⟨v, hv, hiv, hl⟩ := hx
-    exact ⟨v, hv.unch hu5 aC, hiv, hl⟩
+    obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv, hpv, hpo⟩, hcap⟩ := hx
+    exact ⟨⟨v, hv.unch hu5 aC, hiv, hl⟩, ⟨pv, hpv.unch hu5 aB, hpo⟩, hcap⟩
+  have hbk5 : BucketInts n L m5 := by
+    obtain ⟨⟨lv, hlv⟩, ⟨pv, hpv⟩⟩ := hbk
+    exact ⟨⟨lv, hlv.unch hu5 aB⟩, ⟨pv, hpv.unch hu5 aB⟩⟩
   refine wp_trivCall hok hm5 hi hnc hsp (hC.unch hu5 aN)
-    (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hcode hpa5 hx5
+    (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hcode hpa5 hx5 hbk5
     (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
-  intro le' m' hD hcl hu hk
-  refine hQ le' m' hD hcl ((hu5.mono fun z hz => .inl (.inl (.inr (.inr (.inr hz))))).trans hu)
+  intro le' m' hD hcl hbk' hu hk
+  refine hQ le' m' hD hcl hbk' ((hu5.mono fun z hz => .inl (.inl (.inr (.inr (.inr hz))))).trans hu)
     (hk5.trans hk)
 
 /-- `refine`'s pass for a singleton splitting cell is HexGraphIso's `refineTrivial`, and keeps
@@ -130,23 +134,25 @@ the list of cells in `count`. -/
 theorem wp_trivial : TrivialPass xi := by
   intro n Q le m L ctx st aw split1 hok hm hpl ht hi hc hnc hs1 hsp hx hQ
   have D := hok.distinct
-  obtain ⟨-, ⟨wv, hwv⟩, ⟨bv, hbv⟩, hC⟩ := hpl
+  obtain ⟨-, ⟨wv, hwv⟩, ⟨bv, hbv⟩, hC, ⟨pv, hpv⟩⟩ := hpl
   have hBp : Mem.load .Mint64 m Block.naugraphBucket (zOfInt 0) = some (.Vptr L.bB Ptrofs.zero) :=
     hm.dB.ptr (by have := hok.capB; omega)
   have nW : ¬ (L.writesC L.bW ∨ L.bW = N) :=
     fun h => h.elim (notWC hok).1 (pw_ne D 7 19 (by decide) (by simp [Loc.blocks]))
-  have nB : ¬ (L.writesC L.bB ∨ L.bB = N) :=
-    fun h => h.elim (notWC hok).2.1 (pw_ne D 9 19 (by decide) (by simp [Loc.blocks]))
+  have hBN : L.bB ≠ N := pw_ne D 9 19 (by decide) (by simp [Loc.blocks])
   refine wp_trivArgs ht hs1 hBp hC ?_
   intro m4 hf4 hc4 hu4 hk4
   have hx4 : CntList L m4 st := by
-    obtain ⟨v, hv, hiv, hl⟩ := hx
-    exact ⟨v, hv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])), hiv, hl⟩
-  refine wp_activeCallT hok (hm.unchN hok hu4) hi hnc hsp hc4 hf4 hc hx4 ht ?_
-  intro le' m' hD hcl hu hk
+    obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv', hpv', hpo⟩, hcap⟩ := hx
+    exact ⟨⟨v, hv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])), hiv, hl⟩,
+      ⟨pv', hpv'.unch hu4 hBN, hpo⟩, hcap⟩
+  refine wp_activeCallT hok (hm.unchN hok hu4) hi hnc hsp hc4 hf4 hc hx4
+    ⟨⟨bv, hbv.unch hu4 hBN⟩, ⟨pv, hpv.unch hu4 hBN⟩⟩ ht ?_
+  intro le' m' hD hcl hbk' hu hk
   have hu' : Unch m m' (fun z => L.writesC z ∨ z = N) := (hu4.mono fun _ h => .inr h).trans hu
-  refine hQ le' m' hD ⟨hcl.ints, ⟨wv, hwv.unch hu' nW⟩, ⟨bv, hbv.unch hu' nB⟩,
-    hC.keep ((hk4.trans hk).keep N)⟩ hcl ?_ (hk4.trans hk)
+  obtain ⟨⟨bv', hbv'⟩, ⟨pv'', hpv''⟩⟩ := hbk'
+  refine hQ le' m' hD ⟨hcl.ints, ⟨wv, hwv.unch hu' nW⟩, ⟨bv', hbv'⟩,
+    hC.keep ((hk4.trans hk).keep N), ⟨pv'', hpv''⟩⟩ hcl ?_ (hk4.trans hk)
   exact hu'.mono fun _ h => h.elim (fun h => .inl (L.writesC_writes h)) .inr
 
 end NautyVerified.Proofs.Refine

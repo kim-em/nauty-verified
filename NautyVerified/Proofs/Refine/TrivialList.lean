@@ -582,7 +582,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
               have := congrArg RefineSt.numcells heq
               unfold trivialSplit at this
               simp only [Int.ofNat_eq_natCast] at this
-              rw [if_pos (show c2 ≥ (c : Int) ∧ ((c1 : Nat) : Int) ≤ (en : Int) by omega)] at this
+              rw [ite_eq_left (show c2 ≥ (c : Int) ∧ ((c1 : Nat) : Int) ≤ (en : Int) by omega)] at this
               split at this <;> (try split at this) <;> simp at this
             · rw [hptn]
               have hsp := hL.split hcn hendc (c2 := c2.toNat) (by omega) (by omega)
@@ -640,18 +640,18 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
             rw [hp', hv']
             have hsp' : NautyVerified.RefineTrivial.Splits c en c1 c2 :=
               ⟨hsplit.1, by exact_mod_cast hsplit.2⟩
-            rw [if_pos hsplit] at hpa5
+            rw [ite_eq_left hsplit] at hpa5
             have e2 : (c2 : Int) = ((c2.toNat : Nat) : Int) := by omega
             have hpI' : RefineCells.PospI s'.posp (trivialCell L.level ctx.g[v0]! c en stc).ptn
                 L.level n := by
-              rw [hTC, hpos', if_pos hsp']
+              rw [hTC, hpos', ite_eq_left hsp']
               rcases trivialSplit_fields L.level c en (c1 : Int) c2 stL with
                 heq | ⟨-, -, -, -, -, hptn, -, -⟩
               · exfalso
                 have := congrArg RefineSt.numcells heq
                 unfold trivialSplit at this
                 simp only [Int.ofNat_eq_natCast] at this
-                rw [if_pos (show c2 ≥ (c : Int) ∧ ((c1 : Nat) : Int) ≤ (en : Int) by omega)] at this
+                rw [ite_eq_left (show c2 ≥ (c : Int) ∧ ((c1 : Nat) : Int) ≤ (en : Int) by omega)] at this
                 split at this <;> (try split at this) <;> simp at this
               · rw [hptn]
                 have := hpI.split hst hendc (k := c2.toNat) (by omega) (by omega)
@@ -662,16 +662,16 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
               hyes' hsp', hpt5,
               ⟨_, hpa5, by
                 rw [show ({ s' with count := RefineCells.upd (RefineCells.upd s'.count c1 nx) c c1 } :
-                    RefineTrivial.St).posp = s'.posp from rfl, hpos', if_pos hsp']
+                    RefineTrivial.St).posp = s'.posp from rfl, hpos', ite_eq_left hsp']
                 exact (hpr.upd c c2 ⟨by omega, by omega⟩).upd c1 en ⟨by omega, by omega⟩⟩,
               hpI', hlv5⟩
           · obtain ⟨hp', hv'⟩ := hno hsplit
             rw [hp', hv']
             have hsp' : ¬ NautyVerified.RefineTrivial.Splits c en c1 c2 :=
               fun h => hsplit ⟨h.1, by exact_mod_cast h.2⟩
-            rw [if_neg hsplit] at hpa5
-            exact ⟨s', K', hcr', hcs', hno' hsp', hpt5, ⟨pv, hpa5, by rw [hpos', if_neg hsp']; exact hpr⟩,
-              by rw [hpos', if_neg hsp', hTC, trivialSplit_stop L.level c en c1 c2 stL hsplit]; exact hpI,
+            rw [ite_eq_right hsplit] at hpa5
+            exact ⟨s', K', hcr', hcs', hno' hsp', hpt5, ⟨pv, hpa5, by rw [hpos', ite_eq_right hsp']; exact hpr⟩,
+              by rw [hpos', ite_eq_right hsp', hTC, trivialSplit_stop L.level c en c1 c2 stL hsplit]; exact hpI,
               hlv5⟩
     · rw [ite_eq_right (by simpa using hcn)]
       apply wp_break
