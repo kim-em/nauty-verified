@@ -1,4 +1,5 @@
 import Track4.Fn.T3Refine.NcSplitBase
+import Track4.Fn.T3Refine.NcCountLib
 
 /-!
 # The placement and copy loops of a split cell (K5)
@@ -134,5 +135,82 @@ theorem nc_copy_loop (P : TP) (s : St) (fr : SF → Int) (cell2 : Nat) (Q : Mach
       (hreg1.v .rsi (by simp) hsi) (hreg1.v .r12 (by simp) h12) ?_
     intro d' hro hdf hreg hm' h10'
     exact hk'.out d' (hro.trans hro1) (hdf.trans hdf1) (RegK.trans hreg1 hreg) hm' h10'
+
+set_option maxHeartbeats 4000000 in
+/-- One round of `.Ln_place` (436): exit to `.Ln_placed` (447), or
+`workperm[bucket[count[i]]++] = lab[i]`. -/
+theorem nc_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i cell2 c p : Nat)
+    (Q : MachineState → Prop)
+    (hm : d.dmem =⋆ Body P s fr) (hnlt : P.n < 1073741824) (hi : i ≤ cell2 + 1) (hc2 : cell2 < P.n)
+    (hc : i ≤ cell2 → s.count i = (c : Int)) (hcn : i ≤ cell2 → c < P.n + 2)
+    (hp : i ≤ cell2 → s.bucket c = (p : Int)) (hpn : i ≤ cell2 → p < P.n)
+    (hl : i ≤ cell2 → I32 (s.lab i))
+    (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 i) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
+    (hrsi : d.regs.rsi.toBitVec = P.pW) (hr12 : d.regs.r12.toBitVec = P.pl)
+    (hr14 : d.regs.r14.toBitVec = P.pcnt) (hrdi : d.regs.rdi.toBitVec = P.pB)
+    (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.rax, .rcx, .rdx, .r10] d d' →
+      (cell2 < i → d'.dmem = d.dmem → d'.regs.r10.toBitVec = BitVec.ofNat 64 i →
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 447⟩) ∧
+      (i ≤ cell2 → (d'.dmem =⋆ Body P { s with bucket := upd s.bucket c ((p : Int) + 1),
+          workperm := upd s.workperm p (s.lab i) } fr) →
+        d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 436⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 436⟩ := by
+  have hk' := Wrap.mk hk
+  clear hk
+  sym =>
+  kstep 1
+  tactic =>
+  refine gen_status (q := t3Prog) _ _ fun st hst => ?_
+  have hcd : (!st.zf && (st.sf == st.of)) = decide (cell2 < i) := by
+    rw [← hst]
+    simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, hr10, hr9]
+    rw [cond_g64, toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)]
+    simp
+  clear hst
+  sym =>
+  kstep 1
+  tactic =>
+  simp only [hcd]
+  by_cases h : cell2 < i
+  · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
+    refine (hk'.out _ ?_ ?_ ?_).1 h rfl hr10
+    · rfl
+    · rfl
+    · regk
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+    have hin : i < P.n := by omega
+    have hle : i ≤ cell2 := by omega
+    have hc' := hc hle
+    have hcn' := hcn hle
+    have hp' := hp hle
+    have hpn' := hpn hle
+    obtain ⟨Fc, hFc⟩ := count_load hm hin
+    sym =>
+    kstep 1
+    case h_mem => tactic =>
+      refine at_eq hFc ?_
+      tsimp
+      rw [hr14, hr10, idx_addrK 4 i (by omega)]; rfl
+    case h_len => exact Int.toBytes_length _ _
+    tactic =>
+    simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
+      nc_sx _ (show I32 (s.count i) by rw [hc']; constructor <;> omega), hc', BitVec.ofInt_natCast]
+    obtain ⟨Fb, hFb⟩ := bucket_load hm hcn'
+    sym =>
+    kstep 1
+    case h_mem => tactic =>
+      refine at_eq hFb ?_
+      tsimp
+      rw [hrdi, idx_addrK 4 c (by omega)]; rfl
+    case h_len => exact Int.toBytes_length _ _
+    tactic =>
+    simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
+      nc_sx _ (show I32 (s.bucket c) by rw [hp']; constructor <;> omega), hp', BitVec.ofInt_natCast]
+    sym =>
+    kstep 1
+    tactic =>
+    sorry
 
 end Track3.Refine.Nc

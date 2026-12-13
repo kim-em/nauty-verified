@@ -37,3 +37,53 @@ File `P/Track4/Fn/T3Refine/NcSegs.lean` (imports `Segs`; namespace `Track3.Refin
   (`.Ln_elem` -> `.Ln_counted`, `rax = vcount`, both modes), `nc_counted`, `nc_bmin`, `nc_bmax`
   (zeroing loops = `members.zeroDown/zeroUp`), `nc_bump`, `nc_enext`). Remaining: the `.Ln_split`
   stores and the member-loop induction (`SegNcCount`).
+
+## DONE (final, 2026-12-13): `SegNcHead` and `SegNcCount` PROVED
+
+`#print axioms` of `seg_ncHead` and `seg_ncCount`: `[propext, Classical.choice, Quot.sound]`.
+No sorry, no native_decide. Built in `~/track3-scratch/k4` against git-HEAD and (re-checked at
+the end) against K1's current working copies of `State/StateLib/Segs`: both build.
+
+Files (all `P/Track4/Fn/T3Refine/`, namespace `Track3.Refine`, Tier A), import chain
+`Segs <- NcSegs <- NcCountLib <- {NcCountHead, NcCountWin <- NcCountBlocks <- NcCountSplit <- NcCount}`:
+- `NcSegs.lean`: the interface (`SegNcHead`, `ncFr`, `SegNcCount`, the `kN*` indices). Unchanged
+  since INTERFACE PUBLISHED.
+- `NcCountLib.lean`: value/flag helpers (`nc_sx`, `nc_zf`, `nc_zero`, `nc_low4*` (copy of the
+  main-loop agent's `low4`), `nc_negaddr`, `nc_addpop`, `nc_inc32`, ...), `At.ncCongr`,
+  `MapN.ncCongr`/`MapN.ncFr`, `NcKeep`/`NcKeepR` (what blocks keep).
+- `NcCountHead.lean`: `nc_scan_step`, `nc_scan` (the `.Ln_scan` loop = `cellEnd`), `nc_head_pre`,
+  `nc_head_post`, **`seg_ncHead : SegNcHead`**.
+- `NcCountWin.lean`: `ncPS` (partial window sum; `ncPS_win : ncPS P ws wlo v wn = winCount P.par
+  ws wlo wn v` by rfl), `nc_word_step`, `nc_window` (the `.Ln_word` loop; popcnt = `BitVec.cpop`).
+- `NcCountBlocks.lean`: `nc_count` (`.Ln_elem` -> `.Ln_counted`, `rax = vcount P.par s.ws sp v`,
+  pair and window), `nc_counted`, `nc_bmin`/`nc_bmax` (= `members.zeroDown/zeroUp`), `nc_bump`,
+  `nc_enext`.
+- `NcCountSplit.lean`: `NcMI` (pure loop invariant: int ranges, bucket window cells in
+  `[0, i - cell1]`), `NcMI.first`, `NcMI.step`, `nc_split` (`.Ln_split`).
+- `NcCount.lean`: `NcMS`, `NcEnd`, `nc_after`, `nc_members` (induction on `members`' fuel),
+  **`seg_ncCount : SegNcCount`**.
+
+The `none` case of `members` (count > n+1) is excluded by the hypothesis `members ... = some r`
+(the segment convention); the bucket `incl` overflow is excluded by `NcMI` (proved, not assumed).
+
+Notes for K5 / the composer:
+- After `SegNcHead`'s split branch, `SegNcCount` needs `I32 (s.count cell1)` (as `next`), lab in
+  `[0,n)`, count/bucket I32, `SpOk`, `cell1 < cell2` (from `cell1 ≠ cellEnd` and `cellEnd_spec`).
+- `Loc s (ncFr fr cell1 next)` follows from `Loc s fr` (`simp [ncFr, setF]`); `FrFix` is in `At`.
+- Post of `SegNcCount` at `kNGroups`: `r8 = cell1`, `r10 = bmin`, `r11 = bmax`, `rdi = bucket`,
+  `r9 = cell2`; slots S_CELL1 = cell1, S_NEXT = next.
+
+Pitfalls found (Kraken):
+- A theorem variable named `next` breaks `kstep` (whnf timeout): `next` is Kraken's effect.
+- `refine at_eq (fr_load ha.mem SF.cell1) ?_` inline in a store's `h_mem` timed out in one
+  lemma; `have h1 := fr_load ha.mem SF.cell1` before `sym` and `at_eq h1` works.
+- A post containing `{ d.regs with rdi := st.data.regs.rdi }` (a `let __src`) makes kstep time
+  out; state the register equalities one by one.
+- `movl S_LEV(%rsp)`: 4-byte load of an 8-byte slot: `nc_low4`/`nc_low4_len`/`nc_low4_val`.
+- `test` leaves `af` undefined (an extra `Bool` binder) and no `status` let: `rename_i w _`,
+  then `nc_zero`; the jcc after `cmp` needs `kstep 1; kstep 0; rename_i v st`, a
+  `have : st.<flags> = decide ...`, `clear_value`, then `kstep 1` on the jcc.
+- omega sometimes treats `↑P.n` from a theorem binder and its own cast as different atoms;
+  derive the needed bound by a separate `have` first (see `nc_bump`'s `hb2`).
+- My scratch uses a symlink mirror (`k4/mirror`) with copies of `State/StateLib/Segs`; the copies
+  now equal K1's working files of 2026-12-13 ~14:30.
