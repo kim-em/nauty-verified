@@ -104,6 +104,12 @@
       "Track 1: clist + io_fast + zalloc zero fill (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 1.088x, total-time ratio 1.333x; vs frame 15 0.977x, 0.981x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.13 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "18": [
+      "Track 2: clist + io_fast (trusted), Kraken refine_cells: 149/149 solved; vs track 4 geomean speedup 1.341x, total-time ratio 1.608x; vs track 1 verified I/O 1.204x, 1.185x",
+      "Track 1: clist + zero fill + verified I/O (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 1.114x, total-time ratio 1.357x; vs frame 16 (trusted io_fast) 1.022x, 1.020x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.96 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -210,6 +216,12 @@
       "Track 2: trio build + Kraken nextelement (old I/O): 149/149 solved; vs track 4 geomean speedup 0.568x, total-time ratio 0.553x; vs track 1 zero fill 0.739x, 0.683x",
       "Track 1: trio + io_fast + zalloc zero fill (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.768x, total-time ratio 0.809x; vs frame 15 1.032x, 1.031x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.76 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "18": [
+      "Track 2: trio build + Kraken nextelement (old I/O): 149/149 solved; vs track 4 geomean speedup 0.571x, total-time ratio 0.558x; vs track 1 verified I/O 0.753x, 0.687x",
+      "Track 1: trio + zero fill + verified I/O (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.759x, total-time ratio 0.812x; vs frame 16 (trusted io_fast) 0.989x, 0.998x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 3.00 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ]
   }

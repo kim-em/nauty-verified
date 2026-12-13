@@ -410,6 +410,40 @@ The artifact is the ELF `f321619d19c853cd5f1712281eb22906f0256919cf7a9ec5fa574cb
 
 **Host load.** Before starting, `ps` showed a few Lean builds using about 12 of the 192 CPUs. CPU 30 was 0.5% busy before and 19% after. The load average was 75–105. The frame-16 regression reproduces exactly: 0.977× and 0.981×, the same as frame 16's own run.
 
+### Frame 18 (dense and sparse): verified I/O
+
+**The trusted base shrank at this frame** (decision 6, phase 2).
+- **What moved:** track 1's `nv_read`/`nv_write` parsing and formatting (`c/harness/nv_io.c`) are now CompCert-compiled and proved.
+- **What is still trusted:** only the byte shim `nv_getc`/`nv_putc`/`nv_fail` over read(2)/write(2), in `c/harness/io_stdio.c` (declared in `nv_sys.h`).
+- **The statement:** it is now byte-level. The program terminates with `writes t = render (expected G)` (`NautyVerified/Statement/Final.lean` @ 7028b25).
+
+The builds are from opt/track1 @ 7028b25, on top of frame 16 (the zero fill is kept). I copied both ELFs and checked their hashes.
+- **Dense:** `9b40f85bcf6f73fa531280947d3be6c4b5dd243cc170a7aeac1128d795eef781`.
+- **Sparse:** `fb8a15b560c87b653c1a4076860e7a7d4e33646f7fc4218434be661a0d145288`.
+- **Audit:** `.lake/guard-io2-dense.log` lines 68796–68798 and `.lake/guard-io2-sparse.log` lines 70693–70695 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed".
+
+The track 2 entrants here still use trusted I/O: the frame-17 dense hybrid uses io_fast, and the frame-14 sparse hybrid uses the old unbuffered I/O.
+
+**Run.** Each run interleaves the verified-I/O build with frame 16, track 2 and track 4 for 8 rounds: [runs/frame18-dense](runs/frame18-dense) and [runs/frame18-sparse](runs/frame18-sparse). Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs frame 16 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 frame 17 (trusted io_fast) | 8.68 s | 1.341×, 1.608× | — | 1 |
+| track 1 verified I/O | 10.29 s | 1.114×, 1.357× | 1.022×, 1.020× | 0.831×, 0.844× |
+| track 1 frame 16 (trusted io_fast) | 10.49 s | 1.089×, 1.331× | 1 | — |
+| track 4 | 13.96 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs frame 16 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 frame 16 (trusted io_fast) | 3.69 s | 0.767×, 0.813× | 1 | — |
+| track 1 verified I/O | 3.70 s | 0.759×, 0.812× | **0.989×, 0.998×** | 1.328×, 1.455× |
+| track 2 frame 14 (old I/O) | 5.38 s | 0.571×, 0.558× | — | 1 |
+| track 4 | 3.00 s | 1 | — | — |
+
+On sparse, the verified I/O costs about 1% by geomean. That is recorded as a regression and kept.
+
+**Host load.** Before starting, `ps` showed a few Lean builds using about 8 of the 192 CPUs. Dense ran on CPU 71 (1.5% busy before, 19.5% after) and sparse on CPU 102 (7% before, 13% after). The load average was 73–111. The paired ratios held: the frame-16 builds against track 4 are 1.089× dense and 0.767× sparse, against 1.088× and 0.768× in frame 16.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
