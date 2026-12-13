@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.IO.ReadSteps
+import NautyVerified.Logic.Array
 
 /-!
 # `nv_read` and `nv_read_ints` meet their specifications
@@ -276,6 +277,68 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     obtain ⟨σ', hrun, hok, hC'⟩ := hA2
     simp only [Post.after, append_E0, E0_append] at hrun hok ⊢
     exact ⟨rfl, σ', p2, l2, hrun, hok, hC', rfl⟩
+
+/-! ## `nv_read_ints` -/
+
+theorem of_int64_lr {i : Nat} (hi : i < 2 ^ 31) : Ptrofs.of_int64 (lr i) = Ptrofs.of_ints (ir i) := by
+  apply bvp_inj.1
+  rw [bvp_of_int64, bvp_of_ints, toInt_ir (by unfold InInt; omega), bv64_repr, intOfZ_zOfInt]
+
+/-- `a[j] = (int)v;` with `j < n` the length of the array at `a`. -/
+theorem wp_storeS {f : function} {Q : Post} {le : temp_env} {m : mem} {bo : block} {ofs : ptrofs}
+    {vals : Nat → Common.Values.val} {n : Nat} (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals n)
+    (hn : n < 2 ^ 31) (ha : PTree.get R.a le = some (.Vptr bo ofs)) {jj : Nat} (hjn : jj < n)
+    (hj : PTree.get R.j le = some (.Vlong (lr jj))) {x : Int}
+    (hv : PTree.get R.v le = some (.Vlong (lr x)))
+    (hQ : ∀ m', ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (upd vals jj (.Vint (ir (lo32 x)))) n →
+      Unch m m' (· = bo) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → Q.normal E0 empty_env le m') :
+    Wp Statement.xi ge f storeS Q empty_env le m := by
+  have haddr : Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr
+      (Cfrontend.Ctypes.sizeof ge.genv_cenv tint)) (Ptrofs.of_int64 (lr jj)))) =
+      elemOfs .Mint32 (intOfZ (Ptrofs.unsigned ofs)) jj := by
+    rw [of_int64_lr (by omega)]
+    apply addr_elem ofs _ .Mint32 rfl rfl (by omega)
+    have hf := harr.fits
+    have h4 : csize .Mint32 = 4 := rfl
+    rw [h4] at hf ⊢
+    omega
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hjn (.Vint (ir (lo32 x))) rfl
+  unfold storeS
+  apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, ha, hj, hv, typeof, Rd.add_ps, Rd.cast_us_i, Rd.cast_lo32]
+  simp only [cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode]
+  show match Mem.store .Mint32 m bo (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 empty_env le m' | none => False
+  rw [haddr, hst]
+  exact hQ m' harr' (Unch.store hst rfl)
+    (fun z => by unfold Mem.valid_block; rw [Mem.nextblock_store _ _ _ _ _ _ hst])
+    (fun z o k p => ⟨Mem.perm_store_1 _ _ _ _ _ _ hst z o k p, Mem.perm_store_2 _ _ _ _ _ _ hst z o k p⟩)
+
+theorem or_lr0 (w : Lib.Integers.int64) : Lib.Integers.Int64.or w (lr 0) = w := by
+  apply bv64_inj.1
+  rw [bv64_or, bv64_repr, intOfZ_zOfInt]
+  simp
+
+theorem pack0 {pos len : Nat} (hp : pos < 2 ^ 16) (hl : len < 2 ^ 16) :
+    Lib.Integers.Int64.or
+      (Lib.Integers.Int64.shl (lr len) (Lib.Integers.Int64.repr (Lib.Integers.Int.unsigned (ir 48))))
+      (Lib.Integers.Int64.shl (lr pos) (Lib.Integers.Int64.repr (Lib.Integers.Int.unsigned (ir 32)))) =
+      packSt pos len 0 := by
+  rw [← Rd.pack_eq hp hl (by omega) (lr 0) Rd.lo_zero, or_lr0]
+
+/-- `return (long)packE;` -/
+theorem wp_intsRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f.fn_return = tlong)
+    {pos len : Nat} (hp : pos < 2 ^ 16) (hl : len < 2 ^ 16) (hPL : PL le pos len)
+    (hQ : Q.ret E0 (.Vlong (packSt pos len 0)) m) :
+    Wp Statement.xi ge f (sk (.Sreturn (some (.Ecast packE tlong)))) Q empty_env le m := by
+  apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
+  apply wp_return_some_eval
+  simp only [Exec.evalExpr, typeof, hPL.1, hPL.2, Rd.cast_su, Rd.shl_ui, Rd.ltu48, Rd.ltu32, ite_true,
+    Rd.or_uu, pack0 hp hl, Rd.cast_us, hret]
+  show match Mem.free_list m [] with | some m' => _ | none => False
+  exact hQ
 
 end
 
