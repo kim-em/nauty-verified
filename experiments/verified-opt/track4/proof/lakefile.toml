@@ -25,7 +25,13 @@ name = "NautyVerified"
 srcDir = "../../../.."
 globs = ["NautyVerified.Spec.+", "NautyVerified.Proofs.Nextelement.Bits",
   "NautyVerified.Proofs.Nextelement.Spec", "NautyVerified.Statement.Expected",
-  "NautyVerified.Statement.SparseExpected"]
+  "NautyVerified.Statement.SparseExpected",
+  "NautyVerified.Proofs.Sparse.Refine.Model", "NautyVerified.Proofs.Sparse.Refine.Count.Model",
+  "NautyVerified.Proofs.Sparse.Refine.Nontrivial.Model",
+  "NautyVerified.Proofs.Sparse.Refine.Nontrivial.Scan",
+  "NautyVerified.Proofs.Sparse.Refine.Trivial.Model", "NautyVerified.Proofs.Sparse.Bestcell.Model",
+  "NautyVerified.Proofs.Sparse.Bestcell.Cells", "NautyVerified.Proofs.Sparse.Distvals.Model",
+  "NautyVerified.Proofs.Sparse.Testcanlab.Rows"]
 
 [[lean_lib]]
 name = "Track4"
