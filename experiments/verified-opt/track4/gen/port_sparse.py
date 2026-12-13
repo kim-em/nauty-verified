@@ -218,6 +218,8 @@ class AddrMap:
 
     def map(self, x):
         """sparse address for dense address x, or None."""
+        if x == ADDR_LO:
+            return x          # the image base (also 4 MiB as a size): the same in both
         if x in self.addr_pairs and len(self.addr_pairs[x]) == 1:
             pair = next(iter(self.addr_pairs[x]))
         else:
@@ -349,13 +351,24 @@ def dense_specific(mod):
         dense_specific(i) for i in imports(mod)
         if i.startswith('Track4.') and not i.startswith('Track4.Sparse')
         and not i.startswith('Track4.Sp.'))
-    if not r and os.path.exists(path_of(mod)) and \
-            re.search(r'"L4[0-9a-f]{5}"', open(path_of(mod)).read()):
-        r = True            # carries a decoded program with dense label addresses
+    if not r and os.path.exists(path_of(mod)) and not mod.startswith('Track4.Dense.') \
+            and has_addresses(open(path_of(mod)).read()):
+        r = True            # holds dense addresses itself (labels or address literals in code)
     if mod in ('Track4.Dense.Basic', 'Track4.Dense.Layout'):
         r = False           # generic helpers (the sparse L0 imports them itself)
     _dep[mod] = r
     return r
+
+
+def has_addresses(src):
+    if re.search(r'"L4[0-9a-f]{5}"', src):
+        return True
+    for kind, seg in segments(src):
+        if kind == 'code':
+            for t in re.findall(r'(?<![\w.])(0x[0-9a-fA-F]+|\d+)(?![\w.])', seg):
+                if ADDR_LO < int(t, 0) < ADDR_HI:
+                    return True
+    return False
 
 
 DECL = re.compile(
@@ -551,7 +564,7 @@ class Porter:
                     self.piece_addr[dp] = (da, dl)
                     self.piece_addr[sp] = (sa, sl)
                 if a[4] and b[4]:
-                    self.seg_text.append((f'List.replicate {a[4]} 0', f'List.replicate {b[4]} 0'))
+                    self.seg_text.append((f'List.replicate {a[4]} ', f'List.replicate {b[4]} '))
                     if a[3] and b[3]:
                         dl = sum(x[2] for x in a[3]) + int(a[4], 0)
                         sl = sum(x[2] for x in b[3]) + int(b[4], 0)
@@ -626,6 +639,7 @@ class Porter:
                                                             line_of(m.start()))) + '\x00'
         text = re.sub(r'(sparseProg\.toExecutable\.addrOf\s+\(?\s*)(\d+)', g1, text)
         text = re.sub(r'(sparseImage\.exe\.addrOf\s+\(?\s*)(\d+)', g1, text)
+        text = re.sub(r'(sparseProg\[\s*)(\d+)', g1, text)
         # chunk numbers
         text = re.sub(r'(?<![A-Za-z0-9])chunk(\d{3})',
                       lambda m: 'chunk%03d' % self.map_chunk(int(m.group(1)), line_of(m.start())),
@@ -1031,6 +1045,16 @@ DISPATCH_RENAMES = [('naugraph_check', 'nausparse_check'), ('naugraphCheck', 'na
                     ('naugraphFreedyn', 'nausparseFreedyn')]
 
 
+# Hand fixes, applied after the mechanical port: module -> [(old, new, reason)]. Each must
+# match at least once (else a warning), so stale entries show up.
+HAND_FIXES = {
+    'Track4.Fn.IOInit': [
+        ('List.replicate 0x320 0', 'List.replicate 0x340 0',
+         'the .bss tail after the I/O buffers (dummyfile.0 .. _end) is 0x340 bytes in sparse'),
+    ],
+}
+
+
 def deps_order(mods):
     order, seen = [], set()
 
@@ -1081,6 +1105,12 @@ def main(argv):
             print(f'{mod}: generic (does not depend on Track4.Dense); import it unchanged')
             continue
         text = porter.port(p)
+        for a, b, why in HAND_FIXES.get(mod, []):
+            if a not in text:
+                warn(f'hand fix not applicable ({why}): {a!r}')
+            else:
+                porter.bump('hand fix', text.count(a))
+                text = text.replace(a, b)
         rel = os.path.relpath(p, os.path.join(PROOF, 'Track4'))
         outp = os.path.join(PROOF, 'Track4/Sp', rel)
         if '--stdout' in opts:
