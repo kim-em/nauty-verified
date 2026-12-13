@@ -1,12 +1,13 @@
 import Track4.Fn.Search.Othernode.AutoProcA
 import Track4.Fn.Search.Othernode.AutoFirst2
 import Track4.Lib.Dispatch
+import Track4.Fn.T3Isautom.Contract
 
 /-!
 # `othernode0`: the `isautom` call of the `autoFirst` leaf in the process (667 to 671)
 
 * `oiso_call`: `(*dispatch.isautom)(g, workperm, digraph = 0, m, n)` through `oseg_af667` and
-  `Fn.dense_isautom_spec`; `eax` is `isautom ctx workperm`.
+  `Track3.Isautom.dense_t3_isautom_spec` (`t3_isautom`); `eax` is `isautom ctx workperm`.
 -/
 
 open Kraken (Layout WellFormedLayout)
@@ -82,15 +83,14 @@ theorem oiso_call (E : Env) (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Se
     h141, h151, hm1⟩ hT1
   simp only at hpc1 hrsp1 hdf1 hrdi1 hrsi1 hrdx1 hrcx1 hr81 hrbx1 hrbp1 h121 h131 h141 h151 hm1 hT1
   subst hpc1
-  rw [show Int64.ofBitVec (BitVec.ofInt 64 isautomA) = Int64.ofInt isautomA from rfl,
-    ← Track4.Dispatch.entry_isautom]
+  rw [show Int64.ofBitVec (BitVec.ofInt 64 isautomA) = Int64.ofInt isautomA from rfl]
   rw [← hRs] at hm1
   have hF : t1.dmem =⋆ RetCell (chunk019.toExecutable.addrOf 671) t1.regs.rsp.toBitVec ⋆
       (Reserve 96 t1.regs.rsp.toBitVec ⋆ (CellsAt 8 S.g (words S.gw) (S.M * n) ⋆
       (CellsAt 4 S.pWP (arrInt st.workperm) n ⋆
       (nautyR.At (bssOf S n st nsp (chainHead chain) fr) ⋆ Q)))) := by
     rw [hrsp1]; exact fp_conv (by ac_rfl) hm1
-  refine ProcSpec.call (ProcSpec.tabs (Track4.Fn.dense_isautom_spec ctx.g S.g S.gw S.pWP
+  refine ProcSpec.call (ProcSpec.tabs (Track3.Isautom.dense_t3_isautom_spec ctx.g S.g S.gw S.pWP
     st.workperm S.M (nautyR.At (bssOf S n st nsp (chainHead chain) fr) ⋆ Q) _))
     ⟨⟨⟨?_, by rw [hdf1, hdf], hF⟩, hrdi1, by rw [hrsi1]; exact hrdi, hrdx1,
       by rw [hrcx1]; exact hrcx, by rw [hr81]; exact hr8, hrows, hsi.workpermSmall, hok.nM,

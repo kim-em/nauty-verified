@@ -3,6 +3,7 @@ import Track4.Fn.Refine
 import Track4.Fn.Refine1
 import Track4.Fn.Targetcell
 import Track4.Fn.T3Refine.Contract
+import Track4.Fn.T3Isautom.Contract
 
 /-!
 # The dense dispatch bundle
@@ -39,6 +40,8 @@ end entries
 theorem denseDispatchFull {UA : Prop} (hua : UA) :
     DispatchBundle UA dispatchDepth dispatchDepth :=
   denseDispatch
+    (fun rows g gw pp perm M R ra =>
+      Track3.Isautom.dense_t3_isautom_spec rows g gw pp perm M R ra)
     (fun ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra =>
       Track3.Refine.dense_t3_refine_spec _ (by decide) ctx g gw M pl pp level pnc pcnt pact pcode
         lab ptn active numcells dnSz dn R ra

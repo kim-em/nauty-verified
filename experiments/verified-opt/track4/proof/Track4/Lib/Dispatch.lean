@@ -148,10 +148,6 @@ structure DispatchBundle (UA : Prop) (dR dR1 : Nat) : Prop where
 section entries
 set_option maxRecDepth 100000
 
-theorem entry_isautom : denseIsautom = Int64.ofInt isautomA := by
-  rw [denseIsautom, ← chunk044_addrOf' 0 (by decide)]
-  letI := chunk044_layout; decide
-
 theorem entry_testcanlab : denseTestcanlab = Int64.ofInt testcanlabA := by
   rw [denseTestcanlab, ← chunk046_addrOf' 0 (by decide)]
   letI := chunk046_layout; decide
@@ -177,6 +173,8 @@ end entries
 (at `refineA`, `dR` bytes of stack), `refine1` (at `refine1A`), `targetcell` and the user
 hook. -/
 theorem denseDispatch {UA : Prop} {dR dR1 : Nat}
+    (hisautom : ∀ {n : Nat} (rows : Array (VSet n)) g gw pp perm M R ra,
+      IsautomC (Int64.ofInt isautomA) rows g gw pp perm M R ra)
     (hrefine : ∀ {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n) g gw M pl pp level pnc pcnt pact pcode
       lab ptn active numcells dnSz dn R ra,
       RefineC.RefineContract (Int64.ofInt refineA) dR ctx g gw M pl pp level pnc pcnt pact pcode
@@ -189,8 +187,7 @@ theorem denseDispatch {UA : Prop} {dR dR1 : Nat}
       dnSz dn R ra,
       targetcellContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
     (hua : UA) : DispatchBundle UA dR dR1 where
-  isautom rows g gw pp perm M R ra := by
-    rw [← entry_isautom]; exact dense_isautom_spec rows g gw pp perm M R ra
+  isautom := hisautom
   testcanlab rows g gw canong c cw lab pl psr sv M dnSz dn R ra := by
     rw [← entry_testcanlab]
     exact dense_testcanlab_spec rows g gw canong c cw lab pl psr sv M dnSz dn R ra
