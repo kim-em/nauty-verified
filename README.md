@@ -53,15 +53,29 @@ behaviour; `scripts/check_align_diff.py` checks on every build that only `.align
 changed); the assembler and linker; the identifier
 renaming and C linking that combine the translation units into one program
 (`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
-`c/harness/io_stdio.c`, the byte shim, which implements `nv_getc` (the next
-byte of standard input, or `-1` at its end), `nv_putc` (append one byte to
-standard output, buffered and written out with `write(2)` at exit) and
-`nv_fail` (print a message and exit with status 2), whose header states the
-contract in full; and CompCert's memory model, in which allocation never fails
+`c/harness/io_stdio.c`, the block shim, and one assumption about it (below);
+and CompCert's memory model, in which allocation never fails
 and the stack is unbounded.
 
-The parsing and printing of numbers (`nv_read` and `nv_write`, in
-`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes.
+The shim (`c/harness/io_stdio.c`, header `c/harness/nv_sys.h`) owns two
+buffers of `NV_CAP` = 32768 bytes, `nv_inbuf` and `nv_outbuf`, and does
+nothing but `nv_sysread(buf, cap)`, which is `read(0, buf, cap)` (retried on
+`EINTR`), `nv_syswrite(buf, len)`, which writes `buf[0..len)` with `write(2)`
+(continuing after short writes and `EINTR`), and `nv_fail`, which prints
+"nv_read: malformed input" and exits with status 2. A failed `read` or `write`
+exits with status 3. A call on any other buffer, or with a length outside
+`0..NV_CAP`, exits with status 4; the theorems `densenauty_shim_calls_ok` and
+`sparsenauty_shim_calls_ok` show the verified program never makes one. The
+model of the two calls is in `NautyVerified/Statement/IOModel.lean`. The
+assumption: the verified program declares the buffers `extern volatile` and
+reaches them only by volatile byte loads and stores, which CompCert's
+semantics records as events; these buffers behave as ordinary memory shared
+with `read(2)` and `write(2)` (a byte holds what the program or `read` last
+stored there). `writes` and `Consistent` (`NautyVerified/Statement/Harness.lean`)
+interpret the events that way.
+
+All buffering, end-of-input handling, parsing and printing of numbers
+(`c/harness/nv_io.c`) is verified C like the rest. The statement is about bytes.
 The input is any text in which the numbers `ins` appear in order as
 `scanf("%ld")` reads them (`InputText` in `NautyVerified/Statement/Harness.lean`):
 each number may be preceded by white space (space, `\t`, `\n`, `\v`, `\f`,
@@ -81,7 +95,7 @@ the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
 | Path | Contents |
 | --- | --- |
 | `c/nauty-2.9.3/` | pinned nauty sources |
-| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.c` (verified `nv_read`/`nv_write`), `nv_io.h`, `nv_sys.h`; `io_stdio.c`, the trusted byte shim linked into every native build |
+| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.c` (verified buffered I/O: `nv_read`, `nv_read_ints`, `nv_put`, `nv_put_ints`, `nv_flush`), `nv_io.h`, `nv_sys.h`; `io_stdio.c`, the trusted block shim linked into every native build |
 | `c/flags.sh` | the one build configuration |
 | `c/csyntax/` | the CompCert frontend's output for each unit (generated, committed) |
 | `NautyVerified/Source/` | the units as Lean terms, their linking, and the pinned Clight |
