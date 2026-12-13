@@ -2584,7 +2584,7 @@ densenauty:
 	.type	dispatch_graph, @object
 	.size	dispatch_graph, 88
 dispatch_graph:
-	.quad	isautom
+	.quad	t3_isautom
 	.quad	testcanlab
 	.quad	updatecan
 	.quad	t3_refine
