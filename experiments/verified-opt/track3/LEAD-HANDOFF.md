@@ -57,10 +57,19 @@ Placement rule: each new routine is preceded by its own `t3_padN` symbol (`.p2al
 
 ## 4. Running / next work
 
-- **Iteration 5 = "T1" (agent R5, running at handoff).** It applies RP's bottom-tested partition and the four ptn scans to t3_refine in place and repairs its proofs.
-  - Worktree `~/track3-scratch/wt-r5`, branch `t3/r5` (from iteration 4's tree).
-  - Handoff `lead/handoffs/R5-refine-t1.md`. If R5 stopped short, start a successor from it.
-  - RP measured 1.153× / 1.129× cycles for T1 vs fabe1075 (`lead/handoffs/RP-refine-prof.md`: profile by label, variants, proof-impact map; commits on `t3/rp`: T1 `0359ad91`, CT3 `0b4a9c2b`).
+- **Iteration 5 = "T1": R5 finished; merged and built, NOT yet landed.** RP's bottom-tested partition and the four ptn scans are now applied to t3_refine in place, with its proofs repaired.
+  - R5 branch `t3/r5` (commit `e4f94927`), handoff `lead/handoffs/R5-refine-t1.md`.
+  - Merged into side worktree `~/track3-scratch/wt-it5`, branch `t3/it5`, merge commit `594d367b` (parent `f03715cb`). Its build gives ELF sha `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` (also `~/track3-scratch/r5/build-3/dense`).
+  - t3_refine grew by 0x40, so later routines moved: targetcell 0x40a040, isautom 0x40a340, refa 0x40a400.
+  - Checks: outcheck 149/149, decoder 0 disagreements, 360 random graphs identical. Counts vs f4c0817b: cycles 1.147 / 1.129, instructions 1.048 / 1.041.
+  - **To land, only after check_trust4 finishes:**
+    1. merge `t3/it5` into opt/track3;
+    2. `build.sh` and check the sha is 8f340347;
+    3. run outcheck and the decoder check;
+    4. copy receipt.json and write layout-iter5.txt;
+    5. commit;
+    6. run `check_trust.sh` with the log `check_trust5.log`;
+    7. add the TRUST row and report.
 - **Iteration 6 = cellend-in-count, RP's "CT3"** (approved by the coordinator).
   - Each nonsingleton cell keeps its end in `count[c+1]`; no new memory, and t3_refa unchanged. 1.299× / 1.261× vs fabe1075 including T1.
   - It changes Model.lean and the pure layer (`run_refine`).
