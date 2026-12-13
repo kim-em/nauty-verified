@@ -824,4 +824,43 @@ theorem blk_ndpush (s : MachineData) (A ACT : BitVec 64) (na x : Nat) (hna : na 
         Nat.mod_eq_of_lt (show na + 1 < 2 ^ 64 by omega)]
       kfin
 
+
+/-- Instructions 466-469: `++numcells`; `ptn[v2-1] = level`; `j == v3`? -/
+theorem blk_nd465 (s : MachineData) (A PTN : BitVec 64) (c l : BitVec 32) (v2 j v3 : Nat) (h1 : 1 ≤ v2)
+    (hv2 : v2 < 2 ^ 31) (hj : j < 2 ^ 31) (hv3 : v3 < 2 ^ 31)
+    (hA : s.regs.rdi.toBitVec = A) (hr9 : s.regs.r9.toBitVec = PTN) (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 v2)
+    (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 j) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 v3)
+    (hr15 : s.regs.r15.toBitVec = l.setWidth 64)
+    (hc : Mem.loadInt s.dmem (A + 148#64) 4 = some (c.toNat : Int))
+    (hm : (Mem.loadInt (Mem.storeInt s.dmem (A + 148#64) 4 (c + 1#32).toInt)
+      (PTN + BitVec.ofNat 64 (4 * (v2 - 1))) 4).isSome) :
+    At 465 s (Post (if j = v3 then 470 else 505) s.regs s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem (A + 148#64) 4 (c + 1#32).toInt)
+        (PTN + BitVec.ofNat 64 (4 * (v2 - 1))) 4 l.toInt) s.df) := by
+  unfold At
+  have ea := addr_m4' PTN v2 h1 hv2
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hA]; exact kread hc
+    kstep 0
+    tactic =>
+      refine hide_flags fun S hS => ?_
+      sym =>
+        kstep 1
+        case mapped => tactic => knorm [hA, hr9, hrdx, ofInt_toNat]; rw [ea]; exact hm
+        kstep 1
+        tactic =>
+          refine hide_flags fun S2 hS2 => ?_
+          sym =>
+            kstep 1
+            tactic =>
+              subst hS2
+              knorm [hA, hr9, hrdx, hrcx, hrsi, hr15, ea, ofInt_toNat, sw32_64', setWidth_ofNat j (by omega),
+                setWidth_ofNat v3 (by omega), beq_ofNat32_sub j v3 (by omega) (by omega)]
+              by_cases h : j = v3
+              · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All, Bool.not_true, Bool.false_eq_true]
+                exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+              · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.not_false]
+                exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 end NautyVerified.Hybrid.SgAsm
