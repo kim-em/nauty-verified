@@ -171,6 +171,24 @@ abbrev trivHitsLoop : statement :=
                   .Sskip)))))))
     (sk (.Sset sparse.id.«di» (.Ebinop .Osub (tv sparse.id.«di») (ci 1 tint) tint))))
 
+abbrev trivHitsS : statement :=
+  (.Ssequence
+    (.Ssequence
+      (.Ssequence
+        (sk (.Sset (idOf 710) (tv sparse.id.«mv2»)))
+        (.Sset sparse.id.«mv2» (.Ebinop .Oadd (tv (idOf 710)) (ci 1 tint) tint)))
+      (.Sifthenelse
+        (.Ebinop .Oge (tv (idOf 710)) (ci 32000 tint) tint)
+        (.Ssequence
+          (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear2Loop)
+          (sk (.Sset sparse.id.«mv2» (ci 1 tint))))
+        .Sskip))
+    (.Ssequence
+      (sk (.Sset sparse.id.«x» (ix sparse.id.«lab» (tv sparse.id.«isplit»))))
+      (.Ssequence
+        (sk (.Sset sparse.id.«ep» (.Ebinop .Oadd (pi sparse.id.«e») (wx sparse.id.«v» (tv sparse.id.«x»)) (tptr tint))))
+        (.Ssequence (sk (.Sset sparse.id.«di» (ix sparse.id.«d» (tv sparse.id.«x»)))) trivHitsLoop))))
+
 abbrev zeroLoop : statement :=
   (.Sloop
     (sk (.Sassign (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«k»))) (ci 0 tint)))
@@ -232,6 +250,12 @@ abbrev cellHitsLoop : statement :=
         (.Ebinop .Ogt (ix sparse.id.«ptn» (tv (idOf 712))) (tv sparse.id.«level») tint)
         .Sskip
         .Sbreak)))
+
+abbrev hitsS : statement :=
+  (.Sifthenelse (tv sparse.id.«trivsplit») trivHitsS cellHitsLoop)
+
+abbrev shellS : statement :=
+  (sk (.Sset sparse.id.«h» (ci 1 tint)))
 
 abbrev shellStartLoop : statement :=
   (.Sloop
@@ -332,102 +356,102 @@ abbrev trivBackLoop : statement :=
             (.Sassign (ix sparse.id.«lab» (tv (idOf 722))) (tv sparse.id.«j»))))))
     .Sskip)
 
+abbrev trivCellS : statement :=
+  (.Ssequence
+    (.Ssequence
+      (.Ssequence
+        (.Ssequence
+          (.Ssequence
+            (sk (.Sset (idOf 716) (.Ecast (ix sparse.id.«hcl» (tv sparse.id.«i»)) tint)))
+            (.Sset sparse.id.«v2» (tv (idOf 716))))
+          (.Sset (idOf 717) (.Ecast (tv (idOf 716)) tint)))
+        (.Sset sparse.id.«v1» (tv (idOf 717))))
+      (.Sset sparse.id.«j» (tv (idOf 717))))
+    (.Ssequence
+      (sk (mashS (tv sparse.id.«v2»)))
+      (.Ssequence
+        (sk (.Sset sparse.id.«k» (ci 0 tint)))
+        (.Ssequence trivScanLoop
+          (.Ssequence
+            (sk (mashS (tv sparse.id.«k»)))
+            (.Ssequence
+              (sk (.Sset sparse.id.«v3» (tv sparse.id.«v2»)))
+              (.Ssequence trivBackLoop
+                (.Ssequence
+                  (sk
+                    (.Sifthenelse
+                      (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v3») tint)
+                      (sk
+                        (.Sset
+                          (idOf 726)
+                          (.Ecast (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v1») tint) tbool)))
+                      (.Sset (idOf 726) (ci 0 tint))))
+                  (.Sifthenelse
+                    (tv (idOf 726))
+                    (.Ssequence
+                      (incr sparse.id.«numcells»)
+                      (.Ssequence
+                        (sk
+                          (.Sifthenelse
+                            (.Ebinop .Oeq
+                              (tv sparse.id.«v2»)
+                              (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)
+                              tint)
+                            (sk (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v1»))) (tv sparse.id.«n»)))
+                            .Sskip))
+                        (.Ssequence
+                          (sk
+                            (.Sifthenelse
+                              (.Ebinop .Oeq
+                                (tv sparse.id.«v3»)
+                                (.Ebinop .Oadd (tv sparse.id.«v2») (ci 1 tint) tint)
+                                tint)
+                              (sk (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v2»))) (tv sparse.id.«n»)))
+                              .Sskip))
+                          (.Ssequence
+                            (sk
+                              (.Sassign
+                                (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
+                                (tv sparse.id.«level»)))
+                            (.Ssequence
+                              (sk (mashS (tv sparse.id.«v2»)))
+                              (.Ssequence
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Ole
+                                      (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
+                                      (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
+                                      tint)
+                                    (sk
+                                      (.Sset
+                                        (idOf 725)
+                                        (.Ecast (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint) tbool)))
+                                    (.Sset (idOf 725) (ci 0 tint))))
+                                (.Sifthenelse
+                                  (tv (idOf 725))
+                                  (.Ssequence
+                                    (addA (tv sparse.id.«v1»))
+                                    (.Ssequence
+                                      (.Ssequence
+                                        (sk (.Sset (idOf 723) (tv sparse.id.«nactive»)))
+                                        (.Sset sparse.id.«nactive»
+                                          (.Ebinop .Oadd (tv (idOf 723)) (ci 1 tint) tint)))
+                                      (.Sassign (ix sparse.id.«act» (tv (idOf 723))) (tv sparse.id.«v1»))))
+                                  (.Ssequence
+                                    (addA (tv sparse.id.«v2»))
+                                    (.Ssequence
+                                      (.Ssequence
+                                        (sk (.Sset (idOf 724) (tv sparse.id.«nactive»)))
+                                        (.Sset sparse.id.«nactive»
+                                          (.Ebinop .Oadd (tv (idOf 724)) (ci 1 tint) tint)))
+                                      (.Sassign (ix sparse.id.«act» (tv (idOf 724))) (tv sparse.id.«v2»)))))))))))
+                    .Sskip)))))))))
+
 abbrev trivDivLoop : statement :=
   (.Sloop
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«hitcells») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (.Ssequence
-          (.Ssequence
-            (.Ssequence
-              (.Ssequence
-                (sk (.Sset (idOf 716) (.Ecast (ix sparse.id.«hcl» (tv sparse.id.«i»)) tint)))
-                (.Sset sparse.id.«v2» (tv (idOf 716))))
-              (.Sset (idOf 717) (.Ecast (tv (idOf 716)) tint)))
-            (.Sset sparse.id.«v1» (tv (idOf 717))))
-          (.Sset sparse.id.«j» (tv (idOf 717))))
-        (.Ssequence
-          (sk (mashS (tv sparse.id.«v2»)))
-          (.Ssequence
-            (sk (.Sset sparse.id.«k» (ci 0 tint)))
-            (.Ssequence trivScanLoop
-              (.Ssequence
-                (sk (mashS (tv sparse.id.«k»)))
-                (.Ssequence
-                  (sk (.Sset sparse.id.«v3» (tv sparse.id.«v2»)))
-                  (.Ssequence trivBackLoop
-                    (.Ssequence
-                      (sk
-                        (.Sifthenelse
-                          (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v3») tint)
-                          (sk
-                            (.Sset
-                              (idOf 726)
-                              (.Ecast (.Ebinop .One (tv sparse.id.«v2») (tv sparse.id.«v1») tint) tbool)))
-                          (.Sset (idOf 726) (ci 0 tint))))
-                      (.Sifthenelse
-                        (tv (idOf 726))
-                        (.Ssequence
-                          (incr sparse.id.«numcells»)
-                          (.Ssequence
-                            (sk
-                              (.Sifthenelse
-                                (.Ebinop .Oeq
-                                  (tv sparse.id.«v2»)
-                                  (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)
-                                  tint)
-                                (sk (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v1»))) (tv sparse.id.«n»)))
-                                .Sskip))
-                            (.Ssequence
-                              (sk
-                                (.Sifthenelse
-                                  (.Ebinop .Oeq
-                                    (tv sparse.id.«v3»)
-                                    (.Ebinop .Oadd (tv sparse.id.«v2») (ci 1 tint) tint)
-                                    tint)
-                                  (sk
-                                    (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v2»))) (tv sparse.id.«n»)))
-                                  .Sskip))
-                              (.Ssequence
-                                (sk
-                                  (.Sassign
-                                    (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
-                                    (tv sparse.id.«level»)))
-                                (.Ssequence
-                                  (sk (mashS (tv sparse.id.«v2»)))
-                                  (.Ssequence
-                                    (sk
-                                      (.Sifthenelse
-                                        (.Ebinop .Ole
-                                          (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
-                                          (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
-                                          tint)
-                                        (sk
-                                          (.Sset
-                                            (idOf 725)
-                                            (.Ecast
-                                              (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint)
-                                              tbool)))
-                                        (.Sset (idOf 725) (ci 0 tint))))
-                                    (.Sifthenelse
-                                      (tv (idOf 725))
-                                      (.Ssequence
-                                        (addA (tv sparse.id.«v1»))
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 723) (tv sparse.id.«nactive»)))
-                                            (.Sset sparse.id.«nactive»
-                                              (.Ebinop .Oadd (tv (idOf 723)) (ci 1 tint) tint)))
-                                          (.Sassign (ix sparse.id.«act» (tv (idOf 723))) (tv sparse.id.«v1»))))
-                                      (.Ssequence
-                                        (addA (tv sparse.id.«v2»))
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 724) (tv sparse.id.«nactive»)))
-                                            (.Sset sparse.id.«nactive»
-                                              (.Ebinop .Oadd (tv (idOf 724)) (ci 1 tint) tint)))
-                                          (.Sassign (ix sparse.id.«act» (tv (idOf 724))) (tv sparse.id.«v2»)))))))))))
-                        .Sskip))))))))))
+      trivCellS)
     (incr sparse.id.«i»))
 
 abbrev sameRunLoop : statement :=
@@ -661,6 +685,473 @@ abbrev swapLoop2 : statement :=
             (.Ssequence (incr sparse.id.«xl») (incr sparse.id.«xh»))))))
     (sk (.Sset sparse.id.«s» (.Ebinop .Osub (tv sparse.id.«s») (ci 1 tint) tint))))
 
+abbrev partStepS : statement :=
+  (.Ssequence
+    (sk
+      (.Sifthenelse
+        (.Ebinop .Olt (tv sparse.id.«nn») (ci 320 tint) tint)
+        (.Ssequence
+          (sk (.Sset sparse.id.«p1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«x0»)))))
+          (.Ssequence
+            (sk
+              (.Sset sparse.id.«p2»
+                (ix sparse.id.«hits»
+                  (ix sparse.id.«lab»
+                    (.Ebinop .Oadd (tv sparse.id.«x0») (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint) tint)))))
+            (.Ssequence
+              (sk
+                (.Sset sparse.id.«p3»
+                  (ix sparse.id.«hits»
+                    (ix sparse.id.«lab»
+                      (.Ebinop .Osub
+                        (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
+                        (ci 1 tint)
+                        tint)))))
+              (.Ssequence
+                (sk
+                  (.Sifthenelse
+                    (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
+                    (sk
+                      (.Sifthenelse
+                        (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
+                        (.Ssequence
+                          (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p2») tint)))
+                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                        (sk
+                          (.Sifthenelse
+                            (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
+                            (.Ssequence
+                              (.Ssequence
+                                (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p1») tint)))
+                                (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                              (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                            (.Ssequence
+                              (.Ssequence
+                                (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p3») tint)))
+                                (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                              (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))))))
+                    (sk
+                      (.Sifthenelse
+                        (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
+                        (.Ssequence
+                          (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p1») tint)))
+                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                        (sk
+                          (.Sifthenelse
+                            (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
+                            (.Ssequence
+                              (.Ssequence
+                                (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p2») tint)))
+                                (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                              (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                            (.Ssequence
+                              (.Ssequence
+                                (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p3») tint)))
+                                (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
+                              (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))))))))
+                (.Sset sparse.id.«pv» (tv (idOf 734)))))))
+        (.Ssequence
+          (sk (.Sset sparse.id.«p1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«x0»)))))
+          (.Ssequence
+            (sk
+              (.Sset sparse.id.«p2»
+                (ix sparse.id.«hits» (ix sparse.id.«lab» (.Ebinop .Oadd (tv sparse.id.«x0») (ci 1 tint) tint)))))
+            (.Ssequence
+              (sk
+                (.Sset sparse.id.«p3»
+                  (ix sparse.id.«hits» (ix sparse.id.«lab» (.Ebinop .Oadd (tv sparse.id.«x0») (ci 2 tint) tint)))))
+              (.Ssequence
+                (.Ssequence
+                  (sk
+                    (.Sifthenelse
+                      (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
+                      (sk
+                        (.Sifthenelse
+                          (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
+                          (.Ssequence
+                            (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p2») tint)))
+                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                          (sk
+                            (.Sifthenelse
+                              (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
+                              (.Ssequence
+                                (.Ssequence
+                                  (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p1») tint)))
+                                  (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                                (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                              (.Ssequence
+                                (.Ssequence
+                                  (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p3») tint)))
+                                  (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                                (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))))))
+                      (sk
+                        (.Sifthenelse
+                          (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
+                          (.Ssequence
+                            (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p1») tint)))
+                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                          (sk
+                            (.Sifthenelse
+                              (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
+                              (.Ssequence
+                                (.Ssequence
+                                  (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p2») tint)))
+                                  (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                                (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                              (.Ssequence
+                                (.Ssequence
+                                  (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p3») tint)))
+                                  (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
+                                (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))))))))
+                  (.Sset sparse.id.«sa» (tv (idOf 735))))
+                (.Ssequence
+                  (sk
+                    (.Sset sparse.id.«p1»
+                      (ix sparse.id.«hits»
+                        (ix sparse.id.«lab»
+                          (.Ebinop .Osub
+                            (.Ebinop .Oadd
+                              (tv sparse.id.«x0»)
+                              (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
+                              tint)
+                            (ci 1 tint)
+                            tint)))))
+                  (.Ssequence
+                    (sk
+                      (.Sset sparse.id.«p2»
+                        (ix sparse.id.«hits»
+                          (ix sparse.id.«lab»
+                            (.Ebinop .Oadd
+                              (tv sparse.id.«x0»)
+                              (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
+                              tint)))))
+                    (.Ssequence
+                      (sk
+                        (.Sset sparse.id.«p3»
+                          (ix sparse.id.«hits»
+                            (ix sparse.id.«lab»
+                              (.Ebinop .Oadd
+                                (.Ebinop .Oadd
+                                  (tv sparse.id.«x0»)
+                                  (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
+                                  tint)
+                                (ci 1 tint)
+                                tint)))))
+                      (.Ssequence
+                        (.Ssequence
+                          (sk
+                            (.Sifthenelse
+                              (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
+                              (sk
+                                (.Sifthenelse
+                                  (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
+                                  (.Ssequence
+                                    (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p2») tint)))
+                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                  (sk
+                                    (.Sifthenelse
+                                      (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
+                                      (.Ssequence
+                                        (.Ssequence
+                                          (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p1») tint)))
+                                          (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                        (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                      (.Ssequence
+                                        (.Ssequence
+                                          (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p3») tint)))
+                                          (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                        (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))))))
+                              (sk
+                                (.Sifthenelse
+                                  (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
+                                  (.Ssequence
+                                    (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p1») tint)))
+                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                  (sk
+                                    (.Sifthenelse
+                                      (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
+                                      (.Ssequence
+                                        (.Ssequence
+                                          (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p2») tint)))
+                                          (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                        (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                      (.Ssequence
+                                        (.Ssequence
+                                          (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p3») tint)))
+                                          (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
+                                        (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))))))))
+                          (.Sset sparse.id.«sd» (tv (idOf 736))))
+                        (.Ssequence
+                          (sk
+                            (.Sset sparse.id.«p1»
+                              (ix sparse.id.«hits»
+                                (ix sparse.id.«lab»
+                                  (.Ebinop .Osub
+                                    (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
+                                    (ci 3 tint)
+                                    tint)))))
+                          (.Ssequence
+                            (sk
+                              (.Sset sparse.id.«p2»
+                                (ix sparse.id.«hits»
+                                  (ix sparse.id.«lab»
+                                    (.Ebinop .Osub
+                                      (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
+                                      (ci 2 tint)
+                                      tint)))))
+                            (.Ssequence
+                              (sk
+                                (.Sset sparse.id.«p3»
+                                  (ix sparse.id.«hits»
+                                    (ix sparse.id.«lab»
+                                      (.Ebinop .Osub
+                                        (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
+                                        (ci 1 tint)
+                                        tint)))))
+                              (.Ssequence
+                                (.Ssequence
+                                  (sk
+                                    (.Sifthenelse
+                                      (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
+                                      (sk
+                                        (.Sifthenelse
+                                          (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
+                                          (.Ssequence
+                                            (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p2») tint)))
+                                            (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                          (sk
+                                            (.Sifthenelse
+                                              (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p1») tint)))
+                                                  (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                                (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p3») tint)))
+                                                  (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                                (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))))))
+                                      (sk
+                                        (.Sifthenelse
+                                          (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
+                                          (.Ssequence
+                                            (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p1») tint)))
+                                            (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                          (sk
+                                            (.Sifthenelse
+                                              (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p2») tint)))
+                                                  (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                                (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 737) (.Ecast (tv sparse.id.«p3») tint)))
+                                                  (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))
+                                                (.Sset (idOf 737) (.Ecast (tv (idOf 737)) tint)))))))))
+                                  (.Sset sparse.id.«s» (tv (idOf 737))))
+                                (.Ssequence
+                                  (sk
+                                    (.Sifthenelse
+                                      (.Ebinop .Ole (tv sparse.id.«sa») (tv sparse.id.«sd») tint)
+                                      (sk
+                                        (.Sifthenelse
+                                          (.Ebinop .Ole (tv sparse.id.«sd») (tv sparse.id.«s») tint)
+                                          (.Ssequence
+                                            (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«sd») tint)))
+                                            (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                          (sk
+                                            (.Sifthenelse
+                                              (.Ebinop .Ole (tv sparse.id.«s») (tv sparse.id.«sa») tint)
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«sa») tint)))
+                                                  (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                                (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«s») tint)))
+                                                  (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                                (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))))))
+                                      (sk
+                                        (.Sifthenelse
+                                          (.Ebinop .Ole (tv sparse.id.«sa») (tv sparse.id.«s») tint)
+                                          (.Ssequence
+                                            (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«sa») tint)))
+                                            (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                          (sk
+                                            (.Sifthenelse
+                                              (.Ebinop .Ole (tv sparse.id.«s») (tv sparse.id.«sd») tint)
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«sd») tint)))
+                                                  (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                                (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 738) (.Ecast (tv sparse.id.«s») tint)))
+                                                  (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))
+                                                (.Sset (idOf 738) (.Ecast (tv (idOf 738)) tint)))))))))
+                                  (.Sset sparse.id.«pv» (tv (idOf 738))))))))))))))))))
+    (.Ssequence
+      (.Ssequence
+        (.Ssequence
+          (sk (.Sset (idOf 739) (.Ecast (tv sparse.id.«x0») tint)))
+          (.Sset sparse.id.«xb» (tv (idOf 739))))
+        (.Sset sparse.id.«xa» (tv (idOf 739))))
+      (.Ssequence
+        (.Ssequence
+          (.Ssequence
+            (sk
+              (.Sset
+                (idOf 740)
+                (.Ecast
+                  (.Ebinop .Oadd (tv sparse.id.«x0») (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint) tint)
+                  tint)))
+            (.Sset sparse.id.«xd» (tv (idOf 740))))
+          (.Sset sparse.id.«xc» (tv (idOf 740))))
+        (.Ssequence partLoop
+          (.Ssequence
+            (sk (.Sset sparse.id.«sa» (.Ebinop .Osub (tv sparse.id.«xa») (tv sparse.id.«x0») tint)))
+            (.Ssequence
+              (sk (.Sset sparse.id.«ba» (.Ebinop .Osub (tv sparse.id.«xb») (tv sparse.id.«xa») tint)))
+              (.Ssequence
+                (sk
+                  (.Sifthenelse
+                    (.Ebinop .Ogt (tv sparse.id.«ba») (tv sparse.id.«sa») tint)
+                    (sk (.Sset sparse.id.«s» (tv sparse.id.«sa»)))
+                    (sk (.Sset sparse.id.«s» (tv sparse.id.«ba»)))))
+                (.Ssequence
+                  (.Ssequence
+                    (.Ssequence
+                      (sk (.Sset sparse.id.«xl» (tv sparse.id.«x0»)))
+                      (.Sset sparse.id.«xh» (.Ebinop .Osub (tv sparse.id.«xb») (tv sparse.id.«s») tint)))
+                    swapLoop1)
+                  (.Ssequence
+                    (sk (.Sset sparse.id.«sd» (.Ebinop .Osub (tv sparse.id.«xd») (tv sparse.id.«x0») tint)))
+                    (.Ssequence
+                      (sk (.Sset sparse.id.«dc» (.Ebinop .Osub (tv sparse.id.«xd») (tv sparse.id.«xc») tint)))
+                      (.Ssequence
+                        (sk
+                          (.Sifthenelse
+                            (.Ebinop .Ogt
+                              (tv sparse.id.«dc»)
+                              (.Ebinop .Osub
+                                (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint)
+                                (tv sparse.id.«sd»)
+                                tint)
+                              tint)
+                            (sk
+                              (.Sset sparse.id.«s»
+                                (.Ebinop .Osub
+                                  (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint)
+                                  (tv sparse.id.«sd»)
+                                  tint)))
+                            (sk (.Sset sparse.id.«s» (tv sparse.id.«dc»)))))
+                        (.Ssequence
+                          (.Ssequence
+                            (.Ssequence
+                              (sk (.Sset sparse.id.«xl» (tv sparse.id.«xb»)))
+                              (.Sset sparse.id.«xh»
+                                (.Ebinop .Oadd
+                                  (tv sparse.id.«x0»)
+                                  (.Ebinop .Osub (tv sparse.id.«nn») (tv sparse.id.«s») tint)
+                                  tint)))
+                            swapLoop2)
+                          (sk
+                            (.Sifthenelse
+                              (.Ebinop .Ogt (tv sparse.id.«ba») (tv sparse.id.«dc») tint)
+                              (.Ssequence
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Ogt (tv sparse.id.«ba») (ci 1 tint) tint)
+                                    (.Ssequence
+                                      (sk
+                                        (.Sassign
+                                          (ix sparse.id.«stk»
+                                            (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint))
+                                          (tv sparse.id.«x0»)))
+                                      (.Ssequence
+                                        (sk
+                                          (.Sassign
+                                            (ix sparse.id.«stk»
+                                              (.Ebinop .Oadd
+                                                (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint)
+                                                (ci 1 tint)
+                                                tint))
+                                            (tv sparse.id.«ba»)))
+                                        (incr sparse.id.«top»)))
+                                    .Sskip))
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Ogt (tv sparse.id.«dc») (ci 1 tint) tint)
+                                    (.Ssequence
+                                      (sk
+                                        (.Sassign
+                                          (ix sparse.id.«stk»
+                                            (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint))
+                                          (.Ebinop .Oadd
+                                            (tv sparse.id.«x0»)
+                                            (.Ebinop .Osub (tv sparse.id.«nn») (tv sparse.id.«dc») tint)
+                                            tint)))
+                                      (.Ssequence
+                                        (sk
+                                          (.Sassign
+                                            (ix sparse.id.«stk»
+                                              (.Ebinop .Oadd
+                                                (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint)
+                                                (ci 1 tint)
+                                                tint))
+                                            (tv sparse.id.«dc»)))
+                                        (incr sparse.id.«top»)))
+                                    .Sskip)))
+                              (.Ssequence
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Ogt (tv sparse.id.«dc») (ci 1 tint) tint)
+                                    (.Ssequence
+                                      (sk
+                                        (.Sassign
+                                          (ix sparse.id.«stk»
+                                            (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint))
+                                          (.Ebinop .Oadd
+                                            (tv sparse.id.«x0»)
+                                            (.Ebinop .Osub (tv sparse.id.«nn») (tv sparse.id.«dc») tint)
+                                            tint)))
+                                      (.Ssequence
+                                        (sk
+                                          (.Sassign
+                                            (ix sparse.id.«stk»
+                                              (.Ebinop .Oadd
+                                                (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint)
+                                                (ci 1 tint)
+                                                tint))
+                                            (tv sparse.id.«dc»)))
+                                        (incr sparse.id.«top»)))
+                                    .Sskip))
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Ogt (tv sparse.id.«ba») (ci 1 tint) tint)
+                                    (.Ssequence
+                                      (sk
+                                        (.Sassign
+                                          (ix sparse.id.«stk»
+                                            (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint))
+                                          (tv sparse.id.«x0»)))
+                                      (.Ssequence
+                                        (sk
+                                          (.Sassign
+                                            (ix sparse.id.«stk»
+                                              (.Ebinop .Oadd
+                                                (.Ebinop .Omul (ci 2 tint) (tv sparse.id.«top») tint)
+                                                (ci 1 tint)
+                                                tint))
+                                            (tv sparse.id.«ba»)))
+                                        (incr sparse.id.«top»)))
+                                    .Sskip)))))))))))))))))
+
 abbrev sortLoop : statement :=
   (.Sloop
     (.Ssequence
@@ -680,618 +1171,7 @@ abbrev sortLoop : statement :=
                   (.Ebinop .Olt (tv sparse.id.«nn») (ci 11 tint) tint)
                   (.Ssequence (.Ssequence (sk (.Sset sparse.id.«si» (ci 1 tint))) insSortLoop) .Scontinue)
                   .Sskip))
-              (.Ssequence
-                (sk
-                  (.Sifthenelse
-                    (.Ebinop .Olt (tv sparse.id.«nn») (ci 320 tint) tint)
-                    (.Ssequence
-                      (sk (.Sset sparse.id.«p1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«x0»)))))
-                      (.Ssequence
-                        (sk
-                          (.Sset sparse.id.«p2»
-                            (ix sparse.id.«hits»
-                              (ix sparse.id.«lab»
-                                (.Ebinop .Oadd
-                                  (tv sparse.id.«x0»)
-                                  (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
-                                  tint)))))
-                        (.Ssequence
-                          (sk
-                            (.Sset sparse.id.«p3»
-                              (ix sparse.id.«hits»
-                                (ix sparse.id.«lab»
-                                  (.Ebinop .Osub
-                                    (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
-                                    (ci 1 tint)
-                                    tint)))))
-                          (.Ssequence
-                            (sk
-                              (.Sifthenelse
-                                (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
-                                (sk
-                                  (.Sifthenelse
-                                    (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
-                                    (.Ssequence
-                                      (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p2») tint)))
-                                      (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                    (sk
-                                      (.Sifthenelse
-                                        (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p1») tint)))
-                                            (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p3») tint)))
-                                            (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))))))
-                                (sk
-                                  (.Sifthenelse
-                                    (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
-                                    (.Ssequence
-                                      (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p1») tint)))
-                                      (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                    (sk
-                                      (.Sifthenelse
-                                        (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p2») tint)))
-                                            (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                        (.Ssequence
-                                          (.Ssequence
-                                            (sk (.Sset (idOf 734) (.Ecast (tv sparse.id.«p3») tint)))
-                                            (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))
-                                          (.Sset (idOf 734) (.Ecast (tv (idOf 734)) tint)))))))))
-                            (.Sset sparse.id.«pv» (tv (idOf 734)))))))
-                    (.Ssequence
-                      (sk (.Sset sparse.id.«p1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«x0»)))))
-                      (.Ssequence
-                        (sk
-                          (.Sset sparse.id.«p2»
-                            (ix sparse.id.«hits»
-                              (ix sparse.id.«lab» (.Ebinop .Oadd (tv sparse.id.«x0») (ci 1 tint) tint)))))
-                        (.Ssequence
-                          (sk
-                            (.Sset sparse.id.«p3»
-                              (ix sparse.id.«hits»
-                                (ix sparse.id.«lab» (.Ebinop .Oadd (tv sparse.id.«x0») (ci 2 tint) tint)))))
-                          (.Ssequence
-                            (.Ssequence
-                              (sk
-                                (.Sifthenelse
-                                  (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
-                                  (sk
-                                    (.Sifthenelse
-                                      (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
-                                      (.Ssequence
-                                        (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p2») tint)))
-                                        (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                      (sk
-                                        (.Sifthenelse
-                                          (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
-                                          (.Ssequence
-                                            (.Ssequence
-                                              (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p1») tint)))
-                                              (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                          (.Ssequence
-                                            (.Ssequence
-                                              (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p3») tint)))
-                                              (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))))))
-                                  (sk
-                                    (.Sifthenelse
-                                      (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
-                                      (.Ssequence
-                                        (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p1») tint)))
-                                        (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                      (sk
-                                        (.Sifthenelse
-                                          (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
-                                          (.Ssequence
-                                            (.Ssequence
-                                              (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p2») tint)))
-                                              (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                          (.Ssequence
-                                            (.Ssequence
-                                              (sk (.Sset (idOf 735) (.Ecast (tv sparse.id.«p3») tint)))
-                                              (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))
-                                            (.Sset (idOf 735) (.Ecast (tv (idOf 735)) tint)))))))))
-                              (.Sset sparse.id.«sa» (tv (idOf 735))))
-                            (.Ssequence
-                              (sk
-                                (.Sset sparse.id.«p1»
-                                  (ix sparse.id.«hits»
-                                    (ix sparse.id.«lab»
-                                      (.Ebinop .Osub
-                                        (.Ebinop .Oadd
-                                          (tv sparse.id.«x0»)
-                                          (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
-                                          tint)
-                                        (ci 1 tint)
-                                        tint)))))
-                              (.Ssequence
-                                (sk
-                                  (.Sset sparse.id.«p2»
-                                    (ix sparse.id.«hits»
-                                      (ix sparse.id.«lab»
-                                        (.Ebinop .Oadd
-                                          (tv sparse.id.«x0»)
-                                          (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
-                                          tint)))))
-                                (.Ssequence
-                                  (sk
-                                    (.Sset sparse.id.«p3»
-                                      (ix sparse.id.«hits»
-                                        (ix sparse.id.«lab»
-                                          (.Ebinop .Oadd
-                                            (.Ebinop .Oadd
-                                              (tv sparse.id.«x0»)
-                                              (.Ebinop .Odiv (tv sparse.id.«nn») (ci 2 tint) tint)
-                                              tint)
-                                            (ci 1 tint)
-                                            tint)))))
-                                  (.Ssequence
-                                    (.Ssequence
-                                      (sk
-                                        (.Sifthenelse
-                                          (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
-                                          (sk
-                                            (.Sifthenelse
-                                              (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
-                                              (.Ssequence
-                                                (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p2») tint)))
-                                                (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
-                                              (sk
-                                                (.Sifthenelse
-                                                  (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p1») tint)
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk
-                                                        (.Sset
-                                                          (idOf 736)
-                                                          (.Ecast (tv sparse.id.«p1») tint)))
-                                                      (.Sset
-                                                        (idOf 736)
-                                                        (.Ecast (tv (idOf 736)) tint)))
-                                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk
-                                                        (.Sset
-                                                          (idOf 736)
-                                                          (.Ecast (tv sparse.id.«p3») tint)))
-                                                      (.Sset
-                                                        (idOf 736)
-                                                        (.Ecast (tv (idOf 736)) tint)))
-                                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))))))
-                                          (sk
-                                            (.Sifthenelse
-                                              (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
-                                              (.Ssequence
-                                                (sk (.Sset (idOf 736) (.Ecast (tv sparse.id.«p1») tint)))
-                                                (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
-                                              (sk
-                                                (.Sifthenelse
-                                                  (.Ebinop .Ole (tv sparse.id.«p3») (tv sparse.id.«p2») tint)
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk
-                                                        (.Sset
-                                                          (idOf 736)
-                                                          (.Ecast (tv sparse.id.«p2») tint)))
-                                                      (.Sset
-                                                        (idOf 736)
-                                                        (.Ecast (tv (idOf 736)) tint)))
-                                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk
-                                                        (.Sset
-                                                          (idOf 736)
-                                                          (.Ecast (tv sparse.id.«p3») tint)))
-                                                      (.Sset
-                                                        (idOf 736)
-                                                        (.Ecast (tv (idOf 736)) tint)))
-                                                    (.Sset (idOf 736) (.Ecast (tv (idOf 736)) tint)))))))))
-                                      (.Sset sparse.id.«sd» (tv (idOf 736))))
-                                    (.Ssequence
-                                      (sk
-                                        (.Sset sparse.id.«p1»
-                                          (ix sparse.id.«hits»
-                                            (ix sparse.id.«lab»
-                                              (.Ebinop .Osub
-                                                (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
-                                                (ci 3 tint)
-                                                tint)))))
-                                      (.Ssequence
-                                        (sk
-                                          (.Sset sparse.id.«p2»
-                                            (ix sparse.id.«hits»
-                                              (ix sparse.id.«lab»
-                                                (.Ebinop .Osub
-                                                  (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
-                                                  (ci 2 tint)
-                                                  tint)))))
-                                        (.Ssequence
-                                          (sk
-                                            (.Sset sparse.id.«p3»
-                                              (ix sparse.id.«hits»
-                                                (ix sparse.id.«lab»
-                                                  (.Ebinop .Osub
-                                                    (.Ebinop .Oadd (tv sparse.id.«x0») (tv sparse.id.«nn») tint)
-                                                    (ci 1 tint)
-                                                    tint)))))
-                                          (.Ssequence
-                                            (.Ssequence
-                                              (sk
-                                                (.Sifthenelse
-                                                  (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p2») tint)
-                                                  (sk
-                                                    (.Sifthenelse
-                                                      (.Ebinop .Ole (tv sparse.id.«p2») (tv sparse.id.«p3») tint)
-                                                      (.Ssequence
-                                                        (sk
-                                                          (.Sset
-                                                            (idOf 737)
-                                                            (.Ecast (tv sparse.id.«p2») tint)))
-                                                        (.Sset
-                                                          (idOf 737)
-                                                          (.Ecast (tv (idOf 737)) tint)))
-                                                      (sk
-                                                        (.Sifthenelse
-                                                          (.Ebinop .Ole
-                                                            (tv sparse.id.«p3»)
-                                                            (tv sparse.id.«p1»)
-                                                            tint)
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 737)
-                                                                  (.Ecast (tv sparse.id.«p1») tint)))
-                                                              (.Sset
-                                                                (idOf 737)
-                                                                (.Ecast (tv (idOf 737)) tint)))
-                                                            (.Sset
-                                                              (idOf 737)
-                                                              (.Ecast (tv (idOf 737)) tint)))
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 737)
-                                                                  (.Ecast (tv sparse.id.«p3») tint)))
-                                                              (.Sset
-                                                                (idOf 737)
-                                                                (.Ecast (tv (idOf 737)) tint)))
-                                                            (.Sset
-                                                              (idOf 737)
-                                                              (.Ecast (tv (idOf 737)) tint)))))))
-                                                  (sk
-                                                    (.Sifthenelse
-                                                      (.Ebinop .Ole (tv sparse.id.«p1») (tv sparse.id.«p3») tint)
-                                                      (.Ssequence
-                                                        (sk
-                                                          (.Sset
-                                                            (idOf 737)
-                                                            (.Ecast (tv sparse.id.«p1») tint)))
-                                                        (.Sset
-                                                          (idOf 737)
-                                                          (.Ecast (tv (idOf 737)) tint)))
-                                                      (sk
-                                                        (.Sifthenelse
-                                                          (.Ebinop .Ole
-                                                            (tv sparse.id.«p3»)
-                                                            (tv sparse.id.«p2»)
-                                                            tint)
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 737)
-                                                                  (.Ecast (tv sparse.id.«p2») tint)))
-                                                              (.Sset
-                                                                (idOf 737)
-                                                                (.Ecast (tv (idOf 737)) tint)))
-                                                            (.Sset
-                                                              (idOf 737)
-                                                              (.Ecast (tv (idOf 737)) tint)))
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 737)
-                                                                  (.Ecast (tv sparse.id.«p3») tint)))
-                                                              (.Sset
-                                                                (idOf 737)
-                                                                (.Ecast (tv (idOf 737)) tint)))
-                                                            (.Sset
-                                                              (idOf 737)
-                                                              (.Ecast (tv (idOf 737)) tint)))))))))
-                                              (.Sset sparse.id.«s» (tv (idOf 737))))
-                                            (.Ssequence
-                                              (sk
-                                                (.Sifthenelse
-                                                  (.Ebinop .Ole (tv sparse.id.«sa») (tv sparse.id.«sd») tint)
-                                                  (sk
-                                                    (.Sifthenelse
-                                                      (.Ebinop .Ole (tv sparse.id.«sd») (tv sparse.id.«s») tint)
-                                                      (.Ssequence
-                                                        (sk
-                                                          (.Sset
-                                                            (idOf 738)
-                                                            (.Ecast (tv sparse.id.«sd») tint)))
-                                                        (.Sset
-                                                          (idOf 738)
-                                                          (.Ecast (tv (idOf 738)) tint)))
-                                                      (sk
-                                                        (.Sifthenelse
-                                                          (.Ebinop .Ole
-                                                            (tv sparse.id.«s»)
-                                                            (tv sparse.id.«sa»)
-                                                            tint)
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 738)
-                                                                  (.Ecast (tv sparse.id.«sa») tint)))
-                                                              (.Sset
-                                                                (idOf 738)
-                                                                (.Ecast (tv (idOf 738)) tint)))
-                                                            (.Sset
-                                                              (idOf 738)
-                                                              (.Ecast (tv (idOf 738)) tint)))
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 738)
-                                                                  (.Ecast (tv sparse.id.«s») tint)))
-                                                              (.Sset
-                                                                (idOf 738)
-                                                                (.Ecast (tv (idOf 738)) tint)))
-                                                            (.Sset
-                                                              (idOf 738)
-                                                              (.Ecast (tv (idOf 738)) tint)))))))
-                                                  (sk
-                                                    (.Sifthenelse
-                                                      (.Ebinop .Ole (tv sparse.id.«sa») (tv sparse.id.«s») tint)
-                                                      (.Ssequence
-                                                        (sk
-                                                          (.Sset
-                                                            (idOf 738)
-                                                            (.Ecast (tv sparse.id.«sa») tint)))
-                                                        (.Sset
-                                                          (idOf 738)
-                                                          (.Ecast (tv (idOf 738)) tint)))
-                                                      (sk
-                                                        (.Sifthenelse
-                                                          (.Ebinop .Ole
-                                                            (tv sparse.id.«s»)
-                                                            (tv sparse.id.«sd»)
-                                                            tint)
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 738)
-                                                                  (.Ecast (tv sparse.id.«sd») tint)))
-                                                              (.Sset
-                                                                (idOf 738)
-                                                                (.Ecast (tv (idOf 738)) tint)))
-                                                            (.Sset
-                                                              (idOf 738)
-                                                              (.Ecast (tv (idOf 738)) tint)))
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset
-                                                                  (idOf 738)
-                                                                  (.Ecast (tv sparse.id.«s») tint)))
-                                                              (.Sset
-                                                                (idOf 738)
-                                                                (.Ecast (tv (idOf 738)) tint)))
-                                                            (.Sset
-                                                              (idOf 738)
-                                                              (.Ecast (tv (idOf 738)) tint)))))))))
-                                              (.Sset sparse.id.«pv» (tv (idOf 738))))))))))))))))))
-                (.Ssequence
-                  (.Ssequence
-                    (.Ssequence
-                      (sk (.Sset (idOf 739) (.Ecast (tv sparse.id.«x0») tint)))
-                      (.Sset sparse.id.«xb» (tv (idOf 739))))
-                    (.Sset sparse.id.«xa» (tv (idOf 739))))
-                  (.Ssequence
-                    (.Ssequence
-                      (.Ssequence
-                        (sk
-                          (.Sset
-                            (idOf 740)
-                            (.Ecast
-                              (.Ebinop .Oadd
-                                (tv sparse.id.«x0»)
-                                (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint)
-                                tint)
-                              tint)))
-                        (.Sset sparse.id.«xd» (tv (idOf 740))))
-                      (.Sset sparse.id.«xc» (tv (idOf 740))))
-                    (.Ssequence partLoop
-                      (.Ssequence
-                        (sk (.Sset sparse.id.«sa» (.Ebinop .Osub (tv sparse.id.«xa») (tv sparse.id.«x0») tint)))
-                        (.Ssequence
-                          (sk (.Sset sparse.id.«ba» (.Ebinop .Osub (tv sparse.id.«xb») (tv sparse.id.«xa») tint)))
-                          (.Ssequence
-                            (sk
-                              (.Sifthenelse
-                                (.Ebinop .Ogt (tv sparse.id.«ba») (tv sparse.id.«sa») tint)
-                                (sk (.Sset sparse.id.«s» (tv sparse.id.«sa»)))
-                                (sk (.Sset sparse.id.«s» (tv sparse.id.«ba»)))))
-                            (.Ssequence
-                              (.Ssequence
-                                (.Ssequence
-                                  (sk (.Sset sparse.id.«xl» (tv sparse.id.«x0»)))
-                                  (.Sset sparse.id.«xh» (.Ebinop .Osub (tv sparse.id.«xb») (tv sparse.id.«s») tint)))
-                                swapLoop1)
-                              (.Ssequence
-                                (sk (.Sset sparse.id.«sd» (.Ebinop .Osub (tv sparse.id.«xd») (tv sparse.id.«x0») tint)))
-                                (.Ssequence
-                                  (sk
-                                    (.Sset sparse.id.«dc» (.Ebinop .Osub (tv sparse.id.«xd») (tv sparse.id.«xc») tint)))
-                                  (.Ssequence
-                                    (sk
-                                      (.Sifthenelse
-                                        (.Ebinop .Ogt
-                                          (tv sparse.id.«dc»)
-                                          (.Ebinop .Osub
-                                            (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint)
-                                            (tv sparse.id.«sd»)
-                                            tint)
-                                          tint)
-                                        (sk
-                                          (.Sset sparse.id.«s»
-                                            (.Ebinop .Osub
-                                              (.Ebinop .Osub (tv sparse.id.«nn») (ci 1 tint) tint)
-                                              (tv sparse.id.«sd»)
-                                              tint)))
-                                        (sk (.Sset sparse.id.«s» (tv sparse.id.«dc»)))))
-                                    (.Ssequence
-                                      (.Ssequence
-                                        (.Ssequence
-                                          (sk (.Sset sparse.id.«xl» (tv sparse.id.«xb»)))
-                                          (.Sset sparse.id.«xh»
-                                            (.Ebinop .Oadd
-                                              (tv sparse.id.«x0»)
-                                              (.Ebinop .Osub (tv sparse.id.«nn») (tv sparse.id.«s») tint)
-                                              tint)))
-                                        swapLoop2)
-                                      (sk
-                                        (.Sifthenelse
-                                          (.Ebinop .Ogt (tv sparse.id.«ba») (tv sparse.id.«dc») tint)
-                                          (.Ssequence
-                                            (sk
-                                              (.Sifthenelse
-                                                (.Ebinop .Ogt (tv sparse.id.«ba») (ci 1 tint) tint)
-                                                (.Ssequence
-                                                  (sk
-                                                    (.Sassign
-                                                      (ix sparse.id.«stk»
-                                                        (.Ebinop .Omul
-                                                          (ci 2 tint)
-                                                          (tv sparse.id.«top»)
-                                                          tint))
-                                                      (tv sparse.id.«x0»)))
-                                                  (.Ssequence
-                                                    (sk
-                                                      (.Sassign
-                                                        (ix sparse.id.«stk»
-                                                          (.Ebinop .Oadd
-                                                            (.Ebinop .Omul
-                                                              (ci 2 tint)
-                                                              (tv sparse.id.«top»)
-                                                              tint)
-                                                            (ci 1 tint)
-                                                            tint))
-                                                        (tv sparse.id.«ba»)))
-                                                    (incr sparse.id.«top»)))
-                                                .Sskip))
-                                            (sk
-                                              (.Sifthenelse
-                                                (.Ebinop .Ogt (tv sparse.id.«dc») (ci 1 tint) tint)
-                                                (.Ssequence
-                                                  (sk
-                                                    (.Sassign
-                                                      (ix sparse.id.«stk»
-                                                        (.Ebinop .Omul
-                                                          (ci 2 tint)
-                                                          (tv sparse.id.«top»)
-                                                          tint))
-                                                      (.Ebinop .Oadd
-                                                        (tv sparse.id.«x0»)
-                                                        (.Ebinop .Osub
-                                                          (tv sparse.id.«nn»)
-                                                          (tv sparse.id.«dc»)
-                                                          tint)
-                                                        tint)))
-                                                  (.Ssequence
-                                                    (sk
-                                                      (.Sassign
-                                                        (ix sparse.id.«stk»
-                                                          (.Ebinop .Oadd
-                                                            (.Ebinop .Omul
-                                                              (ci 2 tint)
-                                                              (tv sparse.id.«top»)
-                                                              tint)
-                                                            (ci 1 tint)
-                                                            tint))
-                                                        (tv sparse.id.«dc»)))
-                                                    (incr sparse.id.«top»)))
-                                                .Sskip)))
-                                          (.Ssequence
-                                            (sk
-                                              (.Sifthenelse
-                                                (.Ebinop .Ogt (tv sparse.id.«dc») (ci 1 tint) tint)
-                                                (.Ssequence
-                                                  (sk
-                                                    (.Sassign
-                                                      (ix sparse.id.«stk»
-                                                        (.Ebinop .Omul
-                                                          (ci 2 tint)
-                                                          (tv sparse.id.«top»)
-                                                          tint))
-                                                      (.Ebinop .Oadd
-                                                        (tv sparse.id.«x0»)
-                                                        (.Ebinop .Osub
-                                                          (tv sparse.id.«nn»)
-                                                          (tv sparse.id.«dc»)
-                                                          tint)
-                                                        tint)))
-                                                  (.Ssequence
-                                                    (sk
-                                                      (.Sassign
-                                                        (ix sparse.id.«stk»
-                                                          (.Ebinop .Oadd
-                                                            (.Ebinop .Omul
-                                                              (ci 2 tint)
-                                                              (tv sparse.id.«top»)
-                                                              tint)
-                                                            (ci 1 tint)
-                                                            tint))
-                                                        (tv sparse.id.«dc»)))
-                                                    (incr sparse.id.«top»)))
-                                                .Sskip))
-                                            (sk
-                                              (.Sifthenelse
-                                                (.Ebinop .Ogt (tv sparse.id.«ba») (ci 1 tint) tint)
-                                                (.Ssequence
-                                                  (sk
-                                                    (.Sassign
-                                                      (ix sparse.id.«stk»
-                                                        (.Ebinop .Omul
-                                                          (ci 2 tint)
-                                                          (tv sparse.id.«top»)
-                                                          tint))
-                                                      (tv sparse.id.«x0»)))
-                                                  (.Ssequence
-                                                    (sk
-                                                      (.Sassign
-                                                        (ix sparse.id.«stk»
-                                                          (.Ebinop .Oadd
-                                                            (.Ebinop .Omul
-                                                              (ci 2 tint)
-                                                              (tv sparse.id.«top»)
-                                                              tint)
-                                                            (ci 1 tint)
-                                                            tint))
-                                                        (tv sparse.id.«ba»)))
-                                                    (incr sparse.id.«top»)))
-                                                .Sskip))))))))))))))))))))))
+              partStepS)))))
     .Sskip)
 
 abbrev fragRunLoop : statement :=
@@ -1370,256 +1250,257 @@ abbrev fragsLoop : statement :=
                                   .Sskip)))))))))))))))
     .Sskip)
 
+abbrev bigFixS : statement :=
+  (.Sifthenelse
+    (.Ebinop .Oge (tv sparse.id.«bigpos») (ci 0 tint) tint)
+    (sk (.Sset (idOf 746) (.Ecast (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint) tbool)))
+    (.Sset (idOf 746) (ci 0 tint)))
+
+abbrev extraS : statement :=
+  (.Ssequence
+    (sk (mashS (tv sparse.id.«v3»)))
+    (.Ssequence
+      (sk (.Sset sparse.id.«top» (ci 0 tint)))
+      (.Ssequence
+        (sk
+          (.Sifthenelse
+            (.Ebinop .Ogt (.Ebinop .Osub (tv sparse.id.«j») (tv sparse.id.«v3») tint) (ci 1 tint) tint)
+            (.Ssequence
+              (sk (.Sassign (ix sparse.id.«stk» (ci 0 tint)) (tv sparse.id.«v3»)))
+              (.Ssequence
+                (sk
+                  (.Sassign (ix sparse.id.«stk» (ci 1 tint)) (.Ebinop .Osub (tv sparse.id.«j») (tv sparse.id.«v3») tint)))
+                (sk (.Sset sparse.id.«top» (ci 1 tint)))))
+            .Sskip))
+        (.Ssequence sortLoop
+          (.Ssequence
+            (.Ssequence
+              (.Ssequence
+                (sk (.Sset (idOf 743) (tv sparse.id.«nactive»)))
+                (.Sset sparse.id.«nactive» (.Ebinop .Oadd (tv (idOf 743)) (ci 1 tint) tint)))
+              (.Sassign (ix sparse.id.«act» (tv (idOf 743))) (tv sparse.id.«v2»)))
+            (.Ssequence
+              (addA (tv sparse.id.«v2»))
+              (.Ssequence
+                (sk
+                  (.Sifthenelse
+                    (.Ebinop .Oge
+                      (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
+                      (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
+                      tint)
+                    (.Ssequence
+                      (sk (.Sset sparse.id.«bigpos» (.Eunop .Oneg (ci 1 tint) tint)))
+                      (sk (.Sset sparse.id.«bigsize» (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint))))
+                    (.Ssequence
+                      (sk (.Sset sparse.id.«bigpos» (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint)))
+                      (.Ssequence
+                        (sk (.Sset sparse.id.«bigsize» (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)))
+                        (sk (mashS (tv sparse.id.«bigsize»)))))))
+                (.Ssequence
+                  (.Ssequence
+                    (sk (.Sset sparse.id.«k» (.Ebinop .Osub (tv sparse.id.«v3») (ci 1 tint) tint)))
+                    fragsLoop)
+                  (.Ssequence
+                    (sk bigFixS)
+                    (.Sifthenelse
+                      (tv (idOf 746))
+                      (.Ssequence
+                        (sk
+                          (.Sassign
+                            (aword (ix sparse.id.«act» (tv sparse.id.«bigpos»)))
+                            (.Ebinop .Oand
+                              (aword (ix sparse.id.«act» (tv sparse.id.«bigpos»)))
+                              (.Eunop .Onotint (nvBit (ix sparse.id.«act» (tv sparse.id.«bigpos»))) tulong)
+                              tulong)))
+                        (.Ssequence
+                          (addA (tv sparse.id.«v1»))
+                          (sk (.Sassign (ix sparse.id.«act» (tv sparse.id.«bigpos»)) (tv sparse.id.«v1»)))))
+                      .Sskip))))))))))
+
+abbrev ntCellS : statement :=
+  (.Ssequence
+    (sk (.Sset sparse.id.«v1» (ix sparse.id.«hcl» (tv sparse.id.«i»))))
+    (.Ssequence
+      (sk (.Sset sparse.id.«w1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«v1»)))))
+      (.Ssequence
+        (sk (mashS (tv sparse.id.«v1»)))
+        (.Ssequence
+          (sk (.Sset sparse.id.«v2» (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)))
+          (.Ssequence sameRunLoop
+            (.Ssequence
+              (sk
+                (.Sifthenelse
+                  (.Ebinop .Ole
+                    (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
+                    (tv sparse.id.«level»)
+                    tint)
+                  .Scontinue
+                  .Sskip))
+              (.Ssequence
+                (sk (.Sset sparse.id.«w2» (ci 2000000002 tint)))
+                (.Ssequence
+                  (.Ssequence
+                    (.Ssequence
+                      (sk (.Sset (idOf 728) (.Ecast (tv sparse.id.«v2») tint)))
+                      (.Sset sparse.id.«j» (tv (idOf 728))))
+                    (.Sset sparse.id.«v3» (tv (idOf 728))))
+                  (.Ssequence divScanLoop
+                    (.Ssequence
+                      (sk (mashS (tv sparse.id.«w1»)))
+                      (.Ssequence
+                        (sk (mashS (tv sparse.id.«v2»)))
+                        (sk
+                          (.Sifthenelse
+                            (.Ebinop .One (tv sparse.id.«j») (tv sparse.id.«v2») tint)
+                            (.Ssequence
+                              (sk
+                                (.Sifthenelse
+                                  (.Ebinop .Oeq
+                                    (tv sparse.id.«v2»)
+                                    (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)
+                                    tint)
+                                  (sk
+                                    (.Sassign (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v1»))) (tv sparse.id.«n»)))
+                                  .Sskip))
+                              (.Ssequence
+                                (sk
+                                  (.Sifthenelse
+                                    (.Ebinop .Oeq
+                                      (tv sparse.id.«v3»)
+                                      (.Ebinop .Oadd (tv sparse.id.«v2») (ci 1 tint) tint)
+                                      tint)
+                                    (sk
+                                      (.Sassign
+                                        (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v2»)))
+                                        (tv sparse.id.«n»)))
+                                    (.Ssequence (sk (.Sset sparse.id.«k» (tv sparse.id.«v2»))) cstLoop)))
+                                (.Ssequence
+                                  (incr sparse.id.«numcells»)
+                                  (.Ssequence
+                                    (sk
+                                      (.Sassign
+                                        (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
+                                        (tv sparse.id.«level»)))
+                                    (sk
+                                      (.Sifthenelse
+                                        (.Ebinop .Oeq (tv sparse.id.«j») (tv sparse.id.«v3») tint)
+                                        (.Ssequence
+                                          (sk
+                                            (.Sifthenelse
+                                              (.Ebinop .Ole
+                                                (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
+                                                (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
+                                                tint)
+                                              (sk
+                                                (.Sset
+                                                  (idOf 732)
+                                                  (.Ecast
+                                                    (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint)
+                                                    tbool)))
+                                              (.Sset (idOf 732) (ci 0 tint))))
+                                          (.Sifthenelse
+                                            (tv (idOf 732))
+                                            (.Ssequence
+                                              (addA (tv sparse.id.«v1»))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 730) (tv sparse.id.«nactive»)))
+                                                  (.Sset sparse.id.«nactive»
+                                                    (.Ebinop .Oadd (tv (idOf 730)) (ci 1 tint) tint)))
+                                                (.Sassign
+                                                  (ix sparse.id.«act» (tv (idOf 730)))
+                                                  (tv sparse.id.«v1»))))
+                                            (.Ssequence
+                                              (addA (tv sparse.id.«v2»))
+                                              (.Ssequence
+                                                (.Ssequence
+                                                  (sk (.Sset (idOf 731) (tv sparse.id.«nactive»)))
+                                                  (.Sset sparse.id.«nactive»
+                                                    (.Ebinop .Oadd (tv (idOf 731)) (ci 1 tint) tint)))
+                                                (.Sassign
+                                                  (ix sparse.id.«act» (tv (idOf 731)))
+                                                  (tv sparse.id.«v2»))))))
+                                        extraS))))))
+                            .Sskip)))))))))))))
+
 abbrev ntDivLoop : statement :=
   (.Sloop
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«hitcells») tint) .Sskip .Sbreak))
+      ntCellS)
+    (incr sparse.id.«i»))
+
+abbrev divS : statement :=
+  (.Sifthenelse
+    (tv sparse.id.«trivsplit»)
+    (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) trivDivLoop)
+    (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) ntDivLoop))
+
+abbrev stepS : statement :=
+  (.Ssequence
+    (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) firstLoop)
+    (.Ssequence
       (.Ssequence
-        (sk (.Sset sparse.id.«v1» (ix sparse.id.«hcl» (tv sparse.id.«i»))))
-        (.Ssequence
-          (sk (.Sset sparse.id.«w1» (ix sparse.id.«hits» (ix sparse.id.«lab» (tv sparse.id.«v1»)))))
+        (sk
+          (.Sifthenelse
+            (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«nactive») tint)
+            (sk (.Sset (idOf 708) (.Ecast (.Ebinop .Olt (tv sparse.id.«i») (ci 10 tint) tint) tbool)))
+            (.Sset (idOf 708) (ci 0 tint))))
+        (.Sifthenelse
+          (tv (idOf 708))
           (.Ssequence
-            (sk (mashS (tv sparse.id.«v1»)))
+            (sk (.Sset sparse.id.«trivsplit» (ci 1 tint)))
             (.Ssequence
-              (sk (.Sset sparse.id.«v2» (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)))
-              (.Ssequence sameRunLoop
+              (sk (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv sparse.id.«i»))))
+              (.Ssequence
                 (.Ssequence
                   (sk
-                    (.Sifthenelse
-                      (.Ebinop .Ole
-                        (ix sparse.id.«ptn» (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
-                        (tv sparse.id.«level»)
-                        tint)
-                      .Scontinue
-                      .Sskip))
-                  (.Ssequence
-                    (sk (.Sset sparse.id.«w2» (ci 2000000002 tint)))
-                    (.Ssequence
-                      (.Ssequence
-                        (.Ssequence
-                          (sk (.Sset (idOf 728) (.Ecast (tv sparse.id.«v2») tint)))
-                          (.Sset sparse.id.«j» (tv (idOf 728))))
-                        (.Sset sparse.id.«v3» (tv (idOf 728))))
-                      (.Ssequence divScanLoop
-                        (.Ssequence
-                          (sk (mashS (tv sparse.id.«w1»)))
-                          (.Ssequence
-                            (sk (mashS (tv sparse.id.«v2»)))
-                            (sk
-                              (.Sifthenelse
-                                (.Ebinop .One (tv sparse.id.«j») (tv sparse.id.«v2») tint)
-                                (.Ssequence
-                                  (sk
-                                    (.Sifthenelse
-                                      (.Ebinop .Oeq
-                                        (tv sparse.id.«v2»)
-                                        (.Ebinop .Oadd (tv sparse.id.«v1») (ci 1 tint) tint)
-                                        tint)
-                                      (sk
-                                        (.Sassign
-                                          (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v1»)))
-                                          (tv sparse.id.«n»)))
-                                      .Sskip))
-                                  (.Ssequence
-                                    (sk
-                                      (.Sifthenelse
-                                        (.Ebinop .Oeq
-                                          (tv sparse.id.«v3»)
-                                          (.Ebinop .Oadd (tv sparse.id.«v2») (ci 1 tint) tint)
-                                          tint)
-                                        (sk
-                                          (.Sassign
-                                            (ix sparse.id.«cst» (ix sparse.id.«lab» (tv sparse.id.«v2»)))
-                                            (tv sparse.id.«n»)))
-                                        (.Ssequence (sk (.Sset sparse.id.«k» (tv sparse.id.«v2»))) cstLoop)))
-                                    (.Ssequence
-                                      (incr sparse.id.«numcells»)
-                                      (.Ssequence
-                                        (sk
-                                          (.Sassign
-                                            (ix sparse.id.«ptn»
-                                              (.Ebinop .Osub (tv sparse.id.«v2») (ci 1 tint) tint))
-                                            (tv sparse.id.«level»)))
-                                        (sk
-                                          (.Sifthenelse
-                                            (.Ebinop .Oeq (tv sparse.id.«j») (tv sparse.id.«v3») tint)
-                                            (.Ssequence
-                                              (sk
-                                                (.Sifthenelse
-                                                  (.Ebinop .Ole
-                                                    (.Ebinop .Osub (tv sparse.id.«v2») (tv sparse.id.«v1») tint)
-                                                    (.Ebinop .Osub (tv sparse.id.«v3») (tv sparse.id.«v2») tint)
-                                                    tint)
-                                                  (sk
-                                                    (.Sset
-                                                      (idOf 732)
-                                                      (.Ecast
-                                                        (.Eunop .Onotbool (isA (tv sparse.id.«v1»)) tint)
-                                                        tbool)))
-                                                  (.Sset (idOf 732) (ci 0 tint))))
-                                              (.Sifthenelse
-                                                (tv (idOf 732))
-                                                (.Ssequence
-                                                  (addA (tv sparse.id.«v1»))
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk (.Sset (idOf 730) (tv sparse.id.«nactive»)))
-                                                      (.Sset sparse.id.«nactive»
-                                                        (.Ebinop .Oadd
-                                                          (tv (idOf 730))
-                                                          (ci 1 tint)
-                                                          tint)))
-                                                    (.Sassign
-                                                      (ix sparse.id.«act» (tv (idOf 730)))
-                                                      (tv sparse.id.«v1»))))
-                                                (.Ssequence
-                                                  (addA (tv sparse.id.«v2»))
-                                                  (.Ssequence
-                                                    (.Ssequence
-                                                      (sk (.Sset (idOf 731) (tv sparse.id.«nactive»)))
-                                                      (.Sset sparse.id.«nactive»
-                                                        (.Ebinop .Oadd
-                                                          (tv (idOf 731))
-                                                          (ci 1 tint)
-                                                          tint)))
-                                                    (.Sassign
-                                                      (ix sparse.id.«act» (tv (idOf 731)))
-                                                      (tv sparse.id.«v2»))))))
-                                            (.Ssequence
-                                              (sk (mashS (tv sparse.id.«v3»)))
-                                              (.Ssequence
-                                                (sk (.Sset sparse.id.«top» (ci 0 tint)))
-                                                (.Ssequence
-                                                  (sk
-                                                    (.Sifthenelse
-                                                      (.Ebinop .Ogt
-                                                        (.Ebinop .Osub
-                                                          (tv sparse.id.«j»)
-                                                          (tv sparse.id.«v3»)
-                                                          tint)
-                                                        (ci 1 tint)
-                                                        tint)
-                                                      (.Ssequence
-                                                        (sk
-                                                          (.Sassign
-                                                            (ix sparse.id.«stk» (ci 0 tint))
-                                                            (tv sparse.id.«v3»)))
-                                                        (.Ssequence
-                                                          (sk
-                                                            (.Sassign
-                                                              (ix sparse.id.«stk» (ci 1 tint))
-                                                              (.Ebinop .Osub
-                                                                (tv sparse.id.«j»)
-                                                                (tv sparse.id.«v3»)
-                                                                tint)))
-                                                          (sk (.Sset sparse.id.«top» (ci 1 tint)))))
-                                                      .Sskip))
-                                                  (.Ssequence sortLoop
-                                                    (.Ssequence
-                                                      (.Ssequence
-                                                        (.Ssequence
-                                                          (sk (.Sset (idOf 743) (tv sparse.id.«nactive»)))
-                                                          (.Sset sparse.id.«nactive»
-                                                            (.Ebinop .Oadd
-                                                              (tv (idOf 743))
-                                                              (ci 1 tint)
-                                                              tint)))
-                                                        (.Sassign
-                                                          (ix sparse.id.«act» (tv (idOf 743)))
-                                                          (tv sparse.id.«v2»)))
-                                                      (.Ssequence
-                                                        (addA (tv sparse.id.«v2»))
-                                                        (.Ssequence
-                                                          (sk
-                                                            (.Sifthenelse
-                                                              (.Ebinop .Oge
-                                                                (.Ebinop .Osub
-                                                                  (tv sparse.id.«v2»)
-                                                                  (tv sparse.id.«v1»)
-                                                                  tint)
-                                                                (.Ebinop .Osub
-                                                                  (tv sparse.id.«v3»)
-                                                                  (tv sparse.id.«v2»)
-                                                                  tint)
-                                                                tint)
-                                                              (.Ssequence
-                                                                (sk
-                                                                  (.Sset sparse.id.«bigpos»
-                                                                    (.Eunop .Oneg (ci 1 tint) tint)))
-                                                                (sk
-                                                                  (.Sset sparse.id.«bigsize»
-                                                                    (.Ebinop .Osub
-                                                                      (tv sparse.id.«v2»)
-                                                                      (tv sparse.id.«v1»)
-                                                                      tint))))
-                                                              (.Ssequence
-                                                                (sk
-                                                                  (.Sset sparse.id.«bigpos»
-                                                                    (.Ebinop .Osub
-                                                                      (tv sparse.id.«nactive»)
-                                                                      (ci 1 tint)
-                                                                      tint)))
-                                                                (.Ssequence
-                                                                  (sk
-                                                                    (.Sset sparse.id.«bigsize»
-                                                                      (.Ebinop .Osub
-                                                                        (tv sparse.id.«v3»)
-                                                                        (tv sparse.id.«v2»)
-                                                                        tint)))
-                                                                  (sk (mashS (tv sparse.id.«bigsize»)))))))
-                                                          (.Ssequence
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sset sparse.id.«k»
-                                                                  (.Ebinop .Osub
-                                                                    (tv sparse.id.«v3»)
-                                                                    (ci 1 tint)
-                                                                    tint)))
-                                                              fragsLoop)
-                                                            (.Ssequence
-                                                              (sk
-                                                                (.Sifthenelse
-                                                                  (.Ebinop .Oge
-                                                                    (tv sparse.id.«bigpos»)
-                                                                    (ci 0 tint)
-                                                                    tint)
-                                                                  (sk
-                                                                    (.Sset
-                                                                      (idOf 746)
-                                                                      (.Ecast
-                                                                        (.Eunop .Onotbool
-                                                                          (isA (tv sparse.id.«v1»))
-                                                                          tint)
-                                                                        tbool)))
-                                                                  (.Sset (idOf 746) (ci 0 tint))))
-                                                              (.Sifthenelse
-                                                                (tv (idOf 746))
-                                                                (.Ssequence
-                                                                  (sk
-                                                                    (.Sassign
-                                                                      (aword
-                                                                        (ix sparse.id.«act»
-                                                                          (tv sparse.id.«bigpos»)))
-                                                                      (.Ebinop .Oand
-                                                                        (aword
-                                                                          (ix sparse.id.«act»
-                                                                            (tv sparse.id.«bigpos»)))
-                                                                        (.Eunop .Onotint
-                                                                          (nvBit
-                                                                            (ix sparse.id.«act»
-                                                                              (tv sparse.id.«bigpos»)))
-                                                                          tulong)
-                                                                        tulong)))
-                                                                  (.Ssequence
-                                                                    (addA (tv sparse.id.«v1»))
-                                                                    (sk
-                                                                      (.Sassign
-                                                                        (ix sparse.id.«act»
-                                                                          (tv sparse.id.«bigpos»))
-                                                                        (tv sparse.id.«v1»)))))
-                                                                .Sskip))))))))))))))))
-                                .Sskip))))))))))))))
-    (incr sparse.id.«i»))
+                    (.Sset
+                      (idOf 706)
+                      (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
+                  (.Sset sparse.id.«nactive» (tv (idOf 706))))
+                (.Sassign (ix sparse.id.«act» (tv sparse.id.«i»)) (ix sparse.id.«act» (tv (idOf 706)))))))
+          (.Ssequence
+            (.Ssequence
+              (.Ssequence
+                (sk
+                  (.Sset
+                    (idOf 707)
+                    (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
+                (.Sset sparse.id.«nactive» (tv (idOf 707))))
+              (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv (idOf 707)))))
+            (sk
+              (.Sset sparse.id.«trivsplit»
+                (.Ebinop .Ole (ix sparse.id.«ptn» (tv sparse.id.«isplit»)) (tv sparse.id.«level») tint))))))
+      (.Ssequence
+        (sk
+          (.Sassign
+            (aword (tv sparse.id.«isplit»))
+            (.Ebinop .Oand
+              (aword (tv sparse.id.«isplit»))
+              (.Eunop .Onotint (nvBit (tv sparse.id.«isplit»)) tulong)
+              tulong)))
+        (.Ssequence
+          (sk (mashS (tv sparse.id.«isplit»)))
+          (.Ssequence
+            (.Ssequence
+              (.Ssequence
+                (sk (.Sset (idOf 709) (tv sparse.id.«mv1»)))
+                (.Sset sparse.id.«mv1» (.Ebinop .Oadd (tv (idOf 709)) (ci 1 tint) tint)))
+              (.Sifthenelse
+                (.Ebinop .Oge (tv (idOf 709)) (ci 32000 tint) tint)
+                (.Ssequence
+                  (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear1Loop)
+                  (sk (.Sset sparse.id.«mv1» (ci 1 tint))))
+                .Sskip))
+            (.Ssequence
+              (sk (.Sset sparse.id.«hitcells» (ci 0 tint)))
+              (.Ssequence
+                (sk hitsS)
+                (.Ssequence shellS
+                  (.Ssequence shellStartLoop
+                    (.Ssequence shellPassesLoop
+                      (.Ssequence (sk (mashS (tv sparse.id.«hitcells»))) (sk divS))))))))))))
 
 abbrev mainLoop : statement :=
   (.Sloop
@@ -1632,100 +1513,7 @@ abbrev mainLoop : statement :=
               (.Sset (idOf 704) (.Ecast (.Ebinop .Olt (tv sparse.id.«numcells») (tv sparse.id.«n») tint) tbool)))
             (.Sset (idOf 704) (ci 0 tint))))
         (.Sifthenelse (tv (idOf 704)) .Sskip .Sbreak))
-      (.Ssequence
-        (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) firstLoop)
-        (.Ssequence
-          (.Ssequence
-            (sk
-              (.Sifthenelse
-                (.Ebinop .Olt (tv sparse.id.«i») (tv sparse.id.«nactive») tint)
-                (sk (.Sset (idOf 708) (.Ecast (.Ebinop .Olt (tv sparse.id.«i») (ci 10 tint) tint) tbool)))
-                (.Sset (idOf 708) (ci 0 tint))))
-            (.Sifthenelse
-              (tv (idOf 708))
-              (.Ssequence
-                (sk (.Sset sparse.id.«trivsplit» (ci 1 tint)))
-                (.Ssequence
-                  (sk (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv sparse.id.«i»))))
-                  (.Ssequence
-                    (.Ssequence
-                      (sk
-                        (.Sset
-                          (idOf 706)
-                          (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
-                      (.Sset sparse.id.«nactive» (tv (idOf 706))))
-                    (.Sassign (ix sparse.id.«act» (tv sparse.id.«i»)) (ix sparse.id.«act» (tv (idOf 706)))))))
-              (.Ssequence
-                (.Ssequence
-                  (.Ssequence
-                    (sk
-                      (.Sset
-                        (idOf 707)
-                        (.Ecast (.Ebinop .Osub (tv sparse.id.«nactive») (ci 1 tint) tint) tint)))
-                    (.Sset sparse.id.«nactive» (tv (idOf 707))))
-                  (.Sset sparse.id.«isplit» (ix sparse.id.«act» (tv (idOf 707)))))
-                (sk
-                  (.Sset sparse.id.«trivsplit»
-                    (.Ebinop .Ole (ix sparse.id.«ptn» (tv sparse.id.«isplit»)) (tv sparse.id.«level») tint))))))
-          (.Ssequence
-            (sk
-              (.Sassign
-                (aword (tv sparse.id.«isplit»))
-                (.Ebinop .Oand
-                  (aword (tv sparse.id.«isplit»))
-                  (.Eunop .Onotint (nvBit (tv sparse.id.«isplit»)) tulong)
-                  tulong)))
-            (.Ssequence
-              (sk (mashS (tv sparse.id.«isplit»)))
-              (.Ssequence
-                (.Ssequence
-                  (.Ssequence
-                    (sk (.Sset (idOf 709) (tv sparse.id.«mv1»)))
-                    (.Sset sparse.id.«mv1» (.Ebinop .Oadd (tv (idOf 709)) (ci 1 tint) tint)))
-                  (.Sifthenelse
-                    (.Ebinop .Oge (tv (idOf 709)) (ci 32000 tint) tint)
-                    (.Ssequence
-                      (.Ssequence (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong))) clear1Loop)
-                      (sk (.Sset sparse.id.«mv1» (ci 1 tint))))
-                    .Sskip))
-                (.Ssequence
-                  (sk (.Sset sparse.id.«hitcells» (ci 0 tint)))
-                  (.Ssequence
-                    (sk
-                      (.Sifthenelse
-                        (tv sparse.id.«trivsplit»)
-                        (.Ssequence
-                          (.Ssequence
-                            (.Ssequence
-                              (sk (.Sset (idOf 710) (tv sparse.id.«mv2»)))
-                              (.Sset sparse.id.«mv2» (.Ebinop .Oadd (tv (idOf 710)) (ci 1 tint) tint)))
-                            (.Sifthenelse
-                              (.Ebinop .Oge (tv (idOf 710)) (ci 32000 tint) tint)
-                              (.Ssequence
-                                (.Ssequence
-                                  (sk (.Sset sparse.id.«ij» (.Ecast (ci 0 tint) tulong)))
-                                  clear2Loop)
-                                (sk (.Sset sparse.id.«mv2» (ci 1 tint))))
-                              .Sskip))
-                          (.Ssequence
-                            (sk (.Sset sparse.id.«x» (ix sparse.id.«lab» (tv sparse.id.«isplit»))))
-                            (.Ssequence
-                              (sk
-                                (.Sset sparse.id.«ep»
-                                  (.Ebinop .Oadd (pi sparse.id.«e») (wx sparse.id.«v» (tv sparse.id.«x»)) (tptr tint))))
-                              (.Ssequence (sk (.Sset sparse.id.«di» (ix sparse.id.«d» (tv sparse.id.«x»)))) trivHitsLoop))))
-                        cellHitsLoop))
-                    (.Ssequence
-                      (sk (.Sset sparse.id.«h» (ci 1 tint)))
-                      (.Ssequence shellStartLoop
-                        (.Ssequence shellPassesLoop
-                          (.Ssequence
-                            (sk (mashS (tv sparse.id.«hitcells»)))
-                            (sk
-                              (.Sifthenelse
-                                (tv sparse.id.«trivsplit»)
-                                (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) trivDivLoop)
-                                (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) ntDivLoop)))))))))))))))
+      stepS)
     .Sskip)
 
 abbrev body : statement :=
