@@ -724,6 +724,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     /* set bucket[i] to # non-trivial neighbours of n.s. cell i */
 
     for (i = nnt; --i >= 0;) bucket[i] = 0;
+    for (i = 0; i < nnt; ++i) workperm[nnt+i] = lab[workperm[i]];
 
     for (v2 = 1; v2 < nnt; ++v2)
     {
@@ -732,10 +733,14 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
         {
             wlo = lab[i];
             wn = lab[i+1];
+            setword1 = 63 - SETBT(wlo);
+            setword2 = 63 - SETBT(wn);
+            wlo = SETWD(wlo);
+            wn = SETWD(wn);
             for (v1 = 0; v1 < v2; ++v1)
             {
-                gp = GRAPHROW(g,lab[workperm[v1]],m);
-                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))
+                gp = GRAPHROW(g,workperm[nnt+v1],m);
+                if (((gp[wlo] >> setword1) ^ (gp[wn] >> setword2)) & 1)
                 {
                     ++bucket[v1];
                     ++bucket[v2];
@@ -756,7 +761,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
         for (wn = m; workset[wn-1] == 0; --wn) {}
         for (v1 = 0; v1 < v2; ++v1)
         {
-            gp = GRAPHROW(g,lab[workperm[v1]],m);
+            gp = GRAPHROW(g,workperm[nnt+v1],m);
 #if  MAXM==1
             setword1 = *workset & *gp;
             setword2 = *workset & ~*gp;

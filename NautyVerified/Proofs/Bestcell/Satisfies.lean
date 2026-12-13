@@ -2,6 +2,7 @@ import NautyVerified.Proofs.Bestcell.Spec
 import NautyVerified.Proofs.Bestcell.Rows
 import NautyVerified.Proofs.Bestcell.Clear
 import NautyVerified.Proofs.Bestcell.Argmax
+import NautyVerified.Proofs.Bestcell.Reps
 
 /-!
 # `bestcell` meets its specification
@@ -261,25 +262,44 @@ theorem bestcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : p
       have hmod4 : Mod m1 m4 bP' bS' bB' := hmod3.trans (hf3.modB hu4 hk4)
       have hnnt4 : PTree.get id.nnt le4 = some (.Vint (ir (S.length : Int))) := by
         rw [ho4 _ (by decide) (by decide)]; exact hnnt3
+      -- the representatives above the starts
+      have hS2 : 2 * S.length ≤ n := by
+        have h2 : 2 * (starts' ptn level n).length ≤ n - 0 :=
+          starts_len2 hpre.psize hpre.plast n 0 (by omega)
+        rw [hSd] at h2; omega
+      wp_step
+      refine wp_reps hf4 (hw3.unch hu4 hf.dPB) hwS hSn hS2 hnnt4 ?_
+      intro le4' m4' hw4 hu4' hk4' ho4'
+      have hf4' := (hf4.unch (m' := m4') (hu4'.mono fun _ hz => .inl hz)).temps (le' := le4')
+        fun x hx => ho4' x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      have hmod4' : Mod m1 m4' bP' bS' bB' := hmod4.trans (hf4.modP hu4' hk4')
+      have hnnt4' : PTree.get id.nnt le4' = some (.Vint (ir (S.length : Int))) := by
+        rw [ho4' _ (by decide)]; exact hnnt4
+      have hwS4 : ∀ k < S.length, repW wv3 lab S S.length k = .Vint (ir (S[k]! : Int)) :=
+        fun k hk => by rw [repW_lo _ _ _ _ hk]; exact hwS k hk
+      have hwR4 : ∀ k < S.length, repW wv3 lab S S.length (S.length + k) =
+          .Vint (ir (lab[S[k]!]! : Int)) := fun k hk => repW_hi _ _ _ hk
+      simp only [E0_append]
       -- the joined-cell counts
       wp_step
-      refine wp_rows hf4 ((hw3.unch hu4 hf.dPB)) hwS hSn ((hws.unch hu3 hf.dPS.symm).unch hu4 hf.dSB)
-        hb4 hbv4 hSlen hS1 hSp hnnt4 ?_
+      refine wp_rows hf4' hw4 hwS4 hSn hwR4 hS2
+        (((hws.unch hu3 hf.dPS.symm).unch hu4 hf.dSB).unch hu4' hf.dPS.symm)
+        (hb4.unch hu4' hf.dPB.symm) hbv4 hSlen hS1 hSp hnnt4' ?_
       intro le5 m5 bv5 hb5 hbv5 hu5 hk5S hk5B ho5
-      have hf5 := (hf4.unch (m' := m5) (hu5.mono fun _ hz => .inr hz)).temps (le' := le5)
+      have hf5 := (hf4'.unch (m' := m5) (hu5.mono fun _ hz => .inr hz)).temps (le' := le5)
         fun x hx => ho5 x (by
           unfold RowT PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
           (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      have hmod5 : Mod m1 m5 bP' bS' bB' := hmod4.trans
+      have hmod5 : Mod m1 m5 bP' bS' bB' := hmod4'.trans
         ⟨hu5.mono fun _ hz => .inr hz,
           Keep.unch hu5 (by rintro (h | h); exact hf.dPS h; exact hf.dPB h), hk5S, hk5B⟩
       have hnnt5 : PTree.get id.nnt le5 = some (.Vint (ir (S.length : Int))) := by
-        rw [ho5 _ (by unfold RowT PairT; decide) (by decide)]; exact hnnt4
+        rw [ho5 _ (by unfold RowT PairT; decide) (by decide)]; exact hnnt4'
       -- the argmax
       simp only [E0_append]
       have hbnd := rows_bound (n := n) ⟨grows⟩ lab ptn level S.toArray S.length S.length hS1
-      refine wp_argmax hf5 ((hw3.unch hu4 hf.dPB).unch hu5 (by
-          rintro (h | h); exact hf.dPS h; exact hf.dPB h)) hwS hSlen hS1 hb5 hbv5
+      refine wp_argmax hf5 (hw4.unch hu5 (by
+          rintro (h | h); exact hf.dPS h; exact hf.dPB h)) hwS4 hSlen hS1 hb5 hbv5
         (fun x => by have := hbnd x; split at this <;> omega) hnnt5 ?_
       refine ⟨rfl, ?_, post m5 hmod5⟩
       have hS0' : (startsOf (cells.go ptn level n (n - 0) 0)).length ≠ 0 := by

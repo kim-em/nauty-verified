@@ -1891,3 +1891,169 @@ Guard logs are now written by `.lake/tools/guards.sh TAG`. It refuses to start i
 The per-tag scripts are retired, and all existing guard logs are read-only. `guard-sv-dense.log`
 had already been overwritten by a later usage error, so the sgscan dense evidence is
 `guard-d8-dense.log`, whose ELF is byte-identical.
+
+## Round after bcpair
+
+### Profile at bcpair and sgscan
+
+One pass over the 149 corpus, Mcycles, via `counters/profile.py`. gcc is `gcc -O2` of the same
+`c/opt` sources (`.lake/gcc/dense-bp`; the sparse sources are unchanged since sgscan, so the
+sparse gcc column is `.lake/gcc/sparse-sv`). gcc inlines `refine_trivial` into `refine`,
+`bestcell` into `targetcell`, and the sparse helpers into their callers.
+
+| Dense function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 32218 | 28202 |
+| refine + refine_trivial | 22719 | 20846 |
+| bestcell (gcc: in targetcell) | 3777 | 2485 |
+| isautom | 3104 | 2642 |
+| permset | 509 | 452 |
+| cheapautom | 423 | 327 |
+| nv_read + nv_write | 754 | 587 |
+
+| Sparse function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 10882 | 9001 |
+| refine_sg + hits + trivhits + sortints | 5669 | 4685 |
+| bestcell_sg + count (gcc: in targetcell_sg) | 1838 | 1483 |
+| nv_write | 938 | 678 |
+| cheapautom_sg + isautom_sg | 733 | 630 |
+
+### Candidates measured and not taken
+
+Against the bcpair guard (dense) or the sgscan guard (sparse), 3 rounds, total / paired
+geomean cycles:
+
+| Candidate | Change | Cycles |
+| --- | --- | --- |
+| rs2 | refine: the two-member count as a loop over the cell | 0.973 / 0.969 |
+| rs3, rs4, rs8 | refine: count cells of up to 3, 4, 8 members by bit tests | 0.974, 0.956, 0.947 |
+| rt3 | refine: unrolled three-member count | 0.981 / 0.980 |
+| tb1, tb2 | refine_trivial: branch-free partition step (`b ? x : y`) | 0.729, 0.730 |
+| tp1 | refine_trivial: pass the row pointer, drop unused arguments | 0.980 / 0.987 |
+| sa1, sa2 | refine_sg: hoist `vmark2`/`vmark2_val` in the trivial split | 1.006, 0.997 (sparse) |
+| bc1 | bestcell_sg_count: load `hts[k]` once | 1.008 / 1.005 (sparse) |
+
+The `refine` per-member bit tests lose to the word-window popcount, and an extra live value
+(`v3`) costs more than it saves. The branch-free partition is much slower: membership is well
+predicted, and the select adds a dependency on the load of `lab[c2]`. The hot loops of the
+sparse helpers are bound by dependent loads (`cst[j]`, then `vm[k]`; `nn[*ep]`, then `hts[k]`).
+
+### bestcell representatives and shift-xor test: `bcrep` (3f3fa77, guarded)
+
+The bestcell row loops did `lab[workperm[v1]]` per row (two dependent loads), and the pair test
+reloaded `bit[]` and recomputed `a >> 6`, `a & 63` per row (CompCert does no loop-invariant code
+motion). `bcrep`:
+
+```c
+for (i = nnt; --i >= 0;) bucket[i] = 0;
+for (i = 0; i < nnt; ++i) workperm[nnt+i] = lab[workperm[i]];
+...
+    wlo = lab[i];
+    wn = lab[i+1];
+    setword1 = 63 - SETBT(wlo);
+    setword2 = 63 - SETBT(wn);
+    wlo = SETWD(wlo);
+    wn = SETWD(wn);
+    for (v1 = 0; v1 < v2; ++v1)
+    {
+        gp = GRAPHROW(g,workperm[nnt+v1],m);
+        if (((gp[wlo] >> setword1) ^ (gp[wn] >> setword2)) & 1) { ++bucket[v1]; ++bucket[v2]; }
+    }
+...
+/* window path: gp = GRAPHROW(g,workperm[nnt+v1],m); */
+```
+
+Every nontrivial cell has at least two members, so `2*nnt <= n` and the copies fit in
+`workperm`.
+
+| Candidate | Change | Cycles (3 rounds) |
+| --- | --- | --- |
+| bh1 | bcpair plus hoisted masks `bit[a & 63]`, word indices | 1.011 / 1.008 |
+| bh3 | bcpair plus the shift-xor test | 1.018 / 1.013 |
+| bh7 | bcpair plus the representatives only | 1.001 / 0.999 |
+| bh6 | bh1 plus representatives | 1.014 / 1.010 |
+| **bh4 = bcrep** | bh3 plus representatives | 1.027 / 1.021 |
+| bh5 | bh4 storing `lab * m` (needs an `n*m` bound) | 1.029 / 1.022 |
+| bh8 | bh4 accumulating `bucket[v2]` in a local | 1.025 / 1.019 |
+
+Counts of the guarded ELF against `guard-bp-dense`, 5 rounds, total / paired geomean:
+
+| Instructions | Cycles | User time |
+| --- | --- | --- |
+| 1.029 / 1.021 | 1.028 / 1.021 | 1.051 / 1.071 |
+
+Outputs match on 214 of 214 inputs (`.lake/p2/cmp.sh`).
+
+The proof:
+
+- `Proofs/Bestcell/Reps.lean`:
+  - `starts_len2`: from `c`, `2 * |starts| <= n - c`.
+  - `repW` is `workperm` after the copy loop.
+  - `wp_reps`: the copy loop.
+- `Frame.lean`: `eval_rep` reads `workperm[nnt + v1]` as `lab[S[v1]]`.
+- `PairB.lean`:
+  - `shift_xor_test`: `((x >> (63-a)) ^ (y >> (63-b))) & 1 != 0` iff `x.getMsbD a != y.getMsbD b`.
+  - `wp_testB` evaluates the two row words and the shifts (`bv64_shru`), then uses `SetRep`.
+- `Rows.lean`:
+  - `eval_sw` and `eval_wd` cover the four new assignments on the pair path.
+  - The pair, window and row lemmas take `hwR`, `hS2` and the `nnt` temporary instead of
+    reading `lab[workperm[v1]]`.
+- `Satisfies.lean`: `wp_reps` runs between the bucket clear and the row loop.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-br-dense/dense` | `5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88` |
+| `.lake/guard-br-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` (= sgscan) |
+
+Both guards print "Full C proof passed", with `candidateCertified` depending on [propext,
+Classical.choice, Quot.sound]. The alignment check passes (76 and 96 lines). The guarded dense
+ELF is byte-identical to the measured `bh4` build, and its output matches `guard-bp-dense` on
+all 214 inputs. `c_guard.py` now defaults to `--candidate bcrep`.
+
+## Round after bcrep
+
+### Loop-depth-weighted spill costs (prototype, not taken)
+
+The allocator's spill cost is flat: every op, load, store or condition use costs 10, a move
+costs 1 (`Allocator/Analyses.lean` `instructionCosts`, as in CompCert 3.17). The prototype
+[rap/Weighted.lean.in](rap/Weighted.lean.in) multiplies each amount by `B^min(depth, 6)`.
+`depth` is the number of natural loops that contain the instruction's XTL block. The loops come
+from the back edges of a DFS from the entry, merged per header. `accesses`, which the George
+small-use test reads, stays flat. Only `instructionCosts`, `instructionInterference`,
+`buildInterference`, `findColoring`, `allocationRounds`, `allocate` and `regalloc` are copied
+(namespace `CompCert4Lean.Allocator.Rap`). Coloring, spilling and emission are the stock
+definitions. [rap/build.py](rap/build.py) splices it into `explore.build` as the
+`passCompileJson` slot, with `Build.config` and `Build.inlining`. With `--flat` (the stock
+allocator) it reproduces both guards byte for byte (`5b36681e…`, `63b70ffd…`).
+
+Static `N(%rsp)` loads, guard → B = 8 ([rap/spills.py](rap/spills.py)): refine 104 → 143,
+refine_trivial 14 → 18, bestcell 11 → 13, refine1 30 → 45; refine_sg 135 → 163, refine_sg_hits
+14 → 13, trivhits 4 → 4, bestcell_sg 11 → 11. The extra static reloads are on the paths outside
+the loops.
+
+Counts against `guard-br-dense` and `guard-br-sparse`, 5 rounds, total / paired geomean:
+
+| B | Dense instructions | Dense cycles | Sparse instructions | Sparse cycles |
+| --- | --- | --- | --- | --- |
+| 3 | 1.026 / 1.020 | 1.002 / 0.999 | 1.008 / 1.014 | 1.010 / 1.010 |
+| 8 | 1.038 / 1.030 | 1.000 / 0.992 | 1.008 / 1.015 | 1.007 / 1.013 |
+| 16 | 1.038 / 1.030 | 0.999 / 0.990 | 1.008 / 1.015 | 0.995 / 1.007 |
+
+Profile, B = 8 against the guard, Mcycles per corpus pass: refine 13754 → 13991, refine_trivial
+8732 → 8380, bestcell 2909 → 2987; refine_sg 2689 → 2734, refine_sg_hits 1839 → 1754, trivhits
+738 → 684. Dense executes 3.8% fewer instructions but takes as many cycles. The reloads it
+removes are L1 hits off the critical path, and the loops are bound by dependent loads. Even
+taking the better allocator per function, the gain is about 1.1% dense and 1.6% sparse. That is
+under the 1.02× threshold, so the certificate work is not started.
+
+Certificate cost, had it passed: the coloring replay (`ColorWork*`, `Assign*`, the worklist and
+start certificates) takes the `Interference` graph as data and carries over. What changes is the
+graph walk: `GraphActions.costs` is a hand copy of `instructionCosts` with fixed amounts, and
+`GraphWalk`/`GraphCertificate` unfold `buildInterference`. Those need a weight argument plus a
+kernel check of `loopDepths f = d`. Also needed: renames in about 5 round and coloring modules,
+the oracle swap in about 13 files, and a rerun of all 216 certificate modules (at least 12 min
+wall). `scripts/staged_allocation_modules.py` hard-codes round counts, and `SparseAllocation/RefineSg`
+asserts `firstSpills.size = 18`, so both need updating by hand. The generator itself (the
+`certify_*_allocation` commands) runs the oracle at elaboration time, so it is generic apart from
+these points.

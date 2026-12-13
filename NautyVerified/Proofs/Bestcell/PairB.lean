@@ -7,10 +7,11 @@ import HexGraphIso.Nauty.Equitable.Basic
 
 For a cell `{lab[s], lab[s+1]}` the optimized `bestcell` (track 1, candidate `bcpair`) does
 not build the cell's set: a row splits the cell exactly when it holds one of `a = lab[s]` and
-`b = lab[s+1]` and not the other (`pairCell_test`), tested as
-`ISELEMENT(gp, a) != ISELEMENT(gp, b)`. If `a = b` both tests agree, as the set `{a}` is never
-split. `wp_pairsB`: the loop over `v1 < v2` with that test is the fold of `rowStep` over the
-cell's set, as `wp_pairs` is for the word loop.
+`b = lab[s+1]` and not the other (`pairCell_test`). If `a = b` both tests agree, as the set
+`{a}` is never split. Candidate `bcrep` tests it with one shift and xor,
+`((gp[a>>6] >> (63-(a&63))) ^ (gp[b>>6] >> (63-(b&63)))) & 1` (`shift_xor_test`), and reads
+the row index from `workperm[nnt+v1]` (`eval_rep`). `wp_pairsB`: the loop over `v1 < v2` with
+that test is the fold of `rowStep` over the cell's set, as `wp_pairs` is for the word loop.
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -89,6 +90,35 @@ theorem rowStep_eqB {S : List Nat} {W : VSet n} {B : Array Nat} {j v2 a b : Nat}
   · rw [ite_eq_left hc, ite_eq_left ((hcond _).2 hc)]; rfl
   · rw [ite_eq_right hc, ite_eq_right (fun h => hc ((hcond _).1 h))]
 
+/-! ## The shift-and-xor test -/
+
+theorem and_one_ne_zero (z : BitVec 64) : (z &&& 1#64 ≠ 0) ↔ z.getLsbD 0 = true := by
+  constructor
+  · intro h
+    apply Classical.byContradiction
+    intro hz
+    apply h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [BitVec.getLsbD_and]
+    by_cases h0 : i = 0
+    · subst h0; simp at hz; simp [hz]
+    · simp [BitVec.getLsbD_one, h0]
+  · intro hz h
+    have := congrArg (fun y => y.getLsbD 0) h
+    simp only [BitVec.getLsbD_and, BitVec.getLsbD_one, hz] at this
+    simp at this
+
+/-- Bit `a` of `x` (counting from the top, as nauty's `bit[]` does) differs from bit `b` of `y`
+exactly when the low bit of `(x >> (63 - a)) ^ (y >> (63 - b))` is set. -/
+theorem shift_xor_test (x y : BitVec 64) {a b : Nat} (ha : a < 64) (hb : b < 64) :
+    (((x >>> (63 - a)) ^^^ (y >>> (63 - b))) &&& 1#64 ≠ 0) ↔ x.getMsbD a ≠ y.getMsbD b := by
+  rw [and_one_ne_zero, BitVec.getLsbD_xor, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_ushiftRight,
+    BitVec.getMsbD_eq_getLsbD, BitVec.getMsbD_eq_getLsbD]
+  simp only [Nat.add_zero, show a < 64 from ha, show b < 64 from hb, decide_true, Bool.true_and,
+    show 64 - 1 - a = 63 - a by omega, show 64 - 1 - b = 63 - b by omega]
+  cases x.getLsbD (63 - a) <;> cases y.getLsbD (63 - b) <;> simp
+
 theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
@@ -99,8 +129,10 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
     {u a b : Nat} (hu : u < n) (ha : a < n) (hb' : b < n)
     (hgp : PTree.get id.gp le =
       some (.Vptr bg (ptrTo (intOfZ (Ptrofs.unsigned gofs)) 8 (M * u))))
-    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir a)))
-    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir b)))
+    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir ((a / 64 : Nat) : Int))))
+    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir ((b / 64 : Nat) : Int))))
+    (hs1 : PTree.get id.sw1 le = some (.Vlong (lr ((63 - a % 64 : Nat) : Int))))
+    (hs2 : PTree.get id.sw2 le = some (.Vlong (lr ((63 - b % 64 : Nat) : Int))))
     (hQ : ∀ m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x = .Vint (ir ((if grows[u]!.mem a ≠ grows[u]!.mem b then bumped B j v2
         else B)[x]! : Int))) →
@@ -111,30 +143,51 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
   have hnM := h.nM
   have hrow := h.graph.row hu
   have hrep := setRep_row h hu
-  have hea := Set.eval_isElement (e := empty_env) (le := le) (s := id.gp)
-    (bitId := id.bit) (a := tv Source.dense.id.wlo) hrow (by omega) hgp
-    (by simp only [Exec.evalExpr]; exact hav) rfl (by omega) (by omega) h.bit rfl find_naugraphBit
-  have heb := Set.eval_isElement (e := empty_env) (le := le) (s := id.gp)
-    (bitId := id.bit) (a := tv Source.dense.id.wn) hrow (by omega) hgp
-    (by simp only [Exec.evalExpr]; exact hbvv) rfl (by omega) (by omega) h.bit rfl find_naugraphBit
-  rw [hrep.2 a (by omega)] at hea
-  rw [hrep.2 b (by omega)] at heb
+  have hwa := Set.eval_word (e := empty_env) (le := le) hrow (by omega) id.gp hgp
+    (tv Source.dense.id.wlo) (a / 64) (by omega) hav rfl
+  have hwb := Set.eval_word (e := empty_env) (le := le) hrow (by omega) id.gp hgp
+    (tv Source.dense.id.wn) (b / 64) (by omega) hbvv rfl
+  have hsa : (bv64 (lr ((63 - a % 64 : Nat) : Int))).toNat = 63 - a % 64 := by
+    simp only [lr, bv64_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+  have hsb : (bv64 (lr ((63 - b % 64 : Nat) : Int))).toNat = 63 - b % 64 := by
+    simp only [lr, bv64_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
   simp only [testB]
   wp_step; wp_step
   apply wp_if_eval
-  simp only [Exec.evalExpr] at hea heb ⊢
-  rw [hea, heb]
-  have key : ∀ p q : Bool, Cfrontend.Cop.sem_binary_operation ge.genv_cenv .One
-      (if p = true then Vtrue else Vfalse) tint (if q = true then Vtrue else Vfalse) tint m =
-      some (if p ≠ q then Vtrue else Vfalse) := by
-    intro p q; cases p <;> cases q <;> rfl
-  simp only [Val.of_bool, typeof]
-  rw [key]
+  simp only [Exec.evalExpr] at hwa hwb ⊢
+  rw [hwa, hwb, hs1, hs2]
+  simp only [typeof, cop]
+  have shrL : ∀ x y : Lib.Integers.int64, Lib.Integers.Int64.ltu y Lib.Integers.Int64.iwordsize = true →
+      Cfrontend.Cop.sem_binary_operation ge.genv_cenv .Oshr (.Vlong x) tulong (.Vlong y) tulong m =
+        some (.Vlong (Lib.Integers.Int64.shru x y)) := by
+    intro x y hy
+    simp only [Cfrontend.Cop.sem_binary_operation, Cfrontend.Cop.sem_shr, Cfrontend.Cop.sem_shift]
+    rw [show Cfrontend.Cop.classify_shift tulong tulong = .shift_case_ll .Unsigned from rfl]
+    simp only [hy, ite_true]
+  have hw64 : (bv64 Lib.Integers.Int64.iwordsize).toNat = 64 := rfl
+  have hya : Lib.Integers.Int64.ltu (lr ((63 - a % 64 : Nat) : Int)) Lib.Integers.Int64.iwordsize = true := by
+    rw [bv64_ltu, hsa, hw64]; exact decide_eq_true (by omega)
+  have hyb : Lib.Integers.Int64.ltu (lr ((63 - b % 64 : Nat) : Int)) Lib.Integers.Int64.iwordsize = true := by
+    rw [bv64_ltu, hsb, hw64]; exact decide_eq_true (by omega)
+  rw [shrL _ _ hya, shrL _ _ hyb]
+  simp only [cop]
+  rw [cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]
+  have hcond : (!Lib.Integers.Int64.eq (Lib.Integers.Int64.and (Lib.Integers.Int64.xor
+      (Lib.Integers.Int64.shru (gw (M * u + a / 64)) (lr ((63 - a % 64 : Nat) : Int)))
+      (Lib.Integers.Int64.shru (gw (M * u + b / 64)) (lr ((63 - b % 64 : Nat) : Int)))) (lr 1))
+      Lib.Integers.Int64.zero) = decide (grows[u]!.mem a ≠ grows[u]!.mem b) := by
+    rw [bv64_eq, bv64_and, bv64_xor, bv64_shru, bv64_shru, hsa, hsb, bv64_zero,
+      show bv64 (lr 1) = 1#64 from rfl, ← hrep.2 a (by omega), ← hrep.2 b (by omega)]
+    simp only [SetwordsMem]
+    have key := shift_xor_test (bv64 (gw (M * u + a / 64))) (bv64 (gw (M * u + b / 64)))
+      (Nat.mod_lt a (by decide)) (Nat.mod_lt b (by decide))
+    rw [Bool.eq_iff_iff]
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
+    exact key.trans decide_eq_true_iff.symm
+  rw [hcond]
   by_cases hc : grows[u]!.mem a ≠ grows[u]!.mem b
-  · rw [ite_eq_left hc]
-    simp only [Vtrue, cop,
-      show Lib.Integers.Int.eq Lib.Integers.Int.one Lib.Integers.Int.zero = false from rfl,
-      Bool.not_false]
+  · rw [decide_eq_true hc]
+    simp only [↓reduceIte]
     wp_step
     refine wp_bump h hb id.v1 j B[j]! (by omega) hv1v (hbv j (by omega)) ?_
     intro m1 hb1 hu1 hk1
@@ -146,10 +199,8 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
     refine hQ m2 _ hb2 (fun x hx => ?_) (hu1.trans hu2) (hk1.trans hk2)
     rw [ite_eq_left hc]
     exact bumped_get B hbv (by omega) (by omega) hv2 hx
-  · rw [ite_eq_right hc]
-    simp only [Vfalse, cop,
-      show Lib.Integers.Int.eq Lib.Integers.Int.zero Lib.Integers.Int.zero = true from rfl,
-      Bool.not_true]
+  · rw [decide_eq_false hc]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     apply wp_skip
     refine hQ m bv hb (fun x hx => ?_) (Unch.refl _ _) (Keep.refl _ _)
     rw [ite_eq_right hc]; exact hbv x hx
@@ -157,11 +208,15 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
 theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
-    (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    (hSn : ∀ k < S.length, S[k]! < n)
     {W : VSet n} {a b : Nat} (ha : a < n) (hb' : b < n)
     (hcond : ∀ r : VSet n, (¬ W.interIsEmpty r = true ∧ ¬ W.subset r = true) ↔ r.mem a ≠ r.mem b)
-    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir a)))
-    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir b)))
+    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir ((a / 64 : Nat) : Int))))
+    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir ((b / 64 : Nat) : Int))))
+    (hs1 : PTree.get id.sw1 le = some (.Vlong (lr ((63 - a % 64 : Nat) : Int))))
+    (hs2 : PTree.get id.sw2 le = some (.Vlong (lr ((63 - b % 64 : Nat) : Int))))
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {j v2 : Nat} (hj : j < v2) (hv2 : v2 < S.length)
@@ -179,14 +234,12 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
   have hu : lab[S[j]!]! < n := h.lsmall _ hjS
   let u := lab[S[j]!]!
   let baseg := intOfZ (Ptrofs.unsigned gofs)
-  have ewp := eval_wp h hw (tv id.v1) j (by omega) hv1v rfl
-  rw [hwS j (by omega)] at ewp
-  have hlab := eval_lab h (gat id.wp (tv id.v1)) S[j]! hjS ewp rfl
-  have hrowg : Exec.evalExpr ge empty_env le m (row id.g (labAt (gat id.wp (tv id.v1)))) =
+  have hlab := eval_rep h hw hwR hS2 hnnt (show j < S.length by omega) hv1v
+  have hrowg : Exec.evalExpr ge empty_env le m (row id.g (repAt (tv id.v1))) =
       some (.Vptr bg (ptrTo baseg 8 (M * u))) := by
     have e1 : Exec.evalExpr ge empty_env le m (.Ecast (Set.pv id.g) (tptr tulong)) =
         some (.Vptr bg gofs) := by simp only [Exec.evalExpr, h.hg, typeof, cop]
-    have e3 : Exec.evalExpr ge empty_env le m (.Ecast (labAt (gat id.wp (tv id.v1))) tulong) =
+    have e3 : Exec.evalExpr ge empty_env le m (.Ecast (repAt (tv id.v1)) tulong) =
         some (.Vlong (lr (u : Int))) := by
       rw [Exec.evalExpr, hlab]
       simp only [typeof, cop]
@@ -206,7 +259,8 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
   refine wp_testB hf1 hb hbv (by omega) hj (by omega)
     (by rw [temps_gso _ _ (by decide)]; exact hv1v) (by rw [temps_gso _ _ (by decide)]; exact hv2v)
     hu ha hb' (temps_gss _ _ _) (by rw [temps_gso _ _ (by decide)]; exact hav)
-    (by rw [temps_gso _ _ (by decide)]; exact hbvv) ?_
+    (by rw [temps_gso _ _ (by decide)]; exact hbvv) (by rw [temps_gso _ _ (by decide)]; exact hs1)
+    (by rw [temps_gso _ _ (by decide)]; exact hs2) ?_
   intro m2 bv2 hb2 hbv2 hu2 hk2
   refine hQ le1 m2 bv2 hb2 (fun x hx => ?_) hu2 hk2 fun x hx => temps_gso _ _ hx
   rw [hbv2 x hx, rowStep_eqB hcond]
@@ -217,11 +271,15 @@ def PairBT (x : Common.AST.ident) : Prop := x ≠ id.v1 ∧ x ≠ id.gp
 theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
-    (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    (hSn : ∀ k < S.length, S[k]! < n)
     {W : VSet n} {a b : Nat} (ha : a < n) (hb' : b < n)
     (hcond : ∀ r : VSet n, (¬ W.interIsEmpty r = true ∧ ¬ W.subset r = true) ↔ r.mem a ≠ r.mem b)
-    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir a)))
-    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir b)))
+    (hav : PTree.get Source.dense.id.wlo le = some (.Vint (ir ((a / 64 : Nat) : Int))))
+    (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir ((b / 64 : Nat) : Int))))
+    (hs1 : PTree.get id.sw1 le = some (.Vlong (lr ((63 - a % 64 : Nat) : Int))))
+    (hs2 : PTree.get id.sw2 le = some (.Vlong (lr ((63 - b % 64 : Nat) : Int))))
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {v2 : Nat} (hv2 : v2 < S.length)
@@ -254,9 +312,12 @@ theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
   · rintro k le' m' hk ⟨-, hv1, bv', hbA, hbv', hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
       fun x hx => ho x (by unfold PairBT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_pairB hf (hw.unch hu h.dPB) hwS hSn ha hb' hcond
+    refine wp_pairB hf (hw.unch hu h.dPB) hwR hS2
+      (by rw [ho _ (by unfold PairBT; decide)]; exact hnnt) hSn ha hb' hcond
       (by rw [ho _ (by unfold PairBT; decide)]; exact hav)
-      (by rw [ho _ (by unfold PairBT; decide)]; exact hbvv) hbA
+      (by rw [ho _ (by unfold PairBT; decide)]; exact hbvv)
+      (by rw [ho _ (by unfold PairBT; decide)]; exact hs1)
+      (by rw [ho _ (by unfold PairBT; decide)]; exact hs2) hbA
       (fun x hx => by rw [hRs] at hx; exact hbv' x hx) (by rw [hRs]; exact hBs) hSlen hk hv2 hv1
       (hv2' le' ho) ?_
     intro le2 m2 bv2 hb2 hbv2 hu2 hk2 ho2
