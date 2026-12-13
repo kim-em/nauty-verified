@@ -30,6 +30,7 @@ structure ProPush (t : MachineData) (X : Mem 64 → Prop) (s : MachineData) : Pr
   r14 : s.regs.r14 = t.regs.rdx
   r15 : s.regs.r15.toBitVec.setWidth 32 = t.regs.rcx.toBitVec.setWidth 32
   r8 : s.regs.r8 = t.regs.r8
+  rsi : s.regs.rsi = t.regs.rsi
 
 /-- `SysV.Call`'s reservation as the callees' stack and the frame (values unknown). -/
 theorem pro_frame_intro {m : Mem 64} {r : BitVec 64} {ra : Int64} {Y : Mem 64 → Prop}
@@ -74,6 +75,7 @@ structure ProArgs (t : MachineData) (L : SgLoc) (n M : Nat) (X : Mem 64 → Prop
   r15 : s.regs.r15.toBitVec.setWidth 32 = t.regs.rcx.toBitVec.setWidth 32
   rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 n
   rbx : s.regs.rbx.toBitVec.setWidth 32 = BitVec.ofNat 32 M
+  rsi : s.regs.rsi = t.regs.rsi
 
 theorem stackInt_elim {m : Mem 64} {a : BitVec 64} {x : Int} {F : Mem 64 → Prop}
     (h : m =⋆ StackInt a x ⋆ F) :
@@ -187,7 +189,7 @@ theorem pro_push (t : MachineData) (X : Mem 64 → Prop) (fr0 : RSF → Int)
   clear_value vsp
   subst hvsp
   refine .done _ ⟨rfl, rfl, hdf, ⟨hrom.1, hab5⟩, ⟨_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, hm5⟩, rfl, rfl, rfl, rfl,
-    ?_, rfl⟩
+    ?_, rfl, rfl⟩
   all_goals try (simp [setF]; done)
   apply BitVec.eq_of_toNat_eq
   simp
@@ -297,7 +299,7 @@ theorem pro_args (t : MachineData) (X : Mem 64 → Prop) (s : MachineData) (L : 
     (by kaddr; rw [hrsp, show BitVec.ofInt 64 (Int64.toInt 104) = 104#64 from rfl] <;> simp only [RSF.off] <;> bv_omega) rfl
   clear hA
   refine .done _ ⟨rfl, hrsp, hP.df, ⟨hP.rom.1, hab4⟩, ⟨_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, hm4⟩,
-    hP.r12, hP.r11, hP.r14, hP.r15, ?_, ?_⟩
+    hP.r12, hP.r11, hP.r14, hP.r15, ?_, ?_, hP.rsi⟩
   all_goals try (simp [setF, hsv.rbx, hsv.rbp, hsv.r12, hsv.r13, hsv.r14, hsv.r15]; done)
   all_goals try (simp only [setF, ↓reduceIte, reduceCtorEq, BitVec.ofInt_toInt, ofNat_toNat_bv,
     RSF.width, ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_natCast, BitVec.ofNat_toNat,

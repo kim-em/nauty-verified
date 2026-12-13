@@ -179,8 +179,8 @@ structure Fixed (t : MachineData) (P : RP) : Prop where
   b4 : 0 ≤ P.b .work4 ∧ P.b .work4 + 4 * P.c4 ≤ 2 ^ 47
   bm1 : 0 ≤ P.b .vmark1 ∧ P.b .vmark1 + 2 * P.mc1 ≤ 2 ^ 47
   bm2 : 0 ≤ P.b .vmark2 ∧ P.b .vmark2 + 2 * P.mc2 ≤ 2 ^ 47
-  /-- the sizes the code compares unsigned are small -/
-  szs : ∀ f, P.b f < 2 ^ 62 ∧ 0 ≤ P.b f
+  /-- the sizes the code compares unsigned are small (`snwork`'s pair is the caller's) -/
+  szs : ∀ f, f ≠ .snworkSz → f ≠ .snwork → P.b f < 2 ^ 62 ∧ 0 ≤ P.b f
 
 /-- The machine in the body: `rsp` at the frame, `df` clear, `bit[]` in read-only memory. -/
 structure Mach (t : MachineData) (P : RP) (s : MachineData) : Prop where
@@ -242,6 +242,9 @@ structure Rep (P : RP) (V : BV) (t : RefineSt P.n) : Prop where
   queue : ∀ i < t.queue.size, V.w2 i = (t.queue[i]! : Int)
   nactive : BitVec.ofInt 32 (V.fr .s24) = BitVec.ofNat 32 t.queue.size
   marks : MarksOk P V
+  /-- The `ptn` values fit in a signed 32-bit int (Clight `Rep.ptnSmall`): the scans compare
+  them with `level` as signed numbers. -/
+  ptnSmall : ∀ i < P.n, t.ptn[i]! < 2147483648
 
 /-- The facts about `t` the machine code needs: the working-state invariant, the cell budget
 (Clight `Budget`), the code in `MASH` range. -/
@@ -383,19 +386,21 @@ structure ProOut (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet
 /-- **The prologue** (directives 0-115 and the out-of-line `free` blocks 311-316, 1239-1266):
 `DYNALLOC1` of work1..work4 (`free`, `nauty_zalloc`; `alloc_error` at 1367/1543 unreached:
 `nauty_zalloc`'s post gives `p ≠ 0`) and `PREPAREMARKS1/2` inlined (a reallocated mark array
-gets stamp `32000`). `snwork`'s pair is untouched. -/
+gets stamp `32000`). `snwork`'s pair is untouched. In the process (the callees are
+`ProcSpec`s; `nauty_zalloc` reaches `mmap`), continuation form as dense `Fn/Refine/State.lean`. -/
 def SegPrologue : Prop :=
   ∀ {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc) (M : Nat) (pl pp : BitVec 64)
     (level : Nat) (pnc pcnt pact pcode : BitVec 64) (lab ptn : Array Nat) (active : VSet n)
-    (numcells : Nat) (snSz sn : Int) (R : Mem 64 → Prop) (ra : Int64) (t : MachineData),
+    (numcells : Nat) (snSz sn : Int) (R : Mem 64 → Prop) (ra : Int64) (os : OS)
+    (t : MachineData) (Q : Proc → Prop),
     RPre G sg L M pl pp level pnc pcnt pact pcode lab ptn active numcells snSz sn R ra t →
-    Eventually (step1 sparseProg.toExecutable)
-      (fun s' => s'.pc = sA 116 ∧ ∃ (b : NausparseF → Int) (V : BV),
-        b .snworkSz = snSz ∧ b .snwork = sn ∧
-        Fixed t (mkP G sg L M pl pp level pnc pcnt pact pcode R ra t b) ∧
-        ProOut t (mkP G sg L M pl pp level pnc pcnt pact pcode R ra t b) lab ptn active
-          numcells V s'.data)
-      ⟨t, sA 0⟩
+    (∀ (b : NausparseF → Int) (V : BV) (s : MachineData),
+      b .snworkSz = snSz → b .snwork = sn →
+      Fixed t (mkP G sg L M pl pp level pnc pcnt pact pcode R ra t b) →
+      ProOut t (mkP G sg L M pl pp level pnc pcnt pact pcode R ra t b) lab ptn active
+        numcells V s →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 116⟩, os, none⟩) →
+    Eventually (Proc.step sparseImage) Q ⟨⟨t, sA 0⟩, os, none⟩
 
 /-! ## Model states of the start -/
 
@@ -434,32 +439,33 @@ structure DistIn (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
 (`Track4.Sp.Fn.sparse_nextelement_spec`). -/
 def SegStart : Prop :=
   ∀ (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n) (numcells : Nat)
-    (V : BV) (s : MachineData),
+    (V : BV) (s : MachineData) (os : OS) (Q : Proc → Prop),
     Fixed t P → ProOut t P lab ptn active numcells V s →
     RefinePre P.n P.M P.level lab ptn numcells → SRefinePre P.n P.level lab ptn active numcells →
     let st := startIdx P.level lab ptn active numcells
-    Eventually (step1 sparseProg.toExecutable)
-      (fun s' =>
-        (s'.pc = sA 705 ∧ st.queue.size = 0 ∧ ∃ V', EpiIn t P V' (cleanup numcells) s'.data ∧
-          Rep P V' st) ∨
-        (s'.pc = sA 335 ∧ distGuard P.level st ptn numcells = false ∧ ∃ V', Head t P st V' s'.data) ∨
-        (s'.pc = sA 196 ∧ distGuard P.level st ptn numcells = true ∧ ∃ V', DistIn t P st V' s'.data))
-      ⟨s, sA 116⟩
+    (∀ V' s', st.queue.size = 0 → EpiIn t P V' (cleanup numcells) s' → Rep P V' st →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 705⟩, os, none⟩) →
+    (∀ V' s', distGuard P.level st ptn numcells = false → Head t P st V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 335⟩, os, none⟩) →
+    (∀ V' s', distGuard P.level st ptn numcells = true → DistIn t P st V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 196⟩, os, none⟩) →
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 116⟩, os, none⟩
 
 /-- **The distance split** (directives 196-334 and 1274-1542): `DELELEMENT(active, ACTIVE[0])`,
 `distvals` into HITS, the cell scan (`Refinement.distance`, loop head `L40ade2` 226), then to
 the loop head or (queue empty) the finish. `hDV`: distvals' contract; `hSI`: sortindirect's. -/
 def SegDist (DistvalsSpec SortindirectSpec : Prop) : Prop :=
   DistvalsSpec → SortindirectSpec →
-  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData),
+  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData) (os : OS)
+    (Q : Proc → Prop),
     Fixed t P → DistIn t P st V s →
     let r := Hex.GraphIso.Nauty.Sparse.Refinement.distance P.level
       (Hex.GraphIso.Nauty.Sparse.Refinement.distanceStart P.g st)
-    Eventually (step1 sparseProg.toExecutable)
-      (fun s' => ∃ V',
-        (s'.pc = sA 335 ∧ 0 < r.queue.size ∧ Head t P r V' s'.data) ∨
-        (s'.pc = sA 692 ∧ r.queue.size = 0 ∧ FinEntry t P r V' s'.data))
-      ⟨s, sA 196⟩
+    (∀ V' s', 0 < r.queue.size → Head t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 335⟩, os, none⟩) →
+    (∀ V' s', r.queue.size = 0 → FinEntry t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 692⟩, os, none⟩) →
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 196⟩, os, none⟩
 
 /-- **The splitter choice** (directives 335-443, 748-770; the `i < 10` scan unrolled): from the
 head, either `*numcells ≥ n` (to the finish, `L40bd2d`) or `pos = position level st` chosen,
@@ -488,31 +494,31 @@ the cell loop (`L40b760`); from `PassIn` to `PassEnd` with `splitSingleton` run 
 the C finds. -/
 def SegTrivial (SortintsSpec : Prop) : Prop :=
   SortintsSpec →
-  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s : MachineData),
+  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s : MachineData)
+    (os : OS) (Q : Proc → Prop),
     Fixed t P → PassIn t P st split V s → st.ptn[split]! ≤ P.level →
-    Eventually (step1 sparseProg.toExecutable)
-      (fun s' => ∃ V',
-        (s'.pc = sA 683 ∧ PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split
-          (withScrX st V.w3)) V' s'.data) ∨
-        (s'.pc = sA 686 ∧ BotIn t P (Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split
-          (withScrX st V.w3)) V' s'.data))
-      ⟨s, sA 770⟩
+    let r := Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split (withScrX st V.w3)
+    (∀ V' s', PassEnd t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 683⟩, os, none⟩) →
+    (∀ V' s', BotIn t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 686⟩, os, none⟩) →
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 770⟩, os, none⟩
 
 /-- **The nontrivial pass** (directives 443-680, 717-747 and 982-1153, 1195-1209): RESETMARKS1,
 the count scan (`L40b198`), `sortints`, the cell loop (`L40b2a0`, `sortindirect`); from `PassIn`
 to `PassEnd` with `splitNontrivial` on the scratch the C finds. -/
 def SegNontrivial (SortintsSpec SortindirectSpec : Prop) : Prop :=
   SortintsSpec → SortindirectSpec →
-  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s : MachineData),
+  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s : MachineData)
+    (os : OS) (Q : Proc → Prop),
     Fixed t P → PassIn t P st split V s → P.level < st.ptn[split]! →
     s.regs.r9.toBitVec.setWidth 16 = BitVec.ofInt 16 (V.st1 + 1) →
-    Eventually (step1 sparseProg.toExecutable)
-      (fun s' => ∃ V',
-        (s'.pc = sA 683 ∧ PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split
-          (withScrX st V.w3)) V' s'.data) ∨
-        (s'.pc = sA 686 ∧ BotIn t P (Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split
-          (withScrX st V.w3)) V' s'.data))
-      ⟨s, sA 443⟩
+    let r := Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split (withScrX st V.w3)
+    (∀ V' s', PassEnd t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 683⟩, os, none⟩) →
+    (∀ V' s', BotIn t P r V' s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 686⟩, os, none⟩) →
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 443⟩, os, none⟩
 
 /-- **The loop's bottom test** (directives 683-691, from `PassEnd` at 683 or `BotIn` at 686):
 back to the head when the queue is not empty, else to the finish. -/

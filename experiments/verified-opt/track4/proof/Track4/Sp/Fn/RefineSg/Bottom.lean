@@ -36,7 +36,7 @@ theorem rep_s28 {P : RP} {V : BV} {st : RefineSt P.n} (h : Rep P V st) (v : Int)
     Rep P { V with fr := setF V.fr .s28 v } st :=
   ⟨h.lab, h.ptn, h.nc, h.act, h.starts, h.queue,
     by show BitVec.ofInt 32 (setF V.fr .s28 v .s24) = _; rw [setF_ne _ _ (by decide)]; exact h.nactive,
-    ⟨h.marks.st1, h.marks.st2, h.marks.mk1, h.marks.mk2, h.marks.hits⟩⟩
+    ⟨h.marks.st1, h.marks.st2, h.marks.mk1, h.marks.mk2, h.marks.hits⟩, h.ptnSmall⟩
 
 section
 variable [WellFormedLayout refineSgProg]

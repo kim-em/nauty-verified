@@ -321,3 +321,27 @@ Notes for the next agents:
   below it (zalloc needs 24 + 8 bytes, `free` 8). The six blocks differ only in the static
   field pair, the element size (4 or 2) and, for the marks, the `0x7d00` stamp store; write one
   generic block lemma parameterised by the `NausparseF` pair if `kstep` allows it.
+
+## Status (spRefC, 2026-12-13)
+
+**Interface change (approved by the lead).** Every callee contract is a `ProcSpec` on
+`sparseImage` (`nauty_zalloc` reaches `mmap`), so the segments that call are now stated in the
+process, in continuation form (dense `Fn/Refine/State.lean` pattern): `SegPrologue`, `SegStart`,
+`SegDist`, `SegTrivial`, `SegNontrivial` take `(os : OS) (Q : Proc → Prop)`, one continuation
+hypothesis per exit (each `Eventually (Proc.step sparseImage) Q ⟨⟨s', sA k⟩, os, none⟩`), and
+conclude `Eventually (Proc.step sparseImage) Q ⟨⟨s, sA entry⟩, os, none⟩`. `SegPick`,
+`SegBottom`, `SegFinish`, `SegEpi` are unchanged (no calls; lift them with `pro_lift`).
+`Fixed.szs` now excludes `snwork`'s pair (the caller's, unconstrained by `RPre`).
+`ProEntry.lean`: `ProPush`/`ProArgs` gained `rsi : s.regs.rsi = t.regs.rsi` (directive 1241
+spills `rsi`, not `r11`).
+
+Prologue files (the six `DYNALLOC1`s; `Pro6` is the last block):
+
+| file | contents | status |
+|---|---|---|
+| `Pro0.lean` | `PM`/`CM` memory, `PB`/`PK` states, `PRegs`, `FrC`, `S08`; `pro_lift` (segment in the process, keeps `RomInv`), `pro_zal`, `pro_fre` (the calls); `pb_mem`, `heap_fresh`, `zeros_dyn`, `zeros_hits`; call targets `tZ29..tZ108`, `tF314`, `tF1242..tF1264` | builds |
+| `Pro1.lean` | work1 (20-34, 1239-1244): `w1_z`, `w1_f`, `w1_r`, `w1_t`, `st_w1` (process); `reg_of_slot` | builds |
+| `Pro2/3/4.lean` | work2/3/4, generated from Pro1 by `~/track4-scratch/spRefC/gen/mkblk.py` (work3 uses `HitsAt`; work4's free block is 311-316) | Pro2, Pro3 check clean (`lake env lean`); Pro4 not yet checked |
+| `Pro5.lean` | vmark1 (79-97, 1257-1261): skeleton from `gen/mkmk.py`, hand-patched: extra `rdi` load (81), `lea (%rbp,%rbp)`, stamp store (95-96) via `pm_own2`/`store2_at`/`pm_cell2`; `marks_open`/`marks_close` | see handoff |
+| `Pro6.lean` | vmark2 (97-115, 1262-1266): from `gen/mkmk2.py`, `m2_r` hand-written (store, test, je, `mov $0x7d00,%r11d`, stamp, restore `r11`) | not yet checked |
+| `Pro.lean` | the assembly `segPrologue : SegPrologue` | not started (plan in the handoff) |
