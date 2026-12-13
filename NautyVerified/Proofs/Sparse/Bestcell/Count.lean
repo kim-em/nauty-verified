@@ -5,17 +5,21 @@ import NautyVerified.Proofs.Nextelement.Satisfies
 # `bestcell_sg_count`, the outlined hit count
 
 `bestcell_sg` calls the static `bestcell_sg_count(e, vi, di, n, NNTCELL, HITS,
-stack, SIZE)` for each nontrivial cell (`c_source.sparse_bc_out_source`). The
+stack, SIZE)` for the nontrivial cells that could beat the best so far
+(`c_source.sparse_bc_out_source`, `c_source.sparse_bestcell_prune_source`). The
 callee reads the arrays through its parameters (`CF`), walks the row with `ep`
 (`epOf eo i` is the address of `e[i]`) and counts `di` down.
 
 `wp_hits`: the first pass over the row, as `hitL` folds over it (the hits, and
 the cells hit listed in `stack`). `wp_list`: the second pass over the listed
 cells, as `listStep` folds over them, counting in `cnt`. `count_satisfies`: the
-callee meets `countSpec`. `wp_countCall`: the call and the store of its result
-in `COUNT[i]`. `wp_joins`: the loop over the cells leaves `COUNT[i]` holding
-`countAt i` (`list_joins`: the two passes end where `joins` does, and the hits
-are all zero between cells, `joins_zero`).
+callee meets `countSpec`. `wp_countCall`: the call, its result in `k`.
+`wp_prune`: the loop over the cells ends with `j` the first cell of greatest
+`countAt` (`bestAt`; `list_joins`: the two passes end where `joins` does, and
+the hits are all zero between cells, `joins_zero`, so a skipped call changes
+nothing the next one reads). A cell is skipped when its first vertex's degree
+is at most `maxcnt`, and the loop stops once `maxcnt >= nnt`: a count is at
+most both (`countAt_le`).
 -/
 
 namespace NautyVerified.Proofs.Sparse.Bestcell
@@ -658,9 +662,9 @@ variable {n : Nat} {m : mem} {le : temp_env} {G : Hex.SparseGraph n} {bv : block
   {lab : Array Nat} {bp : block} {pofs : ptrofs} {ptn : Array Nat} {level : Nat}
   {w : Fin 4 → block} {o1b : ptrofs}
 
-/-- `COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);` -/
-theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val} {H : Array Nat}
-    {VI D I : Nat}
+/-- `k = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);` -/
+theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val} {H : Array Nat}
+    {VI D : Nat}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
     (hgood : Good n lab c)
     (hw1 : ArrayAt m .Mint32 (w 0) 0 W1 n)
@@ -670,20 +674,15 @@ theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val} {H
     (hVD : VI + D ≤ G.neighbors.size) (hDn : D ≤ n)
     (hH : H.size = c.starts.size) (hHz : ∀ k : Nat, H[k]! = 0)
     (hw3 : ArrayAt m .Mint32 (w 2) 0 W3 n) (hW3 : ∀ k < c.starts.size, W3 k = .Vint (ir (H[k]! : Int)))
-    (hw4 : ArrayAt m .Mint32 (w 3) 0 W4 n)
-    (hi : PTree.get id.i le = some (.Vint (ir (I : Int)))) (hI : I < c.starts.size)
-    (hQ : ∀ le' m' W3' W4', ArrayAt m' .Mint32 (w 2) 0 W3' n → ArrayAt m' .Mint32 (w 3) 0 W4' n →
+    (hQ : ∀ le' m' W3', ArrayAt m' .Mint32 (w 2) 0 W3' n →
       (∀ k < c.starts.size, W3' k = .Vint (ir
         (((rowHits G c H VI D).2.foldl (listStep c.sizes) ((rowHits G c H VI D).1, 0)).1[k]! : Int))) →
-      W4' I = .Vint (ir (((rowHits G c H VI D).2.foldl (listStep c.sizes)
-        ((rowHits G c H VI D).1, 0)).2 : Int)) →
-      (∀ k, k ≠ I → W4' k = W4 k) → Kept W3 W3' n →
-      Unch m m' (fun z => z = w 2 ∨ z = w 3) → HOut m m' (w 2) n → Keep m m' (w 2) →
-      Keep m m' (w 3) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, x ≠ id.tc → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+      PTree.get id.k le' = some (.Vint (ir (((rowHits G c H VI D).2.foldl (listStep c.sizes)
+        ((rowHits G c H VI D).1, 0)).2 : Int))) →
+      Kept W3 W3' n → Unch m m' (· = w 2) → HOut m m' (w 2) n → Keep m m' (w 2) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      (∀ x, x ≠ id.tc → x ≠ id.k → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge F countCall Q empty_env le m := by
-  have hnlt := h.nlt
-  have hKn : 2 * c.starts.size ≤ n := by have := hgood.half; have := hgood.fle; omega
   have hwe : ∀ k, w k ≠ be := fun k => h.wapart k be (by simp)
   wp_step; wp_step; wp_step
   refine wp_call (vf := .Vptr Block.count Ptrofs.zero)
@@ -702,182 +701,314 @@ theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val} {H
   · simp [Genv.find_funct, funct_count]
   rintro t v m' ⟨rfl, rfl, W3', hw3', hW3', hkp, hu, hout, hk, hg⟩
   simp only [set_opttemp, E0_append]
-  have hf := (h.unch (m' := m') (hu.mono fun _ hz => ⟨2, hz⟩)).temps (le' := PTree.set id.tc
-    (.Vint (ir (((rowHits G c H VI D).2.foldl (listStep c.sizes) ((rowHits G c H VI D).1, 0)).2 : Int)))
-    le) fun x hx => temps_gso _ _ (by
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-  have hw4' := hw4.unch hu (h.wdist 3 2 (by decide))
-  refine wp_idx_store (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
-    (eval_gvar (k := 3) find_work4 (hf.wptr 3)) rfl rfl rfl (tv id.i) I (by omega)
-    (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide)]; exact hi) rfl (tv id.tc) tint rfl
-    _ _ (by simp only [Exec.evalExpr]; rw [temps_gss]) rfl rfl ?_
-  intro m2 hw4a hu2 hk2 hg2
-  refine hQ _ m2 W3' _ (hw3'.unch hu2 (h.wdist 2 3 (by decide))) hw4a hW3' (upd_same _ _ _)
-    (fun k hk' => upd_ne _ _ hk') hkp ((hu.mono fun _ hz => .inl hz).trans (hu2.mono fun _ hz => .inr hz))
-    (hout.trans (Outside.of_unch hu2 (h.wdist 2 3 (by decide)) _ _))
-    (hk.trans (Keep.unch hu2 (h.wdist 2 3 (by decide))))
-    ((Keep.unch hu (h.wdist 3 2 (by decide))).trans hk2) (fun z hz => hg2 _ (hg _ hz))
-    fun x hx => temps_gso _ _ hx
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss]
+  exact hQ _ m' W3' hw3' hW3' (temps_gss _ _ _) hkp hu hout hk hg
+    fun x h1 h2 => by rw [temps_gso _ _ h2, temps_gso _ _ h1]
 
-/-! ## The loop over the cells -/
+/-! ## The pruned loop over the cells -/
 
-/-- The temporaries the loop over the cells sets. -/
-def JLocal (x : ident) : Prop := x = id.i ∨ x = id.vi ∨ x = id.di ∨ x = id.tc
+/-- A cell's count is at most its first vertex's degree and at most the number of cells. -/
+theorem countAt_le {c : Cells} (hgood : Good n lab c) (hls : ∀ j < n, lab[j]! < n) {q : Nat}
+    (hq : q < c.starts.size) :
+    countAt (Graph.ofGraph G) lab c q ≤ (Graph.ofGraph G).degree lab[c.starts[q]!]! ∧
+      countAt (Graph.ofGraph G) lab c q ≤ c.starts.size := by
+  let g := Graph.ofGraph G
+  let P := ((List.range q).foldl (pick g lab c) (Array.replicate c.starts.size 0, 0, 0)).1
+  obtain ⟨hPs, hPz⟩ : Zero c.starts.size P := zero_pick g lab c _ _ (zero_init _)
+  have hu := hls _ (hgood.startLt q hq)
+  obtain ⟨u, hu''⟩ : ∃ u, u = lab[c.starts[q]!]! := ⟨_, rfl⟩
+  rw [← hu''] at hu ⊢
+  have hlast := offsets_last G (show u + 1 ≤ n by omega)
+  have hmono := offsets_le G (show u ≤ u + 1 by omega) (show u + 1 ≤ n by omega)
+  have hVD : g.offsets[u]! + g.degree u ≤ G.neighbors.size := by
+    show (Graph.ofGraph G).offsets[u]! + ((Graph.ofGraph G).offsets[u + 1]! -
+      (Graph.ofGraph G).offsets[u]!) ≤ G.neighbors.size
+    omega
+  let R := List.range' g.offsets[u]! (g.degree u)
+  have hRb : ∀ k ∈ rowCells g c.nntcell R, k < P.size := fun k hk => by
+    rw [hPs]; exact rowCells_lt hgood hVD k hk
+  obtain ⟨-, -, hL3⟩ := list_joins g c.nntcell c.sizes hPz R hRb
+  obtain ⟨-, -, hLn⟩ := list_bound g c.nntcell hPz R hRb
+  have hJ := (joins_zero g c.nntcell c.sizes (h := P) hPz u).2.2
+  have eC : countAt g lab c q = (joins g c.nntcell c.sizes P u).2 := by rw [hu'']; rfl
+  have eJ : joins g c.nntcell c.sizes P u = R.foldl (countStep g c.nntcell c.sizes)
+      (R.foldl (hitStep g c.nntcell) P, 0) := rfl
+  rw [eJ] at hJ eC
+  refine ⟨?_, ?_⟩
+  · rw [eC]; simp only [row, List.length_range'] at hJ; exact hJ
+  · rw [eC, ← hL3]
+    have := (list_fold c.sizes (R.foldl (hitL g c.nntcell) (P, [])).2
+      (R.foldl (hitL g c.nntcell) (P, [])).1 0).2.2
+    rw [hPs] at hLn
+    omega
 
-instance (x : ident) : Decidable (JLocal x) := by unfold JLocal; infer_instance
+/-- The temporaries the pruned loop sets. -/
+def PLocal (x : ident) : Prop :=
+  x = id.i ∨ x = id.k ∨ x = id.vi ∨ x = id.di ∨ x = id.tc ∨ x = id.j ∨ x = id.maxcnt
 
-theorem args_not_j : ∀ x, Args x → ¬ JLocal x := by
+instance (x : ident) : Decidable (PLocal x) := by unfold PLocal; infer_instance
+
+theorem args_not_p : ∀ x, Args x → ¬ PLocal x := by
   intro x hx hs
-  rcases hs with rfl | rfl | rfl | rfl <;> revert hx <;> decide
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> revert hx <;> decide
 
-/-- `for (i = 0; i < nnt; ++i) { vi = v[lab[START[i]]]; di = d[lab[START[i]]]; COUNT[i] = … }` -/
-theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
+theorem plocal_set {le le' : temp_env} (ho : ∀ x, ¬ PLocal x → PTree.get x le' = PTree.get x le)
+    {y : ident} (hy : PLocal y) (v : val) :
+    ∀ x, ¬ PLocal x → PTree.get x (PTree.set y v le') = PTree.get x le := fun x hx => by
+  rw [temps_gso _ _ (fun e => hx (by rw [e]; exact hy)), ho x hx]
+
+/-- `j = 0; maxcnt = -1;` then `for (i = 0; i < nnt; ++i) { if (maxcnt >= nnt) break;
+k = lab[START[i]]; di = d[k]; if (di > maxcnt) { vi = v[k]; k = bestcell_sg_count(...);
+if (k > maxcnt) { j = i; maxcnt = k; } } }`: `j` ends as the full loop's `bestAt`. A count is at
+most `d[k]` and at most `nnt` (`countAt_le`), so the cells skipped could not have replaced
+the best so far (`bestAt_skip`). -/
+theorem wp_prune {Q : Logic.Post} {c : Cells} {W1 W2 W3 : Nat → val}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
     (hgood : Good n lab c)
     (hw1 : ArrayAt m .Mint32 (w 0) 0 W1 n)
     (hW1 : ∀ k < c.starts.size, W1 k = .Vint (ir (c.starts[k]! : Int)) ∧
       W1 (n / 2 + k) = .Vint (ir (c.sizes[k]! : Int)))
     (hw2 : ArrayAt m .Mint32 (w 1) 0 W2 n) (hW2 : ∀ v < n, W2 v = .Vint (ir (c.nntcell[v]! : Int)))
-    (hw3 : ArrayAt m .Mint32 (w 2) 0 W3 n) (hw4 : ArrayAt m .Mint32 (w 3) 0 W4 n)
-    (hz : ∀ k < c.starts.size, W3 k = .Vint (ir 0) ∧ W4 k = .Vint (ir 0))
+    (hw3 : ArrayAt m .Mint32 (w 2) 0 W3 n)
+    (hz : ∀ k < c.starts.size, W3 k = .Vint (ir 0))
     (hK : PTree.get id.nnt le = some (.Vint (ir (c.starts.size : Int))))
-    (hQ : ∀ le' m' W4', ArrayAt m' .Mint32 (w 3) 0 W4' n →
-      (∀ k < c.starts.size, W4' k = .Vint (ir (countAt (Graph.ofGraph G) lab c k : Int))) →
+    (hj : PTree.get id.j le = some (.Vlong (lr 0)))
+    (hmx : PTree.get id.maxcnt le = some (.Vint (ir (-1))))
+    (hQ : ∀ le' m', PTree.get id.j le' =
+        some (.Vlong (lr ((bestAt (countAt (Graph.ofGraph G) lab c) c.starts.size).1 : Int))) →
       Unch m m' (fun z => z = w 2 ∨ z = w 3) →
       (∃ W3', ArrayAt m' .Mint32 (w 2) 0 W3' n ∧ (∀ k < c.starts.size, W3' k = .Vint (ir 0)) ∧
         Kept W3 W3' n) →
       HOut m m' (w 2) n → Keep m m' (w 2) → Keep m m' (w 3) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, ¬ JLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi sge F (cloop cellJoins) Q empty_env le m := by
+      (∀ x, ¬ PLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+    Wp xi sge F (cloop pruneBody) Q empty_env le m := by
   have hnlt := h.nlt
   have hKn : 2 * c.starts.size ≤ n := by have := hgood.half; have := hgood.fle; omega
   let g := Graph.ofGraph G
   let K := c.starts.size
+  let cnt := countAt g lab c
   let P := fun q => ((List.range q).foldl (pick g lab c) (Array.replicate K 0, 0, 0)).1
   have hP : ∀ q, Zero K (P q) := fun q => zero_pick g lab c _ _ (zero_init K)
+  have hcb : ∀ q < K, cnt q ≤ g.degree lab[c.starts[q]!]! ∧ cnt q ≤ K := fun q hq =>
+    countAt_le hgood h.lsmall hq
   have hn23 : ∀ z, z = w 0 ∨ z = w 1 → ¬ (z = w 2 ∨ z = w 3) := by
     rintro z (rfl | rfl) (e | e)
     · exact h.wdist 0 2 (by decide) e
     · exact h.wdist 0 3 (by decide) e
     · exact h.wdist 1 2 (by decide) e
     · exact h.wdist 1 3 (by decide) e
-  have hm23 : ∀ {m' : mem}, Unch m m' (fun z => z = w 2 ∨ z = w 3) → Keep m m' (w 2) →
-      Keep m m' (w 3) → Mod m m' w := fun hu hk2 hk3 =>
-    ⟨hu.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩), fun k => by
-      match k with
-      | 0 => exact Keep.unch hu (hn23 _ (.inl rfl))
-      | 1 => exact Keep.unch hu (hn23 _ (.inr rfl))
-      | 2 => exact hk2
-      | 3 => exact hk3⟩
-  let A := fun (q : Nat) (le' : temp_env) (m' : mem) => ∃ W3' W4',
-    ArrayAt m' .Mint32 (w 2) 0 W3' n ∧ ArrayAt m' .Mint32 (w 3) 0 W4' n ∧
-    (∀ k < K, W3' k = .Vint (ir 0)) ∧ Kept W3 W3' n ∧
-    (∀ k < q, W4' k = .Vint (ir (countAt g lab c k : Int))) ∧
-    (∀ k, q ≤ k → k < K → W4' k = .Vint (ir 0)) ∧ Unch m m' (fun z => z = w 2 ∨ z = w 3) ∧
-    HOut m m' (w 2) n ∧
-    Keep m m' (w 2) ∧ Keep m m' (w 3) ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
-    ∀ x, ¬ JLocal x → PTree.get x le' = PTree.get x le
-  refine wp_forLoop id.i id.nnt _ K (by omega)
-    (fun q le' m' => q ≤ K ∧ PTree.get id.i le' = some (.Vint (ir q)) ∧
-      PTree.get id.nnt le' = some (.Vint (ir K)) ∧ A q le' m')
-    (fun q le' m' => PTree.get id.i le' = some (.Vint (ir q)) ∧ q < K ∧
-      PTree.get id.nnt le' = some (.Vint (ir K)) ∧ A (q + 1) le' m') ?_ ?_ ?_ ?_ ?_
-  · rintro q le' m' ⟨hq, hi, hn', -⟩
-    exact ⟨hq, hi, hn'⟩
-  · exact ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hK, W3, W4, hw3, hw4,
-      fun k hk => (hz k hk).1, Kept.refl _ _, fun _ h => absurd h (Nat.not_lt_zero _),
-      fun k _ hk => (hz k hk).2,
-      Unch.refl _ _, Outside.refl _ _ _ _, Keep.refl _ _, Keep.refl _ _, fun _ h => h,
-      fun x hx => temps_gso _ _ fun e => hx (.inl e)⟩
-  · rintro q le' m' hq ⟨-, hi, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
-    have hf := (h.unch (hm23 hu hk2 hk3).1).temps (le' := le') fun x hx => ho x (args_not_j x hx)
-    have hw1' := hw1.unch hu (hn23 _ (.inl rfl))
-    have hw2' := hw2.unch hu (hn23 _ (.inr rfl))
-    have hst := hgood.startLt q hq
-    obtain ⟨st, hst'⟩ : ∃ st, st = c.starts[q]! := ⟨_, rfl⟩
-    rw [← hst'] at hst
-    have hu' := h.lsmall st hst
-    obtain ⟨u, hu''⟩ : ∃ u, u = lab[st]! := ⟨_, rfl⟩
-    rw [← hu''] at hu'
-    have eF : ∀ le'', PTree.get id.i le'' = some (.Vint (ir q)) →
-        PTree.get id.lab le'' = some (.Vptr bl lofs) →
-        Exec.evalExpr sge empty_env le'' m' firstV = some (.Vint (ir (u : Int))) := fun le'' h1 h2 => by
+  -- `maxcnt` lies in `[-1, K]`
+  have hmb : ∀ q, q ≤ K → -1 ≤ (bestAt cnt q).2 ∧ (bestAt cnt q).2 ≤ K := fun q hq => by
+    rcases bestAt_bound cnt q with ⟨-, e⟩ | ⟨-, h1, h2⟩
+    · rw [e]; exact ⟨Int.le_refl _, show (-1 : Int) ≤ K by omega⟩
+    · rw [h2]; have := (hcb (bestAt cnt q).1 (by omega)).2; omega
+  let A := fun (le' : temp_env) (m' : mem) => ∃ W3', ArrayAt m' .Mint32 (w 2) 0 W3' n ∧
+    (∀ k < K, W3' k = .Vint (ir 0)) ∧ Kept W3 W3' n ∧ Unch m m' (fun z => z = w 2 ∨ z = w 3) ∧
+    HOut m m' (w 2) n ∧ Keep m m' (w 2) ∧ Keep m m' (w 3) ∧
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
+    ∀ x, ¬ PLocal x → PTree.get x le' = PTree.get x le
+  let St := fun (q r : Nat) (le' : temp_env) => PTree.get id.i le' = some (.Vint (ir q)) ∧
+    PTree.get id.j le' = some (.Vlong (lr ((bestAt cnt r).1 : Int))) ∧
+    PTree.get id.maxcnt le' = some (.Vint (ir (bestAt cnt r).2))
+  have hexit : ∀ le' m', A le' m' → PTree.get id.j le' = some (.Vlong (lr ((bestAt cnt K).1 : Int))) →
+      Q.normal E0 empty_env le' m' := by
+    rintro le' m' ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho⟩ hj'
+    exact hQ le' m' hj' hu ⟨W3', hw3', hz3, hkp⟩ hout hk2 hk3 hg ho
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  simp only [Exec.evalExpr, E0_append]
+  refine wp_loop (I := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ q, q ≤ K ∧ v = K - q ∧
+      St q q le' ∧ A le' m')
+    (J := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ q, q < K ∧ v = K - q ∧
+      St q (q + 1) le' ∧ A le' m') ?_ ?_ (n := K)
+    ⟨rfl, rfl, 0, Nat.zero_le _, rfl, ⟨temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hj,
+      by rw [temps_gso _ _ (by decide)]; exact hmx⟩,
+      W3, hw3, hz, Kept.refl _ _, Unch.refl _ _, Outside.refl _ _ _ _, Keep.refl _ _, Keep.refl _ _,
+      fun _ h => h, fun x hx => temps_gso _ _ fun e => hx (.inl e)⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, q, hqK, rfl, ⟨hi, hjq, hmq⟩, hA⟩
+    obtain ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho⟩ := hA
+    have hnnt' : PTree.get id.nnt le' = some (.Vint (ir K)) := by
+      rw [ho _ (by decide)]; exact hK
+    obtain ⟨hm1, hm2⟩ := hmb q hqK
+    wp_step; wp_step; wp_step
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hi, hnnt', typeof, cop]
+    rw [ir_lt (a := (q : Int)) (b := (K : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    by_cases hqk : q < K
+    · rw [ite_eq_left (by simpa using hqk)]
+      apply wp_skip
+      -- `if (maxcnt >= nnt) break;`
+      wp_step; wp_step; wp_step
+      apply wp_if_eval
+      simp only [Exec.evalExpr, hmq, hnnt', typeof, cop]
+      rw [ir_lt (a := (bestAt cnt q).2) (b := (K : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+      by_cases hge : (K : Int) ≤ (bestAt cnt q).2
+      · rw [ite_eq_left (by simpa using hge)]
+        apply wp_break
+        simp only [E0_append]
+        refine hexit le' m' ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho⟩ ?_
+        rw [bestAt_skip cnt q K (by omega) fun i h1 h2 => by have := (hcb i h2).2; omega]
+        exact hjq
+      rw [ite_eq_right (by simpa using hge)]
+      apply wp_skip
+      have hf := (h.unch (hu.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
+        (le' := le') fun x hx => ho x (args_not_p x hx)
+      have hw1' := hw1.unch hu (hn23 _ (.inl rfl))
+      have hw2' := hw2.unch hu (hn23 _ (.inr rfl))
+      have hst := hgood.startLt q hqk
+      obtain ⟨st, hst'⟩ : ∃ st, st = c.starts[q]! := ⟨_, rfl⟩
+      rw [← hst'] at hst
+      have hu' := h.lsmall st hst
+      obtain ⟨u, hu''⟩ : ∃ u, u = lab[st]! := ⟨_, rfl⟩
+      rw [← hu''] at hu'
+      have hcq : cnt q ≤ g.degree u ∧ cnt q ≤ K := by
+        have := hcb q hqk; rw [← hst', ← hu''] at this; exact this
+      -- `k = lab[START[i]];`
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
       have e1 := eval_idx (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-        (le := le'') hw1' (by omega) (eval_gvar (k := 0) find_work1 (hf.wptr 0)) rfl rfl rfl (tv id.i) q
-        (by omega) h1 rfl
-      rw [(hW1 q hq).1, ← hst'] at e1
-      have e2 := eval_tidx (e := empty_env) (ty := tint) hf.larr (by omega) h2 rfl rfl _ st hst e1 rfl
-      rw [hu''] ; exact e2
-    have hlast := offsets_last G (show u + 1 ≤ n by omega)
-    have hmono := offsets_le G (show u ≤ u + 1 by omega) (show u + 1 ≤ n by omega)
-    have hDn := degree_lt G hu'
-    -- `vi = v[lab[START[i]]]; di = d[lab[START[i]]];`
-    wp_step; wp_step; wp_step
+        (le := le') hw1' (by omega) (eval_gvar (k := 0) find_work1 (hf.wptr 0)) rfl rfl rfl (tv id.i) q
+        (by omega) hi rfl
+      rw [(hW1 q hqk).1, ← hst'] at e1
+      have e2 := eval_tidx (e := empty_env) (ty := tint) hf.larr (by omega) hf.hlab rfl rfl _ st hst e1 rfl
+      rw [e2]
+      have hku : ints lab st = .Vint (ir (u : Int)) := by
+        rw [hu'']; rfl
+      rw [hku]
+      let le1 := PTree.set id.k (.Vint (ir (u : Int))) le'
+      have hk1 : PTree.get id.k le1 = some (.Vint (ir (u : Int))) := temps_gss _ _ _
+      have hf1 := hf.temps (le' := le1) fun x hx => temps_gso _ _ (by
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      -- `di = d[k];`
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      rw [eval_tidx (e := empty_env) (ty := tint) hf1.darr (by omega) hf1.hd rfl rfl _ u hu'
+        (by simp only [Exec.evalExpr]; exact hk1) rfl]
+      let le2 := PTree.set id.di (dVals G u) le1
+      show Wp xi sge F _ _ empty_env le2 m'
+      have hf2 := hf1.temps (le' := le2) fun x hx => temps_gso _ _ (by
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      have ho2 : ∀ x, ¬ PLocal x → PTree.get x le2 = PTree.get x le :=
+        plocal_set (plocal_set ho (.inr (.inl rfl)) _) (.inr (.inr (.inr (.inl rfl)))) _
+      have hDn : g.degree u ≤ n := degree_lt G hu'
+      have hdi2 : PTree.get id.di le2 = some (.Vint (ir ((g.degree u : Nat) : Int))) := temps_gss _ _ _
+      have hmq2 : PTree.get id.maxcnt le2 = some (.Vint (ir (bestAt cnt q).2)) := by
+        simp only [le2, le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hmq
+      have hi2 : PTree.get id.i le2 = some (.Vint (ir q)) := by
+        simp only [le2, le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi
+      have hj2 : PTree.get id.j le2 = some (.Vlong (lr ((bestAt cnt q).1 : Int))) := by
+        simp only [le2, le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hjq
+      have hA2 : A le2 m' := ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho2⟩
+      -- `if (di > maxcnt)`
+      wp_step; wp_step
+      apply wp_if_eval
+      simp only [Exec.evalExpr, hdi2, hmq2, typeof, cop]
+      rw [ir_lt (a := (bestAt cnt q).2) (b := ((g.degree u : Nat) : Int)) ⟨by omega, by omega⟩
+        ⟨by omega, by omega⟩]
+      by_cases hgt : (bestAt cnt q).2 < ((g.degree u : Nat) : Int)
+      · rw [ite_eq_left (by simpa using hgt)]
+        -- `vi = v[k];`
+        wp_step; wp_step; wp_step
+        apply wp_set_eval
+        rw [eval_tidx (e := empty_env) (ty := tulong) hf2.varr (by omega) hf2.hv rfl rfl _ u hu'
+          (by simp only [Exec.evalExpr, le2]; rw [temps_gso _ _ (by decide)]; exact hk1) rfl]
+        let le3 := PTree.set id.vi (vVals G u) le2
+        show Wp xi sge F _ _ empty_env le3 m'
+        have hf3 := hf2.temps (le' := le3) fun x hx => temps_gso _ _ (by
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        have hvi3 : PTree.get id.vi le3 = some (.Vlong (lr ((g.offsets[u]! : Nat) : Int))) :=
+          temps_gss _ _ _
+        have hdi3 : PTree.get id.di le3 = some (.Vint (ir ((g.degree u : Nat) : Int))) := by
+          simp only [le3]; rw [temps_gso _ _ (by decide)]; exact hdi2
+        have hlast := offsets_last G (show u + 1 ≤ n by omega)
+        have hmono := offsets_le G (show u ≤ u + 1 by omega) (show u + 1 ≤ n by omega)
+        have hVD : g.offsets[u]! + g.degree u ≤ G.neighbors.size := by
+          show (Graph.ofGraph G).offsets[u]! + ((Graph.ofGraph G).offsets[u + 1]! -
+            (Graph.ofGraph G).offsets[u]!) ≤ G.neighbors.size
+          omega
+        obtain ⟨hPs, hPz⟩ := hP q
+        let R := List.range' g.offsets[u]! (g.degree u)
+        have hRb : ∀ k ∈ rowCells g c.nntcell R, k < (P q).size := fun k hk => by
+          rw [hPs]; exact rowCells_lt hgood hVD k hk
+        obtain ⟨hL1, -, hL3⟩ := list_joins g c.nntcell c.sizes hPz R hRb
+        apply wp_seq; simp only [seqPost, Post.after]
+        refine wp_countCall (H := P q) hf3 hgood hw1' (fun k hk => (hW1 k hk).2) hw2' hW2 hvi3 hdi3
+          hVD hDn hPs hPz hw3' (fun k hk => by rw [hz3 k hk, hPz k]; rfl) ?_
+        intro le4 m4 W3b hw3b hW3b hk4 hkp4 hu4 hout4 hk42 hg4 ho4
+        rw [hL3] at hW3b hk4
+        have hJ := joins_zero g c.nntcell c.sizes (h := P q) hPz u
+        have eJ : joins g c.nntcell c.sizes (P q) u = R.foldl (countStep g c.nntcell c.sizes)
+            (R.foldl (hitStep g c.nntcell) (P q), 0) := rfl
+        have eC : cnt q = (joins g c.nntcell c.sizes (P q) u).2 := by
+          rw [hu'', hst']; rfl
+        rw [eJ] at hJ eC
+        rw [← eC] at hk4
+        have ho3 : ∀ x, ¬ PLocal x → PTree.get x le3 = PTree.get x le :=
+          plocal_set ho2 (.inr (.inr (.inl rfl))) _
+        have ho4' : ∀ x, ¬ PLocal x → PTree.get x le4 = PTree.get x le := fun x hx => by
+          rw [ho4 x (fun e => hx (.inr (.inr (.inr (.inr (.inl e))))))
+            (fun e => hx (.inr (.inl e))), ho3 x hx]
+        have hA4 : A le4 m4 := ⟨W3b, hw3b, fun k hk => by rw [hW3b k hk, hJ.2.1 k]; rfl,
+          hkp.trans hkp4, hu.trans (hu4.mono fun _ hz => .inl hz), hout.trans hout4,
+          hk2.trans hk42, hk3.trans (Keep.unch hu4 (hf.wdist 3 2 (by decide))),
+          fun z hz => hg4 _ (hg _ hz), ho4'⟩
+        have hi4 : PTree.get id.i le4 = some (.Vint (ir q)) := by
+          rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact hi2
+        have hj4 : PTree.get id.j le4 = some (.Vlong (lr ((bestAt cnt q).1 : Int))) := by
+          rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact hj2
+        have hmq4 : PTree.get id.maxcnt le4 = some (.Vint (ir (bestAt cnt q).2)) := by
+          rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide)]; exact hmq2
+        have hS := bestAt_succ cnt q
+        -- `if (k > maxcnt) { j = i; maxcnt = k; }`
+        wp_step; wp_step
+        apply wp_if_eval
+        simp only [Exec.evalExpr, hk4, hmq4, typeof, cop]
+        rw [ir_lt (a := (bestAt cnt q).2) (b := ((cnt q : Nat) : Int)) ⟨by omega, by omega⟩
+          ⟨by omega, by omega⟩]
+        by_cases hlt : (bestAt cnt q).2 < ((cnt q : Nat) : Int)
+        · rw [ite_eq_left (by simpa using hlt)]
+          rw [ite_eq_left hlt] at hS
+          wp_step; wp_step; wp_step
+          apply wp_set_eval
+          simp only [Exec.evalExpr, hi4, typeof, cop]
+          rw [cast_int_long_ir (a := (q : Int)) ⟨by omega, by omega⟩]
+          wp_step; wp_step
+          apply wp_set_eval
+          simp only [Exec.evalExpr]
+          rw [temps_gso _ _ (by decide), hk4]
+          refine ⟨by simp, by simp, q, hqk, rfl, ⟨?_, ?_, ?_⟩, ?_⟩
+          · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi4
+          · rw [temps_gso _ _ (by decide), temps_gss, hS]
+          · rw [temps_gss, hS]
+          · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := hA4
+            have pj : PLocal id.j := by decide
+            have pm : PLocal id.maxcnt := by decide
+            exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, plocal_set (plocal_set a10 pj _) pm _⟩
+        · rw [ite_eq_right (by simpa using hlt)]
+          rw [ite_eq_right hlt] at hS
+          apply wp_skip
+          exact ⟨by simp, rfl, q, hqk, rfl, ⟨hi4, by rw [hS]; exact hj4, by rw [hS]; exact hmq4⟩, hA4⟩
+      · rw [ite_eq_right (by simpa using hgt)]
+        apply wp_skip
+        have hS : bestAt cnt (q + 1) = bestAt cnt q := by
+          rw [bestAt_succ, ite_eq_right_iff.2 fun h' => absurd h' (by have := hcq.1; omega)]
+        exact ⟨by simp, rfl, q, hqk, rfl, ⟨hi2, by rw [hS]; exact hj2, by rw [hS]; exact hmq2⟩, hA2⟩
+    · rw [ite_eq_right (by simpa using hqk)]
+      apply wp_break
+      have : q = K := by omega
+      subst this
+      exact hexit le' m' ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho⟩ hjq
+  · rintro v t e' le' m' ⟨rfl, rfl, q, hqK, rfl, ⟨hi, hjq, hmq⟩, hA⟩
+    obtain ⟨W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, ho⟩ := hA
+    wp_step; wp_step
     apply wp_set_eval
-    rw [eval_tidx (e := empty_env) (ty := tulong) hf.varr (by omega) hf.hv rfl rfl _ u hu' (eF le' hi hf.hlab) rfl]
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    rw [eval_tidx (e := empty_env) (ty := tint) hf.darr (by omega)
-      (by rw [temps_gso _ _ (by decide)]; exact hf.hd) rfl rfl _ u hu'
-      (eF _ (by rw [temps_gso _ _ (by decide)]; exact hi) (by rw [temps_gso _ _ (by decide)]; exact hf.hlab))
-      rfl]
-    let le2 := PTree.set id.di (dVals G u) (PTree.set id.vi (vVals G u) le')
-    show Wp xi sge F _ _ empty_env le2 m'
-    have ho2 : ∀ x, ¬ JLocal x → PTree.get x le2 = PTree.get x le := fun x hx => by
-      simp only [le2]
-      rw [temps_gso _ _ (fun e => hx (by rw [e]; decide)), temps_gso _ _ (fun e => hx (by rw [e]; decide)),
-        ho x hx]
-    have hf2 := hf.temps (le' := le2) fun x hx => by
-      simp only [le2]
-      rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-        temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
-    have hvi2 : PTree.get id.vi le2 = some (.Vlong (lr ((g.offsets[u]! : Nat) : Int))) := by
-      simp only [le2]; rw [temps_gso _ _ (by decide), temps_gss]; rfl
-    have hdi2 : PTree.get id.di le2 = some (.Vint (ir ((g.degree u : Nat) : Int))) := by
-      simp only [le2]; rw [temps_gss]; rfl
-    have hi2 : PTree.get id.i le2 = some (.Vint (ir q)) := by
-      simp only [le2]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
-      exact hi
-    have hn2 : PTree.get id.nnt le2 = some (.Vint (ir K)) := by
-      simp only [le2]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
-      exact hn'
-    have hVD : g.offsets[u]! + g.degree u ≤ G.neighbors.size := by
-      show (Graph.ofGraph G).offsets[u]! + ((Graph.ofGraph G).offsets[u + 1]! -
-        (Graph.ofGraph G).offsets[u]!) ≤ G.neighbors.size
-      omega
-    have hDn' : g.degree u ≤ n := hDn
-    obtain ⟨hPs, hPz⟩ := hP q
-    let R := List.range' g.offsets[u]! (g.degree u)
-    have hRb : ∀ k ∈ rowCells g c.nntcell R, k < (P q).size := fun k hk => by
-      rw [hPs]; exact rowCells_lt hgood hVD k hk
-    obtain ⟨hL1, -, hL3⟩ := list_joins g c.nntcell c.sizes hPz R hRb
-    refine wp_countCall (H := P q) (I := q) hf2 hgood hw1' (fun k hk => (hW1 k hk).2) hw2' hW2 hvi2 hdi2
-      hVD hDn hPs hPz hw3' (fun k hk => by rw [hz3 k hk, hPz k]; rfl) hw4' hi2 hq ?_
-    intro le4 m4 W3b W4b hw3b hw4b hW3b hW4b hW4o hkp4 hu4 hout4 hk43 hk44 hg4 ho4
-    rw [hL3] at hW3b hW4b
-    have hJ := joins_zero g c.nntcell c.sizes (h := P q) hPz u
-    have eJ : joins g c.nntcell c.sizes (P q) u = R.foldl (countStep g c.nntcell c.sizes)
-        (R.foldl (hitStep g c.nntcell) (P q), 0) := rfl
-    have eC : countAt g lab c q = (joins g c.nntcell c.sizes (P q) u).2 := by
-      rw [hu'', hst']; rfl
-    rw [eJ] at hJ
-    refine ⟨by simp, by rw [ho4 _ (by decide)]; exact hi2, hq,
-      by rw [ho4 _ (by decide)]; exact hn2, W3b, W4b, hw3b, hw4b,
-      fun k hk => by rw [hW3b k hk, hJ.2.1 k]; rfl, hkp.trans hkp4, fun k hk => ?_,
-      fun k hk1 hk2 => ?_, hu.trans hu4, hout.trans hout4, hk2.trans hk43, hk3.trans hk44,
-      fun z hz => hg4 _ (hg _ hz), fun x hx => ?_⟩
-    · by_cases hkq : k = q
-      · subst hkq; rw [hW4b, eC, eJ]
-      · rw [hW4o k hkq]; exact hc4 k (by omega)
-    · rw [hW4o k (by omega)]; exact hz4 k (by omega) hk2
-    · rw [ho4 x (fun e => hx (.inr (.inr (.inr e)))), ho2 x hx]
-  · rintro q le' m' ⟨hi, hq, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
-    exact ⟨hi, by omega, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn', W3', W4', hw3',
-      hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, fun x hx => by
-        rw [temps_gso _ _ (fun e => hx (.inl e)), ho x hx]⟩
-  · rintro le' m' ⟨-, -, -, W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
-    exact hQ le' m' W4' hw4' hc4 hu ⟨W3', hw3', hz3, hkp⟩ hout hk2 hk3 hg ho
+    simp only [Exec.evalExpr, hi, typeof, cop, ir_add]
+    refine ⟨K - (q + 1), by omega, by simp, by simp, q + 1, by omega, rfl, ⟨?_,
+      by rw [temps_gso _ _ (by decide)]; exact hjq, by rw [temps_gso _ _ (by decide)]; exact hmq⟩,
+      W3', hw3', hz3, hkp, hu, hout, hk2, hk3, hg, plocal_set ho (.inl rfl) _⟩
+    rw [temps_gss]; push_cast; rfl
 
 end
 
