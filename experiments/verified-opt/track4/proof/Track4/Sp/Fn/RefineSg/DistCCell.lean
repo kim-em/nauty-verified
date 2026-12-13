@@ -115,7 +115,7 @@ theorem cellSeg_of (hI : InstSeg) (hT : TailSeg) : CellSeg := by
             (mfold s first u (s.cellend[first]! + 1)).2.2.2.1)
             first (mfold s first u (s.cellend[first]! + 1)).2.1
             (mfold s first u (s.cellend[first]! + 1)).2.2.2.1 (s.cellend[first]! + 1) V' m'.data))
-      1292 (by omega) m2 fun {_} _ => hI t P s first _ _ V2 m2 hF hM hpre) hrom2 ?_
+      1292 (by omega) m2 fun {_} hAd => hI t P s first _ _ V2 m2 hAd hF hM hpre) hrom2 ?_
     rintro ⟨m3, pc3⟩ ⟨V3, ⟨hpc3, -, hD3, h13⟩ | ⟨hpc3, hn2, hn3, hT3⟩⟩ hrom3
     · obtain rfl : pc3 = _ := hpc3
       exact k V3 m3 (by rw [hsplit]; exact hD3) h13

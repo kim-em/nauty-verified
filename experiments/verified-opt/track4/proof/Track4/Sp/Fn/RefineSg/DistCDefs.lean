@@ -170,6 +170,7 @@ queued), else the two leading fragments installed (`install2`) and on to 1371 (`
 def InstSeg : Prop :=
   ∀ [WellFormedLayout refineSgProg] (t : MachineData) (P : RP) (s : RefineSt P.n) (first last : Nat)
     (st : MinSt) (V : BV) (m : MachineData),
+    AddrOk (fun j => refineSgProg.toExecutable.addrOf j) →
     Fixed t P → M1292 t P s first last st V m → InstPre P s first last st →
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => ∃ V',
