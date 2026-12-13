@@ -1,10 +1,10 @@
 import TrivBlocksA
 
 /-!
-# Blocks of `refine_trivial`: the cell walk and the cell end scan
+# Blocks of `refine_trivial`: the cell walk and the cell end
 
-Instructions 22-47: the loop test, a singleton cell (unlinked unless it is cell 0),
-and the scan for `cell2`, two `ptn` entries per step.
+Instructions 24-39: the loop test, the cell end `cell2 = posp[cell1]`, a singleton cell
+(unlinked unless it is cell 0), and the start of the partition.
 -/
 
 namespace NautyVerified.Hybrid.TrivAsm
@@ -38,11 +38,11 @@ omit [Kraken.WellFormedLayout triv] in
 theorem sw32_64' (x : BitVec 32) : (x.setWidth 64).setWidth 32 = x := by
   apply BitVec.eq_of_toNat_eq; simp
 
-/-- Instructions 23-24: leave if `cell1 ≥ n`. -/
+/-- Instructions 25-26: leave if `cell1 ≥ n`. -/
 theorem blk_test (s : MachineData) (A : BitVec 64) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
     (h64 : Mem.loadInt s.dmem (A + 64#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
-    At 22 s (Post (if n ≤ c then 125 else 25) s.regs s.zmms s.dmem s.df) := by
+    At 24 s (Post (if n ≤ c then 120 else 27) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -62,36 +62,42 @@ theorem blk_test (s : MachineData) (A : BitVec 64) (n c : Nat) (hn : n < 2 ^ 31)
           · simp only [h, decide_false, Int.ofNat_le, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
             kfin
 
-/-- Instructions 25-26: is `ptn[cell1] > level`? -/
-theorem blk_ptn (s : MachineData) (ptn : BitVec 64) (c : Nat) (lv p : BitVec 32)
-    (hr11 : s.regs.r11.toBitVec = ptn) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
-    (hrdx : s.regs.rdx.toBitVec = lv.setWidth 64)
-    (hld : Mem.loadInt s.dmem (ptn + BitVec.ofNat 64 (4 * c)) 4 = some (p.toNat : Int)) :
-    At 25 s (Post (if lv.toInt < p.toInt then 34 else 27) s.regs s.zmms s.dmem s.df) := by
+omit [Kraken.WellFormedLayout triv] in
+theorem beq_sub64' (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (BitVec.ofNat 64 a - BitVec.ofNat 64 b == 0#64) = decide (a = b) := by
+  by_cases h : a = b
+  · subst h; simp
+  · have : BitVec.ofNat 64 a - BitVec.ofNat 64 b ≠ 0#64 := by
+      intro e; apply h
+      have := congrArg BitVec.toNat e
+      simp [BitVec.toNat_sub] at this; omega
+    simp [h, this]
+
+/-- Instructions 27-29: `cell2 = posp[cell1]`; is the cell a singleton (`cell2 = cell1`)? -/
+theorem blk_posp (s : MachineData) (PP : BitVec 64) (c e : Nat) (hc : c < 2 ^ 31) (he : e < 2 ^ 31)
+    (hr11 : s.regs.r11.toBitVec = PP) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
+    (hld : Mem.loadInt s.dmem (PP + BitVec.ofNat 64 (4 * c)) 4 = some ((BitVec.ofNat 32 e).toNat : Int)) :
+    At 27 s (Post (if e = c then 30 else 37) { s.regs with r14 := .ofBitVec (BitVec.ofNat 64 e) }
+      s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     case hread => tactic => knorm [hr11, hr8]; exact kread hld
     kstep 0
+    kstep 2
     tactic =>
-      khide hS
-      sym =>
-        kstep 1
-        tactic =>
-          rw [← hS]
-          knorm [hrdx, sw32_64', ofInt_toNat32]
-          rw [g32' _ _ _ _ rfl rfl]
-          by_cases h : lv.toInt < p.toInt
-          · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
-            kfin
-          · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
-            kfin
+      knorm [hr8, signExtend_ofNat e he, beq_sub64' e c (by omega) (by omega)]
+      by_cases h : e = c
+      · simp only [h, decide_true, Bool.not_true, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
+      · simp only [h, decide_false, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+        kfin
 
-/-- Instructions 27-29: a singleton cell: `next = count[cell1]`; is `cell1 = 0`? -/
+/-- Instructions 30-32: a singleton cell: `next = count[cell1]`; is `cell1 = 0`? -/
 theorem blk_single (s : MachineData) (C : BitVec 64) (c : Nat) (x : BitVec 32) (hc : c < 2 ^ 32)
     (hrbx : s.regs.rbx.toBitVec = C) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
     (hlc : Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * c)) 4 = some (x.toNat : Int)) :
-    At 27 s (Post (if c = 0 then 31 else 30)
+    At 30 s (Post (if c = 0 then 34 else 33)
       { s.regs with rax := .ofBitVec (x.signExtend 64) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -106,12 +112,12 @@ theorem blk_single (s : MachineData) (C : BitVec 64) (c : Nat) (x : BitVec 32) (
       · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instruction 30: `count[prev] = next`. -/
+/-- Instruction 33: `count[prev] = next`. -/
 theorem blk_unlink (s : MachineData) (C : BitVec 64) (pv : Nat) (x : BitVec 32)
     (hrbx : s.regs.rbx.toBitVec = C) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 pv)
     (hrax : s.regs.rax.toBitVec = x.signExtend 64)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * pv)) 4).isSome) :
-    At 30 s (Post 31 s.regs s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * pv)) 4 x.toInt) s.df) := by
+    At 33 s (Post 34 s.regs s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * pv)) 4 x.toInt) s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -121,9 +127,9 @@ theorem blk_unlink (s : MachineData) (C : BitVec 64) (pv : Nat) (x : BitVec 32)
       knorm [hrbx, hrsi, hrax, sw_sext]
       kfin
 
-/-- Instructions 32-33: `cell1 = next`. -/
+/-- Instructions 35-36: `cell1 = next`. -/
 theorem blk_head (s : MachineData) :
-    At 31 s (Post 22 { s.regs with r8 := s.regs.rax } s.zmms s.dmem s.df) := by
+    At 34 s (Post 24 { s.regs with r8 := s.regs.rax } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -131,99 +137,9 @@ theorem blk_head (s : MachineData) :
       knorm []
       kfin
 
-/-- Instruction 35: the scan for `cell2` starts at `cell1`. -/
-theorem blk_cell (s : MachineData) :
-    At 34 s (Post 36 { s.regs with r14 := s.regs.r8 } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    tactic =>
-      knorm []
-      kfin
-
-omit [Kraken.WellFormedLayout triv] in
-theorem addr4 (P : BitVec 64) (j : Nat) :
-    P + BitVec.ofNat 64 (4 * j) + BitVec.ofInt 64 (4 : Int64).toInt = P + BitVec.ofNat 64 (4 * (j + 1)) := by
-  rw [show BitVec.ofInt 64 (4 : Int64).toInt = 4#64 by decide]
-  bv_omega
-
-/-- Instructions 37-38: is `ptn[j + 1] ≤ level`? -/
-theorem blk_end (s : MachineData) (ptn : BitVec 64) (j : Nat) (lv p : BitVec 32)
-    (hr11 : s.regs.r11.toBitVec = ptn) (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 j)
-    (hrdx : s.regs.rdx.toBitVec = lv.setWidth 64)
-    (hld : Mem.loadInt s.dmem (ptn + BitVec.ofNat 64 (4 * (j + 1))) 4 = some (p.toNat : Int)) :
-    At 36 s (Post (if p.toInt ≤ lv.toInt then 43 else 39) s.regs s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    case hread => tactic => knorm [hr11, hr14, addr4]; exact kread hld
-    kstep 0
-    tactic =>
-      khide hS
-      sym =>
-        kstep 1
-        tactic =>
-          rw [← hS]
-          knorm [hrdx, sw32_64', ofInt_toNat32]
-          rw [le32' _ _ _ _ rfl rfl]
-          by_cases h : p.toInt ≤ lv.toInt
-          · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
-            kfin
-          · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
-            kfin
-
-/-- Instructions 39-41: `j += 2`; is `ptn[j + 2] > level`? -/
-theorem blk_end2 (s : MachineData) (ptn : BitVec 64) (j : Nat) (lv p : BitVec 32)
-    (hr11 : s.regs.r11.toBitVec = ptn) (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 j)
-    (hrdx : s.regs.rdx.toBitVec = lv.setWidth 64)
-    (hld : Mem.loadInt s.dmem (ptn + BitVec.ofNat 64 (4 * (j + 2))) 4 = some (p.toNat : Int)) :
-    At 39 s (Post (if lv.toInt < p.toInt then 36 else 42)
-      { s.regs with r14 := .ofBitVec (BitVec.ofNat 64 (j + 2)) } s.zmms s.dmem s.df) := by
-  unfold At
-  have e : BitVec.ofNat 64 j + 2#64 = BitVec.ofNat 64 (j + 2) := by rw [BitVec.ofNat_add]
-  have e' : BitVec.ofNat 64 j + 2 = BitVec.ofNat 64 (j + 2) := by rw [BitVec.ofNat_add]; rfl
-  have e2 : ptn + (2#64 + BitVec.ofNat 64 j) * 4#64 = ptn + BitVec.ofNat 64 (4 * (j + 2)) := by bv_omega
-  sym =>
-    kstep 2
-    case hread => tactic => knorm [hr11, hr14, e, e', e2]; exact kread hld
-    kstep 0
-    tactic =>
-      khide hS
-      sym =>
-        kstep 1
-        tactic =>
-          rw [← hS]
-          knorm [hrdx, hr14, e, e', sw32_64', ofInt_toNat32]
-          rw [g32' _ _ _ _ rfl rfl]
-          by_cases h : lv.toInt < p.toInt
-          · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
-            kfin
-          · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
-            kfin
-
-/-- Instruction 42: `jmp .Lend0`. -/
-theorem blk_end0 (s : MachineData) : At 42 s (Post 45 s.regs s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    tactic =>
-      kfin
-
-/-- Instruction 44: `cell2 = j + 1`. -/
-theorem blk_end1 (s : MachineData) (j : Nat) (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 j) :
-    At 43 s (Post 45 { s.regs with r14 := .ofBitVec (BitVec.ofNat 64 (j + 1)) } s.zmms s.dmem s.df) := by
-  unfold At
-  have e : BitVec.ofNat 64 j + 1#64 = BitVec.ofNat 64 (j + 1) := by rw [BitVec.ofNat_add]
-  have e' : BitVec.ofNat 64 j + 1 = BitVec.ofNat 64 (j + 1) := by rw [BitVec.ofNat_add]; rfl
-  sym =>
-    kstep 1
-    tactic =>
-      (try knorm [hr14, e, e'])
-      kfin
-
-/-- Instructions 46-47: `c1 = cell1`, `c2 = cell2`. -/
+/-- Instructions 38-39: `c1 = cell1`, `c2 = cell2`. -/
 theorem blk_cset (s : MachineData) :
-    At 45 s (Post 48 { s.regs with rbp := s.regs.r8, r9 := s.regs.r14 } s.zmms s.dmem s.df) := by
+    At 37 s (Post 40 { s.regs with rbp := s.regs.r8, r9 := s.regs.r14 } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2

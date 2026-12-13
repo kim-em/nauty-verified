@@ -3,7 +3,7 @@ import TrivBlocksB
 /-!
 # Blocks of `refine_trivial`: the partition loop
 
-Instructions 48-73: `labc1 = lab[c1]` (`.Ltest`), the membership test of `labc1` in
+Instructions 40-65: `labc1 = lab[c1]` (`.Ltest`), the membership test of `labc1` in
 `gptr` (`.Lhave`), the swap with `lab[c2]` (which keeps the new `lab[c1]` in `ecx`),
 `++c1`, and the split test after the loop. `c2` can reach `cell1 - 1`, so it is
 kept as an `Int` (`r9 = ofInt c2`).
@@ -49,11 +49,11 @@ theorem shr6 (c : Nat) (hc : c < 2 ^ 32) :
     rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc, Nat.shiftRight_eq_div_pow]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, this]
 
-/-- Instruction 49: `labc1 = lab[c1]`. -/
+/-- Instruction 41: `labc1 = lab[c1]`. -/
 theorem blk_lload (s : MachineData) (LAB : BitVec 64) (c1 : Nat) (x : BitVec 32)
     (hr10 : s.regs.r10.toBitVec = LAB) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 c1)
     (hld : Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * c1)) 4 = some (x.toNat : Int)) :
-    At 48 s (Post 50 { s.regs with rcx := .ofBitVec (x.setWidth 64) } s.zmms s.dmem s.df) := by
+    At 40 s (Post 42 { s.regs with rcx := .ofBitVec (x.setWidth 64) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -63,12 +63,12 @@ theorem blk_lload (s : MachineData) (LAB : BitVec 64) (c1 : Nat) (x : BitVec 32)
       knorm [ofInt_toNat32]
       kfin
 
-/-- Instructions 51-56: is `labc1` in `gptr`? -/
+/-- Instructions 43-48: is `labc1` in `gptr`? -/
 theorem blk_member (s : MachineData) (G w : BitVec 64) (v : Nat) (hv : v < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 v) (hr13 : s.regs.r13.toBitVec = top)
     (hr12 : s.regs.r12.toBitVec = G)
     (hw : Mem.loadInt s.dmem (G + BitVec.ofNat 64 (8 * (v / 64))) 8 = some (w.toNat : Int)) :
-    At 50 s (Post (if (w &&& bit v) = 0#64 then 57 else 65)
+    At 42 s (Post (if (w &&& bit v) = 0#64 then 49 else 57)
       { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (v / 64)), r15 := .ofBitVec (bit v) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -161,7 +161,7 @@ theorem ofInt_dec (c : Int) : BitVec.ofInt 64 c - 1#64 = BitVec.ofInt 64 (c - 1)
 omit [Kraken.WellFormedLayout triv] in
 theorem ofInt_nat64 (c : Nat) : BitVec.ofInt 64 (c : Int) = BitVec.ofNat 64 c := BitVec.ofInt_natCast ..
 
-/-- Instructions 57-63: `lab[c1] = lab[c2]`, `lab[c2] = labc1`, `--c2`; the new `labc1` is the
+/-- Instructions 49-55: `lab[c1] = lab[c2]`, `lab[c2] = labc1`, `--c2`; the new `labc1` is the
     value just moved. Continue at `.Lhave` if `c1 ≤ c2`. -/
 theorem blk_swap (s : MachineData) (LAB : BitVec 64) (c1 c2 : Nat) (x y : BitVec 32)
     (h1 : c1 < 2 ^ 62) (h2 : c2 < 2 ^ 62)
@@ -171,7 +171,7 @@ theorem blk_swap (s : MachineData) (LAB : BitVec 64) (c1 c2 : Nat) (x y : BitVec
     (hm1 : (Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * c1)) 4).isSome)
     (hm2 : (Mem.loadInt (Mem.storeInt s.dmem (LAB + BitVec.ofNat 64 (4 * c1)) 4 y.toInt)
       (LAB + BitVec.ofNat 64 (4 * c2)) 4).isSome) :
-    At 57 s (Post (if (c1 : Int) ≤ (c2 : Int) - 1 then 50 else 64)
+    At 49 s (Post (if (c1 : Int) ≤ (c2 : Int) - 1 then 42 else 56)
       { s.regs with
           rax := .ofBitVec (y.setWidth 64), rcx := .ofBitVec (y.setWidth 64),
           r9 := .ofBitVec (BitVec.ofInt 64 ((c2 : Int) - 1)) }
@@ -200,19 +200,19 @@ theorem blk_swap (s : MachineData) (LAB : BitVec 64) (c1 c2 : Nat) (x y : BitVec
       · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instruction 64: `jmp .Lparted`. -/
-theorem blk_jparted (s : MachineData) : At 64 s (Post 69 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 56: `jmp .Lparted`. -/
+theorem blk_jparted (s : MachineData) : At 56 s (Post 61 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic =>
       kfin
 
-/-- Instructions 66-68: `++c1`; continue at `.Ltest` if `c1 ≤ c2`. -/
+/-- Instructions 58-60: `++c1`; continue at `.Ltest` if `c1 ≤ c2`. -/
 theorem blk_in (s : MachineData) (c1 : Nat) (c2 : Int) (h1 : c1 + 1 < 2 ^ 62) (h2 : -2 ^ 62 ≤ c2)
     (h2' : c2 < 2 ^ 62)
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 c1) (hr9 : s.regs.r9.toBitVec = BitVec.ofInt 64 c2) :
-    At 65 s (Post (if ((c1 + 1 : Nat) : Int) ≤ c2 then 48 else 69)
+    At 57 s (Post (if ((c1 + 1 : Nat) : Int) ≤ c2 then 40 else 61)
       { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 (c1 + 1)) } s.zmms s.dmem s.df) := by
   unfold At
   have e : BitVec.ofNat 64 c1 + 1#64 = BitVec.ofNat 64 (c1 + 1) := by rw [BitVec.ofNat_add]
@@ -228,11 +228,11 @@ theorem blk_in (s : MachineData) (c1 : Nat) (c2 : Int) (h1 : c1 + 1 < 2 ^ 62) (h
       · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instructions 70-71: no split if `c2 < cell1`. -/
+/-- Instructions 62-63: no split if `c2 < cell1`. -/
 theorem blk_parted (s : MachineData) (cell1 : Nat) (c2 : Int) (h1 : cell1 < 2 ^ 62) (h2 : -2 ^ 62 ≤ c2)
     (h2' : c2 < 2 ^ 62)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (hr9 : s.regs.r9.toBitVec = BitVec.ofInt 64 c2) :
-    At 69 s (Post (if c2 < (cell1 : Int) then 121 else 72) s.regs s.zmms s.dmem s.df) := by
+    At 61 s (Post (if c2 < (cell1 : Int) then 116 else 64) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -245,10 +245,10 @@ theorem blk_parted (s : MachineData) (cell1 : Nat) (c2 : Int) (h1 : cell1 < 2 ^ 
       · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instructions 72-73: no split if `c1 > cell2`. -/
+/-- Instructions 64-65: no split if `c1 > cell2`. -/
 theorem blk_parted2 (s : MachineData) (c1 cell2 : Nat) (h1 : c1 < 2 ^ 62) (h2 : cell2 < 2 ^ 62)
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 c1) (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 cell2) :
-    At 72 s (Post (if cell2 < c1 then 121 else 74) s.regs s.zmms s.dmem s.df) := by
+    At 64 s (Post (if cell2 < c1 then 116 else 66) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
