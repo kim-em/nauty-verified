@@ -10,7 +10,7 @@ All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/naut
 
 - **Hash:** `sha256sum` the ELF in the source worktree and compare it with the hash the coordinator gives. Do the same for the sidecar files (`asm.json`, `*.s`, `names.json`, `*.o`), and record those hashes in `frames.json`.
 - **Commit:** `git log --oneline -1 <commit>` in the source worktree. To see what C changed since the last frame, run `git diff --stat <prev> <commit> -- c/`. This is how frames 16–18 confirmed that only `zalloc.c` or `io_stdio.c` changed.
-- **Track 1 guard log:** for `.lake/guard-<name>.log`, run `grep -n "candidateCertified' depends\|Full C proof\|aligned\|^Built" .lake/guard-<name>.log | tail -4`. Record the line numbers. Expect `[propext, Classical.choice, Quot.sound]`, then "Full C proof passed…" and, since frame 19, "aligned N functions to 64 bytes".
+- **Track 1 guard log:** cite `.lake/guard-<name>-axioms.log` for the end-to-end theorems' axioms (since frame 27). For `.lake/guard-<name>.log`, run `grep -n "candidateCertified' depends\|Full C proof\|aligned\|^Built" .lake/guard-<name>.log | tail -4`. Record the line numbers. Expect `[propext, Classical.choice, Quot.sound]`, then "Full C proof passed…" and, since frame 19, "aligned N functions to 64 bytes".
 - **Track 2 check log:** for `.lake/t2-checkNN.log`, grep for `_track2' depends` and `trust check passed`. Also check the ELF hash against `git show <commit>:experiments/hybrid/SHA256SUMS`.
 - **Stale or overwritten logs:** a log can be overwritten by a failed re-run. In frame 20, `guard-sv-dense.log` held only a usage error. Look for a byte-identical rebuild (same ELF, `.s` and `asm.json` hashes). If you find one, cite its log and record the substitution. If you don't, say so.
 - **Claims about trusted code:** when a claim concerns trusted code (I/O, zalloc), compare `git show <commit>:c/harness/<file> | sha256sum` across the commits involved. Frames 15, 17, 18 and 21 record these hashes.
@@ -141,7 +141,7 @@ Latest standings against track 4 (geomean, total), from frame 27:
 | track 1 previous (bcrep, sgscan) | 1.259×, 1.633× | 0.781×, 0.870× |
 | track 3 iter 0 (frame 24) | 1.000×, 1.001× | — |
 
-Track 1 guard logs print only `candidateCertified`'s axioms. The end-to-end theorem names the coordinator lists (`densenauty_compiles_and_is_correct` and others) do not appear in them, so say so when you cite them.
+Track 1 guard logs print only `candidateCertified`'s axioms. Since frame 27, track 1 guards also write `.lake/guard-TAG-axioms.log`, which holds `#print axioms` for the end-to-end theorems. Cite it for each track 1 frame and grep it for `depends on axioms` and `exit 0`. Frame 27 cites `.lake/axioms-ce.log`, a one-off made before that convention.
 
 Comparability caveats to carry forward:
 - Since frame 25, track 2's dense C base is opt/track1 9054a47, which includes bcrep. Frame 24 (check20) used opt/track1 634fa6f (bcpair, clistca/sgloops, alignment), which is older than bcrep (3f3fa77). Track 2's TRUST.md lists only clistca and bcpair (dense) and sgloops (sparse) from 634fa6f. sgscan lives in `refine_sg`, which track 2 replaces with Kraken assembly. check18's C base was e3bbf25.

@@ -4906,7 +4906,7 @@
       "branch": "opt/track1",
       "commit": "6c00f21",
       "docs_commit": "254e75e (TRACK1.md, cellend and bcprune section; the coordinator cited d60ac24, which does not resolve in the opt-track1 worktree or the main repository)",
-      "proves_note": "the coordinator reports that densenauty_binary_correct, densenauty_compiled_binary_correct, densenauty_compiles_and_is_correct (dense) and sparsenauty_compiled_binary_correct, sparsenauty_compiles_and_is_correct (sparse) depend only on [propext, Classical.choice, Quot.sound]; the guard logs print only candidateCertified's axioms, so those theorem-level lines were not found in the logs here",
+      "proves_note": "all 11 endToEndTheorems of scripts/check_trust.lean (including densenauty_binary_correct, densenauty_compiled_binary_correct, densenauty_compiles_and_is_correct, sparsenauty_binary_correct, sparsenauty_compiled_binary_correct, sparsenauty_compiles_and_is_correct) depend only on [propext, Classical.choice, Quot.sound]",
       "precondition_note": "refine's internal precondition PreOk.nlt is now n < 2^30 - 1 (2*n+2 must fit in an int); SearchAt, SearchAtG and DispatchRep.Ctx carry it as nlt', derived at top level from n <= maxN. No Statement changed",
       "trusted_harness": "c/harness/io_stdio.c d5d96d88…, nv_io.c e94416cc…, zalloc.c e7cb4571… at 6c00f21 (unchanged)",
       "worktree_note": "opt-track1 has an uncommitted c_source.py edit (new cheap_exit candidates) saved at 14:30:18, after both guard logs were written (14:27:19, 14:29:19); it only appends functions and does not change the default candidates",
@@ -4926,7 +4926,8 @@
        "dense.s": "bfcfa1346bdcac0f1e29f0811393c3d9ae5e4cd2eb555a700bb97d550464c4fe",
        "dense": "2fbb62aadf9402c58baf2337d9e3d4a4ed66660fe70d007a120b769ba5fc3436"
       },
-      "measured_copy": "copied from opt-track1 .lake/guard-ce-dense/ into .lake/verified-opt/track1-ce-dense/; hash checked"
+      "measured_copy": "copied from opt-track1 .lake/guard-ce-dense/ into .lake/verified-opt/track1-ce-dense/; hash checked",
+      "theorem_axioms_source": "opt-track1 .lake/axioms-ce.log lines 1-13, ending 'exit 0'; a fresh lake build at 254e75e (only TRACK1.md differs from 6c00f21) in a separate worktree, then #print axioms"
      }
     },
     "sparse": {
@@ -4985,7 +4986,7 @@
       "branch": "opt/track1",
       "commit": "6c00f21",
       "docs_commit": "254e75e (TRACK1.md, cellend and bcprune section; the coordinator cited d60ac24, which does not resolve in the opt-track1 worktree or the main repository)",
-      "proves_note": "the coordinator reports that densenauty_binary_correct, densenauty_compiled_binary_correct, densenauty_compiles_and_is_correct (dense) and sparsenauty_compiled_binary_correct, sparsenauty_compiles_and_is_correct (sparse) depend only on [propext, Classical.choice, Quot.sound]; the guard logs print only candidateCertified's axioms, so those theorem-level lines were not found in the logs here",
+      "proves_note": "all 11 endToEndTheorems of scripts/check_trust.lean (including densenauty_binary_correct, densenauty_compiled_binary_correct, densenauty_compiles_and_is_correct, sparsenauty_binary_correct, sparsenauty_compiled_binary_correct, sparsenauty_compiles_and_is_correct) depend only on [propext, Classical.choice, Quot.sound]",
       "precondition_note": "refine's internal precondition PreOk.nlt is now n < 2^30 - 1 (2*n+2 must fit in an int); SearchAt, SearchAtG and DispatchRep.Ctx carry it as nlt', derived at top level from n <= maxN. No Statement changed",
       "trusted_harness": "c/harness/io_stdio.c d5d96d88…, nv_io.c e94416cc…, zalloc.c e7cb4571… at 6c00f21 (unchanged)",
       "worktree_note": "opt-track1 has an uncommitted c_source.py edit (new cheap_exit candidates) saved at 14:30:18, after both guard logs were written (14:27:19, 14:29:19); it only appends functions and does not change the default candidates",
@@ -5005,7 +5006,8 @@
        "sparse.s": "91d039f40905152d7c81da8b6b5d2e4ada7dea49349fc5ef1a9d82e51739a10e",
        "sparse": "9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984"
       },
-      "measured_copy": "copied from opt-track1 .lake/guard-ce-sparse/ into .lake/verified-opt/track1-ce-sparse/; hash checked"
+      "measured_copy": "copied from opt-track1 .lake/guard-ce-sparse/ into .lake/verified-opt/track1-ce-sparse/; hash checked",
+      "theorem_axioms_source": "opt-track1 .lake/axioms-ce.log lines 1-13, ending 'exit 0'; a fresh lake build at 254e75e (only TRACK1.md differs from 6c00f21) in a separate worktree, then #print axioms"
      }
     }
    },
@@ -5091,7 +5093,7 @@
      }
     }
    ],
-   "notes": "Track 1 guard tag ce (opt/track1 6c00f21; TRACK1.md 254e75e, the coordinator cited d60ac24). Dense cellend: refine keeps each cell's end in bucket's upper half. Sparse bcprune: bestcell_sg prunes cells that cannot beat the best so far. Guards: candidateCertified [propext, Classical.choice, Quot.sound] and Full C proof passed (guard-ce-dense.log 68836-68840, guard-ce-sparse.log 70719-70723); the named end-to-end theorems' axiom lines are reported by the coordinator, not in these logs. refine's internal precondition now carries n < 2^30 - 1, derived from n <= maxN; no Statement changed. Dense (runs/frame27-dense, 8 rounds): cellend 1.368x / 1.804x vs track 4; 1.086x / 1.105x vs bcrep; 0.869x / 0.900x vs track 2 check21 (still the best). Lead's counts: 1.095x vs bcrep. Sparse (runs/frame27-sparse, 8 rounds): bcprune 0.832x / 0.920x vs track 4; 1.065x / 1.058x vs sgscan; 0.989x / 0.975x vs track 2 check22 (still the best). Lead's counts: 1.063x vs sgscan. Host: dense CPU 180 0% before, 0.5% after, load average 81 -> 61. Sparse: the first attempt picked CPU 132 at 27.8% busy, so I stopped it (log kept as frame27-sparse-aborted.log) and waited 410 s (load average 199, a lake build on ~57 cores); CPU 131 3.6% before, 14.9% after, load average 105 -> 83. Paired ratios held: dense bcrep 1.259x (frame 25: 1.258x), check21 1.573x (1.573x); sparse sgscan 0.781x (0.778x), check22 0.841x (0.839x).",
+   "notes": "Track 1 guard tag ce (opt/track1 6c00f21; TRACK1.md 254e75e, the coordinator cited d60ac24). Dense cellend: refine keeps each cell's end in bucket's upper half. Sparse bcprune: bestcell_sg prunes cells that cannot beat the best so far. Guards: candidateCertified [propext, Classical.choice, Quot.sound] and Full C proof passed (guard-ce-dense.log 68836-68840, guard-ce-sparse.log 70719-70723); all 11 end-to-end theorems: [propext, Classical.choice, Quot.sound] in opt-track1 .lake/axioms-ce.log (fresh build at 254e75e, exit 0). refine's internal precondition now carries n < 2^30 - 1, derived from n <= maxN; no Statement changed. Dense (runs/frame27-dense, 8 rounds): cellend 1.368x / 1.804x vs track 4; 1.086x / 1.105x vs bcrep; 0.869x / 0.900x vs track 2 check21 (still the best). Lead's counts: 1.095x vs bcrep. Sparse (runs/frame27-sparse, 8 rounds): bcprune 0.832x / 0.920x vs track 4; 1.065x / 1.058x vs sgscan; 0.989x / 0.975x vs track 2 check22 (still the best). Lead's counts: 1.063x vs sgscan. Host: dense CPU 180 0% before, 0.5% after, load average 81 -> 61. Sparse: the first attempt picked CPU 132 at 27.8% busy, so I stopped it (log kept as frame27-sparse-aborted.log) and waited 410 s (load average 199, a lake build on ~57 cores); CPU 131 3.6% before, 14.9% after, load average 105 -> 83. Paired ratios held: dense bcrep 1.259x (frame 25: 1.258x), check21 1.573x (1.573x); sparse sgscan 0.781x (0.778x), check22 0.841x (0.839x).",
    "plot_note": "track 1 tag ce: cellend (dense) and bcprune (sparse). Track 3 from frame 24's run."
   }
  ]

@@ -694,7 +694,7 @@ The artifacts are track 1's guard tag `ce`, from opt/track1 @ 6c00f21. The `TRAC
 | bcprune (sparse) | `9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984` | `.lake/guard-ce-sparse.log` 70719–70723 |
 
 - **Guard output:** both guards show `candidateCertified` depending only on [propext, Classical.choice, Quot.sound], then "Full C proof passed", then 76 (dense) and 96 (sparse) functions aligned to 64 bytes.
-- **End-to-end theorems:** the coordinator reports that the end-to-end theorems also depend only on those axioms. On dense these are `densenauty_binary_correct`, `_compiled_binary_correct` and `_compiles_and_is_correct`; on sparse they are `sparsenauty_compiled_binary_correct` and `_compiles_and_is_correct`. The guard logs do not print those theorem-level lines, so I could not confirm them from the logs.
+- **End-to-end theorems:** opt-track1 `.lake/axioms-ce.log` (lines 1–13) shows that all 11 `endToEndTheorems` from `scripts/check_trust.lean` depend only on [propext, Classical.choice, Quot.sound], and the log ends with `exit 0`. Track 1 made it with a fresh lake build at 254e75e in a separate worktree; 254e75e differs from 6c00f21 only in `TRACK1.md`. On dense, the 11 include `densenauty_binary_correct`, `densenauty_compiled_binary_correct` and `densenauty_compiles_and_is_correct`, and on sparse `sparsenauty_binary_correct`, `sparsenauty_compiled_binary_correct` and `sparsenauty_compiles_and_is_correct`.
 - **Trusted harness:** unchanged.
 - **Uncommitted edit:** opt-track1 has an uncommitted `c_source.py` edit that adds new candidates. It was saved after both guard logs were written and does not change these builds.
 - **Copies:** I copied both ELFs and checked their hashes.
