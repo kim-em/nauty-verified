@@ -219,7 +219,8 @@ refine_cells:
     movq %r14, %r12                     /* prev = cell1 */
     movq %r14, %r8                      /* c1 = cell1 */
 .Lsub:
-    leaq -1(%r8), %rcx
+    movq %r8, %rcx
+    decq %rcx                           /* c2 = c1 - 1 */
 .Lsubend:
     incq %rcx                           /* c2 */
     cmpl %edx, (%rsi,%rcx,4)
