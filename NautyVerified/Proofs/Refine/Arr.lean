@@ -69,7 +69,7 @@ theorem wp_storeV {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
   rw [addr_int_at ofs harr hc hn, hst]
   exact hQ m' harr' (Unch.store hst rfl) (Alloc.KeepA.storeArr harr hst)
 
-/-- `wp_storeV`, with the store inside the array's region (`Footprint.Agrees`). -/
+/-- `wp_storeV`, with the store inside the array's region (`Footprint.AgreesB`). -/
 theorem wp_storeVA {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bo : block}
     {ofs : ptrofs} {vals : Nat → val} {n : Nat}
     (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals n)
@@ -80,7 +80,7 @@ theorem wp_storeVA {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (hrty : typeof rhs = tint)
     (hQ : ∀ m', ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (upd vals c (.Vint (ir x))) n →
       Unch m m' (· = bo) → Alloc.KeepA m m' →
-      Hybrid.Footprint.Agrees m [⟨bo, ofs, 4 * n, true, false⟩] m' → Q.normal E0 e le m') :
+      Hybrid.Footprint.AgreesB m [⟨bo, ofs, 4 * n, true, false⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar p (tptr tint)) a (tptr tint)) tint) rhs)
       Q e le m := by
   obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) rfl
@@ -91,6 +91,6 @@ theorem wp_storeVA {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     | some m' => Q.normal E0 e le m' | none => False
   rw [addr_int_at ofs harr hc hn, hst]
   exact hQ m' harr' (Unch.store hst rfl) (Alloc.KeepA.storeArr harr hst)
-    (Hybrid.Footprint.agrees_storeArr harr hc hst false)
+    (Hybrid.Footprint.agreesB_storeArr harr hc hst false (Hybrid.Footprint.plainV_int _))
 
 end NautyVerified.Proofs.Refine

@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Refine.TrivialList
+import NautyVerified.Proofs.Refine.TrivFoot
 import NautyVerified.Proofs.Refine.ActiveCopy
 import NautyVerified.Proofs.Refine.CellCount
 
@@ -52,24 +52,24 @@ theorem wp_trivCall {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n}
     {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {split1 : Nat} {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
     (hsp : split1 < n) (hC : CellsOk m) (hf : FieldsAt m (trivFields L st split1))
-    (_hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)) (hx : CntList L m st)
-    (ht : Tmp le L st)
+    (hcode : st.longcode < 32768) (hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
+    (hx : CntList L m st) (ht : Tmp le L st)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
       CntList L m' (refineTrivial ctx L.level split1 st) →
       Unch m m' (fun z => L.writesC z ∨ z = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine trivCall Q empty_env le m := by
   wp_step; wp_step; wp_step; wp_step
   refine wp_call (vf := .Vptr Block.refineTrivial Ptrofs.zero) (targs := [tptr trivTy])
-    (tres := tlong) (cc := cc_default) _ (trivSpec L ctx st aw split1)
+    (tres := tlong) (cc := cc_default) _ (trivSpecC L ctx st aw split1)
     (refineTrivial_satisfies L ctx st aw split1) rfl ?_ ?_ ?_ rfl
-    ⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx⟩ ?_
+    ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx⟩, hcode, hpa⟩ ?_
   · simp only [Exec.evalExpr, Exec.lvalOfVar,
       show PTree.get dense.id.refine_trivial (empty_env : env) = none from rfl,
       find_refineTrivial, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   · simp only [Exec.evalExprlist, Exec.evalExpr, lval_trivArg, typeof]
     rfl
   · simp [Genv.find_funct, funct_refineTrivial]
-  rintro t v m' ⟨rfl, rfl, ⟨aw', hm'⟩, hi', hx', lh, hu, hk⟩
+  rintro t v m' ⟨⟨rfl, rfl, ⟨aw', hm'⟩, hi', hx', lh, hu, hk⟩, -⟩
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
   simp only [temps_gss]
@@ -92,7 +92,7 @@ theorem wp_activeCallT {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx
     {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {split1 : Nat} {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
     (hsp : split1 < n) (hC : CellsOk m) (hf : FieldsAt m (trivFields L st split1))
-    (hx : CntList L m st) (ht : Tmp le L st)
+    (hcode : st.longcode < 32768) (hx : CntList L m st) (ht : Tmp le L st)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
       CntList L m' (refineTrivial ctx L.level split1 st) →
       Unch m m' (fun z => L.writesC z ∨ z = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
@@ -119,7 +119,7 @@ theorem wp_activeCallT {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx
     obtain ⟨v, hv, hiv, hl⟩ := hx
     exact ⟨v, hv.unch hu5 aC, hiv, hl⟩
   refine wp_trivCall hok hm5 hi hnc hsp (hC.unch hu5 aN)
-    (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5 hx5
+    (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hcode hpa5 hx5
     (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
   intro le' m' hD hcl hu hk
   refine hQ le' m' hD hcl ((hu5.mono fun z hz => .inl (.inl (.inr (.inr (.inr hz))))).trans hu)
@@ -142,7 +142,7 @@ theorem wp_trivial : TrivialPass xi := by
   have hx4 : CntList L m4 st := by
     obtain ⟨v, hv, hiv, hl⟩ := hx
     exact ⟨v, hv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])), hiv, hl⟩
-  refine wp_activeCallT hok (hm.unchN hok hu4) hi hnc hsp hc4 hf4 hx4 ht ?_
+  refine wp_activeCallT hok (hm.unchN hok hu4) hi hnc hsp hc4 hf4 hc hx4 ht ?_
   intro le' m' hD hcl hu hk
   have hu' : Unch m m' (fun z => L.writesC z ∨ z = N) := (hu4.mono fun _ h => .inr h).trans hu
   refine hQ le' m' hD ⟨hcl.ints, ⟨wv, hwv.unch hu' nW⟩, ⟨bv, hbv.unch hu' nB⟩,

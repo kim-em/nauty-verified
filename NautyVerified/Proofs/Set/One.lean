@@ -114,7 +114,7 @@ theorem wp_addElement1 {s bitId : Common.AST.ident} {a : expr} {f : function} {Q
     (hQ : ∀ m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs (addW ws c)) 1 →
       Unch m m' (· = ba) →
       Outside m m' ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * 1) →
-      Hybrid.Footprint.Agrees m [⟨ba, ofs, 8 * 1, true, true⟩] m' → Q.normal E0 e le m') :
+      Hybrid.Footprint.AgreesB m [⟨ba, ofs, 8 * 1, true, true⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (addElement1 s bitId a) Q e le m := by
   have hw : c / 64 = 0 := by omega
   have hm : c % 64 = c := by omega
@@ -131,7 +131,7 @@ theorem wp_addElement1 {s bitId : Common.AST.ident} {a : expr} {f : function} {Q
   rw [longs_upd] at harr'
   refine hQ m' ?_ (Unch.store hst rfl) (Outside.store harr (by decide) hst (Int.le_refl _)
     (by rw [show csize .Mint64 = 8 from rfl]; exact Int.le_refl _))
-    (Hybrid.Footprint.agrees_storeArr harr (i := 0) (by decide) hst true)
+    (Hybrid.Footprint.agreesB_storeArr harr (i := 0) (by decide) hst true (Hybrid.Footprint.plainV_long _))
   simp only [addW, hw, hm]
   exact harr'
 

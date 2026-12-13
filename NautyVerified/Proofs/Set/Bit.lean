@@ -74,7 +74,7 @@ theorem wp_addElementB {s bitId : Common.AST.ident} {a : expr} {f : function} {Q
       Unch m m' (· = ba) →
       Outside m m' ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * M) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      Hybrid.Footprint.Agrees m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') :
+      Hybrid.Footprint.AgreesB m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (addElementB s bitId a) Q e le m := by
   have hw : c / 64 < M := by omega
   have hb : c % 64 < 64 := Nat.mod_lt _ (by decide)
@@ -101,7 +101,7 @@ theorem wp_addElementB {s bitId : Common.AST.ident} {a : expr} {f : function} {Q
   exact hQ m' harr' (Unch.store hst rfl) (Outside.store harr hw hst (Int.le_refl _)
     (by rw [show csize .Mint64 = 8 from rfl]; exact Int.le_refl _))
     (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
-    (Hybrid.Footprint.agrees_storeArr harr hw hst true)
+    (Hybrid.Footprint.agreesB_storeArr harr hw hst true (Hybrid.Footprint.plainV_long _))
 
 /-- `DELELEMENT(s, a)` with the table `bitId`: word `c / 64` loses bit `c % 64`. -/
 theorem wp_delElementB {s bitId : Common.AST.ident} {a : expr} {f : function} {Q : Post} {e : env}

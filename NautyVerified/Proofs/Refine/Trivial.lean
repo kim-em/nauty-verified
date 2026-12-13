@@ -236,7 +236,7 @@ theorem wp_swap {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {e : env} {
     (hQ : ∀ le' m' (lab' : Array Nat) (c1 : Nat) (c2 : Int),
       splitCellLoop rows[v]! (cell2 - cell1 + 2) lab cell1 cell2 = (lab', (c1 : Int), c2) →
       ArrayAt m' .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab') n → Unch m m' (· = bl) →
-      Alloc.KeepA m m' → Hybrid.Footprint.Agrees m [⟨bl, lofs, 4 * n, true, false⟩] m' →
+      Alloc.KeepA m m' → Hybrid.Footprint.AgreesB m [⟨bl, lofs, 4 * n, true, false⟩] m' →
       SwapOut (n := n) lab lab' cell1 cell2 c1 c2 → (c1 : Int) = c2 + 1 →
       PTree.get dense.id.c1 le' = some (.Vint (ir c1)) →
       PTree.get dense.id.c2 le' = some (.Vint (ir c2)) →
@@ -248,7 +248,7 @@ theorem wp_swap {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {e : env} {
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = e ∧
     ∃ (lab' : Array Nat) (c1 : Nat) (c2 : Int) (F : Nat),
       ArrayAt m' .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab') n ∧ Unch m m' (· = bl) ∧
-      Alloc.KeepA m m' ∧ Hybrid.Footprint.Agrees m [⟨bl, lofs, 4 * n, true, false⟩] m' ∧
+      Alloc.KeepA m m' ∧ Hybrid.Footprint.AgreesB m [⟨bl, lofs, 4 * n, true, false⟩] m' ∧
       SwapOut (n := n) lab lab' cell1 cell2 c1 c2 ∧ k = (c2 - c1 + 1).toNat ∧ k < F ∧
       R = splitCellLoop rows[v]! F lab' c1 c2 ∧
       PTree.get dense.id.c1 le' = some (.Vint (ir c1)) ∧
@@ -257,7 +257,7 @@ theorem wp_swap {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {e : env} {
   refine wp_loop (I := I) (J := fun k t e' le' m' => ∃ k', k' < k ∧ I k' t e' le' m') ?_ ?_
     (n := cell2 + 1 - cell1)
     ⟨rfl, rfl, lab, cell1, cell2, cell2 - cell1 + 2, harr, Unch.refl _ _, Alloc.KeepA.refl _,
-      Hybrid.Footprint.Agrees.refl _ _,
+      Hybrid.Footprint.AgreesB.refl _ _,
       ⟨hsz, hsmall, fun _ _ => rfl, Nat.le_refl _, by omega, by omega⟩, by omega, by omega, rfl,
       hc1, hc2, fun _ _ _ _ => rfl⟩
   · rintro k t e' le' m' ⟨rfl, rfl, lab', c1, c2, F, harr', hu, hk, hag, hs, rfl, hF, hR, hc1', hc2', ho⟩
@@ -397,7 +397,7 @@ theorem wp_cellStore {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     (hr : Exec.evalExpr ge e le m rhs = some (.Vint (ir x))) (hty : typeof rhs = tint)
     (hQ : ∀ m', ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun _ => .Vint (ir x)) 1 →
       Unch m m' (· = b) → Alloc.KeepA m m' →
-      Hybrid.Footprint.Agrees m [⟨b, ofs, 4 * 1, true, false⟩] m' → Q.normal E0 e le m') :
+      Hybrid.Footprint.AgreesB m [⟨b, ofs, 4 * 1, true, false⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (.Sassign (.Ederef (pi p) tint) rhs) Q e le m := by
   obtain ⟨m', hst, harr', -⟩ := store_array h (show 0 < 1 by decide) (.Vint (ir x)) rfl
   apply wp_assign_eval
@@ -407,7 +407,7 @@ theorem wp_cellStore {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
   rw [ofs_cell ofs, hst]
   exact hQ m' (harr'.congr fun i hi => by simp [upd, show i = 0 by omega]) (Unch.store hst rfl)
     (Alloc.KeepA.storeArr h hst)
-    (Hybrid.Footprint.agrees_storeArr h (show 0 < 1 by decide) hst false)
+    (Hybrid.Footprint.agreesB_storeArr h (show 0 < 1 by decide) hst false (Hybrid.Footprint.plainV_int _))
 
 /-- `Tmp` for a new state, from the temporaries holding its scalars. -/
 theorem Tmp.update {n : Nat} {le le' : temp_env} {L : Loc} {st st' : RefineSt n}
@@ -578,7 +578,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
     (hQ : ∀ le' m' aw', Mem m' L ctx (trivialSplit L.level cell1 cell2 c1 c2 st) aw' →
       TmpB le0 le' L (trivialSplit L.level cell1 cell2 c1 c2 st) →
       Unch m m' (fun z => z = L.bp ∨ z = L.bn ∨ z = L.ba) → Alloc.KeepA m m' →
-      Hybrid.Footprint.Agrees m (splitLocs L n) m' →
+      Hybrid.Footprint.AgreesB m (splitLocs L n) m' →
       (∀ x, x ≠ tB → x ≠ tA → x ≠ dense.id.longcode → x ≠ dense.id.hint →
         PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi ge f (trivSplitG D tA tB) Q empty_env le m := by
@@ -593,7 +593,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
       Q.normal E0 empty_env (PTree.set tA v le) m := fun v h => by
     rw [trivialSplit_stop L.level cell1 cell2 c1 c2 st h] at hQ
     exact hQ _ m aw hm (ht.set (x := tA) v hsA.tmp) (Unch.refl _ _) (Alloc.KeepA.refl _)
-      (Hybrid.Footprint.Agrees.refl _ _) fun x _ h2 _ _ => temps_gso _ _ h2
+      (Hybrid.Footprint.AgreesB.refl _ _) fun x _ h2 _ _ => temps_gso _ _ h2
   wp_step; wp_step; wp_step
   apply wp_if_eval
   simp only [Exec.evalExpr, hc2, hcell1, typeof, cop]
@@ -672,7 +672,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           trivialSplit L.level cell1 cell2 c1 k st =
             { splitMid L.level k st with active := st.active.insert x, hint := h' } →
           ArrayAt m' .Mint64 L.ba L.ab (longs (Set.addW aw x)) L.M → Unch m2 m' (· = L.ba) →
-          Alloc.KeepA m2 m' → Hybrid.Footprint.Agrees m2 [⟨L.ba, L.aofs, 8 * L.M, true, true⟩] m' →
+          Alloc.KeepA m2 m' → Hybrid.Footprint.AgreesB m2 [⟨L.ba, L.aofs, 8 * L.M, true, true⟩] m' →
           PTree.get dense.id.hint le' = some (.Vint (ir h')) →
           (∀ y, y ≠ dense.id.hint → y ≠ tB → PTree.get y le' = PTree.get y le3) →
           Q.normal E0 empty_env le' m' := by
@@ -723,7 +723,7 @@ theorem wp_trivSplit {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             ∀ b' z, Hybrid.Footprint.InWritten [⟨b, o, len, true, w⟩] b' z →
               Hybrid.Footprint.InWritten (splitLocs L n) b' z := fun b o len w hl =>
           Hybrid.Footprint.inWritten_sub hl (Int.le_refl _) (Int.le_refl _)
-        have hag : Hybrid.Footprint.Agrees m (splitLocs L n) m' :=
+        have hag : Hybrid.Footprint.AgreesB m (splitLocs L n) m' :=
           (((hag1.widen (sub _ _ _ _ (by simp [splitLocs]))).trans
             (hag2.widen (sub _ _ _ _ (by simp [splitLocs])))).trans
             (hag'.widen (sub _ _ _ _ (by simp [splitLocs]))))

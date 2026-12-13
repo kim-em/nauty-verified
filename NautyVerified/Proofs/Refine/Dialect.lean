@@ -61,7 +61,7 @@ structure Dialect.Sem (D : Dialect) : Prop where
     BitTable m Block.naugraphBit → PTree.get dense.id.«naugraph:bit» e = none →
     (∀ m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs (addW ws c)) M →
       Unch m m' (· = ba) → Alloc.KeepA m m' →
-      Hybrid.Footprint.Agrees m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') →
+      Hybrid.Footprint.AgreesB m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') →
     Wp xi ge f (D.addE s a) Q e le m
   delE : ∀ {xi : ExternalCalls} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {s : Common.AST.ident} {a : expr} {ba : block} {ofs : ptrofs} {ws : Nat → Lib.Integers.int64}
