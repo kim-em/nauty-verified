@@ -96,7 +96,8 @@ def readSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (x : 
 
 /-- `nv_read_ints(st, a, n)` reading `xs` (`n` of them) into the `int`
 array at `a`: as `readSpecB` for each in turn; memory changes only in the
-array, which then holds the low 32 bits of each. -/
+array, which then holds the low 32 bits of each; no permission changes (so
+the array's block stays readable even when `n = 0`). -/
 def readIntsSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (xs : List Int)
     (rem' : List Nat) (b : block) (ofs : ptrofs) : FunSpec where
   pre args m := (∃ lo < 2 ^ 32, args = [.Vlong (packSt pos len lo), .Vptr b ofs,
@@ -107,7 +108,8 @@ def readIntsSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (
     Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' 0) ∧
     ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
       (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length ∧
-    Unch m m' (· = b) ∧ (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z)
+    Unch m m' (· = b) ∧ (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) ∧
+    (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p)
 
 /-! ## Output -/
 
