@@ -257,7 +257,7 @@ def At64 (c : Nat) (st : MachineState) : Prop :=
     LOk t G sg L perm b vs ∧ RowR t G L pp perm c st.data ∧ RowF G perm c ∧
     st.data.regs.rdi.toBitVec = BitVec.ofInt 64 (b .vmark1) ∧
     st.data.regs.rdx.toBitVec = BitVec.ofNat 64 stn ∧ 1 ≤ stn ∧ stn ≤ 32000 ∧
-    (∀ x < (b .vmark1Sz).toNat, 0 ≤ mk x ∧ mk x < stn) ∧
+    (∀ x < (b .vmark1Sz).toNat, 0 ≤ mk x ∧ mk x < stn) ∧ 1 ≤ val0 ∧ val0 ≤ 32000 ∧
     st.data.dmem =⋆ BodyMem t.regs.rsp.toBitVec vs ra
       (IsoX G sg L pp perm b (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk (b .vmark1Sz).toNat)
         (cell 2 vmark1ValA val0) Z)
@@ -268,7 +268,7 @@ def At122 (c : Nat) (st : MachineState) : Prop :=
     LOk t G sg L perm b vs ∧ RowR t G L pp perm c st.data ∧ RowF G perm c ∧
     st.data.regs.rdi.toBitVec = BitVec.ofInt 64 (b .vmark1) ∧
     st.data.regs.rdx.toBitVec = BitVec.ofNat 64 32000 ∧ MOk (b .vmark1Sz).toNat 32000 mk ∧
-    st.data.dmem =⋆ BodyMem t.regs.rsp.toBitVec vs ra
+    1 ≤ val0 ∧ val0 ≤ 32000 ∧ st.data.dmem =⋆ BodyMem t.regs.rsp.toBitVec vs ra
       (IsoX G sg L pp perm b (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk (b .vmark1Sz).toNat)
         (cell 2 vmark1ValA val0) Z)
 
@@ -408,7 +408,7 @@ theorem head_spec (Q : MachineState → Prop) (c : Nat) (s : MachineData)
         tactic =>
         exact K122 _ ⟨rfl, vs, val0, mk, hL, ⟨hR.df, hR.rsp, hR.rbp, hR.r10, hR.rcx, hR.r9, hR.r11,
           hR.r12, hR.r15, setWidth_replaceLow _ _ (by omega), rfl, rfl, rfl⟩, ⟨hcn, hpe, hde, hok⟩,
-          hR.rdi, hrdx, hM, hmem⟩
+          hR.rdi, hrdx, hM, hv1, hv2, hmem⟩
       · have hsf : decide (stp < 31999) = !decide (stp = 31999) := by
           by_cases h' : stp = 31999
           · simp [h']
@@ -426,7 +426,7 @@ theorem head_spec (Q : MachineState → Prop) (c : Nat) (s : MachineData)
         refine K64 _ ⟨rfl, vs, stp + 1, val0, mk, hL, ⟨hR.df, hR.rsp, hR.rbp, hR.r10, hR.rcx, hR.r9,
           hR.r11, hR.r12, hR.r15, setWidth_replaceLow _ _ (by omega), rfl, rfl, rfl⟩,
           ⟨hcn, hpe, hde, hok⟩, hR.rdi, ?_, by omega, by omega,
-          fun x hx => ⟨(hM.bd x hx).1, by have := (hM.bd x hx).2; omega⟩, hmem⟩
+          fun x hx => ⟨(hM.bd x hx).1, by have := (hM.bd x hx).2; omega⟩, hv1, hv2, hmem⟩
         rename_i va _
         have hva : va.toNat = stp + 1 := by
           simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv]

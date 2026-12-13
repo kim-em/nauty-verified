@@ -54,3 +54,35 @@ Tactics tips: kstep at a jcc times out (whnf) unless the flag is a literal: prov
  then kstep 1; simp only [ite_true/ite_false]. Don't have hypotheses about s.regs.* in context that kstep
  might rewrite with before a jcc (caused timeouts). Normalize sign-extended loads in the goal with
  `simp only [sx4 ...]` before the next memory access, or kstep's address search times out in grind.
+
+=== HANDOFF spSgB (continuing spSg), 2026-12-13 ===
+DONE: isautom_sg fully proved. `Track4.Sp.Fn.IsautomSg.sparse_isautom_sg_spec : IsautomSgC (Int64.ofInt isautomSgA) G sg L pp perm M snSz sn R ra`
+ (contract unchanged). Axioms: propext, Classical.choice, Quot.sound. All built as oleans in ~/track4-scratch/spSg, listed in ready.log.
+ New files (proof/Track4/Sp/Fn/, namespace Track4.Sp.Fn.IsautomSg), import chain Mark <- Ms <- Rows <- Conv <- IsautomSg:
+  IsautomSgMs.lean: CS/Spill/MsCall; ms_call_spec (At122 -> MsCall: je at 124 discharged, cap >= n > 0); ms_back_spec (133 -> At64, stamp 1, marks 0).
+  IsautomSgRows.lean: seg53 (chunk segment -> process), ev_mono, ms_entry (memset target), ms_pre/ms_post (memset frame),
+    RowStop/RowStop2, kn_spec, row_chunk, row_back, rows_proc (strong induction on n - c, memset via sparse_memset_spec).
+  IsautomSgConv.lean: sgAt_fun, nsAt_fun, marks_fun, open_pre (contract memory -> IsoX with Z = Oth b * (HeapS * R)), close_post (XF -> contract memory).
+  IsautomSg.lean: free_entry/zalloc_entry/entry53, res24, heap_eq', oth_set, free_pre/free_post, za_pre/za_post (old vmark1 block absorbed by Sp.Heap.absorb),
+    fin_proc, zcall_proc (zalloc -> zb_spec -> setup_spec -> rows_proc), sparse_isautom_sg_spec.
+ Unreached branches of isautom_sg: alloc_error (30->154): zb_spec (zalloc gives p > 0); n <= 0 jle (36): setup_spec (n > 0);
+  memset skip je (124): ms_call_spec (vmark1_sz >= n > 0); digraph or-flag at 54: r15b = 0 (HRegs/RowR).
+ Uncommitted edit by spSg in IsautomSgRow.lean (val0 bounds in At64/At122) is required by Mark/Ms (already in ready.log).
+
+NOT STARTED: updatecan_sg (chunk048, 0x409200, 537 bytes) -> UpdatecanSgC; testcanlab_sg left to another agent.
+ Plan for updatecan_sg (C: nausparse.c updatecan_sg; Clight decomposition NautyVerified/Proofs/Sparse/Updatecan/{Row,Rows,Copy}.lean):
+  - Same frame style as isautom (6 pushes + sub $0x48 = 152 bytes, slots at r-120: 0 g->v, 1 g->d, 2 g->e, 3 c->d, 4 c->e, 5..7 spills around calls).
+    Copy IsautomSgBase's Fr/BodyMem/CallMem/slot_load/slot_store pattern (new namespace, e.g. Track4.Sp.Fn.UpdatecanSg).
+  - Prologue 0x409200..0x409263: r8=g, r15=canong, rbx=lab, edx=samerows, rcx=rbp=n (movslq r9d), r12=g->w (=0 by SgAt: cell 8 (sg+40) 0),
+    r13=c->v, r14=c->d, slots 0..4 = g->v,g->d,g->e,c->e,c->w? (check: 0x18(%rsp)=c->e(0x20), 0x20(%rsp)=c->w(0x28)).
+  - work1 realloc (DYNALLOC1 work1, n ints) at 0x409263..0x4092ab exactly like isautom's vmark1: jbe if n <= work1_sz; free at 0x4093d5 (then jmp 0x40926c),
+    nauty_zalloc(4n) at 0x40928f, alloc_error at 0x40940f unreachable (p > 0). Reuse zcall/free proc pattern of IsautomSg.lean (za_pre/za_post, free_pre/free_post).
+    Old work1 is a DynBlock 4 (in NausparseAt): absorb it into Sp.Heap; new block p becomes DynBlock 4 n p (Owned via CellsAt.owned_sep).
+  - 0x4092ac: c->nde = g->nde, c->nv = n; jle n<=0 at 0x4092bb unreachable (NM.n0). invlab loop 0x4092d0: work1[lab[i]] = i for i < n (LabOk).
+  - samerows == 0 -> 0x40938e (k=0, i=0); else k = c->v[sr-1] + c->d[sr-1] (= baseRows R sr; CanonRowsI.v/.d at sr-1), i = sr;
+    samerows == n -> exit (cmp %edx,%ebp; jle 0x40937f).
+  - Row loop head 0x409300: c->v[i] = k, c->d[i] = g->d[lab[i]], src = g->v[lab[i]]; r12 (w) == 0 -> 0x4093a0 (unweighted copy loop 0x4093c0:
+    c->e[k+j] = work1[g->e[src+j]]); the weighted branch 0x409332..0x409370 is unreached (w = NULL from SgAt), discharge with r12 = 0.
+    d == 0 skips (je 0x409376). Then k += d, i++, cmp/jg 0x409300.
+  - Model: Rows.updatecan_rows (NautyVerified/Proofs/Sparse/Updatecan/Rows.lean; not importable - copy statement+proof; its `start` = SparseDispatch.startRows,
+    `base` = baseRows) gives offsets/neighbours of updatecan; CanonSgAt post needs CanonRowsI R' n (deg, small, mono from LabOk + Fits).
