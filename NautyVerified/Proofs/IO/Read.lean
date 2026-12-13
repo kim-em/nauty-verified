@@ -340,6 +340,159 @@ theorem wp_intsRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f
   show match Mem.free_list m [] with | some m' => _ | none => False
   exact hQ
 
+/-- The array after `jj` numbers of `xs` are stored over `vals`. -/
+def filled (xs : List Int) (vals : Nat → Common.Values.val) (jj : Nat) : Nat → Common.Values.val :=
+  fun i => if i < jj then .Vint (ir (lo32 xs[i]! : Int)) else vals i
+
+theorem filled_succ (xs : List Int) (vals : Nat → Common.Values.val) {jj : Nat} (h : jj < xs.length) :
+    upd (filled xs vals jj) jj (.Vint (ir (lo32 xs[jj] : Int))) = filled xs vals (jj + 1) := by
+  funext i
+  simp only [upd, filled]
+  by_cases hi : i = jj
+  · subst hi; simp [getElem!_pos xs i h]
+  · by_cases h2 : i < jj
+    · simp [hi, h2, show i < jj + 1 by omega]
+    · simp [hi, h2, show ¬ i < jj + 1 by omega]
+
+/-- `nv_read_ints`'s loop, over the numbers `xs` into the array at `a`. -/
+theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
+    {fl : ident} {σ0 : InState} {t0 : trace} {pos len : Nat} {rem rem' : List Nat} (xs : List Int)
+    (hxs : ConsumesL xs rem rem') (hlen : xs.length < 2 ^ 31)
+    (hA : At ib σ0 t0 pos len rem) (hPL : PL le pos len)
+    (hj : PTree.get R.j le = some (.Vlong (lr ((0 : Nat) : Int))))
+    (hn : PTree.get R.n le = some (.Vlong (lr xs.length)))
+    {bo : block} {ofs : ptrofs} (ha : PTree.get R.a le = some (.Vptr bo ofs))
+    {vals : Nat → Common.Values.val}
+    (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
+    (hQ : ∀ tr le' m' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem' → PL le' pos' len' →
+      ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir (lo32 xs[i]! : Int)))
+        xs.length →
+      Unch m m' (· = bo) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → Q.normal tr empty_env le' m') :
+    Wp Statement.xi ge f (intsLoop sr fl ib) Q empty_env le m := by
+  unfold intsLoop
+  let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
+    ∃ jj p l r, jj ≤ xs.length ∧ k = xs.length - jj ∧ ConsumesL (xs.drop jj) r rem' ∧
+      At ib σ0 (t0 ++ t) p l r ∧ PL le' p l ∧ PTree.get R.j le' = some (.Vlong (lr jj)) ∧
+      PTree.get R.n le' = some (.Vlong (lr xs.length)) ∧ PTree.get R.a le' = some (.Vptr bo ofs) ∧
+      ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (filled xs vals jj) xs.length ∧
+      Unch m m' (· = bo) ∧ (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) ∧
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p)
+  let J := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
+    ∃ jj p l r, jj < xs.length ∧ k = xs.length - jj ∧ ConsumesL (xs.drop (jj + 1)) r rem' ∧
+      At ib σ0 (t0 ++ t) p l r ∧ PL le' p l ∧ PTree.get R.j le' = some (.Vlong (lr jj)) ∧
+      PTree.get R.n le' = some (.Vlong (lr xs.length)) ∧ PTree.get R.a le' = some (.Vptr bo ofs) ∧
+      ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (filled xs vals (jj + 1)) xs.length ∧
+      Unch m m' (· = bo) ∧ (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) ∧
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p)
+  refine wp_loop (I := I) (J := J) (n := xs.length) ?_ ?_
+    ⟨rfl, 0, pos, len, rem, by omega, by simp, by simpa using hxs, hA.congr (by treq), hPL, hj, hn, ha,
+      harr.congr fun i _ => by simp [filled], Unch.refl m _, fun _ => Iff.rfl, fun _ _ _ _ => Iff.rfl⟩
+  · rintro k t e' le' m' ⟨rfl, jj, p, l, r, hjj, rfl, hcons, hA', hPL', hj', hn', ha', harr', hun',
+      hval', hperm'⟩
+    apply wp_seq; apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hj', hn', typeof, Rd.lt_ss,
+      Rd.lr_lt_nat (show jj < 2 ^ 63 by omega) (show xs.length < 2 ^ 63 by omega), Rd.bool_val_ofbool_int]
+    by_cases hlt : jj < xs.length
+    · simp only [decide_eq_true hlt, ite_true]
+      apply wp_skip
+      simp only [seqPost, Post.after_nil]
+      rw [List.drop_eq_getElem_cons hlt] at hcons
+      obtain ⟨r1, hc1, hcons1⟩ := hcons
+      refine wp_parse E hA' hPL' hc1 ?_
+      intro tr le2 p2 l2 hA2 hPL2 hv2 hfr2
+      refine wp_storeS harr' (by omega) (by rw [hfr2 _ (by decide)]; exact ha') hlt
+        (by rw [hfr2 _ (by decide)]; exact hj') hv2 ?_
+      intro m2 harr2 hun2 hval2 hperm2
+      simp only [Post.after]
+      refine ⟨rfl, jj, p2, l2, r1, hlt, rfl, hcons1, hA2.congr (by treq), hPL2,
+        by rw [hfr2 _ (by decide)]; exact hj', by rw [hfr2 _ (by decide)]; exact hn',
+        by rw [hfr2 _ (by decide)]; exact ha', ?_, hun'.trans hun2, fun z => (hval' z).trans (hval2 z),
+        fun z o k p => (hperm' z o k p).trans (hperm2 z o k p)⟩
+      rw [← filled_succ xs vals hlt]
+      exact harr2
+    · simp only [decide_eq_false hlt, Bool.false_eq_true, ite_false]
+      apply wp_break
+      have hjl : jj = xs.length := by omega
+      subst hjl
+      rw [List.drop_length] at hcons
+      have hr : rem' = r := hcons
+      subst hr
+      simp only [seqPost]
+      refine hQ _ le' m' p l (hA'.congr (by treq)) hPL' (harr'.congr fun i hi => by simp [filled, hi])
+        hun' hval' hperm'
+  · rintro k t e' le' m' ⟨rfl, jj, p, l, r, hlt, rfl, hcons, hA', hPL', hj', hn', ha', harr', hun',
+      hval', hperm'⟩
+    apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hj', typeof, Rd.add_si, Rd.lr_incr]
+    refine ⟨xs.length - (jj + 1), by omega, rfl, jj + 1, p, l, r, hlt, rfl, hcons, hA'.congr (by treq),
+      ⟨?_, ?_⟩, ?_, ?_, ?_, harr', hun', hval', hperm'⟩
+    · rw [temps_gso _ _ (by decide)]; exact hPL'.1
+    · rw [temps_gso _ _ (by decide)]; exact hPL'.2
+    · rw [temps_gss]; push_cast; rfl
+    · rw [temps_gso _ _ (by decide)]; exact hn'
+    · rw [temps_gso _ _ (by decide)]; exact ha'
+
+/-- `nv_read_ints` meets `readIntsSpecB`, in a program where its Clight is
+`readIntsBody` over the shim's identifiers (`InEnv`) and the locals `st` and `u`. -/
+theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
+    (hbody : f.fn_body = readIntsBody st u sr fl ib)
+    (hparams : f.fn_params = [(st, tlong), (R.a, tptr tint), (R.n, tlong)])
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)
+    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [st, R.a, R.n] (var_names f.fn_temps))
+    (hne : f ≠ Source.dense.fn.nextelement) (hsa : st ≠ R.a) (hsn : st ≠ R.n)
+    (hup : u ≠ R.pos) (hul : u ≠ R.len) (hua : u ≠ R.a) (hun : u ≠ R.n)
+    (σ : InState) (pos len : Nat) (rem : List Nat) (xs : List Int) (rem' : List Nat) (b : block)
+    (ofs : ptrofs) :
+    Satisfies Statement.xi ge (.Internal f) (readIntsSpecB ib σ pos len rem xs rem' b ofs) := by
+  refine satisfies_internal (Entry := fun args m₀ e le m => e = empty_env ∧
+    le = PTree.set R.n (args.getD 2 .Vundef) (PTree.set R.a (args.getD 1 .Vundef)
+      (PTree.set st (args.getD 0 .Vundef) (create_undef_temps f.fn_temps))) ∧ m = m₀) ?_ ?_
+    (fun h => absurd h hne)
+  · rintro args m ⟨⟨lo, -, rfl⟩, -⟩
+    refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
+    · rw [hvars]; exact .nil _
+    · rw [hparams]
+      exact .cons _ (fun h => by simp [var_names] at h; exact h.elim hsa hsn)
+        (.cons _ (fun h => by simp [var_names] at h; exact absurd h (by decide))
+          (.cons _ (fun h => by cases h) (.nil _)))
+    · rw [hparams]; exact hdis
+    · rw [hvars]; exact .nil _ _
+    · rw [hparams]; rfl
+  · rintro args m₀ ⟨⟨lo, hlo, rfl⟩, hC, hxs, hlen, vals, harr⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨rfl, rfl, rfl⟩
+    have hnv : nvCap = 32768 := rfl
+    have hCl := hC.le
+    rw [hbody, readIntsBody]
+    have hst : PTree.get st (PTree.set R.n (.Vlong (lr xs.length)) (PTree.set R.a (.Vptr b ofs)
+        (PTree.set st (.Vlong (packSt pos len lo)) (create_undef_temps f.fn_temps)))) =
+        some (.Vlong (packSt pos len lo)) := by
+      rw [temps_gso _ _ hsn, temps_gso _ _ hsa, temps_gss]
+    refine wp_unpack hup hul (lo := lo) (by omega) (by omega) hlo hst fun le1 hPL1 hfr1 => ?_
+    apply wp_seq
+    pset [Rd.cast_is, Rd.cast_ir0]
+    have hfr2 : ∀ y, y ≠ R.j → y ≠ u → y ≠ R.pos → y ≠ R.len →
+        PTree.get y (PTree.set R.j (.Vlong (lr ((0 : Nat) : Int))) le1) =
+          PTree.get y (PTree.set R.n (.Vlong (lr xs.length)) (PTree.set R.a (.Vptr b ofs)
+            (PTree.set st (.Vlong (packSt pos len lo)) (create_undef_temps f.fn_temps)))) :=
+      fun y h1 h2 h3 h4 => by rw [temps_gso _ _ h1, hfr1 y h2 h3 h4]; rfl
+    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, SysOK.nil ib ib, hC⟩
+      ⟨by rw [temps_gso _ _ (by decide)]; exact hPL1.1, by rw [temps_gso _ _ (by decide)]; exact hPL1.2⟩
+      (temps_gss _ _ _)
+      (by rw [hfr2 _ (by decide) hun.symm (by decide) (by decide), temps_gss])
+      (by rw [hfr2 _ (by decide) hua.symm (by decide) (by decide), temps_gso _ _ (by decide), temps_gss])
+      harr ?_
+    · intro tr le' m' p l hA hPL harr' hun' hval' hperm'
+      have hl := hA.le
+      simp only [seqPost]
+      refine wp_intsRet hret (by omega) (by omega) hPL ?_
+      obtain ⟨σ', hrun, hok, hC'⟩ := hA
+      simp only [Post.after, append_E0, E0_append] at hrun hok ⊢
+      exact ⟨σ', p, l, hrun, hok, hC', rfl, harr', hun', hval', hperm'⟩
+
 end
 
 end NautyVerified.Proofs.IO
