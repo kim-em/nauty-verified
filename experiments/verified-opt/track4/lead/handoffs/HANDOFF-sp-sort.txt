@@ -1,0 +1,87 @@
+=== spSort handoff (2026-12-13) — sortints (0x408000, chunk045) / sortindirect (0x4078f0, chunk044) ===
+Worktree files (all under experiments/verified-opt/track4/proof/Track4/Sp/Fn/), scratch ~/track4-scratch/spSort
+(build: cd there; `lake build Track4.Sp.Fn.X` or `lake env lean <abs path>` once deps are built).
+
+PUBLISHED STATEMENTS (refine_sg codes against these; ready.log noted): SortStmt.lean, namespace Track4.Sp.Fn.SortStmt
+  sortintsA = 0x408000, sortindirectA = 0x4078f0
+  SortintsC entry p X start len R ra : ProcSpec sparseImage entry ra
+    Pre: SysV.Call sortD (CellsAt 4 p (arrInt X) X.size ⋆ R) ra t ∧ rdi = p + ofNat(4*start) ∧ esi = len ∧
+         start+len ≤ X.size ∧ len < 2^31 ∧ (∀ i in [start,start+len), X[i]! < 2^31) ∧ 4 ≤ p.toNat ∧ p.toNat + 4*X.size ≤ 2^47
+    Post: os'=os ∧ ∃ Z, Z.size = X.size ∧ Z.extract start (start+len) = sortCells (X.extract start (start+len)) ∧
+          (outside unchanged) ∧ SysV.Ret sortD (CellsAt 4 p (arrInt Z) X.size ⋆ R) ra t s
+    (= Clight sortintsSpec post, which wp_sortHitcell in Proofs/Sparse/Refine/Nontrivial/Sort.lean uses)
+  SortindirectC entry p X start len q Y R ra : Pre: SysV.Call sortD (CellsAt 4 p (arrInt X) X.size ⋆ (CellsAt 4 q (arrInt Y) Y.size ⋆ R)),
+    rdi = p+4start, rsi = q, edx = len, start+len ≤ X.size, len < 2^31, segment entries < Y.size, Y.size ≤ 2^31,
+    Y values < 2^31, 4 ≤ p.toNat, p + 4|X| ≤ 2^47, q + 4|Y| ≤ 2^47.
+    Post: os'=os ∧ SysV.Ret sortD (CellsAt 4 p (arrInt (Sort.indirect X Y start len)) X.size ⋆ (CellsAt 4 q (arrInt Y) Y.size ⋆ R))
+    (= Clight wp_sort in Proofs/Sparse/Refine/Count/Sort.lean, which uses equality with Sort.indirect + indirect_congr)
+  SortStmt also has sparse_sortints_spec / sparse_sortindirect_spec := sorry (placeholders). The real proofs are
+  Sortints.sortints_spec / Sortindirect.sortindirect_spec (same statements); the lead should drop the SortStmt
+  placeholders (or make them `:= Sortints.sortints_spec ..`, needs import order: SortStmt is imported by Sortints) when done.
+
+BUILT, NO SORRY: SortintsProg.lean, SortindirectProg.lean (computable decoded programs sortintsProg/sortindirectProg,
+  chunk045_eq / chunk044_eq by decide, fast), SortFrame.lean (namespace Track4.Sp.Fn.SortFrame; both functions have the
+  SAME frame: Ent e a l = cell 8 e a ⋆ cell 4 (e+8) l ⋆ Owned 4 (e+12); StkAt b A L n (stride 16) with focus/of_owned/owned;
+  Fr r vs l0 l1 l2 A L ra Rest = saved regs CellsAt 8 (r-48) vs 6 ⋆ Owned 8 (r-56) ⋆ StkAt (r-0x2b8) A L 40 ⋆
+  cell 8 (r-0x2c8) l0 [-0x78(rsp)=nn] ⋆ cell 4 (r-0x2c0) l1 [-0x70=ba] ⋆ cell 4 (r-0x2bc) l2 [-0x6c=dc] ⋆ Owned 8 (r-720) ⋆ RetCell ra r ⋆ Rest;
+  entry_mem (Reserve 720 → ∃ Fr), ret_mem (Fr → Owned 8 r ⋆ Reserve 720 ⋆ Rest); SavedOk as Breakout.
+  r = entry rsp; after prologue rsp = r - 0x250; stack[k].addr at r-0x2b8+16k (= -0x68(%rsp,k*16)), len at +8.)
+
+BUILT WITH ONE SORRY EACH (big_spec, the n ≥ 2 path): Sortints.lean (ns Track4.Sp.Fn.Sortints), Sortindirect.lean (ns ...Sortindirect).
+  Proved there: small_spec (n ≤ 1: cmp $1; jle; ret), prog_spec (case split), prog_spec_of_eq, entry_eq
+  (Int64.ofInt A = sparseProg.toExecutable.addrOf 7821 / 7286 via chunk04x_addrOf 0, addrOf_zero, chunk04x_start, decide),
+  and the final sortints_spec / sortindirect_spec : SortintsC/SortindirectC (Int64.ofInt A) … (modulo big_spec).
+  Sortints: Yid := Array.range (2^31), yid_get, post_of_indirect (Z := Sort.indirect X Yid start len gives the whole
+  SortintsC post via NautyVerified.Spec.SortC.indirect_ident, indirect_size, indirect_outside) — so big_spec for
+  sortints should be proved as "memory ends as arrInt (Sort.indirect X Yid start len)", then post_of_indirect.
+  Sortindirect: indirect_small (len ≤ 1 → indirect = X).
+  Done predicates: Sortints.Done t p X start len R ra st (∃ Z form), Sortindirect.Done t p X start len q Y R ra st.
+
+PLAN FOR big_spec (both functions; same algorithm, sortindirect has key loads y[x[i]] (movslq x, then (%r12,%rax,4))):
+ Model (importable NautyVerified.Spec.SortC = Spec/SparseSort.lean + Spec/SparseInts.lean): indirect_eq (indirect =
+ (iterF (bodyS y) (2len+1) (x, [(s,len)])).1), insertion_eq (foldl insStep, shift), partition_eq (partFinish of
+ iterF bodyP with bodyL/bodyR, swapRun), scanL_inv/scanR_inv/bodyP_inv, cutsL/cutsR/cutsP (HexGraphIso Cuts:
+ [lo,a)=v, [a,b)<v, [c,d)>v, [d,hi)=v), swapRun_outside, scanL_same/scanL_adv. HexGraphIso SortStack: children,
+ weight, children_weight, indirect_induction, partition_proper (fragments exclude a pivot: ba+dc < size).
+ Outer-loop invariant (at the pop point, sortints idx 240 L40832c / sortindirect idx 244 L407c38, and the two
+ dispatch points L408040 (idx 18, nn>10 partition) / L408343 (idx 246, insertion); sortindirect L407930 (18) / L407c4f (250)):
+   regs r15 (sortindirect r13) = p + 4*s0 = x0, r14 (sortindirect r15) = nn, r9 = top, r11 = top+1 (sortindirect: r14 = top+1),
+   sortindirect also r12 = q; memory CellsAt 4 p (arrInt a) |X| ⋆ Fr with A i = p+4 s_i, L i = len_i for i < top
+   (the model stack list = (s0,nn) :: reverse of entries 0..top-1), AND A top = x0 (gcc reuses entry `top`'s addr:
+   after a partition with ba>dc it writes only stack[r9].len = ba, see 4082f8); invariant on the model:
+   (iterF (bodyS y) F (a, (s0,nn)::rest)).1 = indirect X y start len ∧ weight ((s0,nn)::rest) < F, all entries
+   len > 1 and inside [start,start+len), top < 40 (needs a depth bound: smaller-side-first ⇒ depth ≤ log2 len + 1 < 32; prove
+   via a "len_i ≥ 2*len_{i+1}"-style invariant on the stack, or check HexGraphIso for a depth lemma — none found yet; this is
+   the one genuinely new math fact; Clight proved it in Proofs/Sparse/Sort/Stack.lean `Pend`/StackAt — copy the idea).
+   Induct on F (or on weight) with Eventually as Longprune.cont_all / scalar_spec (Nat.strongRecOn, CPS `Cont`).
+ Exit: insertion path end L408461 (idx 323): `test r9; je L408658` → epilogue idx 486 (add $0x220; 6 pops; ret) → Done with
+   Fr → ret_mem; model: stack empty ⇒ iterF F (a, []) = a (F ≥ 1).
+ Blocks of one partition (sortints; sortindirect analogous at the listed labels):
+   pivot: L408040..L40808e: median of 3 (nn < 320, branch L408598) or median of 9 (L4084c6..L408530 with
+     L4085a7/L4085b6/L4085c5/L4085d7) → eax = v = pivot a Yid s0 nn. Straight-line + branches; model `pivot`/`median`.
+   L40808e: `cmp %rbp,%r15; ja L408461` dead (rbp = x0+4(nn-1) ≥ x0): discharge by guard.
+   left scan L4080a8 (rdi = xb, r10 = xb+4, r8 = xa, rbp = xc, rdx = xd) ↔ bodyL; right scan L40849a/L408488/L408496
+     (rbp = xc, rdx = xd) ↔ bodyR; swap at 4084b3 then back to L4080c5 ↔ bodyP .yield; exit at L4080d2 (idx 62).
+     C's cursors are inclusive (xc), model's exclusive (c = xc+1): xc can reach x0-4 (hence 4 ≤ p in the pre).
+   left run (4080d2..L4081e3): a = xa-x0, ba = xb-xa (spilled -0x70), s = min; gcc copies `*xl=*xh; *xh=v` (NOT a swap):
+     equals the model's swapRun because x[s0..a) all = v (Cuts.left_eq); regions [s0,s0+s) and [b-s,b) are disjoint.
+     Vectorized: alias test → scalar loop L408637/L408640 (idx 475/478); else 4-wide loop L408170 (movdqu/movups, pshufd
+     broadcast of v) + remainder 2 (L4081ac, movq) + remainder 1 (L4081dc). Prove each variant equals the scalar
+     "moveRun" fold, then moveRun = swapRun under Cuts. right run (L4081e3..L4082de): same with L40861e/L408620 scalar,
+     L408268 vector, L4082a8, L4082d8; uses dc (-0x6c), nn-1-d.
+   push/pop L4082de..L408339 (+L408535, L408568, L4085e9, L4085f1, L408603): exactly `children` (ba>dc order) then pop.
+   insertion L408343..L408461: outer loop L408360 (rdx = i-1, rdi), the inner loop is FULLY UNROLLED 9 levels
+     (cmp/jge chains 408385..40844c, exits L408453 / L408590 / L408616): induct on nn ≤ 10 cases or prove each level as
+     one `shift` step; model insertion_eq/insStep/shift.
+ Callers' facts: refine_sg needs nothing else (no rom reads, no calls inside; both are leaves; ProcSpec.romInv gives RomInv).
+
+PITFALLS SEEN: after `kstep 1` on cmp, `rename_i v _` (value, then status); prove v, clear_value, subst; `kstep 1` the jcc
+ separately, then `simp only [ofNat32_toNat, hrsi]` and decide the `if` (cond_le32 & co in Track4 ns, Lib/Nauty.lean);
+ SavedRegs after ret: `exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩`; ret target: `rw [BitVec.ofInt_ofBytes_toBytes 64 8 rfl,
+ Int64.ofBitVec_toBitVec]`; Done is a def: `refine .done _ ?_; unfold Done` before rewriting inside it.
+ Imports needed: Track4.Sparse.All (sparseImage_exe, chunk04x_*), Track4.Fn.Nextelement (ofNat_toNat_shr0, ofNat32_toNat).
+ SortFrame: open Std.ExtHashMap for emp/sep lemmas; ac_rfl needs RetCell (not its Eq unfolding) on both sides.
+ Scratch tools: gen/mkprog.py, gen/sortints.map, gen/sortindirect.map (directive index, address, objdump text; labels
+ shown as <Lxxxx>), sortints.dis / sortindirect.dis.
+Axioms: not audited yet (sorry present in big_spec only).
+Axioms (spSort): small_spec, entry_eq, post_of_indirect (both files), SortFrame.entry_mem/ret_mem, chunk044_eq: only propext/Classical.choice/Quot.sound.

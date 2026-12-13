@@ -1,0 +1,49 @@
+=== spSmall handoff (2026-12-13) ===
+DONE (all build in ~/track4-scratch/spSmall, no sorry, axioms propext/Classical.choice/Quot.sound, logged in ready.log):
+ - proof/Track4/Sp/Fn/Cheapautom.lean      (gen/port_sparse.py --dispatch of Fn/Cheapautom; program check OK vs chunk050)
+ - proof/Track4/Sp/Fn/CheapautomSg.lean    sparse_cheapautom_sg_spec : CheapautomSgC (Int64.ofInt cheapautomSgA) ...
+ - proof/Track4/Sp/Fn/NausparseCheck.lean  sparse_nausparse_check_disp_spec : NausparseCheckC (Int64.ofInt nausparseCheckA) R ra
+     (derived from spPort's Sp/Fn/Nauty/Small.lean sparse_nausparse_check_spec (CheckC, Call 0) via call_reserve0/ret_reserve0;
+      name has _disp_ because spPort already owns sparse_nausparse_check_spec)
+ - proof/Track4/Sp/Fn/NausparseFreedyn.lean sparse_nausparse_freedyn_spec : NausparseFreedynC (Int64.ofInt nausparseFreedynA) snSz sn W R ra
+     (code part generated from dense Fn/Nauty/NaugraphFreedyn by ~/track4-scratch/spSmall/gen/gen_fd.py: 7 DYNFREE segments;
+      wrapper drops marks/blocks/W into HeapS's Junk, keeps stamps)
+ - proof/Track4/Sp/Fn/DistvalsStmt.lean: DistvalsC / DistvalsMem / distvalsOut / distvalsA and sparse_distvals_spec (SORRY).
+NO change to Lib/SparseDispatch.lean.
+
+TODO: prove sparse_distvals_spec (distvals, chunk059, 0x40a870, 145 directives; listing with indices in
+~/track4-scratch/spSmall/dv_idx.txt). Contract pre requires n <= work4_sz, so directives 18-27 (realloc), 115-120 (free),
+141-143 (alloc_error) are unreached: jbe at 17 taken because rax=sext n <= rdx=work4_sz (unsigned, qSz < 2^47 from DynBlock).
+Also n>0 (SgBounds.n0) makes jle at 30 (-> 121) not taken.  NOTE the final file arrangement: the sorry theorem lives in
+DistvalsStmt.lean; put the proof in Distvals/*.lean modules that prove the unfolded ProcSpec (they may import
+DistvalsStmt for the defs), then either move sparse_distvals_spec out of DistvalsStmt into Distvals.lean (tell spRefA to
+import Track4.Sp.Fn.Distvals) or keep the defs in a Defs file imported by both.
+Plan (frame like Fn/Breakout.lean entry_mem/slot_store/ret_mem; Call distvalsD=104):
+  entry rsp r; pushes r15,r14,r13,r12,rbp,rbx -> slots CellsAt 8 (r-48) vs 6; sub 24 -> rsp=r-72; never writes below r-48.
+  Reserve 104 r = Owned 56 (r-104) * Owned 48 (r-48).
+  Regs after prologue (index 28): rbp = sext n, r15 = sext v0, rbx = dist ptr pd, r13 = L.v, r14 = L.d, r12 = L.e, r9 = q.
+  Fill dist[0..n) = n: if n-1 <= 2 (idx 31-33) -> idx 132 (eax=0) -> 52; else SSE: idx 34-47 movd/pshufd $0/movups loop over
+   n/4 quads (rax from pd step 16, rdx = pd + 16*(n/4)), then eax = n & ~3, test n&3 (50-51) -> 64 or tail 52-63
+   (stores dist[k], dist[k+1] (if n>k+1), dist[k+2] (if n>k+2)); n=k+1 goes 58 -> 135 (queue[0]=v0, dist[v0]=0,
+   n>1 ? 67 : exit 106).  64: queue[0]=v0 (q cell 0), dist[v0]=0; 67: r10=1(head+1), edi=1(tail).
+  SSE pitfalls seen in a probe: shr/shl leave a `count` let (subst the literal, as BRIEF says); movd gives
+   zmm1 := replaceLow zmm1 (setWidth 128 (ofNat 32 rbp)); pshufd value is BitVec.shuffleDwords (Kraken/X64/SIMD.lean:38,
+   ofLanes 128 32 (fun i => a.lane 32 (4*(i/4) + ...))). For the movups store copy store_quad/cells_quad/quadB from
+   Fn/Refine1/PlaceQuad.lean (dense module, namespace Track4.Fn.Refine1.Place - copy, don't import) and prove
+   Int.toBytes 16 v.toInt = quadB (fun _ => n) i lane-wise like Fn/NvWrite.lean ofLanes_acc/lane_ofLanes/toBytes16_getElem.
+   bv_decide is NOT allowed here (ofReduceBool).
+  BFS loop at 71 (L40a968), state St (NautyVerified.Proofs.Sparse.Distvals.Model, importable): invariant
+   Good n s.dist s.queue s.tail, s.head <= s.tail, run g (n - s.head) s = run g n (start n v0) (exactly the Clight
+   invariant `At` in NautyVerified/Proofs/Sparse/Distvals/Search.lean:87), memory: dist cells = fun i => if i<n then
+   s.dist[i]! else D i; queue cells Qm with Qm p = s.queue[p]! for p < tail (rest arbitrary; convert DynBlock 4 qSz q
+   Owned -> CellsAt via CellsAt.of_owned, back via CellsAt.owned).  r10 = head+1, edi = tail.
+   Body 72-77: i = Q[head]; rcx = sext d[i] (= degree i); rdx = v[i] (= offsets[i]); r11 = 4i; d[i]=0 -> 98.
+   Inner loop 82-97 over j in [v[i], v[i]+d[i]) with rax = e + 4j, r8 = e+4(v[i]+d[i]): k = e[j]; if dist[k]==n:
+   dist[k] = dist[i]+1 (re-read via r11 each time; equal by scan_keep), Q[tail]=k, tail++ (tail<n by Good.tlt).
+   = Model.scan g next (dist,queue,tail) (row g i) prefix by prefix (Good.edge gives the bounds).
+   98-105: continue iff n > tail && tail > head+1 (= not Stop), r10++.  Exit 106-114: add 24, 6 pops, ret.
+   Final: Stop -> run_stop -> dist = (run g n (start n v0)).dist = Sparse.distvals by distvals_eq (Model.lean:273).
+   Copy rows_ofGraph from Distvals/Search.lean:80 (CompCert module, copy only); uses offsets_last/neighbor_lt from
+   NautyVerified/Proofs/Sparse/Graph.lean (copy; G.offset_le, G.offset_mono, G.neighbors[j].isLt).
+  Useful for spRefA (not yet proved): distvals values <= n (Good.dle after run), so HitsAt is re-established.
+ - ALSO DONE: proof/Track4/Sp/Fn/Distvals/Pure.lean (rows_ofGraph, run_good, distvals_le) builds, no sorry.
