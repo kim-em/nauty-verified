@@ -4,6 +4,7 @@ import NautyVerified.Spec.SparseSweepOk
 import HexGraphIso.Nauty.Sparse.PolicyScratch
 import HexGraphIso.Nauty.Sparse.ReturnOrigin
 import HexGraphIso.Nauty.Policy.Filters
+import Track4.Fn.Search.Firstpath.ShortPure
 
 /-!
 # The sparse sweep: node/sweep unfoldings and the sweep invariants (hand-maintained)
@@ -383,6 +384,9 @@ theorem sparse_sweep_args {level tc tv : Nat} {cell : VSet n} {s : SState n} (t 
   obtain ⟨o, ho, e⟩ := hs
   rw [List.mem_range] at ho
   exact ⟨VSet.mem_lt hm, by omega, tc + o, by omega, by omega, e⟩
+
+-- the generic `shortprune_last` (dense `Firstpath/ShortPure.lean`, imported unchanged)
+export Track4Sweep (shortprune_last)
 
 /-- The policy's `child` (HexGraphIso's, then `Storage.invalidate`). -/
 abbrev childP (first : Bool) (level tc tv : Nat) (st : SState n) : SState n :=

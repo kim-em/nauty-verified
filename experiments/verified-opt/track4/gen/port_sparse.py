@@ -1357,6 +1357,16 @@ _MTC_FIXES = {'Track4.Fn.Maketargetcell': [
 HAND_FIXES.update(_MTC_FIXES)
 
 
+# (spOtherA) Othernode/**: in these modules the porter keeps `open Track4.Search.Firstpath (Env
+# Outer ...)` (some listed name is classified generic), but the opened names are the ported
+# Firstpath segment helpers in Track4.Sp.Search.Firstpath.
+for _m in ('Alloc AutoFirst3 ChildG ChildK ChooseT ChooseU Compare CompareProc Fmseg Head '
+           'InternalP LeafAutoG Refcall Target').split():
+    HAND_FIXES.setdefault('Track4.Fn.Search.Othernode.' + _m, []).append(
+        (r're:^open Track4\.Search\.Firstpath \(', 'open Track4.Sp.Search.Firstpath (',
+         'Firstpath helpers are in the Sp namespace'))
+
+
 # The sparse model layer (spModel; see proof/Track4/Sp/Fn/Search/PORT-NOTES.md): the dense
 # model's names are kept, with these types/operations. Applied to every ported module after the
 # hand fixes (--no-model disables):
