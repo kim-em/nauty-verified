@@ -412,3 +412,17 @@ TIPS (new): hypotheses obtained from a predicate on ⟨s, pc⟩ are stated about
   build started, log bH6.log). rows_proc is the process-level rows loop: from RowAt (cell 4 psr x0) i, given
   hal (entry rsp % 16 = 8) and hfin : TFin -> P, Eventually P. Next agent: only the top level remains (entry ->
   RowAt 0 with the two DYNALLOCs at process level, then TFin -> contract post, + conv); see REMAINING above.
+
+=== HANDOFF spSgI (testcanlab_sg top level), 2026-12-13 ===
+DONE: sparse_testcanlab_sg_spec PROVED. #print axioms: propext, Classical.choice, Quot.sound (ax/AxT.lean).
+ TestcanlabSgConv.lean (imports Inv): OthT b (vmark2, work2, work3, work4 statics), othT_set1/2, nsAt_funT,
+  dyn_mk (fresh DynBlock from 16 <= p: the ONE place to fix if DynBlock's pure part changes), dyn_split
+  (opens a DynBlock, returns a closure Owned -> DynBlock so kept blocks never re-prove the pure part),
+  open_pre / close_post (contract memory <-> TX with W = owned work1, MK/ST = vmark1 marks/stamp, PS = *samerows).
+ TestcanlabSg.lean (imports Rows, Conv): entry/zalloc/free address lemmas, zaW_/zaM_ pre/post (old block absorbed
+  by Heap.absorb), tx_cells, cell2_twice + marks_big_false (a kept vmark1 block at 0 with 2^46 marks overlaps the
+  stamp cell; needed for s64_spec's cap < 2^46), RB/rb_of (RowsOk minus caps, incl. Scan via testcanlab_rows),
+  W1Ok/FinOk/HFin, Post54/fin54, from51 (s51 -> inv_loop -> s64 -> rows_proc), zcall2, from33 (vm_spec 3 ways),
+  zcall1, sparse_testcanlab_sg_spec. Both files logged in ready.log; oleans built in ~/track4-scratch/spSg.
+Unreached-branch ledger (testcanlab_sg): alloc_error 32 (zb1_spec), alloc_error 47 (zb2_spec), jle 54 n<=0
+ (s51_spec), je 153 vmark1_sz=0 (ms_call_spec). Nothing remaining for testcanlab_sg.
