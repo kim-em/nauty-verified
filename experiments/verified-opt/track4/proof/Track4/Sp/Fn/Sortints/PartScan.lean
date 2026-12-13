@@ -173,7 +173,7 @@ theorem head_step (P : Par) (hok : P.Ok) (a : Array Nat) (s0 nn : Nat) (rest : L
   · simp only [hlt, decide_true, ↓reduceIte]
     sym => kstep 0; tactic =>
     refine .done _ (Or.inr (Or.inl ⟨rfl, nn, ps_of hps rfl rfl rfl rfl rfl rfl rfl, ?_, hbd, by omega,
-      hg, fun _ => by rw [hy0]; exact hlt, hdi, h10, hbp, hdx, h8, hax⟩))
+      hg, fun _ => by rw [hy0]; exact hlt, hdi, h10, hbp, hdx, h8, hax, hdi⟩))
     exact hT.trans (contL_gt _ _ _ _ _ _ _ _ _ _ (by rw [hy0]; exact hlt))
   · simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte]
     sym => kstep 1; tactic =>

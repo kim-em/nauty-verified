@@ -11,7 +11,7 @@ indices of `sortintsProg`, `gen/sortints.map`):
 * `PHead` (idx 46, `L4080a8`): head of the left scan: `rdi = xb = p + 4 b`, `r10 = xb + 4`,
   `r8 = xa = p + 4 aa`, `rbp = xc` with `rbp + 4 = p + 4 c`, `rdx = xd` with `rdx + 4 = p + 4 d`,
   `eax = v` (the key is read by `cmp %eax,(%rdi)`, not preloaded).
-* `PRight` (idx 343, `L40849a`): head of the right scan, same registers.
+* `PRight` (idx 343, `L40849a`): head of the right scan, same registers and `rcx = xb`.
 * `PExit` (idx 62, `L4080d2`): loop over, `rcx = xb`, `r8 = xa`, `rbp = xc`, `rdx = xd`, `eax = v`.
 * `PRunL` (idx 143, `L4081e3`): after the left block move; `r10d = ba`, `r13d = dc` (spilled at
   `-0x70`/`-0x6c(%rsp)`), `rcx = xb`, `rdx = xd`, `eax = v`.
@@ -143,7 +143,8 @@ def PRight (P : Par) (a : Array Nat) (s0 nn : Nat) (rest : List (Nat × Nat)) (g
     s.regs.rbp.toBitVec + 4 = P.p + BitVec.ofNat 64 (4 * c) ∧
     s.regs.rdx.toBitVec + 4 = P.p + BitVec.ofNat 64 (4 * d) ∧
     s.regs.r8.toBitVec = P.p + BitVec.ofNat 64 (4 * aa) ∧
-    s.regs.rax.toBitVec.setWidth 32 = BitVec.ofNat 32 (PV P a s0 nn)
+    s.regs.rax.toBitVec.setWidth 32 = BitVec.ofNat 32 (PV P a s0 nn) ∧
+    s.regs.rcx.toBitVec = P.p + BitVec.ofNat 64 (4 * b)
 
 /-- `L4080d2` (idx 62): the partition loop is over with state `PT = (x, aa, b, c, d)`. -/
 def PExit (P : Par) (a : Array Nat) (s0 nn : Nat) (rest : List (Nat × Nat)) (s : MachineData) :
