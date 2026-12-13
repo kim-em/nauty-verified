@@ -113,6 +113,14 @@ theorem cursor_load {ib : ident} {σ : InState} {pos len : Nat} {b : Nat} {rem :
     cur, hcl, hcells, rfl⟩
   rw [hcells pos hlt, getElem!_pos cur pos hpc]
 
+/-- Below `len` some text is left. -/
+theorem cursor_ne_nil {ib : ident} {σ : InState} {pos len : Nat} {rem : List Nat}
+    (h : Cursor ib σ pos len rem) (hlt : pos < len) : rem ≠ [] := by
+  obtain ⟨-, -, -, -, cur, hcl, -, hrem⟩ := h
+  have hp : pos < cur.length := by omega
+  rw [hrem, List.drop_eq_getElem_cons hp]
+  exact List.cons_ne_nil _ _
+
 /-- At `pos = len` the text left is the chunks not yet returned. -/
 theorem cursor_at_end {ib : ident} {σ : InState} {pos len : Nat} {rem : List Nat}
     (h : Cursor ib σ pos len rem) (he : pos = len) : rem = σ.rest.flatten := by

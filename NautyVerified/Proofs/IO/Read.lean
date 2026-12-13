@@ -193,6 +193,55 @@ theorem wp_refill (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env}
     apply wp_skip
     exact hQ E0 le pos len (At.e0 ⟨σ, hrun, hok, hc⟩) (by omega) hPL fun _ _ _ _ => rfl
 
+/-- The refill in the digit loop: at the end of the text, `len = 0` and the
+loop ends. -/
+theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
+    {t : ident} (htp : t ≠ R.pos) (htl : t ≠ R.len)
+    {σ0 : InState} {t0 : trace} {pos len : Nat} {rem : List Nat}
+    (hA : At ib σ0 t0 pos len rem) (hPL : PL le pos len)
+    (hQ : ∀ tr le' pos' len', rem ≠ [] → At ib σ0 (t0 ++ tr) pos' len' rem → pos' < len' →
+      PL le' pos' len' → (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ t → PTree.get x le' = PTree.get x le) →
+      Q.normal tr empty_env le' m)
+    (hB : ∀ tr le', rem = [] → At ib σ0 (t0 ++ tr) 0 0 [] → PL le' 0 0 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ t → PTree.get x le' = PTree.get x le) →
+      Q.brk tr empty_env le' m) :
+    Wp Statement.xi ge f (refillEof sr ib t) Q empty_env le m := by
+  obtain ⟨σ, hrun, hok, hc⟩ := hA
+  obtain ⟨hpl, hln⟩ := hc.le
+  have hnv : nvCap = 32768 := rfl
+  have h1 := hPL.1
+  have h2 := hPL.2
+  unfold refillEof
+  rdx [h1, h2, Rd.lr_eq_nat]
+  by_cases he : pos = len
+  · rw [if_pos he]
+    by_cases hne : rem = []
+    · subst hne
+      obtain ⟨-, hrest, hrun1, hc1⟩ := cursor_eof hc
+      rdx []
+      refine wp_sysread E t 0 ?_
+      rdx [Rd.lr_le_zero]
+      apply wp_break
+      refine hB _ _ rfl ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩ ?_ ?_
+      · exact ⟨by rw [temps_gso _ _ (by decide)]; simp, by simp⟩
+      · intro x hx1 hx2 hx3
+        rw [temps_gso _ _ hx2, temps_gso _ _ hx1, temps_gso _ _ hx2, temps_gso _ _ hx3]
+    · obtain ⟨c, rest, hr⟩ := flatten_ne_nil (cursor_at_end hc he ▸ hne)
+      obtain ⟨hrun1, hc1, hcpos, hccap⟩ := cursor_refill hc he hr
+      have hcz : c.length ≠ 0 := by omega
+      rdx []
+      refine wp_sysread E t c.length ?_
+      rdx [Rd.lr_le_zero, hcz]
+      refine hQ _ _ 0 c.length hne ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩
+        hcpos ?_ ?_
+      · exact ⟨by simp, by rw [temps_gso _ _ (by decide)]; simp⟩
+      · intro x hx1 hx2 hx3
+        rw [temps_gso _ _ hx1, temps_gso _ _ hx2, temps_gso _ _ hx3]
+  · rw [if_neg he]
+    apply wp_skip
+    exact hQ E0 le pos len (cursor_ne_nil hc (by omega)) (At.e0 ⟨σ, hrun, hok, hc⟩) (by omega) hPL
+      fun _ _ _ _ => rfl
+
 end
 
 end NautyVerified.Proofs.IO
