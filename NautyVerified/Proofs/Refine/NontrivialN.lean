@@ -113,17 +113,20 @@ temporaries `T` it assigns and the splitter facts `Sp`. -/
 def CellPass (xi : ExternalCalls) (f : function) (cn : statement) (T : List Common.AST.ident)
     {n : Nat} (L : Loc) (ctx : Ctx n) (ws : VSet n) (Sp : temp_env → mem → Prop) : Prop :=
   ∀ {Q : Post} {le : temp_env} {m : mem} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
-    {cell1 cell2 : Nat} {bv0 wv0 : Nat → val},
+    {cell1 cell2 : Nat} {bv0 wv0 cv0 : Nat → val},
     Sp le m → CFrame m L ctx st.lab → Mem m L ctx st aw → Tmp le L st →
     StOk n L.level st → SBound n st st cell1 cell1 → cell1 < cell2 → cell2 < n →
     PTree.get dense.id.cell1 le = some (.Vint (ir cell1)) →
     PTree.get dense.id.cell2 le = some (.Vint (ir cell2)) →
     ArrayAt m .Mint32 L.bB 0 bv0 L.capB → ArrayAt m .Mint32 L.bW 0 wv0 L.capW →
+    ArrayAt m .Mint32 L.bc L.cb cv0 n →
     (∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
       Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
       (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb
+        (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
       (∀ z, z ∉ T → PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') →
     Wp xi ge f cn Q empty_env le m
@@ -224,8 +227,9 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
           .Mint32 4 rfl rfl L.capW (Nat.le_refl _)
         have hb0 : SBound n stc stc c c := ⟨rfl, hP.ok.ptnSize, hP.small, hP.code, hP.hint, hP.maxpos,
           by omega⟩
-        refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 ?_
-        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 g2
+        obtain ⟨cv0, hcv0⟩ := hm.cnt
+        refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 hcv0 ?_
+        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 _ g2
         have hJ : J (n - c) E0 empty_env le2 m2 := by
           refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
             { mem := ⟨aw2, hm2⟩
@@ -346,130 +350,5 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
     refine ⟨len - (k + 1), by omega, by simp, rfl, k + 1, w, by omega, rfl, ?_, hwk, hrk, hu, hkp,
       fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
     rw [temps_gss]; push_cast; rw [Int.add_assoc]
-
-/-- `refine`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
-theorem wp_nontrivial : NontrivialPass xi := by
-  intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi hnc hs1 hs2 h12 hse h2n hQ
-  have d := hok.wd
-  have hn := hok.nlt
-  have hnM := hok.nM
-  have hMl := hok.Mlt
-  have hM1 := hok.M1
-  have hso := hi.ok
-  have hlabs : ∀ i < n, st.lab[i]! < n := fun i hi' => hso.labOk i (by rw [hso.labSize]; exact hi')
-  -- EMPTYSET(workset, m)
-  obtain ⟨v0, hv0⟩ := malloced_array (hm.dS.mal (by omega)) .Mint64 8 rfl rfl L.M
-    (Nat.mul_le_mul_left 8 hcS)
-  have hwsp := hm.dS.ptr (by omega)
-  simp only [nontrivial]
-  wp_step
-  refine Set.wp_emptySetG (g := dense.id.«naugraph:workset») (mv := dense.id.m) (es := dense.id.es_)
-    (tmp := idOf 716) (by decide) rfl find_naugraphWorkset hwsp (Ne.symm d.bS_g2) hv0 hM1 (by omega)
-    ht.m ?_
-  intro le1 m1 hw1 hu1 _ hk1 g1
-  have hm1 : Mem m1 L ctx st aw := by
-    obtain ⟨cv, hcv⟩ := hm.cnt
-    have nS : ∀ {z}, L.bS ≠ z → ¬ (z = L.bS) := fun h1 h => h1 h.symm
-    exact hm.frame hok (hu1.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))
-      (Keep.unch hu1 d.bW_bS) hk1 (Keep.unch hu1 (Ne.symm d.bS_bB)) (hm.lab.unch hu1 d.bl_bS)
-      (hm.ptn.unch hu1 d.bp_bS) (hm.nc.unch hu1 d.bn_bS) (hm.act.unch hu1 d.ba_bS) hm.actRep
-      ⟨cv, hcv.unch hu1 d.bc_bS⟩
-  have ht1 : Tmp le1 L st := ht.away [dense.id.es_, idOf 716] (by decide) fun z hz => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
-    exact g1 z hz.1 hz.2
-  have hwsp1 : Mem.load .Mint64 m1 Block.naugraphWorkset (zOfInt 0) =
-      some (.Vptr L.bS Ptrofs.zero) := by rw [hu1.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp
-  wp_step
-  refine wp_fillWS (lab := st.lab) hok (by rw [g1 _ (by decide) (by decide)]; exact hs1)
-    (by rw [g1 _ (by decide) (by decide)]; exact hs2) ht1.lab hm1.lab hlabs (by omega) h2n hw1
-    (Set.setRep_zero hnM) hwsp1 hm1.bit ?_
-  intro le2 m2 w2 hw2 hr2 hu2 hk2 g2
-  have hm2 : Mem m2 L ctx st aw := by
-    obtain ⟨cv, hcv⟩ := hm1.cnt
-    exact hm1.frame hok (hu2.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))
-      (Keep.unch hu2 d.bW_bS) (hk2 L.bS) (Keep.unch hu2 (Ne.symm d.bS_bB)) (hm1.lab.unch hu2 d.bl_bS)
-      (hm1.ptn.unch hu2 d.bp_bS) (hm1.nc.unch hu2 d.bn_bS) (hm1.act.unch hu2 d.ba_bS) hm1.actRep
-      ⟨cv, hcv.unch hu2 d.bc_bS⟩
-  have ht2 : Tmp le2 L st := ht1.temps fun x hx => g2 x (by
-    rcases hx with hx | rfl | rfl | rfl
-    · intro h; subst h; revert hx; decide
-    all_goals decide)
-  have hwsp2 : Mem.load .Mint64 m2 Block.naugraphWorkset (zOfInt 0) =
-      some (.Vptr L.bS Ptrofs.zero) := by rw [hu2.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp1
-  -- the splitter's word window
-  dsimp only
-  refine wp_windowThen hwsp2 hw2 (by omega) ht2.m
-    (worksetOf_words_ne (Nat.le_of_lt h12) (hlabs split1 (by omega)) hr2) ?_
-  intro lo w hwin _ hz le2' hlo hwn gw
-  have ht2' : Tmp le2' L st := ht2.temps fun x hx => gw x (by
-    rcases hx with hx | rfl | rfl | rfl
-    · intro h; subst h; revert hx; decide
-    all_goals decide) (by
-    rcases hx with hx | rfl | rfl | rfl
-    · intro h; subst h; revert hx; decide
-    all_goals decide)
-  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 716 → z ≠ dense.id.wlo →
-      z ≠ dense.id.wn → PTree.get z le2' = PTree.get z le := fun z h1 h2 h3 h4 h5 => by
-    rw [gw z h4 h5, g2 z h1, g1 z h2 h3]
-  clear ht2
-  have ht2 := ht2'
-  -- MASH(longcode, split2 - split1 + 1)
-  wp_step; wp_step; wp_step
-  refine wp_mash ht2.longcode hi.code (i := split2 - split1 + 1) ?_ rfl (by omega) ?_
-  · simp only [Exec.evalExpr, typeof, cop]
-    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide),
-      gs _ (by decide) (by decide) (by decide) (by decide) (by decide), hs1, hs2]
-    simp only [cop, ir_sub, ir_add]
-    congr 3; omega
-  let st1 : RefineSt n := { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
-  have ht3 := ht2.setCode (Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1))
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr]
-  have hR : refineNontrivial ctx L.level split1 split2 st =
-      refineNontrivialFast.go ctx L.level (worksetOf n st.lab split1 split2) st1.ptn n 0 st1 := by
-    rw [refineNontrivial_eq_fast]; rfl
-  have hCP : CellPass xi Source.dense.fn.refine cellN cellTemps L ctx
-      (worksetOf n st.lab split1 split2) (SpWin L (worksetOf n st.lab split1 split2) w2 lo w) :=
-    fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ =>
-      wp_cellN (by decide) D0_sem (cntHeadW_ok (by decide)) (cntHeadW_ok (by decide)) hSp
-        (SpWin.ok d _ (by decide)) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ
-  refine wp_cellLoopN (by decide) hCP (SpWin.ok d _ (by decide)) (st0 := st1) (stc := st1)
-    (R := refineNontrivial ctx L.level split1 split2 st)
-    hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
-    { mem := ⟨aw, hm2.congr rfl rfl rfl rfl⟩
-      unch := Unch.refl _ _
-      keep := Alloc.KeepA.refl _
-      tmp := ht3.set _ (by decide)
-      sp := ⟨⟨hw2, hr2, hwsp2⟩,
-        by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hlo,
-        by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hwn, hwin, hz⟩
-      pn := Nat.zero_le _
-      fuel := ⟨n, by omega, hR⟩
-      agree := fun _ _ _ => rfl
-      ok := ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
-      small := hi.ptnSmall
-      nc := Nat.le_add_right _ _
-      hint := hi.hint
-      maxpos := hi.maxpos
-      code := by have := mash_lt st.longcode (split2 - split1 + 1); exact Nat.lt_trans this (by decide) }
-    (by rw [temps_gss]; rfl) ?_
-  intro le' m' hP
-  obtain ⟨aw', hm'⟩ := hP.mem
-  refine hQ le' m' ⟨aw', hm', hP.tmp,
-    { ok := hP.ok, ptnSmall := hP.small,
-      ncSmall := by have := hP.nc; have h2 : st1.numcells = st.numcells := rfl; omega,
-      hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ ?_
-    (((Alloc.KeepA.of_keep hu1 hk1).trans hk2).trans hP.keep)
-  refine ((hu1.trans hu2).mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz))))))).trans
-    (hP.unch.mono fun z hz => ?_)
-  rcases hz with h | h | h | h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
-  · exact .inr (.inr (.inr (.inr (.inl h))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
 
 end NautyVerified.Proofs.Refine

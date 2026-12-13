@@ -83,9 +83,9 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
   have hCP : CellPass xi Source.dense.fn.refine1 Refine1.cellN
       (cellTempsG (idOf 718) (idOf 720) (idOf 721) [idOf 719] [idOf 715] (idOf 716) (idOf 717)
         (idOf 722)) L ctx (worksetOf n st.lab split1 split2) (SpOne (worksetOf n st.lab split1 split2)) :=
-    fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ =>
+    fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ =>
       wp_cellN (by decide) D1_sem (cnt1_ok (by decide) hL) (cnt1_ok (by decide) hL) hSp
-        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ
+        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ
   refine wp_cellLoopN (by decide) hCP (SpOne.ok (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
