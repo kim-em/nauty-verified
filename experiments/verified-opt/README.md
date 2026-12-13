@@ -488,6 +488,38 @@ On sparse, alignment and sgloops each add about 1% by geomean, and sgloops adds 
 
 **Host load.** Before starting, `ps` showed a few Lean builds and a mutation checker, using about 8 of the 192 CPUs. Dense ran on CPU 37 (17% busy before, 7% after) and sparse on CPU 59 (6% before, 2.5% after). The load average was 64–83. The paired ratios held: frame 18 against track 4 is 1.113× dense and 0.753× sparse, against 1.114× and 0.759× in frame 18.
 
+### Frame 20 (dense and sparse): track 1 clpair (dense) and sgscan (sparse)
+
+**The theorem widened at this frame.** Since opt/track1 52f342c (decision 8, option c), track 1's end-to-end theorem covers any input in the `scanf("%ld")` token grammar. The ELFs are unchanged by that.
+
+The builds are from opt/track1 @ 52f342c, with 64-byte function alignment as in frame 19. I copied both ELFs and checked their hashes.
+- **Dense, `clpair`** (refine counts a two-position splitter by two bit tests): `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f`.
+- **Sparse, `sgscan`** (`refine_sg` orders the touched cells by a mark scan instead of sorting): `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332`.
+- **Audit:** the logs show only [propext, Classical.choice, Quot.sound], then "Full C proof passed" and the alignment line.
+  - Sparse: `.lake/guard-sv-sparse.log` lines 70679–70683.
+  - Dense: the original `.lake/guard-sv-dense.log` was overwritten by a later re-run that failed (exit 2, "--build requires a new output directory"). I cite `.lake/guard-d8-dense.log` lines 68879–68883 instead, whose build is byte-identical: same `dense`, `dense.s` and `asm.json`.
+
+**Run.** Each run interleaves the new build with frame 19 (aligned + sgloops), track 2 and track 4 for 8 rounds: [runs/frame20-dense](runs/frame20-dense) and [runs/frame20-sparse](runs/frame20-sparse). Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs frame 19 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 frame 17 (trusted io_fast) | 9.27 s | 1.342×, 1.615× | — | 1 |
+| track 1 clpair | 10.40 s | 1.178×, 1.440× | 1.070×, 1.070× | 0.878×, 0.892× |
+| track 1 frame 19 | 11.13 s | 1.101×, 1.346× | 1 | — |
+| track 4 | 14.97 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs frame 19 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 sgscan | 3.42 s | 0.777×, 0.873× | 1.014×, 1.042× | 1.366×, 1.563× |
+| track 1 frame 19 | 3.56 s | 0.766×, 0.838× | 1 | — |
+| track 2 frame 14 (old I/O) | 5.35 s | 0.569×, 0.558× | — | 1 |
+| track 4 | 2.99 s | 1 | — | — |
+
+**Host load.** The host was busy, with a load average of 86–138.
+- **Restart:** the first dense start picked CPU 190 at 33% busy. I stopped it before any samples were kept, waited until the quietest CPU was under 5% busy, and restarted.
+- **During the runs:** dense CPU 127 was 4.5% busy before and 59% after. Sparse CPU 69 went from 15% to 43%, and the host mean from 46% to 80%.
+- **Effect:** absolute times are up (track 4 took 14.97 s dense against 13.96 s in frame 19). The paired ratios held: frame 19 against track 4 is 1.101× dense and 0.766× sparse, against 1.100× and 0.764× in frame 19.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
