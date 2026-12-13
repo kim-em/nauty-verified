@@ -27,7 +27,7 @@ theorem zcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target : 
       st.data.regs.rsp.toBitVec = S - 8 ∧ st.data.df = false ∧ st.data.regs.rdi.toNat = kk * n ∧
       Q st.data ∧ (st.data.dmem =⋆ RetCell ret (S - 8) ⋆ (Reserve 24 (S - 8) ⋆ (Heap ⋆ F)))) init)
     (hk : ∀ d s (p : Nat), Q d → SavedRegs d s → s.regs.rsp.toBitVec = S → s.df = false →
-      s.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + kk * n ≤ 2 ^ 47 →
+      s.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p % 16 = 0 → p + kk * n ≤ 2 ^ 47 →
       (s.dmem =⋆ Owned 8 (S - 8) ⋆ (Reserve 24 (S - 8) ⋆ (Heap ⋆
         (CellsAt kk (BitVec.ofNat 64 p) (fun _ => 0) n ⋆ F)))) → TT s →
       Eventually (Proc.step sparseImage) P ⟨⟨s, ret⟩, os, none⟩) :
@@ -41,10 +41,10 @@ theorem zcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target : 
     ⟨⟨⟨?_, hdf, by rw [hrsp]; exact hm⟩, hrdi, hb⟩, htt⟩ ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8
     rw [hrsp]; bv_omega
-  rintro os' s ⟨⟨hos, p, hrax, -, hp0, hp, hrsp', hdf', hsav, hm'⟩, htt'⟩
+  rintro os' s ⟨⟨hos, p, hrax, h16, hp0, hp, hrsp', hdf', hsav, hm'⟩, htt'⟩
   rw [hos]
   rw [hrsp] at hm' hrsp'
-  exact hk d s p hq hsav (by rw [hrsp']; bv_omega) hdf' hrax hp0 hp hm' htt'
+  exact hk d s p hq hsav (by rw [hrsp']; bv_omega) hdf' hrax hp0 h16 hp hm' htt'
 
 /-- The frame at the colour loop's entry. -/
 def Fr1 (n p1 p4 : Nat) (sp : BitVec 64) : Mem 64 → Prop :=
@@ -63,10 +63,11 @@ def Blk4 (n p1 p2 p3 p4 : Nat) : Prop :=
   0 < p1 ∧ p1 + 4 * n ≤ 2 ^ 47 ∧ 0 < p2 ∧ p2 + 4 * n ≤ 2 ^ 47 ∧ 0 < p3 ∧ p3 + 4 * n ≤ 2 ^ 47 ∧
     0 < p4 ∧ p4 + 4 * n ≤ 2 ^ 47
 
-/-- The state at the colour loop's entry `L401090` (`addrOf 37`). -/
+/-- The state at the colour loop's entry `L401090` (`addrOf 37`); `lab` (`p2`) is 16-aligned
+(`nauty_zalloc`'s contract), so `4 ≤ lab` as `sparsenauty`'s `SnPre` needs. -/
 def C0 (n : Nat) (xs : List Int) (sp : BitVec 64) (t0 : MachineData) (ra : Int64)
     (R : Mem 64 → Prop) (out0 : List (Nat × List UInt8)) (os : OS) (s : MachineData) : Prop :=
-  ∃ (p1 p2 p3 p4 : Nat) (I : List UInt8), Blk4 n p1 p2 p3 p4 ∧
+  ∃ (p1 p2 p3 p4 : Nat) (I : List UInt8), Blk4 n p1 p2 p3 p4 ∧ p2 % 16 = 0 ∧
     s.regs.rsp.toBitVec = sp ∧ s.df = false ∧
     s.regs.r14.toBitVec = BitVec.ofNat 64 p1 ∧ s.regs.r15.toBitVec = BitVec.ofNat 64 p1 ∧
     s.regs.rbp.toBitVec = 0#64 ∧ s.regs.rbx.toBitVec = BitVec.ofNat 64 p2 ∧
@@ -147,7 +148,7 @@ theorem zalloc_seg {n : Nat} (xs : List Int) (sp : BitVec 64) (t0 : MachineData)
        by rw [hrdi, ← UInt64.toNat_toBitVec, hr14, BitVec.toNat_ofNat]; omega,
        ⟨by rw [hr15']; exact hrax, hr14', hrbp', hr13'⟩, by rw [hsp] at hm'; exact hm'⟩)
       (chunk000_eventually' (g20_seg s _ hm0))) ?_
-  rintro d2 s2 p2 ⟨hq15, hq14, hqbp, hq13⟩ ⟨-, sbp, -, s13, s14, s15⟩ hrsp2 hdf2 hrax2 hp20 hp2 hm2 htt2
+  rintro d2 s2 p2 ⟨hq15, hq14, hqbp, hq13⟩ ⟨-, sbp, -, s13, s14, s15⟩ hrsp2 hdf2 hrax2 hp20 hp216 hp2 hm2 htt2
   -- call 3 (ptn)
   refine zcall 4 n (CellsAt 4 (BitVec.ofNat 64 p2) (fun _ => 0) n ⋆
       (CellsAt 4 (BitVec.ofNat 64 p1) (fun _ => 0) n ⋆ W))
@@ -163,7 +164,7 @@ theorem zalloc_seg {n : Nat} (xs : List Int) (sp : BitVec 64) (t0 : MachineData)
       (chunk000_eventually' (g23_seg s2 (Reserve 24 (sp - 8) ⋆ (Heap ⋆
         (CellsAt 4 (BitVec.ofNat 64 p2) (fun _ => 0) n ⋆
         (CellsAt 4 (BitVec.ofNat 64 p1) (fun _ => 0) n ⋆ W)))) (by rw [hrsp2]; exact hm2)))) ?_
-  rintro d3 s3 p3 ⟨hq15, hqbx, hq14, hqbp, hq13⟩ ⟨sbx, sbp, -, s13, s14, s15⟩ hrsp3 hdf3 hrax3 hp30 hp3 hm3 htt3
+  rintro d3 s3 p3 ⟨hq15, hqbx, hq14, hqbp, hq13⟩ ⟨sbx, sbp, -, s13, s14, s15⟩ hrsp3 hdf3 hrax3 hp30 - hp3 hm3 htt3
   -- call 4 (orbits)
   refine zcall 4 n (CellsAt 4 (BitVec.ofNat 64 p3) (fun _ => 0) n ⋆
       (CellsAt 4 (BitVec.ofNat 64 p2) (fun _ => 0) n ⋆
@@ -182,7 +183,7 @@ theorem zalloc_seg {n : Nat} (xs : List Int) (sp : BitVec 64) (t0 : MachineData)
         (CellsAt 4 (BitVec.ofNat 64 p3) (fun _ => 0) n ⋆
         (CellsAt 4 (BitVec.ofNat 64 p2) (fun _ => 0) n ⋆
         (CellsAt 4 (BitVec.ofNat 64 p1) (fun _ => 0) n ⋆ W))))) (by rw [hrsp3]; exact hm3)))) ?_
-  rintro d4 s4 p4 ⟨hq14, hq15, hqbx, hq12, hqbp, hq13⟩ ⟨sbx, sbp, s12, s13, s14, s15⟩ hrsp4 hdf4 hrax4 hp40 hp4 hm4 htt4
+  rintro d4 s4 p4 ⟨hq14, hq15, hqbx, hq12, hqbp, hq13⟩ ⟨sbx, sbp, s12, s13, s14, s15⟩ hrsp4 hdf4 hrax4 hp40 - hp4 hm4 htt4
   -- the glue to the colour loop
   subst hW
   have hm4' : s4.dmem =⋆ Owned 4 (s4.regs.rsp.toBitVec + 28) ⋆ (Owned 8 (s4.regs.rsp.toBitVec + 32) ⋆
@@ -196,7 +197,7 @@ theorem zalloc_seg {n : Nat} (xs : List Int) (sp : BitVec 64) (t0 : MachineData)
   rintro ⟨s5, pc5⟩ ⟨hpc5, hrsp5, hdf5, hrbx5, hrbp5, hr125, hr135, hr145, hr155, hm5⟩ htt5
   simp only at hpc5 hrsp5 hdf5 hrbx5 hrbp5 hr125 hr135 hr145 hr155 hm5 htt5 ⊢
   subst hpc5
-  refine hk os s5 ⟨p1, p2, p3, p4, I, ⟨hp10, hp1, hp20, hp2, hp30, hp3, hp40, hp4⟩,
+  refine hk os s5 ⟨p1, p2, p3, p4, I, ⟨hp10, hp1, hp20, hp2, hp30, hp3, hp40, hp4⟩, hp216,
     by rw [hrsp5, hrsp4], by rw [hdf5, hdf4],
     by rw [hr145, s14]; exact hq14, by rw [hr155, s15]; exact hq15,
     by rw [hrbp5, sbp, hqbp]; exact hrbp, by rw [hrbx5, sbx]; exact hqbx,
