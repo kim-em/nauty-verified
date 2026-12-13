@@ -4,7 +4,7 @@ refine's list-walking nontrivial pass outlined into the global
 the trio passes; measure a gcc stand-in with proxy.sh (PROXY_CFLAGS="-mpopcnt -DNV_HWPOP").
 
 With --cells, the pass is outlined instead as cellslist (c_source.cells_list_source), the
-form asm/refine_cells_list.S replaces (cells_list.sh links it).
+form asm/refine_cells.S replaces (cells_list.sh links it).
 
 usage: clist_variant.py CLIST_NAUGRAPH_C [--cells] COMPCERT OUT_DIR | [--cells] --c FILE"""
 from pathlib import Path

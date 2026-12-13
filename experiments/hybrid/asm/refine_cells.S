@@ -1,4 +1,4 @@
-/* refine_cells (c/opt/naugraph.c) for SysV AMD64, replacing the CompCert-compiled C.
+/* refine_cells (c/opt/naugraph.c, the list-walking form on clist) for SysV AMD64, replacing the CompCert-compiled C.
    The argument is the struct nv_cells pointer. The routine uses no stack memory: the
    callee-saved registers it uses and the struct pointer live in xmm0-xmm7 (CompCert treats
    every xmm register as clobbered by a call), and in the rare cells that split, four of the
@@ -10,7 +10,8 @@
    longcode 104.
 
    Registers across cells: r10 lab, rbx count, r15 bucket, r12 m, r13 workset + wlo + wn,
-   r11 g + wlo + wn (in words), r14 -wn, r8 cell1. */
+   r11 g + wlo + wn (in words), r14 -wn, r8 cell1; xmm13 prev, xmm14 next. count[c] links
+   the cell list: for c = 0 and each nonsingleton cell start, the next one after c, or n. */
 .text
 .globl refine_cells
 .type refine_cells,@function
@@ -36,7 +37,8 @@ refine_cells:
     movq 48(%rdi), %r13
     leaq (%r13,%rax,8), %r13
     negq %r14
-    xorl %r8d, %r8d
+    xorl %r8d, %r8d                     /* cell1 = 0 */
+    vpxor %xmm13, %xmm13, %xmm13        /* prev = 0 */
 .Lreload:
     movl 80(%rdi), %ecx                 /* n */
     movq 16(%rdi), %rsi                 /* ptn */
@@ -44,11 +46,18 @@ refine_cells:
 .Louter:
     cmpl %ecx, %r8d
     jge .Ldone
+    movslq (%rbx,%r8,4), %rax           /* next = count[cell1] */
     cmpl %edx, (%rsi,%r8,4)
     jg .Lcell
-    incq %r8                            /* a singleton cell */
+    testl %r8d, %r8d                    /* a singleton cell: unlink it */
+    je .Lhead
+    vmovq %xmm13, %r9
+    movl %eax, (%rbx,%r9,4)             /* count[prev] = next */
+.Lhead:
+    movq %rax, %r8                      /* cell1 = next */
     jmp .Louter
 .Lcell:
+    vmovq %rax, %xmm14
     movq %r8, %r9
 .Lend:
     incq %r9
@@ -83,6 +92,9 @@ refine_cells:
     vmovq %xmm7, %rcx                   /* cell1 */
     cmpl %esi, %ebp
     jne .Lsplit
+    vmovq %xmm14, %r8                   /* cell1 = next */
+    movl %r8d, (%rbx,%rcx,4)            /* count[cell1] = next */
+    vmovq %rcx, %xmm13                  /* prev = cell1 */
     addl %ebp, %ecx                     /* longcode = MASH(longcode, bmin + cell1) */
     movslq %ecx, %rcx
     vmovq %xmm12, %rax
@@ -90,7 +102,7 @@ refine_cells:
     addq %rcx, %rax
     andl $32767, %eax
     vmovq %rax, %xmm12
-    jmp .Lreload                        /* r8 = cell2 + 1 */
+    jmp .Lreload
 .Lsplit:
     vmovq %r11, %xmm8
     vmovq %r12, %xmm9
@@ -200,11 +212,35 @@ refine_cells:
     notq %rax
     andq %rax, (%rdx)                   /* DELELEMENT(active, maxpos) */
 .Lfixed:
+    movq 16(%rdi), %rsi                 /* ptn */
+    movl 72(%rdi), %edx                 /* level */
+    vmovq %xmm14, %rax                  /* next */
+    movl %eax, (%rbx,%r14,4)            /* count[cell1] = next */
+    movq %r14, %r12                     /* prev = cell1 */
+    movq %r14, %r8                      /* c1 = cell1 */
+.Lsub:
+    leaq -1(%r8), %rcx
+.Lsubend:
+    incq %rcx                           /* c2 */
+    cmpl %edx, (%rsi,%rcx,4)
+    jg .Lsubend
+    cmpq %rcx, %r8
+    je .Lsubnext
+    cmpq %r14, %r8
+    je .Lsubnext
+    movl %eax, (%rbx,%r8,4)             /* count[c1] = next */
+    movl %r8d, (%rbx,%r12,4)            /* count[prev] = c1 */
+    movq %r8, %r12                      /* prev = c1 */
+.Lsubnext:
+    leaq 1(%rcx), %r8
+    cmpq %r9, %r8
+    jle .Lsub
+    vmovq %r12, %xmm13
     vmovq %xmm8, %r11
     vmovq %xmm9, %r12
     vmovq %xmm10, %r13
     vmovq %xmm11, %r14
-    leaq 1(%r9), %r8
+    movq %rax, %r8                      /* cell1 = next */
     jmp .Lreload
 .Ldone:
     vmovq %xmm12, %rax                  /* return longcode */

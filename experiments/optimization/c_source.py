@@ -1910,7 +1910,7 @@ def cells_list_source(clist_text):
 
 def cells_list_clist(original):
     """cellslist on clist (track 1's dense frame, opt/track1 a88f156). This is c/opt/naugraph.c
-    on opt/track2, where refine_cells is replaced by assembly (asm/refine_cells_list.S)."""
+    on opt/track2, where refine_cells is replaced by assembly (asm/refine_cells.S)."""
     return cells_list_source(cell_list_source2(original))
 
 

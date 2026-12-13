@@ -3,7 +3,7 @@
 
 `refine_cells` (`c/opt/naugraph.c`) is refine's loop over the cells for a
 nontrivial splitting cell, in clist's form: it walks the list of cells kept in `count` and
-keeps the list up to date. On track 2 it is replaced by `asm/refine_cells_list.S`
+keeps the list up to date. On track 2 it is replaced by `asm/refine_cells.S`
 (`experiments/hybrid`). This file is the meeting point of three proofs: the C
 function against the model (Clight), the assembly against the model (Kraken),
 and the model against HexGraphIso's `refineNontrivial` cell pass (pure).
