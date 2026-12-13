@@ -1,8 +1,8 @@
 import NautyVerified.Build.DenseAllocationCertificate
-import NautyVerified.Build.Snapshot.Dense.NvWrite
+import NautyVerified.Build.Snapshot.Dense.DenseMainEmitGenerator
 
 namespace NautyVerified.Build.DenseAllocations
 
-certify_dense_allocation «nv_write» as nv_write
+certify_dense_allocation «dense_main:emit_generator» as emit_generator
 
 end NautyVerified.Build.DenseAllocations
