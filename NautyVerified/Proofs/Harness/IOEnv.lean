@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.IO.BlockOut
 import NautyVerified.Proofs.IO.WriteLink
+import NautyVerified.Proofs.IO.ReadLink
 import NautyVerified.Proofs.Syntax
 import NautyVerified.Program.IOBlocks
 import NautyVerified.Logic.Wp
@@ -14,8 +15,8 @@ its contract (`Proofs/IO/Block.lean`). The `wp_*G` lemmas are the calls of
 these functions, in any function of any such program.
 
 `ReadOK ge ib fRead fReadInts`: `nv_read` and `nv_read_ints` meet their
-contracts. `ioDense h` is the dense program's `IOEnv`, given that fact for
-the dense program (`DenseReadOK`); the output side is `Proofs/IO/WriteLink.lean`.
+contracts. `ioDense` is the dense program's `IOEnv`, from
+`Proofs/IO/ReadLink.lean` and `Proofs/IO/WriteLink.lean`.
 -/
 
 namespace NautyVerified.Proofs.Harness
@@ -39,9 +40,9 @@ def ReadOK (ge : genv) (ib : ident) (fRead fReadInts : function) : Prop :=
     (b : block) (ofs : ptrofs),
     Satisfies Statement.xi ge (.Internal fReadInts) (readIntsSpecB ib σ pos len rem xs rem' b ofs))
 
-/-- `ReadOK` for the dense program: what the proofs of `nv_read` and
-`nv_read_ints` provide. -/
-abbrev DenseReadOK : Prop := ReadOK ge dense.id.nv_inbuf dense.fn.nv_read dense.fn.nv_read_ints
+/-- `ReadOK` for the dense program (`Proofs/IO/ReadLink.lean`). -/
+theorem denseReadOK : ReadOK ge dense.id.nv_inbuf dense.fn.nv_read dense.fn.nv_read_ints :=
+  ⟨IO.dense_read_satisfies, IO.dense_readInts_satisfies⟩
 
 /-- `nv_put`, `nv_put_ints` and `nv_flush` in `ge`, over the output buffer `ob`. -/
 structure PutEnv (ge : genv) where
@@ -113,9 +114,8 @@ def putDense : PutEnv ge where
   sat_putInts := IO.dense_put_ints_satisfies
   sat_flush := IO.dense_flush_satisfies
 
-/-- The dense program's `nv_io.c` functions, given that `nv_read` and
-`nv_read_ints` meet their contracts. -/
-def ioDense (h : DenseReadOK) : IOEnv ge where
+/-- The dense program's `nv_io.c` functions. -/
+def ioDense : IOEnv ge where
   toPutEnv := putDense
   ib := dense.id.nv_inbuf
   idRead := dense.id.nv_read
@@ -130,7 +130,7 @@ def ioDense (h : DenseReadOK) : IOEnv ge where
   funct_readInts := IOBlock.funct_nvReadInts
   ty_read := rfl
   ty_readInts := rfl
-  sat_read := h
+  sat_read := denseReadOK
 
 section
 variable {ge : genv} (io : PutEnv ge)
@@ -201,7 +201,7 @@ theorem wp_readG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} (
     (he : PTree.get io.idRead e = none)
     (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong (packSt pos len lo)])
     (hlo : lo < 2 ^ 32) (hc : Cursor io.ib σ pos len rem) (hx : Consumes x rem rem')
-    (hQ : ∀ t σ' pos' len', inRunS σ t = some σ' → IO.InOnly io.ib t →
+    (hQ : ∀ t σ' pos' len', inRunS σ t = some σ' → SysOK io.ib io.ib t → IO.InOnly t →
       Cursor io.ib σ' pos' len' rem' →
       Q.normal t e (PTree.set tmp (.Vlong (packSt pos' len' (lo32 x))) le) m) :
     Wp Statement.xi ge f (.Scall (some tmp) (.Evar io.idRead (tfun [tlong] tlong)) [a]) Q e le m := by
@@ -211,8 +211,8 @@ theorem wp_readG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} (
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_read, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
     ha (by simp [Genv.find_funct, io.funct_read]) io.ty_read ⟨⟨lo, hlo, rfl⟩, hc, hx⟩ ?_
-  rintro t v m' ⟨rfl, σ', pos', len', hr, hok, hc', rfl⟩
-  exact hQ t σ' pos' len' hr hok hc'
+  rintro t v m' ⟨rfl, σ', pos', len', hr, hok, hin, hc', rfl⟩
+  exact hQ t σ' pos' len' hr hok hin hc'
 
 /-- `tmp = nv_read_ints(a1, a2, a3)` at the cursor `(pos, len)`, reading
 `xs` into the `int` array at `a2`. -/
@@ -225,7 +225,7 @@ theorem wp_readIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     (hlo : lo < 2 ^ 32) (hc : Cursor io.ib σ pos len rem) (hx : ConsumesL xs rem rem')
     (hxs : xs.length < 2 ^ 62)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
-    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → IO.InOnly io.ib t →
+    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → SysOK io.ib io.ib t → IO.InOnly t →
       Cursor io.ib σ' pos' len' rem' →
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
         (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
@@ -241,8 +241,8 @@ theorem wp_readIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
       Cfrontend.Ctypes.access_mode])
     ha (by simp [Genv.find_funct, io.funct_readInts]) io.ty_readInts
     ⟨⟨lo, hlo, rfl⟩, hc, hx, hxs, vals, harr⟩ ?_
-  rintro t v m' ⟨σ', pos', len', hr, hok, hc', rfl, harr', hu, hv, hp⟩
-  exact hQ t σ' pos' len' m' hr hok hc' harr' hu hv hp
+  rintro t v m' ⟨σ', pos', len', hr, hok, hin, hc', rfl, harr', hu, hv, hp⟩
+  exact hQ t σ' pos' len' m' hr hok hin hc' harr' hu hv hp
 
 end
 

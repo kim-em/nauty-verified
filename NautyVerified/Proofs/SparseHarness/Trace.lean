@@ -4,7 +4,7 @@ import NautyVerified.Proofs.IO.Token
 /-!
 # `main`'s trace: input, search, output
 
-`main`'s trace is the input `nv_read`s (`InOnly`), then the search (volatile
+`main`'s trace is the input `nv_read`s (`SysIn`), then the search (volatile
 `int` loads of 0, of `nauty_kill_request`, and the generators' output events),
 then the final output (`OutOnly`). `main_trace_ok`: such a trace passes the
 strict input check from where the input left it, calls the shim only as it
@@ -41,12 +41,23 @@ theorem consumesL_singleton {x : Int} {r r' : List Nat} :
     fun h => ⟨r', h, rfl⟩⟩
 
 /-- Input events keep the output and what is pending. -/
-theorem InOnly.emits {ib ob : ident} {t : trace} (h : InOnly ib t) (hne : ib ≠ ob) (P : List Nat) :
+theorem SysIn.emits {ib ob : ident} {t : trace} (h : SysIn ib t) (hne : ib ≠ ob) (P : List Nat) :
     Emits ob t P [] P :=
   emits_neutral (fun e he => by
-    rcases h e he with ⟨o, v, rfl⟩ | ⟨r, rfl⟩
+    rcases h.2 e he with ⟨c, i, o, v, rfl⟩ | ⟨args, r, rfl⟩
     · exact .inl ⟨_, _, _, _, rfl⟩
-    · exact .inr ⟨_, _, _, _, rfl, hne⟩) P
+    · have ha := (h.1 _ he _ _ _ rfl).1 rfl
+      subst ha
+      exact .inr ⟨_, _, _, _, rfl, hne⟩) P
+
+/-- Input events call the shim only as it accepts, whatever the output buffer. -/
+theorem SysIn.sysOK {ib : ident} {t : trace} (h : SysIn ib t) (ob : ident) : SysOK ib ob t := by
+  intro e he name args res hev
+  refine ⟨(h.1 e he name args res hev).1, fun hn => ?_⟩
+  rcases h.2 e he with ⟨c, i, o, v, rfl⟩ | ⟨a, r, rfl⟩
+  · cases hev
+  · simp only [event.Event_syscall.injEq] at hev
+    exact absurd (hev.1 ▸ hn) nameSyswrite_ne_sysread.symm
 
 /-- An event of the search: a volatile `int` load of 0 or an output event. -/
 def SearchEv (ob : ident) (e : event) : Prop :=
@@ -78,7 +89,7 @@ theorem searchEv_ok {ob : ident} : ∀ {t : List event}, (∀ e ∈ t, SearchEv 
 /-- `main`'s trace: input from `σ`, then a search writing `g`, then output
 writing `o`. -/
 theorem main_trace_ok {ib ob : ident} (hne : ib ≠ ob) {σ σ1 : InState} {tin ts tout : trace}
-    {g o : List Nat} (hin : inRunS σ tin = some σ1) (hino : InOnly ib tin)
+    {g o : List Nat} (hin : inRunS σ tin = some σ1) (hino : SysIn ib tin)
     (hs : ∀ e ∈ (show List event from ts), SearchEv ob e) (hse : Emits ob ts [] g [])
     (hout : Appends ob tout [] o []) :
     (∃ σ', inRunS σ (tin ++ ts ++ tout) = some σ') ∧ SysOK ib ob (tin ++ ts ++ tout) ∧

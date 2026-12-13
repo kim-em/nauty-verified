@@ -19,6 +19,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk longs clearedFromV clearedFromV_succ cmplu_ptrTo sub_ptrTo8 sizeof_tulong)
 open NautyVerified.Proofs.Graph (add_ptrTo_long)
+open NautyVerified.Proofs.IO (packSt lo32 ConsumesL)
 
 variable {xi : ExternalCalls}
 
@@ -32,7 +33,7 @@ theorem wp_emptyG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
     (hQ : ∀ le' m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs fun _ => lr 0) (Mw * N) →
       Unch m m' (· = ba) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       Outside m m' ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * (Mw * N)) →
-      (∀ k, k ≠ dense.id.es_ → k ≠ idOf 712 → PTree.get k le' = PTree.get k le) → Q.normal E0 e le' m') :
+      (∀ k, k ≠ dense.id.es_ → k ≠ idOf 713 → PTree.get k le' = PTree.get k le) → Q.normal E0 e le' m') :
     Wp xi ge f emptyG Q e le m := by
   have hf := harr.fits
   have hb := harr.base_nonneg
@@ -55,13 +56,13 @@ theorem wp_emptyG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
       ArrayAt m' .Mint64 ba base (clearedFromV vals k) (Mw * N) ∧ Unch m m' (· = ba) ∧
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
       Outside m m' ba base (base + 8 * (Mw * N)) ∧
-      ∀ k', k' ≠ dense.id.es_ → k' ≠ idOf 712 → PTree.get k' le' = PTree.get k' le)
+      ∀ k', k' ≠ dense.id.es_ → k' ≠ idOf 713 → PTree.get k' le' = PTree.get k' le)
     (J := fun k t e' le' m' => ∃ k' < k, t = E0 ∧ e = e' ∧ k' ≤ (Mw * N) ∧
       PTree.get dense.id.es_ le' = some (.Vptr ba (ptrTo base 8 k')) ∧
       ArrayAt m' .Mint64 ba base (clearedFromV vals k') (Mw * N) ∧ Unch m m' (· = ba) ∧
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
       Outside m m' ba base (base + 8 * (Mw * N)) ∧
-      ∀ k'', k'' ≠ dense.id.es_ → k'' ≠ idOf 712 → PTree.get k'' le' = PTree.get k'' le) ?_ ?_ (n := (Mw * N))
+      ∀ k'', k'' ≠ dense.id.es_ → k'' ≠ idOf 713 → PTree.get k'' le' = PTree.get k'' le) ?_ ?_ (n := (Mw * N))
     ⟨rfl, rfl, Nat.le_refl _, temps_gss _ _ _, by
       refine ⟨hb, by rw [h8]; omega, fun i hi => ?_, fun i hi => harr.writable i hi⟩
       simp only [clearedFromV, ite_eq_left hi]; exact harr.load i hi,
@@ -129,9 +130,11 @@ abbrev addEdgeS (x y : ident) : statement :=
 
 /-- The edge loop's body. -/
 abbrev edgeBody : statement :=
-  .Ssequence (.Ssequence (sk (rd (idOf 713))) (.Sset dense.id.a (.Ecast (.Etempvar (idOf 713) tlong) tint)))
-    (.Ssequence (.Ssequence (sk (rd (idOf 714))) (.Sset dense.id.b (.Ecast (.Etempvar (idOf 714) tlong) tint)))
-      (.Ssequence (addEdgeS dense.id.a dense.id.b) (addEdgeS dense.id.b dense.id.a)))
+  .Ssequence (rdst (idOf 714))
+    (.Ssequence (sk (.Sset dense.id.a (.Ecast (.Etempvar dense.id.st tlong) tint)))
+      (.Ssequence (rdst (idOf 715))
+        (.Ssequence (sk (.Sset dense.id.b (.Ecast (.Etempvar dense.id.st tlong) tint)))
+          (.Ssequence (addEdgeS dense.id.a dense.id.b) (addEdgeS dense.id.b dense.id.a)))))
 
 theorem edgeLoop_eq :
     .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) edgeLoop = forT dense.id.i (tv dense.id.ne) edgeBody := rfl
@@ -362,7 +365,28 @@ theorem edgeRow_rowsOf {n k : Nat} {G : Colored n k} {es : List (Fin n × Fin n)
 def edgeIns {n : Nat} (es : List (Fin n × Fin n)) (k : Nat) : List Int :=
   (es.take k).flatMap fun e => [(e.1.val : Int), (e.2.val : Int)]
 
-theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw N : Nat}
+/-- The numbers the edge loop reads for the edges from the `k`-th. -/
+def edgeRest {n : Nat} (es : List (Fin n × Fin n)) (k : Nat) : List Int :=
+  (es.drop k).flatMap fun e => [(e.1.val : Int), (e.2.val : Int)]
+
+theorem edgeRest_zero {n : Nat} (es : List (Fin n × Fin n)) : edgeRest es 0 = edgeIns es es.length := by
+  simp [edgeRest, edgeIns]
+
+theorem edgeRest_succ {n : Nat} {es : List (Fin n × Fin n)} {k : Nat} (hk : k < es.length) :
+    edgeRest es k = (es[k].1.val : Int) :: (es[k].2.val : Int) :: edgeRest es (k + 1) := by
+  simp only [edgeRest]
+  rw [List.drop_eq_getElem_cons hk]
+  rfl
+
+/-- The edge loop's invariant on the input: the cursor `st` after the
+trace `t₀ ++ t`, with the edges from the `k`-th still to read. -/
+def EdgeIn (σ₀ : Statement.InState) (t₀ t : trace) {n : Nat} (es : List (Fin n × Fin n)) (k : Nat)
+    (remEnd : List Nat) (le : temp_env) : Prop :=
+  ∃ pos len lo rem, PTree.get dense.id.st le = some (.Vlong (packSt pos len lo)) ∧ lo < 2 ^ 32 ∧
+    RdAt dense.id.nv_inbuf σ₀ (t₀ ++ t) pos len rem ∧ ConsumesL (edgeRest es k) rem remEnd
+
+theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block}
+    {Mw N : Nat}
     (es : List (Fin N × Fin N)) (hne : es.length < 2147483648)
     (hMN : Mw * N < 2147483648) (hNM : N ≤ 64 * Mw)
     (harr : ArrayAt m .Mint64 bg 0 (longs (edgeWords Mw es 0)) (Mw * N))
@@ -372,103 +396,100 @@ theorem wp_edges {Q : Post} {e : env} {le : temp_env} {m : mem} {bg : block} {Mw
     (hbit : Set.BitTable m Block.denseMainBit) (he : PTree.get dense.id.«dense_main:bit» e = none)
     (heg : PTree.get dense.id.g e = none) (her : PTree.get dense.id.nv_read e = none)
     (hbb : bg ≠ Block.denseMainBit)
-    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (edgeIns es es.length))
-    (hQ : ∀ t le' m', Reads W o t (edgeIns es es.length) →
+    {σ₀ : Statement.InState} {t₀ : trace} {remEnd : List Nat}
+    (hin : EdgeIn σ₀ t₀ [] es 0 remEnd le)
+    (hQ : ∀ t le' m', (∃ pos len lo, PTree.get dense.id.st le' = some (.Vlong (packSt pos len lo)) ∧
+        lo < 2 ^ 32 ∧ RdAt dense.id.nv_inbuf σ₀ (t₀ ++ t) pos len remEnd) →
       ArrayAt m' .Mint64 bg 0 (longs (edgeWords Mw es es.length)) (Mw * N) → Unch m m' (· = bg) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, x ≠ dense.id.i → x ≠ dense.id.a → x ≠ dense.id.b → x ≠ idOf 713 → x ≠ idOf 714 →
-        PTree.get x le' = PTree.get x le) →
+      (∀ x, x ≠ dense.id.i → x ≠ dense.id.a → x ≠ dense.id.b → x ≠ idOf 714 → x ≠ idOf 715 →
+        x ≠ dense.id.st → PTree.get x le' = PTree.get x le) →
       Q.normal t e le' m') :
     Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.ne) edgeBody) Q e le m := by
   let Oth := fun le' : temp_env => ∀ x, x ≠ dense.id.i → x ≠ dense.id.a → x ≠ dense.id.b →
-    x ≠ idOf 713 → x ≠ idOf 714 → PTree.get x le' = PTree.get x le
+    x ≠ idOf 714 → x ≠ idOf 715 → x ≠ dense.id.st → PTree.get x le' = PTree.get x le
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
-    k ≤ es.length ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ Reads W o t (edgeIns es k) ∧
+    k ≤ es.length ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ EdgeIn σ₀ t₀ t es k remEnd le' ∧
     ArrayAt m' .Mint64 bg 0 (longs (edgeWords Mw es k)) (Mw * N) ∧ Unch m m' (· = bg) ∧
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ Oth le'
   refine wp_forT (Inv := Inv) dense.id.i (tv dense.id.ne) edgeBody es.length hne ?_ ?_ ?_ ?_
   · rintro k t le' m' ⟨hk, hi, -, -, -, -, ho⟩
     refine ⟨hk, hi, ?_, rfl⟩
     show PTree.get _ _ = _
-    rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hnev
-  · exact ⟨Nat.zero_le _, temps_gss _ _ _, by
-      show Reads W o E0 _
-      simp only [edgeIns, List.take_zero, List.flatMap_nil]; exact Reads.nil, harr, Unch.refl _ _,
-      fun _ h => h, fun x h1 _ _ _ _ => temps_gso _ _ h1⟩
-  · rintro k t le' m' hk ⟨-, hi, hr, ha, hu, hgr, ho⟩
+    rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hnev
+  · obtain ⟨pos, len, lo, rem, hst, hlo, hR, hc⟩ := hin
+    exact ⟨Nat.zero_le _, temps_gss _ _ _,
+      ⟨pos, len, lo, rem, by rw [temps_gso _ _ (by decide)]; exact hst, hlo, hR, hc⟩, harr,
+      Unch.refl _ _, fun _ h => h, fun x h1 _ _ _ _ _ => temps_gso _ _ h1⟩
+  · rintro k t le' m' hk ⟨-, hi, ⟨pos, len, lo, rem, hst, hlo, hR, hc⟩, ha, hu, hgr, ho⟩
     have hg' : PTree.get dense.id.g le' = some (.Vptr bg Ptrofs.zero) := by
-      rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hg
+      rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hg
     have hm' : PTree.get dense.id.m le' = some (.Vint (ir Mw)) := by
-      rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hm
+      rw [ho _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hm
     let A := es[k].1.val
     let B := es[k].2.val
     have hA : A < N := es[k].1.isLt
     have hB : B < N := es[k].2.isLt
     have hN : N ≤ Mw * N := Nat.le_mul_of_pos_left _ (by omega)
-    have hpre : edgeIns es k ++ [(A : Int), (B : Int)] <+: edgeIns es es.length := by
-      have h1 : edgeIns es (k + 1) = edgeIns es k ++ [(A : Int), (B : Int)] := by
-        simp only [edgeIns, List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some,
-          List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-        rfl
-      rw [← h1]
-      refine ⟨(es.drop (k + 1)).flatMap fun e => [(e.1.val : Int), (e.2.val : Int)], ?_⟩
-      simp only [edgeIns, ← List.flatMap_append, List.take_append_drop, List.take_length]
-    have hWAB := (hW.prefix hpre).right
-    have hsA : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (A : Int))))
-        (W (o + (edgeIns es k).length)) :=
-      seg_lr (by omega) (by omega) hWAB.head
-    have hsB : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (B : Int))))
-        (W (o + (edgeIns es k).length + 1)) :=
-      seg_lr (by omega) (by omega) hWAB.tail.head
-    wp_step; wp_step; wp_step; wp_step
-    refine wp_rd (idOf 713) (lr (A : Int)) _ hsA her ?_
-    dsimp only
+    rw [edgeRest_succ hk] at hc
+    obtain ⟨r1, hcA, r2, hcB, hc'⟩ := hc
+    apply wp_seq
+    refine wp_rdstG ioDense (idOf 714) dense.id.st her hst hlo hR hcA ?_
+    intro t1 pos1 len1 hR1
+    obtain ⟨hp1, hl1⟩ := hR1.bound
+    simp only [seqPost, Post.after]
+    wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss, typeof, cop]
-    rw [Refine.repr_unsigned_lr (by omega)]
-    wp_step; wp_step; wp_step; wp_step
-    refine wp_rd (idOf 714) (lr (B : Int)) _ hsB her ?_
-    dsimp only
+    rw [repr_unsigned_packSt _ hp1 hl1]
+    simp only [seqPost, Post.after, E0_append]
+    apply wp_seq
+    refine wp_rdstG ioDense (idOf 715) dense.id.st her
+      (by rw [temps_gso _ _ (by decide), temps_gss]) (lo32_lt _) (by
+        simpa only [append_E0, E0_append, trace_append_assoc] using hR1) hcB ?_
+    intro t2 pos2 len2 hR2
+    obtain ⟨hp2, hl2⟩ := hR2.bound
+    simp only [seqPost, Post.after]
+    wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss, typeof, cop]
-    rw [Refine.repr_unsigned_lr (by omega)]
+    rw [repr_unsigned_packSt _ hp2 hl2]
+    simp only [seqPost, Post.after, E0_append]
     have hbit' := hbit.unch hu (Ne.symm hbb)
     wp_step
     refine wp_addEdgeS (X := A) (Y := B) dense.id.a dense.id.b ha hMN hA (by omega) (by omega)
       (by simp (config := {decide := true}) only [temps_gso]; exact hg')
       (by simp (config := {decide := true}) only [temps_gso]; exact hm')
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss]) hbit' he heg ?_
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl) hbit' he heg ?_
     intro m1 ha1 hu1 hg1
     refine wp_addEdgeS (X := B) (Y := A) dense.id.b dense.id.a ha1 hMN hB (by omega) (by omega)
       (by simp (config := {decide := true}) only [temps_gso]; exact hg')
       (by simp (config := {decide := true}) only [temps_gso]; exact hm')
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
-      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl)
       (hbit'.unch hu1 (Ne.symm hbb)) he heg ?_
     intro m2 ha2 hu2 hg2
-    have hrAB : Reads W (o + (edgeIns es k).length) (rdTr (W (o + (edgeIns es k).length)) ++
-        (rdTr (W (o + (edgeIns es k).length + 1)) ++ E0 ++ (E0 ++ E0))) [(A : Int), (B : Int)] := by
-      have := Reads.cons (lr (A : Int)) hsA (Reads.one (lr (B : Int)) hsB)
-      rw [signed_lr (by omega) (by omega), signed_lr (by omega) (by omega)] at this
-      simpa only [append_E0] using this
     refine ⟨by simp (config := {decide := true}) only [temps_gso]; exact hi, by omega, temps_gss _ _ _,
-      ?_, ?_, hu.trans (hu1.trans hu2), fun z hz => hg2 _ (hg1 _ (hgr _ hz)), ?_⟩
-    · have h := hr.append hrAB
-      have he : edgeIns es (k + 1) = edgeIns es k ++ [(A : Int), (B : Int)] := by
-        simp only [edgeIns, List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some,
-          List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-        rfl
-      rw [he]; exact h
+      ⟨pos2, len2, lo32 (B : Int), r2, ?_, lo32_lt _, ?_, hc'⟩, ?_, hu.trans (hu1.trans hu2),
+      fun z hz => hg2 _ (hg1 _ (hgr _ hz)), ?_⟩
+    · simp (config := {decide := true}) only [temps_gso, temps_gss] <;> rfl
+    · simp only [append_E0, trace_append_assoc] at hR2 ⊢
+      exact hR2
     · have hw : edgeWords Mw es (k + 1) = setEdge Mw (setEdge Mw (edgeWords Mw es k) A B) B A := by
         simp only [edgeWords, List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
         rfl
       rw [hw]; exact ha2
-    · intro x h1 h2 h3 h4 h5
-      rw [temps_gso _ _ h1, temps_gso _ _ h3, temps_gso _ _ h5, temps_gso _ _ h2, temps_gso _ _ h4,
-        ho x h1 h2 h3 h4 h5]
-  · rintro t le' m' ⟨-, -, hr, ha, hu, hgr, ho⟩
-    exact hQ t le' m' hr ha hu hgr ho
+    · intro x h1 h2 h3 h4 h5 h6
+      simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, temps_gso _ _ h4,
+        temps_gso _ _ h5, temps_gso _ _ h6]
+      exact ho x h1 h2 h3 h4 h5 h6
+  · rintro t le' m' ⟨-, -, ⟨pos, len, lo, rem, hst, hlo, hR, hc⟩, ha, hu, hgr, ho⟩
+    have : edgeRest es es.length = [] := by simp [edgeRest]
+    rw [this] at hc
+    simp only [ConsumesL] at hc
+    subst hc
+    exact hQ t le' m' ⟨pos, len, lo, hst, hlo, hR⟩ ha hu hgr ho
 
 end NautyVerified.Proofs.Harness

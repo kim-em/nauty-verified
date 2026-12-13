@@ -270,13 +270,13 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     have hCl := hC.le
     rw [hbody, readBody]
     refine wp_unpack hup hul (lo := lo) (by omega) (by omega) hlo (temps_gss _ _ _) fun le1 hPL1 _ => ?_
-    refine wp_parse E (σ0 := σ) (t0 := E0) ⟨σ, rfl, InOnly.nil ib, hC⟩ hPL1 hx ?_
+    refine wp_parse E (σ0 := σ) (t0 := E0) ⟨σ, rfl, SysIn.nil ib, hC⟩ hPL1 hx ?_
     intro tr le2 p2 l2 hA2 hPL2 hv2 _
     have hl2 := hA2.le
     refine wp_readRet hret (by omega) (by omega) hPL2 hv2 ?_
     obtain ⟨σ', hrun, hok, hC'⟩ := hA2
     simp only [Post.after, append_E0, E0_append] at hrun hok ⊢
-    exact ⟨rfl, σ', p2, l2, hrun, hok, hC', rfl⟩
+    exact ⟨rfl, σ', p2, l2, hrun, hok.1, hok.2, hC', rfl⟩
 
 /-! ## `nv_read_ints` -/
 
@@ -501,7 +501,7 @@ theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
           PTree.get y (PTree.set R.n (.Vlong (lr xs.length)) (PTree.set R.a (.Vptr b ofs)
             (PTree.set st (.Vlong (packSt pos len lo)) (create_undef_temps f.fn_temps)))) :=
       fun y h1 h2 h3 h4 => by rw [temps_gso _ _ h1, hfr1 y h2 h3 h4]; rfl
-    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, InOnly.nil ib, hC⟩
+    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, SysIn.nil ib, hC⟩
       ⟨by rw [temps_gso _ _ (by decide)]; exact hPL1.1, by rw [temps_gso _ _ (by decide)]; exact hPL1.2⟩
       (temps_gss _ _ _)
       (by rw [hfr2 _ (by decide) hun.symm (by decide) (by decide), temps_gss])
@@ -513,7 +513,7 @@ theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
       refine wp_intsRet hret (by omega) (by omega) hPL ?_
       obtain ⟨σ', hrun, hok, hC'⟩ := hA
       simp only [Post.after, append_E0, E0_append] at hrun hok ⊢
-      exact ⟨σ', p, l, hrun, hok, hC', rfl, harr', hun', hval', hperm'⟩
+      exact ⟨σ', p, l, hrun, hok.1, hok.2, hC', rfl, harr', hun', hval', hperm'⟩
 
 end
 

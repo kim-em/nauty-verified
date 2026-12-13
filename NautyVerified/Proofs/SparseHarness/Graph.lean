@@ -21,7 +21,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.IO (Cursor ConsumesL packSt lo32 InOnly inRunS)
+open NautyVerified.Proofs.IO (Cursor ConsumesL packSt lo32 SysIn inRunS)
 open NautyVerified.Statement (InState)
 open NautyVerified.Proofs.Sparse (sgTy fofs SparseGraphAt vVals dVals eVals)
 open NautyVerified.Proofs.Dispatch (Arrs sparseGraphRep)
@@ -174,7 +174,7 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : funct
     (hc1 : ConsumesL ((degs G.graph).map (fun c : Nat => (c : Int))) rem rem1)
     (hc2 : ConsumesL ((nbrList G.graph).map (fun c : Nat => (c : Int))) rem1 rem2)
     (hQ : ∀ t le' m' (bv bd be : block) (σ' : InState) (pos' len' : Nat),
-      inRunS σ t = some σ' → InOnly ibS t → Cursor ibS σ' pos' len' rem2 →
+      inRunS σ t = some σ' → SysIn ibS t → Cursor ibS σ' pos' len' rem2 →
       PTree.get sparse.id.st le' = some (.Vlong (packSt pos' len' 0)) →
       GraphOut G m m' bsg bc bv bd be →
       (∀ x, GraphTemp x → PTree.get x le' = PTree.get x le) →

@@ -150,7 +150,7 @@ theorem wp_flushS (io : IOFacts) {al : List expr} {vargs : List val} {P : List N
 
 /-! ## The calls as `sparse_main` makes them -/
 
-open NautyVerified.Proofs.IO (Cursor ConsumesL Consumes packSt lo32 InOnly inRunS Appends putMax)
+open NautyVerified.Proofs.IO (Cursor ConsumesL Consumes packSt lo32 SysIn inRunS Appends putMax)
 open NautyVerified.Proofs.Set (sk)
 
 /-- `tmp = nv_read_ints(st, p, c); st = tmp;`. -/
@@ -163,7 +163,7 @@ theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState
     (hlo : lo < 2 ^ 32) (hcur : Cursor ibS σ pos len rem) (hcons : ConsumesL xs rem rem')
     (hlen : xs.length < 2 ^ 62)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
-    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → InOnly ibS t → Cursor ibS σ' pos' len' rem' →
+    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → SysIn ibS t → Cursor ibS σ' pos' len' rem' →
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
         (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
       Unch m m' (· = b) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
@@ -179,11 +179,11 @@ theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState
   simp only [seqPost, Post.after, E0_append]
   refine wp_readIntsS io tmp (σ := σ) (pos := pos) (len := len) (rem := rem) (xs := xs) (rem' := rem')
     (b := b) (ofs := ofs) he ha ⟨⟨lo, hlo, rfl⟩, hcur, hcons, hlen, vals, harr⟩ ?_
-  rintro t' v m' ⟨σ', pos', len', hrun, hin, hcur', rfl, harr', hu, hv, hp⟩
+  rintro t' v m' ⟨σ', pos', len', hrun, hok, hin, hcur', rfl, harr', hu, hv, hp⟩
   simp only [seqPost, Post.after]
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss, append_E0]
-  exact hQ t' σ' pos' len' m' hrun hin hcur' harr' hu hv hp
+  exact hQ t' σ' pos' len' m' hrun ⟨hok, hin⟩ hcur' harr' hu hv hp
 
 /-- `tmp = nv_put(op, x); op = tmp;`. -/
 theorem wp_putOp (io : IOFacts) (tmp op : ident) {a : expr} {P : List Nat} {x : Int}

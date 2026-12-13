@@ -154,11 +154,11 @@ theorem wp_tPart {n k : Nat} (G : Colored n k) {Q : Post} {e : env} {le : temp_e
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bl 0 (ints (initialPartition G).1) n →
       ArrayAt m' .Mint32 bp 0 (ints (harnessPtn n (initialPartition G).2)) n →
       Unch m m' (fun z => z = bl ∨ z = bp) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ dense.id.i → x ≠ idOf 715 →
+      (∀ x, x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ dense.id.i → x ≠ idOf 716 →
         PTree.get x le' = PTree.get x le) →
       Wp Statement.xi ge dense.fn.main tOpts Q e le' m') :
     Wp Statement.xi ge dense.fn.main tPart Q e le m :=
-  wp_partG G (idOf 715) (by decide) (by decide) (by decide) (by decide) (by decide) tOpts hn0 hN hk hcol
+  wp_partG G (idOf 716) (by decide) (by decide) (by decide) (by decide) (by decide) tOpts hn0 hN hk hcol
     hlab hptn hn hmaxc hcarr hlz hpz hb1 hb2 hb3 hQ
 
 end NautyVerified.Proofs.Harness

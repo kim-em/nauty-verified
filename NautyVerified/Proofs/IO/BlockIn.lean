@@ -68,15 +68,31 @@ theorem sysOK_read (ib : ident) (r : Nat) : SysOK ib ib [readEv ib r] := by
   obtain ⟨rfl, rfl, rfl⟩ := hev
   refine ⟨fun _ => rfl, fun h => absurd h (by decide +kernel)⟩
 
-theorem inOnly_byte (ib : ident) (pos b : Nat) : InOnly ib [byteEv ib pos b] := by
-  intro e he
-  simp only [List.mem_singleton] at he
-  exact .inl ⟨_, _, he⟩
+theorem InOnly.nil : InOnly [] := fun _ h => absurd h List.not_mem_nil
 
-theorem inOnly_read (ib : ident) (r : Nat) : InOnly ib [readEv ib r] := by
+theorem InOnly.append {t₁ t₂ : trace} (h₁ : InOnly t₁) (h₂ : InOnly t₂) : InOnly (t₁ ++ t₂) := by
   intro e he
+  rcases List.mem_append.1 he with h | h
+  · exact h₁ e h
+  · exact h₂ e h
+
+/-- The shim calls of `t` are accepted reads of `ib`, and `t` writes nothing. -/
+def SysIn (ib : ident) (t : trace) : Prop := SysOK ib ib t ∧ InOnly t
+
+theorem SysIn.nil (ib : ident) : SysIn ib [] := ⟨SysOK.nil ib ib, InOnly.nil⟩
+
+theorem SysIn.append {ib : ident} {t₁ t₂ : trace} (h₁ : SysIn ib t₁) (h₂ : SysIn ib t₂) :
+    SysIn ib (t₁ ++ t₂) := ⟨SysOK.append h₁.1 h₂.1, InOnly.append h₁.2 h₂.2⟩
+
+theorem sysIn_byte (ib : ident) (pos b : Nat) : SysIn ib [byteEv ib pos b] := by
+  refine ⟨sysOK_byte ib pos b, fun e he => ?_⟩
   simp only [List.mem_singleton] at he
-  exact .inr ⟨_, he⟩
+  subst he; exact .inl ⟨_, _, _, _, rfl⟩
+
+theorem sysIn_read (ib : ident) (r : Nat) : SysIn ib [readEv ib r] := by
+  refine ⟨sysOK_read ib r, fun e he => ?_⟩
+  simp only [List.mem_singleton] at he
+  subst he; exact .inr ⟨_, _, rfl⟩
 
 /-! ## `Cells` -/
 

@@ -6,8 +6,9 @@ import NautyVerified.Proofs.Init.Tables
 
 `wp_phases`: once `main` has allocated `stats` and its six arrays (all fresh
 since the initial memory, zero-filled), the input, partition, option and
-`densenauty` phases and the output read the rest of the input and write
-`gensWords gens n ++ outWords G`, given `densenautySpec` for the call.
+`densenauty` phases and the output read the rest of the input (`RdAt`, from
+the cursor in `st`) and write `gensWords gens n ++ outWords G`, given
+`densenautySpec` for the call.
 -/
 
 namespace NautyVerified.Proofs.Harness
@@ -82,11 +83,12 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (hoz : ArrayAt m .Mint32 bo 0 (fun _ => .Vint (ir 0)) n)
     (hgz : ArrayAt m .Mint64 bg 0 (fun _ => .Vlong (lr 0)) (wordsOf n * n))
     (hcgz : ArrayAt m .Mint64 bc 0 (fun _ => .Vlong (lr 0)) (wordsOf n * n))
-    {W : Nat → List Int} {o : Nat}
-    (hW : IO.SegsFor W o ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
-      edgeIns es es.length))
-    (hQ : ∀ t1 t2 m', Reads W o t1 ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
-        edgeIns es es.length) →
+    {σ₀ : Statement.InState} {t₀ : trace} {pos len lo : Nat} {rem remEnd : List Nat}
+    (hst : PTree.get dense.id.st le = some (.Vlong (IO.packSt pos len lo))) (hlo : lo < 2 ^ 32)
+    (hR : RdAt dense.id.nv_inbuf σ₀ t₀ pos len rem)
+    (hC : IO.ConsumesL ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
+      edgeIns es es.length) rem remEnd)
+    (hQ : ∀ t1 t2 m', (∃ pos len, RdAt dense.id.nv_inbuf σ₀ (t₀ ++ t1) pos len remEnd) →
       NautyVerified.Proofs.Search.Emits t2 (gensWords gens n ++ outWords G) →
       Q.ret (t1 ++ t2) (.Vint (ir 0)) m') :
     Wp Statement.xi ge dense.fn.main tInput Q (envOf bst) le m := by
@@ -109,12 +111,13 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
   have hcs : ∀ j < n, (colours G)[j]! < 2147483648 := fun j hj => by
     have := keyOf_bound G hj; simp only [keyOf] at this; omega
   have her := envOf_read bst
+  have heri := envOf_readInts bst
   have heb : PTree.get dense.id.«dense_main:bit» (envOf bst) = none := by
     rw [PTree.gso _ _ (by decide)]; rfl
   have heg : PTree.get dense.id.g (envOf bst) = none := by
     rw [PTree.gso _ _ (by decide)]; rfl
-  refine wp_tInput (colours G) (colours_length G) hcs es hne hn0 hN hMN hNM hMw her heb heg hcol hg
-    hn hm hcz hgz hbit (hne₀ ng hvb) (hne₀ ncol hvb) d15 hW fun t1 le1 m1 hr1 hca1 hga1 hu1 hg1 hmx1 ho1 => ?_
+  refine wp_tInput (colours G) (colours_length G) hcs es hne hn0 hN hMN hNM hMw her heri heb heg hcol hg
+    hn hm hcz hgz hbit (hne₀ ng hvb) (hne₀ ncol hvb) d15 hst hlo hR hC fun t1 le1 m1 hr1 hca1 hga1 hu1 hg1 hmx1 ho1 => ?_
   have hle1 : ∀ x, InputTemp x → PTree.get x le1 = PTree.get x le := ho1
   have hu1' : ∀ {z}, z ≠ bcol → z ≠ bg → ¬ (z = bcol ∨ z = bg) := fun h1 h2 h => h.elim h1 h2
   refine wp_tPart G hn0 hN hk (by rw [hle1 _ (by decide)]; exact hcol)
@@ -122,7 +125,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (by rw [hle1 _ (by decide)]; exact hn) hmx1 hca1 (hlz.unch hu1 (hu1' (Ne.symm d12) d25))
     (hpz.unch hu1 (hu1' (Ne.symm d13) d35)) d12.symm d13.symm d23
     fun le2 m2 hla2 hpa2 hu2 hg2 ho2 => ?_
-  have hle2 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 715 →
+  have hle2 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 716 →
       PTree.get x le2 = PTree.get x le := fun x hx h1 h2 h3 h4 => by
     rw [ho2 x h1 h2 h3 hx.1 h4, hle1 x hx]
   have hu01 : Unch m₀ m1 (fun z => ¬ Mem.valid_block m₀ z) :=
@@ -151,7 +154,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
       Mem.valid_block m3 b := fun hN h => valid_of_access (h.writable 0 hN)
   have hMN0 : 0 < wordsOf n * n := Nat.mul_pos (by simp only [wordsOf, Statement.setwordsNeeded]; omega) hn0
   have hz0 : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := rfl
-  have hl3 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 715 →
+  have hl3 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 716 →
       PTree.get x le2 = PTree.get x le := hle2
   refine wp_tCall G gens hdn hfacts hN hMN
     (by rw [hl3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hn)
@@ -166,7 +169,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
       hopt, ⟨edgeWords (wordsOf n) es es.length, ⟨hz0 ▸ hga3, fun v hv => by
         rw [← edgeRow_rowsOf hadj hv]; exact setRep_edgeWords es hNM es.length v⟩⟩,
       hla3, hpa3, ⟨_, hoa3⟩, ⟨fun _ => lr 0, hca3⟩, hfree3, ?_, hn0, hmax⟩
-    fun t2 m' hw => hQ t1 t2 m' hr1 hw
+    fun t2 m' hw => hQ t1 t2 m' (let ⟨p, l, _, _, _, h⟩ := hr1; ⟨p, l, h⟩) hw
   · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     refine ⟨⟨ng.1, hv hMN0 hga3⟩, ⟨nl.1, hv hn0 hla3⟩, ⟨np.1, hv hn0 hpa3⟩, ⟨no.1, hv hn0 hoa3⟩,
       ⟨nst.1, ?_⟩, ⟨nc.1, hv hMN0 hca3⟩⟩
