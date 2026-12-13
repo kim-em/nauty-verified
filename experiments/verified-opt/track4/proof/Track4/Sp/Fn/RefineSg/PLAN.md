@@ -345,3 +345,18 @@ Prologue files (the six `DYNALLOC1`s; `Pro6` is the last block):
 | `Pro5.lean` | vmark1 (79-97, 1257-1261): skeleton from `gen/mkmk.py`, hand-patched: extra `rdi` load (81), `lea (%rbp,%rbp)`, stamp store (95-96) via `pm_own2`/`store2_at`/`pm_cell2`; `marks_open`/`marks_close` | see handoff |
 | `Pro6.lean` | vmark2 (97-115, 1262-1266): from `gen/mkmk2.py`, `m2_r` hand-written (store, test, je, `mov $0x7d00,%r11d`, stamp, restore `r11`) | not yet checked |
 | `Pro.lean` | the assembly `segPrologue : SegPrologue` | not started (plan in the handoff) |
+
+## Status (spRefDist, 2026-12-13): `SegDist`
+
+**Interface change (approved by the lead).** `DistIn` gained `rdx` (= `ACTIVE[0]`, the
+`DELELEMENT` bit index at 197/204), `rbx` (`ebx = n`, distvals' 4th argument via 198), `g`
+(`r12 = g`, distvals' 1st argument via 202) and `s30` (slot `0x30` = `ACTIVE`, read at 1321, 1428
+and 1489). StartA/B/C carry and supply them (`S145.r12`, `CsC.r12`).
+
+| file | contents | status |
+|---|---|---|
+| `DistDefs.lean` | `DM` (the pass's machine/memory relation), `LH` (head 226/229), `C238`, `CellSeg` (one nontrivial cell, 238 → 226), `dist_qle`, `dist_budget` | builds |
+| `DistH.lean` | `dh_226` (bound test), `dh_229` (singleton → 226 / cell → 238), `DM.setfr`, `LH.congr` | builds |
+| `DistX.lean` | `dx_317` (317-328 → 692 `FinEntry` / 335 `Head` via `g_329`) | builds |
+| `DistLoop.lean` | `dl_body`, `dl_loop` (the loop, induction on `n - first`), `EntrySeg`, `segDist_of : EntrySeg → CellSeg → SegDist …` | builds |
+| `DistE*.lean` (196-223, distvals call), `DistC*.lean` (`CellSeg`: 238-310, 1274-1366, 1371-1542) | | not started |
