@@ -230,14 +230,16 @@ theorem refineSgPure_body {Q : Post} {C : Ctx} {s s2 : St} (hS : Start C s s2)
   fldset lf_mv1 hS.f_mv1
   fldset lf_mv2 hS.f_mv2
   fldset lf_longcode hS.f_longcode
-  -- CELL⟨by tget, by tget, by tget, by tget, by tget⟩ART
+  -- CELLSTART
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_init (C := C) (s := s) ⟨by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hS.memOk hS.dims hS.inv hS.f_init ?_
-  intro le2 m2 hfr hM2 hI2
+  refine wp_init (C := C) (s := s) ⟨by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hS.memOk hS.dims hS.inv
+    (by obtain ⟨i, hi, hb⟩ := hS.f_init
+        exact ⟨i, eval_fld (by tget) (lf_init _) rfl hi, hb⟩) ?_
+  intro le2 m2 hfr hM2
   have hT2 : StT le2 (initSt C.P s) := StT.init (StT.frame (le := _) ⟨by tget, by tget, by tget, by tget, by tget⟩ hfr)
   -- the main loop
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_main (Fix.frame ⟨by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hfr) hM2 hS.dims hT2 hI2 hS.main ?_
+  refine wp_main (Fix.frame ⟨by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hfr) hM2 hS.dims hT2 hS.inv hS.main ?_
   intro le3 m3 hF3 hM3 hT3 hI3
   -- longcode = MASH(longcode, numcells)
   apply wp_seq; simp only [seqPost, Post.after]

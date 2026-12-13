@@ -19,15 +19,15 @@ open NautyVerified.Sparse.RefineSg (Par St)
 variable {xi : ExternalCalls}
 
 /-- `step` keeps `Inv` (a model fact). -/
-theorem inv_step {P : Par} {s : St} (hD : Dims P) (hI : Inv P s) (hg : 0 < s.nactive ∧ s.numcells < P.n) :
-    Inv P (Sparse.RefineSg.step P s) := by
+theorem inv_step {P : Par} {s s' : St} (hD : Dims P) (hI : Inv P s)
+    (hg : 0 < s.nactive ∧ s.numcells < P.n) (hs : Sparse.RefineSg.step P s = some s') :
+    Inv P s' := by
   sorry
 
 theorem wp_step {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
-    (hg : 0 < s.nactive ∧ s.numcells < C.P.n)
-    (hQ : ∀ le' m', Fix C le' → MemOk C m' (Sparse.RefineSg.step C.P s) →
-      StT le' (Sparse.RefineSg.step C.P s) → Q.normal E0 empty_env le' m') :
+    (hg : 0 < s.nactive ∧ s.numcells < C.P.n) {s' : St} (hs : Sparse.RefineSg.step C.P s = some s')
+    (hQ : ∀ le' m', Fix C le' → MemOk C m' s' → StT le' s' → Q.normal E0 empty_env le' m') :
     Wp xi sge f stepS Q empty_env le m := by
   sorry
 

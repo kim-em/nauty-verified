@@ -36,7 +36,8 @@ def tailBytes (s : St) : List Nat :=
 structure Start (C : Ctx) (s s2 : St) : Prop where
   memOk : MemOk C C.m0 s
   dims : Dims C.P
-  inv : Inv C.P s
+  /-- `Inv` after `CELLSTART` (only `cst` changes). -/
+  inv : Inv C.P (initSt C.P s)
   main : Sparse.RefineSg.mainLoop C.P (s.nactive + C.P.n + 1) (initSt C.P s) = some s2
   f_lab : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 0)) = some (.Vptr C.blab C.olab)
   f_ptn : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 8)) = some (.Vptr C.bptn C.optn)

@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Step
+import NautyVerified.Proofs.Sparse.RefineSg.C.Init
 
 /-!
 # `CELLSTART` and the main loop
@@ -23,14 +24,41 @@ variable {xi : ExternalCalls}
 abbrev initIds : List ident := [sparse.id.«i», sparse.id.«j», idOf 703]
 
 theorem wp_init {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
-    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hI : Inv C.P s)
-    (hinit : ∃ i : Lib.Integers.int, Mem.loadv .Mint32 m (.Vptr C.bs (fofs 144)) = some (.Vint i) ∧
-      (C.P.init = !(Lib.Integers.Int.eq i Lib.Integers.Int.zero)))
-    (hQ : ∀ le' m', Frame initIds le le' → MemOk C m' (initSt C.P s) → Inv C.P (initSt C.P s) →
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hI : Inv C.P (initSt C.P s))
+    (hinit : ∃ i : Lib.Integers.int, Exec.evalExpr sge empty_env le m (fld sparse.id.«init» tint) =
+      some (.Vint i) ∧ (C.P.init = !(Lib.Integers.Int.eq i Lib.Integers.Int.zero)))
+    (hQ : ∀ le' m', Frame initIds le le' → MemOk C m' (initSt C.P s) →
       Q.normal E0 empty_env le' m') :
     Wp xi sge f (sk (.Sifthenelse (fld sparse.id.«init» tint)
       (.Ssequence (sk (.Sset sparse.id.«i» (ci 0 tint))) startsLoop) .Sskip)) Q empty_env le m := by
-  sorry
+  obtain ⟨i, hev, hb⟩ := hinit
+  apply wp_seq; simp only [seqPost, Post.after]
+  apply wp_skip
+  apply wp_if_eval
+  rw [hev]
+  simp only [typeof, show Cfrontend.Cop.bool_val (.Vint i) tint m = some (!(Lib.Integers.Int.eq i Lib.Integers.Int.zero)) from rfl, ← hb]
+  cases hP : C.P.init
+  · simp only [Bool.false_eq_true, ite_false]
+    apply wp_skip
+    have : initSt C.P s = s := by simp [initSt, hP]
+    exact hQ le m (Frame.refl _ _) (by rw [this]; exact hM)
+  · simp only [ite_true]
+    have hI' := hI
+    simp only [initSt, hP, ite_true] at hI'
+    apply wp_seq; simp only [seqPost, Post.after]
+    apply wp_seq; simp only [seqPost, Post.after]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, E0_append]
+    have hfr0 : Frame initIds le (PTree.set sparse.id.«i» (.Vint (ir ((0 : Nat) : Int))) le) :=
+      Frame.set' (Frame.refl _ _) (by simp) _
+    refine wp_starts (c0 := s.cst) (Fix.frame hF hfr0) hM hD ⟨hI'.last, hI'.lab, hI'.ptn⟩
+      (Nat.zero_le _) (Nat.le_refl _) (temps_gss _ _ _) ?_
+    intro le' m' hfr hM'
+    have : initSt C.P s = { s with cst := Sparse.RefineSg.starts C.P s.lab s.ptn C.P.n 0 s.cst } := by
+      simp [initSt, hP]
+    rw [this] at hQ
+    exact hQ le' m' (fun z hz => (hfr z hz).trans (hfr0 z hz)) hM'
 
 theorem cast_bool (b : Bool) (m : mem) :
     Cfrontend.Cop.sem_cast (Val.of_bool b) tint tbool m = some (Val.of_bool b) := by
@@ -76,6 +104,9 @@ theorem wp_main {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
         · simp [Sparse.RefineSg.mainLoop, hg] at hrun₁
         · exact ⟨k', rfl⟩
       simp only [Sparse.RefineSg.mainLoop, hg, and_self, ite_true] at hrun₁
+      obtain ⟨s₂, hs₂, hrun₂⟩ : ∃ s₂, Sparse.RefineSg.step C.P s₁ = some s₂ ∧
+          Sparse.RefineSg.mainLoop C.P k' s₂ = some s2 := by
+        revert hrun₁; cases Sparse.RefineSg.step C.P s₁ <;> simp
       simp only [show (0 : Int) < s₁.nactive by omega, decide_true, ite_true]
       apply wp_seq; simp only [seqPost, Post.after]
       apply wp_skip; simp only [E0_append]
@@ -86,9 +117,9 @@ theorem wp_main {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
       apply wp_if_eval
       simp only [Exec.evalExpr, temps_gss, typeof, bool_val_of_bool, ite_true]
       apply wp_skip
-      refine wp_step (hF1 _) hM' hD (hT1 _) hI' hg ?_
+      refine wp_step (hF1 _) hM' hD (hT1 _) hI' hg hs₂ ?_
       intro le2 m2 hF2 hM2 hT2
-      exact ⟨rfl, rfl, k', _, Nat.lt_succ_self k', hrun₁, hF2, hM2, hT2, inv_step hD hI' hg⟩
+      exact ⟨rfl, rfl, k', _, Nat.lt_succ_self k', hrun₂, hF2, hM2, hT2, inv_step hD hI' hg hs₂⟩
     · have e2 : s₁ = s2 := by
         rcases v with _ | k' <;> simpa [Sparse.RefineSg.mainLoop, hg] using hrun₁
       subst e2
