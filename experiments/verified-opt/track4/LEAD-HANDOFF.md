@@ -30,8 +30,9 @@ refine_sg `Rep.ptnSmall`, `RepE`; `PassIn.s40`, `PassIn.code15` (longcode < 2^15
 (split is a cell start); `DistIn` rdx/rbx/g/s30; `DynBlock16` for work4 (≥ 16) + `Fixed.b4lo`;
 lab bounds `4 ≤ pl ∧ pl + 4n ≤ 2^47` in `nautyContract`, `SnPre`, `SLoc.Ok.labB`, `RefineSgC`, `Fixed.labB`
 (main gets them from zalloc's `p % 16 = 0 ∧ 0 < p`, carried by `MainD.zcall`/`C0`); `NtMid.start`.
-Pending (spLab task B): `SgInitAt` body := `Owned 8 c ⋆ Zeros 8 ⋆ Owned 8 ⋆ Zeros 56` (main leaves
-junk at +0/+16); re-prove InitSg.lean.
+Also `SgInitAt` body := `Owned 8 c ⋆ Zeros 8 ⋆ Owned 8 ⋆ Zeros 56` (main leaves junk at +0/+16;
+InitSg re-proved, ff95916d). Docs: TRUST.md Part II and the STATUS sparse ledger committed (60e58d58);
+their TODO(lead) items wait on `sparse_correct`.
 
 **Done** (axioms propext/Classical.choice/Quot.sound): everything in the dispatch table except
 refine_sg (`Sp/Fn/SparseDispatch.lean` `sparseDispatchFull`), search (`nodes_all`), nauty()
