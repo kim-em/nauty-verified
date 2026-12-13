@@ -103,10 +103,10 @@ def main():
                     help="after proof passes, emit assembly and link the checked program in a new directory")
     ap.add_argument("-I", dest="includes", action="append", type=Path, default=[],
                     help="additional frontend include directory, before system headers")
-    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="chexit",
-                    help="naugraph.c rewrite to check (default: clistca, the one in c/opt and the repository proof)")
-    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="chexit",
-                    help="check the sparse program instead, with this nausparse.c rewrite (default: sgscan, "
+    ap.add_argument("--candidate", choices=sorted(CANDIDATES), default="cellschexit",
+                    help="naugraph.c rewrite to check (default: cellschexit, the one in c/opt and the repository proof)")
+    ap.add_argument("--sparse", choices=sorted(SPARSE_CANDIDATES), nargs="?", const="purechexit",
+                    help="check the sparse program instead, with this nausparse.c rewrite (default: purechexit, "
                          "the one in c/opt and the repository proof; --proof defaults to SparseProof.lean)")
     ap.add_argument("--swar-lemmas", action="store_true",
                     help="compile the SWAR proof modules for use by a candidate whole-program proof")

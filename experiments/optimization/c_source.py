@@ -2948,7 +2948,7 @@ def cells_list_triv(original):
     block (the proofs' `CellsOk` and write sets are unchanged). refine stores the
     fields and active's words back to themselves before the call, refine_trivial writes hint
     back and returns longcode (no packing), and tests and sets bits by shifts (NV_IS, NV_ADD)
-    instead of the bit table. This is c/opt/naugraph.c on opt/track2."""
+    instead of the bit table."""
     text = cells_list_rep(original)
     text = replace_once(text, NV_ARG_OLD, "")
     text = replace_once(text, TRIV_PROTO_OLD, TRIV_PROTO_NEW + NV_ARG_NEW)
@@ -3109,3 +3109,71 @@ CANDIDATES["chexit"] = cheap_exit_source
 SPARSE_CANDIDATES["chexit"] = sparse_cheap_exit_source
 candidate_source = cheap_exit_source
 sparse_candidate_source = sparse_cheap_exit_source
+
+
+def cells_list_cellend(original):
+    """cellstriv with track 1's cellend (opt/track1 6c00f21): `refine` keeps each cell's end in
+    `posp = bucket + (n + 2)` (bucket has `2n + 2` entries). refine's zero loop also zeroes the
+    posp region, so the region holds plain ints before the entry scan records every cell's
+    end. refine_trivial reaches posp through `a->bucket`; refine_cells reads a listed cell's
+    end from posp, records each bucket fragment's end, and re-links the fragments by posp."""
+    text = cells_list_triv(original)
+    text = replace_once(text, "static TLS_ATTR int bucket[MAXN+2];",
+                        "static TLS_ATTR int bucket[2*MAXN+2];")
+    text = replace_once(text, "/* The state of refine's singleton-splitter pass (refine_trivial). bucket is not used by the\n"
+                        "   pass; it is there for a variant that keeps each cell's end in bucket + (n+2). */",
+                        "/* The state of refine's singleton-splitter pass (refine_trivial). The pass reads and updates\n"
+                        "   each cell's end in bucket + (n+2) (posp). */")
+    text = _in_region(text, "void\nrefine(graph *g", "long\nrefine_cells(struct nv_cells *a)\n{", [
+        ("    int prev,next;\n", "    int prev,next;\n    int *posp;\n"),
+        ('    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n',
+         '    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");\n'),
+        ("        bucket[i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n",
+         "        bucket[i] = 0;\n        bucket[n+2+i] = 0;\n    }\n    bucket[n] = 0;\n    bucket[n+1] = 0;\n"
+         "    posp = bucket + (n + 2);\n"),
+        ("        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 != cell2)\n",
+         "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        posp[cell1] = cell2;\n"
+         "        if (cell1 != cell2)\n"),
+    ])
+    text = _in_region(text, "long\nrefine_cells(struct nv_cells *a)\n{", "\n}\n", [
+        ("    int i,c1,c2,cell1,cell2,cnt,bmin,bmax,prev,next;\n",
+         "    int i,c1,c2,cell1,cell2,cnt,bmin,bmax,prev,next;\n    int *posp;\n"),
+        ("    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;\n",
+         "    hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;\n    posp = bucket + (n + 2);\n"),
+        ("        next = count[cell1];\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n",
+         "        next = count[cell1];\n        cell2 = posp[cell1];\n"),
+        ("                if (c2 <= cell2) ptn[c2-1] = level;\n",
+         "                if (c2 <= cell2) ptn[c2-1] = level;\n                posp[c1] = c2-1;\n"),
+        ("            for (c2 = c1; ptn[c2] > level; ++c2) {}\n", "            c2 = posp[c1];\n"),
+    ])
+    text = _in_region(text, "long\nrefine_trivial(struct nv_triv *a)\n{", "\n}\n", [
+        ("    int prev,next;\n", "    int prev,next;\n    int *posp;\n"),
+        ("    gptr = GRAPHROW(g,lab[split1],M);\n",
+         "    gptr = GRAPHROW(g,lab[split1],M);\n    posp = a->bucket + (n + 2);\n"),
+        ("        next = count[cell1];\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n",
+         "        next = count[cell1];\n        cell2 = posp[cell1];\n"),
+        ("            ptn[c2] = level;\n",
+         "            ptn[c2] = level;\n            posp[cell1] = c2;\n            posp[c1] = cell2;\n"),
+    ])
+    return text
+
+
+def cells_list_chexit(original):
+    """cells_list_cellend with track 1's chexit (opt/track1 ecf5808): cheapautom's early exit.
+    This is c/opt/naugraph.c on opt/track2."""
+    return cheap_exit(cells_list_cellend(original), "\ncheapautom")
+
+
+def sparse_pure_chexit_source(original):
+    """sgpureloops with track 1's bcprune (opt/track1 6c00f21) and chexit (ecf5808):
+    bestcell_sg counts only cells that could beat the best so far, and cheapautom_sg returns
+    FALSE once its final test must fail. This is c/opt/nausparse.c on opt/track2."""
+    text = sparse_bestcell_prune_source(original, base=sparse_sg_pure_loops_source)
+    return cheap_exit(text, "\ncheapautom_sg")
+
+
+CANDIDATES["cellsend"] = cells_list_cellend
+CANDIDATES["cellschexit"] = cells_list_chexit
+SPARSE_CANDIDATES["purechexit"] = sparse_pure_chexit_source
+candidate_source = cells_list_chexit
+sparse_candidate_source = sparse_pure_chexit_source
