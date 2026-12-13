@@ -1,0 +1,79 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 8,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 11,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "11": 0.1373
+    },
+    "host_mean": 0.4285,
+    "loadavg": [
+      91.39,
+      103.67,
+      137.78
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "11": 0.0354
+    },
+    "host_mean": 0.4101,
+    "loadavg": [
+      79.37,
+      86.77,
+      117.58
+    ]
+  },
+  "started": "2026-12-13T01:39:06Z",
+  "seconds": 411.8,
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "a251707e71f9b7dc1fc54f04439153f773537d09",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track1-clist",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-clist/dense",
+      "build": "opt/track1 @ a88f156: c_guard.py ... --build .lake/guard-clist; ELF copied from that worktree's .lake/guard-clist/dense, sha256 checked",
+      "sha256": "710bd7a156fa11c15c676c1f12888d9a807d922af7108b93cb1dd5d2dbb1776f"
+    },
+    {
+      "label": "track1-trio",
+      "role": "track1-previous",
+      "path": ".lake/verified-opt/track1-trio-dense/dense",
+      "build": "frame 12 artifact (opt/track1 @ 77b6fee)",
+      "sha256": "3e1b9b249cead04a4718aff8d617bf701b3e2c11335c36a9f86492b3aaad4703"
+    },
+    {
+      "label": "track2-hybrid-cells",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-cells/dense-hybrid",
+      "build": "frame 11 artifact (opt/track2 @ 690a183)",
+      "sha256": "ed3d1ecfaf02dfcbc98d15cd6a54a822f844372317b0767cac9659385eb218d4"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    }
+  ],
+  "failure": null
+}

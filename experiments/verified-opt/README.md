@@ -281,6 +281,23 @@ These artifacts are track 1's proved builds with CompCert's Constprop, CSE and D
 - **Dense:** CPU 143 was 36% busy before and 3% after, and the load average was 74–145. Absolute times are about 5% above frame 11, but the paired ratios match (isautomw2 against track 4 is 0.865× here and 0.866× in frame 11).
 - **Sparse:** the first run, kept as [runs/frame12-sparse-busy](runs/frame12-sparse-busy), was on a CPU that was 56–80% busy. I re-ran it on CPU 46, which was 3–4% busy. The paired ratios of the two sparse runs agree to within 0.003.
 
+### Frame 13 (dense): track 1 clist
+
+The artifact is the ELF `710bd7a156fa11c15c676c1f12888d9a807d922af7108b93cb1dd5d2dbb1776f` from opt/track1 @ a88f156, built into `.lake/guard-clist`. I copied it and checked the hash.
+- **Theorem:** `NautyVerified.Optimization.Candidate.Correct`, proved by `candidateCertified`.
+- **Audit:** `.lake/guard-clist.log` lines 71887–71889 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed for this compiler input."
+
+**Run.** [runs/frame13-dense](runs/frame13-dense) interleaves it with the frame-12 trio build, the frame-11 track 2 refine_cells hybrid and track 4 for 8 rounds. Every output matched the expected output. Sparse frame 13 is identical to frame 12.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs trio (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 clist | 11.59 s | 0.960×, 1.242× | 1.080×, 1.110× | 0.947×, 1.014× |
+| track 2 refine_cells | 11.75 s | 1.014×, 1.225× | — | 1 |
+| track 1 trio | 12.86 s | 0.889×, 1.119× | 1 | — |
+| track 4 | 14.39 s | 1 | — | — |
+
+**Host load.** Before starting, `ps` showed a few Lean builds using about 15 of the 192 CPUs. CPU 11 was 14% busy before and 4% after. The load average was 79–138.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
