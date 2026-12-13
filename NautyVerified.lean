@@ -404,6 +404,9 @@ import NautyVerified.Proofs.Sparse.Refine.Trivial.CellModel
 import NautyVerified.Proofs.Sparse.Refine.ArgStore
 import NautyVerified.Proofs.Sparse.Refine.TailStores
 import NautyVerified.Proofs.Sparse.Refine.ActiveSg
+import NautyVerified.Proofs.Sparse.Refine.SgBytes
+import NautyVerified.Proofs.Sparse.Refine.SgCall
+import NautyVerified.Proofs.Sparse.Refine.SgPost
 import NautyVerified.Proofs.Sparse.Refine.PureCall
 import NautyVerified.Proofs.Sparse.Refine.Final
 import NautyVerified.Proofs.Sparsenauty.Syntax
