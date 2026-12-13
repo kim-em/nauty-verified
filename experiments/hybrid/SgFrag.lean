@@ -113,10 +113,13 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
     (hr12 : r0.r12.toBitVec = BitVec.ofNat 64 jm1)
     (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64) (R : St × Nat × Int × Int)
     (cont : ∀ d : MachineData, (∃ c e g, d.regs = fRegs r0 R.2.1 R.1.longcode R.2.2.1.toNat R.1.nactive R.2.2.2 c e g) →
-      d.zmms = z → d.df = df → E.Img R.1 d.dmem → At 886 d Q) :
+      d.zmms = z → d.df = df → E.Img R.1 d.dmem → (-1 ≤ R.2.2.2 ∧ R.2.2.2 < 2 ^ 31) →
+      (0 ≤ R.2.2.2 → R.2.2.2 < R.1.nactive ∧ 0 ≤ R.1.act R.2.2.2.toNat ∧ R.1.act R.2.2.2.toNat < E.P.n) →
+      At 886 d Q) :
     ∀ f (s : St) (k : Nat) (bs bp : Int) (d : MachineData), (∀ i < E.P.n, 0 ≤ s.lab i ∧ s.lab i < E.P.n) →
       (∀ i, NautyVerified.Word.InInt (s.hits i)) → s.longcode < 32768 → s.nactive ≤ E.P.n →
-      0 ≤ bs → bs < 2 ^ 31 → -1 ≤ bp → bp < 2 ^ 31 → k ≤ jm1 → jm1 ≤ f + k →
+      0 ≤ bs → bs < 2 ^ 31 → -1 ≤ bp → bp < 2 ^ 31 →
+      (0 ≤ bp → bp < s.nactive ∧ 0 ≤ s.act bp.toNat ∧ s.act bp.toNat < E.P.n) → k ≤ jm1 → jm1 ≤ f + k →
       frags E.P jm1 f (s, k, bs, bp) = some R →
       (∃ c e g, d.regs = fRegs r0 k s.longcode bs.toNat s.nactive bp c e g) → d.zmms = z → d.df = df →
       E.Img s d.dmem → At 838 d Q := by
@@ -125,15 +128,16 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
   intro f
   induction f with
   | zero =>
-    intro s k bs bp d hlab hhits hlc hna hb0 hb1 hp0 hp1 hk hf hR ⟨c, e, g, hd⟩ hz hdf himg
+    intro s k bs bp d hlab hhits hlc hna hb0 hb1 hp0 hp1 hpa hk hf hR ⟨c, e, g, hd⟩ hz hdf himg
     simp only [frags, Option.some.injEq] at hR
     subst hR
     refine At.seq (blk_g1 d k jm1 (by omega) (by omega) (by rw [hd]) (by rw [hd]; exact hr12))
       fun d1 r1 z1 m1 df1 => ?_
     rw [if_pos (by omega)]
     exact cont d1 ⟨c, e, g, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
+        ⟨hp0, hp1⟩ hpa
   | succ f ih =>
-    intro s k bs bp d hlab hhits hlc hna hb0 hb1 hp0 hp1 hk hf hR ⟨c, e, g, hd⟩ hz hdf himg
+    intro s k bs bp d hlab hhits hlc hna hb0 hb1 hp0 hp1 hpa hk hf hR ⟨c, e, g, hd⟩ hz hdf himg
     simp only [frags] at hR
     refine At.seq (blk_g1 d k jm1 (by omega) (by omega) (by rw [hd]) (by rw [hd]; exact hr12))
       fun d1 r1 z1 m1 df1 => ?_
@@ -142,6 +146,7 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
       rw [if_neg (by omega), Option.some.injEq] at hR
       subst hR
       exact cont d1 ⟨c, e, g, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
+        ⟨hp0, hp1⟩ hpa
     rw [if_neg hkj]
     rw [if_pos (by omega)] at hR
     by_cases hna' : E.P.n ≤ s.nactive
@@ -217,12 +222,13 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
         (by rw [r7, hd6, r5, r4, r3, r2, r1, hd]; exact hA) (by rw [r7, hd6, r5, r4, r3, r2, r1, hd]; exact hr10)
         (by rw [r7]) (by rw [m7]; exact h.l132 m6) hcs) fun d8 r8 z8 m8 df8 => ?_
       refine ih { s with ptn := upd s.ptn k E.P.level, numcells := i32 (s.numcells + 1), active := addElt s.active (k + 1), act := upd s.act s.nactive ((k + 1 : Nat) : Int), nactive := s.nactive + 1, longcode := mash s.longcode (s.hits y), cst := upd cst' y (E.P.n : Int) }
-        k' bs bp d8 hlab hhits hmash ?_ hb0 hb1 hp0 hp1 (by omega) (by omega) hR
+        k' bs bp d8 hlab hhits hmash ?_ hb0 hb1 hp0 hp1 ?_ (by omega) (by omega) hR
         ⟨.ofBitVec (BitVec.ofNat 64 E.P.n), .ofBitVec (BitVec.ofNat 64 y), .ofBitVec (BitVec.ofNat 64 (k + 1)),
           by rw [r8, r7, hd6, r5, r4, r3, r2, r1, hd]⟩
         (by rw [z8, z7, z6, z5, z4, z3, z2, z1, hz]) (by rw [df8, df7, df6, df5, df4, df3, df2, df1, hdf])
         (hR7 d8 E.P.n m8)
-      show s.nactive + 1 ≤ E.P.n; omega
+      · show s.nactive + 1 ≤ E.P.n; omega
+      · intro h0; have := hpa h0; simp only [upd]; rw [if_neg (by omega)]; omega
     · rw [if_neg hs1]
       rw [if_neg (show ¬ (((k' - (k + 1) + 1 : Nat) : Int) = 1) by omega)] at hR
       refine At.seq (blk_g7 d7 E.cst y (k + 1) (k' - (k + 1) + 1) bs.toNat (by omega) (by omega) (by omega)
@@ -233,22 +239,24 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
       · rw [if_pos hbs]
         rw [if_neg (show ¬ (((k' - (k + 1) + 1 : Nat) : Int) ≠ 1 ∧ ((k' - (k + 1) + 1 : Nat) : Int) > bs) by omega)] at hR
         refine ih { s with ptn := upd s.ptn k E.P.level, numcells := i32 (s.numcells + 1), active := addElt s.active (k + 1), act := upd s.act s.nactive ((k + 1 : Nat) : Int), nactive := s.nactive + 1, longcode := mash s.longcode (s.hits y), cst := upd cst' y (k + 1 : Int) }
-          k' bs bp d8 hlab hhits hmash ?_ hb0 hb1 hp0 hp1 (by omega) (by omega) hR
+          k' bs bp d8 hlab hhits hmash ?_ hb0 hb1 hp0 hp1 ?_ (by omega) (by omega) hR
           ⟨.ofBitVec (BitVec.ofNat 64 (k' - (k + 1) + 1)), .ofBitVec (BitVec.ofNat 64 y),
             .ofBitVec (BitVec.ofNat 64 (k + 1)), by rw [r8, r7, hd6, r5, r4, r3, r2, r1, hd]⟩
           (by rw [z8, z7, z6, z5, z4, z3, z2, z1, hz]) (by rw [df8, df7, df6, df5, df4, df3, df2, df1, hdf]) himg8
-        show s.nactive + 1 ≤ E.P.n; omega
+        · show s.nactive + 1 ≤ E.P.n; omega
+        · intro h0; have := hpa h0; simp only [upd]; rw [if_neg (by omega)]; omega
       · rw [if_neg hbs]
         rw [if_pos (show (((k' - (k + 1) + 1 : Nat) : Int) ≠ 1 ∧ ((k' - (k + 1) + 1 : Nat) : Int) > bs) by omega)] at hR
         refine At.seq (blk_g8 d8 (k' - (k + 1) + 1) (s.nactive + 1) (by omega) (by omega) (by omega)
           (by rw [r8, r7]) (by rw [r8, r7, hd6, r5])) fun d9 r9 z9 m9 df9 => ?_
         refine ih { s with ptn := upd s.ptn k E.P.level, numcells := i32 (s.numcells + 1), active := addElt s.active (k + 1), act := upd s.act s.nactive ((k + 1 : Nat) : Int), nactive := s.nactive + 1, longcode := mash s.longcode (s.hits y), cst := upd cst' y (k + 1 : Int) }
-          k' _ _ d9 hlab hhits hmash ?_ (by omega) (by omega) (by omega) (by omega)
+          k' _ _ d9 hlab hhits hmash ?_ (by omega) (by omega) (by omega) (by omega) ?_
           (by omega) (by omega) hR ⟨.ofBitVec (BitVec.ofNat 64 (k' - (k + 1) + 1)), .ofBitVec (BitVec.ofNat 64 y),
             .ofBitVec (BitVec.ofNat 64 (k + 1)), ?_⟩
           (by rw [z9, z8, z7, z6, z5, z4, z3, z2, z1, hz]) (by rw [df9, df8, df7, df6, df5, df4, df3, df2, df1, hdf])
           (by rw [m9]; exact himg8)
         · show s.nactive + 1 ≤ E.P.n; omega
+        · intro h0; simp only [upd, Int.toNat_natCast, if_pos]; omega
         · rw [r9, r8, r7, hd6, r5, r4, r3, r2, r1, hd]
           simp only [fRegs, Int.toNat_natCast, swI _ (by omega : (0 : Int) ≤ ((s.nactive : Nat) : Int)) (by omega)]
           rfl
