@@ -120,7 +120,7 @@ def PL (le : temp_env) (pos len : Nat) : Prop :=
 
 /-- After the trace `t` from `σ0`, the cursor is at `(pos, len)` with `rem` to go. -/
 def At (ib : ident) (σ0 : InState) (t : trace) (pos len : Nat) (rem : List Nat) : Prop :=
-  ∃ σ, inRunS σ0 t = some σ ∧ SysOK ib ib t ∧ Cursor ib σ pos len rem
+  ∃ σ, inRunS σ0 t = some σ ∧ InOnly ib t ∧ Cursor ib σ pos len rem
 
 theorem At.le {σ0 : InState} {t : trace} {pos len : Nat} {rem : List Nat}
     (h : At ib σ0 t pos len rem) : pos ≤ len ∧ len ≤ 32768 :=
@@ -201,7 +201,7 @@ theorem wp_refill (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env}
     rdx [temps_gss]
     refine wp_sysread E t c.length ?_
     rdx [Rd.lr_le_zero, hcz]
-    refine hQ _ _ 0 c.length ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩ hcpos
+    refine hQ _ _ 0 c.length ⟨_, inRunS_append_of hrun hrun1, hok.append (inOnly_read ib _), hc1⟩ hcpos
       ?_ ?_
     · exact ⟨by simp, by rw [temps_gso _ _ (by decide)]; simp⟩
     · intro x hx1 hx2 hx3
@@ -239,7 +239,7 @@ theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_e
       refine wp_sysread E t 0 ?_
       rdx [Rd.lr_le_zero]
       apply wp_break
-      refine hB _ _ rfl ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩ ?_ ?_
+      refine hB _ _ rfl ⟨_, inRunS_append_of hrun hrun1, hok.append (inOnly_read ib _), hc1⟩ ?_ ?_
       · exact ⟨by rw [temps_gso _ _ (by decide)]; simp, by simp⟩
       · intro x hx1 hx2 hx3
         rw [temps_gso _ _ hx2, temps_gso _ _ hx1, temps_gso _ _ hx2, temps_gso _ _ hx3]
@@ -249,7 +249,7 @@ theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_e
       rdx [temps_gss]
       refine wp_sysread E t c.length ?_
       rdx [Rd.lr_le_zero, hcz]
-      refine hQ _ _ 0 c.length hne ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩
+      refine hQ _ _ 0 c.length hne ⟨_, inRunS_append_of hrun hrun1, hok.append (inOnly_read ib _), hc1⟩
         hcpos ?_ ?_
       · exact ⟨by simp, by rw [temps_gso _ _ (by decide)]; simp⟩
       · intro x hx1 hx2 hx3
@@ -301,7 +301,7 @@ theorem wp_fetch (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
   refine hX _ le2 pos1 len1 ⟨σ1, ?_, ?_, hc2⟩ ⟨?_, ?_⟩ hc2' hb ?_
   · have := inRunS_append_of hrun1 (inRunS_byte (by omega) hcell)
     exact (List.append_assoc t0 tr1 [byteEv ib pos1 b]) ▸ this
-  · have := hok1.append (sysOK_byte ib pos1 b)
+  · have := hok1.append (inOnly_byte ib pos1 b)
     exact (List.append_assoc t0 tr1 [byteEv ib pos1 b]) ▸ this
   · rw [hfr2 _ (by decide) h2p.symm]; exact hPL1.1
   · rw [hfr2 _ (by decide) h2l.symm]; exact hPL1.2
@@ -439,7 +439,7 @@ theorem At.load {σ0 : InState} {t : trace} {p l b : Nat} {rem : List Nat}
   obtain ⟨hcell, hb, hc2⟩ := cursor_load hc hlt
   have hl := hc.le
   have hnv : nvCap = 32768 := rfl
-  exact ⟨⟨σ, inRunS_append_of hrun (inRunS_byte (by omega) hcell), hok.append (sysOK_byte _ _ _), hc2⟩, hb⟩
+  exact ⟨⟨σ, inRunS_append_of hrun (inRunS_byte (by omega) hcell), hok.append (inOnly_byte _ _ _), hc2⟩, hb⟩
 
 /-- The sign, at `+` or `-`: `k = (c == '-')`, then the next byte `d`. -/
 theorem wp_sign (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident}

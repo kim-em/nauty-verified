@@ -2,15 +2,17 @@ import NautyVerified.Proofs.IO.Block
 import NautyVerified.Program.IOBlocks
 import NautyVerified.Logic.Wp
 import NautyVerified.Proofs.IO.WriteLink
+import NautyVerified.Proofs.IO.ReadLink
+import NautyVerified.Proofs.SparseHarness.PutNil
 import NautyVerified.Proofs.Set.Syntax
 
 /-!
 # The sparse harness's calls of `nv_io.c`
 
-`IOFacts`: the two input functions of `nv_io.c` in the sparse program meet
-their block contracts (the output ones are proved, `Proofs/IO/WriteLink.lean`) (`Proofs/IO/Block.lean`), for the sparse program's buffers
-`nv_inbuf` (`ibS`) and `nv_outbuf` (`obS`). The proof of `main` takes these
-as a hypothesis; the proofs of `nv_io.c` discharge it.
+`IOFacts`: the functions of `nv_io.c` in the sparse program meet their
+block contracts (`Proofs/IO/Block.lean`) for the sparse program's buffers
+`nv_inbuf` (`ibS`) and `nv_outbuf` (`obS`). `ioFacts` proves this, from
+`Proofs/IO/ReadLink.lean`, `Proofs/IO/WriteLink.lean` and `PutNil.lean`.
 
 `wp_readS`, `wp_readIntsS`, `wp_putS`, `wp_putIntsS`, `wp_flushS`: a call of
 each in an environment without a local of its name, in any function of the
@@ -43,6 +45,12 @@ structure IOFacts : Prop where
   the canonical graph has no edges). -/
   putIntsNil : ∀ P p, Satisfies Statement.xi sparseGe
     (.Internal sparse.fn.nv_put_ints) (IO.putIntsNilSpecB obS P p)
+
+/-- The facts, from `Proofs/IO/ReadLink.lean` and `PutNil.lean`. -/
+theorem ioFacts : IOFacts where
+  read := IO.sparse_read_satisfies
+  readInts := IO.sparse_readInts_satisfies
+  putIntsNil := IO.sparse_put_ints_nil_satisfies
 
 /-- The output functions, from `Proofs/IO/WriteLink.lean`. -/
 theorem IOFacts.put (_ : IOFacts) (P : List Nat) (x : Int) :

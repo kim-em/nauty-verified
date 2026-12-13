@@ -270,7 +270,7 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     have hCl := hC.le
     rw [hbody, readBody]
     refine wp_unpack hup hul (lo := lo) (by omega) (by omega) hlo (temps_gss _ _ _) fun le1 hPL1 _ => ?_
-    refine wp_parse E (σ0 := σ) (t0 := E0) ⟨σ, rfl, SysOK.nil ib ib, hC⟩ hPL1 hx ?_
+    refine wp_parse E (σ0 := σ) (t0 := E0) ⟨σ, rfl, InOnly.nil ib, hC⟩ hPL1 hx ?_
     intro tr le2 p2 l2 hA2 hPL2 hv2 _
     have hl2 := hA2.le
     refine wp_readRet hret (by omega) (by omega) hPL2 hv2 ?_
@@ -280,14 +280,37 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
 
 /-! ## `nv_read_ints` -/
 
-theorem of_int64_lr {i : Nat} (hi : i < 2 ^ 31) : Ptrofs.of_int64 (lr i) = Ptrofs.of_ints (ir i) := by
-  apply bvp_inj.1
-  rw [bvp_of_int64, bvp_of_ints, toInt_ir (by unfold InInt; omega), bv64_repr, intOfZ_zOfInt]
+/-- C's `p + j`, for a `long` index `j` inside the array, is the address of
+element `j`. -/
+theorem addr_elem_lr (ofs : ptrofs) (sz : Z) (chunk : memory_chunk)
+    (hsz : intOfZ sz = csize chunk) {base : Int} (hbase : intOfZ (Ptrofs.unsigned ofs) = base)
+    {i : Nat} (hi : i < 2 ^ 63) (hfit : base + csize chunk * i < 2 ^ 64) :
+    Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr sz) (Ptrofs.of_int64 (lr i)))) =
+      elemOfs chunk base i := by
+  apply intOfZ_injective
+  rw [intOfZ_Ptrofs_unsigned, elemOfs, intOfZ_zOfInt]
+  simp only [bvp_add, bvp_mul, bvp_repr, bvp_of_int64, hsz, BitVec.toNat_add, BitVec.toNat_mul,
+    BitVec.toNat_ofInt, Rd.toNat_lr (show i < 2 ^ 64 by omega)]
+  have hc := csize_pos chunk
+  have hbase' : ((bvp ofs).toNat : Int) = base := by rw [← hbase, intOfZ_Ptrofs_unsigned]
+  have hcs : csize chunk ≤ 8 := by cases chunk <;> decide
+  have e1 : (csize chunk % ((2 ^ 64 : Nat) : Int)).toNat = (csize chunk).toNat := by
+    rw [Int.emod_eq_of_lt (by omega) (by omega)]
+  rw [e1]
+  have hprod : (((csize chunk).toNat * i : Nat) : Int) = csize chunk * i := by
+    push_cast; rw [Int.toNat_of_nonneg (by omega)]
+  have hb0 : 0 ≤ base := by rw [← hbase']; exact Int.natCast_nonneg _
+  have hlt : (csize chunk).toNat * i < 2 ^ 64 := by omega
+  rw [Nat.mod_eq_of_lt hlt]
+  have hlt2 : (bvp ofs).toNat + (csize chunk).toNat * i < 2 ^ 64 := by omega
+  rw [Nat.mod_eq_of_lt hlt2]
+  push_cast
+  omega
 
 /-- `a[j] = (int)v;` with `j < n` the length of the array at `a`. -/
 theorem wp_storeS {f : function} {Q : Post} {le : temp_env} {m : mem} {bo : block} {ofs : ptrofs}
     {vals : Nat → Common.Values.val} {n : Nat} (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals n)
-    (hn : n < 2 ^ 31) (ha : PTree.get R.a le = some (.Vptr bo ofs)) {jj : Nat} (hjn : jj < n)
+    (hn : n < 2 ^ 62) (ha : PTree.get R.a le = some (.Vptr bo ofs)) {jj : Nat} (hjn : jj < n)
     (hj : PTree.get R.j le = some (.Vlong (lr jj))) {x : Int}
     (hv : PTree.get R.v le = some (.Vlong (lr x)))
     (hQ : ∀ m', ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (upd vals jj (.Vint (ir (lo32 x)))) n →
@@ -297,8 +320,7 @@ theorem wp_storeS {f : function} {Q : Post} {le : temp_env} {m : mem} {bo : bloc
   have haddr : Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr
       (Cfrontend.Ctypes.sizeof ge.genv_cenv tint)) (Ptrofs.of_int64 (lr jj)))) =
       elemOfs .Mint32 (intOfZ (Ptrofs.unsigned ofs)) jj := by
-    rw [of_int64_lr (by omega)]
-    apply addr_elem ofs _ .Mint32 rfl rfl (by omega)
+    apply addr_elem_lr ofs _ .Mint32 rfl rfl (by omega)
     have hf := harr.fits
     have h4 : csize .Mint32 = 4 := rfl
     rw [h4] at hf ⊢
@@ -357,7 +379,7 @@ theorem filled_succ (xs : List Int) (vals : Nat → Common.Values.val) {jj : Nat
 /-- `nv_read_ints`'s loop, over the numbers `xs` into the array at `a`. -/
 theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {fl : ident} {σ0 : InState} {t0 : trace} {pos len : Nat} {rem rem' : List Nat} (xs : List Int)
-    (hxs : ConsumesL xs rem rem') (hlen : xs.length < 2 ^ 31)
+    (hxs : ConsumesL xs rem rem') (hlen : xs.length < 2 ^ 62)
     (hA : At ib σ0 t0 pos len rem) (hPL : PL le pos len)
     (hj : PTree.get R.j le = some (.Vlong (lr ((0 : Nat) : Int))))
     (hn : PTree.get R.n le = some (.Vlong (lr xs.length)))
@@ -479,7 +501,7 @@ theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
           PTree.get y (PTree.set R.n (.Vlong (lr xs.length)) (PTree.set R.a (.Vptr b ofs)
             (PTree.set st (.Vlong (packSt pos len lo)) (create_undef_temps f.fn_temps)))) :=
       fun y h1 h2 h3 h4 => by rw [temps_gso _ _ h1, hfr1 y h2 h3 h4]; rfl
-    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, SysOK.nil ib ib, hC⟩
+    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, InOnly.nil ib, hC⟩
       ⟨by rw [temps_gso _ _ (by decide)]; exact hPL1.1, by rw [temps_gso _ _ (by decide)]; exact hPL1.2⟩
       (temps_gss _ _ _)
       (by rw [hfr2 _ (by decide) hun.symm (by decide) (by decide), temps_gss])

@@ -68,6 +68,16 @@ theorem sysOK_read (ib : ident) (r : Nat) : SysOK ib ib [readEv ib r] := by
   obtain ⟨rfl, rfl, rfl⟩ := hev
   refine ⟨fun _ => rfl, fun h => absurd h (by decide +kernel)⟩
 
+theorem inOnly_byte (ib : ident) (pos b : Nat) : InOnly ib [byteEv ib pos b] := by
+  intro e he
+  simp only [List.mem_singleton] at he
+  exact .inl ⟨_, _, he⟩
+
+theorem inOnly_read (ib : ident) (r : Nat) : InOnly ib [readEv ib r] := by
+  intro e he
+  simp only [List.mem_singleton] at he
+  exact .inr ⟨_, he⟩
+
 /-! ## `Cells` -/
 
 theorem cells_set_get (c : Cells) (id : ident) (l : List Nat) {i : Nat} (hi : i < l.length) :
