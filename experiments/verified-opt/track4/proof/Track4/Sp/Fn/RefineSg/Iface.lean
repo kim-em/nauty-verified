@@ -183,6 +183,8 @@ structure Fixed (t : MachineData) (P : RP) : Prop where
   szs : ∀ f, f ≠ .snworkSz → f ≠ .snwork → P.b f < 2 ^ 62 ∧ 0 ≤ P.b f
   /-- `work4` (`HITCELL`, passed to `sortints`) is at least 16 (`DynBlock16`) -/
   b4lo : 16 ≤ P.b .work4
+  /-- `lab` (passed to `sortindirect`) is above 4 and does not wrap (`RefineSgC`'s pre) -/
+  labB : 4 ≤ P.pl.toNat ∧ P.pl.toNat + 4 * P.n ≤ 2 ^ 47
 
 /-- The machine in the body: `rsp` at the frame, `df` clear, `bit[]` in read-only memory. -/
 structure Mach (t : MachineData) (P : RP) (s : MachineData) : Prop where
@@ -369,7 +371,8 @@ def RPre {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc) (M : Nat
     t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 level ∧
     t.regs.r8.toBitVec = pnc ∧ t.regs.r9.toBitVec = pcnt ∧
     RomInv sparseImage.romMem sparseBit 512 t ∧
-    RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells
+    RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells ∧
+    4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47
 
 /-- The run parameters of a call (`b`: the statics after the prologue). `Other` is the heap,
 `count` and the caller's `R`. -/
@@ -447,6 +450,14 @@ structure DistIn (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
   level : s.regs.r15.toBitVec.setWidth 32 = BitVec.ofNat 32 P.level
   q1 : st.queue.size = 1
   code : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 st.longcode
+  /-- `rdx = ACTIVE[0]` (185; the `DELELEMENT` bit index at 197, 204) -/
+  rdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 st.queue[0]!
+  /-- `ebx = n` (188; `distvals`' 4th argument via 198) -/
+  rbx : s.regs.rbx.toBitVec.setWidth 32 = BitVec.ofNat 32 P.n
+  /-- `r12 = g` (142; `distvals`' 1st argument via 202) -/
+  g : s.regs.r12.toBitVec = P.sg
+  /-- Slot `0x30` = the `ACTIVE` (`work2`) pointer (184; read at 1321, 1428, 1489) -/
+  s30 : BitVec.ofInt 64 (V.fr .s30) = P.p2
 
 /-! ## The segments -/
 

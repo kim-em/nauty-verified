@@ -468,7 +468,7 @@ theorem pa_body {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc) (
 theorem segPrologue : SegPrologue := by
   intro n G sg L M pl pp level pnc pcnt pact pcode lab ptn active numcells snSz sn R ra os t Q
     hpre hk
-  obtain ⟨⟨hal, hdf, hmem⟩, hrdi, hrsi, hrdx, hrcx, hr8, -, hrom, hRP, -⟩ := hpre
+  obtain ⟨⟨hal, hdf, hmem⟩, hrdi, hrsi, hrdx, hrcx, hr8, -, hrom, hRP, -, hlab⟩ := hpre
   obtain ⟨hsb, b, aw, hb1, hb2, haw, hm⟩ := pa_entry G sg L M pl pp pnc pcnt pact pcode lab ptn
     active numcells snSz sn R ra _ _ hmem
   have hn : n < 2 ^ 30 := hRP.nlt
@@ -520,7 +520,7 @@ theorem segPrologue : SegPrologue := by
       by show n ≤ (b6 .work1Sz).toNat; omega, by show n ≤ (b6 .work2Sz).toNat; omega,
       by show n ≤ (b6 .work3Sz).toNat; omega, by show n ≤ (b6 .work4Sz).toNat; omega,
       by show n ≤ (b6 .vmark1Sz).toNat; omega, by show n ≤ (b6 .vmark2Sz).toNat; omega,
-      e1, e2, e3, e4, e5, e6, ?_, e7⟩
+      e1, e2, e3, e4, e5, e6, ?_, e7, hlab⟩
     ⟨⟨⟨hB6.rsp, hB6.df, hrom6⟩, ⟨hsv, hv, hd, by rw [h60, hr8]; rfl, he⟩, hbody⟩,
       ⟨by rw [g12]; exact hrdi, by rw [hr6]; exact hrsi, by rw [g14]; exact hrdx,
         g15.trans hrcx, gbp, gbx⟩,

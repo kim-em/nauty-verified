@@ -125,7 +125,8 @@ theorem sparse_doref_spec {n : Nat} (ctx : Hex.SparseGraph n) (g : BitVec 64)
         t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 level ∧
         t.regs.r8.toBitVec = pnc ∧ t.regs.r9.toBitVec = pq ∧
         RomInv sparseImage.romMem sparseBit 512 t ∧
-        RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells)
+        RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells ∧
+        4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47)
       (fun os t os' s =>
         let r := Track4.Sp.Hx.refine ctx level lab ptn active numcells
         os' = os ∧

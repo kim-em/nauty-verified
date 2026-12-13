@@ -314,6 +314,7 @@ structure Facts (sg pl pp po sb pc : BitVec 64) (n : Nat) (t : MachineData) : Pr
   r9 : t.regs.r9.toBitVec = sb
   n0 : 0 < n
   n1 : n ≤ 65536
+  pl4 : 4 ≤ pl.toNat
   plb : pl.toNat + 4 * n ≤ 2 ^ 47
   ppb : pp.toNat + 4 * n ≤ 2 ^ 47
   pob : po.toNat + 4 * n ≤ 2 ^ 47
@@ -367,7 +368,7 @@ theorem at_nauty {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (sg : BitVec 
       (NFr (LL t ra n pc) f ⋆ R) (chunk069.toExecutable.addrOf 88)))
     ⟨⟨⟨?_, hN.df, ?_⟩, hN.rdi.trans hF.rdi, hN.rsi.trans hF.rsi, hN.rdx.trans hF.rdx, hN.rcx,
       hN.r8.trans hF.rcx, hN.r9.trans hF.r8, htt.1, htt.2.1, htt.2.2, hF.n0, by som, by som,
-      by simp only [wsPairs]; omega, hF.plb, hF.ppb, hF.pob, hF.pc0, hF.pcb,
+      by simp only [wsPairs]; omega, hF.pl4, hF.plb, hF.ppb, hF.pob, hF.pc0, hF.pcb,
       by rw [hpn]; omega⟩, htt⟩ ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8
     have := hF.al
@@ -549,11 +550,11 @@ theorem sparse_sparsenauty_spec {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k
     (hnauty : ∀ ws capD R' ra',
       nautyContract G sg L pl pp po sb pc ws capD (setwords n) outf O R' ra') :
     SparsenautyC G sg L pl pp po sb pc outf O R ra := by
-  rintro os t ⟨⟨hal, hdf, hmem⟩, hg, hpl, hpp, hpo, hr8, hr9, htt, hn0, hn, hplb, hppb, hpob,
-    hpc0, hpcb⟩
+  rintro os t ⟨⟨hal, hdf, hmem⟩, hg, hpl, hpp, hpo, hr8, hr9, htt, hn0, hn, hpl4, hplb, hppb,
+    hpob, hpc0, hpcb⟩
   obtain ⟨fr, nb, hs0, -, hm⟩ := pre_conv hmem
-  have hF : Facts sg pl pp po sb pc n t := ⟨hal, hg, hpl, hpp, hpo, hr8, hr9, hn0, hn, hplb, hppb,
-    hpob, hpc0, hpcb, htt.1.1.1⟩
+  have hF : Facts sg pl pp po sb pc n t := ⟨hal, hg, hpl, hpp, hpo, hr8, hr9, hn0, hn, hpl4, hplb,
+    hppb, hpob, hpc0, hpcb, htt.1.1.1⟩
   have hK := sn_nautyStack_lt hn
   have hcall : SysV.Call (160 + (LL t ra n pc).K)
       (Xs (LL t ra n pc) (optVals outf fr) nb (Heap ⋆ QQ nb (TG G sg L pl pp po pc sb os.out O R)))

@@ -84,7 +84,7 @@ theorem doref_call {UA : Prop} (dR : Nat) (hdR : dR < 2 ^ 32)
     (fun R' ra' => Dispatch.refineFn_contract hD S (vs 3) h3 ctx level pnc S.pWP S.pA pcode st.lab
       st.ptn st.active nc S.capD (ptr S.ws) R' ra')
     (Owned 8 (r + 96) ⋆ (RefQ S ctx st pre nsp chain ⋆ W)) ra))
-    ⟨⟨⟨by show t.regs.rsp.toBitVec.toNat % 16 = 8; rw [hr]; exact hal, hdf, ?_⟩, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hsb, hpre, hspre⟩, hT⟩ ?_
+    ⟨⟨⟨by show t.regs.rsp.toBitVec.toNat % 16 = 8; rw [hr]; exact hal, hdf, ?_⟩, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hsb, hpre, hspre, hok.labB⟩, hT⟩ ?_
   · rw [hr]
     refine fp_conv ?_ hm4
     unfold RefV RefineMemS

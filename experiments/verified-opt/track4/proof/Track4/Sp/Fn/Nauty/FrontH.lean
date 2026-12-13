@@ -68,9 +68,9 @@ theorem sparse_nauty_spec {UA : Prop} (hDB : SparseDispatchBundle UA) {n k : Nat
     (hN : ∀ S, NodesAt dispatchDepth G S 1) :
     nautyContract G sg L pl pp po sb pc ws capD M outf O R ra := by
   intro os t ⟨⟨hal, hdf, hm⟩, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hT, hro, hr1, hn0, hnM, hM, hc,
-    hpl, hpp, hpo, hpc0, hpc, hws⟩
+    hpl4, hpl, hpp, hpo, hpc0, hpc, hws⟩
   have h1 := front_call hDB G os t ra sg L pl pp po sb pc ws capD M outf O R hm hal hdf hrdi hrsi
-    hrdx hrcx hr8 hr9 ⟨hT, hro, hr1⟩ hn0 hnM hM hc hpp hpo hpc0 hpc hws
+    hrdx hrcx hr8 hr9 ⟨hT, hro, hr1⟩ hn0 hnM hM hc hpp hpo hpc0 hpc hws ⟨hpl4, hpl⟩
   refine eventually_trans _ _ _ _ h1 fun σ ⟨hx, hpc1, ho, p0, p1, p2, p3, p4, p5, p6, p7, p8, cl,
     fv, fr, hpre, hbf, hsp, hrbp⟩ => ?_
   obtain ⟨⟨d, pc1⟩, os1, ex1⟩ := σ

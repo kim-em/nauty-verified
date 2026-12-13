@@ -81,7 +81,7 @@ theorem front_call {UA : Prop} (hDB : SparseDispatchBundle UA) {n k : Nat}
     (hn0 : 0 < n) (hnM : n ≤ 64 * M) (hM : M ≤ 1024) (hc : 2 * wsPairs * M ≤ capD)
     (hpp : pp.toNat + 4 * n ≤ 2 ^ 47)
     (hpo : po.toNat + 4 * n ≤ 2 ^ 47) (hpc0 : pc ≠ 0) (hpc : pc.toNat + 80 ≤ 2 ^ 47)
-    (hws : ws.toNat + 8 * capD ≤ 2 ^ 47) :
+    (hws : ws.toNat + 8 * capD ≤ 2 ^ 47) (hpl : 4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47) :
     Eventually (Proc.step sparseImage) (fun σ => σ.exit = none ∧ σ.m.pc = nodeEntry true ∧
       σ.os = os ∧ ∃ (p0 p1 p2 p3 p4 p5 p6 p7 p8 : Nat) (cl : SgLoc) (fv : FrF → Int)
         (fr : OptF → Int),
@@ -182,6 +182,6 @@ theorem front_call {UA : Prop} (hDB : SparseDispatchBundle UA) {n k : Nat}
   rw [k1, ho]
   exact sep_mono (fun _ h => h) (fun _ h => sep_mono (fun _ h => h) (fun m h =>
     fd_statics G sg L pl pp po sb pc cl ws capD M p0 p1 p2 p3 p4 p5 p6 p7 p8 outv T v aw _ m h haw
-      hok hn0 hnM hM hc hsg hpo hpc hws) h) hm4
+      hok hn0 hnM hM hc hsg hpo hpc hws hpl) h) hm4
 
 end Track4.Sp.Fn.NautyBody

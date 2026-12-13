@@ -142,7 +142,7 @@ def SnPre {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (sg : BitVec 64) (L 
   t.regs.rdi.toBitVec = sg ∧ t.regs.rsi.toBitVec = pl ∧ t.regs.rdx.toBitVec = pp ∧
   t.regs.rcx.toBitVec = po ∧ t.regs.r8.toBitVec = optA ∧ t.regs.r9.toBitVec = sb ∧ TT t ∧
   0 < n ∧ n ≤ 65536 ∧
-  pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧ po.toNat + 4 * n ≤ 2 ^ 47 ∧
+  4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧ po.toNat + 4 * n ≤ 2 ^ 47 ∧
   pc ≠ 0 ∧ pc.toNat + 80 ≤ 2 ^ 47
 
 /-- `m = SETWORDSNEEDED(n)`, as `sparsenauty` computes it. -/

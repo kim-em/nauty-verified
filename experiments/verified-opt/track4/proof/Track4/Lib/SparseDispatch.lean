@@ -258,8 +258,10 @@ def CanonSgAt {n : Nat} (c : BitVec 64) (L : SgLoc) (R : Hex.GraphIso.Nauty.Spar
       CellsAt 8 (c + 48) lens 4 ⋆
       CellsAt 8 L.v vv n ⋆ CellsAt 4 L.d dv n ⋆ CellsAt 4 L.e ev R.neighbors.size) m
 
-/-- `canong` as `sparse_main`'s `SG_INIT` leaves it: 80 zero bytes. -/
-def SgInitAt (c : BitVec 64) : Mem 64 → Prop := Zeros 80 c
+/-- `canong` as `sparse_main`'s `SG_INIT` leaves it: zero bytes, except `nde` (+0) and `nv` with
+its pad (+16), which `main` leaves as stack junk (`init_sg` writes them without reading them). -/
+def SgInitAt (c : BitVec 64) : Mem 64 → Prop :=
+  Owned 8 c ⋆ (Zeros 8 (c + 8) ⋆ (Owned 8 (c + 16) ⋆ Zeros 56 (c + 24)))
 
 /-- What `updatecan_sg` needs of `lab` and `sr`: the rewritten rows fit the store's edge array
 (Clight `sparseOps.Fits`). -/
@@ -365,7 +367,8 @@ structure SRefinePre (n level : Nat) (lab ptn : Array Nat) (active : VSet n) (nu
 
 /-- **`refine_sg(g, lab, ptn, level, numcells, count, active, code, m, n)`** (both the `refine`
 and `refine1` slots): memory goes to `Sparse.refine (.ofGraph G) level lab ptn active numcells`
-(fresh scratch), whose code is stored at `code`. Reads nausparse.c's `bit[]` from `.rodata`. -/
+(fresh scratch), whose code is stored at `code`. Reads nausparse.c's `bit[]` from `.rodata`.
+`lab` does not wrap and is not near address 0 (`sortindirect` on `lab` needs it). -/
 def RefineSgC (entry : Int64) {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)
     (M : Nat) (pl pp : BitVec 64) (level : Nat) (pnc pcnt pact pcode : BitVec 64)
     (lab ptn : Array Nat) (active : VSet n) (numcells : Nat) (snSz sn : Int)
@@ -379,7 +382,8 @@ def RefineSgC (entry : Int64) {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64)
       t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 level ∧
       t.regs.r8.toBitVec = pnc ∧ t.regs.r9.toBitVec = pcnt ∧
       RomInv sparseImage.romMem sparseBit 512 t ∧
-      RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells)
+      RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells ∧
+      4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47)
     (fun os t os' s =>
       let r := Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) level lab ptn active numcells
       os' = os ∧

@@ -238,7 +238,8 @@ theorem fd_arrays {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (g : BitVec 
 /-- **The size facts** of `frontS`. -/
 theorem fd_ok (g : BitVec 64) (L : SgLoc) (pl pp po sb pc : BitVec 64) (cl : SgLoc) (ws : BitVec 64)
     (capD M n p1 p2 p3 p4 p5 p6 p7 p8 : Nat) (hn0 : 0 < n) (hnM : n ≤ 64 * M) (hM : M ≤ 1024)
-    (hc : 2 * wsPairs * M ≤ capD) (hp2 : p2 + 8 * M ≤ 2 ^ 47) (hws : ws.toNat + 8 * capD ≤ 2 ^ 47) :
+    (hc : 2 * wsPairs * M ≤ capD) (hp2 : p2 + 8 * M ≤ 2 ^ 47) (hws : ws.toNat + 8 * capD ≤ 2 ^ 47)
+    (hpl : 4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47) :
     (frontS g L pl pp po sb pc cl ws capD M n p1 p2 p3 p4 p5 p6 p7 p8).Ok n where
   n0 := hn0
   nlt := by omega
@@ -258,6 +259,7 @@ theorem fd_ok (g : BitVec 64) (L : SgLoc) (pl pp po sb pc : BitVec 64) (cl : SgL
     show (BitVec.ofNat 64 p2).toNat + 8 * M ≤ 2 ^ 47
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hp2
   wsLt := hws
+  labB := hpl
 
 set_option maxHeartbeats 4000000 in
 /-- **The search state at the call**: nauty.c's statics, the `statsblk`, the arrays and the
@@ -276,7 +278,8 @@ theorem fd_statics {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (g : BitVec
     (hok : DynOk M n p0 p1 p2 p3 p4 p5 p6 p7 p8)
     (hn0 : 0 < n) (hnM : n ≤ 64 * M) (hM : M ≤ 1024) (hc : 2 * wsPairs * M ≤ capD)
     (hg : g.toNat + 80 ≤ 2 ^ 47) (hpo : po.toNat + 4 * n ≤ 2 ^ 47)
-    (hpc : pc.toNat + 80 ≤ 2 ^ 47) (hws : ws.toNat + 8 * capD ≤ 2 ^ 47) :
+    (hpc : pc.toNat + 80 ≤ 2 ^ 47) (hws : ws.toNat + 8 * capD ≤ 2 ^ 47)
+    (hpl : 4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47) :
     m =⋆ NautyStatics (frontS g L pl pp po sb pc cl ws capD M n p1 p2 p3 p4 p5 p6 p7 p8) (ctxOf G)
       (rootSt G) true false [] ⋆ R := by
   obtain ⟨_, _, _, h1, _, h2, _, h3, _, h4, _, h5, _, h6, _, h7, _, h8⟩ := hok
@@ -286,7 +289,7 @@ theorem fd_statics {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (g : BitVec
   refine NautyStatics.close
     (fr := setF (fdB M n p0 p1 p2 p3 p4 p5 p6 p7 p8 sb po outv g pc ws) .stats (ptr sb))
     (Track4.Sp.Fn.NautyFront.fp_sinv_root G hn0 (by omega))
-    (fd_ok g L pl pp po sb pc cl ws capD M n p1 p2 p3 p4 p5 p6 p7 p8 hn0 hnM hM hc h2 hws) ?_
+    (fd_ok g L pl pp po sb pc cl ws capD M n p1 p2 p3 p4 p5 p6 p7 p8 hn0 hnM hM hc h2 hws hpl) ?_
   simp only [NautyRest, TcChainAt, sep_emp, WorkAt]
   have h' := nb_sep_ac (Q := nautyR.At _ ⋆ (((statsR sb).At (setF (fbT (setF T .grpsize1 v) n)
     .errstatus 0) ⋆ (fdCA G g L pl pp po pc cl ws capD M p1 p2 p3 p4 p5 p6 p7 p8 aw ⋆

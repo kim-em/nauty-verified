@@ -767,6 +767,9 @@ structure SLoc.Ok (S : SLoc) (n : Nat) : Prop where
   pAlt : S.pA.toNat + 8 * S.M ≤ 2 ^ 47
   /-- The workspace does not wrap: `fmptn` needs it. -/
   wsLt : S.ws.toNat + 8 * S.capD ≤ 2 ^ 47
+  /-- `lab` is above 4 and does not wrap: `refine_sg` (its `sortindirect` call) needs it.
+  (Not in the dense port: added by hand for the sparse `RefineSgC`.) -/
+  labB : 4 ≤ S.lab.toNat ∧ S.lab.toNat + 4 * n ≤ 2 ^ 47
 
 /-- The dispatch table's refinement procedure: `refine_sg` in both slots (dense: `refine1`
 when `M = 1`). -/

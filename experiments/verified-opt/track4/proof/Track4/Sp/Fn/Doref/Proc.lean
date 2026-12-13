@@ -84,9 +84,10 @@ def Goal (os : OS) (t : MachineData) (σ : Proc) : Prop :=
   σ.exit = none ∧ σ.m.pc = C.ra ∧ σ.os = os ∧ C.Post t σ.m.data
 
 /-- `refproc` satisfies `refine_sg`'s contract (`RefineSgC`), for every frame and return
-address, and its extra precondition `SRefinePre` holds. -/
+address, and its extra preconditions (`SRefinePre`, the `lab` pointer's bounds) hold. -/
 def Ref : Prop :=
-  SRefinePre C.n C.level C.lab C.ptn C.active C.numcells ∧
+  (SRefinePre C.n C.level C.lab C.ptn C.active C.numcells ∧
+    4 ≤ C.pl.toNat ∧ C.pl.toNat + 4 * C.n ≤ 2 ^ 47) ∧
   ∀ (R' : Mem 64 → Prop) (ra' : Int64),
     RefineSgC (Int64.ofBitVec (BitVec.ofInt 64 C.rp)) C.ctx C.g C.gl C.M C.pl C.pp
       C.level C.pnc C.pcnt C.pact C.pcode C.lab C.ptn C.active C.numcells C.dnSz C.dn R' ra'

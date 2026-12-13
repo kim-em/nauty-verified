@@ -206,7 +206,7 @@ def nautyContract {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (sg : BitVec
       t.regs.rcx.toBitVec = 0 ∧ t.regs.r8.toBitVec = po ∧ t.regs.r9.toBitVec = optA ∧
       Tabs t ∧ RomInv sparseImage.romMem nautyRoA 64 t ∧ RomInv sparseImage.romMem nautyOneA 8 t ∧
       0 < n ∧ n ≤ 64 * M ∧ M ≤ 1024 ∧ 2 * wsPairs * M ≤ capD ∧
-      pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧
+      4 ≤ pl.toNat ∧ pl.toNat + 4 * n ≤ 2 ^ 47 ∧ pp.toNat + 4 * n ≤ 2 ^ 47 ∧
       po.toNat + 4 * n ≤ 2 ^ 47 ∧ pc ≠ 0 ∧ pc.toNat + 80 ≤ 2 ^ 47 ∧
       ws.toNat + 8 * capD ≤ 2 ^ 47)
     (fun os t os' s =>
