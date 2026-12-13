@@ -19,9 +19,9 @@ about the model `RefineSg.run`, as `RefineCells.RunHex` is for dense `refine`.
 * `CstRep s t`: `CELLSTART` holds `t`'s cell starts at every vertex (needed when `init`
   is not set, i.e. after the distance split).
 
-`RunHex`: from the state `refine_sg`'s main loop starts in (`t`, valid, within the
-cell budget, its loop known to stop by its own test within `n` splitters, as
-`Refine.entry_saturated` gives), `run` succeeds and leaves `Corr` of HexGraphIso's loop
+`RunHex`: for `n > 0` (`run`'s `Dom` needs it), from the state `refine_sg`'s main loop
+starts in (`t`, valid, within the cell budget, its loop known to stop by its own test
+within `n` splitters, as `Refine.entry_saturated` gives), `run` succeeds and leaves `Corr` of HexGraphIso's loop
 result with the final `MASH(longcode, numcells)`, `ScrOk` again, and the result's
 validity and cell bound.
 -/
@@ -67,7 +67,7 @@ def CstRep {n : Nat} (s : St) (t : RefineSt n) : Prop :=
 /-- `refine_sg_pure` on the main loop's entry state computes HexGraphIso's main loop
 and the final `MASH`. -/
 def RunHex : Prop :=
-  ∀ {n : Nat} {G : Hex.SparseGraph n} {level : Nat} {t : RefineSt n} {P : Par} {s : St},
+  ∀ {n : Nat} {G : Hex.SparseGraph n} {level : Nat} {t : RefineSt n} {P : Par} {s : St}, 0 < n →
     GraphRep P G → P.level = (level : Int) → level < 2 ^ 31 → n < 2 ^ 30 →
     n ≤ 64 * P.m → 64 * P.m < 2 ^ 31 → n ≤ P.vm1sz → n ≤ P.vm2sz →
     t.Valid level → t.numcells + n ≤ 2 * n + bcount t.ptn level n → t.longcode < 2 ^ 31 →

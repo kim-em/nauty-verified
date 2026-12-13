@@ -377,7 +377,7 @@ theorem run_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
   have hnc : t.numcells ≤ 2 * n := by unfold Budget at hb; omega
   have hbits : ∀ i < n, t.lab[i]! < n := fun i hi => perm_bound' hv hi
   obtain ⟨s', hrun, hcorr, hscr, hval, hbud⟩ := hR (G := G) (level := L.level) (t := t)
-    (P := sgPar n L E d ins) (s := sgSt t ins)
+    (P := sgPar n L E d ins) (s := sgSt t ins) hok.n0
     { size := rfl
       v := fun x hx => by
         show uAt 8 (RefineCells.words _ n) x = _
