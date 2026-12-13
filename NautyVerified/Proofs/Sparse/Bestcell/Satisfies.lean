@@ -235,6 +235,31 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       have h3 := hits_new hW3 (by omega) (by simpa [fset] using h2) hz3
       have h4 := hits_other hW3 (k := 3) (by decide) hf4 (by simpa [fset] using h3)
       rw [hCd, hBd]; simpa [fset] using h4
+    have hc1' : 0 < cap1 := by omega
+    have hc2' : 0 < cap2 := by omega
+    have hc4' : 0 < cap4 := by omega
+    have hI4 : ∀ k : Fin 4, k ≠ 2 → IntsOk m (c k) (b k) → IntsOk m4 (C k) (B k) := by
+      refine fin4_all ?_ ?_ (fun h => absurd rfl h) ?_
+      · intro _ hI
+        have h1 := ints_new hW1 hc1' hI hz1
+        have h2 := ints_other hW1 (j := 1) (k := 0) (by decide) hf2 (by simpa [fset] using h1)
+        have h3 := ints_other hW2 (j := 2) (k := 0) (by decide) hf3 (by simpa [fset] using h2)
+        have h4 := ints_other hW3 (j := 3) (k := 0) (by decide) hf4 (by simpa [fset] using h3)
+        rw [hCd, hBd]; simpa [fset] using h4
+      · intro _ hI
+        have h1 := ints_other hpre.works (j := 0) (k := 1) (by decide) hf1 hI
+        have h2 := ints_new hW2 hc2' (by simpa [fset] using h1) hz2
+        have h3 := ints_other hW2 (j := 2) (k := 1) (by decide) hf3 (by simpa [fset] using h2)
+        have h4 := ints_other hW3 (j := 3) (k := 1) (by decide) hf4 (by simpa [fset] using h3)
+        rw [hCd, hBd]; simpa [fset] using h4
+      · intro _ hI
+        have h1 := ints_other hpre.works (j := 0) (k := 3) (by decide) hf1 hI
+        have h2 := ints_other hW1 (j := 1) (k := 3) (by decide) hf2 (by simpa [fset] using h1)
+        have h3 := ints_other hW2 (j := 2) (k := 3) (by decide) hf3 (by simpa [fset] using h2)
+        have hW4' : Works m4 (fset (fset (fset (fset c 0 cap1) 1 cap2) 2 cap3) 3 cap4)
+            (fset (fset (fset (fset b 0 b1) 1 b2) 2 b3) 3 b4) := by rw [← hCd, ← hBd]; exact hW4
+        have h4 := ints_new hW4' hc4' (by simpa [fset] using h3) hz4
+        rw [hCd, hBd]; simpa [fset] using h4
     have hle4 : ∀ x, x ≠ idOf 703 → x ≠ idOf 704 → x ≠ idOf 705 → x ≠ idOf 706 → x ≠ idOf 707 →
         x ≠ idOf 708 → x ≠ idOf 709 → x ≠ idOf 710 → PTree.get x le4 = PTree.get x le0 :=
       fun x a1 a2 a3 a4 a5 a6 a7 a8 => by
@@ -366,18 +391,18 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     obtain ⟨W4, hw4⟩ := Alloc.malloced_array ((hW4.dyn 3).mal (hC0 3)) .Mint32 4 rfl rfl n
       (Nat.mul_le_mul_left 4 (hCn 3))
     have post : ∀ mF, Mod m4 mF B → (∀ z, Mem.valid_block m4 z → Mem.valid_block mF z) →
-        (HitsOk m (c 2) (b 2) → HitsOk mF (C 2) (B 2)) → Post m mF c b := fun mF hmod hgF hH => by
+        (HitsOk m (c 2) (b 2) → HitsOk mF (C 2) (B 2)) → IKeeps m4 mF B → Post m mF c b :=
+        fun mF hmod hgF hH hIK => by
       have nB : ∀ z ∈ wglobs, ¬ ∃ k, z = B k := fun z hz ⟨k, he⟩ => hW4.apart k (hC0 k) (he ▸ hz)
       exact ⟨C, B, ⟨fun k => (hW4.dyn k).keep hmod.1 (nB _ (wp_mem k)) (nB _ (ws_mem k))
           (fun _ => hmod.2 k), hW4.apart, hW4.distinct⟩, hO,
         hU.trans (hmod.1.mono (worksSet_of hO hC0)), fun z h => hgF _ (hg _ h), hH,
-        -- TODO(work ints): `work1`, `work2`, `work4` hold `int`s up to their capacities
-        sorry⟩
+        fun k hk hI => hIK k hk _ (hI4 k hk hI)⟩
     -- the cell scan
     wp_step
     refine wp_cellLoop hF hw1 hw2 (temps_gss _ _ _)
       (by simp only [le5]; rw [temps_gso _ _ (by decide), temps_gss]) ?_
-    intro le6 m6 W1' W2' hw1' hw2' hS1 hW2' hnnt6 hgood hmod6 h016 hg6 ho6
+    intro le6 m6 W1' W2' hw1' hw2' hS1 hW2' hnnt6 hgood hmod6 h016 hg6 ho6 hik6
     have hH6 : HitsOk m (c 2) (b 2) → HitsOk m6 (C 2) (B 2) := fun hH =>
       (hH4 hH).unch h016 (by rintro (e | e); exact hF.wdist 2 0 (by decide) e; exact hF.wdist 2 1 (by decide) e)
     have hF6 := (hF.unch hmod6.1).temps (le' := le6) fun x hx => ho6 x (args_not_scan x hx)
@@ -401,7 +426,7 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       apply wp_return_some_eval
       simp only [Exec.evalExpr, hF6.hn, typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq,
         Isautom.free_empty]
-      refine ⟨rfl, ?_, post m6 hmod6 hg6 hH6⟩
+      refine ⟨rfl, ?_, post m6 hmod6 hg6 hH6 hik6⟩
       rw [bestcell_eq, ite_eq_left (by simp [Array.isEmpty, hK0])]
     rw [ite_eq_right (by simpa using hK0)]
     apply wp_skip
@@ -410,7 +435,7 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     obtain ⟨W4a, hw4a⟩ := harr m6 hmod6 3
     wp_step
     refine wp_zero hF6 hw3a hw4a hnnt6 (by omega) ?_
-    intro le7 m7 W3z W4z hw3z hw4z hz hu7 hout7 hk72 hk73 hg7 ho7
+    intro le7 m7 W3z W4z hw3z hw4z hz hu7 hout7 hk72 hk73 hik7 hg7 ho7
     have hF7 := (hF6.unch (hu7.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
       (le' := le7) fun x hx => ho7 x
         (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
@@ -422,7 +447,7 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     wp_step
     refine wp_joins hF7 hgood (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))) hS1
       (hw2'.unch hu7 (hF6.not23 1 (.inr rfl))) hW2' hw3z hw4z hz hnnt7 ?_
-    intro le8 m8 W4c hw4c hc8 hu8 ⟨W3f, hw3f, hz3f, hkf⟩ hout8 hk82 hk83 hg8 ho8
+    intro le8 m8 W4c hw4c hc8 hu8 ⟨W3f, hw3f, hz3f, hkf⟩ hout8 hk82 hk83 hik8 hg8 ho8
     have hH8 : HitsOk m (c 2) (b 2) → HitsOk m8 (C 2) (B 2) := fun hH => by
       obtain ⟨T, hT, ha⟩ := hH6 hH
       have hC2 := hCn 2
@@ -506,7 +531,8 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       hw1c (by omega) (eval_gvar (k := 0) find_work1 (hF8.wptr 0)) rfl rfl rfl (tl id.j) _ (by omega) hj9 rfl,
       (hS1 _ (by omega)).1]
     simp only [typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq, Isautom.free_empty]
-    refine ⟨rfl, ?_, post m8 ((hmod6.trans hmod7).trans hmod8) (fun z h => hg8 _ (hg7 _ (hg6 _ h))) hH8⟩
+    refine ⟨rfl, ?_, post m8 ((hmod6.trans hmod7).trans hmod8) (fun z h => hg8 _ (hg7 _ (hg6 _ h))) hH8
+      ((hik6.trans hik7).trans hik8)⟩
     rw [bestcell_eq, ite_eq_right (by simpa [Array.isEmpty] using hK0)]
     have hch := choose_arg (Graph.ofGraph G) lab (cells n lab ptn level) K (by omega)
     simp only [choose]

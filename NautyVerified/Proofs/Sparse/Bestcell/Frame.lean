@@ -222,6 +222,77 @@ theorem hits_new {m m' : mem} {c : Fin 4 → Nat} {b : Fin 4 → block} {cap' : 
     simp only [fset, ite_true] at hmal
     exact HitsOk.zeros hz hmal
 
+/-- An `int` array through the `DYNALLOC1` of another pair. -/
+theorem ints_other {m m' : mem} {c : Fin 4 → Nat} {b : Fin 4 → block} (hW : Works m c b)
+    {j k : Fin 4} (hk : j ≠ k)
+    (hu : Unch m m' (fun z => z = ws j ∨ z = wp j ∨ (0 < c j ∧ z = b j) ∨ ¬ Mem.valid_block m z))
+    (h : IntsOk m (c k) (b k)) : IntsOk m' (c k) (b k) := by
+  by_cases hc : 0 < c k
+  · refine h.unch hu ?_
+    rintro (e | e | ⟨hcj, e⟩ | e)
+    · exact hW.apart k hc (e ▸ ws_mem j)
+    · exact hW.apart k hc (e ▸ wp_mem j)
+    · exact hW.distinct k j (Ne.symm hk) hc hcj e
+    · exact e (hW.valid k hc)
+  · rw [show c k = 0 by omega]; exact IntsOk.zero _ _
+
+/-- An `int` array through its own `DYNALLOC1`: kept, or a zero-filled block. -/
+theorem ints_new {m m' : mem} {c : Fin 4 → Nat} {b : Fin 4 → block} {k : Fin 4} {cap' : Nat}
+    {b' : block} (hW : Works m' (fset c k cap') (fset b k b')) (hn : 0 < cap')
+    (h : IntsOk m (c k) (b k))
+    (hz : (cap' = c k ∧ b' = b k ∧ m' = m) ∨ (¬ Mem.valid_block m b' ∧ Alloc.Zeros m' b' (4 * cap'))) :
+    IntsOk m' cap' b' := by
+  rcases hz with ⟨rfl, rfl, rfl⟩ | ⟨-, hz⟩
+  · exact h
+  · have hmal := (hW.dyn k).mal (by simp [fset]; exact hn)
+    simp only [fset, ite_true] at hmal
+    exact IntsOk.zeros hz hmal
+
+/-! ## `int` arrays kept `int` -/
+
+/-- Every prefix of block `b` holding `int`s still does. -/
+def IKeep (m m' : mem) (b : block) : Prop := ∀ c, IntsOk m c b → IntsOk m' c b
+
+theorem IKeep.refl (m : mem) (b : block) : IKeep m m b := fun _ h => h
+
+theorem IKeep.trans {m₁ m₂ m₃ : mem} {b : block} (h₁ : IKeep m₁ m₂ b) (h₂ : IKeep m₂ m₃ b) :
+    IKeep m₁ m₃ b := fun c h => h₂ c (h₁ c h)
+
+theorem IKeep.unch {m m' : mem} {S : block → Prop} {b : block} (hu : Unch m m' S) (hb : ¬ S b) :
+    IKeep m m' b := fun _ h => h.unch hu hb
+
+/-- Storing an `int` into one element of an array at offset 0. -/
+theorem IKeep.store {m m' : mem} {b : block} {base : Int} (hb : base = 0) {W : Nat → val}
+    {N j : Nat} {x : Lib.Integers.int} (ha : ArrayAt m' .Mint32 b base (upd W j (.Vint x)) N)
+    (hj : j < N)
+    (ho : Outside m m' b (base + csize .Mint32 * j) (base + csize .Mint32 * ((j : Int) + 1))) :
+    IKeep m m' b := by
+  subst hb
+  rintro c ⟨v, hv⟩
+  refine ⟨fun i => if i = j then x else v i, hv.base_nonneg, hv.fits, fun i hi => ?_,
+    fun i hi => ho.access _ _ _ (hv.writable i hi)⟩
+  by_cases hij : i = j
+  · subst hij
+    simp only [ite_true]
+    have := ha.load i hj
+    rwa [upd_same] at this
+  · simp only [hij, ite_false]
+    rw [elemOfs, ho.load _ _ ?_]
+    · exact hv.load i hi
+    · have : csize .Mint32 = 4 := rfl
+      rw [this]
+      rcases Nat.lt_or_gt_of_ne hij with h' | h'
+      · left; omega
+      · right; omega
+
+/-- `w 0`, `w 1` and `w 3` (`work1`, `work2`, `work4`) kept `int`. -/
+def IKeeps (m m' : mem) (w : Fin 4 → block) : Prop := ∀ k : Fin 4, k ≠ 2 → IKeep m m' (w k)
+
+theorem IKeeps.refl (m : mem) (w : Fin 4 → block) : IKeeps m m w := fun _ _ => IKeep.refl _ _
+
+theorem IKeeps.trans {m₁ m₂ m₃ : mem} {w : Fin 4 → block} (h₁ : IKeeps m₁ m₂ w)
+    (h₂ : IKeeps m₂ m₃ w) : IKeeps m₁ m₃ w := fun k hk => (h₁ k hk).trans (h₂ k hk)
+
 /-! ## The frame of the loops -/
 
 structure Frame {n : Nat} (m : mem) (le : temp_env) (G : Hex.SparseGraph n) (bv : block)
@@ -345,6 +416,19 @@ theorem Frame.not23 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs pt
   · exact h.wdist 1 2 (by decide) e
   · exact h.wdist 1 3 (by decide) e
 
+/-- A change of block `w k` alone, keeping it `int`. -/
+theorem Frame.ikeeps (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
+    {m' : mem} (k : Fin 4) (hu : Unch m m' (· = w k)) (hk : IKeep m m' (w k)) : IKeeps m m' w :=
+  fun j _ => by
+    by_cases hj : j = k
+    · subst hj; exact hk
+    · exact IKeep.unch hu (h.wdist j k hj)
+
+/-- A change of `w 2` (`work3`) alone. -/
+theorem Frame.ikeeps2 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
+    {m' : mem} (hu : Unch m m' (· = w 2)) : IKeeps m m' w :=
+  fun j hj => IKeep.unch hu (h.wdist j 2 hj)
+
 end
 
 /-! ## Reading and writing the work arrays -/
@@ -390,6 +474,44 @@ theorem wp_store_off {f : function} {Q : Logic.Post} {e : env} {le : temp_env} {
   exact hQ m' harr' (Unch.store hst rfl) (Alloc.Keep.store hst (by
     simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl]
     omega))
+    (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
+
+/-- `wp_store_off`, recording that the block changed only inside the element. -/
+theorem wp_store_off_el {f : function} {Q : Logic.Post} {e : env} {le : temp_env} {m : mem}
+    {pe : expr} {bo : block} {ofs : ptrofs} {vals : Nat → val} {N off : Nat} {base : Int}
+    (harr : ArrayAt m .Mint32 bo base vals N) (hN : N < 2147483648)
+    (hp : Exec.evalExpr sge e le m pe = some (.Vptr bo ofs)) (hpty : typeof pe = tptr tint)
+    (hofs : intOfZ (Ptrofs.unsigned ofs) = base + csize .Mint32 * (off : Int))
+    (a : expr) (c : Nat) (hc : off + c < N)
+    (ha : Exec.evalExpr sge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (rty : Cfrontend.Ctypes.type) (hrty : typeof rhs = rty) (v wv : val)
+    (hrhs : Exec.evalExpr sge e le m rhs = some v)
+    (hcast : Cfrontend.Cop.sem_cast v rty tint m = some wv)
+    (hw : Val.load_result .Mint32 wv = wv)
+    (hQ : ∀ m', ArrayAt m' .Mint32 bo base (upd vals (off + c) wv) N →
+      Outside m m' bo (base + csize .Mint32 * ((off + c : Nat) : Int))
+        (base + csize .Mint32 * (((off + c : Nat) : Int) + 1)) →
+      Unch m m' (· = bo) → Alloc.Keep m m' bo → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Q.normal E0 e le m') :
+    Wp xi sge f (.Sassign (.Ederef (.Ebinop .Oadd pe a (tptr tint)) tint) rhs) Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc wv hw
+  have hf := harr.fits
+  have hb := harr.base_nonneg
+  have haddr : Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr
+      (Cfrontend.Ctypes.sizeof sge.genv_cenv tint)) (Ptrofs.of_ints (ir c)))) =
+      elemOfs .Mint32 base (off + c) := by
+    rw [← elemOfs_slice]
+    apply addr_elem ofs _ .Mint32 rfl hofs (by omega)
+    simp only [show csize .Mint32 = 4 from rfl] at hf ⊢
+    omega
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hpty, hrhs, hrty]
+  simp only [typeof, cop, hcast, Exec.assignLoc, Cfrontend.Ctypes.access_mode, Mem.storev]
+  rw [haddr, hst]
+  exact hQ m' harr' (Outside.store_at harr hc hst (Int.le_refl _) (Int.le_refl _))
+    (Unch.store hst rfl) (Alloc.Keep.store hst (by
+      simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl]
+      omega))
     (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
 
 /-- Reading `p[a]` where `p` points `off` elements into an array of `N`. -/

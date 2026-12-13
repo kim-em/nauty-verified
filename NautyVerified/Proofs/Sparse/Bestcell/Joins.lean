@@ -96,7 +96,7 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
     (hQ : ∀ le' m' W3' W4', ArrayAt m' .Mint32 (w 2) 0 W3' n → ArrayAt m' .Mint32 (w 3) 0 W4' n →
       (∀ k < K, W3' k = .Vint (ir 0) ∧ W4' k = .Vint (ir 0)) →
       Unch m m' (fun z => z = w 2 ∨ z = w 3) → HOut m m' (w 2) K → Keep m m' (w 2) →
-      Keep m m' (w 3) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Keep m m' (w 3) → IKeeps m m' w → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ id.i → x ≠ id.tz → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
     Wp xi sge F (cloop zero) Q empty_env le m := by
@@ -105,7 +105,7 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
     ArrayAt m' .Mint32 (w 2) 0 W3' n ∧ ArrayAt m' .Mint32 (w 3) 0 W4' n ∧
     (∀ j < k, W3' j = .Vint (ir 0) ∧ W4' j = .Vint (ir 0)) ∧
     Unch m m' (fun z => z = w 2 ∨ z = w 3) ∧ HOut m m' (w 2) K ∧ Keep m m' (w 2) ∧ Keep m m' (w 3) ∧
-    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
+    IKeeps m m' w ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     ∀ x, x ≠ id.i → x ≠ id.tz → PTree.get x le' = PTree.get x le
   refine wp_forLoop id.i id.nnt _ K (by omega)
     (fun k le' m' => k ≤ K ∧ PTree.get id.i le' = some (.Vint (ir k)) ∧
@@ -116,9 +116,9 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
     exact ⟨hk, hi, hn'⟩
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hK, W3, W4, hw3, hw4,
       fun _ h => absurd h (Nat.not_lt_zero _), Unch.refl _ _, Outside.refl _ _ _ _, Keep.refl _ _,
-      Keep.refl _ _,
+      Keep.refl _ _, IKeeps.refl _ _,
       fun _ h => h, fun x hx _ => temps_gso _ _ hx⟩
-  · rintro k le' m' hk ⟨-, hi, hn', W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hg, ho⟩
+  · rintro k le' m' hk ⟨-, hi, hn', W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hik, hg, ho⟩
     have hf := (h.unch (hu.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps (le' := le') fun x hx => ho x
       (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
       (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
@@ -127,11 +127,12 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
     simp only [Exec.evalExpr, typeof, cop]
     have hi1 : PTree.get id.i (PTree.set id.tz (.Vint (ir 0)) le') = some (.Vint (ir k)) := by
       rw [temps_gso _ _ (by decide)]; exact hi
-    refine wp_idx_store (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
+    refine wp_idx_store_at (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
       (eval_gvar (k := 3) find_work4 (hf.wptr 3)) rfl rfl rfl (tv id.i) k (by omega)
+      (Int.le_refl _) (Int.le_refl _)
       (by simp only [Exec.evalExpr]; exact hi1) rfl (tv id.tz) tint rfl (.Vint (ir 0)) (.Vint (ir 0))
       (by simp only [Exec.evalExpr, temps_gss]) rfl rfl ?_
-    intro m1 hw4a hu1 hk1 hg1
+    intro m1 hw4a hout1 hu1 hk1 hg1
     have hf1 := hf.unch (m' := m1) (hu1.mono fun _ hz => ⟨3, hz⟩)
     refine wp_idx_store_at (pe := .Evar id.work3 (tptr tint)) (ofs := Ptrofs.zero)
       (hw3'.unch hu1 (hf.wdist 2 3 (by decide))) (by omega)
@@ -145,15 +146,16 @@ theorem wp_zero {Q : Logic.Post} {W3 W4 : Nat → val} {K : Nat}
       (hout.trans (Outside.of_unch hu1 (hf.wdist 2 3 (by decide)) _ _)).trans hout2,
       (hk2.trans (Keep.unch hu1 (hf.wdist 2 3 (by decide)))).trans hk2',
       (hk3.trans hk1).trans (Keep.unch hu2 (hf.wdist 3 2 (by decide))),
+      (hik.trans (hf.ikeeps 3 hu1 (IKeep.store rfl hw4a (by omega) hout1))).trans (hf1.ikeeps2 hu2),
       fun z hz => hg2 _ (hg1 _ (hg _ hz)), fun x a b => by rw [temps_gso _ _ b, ho x a b]⟩
     by_cases hjk : j = k
     · subst hjk; exact ⟨upd_same _ _ _, upd_same _ _ _⟩
     · rw [upd_ne _ _ hjk, upd_ne _ _ hjk]; exact hz j (by omega)
-  · rintro k le' m' ⟨hi, hk, hn', W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hg, ho⟩
+  · rintro k le' m' ⟨hi, hk, hn', W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hik, hg, ho⟩
     exact ⟨hi, by omega, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn', W3', W4', hw3',
-      hw4', hz, hu, hout, hk2, hk3, hg, fun x a b => by rw [temps_gso _ _ a, ho x a b]⟩
-  · rintro le' m' ⟨-, -, -, W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hg, ho⟩
-    exact hQ le' m' W3' W4' hw3' hw4' hz hu hout hk2 hk3 hg ho
+      hw4', hz, hu, hout, hk2, hk3, hik, hg, fun x a b => by rw [temps_gso _ _ a, ho x a b]⟩
+  · rintro le' m' ⟨-, -, -, W3', W4', hw3', hw4', hz, hu, hout, hk2, hk3, hik, hg, ho⟩
+    exact hQ le' m' W3' W4' hw3' hw4' hz hu hout hk2 hk3 hik hg ho
 
 /-- An `int` holding a natural below `2^31`. -/
 def Nat31 (v : val) : Prop := ∃ t : Nat, t < 2147483648 ∧ v = .Vint (ir (t : Int))

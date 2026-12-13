@@ -700,7 +700,7 @@ theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val} {H
         ((rowHits G c H VI D).1, 0)).2 : Int)) →
       (∀ k, k ≠ I → W4' k = W4 k) → Kept W3 W3' n →
       Unch m m' (fun z => z = w 2 ∨ z = w 3) → HOut m m' (w 2) n → Keep m m' (w 2) →
-      Keep m m' (w 3) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Keep m m' (w 3) → IKeeps m m' w → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ id.tc → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge F countCall Q empty_env le m := by
   have hnlt := h.nlt
@@ -728,16 +728,19 @@ theorem wp_countCall {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val} {H
     le) fun x hx => temps_gso _ _ (by
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   have hw4' := hw4.unch hu (h.wdist 3 2 (by decide))
-  refine wp_idx_store (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
+  refine wp_idx_store_at (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hw4' (by omega)
     (eval_gvar (k := 3) find_work4 (hf.wptr 3)) rfl rfl rfl (tv id.i) I (by omega)
+    (Int.le_refl _) (Int.le_refl _)
     (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide)]; exact hi) rfl (tv id.tc) tint rfl
     _ _ (by simp only [Exec.evalExpr]; rw [temps_gss]) rfl rfl ?_
-  intro m2 hw4a hu2 hk2 hg2
+  intro m2 hw4a hout2 hu2 hk2 hg2
   refine hQ _ m2 W3' _ (hw3'.unch hu2 (h.wdist 2 3 (by decide))) hw4a hW3' (upd_same _ _ _)
     (fun k hk' => upd_ne _ _ hk') hkp ((hu.mono fun _ hz => .inl hz).trans (hu2.mono fun _ hz => .inr hz))
     (hout.trans (Outside.of_unch hu2 (h.wdist 2 3 (by decide)) _ _))
     (hk.trans (Keep.unch hu2 (h.wdist 2 3 (by decide))))
-    ((Keep.unch hu (h.wdist 3 2 (by decide))).trans hk2) (fun z hz => hg2 _ (hg _ hz))
+    ((Keep.unch hu (h.wdist 3 2 (by decide))).trans hk2)
+    ((h.ikeeps2 hu).trans (hf.ikeeps 3 hu2 (IKeep.store rfl hw4a (by omega) hout2)))
+    (fun z hz => hg2 _ (hg _ hz))
     fun x hx => temps_gso _ _ hx
 
 /-! ## The loop over the cells -/
@@ -767,7 +770,7 @@ theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
       Unch m m' (fun z => z = w 2 ∨ z = w 3) →
       (∃ W3', ArrayAt m' .Mint32 (w 2) 0 W3' n ∧ (∀ k < c.starts.size, W3' k = .Vint (ir 0)) ∧
         Kept W3 W3' n) →
-      HOut m m' (w 2) n → Keep m m' (w 2) → Keep m m' (w 3) →
+      HOut m m' (w 2) n → Keep m m' (w 2) → Keep m m' (w 3) → IKeeps m m' w →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, ¬ JLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge F (cloop cellJoins) Q empty_env le m := by
@@ -797,7 +800,8 @@ theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
     (∀ k < q, W4' k = .Vint (ir (countAt g lab c k : Int))) ∧
     (∀ k, q ≤ k → k < K → W4' k = .Vint (ir 0)) ∧ Unch m m' (fun z => z = w 2 ∨ z = w 3) ∧
     HOut m m' (w 2) n ∧
-    Keep m m' (w 2) ∧ Keep m m' (w 3) ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
+    Keep m m' (w 2) ∧ Keep m m' (w 3) ∧ IKeeps m m' w ∧
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     ∀ x, ¬ JLocal x → PTree.get x le' = PTree.get x le
   refine wp_forLoop id.i id.nnt _ K (by omega)
     (fun q le' m' => q ≤ K ∧ PTree.get id.i le' = some (.Vint (ir q)) ∧
@@ -809,9 +813,9 @@ theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hK, W3, W4, hw3, hw4,
       fun k hk => (hz k hk).1, Kept.refl _ _, fun _ h => absurd h (Nat.not_lt_zero _),
       fun k _ hk => (hz k hk).2,
-      Unch.refl _ _, Outside.refl _ _ _ _, Keep.refl _ _, Keep.refl _ _, fun _ h => h,
+      Unch.refl _ _, Outside.refl _ _ _ _, Keep.refl _ _, Keep.refl _ _, IKeeps.refl _ _, fun _ h => h,
       fun x hx => temps_gso _ _ fun e => hx (.inl e)⟩
-  · rintro q le' m' hq ⟨-, hi, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
+  · rintro q le' m' hq ⟨-, hi, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hik, hg, ho⟩
     have hf := (h.unch (hm23 hu hk2 hk3).1).temps (le' := le') fun x hx => ho x (args_not_j x hx)
     have hw1' := hw1.unch hu (hn23 _ (.inl rfl))
     have hw2' := hw2.unch hu (hn23 _ (.inr rfl))
@@ -875,7 +879,7 @@ theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
     obtain ⟨hL1, -, hL3⟩ := list_joins g c.nntcell c.sizes hPz R hRb
     refine wp_countCall (H := P q) (I := q) hf2 hgood hw1' (fun k hk => (hW1 k hk).2) hw2' hW2 hvi2 hdi2
       hVD hDn hPs hPz hw3' (fun k hk => by rw [hz3 k hk, hPz k]; rfl) hw4' hi2 hq ?_
-    intro le4 m4 W3b W4b hw3b hw4b hW3b hW4b hW4o hkp4 hu4 hout4 hk43 hk44 hg4 ho4
+    intro le4 m4 W3b W4b hw3b hw4b hW3b hW4b hW4o hkp4 hu4 hout4 hk43 hk44 hik4 hg4 ho4
     rw [hL3] at hW3b hW4b
     have hJ := joins_zero g c.nntcell c.sizes (h := P q) hPz u
     have eJ : joins g c.nntcell c.sizes (P q) u = R.foldl (countStep g c.nntcell c.sizes)
@@ -887,18 +891,18 @@ theorem wp_joins {Q : Logic.Post} {c : Cells} {W1 W2 W3 W4 : Nat → val}
       by rw [ho4 _ (by decide)]; exact hn2, W3b, W4b, hw3b, hw4b,
       fun k hk => by rw [hW3b k hk, hJ.2.1 k]; rfl, hkp.trans hkp4, fun k hk => ?_,
       fun k hk1 hk2 => ?_, hu.trans hu4, hout.trans hout4, hk2.trans hk43, hk3.trans hk44,
-      fun z hz => hg4 _ (hg _ hz), fun x hx => ?_⟩
+      hik.trans hik4, fun z hz => hg4 _ (hg _ hz), fun x hx => ?_⟩
     · by_cases hkq : k = q
       · subst hkq; rw [hW4b, eC, eJ]
       · rw [hW4o k hkq]; exact hc4 k (by omega)
     · rw [hW4o k (by omega)]; exact hz4 k (by omega) hk2
     · rw [ho4 x (fun e => hx (.inr (.inr (.inr e)))), ho2 x hx]
-  · rintro q le' m' ⟨hi, hq, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
+  · rintro q le' m' ⟨hi, hq, hn', W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hik, hg, ho⟩
     exact ⟨hi, by omega, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn', W3', W4', hw3',
-      hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, fun x hx => by
+      hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hik, hg, fun x hx => by
         rw [temps_gso _ _ (fun e => hx (.inl e)), ho x hx]⟩
-  · rintro le' m' ⟨-, -, -, W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hg, ho⟩
-    exact hQ le' m' W4' hw4' hc4 hu ⟨W3', hw3', hz3, hkp⟩ hout hk2 hk3 hg ho
+  · rintro le' m' ⟨-, -, -, W3', W4', hw3', hw4', hz3, hkp, hc4, hz4, hu, hout, hk2, hk3, hik, hg, ho⟩
+    exact hQ le' m' W4' hw4' hc4 hu ⟨W3', hw3', hz3, hkp⟩ hout hk2 hk3 hik hg ho
 
 end
 
