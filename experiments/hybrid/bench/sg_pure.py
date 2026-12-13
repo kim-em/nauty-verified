@@ -24,7 +24,9 @@ which takes every pointer and scalar from the static struct `nv_sg_arg`, reads n
 The routine writes back numcells, mv1 and mv2 (refine_sg copies them to *numcells,
 vmark1_val and vmark2_val) and returns longcode before CLEANUP.
 
-usage: sg_pure.py COMPCERT OUT_DIR | --c FILE"""
+usage: sg_pure.py [--ident] COMPCERT OUT_DIR | --c FILE
+
+--ident builds the unchanged sparse candidate the same way (the same-pipeline base)."""
 from pathlib import Path
 import sys
 import tempfile
@@ -533,7 +535,12 @@ def sg_pure(text):
 
 def main():
     args = sys.argv[1:]
-    out_c = sg_pure(sparse_candidate_source(ROOT / "c/nauty-2.9.3/nausparse.c"))
+    ident = args[0] == "--ident"
+    if ident:
+        args = args[1:]
+    out_c = sparse_candidate_source(ROOT / "c/nauty-2.9.3/nausparse.c")
+    if not ident:
+        out_c = sg_pure(out_c)
     if args[0] == "--c":
         Path(args[1]).write_text(out_c)
         return
