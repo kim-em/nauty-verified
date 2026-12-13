@@ -363,3 +363,52 @@ UNREACHED SITES (added): scalar zero loop 0x409a58 (idx 323-332) from idx 162 `j
  `(hb : TBounds ..) (hal : ..) (heq : ..) (hK : K163 ..)`. So (G) is
    sparse_targetcell_sg_spec := targetcell_sg_of_k109 .. (fun os t vs hb hal heq => k109_of hb hal heq (k163 ..)).
  Both K109.lean and Memsets.lean rebuilt with this change (lake build Track4.Sp.Fn.TargetcellSg.Memsets OK, axioms clean).
+=== spTgtG handoff (2026-12-13) ===
+Scratch: ~/track4-scratch/spTgt (oleans built through TargetcellSg.JoinSetup). Logs w/c4.log (Clear), w/jp2.log, w/js7.log,
+  w/bJ.log; axioms w/axC.lean, w/axJ.lean -> [propext, Classical.choice, Quot.sound]. Contract/Lib NOT changed.
+  All three new files appended to ready.log.
+NEW FILES (build, no sorry). Import chain: Memsets <- Clear <- JoinSetup ; JoinsPure (pure, imports only
+  NautyVerified.Proofs.Sparse.Bestcell.Cells + HexGraphIso.Nauty.Sparse.Rows) <- JoinSetup.
+ Clear.lean (D' done): rest_pullC (Rest (A⋆B) = A⋆Rest B), tfr_monoC, win8_self/win8_ne, locOk_set8w, spill4_facts,
+   p171 (idx 171-174, generic Ab: rdx reload from window 40, rdi=r12, call -> sparseMemset ret A175), xs_sj, sm_sjF,
+   structure S175 (hal rsp df bsLen saved loc w56 w48 w8 mem(SJ .. (fun _=>0) (fun _=>0)) wb w34 k0 mi nnt r13 rbx rbp
+   r15 r14 r12), def K175, and  k163_of (hK : K175 ..) : K163 ..   (both memsets via call_memset, zeros via
+   Track4.Sp.CellsAt.zeros).
+ JoinsPure.lean (namespace Track4.Sp.Fn.TargetcellSg.JP): lenPw/degLe (degree ≤ n)/offLe/offLast/nbLt (copied from
+   NautyVerified/Proofs/Sparse/Graph.lean), hit_size, hit_get (hitStep pointwise), count_size, count_get1/count_get2
+   (countStep pointwise: hits / count), def hitsAt g lab c i (= pick-fold's hits before cell i), hitsZ (Zero k (hitsAt i)),
+   countAt_eq (countAt i = (joins .. (hitsAt i) lab[starts[i]]).2, rfl), hits_succ (hitsAt (i+1) = (joins .. (hitsAt i) ..).1),
+   arg_succ (range' 1 i fold = argStep (range' 1 (i-1) fold) i), best_arg (0<starts.size -> bestcell = starts[(range' 1 (k-1)
+   .foldl (argStep (countAt ..)) (0, countAt .. 0)).1]!).
+ JoinSetup.lean: setW4L/win4_self/win4_ne/ld8, p175 (idx 175-189 -> A190; post: ∃ bs', len, windows 40=work4, 8=w1+4km1+4,
+   16 (4 bytes)=r14_32, 24=work1, TFr bs' Ab; r9=L.v, r14=L.d, r8=L.e, r11=w1, r10=w4, callee-saved kept),
+   structure S190 t ra G sg L lab ptn labv ptnv level hint M R b bs vs k i W1 W2 C s (hal rsp df bsLen saved w40 w8
+   (= work1 + ofNat(4k)) w16 (= ofNat 32 k) w24 mem (SJ b n k W1 W2 (fun _ => 0) C) wb w34 k0 ik(i<k) mi nnt
+   cnt (∀ j<k, C j = if j<i then countAt (.ofGraph G) labv (cells ..) j else 0) r13 rbx rbp r15 r12 r9 r14 r8
+   r11 (= work1 + ofNat(4i)) r10 (= work4 + ofNat(4i))), def K190 (S190 at i = 0 -> Eventually Proc P <<s, A190>>),
+   k175_of (hK : K190) : K175, and
+   targetcell_sg_of_k190 G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra
+     (hK : ∀ os t vs, TBounds .. → rsp%16=8 → targetcell = bestcell → K190 .. (TGoalS ..)) : TargetcellSgC ..
+   => (G) is now: sparse_targetcell_sg_spec := targetcell_sg_of_k190 .. (fun os t vs hb hal heq => k190 ..).
+REMAINING: prove K190 (pure step1 inside chunk052, no more calls), then Sp/Fn/TargetcellSg.lean + axiom audit.
+ Suggested: a machine-level loop lemma joins_run : ∀ d i C s, k - i = d → S190 .. k i .. C s → Eventually step1
+   (Exit236) ⟨s, A190⟩, with Exit236 = pc A236 ∧ S190-like facts with i = k (drop ik; C j = countAt j ∀ j<k),
+   then argmax lemma idx 236-259 -> A260 with rax32 = starts[best] (= W1 best via mi.starts) -> best_arg,
+   then close: sj_sm (H = 0 bounds trivial) + close_sm + done260 (heq from hK binder; bsLen only).
+ Cell i body (idx 190-235, see sparse.dis 4098b0..409934): rax=sx START[i] (W1 i from SJ0's CellsAt work1, value
+   starts[i] < n), rdx = sx lab[rax] (xlab_load; v = labv[starts[i]] < n), rcx = sx d[v] (SgAt CellsAt L.d: degree v),
+   rax = v[v] (8-byte CellsAt L.v: offsets[v]); test rcx/je L409927 (deg 0: count stays 0 = countAt since row empty);
+   rdx = e+4off, rcx = e+4(off+deg); hit loop A202..211 (rsi walks row: rax = sx e[j] = neighbor j < n (nbLt),
+   rax = sx W2[..] = nntcell[..] (S190.nnt), cmp ebx (n): je skip; addl $1 HITS[c] (c < k by Good.idx + hit_get));
+   count loop A213..230 (rdx walks row: c as above; je -> 227; edi = HITS[c]; jle -> 225; cmp SIZE[c] = W1(n/2+c)
+   (mi.sizes; sizes ≤ n) ; jge -> 225; addl $1 (r10) = COUNT[i]++; 225: HITS[c] := 0) = count_get1/count_get2;
+   231-235: r11+=4, r10+=4, cmp r11 with window 8 (= work1+4k), jne -> 190.  After the count pass HITS = 0 again
+   (joins_zero / count_fold with hitsZ), and COUNT[i] = (joins .. (hitsAt i) v).2 = countAt i (countAt_eq).
+   Bounds: HITS values ≤ degree ≤ n (hit_fold + degLe), counts ≤ degree ≤ n < 2^30 so signed 32-bit compares are exact.
+   Row in range: offsets[v] ≤ offsets[v+1] ≤ nbrs.size (offLe/offLast), degree = offsets[v+1]-offsets[v]; SgBounds eLt
+   gives e + 4*nde ≤ 2^47 (no wrap).  Row lemma: JP.row = List.range' off deg; split fold with List.range'_concat-style.
+ Argmax (236-259): r9 = window 40 (work4), r14d = window 16 (k), r8 = window 24 (work1); ecx = COUNT[0]; k = 1 -> 258
+   eax = START[0]; else esi = k-2, rax=1, rdi=0, rsi += 2 (= k); loop A247: edx = COUNT[rax]; cmp edx,ecx; jge skip
+   (argStep: cnt i > s.2 strict); rdi=rax, ecx=edx; rax++; cmp; jne; 257 r8 = work1 + 4rdi; 259 eax = (r8) =
+   W1 best = starts[best]; then A260.  Invariant: (rdi, ecx) = (range' 1 (i-1)).foldl argStep (0, countAt 0) (arg_succ).
+UNREACHED SITES: unchanged from spTgtF (none added: idx 175-189 straight line, memsets are contract calls).
