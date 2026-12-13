@@ -959,6 +959,45 @@ From counts, the track 3 lead had estimated 1.031× and 1.032× for iteration 3 
 
 **Host load.** Before the run I waited for the load average to fall from about 360 to below 80. CPU 81 was 3.9% busy at selection, 74% by the runner's before sample and 9% after. The load average went from 78 to 69. The carried-over ratios hold: iteration 2 is 1.652× (1.653× in frame 32) and blk is 1.392× (1.395×). Check24 is 1.811× (1.807× in frame 33, a run about 0.5% low). Track 4's total is 13.94 s, its quiet-host level.
 
+### Frame 35 (dense and sparse): track 2 check25, block-shim I/O
+
+Track 2's check25 is from opt/track2 @ e1564b9b, with docs (TRUST.md, SHA256SUMS) at 76fcc21d. It merges track 1's blk (block-shim I/O, frame 31) into track 2. It also adds the hybrid theorems `densenauty_track2_shim_calls_ok`, `densenauty_track2_reference_exists`, `Sparse.sparsenauty_track2_shim_calls_ok` and `Sparse.sparsenauty_track2_reference_exists`.
+- **Trusted harness: track 2 now uses the block shim, the same as track 1 blk.** At e1564b9b the hashes are `io_stdio.c` `1df37ed2…`, `nv_sys.h` `84ad887f…`, `nv_io.c` `0601b013…` (verified) and `zalloc.c` `e7cb4571…`, identical to opt/track1 5a02aae0. From this frame, track 1 and track 2 share the same trusted I/O again. Frame 31 describes that shim, its exit statuses and the volatile-buffer assumption. Check24 (frame 33), included here as a baseline, still has the pre-blk byte shim.
+- **ELFs:** dense `6ec76cbb50df5daa0b692114b8ff66d65282d5b60f7e2172e2f5a09a1e4af7ca`, sparse `a9fede90d41e068e2defd286c87c29696b0b1813f66115e1293a268c2a5b18a1`. Both match `experiments/hybrid/SHA256SUMS` at 76fcc21d, as do both `asm.json` files. I copied them to `.lake/verified-opt/track2-check25/` and checked the hashes of the copies.
+- **Objects:** `cells.o`, `triv.o`, `sg.o` and `leaf.o` are byte-identical to check24's. Only the CompCert-compiled `dense.o` and `sparse.o` changed, which hold the C including the I/O and harness.
+- **Audit:** in `.lake/t2-check25.log`:
+  - lines 231401–231402: `sparsenauty_track2` and `densenauty_track2` depend only on [propext, Classical.choice, Quot.sound];
+  - lines 305099–305124: the audited list of 26 theorems, all [propext, Classical.choice, Quot.sound]. It includes the hybrid `*_track2_shim_calls_ok` and `*_track2_reference_exists` (305116–305117, 305122–305123), and track 1's Statement `shim_calls_ok` and `reference_exists`;
+  - line 305125: the trust check passed on 957896 constants;
+  - lines 202353 and 202358: 77 (dense) and 96 (sparse) functions are aligned to 64 bytes.
+- **Worktree:** opt-track2 was clean. The ELFs date from 21:15 and the log from 21:45.
+
+**Run.** [runs/frame35-dense](runs/frame35-dense) has 5 entrants and 10 rounds, and [runs/frame35-sparse](runs/frame35-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs check24 (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check25 | 5.79 s | 1.848×, 2.466× | 1.019×, 1.012× | 1.326×, 1.346× |
+| track 2 check24 (frame 33, byte shim) | 5.85 s | 1.813×, 2.438× | 1 | 1.301×, 1.330× |
+| track 3 iter 4 (frame 34) | 6.81 s | 1.712×, 2.097× | 0.944×, 0.860× | 1.229×, 1.144× |
+| track 1 blk (frame 31) | 7.78 s | 1.394×, 1.833× | 0.769×, 0.752× | 1 |
+| track 4 | 14.27 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs check24 (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check25 | 2.40 s | 0.992×, 1.159× | 1.077×, 1.121× | 1.101×, 1.116× |
+| track 2 check24 (frame 33, byte shim) | 2.69 s | 0.921×, 1.034× | 1 | 1.022×, 0.995× |
+| track 1 blk (frame 31) | 2.68 s | 0.901×, 1.039× | 0.978×, 1.005× | 1 |
+| track 4 | 2.78 s | 1 | — | — |
+
+- **Block I/O on track 2:** like track 1 at frame 31, the verified block I/O is faster than the trusted byte shim, by 1.019× (dense) and 1.077× (sparse) by geomean.
+- **Against the lead's estimates:** from cycle counts the lead had estimated 1.016 and 1.032 (dense) and 1.149 and 1.153 (sparse) against check24. Against blk the estimates were 1.357× (dense) and 1.133× (sparse). The measured values against blk are 1.326× and 1.101× by geomean.
+- **Standings:** track 2 now leads on both sides. On sparse, check25 is level with track 4 by geomean (0.992×) and 1.159× faster by total.
+
+**Host load.** Before the runs I waited about 30 minutes for the load average to fall from about 430 to below 80 (`.lake/verified-opt/wait-frame35-load.log`).
+- **Sparse:** CPU 184 was 0% busy at selection, 86% by the runner's before sample and 8% after. The load average went from 68 to 58. The carried-over ratios are 0.005 low: check24 is 0.921× (0.926× in frame 33) and blk 0.901× (0.906×). The ratio between them, 0.978× by geomean, is the same as in frame 33.
+- **Dense:** CPU 113 was 0.5% busy before and 12% after, and the load average went from 52 to 89. Check24 is 1.813× (1.811× in frame 34) and blk 1.394× (1.392×). Track 3 iteration 4 is 1.712× (1.721×, 0.5% low). Track 4's total is 14.27 s.
+
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
