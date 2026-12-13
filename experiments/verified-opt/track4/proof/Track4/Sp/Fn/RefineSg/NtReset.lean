@@ -59,6 +59,7 @@ structure NtR (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
   r9 : s.regs.r9.toBitVec.setWidth 16 = BitVec.ofInt 16 V.st1
   fresh : ∀ i < P.mc1, V.mk1 i < V.st1
+  s40 : BitVec.ofInt 64 (V.fr .s40) = P.p2
 
 /-- **The stamp overflow `L40bcb0`** (1195): `vmark1_val` holds `32001` (the old stamp was
 `32000`); `Rep` of the values before the store. -/
@@ -71,6 +72,7 @@ structure NtOv (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V :
   rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * split)
   code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
   ov : V.st1 = 32000
+  s40 : BitVec.ofInt 64 (V.fr .s40) = P.p2
 
 /-- The body but the return-address slot and `vmark1` (`memset`'s frame). -/
 def MsR (P : RP) (V : BV) : Mem 64 → Prop :=
@@ -109,6 +111,7 @@ structure MsK (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   rdi : s.regs.rdi.toBitVec = P.pm1
   rsi : s.regs.rsi.toBitVec.setWidth 8 = (0 : UInt8).toBitVec
   rdx : s.regs.rdx.toBitVec.toNat = 2 * P.mc1
+  s40 : BitVec.ofInt 64 (V.fr .s40) = P.p2
 
 section
 variable [WellFormedLayout refineSgProg]
@@ -183,13 +186,14 @@ theorem nr_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
     kstep 0
     tactic =>
     exact .done _ (Or.inr ⟨rfl, ⟨⟨hP.at_.mach.rsp, hP.at_.mach.df, hP.at_.mach.rom.1, hab1⟩,
-      hP.at_.fr, hm1'⟩, hP.rep, ⟨hregs.lab, hregs.ptn, hregs.level⟩, hP.lt, hP.rbp, hP.code, hov⟩)
+      hP.at_.fr, hm1'⟩, hP.rep, ⟨hregs.lab, hregs.ptn, hregs.level⟩, hP.lt, hP.rbp, hP.code, hov, hP.s40⟩)
   · have hout : ∀ fl' : StatusFlags, NtR t P st split { V with st1 := V.st1 + 1 }
         { s with dmem := dm1, status := fl' } := fun _ =>
       ⟨⟨⟨hP.at_.mach.rsp, hP.at_.mach.df, hP.at_.mach.rom.1, hab1⟩, hP.at_.fr, hm1⟩,
         rep_st1 hP.rep _ (by omega) (by omega) (by omega), ⟨hregs.lab, hregs.ptn, hregs.level⟩,
         hP.lt, hP.rbp, hP.code, hr9,
-        fun i hi => Int.lt_of_le_of_lt (hP.rep.marks.mk1 i hi).2 (by show V.st1 < V.st1 + 1; omega)⟩
+        fun i hi => Int.lt_of_le_of_lt (hP.rep.marks.mk1 i hi).2 (by show V.st1 < V.st1 + 1; omega),
+        hP.s40⟩
     by_cases h9 : V.st1 = 31999
     · rw [decide_eq_true h9, decide_eq_false (show ¬ V.st1 < 31999 by omega)]
       sym =>
