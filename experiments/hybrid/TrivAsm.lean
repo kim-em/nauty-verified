@@ -1,12 +1,13 @@
 import TrivBlocksA
 import TrivOuter
-import TrivSpec
+import TrivSpecProof
 
 /-!
 # `refine_trivial.S` implements `RefineTrivial.onBytes`
 
 `ctx_spec` runs the routine from its entry (`blk_entry`, then the cell walk `outer`
-with the splitter row `lab[split1]`) and gives `CtxSpec`.
+with the splitter row `lab[split1]`) and gives `CtxSpec`; `triv_native_of_ctx`
+turns it into the byte-level contract `TrivNative` of the linked routine.
 -/
 
 namespace NautyVerified.Hybrid.TrivAsm
@@ -50,5 +51,9 @@ theorem ctx_spec [Kraken.WellFormedLayout triv] : CtxSpec := by
      by rw [hdf0], by rw [hmd0]; exact himg⟩
   have hwf : Wf E.P st := ⟨hD.lab, hptn, hD.last, hcnt, hD.longcode⟩
   exact outer h (by omega) ra hret (E.P.n + 1) st 0 0 d0 st' O hwf (by omega) hD.n_pos hrun
+
+/-- `refine_trivial.S`, linked anywhere, implements `RefineTrivial.onBytes`. -/
+theorem triv_native [Kraken.WellFormedLayout trivProgram] : TrivNative trivProgram.toExecutable :=
+  triv_native_of_ctx ctx_spec
 
 end NautyVerified.Hybrid.TrivAsm
