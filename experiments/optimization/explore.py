@@ -122,7 +122,8 @@ def build(variant, rewrites, compcert, includes, work, out, passes=""):
     subprocess.run([sys.executable, ROOT / "scripts/align_functions.py", work / f"{variant}.s"], check=True)
     cc = os.environ.get("CC", "cc")
     subprocess.run([cc, "-c", f"{variant}.s", "-o", f"{variant}.o"], cwd=work, check=True)
-    subprocess.run([cc, "-O2", "-I", ROOT / "c/harness", "-c", ROOT / "c/harness/io_stdio.c",
+    shim = Path(os.environ.get("NV_SHIM", ROOT / "c/harness/io_stdio.c"))
+    subprocess.run([cc, "-O2", "-I", ROOT / "c/harness", "-c", shim,
                     "-o", "io_stdio.o"], cwd=work, check=True)
     subprocess.run([cc, "-no-pie", "-o", variant, f"{variant}.o", "io_stdio.o",
                     compcert / "runtime/libcompcert.a"], cwd=work, check=True)

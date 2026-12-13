@@ -11,6 +11,7 @@ import NautyVerified.Spec.VSet
 import NautyVerified.Exec.Cop
 import NautyVerified.Program.Dense
 import NautyVerified.Program.Env
+import NautyVerified.Program.IOBlocks
 import NautyVerified.Program.Sparse
 import NautyVerified.Word.Machine
 import NautyVerified.Proofs.Nextelement.Leftbit
@@ -201,8 +202,9 @@ import NautyVerified.Proofs.Harness.Spec
 import NautyVerified.Proofs.Search.Node.Firstpathnode
 import NautyVerified.Proofs.Search.Node.Othernode
 import NautyVerified.Proofs.Search.Node.Env
-import NautyVerified.Proofs.Harness.IO
 import NautyVerified.Proofs.Harness.Syntax
+import NautyVerified.Proofs.Harness.IOEnv
+import NautyVerified.Proofs.Harness.Rd
 import NautyVerified.Proofs.Search.Ops
 import NautyVerified.Proofs.Search.Node.Fields
 import NautyVerified.Proofs.Search.Node.Tc
@@ -439,12 +441,14 @@ import NautyVerified.Proofs.Sparsenauty.Scan
 import NautyVerified.Proofs.Sparsenauty.Satisfies
 import NautyVerified.Proofs.Sparsenauty.Nauty
 import NautyVerified.Statement.SparseOf
-import NautyVerified.Proofs.SparseHarness.Spec
+import NautyVerified.Proofs.SparseHarness.Base
 import NautyVerified.Proofs.SparseHarness.Syntax
+import NautyVerified.Proofs.SparseHarness.PutNil
+import NautyVerified.Proofs.SparseHarness.IOCalls
+import NautyVerified.Proofs.SparseHarness.Stats
 import NautyVerified.Proofs.SparseHarness.Fields
 import NautyVerified.Proofs.SparseHarness.SgInit
 import NautyVerified.Proofs.SparseHarness.Deg
-import NautyVerified.Proofs.SparseHarness.Edge
 import NautyVerified.Proofs.SparseHarness.Rows
 import NautyVerified.Proofs.SparseHarness.Layout
 import NautyVerified.Proofs.SparseHarness.Opts

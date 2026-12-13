@@ -1,5 +1,6 @@
 import NautyVerified.Statement.SparseOf
 import NautyVerified.Statement.SparseCorollaries
+import NautyVerified.Proofs.SparseHarness.Main
 import NautyVerified.Build.SparseBackendRun
 
 /-!
@@ -12,12 +13,37 @@ terminates and writes exactly the text `render (expectedSparse G)`: the
 generators, canonical labelling, orbits, canonical graph and statistics, one
 decimal per line. The assembly witness is shared by all inputs.
 
+The program's only external calls are the trusted block shim's
+`nv_sysread(buf, cap)` (`read(0, buf, cap)`) and `nv_syswrite(buf, len)`
+(`len` bytes from `buf` to standard output), modelled by `xi`
+(`Statement/IOModel.lean`). It sees the shim's buffers only through volatile
+byte loads and stores, which the trace records with the global and offset
+accessed; `Cells` follows the bytes of those buffers that the trace
+determines.
+
 A behaviour is consistent with `ins` (`Consistent ins`) when there is one
-input text of `ins` such that the results of its `nv_getc` calls, in order,
-are a prefix of the bytes of the text followed by -1 (end of input), and every
-read of `nauty_kill_request` returns 0. An input text of `ins`
-(`InputText ins`) is a sequence of bytes in which the numbers `ins` appear in
-order, as C's `scanf("%ld")` reads them:
+input text `s` of `ins` and one way `cs` that `read(2)` can deliver it
+(`Chunks s cs`: nonempty chunks of at most `nvCap` bytes whose concatenation
+is `s`) such that every finite part of its trace agrees with them, event by
+event (`inRun`):
+
+* every `nv_sysread(buf, cap)` returns the length of the next chunk (at most
+  `cap`), or 0 once the text is exhausted, and the chunk's bytes are then the
+  bytes at `buf`;
+* every volatile byte load of a byte the trace has determined (delivered by
+  `read` or stored by the program) returns that byte; a load of an unknown
+  byte may return anything;
+* every other volatile load returns 0 (the only one is of nauty's
+  `nauty_kill_request`: nothing asks nauty to stop).
+
+What the behaviour writes (`writes t`) is, for each `nv_syswrite(buf, len)`,
+the `len` bytes at `buf` as the program's byte stores last set them. A byte
+nothing stored, and any event outside this protocol, contributes `junk`
+(256, not a byte), so `writes t = render (expectedSparse G)` says every output byte
+is justified by the trace.
+
+An input text of `ins` (`InputText ins`) is a sequence of bytes in which the
+numbers `ins` appear in order, as C's `scanf("%ld")` reads them:
 
 * before each number, any amount of white space: space, `\t`, `\n`, `\v`,
   `\f`, `\r`;
@@ -30,11 +56,19 @@ order, as C's `scanf("%ld")` reads them:
 The values are those of `ins`, which the encoding keeps well inside the range
 of `long`. The text `render ins`, one decimal per line, is one such text
 (`Proofs.IO.inputText_render`).
+
+Two companion theorems, as for the dense program:
+`sparsenauty_shim_calls_ok`, every consistent behaviour calls the shim only
+as the shim accepts (`SysOK`); and `sparsenauty_reference_exists`
+(non-vacuity): for every input text of `ins` and every chunking of it, the
+binary has a behaviour consistent with `ins` with that very chunking,
+terminating with 0 and writing `render (expectedSparse G)`.
 -/
 
 namespace NautyVerified.Statement
 
 open CompCert4Lean CompCert4Lean.Common.Behaviors
+
 open Hex.GraphIso
 
 theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
@@ -42,14 +76,32 @@ theorem sparsenauty_binary_correct {n k : Nat} (G : Sparse.Colored n k) (hn : 0 
     {tp : X86.Asm.program} (hc : SparseCompiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G) :=
-  have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
-    have : maxN = 65536 := rfl
-    simp only [Spec.SearchInf.nautyInfinity]; omega
-  sparsenauty_binary_correct_of G hn hmax hk hins hc _ (sparse_gensWords_emitted G)
-    (Proofs.Search.emWordsG (Proofs.Sparsenauty.graphOf G))
-    (Proofs.Search.emLawOffG (Proofs.Search.sparseSteps _))
-    (Proofs.Search.emLawFirstG (Proofs.Search.sparseSteps _))
-    (Proofs.Sparsenauty.sparse_emWords_root G hn hn')
+  sparsenauty_binary_correct_of Proofs.SparseHarness.sparse_main_ok G hn hmax hk hins hc
+
+/-- Every behaviour of the sparse binary consistent with `ins` calls the shim
+only as it accepts: `nv_sysread(nv_inbuf, NV_CAP)` and
+`nv_syswrite(nv_outbuf, len)` with `0 ≤ len ≤ NV_CAP`. -/
+theorem sparsenauty_shim_calls_ok {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
+    (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
+    {tp : X86.Asm.program} (hc : SparseCompiled tp) :
+    ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧
+        SysOK Source.sparse.id.nv_inbuf Source.sparse.id.nv_outbuf t :=
+  sparsenauty_shim_calls_ok_of Proofs.SparseHarness.sparse_main_ok G hn hmax hk hins hc
+
+/-- Non-vacuity: for every input text `s` of `ins` and every way `cs` that
+`read(2)` can deliver it, the sparse binary has a behaviour that terminates
+with 0, agrees with `cs` (so is consistent with `ins`), and writes
+`render (expectedSparse G)`. -/
+theorem sparsenauty_reference_exists {n k : Nat} (G : Sparse.Colored n k) (hn : 0 < n)
+    (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : SparseEncodes G ins)
+    {tp : X86.Asm.program} (hc : SparseCompiled tp) :
+    ∀ s cs, InputText ins s → Chunks s cs → ∃ t,
+      program_behaves (X86.Asm.semantics Build.config xi tp) (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      (inRun ⟨Cells.none, cs⟩ t).isSome ∧
+      Consistent ins (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      writes t = render (expectedSparse G) :=
+  sparsenauty_reference_exists_of Proofs.SparseHarness.sparse_main_ok G hn hmax hk hins hc
 
 private theorem exists_ok_of_resOK {α : Type} {r : Common.Errors.res α}
     (h : Source.resOK r = true) : ∃ a, r = .OK a := by

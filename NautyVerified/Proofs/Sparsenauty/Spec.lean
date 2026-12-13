@@ -51,13 +51,12 @@ open Hex.GraphIso Hex.GraphIso.Nauty
 attribute [local instance] NautyEnv.sparse
 
 namespace Block
-def options : block := PArith.BinPos.Pos.of_nat 139
-def emitGenerator : block := PArith.BinPos.Pos.of_nat 234
-def dummyfile : block := PArith.BinPos.Pos.of_nat 306
-def main : block := PArith.BinPos.Pos.of_nat 93
-def sparsenauty : block := PArith.BinPos.Pos.of_nat 31
-def nvRead : block := PArith.BinPos.Pos.of_nat 357
-def nvWrite : block := PArith.BinPos.Pos.of_nat 2
+def options : block := PArith.BinPos.Pos.of_nat 344
+def emitGenerator : block := PArith.BinPos.Pos.of_nat 179
+def dummyfile : block := PArith.BinPos.Pos.of_nat 17
+def main : block := PArith.BinPos.Pos.of_nat 87
+def sparsenauty : block := PArith.BinPos.Pos.of_nat 28
+def nvRead : block := PArith.BinPos.Pos.of_nat 360
 def dispatchSparse : block := PArith.BinPos.Pos.of_nat 326
 end Block
 
@@ -70,8 +69,6 @@ kernel_rfl find_dummyfile :
 kernel_rfl find_main : Genv.find_symbol sparseGe.genv_genv sparse.id.main = some Block.main
 kernel_rfl find_sparsenauty :
   Genv.find_symbol sparseGe.genv_genv sparse.id.sparsenauty = some Block.sparsenauty
-kernel_rfl find_nvRead : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_read = some Block.nvRead
-kernel_rfl find_nvWrite : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_write = some Block.nvWrite
 kernel_rfl find_dispatchSparse :
   Genv.find_symbol sparseGe.genv_genv sparse.id.dispatch_sparse = some Block.dispatchSparse
 kernel_rfl funct_sparsenauty :

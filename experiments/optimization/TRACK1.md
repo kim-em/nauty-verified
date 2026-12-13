@@ -2145,3 +2145,94 @@ byte-identical to the measured builds. Their outputs match `guard-br-*` on 214 o
 | --- | --- | --- |
 | `.lake/guard-ce-dense/dense` | `2fbb62aadf9402c58baf2337d9e3d4a4ed66660fe70d007a120b769ba5fc3436` | 1.095 / 1.070 |
 | `.lake/guard-ce-sparse/sparse` | `9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984` | 1.063 / 1.080 |
+
+### cheapautom early exit: `chexit` (4f8c5f2, proved and guarded, tag `chx`)
+
+The cha1 change, in dense `cheapautom` and sparse `cheapautom_sg` together, because their
+bodies and allocation certificate are shared. The proofs are `Proofs/Cheapautom/Syntax.lean`
+(8a9b57a) and `Loop.lean` with `go_gap` and `wp_exit` (ecf5808). `cheapautomSpec` is unchanged.
+Both guards pass. `.lake/guard-chx-axioms.log`, which `guards.sh` now writes, lists the axioms of
+all 11 end-to-end theorems in `scripts/check_trust.lean`: [propext, Classical.choice,
+Quot.sound]. The ce frame's equivalent is `.lake/axioms-ce.log`, from a rebuild at 254e75e in
+the worktree `opt-track1-axce`. Outputs match the ce guards on 214 of 214 inputs.
+
+| ELF | sha256 | Cycles vs ce, 5 rounds | Instructions |
+| --- | --- | --- | --- |
+| `.lake/guard-chx-sparse/sparse` | `faae10294de681e76f46445c79043ac16970065468ae62f092a7cbdbc5d2939f` | 1.033 / 1.023 | 1.025 / 1.017 |
+| `.lake/guard-chx-dense/dense` | `24a4eb4bfbc93d9878858b60100bb499ad38cfbab096b1394773138d40f4f623` | 1.009 / 1.006 | 1.007 / 1.004 |
+
+## Block-shim I/O: `blk` (decision 6 = d, proved and guarded, tag `blk`)
+
+The trusted shim no longer buffers. All buffering, end-of-input handling, number parsing and
+number formatting is verified C in `c/harness/nv_io.c`: `nv_read`, `nv_read_ints`, `nv_put`,
+`nv_put_ints` and `nv_flush`. The input cursor is a packed `long`, and the output position is
+passed and returned, so no I/O state lives in memory. `dense_main.c` and `sparse_main.c` call
+these directly, and flush once per generator and at the end. The statements of
+`densenauty_binary_correct` and `sparsenauty_binary_correct` are unchanged as text, but the
+definitions under them changed. In `Statement/IOModel.lean`, the models of `nv_sysread` and
+`nv_syswrite` replace those of `nv_getc` and `nv_putc`. In `Statement/Harness.lean`:
+- `writes` folds `outStep` over the volatile byte stores to `nv_outbuf` and the `nv_syswrite`
+  events.
+- `Consistent` says that some input text `s` of `ins`, delivered by `read(2)` in some chunks
+  `cs` (`Chunks`: nonempty, each at most `nvCap`), agrees with every finite part of the trace.
+- `SysOK` is the shim-call condition.
+- An unwritten or unknown output byte, or a malformed `nv_syswrite`, contributes the byte
+  `junk` = 256. No real byte has that value, so `writes t = render …` cannot hold vacuously.
+
+Two new end-to-end theorems per variant, both in `scripts/check_trust.lean`:
+- `densenauty_shim_calls_ok` / `sparsenauty_shim_calls_ok`: every consistent behaviour of the
+  binary terminates with 0 and satisfies `SysOK nv_inbuf nv_outbuf t`. Every `nv_sysread`
+  event names `nv_inbuf` at offset 0 with cap = `nvCap`. Every `nv_syswrite` event names
+  `nv_outbuf` at offset 0 with 0 ≤ len ≤ `nvCap`. So the shim's status-4 exit is
+  unreachable.
+- `densenauty_reference_exists` / `sparsenauty_reference_exists` (non-vacuity): for every input
+  text `s` of `ins` and every chunking `cs` of it, the binary has a behaviour that terminates
+  with 0, whose trace passes `inRun ⟨Cells.none, cs⟩`, that is `Consistent`, and whose
+  `writes` is `render (expected G)`.
+
+Proofs:
+- `Proofs/IO/*`: the contracts in `Block.lean`, then BlockIn, BlockOut, Token, Read*, Write*.
+- `Statement/Compose.lean`, `DenseOf.lean`, `SparseOf.lean`: the step from the existential
+  reference execution to every behaviour.
+- `Proofs/Harness/*` (dense `main_ok`) and `Proofs/SparseHarness/*` (`sparse_main_ok`).
+- The C units, snapshots and certificates were regenerated. `NautyVerified/Program/IOBlocks.lean`
+  holds the buffer blocks.
+
+| Check | Result |
+| --- | --- |
+| Guards (`.lake/guard-blk-dense.log`, `.lake/guard-blk-sparse.log`) | both pass |
+| Axioms (`.lake/guard-blk-axioms.log`) | [propext, Classical.choice, Quot.sound] for all 15 end-to-end theorems, including the four new ones |
+| `scripts/check_trust.sh` (`.lake/blk/check-trust-blk.log`) | passed: 900481 constants, only the three standard axioms |
+| Outputs vs chx (`.lake/blk/cmp-blk.log`) | stdout, stderr and status agree on 214 of 214 inputs per variant |
+| Edge cases (empty, `abc`, `-0`, `0`, `3 0 0`, a leading `+`, input piped in 7-byte pieces) | agree with chx |
+
+| ELF | sha256 | Instructions vs chx, 5 rounds (total / paired geomean) | Cycles | User time |
+| --- | --- | --- | --- | --- |
+| `.lake/guard-blk-sparse/sparse` | `2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770` | 1.099 / 1.126 | 1.120 / 1.130 | 1.106 / 1.043 |
+| `.lake/guard-blk-dense/dense` | `8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140` | 1.009 / 1.025 | 1.016 / 1.030 | 1.015 / 1.029 |
+
+The dense total is below the 1.02 threshold. The change was approved for trust regardless of
+speed.
+
+The trusted base changed in one file:
+- **Before:** `c/harness/io_stdio.c` provided `nv_getc` and `nv_putc`. It kept 64 KiB stdio-like
+  input and output buffers, an EOF flag, and an `atexit` flush. `nv_fail` flushed the output and
+  then exited with 2.
+- **After:** `c/harness/io_stdio.c` provides only these:
+  - the two `NV_CAP`-byte buffers `nv_inbuf` and `nv_outbuf`;
+  - `nv_sysread(buf, cap)`: `read(0, nv_inbuf, cap)`, retried on EINTR;
+  - `nv_syswrite(buf, len)`: writes `nv_outbuf[0..len)`, continuing after short writes and
+    EINTR;
+  - `nv_fail`: writes the message to stderr and calls `_exit(2)`, without flushing.
+
+  Exit statuses: 2 on malformed input; 3 when `read` or `write` fails (and when the stderr write
+  in `nv_fail` fails); 4 for a call with the wrong buffer or with cap/len outside
+  0..`NV_CAP`, which `*_shim_calls_ok` proves never happens.
+
+New trusted surface, the volatile-buffer assumption: the verified program sees the buffers as
+`extern volatile` and touches them only by byte volatile loads and stores, which CompCert
+records as events. Those buffers behave as ordinary memory shared with `read(2)` and
+`write(2)`. `writes` and `Consistent` read the events under exactly this assumption.
+
+`nv_io.c` was already in the verified part before this change, as was the grammar
+(`InputText`, unchanged).

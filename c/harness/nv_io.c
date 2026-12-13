@@ -1,56 +1,177 @@
-/* nv_read and nv_write in the verified program, over the shim's byte calls
-   (nv_sys.h). Neither function keeps state or uses memory: everything is in
-   temporaries, so their only effect is the trace of nv_getc and nv_putc
-   calls. The locals reuse names the stock program already has (see
-   NautyVerified/Source/DenseKeys.lean), so that this unit's only new
-   identifiers are the shim's three functions. */
+/* nv_read, nv_read_ints, nv_put, nv_put_ints and nv_flush in the verified
+   program (see nv_io.h), over the shim's buffers and block calls (nv_sys.h).
+
+   The input cursor st holds the position in nv_inbuf in bits 32..47 and the
+   length of nv_inbuf's contents in bits 48..63; nv_read puts the number it
+   read in bits 0..31. A number is white space, an optional sign and decimal
+   digits; the one byte after it is consumed. */
 #include "nv_io.h"
 #include "nv_sys.h"
 
-/* Skip whitespace, read an optional sign and decimal digits, and consume the
-   one byte after the number. */
-long nv_read(void) {
+long nv_read(long st) {
+  unsigned long u, v;
+  long pos, len;
   int c, k;
-  unsigned long v;
+  u = (unsigned long)st;
+  pos = (long)((u >> 32) & 65535UL);
+  len = (long)(u >> 48);
   k = 0;
   v = 0;
-  c = nv_getc();
-  while (c == ' ' || (c >= 9 && c <= 13)) c = nv_getc();
+  for (;;) {
+    if (pos == len) {
+      len = nv_sysread(nv_inbuf, NV_CAP);
+      pos = 0;
+      if (len <= 0) nv_fail();
+    }
+    c = nv_inbuf[pos];
+    pos++;
+    if (!(c == ' ' || (c >= 9 && c <= 13))) break;
+  }
   if (c == '-' || c == '+') {
     k = c == '-';
-    c = nv_getc();
+    if (pos == len) {
+      len = nv_sysread(nv_inbuf, NV_CAP);
+      pos = 0;
+      if (len <= 0) nv_fail();
+    }
+    c = nv_inbuf[pos];
+    pos++;
   }
-  if (c < '0' || c > '9') nv_fail();
-  while (c >= '0' && c <= '9') {
+  if ((unsigned int)(c - '0') > 9U) nv_fail();
+  for (;;) {
     v = v * 10 + (unsigned long)(c - '0');
-    c = nv_getc();
+    if (pos == len) {
+      len = nv_sysread(nv_inbuf, NV_CAP);
+      pos = 0;
+      if (len <= 0) { len = 0; break; }
+    }
+    c = nv_inbuf[pos];
+    pos++;
+    if ((unsigned int)(c - '0') > 9U) break;
   }
-  if (k) return (long)(0UL - v);
-  return (long)v;
+  if (k) v = 0UL - v;
+  return (long)(((unsigned long)len << 48) | ((unsigned long)pos << 32) | (v & 4294967295UL));
 }
 
-/* The decimal form of x and a newline. The magnitude's digits are first
-   collected in reverse in v (cnt of them; v < 10^19 fits), then written. */
-void nv_write(long x) {
-  unsigned long w, v;
-  int cnt;
+/* nv_read's loop over n numbers, storing each (as an int) in a[j]. */
+long nv_read_ints(long st, int *a, long n) {
+  unsigned long u, v;
+  long pos, len, j;
+  int c, k;
+  u = (unsigned long)st;
+  pos = (long)((u >> 32) & 65535UL);
+  len = (long)(u >> 48);
+  for (j = 0; j < n; j++) {
+    k = 0;
+    v = 0;
+    for (;;) {
+      if (pos == len) {
+        len = nv_sysread(nv_inbuf, NV_CAP);
+        pos = 0;
+        if (len <= 0) nv_fail();
+      }
+      c = nv_inbuf[pos];
+      pos++;
+      if (!(c == ' ' || (c >= 9 && c <= 13))) break;
+    }
+    if (c == '-' || c == '+') {
+      k = c == '-';
+      if (pos == len) {
+        len = nv_sysread(nv_inbuf, NV_CAP);
+        pos = 0;
+        if (len <= 0) nv_fail();
+      }
+      c = nv_inbuf[pos];
+      pos++;
+    }
+    if ((unsigned int)(c - '0') > 9U) nv_fail();
+    for (;;) {
+      v = v * 10 + (unsigned long)(c - '0');
+      if (pos == len) {
+        len = nv_sysread(nv_inbuf, NV_CAP);
+        pos = 0;
+        if (len <= 0) { len = 0; break; }
+      }
+      c = nv_inbuf[pos];
+      pos++;
+      if ((unsigned int)(c - '0') > 9U) break;
+    }
+    if (k) v = 0UL - v;
+    a[j] = (int)v;
+  }
+  return (long)(((unsigned long)len << 48) | ((unsigned long)pos << 32));
+}
+
+/* The decimal form of x and a newline at nv_outbuf[pos..]: the sign, then
+   the len digits of the magnitude w (counted first, then stored from the
+   last). At most 21 bytes, so a position above NV_CAP - 24 is written out
+   first. */
+int nv_put(int pos, long x) {
+  unsigned long w, t;
+  int len, i;
+  if (pos > NV_CAP - 24) {
+    nv_syswrite(nv_outbuf, pos);
+    pos = 0;
+  }
   if (x < 0) {
-    nv_putc('-');
+    nv_outbuf[pos] = '-';
+    pos++;
     w = 0UL - (unsigned long)x;
   } else {
     w = (unsigned long)x;
   }
-  v = 0;
-  cnt = 0;
-  do {
-    v = v * 10 + w % 10;
-    w = w / 10;
-    cnt++;
-  } while (w != 0);
-  while (cnt > 0) {
-    nv_putc((int)('0' + v % 10));
-    v = v / 10;
-    cnt--;
+  len = 1;
+  t = 10;
+  while (len < 19 && w >= t) {
+    t = t * 10;
+    len++;
   }
-  nv_putc('\n');
+  i = pos + len;
+  nv_outbuf[i] = '\n';
+  do {
+    i--;
+    nv_outbuf[i] = (unsigned char)('0' + w % 10);
+    w = w / 10;
+  } while (i > pos);
+  return pos + len + 1;
+}
+
+/* nv_put's body for each of a[0..n). */
+int nv_put_ints(int pos, int *a, long n) {
+  unsigned long w, t;
+  int len, i;
+  long x, j;
+  for (j = 0; j < n; j++) {
+    x = a[j];
+    if (pos > NV_CAP - 24) {
+      nv_syswrite(nv_outbuf, pos);
+      pos = 0;
+    }
+    if (x < 0) {
+      nv_outbuf[pos] = '-';
+      pos++;
+      w = 0UL - (unsigned long)x;
+    } else {
+      w = (unsigned long)x;
+    }
+    len = 1;
+    t = 10;
+    while (len < 19 && w >= t) {
+      t = t * 10;
+      len++;
+    }
+    i = pos + len;
+    nv_outbuf[i] = '\n';
+    do {
+      i--;
+      nv_outbuf[i] = (unsigned char)('0' + w % 10);
+      w = w / 10;
+    } while (i > pos);
+    pos = pos + len + 1;
+  }
+  return pos;
+}
+
+void nv_flush(int pos) {
+  if (pos > 0) nv_syswrite(nv_outbuf, pos);
 }

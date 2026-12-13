@@ -83,7 +83,7 @@ def dorefFn : Common.Values.block := PArith.BinPos.Pos.of_nat 128
 def permsetFn : Common.Values.block := PArith.BinPos.Pos.of_nat 306
 def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 247
 /-- naugraph.c's `naugraph_freedyn` (the dispatch table's `freedyn`). -/
-def naugraphFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 281
+def naugraphFreedyn : Common.Values.block := PArith.BinPos.Pos.of_nat 285
 end Block
 
 kernel_rfl find_getcanon : Genv.find_symbol ge.genv_genv dense.id.«nauty:getcanon» = some Block.getcanon

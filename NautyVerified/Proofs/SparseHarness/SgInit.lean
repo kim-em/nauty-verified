@@ -21,7 +21,6 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Harness (pi)
 open NautyVerified.Proofs.Sparse (sgTy lval_v lval_w lval_e lval_d lval_vlen lval_dlen lval_elen)
 
 /-- `SG_INIT(x)`, through the temporaries `t1` to `t5`. -/
@@ -55,10 +54,10 @@ abbrev sgInitT (x t1 t2 t3 t4 t5 : ident) : statement :=
     (sk .Sbreak))
 
 theorem sgInit_eq :
-    sgInit = sgInitT sparse.id.sg (idOf 709) (idOf 710) (idOf 711) (idOf 712) (idOf 713) := rfl
+    sgInit = sgInitT sparse.id.sg (idOf 710) (idOf 711) (idOf 712) (idOf 713) (idOf 714) := rfl
 
 theorem cgInit_eq :
-    cgInit = sgInitT sparse.id.canong (idOf 714) (idOf 715) (idOf 716) (idOf 717) (idOf 718) := rfl
+    cgInit = sgInitT sparse.id.canong (idOf 715) (idOf 716) (idOf 717) (idOf 718) (idOf 719) := rfl
 
 /-- The slots after `SG_INIT`: `v`, `d`, `e`, `w` are `NULL`, the lengths 0. -/
 def initVals (vals : Nat → Option val) (i : Nat) : Option val :=

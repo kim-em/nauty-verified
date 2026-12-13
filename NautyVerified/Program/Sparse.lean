@@ -565,6 +565,7 @@ end SparseEnv
 
 /-- The sparse program's blocks. -/
 @[reducible] def NautyEnv.sparse : NautyEnv sparseGe where
+  outbuf := sparse.id.nv_outbuf
   nextelement := SparseBlock.nextelement
   leftbit := SparseBlock.leftbit
   nautilBit := SparseBlock.nautilBit

@@ -1,17 +1,21 @@
 import NautyVerified.Proofs.Harness.Phases
 import NautyVerified.Proofs.Harness.Facts
 import NautyVerified.Statement.Dense
+import NautyVerified.Statement.DenseOf
 
 /-!
 # `dense_main`'s `main`, relative to `densenautySpec`
 
-`main_satisfies`: from the program's initial memory, reading the numbers
-`ins` that encode `G` (`Statement.Encodes`: each edge once, in one
-orientation, so the edge count fits in an `int`) through the segments
-`W 0, W 1, ...` of the input (`IO.SegsFor`), `main` returns 0 with a trace
-whose reads are those segments and whose writes are `Statement.expected G`, given that
+`main_satisfies`: from the program's initial memory, reading an input text
+`s` of the numbers `ins` that encode `G` (`Statement.Encodes`: each edge
+once, in one orientation, so the edge count fits in an `int`), delivered in
+the chunks `cs`, `main` meets `Statement.mainSpecB`: it returns 0 with a
+trace that passes `inRunS` from `cs`, makes only accepted shim calls
+(`SysOK`) and writes `render (Statement.expected G)`, given that
 `densenauty` satisfies `densenautySpec` for the generators `gens` whose
-words are `expected`'s first block. The facts about HexGraphIso's result that
+words are `expected`'s first block. The input part of the trace writes
+nothing (`neutral_of_in`); the rest is the search's and output's events
+(`searchEv_inRunS`, `searchEv_sysOK`). The facts about HexGraphIso's result that
 the output loops need (`ResultFacts G`) are `resultFacts`.
 -/
 
@@ -97,54 +101,55 @@ theorem length_edges_lt {n : Nat} (es : List (Fin n × Fin n)) (hnd : es.Nodup)
   have : n * (n - 1) ≤ 65536 * 65535 := Nat.mul_le_mul hmax (by omega)
   omega
 
-/-- Every event of `t` is a call of `nv_read` or `nv_write` (so `t` has no
-volatile loads). -/
-def IOOnly (t : trace) : Prop :=
-  ∀ ev ∈ (show List event from t), ∃ name args res, ev = .Event_syscall name args res
+open NautyVerified.Proofs.IO (InOnly SysOK inRunS Neutral OutOnly packSt lo32)
 
-/-- `main` from the initial memory, reading the numbers `ins` through the
-segments `W 0, W 1, ...`. -/
-def mainSpec {n k : Nat} (G : Colored n k) (ins : List Int) (W : Nat → List Int) : FunSpec where
-  pre args m := args = [] ∧ Genv.init_mem Init.prog = some m
-  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = (IO.segsAt W 0 ins.length).map some ∧
-    Statement.writes t = Statement.render (Statement.expected G) ∧ Statement.VloadsZero t
+/-- An input trace leaves the output alone when the buffers differ. -/
+theorem neutral_of_in {ib ob : ident} (hne : ib ≠ ob) {t : trace} (hok : SysOK ib ib t)
+    (hin : InOnly t) : ∀ e ∈ (show List event from t), Neutral ob e := by
+  intro e he
+  rcases hin e he with ⟨c, id, ofs, ev, rfl⟩ | ⟨args, res, rfl⟩
+  · exact .inl ⟨c, id, ofs, ev, rfl⟩
+  · have h := (hok _ he _ _ _ rfl).1 rfl
+    subst h
+    exact .inr ⟨ib, Ptrofs.zero, _, res, rfl, hne⟩
 
-theorem Reads.ioOnly {W : Nat → List Int} {o : Nat} {t : trace} {l : List Int} (h : Reads W o t l) :
-    IOOnly t := by
-  induction h with
-  | nil => intro ev hev; exact absurd hev (by simp)
-  | cons x _ _ ih =>
-    intro ev hev
-    have hev' : ev ∈ List.map IO.getcEvI _ ++ _ := hev
-    rcases List.mem_append.1 hev' with h | h
-    · obtain ⟨b, -, rfl⟩ := List.mem_map.1 h
-      exact ⟨_, _, _, rfl⟩
-    · exact ih ev h
+/-- An input trace makes no `nv_syswrite` call. -/
+theorem sysOK_of_in {ib ob : ident} {t : trace} (hok : SysOK ib ib t) (hin : InOnly t) :
+    SysOK ib ob t := by
+  intro e he name args res hev
+  refine ⟨(hok e he name args res hev).1, fun hw => ?_⟩
+  subst hev hw
+  rcases hin _ he with ⟨_, _, _, _, h⟩ | ⟨_, _, h⟩
+  · cases h
+  · simp only [event.Event_syscall.injEq] at h
+    exact absurd h.1 IO.nameSyswrite_ne_sysread
 
-theorem Putcs.ioOnly {t : trace} {bs : List Nat} (h : IO.Putcs t bs) : IOOnly t := by
-  induction h with
-  | nil => intro ev hev; exact absurd hev (by simp)
-  | cons b r _ ih =>
-    intro ev hev
-    rcases List.mem_cons.1 hev with rfl | h
-    · exact ⟨_, _, _, rfl⟩
-    · exact ih ev h
+/-- The search's and output's events. -/
+abbrev OutEv (ob : ident) (e : event) : Prop :=
+  (∃ id ofs, e = .Event_vload .Mint32 id ofs (.EVint Lib.Integers.Int.zero)) ∨ OutOnly ob [e]
 
-theorem Writes.ioOnly {t : trace} {l : List Int} (h : Writes t l) : IOOnly t := by
-  induction h with
-  | nil => intro ev hev; exact absurd hev (by simp)
-  | cons x hp _ ih =>
-    intro ev hev
-    have hev' : ev ∈ (_ : List event) ++ _ := hev
-    rcases List.mem_append.1 hev' with h | h
-    · exact (Putcs.ioOnly hp) ev h
-    · exact ih ev h
+theorem searchEv_inRunS {ob : ident} : ∀ {t : List event}, (∀ e ∈ t, OutEv ob e) →
+    ∀ σ, ∃ σ', inRunS σ (show trace from t) = some σ'
+  | [], _, σ => ⟨σ, rfl⟩
+  | e :: t, h, σ => by
+    have h1 : ∃ σ1, IO.inStepS σ e = some σ1 := by
+      rcases h e List.mem_cons_self with ⟨id, ofs, rfl⟩ | ho
+      · exact ⟨σ, by simp [IO.inStepS, Statement.inStep]⟩
+      · obtain ⟨σ1, h1, -⟩ := IO.inStepS_outOnly (ho e (List.mem_singleton_self e)) σ
+        exact ⟨σ1, h1⟩
+    obtain ⟨σ1, h1⟩ := h1
+    obtain ⟨σ2, h2⟩ := searchEv_inRunS (t := t) (fun e he => h e (List.mem_cons_of_mem _ he)) σ1
+    refine ⟨σ2, ?_⟩
+    show List.foldlM IO.inStepS σ (e :: t) = _
+    rw [List.foldlM_cons, h1]
+    exact h2
 
-theorem IOOnly.append {t s : trace} (ht : IOOnly t) (hs : IOOnly s) : IOOnly (t ++ s) := by
-  intro ev hev
-  rcases List.mem_append.1 hev with h | h
-  · exact ht ev h
-  · exact hs ev h
+theorem searchEv_sysOK {ib ob : ident} {t : trace} (h : ∀ e ∈ (show List event from t), OutEv ob e) :
+    SysOK ib ob t := by
+  intro e he name args res hev
+  rcases h e he with ⟨id, ofs, rfl⟩ | ho
+  · cases hev
+  · exact (ho.sysOK ib) e (List.mem_singleton_self e) name args res hev
 
 /-- `t = nauty_zalloc(a); x = t;` -/
 theorem wp_zaSet {Q : Post} {e : env} {le : temp_env} {m : mem} (t x : ident) {a : expr}
@@ -235,14 +240,35 @@ theorem expected_eq {n k : Nat} (G : Colored n k) :
     Statement.expected G = autosWords G ++ outWords G := by
   simp only [Statement.expected, autosWords, outWords, List.append_assoc]
 
+/-- The post of `mainSpecB` from the input read (`RdAt`) and what the search
+and output emit. -/
+theorem mainPost_of {n k : Nat} (G : Colored n k) (cs : List (List Nat)) {t0 t2 : trace}
+    {pos len : Nat} {rem : List Nat}
+    (hR : RdAt dense.id.nv_inbuf ⟨Statement.Cells.none, cs⟩ t0 pos len rem)
+    (hw : NautyVerified.Proofs.Search.Emits t2 (Statement.expected G)) {T : trace}
+    (hT : T = t0 ++ t2) (m₀ m' : mem) :
+    (Statement.mainSpecB dense.id.nv_inbuf dense.id.nv_outbuf G cs).post [] m₀ T (.Vint (ir 0)) m' := by
+  subst hT
+  obtain ⟨σ, hσ, hok, hin, -⟩ := hR
+  obtain ⟨hev, he⟩ := hw
+  refine ⟨rfl, ?_, ?_, ?_⟩
+  · obtain ⟨σ2, h2⟩ := searchEv_inRunS (ob := dense.id.nv_outbuf) hev σ
+    exact ⟨σ2, by rw [IO.inRunS_append, hσ]; exact h2⟩
+  · exact IO.SysOK.append (sysOK_of_in hok hin) (searchEv_sysOK (ob := dense.id.nv_outbuf) hev)
+  · have h := (IO.emits_neutral (neutral_of_in (by decide) hok hin) []).append he
+    rw [h.writes, IO.render_eq]
+    rfl
+
 set_option maxRecDepth 100000 in
 theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (ins : List Int)
-    (W : Nat → List Int) (hW : IO.SegsFor W 0 ins) (hins : Statement.Encodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
-    (hkmax : k ≤ Statement.maxN)
+    (s : List Nat) (cs : List (List Nat)) (hins : Statement.Encodes G ins)
+    (hs : Statement.InputText ins s) (hc : Statement.Chunks s cs) (hn0 : 0 < n)
+    (hmax : n ≤ Statement.maxN) (hkmax : k ≤ Statement.maxN)
     (hgens : gensWords gens n = autosWords G)
     (hdn : ∀ bg bl bp bo bst bc, Satisfies Statement.xi ge (.Internal dense.fn.densenauty)
       (densenautySpec G gens bg bl bp bo bst bc)) :
-    Satisfies Statement.xi ge (.Internal dense.fn.main) (mainSpec G ins W) := by
+    Satisfies Statement.xi ge (.Internal dense.fn.main)
+      (Statement.mainSpecB dense.id.nv_inbuf dense.id.nv_outbuf G cs) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bst, e = envOf bst ∧
     le = create_undef_temps dense.fn.main.fn_temps ∧ Genv.init_mem Init.prog = some m₀ ∧
     Since m₀ m ∧ ¬ Mem.valid_block m₀ bst ∧ Mem.valid_block m bst ∧
@@ -266,6 +292,7 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
     rw [triple_iff_wp]
     rintro e le m ⟨bst, rfl, rfl, hm₀, hS, hnb, hvb, hfree⟩
     rw [dense.fn.main.fn_body_eq, body_eq]
+    obtain ⟨hC0, rEnd, hCall⟩ := IO.consumes_of_input dense.id.nv_inbuf hs hc
     obtain ⟨es, rfl, hnd, hrev, hloop, hadj⟩ := hins
     have hmax : n ≤ 65536 := hmax
     have hk : k < 2147483648 := by have : k ≤ 65536 := hkmax; omega
@@ -278,18 +305,24 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
         (n : Int) :: ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
           edgeIns es es.length) := by
       simp [colours, edgeIns, List.map_map, Function.comp_def]
-    rw [hins] at hW
-    have hsn : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (n : Int)))) (W 0) :=
-      seg_lr (by omega) (by omega) hW.head
+    rw [hins] at hCall
+    obtain ⟨r1, hCn, hCrest⟩ := hCall
     apply wp_seq; apply wp_seq; apply wp_seq; apply wp_seq; apply wp_skip
     simp only [seqPost, Post.after, E0_append]
-    refine wp_rd (idOf 703) (lr (n : Int)) _ hsn (hE _ (by decide)) ?_
+    refine wp_readG ioDense (idOf 703) (hE _ (by decide)) (pos := 0) (len := 0) (lo := 0)
+      (by rw [packSt_zero]; rfl) (by decide) hC0 hCn fun t0 σ' pos' len' hr hok hin hc' => ?_
+    have hR0 : RdAt dense.id.nv_inbuf ⟨Statement.Cells.none, cs⟩ t0 pos' len' r1 :=
+      ⟨σ', hr, hok, hin, hc'⟩
+    obtain ⟨hp0, hl0⟩ := hR0.bound
     apply wp_set_eval
-    rw [show Exec.evalExpr ge (envOf bst) (PTree.set (idOf 703) (.Vlong (lr (n : Int)))
-        (create_undef_temps dense.fn.main.fn_temps)) m
-        (.Ecast (.Etempvar (idOf 703) tlong) tint) = some (.Vint (ir (n : Int))) by
-      simp only [Exec.evalExpr, temps_gss, typeof, cop]
-      rw [Refine.repr_unsigned_lr hN]]
+    simp only [Exec.evalExpr, temps_gss]
+    simp only [seqPost, Post.after, E0_append, append_E0]
+    apply wp_seq; apply wp_seq; apply wp_skip
+    simp only [seqPost, Post.after, E0_append]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, cop]
+    rw [repr_unsigned_packSt _ hp0 hl0]
+    simp only [E0_append]
     apply wp_seq; apply wp_seq; apply wp_skip
     simp only [seqPost, Post.after, E0_append]
     apply wp_if_eval
@@ -299,9 +332,14 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
     rw [ite_eq_right (by simp; omega)]
     apply wp_skip
     simp only [E0_append]
-    let le0 := PTree.set dense.id.n (.Vint (ir (n : Int))) (PTree.set (idOf 703) (.Vlong (lr (n : Int)))
-      (create_undef_temps dense.fn.main.fn_temps))
+    let le0 := PTree.set dense.id.n (.Vint (ir (n : Int)))
+      (PTree.set dense.id.st (.Vlong (packSt pos' len' (lo32 (n : Int))))
+      (PTree.set (idOf 703) (.Vlong (packSt pos' len' (lo32 (n : Int))))
+      (create_undef_temps dense.fn.main.fn_temps)))
     have hn : PTree.get dense.id.n le0 = some (.Vint (ir (n : Int))) := temps_gss _ _ _
+    have hst0 : PTree.get dense.id.st le0 = some (.Vlong (packSt pos' len' (lo32 (n : Int)))) := by
+      simp only [le0]; rw [temps_gso _ _ (by decide), temps_gss]
+    show Wp _ _ _ _ _ _ le0 _
     apply wp_seq; apply wp_seq; apply wp_skip
     simp only [seqPost, Post.after, E0_append]
     apply wp_set_eval
@@ -326,22 +364,22 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
     have hp4 : 0 < n * 4 := by omega
     have hM0 : 0 < wordsOf n := by simp only [wordsOf, Statement.setwordsNeeded]; omega
     have hp8 : 0 < wordsOf n * n * 8 := Nat.mul_pos (Nat.mul_pos hM0 hn0) (by decide)
-    refine wp_zaSet (idOf 704) dense.id.colour hza
+    refine wp_zaSet (idOf 705) dense.id.colour hza
       (eval_size4 hN (by rw [temps_gso _ _ (by decide)]; exact hn)) h4 fun b1 m1 f1 z1 => ?_
-    refine wp_zaSet (idOf 705) dense.id.lab hza
+    refine wp_zaSet (idOf 706) dense.id.lab hza
       (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
       fun b2 m2 f2 z2 => ?_
-    refine wp_zaSet (idOf 706) dense.id.ptn hza
+    refine wp_zaSet (idOf 707) dense.id.ptn hza
       (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
       fun b3 m3 f3 z3 => ?_
-    refine wp_zaSet (idOf 707) dense.id.orbits hza
+    refine wp_zaSet (idOf 708) dense.id.orbits hza
       (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
       fun b4 m4 f4 z4 => ?_
-    refine wp_zaSet (idOf 708) dense.id.g hza
+    refine wp_zaSet (idOf 709) dense.id.g hza
       (eval_size8 hN hMw (by simp (config := {decide := true}) only [temps_gso]; exact hn)
         (by simp (config := {decide := true}) only [temps_gso, temps_gss])) h8
       fun b5 m5 f5 z5 => ?_
-    refine wp_zaSet (idOf 709) dense.id.canong hza
+    refine wp_zaSet (idOf 710) dense.id.canong hza
       (eval_size8 hN hMw (by simp (config := {decide := true}) only [temps_gso]; exact hn)
         (by simp (config := {decide := true}) only [temps_gso, temps_gss])) h8
       fun b6 m6 f6 z6 => ?_
@@ -404,7 +442,8 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (by simp (config := {decide := true}) only [temps_gso, temps_gss])
       (by simp (config := {decide := true}) only [temps_gss])
-      a1 a2 a3 a4 a5 a6 hW.tail ?_
+      a1 a2 a3 a4 a5 a6
+      (by simp (config := {decide := true}) only [temps_gso]; exact hst0) (lo32_lt _) hR0 hCrest ?_
     · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
       exact ⟨⟨hnb, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ vs0))))⟩, ⟨n1, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ v1))))⟩,
         ⟨n2, g6 _ (g5 _ (g4 _ (g3 _ v2)))⟩, ⟨n3, g6 _ (g5 _ (g4 _ v3))⟩, ⟨n4, g6 _ (g5 _ v4)⟩,
@@ -414,25 +453,9 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
       exact ⟨⟨d01, d02, d03, d04, d05, d06⟩, ⟨d12, d13, d14, d15, d16⟩, ⟨d23, d24, d25, d26⟩,
         ⟨d34, d35, d36⟩, ⟨d45, d46⟩, d56, fun _ h => h.elim⟩
     · intro t1 t2 m' hr hw
-      show (mainSpec G _ W).post [] m₀ (rdTr (W 0) ++ E0 ++ (t1 ++ t2)) _ m'
-      have hrd : Reads W 0 (rdTr (W 0)) [(n : Int)] := by
-        have := Reads.one (lr (n : Int)) hsn
-        rwa [signed_lr (by omega) (by omega)] at this
-      have hR := hrd.append hr
-      have eT : rdTr (W 0) ++ E0 ++ (t1 ++ t2) =
-          (rdTr (W 0) ++ t1) ++ (t2 ++ E0) := by
-        rw [append_E0, append_E0, trace_append_assoc]
-      obtain ⟨hw1, hw2, hw3⟩ := hw
-      refine ⟨rfl, ?_, ?_, ?_⟩
-      · rw [eT, hR.reads, append_E0, hw2]
-        show _ ++ ([] : List (Option Int)) = _
-        rw [List.append_nil, hins]; rfl
-      · rw [eT, hR.writes, append_E0, hw1, hgens, expected_eq]
-      · rw [eT, append_E0]
-        intro c i o ev hm
-        rcases List.mem_append.1 hm with hm | hm
-        · obtain ⟨_, _, _, h⟩ := (hrd.ioOnly.append hr.ioOnly) _ hm
-          cases h
-        · exact hw3 c i o ev hm
+      obtain ⟨p1, l1, hr1⟩ := hr
+      rw [hgens, ← expected_eq] at hw
+      show (Statement.mainSpecB _ _ G cs).post [] m₀ _ _ m'
+      exact mainPost_of G cs hr1 hw (by simp only [append_E0, E0_append, trace_append_assoc]) _ _
 
 end NautyVerified.Proofs.Harness

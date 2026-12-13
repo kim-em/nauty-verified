@@ -16,17 +16,27 @@ Written by the track-1 lead at the coordinator's request (context budget), on br
 - Allocator heuristic (loop-depth weights): prototyped in `experiments/optimization/rap/`. It is
   under threshold (cycles ~1.00 dense, ~1.007 sparse), so it is dropped. The certificate-cost
   notes are in TRACK1.
-- In flight at handoff: `chexit` (cheapautom early exit, both variants; `c_source.cheap_exit_*`).
-  It must change dense and sparse together, because dense `cheapautom` shares sparse's
-  allocation certificate (`DenseAllocation/Shared.lean`). Measured as cha1: sparse 1.031x on top
-  of bcprune (cb2 = 1.100x vs guard-br). Not yet regenerated or proved.
-- Next, the coordinator's priority: the block-shim I/O. It is approved under decision 6 = d. The
-  shim does only `read(0, buf, cap)` / `write(1, buf, len)` (looping on short writes) plus
-  `nv_fail`. All buffering, EOF handling, parsing and formatting move into verified C (nv_io.c).
-  Document the shim's exact semantics in TRUST.md and the trust note, with a diff of the
-  trusted-file list. The statement stays `writes t = render (expected G)` over the same grammar.
-  Keep the interface identical for track 2. Target: nv_write 977 vs gcc 704, nv_read 472 vs 374
-  Mcycles (sparse).
+- `chexit` (cheapautom early exit, both variants) is proved and guarded (tag `chx`): sparse
+  `faae1029…939f`, 1.033 / 1.023 cycles vs ce; dense `24a4eb4b…f623`, 1.009 / 1.006. Reported. It
+  is now the default in `c_guard.py` (`--candidate chexit`, `--sparse chexit`).
+- `guards.sh` also writes `.lake/guard-TAG-axioms.log`, with the axioms of every theorem in
+  `scripts/check_trust.lean`'s list. The coordinator asked for this.
+- `opt-track1-axce` (a detached worktree at 254e75e with a copy of `.lake`, about 18 GB) only
+  exists to produce `.lake/axioms-ce.log`. It can be removed with `git worktree remove`.
+- Block-shim I/O is done: proved and guarded under tag `blk`, and reported to the coordinator.
+  - ELFs: sparse `2d20e199…4770`, dense `8881f667…b140`. Cycles vs chx: sparse 1.120 / 1.130,
+    dense 1.016 / 1.030.
+  - The TRACK1 section "Block-shim I/O" has the theorems, the trusted-file diff and the logs.
+  - New end-to-end theorems: `*_shim_calls_ok` and `*_reference_exists`.
+    `.lake/tools/axioms_e2e.lean` lists all 15.
+  - The shim calls go through `Statement.SysOK`. The proof contracts are in
+    `Proofs/IO/Block.lean`.
+  - Harness proofs: `Proofs/Harness/*` (dense `main_ok`) and `Proofs/SparseHarness/*`
+    (`sparse_main_ok`).
+  - C units now live in `c/harness/{nv_io,dense_main,sparse_main,io_stdio}.c`.
+  - New identifiers shift the candidate keys beyond denseStock. Pinning a key table is an open
+    question for the user.
+  - Next: continue the gap list below.
 - Lesson: never run two sub-agents' builds in one tree while one has uncommitted changes in
   shared modules. Use a separate worktree, or keep the work in progress off the shared tree.
   Heavy builds take `mkdir .lake/heavy.lock`. `.lake/p2/cmp.sh` writes fixed files: run one at a

@@ -56,8 +56,11 @@ import NautyVerified.Build.SparseCSE.NautyToSg
 import NautyVerified.Build.SparseCSE.NautyZalloc
 import NautyVerified.Build.SparseCSE.Newgroup
 import NautyVerified.Build.SparseCSE.Nextelement
+import NautyVerified.Build.SparseCSE.NvFlush
+import NautyVerified.Build.SparseCSE.NvPut
+import NautyVerified.Build.SparseCSE.NvPutInts
 import NautyVerified.Build.SparseCSE.NvRead
-import NautyVerified.Build.SparseCSE.NvWrite
+import NautyVerified.Build.SparseCSE.NvReadInts
 import NautyVerified.Build.SparseCSE.Orbjoin
 import NautyVerified.Build.SparseCSE.Permset
 import NautyVerified.Build.SparseCSE.Pruneset

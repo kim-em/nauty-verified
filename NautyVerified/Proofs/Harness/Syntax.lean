@@ -1,4 +1,5 @@
-import NautyVerified.Proofs.Harness.IO
+import NautyVerified.Proofs.Harness.IOEnv
+import NautyVerified.Proofs.Harness.Spec
 import NautyVerified.Proofs.Set.Syntax
 
 /-!
@@ -6,10 +7,10 @@ import NautyVerified.Proofs.Set.Syntax
 
 The Clight of the harness's `main`, cut by `scripts/factor_clight.py` with
 `scripts/factor/main.py`; `body_eq` pins it to `dense.body.main`. The tails
-`tInput`, `tPart`, `tOpts`, `tCall`, `tOut`, `tStats` start the input loops,
-the partition, the option settings, the `densenauty` call, the output and the
-statistics; the loops are `colourLoop`, `emptyG` (EMPTYGRAPH), `edgeLoop`
-(ADDONEEDGE), `cellLoop`, `endLoop`, `labOut`, `orbOut`, `cgOut`.
+`tInput`, `tPart`, `tOpts`, `tCall`, `tOut`, `tStats` start the input, the
+partition, the option settings, the `densenauty` call, the output and the
+statistics; the loops are `colourLoop` (the maximum colour), `emptyG`
+(EMPTYGRAPH), `edgeLoop` (ADDONEEDGE), `cellLoop`, `endLoop` and `cgOut`.
 -/
 
 namespace NautyVerified.Proofs.Harness
@@ -23,12 +24,25 @@ abbrev pi (x : Common.AST.ident) : expr := .Etempvar x (tptr tint)
 abbrev pl (x : Common.AST.ident) : expr := .Etempvar x (tptr tulong)
 abbrev ix (p : Common.AST.ident) (a : expr) : expr :=
   .Ederef (.Ebinop .Oadd (pi p) a (tptr tint)) tint
-/-- `t = nv_read()`. -/
-abbrev rd (t : Common.AST.ident) : statement :=
-  .Scall (some t) (.Evar dense.id.nv_read (tfun [] tlong)) []
-/-- `nv_write(e)`. -/
-abbrev wr (e : expr) : statement :=
-  .Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [e]
+/-- `t = nv_read(a)`. -/
+abbrev rdc (t : Common.AST.ident) (a : expr) : statement :=
+  .Scall (some t) (.Evar dense.id.nv_read (tfun [tlong] tlong)) [a]
+/-- `st = nv_read(st)`, through the temporary `t`. -/
+abbrev rdst (t : Common.AST.ident) : statement :=
+  .Ssequence (sk (rdc t (.Etempvar dense.id.st tlong))) (.Sset dense.id.st (.Etempvar t tlong))
+/-- `t = nv_put(a, b)`. -/
+abbrev putc (t : Common.AST.ident) (a b : expr) : statement :=
+  .Scall (some t) (.Evar dense.id.nv_put (tfun [tint, tlong] tint)) [a, b]
+/-- `op = nv_put(op, b)`, through the temporary `t`. -/
+abbrev putop (t : Common.AST.ident) (b : expr) : statement :=
+  .Ssequence (sk (putc t (tv dense.id.op) b)) (.Sset dense.id.op (.Etempvar t tint))
+/-- `op = nv_put_ints(op, p, n)`, through the temporary `t`. -/
+abbrev putints (t p : Common.AST.ident) : statement :=
+  .Ssequence (sk (.Scall (some t) (.Evar dense.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint))
+    [tv dense.id.op, pi p, tv dense.id.n])) (.Sset dense.id.op (.Etempvar t tint))
+/-- `nv_flush(a)`. -/
+abbrev flush (a : expr) : statement :=
+  .Scall none (.Evar dense.id.nv_flush (tfun [tint] .Tvoid)) [a]
 /-- `t = nauty_zalloc(e)`. -/
 abbrev za (t : Common.AST.ident) (e : expr) : statement :=
   .Scall (some t) (.Evar dense.id.nauty_zalloc (tfun [tulong] (tptr .Tvoid))) [e]
@@ -37,15 +51,11 @@ abbrev colourLoop : statement :=
   (.Sloop
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«n») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (.Ssequence
-          (sk (rd (idOf 710)))
-          (.Sassign (ix dense.id.«colour» (tv dense.id.«i»)) (.Ecast (.Etempvar (idOf 710) tlong) tint)))
-        (sk
-          (.Sifthenelse
-            (.Ebinop .Ogt (ix dense.id.«colour» (tv dense.id.«i»)) (tv dense.id.«maxc») tint)
-            (sk (.Sset dense.id.«maxc» (ix dense.id.«colour» (tv dense.id.«i»))))
-            .Sskip))))
+      (sk
+        (.Sifthenelse
+          (.Ebinop .Ogt (ix dense.id.«colour» (tv dense.id.«i»)) (tv dense.id.«maxc») tint)
+          (sk (.Sset dense.id.«maxc» (ix dense.id.«colour» (tv dense.id.«i»))))
+          .Sskip)))
     (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 abbrev emptyG : statement :=
@@ -67,10 +77,10 @@ abbrev emptyG : statement :=
           (.Ssequence
             (sk
               (.Sset
-                (idOf 712)
+                (idOf 713)
                 (.Ecast (.Ebinop .Osub (pl dense.id.«es_») (ci 1 tint) (tptr tulong)) (tptr tulong))))
-            (.Sset dense.id.«es_» (pl (idOf 712))))
-          (.Sassign (.Ederef (pl (idOf 712)) tulong) (ci 0 tint))))
+            (.Sset dense.id.«es_» (pl (idOf 713))))
+          (.Sassign (.Ederef (pl (idOf 713)) tulong) (ci 0 tint))))
       .Sskip))
 
 abbrev edgeLoop : statement :=
@@ -78,68 +88,70 @@ abbrev edgeLoop : statement :=
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«ne») tint) .Sskip .Sbreak))
       (.Ssequence
-        (.Ssequence (sk (rd (idOf 713))) (.Sset dense.id.«a» (.Ecast (.Etempvar (idOf 713) tlong) tint)))
+        (rdst (idOf 714))
         (.Ssequence
+          (sk (.Sset dense.id.«a» (.Ecast (.Etempvar dense.id.«st» tlong) tint)))
           (.Ssequence
-            (sk (rd (idOf 714)))
-            (.Sset dense.id.«b» (.Ecast (.Etempvar (idOf 714) tlong) tint)))
-          (.Ssequence
-            (sk
-              (.Sassign
-                (.Ederef
-                  (.Ebinop .Oadd
-                    (.Ebinop .Oadd
-                      (.Ecast (pl dense.id.«g») (tptr tulong))
-                      (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«a») tulong) tulong)
-                      (tptr tulong))
-                    (.Ebinop .Oshr (tv dense.id.«b») (ci 6 tint) tint)
-                    (tptr tulong))
-                  tulong)
-                (.Ebinop .Oor
-                  (.Ederef
-                    (.Ebinop .Oadd
+            (rdst (idOf 715))
+            (.Ssequence
+              (sk (.Sset dense.id.«b» (.Ecast (.Etempvar dense.id.«st» tlong) tint)))
+              (.Ssequence
+                (sk
+                  (.Sassign
+                    (.Ederef
                       (.Ebinop .Oadd
-                        (.Ecast (pl dense.id.«g») (tptr tulong))
-                        (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«a») tulong) tulong)
+                        (.Ebinop .Oadd
+                          (.Ecast (pl dense.id.«g») (tptr tulong))
+                          (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«a») tulong) tulong)
+                          (tptr tulong))
+                        (.Ebinop .Oshr (tv dense.id.«b») (ci 6 tint) tint)
                         (tptr tulong))
-                      (.Ebinop .Oshr (tv dense.id.«b») (ci 6 tint) tint)
-                      (tptr tulong))
-                    tulong)
-                  (.Ederef
-                    (.Ebinop .Oadd
-                      (.Evar dense.id.«dense_main:bit» (tarray tulong 64))
-                      (.Ebinop .Oand (tv dense.id.«b») (ci 63 tint) tint)
-                      (tptr tulong))
-                    tulong)
-                  tulong)))
-            (sk
-              (.Sassign
-                (.Ederef
-                  (.Ebinop .Oadd
-                    (.Ebinop .Oadd
-                      (.Ecast (pl dense.id.«g») (tptr tulong))
-                      (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«b») tulong) tulong)
-                      (tptr tulong))
-                    (.Ebinop .Oshr (tv dense.id.«a») (ci 6 tint) tint)
-                    (tptr tulong))
-                  tulong)
-                (.Ebinop .Oor
-                  (.Ederef
-                    (.Ebinop .Oadd
+                      tulong)
+                    (.Ebinop .Oor
+                      (.Ederef
+                        (.Ebinop .Oadd
+                          (.Ebinop .Oadd
+                            (.Ecast (pl dense.id.«g») (tptr tulong))
+                            (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«a») tulong) tulong)
+                            (tptr tulong))
+                          (.Ebinop .Oshr (tv dense.id.«b») (ci 6 tint) tint)
+                          (tptr tulong))
+                        tulong)
+                      (.Ederef
+                        (.Ebinop .Oadd
+                          (.Evar dense.id.«dense_main:bit» (tarray tulong 64))
+                          (.Ebinop .Oand (tv dense.id.«b») (ci 63 tint) tint)
+                          (tptr tulong))
+                        tulong)
+                      tulong)))
+                (sk
+                  (.Sassign
+                    (.Ederef
                       (.Ebinop .Oadd
-                        (.Ecast (pl dense.id.«g») (tptr tulong))
-                        (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«b») tulong) tulong)
+                        (.Ebinop .Oadd
+                          (.Ecast (pl dense.id.«g») (tptr tulong))
+                          (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«b») tulong) tulong)
+                          (tptr tulong))
+                        (.Ebinop .Oshr (tv dense.id.«a») (ci 6 tint) tint)
                         (tptr tulong))
-                      (.Ebinop .Oshr (tv dense.id.«a») (ci 6 tint) tint)
-                      (tptr tulong))
-                    tulong)
-                  (.Ederef
-                    (.Ebinop .Oadd
-                      (.Evar dense.id.«dense_main:bit» (tarray tulong 64))
-                      (.Ebinop .Oand (tv dense.id.«a») (ci 63 tint) tint)
-                      (tptr tulong))
-                    tulong)
-                  tulong)))))))
+                      tulong)
+                    (.Ebinop .Oor
+                      (.Ederef
+                        (.Ebinop .Oadd
+                          (.Ebinop .Oadd
+                            (.Ecast (pl dense.id.«g») (tptr tulong))
+                            (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«b») tulong) tulong)
+                            (tptr tulong))
+                          (.Ebinop .Oshr (tv dense.id.«a») (ci 6 tint) tint)
+                          (tptr tulong))
+                        tulong)
+                      (.Ederef
+                        (.Ebinop .Oadd
+                          (.Evar dense.id.«dense_main:bit» (tarray tulong 64))
+                          (.Ebinop .Oand (tv dense.id.«a») (ci 63 tint) tint)
+                          (tptr tulong))
+                        tulong)
+                      tulong)))))))))
     (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 abbrev cellLoop : statement :=
@@ -171,31 +183,17 @@ abbrev endLoop : statement :=
         (sk
           (.Sifthenelse
             (.Ebinop .Oeq (tv dense.id.«i») (.Ebinop .Osub (tv dense.id.«n») (ci 1 tint) tint) tint)
-            (.Sset (idOf 715) (ci 1 tint))
+            (.Sset (idOf 716) (ci 1 tint))
             (sk
               (.Sset
-                (idOf 715)
+                (idOf 716)
                 (.Ecast
                   (.Ebinop .One
                     (ix dense.id.«colour» (ix dense.id.«lab» (tv dense.id.«i»)))
                     (ix dense.id.«colour» (ix dense.id.«lab» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint)))
                     tint)
                   tbool)))))
-        (.Sifthenelse (tv (idOf 715)) (sk (.Sassign (ix dense.id.«ptn» (tv dense.id.«i»)) (ci 0 tint))) .Sskip)))
-    (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
-
-abbrev labOut : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«n») tint) .Sskip .Sbreak))
-      (sk (wr (ix dense.id.«lab» (tv dense.id.«i»)))))
-    (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
-
-abbrev orbOut : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«n») tint) .Sskip .Sbreak))
-      (sk (wr (ix dense.id.«orbits» (tv dense.id.«i»)))))
+        (.Sifthenelse (tv (idOf 716)) (sk (.Sassign (ix dense.id.«ptn» (tv dense.id.«i»)) (ci 0 tint))) .Sskip)))
     (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 abbrev cgOut : statement :=
@@ -206,65 +204,73 @@ abbrev cgOut : statement :=
           (.Ebinop .Olt (tv dense.id.«i») (.Ebinop .Omul (tv dense.id.«m») (tv dense.id.«n») tint) tint)
           .Sskip
           .Sbreak))
-      (sk
-        (wr
-          (.Ecast (.Ederef (.Ebinop .Oadd (pl dense.id.«canong») (tv dense.id.«i») (tptr tulong)) tulong) tlong))))
+      (putop
+        (idOf 722)
+        (.Ecast (.Ederef (.Ebinop .Oadd (pl dense.id.«canong») (tv dense.id.«i») (tptr tulong)) tulong) tlong)))
     (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 abbrev tStats : statement :=
   (.Ssequence
-    (sk (wr (ci 5 tint)))
+    (putop (idOf 723) (ci 5 tint))
     (.Ssequence
-      (sk (wr (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numorbits» tint)))
+      (putop
+        (idOf 724)
+        (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numorbits» tint))
       (.Ssequence
-        (sk (wr (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numgenerators» tint)))
+        (putop
+          (idOf 725)
+          (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numgenerators» tint))
         (.Ssequence
-          (sk
-            (wr
-              (.Ecast
-                (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numnodes» tulong)
-                tlong)))
+          (putop
+            (idOf 726)
+            (.Ecast
+              (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numnodes» tulong)
+              tlong))
           (.Ssequence
-            (sk
-              (wr
-                (.Ecast
-                  (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numbadleaves» tulong)
-                  tlong)))
+            (putop
+              (idOf 727)
+              (.Ecast
+                (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«numbadleaves» tulong)
+                tlong))
             (.Ssequence
-              (sk (wr (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«maxlevel» tint)))
+              (putop
+                (idOf 728)
+                (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«maxlevel» tint))
               (.Ssequence
-                (sk
-                  (wr
-                    (.Ecast
-                      (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«tctotal» tulong)
-                      tlong)))
+                (putop
+                  (idOf 729)
+                  (.Ecast
+                    (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«tctotal» tulong)
+                    tlong))
                 (.Ssequence
-                  (sk
-                    (wr
-                      (.Ecast
-                        (.Efield
-                          (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr))
-                          dense.id.«canupdates»
-                          tulong)
-                        tlong)))
+                  (putop
+                    (idOf 730)
+                    (.Ecast
+                      (.Efield
+                        (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr))
+                        dense.id.«canupdates»
+                        tulong)
+                      tlong))
                   (.Ssequence
-                    (sk
-                      (wr
-                        (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«errstatus» tint)))
-                    (sk (.Sreturn (some (ci 0 tint)))))))))))))
+                    (putop
+                      (idOf 731)
+                      (.Efield (.Evar dense.id.«stats» (Tstruct dense.id.«_1024» noattr)) dense.id.«errstatus» tint))
+                    (.Ssequence (sk (flush (tv dense.id.«op»))) (sk (.Sreturn (some (ci 0 tint))))))))))))))
 
 abbrev tOut : statement :=
   (.Ssequence
-    (sk (wr (ci 2 tint)))
+    (sk (.Sset dense.id.«op» (ci 0 tint)))
     (.Ssequence
-      (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) labOut)
+      (putop (idOf 717) (ci 2 tint))
       (.Ssequence
-        (sk (wr (ci 3 tint)))
+        (putints (idOf 718) dense.id.«lab»)
         (.Ssequence
-          (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) orbOut)
+          (putop (idOf 719) (ci 3 tint))
           (.Ssequence
-            (sk (wr (ci 4 tint)))
-            (.Ssequence (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) cgOut) tStats))))))
+            (putints (idOf 720) dense.id.«orbits»)
+            (.Ssequence
+              (putop (idOf 721) (ci 4 tint))
+              (.Ssequence (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) cgOut) tStats)))))))
 
 abbrev tCall : statement :=
   (.Ssequence
@@ -346,71 +352,73 @@ abbrev tInput : statement :=
   (.Ssequence
     (sk (.Sset dense.id.«maxc» (ci 0 tint)))
     (.Ssequence
-      (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) colourLoop)
       (.Ssequence
-        (.Ssequence (sk (rd (idOf 711))) (.Sset dense.id.«ne» (.Ecast (.Etempvar (idOf 711) tlong) tint)))
-        (.Ssequence emptyG (.Ssequence (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) edgeLoop) tPart)))))
+        (sk
+          (.Scall
+            (some (idOf 711))
+            (.Evar dense.id.«nv_read_ints» (tfun [tlong, (tptr tint), tlong] tlong))
+            [(.Etempvar dense.id.«st» tlong), (pi dense.id.«colour»), (tv dense.id.«n»)]))
+        (.Sset dense.id.«st» (.Etempvar (idOf 711) tlong)))
+      (.Ssequence
+        (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) colourLoop)
+        (.Ssequence
+          (rdst (idOf 712))
+          (.Ssequence
+            (sk (.Sset dense.id.«ne» (.Ecast (.Etempvar dense.id.«st» tlong) tint)))
+            (.Ssequence emptyG
+              (.Ssequence (.Ssequence (sk (.Sset dense.id.«i» (ci 0 tint))) edgeLoop) tPart)))))))
 
 abbrev body : statement :=
   (.Ssequence
     (.Ssequence
-      (.Ssequence (sk (rd (idOf 703))) (.Sset dense.id.«n» (.Ecast (.Etempvar (idOf 703) tlong) tint)))
+      (.Ssequence (sk (rdc (idOf 703) (ci 0 tint))) (.Sset dense.id.«st» (.Etempvar (idOf 703) tlong)))
       (.Ssequence
-        (sk
-          (.Sifthenelse
-            (.Ebinop .Ole (tv dense.id.«n») (ci 0 tint) tint)
-            (.Ssequence
-              (sk (wr (.Eunop .Oneg (ci 1 tint) tint)))
-              (sk (.Sreturn (some (ci 0 tint)))))
-            .Sskip))
+        (sk (.Sset dense.id.«n» (.Ecast (.Etempvar dense.id.«st» tlong) tint)))
         (.Ssequence
           (sk
-            (.Sset dense.id.«m»
-              (.Ebinop .Oadd
-                (.Ebinop .Oshr (.Ebinop .Osub (tv dense.id.«n») (ci 1 tint) tint) (ci 6 tint) tint)
-                (ci 1 tint)
-                tint)))
+            (.Sifthenelse
+              (.Ebinop .Ole (tv dense.id.«n») (ci 0 tint) tint)
+              (.Ssequence
+                (.Ssequence
+                  (sk (putc (idOf 704) (ci 0 tint) (.Eunop .Oneg (ci 1 tint) tint)))
+                  (flush (tv (idOf 704))))
+                (sk (.Sreturn (some (ci 0 tint)))))
+              .Sskip))
           (.Ssequence
-            (.Ssequence
-              (sk
-                (za
-                  (idOf 704)
-                  (.Ebinop .Omul (.Ecast (tv dense.id.«n») tulong) (.Esizeof tint tulong) tulong)))
-              (.Sset dense.id.«colour» (.Etempvar (idOf 704) (tptr .Tvoid))))
+            (sk
+              (.Sset dense.id.«m»
+                (.Ebinop .Oadd
+                  (.Ebinop .Oshr (.Ebinop .Osub (tv dense.id.«n») (ci 1 tint) tint) (ci 6 tint) tint)
+                  (ci 1 tint)
+                  tint)))
             (.Ssequence
               (.Ssequence
                 (sk
                   (za
                     (idOf 705)
                     (.Ebinop .Omul (.Ecast (tv dense.id.«n») tulong) (.Esizeof tint tulong) tulong)))
-                (.Sset dense.id.«lab» (.Etempvar (idOf 705) (tptr .Tvoid))))
+                (.Sset dense.id.«colour» (.Etempvar (idOf 705) (tptr .Tvoid))))
               (.Ssequence
                 (.Ssequence
                   (sk
                     (za
                       (idOf 706)
                       (.Ebinop .Omul (.Ecast (tv dense.id.«n») tulong) (.Esizeof tint tulong) tulong)))
-                  (.Sset dense.id.«ptn» (.Etempvar (idOf 706) (tptr .Tvoid))))
+                  (.Sset dense.id.«lab» (.Etempvar (idOf 706) (tptr .Tvoid))))
                 (.Ssequence
                   (.Ssequence
                     (sk
                       (za
                         (idOf 707)
                         (.Ebinop .Omul (.Ecast (tv dense.id.«n») tulong) (.Esizeof tint tulong) tulong)))
-                    (.Sset dense.id.«orbits» (.Etempvar (idOf 707) (tptr .Tvoid))))
+                    (.Sset dense.id.«ptn» (.Etempvar (idOf 707) (tptr .Tvoid))))
                   (.Ssequence
                     (.Ssequence
                       (sk
                         (za
                           (idOf 708)
-                          (.Ebinop .Omul
-                            (.Ebinop .Omul
-                              (.Ecast (tv dense.id.«m») tulong)
-                              (.Ecast (tv dense.id.«n») tulong)
-                              tulong)
-                            (.Esizeof tulong tulong)
-                            tulong)))
-                      (.Sset dense.id.«g» (.Etempvar (idOf 708) (tptr .Tvoid))))
+                          (.Ebinop .Omul (.Ecast (tv dense.id.«n») tulong) (.Esizeof tint tulong) tulong)))
+                      (.Sset dense.id.«orbits» (.Etempvar (idOf 708) (tptr .Tvoid))))
                     (.Ssequence
                       (.Ssequence
                         (sk
@@ -423,8 +431,21 @@ abbrev body : statement :=
                                 tulong)
                               (.Esizeof tulong tulong)
                               tulong)))
-                        (.Sset dense.id.«canong» (.Etempvar (idOf 709) (tptr .Tvoid))))
-                      tInput)))))))))
+                        (.Sset dense.id.«g» (.Etempvar (idOf 709) (tptr .Tvoid))))
+                      (.Ssequence
+                        (.Ssequence
+                          (sk
+                            (za
+                              (idOf 710)
+                              (.Ebinop .Omul
+                                (.Ebinop .Omul
+                                  (.Ecast (tv dense.id.«m») tulong)
+                                  (.Ecast (tv dense.id.«n») tulong)
+                                  tulong)
+                                (.Esizeof tulong tulong)
+                                tulong)))
+                          (.Sset dense.id.«canong» (.Etempvar (idOf 710) (tptr .Tvoid))))
+                        tInput))))))))))
     (sk (.Sreturn (some (ci 0 tint)))))
 
 kernel_rfl body_eq : dense.body.main = body
