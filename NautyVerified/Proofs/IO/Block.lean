@@ -177,9 +177,9 @@ def putIntsSpecB (ob : ident) (P : List Nat) (b : block) (ofs : ptrofs) (xs : Li
   post _ m t v m' := m' = m ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
     Appends ob t P (xs.flatMap lineD) P'
 
-/-- `nv_flush(pos)` with `P` pending: writes `P`. -/
+/-- `nv_flush(pos)` with `P` pending: writes `P`, appending nothing. -/
 def flushSpecB (ob : ident) (P : List Nat) : FunSpec where
   pre args _ := args = [.Vint (ir P.length)] ∧ P.length ≤ putMax ∧ ∀ b ∈ P, b < 256
-  post _ m t _ m' := m' = m ∧ Appends ob t P P []
+  post _ m t _ m' := m' = m ∧ Appends ob t P [] []
 
 end NautyVerified.Proofs.IO
