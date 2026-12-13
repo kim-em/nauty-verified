@@ -7,14 +7,18 @@ import HexGraphIso
 # The dense harness: environment, input and output
 
 The verified program is `dense_main.c` linked with nauty and with
-`c/harness/nv_io.c`, which parses and prints decimal numbers one byte at a
-time through the trusted shim's external functions `nv_getc` and `nv_putc`
-(`c/harness/nv_sys.h`; their model `xi` is in `Statement/IOModel.lean`).
-This module fixes
+`c/harness/nv_io.c`, which buffers, parses and formats the numbers. Its only
+external functions are the trusted shim's `nv_sysread` and `nv_syswrite`
+(`c/harness/nv_sys.h`; their model `xi` is in `Statement/IOModel.lean`), and
+it reaches the shim's two buffers by volatile byte loads and stores. This
+module fixes
 
 * `Encodes G ins`: the numbers read encode the coloured graph `G`;
-* `reads t`, `writes t`: the bytes `nv_getc` returned and the bytes passed to
-  `nv_putc` in the trace `t`;
+* `writes t`: the bytes the trace `t` sends to standard output: for each
+  `nv_syswrite(buf, len)`, the `len` bytes at `buf` as the program's byte
+  stores last set them (`outStep`). A byte nothing stored, and any event
+  outside this protocol, contributes `junk` (256, not a byte), so `writes t`
+  equals a text only if every output byte is justified by the trace;
 * `InputText ins s`: the bytes `s` are a text that `nv_read` parses as the
   numbers `ins`, in the grammar of C's `scanf("%ld")`. White space (space,
   `\t`, `\n`, `\v`, `\f`, `\r`) may come before each number. A number is an
@@ -22,10 +26,12 @@ This module fixes
   allowed. Consecutive numbers are separated by at least one white-space
   byte. The last number ends at the end of the text or at any byte that is not
   a digit, and whatever follows it is never read;
-* `Consistent ins beh`: in the behaviour `beh`, the values `nv_getc` returned
-  are a prefix of the bytes of one such text, followed by -1 (end of input),
-  and every read of nauty's volatile `nauty_kill_request` returned 0 (nothing
-  asked nauty to stop);
+* `Consistent ins beh`: there is one such text, delivered by `read(2)` in
+  some chunks, such that every `nv_sysread` in the behaviour `beh` returned
+  the length of the next chunk (0 once the text is exhausted), every byte load
+  of a byte `read` delivered (or the program stored) returned that byte, and
+  every other volatile load returned 0: nauty's `nauty_kill_request` (nothing
+  asked nauty to stop) (`inStep`);
 * `expected G`: the numbers the harness writes when nauty computes what
   HexGraphIso's search computes on `G`; the theorems say the program writes
   the bytes `render (expected G)`.
@@ -51,27 +57,85 @@ def Encodes {n k : Nat} (G : Colored n k) (ins : List Int) : Prop :=
     (∀ e ∈ es, e.1 ≠ e.2) ∧
     ∀ u v : Fin n, G.graph.adj u v = true ↔ ((u, v) ∈ es ∨ (v, u) ∈ es)
 
-/-! ## Traces -/
+/-! ## The shim's buffers
 
-/-- The results `nv_getc` returned, in order (`none` for a result that is not
-an `int`). -/
-def reads : trace → List (Option Int)
-  | [] => []
-  | .Event_syscall name [] ev :: t =>
-      if name = nameGetc then
-        (match ev with
-         | .EVint c => some (intOfZ (Lib.Integers.Int.signed c))
-         | _ => none) :: reads t
-      else reads t
-  | _ :: t => reads t
+The verified program reads and writes the shim's buffers only through
+volatile byte loads and stores, which the trace records with the global and
+the offset accessed. `Cells` follows the bytes of every volatile global: the
+value of a byte, or `none` while it is not known. The trust assumption (see
+`docs/trust.md`) is that these buffers are ordinary memory shared with the
+shim's `read(2)` and `write(2)`: a byte holds what was last stored there by
+the program or by `read`. -/
 
-/-- The bytes passed to `nv_putc`, in order (the shim writes `c mod 256`). -/
-def writes : trace → List Nat
-  | [] => []
-  | .Event_syscall name [.EVint c] _ :: t =>
-      if name = namePutc then (intOfZ (Lib.Integers.Int.unsigned c)).toNat % 256 :: writes t
-      else writes t
-  | _ :: t => writes t
+/-- The bytes of the volatile globals, at integer offsets: `none` when unknown. -/
+abbrev Cells := Common.AST.ident → Int → Option Nat
+
+/-- No byte known. -/
+def Cells.none : Cells := fun _ _ => Option.none
+
+/-- `c`, with the `bs.length` bytes of `id` from offset `lo` set to `bs`. -/
+def Cells.set (c : Cells) (id : Common.AST.ident) (lo : Int) (bs : List (Option Nat)) : Cells :=
+  fun j o => if j = id ∧ lo ≤ o ∧ o < lo + bs.length then bs[(o - lo).toNat]?.join else c j o
+
+/-- `c`, with the `n` bytes of `id` from offset `lo` unknown. -/
+def Cells.forget (c : Cells) (id : Common.AST.ident) (lo n : Int) : Cells :=
+  fun j o => if j = id ∧ lo ≤ o ∧ o < lo + n then Option.none else c j o
+
+/-- The offset a volatile access or a buffer argument names. -/
+def offsetOf (ofs : Lib.Integers.ptrofs) : Int := intOfZ (Lib.Integers.Ptrofs.unsigned ofs)
+
+/-- A `long` argument or result, as a mathematical integer. -/
+def longOf (x : Lib.Integers.int64) : Int := intOfZ (Lib.Integers.Int64.signed x)
+
+/-- The size of each of the shim's buffers (`NV_CAP` in `c/harness/nv_sys.h`). -/
+def nvCap : Nat := 32768
+
+/-! ## Output -/
+
+/-- What standard output has received, and the bytes of the volatile globals
+as the program has stored them. -/
+structure OutState where
+  cells : Cells
+  out : List Nat
+
+/-- `256`, which is not a byte: it marks output that the trace does not
+justify, so that `writes t` can never equal a text. -/
+def junk : Nat := 256
+
+/-- One event's effect on the output:
+
+* a byte store (`Mint8unsigned`) at an offset below `nvCap` sets that byte;
+  any other volatile store is junk;
+* `nv_syswrite(buf, len)`, with `buf` the start of a global and
+  `0 ≤ len ≤ nvCap`, appends the `len` bytes at `buf`, each unknown byte as
+  `junk`; a call with other arguments is junk;
+* `nv_sysread(buf, cap)` makes the `cap` bytes at `buf` unknown (here the
+  bytes `read` returns are not followed; `Consistent` follows them);
+* other events change nothing. -/
+def outStep (s : OutState) : event → OutState
+  | .Event_vstore .Mint8unsigned id ofs (.EVint v) =>
+      if offsetOf ofs < nvCap then
+        { s with cells := s.cells.set id (offsetOf ofs) [some ((intOfZ (Lib.Integers.Int.unsigned v)).toNat % 256)] }
+      else { s with out := s.out ++ [junk] }
+  | .Event_vstore _ _ _ _ => { s with out := s.out ++ [junk] }
+  | .Event_syscall name args _ =>
+      if name = nameSyswrite then
+        match args with
+        | [.EVptr_global id ofs, .EVlong len] =>
+            if offsetOf ofs = 0 ∧ 0 ≤ longOf len ∧ longOf len ≤ nvCap then
+              { s with out := s.out ++ (List.range (longOf len).toNat).map fun (i : Nat) => (s.cells id (i : Int)).getD junk }
+            else { s with out := s.out ++ [junk] }
+        | _ => { s with out := s.out ++ [junk] }
+      else if name = nameSysread then
+        match args with
+        | [.EVptr_global id ofs, .EVlong cap] =>
+            { s with cells := s.cells.forget id (offsetOf ofs) (longOf cap) }
+        | _ => s
+      else s
+  | _ => s
+
+/-- The bytes the trace `t` writes to standard output. -/
+def writes (t : trace) : List Nat := ((show List event from t).foldl outStep ⟨Cells.none, []⟩).out
 
 /-! ## The input text -/
 
@@ -103,23 +167,74 @@ def Tokens : List Int → List Nat → Prop
 /-- `s` is an input text of the numbers `ins`: bytes, which start with `ins`. -/
 def InputText (ins : List Int) (s : List Nat) : Prop := (∀ b ∈ s, b < 256) ∧ Tokens ins s
 
-/-- What `nv_getc` returns on the text `s`: its bytes, then -1 (end of input). -/
-def stream (s : List Nat) : List (Option Int) := s.map (fun b : Nat => some (b : Int)) ++ [some (-1)]
+/-! ## Input -/
 
-/-- Every volatile read in the trace returned 0. -/
-def VloadsZero (t : trace) : Prop :=
-  ∀ chunk id ofs ev, List.Mem (Event_vload chunk id ofs ev) (show List event from t) →
-    ev = .EVint Lib.Integers.Int.zero
+/-- The input as `read(2)` delivers it: the chunks it has not yet returned,
+and the bytes of the volatile globals as the program and `read` have left
+them. -/
+structure InState where
+  cells : Cells
+  rest : List (List Nat)
 
-/-- The behaviour is consistent with the input `ins` and with nobody setting
-`nauty_kill_request`: there is one input text `s` of `ins` such that every
-finite part of the trace read a prefix of what `nv_getc` returns on `s`, and
-read 0 from every volatile location. -/
+/-- One event checked against the input, `none` if it contradicts it:
+
+* a byte load (`Mint8unsigned`) of a known byte returns that byte; of an
+  unknown byte, anything;
+* any other volatile load returns 0 (the only one is of nauty's
+  `nauty_kill_request`, and nothing asks nauty to stop);
+* a byte store sets the byte, and any other volatile store makes the 8 bytes
+  from its offset unknown;
+* `nv_sysread(buf, cap)` returns 0 if the input is exhausted or `cap` is 0;
+  otherwise it returns the length of the next chunk, which is at most `cap`,
+  and that chunk's bytes are now the bytes from `buf`;
+* other events are unconstrained. -/
+def inStep (s : InState) : event → Option InState
+  | .Event_vload .Mint8unsigned id ofs ev =>
+      match s.cells id (offsetOf ofs) with
+      | some b =>
+          match ev with
+          | .EVint x => if x = Lib.Integers.Int.repr (zOfInt b) then some s else Option.none
+          | _ => Option.none
+      | Option.none => some s
+  | .Event_vload _ _ _ (.EVint x) => if x = Lib.Integers.Int.zero then some s else Option.none
+  | .Event_vload _ _ _ _ => Option.none
+  | .Event_vstore .Mint8unsigned id ofs (.EVint v) =>
+      some { s with cells := s.cells.set id (offsetOf ofs) [some ((intOfZ (Lib.Integers.Int.unsigned v)).toNat % 256)] }
+  | .Event_vstore _ id ofs _ =>
+      some { s with cells := s.cells.forget id (offsetOf ofs) 8 }
+  | .Event_syscall name [.EVptr_global id ofs, .EVlong cap] res =>
+      if name = nameSysread then
+        match res with
+        | .EVlong r =>
+            if longOf r = 0 then
+              if s.rest = [] ∨ longOf cap = 0 then some s else Option.none
+            else
+              match s.rest with
+              | c :: rest =>
+                  if longOf r = c.length ∧ (c.length : Int) ≤ longOf cap then
+                    some ⟨s.cells.set id (offsetOf ofs) (c.map some), rest⟩
+                  else Option.none
+              | [] => Option.none
+        | _ => Option.none
+      else some s
+  | _ => some s
+
+/-- The events of `t` checked in order against the input in state `s`. -/
+def inRun (s : InState) (t : trace) : Option InState :=
+  (show List event from t).foldlM inStep s
+
+/-- `cs` is a way `read(2)` can deliver the text `s`: nonempty chunks whose
+concatenation is `s`. -/
+def Chunks (s : List Nat) (cs : List (List Nat)) : Prop := cs.flatten = s ∧ ∀ c ∈ cs, c ≠ []
+
+/-- The behaviour is consistent with the input `ins`: there is one input text
+`s` of `ins`, delivered by `read(2)` in chunks `cs`, such that every finite
+part of the trace agrees with it (`inRun`). -/
 def Consistent (ins : List Int) : program_behavior → Prop
   | .Terminates t _ | .Diverges t | .Goes_wrong t =>
-      ∃ s, InputText ins s ∧ reads t <+: stream s ∧ VloadsZero t
-  | .Reacts T => ∃ s, InputText ins s ∧ ∀ k, reads ((List.range k).map T) <+: stream s ∧
-      VloadsZero ((List.range k).map T)
+      ∃ s cs, InputText ins s ∧ Chunks s cs ∧ (inRun ⟨Cells.none, cs⟩ t).isSome
+  | .Reacts T => ∃ s cs, InputText ins s ∧ Chunks s cs ∧
+      ∀ k, (inRun ⟨Cells.none, cs⟩ ((List.range k).map T)).isSome
 
 /-! ## Output -/
 

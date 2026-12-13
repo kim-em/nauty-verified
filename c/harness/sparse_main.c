@@ -1,5 +1,5 @@
-/* Sparse nauty on one coloured graph, read through nv_read and reported
-   through nv_write.
+/* Sparse nauty on one coloured graph, read and reported through the
+   verified buffered I/O of nv_io.h.
 
    Input:  n, then n colours (each >= 0), then the n degrees, then the
            neighbours of each vertex in turn (vertex 0's first), each list
@@ -20,30 +20,34 @@
 
 static void emit_generator(int count, int *perm, int *orbits, int numorbits,
                            int stabvertex, int n) {
-  int i;
-  nv_write(1);
-  for (i = 0; i < n; ++i) nv_write(perm[i]);
+  int op;
+  op = nv_put(0, 1);
+  op = nv_put_ints(op, perm, n);
+  nv_flush(op);
 }
 
 int main(void) {
   static DEFAULTOPTIONS_SPARSEGRAPH(options);
   static char dummyfile;
   statsblk stats;
+  long st;
+  int op;
   sparsegraph sg, canong;
   int n, i, j, c, maxc, pos;
-  size_t nde, k;
+  size_t nde;
   int *colour, *lab, *ptn, *orbits;
 
-  n = (int)nv_read();
-  if (n <= 0) { nv_write(-1); return 0; }
+  st = nv_read(0);
+  n = (int)st;
+  if (n <= 0) { nv_flush(nv_put(0, -1)); return 0; }
   colour = malloc((size_t)n * sizeof(int));
   lab = malloc((size_t)n * sizeof(int));
   ptn = malloc((size_t)n * sizeof(int));
   orbits = malloc((size_t)n * sizeof(int));
 
   maxc = 0;
+  st = nv_read_ints(st, colour, n);
   for (i = 0; i < n; ++i) {
-    colour[i] = (int)nv_read();
     if (colour[i] > maxc) maxc = colour[i];
   }
 
@@ -53,14 +57,14 @@ int main(void) {
   sg.v = malloc((size_t)n * sizeof(size_t));
   sg.d = malloc((size_t)n * sizeof(int));
   nde = 0;
+  st = nv_read_ints(st, sg.d, n);
   for (i = 0; i < n; ++i) {
-    sg.d[i] = (int)nv_read();
     sg.v[i] = nde;
     nde += (size_t)sg.d[i];
   }
   sg.nde = nde;
   sg.e = malloc((nde > 0 ? nde : 1) * sizeof(int));
-  for (k = 0; k < nde; ++k) sg.e[k] = (int)nv_read();
+  st = nv_read_ints(st, sg.e, (long)nde);
 
   /* Cells in increasing colour order, vertices increasing within a cell. */
   pos = 0;
@@ -77,23 +81,25 @@ int main(void) {
 
   sparsenauty(&sg, lab, ptn, orbits, &options, &stats, &canong);
 
-  nv_write(2);
-  for (i = 0; i < n; ++i) nv_write(lab[i]);
-  nv_write(3);
-  for (i = 0; i < n; ++i) nv_write(orbits[i]);
-  nv_write(4);
+  op = 0;
+  op = nv_put(op, 2);
+  op = nv_put_ints(op, lab, n);
+  op = nv_put(op, 3);
+  op = nv_put_ints(op, orbits, n);
+  op = nv_put(op, 4);
   for (i = 0; i < n; ++i) {
-    nv_write(canong.d[i]);
-    for (j = 0; j < canong.d[i]; ++j) nv_write(canong.e[canong.v[i] + (size_t)j]);
+    op = nv_put(op, canong.d[i]);
+    op = nv_put_ints(op, canong.e + canong.v[i], canong.d[i]);
   }
-  nv_write(5);
-  nv_write(stats.numorbits);
-  nv_write(stats.numgenerators);
-  nv_write((long)stats.numnodes);
-  nv_write((long)stats.numbadleaves);
-  nv_write(stats.maxlevel);
-  nv_write((long)stats.tctotal);
-  nv_write((long)stats.canupdates);
-  nv_write(stats.errstatus);
+  op = nv_put(op, 5);
+  op = nv_put(op, stats.numorbits);
+  op = nv_put(op, stats.numgenerators);
+  op = nv_put(op, (long)stats.numnodes);
+  op = nv_put(op, (long)stats.numbadleaves);
+  op = nv_put(op, stats.maxlevel);
+  op = nv_put(op, (long)stats.tctotal);
+  op = nv_put(op, (long)stats.canupdates);
+  op = nv_put(op, stats.errstatus);
+  nv_flush(op);
   return 0;
 }
