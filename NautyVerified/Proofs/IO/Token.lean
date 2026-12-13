@@ -1,15 +1,13 @@
-import NautyVerified.Proofs.IO.Trace
+import NautyVerified.Proofs.IO.BlockIn
 
 /-!
-# Input tokens and what one `nv_read` call reads
+# Input tokens and what the `nv_read` calls consume
 
-`Seg x w`: the values `w` that the `nv_getc` calls of one `nv_read` call
-return when it reads `x`: the bytes of a `Statement.Token x`, then one more
-value, which is -1 (the end of the input) or a byte that is not a digit.
-`segs_of_input`: an input text `s` of the numbers `ins` splits into such
-segments `W 0, W 1, ...`, one per number, and together they are a prefix of
-what `nv_getc` returns on `s`. `inputText_render`: the text `render ins` is an
-input text of `ins`.
+`consumes_of_input`: for an input text `s` of the numbers `ins`, delivered by
+`read` in chunks `cs`, the first cursor (`pos = len = 0`, nothing known in the
+buffer, all of `cs` to come) is a `Cursor` over `s`, and `nv_read`s of `ins` in
+turn consume a prefix of `s` (`ConsumesL`). `inputText_render`: the text
+`render ins` is an input text of `ins`.
 -/
 
 namespace NautyVerified.Proofs.IO
@@ -18,96 +16,6 @@ open CompCert4Lean CompCert4Lean.Common.Events CompCert4Lean.Common.Values
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Word
 
-/-- `nv_getc` returning `c`: a byte, or -1 at the end of the input. -/
-abbrev getcEvI (c : Int) : event :=
-  .Event_syscall Statement.nameGetc [] (.EVint (Lib.Integers.Int.repr (zOfInt c)))
-
-/-- `nv_getc` returning the values `cs`, in order. -/
-def getcTrI (cs : List Int) : trace := cs.map getcEvI
-
-theorem getcTrI_append (a b : List Int) : getcTrI (a ++ b) = getcTrI a ++ getcTrI b := List.map_append
-
-theorem getcTr_eq (bs : List Nat) : getcTr bs = getcTrI (bs.map (fun b : Nat => (b : Int))) := by
-  simp only [getcTr, getcTrI, List.map_map]; rfl
-
-/-- A value `nv_getc` returns: a byte, or -1. -/
-abbrev GetcVal (c : Int) : Prop := -1 ≤ c ∧ c < 256
-
-theorem signed_ir_getc {c : Int} (h : GetcVal c) :
-    intOfZ (Lib.Integers.Int.signed (Lib.Integers.Int.repr (zOfInt c))) = c := by
-  rw [intOfZ_Int_signed, show Lib.Integers.Int.repr (zOfInt c) = ir c from rfl,
-    toInt_ir (by unfold InInt; omega)]
-
-theorem reads_getcTrI : ∀ (cs : List Int), (∀ c ∈ cs, GetcVal c) → ∀ s : trace,
-    Statement.reads (getcTrI cs ++ s) = cs.map some ++ Statement.reads s
-  | [], _, _ => rfl
-  | c :: cs, h, s => by
-    show Statement.reads (getcEvI c :: (getcTrI cs ++ s)) = _
-    simp only [Statement.reads, List.map_cons, List.cons_append]
-    rw [signed_ir_getc (h c (by simp)), reads_getcTrI cs (fun x hx => h x (by simp [hx])) s]
-    simp
-
-theorem writes_getcTrI : ∀ (cs : List Int) (s : trace),
-    Statement.writes (getcTrI cs ++ s) = Statement.writes s
-  | [], _ => rfl
-  | _ :: cs, s => writes_getcTrI cs s
-
-/-- What ends a number: the end of the input (-1), or a byte that is not a digit. -/
-def Term (c : Int) : Prop := c = -1 ∨ (0 ≤ c ∧ c < 256 ∧ ¬ (48 ≤ c ∧ c ≤ 57))
-
-/-- The values the `nv_getc` calls of one `nv_read` call return when it reads
-`x`: the bytes of a token of `x`, then the end of the input or a byte that is
-not a digit. -/
-def Seg (x : Int) (w : List Int) : Prop :=
-  ∃ tok c, w = tok.map (fun b : Nat => (b : Int)) ++ [c] ∧ (∀ b ∈ tok, b < 256) ∧
-    Statement.Token x tok ∧ Term c
-
-theorem Seg.getcVal {x : Int} {w : List Int} (h : Seg x w) : ∀ c ∈ w, GetcVal c := by
-  obtain ⟨tok, c, rfl, hb, -, hc⟩ := h
-  intro a ha
-  simp only [List.mem_append, List.mem_map, List.mem_singleton] at ha
-  rcases ha with ⟨b, hb', rfl⟩ | rfl
-  · have := hb b hb'; omega
-  · unfold Term at hc; omega
-
-/-- `W o, W (o + 1), ...` are segments of the numbers `l`, in order. -/
-def SegsFor (W : Nat → List Int) (o : Nat) (l : List Int) : Prop :=
-  ∀ i (h : i < l.length), Seg l[i] (W (o + i))
-
-/-- The values of the `n` segments `W o, ..., W (o + n - 1)`. -/
-def segsAt (W : Nat → List Int) (o : Nat) : Nat → List Int
-  | 0 => []
-  | n + 1 => W o ++ segsAt W (o + 1) n
-
-theorem segsAt_succ (W : Nat → List Int) (o n : Nat) :
-    segsAt W o (n + 1) = W o ++ segsAt W (o + 1) n := rfl
-
-theorem SegsFor.left {W : Nat → List Int} {o : Nat} {l₁ l₂ : List Int} (h : SegsFor W o (l₁ ++ l₂)) :
-    SegsFor W o l₁ := fun i hi => by
-  have := h i (by simp; omega)
-  rwa [List.getElem_append_left hi] at this
-
-theorem SegsFor.right {W : Nat → List Int} {o : Nat} {l₁ l₂ : List Int} (h : SegsFor W o (l₁ ++ l₂)) :
-    SegsFor W (o + l₁.length) l₂ := fun i hi => by
-  have := h (l₁.length + i) (by simp; omega)
-  rw [List.getElem_append_right (by omega)] at this
-  simpa [Nat.add_assoc] using this
-
-theorem SegsFor.head {W : Nat → List Int} {o : Nat} {x : Int} {l : List Int} (h : SegsFor W o (x :: l)) :
-    Seg x (W o) :=
-  h 0 (by simp)
-
-theorem SegsFor.tail {W : Nat → List Int} {o : Nat} {x : Int} {l : List Int} (h : SegsFor W o (x :: l)) :
-    SegsFor W (o + 1) l :=
-  SegsFor.right (l₁ := [x]) h
-
-theorem SegsFor.prefix {W : Nat → List Int} {o : Nat} {l L : List Int} (h : SegsFor W o L)
-    (hp : l <+: L) : SegsFor W o l := by
-  obtain ⟨r, rfl⟩ := hp
-  exact h.left
-
-/-! ## From the input text to segments -/
-
 theorem token_ne_nil {x : Int} {w : List Nat} (h : Statement.Token x w) : w ≠ [] := by
   obtain ⟨sp, sg, ds, rfl, -, -, hds, -⟩ := h
   simp [hds]
@@ -115,66 +23,27 @@ theorem token_ne_nil {x : Int} {w : List Nat} (h : Statement.Token x w) : w ≠ 
 theorem not_digit_of_space {b : Nat} (h : Statement.IsSpace b) : ¬ Statement.IsDigit b := by
   unfold Statement.IsSpace at h; unfold Statement.IsDigit; omega
 
-/-- The numbers `ins` at the start of the bytes `s` (each below 256) are read
-by segments `W 0, W 1, ...` whose values, followed by the rest, are what
-`nv_getc` returns on `s`. -/
-theorem segs_of_tokens : ∀ (ins : List Int) (s : List Nat), (∀ b ∈ s, b < 256) →
-    Statement.Tokens ins s →
-    ∃ W, SegsFor W 0 ins ∧ segsAt W 0 ins.length <+: s.map (fun b : Nat => (b : Int)) ++ [-1]
-  | [], _, _, _ => ⟨fun _ => [], fun i h => absurd h (Nat.not_lt_zero _), List.nil_prefix⟩
-  | [x], s, hs, h => by
+/-- The numbers at the start of a text are consumed by `nv_read`s of them. -/
+theorem consumesL_of_tokens : ∀ (ins : List Int) (s : List Nat), Statement.Tokens ins s →
+    ∃ r, ConsumesL ins s r
+  | [], s, _ => ⟨s, rfl⟩
+  | [x], s, h => by
     obtain ⟨w, r, rfl, htok, hr⟩ := h
-    have hw : ∀ b ∈ w, b < 256 := fun b hb => hs b (List.mem_append_left _ hb)
     cases r with
-    | nil =>
-      refine ⟨fun _ => w.map (fun b : Nat => (b : Int)) ++ [-1], ?_, ?_⟩
-      · intro i hi
-        obtain rfl : i = 0 := by simp at hi; omega
-        exact ⟨w, -1, rfl, hw, htok, .inl rfl⟩
-      · exact ⟨[], by simp [segsAt]⟩
-    | cons b r =>
-      have hb : b < 256 := hs b (by simp)
-      have hnd := hr b r rfl
-      refine ⟨fun _ => w.map (fun b : Nat => (b : Int)) ++ [(b : Int)], ?_, ?_⟩
-      · intro i hi
-        obtain rfl : i = 0 := by simp at hi; omega
-        refine ⟨w, b, rfl, hw, htok, .inr ⟨by omega, by omega, fun h => hnd ?_⟩⟩
-        unfold Statement.IsDigit; omega
-      · exact ⟨r.map (fun b : Nat => (b : Int)) ++ [-1], by simp [segsAt]⟩
-  | x :: y :: l, s, hs, h => by
+    | nil => exact ⟨[], [], ⟨w, htok, .inr ⟨by simp, rfl⟩⟩, rfl⟩
+    | cons b r => exact ⟨r, r, ⟨w, htok, .inl ⟨b, rfl, hr b r rfl⟩⟩, rfl⟩
+  | x :: y :: l, s, h => by
     obtain ⟨w, b, r, rfl, htok, hsp, hrest⟩ := h
-    have hw : ∀ b ∈ w, b < 256 := fun b hb => hs b (List.mem_append_left _ hb)
-    have hb : b < 256 := hs b (by simp)
-    obtain ⟨W', hW', hpre⟩ := segs_of_tokens (y :: l) r (fun c hc => hs c (by simp [hc])) hrest
-    let W : Nat → List Int := fun i => match i with
-      | 0 => w.map (fun b : Nat => (b : Int)) ++ [(b : Int)]
-      | i + 1 => W' i
-    refine ⟨W, ?_, ?_⟩
-    · intro i hi
-      cases i with
-      | zero =>
-        refine ⟨w, b, rfl, hw, htok, .inr ⟨by omega, by omega, fun h => not_digit_of_space hsp ?_⟩⟩
-        unfold Statement.IsDigit; omega
-      | succ i =>
-        have := hW' i (by simp at hi ⊢; omega)
-        simpa [W] using this
-    · have e : ∀ o n, segsAt W (o + 1) n = segsAt W' o n := by
-        intro o n
-        induction n generalizing o with
-        | zero => rfl
-        | succ n ih => simp only [segsAt_succ, ih]; rfl
-      rw [List.length_cons, segsAt_succ, e]
-      obtain ⟨X, hX⟩ := hpre
-      exact ⟨X, by rw [List.append_assoc, hX]; simp [W]⟩
+    obtain ⟨r', hr'⟩ := consumesL_of_tokens (y :: l) r hrest
+    exact ⟨r', r, ⟨w, htok, .inl ⟨b, rfl, not_digit_of_space hsp⟩⟩, hr'⟩
 
-/-- An input text of `ins` is read by segments `W 0, W 1, ...` of the numbers
-`ins`, whose values are a prefix of what `nv_getc` returns on the text. -/
-theorem segs_of_input {ins : List Int} {s : List Nat} (h : Statement.InputText ins s) :
-    ∃ W, SegsFor W 0 ins ∧ (segsAt W 0 ins.length).map some <+: Statement.stream s := by
-  obtain ⟨W, hW, hp⟩ := segs_of_tokens ins s h.1 h.2
-  refine ⟨W, hW, ?_⟩
-  have := hp.map some
-  simpa [Statement.stream, List.map_append, List.map_map, Function.comp_def] using this
+/-- The first cursor over an input text of `ins` delivered in chunks `cs`, and
+the text the `nv_read`s of `ins` leave. -/
+theorem consumes_of_input {ins : List Int} {s : List Nat} {cs : List (List Nat)} (ib : Common.AST.ident)
+    (h : Statement.InputText ins s) (hc : Statement.Chunks s cs) :
+    Cursor ib ⟨Statement.Cells.none, cs⟩ 0 0 s ∧ ∃ r, ConsumesL ins s r :=
+  ⟨⟨Nat.le_refl _, Nat.zero_le _, hc.2, h.1, [], rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
+    by simp [hc.1]⟩, consumesL_of_tokens ins s h.2⟩
 
 /-! ## The text `render ins` -/
 
