@@ -129,7 +129,7 @@ theorem wp_shellShift {f : function} {Q : Post} {le : temp_env} {m : mem} {C : C
 theorem wp_shellPass {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hD : Dims C.P) {hc h i g : Nat} {x : Nat → Int}
     (hM : MemOk C m { s with hcl := x }) (hxI : ∀ k, InInt (x k))
-    (hh : 0 < h) (hhi : h ≤ i) (hi : i ≤ hc) (hcn : hc ≤ C.P.n) (hg : hc - i ≤ g)
+    (hh : 0 < h) (hhi : h ≤ i) (hi : i ≤ hc + 1) (hcn : hc ≤ C.P.n) (hg : hc - i ≤ g)
     (hht : PTree.get sparse.id.«h» le = some (.Vint (ir h)))
     (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir hc)))
     (hsi : PTree.get sparse.id.«si» le = some (.Vint (ir i)))
@@ -139,9 +139,10 @@ theorem wp_shellPass {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ct
       Q.normal E0 empty_env le' m') :
     Wp xi sge f shellPassLoop Q empty_env le m := by
   have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  have hn' : C.P.n + 1 < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
   generalize hr : Sparse.RefineSg.shellPass h hc g i x = r at hQ
   let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ ∃ i g x, h ≤ i ∧ i ≤ hc ∧ hc - i ≤ g ∧ w = hc - i ∧
+    e' = empty_env ∧ ∃ i g x, h ≤ i ∧ i ≤ hc + 1 ∧ hc - i ≤ g ∧ w = hc - i ∧
       Sparse.RefineSg.shellPass h hc g i x = r ∧ PTree.get sparse.id.«si» le' = some (.Vint (ir i)) ∧
       MemOk C m' { s with hcl := x } ∧ (∀ k, InInt (x k)) ∧
       Frame [sparse.id.«si», sparse.id.«sj», sparse.id.«sv», idOf 715] le le'
@@ -212,6 +213,61 @@ theorem wp_shellPass {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ct
     refine ⟨hc - (i + 1), by omega, by simp, rfl, i + 1, g, x, by omega, by omega, hg, rfl, hrun, ?_, hM',
       hxI', Frame.set' hfr (by simp) _⟩
     rw [temps_gss, show ((i + 1 : Nat) : Int) = (i : Int) + 1 by omega]
+
+/-- `while (h < hitcells / 3) h = 3 * h + 1;` -/
+theorem wp_shellStart {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx}
+    (hD : Dims C.P) {hc h g : Nat} (hcn : hc ≤ C.P.n) (h1 : 1 ≤ h) (h2 : h ≤ max 1 hc)
+    (hg : hc / 3 ≤ g + h)
+    (hht : PTree.get sparse.id.«h» le = some (.Vint (ir h)))
+    (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir hc)))
+    (hQ : ∀ le', Frame [sparse.id.«h»] le le' →
+      PTree.get sparse.id.«h» le' = some (.Vint (ir (Sparse.RefineSg.shellStart hc g h))) →
+      Q.normal E0 empty_env le' m) :
+    Wp xi sge f shellStartLoop Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  generalize hr : Sparse.RefineSg.shellStart hc g h = r at hQ
+  let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ m' = m ∧ ∃ h g, 1 ≤ h ∧ h ≤ max 1 hc ∧ hc / 3 ≤ g + h ∧ w = hc + 1 - h ∧
+      Sparse.RefineSg.shellStart hc g h = r ∧ PTree.get sparse.id.«h» le' = some (.Vint (ir h)) ∧
+      Frame [sparse.id.«h»] le le'
+  refine wp_loop (I := I) (J := fun w t e' le' m' => ∃ w' < w, I w' t e' le' m') ?_ ?_
+    (n := hc + 1 - h) ⟨rfl, rfl, rfl, h, g, h1, h2, hg, rfl, hr, hht, Frame.refl _ _⟩
+  · rintro w t e' le' m' ⟨rfl, rfl, rfl, h, g, h1, h2, hg, hw, hrun, hht', hfr⟩
+    subst w
+    have hhc' : PTree.get sparse.id.«hitcells» le' = some (.Vint (ir hc)) := (hfr _ (by decide)).trans hhc
+    adv
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hht', hhc', typeof, Exec.div_ii]
+    rw [show Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 3)) Lib.Integers.Int.zero = false
+      from by decide,
+      show Lib.Integers.Int.eq (Lib.Integers.Int.repr (zOfInt 3)) Lib.Integers.Int.mone = false
+      from by decide, Bool.and_false, Bool.false_or]
+    simp only [Bool.false_eq_true, ite_false]
+    rw [show (Lib.Integers.Int.repr (zOfInt 3)) = ir ((3 : Nat) : Int) from rfl,
+      Sparse.Sort.ir_divs (by omega) (by decide) (by decide)]
+    simp only [typeof, cop]
+    rw [ir_lt (a := (h : Int)) (b := ((hc / 3 : Nat) : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    by_cases hlt : h < hc / 3
+    · simp only [show (h : Int) < ((hc / 3 : Nat) : Int) by omega, decide_true, ite_true]
+      obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
+      simp only [Sparse.RefineSg.shellStart, hlt, ite_true] at hrun
+      adv
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hht', typeof, cop, ir_mul, ir_add]
+      refine ⟨hc + 1 - (3 * h + 1), by omega, by simp, rfl, rfl, 3 * h + 1, g, by omega, by omega, by omega,
+        rfl, hrun, ?_, Frame.set' hfr (by simp) _⟩
+      rw [temps_gss, show ((3 * h + 1 : Nat) : Int) = 3 * (h : Int) + 1 by omega]
+    · simp only [show ¬ (h : Int) < ((hc / 3 : Nat) : Int) by omega, decide_false, Bool.false_eq_true,
+        ite_false]
+      apply wp_break
+      have : Sparse.RefineSg.shellStart hc g h = h := by
+        cases g <;> simp [Sparse.RefineSg.shellStart, hlt]
+      rw [this] at hrun
+      subst hrun
+      exact hQ _ hfr hht'
+  · rintro w t e' le' m' ⟨w', hw', hI⟩
+    apply wp_skip
+    exact ⟨w', hw', by rw [append_E0]; exact hI⟩
 
 theorem wp_shell {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     {K : statement} (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) {hc : Nat}
