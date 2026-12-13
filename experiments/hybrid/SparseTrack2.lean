@@ -11,10 +11,10 @@ This is the counterpart of `Track2.lean` for `sparse-external/sparse-hybrid`.
 `sparseLeafLayout` against the ELF. `SgPrograms.lean` decodes `refine_sg_pure`
 (`asm/refine_sg.S`) from the same ELF and checks `linkedSgLayout`.
 
-The theorem has one hypothesis until its proof lands:
-* `SgRealizes`: the Kraken proof of `asm/refine_sg.S` against `RefineSg.spec`.
-That the sparse C proof records each call of `refine_sg_pure` with `RefineSg.Cert`
-is `sgRegistered` (its registry entry in `Logic.recordedFunctions`).
+The theorem has no hypotheses. That the linked bytes of `asm/refine_sg.S` realize
+`RefineSg.spec` is `sg_realizes` (SgBridge, from the Kraken proof `SgRealize.sg_realize`
+and `SgAsm.sg_native`). That the sparse C proof records each call of `refine_sg_pure` with
+`RefineSg.Cert` is `sgRegistered` (its registry entry in `Logic.recordedFunctions`).
 -/
 
 namespace NautyVerified.Hybrid.Sparse
@@ -73,7 +73,7 @@ theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
 
 /-- The complete track-2 sparse statement: compilation, whole-program output, and the
     native realization of every call to the two replaced routines. -/
-theorem sparsenauty_track2 (real : SgRealizes) :
+theorem sparsenauty_track2 :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, SparseEncodes G ins → ∀ {beh : program_behavior},
@@ -93,6 +93,6 @@ theorem sparsenauty_track2 (real : SgRealizes) :
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     sparsenauty_track2_correct G hn hmax hk hins runs input,
    fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call,
-   fun p _ _ _ _ _ pc step s entry call => sg_bridge real p pc step s entry call⟩
+   fun p _ _ _ _ _ pc step s entry call => sg_bridge sg_realizes p pc step s entry call⟩
 
 end NautyVerified.Hybrid.Sparse
