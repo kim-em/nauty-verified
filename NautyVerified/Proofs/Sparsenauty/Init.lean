@@ -214,7 +214,11 @@ theorem statics_init {m : mem} (hm : Genv.init_mem sparseProg = some m) :
         by decide, by decide, ⟨Int.le_refl 0, by simp, fun _ h => absurd h (Nat.not_lt_zero _),
           fun _ h => absurd h (Nat.not_lt_zero _)⟩, fun i hi => absurd hi (Nat.not_lt_zero _),
         fun h => absurd h (Nat.lt_irrefl 0)⟩⟩,
-      ⟨0, W3, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.HitsOk.zero _ _⟩, nsg_init hm⟩,
+      ⟨0, W3, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.HitsOk.zero _ _⟩,
+      ⟨⟨0, W1, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.IntsOk.zero _ _⟩,
+        ⟨0, W2, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.IntsOk.zero _ _⟩,
+        ⟨0, W4, dyn_init hm 4 _ (by decide) (by decide) (by decide), Sparse.IntsOk.zero _ _⟩⟩,
+      nsg_init hm⟩,
     hnw, ?_, fun b => dyn_init hm 8 b (by decide) (by decide) (by decide)⟩
   intro i hi
   have := Top.table64G sparse_ge_eq hm info_bit i (by simpa [Init.bitWords] using hi)

@@ -142,8 +142,9 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
   have hptnSz : ptn.size = n := hok.ptnSize
   have hend : ptn[n - 1]! ≤ level := by have := hok.ptnEnd; simp only [hptnSz] at this; exact this
   refine ⟨_, Satisfies.grow (Sparse.Refine.refine_sg_satisfies G' L lab ptn active numcells),
-    ⟨hargs, hSep, hg, hl, hp, hnc, hact, hk, ⟨d1, d2, d3, d4, hits_at hw d3, ⟨_, _, hM1⟩, ⟨_, _, hM2⟩⟩,
-      hc.tables, hc.etables.left, hw.2.2.2.2.2, hperm, hptnSz, hend, hps, hncl, hact1, hcard⟩, ?_⟩
+    ⟨hargs, hSep, hg, hl, hp, hnc, hact, hk, ⟨d1, d2, d3, d4, hits_at hw d3,
+      hw.2.2.2.2.2.1.1.at d1, hw.2.2.2.2.2.1.2.1.at d2, hw.2.2.2.2.2.1.2.2.at d4, ⟨_, _, hM1⟩, ⟨_, _, hM2⟩⟩,
+      hc.tables, hc.etables.left, hw.2.2.2.2.2.2, hperm, hptnSz, hend, hps, hncl, hact1, hcard⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, hlab', hptn', hnc', hact', hk', ⟨c1', b1', c2', b2', c3', b3', c4', b4', mc1',
     mb1', mc2', mb2', hscr', hok', hn1, hn2, hn3, hn4, hn5, hn6, e1, e2, e3, e4, e5, e6⟩, hu, hkp,
     hv, hsg'⟩, -⟩
@@ -184,7 +185,9 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
   have cp : ∀ {c : Nat}, n ≤ c → 0 < c := fun h => by have := hc.n0; omega
   refine ⟨rfl, hlab', hptn', hnc', ⟨cv, hcnt.unch hu hbcW⟩, hact', hk', sparse_step hw hv hu
     sparseWGlobs sparseSlots (fun _ h => h) (fun _ h => h) (fun q hq hn => absurd hq hn) hW hout
-    ?_ ?_ ⟨_, _, _, _, hM1'⟩ ⟨_, _, _, _, hM2'⟩ ⟨c3', b3', hscr'.d3, hscr'.w3⟩ ?_ (.inr hsg')⟩
+    ?_ ?_ ⟨_, _, _, _, hM1'⟩ ⟨_, _, _, _, hM2'⟩ ⟨c3', b3', hscr'.d3, hscr'.w3⟩
+    ⟨⟨c1', b1', hscr'.d1, hscr'.i1⟩, ⟨c2', b2', hscr'.d2, hscr'.i2⟩, ⟨c4', b4', hscr'.d4, hscr'.i4⟩⟩
+    ?_ (.inr hsg')⟩
   · intro p hp
     simp only [sparseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl

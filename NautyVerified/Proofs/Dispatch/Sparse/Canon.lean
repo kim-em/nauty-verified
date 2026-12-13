@@ -90,7 +90,8 @@ theorem sparse_testcanlab (xi : ExternalCalls) : sparseRep.TestcanlabFn xi spars
     ⟨hargs, hg, hca', hl, hls, hlsm, fun a a' ha ha' h => hinj a ha a' ha' h, hsurj, hs, dW, hM, hc.n0,
       by have := hc.nlt; omega, ?_, hbs_e, hbs_ge,
       fun h => ⟨inUse_L hw (hWu h), inUse_L hw (hWu h), inUse_L hw (hWu h), hbW h⟩,
-      fun h => ⟨inUse_L hw (vm1_inUse hM h), inUse_L hw (vm1_inUse hM h)⟩⟩, ?_⟩
+      fun h => ⟨inUse_L hw (vm1_inUse hM h), inUse_L hw (vm1_inUse hM h)⟩,
+      hw.2.2.2.2.2.1.1.at dW⟩, ?_⟩
   · intro z hz
     have hz' : z ∈ sparseRep.graphBlocks gl bg ++ sparseRep.canonBlocks cl bc ++ [bl, bs] := by
       rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -108,7 +109,7 @@ theorem sparse_testcanlab (xi : ExternalCalls) : sparseRep.TestcanlabFn xi spars
     exact ⟨hv, ng hgl, ng hgl, ng hgl, ng hgl, ng hgl, fun h0 => hne (vm1_inUse hM h0),
       fun h0 => hne (hWu h0)⟩
   · rintro t v m' ⟨⟨rfl, hv, harr, capW', bW', cap', b', st', mk', dW', -, rW, hM', -, rM, hu, -,
-      hbb, hK⟩, hval⟩
+      hbb, hK, hIW'⟩, hval⟩
     have hW : ∀ z, (z = bs ∨ z = W1 ∨ z = W1S ∨ (0 < capW ∧ z = bW) ∨
         (¬ Mem.valid_block m bW' ∧ z = bW') ∨ Sparse.MarksS m cap b b' z) →
         z ∈ [VM1, VM1S, VM1V, W1, W1S] ∨ InUse m [(VM1, VM1S, 2), (W1, W1S, 4)] z ∨
@@ -131,6 +132,11 @@ theorem sparse_testcanlab (xi : ExternalCalls) : sparseRep.TestcanlabFn xi spars
       [(VM1, VM1S, 2), (W1, W1S, 4)] (by decide) hPs (by decide) hW hout ?_ ?_ ⟨_, _, _, _, hM'⟩
       (marks2_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide) (by decide))
       (hits_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide))
+      ⟨⟨capW', bW', dW', hIW'⟩,
+        ints_keep hw hu (by decide) hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.1
+          (by decide) (by decide) (by decide),
+        ints_keep hw hu (by decide) hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.2
+          (by decide) (by decide) (by decide)⟩
       (fun z hz _ => hz ▸ hK) (.inl (by decide))⟩
     · intro p hp
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -191,7 +197,8 @@ theorem sparse_updatecan (xi : ExternalCalls) : sparseRep.UpdatecanFn xi sparseR
   refine ⟨_, Satisfies.grow (Sparse.Updatecan.updatecan_satisfies G bg gofs gl.bv gl.vo gl.bd
     gl.dofs gl.be gl.eo c bc cofs cl.bv cl.vo cl.bd cl.dofs cl.be cl.eo lab bl lofs sr M capW bW),
     ⟨hargs, hg, hca, hok.1, hfit, by omega, hl, hls, hlsm, fun a a' ha ha' h => hinj a ha a' ha' h,
-      hsurj, dW, hc.n0, by have := hc.nlt; omega, fun z hz => ?_, ?_, hB1, hB2, hB3, hB4, hB5, hB6⟩,
+      hsurj, dW, hc.n0, by have := hc.nlt; omega, fun z hz => ?_, ?_, hB1, hB2, hB3, hB4, hB5, hB6,
+      hw.2.2.2.2.2.1.1.at dW⟩,
       ?_⟩
   · obtain ⟨hv, hgl, -, hne⟩ := sep_z hsep (hmem z hz)
     exact ⟨hv, ng hgl, ng hgl, fun h0 => hne (hWu h0)⟩
@@ -203,7 +210,7 @@ theorem sparse_updatecan (xi : ExternalCalls) : sparseRep.UpdatecanFn xi sparseR
     · exact pw_ab hAB (a := gl.bd) (by simp) hzB h.symm
     · exact pw_ab hAB (a := gl.be) (by simp) hzB h.symm
     · exact pw_ab hd (b := bl) (List.mem_append_right _ hzB) (by simp) h
-  · rintro t v m' ⟨⟨rfl, capW', bW', dW', -, rW, hcan, -, -, hu, -, kbc, kv, kd, ke⟩, hval⟩
+  · rintro t v m' ⟨⟨rfl, capW', bW', dW', -, rW, hcan, -, -, hu, -, kbc, kv, kd, ke, hIW'⟩, hval⟩
     have hsz := Sparse.updatecan_sizes (Sparse.Graph.ofGraph G) c lab sr
     have hW : ∀ z, (Sparse.Updatecan.Wr bc cl.bv cl.bd cl.be c.neighbors.size z ∨ z = W1 ∨
         z = W1S ∨ (0 < capW ∧ z = bW) ∨ (¬ Mem.valid_block m bW' ∧ z = bW')) →
@@ -224,7 +231,13 @@ theorem sparse_updatecan (xi : ExternalCalls) : sparseRep.UpdatecanFn xi sparseR
       sparse_step hw hval hu [W1, W1S] [(W1, W1S, 4)] (by decide) hPs (by decide) hW hout ?_ ?_
         (marks1_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide) (by decide))
         (marks2_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide) (by decide))
-        (hits_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide)) ?_ (.inl (by decide))⟩
+        (hits_keep hw hu (by decide) hPs hW hout (by decide) (by decide) (by decide))
+        ⟨⟨capW', bW', dW', hIW'⟩,
+          ints_keep hw hu (by decide) hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.1
+            (by decide) (by decide) (by decide),
+          ints_keep hw hu (by decide) hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.2
+            (by decide) (by decide) (by decide)⟩
+        ?_ (.inl (by decide))⟩
     · intro p hp
       rw [List.mem_singleton] at hp; subst hp
       exact ⟨capW, bW, capW', bW', dW, dW', rW⟩

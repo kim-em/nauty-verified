@@ -108,7 +108,10 @@ theorem sparse_isautom (xi : ExternalCalls) : sparseRep.IsautomFn xi sparseRep.i
       (marks2_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
         (by decide) (by decide) (by decide))
       (hits_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
-        (by decide) (by decide)) (fun _ h => h.elim) (.inl (by decide))⟩
+        (by decide) (by decide))
+      (wints_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
+        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      (fun _ h => h.elim) (.inl (by decide))⟩
     · intro p hp
       rw [List.mem_singleton] at hp; subst hp
       exact ⟨cap, b, cap', b', hM.dyn, hM'.dyn, hr⟩
@@ -203,7 +206,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
     obtain ⟨hv, hgl, -, hne⟩ := sep_z hsep hz'
     exact ⟨hv, fun hm => hgl (List.mem_append_left _ (bwglobs_sub _ hm)), fun k hk e =>
       hne (hu4 k hk) e⟩
-  · rintro t v m' ⟨⟨rfl, hv, c', b', hW4', hr, hu, -, hH⟩, hval⟩
+  · rintro t v m' ⟨⟨rfl, hv, c', b', hW4', hr, hu, -, hH, hI⟩, hval⟩
     have hH2 : HitsOk m (c 2) (b 2) := by
       obtain ⟨c3, b3, d3, hH3⟩ := hw.2.2.2.2.1
       have e := (hW4.dyn 2).same_cap d3
@@ -222,7 +225,11 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
       (marks1_keep hw hu (by decide) hPs hW (fun _ h => h.elim) (by decide) (by decide) (by decide)
         (by decide))
       (marks2_keep hw hu (by decide) hPs hW (fun _ h => h.elim) (by decide) (by decide) (by decide)
-        (by decide)) ⟨c' 2, b' 2, hW4'.dyn 2, hH hH2⟩ (fun _ h => h.elim) (.inl (by decide))⟩
+        (by decide)) ⟨c' 2, b' 2, hW4'.dyn 2, hH hH2⟩
+        ⟨⟨c' 0, b' 0, hW4'.dyn 0, hI 0 (by decide) (hw.2.2.2.2.2.1.1.at (hW4.dyn 0))⟩,
+          ⟨c' 1, b' 1, hW4'.dyn 1, hI 1 (by decide) (hw.2.2.2.2.2.1.2.1.at (hW4.dyn 1))⟩,
+          ⟨c' 3, b' 3, hW4'.dyn 3, hI 3 (by decide) (hw.2.2.2.2.2.1.2.2.at (hW4.dyn 3))⟩⟩
+        (fun _ h => h.elim) (.inl (by decide))⟩
     · intro p hp
       obtain ⟨k, rfl⟩ := workSlot_inv hp
       exact ⟨c k, b k, c' k, b' k, hW4.dyn k, hW4'.dyn k, hr k⟩

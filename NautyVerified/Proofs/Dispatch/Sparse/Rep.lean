@@ -37,7 +37,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Alloc (DynAt Keep Slot InUse SlotsOk)
 open NautyVerified.Proofs.Set (BitTable longs)
-open NautyVerified.Proofs.Sparse (SparseGraphAt CanonAt CanonRows MarksAt base start HitsOk)
+open NautyVerified.Proofs.Sparse (SparseGraphAt CanonAt CanonRows MarksAt base start HitsOk IntsOk)
 open Hex.GraphIso.Nauty
 
 attribute [local instance] NautyEnv.sparse
@@ -190,13 +190,38 @@ theorem valid_of_load {m : mem} {chunk : memory_chunk} {b : block} {ofs : Z} {v 
     (h : Mem.load chunk m b ofs = some v) : Mem.valid_block m b :=
   Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ h)
 
+/-- An `int` scratch pair whose array holds only `int`s up to its capacity. -/
+def IntsAt (m : mem) (W WS : block) : Prop := ∃ c b, DynAt m W WS 4 c b ∧ IntsOk m c b
+
+/-- `work1`, `work2` and `work4` hold only `int`s up to their capacities (what
+`refine_sg_pure` needs to read them as plain bytes). -/
+def WorkInts (m : mem) : Prop := IntsAt m W1 W1S ∧ IntsAt m W2 W2S ∧ IntsAt m W4 W4S
+
 /-- The scratch state: the six pairs, the globals valid, both mark invariants,
-`HITS` (`work3`) holding naturals below `2^31` up to its capacity, and
-`nv_sg_arg` writable. -/
+`HITS` (`work3`) holding naturals below `2^31` up to its capacity, `work1`,
+`work2` and `work4` holding `int`s up to theirs, and `nv_sg_arg` writable. -/
 def sparseWork (m : mem) : Prop :=
   SlotsOk m sparseSlots sparseL ∧ (∀ z ∈ sparseL, Mem.valid_block m z) ∧
     (∃ c b s k, MarksAt m c b s k) ∧ (∃ c b s k, Sparse.Marks2.MarksAt m c b s k) ∧
-    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b) ∧ Sparse.Refine.SgArgOk m
+    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b) ∧ WorkInts m ∧ Sparse.Refine.SgArgOk m
+
+theorem IntsAt.unch {m m' : mem} {S : block → Prop} {W WS : block} (h : IntsAt m W WS)
+    (hu : Unch m m' S) (hW : ¬ S W) (hWS : ¬ S WS)
+    (hk : ∀ c b, 0 < c → DynAt m W WS 4 c b → ¬ S b) : IntsAt m' W WS := by
+  obtain ⟨c, b, d, hI⟩ := h
+  refine ⟨c, b, d.keep hu hW hWS fun hc => Keep.unch hu (hk c b hc d), ?_⟩
+  by_cases hc : 0 < c
+  · exact hI.unch hu (hk c b hc d)
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
+
+/-- An `IntsAt` pair's array, at the `DynAt` the pair has. -/
+theorem IntsAt.at {m : mem} {W WS : block} (h : IntsAt m W WS) {c : Nat} {b : block}
+    (d : DynAt m W WS 4 c b) : IntsOk m c b := by
+  obtain ⟨c0, b0, d0, h0⟩ := h
+  have e := d.same_cap d0
+  by_cases hc : 0 < c
+  · rw [← d.same_block d0 hc, ← e]; exact h0
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
 
 theorem vm1_inUse {m : mem} {c : Nat} {b : block} {s : Nat} {k : Nat → Int} (h : MarksAt m c b s k)
     (hc : 0 < c) : InUse m sparseSlots b := ⟨(VM1, VM1S, 2), by simp [sparseSlots], c, hc, h.dyn⟩
@@ -248,11 +273,18 @@ def sparseRep : DispatchRep sparseGe sparseOps where
     exact this
   globs_valid hw z hz := hw.2.1 z (List.mem_append_left _ hz)
   work_unch hw hu hg hk hv := by
-    obtain ⟨hs, hL, ⟨c1, b1, s1, k1, h1⟩, ⟨c2, b2, s2, k2, h2⟩, ⟨c3, b3, d3, h3⟩, hsg⟩ := hw
+    obtain ⟨hs, hL, ⟨c1, b1, s1, k1, h1⟩, ⟨c2, b2, s2, k2, h2⟩, ⟨c3, b3, d3, h3⟩,
+      ⟨⟨e1, f1, g1, i1⟩, ⟨e2, f2, g2, i2⟩, ⟨e4, f4, g4, i4⟩⟩, hsg⟩ := hw
     have h := hs.unch hu (fun p hp => ⟨hg _ (slot_globs hp).1, hg _ (slot_globs hp).2⟩) hk
     have hk3 := fun (hc : 0 < c3) => hk b3 ⟨(W3, W3S, 4), by simp [sparseSlots], c3, hc, d3⟩
     refine ⟨⟨h.1, fun z hz => hv z (hL z hz), ⟨c1, b1, s1, k1, ?_⟩, ⟨c2, b2, s2, k2, ?_⟩,
       ⟨c3, b3, d3.keep hu (hg _ (by decide)) (hg _ (by decide)) fun hc => Keep.unch hu (hk3 hc), ?_⟩,
+      ⟨IntsAt.unch ⟨e1, f1, g1, i1⟩ hu (hg _ (by decide)) (hg _ (by decide))
+          fun c b hc d => hk b ⟨(W1, W1S, 4), by simp [sparseSlots], c, hc, d⟩,
+        IntsAt.unch ⟨e2, f2, g2, i2⟩ hu (hg _ (by decide)) (hg _ (by decide))
+          fun c b hc d => hk b ⟨(W2, W2S, 4), by simp [sparseSlots], c, hc, d⟩,
+        IntsAt.unch ⟨e4, f4, g4, i4⟩ hu (hg _ (by decide)) (hg _ (by decide))
+          fun c b hc d => hk b ⟨(W4, W4S, 4), by simp [sparseSlots], c, hc, d⟩⟩,
       hsg.unch hu (hg _ (by decide)) (hg _ (by decide))⟩, h.2⟩
     · exact h1.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
         fun hc => hk _ (vm1_inUse h1 hc)
@@ -401,13 +433,13 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
     (hfresh : ∀ p ∈ Ps, ∀ q ∈ Ps, ∀ c c' z, 0 < c → 0 < c' → p.At m' c z → q.At m' c' z →
       ¬ Mem.valid_block m z → p = q)
     (hm1 : ∃ c b s k, MarksAt m' c b s k) (hm2 : ∃ c b s k, Sparse.Marks2.MarksAt m' c b s k)
-    (hm3 : ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b)
+    (hm3 : ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b) (hm4 : WorkInts m')
     (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z)
     (hsg : (NSG ∉ Gs ∧ NE0 ∉ Gs) ∨ Sparse.Refine.SgArgOk m') : sparseRep.Step m m' out := by
   have h := slots_step hw hu hGs hPs hGq hW hout hch hfresh
   have hsg' : Sparse.Refine.SgArgOk m' := by
     rcases hsg with ⟨hg, hg0⟩ | hsg
-    · refine hw.2.2.2.2.2.unch hu (fun hwz => ?_) (fun hwz => ?_)
+    · refine hw.2.2.2.2.2.2.unch hu (fun hwz => ?_) (fun hwz => ?_)
       · have hG : NSG ∈ sparseWGlobs := by decide
         have hL := wglobs_L hG
         rcases hW _ hwz with h | h | h | h
@@ -423,7 +455,7 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
         · exact h (hw.2.1 _ hL)
         · exact (hout _ h (hw.2.1 _ hL)).1 hG
     · exact hsg
-  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hsg'⟩, h.2, hk⟩
+  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hm4, hsg'⟩, h.2, hk⟩
   rcases hW z hz with h | h | h | h
   · exact .inr (.inl (hGs z h))
   · exact .inr (.inr (.inl (inUse_sub h hPs)))
@@ -489,6 +521,34 @@ theorem hits_keep {m m' : mem} (hw : sparseWork m) {W out : block → Prop} (hu 
   by_cases hc : 0 < c
   · exact hH.unch hu (k3 c b hc d)
   · rw [show c = 0 by omega]; exact HitsOk.zero _ _
+
+/-- An `int` pair survives a call that leaves it alone. -/
+theorem ints_keep {m m' : mem} (hw : sparseWork m) {W out : block → Prop} (hu : Unch m m' W)
+    {Gs : List block} {Ps : List Slot} (hGs : ∀ z ∈ Gs, z ∈ sparseWGlobs)
+    (hPs : ∀ p ∈ Ps, p ∈ sparseSlots)
+    (hW : ∀ z, W z → z ∈ Gs ∨ InUse m Ps z ∨ ¬ Mem.valid_block m z ∨ out z)
+    (hout : ∀ z, out z → Mem.valid_block m z → z ∉ sparseWGlobs ∧ ¬ InUse m sparseSlots z)
+    {P PS : block} (hq : (P, PS, 4) ∈ sparseSlots) (hI : IntsAt m P PS)
+    (hP : (P, PS, 4) ∉ Ps) (h1 : P ∉ Gs) (h2 : PS ∉ Gs) : IntsAt m' P PS := by
+  obtain ⟨c, b, d, hH⟩ := hI
+  obtain ⟨k1, k2, k3⟩ := keep_pair hw hGs hPs hW hout (q := (P, PS, 4)) hq hP h1 h2
+  refine ⟨c, b, d.keep hu k1 k2 fun hc => Keep.unch hu (k3 c b hc d), ?_⟩
+  by_cases hc : 0 < c
+  · exact hH.unch hu (k3 c b hc d)
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
+
+/-- All three `int` pairs survive a call that leaves `work1`, `work2` and `work4` alone. -/
+theorem wints_keep {m m' : mem} (hw : sparseWork m) {W out : block → Prop} (hu : Unch m m' W)
+    {Gs : List block} {Ps : List Slot} (hGs : ∀ z ∈ Gs, z ∈ sparseWGlobs)
+    (hPs : ∀ p ∈ Ps, p ∈ sparseSlots)
+    (hW : ∀ z, W z → z ∈ Gs ∨ InUse m Ps z ∨ ¬ Mem.valid_block m z ∨ out z)
+    (hout : ∀ z, out z → Mem.valid_block m z → z ∉ sparseWGlobs ∧ ¬ InUse m sparseSlots z)
+    (hP1 : (W1, W1S, 4) ∉ Ps) (hP2 : (W2, W2S, 4) ∉ Ps) (hP4 : (W4, W4S, 4) ∉ Ps)
+    (h1 : W1 ∉ Gs) (h1s : W1S ∉ Gs) (h2 : W2 ∉ Gs) (h2s : W2S ∉ Gs) (h4 : W4 ∉ Gs)
+    (h4s : W4S ∉ Gs) : WorkInts m' :=
+  ⟨ints_keep hw hu hGs hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.1 hP1 h1 h1s,
+    ints_keep hw hu hGs hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.1 hP2 h2 h2s,
+    ints_keep hw hu hGs hPs hW hout (by simp [sparseSlots]) hw.2.2.2.2.2.1.2.2 hP4 h4 h4s⟩
 
 /-- What the separation of a call's arguments gives for one of them. -/
 theorem sep_z {m : mem} {bs : List block} (h : sparseRep.Sep m bs) {z : block} (hz : z ∈ bs) :
