@@ -55,4 +55,4 @@ the search contracts resolve to `isautomA`, `testcanlabA`, `updatecanA`, `refine
 | nauty 0x404e25/0x404e2a (eight of the nine DYNALLOCs) | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_cells`: `0 < p` | `Track4.Fn.NautyBody.d1`..`d8` (Fn/Nauty/Dyn*.lean), composed in `pdyn` | segment proved; nauty contract pending |
 | nauty DYNALLOC free arms (0x404bd0, 0x404bf0, 0x404c10..0x404cd0) | free | cached size too small | the size statics are 0 at entry (`NautyIn`) | `d0`..`d8` (Fn/Nauty/Dyn*.lean) | segment proved; nauty contract pending |
 | nv_write 0x4013f4, L401643 (exit(1)) | write retry / exit | `write` returns -EINTR or <= 0 | `dense_sys_write`: 1 <= c <= 65536 | `wr_post_sys` (Fn/NvWrite.lean) in `dense_nv_write_spec` | done |
-| main 0x40101c | (skips the program) | n <= 0 | `MainContract` pre: 0 < n | `Track4.Fn.Harness.Main.s8_seg` (Fn/Harness/MainA.lean) | segment proved; main contract pending |
+| main 0x40101c | (skips the program) | n <= 0 | `MainContract` pre: 0 < n | `Track4.Fn.Harness.Main.s8_seg` (Fn/Harness/MainA.lean), composed in `dense_main_spec` (Fn/Harness/MainW3.lean) | done |
