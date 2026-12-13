@@ -1331,6 +1331,7 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
     nv_sg_arg.longcode = longcode;
     nv_sg_arg.level = level; nv_sg_arg.n = n; nv_sg_arg.m = m; nv_sg_arg.nactive = nactive;
     nv_sg_arg.numcells = *numcells; nv_sg_arg.mv1 = vmark1_val; nv_sg_arg.mv2 = vmark2_val;
+    for (i = 0; i < m; ++i) active[i] = active[i];
     longcode = refine_sg_pure(&nv_sg_arg);
     *numcells = nv_sg_arg.numcells;
     vmark1_val = nv_sg_arg.mv1; vmark2_val = nv_sg_arg.mv2;
