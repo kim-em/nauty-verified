@@ -2,6 +2,7 @@ import NautyVerified.Proofs.RefineCells.Model
 import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Spec.Equivariance
 import NautyVerified.Proofs.Refine.CellList
+import NautyVerified.Proofs.RefineCells.Posp
 
 /-!
 # The model's state against HexGraphIso's refinement state
@@ -47,9 +48,10 @@ def RunPlainHex : Prop :=
     Dom P s ∧ ∃ s', cellsPlain P P.n 0 s = some s' ∧ Corr P.m s' (refineNontrivial ctx level split1 split2 st)
 
 /-- On the state of a nontrivial-splitter pass after `workset` is built and the
-splitter size is mashed into the code, with `count` holding the list of cells of `st`,
-the model runs, leaves the state of `refineNontrivial`, and leaves in `count` the list
-of cells of the new partition. -/
+splitter size is mashed into the code, with `count` holding the list of cells of `st`
+and `posp` each cell's end (`PospI`), the model runs, leaves the state of
+`refineNontrivial`, leaves in `count` the list of cells of the new partition, and in `posp`
+each of its cells' ends. -/
 def RunHex : Prop :=
   ∀ {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par} {s : St},
     P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
@@ -60,9 +62,11 @@ def RunHex : Prop :=
     StOk n level st → st.numcells < n → split1 < split2 → split2 < n →
     Corr P.m s { st with longcode := mash st.longcode (split2 - split1 + 1) } →
     NautyVerified.Proofs.Refine.CellList.ListOk (fun j => (s.count j).toNat) st.ptn level n →
+    PospI s.posp st.ptn level n →
     ∃ s', run P s = some s' ∧ Corr P.m s' (refineNontrivial ctx level split1 split2 st) ∧
       NautyVerified.Proofs.Refine.CellList.ListOk (fun j => (s'.count j).toNat)
-        (refineNontrivial ctx level split1 split2 st).ptn level n
+        (refineNontrivial ctx level split1 split2 st).ptn level n ∧
+      PospI s'.posp (refineNontrivial ctx level split1 split2 st).ptn level n
 
 /-- The bounds `refine` needs after a nontrivial-splitter pass. -/
 def BoundsHex : Prop :=

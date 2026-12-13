@@ -2,6 +2,7 @@ import NautyVerified.Proofs.RefineTrivial.Model
 import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Spec.Equivariance
 import NautyVerified.Proofs.Refine.CellList
+import NautyVerified.Proofs.RefineCells.Posp
 
 /-!
 # The model's state against HexGraphIso's refinement state
@@ -34,9 +35,10 @@ structure Corr {n : Nat} (M : Nat) (s : St) (st : RefineSt n) : Prop where
 
 /-- On the state of a singleton-splitter pass for the position `split1 < n` (the pass reads
 only `lab[split1]`, so that `split1` is a singleton cell is not needed), with the code
-below `2^15` (it is a `MASH` result), fewer than `n` cells, and `count` holding the list of
-cells of `st`, the model runs, leaves the state of `refineTrivial`, and leaves in `count`
-the list of cells of the new partition. `0 < n` follows from `split1 < n`. -/
+below `2^15` (it is a `MASH` result), fewer than `n` cells, `count` holding the list of
+cells of `st` and `posp` each cell's end (`RefineCells.PospI`), the model runs, leaves the
+state of `refineTrivial`, leaves in `count` the list of cells of the new partition, and in
+`posp` each of its cells' ends. `0 < n` follows from `split1 < n`. -/
 def RunHex : Prop :=
   ∀ {n : Nat} {ctx : Ctx n} {level split1 : Nat} {st : RefineSt n} {P : Par} {s : St},
     P.n = n → P.level = (level : Int) → P.split1 = split1 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
@@ -44,8 +46,10 @@ def RunHex : Prop :=
     StOk n level st → st.numcells < n → split1 < n → st.longcode < 32768 →
     Corr P.m s st →
     NautyVerified.Proofs.Refine.CellList.ListOk (cvOf s.count) st.ptn level n →
+    NautyVerified.RefineCells.PospI s.posp st.ptn level n →
     ∃ s', run P s = some s' ∧ Corr P.m s' (refineTrivial ctx level split1 st) ∧
       NautyVerified.Proofs.Refine.CellList.ListOk (cvOf s'.count)
-        (refineTrivial ctx level split1 st).ptn level n
+        (refineTrivial ctx level split1 st).ptn level n ∧
+      NautyVerified.RefineCells.PospI s'.posp (refineTrivial ctx level split1 st).ptn level n
 
 end NautyVerified.RefineTrivial

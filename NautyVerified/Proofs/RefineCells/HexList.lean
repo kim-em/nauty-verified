@@ -15,7 +15,9 @@ The walk is simulated against the fused pass `CellList.passGo` over the snapshot
 `PassL.prune`, a cell with equal counts `PassL.restore`, and a split cell, whose fragments
 `relink` links in (`relink_sim`, by `SpliceInv`), `PassL.splice`. `cell` writes `count`
 only on its cell (`cell_count`) and the pass writes `ptn` only on `[c, e)`
-(`nontrivialCell_ptn_out3`).
+(`nontrivialCell_ptn_out3`). Each cell's end is read from `posp` (`PospI`): `cell_sim`
+keeps it for the new cells (`PospI.cell`, from the group scan's `ScanPosI`), and `relink`
+reads the fragments' ends from it.
 -/
 
 namespace NautyVerified.RefineCells
@@ -68,36 +70,41 @@ theorem cell_count {P : Par} {c1 c2 : Nat} {s s1 : St} (h : cell P c1 c2 s = som
 /-! ## Relinking the fragments -/
 
 theorem relink_sim {P : Par} {f : Nat → Int} {A : Array Nat} {level c e nx : Nat} {next : Int}
-    (hL : P.level = level) (hf : ∀ i, i ≤ e → f i = (A[i]! : Int)) (hstop : A[e]! ≤ level)
-    (hen : e < P.n) (hnext : next.toNat = nx) :
-    ∀ k p prev count, c ≤ p → p ≤ e + 1 → e + 1 - p ≤ k →
+    (hf : ∀ p, c ≤ p → p ≤ e → CellList.Start A level p →
+      ∃ q : Nat, f p = (q : Int) ∧ CellList.IsEnd A level p q)
+    (hstop : A[e]! ≤ level) (hAn : A.size ≤ P.n) (hnext : next.toNat = nx) :
+    ∀ k p prev count, c ≤ p → p ≤ e + 1 → e + 1 - p ≤ k → (p ≤ e → CellList.Start A level p) →
       CellList.SpliceInv (cvOf count) A level c nx prev p →
-      CellList.SpliceInv (cvOf (relink P f c e next k p prev count).1) A level c nx
-          (relink P f c e next k p prev count).2 (e + 1) ∧
-        ∀ j, (j < c ∨ e < j) → (relink P f c e next k p prev count).1 j = count j
-  | 0, p, prev, count, h1, h2, h3, hS => by
+      ∃ r, relink P f c e next k p prev count = some r ∧
+        CellList.SpliceInv (cvOf r.1) A level c nx r.2 (e + 1) ∧
+        ∀ j, (j < c ∨ e < j) → r.1 j = count j
+  | 0, p, prev, count, h1, h2, h3, _, hS => by
     rw [show p = e + 1 by omega] at hS
-    exact ⟨hS, fun _ _ => rfl⟩
-  | k + 1, p, prev, count, h1, h2, h3, hS => by
+    exact ⟨_, rfl, hS, fun _ _ => rfl⟩
+  | k + 1, p, prev, count, h1, h2, h3, hst, hS => by
     rw [relink]
     by_cases hpe : p ≤ e
     · rw [ite_eq_left hpe]
-      have hfe : f e ≤ P.level := by rw [hf e (Nat.le_refl _), hL]; exact_mod_cast hstop
-      obtain ⟨q1, q2, q3, q4⟩ := cellEnd_props f P.level hfe (P.n - p) p hpe (by omega)
-      generalize cellEnd f P.level (P.n - p) p = q at q1 q2 q3 q4
-      have hq : A[q]! ≤ level := by
-        rw [hf q q2, hL] at q3; exact_mod_cast q3
-      have hrun : ∀ i, p ≤ i → i < q → level < A[i]! := fun i h1 h2 => by
-        have := q4 i h1 h2; rw [hf i (by omega), hL] at this; exact_mod_cast this
+      obtain ⟨q, hfq, hie⟩ := hf p h1 hpe (hst hpe)
+      have q1 := hie.le
+      have hqs := hie.size
+      have q2 : q ≤ e := by
+        refine Nat.le_of_not_lt fun hlt => ?_
+        have := hie.run e (by omega) hlt; omega
+      have hq : A[q]! ≤ level := hie.stop
+      have hrun : ∀ i, p ≤ i → i < q → level < A[i]! := hie.run
+      dsimp only
+      rw [hfq, ite_eq_right (by omega), Int.toNat_natCast]
       have hpl := hS.prev_le
+      have hst' : q + 1 ≤ e → CellList.Start A level (q + 1) := fun _ => .inr (by simpa using hq)
       by_cases hc : p ≠ q ∧ p ≠ c
       · rw [ite_eq_left hc]
         have hS'' : CellList.SpliceInv (cvOf (upd (upd count p next) prev (p : Int))) A level c nx p
             (q + 1) := by
           rw [cvOf_upd, cvOf_upd, hnext]; simpa using hS.link_in hc.2 q1 hrun hq
-        obtain ⟨r1, r2⟩ := relink_sim hL hf hstop hen hnext k (q + 1) p _ (by omega) (by omega)
-          (by omega) hS''
-        refine ⟨r1, fun j hj => ?_⟩
+        obtain ⟨r, hr, r1, r2⟩ := relink_sim hf hstop hAn hnext k (q + 1) p _ (by omega) (by omega)
+          (by omega) hst' hS''
+        refine ⟨r, hr, r1, fun j hj => ?_⟩
         rw [r2 j hj]
         simp only [upd]
         rw [ite_eq_right (by omega), ite_eq_right (by omega)]
@@ -107,28 +114,13 @@ theorem relink_sim {P : Par} {f : Nat → Int} {A : Array Nat} {level c e nx : N
           · subst hpc; exact hS.first q1 hrun hq
           · have hpq : p = q := by omega
             subst hpq; exact hS.single hpc hq
-        exact relink_sim hL hf hstop hen hnext k (q + 1) prev count (by omega) (by omega)
-          (by omega) hS'
+        exact relink_sim hf hstop hAn hnext k (q + 1) prev count (by omega) (by omega)
+          (by omega) hst' hS'
     · rw [ite_eq_right hpe]
       rw [show p = e + 1 by omega] at hS
-      exact ⟨hS, fun _ _ => rfl⟩
+      exact ⟨_, rfl, hS, fun _ _ => rfl⟩
 
 /-! ## One nontrivial cell changes `ptn` only on `[c, e)` -/
-
-theorem windowScan_ptn_out3 {n : Nat} (level cell1 cell2 : Nat) (counts : List Nat) {j : Nat} :
-    ∀ (vs : List Nat) (c1 : Nat) (mc : Int) (s : RefineSt n), cell1 ≤ c1 →
-      (j < cell1 ∨ cell2 ≤ j) →
-      (windowScan level cell1 cell2 counts vs c1 mc s).ptn[j]! = s.ptn[j]!
-  | [], _, _, _, _, _ => rfl
-  | v :: vs, c1, mc, s, h1, hj => by
-    rw [windowScan]
-    split
-    · rw [windowScan_ptn_out3 level cell1 cell2 counts vs _ _ _ (by omega) hj]
-      obtain ⟨-, -, -, -, -, -, e7⟩ := windowStep_eq level cell1 cell2 v c1 (multOf counts v) mc s
-      rw [e7]; split
-      · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
-      · rfl
-    · exact windowScan_ptn_out3 level cell1 cell2 counts vs c1 mc s h1 hj
 
 theorem nontrivialCell_ptn_out3 {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet n) {c e j : Nat}
     (st : RefineSt n) (hce : c < e) (hj : j < c ∨ e ≤ j) :
@@ -171,15 +163,17 @@ theorem cells_ge (P : Par) (k c prev : Nat) (s : St) (hc : ¬ c < P.n) : cells P
 theorem list_done {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     (H : Hyp ctx ws level P) {ptn0 : Array Nat} (hn : 0 < n)
     (k c prev : Nat) (s : St) (st : RefineSt n) (F : Nat) (hc : c = n) (hr : Rel P s st)
-    (hL : CellList.PassL (cvOf s.count) st.ptn level n prev c) :
+    (hL : CellList.PassL (cvOf s.count) st.ptn level n prev c) (hP : PospI s.posp st.ptn level n) :
     ∃ s', cells P k c prev s = some s' ∧
       Rel P s' (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st) ∧
       CellList.ListOk (cvOf s'.count)
-        (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n := by
+        (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n ∧
+      PospI s'.posp (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n := by
   have hcn : ¬ c < n := by omega
-  refine ⟨s, cells_ge P k c prev s (by rw [H.n_eq]; exact hcn), ?_, ?_⟩
+  refine ⟨s, cells_ge P k c prev s (by rw [H.n_eq]; exact hcn), ?_, ?_, ?_⟩
   · rw [passGo_ge _ _ _ _ _ _ _ hcn]; exact hr
   · rw [passGo_ge _ _ _ _ _ _ _ hcn]; rw [hc] at hL; exact hL.done hn
+  · rw [passGo_ge _ _ _ _ _ _ _ hcn]; exact hP
 
 theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     (H : Hyp ctx ws level P) {ptn0 : Array Nat} (hp0 : ptn0.size = n)
@@ -187,13 +181,15 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
     ∀ (k c prev : Nat) (s : St) (st : RefineSt n) (F : Nat), c ≤ n → n - c ≤ k → n - c ≤ F →
       Rel P s st → (∀ j, c ≤ j → j < n → st.ptn[j]! = ptn0[j]!) → StOk n level st →
       st.longcode < 32768 → CellList.PassL (cvOf s.count) st.ptn level n prev c →
+      PospI s.posp st.ptn level n →
       ∃ s', cells P k c prev s = some s' ∧
         Rel P s' (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st) ∧
         CellList.ListOk (cvOf s'.count)
-          (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n
-  | 0, c, prev, s, st, F, hc, hk, hF, hr, hag, hok, hcode, hL =>
-    list_done H hn 0 c prev s st F (by omega) hr hL
-  | k + 1, c, prev, s, st, F, hc, hk, hF, hr, hag, hok, hcode, hL => by
+          (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n ∧
+        PospI s'.posp (CellList.passGo (nontrivialCell ctx level ws) ptn0 level n F c st).ptn level n
+  | 0, c, prev, s, st, F, hc, hk, hF, hr, hag, hok, hcode, hL, hP =>
+    list_done H hn 0 c prev s st F (by omega) hr hL hP
+  | k + 1, c, prev, s, st, F, hc, hk, hF, hr, hag, hok, hcode, hL, hP => by
     by_cases hcn : c < n
     · obtain ⟨hs, hr'⟩ := hL.next hcn
       generalize hnx : cvOf s.count c = nx at hs hr'
@@ -208,21 +204,20 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
         (CellList.nontrivialCell_id ctx level ws) st hp0 hend hcn hsk0 hnxn hF
       rw [hR]
       have hspec := Spec.cellEnd_spec hp0 hcn hend
-      have hce : RefineCells.cellEnd s.ptn P.level (P.n - c) c =
-          Hex.GraphIso.Nauty.cellEnd ptn0 level c := by
-        rw [H.level_eq, Hex.GraphIso.Nauty.cellEnd, hp0, H.n_eq]
-        exact cellEnd_eq s.ptn ptn0 level c (fun j h1 h2 => by rw [hr.ptn j h2, hag j h1 h2])
-          _ _ (Nat.le_refl _) (by omega)
       have hcnP : c < P.n := by rw [H.n_eq]; exact hcn
-      rw [cells, ite_eq_left hcnP]
-      dsimp only
-      rw [hnext, ite_eq_right (by omega), hce]
       generalize hen : Hex.GraphIso.Nauty.cellEnd ptn0 level c = e at hspec hR ⊢
       obtain ⟨he1, he2, he3, he4⟩ := hspec
       have hendc : CellList.IsEnd st.ptn level c e :=
         ⟨he1, by rw [hag e he1 he2]; exact he3,
           fun i h1 h2 => by rw [hag i h1 (by omega)]; exact he4 i h1 h2,
           by rw [hok.ptnSize]; exact he2⟩
+      have hst := hL.start
+      have hpe : s.posp c = (e : Int) := by
+        obtain ⟨e', he', hie'⟩ := hP c hcn hst
+        rw [he', hie'.unique hendc]
+      rw [cells, ite_eq_left hcnP]
+      dsimp only
+      rw [hnext, ite_eq_right (by omega), hpe, ite_eq_right (by rw [H.n_eq]; omega), Int.toNat_natCast]
       have hent : e < nx := (CellList.Skip.after_end hendc hs).1
       have hnat : (nx : Int).toNat = nx := Int.toNat_natCast nx
       by_cases hce' : c = e
@@ -237,7 +232,7 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
           have hk' := hL.keep hcn
           rw [hnx] at hk'
           exact list_sim H hp0 hend hn k nx 0 s st F' hnxn (by omega) hF' hr
-            (fun j h1 h2 => hag j (by omega) h2) hok hcode hk'
+            (fun j h1 h2 => hag j (by omega) h2) hok hcode hk' hP
         · rw [ite_eq_right hc0]
           have hpr := hL.prune hcn hc0 hsing
           rw [hnx] at hpr
@@ -246,10 +241,11 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
           exact list_sim H hp0 hend hn k nx prev { s with count := upd s.count prev (nx : Int) } st
             F' hnxn (by omega) hF' ⟨hr.lab, hr.ptn, hr.active, hr.numcells, hr.hint, hr.maxpos,
               hr.longcode⟩
-            (fun j h1 h2 => hag j (by omega) h2) hok hcode (by simp only; rw [hcv]; exact hpr)
+            (fun j h1 h2 => hag j (by omega) h2) hok hcode (by simp only; rw [hcv]; exact hpr) hP
       · rw [ite_eq_right hce']
         have hlt : c < e := by omega
-        obtain ⟨s1, hs1, hr1, hco⟩ := cell_sim H hr hok (cell1 := c) (cell2 := e) hlt he2 hcode
+        obtain ⟨s1, hs1, hr1, hco, hpo⟩ := cell_sim H hr hok (cell1 := c) (cell2 := e) hlt he2 hcode
+        have hP1 := hpo hendc hst hP
         rw [hs1]
         dsimp only
         have hcv1 : ∀ j, (j < c ∨ e < j) → cvOf s1.count j = cvOf s.count j := fun j hj => by
@@ -271,18 +267,25 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
           have hcv : cvOf (upd s1.count c (nx : Int)) = CellList.upd (cvOf s1.count) c nx := by
             rw [cvOf_upd, hnat]
           exact list_sim H hp0 hend hn k nx c { s1 with count := upd s1.count c (nx : Int) } _
-            F' hnxn (by omega) hF' (hr1' _) hagN hokN hco.code (by simp only; rw [hcv]; exact hres)
+            F' hnxn (by omega) hF' (hr1' _) hagN hokN hco.code (by simp only; rw [hcv]; exact hres) hP1
         · rw [ite_eq_left rfl, hnat]
           have hstopN : (nontrivialCell ctx level ws c e st).ptn[e]! ≤ level := by
             rw [nontrivialCell_ptn_out3 _ _ _ _ hlt (.inr (Nat.le_refl _))]; exact hendc.stop
           have hS0 : CellList.SpliceInv (cvOf (upd s1.count c (nx : Int)))
               (nontrivialCell ctx level ws c e st).ptn level c nx c c := by
             rw [cvOf_upd, hnat]; exact CellList.SpliceInv.init _ _ _ _ _
-          obtain ⟨r1, r2⟩ := relink_sim (f := s1.ptn) (c := c) H.level_eq
-            (fun i hi => hr1.ptn i (by omega)) hstopN (by rw [H.n_eq]; exact he2) hnat
-            (e + 1 - c) c c (upd s1.count c (nx : Int)) (Nat.le_refl _) (by omega) (by omega) hS0
-          generalize relink P s1.ptn c e (nx : Int) (e + 1 - c) c c (upd s1.count c (nx : Int)) = r
-            at r1 r2 ⊢
+          have hstc : CellList.Start (nontrivialCell ctx level ws c e st).ptn level c := by
+            rcases hst with h0 | h0
+            · exact .inl h0
+            · by_cases hc0 : c = 0
+              · exact .inl hc0
+              · right; rw [nontrivialCell_ptn_out3 _ _ _ _ hlt (.inl (by omega))]; exact h0
+          obtain ⟨r, hrl, r1, r2⟩ := relink_sim (P := P) (f := s1.posp) (c := c)
+            (fun p _ hp hsp => hP1 p (by have := hendc.size; rw [hok.ptnSize] at this; omega) hsp)
+            hstopN (Nat.le_of_eq (by rw [hokN.ptnSize, H.n_eq])) hnat
+            (e + 1 - c) c c (upd s1.count c (nx : Int)) (Nat.le_refl _) (by omega) (by omega)
+            (fun _ => hstc) hS0
+          rw [hrl]
           have hcvr : ∀ j, (j < c ∨ e < j) → cvOf r.1 j = cvOf s.count j := fun j hj => by
             rw [← hcv1 j hj]; simp only [cvOf]; rw [r2 j hj]; simp only [upd]
             rw [ite_eq_right (by omega)]
@@ -292,14 +295,14 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
             (fun j hj => hcvr j (.inl hj)) (fun j hj => hcvr j (.inr hj)) (by rw [hnx]; exact r1)
           rw [hnx] at hsplice
           exact list_sim H hp0 hend hn k nx r.2 { s1 with count := r.1 } _
-            F' hnxn (by omega) hF' (hr1' _) hagN hokN hco.code hsplice
-    · exact list_done H hn (k + 1) c prev s st F (by omega) hr hL
+            F' hnxn (by omega) hF' (hr1' _) hagN hokN hco.code hsplice hP1
+    · exact list_done H hn (k + 1) c prev s st F (by omega) hr hL hP
 
 /-! ## The pass -/
 
 theorem run_refineNontrivial : RunHex := by
   intro n ctx level split1 split2 st P s hn hl hlv hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr
-    hlist
+    hlist hP
   have hdom := (plain_refineNontrivial hn hl hlv hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr).1
   have H : Hyp ctx (worksetOf n st.lab split1 split2) level P := ⟨hn, hl, hg, hws, hwin, hwm⟩
   have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
@@ -307,13 +310,14 @@ theorem run_refineNontrivial : RunHex := by
       CellList.passGo (nontrivialCell ctx level (worksetOf n st.lab split1 split2)) st.ptn level n n 0
         { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } := by
     rw [refineNontrivial_eq_fast, ← CellList.nontrivialGo_eq]; rfl
-  obtain ⟨s', hs', hr', hL'⟩ := list_sim H hok.ptnSize hend (by omega) (P.n + 1) 0 0 s
+  obtain ⟨s', hs', hr', hL', hP'⟩ := list_sim H hok.ptnSize hend (by omega) (P.n + 1) 0 0 s
     { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } n
     (Nat.zero_le _) (by omega) (by omega) hr (fun _ _ _ => rfl)
-    ⟨hok.labSize, hok.labOk, hok.ptnSize, hok.ptnEnd⟩ (mash_lt' _ _) (CellList.PassL.init hlist)
-  refine ⟨s', ?_, ?_, ?_⟩
+    ⟨hok.labSize, hok.labOk, hok.ptnSize, hok.ptnEnd⟩ (mash_lt' _ _) (CellList.PassL.init hlist) hP
+  refine ⟨s', ?_, ?_, ?_, ?_⟩
   · rw [run, ite_eq_left hdom]; exact hs'
   · rw [hR]; exact hr'
   · rw [hR]; exact hL'
+  · rw [hR]; exact hP'
 
 end NautyVerified.RefineCells
