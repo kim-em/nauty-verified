@@ -1,5 +1,8 @@
 import Track4.Fn.Harness.MainW3
 import Track4.Fn.Nauty.FrontH
+import Track4.Fn.Search.Nodes
+import Track4.Fn.EmitGenerator
+import Track4.Fn.DenseDispatch
 
 /-!
 # The dense end-to-end theorem, from the search contracts
@@ -21,5 +24,13 @@ theorem dense_correct_of_nodes
     (fun G g gw pl pp po sb pc ws capD M outf O R ra =>
       Track4.Fn.NautyBody.dense_nauty_spec G g gw pl pp po sb pc ws capD M outf O R ra
         (fun S => hN G S))
+
+/-- `DenseCorrect` modulo only the two othernode0 automorphism-leaf theorems. -/
+theorem dense_correct_of_leaves (hLF : Track4.Search.Othernode.OLeafFirst)
+    (hLS : Track4.Search.Othernode.OLeafSecond) :
+    DenseCorrect denseImage Track4.Fn.Harness.Top.denseStackNeed :=
+  dense_correct_of_nodes fun G S =>
+    Track4.Search.nodes_all_of dispatchDepth (by decide)
+      (Track4.Dispatch.denseDispatchFull Track4.Fn.Emit.dense_userautom) G S hLF hLS 1
 
 end Track4.Final
