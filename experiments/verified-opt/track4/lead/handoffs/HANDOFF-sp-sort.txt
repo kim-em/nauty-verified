@@ -165,3 +165,60 @@ TODO after InsB: EntryB (idx 0..17; pushes into SortFrame slots via entry_mem; n
  CellsAt 8 (r-48) vs 6 inside Fr, cf. fr_rest), stk_addr_store/stk_len_store at k=0, r14=1, r9d=lea -1(r14)=0 [use lea_dec-like]),
  PartB (unassigned after spSortD stopped), then big_spec := big_of_blocks P (entry) (next_b P hok) (pop_b P hok) (ins) (part) ...
  in Sortindirect.lean and SortStmt's sparse_sortindirect_spec alias.
+
+=== spSortD handoff (2026-12-13), PartB of sortindirect. Scratch ~/track4-scratch/spSortD (built: PartDefs, PartScan; gen/ T/ copied from spSortC) ===
+DONE, NO SORRY (ready.log; axioms propext/Classical.choice/Quot.sound), all in Sp/Fn/Sortindirect/, namespace Track4.Sp.Fn.Sortindirect.Part:
+ PartDefs.lean: model abbrevs PV P a s0 nn = pivot a P.Y s0 nn, PT P a s0 nn = iterF (bodyP P.Y PV nn) (nn+1) (a,s0,s0,s0+nn,s0+nn);
+   Bd s0 nn aa b c d (s0≤aa≤b≤c≤d≤s0+nn); VB P s0 nn x (size = |X|, segment entries < |Y|) + vb_swap, vb_swapRun;
+   y31 (P.Y[i]! < 2^31), median_lt, pv31 (PV < 2^31);
+   BaseL P x A L l0 l1 l2 s (Base with spilled locals explicit; BaseL.base), PCm (StkOk rest, A |rest| = x0, r13, r15d=nn, r9d=|rest|, r14d=|rest|+1),
+   PS P s0 nn rest x s (∃ A L l1 l2, BaseL .. (nn:Int) l1 l2 ∧ PCm ∧ VB), PSb .. x ba dc (l1 = ba, l2 = dc), ps_of / psb_of (frame: same rsp df r12 dmem r13 r15 r9 r14);
+   CUT POINTS: PHead (idx 50) g f x aa b c d: PT = contL .. g f x aa b c d, Bd, b<c, c-b ≤ f, c-b < g, r8 = p+4b, rbx = p+4b+4, rdi+4 = p+4c,
+     rax+4 = p+4d, r11 = p+4aa, ecx = Y[x[b]], r10d = PV.  PRight (idx 350): PT = contR .. g x aa b c d f, (b<c → PV < Y[x[b]]), rdx = r8 = p+4b, rbx, rdi+4, rax+4, r11, r10d.
+     PExit (idx 66): ∃ x aa b c d, PT = (x,aa,b,c,d) ∧ c ≤ b ∧ Bd ∧ PS x ∧ rdx = p+4b ∧ rdi+4 = p+4c ∧ rax+4 = p+4d ∧ r11 = p+4aa.
+     PRunL (idx 147): same ∃ + PSb (swapRun s0 (b-left) left x) (b-aa) (d-c) with left = min (aa-s0) (b-aa), rdx = p+4b, rax+4 = p+4d, r10d = b-aa, r11d = d-c.
+     PRunR (idx 223): PSb (partition a Y s0 nn).1 ba dc ∧ r10d = ba ∧ r11d = dc (ba,dc = (partition ..).2.1/.2.2).
+   memory: x_load, y_load, x_store, arrInt_set, swap_set (swapIfInBounds i j = (x.set! i x[j]!).set! j x[i]!), fr_l0/l1/l2, l0/l1/l2_load/_store (cells r-0x2c8 (8B), r-0x2c0, r-0x2bc);
+   values: sext32, ld32, toInt64_ofNat, sw32_ofNat, addrD, addrY, addrK, m4_of (p+4k+4 = p+4(k+1)), tn_add, tn_m4 (toNat from rdi+4 = p+4c), cond_be64 (jbe).
+ PartScan.lean: cond_a64 (ja), sv32/sv32' (stored-value forms), m4_inv, iterF_stop, add_ofInt0; df8 (idx 368→50), adv (idx 60), head_step (idx 50),
+   rs_lt (idx 357), rs_eq (idx 344), right_step (idx 350), scan_loop (strong induction, measure 2(c-b)+1 at the left head, 2(c-b) at the right head):
+   PHead .. → Eventually (pc 66 ∧ PExit) and PRight .. → same.
+ Part.lean: defs PivB (AtDisp, 10<nn, idx 18 → pc 50 ∧ PHead (nn+1) nn a s0 s0 (s0+nn) (s0+nn)), RunLB (PExit, idx 66 → 147 PRunL), RunRB (PRunL, 147 → 223 PRunR),
+   PushB (PRunR, 223 → PartB's post); theorem part_of_regions P hok : PivB P → RunLB P → RunRB P → PushB P → PartB P (PROVED, uses scan_loop).
+TODO (to finish PartB): prove PivB, RunLB, RunRB, PushB (each in its own file Part{Pivot,RunL,RunR,Push}.lean importing PartScan), then in Part.lean
+ `theorem part_b (P) (hok : P.Ok) : PartB P := part_of_regions P hok (piv_b P hok) (runl_b P hok) (runr_b P hok) (push_b P hok)` (add the imports).
+ PIVOT (idx 19..48, + 372..413/441..464/465..471): first `kstep` the 8-byte spill `mov %rbx,-0x78(%rsp)` with l0_store (rbx = sext nn = ofNat 64 nn via
+   sext_ofNat / sext32-like), rdi = lea -4(r13,r8) (NEGATIVE DISP: normalise at once; state rdi+4 = p+4(s0+nn), addrD), keys k0 = Y[a[s0]] (ecx), kL = Y[a[s0+nn-1]] (esi),
+   kM = Y[a[s0+nn/2]] (eax, sar+cltq: nn/2), then `cmp $0x13f; jg 372`. Median-of-3 (nn<320): 35..41 / 465..471, r10d := cmov chain; check vs `median k0 kM kL`
+   (I verified by hand: a≤b branch r10 = kM≤kL ? kM : (k0≥kL ? k0 : kL); a>b branch r10 = k0≤kL ? k0 : (kM<kL ? kL : kM)). Median-of-9: m1 = median k0 k1 k2 (373..383/459..463, edx),
+   m2 = median kA kM kB with kA = Y[a[s0+nn/2-1]], kB = Y[a[s0+nn/2+1]] (385..394/453..457, r10d; disp -4/+4 off r13+r11, r11 = 4(nn/2)),
+   m3 = median kC kD kL, kC = Y[a[s0+nn-3]], kD = Y[a[s0+nn-2]] (396..405/447..451, eax; disp -0xc/-8 off r13+r8, r8 = 4nn), final 407..412/441..445 → r10d; all
+   cmov's verified to equal Hex `median` (same argument order as `pivot`). Suggest one lemma per median block (cut at 384, 395, 406, 42) with the keys generalized.
+   Then 42..48: `cmp %rdi,%r13; ja L407d81` NOT taken (x0 ≤ xc, cond_a64 with tn_add/tn_m4), r8 = r13, rbx = r13+4, rax = rdi, r11 = r13 → PHead via passes_unfold.
+   rcx at 50 must be Y[a[s0]] (ecx untouched in both paths: check).
+ RUNL (66..147 + 501..514 + 530..533): r10 = (rdx-r11)>>2 = b-aa (sar on a non-negative 64-bit difference), rsi = (r11-r13)>>2 = aa-s0, esi = min (cmovle), l1 store
+   -0x70 (l1_store, 4 bytes, value r10d), r11 = (rax-rdi)>>2 = d-c (rax+4 = p+4d, rdi+4 = p+4c: difference is exact), l2 store -0x6c, rcx = rdx - 4*left;
+   left ≤ 0 → 147; alias test (setae/or/je → scalar loop L407fac idx 501) or left=1 → scalar; left ≤ 3 → L407ff1 (idx 530: rdi = r13, r8d = 0, jmp 407ab2 = 2-wide part);
+   else 4-wide loop L407a70 (movdqu/movups both ways: a real swap of 16 bytes = swapRun of 4 by swapRun_get, blocks disjoint since 2*left ≤ b - s0), then remainder 2
+   (L407ab2, 8-byte movq swap) and 1 (L407ae9). Model: swapRun s0 (b-left) left x (swapRun_add to chunk). NOTE the scalar loop and the SSE need the 16-byte loads
+   from CellsAt 4: you need a lemma reading/writing 4 (resp. 2) consecutive cells as one 16 (8)-byte access (CellsAt split + toBytes concatenation); none exists yet —
+   check Track4/Lib for a CellsAt "block" lemma (memcpy/memset contracts may have one) before writing it. The SIMD instructions: check that kstep supports movdqu/movups/movq
+   on xmm (Kraken X64 semantics) — if not, this region is the hard one.
+ RUNR (147..223 + 488..500 + 526..529): same pattern; rax = (rax-r13)>>2 = d-1-s0, ecx = nn-1-(d-1-s0) = s0+nn-d, right = min with r11d (dc), rax = r13+4(nn-right),
+   rdi = l0 - right (l0_load: -0x78 holds nn as 8 bytes), rsi = r13+4rdi; swaps rdx[i] (b+i) with rax[i] (s0+nn-right+i). Disjoint since b = c (PExit gives c ≤ b, Bd b ≤ c)
+   and 2*right ≤ s0+nn-c. Ends with PRunR via partition_eq / partFinish (unfold: left/right definitions match min (aa-s0) (b-aa) and min (d-c) (s0+nn-d)).
+ PUSH (223..243 + 414..436 + 472..484): branches on ba>dc (r10d vs r11d, jle), ba>1, dc>1 exactly as `children` (Hex SortStack.children); stack writes via
+   stk_len_store / stk_addr_store at k = |rest| or |rest|+1 (depth bound: Deep.length_lt on children via outer_part; slots < 40); ba>dc: only stack[top].len = ba
+   (addr stays x0 = A |rest|, from PCm). Paths ending at L407f53 (idx 472: r9d = r14d; jmp L407d8a = idx 333) must replay next_pop's steps 333..340 (copy from
+   Next.lean next_pop after its `je`) to reach AtPop at 244; paths to L407d81 (idx 330) give AtNext with stk = rest (children = rest when ba,dc ≤ 1); dead branch
+   L407f6e→407c12 (ba ≤ 1 but dc > 1 with ba > dc) is impossible (dc < ba ≤ 1): discharge by the guard. Post model: outer_part (P.Out a ((s0,nn)::rest), 11 ≤ nn).
+PITFALLS (new, all hit here): `kstep 0` steps labels only; a `jmp` needs `kstep 1`. Literals: after kstep, `+ 4` appears as `4#64`, so `rw [m4_of]` fails: use
+ `rw [BitVec.add_comm]; exact m4_of P.p b` (defeq). Flag conditions on `if c = true` need `simp only [h]` with h : c = decide ..., never `rw` (Decidable motive).
+ jl/jge after a 32-bit cmp: rewrite `BitVec.ofNat 32 s.regs.r10.toNat` via `rw [← h10, UInt64.toNat, BitVec.ofNat_toNat]` first, then Track4.cond_l32/cond_ge32/cond_z32 +
+ Track4.Search.Othernode.toInt32_ofNat. ja/jbe: cond_a64/cond_be64 then tn_add/tn_m4 + omega (outside sym, fast). omega treats `PV P a s0 nn` and `pivot a P.Y s0 nn` as
+ different atoms: `show .. pivot ..` first. Don't build a `have hps2 : PS .. _` with a placeholder state (it unifies with s): inline the anonymous constructor.
+ Each lemma here elaborates in ~10-60 s; the whole PartScan ~4 min.
+ spSortD addendum: Kraken has semantics for movdqu/movups (Semantics.lean:894/915, setAvxLegacy) and movq; earlier xmm proofs to copy from:
+ Track4/Fn/Memcpy.lean, Fn/Memset.lean, Fn/Calloc.lean, Fn/Shortprune.lean, Fn/KStep.lean (BRIEF: the two global AVX kspecs need `use_prune_avx`,
+ Fn/TargetcellCore.lean). Suggested order: Push (no SIMD; mostly copies of Pop/Next patterns), Pivot, then RunR/RunL (SIMD).
+ spSortD stopped at ~190k tokens; no WIP files left (every file under Sp/Fn/Sortindirect/Part*.lean builds with no sorry).
