@@ -96,7 +96,8 @@ theorem wp_nvAdd {xi : ExternalCalls} {s : Common.AST.ident} {a : expr} {f : fun
     (htc : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
     (hc : c < 64 * M) (hc2 : c < 2147483648)
     (hQ : ∀ m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs (addW ws c)) M →
-      Unch m m' (· = ba) → Alloc.KeepA m m' → Q.normal E0 e le m') :
+      Unch m m' (· = ba) → Alloc.KeepA m m' →
+      Hybrid.Footprint.Agrees m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (nvAdd s a) Q e le m := by
   have hw : c / 64 < M := by omega
   have h6 : Lib.Integers.Int.ltu (ir 6) Lib.Integers.Int.iwordsize = true := by decide
@@ -119,6 +120,7 @@ theorem wp_nvAdd {xi : ExternalCalls} {s : Common.AST.ident} {a : expr} {f : fun
   have hu : Unch m m' (· = ba) := Unch.store hst rfl
   exact hQ m' harr' hu (Alloc.KeepA.of_outside hu (Outside.store harr hw hst (Int.le_refl _)
     (by rw [show csize .Mint64 = 8 from rfl]; exact Int.le_refl _)) harr.base_nonneg)
+    (Hybrid.Footprint.agrees_storeArr harr hw hst true)
 
 theorem DT_sem : DT.Sem where
   isTy _ _ := rfl

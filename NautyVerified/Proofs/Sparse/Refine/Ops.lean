@@ -111,7 +111,7 @@ theorem wp_addAct {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok 
   have hnM := hok.nM
   have hnl := hok.nlt
   refine Set.wp_addElementB hm.act (by have := hok.Mlt; omega) ht.active ha hty (by omega) (by omega) find_bit hm.bit rfl
-    fun m' harr hu ho hg => ?_
+    fun m' harr hu ho hg _ => ?_
   have hk : Keep m m' L.ba := Alloc.Keep.of_outside' ho harr.base_nonneg
   exact hQ m' (addW S.aw c) (hm.setAct hok hu _ _ harr (setRep_add hm.actRep hc) rfl rfl rfl)
     (Frame.ofOne hu hk hg (by simp [Loc.writes, Loc.wblocks]))

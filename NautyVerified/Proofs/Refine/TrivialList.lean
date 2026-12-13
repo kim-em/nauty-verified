@@ -370,7 +370,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
           (by rw [ho2 _ (by scr) (by scr)]; exact ht1.lab)
           (by rw [← hle2, temps_gso _ _ (by scr), temps_gss])
           (by rw [← hle2, temps_gss]) ?_
-        intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hs hcc hc13 hc23 ho3
+        intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hag3 hs hcc hc13 hc23 ho3
         have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 →
             PTree.get x le3 = PTree.get x le1 := fun x h1 h2 h3 => by
           rw [ho3 x h1 h2 h3, ho2 x h1 h2]
@@ -398,7 +398,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
           (by rw [ho13 _ (by scr) (by scr) (by scr)]; exact hc1)
           (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
           hc13 hc23 ?_
-        intro le4 m4 aw4 hm4 ht4 hu4 hk4 ho4
+        intro le4 m4 aw4 hm4 ht4 hu4 hk4 hag4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
             trivialSplit L.level c en (c1 : Int) c2 stL := by
           rw [trivialCell_ne _ _ _ hce', hRs]

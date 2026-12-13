@@ -60,7 +60,8 @@ structure Dialect.Sem (D : Dialect) : Prop where
     Exec.evalExpr ge e le m a = some (.Vint (ir c)) → typeof a = tint → c < 64 * M →
     BitTable m Block.naugraphBit → PTree.get dense.id.«naugraph:bit» e = none →
     (∀ m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs (addW ws c)) M →
-      Unch m m' (· = ba) → Alloc.KeepA m m' → Q.normal E0 e le m') →
+      Unch m m' (· = ba) → Alloc.KeepA m m' →
+      Hybrid.Footprint.Agrees m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') →
     Wp xi ge f (D.addE s a) Q e le m
   delE : ∀ {xi : ExternalCalls} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {s : Common.AST.ident} {a : expr} {ba : block} {ofs : ptrofs} {ws : Nat → Lib.Integers.int64}
@@ -98,7 +99,7 @@ theorem D0_sem : D0.Sem where
     Set.eval_isElement harr (by omega) hs ha hty hc (by omega) hbit he find_naugraphBit
   addE := fun _ hM harr hs ha hty hc hbit he hQ =>
     Set.wp_addElementB harr (by omega) hs ha hty hc (by omega) find_naugraphBit hbit he
-      fun m' h1 h2 h3 _ => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg)
+      fun m' h1 h2 h3 _ h5 => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg) h5
   delE := fun _ hM harr hs ha hty hc hbit he hQ =>
     Set.wp_delElementB harr (by omega) hs ha hty hc (by omega) find_naugraphBit hbit he
       fun m' h1 h2 h3 _ => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg)
@@ -112,7 +113,7 @@ theorem D1_sem : D1.Sem where
   addE := fun hM _ harr hs ha hty hc hbit he hQ => by
     obtain rfl : _ = 1 := hM
     exact Set.wp_addElement1 harr hs ha hty (by omega) find_naugraphBit hbit he
-      fun m' h1 h2 h3 => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg)
+      fun m' h1 h2 h3 h4 => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg) h4
   delE := fun hM _ harr hs ha hty hc hbit he hQ => by
     obtain rfl : _ = 1 := hM
     exact Set.wp_delElement1 harr hs ha hty (by omega) find_naugraphBit hbit he

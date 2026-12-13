@@ -86,7 +86,7 @@ theorem wp_fixN {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp_
     simp only [ite_true]
     wp_step
     refine hD.addE hMok hMl hm.act ht.active hcl1 rfl (by omega) hm.bit rfl ?_
-    intro m1 hact1 hu1 hk1
+    intro m1 hact1 hu1 hk1 _
     have hrep1 := Set.setRep_add hm.actRep hc
     have hm1 := hm.setAct hok hu1 hact1 hrep1
     refine hD.delE hMok hMl hact1 ht.active ht.maxpos rfl (by omega) (hm1.bit) rfl ?_

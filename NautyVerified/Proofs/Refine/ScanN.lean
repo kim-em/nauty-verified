@@ -250,7 +250,7 @@ theorem wp_grpAct {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : tem
     wp_step
     refine hD.addE hMok hMl hm.act ht.active (tv dense.id.c1 |> fun _ => hc1) rfl
       (by omega) hm.bit rfl ?_
-    intro m1 hact1 hu1 hk1
+    intro m1 hact1 hu1 hk1 _
     have hm1 := hm.setAct hok hu1 hact1 (Set.setRep_add hm.actRep hcn)
     wp_step; wp_step; wp_step
     apply wp_if_eval
@@ -273,7 +273,7 @@ theorem wp_grpAct {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : tem
       refine wp_cellStore hm1'.nc ht1.numcells (x := ((st.numcells + 1 : Nat) : Int)) ?_ rfl ?_
       · rw [eval_add_ii (eval_cell hm1'.nc ht1.numcells) rfl (y := 1) rfl rfl]
         push_cast; rfl
-      · intro m2 hnc2 hu2 hk2
+      · intro m2 hnc2 hu2 hk2 _
         have hm2 := hm1'.setNc hok hu2 hnc2
         refine hQ le1 m2 (Set.addW aw c1) ?_ ?_ ?_ (hk1.trans hk2) ho1
         · by_cases hk1 : (k == 1) = true

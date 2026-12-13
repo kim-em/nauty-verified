@@ -1,3 +1,4 @@
+import NautyVerified.Logic.AgreesArr
 import NautyVerified.Program.Env
 import NautyVerified.Proofs.Alloc.KeepV
 import NautyVerified.Proofs.Refine.State
@@ -67,5 +68,29 @@ theorem wp_storeV {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} 
     | some m' => Q.normal E0 e le m' | none => False
   rw [addr_int_at ofs harr hc hn, hst]
   exact hQ m' harr' (Unch.store hst rfl) (Alloc.KeepA.storeArr harr hst)
+
+/-- `wp_storeV`, with the store inside the array's region (`Footprint.Agrees`). -/
+theorem wp_storeVA {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bo : block}
+    {ofs : ptrofs} {vals : Nat → val} {n : Nat}
+    (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals n)
+    (hn : n < 2147483648) (p : Common.AST.ident) (hp : PTree.get p le = some (.Vptr bo ofs))
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (x : Int) (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x)))
+    (hrty : typeof rhs = tint)
+    (hQ : ∀ m', ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (upd vals c (.Vint (ir x))) n →
+      Unch m m' (· = bo) → Alloc.KeepA m m' →
+      Hybrid.Footprint.Agrees m [⟨bo, ofs, 4 * n, true, false⟩] m' → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar p (tptr tint)) a (tptr tint)) tint) rhs)
+      Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) rfl
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hrhs, hrty]
+  simp only [typeof, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode]
+  show match Mem.store .Mint32 m bo (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 e le m' | none => False
+  rw [addr_int_at ofs harr hc hn, hst]
+  exact hQ m' harr' (Unch.store hst rfl) (Alloc.KeepA.storeArr harr hst)
+    (Hybrid.Footprint.agrees_storeArr harr hc hst false)
 
 end NautyVerified.Proofs.Refine
