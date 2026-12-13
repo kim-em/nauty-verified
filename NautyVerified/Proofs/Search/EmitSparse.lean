@@ -17,9 +17,9 @@ open NautyVerified NautyVerified.Program NautyVerified.Source
 
 namespace SparseBlock
 /-- `sparse_main.c`'s `emit_generator`. -/
-def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 216
+def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 234
 /-- The harness's `nv_write`. -/
-def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 1
+def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 2
 end SparseBlock
 
 kernel_rfl sparse_find_nvWrite :

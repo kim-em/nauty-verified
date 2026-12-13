@@ -7,8 +7,8 @@ The blocks of the nausparse.c globals and functions `refine_sg` reaches
 besides those of `Proofs/Sparse/Blocks.lean`: the work arrays `work2`,
 `work3`, `work4` with their capacities, the second mark array `vmark2`
 with its capacity and stamp, `preparemarks2`, nausparse.c's `bit` table,
-`distvals`, `sortints`, `sortindirect` and `refine_sg` itself, each fact
-checked by the kernel.
+`distvals`, `sortints`, `sortindirect`, `refine_sg` itself, the struct
+`nv_sg_arg` and `refine_sg_pure`, each fact checked by the kernel.
 -/
 
 namespace NautyVerified.Proofs.Sparse.Refine
@@ -18,23 +18,23 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Source
 
 namespace Block
-def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 263
-def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 343
-def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 211
-def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 291
-def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 253
-def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 335
-def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 241
-def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 326
-def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 355
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 148
-def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 206
-def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 309
-def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 298
-def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 217
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 90
-def hits : Common.Values.block := PArith.BinPos.Pos.of_nat 257
-def trivhits : Common.Values.block := PArith.BinPos.Pos.of_nat 338
+def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 159
+def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 106
+def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 207
+def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 1
+def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 107
+def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 54
+def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 130
+def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 79
+def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 82
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 288
+def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 203
+def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 32
+def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 49
+def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 177
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 240
+def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 136
+def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 216
 end Block
 
 kernel_rfl find_work2 :
@@ -75,13 +75,10 @@ kernel_rfl funct_sortindirect : Genv.find_funct_ptr sge.genv_genv Block.sortindi
   some (.Internal sparse.fn.«nausparse:sortindirect»)
 kernel_rfl funct_refine : Genv.find_funct_ptr sge.genv_genv Block.refine =
   some (.Internal sparse.fn.refine_sg)
-kernel_rfl find_hits :
-  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:refine_sg_hits» = some Block.hits
-kernel_rfl find_trivhits :
-  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:refine_sg_trivhits» = some Block.trivhits
-kernel_rfl funct_hits : Genv.find_funct_ptr sge.genv_genv Block.hits =
-  some (.Internal sparse.fn.«nausparse:refine_sg_hits»)
-kernel_rfl funct_trivhits : Genv.find_funct_ptr sge.genv_genv Block.trivhits =
-  some (.Internal sparse.fn.«nausparse:refine_sg_trivhits»)
+kernel_rfl find_nvSgArg :
+  Genv.find_symbol sge.genv_genv sparse.id.«nausparse:nv_sg_arg» = some Block.nvSgArg
+kernel_rfl find_pure : Genv.find_symbol sge.genv_genv sparse.id.refine_sg_pure = some Block.pure
+kernel_rfl funct_pure : Genv.find_funct_ptr sge.genv_genv Block.pure =
+  some (.Internal sparse.fn.refine_sg_pure)
 
 end NautyVerified.Proofs.Sparse.Refine
