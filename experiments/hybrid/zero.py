@@ -13,10 +13,13 @@ def suffix(binary):
         raise ValueError("expected exactly one direct call to malloc@plt")
     first = calls[0] + 1
     rows, lengths, addresses = rows[first:], lengths[first:], addresses[first:]
-    # Give the two local branch targets the names used in the generic proof.
-    if len(rows) != 14 or not rows[3].endswith(":") or not rows[10].endswith(":"):
+    # Give the four local branch targets the names used in the generic proof:
+    # the 8-byte word loop, the byte-loop setup, the byte loop and the epilogue.
+    names = {5: "words", 12: "tail", 14: "bytes", 21: "return"}
+    if len(rows) != 25 or any(not rows[i].endswith(":") for i in names) or \
+            sum(row.endswith(":") for row in rows) != len(names):
         raise ValueError("unexpected suffix structure")
-    labels = {rows[3][:-1]: "loop", rows[10][:-1]: "return"}
+    labels = {rows[i][:-1]: name for i, name in names.items()}
     rows = [re.sub(r"\bL\d+\b", lambda match: labels[match[0]], row) for row in rows]
     return rows, lengths, addresses
 
