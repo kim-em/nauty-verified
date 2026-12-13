@@ -281,6 +281,17 @@ structure PassEnd (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
   code : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 st.longcode
   rax : s.regs.rax.toBitVec = BitVec.ofNat 64 st.longcode
 
+/-- **The bottom test's entry `L40b505` (directive 686)**: slot `0x8` = longcode, slot `0x28` =
+longcode xor `0x6b1d`. Reached from `PassEnd` (683-685) and directly by the trivial pass when
+the splitter has no neighbours (791). -/
+structure BotIn (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData) :
+    Prop where
+  at_ : At t P V s
+  rep : Rep P V st
+  regs : LoopRegs P s
+  code : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 st.longcode
+  code' : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 (st.longcode ^^^ 0x6b1d)
+
 /-- **Finish entry `L40b518` (directive 692)**: `eax = *numcells`, slot `0x28` = longcode xor
 `0x6b1d` (the first half of `MASH(longcode, *numcells)`). -/
 structure FinEntry (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData) :
@@ -480,9 +491,11 @@ def SegTrivial (SortintsSpec : Prop) : Prop :=
   ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s : MachineData),
     Fixed t P → PassIn t P st split V s → st.ptn[split]! ≤ P.level →
     Eventually (step1 sparseProg.toExecutable)
-      (fun s' => s'.pc = sA 683 ∧ ∃ V',
-        PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split
-          (withScrX st V.w3)) V' s'.data)
+      (fun s' => ∃ V',
+        (s'.pc = sA 683 ∧ PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split
+          (withScrX st V.w3)) V' s'.data) ∨
+        (s'.pc = sA 686 ∧ BotIn t P (Hex.GraphIso.Nauty.Sparse.splitSingleton P.g P.level split
+          (withScrX st V.w3)) V' s'.data))
       ⟨s, sA 770⟩
 
 /-- **The nontrivial pass** (directives 443-680, 717-747 and 982-1153, 1195-1209): RESETMARKS1,
@@ -494,21 +507,23 @@ def SegNontrivial (SortintsSpec SortindirectSpec : Prop) : Prop :=
     Fixed t P → PassIn t P st split V s → P.level < st.ptn[split]! →
     s.regs.r9.toBitVec.setWidth 16 = BitVec.ofInt 16 (V.st1 + 1) →
     Eventually (step1 sparseProg.toExecutable)
-      (fun s' => s'.pc = sA 683 ∧ ∃ V',
-        PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split
-          (withScrX st V.w3)) V' s'.data)
+      (fun s' => ∃ V',
+        (s'.pc = sA 683 ∧ PassEnd t P (Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split
+          (withScrX st V.w3)) V' s'.data) ∨
+        (s'.pc = sA 686 ∧ BotIn t P (Hex.GraphIso.Nauty.Sparse.splitNontrivial P.g P.level split
+          (withScrX st V.w3)) V' s'.data))
       ⟨s, sA 443⟩
 
-/-- **The loop's bottom test** (directives 683-691): back to the head when the queue is not
-empty, else to the finish. -/
+/-- **The loop's bottom test** (directives 683-691, from `PassEnd` at 683 or `BotIn` at 686):
+back to the head when the queue is not empty, else to the finish. -/
 def SegBottom : Prop :=
-  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData),
-    Fixed t P → PassEnd t P st V s → StI P st →
+  ∀ (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData) (k : Nat),
+    Fixed t P → (k = 683 ∧ PassEnd t P st V s ∨ k = 686 ∧ BotIn t P st V s) → StI P st →
     Eventually (step1 sparseProg.toExecutable)
       (fun s' =>
         (s'.pc = sA 335 ∧ 0 < st.queue.size ∧ ∃ V', Head t P st V' s'.data) ∨
         (s'.pc = sA 692 ∧ st.queue.size = 0 ∧ ∃ V', FinEntry t P st V' s'.data))
-      ⟨s, sA 683⟩
+      ⟨s, sA k⟩
 
 /-- **`L40b518` to `ret`** (directives 692-715): `*code = CLEANUP(MASH(longcode, *numcells))`
 (the magic-multiply `% 077777`). -/
