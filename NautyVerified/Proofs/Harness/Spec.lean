@@ -19,8 +19,9 @@ import NautyVerified.Statement.Harness
   holding `unsigned long`s (the harness zero-fills it).
 
 Afterwards the trace writes the generators `gens`, in order (`gensWords
-gens`, which is what `emit_generator` writes for them), reads no input and
-reads 0 from every volatile location (`Emits`). `gens` is a
+gens`, which is what `emit_generator` writes for them), through `nv_outbuf`
+from nothing pending to nothing pending, and its other events are volatile
+`int` loads of 0 (`Emits`). `gens` is a
 parameter: it is the list of generators nauty emits (one each time
 `numgenerators` increases), which `main` forwards to its output and the
 caller relates to `Statement.expected`'s first block. Memory holds the
@@ -61,7 +62,6 @@ kernel_rfl find_dummyfile :
 kernel_rfl find_main : Genv.find_symbol ge.genv_genv dense.id.main = some Block.main
 kernel_rfl find_densenauty : Genv.find_symbol ge.genv_genv dense.id.densenauty = some Block.densenauty
 kernel_rfl find_nvRead : Genv.find_symbol ge.genv_genv dense.id.nv_read = some Block.nvRead
-kernel_rfl find_nvWrite : Genv.find_symbol ge.genv_genv dense.id.nv_write = some Block.nvWrite
 kernel_rfl find_dispatchGraph :
   Genv.find_symbol ge.genv_genv dense.id.dispatch_graph = some Block.dispatchGraph
 kernel_rfl funct_densenauty :
@@ -69,14 +69,6 @@ kernel_rfl funct_densenauty :
 kernel_rfl funct_main : Genv.find_funct_ptr ge.genv_genv Block.main = some (.Internal dense.fn.main)
 kernel_rfl funct_nvRead :
   Genv.find_funct_ptr ge.genv_genv Block.nvRead = some (.Internal dense.fn.nv_read)
-kernel_rfl funct_nvWrite :
-  Genv.find_funct_ptr ge.genv_genv Block.nvWrite = some (.Internal dense.fn.nv_write)
-kernel_rfl find_nvGetc : Genv.find_symbol ge.genv_genv dense.id.nv_getc = some Block.nvGetc
-kernel_rfl find_nvPutc : Genv.find_symbol ge.genv_genv dense.id.nv_putc = some Block.nvPutc
-kernel_rfl funct_nvGetc : Genv.find_funct_ptr ge.genv_genv Block.nvGetc =
-  some (.External (.EF_external Statement.nameGetc Statement.sigGetc) [] tint cc_default)
-kernel_rfl funct_nvPutc : Genv.find_funct_ptr ge.genv_genv Block.nvPutc =
-  some (.External (.EF_external Statement.namePutc Statement.sigPutc) [tint] .Tvoid cc_default)
 
 /-- `SETWORDSNEEDED(n)`, the `m` the harness computes. -/
 abbrev wordsOf (n : Nat) : Nat := Statement.setwordsNeeded n

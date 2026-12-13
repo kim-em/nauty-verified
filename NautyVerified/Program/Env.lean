@@ -119,6 +119,9 @@ class NautyEnv (ge : outParam genv) where
   nautilCheck : block
   nautilFreedyn : block
   nautyFreedyn : block
+  /-- The identifier of the shim's output buffer `nv_outbuf`, which the
+  harness's `userautomproc` writes through (`Search.Writes`). -/
+  outbuf : Common.AST.ident
   find_nextelement : Genv.find_symbol ge.genv_genv dense.id.nextelement = some nextelement
   find_leftbit : Genv.find_symbol ge.genv_genv dense.id.«nautil:leftbit» = some leftbit
   find_nautilBit : Genv.find_symbol ge.genv_genv dense.id.«nautil:bit» = some nautilBit
@@ -628,6 +631,7 @@ end DenseLayout
 /-- The dense program's blocks (reducible, so `E.x` unfolds to `Block.x` at
 reducible transparency). -/
 @[reducible] instance NautyEnv.dense : NautyEnv ge where
+  outbuf := dense.id.nv_outbuf
   nextelement := Block.nextelement
   leftbit := Block.leftbit
   nautilBit := Block.nautilBit

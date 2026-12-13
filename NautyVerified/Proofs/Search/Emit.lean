@@ -1,14 +1,18 @@
-import NautyVerified.Proofs.Harness.Calls
+import NautyVerified.Proofs.Harness.IOEnv
+import NautyVerified.Proofs.Harness.Spec
 import NautyVerified.Proofs.Search.Spec
+import NautyVerified.Proofs.Nextelement.Satisfies
 
 /-!
 # The harness's automorphism callback
 
-`emit_generator(count, perm, orbits, numorbits, stabvertex, n)` writes `1`
-and then `perm[0..n)`: `automCb_emitAt` is `AutomCb` for its block in any
-`NautyEnv` environment with an `IOEnv` (`nv_write` meets `writeSpec`) where the
-block holds `emit_generator` (the dense and the sparse harness have the same
-Clight for it); `automCb_emit` is the dense instance.
+`emit_generator(count, perm, orbits, numorbits, stabvertex, n)` runs
+`op = nv_put(0, 1); op = nv_put_ints(op, perm, n); nv_flush(op);`, writing
+`1` and then `perm[0..n)` as one flushed segment. The dense and the sparse
+harness have this Clight up to the identifiers of `op` and of the three
+functions (`emitFnOf`). `automCb_emitAt` is `AutomCb` for its block in any
+`NautyEnv` environment with a `PutEnv` whose output buffer is the
+`NautyEnv`'s; `automCb_emit` is the dense instance.
 -/
 
 namespace NautyVerified.Proofs.Search
@@ -19,152 +23,165 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
-open NautyVerified.Proofs.Harness (IOEnv ioDense writeSpec signed_lr)
+open NautyVerified.Proofs.Harness (PutEnv putDense wp_putG wp_putIntsG wp_flushG)
 
 set_option linter.unusedSimpArgs false
+
+/-- `emit_generator`'s body, for the identifiers of `op` and of `nv_put`,
+`nv_put_ints` and `nv_flush`. -/
+def emitBodyOf (op idPut idPutInts idFlush : ident) : statement :=
+  .Ssequence
+    (.Ssequence (.Ssequence .Sskip
+        (.Scall (some (idOf 703)) (.Evar idPut (tfun [tint, tlong] tint)) [ci 0 tint, ci 1 tint]))
+      (.Sset op (.Etempvar (idOf 703) tint)))
+    (.Ssequence
+      (.Ssequence (.Ssequence .Sskip
+          (.Scall (some (idOf 704)) (.Evar idPutInts (tfun [tint, tptr tint, tlong] tint))
+            [.Etempvar op tint, .Etempvar dense.id.perm (tptr tint), .Etempvar dense.id.n tint]))
+        (.Sset op (.Etempvar (idOf 704) tint)))
+      (.Ssequence .Sskip (.Scall none (.Evar idFlush (tfun [tint] .Tvoid)) [.Etempvar op tint])))
+
+/-- `emit_generator`'s parameters. -/
+abbrev emitParams : List (ident × Cfrontend.Ctypes.type) :=
+  [(dense.id.count, tint), (dense.id.perm, tptr tint), (dense.id.orbits, tptr tint),
+    (dense.id.numorbits, tint), (dense.id.stabvertex, tint), (dense.id.n, tint)]
+
+/-- `emit_generator`, for the identifiers of `op` and of `nv_put`,
+`nv_put_ints` and `nv_flush`. -/
+def emitFnOf (op idPut idPutInts idFlush : ident) : function where
+  fn_return := .Tvoid
+  fn_callconv := cc_default
+  fn_params := emitParams
+  fn_vars := []
+  fn_temps := [(op, tint), (idOf 704, tint), (idOf 703, tint)]
+  fn_body := emitBodyOf op idPut idPutInts idFlush
+
+kernel_rfl emit_fn_eq : dense.fn.«dense_main:emit_generator» =
+  emitFnOf (idOf 66243) dense.id.nv_put dense.id.nv_put_ints dense.id.nv_flush
 
 kernel_rfl funct_emitGenerator : Genv.find_funct_ptr ge.genv_genv Harness.Block.emitGenerator =
   some (.Internal dense.fn.«dense_main:emit_generator»)
 
-section
-variable {ge : genv} [NautyEnv ge] (io : IOEnv ge)
-
-include io in
-/-- `nv_write(a)` in any function, for a `long` value. -/
-theorem wp_writeAt {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr}
-    {x : Lib.Integers.int64} (he : PTree.get dense.id.nv_write e = none)
-    (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
-    (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
-    Wp Statement.xi ge f (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [a])
-      Q e le m := by
-  refine wp_call (vf := .Vptr io.nvWrite Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
-    (cc := cc_default) _ (writeSpec x) (io.sat_write x) rfl
-    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvWrite, Exec.derefLoc,
-      Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, io.funct_nvWrite]) io.ty_write rfl ?_
-  rintro t' v m' ⟨hw, rfl⟩
-  exact hQ t' hw
-
-/-- `emit_generator`'s body. -/
-abbrev emitBody : statement :=
-  .Ssequence (Set.sk (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [ci 1 tint]))
-    (Logic.forLoop dense.id.i dense.id.n
-      (Set.sk (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid))
-        [Refine.ix dense.id.perm (Refine.tv dense.id.i)])))
-
-kernel_rfl emit_body_eq : dense.body.«dense_main:emit_generator» = emitBody
+/-- The parameters' identifiers and the two call temporaries. -/
+abbrev emitIds : List ident := [dense.id.count, dense.id.perm, dense.id.orbits, dense.id.numorbits,
+  dense.id.stabvertex, dense.id.n, idOf 703, idOf 704]
 
 /-- The temporaries on entry. -/
-def emitTemps (count : Lib.Integers.int) (bp : block) (pofs : ptrofs) (bo : block)
+def emitTemps (op : ident) (count : Lib.Integers.int) (bp : block) (pofs : ptrofs) (bo : block)
     (oofs : ptrofs) (no sv : Lib.Integers.int) (n : Nat) : temp_env :=
   PTree.set dense.id.n (.Vint (ir n)) (PTree.set dense.id.stabvertex (.Vint sv)
     (PTree.set dense.id.numorbits (.Vint no) (PTree.set dense.id.orbits (.Vptr bo oofs)
       (PTree.set dense.id.perm (.Vptr bp pofs) (PTree.set dense.id.count (.Vint count)
-        (create_undef_temps dense.fn.«dense_main:emit_generator».fn_temps))))))
+        (create_undef_temps [(op, tint), (idOf 704, tint), (idOf 703, tint)]))))))
+
+/-- The values written for a generator: `perm[0..n)`. -/
+def permVals (p : Array Nat) (n : Nat) : List Int := (List.range n).map fun i => ((p[i]! : Nat) : Int)
+
+theorem permVals_get {p : Array Nat} {n i : Nat} (hi : i < n) : (permVals p n)[i]! = (p[i]! : Int) := by
+  simp [permVals, List.getElem!_eq_getElem?_getD, hi]
+
+theorem length_permVals (p : Array Nat) (n : Nat) : (permVals p n).length = n := by
+  simp [permVals]
+
+section
+variable {ge : genv} [E : NautyEnv ge] (io : PutEnv ge)
 
 include io in
-theorem automCb_emitAt {bE : block} (hfE : Genv.find_funct_ptr ge.genv_genv bE =
-    some (.Internal dense.fn.«dense_main:emit_generator»)) : AutomCb Statement.xi bE := by
-  refine ⟨.Internal dense.fn.«dense_main:emit_generator», by simp [Genv.find_funct, hfE], rfl, ?_⟩
+theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitIds) {bE : block}
+    (hfE : Genv.find_funct_ptr ge.genv_genv bE =
+      some (.Internal (emitFnOf op io.idPut io.idPutInts io.idFlush))) :
+    AutomCb Statement.xi bE := by
+  refine ⟨.Internal (emitFnOf op io.idPut io.idPutInts io.idFlush), by simp [Genv.find_funct, hfE],
+    rfl, ?_⟩
   intro count bp pofs p n bo oofs no sv
+  simp only [emitIds, List.mem_cons, List.not_mem_nil, or_false, not_or] at hop
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hop
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = emitTemps count bp pofs bo oofs no sv n ∧ m = m₀) ?_ ?_
+    e = empty_env ∧ le = emitTemps op count bp pofs bo oofs no sv n ∧ m = m₀) ?_ ?_
+    (fun eq => absurd (congrArg (fun g : function => g.fn_params.map Prod.fst) eq)
+      (by show ¬ emitParams.map Prod.fst = _; decide +kernel))
   · rintro args m ⟨rfl, -⟩
-    refine ⟨empty_env, emitTemps count bp pofs bo oofs no sv n, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩,
+    refine ⟨empty_env, emitTemps op count bp pofs bo oofs no sv n, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩,
       rfl, rfl, rfl⟩
     · exact .nil _
-    · exact Nextelement.norepet_of_nodup (by decide)
-    · exact Nextelement.disjoint_of (by decide)
+    · exact Nextelement.norepet_of_nodup (show (var_names emitParams).Nodup by decide)
+    · refine Nextelement.disjoint_of fun x hx y hy => ?_
+      simp only [emitFnOf, var_names, List.map, List.mem_cons, List.not_mem_nil, or_false] at hx hy
+      rcases hy with rfl | rfl | rfl <;>
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> first | decide | (intro h; simp_all)
   · rintro args m₀ ⟨rfl, harr, hn, hps⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [dense.fn.«dense_main:emit_generator».fn_body_eq, emit_body_eq]
-    have hpv : PTree.get dense.id.perm (emitTemps count bp pofs bo oofs no sv n) =
+    show Wp _ _ _ (emitBodyOf op io.idPut io.idPutInts io.idFlush) _ _ _ _
+    have hpv : PTree.get dense.id.perm (emitTemps op count bp pofs bo oofs no sv n) =
         some (.Vptr bp pofs) := by
       simp (config := {decide := true}) only [emitTemps, temps_gso, temps_gss]
-    have hnv : PTree.get dense.id.n (emitTemps count bp pofs bo oofs no sv n) =
+    have hnv : PTree.get dense.id.n (emitTemps op count bp pofs bo oofs no sv n) =
         some (.Vint (ir n)) := by
       simp (config := {decide := true}) only [emitTemps, temps_gss]
-    simp only [emitBody, Set.sk]
-    wp_step; wp_step; wp_step
-    refine wp_writeAt io (x := lr 1) rfl
-      (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop,
-        cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]) ?_
-    intro t1 ht1
-    have hw1 : Writes t1 [1] := by
-      rw [show intOfZ (Lib.Integers.Int64.signed (lr 1)) = 1 from signed_lr (by decide) (by decide)]
-        at ht1
-      exact ht1
+    simp only [emitBodyOf]
+    wp_step; wp_step; wp_step; wp_step
+    refine wp_putG io (idOf 703) (P := []) (x := 1) rfl
+      (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop, List.length_nil,
+        cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]; rfl)
+      (by simp [IO.putMax, Statement.nvCap]) (by decide) (by decide) (by simp) ?_
+    intro t1 P1 hP1 ha1
     simp only [seqPost, Post.after]
-    -- the loop over `perm`
-    let w := fun k => (List.range k).map fun i => ((p[i]! : Nat) : Int)
-    wp_step; wp_step; wp_step
     apply wp_set_eval
-    simp only [Exec.evalExpr, seqPost, Post.after]
-    refine wp_loop (I := fun v t e' le' m' => e' = empty_env ∧ m' = m ∧ ∃ k, k ≤ n ∧ v = n - k ∧
-        Writes t (w k) ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧
-        (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x (emitTemps count bp pofs bo oofs no sv n)))
-      (J := fun v t e' le' m' => e' = empty_env ∧ m' = m ∧ ∃ k, k < n ∧ v = n - k ∧
-        Writes t (w (k + 1)) ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧
-        (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x (emitTemps count bp pofs bo oofs no sv n)))
-      ?_ ?_ (n := n) ⟨rfl, rfl, 0, Nat.zero_le _, by omega, .nil, temps_gss _ _ _,
-        fun x hx => temps_gso _ _ hx⟩
-    · rintro v t e' le' m' ⟨rfl, hm, k, hk, rfl, hwk, hi, ho⟩
-      subst hm
-      have hn' : PTree.get dense.id.n le' = some (.Vint (ir n)) := by
-        rw [ho _ (by decide)]; exact hnv
-      have hp' : PTree.get dense.id.perm le' = some (.Vptr bp pofs) := by
-        rw [ho _ (by decide)]; exact hpv
-      wp_step; wp_step; wp_step
-      apply wp_if_eval
-      simp only [Exec.evalExpr, hi, hn', typeof, cop,
-        ir_lt (a := (k : Int)) (b := (n : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
-      by_cases hlt : k < n
-      · rw [ite_eq_left (by simpa using hlt)]
-        apply wp_skip
-        simp only [seqPost, Post.after]
-        wp_step; wp_step
-        have hpe := eval_at (ge := ge) (e := empty_env) harr hn dense.id.perm hp' (Refine.tv dense.id.i)
-          k hlt hi rfl
-        refine wp_writeAt io (x := lr (p[k]! : Int)) rfl
-          (by simp only [Exec.evalExprlist, hpe]
-              simp only [ints, typeof, cop,
-                cast_int_long_ir (a := (p[k]! : Int)) ⟨by omega, by have := hps k hlt; omega⟩]) ?_
-        intro t' ht'
-        rw [signed_lr (by omega) (by have := hps k hlt; omega)] at ht'
-        refine ⟨rfl, rfl, k, hlt, by omega, ?_, hi, ho⟩
-        simp only [w, List.range_succ, List.map_append, List.map_cons, List.map_nil]
-        exact hwk.append ht'
-      · rw [ite_eq_right (by simpa using hlt)]
-        apply wp_break
-        refine ⟨m', Nextelement.free_empty m', ?_, rfl⟩
-        have hk' : k = n := by omega
-        subst hk'
-        have e : t ++ E0 = t := List.append_nil t
-        rw [e]
-        exact hw1.append hwk
-    · rintro v t e' le' m' ⟨rfl, rfl, k, hk, rfl, hwk, hi, ho⟩
-      wp_step; wp_step
-      apply wp_set_eval
-      simp only [Exec.evalExpr, hi, typeof, cop, ir_add]
-      refine ⟨n - (k + 1), by omega, by first | rfl | trivial, by first | rfl | trivial, k + 1,
-        by omega, rfl, ?_, by rw [temps_gss]; rfl,
-        fun x hx => by rw [temps_gso _ _ hx, ho x hx]⟩
-      have e : t ++ E0 = t := List.append_nil t
-      rw [e]; exact hwk
+    simp only [Exec.evalExpr, temps_gss]
+    try simp only [seqPost, Post.after]
+    have hb1 : ∀ c ∈ P1, c < 256 :=
+      ha1.emits.bytes (by simp) (by simp) (IO.lineD_lt 1)
+    wp_step; wp_step; wp_step; wp_step
+    have hpv1 : PTree.get dense.id.perm (PTree.set op (.Vint (ir P1.length))
+        (PTree.set (idOf 703) (.Vint (ir P1.length)) (emitTemps op count bp pofs bo oofs no sv n))) =
+        some (.Vptr bp pofs) := by
+      rw [temps_gso _ _ (Ne.symm h2), temps_gso _ _ (by decide)]; exact hpv
+    have hnv1 : PTree.get dense.id.n (PTree.set op (.Vint (ir P1.length))
+        (PTree.set (idOf 703) (.Vint (ir P1.length)) (emitTemps op count bp pofs bo oofs no sv n))) =
+        some (.Vint (ir n)) := by
+      rw [temps_gso _ _ (Ne.symm h6), temps_gso _ _ (by decide)]; exact hnv
+    have hxs : (permVals p n).length = n := length_permVals p n
+    refine wp_putIntsG io (idOf 704) (P := P1) (b := bp) (ofs := pofs) (xs := permVals p n) rfl
+      (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop, temps_gss, hpv1, hnv1, hxs,
+        cast_int_long_ir (a := n) ⟨by omega, by omega⟩])
+      hP1 (by omega) hb1
+      (by
+        intro x hx
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hx
+        have := hps i (List.mem_range.1 hi)
+        omega)
+      (by
+        rw [hxs]
+        refine harr.congr fun i hi => ?_
+        simp only [ints, permVals_get hi]) ?_
+    intro t2 P2 hP2 ha2
+    simp only [seqPost, Post.after]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gss]
+    try simp only [seqPost, Post.after]
+    have hb2 : ∀ c ∈ P2, c < 256 :=
+      ha2.emits.bytes (by unfold IO.putMax at hP1; omega) hb1 (IO.flatMap_lineD_lt _)
+    wp_step; wp_step
+    refine wp_flushG io (P := P2) rfl
+      (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop, temps_gss]) hP2 hb2 ?_
+    intro t3 ha3
+    refine ⟨_, Nextelement.free_empty _, ?_, rfl⟩
+    have hall := (ha1.append ha2).append ha3
+    rw [hob] at hall
+    show Writes (E := E) _ _
+    have e : genWords p n = 1 :: permVals p n := rfl
+    rw [e]
+    simp only [E0, List.append_nil, List.nil_append, List.append_assoc] at hall ⊢
+    simp only [Writes, List.flatMap_cons]
+    rw [← IO.tapp_assoc]
+    simpa using hall
 
 end
 
-/-- `nv_write(a)` in the dense program. -/
-theorem wp_write {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr}
-    {x : Lib.Integers.int64} (he : PTree.get dense.id.nv_write e = none)
-    (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong x])
-    (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
-    Wp Statement.xi ge f (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [a])
-      Q e le m :=
-  wp_writeAt ioDense he ha hQ
-
+/-- The dense program's callback. -/
 theorem automCb_emit : AutomCb Statement.xi Harness.Block.emitGenerator :=
-  automCb_emitAt ioDense funct_emitGenerator
+  automCb_emitAt putDense rfl (op := idOf 66243) (by decide)
+    (by rw [funct_emitGenerator, emit_fn_eq]; rfl)
 
 end NautyVerified.Proofs.Search
