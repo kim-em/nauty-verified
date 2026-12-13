@@ -777,3 +777,26 @@ Lessons: (1) kernel "deep recursion" came from `simp only [Int.bmod]; split <;> 
   `reg + ofInt 64 (Int64.toInt 0)`: state the address equation with that `+ 0` (else a `generalize` of the
   stored memory misses and the whole proof times out). (3) Splitting a long kstep run (lt_1122 | lt_1132)
   cut the check from >15 min to ~1 min.
+
+--- spRefTriv UPDATE 5 ---
+BUILT + logged: TrivE (te_a 822->827, te_b 827 -> 683 PassEnd(size 0) | 830 TF sorted (size 1) | 1140),
+  TrivF (te_call/te_si/te_ret/te_sort: sortints 1140 -> 830, process level), TrivZ:
+  segTrivial_of : CellLoopOk → SegTrivial SortintsSpec  (axioms: propext, Classical.choice, Quot.sound).
+REMAINING: CellLoopOk (TrivZ.lean def): TF V (sortCells (tT ..)) at sA 830 -> PassEnd of
+  splitSingleton P.g P.level split (withScrX st W) at sA 683. Model: te_ss (= cellFold level 1 l (tInit ..)),
+  TrivPure has cellT_fix/fixRes/partAt/revAt/cellFold_trace/scan_cells (copied from the Clight proof).
+  Plan for the loop (asm map in snip/asm822.txt): head 836 (s10 = q, s38 = size, s48 = p2 after 831-835, r9 = p3);
+  837-848 head; partition loop points PL 849 / PN 854 / PH 865, exits L40b7e8 (875) / L40b958 (973);
+  rev loop 883-899; split bookkeeping 900-952 (numcells RMW 907, cellstart := n 908-921, ptn 926, hash v2,
+  queue+active 932-951 / 962-971; bit table ROM load like PickC.pk_rom759; setRep_addW in Sp/Lib/Memset);
+  loop end 954-959 (-> 836 or 681->682->683). Bounds: final StI via Valid.singleton + rm_sti_of (MainPure),
+  monotone numcells/queue along the fold (cellFold_props).
+  Lessons: generalize sizes like (tT ..).size before a cmp/jcc (kstep whnf-evaluates scanAt otherwise);
+  `intro r` for SegTrivial's `let r`; TrivOv's tM*/tr_ms* need `letI : WellFormedLayout refineSgProg :=
+  chunk060_eq ▸ Track4.Sparse.chunk060_WF` outside a layout section; build TF at kstep states via tf_of (rfl args).
+
+=== spNtI final, 2026-12-13 ===
+DONE: ntInsSeg : NtInsSeg in RefineSg/NtLIZ.lean; #print axioms = [propext, Classical.choice, Quot.sound].
+Files (all build, no sorry, no sorry fallbacks): NtLIA, NtLIH, NtLIB, NtLIC, NtLID, NtLIE, NtLIF, NtLIG, NtLIZ.
+Note: stepping 985 (lea -1(%rbp),%edx) together with 986 in one proof hits "(kernel) deep recursion";
+ni_985 steps it alone with a continuation (hK) -- reuse that trick if it recurs elsewhere.
