@@ -8,9 +8,14 @@
    for the cellend variant (posp = bucket + (n+2)).
 
    Registers across cells: rdi struct, rbx count, r10 lab, r11 ptn, edx level, r12 gptr
-   (g + lab[split1]*m in words), r13 n, r8 cell1, rsi prev. Within a cell: r14 cell2, rbp c1,
-   r9 c2; rax, rcx, r15 scratch. count[c] links the cell list: for c = 0 and each nonsingleton
-   cell start, the next one after c, or n.
+   (g + lab[split1]*m in words), r13 the constant 1 << 63 (bit 0 of a set word), r8 cell1,
+   rsi prev; n is compared from the struct. Within a cell: r14 cell2, rbp c1, r9 c2; rax, rcx,
+   r15 scratch. count[c] links the cell list: for c = 0 and each nonsingleton cell start, the
+   next one after c, or n.
+
+   The partition loop keeps labc1 in ecx: after a swap, the new lab[c1] is the value just
+   moved, so it is not reloaded (.Lhave). The "not adjacent" case falls through, and the cell
+   end scan looks at two ptn entries per step; both layouts measured faster.
 
    Cellend variant (posp = bucket + (n+2)): load posp into r11 at entry, replace the .Lend scan
    by movslq (%r11,%r8,4), %r14 (the singleton test at .Louter becomes cmpq %r8, %r14), load
@@ -32,7 +37,7 @@ refine_trivial:
     movq 16(%rdi), %r11                 /* ptn */
     movq 32(%rdi), %rbx                 /* count */
     movl 56(%rdi), %edx                 /* level */
-    movslq 64(%rdi), %r13               /* n */
+    movabsq $-9223372036854775808, %r13 /* bit 0 */
     movslq 68(%rdi), %rax               /* split1 */
     movslq (%r10,%rax,4), %r12          /* lab[split1] */
     movslq 60(%rdi), %rax               /* m */
@@ -42,7 +47,7 @@ refine_trivial:
     xorl %r8d, %r8d                     /* cell1 = 0 */
     xorl %esi, %esi                     /* prev = 0 */
 .Louter:
-    cmpq %r13, %r8
+    cmpl 64(%rdi), %r8d                 /* cell1 < n */
     jge .Ldone
     cmpl %edx, (%r11,%r8,4)
     jg .Lcell
@@ -56,9 +61,15 @@ refine_trivial:
 .Lcell:
     movq %r8, %r14
 .Lend:
-    incq %r14
+    cmpl %edx, 4(%r11,%r14,4)
+    jle .Lend1
+    addq $2, %r14
     cmpl %edx, (%r11,%r14,4)
     jg .Lend
+    jmp .Lend0
+.Lend1:
+    incq %r14
+.Lend0:
     /* cell1 = r8 < cell2 = r14 */
     movq %r8, %rbp                      /* c1 = cell1 */
     movq %r14, %r9                      /* c2 = cell2 */
@@ -67,15 +78,10 @@ refine_trivial:
 .Lhave:                                 /* ecx = lab[c1], c1 <= c2 */
     movl %ecx, %eax
     shrl $6, %eax                       /* SETWD(labc1), as 0 <= labc1 */
-    movabsq $-9223372036854775808, %r15
+    movq %r13, %r15
     shrq %cl, %r15
     testq %r15, (%r12,%rax,8)
-    je .Lswap
-    incq %rbp                           /* ++c1 */
-    cmpq %r9, %rbp
-    jle .Ltest
-    jmp .Lparted
-.Lswap:
+    jne .Lin
     movl (%r10,%r9,4), %eax
     movl %eax, (%r10,%rbp,4)            /* lab[c1] = lab[c2] */
     movl %ecx, (%r10,%r9,4)             /* lab[c2] = labc1 */
@@ -83,6 +89,11 @@ refine_trivial:
     movl %eax, %ecx                     /* labc1 = lab[c1], as just stored */
     cmpq %r9, %rbp
     jle .Lhave
+    jmp .Lparted
+.Lin:
+    incq %rbp                           /* ++c1 */
+    cmpq %r9, %rbp
+    jle .Ltest
 .Lparted:
     cmpq %r8, %r9
     jl .Lnosplit                        /* c2 < cell1 */
