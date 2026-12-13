@@ -70,17 +70,19 @@ the search contracts resolve to `isautomA`, `testcanlabA`, `updatecanA`, `refine
 | nauty `idiv` at 0x404750 (divide error; not a call) | none | divisor 0 or quotient overflow | divisor `2M ≠ 0`, quotient fits | `Track4.Fn.NautyBody.fc576` (Fn/Nauty/FrontC.lean) | done (in `dense_correct`) |
 | nauty 0x404bbf (`je 404bc3`, `dispatch.freedyn == NULL`; not a call) | none | NULL freedyn slot | `b .dFreedyn = naugraphFreedynA` (`DispAt`) | `Track4.Fn.NautyBody.f853` (Fn/Nauty/BackFree.lean) | done (in `dense_correct`) |
 
-## Sparse: unreached call sites (DRAFT)
+## Sparse: unreached call sites
 
-This is a draft. It was collected from the `HANDOFF-sp-*` handoffs, `Sp/Fn/Search/PORT-NOTES.md` (sections 6 and 9) and the proofs under `proof/Track4/Sp/`, and it will be finalized when `sparse_correct` closes. Every lemma name below was checked by grep. Paths are relative to `proof/Track4/Sp/` unless they start with `Track4/`. Status is "done" if the lemma is in a committed file, "uncommitted" if it is only in an untracked or modified file, and "pending" if the proof is not written yet. Some committed files also have uncommitted edits (for example the `DynBlock16` change from spIface); these rows note it.
+Collected from the `HANDOFF-sp-*` handoffs, `Sp/Fn/Search/PORT-NOTES.md` (sections 6 and 9) and the proofs under `proof/Track4/Sp/`. Paths are relative to `proof/Track4/Sp/` unless they start with `Track4/`. Checked on 2026-12-13 (spDoc). In every row, each cited lemma is defined in a file committed on opt/track4 (`git grep`), with no uncommitted edits to it. Each address is an instruction start in `objdump -d` of the sparse ELF (sha256 `867f7cd0…`), with the mnemonic and callee the row gives. For main, sparsenauty, refine_sg, sortindirect and sortints, each lemma was also read to confirm that it discharges the site and is used by the function's contract. Their `idx` values were checked against the Prog files. An `idx` is a directive index there; labels count, so it can differ from the objdump instruction count. Rows of the other functions were carried over from the draft, and those checks were not redone. Status is "done" if the discharging lemma is committed and composed into its function's committed top-level contract. It is "done (lemma committed)" if the lemma is committed but the top-level contract is still pending. Every function's top-level contract is committed except `refine_sg`'s (`sparse_refine_sg_spec`). `Track4.Sp.Fn.RefineSg.refine_of_segs` (Fn/RefineSg/Main.lean) gives it from five pieces still being proved: `SegTrivial`, `NtInsSeg`, `NtTailSeg`, `InstSeg`, `TailSeg`.
 
-Functions in chunks 002-043 (`nv_write` through `nautil_freedyn`, including `othernode0`, `firstpathnode0`, `nauty`, `fmperm`, `doref`) sit at the dense address + 0x50 with the same instruction count (lead/chunkmap.txt). Ported lemmas keep their dense names, in `Track4.Sp.*` namespaces: `Track4.Sp.Fn.NautyBody`, `Track4.Sp.Search.Firstpath`, `Track4.Sp.Search.Othernode`. The search nodes are composed in `Track4.Sp.Search.nodes_all` (Fn/Search/Nodes.lean, committed). The top-level reduction `Track4.Final.sparse_correct_of_components` is in Track4/Final/Sparse.lean, and the dispatch bundle `sparseDispatchFull` is in Fn/SparseDispatch.lean. Both files are untracked.
+TODO(lead): when `sparse_refine_sg_spec` and `Track4.Final.sparse_correct` land, change the refine_sg rows to "done (in `sparse_correct`)", and the other rows from "done" to "done (in `sparse_correct`)", matching the dense ledger.
+
+Functions in chunks 002-043 (`nv_write` through `nautil_freedyn`, including `othernode0`, `firstpathnode0`, `nauty`, `fmperm`, `doref`) sit at the dense address + 0x50 with the same instruction count (lead/chunkmap.txt). Ported lemmas keep their dense names, in `Track4.Sp.*` namespaces: `Track4.Sp.Fn.NautyBody`, `Track4.Sp.Search.Firstpath`, `Track4.Sp.Search.Othernode`. The search nodes are composed in `Track4.Sp.Search.nodes_all` (Fn/Search/Nodes.lean). The top-level reduction `Track4.Final.sparse_correct_of_components` and `sparse_correct_of_refine` (every component plugged in except `refine_sg`) are in Track4/Final/Sparse.lean. The dispatch bundle `sparseDispatchFull` is in Fn/SparseDispatch.lean. All three files are committed.
 
 ### main (chunk000; same addresses as dense)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| main `jle` at 0x40101d to 0x4013e2 (skips the program; not a call) | none | `n <= 0` | `MainContract` pre: `0 < n` | `Track4.Sp.Fn.Harness.Main.s8_seg` (Fn/Harness/MainA.lean) | done (lemma committed). `sparse_main_spec` (composition, segments G-M) pending (spMainA TODO; SgInitAt blocker in HANDOFF-sp-harness) |
+| main `jle` at 0x40101d to 0x4013e2 (skips the program; not a call) | none | `n <= 0` | `MainContract` pre: `0 < n` | `Track4.Sp.Fn.Harness.Main.s8_seg` (Fn/Harness/MainA.lean, idx 8..19), in `head_seg` (MainB.lean) | done (composed in `sparse_main_spec`, Fn/Harness/MainZ.lean) |
 
 The `je` at 0x401178 (`nde == 0`, to 0x4013ed) is reached for edgeless graphs, so it is not an unreached site.
 
@@ -88,37 +90,39 @@ The `je` at 0x401178 (`nde == 0`, to 0x4013ed) is reached for edgeless graphs, s
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x40d716/0x40d720 (`jne` at 0x40d59b to L40d700, after `cmpq $0x4140a0,0x68(%r8)`) | fwrite + exit | `options->dispatch != &dispatch_sparse` | `SnPre`'s options: `dispatch = dispA` (`hov_disp`) | `Track4.Sp.Fn.Harness.SN.entry_seg1` (Fn/Harness/SparsenautyEntry.lean) | uncommitted (untracked file) |
-| `jne` at 0x40d5c5 to L40d61f (scan skipped; not a call) | none | `digraph != 0` | options `digraph = 0` (`hov_dig`) | `entry_seg2` (loads `ebp = 0`), `entry_seg4` (Fn/Harness/SparsenautyEntry.lean) | uncommitted |
-| `jle` at 0x40d5d6 to L40d61f (not a call) | none | `n <= 0` | `SnPre`: `0 < n` | `entry_seg5` (Fn/Harness/SparsenautyEntry.lean) | uncommitted |
-| `ja` at 0x40d610 to L40d6f4 (`digraph = TRUE` store; not a call) | none | a self-loop `e[j] == i` | `sg_noloop` (Fn/Harness/SparsenautyPure.lean, committed) via the scan's `noloop` field | `inner1`, `inner_loop`, `scan` (Fn/Harness/SparsenautyLoop.lean) | uncommitted |
-| `jbe` at 0x40d633 to L40d6eb (reuse) and `jne` at 0x40d63c to L40d6b4 (free 0x40d6ce) | free | `snwork_sz >= 1000m`, `snwork_sz != 0` | `NausparseAt 0 0` at entry: `snwork_sz = 0` | `alloc_a` (Fn/Harness/SparsenautyCall.lean) | uncommitted |
-| 0x40d72a (`je` at 0x40d678 to L40d725 after `nauty_zalloc(8000m)`) | alloc_error | `DYNALLOC` result is NULL | `sparse_nauty_zalloc` post: `0 < p` | `call_seg` (Fn/Harness/SparsenautyCall.lean) | pending: `call_seg` still has open goals (spHarnB WIP); `sparse_sparsenauty_spec` / Sparsenauty.lean not written |
+| 0x40d716/0x40d720 (`jne` at 0x40d59b to L40d700, after `cmpq $0x4140a0,0x68(%r8)`) | fwrite + exit | `options->dispatch != &dispatch_sparse` | `SnPre`'s options: `dispatch = dispA` (`hov_disp`) | `Track4.Sp.Fn.Harness.SN.entry_seg1` (Fn/Harness/SparsenautyEntry.lean) | done |
+| `jne` at 0x40d5c5 to L40d61f (scan skipped; not a call) | none | `digraph != 0` | options `digraph = 0` (`hov_dig`) | `entry_seg2` (loads `ebp = 0`), `entry_seg4` (Fn/Harness/SparsenautyEntry.lean) | done |
+| `jle` at 0x40d5d6 to L40d61f (not a call) | none | `n <= 0` | `SnPre`: `0 < n` | `entry_seg5` (Fn/Harness/SparsenautyEntry.lean) | done |
+| `ja` at 0x40d610 to L40d6f4 (`digraph = TRUE` store; not a call) | none | a self-loop `e[j] == i` | `sg_noloop` (Fn/Harness/SparsenautyPure.lean, from `Hex.SparseGraph.loopless`) via the scan's `noloop` field | `inner1`, `inner_loop`, `scan` (Fn/Harness/SparsenautyLoop.lean) | done |
+| `jbe` at 0x40d633 to L40d6eb (reuse) and `jne` at 0x40d63c to L40d6b4 (free 0x40d6ce) | free | `snwork_sz >= 1000m`, `snwork_sz != 0` | `NausparseAt 0 0` at entry: `snwork_sz = 0` | `alloc_a` (Fn/Harness/SparsenautyCall.lean) | done |
+| 0x40d72a (`je` at 0x40d678 to L40d725 after `nauty_zalloc(8000m)`) | alloc_error | `DYNALLOC` result is NULL | `sparse_nauty_zalloc` post: `0 < p` | `call_seg` (Fn/Harness/SparsenautyCall.lean) | done |
+
+All rows are composed in `Track4.Sp.Fn.Harness.SN.sparse_sparsenauty_spec` (Fn/Harness/Sparsenauty.lean).
 
 ### nauty (chunk025, 0x403df0; dense + 0x50)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x404e7a (the firsttc DYNALLOC) | alloc_error | `DYNALLOC` result is NULL | `sparse_nauty_zalloc_cells`: `0 < p` | `Track4.Sp.Fn.NautyBody.e1` (Fn/Nauty/Opt1.lean) | done (lemma committed) |
-| 0x404e75/0x404e7a (the other eight DYNALLOCs) | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `d1`..`d8` (Fn/Nauty/Dyn.lean, Dyn2.lean), composed in `pdyn` (Fn/Nauty/Dyn3.lean) | done (lemma committed) |
-| DYNALLOC free arms (0x404c20, 0x404c40, 0x404c60..0x404d20) | free | cached size too small | size statics 0 at entry (`NautyIn`) | `d0`..`d8` (Fn/Nauty/Dyn*.lean) | done (lemma committed) |
-| 0x404a3a | schreier_check | `options->schreier` | options `doschreier = 0` | `e2a` (Fn/Nauty/Opt2.lean) | done (lemma committed) |
-| `je` at 0x404611 to 0x404b58 (init NULL path; not a call) | none | `dispatch.init == NULL` | `B .dInit = initA` (`dispatch_sparse` slot 9) | `gi473` (Fn/Nauty/Init.lean), composed in `fa473` (Fn/Nauty/FrontA.lean) | done (lemma committed) |
+| 0x404e7a (the firsttc DYNALLOC) | alloc_error | `DYNALLOC` result is NULL | `sparse_nauty_zalloc_cells`: `0 < p` | `Track4.Sp.Fn.NautyBody.e1` (Fn/Nauty/Opt1.lean) | done |
+| 0x404e75/0x404e7a (the other eight DYNALLOCs) | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `d1`..`d8` (Fn/Nauty/Dyn.lean, Dyn2.lean), composed in `pdyn` (Fn/Nauty/Dyn3.lean) | done |
+| DYNALLOC free arms (0x404c20, 0x404c40, 0x404c60..0x404d20) | free | cached size too small | size statics 0 at entry (`NautyIn`) | `d0`..`d8` (Fn/Nauty/Dyn*.lean) | done |
+| 0x404a3a | schreier_check | `options->schreier` | options `doschreier = 0` | `e2a` (Fn/Nauty/Opt2.lean) | done |
+| `je` at 0x404611 to 0x404b58 (init NULL path; not a call) | none | `dispatch.init == NULL` | `B .dInit = initA` (`dispatch_sparse` slot 9) | `gi473` (Fn/Nauty/Init.lean), composed in `fa473` (Fn/Nauty/FrontA.lean) | done |
 | 0x404645 (`call *%rax`) | init_sg (reached) | `dispatch.init != NULL` | taken: `hDB.init` (`InitSgC`) | `fa473` (Fn/Nauty/FrontA.lean) | reached (not an unreached site; the dense row has `dInit = 0`) |
-| `jne` at 0x404651 to 0x404b30 (not a call) | none | `initstatus != 0` | `InitSgC` post: `cell 4 pst 0` | `gi494` (Fn/Nauty/Init.lean), used by `fa473` | done (lemma committed) |
-| 0x404be5 (`jne` at 0x404684) | newgroup | `doschreier` | `b .doschreier = 0` (`hds`) | `gi494` / `gi494_514` (Fn/Nauty/Init.lean; dense `g473_514` is not on the sparse path) | done (lemma committed) |
-| 0x404996, 0x4049ab | freeschreier, schreier_freedyn | `doschreier` | `b .doschreier = 0` | `e667` (Fn/Nauty/BackEpi.lean) | done (lemma committed) |
-| 0x404978 (`call *%rax`, dispatch cleanup) | dispatch.cleanup | `dispatch.cleanup != NULL` | `b .dCleanup = 0` | `e667` (Fn/Nauty/BackEpi.lean) | done (lemma committed) |
-| lab-copy skip (`jle` at 0x40486d to 0x404900; not a call) | none | `n <= 0` | `0 < n` | `cp_pre` / `cp_seg` (Fn/Nauty/BackCopy.lean) | done (lemma committed) |
-| 0x404e7f..0x404eba | fwrite, fwrite, exit | `options->dispatch == NULL` | `OptsAt`: dispatch = `dispA` (0x4140a0) | `seg_a` (Fn/Nauty/Seg1.lean) | done (lemma committed) |
-| 0x4040c9/0x4040d3 | fwrite + exit | a NULL dispatch slot | `DispAt` slot values (`dispatch_sparse`) | `seg_b2`, `seg_c` (Fn/Nauty/Seg1.lean) | done (lemma committed) |
-| 0x4049b8, 0x404058, 0x403f0c | fprintf tails, n = 0 block | `m > 1024`, `n > 64*m`, `n == 0` | contract `M ≤ 1024`, `n ≤ 64*M`, `0 < n` | `seg_c` (Fn/Nauty/Seg1.lean) | done (lemma committed) |
-| 0x404e20 (canong NULL tail) | none | `canong == NULL` | contract `pc ≠ 0` | `e2b2b` (Fn/Nauty/Opt3.lean) | done (lemma committed) |
-| memset skip (`jae` at 0x404767 to 0x40477b; not a call) | none | empty fixedpts block | `0 < M`, `p + 8M ≤ 2^47` | `fb563` (Fn/Nauty/FrontB2.lean) | done (lemma committed) |
-| NAUTY_ABORTED / NAUTY_KILLED / getcanon=0 tails (`je` at 0x404817, 0x404827, 0x404835; not calls) | none | search returned -11 / -12, `getcanon = 0` | search result `k ≤ 1` (`bk_kk`, Fn/Nauty/BackRoot.lean), `getcanon = 1` | `b599` (Fn/Nauty/BackCall.lean) | done (lemma committed) |
-| worksize-too-small arm (`jg` at 0x404795 to 0x404b40; not a call) | none | `worksize < 2*m` | worksize `= 1000M ≥ 2M` | `fc573` (Fn/Nauty/FrontC.lean) | done (lemma committed) |
-| `idiv` at 0x4047a0 (divide error; not a call) | none | divisor 0 or quotient overflow | divisor `2M ≠ 0`, quotient fits | `fc576` (Fn/Nauty/FrontC.lean) | done (lemma committed) |
-| `je` at 0x404c0f (`dispatch.freedyn == NULL`; not a call) | none | NULL freedyn slot | `b .dFreedyn = nausparseFreedynA` (`DispAt`) | `f853` (Fn/Nauty/BackFree.lean) | done (lemma committed) |
+| `jne` at 0x404651 to 0x404b30 (not a call) | none | `initstatus != 0` | `InitSgC` post: `cell 4 pst 0` | `gi494` (Fn/Nauty/Init.lean), used by `fa473` | done |
+| 0x404be5 (`jne` at 0x404684) | newgroup | `doschreier` | `b .doschreier = 0` (`hds`) | `gi494` / `gi494_514` (Fn/Nauty/Init.lean; dense `g473_514` is not on the sparse path) | done |
+| 0x404996, 0x4049ab | freeschreier, schreier_freedyn | `doschreier` | `b .doschreier = 0` | `e667` (Fn/Nauty/BackEpi.lean) | done |
+| 0x404978 (`call *%rax`, dispatch cleanup) | dispatch.cleanup | `dispatch.cleanup != NULL` | `b .dCleanup = 0` | `e667` (Fn/Nauty/BackEpi.lean) | done |
+| lab-copy skip (`jle` at 0x40486d to 0x404900; not a call) | none | `n <= 0` | `0 < n` | `cp_pre` / `cp_seg` (Fn/Nauty/BackCopy.lean) | done |
+| 0x404e7f..0x404eba | fwrite, fwrite, exit | `options->dispatch == NULL` | `OptsAt`: dispatch = `dispA` (0x4140a0) | `seg_a` (Fn/Nauty/Seg1.lean) | done |
+| 0x4040c9/0x4040d3 | fwrite + exit | a NULL dispatch slot | `DispAt` slot values (`dispatch_sparse`) | `seg_b2`, `seg_c` (Fn/Nauty/Seg1.lean) | done |
+| 0x4049b8, 0x404058, 0x403f0c | fprintf tails, n = 0 block | `m > 1024`, `n > 64*m`, `n == 0` | contract `M ≤ 1024`, `n ≤ 64*M`, `0 < n` | `seg_c` (Fn/Nauty/Seg1.lean) | done |
+| 0x404e20 (canong NULL tail) | none | `canong == NULL` | contract `pc ≠ 0` | `e2b2b` (Fn/Nauty/Opt3.lean) | done |
+| memset skip (`jae` at 0x404767 to 0x40477b; not a call) | none | empty fixedpts block | `0 < M`, `p + 8M ≤ 2^47` | `fb563` (Fn/Nauty/FrontB2.lean) | done |
+| NAUTY_ABORTED / NAUTY_KILLED / getcanon=0 tails (`je` at 0x404817, 0x404827, 0x404835; not calls) | none | search returned -11 / -12, `getcanon = 0` | search result `k ≤ 1` (`bk_kk`, Fn/Nauty/BackRoot.lean), `getcanon = 1` | `b599` (Fn/Nauty/BackCall.lean) | done |
+| worksize-too-small arm (`jg` at 0x404795 to 0x404b40; not a call) | none | `worksize < 2*m` | worksize `= 1000M ≥ 2M` | `fc573` (Fn/Nauty/FrontC.lean) | done |
+| `idiv` at 0x4047a0 (divide error; not a call) | none | divisor 0 or quotient overflow | divisor `2M ≠ 0`, quotient fits | `fc576` (Fn/Nauty/FrontC.lean) | done |
+| `je` at 0x404c0f (`dispatch.freedyn == NULL`; not a call) | none | NULL freedyn slot | `b .dFreedyn = nausparseFreedynA` (`DispAt`) | `f853` (Fn/Nauty/BackFree.lean) | done |
 
 All nauty rows are composed in `Track4.Sp.Fn.NautyBody.sparse_nauty_spec` (Fn/Nauty/FrontH.lean, committed), through `front_call` (FrontG) and `bk_top` (BackTop). Both `nausparse_freedyn` arms (`n ≥ 320` in `bk_t4`, `n ≤ 319`) are reached.
 
@@ -126,14 +130,14 @@ All nauty rows are composed in `Track4.Sp.Fn.NautyBody.sparse_nauty_spec` (Fn/Na
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x403a27 (`je` at 0x403585 after `nauty_zalloc(16)`, `je` at 0x4035aa after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `0 < p` | `Track4.Sp.Search.Firstpath.seg_a2` and `seg_a3b` (Fn/Search/Firstpath/Alloc.lean), in `alloc_proc`/`head_proc` (Visit.lean) | done (lemma committed) |
-| 0x4031be (`call *%r10`, `je` at 0x403190) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0` | `seg_hook` (Fn/Search/Firstpath/Hooks.lean) | done (lemma committed) |
-| kill return (`jne` at 0x4031e1 to 0x403a0e; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` | `seg_kill` (Fn/Search/Firstpath/Kill.lean) | done (lemma committed) |
-| leaf skip (`jle` at 0x40362e to 0x40397e, n <= 0; not a call) | none | `n <= 0` | `S.Ok`: `0 < n` | `seg_la` (Fn/Search/Firstpath/LeafA.lean) | done (lemma committed) |
-| leaf getcanon skip (`je` at 0x4036c9 to 0x403960; not a call) | none | `getcanon = 0` | `bssOf … .getcanon = 1` | `seg_lb` (Fn/Search/Firstpath/LeafF.lean) | done (lemma committed) |
-| 0x4035d1, 0x40344a | writemarker, userlevelproc | `domarkers`, `userlevelproc != NULL` | `bssOf … .domarkers = 0`, `.userlevelproc = 0` | `seg_t2` (Fn/Search/Firstpath/Tail2.lean), through `tail_proc` (TailProc.lean) and `body_first` (Body.lean) | done (lemma committed) |
-| 0x403922 and 0x4038d8 (`je` at 0x4038a9) | usercanonproc | `usercanonproc != NULL` | `bssOf … .usercanonproc = 0` | `seg_lc` (Fn/Search/Firstpath/LeafK.lean) | done (lemma committed) |
-| 0x40388a (`call *%r10`, leaf) | userlevelproc | `userlevelproc != NULL` | `bssOf … .userlevelproc = 0` | `seg_lc` (Fn/Search/Firstpath/LeafK.lean); the second test at L403960 is excluded by `seg_lb` | done (lemma committed) |
+| 0x403a27 (`je` at 0x403585 after `nauty_zalloc(16)`, `je` at 0x4035aa after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `0 < p` | `Track4.Sp.Search.Firstpath.seg_a2` and `seg_a3b` (Fn/Search/Firstpath/Alloc.lean), in `alloc_proc`/`head_proc` (Visit.lean) | done |
+| 0x4031be (`call *%r10`, `je` at 0x403190) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0` | `seg_hook` (Fn/Search/Firstpath/Hooks.lean) | done |
+| kill return (`jne` at 0x4031e1 to 0x403a0e; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` | `seg_kill` (Fn/Search/Firstpath/Kill.lean) | done |
+| leaf skip (`jle` at 0x40362e to 0x40397e, n <= 0; not a call) | none | `n <= 0` | `S.Ok`: `0 < n` | `seg_la` (Fn/Search/Firstpath/LeafA.lean) | done |
+| leaf getcanon skip (`je` at 0x4036c9 to 0x403960; not a call) | none | `getcanon = 0` | `bssOf … .getcanon = 1` | `seg_lb` (Fn/Search/Firstpath/LeafF.lean) | done |
+| 0x4035d1, 0x40344a | writemarker, userlevelproc | `domarkers`, `userlevelproc != NULL` | `bssOf … .domarkers = 0`, `.userlevelproc = 0` | `seg_t2` (Fn/Search/Firstpath/Tail2.lean), through `tail_proc` (TailProc.lean) and `body_first` (Body.lean) | done |
+| 0x403922 and 0x4038d8 (`je` at 0x4038a9) | usercanonproc | `usercanonproc != NULL` | `bssOf … .usercanonproc = 0` | `seg_lc` (Fn/Search/Firstpath/LeafK.lean) | done |
+| 0x40388a (`call *%r10`, leaf) | userlevelproc | `userlevelproc != NULL` | `bssOf … .userlevelproc = 0` | `seg_lc` (Fn/Search/Firstpath/LeafK.lean); the second test at L403960 is excluded by `seg_lb` | done |
 
 All rows are composed in `body_first_full` (Fn/Search/Firstpath/LeafM.lean), which is used by `nodes_all`.
 
@@ -141,16 +145,16 @@ All rows are composed in `body_first_full` (Fn/Search/Firstpath/LeafM.lean), whi
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x402ff7 (`je` at 0x402b6f after `nauty_zalloc(16)`, `je` at 0x402b8f after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `0 < p` | `Track4.Sp.Search.Othernode.oseg_a2`, `oseg_a3` (Fn/Search/Othernode/Alloc.lean), in `oalloc_proc`/`ohead_proc` (Head.lean) | done (lemma committed) |
-| kill return (`jne` at 0x402284 to 0x402fe5; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` | `oseg_kill` (Fn/Search/Othernode/Found.lean), used by `okill_proc` (Head.lean) | done (lemma committed) |
-| 0x4023cd (`call *%r10`, reached from 0x4023a3, 0x402610, 0x402c8c) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0`; `getcanon = 1` | `oseg_t1`, `oseg_t2`, `oseg_t4` (Fn/Search/Othernode/Target.lean), in `ochoose_proc` (ChooseProc.lean) | done (lemma committed) |
-| 0x4025b0 | usercanonproc | `usercanonproc != NULL` | `bssOf … .usercanonproc = 0` | `oseg_uc` (Fn/Search/Othernode/Canonproc.lean), in `obetter_proc` (BetterLeaf.lean) | done (lemma committed) |
-| 0x402a9e (shortprune; `jne` at 0x4026ea to L402a79) | shortprune | `needshortprune != 0` | `bssOf … .needshortprune = 0` | `oseg_i0` (Fn/Search/Othernode/InternalA.lean), used by `oint_cheap` (InternalP.lean) | done (lemma committed) |
-| 0x402923 (`je` at 0x4028f9 taken) | pruneset | `doschreier` | `bssOf … .doschreier = 0` | `oseg_ds` (Fn/Search/Othernode/ChildI.lean), used by `olp_proc` | done (lemma committed) |
-| child-loop getcanon skip (`je` at 0x40284b; not a call) | none | `getcanon = 0` | `bssOf … .getcanon = 1` | `ocl3` (Fn/Search/Othernode/ChildK.lean) | done (lemma committed) |
-| leaf `jg` at 0x402cc2 (not a call) | none | testcanlab result > 0 | testcanlab returned -1 on this path | `oseg_s656n` (Fn/Search/Othernode/Leaf721C.lean) | done (lemma committed) |
-| 0x402d51, 0x402f9c | writeperm | `writeautoms` | `bssOf … .writeautoms = 0` | `oseg_oj476` (0x402d51; Fn/Search/Othernode/AutoOj.lean), `oseg_ua786` (0x402f9c; AutoUa2.lean) | done (lemma committed) |
-| 0x402d72, 0x402fc4 (`jne` at 0x402a44 and 0x402f2f not taken) | addgenerator | `doschreier` | `bssOf … .doschreier = 0` | `oseg_uad` (Fn/Search/Othernode/AutoUa3.lean; k = 504 and k = 802) | done (lemma committed) |
+| 0x402ff7 (`je` at 0x402b6f after `nauty_zalloc(16)`, `je` at 0x402b8f after `nauty_zalloc(8*alloc_m)`) | alloc_error | `DYNALLOC` result is NULL (tcnode, tcellptr) | `0 < p` | `Track4.Sp.Search.Othernode.oseg_a2`, `oseg_a3` (Fn/Search/Othernode/Alloc.lean), in `oalloc_proc`/`ohead_proc` (Head.lean) | done |
+| kill return (`jne` at 0x402284 to 0x402fe5; not a call) | none | `nauty_kill_request != 0` | `bssOf … .killRequest = 0` | `oseg_kill` (Fn/Search/Othernode/Found.lean), used by `okill_proc` (Head.lean) | done |
+| 0x4023cd (`call *%r10`, reached from 0x4023a3, 0x402610, 0x402c8c) | usernodeproc | `usernodeproc != NULL` | `bssOf … .usernodeproc = 0`; `getcanon = 1` | `oseg_t1`, `oseg_t2`, `oseg_t4` (Fn/Search/Othernode/Target.lean), in `ochoose_proc` (ChooseProc.lean) | done |
+| 0x4025b0 | usercanonproc | `usercanonproc != NULL` | `bssOf … .usercanonproc = 0` | `oseg_uc` (Fn/Search/Othernode/Canonproc.lean), in `obetter_proc` (BetterLeaf.lean) | done |
+| 0x402a9e (shortprune; `jne` at 0x4026ea to L402a79) | shortprune | `needshortprune != 0` | `bssOf … .needshortprune = 0` | `oseg_i0` (Fn/Search/Othernode/InternalA.lean), used by `oint_cheap` (InternalP.lean) | done |
+| 0x402923 (`je` at 0x4028f9 taken) | pruneset | `doschreier` | `bssOf … .doschreier = 0` | `oseg_ds` (Fn/Search/Othernode/ChildI.lean), used by `olp_proc` | done |
+| child-loop getcanon skip (`je` at 0x40284b; not a call) | none | `getcanon = 0` | `bssOf … .getcanon = 1` | `ocl3` (Fn/Search/Othernode/ChildK.lean) | done |
+| leaf `jg` at 0x402cc2 (not a call) | none | testcanlab result > 0 | testcanlab returned -1 on this path | `oseg_s656n` (Fn/Search/Othernode/Leaf721C.lean) | done |
+| 0x402d51, 0x402f9c | writeperm | `writeautoms` | `bssOf … .writeautoms = 0` | `oseg_oj476` (0x402d51; Fn/Search/Othernode/AutoOj.lean), `oseg_ua786` (0x402f9c; AutoUa2.lean) | done |
+| 0x402d72, 0x402fc4 (`jne` at 0x402a44 and 0x402f2f not taken) | addgenerator | `doschreier` | `bssOf … .doschreier = 0` | `oseg_uad` (Fn/Search/Othernode/AutoUa3.lean; k = 504 and k = 802) | done |
 | 0x402a37, 0x402f22 (`call *%r10`) | userautomproc (reached) | `userautomproc != NULL` | taken: `userautomproc = emit_generator` (0x402030), through `UserautomC` | `Track4.Sp.Fn.Emit.sparse_userautom` (Fn/EmitGenerator.lean) | reached (not an unreached site) |
 
 All rows are composed in `body_other_full` (Fn/Search/Othernode/LeafFull2.lean), which is used by `nodes_all`.
@@ -159,46 +163,46 @@ All rows are composed in `body_other_full` (Fn/Search/Othernode/LeafFull2.lean),
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x4078b4 | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `Track4.Sp.Fn.Doref.seg_stored` (Fn/Doref/Alloc.lean), in `sparse_doref_spec` (Fn/Doref.lean) | done (lemma committed) |
-| 0x4075fa (`call *%rbx`), 0x40761a (memset), 0x40774a (second refproc call), 0x407817 (sortparallel) | invarproc, memset, refproc, sortparallel | `invarproc != NULL` (`test %rbx,%rbx; je` at 0x40757c) | stack argument `invarproc = 0` (`Doref.DArgs`); callers pass options.invarproc = NULL | `seg_tail` (Fn/Doref/Tail.lean) | done (lemma committed) |
+| 0x4078b4 | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `Track4.Sp.Fn.Doref.seg_stored` (Fn/Doref/Alloc.lean), in `sparse_doref_spec` (Fn/Doref.lean) | done |
+| 0x4075fa (`call *%rbx`), 0x40761a (memset), 0x40774a (second refproc call), 0x407817 (sortparallel) | invarproc, memset, refproc, sortparallel | `invarproc != NULL` (`test %rbx,%rbx; je` at 0x40757c) | stack argument `invarproc = 0` (`Doref.DArgs`); callers pass options.invarproc = NULL | `seg_tail` (Fn/Doref/Tail.lean) | done |
 
 ### fmperm (chunk041, 0x4072c0; dense + 0x50)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x407436 (`je` at chunk041 index 24) | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `Track4.Sp.Fn.Fmperm.after_zalloc_spec` (in `alloc_path`), `sparse_fmperm_spec` (Fn/Fmperm.lean) | done (lemma committed) |
+| 0x407436 (`je` at chunk041 index 24) | alloc_error | `DYNALLOC` result is NULL | `0 < p` | `Track4.Sp.Fn.Fmperm.after_zalloc_spec` (in `alloc_path`), `sparse_fmperm_spec` (Fn/Fmperm.lean) | done |
 
 ### nv_write (chunk002; dense + 0x50)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `je` at 0x401444 (retry), L401693 (exit(1)) | write retry / exit | `write` returns -EINTR or <= 0 | sys write post: 1 <= c <= 65536 | `wr_post_sys` (Fn/NvWrite.lean), in `sparse_nv_write_spec` | done (lemma committed) |
+| `je` at 0x401444 (retry), L401693 (exit(1)) | write retry / exit | `write` returns -EINTR or <= 0 | sys write post: 1 <= c <= 65536 | `wr_post_sys` (Fn/NvWrite.lean), in `sparse_nv_write_spec` | done |
 
 ### nautil_check, nausparse_check
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| nautil_check 0x40646c/0x406476, 0x406491/0x40649b | fwrite + exit | `WORDSIZE != 64`, version `<= 0x7273` | caller passes `rdi = 64`, `rcx = 0x7274` (`CheckC` pre) | `sparse_nautil_check_spec` (Fn/Nauty/Small.lean) | done (lemma committed) |
-| nausparse_check 0x4095dc/0x4095e6 (`jne` at 0x4095b7), 0x409601/0x40960b (`jle` at 0x4095bf) | fwrite + exit | `WORDSIZE != 64`, version too old | same `CheckC` pre | `sparse_nausparse_check_spec` (Fn/Nauty/Small.lean); dispatch form `sparse_nausparse_check_disp_spec` (Fn/NausparseCheck.lean) | done (lemma committed) |
+| nautil_check 0x40646c/0x406476, 0x406491/0x40649b | fwrite + exit | `WORDSIZE != 64`, version `<= 0x7273` | caller passes `rdi = 64`, `rcx = 0x7274` (`CheckC` pre) | `sparse_nautil_check_spec` (Fn/Nauty/Small.lean) | done |
+| nausparse_check 0x4095dc/0x4095e6 (`jne` at 0x4095b7), 0x409601/0x40960b (`jle` at 0x4095bf) | fwrite + exit | `WORDSIZE != 64`, version too old | same `CheckC` pre | `sparse_nausparse_check_spec` (Fn/Nauty/Small.lean); dispatch form `sparse_nausparse_check_disp_spec` (Fn/NausparseCheck.lean) | done |
 
 ### isautom_sg (chunk053, 0x409a80)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x409c99 (`je` at 0x409af0 to 0x409c94; idx 30 to 154) | alloc_error | `DYNALLOC` (vmark1) result is NULL | `sparse_nauty_zalloc_cells`: `rax = p > 0` | `Track4.Sp.Fn.IsautomSg.zb_spec` (Fn/IsautomSgSeg.lean) | done (lemma committed) |
-| `jle` at 0x409b07 to 0x409bfc (idx 36; not a call) | none | `n <= 0` | `0 < n` | `setup_spec` (Fn/IsautomSgLoop.lean) | done (lemma committed) |
-| `je` at 0x409c16 to 0x409c59 (idx 124, memset path; not a call) | none | `vmark1_sz == 0` | `vmark1_sz ≥ n > 0` (`LOk.s1`, `LOk.ncap`, `LOk.n0`) | `ms_call_spec` (Fn/IsautomSgMs.lean) | done (lemma committed) |
-| `or %r15b,%r13b` at 0x409b4d (idx 54; not a branch) | none | `digraph` (row check forced) | contract `digraph = 0`: `r15b = 0` | `HRegs` (Fn/IsautomSgSeg.lean), `RowR.r15` (Fn/IsautomSgRow.lean) | done (lemma committed) |
+| 0x409c99 (`je` at 0x409af0 to 0x409c94; idx 30 to 154) | alloc_error | `DYNALLOC` (vmark1) result is NULL | `sparse_nauty_zalloc_cells`: `rax = p > 0` | `Track4.Sp.Fn.IsautomSg.zb_spec` (Fn/IsautomSgSeg.lean) | done |
+| `jle` at 0x409b07 to 0x409bfc (idx 36; not a call) | none | `n <= 0` | `0 < n` | `setup_spec` (Fn/IsautomSgLoop.lean) | done |
+| `je` at 0x409c16 to 0x409c59 (idx 124, memset path; not a call) | none | `vmark1_sz == 0` | `vmark1_sz ≥ n > 0` (`LOk.s1`, `LOk.ncap`, `LOk.n0`) | `ms_call_spec` (Fn/IsautomSgMs.lean) | done |
+| `or %r15b,%r13b` at 0x409b4d (idx 54; not a branch) | none | `digraph` (row check forced) | contract `digraph = 0`: `r15b = 0` | `HRegs` (Fn/IsautomSgSeg.lean), `RowR.r15` (Fn/IsautomSgRow.lean) | done |
 
-All rows are composed in `sparse_isautom_sg_spec` (Fn/IsautomSg.lean). IsautomSgBase.lean has uncommitted edits.
+All rows are composed in `sparse_isautom_sg_spec` (Fn/IsautomSg.lean).
 
 ### updatecan_sg (chunk048, 0x409200)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x409414 (`je` at 0x4092a6 to 0x40940f; idx 43 to 151) | alloc_error | `DYNALLOC` (work1) result is NULL | `0 < p` | `Track4.Sp.Fn.UpdatecanSg.zb_spec` (Fn/UpdatecanSgAlloc.lean) | done (lemma committed) |
-| `jle` at 0x4092b8 to 0x409402 (idx 49 to 147; not a call) | none | `n <= 0` | `0 < n` | `s44_spec` (Fn/UpdatecanSgInv.lean) | done (lemma committed) |
-| weighted copy 0x40932a..0x409371 (idx 79..99; `je` at 0x409325 always taken; not a call) | none | `g->w != NULL` | `SgAt`: cell `sg+40` = 0, so `r12 = 0` | `head_spec` (Fn/UpdatecanSgRow.lean) | done (lemma committed) |
+| 0x409414 (`je` at 0x4092a6 to 0x40940f; idx 43 to 151) | alloc_error | `DYNALLOC` (work1) result is NULL | `0 < p` | `Track4.Sp.Fn.UpdatecanSg.zb_spec` (Fn/UpdatecanSgAlloc.lean) | done |
+| `jle` at 0x4092b8 to 0x409402 (idx 49 to 147; not a call) | none | `n <= 0` | `0 < n` | `s44_spec` (Fn/UpdatecanSgInv.lean) | done |
+| weighted copy 0x40932a..0x409371 (idx 79..99; `je` at 0x409325 always taken; not a call) | none | `g->w != NULL` | `SgAt`: cell `sg+40` = 0, so `r12 = 0` | `head_spec` (Fn/UpdatecanSgRow.lean) | done |
 
 All rows are composed in `sparse_updatecan_sg_spec` (Fn/UpdatecanSg.lean).
 
@@ -206,10 +210,10 @@ All rows are composed in `sparse_updatecan_sg_spec` (Fn/UpdatecanSg.lean).
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x409f93 (`je` at 0x409d1c; idx 32 to 221) | alloc_error | `DYNALLOC` (work1) result is NULL | `0 < p` | `Track4.Sp.Fn.TestcanlabSg.zb1_spec` (Fn/TestcanlabSgAlloc.lean) | done (lemma committed) |
-| 0x409f9d (`je` at 0x409d5d; idx 47 to 224) | alloc_error | `DYNALLOC` (vmark1) result is NULL | `0 < p` | `zb2_spec` (Fn/TestcanlabSgAlloc.lean) | done (lemma committed) |
-| `jle` at 0x409d7a to 0x409ea1 (idx 54 to 137; not a call) | none | `n <= 0` | `0 < n` (`SlT.s9 = n`) | `s51_spec` (Fn/TestcanlabSgInv.lean) | done (lemma committed) |
-| `je` at 0x409ec6 to 0x409ef5 (idx 153 to 164, memset path; not a call) | none | `vmark1_sz == 0` | `vmark1_sz ≥ n > 0` | `ms_call_spec` (Fn/TestcanlabSgMs.lean) | done (lemma committed) |
+| 0x409f93 (`je` at 0x409d1c; idx 32 to 221) | alloc_error | `DYNALLOC` (work1) result is NULL | `0 < p` | `Track4.Sp.Fn.TestcanlabSg.zb1_spec` (Fn/TestcanlabSgAlloc.lean) | done |
+| 0x409f9d (`je` at 0x409d5d; idx 47 to 224) | alloc_error | `DYNALLOC` (vmark1) result is NULL | `0 < p` | `zb2_spec` (Fn/TestcanlabSgAlloc.lean) | done |
+| `jle` at 0x409d7a to 0x409ea1 (idx 54 to 137; not a call) | none | `n <= 0` | `0 < n` (`SlT.s9 = n`) | `s51_spec` (Fn/TestcanlabSgInv.lean) | done |
+| `je` at 0x409ec6 to 0x409ef5 (idx 153 to 164, memset path; not a call) | none | `vmark1_sz == 0` | `vmark1_sz ≥ n > 0` | `ms_call_spec` (Fn/TestcanlabSgMs.lean) | done |
 
 All rows are composed in `sparse_testcanlab_sg_spec` (Fn/TestcanlabSg.lean).
 
@@ -217,24 +221,24 @@ All rows are composed in `sparse_testcanlab_sg_spec` (Fn/TestcanlabSg.lean).
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `jmp` at 0x409654 to L409675 (idx 25; not a call) | none | `n <= 0` in the level scan | `TBounds.n0`: `0 < n` | `Track4.Sp.Fn.TargetcellSg.scan_start` (Fn/TargetcellSg/Front.lean) | done (lemma committed) |
-| 0x4099e6 (`je` at 0x4096f9, idx 74) | alloc_error | `DYNALLOC` (work1) result is NULL | `call_zallocS`: `0 < p` | `p71` (Fn/TargetcellSg/Alloc2.lean) | done (lemma committed; the file has uncommitted DynBlock16 edits) |
-| 0x4099e6 (`je` at 0x40973a, idx 89) | alloc_error | `DYNALLOC` (work2) result is NULL | `0 < p` | `p86` (Fn/TargetcellSg/Alloc3.lean) | done (lemma committed; uncommitted DynBlock16 edits) |
-| 0x4099e6 (`je` at 0x40977b, idx 104) | alloc_error | `DYNALLOC` (work3) result is NULL | `0 < p` | `p101` (Fn/TargetcellSg/Alloc4.lean) | done (lemma committed; uncommitted DynBlock16 edits) |
-| 0x4099e6 (fall-through of the `jne` at 0x4099db, idx 291) | alloc_error | `DYNALLOC` (work4) result is NULL | `0 < p` | `p288` (Fn/TargetcellSg/Alloc5.lean) | done (lemma committed; uncommitted DynBlock16 edits) |
-| `jmp` at 0x4097b7 to L4099f0 (idx 122; not a call) | none | `n <= 0` in the cell scan | `0 < n` | `p109` (Fn/TargetcellSg/ScanSetup.lean) | done (lemma committed) |
-| scalar zero loop 0x409a58..0x409a79 (idx 323-332; `jb` at 0x40983d not taken; not a call) | none | work3/work4 overlap | the blocks are disjoint and do not wrap | `x149` (Fn/TargetcellSg/K109.lean), via `w34_apart` (Overlap.lean) and `w34_small` (K109.lean) | done (lemma committed; K109/Overlap have uncommitted edits) |
+| `jmp` at 0x409654 to L409675 (idx 25; not a call) | none | `n <= 0` in the level scan | `TBounds.n0`: `0 < n` | `Track4.Sp.Fn.TargetcellSg.scan_start` (Fn/TargetcellSg/Front.lean) | done |
+| 0x4099e6 (`je` at 0x4096f9, idx 74) | alloc_error | `DYNALLOC` (work1) result is NULL | `call_zallocS`: `0 < p` | `p71` (Fn/TargetcellSg/Alloc2.lean) | done |
+| 0x4099e6 (`je` at 0x40973a, idx 89) | alloc_error | `DYNALLOC` (work2) result is NULL | `0 < p` | `p86` (Fn/TargetcellSg/Alloc3.lean) | done |
+| 0x4099e6 (`je` at 0x40977b, idx 104) | alloc_error | `DYNALLOC` (work3) result is NULL | `0 < p` | `p101` (Fn/TargetcellSg/Alloc4.lean) | done |
+| 0x4099e6 (fall-through of the `jne` at 0x4099db, idx 291) | alloc_error | `DYNALLOC` (work4) result is NULL | `0 < p` | `p288` (Fn/TargetcellSg/Alloc5.lean) | done |
+| `jmp` at 0x4097b7 to L4099f0 (idx 122; not a call) | none | `n <= 0` in the cell scan | `0 < n` | `p109` (Fn/TargetcellSg/ScanSetup.lean) | done |
+| scalar zero loop 0x409a58..0x409a79 (idx 323-332; `jb` at 0x40983d not taken; not a call) | none | work3/work4 overlap | the blocks are disjoint and do not wrap | `x149` (Fn/TargetcellSg/K109.lean), via `w34_apart` (Overlap.lean) and `w34_small` (K109.lean) | done |
 
-All rows are composed in `sparse_targetcell_sg_spec` (Fn/TargetcellSg.lean, committed).
+All rows are composed in `sparse_targetcell_sg_spec` (Fn/TargetcellSg.lean).
 
 ### init_sg (chunk049, 0x409420)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `je` at 0x40942f to 0x4094a9 (idx 6; not a call) | none | `getcanon == 0` | `cell 4 popt 1` | `Track4.Sp.Fn.InitSg.pro` (Fn/InitSg.lean) | done (lemma committed) |
-| `jae` at 0x40944b (idx 16; reuse path; not a call) | none | `dlen >= nv` | `dlen = 0 < n` | `s60` (Fn/InitSg.lean) | done (lemma committed) |
-| 0x409514 (`jne` at 0x409450, idx 18), 0x4094ec (`jne` at 0x409480, idx 32), 0x409504 (`jne` at 0x4094c3, idx 55) | free | old block non-NULL | `SgInitAt`: lens 0 | `s60` (idx 18), `s23` (idx 32), `s53` (idx 55) (Fn/InitSg.lean) | done (lemma committed) |
-| 0x409527 (`je` at 0x40946a idx 25, 0x409496 idx 39, 0x4094d9 idx 62; to 0x409522) | alloc_error | `DYNALLOC` result is NULL | zalloc post `0 < p` | `s23` (idx 25), `s37` (idx 39), `s60` (idx 62) (Fn/InitSg.lean) | done (lemma committed) |
+| `je` at 0x40942f to 0x4094a9 (idx 6; not a call) | none | `getcanon == 0` | `cell 4 popt 1` | `Track4.Sp.Fn.InitSg.pro` (Fn/InitSg.lean) | done |
+| `jae` at 0x40944b (idx 16; reuse path; not a call) | none | `dlen >= nv` | `dlen = 0 < n` | `s60` (Fn/InitSg.lean) | done |
+| 0x409514 (`jne` at 0x409450, idx 18), 0x4094ec (`jne` at 0x409480, idx 32), 0x409504 (`jne` at 0x4094c3, idx 55) | free | old block non-NULL | `SgInitAt`: lens 0 | `s60` (idx 18), `s23` (idx 32), `s53` (idx 55) (Fn/InitSg.lean) | done |
+| 0x409527 (`je` at 0x40946a idx 25, 0x409496 idx 39, 0x4094d9 idx 62; to 0x409522) | alloc_error | `DYNALLOC` result is NULL | zalloc post `0 < p` | `s23` (idx 25), `s37` (idx 39), `s60` (idx 62) (Fn/InitSg.lean) | done |
 
 All rows are composed in `sparse_init_sg_spec` (Fn/InitSg.lean).
 
@@ -242,7 +246,7 @@ All rows are composed in `sparse_init_sg_spec` (Fn/InitSg.lean).
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `jne` at 0x409534 to L409597 (return FALSE; not a call) | none | `digraph` | `edx = digraph = 0` (`hrdx`) | `Track4.Sp.Fn.cheapautom_spec` (Fn/Cheapautom.lean), via `sparse_cheapautom_sg_spec` (Fn/CheapautomSg.lean) | done (lemma committed) |
+| `jne` at 0x409534 to L409597 (return FALSE; not a call) | none | `digraph` | `edx = digraph = 0` (`hrdx`) | `Track4.Sp.Fn.cheapautom_spec` (Fn/Cheapautom.lean), via `sparse_cheapautom_sg_spec` (Fn/CheapautomSg.lean) | done |
 
 The `n = 0` arm (`jle` at 0x409538) is proved as a reached case.
 
@@ -250,8 +254,8 @@ The `n = 0` arm (`jle` at 0x409538) is proved as a reached case.
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| realloc 0x40a8a9..0x40a8d3 (idx 18-27, incl. nauty_zalloc 0x40a8c1), free 0x40a9e8 (idx 115-120), alloc_error 0x40aa33 (idx 141-143); `jbe` at 0x40a8a7 taken | nauty_zalloc, free, alloc_error | `n > work4_sz` | `DistvalsC` pre: `n ≤ work4_sz` (`qSz < 2^47`) | `Track4.Sp.Fn.Distvals.pro2_spec` (Fn/Distvals/Entry.lean) | done (lemma committed) |
-| `jle` at 0x40a8db to 0x40a9f7 (idx 30 to 121; not a call) | none | `n <= 0` | `SgBounds.n0`: `0 < n` | `pro3_spec` (Fn/Distvals/Entry.lean) | done (lemma committed) |
+| realloc 0x40a8a9..0x40a8d3 (idx 18-27, incl. nauty_zalloc 0x40a8c1), free 0x40a9e8 (idx 115-120), alloc_error 0x40aa33 (idx 141-143); `jbe` at 0x40a8a7 taken | nauty_zalloc, free, alloc_error | `n > work4_sz` | `DistvalsC` pre: `n ≤ work4_sz` (`qSz < 2^47`) | `Track4.Sp.Fn.Distvals.pro2_spec` (Fn/Distvals/Entry.lean) | done |
+| `jle` at 0x40a8db to 0x40a9f7 (idx 30 to 121; not a call) | none | `n <= 0` | `SgBounds.n0`: `0 < n` | `pro3_spec` (Fn/Distvals/Entry.lean) | done |
 
 All rows are composed in `sparse_distvals_spec` (Fn/Distvals.lean).
 
@@ -259,25 +263,31 @@ All rows are composed in `sparse_distvals_spec` (Fn/Distvals.lean).
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| 0x40c1ca (`je` at 0x40aac9, 0x40ab0c, 0x40ab4f, 0x40ab92 to 0x40c1c5; idx 34/49/64/78) | alloc_error | `DYNALLOC` (work1..work4) result is NULL | zalloc post `0 < p` | `Track4.Sp.Fn.RefineSg.w1_r`, `w2_r`, `w3_r`, `w4_r` (Fn/RefineSg/Pro1..Pro4.lean), via `st_w1`..`st_w4`, composed in `segPrologue` (Pro.lean) | done (lemma committed; Pro4.lean and Pro.lean have uncommitted DynBlock16 edits) |
-| 0x40bf47 (`je` at 0x40abd9, 0x40ac29 to 0x40bf42; idx 94/111) | alloc_error | `DYNALLOC` (vmark1, vmark2) result is NULL | `0 < p` | `m1_r` (Fn/RefineSg/Pro5.lean), `m2_r` (Pro6.lean), composed in `segPrologue` | done (lemma committed) |
-| `jle` at 0x40adbe to 0x40c1cf (idx 216; block idx 1546-1553; not a call) | none | `n <= 0` | `NM.n0`: `0 < n` | to be discharged in `SegDist` (Fn/RefineSg/Iface.lean; no Dist*.lean yet) | pending (SegDist not written; `sparse_refine_sg_spec` not written; HANDOFF-sp-refine/PLAN.md) |
+| 0x40c1ca (`je` at 0x40aac9, 0x40ab0c, 0x40ab4f, 0x40ab92 to 0x40c1c5; idx 33/48/63/78) | alloc_error | `DYNALLOC` (work1..work4) result is NULL | zalloc post `0 < p` | `Track4.Sp.Fn.RefineSg.w1_r`, `w2_r`, `w3_r`, `w4_r` (Fn/RefineSg/Pro1..Pro4.lean), via `st_w1`..`st_w4`, composed in `segPrologue` (Pro.lean), used by `refine_of_segs` | done (lemma committed) |
+| 0x40bf47 (`je` at 0x40abd9, 0x40ac29 to 0x40bf42; idx 94/111) | alloc_error | `DYNALLOC` (vmark1, vmark2) result is NULL | `0 < p` | `m1_r` (Fn/RefineSg/Pro5.lean), `m2_r` (Pro6.lean), composed in `segPrologue`, used by `refine_of_segs` | done (lemma committed) |
+| `jle` at 0x40adbe to 0x40c1cf (idx 216; block idx 1546-1553; not a call) | none | `n <= 0` | `Fixed.nm.n0` (`NM.n0`): `0 < n` | `Track4.Sp.Fn.RefineSg.de_212` (Fn/RefineSg/DistEC.lean, idx 212-223), in `entrySeg : EntrySeg` (DistE.lean), which is the `hE` argument of `refine_of_segs` (passed to `segDist_of`, DistLoop.lean) | done (lemma committed) |
+
+All rows are composed in `segPrologue` (Pro.lean), which `Track4.Sp.Fn.RefineSg.refine_of_segs` (Fn/RefineSg/Main.lean) uses, and `entrySeg` (DistE.lean), which is its `hE` argument. `sparse_refine_sg_spec` is pending on the five open pieces (HANDOFF-sp-refine, Fn/RefineSg/PLAN.md). The other branches of refine_sg, including its `free` calls, are reached data-dependently (PLAN.md, "Unreached branches").
 
 ### sortindirect (chunk044, 0x4078f0)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `ja` at 0x407993 to L407d81 (idx 42, early exit after the pivot; not a call) | none | `xc < x0` | `x0 ≤ xc` (`cond_a64`, `tn_add`) | `Track4.Sp.Fn.Sortindirect.Part.piv_tail` (Fn/Sortindirect/PartPiv.lean), in `piv_b`, `part_b` (PartAll.lean) | done (lemma committed). Top-level `sortindirect_spec` is uncommitted (Sortindirect.lean untracked; `big_spec` and Sortindirect/Ins.lean still open) |
-| `jmp` at 0x407f7b to 0x407c12 (via L407f6e, `jle` at 0x407f72 not taken; not a call) | none | `ba ≤ 1`, `dc > 1`, `ba > dc` | contradictory (`dc < ba ≤ 1`) | `push_main` (Fn/Sortindirect/PartPush.lean), in `push_b` | done (lemma committed); top level as above |
+| `ja` at 0x407993 to L407d81 (idx 44, in the segment from L407990 = idx 42; early exit after the pivot; not a call) | none | `xc < x0` | `x0 ≤ xc` (`cond_a64`, `tn_add`) | `Track4.Sp.Fn.Sortindirect.Part.piv_tail` (Fn/Sortindirect/PartPiv.lean), in `piv_b`, `part_b` (PartAll.lean) | done |
+| `jmp` at 0x407f7b to 0x407c12 (via L407f6e, `jle` at 0x407f72 not taken; not a call) | none | `ba ≤ 1`, `dc > 1`, `ba > dc` | contradictory (`dc < ba ≤ 1`) | `push_main` (Fn/Sortindirect/PartPush.lean), in `push_b`, `part_b` | done |
+
+All rows are composed in `Track4.Sp.Fn.Sortindirect.sortindirect_spec` (Fn/Sortindirect.lean).
 
 ### sortints (chunk045, 0x408000)
 
 | Call site (sparse ELF) | Callee | Guard in the C source | Established by | Discharged in | Status |
 |---|---|---|---|---|---|
-| `ja` at 0x408091 to L408461 (L40808e, early exit after the pivot; not a call) | none | `xc < x0` | `rbp = x0 + 4(nn-1) ≥ x0` | (sortints analogue of `piv_tail`) | pending (`Track4.Sp.Fn.Sortints.big_spec` in Sortints.lean, untracked, still open; HANDOFF-sp-sort) |
-| `jmp` at 0x4085fe to 0x408307 (via L4085f1, `jle` at 0x4085f5 not taken; not a call) | none | analogue of the sortindirect dead push branch | contradictory fragment lengths | (sortints analogue of `push_main`) | pending (as above; address taken from the disassembly, not from a handoff) |
+| `ja` at 0x408091 to L408461 (idx 40, in the segment from L40808e = idx 38; early exit after the pivot; not a call) | none | `xc < x0` | `rbp = x0 + 4(nn-1) ≥ x0` (`hbp`) | `Track4.Sp.Fn.Sortints.Part.piv_tail` (Fn/Sortints/PartPiv.lean), in `piv_b`, `part_b` (PartAll.lean) | done |
+| `jmp` at 0x4085fe to 0x408307 (idx 456, via L4085f1, `jle` at 0x4085f5 not taken; not a call) | none | `ba ≤ 1`, `dc > 1`, `ba > dc` (as in sortindirect) | contradictory (`dc < ba ≤ 1`) | `Track4.Sp.Fn.Sortints.Part.push_main` (Fn/Sortints/PartPush.lean, the `ba ≤ 1` case), in `push_b`, `part_b` | done |
+
+All rows are composed in `Track4.Sp.Fn.Sortints.sortints_spec` (Fn/Sortints.lean).
 
 ### Functions with no unreached sites
 
-* nausparse_freedyn (chunk047): each `DYNFREE` arm (`if (p) free(p)`) is data-dependent and both arms are proved, in `sparse_nausparse_freedyn_spec` (Fn/NausparseFreedyn.lean; committed, with uncommitted edits).
+* nausparse_freedyn (chunk047): each `DYNFREE` arm (`if (p) free(p)`) is data-dependent and both arms are proved, in `sparse_nausparse_freedyn_spec` (Fn/NausparseFreedyn.lean).
 * maketargetcell, nextelement, shortprune, breakout, longprune, orbjoin, fmptn, permset, memset, memcpy, nv_read: the handoffs record no unreached sites (dense STATUS.md has none either).

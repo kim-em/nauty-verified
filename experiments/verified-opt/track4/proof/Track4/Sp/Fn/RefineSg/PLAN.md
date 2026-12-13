@@ -360,3 +360,32 @@ and 1489). StartA/B/C carry and supply them (`S145.r12`, `CsC.r12`).
 | `DistX.lean` | `dx_317` (317-328 → 692 `FinEntry` / 335 `Head` via `g_329`) | builds |
 | `DistLoop.lean` | `dl_body`, `dl_loop` (the loop, induction on `n - first`), `EntrySeg`, `segDist_of : EntrySeg → CellSeg → SegDist …` | builds |
 | `DistE*.lean` (196-223, distvals call), `DistC*.lean` (`CellSeg`: 238-310, 1274-1366, 1371-1542) | | not started |
+
+## Status (spRefNt2, 2026-12-13): SegNontrivial, in progress
+
+Files `Nt*.lean`, in order:
+- `NtReset` (spRefNt's file). It now carries `s40` in `NtR`/`NtOv`/`MsK`.
+- `NtRst` (`nr_b`, 1195-1203) builds.
+- `NtRstB` (`NtMR`, `nr_c`, 1204-1209) is WIP.
+- `NtRstP` (`nr_ms`, the `memset` call; `nt_reset`, 443 to 446 in the process) is unchecked.
+- `NtCPure` builds: `CRel` relates the machine's HITS/HITCELL/vmark1 to the count state `(marks, hits, touched)` of
+  `withScrX st W`. It also has the update lemmas, `countTo`, `clearTo`, and `countEdge` unfolded.
+- `NtSg` builds: loads from the graph's v/d/e arrays.
+- `NtCount` builds: the count-phase states `NC`/`OH`/`IH`/`OT` and `nc_setup` (446-455).
+- `NtCntA` (`oh_body`, 456-470) is WIP.
+
+Remaining: the neighbour step (478-504), the clear loop (494-502), the outer tail (505-509), the hit count
+and `sortints` (510-518, 1147-1153), the cell loop (519-682, 717-747, 982-1139, 1154-1164, 1267-1273), and the
+assembly `segNontrivial`. See HANDOFF-sp-refine.txt (spRefNt2) for the per-lemma plan.
+
+## Status (spNtA, 2026-12-13): SegNontrivial, reset and count phase
+
+- Built, no sorry: `NtRstB` (`nr_c`), `NtRstP` (`nr_ms`, `nt_reset` 443 → 446), `NtCntA` (`oh_body` 456 → 505/478),
+  `NtMid` (the interface at 519: `NtMid`, `SegNtCells`, `ntS_split`; stable), `NtCntP` (pure: `CInv`, the
+  count phase's ghost invariant, CountScan plus hits below `2^31`; `cinv_init/step/next`; `split_cell`),
+  `NtCntS` (the states `IK` 474, `IJ` 472, `Fr`, `IM` 488, `CL` 494; `NC.congr`, `NC.store`).
+- WIP: `NtCntB` (`ih_a`, 478-487), `NtCntC` (`ik_step`, 474-477 and 503-504).
+- Remaining: `ih_m` (488-493), `cl_step` (494-502), `ij_step` (472), `ot_step` (505-509), the hit count
+  (510-518), `sortints` (1147-1153), the process-level loops, and `nt_front` (443 → `NtMid` at 519 or
+  `PassEnd` at 683). The splitter's cell needs `PassIn.start` (`split = 0 ∨ ptn[split-1] ≤ level`), which the
+  lead approved adding. See HANDOFF-sp-refine.txt (spNtA) for the per-lemma plan.
