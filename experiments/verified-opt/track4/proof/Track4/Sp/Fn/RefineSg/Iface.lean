@@ -246,6 +246,19 @@ structure Rep (P : RP) (V : BV) (t : RefineSt P.n) : Prop where
   them with `level` as signed numbers. -/
   ptnSmall : ∀ i < P.n, t.ptn[i]! < 2147483648
 
+/-- The part of `Rep` the epilogue's caller needs (no `CELLSTART` index, no queue): used on
+`SegStart`'s empty-queue exit, where the code skips the cell-start loop, so `work1` holds
+whatever the prologue left. -/
+structure RepE (P : RP) (V : BV) (t : RefineSt P.n) : Prop where
+  lab : ∀ i < P.n, V.lab i = (t.lab[i]! : Int)
+  ptn : ∀ i < P.n, V.ptn i = (t.ptn[i]! : Int)
+  nc : V.nc = (t.numcells : Int)
+  act : NautyVerified.Spec.SetRep V.aw P.M t.active
+  marks : MarksOk P V
+
+theorem Rep.toE {P : RP} {V : BV} {t : RefineSt P.n} (h : Rep P V t) : RepE P V t :=
+  ⟨h.lab, h.ptn, h.nc, h.act, h.marks⟩
+
 /-- The facts about `t` the machine code needs: the working-state invariant, the cell budget
 (Clight `Budget`), the code in `MASH` range. -/
 structure StI (P : RP) (t : RefineSt P.n) : Prop where
@@ -443,7 +456,7 @@ def SegStart : Prop :=
     Fixed t P → ProOut t P lab ptn active numcells V s →
     RefinePre P.n P.M P.level lab ptn numcells → SRefinePre P.n P.level lab ptn active numcells →
     let st := startIdx P.level lab ptn active numcells
-    (∀ V' s', st.queue.size = 0 → EpiIn t P V' (cleanup numcells) s' → Rep P V' st →
+    (∀ V' s', st.queue.size = 0 → EpiIn t P V' (cleanup numcells) s' → RepE P V' st →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 705⟩, os, none⟩) →
     (∀ V' s', distGuard P.level st ptn numcells = false → Head t P st V' s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 335⟩, os, none⟩) →

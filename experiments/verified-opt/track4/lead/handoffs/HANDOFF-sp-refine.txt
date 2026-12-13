@@ -87,3 +87,53 @@ spRefC final note: Pro5 import restored to Pro4. Pro5/Pro6 stamp store now uses 
   + `rw [← hX]; exact pm_cell2 (store2_at ..)` (the earlier `exact r96`-first variant timed out in whnf). A full
   `lake build Track4.Sp.Fn.RefineSg.Pro6` was started at handoff (log ~/track4-scratch/spRefC/bP6.log, timeout 5400s, ends "EXIT n");
   it also rebuilds Iface (szs edit) and everything downstream. Check it first; remaining failures, if any, are in Pro4-Pro6 only.
+
+=== spRefD handoff (refine_sg prologue assembly + start), 2026-12-13 ===
+Scratch: ~/track4-scratch/spRefC (oleans fresh through Pro.lean; logs lPro.log, bPro.log, lSP.log, axPro.log).
+DONE (in ready.log): RefineSg/Pro.lean builds (lake build), no sorry. `segPrologue : SegPrologue`, axioms
+  propext, Classical.choice, Quot.sound. Contents: pa_l34/49/64/115 (label = next directive, `sgaval`),
+  paBlk b W (the six blocks, fixed order work1,work2,work3,work4,vmark1,vmark2 then W), paSgR/pa_sgAt (SgAt with
+  the v/d/e pointer cells split out), paZ (untouched rest), pa_entry (RPre memory -> flat), pa_head (0-19 via
+  pro_push/pro_args under xfer, -> PB at 20), BF/bf_cap/pa_bf (block pure facts), pa_w1..pa_m2 (st_w1..st_m2 on
+  paBlk with field rewrites), pa_body (memory at 116 -> Body), segPrologue. No edits to Pro0-Pro6/ProEntry.
+  Tricks: ecancel fails on a lambda atom (focus `SgAt` itself, then rw pa_sgAt on the piece); `rw [← pa_own728] at h`
+  instead of `have h : _ ⋆ _ := by rw ...` (placeholder in tactic `have` type fails).
+StartPure.lean (NEW, lake build OK, in ready.log): sti_* field lemmas of
+  startIdx (via indexed_eq), sti_start (StI from initial_valid + Scratch.fresh_valid; takes hq : queue.size ≤ n),
+  iterF_succ_yield/done, active scan q_init/q_some/q_none (invariant Refinement.queue active =
+  (iterF (queueStep active) (n - q.size) (q, active.nextElem last)).1, last = previous nextelement result;
+  use dense Track4.Fn.RefineP.pk_nextElem/pk_hrep (Fn/Refine/Pick.lean) to turn NextSpec into nextElem),
+  CELLSTART: cellEnd_of, IxInv (∃ ends k ≤ i, final starts = (iterF indexStep (n-k) (starts, ends, i)).1),
+  ix_init, ix_done, ix_single (ptn[i] ≤ level), ix_cell ([i,j] cell), fold_snoc (inner-loop store order).
+IFACE ISSUE (SegStart unprovable as stated): the empty-queue continuation demands `Rep P V' st` with
+  st = startIdx (indexed), so Rep.starts : ∀ v < n, V'.w1 v = st.cellstart[v]!. But the C tests nactive = 0 at
+  143-144 (je 1210) BEFORE the CELLSTART loop (145-174), so on that path work1 holds whatever the prologue left
+  (fresh zeros or stale contents) and Rep.starts cannot be established (and SRefinePre does not make active
+  nonempty, so the exit is reachable). Proposed fix: in SegStart's first hk replace `Rep P V' st` by the
+  ProOut-style facts `(∀ i < P.n, V'.lab i = (lab[i]! : Int)) → (∀ i < P.n, V'.ptn i = (ptn[i]! : Int)) →
+  V'.nc = (numcells : Int) → NautyVerified.Spec.SetRep V'.aw P.M active → MarksOk P V' →` (all Main needs to
+  close RefineSgC's post), or a Rep variant without `starts`.
+SegStart NOT started on the machine side. Plan (code in rsg.lst 116-195, 1210-1226, 329-334, 1232-1238):
+  StartA: 116-126 (s60 -> rax, ebp=0, s10:=r12 (g), edx=-1, s18:=r11 (lab), r13:=[rsp+0xc0] (pact, StackArgs),
+    r12=0, rax=movslq numcells, s28:=eax (4-in-8 fr_store4), s08:=rax, jmp 132). Scan head 132 state: At, s10=g,
+    s18=lab, s08=numcells, r13=pact, ebx=M, r14=ptn, r15d=level, r12=k=q.size, edx=posOf last, w2[i]=q[i] (i<k),
+    ProOut value facts, MarksOk, + q_some's hl0/hl/hfin. 132-136: esi=ebx, rdi=r13, ebp=r12d, call nextelement
+    (ret addr at r-192: split Body item 0 Owned 728 = Owned 720 (r-912) ⋆ Owned 8 (r-192), WordsAt pact aw M from
+    item 7: dense Fn/Refine/Pick.lean pk_body_eq/pk_pop/wordsAt_eq pattern; call via ProcSpec.call of
+    Track4.Sp.Fn.sparse_nextelement_spec aw M (posOf last) pact _ ret, + ProcSpec.romInv as Pro0.pro_zal;
+    64*M < 2^31 from NM.Mlt). 137-139: edx=eax, test, jns 128 -> rax=work2 (.bss load, RipA fact r129), store
+    [p2+4k]=r (w2_store, k < n ≤ c2), r12++ -> 132. 140-144: s24:=r12d (4-byte slot), r11:=s18, r12:=s10,
+    test ebp; je 1210 (k=0) else 145. Loop in the process by induction on n - k (fuel; q_some gives k < n).
+  1210-1226: copy Finish.finish_prog's CLEANUP proof (same imul sequence on s08 = numcells, numcells ≤ n < 2^15? NO:
+    numcells ≤ n < 2^30, so sg_magic15/sg_quot (C < 32768) do NOT apply; the 1210 CLEANUP is on longcode =
+    numcells unbounded by 2^15: need a general `% 32767` magic-division lemma for C < 2^31 (check
+    0x8001000200040009 is exact for 31-bit dividends), then ecx = cleanup numcells, jmp 705 -> EpiIn.
+  StartB: CELLSTART 145-175 (rsi = work1 (.bss), r10d = edi = n ([rsp+0xd8], StackArgs n), edx = i): outer head
+    157 with IxInv + w1 v = starts[v]! (v<n); singleton 152-156 (ix_single), inner loop 165-171 over j with
+    fold_snoc, exit edx = j+1 (ix_cell; cellEnd_of needs ptn[n-1] ≤ level = RefinePre.ptnLast, lab[j] < n =
+    labSmall); exit 175 via ix_done.
+  StartC: 175-195: rax=[s60], eax=*numcells, level > 2 -> 329; s24 ≠ 1 -> 329; rbx = work2, rsi = movslq w2[0],
+    s30:=rbx, rdx=rsi, ptn[rsi] > level -> 1232 (s24:=1, regs, jmp 335); ebx=n, s24:=1, ecx = n/8 (sar with
+    cmovns), n/8 < numcells -> 329; else 196 DistIn. 329-334: ebx=r15d, r12=r14 (ptn), r15=r11 (lab), r11d=ebx,
+    -> 335 Head (eax = numcells, s08 = longcode = numcells). Head.sti from sti_start, Rep from the loops,
+    Rep.ptnSmall from RefinePre.ptnSmall, distGuard from the tests (queue.size from s24 = k).
