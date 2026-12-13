@@ -1,12 +1,21 @@
 import NautyVerified.Statement.Compose
-import NautyVerified.Proofs.Top.Nauty
+import NautyVerified.Program.Dense
+import NautyVerified.Logic.Call
 
 /-!
-# The end-to-end theorem for dense nauty, from `main_ok`
+# The end-to-end theorem for dense nauty, from `main`'s specification
 
 `densenauty_binary_correct_of` proves `densenauty_binary_correct`'s statement
-(`Statement/Final.lean`).
+(`Statement/Final.lean`) from `MainOK ib ob`, the specification the proof of
+`main` provides, for `ib` and `ob` the program's identifiers of the shim's
+buffers `nv_inbuf` and `nv_outbuf`.
 
+- `mainSpecB ib ob G cs`: from the program's initial memory, `main` returns
+  0, its trace passes the strict input check `inRunS` from
+  `⟨Cells.none, cs⟩`, makes only shim calls the shim accepts (`SysOK ib ob`),
+  and writes `render (expected G)`. `MainOK ib ob`: `main` meets it for every
+  graph within the bounds, every encoding `ins` of it, every input text of
+  `ins` and every chunking `cs` of that text.
 - `init_mem_some`: the linked program has an initial memory. CompCert's
   `init_mem_exists` asks for every global's initialiser to be aligned and to
   take addresses of known symbols only; `initOk` checks both and the kernel
@@ -14,9 +23,12 @@ import NautyVerified.Proofs.Top.Nauty
 - `exec_of_main`: a specification `main` satisfies from the initial memory
   gives an execution of the program from its initial state to a return from
   `main`, whose trace, result and final memory satisfy the postcondition.
-- `densenauty_binary_correct_of`: for each input text, `main_ok`'s
-  `mainSpec`, for the segments of that text (`Proofs.IO.segs_of_input`), gives
-  the execution `binary_of_execution` needs.
+- `refRuns_of_main`: `MainOK` gives `binary_of_execution`'s reference
+  executions; `densenauty_binary_correct_of`, `densenauty_shim_calls_ok_of`
+  (every consistent behaviour calls the shim only as it accepts) and
+  `densenauty_reference_exists_of` (non-vacuity: for every input text and
+  chunking, the reference execution is a behaviour of the binary consistent
+  with the input) follow.
 -/
 
 namespace NautyVerified.Statement
@@ -27,8 +39,9 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Memory
 open CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open CompCert4Lean.Lib.Integers
-open NautyVerified NautyVerified.Logic NautyVerified.Proofs
-open Hex.GraphIso Hex.GraphIso.Nauty
+open NautyVerified NautyVerified.Logic
+open NautyVerified.Proofs.IO (inRunS SysOK)
+open Hex.GraphIso
 
 /-! ## The initial memory exists -/
 
@@ -75,14 +88,23 @@ theorem init_mem_of {F V : Type} {p : program F V} (h : initOk p = true) :
   simp only [Bool.and_eq_true] at this
   exact ⟨aligned_of _ _ this.1, addrs_of this.2⟩
 
-kernel_rfl initOk_prog : initOk Init.prog = true
+/-- The linked dense program, as `Genv.init_mem` takes it. -/
+abbrev denseProg := Cfrontend.Ctypes.program_of_program Source.dense.locals
+
+kernel_rfl initOk_prog : initOk denseProg = true
 
 /-- The linked program has an initial memory. -/
-theorem init_mem_some : ∃ m, Genv.init_mem Init.prog = some m := init_mem_of initOk_prog
+theorem init_mem_some : ∃ m, Genv.init_mem denseProg = some m := init_mem_of initOk_prog
 
 /-! ## An execution from a specification of `main` -/
 
 kernel_rfl prog_main_eq : Source.dense.locals.prog_main = Source.dense.id.main
+
+kernel_rfl main_lookup :
+  (Genv.find_symbol Program.ge.genv_genv Source.dense.id.main).bind
+    (Genv.find_funct_ptr Program.ge.genv_genv) = some (.Internal Source.dense.fn.main)
+
+kernel_rfl ge_eq : Program.ge.genv_genv = Genv.globalenv denseProg
 
 theorem type_main :
     type_of_fundef (.Internal Source.dense.fn.main : fundef) =
@@ -92,17 +114,18 @@ theorem star_of_steps {s s' : state} {t : trace} (h : Steps xi Program.ge s t s'
   exact h.toStar
 
 /-- The initial state of the linked program: a call of `main` in the initial memory. -/
-theorem initial_main {m₀ : mem} (hm : Genv.init_mem Init.prog = some m₀) :
+theorem initial_main {m₀ : mem} (hm : Genv.init_mem denseProg = some m₀) :
     L.initial_state (.Callstate (.Internal Source.dense.fn.main) [] .Kstop m₀) := by
-  refine .intro Harness.Block.main _ m₀ hm ?_ ?_ type_main
-  · rw [prog_main_eq, ← Init.ge_eq]; exact Harness.find_main
-  · rw [← Init.ge_eq]; exact Harness.funct_main
+  obtain ⟨b, hb, hf⟩ := Option.bind_eq_some_iff.1 main_lookup
+  refine .intro b _ m₀ hm ?_ ?_ type_main
+  · rw [prog_main_eq, ← ge_eq]; exact hb
+  · rw [← ge_eq]; exact hf
 
 /-- A specification that `main` satisfies from the initial memory describes an
 execution of the program from its initial state to `main`'s return. -/
 theorem exec_of_main {S : FunSpec}
     (h : Satisfies xi Program.ge (.Internal Source.dense.fn.main) S)
-    (hpre : ∀ m, Genv.init_mem Init.prog = some m → S.pre [] m) :
+    (hpre : ∀ m, Genv.init_mem denseProg = some m → S.pre [] m) :
     ∃ m₀ t v m', L.initial_state (.Callstate (.Internal Source.dense.fn.main) [] .Kstop m₀) ∧
       LStar (.Callstate (.Internal Source.dense.fn.main) [] .Kstop m₀) t (.Returnstate v .Kstop m') ∧
       S.post [] m₀ t v m' := by
@@ -110,19 +133,75 @@ theorem exec_of_main {S : FunSpec}
   obtain ⟨t, v, m', hs, hq⟩ := h [] m₀ (hpre m₀ hm) .Kstop trivial
   exact ⟨m₀, t, v, m', initial_main hm, star_of_steps hs, hq⟩
 
-/-! ## The end-to-end theorem -/
+/-! ## What the proof of `main` provides -/
 
-/-- `densenauty_binary_correct`. -/
-theorem densenauty_binary_correct_of {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN)
-    (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
+/-- `main` from the program's initial memory, the input delivered in the
+chunks `cs`: it returns 0, its trace passes the strict input check from
+`⟨Cells.none, cs⟩`, calls the shim only as it accepts, and writes
+`render (expected G)`. -/
+def mainSpecB (ib ob : ident) {n k : Nat} (G : Colored n k) (cs : List (List Nat)) : FunSpec where
+  pre args m := args = [] ∧ Genv.init_mem denseProg = some m
+  post _ _ t v _ := v = .Vint (Lib.Integers.Int.repr .Z0) ∧ (∃ σ, inRunS ⟨Cells.none, cs⟩ t = some σ) ∧
+    SysOK ib ob t ∧ writes t = render (expected G)
+
+/-- The interface to the proof of `main`: for every graph `G` within the
+bounds, every encoding `ins` of it, every input text `s` of `ins` and every
+chunking `cs` of `s`, `main` meets `mainSpecB ib ob G cs`. -/
+def MainOK (ib ob : ident) : Prop :=
+  ∀ {n k : Nat} (G : Colored n k) (ins : List Int) (s : List Nat) (cs : List (List Nat)),
+    Encodes G ins → 0 < n → n ≤ maxN → k ≤ maxN → InputText ins s → Chunks s cs →
+      Satisfies xi Program.ge (.Internal Source.dense.fn.main) (mainSpecB ib ob G cs)
+
+/-- `MainOK` gives the reference executions. -/
+theorem refRuns_of_main {ib ob : ident} (hmain : MainOK ib ob) {n k : Nat} (G : Colored n k)
+    (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int} (hins : Encodes G ins) :
+    RefRuns L ib ob ins (Lib.Integers.Int.repr .Z0) (render (expected G)) := by
+  intro s cs hs hc
+  obtain ⟨m₀, t, v, m', hinit, hstar, hv, ⟨σ, hσ⟩, hok, hw⟩ :=
+    exec_of_main (hmain G ins s cs hins hn hmax hk hs hc) fun _ hm => ⟨rfl, hm⟩
+  subst hv
+  exact ⟨_, _, t, hinit, hstar, .intro _ m', by rw [hσ]; rfl, hok, hw⟩
+
+/-! ## The end-to-end theorems -/
+
+/-- `densenauty_binary_correct`, from `MainOK`. -/
+theorem densenauty_binary_correct_of {ib ob : ident} (hmain : MainOK ib ob) {n k : Nat}
+    (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int}
+    (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
-  refine binary_of_execution G hc ?_
-  intro s hs
-  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
-  obtain ⟨m₀, t, v, m', hinit, hstar, hv, hr, hw, hz⟩ :=
-    exec_of_main (Top.main_ok G ins W hW hins hn hmax hk) fun _ hm => ⟨rfl, hm⟩
-  subst hv
-  exact ⟨_, _, t, hinit, hstar, .intro _ m', by rw [hr]; exact hpre, hz, hw⟩
+  intro beh hbeh hcons
+  obtain ⟨t, h1, h2, -⟩ := binary_of_execution G hc (refRuns_of_main hmain G hn hmax hk hins) beh hbeh hcons
+  exact ⟨t, h1, h2⟩
+
+/-- `densenauty_shim_calls_ok`, from `MainOK`: every behaviour of the binary
+consistent with the input calls `nv_sysread` only as `nv_sysread(nv_inbuf,
+NV_CAP)` and `nv_syswrite` only as `nv_syswrite(nv_outbuf, len)` with
+`0 ≤ len ≤ NV_CAP`. -/
+theorem densenauty_shim_calls_ok_of {ib ob : ident} (hmain : MainOK ib ob) {n k : Nat}
+    (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int}
+    (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
+    ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ SysOK ib ob t := by
+  intro beh hbeh hcons
+  obtain ⟨t, h1, -, h3⟩ := binary_of_execution G hc (refRuns_of_main hmain G hn hmax hk hins) beh hbeh hcons
+  exact ⟨t, h1, h3⟩
+
+/-- `densenauty_reference_exists`, from `MainOK` (non-vacuity): for every input
+text `s` of `ins` and every chunking `cs` of it, the binary has a behaviour
+that terminates with 0, whose trace passes `inRun` from `⟨Cells.none, cs⟩`
+(so it is consistent with `ins`), and that writes `render (expected G)`. -/
+theorem densenauty_reference_exists_of {ib ob : ident} (hmain : MainOK ib ob) {n k : Nat}
+    (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN) {ins : List Int}
+    (hins : Encodes G ins) {tp : X86.Asm.program} (hc : Compiled tp) :
+    ∀ s cs, InputText ins s → Chunks s cs → ∃ t,
+      program_behaves (X86.Asm.semantics Build.config xi tp) (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      (inRun ⟨Cells.none, cs⟩ t).isSome ∧
+      Consistent ins (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      writes t = render (expected G) := by
+  intro s cs hs hc'
+  obtain ⟨t, h1, h2, h3, -, h5⟩ :=
+    reference_behaves (dense_forward tp hc) (refRuns_of_main hmain G hn hmax hk hins) s cs hs hc'
+  exact ⟨t, h1, h2, h3, h5⟩
 
 end NautyVerified.Statement

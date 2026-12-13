@@ -24,11 +24,15 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 def endToEndTheorems : List Name := [
   `NautyVerified.Statement.densenauty_binary_correct,
+  `NautyVerified.Statement.densenauty_shim_calls_ok,
+  `NautyVerified.Statement.densenauty_reference_exists,
   `NautyVerified.Build.denseLTL.allocation_eq,
   `NautyVerified.Build.dense_compile_eq,
   `NautyVerified.Statement.densenauty_compiled_binary_correct,
   `NautyVerified.Statement.densenauty_compiles_and_is_correct,
   `NautyVerified.Statement.sparsenauty_binary_correct,
+  `NautyVerified.Statement.sparsenauty_shim_calls_ok,
+  `NautyVerified.Statement.sparsenauty_reference_exists,
   `NautyVerified.Statement.sparsenauty_compiles_and_is_correct_of_backend,
   `NautyVerified.Build.sparseLTL.allocation_eq,
   `NautyVerified.Build.sparse_compile_eq,
