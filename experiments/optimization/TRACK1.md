@@ -1669,3 +1669,49 @@ and run the check after the rewrite. The build fails on any other difference. Th
 written separately from the rewrite, so a bug in one is not hidden by the other. I tested it on
 the guarded sparse assembly. It accepted the real rewrite, with 96 changed `.align` lines, and
 rejected a one-character edit to a `.text` line.
+
+### Two-position splitters in refine's count: `clpair` (436e495, guarded)
+
+With the layout noise gone, `smallw2` and `smallw3` measured 1.026 / 1.022 in instructions and
+1.040 / 1.036 in cycles against the `sgloops` dense guard. That clears the bar, but their proof
+is out of reach: they loop over the splitter's `lab` slice during the pass, and the `lab`
+invariant (`StOk.labOk`) gives only `lab[i] < n`, with no distinctness. A splitter with
+repeated entries would be counted twice.
+
+`clpair` keeps only the two-position case, which is where the gain is. Before the pass,
+`v1 = lab[split1]` and `v2 = lab[split2]` are read into locals. When `split2 == split1 + 1`,
+each member's count is `ISELEMENT(row, v1)` plus, if `v2 != v1`, `ISELEMENT(row, v2)`. Every
+other splitter uses the word window as before. The `v2 != v1` test makes the count right
+without distinctness, and it costs one compare per row. `v1`/`v2` are stock dense key names,
+so the identifier numbering is unchanged.
+
+The proof is in `Proofs/Refine/CountP.lean`:
+
+- `cardInter_pair`: the count into `worksetOf lab s (s + 1)` is `pairCnt r lab[s] lab[s+1]`, which
+  counts `b` only when `b ≠ a`. The proof splits with `worksetOf_split` and uses
+  `cardInter_union_disjoint` when the two differ and `union` idempotence when they are equal.
+- `wp_cntPair`: the two bit tests (`eval_isElement` on the row) leave `cnt = pairCnt`.
+- `wp_cntBodyW`: the window loop without its `cnt = 0`, for the else branch.
+- `cntHeadP_ok`: the whole per-member count is a `CountHead` for `SpPair`. `SpPair` is `SpWin`
+  plus `split1`, `split2`, `v1` and `v2` in temporaries, and the `pairCnt` fact for a
+  two-position splitter. `wp_nontrivial` establishes it after the window scan, from the `lab`
+  the pass starts with, so later writes to `lab` during the pass do not matter.
+
+`wp_cellN` and `wp_cellLoopNL` were already generic in the count head, so they are unchanged.
+
+Counts against `guard-sl-dense` (3 rounds, total ratio / paired geomean, 214/214 outputs
+identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dpair (`&&` form, measured) | 1.056 / 1.053 | 1.057 / 1.064 | 1.056 / 1.077 |
+| **clpair (guarded ELF)** | 1.057 / 1.054 | 1.066 / 1.071 | 1.066 / 1.057 |
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-cp-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` |
+| `.lake/guard-cp-sparse/sparse` | `1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00` (unchanged) |
+
+Both guards print "Full C proof passed", with `candidateCertified` depending on
+[propext, Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align`
+lines). `c_guard.py` now defaults to `--candidate clpair`.
