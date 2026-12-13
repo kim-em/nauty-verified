@@ -14,6 +14,41 @@ set_option linter.deprecated false
 theorem inf_bv : BitVec.ofNat 64 2000000002 = (BitVec.ofInt 32 infinity).setWidth 64 := by
   unfold infinity; decide
 
+theorem rowHits_lc (P : Par) : ∀ k p (st r : St × Nat), rowHits P k p st = some r → r.1.longcode = st.1.longcode := by
+  intro k
+  induction k with
+  | zero => intro p st r h; simp only [rowHits, Option.some.injEq] at h; subst h; rfl
+  | succ k ih =>
+    intro p st r h
+    obtain ⟨s, hc⟩ := st
+    simp only [rowHits] at h
+    repeat' (split at h)
+    all_goals first | (rw [ih _ _ _ h]) | simp at h
+
+theorem cellHits_lc (P : Par) : ∀ f i (st r : St × Nat), cellHits P f i st = some r → r.1.longcode = st.1.longcode := by
+  intro f
+  induction f with
+  | zero => intro i st r h; simp only [cellHits, Option.some.injEq] at h; subst h; rfl
+  | succ f ih =>
+    intro i st r h
+    obtain ⟨s, hc⟩ := st
+    simp only [cellHits] at h
+    split at h
+    · cases h
+    · rename_i st hst
+      have e := rowHits_lc P _ _ _ _ hst
+      split at h
+      · rw [ih _ _ _ h, e]
+      · simp only [Option.some.injEq] at h; subst h; exact e
+
+theorem hits_lc_nt (P : Par) (s s2 : St) (hc : Nat)
+    (hh : hitsOf P (pre P s).1 false (pre P s).2.2 = some (s2, hc)) : s2.longcode < 32768 := by
+  unfold hitsOf at hh
+  rw [if_neg (by decide)] at hh
+  have := cellHits_lc P _ _ _ _ hh
+  rw [show s2.longcode = (pre P s).2.2.longcode from this]
+  exact pre_lc P s
+
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
@@ -249,6 +284,85 @@ theorem cell_nd (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : Mac
   exact ncst_442 h hD hI2 F5 e12' (by rw [r5]) (by dsimp only; exact Proofs.RefineSg.mash_lt _ _)
     (by rw [r5, hd4, r3, hd2, r1]) (by rw [r5, hd4]) (by rw [r5, hd4]) (by rw [r5, hd4]) ez9
     (by rw [m5]; exact Ctx.img_congr rfl himg4) (by omega) (by omega) (by omega) (by omega) d3' ht Q cont
+
+
+/-- `.Lnd`, the loop over `hcl[i..hc-1]` (`divide`), to `.Lmain`. -/
+theorem loop_nd (hD : Proofs.RefineSg.Dims E.P) {hc : Nat} {s' : St} (hcn : hc ≤ E.P.n)
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
+    ∀ f i (s : St) (d : MachineData), i + f = hc → Proofs.RefineSg.Inv E.P s →
+      (∀ j < hc, 0 ≤ s.hcl j ∧ s.hcl j < E.P.n) → s.longcode < 32768 →
+      divide E.P false f i hc s = some s' → ND E s i hc d → At 356 d Q := by
+  have hn := h.n_lt
+  intro f
+  induction f with
+  | zero =>
+    intro i s d hif hI hcl hlc hd hT
+    simp only [divide, Option.some.injEq] at hd
+    subst hd
+    obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
+    refine At.seq (blk_nd d (E.hcl + BitVec.ofNat 64 (4 * i)) (E.hcl + BitVec.ofNat 64 (4 * hc)) F.z10 h12)
+      fun d1 r1 z1 m1 df1 => ?_
+    rw [if_pos (by rw [show i = hc by omega])]
+    refine At.seq (blk_nddone d1 E.A E.hcl (BitVec.ofNat 64 s.nactive) (by rw [z1]; exact hz9)
+      (by rw [r1]; exact F.rdi) (by rw [m1]; exact h.l72 himg)) fun d2 r2 z2 m2 df2 => ?_
+    exact cont d2 {
+      rdi := by rw [r2, r1]; exact F.rdi
+      rsp := by rw [r2, r1]; exact F.rsp
+      z := by rw [z2, z1]; exact F.z
+      df := by rw [df2, df1]; exact F.df
+      r8 := by rw [r2, r1]; exact F.r8
+      r9 := by rw [r2, r1]; exact F.r9
+      r10 := by rw [r2, r1]; exact F.r10
+      r11 := by rw [r2, r1]; exact F.r11
+      r12 := by rw [r2]
+      r15 := by rw [r2, r1, ← sw_ofInt32]; exact F.r15
+      rbx := by rw [r2, r1, Nat.mod_eq_of_lt (by omega)]; exact hrbx
+      rbp := by rw [r2]
+      img := by rw [m2, m1]; exact himg }
+  | succ f ih =>
+    intro i s d hif hI hcl hlc hd hT
+    have hi : i < hc := by omega
+    simp only [divide, if_pos hi] at hd
+    split at hd
+    · cases hd
+    rename_i t ht
+    rw [if_neg (by decide)] at ht
+    have hv := hcl i hi
+    obtain ⟨hI', hcl'⟩ := Proofs.RefineSg.ntCell_facts hD hI (by omega) ht
+    obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
+    refine At.seq (blk_nd d (E.hcl + BitVec.ofNat 64 (4 * i)) (E.hcl + BitVec.ofNat 64 (4 * hc)) F.z10 h12)
+      fun d1 r1 z1 m1 df1 => ?_
+    rw [if_neg (ptr_ne _ hi (by omega))]
+    refine cell_nd h hD hI (by omega) hv hlc ht ⟨by rw [r1, z1, df1]; exact F, by rw [r1]; exact h12,
+      by rw [r1]; exact hrbx, by rw [z1]; exact hz9, by rw [m1]; exact himg⟩ Q fun d2 hT2 => ?_
+    exact ih (i + 1) t d2 (by omega) hI' (by rw [hcl']; exact hcl) (ntCell_lc ht) hd hT2
+
+/-- `.Lsorted` for a nontrivial splitter: the `MASH` of `hitcells` and the nontrivial
+    division (with `sortindirect` and the extra fragments), back to `.Lmain`. -/
+theorem part_ndiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
+    (ht : (pre E.P s).2.1 = false) (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
+    (hS : Srt E false { s2 with hcl := shellsort s2.hcl hc } hc d)
+    (hd : divide E.P false hc 0 hc (sorted s2 hc) = some s')
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 242 d Q := by
+  have hn := h.n_lt
+  have hD := hW.dims
+  obtain ⟨hInv, hcn, hhcl⟩ := div_pre E.P s s2 hc hW hC (by rw [ht]; exact hh)
+  have hL := hits_lc_nt E.P s s2 hc hh
+  refine At.seq (blk_sorted d s2.longcode hc false (by omega) (by omega) hS.z8 hS.rbp hS.r14)
+    fun d1 r1 z1 m1 df1 => ?_
+  rw [if_neg (by decide)]
+  refine At.seq (blk_nd0 d1 E.hcl hc (by rw [r1]; exact hS.r12) (by rw [r1]; exact hS.rbp))
+    fun d2 r2 z2 m2 df2 => ?_
+  refine loop_nd h hD hcn Q cont hc 0 (sorted s2 hc) d2 (by omega) hInv hhcl
+    (by unfold sorted; dsimp only; exact Proofs.RefineSg.mash_lt _ _) hd ⟨?_, ?_, ?_, ?_, ?_⟩
+  · exact ⟨by rw [r2, r1]; exact hS.rdi, by rw [r2, r1]; exact hS.rsp, by rw [z2, z1]; exact hS.z,
+      by rw [df2, df1]; exact hS.df, by rw [r2, r1]; exact hS.r8, by rw [r2, r1]; exact hS.r9,
+      by rw [r2, r1]; exact hS.r10, by rw [r2, r1]; exact hS.r11,
+      by rw [r2, r1, sw_ofInt32 E.P.level]; exact hS.r15, by rw [z2]⟩
+  · rw [r2, r1, show E.hcl + BitVec.ofNat 64 (4 * 0) = E.hcl by simp]; exact hS.r12
+  · rw [r2, r1]; try rfl
+  · rw [z2, z1]; exact hS.z9
+  · rw [m2, m1]; exact Ctx.img_congr rfl hS.img
 
 end
 
