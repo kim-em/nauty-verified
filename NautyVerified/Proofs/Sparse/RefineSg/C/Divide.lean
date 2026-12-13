@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.TrivCell
+import NautyVerified.Proofs.Sparse.RefineSg.C.NtCell
 
 /-!
 # The divisions
@@ -19,8 +20,7 @@ open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base)
 
 variable {xi : ExternalCalls}
 
-theorem wp_ntCell : CellSpec xi ntCellS false := by
-  sorry
+theorem wp_ntCell : CellSpec xi ntCellS false := wp_ntCell'
 
 theorem wp_div {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
