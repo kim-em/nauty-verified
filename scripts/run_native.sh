@@ -15,9 +15,10 @@ build() {  # name main sources...
     src="$root/c/nauty-2.9.3/$f.c"; [ -f "$src" ] || src="$root/c/harness/$f.c"
     $cc -O2 -w $NAUTY_FLAGS $NAUTY_ALLOC_FLAG -I "$root/c/nauty-2.9.3" -I "$root/c/harness" -c "$src" -o "$work/$name/$f.o"
   done
-  $cc -o "$work/$name/$name" "$work/$name"/*.o "$work/zalloc.o" "$work/io_stdio.o"
+  $cc -o "$work/$name/$name" "$work/$name"/*.o "$work/zalloc.o" "$work/nv_io.o" "$work/io_stdio.o"
 }
 $cc -O2 -w -c "$root/c/harness/zalloc.c" -o "$work/zalloc.o"
+$cc -O2 -w -I "$root/c/harness" -c "$root/c/harness/nv_io.c" -o "$work/nv_io.o"
 $cc -O2 -w -I "$root/c/harness" -c "$root/c/harness/io_stdio.c" -o "$work/io_stdio.o"
 # shellcheck disable=SC2086
 build dense $NAUTY_SOURCES dense_main

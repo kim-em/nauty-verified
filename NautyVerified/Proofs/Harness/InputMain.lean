@@ -94,10 +94,10 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
     (by rw [ho3 _ (by decide) (by decide)]; exact temps_gss _ _ _)
     hbit3 heb heg her hb1 fun t4 le4 m4 hr4 ha4 hu4 hg4 ho4 => ?_
   simp only [seqPost, Post.after]
-  have hrd : Reads (tr1 (readEv (lr (es.length : Int)))) [(es.length : Int)] := by
+  have hrd : Reads (rdTr (lr (es.length : Int))) [(es.length : Int)] := by
     have := Reads.one (lr (es.length : Int))
     rwa [signed_lr (by omega) (by omega)] at this
-  have h := hQ (t1 ++ (tr1 (readEv (lr (es.length : Int))) ++ t4)) le4 m4
+  have h := hQ (t1 ++ (rdTr (lr (es.length : Int)) ++ t4)) le4 m4
     ((hr1.append hrd).append hr4 |> fun h => by rwa [trace_append_assoc] at h)
     (ha1.unch (hu3.trans hu4) hb3)
     ha4

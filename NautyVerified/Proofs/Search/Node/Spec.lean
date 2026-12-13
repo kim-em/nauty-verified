@@ -57,25 +57,37 @@ open Hex.GraphIso.Nauty
 /-- `t` writes the values `l`, reads no input, and reads 0 from every volatile
 location. -/
 def Emits (t : trace) (l : List Int) : Prop :=
-  Statement.writes t = l ∧ Statement.reads t = [] ∧ Statement.VloadsZero t
+  Statement.writes t = Statement.render l ∧ Statement.reads t = [] ∧ Statement.VloadsZero t
 
-theorem Writes.writes {t : trace} {l : List Int} (h : Writes t l) : Statement.writes t = l := by
+theorem Writes.writes {t : trace} {l : List Int} (h : Writes t l) :
+    Statement.writes t = Statement.render l := by
   induction h with
   | nil => rfl
-  | cons x r _ ih => simp [Statement.writes, ih]
+  | @cons x t₀ t' l' hp _ ih =>
+    rw [IO.writes_Putcs hp (IO.lineD_lt _), ih, IO.render_eq, IO.render_eq]
+    simp
 
 theorem Writes.reads {t : trace} {l : List Int} (h : Writes t l) : Statement.reads t = [] := by
   induction h with
   | nil => rfl
-  | cons x r _ ih => simpa [Statement.reads] using ih
+  | @cons x t₀ t' l' hp _ ih => rw [IO.reads_Putcs hp, ih]
+
+theorem Putcs.vloadsZero {t : trace} {bs : List Nat} (h : IO.Putcs t bs) : Statement.VloadsZero t := by
+  induction h with
+  | nil => intro _ _ _ _ hm; cases hm
+  | cons b r _ ih =>
+    intro c i o ev hm
+    cases hm with
+    | tail _ hm => exact ih c i o ev hm
 
 theorem Writes.vloadsZero {t : trace} {l : List Int} (h : Writes t l) : Statement.VloadsZero t := by
   induction h with
   | nil => intro _ _ _ _ hm; cases hm
-  | cons x r _ ih =>
+  | cons x hp _ ih =>
     intro c i o ev hm
-    cases hm with
-    | tail _ hm => exact ih c i o ev hm
+    rcases List.mem_append.1 hm with hm | hm
+    · exact Putcs.vloadsZero hp c i o ev hm
+    · exact ih c i o ev hm
 
 theorem Writes.emits {t : trace} {l : List Int} (h : Writes t l) : Emits t l :=
   ⟨h.writes, h.reads, h.vloadsZero⟩
@@ -110,7 +122,7 @@ theorem Emits.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Emits t�
   obtain ⟨w1, r1, v1⟩ := h₁
   obtain ⟨w2, r2, v2⟩ := h₂
   refine ⟨?_, ?_, ?_⟩
-  · exact (writes_app t₁ t₂).trans (by rw [w1, w2])
+  · exact (writes_app t₁ t₂).trans (by rw [w1, w2, IO.render_eq, IO.render_eq, IO.render_eq, List.flatMap_append])
   · exact (reads_app t₁ t₂).trans (by rw [r1, r2]; rfl)
   · intro c i o ev hm
     rcases List.mem_append.1 hm with hm | hm

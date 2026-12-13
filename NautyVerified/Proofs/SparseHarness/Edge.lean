@@ -19,7 +19,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
 open NautyVerified.Proofs.Harness (tv pi rd IOEnv wp_rdG prefixArr prefixArr_get
-  ints_prefixArr_succ Reads readEv tr1 signed_lr)
+  ints_prefixArr_succ Reads rdTr signed_lr)
 open NautyVerified.Proofs.Sparse (sgTy eval_idx_l wp_idx_store_l)
 open NautyVerified.Proofs.Alloc (ltu_lr add_lr_one)
 
@@ -142,7 +142,7 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
       (by simp only [Exec.evalExpr, le1, temps_gss, typeof, cop]; rw [Refine.repr_unsigned_lr hej])
       rfl rfl ?_
     intro m1 ha1 hu1 _ hg1
-    have hrk : Reads (t ++ tr1 (readEv (lr (es[j]! : Int))))
+    have hrk : Reads (t ++ rdTr (lr (es[j]! : Int)))
         ((es.take (j + 1)).map (fun c : Nat => (c : Int))) := by
       rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
         List.map_append]
@@ -150,7 +150,7 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
       have := Reads.one (lr (es[j]! : Int))
       rw [signed_lr (by omega) (by omega)] at this
       simpa [getElem!_pos es j (by omega)] using this
-    refine ⟨hk1, by omega, temps_gss _ _ _, hrk, ha1.congr fun x hx => ints_prefixArr_succ hx,
+    refine ⟨hk1, by omega, temps_gss _ _ _, by simpa only [append_E0] using hrk, ha1.congr fun x hx => ints_prefixArr_succ hx,
       hS'.unch hu1 (fun h => hb h), hu.trans hu1, fun x h1 h2 => ?_, fun z hz => hg1 _ (hgr _ hz)⟩
     rw [temps_gso _ _ h1, temps_gso _ _ h2, ho x h1 h2]
   · rintro t le' m' ⟨-, -, hr, ha, hS', hu, ho, hgr⟩

@@ -104,13 +104,24 @@ def IOOnly (t : trace) : Prop :=
 /-- `main` from the initial memory. -/
 def mainSpec {n k : Nat} (G : Colored n k) (ins : List Int) : FunSpec where
   pre args m := args = [] ∧ Genv.init_mem Init.prog = some m
-  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = ins.map some ∧
-    Statement.writes t = Statement.expected G ∧ Statement.VloadsZero t
+  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = (Statement.inputBytes ins).map some ∧
+    Statement.writes t = Statement.render (Statement.expected G) ∧ Statement.VloadsZero t
 
 theorem Reads.ioOnly {t : trace} {l : List Int} (h : Reads t l) : IOOnly t := by
   induction h with
   | nil => intro ev hev; exact absurd hev (by simp)
   | cons x _ ih =>
+    intro ev hev
+    have hev' : ev ∈ List.map IO.getcEv _ ++ _ := hev
+    rcases List.mem_append.1 hev' with h | h
+    · obtain ⟨b, -, rfl⟩ := List.mem_map.1 h
+      exact ⟨_, _, _, rfl⟩
+    · exact ih ev h
+
+theorem Putcs.ioOnly {t : trace} {bs : List Nat} (h : IO.Putcs t bs) : IOOnly t := by
+  induction h with
+  | nil => intro ev hev; exact absurd hev (by simp)
+  | cons b r _ ih =>
     intro ev hev
     rcases List.mem_cons.1 hev with rfl | h
     · exact ⟨_, _, _, rfl⟩
@@ -119,10 +130,11 @@ theorem Reads.ioOnly {t : trace} {l : List Int} (h : Reads t l) : IOOnly t := by
 theorem Writes.ioOnly {t : trace} {l : List Int} (h : Writes t l) : IOOnly t := by
   induction h with
   | nil => intro ev hev; exact absurd hev (by simp)
-  | cons x r _ ih =>
+  | cons x hp _ ih =>
     intro ev hev
-    rcases List.mem_cons.1 hev with rfl | h
-    · exact ⟨_, _, _, rfl⟩
+    have hev' : ev ∈ (_ : List event) ++ _ := hev
+    rcases List.mem_append.1 hev' with h | h
+    · exact (Putcs.ioOnly hp) ev h
     · exact ih ev h
 
 theorem IOOnly.append {t s : trace} (ht : IOOnly t) (hs : IOOnly s) : IOOnly (t ++ s) := by
@@ -391,13 +403,13 @@ theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (
       exact ⟨⟨d01, d02, d03, d04, d05, d06⟩, ⟨d12, d13, d14, d15, d16⟩, ⟨d23, d24, d25, d26⟩,
         ⟨d34, d35, d36⟩, ⟨d45, d46⟩, d56, fun _ h => h.elim⟩
     · intro t1 t2 m' hr hw
-      show (mainSpec G _).post [] m₀ (tr1 (readEv (lr (n : Int))) ++ E0 ++ (t1 ++ t2)) _ m'
-      have hrd : Reads (tr1 (readEv (lr (n : Int)))) [(n : Int)] := by
+      show (mainSpec G _).post [] m₀ (rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2)) _ m'
+      have hrd : Reads (rdTr (lr (n : Int))) [(n : Int)] := by
         have := Reads.one (lr (n : Int))
         rwa [signed_lr (by omega) (by omega)] at this
       have hR := hrd.append hr
-      have eT : tr1 (readEv (lr (n : Int))) ++ E0 ++ (t1 ++ t2) =
-          (tr1 (readEv (lr (n : Int))) ++ t1) ++ (t2 ++ E0) := by
+      have eT : rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2) =
+          (rdTr (lr (n : Int)) ++ t1) ++ (t2 ++ E0) := by
         rw [append_E0, append_E0, trace_append_assoc]
       obtain ⟨hw1, hw2, hw3⟩ := hw
       refine ⟨rfl, ?_, ?_, ?_⟩

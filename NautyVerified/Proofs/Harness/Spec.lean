@@ -44,14 +44,16 @@ open NautyVerified.Proofs.Search (FieldAt Writes Emits gensWords)
 open Hex.GraphIso Hex.GraphIso.Nauty
 
 namespace Block
-def options : Common.Values.block := PArith.BinPos.Pos.of_nat 111
+def options : Common.Values.block := PArith.BinPos.Pos.of_nat 112
 def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 23
-def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 67
-def main : Common.Values.block := PArith.BinPos.Pos.of_nat 77
-def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 175
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 310
+def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 68
+def main : Common.Values.block := PArith.BinPos.Pos.of_nat 78
+def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 177
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 313
 def nvWrite : Common.Values.block := PArith.BinPos.Pos.of_nat 2
-def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 243
+def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 246
+def nvGetc : Common.Values.block := PArith.BinPos.Pos.of_nat 46
+def nvPutc : Common.Values.block := PArith.BinPos.Pos.of_nat 216
 end Block
 
 kernel_rfl find_options : Genv.find_symbol ge.genv_genv dense.id.«dense_main:options» = some Block.options
@@ -68,6 +70,16 @@ kernel_rfl find_dispatchGraph :
 kernel_rfl funct_densenauty :
   Genv.find_funct_ptr ge.genv_genv Block.densenauty = some (.Internal dense.fn.densenauty)
 kernel_rfl funct_main : Genv.find_funct_ptr ge.genv_genv Block.main = some (.Internal dense.fn.main)
+kernel_rfl funct_nvRead :
+  Genv.find_funct_ptr ge.genv_genv Block.nvRead = some (.Internal dense.fn.nv_read)
+kernel_rfl funct_nvWrite :
+  Genv.find_funct_ptr ge.genv_genv Block.nvWrite = some (.Internal dense.fn.nv_write)
+kernel_rfl find_nvGetc : Genv.find_symbol ge.genv_genv dense.id.nv_getc = some Block.nvGetc
+kernel_rfl find_nvPutc : Genv.find_symbol ge.genv_genv dense.id.nv_putc = some Block.nvPutc
+kernel_rfl funct_nvGetc : Genv.find_funct_ptr ge.genv_genv Block.nvGetc =
+  some (.External (.EF_external Statement.nameGetc Statement.sigGetc) [] tint cc_default)
+kernel_rfl funct_nvPutc : Genv.find_funct_ptr ge.genv_genv Block.nvPutc =
+  some (.External (.EF_external Statement.namePutc Statement.sigPutc) [tint] .Tvoid cc_default)
 
 /-- `SETWORDSNEEDED(n)`, the `m` the harness computes. -/
 abbrev wordsOf (n : Nat) : Nat := Statement.setwordsNeeded n

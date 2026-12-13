@@ -19,7 +19,7 @@ open Hex.GraphIso
 /-- `main` from the sparse program's initial memory. -/
 def sparseMainSpec {n k : Nat} (G : Sparse.Colored n k) (ins : List Int) : FunSpec where
   pre args m := args = [] ∧ Genv.init_mem Top.sparseProg = some m
-  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = ins.map some ∧
-    Statement.writes t = Statement.expectedSparse G ∧ Statement.VloadsZero t
+  post _ _ t v _ := v = .Vint (ir 0) ∧ Statement.reads t = (Statement.inputBytes ins).map some ∧
+    Statement.writes t = Statement.render (Statement.expectedSparse G) ∧ Statement.VloadsZero t
 
 end NautyVerified.Proofs.SparseHarness

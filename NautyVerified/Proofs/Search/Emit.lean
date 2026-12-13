@@ -6,7 +6,7 @@ import NautyVerified.Proofs.Search.Spec
 
 `emit_generator(count, perm, orbits, numorbits, stabvertex, n)` writes `1`
 and then `perm[0..n)`: `automCb_emitAt` is `AutomCb` for its block in any
-`NautyEnv` environment where `nv_write` is the harness's output call and the
+`NautyEnv` environment with an `IOEnv` (`nv_write` meets `writeSpec`) where the
 block holds `emit_generator` (the dense and the sparse harness have the same
 Clight for it); `automCb_emit` is the dense instance.
 -/
@@ -19,7 +19,7 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
-open NautyVerified.Proofs.Harness (writeSpec write_satisfies funct_nvWrite find_nvWrite signed_lr)
+open NautyVerified.Proofs.Harness (IOEnv ioDense writeSpec signed_lr)
 
 set_option linter.unusedSimpArgs false
 
@@ -27,12 +27,9 @@ kernel_rfl funct_emitGenerator : Genv.find_funct_ptr ge.genv_genv Harness.Block.
   some (.Internal dense.fn.«dense_main:emit_generator»)
 
 section
-variable {ge : genv} [NautyEnv ge] {bW : block}
-  (hsW : Genv.find_symbol ge.genv_genv dense.id.nv_write = some bW)
-  (hfW : Genv.find_funct_ptr ge.genv_genv bW = some (.External
-    (.EF_external Statement.nameWrite Statement.sigWrite) [tlong] .Tvoid cc_default))
+variable {ge : genv} [NautyEnv ge] (io : IOEnv ge)
 
-include hsW hfW in
+include io in
 /-- `nv_write(a)` in any function, for a `long` value. -/
 theorem wp_writeAt {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr}
     {x : Lib.Integers.int64} (he : PTree.get dense.id.nv_write e = none)
@@ -40,11 +37,11 @@ theorem wp_writeAt {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
     Wp Statement.xi ge f (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [a])
       Q e le m := by
-  refine wp_call (vf := .Vptr bW Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
-    (cc := cc_default) _ (writeSpec x) (write_satisfies x) rfl
-    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, hsW, Exec.derefLoc,
+  refine wp_call (vf := .Vptr io.nvWrite Ptrofs.zero) (targs := [tlong]) (tres := .Tvoid)
+    (cc := cc_default) _ (writeSpec x) (io.sat_write x) rfl
+    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_nvWrite, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, hfW]) rfl rfl ?_
+    ha (by simp [Genv.find_funct, io.funct_nvWrite]) io.ty_write rfl ?_
   rintro t' v m' ⟨hw, rfl⟩
   exact hQ t' hw
 
@@ -65,7 +62,7 @@ def emitTemps (count : Lib.Integers.int) (bp : block) (pofs : ptrofs) (bo : bloc
       (PTree.set dense.id.perm (.Vptr bp pofs) (PTree.set dense.id.count (.Vint count)
         (create_undef_temps dense.fn.«dense_main:emit_generator».fn_temps))))))
 
-include hsW hfW in
+include io in
 theorem automCb_emitAt {bE : block} (hfE : Genv.find_funct_ptr ge.genv_genv bE =
     some (.Internal dense.fn.«dense_main:emit_generator»)) : AutomCb Statement.xi bE := by
   refine ⟨.Internal dense.fn.«dense_main:emit_generator», by simp [Genv.find_funct, hfE], rfl, ?_⟩
@@ -90,7 +87,7 @@ theorem automCb_emitAt {bE : block} (hfE : Genv.find_funct_ptr ge.genv_genv bE =
       simp (config := {decide := true}) only [emitTemps, temps_gss]
     simp only [emitBody, Set.sk]
     wp_step; wp_step; wp_step
-    refine wp_writeAt hsW hfW (x := lr 1) rfl
+    refine wp_writeAt io (x := lr 1) rfl
       (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop,
         cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]) ?_
     intro t1 ht1
@@ -129,7 +126,7 @@ theorem automCb_emitAt {bE : block} (hfE : Genv.find_funct_ptr ge.genv_genv bE =
         wp_step; wp_step
         have hpe := eval_at (ge := ge) (e := empty_env) harr hn dense.id.perm hp' (Refine.tv dense.id.i)
           k hlt hi rfl
-        refine wp_writeAt hsW hfW (x := lr (p[k]! : Int)) rfl
+        refine wp_writeAt io (x := lr (p[k]! : Int)) rfl
           (by simp only [Exec.evalExprlist, hpe]
               simp only [ints, typeof, cop,
                 cast_int_long_ir (a := (p[k]! : Int)) ⟨by omega, by have := hps k hlt; omega⟩]) ?_
@@ -165,9 +162,9 @@ theorem wp_write {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {
     (hQ : ∀ t, Writes t [intOfZ (Lib.Integers.Int64.signed x)] → Q.normal t e le m) :
     Wp Statement.xi ge f (.Scall none (.Evar dense.id.nv_write (tfun [tlong] .Tvoid)) [a])
       Q e le m :=
-  wp_writeAt find_nvWrite funct_nvWrite he ha hQ
+  wp_writeAt ioDense he ha hQ
 
 theorem automCb_emit : AutomCb Statement.xi Harness.Block.emitGenerator :=
-  automCb_emitAt find_nvWrite funct_nvWrite funct_emitGenerator
+  automCb_emitAt ioDense funct_emitGenerator
 
 end NautyVerified.Proofs.Search

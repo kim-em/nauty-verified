@@ -38,3 +38,4 @@ for f in dense_main sparse_main; do
   export_unit "$f" "$here/c/harness/$f.c" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
 done
 export_unit zalloc "$here/c/harness/zalloc.c"
+export_unit nv_io "$here/c/harness/nv_io.c"

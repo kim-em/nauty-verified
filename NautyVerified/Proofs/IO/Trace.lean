@@ -49,6 +49,10 @@ abbrev getcEv (b : Nat) : event :=
 /-- `nv_getc` returning the bytes `bs`, in order. -/
 def getcTr (bs : List Nat) : trace := bs.map getcEv
 
+theorem tapp_assoc (a b c : trace) : a ++ b ++ c = a ++ (b ++ c) := List.append_assoc a b c
+
+theorem tapp_nil (a : trace) : a ++ (show trace from []) = a := List.append_nil a
+
 theorem getcTr_append (a b : List Nat) : getcTr (a ++ b) = getcTr a ++ getcTr b := List.map_append
 
 theorem signed_ir_byte {b : Nat} (hb : b < 256) :

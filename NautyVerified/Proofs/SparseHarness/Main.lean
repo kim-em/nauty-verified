@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.SparseHarness.Phases
+import NautyVerified.Proofs.Search.EmitSparse
 
 /-!
 # `sparse_main`'s `main`, relative to `sparsenautySpec`
@@ -22,7 +23,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Harness (tv za IOEnv wp_rdG wp_zaG Reads readEv tr1 signed_lr Since NewIn
+open NautyVerified.Proofs.Harness (tv za IOEnv wp_rdG wp_zaG Reads rdTr signed_lr Since NewIn
   colours)
 open NautyVerified.Proofs.Search (Emits gensWords)
 open NautyVerified.Proofs.Sparse (sgTy)
@@ -32,14 +33,8 @@ open Hex.GraphIso
 
 attribute [local instance] NautyEnv.sparse
 
-kernel_rfl funct_nvReadS : Genv.find_funct_ptr sparseGe.genv_genv Sparsenauty.Block.nvRead =
-  some (.External (.EF_external Statement.nameRead Statement.sigRead) [] tlong cc_default)
-kernel_rfl funct_nvWriteS : Genv.find_funct_ptr sparseGe.genv_genv Sparsenauty.Block.nvWrite =
-  some (.External (.EF_external Statement.nameWrite Statement.sigWrite) [tlong] .Tvoid cc_default)
-
 /-- The sparse program's `nv_read` and `nv_write`. -/
-def ioSparse : IOEnv sparseGe :=
-  ⟨_, _, Sparsenauty.find_nvRead, Sparsenauty.find_nvWrite, funct_nvReadS, funct_nvWriteS⟩
+abbrev ioSparse : IOEnv sparseGe := Search.ioSparse
 
 /-- `expectedSparse`'s first block: the words of HexGraphIso's emitted generators. -/
 def autosWordsS {n k : Nat} (G : Sparse.Colored n k) : List Int :=
@@ -261,13 +256,13 @@ theorem sparse_main_satisfies {n k : Nat} (G : Sparse.Colored n k) (gens : List 
         ⟨f2.ne v1, f3.ne (f2.grow _ v1), f4.ne (f3.grow _ (f2.grow _ v1))⟩,
         ⟨f3.ne v2, f4.ne (f3.grow _ v2)⟩, f4.ne v3, fun _ h => h.elim⟩
     · intro t1 t2 m' hr hw
-      show (sparseMainSpec G _).post [] m₀ (tr1 (readEv (lr (n : Int))) ++ E0 ++ (t1 ++ t2)) _ m'
-      have hrd : Reads (tr1 (readEv (lr (n : Int)))) [(n : Int)] := by
+      show (sparseMainSpec G _).post [] m₀ (rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2)) _ m'
+      have hrd : Reads (rdTr (lr (n : Int))) [(n : Int)] := by
         have := Reads.one (lr (n : Int))
         rwa [signed_lr (by omega) (by omega)] at this
       have hR := hrd.append hr
-      have eT : tr1 (readEv (lr (n : Int))) ++ E0 ++ (t1 ++ t2) =
-          (tr1 (readEv (lr (n : Int))) ++ t1) ++ (t2 ++ E0) := by
+      have eT : rdTr (lr (n : Int)) ++ E0 ++ (t1 ++ t2) =
+          (rdTr (lr (n : Int)) ++ t1) ++ (t2 ++ E0) := by
         rw [append_E0, append_E0, trace_append_assoc]
       obtain ⟨hw1, hw2, hw3⟩ := hw
       refine ⟨rfl, ?_, ?_, ?_⟩

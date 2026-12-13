@@ -58,11 +58,11 @@ kernel_rfl type_freedynS : type_of_fundef (.Internal sparse.fn.nausparse_freedyn
 kernel_rfl type_initS : type_of_fundef (.Internal sparse.fn.init_sg) = initType
 kernel_rfl type_refineS : type_of_fundef (.Internal sparse.fn.refine_sg) = refineType
 
-kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 308) =
+kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 311) =
   some (.Internal sparse.fn.cheapautom_sg)
-kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 40) =
+kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 41) =
   some (.Internal sparse.fn.nausparse_check)
-kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 228) =
+kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 231) =
   some (.Internal sparse.fn.nausparse_freedyn)
 
 theorem ng {z x : block} (h : z ∉ sparseGlobs) (hx : x ∈ sparseGlobs := by decide) : z ≠ x :=

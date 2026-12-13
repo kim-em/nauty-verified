@@ -125,3 +125,13 @@ text = true
 name = "NautyVerifiedSourceZalloc"
 roots = ["NautyVerified.Source.Zalloc"]
 needs = ["csyntax_zalloc"]
+
+[[input_file]]
+name = "csyntax_nv_io"
+path = "c/csyntax/nv_io.json"
+text = true
+
+[[lean_lib]]
+name = "NautyVerifiedSourceNvIo"
+roots = ["NautyVerified.Source.NvIo"]
+needs = ["csyntax_nv_io"]

@@ -20,8 +20,9 @@ c_unit nausparse from "c/csyntax/nausparse.json"
 c_unit schreier from "c/csyntax/schreier.json"
 c_unit naurng from "c/csyntax/naurng.json"
 c_unit zalloc from "c/csyntax/zalloc.json"
+c_unit nv_io from "c/csyntax/nv_io.json"
 use_dense_stock_keys
-c_link sparse := sparse_main nauty nautil nausparse schreier naurng zalloc extending pinnedDense
+c_link sparse := sparse_main nauty nautil nausparse schreier naurng zalloc nv_io extending pinnedDense
 
 /-- The exact claim to establish before accepting a sparse C change. Successful
     compilation and full reference-output equality refer to this candidate. -/
@@ -30,6 +31,6 @@ def Correct : Prop :=
     ∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, SparseEncodes G ins →
         ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
-          ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expectedSparse G
+          ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expectedSparse G)
 
 end NautyVerified.Optimization.SparseCandidate

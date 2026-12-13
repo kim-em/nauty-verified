@@ -55,6 +55,8 @@ import NautyVerified.Build.SparseAllocation.Newgroup
 import NautyVerified.Build.SparseAllocation.Newpermnode
 import NautyVerified.Build.SparseAllocation.Newschreier
 import NautyVerified.Build.SparseAllocation.Nextelement
+import NautyVerified.Build.SparseAllocation.NvRead
+import NautyVerified.Build.SparseAllocation.NvWrite
 import NautyVerified.Build.SparseAllocation.Orbjoin
 import NautyVerified.Build.SparseAllocation.Othernode0
 import NautyVerified.Build.SparseAllocation.Permset

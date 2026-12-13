@@ -7,9 +7,10 @@ import NautyVerified.Build.SparseBackendRun
 
 Compiling the linked sparse Csyntax program produces `Build.sparseAsm.program`.
 For every input encoding a nonempty coloured graph within the harness bounds,
-every consistent behavior of this assembly terminates and writes exactly the
-generators, canonical labelling, orbits, canonical graph and statistics in
-`expectedSparse G`. The assembly witness is shared by all inputs.
+every consistent behavior of this assembly (one whose `nv_getc` calls return
+the bytes of the text `render ins`) terminates and writes exactly the text
+`render (expectedSparse G)`: the generators, canonical labelling, orbits,
+canonical graph and statistics, one decimal per line. The assembly witness is shared by all inputs.
 -/
 
 namespace NautyVerified.Statement

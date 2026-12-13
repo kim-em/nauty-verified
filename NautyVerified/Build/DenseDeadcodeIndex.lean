@@ -44,6 +44,8 @@ import NautyVerified.Build.DenseDeadcode.NautyFreedyn
 import NautyVerified.Build.DenseDeadcode.NautyZalloc
 import NautyVerified.Build.DenseDeadcode.Newgroup
 import NautyVerified.Build.DenseDeadcode.Nextelement
+import NautyVerified.Build.DenseDeadcode.NvRead
+import NautyVerified.Build.DenseDeadcode.NvWrite
 import NautyVerified.Build.DenseDeadcode.Orbjoin
 import NautyVerified.Build.DenseDeadcode.Permset
 import NautyVerified.Build.DenseDeadcode.Pruneset

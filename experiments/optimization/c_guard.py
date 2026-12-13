@@ -16,11 +16,11 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT/".lake/packages/compcert4lean/scripts"))
 from prototype import Bridge
 
-UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc"]
+UNITS = ["dense_main", "nauty", "nautil", "naugraph", "schreier", "naurng", "zalloc", "nv_io"]
 CONFIGURATION = dict(pic=False, pie=False, common=False, optimization="O0")
 
 
-SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc"]
+SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naurng", "zalloc", "nv_io"]
 
 
 def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_list=UNITS, rewrites=None):

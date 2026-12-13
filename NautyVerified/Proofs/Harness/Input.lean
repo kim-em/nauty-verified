@@ -137,7 +137,7 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
     rw [ir_lt (a := (maxPrefix cs k : Int)) (b := (cs[k]! : Int)) ⟨by omega, by omega⟩
       ⟨by omega, by omega⟩]
     have hms := maxPrefix_succ (cs := cs) (k := k) (by omega)
-    have hrk : Reads (t ++ tr1 (readEv (lr (cs[k]! : Int))))
+    have hrk : Reads (t ++ rdTr (lr (cs[k]! : Int)))
         ((cs.take (k + 1)).map (fun c : Nat => (c : Int))) := by
       rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
         List.map_append]
@@ -152,7 +152,7 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
       rw [hel]
       refine ⟨by rw [temps_gso _ _ (by id_ne), temps_gso _ _ (by id_ne)]; exact hi, by omega,
         temps_gss _ _ _, ?_, ha1', hu.trans hu1, ?_, ?_, ?_⟩
-      · exact hrk
+      · rw [append_E0]; exact hrk
       · rw [temps_gso _ _ (by id_ne), temps_gss, hms, Nat.max_eq_right (by omega)]
       · intro x h1 h2 h3
         rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, ho x h1 h2 h3]
@@ -161,7 +161,7 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
       apply wp_skip
       refine ⟨by rw [temps_gso _ _ (by id_ne)]; exact hi, by omega,
         temps_gss _ _ _, ?_, ha1', hu.trans hu1, ?_, ?_, ?_⟩
-      · exact hrk
+      · rw [append_E0]; exact hrk
       · rw [temps_gso _ _ (by id_ne), temps_gso _ _ (by id_ne), hms, Nat.max_eq_left (by omega)]
         exact hmx
       · intro x h1 h2 h3

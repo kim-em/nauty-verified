@@ -6,9 +6,10 @@ import NautyVerified.Build.DenseBackendRun
 
 Compiling the linked dense Csyntax program produces `Build.denseAsm.program`.
 For every valid encoding of a nonempty coloured graph within the harness bounds,
-every consistent behavior of this assembly terminates and writes `expected G`,
-including the generators in order, canonical labelling, orbits, canonical
-graph and search statistics.
+every consistent behavior of this assembly (one whose `nv_getc` calls return
+the bytes of the text `render ins`) terminates and writes the text
+`render (expected G)`: the generators in order, canonical labelling, orbits,
+canonical graph and search statistics, one decimal per line.
 -/
 
 namespace NautyVerified.Statement
