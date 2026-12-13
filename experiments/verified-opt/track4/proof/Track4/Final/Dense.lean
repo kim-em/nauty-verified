@@ -1,6 +1,8 @@
 import Track4.Fn.Harness.MainW3
 import Track4.Fn.Nauty.FrontH
 import Track4.Fn.Search.Nodes
+import Track4.Fn.Search.Othernode.LeafFull
+import Track4.Fn.Search.Othernode.LeafFull2
 import Track4.Fn.EmitGenerator
 import Track4.Fn.DenseDispatch
 
@@ -32,5 +34,12 @@ theorem dense_correct_of_leaves (hLF : Track4.Search.Othernode.OLeafFirst)
   dense_correct_of_nodes fun G S =>
     Track4.Search.nodes_all_of dispatchDepth (by decide)
       (Track4.Dispatch.denseDispatchFull Track4.Fn.Emit.dense_userautom) G S hLF hLS 1
+
+/-- **Dense nauty, end to end.** The gcc-compiled dense ELF (`denseImage`, loaded from the exact
+bytes recorded in `receipt.json`), started with any input encoding a valid graph `G` and a stack
+of at least `denseStackNeed n` bytes, always exits 0 having written exactly `expected G`. -/
+theorem dense_correct : DenseCorrect denseImage Track4.Fn.Harness.Top.denseStackNeed :=
+  dense_correct_of_leaves Track4.Search.Othernode.oleaf_first_full
+    Track4.Search.Othernode.oleaf_full2
 
 end Track4.Final
