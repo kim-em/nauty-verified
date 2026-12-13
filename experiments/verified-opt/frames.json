@@ -3535,6 +3535,236 @@
    ],
    "notes": "Track 2 rebased onto track 1's verified I/O (opt/track2 5e13bd2, .lake/t2-check18; C base opt/track1 e3bbf25). Track 2 is NOT on track 1's latest C: e3bbf25 predates track 1's clpair/sgscan (52f342c, frame 20). Sparse now also replaces refine_sg's core with Kraken-proved assembly. Both theorems take no hypotheses. Caveat: the last sparse closure commit 44ead85 is Lean-only and came after check18 (it changes only SHA256SUMS and SparseTrack2.lean); the ELFs are unchanged and the coordinator re-audited sparsenauty_track2. Dense: 1.000x / 0.996x vs the frame-17 trusted-I/O hybrid (verified I/O costs nothing), 1.141x / 1.115x vs track 1 clpair. Sparse: 1.061x / 1.047x vs track 1 sgscan, 1.453x / 1.643x vs the frame-14 hybrid. Runs: runs/frame21-dense and runs/frame21-sparse (4 entrants, 8 rounds each). HexGraphIso samples reused from frame 0. The host was swamped at the request (load average 192, one lake build using ~50 cores); I waited until the quietest CPU was under 5% busy (310 s). Dense CPU 179: 9% over the selection window, 20.5% in the before-sample, 10% after (host mean 58% -> 33%); sparse CPU 110: 14% before, 28% after; load average 77-139. Paired ratios held: clpair vs track 4 1.175x (frame 20: 1.178x), sgscan 0.780x (0.777x), frame-17 hybrid 1.340x (frame 20: 1.342x).",
    "plot_note": "track 2 now on track 1's verified I/O (C base opt/track1 e3bbf25, older than track 1's clpair/sgscan C); sparse also replaces refine_sg's core with Kraken assembly."
+  },
+  {
+   "id": "22",
+   "title": "Frame 22, track 1 bcrep",
+   "runs": {
+    "dense": "runs/frame22-dense",
+    "sparse": "runs/frame21-sparse"
+   },
+   "artifact": {
+    "dense": "track 1 bcrep 5b36681e8f0d…7c88 (opt/track1 @ 3f3fa77, aligned); bcpair only 110f38beacfd…33f0 (634fa6f); frame 20 clpair 4e95f648140f…be9f; track 2 frame 21 b1ad7d337b63…1956",
+    "sparse": "track 2 8a53b5f21f27…f1f1 (opt/track2 @ 5e13bd2, check18; Kraken refine_sg core); track 1 frame 20 sgscan 63b70ffdb371…5332; track 2 frame 14 972a1ff5ada2…3af6; unchanged from frame 21"
+   },
+   "theorem": {
+    "dense": "track 1: Optimization.Candidate.Correct (byte-level; scanf token grammar); track 2: Hybrid.densenauty_track2 (no hypotheses); track 4: proof pending",
+    "sparse": "track 2: Hybrid.Sparse.sparsenauty_track2 (byte-level, no hypotheses); track 1: Optimization.SparseCandidate.Correct; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "both track 1 guards passed (.lake/tools/guards.sh); axioms [propext, Classical.choice, Quot.sound]",
+    "sparse": "track 2 check.sh and trust check passed (.lake/t2-check18.log); axioms [propext, Classical.choice, Quot.sound]; closure commit 44ead85 is Lean-only, after check18"
+   },
+   "guard": {
+    "dense": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "3f3fa77",
+      "candidate": "bcrep: bestcell keeps cell representatives and tests a pair by shift and xor (3f3fa77), on top of bcpair",
+      "command": "c_guard.py ... --build .lake/guard-br-dense (via .lake/tools/guards.sh)",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-br-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-br-dense.log lines 68782-68786",
+      "artifacts_sha256": {
+       "asm.json": "94154480d3b50f20b7c16fcf0cafa6145ee7d4db1a4f2f3f5e8a821aacaa1663",
+       "names.json": "87cb974759b02a2e537acc6a0e9a987ce0e70d38d1525ccca4e9bae3ed296887",
+       "dense.s": "6f178def3063215c9168ad2120385f8581cfdbf4a3900f9d23ff9af561c11b9f",
+       "dense": "5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-br-dense/ into .lake/verified-opt/track1-br-dense/; hash checked",
+      "sparse_note": "sparse guard at 3f3fa77 (.lake/guard-br-sparse/sparse) is 63b70ffdb371…, identical to frame 20/21 sgscan; skipped"
+     },
+     "track1_bcpair": {
+      "branch": "opt/track1",
+      "commit": "634fa6f",
+      "candidate": "bcpair: bestcell tests a two-member cell by two bit tests (41d9183; TRACK1 section 634fa6f); never had its own frame",
+      "command": "c_guard.py ... --build .lake/guard-bp-dense (via .lake/tools/guards.sh)",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-bp-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-bp-dense.log lines 68782-68786",
+      "artifacts_sha256": {
+       "asm.json": "402e8e6f680938937f2f8742e258362c49c9faaa3e33cd149d9104c6cf891872",
+       "names.json": "87cb974759b02a2e537acc6a0e9a987ce0e70d38d1525ccca4e9bae3ed296887",
+       "dense.s": "661d31b65caf3a7cfcd9d84fab14d28476a9a00f02be64a1b73134426b8f2987",
+       "dense": "110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-bp-dense/ into .lake/verified-opt/track1-bp-dense/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "5e13bd2",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check18 (log .lake/t2-check18.log)",
+      "c_base": "opt/track1 e3bbf25 (verified I/O: c/harness/io_stdio.c byte shim d5d96d88…, nv_io.c e94416cc…, zalloc.c with the frame-16 zero fill e7cb4571…, all identical to e3bbf25); older than track 1's current clpair/sgscan C (52f342c), so track 2 is not on track 1's latest C",
+      "hypotheses": "both theorems take no hypotheses (per the coordinator; cbeb35c removed SgRegistered, 44ead85 discharged SgRealizes)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 926766 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check18.log lines 226319-226320 and 299349",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ 5e13bd2",
+      "composition": "track 1 e3bbf25 dense C with refine's cell loop as Kraken refine_cells, plus the Kraken nextelement leaf",
+      "artifacts_sha256": {
+       "dense-hybrid": "b1ad7d337b63ca2483317c462fb4fb44ff5c0ce5a879123228519bd659f51956",
+       "asm.json": "fa48f60ea155f0ab651f1e38db93ec3734cf053e6e040f59d823e1d37377976f",
+       "cells.o": "42ddffe909dffefd7a042a189798bcd27ee413dcc9f42d07e33479bdaee861d5",
+       "dense.o": "6887db32501e7af405db15b8e6f56fbd2469071f12f42724a05a701084410976",
+       "dense.s": "464c1aa5ebef9c710a23c2cbdb047642401cc66ebdce30844fb471f357f5a9ff",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check18/external/ into .lake/verified-opt/track2-check18/external/; hash checked"
+     }
+    },
+    "sparse": {
+     "track1": {
+      "theorem_change": "opt/track1 52f342c 'Widen the input condition to scanf(\"%ld\")'s token grammar' (decision 8, option c): the end-to-end theorem now covers any input in that grammar; the compiled program and ELFs are unchanged by it",
+      "branch": "opt/track1",
+      "commit": "52f342c",
+      "alignment": "64-byte function alignment as in frame 19",
+      "candidate": "sgscan: refine_sg collects many hit cells by a mark scan instead of sorting (48cbca1, 8c25bf8)",
+      "command": "c_guard.py --sparse sgscan ... --build .lake/guard-sv-sparse",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "aligned 96 functions to 64 bytes",
+       "Built .lake/guard-sv-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-sv-sparse.log lines 70679-70683 (also .lake/guard-d8-sparse.log lines 70754-70758, a byte-identical rebuild)",
+      "artifacts_sha256": {
+       "asm.json": "dc5d5af6b38d279eec2458455c15507c2fd1bdc2f09c82f027aeccd636a240be",
+       "names.json": "28982e6a294877d64cf9a48ba61a98aa9e5ef4d6420f8b81c837835e32832ca6",
+       "sparse.s": "780e4de6d34a8b5176ea2b79992097235da65c7de267386c4e1eb90581ad2283",
+       "sparse": "63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-sv-sparse/ into .lake/verified-opt/track1-sv-sparse/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "5e13bd2",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check18 (log .lake/t2-check18.log)",
+      "c_base": "opt/track1 e3bbf25 (verified I/O: c/harness/io_stdio.c byte shim d5d96d88…, nv_io.c e94416cc…, zalloc.c with the frame-16 zero fill e7cb4571…, all identical to e3bbf25); older than track 1's current clpair/sgscan C (52f342c), so track 2 is not on track 1's latest C",
+      "hypotheses": "both theorems take no hypotheses (per the coordinator; cbeb35c removed SgRegistered, 44ead85 discharged SgRealizes)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 926766 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check18.log lines 226319-226320 and 299349",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ 5e13bd2",
+      "composition": "track 1 e3bbf25 sparse C with refine_sg's core as Kraken-proved assembly (sg.o), plus the Kraken nextelement leaf",
+      "caveat": "the last sparse closure commit 44ead85 (SgRealizes discharged by sg_realizes) is Lean-only and came after check18; it changes only experiments/hybrid/SHA256SUMS and SparseTrack2.lean, the ELFs are unchanged, and the coordinator re-audited sparsenauty_track2 after it",
+      "artifacts_sha256": {
+       "sparse-hybrid": "8a53b5f21f27599c1ed427db70dcbf2cc787333c173e6d48f892365dbd52f1f1",
+       "asm.json": "6a3a780e41cdcb772d881235328a655ae7bdf893f183bcf1d354505585d3760a",
+       "sg.o": "0e9c272d078d8eee202202230781b3fd20ee05f77c0c2796ad86101b0c79a39d",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24",
+       "sparse.o": "8678b5d7ef0c847d2f57b70c4003b2c56bd2da4aad68da1461bf067929639e78",
+       "sparse.s": "a4cf8a0a58c80efe039d600a14b29e71ebcb53c62f909b543288806f3679d234"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check18/sparse-external/ into .lake/verified-opt/track2-check18/sparse-external/; hash checked"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-check18",
+     "label": "Track 2: verified I/O + Kraken refine_cells (C base e3bbf25)",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-bcrep",
+      "label": "track 1 bcrep"
+     },
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track2-check18",
+     "label": "Track 2: verified I/O + Kraken refine_sg core (C base e3bbf25)",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-sgscan",
+      "label": "track 1 sgscan"
+     },
+     "variants": [
+      "sparse"
+     ],
+     "versus2": {
+      "entrant": "track2-hybrid-rebase",
+      "label": "frame-14 track 2"
+     }
+    },
+    {
+     "entrant": "track1-bcrep",
+     "label": "Track 1: bcrep (incl. bcpair, CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-bcpair",
+      "label": "bcpair only"
+     },
+     "versus2": {
+      "entrant": "track1-clpair",
+      "label": "frame 20 clpair"
+     }
+    },
+    {
+     "entrant": "track1-bcpair",
+     "label": "Track 1: bcpair only",
+     "proved": true,
+     "color": "#9ec5f0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-clpair",
+      "label": "frame 20 clpair"
+     }
+    },
+    {
+     "entrant": "track1-sgscan",
+     "label": "Track 1: sgscan (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Dense only. Track 1 bcrep (bestcell keeps cell representatives and tests a pair by shift and xor; opt/track1 3f3fa77), which includes the earlier bcpair (bestcell tests a two-member cell by two bit tests; 41d9183 / 634fa6f) that never had its own frame; the bcpair-only guard build is an extra light-blue curve. bcpair vs frame 20 clpair 1.048x / 1.108x; bcrep vs bcpair 1.019x / 1.026x; bcrep vs clpair 1.068x / 1.137x; bcrep vs the frame-21 track 2 hybrid 0.937x geomean / 1.017x total. Sparse unchanged from frame 21 (the 3f3fa77 sparse guard ELF is 63b70ffd…, the frame-20 sgscan). Run: runs/frame22-dense (5 entrants, 10 rounds). HexGraphIso samples reused from frame 0. Before starting, ps showed two lake builds (~28 cores) on the 192-CPU host, load average 61; the quietest CPUs were 2% busy. CPU 142: 6% busy before, 1.5% after; host mean 24% -> 17%; load average 36-132 (falling). Track 4 total 13.96 s (frame 21: 14.47 s, a busier run); clpair vs track 4 1.179x (frame 20: 1.178x), track 2 1.344x (frame 21: 1.340x).",
+   "plot_note": "track 1 bcrep includes bcpair, which had no frame of its own; light blue = bcpair only. Sparse unchanged from frame 21."
   }
  ]
 }

@@ -553,6 +553,31 @@ On dense, the verified I/O costs nothing. On sparse, the Kraken `refine_sg` core
 - **Sparse:** CPU 110 was 14% busy before and 28% after.
 - **Effect:** the load average was 77–139, but the paired ratios held. clpair against track 4 is 1.175× here and 1.178× in frame 20, and sgscan is 0.780× here and 0.777× in frame 20.
 
+### Frame 22 (dense): track 1 bcrep, including bcpair
+
+The artifact is track 1's `bcrep`, from opt/track1 @ 3f3fa77: bestcell keeps cell representatives and tests a pair by shift and xor. It includes the earlier `bcpair` (41d9183, documented in 634fa6f), in which bestcell tests a two-member cell by two bit tests. bcpair never had its own frame, so its guard build is drawn as an extra light-blue curve that separates the two changes. Both are aligned.
+
+| Build | sha256 | Guard log (opt-track1) |
+|---|---|---|
+| bcrep | `5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88` | `.lake/guard-br-dense.log` 68782–68786 |
+| bcpair only | `110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0` | `.lake/guard-bp-dense.log` 68782–68786 |
+
+Both guards (run by `.lake/tools/guards.sh`) show only [propext, Classical.choice, Quot.sound], then "Full C proof passed". Sparse is unchanged from frame 21: the 3f3fa77 sparse guard ELF is `63b70ffd…`, the frame-20 sgscan.
+
+**Run.** [runs/frame22-dense](runs/frame22-dense) has 5 entrants and 10 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs clpair (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 bcrep | 8.56 s | 1.259×, 1.631× | 1.068×, 1.137× | 0.937×, 1.017× |
+| track 2 frame 21 | 8.71 s | 1.344×, 1.603× | — | 1 |
+| track 1 bcpair only | 8.79 s | 1.235×, 1.589× | 1.048×, 1.108× | — |
+| track 1 clpair (frame 20) | 9.74 s | 1.179×, 1.434× | 1 | — |
+| track 4 | 13.96 s | 1 | — | — |
+
+bcrep on top of bcpair adds 1.019× (geomean) and 1.026× (total). Track 1 now leads track 2 on total time but still trails it by geomean.
+
+**Host load.** Before starting, `ps` showed two lake builds using about 28 of the 192 CPUs, and the load average was 61. CPU 142 was 6% busy before and 1.5% after, and the load average fell from 132 to 36 during the run. The paired ratios held: clpair against track 4 is 1.179× here and 1.178× in frame 20, and track 2 is 1.344× here and 1.340× in frame 21.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

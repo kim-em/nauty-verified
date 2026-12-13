@@ -1,0 +1,35 @@
+{
+ "dense": [
+  {
+   "label": "track1-bcrep",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-br-dense/dense",
+   "build": "opt/track1 @ 3f3fa77: .lake/tools/guards.sh br (c_guard.py ... --build .lake/guard-br-dense; bcrep incl. bcpair, aligned); ELF copied from that worktree's .lake/guard-br-dense/dense, sha256 checked"
+  },
+  {
+   "label": "track1-bcpair",
+   "role": "track1-intermediate",
+   "path": ".lake/verified-opt/track1-bp-dense/dense",
+   "build": "opt/track1 @ 634fa6f: c_guard.py ... --build .lake/guard-bp-dense (bcpair only, aligned); ELF copied from that worktree's .lake/guard-bp-dense/dense, sha256 checked"
+  },
+  {
+   "label": "track1-clpair",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-sv-dense/dense",
+   "build": "frame 20 artifact (opt/track1 @ 52f342c)"
+  },
+  {
+   "label": "track2-check18",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check18/external/dense-hybrid",
+   "build": "frame 21 artifact (opt/track2 @ 5e13bd2)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}
