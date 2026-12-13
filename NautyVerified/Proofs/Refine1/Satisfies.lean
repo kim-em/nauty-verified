@@ -54,7 +54,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
   rw [Loc.blocks_eq, List.pairwise_append, List.pairwise_append] at d
   obtain ⟨⟨dA, -, dAN⟩, dG, dANG⟩ := d
   have hn0 := hp.n0
-  refine { hp with distinct := ?_, capW := hcW, capB := hcB }
+  refine { hp with distinct := ?_, capW := hcW, capB := hcB, nlt := by have := hp.nlt; omega }
   rw [Loc.blocks_eq, List.pairwise_append, List.pairwise_append]
   have hnew : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
@@ -95,7 +95,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
 /-- `refine1`'s nontrivial-splitter pass, on every location with one-word sets. -/
 def NontrivialPass1 (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {L : Loc} {ctx : Ctx n}, Ok n L → L.M = 1 →
-    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx (fun _ _ => True)
+    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx (fun _ _ _ => True)
 
 /-- `refine1`'s temporaries on entry. -/
 def entryTemps1 (L : Loc) (n : Nat) : temp_env :=
@@ -227,7 +227,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
     have hM1 : D1.okM (L.withWork capW bW L.capS bS capB bB).M := hL
-    refine wp_mainLoopG D1_sem (by decide) hM1 hok (XOk.true _) (fun hm ht hi _ hnc hs hsp _ hQ =>
+    refine wp_mainLoopG D1_sem (by decide) hM1 hok (XOk.true _ _) (fun hm ht hi _ hnc hs hsp _ hQ =>
         wp_trivial1 hM1 hok hm ht hi hnc hs hsp fun le' m' hd hu hk => hQ le' m' hd True.intro hu hk)
       (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ True.intro ?_
     intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5

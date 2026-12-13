@@ -58,13 +58,16 @@ def dyn3Set (m : mem) (capP : Nat) (bP : block) (capS : Nat) (bS : block) (capB 
   z = WPS ∨ z = WP ∨ z = WSS ∨ z = WS ∨ z = BKS ∨ z = BK ∨ (0 < capP ∧ z = bP) ∨
     (0 < capS ∧ z = bS) ∨ (0 < capB ∧ z = bB) ∨ ¬ Mem.valid_block m z
 
-theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement}
+theorem wp_dyn3G {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement}
     {xn xm t1 t2 t3 t4 t5 t6 msg : ident} {msgLen : Int} {n M capP capS capB : Nat}
-    {bP bS bB : block}
+    {bP bS bB : block} {szB : expr} {kB : Nat}
     (hDP : DynAt m WP WPS 4 capP bP) (hDS : DynAt m WS WSS 8 capS bS)
     (hDB : DynAt m BK BKS 4 capB bB)
     (hxn : PTree.get xn le = some (.Vint (ir n))) (hxm : PTree.get xm le = some (.Vint (ir M)))
     (hn : n + 2 < 2147483648) (hM : M < 2147483648)
+    (hszB : ∀ le' m', PTree.get xn le' = some (.Vint (ir n)) →
+      Exec.evalExpr ge empty_env le' m' szB = some (.Vint (ir kB)))
+    (htyB : typeof szB = tint) (hkB : kB < 2147483648)
     (hm1 : xm ≠ t1 ∧ xm ≠ t2) (hn1 : xn ≠ t1 ∧ xn ≠ t2 ∧ xn ≠ t3 ∧ xn ≠ t4)
     (hP : 0 < capP → bP ≠ WS ∧ bP ≠ WSS ∧ bP ≠ BK ∧ bP ≠ BKS ∧ (0 < capS → bP ≠ bS) ∧
       (0 < capB → bP ≠ bB))
@@ -72,7 +75,7 @@ theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
     (hB : 0 < capB → bB ≠ WP ∧ bB ≠ WPS ∧ bB ≠ WS ∧ bB ≠ WSS)
     (hQ : ∀ le' m' capP' bP' capS' bS' capB' bB',
       DynAt m' WP WPS 4 capP' bP' → DynAt m' WS WSS 8 capS' bS' → DynAt m' BK BKS 4 capB' bB' →
-      n ≤ capP' → M ≤ capS' → n + 2 ≤ capB' →
+      n ≤ capP' → M ≤ capS' → kB ≤ capB' →
       ((capP' = capP ∧ bP' = bP) ∨ ¬ Mem.valid_block m bP') →
       ((capS' = capS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS') →
       ((capB' = capB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB') →
@@ -89,7 +92,7 @@ theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
         (.Ssequence (dynalloc1 dense.id.«naugraph:workset_sz» dense.id.«naugraph:workset» tulong
             (.Etempvar xm tint) t3 t4 msg msgLen)
           (.Ssequence (dynalloc1 dense.id.«naugraph:bucket_sz» dense.id.«naugraph:bucket» tint
-            (.Ebinop .Oadd (.Etempvar xn tint) (ci 2 tint) tint) t5 t6 msg msgLen) rest)))
+            szB t5 t6 msg msgLen) rest)))
       Q empty_env le m := by
   have hvWP : Mem.valid_block m WP := valid_of_access hDP.bpW
   have hvWPS : Mem.valid_block m WPS := valid_of_access hDP.bsW
@@ -136,12 +139,11 @@ theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
         (hB hc).2.2.1 fun hcs h => (hS hcs).2.2.2.2 hc h.symm)
   -- bucket
   wp_step
-  refine wp_dynalloc1' (c := 4) (n := n + 2)
-    (le := le2) (elt := tint) (msg := msg) (msgLen := msgLen) (t1 := t5) (t2 := t6) (szE := .Ebinop .Oadd (.Etempvar xn tint) (ci 2 tint) tint) find_naugraphBucketSz find_naugraphBucket rfl hDB2
-    (fun _ => by
-      simp only [Exec.evalExpr, ho2 _ hn1.2.2.1 hn1.2.2.2, ho1 _ hn1.1 hn1.2.1, hxn, typeof, cop,
-        ir_add]
-      push_cast; rfl) rfl hn (by omega) ?_
+  refine wp_dynalloc1' (c := 4) (n := kB)
+    (le := le2) (elt := tint) (msg := msg) (msgLen := msgLen) (t1 := t5) (t2 := t6) (szE := szB)
+    find_naugraphBucketSz find_naugraphBucket rfl hDB2
+    (fun _ => hszB _ _ (by rw [ho2 _ hn1.2.2.1 hn1.2.2.2, ho1 _ hn1.1 hn1.2.1]; exact hxn)) htyB hkB
+    (by omega) ?_
   intro le3 m3 capB' bB' hDB3 hcB huB hbB' hgB ho3
   have hS'v : 0 < capS' → Mem.valid_block m2 bS' := fun hc => Malloced.valid (hDS2.mal hc)
   have hbS'm : (capS' = capS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS' :=
@@ -206,5 +208,42 @@ theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
     · exact (nB hbS'm (fun hc => ⟨(hS hc).2.2.1, (hS hc).2.2.2.1, (hS hc).2.2.2.2⟩) hc
         (hS'v hc)) (.inr (.inr (.inl ⟨hcb, h⟩)))
     · exact hnv (h ▸ hS'v hc)
+
+theorem wp_dyn3 {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement}
+    {xn xm t1 t2 t3 t4 t5 t6 msg : ident} {msgLen : Int} {n M capP capS capB : Nat}
+    {bP bS bB : block}
+    (hDP : DynAt m WP WPS 4 capP bP) (hDS : DynAt m WS WSS 8 capS bS)
+    (hDB : DynAt m BK BKS 4 capB bB)
+    (hxn : PTree.get xn le = some (.Vint (ir n))) (hxm : PTree.get xm le = some (.Vint (ir M)))
+    (hn : n + 2 < 2147483648) (hM : M < 2147483648)
+    (hm1 : xm ≠ t1 ∧ xm ≠ t2) (hn1 : xn ≠ t1 ∧ xn ≠ t2 ∧ xn ≠ t3 ∧ xn ≠ t4)
+    (hP : 0 < capP → bP ≠ WS ∧ bP ≠ WSS ∧ bP ≠ BK ∧ bP ≠ BKS ∧ (0 < capS → bP ≠ bS) ∧
+      (0 < capB → bP ≠ bB))
+    (hS : 0 < capS → bS ≠ WP ∧ bS ≠ WPS ∧ bS ≠ BK ∧ bS ≠ BKS ∧ (0 < capB → bS ≠ bB))
+    (hB : 0 < capB → bB ≠ WP ∧ bB ≠ WPS ∧ bB ≠ WS ∧ bB ≠ WSS)
+    (hQ : ∀ le' m' capP' bP' capS' bS' capB' bB',
+      DynAt m' WP WPS 4 capP' bP' → DynAt m' WS WSS 8 capS' bS' → DynAt m' BK BKS 4 capB' bB' →
+      n ≤ capP' → M ≤ capS' → n + 2 ≤ capB' →
+      ((capP' = capP ∧ bP' = bP) ∨ ¬ Mem.valid_block m bP') →
+      ((capS' = capS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS') →
+      ((capB' = capB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB') →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      (∀ k, k ≠ t1 → k ≠ t2 → k ≠ t3 → k ≠ t4 → k ≠ t5 → k ≠ t6 →
+        PTree.get k le' = PTree.get k le) →
+      Unch m m' (dyn3Set m capP bP capS bS capB bB) →
+      (0 < capP' → 0 < capS' → bP' ≠ bS') → (0 < capP' → 0 < capB' → bP' ≠ bB') →
+      (0 < capS' → 0 < capB' → bS' ≠ bB') →
+      Wp xi ge f rest Q empty_env le' m') :
+    Wp xi ge f
+      (.Ssequence (dynalloc1 dense.id.«naugraph:workperm_sz» dense.id.«naugraph:workperm» tint
+          (.Etempvar xn tint) t1 t2 msg msgLen)
+        (.Ssequence (dynalloc1 dense.id.«naugraph:workset_sz» dense.id.«naugraph:workset» tulong
+            (.Etempvar xm tint) t3 t4 msg msgLen)
+          (.Ssequence (dynalloc1 dense.id.«naugraph:bucket_sz» dense.id.«naugraph:bucket» tint
+            (.Ebinop .Oadd (.Etempvar xn tint) (ci 2 tint) tint) t5 t6 msg msgLen) rest)))
+      Q empty_env le m :=
+  wp_dyn3G hDP hDS hDB hxn hxm hn hM
+    (fun le' _ h => by simp only [Exec.evalExpr, h, typeof, cop, ir_add]; push_cast; rfl)
+    rfl hn hm1 hn1 hP hS hB hQ
 
 end NautyVerified.Proofs.Alloc
