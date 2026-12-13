@@ -67,7 +67,7 @@ theorem Ctx.Ok.st_stk1 {s : St} {m : DataMem} (hm : E.Img s m) (t : Nat) (ht : t
   rwa [show 148 + 4 * (2 * t + 1 + 3) = 164 + 8 * t by omega, BitVec.ofInt_natCast] at this
 
 /-- `pushIf (x0, ba)` from instruction 770 to 775 (`ba` in `ebp`, `x0` in `r14d`). -/
-theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat) (ht : t < 40)
+theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat)
     (hx0 : x0 < 2 ^ 31) (hba : ba < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
     (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 ba) (himg : E.Img S d.dmem) (stk' : Nat → Int) (t' : Nat)
@@ -84,8 +84,11 @@ theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     exact cont d1 ⟨d.regs.r13, d.regs.rax, by rw [r1]⟩ (by rw [r1]; exact hr13) (by rw [z1]) (by rw [df1])
       (by rw [m1]; exact himg)
   · rw [if_neg hb1]
-    simp only [pushIf, push, show ((ba : Int) > 1) by omega, if_true, if_pos ht, Option.some.injEq,
-      Prod.mk.injEq] at he
+    simp only [pushIf, push, show ((ba : Int) > 1) by omega, if_true] at he
+    by_cases ht' : 40 ≤ t
+    · simp [if_neg (show ¬ t < 40 by omega)] at he
+    have ht : t < 40 := by omega
+    simp only [if_pos ht, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     have himg1 := h.st_stk0 himg t ht x0
     have himg2 := h.st_stk1 himg1 t ht ba
@@ -96,7 +99,7 @@ theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
       (by rw [m2, m1]; exact himg2)
 
 /-- `pushIf (x0, ba)` from instruction 794 to 523 (`ba` in `ebp`, `x0` in `r14d`). -/
-theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat) (ht : t < 40)
+theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat)
     (hx0 : x0 < 2 ^ 31) (hba : ba < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
     (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 ba) (himg : E.Img S d.dmem) (stk' : Nat → Int) (t' : Nat)
@@ -113,8 +116,11 @@ theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     exact cont d1 ⟨d.regs.r13, d.regs.rax, by rw [r1]⟩ (by rw [r1]; exact hr13) (by rw [z1]) (by rw [df1])
       (by rw [m1]; exact himg)
   · rw [if_neg hb1]
-    simp only [pushIf, push, show ((ba : Int) > 1) by omega, if_true, if_pos ht, Option.some.injEq,
-      Prod.mk.injEq] at he
+    simp only [pushIf, push, show ((ba : Int) > 1) by omega, if_true] at he
+    by_cases ht' : 40 ≤ t
+    · simp [if_neg (show ¬ t < 40 by omega)] at he
+    have ht : t < 40 := by omega
+    simp only [if_pos ht, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     have himg1 := h.st_stk0 himg t ht x0
     have himg2 := h.st_stk1 himg1 t ht ba
@@ -125,7 +131,7 @@ theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
       (by rw [m2, m1]; exact himg2)
 
 /-- `pushIf (x0 + (nn - dc), dc)` from instruction 775 to 523 (`dc` in `ecx`, `nn` in `r12d`). -/
-theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat) (ht : t < 40)
+theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat)
     (hdc : dc ≤ nn) (hs : x0 + nn < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
     (hr12 : d.regs.r12.toBitVec = BitVec.ofNat 64 nn)
@@ -143,8 +149,11 @@ theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
     exact cont d1 ⟨d.regs.r13, d.regs.rax, by rw [r1]⟩ (by rw [r1]; exact hr13) (by rw [z1]) (by rw [df1])
       (by rw [m1]; exact himg)
   · rw [if_neg hb1]
-    simp only [pushIf, push, show ((dc : Int) > 1) by omega, if_true, if_pos ht, Option.some.injEq,
-      Prod.mk.injEq] at he
+    simp only [pushIf, push, show ((dc : Int) > 1) by omega, if_true] at he
+    by_cases ht' : 40 ≤ t
+    · simp [if_neg (show ¬ t < 40 by omega)] at he
+    have ht : t < 40 := by omega
+    simp only [if_pos ht, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     have himg1 := h.st_stk0 himg t ht (x0 + (nn - dc))
     have himg2 := h.st_stk1 himg1 t ht dc
@@ -156,7 +165,7 @@ theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
       (by rw [m2, m1]; exact himg2)
 
 /-- `pushIf (x0 + (nn - dc), dc)` from instruction 785 to 794 (`dc` in `ecx`, `nn` in `r12d`). -/
-theorem push_b2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat) (ht : t < 40)
+theorem push_b2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat)
     (hdc : dc ≤ nn) (hs : x0 + nn < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
     (hr12 : d.regs.r12.toBitVec = BitVec.ofNat 64 nn)
@@ -174,8 +183,11 @@ theorem push_b2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
     exact cont d1 ⟨d.regs.r13, d.regs.rax, by rw [r1]⟩ (by rw [r1]; exact hr13) (by rw [z1]) (by rw [df1])
       (by rw [m1]; exact himg)
   · rw [if_neg hb1]
-    simp only [pushIf, push, show ((dc : Int) > 1) by omega, if_true, if_pos ht, Option.some.injEq,
-      Prod.mk.injEq] at he
+    simp only [pushIf, push, show ((dc : Int) > 1) by omega, if_true] at he
+    by_cases ht' : 40 ≤ t
+    · simp [if_neg (show ¬ t < 40 by omega)] at he
+    have ht : t < 40 := by omega
+    simp only [if_pos ht, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     have himg1 := h.st_stk0 himg t ht (x0 + (nn - dc))
     have himg2 := h.st_stk1 himg1 t ht dc
