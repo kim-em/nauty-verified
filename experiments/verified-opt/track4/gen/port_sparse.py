@@ -1441,6 +1441,10 @@ HAND_MAINTAINED |= {'Track4.Fn.Search.SweepOff', 'Track4.Fn.Search.EmitOff',
 # (spOtherC) Othernode/LeafSpec: the sparse classification unrolled (dense Spec/Processnode's
 # canonTestS/classifyCanon/classify_eq for Hx.classify) and Sparse.Store -> Fits; no dense original.
 HAND_MAINTAINED |= {'Track4.Fn.Search.Othernode.LeafSpec'}
+# (spHarnA) sparsenauty (chunk 69, sparse-only): its contract and proof; no dense original.
+HAND_MAINTAINED |= {'Track4.Fn.Harness.SparsenautyDefs', 'Track4.Fn.Harness.SparsenautyPure',
+                    'Track4.Fn.Harness.SparsenautyAddr',
+                    'Track4.Fn.Harness.Sparsenauty'}
 
 
 # (spSearchB) HAND_FIXES for hand-rewritten ported modules, kept in gen/port_sparse_post.py and
