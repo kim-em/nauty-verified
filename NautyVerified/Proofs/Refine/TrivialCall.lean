@@ -185,7 +185,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
     (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) (tail : statement) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat}
-    (hMok : D.okM L.M) (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
+    (hMok : D.okM L.M) (hDp : D.pos = false) (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
     (hi : StInv n L st) (hnc : st.numcells < n)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
@@ -218,7 +218,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
   have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
       Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
     rw [refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hok hv0 hok0
+  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _

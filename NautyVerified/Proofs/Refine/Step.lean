@@ -120,7 +120,7 @@ theorem dec_eq {x : val} (h : 0 < dec x) : x = .Vint (ir (dec x : Int)) ∧ dec 
 partition. -/
 def PospMem {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop :=
   ∃ pv, ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) pv n ∧
-    PospOk (fun j => dec (pv j)) st.ptn L.level n
+    PospOk pv st.ptn L.level n
 
 /-- `refine`'s `count` array holds the list of cells (`Refine/CellList.lean`) for `st`'s
 partition, and `posp` its cells' ends. -/
