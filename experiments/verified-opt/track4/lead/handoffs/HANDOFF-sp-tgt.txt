@@ -258,3 +258,60 @@ REMAINING PLAN (K109 proof, file e.g. Sp/Fn/TargetcellSg/Scan.lean, Joins.lean, 
    scalar loop 0x409a58 (idx 323-332) is then unreached. Use it before opening the blocks for the memsets.
  Import chain: Alloc1 <- Alloc2 <- {Alloc3, Alloc4, Alloc5} <- AllocPh <- {Top, ScanSetup <- Overlap}.
  NEXT AGENT: start at "REMAINING PLAN (K109 proof ...)" above, step (1) from p109's post (A 130).
+=== spTgtE handoff (2026-12-13, near context limit) ===
+Scratch: ~/track4-scratch/spTgt (oleans built through TargetcellSg.Scan). Logs in ~/track4-scratch/spTgt/w/ (s1.log, bs.log, axS.lean).
+  Fast check: cd ~/track4-scratch/spTgt; lake env lean <proof>/Track4/Sp/Fn/TargetcellSg/<F>.lean   (Scan ~4 min).
+  Contract TargetcellSgC / TArgsS NOT changed. Both new files appended to ready.log; axioms of scan_run/open_sm/close_sm/
+  mi_nontriv audited (w/axS.lean): [propext, Classical.choice, Quot.sound].
+NEW FILES (build, no sorry). Import chain: {Overlap, Top} <- ScanPure <- Scan.
+ ScanPure.lean (imports Overlap, Top, NautyVerified.Proofs.Sparse.Bestcell.Cells, NautyVerified.Spec.Processnode):
+   sep_acS; SnR b n (statics minus first n cells of work1/work2: their tails as Owned (4*(cap-n)) (p + 4n));
+   SM b n W1 W2 := CellsAt 4 (ofInt work1) W1 n ⋆ (CellsAt 4 (ofInt work2) W2 n ⋆ SnR b n);
+   structure WB b n (c1 c2: n ≤ work1Sz/work2Sz, p1 p2: 0 ≤ work1/2, e1 e2: p + 4*cap.toNat ≤ 2^47);
+   dyn_open/dyn_close, snopen_sm (SnOpen b m -> WB ∧ ∃ W1 W2, SM ..), sm_snopen (WB -> SM -> SnOpen);
+   structure MI n labv ptnv level i k W1 W2 c (good: Bestcell.Good, run: cellRun n .. (n-i) c = cells .., first = i,
+     size: starts.size = k, starts: ∀ j<k, W1 j = starts[j]!, sizes: ∀ j<k, W1 (n/2+j) = sizes[j]!,
+     nnt: ∀ p<i, W2 labv[p]! = nntcell[labv[p]!]!);  mi_start (i=k=0, c = ⟨#[],#[],replicate n n,0⟩, any W1 W2),
+   lab_inj (PartOk -> lab injective), mi_single, cellEnd_at, mi_nontriv, mi_upd2;
+   frame lemmas: xargs_part, frame_gen (TFr(XArgsS (A ⋆ Gs) F) = A ⋆ TFr(XArgsS Gs F)), xpart_ok, xlab_load, xptn_load,
+   sm_comm, sm_st1/sm_st2 (stores into W1/W2 under TFr(XArgsS (SM ..) F)), sm_ld1/sm_ld2 (loads W1 i / W2 i).
+ Scan.lean: SMem t ra G sg L lab ptn labv ptnv level hint M R b bs vs W1 W2 s := s.dmem =⋆ TFr r bs vs ra (XArgsS .. (SM b n W1 W2) (HeapS ⋆ R));
+   structure SR (n:=n) t lab ptn level b k s (rsp=r-120, df, r13=lab, r12=ptn, rdx32=level, rbx32=n, r8=ofInt work1,
+     rbp=ofInt work2, r15 = ofInt work1 + ofNat (4*(n/2)), r14.setWidth 32 = ofNat 32 k);
+   Head i k st (pc=A130, i<n, SR k, rsi32=i, ∃ W1 W2 c, MI i k ∧ SMem), Inner i k j st (A136), Exit st (pc=A149, ∃ k, SR k ∧
+   ∃ W1 W2 c, MI n k W1 W2 c ∧ SMem);  sw32, dm4S, mulcS, sx4S, st1V/st2V, mi_cast, mi_upd1;
+   h130 / e142 / i136 (step lemmas), inner_loop, and
+   scan_run t ra G sg L lab ptn labv ptnv level hint M R b bs vs (hn : n<2^30) (hlv : level<2^31) :
+     ∀ d i k st, n - i = d → Head .. i k st → Eventually (step1 chunk052.toExecutable) (Exit ..) st.
+   open_sm (TFr(XArgsS (SnOpen b) F) + n ≤ work1Sz, work2Sz + 0<n -> WB ∧ ∃ W1 W2, TFr(XArgsS (SM b n W1 W2) F)),
+   close_sm (WB -> TFr(XArgsS (SM ..) F) -> TFr(XArgsS (SnOpen b) F)).
+   Tooling learned: stores need `case h_mem` with a cell (sm_ld1/sm_ld2) + `case h_len`, then `kstep 0`, then
+   `generalize hV : Mem.storeInt _ _ _ _ = dm` and st1V/st2V with ALL-named args (h := ..) (hi := ..) (hV := hV) (ha := by kaddr;
+   rw [hr.rbp, mulcS]; rfl) (v' := ..) (hv := ..) -- positional args go to section variables.  Indexed address goals:
+   `kaddr; rw [base reg eq, mulcS]; rfl` (or `simp only [cellAddr]; bv_omega`; disp -4: dm4S).  Reg-reg cmp has no
+   Effects.All: just `refine gen_status ..`; after `rw [← hst]` use `try simp only`.  32-bit values in goal `have v := ..`
+   (not renameable): `simp only [ofNat32_toNat', hax, sw32]`; renameable locals (v✝ from add/sub): rename_i v s; prove v = ..
+   by simp zetaDelta [Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq, setWidth_setWidth32, h..]; bv_omega.
+   cond lemmas: cond_ge32 (jge), cond_l32 (jl), cond_le32 (jle), cond_g32 (jg) from Lib/Nauty.lean.
+REMAINING (K109; indices 149-267, 296-298; scalar loop 323-332 unreached):
+ (A) Glue A109 -> A149 (file e.g. Sp/Fn/TargetcellSg/K109.lean): intro b bs s hx h1 h2 h3 h4 hs1 hs2;
+     apart := fun k hk0 hkn => w34_apart hx.mem h3 h4 k hk0 hkn  (BEFORE opening);  obtain ⟨wb, W1, W2, hm⟩ := open_sm hx.mem h1 h2 hn0;
+     seg52 (p109 ..) then seg52 (scan_run .. (n-0) 0 0 st rfl ⟨rfl, hn0, SR from p109 post (rsp/df/r13/r12/rdx/rbx from hx and
+     p109's "unchanged" equalities), rsi32 = 0 (p109: rsi.setWidth 32 = 0#32 = ofNat 32 0), W1, W2, ⟨#[],#[],replicate n n,0⟩,
+     mi_start hok W1 W2, hm (dmem unchanged)⟩).  0<n from TBounds/SgBounds.n0 (hb.nlt etc.; SgAt gives SgBounds.n0).
+ (B) Exit state: c = cells (MI.run with n-n=0: cellRun .. 0 c = c), k = c.starts.size; W2 v = c.nntcell[v]! for all v<n via
+     PartOk.labSurj (v = lab[p]).  Index 150 `test %r14d,%r14d; je L4099f0` (151): k=0 -> 296/297 `mov %ebx,%eax`, 298 `jmp
+     L409675` (A 35) -> done35 (Top.lean) with close_sm wb; heq from hK; hrax: bestcell_eq (Bestcell.Model) isEmpty branch = n.
+ (C) k>0: 152-162 (r12:=work3 via nausparseR.load in SnR (first part of SnR is nausparseR.At b: use frame_gen), r9:=work4,
+     ecx=k-1, rdx = 4k, jae/jb using apart k (k ≤ n/2 from Good.half) -> A 163 (scalar loop idx 323 unreached).
+ (D) 164-174 two memset calls (sparse memset contract; disps idx170 -32529, idx174 -32544 per spTgtD handoff; spills r8@0x38,
+     rcx@0x30, r9@0x08, rdx@0x28 into Loc bs via loc_store) at Proc level like call_free (AllocFrame.lean) -- needs HitsAt
+     work3 and DynBlock work4 opened to k cells (analogue of dyn_open; HitsAt's T values < 2^31).
+ (E) 175-235 join loops (Bestcell.Model hitStep/countStep/joins, Cells.hit_fold/count_fold/joins_zero/zero_pick), locals 0x08
+     end ptr, 0x10 nnt, 0x18 work1, 0x28 work4; r9 = g->v (from LocOk window 16), r14 = g->d (24), r8 = g->e (32); row of v:
+     v[lab[start]] .. + d[..]; SgAt CellsAt for v/d/e; G.offset_le / offset_mono (HexGraphIso Sparse/Rows.lean), degree ≤ n
+     (copy NautyVerified/Proofs/Sparse/Graph.lean degree_lt, CompCert-free).  (F) 236-259 argmax (choose_arg/argStep/countAt);
+     259 eax = START[best] -> done260 (Top.lean) after closing HitsAt (entries < k zero) and work4.
+ (G) Sp/Fn/TargetcellSg.lean: sparse_targetcell_sg_spec := targetcell_sg_of_k109 .. (fun os t vs hb hal heq => k109 ..).
+UNREACHED SITES so far: idx 74/89/104/291-fallthrough (alloc_error) p71/p86/p101/p288; idx 122 p109; idx 25 scan_start.
+  To do: scalar loop 0x409a58 (idx 323-332) from idx 162 via w34_apart (Overlap.lean).
