@@ -39,6 +39,10 @@ def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_
         dest = units / (name + ".json")
         source_dir = ROOT / "c/harness" if name in ["dense_main", "sparse_main", "zalloc", "nv_io"] else src
         source = source_dir / (name + ".c")
+        # Exploration only: NV_HARNESS_DIR replaces harness units that it contains.
+        alt = os.environ.get("NV_HARNESS_DIR")
+        if alt and source_dir == ROOT / "c/harness" and (Path(alt) / (name + ".c")).exists():
+            source = Path(alt) / (name + ".c")
         if name in rewrites:
             wrapper = work / source.name
             wrapper.write_text(rewrites[name](source))
