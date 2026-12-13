@@ -113,17 +113,20 @@ temporaries `T` it assigns and the splitter facts `Sp`. -/
 def CellPass (xi : ExternalCalls) (f : function) (cn : statement) (T : List Common.AST.ident)
     {n : Nat} (L : Loc) (ctx : Ctx n) (ws : VSet n) (Sp : temp_env → mem → Prop) : Prop :=
   ∀ {Q : Post} {le : temp_env} {m : mem} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
-    {cell1 cell2 : Nat} {bv0 wv0 : Nat → val},
+    {cell1 cell2 : Nat} {bv0 wv0 cv0 : Nat → val},
     Sp le m → CFrame m L ctx st.lab → Mem m L ctx st aw → Tmp le L st →
     StOk n L.level st → SBound n st st cell1 cell1 → cell1 < cell2 → cell2 < n →
     PTree.get dense.id.cell1 le = some (.Vint (ir cell1)) →
     PTree.get dense.id.cell2 le = some (.Vint (ir cell2)) →
     ArrayAt m .Mint32 L.bB 0 bv0 L.capB → ArrayAt m .Mint32 L.bW 0 wv0 L.capW →
+    ArrayAt m .Mint32 L.bc L.cb cv0 n →
     (∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
       Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
       (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb
+        (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
       (∀ z, z ∉ T → PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') →
     Wp xi ge f cn Q empty_env le m
@@ -222,8 +225,9 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
           .Mint32 4 rfl rfl L.capW (Nat.le_refl _)
         have hb0 : SBound n stc stc c c := ⟨rfl, hP.ok.ptnSize, hP.small, hP.code, hP.hint, hP.maxpos,
           by omega⟩
-        refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 ?_
-        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 g2
+        obtain ⟨cv0, hcv0⟩ := hm.cnt
+        refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 hcv0 ?_
+        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 _ g2
         have hJ : J (n - c) E0 empty_env le2 m2 := by
           refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
             { mem := ⟨aw2, hm2⟩

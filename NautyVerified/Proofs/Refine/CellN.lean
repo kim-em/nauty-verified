@@ -205,6 +205,8 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
       (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb
+        (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
       (∀ z, z ∉ splitTempsG t → PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') :
     Wp xi ge f (splitNG D t) Q empty_env le m := by
@@ -240,7 +242,7 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
           push_cast; rfl) rfl (by omega) ?_
     apply wp_continue
     simp only [E0_append]
-    refine (hQ _ m aw ?_ ?_ ?_ ⟨_, hbkt⟩ ⟨_, hwp⟩ (Unch.refl _ _) (Alloc.KeepA.refl _)
+    refine (hQ _ m aw ?_ ?_ ?_ ⟨_, hbkt⟩ ⟨_, hwp⟩ (Unch.refl _ _) (Alloc.KeepA.refl _) hcnt
       ?_).2
     · rw [heq]; exact hm.congr rfl rfl rfl rfl
     · rw [heq]; exact ht.setCode _
@@ -395,7 +397,8 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
         (nontrivialFix cell1 s).maxpos = s.maxpos ∧ (nontrivialFix cell1 s).longcode = s.longcode :=
       fun s => by simp only [nontrivialFix]; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     obtain ⟨f1, f2, f3, f4, f5⟩ := hfx { W with lab := T }
-    refine (hQ le6 m7 aw7 (hfix ▸ hm7) ?_ ?_ ?_ ?_ ?_ ?_ ?_).1
+    refine (hQ le6 m7 aw7 (hfix ▸ hm7) ?_ ?_ ?_ ?_ ?_ ?_
+      ((hcnt4.unch hu6 (Ne.symm d.bl_bc)).unch hu7 d.bc_ba) ?_).1
     · rw [← hfix]; exact ht6.congr f5 f3 f4
     · rw [← hfix]
       refine ⟨hfix ▸ hso2, ?_, ?_, ?_, ?_, ?_⟩
@@ -432,7 +435,7 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
     {D : Dialect} (hD : D.Sem)
     {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc} {ctx : Ctx n}
     {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {ws : VSet n}
-    {Sp : temp_env → mem → Prop} {cell1 cell2 : Nat} {bv0 wv0 : Nat → val}
+    {Sp : temp_env → mem → Prop} {cell1 cell2 : Nat} {bv0 wv0 cv0 : Nat → val}
     (hH1 : CountHead xi f hd1 hts1 L ctx ws Sp) (hH2 : CountHead xi f hd2 hts2 L ctx ws Sp)
     (hSp : Sp le m) (hSo : SpOk Sp L (cellTempsG t1 t2 t3 hts2 hts1 tA tB t)) (hMok : D.okM L.M)
     (hf : CFrame m L ctx st.lab) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
@@ -441,12 +444,14 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
     (hcl1 : PTree.get dense.id.cell1 le = some (.Vint (ir cell1)))
     (hcl2 : PTree.get dense.id.cell2 le = some (.Vint (ir cell2)))
     (hbkt : ArrayAt m .Mint32 L.bB 0 bv0 L.capB)
-    (hwp : ArrayAt m .Mint32 L.bW 0 wv0 L.capW)
+    (hwp : ArrayAt m .Mint32 L.bW 0 wv0 L.capW) (hcv0 : ArrayAt m .Mint32 L.bc L.cb cv0 n)
     (hQ : ∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
       Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
       (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb
+        (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
       (∀ z, z ∉ cellTempsG t1 t2 t3 hts2 hts1 tA tB t → PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') :
     Wp xi ge f (cellNG hd1 tA tB (countRestG hd2 t1 t2 t3) (splitNG D t)) Q empty_env le m := by
@@ -456,7 +461,6 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
   have hcapB := hf.capB
   have hcB := hok.capB
   have hli := hf.labs cell1 (by omega)
-  obtain ⟨cv0, hcv0⟩ := hm.cnt
   simp only [cellNG, Set.sk]
   wp_step; wp_step; wp_step
   apply wp_set_eval
@@ -575,6 +579,7 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
     rw [g43 _ (by nscr) (by nscr) (by nscr) (by nscr)]
     exact hcl2
   have ht4 : Tmp le4 L st := ht.of (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr))
+  have hcs0 := hcs
   rw [← hcs] at hmin4 hmax4 hca4 hbk4 hcs
   refine wp_splitN hD (hT.sublist (List.singleton_sublist.2 (by simp))) (wv0 := wv0) (bv0 := bv0)
     hMok hf4 hm4 ht4 hso hb0 h12 h2n hmin4 hmax4 hcl14 hcl24 hca4
@@ -582,8 +587,8 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
   · have hk' : cell2 - cell1 + 1 = (countsOf ctx st.lab ws cell1 cell2).length := by
       rw [countsOf_length]; omega
     simp only [bktVals, pmin_last hk', pmax_last hk', pmult_last hk']
-  intro le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 hu5 hk5 g5
-  refine hQ le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 ?_ (hkA.trans hk5) ?_
+  intro le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 hu5 hk5 hc5 g5
+  refine hQ le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 ?_ (hkA.trans hk5) (hcs0 ▸ hc5) ?_
   · refine (hu14.mono fun z hz => ?_).trans hu5
     rcases hz with h | h
     · exact .inr (.inr (.inr (.inl h)))

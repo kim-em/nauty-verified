@@ -240,6 +240,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     long longcode,packed;
     set *gptr;
     int maxcell,maxpos,hint;
+    int prev,next;
 
 #if !MAXN
     DYNALLOC1(int,workperm,workperm_sz,n,"refine");
@@ -255,6 +256,19 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     }
     bucket[n] = 0;
     bucket[n+1] = 0;
+    count[0] = n;
+    prev = 0;
+    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    {
+        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        if (cell1 != cell2)
+            if (cell1 != 0)
+            {
+                count[cell1] = n;
+                count[prev] = cell1;
+                prev = cell1;
+            }
+    }
 
     longcode = *numcells;
     split1 = -1;
@@ -324,7 +338,7 @@ refine_cells(struct nv_cells *a)
     set *active,*workset,*set1,*set2;
     int level,m,n,wlo,wn,hint,maxpos,maxcell;
     long longcode;
-    int i,c1,c2,cell1,cell2,cnt,bmin,bmax;
+    int i,c1,c2,cell1,cell2,cnt,bmin,bmax,prev,next;
     setword x,nv_t;
 
     g = a->g; lab = a->lab; ptn = a->ptn; numcells = a->numcells; count = a->count;
@@ -332,10 +346,16 @@ refine_cells(struct nv_cells *a)
     level = a->level; m = a->m; n = a->n; wlo = a->wlo; wn = a->wn;
     hint = a->hint; maxpos = a->maxpos; longcode = a->longcode;
 
-    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    prev = 0;
+    for (cell1 = 0; cell1 < n; cell1 = next)
     {
+        next = count[cell1];
         for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
-        if (cell1 == cell2) continue;
+        if (cell1 == cell2)
+        {
+            if (cell1 != 0) count[prev] = next;
+            continue;
+        }
         bmin = n + 1;
         bmax = 0;
         for (i = cell1; i <= cell2; ++i)
@@ -355,6 +375,8 @@ refine_cells(struct nv_cells *a)
         if (bmin == bmax)
         {
             longcode = MASH(longcode,bmin+cell1);
+            count[cell1] = next;
+            prev = cell1;
             continue;
         }
         for (i = bmin; i <= bmax; ++i) bucket[i] = 0;
@@ -389,6 +411,18 @@ refine_cells(struct nv_cells *a)
             NV_ADD(active,cell1);
             NV_DEL(active,maxpos);
         }
+        count[cell1] = next;
+        prev = cell1;
+        for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)
+        {
+            for (c2 = c1; ptn[c2] > level; ++c2) {}
+            if (c1 != c2 && c1 != cell1)
+            {
+                count[c1] = next;
+                count[prev] = c1;
+                prev = c1;
+            }
+        }
     }
     a->hint = hint; a->maxpos = maxpos;
     return longcode;
@@ -401,12 +435,19 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
 {
     int c1,c2,labc1,cell1,cell2;
     set *gptr;
+    int prev,next;
 
     gptr = GRAPHROW(g,lab[split1],M);
-    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
+    prev = 0;
+    for (cell1 = 0; cell1 < n; cell1 = next)
     {
+        next = count[cell1];
         for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
-        if (cell1 == cell2) continue;
+        if (cell1 == cell2)
+        {
+            if (cell1 != 0) count[prev] = next;
+            continue;
+        }
         c1 = cell1;
         c2 = cell2;
         while (c1 <= c2)
@@ -437,6 +478,14 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
                 if (c2 == cell1) hint = cell1;
             }
         }
+        prev = cell1;
+        if (c2 >= cell1)
+            if (c1 <= cell2)
+            {
+                count[c1] = next;
+                count[cell1] = c1;
+                prev = c1;
+            }
     }
     return (long)hint * 32768 + longcode;
 }

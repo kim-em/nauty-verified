@@ -1027,8 +1027,181 @@ direct `kernel_run`s and could be sharded if the hosted runner needs it.
 The allocation certificates follow from new snapshots (sparse: 79 of 94 rewritten; dense: 11
 of 12). refine_sg's colouring shard plan (`RefineSg/ColorWorkIntervals`) was re-cut for the
 new run lengths, 2111 and 13477 steps (they were 1504 and 11117).
+`firstSpills` now has 15 members (it had 16).
+
+The allocation certificates now dominate the build. The slowest in the first full build were
+dense `refine1` (2552 s), `refine` (1789 s), and sparse `nauty` (1581 s) and `sortweights`
+(1326 s). The whole of `Statement.Final` and `SparseFinal` took 43 min wall at 13.5 GB peak.
+The O0 code had needed about 458 s for the sparse allocation. This is the main risk for the
+hosted runner.
+
+**Guarded and measured.** `c_guard.py --build` passes for dense (the default candidate) and
+for sparse `bcout`. Both report `candidateCertified` with [propext, Classical.choice,
+Quot.sound], and so do `densenauty_compiles_and_is_correct` and
+`sparsenauty_compiles_and_is_correct`.
+
+| Program | ELF | sha256 | Baseline |
+| --- | --- | --- | --- |
+| dense | `.lake/guard-trio-dense/dense` | `3e1b9b24…aad4703` | `.lake/guard-isautomw2/dense` (`d82c7492…`) |
+| sparse | `.lake/guard-trio-sparse/sparse` | `a44b9adb…12c3448` | `.lake/guard-bcout/sparse` (`c89b8fbe…`) |
+
+`counts.py`, 5 rounds, base over candidate, total (paired geomean):
+
+| Program | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dense | 1.046 (1.034) | 1.036 (1.022) | 1.040 (1.024) |
+| sparse | 1.046 (1.062) | 1.051 (1.045) | 1.054 (1.025) |
+
+### Staged allocation certificates for the hosted runner
+
+The CI runner (commit `821ff0c` on main) has 4 cores and 16 GB, and runs two Lake jobs at a
+time. The target is no module over about 10 min and peaks under about 7 GB.
+
+`Build/StagedAllocation.lean` generalizes refine_sg's split to any function, dense or sparse.
+- `prepare_allocation` publishes the input and the native trace.
+- `allocation_stage` proves one checkpoint per module, using the generator the one-module
+  certificate uses: `built`, `cleaned`, `validator`, `round<k>.prepared`, `round<k>.colored`.
+  A large round's colouring can instead be split into `data`, `liveness`, `interference`,
+  `worklist` (start plus the single-interval worklist replay), `assign` and `join`.
+- `certify_allocation from_prepared` composes the checkpoints, through
+  `SparseAllocationCertificate.verifyPrepared`.
+
+`scripts/staged_allocation_modules.py` writes the modules from a table of functions and per-round
+choices. Cutting the worklist into intervals (refine_sg's `ColorWorkIntervals`) was tried and
+lost: every interval boundary costs minutes in its bounds, endpoint and join modules. The
+four functions took 30 min wall with four intervals per round, against 8 min without.
+
+Each module re-checked alone against built oleans (`.lake/tools/peaks.py`). Before: 4 at a
+time. After: 8 at a time.
+
+| Function | Before: wall, peak | After: slowest module | After: largest peak |
+| --- | --- | --- | --- |
+| dense refine (2 rounds) | 1752 s, 9.87 GB | 437 s (round 2 worklist) | 7.84 GB (validator, 41 s) |
+| dense refine1 (4 rounds) | 2549 s, 9.57 GB | 330 s (round 4 worklist) | 6.80 GB (validator, 32 s) |
+| sparse nauty (2 rounds) | 1487 s, 6.21 GB | 340 s (built) | 4.57 GB |
+| sparse sortweights (4 rounds) | 1211 s, 6.74 GB | about 350 s (a round's colouring) | 4.71 GB (validator) |
+
+The rebuild then showed three more modules near or over the limit under full load:
+`distances_sg` (681 s), `firstpathnode0` (563 s) and `sortindirect` (517 s). They are staged
+the same way; their slowest modules now take 187 s.
+
+The rebuild of the whole allocation layer under `Statement.Final` and `SparseFinal` took
+11:42 wall, peak 5.4 GB for Lake's whole process tree. It took 43 min before.
+
+The one module over 7 GB is refine's validator (7.84 GB, 41 s). It is one `kernel_run` of
+`Allocation.check_function`, whose cost is the allocator's own backward dataflow analysis.
+Sharding it like the value analysis would need each `eqs` boundary state reified with a proof
+of its `eqs_same` field, so it is left as one module. On the runner it fits when built one
+module at a time; `scripts/ci-heavy-modules.txt` on main should be regenerated with
+`ci_heavy_modules.py` at the merge.
+
+### Tailcall on top of the trio (measured, not proved)
+
+`explore.py --passes constprop,cse,redundancy` reproduces both guarded trio ELFs byte for byte
+(`3e1b9b24…`, `a44b9adb…`). Adding `tailcall` gives (counts.py, 5 rounds, base = trio guard,
+total (paired)):
+
+| Program | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| dense (`5aa83f38…`) | 1.000 (1.000) | 1.000 (0.999) | 0.994 (0.980) |
+| sparse (`a5859ee7…`) | 1.000 (1.000) | 0.992 (0.998) | 0.988 (1.012) |
+
+No gain on either program, so it is not proved.
+
+### Earlier near-misses under the trio (measured, not proved)
+
+Each is rebuilt on the current default (`w2swar`, `w2hoist` on isautomw2; `bcmarks`,
+`bcqsbrk` on bcout; `c_source.py`) with the trio passes, against the trio guards, 5 rounds:
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| `w2swar` (SWAR popcount) | 0.959 (0.952) | 0.926 (0.925) | 0.923 (0.913) |
+| `w2hoist` (refine's work arrays through locals) | 1.002 (1.003) | 0.999 (0.999) | 1.002 (1.005) |
+| `bcmarks` (refine_sg's mark arrays through locals) | 1.000 (0.999) | 0.975 (0.988) | 0.966 (0.980) |
+| `bcqsbrk` (sortints partition loops with `break`) | 1.000 (1.000) | 1.003 (1.003) | 1.000 (0.991) |
+
+None reaches the bar. With CSE the hoisted loads are already shared, so `hoist` and `marks` no
+longer remove anything; SWAR is still a call per word.
+
+### What the `data_start` bucket is
+
+`counters/profile.py` assigns each sampled PC to the nearest ELF symbol below it. `data_start`
+(weak, in `.data`) is the highest symbol it considers, so every PC in a shared library (libc,
+ld.so) lands there. `perf record -e cycles:u -c 200000` over the 149 corpus inputs, sorted by
+DSO and symbol (`.lake/perf/{dense,sparse}-syms.txt`), splits it. perf's call graphs (fp, lbr,
+dwarf) are refused at `perf_event_paranoid` 2, which was left unchanged, so the libc symbols are
+grouped by name. The program's own `memcpy`/`memmove` calls through the PLT (`copy_sg`,
+`getorbitsmin`) were counted with an `LD_PRELOAD` shim: there are none on the corpus, so all
+the `memmove` time is stdio's internal buffer copying.
+
+Trio guard ELFs, Mcycles summed over the corpus, one run each:
+
+| Part | sparse | dense |
+| --- | ---: | ---: |
+| verified program (CompCert) | 6968 (52.7%) | 26984 (88.8%) |
+| libc `printf` path (`vfprintf`, `xsputn`, `strchrnul`, ...) from `nv_write` | 2729 (20.6%) | 665 (2.2%) |
+| libc `scanf` path (`vfscanf`, `strtoll`, `sputbackc`, ...) from `nv_read` | 2487 (18.8%) | 2392 (7.9%) |
+| libc `memmove` (stdio buffers) | 595 (4.5%) | 116 (0.4%) |
+| `nv_read`/`nv_write` themselves (`io_stdio.c`, gcc -O2) | 81 (0.6%) | 51 (0.2%) |
+| `nauty_zalloc` (`zalloc.c`) | 211 (1.6%) | 79 (0.3%) |
+| ld.so and other startup | 34 (0.3%) | 42 (0.1%) |
+| unattributed (`[unknown]`) | 68 (0.5%) | 38 (0.1%) |
+| total, including the driving shell | 13217 | 30398 |
+
+So the bucket is real I/O: `io_stdio.c`'s stdio calls cost about 5.9 Gcycles (45%) of sparse
+and 3.2 Gcycles (10.7%) of dense. zalloc and startup are small.
 
 ### Remaining ideas
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
 2. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms. Static linking would help, but that is a harness change.
+
+### The cell list (`clist`): proved
+
+`refine` keeps a linked list of cell starts in its `count` work array (`count[c]` is the next
+listed start, or `n`). Cell 0 and every nonsingleton cell are listed. The list is built on
+entry, and both passes walk it instead of scanning all of `ptn`: a singleton listed cell other
+than 0 is unlinked, a trivial split links its second fragment in, and the nontrivial pass runs
+its unchanged one-cell body (`do { … } while (0)`) and then re-links the cell's fragments.
+`c_source.cell_list_source2` writes it; it is now `candidate_source`.
+
+Proof: `Refine/CellList.lean` (pure list invariant: `Seg`, `PassL`, `SpliceInv`),
+`TrivialList.lean` (`wp_cellLoopTL`, `refineTrivial_satisfiesL`, `wp_trivial`),
+`LinkLoop.lean` (`wp_linkLoopG`, the entry build and the splice), `NontrivialList.lean`
+(`wp_cellLoopNL`, `wp_nontrivial`). `wp_cellN`/`wp_splitN` now also return the `count` array
+(written only on the cell), and the step lemmas carry an extra loop invariant `X`
+(`CntList` for `refine`, `True` for `refine1`).
+
+Guarded: `c_guard.py /tmp/CompCert -I .lake/guard-headers --build .lake/guard-clist` printed
+"Full C proof passed for this compiler input", with `candidateCertified` depending on
+[propext, Classical.choice, Quot.sound]. `Statement.Final` rebuilt in 11:45 wall, 8.9 GB peak.
+The guarded ELF is byte-identical to the explored one (sha256 710bd7a1…).
+
+Counts (dense, 5 rounds, against the trio guard `3e1b9b24…`, total ratio (paired geomean)):
+instructions 1.081 (1.064), cycles 1.114 (1.091), user time 1.137 (1.136).
+
+## After clist: profile and one-word fast paths (not taken)
+
+Dense profile of the clist guard (`.lake/profile-clist-dense.txt`): refine 38%,
+refine_trivial 21%, bestcell 18%, data_start 10%, isautom 7.5%. Raw PC samples
+put about 20% of all cycles in refine's windowed count/popcount loop, 13% in
+refine_trivial's swap-loop membership test, and 13% in bestcell's window word
+loop.
+
+Candidates (counts.py, 5 rounds, against `.lake/guard-clist/dense`; total ratio,
+paired geomean):
+
+| candidate | ins | cyc | us |
+|---|---|---|---|
+| `bc1w` (bestcell: single-word window without the loop) | 1.007 / 1.009 | 0.999 / 1.002 | 1.013 / 1.028 |
+| `ref1w` (refine count loops: `wn == 1` fast path) | 1.014 / 1.018 | 1.005 / 1.006 | 1.004 / 1.060 |
+| `both1w` | 1.022 / 1.028 | 1.004 / 1.007 | 0.994 / 0.970 |
+
+Cycles barely change: the windows are already narrow and the loops are bound by
+loads, not by loop overhead. None are proved.
+
+Sparse: bestcell_sg already starts from an O(n) scan and counts by degree, and
+it is only about 2% of cycles, so a cell list gains nothing there. The program
+share is spread out: refine_sg 15%, refine_sg_hits 10%, bestcell_sg_count 7%,
+sortints 6% (its variants were tried before), trivhits 5%. No single spot is
+large enough for a clear 1.02x source change.

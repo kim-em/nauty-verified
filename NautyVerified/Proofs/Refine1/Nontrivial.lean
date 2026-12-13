@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine1.Satisfies
-import NautyVerified.Proofs.Refine.TrivialCall
+import NautyVerified.Proofs.Refine.TrivialList
+import NautyVerified.Proofs.Refine.NontrivialList
 
 /-!
 # `refine1`'s pass for a nontrivial splitting cell
@@ -50,7 +51,7 @@ theorem cnt1_ok {f : function} {t : Common.AST.ident} (htx : t ≠ dense.id.x) {
 
 /-- `refine1`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial1 : NontrivialPass1 xi := by
-  intro n L ctx hok hL Q le m st aw split1 split2 hm _ ht hi hnc hs1 hs2 h12 hse h2n hQ
+  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n _ hQ
   have d := hok.wd
   have hn := hok.nlt
   have hnM := hok.nM
@@ -83,9 +84,9 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
   have hCP : CellPass xi Source.dense.fn.refine1 Refine1.cellN
       (cellTempsG (idOf 718) (idOf 720) (idOf 721) [idOf 719] [idOf 715] (idOf 716) (idOf 717)
         (idOf 722)) L ctx (worksetOf n st.lab split1 split2) (SpOne (worksetOf n st.lab split1 split2)) :=
-    fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ =>
+    fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ =>
       wp_cellN (by decide) D1_sem (cnt1_ok (by decide) hL) (cnt1_ok (by decide) hL) hSp
-        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hQ
+        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ
   refine wp_cellLoopN (by decide) hCP (SpOne.ok (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
@@ -110,7 +111,7 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
     { ok := hP.ok, ptnSmall := hP.small,
       ncSmall := by have := hP.nc; have h2 : st1.numcells = st.numcells := rfl; omega,
       hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ True.intro ?_ hP.keep
-  refine hP.unch.mono fun z hz => .inl ?_
+  refine hP.unch.mono fun z hz => ?_
   rcases hz with h | h | h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -123,5 +124,9 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
 /-- `refine1` is a refinement procedure for one-word sets. -/
 theorem refineFn_refine1' : RefineFn xi 1 (.Vptr Block.refine1 Ptrofs.zero) :=
   refineFn_refine1 wp_nontrivial1
+
+/-- `refine` is a refinement procedure for any number of words per set. -/
+theorem refineFn_refine' (M : Nat) : RefineFn xi M (.Vptr Block.refine Ptrofs.zero) :=
+  refineFn_refine wp_trivial wp_nontrivial M
 
 end NautyVerified.Proofs.Refine

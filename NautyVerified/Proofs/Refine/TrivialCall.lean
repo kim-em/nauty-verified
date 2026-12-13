@@ -8,8 +8,7 @@ import NautyVerified.Proofs.Nextelement.Satisfies
 `refine` calls the static `refine_trivial` for a singleton splitter. Its body
 is the pass `trivialG D0` followed by `return (long)hint * 32768 + longcode;`,
 and `refine` unpacks the result with `/ 32768` and `% 32768`.
-`refineTrivial_satisfies`: `refine_trivial` satisfies `trivialSpec`, from
-`wp_trivialG`. `wp_trivial`: the call and the unpacking are `TrivialPass`.
+`Refine/TrivialList.lean` proves `refine_trivial` and the call.
 The packing is exact because the code entering the pass is a `MASH` result,
 below `2^15`, and the pass keeps it there (`refineTrivial_code`).
 -/
@@ -190,7 +189,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
     (hi : StInv n L st) (hnc : st.numcells < n)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writesT → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
+      Unch m m' L.writes → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
     Wp xi ge f (trivialThenG D tA tB tail) Q empty_env le m := by
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -240,27 +239,12 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
       maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep
 
-theorem callee_body : dense.body.«naugraph:refine_trivial» =
-    trivialThenG D0 (idOf 704) (idOf 703) calleeRet := rfl
-
 /-- The arguments of `refine_trivial`. -/
 def trivialArgs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=
   [.Vptr L.bg L.gofs, .Vptr L.bl L.lofs, .Vptr L.bp L.pofs, .Vint (ir L.level),
    .Vptr L.bn L.nofs, .Vptr L.bc L.cofs, .Vptr L.ba L.aofs, .Vptr L.bk L.kofs, .Vint (ir L.M),
    .Vint (ir n), .Vint (ir split1), .Vlong (lr st.longcode), .Vint (ir st.hint),
    .Vint (ir st.maxpos)]
-
-/-- `refine_trivial`'s specification: the pass is `refineTrivial`, and the result packs its
-`hint` and `longcode`. -/
-def trivialSpec {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
-    (aw : Nat → Lib.Integers.int64) (split1 : Nat) : FunSpec where
-  pre args m := args = trivialArgs L st split1 ∧ Ok n L ∧ Mem m L ctx st aw ∧ StInv n L st ∧
-    st.numcells < n ∧ split1 < n
-  post _ m t v m' := t = E0 ∧
-    v = .Vlong (lr (((refineTrivial ctx L.level split1 st).hint * 32768 +
-      (refineTrivial ctx L.level split1 st).longcode : Nat) : Int)) ∧
-    (∃ aw', Mem m' L ctx (refineTrivial ctx L.level split1 st) aw') ∧
-    StInv n L (refineTrivial ctx L.level split1 st) ∧ Unch m m' L.writesT ∧ Alloc.KeepA m m'
 
 /-- `refine_trivial`'s temporaries on entry. -/
 def trivialEntry {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : temp_env :=
@@ -277,94 +261,10 @@ def trivialEntry {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : temp_env
                       (PTree.set dense.id.g (.Vptr L.bg L.gofs)
                         (create_undef_temps dense.fn.«naugraph:refine_trivial».fn_temps))))))))))))))
 
-theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
-    (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
-    Satisfies xi ge (.Internal dense.fn.«naugraph:refine_trivial») (trivialSpec L ctx st aw split1) := by
-  refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = trivialEntry L st split1 ∧ m = m₀) ?_ ?_
-  · rintro args m ⟨rfl, -⟩
-    refine ⟨empty_env, trivialEntry L st split1, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
-    · exact .nil _
-    · exact Nextelement.norepet_of_nodup (by decide)
-    · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hok, hm, hi, hnc, hsp⟩
-    rw [triple_iff_wp]
-    rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [dense.fn.«naugraph:refine_trivial».fn_body_eq, callee_body]
-    have ht : Tmp (trivialEntry L st split1) L st := by
-      constructor <;> rfl
-    have hs1 : PTree.get dense.id.split1 (trivialEntry L st split1) = some (.Vint (ir split1)) := rfl
-    have hhn := hok.nlt
-    refine wp_trivialThenG D0_sem (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide)
-      _ _ True.intro hok hm ht hi hnc hs1 hsp ?_
-    intro le' m' ⟨aw', hm', ht', hi'⟩ hu hk
-    have hh := hi'.hint
-    wp_step; wp_step
-    apply wp_return_some (v := .Vlong (lr (((refineTrivial ctx L.level split1 st).hint * 32768 +
-      (refineTrivial ctx L.level split1 st).longcode : Nat) : Int)))
-    · simp only [Exec.evalExpr, ht'.hint, ht'.longcode, typeof, cop]
-      rw [pack_eq (by omega)]
-    · simp only [typeof, dense.fn.«naugraph:refine_trivial».fn_return_eq, cop]
-      rfl
-    · exact Nextelement.free_empty m'
-    · exact ⟨rfl, rfl, ⟨aw', hm'⟩, hi', hu, hk⟩
-
 /-! ## The call in `refine` -/
 
 theorem type_refineTrivial :
     type_of_fundef (.Internal dense.fn.«naugraph:refine_trivial») =
       .Tfunction trivialArgTys tlong cc_default := rfl
-
-/-- `refine`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
-theorem wp_trivial : TrivialPass xi := by
-  intro n Q le m L ctx st aw split1 hok hm ht hi hc hnc hs1 hsp hQ
-  have hnl := hok.nlt
-  have hMl := hok.Mlt
-  wp_step; wp_step; wp_step; wp_step
-  refine wp_call (vf := .Vptr Block.refineTrivial Ptrofs.zero) (targs := trivialArgTys)
-    (tres := tlong) (cc := cc_default) _ (trivialSpec L ctx st aw split1)
-    (refineTrivial_satisfies L ctx st aw split1) ?_ ?_ ?_ ?_ type_refineTrivial
-    ⟨rfl, hok, hm, hi, hnc, hsp⟩ ?_
-  · rfl
-  · simp only [Exec.evalExpr, Exec.lvalOfVar,
-      show PTree.get dense.id.«naugraph:refine_trivial» (empty_env : env) = none from rfl,
-      find_refineTrivial, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
-  · simp only [Exec.evalExprlist, Exec.evalExpr, ht.g, ht.lab, ht.ptn, ht.level, ht.numcells,
-      ht.count, ht.active, ht.code, ht.m, ht.n, hs1, ht.longcode, ht.hint, ht.maxpos, typeof,
-      cop, trivialArgs]
-  · simp [Genv.find_funct, funct_refineTrivial]
-  rintro t v m' ⟨rfl, rfl, ⟨aw', hm'⟩, hi', hu, hk⟩
-  let st' := refineTrivial ctx L.level split1 st
-  have hh : st'.hint < n := hi'.hint
-  have hcode : st'.longcode < 32768 := refineTrivial_code ctx L.level split1 st hc
-  have hp : st'.hint * 32768 + st'.longcode < 2 ^ 62 := by omega
-  obtain ⟨hdiv, hmod⟩ := divs_mods_32768 hp
-  have hq : (st'.hint * 32768 + st'.longcode) / 32768 = st'.hint := by omega
-  have hr : (st'.hint * 32768 + st'.longcode) % 32768 = st'.longcode := by omega
-  simp only [set_opttemp, seqPost, Post.after, E0_append]
-  wp_step
-  simp only [temps_gss]
-  simp only [seqPost, Post.after, E0_append]
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, temps_gss, typeof, cop]
-  rw [hdiv, hq, repr_unsigned_lr (by omega)]
-  simp only [seqPost, Post.after, E0_append]
-  wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, typeof, cop]
-  rw [temps_gso _ _ (by decide), temps_gss]
-  simp only [typeof, cop]
-  rw [hmod, hr]
-  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hu hk
-  refine ht.update (fun x hx => ?_) (temps_gss _ _ _)
-    (by rw [temps_gso _ _ (by decide), temps_gss])
-    (by
-      rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
-        temps_gso _ _ (by decide), refineTrivial_maxpos]
-      exact ht.maxpos)
-  simp only [args, List.mem_cons, List.mem_nil_iff, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp (config := {decide := true}) only [temps_gso]
 
 end NautyVerified.Proofs.Refine
