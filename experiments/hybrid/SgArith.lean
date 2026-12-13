@@ -81,4 +81,64 @@ theorem addr_m4z (P : BitVec 64) (c : Nat) (h1 : 1 ≤ c) :
     rw [BitVec.ofNat_mul, BitVec.mul_comm]]
   bv_omega
 
+theorem cnt_eq (c : Nat) :
+    (BitVec.setWidth 8 (BitVec.setWidth 64 (BitVec.ofNat 32 c))).toNat &&& 63 = c % 64 := by
+  rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_mod_of_dvd _ (by decide : 2 ^ 6 ∣ 2 ^ 8), Nat.mod_mod_of_dvd _ (by decide : 2 ^ 6 ∣ 2 ^ 64),
+    Nat.mod_mod_of_dvd _ (by decide : 2 ^ 6 ∣ 2 ^ 32)]
+
+theorem cnt_eq64 (c : Nat) : (BitVec.setWidth 8 (BitVec.ofNat 64 c)).toNat &&& 63 = c % 64 := by
+  rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_mod_of_dvd _ (by decide : 2 ^ 6 ∣ 2 ^ 8), Nat.mod_mod_of_dvd _ (by decide : 2 ^ 6 ∣ 2 ^ 64)]
+
+theorem bit_eq (c : Nat) : NautyVerified.Sparse.RefineSg.bit c = (9223372036854775808#64).ushiftRight (c % 64) := rfl
+
+theorem bit_eq0 (c : Nat) (h : c % 64 = 0) : NautyVerified.Sparse.RefineSg.bit c = 9223372036854775808#64 := by
+  rw [bit_eq, h]; rfl
+
+theorem nbit_eq0 (c : Nat) (h : c % 64 = 0) : 9223372036854775807#64 = ~~~NautyVerified.Sparse.RefineSg.bit c := by
+  rw [bit_eq0 c h]; rfl
+
+theorem shr6 (c : Nat) (hc : c < 2 ^ 32) :
+    BitVec.setWidth 64 (BitVec.ofNat 32 c >>> 6) = BitVec.ofNat 64 (c / 64) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt hc, Nat.mod_eq_of_lt (by omega)]
+  try rw [Nat.mod_eq_of_lt (by omega)]
+
+theorem shr6' (c : Nat) (hc : c < 2 ^ 32) :
+    BitVec.setWidth 64 ((BitVec.ofNat 32 c).ushiftRight 6) = BitVec.ofNat 64 (c / 64) := shr6 c hc
+
+theorem sw_add1 (v : BitVec 32) : BitVec.setWidth 32 (BitVec.setWidth 64 v + 1#64) = v + 1#32 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat]
+  have := v.isLt
+  omega
+
+theorem cf64 (a b : BitVec 64) :
+    ((a - b).unsigned != a.unsigned - b.unsigned) = decide (a.toNat < b.toNat) := by
+  simp only [BitVec.unsigned, BitVec.toNat_sub]
+  have := a.isLt; have := b.isLt
+  by_cases h : a.toNat < b.toNat
+  · have : ((2 ^ 64 - b.toNat + a.toNat) % 2 ^ 64 : Nat) = 2 ^ 64 - b.toNat + a.toNat := Nat.mod_eq_of_lt (by omega)
+    simp only [h, decide_true, bne_iff_ne, ne_eq]
+    omega
+  · have : ((2 ^ 64 - b.toNat + a.toNat) % 2 ^ 64 : Nat) = a.toNat - b.toNat := by
+      rw [show 2 ^ 64 - b.toNat + a.toNat = (a.toNat - b.toNat) + 2 ^ 64 by omega, Nat.add_mod_right,
+        Nat.mod_eq_of_lt (by omega)]
+    simp only [h, decide_false, bne_eq_false_iff_eq]
+    omega
+
+theorem pred32 (c : Nat) (h1 : 1 ≤ c) (h2 : c < 2 ^ 32) :
+    BitVec.ofNat 32 c - 1 = BitVec.ofNat 32 (c - 1) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  rw [show (1 : BitVec 32).toNat = 1 from rfl]
+  omega
+
+theorem toNat_ofNat32' (v : Nat) (h : v < 2 ^ 32) : ((BitVec.ofNat 32 v).toNat : Int) = v := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
 end NautyVerified.Hybrid.SgAsm
