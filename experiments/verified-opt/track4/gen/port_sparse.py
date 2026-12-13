@@ -1138,10 +1138,7 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
     ],
     'Track4.Fn.Search.Firstpath.RefView': [
         # spSearchA: refine_sg's memory (RefineMemS): the sparse graph, nausparse.c's statics
-        # (DISPATCH_RENAMES), the canonical store's arrays; doref's contract is not ported yet
-        # (only its frame helpers are used here).
-        ('import Track4.Sp.Fn.Doref\n', 'import Track4.Sp.Fn.Doref.Frame\n',
-         'only the Doref frame helpers are used'),
+        # (DISPATCH_RENAMES), the canonical store's arrays.
         ('GraphAt S.g S.M S.gw ctx.g ⋆', 'SgAt S.g S.gl ctx ⋆', 'the sparse graph (SgAt)'),
         ('open NautyVerified.Spec (SetRep)\n',
          'open NautyVerified.Spec (SetRep)\nopen Track4.SparseDispatch (NausparseAt)\n',
@@ -1164,6 +1161,198 @@ theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
          'the .bss tail after the I/O buffers (dummyfile.0 .. _end) is 0x340 bytes in sparse'),
     ],
 }
+
+
+# HAND__DOREF_FIXES entries for the sparse doref port (spDoref); inserted into gen/port_sparse.py.
+_DR_INIT = (r're:\(initSt C\.lab C\.ptn C\.active C\.numcells\) C\.dnSz',
+           'C.lab C.ptn C.active C.numcells C.dnSz', "RefineMemS takes lab ptn active numcells")
+_DR_RES = ('C.pact C.res C.dnSz', 'C.pact C.res.lab C.res.ptn C.res.active C.res.numcells C.dnSz',
+          "RefineMemS of refine_sg's result")
+_DR_HEAD = ('RefineMem C.ctx C.g C.gw', 'RefineMemS C.ctx C.g C.gl', "refine_sg's memory")
+_DR_BIT = (r're:\bbitTbl\b', 'sparseBit', "refine_sg reads nausparse.c's bit[]")
+_DR_OPEN = ('open Track4.Sparse Track4.Sp.NautyState Track4.Sp.RefineC\n',
+            'open Track4.Sparse Track4.Sp.NautyState Track4.Sp.RefineC\nopen Track4.SparseDispatch (sparseBit NausparseAt)\n',
+            "nausparse.c's bit[]")
+_DOREF_FIXES = {
+ 'Track4.Fn.Doref.Glue': [
+  ('(StackArgs (P.r - 176) P.pact P.pcode P.M P.n ⋆ (A ⋆ B ⋆ Heap ⋆ Junk ⋆ RR P vs ws V)))) :',
+   '(StackArgs (P.r - 176) P.pact P.pcode P.M P.n ⋆ (A ⋆ B ⋆ Heap ⋆ RR P vs ws V)))) :',
+   "RefineSgC's post has no Junk"),
+  ('have hJ : ∀ m\', (A ⋆ B ⋆ Heap ⋆ Junk ⋆ RR P vs ws V) m\' → (Heap ⋆ (A ⋆ B) ⋆ RR P vs ws V) m\' :=\n'
+   '    fun _ h => sep_mono (fun _ h => Heap.absorb (R := A ⋆ B) (P := Junk)\n'
+   '      (dsep_conv (by ac_rfl) h)) (fun _ h => h) h',
+   'have hJ : ∀ m\', (A ⋆ B ⋆ Heap ⋆ RR P vs ws V) m\' → (Heap ⋆ (A ⋆ B) ⋆ RR P vs ws V) m\' :=\n'
+   '    fun _ h => dsep_conv (by ac_rfl) h',
+   "RefineSgC's post has no Junk"),
+ ],
+ 'Track4.Fn.Doref.Proc': [
+  ('import Track4.Sp.Fn.Isautom\n', 'import Track4.Sp.Fn.Search.Spec\n',
+   'sparse_sparseBit_inRom (Fn/Isautom is not ported)'),
+  ('  gw : Nat → BitVec 64\n', '  gl : SgLoc\n', "the sparsegraph's arrays"),
+  ('  d : Nat\n  R : Mem 64 → Prop\n', '  R : Mem 64 → Prop\n', "refproc's depth is refineSgD"),
+  ('namespace Cfg\nvariable (C : Cfg)\n',
+   "namespace Cfg\nvariable (C : Cfg)\n\n/-- `refproc`'s stack depth: `refine_sg`'s. -/\n"
+   "abbrev d (_C : Cfg) : Nat := refineSgD\n", "refproc's depth is refineSgD"),
+  ('noncomputable def res : Hex.GraphIso.Nauty.RefineSt C.n',
+   'noncomputable def res : Hex.GraphIso.Nauty.Sparse.RefineSt C.n', "refine_sg's state"),
+  _DR_INIT, _DR_RES, _DR_HEAD,
+  ('/-- `refproc` satisfies `refine`\'s contract, for every frame and return address. -/\n'
+   'def Ref : Prop :=\n  ∀ (R\' : Mem 64 → Prop) (ra\' : Int64),\n'
+   '    RefineContract (Int64.ofBitVec (BitVec.ofInt 64 C.rp)) C.d C.ctx C.g C.gw C.M C.pl C.pp\n'
+   '      C.level C.pnc C.pcnt C.pact C.pcode C.lab C.ptn C.active C.numcells C.dnSz C.dn R\' ra\'\n',
+   '/-- `refproc` satisfies `refine_sg`\'s contract (`RefineSgC`), for every frame and return\n'
+   'address, and its extra precondition `SRefinePre` holds. -/\n'
+   'def Ref : Prop :=\n  SRefinePre C.n C.level C.lab C.ptn C.active C.numcells ∧\n'
+   '  ∀ (R\' : Mem 64 → Prop) (ra\' : Int64),\n'
+   '    RefineSgC (Int64.ofBitVec (BitVec.ofInt 64 C.rp)) C.ctx C.g C.gl C.M C.pl C.pp\n'
+   '      C.level C.pnc C.pcnt C.pact C.pcode C.lab C.ptn C.active C.numcells C.dnSz C.dn R\' ra\'\n',
+   'refproc through RefineSgC'),
+  ('theorem bit_rom : InRom sparseImage.romMem bitTbl 512 := RomCells.inRom sparse_bitTbl',
+   'theorem bit_rom : InRom sparseImage.romMem sparseBit 512 := Track4.Sp.Search.sparse_sparseBit_inRom',
+   "nausparse.c's bit[]"),
+  _DR_BIT, _DR_OPEN,
+  ('refine call_romInv bit_rom (hC _ refRet)', 'refine call_romInv bit_rom (hC.2 _ refRet)',
+   'Ref is SRefinePre ∧ RefineSgC'),
+  ('hr9, hinvr, hinva, hpre⟩ ⟨hinvr, hinva⟩ ?_', 'hr9, ⟨hinvr, hinva⟩, hpre, hC.1⟩ ⟨hinvr, hinva⟩ ?_',
+   "RefineSgC's pre: RomInv, RefinePre, SRefinePre"),
+  ("rintro os' s' ⟨rfl, hrsp', hdf', hsv, hm'⟩ hinv'", "rintro os' s' ⟨rfl, ⟨hrsp', hdf', hsv, hm'⟩, -⟩ hinv'",
+   "RefineSgC's post also keeps RomInv"),
+ ],
+ 'Track4.Fn.Doref.Proc2': [
+  _DR_BIT, _DR_OPEN,
+  ('SetAt C.pact C.M (initSt C.lab C.ptn C.active C.numcells).active', 'SetAt C.pact C.M C.active',
+   'RefineMemS fields'),
+  ('(GraphAt C.g C.M C.gw C.ctx.g ⋆ CellsAt 4 C.pl (arrInt (initSt C.lab C.ptn C.active C.numcells).lab) C.n ⋆\n'
+   '        CellsAt 4 C.pp (arrInt (initSt C.lab C.ptn C.active C.numcells).ptn) C.n ⋆\n'
+   '        cell 4 C.pnc (initSt C.lab C.ptn C.active C.numcells).numcells ⋆',
+   '(SgAt C.g C.gl C.ctx ⋆ CellsAt 4 C.pl (arrInt C.lab) C.n ⋆\n'
+   '        CellsAt 4 C.pp (arrInt C.ptn) C.n ⋆\n        cell 4 C.pnc C.numcells ⋆',
+   'RefineMemS fields'),
+  ('simp only [XB, XW, Cfg.W0, RefineMem]', 'simp only [XB, XW, Cfg.W0, RefineMemS]', 'RefineMemS'),
+ ],
+}
+_DR_SPEC = '''set_option maxHeartbeats 1000000 in
+/-- **`doref`'s contract** (`invarproc = NULL`), with `refproc` any procedure meeting
+`refine_sg`'s contract `RefineSgC` (for every frame and return address), at its depth
+`refineSgD`: memory goes from `lab ptn active numcells` to `Hx.refine ctx level lab ptn active
+numcells` (`Sparse.refine` at the graph view), `*code` its code, `*qinvar = 0`. -/
+theorem sparse_doref_spec {n : Nat} (ctx : Hex.SparseGraph n) (g : BitVec 64)
+    (gl : SgLoc) (M : Nat) (pl pp : BitVec 64) (level : Nat)
+    (pnc pq pcnt pact pcode : BitVec 64) (lab ptn : Array Nat) (active : Hex.GraphIso.Nauty.VSet n)
+    (numcells : Nat) (snSz sn rp mi ma : Int)
+    (hrp : ∀ (R' : Mem 64 → Prop) (ra' : Int64),
+      RefineSgC (Int64.ofBitVec (BitVec.ofInt 64 rp)) ctx g gl M pl pp level pnc pcnt pact
+        pcode lab ptn active numcells snSz sn R' ra')
+    (R : Mem 64 → Prop) (ra : Int64) :
+    ProcSpec sparseImage sparseDoref ra
+      (fun _ t =>
+        SysV.Call (176 + refineSgD) (Doref.DArgs t.regs.rsp.toBitVec pcnt pact pcode rp mi ma M n ⋆
+          (RefineMemS ctx g gl M pl pp pnc pcnt pact lab ptn active numcells snSz sn ⋆
+            (Owned 4 pcode ⋆ (Owned 4 pq ⋆ (NautilAt ⋆ (Heap ⋆ R)))))) ra t ∧
+        t.regs.rdi.toBitVec = g ∧ t.regs.rsi.toBitVec = pl ∧ t.regs.rdx.toBitVec = pp ∧
+        t.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 level ∧
+        t.regs.r8.toBitVec = pnc ∧ t.regs.r9.toBitVec = pq ∧
+        RomInv sparseImage.romMem sparseBit 512 t ∧
+        RefinePre n M level lab ptn numcells ∧ SRefinePre n level lab ptn active numcells)
+      (fun os t os' s =>
+        let r := Track4.Sp.Hx.refine ctx level lab ptn active numcells
+        os' = os ∧
+        SysV.Ret (176 + refineSgD) (Doref.DArgs t.regs.rsp.toBitVec pcnt pact pcode rp mi ma M n ⋆
+          (RefineMemS ctx g gl M pl pp pnc pcnt pact r.lab r.ptn r.active r.numcells snSz sn ⋆
+            (cell 4 pcode r.longcode ⋆ (cell 4 pq 0 ⋆ (NautilAt ⋆ (Heap ⋆ R)))))) ra t s) := by
+  rintro os t ⟨⟨hal, hdf, hm⟩, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hinv, hpre, hspre⟩
+  have hal' : t.regs.rsp.toBitVec.toNat % 16 = 8 := hal
+  exact eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h3, h4⟩)
+    (Doref.doref_run ⟨n, ctx, g, gl, M, pl, pp, level, pnc, pq, pcnt, pact, pcode, lab, ptn, active,
+      numcells, snSz, sn, rp, mi, ma, R, ra⟩ ⟨hspre, hrp⟩ os t hal' hdf
+      (show refineSgD < 2 ^ 32 by decide) hm
+      ⟨hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ hinv hpre)
+
+end Track4.Sp.Fn
+'''
+_DOREF_FIXES['Track4.Fn.Doref'] = [
+  _DR_INIT, _DR_HEAD, _DR_OPEN,
+  ('(hA : C.Args t) (hrom : t.rom = sparseImage.romMem) (habs : Absent /- port: unmapped dense address -/ 0x40dba0#64 512 t.dmem)',
+   '(hA : C.Args t) (hinv : RomInv sparseImage.romMem sparseBit 512 t)',
+   "refine_sg's RomInv (nausparse.c's bit[])"),
+  ('(Doref.seg_push (C.P t.regs.rsp.toBitVec) t _ vs ws rfl hb3) ⟨hrom, habs⟩ ?_',
+   '(Doref.seg_push (C.P t.regs.rsp.toBitVec) t _ vs ws rfl hb3) hinv ?_', 'RomInv'),
+  (r"re:^set_option maxHeartbeats 1000000 in\n/-- \*\*`doref`'s contract\*\*.*?^end Track4\.Sp\.Fn\n",
+   _DR_SPEC, 'the contract over RefineSgC at depth refineSgD'),
+]
+
+HAND_FIXES.update(_DOREF_FIXES)
+
+
+# (spDoref) maketargetcell over targetcell_sg (TargetcellSgC, Sp/Lib/Target.lean's shim):
+# sparse graph, reservation 112 + targetcellSgD (= 264), result via sparse_targetcell_lt.
+_MT_SPEC = '''
+/-- **`maketargetcell` in the sparse image** with the dispatch bundle's `targetcell_sg`
+(`hD.targetcell`, `TargetcellSgC` at `targetcellSgA`), reservation `112 + targetcellSgD`. -/
+theorem sparse_maketargetcell_spec {UA : Prop}
+    (hD : Track4.SparseDispatch.SparseDispatchBundle UA) {n : Nat} (G : Hex.SparseGraph n)
+    (sg : BitVec 64) (L : SgLoc) (lab ptn : BitVec 64) (labv ptnv : Array Nat)
+    (level tcLevel : Nat) (dg hint : Int) (tcell : BitVec 64) (tw : Nat → BitVec 64)
+    (psz ppos : BitVec 64) (sz pos : Int) (M : Nat) (snSz sn : Int) (R : Mem 64 → Prop)
+    (ra : Int64) :
+    maketargetcellContract G sg L lab ptn labv ptnv level tcLevel dg hint tcell tw psz ppos sz
+      pos M snSz sn R ra :=
+  maketargetcell_of_targetcell (fun G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra =>
+    hD.targetcell G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra)
+    G sg L lab ptn labv ptnv level tcLevel dg hint tcell tw psz ppos sz pos M snSz sn R ra
+
+end Track4.Sp.Fn
+'''
+_MTC_FIXES = {'Track4.Fn.Maketargetcell': [
+  (r're:rows : Array \(VSet n\)', 'rows : Hex.SparseGraph n', 'the sparse graph'),
+  (r're:\bgw : Nat → BitVec 64', 'gw : SgLoc', "the sparsegraph's arrays"),
+  ('GraphAt g M gw rows', 'SgAt g gw rows', 'the sparse graph (SgAt)'),
+  ('GraphAt c.g c.M c.gw c.rows', 'SgAt c.g c.gw c.rows', 'the sparse graph (SgAt)'),
+  ('Absent naugraphBit 512', 'Absent nautilBit 512',
+   "targetcell_sg's contract reads no bit[]: the slot keeps nautil.c's"),
+  (r're:\b312\b', '264', 'reservation 112 + targetcellSgD'),
+  (r're:\b200\b', '152', "targetcell_sg's depth targetcellSgD"),
+  ('open Track4.Fn.Fmptn (', 'open Track4.Sp.Fn.Fmptn (', 'the ported Fmptn helpers'),
+  ('open Track4.Sparse Track4.Sp.NautyState\n',
+   'open Track4.Sparse Track4.Sp.NautyState\nopen Track4.SparseDispatch (NausparseAt)\n',
+   "nausparse.c's statics"),
+  ('TArgs (', 'TArgsS (', "targetcell_sg's memory"),
+  ('  unfold TArgs Reserve\n', '  rw [TArgsS_heap]; unfold Reserve\n', "TArgsS's HeapS is Heap"),
+  ('  unfold TArgs Reserve TRest MOwn at h\n', '  rw [TArgsS_heap] at h; unfold Reserve TRest MOwn at h\n',
+   "TArgsS's HeapS is Heap"),
+  (r're:^set_option maxRecDepth 100000 in\ntheorem c52a0 .*?^  decide\n',
+   '/-- `targetcellA` is `targetcell_sg`\'s entry. -/\n'
+   'theorem targetcellA_entry : Int64.ofBitVec (BitVec.ofInt 64 targetcellA) =\n'
+   '    Int64.ofInt targetcellSgA := by decide\n', "targetcell_sg's entry (TargetcellSgC)"),
+  (r're:^theorem maketargetcell_of_targetcell\n    \(htc : .*?, hab1, hab2, hb, htcM, x, hx, hlx⟩\n',
+   'theorem maketargetcell_of_targetcell\n'
+   '    (htc : ∀ {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)\n'
+   '      (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)\n'
+   '      (snSz sn : Int) (R : Mem 64 → Prop) (ra : Int64),\n'
+   '      TargetcellSgC (Int64.ofInt targetcellSgA) G sg L lab ptn labv ptnv level tcLevel hint M\n'
+   '        snSz sn R ra)\n'
+   '    {n : Nat} (rows : Hex.SparseGraph n) (g : BitVec 64) (gw : SgLoc) (lab ptn : BitVec 64)\n'
+   '    (labv ptnv : Array Nat) (level tcLevel : Nat) (dg hint : Int) (tcell : BitVec 64)\n'
+   '    (tw : Nat → BitVec 64) (psz ppos : BitVec 64) (sz pos : Int) (M : Nat) (dnSz dn : Int)\n'
+   '    (R : Mem 64 → Prop) (ra : Int64) :\n'
+   '    maketargetcellContract rows g gw lab ptn labv ptnv level tcLevel dg hint tcell tw psz ppos sz\n'
+   '      pos M dnSz dn R ra := by\n'
+   '  intro os t ⟨hcall, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hrom, hab2, hb, htcM, hperm, hcnt⟩\n'
+   '  have hab1 := hab2\n',
+   'targetcell_sg through TargetcellSgC; nontrivial cell as bcount < n'),
+  ('have hti := NautyVerified.Spec.Bestcell.targetcell_mem ⟨rows⟩ labv ptnv level tcLevel hint\n'
+   '    hok.ptnSize hok.ptnLast hb.hintlt hx hlx',
+   'have hti := Track4.Sp.NautyState.sparse_targetcell_lt rows labv ptnv level tcLevel hint hperm\n'
+   '    hok.ptnSize hok.ptnLast hcnt', "Sparse.targetcell's result opens a cell"),
+  ('generalize hi : Hex.GraphIso.Nauty.targetcell ⟨rows⟩ labv ptnv level tcLevel hint = i at hti',
+   'generalize hi : Hex.GraphIso.Nauty.Sparse.targetcell (.ofGraph rows) labv ptnv level tcLevel\n'
+   '    hint = i at hti', "TargetcellSgC's result"),
+  ('hs.rcx, hs.r8, hs.rom.trans hrom, hs.abs1, hb⟩,', 'hs.rcx, hs.r8, hb⟩,', "TargetcellSgC's pre"),
+  ('simp only [Hex.GraphIso.Nauty.maketargetcell, hi]',
+   'simp only [Track4.Sp.Hx.maketargetcell, Track4.Sp.Hx.targetcell, hi]', 'Hx.maketargetcell'),
+  (r're:\nend Track4\.Sp\.Fn\n\Z', _MT_SPEC, 'the bundle instance'),
+]}
+HAND_FIXES.update(_MTC_FIXES)
 
 
 # The sparse model layer (spModel; see proof/Track4/Sp/Fn/Search/PORT-NOTES.md): the dense
@@ -1217,6 +1406,8 @@ MODEL_FIXES = [
 # with --force (use --stdout/--diff to compare).
 HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4.Lib.Dispatch',
                    'Track4.Lib.Refine',
+                   # spDoref: maketargetcell's contract over targetcell_sg (shim, not a port)
+                   'Track4.Lib.Target',
                    'Track4.Fn.Search.Spec',
                    # spSearchA: the search's sparse pure layer (PORT-NOTES section 5)
                    'Track4.Fn.Search.SInv', 'Track4.Fn.Search.Sweep', 'Track4.Fn.Search.Emit',

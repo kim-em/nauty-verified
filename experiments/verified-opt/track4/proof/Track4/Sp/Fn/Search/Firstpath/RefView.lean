@@ -1,6 +1,6 @@
 import Track4.Sp.Fn.Search.Firstpath.Refcall
 import Track4.Sp.Fn.Search.SInv
-import Track4.Sp.Fn.Doref.Frame
+import Track4.Sp.Fn.Doref
 
 /-!
 # The statics as `doref` sees them
