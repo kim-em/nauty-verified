@@ -1785,3 +1785,109 @@ Both guards print "Full C proof passed". The sparse `candidateCertified` depends
 Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align` lines).
 The guarded sparse ELF is byte-identical to the measured `vb` build. `c_guard.py` now defaults
 to `--sparse sgscan`.
+
+## Round after sgscan
+
+### Profile at clpair and sgscan
+
+One pass over the 149 corpus, Mcycles, via `counters/profile.py`. The CompCert ELFs are the
+guarded `clpair` dense and `sgscan` sparse. gcc is `gcc -O2` of the same `c/opt` sources with
+the verified `nv_io.c` and the same shim (`.lake/gcc/build2.sh`). gcc inlines `refine_trivial`
+into `refine`, `bestcell` into `targetcell`, and the sparse helpers into their callers.
+
+| Dense function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 35686 | 31888 |
+| refine + refine_trivial | 22693 | 20854 |
+| bestcell (gcc: in targetcell) | 7233 | 6169 |
+| isautom | 3101 | 2637 |
+| nv_write + nv_read | 769 | 580 |
+
+| Sparse function | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 10882 | 9001 |
+| refine_sg + hits + trivhits + sortints | 5669 | 4685 |
+| bestcell_sg + count (gcc: in targetcell_sg) | 1838 | 1483 |
+| nv_write | 938 | 678 |
+| cheapautom_sg + isautom_sg | 733 | 630 |
+
+### nv_write (measured, not taken)
+
+`nv_write` is 8.6% of sparse cycles. Two forms, against the sgscan/clpair guards, 5 rounds,
+total / paired geomean:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| qa | emit loop: one division (`w = v / 10; putc('0' + (v - w * 10)); v = w;`) | 1.008 / 1.010 | 1.008 / 1.009 (sparse) |
+| qb | qa, plus a one-digit fast path | 1.007 / 1.010 | 1.008 / 1.010 (sparse), 1.001 / 1.004 (dense) |
+
+CompCert already merges `w % 10` and `w / 10` into one multiply in the first loop. What is left
+is the call per byte into the trusted shim.
+
+### Two-member cells in bestcell: `bcpair` (41d9183, guarded)
+
+For each nontrivial cell `v2`, `bestcell` builds the cell's set in `workset`, finds its word
+window, and tests every earlier cell's representative row over that window. For a two-member
+cell `{lab[i], lab[i+1]}` (`ptn[i+1] <= level`), `bcpair` skips all of that:
+
+```c
+i = workperm[v2];
+if (ptn[i+1] <= level)
+{
+    wlo = lab[i];
+    wn = lab[i+1];
+    for (v1 = 0; v1 < v2; ++v1)
+    {
+        gp = GRAPHROW(g,lab[workperm[v1]],m);
+        if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn)) { ++bucket[v1]; ++bucket[v2]; }
+    }
+}
+else { /* the window path as before */ }
+```
+
+A row splits `{a, b}` (meets it and does not contain it) exactly when it holds one of `a`, `b`
+and not the other. This needs no distinctness: if `a = b` the two tests agree, and the set
+`{a}` is never split either. `wlo` and `wn` are reused as the two members, and the if/else
+form avoids `continue`. There are no new identifiers or temporaries.
+
+Against the clpair dense guard (5 rounds, total / paired geomean, 214/214 outputs identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| bpair (`continue` form, measured) | 1.112 / 1.047 | 1.109 / 1.050 | 1.096 / 1.020 |
+| bsm4 (members tested by a loop, cells up to 4) | 1.082 / 1.020 | 1.071 / 1.015 | 1.071 / 0.976 |
+| bctri (bcpair plus three-member cells) | 1.122 / 1.049 | 1.123 / 1.053 | 1.120 / 1.024 |
+| **bcpair (guarded ELF)** | 1.112 / 1.047 | 1.112 / 1.052 | 1.126 / 1.090 |
+
+`bctri` adds only 1% over `bcpair`, so it is not proved.
+
+The proof:
+
+- `Proofs/Bestcell/PairB.lean`:
+  - `pairCell_test`: for `W = worksetOf lab s (s+1)`, the condition `¬ W.interIsEmpty r ∧ ¬ W.subset r` is
+    `r.mem lab[s] ≠ r.mem lab[s+1]`.
+  - `wp_testB`: two `eval_isElement`s on the row and the `!=`.
+  - `wp_pairB` and `wp_pairsB`: the `v1` loop as the fold of `rowStep` over `W`, like `wp_pairs`.
+- `Rows.lean`:
+  - The old body is `wp_rowWin`.
+  - `wp_rowBody` evaluates `ptn[i+1]`. `i+1 < n` because `i` starts a nontrivial cell and `ptn[n-1] <= level`.
+  - `cellEnd_pair` gives `cellEnd = i+1` on the pair path.
+  - The fact that each start has `level < ptn[start]` now comes down from `wp_starts` (`mem_starts`).
+- The bestcell allocation certificate was re-checked from its new snapshot with no change to the
+  bounds.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-bp-dense/dense` | `110f38beacfd02b7845e4ab229aaa3a0e887ba6cdc8aa047f0166a31b3a833f0` |
+| `.lake/guard-bp-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` (= sgscan) |
+
+Both guards print "Full C proof passed", with `candidateCertified` depending on [propext,
+Classical.choice, Quot.sound], and the alignment check passes (76 and 96 lines). The guarded dense
+ELF is byte-identical to the measured `bcpair` build. `c_guard.py` now defaults to
+`--candidate bcpair`.
+
+Guard logs are now written by `.lake/tools/guards.sh TAG`. It refuses to start if any of
+`.lake/guard-TAG-{dense,sparse}` or their logs exist, and makes the logs read-only when done.
+The per-tag scripts are retired, and all existing guard logs are read-only. `guard-sv-dense.log`
+had already been overwritten by a later usage error, so the sgscan dense evidence is
+`guard-d8-dense.log`, whose ELF is byte-identical.
