@@ -225,6 +225,14 @@ import Audit
 #audit NautyVerified.Hybrid.frameExternal_eq
 #audit NautyVerified.Hybrid.densenauty_frame_asm_correct
 #audit NautyVerified.Hybrid.external_frame_correct
+#audit NautyVerified.Hybrid.densenauty_track2_shim_calls_ok
+#audit NautyVerified.Hybrid.densenauty_track2_reference_exists
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_shim_calls_ok
+#audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_reference_exists
+#audit NautyVerified.Statement.densenauty_shim_calls_ok
+#audit NautyVerified.Statement.densenauty_reference_exists
+#audit NautyVerified.Statement.sparsenauty_shim_calls_ok
+#audit NautyVerified.Statement.sparsenauty_reference_exists
 LEAN
 )
 if [[ $route_a = 1 ]]; then

@@ -54,7 +54,35 @@ theorem densenauty_track2_correct
     {ins : List _root_.Int} (hins : Encodes G ins) {beh : program_behavior}
     (runs : program_behaves track2Semantics beh) (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
-  densenauty_frame_asm_correct G hn hmax hk hins runs input
+  (densenauty_frame_asm_correct G hn hmax hk hins runs input).imp fun _ h => ⟨h.1, h.2.1⟩
+
+/-- Every behaviour of the track-2 program consistent with `ins` calls the shim only
+    as it accepts: `nv_sysread(nv_inbuf, NV_CAP)` and `nv_syswrite(nv_outbuf, len)`
+    with `0 ≤ len ≤ NV_CAP`. -/
+theorem densenauty_track2_shim_calls_ok
+    {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : Encodes G ins) :
+    ∀ beh, program_behaves track2Semantics beh → Consistent ins beh →
+      ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧
+        SysOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf t := by
+  intro beh runs input
+  obtain ⟨t, h1, -, h3⟩ := densenauty_frame_asm_correct G hn hmax hk hins runs input
+  exact ⟨t, h1, h3⟩
+
+/-- Non-vacuity: for every input text `s` of `ins` and every way `cs` that `read(2)`
+    can deliver it, the track-2 program has a behaviour that terminates with 0, agrees
+    with `cs` (so is consistent with `ins`), and writes the expected output. -/
+theorem densenauty_track2_reference_exists
+    {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : Encodes G ins) :
+    ∀ s cs, InputText ins s → Chunks s cs → ∃ t,
+      program_behaves track2Semantics (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      (inRun ⟨Cells.none, cs⟩ t).isSome ∧
+      Consistent ins (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      writes t = render (expected G) := by
+  intro s cs hs hc
+  obtain ⟨t, h1, h2, h3, -, h5⟩ := densenauty_frame_asm_reference G hn hmax hk hins s cs hs hc
+  exact ⟨t, h1, h2, h3, h5⟩
 
 /-- The bridge conjunct for `refine_trivial`, of the shape of `Abi.cells_bridge`: every
     CompCert Asm step from the entry of the external `refine_trivial` is realized by every

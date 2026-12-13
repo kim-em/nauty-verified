@@ -49,8 +49,23 @@ theorem densenauty_frame_asm_correct
     {ins : List _root_.Int} (hins : Encodes G ins) {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config frameCalls externalTarget) beh)
     (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) ∧
+      SysOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf t := by
   rw [frameCalls_eq (fun _ => 0)] at runs
   exact densenauty_external_asm_correct _ G hn hmax hk hins runs input
+
+/-- Non-vacuity with the arbitrary-frame contract: for every input text and chunking,
+    the compiled program has a terminating behaviour consistent with the input that
+    writes the expected output and calls the shim only as it accepts. -/
+theorem densenauty_frame_asm_reference
+    {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
+    {ins : List _root_.Int} (hins : Encodes G ins) :
+    ∀ s cs, InputText ins s → Chunks s cs → ∃ t,
+      program_behaves (X86.Asm.semantics Build.config frameCalls externalTarget)
+        (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      (inRun ⟨Cells.none, cs⟩ t).isSome ∧ Consistent ins (.Terminates t (Lib.Integers.Int.repr .Z0)) ∧
+      SysOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf t ∧ writes t = render (expected G) := by
+  rw [frameCalls_eq (fun _ => 0)]
+  exact densenauty_external_asm_reference _ G hn hmax hk hins
 
 end NautyVerified.Hybrid

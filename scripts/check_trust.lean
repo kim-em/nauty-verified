@@ -49,10 +49,14 @@ def endToEndTheorems : List Name := [
 def hybridTheorems : List Name := [
   `NautyVerified.Hybrid.densenauty_track2,
   `NautyVerified.Hybrid.densenauty_track2_correct,
+  `NautyVerified.Hybrid.densenauty_track2_shim_calls_ok,
+  `NautyVerified.Hybrid.densenauty_track2_reference_exists,
   `NautyVerified.Hybrid.Abi.leaf_bridge,
   `NautyVerified.Hybrid.Abi.external_bridge,
   `NautyVerified.Hybrid.Sparse.sparsenauty_track2,
   `NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct,
+  `NautyVerified.Hybrid.Sparse.sparsenauty_track2_shim_calls_ok,
+  `NautyVerified.Hybrid.Sparse.sparsenauty_track2_reference_exists,
   `NautyVerified.Hybrid.Sparse.leaf_bridge]
 
 structure Walk where
