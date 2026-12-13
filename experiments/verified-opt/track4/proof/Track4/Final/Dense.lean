@@ -5,6 +5,7 @@ import Track4.Fn.Search.Othernode.LeafFull
 import Track4.Fn.Search.Othernode.LeafFull2
 import Track4.Fn.EmitGenerator
 import Track4.Fn.DenseDispatch
+import Track4.Dense.Load
 
 /-!
 # The dense end-to-end theorem, from the search contracts
@@ -41,5 +42,11 @@ of at least `denseStackNeed n` bytes, always exits 0 having written exactly `exp
 theorem dense_correct : DenseCorrect denseImage Track4.Fn.Harness.Top.denseStackNeed :=
   dense_correct_of_leaves Track4.Search.Othernode.oleaf_first_full
     Track4.Search.Othernode.oleaf_full2
+
+/-- The same theorem stated about the ELF's bytes: `load` (the trusted ELF loader model) accepts
+`denseElf`, the exact bytes of the measured binary, and the image it produces is correct. -/
+theorem dense_elf_correct : ∃ img, load denseElf denseSplits = .ok img ∧
+    DenseCorrect img Track4.Fn.Harness.Top.denseStackNeed :=
+  ⟨denseImage, dense_load, dense_correct⟩
 
 end Track4.Final
