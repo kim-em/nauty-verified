@@ -18,25 +18,25 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Source
 
 namespace Block
-def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 160
-def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 106
-def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 210
-def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 1
-def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 107
-def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 53
-def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 131
-def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 78
-def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 81
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 292
-def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 205
-def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 30
-def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 48
-def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 180
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 240
-def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 138
-def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 289
+def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 1
+def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 110
+def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 54
+def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 163
+def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 29
+def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 136
+def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 53
+def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 162
+def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 121
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 243
+def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 65
+def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 190
+def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 211
+def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 102
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 353
+def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 19
+def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 240
 /-- `nv_sg_e0`, the one-int `e` passed when the graph has no edges. -/
-def nvSgE0 : Common.Values.block := PArith.BinPos.Pos.of_nat 84
+def nvSgE0 : Common.Values.block := PArith.BinPos.Pos.of_nat 125
 end Block
 
 kernel_rfl find_work2 :

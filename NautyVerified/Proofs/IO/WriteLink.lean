@@ -19,13 +19,13 @@ open NautyVerified.Proofs.IO.PutAux
 
 namespace OutBlock
 /-- `nv_syswrite`'s block in the dense program. -/
-def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 237
+def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 298
 /-- `nv_outbuf`'s block in the dense program. -/
-def denseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 270
+def denseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 228
 /-- `nv_syswrite`'s block in the sparse program. -/
-def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 211
+def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 357
 /-- `nv_outbuf`'s block in the sparse program. -/
-def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 343
+def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 283
 end OutBlock
 
 kernel_rfl dense_find_sw :

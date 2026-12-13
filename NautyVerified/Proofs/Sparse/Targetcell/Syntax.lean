@@ -18,9 +18,9 @@ open NautyVerified.Source
 
 namespace Block
 /-- nausparse.c's static `bestcell_sg`. -/
-def bestcell : Common.Values.block := PArith.BinPos.Pos.of_nat 272
+def bestcell : Common.Values.block := PArith.BinPos.Pos.of_nat 304
 /-- nausparse.c's `targetcell_sg`. -/
-def targetcell : Common.Values.block := PArith.BinPos.Pos.of_nat 331
+def targetcell : Common.Values.block := PArith.BinPos.Pos.of_nat 280
 end Block
 
 kernel_rfl find_bestcell :

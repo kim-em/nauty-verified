@@ -20,11 +20,11 @@ namespace Block
 def nextelement : Common.Values.block := PArith.BinPos.Pos.of_nat 13
 def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 292
 /-- naugraph.c's static `refine_trivial`, `refine`'s outlined trivial-splitter pass. -/
-def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 202
+def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 308
 /-- nautil.c's static `bit[64]`. -/
 def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 221
 /-- naugraph.c's `refine_cells`, `refine`'s outlined nontrivial-splitter cell loop. -/
-def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 26
+def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 162
 end Block
 
 kernel_rfl find_nextelement :

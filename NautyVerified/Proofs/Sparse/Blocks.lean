@@ -21,20 +21,20 @@ open NautyVerified.Source
 abbrev sge : genv := globalenv sparse.locals
 
 namespace Block
-def vmark1 : Common.Values.block := PArith.BinPos.Pos.of_nat 197
-def vmark1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 27
-def vmark1Val : Common.Values.block := PArith.BinPos.Pos.of_nat 134
-def preparemarks1 : Common.Values.block := PArith.BinPos.Pos.of_nat 220
-def work1 : Common.Values.block := PArith.BinPos.Pos.of_nat 185
-def work1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 52
-def free : Common.Values.block := PArith.BinPos.Pos.of_nat 259
-def zalloc : Common.Values.block := PArith.BinPos.Pos.of_nat 159
-def malloc : Common.Values.block := PArith.BinPos.Pos.of_nat 281
-def allocError : Common.Values.block := PArith.BinPos.Pos.of_nat 45
-def isautom : Common.Values.block := PArith.BinPos.Pos.of_nat 91
-def testcanlab : Common.Values.block := PArith.BinPos.Pos.of_nat 312
-def updatecan : Common.Values.block := PArith.BinPos.Pos.of_nat 147
-def init : Common.Values.block := PArith.BinPos.Pos.of_nat 64
+def vmark1 : Common.Values.block := PArith.BinPos.Pos.of_nat 77
+def vmark1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 185
+def vmark1Val : Common.Values.block := PArith.BinPos.Pos.of_nat 16
+def preparemarks1 : Common.Values.block := PArith.BinPos.Pos.of_nat 336
+def work1 : Common.Values.block := PArith.BinPos.Pos.of_nat 109
+def work1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 213
+def free : Common.Values.block := PArith.BinPos.Pos.of_nat 266
+def zalloc : Common.Values.block := PArith.BinPos.Pos.of_nat 161
+def malloc : Common.Values.block := PArith.BinPos.Pos.of_nat 288
+def allocError : Common.Values.block := PArith.BinPos.Pos.of_nat 46
+def isautom : Common.Values.block := PArith.BinPos.Pos.of_nat 133
+def testcanlab : Common.Values.block := PArith.BinPos.Pos.of_nat 230
+def updatecan : Common.Values.block := PArith.BinPos.Pos.of_nat 28
+def init : Common.Values.block := PArith.BinPos.Pos.of_nat 148
 end Block
 
 kernel_rfl find_vmark1 :
