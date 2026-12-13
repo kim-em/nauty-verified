@@ -8,10 +8,10 @@ The tail of a distance split with more than two fragments (`Count.tail … true 
 (1399-1405, 1520-1522), the later fragments (`fragStep`, the loop `L40bfee` 1411-1473 with the
 run loop `L40c085` 1452-1456/1445-1451), `replace` (1474-1506, 1517-1519).
 
-Program points: `DK` (`sortindirect`'s entry), `DR` (1383, back from it), `FH` (1411, the loop
-head: `DQ` is `DM` but slot `0x24`, which holds `-1`/`nactive` on the first entry), `RH` (1452,
-the run loop at `k`), `RE` (1457, the run ended at `k`), `S1507` (a singleton fragment), `FJ`
-(1470), `FX` (1474, the loop's exit).
+Program points: `DK` (`sortindirect`'s entry), `DR` (1383, back from it), `DtFH` (1411, the loop
+head: `DQ` is `DM` but slot `0x24`, which holds `-1`/`nactive` on the first entry), `DtRH` (1452,
+the run loop at `k`), `DtRE` (1457, the run ended at `k`), `S1507` (a singleton fragment), `FJ`
+(1470), `DtFX` (1474, the loop's exit).
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -218,7 +218,7 @@ structure FRegs (P : RP) (first last : Nat) (bp : Option Nat) (bs : Nat) (V : BV
 
 /-- **The fragment loop's head `L40bfee` (1411)** at `st = (s, bigpos, bigsize, k)`:
 `ebx = k`, `rsi = queue.size`. -/
-structure FH (t : MachineData) (P : RP) (first last : Nat)
+structure DtFH (t : MachineData) (P : RP) (first last : Nat)
     (st : RefineSt P.n × Option Nat × Nat × Nat) (V : BV) (m : MachineData) : Prop where
   dq : DQ t P st.1 V m
   fr : FRegs P first last st.2.1 st.2.2.1 V m
@@ -227,7 +227,7 @@ structure FH (t : MachineData) (P : RP) (first last : Nat)
 
 /-- **The run loop `L40c085` (1452)** of the fragment from `l` with key `w`, at `k`:
 `rdx = k`, `eax = l`, `r10d = w`, `r9 = &lab[l]`, `rsi = r11d = ` its queue place. -/
-structure RH (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l w k : Nat)
+structure DtRH (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l w k : Nat)
     (s : RefineSt P.n) (V : BV) (m : MachineData) : Prop where
   dm : DM t P s V m
   fr : FRegs P first last bp bs V m
@@ -239,7 +239,7 @@ structure RH (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs
   r11 : m.regs.r11.toBitVec.setWidth 32 = BitVec.ofNat 32 (s.queue.size - 1)
 
 /-- **The run's end `L40c092` (1457)**, the run `[l, k]`: `ebx = k`. -/
-structure RE (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l k : Nat)
+structure DtRE (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l k : Nat)
     (s : RefineSt P.n) (V : BV) (m : MachineData) : Prop where
   dm : DM t P s V m
   fr : FRegs P first last bp bs V m
@@ -268,7 +268,7 @@ structure FJ (t : MachineData) (P : RP) (first last : Nat)
   rsi : m.regs.rsi.toBitVec = BitVec.ofNat 64 (st.1.queue.size - 1)
 
 /-- **The loop's exit (1474)**: `ebp = bigpos`. -/
-structure FX (t : MachineData) (P : RP) (first last : Nat) (s : RefineSt P.n) (bp : Option Nat)
+structure DtFX (t : MachineData) (P : RP) (first last : Nat) (s : RefineSt P.n) (bp : Option Nat)
     (V : BV) (m : MachineData) : Prop where
   dm : DM t P s V m
   rbp : m.regs.rbp.toBitVec.setWidth 32 = BitVec.ofInt 32 (bpI bp)

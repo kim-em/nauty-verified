@@ -26,7 +26,7 @@ set_option linter.unusedSimpArgs false
 /-- **Before the loop (1402, 1520, 1406)**: the state `dtS` (`v2` queued) but slot `0x24`, which
 holds `bpI bp`; slot `0x28` (low half) = `bs`, `ebx = v3 - 1`, `eax = nactive + 1`,
 `r11d = v2 - first`. -/
-structure E1 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last : Nat)
+structure DtE1 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last : Nat)
     (bp : Option Nat) (bs : Nat) (V : BV) (m : MachineData) : Prop where
   dq : DQ t P (dtS σ v2 v3 last) V m
   s24 : BitVec.ofInt 32 (V.fr .s24) = BitVec.ofInt 32 (bpI bp)
@@ -90,9 +90,9 @@ theorem dt_1383 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => ∃ V',
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1520 1555) ∧ v2 - first < v3 - v2 ∧
-          E1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' m'.data) ∨
+          DtE1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' m'.data) ∨
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1402 1555) ∧ ¬ v2 - first < v3 - v2 ∧
-          E1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' m'.data))
+          DtE1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' m'.data))
       ⟨m, refineSgProg.toExecutable.addrOf 1383⟩ := by
   have hm := hR.at_.mem
   have hrsp := hR.at_.mach.rsp
@@ -350,7 +350,7 @@ theorem dt_1383 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last
     · simp only [setF, ↓reduceIte, pk_ofInt32_nat]
   have hfrok : FrOk t P V'.fr := by
     rw [hfr']; exact pk_frOk hR.at_.fr .s28 _ (by decide)
-  have hE : E1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' s3 := by
+  have hE : DtE1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V' s3 := by
     refine ⟨⟨⟨⟨by rw [g1]; exact hrsp, by rw [g2]; exact hR.at_.mach.df,
       ⟨by rw [g3]; exact hR.at_.mach.rom.1, hab3'⟩⟩, hfrok, hm3'⟩, hrep,
       by rw [← hV']; exact hR.hits, by rw [cne _ (by decide)]; exact hsp.code, hR.lc,

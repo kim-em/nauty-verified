@@ -10,7 +10,7 @@ first and the second fragment (the two `if`s of `install2`); `niL k` = the secon
 starts loop (982-997) after positions `[v2, k)`. `ni_fin1`/`ni_fin2`: `finish` when the cell is
 one or two fragments.
 
-Points: `IS` (627-640: `NlM` + `IRg`), `IS4` (633-640: `rcx = 4 v2`), `IL` (the loop head 992),
+Points: `IS` (627-640: `NlM` + `IRg`), `IS4` (633-640: `rcx = 4 v2`), `NiIL` (the loop head 992),
 `ID` (655-747: after `numcells`/`ptn`; `rax = &ACTIVE[nactive]`).
 -/
 
@@ -242,7 +242,7 @@ structure IS4 (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (s : RefineSt
   rcx : m.regs.rcx.toBitVec = BitVec.ofNat 64 (4 * v2)
 
 /-- **The starts loop's head `L40b998` (992)** at `k`: `rax = &lab[k]`, `rdi = &lab[v3]`. -/
-structure IL (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (b : RefineSt P.n)
+structure NiIL (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (b : RefineSt P.n)
     (first last : Nat) (st : MinSt) (k : Nat) (V : BV) (m : MachineData) : Prop where
   is : IS4 t P T i { niH b first st with cellstart := niL b first st k } first st.2.1 st.2.2.2.1
     last V m

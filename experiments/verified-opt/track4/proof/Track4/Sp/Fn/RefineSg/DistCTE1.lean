@@ -1,7 +1,7 @@
 import Track4.Sp.Fn.RefineSg.DistCTE
 
 /-!
-# `TailSeg`, part E1: 1411-1422 (`ptn[k] = level`, `MASH(k)`, `++*numcells`)
+# `TailSeg`, part DtE1: 1411-1422 (`ptn[k] = level`, `MASH(k)`, `++*numcells`)
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -24,7 +24,7 @@ set_option maxHeartbeats 12000000 in
 /-- **1411-1422**: `ptn[k] = level`, `MASH(k)`, `++*numcells`; to 1423. -/
 theorem dt_1411 (t : MachineData) (P : RP) (first last : Nat)
     (s : RefineSt P.n) (bp : Option Nat) (bs k : Nat) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hH : FH t P first last (s, bp, bs, k) V m) (hk : k + 1 < last) (hln : last ≤ P.n)
+    (hH : DtFH t P first last (s, bp, bs, k) V m) (hk : k + 1 < last) (hln : last ≤ P.n)
     (hps : s.ptn.size = P.n) (hqn : s.queue.size < P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1423 1555) ∧ ∃ V',

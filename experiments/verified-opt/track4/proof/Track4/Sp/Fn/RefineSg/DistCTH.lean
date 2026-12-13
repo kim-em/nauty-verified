@@ -129,18 +129,18 @@ set_option maxHeartbeats 12000000 in
 /-- **1452-1456, 1445-1451**: one step of the run loop. -/
 theorem dt_1452 (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l w k : Nat)
     (s : RefineSt P.n) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hR : RH t P first last bp bs l w k s V m) (hk : k + 1 < last) (hln : last ≤ P.n)
+    (hR : DtRH t P first last bp bs l w k s V m) (hk : k + 1 < last) (hln : last ≤ P.n)
     (hl : l ≤ k) (hlab : s.lab[k + 1]! < P.n) (hcs : s.cellstart.size = P.n)
     (hw : w ≤ P.n) (hh : s.hits[s.lab[k + 1]!]! ≤ P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' =>
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1457 1555) ∧
-          s.hits[s.lab[k + 1]!]! ≠ w ∧ ∃ V', RE t P first last bp bs l k s V' m'.data) ∨
+          s.hits[s.lab[k + 1]!]! ≠ w ∧ ∃ V', DtRE t P first last bp bs l k s V' m'.data) ∨
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1457 1555) ∧
-          s.hits[s.lab[k + 1]!]! = w ∧ last - 1 ≤ k + 1 ∧ ∃ V', RE t P first last bp bs l (k + 1)
+          s.hits[s.lab[k + 1]!]! = w ∧ last - 1 ≤ k + 1 ∧ ∃ V', DtRE t P first last bp bs l (k + 1)
             { s with cellstart := s.cellstart.set! s.lab[k + 1]! l } V' m'.data) ∨
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1452 1555) ∧
-          s.hits[s.lab[k + 1]!]! = w ∧ k + 1 < last - 1 ∧ ∃ V', RH t P first last bp bs l w (k + 1)
+          s.hits[s.lab[k + 1]!]! = w ∧ k + 1 < last - 1 ∧ ∃ V', DtRH t P first last bp bs l w (k + 1)
             { s with cellstart := s.cellstart.set! s.lab[k + 1]! l } V' m'.data))
       ⟨m, refineSgProg.toExecutable.addrOf 1452⟩ := by
   have hD := hR.dm

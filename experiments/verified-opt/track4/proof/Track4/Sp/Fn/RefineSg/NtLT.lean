@@ -67,7 +67,7 @@ variable [WellFormedLayout refineSgProg]
 theorem lt_main (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
     (first v2 v3 last : Nat) (V : BV) (m : MachineData)
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j) (hF : Fixed t P)
-    (hR : TR t P T i σ first v2 v3 last V m) (hp : NlTailPre P σ first v2 v3 last) :
+    (hR : LtTR t P T i σ first v2 v3 last V m) (hp : NlTailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 674 1555) ∧ ∃ V',
         NlE t P T i (tail P.level first last false σ v2 v3) V' m'.data)
@@ -191,7 +191,7 @@ end
 theorem ntTailSeg : NtTailSeg := by
   intro hSI t P T i σ first v2 v3 last V m os Q hF hT hp hk
   refine pro_lift (xfer (fun A m' => m'.pc = A 1014 + -16638 ∧
-      ∃ V', TK t P T i σ first v2 v3 last V' (A 1014) m'.data) 998 (by omega) m
+      ∃ V', LtTK t P T i σ first v2 v3 last V' (A 1014) m'.data) 998 (by omega) m
     fun {_} _ => lt_998 t P T i σ first v2 v3 last V m hF hT hp) hT.cm.at_.mach.rom ?_
   rintro ⟨m1, pc1⟩ ⟨hpc, V1, hK⟩ hrom1
   obtain rfl : pc1 = _ := hpc

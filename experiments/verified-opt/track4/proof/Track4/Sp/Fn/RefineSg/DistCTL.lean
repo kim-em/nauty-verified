@@ -107,10 +107,10 @@ theorem dt_run (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (
       k + F = last - 1 → k + 1 < last → l ≤ k →
       (∀ q < P.n, s.lab[q]! < P.n) → (∀ v < P.n, s.hits[v]! ≤ P.n) →
       s.cellstart.size = P.n →
-      RH t P first last bp bs l w k s V m →
+      DtRH t P first last bp bs l w k s V m →
       Eventually (step1 refineSgProg.toExecutable)
         (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1457 1555) ∧ ∃ V',
-          RE t P first last bp bs l (iterF (runStep l w) F (s, k)).2
+          DtRE t P first last bp bs l (iterF (runStep l w) F (s, k)).2
             (iterF (runStep l w) F (s, k)).1 V' m'.data)
         ⟨m, refineSgProg.toExecutable.addrOf 1452⟩ := by
   intro F
@@ -141,7 +141,7 @@ structure LI (n : Nat) (L H : Array Nat) (st : RefineSt n × Option Nat × Nat �
 /-- **One fragment** from the head 1411 to the latch 1470. -/
 theorem dt_frag (t : MachineData) (P : RP) (first last : Nat) (L H : Array Nat)
     (s : RefineSt P.n) (bp : Option Nat) (bs k : Nat) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hH : FH t P first last (s, bp, bs, k) V m) (hk : k < last - 1) (hln : last ≤ P.n)
+    (hH : DtFH t P first last (s, bp, bs, k) V m) (hk : k < last - 1) (hln : last ≤ P.n)
     (hI : LI P.n L H (s, bp, bs, k)) (hqn : s.queue.size < P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1470 1555) ∧ ∃ V',
@@ -204,10 +204,10 @@ theorem dt_loop (t : MachineData) (P : RP) (first last : Nat) (L H : Array Nat) 
     ∀ (F : Nat) (st : RefineSt P.n × Option Nat × Nat × Nat) (V : BV) (m : MachineData),
       last - 1 - st.2.2.2 ≤ F → st.2.2.2 < last - 1 → LI P.n L H st →
       (iterF (fragStep P.level last true) F st).1.queue.size ≤ P.n →
-      FH t P first last st V m →
+      DtFH t P first last st V m →
       Eventually (step1 refineSgProg.toExecutable)
         (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1474 1555) ∧ ∃ V',
-          FX t P first last (iterF (fragStep P.level last true) F st).1
+          DtFX t P first last (iterF (fragStep P.level last true) F st).1
             (iterF (fragStep P.level last true) F st).2.1 V' m'.data)
         ⟨m, refineSgProg.toExecutable.addrOf 1411⟩ := by
   intro F

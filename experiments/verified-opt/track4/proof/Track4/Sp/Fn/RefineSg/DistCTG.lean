@@ -38,7 +38,7 @@ theorem dt_1434 (t : MachineData) (P : RP) (first last : Nat)
     (hqn : s.queue.size < P.n) (hlab : s.lab[k + 1]! < P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => (m'.pc = refineSgProg.toExecutable.addrOf (min 1452 1555) ∧ k + 1 < last - 1 ∧
-          ∃ V', RH t P first last bp bs (k + 1) s.hits[s.lab[k + 1]!]! (k + 1)
+          ∃ V', DtRH t P first last bp bs (k + 1) s.hits[s.lab[k + 1]!]! (k + 1)
             (dtPre P.level s k) V' m'.data) ∨
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1507 1555) ∧ k + 1 = last - 1 ∧
           ∃ V', S1507 t P first last bp bs (k + 1) (dtPre P.level s k) V' m'.data))

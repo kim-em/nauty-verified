@@ -4,8 +4,8 @@ import Track4.Sp.Fn.RefineSg.PickC
 /-!
 # `NtTailSeg`'s program points (998-1139, 1154-1164, 1267-1273)
 
-* `TK` at `sortindirect`'s entry (from 1013, returning to `ret`): the body but the return
-  address slot as `SB`; `TR` (1014) back from it, `lab` sorted.
+* `LtTK` at `sortindirect`'s entry (from 1013, returning to `ret`): the body but the return
+  address slot as `SB`; `LtTR` (1014) back from it, `lab` sorted.
 * the fragment loop `L40ba70` (1045): `TC` (what holds in the whole loop) with `FH`; the run loop
   `L40baf8` (1083, `RH`), the run's end `L40bb04` (1088, `RE`), the fragment's end `L40bb2f`
   (1100, `FE`), the loop's exit (1104, `FX`).
@@ -72,7 +72,7 @@ abbrev ltS {n : Nat} (σ : RefineSt n) (v3 last : Nat) : RefineSt n :=
   { σ.hash v3 with lab := ltL σ v3 last }
 
 /-- **At `sortindirect`'s entry** (called from 1013, back to `ret`). -/
-structure TK (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
+structure LtTK (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
     (first v2 v3 last : Nat) (V : BV) (ret : Int64) (m : MachineData) : Prop where
   rsp : m.regs.rsp.toBitVec = P.r - 192#64
   df : m.df = false
@@ -103,7 +103,7 @@ structure TK (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt
   rdx : m.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 (last - v3)
 
 /-- **Back from `sortindirect` (1014)**: `lab` sorted (`ltS`). -/
-structure TR (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
+structure LtTR (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
     (first v2 v3 last : Nat) (V : BV) (m : MachineData) : Prop where
   at_ : At t P V m
   rep : Rep P V (ltS σ v3 last)

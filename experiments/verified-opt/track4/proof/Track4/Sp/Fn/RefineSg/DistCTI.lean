@@ -128,7 +128,7 @@ set_option maxHeartbeats 12000000 in
 `bigsize`/`bigpos`, to 1470. -/
 theorem dt_1457 (t : MachineData) (P : RP) (first last : Nat) (bp : Option Nat) (bs l k : Nat)
     (s : RefineSt P.n) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hR : RE t P first last bp bs l k s V m) (hlk : l ≤ k) (hkn : k < P.n)
+    (hR : DtRE t P first last bp bs l k s V m) (hlk : l ≤ k) (hkn : k < P.n)
     (hlab : s.lab[l]! < P.n) (hcs : s.cellstart.size = P.n) (hbs : bs ≤ P.n)
     (hq : 0 < s.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
@@ -348,9 +348,9 @@ theorem dt_1470 (t : MachineData) (P : RP) (first last : Nat)
     (hln : last ≤ P.n) (hl1 : 1 ≤ last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => (m'.pc = refineSgProg.toExecutable.addrOf (min 1411 1555) ∧
-          st.2.2.2 < last - 1 ∧ FH t P first last st V m'.data) ∨
+          st.2.2.2 < last - 1 ∧ DtFH t P first last st V m'.data) ∨
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1474 1555) ∧ ¬ st.2.2.2 < last - 1 ∧
-          FX t P first last st.1 st.2.1 V m'.data))
+          DtFX t P first last st.1 st.2.1 V m'.data))
       ⟨m, refineSgProg.toExecutable.addrOf 1470⟩ := by
   have hD := hJ.dm
   have hm := hD.at_.mem

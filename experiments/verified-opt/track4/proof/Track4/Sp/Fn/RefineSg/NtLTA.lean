@@ -25,7 +25,7 @@ theorem lt_998 (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : Refine
     (hT : NlT998 t P T i σ first v2 v3 last V m) (hp : NlTailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1014 1555) + -16638 ∧
-        ∃ V', TK t P T i σ first v2 v3 last V' (refineSgProg.toExecutable.addrOf (min 1014 1555))
+        ∃ V', LtTK t P T i σ first v2 v3 last V' (refineSgProg.toExecutable.addrOf (min 1014 1555))
           m'.data)
       ⟨m, refineSgProg.toExecutable.addrOf 998⟩ := by
   have hC := hT.cm

@@ -4,7 +4,7 @@ import Track4.Sp.Fn.RefineSg.NtLTPure
 # `NtTailSeg`, part B: the `sortindirect(lab + v3, HITS, last - v3)` call (1013)
 
 `lt_sb_split`: the body at the call as `Reserve 720 ⋆ lab ⋆ HITS[0, n) ⋆ LR` (`HITS` split at `n`);
-`lt_si`: `sortindirect`'s contract (`SortindirectSpec`) from `TK` to `TR` (lab sorted).
+`lt_si`: `sortindirect`'s contract (`SortindirectSpec`) from `LtTK` to `LtTR` (lab sorted).
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -59,9 +59,9 @@ set_option maxHeartbeats 4000000 in
 theorem lt_si (hSI : SortindirectSpec) {t : MachineData} {P : RP} {T : Array Nat} {i : Nat}
     {σ : RefineSt P.n} {first v2 v3 last : Nat} {V : BV} {ret : Int64} {s : MachineData}
     {os : OS} {Q : Proc → Prop} (hF : Fixed t P)
-    (hK : TK t P T i σ first v2 v3 last V ret s) (hp : NlTailPre P σ first v2 v3 last)
+    (hK : LtTK t P T i σ first v2 v3 last V ret s) (hp : NlTailPre P σ first v2 v3 last)
     (hrom : RomInv sparseImage.romMem sparseBit 512 s)
-    (hk : ∀ V' s', TR t P T i σ first v2 v3 last V' s' →
+    (hk : ∀ V' s', LtTR t P T i σ first v2 v3 last V' s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt sortindirectA⟩, os, none⟩ := by
   have hal : P.r.toNat % 16 = 8 := by rw [hF.r]; exact hF.al

@@ -89,7 +89,7 @@ theorem dt_main (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last
   rw [dt_tail_eq P.level first last σ v2 v3 (by omega), dt_replace_q] at hfin
   -- the loop from the head at `dtB`
   have hL : ∀ (V1 : BV) (m1 : MachineData),
-      FH t P first last (dtB first σ v2 v3 last) V1 m1 →
+      DtFH t P first last (dtB first σ v2 v3 last) V1 m1 →
       Eventually (step1 refineSgProg.toExecutable)
         (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 226 1555) ∧ ∃ V',
           DM t P (replace first true (dtR P.level first σ v2 v3 last).1
@@ -127,7 +127,7 @@ theorem dt_main (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last
     obtain rfl : pc2 = _ := hpc2
     have hFI := dt_FI_iter P.level last hln (last - v3) _ hFI0
     change FI P.n (dtL σ v3 last) σ.hits (dtR P.level first σ v2 v3 last) at hFI
-    change FX t P first last (dtR P.level first σ v2 v3 last).1
+    change DtFX t P first last (dtR P.level first σ v2 v3 last).1
       (dtR P.level first σ v2 v3 last).2.1 V2 m2 at hX
     change (dtR P.level first σ v2 v3 last).1.queue.size ≤ P.n at hfin
     refine eventually_trans _ _ _ _ (dt_1474 t P first last _ _ V2 m2 hF hX (by omega)

@@ -55,7 +55,7 @@ set_option maxHeartbeats 12000000 in
 /-- **1474-1486**: `bigpos = -1` or `first` already active: to 1517; else to 1487. -/
 theorem dt_1474 (t : MachineData) (P : RP) (first last : Nat) (s : RefineSt P.n)
     (bp : Option Nat) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hX : FX t P first last s bp V m) (hfn : first < P.n)
+    (hX : DtFX t P first last s bp V m) (hfn : first < P.n)
     (hbp : ∀ p, bp = some p → p < P.n) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => (m'.pc = refineSgProg.toExecutable.addrOf (min 1517 1555) ∧

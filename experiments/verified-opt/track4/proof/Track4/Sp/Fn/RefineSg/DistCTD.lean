@@ -52,10 +52,10 @@ theorem DQ.mv {t : MachineData} {P : RP} {s : RefineSt P.n} {V : BV} {m m' : Mac
     h.rep, h.hits, h.code, h.lc, by rw [h12]; exact h.lab, by rw [h15]; exact h.act,
     by rw [h8]; exact h.level, by rw [hcx]; exact h.hitsp, h.s18, h.s30⟩
 
-theorem E1.mv {t : MachineData} {P : RP} {σ : RefineSt P.n} {first v2 v3 last : Nat}
+theorem DtE1.mv {t : MachineData} {P : RP} {σ : RefineSt P.n} {first v2 v3 last : Nat}
     {bp : Option Nat} {bs : Nat} {V : BV} {m m' : MachineData}
-    (h : E1 t P σ first v2 v3 last bp bs V m) (hmem : m'.dmem = m.dmem) (hrom : m'.rom = m.rom)
-    (hr : m'.regs = m.regs) (hdf : m'.df = m.df) : E1 t P σ first v2 v3 last bp bs V m' :=
+    (h : DtE1 t P σ first v2 v3 last bp bs V m) (hmem : m'.dmem = m.dmem) (hrom : m'.rom = m.rom)
+    (hr : m'.regs = m.regs) (hdf : m'.df = m.df) : DtE1 t P σ first v2 v3 last bp bs V m' :=
   ⟨h.dq.mv hmem hrom (by rw [hr]) hdf (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]),
     h.s24, h.s28, h.s10, by rw [hr]; exact h.rbx, by rw [hr]; exact h.rax, by rw [hr]; exact h.r11,
     by rw [hr]; exact h.r13, by rw [hr]; exact h.r14⟩
@@ -67,10 +67,10 @@ set_option maxHeartbeats 4000000 in
 /-- **1520-1522**: `k = v3 - 1 < last - 1`, on to 1406. -/
 theorem dt_1520 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last : Nat)
     (bp : Option Nat) (bs : Nat) (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hE : E1 t P σ first v2 v3 last bp bs V m) (hp : TailPre P σ first v2 v3 last) :
+    (hE : DtE1 t P σ first v2 v3 last bp bs V m) (hp : TailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1406 1555) ∧
-        E1 t P σ first v2 v3 last bp bs V m'.data)
+        DtE1 t P σ first v2 v3 last bp bs V m'.data)
       ⟨m, refineSgProg.toExecutable.addrOf 1520⟩ := by
   have hm := hE.dq.at_.mem
   have hrsp := hE.dq.at_.mach.rsp
@@ -110,11 +110,11 @@ set_option maxHeartbeats 8000000 in
 on to 1406. -/
 theorem dt_1402 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last : Nat)
     (V : BV) (m : MachineData) (hF : Fixed t P)
-    (hE : E1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V m)
+    (hE : DtE1 t P σ first v2 v3 last (some σ.queue.size) (v3 - v2) V m)
     (hp : TailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1406 1555) ∧ ∃ V',
-        E1 t P σ first v2 v3 last none (v2 - first) V' m'.data)
+        DtE1 t P σ first v2 v3 last none (v2 - first) V' m'.data)
       ⟨m, refineSgProg.toExecutable.addrOf 1402⟩ := by
   have hm := hE.dq.at_.mem
   have hrsp := hE.dq.at_.mach.rsp
@@ -199,10 +199,10 @@ loop head 1411. -/
 theorem dt_1406 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last : Nat)
     (bp : Option Nat) (bs : Nat) (V : BV) (m : MachineData)
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j) (hF : Fixed t P)
-    (hE : E1 t P σ first v2 v3 last bp bs V m) (hp : TailPre P σ first v2 v3 last) :
+    (hE : DtE1 t P σ first v2 v3 last bp bs V m) (hp : TailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 1411 1555) ∧ ∃ V',
-        FH t P first last (dtS σ v2 v3 last, bp, bs, v3 - 1) V' m'.data)
+        DtFH t P first last (dtS σ v2 v3 last, bp, bs, v3 - 1) V' m'.data)
       ⟨m, refineSgProg.toExecutable.addrOf 1406⟩ := by
   have hm := hE.dq.at_.mem
   have hrsp := hE.dq.at_.mach.rsp
@@ -288,7 +288,7 @@ theorem dt_1406 (t : MachineData) (P : RP) (σ : RefineSt P.n) (first v2 v3 last
     ⟨hrbp, h28, h38, h10, by rw [e10]; exact hE.r13, by rw [e11]; exact hE.r14⟩
   have hrsi' : s1.regs.rsi.toBitVec = BitVec.ofNat 64 (dtS σ v2 v3 last).queue.size := by
     rw [hrsi]; simp [RefineSt.push]
-  have hFH : FH t P first last (dtS σ v2 v3 last, bp, bs, v3 - 1)
+  have hFH : DtFH t P first last (dtS σ v2 v3 last, bp, bs, v3 - 1)
       { V with fr := setF V.fr RSF.s38 (BitVec.ofNat 64 (BitVec.ofNat 64
       (BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (P.b NausparseF.work1)))).toNat).toNat).toInt } s1 :=
     ⟨hdq, hFR, by rw [e7]; exact hE.rbx, hrsi'⟩

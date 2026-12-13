@@ -5,7 +5,7 @@ import Track4.Sp.Fn.RefineSg.NtLTF
 /-!
 # `NtTailSeg`, part C: `v2` queued (1014-1032)
 
-`lt_1014`: from `TR` (back from `sortindirect`) `ACTIVE[qs] = v2`, `ADDELEMENT(active, v2)`,
+`lt_1014`: from `LtTR` (back from `sortindirect`) `ACTIVE[qs] = v2`, `ADDELEMENT(active, v2)`,
 `eax = v3 - v2` into slot `0x28`, `ebp = v3 - 1`; to 1033 (`v3 - v2 ≤ v2 - first`) or 1154.
 -/
 
@@ -29,7 +29,7 @@ set_option maxHeartbeats 8000000 in
 theorem lt_1014 (t : MachineData) (P : RP) (T : Array Nat) (i : Nat) (σ : RefineSt P.n)
     (first v2 v3 last : Nat) (V : BV) (m : MachineData)
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j) (hF : Fixed t P)
-    (hR : TR t P T i σ first v2 v3 last V m) (hp : NlTailPre P σ first v2 v3 last) :
+    (hR : LtTR t P T i σ first v2 v3 last V m) (hp : NlTailPre P σ first v2 v3 last) :
     Eventually (step1 refineSgProg.toExecutable)
       (fun m' => ∃ V',
         (m'.pc = refineSgProg.toExecutable.addrOf (min 1033 1555) ∧ ¬ (v2 - first < v3 - v2) ∧

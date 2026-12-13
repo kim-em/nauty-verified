@@ -18,11 +18,11 @@ open Hex.GraphIso.Nauty.Sparse (RefineSt)
 
 set_option maxRecDepth 100000
 
-theorem memset_bv : Fn.sparseMemset.toBitVec = 0x401950#64 := by
+theorem nr_memset_bv : Fn.sparseMemset.toBitVec = 0x401950#64 := by
   rw [Fn.sparseMemset, ← chunk004_addrOf' 0 (by decide)]; decide +kernel
 
 theorem tM1203 : sA 1204 + -41859 = Fn.sparseMemset :=
-  sA_tgt (by omega) (by rw [calls_sgA.c1203, memset_bv])
+  sA_tgt (by omega) (by rw [calls_sgA.c1203, nr_memset_bv])
 
 set_option maxHeartbeats 4000000 in
 /-- **`memset(vmark1, 0, 2 vmark1_sz)`** from 1203: back at `ret` with `vmark1` all zero. -/
