@@ -1469,17 +1469,25 @@ cheapautom_sg(int *ptn, int level, boolean digraph, int n)
 static int
 bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz);
 
+/* The state of bestcell_sg's count (bestcell_sg_core). bestcell_sg_core reaches every
+   array it reads or writes through the struct; e has elen entries (nv_sg_e0 and 1 for a
+   graph without edges, so that every region is nonempty). */
+struct nv_bcsg {
+    size_t *v;                /* 0 */
+    int *d,*e,*lab,*ptn;      /* 8 16 24 32 */
+    int *w1,*w2,*w3,*w4;      /* 40 48 56 64: work1 to work4 */
+    size_t elen;              /* 72 */
+    int level,n;              /* 80 84 */
+};
+static struct nv_bcsg nv_bcsg_arg;
+long bestcell_sg_core(struct nv_bcsg *a);
+
 static int
 bestcell_sg(graph *g, int *lab, int *ptn, int level,
                                           int tc_level, int m, int n)
 {
-    int nnt;
     int *d,*e;
-    int i,k,di;
-    int *work1b,*stack;
-    int hitcells,h;
-    int maxcnt;
-    size_t *v,vi,j;
+    size_t *v;
 
     SG_VDE(g,v,d,e);
 
@@ -1489,6 +1497,29 @@ bestcell_sg(graph *g, int *lab, int *ptn, int level,
     DYNALLOC1(int,work3,work3_sz,n,"bestcell_sg"); 
     DYNALLOC1(int,work4,work4_sz,n,"bestcell_sg"); 
 #endif
+
+    nv_bcsg_arg.v = v; nv_bcsg_arg.d = d; nv_bcsg_arg.e = e;
+    nv_bcsg_arg.lab = lab; nv_bcsg_arg.ptn = ptn;
+    nv_bcsg_arg.w1 = work1; nv_bcsg_arg.w2 = work2; nv_bcsg_arg.w3 = work3; nv_bcsg_arg.w4 = work4;
+    nv_bcsg_arg.elen = ((sparsegraph*)g)->nde;
+    nv_bcsg_arg.level = level; nv_bcsg_arg.n = n;
+    if (nv_bcsg_arg.elen == 0) { nv_bcsg_arg.e = nv_sg_e0; nv_bcsg_arg.elen = 1; }
+    return (int)bestcell_sg_core(&nv_bcsg_arg);
+}
+
+long
+bestcell_sg_core(struct nv_bcsg *a)
+{
+    int nnt;
+    int *d,*e,*lab,*ptn,*work1,*work2,*work3,*work4;
+    int i,k,di,level,n;
+    int *work1b,*stack;
+    int maxcnt;
+    size_t *v,vi,j;
+
+    v = a->v; d = a->d; e = a->e; lab = a->lab; ptn = a->ptn;
+    work1 = a->w1; work2 = a->w2; work3 = a->w3; work4 = a->w4;
+    level = a->level; n = a->n;
     work1b = work1 + (n/2);
     stack = work3 + (n/2);
 #define START    work1
