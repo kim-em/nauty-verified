@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Bestcell.Pair
+import NautyVerified.Proofs.Bestcell.PairB
 import NautyVerified.Proofs.Bestcell.Starts
 import NautyVerified.Proofs.Refine.WindowScan
 
@@ -119,7 +119,7 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
 def RowT (x : Common.AST.ident) : Prop :=
   PairT x ∧ x ≠ id.es ∧ x ≠ id.t12 ∧ x ≠ Source.dense.id.wlo ∧ x ≠ Source.dense.id.wn
 
-theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
+theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
@@ -133,11 +133,11 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
         .Vint (ir ((rowsStep ⟨grows⟩ lab ptn level S.toArray B k)[x]! : Int))) →
       Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB →
       (∀ x, RowT x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» rowBody Q empty_env le m := by
+    Wp xi ge Source.dense.fn.«naugraph:bestcell» rowWin Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hown := h.owned bS (.inr (.inl rfl))
-  simp only [rowBody]
+  simp only [rowWin]
   wp_step
   refine Set.wp_emptySetG (by decide) rfl find_naugraphWorkset h.wsP (Ne.symm hown.2.2.2.2.1) hws
     h.M1 (by omega) h.hm ?_
@@ -196,6 +196,109 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
   · rw [ho6 x hx.1, o5 x hx.2.2.2.2, o4 x hx.2.2.2.1, ho3 x hx.1.2.2.2.2.2.1,
       temps_gso _ _ hx.1.2.2.2.2.2.1, ho1 x hx.2.1 hx.2.2.1]
 
+/-- A nontrivial cell starting at `s` whose second position ends it is `{s, s+1}`. -/
+theorem cellEnd_pair {n : Nat} (hs : ptn.size = n) (hlast : ptn[n - 1]! ≤ level) {s : Nat}
+    (hsn : s < n) (h1 : level < ptn[s]!) (h2 : ptn[s + 1]! ≤ level) :
+    cellEnd ptn level s = s + 1 := by
+  have sp := cellEnd_spec hs hsn hlast
+  rcases Nat.lt_or_ge (cellEnd ptn level s) (s + 1) with h | h
+  · have : cellEnd ptn level s = s := by omega
+    rw [this] at sp; omega
+  · rcases Nat.lt_or_ge (s + 1) (cellEnd ptn level s) with h' | h'
+    · have := sp.2.2.2 (s + 1) (by omega) h'; omega
+    · omega
+
+theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
+    (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
+    {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
+    (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hSp : ∀ k < S.length, level < ptn[S[k]!]!)
+    {vals : Nat → val} (hws : ArrayAt m .Mint64 bS 0 vals M)
+    {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
+    (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
+    (hSlen : S.length ≤ n) {k : Nat} (hk : k < S.length)
+    (hv2v : PTree.get id.v2 le = some (.Vint (ir k)))
+    (hQ : ∀ le' m' vals' bv', ArrayAt m' .Mint64 bS 0 vals' M → ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
+      (∀ x < B.size, bv' x =
+        .Vint (ir ((rowsStep ⟨grows⟩ lab ptn level S.toArray B k)[x]! : Int))) →
+      Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB →
+      (∀ x, RowT x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+    Wp xi ge Source.dense.fn.«naugraph:bestcell» rowBody Q empty_env le m := by
+  have hnlt := h.nlt
+  have hsk := hSn k hk
+  have hsp := hSp k hk
+  have hs1 : S[k]! + 1 < n := by
+    have := h.plast
+    rcases Nat.lt_or_ge (S[k]! + 1) n with h' | h'
+    · exact h'
+    · rw [show n - 1 = S[k]! by omega] at this; omega
+  simp only [rowBody]
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_wp h hw (tv id.v2) k (by omega) hv2v rfl, hwS k hk]
+  simp only [E0_append]
+  let le1 := PTree.set id.i (.Vint (ir (S[k]! : Int))) le
+  have hf1 := h.temps (le' := le1) fun x hx => temps_gso _ _ (by
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  have hi1 : PTree.get id.i le1 = some (.Vint (ir (S[k]! : Int))) := temps_gss _ _ _
+  have hv21 : PTree.get id.v2 le1 = some (.Vint (ir k)) := by
+    rw [temps_gso _ _ (by decide)]; exact hv2v
+  have hi1e : Exec.evalExpr ge empty_env le1 m (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint) =
+      some (.Vint (ir ((S[k]! + 1 : Nat) : Int))) := by
+    simp only [Exec.evalExpr, hi1, typeof, cop, ir_add]; push_cast; rfl
+  have hpe := eval_ptn hf1 _ (S[k]! + 1) hs1 hi1e rfl
+  have := h.psmall (S[k]! + 1) hs1
+  have := h.levlt
+  wp_step; wp_step
+  apply wp_if_eval
+  rw [Exec.evalExpr, hpe, show Exec.evalExpr ge empty_env le1 m (tv id.level) = _ from hf1.hlev]
+  simp only [typeof, cop]
+  rw [ir_lt (a := (level : Int)) (b := (ptn[S[k]! + 1]! : Int)) ⟨by omega, by omega⟩
+    ⟨by omega, by omega⟩]
+  by_cases hp : ptn[S[k]! + 1]! ≤ level
+  · rw [show decide ((level : Int) < (ptn[S[k]! + 1]! : Int)) = false from decide_eq_false (by omega)]
+    simp only [Bool.not_false, ite_true, cop]
+    have hce := cellEnd_pair h.psize h.plast hsk hsp hp
+    have ha := h.lsmall _ hsk
+    have hb' := h.lsmall _ hs1
+    simp only [rowPair]
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_lab hf1 (tv id.i) S[k]! hsk hi1 rfl]
+    simp only [E0_append]
+    let le2 := PTree.set Source.dense.id.wlo (.Vint (ir (lab[S[k]!]! : Int))) le1
+    have hf2 := hf1.temps (le' := le2) fun x hx => temps_gso _ _ (by
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    have hi1e2 : Exec.evalExpr ge empty_env le2 m (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint) =
+        some (.Vint (ir ((S[k]! + 1 : Nat) : Int))) := by
+      simp only [Exec.evalExpr, le2]; rw [temps_gso _ _ (by decide)]
+      simp only [hi1, typeof, cop, ir_add]; push_cast; rfl
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_lab hf2 _ (S[k]! + 1) hs1 hi1e2 rfl]
+    simp only [E0_append]
+    let le3 := PTree.set Source.dense.id.wn (.Vint (ir (lab[S[k]! + 1]! : Int))) le2
+    have hf3 := hf2.temps (le' := le3) fun x hx => temps_gso _ _ (by
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    refine wp_pairsB hf3 hw hwS hSn ha hb'
+      (W := worksetOf n lab S[k]! (cellEnd ptn level S[k]!))
+      (fun r => by rw [hce]; exact pairCell_test lab S[k]! r ha hb')
+      (by rw [temps_gso _ _ (by decide), temps_gss])
+      (temps_gss _ _ _) hb hbv hBs hSlen hk
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hv21) ?_
+    intro le4 m4 bv4 hb4 hbv4 hu4 hk4 ho4
+    refine hQ le4 m4 vals bv4 (hws.unch hu4 h.dSB) hb4 (fun x hx => ?_) (hu4.mono fun _ hz => .inr hz)
+      (Keep.unch hu4 h.dSB) hk4 fun x hx => ?_
+    · rw [hbv4 x hx]; simp only [rowsStep, List.getElem!_toArray]
+    · rw [ho4 x ⟨hx.1.1, hx.1.2.1⟩]
+      rw [temps_gso _ _ hx.2.2.2.2, temps_gso _ _ hx.2.2.2.1, temps_gso _ _ hx.1.2.2.2.2.2.1]
+  · rw [show decide ((level : Int) < (ptn[S[k]! + 1]! : Int)) = true from decide_eq_true (by omega)]
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false, cop]
+    refine wp_rowWin hf1 hw hwS hSn hws hb hbv hBs hSlen hk hv21 ?_
+    intro le' m' ws' bv' hws' hb' hbv' hu hkS hkB ho
+    refine hQ le' m' (longs ws') bv' hws' hb' hbv' hu hkS hkB fun x hx => ?_
+    rw [ho x hx, temps_gso _ _ hx.1.2.2.2.2.2.1]
+
 theorem size_rows (ctx : Ctx n) (startArr : Array Nat) :
     ∀ (l : List Nat) (B : Array Nat),
       (l.foldl (rowsStep ctx lab ptn level startArr) B).size = B.size
@@ -210,6 +313,7 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem}
     {vals : Nat → val} (hws : ArrayAt m .Mint64 bS 0 vals M)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2))
     (hbv : ∀ x < S.length, bv x = .Vint (ir 0)) (hSlen : S.length ≤ n) (hS1 : 1 ≤ S.length)
+    (hSp : ∀ k < S.length, level < ptn[S[k]!]!)
     (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
     (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < S.length, bv' x = .Vint (ir (((List.range' 1 (S.length - 1)).foldl
@@ -246,7 +350,7 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem}
       fun x hx => ho x (by
         unfold RowT PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
         (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_rowBody hf (hw.unch hu (by rintro (h1 | h1); exact h.dPS h1; exact h.dPB h1)) hwS hSn
+    refine wp_rowBody hf (hw.unch hu (by rintro (h1 | h1); exact h.dPS h1; exact h.dPB h1)) hwS hSn hSp
       hws' hb' (B := Bk k) (fun x hx => by rw [hBk] at hx; exact hbv' x hx) (hBk k) hSlen hk hv2 ?_
     intro le2 m2 ws2 bv2 hws2 hb2 hbv2 hu2 hk2' hk3' ho2
     refine ⟨rfl, by rw [ho2 _ (by unfold RowT PairT; decide)]; exact hv2, hk1, hk, ⟨_, hws2⟩, bv2, hb2,

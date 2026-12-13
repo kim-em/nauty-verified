@@ -228,6 +228,10 @@ theorem bestcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : p
       subst hSd
       rw [getElem!_pos _ k hk]
       exact (mem_starts hpre.psize hpre.plast _ _ _ (List.getElem_mem hk)).2.1
+    have hSp : ∀ k < S.length, level < ptn[S[k]!]! := fun k hk => by
+      subst hSd
+      rw [getElem!_pos _ k hk]
+      exact (mem_starts hpre.psize hpre.plast _ _ _ (List.getElem_mem hk)).2.2
     have hf3 := (hf2.unch (m' := m3) (hu3.mono fun _ hz => .inl hz)).temps ho3
     have hmod3 : Mod m1 m3 bP' bS' bB' := hf.modP hu3 hk3
     -- `if (nnt == 0) return n;`
@@ -260,7 +264,7 @@ theorem bestcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : p
       -- the joined-cell counts
       wp_step
       refine wp_rows hf4 ((hw3.unch hu4 hf.dPB)) hwS hSn ((hws.unch hu3 hf.dPS.symm).unch hu4 hf.dSB)
-        hb4 hbv4 hSlen hS1 hnnt4 ?_
+        hb4 hbv4 hSlen hS1 hSp hnnt4 ?_
       intro le5 m5 bv5 hb5 hbv5 hu5 hk5S hk5B ho5
       have hf5 := (hf4.unch (m' := m5) (hu5.mono fun _ hz => .inr hz)).temps (le' := le5)
         fun x hx => ho5 x (by

@@ -1843,6 +1843,87 @@ def pair_count_source(original, base=None):
 
 CANDIDATES["clpair"] = pair_count_source
 
+
+BC_PAIR_OLD = """    for (v2 = 1; v2 < nnt; ++v2)
+    {
+        EMPTYSET(workset,m);
+        i = workperm[v2] - 1;
+        do
+        {
+            ++i;
+            ADDELEMENT(workset,lab[i]);
+        }
+        while (ptn[i] > level);
+        for (wlo = 0; workset[wlo] == 0; ++wlo) {}
+        for (wn = m; workset[wn-1] == 0; --wn) {}
+        for (v1 = 0; v1 < v2; ++v1)
+        {"""
+
+BC_PAIR_NEW = """    for (v2 = 1; v2 < nnt; ++v2)
+    {
+        i = workperm[v2];
+        if (ptn[i+1] <= level)
+        {
+            wlo = lab[i];
+            wn = lab[i+1];
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,lab[workperm[v1]],m);
+                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))
+                {
+                    ++bucket[v1];
+                    ++bucket[v2];
+                }
+            }
+        }
+        else
+        {
+        EMPTYSET(workset,m);
+        i = workperm[v2] - 1;
+        do
+        {
+            ++i;
+            ADDELEMENT(workset,lab[i]);
+        }
+        while (ptn[i] > level);
+        for (wlo = 0; workset[wlo] == 0; ++wlo) {}
+        for (wn = m; workset[wn-1] == 0; --wn) {}
+        for (v1 = 0; v1 < v2; ++v1)
+        {"""
+
+BC_PAIR_TAIL_OLD = """                ++bucket[v1];
+                ++bucket[v2];
+            }
+        }
+    }
+
+    /* find first greatest bucket value */"""
+
+BC_PAIR_TAIL_NEW = """                ++bucket[v1];
+                ++bucket[v2];
+            }
+        }
+        }
+    }
+
+    /* find first greatest bucket value */"""
+
+
+def bestcell_pair_source(original, base=None):
+    """clpair, with bestcell testing a two-member cell `{lab[i], lab[i+1]}` against each row by
+    two `ISELEMENT`s instead of building its set and scanning the word window. The row splits
+    the cell exactly when it holds one of the two members and not the other, which needs no
+    distinctness: if they are equal, both tests agree and the cell is not split, as with the
+    set `{lab[i]}`. A cell starting at `i` has `ptn[i] > level`, so `i+1 < n`."""
+    text = (base or pair_count_source)(original)
+    text = replace_once(text, BC_PAIR_OLD, BC_PAIR_NEW)
+    text = replace_once(text, BC_PAIR_TAIL_OLD, BC_PAIR_TAIL_NEW)
+    return text
+
+
+CANDIDATES["bcpair"] = bestcell_pair_source
+candidate_source = bestcell_pair_source
+
 SG_SCAN = """if (hitcells > 1)
             {
                 if (hitcells >= (n >> 4))
@@ -1880,7 +1961,6 @@ def sparse_sg_scan_source(original, base=None):
 
 SPARSE_CANDIDATES["sgscan"] = sparse_sg_scan_source
 
-candidate_source = pair_count_source
 sparse_candidate_source = sparse_sg_scan_source
 
 

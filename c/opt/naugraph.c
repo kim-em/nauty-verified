@@ -689,6 +689,23 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
 
     for (v2 = 1; v2 < nnt; ++v2)
     {
+        i = workperm[v2];
+        if (ptn[i+1] <= level)
+        {
+            wlo = lab[i];
+            wn = lab[i+1];
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,lab[workperm[v1]],m);
+                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))
+                {
+                    ++bucket[v1];
+                    ++bucket[v2];
+                }
+            }
+        }
+        else
+        {
         EMPTYSET(workset,m);
         i = workperm[v2] - 1;
         do
@@ -718,6 +735,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
                 ++bucket[v1];
                 ++bucket[v2];
             }
+        }
         }
     }
 
