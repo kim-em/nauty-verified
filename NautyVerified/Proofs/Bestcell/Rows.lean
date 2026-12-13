@@ -123,6 +123,8 @@ theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
     {vals : Nat → val} (hws : ArrayAt m .Mint64 bS 0 vals M)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
@@ -177,7 +179,9 @@ theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
   intro le5 h5 o5
   have hf5 := hf4.temps (le' := le5) fun x hx => o5 x (by
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-  refine wp_pairs hf5 (hw1.unch hu3 h.dPS) hwS hSn hws3 hW3 (by rw [o5 _ nlw]; exact h4) h5
+  refine wp_pairs hf5 (hw1.unch hu3 h.dPS) hwR hS2
+    (by rw [o5 _ (by decide), o4 _ (by decide), ho3 _ (by decide), temps_gso _ _ (by decide),
+      ho1 _ (by decide) (by decide)]; exact hnnt) hSn hws3 hW3 (by rw [o5 _ nlw]; exact h4) h5
     (by omega) hhM (fun w hw hout => by
       rw [← hz0]; rcases hout with hout | hout
       · exact glo w hout
@@ -208,10 +212,35 @@ theorem cellEnd_pair {n : Nat} (hs : ptn.size = n) (hlast : ptn[n - 1]! ≤ leve
     · have := sp.2.2.2 (s + 1) (by omega) h'; omega
     · omega
 
+/-- `setword = 63 - SETBT(x)`: the right shift that brings bit `x & 63` (from the top) down. -/
+theorem eval_sw {le : temp_env} {m : mem} {x : Common.AST.ident} {c : Nat} (hc : c < 2147483648)
+    (hx : PTree.get x le = some (.Vint (ir c))) :
+    Exec.evalExpr ge empty_env le m (.Ecast (.Ebinop .Osub (ci 63 tint)
+      (.Ebinop .Oand (tv x) (ci 63 tint) tint) tint) tulong) =
+      some (.Vlong (lr ((63 - c % 64 : Nat) : Int))) := by
+  have hand : Lib.Integers.Int.and (ir c) (ir 63) = ir ((c % 64 : Nat) : Int) := by
+    rw [ir_and63 (by omega) (by omega)]; congr 1
+  have hm := Nat.mod_lt c (show 0 < 64 by decide)
+  simp only [Exec.evalExpr, hx, typeof, cop, hand, ir_sub]
+  rw [cast_int_long_ir ⟨by omega, by omega⟩]
+  congr 3; omega
+
+/-- `SETWD(x)`, the word of `x`. -/
+theorem eval_wd {le : temp_env} {m : mem} {x : Common.AST.ident} {c : Nat} (hc : c < 2147483648)
+    (hx : PTree.get x le = some (.Vint (ir c))) :
+    Exec.evalExpr ge empty_env le m (.Ebinop .Oshr (tv x) (ci 6 tint) tint) =
+      some (.Vint (ir ((c / 64 : Nat) : Int))) := by
+  have h6 : Lib.Integers.Int.ltu (ir 6) Lib.Integers.Int.iwordsize = true := by decide
+  have hshr : Lib.Integers.Int.shr (ir c) (ir 6) = ir ((c / 64 : Nat) : Int) := by
+    rw [ir_shr6 ⟨by omega, by omega⟩]; congr 1
+  simp only [Exec.evalExpr, hx, typeof, cop, h6, hshr, ite_true]
+
 theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
     (hSp : ∀ k < S.length, level < ptn[S[k]!]!)
     {vals : Nat → val} (hws : ArrayAt m .Mint64 bS 0 vals M)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
@@ -278,23 +307,67 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     rw [eval_lab hf2 _ (S[k]! + 1) hs1 hi1e2 rfl]
     simp only [E0_append]
     let le3 := PTree.set Source.dense.id.wn (.Vint (ir (lab[S[k]! + 1]! : Int))) le2
-    have hf3 := hf2.temps (le' := le3) fun x hx => temps_gso _ _ (by
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_pairsB hf3 hw hwS hSn ha hb'
+    have hwlo3 : PTree.get Source.dense.id.wlo le3 = some (.Vint (ir (lab[S[k]!]! : Int))) := by
+      rw [temps_gso _ _ (by decide), temps_gss]
+    have hwn3 : PTree.get Source.dense.id.wn le3 = some (.Vint (ir (lab[S[k]! + 1]! : Int))) :=
+      temps_gss _ _ _
+    -- `setword1 = 63 - SETBT(wlo); setword2 = 63 - SETBT(wn);`
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_sw (x := Source.dense.id.wlo) (c := lab[S[k]!]!) (by omega) hwlo3]
+    simp only [E0_append]
+    let le4 := PTree.set id.sw1 (.Vlong (lr ((63 - lab[S[k]!]! % 64 : Nat) : Int))) le3
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_sw (le := le4) (x := Source.dense.id.wn) (c := lab[S[k]! + 1]!) (by omega) (by rw [temps_gso _ _ (by decide)]; exact hwn3)]
+    simp only [E0_append]
+    let le5 := PTree.set id.sw2 (.Vlong (lr ((63 - lab[S[k]! + 1]! % 64 : Nat) : Int))) le4
+    -- `wlo = SETWD(wlo); wn = SETWD(wn);`
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_wd (le := le5) (x := Source.dense.id.wlo) (c := lab[S[k]!]!) (by omega)
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hwlo3)]
+    simp only [E0_append]
+    let le6 := PTree.set Source.dense.id.wlo (.Vint (ir ((lab[S[k]!]! / 64 : Nat) : Int))) le5
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    rw [eval_wd (le := le6) (x := Source.dense.id.wn) (c := lab[S[k]! + 1]!) (by omega)
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
+          exact hwn3)]
+    simp only [E0_append]
+    let le7 := PTree.set Source.dense.id.wn (.Vint (ir ((lab[S[k]! + 1]! / 64 : Nat) : Int))) le6
+    have ho7 : ∀ x, x ≠ Source.dense.id.wn → x ≠ Source.dense.id.wlo → x ≠ id.sw1 → x ≠ id.sw2 →
+        x ≠ id.i → PTree.get x le7 = PTree.get x le := fun x h1 h2 h3 h4 h5 => by
+      simp only [le7, le6, le5, le4, le3, le2, le1]
+      rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h4, temps_gso _ _ h3, temps_gso _ _ h1,
+        temps_gso _ _ h2, temps_gso _ _ h5]
+    have hf7 := h.temps (le' := le7) fun x hx => ho7 x
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    refine wp_pairsB hf7 hw hwR hS2
+      (by rw [ho7 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hnnt) hSn ha hb'
       (W := worksetOf n lab S[k]! (cellEnd ptn level S[k]!))
       (fun r => by rw [hce]; exact pairCell_test lab S[k]! r ha hb')
       (by rw [temps_gso _ _ (by decide), temps_gss])
-      (temps_gss _ _ _) hb hbv hBs hSlen hk
-      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hv21) ?_
-    intro le4 m4 bv4 hb4 hbv4 hu4 hk4 ho4
-    refine hQ le4 m4 vals bv4 (hws.unch hu4 h.dSB) hb4 (fun x hx => ?_) (hu4.mono fun _ hz => .inr hz)
-      (Keep.unch hu4 h.dSB) hk4 fun x hx => ?_
-    · rw [hbv4 x hx]; simp only [rowsStep, List.getElem!_toArray]
-    · rw [ho4 x ⟨hx.1.1, hx.1.2.1⟩]
-      rw [temps_gso _ _ hx.2.2.2.2, temps_gso _ _ hx.2.2.2.1, temps_gso _ _ hx.1.2.2.2.2.2.1]
+      (temps_gss _ _ _)
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+        temps_gss])
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
+      hb hbv hBs hSlen hk
+      (by rw [ho7 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hv2v) ?_
+    intro le8 m8 bv8 hb8 hbv8 hu8 hk8 ho8
+    refine hQ le8 m8 vals bv8 (hws.unch hu8 h.dSB) hb8 (fun x hx => ?_) (hu8.mono fun _ hz => .inr hz)
+      (Keep.unch hu8 h.dSB) hk8 fun x hx => ?_
+    · rw [hbv8 x hx]; simp only [rowsStep, List.getElem!_toArray]
+    · rw [ho8 x ⟨hx.1.1, hx.1.2.1⟩, ho7 x hx.2.2.2.2 hx.2.2.2.1 hx.1.2.2.2.1 hx.1.2.2.2.2.1
+        hx.1.2.2.2.2.2.1]
   · rw [show decide ((level : Int) < (ptn[S[k]! + 1]! : Int)) = true from decide_eq_true (by omega)]
     simp only [Bool.not_true, Bool.false_eq_true, ite_false, cop]
-    refine wp_rowWin hf1 hw hwS hSn hws hb hbv hBs hSlen hk hv21 ?_
+    refine wp_rowWin hf1 hw hwS hSn hwR hS2 (by rw [temps_gso _ _ (by decide)]; exact hnnt) hws hb
+      hbv hBs hSlen hk hv21 ?_
     intro le' m' ws' bv' hws' hb' hbv' hu hkS hkB ho
     refine hQ le' m' (longs ws') bv' hws' hb' hbv' hu hkS hkB fun x hx => ?_
     rw [ho x hx, temps_gso _ _ hx.1.2.2.2.2.2.1]
@@ -310,6 +383,8 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n)
     {vals : Nat → val} (hws : ArrayAt m .Mint64 bS 0 vals M)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2))
     (hbv : ∀ x < S.length, bv x = .Vint (ir 0)) (hSlen : S.length ≤ n) (hS1 : 1 ≤ S.length)
@@ -350,8 +425,8 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem}
       fun x hx => ho x (by
         unfold RowT PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
         (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_rowBody hf (hw.unch hu (by rintro (h1 | h1); exact h.dPS h1; exact h.dPB h1)) hwS hSn hSp
-      hws' hb' (B := Bk k) (fun x hx => by rw [hBk] at hx; exact hbv' x hx) (hBk k) hSlen hk hv2 ?_
+    refine wp_rowBody hf (hw.unch hu (by rintro (h1 | h1); exact h.dPS h1; exact h.dPB h1)) hwS hSn
+      hwR hS2 (by rw [ho _ hR (by decide)]; exact hnnt) hSp hws' hb' (B := Bk k) (fun x hx => by rw [hBk] at hx; exact hbv' x hx) (hBk k) hSlen hk hv2 ?_
     intro le2 m2 ws2 bv2 hws2 hb2 hbv2 hu2 hk2' hk3' ho2
     refine ⟨rfl, by rw [ho2 _ (by unfold RowT PairT; decide)]; exact hv2, hk1, hk, ⟨_, hws2⟩, bv2, hb2,
       fun x hx => ?_, hu.trans hu2, hk2.trans hk2', hk3.trans hk3', fun x hx hx2 => by

@@ -122,6 +122,14 @@ abbrev clear : statement :=
         (sk (.Sassign (gat id.bk (tv id.i)) (ci 0 tint))))
       .Sskip)
 
+/-- `workperm[nnt + e]`: the representative row index stored by `reps`. -/
+abbrev repAt (e : expr) : expr := gat id.wp (.Ebinop .Oadd (tv id.nnt) e tint)
+
+/-- `for (i = 0; i < nnt; ++i) workperm[nnt+i] = lab[workperm[i]];` -/
+abbrev reps : statement :=
+  NautyVerified.Logic.forLoop id.i id.nnt
+    (sk (.Sassign (repAt (tv id.i)) (labAt (gat id.wp (tv id.i)))))
+
 /-- `EMPTYSET(workset, m)` -/
 abbrev clearWS : statement := Set.emptySetG id.ws id.m id.es id.t12
 
@@ -169,7 +177,7 @@ abbrev test : statement :=
 
 /-- The body of the `v1` loop. -/
 abbrev pair : statement :=
-  .Ssequence (sk (.Sset id.gp (row id.g (labAt (gat id.wp (tv id.v1))))))
+  .Ssequence (sk (.Sset id.gp (row id.g (repAt (tv id.v1)))))
     (.Ssequence
       (.Ssequence
         (.Ssequence (sk (.Sset id.t13 (.Ecast (ci 0 tint) tulong))) (.Sset id.sw2 (lv id.t13)))
@@ -185,25 +193,36 @@ abbrev rowWin : statement :=
     (.Ssequence (sk (.Sset id.i (.Ebinop .Osub (gat id.wp (tv id.v2)) (ci 1 tint) tint)))
       (.Ssequence addCell (.Ssequence Refine.scanLo (.Ssequence Refine.scanHi pairs))))
 
-/-- `if (ISELEMENT(gp, wlo) != ISELEMENT(gp, wn)) { ++bucket[v1]; ++bucket[v2]; }` -/
+/-- `(gp[wlo] >> setword1) ^ (gp[wn] >> setword2)) & 1` -/
+abbrev testBE : expr :=
+  .Ebinop .Oand
+    (.Ebinop .Oxor (.Ebinop .Oshr (gpAt (tv dense.id.wlo)) (lv id.sw1) tulong)
+      (.Ebinop .Oshr (gpAt (tv dense.id.wn)) (lv id.sw2) tulong) tulong)
+    (ci 1 tint) tulong
+
+/-- `if (((gp[wlo] >> setword1) ^ (gp[wn] >> setword2)) & 1) { ++bucket[v1]; ++bucket[v2]; }` -/
 abbrev testB : statement :=
-  sk (.Sifthenelse
-    (.Ebinop .One (Set.isElement id.gp id.bit (tv dense.id.wlo))
-      (Set.isElement id.gp id.bit (tv dense.id.wn)) tint)
-    (.Ssequence (bump (tv id.v1)) (bump (tv id.v2))) .Sskip)
+  sk (.Sifthenelse testBE (.Ssequence (bump (tv id.v1)) (bump (tv id.v2))) .Sskip)
 
 /-- The body of the `v1` loop for a two-member cell. -/
 abbrev pairB : statement :=
-  .Ssequence (sk (.Sset id.gp (row id.g (labAt (gat id.wp (tv id.v1)))))) testB
+  .Ssequence (sk (.Sset id.gp (row id.g (repAt (tv id.v1))))) testB
 
 /-- `for (v1 = 0; v1 < v2; ++v1) pairB` -/
 abbrev pairsB : statement := NautyVerified.Logic.forLoop id.v1 id.v2 pairB
 
-/-- The two-member path: `wlo = lab[i]; wn = lab[i+1];` and the `v1` loop. -/
+/-- The two-member path: `wlo = lab[i]; wn = lab[i+1];`, the shifts and word indices, and the
+`v1` loop. -/
 abbrev rowPair : statement :=
   .Ssequence (sk (.Sset dense.id.wlo (labAt (tv id.i))))
     (.Ssequence (sk (.Sset dense.id.wn (labAt (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint))))
-      pairsB)
+      (.Ssequence (sk (.Sset id.sw1 (.Ecast (.Ebinop .Osub (ci 63 tint)
+          (.Ebinop .Oand (tv dense.id.wlo) (ci 63 tint) tint) tint) tulong)))
+        (.Ssequence (sk (.Sset id.sw2 (.Ecast (.Ebinop .Osub (ci 63 tint)
+            (.Ebinop .Oand (tv dense.id.wn) (ci 63 tint) tint) tint) tulong)))
+          (.Ssequence (sk (.Sset dense.id.wlo (.Ebinop .Oshr (tv dense.id.wlo) (ci 6 tint) tint)))
+            (.Ssequence (sk (.Sset dense.id.wn (.Ebinop .Oshr (tv dense.id.wn) (ci 6 tint) tint)))
+              pairsB)))))
 
 /-- The body of the `v2` loop: `i = workperm[v2]; if (ptn[i+1] <= level) rowPair else rowWin`. -/
 abbrev rowBody : statement :=
@@ -237,7 +256,7 @@ abbrev body : statement :=
         (.Ssequence init
           (.Ssequence starts
             (.Ssequence ret0
-              (.Ssequence clear (.Ssequence rows argmax)))))))
+              (.Ssequence clear (.Ssequence reps (.Ssequence rows argmax))))))))
 
 kernel_rfl body_eq : dense.body.«naugraph:bestcell» = body
 

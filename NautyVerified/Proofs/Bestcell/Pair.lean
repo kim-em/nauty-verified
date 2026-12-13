@@ -168,7 +168,9 @@ theorem rowStep_eq {S : List Nat} {W : VSet n} {B : Array Nat} {j v2 : Nat} {c1 
 theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
-    (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    (hSn : ∀ k < S.length, S[k]! < n)
     {ws : Nat → Lib.Integers.int64} (hws : ArrayAt m .Mint64 bS 0 (longs ws) M) {W : VSet n}
     (hW : SetRep (fun w => bv64 (ws w)) M W)
     {lo hi : Nat} (hlo : PTree.get Source.dense.id.wlo le = some (.Vint (ir lo)))
@@ -192,14 +194,12 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
   have hu : lab[S[j]!]! < n := h.lsmall _ hjS
   let u := lab[S[j]!]!
   let baseg := intOfZ (Ptrofs.unsigned gofs)
-  have ewp := eval_wp h hw (tv id.v1) j (by omega) hv1v rfl
-  rw [hwS j (by omega)] at ewp
-  have hlab := eval_lab h (gat id.wp (tv id.v1)) S[j]! hjS ewp rfl
-  have hrowg : Exec.evalExpr ge empty_env le m (row id.g (labAt (gat id.wp (tv id.v1)))) =
+  have hlab := eval_rep h hw hwR hS2 hnnt (show j < S.length by omega) hv1v
+  have hrowg : Exec.evalExpr ge empty_env le m (row id.g (repAt (tv id.v1))) =
       some (.Vptr bg (ptrTo baseg 8 (M * u))) := by
     have e1 : Exec.evalExpr ge empty_env le m (.Ecast (Set.pv id.g) (tptr tulong)) =
         some (.Vptr bg gofs) := by simp only [Exec.evalExpr, h.hg, typeof, cop]
-    have e3 : Exec.evalExpr ge empty_env le m (.Ecast (labAt (gat id.wp (tv id.v1))) tulong) =
+    have e3 : Exec.evalExpr ge empty_env le m (.Ecast (repAt (tv id.v1)) tulong) =
         some (.Vlong (lr (u : Int))) := by
       rw [Exec.evalExpr, hlab]
       simp only [typeof, cop]
@@ -260,7 +260,9 @@ def PairT (x : Common.AST.ident) : Prop :=
 theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
-    (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    (hSn : ∀ k < S.length, S[k]! < n)
     {ws : Nat → Lib.Integers.int64} (hws : ArrayAt m .Mint64 bS 0 (longs ws) M) {W : VSet n}
     (hW : SetRep (fun w => bv64 (ws w)) M W)
     {lo hi : Nat} (hlo : PTree.get Source.dense.id.wlo le = some (.Vint (ir lo)))
@@ -298,7 +300,8 @@ theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
   · rintro k le' m' hk ⟨-, hv1, bv', hb', hbv', hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
       fun x hx => ho x (by unfold PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine wp_pair hf (hw.unch hu h.dPB) hwS hSn (hws.unch hu h.dSB) hW
+    refine wp_pair hf (hw.unch hu h.dPB) hwR hS2
+      (by rw [ho _ (by unfold PairT; decide)]; exact hnnt) hSn (hws.unch hu h.dSB) hW
       (by rw [ho _ (by unfold PairT; decide)]; exact hlo)
       (by rw [ho _ (by unfold PairT; decide)]; exact hhi) hlh hhM hz hb'
       (fun x hx => by rw [hRs] at hx; exact hbv' x hx) (by rw [hRs]; exact hBs) hSlen hk hv2 hv1

@@ -165,6 +165,20 @@ theorem eval_wp (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M
     Exec.evalExpr ge empty_env le m (gat id.wp a) = some (wv c) :=
   Alloc.eval_gat rfl find_naugraphWorkperm h.wpP hw (by have := h.nlt; omega) a c hc ha hty
 
+/-- `workperm[nnt + x]`, with the representatives stored above the starts. -/
+theorem eval_rep (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
+    {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
+    (hwR : ∀ k < S.length, wv (S.length + k) = .Vint (ir (lab[S[k]!]! : Int)))
+    (hS2 : 2 * S.length ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    {x : Common.AST.ident} {j : Nat} (hj : j < S.length)
+    (hx : PTree.get x le = some (.Vint (ir j))) :
+    Exec.evalExpr ge empty_env le m (repAt (tv x)) = some (.Vint (ir (lab[S[j]!]! : Int))) := by
+  have ha : Exec.evalExpr ge empty_env le m (.Ebinop .Oadd (tv id.nnt) (tv x) tint) =
+      some (.Vint (ir ((S.length + j : Nat) : Int))) := by
+    have := h.nlt
+    simp only [Exec.evalExpr, hnnt, hx, typeof, cop, ir_add]; push_cast; rfl
+  rw [eval_wp h hw _ (S.length + j) (by omega) ha rfl, hwR j hj]
+
 theorem eval_bk (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) (a : expr) (c : Nat) (hc : c < n + 2)
     (ha : Exec.evalExpr ge empty_env le m a = some (.Vint (ir c))) (hty : typeof a = tint) :

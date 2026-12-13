@@ -1922,7 +1922,56 @@ def bestcell_pair_source(original, base=None):
 
 
 CANDIDATES["bcpair"] = bestcell_pair_source
-candidate_source = bestcell_pair_source
+
+BC_REP_CLEAR_OLD = """    for (i = nnt; --i >= 0;) bucket[i] = 0;
+"""
+
+BC_REP_CLEAR_NEW = """    for (i = nnt; --i >= 0;) bucket[i] = 0;
+    for (i = 0; i < nnt; ++i) workperm[nnt+i] = lab[workperm[i]];
+"""
+
+BC_REP_TEST_OLD = """            wlo = lab[i];
+            wn = lab[i+1];
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,lab[workperm[v1]],m);
+                if (ISELEMENT(gp,wlo) != ISELEMENT(gp,wn))"""
+
+BC_REP_TEST_NEW = """            wlo = lab[i];
+            wn = lab[i+1];
+            setword1 = 63 - SETBT(wlo);
+            setword2 = 63 - SETBT(wn);
+            wlo = SETWD(wlo);
+            wn = SETWD(wn);
+            for (v1 = 0; v1 < v2; ++v1)
+            {
+                gp = GRAPHROW(g,workperm[nnt+v1],m);
+                if (((gp[wlo] >> setword1) ^ (gp[wn] >> setword2)) & 1)"""
+
+BC_REP_WIN_OLD = """        for (v1 = 0; v1 < v2; ++v1)
+        {
+            gp = GRAPHROW(g,lab[workperm[v1]],m);"""
+
+BC_REP_WIN_NEW = """        for (v1 = 0; v1 < v2; ++v1)
+        {
+            gp = GRAPHROW(g,workperm[nnt+v1],m);"""
+
+
+def bestcell_rep_source(original, base=None):
+    """bcpair, with bestcell keeping each nontrivial cell's representative `lab[workperm[v1]]`
+    in `workperm[nnt+v1]` (there are at most `n/2` nontrivial cells, so it fits), and testing
+    a two-member cell `{a, b}` by one shift-and-xor: bit `a` of the row is bit `63 - (a & 63)`
+    of word `a >> 6`, so the row splits the cell exactly when
+    `((gp[a>>6] >> (63-(a&63))) ^ (gp[b>>6] >> (63-(b&63)))) & 1` is set."""
+    text = (base or bestcell_pair_source)(original)
+    text = replace_once(text, BC_REP_CLEAR_OLD, BC_REP_CLEAR_NEW)
+    text = replace_once(text, BC_REP_TEST_OLD, BC_REP_TEST_NEW)
+    text = replace_once(text, BC_REP_WIN_OLD, BC_REP_WIN_NEW)
+    return text
+
+
+CANDIDATES["bcrep"] = bestcell_rep_source
+candidate_source = bestcell_rep_source
 
 SG_SCAN = """if (hitcells > 1)
             {
