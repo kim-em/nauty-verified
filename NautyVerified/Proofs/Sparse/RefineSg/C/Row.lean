@@ -20,6 +20,19 @@ open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base w2l
 
 variable {xi : ExternalCalls} {ge : genv}
 
+section Cop
+variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
+  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
+variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
+  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
+variable (ce : composite_env) (m : mem) (a b : attr) (x y : Lib.Integers.int)
+
+/-- `short != int`. -/
+@[simp] theorem ne_si : Cfrontend.Cop.sem_binary_operation ce .One (.Vint x) (Tint .I16 .Signed a)
+    (.Vint y) (Tint .I32 .Signed b) m = some (Val.of_bool (!(Lib.Integers.Int.eq x y))) := rfl
+
+end Cop
+
 /-- The address of `e[p]`. -/
 def epOf (eo : ptrofs) (p : Nat) : ptrofs := Ptrofs.add eo (Ptrofs.repr (zOfInt (4 * p)))
 
