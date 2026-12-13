@@ -32,7 +32,7 @@ theorem g_wh (t : MachineData) (P : GP) (nb : NaugraphF → Int) (G : Mem 64 →
     Eventually (step1 refaProg.toExecutable)
       (fun m => ((m.pc = refaProg.toExecutable.addrOf 34 ∨ m.pc = refaProg.toExecutable.addrOf 26) ∧
           GB t P nb G m.data) ∨
-        (m.pc = refaProg.toExecutable.addrOf 26 + -34305 ∧
+        (m.pc = refaProg.toExecutable.addrOf 26 + -34369 ∧
           GK t P nb G (refaProg.toExecutable.addrOf 26) m.data))
       ⟨s, refaProg.toExecutable.addrOf 18⟩ := by
   obtain ⟨hrsp, hdf, hm, hsv⟩ := h
@@ -89,7 +89,7 @@ set_option maxHeartbeats 4000000 in
 theorem g_wa (t : MachineData) (P : GP) (hok : P.Ok) (nb : NaugraphF → Int) (G : Mem 64 → Prop)
     (s : MachineData) (h : GB t P nb G s) :
     Eventually (step1 refaProg.toExecutable)
-      (fun m => m.pc = refaProg.toExecutable.addrOf 31 + -33819 ∧
+      (fun m => m.pc = refaProg.toExecutable.addrOf 31 + -33883 ∧
         GK t P (setF nb .workpermSz P.n) G (refaProg.toExecutable.addrOf 31) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (4 * P.n))
       ⟨s, refaProg.toExecutable.addrOf 26⟩ := by
@@ -172,7 +172,7 @@ theorem g_sh (t : MachineData) (P : GP) (nb : NaugraphF → Int) (G : Mem 64 →
     Eventually (step1 refaProg.toExecutable)
       (fun m => ((m.pc = refaProg.toExecutable.addrOf 51 ∨ m.pc = refaProg.toExecutable.addrOf 43) ∧
           GB t P nb G m.data) ∨
-        (m.pc = refaProg.toExecutable.addrOf 43 + -34384 ∧
+        (m.pc = refaProg.toExecutable.addrOf 43 + -34448 ∧
           GK t P nb G (refaProg.toExecutable.addrOf 43) m.data))
       ⟨s, refaProg.toExecutable.addrOf 34⟩ := by
   obtain ⟨hrsp, hdf, hm, hsv⟩ := h
@@ -229,7 +229,7 @@ set_option maxHeartbeats 4000000 in
 theorem g_sa (t : MachineData) (P : GP) (hok : P.Ok) (nb : NaugraphF → Int) (G : Mem 64 → Prop)
     (s : MachineData) (h : GB t P nb G s) :
     Eventually (step1 refaProg.toExecutable)
-      (fun m => m.pc = refaProg.toExecutable.addrOf 48 + -33898 ∧
+      (fun m => m.pc = refaProg.toExecutable.addrOf 48 + -33962 ∧
         GK t P (setF nb .worksetSz P.M) G (refaProg.toExecutable.addrOf 48) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M))
       ⟨s, refaProg.toExecutable.addrOf 43⟩ := by

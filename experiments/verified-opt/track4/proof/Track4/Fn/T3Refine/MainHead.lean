@@ -26,7 +26,7 @@ def HeadPost (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (st : Machine
   (st.pc = tA kPicked ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = true ∧
     At t P s fr st.data ∧ MapT P st.data ∧
     st.data.regs.rdx.toBitVec = BitVec.ofNat 64 s.hint.toNat) ∨
-  (st.pc = tA kRet1 + (-16657) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
+  (st.pc = tA kRet1 + (-16662) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
     CallSt t P s fr (tA kRet1) s.hint st.data)
 
 set_option maxHeartbeats 1000000 in
@@ -35,7 +35,7 @@ theorem mh_call1 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (q : Mach
     (ha : At t P s fr q) (hl : Loc s fr) (hT : MapT P q)
     (hrdi : q.regs.rdi.toBitVec = P.pact) (hrdx : q.regs.rdx.toBitVec = BitVec.ofInt 64 s.hint)
     (hnc : s.numcells < P.n) (hm : isElt s.active s.hint.toNat = false) :
-    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨q, tA 77⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨q, tA 78⟩ := by
   have h1 := low4 (fr_load ha.mem .m)
   have hm0 := ha.mem
   rw [body_eq_C] at hm0
@@ -76,7 +76,7 @@ theorem mh_test (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (q : Machi
     (hrax : q.regs.rax.toBitVec = BitVec.ofNat 64 (s.hint.toNat / 64))
     (hrsi : q.regs.rsi.toBitVec = bit s.hint.toNat)
     (hnc : s.numcells < P.n) :
-    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨q, tA 75⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨q, tA 76⟩ := by
   have hq : s.hint.toNat / 64 < P.M := by have := hx.nM; omega
   obtain ⟨F1, h1⟩ := active_load ha.mem hq
   sym =>
@@ -108,7 +108,7 @@ set_option maxHeartbeats 1000000 in
 theorem mh_hint (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
     (hx : Fx P) (ha : At t P s fr d) (hl : Loc s fr) (hT : MapT P d) (hg : Glob P s)
     (hnc : s.numcells < P.n) :
-    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨d, tA 68⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (HeadPost t P s fr) ⟨d, tA 69⟩ := by
   obtain ⟨F1, h1⟩ := act_arg_load ha.mem
   have h2 := fr_load ha.mem .hint
   sym =>
