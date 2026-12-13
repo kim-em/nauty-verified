@@ -207,6 +207,21 @@ With the self-copy the linked ELF (`ed3d1ecf…`) runs 10.802 G instructions,
 (`ae23e8f8…`) it runs 10.858 G: isautomw2 no longer calls `nextelement`, so the
 leaf saves less there (against isautomw2 itself, 18.639 G, 1.717x and 1.112x).
 
+**On clist (check15).** Track 1's clist keeps a linked list of cell starts in
+`count`, and its nontrivial pass walks that list, unlinks singletons and links in
+the fragments of each split cell. `refine_cells` is now that whole pass
+(`c_source.cells_list_source`; `asm/refine_cells.S` adds the list handling to the
+old routine: `next` and `prev` live in xmm14 and xmm13, and a cell that does not
+split skips the relinking scan, as the C does). The model's list walk is
+`RefineCells.cells` with `relink`; the old walk over every cell is `cellsPlain`.
+`RunHex` takes and returns the list (`Refine/CellList.lean`'s `ListOk`), proved in
+`RefineCells/HexList.lean` against track 1's `passGo`. Before the proofs, the
+unproved assembly measured 1.164x cycles over clist (gate 1.03x). The checked ELF
+`f321619d…` (with track 1's buffered `io_stdio.c`) runs 9.839 G instructions on
+the 214-graph corpus against 18.604 G for clist built the same way with the same
+I/O (1.891x total, 1.150x paired), and on the opt-bench inputs it is 1.320x in
+instructions and 1.191x in cycles (paired 1.385x and 1.225x).
+
 **Model.** `NautyVerified/Proofs/RefineCells/Model.lean` mirrors the C loop by
 loop on decoded contents (`RefineCells.run`) and on the region bytes
 (`RefineCells.onBytes`). It is the common target of the Clight proof, the Kraken
