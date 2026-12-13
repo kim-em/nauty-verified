@@ -371,6 +371,7 @@ import NautyVerified.Proofs.Sparse.Refine.Ops
 import NautyVerified.Proofs.Sparse.Refine.Nontrivial.Model
 import NautyVerified.Proofs.Sparse.Refine.Select
 import NautyVerified.Proofs.Sparse.Refine.Trivial.Model
+import NautyVerified.Proofs.Sparse.Refine.Trivial.Pure
 import NautyVerified.Proofs.Sparse.Refine.Count.Model
 import NautyVerified.Proofs.Sparse.Refine.DistLoop
 import NautyVerified.Proofs.Sparse.Refine.Dist

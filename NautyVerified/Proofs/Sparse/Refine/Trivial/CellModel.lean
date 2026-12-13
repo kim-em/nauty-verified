@@ -1,5 +1,4 @@
-import NautyVerified.Proofs.Sparse.Refine.Trivial.Rev
-import NautyVerified.Proofs.Sparse.Refine.Trivial.Push
+import NautyVerified.Proofs.Sparse.Refine.Trivial.Pure
 
 namespace NautyVerified.Proofs.Sparse.Refine.Trivial
 
