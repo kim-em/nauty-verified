@@ -22,20 +22,20 @@ open Std.ExtHashMap
 open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
-abbrev kNScan : Nat := 313      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
-abbrev kNScanned : Nat := 317   -- `.Ln_scanned`
-abbrev kNSingle : Nat := 321    -- `.Ln_single`
-abbrev kNSplit : Nat := 324     -- `.Ln_split`
-abbrev kNElem : Nat := 328      -- `.Ln_elem` (head: r8 i)
-abbrev kNWindow : Nat := 341    -- `.Ln_window`
-abbrev kNWord : Nat := 344      -- `.Ln_word` (head: rcx k, bottom-tested)
-abbrev kNCounted : Nat := 351   -- `.Ln_counted`
-abbrev kNBmin : Nat := 359      -- `.Ln_bmin` (head: r10 bmin)
-abbrev kNBmax : Nat := 365      -- `.Ln_bmax` (head: r11 bmax)
-abbrev kNBump : Nat := 371      -- `.Ln_bump`
-abbrev kNEnext : Nat := 374     -- `.Ln_enext`
-abbrev kNMash : Nat := 381      -- `leaq (%r10,%r8), %rcx` (bmin = bmax: MASH, the CT3 stores at 387, -> `.Ln_subdone`)
-abbrev kNGroups : Nat := 392    -- `.Ln_groups`
+abbrev kNScan : Nat := 323      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
+abbrev kNScanned : Nat := 327   -- `.Ln_scanned`
+abbrev kNSingle : Nat := 331    -- `.Ln_single`
+abbrev kNSplit : Nat := 334     -- `.Ln_split`
+abbrev kNElem : Nat := 338      -- `.Ln_elem` (head: r8 i)
+abbrev kNWindow : Nat := 351    -- `.Ln_window`
+abbrev kNWord : Nat := 354      -- `.Ln_word` (head: rcx k, bottom-tested)
+abbrev kNCounted : Nat := 361   -- `.Ln_counted`
+abbrev kNBmin : Nat := 369      -- `.Ln_bmin` (head: r10 bmin)
+abbrev kNBmax : Nat := 375      -- `.Ln_bmax` (head: r11 bmax)
+abbrev kNBump : Nat := 381      -- `.Ln_bump`
+abbrev kNEnext : Nat := 384     -- `.Ln_enext`
+abbrev kNMash : Nat := 391      -- `leaq (%r10,%r8), %rcx` (bmin = bmax: MASH, the CT3 stores at 387, -> `.Ln_subdone`)
+abbrev kNGroups : Nat := 402    -- `.Ln_groups`
 
 section Segs
 variable [WellFormedLayout t3Prog]

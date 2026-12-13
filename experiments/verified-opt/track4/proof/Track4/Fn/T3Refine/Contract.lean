@@ -3,6 +3,7 @@ import Track4.Fn.T3Refine.Init
 import Track4.Fn.T3Refine.Finish
 import Track4.Fn.T3Refine.TrivCell
 import Track4.Fn.T3Refine.NtPass
+import Track4.Fn.T3Refine.Split2
 
 /-!
 # `t3_refine` meets `RefineContract` (Tier C)
@@ -36,9 +37,6 @@ theorem dense_t3_refine_spec_of (hSplit : ∀ [WellFormedLayout t3Prog], SegSpli
       (fun {_} => seg_finish) d (by omega) ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
       active numcells dnSz dn R ra)
 
-/- The final theorem, once Split2.lean's `seg_split2E` builds again: add
-`import Track4.Fn.T3Refine.Split2` above and uncomment.
-
 /-- **`t3_refine`'s contract** at `0x4098c0`, from the old `refine`'s at `0x407d10` (the entry
 guard's fallback when naugraph.c's work blocks are too small, `GuardOk` false). -/
 theorem dense_t3_refine_spec (d : Nat)
@@ -51,6 +49,5 @@ theorem dense_t3_refine_spec (d : Nat)
       active numcells dnSz dn R ra :=
   dense_t3_refine_spec_of (fun {_} => seg_split2E) d hd ctx g gw M pl pp level pnc pcnt pact pcode
     lab ptn active numcells dnSz dn R ra hold
--/
 
 end Track3.Refine

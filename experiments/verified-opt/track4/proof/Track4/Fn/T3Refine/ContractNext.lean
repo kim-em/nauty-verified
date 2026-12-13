@@ -32,19 +32,19 @@ set_option maxRecDepth 100000
 noncomputable abbrev dA3 (k : Nat) : Int64 := denseProg.toExecutable.addrOf (9480 + k)
 
 /-- A layout-generic run of `t3Prog` in the dense program. -/
-theorem xfer3 (F : (Nat → Int64) → MachineState → Prop) (k : Nat) (hk : k ≤ 542)
+theorem xfer3 (F : (Nat → Int64) → MachineState → Prop) (k : Nat) (hk : k ≤ 552)
     (s : MachineData)
     (h : ∀ [WellFormedLayout t3Prog], Eventually (step1 t3Prog.toExecutable)
-      (F fun j => t3Prog.toExecutable.addrOf (min j 542))
+      (F fun j => t3Prog.toExecutable.addrOf (min j 552))
       ⟨s, t3Prog.toExecutable.addrOf k⟩) :
-    Eventually (step1 denseProg.toExecutable) (F fun j => dA3 (min j 542)) ⟨s, dA3 k⟩ := by
+    Eventually (step1 denseProg.toExecutable) (F fun j => dA3 (min j 552)) ⟨s, dA3 k⟩ := by
   have key : ∀ q : Program, q = t3Prog → ∀ [WellFormedLayout q],
-      Eventually (step1 q.toExecutable) (F fun j => q.toExecutable.addrOf (min j 542))
+      Eventually (step1 q.toExecutable) (F fun j => q.toExecutable.addrOf (min j 552))
         ⟨s, q.toExecutable.addrOf k⟩ := by
     intro q hq; subst hq; intro _; exact h
   have h1 := chunk054_eventually (@key chunk054 chunk054_eq chunk054_WF)
-  have e : (fun j => (letI := chunk054_WF; chunk054.toExecutable.addrOf (min j 542))) =
-      fun j => dA3 (min j 542) := funext fun j => chunk054_addrOf _ (Nat.min_le_right _ _)
+  have e : (fun j => (letI := chunk054_WF; chunk054.toExecutable.addrOf (min j 552))) =
+      fun j => dA3 (min j 552) := funext fun j => chunk054_addrOf _ (Nat.min_le_right _ _)
   rw [e, chunk054_addrOf k hk] at h1
   exact h1
 

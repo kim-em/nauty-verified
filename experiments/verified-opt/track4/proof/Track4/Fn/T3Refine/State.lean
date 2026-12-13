@@ -50,14 +50,14 @@ abbrev kRet2 : Nat := 87         -- return address of the second call
 abbrev kFound : Nat := 89        -- `.Lfound`
 abbrev kPicked : Nat := 91       -- `.Lpicked`
 abbrev kSplit2 : Nat := 102      -- the `ptn[split1]` test (rsi = rdx = split1; CT3: no `.Lsplit2` loop)
-abbrev kSplit2Done : Nat := 105  -- `.Lsplit2_done`
-abbrev kT : Nat := 114           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
-abbrev kTCell : Nat := 119       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 226          -- `.Lnt`
-abbrev kNCell : Nat := 307       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 515       -- `.Ln_done`
-abbrev kFinish : Nat := 520      -- `.Lfinish`
-abbrev kOld : Nat := 540         -- `.Lold` (`jmp 0x407d10`)
+abbrev kSplit2Done : Nat := 115  -- `.Lsplit2_done`
+abbrev kT : Nat := 124           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
+abbrev kTCell : Nat := 129       -- `.Lt_cell` (head: r8 cell1, r11 prev)
+abbrev kNt : Nat := 236          -- `.Lnt`
+abbrev kNCell : Nat := 317       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 525       -- `.Ln_done`
+abbrev kFinish : Nat := 530      -- `.Lfinish`
+abbrev kOld : Nat := 550         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 

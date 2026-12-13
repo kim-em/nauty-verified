@@ -29,11 +29,11 @@ theorem nc_copy_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i ce
     (hrsi : d.regs.rsi.toBitVec = P.pW) (hr12 : d.regs.r12.toBitVec = P.pl)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.rax, .r10] d d' →
       (cell2 < i → d'.dmem = d.dmem ∧ d'.regs.r10.toBitVec = BitVec.ofNat 64 i →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 463⟩) ∧
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 473⟩) ∧
       (i ≤ cell2 → (d'.dmem =⋆ Body P { s with lab := upd s.lab i (s.workperm i) } fr) →
         d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 456⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 456⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 466⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 466⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -115,8 +115,8 @@ theorem nc_copy_loop (P : TP) (s : St) (fr : SF → Int) (cell2 : Nat) (Q : Mach
       (∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.rax, .r10] d d' →
         (d'.dmem =⋆ Body P { s with lab := copy s.workperm k i lab } fr) →
         d'.regs.r10.toBitVec = BitVec.ofNat 64 (cell2 + 1) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 463⟩) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 456⟩
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 473⟩) →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 466⟩
   | 0, i, lab, d, hk0, hi, hm, hwp, h10, h9, hsi, h12, hk => by
     refine nc_copy_step P { s with lab } fr d i cell2 Q hm hnlt hi hc2 (fun h => hwp i (Nat.le_refl _) h) h10 h9 hsi h12 ?_
     intro d' hro hdf hreg
@@ -171,11 +171,11 @@ theorem nc_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c
     (hr14 : d.regs.r14.toBitVec = P.pcnt) (hrdi : d.regs.rdi.toBitVec = P.pB)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.rax, .rcx, .rdx, .r10] d d' →
       (cell2 < i → d'.dmem = d.dmem → d'.regs.r10.toBitVec = BitVec.ofNat 64 i →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 454⟩) ∧
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 464⟩) ∧
       (i ≤ cell2 → (d'.dmem =⋆ Body P (plS s i c p) fr) →
         d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 443⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 443⟩ := by
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 453⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 453⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -315,8 +315,8 @@ theorem nc_place_loop (P : TP) (s : St) (fr : SF → Int) (cell1 cell2 bmin bmax
         PlaceInv P.n s.count cell1 cell2 bmin bmax S0 (cell2 + 1) (place s.count s.lab k i B W).1
           (place s.count s.lab k i B W).2 →
         d'.regs.r10.toBitVec = BitVec.ofNat 64 (cell2 + 1) →
-        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 454⟩) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 443⟩
+        Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 464⟩) →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 453⟩
   | 0, i, B, W, d, hk0, hlo, hi, hm, hI, h10, h9, hsi, h12, h14, hdi, hk => by
     refine nc_place_step P (plSt s B W) fr d i cell2 0 0 Q hm hnlt hi hc2 (fun h => absurd h (by omega))
       (fun h => absurd h (by omega)) (fun h => absurd h (by omega)) (fun h => absurd h (by omega))
@@ -364,8 +364,8 @@ theorem nc_grouped (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1 
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.dmem = d.dmem →
       RegK [.rsi, .r10] d d' → d'.regs.r10.toBitVec = BitVec.ofNat 64 cell1 →
       d'.regs.rsi.toBitVec = P.pW →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 443⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 440⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 453⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 450⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -402,8 +402,8 @@ theorem nc_placed (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1 :
     (hcl : fr .cell1 = (cell1 : Int))
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.dmem = d.dmem →
       RegK [.r10] d d' → d'.regs.r10.toBitVec = BitVec.ofNat 64 cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 456⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 454⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 466⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 464⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
