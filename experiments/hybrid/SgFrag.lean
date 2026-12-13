@@ -115,7 +115,7 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
     (cont : ∀ d : MachineData, (∃ c e g, d.regs = fRegs r0 R.2.1 R.1.longcode R.2.2.1.toNat R.1.nactive R.2.2.2 c e g) →
       d.zmms = z → d.df = df → E.Img R.1 d.dmem → (-1 ≤ R.2.2.2 ∧ R.2.2.2 < 2 ^ 31) →
       (0 ≤ R.2.2.2 → R.2.2.2 < R.1.nactive ∧ 0 ≤ R.1.act R.2.2.2.toNat ∧ R.1.act R.2.2.2.toNat < E.P.n) →
-      At 886 d Q) :
+      R.1.nactive ≤ E.P.n → At 886 d Q) :
     ∀ f (s : St) (k : Nat) (bs bp : Int) (d : MachineData), (∀ i < E.P.n, 0 ≤ s.lab i ∧ s.lab i < E.P.n) →
       (∀ i, NautyVerified.Word.InInt (s.hits i)) → s.longcode < 32768 → s.nactive ≤ E.P.n →
       0 ≤ bs → bs < 2 ^ 31 → -1 ≤ bp → bp < 2 ^ 31 →
@@ -135,7 +135,7 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
       fun d1 r1 z1 m1 df1 => ?_
     rw [if_pos (by omega)]
     exact cont d1 ⟨c, e, g, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
-        ⟨hp0, hp1⟩ hpa
+        ⟨hp0, hp1⟩ hpa hna
   | succ f ih =>
     intro s k bs bp d hlab hhits hlc hna hb0 hb1 hp0 hp1 hpa hk hf hR ⟨c, e, g, hd⟩ hz hdf himg
     simp only [frags] at hR
@@ -146,7 +146,7 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
       rw [if_neg (by omega), Option.some.injEq] at hR
       subst hR
       exact cont d1 ⟨c, e, g, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
-        ⟨hp0, hp1⟩ hpa
+        ⟨hp0, hp1⟩ hpa hna
     rw [if_neg hkj]
     rw [if_pos (by omega)] at hR
     by_cases hna' : E.P.n ≤ s.nactive
