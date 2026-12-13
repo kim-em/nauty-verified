@@ -24,6 +24,7 @@ byte list of the track-3 ELF. Its sha256 is in `receipt.json` (`elf_sha256.dense
 | 0 | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | track 4's code with the unreachable `schreier.o`/`naurng.o` code removed (free region at 0x4098c0) |
 | 1 | `dd34893a00323526b3ef272c774e4731c10f77223a9b433b475437313eab18f7` | `t3_refine` (hand-written cell-list/clpair refine) at 0x4098c0, `dispatch_graph`'s refine slot repointed; falls back to the old refine at 0x407d10 when naugraph.c's work blocks are too small. Proof: `Track3.Refine.dense_t3_refine_spec` (`Fn/T3Refine/Contract.lean`) |
 | 2 | `c6b654f965e9dcd08cf4eaab8cc2986f17fd9eda8e9a7e30912bb785038234f2` | `t3_targetcell` (bestcell with two bit tests for two-position cells, a word window for the others, cached first vertices) at 0x40a000, `dispatch_graph`'s targetcell slot repointed; falls back to the old targetcell at 0x4091b0 when naugraph.c's work blocks are too small. `targetcellContract` is now `targetcellContractAt denseTargetcell`; maketargetcell's hypothesis is at `targetcellA`. Proof: `Track3.Targetcell.dense_t3_targetcell_spec'` (`Fn/T3Targetcell/Contract.lean`) |
+| 3 | `fabe1075b92d15c8ba8b284a5ca428896e4f6292ab66c54927bb8c994d5141d9` | `t3_isautom` (bsr bit scan) at 0x40a300, `dispatch_graph`'s isautom slot repointed; no fallback. `denseDispatch` takes the isautom contract as a hypothesis. Proof: `Track3.Isautom.dense_t3_isautom_spec` (`Fn/T3Isautom/Contract.lean`) |
 
 ## Build (not trusted)
 
