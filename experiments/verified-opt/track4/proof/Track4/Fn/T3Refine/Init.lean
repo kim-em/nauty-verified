@@ -219,7 +219,7 @@ theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     rw [hcx]; exact ini_lea cell2
 
 set_option maxHeartbeats 1000000 in
-theorem ini_head (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (cell1 : Nat)
+theorem ini_head (P : TP) (d : MachineData) (cell1 : Nat)
     (hP : Fx P) (hm : MapT P d) (hc : cell1 ≤ P.n)
     (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 cell1) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
@@ -269,14 +269,14 @@ theorem ini_loop (t : MachineData) (P : TP) (hP : Fx P) :
   induction k with
   | zero =>
     intro s fr d cell1 prev ha hm hpI hlast hc hp hk hax hdx h8
-    refine eventually_weaken _ _ _ _ ?_ (ini_head t P s fr d cell1 hP hm hc hax)
+    refine eventually_weaken _ _ _ _ ?_ (ini_head P d cell1 hP hm hc hax)
     rintro ⟨d1, pc1⟩ (⟨hc1, hpc, hr, hme, hro, hdf⟩ | ⟨hc1, -⟩)
     · refine ⟨hpc, fr, ha.ini_congr (by rw [hr]) hdf hro hme,
         hm.congr (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]), by rw [hr]; exact h8⟩
     · omega
   | succ k ih =>
     intro s fr d cell1 prev ha hm hpI hlast hc hp hk hax hdx h8
-    refine eventually_trans _ _ _ _ (ini_head t P s fr d cell1 hP hm hc hax) ?_
+    refine eventually_trans _ _ _ _ (ini_head P d cell1 hP hm hc hax) ?_
     rintro ⟨d1, pc1⟩ (⟨hc1, hpc, hr, hme, hro, hdf⟩ | ⟨hc1, hpc, hr, hme, hro, hdf⟩)
     · obtain rfl : pc1 = tA kInitDone := hpc
       have hb : build P.par s.ptn (k + 1) cell1 prev s.count = s.count := by

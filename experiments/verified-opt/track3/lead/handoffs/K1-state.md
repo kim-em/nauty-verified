@@ -99,3 +99,13 @@ offsets pass `(k := 8)` explicitly to `fr_store'`.
   InitDone). Helpers `ini_scan_step`/`ini_scan` (the `.Linit_scan` ptn scan, by induction),
   `ini_cell` (`.Linit_cell` → `.Linit`), `ini_head`, `ini_loop` (induction on fuel). Axioms:
   propext, Classical.choice, Quot.sound.
+- Split2.lean builds, no sorry: `seg_split2 : SegSplit2` (imports Init, Finish for `mash_bv`).
+  Helpers `sp_del` (kPicked→97; the `shr %cl` count `split1 % 64` may be 0, so it case-splits and
+  both branches call) `sp_del_b` (97→.Lsplit2, the `andq` store to `active`), `sp_scan_step`/
+  `sp_scan` (the split2 ptn scan), `sp_mash` (.Lsplit2_done → kT/kNt). Axioms: propext,
+  Classical.choice, Quot.sound.
+- K1 TASK 2 COMPLETE: SegPro, SegInit, SegInitDone, SegStart, SegSplit2, SegNDone, SegFinish all
+  proved (Prologue/Init/InitDone/Split2/Finish.lean), layout-generic, standard axioms only.
+  Pitfall: after a memory-destination ALU op (`andq %rax,(%rdi)`) kstep leaves
+  `All post (require_access …)`: `rw [Kraken.Effects.All_require_write_access]` then
+  `change Eventually _ _ _` (simp/dsimp [Effects.All] make no progress there).

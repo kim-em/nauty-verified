@@ -177,7 +177,7 @@ theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 141⟩))
     (hSingle : THide (cell1 = cell2 → ∀ d' : MachineData,
       TB t P v (if cell1 = 0 then s else { s with count := upd s.count prev next }) fr d' →
-      d'.regs.r8.toBitVec = BitVec.ofInt 64 next →
+      d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
     Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 129⟩ := by
   have f1 : (BitVec.ofNat 64 cell2 = BitVec.ofNat 64 cell1) ↔ cell1 = cell2 := by
@@ -225,7 +225,7 @@ theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
     by_cases h0 : cell1 = 0
     · simp only [h0, decide_true, ↓reduceIte]
       sym => kstep 2; tactic =>
-      refine hSingle.out heq _ ?_ ?_
+      refine hSingle.out heq _ ?_ ?_ rfl
       · rw [if_pos h0]; exact hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
       · tsimp; exact hr10
     · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte]
@@ -241,7 +241,7 @@ theorem ts_scanned (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → In
       tsimp
       rw [hb.mapT.r14, hr11, ea, hr10, lo32_val' hnext]
       sym => kstep 2; tactic =>
-      refine hSingle.out heq _ ?_ ?_
+      refine hSingle.out heq _ ?_ ?_ rfl
       · rw [if_neg h0]
         exact hb.mem hs hb.at_.fix ⟨hb.loc.lc, hb.loc.hint, hb.loc.maxpos⟩ rfl rfl rfl rfl rfl rfl
           rfl rfl rfl

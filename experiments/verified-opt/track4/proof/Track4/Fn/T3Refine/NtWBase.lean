@@ -1,7 +1,7 @@
 import Track4.Fn.T3Refine.Segs
 
 /-!
-# `SegNtW` (`.Lnt` to `.Ln_cell`), part 1: the invariant `NW`, helpers, `.Lnt_clear`
+# `SegNtW` (`.Lnt` to `.Ln_cell`), part 1: the invariant `NtWI`, helpers, `.Lnt_clear`
 -/
 
 namespace Track3.Refine
@@ -13,7 +13,7 @@ open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
 /-- The registers and memory kept from `.Lnt` until the mode setup. -/
-structure NW (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
+structure NtWI (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
     (d : MachineData) : Prop where
   ha : At t P s fr d
   loc : Loc s fr
@@ -22,14 +22,14 @@ structure NW (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split
   rsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 split2
   rdi : d.regs.rdi.toBitVec = P.pS
 
-theorem NW.congr {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {split1 split2 : Nat}
-    {d d' : MachineData} (h : NW t P s fr split1 split2 d)
+theorem NtWI.congr {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {split1 split2 : Nat}
+    {d d' : MachineData} (h : NtWI t P s fr split1 split2 d)
     (hsp : d'.regs.rsp = d.regs.rsp) (hdx : d'.regs.rdx = d.regs.rdx)
     (hsi : d'.regs.rsi = d.regs.rsi) (hdi : d'.regs.rdi = d.regs.rdi)
     (h12 : d'.regs.r12 = d.regs.r12) (h13 : d'.regs.r13 = d.regs.r13)
     (h14 : d'.regs.r14 = d.regs.r14) (h15 : d'.regs.r15 = d.regs.r15)
     (hbp : d'.regs.rbp = d.regs.rbp) (hdf : d'.df = d.df) (hrom : d'.rom = d.rom)
-    (hm : d'.dmem = d.dmem) : NW t P s fr split1 split2 d' :=
+    (hm : d'.dmem = d.dmem) : NtWI t P s fr split1 split2 d' :=
   ⟨⟨hsp ▸ h.ha.rsp, hdf ▸ h.ha.df, hrom ▸ h.ha.rom, hm ▸ h.ha.mem, h.ha.fix⟩, h.loc,
     h.mapT.congr h12 h13 h14 h15 hbp, hdx ▸ h.rdx, hsi ▸ h.rsi, hdi ▸ h.rdi⟩
 
@@ -49,10 +49,10 @@ set_option maxHeartbeats 1000000 in
 /-- `.Lnt_clear` (index 222, `rax = k`): `EMPTYSET` top word first (`wsClear`). -/
 theorem ntw_clear (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Nat)
     (hM : P.M < 33554432) :
-    ∀ (k : Nat) (s : St) (d : MachineData), k ≤ P.M → NW t P s fr split1 split2 d →
+    ∀ (k : Nat) (s : St) (d : MachineData), k ≤ P.M → NtWI t P s fr split1 split2 d →
       d.regs.rax.toBitVec = BitVec.ofNat 64 k →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 228 ∧ NW t P { s with ws := wsClear k s.ws } fr split1 split2 st.data)
+      (fun st => st.pc = tA 228 ∧ NtWI t P { s with ws := wsClear k s.ws } fr split1 split2 st.data)
       ⟨d, tA 222⟩
   | 0, s, d, _, h, hrax => by
     sym =>

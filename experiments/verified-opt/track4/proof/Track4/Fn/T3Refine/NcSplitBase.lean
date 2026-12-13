@@ -180,4 +180,8 @@ theorem RegK.r8 {l : List Reg64} {a b : MachineData} (h : RegK l a b) (hr : Reg6
     b.regs.r8 = a.regs.r8 := by
   have := h .r8 hr; simp only [Reg64s.get64] at this; exact UInt64.toBitVec_inj.mp this
 
+/-- A register value carried along `RegK`. -/
+theorem RegK.v {l : List Reg64} {a b : MachineData} (h : RegK l a b) (r : Reg64) (hr : r ∉ l)
+    {x : BitVec 64} (hx : a.regs.get64 r = x) : b.regs.get64 r = x := (h r hr).trans hx
+
 end Track3.Refine.Nc

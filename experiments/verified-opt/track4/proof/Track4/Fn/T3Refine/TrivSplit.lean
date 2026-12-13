@@ -297,7 +297,7 @@ theorem tq_act3 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
       d'.regs.rbx.toBitVec = cellAddr 8 P.pact (x / 64) → d'.regs.rax.toBitVec = bit x →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 208⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 201⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 200⟩ := by
   obtain ⟨Fa, hm⟩ := act_arg_load hc.b.at_.mem
   have eax : BitVec.ofNat 64 x >>> 6 = BitVec.ofNat 64 (x / 64) := shr6_ofNat (by omega)
   have ea : P.pact + BitVec.ofInt 64 ((BitVec.ofNat 64 (x / 64)).toInt * ((8 : Nat) : Int)) =

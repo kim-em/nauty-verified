@@ -28,7 +28,7 @@ set_option maxHeartbeats 4000000 in
 theorem nc_grp_head (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i bmax b : Nat)
     (Q : MachineState → Prop)
     (hm : d.dmem =⋆ Body P s fr) (hnlt : P.n < 1073741824) (hbmax : bmax ≤ P.n + 1)
-    (hb : s.bucket i = (b : Int)) (hbl : b < 2147483648)
+    (hb : i ≤ bmax → s.bucket i = (b : Int)) (hbl : b < 2147483648)
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 i) (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 bmax)
     (hrdi : d.regs.rdi.toBitVec = P.pB) (hi : i ≤ bmax + 1)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.dmem = d.dmem →
@@ -76,7 +76,7 @@ theorem nc_grp_head (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i bma
     case h_len => exact Int.toBytes_length _ _
     tactic =>
     simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
-      ofInt_ofBytes_toBytes 32 4 rfl, hb]
+      ofInt_ofBytes_toBytes 32 4 rfl, hb (by omega)]
     sym =>
     kstep 1
     tactic =>
@@ -375,7 +375,7 @@ theorem nc_grp_act (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 cel
     (hm : d.dmem =⋆ Body P s fr) (hrsp : d.regs.rsp.toBitVec = P.r - 184#64)
     (hnlt : P.n < 1073741824) (hnM : P.n ≤ 64 * P.M) (hc1 : c1 < P.n) (hcell1 : cell1 < P.n)
     (hcl : fr .cell1 = (cell1 : Int)) (hpnc : fr .pnc = P.pnc.toInt)
-    (hnc : 0 ≤ s.numcells ∧ s.numcells + 1 < 2147483648) (hbl : b ≤ P.n)
+    (hnc : 0 ≤ s.numcells ∧ (c1 ≠ cell1 → s.numcells + 1 < 2147483648)) (hbl : b ≤ P.n)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 c1)
     (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 b)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df →
@@ -455,7 +455,7 @@ theorem nc_grp_act (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 cel
         have := hqk .rax (by simp); simp only [Reg64s.get64] at this; rw [this]; exact hrax
       have hsp : q.regs.rsp.toBitVec = P.r - 184#64 := by
         have := hqk .rsp (by simp); simp only [Reg64s.get64] at this; rw [this]; exact hrsp
-      refine nc_grp_or P s fr q c1 b Q (hqm ▸ hm) hsp hnlt hnM hc1 hpnc hnc hbl h8 hax' hqs hqx ?_
+      refine nc_grp_or P s fr q c1 b Q (hqm ▸ hm) hsp hnlt hnM hc1 hpnc ⟨hnc.1, hnc.2 he⟩ hbl h8 hax' hqs hqx ?_
       intro d' h1 h2 h3 h4
       exact (hk'.out d' (h1.trans hqr) (h2.trans hqd) (hqk.trans h3)).2 he h4
     have hrsi' : BitVec.setWidth 64 (BitVec.ofInt 64 P.pact.toInt +

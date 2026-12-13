@@ -30,9 +30,10 @@ theorem chunk054_eq : chunk054 = t3Prog := by decide
 theorem t3_entry : (letI := chunk054_layout; chunk054.toExecutable.addrOf 0) =
     Int64.ofInt 0x4098c0 := by
   letI := chunk054_layout; decide
+set_option maxHeartbeats 0 in
 theorem t3_old : (letI := chunk054_layout; chunk054.toExecutable.addrOf 533 + -8940) =
     Int64.ofInt oldRefineA := by
-  letI := chunk054_layout; decide
+  letI := chunk054_layout; decide +kernel
 theorem t3_fast : (letI := chunk054_layout; chunk054.toExecutable.addrOf 9) =
     Int64.ofInt 0x4098f8 := by
   letI := chunk054_layout; decide

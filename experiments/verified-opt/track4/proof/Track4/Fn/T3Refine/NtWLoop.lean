@@ -53,12 +53,12 @@ variable [WellFormedLayout t3Prog]
 set_option maxHeartbeats 1000000 in
 theorem ntw_add_or (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Nat)
     (hM : P.M < 33554432) (c i : Nat) (hc : c / 64 < P.M)
-    (s : St) (d : MachineData) (h : NW t P s fr split1 split2 d)
+    (s : St) (d : MachineData) (h : NtWI t P s fr split1 split2 d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr9 : d.regs.r9.toBitVec = cellAddr 8 P.pS (c / 64))
     (hrax : d.regs.rax.toBitVec = bit c) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 230 ∧ NW t P { s with ws := addElt s.ws c } fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 230 ∧ NtWI t P { s with ws := addElt s.ws c } fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1))
       ⟨d, tA 239⟩ := by
   obtain ⟨F, hF⟩ := ws_load h.ha.mem (i := c / 64) hc
@@ -92,12 +92,12 @@ theorem ntw_add_or (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 :
 set_option maxHeartbeats 1000000 in
 theorem ntw_add_step (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Nat)
     (hn : P.n < 1073741824) (hs2 : split2 < P.n) (i : Nat) (hi : i ≤ split2)
-    (s : St) (d : MachineData) (h : NW t P s fr split1 split2 d)
+    (s : St) (d : MachineData) (h : NtWI t P s fr split1 split2 d)
       (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i)
       (hlab : ∀ j < P.n, 0 ≤ s.lab j ∧ s.lab j < P.n) (hM : P.M < 33554432) (hnM : P.n ≤ 64 * P.M) :
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA 230 ∧
-        NW t P { s with ws := addElt s.ws (s.lab i).toNat } fr split1 split2 st.data ∧
+        NtWI t P { s with ws := addElt s.ws (s.lab i).toNat } fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1))
       ⟨d, tA 230⟩ := by
   have hl0 := (hlab i (by omega)).1
@@ -175,10 +175,10 @@ theorem ntw_add_step (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2
 set_option maxHeartbeats 1000000 in
 theorem ntw_add_exit (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Nat)
     (hn : P.n < 1073741824) (hs2 : split2 < P.n)
-    (s : St) (d : MachineData) (h : NW t P s fr split1 split2 d)
+    (s : St) (d : MachineData) (h : NtWI t P s fr split1 split2 d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 (split2 + 1)) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 242 ∧ NW t P s fr split1 split2 st.data)
+      (fun st => st.pc = tA 242 ∧ NtWI t P s fr split1 split2 st.data)
       ⟨d, tA 230⟩ := by
   sym =>
   kstep 1
@@ -200,11 +200,11 @@ theorem ntw_add_exit (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2
 theorem ntw_add (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Nat)
     (hn : P.n < 1073741824) (hs2 : split2 < P.n) (hM : P.M < 33554432) (hnM : P.n ≤ 64 * P.M) :
     ∀ (k i : Nat) (s : St) (d : MachineData), i + k = split2 + 1 →
-      (∀ j < P.n, 0 ≤ s.lab j ∧ s.lab j < P.n) → NW t P s fr split1 split2 d →
+      (∀ j < P.n, 0 ≤ s.lab j ∧ s.lab j < P.n) → NtWI t P s fr split1 split2 d →
       d.regs.r8.toBitVec = BitVec.ofNat 64 i →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA 242 ∧
-        NW t P { s with ws := wsFill s.lab k i s.ws } fr split1 split2 st.data)
+        NtWI t P { s with ws := wsFill s.lab k i s.ws } fr split1 split2 st.data)
       ⟨d, tA 230⟩
   | 0, i, s, d, hik, _, h, hr8 => by
     rw [show { s with ws := wsFill s.lab 0 i s.ws } = s from rfl]
@@ -224,10 +224,10 @@ set_option maxHeartbeats 1000000 in
 /-- `.Lnt_wlo` (index 244, `r8 = j`): `wsLo`, ending before the nonzero word `j0`. -/
 theorem ntw_wlo (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 j0 : Nat)
     (hM : P.M < 33554432) (hj0 : j0 < P.M) (hw : s.ws j0 ≠ 0) :
-    ∀ (k j : Nat) (d : MachineData), j + k = P.M → j ≤ j0 → NW t P s fr split1 split2 d →
+    ∀ (k j : Nat) (d : MachineData), j + k = P.M → j ≤ j0 → NtWI t P s fr split1 split2 d →
       d.regs.r8.toBitVec = BitVec.ofNat 64 j →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 249 ∧ NW t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 249 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (wsLo s.ws k j))
       ⟨d, tA 244⟩
   | 0, j, d, hjk, hj, _, _ => by omega
@@ -272,15 +272,16 @@ theorem ntw_wlo (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 sp
 set_option maxHeartbeats 1000000 in
 /-- `.Lnt_wn` (index 251, `r9 = j`): `wsHi`, ending after the nonzero word `j0`. -/
 theorem ntw_wn (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 j0 : Nat)
-    (hM : P.M < 33554432) (hw : s.ws j0 ≠ 0) :
-    ∀ (j : Nat) (d : MachineData), j0 < j → j ≤ P.M → NW t P s fr split1 split2 d →
-      d.regs.r9.toBitVec = BitVec.ofNat 64 j →
+    (hM : P.M < 33554432) (hw : s.ws j0 ≠ 0) (r8 : BitVec 64) :
+    ∀ (j : Nat) (d : MachineData), j0 < j → j ≤ P.M → NtWI t P s fr split1 split2 d →
+      d.regs.r9.toBitVec = BitVec.ofNat 64 j → d.regs.r8.toBitVec = r8 →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 256 ∧ NW t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 256 ∧ NtWI t P s fr split1 split2 st.data ∧
+        st.data.regs.r8.toBitVec = r8 ∧
         st.data.regs.r9.toBitVec = BitVec.ofNat 64 (wsHi s.ws j j))
       ⟨d, tA 251⟩
-  | 0, d, hj, _, _, _ => by omega
-  | j + 1, d, hj, hjM, h, hr9 => by
+  | 0, d, hj, _, _, _, _ => by omega
+  | j + 1, d, hj, hjM, h, hr9, hr8 => by
     obtain ⟨F, hF⟩ := ws_load h.ha.mem (i := j) (by omega)
     sym =>
     kstep 1
@@ -306,8 +307,8 @@ theorem ntw_wn (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 spl
       kstep 2
       tactic =>
       rw [show wsHi s.ws (j + 1) (j + 1) = wsHi s.ws j j by rw [wsHi, Nat.add_sub_cancel, if_pos hz]]
-      refine ntw_wn t P s fr split1 split2 j0 hM hw j _ hj' (by omega)
-        (h.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) ?_
+      refine ntw_wn t P s fr split1 split2 j0 hM hw r8 j _ hj' (by omega)
+        (h.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) ?_ hr8
       simp (config := {zetaDelta := true}) only [hr9, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv]
       exact nw_succ_sub_one j (by omega)
     · have hz' : (s.ws j == BitVec.zero 64) = false := by simpa [BitVec.zero] using hz
@@ -316,6 +317,6 @@ theorem ntw_wn (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 spl
       tactic =>
       simp only [hz', Bool.not_false, ↓reduceIte]
       rw [show wsHi s.ws (j + 1) (j + 1) = j + 1 by rw [wsHi, Nat.add_sub_cancel, if_neg hz]]
-      exact .done _ ⟨rfl, h.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hr9⟩
+      exact .done _ ⟨rfl, h.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hr8, hr9⟩
 
 end Track3.Refine
