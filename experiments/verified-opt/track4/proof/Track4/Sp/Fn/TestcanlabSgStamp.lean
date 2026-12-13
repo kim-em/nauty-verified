@@ -22,6 +22,10 @@ open NautyVerified.Proofs.Sparse (rowCode Scan)
 
 attribute [local instance] chunk054_layout
 
+/-- `work1` inverts `lab` below `n`. Kept as a definition: as a bare hypothesis
+`∀ j < n, w lab[j]! = j` in a `kstep` context it makes the step's simplification blow up. -/
+def WInv (n : Nat) (lab : Array Nat) (w : Nat → Int) : Prop := ∀ j < n, w lab[j]! = j
+
 /-- The registers at index 90 (the mark pass) with stamp `sv` in `cx`. -/
 structure R90 (t : MachineData) (L cl : SgLoc) (pl : BitVec 64) (n : Nat) (pw pm : BitVec 64)
     (i sv off deg goff : Nat) (s : MachineData) : Prop where
