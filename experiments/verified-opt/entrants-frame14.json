@@ -1,0 +1,22 @@
+{
+ "dense": [
+  {"label": "track2-hybrid-rebase", "role": "track2", "path": ".lake/verified-opt/track2-rebase/external/dense-hybrid",
+   "build": "opt/track2 @ f940aa3: experiments/hybrid/check.sh ... .lake/t2-check14 (rebased onto track 1's trio build); ELF copied from that worktree's .lake/t2-check14/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"},
+  {"label": "track2-hybrid-cells", "role": "track2-previous", "path": ".lake/verified-opt/track2-cells/dense-hybrid",
+   "build": "frame 11 artifact (opt/track2 @ 690a183)"},
+  {"label": "track1-clist", "role": "track1", "path": ".lake/verified-opt/track1-clist/dense",
+   "build": "frame 13 artifact (opt/track1 @ a88f156)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": [
+  {"label": "track2-hybrid-rebase", "role": "track2", "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+   "build": "opt/track2 @ f940aa3: experiments/hybrid/check.sh ... .lake/t2-check14 (rebased onto track 1's trio build); ELF copied from that worktree's .lake/t2-check14/sparse-external/sparse-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS"},
+  {"label": "track2-hybrid", "role": "track2-previous", "path": ".lake/verified-opt/track2/sparse-hybrid",
+   "build": "frame 3 artifact (opt/track2 @ 3ec89bc)"},
+  {"label": "track1-trio", "role": "track1", "path": ".lake/verified-opt/track1-trio-sparse/sparse",
+   "build": "frame 12 artifact (opt/track1 @ 77b6fee)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ]
+}

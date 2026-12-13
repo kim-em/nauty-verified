@@ -1,0 +1,79 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "sparse",
+  "rounds": 8,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 104,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "104": 0.0615
+    },
+    "host_mean": 0.4026,
+    "loadavg": [
+      101.5,
+      114.79,
+      120.21
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "104": 0.1379
+    },
+    "host_mean": 0.4173,
+    "loadavg": [
+      73.06,
+      96.09,
+      112.17
+    ]
+  },
+  "started": "2026-12-13T02:11:56Z",
+  "seconds": 163.6,
+  "platform": "Linux-6.12.116-143.222.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "698dad9c9552ad83ffb3d365ef662e14a8669b75",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track2-hybrid-rebase",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+      "build": "opt/track2 @ f940aa3: experiments/hybrid/check.sh ... .lake/t2-check14 (rebased onto track 1's trio build); ELF copied from that worktree's .lake/t2-check14/sparse-external/sparse-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS",
+      "sha256": "972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6"
+    },
+    {
+      "label": "track2-hybrid",
+      "role": "track2-previous",
+      "path": ".lake/verified-opt/track2/sparse-hybrid",
+      "build": "frame 3 artifact (opt/track2 @ 3ec89bc)",
+      "sha256": "7f8596cde652cad2054f1d45df97fe77bceae6196952567a7d9e83ebd4380caf"
+    },
+    {
+      "label": "track1-trio",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-trio-sparse/sparse",
+      "build": "frame 12 artifact (opt/track1 @ 77b6fee)",
+      "sha256": "a44b9adb2d1601e0737724df2f955d38217c1f2a338bf88ca1b0fd160abc3448"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/sparse",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875"
+    }
+  ],
+  "failure": null
+}

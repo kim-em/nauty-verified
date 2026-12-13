@@ -298,6 +298,38 @@ The artifact is the ELF `710bd7a156fa11c15c676c1f12888d9a807d922af7108b93cb1dd5d
 
 **Host load.** Before starting, `ps` showed a few Lean builds using about 15 of the 192 CPUs. CPU 11 was 14% busy before and 4% after. The load average was 79–138.
 
+### Frame 14 (dense and sparse): track 2 rebased onto track 1's trio build
+
+These artifacts are from opt/track2 @ f940aa3, built into `.lake/t2-check14`. Track 2 now sits on track 1's trio configuration: isautomw2 (dense) or bcout (sparse) C, compiled with Constprop, CSE and Deadcode. On top of that it adds the Kraken `nextelement`, plus `refine_cells` on dense. I copied both ELFs, checked their hashes, and confirmed that both match `experiments/hybrid/SHA256SUMS`.
+- **Dense hybrid:** `bc41424d49cd99ae4102e262e4fb1d1cd9eebadf4c9410b798cba592b09b60fb`.
+- **Sparse hybrid:** `972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6`.
+- **Theorems:** `NautyVerified.Hybrid.densenauty_track2` and `NautyVerified.Hybrid.Sparse.sparsenauty_track2`.
+- **Audit:** `.lake/t2-check14.log` lines 205241–205242 show only [propext, Classical.choice, Quot.sound], and line 276176 shows that the trust check passed.
+
+**Run.** Every output matched the expected output in both variants.
+- [runs/frame14-dense](runs/frame14-dense) interleaves the dense hybrid with the frame-11 hybrid, track 1 clist (frame 13) and track 4 for 8 rounds.
+- [runs/frame14-sparse](runs/frame14-sparse) interleaves the sparse hybrid with the frame-3 sparse hybrid, track 1 trio (frame 12) and track 4 for 8 rounds.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs clist (geomean, total) | vs frame-11 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 on trio | 12.41 s | 1.027×, 1.261× | 1.072×, 1.012× | 1.018×, 1.028× |
+| track 1 clist | 12.56 s | 0.958×, 1.247× | 1 | — |
+| track 2 frame 11 | 12.76 s | 1.009×, 1.227× | — | 1 |
+| track 4 | 15.65 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs trio (geomean, total) | vs frame-3 track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 on trio | 5.22 s | 0.575×, 0.560× | 0.999×, 0.993× | 1.092×, 1.144× |
+| track 1 trio | 5.18 s | 0.576×, 0.564× | 1 | — |
+| track 2 frame 3 | 5.97 s | 0.526×, 0.489× | — | 1 |
+| track 4 | 2.92 s | 1 | — | — |
+
+On sparse, the Kraken `nextelement` no longer buys anything over the trio build.
+
+**Host load.** Before starting, `ps` showed a few Lean builds using about 10 of the 192 CPUs, and the load average was 73–120 throughout.
+- **Dense:** CPU 28 was 4% busy before and 41% after. Absolute times are about 9% above frame 13, but the paired ratios held (clist against track 4 is 0.958× here and 0.960× in frame 13).
+- **Sparse:** CPU 104 was 6% busy before and 14% after.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

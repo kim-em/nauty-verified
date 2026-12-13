@@ -1930,6 +1930,186 @@
     }
    ],
    "notes": "Dense: track 1 clist, track 1 trio (frame 12), track 2 refine_cells hybrid (frame 11) and track 4 interleaved in runs/frame13-dense (8 rounds, 4 entrants, rotations of shuffled orders). Sparse unchanged from frame 12. HexGraphIso samples reused from frame 0. Before starting, ps showed a few Lean builds (~15 cores) on the 192-CPU host. CPU 11: 14% busy before, 4% after; host mean 41-43%; load average 79-138. Track 4 total 14.39 s (frame 12: 14.61 s); trio vs track 4 geomean 0.889x here vs 0.885x in frame 12."
+  },
+  {
+   "id": "14",
+   "title": "Frame 14, track 2 on the trio build",
+   "runs": {
+    "dense": "runs/frame14-dense",
+    "sparse": "runs/frame14-sparse"
+   },
+   "artifact": {
+    "dense": "track 2 hybrid ELF sha256 bc41424d49cd…60fb (track 1 trio configuration: isautomw2 C + Constprop/CSE/Deadcode, Kraken nextelement and refine_cells; opt/track2 @ f940aa3); track 2 frame-11 hybrid ed3d1ecfaf02…18d4; track 1 clist 710bd7a156fa…776f",
+    "sparse": "track 2 hybrid ELF sha256 972a1ff5ada2…3af6 (track 1 trio configuration: bcout C + Constprop/CSE/Deadcode, Kraken nextelement; opt/track2 @ f940aa3); track 2 frame-3 hybrid 7f8596cde652…0caf; track 1 trio a44b9adb2d16…3448"
+   },
+   "theorem": {
+    "dense": "track 2: NautyVerified.Hybrid.densenauty_track2 (CompCert Asm with the Kraken-defined leaf and refine_cells); track 1: NautyVerified.Optimization.Candidate.Correct (clist, frame 13); track 4: proof pending",
+    "sparse": "track 2: NautyVerified.Hybrid.Sparse.sparsenauty_track2; track 1: NautyVerified.Optimization.SparseCandidate.Correct (trio, frame 12); track 4: proof pending"
+   },
+   "audit": {
+    "dense": "track 2 experiments/hybrid/check.sh passed (opt/track2 .lake/t2-check14.log); 'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]; trust check passed; track 1 as frame 13",
+    "sparse": "track 2 experiments/hybrid/check.sh passed (opt/track2 .lake/t2-check14.log); 'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]; trust check passed; track 1 as frame 12"
+   },
+   "guard": {
+    "dense": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "a88f156",
+      "command": "c_guard.py ... --build .lake/guard-clist",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "Built .lake/guard-clist/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-clist.log lines 71887-71889",
+      "artifacts_sha256": {
+       "asm.json": "a0f4a6f0e7431993199d43454cbacbd5e44e8107efaab7f19f73638de6b8319b",
+       "names.json": "64b52541675295874b4a203568b90b79a63e5e0c9b267a227d06a2a1caaf59cc",
+       "dense.s": "a4a024e9dce358595c48c48432914734dca8a83f226467bbdb956ee60ee9a08b",
+       "dense": "710bd7a156fa11c15c676c1f12888d9a807d922af7108b93cb1dd5d2dbb1776f"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-clist/ into .lake/verified-opt/track1-clist/; hash checked",
+      "guard_module": "experiments/optimization/WindowProof.lean",
+      "guard_module_sha256": "b798d67e29dbccc11bdee1abfe2cb5818d063f811704797d265d8e4897c71fe6",
+      "guard_module_note": "hash of git show a88f156:experiments/optimization/WindowProof.lean"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "f940aa3",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check14 (log .lake/t2-check14.log)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 846787 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check14.log lines 205241-205242 and 276176",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ f940aa3",
+      "artifacts_sha256": {
+       "dense-hybrid": "bc41424d49cd99ae4102e262e4fb1d1cd9eebadf4c9410b798cba592b09b60fb",
+       "asm.json": "a009e4e8e5cb3de3d28555d95e789cfa70f098062bfb0213161f66e780b48830",
+       "cells.o": "1285684042f21e03f388b745396bbcd2c29859b470a868f076d98a2185b88159",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24",
+       "dense.o": "a6cf28587219b45b1ace6ec8f5b18758a5514a629253026f68484a690b74e621",
+       "dense.s": "4214fc9324552664f33204feff997149ff0869af888400df404f39997edcf66f"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check14/external/ into .lake/verified-opt/track2-rebase/external/; hash checked"
+     }
+    },
+    "sparse": {
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "77b6fee",
+      "command": "c_guard.py --sparse ... --build .lake/guard-trio-sparse",
+      "passes": "CompCert Constprop, CSE and Deadcode inside the compile equation; C source unchanged from bcout",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "Built .lake/guard-trio-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-trio-sparse.log lines 73652-73654",
+      "artifacts_sha256": {
+       "asm.json": "6b36762ead0fea78f064a0f4d2c037f3be2164e427442acf80c9e8e893bc1e69",
+       "names.json": "d9524a243044d8bd4dd6d9bafa318b08a8fa49bb0f99490ce40652c580b6bf7f",
+       "sparse.s": "a8ae640a0a198de1bda186002fac381dd9efecdbd5dc8f4a08890df134e28a8f",
+       "sparse": "a44b9adb2d1601e0737724df2f955d38217c1f2a338bf88ca1b0fd160abc3448"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-trio-sparse/ into .lake/verified-opt/track1-trio-sparse/; hash checked"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "f940aa3",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check14 (log .lake/t2-check14.log)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 846787 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check14.log lines 205241-205242 and 276176",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ f940aa3",
+      "artifacts_sha256": {
+       "sparse-hybrid": "972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6",
+       "asm.json": "996cbfe08dcf5396974484c8cefe39685b2ce9ef56a2495d817053dcf8dd82a3",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24",
+       "sparse.o": "f1e0757b5852c39c3d9526810507d20024946957708a7a7f2af825ee2ecf857d",
+       "sparse.s": "64a86a98dfc61144dfc50765f6d0758a1f9ba16afff3f6dfdeaa4c9c4520aa79"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check14/sparse-external/ into .lake/verified-opt/track2-rebase/sparse-external/; hash checked"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-hybrid-rebase",
+     "label": "Track 2: trio build + Kraken nextelement, refine_cells",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-clist",
+      "label": "track 1 clist"
+     },
+     "variants": [
+      "dense"
+     ],
+     "versus2": {
+      "entrant": "track2-hybrid-cells",
+      "label": "frame-11 track 2"
+     }
+    },
+    {
+     "entrant": "track2-hybrid-rebase",
+     "label": "Track 2: trio build + Kraken nextelement",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-trio",
+      "label": "track 1 trio"
+     },
+     "variants": [
+      "sparse"
+     ],
+     "versus2": {
+      "entrant": "track2-hybrid",
+      "label": "frame-3 track 2"
+     }
+    },
+    {
+     "entrant": "track1-clist",
+     "label": "Track 1: clist (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track1-trio",
+     "label": "Track 1: bcout + Constprop/CSE/Deadcode (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Dense: track 2 rebased onto track 1's trio build, the frame-11 track 2 hybrid, track 1 clist (frame 13) and track 4 interleaved in runs/frame14-dense; sparse: the rebased track 2 sparse hybrid, the frame-3 track 2 sparse hybrid, track 1 trio (frame 12) and track 4 in runs/frame14-sparse (8 rounds each, rotations of shuffled orders). HexGraphIso samples reused from frame 0. Before starting, ps showed a few Lean builds (~10 cores) on the 192-CPU host; load average 73-120 throughout. Dense CPU 28: 4% busy before, 41% after (host mean 64% before, 37% after); track 4 total 15.65 s vs 14.39 s in frame 13, but paired ratios held (clist vs track 4 0.958x vs 0.960x in frame 13). Sparse CPU 104: 6% busy before, 14% after; track 4 total 2.92 s (frame 12: 2.87 s); trio vs track 4 0.576x vs 0.572x in frame 12."
   }
  ]
 }
