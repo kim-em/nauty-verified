@@ -254,3 +254,39 @@ RunL/RunR (SIMD) not started; no PartSimd/PartRunL/PartRunR files exist.
  three median-of-9 loading blocks (each: two x loads + two y loads, generalize the keys before the first cmp, then the med3 cmov
  pattern). Then piv_b := med3/med9 chain composed by eventually_trans with Fx, then piv_tail (show PS from AtDisp + l0_store, VB from out_vals).
  spSortE stopped at ~155k tokens. No sorry in any file I created.
+
+=== spSortF handoff (2026-12-13), PartB of sortindirect. Scratch ~/track4-scratch/spSortD (oleans built through PartSimd); my notes ~/track4-scratch/spSortF (run.sh <file> <log>; listing.txt = idx/addr/asm of sortindirect; T/ = experiments) ===
+DONE, NO SORRY (ready.log; axioms of piv_b/piv_entry: propext/Classical.choice/Quot.sound):
+ PartPiv.lean (NOTE: its import is now Track4.Sp.Fn.Sortindirect.PartPush, for sext32n/lea_x): piv_b : P.Ok → PivB P.
+   piv_entry (18 → 35 if nn<320 / 372 otherwise; PE = PS a ∧ rdi+4 = p+4(s0+nn) ∧ ecx/eax/esi = k0/kM/kL ∧ r8 = 4nn ∧ r11 = 4(nn/2)),
+   ld9a/ld9b/ld9c (372→377, 384→389, 395→400: two x loads + two y loads), med9a/med9b/med9c (377→384, 389→395, 400→406, pure cmov),
+   med_fin now starts at idx 406 (label L407e7b; `kstep 0; kstep 1` first), med3, piv_tail; Fx.trans, ps_fx.
+   Helpers: l4nn (lea 0(,r,4)), dlea (lea -4(r13,r8)), sar1 (sar $1 = /2), addrJ, addrR (disp(r13,reg,1)), cond_g319.
+ PartSimd.lean: blk f i k (bytes of k int cells), blk_length, blk_congr, cellAddr_add, cells_split, blk_cells, cells_focus,
+   blk_load / blk_store (generic `m =⋆ CellsAt 4 p f N ⋆ R`), xblk_load / xblk_store (inside SortFrame.Fr, like x_load/x_store),
+   ovl f i k g (block overwrite), ovl_swap: two block stores = arrInt (swapRun i j k x) for disjoint blocks.
+   STILL NEEDED for the SIMD steps: byte round-trip lemmas for the loaded values, cf. Fn/Memcpy.lean xmm_val (16 bytes,
+   movdqu→movups) and toBytes_ofInt_ofBytes (k bytes, via Lib/Heap.lean toBytes_toInt); movq (8 bytes into xmm) needs its own.
+PITFALLS found: a Eventually target pc at a label idx that the code only reaches via fallthrough/jmp to the PREVIOUS label idx
+ is not rfl-equal (addrOf 406 vs 407 made `refine .done _ ⟨rfl, ..⟩` whnf-time out with every later line reporting heartbeats):
+ always end a block at the label idx the jmp targets. `kstep 0` at a label does not move; `kstep 0; kstep 1` steps label+instr.
+ sar/shl by an immediate: `rename_i cnt; have : cnt = k := by simp (config := {zetaDelta := true}); clear_value cnt; subst;
+ sym => kstep 0; simp only [ite_False', ite_True']; sym => kstep 0` (see piv_entry). 8-byte store to a stack local:
+ `kstep 1; case h_mem => exact sep_at_eq' (l0_load ..) (by simp (zetaDelta); rw [hrsp]; bv_omega); case h_len; kstep 0`,
+ then `simp only [address_size, ...]; rw [show rsp + ofInt 0 + ofInt (-120) = r - 0x2c8 by rw [hrsp]; bv_omega]`, then l0_store.
+TODO RunLB (66 → 147): plan = prefix lemma 66→85 (r10 = b-aa, rsi = aa-s0 via sar $2 of exact multiples, l1/l2 stores,
+ esi = left = min (cmovle), r8 = left, rbp = 4left, rcx = p+4(b-left); left = 0 → 147 directly) + one swap lemma 86 → 147
+ (state: PSb x (b-aa) (d-c), rdx/rax/r10/r11 untouched by idx 86..146/501..514/530..533, so carry them as equalities).
+ Swap paths: alias test 86..95 (setae/or/je → 501 scalar loop), left=1 → 501, left≤3 → 530 (rdi=r13, r8d=0, jmp 125 = 2-wide),
+ else 4-wide loop 105..112 (induction on chunks; swapRun_add + ovl_swap with k=4, blocks disjoint since s0+left ≤ b-left),
+ tail 113..124, 2-wide 125..141 (GPR 8-byte load of block i, movq load of block j, movq store, GPR store), 1-wide 142..146.
+ Scalar loop 501..514: x_load/x_store + swap_set (= swapRun_succ). Note b = c at PExit (c ≤ b and Bd b ≤ c).
+TODO RunRB (147 → 223): same shape; 2-wide (202..217) uses only 64-bit GPR loads/stores; scalar loop 489..500.
+TODO PartAll.lean: part_b := part_of_regions P hok (piv_b P hok) (runl_b ..) (runr_b ..) (push_b P hok).
+ spSortF addendum: RunL prefix WIP in ~/track4-scratch/spSortF/T/r1.lean (scratch only, imports PartSimd): runl_pre steps 66..74 PROVED
+ there (subP: (p+4b)-(p+4aa) = 4(b-aa); sar2: sar $2 of ofNat(4m) = m; the two sar's via the cnt pattern), cmp at 75 done.
+ The next block (l1 store at 76 with `simp (config := {zetaDelta := true})` + bv_omega for the address, then the simp/rw of the
+ stored value) made `lake env lean` run > 15 min (no output; run.sh's 1200 s timeout kills it): replace that unrestricted
+ simp with the `simp only [address_size, ...]` + `rw [show rsp + ofInt 0 + ofInt (-112) = r - 0x2c0 by rw [hrsp]; bv_omega]`
+ pattern used for the l0 store in piv_entry, and bisect with trace_state. Statement still has a placeholder post (pc 147 only).
+ spSortF stopped here (context budget). No sorry in any worktree file I created (PartPiv, PartSimd).
