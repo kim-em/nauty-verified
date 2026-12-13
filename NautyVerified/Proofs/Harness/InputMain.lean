@@ -81,7 +81,8 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
       simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop]
       rw [temps_gso _ _ (by decide), hst, temps_gso _ _ (by decide), hcol, temps_gso _ _ (by decide),
         hn, hxs]
-      simp only [cop, cast_int_long_ir (a := N) ⟨by omega, by omega⟩])
+      simp only [cop, cast_int_long_ir (a := N) ⟨by omega, by omega⟩]
+      rfl)
     hR hC0 (by omega) (by rw [hxs]; exact hcz) ?_
   intro t1 pos1 len1 m1 hR1 ha1 hu1 hv1 _
   have ha1' : ArrayAt m1 .Mint32 bcol 0 (ints (prefixArr cs N N)) N := by
