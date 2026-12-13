@@ -125,8 +125,8 @@ def TP.par (P : TP) : Par :=
 @[simp] theorem TP.par_ptn (P : TP) : P.par.ptn = P.ptn := rfl
 
 /-- The run's fixed facts: `TBounds`, the stack words of `hint`, `m`, `n`, `PartOk`'s facts on
-the contents (as `Int`s), the alignment and the address-space bounds the code's 64-bit address
-arithmetic needs (the blocks and arrays end below `2^47`, as `DynBlock` and the graph give). -/
+the contents (as `Int`s), the alignment and the address-space bounds of naugraph.c's three
+blocks (they end below `2^47`, as `DynBlock` gives). -/
 structure Fx (P : TP) : Prop where
   n0 : 0 < P.n
   nlt : P.n < 1073741824
@@ -147,9 +147,6 @@ structure Fx (P : TP) : Prop where
   bW : P.pW.toNat + 4 * P.n ≤ 2 ^ 47
   bB : P.pB.toNat + 4 * (P.n + 2) ≤ 2 ^ 47
   bS : P.pS.toNat + 8 * P.M ≤ 2 ^ 47
-  bG : P.g.toNat + 8 * (P.M * P.n) ≤ 2 ^ 47
-  bL : P.pl.toNat + 4 * P.n ≤ 2 ^ 47
-  bP : P.pp.toNat + 4 * P.n ≤ 2 ^ 47
 
 /-! ## The frame -/
 

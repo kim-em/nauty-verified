@@ -3,6 +3,7 @@ import Track4.Fn.TargetcellCore
 import Track4.Fn.Maketargetcell
 import Track4.Lib.RomInv
 import Track4.Fn.Isautom
+import Track4.Fn.T3Targetcell.Contract
 import Kraken.Tactics
 import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
@@ -2684,9 +2685,14 @@ theorem dense_targetcellA_spec {n : Nat} (rows : Array (VSet n)) (g : BitVec 64)
     (gw : Nat → BitVec 64) (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat)
     (hint : Int) (M : Nat) (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64) :
     targetcellContractAt (Int64.ofInt targetcellA) rows g gw lab ptn labv ptnv level tcLevel hint
-      M dnSz dn R ra := by
-  rw [show Int64.ofInt targetcellA = denseTargetcell from Fn.Mtc.oldTargetcell_entry]
-  exact dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
+      M dnSz dn R ra :=
+  Track3.Targetcell.dense_t3_targetcell_spec'
+    (fun _ h => ⟨h.n0, h.nlt, h.nM, h.M0, h.Mlt, h.levlt, h.tclt, h.hintlt, h.hintge, h.vH, h.vM,
+      h.vN, h.lab, h.ptn, h.ptnLast, h.al, h.bW, h.bB, h.bS⟩)
+    rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
+    (by rw [show Int64.ofInt Track3.Targetcell.oldTargetcellA = denseTargetcell from
+          Fn.Mtc.oldTargetcell_entry]
+        exact dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
 
 /-- `maketargetcell` (chunk 33, `0x406020`) meets `maketargetcellContract`, calling
 `targetcell` through its function-pointer argument. -/
