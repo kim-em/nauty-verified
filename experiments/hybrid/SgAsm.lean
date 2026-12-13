@@ -3,6 +3,7 @@ import SgExit
 import SgEntry
 import SgSelect
 import SgHitsT
+import SgHitsN
 import SgSpecProof
 
 /-!

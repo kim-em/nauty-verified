@@ -98,13 +98,6 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `.Lm1ok` to `.Lsort` for a nontrivial splitter: the nontrivial hit pass. -/
-theorem part_hits_nt {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
-    (ht : (pre E.P s).2.1 = false) (hS : Sel E (pre E.P s).1 false (pre E.P s).2.2 d)
-    (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
-    (Q : MachineState → Prop) (cont : ∀ d', Srt E false s2 hc d' → At 202 d' Q) : At 94 d Q := by
-  sorry
-
 /-- `.Lsort` to `.Lsorted`: Knuth's shellsort of `hcl[0..hc-1]`. -/
 theorem part_shellsort {triv : Bool} {s : St} {hc : Nat} {d : MachineData} (hhc : hc ≤ E.P.n)
     (hR : ∀ i < E.P.n, I32 (s.hcl i)) (hS : Srt E triv s hc d) (Q : MachineState → Prop)

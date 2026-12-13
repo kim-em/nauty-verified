@@ -64,6 +64,13 @@ theorem cellHits_same (P : Par) (hP : P.n ≤ P.vm1sz) : ∀ f i (S : St) hc S2 
         obtain ⟨rfl, rfl⟩ := ht
         exact ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩
 
+theorem pre_ptn (P : Par) (s : St) : (pre P s).2.2.ptn = s.ptn := by
+  have hp := (pick_same P s).2.2.2.2.2.2
+  generalize hq : pick P s = q at hp
+  obtain ⟨c, t, s1⟩ := q
+  simp only [pre, hq]
+  exact hp
+
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
@@ -272,6 +279,178 @@ theorem loop_row (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → P
           · exact hvm i hi
         · rw [if_neg hhc'] at ht
           exact absurd ht (by simp)
+
+
+/-- `.Lnto`: the nontrivial pass over the members of the splitter cell, from `i`. -/
+theorem loop_cell (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (m1 : Int)
+    (hm1 : 1 ≤ m1 ∧ m1 ≤ 32000)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr10 : r0.r10.toBitVec = E.cst)
+    (hr11 : r0.r11.toBitVec = E.hits) (hr12 : r0.r12.toBitVec = E.hcl)
+    (hr14 : r0.r14.toBitVec = BitVec.ofNat 64 E.P.n)
+    (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+    (hrbx : r0.rbx.toBitVec = E.vm1) (hrdi : r0.rdi.toBitVec = (BitVec.ofInt 32 m1).setWidth 64)
+    (hz6 : z.zmm6 = vx E.A) (S2 : St) (hc2 : Nat)
+    (cont : ∀ d : MachineData, (∃ a b c e r : UInt64,
+        d.regs = { r0 with rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc2), r13 := r }) →
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 186 d Q) :
+    ∀ f i (S : St) (hc : Nat) (d : MachineData), i + f = E.P.n → i < E.P.n → S.mv1 = m1 →
+      (∀ j < E.P.n, 0 ≤ S.cst j ∧ S.cst j ≤ E.P.n) → (∀ i < E.P.vm1sz, I16 (S.vm1 i)) →
+      (∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) → (∀ i < E.P.n, I32 (S.ptn i)) →
+      S.ptn (E.P.n - 1) ≤ E.P.level → hc ≤ E.P.n →
+      (∀ x < E.P.n, E.P.v x + (E.P.d x).toNat ≤ E.P.elen ∧
+        ∀ p < (E.P.d x).toNat, 0 ≤ E.P.e (E.P.v x + p) ∧ E.P.e (E.P.v x + p) < E.P.n) →
+      cellHits E.P f i (S, hc) = some (S2, hc2) →
+      (∃ a b c e : UInt64, d.regs = { r0 with
+          rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc),
+          r13 := .ofBitVec (BitVec.ofNat 64 i) }) →
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 158 d Q := by
+  have hn := h.n_lt
+  have hv1 := h.vm1_le
+  have hel := h.elen_lt
+  have hlv := h.level
+  intro f
+  induction f with
+  | zero => intro i _ _ _ hi hi2; omega
+  | succ f ih =>
+    intro i S hc d hif hi hS1 hcst hvm hlab hptn hlast hhc hrows ht ⟨a, b, c, e, hd⟩ ⟨w7, hz⟩ hdf himg
+    obtain ⟨l0, l1⟩ := hlab i hi
+    generalize hx : (S.lab i).toNat = x
+    have hxn : x < E.P.n := by omega
+    have hxe : S.lab i = (x : Int) := by omega
+    obtain ⟨hrow, hrowe⟩ := hrows x hxn
+    obtain ⟨dI0, dI1⟩ := h.dI x
+    have hl := h.load_lab himg i hi
+    rw [hxe, cst_word _ (by omega) (by omega), Int.toNat_natCast] at hl
+    have h24 : Mem.loadInt d.dmem (E.A + 24#64) 8 = some (E.v.toNat : Int) := by
+      rw [show E.A + 24#64 = E.A + BitVec.ofNat 64 24 from rfl, h.load_struct himg 24 8 (by decide)]; exact h.p_v
+    have h40 : Mem.loadInt d.dmem (E.A + 40#64) 8 = some (E.e.toNat : Int) := by
+      rw [show E.A + 40#64 = E.A + BitVec.ofNat 64 40 from rfl, h.load_struct himg 40 8 (by decide)]; exact h.p_e
+    have h32 : Mem.loadInt d.dmem (E.A + 32#64) 8 = some (E.d.toNat : Int) := by
+      rw [show E.A + 32#64 = E.A + BitVec.ofNat 64 32 from rfl, h.load_struct himg 32 8 (by decide)]; exact h.p_d
+    have hv : Mem.loadInt d.dmem (E.v + BitVec.ofNat 64 (8 * x)) 8 = some ((BitVec.ofNat 64 (E.P.v x)).toNat : Int) := by
+      rw [h.load_v himg x hxn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have hdl : Mem.loadInt d.dmem (E.d + BitVec.ofNat 64 (4 * x)) 4 = some ((BitVec.ofInt 32 (E.P.d x)).toNat : Int) := by
+      rw [h.load_d himg x hxn]; congr 1; simp only [BitVec.toNat_ofInt]; omega
+    refine At.seq (blk_nto d E.A E.lab E.v E.e E.d i x (BitVec.ofNat 64 (E.P.v x)) (BitVec.ofInt 32 (E.P.d x))
+      (by omega) (by rw [hz]; exact hz6) (by rw [hd]; exact hr8) (by rw [hd]) hl h24 hv h40 h32 hdl)
+      fun d1 r1 z1 m1' df1 => ?_
+    rw [toInt_ofInt32 _ dI0 dI1]
+    simp only [cellHits, hx] at ht
+    generalize hR : rowHits E.P (E.P.d x).toNat (E.P.v x) (S, hc) = R at ht
+    obtain _ | ⟨S1, hc1⟩ := R
+    · cases ht
+    dsimp only at ht
+    obtain ⟨e1, e2, e3, e4, -, -, e7, e8⟩ :=
+      rowHits_same E.P h.vm1_le _ _ _ _ _ _ hR (by rw [hS1]; constructor <;> omega) hvm hhc
+    have at182 : ∀ d' : MachineData, (∃ a b c e : UInt64, d'.regs = { r0 with
+          rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc1),
+          r13 := .ofBitVec (BitVec.ofNat 64 i) }) →
+        (∃ w : BitVec 512, d'.zmms = { z with zmm7 := w }) → d'.df = df → E.Img S1 d'.dmem → At 182 d' Q := by
+      rintro d' ⟨a', b', c', e', hd'⟩ ⟨w', hz'⟩ hdf' himg'
+      obtain ⟨p0, p1⟩ := hptn i hi
+      have hp := h.load_ptn himg' i hi
+      rw [e2, ← toNat_ofInt32] at hp
+      refine At.seq (blk_ntnext d' E.ptn i (BitVec.ofInt 32 (S.ptn i)) (BitVec.ofInt 32 E.P.level)
+        (by rw [hd']; exact hr9) (by rw [hd']) (by rw [hd']; exact hr15) hp) fun d2 r2 z2 m2 df2 => ?_
+      rw [toInt_ofInt32 _ hlv.1 hlv.2, toInt_ofInt32 _ p0 p1]
+      rw [e2] at ht
+      by_cases hlt : E.P.level < S.ptn i
+      · rw [if_pos hlt]
+        rw [if_pos hlt] at ht
+        have hi1 : i + 1 < E.P.n := by
+          by_cases eq : i = E.P.n - 1
+          · rw [eq] at hlt; omega
+          · omega
+        exact ih (i + 1) S1 hc1 d2 (by omega) hi1 (by rw [e4, hS1]) (by rw [e3]; exact hcst) e7
+          (by rw [e1]; exact hlab) (by rw [e2]; exact hptn) (by rw [e2]; exact hlast) e8 hrows ht
+          ⟨a', b', c', e', by rw [r2, hd']⟩ ⟨w', by rw [z2, hz']⟩ (by rw [df2, hdf']) (by rw [m2]; exact himg')
+      · rw [if_neg hlt]
+        rw [if_neg hlt] at ht
+        simp only [Option.some.injEq, Prod.mk.injEq] at ht
+        obtain ⟨rfl, rfl⟩ := ht
+        exact cont d2 ⟨a', b', c', e', _, by rw [r2, hd']⟩ ⟨w', by rw [z2, hz']⟩ (by rw [df2, hdf'])
+          (by rw [m2]; exact himg')
+    by_cases hd0 : E.P.d x ≤ 0
+    · rw [if_pos hd0]
+      rw [show (E.P.d x).toNat = 0 by omega] at hR
+      simp only [rowHits, Option.some.injEq, Prod.mk.injEq] at hR
+      obtain ⟨rfl, rfl⟩ := hR
+      exact at182 d1 ⟨_, _, _, _, by rw [r1, hd]⟩ ⟨w7, by rw [z1, hz]⟩ (by rw [df1, hdf]) (by rw [m1']; exact himg)
+    · rw [if_neg hd0]
+      have ersi : E.e + BitVec.ofNat 64 (E.P.v x) * 4#64 = E.e + BitVec.ofNat 64 (4 * E.P.v x) := by
+        rw [Nat.mul_comm, BitVec.ofNat_mul]
+      have ercx : (BitVec.ofInt 32 (E.P.d x)).setWidth 64 = BitVec.ofNat 64 (E.P.d x).toNat := by
+        apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofInt, BitVec.toNat_ofNat]; omega
+      refine loop_row h { r0 with r13 := .ofBitVec (BitVec.ofNat 64 i) } z df Q m1 hm1 hr8 hr9 hr10 hr11 hr12 hr14 hr15
+        hrbx hrdi S1 hc1 ?_ (E.P.d x).toNat (E.P.v x) S hc d1 hS1 hcst hvm hlab hptn hlast hrow
+        (fun p hp => hrowe p hp) hhc hR (by omega) (by omega)
+        ⟨_, _, by rw [r1, hd, ersi, ercx]⟩ ⟨w7, by rw [z1, hz]⟩ (by rw [df1, hdf]) (by rw [m1']; exact himg)
+      rintro d4 ⟨a4, b4, c4, e4', hd4⟩ hz4 hdf4 himg4
+      exact at182 d4 ⟨a4, b4, c4, e4', by rw [hd4]⟩ hz4 hdf4 himg4
+
+/-- `.Lm1ok` to `.Lsort` for a nontrivial splitter: the nontrivial hit pass. -/
+theorem part_hits_nt {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
+    (ht : (pre E.P s).2.1 = false) (hS : Sel E (pre E.P s).1 false (pre E.P s).2.2 d)
+    (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
+    (Q : MachineState → Prop) (cont : ∀ d', Srt E false s2 hc d' → At 202 d' Q) : At 94 d Q := by
+  have hn := h.n_lt
+  obtain ⟨hlab, hcst, -, -, hmv1, hvm1⟩ := pre_facts E.P s hW.rng hW.mv1
+  have hptn := pre_ptn E.P s
+  have hisp : (pre E.P s).1 < E.P.n := by
+    have hq : pre E.P s = ((pick E.P s).1, (pre E.P s).2) := by
+      unfold pre; generalize pick E.P s = q; obtain ⟨_, _, _⟩ := q; rfl
+    rw [hq]
+    exact (pick_facts E.P s hW hC.1 (c := (pick E.P s).1) (triv := (pick E.P s).2.1) (s1 := (pick E.P s).2.2) rfl).1
+  generalize (pre E.P s).1 = isp at hS hh hisp
+  generalize hs1 : (pre E.P s).2.2 = s1 at hS hh hlab hcst hmv1 hvm1 hptn
+  simp only [hitsOf, Bool.false_eq_true, ↓reduceIte] at hh
+  obtain ⟨-, -, -, -, hlc2, hna2, -, -⟩ :=
+    cellHits_same E.P h.vm1_le _ _ _ _ _ _ hh (by constructor <;> omega) hvm1 (by omega)
+  refine At.seq (blk_m1ok d false hS.r14) fun d1 r1 z1 m1 df1 => ?_
+  rw [if_neg (by decide)]
+  have himg1 : E.Img s1 d1.dmem := by rw [m1]; exact hS.img
+  have h132 : Mem.loadInt d1.dmem (E.A + 132#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int) := by
+    have := h.load_struct himg1 132 4 (by decide)
+    have hf := h.f_n
+    rw [show (E.A + 132 : BitVec 64) = E.A + 132#64 from rfl] at hf
+    rw [show E.A + 132#64 = E.A + BitVec.ofNat 64 132 from rfl, this, hf, toNat_ofNat32' _ (by omega)]
+  have h80 : Mem.loadInt d1.dmem (E.A + 80#64) 8 = some (E.vm1.toNat : Int) := by
+    rw [show E.A + 80#64 = E.A + BitVec.ofNat 64 80 from rfl, h.load_struct himg1 80 8 (by decide)]; exact h.p_vm1
+  have h152 : Mem.loadInt d1.dmem (E.A + 152#64) 4 = some ((BitVec.ofInt 32 s1.mv1).toNat : Int) := by
+    rw [show E.A + 152#64 = E.A + BitVec.ofNat 64 (148 + 4 * 1) from rfl, h.load_tail himg1 1 (by decide),
+      show tailf s1 1 = s1.mv1 by simp [tailf], toNat_ofInt32]
+  refine At.seq (blk_ntinit d1 E.A E.vm1 (BitVec.ofInt 32 s1.mv1) E.P.n hn (by rw [r1]; exact hS.rdi) h132 h80 h152)
+    fun d2 r2 z2 m2 df2 => ?_
+  have hr15 : d2.regs.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 := by
+    rw [r2, r1, sw_ofInt32 E.P.level]; exact hS.r15
+  have e13 : d2.regs.r13 = .ofBitVec (BitVec.ofNat 64 isp) := by
+    rw [← show d2.regs.r13.toBitVec = BitVec.ofNat 64 isp by rw [r2, r1]; exact hS.r13]
+  have e14 : d2.regs.rbp = .ofBitVec (BitVec.ofNat 64 0) := by rw [r2]
+  refine loop_cell h d2.regs d2.zmms d2.df Q s1.mv1 hmv1 (by rw [r2, r1]; exact hS.r8) (by rw [r2, r1]; exact hS.r9)
+    (by rw [r2, r1]; exact hS.r10) (by rw [r2, r1]; exact hS.r11) (by rw [r2, r1]; exact hS.r12) (by rw [r2])
+    hr15 (by rw [r2]) (by rw [r2]) (by rw [z2]) s2 hc ?_ (E.P.n - isp) isp s1 0 d2 (by omega) hisp rfl
+    (by rw [hcst]; exact hW.cst) hvm1 (by rw [hlab]; exact hW.lab) (by rw [hptn]; exact hW.rng.ptn)
+    (by rw [hptn]; exact hW.last) (by omega) hW.rows hh
+    ⟨d2.regs.rax, d2.regs.rdx, d2.regs.rsi, d2.regs.rcx, by rw [← e13, ← e14]⟩ ⟨d2.zmms.zmm7, rfl⟩ rfl
+    (by rw [m2]; exact himg1)
+  rintro d3 ⟨a3, b3, c3, e3, r3', hd3⟩ ⟨w3, hz3⟩ hdf3 himg3
+  refine At.seq (blk_ntend d3 E.A (by rw [hz3, z2])) fun d4 r4 z4 m4 df4 => ?_
+  exact cont d4 {
+    rdi := by rw [r4]
+    rsp := by rw [r4, hd3, r2, r1]; exact hS.rsp
+    z := by rw [z4, hz3, z2, z1]; exact hS.z
+    df := by rw [df4, hdf3, df2, df1]; exact hS.df
+    r8 := by rw [r4, hd3, r2, r1]; exact hS.r8
+    r9 := by rw [r4, hd3, r2, r1]; exact hS.r9
+    r10 := by rw [r4, hd3, r2, r1]; exact hS.r10
+    r11 := by rw [r4, hd3, r2, r1]; exact hS.r11
+    r12 := by rw [r4, hd3, r2, r1]; exact hS.r12
+    r15 := by rw [r4, hd3, r2, r1]; exact hS.r15
+    rbp := by rw [r4, hd3]
+    r14 := by rw [r4]; rfl
+    z8 := by rw [z4, hz3, z2, z1, hlc2]; show vx d.regs.rbx.toBitVec = _; rw [hS.rbx]
+    z9 := by rw [z4, hz3, z2, z1, hna2]; show vx d.regs.rbp.toBitVec = _; rw [hS.rbp]
+    img := by rw [m4]; exact himg3 }
 
 end
 
