@@ -32,7 +32,8 @@ branch that discharges the site.
 | doref 0x407864 | alloc_error | `DYNALLOC` result is NULL | `dense_nauty_zalloc_spec`: `0 < p` | `dense_doref_spec`, `Doref.seg_stored` (Fn/Doref/Alloc.lean) | done |
 | doref 0x4075aa (`call *%rbx`), 0x4075ca (memset), 0x4076fa (second refproc call), 0x4077c7 (sortparallel) | invarproc, memset, refproc, sortparallel on the invariant path | `invarproc != NULL` (`test %rbx,%rbx; je` at 0x40752c) | the stack argument `invarproc` is the cell `0` (doref's precondition `Doref.DArgs`); the callers pass options.invarproc = NULL | `dense_doref_spec`, `Doref.seg_tail` (Fn/Doref/Tail.lean): the jump is taken since rbx = 0 | done (the caller must still establish the argument) |
 | nauty 0x4049ea | schreier_check | `options->schreier` | `options.schreier = FALSE` | nauty contract | pending |
-| nauty 0x404b95 | newgroup | `doschreier` | as above | nauty contract | pending |
+| nauty 0x404b95 | newgroup | `doschreier` (`jne` at 0x404634) | `b .doschreier = 0` (`hds`) | `Track4.Fn.NautyBody.g473_514` (Fn/Nauty/Root1.lean) | segment proved; nauty contract pending |
+| nauty 0x4045f5 | dispatch init | `dispatch.init != NULL` (`je` at 0x4045c1 to 0x404b08) | `b .dInit = 0` (`hdi`) | `Track4.Fn.NautyBody.g473_514` (Fn/Nauty/Root1.lean) | segment proved; nauty contract pending |
 | nauty 0x404946, 0x40495b | freeschreier, schreier_freedyn | `doschreier` | as above | nauty contract | pending |
 | othernode0 0x4028d3 | pruneset | `doschreier` (a static copied from the option) | nauty statics `doschreier = 0` (search precondition) | othernode0 contract | pending |
 | othernode0 0x402d22, 0x402f74 | addgenerator | `doschreier` | as above | othernode0 contract | pending |
