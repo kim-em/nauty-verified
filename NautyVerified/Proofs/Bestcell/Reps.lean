@@ -18,7 +18,7 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt)
 open Hex.GraphIso.Nauty (VSet cellEnd cells)
 
@@ -88,7 +88,7 @@ theorem wp_reps {Q : Post} {le : temp_env} {m : mem}
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bP 0 (repW wv lab S S.length) n →
       Unch m m' (· = bP) → Keep m m' bP →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» reps Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core reps Q empty_env le m := by
   have hnlt := h.nlt
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => k ≤ S.length ∧
     PTree.get id.i le' = some (.Vint (ir k)) ∧
@@ -108,16 +108,16 @@ theorem wp_reps {Q : Post} {le : temp_env} {m : mem}
     simp only [repW]; rw [ite_eq_right (by omega)]
   · rintro k le' m' hk ⟨-, hi, hn', harr, hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inl hz)).temps (le' := le')
-      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have hsk := hSn k hk
     have ewp := eval_wp hf harr (tv id.i) k (by omega) hi rfl
     rw [repW_lo _ _ _ _ hk, hwS k hk] at ewp
-    have hl := eval_lab hf (gat id.wp (tv id.i)) S[k]! hsk ewp rfl
+    have hl := eval_lab hf (wat (tv id.i)) S[k]! hsk ewp rfl
     have ha : Exec.evalExpr ge empty_env le' m' (.Ebinop .Oadd (tv id.nnt) (tv id.i) tint) =
         some (.Vint (ir ((S.length + k : Nat) : Int))) := by
       simp only [Exec.evalExpr, hn', hi, typeof, cop, ir_add]; push_cast; rfl
     wp_step; wp_step
-    refine Alloc.wp_gstore rfl find_naugraphWorkperm hf.wpP harr (by omega)
+    refine wp_tstore hf.wpP harr (by omega)
       _ (S.length + k) (by omega) ha rfl _ _ hl rfl ?_
     intro m'' harr' hu' hk'
     exact ⟨rfl, hi, hk, hn', harr'.congr fun p _ => repW_succ wv lab S k p, hu.trans hu',

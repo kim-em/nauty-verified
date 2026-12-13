@@ -13,20 +13,20 @@ open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lea
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Proofs
-open NautyVerified.Proofs.Alloc (gat eval_gat wp_gstore Keep)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv)
 
 variable {xi : ExternalCalls}
 
 theorem wp_clear {Q : Post} {le : temp_env} {m : mem} {bB : block} {bv : Nat → val} {N K : Nat}
-    (hp : Mem.load .Mint64 m BK (zOfInt 0) = some (.Vptr bB Ptrofs.zero))
-    (harr : ArrayAt m .Mint32 bB 0 bv N) (hN : N < 2147483648) (hKN : K ≤ N) (hbk : BK ≠ bB)
+    (hp : PTree.get id.bk le = some (.Vptr bB Ptrofs.zero))
+    (harr : ArrayAt m .Mint32 bB 0 bv N) (hN : N < 2147483648) (hKN : K ≤ N)
     (hK : PTree.get id.nnt le = some (.Vint (ir K)))
     (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bB 0 bv' N → (∀ x < K, bv' x = .Vint (ir 0)) →
       Unch m m' (· = bB) → Keep m m' bB →
       (∀ k, k ≠ id.i → k ≠ id.t11 → PTree.get k le' = PTree.get k le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» clear Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core clear Q empty_env le m := by
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hK, E0_append]
@@ -60,7 +60,8 @@ theorem wp_clear {Q : Post} {le : temp_env} {m : mem} {bB : block} {bv : Nat →
           some (.Vint (ir ((v - 1 : Nat) : Int))) := by
         rw [temps_gss]; congr 3; omega
       wp_step; wp_step
-      refine wp_gstore rfl find_naugraphBucket (by rw [hu.load _ _ _ hbk]; exact hp) harr' hN
+      refine wp_tstore (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+          ho _ (by decide) (by decide)]; exact hp) harr' hN
         (tv id.i) (v - 1) (by omega) hiv rfl (ci 0 tint) 0 rfl rfl ?_
       intro m'' harr'' hu'' hk''
       refine ⟨v - 1, by omega, by simp, rfl, by omega, hiv, _, harr'', fun x h1 h2 => ?_,

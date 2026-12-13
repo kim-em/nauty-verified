@@ -429,13 +429,16 @@ theorem dense_targetcell (xi : ExternalCalls) : denseRep.TargetcellFn xi denseRe
   refine ⟨_, Satisfies.grow (Targetcell.targetcell_satisfies bg gofs gw G.g bl lofs lab bp pofs ptn
     level tcLevel dg hint M cP bP cS bS cB bB),
     ⟨hargs, ⟨hg, hl, hlsm, hp, hps, hpsm, hpl, hlev, dP, dS, dB, hc.tables.1,
-      fun z h => hz z (by rcases h with rfl | rfl | rfl <;> simp), sP, sS, sB, hc.n0, hc.nlt, hc.M1,
+      fun z h => hz z (by rcases h with rfl | rfl | rfl <;> simp), sP, sS, sB, hw.2.2,
+      fun z h => sep_cells hsep (by rcases h with rfl | rfl | rfl <;> simp),
+      fun h => work_ne_cells hw (dense_inUseW dP h), fun h => work_ne_cells hw (dense_inUseS dS h),
+      fun h => work_ne_cells hw (dense_inUseB dB h), hc.n0, hc.nlt, hc.M1,
       hc.Mlt, hc.nM⟩, hh, hh0, htc⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, hv, cP', bP', cS', bS', cB', bB', dP', dS', dB', rP, rS, rB, hu, fPS, fPB,
-    fSB⟩, hval⟩
+    fSB, hc'⟩, hval⟩
   exact ⟨rfl, hv, dense_step3 hw hval dP dS dB dP' dS' dB' rP rS rB fPS fPB fSB hu
-    (fun z h => .inr (.inl h)) (fun _ h => h.elim)
-    (hw.2.2.unch hu (dyn3_cells hw dP dS dB))⟩
+    (fun z h => by rcases h with h | h; exact .inr (.inl h); exact .inr (.inr h)) (fun _ h => h.elim)
+    hc'⟩
 
 /-- naugraph.c's globals `refine` reads, and `leftbit`. -/
 abbrev refineGlobs : List block :=

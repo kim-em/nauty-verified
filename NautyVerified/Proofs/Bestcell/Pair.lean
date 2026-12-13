@@ -18,7 +18,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
 open NautyVerified.Proofs.Set (longs)
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt row)
 open Hex.GraphIso.Nauty (VSet Ctx)
 
@@ -36,11 +36,11 @@ theorem wp_bump {Q : Post} {le : temp_env} {m : mem}
     (hc : c < n + 2) (hx : PTree.get x le = some (.Vint (ir c))) (hv : bv c = .Vint (ir y))
     (hQ : ∀ m', ArrayAt m' .Mint32 bB 0 (upd bv c (.Vint (ir ((y + 1 : Nat) : Int)))) (n + 2) →
       Unch m m' (· = bB) → Keep m m' bB → Q.normal E0 empty_env le m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» (bump (tv x)) Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core (bump (tv x)) Q empty_env le m := by
   have hnlt := h.nlt
   have he := eval_bk h hb (tv x) c hc hx rfl
   wp_step; wp_step
-  refine Alloc.wp_gstore rfl find_naugraphBucket h.bkP hb (by omega) (tv x) c hc hx rfl _
+  refine wp_tstore h.bkP hb (by omega) (tv x) c hc hx rfl _
     ((y : Int) + 1) (by rw [Exec.evalExpr, he, hv]; simp only [Exec.evalExpr, typeof, cop]; rw [ir_add]) rfl ?_
   intro m' h1 h2 h3
   rw [show ((y : Int) + 1) = ((y + 1 : Nat) : Int) by push_cast; rfl] at h1
@@ -79,7 +79,7 @@ theorem wp_test {Q : Post} {le : temp_env} {m : mem}
       (∀ x < B.size, bv' x = .Vint (ir ((if bv64 c1 ≠ 0 ∧ bv64 c2 ≠ 0 then bumped B j v2 else B)[x]! : Int))) →
       Unch m m' (· = bB) → Keep m m' bB → (∀ x, x ≠ id.t15 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» test Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core test Q empty_env le m := by
   have hnlt := h.nlt
   have h0 : Cfrontend.Cop.cast_int_long .Signed (ir 0) = lr 0 := cast_int_long_ir ⟨by decide, by decide⟩
   have hne : ∀ c : Lib.Integers.int64, (!Lib.Integers.Int64.eq c (lr 0)) = decide (bv64 c ≠ 0) := by
@@ -105,7 +105,7 @@ theorem wp_test {Q : Post} {le : temp_env} {m : mem}
         Bool.not_false, ite_true]
       let le2 := PTree.set id.t15 (.Vint Lib.Integers.Int.one) le
       have hf2 := h.temps (le' := le2) fun x hx => temps_gso _ _ (by
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
       wp_step
       refine wp_bump hf2 hb id.v1 j B[j]! (by omega)
         (by rw [temps_gso _ _ (by decide)]; exact hv1v) (hbv j (by omega)) ?_
@@ -187,7 +187,7 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
       (∀ x, x ≠ id.gp → x ≠ id.t13 → x ≠ id.sw1 → x ≠ id.sw2 → x ≠ id.i → x ≠ id.t14 →
         x ≠ id.t15 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pair Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pair Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hjS : S[j]! < n := hSn j (by omega)
@@ -227,7 +227,8 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
       PTree.get x le1 = PTree.get x le := fun x h1 h2 h3 h4 => by
     simp only [le1]; rw [temps_gso _ _ h3, temps_gso _ _ h4, temps_gso _ _ h2, temps_gso _ _ h1]
   wp_step
-  refine wp_orLoop (le := le1) h.wsP hws (by simp only [le1]; rw [temps_gso _ _ (by decide),
+  refine wp_orLoop (le := le1)
+    (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact h.wsP) hws (by simp only [le1]; rw [temps_gso _ _ (by decide),
       temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]) (h.graph.row hu)
     (by omega) (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact hlo)
     (by rw [ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact hhi) hlh hhM hz
@@ -235,14 +236,14 @@ theorem wp_pair {Q : Post} {le : temp_env} {m : mem}
     ⟨rfl, rfl⟩ ?_
   intro le2 c1 c2 hc1 hc2 hor ho2
   have hf2 := h.temps (le' := le2) fun x hx => by
-    rw [ho2 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-      ho1 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
+    rw [ho2 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+      ho1 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
   refine wp_test hf2 hb hbv (by omega) hj (by omega)
     (by rw [ho2 _ (by decide) (by decide) (by decide) (by decide),
       ho1 _ (by decide) (by decide) (by decide) (by decide)]; exact hv1v)
@@ -277,7 +278,7 @@ theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
         .Vint (ir (((List.range v2).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B)[x]! : Int))) →
       Unch m m' (· = bB) → Keep m m' bB → (∀ x, PairT x → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pairs Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pairs Q empty_env le m := by
   have hnlt := h.nlt
   let R := fun k => (List.range k).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B
   have hRs : ∀ k, (R k).size = B.size := fun k => size_row _ _ _ _ _ _ _
@@ -299,7 +300,7 @@ theorem wp_pairs {Q : Post} {le : temp_env} {m : mem}
       fun x hx => temps_gso _ _ hx.1⟩
   · rintro k le' m' hk ⟨-, hv1, bv', hb', hbv', hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
-      fun x hx => ho x (by unfold PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by unfold PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     refine wp_pair hf (hw.unch hu h.dPB) hwR hS2
       (by rw [ho _ (by unfold PairT; decide)]; exact hnnt) hSn (hws.unch hu h.dSB) hW
       (by rw [ho _ (by unfold PairT; decide)]; exact hlo)

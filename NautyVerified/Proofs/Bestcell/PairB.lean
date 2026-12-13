@@ -23,7 +23,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
 open NautyVerified.Proofs.Set (longs)
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt row)
 open Hex.GraphIso.Nauty (VSet Ctx worksetOf worksetOf_split worksetOf_singleton)
 
@@ -137,7 +137,7 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
       (∀ x < B.size, bv' x = .Vint (ir ((if grows[u]!.mem a ≠ grows[u]!.mem b then bumped B j v2
         else B)[x]! : Int))) →
       Unch m m' (· = bB) → Keep m m' bB → Q.normal E0 empty_env le m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» testB Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core testB Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hnM := h.nM
@@ -227,7 +227,7 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
       Unch m m' (· = bB) → Keep m m' bB →
       (∀ x, x ≠ id.gp → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pairB Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pairB Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hjS : S[j]! < n := hSn j (by omega)
@@ -255,7 +255,7 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
   simp only [E0_append]
   let le1 := PTree.set id.gp (.Vptr bg (ptrTo baseg 8 (M * u))) le
   have hf1 := h.temps (le' := le1) fun x hx => temps_gso _ _ (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   refine wp_testB hf1 hb hbv (by omega) hj (by omega)
     (by rw [temps_gso _ _ (by decide)]; exact hv1v) (by rw [temps_gso _ _ (by decide)]; exact hv2v)
     hu ha hb' (temps_gss _ _ _) (by rw [temps_gso _ _ (by decide)]; exact hav)
@@ -289,7 +289,7 @@ theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
         .Vint (ir (((List.range v2).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B)[x]! : Int))) →
       Unch m m' (· = bB) → Keep m m' bB → (∀ x, PairBT x → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pairsB Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pairsB Q empty_env le m := by
   have hnlt := h.nlt
   let R := fun k => (List.range k).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B
   have hRs : ∀ k, (R k).size = B.size := fun k => size_row _ _ _ _ _ _ _
@@ -311,7 +311,7 @@ theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
       fun x hx => temps_gso _ _ hx.1⟩
   · rintro k le' m' hk ⟨-, hv1, bv', hbA, hbv', hu, hkp, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
-      fun x hx => ho x (by unfold PairBT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by unfold PairBT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     refine wp_pairB hf (hw.unch hu h.dPB) hwR hS2
       (by rw [ho _ (by unfold PairBT; decide)]; exact hnnt) hSn ha hb' hcond
       (by rw [ho _ (by unfold PairBT; decide)]; exact hav)

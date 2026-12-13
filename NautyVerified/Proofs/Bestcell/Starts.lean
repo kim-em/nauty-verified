@@ -16,7 +16,7 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt)
 open Hex.GraphIso.Nauty (VSet cellEnd cells)
 
@@ -33,7 +33,7 @@ theorem wp_skipCell {Q : Post} {le : temp_env} {m : mem}
     {c : Nat} (hc : c < n) (hi : PTree.get id.i le = some (.Vint (ir c)))
     (hQ : ∀ le', PTree.get id.i le' = some (.Vint (ir (cellEnd ptn level c : Nat))) →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» skipCell Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core skipCell Q empty_env le m := by
   have sp := cellEnd_spec h.psize hc h.plast
   obtain ⟨ce, hce⟩ : ∃ ce, ce = cellEnd ptn level c := ⟨_, rfl⟩
   rw [← hce] at sp hQ
@@ -45,7 +45,7 @@ theorem wp_skipCell {Q : Post} {le : temp_env} {m : mem}
     (n := ce - c) ⟨rfl, rfl, rfl, c, Nat.le_refl _, sp.1, rfl, hi, fun _ _ => rfl⟩
   · rintro v t e' le' m' ⟨rfl, rfl, rfl, j, hj1, hj2, rfl, hij, ho⟩
     have hf := h.temps (le' := le') fun x hx => ho x (by
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     wp_step; wp_step; wp_step
     apply wp_if_eval
     rw [eval_ptnGt hf j (by omega) hij]
@@ -89,7 +89,7 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
       PTree.get id.nnt le' = some (.Vint (ir ((starts' ptn level n).length : Int))) →
       Unch m m' (· = bP) → Keep m m' bP → (∀ x, Args x → PTree.get x le' = PTree.get x le) →
       (starts' ptn level n).length ≤ n → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» starts Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core starts Q empty_env le m := by
   have hnlt := h.nlt
   have hs := h.psize
   have hlast := h.plast
@@ -129,7 +129,8 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
         simp only [Exec.evalExpr, hnc]
         apply wp_set_eval
         simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
-        refine Alloc.wp_gstore rfl find_naugraphWorkperm hf.wpP hw' (by omega) (tv id.t10)
+        refine wp_tstore (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hf.wpP)
+          hw' (by omega) (tv id.t10)
           pre.length (by omega)
           (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide), temps_gss]) rfl
           (tv id.i) c (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hic) rfl ?_
@@ -138,8 +139,8 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
         have hf2 := (hf.unch (hu2.mono fun _ hz => .inl hz)).temps (le' := PTree.set id.nnt
           (.Vint (ir ((pre.length : Int) + 1))) (PTree.set id.t10 (.Vint (ir (pre.length : Int))) le'))
           fun x hx => by
-            rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-              temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
+            rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+              temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
         refine wp_skipCell hf2 hcn (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hic) ?_
         intro le3 hi3 ho3
         wp_step; wp_step
@@ -158,10 +159,10 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
           · subst hkl; rw [ite_eq_left rfl, getElem!_append_last]
           · rw [ite_eq_right hkl, getElem!_append_left c (by omega)]; exact hwv k (by omega)
         · intro x hx
-          rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-            ho3 _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-            temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
-            temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide), ho x hx]
+          rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+            ho3 _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+            temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+            temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide), ho x hx]
       · rw [ite_eq_right (by simpa using hgt)]
         rw [ite_eq_right hgt, List.nil_append] at hstep
         have hce := cellEnd_self hs hlast hcn (by omega)
@@ -174,7 +175,7 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
           ?_, hw', hwv, hu, hk, ?_⟩
         · rw [← hpre, hstep, hce]
         · intro x hx
-          rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide), ho x hx]
+          rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide), ho x hx]
     · rw [ite_eq_right (by simpa using hcn)]
       apply wp_break
       have hcn' : c = n := by omega

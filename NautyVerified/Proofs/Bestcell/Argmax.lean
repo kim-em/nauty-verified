@@ -16,7 +16,7 @@ open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lea
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv)
 open Hex.GraphIso.Nauty (VSet argmaxLoop)
 
@@ -36,8 +36,9 @@ theorem wp_argmax {Q : Post} {le : temp_env} {m : mem}
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) {B : Array Nat}
     (hbv : ∀ x < S.length, bv x = .Vint (ir (B[x]! : Int))) (hBlt : ∀ x : Nat, B[x]! < 2147483648)
     (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
-    (hQ : Q.ret E0 (.Vint (ir (S[argmaxLoop B (List.range' 1 (S.length - 1)) 0 B[0]!]! : Int))) m) :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» argmax Q empty_env le m := by
+    (hQ : Q.ret E0 (.Vlong (Cfrontend.Cop.cast_int_long .Signed
+      (ir (S[argmaxLoop B (List.range' 1 (S.length - 1)) 0 B[0]!]! : Int)))) m) :
+    Wp xi ge Source.dense.fn.bestcell_core argmax Q empty_env le m := by
   have hnlt := h.nlt
   let K := S.length
   let R := argmaxLoop B (List.range' 1 (K - 1)) 0 B[0]!
@@ -52,7 +53,7 @@ theorem wp_argmax {Q : Post} {le : temp_env} {m : mem}
   apply wp_set_eval
   let le1 := PTree.set id.v1 (.Vint (ir 0)) le
   have hf1 := h.temps (le' := le1) fun x hx => temps_gso _ _ (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   rw [eval_bk hf1 hb (ci 0 tint) 0 (by omega) rfl rfl, hbv 0 (by omega)]
   simp only [E0_append]
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => m' = m ∧ 1 ≤ k ∧ k ≤ K ∧
@@ -77,9 +78,9 @@ theorem wp_argmax {Q : Post} {le : temp_env} {m : mem}
     rw [temps_gso _ _ h3, temps_gso _ _ h2, temps_gso _ _ h1]
   · rintro k le' m' hk1 hk ⟨rfl, -, -, hi, a, ha, hv1, hv2, hR, ho⟩
     have hf := h.temps (le' := le') fun x hx => ho x
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have ek := eval_bk hf hb (tv id.i) k (by omega) hi rfl
     rw [hbv k hk] at ek
     have hstep : List.range' k (K - k) = k :: List.range' (k + 1) (K - (k + 1)) := by
@@ -101,7 +102,7 @@ theorem wp_argmax {Q : Post} {le : temp_env} {m : mem}
       wp_step; wp_step
       apply wp_set_eval
       rw [eval_bk (hf.temps (le' := PTree.set id.v1 (.Vint (ir k)) le') fun x hx => temps_gso _ _ (by
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)) hb (tv id.i) k (by omega)
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)) hb (tv id.i) k (by omega)
         (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide)]; exact hi) rfl, hbv k hk]
       refine ⟨by simp, rfl, by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi,
         hk1, hk, k, Nat.le_refl _, by rw [temps_gso _ _ (by decide), temps_gss], temps_gss _ _ _, hR,
@@ -118,15 +119,16 @@ theorem wp_argmax {Q : Post} {le : temp_env} {m : mem}
   · rintro le' m' ⟨hmm, -, -, hi, a, ha, hv1, hv2, hR, ho⟩
     rw [hmm]
     rw [Nat.sub_self, List.range'_zero, argmaxLoop] at hR
-    have hQ' : Q.ret E0 (.Vint (ir (S[a]! : Int))) m := by rw [hR]; exact hQ
+    have hQ' : Q.ret E0 (.Vlong (Cfrontend.Cop.cast_int_long .Signed (ir (S[a]! : Int)))) m := by
+      rw [hR]; exact hQ
     have hf := h.temps (le' := le') fun x hx => ho x
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     wp_step; wp_step
     apply wp_return_some_eval
     rw [Exec.evalExpr, eval_wp hf hw (tv id.v1) a (by omega) hv1 rfl, hwS a ha]
-    simp only [typeof, cop, Source.dense.fn.«naugraph:bestcell».fn_return_eq,
+    simp only [typeof, cop, Source.dense.fn.bestcell_core.fn_return_eq,
       Nextelement.free_empty]
     exact hQ'
 
