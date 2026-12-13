@@ -91,6 +91,14 @@ theorem wp_fill {Q : Post} {le : temp_env} {m : mem} {bD : block} {Dofs : ptrofs
   · rintro le' m' ⟨-, -, -, harr', hu, hout, hkp, hg, ho⟩
     exact hQ le' m' (harr'.congr fun p hp => by simp [filled, hp]) hu hout hkp hg ho
 
+/-- Storing an `int` keeps an array of `int`s. -/
+theorem vints_upd {qv : Nat → val} (h : ∀ p, ∃ x, qv p = .Vint x) (c : Nat) (x : Lib.Integers.int) :
+    ∀ p, ∃ y, upd qv c (.Vint x) p = .Vint y := fun p => by
+  unfold upd
+  by_cases e : p = c
+  · exact ⟨x, by simp only [ite_eq_left e]⟩
+  · simp only [ite_eq_right e]; exact h p
+
 /-- The queue `q` below `t` in the values `qv`. -/
 abbrev QueueIs (qv : Nat → val) (q : Array Nat) (t : Nat) : Prop :=
   ∀ p < t, qv p = .Vint (ir (q[p]! : Int))
@@ -166,7 +174,7 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
     (hdI : d[I]! ≠ n) (hnext : d[I]! + 1 < n) (hnt : d[I]! + 1 ≤ t)
     (htail : PTree.get id.tail le = some (.Vint (ir t)))
     (hdarr : ArrayAt m .Mint32 bD (intOfZ (Ptrofs.unsigned Dofs)) (ints d) n)
-    (hqarr : ArrayAt m .Mint32 bQ 0 qv n) (hq : QueueIs qv q t)
+    (hqarr : ArrayAt m .Mint32 bQ 0 qv n) (hq : QueueIs qv q t) (hqv : ∀ p, ∃ x, qv p = .Vint x)
     (hQ : ∀ le' m' qv',
       ArrayAt m' .Mint32 bD (intOfZ (Ptrofs.unsigned Dofs))
         (ints (scan (Graph.ofGraph G) (d[I]! + 1) (d, q, t) (List.range' VI D)).1) n →
@@ -177,7 +185,8 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
         some (.Vint (ir (scan (Graph.ofGraph G) (d[I]! + 1) (d, q, t) (List.range' VI D)).2.2)) →
       Unch m m' (fun z => z = bD ∨ z = bQ) → DOut m m' bD Dofs n → Alloc.Keep m m' bD →
       Alloc.Keep m m' bQ → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ x, ¬ EdgeLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+      (∀ x, ¬ EdgeLocal x → PTree.get x le' = PTree.get x le) →
+      (∀ p, ∃ x, qv' p = .Vint x) → Outside m m' bQ 0 (4 * n) → Q.normal E0 empty_env le' m') :
     Wp xi sge F edges Q empty_env le m := by
   let g := Graph.ofGraph G
   let next := d[I]! + 1
@@ -203,7 +212,8 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
     ArrayAt m' .Mint32 bQ 0 qv' n ∧ QueueIs qv' (S k).2.1 (S k).2.2 ∧
     Unch m m' (fun z => z = bD ∨ z = bQ) ∧ DOut m m' bD Dofs n ∧ Alloc.Keep m m' bD ∧ Alloc.Keep m m' bQ ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
-    ∀ x, ¬ EdgeLocal x → PTree.get x le' = PTree.get x le
+    (∀ x, ¬ EdgeLocal x → PTree.get x le' = PTree.get x le) ∧
+    (∀ p, ∃ x, qv' p = .Vint x) ∧ Outside m m' bQ 0 (4 * n)
   let I' := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
     e' = empty_env ∧ ∃ k, k ≤ D ∧ v = D - k ∧ At k k le' m'
   let J' := fun (v : Nat) (tr : trace) (e' : env) (le' : temp_env) (m' : mem) => tr = E0 ∧
@@ -215,8 +225,8 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
     ⟨rfl, rfl, 0, Nat.zero_le _, rfl, qv, temps_gss _ _ _,
       by rw [temps_gso _ _ (by decide)]; exact htail, hdarr, hqarr, hq, Unch.refl _ _,
       Outside.refl _ _ _ _, Alloc.Keep.refl _ _, Alloc.Keep.refl _ _, fun _ h => h,
-      fun x hx => temps_gso _ _ (fun h => hx (.inl h))⟩
-  · rintro v tr e' le' m' ⟨rfl, rfl, k, hk, rfl, qv', hj, ht, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho⟩
+      fun x hx => temps_gso _ _ (fun h => hx (.inl h)), hqv, Outside.refl _ _ _ _⟩
+  · rintro v tr e' le' m' ⟨rfl, rfl, k, hk, rfl, qv', hj, ht, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho, hqv', hqo⟩
     have hc' := (hc.temps ho).mem hu
     wp_step; wp_step; wp_step
     apply wp_if_eval
@@ -276,12 +286,13 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
         have hqa1 : ArrayAt m1 .Mint32 bQ 0 qv' n := hqa.unch hu1 (fun h => hc.bDQ h.symm)
         have hw1 : Mem.load .Mint64 m1 Block.work4 (zOfInt 0) = some (.Vptr bQ Ptrofs.zero) := by
           rw [hu1.load _ _ _ (fun h => hc.bDW h.symm)]; exact hc'.wptr
-        refine wp_idx_store (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hqa1 hn31
+        refine wp_idx_store_out (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hqa1 hn31
+          (lo := 0) (hi := 4 * n) (by simp) (by simp [show csize .Mint32 = 4 from rfl])
           (eval_work4 hw1) rfl rfl rfl (tv id.t3) (S k).2.2 htn
           (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide), temps_gss]) rfl
           (tv id.k) tint rfl _ _ (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide),
             temps_gso _ _ (by decide), hkv]) rfl rfl ?_
-        intro m2 hqa2 hu2 hk2 hg2
+        intro m2 hqa2 hqo2 hu2 hk2 hg2
         have hdsk := hGk.dsize
         have hqsk := hGk.qsize
         refine ⟨by simp, rfl, k, hkD', rfl, upd qv' (S k).2.2 (.Vint (ir (g.neighbor (VI + k)))),
@@ -290,7 +301,8 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
           ?_, hqa2, ?_, (hu.trans (hu1.mono fun z hz => .inl hz)).trans (hu2.mono fun z hz => .inr hz),
           (hout.trans hout1).trans (Outside.of_unch hu2 hc.bDQ _ _), (hkD.trans hk1).trans (Alloc.Keep.unch hu2 hc.bDQ),
           (hkQ.trans (Alloc.Keep.unch hu1 (fun h => hc.bDQ h.symm))).trans hk2,
-          fun z h => hg2 _ (hg1 _ (hg _ h)), fun x hx => ?_⟩
+          fun z h => hg2 _ (hg1 _ (hg _ h)), fun x hx => ?_, (vints_upd hqv' _ _),
+          (hqo.trans (Outside.of_unch hu1 (fun h => hc.bDQ h.symm) _ _)).trans hqo2⟩
         · refine (hda1.unch hu2 hc.bDQ).congr fun p hp => ?_
           rw [hSk1]
           simp only [ints, upd]
@@ -318,20 +330,20 @@ theorem wp_edges {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.SparseG
         apply wp_skip
         refine ⟨by simp, rfl, k, hkD', rfl, qv', by rw [temps_gso _ _ (by decide)]; exact hj,
           by rw [hSk1, temps_gso _ _ (by decide)]; exact ht, by rw [hSk1]; exact hda, hqa,
-          by rw [hSk1]; exact hqi, hu, hout, hkD, hkQ, hg, fun x hx => ?_⟩
+          by rw [hSk1]; exact hqi, hu, hout, hkD, hkQ, hg, fun x hx => ?_, hqv', hqo⟩
         rw [temps_gso _ _ (fun h => hx (.inr (.inl h))), ho x hx]
     · rw [ite_eq_right (by simpa using hkD')]
       apply wp_break
       have : k = D := by omega
       subst this
-      exact hQ le' m' qv' hda hqa hqi ht hu hout hkD hkQ hg ho
-  · rintro v tr e' le' m' ⟨rfl, rfl, k, hk, rfl, qv', hj, ht, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho⟩
+      exact hQ le' m' qv' hda hqa hqi ht hu hout hkD hkQ hg ho hqv' hqo
+  · rintro v tr e' le' m' ⟨rfl, rfl, k, hk, rfl, qv', hj, ht, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho, hqv', hqo⟩
     wp_step; wp_step
     apply wp_set_eval
     rw [Exec.evalExpr, show Exec.evalExpr sge empty_env le' m' (tl id.j) = _ from hj]
     simp only [Exec.evalExpr, typeof, cop, Alloc.add_lr_one]
     exact ⟨D - (k + 1), by omega, by simp, rfl, k + 1, by omega, rfl, qv', temps_gss _ _ _,
       by rw [temps_gso _ _ (by decide)]; exact ht, hda, hqa, hqi, hu, hout, hkD, hkQ, hg,
-      fun x hx => by rw [temps_gso _ _ (fun h => hx (.inl h)), ho x hx]⟩
+      fun x hx => by rw [temps_gso _ _ (fun h => hx (.inl h)), ho x hx], hqv', hqo⟩
 
 end NautyVerified.Proofs.Sparse.Distvals

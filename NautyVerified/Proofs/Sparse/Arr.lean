@@ -448,6 +448,19 @@ theorem IntsOk.head {m : mem} {c : Nat} {b : block} (h : IntsOk m c b) {n : Nat}
   simp only [Nat.zero_add] at hs
   exact ⟨v, hs⟩
 
+/-- After a call that wrote `int`s into the first `n` entries and nothing else of the
+block: the array is again `IntsOk` up to its capacity. -/
+theorem IntsOk.after {m m' : mem} {c n : Nat} {b : block} (h : IntsOk m c b) (hn : n ≤ c)
+    {w : Nat → val} (ha : ArrayAt m' .Mint32 b 0 w n) (hw : ∀ i < n, ∃ x, w i = .Vint x)
+    (ho : Outside m m' b 0 (4 * n)) : IntsOk m' c b := by
+  obtain ⟨v, hv⟩ := h
+  have h' := hv.outside 0 n (vals' := w) (by simpa using ha)
+    (by simpa [show csize .Mint32 = 4 from rfl] using ho)
+  refine IntsOk.of_vals h' fun i _ => ?_
+  by_cases hi : 0 ≤ i ∧ i < 0 + n
+  · simp only [ite_eq_left hi]; exact hw (i - 0) (by omega)
+  · simp only [ite_eq_right hi]; exact ⟨v i, rfl⟩
+
 /-- `HITS`'s naturals are `int`s. -/
 theorem HitsOk.ints {m : mem} {c : Nat} {b : block} (h : HitsOk m c b) : IntsOk m c b :=
   let ⟨T, _, ha⟩ := h; ⟨fun i => ir (T i), ha⟩

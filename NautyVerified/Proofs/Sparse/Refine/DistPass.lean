@@ -206,7 +206,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
       have h3w : L.b3 ∈ L.wblocks := by simp [Loc.wblocks]
       have h4w : L.b4 ∈ L.wblocks := by simp [Loc.wblocks]
       have h34 : L.b3 ≠ L.b4 := pw_ne hok.wdistinct 7 8 (by decide) (by simp [Loc.wblocks])
-      refine ⟨rfl, hm3.graph, ⟨_, hm3.w3⟩, hlq, by omega, hm3.d4, ?_,
+      refine ⟨rfl, hm3.graph, ⟨_, hm3.w3⟩, hlq, by omega, hm3.d4, hm3.ints4, ?_,
         hok.wr h3w (by simp [Loc.rblocks]), hok.wr h3w (by simp [Loc.rblocks]),
         hok.wr h3w (by simp [Loc.rblocks]), hok.wr h3w (by simp [Loc.rblocks])⟩
       rintro z (rfl | rfl | rfl | rfl | rfl)
@@ -220,10 +220,11 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
           fun _ => (hok.wr h4w (by simp [Loc.rblocks])).symm⟩
       · exact ⟨hwv _ h3w, by rw [w4_eq]; exact hok.wr h3w (by simp [Loc.rblocks]),
           by rw [w4s_eq]; exact hok.wr h3w (by simp [Loc.rblocks]), fun _ => h34⟩
-    · rintro tr - m2 ⟨rfl, harr, hk3, hout3, c4', b4', hd4, hn4, hor, hu2, hg2⟩
+    · rintro tr - m2 ⟨rfl, harr, hk3, hout3, c4', b4', hd4, hn4, hor, hu2, hg2, hI4⟩
       simp only [set_opttemp, E0_append]
       have hcq : 0 < c4' := by have := hok.n0; omega
-      obtain ⟨w4v, hw4⟩ := Alloc.malloced_array (hd4.mal hcq) .Mint32 4 rfl rfl c4' (by omega)
+      obtain ⟨w4f, hw4⟩ := hI4
+      let w4v : Nat → val := fun i => .Vint (w4f i)
       have hbe1 : Mem.valid_block m1 L.be := hf1.valid _ hbe0
       let g := Graph.ofGraph G
       have hm4 := Mem.swap4 hok hm3 hgs hbe1 hu2 (fun z hz => by
@@ -232,7 +233,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
           · exact .inr (.inr (.inl h))
           · exact .inr (.inr (.inr (.inl h)))
           · exact .inr (.inl h)
-          · exact .inr (.inr (.inr (.inr (h ▸ hnv))))) hk3 hd4 hw4 harr
+          · exact .inr (.inr (.inr (.inr (h ▸ hnv))))) hk3 hd4 hw4 (fun i => ⟨_, rfl⟩) harr
         (let ⟨T, hT, ha⟩ := hm3.hi; ⟨T, hT, ha.past hout3 (Int.le_refl _)⟩)
       have hok' := hok.with4 hm3 hbe1 hsg1.valid hsg1.e0valid hn4 hor
       have hor' : (c4' = L.c4 ∧ b4' = L.b4) ∨ ¬ Mem.valid_block m b4' :=

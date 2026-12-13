@@ -41,13 +41,17 @@ def Loc.withScr (L : Loc) (c1 : Nat) (b1 : block) (c2 : Nat) (b2 : block) (c3 : 
   { L with c1, b1, c2, b2, c3, b3, c4, b4, mc1, mb1, mc2, mb2 }
 
 /-- `refine_sg`'s scratch at `L`: the work arrays' `DYNALLSTAT` pairs, `HITS`
-holding `int`-range naturals up to its capacity, and the two mark arrays. -/
+holding `int`-range naturals and the other three plain `int`s up to their
+capacities, and the two mark arrays. -/
 structure ScrAt (n : Nat) (m : mem) (L : Loc) : Prop where
   d1 : DynAt m Sparse.Block.work1 Sparse.Block.work1Sz 4 L.c1 L.b1
   d2 : DynAt m Block.work2 Block.work2Sz 4 L.c2 L.b2
   d3 : DynAt m Block.work3 Block.work3Sz 4 L.c3 L.b3
   d4 : DynAt m Block.work4 Block.work4Sz 4 L.c4 L.b4
   w3 : HitsOk m L.c3 L.b3
+  i1 : IntsOk m L.c1 L.b1
+  i2 : IntsOk m L.c2 L.b2
+  i4 : IntsOk m L.c4 L.b4
   k1 : ∃ st mk, MarksAt m L.mc1 L.mb1 st mk
   k2 : ∃ st mk, Marks2.MarksAt m L.mc2 L.mb2 st mk
 

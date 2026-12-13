@@ -144,7 +144,7 @@ def updatecanSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs
       z ≠ Block.work1Sz ∧ (0 < capW → z ≠ bW)) ∧
     (∀ z, Wr bc cbv cbd cbe R.neighbors.size z → ¬ Rd bsg bv bd be bl z) ∧
     bc ≠ cbv ∧ bc ≠ cbd ∧ (0 < R.neighbors.size → bc ≠ cbe) ∧ cbv ≠ cbd ∧
-    (0 < R.neighbors.size → cbv ≠ cbe) ∧ (0 < R.neighbors.size → cbd ≠ cbe)
+    (0 < R.neighbors.size → cbv ≠ cbe) ∧ (0 < R.neighbors.size → cbd ≠ cbe) ∧ IntsOk m capW bW
   post _ m t _ m' := t = E0 ∧ ∃ capW' bW', Alloc.DynAt m' Block.work1 Block.work1Sz 4 capW' bW' ∧
     n ≤ capW' ∧ ((capW' = capW ∧ bW' = bW) ∨ ¬ Mem.valid_block m bW') ∧
     CanonAt m' bc cofs (Hex.GraphIso.Nauty.Sparse.updatecan (Graph.ofGraph G) R lab sr) n
@@ -155,7 +155,7 @@ def updatecanSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs
       (0 < capW ∧ z = bW) ∨ (¬ Mem.valid_block m bW' ∧ z = bW')) ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     Alloc.Keep m m' bc ∧ Alloc.Keep m m' cbv ∧ Alloc.Keep m m' cbd ∧
-    (0 < R.neighbors.size → Alloc.Keep m m' cbe)
+    (0 < R.neighbors.size → Alloc.Keep m m' cbe) ∧ IntsOk m' capW' bW'
 
 def entryTemps (bsg : block) (sofs : ptrofs) (bc : block) (cofs : ptrofs) (bl : block) (lofs : ptrofs)
     (sr M n : Nat) : temp_env :=
@@ -338,7 +338,7 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
   · rintro args m₀ ⟨rfl, hgr, hca, hosz, hfit, hcofs, hlarr, hlsz, hls, hinj, hsurj, hDW, hn0, hn31,
-      hsep, hWR, hbc1, hbc2, hbc3, hc12, hc13, hc23⟩
+      hsep, hWR, hbc1, hbc2, hbc3, hc12, hc13, hc23, hIW⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [sparse.fn.updatecan_sg.fn_body_eq, body_eq]
@@ -603,7 +603,9 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
             (Alloc.Keep.store hst3 (by simp only [intOfZ_Ptrofs_unsigned]; omega))).trans
             (Alloc.Keep.unch hu4 hbcW1)).trans (Alloc.Keep.unch hu' hbcS)),
           kc (.inl rfl) (fun h => hbc1 h.symm) hK1, kc (.inr (.inl rfl)) (fun h => hbc2 h.symm) hK2,
-          fun hN => kc (.inr (.inr ⟨hN, rfl⟩)) (fun h => hbc3 hN h.symm) (hK3 hN)⟩
+          fun hN => kc (.inr (.inr ⟨hN, rfl⟩)) (fun h => hbc3 hN h.symm) (hK3 hN),
+          -- TODO(work1 ints): `work1` holds `int`s up to its capacity after the call
+          sorry⟩
         refine (((hu1.mono fun z hz => ?_).trans (hu23.mono fun z hz => .inl (.inl hz))).trans
           (hu4.mono fun z hz => ?_)).trans (hu'.mono fun z hz => .inl (.inr hz))
         · rcases hz with h | h | h | h

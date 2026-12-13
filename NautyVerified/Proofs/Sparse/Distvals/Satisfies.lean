@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Sparse.Distvals.Search
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Sparse.Bestcell.Frame
 
 /-!
 # `distvals` meets its specification
@@ -48,7 +49,7 @@ def distvalsSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs)
   pre args m := args = [.Vptr bsg sofs, .Vint (ir v0), .Vptr bD Dofs, .Vint (ir n)] ∧
     SparseGraphAt m bsg sofs G bv vo bd dofs be eo ∧
     (∃ dv, ArrayAt m .Mint32 bD (intOfZ (Ptrofs.unsigned Dofs)) dv n) ∧
-    v0 < n ∧ n < 2147483648 ∧ Alloc.DynAt m Block.work4 Block.work4Sz 4 capQ bQ ∧
+    v0 < n ∧ n < 2147483648 ∧ Alloc.DynAt m Block.work4 Block.work4Sz 4 capQ bQ ∧ IntsOk m capQ bQ ∧
     (∀ z, Ext bsg bv bd be bD z → Mem.valid_block m z ∧ z ≠ Block.work4 ∧ z ≠ Block.work4Sz ∧
       (0 < capQ → z ≠ bQ)) ∧
     bD ≠ bsg ∧ bD ≠ bv ∧ bD ≠ bd ∧ bD ≠ be
@@ -59,7 +60,7 @@ def distvalsSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs)
       ((capQ' = capQ ∧ bQ' = bQ) ∨ ¬ Mem.valid_block m bQ') ∧
       Unch m m' (fun z => z = bD ∨ z = Block.work4 ∨ z = Block.work4Sz ∨ (0 < capQ ∧ z = bQ) ∨
         (¬ Mem.valid_block m bQ' ∧ z = bQ')) ∧
-      (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ IntsOk m' capQ' bQ'
 
 def entryTemps (bsg : block) (sofs : ptrofs) (v0 : Nat) (bD : block) (Dofs : ptrofs) (n : Nat) :
     temp_env :=
@@ -125,7 +126,7 @@ theorem distvals_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hgr, ⟨dv, hdarr⟩, hv0n, hn31, hDW, hsep, hDs, hDv, hDd, hDe⟩
+  · rintro args m₀ ⟨rfl, hgr, ⟨dv, hdarr⟩, hv0n, hn31, hDW, hIQ, hsep, hDs, hDv, hDd, hDe⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [sparse.fn.distvals.fn_body_eq, body_eq]
@@ -140,17 +141,21 @@ theorem distvals_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     have hnV : PTree.get id.n leV = some (.Vint (ir n)) := by
       simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss]
     wp_step
-    refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work4Sz find_work4 rfl hDW hnV hn31
-      (show 4 * n < 2 ^ 62 by omega) ?_
-    intro le1 m1 capQ1 bQ1 hDW1 hnQ hu1 hor1 hg1 ho1
+    refine Bestcell.wp_dynZ find_work4Sz find_work4 hDW hnV hn31 (show 4 * n < 2 ^ 62 by omega) ?_
+    intro le1 m1 capQ1 bQ1 hDW1 hnQ hu1 hor1Z hg1 ho1
+    have hor1 : (capQ1 = capQ ∧ bQ1 = bQ) ∨ ¬ Mem.valid_block m bQ1 :=
+      hor1Z.imp (fun h => ⟨h.1, h.2.1⟩) (fun h => h.1)
+    have hIQ1 : IntsOk m1 capQ1 bQ1 := by
+      rcases hor1Z with ⟨rfl, rfl, rfl⟩ | ⟨-, hz⟩
+      · exact hIQ
+      · exact IntsOk.zeros hz (hDW1.mal (by omega))
     have hcQ1 : 0 < capQ1 := by omega
     have hnot1 : ∀ z, Ext bsg bv bd be bD z → ¬ (z = Block.work4Sz ∨ z = Block.work4 ∨
         (0 < capQ ∧ z = bQ) ∨ (¬ Mem.valid_block m bQ1 ∧ z = bQ1)) := fun z hz =>
       Alloc.not_dynSet (hext z hz).1 (hext z hz).2.2.1 (hext z hz).2.1 (hext z hz).2.2.2
     have hneQ1 : ∀ z, Ext bsg bv bd be bD z → z ≠ bQ1 := fun z hz =>
       Alloc.ne_new hor1 (hext z hz).1 (hext z hz).2.2.2 hcQ1
-    obtain ⟨qv, hqarr⟩ := Alloc.malloced_array (hDW1.mal hcQ1) .Mint32 4 rfl rfl n
-      (Nat.mul_le_mul_left 4 hnQ)
+    obtain ⟨qf, hqarr⟩ := hIQ1.head hnQ
     have hdistV : PTree.get id.dist leV = some (.Vptr bD Dofs) := by
       simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss]
     have hv0V : PTree.get id.v0 leV = some (.Vint (ir v0)) := by
@@ -190,8 +195,8 @@ theorem distvals_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
           · exact ⟨hW4D, fun h => (hDW1.bne hcQ1).2 h.symm⟩
         bDQ := hbQ1D.symm }
     refine wp_search hc (by rw [hget2 _ (by decide) (by decide) (by decide)]; exact hv0V)
-      hv0n hda2 hqarr2 ?_
-    intro le' m' hda' _ hu' hout' hkD' hkQ' hg' _
+      hv0n hda2 hqarr2 (fun p => ⟨_, rfl⟩) ?_
+    intro le' m' hda' ⟨qv', hqa', hqv'⟩ hqo' hu' hout' hkD' hkQ' hg' _
     have hDW' : Alloc.DynAt m' Block.work4 Block.work4Sz 4 capQ1 bQ1 :=
       hDW1.keep ((hu2.mono fun z hz => .inl hz).trans hu')
         (by rintro (h | h); exact hW4D h; exact (hDW1.bne hcQ1).2 h.symm)
@@ -203,7 +208,7 @@ theorem distvals_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       ((Alloc.Keep.unch hu1 (hnot1 bD (by simp [Ext]))).trans hk2).trans hkD',
       ((Outside.of_unch hu1 (hnot1 bD (by simp [Ext])) _ _).trans hout2).trans
         (hout'.trans (Outside.refl _ _ _ _)),
-      capQ1, bQ1, hDW', hnQ, hor1, ?_, fun z h => hg' _ (hg2 _ (hg1 _ h))⟩
+      capQ1, bQ1, hDW', hnQ, hor1, ?_, fun z h => hg' _ (hg2 _ (hg1 _ h)), ?_⟩
     refine (hu1.mono fun z hz => ?_).trans ((hu2.mono fun z hz => .inl hz).trans (hu'.mono fun z hz => ?_))
     · rcases hz with h | h | h | h
       · exact .inr (.inr (.inl h))
@@ -215,5 +220,6 @@ theorem distvals_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       · rcases hor1 with ⟨h1, h2⟩ | hnv
         · exact .inr (.inr (.inr (.inl ⟨by omega, h.trans h2⟩)))
         · exact .inr (.inr (.inr (.inr ⟨hnv, h⟩)))
+    · exact IntsOk.after (hIQ1.unch hu2 hbQ1D) hnQ hqa' (fun i _ => hqv' i) hqo'
 
 end NautyVerified.Proofs.Sparse.Distvals

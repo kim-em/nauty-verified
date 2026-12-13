@@ -151,7 +151,7 @@ theorem wp_storeW1 {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok
   refine wp_idx_store hm.w1 hm.d1.capLt (eval_w1 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW1 hok hu hk _ harr) hu hg
+  exact hQ m' (hm.setW1 hok hu hk _ harr (hm.vints.1.upd _ _)) hu hg
 
 /-- `work2[a] = x`. -/
 theorem wp_storeW2 {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)
@@ -165,7 +165,7 @@ theorem wp_storeW2 {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok
   refine wp_idx_store hm.w2 hm.d2.capLt (eval_w2 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW2 hok hu hk _ harr) hu hg
+  exact hQ m' (hm.setW2 hok hu hk _ harr (hm.vints.2.1.upd _ _)) hu hg
 
 /-- `work3[a] = x`. -/
 theorem wp_storeW3 {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)
@@ -195,7 +195,7 @@ theorem wp_storeW4 {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok
   refine wp_idx_store hm.w4 hm.d4.capLt (eval_w4 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW4 hok hu hk _ harr) hu hg
+  exact hQ m' (hm.setW4 hok hu hk _ harr (hm.vints.2.2.upd _ _)) hu hg
 
 /-- `*numcells = x`. -/
 theorem wp_storeNc {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)

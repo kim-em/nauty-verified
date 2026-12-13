@@ -187,9 +187,14 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
     simp (config := {decide := true}) only [le0, temps_gso]; exact ha.n
   -- work1
   wp_step
-  refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work1Sz find_work1 rfl hscr.d1 hn0' (by omega)
-    (show 4 * n < 2 ^ 62 by omega) ?_
-  intro le1 m1 c1 b1 hD1 hn1 hu1 hor1 hg1 ho1
+  refine wp_dynZ find_work1Sz find_work1 hscr.d1 hn0' (by omega) (show 4 * n < 2 ^ 62 by omega) ?_
+  intro le1 m1 c1 b1 hD1 hn1 hu1 hor1Z hg1 ho1
+  have hor1 : (c1 = L.c1 ∧ b1 = L.b1) ∨ ¬ Mem.valid_block m b1 :=
+    hor1Z.imp (fun h => ⟨h.1, h.2.1⟩) (fun h => h.1)
+  have hI1 : IntsOk m1 c1 b1 := by
+    rcases hor1Z with ⟨rfl, rfl, rfl⟩ | ⟨-, hz⟩
+    · exact hscr.i1
+    · exact IntsOk.zeros hz (hD1.mal (by omega))
   have p1 : Prov m m1 L.c1 L.b1 b1 := Prov.of_dyn hD1 (by omega) hor1
   have u1 : 0 < L.c1 → L.scrUsed L.b1 := fun h => .inl ⟨h, rfl⟩
   have u2 : 0 < L.c2 → L.scrUsed L.b2 := fun h => .inr (.inl ⟨h, rfl⟩)
@@ -233,9 +238,19 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       (fun hc => Keep.unch hu1 (Alloc.not_dynSet (hov _ (u2 hc)) (gb (by decide) u2 hc).symm
         (gb (by decide) u2 hc).symm (o21 hc)))
   wp_step
-  refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work2Sz find_work2 rfl hD2 hn1' (by omega)
-    (show 4 * n < 2 ^ 62 by omega) ?_
-  intro le2 m2 c2 b2 hD2' hn2 hu2 hor2 hg2 ho2
+  have hI2a : IntsOk m1 L.c2 L.b2 := by
+    by_cases hc : 0 < L.c2
+    · exact hscr.i2.unch hu1 (Alloc.not_dynSet (hov _ (u2 hc)) (gb (by decide) u2 hc).symm
+        (gb (by decide) u2 hc).symm (o21 hc))
+    · rw [show L.c2 = 0 by omega]; exact IntsOk.zero _ _
+  refine wp_dynZ find_work2Sz find_work2 hD2 hn1' (by omega) (show 4 * n < 2 ^ 62 by omega) ?_
+  intro le2 m2 c2 b2 hD2' hn2 hu2 hor2Z hg2 ho2
+  have hor2 : (c2 = L.c2 ∧ b2 = L.b2) ∨ ¬ Mem.valid_block m1 b2 :=
+    hor2Z.imp (fun h => ⟨h.1, h.2.1⟩) (fun h => h.1)
+  have hI2 : IntsOk m2 c2 b2 := by
+    rcases hor2Z with ⟨rfl, rfl, rfl⟩ | ⟨-, hz⟩
+    · exact hI2a
+    · exact IntsOk.zeros hz (hD2'.mal (by omega))
   have p2 : Prov m1 m2 L.c2 L.b2 b2 := Prov.of_dyn hD2' (by omega) hor2
   have hn2' : PTree.get id.n le2 = some (.Vint (ir n)) := by
     rw [ho2 _ (by decide) (by decide)]; exact hn1'
@@ -318,9 +333,22 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       (fun hc => Keep.unch hu3 (Alloc.not_dynSet (g12 _ (hov _ (u4 hc))) (gb (by decide) u4 hc).symm
         (gb (by decide) u4 hc).symm (o43 hc)))
   wp_step
-  refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work4Sz find_work4 rfl hD4 hn3' (by omega)
-    (show 4 * n < 2 ^ 62 by omega) ?_
-  intro le4 m4 c4 b4 hD4' hn4 hu4 hor4 hg4 ho4
+  have hI4a : IntsOk m3 L.c4 L.b4 := by
+    by_cases hc : 0 < L.c4
+    · exact ((hscr.i4.unch hu1 (Alloc.not_dynSet (hov _ (u4 hc)) (gb (by decide) u4 hc).symm
+        (gb (by decide) u4 hc).symm (o41 hc))).unch hu2 (Alloc.not_dynSet (hg1 _ (hov _ (u4 hc)))
+        (gb (by decide) u4 hc).symm (gb (by decide) u4 hc).symm (o42 hc))).unch hu3
+        (Alloc.not_dynSet (g12 _ (hov _ (u4 hc))) (gb (by decide) u4 hc).symm
+        (gb (by decide) u4 hc).symm (o43 hc))
+    · rw [show L.c4 = 0 by omega]; exact IntsOk.zero _ _
+  refine wp_dynZ find_work4Sz find_work4 hD4 hn3' (by omega) (show 4 * n < 2 ^ 62 by omega) ?_
+  intro le4 m4 c4 b4 hD4' hn4 hu4 hor4Z hg4 ho4
+  have hor4 : (c4 = L.c4 ∧ b4 = L.b4) ∨ ¬ Mem.valid_block m3 b4 :=
+    hor4Z.imp (fun h => ⟨h.1, h.2.1⟩) (fun h => h.1)
+  have hI4 : IntsOk m4 c4 b4 := by
+    rcases hor4Z with ⟨rfl, rfl, rfl⟩ | ⟨-, hz⟩
+    · exact hI4a
+    · exact IntsOk.zeros hz (hD4'.mal (by omega))
   have p4 : Prov m3 m4 L.c4 L.b4 b4 := Prov.of_dyn hD4' (by omega) hor4
   have g4 : ∀ z, Mem.valid_block m z → Mem.valid_block m4 z := fun z h => hg4 _ (g3 _ h)
   have v4 : Mem.valid_block m4 b4 := Alloc.Malloced.valid (hD4'.mal (by omega))
@@ -578,11 +606,21 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       | exact absurd h (by decide)
       | exact (hs.scrValid _ h).2 (by decide)
       | exact h (gv _ (by decide))
-  obtain ⟨w1v, hw1⟩ := Alloc.malloced_array (hD1f.mal (by omega)) .Mint32 4 rfl rfl c1 (by omega)
-  obtain ⟨w2v, hw2⟩ := Alloc.malloced_array (hD2f.mal (by omega)) .Mint32 4 rfl rfl c2 (by omega)
-  obtain ⟨w4v, hw4⟩ := Alloc.malloced_array (hD4f.mal (by omega)) .Mint32 4 rfl rfl c4 (by omega)
+  have hI1f : IntsOk m6 c1 b1 := (((((hI1).unch hu2 (Alloc.not_dynSet v1 (x1 _ (gv _ (by decide)) (gb (by decide) u1))
+        (x1 _ (gv _ (by decide)) (gb (by decide) u1))
+        (fun hc => x1 _ (hov _ (u2 hc)) (fun h1 => o21 hc h1)))).unch hu3 (nd (hg2 _ v1) G1 (by decide) (by decide)
+        (fun hc => x1 _ (hov _ (u3 hc)) (fun h => o31 hc h)))).unch hu4 (nd (hg3 _ (hg2 _ v1)) G1 (by decide) (by decide)
+        (fun hc => x1 _ (hov _ (u4 hc)) (fun h => o41 hc h)))).unch hu5 (nm1 (hg4 _ (hg3 _ (hg2 _ v1))) G1
+        (fun hc => x1 _ (hov _ (u5 hc)) (fun h => o51 hc h)))).unch hu6 (nm2 (hg5 _ (hg4 _ (hg3 _ (hg2 _ v1)))) G1
+        (fun hc => x1 _ (hov _ (u6 hc)) (fun h => o61 hc h)))
+  have hI2f : IntsOk m6 c2 b2 := ((((hI2).unch hu3 (nd v2 G2 (by decide) (by decide) (fun hc => x2 _ (hov _ (u3 hc)) (fun h => o32 hc h)))).unch hu4 (nd (hg3 _ v2) G2 (by decide) (by decide) (fun hc => x2 _ (hov _ (u4 hc)) (fun h => o42 hc h)))).unch hu5 (nm1 (hg4 _ (hg3 _ v2)) G2 (fun hc => x2 _ (hov _ (u5 hc)) (fun h => o52 hc h)))).unch hu6 (nm2 (hg5 _ (hg4 _ (hg3 _ v2))) G2 (fun hc => x2 _ (hov _ (u6 hc)) (fun h => o62 hc h)))
+  have hI4f : IntsOk m6 c4 b4 := ((hI4).unch hu5 (nm1 v4 G4 (fun hc => x4 _ (hov _ (u5 hc)) (fun h => o54 hc h)))).unch hu6 (nm2 (hg5 _ v4) G4 (fun hc => x4 _ (hov _ (u6 hc)) (fun h => o64 hc h)))
+  obtain ⟨w1v, hw1⟩ := hI1f
+  obtain ⟨w2v, hw2⟩ := hI2f
+  obtain ⟨w4v, hw4⟩ := hI4f
   let L1 := L.withScr c1 b1 c2 b2 c3 b3 c4 b4 mc1 mb1 mc2 mb2
-  let S1 : Scr := ⟨w1v, w2v, H, w4v, st1', mk1', st2', mk2', aw⟩
+  let S1 : Scr := ⟨fun i => .Vint (w1v i), fun i => .Vint (w2v i), H, fun i => .Vint (w4v i), st1', mk1',
+    st2', mk2', aw⟩
   have cb : ∀ {z : block}, z ∈ L.cblocks ++ L.gblocks → ¬ proSet L m z := fun hz => nbase _ hz
   have hm6 : Mem m6 L1 G (start0 lab ptn active numcells) S1 :=
     { graph := hgr.unch hun (cb (by simp [Loc.gblocks])) (cb (by simp [Loc.gblocks]))
@@ -598,7 +636,8 @@ theorem wp_prologue {Q : Post} {rest : statement} {L : Loc} {G : Hex.SparseGraph
       k1 := hK5f, k2 := hK6
       bit := fun q hq => by rw [hun.load _ _ _ (ntbl _ (.inl rfl))]; exact hbit q hq
       left := fun q hq => by
-        erw [hun.load _ _ _ (ntbl _ (.inr rfl))]; exact hleft q hq }
+        erw [hun.load _ _ _ (ntbl _ (.inr rfl))]; exact hleft q hq
+      vints := ⟨fun i => ⟨_, rfl⟩, fun i => ⟨_, rfl⟩, fun i => ⟨_, rfl⟩⟩ }
   have hok1 : Ok n L1 := Ok.withScr hs hbv hov hg1 hg2 hg3 hg4 hg5 hg6 p1 p2 p3 p4 p5 p6 hn1 hn2 hn3 hn4
     hn5 hn6
   have e4 : ∀ y, y ∉ proTemps → PTree.get y le4 = PTree.get y le := fun y hy => by

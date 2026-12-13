@@ -58,7 +58,7 @@ def testcanlabSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrof
       (0 < cap → z ≠ b) ∧ (0 < capW → z ≠ bW)) ∧
     bs ≠ cbe ∧ bs ≠ be ∧
     (0 < capW → bW ≠ Block.vmark1 ∧ bW ≠ Block.vmark1Sz ∧ bW ≠ Block.vmark1Val ∧ (0 < cap → bW ≠ b)) ∧
-    (0 < cap → b ≠ Block.work1 ∧ b ≠ Block.work1Sz)
+    (0 < cap → b ≠ Block.work1 ∧ b ≠ Block.work1Sz) ∧ IntsOk m capW bW
   post _ m t v m' := t = E0 ∧
     v = .Vint (ir (Hex.GraphIso.Nauty.Sparse.testcanlab (Graph.ofGraph G) R lab).1) ∧
     ArrayAt m' .Mint32 bs (intOfZ (Ptrofs.unsigned so))
@@ -68,7 +68,8 @@ def testcanlabSpec {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrof
       MarksAt m' cap' b' st' marks' ∧ n ≤ cap' ∧ ((cap' = cap ∧ b' = b) ∨ ¬ Mem.valid_block m b') ∧
       Unch m m' (fun z => z = bs ∨ z = Block.work1 ∨ z = Block.work1Sz ∨ (0 < capW ∧ z = bW) ∨
         (¬ Mem.valid_block m bW' ∧ z = bW') ∨ MarksS m cap b b' z) ∧
-      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ b' ≠ bW' ∧ Alloc.Keep m m' bs
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ b' ≠ bW' ∧ Alloc.Keep m m' bs ∧
+      IntsOk m' capW' bW'
 
 def entryTemps (bsg : block) (sofs : ptrofs) (bc : block) (cofs : ptrofs) (bl : block) (lofs : ptrofs)
     (bs : block) (so : ptrofs) (M n : Nat) : temp_env :=
@@ -139,7 +140,7 @@ theorem testcanlab_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (so
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
   · rintro args m₀ ⟨rfl, hgr, hca, hlarr, hlsz, hls, hinj, hsurj, hsarr, hDW, hM, hn0, hn31, hsep, hbsc,
-      hbse, hsepW, hsepM⟩
+      hbse, hsepW, hsepM, hIW⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [sparse.fn.testcanlab_sg.fn_body_eq, body_eq]
@@ -342,7 +343,9 @@ theorem testcanlab_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (so
         fun z h => hg' _ (hg3 _ (hg2 _ (hg1 _ h))), hb2W1,
         (((Alloc.Keep.unch hu1 (hext bs (by simp [Ext])).1).trans
           (Alloc.Keep.unch hu2 (hext bs (by simp [Ext])).2.1)).trans
-          (Alloc.Keep.unch hu3 (fun h => (hext bs (by simp [Ext])).2.2.1 h))).trans hK'⟩
+          (Alloc.Keep.unch hu3 (fun h => (hext bs (by simp [Ext])).2.2.1 h))).trans hK',
+        -- TODO(work1 ints): `work1` holds `int`s up to its capacity after the call
+        sorry⟩
       refine (((hu1.mono fun z hz => ?_).trans (hu2.mono fun z hz => ?_)).trans
         (hu3.mono fun z hz => ?_)).trans (hu'.mono fun z hz => ?_)
       · rcases hz with h | h | h | h

@@ -165,6 +165,27 @@ theorem W3Hi.unch {m m' : mem} {L : Loc} {n : Nat} {S : block → Prop} (h : W3H
     (hu : Unch m m' S) (hb : ¬ S L.b3) : W3Hi m' L n :=
   let ⟨T, hT, ha⟩ := h; ⟨T, hT, ha.unch hu hb⟩
 
+/-- Every entry is some `Vint`. -/
+def AllInts (w : Nat → val) : Prop := ∀ i, ∃ x, w i = .Vint x
+
+/-- `work1`, `work2` and `work4` hold only `int`s (nausparse.c stores nothing else
+there; `refine_sg_pure` reads them as plain bytes). -/
+def ScrInts (S : Scr) : Prop := AllInts S.w1 ∧ AllInts S.w2 ∧ AllInts S.w4
+
+theorem AllInts.upd {w : Nat → val} (h : AllInts w) (c : Nat) (x : Lib.Integers.int) :
+    AllInts (upd w c (.Vint x)) := fun i => by
+  unfold NautyVerified.Logic.upd
+  by_cases e : i = c
+  · exact ⟨x, by simp only [ite_eq_left e]⟩
+  · simp only [ite_eq_right e]; exact h i
+
+/-- Below `n` new `int`s, the old entries beyond. -/
+theorem AllInts.ite {w : Nat → val} (h : AllInts w) (n : Nat) (c : Nat → Lib.Integers.int) :
+    AllInts (fun i => if i < n then .Vint (c i) else w i) := fun i => by
+  by_cases e : i < n
+  · exact ⟨c i, by simp only [ite_eq_left e]⟩
+  · simp only [ite_eq_right e]; exact h i
+
 /-- Memory holds the graph, `t`'s labelling, partition, cell count and active
 set (through `S.aw`), the scratch `S` and the tables. -/
 structure Mem {n : Nat} (m : mem) (L : Loc) (G : Hex.SparseGraph n) (t : RefineSt n) (S : Scr) :
@@ -189,6 +210,28 @@ structure Mem {n : Nat} (m : mem) (L : Loc) (G : Hex.SparseGraph n) (t : RefineS
   k2 : Marks2.MarksAt m L.mc2 L.mb2 S.st2 S.mk2
   bit : BitTable m Block.bit
   left : LeftbitTable m
+  vints : ScrInts S
+
+/-- `work1` as `IntsOk` up to its capacity. -/
+theorem Mem.ints1 {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
+    (hm : Mem m L G t S) : IntsOk m L.c1 L.b1 := IntsOk.of_vals hm.w1 fun i _ => hm.vints.1 i
+
+/-- `work2` as `IntsOk` up to its capacity. -/
+theorem Mem.ints2 {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
+    (hm : Mem m L G t S) : IntsOk m L.c2 L.b2 := IntsOk.of_vals hm.w2 fun i _ => hm.vints.2.1 i
+
+/-- `work4` as `IntsOk` up to its capacity. -/
+theorem Mem.ints4 {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
+    (hm : Mem m L G t S) : IntsOk m L.c4 L.b4 := IntsOk.of_vals hm.w4 fun i _ => hm.vints.2.2 i
+
+/-- What `refine_sg_pure`'s call needs of `CELLSTART`, `ACTIVE` and `HITCELL`: their
+first `n` entries are `int`s. -/
+theorem Mem.callInts {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr}
+    (hm : Mem m L G t S) (hok : Ok n L) :
+    (∃ cv : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.b1 0 (fun i => .Vint (cv i)) n) ∧
+    (∃ av : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.b2 0 (fun i => .Vint (av i)) n) ∧
+    (∃ kv : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.b4 0 (fun i => .Vint (kv i)) n) :=
+  ⟨hm.ints1.head hok.c1, hm.ints2.head hok.c2, hm.ints4.head hok.c4⟩
 
 /-- The scratch holds `t`'s cell starts at every vertex and its queue,
 `HITS` holds naturals of `int` range below `n`, and `t`'s partition values are
@@ -318,6 +361,7 @@ theorem Mem.setLab {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 0 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 0 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing `ptn`. -/
 theorem Mem.setPtn {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -345,6 +389,7 @@ theorem Mem.setPtn {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 1 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 1 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing `*numcells`. -/
 theorem Mem.setNc {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -372,6 +417,7 @@ theorem Mem.setNc {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 2 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 2 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing the active set's words. -/
 theorem Mem.setAct {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -400,6 +446,7 @@ theorem Mem.setAct {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 3 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 3 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing `*code`. -/
 theorem Mem.setCode {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -426,12 +473,13 @@ theorem Mem.setCode {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 4 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 4 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing `work1`. -/
 theorem Mem.setW1 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
     {t : RefineSt n} {S : Scr} (hok : Ok n L) (h : Mem m L G t S)
     (hu : Unch m m' (· = L.b1)) (hk : Keep m m' L.b1) (w : Nat → val)
-    (harr : ArrayAt m' .Mint32 L.b1 0 w L.c1) :
+    (harr : ArrayAt m' .Mint32 L.b1 0 w L.c1) (hw : AllInts w) :
     Mem m' L G t { S with w1 := w } where
   graph := h.graph.unch hu (fun e => hok.rw L.bsg (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bv (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bd (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.be (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))
   lab := h.lab.unch hu (pw_ne hok.wdistinct 0 5 (by decide) (by simp [Loc.wblocks]))
@@ -453,12 +501,13 @@ theorem Mem.setW1 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 5 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 5 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := ⟨hw, h.vints.2.1, h.vints.2.2⟩
 
 /-- Writing `work2`. -/
 theorem Mem.setW2 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
     {t : RefineSt n} {S : Scr} (hok : Ok n L) (h : Mem m L G t S)
     (hu : Unch m m' (· = L.b2)) (hk : Keep m m' L.b2) (w : Nat → val)
-    (harr : ArrayAt m' .Mint32 L.b2 0 w L.c2) :
+    (harr : ArrayAt m' .Mint32 L.b2 0 w L.c2) (hw : AllInts w) :
     Mem m' L G t { S with w2 := w } where
   graph := h.graph.unch hu (fun e => hok.rw L.bsg (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bv (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bd (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.be (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))
   lab := h.lab.unch hu (pw_ne hok.wdistinct 0 6 (by decide) (by simp [Loc.wblocks]))
@@ -480,6 +529,7 @@ theorem Mem.setW2 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 6 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 6 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := ⟨h.vints.1, hw, h.vints.2.2⟩
 
 /-- Writing `work3`. -/
 theorem Mem.setW3 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -507,12 +557,13 @@ theorem Mem.setW3 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 7 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 7 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing `work4`. -/
 theorem Mem.setW4 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
     {t : RefineSt n} {S : Scr} (hok : Ok n L) (h : Mem m L G t S)
     (hu : Unch m m' (· = L.b4)) (hk : Keep m m' L.b4) (w : Nat → val)
-    (harr : ArrayAt m' .Mint32 L.b4 0 w L.c4) :
+    (harr : ArrayAt m' .Mint32 L.b4 0 w L.c4) (hw : AllInts w) :
     Mem m' L G t { S with w4 := w } where
   graph := h.graph.unch hu (fun e => hok.rw L.bsg (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bv (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.bd (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw L.be (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))
   lab := h.lab.unch hu (pw_ne hok.wdistinct 0 8 (by decide) (by simp [Loc.wblocks]))
@@ -534,6 +585,7 @@ theorem Mem.setW4 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 8 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 8 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := ⟨h.vints.1, h.vints.2.1, hw⟩
 
 /-- Writing mark array 1. -/
 theorem Mem.setMk1 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -562,6 +614,7 @@ theorem Mem.setMk1 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.unch hu (fun e => hok.rw Block.vmark2 (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (fun e => hok.rw Block.vmark2Sz (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks])) (Ne.symm (pw_ne hok.wdistinct 9 12 (by decide) (by simp [Loc.wblocks]))) (fun _ => (Ne.symm (pw_ne hok.wdistinct 9 10 (by decide) (by simp [Loc.wblocks]))))
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 /-- Writing mark array 2. -/
 theorem Mem.setMk2 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
@@ -590,6 +643,7 @@ theorem Mem.setMk2 {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n}
   k2 := h.k2.update hc hu hk harr hb
   bit := fun q hq => by rw [hu.load _ _ _ (fun e => hok.rw Block.bit (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.bit q hq
   left := fun q hq => by erw [hu.load _ _ _ (fun e => hok.rw (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by rw [e]; simp [Loc.writes, Loc.wblocks]))]; exact h.left q hq
+  vints := h.vints
 
 
 end NautyVerified.Proofs.Sparse.Refine

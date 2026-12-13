@@ -152,7 +152,7 @@ theorem sgOut_of {G : Hex.SparseGraph n} {L : Loc} {lab ptn : Array Nat} {active
   refine ⟨hl ▸ hm.lab, hp ▸ hm.ptn, hn ▸ hm.nc, ⟨S.aw, hm.act, ha ▸ hm.actRep⟩, hk,
     ⟨c1, b1, c2, b2, c3, b3, c4, b4, mc1, mb1, mc2, mb2,
       ⟨hm.d1, hm.d2, hm.d3, hm.d4, (let ⟨_, hT, ht⟩ := hm.hi; HitsOk.join hm.w3 hwl hT ht hok.c3),
-        ⟨_, _, hm.k1⟩, ⟨_, _, hm.k2⟩⟩, hok, hok.c1, hok.c2, hok.c3, hok.c4, hok.mc1, hok.mc2, s1, s2, s3, s4, s5, s6⟩, hu, hkp, hv, hsg⟩
+        hm.ints1, hm.ints2, hm.ints4, ⟨_, _, hm.k1⟩, ⟨_, _, hm.k2⟩⟩, hok, hok.c1, hok.c2, hok.c3, hok.c4, hok.mc1, hok.mc2, s1, s2, s3, s4, s5, s6⟩, hu, hkp, hv, hsg⟩
 
 theorem slot_pro {m : mem} {L : Loc} {c c' : Nat} {b b' : block} (s : Slot m c b c' b') (hc : 0 < c')
     (hu : 0 < c → L.scrUsed b) : proSet L m b' := by
@@ -303,11 +303,10 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
     have hsat := entry_saturated (.ofGraph G) L.level lab ptn active numcells (Scratch.fresh n) hne hcard
     rw [entry_eq] at hsat
     simp only [E0_append]
-    -- The first `n` entries of `work1`, `work2` and `work4` are `int`s: `Mem` does not
-    -- record it yet (pending its `ints` invariant).
-    have hi1 : ∀ i < n, ∃ x, S4.w1 i = .Vint x := sorry
-    have hi2 : ∀ i < n, ∃ x, S4.w2 i = .Vint x := sorry
-    have hi4 : ∀ i < n, ∃ x, S4.w4 i = .Vint x := sorry
+    -- The first `n` entries of `work1`, `work2` and `work4` are `int`s (`Mem.vints`).
+    have hi1 : ∀ i < n, ∃ x, S4.w1 i = .Vint x := fun i _ => hm4.vints.1 i
+    have hi2 : ∀ i < n, ∃ x, S4.w2 i = .Vint x := fun i _ => hm4.vints.2.1 i
+    have hi4 : ∀ i < n, ∃ x, S4.w4 i = .Vint x := fun i _ => hm4.vints.2.2 i
     refine wp_tail hP hR hok2 hm4 hr4 ht4 hv4 hb4 hc4 hsat hsg4 hin4 hs.gdistinct hi1 hi2 hi4 ?_
     intro le5 m5 S5 hm5 hw5 hk5 hwf5 hsg5
     have hfin : Hex.GraphIso.Nauty.Sparse.refine (.ofGraph G) L.level lab ptn active numcells =

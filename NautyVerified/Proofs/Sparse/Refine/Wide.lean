@@ -168,7 +168,7 @@ theorem Mem.swap4 {m m' : mem} {W : block → Prop} (hok : Ok n L) (hm : Mem m L
       ¬ Mem.valid_block m z)
     (hk3 : Keep m m' L.b3) {c4 : Nat} {b4 : block}
     (hd4 : DynAt m' Block.work4 Block.work4Sz 4 c4 b4) {w4 : Nat → val}
-    (hw4 : ArrayAt m' .Mint32 b4 0 w4 c4) {w3 : Array Nat}
+    (hw4 : ArrayAt m' .Mint32 b4 0 w4 c4) (hw4v : AllInts w4) {w3 : Array Nat}
     (hw3 : ArrayAt m' .Mint32 L.b3 0 (ints w3) n) (hhi : W3Hi m' L n) :
     Mem m' (L.with4 b4 c4) G t { S with w3, w4 } := by
   have hwv := hm.wvalid hok
@@ -240,7 +240,8 @@ theorem Mem.swap4 {m m' : mem} {W : block → Prop} (hok : Ok n L) (hm : Mem m L
         rw [hu.load _ _ _ (nr _ (by simp [Loc.rblocks]) (by decide) (by decide))]; exact hm.bit q hq
       left := fun q hq => by
         erw [hu.load _ _ _ (nr (NautyEnv.leftbit : block) (by simp [Loc.rblocks]) (by decide) (by decide))]
-        exact hm.left q hq }
+        exact hm.left q hq
+      vints := ⟨hm.vints.1, hm.vints.2.1, hw4v⟩ }
 
 /-- Memory unchanged on `L`'s blocks. -/
 theorem Mem.unch {m m' : mem} {W : block → Prop} (hm : Mem m L G t S) (hu : Unch m m' W)
@@ -273,7 +274,8 @@ theorem Mem.unch {m m' : mem} {W : block → Prop} (hm : Mem m L G t S) (hu : Un
     bit := fun q hq => by rw [hu.load _ _ _ (hr _ (by simp [Loc.rblocks]))]; exact hm.bit q hq
     left := fun q hq => by
       erw [hu.load _ _ _ (hr (NautyEnv.leftbit : block) (by simp [Loc.rblocks]))]
-      exact hm.left q hq }
+      exact hm.left q hq
+    vints := hm.vints }
 
 /-- A change of `nv_sg_arg` alone keeps `Mem`. -/
 theorem Mem.sgArg {m m' : mem} (hok : Ok n L) (hm : Mem m L G t S) (hu : Unch m m' (· = Block.nvSgArg)) :

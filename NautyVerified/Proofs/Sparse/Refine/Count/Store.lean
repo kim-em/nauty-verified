@@ -71,7 +71,7 @@ theorem wp_w1F {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L
   refine wp_idx_store hm.w1 hm.d1.capLt (eval_w1 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW1 hok hu hk _ harr) (Frame.ofOne hu hk hg (wb _ (by simp)))
+  exact hQ m' (hm.setW1 hok hu hk _ harr (hm.vints.1.upd _ _)) (Frame.ofOne hu hk hg (wb _ (by simp)))
 
 /-- `work2[a] = x`. -/
 theorem wp_w2F {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)
@@ -85,7 +85,7 @@ theorem wp_w2F {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L
   refine wp_idx_store hm.w2 hm.d2.capLt (eval_w2 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW2 hok hu hk _ harr) (Frame.ofOne hu hk hg (wb _ (by simp)))
+  exact hQ m' (hm.setW2 hok hu hk _ harr (hm.vints.2.1.upd _ _)) (Frame.ofOne hu hk hg (wb _ (by simp)))
 
 /-- `*numcells = x`. -/
 theorem wp_ncF {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L)

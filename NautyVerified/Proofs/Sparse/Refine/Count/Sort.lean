@@ -122,7 +122,8 @@ theorem Mem.sortLab {m m' : mem} (hok : Ok n L) (h : Mem m L G t S)
     left := fun q hq => by
       erw [hu.load _ _ _ (nr (NautyEnv.leftbit : block) (by simp [Loc.rblocks])
         (Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (h.left 0 (by decide)))))]
-      exact h.left q hq }
+      exact h.left q hq
+    vints := h.vints }
 
 theorem type_sortindirect :
     type_of_fundef (.Internal sparse.fn.«nausparse:sortindirect») =

@@ -93,7 +93,8 @@ def At {n : Nat} (m m' : mem) (le le' : temp_env) (G : Hex.SparseGraph n) (bD : 
     ArrayAt m' .Mint32 bQ 0 qv n ∧ QueueIs qv s.queue s.tail ∧
     Unch m m' (fun z => z = bD ∨ z = bQ) ∧ DOut m m' bD Dofs n ∧ Alloc.Keep m m' bD ∧ Alloc.Keep m m' bQ ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
-    ∀ x, ¬ SearchLocal x → PTree.get x le' = PTree.get x le
+    (∀ x, ¬ SearchLocal x → PTree.get x le' = PTree.get x le) ∧
+    (∀ p, ∃ x, qv p = .Vint x) ∧ Outside m m' bQ 0 (4 * n)
 
 /-- One iteration of the search, after the test succeeded. -/
 theorem wp_body {n : Nat} {Q : Post} {le le' le1 : temp_env} {m m' : mem} {G : Hex.SparseGraph n}
@@ -105,7 +106,7 @@ theorem wp_body {n : Nat} {Q : Post} {le le' le1 : temp_env} {m m' : mem} {G : H
     (hQ : ∀ le'' m'' s' qv', n - s'.head < n - s.head → At m m'' le le'' G bD Dofs bQ v0 s' qv' →
       Q.normal E0 empty_env le'' m'') :
     Wp xi sge F step Q empty_env le1 m' := by
-  obtain ⟨hgood, hht', hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho⟩ := hA
+  obtain ⟨hgood, hht', hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho, hqv, hqo⟩ := hA
   have hn31 := hc.n31
   have hTn := hgood.tle
   have hH : s.head < n := by omega
@@ -176,11 +177,12 @@ theorem wp_body {n : Nat} {Q : Post} {le le' le1 : temp_env} {m m' : mem} {G : H
   refine wp_edges hE hgood hdI' (by omega) (by omega)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
           temps_gso _ _ (by decide), temps_gso _ _ (by decide), h1 _ (by decide)]; exact htl)
-    hda hqa hqi ?_
-  intro le'' m'' qv'' hda'' hqa'' hqi'' htl'' hu'' hout'' hkD'' hkQ'' hg'' ho''
+    hda hqa hqi hqv ?_
+  intro le'' m'' qv'' hda'' hqa'' hqi'' htl'' hu'' hout'' hkD'' hkQ'' hg'' ho'' hqv'' hqo''
   have hO := Good.outer (rows_ofGraph G) hgood hns
   refine hQ le'' m'' (outer (Graph.ofGraph G) s) qv'' (by rw [hO.2.1]; omega) ⟨hO.1, hO.2.2, ?_, ?_, htl'', hda'', hqa'',
-    hqi'', hu.trans hu'', hout.trans hout'', hkD.trans hkD'', hkQ.trans hkQ'', fun z h => hg'' _ (hg _ h), fun x hx => ?_⟩
+    hqi'', hu.trans hu'', hout.trans hout'', hkD.trans hkD'', hkQ.trans hkQ'', fun z h => hg'' _ (hg _ h), fun x hx => ?_,
+    hqv'', hqo.trans hqo''⟩
   · rw [hO.2.1, ← hrun, show n - s.head = (n - (s.head + 1)) + 1 by omega, run_succ hns]
   · rw [hO.2.1, ho'' _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
       temps_gso _ _ (by decide), temps_gss]
@@ -194,20 +196,22 @@ theorem wp_search {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.Sparse
     (hc : SCtx m le G bv vo bd dofs be eo bD Dofs bQ) (hv0 : PTree.get id.v0 le = some (.Vint (ir v0)))
     (hv0n : v0 < n)
     (hdarr : ArrayAt m .Mint32 bD (intOfZ (Ptrofs.unsigned Dofs)) (fun _ => .Vint (ir n)) n)
-    (hqarr : ArrayAt m .Mint32 bQ 0 qv n)
+    (hqarr : ArrayAt m .Mint32 bQ 0 qv n) (hqv : ∀ p, ∃ x, qv p = .Vint x)
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bD (intOfZ (Ptrofs.unsigned Dofs))
         (ints (distvals (Graph.ofGraph G) v0)) n →
-      (∃ qv', ArrayAt m' .Mint32 bQ 0 qv' n) → Unch m m' (fun z => z = bD ∨ z = bQ) →
+      (∃ qv', ArrayAt m' .Mint32 bQ 0 qv' n ∧ ∀ p, ∃ x, qv' p = .Vint x) →
+      Outside m m' bQ 0 (4 * n) → Unch m m' (fun z => z = bD ∨ z = bQ) →
       DOut m m' bD Dofs n → Alloc.Keep m m' bD → Alloc.Keep m m' bQ → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, ¬ SearchLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge F search Q empty_env le m := by
   have hn31 := hc.n31
   let g := Graph.ofGraph G
   wp_step; wp_step; wp_step
-  refine wp_idx_store (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hqarr hn31
+  refine wp_idx_store_out (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) hqarr hn31
+    (lo := 0) (hi := 4 * n) (by simp) (by simp [show csize .Mint32 = 4 from rfl])
     (eval_work4 hc.wptr) rfl rfl rfl (ci 0 tint) 0 (by omega) rfl rfl
     (tv id.v0) tint rfl _ _ (by simp only [Exec.evalExpr]; exact hv0) rfl rfl ?_
-  intro m1 hqa1 hu1 hk1 hg1
+  intro m1 hqa1 hqo1 hu1 hk1 hg1
   dsimp only
   wp_step; wp_step; wp_step
   have hda1 := hdarr.unch hu1 (fun h => hc.bDQ h)
@@ -226,7 +230,8 @@ theorem wp_search {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.Sparse
       hda2.congr fun p hp => ?_, hqa2, fun p hp => ?_,
       (hu1.mono fun z hz => .inr hz).trans (hu2.mono fun z hz => .inl hz),
       (Outside.of_unch hu1 (fun h => hc.bDQ h) _ _).trans hout2, (Alloc.Keep.unch hu1 hc.bDQ).trans hk2, hk1.trans (Alloc.Keep.unch hu2 (fun h => hc.bDQ h.symm)),
-      fun z h => hg2 _ (hg1 _ h), fun x hx => ?_⟩
+      fun z h => hg2 _ (hg1 _ h), fun x hx => ?_, vints_upd hqv _ _,
+      hqo1.trans (Outside.of_unch hu2 (fun h => hc.bDQ h.symm) _ _)⟩
     · simp only [ints, upd, s0, start]
       rw [get_set (by simp; omega)]
       by_cases hp' : p = v0
@@ -247,8 +252,9 @@ theorem wp_search {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.Sparse
   simp only [Exec.evalExpr, E0_append]
   have hexit : ∀ s qv' le' le'' m', At m m' le le' G bD Dofs bQ v0 s qv' → Stop n s →
       (∀ x, ¬ SearchLocal x → PTree.get x le'' = PTree.get x le') → Q.normal E0 empty_env le'' m' := by
-    rintro s qv' le' le'' m' ⟨hgood, hht, hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho⟩ hst ho'
-    refine hQ le'' m' (hda.congr fun p _ => ?_) ⟨qv', hqa⟩ hu hout hkD hkQ hg
+    rintro s qv' le' le'' m' ⟨hgood, hht, hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho, hqv',
+      hqo⟩ hst ho'
+    refine hQ le'' m' (hda.congr fun p _ => ?_) ⟨qv', hqa, hqv'⟩ hqo hu hout hkD hkQ hg
       (fun x hx => (ho' x hx).trans (ho x hx))
     rw [distvals_eq, ← hrun, run_stop hst]
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
@@ -256,10 +262,8 @@ theorem wp_search {n : Nat} {Q : Post} {le : temp_env} {m : mem} {G : Hex.Sparse
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ s qv', n - s.head < v ∧ At m m' le le' G bD Dofs bQ v0 s qv'
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, s0, _, rfl, hAt0⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, s, qv', rfl, hgood, hht, hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD,
-      hkQ, hg, ho⟩
-    have hA : At m m' le le' G bD Dofs bQ v0 s qv' :=
-      ⟨hgood, hht, hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, s, qv', rfl, hA⟩
+    obtain ⟨hgood, hht, hrun, hhd, htl, hda, hqa, hqi, hu, hout, hkD, hkQ, hg, ho, -⟩ := id hA
     have hc' := (hc.temps ho).mem hu
     have hTn := hgood.tle
     wp_step; wp_step; wp_step; wp_step

@@ -370,7 +370,9 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
       have nB : ∀ z ∈ wglobs, ¬ ∃ k, z = B k := fun z hz ⟨k, he⟩ => hW4.apart k (hC0 k) (he ▸ hz)
       exact ⟨C, B, ⟨fun k => (hW4.dyn k).keep hmod.1 (nB _ (wp_mem k)) (nB _ (ws_mem k))
           (fun _ => hmod.2 k), hW4.apart, hW4.distinct⟩, hO,
-        hU.trans (hmod.1.mono (worksSet_of hO hC0)), fun z h => hgF _ (hg _ h), hH⟩
+        hU.trans (hmod.1.mono (worksSet_of hO hC0)), fun z h => hgF _ (hg _ h), hH,
+        -- TODO(work ints): `work1`, `work2`, `work4` hold `int`s up to their capacities
+        sorry⟩
     -- the cell scan
     wp_step
     refine wp_cellLoop hF hw1 hw2 (temps_gss _ _ _)

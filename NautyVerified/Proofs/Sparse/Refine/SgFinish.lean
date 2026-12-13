@@ -51,7 +51,7 @@ theorem Mem.ofWrites {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n} {t
     (v2 : Mem.load .Mint16signed m' Block.vmark2Val (zOfInt 0) = some (.Vint (ir S'.st2)))
     (s2 : 1 ≤ S'.st2 ∧ S'.st2 ≤ 32000)
     (a2 : ArrayAt m' .Mint16signed L.mb2 0 (markVals S'.mk2) L.mc2)
-    (b2 : ∀ i < L.mc2, 0 ≤ S'.mk2 i ∧ S'.mk2 i ≤ S'.st2) :
+    (b2 : ∀ i < L.mc2, 0 ≤ S'.mk2 i ∧ S'.mk2 i ≤ S'.st2) (vints : ScrInts S') :
     Mem m' L G t' S' where
   graph := hm.graph.unch hu (hok.nS (by simp [Loc.rblocks])) (hok.nS (by simp [Loc.rblocks]))
     (hok.nS (by simp [Loc.rblocks])) (hok.nS (by simp [Loc.rblocks]))
@@ -95,6 +95,7 @@ theorem Mem.ofWrites {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n} {t
   left := fun q hq => by
     erw [hu.load _ _ _ (hok.nS (z := (NautyEnv.leftbit : block)) (by simp [Loc.rblocks]))]
     exact hm.left q hq
+  vints := vints
 
 /-- `nv_sg_arg.f` for an `int` field at offset `o`. -/
 theorem eval_nvf32 {le : temp_env} {m : mem} {fld : ident} {o : Nat} {v : Lib.Integers.int}
@@ -427,6 +428,7 @@ theorem wp_callCopy {xi : ExternalCalls}
         exact congrArg (fun x => some (Vint x)) hse2)
       ⟨s2a, s2b⟩
       (a2.unch U (nS 10 (by decide) (by decide) (by decide) (by decide))) b2
+      ⟨hm.vints.1.ite n c1, hm.vints.2.1.ite n c2, hm.vints.2.2.ite n c4⟩
   simp only [E0_append]
   wp_step; wp_step
   refine wp_code hok hm4 (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact ht.code)

@@ -101,6 +101,6 @@ theorem wp_storeW2K {f : function} {Q : Post} {le : temp_env} {m : mem} {c x : N
   refine wp_idx_store hm.w2 hm.d2.capLt (eval_w2 hok hm) rfl rfl rfl a c hc ha hty rhs tint hrty
     _ (.Vint (ir x)) hrhs rfl rfl ?_
   intro m' harr hu hk hg
-  exact hQ m' (hm.setW2 hok hu hk _ harr) hu hk hg
+  exact hQ m' (hm.setW2 hok hu hk _ harr (hm.vints.2.1.upd _ _)) hu hk hg
 
 end NautyVerified.Proofs.Sparse.Refine
