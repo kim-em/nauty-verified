@@ -2057,3 +2057,34 @@ wall). `scripts/staged_allocation_modules.py` hard-codes round counts, and `Spar
 asserts `firstSpills.size = 18`, so both need updating by hand. The generator itself (the
 `certify_*_allocation` commands) runs the oracle at elaboration time, so it is generic apart from
 these points.
+
+### Cell ends in bucket's upper half: `cellend` (3511d22, proof in progress)
+
+`refine`'s two passes find each listed cell's end by scanning `ptn` from its start, and the
+nontrivial pass re-scans every fragment when it re-links the list. `cellend` keeps the end of
+every cell starting at `c` in `posp[c]`, where `posp = bucket + (n + 2)`. `bucket` is allocated
+with `2n + 2` entries, so no new global is needed. The entries are kept up to date as follows:
+
+- The entry scan stores `posp[cell1] = cell2` for every cell.
+- A trivial split stores both fragments' ends.
+- The nontrivial bucket loop stores `posp[c1] = c2-1` for each fragment.
+
+The trivial pass, the nontrivial pass and the re-link loop then read `posp` instead of scanning.
+The splitter's end is still found by a scan, because an active position need not be a cell
+start (`refineSpec` does not require it). The pointer reuses naugraph.c's identifier `posp`, so
+the JSON `names` and `fresh` are unchanged.
+
+Prototypes, counts against `guard-br-dense`, 3 rounds, total / paired geomean:
+
+| Candidate | Change | Instructions | Cycles |
+| --- | --- | --- | --- |
+| rq1 | refine_trivial: membership by shift, not `bit[]` | 1.000 / 1.000 | 0.999 / 1.000 |
+| rq2 | refine_trivial: `*numcells` in a local | 1.000 / 1.000 | 0.991 / 0.992 |
+| rq3 | refine_trivial: ptn scan by pointer | 1.009 / 1.006 | 1.000 / 0.999 |
+| rce1 | ends in a new global: the two passes' cell ends | 1.102 / 1.088 | 1.044 / 1.022 |
+| rce2 | rce1, plus the splitter, bucket loop and re-link | 1.133 / 1.120 | 1.087 / 1.066 |
+| rce3 | rce2 with the ends in `bucket + n + 2` | 1.136 / 1.123 | 1.107 / 1.093 |
+| rce4 | rce3 without the splitter lookup | 1.136 / 1.123 | 1.109 / 1.093 |
+| **cellend** | rce4, pointer named `posp` (`2fbb62aa…`) | 1.136 / 1.123 | 1.095 / 1.070 (5 rounds) |
+
+Outputs match on 214 of 214 inputs.
