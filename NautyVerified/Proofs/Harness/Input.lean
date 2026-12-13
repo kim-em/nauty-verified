@@ -74,12 +74,13 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
     (htm : tmp ≠ dense.id.maxc) (htn : tmp ≠ dense.id.n) (htc : tmp ≠ dense.id.colour) {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block} {N : Nat}
     (cs : List Nat) (hlen : cs.length = N) (hN : N < 2147483648)
     (hcs : ∀ j < N, cs[j]! < 2147483648)
+    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (cs.map (fun c : Nat => (c : Int))))
     (he : PTree.get dense.id.nv_read e = none)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
     (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
     (hmaxc : PTree.get dense.id.maxc le = some (.Vint (ir 0)))
     (harr : ArrayAt m .Mint32 bcol 0 (ints (prefixArr cs N 0)) N)
-    (hQ : ∀ t le' m', Reads t (cs.map (fun c : Nat => (c : Int))) →
+    (hQ : ∀ t le' m', Reads W o t (cs.map (fun c : Nat => (c : Int))) →
       ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N N)) N → Unch m m' (· = bcol) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs N))) →
@@ -88,7 +89,7 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
     Wp Statement.xi ge f (forT dense.id.i (tv dense.id.n) (colourBodyT tmp)) Q e le m := by
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     k ≤ N ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧
-    Reads t ((cs.take k).map (fun c : Nat => (c : Int))) ∧
+    Reads W o t ((cs.take k).map (fun c : Nat => (c : Int))) ∧
     ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N k)) N ∧ Unch m m' (· = bcol) ∧
     PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs k))) ∧
     (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ tmp → PTree.get x le' = PTree.get x le) ∧
@@ -106,7 +107,9 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
     have hcol' : PTree.get dense.id.colour le' = some (.Vptr bcol Ptrofs.zero) := by
       rw [ho _ (by id_ne) (by id_ne) (by id_ne)]; exact hcol
     wp_step; wp_step; wp_step; wp_step
-    refine wp_rdG io tmp (lr (cs[k]! : Int)) he ?_
+    have hsk : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (cs[k]! : Int)))) (W (o + k)) :=
+      seg_lr (by omega) (by omega) (hW.seg_map (by omega))
+    refine wp_rdG io tmp (lr (cs[k]! : Int)) (W (o + k)) hsk he ?_
     dsimp only
     let le1 := PTree.set tmp (.Vlong (lr (cs[k]! : Int))) le'
     have hi1 : PTree.get dense.id.i le1 = some (.Vint (ir k)) := by
@@ -137,14 +140,9 @@ theorem wp_coloursG {ge : genv} (io : IOEnv ge) {f : function} (tmp : ident) (ht
     rw [ir_lt (a := (maxPrefix cs k : Int)) (b := (cs[k]! : Int)) ⟨by omega, by omega⟩
       ⟨by omega, by omega⟩]
     have hms := maxPrefix_succ (cs := cs) (k := k) (by omega)
-    have hrk : Reads (t ++ rdTr (lr (cs[k]! : Int)))
-        ((cs.take (k + 1)).map (fun c : Nat => (c : Int))) := by
-      rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
-        List.map_append]
-      refine hr.append ?_
-      have := Reads.one (lr (cs[k]! : Int))
-      rw [signed_lr (by omega) (by omega)] at this
-      simpa [getElem!_pos cs k (by omega)] using this
+    have hrk : Reads W o (t ++ rdTr (W (o + k)))
+        ((cs.take (k + 1)).map (fun c : Nat => (c : Int))) :=
+      hr.snoc_map (by omega) hsk (signed_lr (by omega) (by omega))
     by_cases hgt : maxPrefix cs k < cs[k]!
     · rw [ite_eq_left (by simpa using hgt)]
       wp_step; wp_step
@@ -182,19 +180,20 @@ theorem colourLoop_eq :
 theorem wp_colours {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol : block} {N : Nat}
     (cs : List Nat) (hlen : cs.length = N) (hN : N < 2147483648)
     (hcs : ∀ j < N, cs[j]! < 2147483648)
+    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (cs.map (fun c : Nat => (c : Int))))
     (he : PTree.get dense.id.nv_read e = none)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
     (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
     (hmaxc : PTree.get dense.id.maxc le = some (.Vint (ir 0)))
     (harr : ArrayAt m .Mint32 bcol 0 (ints (prefixArr cs N 0)) N)
-    (hQ : ∀ t le' m', Reads t (cs.map (fun c : Nat => (c : Int))) →
+    (hQ : ∀ t le' m', Reads W o t (cs.map (fun c : Nat => (c : Int))) →
       ArrayAt m' .Mint32 bcol 0 (ints (prefixArr cs N N)) N → Unch m m' (· = bcol) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       PTree.get dense.id.maxc le' = some (.Vint (ir (maxPrefix cs N))) →
       (∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ idOf 710 → PTree.get x le' = PTree.get x le) →
       Q.normal t e le' m') :
     Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) colourBody) Q e le m :=
-  wp_coloursG ioDense (idOf 710) (by decide) (by decide) (by decide) (by decide) cs hlen hN hcs he
+  wp_coloursG ioDense (idOf 710) (by decide) (by decide) (by decide) (by decide) cs hlen hN hcs hW he
     hcol hn hmaxc harr hQ
 
 end NautyVerified.Proofs.Harness

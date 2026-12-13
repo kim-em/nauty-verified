@@ -138,8 +138,11 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f 
     (hcg : PTree.get sparse.id.canong e = some (bc, sgTy)) (hbc : bsg ≠ bc)
     (hS1 : SgAt m bsg (fun _ => none)) (hS2 : SgAt m bc (fun _ => none))
     (hn : PTree.get sparse.id.n le = some (.Vint (ir n)))
+    {W : Nat → List Int} {o : Nat}
+    (hW : IO.SegsFor W o ((degs G.graph).map (fun c : Nat => (c : Int)) ++
+      (nbrList G.graph).map (fun c : Nat => (c : Int))))
     (hQ : ∀ t le' m' (bv bd be : block),
-      Reads t ((degs G.graph).map (fun c : Nat => (c : Int)) ++
+      Reads W o t ((degs G.graph).map (fun c : Nat => (c : Int)) ++
         (nbrList G.graph).map (fun c : Nat => (c : Int))) →
       GraphOut G m m' bsg bc bv bd be →
       (∀ x, GraphTemp x → PTree.get x le' = PTree.get x le) →
@@ -205,7 +208,7 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f 
   have hsum : (degs G.graph).sum < 2 ^ 63 := by rw [degs_sum]; omega
   simp only [seqPost, Post.after, E0_append]
   apply wp_seq
-  refine wp_degs io (degs G.graph) (degs_length _) hN hds hsum he hsg h7 rfl rfl
+  refine wp_degs io (degs G.graph) (degs_length _) hN hds hsum hW.left he hsg h7 rfl rfl
     (by rw [temps_gso _ _ (by decide)]; exact hn6) (temps_gss _ _ _) hd0 hv0 hbvd hsgv hsgd
     fun t8 le8 m8 r8 hd8 hv8 hS8 u8 g8 hnde8 o8 => ?_
   rw [degs_sum] at hnde8
@@ -244,7 +247,7 @@ theorem wp_graphS {n k : Nat} (G : Sparse.Colored n k) (io : IOEnv sparseGe) {f 
   apply wp_seq
   refine wp_edges io (nbrList G.graph) (nbrList_length _) hEA (by omega)
     (fun j hj => by have := nbrList_lt G.graph (j := j) (by rw [nbrList_length]; exact hj); omega)
-    he hsg h11 rfl
+    hW.right he hsg h11 rfl
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hnde8)
     ((f10.ints (N := A) z10 (by omega)).unch u11 (Ne.symm hsge)) hsge
     fun t12 le12 m12 r12 ha12 hS12 u12 g12 o12 => ?_

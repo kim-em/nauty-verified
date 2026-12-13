@@ -7,18 +7,20 @@ import NautyVerified.Word.Machine
 /-!
 # From one execution to every behaviour of the binary
 
-The specifications of `main` describe one execution of the pinned Clight
-program: the one whose `nv_getc`s return the input text. This file turns that
-into a statement about every behaviour of the compiled binary.
+The specifications of `main` describe, for each input text, one execution of
+the pinned Clight program: the one whose `nv_getc`s return a prefix of that
+text and then the end of input. This file turns that into a statement about
+every behaviour of the compiled binary.
 
 - `norm` sets the result of every syscall event other than `nv_getc` to
   `EVint 0`. Under `xi`, `step_norm`: a step with trace `t` is also a step
   with trace `norm t` (only external calls produce events, and `nv_putc`
   accepts any result); so two steps from the same state whose traces agree
   after `norm` reach the same state (`step_det`).
-- `follow`: an execution consistent with the input stays on the reference
-  execution, so every behaviour consistent with the input terminates as the
-  reference does (`behaves_unique`).
+- `follow`: an execution whose reads, like the reference execution's, are a
+  prefix of the same input stays on the reference execution, so every
+  behaviour consistent with the input terminates as the reference execution
+  for its input text does (`behaves_unique`).
 - `binary_of_backward`: for any Clight program, through a backward
   simulation of a binary by it, every behaviour of the binary consistent with
   the input is that one; `binary_of_execution` is the dense program's case,
@@ -264,33 +266,44 @@ def FirstStepsAgree (L : semantics) : Prop :=
     reads (Eapp t₁ t₂) <+: reads (Eapp u₁ u₂) → none ∉ reads (Eapp u₁ u₂) →
     VloadsZero t₁ → VloadsZero u₁ → norm t₁ = norm u₁ ∧ s₁ = s₂
 
-/-- An execution whose reads are a prefix of the reference execution's, with
-volatile loads of zero, stays on the reference execution. -/
+/-- An execution whose reads, like the reference execution's, are a prefix of
+the same input `S` (all integers), with volatile loads of zero, stays on the
+reference execution. -/
 theorem follow_steps {L : semantics} (det : determinate L) (agree : FirstStepsAgree L) {s s' : L.state} {t : trace} (h : star L.step L.globalenv s t s') :
-    ∀ {t₀ : trace} {sF : L.state} {r : Lib.Integers.int}, star L.step L.globalenv s t₀ sF → L.final_state sF r →
-      reads t <+: reads t₀ → none ∉ reads t₀ → VloadsZero t → VloadsZero t₀ →
+    ∀ {t₀ : trace} {sF : L.state} {r : Lib.Integers.int} {S : List (Option Int)},
+      star L.step L.globalenv s t₀ sF → L.final_state sF r →
+      reads t <+: S → reads t₀ <+: S → none ∉ S → VloadsZero t → VloadsZero t₀ →
       ∃ t₀a t₀b, t₀ = Eapp t₀a t₀b ∧ norm t = norm t₀a ∧ star L.step L.globalenv s' t₀b sF := by
   induction h with
-  | star_refl s => intro t₀ sF r href _ _ _ _ _; exact ⟨E0, t₀, rfl, rfl, href⟩
+  | star_refl s => intro t₀ sF r S href _ _ _ _ _ _; exact ⟨E0, t₀, rfl, rfl, href⟩
   | star_step s1 t1 s2 t2 s3 t hstep hstar htrace ih =>
-    intro t₀ sF r href hfin hr hnone hv hv₀
+    intro t₀ sF r S href hfin hr hr₀ hnone hv hv₀
     cases href with
     | star_refl =>
       exact absurd hstep (det.sd_final_nostep _ r hfin t1 s2)
     | star_step _ u1 r2 u2 _ _ hstep' hstar' htrace' =>
       subst htrace htrace'
-      obtain ⟨hn, rfl⟩ := agree hstep hstep' hr hnone hv.left hv₀.left
+      have key : norm t1 = norm u1 ∧ s2 = r2 := by
+        rcases List.prefix_or_prefix_of_prefix hr hr₀ with hp | hp
+        · exact agree hstep hstep' hp (fun hm => hnone (hr₀.subset hm)) hv.left hv₀.left
+        · obtain ⟨h1, h2⟩ := agree hstep' hstep hp (fun hm => hnone (hr.subset hm)) hv₀.left hv.left
+          exact ⟨h1.symm, h2.symm⟩
+      obtain ⟨hn, rfl⟩ := key
       have hreads : reads t1 = reads u1 := by rw [← reads_normT t1, hn, reads_normT]
-      rw [reads_append, reads_append, hreads] at hr
-      rw [reads_append] at hnone
-      obtain ⟨u2a, u2b, rfl, hn2, hst⟩ := ih hstar' hfin ((List.prefix_append_right_inj _).1 hr)
-        (fun hm => hnone (List.mem_append_right _ hm)) hv.right hv₀.right
+      rw [reads_append] at hr hr₀
+      obtain ⟨X, rfl⟩ := hr
+      rw [← hreads, List.append_assoc] at hr₀
+      obtain ⟨u2a, u2b, rfl, hn2, hst⟩ := ih hstar' hfin (List.prefix_append _ _)
+        ((List.prefix_append_right_inj _).1 hr₀)
+        (fun hm => hnone (by rw [List.append_assoc]; exact List.mem_append_right _ hm))
+        hv.right hv₀.right
       refine ⟨Eapp u1 u2a, u2b, (eapp_assoc _ _ _).symm, ?_, hst⟩
       rw [norm_append, norm_append, hn, hn2]
 
 theorem follow {s s' : (LP P).state} {t : trace} (h : LPStar P s t s') :
-    ∀ {t₀ : trace} {sF : (LP P).state} {r : Lib.Integers.int}, LPStar P s t₀ sF → (LP P).final_state sF r →
-      reads t <+: reads t₀ → none ∉ reads t₀ → VloadsZero t → VloadsZero t₀ →
+    ∀ {t₀ : trace} {sF : (LP P).state} {r : Lib.Integers.int} {S : List (Option Int)},
+      LPStar P s t₀ sF → (LP P).final_state sF r →
+      reads t <+: S → reads t₀ <+: S → none ∉ S → VloadsZero t → VloadsZero t₀ →
       ∃ t₀a t₀b, t₀ = Eapp t₀a t₀b ∧ norm t = norm t₀a ∧ LPStar P s' t₀b sF :=
   follow_steps (L := LP P) (L_determinate P) (@first_match P) h
 
@@ -363,60 +376,88 @@ theorem reacts_prefix : ∀ (k : Nat) {s : (LP P).state} {T : traceinf},
     ∃ t s', LPStar P s t s' ∧ k ≤ t.length ∧ (List.range t.length).map T = t :=
   reactive_prefix (L := LP P)
 
+/-- The reference executions: for each input text `s` of `ins`, an execution
+from an initial state to a final state with result `r₀`, reading a prefix of
+what `nv_getc` returns on `s`, reading 0 from every volatile location, and
+writing `out`. -/
+def RefRuns (L : semantics) (ins : List Int) (r₀ : Lib.Integers.int) (out : List Nat) : Prop :=
+  ∀ s, InputText ins s → ∃ s₀ sF t₀, L.initial_state s₀ ∧ star L.step L.globalenv s₀ t₀ sF ∧
+    L.final_state sF r₀ ∧ reads t₀ <+: stream s ∧ VloadsZero t₀ ∧ writes t₀ = out
+
+theorem none_not_mem_stream (s : List Nat) : none ∉ stream s := by
+  simp [stream]
+
+theorem Consistent.input {ins : List Int} {beh : program_behavior} (h : Consistent ins beh) :
+    ∃ s, InputText ins s := by
+  cases beh with
+  | Terminates t r => obtain ⟨s, hs, -⟩ := h; exact ⟨s, hs⟩
+  | Diverges t => obtain ⟨s, hs, -⟩ := h; exact ⟨s, hs⟩
+  | Goes_wrong t => obtain ⟨s, hs, -⟩ := h; exact ⟨s, hs⟩
+  | Reacts T => obtain ⟨s, hs, -⟩ := h; exact ⟨s, hs⟩
+
 /-- For a determinate semantics with harness I/O agreement, every input-consistent
-behaviour terminates with the return code and writes of the reference execution. -/
-theorem behavior_of_reference_run {L : semantics} (det : determinate L) (agree : FirstStepsAgree L) {s₀ sF : L.state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
-    (hinit : L.initial_state s₀) (hstar : star L.step L.globalenv s₀ t₀ sF) (hfin : L.final_state sF r₀)
-    (hreads : reads t₀ = (inputBytes ins).map some) (hv₀ : VloadsZero t₀)
+behaviour terminates with the return code and writes of the reference executions. -/
+theorem behavior_of_reference_run {L : semantics} (det : determinate L) (agree : FirstStepsAgree L)
+    {r₀ : Lib.Integers.int} {ins : List Int} {out : List Nat} (hrun : RefRuns L ins r₀ out)
     {beh : program_behavior} (hbeh : program_behaves L beh) (hcons : Consistent ins beh) :
-    ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ := by
-  have hnone : none ∉ reads t₀ := by rw [hreads]; simp
-  have pre : ∀ {t : trace}, reads t <+: (inputBytes ins).map some → reads t <+: reads t₀ := fun h =>
-    hreads ▸ h
+    ∃ t, beh = .Terminates t r₀ ∧ writes t = out := by
   cases hbeh with
-  | program_goes_initially_wrong hno => exact absurd hinit (hno s₀)
-  | program_runs s _ hinit' hbehaves =>
-    have hs : s = s₀ := det.sd_initial_determ _ _ hinit' hinit
-    subst hs
+  | program_goes_initially_wrong hno =>
+    obtain ⟨s, hs⟩ := hcons.input
+    obtain ⟨s₀, -, -, hinit, -⟩ := hrun s hs
+    exact absurd hinit (hno s₀)
+  | program_runs s₁ _ hinit' hbehaves =>
     cases hbehaves with
     | state_terminates t s' r hst hfinal =>
-      obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, ht0, hn, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨s, hs, hr, hv⟩ := hcons
+      obtain ⟨s₀, sF, t₀, hinit, hstar, hfin, hreads, hv₀, hw⟩ := hrun s hs
+      obtain rfl : s₁ = s₀ := det.sd_initial_determ _ _ hinit' hinit
+      obtain ⟨a, b, ht0, hn, hrest⟩ :=
+        follow_steps det agree hst hstar hfin hr hreads (none_not_mem_stream s) hv hv₀
       cases hrest with
       | star_refl =>
         have hr' : r = r₀ := det.sd_final_determ _ _ _ hfinal hfin
         subst hr'
         refine ⟨t, rfl, ?_⟩
         have : t₀ = a := by rw [ht0]; exact List.append_nil a
-        rw [this, ← writes_normT t, hn, writes_normT]
+        rw [← hw, this, ← writes_normT t, hn, writes_normT]
       | star_step _ _ _ _ _ _ hstep _ _ =>
         exact absurd hstep (det.sd_final_nostep _ r hfinal _ _)
     | state_diverges t s' hst hforever =>
-      obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, _, _, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨s, hs, hr, hv⟩ := hcons
+      obtain ⟨s₀, sF, t₀, hinit, hstar, hfin, hreads, hv₀, -⟩ := hrun s hs
+      obtain rfl : s₁ = s₀ := det.sd_initial_determ _ _ hinit' hinit
+      obtain ⟨a, b, _, _, hrest⟩ :=
+        follow_steps det agree hst hstar hfin hr hreads (none_not_mem_stream s) hv hv₀
       exact (no_silent_steps det hrest hfin hforever).elim
     | state_reacts T hforever =>
+      obtain ⟨s, hs, hall⟩ := hcons
+      obtain ⟨s₀, sF, t₀, hinit, hstar, hfin, hreads, hv₀, -⟩ := hrun s hs
+      obtain rfl : s₁ = s₀ := det.sd_initial_determ _ _ hinit' hinit
       obtain ⟨t, s', hst, hk, hpre⟩ := reactive_prefix (L := L) (t₀.length + 1) hforever
-      obtain ⟨hr, hv⟩ := hcons t.length
+      obtain ⟨hr, hv⟩ := hall t.length
       rw [hpre] at hr hv
-      obtain ⟨a, b, ht0, hn, _⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨a, b, ht0, hn, _⟩ :=
+        follow_steps det agree hst hstar hfin hr hreads (none_not_mem_stream s) hv hv₀
       have h1 : t.length = a.length := by
         rw [← length_norm t, hn, length_norm]
       have h2 : t₀.length = a.length + b.length := by rw [ht0]; exact length_eapp a b
       omega
     | state_goes_wrong t s' hst hnostep hnofinal =>
-      obtain ⟨hr, hv⟩ := hcons
-      obtain ⟨a, b, _, _, hrest⟩ := follow_steps det agree hst hstar hfin (pre hr) hnone hv hv₀
+      obtain ⟨s, hs, hr, hv⟩ := hcons
+      obtain ⟨s₀, sF, t₀, hinit, hstar, hfin, hreads, hv₀, -⟩ := hrun s hs
+      obtain rfl : s₁ = s₀ := det.sd_initial_determ _ _ hinit' hinit
+      obtain ⟨a, b, _, _, hrest⟩ :=
+        follow_steps det agree hst hstar hfin hr hreads (none_not_mem_stream s) hv hv₀
       cases hrest with
       | star_refl => exact (hnofinal r₀ hfin).elim
       | star_step _ _ _ _ _ _ hstep _ _ => exact (hnostep _ _ hstep).elim
 
-theorem behaves_unique {s₀ sF : (LP P).state} {t₀ : trace} {r₀ : Lib.Integers.int} {ins : List Int}
-    (hinit : (LP P).initial_state s₀) (hstar : LPStar P s₀ t₀ sF) (hfin : (LP P).final_state sF r₀)
-    (hreads : reads t₀ = (inputBytes ins).map some) (hv₀ : VloadsZero t₀)
+theorem behaves_unique {r₀ : Lib.Integers.int} {ins : List Int} {out : List Nat}
+    (hrun : RefRuns (LP P) ins r₀ out)
     {beh : program_behavior} (hbeh : program_behaves (LP P) beh) (hcons : Consistent ins beh) :
-    ∃ t, beh = .Terminates t r₀ ∧ writes t = writes t₀ :=
-  behavior_of_reference_run (L := LP P) (L_determinate P) (@first_match P) hinit hstar hfin hreads hv₀ hbeh hcons
+    ∃ t, beh = .Terminates t r₀ ∧ writes t = out :=
+  behavior_of_reference_run (L := LP P) (L_determinate P) (@first_match P) hrun hbeh hcons
 
 theorem prefix_reads {t u : trace} {l : List (Option Int)} (h : reads (Eapp t u) <+: l) :
     reads t <+: l := by
@@ -427,35 +468,35 @@ consistent too. -/
 theorem consistent_prefix {ins : List Int} {t : trace} {beh : program_behavior}
     (h : Consistent ins (behavior_app t beh)) : Consistent ins (.Goes_wrong t) := by
   cases beh with
-  | Terminates t1 r => exact ⟨prefix_reads h.1, h.2.left⟩
-  | Diverges t1 => exact ⟨prefix_reads h.1, h.2.left⟩
-  | Goes_wrong t1 => exact ⟨prefix_reads h.1, h.2.left⟩
+  | Terminates t1 r =>
+    obtain ⟨s, hs, hr, hv⟩ := h; exact ⟨s, hs, prefix_reads hr, hv.left⟩
+  | Diverges t1 =>
+    obtain ⟨s, hs, hr, hv⟩ := h; exact ⟨s, hs, prefix_reads hr, hv.left⟩
+  | Goes_wrong t1 =>
+    obtain ⟨s, hs, hr, hv⟩ := h; exact ⟨s, hs, prefix_reads hr, hv.left⟩
   | Reacts T =>
-    have hk := h t.length
+    obtain ⟨s, hs, hall⟩ := h
+    have hk := hall t.length
     have e : (List.range t.length).map (Eappinf t T) = t := by
       have := range_map_eappinf T t 0
       simp only [Nat.add_zero, List.range_zero, List.map_nil] at this
       exact this.trans (List.append_nil (as := (t : List event)))
     rw [e] at hk
-    exact hk
+    exact ⟨s, hs, hk⟩
 
-/-- One execution of a Clight program that reads the input and writes `out`
-determines every behaviour, consistent with the input, of a binary whose
-behaviours it backward-simulates. -/
+/-- For each input text, one execution of a Clight program that reads it and
+writes `out` determines every behaviour, consistent with the input, of a
+binary whose behaviours it backward-simulates. -/
 theorem binary_of_backward {tp : X86.Asm.program} {ins : List Int} {out : List Nat}
     (hsim : backward_simulation (LP P) (X86.Asm.semantics Build.config xi tp))
-    (hex : ∃ s₀ sF t₀, (LP P).initial_state s₀ ∧ LPStar P s₀ t₀ sF ∧
-      (LP P).final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = (inputBytes ins).map some ∧
-      VloadsZero t₀ ∧ writes t₀ = out) :
+    (hex : RefRuns (LP P) ins (Lib.Integers.Int.repr .Z0) out) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = out := by
   intro beh hbeh hcons
-  obtain ⟨s₀, sF, t₀, hinit, hstar, hfin, hreads, hv₀, hw⟩ := hex
   obtain ⟨beh₁, hbeh₁, himp⟩ := backward_simulation_behavior_improves _ _ hsim beh hbeh
   rcases himp with rfl | ⟨t, rfl, beh', rfl⟩
-  · obtain ⟨t, rfl, hwt⟩ := behaves_unique hinit hstar hfin hreads hv₀ hbeh₁ hcons
-    exact ⟨t, rfl, hwt.trans hw⟩
-  · obtain ⟨_, h, _⟩ := behaves_unique hinit hstar hfin hreads hv₀ hbeh₁ (consistent_prefix hcons)
+  · exact behaves_unique hex hbeh₁ hcons
+  · obtain ⟨_, h, _⟩ := behaves_unique hex hbeh₁ (consistent_prefix hcons)
     cases h
 
 end
@@ -467,14 +508,11 @@ abbrev L : semantics := LP Source.dense.locals
 
 abbrev LStar := LPStar Source.dense.locals
 
-/-- One execution of the pinned Clight program that reads the input and
-writes `expected G` determines every behaviour of the binary consistent with
-the input. -/
+/-- For each input text, one execution of the pinned Clight program that reads
+it and writes `expected G` determines every behaviour of the binary consistent
+with the input. -/
 theorem binary_of_execution {n k : Nat} (G : Colored n k) {ins : List Int} {tp : X86.Asm.program}
-    (hc : Compiled tp)
-    (hex : ∃ s₀ sF t₀, L.initial_state s₀ ∧ LStar s₀ t₀ sF ∧
-      L.final_state sF (Lib.Integers.Int.repr .Z0) ∧ reads t₀ = (inputBytes ins).map some ∧ VloadsZero t₀ ∧
-      writes t₀ = render (expected G)) :
+    (hc : Compiled tp) (hex : RefRuns L ins (Lib.Integers.Int.repr .Z0) (render (expected G))) :
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   binary_of_backward (dense_backward tp hc xi) hex

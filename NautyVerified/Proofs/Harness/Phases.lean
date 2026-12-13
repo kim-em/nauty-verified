@@ -82,7 +82,10 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (hoz : ArrayAt m .Mint32 bo 0 (fun _ => .Vint (ir 0)) n)
     (hgz : ArrayAt m .Mint64 bg 0 (fun _ => .Vlong (lr 0)) (wordsOf n * n))
     (hcgz : ArrayAt m .Mint64 bc 0 (fun _ => .Vlong (lr 0)) (wordsOf n * n))
-    (hQ : ∀ t1 t2 m', Reads t1 ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
+    {W : Nat → List Int} {o : Nat}
+    (hW : IO.SegsFor W o ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
+      edgeIns es es.length))
+    (hQ : ∀ t1 t2 m', Reads W o t1 ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
         edgeIns es es.length) →
       NautyVerified.Proofs.Search.Emits t2 (gensWords gens n ++ outWords G) →
       Q.ret (t1 ++ t2) (.Vint (ir 0)) m') :
@@ -111,7 +114,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
   have heg : PTree.get dense.id.g (envOf bst) = none := by
     rw [PTree.gso _ _ (by decide)]; rfl
   refine wp_tInput (colours G) (colours_length G) hcs es hne hn0 hN hMN hNM hMw her heb heg hcol hg
-    hn hm hcz hgz hbit (hne₀ ng hvb) (hne₀ ncol hvb) d15 fun t1 le1 m1 hr1 hca1 hga1 hu1 hg1 hmx1 ho1 => ?_
+    hn hm hcz hgz hbit (hne₀ ng hvb) (hne₀ ncol hvb) d15 hW fun t1 le1 m1 hr1 hca1 hga1 hu1 hg1 hmx1 ho1 => ?_
   have hle1 : ∀ x, InputTemp x → PTree.get x le1 = PTree.get x le := ho1
   have hu1' : ∀ {z}, z ≠ bcol → z ≠ bg → ¬ (z = bcol ∨ z = bg) := fun h1 h2 h => h.elim h1 h2
   refine wp_tPart G hn0 hN hk (by rw [hle1 _ (by decide)]; exact hcol)

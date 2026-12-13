@@ -1255,14 +1255,14 @@ theorem gensWords_emitted {k : Nat} (G : Colored n k) :
   gensWords_sized _ fun γ hγ => (emitted_admitted G hγ).elim fun _ hp => size_of_autom hp
 
 /-- `main` meets its specification. -/
-theorem main_ok {k : Nat} (G : Colored n k) (ins : List Int)
-    (hins : Statement.Encodes G ins) (hn0 : 0 < n) (hmax : n ≤ Statement.maxN)
-    (hkmax : k ≤ Statement.maxN) :
-    Satisfies Statement.xi ge (.Internal dense.fn.main) (Harness.mainSpec G ins) := by
+theorem main_ok {k : Nat} (G : Colored n k) (ins : List Int) (W : Nat → List Int)
+    (hW : IO.SegsFor W 0 ins) (hins : Statement.Encodes G ins) (hn0 : 0 < n)
+    (hmax : n ≤ Statement.maxN) (hkmax : k ≤ Statement.maxN) :
+    Satisfies Statement.xi ge (.Internal dense.fn.main) (Harness.mainSpec G ins W) := by
   have hmax' : n + 2 < 2000000002 := by
     have : Statement.maxN = 65536 := rfl
     omega
-  exact Harness.main_satisfies G _ ins hins hn0 hmax hkmax (gensWords_emitted G) fun bg bl bp bo bst bc =>
+  exact Harness.main_satisfies G _ ins W hW hins hn0 hmax hkmax (gensWords_emitted G) fun bg bl bp bo bst bc =>
     densenauty_ok G _ (emWords ⟨rowsOf G⟩) (emLawOff _) (emLawFirst _) (emWords_root G hn0 hmax')
       automCb_emit bg bl bp bo bst bc
 

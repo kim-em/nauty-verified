@@ -4,10 +4,11 @@ import NautyVerified.Proofs.IO.Write
 /-!
 # `nv_read` and `nv_write`
 
-`readSpec x`: `nv_read()` returns the `long` `x`, its trace the `nv_getc`
-events of `x`'s line (`rdTr x`). `writeSpec x`: `nv_write(x)`, its trace the
-`nv_putc` events of `x`'s line. `Reads t l` is the read analogue of
-`Search.Writes`, and `Reads.reads`/`Writes.writes` compute the statement's
+`readSpec x w`: `nv_read()` returns the `long` `x`, its trace the `nv_getc`
+events returning the values `w` (`rdTr w`), which spell `x` (`IO.Seg`). `writeSpec x`: `nv_write(x)`, its trace the
+`nv_putc` events of `x`'s line. `Reads W o t l` is the read analogue of
+`Search.Writes`: `t` is `nv_read` calls returning `l` that read the segments
+`W o, W (o + 1), ...` of the input; and `Reads.reads`/`Writes.writes` compute the statement's
 `reads`/`writes` of such traces. `read_satisfiesB`/`write_satisfiesB` derive
 both from `nv_io.c`'s proofs (`Proofs/IO`).
 -/
@@ -21,7 +22,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Search (Writes)
-open NautyVerified.Proofs.IO (getcTr lineD Putcs)
+open NautyVerified.Proofs.IO (getcTr lineD Putcs Seg SegsFor segsAt)
 
 /-- `Int64.signed (lr a) = a` in range. -/
 theorem signed_lr {a : Int} (h1 : -2 ^ 63 ≤ a) (h2 : a < 2 ^ 63) :
@@ -38,39 +39,71 @@ theorem lr_signed (x : Lib.Integers.int64) : lr (intOfZ (Lib.Integers.Int64.sign
   apply bv64_inj.1
   rw [bv64_repr, intOfZ_zOfInt, intOfZ_Int64_signed, BitVec.ofInt_toInt]
 
-/-- The `nv_getc` events of `x`'s line. -/
-abbrev rdTr (x : Lib.Integers.int64) : trace := getcTr (lineD (intOfZ (Lib.Integers.Int64.signed x)))
+/-- The `nv_getc` events returning the values `w`. -/
+abbrev rdTr (w : List Int) : trace := IO.getcTrI w
 
-/-- `t` is `nv_read` calls returning `l`. -/
-inductive Reads : trace → List Int → Prop
-  | nil : Reads [] []
-  | cons (x : Lib.Integers.int64) {t : trace} {l : List Int} :
-      Reads t l → Reads (rdTr x ++ t) (intOfZ (Lib.Integers.Int64.signed x) :: l)
+/-- `t` is `nv_read` calls returning `l`, the call returning `l[i]` reading
+the values `W (o + i)`, which spell it. -/
+inductive Reads (W : Nat → List Int) : Nat → trace → List Int → Prop
+  | nil {o : Nat} : Reads W o [] []
+  | cons {o : Nat} (x : Lib.Integers.int64) {t : trace} {l : List Int} :
+      Seg (intOfZ (Lib.Integers.Int64.signed x)) (W o) → Reads W (o + 1) t l →
+      Reads W o (rdTr (W o) ++ t) (intOfZ (Lib.Integers.Int64.signed x) :: l)
 
-theorem Reads.append {t₁ t₂ : trace} {l₁ l₂ : List Int} (h₁ : Reads t₁ l₁) (h₂ : Reads t₂ l₂) :
-    Reads (t₁ ++ t₂) (l₁ ++ l₂) := by
+theorem Reads.append {W : Nat → List Int} {o : Nat} {t₁ t₂ : trace} {l₁ l₂ : List Int}
+    (h₁ : Reads W o t₁ l₁) (h₂ : Reads W (o + l₁.length) t₂ l₂) : Reads W o (t₁ ++ t₂) (l₁ ++ l₂) := by
   induction h₁ with
   | nil => exact h₂
-  | cons x _ ih => rw [IO.tapp_assoc]; exact .cons x ih
+  | @cons o x t l hs _ ih =>
+    rw [IO.tapp_assoc]
+    refine .cons x hs (ih ?_)
+    rwa [List.length_cons, ← Nat.add_assoc, Nat.add_right_comm] at h₂
 
-theorem Reads.one (x : Lib.Integers.int64) :
-    Reads (rdTr x) [intOfZ (Lib.Integers.Int64.signed x)] := by
-  have := Reads.cons x .nil
+theorem Reads.one {W : Nat → List Int} {o : Nat} (x : Lib.Integers.int64)
+    (hs : Seg (intOfZ (Lib.Integers.Int64.signed x)) (W o)) :
+    Reads W o (rdTr (W o)) [intOfZ (Lib.Integers.Int64.signed x)] := by
+  have := Reads.cons x hs (.nil (o := o + 1))
   rwa [IO.tapp_nil] at this
 
-theorem Reads.reads {t : trace} {l : List Int} (h : Reads t l) (s : trace) :
-    Statement.reads (t ++ s) = (Statement.inputBytes l).map some ++ Statement.reads s := by
-  induction h with
-  | nil => rfl
-  | @cons x t' l' _ ih =>
-    rw [IO.tapp_assoc, IO.reads_getcTr _ (IO.lineD_lt _), ih]
-    simp [Statement.inputBytes, IO.render_eq]
+/-- `x`'s segment, for the `long` holding `a`. -/
+theorem seg_lr {a : Int} {w : List Int} (h1 : -2 ^ 63 ≤ a) (h2 : a < 2 ^ 63) (h : Seg a w) :
+    Seg (intOfZ (Lib.Integers.Int64.signed (lr a))) w := by
+  rw [signed_lr h1 h2]; exact h
 
-theorem Reads.writes {t : trace} {l : List Int} (h : Reads t l) (s : trace) :
-    Statement.writes (t ++ s) = Statement.writes s := by
+/-- The segment of the `k`-th of the numbers `cs`. -/
+theorem _root_.NautyVerified.Proofs.IO.SegsFor.seg_map {W : Nat → List Int} {o k : Nat} {cs : List Nat}
+    (h : SegsFor W o (cs.map (fun c : Nat => (c : Int)))) (hk : k < cs.length) :
+    Seg (cs[k]! : Int) (W (o + k)) := by
+  have := h k (by simpa using hk)
+  simpa [getElem!_pos cs k hk] using this
+
+/-- One more read of a loop over the numbers `cs`. -/
+theorem Reads.snoc_map {W : Nat → List Int} {o k : Nat} {t : trace} {cs : List Nat}
+    (hr : Reads W o t ((cs.take k).map (fun c : Nat => (c : Int)))) (hk : k < cs.length)
+    {x : Lib.Integers.int64} (hs : Seg (intOfZ (Lib.Integers.Int64.signed x)) (W (o + k)))
+    (hx : intOfZ (Lib.Integers.Int64.signed x) = (cs[k]! : Int)) :
+    Reads W o (t ++ rdTr (W (o + k))) ((cs.take (k + 1)).map (fun c : Nat => (c : Int))) := by
+  rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.map_append]
+  refine hr.append ?_
+  have e : o + ((cs.take k).map (fun c : Nat => (c : Int))).length = o + k := by simp; omega
+  rw [e]
+  have := Reads.one x hs
+  rw [hx] at this
+  simpa [getElem!_pos cs k hk] using this
+
+theorem Reads.reads {W : Nat → List Int} {o : Nat} {t : trace} {l : List Int} (h : Reads W o t l)
+    (s : trace) : Statement.reads (t ++ s) = (segsAt W o l.length).map some ++ Statement.reads s := by
   induction h with
   | nil => rfl
-  | @cons x t' l' _ ih => rw [IO.tapp_assoc, IO.writes_getcTr, ih]
+  | @cons o x t' l' hs _ ih =>
+    rw [IO.tapp_assoc, IO.reads_getcTrI _ hs.getcVal, ih]
+    simp [IO.segsAt_succ]
+
+theorem Reads.writes {W : Nat → List Int} {o : Nat} {t : trace} {l : List Int} (h : Reads W o t l)
+    (s : trace) : Statement.writes (t ++ s) = Statement.writes s := by
+  induction h with
+  | nil => rfl
+  | cons x _ _ ih => rw [IO.tapp_assoc, IO.writes_getcTrI, ih]
 
 theorem Writes.reads {t : trace} {l : List Int} (h : Writes t l) (s : trace) :
     Statement.reads (t ++ s) = Statement.reads s := by
@@ -86,10 +119,10 @@ theorem Writes.writes {t : trace} {l : List Int} (h : Writes t l) (s : trace) :
     rw [IO.tapp_assoc, IO.writes_Putcs hp (IO.lineD_lt _), ih]
     simp [IO.render_eq]
 
-/-- `nv_read()` returning `x`. -/
-def readSpec (x : Lib.Integers.int64) : FunSpec where
+/-- `nv_read()` returning `x`, reading the values `w`. -/
+def readSpec (x : Lib.Integers.int64) (w : List Int) : FunSpec where
   pre args _ := args = []
-  post _ m t v m' := t = rdTr x ∧ v = .Vlong x ∧ m' = m
+  post _ m t v m' := t = rdTr w ∧ v = .Vlong x ∧ m' = m
 
 /-- `nv_write(x)`. -/
 def writeSpec (x : Lib.Integers.int64) : FunSpec where
@@ -103,9 +136,10 @@ def shimDense : IO.ShimEnv ge dense.id.nv_getc dense.id.nv_putc :=
 theorem read_satisfiesB {ge : genv} {getc putc fail : ident} (S : IO.ShimEnv ge getc putc)
     {f : function} (hbody : f.fn_body = IO.readBody getc fail) (hparams : f.fn_params = [])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong) (hne : f ≠ dense.fn.nextelement)
-    (x : Lib.Integers.int64) : Satisfies Statement.xi ge (.Internal f) (readSpec x) := by
+    (x : Lib.Integers.int64) (w : List Int) (hw : Seg (intOfZ (Lib.Integers.Int64.signed x)) w) :
+    Satisfies Statement.xi ge (.Internal f) (readSpec x w) := by
   obtain ⟨h1, h2⟩ := signed_range x
-  have h := IO.read_satisfies S hbody hparams hvars hret hne _ h1 h2
+  have h := IO.read_satisfies S hbody hparams hvars hret hne _ h1 h2 w hw
   intro args m hp k hk
   obtain ⟨t, v, m', hs, ht, hv, hm⟩ := h args m hp k hk
   exact ⟨t, v, m', hs, ht, by rw [hv, lr_signed], hm⟩

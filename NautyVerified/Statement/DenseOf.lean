@@ -14,8 +14,9 @@ import NautyVerified.Proofs.Top.Nauty
 - `exec_of_main`: a specification `main` satisfies from the initial memory
   gives an execution of the program from its initial state to a return from
   `main`, whose trace, result and final memory satisfy the postcondition.
-- `densenauty_binary_correct_of`: `main_ok`'s `mainSpec` gives the execution
-  `binary_of_execution` needs.
+- `densenauty_binary_correct_of`: for each input text, `main_ok`'s
+  `mainSpec`, for the segments of that text (`Proofs.IO.segs_of_input`), gives
+  the execution `binary_of_execution` needs.
 -/
 
 namespace NautyVerified.Statement
@@ -117,9 +118,11 @@ theorem densenauty_binary_correct_of {n k : Nat} (G : Colored n k) (hn : 0 < n) 
     ∀ beh, program_behaves (X86.Asm.semantics Build.config xi tp) beh → Consistent ins beh →
       ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   refine binary_of_execution G hc ?_
+  intro s hs
+  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
   obtain ⟨m₀, t, v, m', hinit, hstar, hv, hr, hw, hz⟩ :=
-    exec_of_main (Top.main_ok G ins hins hn hmax hk) fun _ hm => ⟨rfl, hm⟩
+    exec_of_main (Top.main_ok G ins W hW hins hn hmax hk) fun _ hm => ⟨rfl, hm⟩
   subst hv
-  exact ⟨_, _, t, hinit, hstar, .intro _ m', hr, hz, hw⟩
+  exact ⟨_, _, t, hinit, hstar, .intro _ m', by rw [hr]; exact hpre, hz, hw⟩
 
 end NautyVerified.Statement

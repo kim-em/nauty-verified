@@ -19,7 +19,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word 
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
 open NautyVerified.Proofs.Harness (tv pi rd IOEnv wp_rdG prefixArr prefixArr_get
-  ints_prefixArr_succ Reads rdTr signed_lr)
+  ints_prefixArr_succ Reads rdTr signed_lr seg_lr)
 open NautyVerified.Proofs.Sparse (sgTy eval_idx_l wp_idx_store_l)
 open NautyVerified.Proofs.Alloc (ltu_lr add_lr_one)
 
@@ -101,12 +101,13 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     (io : IOEnv sparseGe) {bsg be : block} {vals : Nat → Option val} {E A : Nat}
     (es : List Nat) (hlen : es.length = E) (hEA : E ≤ A) (hA : A < 2 ^ 61)
     (hes : ∀ j < E, es[j]! < 2147483648)
+    {W : Nat → List Int} {o : Nat} (hW : IO.SegsFor W o (es.map (fun c : Nat => (c : Int))))
     (he : PTree.get dense.id.nv_read e = none)
     (hsg : PTree.get sparse.id.sg e = some (bsg, sgTy)) (hS : SgAt m bsg vals)
     (hv4 : vals 4 = some (.Vptr be Ptrofs.zero))
     (hnde : PTree.get sparse.id.nde le = some (.Vlong (lr E)))
     (he0 : ArrayAt m .Mint32 be 0 (fun _ => .Vint (ir 0)) A) (hb : bsg ≠ be)
-    (hQ : ∀ t le' m', Reads t (es.map (fun c : Nat => (c : Int))) →
+    (hQ : ∀ t le' m', Reads W o t (es.map (fun c : Nat => (c : Int))) →
       ArrayAt m' .Mint32 be 0 (ints (prefixArr es A E)) A → SgAt m' bsg vals →
       Unch m m' (· = be) → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ sparse.id.k → x ≠ idOf 724 → PTree.get x le' = PTree.get x le) →
@@ -114,7 +115,7 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     Wp Statement.xi sparseGe f (forUL sparse.id.k (.Etempvar sparse.id.nde tulong) edgeBody) Q e le m := by
   let Inv := fun (j : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
     j ≤ E ∧ PTree.get sparse.id.k le' = some (.Vlong (lr j)) ∧
-    Reads t ((es.take j).map (fun c : Nat => (c : Int))) ∧
+    Reads W o t ((es.take j).map (fun c : Nat => (c : Int))) ∧
     ArrayAt m' .Mint32 be 0 (ints (prefixArr es A j)) A ∧ SgAt m' bsg vals ∧
     Unch m m' (· = be) ∧
     (∀ x, x ≠ sparse.id.k → x ≠ idOf 724 → PTree.get x le' = PTree.get x le) ∧
@@ -130,7 +131,9 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
   · rintro j t le' m' hj ⟨-, hk, hr, ha, hS', hu, ho, hgr⟩
     have hej := hes j hj
     wp_seqs
-    refine wp_rdG io (idOf 724) (lr (es[j]! : Int)) he ?_
+    have hsk : IO.Seg (intOfZ (Lib.Integers.Int64.signed (lr (es[j]! : Int)))) (W (o + j)) :=
+      seg_lr (by omega) (by omega) (hW.seg_map (by omega))
+    refine wp_rdG io (idOf 724) (lr (es[j]! : Int)) (W (o + j)) hsk he ?_
     let le1 := PTree.set (idOf 724) (.Vlong (lr (es[j]! : Int))) le'
     have hk1 : PTree.get sparse.id.k le1 = some (.Vlong (lr j)) := by
       rw [temps_gso _ _ (by decide)]; exact hk
@@ -142,14 +145,9 @@ theorem wp_edges {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
       (by simp only [Exec.evalExpr, le1, temps_gss, typeof, cop]; rw [Refine.repr_unsigned_lr hej])
       rfl rfl ?_
     intro m1 ha1 hu1 _ hg1
-    have hrk : Reads (t ++ rdTr (lr (es[j]! : Int)))
-        ((es.take (j + 1)).map (fun c : Nat => (c : Int))) := by
-      rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,
-        List.map_append]
-      refine hr.append ?_
-      have := Reads.one (lr (es[j]! : Int))
-      rw [signed_lr (by omega) (by omega)] at this
-      simpa [getElem!_pos es j (by omega)] using this
+    have hrk : Reads W o (t ++ rdTr (W (o + j)))
+        ((es.take (j + 1)).map (fun c : Nat => (c : Int))) :=
+      hr.snoc_map (by omega) hsk (signed_lr (by omega) (by omega))
     refine ⟨hk1, by omega, temps_gss _ _ _, by simpa only [append_E0] using hrk, ha1.congr fun x hx => ints_prefixArr_succ hx,
       hS'.unch hu1 (fun h => hb h), hu.trans hu1, fun x h1 h2 => ?_, fun z hz => hg1 _ (hgr _ hz)⟩
     rw [temps_gso _ _ h1, temps_gso _ _ h2, ho x h1 h2]

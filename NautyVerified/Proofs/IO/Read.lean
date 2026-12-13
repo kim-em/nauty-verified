@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.IO.Trace
+import NautyVerified.Proofs.IO.Token
 import NautyVerified.Logic.Wp
 import NautyVerified.Logic.Simp
 import NautyVerified.Exec.Cop
@@ -8,9 +8,10 @@ import NautyVerified.Source.Dense
 /-!
 # `nv_read` meets its specification
 
-`nv_read` (`c/harness/nv_io.c`) over the shim's `nv_getc`: when the bytes it
-reads are `lineD x`, it returns `x`, its trace is those `nv_getc` events and
-memory is unchanged (`readSpecB`). The body is stated over the shim's
+`nv_read` (`c/harness/nv_io.c`) over the shim's `nv_getc`: when the values
+`nv_getc` returns are `w`, with `Seg x w` (white space, an optional sign and
+digits denoting `x`, then -1 or a byte that is not a digit), it returns `x`,
+its trace is those `nv_getc` events and memory is unchanged (`readSpecB`). The body is stated over the shim's
 identifiers, which are numbered differently in the dense and the sparse
 program; its locals and temporaries are the same in both.
 -/
@@ -175,29 +176,29 @@ structure ShimEnv (ge : genv) (getc putc : ident) where
   funct_putc : Genv.find_funct_ptr ge.genv_genv bPutc =
     some (.External (.EF_external Statement.namePutc Statement.sigPutc) [tint] .Tvoid cc_default)
 
-/-- `nv_getc()` returning the byte `b`. -/
-def getcSpec (b : Nat) : FunSpec where
+/-- `nv_getc()` returning `c` (a byte, or -1). -/
+def getcSpec (c : Int) : FunSpec where
   pre args _ := args = []
-  post _ m t v m' := t = [getcEv b] ∧ v = .Vint (ir b) ∧ m' = m
+  post _ m t v m' := t = [getcEvI c] ∧ v = .Vint (ir c) ∧ m' = m
 
-theorem getc_satisfies {ge : genv} (b : Nat) :
+theorem getc_satisfies {ge : genv} (c : Int) :
     Satisfies Statement.xi ge
       (.External (.EF_external Statement.nameGetc Statement.sigGetc) [] tint cc_default)
-      (getcSpec b) :=
+      (getcSpec c) :=
   satisfies_external fun args m hargs => by
     subst hargs
-    refine ⟨[getcEv b], .Vint (ir b), m, ?_, rfl, rfl, rfl⟩
+    refine ⟨[getcEvI c], .Vint (ir c), m, ?_, rfl, rfl, rfl⟩
     show Statement.extSem _ _ _ _ _ _ _ _
     simp only [Statement.extSem, and_self, ite_true]
-    exact .intro _ m (.EVint (ir b)) (.Vint (ir b)) (.ev_match_int _)
+    exact .intro _ m (.EVint (ir c)) (.Vint (ir c)) (.ev_match_int _)
 
-/-- `t = nv_getc()` returning the byte `b`. -/
+/-- `t = nv_getc()` returning `c`. -/
 theorem wp_getc {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} (t : ident) (b : Nat)
-    (hQ : Q.normal [getcEv b] empty_env (PTree.set t (.Vint (ir b)) le) m) :
+    {le : temp_env} {m : mem} (t : ident) (c : Int)
+    (hQ : Q.normal [getcEvI c] empty_env (PTree.set t (.Vint (ir c)) le) m) :
     Wp Statement.xi ge f (.Scall (some t) (.Evar getc (tfun [] tint)) []) Q empty_env le m := by
   refine wp_call (vf := .Vptr S.bGetc Ptrofs.zero) (targs := []) (tres := tint)
-    (cc := cc_default) _ (getcSpec b) (getc_satisfies b) rfl
+    (cc := cc_default) _ (getcSpec c) (getc_satisfies c) rfl
     (by simp [Exec.evalExpr, Exec.lvalOfVar, empty_env, S.find_getc,
       Exec.derefLoc, Cfrontend.Ctypes.access_mode])
     rfl (by simp [Genv.find_funct, S.funct_getc]) rfl rfl ?_
@@ -213,16 +214,16 @@ macro "rs" : tactic => `(tactic| first
   | (apply wp_if_eval; simp (config := {decide := true}) only [Exec.evalExpr, temps_gss, temps_gso,
       typeof, cop]))
 
-theorem byte_eq {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
-    Lib.Integers.Int.eq (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide ((b : Int) = n) :=
+theorem byte_eq {b : Int} {n : Int} (hb0 : -1 ≤ b) (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.eq (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide (b = n) :=
   ir_eq (by unfold InInt; omega) (by unfold InInt; omega)
 
-theorem byte_lt {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
-    Lib.Integers.Int.lt (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide ((b : Int) < n) :=
+theorem byte_lt {b : Int} {n : Int} (hb0 : -1 ≤ b) (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.lt (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide (b < n) :=
   ir_lt (by unfold InInt; omega) (by unfold InInt; omega)
 
-theorem byte_gt {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
-    Lib.Integers.Int.lt (Lib.Integers.Int.repr (zOfInt n)) (ir b) = decide (n < (b : Int)) :=
+theorem byte_gt {b : Int} {n : Int} (hb0 : -1 ≤ b) (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.lt (Lib.Integers.Int.repr (zOfInt n)) (ir b) = decide (n < b) :=
   ir_lt (by unfold InInt; omega) (by unfold InInt; omega)
 
 /-- Evaluate a byte comparison in a condition. -/
@@ -244,37 +245,84 @@ macro "rsx" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| repe
       temps_gss, temps_gso, typeof, $hs,*, cop, byte_eq, byte_lt, byte_gt, decide_eq_true,
       decide_eq_false, Bool.not_true, Bool.not_false, ite_true, ite_false, Bool.false_eq_true, reduceIte])))
 
-/-- The whitespace-skipping loop, at a byte that is not white space. -/
-theorem wp_ws {ge : genv} {getc : ident} {f : function} {Q : Post} {le : temp_env} {m : mem} (b : Nat)
-    (hb : b = 45 ∨ (48 ≤ b ∧ b ≤ 57)) (hc : PTree.get R.c le = some (.Vint (ir b)))
-    (hQ : ∀ le', (∀ k, k ≠ R.t70 → PTree.get k le' = PTree.get k le) → Q.normal E0 empty_env le' m) :
+/-- The byte the whitespace loop is at, with the spaces `rest` still to skip
+before the byte `b`. -/
+def nxt (b : Nat) : List Nat → Nat
+  | [] => b
+  | s :: _ => s
+
+theorem tail_snoc (pre : List Nat) (s y : Nat) :
+    (pre ++ [s]).tail ++ [y] = (pre ++ [s] ++ [y]).tail := by
+  cases pre <;> simp
+
+/-- The whitespace-skipping loop, over the spaces `sp` and up to the byte `b`,
+which is a sign or a digit. -/
+theorem wp_ws {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (sp : List Nat) (b : Nat) (hsp : ∀ s ∈ sp, Statement.IsSpace s)
+    (hb : b = 43 ∨ b = 45 ∨ (48 ≤ b ∧ b ≤ 57)) (hc : PTree.get R.c le = some (.Vint (ir (nxt b sp))))
+    (hQ : ∀ le', PTree.get R.c le' = some (.Vint (ir b)) →
+      (∀ k, k ≠ R.c → k ≠ R.t70 → k ≠ R.t71 → PTree.get k le' = PTree.get k le) →
+      Q.normal (getcTr (sp ++ [b]).tail) empty_env le' m) :
     Wp Statement.xi ge f (rdWS getc) Q empty_env le m := by
   unfold rdWS
-  refine wp_loop (n := 0) (I := fun n t e' le' m' => t = E0 ∧ e' = empty_env ∧ le' = le ∧ m' = m)
-    (J := fun _ _ _ _ _ => False) ?_ (fun _ _ _ _ _ h => h.elim) ⟨rfl, rfl, rfl, rfl⟩
-  rintro n t e' le' m' ⟨rfl, rfl, rfl, rfl⟩
-  repeat rs
-  have hb256 : b < 256 := by omega
-  bsimp [hc]
-  repeat rs
-  bsimp [hc]
-  repeat rs
-  bsimp [hc]
-  repeat rs
-  simp only [ite_false]
-  apply wp_break
-  simpa using hQ _ fun k hk => by rw [temps_gso _ _ hk, temps_gso _ _ hk]
+  let I := fun (n : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧ m' = m ∧
+    ∃ pre rest, sp = pre ++ rest ∧ n = rest.length ∧ t = getcTr (pre ++ [nxt b rest]).tail ∧
+      PTree.get R.c le' = some (.Vint (ir (nxt b rest))) ∧
+      ∀ k, k ≠ R.c → k ≠ R.t70 → k ≠ R.t71 → PTree.get k le' = PTree.get k le
+  refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := sp.length) ?_ ?_
+    ⟨rfl, rfl, [], sp, rfl, rfl, rfl, hc, fun _ _ _ _ => rfl⟩
+  · rintro n t e' le' m' ⟨rfl, rfl, pre, rest, hsplit, rfl, rfl, hc', ho⟩
+    cases rest with
+    | nil =>
+      have hb256 : b < 256 := by omega
+      rsx [hc', nxt]
+      apply wp_break
+      simp only [E0_append, append_E0]
+      rw [List.append_nil] at hsplit
+      subst hsplit
+      refine hQ _ (by simp (config := {decide := true}) only [temps_gso]; exact hc') fun k h1 h2 h3 => ?_
+      simp only [temps_gso _ _ h2]
+      exact ho k h1 h2 h3
+    | cons s rest =>
+      have hs : Statement.IsSpace s := hsp s (by rw [hsplit]; simp)
+      unfold Statement.IsSpace at hs
+      have hs256 : s < 256 := by omega
+      by_cases h32 : s = 32
+      · subst h32
+        rsx [hc', nxt]
+        refine wp_getc S _ (nxt b rest) ?_
+        rsx [nxt]
+        refine ⟨by simp, rfl, rfl, pre ++ [32], rest, by rw [hsplit]; simp, by simp, ?_, by simp; cases rest <;> rfl, ?_⟩
+        · simp only [E0_append, append_E0, nxt, getcTr, ← tail_snoc, List.map_append]; rfl
+        · intro k h1 h2 h3
+          simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
+          exact ho k h1 h2 h3
+      · have h9 : 9 ≤ s ∧ s ≤ 13 := by omega
+        rsx [hc', nxt]
+        refine wp_getc S _ (nxt b rest) ?_
+        rsx [nxt]
+        refine ⟨by simp, rfl, rfl, pre ++ [s], rest, by rw [hsplit]; simp, by simp, ?_, by simp; cases rest <;> rfl, ?_⟩
+        · simp only [E0_append, append_E0, nxt, getcTr, ← tail_snoc, List.map_append]; rfl
+        · intro k h1 h2 h3
+          simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
+          exact ho k h1 h2 h3
+  · rintro n t e' le' m' hJ
+    apply wp_skip
+    exact ⟨n - 1, by omega, by simpa using hJ.2⟩
 
-/-- The byte at the digit loop's position, with `rest` digits to go. -/
-def cur : List Nat → Nat
-  | d :: _ => 48 + d
-  | [] => 10
+/-- The value `nv_getc` returned at the digit loop's position, with the digits
+`rest` to go before the terminator `c`. -/
+def cur (c : Int) : List Nat → Int
+  | d :: _ => ((48 + d : Nat) : Int)
+  | [] => c
 
-/-- The bytes the digit loop has read with `pre` processed and `rest` to go. -/
-def consumed (pre rest : List Nat) : List Nat := (pre.map (48 + ·) ++ [cur rest]).tail
+/-- The values the digit loop has read with the digits `pre` processed and
+`rest` to go before the terminator `c`. -/
+def consumed (c : Int) (pre rest : List Nat) : List Int :=
+  (pre.map (fun d => ((48 + d : Nat) : Int)) ++ [cur c rest]).tail
 
-theorem consumed_step (pre rest : List Nat) (d : Nat) :
-    consumed pre (d :: rest) ++ [cur rest] = consumed (pre ++ [d]) rest := by
+theorem consumed_step (c : Int) (pre rest : List Nat) (d : Nat) :
+    consumed c pre (d :: rest) ++ [cur c rest] = consumed c (pre ++ [d]) rest := by
   simp only [consumed, cur, List.map_append, List.map_cons, List.map_nil, List.append_assoc,
     List.singleton_append]
   cases pre <;> simp
@@ -304,40 +352,53 @@ theorem lr_digit (V d : Nat) (hd : d < 10) :
   congr 2
   push_cast; omega
 
-/-- The digit loop. -/
+/-- The digit loop, over the digits `ds` and up to the terminator `c`. -/
 theorem wp_dl {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
-    {le : temp_env} {m : mem} (ds : List Nat) (hds : ∀ d ∈ ds, d < 10)
-    (hc : PTree.get R.c le = some (.Vint (ir (cur ds))))
+    {le : temp_env} {m : mem} (c : Int) (hterm : Term c) (ds : List Nat) (hds : ∀ d ∈ ds, d < 10)
+    (hc : PTree.get R.c le = some (.Vint (ir (cur c ds))))
     (hv : PTree.get R.v le = some (.Vlong (lr 0)))
     (hQ : ∀ le', PTree.get R.v le' = some (.Vlong (lr (val ds))) →
       (∀ k, k ≠ R.c → k ≠ R.v → k ≠ R.t75 → k ≠ R.t76 → PTree.get k le' = PTree.get k le) →
-      Q.normal (getcTr (consumed ds [])) empty_env le' m) :
+      Q.normal (getcTrI (consumed c ds [])) empty_env le' m) :
     Wp Statement.xi ge f (rdDL getc) Q empty_env le m := by
   unfold rdDL
+  unfold Term at hterm
   let I := fun (n : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧ m' = m ∧
-    ∃ pre rest, ds = pre ++ rest ∧ n = rest.length ∧ t = getcTr (consumed pre rest) ∧
-      PTree.get R.c le' = some (.Vint (ir (cur rest))) ∧
+    ∃ pre rest, ds = pre ++ rest ∧ n = rest.length ∧ t = getcTrI (consumed c pre rest) ∧
+      PTree.get R.c le' = some (.Vint (ir (cur c rest))) ∧
       PTree.get R.v le' = some (.Vlong (lr (val pre))) ∧
       ∀ k, k ≠ R.c → k ≠ R.v → k ≠ R.t75 → k ≠ R.t76 → PTree.get k le' = PTree.get k le
   refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := ds.length) ?_ ?_
-    ⟨rfl, rfl, [], ds, rfl, rfl, by simp [consumed, getcTr, cur]; rfl, hc, hv, fun _ _ _ _ _ => rfl⟩
+    ⟨rfl, rfl, [], ds, rfl, rfl, by simp [consumed, getcTrI, cur]; rfl, hc, hv, fun _ _ _ _ _ => rfl⟩
   · rintro n t e' le' m' ⟨rfl, rfl, pre, rest, hsplit, rfl, rfl, hc', hv', ho⟩
     cases rest with
     | nil =>
-      rsx [hc', cur]
-      apply wp_break
-      simp only [E0_append, append_E0]
-      rw [List.append_nil] at hsplit
-      subst hsplit
-      exact hQ _ (by rw [temps_gso _ _ (by decide)]; exact hv')
-        fun k h1 h2 h3 h4 => by rw [temps_gso _ _ h3, ho k h1 h2 h3 h4]
+      have hc0 : -1 ≤ c := by omega
+      have hc1 : c < 256 := by omega
+      by_cases hlt : c < 48
+      · rsx [hc', cur]
+        apply wp_break
+        simp only [E0_append, append_E0]
+        rw [List.append_nil] at hsplit
+        subst hsplit
+        exact hQ _ (by rw [temps_gso _ _ (by decide)]; exact hv')
+          fun k h1 h2 h3 h4 => by rw [temps_gso _ _ h3, ho k h1 h2 h3 h4]
+      · have hgt : 57 < c := by omega
+        rsx [hc', cur]
+        apply wp_break
+        simp only [E0_append, append_E0]
+        rw [List.append_nil] at hsplit
+        subst hsplit
+        exact hQ _ (by rw [temps_gso _ _ (by decide)]; exact hv')
+          fun k h1 h2 h3 h4 => by rw [temps_gso _ _ h3, ho k h1 h2 h3 h4]
     | cons d rest =>
       have hd : d < 10 := hds d (by rw [hsplit]; simp)
       rsx [hc', hv', cur]
-      refine wp_getc S _ (cur rest) ?_
+      refine wp_getc S _ (cur c rest) ?_
       rsx [cur]
-      refine ⟨by simp, rfl, rfl, pre ++ [d], rest, by rw [hsplit]; simp, by simp, ?_, by simp; cases rest <;> rfl, ?_, ?_⟩
-      · simp only [E0_append, append_E0, ← consumed_step, getcTr_append]
+      refine ⟨by simp, rfl, rfl, pre ++ [d], rest, by rw [hsplit]; simp, by simp, ?_,
+        by simp; cases rest <;> simp [cur], ?_, ?_⟩
+      · simp only [E0_append, append_E0, ← consumed_step, getcTrI_append]
         rfl
       · simp (config := {decide := true}) only [temps_gso, temps_gss]
         rw [val_append_one]; exact congrArg (fun z => some (Vlong z)) (lr_digit _ _ hd)
@@ -358,6 +419,23 @@ theorem wp_sign_neg {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {
     Wp Statement.xi ge f (rdSign getc) Q empty_env le m := by
   unfold rdSign
   have hb256 : (45 : Nat) < 256 := by decide
+  rsx [hc]
+  refine wp_getc S _ b1 ?_
+  rsx [cur]
+  refine hQ _ _ (by simp) (by simp (config := {decide := true}) only [temps_gso, temps_gss]; rfl) rfl ?_
+  intro k h1 h2 h3 h4
+  simp only [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, temps_gso _ _ h4]
+
+/-- The sign, at a plus sign: read the next byte `b1`. -/
+theorem wp_sign_plus {ge : genv} {getc putc : ident} (S : ShimEnv ge getc putc) {f : function} {Q : Post}
+    {le : temp_env} {m : mem} (b1 : Nat) (hc : PTree.get R.c le = some (.Vint (ir 43)))
+    (hQ : ∀ le' kv, PTree.get R.c le' = some (.Vint (ir b1)) → PTree.get R.k le' = some kv →
+      Cfrontend.Cop.bool_val kv tint m = some false →
+      (∀ k, k ≠ R.c → k ≠ R.k → k ≠ R.t72 → k ≠ R.t73 → PTree.get k le' = PTree.get k le) →
+      Q.normal [getcEv b1] empty_env le' m) :
+    Wp Statement.xi ge f (rdSign getc) Q empty_env le m := by
+  unfold rdSign
+  have hb256 : (43 : Nat) < 256 := by decide
   rsx [hc]
   refine wp_getc S _ b1 ?_
   rsx [cur]
@@ -419,46 +497,99 @@ theorem wp_ret {ge : genv} {f : function} (hret : f.fn_return = tlong) {Q : Post
     rw [show Lib.Integers.Int64.repr (zOfInt 0) = lr 0 from rfl, lrI_sub]
     simpa using hQ
 
-theorem dig_cons (n : Nat) : ∃ d0 ds', dig n = d0 :: ds' := by
-  have h := lsb_ne_nil n
-  rw [dig_eq_reverse_lsb]
-  cases hr : (lsb n).reverse with
-  | nil => exact absurd (List.reverse_eq_nil_iff.1 hr) h
-  | cons d0 ds' => exact ⟨d0, ds', rfl⟩
+theorem getcTrI_one (c : Int) : getcTrI [c] = [getcEvI c] := rfl
+
+theorem cons_tail_snoc (b : Nat) (sp : List Nat) : nxt b sp :: (sp ++ [b]).tail = sp ++ [b] := by
+  cases sp <;> rfl
 
 theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hret : f.fn_return = tlong) {Q : Post} {le : temp_env} {m : mem} (x : Int)
-    (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
-    (hQ : Q.ret (getcTr (lineD x)) (.Vlong (lr x)) m) :
+    (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) (w : List Int) (hw : Seg x w)
+    (hQ : Q.ret (getcTrI w) (.Vlong (lr x)) m) :
     Wp Statement.xi ge f (readBody getc fail) Q empty_env le m := by
-  obtain ⟨d0, ds', hdd⟩ := dig_cons x.natAbs
-  have hds : ∀ d ∈ d0 :: ds', d < 10 := hdd ▸ dig_lt _
-  have hd0 : d0 < 10 := hds d0 (by simp)
-  have hval : val (d0 :: ds') = x.natAbs := hdd ▸ val_dig _
-  have hline : lineD x = (if x < 0 then 45 else 48 + d0) ::
-      ((if x < 0 then [48 + d0] else []) ++ ds'.map (48 + ·) ++ [10]) := by
-    rw [lineD, hdd]; split <;> simp
-  obtain ⟨b0, hb0⟩ : ∃ b0, b0 = if x < 0 then 45 else 48 + d0 := ⟨_, rfl⟩
-  rw [← hb0] at hline
+  obtain ⟨tok, c, rfl, -, ⟨sp, sg, ds, rfl, hsp, hsg, hdsne, hdsd, hx⟩, hterm⟩ := hw
+  obtain ⟨D, rfl⟩ : ∃ D : List Nat, ds = D.map (48 + ·) := by
+    refine ⟨ds.map (· - 48), ?_⟩
+    apply List.ext_getElem (by simp)
+    intro i h1 h2
+    have := hdsd ds[i] (List.getElem_mem _)
+    unfold Statement.IsDigit at this
+    simp only [List.getElem_map]; omega
+  obtain ⟨d0, D', rfl⟩ : ∃ d0 D', D = d0 :: D' := by
+    cases D with
+    | nil => simp at hdsne
+    | cons d0 D' => exact ⟨_, _, rfl⟩
+  have hD : ∀ d ∈ d0 :: D', d < 10 := fun d hd => by
+    have := hdsd (48 + d) (List.mem_map_of_mem hd); unfold Statement.IsDigit at this; omega
+  rw [digitsValue_map] at hx
+  obtain ⟨b, hb, hbs⟩ : ∃ b : Nat, (b = 43 ∨ b = 45 ∨ (48 ≤ b ∧ b ≤ 57)) ∧
+      (sg ++ (d0 :: D').map (48 + ·)).head? = some b := by
+    rcases hsg with rfl | rfl | rfl
+    · exact ⟨48 + d0, by have := hD d0 (by simp); omega, rfl⟩
+    · exact ⟨43, by omega, rfl⟩
+    · exact ⟨45, by omega, rfl⟩
   rw [readBody]
   repeat rs
   unfold rdGetc0
   repeat rs
-  refine wp_getc S _ b0 ?_
+  refine wp_getc S _ (nxt b sp) ?_
   rsx [cur]
-  refine wp_ws b0 (by subst hb0; split <;> omega) (by simp) ?_
-  intro le1 ho1
+  refine wp_ws S sp b hsp hb (by simp) ?_
+  intro le1 hc1 ho1
   rs
-  have hc1 : PTree.get R.c le1 = some (.Vint (ir b0)) := by rw [ho1 _ (by decide)]; simp
   have hk1 : PTree.get R.k le1 = some (.Vint (ir 0)) := by
-    rw [ho1 _ (by decide)]; simp (config := {decide := true}) only [temps_gso, temps_gss]
+    rw [ho1 _ (by decide) (by decide) (by decide)]
+    simp (config := {decide := true}) only [temps_gso, temps_gss]
   have hv1 : PTree.get R.v le1 = some (.Vlong (lr 0)) := by
-    rw [ho1 _ (by decide)]; simp (config := {decide := true}) only [temps_gso, temps_gss]
-  have key : ∀ t v, t = getcTr (lineD x) → v = lr x → Q.ret t (.Vlong v) m := by
+    rw [ho1 _ (by decide) (by decide) (by decide)]
+    simp (config := {decide := true}) only [temps_gso, temps_gss]
+  have key : ∀ t v, t = getcTrI ((sp ++ sg ++ (d0 :: D').map (48 + ·)).map
+      (fun b : Nat => (b : Int)) ++ [c]) → v = lr x → Q.ret t (.Vlong v) m := by
     rintro _ _ rfl rfl; exact hQ
-  by_cases hneg : x < 0
-  · rw [ite_eq_left hneg] at hb0 hline
-    subst hb0
+  have hd0 : d0 < 10 := hD d0 (by simp)
+  rcases hsg with rfl | rfl | rfl
+  · obtain rfl : b = 48 + d0 := by simpa using hbs.symm
+    refine wp_sign_pos (48 + d0) (by omega) hc1 ?_
+    intro le2 ho2
+    rs
+    have hc2 : PTree.get R.c le2 = some (.Vint (ir (48 + d0 : Nat))) := by
+      rw [ho2 _ (by decide)]; exact hc1
+    refine wp_chk (48 + d0) (by omega) hc2 ?_
+    intro le3 ho3
+    rs
+    have hv3 : PTree.get R.v le3 = some (.Vlong (lr 0)) := by
+      rw [ho3 _ (by decide), ho2 _ (by decide)]; exact hv1
+    refine wp_dl S c hterm (d0 :: D') hD (by rw [ho3 _ (by decide)]; exact hc2) hv3 ?_
+    intro le4 hv4 ho4
+    have hk4 : PTree.get R.k le4 = some (.Vint (ir 0)) := by
+      rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide), ho2 _ (by decide)]
+      exact hk1
+    refine wp_ret hret false _ _ hk4 rfl hv4 (key _ _ ?_ ?_)
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+        ← getcTrI_append]
+      congr 1
+      cases sp <;> simp [nxt]
+    · rw [hx]; simp
+  · obtain rfl : b = 43 := by simpa using hbs.symm
+    refine wp_sign_plus S (48 + d0) hc1 ?_
+    intro le2 kv hc2 hk2 hkv ho2
+    rs
+    refine wp_chk (48 + d0) (by omega) hc2 ?_
+    intro le3 ho3
+    rs
+    have hv3 : PTree.get R.v le3 = some (.Vlong (lr 0)) := by
+      rw [ho3 _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide)]; exact hv1
+    refine wp_dl S c hterm (d0 :: D') hD (by rw [ho3 _ (by decide)]; exact hc2) hv3 ?_
+    intro le4 hv4 ho4
+    have hk4 : PTree.get R.k le4 = some kv := by
+      rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide)]; exact hk2
+    refine wp_ret hret false kv _ hk4 hkv hv4 (key _ _ ?_ ?_)
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+        ← getcTrI_append]
+      congr 1
+      cases sp <;> simp [nxt]
+    · rw [hx]; simp
+  · obtain rfl : b = 45 := by simpa using hbs.symm
     refine wp_sign_neg S (48 + d0) hc1 ?_
     intro le2 kv hc2 hk2 hkv ho2
     rs
@@ -467,45 +598,29 @@ theorem wp_read {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) 
     rs
     have hv3 : PTree.get R.v le3 = some (.Vlong (lr 0)) := by
       rw [ho3 _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide)]; exact hv1
-    refine wp_dl S (d0 :: ds') hds (by rw [ho3 _ (by decide)]; exact hc2) hv3 ?_
+    refine wp_dl S c hterm (d0 :: D') hD (by rw [ho3 _ (by decide)]; exact hc2) hv3 ?_
     intro le4 hv4 ho4
     have hk4 : PTree.get R.k le4 = some kv := by
       rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide)]; exact hk2
     refine wp_ret hret true kv _ hk4 hkv hv4 (key _ _ ?_ ?_)
-    · rw [hline]; simp only [E0_append, append_E0, consumed, cur]; rfl
-    · rw [hval]; congr 1; simp only [ite_true]; omega
-  · rw [ite_eq_right hneg] at hb0 hline
-    subst hb0
-    refine wp_sign_pos (48 + d0) (by omega) hc1 ?_
-    intro le2 ho2
-    rs
-    have hc2 : PTree.get R.c le2 = some (.Vint (ir (48 + d0 : Nat))) := by rw [ho2 _ (by decide)]; exact hc1
-    refine wp_chk (48 + d0) (by omega) hc2 ?_
-    intro le3 ho3
-    rs
-    have hv3 : PTree.get R.v le3 = some (.Vlong (lr 0)) := by
-      rw [ho3 _ (by decide), ho2 _ (by decide)]; exact hv1
-    refine wp_dl S (d0 :: ds') hds (by rw [ho3 _ (by decide)]; exact hc2) hv3 ?_
-    intro le4 hv4 ho4
-    have hk4 : PTree.get R.k le4 = some (.Vint (ir 0)) := by
-      rw [ho4 _ (by decide) (by decide) (by decide) (by decide), ho3 _ (by decide), ho2 _ (by decide)]
-      exact hk1
-    refine wp_ret hret false _ _ hk4 rfl hv4 (key _ _ ?_ ?_)
-    · rw [hline]; simp only [E0_append, append_E0, consumed, cur]; rfl
-    · rw [hval]; congr 1; simp only [Bool.false_eq_true, ite_false]; omega
+    · simp only [E0_append, append_E0, consumed, cur, getcTr_eq, ← getcTrI_one, trace_append_assoc,
+        ← getcTrI_append]
+      congr 1
+      cases sp <;> simp [nxt]
+    · rw [hx]; simp
 
-/-- `nv_read()` returning `x`, having read the bytes `lineD x`. -/
-def readSpecB (x : Int) : FunSpec where
+/-- `nv_read()` returning `x`, having read the values `w` (`Seg x w`). -/
+def readSpecB (x : Int) (w : List Int) : FunSpec where
   pre args _ := args = []
-  post _ m t v m' := t = getcTr (lineD x) ∧ v = .Vlong (lr x) ∧ m' = m
+  post _ m t v m' := t = getcTrI w ∧ v = .Vlong (lr x) ∧ m' = m
 
-/-- `nv_read` meets `readSpecB x`, for any `long` `x`, in a program where its
-Clight is `readBody` over the shim's identifiers. -/
+/-- `nv_read` meets `readSpecB x w`, for any `long` `x` and `Seg x w`, in a
+program where its Clight is `readBody` over the shim's identifiers. -/
 theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc putc) {f : function}
     (hbody : f.fn_body = readBody getc fail) (hparams : f.fn_params = []) (hvars : f.fn_vars = [])
     (hret : f.fn_return = tlong) (hne : f ≠ Source.dense.fn.nextelement)
-    (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) :
-    Satisfies Statement.xi ge (.Internal f) (readSpecB x) := by
+    (x : Int) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63) (w : List Int) (hw : Seg x w) :
+    Satisfies Statement.xi ge (.Internal f) (readSpecB x w) := by
   refine satisfies_internal
     (Entry := fun _ m₀ e le m => e = empty_env ∧ le = create_undef_temps f.fn_temps ∧ m = m₀) ?_ ?_
     (fun h => absurd h hne)
@@ -520,6 +635,6 @@ theorem read_satisfies {ge : genv} {getc putc fail : ident} (S : ShimEnv ge getc
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [hbody]
-    exact wp_read S hret x hx1 hx2 ⟨rfl, rfl, rfl⟩
+    exact wp_read S hret x hx1 hx2 w hw ⟨rfl, rfl, rfl⟩
 
 end NautyVerified.Proofs.IO
