@@ -1,0 +1,231 @@
+import Track4.Sp.Fn.Nauty.Top5
+
+/-!
+# `nauty()`: the `init_sg` call (sparse only; spNautyA, not a port)
+
+In the sparse image `dispatch.init = init_sg` (`dispatch_sparse` slot 9), so the `je 404b58` at
+`0x404611` is not taken and `nauty()` calls `init(g_arg, &g, canong_arg, &canong, lab, ptn,
+active, options, &initstatus, m, n)` through `call *%rax` (`0x404645`) with five stack arguments.
+
+* `gi473`: indices 473 to the `init_sg` entry: `initstatus = 0` (frame slot `l4c`), the statics
+  `canong = g = NULL`, `sub $8` and the five pushes (`n`, `m`, `&initstatus`, `options`, `active`)
+  into the cells at `sp - 184`, the register arguments, the return address `A 494` at `sp - 192`.
+* `gi494`: indices 494 to 511 after the call: `initstatus == 0` (`jne 404b30` not taken),
+  `g == NULL` (`je 404ed0` taken: `g = g_arg`), `canong == NULL` (`je 404b64` taken:
+  `canong = canong_arg`), `doschreier = 0`, `test n`. `init_sg` never writes `*gout`/`*hout`
+  (`InitSgC`), so the statics stay `NULL` across the call.
+-/
+
+open Kraken (Layout WellFormedLayout)
+open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
+open Std.ExtHashMap
+open Track4.Sp.IO (rip_addr)
+
+namespace Track4.Sp.Fn.NautyBody
+open Track4.Fn
+open Track4.Sp.NautyState Track4.Sp.NautyTop Track4.Sparse
+
+set_option maxRecDepth 100000
+set_option linter.unusedSimpArgs false
+
+theorem ni_pull4 {X Y Z P W : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ X ⋆ (Y ⋆ (Z ⋆ (P ⋆ W)))) :
+    m =⋆ P ⋆ (X ⋆ (Y ⋆ (Z ⋆ W))) := by
+  rw [sep_comm_l Z, sep_comm_l Y, sep_comm_l X] at h; exact h
+
+theorem ni_pull5 {X Y Z U P W : Mem 64 → Prop} {m : Mem 64}
+    (h : m =⋆ X ⋆ (Y ⋆ (Z ⋆ (U ⋆ (P ⋆ W))))) : m =⋆ P ⋆ (X ⋆ (Y ⋆ (Z ⋆ (U ⋆ W)))) := by
+  rw [sep_comm_l U, sep_comm_l Z, sep_comm_l Y, sep_comm_l X] at h; exact h
+
+theorem ni_push4 {X Y Z P W : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ P ⋆ (X ⋆ (Y ⋆ (Z ⋆ W)))) :
+    m =⋆ X ⋆ (Y ⋆ (Z ⋆ (P ⋆ W))) := by
+  rw [sep_comm_l Z, sep_comm_l Y, sep_comm_l X]; exact h
+
+section
+attribute [local instance] chunk025_layout
+use_sp_nauty_avx
+
+set_option maxHeartbeats 2000000 in
+theorem gi473 (s : MachineData) (b : NautyF → Int) (fv : FrF → Int) (Q : Mem 64 → Prop)
+    (sp : BitVec 64) (vs : Nat → Int)
+    (hm : s.dmem =⋆ nautyR.At b ⋆ ((frR (sp - 136)).At fv ⋆ (Owned 8 (sp - 144) ⋆
+      (CellsAt 8 (sp - 184) vs 5 ⋆ (Owned 8 (sp - 192) ⋆ Q)))))
+    (hsp : s.regs.rsp.toBitVec = sp - 136) (hdi : b .dInit = initA) :
+    Eventually (step1 chunk025.toExecutable) (fun st =>
+      st.pc = Int64.ofInt Track4.SparseDispatch.initSgA ∧
+      st.data.regs.rsp.toBitVec = sp - 192 ∧ st.data.df = s.df ∧ SavedRegs s st.data ∧
+      st.data.rom = s.rom ∧
+      st.data.regs.rdi.toBitVec = BitVec.ofInt 64 (fv .l18) ∧
+      st.data.regs.rsi.toBitVec = 0x4342d0#64 ∧ st.data.regs.rdx.toBitVec = s.regs.r15.toBitVec ∧
+      st.data.regs.rcx.toBitVec = 0x4342c8#64 ∧ st.data.regs.r8.toBitVec = s.regs.rbp.toBitVec ∧
+      st.data.regs.r9.toBitVec = s.regs.rbx.toBitVec ∧
+      ∃ x0 x2 : Int, BitVec.ofInt 64 x0 = BitVec.ofInt 64 (b .active) ∧
+        BitVec.ofInt 64 x2 = sp - 60 ∧
+        (st.data.dmem =⋆ RetCell (A 494) (sp - 192) ⋆ (CellsAt 8 (sp - 184)
+          (upd (upd (upd (upd (upd vs 4 s.regs.r8.toBitVec.toInt) 3 s.regs.r9.toBitVec.toInt) 2 x2)
+            1 s.regs.r14.toBitVec.toInt) 0 x0) 5 ⋆
+          (nautyR.At (setF (setF b .canong 0) .g 0) ⋆ ((frR (sp - 136)).At (setF fv .l4c 0) ⋆
+            (Owned 8 (sp - 144) ⋆ Q)))))) ⟨s, A 473⟩ := by
+  have h1 := nautyR.load hm .dInit
+  rw [hdi] at h1
+  sym =>
+  kstep 2
+  case h_mem => tactic => exact sep_at_eq h1 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rw [show BitVec.ofInt 64 (Int.ofBytes (Int.toBytes (nautyR.width NautyF.dInit) initA)) = 0x409420#64
+    by decide]
+  have hf := frame_load (sep_swap hm) .l4c
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq hf (by naddrs hsp)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  generalize hd1 : Mem.storeInt s.dmem _ _ _ = dm1
+  have hn1 := slot_st (sep_swap hm) .l4c hd1 (by naddrs hsp) rfl
+  clear hd1
+  have hn1 := sep_swap hn1
+  have h2 := nautyR.load hn1 .canong
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h2 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  generalize hd2 : Mem.storeInt dm1 _ _ _ = dm2
+  have hn2 := nr_st .canong hn1 hd2 (by aval) rfl
+  clear hd2
+  have h3 := nautyR.load hn2 .g
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq h3 (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  generalize hd3 : Mem.storeInt dm2 _ _ _ = dm3
+  have hn3 := nr_st .g hn2 hd3 (by aval) rfl
+  clear hd3
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vt _
+  have hvt : vt = 0x409420#64 := by
+    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, BitVec.and_self]
+  clear_value vt; subst hvt
+  simp only [show ((0x409420#64) == BitVec.zero 64) = false from rfl, Bool.not_false,
+    Bool.false_eq_true, ↓reduceIte]
+  sym =>
+  kstep 0
+  kstep 3
+  tactic =>
+  rename_i vr _
+  have hvr : vr = sp - 144 := by
+    simp (config := { zetaDelta := true }) only [vr, hsp]; bv_omega
+  clear_value vr; subst hvr
+  obtain ⟨F4, hc4⟩ := CellsAt.load (ni_pull4 hn3) (i := 4) (by decide)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq hc4 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i r4
+  have hr4 : r4 = cellAddr 8 (sp - 184) 4 := by
+    simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r4; subst hr4
+  have hm4 := CellsAt.store (ni_pull4 hn3) (i := 4) (by decide) s.regs.r8.toBitVec.toInt
+  clear hc4 hn3
+  obtain ⟨F3, hc3⟩ := CellsAt.load hm4 (i := 3) (by decide)
+  sym =>
+  kstep 2
+  case h_mem => tactic =>
+    exact sep_at_eq hc3 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i r3
+  have hr3 : r3 = cellAddr 8 (sp - 184) 3 := by
+    simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r3; subst hr3
+  have hm5 := CellsAt.store hm4 (i := 3) (by decide) s.regs.r9.toBitVec.toInt
+  clear hc3 hm4
+  obtain ⟨F2, hc2⟩ := CellsAt.load hm5 (i := 2) (by decide)
+  sym =>
+  kstep 3
+  case h_mem => tactic =>
+    exact sep_at_eq hc2 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i r2
+  have hr2 : r2 = cellAddr 8 (sp - 184) 2 := by
+    simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r2; subst hr2
+  generalize hd6 : Mem.storeInt _ (cellAddr 8 (sp - 184) 2) 8 _ = dm6
+  have hm6 := hd6 ▸ CellsAt.store hm5 (i := 2) (by decide) _
+  clear hc2 hm5 hd6
+  obtain ⟨F1, hc1⟩ := CellsAt.load hm6 (i := 1) (by decide)
+  sym =>
+  kstep 2
+  case h_mem => tactic =>
+    exact sep_at_eq hc1 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i r1
+  have hr1 : r1 = cellAddr 8 (sp - 184) 1 := by
+    simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r1; subst hr1
+  have hm7 := CellsAt.store hm6 (i := 1) (by decide) s.regs.r14.toBitVec.toInt
+  clear hc1 hm6
+  have ha := nautyR.load (sep_swap hm7) .active
+  obtain ⟨F0, hc0⟩ := CellsAt.load hm7 (i := 0) (by decide)
+  sym =>
+  kstep 1
+  case h_mem => tactic => exact sep_at_eq ha (by aval)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  case h_mem => tactic =>
+    exact sep_at_eq hc0 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i r0
+  have hr0 : r0 = cellAddr 8 (sp - 184) 0 := by
+    simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r0; subst hr0
+  have hm8 := CellsAt.store hm7 (i := 0) (by decide)
+    (BitVec.ofInt 64 (Int.ofBytes (Int.toBytes (nautyR.width NautyF.active)
+      (setF (setF b NautyF.canong 0) NautyF.g 0 NautyF.active)))).toInt
+  clear hc0 hm7 ha
+  have hl := frame_load (pull3 hm8) .l18
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq hl (by naddrs cellAddr)
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  obtain ⟨bs, hbs, hm9⟩ := Owned.elim (ni_pull5 hm8)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq hm9 (by simp (config := { zetaDelta := true }) only [cellAddr] <;> bv_omega)
+  case h_len => exact hbs
+  kstep 0
+  tactic =>
+  rename_i r
+  have hr' : r = sp - 192 := by simp (config := { zetaDelta := true }) only [cellAddr]; bv_omega
+  clear_value r; subst hr'
+  have hmf := Mem.storeInt_sep _ 8 bs _ _ ⟨hm9, hbs⟩ (A 494).toBitVec.toInt
+  refine .done _ ⟨(by show Int64.ofBitVec 4232224#64 = Int64.ofInt 0x409420; decide), rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, rfl, rfl, rfl,
+    rfl, _, _, ?_, ?_, hmf⟩
+  · rw [setF_ne _ _ (by decide), show FrF.width .l18 = 8 from rfl, ofInt_ofBytes_toBytes 64 8 rfl]
+  · rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide), show nautyR.width .active = 8 from rfl,
+      ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_toInt]
+  · naddrs cellAddr
+end
+end Track4.Sp.Fn.NautyBody
