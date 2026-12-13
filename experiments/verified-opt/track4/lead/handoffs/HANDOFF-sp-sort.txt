@@ -85,3 +85,46 @@ PITFALLS SEEN: after `kstep 1` on cmp, `rename_i v _` (value, then status); prov
  shown as <Lxxxx>), sortints.dis / sortindirect.dis.
 Axioms: not audited yet (sorry present in big_spec only).
 Axioms (spSort): small_spec, entry_eq, post_of_indirect (both files), SortFrame.entry_mem/ret_mem, chunk044_eq: only propext/Classical.choice/Quot.sound.
+
+=== spSortB handoff (2026-12-13), continuing spSort. Scratch ~/track4-scratch/spSort (built: SortMath, SortMathPart, SortFrameMem, Sortindirect.Inv) ===
+NEW FILES (all under experiments/verified-opt/track4/proof/Track4/Sp/Fn/; first four in ready.log, no sorry):
+ SortMath.lean (ns Track4.Sp.Fn.SortMath, imports only NautyVerified.Spec.SparseInts): iterF_yield/iterF_done; cost stk = Σ(2 len-1);
+   SInv; Deep len stk (top first: p.2 * 2^|rest| ≤ len) with Deep.length_lt (len<2^31 ∧ entries>1 ⇒ |stk| ≤ 30 < 40: THE STACK
+   DEPTH FACT), children_deep, children_cost (needs 2≤size), children_inv, bodyS_ins/part/nil;
+   Outer N lo hi len y fin a stk := ∃F, (iterF (bodyS y) F (a,stk)).1 = fin ∧ cost stk < F ∧ SInv ∧ Deep;
+   outer_init (from indirect_eq), outer_nil (stack empty ⇒ a = fin), outer_bounds, outer_ins (size<11), outer_part (11≤size).
+ SortMathPart.lean: partition loop cut at the scan heads, model cursors (c,d exclusive; C's xc = x0+4(c-1)):
+   contL y v len g f x a b c d (inside left scan, f = left-scan fuel, g = bodyP fuel), contR y v len g x a b c d f (inside right scan).
+   passes_unfold: iterF (bodyP y v len) (g+1) (x,a,b,c,d) = contL .. (g+1) len x a b c d; passes_stop (c ≤ b ⇒ = state).
+   contL_lt / contL_eq (b<c; consume fuel f+1→f; eq swaps a,b) / contL_gt (key>v ⇒ contR .. len) / contL_stop (c≤b ⇒ contR);
+   contR_gt / contR_eq (swap c-1,d-1) / contR_lt (key<v ⇒ iterF bodyP (g-1) (swap b (c-1), a, b+1, c-1, d)) / contR_stop (c≤b ⇒ (x,a,b,c,d)).
+   Machine invariant to use: at L4079b0 (left head) T = contL g f x a b c d ∧ c-b ≤ f ∧ c-b < g; at L407db9 (right head)
+   T = contR g x a b c d f ∧ c-b ≤ f ∧ c-b < g (g ≥ 2 when b<c); T := iterF bodyP (nn+1) (a,s0,s0,s0+nn,s0+nn) (partition_eq).
+   swapRun_succ/zero/add/size, swapRun_get (blocks disjoint ⇒ pointwise) — the SSE 4-wide/2-wide chunks are taken only when
+   |xh-x0| ≥ 16 bytes (alias test), so chunk = swapRun of 4 (resp. 2) by swapRun_get on that chunk, whole run by swapRun_add.
+   NOTE sortindirect's runs are real swaps (movdqu both ways); sortints copies `*xl=*xh; *xh=v` — needs Cuts.left_eq (= v) to
+   equal swapRun; both runs' regions are always disjoint (C argument in the template: xb+s ≤ xd+1 ≤ x0+nn-s).
+ SortFrameMem.lean (ns SortFrame): entA r k = r-0x2b8+16k; slot_load, ret_load, slots_regs (SortFrame.SavedOk), fr_rest
+   (Fr .. (Q ⋆ Rest) = Q ⋆ Fr .. Rest), upd_same, fr_ent, stk_len_load/stk_len_store (at entA r k + 8, 4 bytes),
+   stk_addr_load/stk_addr_store (entA r k, 8 bytes). ac_rfl on Fr terms with StkAt may time out: use sep_assoc/sep_comm_l.
+ Sortindirect/Inv.lean (ns Sortindirect): Done (MOVED here from Sortindirect.lean, which now imports Inv), Par (t p X start len q Y R ra),
+   Par.Out, Par.Ok (the pre's bounds), StkOk p A L stk (entry i = stk.reverse[i]!: ofInt 64 (A i) = p+4 s_i, L i = len_i),
+   Base P a A L s (∃ vs l0 l1 l2, SavedOk ∧ rsp = r-0x250 ∧ df=false ∧ r12 = q ∧ dmem =⋆ Fr r vs l0 l1 l2 A L ra (CellsAt X(a) ⋆ (CellsAt Y ⋆ R))),
+   AtDisp (idx 18 if nn>10 else 250; r13 = p+4s0, r15d = nn, r9d = |rest|, r14d = |rest|+1, A |rest| = x0),
+   AtNext (idx 330 L407d81, r9d = |stk|), AtPop (idx 244 L407c38, rax = |rest|, r14d = |rest|+1, r15d = nn, whole stk in array).
+   Block contracts (Props): EntryB, NextB, PopB, InsB, PartB; loop_of_blocks (strong induction on cost), big_of_blocks.
+   => big_spec P = big_of_blocks P (entry) (next) (pop) (ins) (part) hcall hrdi hrsi hrdx hl, with P := ⟨t,p,X,start,len,q,Y,R,ra⟩.
+   The block theorems may assume P.Ok (pass it from big_spec's hypotheses).
+ Sortindirect/Next.lean (ONE sorry): next_exit PROVED (empty stack: test/je/add rsp/6 pops/ret → Done via outer_nil+ret_mem;
+   pattern: `have hc : (0#32 == BitVec.zero 32) = true := by decide; simp only [hc, ↓reduceIte]` — `rw [if_pos]` FAILS here).
+   next_pop (hok : P.Ok) WIP: proved up to the 32-bit `lea -0x1(%r9),%eax` (je not taken via hc=false); remaining: normalise the
+   lea value (kernel pitfall: generalize), mov/cltq/shl, load r15d via stk_len_load at k=|rest|, jmp; then NextB from next_exit/next_pop
+   by cases stk.
+TODO (in order): next_pop + NextB; PopB (L407c38: shl rax; r9d = r14-1; r13 = stack[rax].addr (stk_addr_load); cmp $0xa,r15d; jg);
+ InsB (L407c4f..L407d7b, unrolled 8 levels, exits L407ef0/L407f80/L407d72; model insertion_eq/insStep/shift; per-i invariant at
+ L407c68 with rdx = i-1, rdi = x0+4i, r15d = nn-1); EntryB (prologue idx 0..17: pushes via SortFrame.entry_mem, stack[0] = (x,n) at
+ -0x68/-0x60(rsp), r14=1, r9=0); PartB split by region: Pivot (idx 18..42 + 372..471: median-of-3 / median-of-9 via cmov; values
+ < 2^31 so signed cmp = Nat cmp; result = pivot a Y s0 nn), Scan (L4079b0/L407db9 heads, exit L4079e2, contL/contR lemmas),
+ LeftRun (idx 66..147 + 501..514 + 530..533), RightRun (147..223 + 488..500 + 526..529), Push (223..249 + 414..436 + 472..484).
+ Then the same for sortints (same structure; keys = values, Yid; copy semantics in the runs). Then SortStmt: drop/alias the two
+ sorry placeholders. Axioms of finished pieces not audited yet (next_exit, SortMath*: no tactics beyond simp/omega/grind/decide).
