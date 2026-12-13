@@ -242,6 +242,55 @@ theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_e
     exact hQ E0 le pos len (cursor_ne_nil hc (by omega)) (At.e0 ⟨σ, hrun, hok, hc⟩) (by omega) hPL
       fun _ _ _ _ => rfl
 
+theorem Post.after_after (Q : Post) (a b : trace) : (Q.after a).after b = Q.after (a ++ b) := by
+  cases Q
+  simp only [Post.after, trace_append_assoc]
+
+theorem Post.after_nil (Q : Post) : Q.after E0 = Q := by
+  cases Q
+  simp only [Post.after, E0_append]
+
+/-- `pos++`. -/
+theorem wp_incr {f : function} {Q : Post} {le : temp_env} {m : mem} {p : Nat}
+    (hp : PTree.get R.pos le = some (.Vlong (lr p)))
+    (hQ : Q.normal E0 empty_env (PTree.set R.pos (.Vlong (lr (p + 1 : Nat))) le) m) :
+    Wp Statement.xi ge f incr Q empty_env le m := by
+  rdx [hp]
+  simpa using hQ
+
+/-- The next byte: refill if needed, then `c = nv_inbuf[pos]`; `X` follows. -/
+theorem wp_fetch (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
+    {fl t1 t2 : ident} (h1p : t1 ≠ R.pos) (h1l : t1 ≠ R.len) (h2c : t2 ≠ R.c) (h2p : t2 ≠ R.pos)
+    (h2l : t2 ≠ R.len) {X : statement}
+    {σ0 : InState} {t0 : trace} {pos len b : Nat} {rem : List Nat}
+    (hA : At ib σ0 t0 pos len (b :: rem)) (hPL : PL le pos len)
+    (hX : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) (pos' + 1) len' rem → PL le' pos' len' →
+      PTree.get R.c le' = some (.Vint (ir b)) → b < 256 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ t1 → x ≠ t2 → PTree.get x le' = PTree.get x le) →
+      Wp Statement.xi ge f X (Q.after tr) empty_env le' m) :
+    Wp Statement.xi ge f (.Ssequence (refill sr fl ib t1) (.Ssequence (load ib t2) X)) Q empty_env le m := by
+  apply wp_seq
+  refine wp_refill E h1p h1l hA (List.cons_ne_nil _ _) hPL ?_
+  intro tr1 le1 pos1 len1 hA1 hlt1 hPL1 hfr1
+  simp only [seqPost]
+  obtain ⟨σ1, hrun1, hok1, hc1⟩ := hA1
+  obtain ⟨hcell, hb, hc2⟩ := cursor_load hc1 hlt1
+  have hl1 := hc1.le
+  have hnv : nvCap = 32768 := rfl
+  apply wp_seq
+  refine wp_load E h2c (pos := pos1) (by omega) hb hPL1.1 ?_
+  intro le2 hc2' hfr2
+  simp only [seqPost, Post.after_after]
+  refine hX _ le2 pos1 len1 ⟨σ1, ?_, ?_, hc2⟩ ⟨?_, ?_⟩ hc2' hb ?_
+  · have := inRunS_append_of hrun1 (inRunS_byte (by omega) hcell)
+    exact (List.append_assoc t0 tr1 [byteEv ib pos1 b]) ▸ this
+  · have := hok1.append (sysOK_byte ib pos1 b)
+    exact (List.append_assoc t0 tr1 [byteEv ib pos1 b]) ▸ this
+  · rw [hfr2 _ (by decide) h2p.symm]; exact hPL1.1
+  · rw [hfr2 _ (by decide) h2l.symm]; exact hPL1.2
+  · intro x hx1 hx2 hx3 hx4 hx5
+    rw [hfr2 x hx3 hx5, hfr1 x hx1 hx2 hx4]
+
 end
 
 end NautyVerified.Proofs.IO
