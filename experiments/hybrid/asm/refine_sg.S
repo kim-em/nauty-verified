@@ -442,6 +442,9 @@ refine_sg_pure:
     je .Lndeq1
     cmpl %r14d, %ebx
     je .Lndeq2
+    cmpl %r13d, %ebx
+    jl .Lndlt1                          /* w3 < w1 (before w3 < w2, as the C) */
+    cmpl %r14d, %ebx
     jl .Lndlt
 .Lndc:
     incl %ecx
@@ -449,8 +452,6 @@ refine_sg_pure:
     jg .Lndl
     jmp .Lndend
 .Lndlt:
-    cmpl %r13d, %ebx
-    jl .Lndlt1
     /* w3 < w2: lab[j] = lab[v2]; lab[v2] = lj; v3 = v2+1; w2 = w3 */
     movl (%r8,%rdx,4), %edi
     movl %edi, (%r8,%rcx,4)
