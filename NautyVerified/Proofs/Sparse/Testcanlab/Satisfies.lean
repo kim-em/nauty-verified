@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Sparse.Testcanlab.Row
 import NautyVerified.Proofs.Sparse.Prep
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Sparse.DynInt
 
 /-!
 # `testcanlab_sg` meets its specification
@@ -160,9 +161,8 @@ theorem testcanlab_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (so
     have hnV : PTree.get id.n leV = some (.Vint (ir n)) := by
       simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss]
     wp_step
-    refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work1Sz find_work1 rfl hDW hnV hn31
-      (show 4 * n < 2 ^ 62 by omega) ?_
-    intro le1 m1 capW1 bW1 hDW1 hnW hu1 hor1 hg1 ho1
+    refine wp_dynInt find_work1Sz find_work1 hDW hIW hnV hn31 (show 4 * n < 2 ^ 62 by omega) ?_
+    intro le1 m1 capW1 bW1 hDW1 hnW hu1 hor1 hIW1 hg1 ho1
     have hvV : Mem.valid_block m Block.vmark1Val := Alloc.valid_of_access hM.valW
     have hv1 : Mem.valid_block m Block.vmark1 := Alloc.valid_of_access hM.dyn.bpW
     have hvS : Mem.valid_block m Block.vmark1Sz := Alloc.valid_of_access hM.dyn.bsW
@@ -221,14 +221,16 @@ theorem testcanlab_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (so
     have eB : ∀ z, z = bl → Ext bsg bv bd be bc cbv cbd cbe bl bs z := by intro z h; simp [Ext, h]
     have hlarr2 := tr (eB bl rfl) hlarr
     have hget1 : ∀ x, x ≠ idOf 703 → x ≠ idOf 704 → PTree.get x le1 = PTree.get x leV := ho1
-    obtain ⟨wv, hwarr⟩ := Alloc.malloced_array (hDW2.mal hcW1) .Mint32 4 rfl rfl n (by omega)
+    have hIW2 : IntsOk m2 capW1 bW1 := hIW1.unch hu2 hbW1M
+    obtain ⟨wv, hwarr⟩ := hIW2.head hnW
     have hblW : bl ≠ bW1 := (hext bl (eB bl rfl)).2.2.1
     wp_step
     refine wp_scatter (bl := bl) (lofs := lofs)
       (by rw [hget1 _ (by decide) (by decide)]
           simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss])
       hlarr2 hlsz hls hinj hsurj hnL hn31 (hDW2.ptr hcW1) hwarr hblW (hDW2.bne hcW1).2.symm ?_
-    intro le3 m3 hwarr3 hu3 hk3 hg3 ho3
+    intro le3 m3 hwarr3 hO3 hu3 hk3 hg3 ho3
+    have hIW3 : IntsOk m3 capW1 bW1 := hIW2.after hnW hwarr3 (fun _ _ => ⟨_, rfl⟩) hO3
     have hDW3 : Alloc.DynAt m3 Block.work1 Block.work1Sz 4 capW1 bW1 :=
       hDW2.keep hu3 (fun h => (hDW2.bne hcW1).2 h.symm) (fun h => (hDW2.bne hcW1).1 h.symm)
         (fun _ => hk3)
@@ -344,8 +346,7 @@ theorem testcanlab_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (so
         (((Alloc.Keep.unch hu1 (hext bs (by simp [Ext])).1).trans
           (Alloc.Keep.unch hu2 (hext bs (by simp [Ext])).2.1)).trans
           (Alloc.Keep.unch hu3 (fun h => (hext bs (by simp [Ext])).2.2.1 h))).trans hK',
-        -- TODO(work1 ints): `work1` holds `int`s up to its capacity after the call
-        sorry⟩
+        hIW3.unch hu' hbW1S⟩
       refine (((hu1.mono fun z hz => ?_).trans (hu2.mono fun z hz => ?_)).trans
         (hu3.mono fun z hz => ?_)).trans (hu'.mono fun z hz => ?_)
       · rcases hz with h | h | h | h

@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Sparse.Updatecan.Row
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Sparse.DynInt
 import NautyVerified.Proofs.Sparse.Prep
 
 /-!
@@ -359,9 +360,8 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
     have hnV : PTree.get id.n leV = some (.Vint (ir n)) := by
       simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss]
     wp_step
-    refine Alloc.wp_dynalloc1 (E := NautyEnv.sparse) find_work1Sz find_work1 rfl hDW hnV hn31
-      (show 4 * n < 2 ^ 62 by omega) ?_
-    intro le1 m1 capW1 bW1 hDW1 hnW hu1 hor1 hg1 ho1
+    refine wp_dynInt find_work1Sz find_work1 hDW hIW hnV hn31 (show 4 * n < 2 ^ 62 by omega) ?_
+    intro le1 m1 capW1 bW1 hDW1 hnW hu1 hor1 hIW1 hg1 ho1
     have hcW1 : 0 < capW1 := by omega
     have hvW : Mem.valid_block m Block.work1 := Alloc.valid_of_access hDW.bpW
     have hext : ∀ z, Rd bsg bv bd be bl z ∨ Wr bc cbv cbd cbe R.neighbors.size z →
@@ -407,7 +407,8 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
         ArrayAt m3 chunk z base vals k := fun hz hzc h =>
       (h.unch hu1 (hext _ hz).1).unch hu23 hzc
     have hRd : ∀ z, Rd bsg bv bd be bl z → z ≠ bc := fun z hz h => hWR bc (.inl rfl) (h ▸ hz)
-    obtain ⟨wv, hwarr⟩ := Alloc.malloced_array (hDW3.mal hcW1) .Mint32 4 rfl rfl n (by omega)
+    have hIW3 : IntsOk m3 capW1 bW1 := hIW1.unch hu23 (fun h => hbcW1 h.symm)
+    obtain ⟨wv, hwarr⟩ := hIW3.head hnW
     have hlarr3 := tr (.inl (.inr (.inr (.inr (.inr rfl))))) (hRd bl (.inr (.inr (.inr (.inr rfl))))) hlarr
     wp_step
     refine Testcanlab.wp_scatter (f := F) (bl := bl) (lofs := lofs)
@@ -415,7 +416,8 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
           simp (config := {decide := true}) only [leV, le0, entryTemps, temps_gso, temps_gss])
       hlarr3 hlsz hls hinj hsurj hnL hn31 (hDW3.ptr hcW1) hwarr
       (hext bl (.inl (.inr (.inr (.inr (.inr rfl)))))).2 (hDW3.bne hcW1).2.symm ?_
-    intro le4 m4 hwarr4 hu4 hk4 hg4 ho4
+    intro le4 m4 hwarr4 hO4 hu4 hk4 hg4 ho4
+    have hIW4 : IntsOk m4 capW1 bW1 := hIW3.after hnW hwarr4 (fun _ _ => ⟨_, rfl⟩) hO4
     let g := Graph.ofGraph G
     have hget4 : ∀ x, x ≠ id.i → x ≠ idOf 703 → x ≠ idOf 704 → PTree.get x le4 = PTree.get x leV :=
       fun x h1 h2 h3 => by rw [ho4 x h1, hget1 x h2 h3]
@@ -604,8 +606,7 @@ theorem updatecan_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sof
             (Alloc.Keep.unch hu4 hbcW1)).trans (Alloc.Keep.unch hu' hbcS)),
           kc (.inl rfl) (fun h => hbc1 h.symm) hK1, kc (.inr (.inl rfl)) (fun h => hbc2 h.symm) hK2,
           fun hN => kc (.inr (.inr ⟨hN, rfl⟩)) (fun h => hbc3 hN h.symm) (hK3 hN),
-          -- TODO(work1 ints): `work1` holds `int`s up to its capacity after the call
-          sorry⟩
+          hIW4.unch hu' fun h => (hWS _ h).2.2 rfl⟩
         refine (((hu1.mono fun z hz => ?_).trans (hu23.mono fun z hz => .inl (.inl hz))).trans
           (hu4.mono fun z hz => ?_)).trans (hu'.mono fun z hz => .inl (.inr hz))
         · rcases hz with h | h | h | h

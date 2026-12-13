@@ -82,26 +82,26 @@ theorem wp_scatter {f : function} {n : Nat} {Q : Post} {le : temp_env} {m : mem}
     (hwp : Mem.load .Mint64 m Block.work1 (zOfInt 0) = some (.Vptr bW Ptrofs.zero))
     (hwarr : ArrayAt m .Mint32 bW 0 vals n) (hbl : bl ≠ bW) (hbw : Block.work1 ≠ bW)
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bW 0 (fun p => .Vint (ir (((inverse n lab)[p]! : Nat) : Int))) n →
-      Unch m m' (· = bW) → Alloc.Keep m m' bW → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Outside m m' bW 0 (4 * n) → Unch m m' (· = bW) → Alloc.Keep m m' bW → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge f (iloop scatter) Q empty_env le m := by
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => k ≤ n ∧
     PTree.get id.i le' = some (.Vint (ir k)) ∧ PTree.get id.n le' = some (.Vint (ir n)) ∧
-    ArrayAt m' .Mint32 bW 0 (written lab n vals k) n ∧ Unch m m' (· = bW) ∧
+    ArrayAt m' .Mint32 bW 0 (written lab n vals k) n ∧ Outside m m' bW 0 (4 * n) ∧ Unch m m' (· = bW) ∧
     Alloc.Keep m m' bW ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     PTree.get id.i le' = some (.Vint (ir k)) ∧ k < n ∧ PTree.get id.n le' = some (.Vint (ir n)) ∧
-    ArrayAt m' .Mint32 bW 0 (written lab n vals (k + 1)) n ∧ Unch m m' (· = bW) ∧
+    ArrayAt m' .Mint32 bW 0 (written lab n vals (k + 1)) n ∧ Outside m m' bW 0 (4 * n) ∧ Unch m m' (· = bW) ∧
     Alloc.Keep m m' bW ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   refine wp_forLoop id.i id.n _ n hn Inv Mid ?_ ?_ ?_ ?_ ?_
   · rintro k le' m' ⟨hk, hi, hn', -⟩
     exact ⟨hk, hi, hn'⟩
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hnv,
-      hwarr.congr fun p _ => by simp [written], Unch.refl _ _, Alloc.Keep.refl _ _, fun _ h => h,
+      hwarr.congr fun p _ => by simp [written], Outside.refl _ _ _ _, Unch.refl _ _, Alloc.Keep.refl _ _, fun _ h => h,
       fun x hx => temps_gso _ _ hx⟩
-  · rintro k le' m' hk ⟨-, hi, hn', harr, hu, hkp, hg, ho⟩
+  · rintro k le' m' hk ⟨-, hi, hn', harr, hO, hu, hkp, hg, ho⟩
     have hlk := hls k hk
     have hlarr' := hlarr.unch hu hbl
     have hl' : PTree.get id.lab le' = some (.Vptr bl lofs) := by
@@ -109,20 +109,21 @@ theorem wp_scatter {f : function} {n : Nat} {Q : Post} {le : temp_env} {m : mem}
     have hwp' : Mem.load .Mint64 m' Block.work1 (zOfInt 0) = some (.Vptr bW Ptrofs.zero) := by
       rw [hu.load _ _ _ hbw]; exact hwp
     wp_step; wp_step
-    refine wp_idx_store (chunk := .Mint32) (bo := bW) (ofs := Ptrofs.zero) harr hn (eval_work1 hwp')
+    refine wp_idx_store_out (chunk := .Mint32) (bo := bW) (ofs := Ptrofs.zero) harr hn
+      (lo := 0) (hi := 4 * n) (by simp) (by simp [show csize .Mint32 = 4 from rfl]) (eval_work1 hwp')
       rfl rfl rfl (iat id.lab (tv id.i)) lab[k]! hlk
       (eval_tidx hlarr' hn hl' rfl rfl (tv id.i) k hk hi rfl) rfl (tv id.i) tint rfl
       (.Vint (ir k)) (.Vint (ir k)) hi rfl rfl ?_
-    intro m'' harr'' hu' hk' hg'
-    refine ⟨by simp, hi, hk, hn', ?_, hu.trans hu', hkp.trans hk', fun z h => hg' _ (hg _ h), ho⟩
+    intro m'' harr'' hO' hu' hk' hg'
+    refine ⟨by simp, hi, hk, hn', ?_, hO.trans hO', hu.trans hu', hkp.trans hk', fun z h => hg' _ (hg _ h), ho⟩
     rw [← written_succ lab n vals k hk hsz hls hinj]
     exact harr''
-  · rintro k le' m' ⟨hi, hk, hn', harr, hu, hkp, hg, ho⟩
+  · rintro k le' m' ⟨hi, hk, hn', harr, hO, hu, hkp, hg, ho⟩
     exact ⟨hi, by omega, temps_gss _ _ _,
-      by rw [temps_gso _ _ (by decide)]; exact hn', harr, hu, hkp, hg,
+      by rw [temps_gso _ _ (by decide)]; exact hn', harr, hO, hu, hkp, hg,
       fun x hx => by rw [temps_gso _ _ hx, ho x hx]⟩
-  · rintro le' m' ⟨-, -, -, harr, hu, hkp, hg, ho⟩
-    refine hQ le' m' (harr.congr fun p hp => ?_) hu hkp hg ho
+  · rintro le' m' ⟨-, -, -, harr, hO, hu, hkp, hg, ho⟩
+    refine hQ le' m' (harr.congr fun p hp => ?_) hO hu hkp hg ho
     obtain ⟨j, hj, he⟩ := hsurj p hp
     simp only [written]
     rw [ite_eq_left ⟨j, hj, he⟩]
