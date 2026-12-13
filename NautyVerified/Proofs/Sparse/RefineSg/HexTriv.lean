@@ -178,7 +178,8 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
         ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.1 +
           ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size = e + 1 ∧
         (∀ i, hits' i = hits i ∨ i < ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size) ∧
-        hit.size ≤ ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size
+        hit.size ≤ ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.2.size ∧
+        v2 ≤ ((List.range' j (e + 1 - j)).foldl (TpartStep vm stamp) (x, v2, hit)).2.1
   | 0, j, _, _, _, _, _, h1, h2, h3, _, _, _, _, _, _ => by omega
   | f + 1, j, lab, hits, v2, x, hit, h1, h2, h3, hxs, hl, hxb, hh, hhb, hc => by
     have hjn : j < n := by omega
@@ -193,11 +194,11 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
         TpartStep vm stamp (x, v2, hit) j = (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!, v21, hit1) ∧
         LR n lab1 (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!) ∧
         (∀ i < hit1.size, hits1 i = (hit1[i]! : Int)) ∧ (∀ i < hit1.size, hit1[i]! < n) ∧
-        v21 + hit1.size = j + 1 ∧ (∀ i, hits1 i = hits i ∨ i < hit1.size) ∧ hit.size ≤ hit1.size := by
+        v21 + hit1.size = j + 1 ∧ (∀ i, hits1 i = hits i ∨ i < hit1.size) ∧ hit.size ≤ hit1.size ∧ v2 ≤ v21 := by
       by_cases hm : vm[x[j]!]! = stamp
       · have hv : vm2 x[j]! = mv2 := (hvm _ hxj).mpr hm
         refine ⟨lab, upd hits hit.size (x[j]! : Int), v2, hit.push x[j]!, by simp [hv], ?_, by simpa [hm] using hl,
-          fun i hi => ?_, fun i hi => ?_, by simp; omega, fun i => ?_, by simp⟩
+          fun i hi => ?_, fun i hi => ?_, by simp; omega, fun i => ?_, by simp, Nat.le_refl _⟩
         · simp [NautyVerified.Proofs.Sparse.Refine.Trivial.partStep, hm]
         · simp only [Array.size_push] at hi
           rw [upd_apply]
@@ -213,10 +214,10 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
           · exact .inl rfl
       · have hv : ¬ vm2 x[j]! = mv2 := fun h => hm ((hvm _ hxj).mp h)
         refine ⟨upd lab v2 (x[j]! : Int), hits, v2 + 1, hit, by simp [hv], ?_, ?_, hh, hhb, by omega,
-          fun _ => .inl rfl, Nat.le_refl _⟩
+          fun _ => .inl rfl, Nat.le_refl _, by omega⟩
         · simp [NautyVerified.Proofs.Sparse.Refine.Trivial.partStep, hm]
         · rw [if_neg hm]; exact hl.set (by omega) _
-    obtain ⟨lab1, hits1, v21, hit1, q1, q2, q3, q4, q5, q6, q7, q8⟩ := hstep
+    obtain ⟨lab1, hits1, v21, hit1, q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hstep
     have hx1s : (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!).size = n := by split <;> simp [hxs]
     have hx1b : ∀ i < n, (if vm[x[j]!]! = stamp then x else x.set! v2 x[j]!)[i]! < n := by
       intro i hi
@@ -229,26 +230,28 @@ theorem trivScan_rep {P : Par} {ptn vm2 : Nat → Int} {mv2 : Int} {level stamp 
     by_cases hj : j < e
     · have hpj : pt[j]! > level := hin j hj h1
       rw [if_pos (by omega)]
-      obtain ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, r8, r9⟩ := trivScan_rep hlev hp hvm hen hin hend f (j + 1) lab1 hits1 v21
+      obtain ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, r8, r9, r10⟩ := trivScan_rep hlev hp hvm hen hin hend f (j + 1) lab1 hits1 v21
         _ hit1 (by omega) (by omega) (by omega) hx1s q3 hx1b q4 q5 q6
-      rw [show e + 1 - (j + 1) = e - j by omega] at r1 r2 r3 r4 r5 r6 r7 r8 r9
-      refine ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, fun i => ?_, by omega⟩
+      rw [show e + 1 - (j + 1) = e - j by omega] at r1 r2 r3 r4 r5 r6 r7 r8 r9 r10
+      refine ⟨lab', hits', r1, r2, r3, r4, r5, r6, r7, fun i => ?_, by omega, ?_⟩
       rcases r8 i with h | h
       · rcases q7 i with h' | h'
         · exact .inl (h.trans h')
         · exact .inr (by omega)
       · exact .inr h
+      · omega
     · have hje : j = e := by omega
       subst hje
       rw [if_neg (by omega)]
       simp only [Nat.sub_self, List.range'_zero, List.foldl_nil]
-      exact ⟨lab1, hits1, rfl, q3, hx1s, hx1b, q4, q5, by omega, q7, q8⟩
+      exact ⟨lab1, hits1, rfl, q3, hx1s, hx1b, q4, q5, by omega, q7, q8, q9⟩
 
 /-- The write-back of the marked vertices, in reverse. -/
 theorem trivBack_rep {hits : Nat → Int} {hit : Array Nat} (v2 : Nat) (hh : ∀ i < hit.size, hits i = (hit[i]! : Int))
     (hhb : ∀ i < hit.size, hit[i]! < n) :
     ∀ (m v3 : Nat) (lab cst : Nat → Int) (x starts : Array Nat), m ≤ hit.size → v3 + m ≤ n →
       x.size = n → LR n lab x → starts.size = n → (∀ v < n, cst v = (starts[v]! : Int)) →
+      (∀ i < n, x[i]! < n) →
       LR n (trivBack hits v2 m v3 (lab, cst)).1
           ((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).1 ∧
         ((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).1.size = n ∧
@@ -256,11 +259,11 @@ theorem trivBack_rep {hits : Nat → Int} {hit : Array Nat} (v2 : Nat) (hh : ∀
           (((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).2.1[v]! : Int)) ∧
         ((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).2.1.size = n ∧
         ((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).2.2 = v3 + m ∧
-        (∀ i < n, x[i]! < n → True)
-  | 0, v3, lab, cst, x, starts, _, _, hxs, hl, hss, hc => by
+        (∀ i < n, ((List.range' (hit.size - m) m).foldl (TrevStep v2 hit) (x, starts, v3)).1[i]! < n)
+  | 0, v3, lab, cst, x, starts, _, _, hxs, hl, hss, hc, hxb => by
     simp only [trivBack, List.range'_zero, List.foldl_nil]
-    exact ⟨hl, hxs, hc, hss, rfl, fun _ _ _ => trivial⟩
-  | m + 1, v3, lab, cst, x, starts, hm, hv, hxs, hl, hss, hc => by
+    exact ⟨hl, hxs, hc, hss, rfl, hxb⟩
+  | m + 1, v3, lab, cst, x, starts, hm, hv, hxs, hl, hss, hc, hxb => by
     simp only [trivBack, List.range'_succ, List.foldl_cons]
     have hidx : hit.size - 1 - (hit.size - (m + 1)) = m := by omega
     have hmn : hit[m]! < n := hhb m (by omega)
@@ -272,11 +275,15 @@ theorem trivBack_rep {hits : Nat → Int} {hit : Array Nat} (v2 : Nat) (hh : ∀
         rw [hcm, Int.toNat_natCast, upd_apply]
         by_cases e : v = hit[m]!
         · subst e; rw [if_pos rfl, getElem!_set!_eq _ _ (by omega)]
-        · rw [if_neg e, getElem!_set!_ne _ _ e, hc v hv'])
+        · rw [if_neg e, getElem!_set!_ne _ _ e, hc v hv']) (by
+        intro i hi
+        by_cases e : i = v3
+        · subst e; rw [getElem!_set!_eq _ _ (by omega)]; exact hmn
+        · rw [getElem!_set!_ne _ _ e]; exact hxb i hi)
     rw [show hit.size - m = hit.size - (m + 1) + 1 by omega] at this
     simp only [NautyVerified.Proofs.Sparse.Refine.Trivial.revStep, hidx]
-    obtain ⟨t1, t2, t3, t4, t5, -⟩ := this
-    exact ⟨t1, t2, t3, t4, by omega, fun _ _ _ => trivial⟩
+    obtain ⟨t1, t2, t3, t4, t5, t6⟩ := this
+    exact ⟨t1, t2, t3, t4, by omega, t6⟩
 
 /-! ## `cellT` with its two folds named -/
 
@@ -312,5 +319,154 @@ theorem cellT_tCell (level stamp first : Nat) (b : RefineSt n) :
   all_goals try (split <;> rename_i h5 <;> (try simp only [h5, ↓reduceIte, Bool.false_eq_true]))
   all_goals try (split <;> rename_i h6 <;> (try simp only [h6, ↓reduceIte, Bool.false_eq_true]))
   all_goals rfl
+
+/-- The C state just before `pushSmaller` in the cut branch of `trivCell`. -/
+def cutSt (P : Par) (s : St) (lab2 hits1 X : Nat → Int) (first k v2 : Nat) : St :=
+  { s with lab := lab2, ptn := upd s.ptn (v2 - 1) P.level, cst := X, hits := hits1, numcells := i32 (s.numcells + 1), longcode := mash (mash (mash s.longcode first) k) v2 }
+
+open Hex.GraphIso.Nauty.Sparse (CellQueue) in
+/-- The cut branch of one touched cell: the new cell is split off and the smaller half queued. -/
+theorem trivCut {P : Par} {s : St} {level : Nat} {b : RefineSt n} {first v2 k : Nat}
+    (lab2 hits1 X : Nat → Int) (y ST : Array Nat)
+    (hn : P.n = n) (hn30 : n < 2 ^ 30) (hM : n ≤ 64 * P.m) (hlev : P.level = (level : Int))
+    (hc : Corr P s b) (hps : b.ptn.size = n) (hl : ∀ i < n, lab2 i = (y[i]! : Int))
+    (hX : ∀ v < n, X v = (ST[v]! : Int)) (hfv : first < v2) (hv2n : v2 < n)
+    (hcut : b.ptn[v2 - 1]! > level) (hq : CellQueue b.ptn level b.active b.queue) (hnc : b.numcells ≤ 2 * n) :
+    ∃ s', pushSmaller P first v2 (v2 + k) (cutSt P s lab2 hits1 X first k v2) = some s' ∧
+      let b1 := (b.hash first).hash k
+      let b2 := ({ b1 with numcells := b1.numcells + 1, ptn := b1.ptn.set! (v2 - 1) level, cellend := (b1.cellend.set! first (v2 - 1)).set! v2 (v2 + k - 1) } : RefineSt n).hash v2
+      let B := if (decide (v2 - first ≤ v2 + k - v2) && !b.active.mem first) = true then { b2.push first with lab := y, cellstart := ST }
+        else { b2.push v2 with lab := y, cellstart := ST }
+      Corr P s' B ∧ CstRep s' B ∧
+      s'.vm1 = s.vm1 ∧ s'.mv1 = s.mv1 ∧ s'.vm2 = s.vm2 ∧ s'.mv2 = s.mv2 ∧ s'.hcl = s.hcl ∧ s'.stk = s.stk ∧
+      s'.hits = hits1 := by
+  have hfn : first < n := by omega
+  have hact : isElt s.active first = b.active.mem first := isElt_eq hc.active (by omega)
+  let S := cutSt P s lab2 hits1 X first k v2
+  let b1 := (b.hash first).hash k
+  let T : RefineSt n := { (({ b1 with numcells := b1.numcells + 1, ptn := b1.ptn.set! (v2 - 1) level, cellend := (b1.cellend.set! first (v2 - 1)).set! v2 (v2 + k - 1) } : RefineSt n).hash v2) with lab := y, cellstart := ST }
+  have hC : Corr P S T := by
+    refine ⟨hl, ?_, hc.active, hc.nactive, hc.queue, ?_, ?_⟩
+    · intro i hi
+      have := cst_set hc.ptn hps (x := v2 - 1) (by omega) level i hi
+      simp only [S, cutSt, T, RefineSt.hash]; rw [hlev]; exact this
+    · simp only [S, cutSt, T, RefineSt.hash]; rw [hc.numcells, i32_of (by omega) (by omega)]; push_cast; rfl
+    · simp only [S, cutSt, T, b1, RefineSt.hash, hc.longcode, mash_nat]
+  have hroom : ∀ x, x < n → b.active.mem x = false → enqueue P S x = some (enqSt S x) ∧ Corr P (enqSt S x) (T.push x) :=
+    fun x hx hf => enqueue_rep hC hn hx (queue_room hq hx hf)
+  unfold pushSmaller
+  rw [show (cutSt P s lab2 hits1 X first k v2).active = s.active from rfl, hact]
+  by_cases hD : v2 - first ≤ v2 + k - v2 ∧ b.active.mem first = false
+  · rw [if_pos (by simpa using hD)]
+    have hD' : (decide (v2 - first ≤ v2 + k - v2) && !b.active.mem first) = true := by
+      rw [hD.2]; simp only [Bool.not_false, Bool.and_true, decide_eq_true_eq]; exact hD.1
+    obtain ⟨e1, e2⟩ := hroom first hfn hD.2
+    refine ⟨_, e1, ?_⟩
+    simp only [hD']
+    exact ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · rw [if_neg (by simpa using hD)]
+    have hD' : ¬ (decide (v2 - first ≤ v2 + k - v2) && !b.active.mem first) = true := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']; exact hD
+    obtain ⟨e1, e2⟩ := hroom v2 hv2n (hq.fresh (by omega) hcut)
+    refine ⟨_, e1, ?_⟩
+    simp only [hD', if_false]
+    exact ⟨e2, hX, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+open Hex.GraphIso.Nauty (IsCell) in
+open Hex.GraphIso.Nauty.Sparse (CellQueue perm_bound) in
+/-- One touched cell of the trivial pass. -/
+theorem trivCell_rep {P : Par} {s : St} {level stamp : Nat} {b : RefineSt n} {first : Nat}
+    (hn : P.n = n) (hn30 : n < 2 ^ 30) (hM : n ≤ 64 * P.m) (hlev : P.level = (level : Int))
+    (hc : Corr P s b) (hcs : CstRep s b) (hvm : ∀ v < n, (s.vm2 v = s.mv2 ↔ b.vmarks[v]! = stamp))
+    (hp : b.lab.toList.Perm (List.range n)) (hss : b.cellstart.size = n) (hps : b.ptn.size = n)
+    (hcell : IsCell b.ptn level first (b.cellend[first]! + 1 - first)) (hf : first < b.cellend[first]!)
+    (hb : b.cellend[first]! < n) (hq : CellQueue b.ptn level b.active b.queue) (hnc : b.numcells ≤ 2 * n) :
+    ∃ s', trivCell P first s = some s' ∧
+      Corr P s' (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b) ∧
+      CstRep s' (NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b) ∧
+      s'.vm1 = s.vm1 ∧ s'.mv1 = s.mv1 ∧ s'.vm2 = s.vm2 ∧ s'.mv2 = s.mv2 ∧ s'.hcl = s.hcl ∧ s'.stk = s.stk ∧
+      (∀ i, s'.hits i = s.hits i ∨ (0 ≤ s'.hits i ∧ s'.hits i < n)) := by
+  have hls : b.lab.size = n := by simpa using hp.length_eq
+  have hlb : ∀ i < n, b.lab[i]! < n := fun i hi => perm_bound hp hi
+  have hin : ∀ q, q < b.cellend[first]! → first ≤ q → b.ptn[q]! > level :=
+    fun q h1 h2 => hcell.2.2.1 q h2 (by omega)
+  have hend : b.ptn[b.cellend[first]!]! ≤ level := by
+    have := hcell.2.2.2
+    rwa [show first + (b.cellend[first]! + 1 - first) - 1 = b.cellend[first]! by omega] at this
+  obtain ⟨lab1, hits1, r1, r2, r3, r4, r5, r6, r7, r8, -, r10⟩ := trivScan_rep (j0 := first) hlev hc.ptn hvm hb hin hend
+    (P.n - first) first s.lab s.hits first b.lab #[] (Nat.le_refl _) (by omega) (by omega) hls hc.lab hlb
+    (fun i hi => by simp at hi) (fun i hi => by simp at hi) (by simp)
+  simp only [Array.size_empty] at r1
+  rw [cellT_tCell]
+  generalize hP0 : (List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[]) = P0 at r1 r2 r3 r4 r5 r6 r7 r8 r10
+  obtain ⟨x1, v2, hit⟩ := P0
+  simp only at r1 r2 r3 r4 r5 r6 r7 r8 r10
+  have hv7 : v2 + hit.size ≤ n := by omega
+  obtain ⟨t1, t2, t3, t4, t5, t6⟩ := trivBack_rep (n := n) v2 r5 r6 hit.size v2 lab1 s.cst x1 b.cellstart
+    (Nat.le_refl _) hv7 r3 r2 hss hcs r4
+  simp only [Nat.sub_self] at t1 t2 t3 t4 t5 t6
+  generalize hR0 : (List.range' 0 hit.size).foldl (TrevStep v2 hit) (x1, b.cellstart, v2) = R0 at t1 t2 t3 t4 t5 t6
+  obtain ⟨y, st, v3⟩ := R0
+  simp only at t1 t2 t3 t4 t5 t6
+  subst t5
+  generalize hTB : trivBack hits1 (v2 : Int) hit.size v2 (lab1, s.cst) = TB at t1 t3
+  obtain ⟨lab2, cst2⟩ := TB
+  simp only at t1 t3
+  unfold trivCell
+  simp only [r1, hTB]
+  unfold tCell
+  simp only
+  have hhits : ∀ i, hits1 i = s.hits i ∨ (0 ≤ hits1 i ∧ hits1 i < n) := by
+    intro i
+    rcases r8 i with h | h
+    · exact .inl h
+    · right; rw [r5 i h]; have := r6 i h; omega
+  have hlc : ∀ l (i : Nat), mash l (i : Int) = Hex.GraphIso.Nauty.mash l i := mash_nat
+  have hy : ∀ i < n, (lab2 i).toNat = y[i]! := fun i hi => by rw [t1 i hi, Int.toNat_natCast]
+  by_cases hA : v2 ≠ v2 + hit.size ∧ v2 ≠ first
+  · have hA' : (v2 != v2 + hit.size && v2 != first) = true := by
+      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq]; exact ⟨hA.1, hA.2⟩
+    rw [if_pos hA, if_pos hA']
+    have hv2n : v2 < n := by omega
+    have hv21 : first < v2 := by omega
+    have hcut : b.ptn[v2 - 1]! > level := hin (v2 - 1) (by omega) (by omega)
+    have hfn : first < n := by omega
+    let Xe : Nat → Int :=
+      let c := if v2 = first + 1 then upd cst2 (lab2 first).toNat P.n else cst2
+      if v2 + hit.size = v2 + 1 then upd c (lab2 v2).toNat P.n else c
+    let STe : Array Nat :=
+      let st1 := if (v2 == first + 1) = true then st.set! y[first]! n else st
+      if (v2 + hit.size == v2 + 1) = true then st1.set! y[v2]! n else st1
+    have hX : ∀ v < n, Xe v = (STe[v]! : Int) := by
+      have hP : (P.n : Int) = (n : Int) := by rw [hn]
+      have h1 : ∀ v < n, (if v2 = first + 1 then upd cst2 (lab2 first).toNat P.n else cst2) v =
+          ((if (v2 == first + 1) = true then st.set! y[first]! n else st)[v]! : Int) := by
+        by_cases hB : v2 = first + 1
+        · rw [if_pos hB, if_pos (beq_iff_eq.mpr hB), hy first hfn, hP]
+          exact cst_set t3 t4 (t6 first hfn) n
+        · rw [if_neg hB, if_neg (fun h => hB (beq_iff_eq.mp h))]; exact t3
+      have h1s : (if (v2 == first + 1) = true then st.set! y[first]! n else st).size = n := by
+        split <;> simp [t4]
+      by_cases hC : v2 + hit.size = v2 + 1
+      · simp only [Xe, STe]
+        rw [if_pos hC, if_pos (beq_iff_eq.mpr hC), hy v2 hv2n, hP]
+        rw [hP] at h1
+        exact cst_set h1 h1s (t6 v2 hv2n) n
+      · simp only [Xe, STe]
+        rw [if_neg hC, if_neg (fun h => hC (beq_iff_eq.mp h))]; exact h1
+    obtain ⟨s', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := trivCut (k := hit.size) (first := first) lab2 hits1 Xe y STe
+      hn hn30 hM hlev hc hps t1 hX hv21 hv2n hcut hq hnc
+    refine ⟨s', ?_, e2, e3, e4, e5, e6, e7, e8, e9, fun i => by rw [e10]; exact hhits i⟩
+    rw [← e1]
+    congr 1
+    unfold cutSt
+    by_cases hB : v2 = first + 1 <;> by_cases hC : hit.size = 1 <;>
+      simp only [Xe, hB, hC, Nat.add_left_cancel_iff, ↓reduceIte] <;> rfl
+  · have hA' : ¬ (v2 != v2 + hit.size && v2 != first) = true := by
+      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq]; exact hA
+    rw [if_neg hA, if_neg hA']
+    refine ⟨_, rfl, ⟨t1, hc.ptn, hc.active, hc.nactive, hc.queue, hc.numcells, ?_⟩, t3, rfl, rfl, rfl, rfl, rfl,
+      rfl, hhits⟩
+    simp only [RefineSt.hash, hc.longcode, hlc]
 
 end NautyVerified.Sparse.RefineSg
