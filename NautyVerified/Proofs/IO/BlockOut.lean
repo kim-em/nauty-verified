@@ -113,6 +113,22 @@ theorem Emits.writes {ob : ident} {t : trace} {bs : List Nat} (h : Emits ob t []
     Statement.writes t = bs := by
   rw [writes_eq, h.out_eq]; rfl
 
+/-- What is left pending is bytes when what was pending and what was appended are. -/
+theorem Emits.bytes {ob : ident} {t : trace} {P bs P' : List Nat} (h : Emits ob t P bs P')
+    (hPl : P.length ≤ nvCap) (hP : ∀ c ∈ P, c < 256) (hbs : ∀ c ∈ bs, c < 256) :
+    ∀ c ∈ P', c < 256 := by
+  obtain ⟨F, -, -, he⟩ := h ⟨fun _ o => some P[o.toNat]!, []⟩ ⟨hPl, fun i _ => rfl⟩
+  intro c hc
+  have : c ∈ P ++ bs := he ▸ List.mem_append_right F hc
+  rcases List.mem_append.1 this with h | h
+  · exact hP c h
+  · exact hbs c h
+
+theorem flatMap_lineD_lt (xs : List Int) : ∀ c ∈ xs.flatMap lineD, c < 256 := by
+  intro c hc
+  obtain ⟨x, -, hx⟩ := List.mem_flatMap.1 hc
+  exact lineD_lt x c hx
+
 /-! ## Events that change no output -/
 
 /-- An event that writes nothing and keeps `ob`'s cells: a volatile load, or
