@@ -102,4 +102,16 @@ theorem pick_rep {P : Par} {s : St} {level : Nat} {b : RefineSt n} (hc : Corr P 
       rw [hqj j hj, if_neg (by omega)]
       exact hc.queue j (by omega)
 
+/-- After `resetMarks`, no entry below `sz` carries the new mark. -/
+theorem resetMarks_fresh (sz : Nat) (vm : Nat → Int) (mv : Int) (hmv : 1 ≤ mv ∧ mv ≤ 32000)
+    (hb : ∀ i < sz, 0 ≤ vm i ∧ vm i ≤ mv) :
+    1 ≤ (resetMarks sz vm mv).2 ∧ (resetMarks sz vm mv).2 ≤ 32000 ∧
+      ∀ i < sz, 0 ≤ (resetMarks sz vm mv).1 i ∧ (resetMarks sz vm mv).1 i < (resetMarks sz vm mv).2 := by
+  unfold resetMarks
+  split
+  · refine ⟨by simp, by simp, fun i hi => ?_⟩
+    simp only [if_pos hi]; omega
+  · refine ⟨by omega, by omega, fun i hi => ?_⟩
+    have := hb i hi; simp only; omega
+
 end NautyVerified.Sparse.RefineSg
