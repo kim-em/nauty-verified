@@ -224,8 +224,9 @@ def inRun (s : InState) (t : trace) : Option InState :=
   (show List event from t).foldlM inStep s
 
 /-- `cs` is a way `read(2)` can deliver the text `s`: nonempty chunks whose
-concatenation is `s`. -/
-def Chunks (s : List Nat) (cs : List (List Nat)) : Prop := cs.flatten = s ∧ ∀ c ∈ cs, c ≠ []
+concatenation is `s`, each of at most `nvCap` bytes (the shim never asks for more). -/
+def Chunks (s : List Nat) (cs : List (List Nat)) : Prop :=
+  cs.flatten = s ∧ ∀ c ∈ cs, c ≠ [] ∧ c.length ≤ nvCap
 
 /-- The behaviour is consistent with the input `ins`: there is one input text
 `s` of `ins`, delivered by `read(2)` in chunks `cs`, such that every finite
