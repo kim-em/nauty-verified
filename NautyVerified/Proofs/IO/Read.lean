@@ -243,6 +243,40 @@ theorem wp_readRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f
   show match Mem.free_list m [] with | some m' => _ | none => False
   exact hQ
 
+/-- `nv_read` meets `readSpecB`, in a program where its Clight is `readBody`
+over the shim's identifiers (`InEnv`) and the locals `st` and `u`. -/
+theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
+    (hbody : f.fn_body = readBody st u sr fl ib) (hparams : f.fn_params = [(st, tlong)])
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)
+    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [st] (var_names f.fn_temps))
+    (hne : f ≠ Source.dense.fn.nextelement) (hup : u ≠ R.pos) (hul : u ≠ R.len)
+    (σ : InState) (pos len : Nat) (rem : List Nat) (x : Int) (rem' : List Nat) :
+    Satisfies Statement.xi ge (.Internal f) (readSpecB ib σ pos len rem x rem') := by
+  refine satisfies_internal (Entry := fun args m₀ e le m => e = empty_env ∧
+    le = PTree.set st (args.headD .Vundef) (create_undef_temps f.fn_temps) ∧ m = m₀) ?_ ?_
+    (fun h => absurd h hne)
+  · rintro args m ⟨⟨lo, -, rfl⟩, -⟩
+    refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
+    · rw [hvars]; exact .nil _
+    · rw [hparams]; exact .cons _ (fun h => by cases h) (.nil _)
+    · rw [hparams]; exact hdis
+    · rw [hvars]; exact .nil _ _
+    · rw [hparams]; rfl
+  · rintro args m₀ ⟨⟨lo, hlo, rfl⟩, hC, hx⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨rfl, rfl, rfl⟩
+    have hnv : nvCap = 32768 := rfl
+    have hCl := hC.le
+    rw [hbody, readBody]
+    refine wp_unpack hup hul (lo := lo) (by omega) (by omega) hlo (temps_gss _ _ _) fun le1 hPL1 _ => ?_
+    refine wp_parse E (σ0 := σ) (t0 := E0) ⟨σ, rfl, SysOK.nil ib ib, hC⟩ hPL1 hx ?_
+    intro tr le2 p2 l2 hA2 hPL2 hv2 _
+    have hl2 := hA2.le
+    refine wp_readRet hret (by omega) (by omega) hPL2 hv2 ?_
+    obtain ⟨σ', hrun, hok, hC'⟩ := hA2
+    simp only [Post.after, append_E0, E0_append] at hrun hok ⊢
+    exact ⟨rfl, σ', p2, l2, hrun, hok, hC', rfl⟩
+
 end
 
 end NautyVerified.Proofs.IO
