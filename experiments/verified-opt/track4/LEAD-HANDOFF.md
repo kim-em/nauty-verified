@@ -32,6 +32,13 @@ testcanlab_sg: Base/Model/Exit/Pro/Alloc/Inv/Row. nauty(): 42 of 54 files, init_
 - refine_sg (HANDOFF-sp-refine.txt; plan in Sp/Fn/RefineSg/PLAN.md): SegStart machine side
   (spRefE), SegNontrivial (spRefNt), SegTrivial, SegDist, then Main.lean/`sparse_refine_sg_spec`.
   Interface decisions: Iface `Rep.ptnSmall`; SegStart's empty-queue exit takes `RepE`.
+  Interface change in progress (spIface, approved by main 2026-12-13): `PassIn.s40` (ACTIVE pointer);
+  sparse `DynBlock` (Sp/Lib/NautyState.lean) carries `16 ≤ p` when cap > 0 (zalloc gives 16-aligned
+  p > 0), refine `Fixed` gets `4 ≤ work4` (sortints needs `4 ≤ p`); `RefineSgC` (Lib/SparseDispatch.lean)
+  pre gains `4 ≤ pl ∧ pl + 4n ≤ 2^47` (sortindirect on lab + v3); PLAN.md SegNontrivial directives
+  += 1267-1273. Constraint from main: Statement.lean and the sparse end-to-end statement stay
+  textually unchanged, and no dense file changes. Every brief must keep the no-pgrep/pkill rule
+  (`pkill -f` matches across all sessions on the machine).
 - testcanlab_sg (HANDOFF-sp-sg.txt): head_spec, stamp test/memset, mark/candidate/final passes, assembly.
 - sortindirect (HANDOFF-sp-sort.txt): RunLB/RunRB (SIMD), PartAll `part_b`, then Ins/Entry
   (Sortindirect/Ins.lean is spSortC's uncommitted partial), `big_spec`, sortints.
