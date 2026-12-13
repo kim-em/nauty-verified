@@ -47,7 +47,10 @@ The project checks that its theorems depend only on `propext`, `Classical.choice
 Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
 (preprocessor, parser, elaboration); CompCert4Lean's x86-64 assembly semantics,
 assembly expansion and printer; `scripts/align_functions.py`, which only raises each
-function's start alignment in the printed assembly from 16 to 64 bytes; the assembler and linker; the identifier
+function's start alignment in the printed assembly from 16 to 64 bytes (alignment only adds
+padding between functions that is never executed, so it does not change the program's
+behaviour; `scripts/check_align_diff.py` checks on every build that only `.align` lines
+changed); the assembler and linker; the identifier
 renaming and C linking that combine the translation units into one program
 (`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
 `c/harness/io_stdio.c`, the byte shim, which implements `nv_getc` (the next

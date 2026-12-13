@@ -1651,3 +1651,21 @@ Sparse now takes 1.19× as long as gcc in total, down from 1.24×. Dense is neut
 
 Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound].
 `c_guard.py` now defaults to `--candidate clistca` and `--sparse sgloops`.
+
+### The alignment rewrite in the trusted base
+
+`scripts/align_functions.py` edits the `.s` that CompCert4Lean's printer produced, so it belongs
+to the trusted print-and-assemble step. It is listed in the README's trusted-base paragraph.
+Merge-ready text for `docs/trust.md`, after the printer:
+
+> `scripts/align_functions.py`, which changes each function's `.align 16` to `.align 64` in the
+> printed assembly. Alignment only inserts padding between functions, which is never executed,
+> so the program is unchanged. `scripts/check_align_diff.py` checks this on every guard and
+> `build_binary.sh` run: the aligned file must have the printer's lines, except that `.align`
+> directives may differ.
+
+`c_guard.py` and `scripts/build_binary.sh` keep the printer's output as `<variant>.printed.s`
+and run the check after the rewrite. The build fails on any other difference. The check is
+written separately from the rewrite, so a bug in one is not hidden by the other. I tested it on
+the guarded sparse assembly. It accepted the real rewrite, with 96 changed `.align` lines, and
+rejected a one-character edit to a `.text` line.

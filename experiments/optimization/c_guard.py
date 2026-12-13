@@ -74,7 +74,12 @@ def emit(work, compcert, lean, env, out, variant="dense"):
                             input=str(work/"asm.json"), output=str(work/f"{variant}.s")))
     finally:
         bridge.close()
+    printed = work/f"{variant}.printed.s"
+    shutil.copyfile(work/f"{variant}.s", printed)
     subprocess.run([sys.executable, ROOT/"scripts/align_functions.py", work/f"{variant}.s"], check=True)
+    # The rewrite is trusted; check mechanically that it changed only .align lines.
+    subprocess.run([sys.executable, ROOT/"scripts/check_align_diff.py", printed, work/f"{variant}.s"],
+                   check=True)
     cc = os.environ.get("CC", "cc")
     subprocess.run([cc, "-c", f"{variant}.s", "-o", f"{variant}.o"], cwd=work, check=True)
     subprocess.run([cc, "-O2", "-I", ROOT/"c/harness", "-c", ROOT/"c/harness/io_stdio.c",
