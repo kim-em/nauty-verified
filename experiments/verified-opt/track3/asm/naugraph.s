@@ -2587,7 +2587,7 @@ dispatch_graph:
 	.quad	isautom
 	.quad	testcanlab
 	.quad	updatecan
-	.quad	refine
+	.quad	t3_refine
 	.quad	refine1
 	.quad	cheapautom
 	.quad	targetcell
