@@ -494,18 +494,19 @@ theorem densenauty_external_clight_correct (oracle : MachineState → UInt64)
     {ins : List _root_.Int} (hins : Encodes G ins)
     {beh : program_behavior} (runs : program_behaves (externalClight oracle) beh) (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
+  refine behavior_of_reference_run (L := externalClight oracle)
+    (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle) ?_ runs input
+  intro s hs
+  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
   obtain ⟨m, init⟩ := init_mem_some
   obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
-    Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
+    Proofs.Top.main_ok G ins W hW hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
   obtain ⟨sF, run, final⟩ := externalStar oracle steps (Found.initial (initial_main init)) (SameState.refl _)
   cases final with
   | ret _ _ same₀ =>
   rename_i last'
   have endState : (externalClight oracle).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last')
       (Word.ir 0) := .intro _ last'
-  obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (L := externalClight oracle)
-    (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle)
-    (transfer_initial (initial_main init)) run endState reads loads runs input
-  exact ⟨trace, eq, same.trans output⟩
+  exact ⟨_, _, t, transfer_initial (initial_main init), run, endState, by rw [reads]; exact hpre, loads, output⟩
 
 end NautyVerified.Hybrid

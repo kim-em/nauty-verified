@@ -580,7 +580,11 @@ theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (
   have hn' : n + 2 < Spec.SearchInf.nautyInfinity := by
     have : maxN = 65536 := rfl
     simp only [Spec.SearchInf.nautyInfinity]; omega
-  have hmain := Proofs.SparseHarness.sparse_main_satisfies G _ ins hins hn hmax hk
+  refine behavior_of_reference_run (L := externalClight oracle)
+    (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle) ?_ runs input
+  intro s hs
+  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
+  have hmain := Proofs.SparseHarness.sparse_main_satisfies G _ ins W hW hins hn hmax hk
     (sparse_gensWords_emitted G)
     (Proofs.Sparsenauty.sparsenauty_ok G hn hmax
       (Proofs.Search.emWordsG (Proofs.Sparsenauty.graphOf G))
@@ -596,9 +600,7 @@ theorem sparsenauty_external_clight_correct (oracle : MachineState → UInt64) (
   rename_i last'
   have endState : (externalClight oracle).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last')
       (Word.ir 0) := .intro _ last'
-  obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (L := externalClight oracle)
-    (semantics2_determinate (hybridCalls oracle) externalSource) (hybrid_first_match oracle)
-    (transfer_initial (initial_main_sparse init)) run endState reads loads runs input
-  exact ⟨trace, eq, same.trans output⟩
+  exact ⟨_, _, t, transfer_initial (initial_main_sparse init), run, endState, by rw [reads]; exact hpre, loads,
+    output⟩
 
 end NautyVerified.Hybrid.Sparse

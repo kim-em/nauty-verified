@@ -77,9 +77,12 @@ theorem densenauty_mixed_correct (choose : MachineState → UInt64)
     {ins : List _root_.Int} (hins : Encodes G ins)
     {beh : program_behavior} (runs : program_behaves (mixed choose) beh) (input : Consistent ins beh) :
     ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
+  refine behavior_of_reference_run (determinate_mixed choose) (mixed_first_match choose) ?_ runs input
+  intro s hs
+  obtain ⟨W, hW, hpre⟩ := Proofs.IO.segs_of_input hs
   obtain ⟨m, init⟩ := init_mem_some
   obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
-    Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
+    Proofs.Top.main_ok G ins W hW hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
   obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (Found.initial (initial_main init))
     (SameContents.SameState.refl _)
   cases final with
@@ -87,8 +90,6 @@ theorem densenauty_mixed_correct (choose : MachineState → UInt64)
   rename_i last'
   have endState : (mixed choose).final_state (.Returnstate (.Vint (Word.ir 0)) .Kstop last') (Word.ir 0) :=
     .intro _ last'
-  obtain ⟨trace, eq, same⟩ := behavior_of_reference_run (determinate_mixed choose) (mixed_first_match choose)
-    (initial_main init) run endState reads loads runs input
-  exact ⟨trace, eq, same.trans output⟩
+  exact ⟨_, _, t, initial_main init, run, endState, by rw [reads]; exact hpre, loads, output⟩
 
 end NautyVerified.Hybrid
