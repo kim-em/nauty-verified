@@ -766,6 +766,33 @@ From cycle counts, the track 1 lead had estimated 1.009× (dense) and 1.033× (s
   - dense: cellend against track 4 is 1.365× (1.368× in frame 27), and check21 is 1.572× (1.573×);
   - sparse: bcprune is 0.830× (0.832×), and check22 is 0.840× (0.841×).
 
+### Frame 29 (dense): track 3 iteration 1, `t3_refine` in assembly
+
+Track 3's iteration 1, from opt/track3 @ a7c25255, replaces `t3_refine` with pure hand-written assembly. Sparse frame 29 is identical to frame 28.
+- **ELF:** `dd34893a00323526b3ef272c774e4731c10f77223a9b433b475437313eab18f7`. It matches `experiments/verified-opt/track3/receipt.json` at a7c25255. I copied it from `.lake/verified-opt/track3/frames/dd34893a/dense` and checked the hash of the copy.
+- **Audit:** `~/track3-scratch/logs/check_trust1.log` line 118617 shows that `Track3.dense_elf_correct` depends only on [propext, Classical.choice, Quot.sound]. Line 118626 shows that the trust check passed on 35355 constants, and lines 118630–118631 read "track 3 dense trust check passed" and "EXIT 0".
+
+**Run.** [runs/frame29-dense](runs/frame29-dense) has 5 entrants and 10 rounds. This was the third attempt, and every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 iter 0 (geomean, total) |
+|---|---:|---:|---:|
+| track 2 check21 (frame 25) | 7.35 s | 1.558×, 1.994× | — |
+| track 1 chexit (frame 28) | 8.08 s | 1.365×, 1.813× | — |
+| track 3 iter 1 | 9.21 s | 1.474×, 1.591× | 1.478×, 1.595× |
+| track 3 iter 0 (frame 23) | 14.69 s | 0.997×, 0.998× | 1 |
+| track 4 | 14.65 s | 1 | — |
+
+- **Against track 3 iteration 0:** from cycle counts, the track 3 lead had estimated 1.530× by geomean and 1.624× by total. The measured values are 1.478× and 1.595×.
+- **Against tracks 1 and 2:** track 3 iteration 1 beats track 1 chexit by geomean (1.080×) but not by total (0.878×). It trails track 2 check21 (0.946× by geomean, 0.798× by total).
+
+**Host load. These carried-over ratios are about 1% lower than in frame 28.** The host was heavily loaded throughout, with load averages of 75–210 and lake builds using 30–57 cores.
+- **First run:** kept as [runs/frame29-dense-busy](runs/frame29-dense-busy). CPU 122 was 15% busy.
+- **Second run:** kept as [runs/frame29-dense-busy2](runs/frame29-dense-busy2). CPU 162 was 76% busy after.
+- **Aborted start:** a start on CPU 108, which was 10.6% busy, was stopped.
+- **Third run:** before it, I waited until the load average fell below 80. CPU 164 was 5% busy before and 9% after, and the load average went from 74 to 61.
+- **Carried-over ratios:** in all three completed runs, the carried-over ratios came out low. Check21 against track 4 was 1.550–1.560× (1.572× in frame 28), chexit was 1.359–1.365× (1.374×), and track 4's total was 14.2–14.65 s (13.93 s).
+- **Track 3:** its ratios agree across the three runs to within 0.004: 1.474–1.478× against track 4 and 1.475–1.479× against iteration 0.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
