@@ -126,7 +126,7 @@ def readIntsSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (
     (rem' : List Nat) (b : block) (ofs : ptrofs) : FunSpec where
   pre args m := (∃ lo < 2 ^ 32, args = [.Vlong (packSt pos len lo), .Vptr b ofs,
       .Vlong (lr xs.length)]) ∧ Cursor ib σ pos len rem ∧ ConsumesL xs rem rem' ∧
-    xs.length < 2 ^ 31 ∧
+    xs.length < 2 ^ 62 ∧
     ∃ vals, ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length
   post _ m t v m' := ∃ σ' pos' len', inRunS σ t = some σ' ∧ InOnly ib t ∧
     Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' 0) ∧

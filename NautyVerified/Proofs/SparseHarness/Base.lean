@@ -182,6 +182,10 @@ theorem prefixArr_get {cs : List Nat} {N k j : Nat} (hj : j < N) :
     (prefixArr cs N k)[j]! = if j < k then cs[j]! else 0 := by
   simp [prefixArr, hj]
 
+theorem map_cast_get {l : List Nat} {j : Nat} (hj : j < l.length) :
+    (l.map (fun c : Nat => (c : Int)))[j]! = ((l[j]! : Nat) : Int) := by
+  rw [getElem!_pos _ j (by simpa using hj), getElem!_pos l j hj, List.getElem_map]
+
 /-- A window of an array. -/
 theorem ArrayAt.window {m : mem} {c : memory_chunk} {b : block} {base : Int} {vals : Nat → val}
     {N : Nat} (h : ArrayAt m c b base vals N) {k L : Nat} (hk : k + L ≤ N) :

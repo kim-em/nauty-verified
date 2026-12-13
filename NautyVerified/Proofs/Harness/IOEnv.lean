@@ -223,7 +223,7 @@ theorem wp_readIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     (ha : Exec.evalExprlist ge e le m [a1, a2, a3] [tlong, tptr tint, tlong] =
       some [.Vlong (packSt pos len lo), .Vptr b ofs, .Vlong (lr xs.length)])
     (hlo : lo < 2 ^ 32) (hc : Cursor io.ib σ pos len rem) (hx : ConsumesL xs rem rem')
-    (hxs : xs.length < 2 ^ 31)
+    (hxs : xs.length < 2 ^ 62)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
     (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → IO.InOnly io.ib t →
       Cursor io.ib σ' pos' len' rem' →

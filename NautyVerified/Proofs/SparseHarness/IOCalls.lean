@@ -153,7 +153,7 @@ theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState
     (ha : Exec.evalExprlist sparseGe e le m [.Etempvar st tlong, p, c] [tlong, tptr tint, tlong] =
       some [.Vlong (packSt pos len lo), .Vptr b ofs, .Vlong (lr xs.length)])
     (hlo : lo < 2 ^ 32) (hcur : Cursor ibS σ pos len rem) (hcons : ConsumesL xs rem rem')
-    (hlen : xs.length < 2 ^ 31)
+    (hlen : xs.length < 2 ^ 62)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
     (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → InOnly ibS t → Cursor ibS σ' pos' len' rem' →
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
