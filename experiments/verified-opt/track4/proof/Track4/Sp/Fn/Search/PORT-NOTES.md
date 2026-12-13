@@ -388,3 +388,38 @@ LeafAutoB1..3, Canonproc, PruneProc, Rip4}. All hand edits are POST_FIXES (`--di
   Until it exists AutoUaP, AutoProcD..H/J/K, LeafFull, LeafFullA, LeafFull2 cannot build, and lake
   never reached the other leaf files (Leaf721*, LeafEq, LeafCanon, LeafDispatch, LeafAutoC..G,
   AutoProcA..C/I/L/M, Better{Copy,Entry,Leaf,Loop,Pure,Seg,Stats,Tail}).
+
+## 9. `othernode0` leaf side complete (spOtherC)
+
+Built (lake, no sorry; `body_other_full`, `oleaf_first_full`, `oleaf_full2`, `o721_proc`,
+`oseg_s656n`, `ostore_fits`: axioms propext/Classical.choice/Quot.sound): Othernode/{BetterCopy,
+BetterLoop, BetterTail, BetterEntry, BetterLeaf, LeafCanon, LeafDispatch, LeafAutoC..G, AutoFirst5,
+AutoUaP, AutoProcA..M, Leaf721A/B/C/P/L, LeafEq, LeafFull, LeafFullA, LeafFull2}, new
+hand-maintained **Othernode/LeafSpec.lean**. All hand edits are POST_FIXES (`--diff` empty).
+
+* **Final spec:** `Track4.Sp.Search.Othernode.body_other_full dR hdR hDB G S : ∀ level, level ≤ n →
+  NodesAt dR G S (level + 1) → ∀ st nc chain O R ra, nodeSpec dR G false S st level nc chain O R ra`
+  (end of LeafFull2; `body_other_at` at `oleaf_first_full`, `oleaf_full2`).
+* **Statement changes (BodyOther):** `OLeafFirst UA dR` / `OLeafSecond UA dR` now take
+  `Dispatch.DispatchBundle UA dR dR` first (the leaf calls `isautom_sg`, `updatecan_sg`,
+  `testcanlab_sg` through `hDB`), ask `328 ≤ E.D` (was 288: `testcanlabSgD = 184`), and an extra
+  `Fits ctx ct.2.2.2.canong.toRows ct.2.2.2.canonlab ct.2.2.2.samerows` after the `canonlab`
+  hypotheses. `body_other_of` supplies it by `ostore_fits (ostore_octP hn0 _ hnok 100)`
+  (`Sparse.Store` at `octP`, from `sparseNodeOk`'s `Store` via `sparse_store_sweepOff`).
+* **LeafSpec** (ns `Track4.Sp.Search.Othernode`): `ocanonTestS`, `oclassifyCanon` (dense
+  `canonTestS`/`classifyCanon` text over `Hx.updatecan`/`Hx.testcanlab`), `oclassify_eq` (dense
+  `classify_eq` shape for `Hx.classify`, via `Sparse.classify_eq` and `oclassifyCanon_eq :
+  oclassifyCanon = Sparse.canonVerdict`), `ocanonTestS_sr`, `oclassifyCanon_cases`,
+  `otestcanlab_range`, `ostore_fits` (Clight `sparse_store_fits` against `SparseDispatch.Fits`),
+  `ostore_octP`.
+* **Budgets:** Leaf721A's `oseg_w0` reserves 152 (`hED : 296 ≤ E.D`), Leaf721B's `oseg_w1` 184
+  (`328 ≤ E.D`), AutoProcL's `oiso_call` 152 (`296 ≤ E.D`); `o721_proc`/`o721_leaf`/`oleaf_full`/
+  `ocanon115` take `hDB` and `328 ≤ E.D`. `oiso_call`'s frame is now `OSW … ⋆ (Heap ⋆ X)`
+  (isautom_sg needs `HeapS`; `rw [← Dispatch.Heap_eq]` to return to `Heap`).
+* `OKeep S ctx st chain` (LeafAutoD) takes `ctx` (it holds `CanonAt … ctx …`); AutoProcL's
+  `OKeepN`/`okeep_eq` split off `NausparseAt` for the isautom frame.
+* BetterCopy's AVX quad loop: `import Track4.Sp.Fn.Search.PruneAvx`, `Track4.Sp.Fn.Shortprune`
+  (Prune's kspecs) and `use_sp_prune_avx` in its second section.
+* AutoProcE: the porter split `open NautyVerified.Spec … Hex.GraphIso.Nauty in` into two lines;
+  the second needs `hiding Search in` too (script issue, post fix).
+* Unreached site `oseg_s656n` (Leaf721C) built; all othernode0 sites of section 6 are now built.

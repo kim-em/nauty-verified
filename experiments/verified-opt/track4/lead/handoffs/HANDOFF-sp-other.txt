@@ -80,3 +80,16 @@ NEXT: (1) lead ports Sp/Fn/EmitGenerator.lean (script, clean). (2) `lake build .
   (.1 size fact, .2 CanonSgAt); Fits/neighbors.size pre for updatecan; CanonSgAt … n for testcanlab), with
   ClassifyPure's sparse_testcanlab_range/sparse_update_offsets for the SInv facts. Then LeafFull/LeafFull2 give
   oleaf_first_full : OLeafFirst, oleaf_full2 : OLeafSecond (statements unchanged; body_other_at consumes them).
+
+=== spOtherC (2026-12-13) ===
+Scratch: ~/track4-scratch/spOtherA (logs d1..d8.log); my files ~/track4-scratch/spOtherC (ax.lean, post-fix backup).
+DONE: `lake build Track4.Sp.Fn.Search.Othernode.LeafFull2` OK (d8.log), no sorry. Final spec
+  Track4.Sp.Search.Othernode.body_other_full (end of LeafFull2) = body_other_at at oleaf_first_full/oleaf_full2;
+  #print axioms body_other_full / oleaf_first_full / oleaf_full2 / o721_proc / oseg_s656n / ostore_fits:
+  propext, Classical.choice, Quot.sound.
+CHANGES: OLeafFirst/OLeafSecond take (UA dR) and hDB first, 328 <= E.D, and Fits ctx ct.canong.toRows canonlab samerows
+  (body_other_of: ostore_fits (ostore_octP ...)). New hand-maintained Othernode/LeafSpec.lean (sparse canonTestS/
+  classifyCanon/classify_eq, Store -> Fits); listed in port_sparse.py HAND_MAINTAINED. Leaf721P/AutoProcL via
+  hDB.updatecan/testcanlab/isautom. OKeep takes ctx. All hand edits recorded (--mkfix), --diff empty for all Othernode.
+  PORT-NOTES section 9. ready.log appended.
+REMAINING: commit; Fn/Nauty (spNautyA) can now use body_other_full (no leaf premises) in nodes_all.
