@@ -39,10 +39,11 @@ def Ctx.regions (E : Ctx) (s : St) : List Region :=
 
 def Ctx.Img (E : Ctx) (s : St) (m : DataMem) : Prop := Holds m (view (E.regions s) (E.s0.dmem[·]?))
 
-/-- Addresses the routine reads but never writes: the struct fields, the graph and the
+/-- Addresses the routine reads but never writes: the struct fields it loads (`0..47` and
+    `56..71`; the `bucket` pointer at `48` is not loaded), `longcode`, the graph and the
     return address slot. -/
 def Ctx.Fixed (E : Ctx) (a : BitVec 64) : Prop :=
-  Inside E.A 72 a ∨ Inside (E.A + 80) 8 a ∨ Inside E.g (8 * E.P.m * E.P.n) a ∨
+  (Inside E.A 48 a ∨ Inside (E.A + 56) 16 a) ∨ Inside (E.A + 80) 8 a ∨ Inside E.g (8 * E.P.m * E.P.n) a ∨
     Inside E.s0.regs.rsp.toBitVec 8 a
 
 structure Ctx.Ok (E : Ctx) (lc : Nat) : Prop where
@@ -87,9 +88,19 @@ theorem Ctx.Ok.load_fixed (hm : E.Img s m) (a : BitVec 64) (w : Nat)
     Mem.loadInt m a w = Mem.loadInt E.s0.dmem a w :=
   load_outside hm fun j hj => h.out _ (hf j hj) s
 
-theorem Ctx.Ok.load_struct (hm : E.Img s m) (o w : Nat) (hw : o + w ≤ 72) :
-    Mem.loadInt m (E.A + BitVec.ofNat 64 o) w = Mem.loadInt E.s0.dmem (E.A + BitVec.ofNat 64 o) w :=
-  h.load_fixed hm _ _ fun j hj => .inl (inside_add _ _ _ _ (by omega) (by decide))
+theorem Ctx.Ok.load_struct (hm : E.Img s m) (o w : Nat) (hw : o + w ≤ 48 ∨ 56 ≤ o ∧ o + w ≤ 72) :
+    Mem.loadInt m (E.A + BitVec.ofNat 64 o) w = Mem.loadInt E.s0.dmem (E.A + BitVec.ofNat 64 o) w := by
+  apply h.load_fixed hm
+  intro j hj
+  rcases hw with hw | hw
+  · exact .inl (.inl (inside_add _ _ _ _ (by omega) (by decide)))
+  · refine .inl (.inr ?_)
+    have e : E.A + BitVec.ofNat 64 o = E.A + 56 + BitVec.ofNat 64 (o - 56) := by
+      rw [BitVec.add_assoc]; congr 1
+      rw [show o = 56 + (o - 56) by omega, BitVec.ofNat_add]
+      simp
+    rw [e]
+    exact inside_add _ _ _ _ (by omega) (by decide)
 
 theorem Ctx.Ok.load_lc (hm : E.Img s m) :
     Mem.loadInt m (E.A + 80#64) 8 = Mem.loadInt E.s0.dmem (E.A + 80#64) 8 := by

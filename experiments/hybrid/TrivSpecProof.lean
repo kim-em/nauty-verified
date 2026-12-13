@@ -222,9 +222,10 @@ theorem triv_native_of_ctx [Kraken.WellFormedLayout triv] (h : CtxSpec) :
     · intro a fa s r hr hin
       obtain ⟨r', hr', e1', e2'⟩ := memE s r hr
       rw [e1', e2'] at hin
-      rcases fa with f | f | f | f
+      rcases fa with (f | f) | f | f | f
       · exact (hstruct r' (sub' r' hr') a hin).1 f
-      · exact (hstruct r' (sub' r' hr') a hin).2 f
+      · exact (hstruct r' (sub' r' hr') a hin).2.1 f
+      · exact (hstruct r' (sub' r' hr') a hin).2.2 f
       · exact away r' hr' a hin (by show Inside r0.1 r0.2.1 a; rw [e0]; exact f)
       · have := hslot r' (sub' r' hr') a hin
         dsimp only at this

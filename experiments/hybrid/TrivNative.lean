@@ -15,7 +15,8 @@ and DF, and writes the new contents of the regions given by
 
 The struct is `struct nv_triv` (`RefineTrivial.fields`): six region pointers at
 `0, 8, ..., 40`, the `int`s `level 56, m 60, n 64, split1 68`, the region `hint` at
-`72` and `longcode` at `80`.
+`72` and `longcode` at `80`. The regions must avoid the loaded fields (`0..47`,
+`56..71`, `80..87`); the unloaded `bucket` pointer at `48` is unconstrained.
 -/
 
 namespace NautyVerified.Hybrid.TrivAsm
@@ -46,7 +47,7 @@ def TrivNative (exe : Executable) : Prop :=
     R.map (·.2.1) = lengths m.toInt.toNat n.toInt.toNat →
     Holds s.data.dmem (view R (s.data.dmem[·]?)) →
     R.Pairwise Apart →
-    (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside sa 72 a ∧ ¬ Inside (sa + 80) 8 a) →
+    (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside sa 48 a ∧ ¬ Inside (sa + 56) 16 a ∧ ¬ Inside (sa + 80) 8 a) →
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → 8 ≤ (a - s.data.regs.rsp.toBitVec).toNat) →
     (∀ r ∈ R, r.2.1 < 2 ^ 63) →
     RefineTrivial.onBytes level.toInt m.toInt n.toInt split1.toInt lc.toInt (R.map regionBytes) =
