@@ -1554,3 +1554,36 @@ is faster):
 So verifying the parser and printer costs nothing measurable in time. The CompCert-compiled
 byte loop runs about 5% more instructions on sparse than phase 1's gcc -O2 chunk parser, and this
 is hidden in cycles. What phase 2 buys is trust: the shim is now three byte functions.
+
+### Layout stability: 64-byte function alignment (aba7e9a, guarded)
+
+CompCert's printer starts every function at a 16-byte boundary. Inserting 16, 32 or 48 bytes of
+padding before the first function of a guarded ELF moves every function by that much. That
+alone changes total cycles (3 rounds, total ratio / paired geomean against the unshifted ELF):
+
+| Shift | dense, 16-byte alignment | dense, 64-byte | sparse, 16-byte | sparse, 64-byte |
+| --- | --- | --- | --- | --- |
+| 16 | 0.980 / 0.978 | 1.001 / 1.000 | 0.972 / 0.987 | 1.001 / 1.001 |
+| 32 | 0.996 / 0.998 | 1.000 / 0.999 | 0.966 / 0.996 | 1.003 / 1.001 |
+| 48 | 0.990 / 0.985 | 1.003 / 1.001 | 0.989 / 1.007 | 1.002 / 1.001 |
+
+Instructions are identical in every row. User time is noisier than cycles at this level, at ±2%
+even for the 64-byte rows.
+
+`scripts/align_functions.py` rewrites each function's `.text` / `.align 16` to `.align 64` in the
+printed assembly. Nothing else changes, and the padding lies between functions and is never
+executed. `c_guard.py`, `explore.py` and `scripts/build_binary.sh` all run it. With it, a later
+change to one function no longer moves the others within a cache line, and the swing drops to
+0.3%. So frames from here on need no layout caveat beyond that.
+
+Its cost against the current, luckier 16-byte layout is dense cycles 0.987 / 0.988 and sparse
+0.999 / 1.012. Instructions are again identical.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-al-dense/dense` | `adfda4391aad88bf181feae06d18be3fc15239f582f57432c1b3ff0044122977` |
+| `.lake/guard-al-sparse/sparse` | `f4066aae4781dbb16956c9eea119948ca3ec5e51bf553217005be71d803a4ae4` |
+
+Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound]. The
+ELFs are byte-identical to the experiment's realigned builds. The full `run_interp.sh` passes all
+104 checks with the byte model.
