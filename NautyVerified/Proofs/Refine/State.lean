@@ -89,8 +89,9 @@ def writes (z : block) : Prop :=
 def writesT (z : block) : Prop :=
   z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.ba
 
-/-- The blocks `refine`'s trivial-splitter pass writes: also `count`, the list. -/
-def writesC (z : block) : Prop := L.writesT z ∨ z = L.bc
+/-- The blocks `refine`'s trivial-splitter pass writes: also `count`, the list, and
+`bucket`, whose upper half `posp` holds each cell's end. -/
+def writesC (z : block) : Prop := L.writesT z ∨ z = L.bc ∨ z = L.bB
 
 /-- The blocks `refine`'s nontrivial-splitter pass writes: a pass's blocks and
 the struct `nv_cells_arg`. -/
@@ -104,9 +105,10 @@ theorem writesT_writes {z : block} (h : L.writesT z) : L.writes z := by
   · exact .inr (.inr (.inr (.inr (.inl h))))
 
 theorem writesC_writes {z : block} (h : L.writesC z) : L.writes z := by
-  rcases h with h | h
+  rcases h with h | h | h
   · exact L.writesT_writes h
   · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
 
 end Loc
 

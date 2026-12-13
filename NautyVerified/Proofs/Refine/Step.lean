@@ -376,26 +376,23 @@ theorem rx_xok {n : Nat} {L : Loc} (hok : Ok n L) : XOk (n := n) L (RX L) := by
       (fun e => pw_ne d 5 9 (by decide) (by simp [Loc.blocks]) e.symm)
       (fun e => pw_ne d 5 19 (by decide) (by simp [Loc.blocks]) e.symm)⟩⟩
 
-/-- `workperm`, `bucket` and `nv_cells_arg` are none of the trivial pass's blocks. -/
+/-- `workperm` and `nv_cells_arg` are none of the trivial pass's blocks. -/
 theorem notWC {n : Nat} {L : Loc} (hok : Ok n L) :
-    ¬ L.writesC L.bW ∧ ¬ L.writesC L.bB ∧ ¬ L.writesC Block.nvCellsArg := by
+    ¬ L.writesC L.bW ∧ ¬ L.writesC Block.nvCellsArg := by
   have d := hok.distinct
-  refine ⟨?_, ?_, ?_⟩ <;> rintro ((h | h | h | h) | h)
+  refine ⟨?_, ?_⟩ <;> rintro ((h | h | h | h) | h | h)
   · exact pw_ne d 1 7 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 2 7 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 3 7 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 5 7 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 4 7 (by decide) (by simp [Loc.blocks]) h.symm
-  · exact pw_ne d 1 9 (by decide) (by simp [Loc.blocks]) h.symm
-  · exact pw_ne d 2 9 (by decide) (by simp [Loc.blocks]) h.symm
-  · exact pw_ne d 3 9 (by decide) (by simp [Loc.blocks]) h.symm
-  · exact pw_ne d 5 9 (by decide) (by simp [Loc.blocks]) h.symm
-  · exact pw_ne d 4 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 7 9 (by decide) (by simp [Loc.blocks]) h
   · exact pw_ne d 1 19 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 2 19 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 3 19 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 5 19 (by decide) (by simp [Loc.blocks]) h.symm
   · exact pw_ne d 4 19 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 9 19 (by decide) (by simp [Loc.blocks]) h.symm
 
 theorem CntList.ints {n : Nat} {L : Loc} {m : mem} {st : RefineSt n} (h : CntList L m st) :
     ∃ c : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (c i)) n := by
