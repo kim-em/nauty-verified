@@ -936,6 +936,29 @@ From cycle counts, the track 2 lead had estimated 1.054× by geomean and 1.060×
 - **Second dense attempt:** I started it after the load average fell below 70. CPU 56 was 0% busy at selection, 22% by the runner's before sample, and 6% after. The load average went from 67 to 103. The carried-over ratios are still 0.3–0.6% low: check23 1.725×, iteration 2 1.648× and blk 1.389×. Track 4's total is 14.38 s, against 13.91 s in frame 32.
 - **Sparse:** CPU 44 was 1% busy before and 17% after, and the load average went from 59 to 66. The carried-over ratios hold: check22 0.846× (0.845× in frame 31) and blk 0.906× (0.906×). Track 4's total is 2.83 s.
 
+### Frame 34 (dense): track 3 iterations 3 and 4, `t3_isautom` and `t3_refa`
+
+Track 3's iteration 4 is from opt/track3 @ 256b5332, with the TRUST row in 820686ed, an ancestor. It includes iteration 3, `t3_isautom` as hand-written assembly with a Kraken proof. Iteration 4 adds `t3_refa`, refine's new dispatch target: it grows `naugraph.c`'s blocks and then jumps to `t3_refine`, which removes refine's first-call fallback. Sparse frame 34 is identical to frame 33.
+- **ELF:** `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b`. It matches `experiments/verified-opt/track3/receipt.json` at 256b5332 and at 820686ed. I copied it from `.lake/verified-opt/track3/frames/f4c0817b/dense` and checked the hash of the copy.
+- **Audit:** in `~/track3-scratch/logs/check_trust4.log`:
+  - line 125142: `Track3.dense_elf_correct` depends only on [propext, Classical.choice, Quot.sound];
+  - line 125151: the trust check passed on 38398 constants;
+  - lines 125154–125156: the built ELF's hash (`f4c0817b…`), then "track 3 dense trust check passed" and "EXIT 0".
+
+**Run.** [runs/frame34-dense](runs/frame34-dense) has 5 entrants and 10 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 iter 2 (geomean, total) | vs track 2 check24 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check24 (frame 33) | 5.71 s | 1.811×, 2.441× | 1.096×, 1.199× | 1 |
+| track 3 iter 4 | 6.61 s | 1.721×, 2.107× | 1.041×, 1.035× | 0.950×, 0.863× |
+| track 3 iter 2 (frame 32) | 6.85 s | 1.652×, 2.036× | 1 | 0.912×, 0.834× |
+| track 1 blk (frame 31) | 7.58 s | 1.392×, 1.839× | 0.842×, 0.903× | 0.769×, 0.754× |
+| track 4 | 13.94 s | 1 | — | — |
+
+From counts, the track 3 lead had estimated 1.031× and 1.032× for iteration 3 over iteration 2, and 1.006× and 1.016× for iteration 4 on top of that. Multiplied, that is about 1.037× and 1.049×. The measured gain of iteration 4 over iteration 2 is 1.041× by geomean and 1.035× by total. Track 3 iteration 4 beats track 1 blk by 1.236× by geomean and 1.146× by total. It trails track 2 check24 (0.950× by geomean, 0.863× by total).
+
+**Host load.** Before the run I waited for the load average to fall from about 360 to below 80. CPU 81 was 3.9% busy at selection, 74% by the runner's before sample and 9% after. The load average went from 78 to 69. The carried-over ratios hold: iteration 2 is 1.652× (1.653× in frame 32) and blk is 1.392× (1.395×). Check24 is 1.811× (1.807× in frame 33, a run about 0.5% low). Track 4's total is 13.94 s, its quiet-host level.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
