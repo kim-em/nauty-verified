@@ -86,7 +86,9 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
         (idOf 722)) L ctx (worksetOf n st.lab split1 split2) (SpOne (worksetOf n st.lab split1 split2)) :=
     fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ =>
       wp_cellN (by decide) D1_sem (cnt1_ok (by decide) hL) (cnt1_ok (by decide) hL) hSp
-        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hQ
+        (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv
+        (fun h => absurd h (by decide))
+        fun le' m' aw' h1 h2 h3 h4 => hQ le' m' aw' h1 h2 h3 (h4.elim fun bv h => ⟨bv, h.1⟩)
   refine wp_cellLoopN (by decide) hCP (SpOne.ok (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
