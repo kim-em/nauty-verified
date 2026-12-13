@@ -276,26 +276,26 @@ refine_sg_pure:
     {disp32} jmp .Lhup
 .Lhpass:
     movl %eax, %ecx
-.Lsi:
     cmpl %ebp, %ecx
-    jge .Lhdown
-    {disp32} movl (%r12,%rcx,4), %esi
+    {disp32} jge .Lhdown
+.Lsi:
+    movl (%r12,%rcx,4), %esi
     movl %ecx, %edx
+    movl %ecx, %ebx
+    subl %eax, %ebx                     /* j - h >= 0: i >= h */
 .Lsj:
-    cmpl %eax, %edx
-    jl .Lsjend
-    movl %edx, %ebx
-    subl %eax, %ebx
     movl (%r12,%rbx,4), %r13d
     cmpl %esi, %r13d
     jle .Lsjend
     movl %r13d, (%r12,%rdx,4)
     movl %ebx, %edx
-    jmp .Lsj
+    subl %eax, %ebx
+    jge .Lsj                            /* j >= h */
 .Lsjend:
     movl %esi, (%r12,%rdx,4)
     incl %ecx
-    jmp .Lsi
+    cmpl %ebp, %ecx
+    jl .Lsi
 .Lhdown:
     cmpl $1, %eax
     {disp32} je .Lsorted
