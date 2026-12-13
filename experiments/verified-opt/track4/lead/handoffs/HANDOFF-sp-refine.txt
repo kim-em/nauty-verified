@@ -423,3 +423,325 @@ NtLDefs.lean (committed) defines NlM/NlH(525)/NlE(674)/NlPre/NlM614/NlInsPre/NlT
 NtRunSeg (525 -> 674 | 614), NtInsSeg (614 -> 674 | 998), NtTailSeg (998 -> 674, process; sortindirect at 1013, Y = HITS
 restricted to n cells), NtCellSeg (one turn). spNtB: NtRunSeg + NtLCell glue + NtLLoop (NtCellSeg -> SegNtCells).
 NtInsSeg (NtLI*.lean) and NtTailSeg (NtLT*.lean) go to separate agents.
+
+=== Lead note (from spNtB): kstep tips for the NtL* pieces ===
+- Store after a load in the same instruction (addq/addl to memory): use plain `kstep` (no count) for the store; `kstep 1` errors.
+- Store addresses come out already reduced: write `(try kaddr)`.
+
+=== spNtB (SegNtCells: the nontrivial cell loop 519-683), 2026-12-13 ===
+Scratch ~/track4-scratch/spNtB (lake build works; check a file: lake env lean <worktree path>).
+DONE, logged, no sorry (proof/Track4/Sp/Fn/RefineSg/):
+  NtMid.lean: + field `start` (approved by lead).
+  NtLDefs.lean INTERFACE: NlM (cell-loop state: At/Rep/hits/code/lc/HITCELL/slots 74,18,30,40; r15=lab,
+    rbx=HITS, r12=level), NlH (525: + r11=CELLSTART, s10=i, i<T.size, tn: T.size<=n), NlE (674),
+    NlPre (turn's pure facts), nlMin/NlM614 (614), NlInsPre, nlIns/NlT998 (998), NlTailPre;
+    Props NtRunSeg (525->674|614, step1), NtInsSeg (614->674|998, step1), NtTailSeg (998->674, process),
+    NtCellSeg (525->674). Imports DistCPure (MinSt, mstate, cw, MInv, set_lt, minv_init).
+  NtLCell.lean: cell_of : NtRunSeg -> NtInsSeg -> NtTailSeg -> NtCellSeg (+ nl_firstRun, nl_minv_step/fold
+    with cell-local hits bound, nl_inspre, nl_tailpre, nl_split_one/min, nl_finish_tail).
+  NtLPure.lean: nlF, LInv (+init/pre/next/end), nl_qb, nl_bcount, nl_ncb.
+  NtLHd.lean: NlM.setfr, nl_519 (NtMid -> 525), nl_674 (674 -> 525 | 683 PassEnd).
+  NtLLoop.lean: nl_loop, segNtCells_of (NtCellSeg -> SegNtCells), segNtCells_of3 (3 pieces -> SegNtCells);
+    axioms propext/Classical.choice/Quot.sound.
+LEFT: NtRunSeg (mine, NtLR*.lean), NtInsSeg (NtLI*, lead assigns), NtTailSeg (NtLT*, lead assigns).
+NtRunSeg plan (registers from the listing ~/track4-scratch/spRefA/rsg.lst):
+  525-547 (nr_525): rax=slot18, rdi=slot10=i, rsi=slot08, rdx=sext HITCELL[i]=first (w4_load, i<c4 via tn),
+    rdi=slot30=ptn, rsi=MASH(lc,first) (pk_mash_bv), slot70:=edx (4-byte slot, bfr_st k=4), r10=&lab[first],
+    rcx=sext lab[first], slot08:=rsi, esi=first+1, slot28:=esi (bfr_st4), ecx=HITS[lab first] (=w1),
+    cmp ptn[first] vs r12d, jge 674 UNREACHED (first<cellend -> IsCell interior -> ptn[first]>level),
+    rdi=ptn-4, edx=first+1 -> 552 with v=first+1.
+  R552 (552, run head at v): rax=4v, edx=v, rcx=w1 (zext), rdi=ptn-4, r10=&lab[first], r11=CELLSTART;
+    553-557: rsi=lab[v], ebp=v, edx=v+1, cmp HITS[lab v] vs ecx: equal -> 548-551: rax+=4, ptn[v]<=level ->
+    674 (whole cell one run, firstRun = last, NlE of b.hash first) else 552 (v+1); differ -> 558-567:
+    slot78:=r11, r14d=ebp=v, slot38:=r10, r11=slot30=ptn, r9d=0x77359402 (cw (n+2)), r8=v, slot48:=sext(first+1)
+    -> 591 with st=(w1,u,n+2,u,lab), u=v. (Same shape as spDistC's fr_255/fr_249/fr_259/fr_loop.)
+  MH591 at j: rax=j, rcx=w1, r9d=cw w2, r14d=v2, r8=v2, ebp=v3, r11=ptn, slots 38/48/28/70/78/10.
+    591-598 load lj, w3=HITS[lj]; jne 569. ==w1: 599-613 (3 lab stores, v2++, v3++, r8=v2+1, rax=j+1,
+    test ptn[j] > level: 591 | 614). 569 cmp w2 (je 717: 2 stores, v3++), 572 cmp w1 (jle 726; else 574:
+    w3<w1: v3=v2+1, v2=slot28 (first+1), 3 stores, r8=slot48, r9d=w1, ecx=w3), 726: w2<=w3 -> 586 nothing,
+    else 729: 2 stores, ebp=v2+1, r9d=w3. Join 586: rax++, esi++, ptn[j] vs level: jle 614 else 591.
+    At 614: esi=last, r13d=last-1 (r13d=j set at 593). Bounds: hits in the cell <= n (NlPre.hk) so cw_eq/cw_lt.
+
+=== spDistD FINAL (CellSeg assembly), 2026-12-13 ===
+Scratch ~/track4-scratch/spDistD (logs bC.log, bMin.log, bCell.log). All in ready.log, built with lake build, no sorry.
+DistCRunC (fr_loop, fr_run), DistCMin (DM.labst, mn_291), DistCMinA (mn_299), DistCMinB (mn_269/272/1274),
+DistCMinC (mn_1284), DistCMinD (mn_285), DistCMinE (new: mn_274, mn_1277), DistCLoop (new: mfold, minv_fold,
+mn_step, mn_loop 291 -> 1292 M1292 of mfold s first u last), DistCCell (new: cellSeg_of : InstSeg -> TailSeg -> CellSeg).
+#print axioms cellSeg_of: propext, Classical.choice, Quot.sound. DistCDefs/DistCPure unchanged.
+So SegDist = segDist_of hE (cellSeg_of hI hT); left: EntrySeg (if not done), InstSeg (DistCI*), TailSeg (DistCT*).
+--- spNtB update (final for this session) ---
+NtLDefs CHANGED once after first logging: NlH gained `tn : T.size ≤ P.n` (lead told); NtLHd/NtLLoop updated.
+NtLR0.lean DONE (logged): R552 (first-run head state at v; fields cm NlM of b.hash first, s10, s70, s28,
+  r11=CELLSTART, rax=4v, edx=v, rcx=w1, rdi=ptn-4, r10=&lab[first]) and nr_525 (525 -> 552, v=first+1).
+  Pattern that worked: generalize the stored frame Ints (x70/x08/x28) after proving their BitVec facts,
+  restate hm via `have hm3' : Body P {V with fr := setF ...} dm := hm3` (defeq), then .done with the
+  structure built field by field; `rename_i vd _` + simp zetaDelta for let-bound register values.
+NEXT for NtRunSeg (NtLR1.lean ...): nr_552 (552-557 + 548-551 -> 552 R552 (v+1) | 674 NlE (b.hash first),
+  and 558-567 -> 591), then the MH591 state and the 7 insertion lemmas listed above, the two loops by
+  induction (as spDistC fr_loop), and NtRunSeg's proof (nr_525 then the first-run loop then the insertion loop;
+  firstRun facts: nl_firstRun / NautyVerified Count.firstRun_spec; minima via nlMin = foldl minStep, fold_succ).
+
+=== spNtC (SegNontrivial count phase + assembly), 2026-12-13 ===
+Scratch ~/track4-scratch/spNtC (SEED=spNtA). Check: cd there; lake env lean <worktree file> (1-8 min each).
+Tool: ~/track4-scratch/spNtC/tools/asm.py A B prints directives A..B of Prog.lean compactly.
+BUILT, no sorry (in ready.log; oleans in the scratch):
+  NtCntB (ih_a 478 -> 474 IK | 472 ∃j IJ (cE r) j | 488 ∃j k IM; nt_eq16, nt_sx, nt_sx2, nt_scale)
+  NtCntC (ik_step 474 -> 478 IH (r+1) | 505 OT)
+  NtCntD (ij_step 472 -> 474 IK {V with w3 := upd ..}; ih_m 488 -> 494 CL p=k; store_sep' for RMW stores;
+    toInt_ofInt32_small/16_small)
+  NtCntE (dF = count state after a fresh cell's mark/clear/push; fresh_edge; cl_step 494 -> 494 CL (p+1) | 472 IJ dF)
+  NtCntF (OX = state at 510: NC + r8 = |touched| + CR of ntC = countPhase; ot_step 505 -> 456 OH (q+1) | 510 OX)
+  NtCntL (ev_bind/ev_post, cinv_upto, cl_loop, nb_one, nb_loop, oh_loop, countTo_self,
+    count_scan : NtR at 446 -> 510 ∃V', OX t P st split V V'  [step1 on refineSgProg; needs hAd, hv, PassIn.start])
+KSTEP LESSONS (new): RMW `add [mem], imm` leaves `.store` unreduced after the load: rw [store_sep' (hd := ?hd)
+  (h_mem := at_eq hLoad ?ea) (h_len := ..)], case hd => rfl. Labels take no kstep. shl: rename_i cnt; have : cnt = 2 := rfl;
+  clear_value; subst; simp [Nat.reduceBEq, ...] (as Finish.lean). sym/kstep NORMALISES abbrevs (sX, cE, P.mc1, P.c3) in
+  hypotheses: write omega facts in the unfolded spelling (withScrX .., edgesTo ..) or `generalize (cE ..).2.2.size = T at h ⊢`
+  before bv_omega (kabstract matches both spellings; a rfl equation is erased by bv_omega's simp). Multi-line
+  `{ V with a := .., \n b := .. }` failed to parse inside theorem statements: keep it on one line. In anonymous-constructor
+  args give setF_ne its value explicitly (setF_ne _ X (show RSF.s24 ≠ RSF.s08 by decide)).
+NEXT (not started):
+  1. NtHit (510-518, kstep): OX -> (a) r8 = 0: 683 PassEnd of r = splitNontrivial .. = ntS (fold over empty ntT; ntS_split);
+     (b) r8 = 1: 519 NtMid (sortCells #[a] = #[a]); (c) r8 > 1: 1147 with slot 0x08 = mash, 0x74 = r8 (511 stores r8d at
+     [rsp+116]). 0x08 := ((s28 ^^^ 0x6b1d) + r8) &&& 32767 = (countRaw).hash |touched| longcode (sortCells keeps size);
+     compare TrivB's tb_mash0 / Finish's sg_mash_bits. Rep P V' ntS: lab/ptn/nc/act/starts/queue unchanged by countState
+     (hash changes longcode only); MarksOk P V': mk1 from CRel.mkb, hits < 2^31 from CInv.2 (needs CInv at the end: carry
+     it out of oh_loop or re-derive: CInv split (cellend) deg via cinv_upto/cinv_next) and CRel.hhi for v ≥ n.
+  2. sortints call 1147-1153 (process; template NtRstP.nr_ms): rdi = [rsp+24] = p4, esi = r8d, [rsp+16] := r11d, call,
+     r11d := [rsp+16], jmp 519. Split CellsAt 4 p4 V.w4 c4 into the SortintsC frame (X = first c4 values; Fixed.b4lo gives
+     4 ≤ p4; b4 gives the bound); result Z.extract 0 len = sortCells touched.
+  3. nt_front (process): 443 -> nt_reset (NtRstP) -> 446 -> xfer count_scan -> 510 -> NtHit -> {683 | 519 | sortints -> 519}.
+  4. NtSeg.lean: segNontrivial_of (SegNtCells SortindirectSpec) : SegNontrivial SortintsSpec SortindirectSpec
+     (W := V.w3 of PassIn; NtMid.start from hP.start; the 686 continuation is unused).
+
+=== spDistT (TailSeg, 1371 -> 226), 2026-12-13 ===
+Scratch ~/track4-scratch/spDistT (SEED=spDistD). Check one file: ~/track4-scratch/spDistT/chk.sh <File> <log>
+(lake env lean, ulimit 100 GB, writes "EXIT n"). Oleans: lake build Track4.Sp.Fn.RefineSg.<File>.
+TailPre/T1371 are sufficient (no missing fact). numcells needs no bound: `addl $1,(nc)` is handled by
+Int.toBytes_emod (DistCTE.dt_inc_bytes + dt_body_nc: Body with nc := stored value = Body with nc := numcells+1).
+FILES (proof/Track4/Sp/Fn/RefineSg/):
+  DistCTDefs.lean BUILT (in ready.log): model dtL (sorted lab), dtS (= sorted, v2 pushed), dtB (loop start, .1 = dtS),
+    dtR (= iterF (fragStep level last true) (last - v3) dtB), dt_tail_eq (tail = replace first true dtR.1 dtR.2.1),
+    dtPre level s k (ptn[k]:=level, numcells+1, hash k, push k+1), dtPost (fragment end), dt_fragStep/dt_frag_next/
+    dt_frag_done, dt_run_stop/go/fields, dt_frag_qmono, bpI (none -> -1), FI (loop model invariant, not yet used),
+    push_get!. Points: DQ (= DM but Rep taken at fr with s24 := queue.size; slot 0x24 holds -1/nactive at loop entry),
+    FRegs (ebp=bpI bp, s28 lo=bs, s38=CELLSTART p1, s10 lo=last-1, r13d=first, r14d=last), FH 1411 (DQ, FRegs, ebx=k,
+    rsi=queue.size), RH 1452 (DM, rdx=k, eax=l, r10d=w, r9=&lab[l], rsi=r11d=queue.size-1), RE 1457 (ebx=k), S1507
+    (ebx=l, rdi=4 lab[l]), FJ 1470 (DM, ebx=k, rsi=queue.size-1), FX 1474 (DM, ebp=bpI bp, r13d, r14d), Spill (slots
+    0x70 level, 0x48 lo nactive+1, 0x40 lo v2-first, 0x28 &ACTIVE[nactive], 0x38 HITS, regs ebx=v3 ebp=v2 r13 r14 r12 r15),
+    DSB (+ dsb_body_eq), DK (sortindirect entry), DR (1383).
+  DistCTA.lean BUILT: dt_1371 (1371-1382 -> sortindirect entry, DK). dt_frOk, dt_sub32, macro dt_fs.
+  DistCTB.lean BUILT: dt_split, tS1382, dt_si (SortindirectSpec: DK -> DR at ret; copied from spNtT's NtLTB lt_si).
+  DistCTR.lean BUILT: dt_rom1397/1432/1483/1498 (bit[] ROM loads, continuation style as PickC.pk_rom759).
+  DistCTC.lean (checking): dt_replace_q, dt_dtB1, dt_qlt (TailPre -> σ.queue.size < n), E1 (state at 1402/1520/1406:
+    DQ of dtS, s24 = bpI bp, s28 lo = bs, ebx=v3-1, eax=nactive+1, r11d=v2-first), dt_1383 (1383-1401 -> 1520 | 1402,
+    E1 (some q) (v3-v2)). Lesson: after a `sar` kstep, run the `rename_i cnt ... subst` cleanup (PickC) before more ksteps.
+  DistCTD.lean (unchecked): DQ.setfr, DQ.mv, E1.mv, dt_1520 (-> 1406), dt_1402 (-> 1406 with E1 none (v2-first)),
+    dt_1406 (1406-1410 -> FH (dtS, bp, bs, v3-1) at 1411; rip r1407 = work1).
+  DistCTE.lean (started): dt_inc_bytes, dt_body_nc (pure, tested).
+NEXT (per piece; listing ~/track4-scratch/spRefA/rsg.lst):
+  dt_1411 (E): FH (s,bp,bs,k), k+1 < last -> 1411-1443: ptn[k]:=r8d (ptn_store, addr (%rax,%rdi,4), rax=s18),
+    slot08 := mash lc k (pk_mash_bv), addl numcells (dt_inc_bytes), eax=l=k+1, slot24 := qsize+1 (s24 width 4, bfr_st),
+    rbx=slot30, sar (cleanup!), r9d=l&63 -> dt_rom1432 -> or active word (aw_load/aw_store as in dt_1383),
+    r9 = pl+4k+4, ACTIVE[rsi=qsize] := l (bw2_st), r10 = sext lab[l], rdi=4 lab[l], r10d = HITS[lab l] (w3_load),
+    cmp slot10 vs eax: jg 1452 (RH l w l (dtPre s k)) else jmp 1507 (S1507, l = last-1). DM of dtPre built field by
+    field (Rep: ptn upd->set!, nc via dt_body_nc, act dt_aw_insert, queue push_get!, nactive). Bounds: qsize < n from
+    dt_frag_qmono on the remaining fuel + qfin (carry hR : iterF F st = dtR and F ≥ last-1-k).
+  run step 1452-1456 (+1445-1451): lab[k+1] load (movslq 4(%r12,%rdx,4)), cmp HITS[..] vs r10d: je 1445:
+    cellstart[lab[k+1]] := eax=l (bw1_st, rbx=slot38), ebx=edx+1, rdx+1, cmp slot10 vs edx: jle 1457 (RE k+1) else 1452;
+    jne -> 1457 (RE k, ebx=edx set at 1454). Model dt_run_go/dt_run_stop.
+  1457-1469: r9 = sext lab[l] (from (%r9)), r10d=ebx-eax, edx=size, rdi=4 lab[l], je 1507 (k=l) else cellstart[lab l]:=l,
+    cmp slot28 vs edx: size > bs -> slot28 := size, ebp := r11d -> 1470 (FJ of dtPost). 1507-1511: cellstart[lab l] :=
+    slot 0xd8 (= n, pk_n_load) -> 1470. 1470-1473: rsi+1, cmp slot10 vs ebx: jg 1411 (FH, DM.toDQ) else 1474 (FX).
+  1474-1506 + 1517-1519: ebp = -1 -> 1517; else active bit of first (rom1483, Iso.and_bitAt-style test) set -> 1517;
+    else slot08 := mash lc pos, r10 = &ACTIVE[pos], edx = ACTIVE[pos], active[edx/64] &= ~bit (dt_rom1498, pk_setRep_erase),
+    or bit(first) into word first/64 (the rsi pointer from 1480), ACTIVE[pos] := first, r13d := last, jmp 226.
+    1517: r13d := r14d, jmp 226. Model: replace first true s bp.
+  Assembly (DistCTZ): TailSeg := fun hSI t P σ ... => pro_lift (xfer ... dt_1371) -> rw tS1382 -> dt_si -> pro_lift
+    (xfer ... (dt_1383 then dt_1520/dt_1402 then dt_1406 then the frag loop by induction on fuel, then exit)) -> hk with
+    dt_tail_eq. Unreached: 1404-1405 jle and 1523-1525 (v3 < last), shown false in dt_1402/dt_1520.
+
+=== spNtD (SegNontrivial front + assembly), 2026-12-13: DONE ===
+Scratch ~/track4-scratch/spNtD (SEED=spNtC; lake build of all files below succeeded; oleans there).
+New files (proof/Track4/Sp/Fn/RefineSg/), all in ready.log, no sorry; NtCnt*.lean NOT edited:
+  NtHitA: HX (state after 510-518) + nh_510 (OX -> 683 k=0 | 519 k=1 | 1147 k>1).
+  NtHitP (pure): sortCells_size', sortCells_one, nt_cinv_end (CInv at cellend+1 re-derived from
+    cinv_init/upto/next, no change to oh_loop), nt_end/nt_hb (touched <= n, starts < n, hits < 2^31),
+    HV (value facts 510..519), ntmid_of (-> NtMid), passend_of (-> PassEnd of splitNontrivial, empty ntT).
+  NtHitB: HB/hb_body_eq (body minus ret slot), SK (sortints entry), SR (back), nh_1147, nh_1152.
+  NtHitC: HR/hr_w4/hb_split (HITCELL split at k), tS1151, nh_si (ProcSpec call with SortintsSpec).
+  NtFront: nt_front (nt_reset -> count_scan -> nh_510 -> {683 | 519 | sortints -> 519}).
+  NtSeg: segNontrivial_of : SegNtCells SortindirectSpec -> SegNontrivial SortintsSpec SortindirectSpec.
+#print axioms segNontrivial_of = propext, Classical.choice, Quot.sound.
+Note: NtHitB.HB duplicates NtLTDefs.SB (same def) to avoid depending on the uncommitted NtLT* files.
+
+=== spNtR FINAL (NtRunSeg), 2026-12-13 ===
+Scratch ~/track4-scratch/spNtR (chk.sh NAME = lake env lean on RefineSg/NAME.lean -> NAME.log; logs bR*.log).
+DONE, logged, no sorry (proof/Track4/Sp/Fn/RefineSg/), NtLDefs unchanged, no other file edited:
+  NtLR1: NlM.mv/relab/labst, nr_* arithmetic helpers, R557 (548/558 state), NRegs/NH (591)/NJ (599,569)/NS (586);
+    nr_552 (552-557), nr_548 (548-551 -> 674 NlE | 552 R552 (v+1)), nr_558 (558-567 -> 591 NH at u).
+  NtLR2: nr_591, nr_569, nr_572, nr_726 (tests), nr_586 (join -> 591 | 614 NlM614).
+  NtLR3: nr_599 (case w3 = w1, own ptn test -> 591 | 614). NtLR4: nr_717, nr_729, nr_574 (+ nr_minStep_eq2..5).
+  NtLR5: nrfold, nr_minv (via NtLCell.nl_minv_fold), nr_rloop, nr_step, nr_mloop, ntRunSeg : NtRunSeg.
+  #print axioms ntRunSeg: propext, Classical.choice, Quot.sound. Checked: segNtCells_of3 ntRunSeg hI hT typechecks.
+Pure helpers copied from DistC* under nr_ names (DistCMin*/DistCLoop are not imported: not in the seeded build).
+
+=== spDistI (InstSeg, 1292 -> 226 | 1371), 2026-12-13: STOPPED at audit, interface issue ===
+Scratch ~/track4-scratch/spDistI (SEED=spDistD), nothing built, no DistCI*.lean written.
+InstSeg (DistCDefs) is unprovable as stated: it binds only [WellFormedLayout refineSgProg], no AddrOk, but
+1307, 1316 and 1531 are rip-relative loads of work1 = CELLSTART (`mov 0x2858b(%rip),%rax # 4343f8 <work1>`);
+under an arbitrary layout the load address is unknown (RipA.r1307/r1316/r1531 come only from AddrOk).
+No frame slot holds CELLSTART at 1292 (s38 = first+1 in this pass), so there is no workaround.
+FIX (2 lines): DistCDefs.InstSeg: add `AddrOk (fun j => refineSgProg.toExecutable.addrOf j) →` after the
+  instance binder (before `Fixed t P →`); DistCCell.lean line 118: `fun {_} _ => hI t P s first _ _ V2 m2 hF hM hpre`
+  -> `fun {_} hAd => hI t P s first _ _ V2 m2 hAd hF hM hpre` (or matching binder order).
+Everything else audited sufficient (M1292 + InstPre + DM + Fixed): slot60 = pnc (FrOk.nc), slot d8 = n (pk_n_load),
+  slot24 = nactive (Rep), r9 high bits irrelevant (and 0x7fff after add), cw w2 = w2 (w2 <= n), 1302 je unreachable
+  (v2 < v3 <= last), 1529 jge unreachable, queue room: 226 case from qfin directly (push of install2), 1371 case
+  qsize < n from qfin via DistCTDefs.dt_tail_eq + dt_frag_qmono (as DistCTC.dt_qlt), needed for movslq slot24 -> r10.
+Planned pieces once fixed: 1292-1305 (2 MASH + store s08, branches), 1306-1309, 1310-1314, 1315-1318,
+  1527-1542 loop (startsLit_eq fold, as spNtI's niL), 1319-1331 (numcells via dt_inc_bytes/dt_body_nc-style,
+  ptn[v2-1] := level) -> 1371 T1371, 1332-1351 push first / 1355-1366 push v2 (bit[] ROM loads as DistCTR) -> 226.
+--- spDistT update (end of session) ---
+DistCTC.lean BUILT, no sorry (olean in scratch, logged in ready.log).
+DistCTD.lean last check (~/track4-scratch/spDistT/lD.log): errors only in dt_1406. (a) Line 244: the hrsi simp
+  (rsi = sext eax) leaves goals unsolved. Look at lD.log:288ff; probably the movslq value needs `pk_sext` after
+  pk_lo32/hE.rax, as in DistCTA's hrdi/hbx. (b) Line 274: a bracket in the final `refine .done _ ⟨rfl, _, hdq, ⟨...⟩, ...⟩`.
+  Build FH as `have hFH : FH ... := ⟨hdq, ⟨...⟩, rbx, rsi⟩`, then `exact .done _ ⟨rfl, _, hFH⟩`.
+  dt_1520 and dt_1402 report no errors (DQ.setfr, DQ.mv and E1.mv are fine).
+DistCTE.lean: dt_inc_bytes and dt_body_nc are tested. dt_1411 is drafted up to the ptn store at 1415 and ends in
+  `trace_state; sorry` (never checked). Continue as in NEXT above.
+Lessons: after a `sar` kstep, run PickC's `rename_i cnt` cleanup before the next kstep. Write `show` with RSF.sXX, not
+  `.sXX` (ambiguous). Fields of a `{σ with lab := ..}` literal are not omega atoms: `show i < σ.queue.size; omega`.
+  Before a jcc that follows pk_ckpt, keep `s.status = sf` and `simp only [it]`. TailSeg needs no AddrOk hypothesis:
+  xfer supplies it.
+
+=== spNtT (NtTailSeg, 998 -> 674) state @ 2026-12-13 21:30 UTC ===
+Files (all experiments/verified-opt/track4/proof/Track4/Sp/Fn/RefineSg/, scratch ~/track4-scratch/spNtT):
+  NtLTDefs  defs TK/TR/TC/TB/TJ/FH/TI/RH/RE/R1/FE/FX, RepQ, lt_rep/lt_frOk/lt_sub32/lt_lea4, lt_fs macro. olean built.
+  NtLTPure  pure model lemmas (lt_tail_eq, ltPre/ltPost, lt_frag_next/done, lt_run_*, LFOk). no sorry.
+  NtLTQ     lt_run_ok, lt_post_ok (pure invariant bookkeeping). compiles, no sorry.
+  NtLTR     ROM bit[] loads 1020/1061/1118/1128. no sorry.
+  NtLTA     lt_998 (998 -> sortindirect call, TK). compiles, no sorry.
+  NtLTB     lt_si (sortindirect contract TK -> TR). no sorry.
+  NtLTC     lt_1014 (TR -> 1033|1154 with TB). full proof written, being checked.
+  NtLTD     lt_1033, lt_1154 (-> TJ at 1037), lt_1037 (TJ -> FH at 1045). compiles, no sorry.
+  NtLTE     F1, TC.mvq, lt_1045 (FH -> F1 at 1059: ptn[k]=level). compiles, no sorry.
+  NtLTF     F2, lt_1059 (F1 -> F2 at 1067: nc++, ADDELEMENT, s24, queue push). in progress.
+  NtLTG     lt_1067 (F2 -> RH at 1083 | R1 at 1136, MASH(w)). in progress.
+Remaining: run loop 1083-1087/1077-1082 (RH -> RE by induction on last-1-k, lt_run_go/stop),
+  lt_1088 (RE -> 1136 R1 | FE at 1100: CELLSTART[lab l]=l, bigsize/bigpos update), lt_1136 (R1 -> FE,
+  CELLSTART[lab l]=n via 0xd8 slot), lt_1100 (FE -> FH | FX), lt_1104 (FX -> 674 NlE, replace 1109-1135),
+  fragment-loop induction (lt_frag_next/done + NtLTQ), assembly NtLT.lean: NtTailSeg.
+Template: DistCT*.lean (another agent's distance-tail, same code shape) — useful for patterns only.
+--- spRefTriv UPDATE 3 ---
+BUILT + logged (no sorry): TrivPure, TrivA, TrivOv (vmark1 overflow 1180-1194 -> 775), TrivOv2 (vmark2 overflow
+  1165-1179 -> 781), TrivB (tb_a 781-791 -> 686 BotIn | 792 TB792), TrivCP (MkRel/W4Rel, markStep_skip/_mark,
+  tsc/TCore/TS), TrivB2 (tb_b 792-803 -> TS 0 @804), TrivC (ts_a 804-809 -> TQ k @818 | TM k @810; tcore_of,
+  rep_mk1/rep_mk2, tc_lea2/tc_lea4, tc_sw32, tc_sub_ne, bm1_st/bm2_st/bw4_st).
+WIP: TrivC2.lean ts_m (810-817 -> ∃V', TQ k @818). Pattern: after kstep, `simp only [address_size,
+  tc_lea2u _ _ _ (tc_sx _ _ hT.rdx _) _, hC.rdi]` turns the lea value into pm1 + 2*cs; cmp flags via
+  `rename_i vt fl` + `simp (zetaDelta) only [vt..]`, `clear_value vt; subst; simp (zetaDelta) only [fl]`.
+  OMEGA PITFALL: `tnb` (abbrev) and its unfolding are different omega atoms; prove bounds with
+  Nat.lt_of_le_of_lt/exact-style lemmas (tc_sw32 etc.), not omega, when both forms occur.
+  Build new states with tcore_of (all rfl), never via a TCore at a hand-written `{ s with .. }` state.
+NEXT: ts_q (818-821: add rax 4, cmp rsi, jnz -> TS (k+1) @804 or TE @822 when k+1 = deg); scan loop by
+  induction with eventually_trans (Kraken.OmniSemantics); then 822-829 (+sortints 1140-1146), cell loop 830-959
+  (asm dump: see Prog.lean lines for 830-981; includes numcells++ at 907, active bit set 940-951/962-970,
+  queue append via slot 0x24/[rsp+192]), then the process-level segTrivial assembly.
+
+=== spNtI (NtInsSeg, 614 -> 674 | 998) state, 2026-12-13 ===
+Files: experiments/verified-opt/track4/proof/Track4/Sp/Fn/RefineSg/NtLI{A,H,B,C,D,E,F,G,Z}.lean. Scratch ~/track4-scratch/spNtI (chk.sh File log / bld.sh File log).
+- NtLIA: helpers (niH/niA/niL/niB, ni_fin1/2, ni_rep_*, NlM.re, NlM.w1st, IRg/IS/IS4/ID structures). Built OK before last edit (added ni_rep_hash, IS.recs) - rebuild.
+- NtLIH: csL (cellstart fold), ILg (loop inv), insM, ins_eq, IS.cs/IS4.cs/IS4.recs, ni_nval. Unchecked.
+- NtLIB: ni_614 (614 -> 674 NlE niH | 627 IS niH). Last errors: omega at l.126, metavars in NlM.re l.140 (fix: pass (m' := s2) (b' := ...)). Recheck.
+- NtLIC: ni_627 (-> label 632), ni_633 (632 -> 637 | 982), ni_637 (-> 640), generic in model state s. Unchecked.
+- NtLID: needs rewrite generic: ni_982 (-> label 991 ILg k=v2), ni_992 loop body (991 -> 991 ILg k+1 | 640). NOTE jump targets are LABEL indices (632, 640, 736, 982, 991, 998); wrong pc gives whnf timeouts. Remove duplicate ni_foldl_size.
+- NtLIE: ni_640 draft (checks, sorry); make generic, finish RMW nc 644 (NtCntD ij_step pattern), ptn store 646, s24/s70 loads, cmp 653/jne 998.
+- NtLIF: ni_rom666/744, ni_655, ni_658. Unchecked. NtLIG: ni_push_nle, ni_669 draft (sorry); ni_736 not written (DistCTC dt_1383 pattern).
+- NtLIZ: assembly ntInsSeg draft; must be updated to generic signatures.
+No file in ready.log yet.
+
+=== spRefMain (refine_sg assembly), 2026-12-13: DONE ===
+Scratch ~/track4-scratch/spRefMain (SEED=spNtD; ./b.sh <Module> -> logs/<Module>.log ends "EXIT rc"; T/ax*.lean axiom checks).
+Files (proof/Track4/Sp/Fn/RefineSg/), all lake-built, no sorry, axioms propext/Classical.choice/Quot.sound:
+  MainPure: code bounds rm_singleton_lc / rm_nontrivial_lc (every pass result has longcode < 32768; via
+    Trivial.splitSingleton_eq + cellT, Nontrivial.splitNontrivial_eq + splitCounts_split/finish_split/tail/fragLit_eq);
+    rm_withScrX_valid/_same, rm_selected_same, rm_iterF_stop/_go, rm_qle; trivR/ntR; rm_turn_t/rm_turn_n
+    (StI of the pass result + Same with HexGraphIso's selected). => no Iface change needed for SegBottom's StI.
+  MainLoop: FinK, HeadK, rm_after (SegBottom), rm_loop (induction on turns, Proc level, pro_lift for Pick/Bottom).
+  MainPost: rm_post_mem (Done's memory -> RefineSgC post memory: DynBlock/DynBlock16/HitsAt/MarksAt/NausparseAt/SetAt).
+  MainTop: RPost, rm_final, refine_of (all 9 Seg* + DV/SI/SD as hypotheses -> RefineSgC at every argument).
+  Main: refine_of_segs (hTriv hNI hNT hE hDI hDT) : DistvalsSpec → SortintsSpec → SortindirectSpec → RefineSgSpec form.
+Template for the top file (lead): theorem Track4.Sp.Fn.sparse_refine_sg_spec : DistvalsSpec → SortintsSpec →
+  SortindirectSpec → <RefineSgSpec binders> := RefineSg.refine_of_segs segTrivial ntInsSeg ntTailSeg entrySeg instSeg tailSeg
+Note: ecancel panics/fails on goals with `HeapS ⋆ R`-shaped tails here; MainPost uses `refine cast (congrFun ?_ m) h; ac_rfl`.
+
+=== spNtT update @ 2026-12-13 (stopping: context budget) ===
+Done and built in ~/track4-scratch/spNtT (lake build, no sorry): NtLTDefs, NtLTPure, NtLTQ, NtLTR, NtLTA (lt_998),
+  NtLTB (lt_si), NtLTC (lt_1014), NtLTD (lt_1033, lt_1154, lt_1037), NtLTE (lt_1045, F1, TC.mvq),
+  NtLTF (lt_1059, F2), NtLTG (lt_1067: F2 -> RH at 1083 | R1 at 1136).
+Chain proven so far: 998 -> call -> 1014 -> 1033|1154 -> 1037 -> 1045 -> 1059 -> 1067 -> 1083|1136.
+Drafts (NOT compiled, trace/sorry stubs, uncommitted):
+  NtLTH.lean: lt_starts_rep, TI.starts (should be fine), lt_1083 skeleton (run-loop step; statement written,
+    body stops after first lab load with trace_state; sorry). Pattern: copy lt_1067 (NtLTG) — lab load via
+    `kaddr; rw [hT.r9...]` is different here: address is r15 + rax*4 + 4 (use lt_lea4p/hC.lab), then w3 cmp via
+    cond_z32 + lt_dec32, je, then w1 store bw1_st (CELLSTART[lab[k+1]] = l, value ecx via lt_st32), add rax,
+    cmp eax,r13d via cond_le32, jle.
+  NtLTI.lean: lt_dec32, lt_1088 skeleton up to je with facts hr9/hrdx/hrsi; ends in trace_state; sorry.
+Lessons: name intermediate states with pk_ckpt before stores whose value is a big `have` term (otherwise whnf
+  timeouts at every enclosing `sym =>`); name V after each store with `obtain ⟨V', hV', hm'⟩ : ∃ V', V' = _ ∧ ...`;
+  final field proofs on `{data := ...}.data.regs.x` need `dsimp only` before `rw`; give `.done _ ⟨rfl, V', ?_⟩`
+  an explicit V' (placeholder fails); RMW = `kstep 1` (load h_mem) + `intro _` (only if flags binder) + `kstep 0`.
+Remaining after H/I: lt_1136 (R1 -> FE: CELLSTART[lab l] = n, n from 0xd8 via pk_n_load), lt_1088 rest
+  (non-singleton: bw1_st, cmp s28 / jle, stores s48/s28 -> FE (ltPost ..)), lt_1100 (FE -> FH | FX),
+  lt_1104 + replace (1109-1135, rom 1118/1128 in NtLTR, DELELEMENT via pk_setRep_erase), run-loop induction
+  (lt_run_go/stop), fragment-loop induction (lt_frag_next/done, NtLTQ lt_run_ok/lt_post_ok), NtLT.lean assembly
+  (pro_lift xfer 998 lt_998; tS1013; lt_si; lt_tail_eq).
+
+--- spRefTriv UPDATE 4 ---
+TrivC2 (ts_m 810-817 -> ∃V' TQ k @818; ts_q 818-821 -> TS (k+1) @804 | TE @822) and TrivD (ts_loop: TS k @804 ->
+  ∃V' TE @822, induction on deg-k-1) BUILT + logged. Lesson: `tsc` abbrev vs `scanAt` are different omega/rw atoms;
+  state explicit indices in the form the register facts use (scanAt ..), and `dsimp only [tsc]` before `rw [e]`.
+  w4 store address: `kaddr; simp only [cellAddr, hC.r9, RP.p4, ofInt 4 = 4#64]; bv_omega` works.
+  Asm dump of 822-982, 1138-1148 by directive index: ~/track4-scratch/spRefTriv/snip/asm822.txt.
+NEXT: 822-829 (slot 0x38 := size, s08 := mash lc size; size 0 -> 683 PassEnd, 1 -> 830, >1 -> 1140 sortints -> 830),
+  cell loop 830-981 (one cellT per touched cell; L40b760 head = 837), segTrivial assembly.
+
+=== spDistE (EntrySeg, 196 -> 229), 2026-12-13: DONE ===
+Scratch ~/track4-scratch/spDistE (SEED=spDistD); lake build Track4.Sp.Fn.RefineSg.DistE OK (logs bA/bB/bC/bE.log).
+Files (proof/Track4/Sp/Fn/RefineSg/), all no sorry, logged in ready.log:
+  DistEA: deV (V after the s10 and DELELEMENT stores), DEB/deb_body_eq, S205, EK (distvals entry), de_rom204,
+    de_205 (205-211), de_196 (196-211 -> EK at A 212 + -1334).
+  DistEB: DER, de_split (DEB = Reserve104 * SgAt * HITS * work4 pair * CellsAt work4 * DER), de_dv (DistvalsSpec:
+    EK -> ER, work4 back as CellsAt with arbitrary w4), tD211.
+  DistEC: de_rep (Rep of distanceStart), de_212 (212-223 -> LH (distanceStart g st) 0 at 229; jle 216 refuted by n0).
+  DistE: entrySeg : EntrySeg; segDist_of_cell hC := segDist_of entrySeg hC. Axioms: propext, Classical.choice, Quot.sound.
+No committed file edited. DistEA copies PickC's pk_bit_addr/pk_tsimp as de_bit_addr/de_tsimp (PickC was not built in
+the seed); DistEC has dt_frOk' (copy of DistCTA.dt_frOk, same reason).
+
+=== spDistT2 (TailSeg, continuing spDistT), 2026-12-13, mid-session note ===
+Scratch ~/track4-scratch/spDistT2 (SEED=spDistT; DistCDefs' dependents rebuilt there). chk.sh <File> <log>.
+New/edited files (proof/Track4/Sp/Fn/RefineSg/), none committed:
+  DistCTD: dt_1406 fixed; whole file checks, no sorry.
+  DistCTE: defs only (built olean): dtP1/dtP2, bvP1/bvIns, G1423 (1423), H1434 (1434), J? no;
+    FRegs.mv, DQ.pre1, DQ.ins, DQ.push (DQ + ACTIVE store -> DM of push), dt_inc_bytes, dt_body_nc.
+  DistCTE1: dt_1411 (FH -> G1423), checks, no sorry.
+  DistCTF: dt_1423 (G1423 -> H1434), checks. DistCTG: dt_1434 (H1434 -> RH 1452 | S1507), checks.
+  DistCTH (built olean): DM.mv', DM.cs, DM.ce, dt_sw64, dt_eq32, dt_and_bitAt, dt_replace_none/mem/some,
+    J1487, dt_1452 (run step).
+  DistCTI: dt_post_one/big/small, dt_1507, dt_1457, dt_1470 (fixing). DistCTJ: dt_1517, dt_1474 (fixing,
+    gen_status after `and (%rsi),%rax`). DistCTK: dt_1487 (replace; drafted to the and-not, ends in sorry).
+  DistCTL: dt_post_fields, dt_FI_step, dt_step_q/k, dt_run (induction), LI, dt_frag, dt_loop (unchecked).
+  DistCTZ: dt_dtB_lt/ge, dt_FI_iter, dt_labLt (Sort.indirect_perm), dt_main (1383 -> 226), tailSeg_of (unchecked).
+Lessons: in kaddr'ed h_mem goals an indexed address is `base + idx * ofInt 64 ↑scale (+ ofInt (Int64.toInt d))`
+  (pk_ca), but register values from lea keep the toInt form; multi-line `{ V with a := .., \n b := .. }` must not
+  continue at a column left of the first field (use abbrevs); `simp; omega` -> `simp <;> omega`.
+
+=== spDistT2 final (TailSeg done) ===
+tailSeg_of : TailSeg is proved in RefineSg/DistCTZ.lean (lake build EXIT 0, no sorry).
+#print axioms tailSeg_of: [propext, Classical.choice, Quot.sound].
+New/edited files (all build, no sorry): DistCTD (edited), DistCTE (defs), DistCTE1, DistCTF, DistCTG,
+DistCTH, DistCTI, DistCTJ, DistCTK, DistCTL, DistCTZ. Committed DistCTDefs/A/B/R/C were not edited.
+Import root for the tail: Track4.Sp.Fn.RefineSg.DistCTZ (imports L, J, K, B, SortProps).
+Next: lead commits these files; cellSeg_of instSeg tailSeg_of gives CellSeg.
