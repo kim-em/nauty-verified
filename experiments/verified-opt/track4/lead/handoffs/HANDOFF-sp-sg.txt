@@ -268,3 +268,40 @@ REMAINING for sparse_testcanlab_sg_spec (chunk054 indices; full listing in t/idx
  Unreached-branch ledger so far: alloc_error (32 -> 221): zb1_spec, p > 0; alloc_error (47 -> 224): zb2_spec,
   p > 0. Still to discharge: jle at 54 (n <= 0) by n > 0; je at 153 (vmark1_sz = 0) by cap >= n > 0.
  UPDATE spSgE: Alloc olean built too (all five oleans in ~/track4-scratch/spSg). Next agent: start at item a (TestcanlabSgInv.lean importing Alloc).
+
+=== HANDOFF spSgF (continuing spSgE: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg (chk.sh; t/idx54.txt).
+DONE:
+ TestcanlabSgInv.lean (imports Alloc + Model; olean built, in ready.log):
+  c54a56/c54a69/c54a70; IR (TR + rbx = work1 + rax = i); InvAt/InvDone (index 58/64, ∃ w, ∀ j<i, w lab[j]! = j,
+  memory BodyMem r vs ra (TX ... (CellsAt 4 (ofInt (b .work1)) w cap1) MK ST PS b Z));
+  s51_spec (51 -> InvAt 0; jle at 54 UNREACHABLE discharged by n > 0 via SlT.s9 = n);
+  inv_step / inv_loop (58..63); RR (row-head regs: tr, rbx = pw, rdi = pm, rbp = i,
+  rdx = ofNat (if i = 0 then 0 else 1), rcx = ofNat sv), SlR (SlT + vs5 = n, vs6 = cap, vs10 = 2cap),
+  MkOk cap sv mk (1 <= sv <= 32000, marks in [0, sv]); RowAt i (index 74: ∃ vs sv w mk v0, RR, SlR, MkOk,
+  (i = 0 -> v0 = sv), i < n, w inverse, earlier rows rowCode none, memory with MK = CellsAt 2 pm mk cap,
+  ST = cell 2 vmark1ValA v0, PS generic); s64_spec (InvDone with ST = cell 2 vmark1ValA (v0:Nat), MkOk cap v0 mk,
+  vs 6 = cap -> RowAt 0).
+ TestcanlabSgRow.lean (imports Inv; IN PROGRESS):
+  Fin (TDone with marks MkOk cap sv mk, ST = cell 2 vmark1ValA sv, PS = cell 4 psr (testcanlab ..).2,
+  eax = .1), fin_of (TDone with known result -> Fin), deg_tail (202..: *psr = i, jge -> exit1 / exitm),
+  deg_exit (198: dl test; stores cx iff i != 0; uses scan_first + rowCode unfolding) -- these three
+  checked OK. R87/At87 (index 87 state: r8 = deg, r9 = G.offsets[lab i], r10 = Rw.offsets[i], slot4 hi = i,
+  Rw.degree i = g.degree lab[i]!), zx4, ld8, head_spec (74..86) partially written (ends in a
+  placeholder after the c->v[i] load; first attempt at this lemma was being checked when I stopped).
+  head_spec takes hoff/hgoff (offsets < 2^40) as hypotheses: derive from CanonRowsI/SgBounds at proc level.
+REMAINING: finish head_spec (loads 79..84: r8 = sx cd[i] (hCR.d), rax = sx lab[i], r9 = gv[lab i] (gv_load),
+  rsi = slot1, eax = gd[lab i] (zx4); cmp/jne via sub_beq_zero on ofNat32_of64 forms (see deg_tail's e8/ea trick:
+  flags mention BitVec.ofNat 32 s.regs.r8.toNat, rewrite with ← UInt64.toNat_toBitVec, hr8, ofNat32_of64);
+  mismatch -> deg_exit with PS = cell 4 psr x0; equal -> K At87). Then items d..i of spSgE unchanged
+  (87 stamp test / memset path 151..166, mark pass 90..103, candidate pass 104..127, 128..136 next row/exit0
+  via scan_all, final pass 167..183, proc-level assembly + conv). Unreached: jle 54 DONE (s51_spec);
+  je 153 (vmark1_sz = 0) still to discharge (cap >= n > 0).
+ Tips: TR fields must be re-packed (⟨hR.df, hR.rsp, hR.r12, hR.r13, hR.r14, hR.r15⟩) after a flag-setting step;
+  rw [hR.tr.r12] works where simp [hR.tr.r12] makes no progress (projection of ⟨s,pc⟩.data);
+  each chk of a file with kstep lemmas takes 3-10 min.
+ UPDATE spSgF (final): TestcanlabSgRow.lean now builds with no placeholder (defs Fin/fin_of/deg_tail/deg_exit/R87/At87/zx4/ld8;
+  in ready.log). head_spec was MOVED OUT to ~/track4-scratch/spSg/t/head_spec_draft.lean: that draft (up to the c->v[i] load,
+  then a placeholder) did not finish within 15 min wall-clock (killed, no error output) -- split it into short segments
+  (e.g. 74..78 ending in an explicit state, then 79..84, then 85/86) and avoid `rw [hCR.v i hi] at *` (likely culprit:
+  rewrites inside the hypotheses kstep sees). Next agent: re-add head_spec to Row.lean in pieces.
