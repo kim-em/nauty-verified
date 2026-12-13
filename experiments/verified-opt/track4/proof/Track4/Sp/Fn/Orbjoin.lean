@@ -25,7 +25,7 @@ set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 /-- `orbjoin`, decoded from the sparse ELF (chunk 31, 0x405ea0..0x405f60). -/
 def orbjoinProg : Program := [

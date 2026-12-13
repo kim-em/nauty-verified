@@ -15,9 +15,10 @@ Options:
   --fn a=b,...     treat dense function a as sparse function b (same role, e.g. a dispatch
                    slot): its entry address, chunk and entry global index map to b's; if the
                    two have the same instruction shapes, every address/index inside maps too
-  --dispatch       --fn for all dispatch_graph -> dispatch_sparse slots, and the renames of
-                   naugraph_check/naugraph_freedyn names to nausparse_check/nausparse_freedyn
-                   (use it for every module that mentions the dispatch functions, so names agree)
+  --no-dispatch    do not apply the default dispatch port: --fn for every dispatch_graph ->
+                   dispatch_sparse slot, and the renames of naugraph_check/naugraph_freedyn and
+                   naugraph.c's statics names (NaugraphF, naugraphR, NaugraphAt, ...) to the
+                   nausparse ones (on by default so that names agree across modules)
   --rename a=b,... substring rename inside identifiers, and whole-word in comments
                    (e.g. naugraph_check=nausparse_check,naugraphCheck=nausparseCheck)
 
@@ -551,6 +552,11 @@ class Porter:
         self.counts = {}
         self.unknown_dense = set()
         self.dseg, self.sseg = read_segments('dense'), read_segments('sparse')
+        self.l0_helpers = set()
+        for m in ('Track4.Dense.Basic', 'Track4.Dense.Layout'):
+            self.l0_helpers |= {n.split('.')[-1] for n in scan_decls(m)[0]
+                                if n.startswith('Track4.Dense.')}
+        self.cur_src = ''
         self.piece = {}             # dense piece -> sparse piece
         self.piece_addr = {}        # piece -> (vaddr, length), both ELFs
         self.seg_text = []          # (dense text, sparse text) to substitute verbatim
@@ -579,16 +585,6 @@ class Porter:
         if y is None:
             warn(f'unmapped address {tok} ({self.am.symname(val)}) in: {ctx.strip()[:100]}')
             return self.unmapped_mark + tok
-        if y != val:
-            self.bump('address')
-        if tok.startswith('0x'):
-            h = f'{y:x}'
-            if tok[2:].isupper():
-                h = h.upper()
-            return '0x' + h.rjust(len(tok) - 2, '0')
-        return str(y)
-
-    def _unused(self, tok, y):
         if y != val:
             self.bump('address')
         if tok.startswith('0x'):
@@ -802,8 +798,12 @@ class Porter:
         """namespaces to open in the Sp module for dense `open ns`."""
         if ns == 'Track4.Dense':
             # Track4.Dense also holds the generic L0 helpers (Dense.Basic, Dense.Layout), which
-            # the sparse L0 imports; no chunk names come with them
-            return ['Track4.Sparse', 'Track4.Dense']
+            # the sparse L0 imports. Open only those the module uses, by name: opening all of
+            # Track4.Dense makes chunkNNN ambiguous wherever the dense L0 is also imported
+            # (e.g. through Track4.Lib.SparseDispatch).
+            used = sorted(n for n in self.l0_helpers if re.search(
+                r'(?<![\w.])%s(?![\w])' % re.escape(n), self.cur_src))
+            return ['Track4.Sparse'] + ([f'Track4.Dense ({" ".join(used)})'] if used else [])
         if not ns.startswith('Track4.') or ns.startswith(('Track4.Sp.', 'Track4.Sparse')):
             return [ns]
         ind, ing = ns in self.inv.dns, ns in self.inv.gns
@@ -841,7 +841,9 @@ class Porter:
         outs = []
         for ns in body.split():
             outs += self.open_targets(ns)
-        new = f'{head}{" ".join(outs)}{tail}\n'
+        plain = [o for o in outs if '(' not in o]
+        expl = [o for o in outs if '(' in o]
+        new = ''.join(f'{head}{o}{tail}\n' for o in ([" ".join(plain)] if plain else []) + expl)
         if new != line:
             self.bump('open')
         return new
@@ -849,6 +851,7 @@ class Porter:
     def port(self, src_path):
         mod = mod_of(src_path)
         src = open(src_path).read()
+        self.cur_src = src
         lines = src.split('\n')
         out, stack = [], []
         gns_scope = self.inv.generic_ns_in_scope(mod)
@@ -876,7 +879,7 @@ class Porter:
                         (ns == 'Track4' or ns.startswith('Track4.')):
                     out.append(f'{m.group(1)}namespace Track4.Sp{ns[len("Track4"):]}')
                 else:
-                    out.append(line)
+                    out.append(f'{m.group(1)}namespace {self.apply_renames(ns)}')
                 if full.startswith('Track4'):
                     parts = full.split('.')
                     k0 = max(2, len(parts) - ns.count('.'))
@@ -890,7 +893,9 @@ class Porter:
                 if m and not any(k == 'ns' for k, _ in stack):
                     out.append(f'{m.group(1)}end Track4.Sp{m.group(2)[len("Track4"):]}')
                 else:
-                    out.append(line)
+                    m2 = re.match(r'^(\s*)end\s+(\S+)\s*$', line)
+                    out.append(f'{m2.group(1)}end {self.apply_renames(m2.group(2))}' if m2
+                               else line)
                 continue
             if ev:
                 out.append(line)
@@ -1042,12 +1047,83 @@ DISPATCH = {'isautom': 'isautom_sg', 'testcanlab': 'testcanlab_sg', 'updatecan':
 DISPATCH_RENAMES = [('naugraph_check', 'nausparse_check'), ('naugraphCheck', 'nausparseCheck'),
                     ('NaugraphCheck', 'NausparseCheck'),
                     ('naugraph_freedyn', 'nausparse_freedyn'),
-                    ('naugraphFreedyn', 'nausparseFreedyn')]
+                    ('naugraphFreedyn', 'nausparseFreedyn'),
+                    # the dispatch module's statics region (Lib/NautyState; see HAND_FIXES)
+                    ('NaugraphF', 'NausparseF'), ('naugraphR', 'nausparseR'),
+                    ('naugraphBase', 'nausparseBase'), ('naugraph_zero', 'nausparse_zero'),
+                    ('NaugraphAt', 'NausparseAt')]
 
 
 # Hand fixes, applied after the mechanical port: module -> [(old, new, reason)]. Each must
 # match at least once (else a warning), so stale entries show up.
 HAND_FIXES = {
+    'Track4.Lib.NautyState': [
+        # nausparse.c's statics are Track4.Lib.SparseDispatch's (NausparseF, nausparseR,
+        # nausparseBase, NausparseAt with the vmark stamps and HITS): import them, drop
+        # naugraph.c's, and initialise from the zero .bss plus the two .data stamps (32000).
+        ('import Track4.Sp.Lib.NautyStateRegion',
+         'import Track4.Sp.Lib.NautyStateRegion\nimport Track4.Lib.SparseDispatch',
+         'canonical nausparse.c statics'),
+        ('namespace Track4.Sp.NautyState\n',
+         'namespace Track4.Sp.NautyState\nopen Track4.SparseDispatch (NausparseF nausparseR '
+         'nausparseBase NausparseAt MarksAt HitsAt vmark1ValA vmark2ValA)\n',
+         'use SparseDispatch\'s statics'),
+        (r're:^/-- `naugraph\.c`\'s `DYNALLSTAT` pairs.*?^end NausparseF\n', '',
+         'drop naugraph.c\'s fields (SparseDispatch.NausparseF)'),
+        (r're:^/-- `naugraph\.c`\'s statics from `0x430390`\. -/\nabbrev nausparseBase[^\n]*\n',
+         '', 'drop the base (SparseDispatch.nausparseBase)'),
+        (r're:^/-- `naugraph\.c`\'s statics\. -/\ndef nausparseR .*?complete := NausparseF\.mem_all\n',
+         '', 'drop the region (SparseDispatch.nausparseR)'),
+        ('nausparseR.size = 0x40', 'nausparseR.size = 0x70', 'region size'),
+        ('Zeros 0x40 nausparseBase', 'Zeros 0x70 nausparseBase', 'region size'),
+        ('0x250', '0x280', '.bss statics nauty.c+nautil.c+nausparse.c = 0x1fc+0x14+0x70'),
+        ('0x1fc + (0x14 + 0x40)', '0x1fc + (0x14 + 0x70)', 'region sizes'),
+        ("`naugraph.c`'s statics", "`nausparse.c`'s statics", 'docstrings'),
+        (r're:^/-- naugraph\.c\'s statics with `dnwork`.*?\) m\n', '',
+         'drop NaugraphAt (SparseDispatch.NausparseAt replaces it)'),
+        (r're:^theorem NausparseAt\.init .*?^theorem statics_init .*?\(fun _ h => sep_mono \(fun _ => NausparseAt\.init\) \(fun _ h => h\) h\) h\) h\n',
+         """/-- A `vmark` array before its first allocation: the stamp's initial value `32000`. -/
+theorem marks_init (valA : BitVec 64) {m : Mem 64} (h : cell 2 valA 32000 m) :
+    MarksAt valA 0 0 m :=
+  ⟨32000, fun _ => 0, by decide, Int.le_refl _, fun i hi => absurd hi (Nat.not_lt_zero _),
+    Int.le_refl _, Or.inl rfl, by simpa only [CellsAt, Int.toNat_zero, sep_emp] using h⟩
+
+theorem hits_emp : HitsAt 0 0 = emp := by
+  funext m; apply propext
+  exact ⟨fun ⟨_, _, _, _, h⟩ => h, fun h => ⟨fun _ => 0,
+    fun i hi => absurd hi (Nat.not_lt_zero _), Int.le_refl _, Or.inl rfl, h⟩⟩
+
+/-- nausparse.c's statics at entry: the zeroed `.bss` region and the two `.data` stamps. -/
+theorem NausparseAt.init {m : Mem 64}
+    (h : (nausparseR.At (fun _ => 0) ⋆ cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000) m) :
+    NausparseAt 0 0 m := by
+  refine ⟨fun _ => 0, rfl, rfl, ?_⟩
+  simp only [Track4.NautyState.DynBlock.zero, hits_emp, sep_emp]
+  exact sep_mono (fun _ h => sep_mono (fun _ h => h) (fun _ => marks_init _) h)
+    (fun _ => marks_init _) h
+
+/-- The `.bss` statics from `0x4341a0` at entry, with nausparse.c's two `.data` stamps
+`vmark1_val`, `vmark2_val` (`32000`): nauty.c's all zero, nautil.c's, nausparse.c's with no
+work arrays yet (`snwork` empty). -/
+theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
+    (h : m =⋆ Zeros 0x280 nautyBase ⋆ cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000 ⋆ R) :
+    m =⋆ nautyR.At (fun _ => 0) ⋆ (NautilAt ⋆ (NausparseAt 0 0 ⋆ R)) := by
+  rw [statics_zero] at h
+  have e : nautyR.At (fun _ => 0) ⋆ nautilR.At (fun _ => 0) ⋆ nausparseR.At (fun _ => 0) ⋆
+      cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000 ⋆ R =
+      nautyR.At (fun _ => 0) ⋆ (nautilR.At (fun _ => 0) ⋆ ((nausparseR.At (fun _ => 0) ⋆
+        cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000) ⋆ R)) := by ac_rfl
+  rw [e] at h
+  exact sep_mono (fun _ h => h) (fun _ h => sep_mono (fun _ => NautilAt.init)
+    (fun _ h => sep_mono (fun _ => NausparseAt.init) (fun _ h => h) h) h) h
+""", 'init from SparseDispatch.NausparseAt (needs the .data stamps)'),
+        ("naugraph.c's `dnwork`", "nausparse.c's `snwork`", 'docstring'),
+        ("naugraph.c's and nautil.c's work arrays", "nausparse.c's and nautil.c's work arrays",
+         'docstring'),
+        ("work arrays of naugraph.c and nautil.c", "work arrays of nausparse.c and nautil.c",
+         'docstring'),
+        ("(`densenauty`'s `dnwork`", "(`sparsenauty`'s `snwork`", 'docstring'),
+    ],
     'Track4.Fn.IOInit': [
         ('List.replicate 0x320 0', 'List.replicate 0x340 0',
          'the .bss tail after the I/O buffers (dummyfile.0 .. _end) is 0x340 bytes in sparse'),
@@ -1072,18 +1148,20 @@ def deps_order(mods):
 
 
 def main(argv):
-    fnmap, renames, rest = {}, [], []
+    fnmap, renames, rest, nodispatch = {}, [], [], False
     it = iter(argv)
     for a in it:
         if a in ('--fn', '--rename'):
             for pair in next(it).split(','):
                 x, y = pair.split('=')
                 (fnmap.__setitem__(x, y) if a == '--fn' else renames.append((x, y)))
-        elif a == '--dispatch':
-            fnmap.update(DISPATCH)
-            renames += DISPATCH_RENAMES
+        elif a == '--no-dispatch':
+            nodispatch = True
         else:
             rest.append(a)
+    if not nodispatch:
+        fnmap = {**DISPATCH, **fnmap}
+        renames = DISPATCH_RENAMES + renames
     argv = rest
     opts = {a for a in argv if a.startswith('--')}
     files = [a for a in argv if not a.startswith('--')]
@@ -1106,11 +1184,14 @@ def main(argv):
             continue
         text = porter.port(p)
         for a, b, why in HAND_FIXES.get(mod, []):
-            if a not in text:
-                warn(f'hand fix not applicable ({why}): {a!r}')
+            if a.startswith('re:'):
+                text, k = re.subn(a[3:], lambda _m, b=b: b, text, flags=re.S | re.M)
             else:
-                porter.bump('hand fix', text.count(a))
+                k = text.count(a)
                 text = text.replace(a, b)
+            if not k:
+                warn(f'hand fix not applicable ({why}): {a[:60]!r}')
+            porter.bump('hand fix', k)
         rel = os.path.relpath(p, os.path.join(PROOF, 'Track4'))
         outp = os.path.join(PROOF, 'Track4/Sp', rel)
         if '--stdout' in opts:

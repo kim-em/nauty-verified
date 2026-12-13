@@ -289,7 +289,8 @@ theorem out_snoc {out : List (Nat × List UInt8)} {O0 buf : List UInt8} {w c : N
 
 /-! ## System calls in the sparse image -/
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
+open Track4.Dense (getElem?_catAll)
 
 /-- Directive `off + j` of the sparse program is directive `j` of its chunk. -/
 theorem sparseProg_getElem? (i : Nat) (h : i < sparseProgs.length) (j : Nat)

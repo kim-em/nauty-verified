@@ -28,7 +28,7 @@ namespace Track4.Sp
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Std.ExtHashMap
 open NautyVerified.Spec (bitAt SetRep)
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 /-! ## Keys and `Absent` across calls -/
 

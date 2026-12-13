@@ -24,7 +24,7 @@ set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 /-- `fmptn`, decoded from the sparse ELF (chunk 32, 0x405f60..0x406070). -/
 def fmptnProg : Program := [

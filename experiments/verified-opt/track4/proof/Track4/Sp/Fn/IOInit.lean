@@ -13,7 +13,7 @@ open Kraken.X64.Stack
 open Std Std.ExtHashMap
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.IO
+open Track4.Sparse Track4.Sp.IO
 
 /-- `Mem.At_append_sep` with the second address given. -/
 theorem at_append (A B : List UInt8) (a b : BitVec 64) (hb : b = a + BitVec.ofNat 64 A.length)

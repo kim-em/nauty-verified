@@ -17,7 +17,7 @@ open Track4.Sp.IO (rip_addr)
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 namespace NautilFreedyn
 

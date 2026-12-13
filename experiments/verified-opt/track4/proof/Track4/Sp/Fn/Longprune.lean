@@ -28,7 +28,7 @@ set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 /-- `longprune`, decoded from the sparse ELF (chunk 36). -/
 def longpruneProg : Program := [

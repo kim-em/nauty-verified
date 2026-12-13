@@ -26,7 +26,7 @@ set_option linter.unusedSimpArgs false
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense Track4.Sp.IO
+open Track4.Sparse Track4.Sp.IO
 
 /-! ## Sizes -/
 

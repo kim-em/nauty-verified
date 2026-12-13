@@ -1,4 +1,5 @@
 import Track4.Sp.Lib.NautyStateRegion
+import Track4.Lib.SparseDispatch
 import Track4.Sp.Lib.Nauty
 import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Search.Search
@@ -37,6 +38,7 @@ see the report in `NautyStateSpec.lean`'s header.
 -/
 
 namespace Track4.Sp.NautyState
+open Track4.SparseDispatch (NausparseF nausparseR nausparseBase NausparseAt MarksAt HitsAt vmark1ValA vmark2ValA)
 
 open Std Std.ExtHashMap
 open Kraken.Stack (Owned)
@@ -448,71 +450,6 @@ theorem nodup_all : all.Nodup := by decide
 
 end NautilF
 
-/-- `nausparse.c`'s `DYNALLSTAT` pairs, from `0x4343b0` (`0x70` bytes), in address order
-(`nm`): `snwork` (`sparsenauty`'s workspace, a set array), the `int` arrays `work4`..`work1`
-and the `short` arrays `vmark2`, `vmark1`. (`vmark1_val`, `vmark2_val` are in `.data`, not here.) -/
-inductive NausparseF where
-  /-- `snwork_sz`, 8 bytes at offset 0x00. -/
-  | snworkSz
-  /-- `snwork`, 8 bytes at offset 0x08. -/
-  | snwork
-  /-- `work4_sz`, 8 bytes at offset 0x10. -/
-  | work4Sz
-  /-- `work4`, 8 bytes at offset 0x18. -/
-  | work4
-  /-- `work3_sz`, 8 bytes at offset 0x20. -/
-  | work3Sz
-  /-- `work3`, 8 bytes at offset 0x28. -/
-  | work3
-  /-- `work2_sz`, 8 bytes at offset 0x30. -/
-  | work2Sz
-  /-- `work2`, 8 bytes at offset 0x38. -/
-  | work2
-  /-- `work1_sz`, 8 bytes at offset 0x40. -/
-  | work1Sz
-  /-- `work1`, 8 bytes at offset 0x48. -/
-  | work1
-  /-- `vmark2_sz`, 8 bytes at offset 0x50. -/
-  | vmark2Sz
-  /-- `vmark2`, 8 bytes at offset 0x58. -/
-  | vmark2
-  /-- `vmark1_sz`, 8 bytes at offset 0x60. -/
-  | vmark1Sz
-  /-- `vmark1`, 8 bytes at offset 0x68. -/
-  | vmark1
-  deriving DecidableEq, Repr
-
-namespace NausparseF
-
-/-- The field's offset from the start of the region. -/
-def off : NausparseF → Nat
-  | .snworkSz => 0x00
-  | .snwork => 0x08
-  | .work4Sz => 0x10
-  | .work4 => 0x18
-  | .work3Sz => 0x20
-  | .work3 => 0x28
-  | .work2Sz => 0x30
-  | .work2 => 0x38
-  | .work1Sz => 0x40
-  | .work1 => 0x48
-  | .vmark2Sz => 0x50
-  | .vmark2 => 0x58
-  | .vmark1Sz => 0x60
-  | .vmark1 => 0x68
-
-/-- The field's width in bytes. -/
-def width : NausparseF → Nat := fun _ => 8
-
-/-- The fields in address order. -/
-def all : List NausparseF :=
-  [.snworkSz, .snwork, .work4Sz, .work4, .work3Sz, .work3, .work2Sz, .work2, .work1Sz, .work1, .vmark2Sz, .vmark2, .vmark1Sz, .vmark1]
-
-theorem mem_all (f : NausparseF) : f ∈ all := by cases f <;> decide
-
-theorem nodup_all : all.Nodup := by decide
-
-end NausparseF
 
 /-- The members of a `statsblk` (88 bytes, x86-64 layout). -/
 inductive StatsF where
@@ -601,8 +538,6 @@ end StatsF
 abbrev nautyBase : BitVec 64 := 0x4341a0#64
 /-- `nautil.c`'s statics from `0x43439c`. -/
 abbrev nautilBase : BitVec 64 := 0x43439c#64
-/-- `nausparse.c`'s statics from `0x4343b0`. -/
-abbrev nausparseBase : BitVec 64 := 0x4343b0#64
 
 /-- `nauty.c`'s statics. -/
 def nautyR : Region NautyF where
@@ -620,13 +555,6 @@ def nautilR : Region NautilF where
   nodup := NautilF.nodup_all
   complete := NautilF.mem_all
 
-/-- `nausparse.c`'s statics. -/
-def nausparseR : Region NausparseF where
-  all := NausparseF.all
-  width := NausparseF.width
-  addr f := nausparseBase + BitVec.ofNat 64 f.off
-  nodup := NausparseF.nodup_all
-  complete := NausparseF.mem_all
 
 /-- A `statsblk` at `sb`. -/
 def statsR (sb : BitVec 64) : Region StatsF where
@@ -960,13 +888,6 @@ def ArraysAt {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Search 
   AutosAt S.ws S.M S.capD st.autos ⋆
   GraphAt S.g S.M S.gw ctx.g
 
-/-- nausparse.c's statics with `snwork` the pair `(snSz, sn)` (`sparsenauty`'s workspace),
-and its other work arrays wherever their last allocation put them. -/
-def NausparseAt (snSz sn : Int) : Mem 64 → Prop := fun m =>
-  ∃ b : NausparseF → Int, b .snworkSz = snSz ∧ b .snwork = sn ∧
-    (nausparseR.At b ⋆ DynBlock 4 (b .work4Sz) (b .work4) ⋆ DynBlock 4 (b .work3Sz) (b .work3) ⋆
-      DynBlock 4 (b .work2Sz) (b .work2) ⋆ DynBlock 4 (b .work1Sz) (b .work1) ⋆
-      DynBlock 2 (b .vmark2Sz) (b .vmark2) ⋆ DynBlock 2 (b .vmark1Sz) (b .vmark1)) m
 
 /-- nautil.c's statics and its `workperm` array. -/
 def NautilAt : Mem 64 → Prop := fun m =>
@@ -1080,14 +1001,38 @@ theorem PartAt.elim {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
 theorem NautilAt.init {m : Mem 64} (h : nautilR.At (fun _ => 0) m) : NautilAt m :=
   ⟨fun _ => 0, by rw [DynBlock.zero, sep_emp]; exact h⟩
 
-theorem NausparseAt.init {m : Mem 64} (h : nausparseR.At (fun _ => 0) m) : NausparseAt 0 0 m :=
-  ⟨fun _ => 0, rfl, rfl, by simp only [DynBlock.zero, sep_emp]; exact h⟩
+/-- A `vmark` array before its first allocation: the stamp's initial value `32000`. -/
+theorem marks_init (valA : BitVec 64) {m : Mem 64} (h : cell 2 valA 32000 m) :
+    MarksAt valA 0 0 m :=
+  ⟨32000, fun _ => 0, by decide, Int.le_refl _, fun i hi => absurd hi (Nat.not_lt_zero _),
+    Int.le_refl _, Or.inl rfl, by simpa only [CellsAt, Int.toNat_zero, sep_emp] using h⟩
 
-/-- The `.bss` statics from `0x4341a0` at entry: nauty.c's all zero, nausparse.c's with no
-work arrays yet (`snwork` empty), nautil.c's. -/
-theorem statics_init {R : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ Zeros 0x280 nautyBase ⋆ R) :
+theorem hits_emp : HitsAt 0 0 = emp := by
+  funext m; apply propext
+  exact ⟨fun ⟨_, _, _, _, h⟩ => h, fun h => ⟨fun _ => 0,
+    fun i hi => absurd hi (Nat.not_lt_zero _), Int.le_refl _, Or.inl rfl, h⟩⟩
+
+/-- nausparse.c's statics at entry: the zeroed `.bss` region and the two `.data` stamps. -/
+theorem NausparseAt.init {m : Mem 64}
+    (h : (nausparseR.At (fun _ => 0) ⋆ cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000) m) :
+    NausparseAt 0 0 m := by
+  refine ⟨fun _ => 0, rfl, rfl, ?_⟩
+  simp only [Track4.NautyState.DynBlock.zero, hits_emp, sep_emp]
+  exact sep_mono (fun _ h => sep_mono (fun _ h => h) (fun _ => marks_init _) h)
+    (fun _ => marks_init _) h
+
+/-- The `.bss` statics from `0x4341a0` at entry, with nausparse.c's two `.data` stamps
+`vmark1_val`, `vmark2_val` (`32000`): nauty.c's all zero, nautil.c's, nausparse.c's with no
+work arrays yet (`snwork` empty). -/
+theorem statics_init {R : Mem 64 → Prop} {m : Mem 64}
+    (h : m =⋆ Zeros 0x280 nautyBase ⋆ cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000 ⋆ R) :
     m =⋆ nautyR.At (fun _ => 0) ⋆ (NautilAt ⋆ (NausparseAt 0 0 ⋆ R)) := by
-  rw [statics_zero, sep_assoc, sep_assoc] at h
+  rw [statics_zero] at h
+  have e : nautyR.At (fun _ => 0) ⋆ nautilR.At (fun _ => 0) ⋆ nausparseR.At (fun _ => 0) ⋆
+      cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000 ⋆ R =
+      nautyR.At (fun _ => 0) ⋆ (nautilR.At (fun _ => 0) ⋆ ((nausparseR.At (fun _ => 0) ⋆
+        cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000) ⋆ R)) := by ac_rfl
+  rw [e] at h
   exact sep_mono (fun _ h => h) (fun _ h => sep_mono (fun _ => NautilAt.init)
     (fun _ h => sep_mono (fun _ => NausparseAt.init) (fun _ h => h) h) h) h
 

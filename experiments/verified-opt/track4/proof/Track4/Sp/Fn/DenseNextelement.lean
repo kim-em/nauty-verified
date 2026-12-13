@@ -14,7 +14,7 @@ namespace Track4.Sp.Fn
 open Kraken (WellFormedLayout)
 open Kraken.X64
 open Std.ExtHashMap
-open NautyVerified.Proofs.Nextelement Track4.Sparse Track4.Dense
+open NautyVerified.Proofs.Nextelement Track4.Sparse
 
 /-- `nextelement`'s entry in the sparse image. -/
 noncomputable def sparseNextelement : Int64 := sparseProg.toExecutable.addrOf 4830

@@ -32,7 +32,7 @@ open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Std.ExtHashMap
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.IO
+open Track4.Sparse Track4.Sp.IO
 
 /-! ## Helpers (candidates for Lib/IO.lean) -/
 

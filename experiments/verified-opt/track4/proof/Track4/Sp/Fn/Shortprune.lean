@@ -24,7 +24,7 @@ set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
 
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 namespace Prune
 

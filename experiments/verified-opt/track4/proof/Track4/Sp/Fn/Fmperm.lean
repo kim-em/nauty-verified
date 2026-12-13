@@ -35,7 +35,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 def Body (r : BitVec 64) (vs : Nat → Int) (ra : Int64) (Q : Mem 64 → Prop) : Mem 64 → Prop :=
@@ -676,7 +676,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 theorem ofInt_toInt_bytes' (x : UInt64) :
@@ -933,7 +933,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 theorem ta_perm (r : BitVec 64) (vs : Nat → Int) (ra : Int64) (pp pf pm : BitVec 64)
@@ -1197,7 +1197,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 theorem seen_val (S : Array Bool) (i : Nat) :
@@ -1757,7 +1757,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 section
@@ -2044,7 +2044,7 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 namespace Fmperm
 
 /-! ## The `workperm` block -/
@@ -2300,7 +2300,7 @@ end Fmperm
 end Track4.Sp.Fn
 
 namespace Track4.Sp.Fn
-open Track4.Sparse Track4.Dense Track4.Sp.NautyState
+open Track4.Sparse Track4.Sp.NautyState
 
 /-- `fmperm`'s entry in the sparse image (`chunk041`, `0x4072c0`). -/
 noncomputable def sparseFmperm : Int64 := sparseProg.toExecutable.addrOf 6860

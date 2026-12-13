@@ -20,7 +20,7 @@ open Std.ExtHashMap
 
 namespace Track4.Sp.Fn
 
-open NautyVerified.Proofs.Nextelement Track4.Sparse Track4.Dense
+open NautyVerified.Proofs.Nextelement Track4.Sparse
 
 /-! ## Bit-vector facts -/
 

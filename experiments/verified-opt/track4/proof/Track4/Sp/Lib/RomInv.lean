@@ -30,7 +30,7 @@ namespace Track4.Sp
 
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Std.ExtHashMap
-open Track4.Sparse Track4.Dense
+open Track4.Sparse
 
 /-- Read-only memory `r` holds the `n` bytes at `b`. -/
 def InRom (r : DataMem) (b : BitVec 64) (n : Nat) : Prop := ∀ i < n, b + BitVec.ofNat 64 i ∈ r
