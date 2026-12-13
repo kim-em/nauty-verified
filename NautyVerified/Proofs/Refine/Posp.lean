@@ -226,7 +226,7 @@ theorem PospOk.cell {pv pv' : Nat → val} {ptn ptn' : Array Nat} {level n cell1
     (h : PospOk pv ptn level n) (hs : Start ptn level cell1)
     (hsz : ptn'.size = ptn.size)
     (hpt : ∀ i, (i < cell1 ∨ cell2 ≤ i) → ptn'[i]! = ptn[i]!)
-    (hpv : ∀ c, (c < cell1 ∨ cell2 < c) → pv' c = pv c)
+    (hpv : ∀ c, c < n → (c < cell1 ∨ cell2 < c) → pv' c = pv c)
     (hin : ∀ c, cell1 ≤ c → c ≤ cell2 → Start ptn' level c →
       ∃ e : Nat, pv' c = .Vint (ir (e : Int)) ∧ IsEnd ptn' level c e) :
     PospOk pv' ptn' level n := by
@@ -238,7 +238,7 @@ theorem PospOk.cell {pv pv' : Nat → val} {ptn ptn' : Array Nat} {level n cell1
       · right; rw [hpt _ (.inl (by omega))] at h0; exact h0
     obtain ⟨e, hpe, hie⟩ := h c hcn hst0
     have hec := hie.apart hs hc1
-    refine ⟨e, by rw [hpv c (.inl hc1)]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
+    refine ⟨e, by rw [hpv c hcn (.inl hc1)]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
     · rw [hpt _ (.inl hec)]; exact hie.stop
     · rw [hpt _ (.inl (by omega))]; exact hie.run i i1 i2
     · rw [hsz]; exact hie.size
@@ -249,7 +249,7 @@ theorem PospOk.cell {pv pv' : Nat → val} {ptn ptn' : Array Nat} {level n cell1
         · exact .inl h0
         · right; rw [hpt _ (.inr (by omega))] at h0; exact h0
       obtain ⟨e, hpe, hie⟩ := h c hcn hst0
-      refine ⟨e, by rw [hpv c (.inr (by omega))]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
+      refine ⟨e, by rw [hpv c hcn (.inr (by omega))]; exact hpe, ⟨hie.le, ?_, fun i i1 i2 => ?_, ?_⟩⟩
       · rw [hpt _ (.inr (by have := hie.le; omega))]; exact hie.stop
       · rw [hpt _ (.inr (by omega))]; exact hie.run i i1 i2
       · rw [hsz]; exact hie.size

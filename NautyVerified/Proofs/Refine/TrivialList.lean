@@ -741,7 +741,7 @@ theorem wp_trivial : TrivialPass xi := by
     ⟨hx', by
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
         temps_gso _ _ (by decide)]
-      exact hx.2⟩
+      exact hx.2.1, hx.2.2⟩
     hu hk
   refine ht.update (fun x hx => ?_) (temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide), temps_gss])

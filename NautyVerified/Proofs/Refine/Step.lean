@@ -130,11 +130,11 @@ def CntList {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop :=
 
 /-- `CntList`, with the temporary `posp` pointing at `bucket`'s upper half. -/
 def CntListT {n : Nat} (L : Loc) (le : temp_env) (m : mem) (st : RefineSt n) : Prop :=
-  CntList L m st ∧ PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n))
+  CntList L m st ∧ PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧ 2 * n + 2 ≤ L.capB
 
 theorem cntList_xok {n : Nat} {L : Loc} (hok : Ok n L) {us : List Common.AST.ident}
     (hus : dense.id.posp ∉ us) : XOk (n := n) L (CntListT L) us :=
-  ⟨fun ⟨⟨⟨v, hv, hl⟩, pv, hpv, hpo⟩, hpt⟩ hu hp hle => ⟨⟨⟨v, hv.unch hu (by
+  ⟨fun ⟨⟨⟨v, hv, hl⟩, pv, hpv, hpo⟩, hpt, hcap⟩ hu hp hle => ⟨⟨⟨v, hv.unch hu (by
     have d := hok.distinct
     exact pw_ne d 4 5 (by decide) (by simp [Loc.blocks])), by rw [hp]; exact hl⟩,
     pv, hpv.unch hu (by
@@ -143,7 +143,7 @@ theorem cntList_xok {n : Nat} {L : Loc} (hok : Ok n L) {us : List Common.AST.ide
     by rw [hle _ fun h => by
       rcases List.mem_append.1 h with h | h
       · exact hus h
-      · revert h; decide]; exact hpt⟩⟩
+      · revert h; decide]; exact hpt, hcap⟩⟩
 
 /-- The trivial-splitter pass, as `Refine/Trivial.lean` proves it. -/
 def TrivialPass (xi : ExternalCalls) : Prop :=
