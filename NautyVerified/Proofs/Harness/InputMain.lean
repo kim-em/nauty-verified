@@ -81,8 +81,7 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
       simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop]
       rw [temps_gso _ _ (by decide), hst, temps_gso _ _ (by decide), hcol, temps_gso _ _ (by decide),
         hn, hxs]
-      simp only [cop, cast_int_long_ir (a := N) ⟨by omega, by omega⟩]
-      rfl)
+      simp only [cop, cast_int_long_ir (a := N) ⟨by omega, by omega⟩])
     hR hC0 (by omega) (by rw [hxs]; exact hcz) ?_
   intro t1 pos1 len1 m1 hR1 ha1 hu1 hv1 _
   have ha1' : ArrayAt m1 .Mint32 bcol 0 (ints (prefixArr cs N N)) N := by
@@ -100,13 +99,13 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
   refine wp_colourMax cs hlen hN hcs
     (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hcol)
     (by rw [hle1 _ (by decide) (by decide) (by decide)]; exact hn)
-    (by simp only [le1, le0]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
     ha1' fun le2 hmx2 ho2 => ?_
   simp only [seqPost, Post.after, append_E0]
   have hle2 : ∀ x, x ≠ dense.id.i → x ≠ dense.id.maxc → x ≠ idOf 711 → x ≠ dense.id.st →
       PTree.get x le2 = PTree.get x le := fun x h0 h1 h2 h3 => by rw [ho2 x h0 h1, hle1 x h1 h2 h3]
   have hst2 : PTree.get dense.id.st le2 = some (.Vlong (packSt pos1 len1 0)) := by
-    rw [ho2 _ (by decide) (by decide)]; simp only [le1]; rw [temps_gss]
+    rw [ho2 _ (by decide) (by decide), temps_gss]
   apply wp_seq
   refine wp_rdstG ioDense (idOf 712) dense.id.st her hst2 (by decide) hR1 hCn' ?_
   intro t3 pos3 len3 hR3
@@ -141,7 +140,7 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
     ((hbit.unch hu1 hb2.symm).unch hu4 hb1.symm)
   apply wp_seq
   rw [edgeLoop_eq]
-  refine wp_edges es hne hMN hNM ha4
+  refine wp_edges (σ₀ := σ₀) (t₀ := t₀ ++ (t1 ++ t3)) es hne hMN hNM ha4
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)]; exact hg)
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)
@@ -149,8 +148,9 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
     (by rw [ho4 _ (by decide) (by decide)]; exact temps_gss _ _ _)
     hbit4 heb heg her hb1
     ⟨pos3, len3, lo32 (es.length : Int), r1,
-      by rw [ho4 _ (by decide) (by decide)]; simp only [le3]; rw [temps_gso _ _ (by decide), temps_gss],
-      lo32_lt _, by simpa only [List.append_nil, append_E0, trace_append_assoc] using hR3,
+      by rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide), temps_gss],
+      lo32_lt _, show RdAt _ _ ((t₀ ++ (t1 ++ t3)) ++ E0) _ _ _ from by
+        rw [append_E0, ← trace_append_assoc]; exact hR3,
       by rw [edgeRest_zero]; exact hC2⟩
     fun t5 le5 m5 hR5 ha5 hu5 hg5 ho5 => ?_
   simp only [seqPost, Post.after]
@@ -165,7 +165,7 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
     (fun z hz => hg5 _ (hg4 _ ((hv1 z).1 hz)))
     (by rw [ho5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
       ho4 _ (by decide) (by decide)]
-        simp only [le3]
+        try simp only [le3]
         rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
         exact hmx2)
     (fun x ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ => by

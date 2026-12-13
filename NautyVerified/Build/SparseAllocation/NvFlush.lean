@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NvFlush
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation nv_flush
+
+end NautyVerified.Build.SparseAllocations

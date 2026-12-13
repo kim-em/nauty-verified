@@ -1,11 +1,15 @@
 import NautyVerified.Build.DenseAllocation.Bestcell
 import NautyVerified.Build.DenseAllocation.Densenauty
+import NautyVerified.Build.DenseAllocation.EmitGenerator
 import NautyVerified.Build.DenseAllocation.Isautom
 import NautyVerified.Build.DenseAllocation.Main
 import NautyVerified.Build.DenseAllocation.NaugraphCheck
 import NautyVerified.Build.DenseAllocation.NaugraphFreedyn
+import NautyVerified.Build.DenseAllocation.NvFlush
+import NautyVerified.Build.DenseAllocation.NvPut
+import NautyVerified.Build.DenseAllocation.NvPutInts
 import NautyVerified.Build.DenseAllocation.NvRead
-import NautyVerified.Build.DenseAllocation.NvWrite
+import NautyVerified.Build.DenseAllocation.NvReadInts
 import NautyVerified.Build.DenseAllocation.Refine
 import NautyVerified.Build.DenseAllocation.Refine1
 import NautyVerified.Build.DenseAllocation.RefineTrivial
