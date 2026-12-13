@@ -604,4 +604,127 @@ theorem rl_two (s : MachineData) (p : BitVec 64) (y : Array Nat) (N : Nat) (R : 
 
 end Blocks
 
+theorem xmm_int (z : ZmmValue) (v : BitVec 128) :
+    (BitVec.ofNat 128 (BitVec.replaceLow z v).toNat).toInt = v.toInt := by
+  have e : BitVec.setWidth 128 (BitVec.replaceLow z v) = v := by
+    simp only [BitVec.replaceLow, BitVec.drop]
+    bv_decide
+  rw [BitVec.ofNat_toNat, e]
+
+theorem idx16 (p : BitVec 64) (i t : Nat) (ht : 16 * t < 2 ^ 63) :
+    p + BitVec.ofNat 64 (4 * i) + BitVec.ofInt 64 ((BitVec.ofNat 64 (16 * t)).toInt * ((1 : Nat) : Int)) =
+      cellAddr 4 p (i + 4 * t) := by
+  rw [toInt64_ofNat ht, show ((16 * t : Nat) : Int) * ((1 : Nat) : Int) = ((16 * t : Nat) : Int) by push_cast; omega,
+    BitVec.ofInt_natCast]
+  unfold cellAddr
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2; omega
+
+/-- The 16-byte loop's head `L407a70` after `t` chunks. -/
+def QI (s0 : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop) (i j m t : Nat)
+    (st : MachineData) : Prop :=
+  (st.dmem =⋆ CellsAt 4 p (arrInt (swapRun i j (4 * t) x)) N ⋆ R) ∧ Kp s0 st ∧
+    st.regs.rdi.toBitVec = BitVec.ofNat 64 (16 * t) ∧ st.regs.r8.toBitVec = BitVec.ofNat 64 (16 * m) ∧
+    st.regs.rcx.toBitVec = p + BitVec.ofNat 64 (4 * j) ∧ st.regs.rsi = s0.regs.rsi ∧ st.regs.rbp = s0.regs.rbp
+
+/-- Several 16-byte `kspec` pairs may be in scope (`Track4.Fn`, `Track4.Fn.Prune`, `Track4.Sp.Fn.Prune`);
+keep only `Track4.Sp.Fn`'s until the end of the current section. -/
+syntax (name := useSortAvx) "use_sort_avx" : command
+
+open Lean Elab Command in
+@[command_elab useSortAvx] def elabUseSortAvx : CommandElab := fun _ =>
+  modifyEnv fun env => kspecExtension.modifyState env fun s =>
+    (((((s.erase `Track4.Fn.loadAvx_sep).erase `Track4.Fn.storeAvx_sep).erase
+      `Track4.Fn.Prune.loadAvx_sep).erase `Track4.Fn.Prune.storeAvx_sep).erase
+      `Track4.Sp.Fn.Prune.loadAvx_sep).erase `Track4.Sp.Fn.Prune.storeAvx_sep
+
+section Blocks
+variable [WellFormedLayout sortindirectProg]
+use_sort_avx
+
+set_option maxHeartbeats 2000000 in
+theorem rl_q_body (s0 s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j m t : Nat) (hij : i + 4 * m ≤ j) (hjN : j + 4 * m ≤ N) (htm : t < m) (hm : m < 2 ^ 30) (hN : x.size = N)
+    (hpN : p.toNat + 4 * N ≤ 2 ^ 47)
+    (h13 : s0.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i)) (hI : QI s0 p x N R i j m t s) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      (st.pc = sortindirectProg.toExecutable.addrOf 105 ∧ t + 1 < m ∧ QI s0 p x N R i j m (t + 1) st.data) ∨
+      (st.pc = sortindirectProg.toExecutable.addrOf 113 ∧ t + 1 = m ∧ QI s0 p x N R i j m (t + 1) st.data))
+      ⟨s, sortindirectProg.toExecutable.addrOf 105⟩ := by
+  obtain ⟨hmem, hkp, hdi, h8, hcx, hsi, hbp⟩ := hI
+  have h13' : s.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i) := by rw [hkp.2.2.2.1, h13]
+  have hy := swapRun_size i j (4 * t) x
+  obtain ⟨F1, hl1⟩ := blk_load hmem (i := i + 4 * t) (k := 4) (by omega) (by omega)
+  obtain ⟨F2, hl2⟩ := blk_load hmem (i := j + 4 * t) (k := 4) (by omega) (by omega)
+  sym =>
+  kstep 0
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq' hl1 (by
+      simp only [address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, Int64.reduceToInt, add_ofInt0]
+      rw [h13', hdi, idx16 p i t (by omega)])
+  case h_len => exact blk_length _ _ _
+  kstep 0
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq' hl2 (by
+      simp only [address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, Int64.reduceToInt, add_ofInt0]
+      rw [hcx, hdi, idx16 p j t (by omega)])
+  case h_len => exact blk_length _ _ _
+  kstep 0
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq' hl1 (by
+      simp only [address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, Int64.reduceToInt, add_ofInt0,
+        BitVec.ofNat_toNat]
+      rw [h13', hdi, idx16 p i t (by omega)])
+  case h_len => exact blk_length _ _ _
+  kstep 0
+  tactic =>
+  simp only [xmm_int]
+  simp only [address_size, Int64.reduceToInt, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, add_ofInt0,
+    BitVec.ofNat_toNat, h13', hdi, hcx, idx16 p i t (by omega), idx16 p j t (by omega)]
+  have m1 := blk_store hmem (i := i + 4 * t) (k := 4) (by omega) (by omega) 16 rfl _ (arrInt (swapRun i j (4 * t) x))
+    (j + 4 * t) (Memcpy.toBytes_ofInt_ofBytes 16 _ (blk_length (arrInt (swapRun i j (4 * t) x)) (j + 4 * t) 4))
+  obtain ⟨F3, hl3⟩ := blk_load m1 (i := j + 4 * t) (k := 4) (by omega) (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    exact sep_at_eq' hl3 (by
+      simp only [address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, Int64.reduceToInt, add_ofInt0,
+        BitVec.ofNat_toNat]
+      rw [hcx, hdi, idx16 p j t (by omega)])
+  case h_len => exact blk_length _ _ _
+  kstep 0
+  tactic =>
+  simp only [xmm_int]
+  simp only [address_size, Int64.reduceToInt, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt,
+    BitVec.ofNat_toNat, add_ofInt0, hcx, hdi, idx16 p j t (by omega)]
+  have m2 := blk_store m1 (i := j + 4 * t) (k := 4) (by omega) (by omega) 16 rfl _ (arrInt (swapRun i j (4 * t) x))
+    (i + 4 * t) (Memcpy.toBytes_ofInt_ofBytes 16 _ (blk_length (arrInt (swapRun i j (4 * t) x)) (i + 4 * t) 4))
+  rw [ovl_swap _ (i + 4 * t) (j + 4 * t) 4 (by omega) (by omega) (by omega), ← swapRun_add,
+    show 4 * t + 4 = 4 * (t + 1) by omega] at m2
+  sym => kstep 1; kstep 1; tactic =>
+  rename_i vd sd vz sz
+  have hvd : vd = BitVec.ofNat 64 (16 * (t + 1)) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, BitVec.setWidth_eq, hdi]
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
+  have hz : (vz == BitVec.zero 64) = decide (m = t + 1) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, BitVec.setWidth_eq, h8, hvd]
+    rw [Track4.cond_z64]; simp only [decide_eq_decide]
+    constructor
+    · intro h; have := congrArg BitVec.toNat h; simp at this; omega
+    · intro h; rw [h]
+  clear_value vz; clear_value vd; subst hvd
+  sym => kstep 1; tactic =>
+  simp only [hz]
+  by_cases hm1 : m = t + 1
+  · simp only [decide_eq_true hm1, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ (Or.inr ⟨rfl, hm1.symm, m2, hkp, rfl, h8, hcx, hsi, hbp⟩)
+  · simp only [decide_eq_false hm1, Bool.not_false, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    exact .done _ (Or.inl ⟨rfl, by omega, m2, hkp, rfl, h8, hcx, hsi, hbp⟩)
+
+end Blocks
+
 end Track4.Sp.Fn.Sortindirect.Part
