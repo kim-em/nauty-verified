@@ -8,4 +8,9 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd); cd "$root"
 lake build NautyVerified
-exec lake env lean --run scripts/check_trust.lean
+lake env lean --run scripts/check_trust.lean
+# Track 4 (the gcc ELF proved in Kraken) is a separate Lake project; its check is
+# experiments/verified-opt/track4/check_trust.sh. Set TRACK4=1 to run it too.
+if [ "${TRACK4:-0}" = 1 ]; then
+  bash experiments/verified-opt/track4/check_trust.sh
+fi
