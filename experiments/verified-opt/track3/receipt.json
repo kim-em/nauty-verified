@@ -1,0 +1,33 @@
+{
+  "assembler": "GNU assembler version 2.41-50.amzn2023.0.5",
+  "linker": "GNU ld version 2.41-50.amzn2023.0.5",
+  "commands": [
+    "gcc -c $ROOT/experiments/verified-opt/track3/asm/start.S -o start.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/freestanding.s -o freestanding.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/dense_main.s -o dense_main.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/zalloc.s -o zalloc.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/nauty.s -o nauty.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/nautil.s -o nautil.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/naugraph.s -o naugraph.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/schreier_data.s -o schreier_data.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/naurng_data.s -o naurng_data.o",
+    "as --64 $ROOT/experiments/verified-opt/track3/asm/t3.s -o t3.o",
+    "gcc -static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--section-start=.rodata=0x40d000 -Wl,-Tdata=0x410000 -Wl,-T,pad.ld -o ../dense start.o freestanding.o dense_main.o zalloc.o nauty.o nautil.o naugraph.o schreier_data.o naurng_data.o t3.o"
+  ],
+  "sources_sha256": {
+    "dense_main.s": "b7cb265e8c132fdc6c5e1cae1c6fe008274dc48694c31315835e222c92df809d",
+    "freestanding.s": "3e28885de953600dd58c9753cfd9bcf7fd4284d642e8dd9399d99a306bc28170",
+    "naugraph.s": "6475e07be51b7f91d551385f0a802179f937d9a76f52d38a5031b999c2733fc5",
+    "naurng_data.s": "ad315fccf18c6d333a3c0240c50b1fa40510f194d6a1eed8f32b51cdca92c249",
+    "nautil.s": "0d5c37d3c39097b021e6269d791352057e47dbd27a344d296cac2af6597b831a",
+    "nauty.s": "f2ecf4814bf08845e2309f68b6e8319e36559aa816cff45bf057f65f6e7eae07",
+    "pad.ld.in": "63311b94cd9d50241a950e97d6048a1f7072b27a0bae9a3dfe1b85896cecc6f8",
+    "schreier_data.s": "5bf6e6b6ea27218f409f51b01d2bc93173a014ba1be3200b392bb6abc319f9d7",
+    "start.S": "6fbb328cf4cda65440528e5abe4efdc57230c806d381b6fa5894f5e5766ad6a6",
+    "t3.s": "cc7e8446584bc7e04d68eccde7d86c952497e9a69c8f9911020a6d6ea618b6b3",
+    "zalloc.s": "de27ee9643000f0ace6fb52aa3b9caf74398a9a957243b89580767c73acc8142"
+  },
+  "elf_sha256": {
+    "dense": "f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105"
+  }
+}

@@ -672,7 +672,7 @@ othernode0:
 	movl	m(%rip), %r8d
 	movq	gp(%rip), %rsi
 	movq	fixedpts(%rip), %rdi
-	call	pruneset
+	call	0x40bb50	# track 4's pruneset (schreier.o; unreachable, track4/STATUS.md)
 	jmp	.L89
 	.p2align 4,,10
 	.p2align 3
@@ -957,7 +957,7 @@ othernode0:
 	movl	$gens, %esi
 	movl	$gp, %edi
 	movq	workperm(%rip), %rdx
-	call	addgenerator
+	call	0x40a6a0	# track 4's addgenerator (schreier.o; unreachable, track4/STATUS.md)
 	jmp	.L63
 .L169:
 	leal	(%rcx,%rcx), %eax
@@ -1096,7 +1096,7 @@ othernode0:
 	movl	$gens, %esi
 	movl	$gp, %edi
 	movq	workperm(%rip), %rdx
-	call	addgenerator
+	call	0x40a6a0	# track 4's addgenerator (schreier.o; unreachable, track4/STATUS.md)
 	jmp	.L69
 .L175:
 	movl	gca_canon(%rip), %eax
@@ -3002,10 +3002,10 @@ nauty:
 	je	.L365
 	movl	$gens, %esi
 	movl	$gp, %edi
-	call	freeschreier
+	call	0x409980	# track 4's freeschreier (schreier.o; unreachable, track4/STATUS.md)
 	cmpl	$319, n(%rip)
 	jle	.L365
-	call	schreier_freedyn
+	call	0x40ca10	# track 4's schreier_freedyn (schreier.o; unreachable, track4/STATUS.md)
 	jmp	.L365
 	.p2align 4,,10
 	.p2align 3
@@ -3057,7 +3057,7 @@ nauty:
 	movl	56(%rsp), %esi
 	movl	$29300, %ecx
 	movl	$64, %edi
-	call	schreier_check
+	call	0x40c9b0	# track 4's schreier_check (schreier.o; unreachable, track4/STATUS.md)
 	movl	digraph(%rip), %eax
 	movl	getcanon(%rip), %ecx
 	jmp	.L406
@@ -3188,7 +3188,7 @@ nauty:
 	movl	%r8d, %edx
 	movl	$gens, %esi
 	movl	$gp, %edi
-	call	newgroup
+	call	0x40a7d0	# track 4's newgroup (schreier.o; unreachable, track4/STATUS.md)
 	movl	n(%rip), %r8d
 	jmp	.L448
 	.p2align 4,,10

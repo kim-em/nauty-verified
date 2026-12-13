@@ -14,7 +14,7 @@ set_option maxRecDepth 100000
 
 theorem denseDss_sizeOk : denseDss.all (·.all SizeOk) = true := by
   simp only [denseDss, List.all_cons, List.all_nil, Bool.and_true,
-    chunk000_sizeOk, chunk001_sizeOk, chunk002_sizeOk, chunk003_sizeOk, chunk004_sizeOk, chunk005_sizeOk, chunk006_sizeOk, chunk007_sizeOk, chunk008_sizeOk, chunk009_sizeOk, chunk010_sizeOk, chunk011_sizeOk, chunk012_sizeOk, chunk013_sizeOk, chunk014_sizeOk, chunk015_sizeOk, chunk016_sizeOk, chunk017_sizeOk, chunk018_sizeOk, chunk019_sizeOk, chunk020_sizeOk, chunk021_sizeOk, chunk022_sizeOk, chunk023_sizeOk, chunk024_sizeOk, chunk025_sizeOk, chunk026_sizeOk, chunk027_sizeOk, chunk028_sizeOk, chunk029_sizeOk, chunk030_sizeOk, chunk031_sizeOk, chunk032_sizeOk, chunk033_sizeOk, chunk034_sizeOk, chunk035_sizeOk, chunk036_sizeOk, chunk037_sizeOk, chunk038_sizeOk, chunk039_sizeOk, chunk040_sizeOk, chunk041_sizeOk, chunk042_sizeOk, chunk043_sizeOk, chunk044_sizeOk, chunk045_sizeOk, chunk046_sizeOk, chunk047_sizeOk, chunk048_sizeOk, chunk049_sizeOk, chunk050_sizeOk, chunk051_sizeOk, chunk052_sizeOk, chunk053_sizeOk, chunk054_sizeOk, chunk055_sizeOk, chunk056_sizeOk, chunk057_sizeOk, chunk058_sizeOk, chunk059_sizeOk, chunk060_sizeOk, chunk061_sizeOk, chunk062_sizeOk, chunk063_sizeOk, chunk064_sizeOk, chunk065_sizeOk, chunk066_sizeOk, chunk067_sizeOk, chunk068_sizeOk, chunk069_sizeOk, chunk070_sizeOk, chunk071_sizeOk, chunk072_sizeOk, chunk073_sizeOk, chunk074_sizeOk, chunk075_sizeOk, chunk076_sizeOk]
+    chunk000_sizeOk, chunk001_sizeOk, chunk002_sizeOk, chunk003_sizeOk, chunk004_sizeOk, chunk005_sizeOk, chunk006_sizeOk, chunk007_sizeOk, chunk008_sizeOk, chunk009_sizeOk, chunk010_sizeOk, chunk011_sizeOk, chunk012_sizeOk, chunk013_sizeOk, chunk014_sizeOk, chunk015_sizeOk, chunk016_sizeOk, chunk017_sizeOk, chunk018_sizeOk, chunk019_sizeOk, chunk020_sizeOk, chunk021_sizeOk, chunk022_sizeOk, chunk023_sizeOk, chunk024_sizeOk, chunk025_sizeOk, chunk026_sizeOk, chunk027_sizeOk, chunk028_sizeOk, chunk029_sizeOk, chunk030_sizeOk, chunk031_sizeOk, chunk032_sizeOk, chunk033_sizeOk, chunk034_sizeOk, chunk035_sizeOk, chunk036_sizeOk, chunk037_sizeOk, chunk038_sizeOk, chunk039_sizeOk, chunk040_sizeOk, chunk041_sizeOk, chunk042_sizeOk, chunk043_sizeOk, chunk044_sizeOk, chunk045_sizeOk, chunk046_sizeOk, chunk047_sizeOk, chunk048_sizeOk, chunk049_sizeOk, chunk050_sizeOk, chunk051_sizeOk, chunk052_sizeOk, chunk053_sizeOk, chunk054_sizeOk]
 
 theorem denseDecoded_sizeOk : denseDecoded.all SizeOk = true := by
   rw [denseDecoded_eq, all_catAll, denseDss_sizeOk]
@@ -28,7 +28,7 @@ theorem denseDecoded_snd : denseDecoded.map Prod.snd = denseSizes := by
 theorem denseSizes_sum : denseSizes.sum = 0xbe15 := by
   rw [denseSizes_eq, sum_catAll]
   simp only [denseSizeLists, List.map_cons, List.map_nil,
-    chunk000_sizes_sum, chunk001_sizes_sum, chunk002_sizes_sum, chunk003_sizes_sum, chunk004_sizes_sum, chunk005_sizes_sum, chunk006_sizes_sum, chunk007_sizes_sum, chunk008_sizes_sum, chunk009_sizes_sum, chunk010_sizes_sum, chunk011_sizes_sum, chunk012_sizes_sum, chunk013_sizes_sum, chunk014_sizes_sum, chunk015_sizes_sum, chunk016_sizes_sum, chunk017_sizes_sum, chunk018_sizes_sum, chunk019_sizes_sum, chunk020_sizes_sum, chunk021_sizes_sum, chunk022_sizes_sum, chunk023_sizes_sum, chunk024_sizes_sum, chunk025_sizes_sum, chunk026_sizes_sum, chunk027_sizes_sum, chunk028_sizes_sum, chunk029_sizes_sum, chunk030_sizes_sum, chunk031_sizes_sum, chunk032_sizes_sum, chunk033_sizes_sum, chunk034_sizes_sum, chunk035_sizes_sum, chunk036_sizes_sum, chunk037_sizes_sum, chunk038_sizes_sum, chunk039_sizes_sum, chunk040_sizes_sum, chunk041_sizes_sum, chunk042_sizes_sum, chunk043_sizes_sum, chunk044_sizes_sum, chunk045_sizes_sum, chunk046_sizes_sum, chunk047_sizes_sum, chunk048_sizes_sum, chunk049_sizes_sum, chunk050_sizes_sum, chunk051_sizes_sum, chunk052_sizes_sum, chunk053_sizes_sum, chunk054_sizes_sum, chunk055_sizes_sum, chunk056_sizes_sum, chunk057_sizes_sum, chunk058_sizes_sum, chunk059_sizes_sum, chunk060_sizes_sum, chunk061_sizes_sum, chunk062_sizes_sum, chunk063_sizes_sum, chunk064_sizes_sum, chunk065_sizes_sum, chunk066_sizes_sum, chunk067_sizes_sum, chunk068_sizes_sum, chunk069_sizes_sum, chunk070_sizes_sum, chunk071_sizes_sum, chunk072_sizes_sum, chunk073_sizes_sum, chunk074_sizes_sum, chunk075_sizes_sum, chunk076_sizes_sum]
+    chunk000_sizes_sum, chunk001_sizes_sum, chunk002_sizes_sum, chunk003_sizes_sum, chunk004_sizes_sum, chunk005_sizes_sum, chunk006_sizes_sum, chunk007_sizes_sum, chunk008_sizes_sum, chunk009_sizes_sum, chunk010_sizes_sum, chunk011_sizes_sum, chunk012_sizes_sum, chunk013_sizes_sum, chunk014_sizes_sum, chunk015_sizes_sum, chunk016_sizes_sum, chunk017_sizes_sum, chunk018_sizes_sum, chunk019_sizes_sum, chunk020_sizes_sum, chunk021_sizes_sum, chunk022_sizes_sum, chunk023_sizes_sum, chunk024_sizes_sum, chunk025_sizes_sum, chunk026_sizes_sum, chunk027_sizes_sum, chunk028_sizes_sum, chunk029_sizes_sum, chunk030_sizes_sum, chunk031_sizes_sum, chunk032_sizes_sum, chunk033_sizes_sum, chunk034_sizes_sum, chunk035_sizes_sum, chunk036_sizes_sum, chunk037_sizes_sum, chunk038_sizes_sum, chunk039_sizes_sum, chunk040_sizes_sum, chunk041_sizes_sum, chunk042_sizes_sum, chunk043_sizes_sum, chunk044_sizes_sum, chunk045_sizes_sum, chunk046_sizes_sum, chunk047_sizes_sum, chunk048_sizes_sum, chunk049_sizes_sum, chunk050_sizes_sum, chunk051_sizes_sum, chunk052_sizes_sum, chunk053_sizes_sum, chunk054_sizes_sum]
   rfl
 
 /-- The labels of the program increase strictly. -/
@@ -87,29 +87,7 @@ theorem denseProg_between : Between "L401000" "L40ce15" denseProg :=
     chunk051_between.append <|
     chunk052_between.append <|
     chunk053_between.append <|
-    chunk054_between.append <|
-    chunk055_between.append <|
-    chunk056_between.append <|
-    chunk057_between.append <|
-    chunk058_between.append <|
-    chunk059_between.append <|
-    chunk060_between.append <|
-    chunk061_between.append <|
-    chunk062_between.append <|
-    chunk063_between.append <|
-    chunk064_between.append <|
-    chunk065_between.append <|
-    chunk066_between.append <|
-    chunk067_between.append <|
-    chunk068_between.append <|
-    chunk069_between.append <|
-    chunk070_between.append <|
-    chunk071_between.append <|
-    chunk072_between.append <|
-    chunk073_between.append <|
-    chunk074_between.append <|
-    chunk075_between.append <|
-    chunk076_between
+    chunk054_between
 
 /-- The layout of the program at 0x401000 with the decoded sizes. -/
 noncomputable instance denseLayout : WellFormedLayout denseProg :=
@@ -120,25 +98,23 @@ noncomputable instance denseLayout : WellFormedLayout denseProg :=
 
 theorem denseProgs_closed : ∀ c ∈ denseProgs, Closed c := by
   simp only [denseProgs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨chunk000_closed, chunk001_closed, chunk002_closed, chunk003_closed, chunk004_closed, chunk005_closed, chunk006_closed, chunk007_closed, chunk008_closed, chunk009_closed, chunk010_closed, chunk011_closed, chunk012_closed, chunk013_closed, chunk014_closed, chunk015_closed, chunk016_closed, chunk017_closed, chunk018_closed, chunk019_closed, chunk020_closed, chunk021_closed, chunk022_closed, chunk023_closed, chunk024_closed, chunk025_closed, chunk026_closed, chunk027_closed, chunk028_closed, chunk029_closed, chunk030_closed, chunk031_closed, chunk032_closed, chunk033_closed, chunk034_closed, chunk035_closed, chunk036_closed, chunk037_closed, chunk038_closed, chunk039_closed, chunk040_closed, chunk041_closed, chunk042_closed, chunk043_closed, chunk044_closed, chunk045_closed, chunk046_closed, chunk047_closed, chunk048_closed, chunk049_closed, chunk050_closed, chunk051_closed, chunk052_closed, chunk053_closed, chunk054_closed, chunk055_closed, chunk056_closed, chunk057_closed, chunk058_closed, chunk059_closed, chunk060_closed, chunk061_closed, chunk062_closed, chunk063_closed, chunk064_closed, chunk065_closed, chunk066_closed, chunk067_closed, chunk068_closed, chunk069_closed, chunk070_closed, chunk071_closed, chunk072_closed, chunk073_closed, chunk074_closed, chunk075_closed, chunk076_closed⟩
+  exact ⟨chunk000_closed, chunk001_closed, chunk002_closed, chunk003_closed, chunk004_closed, chunk005_closed, chunk006_closed, chunk007_closed, chunk008_closed, chunk009_closed, chunk010_closed, chunk011_closed, chunk012_closed, chunk013_closed, chunk014_closed, chunk015_closed, chunk016_closed, chunk017_closed, chunk018_closed, chunk019_closed, chunk020_closed, chunk021_closed, chunk022_closed, chunk023_closed, chunk024_closed, chunk025_closed, chunk026_closed, chunk027_closed, chunk028_closed, chunk029_closed, chunk030_closed, chunk031_closed, chunk032_closed, chunk033_closed, chunk034_closed, chunk035_closed, chunk036_closed, chunk037_closed, chunk038_closed, chunk039_closed, chunk040_closed, chunk041_closed, chunk042_closed, chunk043_closed, chunk044_closed, chunk045_closed, chunk046_closed, chunk047_closed, chunk048_closed, chunk049_closed, chunk050_closed, chunk051_closed, chunk052_closed, chunk053_closed, chunk054_closed⟩
 
 theorem denseProgs_lengths : denseProgs.map List.length = [
     253, 5, 173, 185, 83, 90, 54, 152, 3, 39, 10, 10, 10, 10, 10, 41,
     23, 3, 112, 852, 663, 34, 46, 73, 87, 1040, 771, 68, 85, 23, 285, 67,
     87, 88, 43, 50, 105, 23, 23, 10, 1073, 121, 295, 10, 75, 32, 123, 89,
-    709, 588, 47, 23, 367, 139, 42, 7, 40, 39, 88, 767, 8, 45, 57, 124,
-    238, 359, 662, 549, 18, 275, 223, 23, 81, 37, 40, 40, 29] := by
+    709, 588, 47, 23, 367, 139, 1244] := by
   simp only [denseProgs, List.map_cons, List.map_nil,
-    chunk000_length, chunk001_length, chunk002_length, chunk003_length, chunk004_length, chunk005_length, chunk006_length, chunk007_length, chunk008_length, chunk009_length, chunk010_length, chunk011_length, chunk012_length, chunk013_length, chunk014_length, chunk015_length, chunk016_length, chunk017_length, chunk018_length, chunk019_length, chunk020_length, chunk021_length, chunk022_length, chunk023_length, chunk024_length, chunk025_length, chunk026_length, chunk027_length, chunk028_length, chunk029_length, chunk030_length, chunk031_length, chunk032_length, chunk033_length, chunk034_length, chunk035_length, chunk036_length, chunk037_length, chunk038_length, chunk039_length, chunk040_length, chunk041_length, chunk042_length, chunk043_length, chunk044_length, chunk045_length, chunk046_length, chunk047_length, chunk048_length, chunk049_length, chunk050_length, chunk051_length, chunk052_length, chunk053_length, chunk054_length, chunk055_length, chunk056_length, chunk057_length, chunk058_length, chunk059_length, chunk060_length, chunk061_length, chunk062_length, chunk063_length, chunk064_length, chunk065_length, chunk066_length, chunk067_length, chunk068_length, chunk069_length, chunk070_length, chunk071_length, chunk072_length, chunk073_length, chunk074_length, chunk075_length, chunk076_length]
+    chunk000_length, chunk001_length, chunk002_length, chunk003_length, chunk004_length, chunk005_length, chunk006_length, chunk007_length, chunk008_length, chunk009_length, chunk010_length, chunk011_length, chunk012_length, chunk013_length, chunk014_length, chunk015_length, chunk016_length, chunk017_length, chunk018_length, chunk019_length, chunk020_length, chunk021_length, chunk022_length, chunk023_length, chunk024_length, chunk025_length, chunk026_length, chunk027_length, chunk028_length, chunk029_length, chunk030_length, chunk031_length, chunk032_length, chunk033_length, chunk034_length, chunk035_length, chunk036_length, chunk037_length, chunk038_length, chunk039_length, chunk040_length, chunk041_length, chunk042_length, chunk043_length, chunk044_length, chunk045_length, chunk046_length, chunk047_length, chunk048_length, chunk049_length, chunk050_length, chunk051_length, chunk052_length, chunk053_length, chunk054_length]
 
 theorem denseSizeLists_sums : denseSizeLists.map List.sum = [
     944, 16, 688, 656, 272, 320, 192, 528, 16, 128, 32, 32, 32, 32, 32, 144,
     64, 16, 464, 3504, 2608, 144, 160, 224, 432, 4352, 2640, 176, 256, 64, 880, 192,
     272, 288, 128, 144, 336, 80, 96, 48, 3568, 384, 1152, 48, 224, 176, 432, 304,
-    2768, 2288, 128, 96, 1312, 496, 160, 32, 128, 96, 320, 2816, 32, 112, 160, 432,
-    832, 1280, 2448, 1952, 64, 912, 752, 96, 368, 176, 192, 160, 133] := by
+    2768, 2288, 128, 96, 1312, 496, 13653] := by
   simp only [denseSizeLists, List.map_cons, List.map_nil,
-    chunk000_sizes_sum, chunk001_sizes_sum, chunk002_sizes_sum, chunk003_sizes_sum, chunk004_sizes_sum, chunk005_sizes_sum, chunk006_sizes_sum, chunk007_sizes_sum, chunk008_sizes_sum, chunk009_sizes_sum, chunk010_sizes_sum, chunk011_sizes_sum, chunk012_sizes_sum, chunk013_sizes_sum, chunk014_sizes_sum, chunk015_sizes_sum, chunk016_sizes_sum, chunk017_sizes_sum, chunk018_sizes_sum, chunk019_sizes_sum, chunk020_sizes_sum, chunk021_sizes_sum, chunk022_sizes_sum, chunk023_sizes_sum, chunk024_sizes_sum, chunk025_sizes_sum, chunk026_sizes_sum, chunk027_sizes_sum, chunk028_sizes_sum, chunk029_sizes_sum, chunk030_sizes_sum, chunk031_sizes_sum, chunk032_sizes_sum, chunk033_sizes_sum, chunk034_sizes_sum, chunk035_sizes_sum, chunk036_sizes_sum, chunk037_sizes_sum, chunk038_sizes_sum, chunk039_sizes_sum, chunk040_sizes_sum, chunk041_sizes_sum, chunk042_sizes_sum, chunk043_sizes_sum, chunk044_sizes_sum, chunk045_sizes_sum, chunk046_sizes_sum, chunk047_sizes_sum, chunk048_sizes_sum, chunk049_sizes_sum, chunk050_sizes_sum, chunk051_sizes_sum, chunk052_sizes_sum, chunk053_sizes_sum, chunk054_sizes_sum, chunk055_sizes_sum, chunk056_sizes_sum, chunk057_sizes_sum, chunk058_sizes_sum, chunk059_sizes_sum, chunk060_sizes_sum, chunk061_sizes_sum, chunk062_sizes_sum, chunk063_sizes_sum, chunk064_sizes_sum, chunk065_sizes_sum, chunk066_sizes_sum, chunk067_sizes_sum, chunk068_sizes_sum, chunk069_sizes_sum, chunk070_sizes_sum, chunk071_sizes_sum, chunk072_sizes_sum, chunk073_sizes_sum, chunk074_sizes_sum, chunk075_sizes_sum, chunk076_sizes_sum]
+    chunk000_sizes_sum, chunk001_sizes_sum, chunk002_sizes_sum, chunk003_sizes_sum, chunk004_sizes_sum, chunk005_sizes_sum, chunk006_sizes_sum, chunk007_sizes_sum, chunk008_sizes_sum, chunk009_sizes_sum, chunk010_sizes_sum, chunk011_sizes_sum, chunk012_sizes_sum, chunk013_sizes_sum, chunk014_sizes_sum, chunk015_sizes_sum, chunk016_sizes_sum, chunk017_sizes_sum, chunk018_sizes_sum, chunk019_sizes_sum, chunk020_sizes_sum, chunk021_sizes_sum, chunk022_sizes_sum, chunk023_sizes_sum, chunk024_sizes_sum, chunk025_sizes_sum, chunk026_sizes_sum, chunk027_sizes_sum, chunk028_sizes_sum, chunk029_sizes_sum, chunk030_sizes_sum, chunk031_sizes_sum, chunk032_sizes_sum, chunk033_sizes_sum, chunk034_sizes_sum, chunk035_sizes_sum, chunk036_sizes_sum, chunk037_sizes_sum, chunk038_sizes_sum, chunk039_sizes_sum, chunk040_sizes_sum, chunk041_sizes_sum, chunk042_sizes_sum, chunk043_sizes_sum, chunk044_sizes_sum, chunk045_sizes_sum, chunk046_sizes_sum, chunk047_sizes_sum, chunk048_sizes_sum, chunk049_sizes_sum, chunk050_sizes_sum, chunk051_sizes_sum, chunk052_sizes_sum, chunk053_sizes_sum, chunk054_sizes_sum]
 
 /-- The loaded code is the program under `denseLayout`. -/
 theorem denseImage_exe : denseImage.exe = denseProg.toExecutable :=

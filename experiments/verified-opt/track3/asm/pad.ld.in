@@ -1,0 +1,7 @@
+/* Keep track 4 read-only segment size: pad after .eh_frame (which is shorter without
+   schreier.o/naurng.o code) up to 0x40f168. The size is filled in by build.sh. */
+SECTIONS
+{
+  .rodata.pad : { BYTE(0); . = PADSIZE; }
+}
+INSERT AFTER .eh_frame;

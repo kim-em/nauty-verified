@@ -21,13 +21,17 @@ cmds=()
 run() { cmds+=("$*"); (cd "$out/obj" && "$@"); }
 run gcc -c "$asm/start.S" -o start.o
 for u in "${units[@]:1}"; do run as --64 "$asm/$u.s" -o "$u.o"; done
-# The removed functions keep their addresses, so the calls to them in the retained code (all
-# unreachable, see track4/STATUS.md) keep their bytes.
-defs=()
-while read -r name addr; do defs+=("-Wl,--defsym=$name=$addr"); done < "$asm/fixed-symbols.txt"
+# The calls to the removed functions in nauty.s (all unreachable, see track4/STATUS.md) name
+# track 4's addresses, so their bytes are unchanged.
 LINK=(-static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack
       -Wl,--section-start=.rodata=0x40d000 -Wl,-Tdata=0x410000)
-run gcc "${LINK[@]}" "${defs[@]}" -o ../dense "${units[@]/%/.o}"
+# Pass 1 finds where .eh_frame ends; pass 2 pads the read-only segment to track 4's size, so that
+# the program headers and every file offset are track 4's.
+(cd "$out/obj" && gcc "${LINK[@]}" -o pass1 "${units[@]/%/.o}")
+ehend=$(readelf -SW "$out/obj/pass1" | sed -n 's/.*\.eh_frame *PROGBITS *\([0-9a-f]*\) [0-9a-f]* \([0-9a-f]*\).*/\1 \2/p' |
+  { read -r a n; echo $((0x$a + 0x$n)); })
+sed "s/PADSIZE/$((0x40f168 - ehend))/" "$asm/pad.ld.in" > "$out/obj/pad.ld"
+run gcc "${LINK[@]}" -Wl,-T,pad.ld -o ../dense "${units[@]/%/.o}"
 python3 -I "$here/tools/layout_check.py" "$root/.lake/verified-opt/track4/dense" "$out/dense" \
   > "$out/layout.txt" || true
 python3 -I - "$out" "$root" "${cmds[@]}" <<'PY'

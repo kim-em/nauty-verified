@@ -20,7 +20,8 @@ for va, f, b in old:
         diff = i < len(b) and byte_at(new, va + i) != b[i]
         if diff and start is None: start = i
         if not diff and start is not None: runs.append((va + start, va + i)); start = None
-    print("segment %#x..%#x flags %d: %d differing ranges" % (va, va + len(b), f, len(runs)))
-    for lo, hi in runs[:20]: print("   %#x..%#x (%d bytes)" % (lo, hi, hi - lo))
+    span = " in %#x..%#x" % (runs[0][0], runs[-1][1]) if runs else ""
+    print("segment %#x..%#x flags %d: %d differing ranges%s" % (va, va + len(b), f, len(runs), span))
+    for lo, hi in runs[:8]: print("   %#x..%#x (%d bytes)" % (lo, hi, hi - lo))
 for va, f, b in new:
     print("new segment %#x..%#x flags %d" % (va, va + len(b), f))
