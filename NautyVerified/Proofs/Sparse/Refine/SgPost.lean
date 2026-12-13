@@ -179,7 +179,7 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
       n ≤ (iterF (loopStep (.ofGraph G) L.level) n t).numcells)
     (hf : SgFieldsAt m (callFields L t S E d)) (hsg : SgArgOk m)
     (he : ArrayAt m .Mint32 E.b (intOfZ (Ptrofs.unsigned E.ofs)) (fun j => .Vint (ev j)) E.len)
-    (he0 : 0 < E.len) (hel : G.neighbors.size ≤ E.len) (helt : E.len < 2147483648)
+    (he0 : 0 < E.len) (hel : G.neighbors.size ≤ E.len) (helt : E.len < 2 ^ 62)
     (hev : ∀ j < G.neighbors.size, ev j = ir ((Graph.ofGraph G).neighbor j : Int))
     (hcv : ArrayAt m .Mint32 L.b1 0 (fun i => .Vint (cv i)) n)
     (hav : ArrayAt m .Mint32 L.b2 0 (fun i => .Vint (av i)) n)
