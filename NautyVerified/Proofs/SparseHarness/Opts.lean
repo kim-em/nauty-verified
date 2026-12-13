@@ -1,4 +1,5 @@
-import NautyVerified.Proofs.SparseHarness.Rows
+import NautyVerified.Proofs.SparseHarness.Fields
+import NautyVerified.Proofs.Harness.Opts
 
 /-!
 # The sparse harness's options
