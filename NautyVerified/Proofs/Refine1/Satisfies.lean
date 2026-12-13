@@ -54,7 +54,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
   rw [Loc.blocks_eq, List.pairwise_append, List.pairwise_append] at d
   obtain ⟨⟨dA, -, dAN⟩, dG, dANG⟩ := d
   have hn0 := hp.n0
-  refine { hp with distinct := ?_, capW := hcW, capB := hcB }
+  refine { hp with distinct := ?_, capW := hcW, capB := hcB, nlt := by have := hp.nlt; omega }
   rw [Loc.blocks_eq, List.pairwise_append, List.pairwise_append]
   have hnew : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,

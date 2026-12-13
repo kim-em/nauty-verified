@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Refine.TrivialCall
 import NautyVerified.Proofs.Refine.Step
 import NautyVerified.Proofs.Refine.Arr
+import NautyVerified.Proofs.Refine.CntMem
 import NautyVerified.Proofs.Refine.TrivModel
 
 /-!
@@ -67,33 +68,6 @@ theorem callee_bodyL : dense.body.refine_trivial = trivLoads trivialBodyL := rfl
 set_option linter.unusedSimpArgs false
 
 variable {xi : ExternalCalls}
-
-/-! ## `count` as the list -/
-
-theorem dec_upd {v : Nat → val} {c k : Nat} (hk : k < 2147483648) :
-    (fun j => dec (upd v c (.Vint (ir (k : Int))) j)) = CellList.upd (fun j => dec (v j)) c k := by
-  funext j
-  by_cases h : j = c
-  · subst h; simp [upd, CellList.upd, dec_ir hk]
-  · simp [upd, CellList.upd, h]
-
-/-- Only `count` changed. -/
-theorem Mem.setCnt {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {v : Nat → val} (hok : Ok n L) (hm : Mem m L ctx st aw)
-    (hu : Unch m m' (· = L.bc)) (hc : ArrayAt m' .Mint32 L.bc L.cb v n) : Mem m' L ctx st aw := by
-  have d := hok.distinct
-  have nb : ∀ k : Nat, (hk : k < L.blocks.length) → k ≠ 4 → L.blocks[k] ≠ L.bc := fun k hk h4 => by
-    rcases Nat.lt_or_gt_of_ne h4 with h | h
-    · exact pw_ne d k 4 h (by simp [Loc.blocks])
-    · exact (pw_ne d 4 k h hk).symm
-  exact Mem.frame hok hm (hu.mono fun _ h => .inr (.inr (.inr (.inl h))))
-    (Alloc.Keep.unch hu (nb 7 (by simp [Loc.blocks]) (by decide)))
-    (Alloc.Keep.unch hu (nb 8 (by simp [Loc.blocks]) (by decide)))
-    (Alloc.Keep.unch hu (nb 9 (by simp [Loc.blocks]) (by decide)))
-    (hm.lab.unch hu (nb 1 (by simp [Loc.blocks]) (by decide)))
-    (hm.ptn.unch hu (nb 2 (by simp [Loc.blocks]) (by decide)))
-    (hm.nc.unch hu (nb 3 (by simp [Loc.blocks]) (by decide)))
-    (hm.act.unch hu (nb 5 (by simp [Loc.blocks]) (by decide))) hm.actRep ⟨v, hc⟩
 
 /-! ## The footprint and the model -/
 

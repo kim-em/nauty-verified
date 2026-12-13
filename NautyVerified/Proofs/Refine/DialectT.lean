@@ -38,6 +38,7 @@ abbrev DT : Dialect where
   delE := D0.delE
   mE := tv dense.id.m
   okM _ := True
+  pos := true
 
 theorem bit_toNat (c : Nat) : (RefineCells.bit c).toNat = 2 ^ (63 - c % 64) := by
   have hb : c % 64 < 64 := Nat.mod_lt _ (by decide)

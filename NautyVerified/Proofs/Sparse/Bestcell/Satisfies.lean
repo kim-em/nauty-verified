@@ -8,8 +8,8 @@ import NautyVerified.Spec.Processnode
 `bestcell_satisfies`: nausparse.c's `bestcell_sg` meets `bestcellSpec`. The
 four `DYNALLOC1`s (`wp_dynW`), `work1b = work1 + n/2`, the cell scan
 (`wp_cellLoop`), `if (nnt == 0) return n;`, the zero loop (`wp_zero`), the
-counts (`wp_joins`) and the final loop (`wp_argLoop`, HexGraphIso's `choose`
-through `choose_arg`), then `return START[j]` with `size_t j`. The scan keeps
+pruned loop over the cells (`wp_prune`, HexGraphIso's `choose` through
+`bestAt_choose`), then `return START[j]` with `size_t j`. The scan keeps
 at most `n/2` cells (`Good.half`), so `START` and `SIZE` stay apart inside
 `work1`.
 -/
@@ -30,117 +30,6 @@ open Hex.GraphIso.Nauty.Sparse (Graph)
 attribute [local instance] NautyEnv.sparse
 
 variable {xi : ExternalCalls}
-
-/-- The final loop's state after cells `1 .. q-1`. -/
-def argAt (cnt : Nat → Nat) (q : Nat) : Nat × Nat :=
-  (List.range' 1 (q - 1)).foldl (argStep cnt) (0, cnt 0)
-
-theorem argAt_succ (cnt : Nat → Nat) {q : Nat} (hq : 1 ≤ q) :
-    argAt cnt (q + 1) = argStep cnt (argAt cnt q) q := by
-  simp only [argAt]
-  rw [show q + 1 - 1 = (q - 1) + 1 by omega, List.range'_1_concat, List.foldl_append, List.foldl_cons,
-    List.foldl_nil, show 1 + (q - 1) = q by omega]
-
-theorem argAt_spec (cnt : Nat → Nat) : ∀ q, 1 ≤ q → (argAt cnt q).1 < q ∧
-    (argAt cnt q).2 = cnt (argAt cnt q).1
-  | 0, h => absurd h (by omega)
-  | 1, _ => ⟨by simp [argAt], by simp [argAt]⟩
-  | q + 2, _ => by
-    rw [argAt_succ cnt (by omega)]
-    obtain ⟨h1, h2⟩ := argAt_spec cnt (q + 1) (by omega)
-    simp only [argStep]
-    split
-    · exact ⟨by omega, rfl⟩
-    · exact ⟨by omega, h2⟩
-
-/-- `for (i = 1; i < nnt; ++i) if (COUNT[i] > maxcnt) { j = i; maxcnt = COUNT[i]; }` -/
-theorem wp_argLoop {Q : Logic.Post} {m : mem} {le : temp_env} {W4 : Nat → val} {bw : block}
-    {cnt : Nat → Nat} {K n : Nat}
-    (hw : Mem.load .Mint64 m (wp 3) (zOfInt 0) = some (.Vptr bw Ptrofs.zero))
-    (hw4 : ArrayAt m .Mint32 bw 0 W4 n) (hn : n < 2147483648)
-    (hW4 : ∀ k < K, W4 k = .Vint (ir (cnt k : Int))) (hc : ∀ k < K, cnt k ≤ n)
-    (hK1 : 1 ≤ K) (hKn : K ≤ n) (hnnt : PTree.get id.nnt le = some (.Vint (ir K)))
-    (hj : PTree.get id.j le = some (.Vlong (lr 0)))
-    (hmx : PTree.get id.maxcnt le = some (.Vint (ir (cnt 0 : Int))))
-    (hQ : ∀ le', PTree.get id.j le' = some (.Vlong (lr ((argAt cnt K).1 : Int))) →
-      (∀ x, x ≠ id.i → x ≠ id.j → x ≠ id.maxcnt → PTree.get x le' = PTree.get x le) →
-      Q.normal E0 empty_env le' m) :
-    Wp xi sge F argLoop Q empty_env le m := by
-  let At := fun (q r : Nat) (le' : temp_env) =>
-    PTree.get id.i le' = some (.Vint (ir q)) ∧
-    PTree.get id.j le' = some (.Vlong (lr ((argAt cnt r).1 : Int))) ∧
-    PTree.get id.maxcnt le' = some (.Vint (ir ((argAt cnt r).2 : Int))) ∧
-    ∀ x, x ≠ id.i → x ≠ id.j → x ≠ id.maxcnt → PTree.get x le' = PTree.get x le
-  wp_step; wp_step; wp_step
-  apply wp_set_eval
-  simp only [Exec.evalExpr, E0_append]
-  refine wp_loop (I := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ m' = m ∧ ∃ q, 1 ≤ q ∧ q ≤ K ∧
-      v = K - q ∧ At q q le')
-    (J := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ m' = m ∧ ∃ q, 1 ≤ q ∧ q < K ∧
-      v = K - q ∧ At q (q + 1) le') ?_ ?_ (n := K - 1)
-    ⟨rfl, rfl, rfl, 1, Nat.le_refl _, hK1, rfl, temps_gss _ _ _,
-      by rw [temps_gso _ _ (by decide)]; exact hj, by rw [temps_gso _ _ (by decide)]; exact hmx,
-      fun x a _ _ => temps_gso _ _ a⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, hm, q, hq1, hqK, rfl, hi, hjq, hmq, ho⟩
-    subst m'
-    have hnnt' : PTree.get id.nnt le' = some (.Vint (ir K)) := by
-      rw [ho _ (by decide) (by decide) (by decide)]; exact hnnt
-    obtain ⟨hs1, hs2⟩ := argAt_spec cnt q hq1
-    wp_step; wp_step; wp_step
-    apply wp_if_eval
-    simp only [Exec.evalExpr, hi, hnnt', typeof, cop]
-    rw [ir_lt (a := (q : Int)) (b := (K : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
-    by_cases hqk : q < K
-    · rw [ite_eq_left (by simpa using hqk)]
-      apply wp_skip
-      have hv := eval_idx (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-        (le := le') hw4 hn (eval_gvar (k := 3) find_work4 hw) rfl rfl rfl (tv id.i) q (by omega) hi rfl
-      rw [hW4 q hqk] at hv
-      have hcq := hc q hqk
-      have hcb := hc _ (show (argAt cnt q).1 < K by omega)
-      rw [← hs2] at hcb
-      wp_step; wp_step
-      apply wp_if_eval
-      rw [Exec.evalExpr, hv, show Exec.evalExpr sge empty_env le' m (tv id.maxcnt) = _ from hmq]
-      simp only [typeof, cop]
-      rw [ir_lt (a := ((argAt cnt q).2 : Int)) (b := (cnt q : Int)) ⟨by omega, by omega⟩
-        ⟨by omega, by omega⟩]
-      have hS := argAt_succ cnt hq1
-      by_cases hgt : (argAt cnt q).2 < cnt q
-      · rw [ite_eq_left (by simpa using hgt)]
-        have hS' : argAt cnt (q + 1) = (q, cnt q) := by rw [hS]; simp only [argStep]; rw [ite_eq_left hgt]
-        wp_step; wp_step; wp_step
-        apply wp_set_eval
-        simp only [Exec.evalExpr, hi, typeof, cop]
-        rw [cast_int_long_ir (a := (q : Int)) ⟨by omega, by omega⟩]
-        wp_step; wp_step
-        apply wp_set_eval
-        rw [eval_idx (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-          hw4 hn (eval_gvar (k := 3) find_work4 hw) rfl rfl rfl (tv id.i) q (by omega)
-          (by simp only [Exec.evalExpr]; rw [temps_gso _ _ (by decide)]; exact hi) rfl, hW4 q hqk]
-        refine ⟨by simp, rfl, rfl, q, hq1, hqk, rfl, ?_, ?_, ?_, fun x a b c => ?_⟩
-        · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi
-        · rw [temps_gso _ _ (by decide), temps_gss, hS']
-        · rw [temps_gss, hS']
-        · rw [temps_gso _ _ c, temps_gso _ _ b, ho x a b c]
-      · rw [ite_eq_right (by simpa using hgt)]
-        have hS' : argAt cnt (q + 1) = argAt cnt q := by rw [hS]; simp only [argStep]; rw [ite_eq_right hgt]
-        apply wp_skip
-        exact ⟨by simp, rfl, rfl, q, hq1, hqk, rfl, hi, by rw [hS']; exact hjq, by rw [hS']; exact hmq, ho⟩
-    · rw [ite_eq_right (by simpa using hqk)]
-      apply wp_break
-      have : q = K := by omega
-      subst this
-      exact hQ le' hjq ho
-  · rintro v t e' le' m' ⟨rfl, rfl, hm, q, hq1, hqK, rfl, hi, hjq, hmq, ho⟩
-    subst m'
-    wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, hi, typeof, cop, ir_add]
-    refine ⟨K - (q + 1), by omega, by simp, by simp, by simp, q + 1, by omega, by omega, rfl, ?_,
-      by rw [temps_gso _ _ (by decide)]; exact hjq, by rw [temps_gso _ _ (by decide)]; exact hmq,
-      fun x a b c => by rw [temps_gso _ _ a, ho x a b c]⟩
-    rw [temps_gss]; push_cast; rfl
 
 def entryTemps (bsg : block) (sofs : ptrofs) (bl : block) (lofs : ptrofs) (bp : block)
     (pofs : ptrofs) (level tcLevel M n : Nat) : temp_env :=
@@ -443,11 +332,27 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
     have hmod7 := hF6.mod23 hu7 hk72 hk73
     have hnnt7 : PTree.get id.nnt le7 = some (.Vint (ir ((cells n lab ptn level).starts.size : Int))) := by
       rw [ho7 _ (by decide) (by decide)]; exact hnnt6
-    -- the counts
+    -- `j = 0; maxcnt = -1;`
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr, typeof, cop]
+    rw [cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr, typeof, cop, ir_neg, E0_append]
+    let le7' := PTree.set id.maxcnt (.Vint (ir (-1))) (PTree.set id.j (.Vlong (lr 0)) le7)
+    show Wp xi sge F _ _ empty_env le7' m7
+    have hF7' := hF7.temps (le' := le7') fun x hx => by
+      simp only [le7']
+      rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+        temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
+    -- the pruned loop over the cells
     wp_step
-    refine wp_joins hF7 hgood (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))) hS1
-      (hw2'.unch hu7 (hF6.not23 1 (.inr rfl))) hW2' hw3z hw4z hz hnnt7 ?_
-    intro le8 m8 W4c hw4c hc8 hu8 ⟨W3f, hw3f, hz3f, hkf⟩ hout8 hk82 hk83 hik8 hg8 ho8
+    refine wp_prune hF7' hgood (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))) hS1
+      (hw2'.unch hu7 (hF6.not23 1 (.inr rfl))) hW2' hw3z (fun k hk => (hz k hk).1)
+      (by simp only [le7']; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hnnt7)
+      (by simp only [le7']; rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) ?_
+    intro le8 m8 hj8 hu8 ⟨W3f, hw3f, hz3f, hkf⟩ hout8 hk82 hk83 hik8 hg8 ho8
     have hH8 : HitsOk m (c 2) (b 2) → HitsOk m8 (C 2) (B 2) := fun hH => by
       obtain ⟨T, hT, ha⟩ := hH6 hH
       have hC2 := hCn 2
@@ -484,59 +389,26 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
         · simp only [Nat.zero_le, true_and, Nat.zero_add, hi, ite_true, Nat.sub_zero, dite_eq_left hi]
           exact (Classical.choose_spec (hN8 i hi)).2
         · simp only [Nat.zero_le, true_and, Nat.zero_add, hi, ite_false, dite_false]
-    have hF8 := (hF7.unch (hu8.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
-      (le' := le8) fun x hx => ho8 x (args_not_j x hx)
-    have hmod8 := hF7.mod23 hu8 hk82 hk83
+    have hF8 := (hF7'.unch (hu8.mono fun _ hz => hz.elim (fun e => ⟨2, e⟩) (fun e => ⟨3, e⟩))).temps
+      (le' := le8) fun x hx => ho8 x (args_not_p x hx)
+    have hmod8 := hF7'.mod23 hu8 hk82 hk83
     have hw1c := (hw1'.unch hu7 (hF6.not23 0 (.inl rfl))).unch hu8 (hF7.not23 0 (.inl rfl))
-    have hnnt8 : PTree.get id.nnt le8 = some (.Vint (ir ((cells n lab ptn level).starts.size : Int))) := by
-      rw [ho8 _ (by decide)]; exact hnnt7
     let K := (cells n lab ptn level).starts.size
     let cnt := countAt (Graph.ofGraph G) lab (cells n lab ptn level)
-    have hcnt : ∀ k < K, cnt k ≤ n := by
-      intro k hk
-      let P := ((List.range k).foldl (pick (Graph.ofGraph G) lab (cells n lab ptn level))
-        (Array.replicate K 0, 0, 0)).1
-      have hP := zero_pick (Graph.ofGraph G) lab (cells n lab ptn level) (List.range k)
-        (Array.replicate K 0, 0, 0) (zero_init K)
-      have hst := hgood.startLt k hk
-      have hu := hF.lsmall _ hst
-      have hJ := (joins_zero (Graph.ofGraph G) (cells n lab ptn level).nntcell
-        (cells n lab ptn level).sizes (h := P) hP.2 lab[(cells n lab ptn level).starts[k]!]!).2.2
-      have hD := degree_lt G hu
-      simp only [row, List.length_range'] at hJ
-      exact Nat.le_trans hJ hD
-    dsimp only
-    -- `j = 0; maxcnt = COUNT[0];`
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, typeof, cop]
-    rw [cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    rw [eval_idx (pe := .Evar id.work4 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env) hw4c (by omega)
-      (eval_gvar (k := 3) find_work4 (hF8.wptr 3)) rfl rfl rfl (ci 0 tint) 0 (by omega) rfl rfl,
-      hc8 0 (by omega)]
-    simp only [E0_append]
-    -- the final loop
-    wp_step
-    refine wp_argLoop (cnt := cnt) (K := K) (hF8.wptr 3) hw4c (by omega) hc8 hcnt (by omega) (by omega)
-      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hnnt8)
-      (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) ?_
-    intro le9 hj9 ho9
-    obtain ⟨hb1, -⟩ := argAt_spec cnt K (by omega)
+    have hb1 : (bestAt cnt K).1 < (cells n lab ptn level).starts.size := by
+      rcases bestAt_bound cnt K with ⟨h0, -⟩ | ⟨-, h1, -⟩
+      · exact absurd h0 hK0
+      · exact h1
     -- `return START[j];`
     wp_step; wp_step
     apply wp_return_some_eval
     rw [Exec.evalExpr, eval_idx_l (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-      hw1c (by omega) (eval_gvar (k := 0) find_work1 (hF8.wptr 0)) rfl rfl rfl (tl id.j) _ (by omega) hj9 rfl,
-      (hS1 _ (by omega)).1]
+      hw1c (by omega) (eval_gvar (k := 0) find_work1 (hF8.wptr 0)) rfl rfl rfl (tl id.j) (bestAt cnt K).1 (by omega) hj8 rfl,
+      (hS1 (bestAt cnt K).1 hb1).1]
     simp only [typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq, Isautom.free_empty]
     refine ⟨rfl, ?_, post m8 ((hmod6.trans hmod7).trans hmod8) (fun z h => hg8 _ (hg7 _ (hg6 _ h))) hH8
       ((hik6.trans hik7).trans hik8)⟩
-    rw [bestcell_eq, ite_eq_right (by simpa [Array.isEmpty] using hK0)]
-    have hch := choose_arg (Graph.ofGraph G) lab (cells n lab ptn level) K (by omega)
-    simp only [choose]
-    rw [hch]
-    rfl
+    rw [bestcell_eq, ite_eq_right (by simpa [Array.isEmpty] using hK0),
+      bestAt_choose (Graph.ofGraph G) lab (cells n lab ptn level) (by omega)]
 
 end NautyVerified.Proofs.Sparse.Bestcell

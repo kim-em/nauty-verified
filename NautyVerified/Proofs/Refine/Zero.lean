@@ -8,8 +8,9 @@ import NautyVerified.Proofs.Refine.Arr
 # `refine` zeroes its work arrays
 
 `wp_zeroThen`: `for (i = 0; i < n; ++i) { count[i] = 0; workperm[i] = 0;
-bucket[i] = 0; } bucket[n] = 0; bucket[n+1] = 0;` leaves `count`, `workperm`
-and `bucket` holding zeros, changing only their blocks and `i`.
+bucket[i] = 0; bucket[n+2+i] = 0; } bucket[n] = 0; bucket[n+1] = 0;` leaves `count`,
+`workperm` and all `2n + 2` entries of `bucket` (its upper half is `posp`) holding zeros,
+changing only their blocks and `i`.
 -/
 
 namespace NautyVerified.Proofs.Refine
@@ -29,19 +30,22 @@ theorem zeroLoop_eq : zeroLoop =
     forLoop dense.id.i dense.id.n
       (.Ssequence (Set.sk (.Sassign (ix dense.id.count (tv dense.id.i)) (ci 0 tint)))
         (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:workperm» (tv dense.id.i)) (ci 0 tint)))
-          (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.i)) (ci 0 tint))))) := rfl
+          (.Ssequence (Set.sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.i)) (ci 0 tint)))
+            (Set.sk (.Sassign (gix dense.id.«naugraph:bucket»
+              (.Ebinop .Oadd (.Ebinop .Oadd (tv dense.id.n) (ci 2 tint) tint) (tv dense.id.i) tint))
+              (ci 0 tint)))))) := rfl
 
 /-- The zeroing of `count` (at `bc`), `workperm` (at `bW`, through its pointer
 cell) and `bucket` (at `bB`), then `rest`. -/
 theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement}
     {n : Nat} {bc bW bB : block} {cofs : ptrofs} {vc vw vb : Nat → val}
-    (hnl : n + 2 < 2147483648)
+    (hnl : 2 * n + 2 < 2147483648)
     (hcp : PTree.get dense.id.count le = some (.Vptr bc cofs))
     (hn : PTree.get dense.id.n le = some (.Vint (ir n)))
     (hc : ArrayAt m .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) vc n)
     (hW : ArrayAt m .Mint32 bW 0 vw n)
     (hWp : Mem.load .Mint64 m Block.naugraphWorkperm (zOfInt 0) = some (.Vptr bW Ptrofs.zero))
-    (hB : ArrayAt m .Mint32 bB 0 vb (n + 2))
+    (hB : ArrayAt m .Mint32 bB 0 vb (2 * n + 2))
     (hBp : Mem.load .Mint64 m Block.naugraphBucket (zOfInt 0) = some (.Vptr bB Ptrofs.zero))
     (dcW : bc ≠ bW) (dcB : bc ≠ bB) (dWB : bW ≠ bB)
     (dPc : Block.naugraphWorkperm ≠ bc) (dPW : Block.naugraphWorkperm ≠ bW)
@@ -51,7 +55,7 @@ theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : 
     (hQ : ∀ le' m', (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) →
       ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) (fun _ => .Vint (ir 0)) n →
       ArrayAt m' .Mint32 bW 0 (fun _ => .Vint (ir 0)) n →
-      ArrayAt m' .Mint32 bB 0 (fun _ => .Vint (ir 0)) (n + 2) →
+      ArrayAt m' .Mint32 bB 0 (fun _ => .Vint (ir 0)) (2 * n + 2) →
       Unch m m' (fun z => z = bc ∨ z = bW ∨ z = bB) → Alloc.KeepA m m' →
       Wp xi ge f rest Q empty_env le' m') :
     Wp xi ge f (zeroThen rest) Q empty_env le m := by
@@ -60,7 +64,7 @@ theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : 
     (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) ∧
     (∃ v, ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) v n ∧ ∀ j < k, v j = .Vint (ir 0)) ∧
     (∃ v, ArrayAt m' .Mint32 bW 0 v n ∧ ∀ j < k, v j = .Vint (ir 0)) ∧
-    (∃ v, ArrayAt m' .Mint32 bB 0 v (n + 2) ∧ ∀ j < k, v j = .Vint (ir 0)) ∧
+    (∃ v, ArrayAt m' .Mint32 bB 0 v (2 * n + 2) ∧ ∀ j < k, v j = .Vint (ir 0) ∧ v (n + 2 + j) = .Vint (ir 0)) ∧
     Unch m m' S3 ∧ Alloc.KeepA m m'
   have nW : ¬ S3 Block.naugraphWorkperm := by rintro (h | h | h) <;> simp_all
   have nK : ¬ S3 Block.naugraphBucket := by rintro (h | h | h) <;> simp_all
@@ -97,7 +101,7 @@ theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : 
     refine wp_gstore rfl find_naugraphWorkperm hWp2 (hw1.unch hu2 (Ne.symm dcW)) (by omega)
       (tv dense.id.i) k hk hi rfl (ci 0 tint) 0 rfl rfl ?_
     intro m3 hw3 hu3 hk3
-    wp_step; wp_step
+    wp_step; wp_step; wp_step
     have hBp3 : Mem.load .Mint64 m3 Block.naugraphBucket (zOfInt 0) =
         some (.Vptr bB Ptrofs.zero) := by
       rw [hu3.load _ _ _ dKW, hu2.load _ _ _ dKc, hu1.load _ _ _ nK]; exact hBp
@@ -105,11 +109,27 @@ theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : 
       ((hb1.unch hu2 (Ne.symm dcB)).unch hu3 (Ne.symm dWB)) (by omega)
       (tv dense.id.i) k (by omega) hi rfl (ci 0 tint) 0 rfl rfl ?_
     intro m4 hb4 hu4 hk4
-    refine ⟨rfl, hk, hi, ho, ⟨_, (hc2.unch hu3 dcW).unch hu4 dcB, hupd ec1⟩,
-      ⟨_, hw3.unch hu4 dWB, hupd ew1⟩, ⟨_, hb4, hupd eb1⟩, ?_, ?_⟩
-    · exact hu1.trans (((hu2.mono fun _ h => .inl h).trans (hu3.mono fun _ h => .inr (.inl h))).trans
-        (hu4.mono fun _ h => .inr (.inr h)))
-    · exact hk1.trans ((hk2.trans (Alloc.KeepA.of_keep hu3 hk3)).trans (Alloc.KeepA.of_keep hu4 hk4))
+    wp_step; wp_step
+    have hn4 : PTree.get dense.id.n le' = some (.Vint (ir n)) := by rw [ho _ (by decide)]; exact hn
+    refine wp_gstore rfl find_naugraphBucket (by rw [hu4.load _ _ _ dKB]; exact hBp3) hb4 (by omega)
+      (.Ebinop .Oadd (.Ebinop .Oadd (tv dense.id.n) (ci 2 tint) tint) (tv dense.id.i) tint) (n + 2 + k)
+      (by omega) (by simp only [Exec.evalExpr, hn4, hi, typeof, cop, ir_add]; push_cast; rfl) rfl
+      (ci 0 tint) 0 rfl rfl ?_
+    intro m5 hb5 hu5 hk5
+    refine ⟨rfl, hk, hi, ho, ⟨_, ((hc2.unch hu3 dcW).unch hu4 dcB).unch hu5 dcB, hupd ec1⟩,
+      ⟨_, (hw3.unch hu4 dWB).unch hu5 dWB, hupd ew1⟩, ⟨_, hb5, fun j hj => ⟨?_, ?_⟩⟩, ?_, ?_⟩
+    · rw [upd_ne _ _ (show j ≠ n + 2 + k by omega)]
+      by_cases e : j = k
+      · subst e; exact upd_same _ _ _
+      · rw [upd_ne _ _ e]; exact (eb1 j (by omega)).1
+    · by_cases e : j = k
+      · subst e; exact upd_same _ _ _
+      · rw [upd_ne _ _ (show n + 2 + j ≠ n + 2 + k by omega), upd_ne _ _ (show n + 2 + j ≠ k by omega)]
+        exact (eb1 j (by omega)).2
+    · exact hu1.trans ((((hu2.mono fun _ h => .inl h).trans (hu3.mono fun _ h => .inr (.inl h))).trans
+        (hu4.mono fun _ h => .inr (.inr h))).trans (hu5.mono fun _ h => .inr (.inr h)))
+    · exact hk1.trans (((hk2.trans (Alloc.KeepA.of_keep hu3 hk3)).trans (Alloc.KeepA.of_keep hu4 hk4)).trans
+        (Alloc.KeepA.of_keep hu5 hk5))
   · rintro k le' m' ⟨hkn, hi, ho, hc', hw', hb', hu', hk'⟩
     exact ⟨hi, hkn, temps_gss _ _ _, fun x hx => by
       rw [temps_gso _ _ hx, ho x hx], hc', hw', hb', hu', hk'⟩
@@ -138,6 +158,9 @@ theorem wp_zeroThen {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : 
     · rfl
     · split
       · rfl
-      · exact eb1 j (by omega)
+      · by_cases hjn : j < n
+        · exact (eb1 j hjn).1
+        · have := (eb1 (j - (n + 2)) (by omega)).2
+          rwa [show n + 2 + (j - (n + 2)) = j by omega] at this
 
 end NautyVerified.Proofs.Refine

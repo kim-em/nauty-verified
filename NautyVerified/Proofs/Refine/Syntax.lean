@@ -59,6 +59,17 @@ abbrev scanEnd (x y : Common.AST.ident) : statement :=
         .Sskip)
       (sk (.Sset x (.Ebinop .Oadd (tv x) (ci 1 tint) tint))))
 
+/-- `posp[i] = v`: the end of the cell starting at `i`, kept in `bucket`'s upper half. -/
+abbrev pospStore (i v : expr) : statement := .Sassign (ix dense.id.«posp» i) v
+
+/-- `y = posp[x]`: the end of the cell starting at `x`. -/
+abbrev pospLoad (y x : Common.AST.ident) : statement := .Sset y (ix dense.id.«posp» (tv x))
+
+/-- `bucket + (n + 2)`. -/
+abbrev pospE : expr :=
+  .Ebinop .Oadd (.Evar dense.id.«naugraph:bucket» (tptr tint))
+    (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint) (tptr tint)
+
 /-- `bytecount[x >> k & 0xFF]`. -/
 abbrev byteAt (k : Int) : expr :=
   .Ederef (.Ebinop .Oadd (.Evar dense.id.«naugraph:bytecount» (tarray tint 256))
@@ -216,10 +227,11 @@ abbrev cntStore (i v : expr) : statement := .Sassign (ix dense.id.«count» i) v
 /-- The walk over the cells of `[x, …)` while `cond` that links each nonsingleton cell
 other than the one starting at `base` after `prev`, with successor `nxt`: `refine`'s entry
 builds the list with it, and the nontrivial pass re-links a split cell's fragments. -/
-abbrev linkLoopG (x y : Common.AST.ident) (cond base nxt : expr) : statement :=
+abbrev linkLoopG (x y : Common.AST.ident) (hd : statement → statement) (cond base nxt : expr) :
+    statement :=
   .Sloop
     (.Ssequence (sk (.Sifthenelse cond .Sskip .Sbreak))
-      (.Ssequence (scanEnd y x)
+      (hd
         (sk (.Sifthenelse (.Ebinop .One (tv x) (tv y) tint)
           (sk (.Sifthenelse (.Ebinop .One (tv x) base tint)
             (.Ssequence (sk (cntStore (tv x) nxt))
@@ -228,6 +240,14 @@ abbrev linkLoopG (x y : Common.AST.ident) (cond base nxt : expr) : statement :=
             .Sskip))
           .Sskip))))
     (sk (.Sset x (.Ebinop .Oadd (tv y) (ci 1 tint) tint)))
+
+/-- The entry's walk finds each cell's end by scanning `ptn` and records it in `posp`. -/
+abbrev entryHd (x y : Common.AST.ident) (r : statement) : statement :=
+  .Ssequence (scanEnd y x) (.Ssequence (sk (pospStore (tv x) (tv y))) r)
+
+/-- The re-link walk reads each fragment's end from `posp`. -/
+abbrev relinkHd (x y : Common.AST.ident) (r : statement) : statement :=
+  .Ssequence (sk (pospLoad y x)) r
 
 /-- A singleton listed cell: unlink it unless it is cell `0`, and go on. -/
 abbrev pruneG : statement :=
@@ -245,7 +265,7 @@ abbrev buildList (rest : statement) : statement :=
     (.Ssequence (sk (.Sset dense.id.«prev» (ci 0 tint)))
       (.Ssequence
         (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint)))
-          (linkLoopG dense.id.«cell1» dense.id.«cell2»
+          (linkLoopG dense.id.«cell1» dense.id.«cell2» (entryHd dense.id.«cell1» dense.id.«cell2»)
             (.Ebinop .Olt (tv dense.id.«cell1») (tv dense.id.«n») tint) (ci 0 tint) (tv dense.id.«n»)))
         rest))
 
@@ -326,7 +346,7 @@ abbrev cellsCall : statement :=
       (sk (.Sset dense.id.«hint» (.Efield cellsArg dense.id.«hint» tint)))
       (sk (.Sset dense.id.«maxpos» (.Efield cellsArg dense.id.«maxpos» tint))))
 
-/-- `for (i = 0; i < n; ++i) { count[i] = 0; workperm[i] = 0; bucket[i] = 0; }` -/
+/-- `for (i = 0; i < n; ++i) { count[i] = 0; workperm[i] = 0; bucket[i] = 0; bucket[n+2+i] = 0; }` -/
 abbrev zeroLoop : statement :=
   .Ssequence (sk (.Sset dense.id.«i» (ci 0 tint)))
     (.Sloop
@@ -334,7 +354,10 @@ abbrev zeroLoop : statement :=
         (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«n») tint) .Sskip .Sbreak))
         (.Ssequence (sk (.Sassign (ix dense.id.«count» (tv dense.id.«i»)) (ci 0 tint)))
           (.Ssequence (sk (.Sassign (gix dense.id.«naugraph:workperm» (tv dense.id.«i»)) (ci 0 tint)))
-            (sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.«i»)) (ci 0 tint))))))
+            (.Ssequence (sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.«i»)) (ci 0 tint)))
+              (sk (.Sassign (gix dense.id.«naugraph:bucket»
+                (.Ebinop .Oadd (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint) (tv dense.id.«i») tint))
+                (ci 0 tint)))))))
       (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 /-- The zeroing of the work arrays: `zeroLoop; bucket[n] = 0; bucket[n+1] = 0;` then `rest`. -/
@@ -438,19 +461,19 @@ abbrev body : statement :=
         7)
       (.Ssequence
         (dynalloc1 dense.id.«naugraph:bucket_sz» dense.id.«naugraph:bucket» tint
-          (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint)
+          (.Ebinop .Oadd (.Ebinop .Omul (ci 2 tint) (tv dense.id.«n») tint) (ci 2 tint) tint)
           (idOf 707)
           (idOf 708)
           dense.id.«naugraph:__stringlit_3»
           7)
-        (zeroThen (buildList
+        (zeroThen (.Ssequence (sk (.Sset dense.id.«posp» pospE)) (buildList
           (.Ssequence
             (sk (.Sset dense.id.«longcode» (.Ecast (.Ederef (pi dense.id.«numcells») tint) tlong)))
             (.Ssequence
               (sk (.Sset dense.id.«split1» (.Eunop .Oneg (ci 1 tint) tint)))
               (.Ssequence
                 (sk (.Sset dense.id.«hint» (ci 0 tint)))
-                (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint))) (.Ssequence mainLoop finish))))))))))
+                (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint))) (.Ssequence mainLoop finish)))))))))))
 
 kernel_rfl body_eq : dense.body.refine = body
 

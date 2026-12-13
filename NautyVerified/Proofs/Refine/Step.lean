@@ -4,6 +4,7 @@ import NautyVerified.Proofs.Refine.Mash
 import NautyVerified.Proofs.Refine.Scan
 import NautyVerified.Proofs.Set.Bit
 import NautyVerified.Proofs.Refine.CellList
+import NautyVerified.Proofs.Refine.Posp
 
 /-!
 # One iteration of `refine`'s loop
@@ -137,31 +138,43 @@ theorem dec_vint (c : Lib.Integers.int) : dec (.Vint c) = (bv32 c).toInt.toNat :
   · rfl
   · rename_i h; rw [Int.toNat_of_nonpos (by omega)]
 
-/-- `refine`'s `count` array holds `int`s, and the list of cells (`Refine/CellList.lean`) for
-`st`'s partition. -/
+/-- `bucket`'s upper half `posp` holds each cell's end (`Refine/Posp.lean`) for `st`'s
+partition. -/
+def PospMem {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop :=
+  ∃ pv, ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) pv n ∧
+    PospOk pv st.ptn L.level n
+
+/-- `refine`'s `count` array holds `int`s and the list of cells (`Refine/CellList.lean`) for
+`st`'s partition, `posp` its cells' ends, and `bucket` has room for `posp`. -/
 def CntList {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop :=
-  ∃ v, ArrayAt m .Mint32 L.bc L.cb v n ∧ IntArr v ∧
-    CellList.ListOk (fun j => dec (v j)) st.ptn L.level n
+  (∃ v, ArrayAt m .Mint32 L.bc L.cb v n ∧ IntArr v ∧
+    CellList.ListOk (fun j => dec (v j)) st.ptn L.level n) ∧
+  PospMem L m st ∧ 2 * n + 2 ≤ L.capB
 
 theorem cntList_xok {n : Nat} {L : Loc} (hok : Ok n L) : XOk (n := n) L (CntList L) :=
-  ⟨fun ⟨v, hv, hi, hl⟩ hu hp => ⟨v, hv.unch hu (by
+  ⟨fun ⟨⟨v, hv, hi, hl⟩, ⟨pv, hpv, hpo⟩, hcap⟩ hu hp => by
     have d := hok.distinct
-    exact pw_ne d 4 5 (by decide) (by simp [Loc.blocks])), hi, by rw [hp]; exact hl⟩⟩
+    exact ⟨⟨v, hv.unch hu (pw_ne d 4 5 (by decide) (by simp [Loc.blocks])), hi, by rw [hp]; exact hl⟩,
+      ⟨pv, hpv.unch hu (Ne.symm (pw_ne d 5 9 (by decide) (by simp [Loc.blocks]))), by
+        rw [hp]; exact hpo⟩, hcap⟩⟩
 
 /-- What `refine`'s call of `refine_cells` needs besides `Mem`: the work arrays
-`count`, `workperm` and `bucket` hold `int`s (`refine` zeroes them on entry, and
-its passes store only `int`s in them), and `nv_cells_arg` is writable. -/
+`count`, `workperm` and `bucket` (with its upper half `posp`) hold `int`s (`refine` zeroes
+them on entry, and its passes store only `int`s in them), and `nv_cells_arg` is writable. -/
 def Plain (n : Nat) (L : Loc) (m : mem) : Prop :=
   (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n) ∧
   (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bW 0 (fun i => .Vint (v i)) n) ∧
   (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bB 0 (fun i => .Vint (v i)) (n + 2)) ∧
-  CellsOk m
+  CellsOk m ∧
+  (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+    (fun i => .Vint (v i)) n)
 
 theorem Plain.unch {n : Nat} {L : Loc} {m m' : mem} {S : block → Prop} (h : Plain n L m)
     (hu : Unch m m' S) (hc : ¬ S L.bc) (hW : ¬ S L.bW) (hB : ¬ S L.bB)
     (hN : ¬ S Block.nvCellsArg) : Plain n L m' := by
-  obtain ⟨⟨c, hc'⟩, ⟨w, hw'⟩, ⟨b, hb'⟩, hC⟩ := h
-  exact ⟨⟨c, hc'.unch hu hc⟩, ⟨w, hw'.unch hu hW⟩, ⟨b, hb'.unch hu hB⟩, hC.unch hu hN⟩
+  obtain ⟨⟨c, hc'⟩, ⟨w, hw'⟩, ⟨b, hb'⟩, hC, ⟨p, hp'⟩⟩ := h
+  exact ⟨⟨c, hc'.unch hu hc⟩, ⟨w, hw'.unch hu hW⟩, ⟨b, hb'.unch hu hB⟩, hC.unch hu hN,
+    ⟨p, hp'.unch hu hB⟩⟩
 
 /-- The trivial-splitter pass, as `Refine/TrivCall.lean` proves it: the call of
 `refine_trivial` on `nv_triv_arg`. -/
@@ -386,7 +399,7 @@ theorem notWC {n : Nat} {L : Loc} (hok : Ok n L) :
 
 theorem CntList.ints {n : Nat} {L : Loc} {m : mem} {st : RefineSt n} (h : CntList L m st) :
     ∃ c : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (c i)) n := by
-  obtain ⟨v, hv, hi, -⟩ := h
+  obtain ⟨⟨v, hv, hi, -⟩, -⟩ := h
   obtain ⟨c, hc, -⟩ := hi.arr hv
   exact ⟨c, hc⟩
 
@@ -442,12 +455,12 @@ theorem wp_mainLoopG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
   · rintro F t e le' m' ⟨rfl, rfl, st, ⟨aw, hm, ht, hi⟩, hxs, hF, hloop, hu, hk⟩
     wp_step
     refine wp_guardG hD hU hMok hok hm ht hi ?_ ?_
-    · intro le'' hstop ht''
+    · intro le'' hstop ht'' _
       simp only [E0_append]
       refine hQ le'' m' ?_ hu hk
       rw [hloop, refineLoop_stop ctx L.level st hstop]
       exact ⟨aw, hm, ht'', hi⟩
-    · intro le'' s hnc hps ht'' hs1
+    · intro le'' s hnc hps ht'' hs1 _
       simp only [E0_append]
       obtain ⟨G, rfl, hG, hloop'⟩ := refineLoop_next ctx L.level hF hnc hps
       refine wp_iterG hD hMok hok hX hT hN hm ht'' hi hnc hxs hps hs1 fun le3 m3 hd3 hx3 hu3 hk3 => ?_
