@@ -294,7 +294,7 @@ theorem loop_max {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q
     (hr14 : r0.r14.toBitVec = E.bk) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (hb : ∀ i < nnt, 0 ≤ st.bucket i ∧ st.bucket i < 2 ^ 31)
     (cont : ∀ (d : MachineData) (r : Reg64s), d.regs = r → r.rcx.toBitVec = BitVec.ofNat 64 (argmax st.bucket (nnt - 1) 1 0 (st.bucket 0)) →
-      r.rdi = r0.rdi → d.zmms = z → d.df = df → E.Img st d.dmem → At 239 d Q) :
+      r.rdi = r0.rdi → r.rsp = r0.rsp → d.zmms = z → d.df = df → E.Img st d.dmem → At 239 d Q) :
     ∀ k i v1 (best : Int) (c : UInt64) (d : MachineData), i + k = nnt → 1 ≤ i → v1 < i →
       -2 ^ 31 ≤ best → best < 2 ^ 31 →
       argmax st.bucket k i v1 best = argmax st.bucket (nnt - 1) 1 0 (st.bucket 0) →
@@ -308,7 +308,8 @@ theorem loop_max {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q
     intro d1 hr1 hz1 hm1 hdf1
     rw [if_pos (by omega)]
     simp only [argmax] at ha
-    exact cont d1 _ hr1 (by rw [hd, ← ha]; rfl) (by rw [hd]; rfl) (by rw [hz1, hz]) (by rw [hdf1, hdf])
+    exact cont d1 _ hr1 (by rw [hd, ← ha]; rfl) (by rw [hd]; rfl) (by rw [hd]; rfl) (by rw [hz1, hz])
+      (by rw [hdf1, hdf])
       (by rw [hm1]; exact himg)
   | succ k ih =>
     intro i v1 best c d hk hi hv b1 b2 ha hd hz hdf himg
