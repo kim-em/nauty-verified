@@ -434,8 +434,8 @@ theorem wp_trivCell : CellSpec xi trivCellS true := by
     (by show Sparse.RefineSg.mash (Sparse.RefineSg.mash s.longcode v1) k < 2 ^ 63
         have := mash_lt (Sparse.RefineSg.mash s.longcode v1) k; omega) hd ?_
   intro le4 m4 hfr4 hT4 hM4
-  exact hQ le4 m4 (hF3.frame hfr4) hT4
+  exact (hQ le4 m4 (hF3.frame hfr4) hT4
     (by rw [hfr4 _ (by decide), G _ (by decide) (by decide) (by decide) (by decide)])
-    (by rw [hfr4 _ (by decide), G _ (by decide) (by decide) (by decide) (by decide)]) hM4
+    (by rw [hfr4 _ (by decide), G _ (by decide) (by decide) (by decide) (by decide)]) hM4).1
 
 end NautyVerified.Proofs.RefineSg

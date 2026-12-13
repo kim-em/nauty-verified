@@ -31,7 +31,7 @@ def CellSpec (xi : ExternalCalls) (S : statement) (triv : Bool) : Prop :=
     (∀ le' m', Fix C le' → StT le' s' →
       PTree.get sparse.id.«i» le' = PTree.get sparse.id.«i» le →
       PTree.get sparse.id.«hitcells» le' = PTree.get sparse.id.«hitcells» le →
-      MemOk C m' s' → Q.normal E0 empty_env le' m') →
+      MemOk C m' s' → Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') →
     Wp xi sge f S Q empty_env le m
 
 /-- `for (i = 0; i < hitcells; ++i) S`, from `i`. -/
@@ -78,8 +78,10 @@ theorem wp_divLoop {S : statement} {triv : Bool} (hS : CellSpec xi S triv)
         intro le2 m2 hF2 hT2 hi2 hh2 hM2
         have hv : (s1.hcl i).toNat < C.P.n := by have := hcl1 i hlt; omega
         obtain ⟨hI2, hcl2⟩ := cell_facts hD hI1 triv hv hs2
-        exact ⟨by simp, rfl, i, s2, hlt, rfl, hrun, hI2, by rw [hcl2]; exact hcl1, hF2, hT2,
-          hi2.trans hit1, hh2.trans hhc1, hM2⟩
+        have hJ : J (hc - i) (E0 ++ E0) empty_env le2 m2 :=
+          ⟨by simp, rfl, i, s2, hlt, rfl, hrun, hI2, by rw [hcl2]; exact hcl1, hF2, hT2,
+            hi2.trans hit1, hh2.trans hhc1, hM2⟩
+        exact ⟨hJ, hJ⟩
     · simp only [show ¬ (i : Int) < hc by omega, decide_false, Bool.false_eq_true, ite_false]
       apply wp_break
       obtain rfl : i = hc := by omega
