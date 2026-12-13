@@ -43,6 +43,10 @@
     andl $32767, %ebx
 .endm
 
+/* Layout: 15 cold instructions carry {disp32}, which selects the long encoding of the same
+   instruction (the decoded program is unchanged; only addresses move). This keeps the sort,
+   .Ltdl, .Ltdr, .Lndrun and .Lndl loops each within one 64-byte line given the routine's
+   64-byte start (link.py); measured 1.011x / 1.005x cycles (agent T1). */
 .text
 .globl refine_sg_pure
 .type refine_sg_pure,@function
@@ -257,25 +261,25 @@ refine_sg_pure:
     cmpl %r15d, -4(%r9,%rdx,4)
     jg .Lntz
     vmovq %xmm7, %rcx
-    jmp .Lntinc
+    {disp32} jmp .Lntinc
 
     /* Knuth's shellsort of hcl[0..ebp-1]: eax h, ecx i, edx j, esi v */
 .Lsort:
     cmpl $1, %ebp
-    jle .Lsorted
+    {disp32} jle .Lsorted
     movl $1, %eax
 .Lhup:
-    leaq 3(%rax,%rax,2), %rcx           /* h < hitcells/3  iff  3h + 3 <= hitcells (64-bit: no wrap) */
+    {disp32} leaq 3(%rax,%rax,2), %rcx           /* h < hitcells/3  iff  3h + 3 <= hitcells (64-bit: no wrap) */
     cmpq %rbp, %rcx
-    jg .Lhpass
-    leal 1(%rax,%rax,2), %eax
-    jmp .Lhup
+    {disp32} jg .Lhpass
+    {disp32} leal 1(%rax,%rax,2), %eax
+    {disp32} jmp .Lhup
 .Lhpass:
     movl %eax, %ecx
 .Lsi:
     cmpl %ebp, %ecx
     jge .Lhdown
-    movl (%r12,%rcx,4), %esi
+    {disp32} movl (%r12,%rcx,4), %esi
     movl %ecx, %edx
 .Lsj:
     cmpl %eax, %edx
@@ -294,12 +298,12 @@ refine_sg_pure:
     jmp .Lsi
 .Lhdown:
     cmpl $1, %eax
-    je .Lsorted
+    {disp32} je .Lsorted
     decl %eax                           /* h = 3x + 1: h / 3 = (h - 1) / 3 */
     movl $0xAAAAAAAB, %ecx
     imulq %rcx, %rax
     shrq $33, %rax
-    jmp .Lhpass
+    {disp32} jmp .Lhpass
 .Lsorted:
     vmovq %xmm8, %rbx
     MASH %ebp
@@ -308,15 +312,15 @@ refine_sg_pure:
 
     /* trivial division: r12 the next hit cell, xmm10 the end of hcl, r13 vm2, r14d mv2,
        ebp v1, ecx j, edx v2, esi k, eax lj */
-    leaq (%r12,%rbp,4), %rax
+    {disp32} leaq (%r12,%rbp,4), %rax
     vmovq %rax, %xmm10
-    movq 88(%rdi), %r13
+    {disp32} movq 88(%rdi), %r13
     movl 156(%rdi), %r14d
 .Ltd:
     vmovq %xmm10, %rax
     cmpq %rax, %r12
     je .Ltddone
-    movslq (%r12), %rbp
+    {disp32} movslq (%r12), %rbp
     addq $4, %r12
     movl %ebp, %ecx
     movl %ebp, %edx
@@ -341,7 +345,7 @@ refine_sg_pure:
 .Ltdend:
     MASH %esi
     movl %edx, %ecx                     /* v3 = v2 */
-    jmp .Ltdrt
+    {disp32} jmp .Ltdrt
 .Ltdr:
     movslq (%r11,%rsi,4), %rax
     movl %edx, (%r10,%rax,4)            /* cst[j] = v2 */
@@ -402,14 +406,14 @@ refine_sg_pure:
     jmp .Ltd
 .Ltddone:
     vmovq %xmm9, %rbp
-    movq 72(%rdi), %r12
+    {disp32} movq 72(%rdi), %r12
     jmp .Lmain
 
     /* nontrivial division: r12 the next hit cell, xmm10 the end, ebp v1, edx v2, esi v3,
        ecx j, r13d w1, r14d w2; in the partition ebx w3, eax lj, edi a temporary (a in
        xmm6, longcode in xmm8) */
 .Lntdiv:
-    leaq (%r12,%rbp,4), %rax
+    {disp32} leaq (%r12,%rbp,4), %rax
     vmovq %rax, %xmm10
 .Lnd:
     vmovq %xmm10, %rax
