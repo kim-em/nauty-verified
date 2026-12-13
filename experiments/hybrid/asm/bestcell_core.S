@@ -17,11 +17,12 @@
    earlier rows only touch indices below v2' < v2 and v2').
 
    Pair path (ptn[s + 1] <= level, a = lab[s], b = lab[s + 1]): the C's bit
-   (gp[SETWD(a)] >> (63 - SETBT(a))) & 1 is bit 63 of gp[SETWD(a)] << (a mod 64), by shlx
-   (count a, masked to 6 bits); d = bit 63 of the xor of the two. If SETWD(a) = SETWD(b) the
-   word is loaded once (.Lpair1), else from both pa and pb (.Lpair2).
+   (gp[SETWD(a)] >> (63 - SETBT(a))) & 1 is popcount(gp[SETWD(a)] & NV_BIT(a)) (0 or 1), the
+   masks NV_BIT(a), NV_BIT(b) made once per row by shr %cl; d is the xor of the two popcounts
+   (.Lpair2). If SETWD(a) = SETWD(b) the word is loaded once and d is the low bit of
+   popcount(w & (NV_BIT(a) ^ NV_BIT(b))) (.Lpair1; the mask is 0 if a = b, as the C's d).
 
-   Window path: EMPTYSET(workset, m), ADDELEMENT of the cell's elements (mask by shrx), and
+   Window path: EMPTYSET(workset, m), ADDELEMENT of the cell's elements (NV_BIT by shr %cl), and
    wlo, wn by scanning workset as in the C. The window test is by popcounts: with
    size = sum of popcount(workset[w]) and cnt = sum of popcount(workset[w] & row[w]) over
    w in [wlo, wn), s1 != 0 iff cnt != 0 and s2 != 0 iff cnt != size. A one-word window
@@ -108,35 +109,45 @@ bestcell_core:
     movq %rbp, %rdx
     shrq $6, %rdx                       /* SETWD(b) */
     leaq (%r13,%rax,8), %rsi            /* pa = g + SETWD(a) */
+    leaq (%r13,%rdx,8), %r11            /* pb = g + SETWD(b) */
+    movl %ebx, %ecx
+    movabsq $-9223372036854775808, %rbx
+    shrq %cl, %rbx                      /* ma = NV_BIT(a) */
+    movl %ebp, %ecx
+    movabsq $-9223372036854775808, %rbp
+    shrq %cl, %rbp                      /* mb = NV_BIT(b) */
     xorl %r15d, %r15d                   /* c2 = 0 */
     movq %r8, %rcx
     negq %rcx                           /* k = v1 - v2 = -v2 */
     cmpq %rax, %rdx
-    je .Lpair1
-    leaq (%r13,%rdx,8), %r11            /* pb = g + SETWD(b) */
+    je .Lpair1m
     /* rcx k = v1 - v2 < 0, r10 wpc + v2, r12 m, r14 bucket + v2, r15 c2, rsi pa, r11 pb,
-       rbx a, rbp b */
+       rbx ma, rbp mb */
 .Lpair2:
     movslq (%r10,%rcx,4), %rax
     imulq %r12, %rax                    /* row offset m * workperm[nnt + v1] */
-    shlxq %rbx, (%rsi,%rax,8), %rdx     /* bit a of the row at bit 63 */
-    shlxq %rbp, (%r11,%rax,8), %rax     /* bit b of the row at bit 63 */
-    xorq %rax, %rdx
-    shrq $63, %rdx                      /* d */
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx                  /* ISELEMENT(row, a), 0 or 1 */
+    movq (%r11,%rax,8), %rax
+    andq %rbp, %rax
+    popcntq %rax, %rax                  /* ISELEMENT(row, b), 0 or 1 */
+    xorl %eax, %edx                     /* d */
     addl %edx, (%r14,%rcx,4)            /* bucket[v1] += d */
     addl %edx, %r15d                    /* c2 += d */
     incq %rcx
     jne .Lpair2
     jmp .Lpdone
-    /* SETWD(a) = SETWD(b): as .Lpair2 with one row word; rcx, r10, r12, r14, r15, rsi, rbx, rbp */
+.Lpair1m:
+    xorq %rbp, %rbx                     /* M = ma ^ mb (0 if a = b) */
+    /* SETWD(a) = SETWD(b): rcx k, r10, r12, r14, r15 as .Lpair2, rsi pa, rbx M */
 .Lpair1:
     movslq (%r10,%rcx,4), %rax
     imulq %r12, %rax
-    movq (%rsi,%rax,8), %rax            /* the row word of a and b */
-    shlxq %rbx, %rax, %rdx
-    shlxq %rbp, %rax, %rax
-    xorq %rax, %rdx
-    shrq $63, %rdx                      /* d */
+    movq (%rsi,%rax,8), %rdx            /* the row word of a and b */
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    andl $1, %edx                       /* d = parity of row & M */
     addl %edx, (%r14,%rcx,4)            /* bucket[v1] += d */
     addl %edx, %r15d                    /* c2 += d */
     incq %rcx
@@ -149,6 +160,8 @@ bestcell_core:
     addq $4, %r14
     jmp .Lv2
 .Lwin:                                  /* rax s, rdx ptn, ecx level */
+    vmovq %r9, %xmm7                    /* nnt */
+    movl %ecx, %r9d                     /* level */
     movq 32(%rdi), %rsi                 /* workset */
     xorl %r11d, %r11d
 .Lclr:                                  /* EMPTYSET(workset, m) */
@@ -158,14 +171,16 @@ bestcell_core:
     jl .Lclr
     movq 8(%rdi), %r15                  /* lab */
     movabsq $-9223372036854775808, %r11 /* bit 0 */
-    /* rax j, rdx ptn, ecx level, rsi workset, r15 lab, r11 bit 0 */
+    /* rax j, rdx ptn, r9d level, rsi workset, r15 lab, r11 bit 0 */
 .Lfill:                                 /* do ADDELEMENT(workset, lab[j]) while (ptn[j++] > level) */
     movslq (%r15,%rax,4), %rbx
-    shrxq %rbx, %r11, %rbp
+    movl %ebx, %ecx
+    movq %r11, %rbp
+    shrq %cl, %rbp                      /* NV_BIT(lab[j]) */
     shrq $6, %rbx
     orq %rbp, (%rsi,%rbx,8)
     incq %rax
-    cmpl %ecx, -4(%rdx,%rax,4)
+    cmpl %r9d, -4(%rdx,%rax,4)
     jg .Lfill
     xorl %ebx, %ebx                     /* wlo = 0 */
 .Llo:
@@ -186,7 +201,6 @@ bestcell_core:
     leaq (%rsi,%rbp,8), %rsi            /* workset + wn */
     leaq (%r13,%rbp,8), %r11            /* g + wn */
     subq %rbp, %rbx                     /* wlo - wn < 0 */
-    vmovq %r9, %xmm7                    /* nnt */
     xorl %r15d, %r15d                   /* c2 = 0 */
     movq %r8, %rcx
     negq %rcx                           /* k = v1 - v2 = -v2 */
