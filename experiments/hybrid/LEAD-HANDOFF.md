@@ -10,10 +10,16 @@
   - dense `bcd664c9…`: 1.217x cycles over check18, 1.229x over track 1's bcpair guard, and
     1.577x over the same-I/O CompCert build;
   - sparse `1aa6e3a6…`: 1.020x over check18, 1.076x over sgscan, and 1.190x over CompCert.
-- **After check20.** 9afadf3 merges opt/track1 9054a47, i.e. bcrep (3f3fa77), which lies
-  in bestcell, outside our regions. c/opt is c_source's `cellsrep` (dense) and
-  `sgpureloops` (sparse). Snapshots, a full `lake build` and check21 come next; see
-  `.lake/t2-cl/m19/` for scripts (`check19.sh` is the template).
+- **After check20.**
+  - **check21 passed** (`.lake/t2-check21.log`) on 06927cb: bcrep plus the refine_sg.S
+    `{disp32}` layout.
+    - dense `c266a74c…`: 1.033x cycles over check20 and 1.237x over track 1's bcrep
+      guard.
+    - sparse `35fc3cdc…`: 1.009x over check20 and 1.086x over sgscan.
+    - SHA256SUMS and TRUST.md are from check21.
+  - 88be4ec (agent S2) rotates the shellsort loops in refine_sg.S and re-proves SgBlocksF
+    and SgSort. check22 certifies it; see `.lake/t2-check22.log` and refresh
+    SHA256SUMS/TRUST if it passed.
 - **Rebase recipe as used** (both merges took about an hour plus a check run):
   - Resolve the conflicts:
     - In c/opt, keep our outlined refine/refine_sg callers and drop track 1's hunks
@@ -38,13 +44,44 @@
   - `gproxy.py`: gcc -O2 stand-ins for named functions, or for refine_cells /
     refine_sg_pure themselves.
   - `fndiff.py`: list the functions that differ between two .s files.
-- **Measured candidates** (gcc stand-ins, cycles, against the rebase stand-in):
-  - refine_trivial asm 1.056x; bestcell 1.054x (before bcrep); isautom 1.025x.
+- **Next candidates, in this order** (from the coordinator):
+  1. **refine_trivial in asm.** The gcc stand-in gives 1.056x dense cycles. It is the
+     largest CompCert function left in dense, about 28% of cycles at check20. It needs a
+     new model, Clight/Kraken/pure proofs and a registry entry, following the refine_cells
+     pattern.
+  2. **Track 1's `cellend`** (opt/track1 3511d22), about 1.10x dense cycles. It touches
+     refine, refine_trivial and the nontrivial pass. Before merging, decide for each part:
+     - The part inside refine_cells' region can only arrive by porting the idea into
+       refine_cells.S, as the ends path did for clpair. That is a Kraken-only change if the
+       model's results are unchanged; otherwise it is a model change.
+     - The parts in refine and refine_trivial come with the merge. Check how they interact
+       with refine_cells' struct and the C that sets it up.
+  3. **CELLSTART rotation** (T1's change c): deferred. +0.5–1% sparse does not pay for
+     renumbering every Sg index from `.Lmain` on.
+- **Other measured candidates** (gcc stand-ins, cycles):
+  - dense: bestcell 1.054x (measured before bcrep); isautom 1.025x.
   - sparse: sgscan inside refine_sg.S 1.036x (s16; always-scan loses at 0.69x);
     bestcell_sg 1.022x; isautom_sg + cheapautom_sg 1.011x; distances_sg 1.00x.
-  - gcc's refine_sg_pure matches our asm in cycles even though it runs 10% more
-    instructions, so asm-level tuning of refine_sg.S is open. Agent T1 measured this;
-    scratch is in `.lake/t2-cl/T1/`.
+- **Where the sparse gap against gcc is** (track 4 is about 1.2x faster by geomean).
+  Profile at check21 against gcc -O2 of track 1's sgscan sources
+  (`.lake/t2-cl/m19/prof21.sparse.txt`, Mcycles per corpus pass): 9911 against 8960 in
+  total. The refine family is already ahead of gcc: our refine_sg_pure + refine_sg +
+  sortindirect take 4760, against 4769 for gcc's refine_sg + sortints + sortindirect. The
+  950 Mcycles of gap is elsewhere:
+
+  | function | ours | gcc | gap |
+  |---|---|---|---|
+  | bestcell_sg + bestcell_sg_count + targetcell_sg | 1742 | 1467 (inlined into targetcell_sg) | 275 |
+  | nv_write | 977 | 704 | 273 |
+  | cheapautom_sg + isautom_sg | 738 | 624 | 114 |
+  | nv_read | 472 | 374 | 98 |
+  | nv_putc + nv_getc (the shim, compiled the same) | 453 | 411 | 42 |
+  | distvals | 140 | 103 | 37 |
+  | main | 174 | 140 | 34 |
+
+  So the next sparse targets are bestcell_sg_count, perhaps as an asm leaf with its
+  caller loop, and the verified nv_write. Track 1 measured nv_write rewrites at only
+  1.008x; the remaining cost is the call per byte into the shim.
 - **Alignment matters for sparse.** Without `.align 64` on refine_sg.S, track 1's 64-byte
   layout cost sparse 5% cycles. link.py now aligns every routine; check_align_diff
   `--insert` checks this.
