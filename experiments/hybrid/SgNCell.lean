@@ -277,6 +277,49 @@ theorem step_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
   exact cont d4 ⟨_, _, _, by rw [r4, r3, r2, r1, hd]⟩ (by rw [z4, z3, z2, z1, hz]) (by rw [df4, df3, df2, df1, hdf])
     (by rw [m4, m3, m2, m1]; exact himg)
 
+
+/-- The division's scan, `divScan` from `j` (instruction 382) to its end (instruction 431). -/
+theorem loop_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (v1 : Nat)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr11 : r0.r11.toBitVec = E.hits)
+    (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+    (hrbp : r0.rbp.toBitVec = BitVec.ofNat 64 v1) (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i))
+    (hptn : ∀ i, NautyVerified.Word.InInt (S.ptn i)) (hlast : S.ptn (E.P.n - 1) ≤ E.P.level) (R : Div × Nat)
+    (cont : ∀ d : MachineData, (∃ a b c, d.regs = dsRegs r0 a b c R.2 R.1) → d.zmms = z → d.df = df →
+      E.Img { S with lab := R.1.lab } d.dmem → At 431 d Q) :
+    ∀ f j (D : Div) (d : MachineData), j < E.P.n → E.P.n - j ≤ f → Proofs.RefineSg.DivOK E.P.n v1 j D →
+      divScan E.P S.ptn S.hits f j D = R →
+      (∃ a b c, d.regs = dsRegs r0 a b c j D) → d.zmms = z → d.df = df →
+      E.Img { S with lab := D.lab } d.dmem → At 382 d Q := by
+  have hn := h.n_lt
+  have hlv := h.level
+  intro f
+  induction f with
+  | zero => intro j D d hj hf; omega
+  | succ f ih =>
+    intro j D d hj hf hD hR hd hz hdf himg
+    rw [Proofs.RefineSg.divScan_succ] at hR
+    have hD1 := Proofs.RefineSg.divStep_ok (by omega) hhits hD hj
+    refine step_ds h S r0 z df Q v1 hr8 hr11 hrbp hhits j D hj hD ?_ d hd hz hdf himg
+    rintro d1 ⟨a, b, c, hd1⟩ hz1 hdf1 himg1
+    have hp := h.load_ptn himg1 j hj
+    rw [← toNat_ofInt32] at hp
+    refine At.seq (blk_ndnext d1 E.ptn j (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 (S.ptn j)) (by omega)
+      (by rw [hd1]; exact hr9) (by rw [hd1]) (by rw [hd1]; exact hr15) hp) fun d2 r2 z2 m2 df2 => ?_
+    rw [toInt32 (hptn _), toInt_ofInt32 _ hlv.1 hlv.2]
+    by_cases hgt : E.P.level < S.ptn j
+    · rw [if_pos hgt]
+      rw [if_pos hgt] at hR
+      have hj1 : j + 1 < E.P.n := by
+        rcases Nat.lt_or_ge (j + 1) E.P.n with e | e
+        · exact e
+        · rw [show j = E.P.n - 1 by omega] at hgt; omega
+      exact ih (j + 1) _ d2 hj1 (by omega) hD1 hR ⟨a, b, c, by rw [r2, hd1]⟩ (by rw [z2, hz1])
+        (by rw [df2, hdf1]) (by rw [m2]; exact himg1)
+    · rw [if_neg hgt]
+      rw [if_neg hgt] at hR
+      subst hR
+      exact cont d2 ⟨a, b, c, by rw [r2, hd1]⟩ (by rw [z2, hz1]) (by rw [df2, hdf1]) (by rw [m2]; exact himg1)
+
 end
 
 end NautyVerified.Hybrid.SgAsm
