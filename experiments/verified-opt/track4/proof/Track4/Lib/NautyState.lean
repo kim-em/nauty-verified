@@ -56,7 +56,7 @@ def intsZ (o : Array Int) : Nat → Int := fun i => o[i]!
 abbrev isautomA : Int := 0x40a300  -- track 3: t3_isautom (gcc's isautom at 0x4078a0 is unused)
 abbrev testcanlabA : Int := 0x407a30
 abbrev updatecanA : Int := 0x407be0
-abbrev refineA : Int := 0x4098c0  -- track 3: t3_refine (the old refine at 0x407d10 is its fallback)
+abbrev refineA : Int := 0x40a3c0  -- track 3: t3_refa (grows naugraph.c's blocks, then t3_refine; the old refine at 0x407d10 is t3_refine's fallback)
 abbrev refine1A : Int := 0x4087e0
 abbrev cheapautomA : Int := 0x4090d0
 abbrev targetcellA : Int := 0x40a000
