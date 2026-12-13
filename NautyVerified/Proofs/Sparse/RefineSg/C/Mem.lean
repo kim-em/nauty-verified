@@ -398,6 +398,12 @@ theorem MemOk.setAs {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k < 
       h.agrees hst rfl rfl hk,
     h.lab.unch hu (by bne), h.ptn.unch hu (by bne), harr, hB, h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
 
+/-- `MemOk` does not see the scalars. -/
+theorem MemOk.scal {m : mem} {s : St} (h : MemOk C m s) (a b : Nat) (c d e : Int) :
+    MemOk C m { s with nactive := a, longcode := b, numcells := c, mv1 := d, mv2 := e } :=
+  ⟨h.agrees, h.lab, h.ptn, h.as, h.asB, h.v, h.d, h.e, h.cst, h.aq, h.hits, h.hcl, h.vm1, h.vm2,
+    h.stk, h.tail⟩
+
 end
 
 end NautyVerified.Proofs.RefineSg
