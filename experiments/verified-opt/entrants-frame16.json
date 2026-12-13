@@ -1,0 +1,22 @@
+{
+ "dense": [
+  {"label": "track1-zf", "role": "track1", "path": ".lake/verified-opt/track1-zf-dense/dense",
+   "build": "opt/track1 @ d6e28e9: c_guard.py ... --build .lake/guard-zf-dense (clist + io_fast + zalloc 8-byte zero fill); ELF copied from that worktree's .lake/guard-zf-dense/dense, sha256 checked"},
+  {"label": "track1-clist-io-fast", "role": "track1-previous", "path": ".lake/verified-opt/track1-io-dense/dense",
+   "build": "frame 15 artifact (opt/track1 @ 2ff48d2)"},
+  {"label": "track2-hybrid-rebase", "role": "track2", "path": ".lake/verified-opt/track2-rebase/external/dense-hybrid",
+   "build": "frame 14 artifact (opt/track2 @ f940aa3; old unbuffered io_stdio.c)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ],
+ "sparse": [
+  {"label": "track1-zf", "role": "track1", "path": ".lake/verified-opt/track1-zf-sparse/sparse",
+   "build": "opt/track1 @ d6e28e9: c_guard.py --sparse ... --build .lake/guard-zf-sparse (trio + io_fast + zalloc 8-byte zero fill); ELF copied from that worktree's .lake/guard-zf-sparse/sparse, sha256 checked"},
+  {"label": "track1-trio-io-fast", "role": "track1-previous", "path": ".lake/verified-opt/track1-io-sparse/sparse",
+   "build": "frame 15 artifact (opt/track1 @ 2ff48d2)"},
+  {"label": "track2-hybrid-rebase", "role": "track2", "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+   "build": "frame 14 artifact (opt/track2 @ f940aa3; old unbuffered io_stdio.c)"},
+  {"label": "track4-gcc-generic", "role": "track4", "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"}
+ ]
+}

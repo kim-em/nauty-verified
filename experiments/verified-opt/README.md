@@ -362,6 +362,36 @@ The two artifacts are below. I copied both and checked their hashes.
 
 **Host load.** Before starting, `ps` showed a few Lean builds using about 13 of the 192 CPUs. Dense ran on CPU 172 (8% busy before, 1% after) and sparse on CPU 113 (0.5% before, 11% after). The load average was 78–103. The paired ratios match the earlier frames: clist against track 4 is 0.954× here and 0.960× in frame 13, and trio against track 4 is 0.575× here and 0.576× in frame 14.
 
+### Frame 16 (dense and sparse): track 1 zalloc 8-byte zero fill — dense regression kept
+
+These builds come from opt/track1 @ d6e28e9. `c/harness/zalloc.c` now zero-fills 8 bytes at a time and is proved under the existing `zallocSpec`. The change sits on top of the frame-15 builds: clist + io_fast for dense, and trio + io_fast for sparse.
+- **Scope of the change:** `git diff 2ff48d2 d6e28e9 -- c/` touches only `zalloc.c` and `csyntax/zalloc.json`, so the trusted I/O is still io_fast.
+- **Dense ELF:** `84e31886ac514d35745eb53d0f3bc140912f355a9bff0dcc463026946067d799`.
+- **Sparse ELF:** `2b37928867a47c3696d0def85e04cb8c2b46939ee81ba2e8b4111fe4ff119df4`.
+- **Audit:** `.lake/guard-zf-dense.log` lines 68731–68733 and `.lake/guard-zf-sparse.log` lines 70628–70630 show only [propext, Classical.choice, Quot.sound], then "Full C proof passed".
+
+**Dense is a regression, and it is kept.** The zero-fill build is 0.977× (geomean) and 0.981× (total) against frame 15. That matches track 1's own cycle measurement of 0.978×, which they attribute to a code-layout shift in refine. Sparse gains 1.032× (track 1 measured 1.033× in cycles).
+
+**Run.** Each run interleaves the zero-fill build with the frame-15 build, the frame-14 track 2 hybrid (old I/O) and track 4, for 8 rounds: [runs/frame16-dense](runs/frame16-dense) and [runs/frame16-sparse](runs/frame16-sparse). Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs frame 15 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 clist + io_fast (frame 15) | 10.32 s | 1.113×, 1.357× | 1 | — |
+| track 1 + zero fill | 10.52 s | 1.088×, 1.332× | **0.977×, 0.981×** | 1.068×, 1.061× |
+| track 2 frame 14 (old I/O) | 11.15 s | 1.018×, 1.255× | — | 1 |
+| track 4 | 14.00 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs frame 15 (geomean, total) | vs track 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 + zero fill | 3.41 s | 0.768×, 0.809× | 1.032×, 1.031× | 1.353×, 1.464× |
+| track 1 trio + io_fast (frame 15) | 3.51 s | 0.744×, 0.785× | 1 | — |
+| track 2 frame 14 (old I/O) | 4.99 s | 0.568×, 0.553× | — | 1 |
+| track 4 | 2.76 s | 1 | — | — |
+
+**Host.** The host rebooted before this frame, and the kernel changed from 6.12.116 to 6.12.120. None of this frame's state lived in /tmp.
+- **Load:** before starting, the load average was 30 and no process used more than about 1.2 cores. Dense ran on CPU 17 (2% busy before and after) and sparse on CPU 66 (0% before, 5% after). The load average was 30–61.
+- **Absolute times are lower than in frame 15:** track 4 took 14.00 s dense (frame 15: 14.41 s) and 2.76 s sparse (frame 15: 2.99 s). The paired ratios held: clist + io_fast against track 4 is 1.113× here and 1.109× in frame 15, and trio + io_fast is 0.744× here and 0.737× in frame 15.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
