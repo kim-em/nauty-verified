@@ -735,7 +735,7 @@ theorem blk_m3d (s : MachineData) (a b c : BitVec 32) (ha : s.regs.rax.toBitVec 
 /-- Instructions 658-674: `v = med3(esi, ebp, eax)` in `esi`, to `L81`. -/
 theorem blk_m3e (s : MachineData) (a b c : BitVec 32) (ha : s.regs.rsi.toBitVec = a.setWidth 64)
     (hb : s.regs.rbp.toBitVec = b.setWidth 64) (hc : s.regs.rax.toBitVec = c.setWidth 64) :
-    At 658 s (Post 675
+    At 657 s (Post 675
       { s.regs with rsi := .ofBitVec ((m3 a b c).setWidth 64) }
       s.zmms s.dmem s.df) := by
   unfold At
