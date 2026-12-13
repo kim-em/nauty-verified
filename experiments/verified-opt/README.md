@@ -897,6 +897,45 @@ From cycle counts, the track 3 lead had estimated 1.123× by geomean and 1.272×
 
 **Host load.** CPU 179 was 0.5% busy before and 3% after, and the load average went from 57 to 59. The carried-over ratios reproduce frame 31: track 3 iteration 1 is 1.483× against track 4 (1.482× in frame 31), check23 is 1.736× (1.736×) and blk is 1.395× (1.397×). Track 4's total is 13.91 s, its quiet-host level.
 
+### Frame 33 (dense and sparse): track 2 check24, track 1's cellend, bcprune and chexit merged
+
+Track 2's check24 is from opt/track2 @ fc24d820, with docs (TRUST.md, SHA256SUMS) at ca1f0dc0. It merges track 1's cellend (dense), bcprune (sparse) and chexit (both) into track 2's C. It also ports cellend's `posp` cell ends (`bucket + (n+2)`) into both Kraken-proved dense routines, `refine_cells.S` and `refine_trivial.S`.
+- **Trusted harness: check24 still uses the pre-blk trusted byte shim, the same as track 1 chexit, not frame 31's block shim.** At fc24d820 the hashes are `io_stdio.c` `d5d96d88…`, `nv_sys.h` `96f171a0…`, `nv_io.c` `e94416cc…` and `zalloc.c` `e7cb4571…`, all as at ecf5808. So track 2's and track 1's trusted I/O differ in this frame.
+- **ELFs:** dense `9b09335ff3eb5cf59bba971b0eda0039c24cb9a0794cfd9530d94d7242fa61c2`, sparse `ada9f53b8698b289c6dde12585fd2319debde12cd1f4aa768d3c6ef0b378d202`. Both match `experiments/hybrid/SHA256SUMS` at ca1f0dc0, as do both `asm.json` files. I copied them to `.lake/verified-opt/track2-check24/` and checked the hashes of the copies.
+- **Objects:**
+  - dense: `cells.o` and `triv.o` change (posp), and `leaf.o` is unchanged;
+  - sparse: `sg.S`, `sg.o` and `leaf.o` are byte-identical to check22's, so only the sparse C changed.
+- **Audit:** in `.lake/t2-check24.log`:
+  - lines 230735–230736: `sparsenauty_track2` and `densenauty_track2` depend only on [propext, Classical.choice, Quot.sound];
+  - lines 303793 and 303797: the same for the two `_correct` theorems;
+  - line 303799: the trust check passed on 936574 constants;
+  - lines 201707 and 201712: 74 (dense) and 93 (sparse) functions are aligned to 64 bytes.
+- **Worktree:** opt-track2 has an uncommitted merge in progress, staged at 19:26. That is after the ELFs (18:56) and the log (19:23).
+
+**Run.** [runs/frame33-dense](runs/frame33-dense) has 5 entrants and 10 rounds; it is the second attempt. [runs/frame33-sparse](runs/frame33-sparse) has 4 entrants and 8 rounds. Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs check23 (geomean, total) | vs track 3 iter 2 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check24 | 5.91 s | 1.807×, 2.435× | 1.048×, 1.060× | 1.097×, 1.198× |
+| track 2 check23 (frame 30) | 6.26 s | 1.725×, 2.298× | 1 | 1.047×, 1.131× |
+| track 3 iter 2 (frame 32) | 7.08 s | 1.648×, 2.032× | 0.955×, 0.884× | 1 |
+| track 1 blk (frame 31) | 7.84 s | 1.389×, 1.835× | 0.805×, 0.798× | 0.843×, 0.903× |
+| track 4 | 14.38 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs check22 (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check24 | 2.74 s | 0.926×, 1.034× | 1.095×, 1.095× | 1.022×, 0.997× |
+| track 1 blk (frame 31) | 2.73 s | 0.906×, 1.038× | 1.072×, 1.099× | 1 |
+| track 2 check22 (frame 26) | 3.00 s | 0.846×, 0.945× | 1 | — |
+| track 4 | 2.83 s | 1 | — | — |
+
+From cycle counts, the track 2 lead had estimated 1.054× by geomean and 1.060× by total over check23 (dense), and 1.122× and 1.109× over check22 (sparse). The measured values are 1.048× and 1.060× (dense), and 1.095× and 1.095× (sparse). On dense, check24 extends track 2's lead: 1.097× over track 3 iteration 2 and 1.301× over track 1 blk by geomean. On sparse, check24 and blk are level: check24 leads by 1.022× by geomean, and blk leads by 1.003× by total. Remember that the two use different trusted I/O.
+
+**Host load. The dense ratios are about 0.5% low, the frame 29–30 pattern.**
+- **First dense attempt:** kept as [runs/frame33-dense-busy](runs/frame33-dense-busy). CPU 32 was 0% busy before and 91% after, and the load average went from 78 to 112. The carried-over ratios came out 0.6–1.7% low: check23 1.707× against 1.736× in frame 32, iteration 2 1.644× (1.653×), blk 1.384× (1.395×). Track 4's total was 14.39 s. Check24 against check23 was 1.046× by geomean and 1.059× by total, close to the second attempt.
+- **Second dense attempt:** I started it after the load average fell below 70. CPU 56 was 0% busy at selection, 22% by the runner's before sample, and 6% after. The load average went from 67 to 103. The carried-over ratios are still 0.3–0.6% low: check23 1.725×, iteration 2 1.648× and blk 1.389×. Track 4's total is 14.38 s, against 13.91 s in frame 32.
+- **Sparse:** CPU 44 was 1% busy before and 17% after, and the load average went from 59 to 66. The carried-over ratios hold: check22 0.846× (0.845× in frame 31) and blk 0.906× (0.906×). Track 4's total is 2.83 s.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

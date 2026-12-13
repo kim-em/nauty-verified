@@ -6624,6 +6624,314 @@
    ],
    "notes": "Dense only. Track 3 iteration 2 (opt/track3 4b82d7dc): t3_targetcell in hand-written assembly. Track3.dense_elf_correct [propext, Classical.choice, Quot.sound] (~/track3-scratch/logs/check_trust2.log 122881); trust check passed on 37540 constants (122890), EXIT 0 (122895); ELF c6b654f9… matches receipt.json @ 4b82d7dc. Run runs/frame32-dense (5 entrants, 10 rounds): iter 2 1.653x / 2.033x vs track 4; 1.115x / 1.267x vs iter 1 (lead's cycles 1.123x / 1.272x); 1.185x / 1.106x vs track 1 blk; 0.952x / 0.881x vs track 2 check23. Host: CPU 179 0.5% before, 3% after; load average 57 -> 59. Carried-over ratios reproduce frame 31: iter 1 1.483x (1.482x), check23 1.736x (1.736x), blk 1.395x (1.397x); track 4 total 13.91 s.",
    "plot_note": "dense only: track 3 iteration 2 adds t3_targetcell in assembly. Sparse as frame 31."
+  },
+  {
+   "id": "33",
+   "title": "Frame 33, track 2 check24",
+   "runs": {
+    "dense": "runs/frame33-dense",
+    "sparse": "runs/frame33-sparse"
+   },
+   "artifact": {
+    "dense": "track 2 check24 9b09335ff3eb…61c2 (opt/track2 @ fc24d820); check23 9f230c2c…a1fa; t3 iter 2 c6b654f9…34f2; blk 8881f667…b140",
+    "sparse": "track 2 check24 ada9f53b8698…d202 (opt/track2 @ fc24d820); check22 985c4947…9f6a; blk 2d20e199…4770"
+   },
+   "theorem": {
+    "dense": "track 1: Optimization.Candidate.Correct; track 2: Hybrid.densenauty_track2; track 3: Track3.dense_elf_correct; track 4: proof pending",
+    "sparse": "track 1: Optimization.SparseCandidate.Correct; track 2: Hybrid.Sparse.sparsenauty_track2; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "track 2 check.sh and trust check passed on 936574 constants (.lake/t2-check24.log); axioms [propext, Classical.choice, Quot.sound]",
+    "sparse": "track 2 check.sh and trust check passed on 936574 constants (.lake/t2-check24.log); axioms [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "dense": {
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "fc24d820",
+      "docs_commit": "ca1f0dc0 (TRUST.md and SHA256SUMS from check24)",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check24 (log .lake/t2-check24.log)",
+      "c_base": "merges track 1's cellend (6c00f21), bcprune and chexit (ecf5808) into track 2's C: c/opt/naugraph.c and c/opt/nausparse.c change (65fc2ab6..fc24d820)",
+      "trusted_harness": "pre-blk byte shim, the same as track 1 chexit's: c/harness/io_stdio.c d5d96d88…, nv_sys.h 96f171a0…, nv_io.c e94416cc…, zalloc.c e7cb4571… at fc24d820. Not the frame-31 block shim",
+      "hypotheses": "both theorems take no hypotheses",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.densenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 936574 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check24.log lines 230735-230736, 303793, 303797 and 303799",
+      "sha256sums": "ELF and asm.json hashes match experiments/hybrid/SHA256SUMS @ ca1f0dc0",
+      "worktree_note": "opt-track2 has an uncommitted merge in progress (staged files from 19:26), after the ELFs (18:56) and the log (19:23)",
+      "alignment_lines": ".lake/t2-check24.log line 201707 \"aligned 74 functions to 64 bytes\" (dense)",
+      "changes_since_frame30": "posp (cellend's cell ends in bucket + (n+2)) ported into both Kraken dense routines, refine_cells.S and refine_trivial.S, with a separate footprint region; cells.o and triv.o change; leaf.o unchanged",
+      "artifacts_sha256": {
+       "dense-hybrid": "9b09335ff3eb5cf59bba971b0eda0039c24cb9a0794cfd9530d94d7242fa61c2",
+       "asm.json": "c0ec941026f9c12f62b50e778525e21cbd3b35947890ff6308e5d7dd82b6c33c",
+       "cells.S": "d1541b25c00d6561df12912f280dcca8b9607063020758ff42ec868a1f29b7d4",
+       "cells.o": "3ede33787e69433a18d89d7487ae0bc7a543a05b6ff3666bfdc6ef15e9c5b95f",
+       "dense.o": "ecdcf97b8f9f80641732495faca4f9194a60e93d68ddd8b2c5e951b323b42510",
+       "dense.s": "d12de1087a9f4f461ee312bdf93134ac669500a728215d6dd8c03835b3c4a1db",
+       "leaf.o": "18eb49555a2e15f82d449d13dba96007271d007bb323cd954ab4ac8f67f5e17f",
+       "triv.S": "1461fc0433343d260465772cbaa8699f7b3a74ff1cc5b7cc2908b68586dddef3",
+       "triv.o": "6b6b970a3521ff19af41cf53835c2d66f6b8db529e000551ff85c09457d3b642"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check24/external/ into .lake/verified-opt/track2-check24/external/; hash checked",
+      "lead_counts": "cycles vs check23 1.060 / 1.054 (total / geomean); 1.356x vs track 1 chx"
+     },
+     "track2_previous": {
+      "branch": "opt/track2",
+      "commit": "65fc2ab6",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check23 (log .lake/t2-check23.log)",
+      "c_base": "opt/track1 9054a47 (merged in 9afadf3; includes bcrep 3f3fa77; c/opt is c_source's cellsrep). Trusted harness unchanged: c/harness/io_stdio.c d5d96d88…, nv_io.c e94416cc…, zalloc.c e7cb4571… at 06927cb",
+      "hypotheses": "both theorems take no hypotheses",
+      "audit_output": [
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.densenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 933778 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check23.log lines 230036, 303023 and 303029",
+      "alignment_lines": ".lake/t2-check23.log line 201631 \"aligned 74 functions to 64 bytes\" (dense)",
+      "sha256sums": "ELF and asm.json hashes match experiments/hybrid/SHA256SUMS @ d8daa172",
+      "artifacts_sha256": {
+       "dense-hybrid": "9f230c2c2fe451e7ac0965b9d69929d5116afc224e9422c30b8bb264e6f5a1fa",
+       "asm.json": "9330c0a2b257d994300013d212a14924369205c22da0f3121b560385abf12bb9",
+       "cells.o": "22b216dc8471825ca13e8386995ace1b3f3b862b0d4f066090d159f5c3e273e0",
+       "dense.o": "442398e52b065869bba24f259db956df525927b9801ff8a89d70ff62f9d04451",
+       "dense.s": "51a7a0fc479349352b3376ab09cedca0db0a90ef1044606050d4bd51cbb7a6e2",
+       "leaf.o": "18eb49555a2e15f82d449d13dba96007271d007bb323cd954ab4ac8f67f5e17f",
+       "triv.o": "177645425f32fc56b660b93d6b50e82e0d0561811ecd604be2a8e4c6250ac5fb",
+       "triv.S": "e3a90f864215e3290ffdc2b7bc49a0a1d417dd3a529fd0ad5efa7516c8099456"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check23/external/ into .lake/verified-opt/track2-check23/external/; hash checked",
+      "docs_commit": "d8daa172 (SHA256SUMS from check23)",
+      "composition": "the cellsrep C source: track 1's clist with its nontrivial pass outlined as Kraken refine_cells (with the ends path), plus clistca, bcpair and bcrep from opt/track1, and the Kraken nextelement leaf",
+      "changes_since_frame25": "refine_trivial as hand-written assembly (experiments/hybrid/asm/refine_trivial.S), proved with Kraken: the third replaced dense routine (triv_native, triv_realize, triv_realizes; fifth Track2 conjunct). cells.o and leaf.o identical to check21; dense.o changes (refine_trivial now external)"
+     },
+     "track3": {
+      "branch": "opt/track3",
+      "commit": "4b82d7dc",
+      "change": "iteration 2: t3_targetcell in hand-written assembly (rule-2 switch: targetcellA with the old targetcell as fallback; 13c0fdf7), on top of iteration 1",
+      "theorem": "Track3.dense_elf_correct",
+      "audit_output": [
+       "Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 37540 constants, axioms [propext, Quot.sound, Classical.choice]",
+       "built ELF .../opt-track3/.lake/verified-opt/track3/dense:     c6b654f965e9dcd08cf4eaab8cc2986f17fd9eda8e9a7e30912bb785038234f2",
+       "track 3 dense trust check passed",
+       "EXIT 0"
+      ],
+      "audit_output_source": "~/track3-scratch/logs/check_trust2.log lines 122881, 122890, 122893-122895",
+      "receipt": "experiments/verified-opt/track3/receipt.json @ 4b82d7dc records elf_sha256 dense c6b654f9…",
+      "artifacts_sha256": {
+       "dense": "c6b654f965e9dcd08cf4eaab8cc2986f17fd9eda8e9a7e30912bb785038234f2"
+      },
+      "measured_copy": "copied from opt-track3 .lake/verified-opt/track3/frames/c6b654f9/dense into .lake/verified-opt/track3-iter2/dense; hash checked",
+      "lead_counts": "cycles vs iteration 1: 1.272x by total, 1.123x by geomean"
+     },
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "5a02aae0",
+      "code_commits": "f2bab3f7 (block I/O C: nv_io.c, harness, shim), 1a9d58fb (csyntax regenerated); proofs through 0344929e/688ef663",
+      "docs_commit": "5a02aae0 (TRACK1.md, Block-shim I/O section)",
+      "candidate": "blk: block-shim I/O on top of chexit; decision 6 (verified I/O) completed",
+      "trust_base_change": {
+       "before": "c/harness/io_stdio.c d5d96d88… provided nv_getc and nv_putc with 64 KiB input and output buffers, an EOF flag and an atexit flush; nv_fail flushed the output, then exited with 2 (nv_sys.h 96f171a0…)",
+       "after": "c/harness/io_stdio.c 1df37ed2… provides only nv_inbuf and nv_outbuf (NV_CAP = 32768 bytes each, extern volatile to the verified program), nv_sysread(buf, cap) = read(0, nv_inbuf, cap) retried on EINTR, nv_syswrite(buf, len) writing nv_outbuf[0..len) through short writes and EINTR, and nv_fail (message to stderr, _exit(2), no flush) (nv_sys.h 84ad887f…)",
+       "exit_statuses": "2 malformed input; 3 read or write failure (including nv_fail's stderr write); 4 (new) wrong buffer or cap/len outside 0..NV_CAP, proved unreachable by densenauty_shim_calls_ok / sparsenauty_shim_calls_ok",
+       "new_assumption": "the volatile buffers behave as ordinary memory shared between the program and read(2)/write(2); the verified program touches them only by volatile byte loads and stores (CompCert events), and writes/Consistent read the trace under this assumption",
+       "verified_io": "c/harness/nv_io.c e94416cc… -> 0601b013… (verified since frame 18) now does all buffering, end-of-input handling, parsing and formatting: nv_read, nv_read_ints, nv_put, nv_put_ints, nv_flush",
+       "zalloc": "c/harness/zalloc.c e7cb4571… unchanged",
+       "source": "git diff ecf5808 5a02aae0 -- c/harness; opt-track1 experiments/optimization/TRACK1.md, section 'Block-shim I/O' @ 5a02aae0"
+      },
+      "command": "c_guard.py ... --build .lake/guard-blk-dense (guard tag blk)",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "aligned 79 functions to 64 bytes",
+       "Built .lake/guard-blk-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-blk-dense.log lines 69413-69417, ending 'exit 0'",
+      "theorem_axioms_source": "opt-track1 .lake/guard-blk-axioms.log lines 4-20: all 15 end-to-end theorems (the 11 of frame 28 plus densenauty_shim_calls_ok, densenauty_reference_exists, sparsenauty_shim_calls_ok, sparsenauty_reference_exists) depend only on [propext, Classical.choice, Quot.sound] (sparsenauty_compiles_and_is_correct_of_backend wraps across three lines), ending 'exit 0'",
+      "trust_check": "opt-track1 .lake/blk/check-trust-blk.log line 71712 'trust check passed: 900481 constants, axioms [propext, Quot.sound, Classical.choice]', theorems at 71697-71711, ending 'exit 0' (written 18:25, after both guards)",
+      "artifacts_sha256": {
+       "asm.json": "b086fd0d6fad677181a4eb30e2e0098157a4eb4ec237821d345795019259f0e9",
+       "names.json": "60be62bba37516cca43bc00fd597d83f15242eb93176f10d415d49e1267bb721",
+       "dense.s": "d5784dc86db2e2b96d0426b9d77ded2c33916030a12608b987d35f7063aaa34d",
+       "dense": "8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-blk-dense/ into .lake/verified-opt/track1-blk-dense/; hash checked",
+      "lead_counts": "vs chx, 5 rounds (total / paired geomean): instructions 1.009 / 1.025, cycles 1.016 / 1.030, user time 1.015 / 1.029"
+     }
+    },
+    "sparse": {
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "fc24d820",
+      "docs_commit": "ca1f0dc0 (TRUST.md and SHA256SUMS from check24)",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check24 (log .lake/t2-check24.log)",
+      "c_base": "merges track 1's cellend (6c00f21), bcprune and chexit (ecf5808) into track 2's C: c/opt/naugraph.c and c/opt/nausparse.c change (65fc2ab6..fc24d820)",
+      "trusted_harness": "pre-blk byte shim, the same as track 1 chexit's: c/harness/io_stdio.c d5d96d88…, nv_sys.h 96f171a0…, nv_io.c e94416cc…, zalloc.c e7cb4571… at fc24d820. Not the frame-31 block shim",
+      "hypotheses": "both theorems take no hypotheses",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.densenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 936574 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check24.log lines 230735-230736, 303793, 303797 and 303799",
+      "sha256sums": "ELF and asm.json hashes match experiments/hybrid/SHA256SUMS @ ca1f0dc0",
+      "worktree_note": "opt-track2 has an uncommitted merge in progress (staged files from 19:26), after the ELFs (18:56) and the log (19:23)",
+      "alignment_lines": ".lake/t2-check24.log line 201712 \"aligned 93 functions to 64 bytes\" (sparse)",
+      "changes_since_frame26": "sparse C only (bcprune, chexit); sg.S, sg.o and leaf.o are byte-identical to check22's",
+      "artifacts_sha256": {
+       "sparse-hybrid": "ada9f53b8698b289c6dde12585fd2319debde12cd1f4aa768d3c6ef0b378d202",
+       "asm.json": "a9c1272eaa213e9d7c098cf67ff2b4dd921f0862c9842d2513d01f92fae6d75a",
+       "sg.S": "23909ca8e28b52b507bbca4a8607a8a20370ba189a76adff0144117aca5692b7",
+       "sg.o": "9242a2ca52098f281053906e97e2587112143b53c790da71fe043e4093d57955",
+       "leaf.o": "18eb49555a2e15f82d449d13dba96007271d007bb323cd954ab4ac8f67f5e17f",
+       "sparse.o": "b34e7d922a80a6d545578eac47a6e018b1f0807a85e0cddf46d9ad499019ea4a",
+       "sparse.s": "a8f2b099a4be6596abaeb9b44cf60510bfce365da74dbf5f4cbdc70363d847d9"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check24/sparse-external/ into .lake/verified-opt/track2-check24/sparse-external/; hash checked",
+      "lead_counts": "cycles vs check22 1.109 / 1.122 (total / geomean); 1.104x vs track 1 chx"
+     },
+     "track2_previous": {
+      "branch": "opt/track2",
+      "commit": "88be4ec",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check22 (log .lake/t2-check22.log)",
+      "c_base": "opt/track1 9054a47 (as check21). Sparse C unchanged from check20: sparse.o, sparse.s and asm.json are byte-identical to check20's. Trusted harness unchanged at d324f00: io_stdio.c d5d96d88…, nv_io.c e94416cc…, zalloc.c e7cb4571…",
+      "hypotheses": "both theorems take no hypotheses",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 932770 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check22.log lines 226715, 299707 and 299709",
+      "alignment_lines": ".lake/t2-check22.log line 201635 \"aligned 93 functions to 64 bytes\" (sparse), followed by the alignment check",
+      "sha256sums": "ELF and asm.json hashes match experiments/hybrid/SHA256SUMS @ d324f00",
+      "composition": "the sgpure form of track 1's bcout with sgloops (634fa6f) outside refine_sg_pure, refine_sg_pure as Kraken-proved assembly (sg.o), and the Kraken nextelement leaf; track 1's sgscan is inside the replaced refine_sg, so it is not part of track 2",
+      "artifacts_sha256": {
+       "sparse-hybrid": "985c494765bc8230ff1f6dd25fc4839eed5e8aa751077e71363984658fac9f6a",
+       "asm.json": "dd67ba33b549e7710a4d20f17553c13269851a6d3cfa6dd23e95b0fe0a31a942",
+       "sg.o": "9242a2ca52098f281053906e97e2587112143b53c790da71fe043e4093d57955",
+       "sg.S": "23909ca8e28b52b507bbca4a8607a8a20370ba189a76adff0144117aca5692b7",
+       "leaf.o": "18eb49555a2e15f82d449d13dba96007271d007bb323cd954ab4ac8f67f5e17f",
+       "sparse.o": "84644c462323ba288f2ea0ea41c624c7ff122d7befde0e36dbe37f7cc30e956d",
+       "sparse.s": "f4083d0a57a231cdb51d107ab7ebf675fe027aa7d6aed60c1d4b3911db496011"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check22/sparse-external/ into .lake/verified-opt/track2-check22/sparse-external/; hash checked",
+      "docs_commit": "d324f00 (SHA256SUMS from check22 at c0f7fc6)",
+      "changes_since_frame24": "refine_sg.S only: long encodings on 15 cold instructions so hot loops stay within 64-byte lines (06927cb) and rotated shellsort loops with an updated Kraken proof (88be4ec). Only sg.o differs from check20"
+     },
+     "track1": {
+      "branch": "opt/track1",
+      "commit": "5a02aae0",
+      "code_commits": "f2bab3f7 (block I/O C: nv_io.c, harness, shim), 1a9d58fb (csyntax regenerated); proofs through 0344929e/688ef663",
+      "docs_commit": "5a02aae0 (TRACK1.md, Block-shim I/O section)",
+      "candidate": "blk: block-shim I/O on top of chexit; decision 6 (verified I/O) completed",
+      "trust_base_change": {
+       "before": "c/harness/io_stdio.c d5d96d88… provided nv_getc and nv_putc with 64 KiB input and output buffers, an EOF flag and an atexit flush; nv_fail flushed the output, then exited with 2 (nv_sys.h 96f171a0…)",
+       "after": "c/harness/io_stdio.c 1df37ed2… provides only nv_inbuf and nv_outbuf (NV_CAP = 32768 bytes each, extern volatile to the verified program), nv_sysread(buf, cap) = read(0, nv_inbuf, cap) retried on EINTR, nv_syswrite(buf, len) writing nv_outbuf[0..len) through short writes and EINTR, and nv_fail (message to stderr, _exit(2), no flush) (nv_sys.h 84ad887f…)",
+       "exit_statuses": "2 malformed input; 3 read or write failure (including nv_fail's stderr write); 4 (new) wrong buffer or cap/len outside 0..NV_CAP, proved unreachable by densenauty_shim_calls_ok / sparsenauty_shim_calls_ok",
+       "new_assumption": "the volatile buffers behave as ordinary memory shared between the program and read(2)/write(2); the verified program touches them only by volatile byte loads and stores (CompCert events), and writes/Consistent read the trace under this assumption",
+       "verified_io": "c/harness/nv_io.c e94416cc… -> 0601b013… (verified since frame 18) now does all buffering, end-of-input handling, parsing and formatting: nv_read, nv_read_ints, nv_put, nv_put_ints, nv_flush",
+       "zalloc": "c/harness/zalloc.c e7cb4571… unchanged",
+       "source": "git diff ecf5808 5a02aae0 -- c/harness; opt-track1 experiments/optimization/TRACK1.md, section 'Block-shim I/O' @ 5a02aae0"
+      },
+      "command": "c_guard.py --sparse ... --build .lake/guard-blk-sparse (guard tag blk)",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "aligned 99 functions to 64 bytes",
+       "Built .lake/guard-blk-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-blk-sparse.log lines 71524-71528, ending 'exit 0'",
+      "theorem_axioms_source": "opt-track1 .lake/guard-blk-axioms.log lines 4-20: all 15 end-to-end theorems (the 11 of frame 28 plus densenauty_shim_calls_ok, densenauty_reference_exists, sparsenauty_shim_calls_ok, sparsenauty_reference_exists) depend only on [propext, Classical.choice, Quot.sound] (sparsenauty_compiles_and_is_correct_of_backend wraps across three lines), ending 'exit 0'",
+      "trust_check": "opt-track1 .lake/blk/check-trust-blk.log line 71712 'trust check passed: 900481 constants, axioms [propext, Quot.sound, Classical.choice]', theorems at 71697-71711, ending 'exit 0' (written 18:25, after both guards)",
+      "artifacts_sha256": {
+       "asm.json": "8dc342006e393de66e86cb39d0e72de57f8567ba2796b122eb394b724834234e",
+       "names.json": "0d89f2131857091fa9383691fcdfed45016ac0754ef72fee677580af14bc1e39",
+       "sparse.s": "4a29f3f3d0a2fcdf7f729d783f6dbbc688e7bf13e15d37cdde2045568003f0ea",
+       "sparse": "2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-blk-sparse/ into .lake/verified-opt/track1-blk-sparse/; hash checked",
+      "lead_counts": "vs chx, 5 rounds (total / paired geomean): instructions 1.099 / 1.126, cycles 1.120 / 1.130, user time 1.106 / 1.043"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-check24",
+     "label": "Track 2: check24, + cellend posp, bcprune, chexit",
+     "proved": true,
+     "color": "#00b894",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track2-check23",
+      "label": "track 2 check23"
+     },
+     "versus2": {
+      "entrant": "track3-iter2",
+      "label": "track 3 iter 2"
+     }
+    },
+    {
+     "entrant": "track2-check24",
+     "label": "Track 2: check24, + bcprune, chexit",
+     "proved": true,
+     "color": "#00b894",
+     "variants": [
+      "sparse"
+     ],
+     "versus": {
+      "entrant": "track2-check22",
+      "label": "track 2 check22"
+     },
+     "versus2": {
+      "entrant": "track1-blk",
+      "label": "track 1 blk"
+     }
+    },
+    {
+     "entrant": "track1-blk",
+     "label": "Track 1: blk, verified block I/O (incl. chexit)",
+     "proved": true,
+     "color": "#257de0"
+    },
+    {
+     "entrant": "track3-iter2",
+     "label": "Track 3: iter 2, + t3_targetcell in assembly",
+     "proved": true,
+     "color": "#8e5bd6",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Dense and sparse. Track 2 check24 (opt/track2 fc24d820, docs ca1f0dc0, .lake/t2-check24): track 1 cellend, bcprune and chexit merged; posp ported into Kraken refine_cells and refine_trivial. Trusted harness is the pre-blk byte shim, the same as chexit (io_stdio.c d5d96d88), not frame 31's block shim. Both theorems [propext, Classical.choice, Quot.sound] (log 230735-230736); trust check passed on 936574 constants (303799); ELFs match SHA256SUMS @ ca1f0dc0. Dense run runs/frame33-dense (second attempt; 5 entrants, 10 rounds): check24 1.807x / 2.435x vs track 4; 1.048x / 1.060x vs check23 (lead's cycles 1.054 / 1.060 geomean / total); 1.097x / 1.198x vs track 3 iter 2; 1.301x / 1.327x vs blk. Sparse run runs/frame33-sparse (4 entrants, 8 rounds): check24 0.926x / 1.034x vs track 4; 1.095x / 1.095x vs check22 (lead's 1.122 / 1.109); 1.022x / 0.997x vs blk. Host: first dense attempt kept as runs/frame33-dense-busy (CPU 32 0% before, 91% after; load 78 -> 112; carried-over ratios 0.6-1.7% low: check23 1.707x vs 1.736x in frame 32). Second dense attempt after the load average fell below 70: CPU 56 22% before (0% at selection), 6% after; load 67 -> 103; carried-over ratios still 0.3-0.6% low (check23 1.725x, iter 2 1.648x vs 1.653x, blk 1.389x vs 1.395x; track 4 14.38 s), the frame 29-30 busy-host pattern. Sparse: CPU 44 1% before, 17% after, load 59 -> 66; carried-over ratios hold (check22 0.846x vs 0.845x, blk 0.906x vs 0.906x; track 4 2.83 s).",
+   "plot_note": "track 2 check24 merges cellend/bcprune/chexit; still the pre-blk trusted byte shim (as chexit). Dense host busy (~0.6% low)."
   }
  ]
 }

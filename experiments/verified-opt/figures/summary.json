@@ -209,6 +209,13 @@
       "track 3 iter 1: 149/149 solved; vs track 4 geomean speedup 1.483x, total-time ratio 1.604x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.91 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "33": [
+      "Track 2: check24, + cellend posp, bcprune, chexit: 149/149 solved; vs track 4 geomean speedup 1.807x, total-time ratio 2.435x; vs track 2 check23 1.048x, 1.060x; vs track 3 iter 2 1.097x, 1.198x",
+      "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 1.389x, total-time ratio 1.835x",
+      "Track 3: iter 2, + t3_targetcell in assembly: 149/149 solved; vs track 4 geomean speedup 1.648x, total-time ratio 2.032x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.38 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -408,6 +415,12 @@
       "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 0.906x, total-time ratio 1.039x; vs track 1 chexit 1.065x, 1.095x",
       "Track 1: chexit (trusted byte shim): 149/149 solved; vs track 4 geomean speedup 0.851x, total-time ratio 0.948x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "33": [
+      "Track 2: check24, + bcprune, chexit: 149/149 solved; vs track 4 geomean speedup 0.926x, total-time ratio 1.034x; vs track 2 check22 1.095x, 1.095x; vs track 1 blk 1.022x, 0.997x",
+      "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 0.906x, total-time ratio 1.038x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.83 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ]
   }
