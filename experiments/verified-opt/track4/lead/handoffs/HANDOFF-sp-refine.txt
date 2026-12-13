@@ -151,3 +151,10 @@ Build dir ~/track4-scratch/spRefC. Files in proof/Track4/Sp/Fn/RefineSg/:
   RefinePre.ptnSmall, StI via sti_start). Todo Start.lean: segStart from sc_run + sc_clean (RepE) +
   CELLSTART + guard.
 Patterns: gen_status for jcc (else kstep timeouts), fields mentioning V' via `by exact`.
+--- spRefE update: DONE. segStart : SegStart proved in RefineSg/Start.lean (imports StartC, StartP).
+  StartB: cs_inner, cs_inner_loop, cs_outer_loop, cs_run (145 -> T175). StartC: rep_of, Rep.setfr/set24,
+  G329, g_329, g_1232, g_out329, GOut, g_175 (175 -> Head@335 / DistIn@196 on distGuard).
+  All four Start*.lean lake-built, no sorry, logged. #print axioms segStart: propext, Classical.choice, Quot.sound.
+  Perf note: after gen_status, `clear hcnd hsf` once the branch is taken -- leaving them makes later
+  ksteps take 30-100 s each (grind inside symKStep). Generic `∀ v` lemmas avoid kernel deep recursion
+  when stored values have odd forms.
