@@ -238,6 +238,7 @@ variable {n : Nat} (t : MachineData) (ra : Int64) (G : Hex.SparseGraph n) (sg : 
 /-- `L409843` (index 163): `nnt = k > 0` nontrivial cells found, `work3`/`work4` apart; about
 to `memset` `COUNT` (`work4`) and `HITS` (`work3`). -/
 structure S163 (k : Nat) (W1 W2 : Nat → Int) (s : MachineData) : Prop where
+  hal : t.regs.rsp.toBitVec.toNat % 16 = 8
   rsp : s.regs.rsp.toBitVec = t.regs.rsp.toBitVec - 120
   df : s.df = false
   bsLen : bs.length = 72
@@ -281,7 +282,7 @@ theorem bestcell_empty {n : Nat} (G : Hex.SparseGraph n) (labv ptnv : Array Nat)
 theorem k109_of {n : Nat} {t : MachineData} {ra : Int64} {G : Hex.SparseGraph n} {sg : BitVec 64}
     {L : SgLoc} {lab ptn : BitVec 64} {labv ptnv : Array Nat} {level tcLevel : Nat} {hint : Int}
     {M : Nat} {R : Mem 64 → Prop} {vs : Nat → Int} {snSz sn : Int} {os : OS}
-    (hb : TBounds n M level tcLevel hint)
+    (hb : TBounds n M level tcLevel hint) (hal : t.regs.rsp.toBitVec.toNat % 16 = 8)
     (heq : Hex.GraphIso.Nauty.Sparse.targetcell (.ofGraph G) labv ptnv level tcLevel hint =
       Hex.GraphIso.Nauty.Sparse.bestcell (.ofGraph G) labv ptnv level)
     (hK : K163 t ra G sg L lab ptn labv ptnv level hint M R vs snSz sn os
@@ -319,7 +320,7 @@ theorem k109_of {n : Nat} {t : MachineData} {ra : Int64} {G : Hex.SparseGraph n}
       hx.saved (close_sm wb (by rw [hdm3]; exact hm2)) hs1 hs2 ?_
     rw [bestcell_empty G labv ptnv level hmi.size]; exact hrax
   · simp only at hpc3; subst hpc3
-    refine hK b bs k W1' W2' d3 ⟨by rw [hrsp3]; exact hr.rsp, by rw [hdf3]; exact hr.df, hx.bsLen,
+    refine hK b bs k W1' W2' d3 ⟨hal, by rw [hrsp3]; exact hr.rsp, by rw [hdf3]; exact hr.df, hx.bsLen,
       hx.saved, hx.loc, by unfold SMem; rw [hdm3]; exact hm2, wb, h3, h4, hk0, hmi, ?_,
       hap k hk0 hkn, by rw [e313]; exact hr.r13, by rw [e3bx]; exact hr.rbx, by rw [e38]; exact hr.r8,
       by rw [e3bp]; exact hr.rbp, by rw [e315]; exact hr.r15, by rw [e314]; exact hr.r14, e312, e39,
