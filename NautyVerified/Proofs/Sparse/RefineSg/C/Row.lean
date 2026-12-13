@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Select
+import NautyVerified.Proofs.Search.Ops
 
 /-!
 # The row pointer
@@ -17,7 +18,7 @@ open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Source
 open NautyVerified.Sparse.RefineSg (Par St)
 open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base w2l)
 
-variable {ge : genv}
+variable {xi : ExternalCalls} {ge : genv}
 
 /-- The address of `e[p]`. -/
 def epOf (eo : ptrofs) (p : Nat) : ptrofs := Ptrofs.add eo (Ptrofs.repr (zOfInt (4 * p)))
@@ -96,5 +97,50 @@ theorem eval_setEp {e : env} {le : temp_env} {m : mem} {C : Ctx} {s : St} (hF : 
   have hs : intOfZ (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) = 4 := rfl
   simp only [epOf, bvp_add, bvp_mul, bvp_repr, bvp_of_int64, bv64_repr, intOfZ_zOfInt, hs]
   rw [BitVec.ofInt_mul]
+
+/-! ## `short` marks, indexed by an `int` -/
+
+theorem addr_short {m : mem} {b : block} {ofs : ptrofs} {vals : Nat → val} {N : Nat}
+    (harr : ArrayAt m .Mint16signed b (base ofs) vals N) {c : Nat} (hc : c < N)
+    (hc31 : c < 2147483648) :
+    Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.mul (Ptrofs.repr
+      (Cfrontend.Ctypes.sizeof ge.genv_cenv tshort)) (Ptrofs.of_ints (ir c)))) =
+      elemOfs .Mint16signed (base ofs) c := by
+  apply addr_elem ofs _ .Mint16signed rfl rfl (by omega)
+  have hf := harr.fits
+  have h2 : csize .Mint16signed = 2 := rfl
+  rw [h2] at hf ⊢
+  unfold base at hf
+  omega
+
+/-- `vm[k]`. -/
+theorem eval_sx {e : env} {le : temp_env} {m : mem} {b : block} {ofs : ptrofs} {vals : Nat → val}
+    {N : Nat} (harr : ArrayAt m .Mint16signed b (base ofs) vals N) {p y : ident}
+    (hp : PTree.get p le = some (.Vptr b ofs)) {c : Nat} (hc : c < N) (hc31 : c < 2147483648)
+    (hy : PTree.get y le = some (.Vint (ir c))) :
+    Exec.evalExpr ge e le m (sx p (tv y)) = some (vals c) := by
+  simp only [sx, Exec.evalExpr, hp, hy, typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  exact load_array harr hc (addr_short harr hc hc31)
+
+/-- `vm[k] = x` for a `short`-range `x`. -/
+theorem wp_sxStore {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block}
+    {ofs : ptrofs} {vals : Nat → val} {N : Nat} (harr : ArrayAt m .Mint16signed b (base ofs) vals N)
+    {p y : ident} (hp : PTree.get p le = some (.Vptr b ofs)) {c : Nat} (hc : c < N)
+    (hc31 : c < 2147483648) (hy : PTree.get y le = some (.Vint (ir c)))
+    {rhs : expr} {x : Int} (hx0 : 0 ≤ x) (hx : x < 32768)
+    (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x))) (hrty : typeof rhs = tint)
+    (hQ : ∀ m', Mem.store .Mint16signed m b (elemOfs .Mint16signed (base ofs) c) (.Vint (ir x)) = some m' →
+      ArrayAt m' .Mint16signed b (base ofs) (Logic.upd vals c (.Vint (ir x))) N → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (sx p (tv y)) rhs) Q e le m := by
+  have hsx := NautyVerified.Proofs.Search.sign_ext16_ir hx0 hx
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) (congrArg val.Vint hsx)
+  apply wp_assign_eval
+  simp only [sx, Exec.evalLvalue, Exec.evalExpr, hp, hy, hrhs, hrty]
+  simp only [typeof, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode,
+    NautyVerified.Proofs.Search.cast_is, hsx]
+  show match Mem.store .Mint16signed m b (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 e le m' | none => False
+  rw [addr_short harr hc hc31, hst]
+  exact hQ m' hst harr'
 
 end NautyVerified.Proofs.RefineSg
