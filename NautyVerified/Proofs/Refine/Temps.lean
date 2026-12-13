@@ -22,7 +22,7 @@ def nNames : List Common.AST.ident :=
    dense.id.cell2, dense.id.cnt, dense.id.code, dense.id.count, dense.id.es_, dense.id.g,
    dense.id.gptr, dense.id.hint, dense.id.i, dense.id.lab, dense.id.labc1, dense.id.level,
    dense.id.longcode, dense.id.m, dense.id.maxcell, dense.id.maxpos, dense.id.n,
-   dense.id.numcells, dense.id.ptn, dense.id.set1, dense.id.set2, dense.id.split1,
+   dense.id.numcells, dense.id.posp, dense.id.ptn, dense.id.set1, dense.id.set2, dense.id.split1,
    dense.id.split2, dense.id.workset0, dense.id.x]
 
 /-- Distinct temporaries, none a named variable. -/
