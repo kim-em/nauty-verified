@@ -49,7 +49,12 @@ Trusted, outside the proofs: Lean's kernel; CompCert's C frontend
 assembly expansion and printer; the assembler and linker; the identifier
 renaming and C linking that combine the translation units into one program
 (`NautyVerified/Source/Link.lean`), as a model of what the system linker does;
-`io_stdio.c`; and
+`c/harness/io_stdio.c`, the I/O provider, which turns the trace of `nv_read`
+and `nv_write` calls into text (each `nv_read` returns the next
+whitespace-separated decimal integer on standard input, which must fit in a
+`long`; each `nv_write` appends the decimal value and a newline to standard
+output, buffered and written out with `write(2)` at exit; its header states
+the contract in full); and
 CompCert's memory model, in which allocation never fails and the stack is
 unbounded.
 
@@ -62,7 +67,7 @@ the zero-filling `c/harness/zalloc.c`; nauty's sources are not modified.
 | Path | Contents |
 | --- | --- |
 | `c/nauty-2.9.3/` | pinned nauty sources |
-| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.h`; `io_stdio.c` for native runs only |
+| `c/harness/` | `dense_main.c` and `sparse_main.c` (the verified programs' `main`), `zalloc.c`, `nv_io.h`; `io_stdio.c`, the trusted I/O provider linked into every native build |
 | `c/flags.sh` | the one build configuration |
 | `c/csyntax/` | the CompCert frontend's output for each unit (generated, committed) |
 | `NautyVerified/Source/` | the units as Lean terms, their linking, and the pinned Clight |
