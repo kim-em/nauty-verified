@@ -355,7 +355,7 @@ theorem wp_trivTail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
 abbrev tcPre : List ident :=
   [idOf 716, sparse.id.«v2», idOf 717, sparse.id.«v1», sparse.id.«j», sparse.id.«longcode», sparse.id.«k»]
 
-theorem wp_trivCell' : CellSpec xi trivCellS true := by
+theorem wp_trivCell : CellSpec xi trivCellS true := by
   intro f Q le m C s i hc s' hF hM hD hT hI hcn hcl hi hit hhc hd hQ
   have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
   simp only [ite_true] at hd
@@ -390,7 +390,52 @@ theorem wp_trivCell' : CellSpec xi trivCellS true := by
   simp only [Sparse.RefineSg.trivCell] at hd
   rw [hrs] at hd
   simp only at hd
-  trace_state
-  sorry
+  have hF1 : Fix C le1 := (hF.frame (xs := tcPre) (by frm)).frame hfr1
+  have hk31 : k < 2147483648 := by omega
+  adv
+  refine wp_mashI (i := (k : Int)) (l := Sparse.RefineSg.mash s.longcode v1)
+    (by rw [hfr1 _ (by decide)]; tget) (by have := mash_lt s.longcode v1; omega)
+    (by simp only [Exec.evalExpr]; exact hkt1) rfl ⟨by omega, by omega⟩ ?_
+  adv
+  apply wp_set_eval
+  simp only [Exec.evalExpr]
+  rw [show PTree.get sparse.id.«v2» _ = some (.Vint (ir v2)) by tget; exact hv2t1]
+  adv
+  refine wp_trivBack (s := { s with lab := lab, hits := hits, longcode := Sparse.RefineSg.mash (Sparse.RefineSg.mash s.longcode v1) k })
+    (k0 := k) (v2 := v2) (hF1.frame (xs := [sparse.id.«v3», sparse.id.«longcode»]) ?fb) (hM1.scal _ _ _ _ _) hD hhits
+    (by omega) hlab ?hk ?hv2 ?hv3 ?_
+  case fb => frm
+  case hk => tget; exact hkt1
+  case hv2 => tget; exact hv2t1
+  case hv3 => tget
+  intro le3 m3 hfr3 hlab3 hv3t3 hM3
+  have G : ∀ z, z ∉ tbIds → z ∉ [sparse.id.«v3», sparse.id.«longcode»] → z ∉ tsIds → z ∉ tcPre →
+      PTree.get z le3 = PTree.get z le := by
+    intro z h1 h2 h3 h4
+    rw [hfr3 z h1]
+    repeat rw [temps_gso (h := fun e => h2 (by subst e; simp))]
+    rw [hfr1 z h3]
+    repeat rw [temps_gso (h := fun e => h4 (by subst e; simp))]
+  have hF3 : Fix C le3 := hF.frame (xs := tbIds ++ [sparse.id.«v3», sparse.id.«longcode»] ++ tsIds ++ tcPre)
+    (fun z hz => G z (fun h => hz (by simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inl h))))
+      (fun h => hz (by simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr h))))
+      (fun h => hz (by simp only [List.mem_append]; exact Or.inl (Or.inr h)))
+      (fun h => hz (by simp only [List.mem_append]; exact Or.inr h)))
+  have hl3 : PTree.get sparse.id.«longcode» le3 = some (.Vlong (lr
+      (Sparse.RefineSg.mash (Sparse.RefineSg.mash s.longcode v1) k : Nat))) := by
+    rw [hfr3 _ (by decide)]; tget
+  refine wp_trivTail (v1 := v1) (v2 := v2) (k := k) hF3 hM3 hD hlab3 h12 (by omega) hv1n
+    (by rw [hfr3 _ (by decide)]; tget; rw [hfr1 _ (by decide)]; tget)
+    (by rw [hfr3 _ (by decide)]; tget; exact hv2t1) hv3t3
+    ⟨by rw [G _ (by decide) (by decide) (by decide) (by decide)]; exact hT.nactive,
+     by rw [G _ (by decide) (by decide) (by decide) (by decide)]; exact hT.numcells,
+     by rw [G _ (by decide) (by decide) (by decide) (by decide)]; exact hT.mv1,
+     by rw [G _ (by decide) (by decide) (by decide) (by decide)]; exact hT.mv2, hl3⟩
+    (by show Sparse.RefineSg.mash (Sparse.RefineSg.mash s.longcode v1) k < 2 ^ 63
+        have := mash_lt (Sparse.RefineSg.mash s.longcode v1) k; omega) hd ?_
+  intro le4 m4 hfr4 hT4 hM4
+  exact hQ le4 m4 (hF3.frame hfr4) hT4
+    (by rw [hfr4 _ (by decide), G _ (by decide) (by decide) (by decide) (by decide)])
+    (by rw [hfr4 _ (by decide), G _ (by decide) (by decide) (by decide) (by decide)]) hM4
 
 end NautyVerified.Proofs.RefineSg

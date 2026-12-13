@@ -1,6 +1,6 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Hits
 import NautyVerified.Proofs.Sparse.RefineSg.C.Shell
-import NautyVerified.Proofs.Sparse.RefineSg.C.Div
+import NautyVerified.Proofs.Sparse.RefineSg.C.Divide
 
 /-!
 # One splitter

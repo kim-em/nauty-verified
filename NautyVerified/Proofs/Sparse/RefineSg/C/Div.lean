@@ -1,11 +1,10 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Select
 
 /-!
-# The divisions
+# The loop over the hit cells
 
-`wp_div`: `if (trivsplit)` (each hit cell split by `trivCell`) `else` (each hit cell split
-by `ntCell`: the counts' runs, `sortindirect`, the fragments, the biggest fragment kept out
-of the queue) runs `divide`.
+`wp_divLoop`: `for (i = 0; i < hitcells; ++i) S` runs `divide`, given a `CellSpec` for the
+division `S` of one hit cell.
 -/
 
 namespace NautyVerified.Proofs.RefineSg
@@ -95,36 +94,5 @@ theorem wp_divLoop {S : statement} {triv : Bool} (hS : CellSpec xi S triv)
       hF1.frame (xs := [sparse.id.«i»]) (by frm), hT1.frame (xs := [sparse.id.«i»]) (by frm), ?_,
       by tget; exact hhc1, hM1⟩
     rw [temps_gss, show ((i + 1 : Nat) : Int) = (i : Int) + 1 by omega]
-
-theorem wp_trivCell : CellSpec xi trivCellS true := by
-  sorry
-
-theorem wp_ntCell : CellSpec xi ntCellS false := by
-  sorry
-
-theorem wp_div {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
-    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
-    {triv : Bool} {hc : Nat}
-    (htv : PTree.get sparse.id.«trivsplit» le = some (Val.of_bool triv))
-    (hhc : PTree.get sparse.id.«hitcells» le = some (.Vint (ir hc))) (hcn : hc ≤ C.P.n)
-    (hcl : ∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < C.P.n)
-    {s' : St} (hd : Sparse.RefineSg.divide C.P triv hc 0 hc s = some s')
-    (hQ : ∀ le' m', Fix C le' → StT le' s' → MemOk C m' s' → Q.normal E0 empty_env le' m') :
-    Wp xi sge f (sk divS) Q empty_env le m := by
-  adv
-  apply wp_if_eval
-  cases triv
-  · simp only [Exec.evalExpr, htv, typeof, bool_val_of_bool, Bool.false_eq_true, ite_false]
-    adv
-    apply wp_set_eval
-    simp only [Exec.evalExpr]
-    exact wp_divLoop wp_ntCell (hF.frame (xs := [sparse.id.«i»]) (by frm)) hM hD
-      (hT.frame (xs := [sparse.id.«i»]) (by frm)) hI (by tget; exact hhc) hcn hcl (by tget) hd hQ
-  · simp only [Exec.evalExpr, htv, typeof, bool_val_of_bool, ite_true]
-    adv
-    apply wp_set_eval
-    simp only [Exec.evalExpr]
-    exact wp_divLoop wp_trivCell (hF.frame (xs := [sparse.id.«i»]) (by frm)) hM hD
-      (hT.frame (xs := [sparse.id.«i»]) (by frm)) hI (by tget; exact hhc) hcn hcl (by tget) hd hQ
 
 end NautyVerified.Proofs.RefineSg
