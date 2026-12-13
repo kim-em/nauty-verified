@@ -32,19 +32,19 @@ set_option maxRecDepth 100000
 noncomputable abbrev dA3 (k : Nat) : Int64 := denseProg.toExecutable.addrOf (9480 + k)
 
 /-- A layout-generic run of `t3Prog` in the dense program. -/
-theorem xfer3 (F : (Nat → Int64) → MachineState → Prop) (k : Nat) (hk : k ≤ 533)
+theorem xfer3 (F : (Nat → Int64) → MachineState → Prop) (k : Nat) (hk : k ≤ 540)
     (s : MachineData)
     (h : ∀ [WellFormedLayout t3Prog], Eventually (step1 t3Prog.toExecutable)
-      (F fun j => t3Prog.toExecutable.addrOf (min j 533))
+      (F fun j => t3Prog.toExecutable.addrOf (min j 540))
       ⟨s, t3Prog.toExecutable.addrOf k⟩) :
-    Eventually (step1 denseProg.toExecutable) (F fun j => dA3 (min j 533)) ⟨s, dA3 k⟩ := by
+    Eventually (step1 denseProg.toExecutable) (F fun j => dA3 (min j 540)) ⟨s, dA3 k⟩ := by
   have key : ∀ q : Program, q = t3Prog → ∀ [WellFormedLayout q],
-      Eventually (step1 q.toExecutable) (F fun j => q.toExecutable.addrOf (min j 533))
+      Eventually (step1 q.toExecutable) (F fun j => q.toExecutable.addrOf (min j 540))
         ⟨s, q.toExecutable.addrOf k⟩ := by
     intro q hq; subst hq; intro _; exact h
   have h1 := chunk054_eventually (@key chunk054 chunk054_eq chunk054_WF)
-  have e : (fun j => (letI := chunk054_WF; chunk054.toExecutable.addrOf (min j 533))) =
-      fun j => dA3 (min j 533) := funext fun j => chunk054_addrOf _ (Nat.min_le_right _ _)
+  have e : (fun j => (letI := chunk054_WF; chunk054.toExecutable.addrOf (min j 540))) =
+      fun j => dA3 (min j 540) := funext fun j => chunk054_addrOf _ (Nat.min_le_right _ _)
   rw [e, chunk054_addrOf k hk] at h1
   exact h1
 
@@ -54,15 +54,15 @@ theorem t3_next_entry : (letI := chunk027_layout; chunk027.toExecutable.addrOf 0
   decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem t3_call1 : dA3 79 + -16657 = Track4.Fn.denseNextelement := by
+theorem t3_call1 : dA3 80 + -16662 = Track4.Fn.denseNextelement := by
   rw [Track4.Fn.denseNextelement, ← chunk027_addrOf' 0 (by decide), t3_next_entry, dA3,
-    ← chunk054_addrOf' 79 (by decide)]
+    ← chunk054_addrOf' 80 (by decide)]
   decide +kernel
 
 set_option maxHeartbeats 0 in
-theorem t3_call2 : dA3 85 + -16683 = Track4.Fn.denseNextelement := by
+theorem t3_call2 : dA3 86 + -16688 = Track4.Fn.denseNextelement := by
   rw [Track4.Fn.denseNextelement, ← chunk027_addrOf' 0 (by decide), t3_next_entry, dA3,
-    ← chunk054_addrOf' 85 (by decide)]
+    ← chunk054_addrOf' 86 (by decide)]
   decide +kernel
 
 theorem t3_next (ws : Nat → BitVec 64) (m : Nat) (pos : Int) (p : BitVec 64)

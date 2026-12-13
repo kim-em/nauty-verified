@@ -31,14 +31,14 @@ def HeadPostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF �
   (st.pc = A kPicked ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = true ∧
     At t P s fr st.data ∧ MapT P st.data ∧
     st.data.regs.rdx.toBitVec = BitVec.ofNat 64 s.hint.toNat) ∨
-  (st.pc = A kRet1 + (-16657) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
+  (st.pc = A kRet1 + (-16662) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
     CallSt t P s fr (A kRet1) s.hint st.data)
 
 def Ret1PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (v : Int)
     (st : MachineState) : Prop :=
   (0 ≤ v ∧ st.pc = A kPicked ∧ At t P s fr st.data ∧ MapT P st.data ∧
     st.data.regs.rdx.toBitVec = BitVec.ofInt 64 v) ∨
-  (v < 0 ∧ st.pc = A kRet2 + (-16683) ∧ CallSt t P s fr (A kRet2) (-1) st.data)
+  (v < 0 ∧ st.pc = A kRet2 + (-16688) ∧ CallSt t P s fr (A kRet2) (-1) st.data)
 
 def Ret2PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (v : Int)
     (st : MachineState) : Prop :=

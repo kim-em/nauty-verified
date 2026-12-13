@@ -134,11 +134,12 @@ t3_refine:
 	cmpq	%rbp, %rax
 	jge	.Linit_done
 	movq	%rax, %rcx		/* cell2 = cell1 */
-.Linit_scan:				/* for (; ptn[cell2] > level; ++cell2) */
 	cmpl	%r15d, (%r13,%rcx,4)
 	jle	.Linit_cell
+.Linit_scan:
 	incq	%rcx
-	jmp	.Linit_scan
+	cmpl	%r15d, (%r13,%rcx,4)
+	jg	.Linit_scan
 .Linit_cell:
 	cmpq	%rax, %rcx
 	je	.Linit_next
@@ -233,11 +234,12 @@ t3_refine:
 	jge	.Lmain
 	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
 	movq	%r8, %r9		/* cell2 = cell1 */
-.Lt_scan:
 	cmpl	%r15d, (%r13,%r9,4)
 	jle	.Lt_scanned
+.Lt_scan:
 	incq	%r9
-	jmp	.Lt_scan
+	cmpl	%r15d, (%r13,%r9,4)
+	jg	.Lt_scan
 .Lt_scanned:
 	cmpq	%r8, %r9
 	jne	.Lt_split
@@ -250,11 +252,9 @@ t3_refine:
 .Lt_split:
 	movq	%r8, %rsi		/* c1 = cell1 */
 	movq	%r9, %rdx		/* c2 = cell2 */
-.Lt_part:				/* while (c1 <= c2): lab[cell1, c1) in gptr,
-					   lab(c2, cell2] not in gptr */
-	cmpq	%rdx, %rsi
-	jg	.Lt_parted
+.Lt_part:				/* do { } while (c1 <= c2) (c1 < c2 at entry) */
 	movslq	(%r12,%rsi,4), %rcx	/* labc1 = lab[c1] */
+.Lt_test:				/* rcx = lab[c1] */
 	movq	%rcx, %rax
 	shrq	$6, %rax
 	movabsq	$MIN, %rbx
@@ -262,13 +262,17 @@ t3_refine:
 	testq	%rbx, (%rdi,%rax,8)	/* ISELEMENT(gptr, labc1) */
 	je	.Lt_out
 	incq	%rsi			/* ++c1 */
-	jmp	.Lt_part
+	cmpq	%rdx, %rsi
+	jle	.Lt_part
+	jmp	.Lt_parted
 .Lt_out:
-	movl	(%r12,%rdx,4), %eax
+	movslq	(%r12,%rdx,4), %rax
 	movl	%eax, (%r12,%rsi,4)	/* lab[c1] = lab[c2] */
 	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
 	decq	%rdx			/* --c2 */
-	jmp	.Lt_part
+	movq	%rax, %rcx		/* the new lab[c1], kept (no reload) */
+	cmpq	%rdx, %rsi
+	jle	.Lt_test
 .Lt_parted:				/* here c1 = c2 + 1 */
 	movq	%r8, %r11		/* prev = cell1 */
 	cmpq	%r8, %rdx
@@ -429,11 +433,12 @@ t3_refine:
 	movq	S_PTN(%rsp), %rsi
 	movl	S_LEV(%rsp), %edx
 	movq	%r8, %r9		/* cell2 = cell1 */
-.Ln_scan:
 	cmpl	%edx, (%rsi,%r9,4)
 	jle	.Ln_scanned
+.Ln_scan:
 	incq	%r9
-	jmp	.Ln_scan
+	cmpl	%edx, (%rsi,%r9,4)
+	jg	.Ln_scan
 .Ln_scanned:
 	cmpq	%r8, %r9
 	jne	.Ln_split
@@ -625,11 +630,12 @@ t3_refine:
 	cmpq	%r9, %rax
 	jg	.Ln_subdone
 	movq	%rax, %rcx		/* c2 = c1 */
-.Ln_subscan:
 	cmpl	%edx, (%rsi,%rcx,4)
 	jle	.Ln_subcell
+.Ln_subscan:
 	incq	%rcx
-	jmp	.Ln_subscan
+	cmpl	%edx, (%rsi,%rcx,4)
+	jg	.Ln_subscan
 .Ln_subcell:
 	cmpq	%rax, %rcx
 	je	.Ln_subnext
@@ -676,7 +682,7 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
-	/* 4 bytes of padding 0x409ffc..0x40a000, its own symbol (and chunk) so that t3_refine's
+	/* 45 bytes of padding 0x40a013..0x40a040, its own symbol (and chunk) so that t3_refine's
 	   chunk (chunk054) stays exactly t3_refine. */
 	.globl t3_pad0
 	.type t3_pad0,@function

@@ -11,7 +11,7 @@ import Track4.Fn.T3Refa.Grow
 
 `denseDispatch` (Lib/Dispatch.lean) builds the bundle from the dense theorems for `isautom`,
 `testcanlab`, `updatecan` and `cheapautom`. Here its remaining hypotheses are discharged:
-`refine` from track 3's `dense_t3_refa_spec` (`t3_refa` at 0x40a3c0, which
+`refine` from track 3's `dense_t3_refa_spec` (`t3_refa` at 0x40a400, which
 grows the blocks and jumps to `t3_refine` at 0x4098c0, falling back to the old refine) and `refine1` from `dense_refine1_spec` at the stack depth
 `dispatchDepth = 280`, which both satisfy (`280 ≤ d` and `248 ≤ d`), and `targetcell` from
 `dense_targetcellA_spec` (`Fn/Targetcell.lean`, the routine at the slot `targetcellA`). The only

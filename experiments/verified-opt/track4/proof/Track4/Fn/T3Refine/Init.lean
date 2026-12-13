@@ -37,13 +37,15 @@ theorem At.ini_congr {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d'
 variable [WellFormedLayout t3Prog]
 
 set_option maxHeartbeats 1000000 in
+/-- The scan's entry test at `j` (`rcx`, `kInitScan`): to `.Linit_cell`, or `++rcx` and on to the
+bottom test (47). -/
 theorem ini_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (j : Nat)
     (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d) (hj : j < P.n) (hpI : I32 (s.ptn j))
     (hcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 j) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (s.ptn j ≤ P.level ∧ st.pc = tA kInitCell ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA kInitScan ∧
+      (P.level < s.ptn j ∧ st.pc = tA 47 ∧
         st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, tA kInitScan⟩ := by
@@ -74,7 +76,7 @@ theorem ini_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d :
     exact .done _ (Or.inl ⟨hp, rfl, rfl, rfl, rfl, rfl⟩)
   · simp only [hle, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
     sym =>
-    kstep 2
+    kstep 1
     tactic =>
     rename_i w _
     have hw : w = BitVec.ofNat 64 (j + 1) := by
@@ -83,20 +85,70 @@ theorem ini_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d :
     clear_value w; subst hw
     exact .done _ (Or.inr ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩)
 
-theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx P)
+set_option maxHeartbeats 1000000 in
+/-- The scan's bottom test at `j` (`rcx`, 47): `level < ptn[j]` loops (`.Linit_scan`, `++rcx`,
+back to 47); otherwise it falls through to `.Linit_cell`. -/
+theorem ini_bot_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (j : Nat)
+    (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d) (hj : j < P.n) (hpI : I32 (s.ptn j))
+    (hcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 j) :
+    Eventually (step1 t3Prog.toExecutable) (fun st =>
+      (s.ptn j ≤ P.level ∧ st.pc = tA kInitCell ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
+        st.data.rom = d.rom ∧ st.data.df = d.df) ∨
+      (P.level < s.ptn j ∧ st.pc = tA 47 ∧
+        st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
+        st.data.rom = d.rom ∧ st.data.df = d.df))
+      ⟨d, tA 47⟩ := by
+  have hn := hP.nlt
+  have hlev := hP.levlt
+  obtain ⟨F, hF⟩ := ptn_load ha.mem hj
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hF ?_
+    tsimp; rw [hm.r13, hcx, idx_addrK 4 j (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i v st
+  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < s.ptn j) := by
+    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (s.ptn j)))) (BitVec.ofNat 32 P.level)
+    rw [ini_toInt32 _ hpI, toInt_ofNat32 (by omega)] at this
+    rw [← this]
+    simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hm.r15, setWidth32_ofNat,
+      ini_toInt32 _ hpI, toInt_ofNat32 (show P.level < 2^31 by omega)]
+  clear_value st v
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hp : (P.level : Int) < s.ptn j
+  · simp only [hgt, decide_eq_true hp, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    rename_i w _
+    have hw : w = BitVec.ofNat 64 (j + 1) := by
+      simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hcx]
+      exact ini_succ j
+    clear_value w; subst hw
+    exact .done _ (Or.inr ⟨hp, rfl, rfl, rfl, rfl, rfl⟩)
+  · simp only [hgt, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ (Or.inl ⟨Int.not_lt.mp hp, rfl, rfl, rfl, rfl, rfl⟩)
+
+/-- The bottom-tested loop at 47, from `j` (`rcx`), to `.Linit_cell` with `rcx = cellEnd`. -/
+theorem ini_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx P)
     (hpI : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
     ∀ (k j : Nat) (d : MachineData), P.n - j = k → j < P.n → At t P s fr d → MapT P d →
       d.regs.rcx.toBitVec = BitVec.ofNat 64 j →
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kInitCell ∧
         st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
-      ⟨d, tA kInitScan⟩ := by
+      ⟨d, tA 47⟩ := by
   intro k
   induction k with
   | zero => intro j d hk hj; omega
   | succ k ih =>
     intro j d hk hj ha hm hcx
-    refine eventually_trans _ _ _ _ (ini_scan_step t P s fr d j hP ha hm hj (hpI j hj) hcx) ?_
+    refine eventually_trans _ _ _ _ (ini_bot_step t P s fr d j hP ha hm hj (hpI j hj) hcx) ?_
     rintro ⟨d1, pc1⟩ (⟨hp, hpc, hr, hme, hro, hdf⟩ | ⟨hp, hpc, hr, hme, hro, hdf⟩)
     · obtain rfl : pc1 = tA kInitCell := hpc
       refine .done _ ⟨rfl, ?_, hme, hro, hdf⟩
@@ -104,7 +156,7 @@ theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx 
       rw [hr, cellEnd, if_neg (by omega)]
       have e : d.regs.rcx = ⟨BitVec.ofNat 64 j⟩ := by rw [← hcx]
       rw [← e]
-    · obtain rfl : pc1 = tA kInitScan := hpc
+    · obtain rfl : pc1 = tA 47 := hpc
       simp only at hr hme hro hdf
       have hj1 : j + 1 < P.n := by
         rcases Nat.lt_or_ge (j + 1) P.n with h | h
@@ -117,6 +169,41 @@ theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx 
       refine ⟨h1, ?_, h3.trans hme, h4.trans hro, h5.trans hdf⟩
       rw [h2, hr, cellEnd, if_pos (by omega)]
 
+/-- The scan from `kInitScan` (entry test, then the bottom-tested `.Linit_scan`). -/
+theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx P)
+    (hpI : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
+    ∀ (k j : Nat) (d : MachineData), P.n - j = k → j < P.n → At t P s fr d → MapT P d →
+      d.regs.rcx.toBitVec = BitVec.ofNat 64 j →
+      Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kInitCell ∧
+        st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
+        st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
+      ⟨d, tA kInitScan⟩ := by
+  intro k
+  cases k with
+  | zero => intro j d hk hj; omega
+  | succ k =>
+    intro j d hk hj ha hm hcx
+    refine eventually_trans _ _ _ _ (ini_scan_step t P s fr d j hP ha hm hj (hpI j hj) hcx) ?_
+    rintro ⟨d1, pc1⟩ (⟨hp, hpc, hr, hme, hro, hdf⟩ | ⟨hp, hpc, hr, hme, hro, hdf⟩)
+    · obtain rfl : pc1 = tA kInitCell := hpc
+      refine .done _ ⟨rfl, ?_, hme, hro, hdf⟩
+      simp only at hr
+      rw [hr, cellEnd, if_neg (by omega)]
+      have e : d.regs.rcx = ⟨BitVec.ofNat 64 j⟩ := by rw [← hcx]
+      rw [← e]
+    · obtain rfl : pc1 = tA 47 := hpc
+      simp only at hr hme hro hdf
+      have hj1 : j + 1 < P.n := by
+        rcases Nat.lt_or_ge (j + 1) P.n with h | h
+        · exact h
+        · exfalso; rw [show j = P.n - 1 by omega] at hp; omega
+      refine eventually_weaken _ _ _ _ ?_ (ini_scan_bot t P s fr hP hpI hlast k (j + 1) d1
+        (by omega) hj1
+        (ha.ini_congr (by rw [hr]) hdf hro hme) (hm.congr (by rw [hr]) (by rw [hr]) (by rw [hr])
+          (by rw [hr]) (by rw [hr])) (by rw [hr]))
+      rintro st ⟨h1, h2, h3, h4, h5⟩
+      refine ⟨h1, ?_, h3.trans hme, h4.trans hro, h5.trans hdf⟩
+      rw [h2, hr, cellEnd, if_pos (by omega)]
 set_option maxHeartbeats 1000000 in
 theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 prev : Nat) (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d)
