@@ -283,6 +283,82 @@ theorem split_299 {sc t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
       (by rw [r1]; exact hrbx) hlc (by rw [r1]; exact hrbp) (by rw [r1]; exact hrdx) (by rw [r1]; exact hrcx)
       (by rw [z1]; exact hz9) himg1 hv12 hv23 hv3 hlab ht Q cont
 
+
+/-- One trivial hit cell, `.Ltd` past the end test (instruction 257) back to `.Ltd`. -/
+theorem cell_td (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : MachineData}
+    (hI : Proofs.RefineSg.Inv E.P s) (hi : i < E.P.n) (hv : 0 ≤ s.hcl i ∧ s.hcl i < E.P.n) (hlc : s.longcode < 32768)
+    (ht : trivCell E.P (s.hcl i).toNat s = some t) (hT : TD E s i hc d)
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 253 d' Q) : At 257 d Q := by
+  have hn := h.n_lt
+  have hn' : E.P.n < 2147483648 := by omega
+  obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
+  generalize hv1 : (s.hcl i).toNat = v1 at ht
+  have hv1n : v1 < E.P.n := by omega
+  have hl := h.load_hcl himg i (by omega)
+  rw [show s.hcl i = (v1 : Int) by omega, nat_word v1 (by omega)] at hl
+  refine At.seq (blk_tdcell d (E.hcl + BitVec.ofNat 64 (4 * i)) v1 s.longcode (by omega) (by omega) h12 hrbx hl)
+    fun d1 r1 z1 m1 df1 => ?_
+  have F1 : Fx E s.mv2 hc d1.regs d1.zmms d1.df := by rw [r1, z1, df1]; exact F
+  simp only [trivCell] at ht
+  generalize hsc : trivScan E.P s.ptn s.vm2 s.mv2 (E.P.n - v1) v1 (s.lab, s.hits, v1, 0) = sc at ht
+  obtain ⟨⟨lab, hits, v2, k⟩, j⟩ := sc
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := Proofs.RefineSg.trivScan_facts hD hI.last _ v1 s.lab s.hits v1 0 hv1n
+    (by omega) rfl hI.lab (fun i h => absurd h (by omega)) hI.labI hI.hits hsc
+  obtain ⟨b1, b2, b3, b4⟩ := Proofs.RefineSg.trivBack_facts (hits := hits) (v2 := v2) (by omega) k v2 lab s.cst
+    g5 g4 g6 hI.cst hI.cstI hn'
+  generalize hbk : trivBack hits (v2 : Int) k v2 (lab, s.cst) = bk at ht b1 b2 b3 b4
+  obtain ⟨L2, C2⟩ := bk
+  simp only at ht b1 b2 b3 b4
+  have hmL := Proofs.RefineSg.mash_lt s.longcode v1
+  refine loop_tdl h s d1.regs d1.zmms d1.df Q F1.r8 F1.r9 F1.r11 F1.r13 F1.r14 F1.r15 hI.mv2
+    (fun x => ⟨by have := hI.vm2 x; omega, by have := hI.vm2 x; omega⟩) (fun x _ => i32_of (hI.ptn x)) hI.last
+    ((lab, hits, v2, k), j) ?_ (E.P.n - v1) v1 s.lab s.hits v1 0 d1 hv1n (by omega) rfl hI.lab hsc
+    ⟨d1.regs.rax, by rw [r1]⟩ rfl rfl (by rw [m1]; exact himg)
+  intro d2 ⟨a2, hd2⟩ hz2 hdf2 himg2
+  dsimp only at hd2 himg2
+  have F2 : Fx E s.mv2 hc d2.regs d2.zmms d2.df := by rw [hd2, hz2, hdf2]; exact F1
+  refine At.seq (blk_tdend d2 (mash s.longcode v1) k v2 (by omega) (by omega) (by omega)
+    (by rw [hd2, r1]) (by rw [hd2]) (by rw [hd2])) fun d3 r3 z3 m3 df3 => ?_
+  have F3 : Fx E s.mv2 hc d3.regs d3.zmms d3.df := by rw [r3, z3, df3]; exact F2
+  refine loop_tdr h { s with lab, hits } d3.regs d3.zmms d3.df Q v2 F3.r8 F3.r10 F3.r11 (by simp only [r3, hd2]) (by omega)
+    (L2, C2) (v2 + k) (by omega) ?_ k v2 lab s.cst d3 rfl g5 hbk ⟨d3.regs.rax, by rw [r3, hd2]⟩ rfl rfl
+    (by rw [m3]; exact himg2)
+  intro d4 ⟨a4, b4', hd4⟩ hz4 hdf4 himg4
+  dsimp only at himg4
+  have F4 : Fx E s.mv2 hc d4.regs d4.zmms d4.df := by rw [hd4, hz4, hdf4]; exact F3
+  have e12 : d4.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)) := by
+    simp only [hd4, r3, hd2, r1]; exact ptr4 _ _
+  have ebx : d4.regs.rbx.toBitVec = BitVec.ofNat 64 (mash (mash s.longcode v1) k) := by
+    simp only [hd4, r3]
+  have ez9 : d4.zmms.zmm9 = vx (BitVec.ofNat 64 s.nactive) := by rw [hz4, z3, hz2, z1]; exact hz9
+  have done : (v2 = v2 + k ∨ v2 = v1) → ∀ d5 : MachineData, d5.regs = d4.regs → d5.zmms = d4.zmms →
+      d5.df = d4.df → d5.dmem = d4.dmem → At 253 d5 Q := by
+    intro hor d5 r5 z5 df5 m5
+    rw [if_neg (by omega)] at ht
+    simp only [Option.some.injEq] at ht
+    subst ht
+    exact cont d5 ⟨by rw [r5, z5, df5]; exact F4, by rw [r5]; exact e12, by rw [r5]; exact ebx,
+      by rw [z5]; exact ez9, by rw [m5]; exact Ctx.img_congr rfl himg4⟩
+  refine At.seq (blk_tdchk1 d4 v2 (v2 + k) (by omega) (by omega) (by simp only [hd4, r3, hd2])
+    (by simp only [hd4])) fun d5 r5 z5 m5 df5 => ?_
+  by_cases hk0 : v2 + k = v2
+  · rw [if_pos hk0]
+    exact done (.inl hk0.symm) d5 (by rw [r5]) z5 df5 m5
+  rw [if_neg hk0]
+  refine At.seq (blk_tdchk2 d5 v1 v2 (by omega) (by omega) (by simp only [r5, hd4, r3, hd2])
+    (by simp only [r5, hd4, r3, hd2, r1])) fun d6 r6 z6 m6 df6 => ?_
+  by_cases h12' : v1 = v2
+  · rw [if_pos h12']
+    exact done (.inr h12'.symm) d6 (by rw [r6, r5]) (by rw [z6, z5]) (by rw [df6, df5]) (by rw [m6, m5])
+  rw [if_neg h12']
+  rw [if_pos (by omega)] at ht
+  exact split_299 h (sc := { { { s with longcode := mash s.longcode v1 } with
+      lab, hits, longcode := mash (mash s.longcode v1) k } with lab := L2, cst := C2 })
+    (by rw [r6, z6, df6, r5, z5, df5]; exact F4) (by rw [r6, r5]; exact e12) (by rw [r6, r5]; exact ebx)
+    (by dsimp only; exact Proofs.RefineSg.mash_lt _ _) (by simp only [r6, r5, hd4, r3, hd2, r1]) (by simp only [r6, r5, hd4, r3, hd2])
+    (by simp only [r6, r5, hd4]) (by rw [z6, z5]; exact ez9) (by rw [m6, m5]; exact Ctx.img_congr rfl himg4)
+    (by omega) (by omega) (by omega) b1 ht Q cont
+
 end
 
 end NautyVerified.Hybrid.SgAsm
