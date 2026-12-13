@@ -62,3 +62,10 @@ NEXT (in order):
     use simp only as in atMid_same), loop_proc at vP/ctP/st6P. LeafObl/LeafM: likewise.
  4. Re-run --mkfix on every hand-edited file; add Bridge/SpFacts to the lead's commit; axiom audit body_first_full.
 NOTE: Same.compareCodes (for othernode) failed with `split <;> split`; not in Bridge.
+
+===== spSearchC (2026-12-13): firstpathnode0 DONE =====
+Scratch: ~/track4-scratch/spSearchC (SEED=spSearchB). Logs b1..b4, c1..c3; t/ax.lean = audit (body_first_full,
+  body_first, int_proc, leaf_obl, Same.compareCodes, sp_targetOk_compare: propext/Classical.choice/Quot.sound).
+BUILT, no sorry (ready.log): Firstpath/{Loop,BodyPure,Tail1,TailProc,LeafView,LeafAddr,LeafLib,LeafA..LeafM,LeafPure,Body};
+  new hand-maintained Sp/Fn/Search/{Bridge2,PruneAvx}.lean. Post fixes recorded (--mkfix) for Loop, LeafPure, Body,
+  LeafM, LeafB..J; --diff empty. Details: PORT-NOTES.md section 7. Fn/Nauty ports need use_sp_prune_avx (PruneAvx).

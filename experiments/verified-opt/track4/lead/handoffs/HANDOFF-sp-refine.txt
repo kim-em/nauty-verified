@@ -41,3 +41,49 @@ NEXT: SegPrologue directives 20-115 + free blocks (311-316, 1239-1266) from ProA
   calls; alloc_error je's unreached via zalloc post 0<p; Heap_eq : Sp.Heap = HeapS in Sp/Lib/Dispatch.lean). Then the
   SegPrologue assembly from RPre (SysV.Call -> pro_frame_intro -> pro_push -> pro_args -> blocks -> ProOut).
   Then SegStart/SegPick/SegDist/SegTrivial/SegNontrivial (parallel) and Main.
+
+=== spRefC handoff (refine_sg prologue), 2026-12-13 ===
+Scratch: ~/track4-scratch/spRefC (own; .lake has dense+sparse+RefineSg built up to Pro2 at the OLD Iface; Iface/ProEntry
+  were edited since, so the next `lake build` rebuilds Iface -> Base/Body/Epi/Finish/Bottom/ProEntry/Pro0.. (expect ~30+ min)).
+  Generators: ~/track4-scratch/spRefC/gen/{mkblk.py (Pro2-4 from Pro1), mkmk.py (Pro5 skeleton from Pro1), mkmk2.py (Pro6 from Pro5), m2r.lean}.
+  NOTE: after regenerating Pro5/Pro6 the hand patches are lost: Pro5 and Pro6 are now hand-maintained; do not rerun mkmk*.py.
+INTERFACE (lead-approved, done in Iface.lean): SegPrologue/SegStart/SegDist/SegTrivial/SegNontrivial restated in the process,
+  continuation form (os, Q; one hk per exit). Fixed.szs now `∀ f, f ≠ .snworkSz → f ≠ .snwork → ...`. ProEntry: ProPush/ProArgs
+  have new last field `rsi : s.regs.rsi = t.regs.rsi` (1241 spills rsi). Iface + dependents (Epi/Finish/Bottom/ProEntry/Callees)
+  built OK after the Seg* edit; the szs edit is after that build (trivial, nobody uses szs) - rebuild to confirm.
+FILES (proof/Track4/Sp/Fn/RefineSg/):
+  Pro0.lean  builds (lake build). States PB/PK (body / callee entry, rsp r-184 / r-192), memory PM r fr b G =
+             frame ⋆ (nausparseR.At b ⋆ (Owned 32 (r-216) ⋆ (Sp.Heap ⋆ G))). pro_lift (step1 segment -> Proc, keeps RomInv),
+             pro_zal / pro_fre (calls via ProcSpec.call + romInv), pb_mem, heap_fresh (old block -> Heap.absorb), zeros_dyn,
+             zeros_hits, call-target eqs tZ29..tZ108, tF314, tF1242..tF1264.
+  Pro1.lean  builds, no sorry (lake env lean clean; olean built). work1: w1_z (25: lea/spill/sz store/call), w1_f (1243), w1_r (30,
+             je unreached via p>0), w1_t (20: test + free block 1239-1242), st_w1 (Proc-level: kept / free->zalloc / zalloc).
+  Pro2.lean, Pro3.lean  generated, `lake env lean` clean (EXIT 0). Pro4.lean generated, not yet checked (same template).
+  Pro5.lean  vmark1; all errors fixed except possibly the last stamp-store address goal (store2_at's hx, line ~246);
+             last check running when I stopped (log ~/track4-scratch/spRefC/l5.log). For testing its import was switched to
+             Pro1: RESTORE `import Track4.Sp.Fn.RefineSg.Pro4` before the real build.
+             Tricks that were needed: (1) NEVER `obtain`/rcases an `∃ bs, bs.length = k ∧ ...` inside a kstep `tactic =>` block
+             (max recursion): use `have hc := Kraken.Stack.Owned.elim ..; hc.choose_spec.1/.2`; same for pm_nb_load after a kstep
+             (`(pm_nb_load hm f).choose_spec`). (2) labels are not counted by kstep; a jmp to label k lands at addrOf k.
+             (3) literal addresses (vmark1ValA) in the PB memory made m1_r time out: abstract them (`a`, `ha : a = vmark1ValA`).
+             (4) m1_r needs maxHeartbeats 16000000.
+  Pro6.lean  vmark2, generated + m2_r hand-written (store 109, test, je, mov r11d, stamp 113, restore r11 114). Not checked.
+             Its next point is 115 (a label; = sA 116): prove `sA 115 = sA 116` (sgA_eq + decide, label size 0) for the assembly.
+NEXT: (a) check Pro4/Pro5/Pro6; (b) Pro.lean `segPrologue : SegPrologue`:
+  1. unpack RPre; hmem : t.dmem =⋆ RetCell ra r ⋆ (Reserve 912 r ⋆ (StackArgs .. ⋆ (RefineMemS .. ⋆ Owned 4 pcode ⋆ HeapS ⋆ R)))
+     (⋆ is infixl!). Pull out NausparseAt's ∃ b (+ snwork eqs), SgAt's SgBounds, SetAt's ∃ aw (pr_exl/pr_pl style lemmas,
+     dense Fn/Refine/PrologueMem.lean), arrange Y = cv ⋆ (cd ⋆ (ce ⋆ (StackInt n ⋆ (StackInt M ⋆ W)))) with generic ac_rfl
+     permutation lemmas so pro_args' hXv..hXM unify.
+  2. pro_frame_intro, then xfer (pro_push then pro_args via eventually_trans) from 0 to 20, lift with pro_lift.
+  3. ProArgs -> PB t n M L fr b0 (DynBlock 4 (b0 .work1Sz) (b0 .work1) ⋆ G1) (split Owned 728 (r-912) = Owned 696 ⋆ Owned 32 (r-216);
+     HeapS = Sp.Heap is rfl, Sp.Dispatch.Heap_eq). Caps facts: DynBlock/HitsAt/MarksAt give 0 ≤ cap and cap < 2^47 (cap ≠ 0).
+  4. chain st_w1 -> st_w2 -> st_w3 -> st_w4 -> st_m1 -> st_m2, each time rotating the next block to the head of G (pb_mem with
+     an ac_rfl equation) and rewriting old-b fields to the new b via the `∀ f, f ≠ .. → b' f = b f` facts.
+  5. at sA 116: build Fixed (b1..bm2 from the blocks with cap ≥ n > 0; szs; nm from RefinePre) and ProOut (Body: 20 items,
+     DynBlock -> CellsAt via owned_iff_cells (Body.lean), HitsAt -> w3 with bound (MarksOk.hits), MarksAt -> st/mk bounds;
+     SgAt reassembled; StackArgs; Other = HeapS ⋆ (Owned (4n) pcnt ⋆ R)).
+  Then SegStart (not started).
+spRefC final note: Pro5 import restored to Pro4. Pro5/Pro6 stamp store now uses `generalize hX : Mem.storeInt _ _ 2 _ = dm2`
+  + `rw [← hX]; exact pm_cell2 (store2_at ..)` (the earlier `exact r96`-first variant timed out in whnf). A full
+  `lake build Track4.Sp.Fn.RefineSg.Pro6` was started at handoff (log ~/track4-scratch/spRefC/bP6.log, timeout 5400s, ends "EXIT n");
+  it also rebuilds Iface (szs edit) and everything downstream. Check it first; remaining failures, if any, are in Pro4-Pro6 only.

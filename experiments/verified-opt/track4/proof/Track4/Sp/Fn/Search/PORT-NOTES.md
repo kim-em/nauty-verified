@@ -277,3 +277,38 @@ usernodeproc (Hooks): `seg_hook` (built); kill return: `seg_kill` (Kill.lean, bu
 `seg_la` (LeafA, ported, not built); leaf getcanon skip: `seg_lb` (LeafF, ported, not built);
 leaf userlevelproc / usercanonproc (0x40383a, 0x403888, 0x4038d2 in dense): `seg_lc` (LeafK,
 ported, not built). The sparse addresses are the porter's (see each file's `c20aNNN` lemmas).
+
+## 7. firstpathnode0 complete (spSearchC)
+
+Built (no sorry; `body_first_full`, `body_first`, `int_proc`, `leaf_obl`, `Same.compareCodes`,
+`sp_targetOk_compare`: axioms propext/Classical.choice/Quot.sound): Firstpath/{Loop, BodyPure,
+Tail1, TailProc, LeafView, LeafAddr, LeafLib, LeafA..LeafM, LeafPure, Body}; new hand-maintained
+`Sp/Fn/Search/Bridge2.lean`, `Sp/Fn/Search/PruneAvx.lean` (not ports; the script never writes
+them). All hand edits are recorded as POST_FIXES (`--diff` empty for every Firstpath file).
+
+* **`use_sp_prune_avx`** (PruneAvx.lean): the sparse `use_prune_avx`. The sparse chain registers
+  `Track4.Fn.{load,store}Avx_sep` (dense KStep, via `Fn.Refine1.PlaceQuad`) *and*
+  `Track4.Sp.Fn.{load,store}Avx_sep` next to `Track4.Sp.Fn.Prune.*`; the command erases both
+  KStep pairs. Distinct token so it coexists with the dense one. LeafB imports it; Leaf B..J use
+  it (post fixes). **Fn/Nauty ports** using `use_prune_avx` (Seg1, Root1, Front*, Back*, Opt*,
+  Dyn*, Orb*, Act, Ptn) need the same: import `Track4.Sp.Fn.Search.PruneAvx`, `use_sp_prune_avx`.
+* Loop: `sweepOkFirst_next … (ctxOf G) rfl …`. TailProc unchanged (dense `afterSweep` in
+  `tail_proc`'s statement); Body converts with `Track4SpSweep.NautyStatics_afterSweepP` at the
+  tail's `hret`.
+* LeafPure: `hexNode_leaf`/`emWords_leaf` take `hnc : (vP ctx level nc st).1 = n` and give
+  `firstterminal level (ctP …).2.2.2` (policy's); `canonAt_zero` (CanonAt at `samerows = 0`,
+  `baseRows R 0 = 0`) replaces `canongAt_zero`.
+* LeafM `leaf_obl`: `loop_bridge`'s `e1` (ncvOf = vP.1) and last conjunct turn the memory's
+  `firstterminal (ctOf …)` into the policy's via `NautyStatics_same`.
+* Body: `int_proc` takes `hDB` (after `dR`); restates `loop_bridge`'s conjuncts at `ctxOf G` by
+  type ascription (then `rw [← e1, ← e2, ← e3, ← e4]` on `AtHead` works), `simp only
+  [← NautyStatics_same hsame]` under AtHead's binders; `loop_proc` at `vP/ctP/st6P`.
+  `body_first`: `sinv_st2 hn0 hnl hsiSt hnok`, `pf_st3 hn0 hnl hnok`, refproc's `hspre`,
+  `choose_proc hDB`.
+* **For othernode0** (Bridge2.lean, ns `Track4.Sp.NautyState`): `compareCodes_with` (commutes
+  with `{s with canong := c, order := o}`), `compareCodes_canong`, `Same.compareCodes`,
+  `sp_targetOk_compare (h : SparseNodeOk₀ G false level nc st)` : `SparseTargetOk level v.1
+  (compareCodes level v.2.1 v.2.2)` (v = `Sparse.visit (.ofGraph G.graph) level nc st`; from
+  `(hni.visit_ready hn0 hlevel).compare _`.ready).
+* Unreached leaf sites (section 6 list): `seg_la` (LeafA), `seg_lb` (LeafF), `seg_lc` (LeafK) now
+  built.

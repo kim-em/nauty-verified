@@ -125,6 +125,40 @@ POST_FIXES = {
   ('  rw [← hrs] at hm5 hsi ⊢\n  have hm7 := dargs_owned (r := r) (F := Owned 8 r ⋆ (Reserve (176 + dR) r ⋆\n    (RefV S ctx rs.lab rs.ptn rs.active ⋆ (RefQ S ctx st pre nsp chain ⋆ (cell 4 pnc rs.numcells ⋆\n      (cell 4 pq 0 ⋆ (cell 4 pcode rs.longcode ⋆ (Heap ⋆ W))))))))\n    (fp_conv (by unfold RefV RefineMem; ac_rfl) hm5)\n  have hm8 : s.dmem =⋆ RefV S ctx rs.lab rs.ptn rs.active ⋆ (RefQ S ctx st pre nsp chain ⋆\n      (Owned 8 r ⋆ (Reserve (176 + dR) r ⋆ (Owned 96 (r + 8) ⋆ (cell 4 pnc rs.numcells ⋆\n        (cell 4 pq 0 ⋆ (cell 4 pcode rs.longcode ⋆ (Heap ⋆ W)))))))) := fp_conv (by ac_rfl) hm7\n',
    '  rw [← hrs] at hm5 hsi ⊢\n  have hm7 := dargs_owned (r := r) (F := Owned 8 r ⋆ (Reserve (176 + refineSgD) r ⋆\n    (RefV S ctx rs.lab rs.ptn rs.active ⋆ (RefQ S ctx st pre nsp chain ⋆ (cell 4 pnc rs.numcells ⋆\n      (cell 4 pq 0 ⋆ (cell 4 pcode rs.longcode ⋆ (Heap ⋆ W))))))))\n    (fp_conv (by unfold RefV RefineMemS; ac_rfl) hm5)\n  have hm8 : s.dmem =⋆ RefV S ctx rs.lab rs.ptn rs.active ⋆ (RefQ S ctx st pre nsp chain ⋆\n      (Owned 8 r ⋆ (Reserve (176 + refineSgD) r ⋆ (Owned 96 (r + 8) ⋆ (cell 4 pnc rs.numcells ⋆\n        (cell 4 pq 0 ⋆ (cell 4 pcode rs.longcode ⋆ (Heap ⋆ W)))))))) := fp_conv (by ac_rfl) hm7\n'),
  ],
+ 'Track4.Fn.Search.Firstpath.LeafB': [
+  ('import Track4.Sp.Fn.Search.Firstpath.LeafA\n\n',
+   'import Track4.Sp.Fn.Search.Firstpath.LeafA\nimport Track4.Sp.Fn.Search.PruneAvx\n\n'),
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafC': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafD': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafE': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafG': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafH': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafI': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
+ 'Track4.Fn.Search.Firstpath.LeafJ': [
+  ('attribute [local instance] chunk020_layout\nuse_prune_avx\n\n',
+   'attribute [local instance] chunk020_layout\nuse_sp_prune_avx\n\n'),
+ ],
  'Track4.Fn.Search.Firstpath.LeafM': [
   ("    LeafObl dR G S level := by\n  intro E st nc chain0 O R s os Gp hD hD' _ hrdi _ hrdx h1 hln _ _ hncv hA hT hNK\n  obtain ⟨b, chain, nd, hnd, hok, htk, hB, hsv, -, -, hv08, -, -, -, -, hrsp, hdf, -, hr13, -,\n",
    "    LeafObl dR G S level := by\n  intro E st nc chain0 O R s os Gp hD hD' _ hrdi _ hrdx h1 hln hnok _ hncv hA hT hNK\n  obtain ⟨b, chain, nd, hnd, hok, htk, hB, hsv, -, -, hv08, -, -, -, -, hrsp, hdf, -, hr13, -,\n"),
