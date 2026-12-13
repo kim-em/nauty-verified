@@ -35,7 +35,7 @@ branch that discharges the site.
 | nauty 0x404b95 | newgroup | `doschreier` (`jne` at 0x404634) | `b .doschreier = 0` (`hds`) | `Track4.Fn.NautyBody.g473_514` (Fn/Nauty/Root1.lean) | segment proved; nauty contract pending |
 | nauty 0x4045f5 | dispatch init | `dispatch.init != NULL` (`je` at 0x4045c1 to 0x404b08) | `b .dInit = 0` (`hdi`) | `Track4.Fn.NautyBody.g473_514` (Fn/Nauty/Root1.lean) | segment proved; nauty contract pending |
 | nauty 0x404946, 0x40495b | freeschreier, schreier_freedyn | `doschreier` | as above | nauty contract | pending |
-| othernode0 0x4028d3 | pruneset | `doschreier` (a static copied from the option) | nauty statics `doschreier = 0` (search precondition) | othernode0 contract | pending |
+| othernode0 0x4028d3 | pruneset | `doschreier` (`je` at 0x4028a9 taken) | `bssOf … .doschreier = 0` | `Track4.Search.Othernode.oseg_ds` (Fn/Search/Othernode/ChildI.lean), used by `olp_proc` | segment proved; othernode0 contract pending |
 | othernode0 0x402d22, 0x402f74 | addgenerator | `doschreier` | as above | othernode0 contract | pending |
 | othernode0 0x402d01, 0x402f4c | writeperm | `writeautoms` | `options.writeautoms = FALSE` → static | othernode0 contract | pending |
 | firstpathnode0 0x403581, 0x4033fa | writemarker, userlevelproc | `domarkers`, `userlevelproc != NULL` | `bssOf … .domarkers = 0`, `.userlevelproc = 0` | `Track4.Search.Firstpath.seg_t2` (Fn/Search/Firstpath/Tail2.lean), reached through `tail_proc` and `body_first` | done: composed in `body_first_full` (Fn/Search/Firstpath/LeafM.lean) |
