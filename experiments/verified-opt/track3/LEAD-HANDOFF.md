@@ -15,10 +15,7 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 | 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | passed, 38398 (`check_trust4.log`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
 
 - Iterations 2 and 3 were accepted by the coordinator, and iteration 2 is in the benchmark.
-- Iteration 4's check_trust passed and was reported to the coordinator. (Old note: the coordinator wanted to hear when it passed, then benchmarks 3 and 4 together. **First action:** read the tail of `check_trust4.log`. If it passes:
-  - add the TRUST row (as for iterations 2 and 3);
-  - commit;
-  - report to the coordinator: ELF path/sha, log, constant count and axioms, 149/149 (checked at `cb2050e0`), counts as above, and the empty `git diff a7c25255 -- '…/Track4/Statement*' '…/Track4/Final'`. The coordinator requires that diff to be empty in every iteration report.
+- Iteration 4's check_trust passed (38398 constants, standard axioms) and was reported to the coordinator, who benchmarks 3 and 4 together. **First action now:** land iteration 5 (§4).
 - Every iteration so far: outcheck 149/149, decoder check 0 disagreements, random differential tests identical.
 
 ## 2. Iteration loop used here (worked well; reuse)
