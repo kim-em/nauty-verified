@@ -19,7 +19,8 @@ struct `nv_sg_arg`.
   cells (the first run `runD`, the three-way insertion `minD` and the installation
   of the fragments `installD`, with `startsD`, `fragLoopD` and `runLoopD`), then
   `nv_sg_arg.init = 0`; otherwise `nv_sg_arg.init = 1`;
-- `tail`: the stores of the arguments into `nv_sg_arg`, `callPure` (the call of
+- `tail`: the stores of the arguments into `nv_sg_arg`, `activeLoop` (each word of
+  `active` stored back to itself, so it holds plain bytes), `callPure` (the call of
   `refine_sg_pure`), `copyBack` (`*numcells` and the two mark stamps from the
   struct) and the final code.
 -/
@@ -619,6 +620,16 @@ abbrev dist : statement :=
                 (sk (.Sassign (nvf id.«init» tint) (ci 0 tint))))))))
       (sk (.Sassign (nvf id.«init» tint) (ci 1 tint)))))
 
+abbrev activeLoop : statement :=
+  (.Sloop
+    (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .Olt (tv id.«i») (tv id.«m») tint) .Sskip .Sbreak))
+      (sk
+        (.Sassign
+          (.Ederef (.Ebinop .Oadd (pv id.«active») (tv id.«i») (tptr tulong)) tulong)
+          (.Ederef (.Ebinop .Oadd (pv id.«active») (tv id.«i») (tptr tulong)) tulong))))
+    (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
+
 abbrev callPure : statement :=
   (.Ssequence
     (sk
@@ -728,7 +739,11 @@ abbrev tail : statement :=
                                                   (.Sassign
                                                     (nvf id.«mv2» tint)
                                                     (.Evar id.«nausparse:vmark2_val» tshort)))
-                                                (.Ssequence callPure copyBack))))))))))))))))))))))))
+                                                (.Ssequence
+                                                  (.Ssequence
+                                                    (sk (.Sset id.«i» (ci 0 tint)))
+                                                    activeLoop)
+                                                  (.Ssequence callPure copyBack)))))))))))))))))))))))))
 
 abbrev body : statement :=
   (.Ssequence

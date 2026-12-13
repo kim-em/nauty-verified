@@ -131,7 +131,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
     intro m' hst
     refine hQ L.b4 L.c4 _ m' S (.inl ⟨rfl, rfl⟩) hok.c4 (hm.sgArg hok (Unch.store hst rfl)) hr
       (((ht.set (x := idOf 726) v726 (by decide)).set (x := idOf 727) v727 (by decide)).set
-        (x := idOf 728) _ (by decide)) hv hb hc (WFrame.sgStore hok hst) (hsg.store hst)
+        (x := idOf 728) _ (by decide)) hv hb hc (WFrame.sgStore hok hst) (hsg.store hst (by decide))
       ((Mem.load_store_same _ _ _ _ _ _ hst).trans rfl) fun x _ hx' _ _ _ _ => ?_
     simp only [distSet, List.mem_cons, List.mem_nil_iff, or_false, not_or] at hx'
     rw [temps_gso _ _ hx'.2.2.2.1, temps_gso _ _ hx'.2.2.1, temps_gso _ _ hx'.2.1]
@@ -170,7 +170,10 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
     wp_step
     refine wp_delAct hok hm1 ht3 (c := t.queue[0]!) (by simp only [Exec.evalExpr, temps_gss]) rfl hq0 ?_
     intro m1 aw hm2 hf1
-    have hsg1 : SgArgOk m1 := hsg0.keep (hf1.keep _ hsg0.valid)
+    have hsg1 : SgArgOk m1 := hsg0.unch hf1.unch (by
+      rintro (h | h)
+      · exact hok.sgw _ h rfl
+      · exact h hsg0.valid)
     let s0 := Hex.GraphIso.Nauty.Sparse.Refinement.distanceStart (.ofGraph G) t
     have hm3 : Mem m1 L G s0 { S0 with aw } := hm2.congr rfl rfl rfl rfl
     have hlq := perm_bound' hv hq0
@@ -302,7 +305,10 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
         · exact absurd h (by decide)
         · exact hok.sgw _ (by simp [Loc.wblocks]) h.symm
         · exact hnv (h ▸ hsg1.valid))
-      have hsg3 : SgArgOk m' := hsg2.keep (hf'.keep _ hsg2.valid)
+      have hsg3 : SgArgOk m' := hsg2.unch hf'.unch (by
+        rintro (h | h)
+        · exact hok'.sgw _ h rfl
+        · exact h hsg2.valid)
       rw [show distRes (.ofGraph G) L.level t = Hex.GraphIso.Nauty.Sparse.Refinement.distance L.level s0
         from if_pos hd] at hQ
       simp only [E0_append]
@@ -310,7 +316,7 @@ theorem wp_dist (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : mem}
         (hsg3.access (by decide) ⟨36, by decide⟩) ?_
       intro m'' hst
       refine hQ b4' c4' le' m'' S'' hor' hn4 (hm'.sgArg hok' (Unch.store hst rfl)) (hr'.repD true) ht'
-        hds.valid hb' hc' (W13.trans (WFrame.sgStore hok hst) (fun z hz => .inl hz) rfl) (hsg3.store hst)
+        hds.valid hb' hc' (W13.trans (WFrame.sgStore hok hst) (fun z hz => .inl hz) rfl) (hsg3.store hst (by decide))
         ((Mem.load_store_same _ _ _ _ _ _ hst).trans rfl) fun x hx hx' hxs h1 h2 h3 => ?_
       rw [ho' x hx h1 h2 h3]
       simp only [distSet, List.mem_cons, List.mem_nil_iff, or_false, not_or] at hx'

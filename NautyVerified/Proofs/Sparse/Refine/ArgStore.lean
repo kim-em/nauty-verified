@@ -79,7 +79,7 @@ theorem SgFieldsAt.store {m m' : mem} {fs : List (Nat × memory_chunk × val)} {
 theorem SgArgOk.access {m : mem} (h : SgArgOk m) {o : Nat} {c : memory_chunk}
     (hhi : o + size_chunk_nat c ≤ 480) (hal : (intOfZ (align_chunk c)) ∣ (o : Int)) :
     Mem.valid_access m c N (zOfInt o) .Writable := by
-  refine ⟨fun z hz => h z ⟨?_, ?_⟩, ?_⟩
+  refine ⟨fun z hz => h.1 z ⟨?_, ?_⟩, ?_⟩
   · have := hz.1
     show intOfZ _ ≤ intOfZ _
     change intOfZ _ ≤ intOfZ _ at this
@@ -95,9 +95,16 @@ theorem SgArgOk.access {m : mem} (h : SgArgOk m) {o : Nat} {c : memory_chunk}
       simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
       rw [hk, Int.mul_comm]⟩
 
-theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Z} {v : val} (h : SgArgOk m)
-    (hst : Mem.store c m N o v = some m') : SgArgOk m' := fun z hz =>
-  Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h z hz)
+/-- A store below the tail keeps `SgArgOk`. -/
+theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Nat} {v : val} (h : SgArgOk m)
+    (hst : Mem.store c m N (zOfInt o) v = some m') (hlo : o + size_chunk_nat c ≤ 148) : SgArgOk m' :=
+  ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => by
+    obtain ⟨x, hx⟩ := h.2 p h1 h2
+    refine ⟨x, ?_⟩
+    rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr ?_))]
+    · exact hx
+    · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega⟩
 
 /-- `nv_sg_arg.f = rhs;` for a field at offset `o` with chunk `c`. -/
 theorem wp_setFieldS {Q : Post} {le : temp_env} {m : mem} {fld : ident}
@@ -134,7 +141,7 @@ theorem wp_setFieldSAcc {Q : Post} {le : temp_env} {m₀ m : mem} {rest : statem
     (hv : Exec.evalExpr sge empty_env le m rhs = some v)
     (hcast : Cfrontend.Cop.sem_cast v (typeof rhs) ty m = some v)
     (hlr : Val.load_result c v = v)
-    (hhi : o + size_chunk_nat c ≤ 480)
+    (hhi : o + size_chunk_nat c ≤ 148)
     (hal : (intOfZ (align_chunk c)) ∣ (o : Int)) (hd : fs.all (SgApart o c) = true)
     (hQ : ∀ m', SgFieldsAt m' ((o, c, v) :: fs) → SgArgOk m' → Unch m₀ m' (· = N) →
       Alloc.KeepA m₀ m' → Wp xi sge sparse.fn.refine_sg rest Q empty_env le m') :
@@ -142,10 +149,10 @@ theorem wp_setFieldSAcc {Q : Post} {le : temp_env} {m₀ m : mem} {rest : statem
       (.Ssequence (sk (.Sassign (.Efield (.Evar id.«nausparse:nv_sg_arg» sgArgTy) fld ty) rhs)) rest)
       Q empty_env le m := by
   wp_step
-  refine wp_setFieldS hl (by omega) hmode hv hcast (hc.access hhi hal) ?_
+  refine wp_setFieldS hl (by omega) hmode hv hcast (hc.access (by omega) hal) ?_
   intro m' hst
   simp only [seqPost, Post.after, E0_append]
-  exact hQ m' (hf.store hst hlr hd) (hc.store hst) (hu.trans (Unch.store hst rfl))
+  exact hQ m' (hf.store hst hlr hd) (hc.store hst hhi) (hu.trans (Unch.store hst rfl))
     (hk.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega)))
 
 /-- A change of `nv_sg_arg` alone is a `WFrame`. -/

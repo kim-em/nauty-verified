@@ -31,6 +31,6 @@ MACROS = [
 PIECES = [
   ('queueLoop', 158), ('dist', 190), ('startLoop', 216), ('distLoop', 272), ('runD', 302),
   ('minD', 342), ('installD', 445), ('startsD', 476), ('fragLoopD', 570), ('runLoopD', 614),
-  ('tail', 695), ('callPure', 788), ('copyBack', 793),
+  ('tail', 695), ('activeLoop', 792), ('callPure', 806), ('copyBack', 811),
 ]
 TOP = 'body'

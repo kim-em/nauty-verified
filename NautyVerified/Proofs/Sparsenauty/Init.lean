@@ -151,8 +151,21 @@ theorem dyn_zero_ne {m : mem} {bp bs : block} {c cap : Nat} {b₀ b : block}
   omega
 
 /-- `nv_sg_arg` is writable in the initial memory. -/
-theorem nsg_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgArgOk m :=
-  Top.globWritableG sparse_ge_eq hm info_nsg
+theorem nsg_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgArgOk m := by
+  refine ⟨Top.globWritableG sparse_ge_eq hm info_nsg, fun o h1 h2 => ⟨Lib.Integers.Int.zero, ?_⟩⟩
+  obtain ⟨v, hv, hi, -, hvol⟩ := Top.var_of_mapG info_nsg
+  have h := (Top.var_initG sparse_ge_eq hm hv hvol).2
+  rw [hi] at h
+  refine h.1 .Mint8unsigned (zOfInt o) ?_ ?_ ⟨zOfInt o, ?_⟩
+  · show intOfZ _ ≤ intOfZ _
+    simp only [intOfZ_zOfInt, intOfZ_Z0]; omega
+  · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ (ZArith.BinInt.Z.add _ _)
+    have e1 : intOfZ (size_chunk .Mint8unsigned) = 1 := rfl
+    simp only [intOfZ_add, intOfZ_zOfInt, intOfZ_Z0, e1]; omega
+  · apply intOfZ_injective
+    simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
+    have e1 : intOfZ (align_chunk .Mint8unsigned) = 1 := rfl
+    rw [e1, Int.one_mul]
 
 /-- nausparse.c's statics in the initial memory. -/
 theorem statics_init {m : mem} (hm : Genv.init_mem sparseProg = some m) :

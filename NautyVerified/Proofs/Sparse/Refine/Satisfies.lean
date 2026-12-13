@@ -264,7 +264,8 @@ theorem refine_sg_satisfies_of (hC : CountPass (xi := xi)) (hP : PureOk xi)
       s1 s2 s3 s4 s5 s6 (hu12.trans (hu3.mono fun z hz => .inl (by rw [hz]; simp [Loc.cblocks, Loc.withScr])))
       (fun z hz => ((hk1 z hz).trans (Keep.unch hu2 fun h => hcp z hz (h ▸ hb2p))).trans (hka3 z))
       (fun z h => hg3 _ (hg2 _ (hg1 _ h)))
-      ((hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)).keep (hka3 _))⟩
+      ((hsg1.unch hu2 (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm)).unch hu3
+        (fun e => hok.sgw _ (by simp [Loc.wblocks]) e.symm))⟩
   · rw [show decide (((Hex.GraphIso.Nauty.Sparse.Refinement.queue active).size : Int) = 0) = false from
       decide_eq_false (by omega)]
     simp (config := {decide := true}) only [Val.of_bool, cop, ite_false]

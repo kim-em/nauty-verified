@@ -39,18 +39,24 @@ def scrGlobals : List block :=
    Block.vmark2, Block.vmark2Sz, Block.nvSgArg]
 
 /-- `nv_sg_arg`'s 480 bytes are writable. -/
-def SgArgOk (m : mem) : Prop :=
+def SgPerm (m : mem) : Prop :=
   Mem.range_perm m Block.nvSgArg (zOfInt 0) (zOfInt 480) .Cur .Writable
 
-theorem SgArgOk.keep {m m' : mem} (h : SgArgOk m) (hk : Keep m m' Block.nvSgArg) : SgArgOk m' :=
-  fun o ho => hk.perm o _ (h o ho)
+/-- The tail of `nv_sg_arg` (bytes 148 to 480: `numcells`, the stamps and `stk`) holds
+plain bytes, which `refine_sg_pure`'s footprint reads: each loads as an `unsigned char`. -/
+def SgPlain (m : mem) : Prop :=
+  ∀ o : Nat, 148 ≤ o → o < 480 → ∃ x, Mem.load .Mint8unsigned m Block.nvSgArg (zOfInt o) = some (.Vint x)
+
+/-- `nv_sg_arg` is writable and its tail plain. -/
+def SgArgOk (m : mem) : Prop := SgPerm m ∧ SgPlain m
 
 theorem SgArgOk.unch {m m' : mem} {S : block → Prop} (h : SgArgOk m) (hu : Unch m m' S)
     (hn : ¬ S Block.nvSgArg) : SgArgOk m' :=
-  h.keep (Keep.unch hu hn)
+  ⟨fun o ho => (Keep.unch hu hn).perm o _ (h.1 o ho),
+    fun o h1 h2 => let ⟨x, hx⟩ := h.2 o h1 h2; ⟨x, (hu.load _ _ _ hn).trans hx⟩⟩
 
 theorem SgArgOk.valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgArg :=
-  Mem.perm_valid_block _ _ _ _ _ (h (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; simp only [intOfZ_zOfInt]; omega,
+  Mem.perm_valid_block _ _ _ _ _ (h.1 (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; simp only [intOfZ_zOfInt]; omega,
     by change intOfZ _ < intOfZ _; simp only [intOfZ_zOfInt]; omega⟩)
 
 /-- The caller's blocks `refine_sg` writes. -/
