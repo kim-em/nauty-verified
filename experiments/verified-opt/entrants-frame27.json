@@ -1,0 +1,54 @@
+{
+ "dense": [
+  {
+   "label": "track1-cellend",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-ce-dense/dense",
+   "build": "opt/track1 @ 6c00f21 (docs 254e75e): c_guard.py ... --build .lake/guard-ce-dense (guard tag ce); cellend: refine keeps each cell's end in the upper half of bucket; copied from that worktree's .lake/guard-ce-dense/, sha256 checked"
+  },
+  {
+   "label": "track1-bcrep",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-br-dense/dense",
+   "build": "frame 22 artifact (opt/track1 @ 3f3fa77)"
+  },
+  {
+   "label": "track2-check21",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check21/external/dense-hybrid",
+   "build": "frame 25 artifact (opt/track2 @ 06927cb)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track1-bcprune",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-ce-sparse/sparse",
+   "build": "opt/track1 @ 6c00f21 (docs 254e75e): c_guard.py --sparse ... --build .lake/guard-ce-sparse (guard tag ce); bcprune: bestcell_sg pruning; copied from that worktree's .lake/guard-ce-sparse/, sha256 checked"
+  },
+  {
+   "label": "track1-sgscan",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-sv-sparse/sparse",
+   "build": "frame 20 artifact (opt/track1 @ 52f342c)"
+  },
+  {
+   "label": "track2-check22",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check22/sparse-external/sparse-hybrid",
+   "build": "frame 26 artifact (opt/track2 @ 88be4ec)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
