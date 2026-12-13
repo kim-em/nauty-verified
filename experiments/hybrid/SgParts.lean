@@ -21,7 +21,7 @@ continuation-passing: from their start, every execution reaches the continuation
 * `part_entry` (in `SgEntry`): entry to `.Lmain` (the prologue and `CELLSTART`);
 * `part_exit` (in `SgExit`): `.Lmain` with the loop condition false, the final `MASH` and the
   epilogue;
-* `part_select`: `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
+* `part_select` (in `SgSelect`): `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
 * `part_hits_triv`, `part_hits_nt`: `.Lm1ok` to `.Lsort`;
 * `part_shellsort`: `.Lsort` to `.Lsorted`;
 * `part_tdiv`, `part_ndiv`: `.Lsorted` (the `MASH` of `hitcells`) through a division back
@@ -97,13 +97,6 @@ theorem hits_bounds (P : Par) (s s2 : St) (hc : Nat) (hW : Wf P s) (hC : Cond P 
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
-
-/-- `.Lmain` with the loop condition true, to `.Lm1ok`: the choice of the splitter,
-    `DELELEMENT`, its `MASH`, `RESETMARKS1`. -/
-theorem part_select {s : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hc : Cond E.P s)
-    (Q : MachineState → Prop)
-    (cont : ∀ d', Sel E (pre E.P s).1 (pre E.P s).2.1 (pre E.P s).2.2 d' → At 94 d' Q) : At 37 d Q := by
-  sorry
 
 /-- `.Lm1ok` to `.Lsort` for a trivial splitter: `RESETMARKS2` and the trivial hit pass. -/
 theorem part_hits_triv {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)

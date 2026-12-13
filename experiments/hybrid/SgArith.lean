@@ -141,4 +141,17 @@ theorem pred32 (c : Nat) (h1 : 1 ≤ c) (h2 : c < 2 ^ 32) :
 theorem toNat_ofNat32' (v : Nat) (h : v < 2 ^ 32) : ((BitVec.ofNat 32 v).toNat : Int) = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
+theorem toNat_ofInt32 (x : Int) : ((BitVec.ofInt 32 x).toNat : Int) = x % 2 ^ 32 := by
+  rw [BitVec.toNat_ofInt, Int.toNat_of_nonneg (by omega)]; rfl
+
+theorem toNat_ofNat32 (x : Nat) (h : x < 2 ^ 32) : ((BitVec.ofNat 32 x).toNat : Int) = x := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
+theorem sw_ofInt32 (x : Int) : (BitVec.ofInt 32 x).setWidth 64 = BitVec.ofNat 64 (x % 2 ^ 32).toNat := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofInt, BitVec.toNat_ofNat]
+  have : (x % 2 ^ 32).toNat < 2 ^ 32 := by omega
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  rfl
+
 end NautyVerified.Hybrid.SgAsm
