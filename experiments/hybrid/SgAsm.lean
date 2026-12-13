@@ -33,7 +33,7 @@ theorem main_step {s s' : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s
   split at hs
   · cases hs
   rename_i s2 hc hh
-  have hb := hits_bounds E.P s s2 hc hW hC hh
+  have hb := hits_bounds E.P s s2 hc hW hC h.vm1_le h.n_lt hh
   refine part_select h hM hW hC Q fun d1 hS => ?_
   cases ht : (pre E.P s).2.1
   · rw [ht] at hS hh hs

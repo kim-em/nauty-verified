@@ -86,12 +86,6 @@ structure Srt (E : Ctx) (triv : Bool) (s : St) (hc : Nat) (d : MachineData) : Pr
 
 /-! ## Model facts the parts share -/
 
-/-- The hit pass leaves at most `n` hit cells, and `hcl` holds `int`s. -/
-theorem hits_bounds (P : Par) (s s2 : St) (hc : Nat) (hW : Wf P s) (hC : Cond P s)
-    (hh : hitsOf P (pre P s).1 (pre P s).2.1 (pre P s).2.2 = some (s2, hc)) :
-    hc ≤ P.n ∧ ∀ i < P.n, I32 (s2.hcl i) := by
-  sorry
-
 /-! ## The part lemmas -/
 
 section

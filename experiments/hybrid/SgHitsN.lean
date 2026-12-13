@@ -71,6 +71,122 @@ theorem pre_ptn (P : Par) (s : St) : (pre P s).2.2.ptn = s.ptn := by
   simp only [pre, hq]
   exact hp
 
+theorem trivHits_hcl (P : Par) : ∀ k p (S : St) hc S2 hc2, trivHits P k p (S, hc) = some (S2, hc2) →
+    (∀ i < k, I32 (S.cst (P.e (p + i)).toNat)) → (∀ i < P.n, I32 (S.hcl i)) → hc ≤ P.n →
+    (∀ i < P.n, I32 (S2.hcl i)) ∧ hc2 ≤ P.n
+  | 0, p, S, hc, S2, hc2, ht, _, hh, hc' => by
+    simp only [trivHits, Option.some.injEq, Prod.mk.injEq] at ht
+    obtain ⟨rfl, rfl⟩ := ht; exact ⟨hh, hc'⟩
+  | k + 1, p, S, hc, S2, hc2, ht, hcs, hh, hc' => by
+    have hcs' : ∀ i < k, I32 (S.cst (P.e (p + 1 + i)).toNat) := fun i hi => by
+      rw [show p + 1 + i = p + (i + 1) by omega]; exact hcs (i + 1) (by omega)
+    have h0 := hcs 0 (by omega)
+    simp only [Nat.add_zero] at h0
+    simp only [trivHits] at ht
+    split at ht
+    · split at ht
+      · refine trivHits_hcl P k _ _ _ _ _ ht hcs' ?_ (by omega)
+        intro i hi; simp only [upd]; split
+        · exact h0
+        · exact hh i hi
+      · cases ht
+    · exact trivHits_hcl P k _ _ _ _ _ ht hcs' hh hc'
+
+theorem rowHits_hcl (P : Par) : ∀ k p (S : St) hc S2 hc2, rowHits P k p (S, hc) = some (S2, hc2) →
+    (∀ i < k, I32 (S.cst (P.e (p + i)).toNat)) → (∀ i < P.n, I32 (S.hcl i)) → hc ≤ P.n →
+    (∀ i < P.n, I32 (S2.hcl i)) ∧ hc2 ≤ P.n
+  | 0, p, S, hc, S2, hc2, ht, _, hh, hc' => by
+    simp only [rowHits, Option.some.injEq, Prod.mk.injEq] at ht
+    obtain ⟨rfl, rfl⟩ := ht; exact ⟨hh, hc'⟩
+  | k + 1, p, S, hc, S2, hc2, ht, hcs, hh, hc' => by
+    have hcs' : ∀ i < k, I32 (S.cst (P.e (p + 1 + i)).toNat) := fun i hi => by
+      rw [show p + 1 + i = p + (i + 1) by omega]; exact hcs (i + 1) (by omega)
+    have h0 := hcs 0 (by omega)
+    simp only [Nat.add_zero] at h0
+    simp only [rowHits] at ht
+    split at ht
+    · exact rowHits_hcl P k _ _ _ _ _ ht hcs' hh hc'
+    · split at ht
+      · split at ht
+        · refine rowHits_hcl P k _ _ _ _ _ ht hcs' ?_ (by omega)
+          intro i hi; simp only [upd]; split
+          · exact h0
+          · exact hh i hi
+        · cases ht
+      · exact rowHits_hcl P k _ _ _ _ _ ht hcs' hh hc'
+
+theorem cellHits_hcl (P : Par) (hP : P.n ≤ P.vm1sz) (hn : P.n < 2 ^ 31) (hrows : ∀ x < P.n, ∀ p < (P.d x).toNat,
+      0 ≤ P.e (P.v x + p) ∧ P.e (P.v x + p) < P.n) :
+    ∀ f i (S : St) hc S2 hc2, cellHits P f i (S, hc) = some (S2, hc2) → i < P.n → i + f ≤ P.n →
+    I16 S.mv1 → (∀ i < P.vm1sz, I16 (S.vm1 i)) → (∀ i < P.n, 0 ≤ S.lab i ∧ S.lab i < P.n) →
+    (∀ j < P.n, 0 ≤ S.cst j ∧ S.cst j ≤ P.n) → (∀ i < P.n, I32 (S.hcl i)) → hc ≤ P.n →
+    (∀ i < P.n, I32 (S2.hcl i)) ∧ hc2 ≤ P.n
+  | 0, i, S, hc, S2, hc2, ht, _, _, _, _, _, _, hh, hc' => by
+    simp only [cellHits, Option.some.injEq, Prod.mk.injEq] at ht
+    obtain ⟨rfl, rfl⟩ := ht; exact ⟨hh, hc'⟩
+  | f + 1, i, S, hc, S2, hc2, ht, hi, hif, hm, hv, hl, hcs, hh, hc' => by
+    simp only [cellHits] at ht
+    split at ht
+    · cases ht
+    · rename_i st hr
+      obtain ⟨S1, hc1⟩ := st
+      obtain ⟨e1, -, e3, e4, -, -, e7, e8⟩ := rowHits_same P hP _ _ _ _ _ _ hr hm hv hc'
+      obtain ⟨l0, l1⟩ := hl i hi
+      have hx : (S.lab i).toNat < P.n := by omega
+      obtain ⟨g1, g2⟩ := rowHits_hcl P _ _ _ _ _ _ hr (fun p hp => by
+        obtain ⟨a0, a1⟩ := hrows _ hx p hp
+        obtain ⟨b0, b1⟩ := hcs _ (by omega : (P.e (P.v (S.lab i).toNat + p)).toNat < P.n)
+        constructor <;> omega) hh hc'
+      split at ht
+      · by_cases hi1 : i + 1 < P.n
+        · exact cellHits_hcl P hP hn hrows f _ _ _ _ _ ht hi1 (by omega) (by rw [e4]; exact hm) e7
+            (by rw [e1]; exact hl) (by rw [e3]; exact hcs) g1 g2
+        · have hf : f = 0 := by omega
+          subst hf
+          simp only [cellHits, Option.some.injEq, Prod.mk.injEq] at ht
+          obtain ⟨rfl, rfl⟩ := ht; exact ⟨g1, g2⟩
+      · simp only [Option.some.injEq, Prod.mk.injEq] at ht
+        obtain ⟨rfl, rfl⟩ := ht
+        exact ⟨g1, g2⟩
+
+theorem pre_hcl (P : Par) (s : St) : (pre P s).2.2.hcl = s.hcl := by
+  have hp : (pick P s).2.2.hcl = s.hcl := by unfold pick; split <;> rfl
+  generalize hq : pick P s = q at hp
+  obtain ⟨c, t, s1⟩ := q
+  simp only [pre, hq]
+  exact hp
+
+/-- The hit pass leaves at most `n` hit cells, and `hcl` holds `int`s. -/
+theorem hits_bounds (P : Par) (s s2 : St) (hc : Nat) (hW : Wf P s) (hC : Cond P s) (hP : P.n ≤ P.vm1sz) (hn : P.n < 2 ^ 31)
+    (hh : hitsOf P (pre P s).1 (pre P s).2.1 (pre P s).2.2 = some (s2, hc)) :
+    hc ≤ P.n ∧ ∀ i < P.n, I32 (s2.hcl i) := by
+  obtain ⟨hlab, hcst, -, -, hmv1, hvm1⟩ := pre_facts P s hW.rng hW.mv1
+  have hhcl := pre_hcl P s
+  have hisp : (pre P s).1 < P.n := by
+    have hq : pre P s = ((pick P s).1, (pre P s).2) := by
+      unfold pre; generalize pick P s = q; obtain ⟨_, _, _⟩ := q; rfl
+    rw [hq]
+    exact (pick_facts P s hW hC.1 (c := (pick P s).1) (triv := (pick P s).2.1) (s1 := (pick P s).2.2) rfl).1
+  generalize (pre P s).1 = isp at hh hisp
+  generalize (pre P s).2.1 = triv at hh
+  generalize hs1 : (pre P s).2.2 = s1 at hh hlab hcst hmv1 hvm1 hhcl
+  have hcs : ∀ j < P.n, I32 (s1.cst j) := fun j hj => by
+    obtain ⟨a, b⟩ := hW.cst j hj; rw [hcst]; constructor <;> omega
+  have hr : ∀ i < P.n, I32 (s1.hcl i) := by rw [hhcl]; exact hW.rng.hcl
+  cases triv
+  · simp only [hitsOf, Bool.false_eq_true, ↓reduceIte] at hh
+    obtain ⟨g1, g2⟩ := cellHits_hcl P hP hn (fun x hx => (hW.rows x hx).2) _ _ _ _ _ _ hh hisp (by omega)
+      (by constructor <;> omega) hvm1 (by rw [hlab]; exact hW.lab) (by rw [hcst]; exact hW.cst) hr (by omega)
+    exact ⟨g2, g1⟩
+  · simp only [hitsOf, ↓reduceIte] at hh
+    obtain ⟨l0, l1⟩ := hW.lab isp hisp
+    rw [← hlab] at l0 l1
+    have hx : (s1.lab isp).toNat < P.n := by omega
+    obtain ⟨g1, g2⟩ := trivHits_hcl P _ _ _ _ _ _ hh (fun p hp => by
+      obtain ⟨a0, a1⟩ := (hW.rows _ hx).2 p hp
+      exact hcs _ (by omega)) hr (by omega)
+    exact ⟨g2, g1⟩
+
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
