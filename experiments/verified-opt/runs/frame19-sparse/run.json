@@ -1,0 +1,86 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "sparse",
+  "rounds": 10,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 59,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "59": 0.0619
+    },
+    "host_mean": 0.3861,
+    "loadavg": [
+      66.16,
+      65.68,
+      74.88
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "59": 0.025
+    },
+    "host_mean": 0.3227,
+    "loadavg": [
+      82.59,
+      71.97,
+      75.33
+    ]
+  },
+  "started": "2026-12-13T06:38:14Z",
+  "seconds": 198.8,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "d6dcfcf49486904ab17f620a74fe99adb8af6483",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track1-sgloops",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-sl-sparse/sparse",
+      "build": "opt/track1 @ f4947aa: c_guard.py --sparse ... --build .lake/guard-sl-sparse; ELF copied from that worktree's .lake/guard-sl-sparse/sparse, sha256 checked (64-byte function alignment + sgloops)",
+      "sha256": "1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00"
+    },
+    {
+      "label": "track1-aligned",
+      "role": "track1-baseline",
+      "path": ".lake/verified-opt/track1-al-sparse/sparse",
+      "build": "opt/track1 @ f4947aa: c_guard.py --sparse ... --build .lake/guard-al-sparse; ELF copied from that worktree's .lake/guard-al-sparse/sparse, sha256 checked (frame 18 verified-I/O build with 64-byte function alignment only)",
+      "sha256": "f4066aae4781dbb16956c9eea119948ca3ec5e51bf553217005be71d803a4ae4"
+    },
+    {
+      "label": "track1-verified-io",
+      "role": "track1-previous",
+      "path": ".lake/verified-opt/track1-io2-sparse/sparse",
+      "build": "frame 18 artifact (opt/track1 @ 7028b25)",
+      "sha256": "fb8a15b560c87b653c1a4076860e7a7d4e33646f7fc4218434be661a0d145288"
+    },
+    {
+      "label": "track2-hybrid-rebase",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+      "build": "frame 14 artifact (opt/track2 @ f940aa3; old unbuffered io_stdio.c)",
+      "sha256": "972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/sparse",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875"
+    }
+  ],
+  "failure": null
+}

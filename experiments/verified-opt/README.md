@@ -444,6 +444,50 @@ On sparse, the verified I/O costs about 1% by geomean. That is recorded as a reg
 
 **Host load.** Before starting, `ps` showed a few Lean builds using about 8 of the 192 CPUs. Dense ran on CPU 71 (1.5% busy before, 19.5% after) and sparse on CPU 102 (7% before, 13% after). The load average was 73–111. The paired ratios held: the frame-16 builds against track 4 are 1.089× dense and 0.767× sparse, against 1.088× and 0.768× in frame 16.
 
+### Frame 19 (dense and sparse): track 1 64-byte function alignment + sgloops
+
+**From this frame on, function alignment removes the code-layout noise.**
+- **How:** track 1's `scripts/align_functions.py` rewrites each function's `.align 16` to `.align 64` in the printed assembly (76 functions).
+- **Why it is proof-neutral:** the padding sits between functions and is never executed, and the proved `asm.json` is unchanged. The aligned-only builds have `asm.json` byte-identical to frame 18. The rewrite is part of the trusted printing/assembly step.
+- **What it fixes:** functions keep their cache-line offset when other code changes size. That removes the layout swings seen in frames 16 and 18, so later deltas measure code changes rather than layout.
+
+The builds are from opt/track1 @ f4947aa, and both guards for each variant passed.
+- **sgloops:** counted loops become do-whiles, with locally copied marks, in the sparse search helpers (`isautom_sg`, `cheapautom`, `trivhits`, `bestcell_sg_count`). Dense shares only the `cheapautom` change.
+- **Aligned-only baselines:** the frame-18 program with alignment only. They are drawn as extra light-blue curves, so the frame separates alignment from sgloops.
+
+| Build | sha256 | Guard log (opt-track1) |
+|---|---|---|
+| dense, aligned + sgloops | `9818a68368e42b5f6a6c047bfb1718ec172b9c6423ad2a52daa69143f1532eb9` | `.lake/guard-sl-dense.log` 68804–68807 |
+| dense, aligned only | `adfda4391aad88bf181feae06d18be3fc15239f582f57432c1b3ff0044122977` | `.lake/guard-al-dense.log` 68796–68799 |
+| sparse, aligned + sgloops | `1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00` | `.lake/guard-sl-sparse.log` 70679–70682 |
+| sparse, aligned only | `f4066aae4781dbb16956c9eea119948ca3ec5e51bf553217005be71d803a4ae4` | `.lake/guard-al-sparse.log` 70693–70696 |
+
+All four logs show only [propext, Classical.choice, Quot.sound], then "Full C proof passed" and "aligned 76 functions to 64 bytes".
+
+**Run.** Each run has 5 entrants and 10 rounds: [runs/frame19-dense](runs/frame19-dense) and [runs/frame19-sparse](runs/frame19-sparse). Every output matched the expected output.
+
+| Dense entrant | Total of medians | vs track 4 (geomean, total) | vs aligned only (geomean, total) | vs frame 18 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 frame 17 (trusted io_fast) | 8.67 s | 1.342×, 1.610× | — | — |
+| track 1 frame 18 (unaligned) | 10.28 s | 1.113×, 1.359× | — | 1 |
+| track 1 aligned + sgloops | 10.38 s | 1.100×, 1.346× | 1.001×, 1.002× | **0.989×, 0.990×** |
+| track 1 aligned only | 10.40 s | 1.100×, 1.343× | 1 | 0.988×, 0.988× |
+| track 4 | 13.96 s | 1 | — | — |
+
+| Sparse entrant | Total of medians | vs track 4 (geomean, total) | vs aligned only (geomean, total) | vs frame 18 (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 1 aligned + sgloops | 3.43 s | 0.764×, 0.833× | 1.006×, 1.028× | 1.015×, 1.032× |
+| track 1 aligned only | 3.53 s | 0.760×, 0.810× | 1 | 1.009×, 1.004× |
+| track 1 frame 18 (unaligned) | 3.54 s | 0.753×, 0.806× | — | 1 |
+| track 2 frame 14 (old I/O) | 5.16 s | 0.567×, 0.554× | — | — |
+| track 4 | 2.86 s | 1 | — | — |
+
+**Dense is a regression, and it is kept.** Alignment alone costs 1.2%, because frame 18's unaligned layout happened to be favourable. The `cheapautom` change is neutral.
+
+On sparse, alignment and sgloops each add about 1% by geomean, and sgloops adds 2.8% on total time.
+
+**Host load.** Before starting, `ps` showed a few Lean builds and a mutation checker, using about 8 of the 192 CPUs. Dense ran on CPU 37 (17% busy before, 7% after) and sparse on CPU 59 (6% before, 2.5% after). The load average was 64–83. The paired ratios held: frame 18 against track 4 is 1.113× dense and 0.753× sparse, against 1.114× and 0.759× in frame 18.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

@@ -1,0 +1,86 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 10,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 37,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "37": 0.1667
+    },
+    "host_mean": 0.2563,
+    "loadavg": [
+      77.64,
+      76.81,
+      83.16
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "37": 0.0704
+    },
+    "host_mean": 0.3788,
+    "loadavg": [
+      63.61,
+      65.2,
+      74.83
+    ]
+  },
+  "started": "2026-12-13T06:29:01Z",
+  "seconds": 545.7,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "d6dcfcf49486904ab17f620a74fe99adb8af6483",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track1-sgloops",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-sl-dense/dense",
+      "build": "opt/track1 @ f4947aa: c_guard.py ... --build .lake/guard-sl-dense; ELF copied from that worktree's .lake/guard-sl-dense/dense, sha256 checked (64-byte function alignment + cheapautom do-while change)",
+      "sha256": "9818a68368e42b5f6a6c047bfb1718ec172b9c6423ad2a52daa69143f1532eb9"
+    },
+    {
+      "label": "track1-aligned",
+      "role": "track1-baseline",
+      "path": ".lake/verified-opt/track1-al-dense/dense",
+      "build": "opt/track1 @ f4947aa: c_guard.py ... --build .lake/guard-al-dense; ELF copied from that worktree's .lake/guard-al-dense/dense, sha256 checked (frame 18 verified-I/O build with 64-byte function alignment only)",
+      "sha256": "adfda4391aad88bf181feae06d18be3fc15239f582f57432c1b3ff0044122977"
+    },
+    {
+      "label": "track1-verified-io",
+      "role": "track1-previous",
+      "path": ".lake/verified-opt/track1-io2-dense/dense",
+      "build": "frame 18 artifact (opt/track1 @ 7028b25)",
+      "sha256": "9b40f85bcf6f73fa531280947d3be6c4b5dd243cc170a7aeac1128d795eef781"
+    },
+    {
+      "label": "track2-hybrid-clist-io",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check15/dense-hybrid",
+      "build": "frame 17 artifact (opt/track2 @ 1b6ea6b; trusted io_fast)",
+      "sha256": "f321619d19c853cd5f1712281eb22906f0256919cf7a9ec5fa574cbf790d5d7d"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    }
+  ],
+  "failure": null
+}

@@ -110,6 +110,13 @@
       "Track 1: clist + zero fill + verified I/O (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 1.114x, total-time ratio 1.357x; vs frame 16 (trusted io_fast) 1.022x, 1.020x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.96 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "19": [
+      "Track 2: clist + io_fast, Kraken refine_cells: 149/149 solved; vs track 4 geomean speedup 1.342x, total-time ratio 1.610x; vs track 1 sgloops 1.219x, 1.196x",
+      "Track 1: aligned + sgloops (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 1.100x, total-time ratio 1.346x; vs aligned only 1.001x, 1.002x; vs frame 18 0.989x, 0.990x",
+      "Track 1: frame 18 aligned only: 149/149 solved; vs track 4 geomean speedup 1.100x, total-time ratio 1.343x; vs frame 18 unaligned 0.988x, 0.988x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 13.96 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -222,6 +229,13 @@
       "Track 2: trio build + Kraken nextelement (old I/O): 149/149 solved; vs track 4 geomean speedup 0.571x, total-time ratio 0.558x; vs track 1 verified I/O 0.753x, 0.687x",
       "Track 1: trio + zero fill + verified I/O (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.759x, total-time ratio 0.812x; vs frame 16 (trusted io_fast) 0.989x, 0.998x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 3.00 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "19": [
+      "Track 2: trio + Kraken nextelement (old I/O): 149/149 solved; vs track 4 geomean speedup 0.567x, total-time ratio 0.554x; vs track 1 sgloops 0.742x, 0.666x",
+      "Track 1: aligned + sgloops (CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.764x, total-time ratio 0.833x; vs aligned only 1.006x, 1.028x; vs frame 18 1.015x, 1.032x",
+      "Track 1: frame 18 aligned only: 149/149 solved; vs track 4 geomean speedup 0.760x, total-time ratio 0.810x; vs frame 18 unaligned 1.009x, 1.004x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.86 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ]
   }

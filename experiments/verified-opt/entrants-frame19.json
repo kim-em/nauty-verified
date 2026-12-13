@@ -1,0 +1,66 @@
+{
+ "dense": [
+  {
+   "label": "track1-sgloops",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-sl-dense/dense",
+   "build": "opt/track1 @ f4947aa: c_guard.py ... --build .lake/guard-sl-dense; ELF copied from that worktree's .lake/guard-sl-dense/dense, sha256 checked (64-byte function alignment + cheapautom do-while change)"
+  },
+  {
+   "label": "track1-aligned",
+   "role": "track1-baseline",
+   "path": ".lake/verified-opt/track1-al-dense/dense",
+   "build": "opt/track1 @ f4947aa: c_guard.py ... --build .lake/guard-al-dense; ELF copied from that worktree's .lake/guard-al-dense/dense, sha256 checked (frame 18 verified-I/O build with 64-byte function alignment only)"
+  },
+  {
+   "label": "track1-verified-io",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-io2-dense/dense",
+   "build": "frame 18 artifact (opt/track1 @ 7028b25)"
+  },
+  {
+   "label": "track2-hybrid-clist-io",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check15/dense-hybrid",
+   "build": "frame 17 artifact (opt/track2 @ 1b6ea6b; trusted io_fast)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track1-sgloops",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-sl-sparse/sparse",
+   "build": "opt/track1 @ f4947aa: c_guard.py --sparse ... --build .lake/guard-sl-sparse; ELF copied from that worktree's .lake/guard-sl-sparse/sparse, sha256 checked (64-byte function alignment + sgloops)"
+  },
+  {
+   "label": "track1-aligned",
+   "role": "track1-baseline",
+   "path": ".lake/verified-opt/track1-al-sparse/sparse",
+   "build": "opt/track1 @ f4947aa: c_guard.py --sparse ... --build .lake/guard-al-sparse; ELF copied from that worktree's .lake/guard-al-sparse/sparse, sha256 checked (frame 18 verified-I/O build with 64-byte function alignment only)"
+  },
+  {
+   "label": "track1-verified-io",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-io2-sparse/sparse",
+   "build": "frame 18 artifact (opt/track1 @ 7028b25)"
+  },
+  {
+   "label": "track2-hybrid-rebase",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-rebase/sparse-external/sparse-hybrid",
+   "build": "frame 14 artifact (opt/track2 @ f940aa3; old unbuffered io_stdio.c)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}

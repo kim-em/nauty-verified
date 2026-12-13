@@ -2878,6 +2878,279 @@
      "cause": "cost of the verified nv_io.c parsing/formatting over the trusted io_fast (small)"
     }
    }
+  },
+  {
+   "id": "19",
+   "title": "Frame 19, track 1 aligned + sgloops",
+   "runs": {
+    "dense": "runs/frame19-dense",
+    "sparse": "runs/frame19-sparse"
+   },
+   "artifact": {
+    "dense": "track 1 aligned + sgloops 9818a68368e4…2eb9, aligned only adfda4391aad…2977 (f4947aa); frame 18 9b40f85bcf6f…ef781; track 2 frame 17 (io_fast)",
+    "sparse": "track 1 aligned + sgloops 1d872730f7e4…8f00, aligned only f4066aae4781…ae4 (f4947aa); frame 18 fb8a15b560c8…5288; track 2 frame 14 (old I/O)"
+   },
+   "theorem": {
+    "dense": "track 1: Optimization.Candidate.Correct (byte-level); track 2: Hybrid.densenauty_track2; track 4: proof pending",
+    "sparse": "track 1: Optimization.SparseCandidate.Correct (byte-level); track 2: Hybrid.Sparse.sparsenauty_track2; track 4: proof pending"
+   },
+   "audit": {
+    "dense": "both track 1 guards passed; axioms [propext, Classical.choice, Quot.sound]",
+    "sparse": "both track 1 guards passed; axioms [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "dense": {
+     "track1": {
+      "alignment": "scripts/align_functions.py rewrites each function's '.text' + '.align 16' to '.align 64' in the printed .s (guard log: 'aligned 76 functions to 64 bytes'); the padding is between functions and never executed, and asm.json (what the theorem is about) is unchanged; the rewrite is part of the trusted printing/assembly step",
+      "branch": "opt/track1",
+      "commit": "f4947aa",
+      "command": "c_guard.py ... --build .lake/guard-sl-dense",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-sl-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-sl-dense.log lines 68804-68807",
+      "artifacts_sha256": {
+       "asm.json": "c46cd270b5f18d25974226c43714b8070e75d9efea3821359b9c2d579539fd75",
+       "names.json": "87cb974759b02a2e537acc6a0e9a987ce0e70d38d1525ccca4e9bae3ed296887",
+       "dense.s": "f125717ad097088ae01d1fbaec9711267ce148dbd061eeb38369d90ec668b436",
+       "dense": "9818a68368e42b5f6a6c047bfb1718ec172b9c6423ad2a52daa69143f1532eb9"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-sl-dense/ into .lake/verified-opt/track1-sl-dense/; hash checked",
+      "change": "sgloops/clistca: cheapautom counted loop as a do-while (the only change dense shares with sgloops), plus 64-byte function alignment"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "1b6ea6b",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check15 (log .lake/t2-check15.log)",
+      "composition": "track 1 clist C with clist's whole nontrivial pass replaced by the Kraken-proved refine_cells assembly, plus the Kraken nextelement leaf",
+      "trusted_io": "c/harness/io_stdio.c sha256 999eefbebeacb444adc8c5a530e76a5187b5ff1f6ba8561c55f816cc4088cf71 (io_fast, identical to opt/track1 2ff48d2)",
+      "zalloc": "c/harness/zalloc.c identical to opt/track1 2ff48d2 (sha256 prefix 8a94975bdce09ecb), i.e. without the frame-16 8-byte zero fill (d6e28e9, prefix e7cb45716aea3220)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 854255 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check15.log lines 205813-205814 and 276976",
+      "sha256sums": "dense-hybrid matches experiments/hybrid/SHA256SUMS @ 1b6ea6b",
+      "artifacts_sha256": {
+       "dense-hybrid": "f321619d19c853cd5f1712281eb22906f0256919cf7a9ec5fa574cbf790d5d7d",
+       "asm.json": "73518085bee2552847af463e298a7ea847e78b7ce19d7db7cd70dcda26249f00",
+       "cells.o": "42ddffe909dffefd7a042a189798bcd27ee413dcc9f42d07e33479bdaee861d5",
+       "dense.o": "673a66c9bd4c77a734fe5dace54334cf7f5fda1e252f4041982b16b54a5031d8",
+       "dense.s": "5627f2f5b7a299a5f698bbf5290a8a0bc47b2866b0146b5ba2cb8d9e26dc3faf",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check15/external/ into .lake/verified-opt/track2-check15/; hash checked",
+      "sparse_note": "the check15 sparse hybrid only re-links; skipped at the coordinator's suggestion"
+     },
+     "track1_aligned_only": {
+      "alignment": "scripts/align_functions.py rewrites each function's '.text' + '.align 16' to '.align 64' in the printed .s (guard log: 'aligned 76 functions to 64 bytes'); the padding is between functions and never executed, and asm.json (what the theorem is about) is unchanged; the rewrite is part of the trusted printing/assembly step",
+      "branch": "opt/track1",
+      "commit": "f4947aa",
+      "command": "c_guard.py ... --build .lake/guard-al-dense",
+      "proves": "NautyVerified.Optimization.Candidate.accepted : NautyVerified.Optimization.Candidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-al-dense/dense."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-al-dense.log lines 68796-68799",
+      "artifacts_sha256": {
+       "asm.json": "073277163aaf24e9e595b4b99c78fc0c9a68c40010a71193e8cbeedc297ecadc",
+       "names.json": "87cb974759b02a2e537acc6a0e9a987ce0e70d38d1525ccca4e9bae3ed296887",
+       "dense.s": "418296db7463308735aa071c645402bdb38aa1bd1f8fc44015591e42ae977e4f",
+       "dense": "adfda4391aad88bf181feae06d18be3fc15239f582f57432c1b3ff0044122977"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-al-dense/ into .lake/verified-opt/track1-al-dense/; hash checked",
+      "change": "frame-18 program with 64-byte function alignment only; asm.json identical to frame 18 (073277163aaf…)"
+     }
+    },
+    "sparse": {
+     "track1": {
+      "alignment": "scripts/align_functions.py rewrites each function's '.text' + '.align 16' to '.align 64' in the printed .s (guard log: 'aligned 76 functions to 64 bytes'); the padding is between functions and never executed, and asm.json (what the theorem is about) is unchanged; the rewrite is part of the trusted printing/assembly step",
+      "branch": "opt/track1",
+      "commit": "f4947aa",
+      "command": "c_guard.py --sparse ... --build .lake/guard-sl-sparse",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-sl-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-sl-sparse.log lines 70679-70682",
+      "artifacts_sha256": {
+       "asm.json": "3af8b857ff56fa5ab400aee1d03fa7ea29ddfc12a318151f0fb5f0f9823c59b4",
+       "names.json": "28982e6a294877d64cf9a48ba61a98aa9e5ef4d6420f8b81c837835e32832ca6",
+       "sparse.s": "0379c65663d81a0c551c5cb9b04d24c65997fbfe727b167ed4736c4444d0ce00",
+       "sparse": "1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-sl-sparse/ into .lake/verified-opt/track1-sl-sparse/; hash checked",
+      "change": "sgloops: counted loops as do-whiles and locally copied marks in the sparse search helpers (isautom_sg, cheapautom, trivhits, bestcell_sg_count), plus 64-byte function alignment"
+     },
+     "track2": {
+      "branch": "opt/track2",
+      "commit": "f940aa3",
+      "check": "experiments/hybrid/check.sh, output directory .lake/t2-check14 (log .lake/t2-check14.log)",
+      "audit_output": [
+       "'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "trust check passed: 846787 constants, axioms [propext, Quot.sound, Classical.choice]"
+      ],
+      "audit_output_source": "opt-track2 .lake/t2-check14.log lines 205241-205242 and 276176",
+      "sha256sums": "ELF hashes match experiments/hybrid/SHA256SUMS @ f940aa3",
+      "artifacts_sha256": {
+       "sparse-hybrid": "972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6",
+       "asm.json": "996cbfe08dcf5396974484c8cefe39685b2ce9ef56a2495d817053dcf8dd82a3",
+       "leaf.o": "94f157b37264c3c0a3b7d2499f681ce8cb36000fba78f72cbd5ef4e891369f24",
+       "sparse.o": "f1e0757b5852c39c3d9526810507d20024946957708a7a7f2af825ee2ecf857d",
+       "sparse.s": "64a86a98dfc61144dfc50765f6d0758a1f9ba16afff3f6dfdeaa4c9c4520aa79"
+      },
+      "measured_copy": "copied from opt-track2 .lake/t2-check14/sparse-external/ into .lake/verified-opt/track2-rebase/sparse-external/; hash checked"
+     },
+     "track1_aligned_only": {
+      "alignment": "scripts/align_functions.py rewrites each function's '.text' + '.align 16' to '.align 64' in the printed .s (guard log: 'aligned 76 functions to 64 bytes'); the padding is between functions and never executed, and asm.json (what the theorem is about) is unchanged; the rewrite is part of the trusted printing/assembly step",
+      "branch": "opt/track1",
+      "commit": "f4947aa",
+      "command": "c_guard.py --sparse ... --build .lake/guard-al-sparse",
+      "proves": "NautyVerified.Optimization.SparseCandidate.accepted : NautyVerified.Optimization.SparseCandidate.Correct",
+      "audit_output": [
+       "'candidateCertified' depends on axioms: [propext, Classical.choice, Quot.sound]",
+       "Full C proof passed for this sparse compiler input.",
+       "aligned 76 functions to 64 bytes",
+       "Built .lake/guard-al-sparse/sparse."
+      ],
+      "audit_output_source": "opt-track1 .lake/guard-al-sparse.log lines 70693-70696",
+      "artifacts_sha256": {
+       "asm.json": "fdda189a6d8414c3204ebde7e0a2a7456d190f7c836e0443747a77a39fe1b0c6",
+       "names.json": "241072ed0bc06561eaaed064e2f19e3c3a3f1a69a99faf127ef02846f82743ca",
+       "sparse.s": "58a253aa08da281f65d6e29f77aa193ad7a5fd0fb9583b3494aa66b7a1ddf216",
+       "sparse": "f4066aae4781dbb16956c9eea119948ca3ec5e51bf553217005be71d803a4ae4"
+      },
+      "measured_copy": "copied from opt-track1 .lake/guard-al-sparse/ into .lake/verified-opt/track1-al-sparse/; hash checked",
+      "change": "frame-18 program with 64-byte function alignment only; asm.json identical to frame 18 (fdda189a6d84…)"
+     }
+    }
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track2-hybrid-clist-io",
+     "label": "Track 2: clist + io_fast, Kraken refine_cells",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-sgloops",
+      "label": "track 1 sgloops"
+     },
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track2-hybrid-rebase",
+     "label": "Track 2: trio + Kraken nextelement (old I/O)",
+     "proved": true,
+     "color": "#00b894",
+     "versus": {
+      "entrant": "track1-sgloops",
+      "label": "track 1 sgloops"
+     },
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-sgloops",
+     "label": "Track 1: aligned + sgloops (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-aligned",
+      "label": "aligned only"
+     },
+     "versus2": {
+      "entrant": "track1-verified-io",
+      "label": "frame 18"
+     }
+    },
+    {
+     "entrant": "track1-aligned",
+     "label": "Track 1: frame 18 aligned only",
+     "proved": true,
+     "color": "#9ec5f0",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track1-verified-io",
+      "label": "frame 18 unaligned"
+     }
+    },
+    {
+     "entrant": "track1-sgloops",
+     "label": "Track 1: aligned + sgloops (CompCert4Lean)",
+     "proved": true,
+     "color": "#257de0",
+     "variants": [
+      "sparse"
+     ],
+     "versus": {
+      "entrant": "track1-aligned",
+      "label": "aligned only"
+     },
+     "versus2": {
+      "entrant": "track1-verified-io",
+      "label": "frame 18"
+     }
+    },
+    {
+     "entrant": "track1-aligned",
+     "label": "Track 1: frame 18 aligned only",
+     "proved": true,
+     "color": "#9ec5f0",
+     "variants": [
+      "sparse"
+     ],
+     "versus": {
+      "entrant": "track1-verified-io",
+      "label": "frame 18 unaligned"
+     }
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "From this frame track 1 aligns every function to 64 bytes (scripts/align_functions.py; proof-neutral, asm.json unchanged), which removes the code-layout noise seen in frames 16 and 18; later deltas measure code changes rather than layout. Aligned-only baselines included as extra (light blue) curves to separate alignment from sgloops. Dense: alignment 0.988x / 0.988x vs frame 18; cheapautom (the only sgloops change dense shares) 1.001x / 1.002x vs aligned; net 0.989x / 0.990x vs frame 18 (regression, kept). Sparse: alignment 1.009x / 1.004x; sgloops 1.006x / 1.028x vs aligned; net 1.015x / 1.032x vs frame 18. Runs: runs/frame19-dense and runs/frame19-sparse, 5 entrants, 10 rounds each (rotations of shuffled orders). HexGraphIso samples reused from frame 0. Before starting, ps showed a few Lean builds and a mutation checker (~8 cores) on the 192-CPU host, load average 89. Dense CPU 37: 17% busy before, 7% after; sparse CPU 59: 6% before, 2.5% after; load average 64-83. Track 4 totals 13.96 s dense (frame 18: 13.96 s) and 2.86 s sparse (frame 18: 3.00 s); frame 18 vs track 4 1.113x dense (frame 18: 1.114x), 0.753x sparse (0.759x).",
+   "plot_note": "track 1 aligns functions to 64 bytes from here (proof-neutral), removing layout noise; light blue = aligned only.",
+   "regression": {
+    "dense": {
+     "vs": "frame 18 (verified I/O, unaligned)",
+     "geomean": 0.989,
+     "total_ratio": 0.99,
+     "cause": "64-byte function alignment alone is 0.988x / 0.988x vs frame 18 (frame 18's unaligned layout happened to be favourable); the dense cheapautom change is neutral (1.001x / 1.002x vs aligned only)"
+    }
+   }
   }
  ]
 }
