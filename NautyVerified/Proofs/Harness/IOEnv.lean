@@ -201,7 +201,7 @@ theorem wp_readG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} (
     (he : PTree.get io.idRead e = none)
     (ha : Exec.evalExprlist ge e le m [a] [tlong] = some [.Vlong (packSt pos len lo)])
     (hlo : lo < 2 ^ 32) (hc : Cursor io.ib σ pos len rem) (hx : Consumes x rem rem')
-    (hQ : ∀ t σ' pos' len', inRunS σ t = some σ' → SysOK io.ib io.ib t →
+    (hQ : ∀ t σ' pos' len', inRunS σ t = some σ' → IO.InOnly io.ib t →
       Cursor io.ib σ' pos' len' rem' →
       Q.normal t e (PTree.set tmp (.Vlong (packSt pos' len' (lo32 x))) le) m) :
     Wp Statement.xi ge f (.Scall (some tmp) (.Evar io.idRead (tfun [tlong] tlong)) [a]) Q e le m := by
@@ -225,11 +225,12 @@ theorem wp_readIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
     (hlo : lo < 2 ^ 32) (hc : Cursor io.ib σ pos len rem) (hx : ConsumesL xs rem rem')
     (hxs : xs.length < 2 ^ 31)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
-    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → SysOK io.ib io.ib t →
+    (hQ : ∀ t σ' pos' len' m', inRunS σ t = some σ' → IO.InOnly io.ib t →
       Cursor io.ib σ' pos' len' rem' →
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
         (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
       Unch m m' (· = b) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) →
       Q.normal t e (PTree.set tmp (.Vlong (packSt pos' len' 0)) le) m') :
     Wp Statement.xi ge f (.Scall (some tmp)
       (.Evar io.idReadInts (tfun [tlong, tptr tint, tlong] tlong)) [a1, a2, a3]) Q e le m := by
@@ -240,8 +241,8 @@ theorem wp_readIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : me
       Cfrontend.Ctypes.access_mode])
     ha (by simp [Genv.find_funct, io.funct_readInts]) io.ty_readInts
     ⟨⟨lo, hlo, rfl⟩, hc, hx, hxs, vals, harr⟩ ?_
-  rintro t v m' ⟨σ', pos', len', hr, hok, hc', rfl, harr', hu, hv⟩
-  exact hQ t σ' pos' len' m' hr hok hc' harr' hu hv
+  rintro t v m' ⟨σ', pos', len', hr, hok, hc', rfl, harr', hu, hv, hp⟩
+  exact hQ t σ' pos' len' m' hr hok hc' harr' hu hv hp
 
 end
 

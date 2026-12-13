@@ -69,8 +69,6 @@ kernel_rfl find_dummyfile :
 kernel_rfl find_main : Genv.find_symbol sparseGe.genv_genv sparse.id.main = some Block.main
 kernel_rfl find_sparsenauty :
   Genv.find_symbol sparseGe.genv_genv sparse.id.sparsenauty = some Block.sparsenauty
-kernel_rfl find_nvRead : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_read = some Block.nvRead
-kernel_rfl find_nvWrite : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_write = some Block.nvWrite
 kernel_rfl find_dispatchSparse :
   Genv.find_symbol sparseGe.genv_genv sparse.id.dispatch_sparse = some Block.dispatchSparse
 kernel_rfl funct_sparsenauty :
