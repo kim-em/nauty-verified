@@ -315,3 +315,51 @@ REMAINING (K109; indices 149-267, 296-298; scalar loop 323-332 unreached):
  (G) Sp/Fn/TargetcellSg.lean: sparse_targetcell_sg_spec := targetcell_sg_of_k109 .. (fun os t vs hb hal heq => k109 ..).
 UNREACHED SITES so far: idx 74/89/104/291-fallthrough (alloc_error) p71/p86/p101/p288; idx 122 p109; idx 25 scan_start.
   To do: scalar loop 0x409a58 (idx 323-332) from idx 162 via w34_apart (Overlap.lean).
+=== spTgtF handoff (2026-12-13, near context limit) ===
+Scratch: ~/track4-scratch/spTgt (oleans built through TargetcellSg.Memsets). Logs w/k1.log, w/m1.log, axioms w/axK.lean, w/axM.lean.
+  Contract TargetcellSgC / TArgsS / Lib NOT changed. Both new files appended to ready.log; axioms clean.
+NEW FILES (build, no sorry). Import chain: Scan <- K109 <- Memsets (Memsets also imports Track4.Sp.Fn.Memset).
+ K109.lean: sm_rec (nausparseR.At b in front of TFr(XArgsS (SM ..) F)), x149 (step1, indices 149-162 + 296-298: k=0 -> A 35 with
+   rax32 = n; k>0 -> A 163 with r12=ofInt work3, r9=ofInt work4, rdx=ofNat(4k), rcx=ofNat(k-1), rbx/r13/r8/rbp/r15/r14 kept,
+   dmem/rsp/df kept; jb L409a58 (idx 162 -> scalar loop 323-332) NOT taken, via the apart hyp), w34_small (work3/work4 toNat
+   ≤ 2^47), bestcell_empty, structure S163 t ra G sg L lab ptn labv ptnv level hint M R b bs vs k W1 W2 s (rsp=r-120, df, bsLen,
+   saved, loc, mem: SMem .. W1 W2 s, wb: WB b n, c3/c4: n ≤ work3Sz/work4Sz, k0: 0<k, mi: MI n .. n k W1 W2 (cells n labv ptnv
+   level), nnt: ∀ v<n, W2 v = (cells ..).nntcell[v]!, apart, r13, rbx32=n, r8=work1, rbp=work2, r15=work1+4(n/2), r14_32=k,
+   r12=work3, r9=work4, rdx=ofNat(4k), rcx=ofNat(k-1)),
+   def K163 t ra G sg L lab ptn labv ptnv level hint M R vs snSz sn os P := ∀ b bs k W1 W2 s, S163 .. → b.snworkSz=snSz →
+     b.snwork=sn → Eventually Proc P <<s, A 163>, os, none>,
+   k109_of (hb : TBounds) (heq : targetcell = bestcell) (hK : K163 .. (TGoalS ..)) : K109 .. (TGoalS ..).
+   => step (G) is now: sparse_targetcell_sg_spec := targetcell_sg_of_k109 .. (fun os t vs hb hal heq => k109_of hb heq (K163 proof)).
+ Memsets.lean: H3T cap p k (HITS tail with values < 2^31), hits_open/hits_close, SJR b n k, SJ0 b n k W1 W2,
+   SJ b n k W1 W2 H C := CellsAt 4 work3 H k ⋆ (CellsAt 4 work4 C k ⋆ SJ0 ..), structure WB34 b n,
+   sm_sj (SM -> n≤c3 -> n≤c4 -> 0<k -> k≤n -> WB34 ∧ ∃ H C, (H < 2^31) ∧ SJ ..), sj_sm (SJ -> WB34 -> H bounds -> k≤n -> SM),
+   memset_eqS, tgt170 (A 171 + -32529 = sparseMemset), tgt174 (A 175 + -32544 = sparseMemset),
+   call_memset os d ret p nb Q (rsp%16=8) (df) (hm : dmem =⋆ RetCell ret rsp ⋆ (Owned nb p ⋆ Q)) (rdi=p) (rsi8=0) (rdx.toNat=nb)
+     (hk : ∀ s', rsp' = rsp+8 → df → SavedRegs d s' → dmem' =⋆ Owned 8 rsp ⋆ (Eq ((replicate nb 0).At p) ⋆ Q) → Eventually P <<s',ret>..>),
+   spill4 bs r8 rcx r9 rdx (setW at 56,48,8,40 with toBytes 8 _.toInt), setW8L,
+   p163 (s) (rsp=r-120) (bs.length=72) (hm : dmem =⋆ TFr r bs vs ra Ab) : Eventually step1 (pc = sparseMemset ∧ rsp=r-128 ∧ df ∧
+     dmem =⋆ RetCell (A 171) (r-128) ⋆ (Reserve 24 (r-128) ⋆ Rest r (spill4 bs s.r8 s.rcx s.r9 s.rdx) vs ra Ab) ∧ rdi = s.r9 ∧
+     rsi8 = 0 ∧ rdx = s.rdx ∧ rbx rbp r12 r13 r14 r15 kept) <s, A 163>.
+REMAINING (prove K163; then G):
+ (D') K163 glue at Proc level: from S163: sm_sj on the SM part (TFr(XArgsS (SM..) F) -> TFr(XArgsS (SJ ..) F) via xs_mono-style:
+   the SM is a part of XArgsS; use xs_mono (Alloc2) or TFr.pull (xargs_pullS ..)), then rewrite SJ so Owned(4k) work4 is in front
+   (CellsAt.owned 4 _ C k; frame_gen), seg52 (p163 ..) then call_memset with Q := Reserve 24 (r-128) ⋆ Rest .. (needs RetCell ⋆
+   (Owned ⋆ Q) form: Rest contains XArgsS (Owned ⋆ ...) -- unfold Rest, rewrite with xargs_pullS/ac).  Alignment: rsp = r-128,
+   r%16 = 8 (hal from targetcell_sg_of_k109's hK) -> (r-128)%16 = 8 by bv_omega; NB hal is not in K163/S163: either add it to
+   S163 (it is in hK's binder: thread it through k109_of -- k109_of currently does not take hal; add `(hal : ..)` to k109_of and
+   a field to S163 if needed) .  After memset 1: memory Owned 8 (r-128) ⋆ (Eq zeros.At work4 ⋆ Q): zeros -> CellsAt 4 work4 (0) k
+   via Track4.Sp.CellsAt.zeros (Sp/Lib/Heap.lean: Zeros (k*n) a = CellsAt k a (fun _ => 0) n; Zeros = Eq ((replicate n 0).At a)),
+   ret_sameS-like to get TFr back.  Then a step lemma p171: 171 mov 0x28(%rsp),%rdx (loc_load o:=40, window of spill4 = toBytes 8
+   rdx.toInt -> ofInt_ofBytes_toBytes), 172 xor esi, 173 mov r12,rdi, 174 call (push A 175, tgt174) -- copy p163's tail.
+   Then call_memset again for work3 (Owned(4k) work3 from CellsAt.owned on H).  Callee-saved regs survive via SavedRegs.
+ (E) joins 175-235, (F) argmax 236-259 -> done260 (Top.lean) after sj_sm + close_sm, as in spTgtE's plan. Loads at 175-188:
+   0x8 -> r9 (= work4 spill), 0x30 -> rcx (k-1), 0x38 -> r8 (work1), stores 0x28:=r9, 0x8:=work1+4k, 0x10 (32-bit) := r14d (k),
+   0x18 -> r14 (= L.d via LocOk window 24), store 0x18 := r8 (work1), 0x20 -> r8 (L.e), 0x10 -> r9 BEFORE the 0x10 store (L.v).
+   NB the 0x10/0x18 stores clobber LocOk (v,d spills): TGoalS/done260 need XS-style LocOk? done260 only needs bs.length=72, so fine.
+ (G) Sp/Fn/TargetcellSg.lean as above; axiom audit.
+UNREACHED SITES (added): scalar zero loop 0x409a58 (idx 323-332) from idx 162 `jb` -- x149 (K109.lean) via w34_apart/w34_small.
+--- spTgtF update (final) ---
+ Done the hal fix: S163 now has a first field `hal : t.regs.rsp.toBitVec.toNat % 16 = 8`, and k109_of takes
+ `(hb : TBounds ..) (hal : ..) (heq : ..) (hK : K163 ..)`. So (G) is
+   sparse_targetcell_sg_spec := targetcell_sg_of_k109 .. (fun os t vs hb hal heq => k109_of hb hal heq (k163 ..)).
+ Both K109.lean and Memsets.lean rebuilt with this change (lake build Track4.Sp.Fn.TargetcellSg.Memsets OK, axioms clean).
