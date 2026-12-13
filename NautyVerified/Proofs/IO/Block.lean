@@ -51,9 +51,9 @@ def inRunS (s : InState) (t : trace) : Option InState :=
 /-- The input cursor: `nv_inbuf`'s first `len` bytes are the chunk `cur`,
 the program is at `pos` in it, and the text not yet consumed is the rest of
 `cur` and the chunks `read` has not yet returned (each nonempty, of at most
-`nvCap` bytes). -/
+`nvCap` bytes); every byte of `rem` is below 256. -/
 def Cursor (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) : Prop :=
-  pos ≤ len ∧ len ≤ nvCap ∧ (∀ c ∈ σ.rest, c ≠ [] ∧ c.length ≤ nvCap) ∧
+  pos ≤ len ∧ len ≤ nvCap ∧ (∀ c ∈ σ.rest, c ≠ [] ∧ c.length ≤ nvCap) ∧ (∀ b ∈ rem, b < 256) ∧
     ∃ cur : List Nat, cur.length = len ∧ (∀ i < len, σ.cells ib i = some cur[i]!) ∧
       rem = cur.drop pos ++ σ.rest.flatten
 
@@ -81,6 +81,11 @@ def SysOK (ib ob : ident) (t : trace) : Prop :=
     (name = Statement.nameSyswrite → ∃ len, args = [.EVptr_global ob Ptrofs.zero, .EVlong len] ∧
       0 ≤ longOf len ∧ longOf len ≤ nvCap)
 
+/-- `t` is only volatile loads and `nv_sysread` calls: it writes nothing. -/
+def InOnly (t : trace) : Prop :=
+  ∀ e ∈ (show List event from t), (∃ chunk id ofs ev, e = .Event_vload chunk id ofs ev) ∨
+    ∃ args res, e = .Event_syscall Statement.nameSysread args res
+
 /-- The low 32 bits of a value read, as `(int)` keeps them. -/
 def lo32 (x : Int) : Nat := (x % 2 ^ 32).toNat
 
@@ -91,7 +96,7 @@ def readSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (x : 
     (rem' : List Nat) : FunSpec where
   pre args _ := (∃ lo < 2 ^ 32, args = [.Vlong (packSt pos len lo)]) ∧
     Cursor ib σ pos len rem ∧ Consumes x rem rem'
-  post _ m t v m' := m' = m ∧ ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧
+  post _ m t v m' := m' = m ∧ ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧ InOnly t ∧
     Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' (lo32 x))
 
 /-- `nv_read_ints(st, a, n)` reading `xs` (`n` of them) into the `int`
@@ -103,7 +108,7 @@ def readIntsSpecB (ib : ident) (σ : InState) (pos len : Nat) (rem : List Nat) (
       .Vlong (lr xs.length)]) ∧ Cursor ib σ pos len rem ∧ ConsumesL xs rem rem' ∧
     xs.length < 2 ^ 31 ∧
     ∃ vals, ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) vals xs.length
-  post _ m t v m' := ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧
+  post _ m t v m' := ∃ σ' pos' len', inRunS σ t = some σ' ∧ SysOK ib ib t ∧ InOnly t ∧
     Cursor ib σ' pos' len' rem' ∧ v = .Vlong (packSt pos' len' 0) ∧
     ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
       (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length ∧
