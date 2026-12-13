@@ -11,9 +11,11 @@ otherwise it continues at its fast path (`fast`). This file proves `targetcellCo
 new entry from
 
 * `hguard`: the guard, as an `Eventually` of the dense image's Kraken semantics from the new
-  entry, ending at the old entry or at `fast` (with `GuardMem n M`), `Agree`ing with the entry;
+  entry, ending at the old entry or at `fast` (with `GuardMem n M`, `FastRegs n M`), `Agree`ing
+  with the entry;
 * `hold`: the old `targetcell`'s contract at `0x4091b0` (track 4's `dense_targetcell_spec`);
-* `hfast`: `FastContract` at `fast`: the contract's pre with `GuardMem`, and its post.
+* `hfast`: `FastContract` at `fast`: the contract's pre with `GuardMem` and `FastRegs` (the
+  guard's `rax` = n, `r10` = m, which the fast path reads), and its post.
 
 Both branches are covered. `tguard_cells` gives the cells the guard reads (`n` at `r + 24`, `m`
 at `r + 16`, naugraph.c's statics) from the precondition's memory; with
@@ -31,6 +33,11 @@ open Std.ExtHashMap
 
 /-- gcc's `targetcell`'s entry (chunk 52, `denseTargetcell`); `t3_targetcell` falls back to it. -/
 abbrev oldTargetcellA : Int := 0x4091b0
+
+/-- The registers the guard leaves for the fast path: `rax` = n, `r10` = m (the `movslq`s of
+the stack `int`s, which are `< 2^31`). -/
+def FastRegs (n M : Nat) (d : MachineData) : Prop :=
+  d.regs.rax.toBitVec = BitVec.ofNat 64 n ∧ d.regs.r10.toBitVec = BitVec.ofNat 64 M
 
 section
 variable {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64)
@@ -66,7 +73,7 @@ theorem targetcellContractAt_eq (entry : Int64) :
 def FastContract (fast : Int64) : Prop :=
   ProcSpec denseImage fast ra
     (fun _ t => TPre rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra t ∧
-      GuardMem n M t.dmem)
+      GuardMem n M t.dmem ∧ FastRegs n M t)
     (TPost rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
 
 variable {rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra}
@@ -100,7 +107,8 @@ theorem contract_of_guard (entry fast : Int64)
     (hguard : ∀ t, TPre rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra t →
       Eventually (step1 denseImage.exe)
         (fun st => Agree t st.data ∧
-          (st.pc = Int64.ofInt oldTargetcellA ∨ (st.pc = fast ∧ GuardMem n M st.data.dmem)))
+          (st.pc = Int64.ofInt oldTargetcellA ∨
+            (st.pc = fast ∧ GuardMem n M st.data.dmem ∧ FastRegs n M st.data)))
         ⟨t, entry⟩)
     (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
       tcLevel hint M dnSz dn R ra)
@@ -115,11 +123,11 @@ theorem contract_of_guard (entry fast : Int64)
       (σ.exit = none ∧ σ.m.pc = ra ∧
       TPost rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra os t σ.os σ.m.data) :=
     fun σ ⟨h1, h2, h3⟩ => ⟨h1, h2, TPost.agree hag h3⟩
-  rcases hbr with hpc | ⟨hpc, hg⟩
+  rcases hbr with hpc | ⟨hpc, hg, hfr⟩
   · simp only at hpc; subst hpc
     exact eventually_weaken _ _ _ _ k (hold os s hpre')
-  · simp only at hpc hg; subst hpc
-    exact eventually_weaken _ _ _ _ k (hfast os s ⟨hpre', hg⟩)
+  · simp only at hpc hg hfr; subst hpc
+    exact eventually_weaken _ _ _ _ k (hfast os s ⟨hpre', hg, hfr⟩)
 
 end
 
