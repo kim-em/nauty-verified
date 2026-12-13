@@ -137,3 +137,17 @@ SegStart NOT started on the machine side. Plan (code in rsg.lst 116-195, 1210-12
     cmovns), n/8 < numcells -> 329; else 196 DistIn. 329-334: ebx=r15d, r12=r14 (ptn), r15=r11 (lab), r11d=ebx,
     -> 335 Head (eax = numcells, s08 = longcode = numcells). Head.sti from sti_start, Rep from the loops,
     Rep.ptnSmall from RefinePre.ptnSmall, distGuard from the tests (queue.size from s24 = k).
+
+=== spRefE (SegStart) ===
+Build dir ~/track4-scratch/spRefC. Files in proof/Track4/Sp/Fn/RefineSg/:
+- StartA.lean (built, logged): SV/ScanC/ScanH/NxK/ScanR/Cl/S145/ScanOut; kstep sc_entry 116->132,
+  sc_call 132->nextelement, sc_ret 137->ScanOut, sc_clean 1210->705 (EpiIn cleanup).
+- StartP.lean (built, logged): sc_nx (ProcSpec call), QInv, sc_step, sc_loop, sc_run
+  (ProOut@116 -> k1210 (Cl, queue=#[]) | k145 (S145, 0<q.size<=n)).
+- StartB.lean (lake env lean OK, WIP): W1, CsC/OutH/S175/InH/OutOut/InOut, cs_entry 145->157,
+  cs_outer 157->OutOut. cs_inner 165 in progress (sorry). Todo: inner/outer loop inductions
+  (n-k, n-i) to 145->175 S175.
+- Todo StartC: guard 175-195/329-334/1232 -> Head@335 or DistIn@196 (Rep incl. ptnSmall from
+  RefinePre.ptnSmall, StI via sti_start). Todo Start.lean: segStart from sc_run + sc_clean (RepE) +
+  CELLSTART + guard.
+Patterns: gen_status for jcc (else kstep timeouts), fields mentioning V' via `by exact`.
