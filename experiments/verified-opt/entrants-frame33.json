@@ -1,0 +1,60 @@
+{
+ "dense": [
+  {
+   "label": "track2-check24",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check24/external/dense-hybrid",
+   "build": "opt/track2 @ fc24d820 (docs ca1f0dc0): experiments/hybrid/check.sh ... .lake/t2-check24 (track 1 cellend, bcprune and chexit merged; posp in Kraken refine_cells and refine_trivial; pre-blk trusted byte shim as chexit); copied from that worktree's .lake/t2-check24/external/, sha256 checked against experiments/hybrid/SHA256SUMS @ ca1f0dc0"
+  },
+  {
+   "label": "track2-check23",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check23/external/dense-hybrid",
+   "build": "frame 30 artifact (opt/track2 @ 65fc2ab6)"
+  },
+  {
+   "label": "track3-iter2",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter2/dense",
+   "build": "frame 32 artifact (opt/track3 @ 4b82d7dc)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track2-check24",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check24/sparse-external/sparse-hybrid",
+   "build": "opt/track2 @ fc24d820 (docs ca1f0dc0): experiments/hybrid/check.sh ... .lake/t2-check24 (track 1 cellend, bcprune and chexit merged; posp in Kraken refine_cells and refine_trivial; pre-blk trusted byte shim as chexit); copied from that worktree's .lake/t2-check24/sparse-external/, sha256 checked against experiments/hybrid/SHA256SUMS @ ca1f0dc0"
+  },
+  {
+   "label": "track2-check22",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check22/sparse-external/sparse-hybrid",
+   "build": "frame 26 artifact (opt/track2 @ 88be4ec)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
