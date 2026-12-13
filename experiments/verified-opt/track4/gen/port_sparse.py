@@ -1,0 +1,997 @@
+#!/usr/bin/env python3
+"""Port a dense-specific Track4 module to the sparse ELF.
+
+Usage (paths relative to proof/, or absolute):
+  port_sparse.py [options] Track4/Fn/Breakout.lean [more modules...]
+
+Options:
+  --deps           print the dense-specific transitive imports of the given modules in
+                   dependency order (the order to port them in) and exit
+  --stdout         print the ported module instead of writing proof/Track4/Sp/<same path>
+  --force          overwrite an existing Sp file (default: refuse, so hand fixes survive)
+  --diff           with an existing Sp file: write nothing, show a diff of the fresh port
+                   against it (to see which hand fixes a file carries)
+  --quiet          only print warnings and the program-check result
+
+The port of `Track4/X.lean` is `Track4/Sp/X.lean`:
+  * imports: `Track4.Dense.*` -> `Track4.Sparse.*` (generic `Dense.Basic`, `Dense.Layout` stay);
+    a dense-specific module (one that transitively imports `Track4.Dense.*`) -> `Track4.Sp.*`;
+    generic modules unchanged;
+  * `namespace Track4.X` -> `namespace Track4.Sp.X` (with `open` of the generic `Track4.X`
+    namespaces, so generic names in them still resolve); `open Track4.Dense` ->
+    `open Track4.Sparse`; `open`s and fully qualified names of dense-specific namespaces/decls
+    get `Sp.`;
+  * identifiers declared in dense-specific modules or the dense L0 with a `dense`/`Dense`
+    component are renamed (`denseFoo` -> `sparseFoo`, `dense_foo` -> `sparse_foo`,
+    `foo_dense` -> `foo_sparse`); the words dense/Dense in comments become sparse/Sparse;
+  * absolute addresses (decimal or hex literals in [0x400000, 0x440000), and label strings
+    "Lxxxxxx") are mapped by symbol: the dense symbol containing the address (or ending at
+    it) is matched to the sparse symbol of the same name (duplicated names such as `bit`,
+    `workperm` are matched through the instruction-aligned disassembly of the shared
+    functions); unmapped ones are reported;
+  * displacements that change between the ELFs (rel32 of calls/jumps across functions that
+    moved by a different amount, RIP-relative data displacements) are mapped by value, from
+    the aligned disassembly; values that map ambiguously are reported;
+  * `chunkNNN` (and "chunk N" in prose, `*_getElem? N`) via the chunk map; global directive
+    indices (`sparseProg.toExecutable.addrOf N`, `addrOf (N + k)`) via the chunk map.
+
+Then every decoded program `def P : Program := [...]` that the file proves equal to a chunk
+(`chunkNNN = P`) is compared, directive by directive, with the sparse L0's
+`chunkNNN_expected` (Track4/Sparse/CodeNN.lean). Mismatches are reported.
+"""
+import bisect
+import difflib
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+T4 = os.path.dirname(HERE)                      # experiments/verified-opt/track4
+PROOF = os.path.join(T4, 'proof')
+WT = os.path.dirname(os.path.dirname(os.path.dirname(T4)))
+ELF = {k: os.path.join(WT, '.lake/verified-opt/track4', k) for k in ('dense', 'sparse')}
+CHUNKMAP = os.path.join(T4, 'lead/chunkmap.txt')
+
+ADDR_LO, ADDR_HI = 0x400000, 0x440000
+
+warnings = []
+
+
+def warn(msg):
+    warnings.append(msg)
+
+
+# --------------------------------------------------------------------------------------
+# ELF facts: symbols, disassembly, chunk map
+# --------------------------------------------------------------------------------------
+
+def run(cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def read_nm(path):
+    syms = []
+    for line in run(['nm', '-n', '-S', path]).splitlines():
+        p = line.split()
+        if len(p) == 4:
+            syms.append((int(p[0], 16), int(p[1], 16), p[2], p[3]))
+        elif len(p) == 3:
+            syms.append((int(p[0], 16), 0, p[1], p[2]))
+    return syms
+
+
+INSN = re.compile(r'^\s*([0-9a-f]+):\t(.*)$')
+FHDR = re.compile(r'^([0-9a-f]+) <(.+)>:$')
+
+
+def read_dis(path):
+    """name -> list of (addr, text) instructions."""
+    fns, cur = {}, None
+    for line in run(['objdump', '-d', '--no-show-raw-insn', path]).splitlines():
+        m = FHDR.match(line)
+        if m:
+            cur = fns.setdefault(m.group(2), [])
+            continue
+        m = INSN.match(line)
+        if m and cur is not None:
+            cur.append((int(m.group(1), 16), m.group(2)))
+    return fns
+
+
+def s64(x):
+    x &= (1 << 64) - 1
+    return x - (1 << 64) if x >> 63 else x
+
+
+HEX = re.compile(r'(?<![0-9a-fA-Fx])(?:0x)?([0-9a-f]+)\b')
+
+
+def insn_fields(text):
+    """(absolute addresses mentioned, rip displacement or None, branch target or None)."""
+    mnem, _, ops = text.partition(' ')
+    ops = ops.strip()
+    abs_, rip, tgt = [], None, None
+    m = re.search(r'(-?0x[0-9a-f]+)\(%rip\)', ops)
+    if m:
+        rip = int(m.group(1), 16)
+    m = re.match(r'^([0-9a-f]+) <', ops)
+    if m and (mnem.startswith('j') or mnem.startswith('call')):
+        tgt = int(m.group(1), 16)
+    body = re.sub(r'<[^>]*>', '', ops)
+    for h in re.findall(r'(?:\$|\b)(?:0x)?([0-9a-f]{6})\b', body):
+        v = int(h, 16)
+        if ADDR_LO <= v < ADDR_HI:
+            abs_.append(v)
+    return mnem, abs_, rip, tgt
+
+
+class AddrMap:
+    def __init__(self):
+        self.dsyms = [s for s in read_nm(ELF['dense']) if s[1] > 0]
+        self.ssyms = [s for s in read_nm(ELF['sparse']) if s[1] > 0]
+        self.dstarts = [s[0] for s in self.dsyms]
+        ddis, sdis = read_dis(ELF['dense']), read_dis(ELF['sparse'])
+        # instruction-aligned pairs from functions present in both with equal length
+        self.addr_pairs = {}      # dense abs -> set of sparse abs
+        self.disp = {}            # dense displacement -> set of sparse displacements
+        self.shared = []
+        for name, dins in ddis.items():
+            sins = sdis.get(name)
+            if not sins or len(sins) != len(dins) or name in ('main',):
+                continue
+            ok = all(a[1].split()[0] == b[1].split()[0] for a, b in zip(dins, sins))
+            if not ok:
+                continue
+            self.shared.append(name)
+            for i, ((da, dt), (sa, st)) in enumerate(zip(dins, sins)):
+                dm, dabs, drip, dtg = insn_fields(dt)
+                sm, sabs, srip, stg = insn_fields(st)
+                if len(dabs) == len(sabs):
+                    for x, y in zip(dabs, sabs):
+                        self.addr_pairs.setdefault(x, set()).add(y)
+                dnext = dins[i + 1][0] if i + 1 < len(dins) else None
+                snext = sins[i + 1][0] if i + 1 < len(sins) else None
+                if drip is not None and srip is not None and drip != srip:
+                    self.disp.setdefault(drip, set()).add(srip)
+                if dtg is not None and stg is not None and dnext and snext:
+                    dd, sd = dtg - dnext, stg - snext
+                    if dd != sd:
+                        self.disp.setdefault(dd, set()).add(sd)
+        # dense symbol index -> sparse symbol
+        self.symmap = {}
+        byname = {}
+        for s in self.ssyms:
+            byname.setdefault(s[3], []).append(s)
+        dcount = {}
+        for s in self.dsyms:
+            dcount[s[3]] = dcount.get(s[3], 0) + 1
+        for i, s in enumerate(self.dsyms):
+            cands = byname.get(s[3], [])
+            if len(cands) == 1 and dcount[s[3]] == 1:
+                self.symmap[i] = cands[0]
+                continue
+            # duplicates: decide from the aligned disassembly
+            got = set()
+            for x, ys in self.addr_pairs.items():
+                if s[0] <= x < s[0] + s[1]:
+                    for y in ys:
+                        for c in cands:
+                            if c[0] <= y < c[0] + c[1] and y - c[0] == x - s[0]:
+                                got.add(c)
+            if len(got) == 1:
+                self.symmap[i] = got.pop()
+
+    def sym_index(self, x):
+        i = bisect.bisect_right(self.dstarts, x) - 1
+        # prefer a symbol containing x; else one ending exactly at x
+        for j in (i, i - 1):
+            if 0 <= j < len(self.dsyms):
+                s = self.dsyms[j]
+                if s[0] <= x < s[0] + s[1]:
+                    return j, False
+        for j in (i, i - 1):
+            if 0 <= j < len(self.dsyms):
+                s = self.dsyms[j]
+                if x == s[0] + s[1]:
+                    return j, True
+        return None, False
+
+    def map(self, x):
+        """sparse address for dense address x, or None."""
+        if x in self.addr_pairs and len(self.addr_pairs[x]) == 1:
+            pair = next(iter(self.addr_pairs[x]))
+        else:
+            pair = None
+        j, _ = self.sym_index(x)
+        if j is None or j not in self.symmap:
+            # padding between text symbols: use the shift of the next symbol if both agree
+            i = bisect.bisect_right(self.dstarts, x)
+            if 0 < i < len(self.dsyms) and (i - 1) in self.symmap and i in self.symmap:
+                a, b = self.dsyms[i - 1], self.dsyms[i]
+                da = self.symmap[i - 1][0] - a[0]
+                db = self.symmap[i][0] - b[0]
+                if da == db and a[0] + a[1] <= x < b[0]:
+                    return x + da
+            return pair
+        d, s = self.dsyms[j], self.symmap[j]
+        y = s[0] + (x - d[0])
+        if pair is not None and pair != y:
+            warn(f'address 0x{x:x}: symbol map gives 0x{y:x}, disassembly gives 0x{pair:x}')
+        if d[1] != s[1] and x - d[0] >= min(d[1], s[1]):
+            warn(f'address 0x{x:x}: symbol {d[3]} has a different size in sparse')
+        return y
+
+    def symname(self, x):
+        j, end = self.sym_index(x)
+        if j is None:
+            return '?'
+        s = self.dsyms[j]
+        return f'{s[3]}+0x{x - s[0]:x}' + (' (end)' if end else '')
+
+
+def read_segments(which):
+    """[(kind, vaddr, expr, [(piece, vaddr, length)], replicate or None)] of an L0 image."""
+    base = 'Dense' if which == 'dense' else 'Sparse'
+    d = os.path.join(PROOF, 'Track4', base)
+    lens = {}
+    for f in os.listdir(d):
+        if f.startswith('Pieces'):
+            for m in re.finditer(r'(\w+Piece_[0-9a-f]+)_length : \w+\.length = (\d+)',
+                                 open(os.path.join(d, f)).read()):
+                lens[m.group(1)] = int(m.group(2))
+    src = open(os.path.join(d, 'Program.lean')).read()
+    out = []
+    for kind in ('segments', 'romSegments'):
+        m = re.search(r'^\s*%s := \[(.*)\]\s*$' % kind, src, re.M)
+        for t in re.finditer(r'\((0x[0-9a-f]+), ((?:[^()]|\([^()]*\))*)\)', m.group(1)):
+            va, expr = int(t.group(1), 16), t.group(2)
+            pieces, a = [], va
+            for pm in re.finditer(r'\w+Piece_[0-9a-f]+', expr):
+                pieces.append((pm.group(0), a, lens[pm.group(0)]))
+                a += lens[pm.group(0)]
+            rep = re.search(r'List\.replicate (0x[0-9a-f]+|\d+) 0', expr)
+            out.append((kind, va, expr, pieces, rep.group(1) if rep else None))
+    return out
+
+
+def read_chunkmap():
+    """dense chunk -> sparse chunk; list of (dense gstart, ndirs, sparse gstart, chunk)."""
+    cm, gl = {}, []
+    for line in open(CHUNKMAP):
+        if line.startswith('#') or '|' not in line:
+            continue
+        left, right = line.split('|')
+        l, r = left.split(), right.split()
+        if not r or r[0] == '-':
+            continue
+        sc, nd, sg = int(l[0]), int(l[4]), int(l[5])
+        dc, dg = int(r[0]), int(r[1])
+        match = r[2].startswith('yes')
+        cm[dc] = sc
+        dn = int(re.search(r'\((\d+)\)', r[2]).group(1))
+        gl.append((dg, dn, sg, nd, dc, match))
+    return cm, gl
+
+
+# --------------------------------------------------------------------------------------
+# Lean module inventory
+# --------------------------------------------------------------------------------------
+
+def mod_of(path):
+    rel = os.path.relpath(os.path.abspath(path), PROOF)
+    return rel[:-5].replace('/', '.')
+
+
+def path_of(mod):
+    return os.path.join(PROOF, mod.replace('.', '/') + '.lean')
+
+
+def imports(mod):
+    p = path_of(mod)
+    if not os.path.exists(p):
+        return []
+    return [l.split()[1] for l in open(p) if l.startswith('import ')]
+
+
+_dep = {}
+
+
+def dense_specific(mod):
+    if mod in _dep:
+        return _dep[mod]
+    _dep[mod] = False
+    r = mod.startswith('Track4.Dense.') or any(
+        dense_specific(i) for i in imports(mod)
+        if i.startswith('Track4.') and not i.startswith('Track4.Sparse')
+        and not i.startswith('Track4.Sp.'))
+    if not r and os.path.exists(path_of(mod)) and \
+            re.search(r'"L4[0-9a-f]{5}"', open(path_of(mod)).read()):
+        r = True            # carries a decoded program with dense label addresses
+    if mod in ('Track4.Dense.Basic', 'Track4.Dense.Layout'):
+        r = False           # generic helpers (the sparse L0 imports them itself)
+    _dep[mod] = r
+    return r
+
+
+DECL = re.compile(
+    r'^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|partial|unsafe|nonrec)\s+)*'
+    r'(?:theorem|lemma|def|abbrev|structure|inductive|class|instance|opaque|axiom|'
+    r'irreducible_def)\s+([^\s:({\[]+)')
+
+
+def scope_event(s, stack):
+    """Track `namespace`/`section`/`end` on a stripped line; stack of (kind, name)."""
+    m = re.match(r'^namespace\s+(\S+)\s*$', s)
+    if m:
+        stack.append(('ns', m.group(1)))
+        return 'namespace'
+    m = re.match(r'^(?:noncomputable\s+)?section(?:\s+(\S+))?\s*$', s)
+    if m:
+        stack.append(('sec', m.group(1) or ''))
+        return 'section'
+    m = re.match(r'^end(?:\s+(\S+))?\s*$', s)
+    if m and stack:
+        stack.pop()
+        return 'end'
+    return None
+
+
+def scan_decls(mod):
+    """(full decl names, namespaces) declared by a module."""
+    names, nss, stack = set(), set(), []
+    for line in open(path_of(mod)):
+        s = line.strip()
+        ev = scope_event(s, stack)
+        if ev == 'namespace':
+            ns = '.'.join(x for k, x in stack if k == 'ns')
+            parts = ns.split('.')
+            for k in range(1, len(parts) + 1):
+                nss.add('.'.join(parts[:k]))
+            continue
+        if ev:
+            continue
+        m = DECL.match(s)
+        if m:
+            nm = m.group(1)
+            if nm.startswith('_root_.'):
+                full = nm[7:]
+            else:
+                full = '.'.join([x for k, x in stack if k == 'ns'] + [nm])
+            names.add(full)
+            parts = full.split('.')
+            for k in range(1, len(parts)):
+                nss.add('.'.join(parts[:k]))
+    return names, nss
+
+
+class Inventory:
+    def __init__(self):
+        self.dnames, self.dns, self.gnames, self.gns = set(), set(), set(), set()
+        self.mod_ns = {}
+        for root, _, fs in os.walk(os.path.join(PROOF, 'Track4')):
+            for f in fs:
+                if not f.endswith('.lean'):
+                    continue
+                mod = mod_of(os.path.join(root, f))
+                if mod.startswith(('Track4.Sp.', 'Track4.Sparse.')):
+                    continue
+                names, nss = scan_decls(mod)
+                self.mod_ns[mod] = nss
+                if dense_specific(mod):
+                    self.dnames |= names
+                    self.dns |= nss
+                else:
+                    self.gnames |= names
+                    self.gns |= nss
+        self.dshort = {n.split('.')[-1] for n in self.dnames}
+        self.gshort = {n.split('.')[-1] for n in self.gnames}
+
+    def generic_ns_in_scope(self, mod):
+        """namespaces declared by the generic Track4 modules that `mod` imports transitively."""
+        seen, out, todo = set(), set(), list(imports(mod))
+        while todo:
+            m = todo.pop()
+            if m in seen or not m.startswith('Track4.'):
+                continue
+            seen.add(m)
+            if not dense_specific(m):
+                out |= self.mod_ns.get(m, set())
+            todo += imports(m)
+        return out
+
+    def classify(self, q):
+        """'d' if q (or its longest known prefix) is dense-specific, 'g' generic, None."""
+        parts = q.split('.')
+        for k in range(len(parts), 0, -1):
+            p = '.'.join(parts[:k])
+            if p in self.dnames:
+                return 'd'
+            if p in self.gnames:
+                return 'g'
+            ind, ing = p in self.dns, p in self.gns
+            if ind and not ing:
+                return 'd'
+            if ing and not ind:
+                return 'g'
+            if ind and ing:
+                return 'both'
+        return None
+
+
+# --------------------------------------------------------------------------------------
+# Lexing: code / comment / string segments
+# --------------------------------------------------------------------------------------
+
+def segments(src):
+    out, i, n = [], 0, len(src)
+    buf, kind = [], 'code'
+
+    def flush(k):
+        nonlocal buf
+        if buf:
+            out.append((k, ''.join(buf)))
+            buf = []
+    while i < n:
+        if src.startswith('--', i):
+            flush('code')
+            j = src.find('\n', i)
+            j = n if j < 0 else j
+            out.append(('comment', src[i:j]))
+            i = j
+        elif src.startswith('/-', i):
+            flush('code')
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if src.startswith('/-', j):
+                    depth += 1
+                    j += 2
+                elif src.startswith('-/', j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            out.append(('comment', src[i:j]))
+            i = j
+        elif src[i] == '"' and not (i > 0 and src[i - 1] == "'"):
+            flush('code')
+            j = i + 1
+            while j < n and src[j] != '"':
+                j += 2 if src[j] == '\\' else 1
+            out.append(('string', src[i:j + 1]))
+            i = j + 1
+        else:
+            buf.append(src[i])
+            i += 1
+    flush('code')
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# The port
+# --------------------------------------------------------------------------------------
+
+class Porter:
+    def __init__(self):
+        self.am = AddrMap()
+        self.cm, self.gl = read_chunkmap()
+        self.inv = Inventory()
+        self.counts = {}
+        self.unknown_dense = set()
+        self.dseg, self.sseg = read_segments('dense'), read_segments('sparse')
+        self.piece = {}             # dense piece -> sparse piece
+        self.piece_addr = {}        # piece -> (vaddr, length), both ELFs
+        self.seg_text = []          # (dense text, sparse text) to substitute verbatim
+        if [x[0] for x in self.dseg] != [x[0] for x in self.sseg] or \
+                [len(x[3]) for x in self.dseg] != [len(x[3]) for x in self.sseg]:
+            warn('segment structure differs between the L0 images; pieces not mapped')
+        else:
+            for a, b in zip(self.dseg, self.sseg):
+                for (dp, da, dl), (sp, sa, sl) in zip(a[3], b[3]):
+                    self.piece[dp] = sp
+                    self.piece_addr[dp] = (da, dl)
+                    self.piece_addr[sp] = (sa, sl)
+                if a[4] and b[4]:
+                    self.seg_text.append((f'List.replicate {a[4]} 0', f'List.replicate {b[4]} 0'))
+                    if a[3] and b[3]:
+                        dl = sum(x[2] for x in a[3]) + int(a[4], 0)
+                        sl = sum(x[2] for x in b[3]) + int(b[4], 0)
+                        self.seg_text.append((f'0x{dl:x}', f'0x{sl:x}'))
+
+    def bump(self, k, n=1):
+        self.counts[k] = self.counts.get(k, 0) + n
+
+    # --- numbers -------------------------------------------------------------------
+    def map_addr_str(self, tok, val, ctx):
+        y = self.am.map(val)
+        if y is None:
+            warn(f'unmapped address {tok} ({self.am.symname(val)}) in: {ctx.strip()[:100]}')
+            return tok
+        if y != val:
+            self.bump('address')
+        if tok.startswith('0x'):
+            h = f'{y:x}'
+            if tok[2:].isupper():
+                h = h.upper()
+            return '0x' + h.rjust(len(tok) - 2, '0')
+        return str(y)
+
+    def map_disp(self, v, ctx):
+        ys = self.am.disp.get(v)
+        if not ys:
+            return None
+        if len(ys) > 1:
+            warn(f'displacement {v} maps ambiguously to {sorted(ys)} in: {ctx.strip()[:100]}')
+            return None
+        self.bump('displacement')
+        return next(iter(ys))
+
+    def map_global(self, k, ctx):
+        for dg, dn, sg, sn, dc, match in self.gl:
+            if dg <= k < dg + dn or (k == dg + dn and not match):
+                if not match:
+                    warn(f'global index {k} is in dense chunk {dc}, whose directives differ')
+                if k - dg >= sn:
+                    warn(f'global index {k} past sparse chunk end')
+                if sg + (k - dg) != k:
+                    self.bump('global index')
+                return sg + (k - dg)
+        warn(f'global index {k} not in the chunk map: {ctx.strip()[:100]}')
+        return k
+
+    def map_chunk(self, c, ctx):
+        if c not in self.cm:
+            warn(f'chunk {c} has no sparse counterpart: {ctx.strip()[:100]}')
+            return c
+        if self.cm[c] != c:
+            self.bump('chunk')
+        return self.cm[c]
+
+    def numbers(self, text, line_of, prose=False):
+        # global directive indices first (they are small numbers and context-dependent)
+        def g1(m):
+            return m.group(1) + '\x00' + str(self.map_global(int(m.group(2)),
+                                                            line_of(m.start()))) + '\x00'
+        text = re.sub(r'(sparseProg\.toExecutable\.addrOf\s+\(?\s*)(\d+)', g1, text)
+        text = re.sub(r'(sparseImage\.exe\.addrOf\s+\(?\s*)(\d+)', g1, text)
+        # chunk numbers
+        text = re.sub(r'(?<![A-Za-z0-9])chunk(\d{3})',
+                      lambda m: 'chunk%03d' % self.map_chunk(int(m.group(1)), line_of(m.start())),
+                      text)
+        text = re.sub(r'(_getElem\?\s+)(\d+)',
+                      lambda m: m.group(1) + '\x00' + str(self.map_chunk(
+                          int(m.group(2)), line_of(m.start()))) + '\x00', text)
+        if prose:
+            text = re.sub(r'(\bchunks? )(\d{1,3})\b',
+                          lambda m: m.group(1) + '\x00' + str(self.map_chunk(
+                              int(m.group(2)), line_of(m.start()))) + '\x00', text)
+        # hex addresses
+        def hx(m):
+            v = int(m.group(0), 16)
+            if ADDR_LO <= v < ADDR_HI:
+                return self.map_addr_str(m.group(0), v, line_of(m.start()))
+            return m.group(0)
+        text = re.sub(r'(?<!\w)0x[0-9a-fA-F]+(?!\w)', hx, text)
+        # decimal: addresses, then displacements (optionally negative)
+
+        def dec_wrap(m):
+            sign, digits = m.group(1), m.group(2)
+            v = int(digits)
+            if not sign and ADDR_LO <= v < ADDR_HI:
+                return self.map_addr_str(digits, v, line_of(m.start()))
+            sv = -v if sign else v
+            if abs(sv) >= 64:
+                y = self.map_disp(sv, line_of(m.start()))
+                if y is not None:
+                    if sign and y >= 0:
+                        warn(f'displacement {sv} -> {y} changes sign; check: '
+                             f'{line_of(m.start()).strip()[:80]}')
+                        return '-' + str(-y) if y < 0 else str(y)
+                    return ('-' + str(-y)) if sign else str(y)
+            return m.group(0)
+        text = re.sub(r'(?<![\w.#\x00])(-?)(\d+)(?![\w.\x00])', dec_wrap, text)
+        return text.replace('\x00', '')
+
+    def pieces(self, text):
+        """rom/data pieces: names, offsets into them (`P.drop off`), replicate lengths."""
+        offmap = {}
+
+        def drop(m):
+            p, off = m.group(1), m.group(3)
+            if p not in self.piece:
+                warn(f'piece {p} not mapped')
+                return m.group(0)
+            da, dl = self.piece_addr[p]
+            v = int(off, 0)
+            y = self.am.map(da + v)
+            if y is None:
+                warn(f'offset {off} into {p} (0x{da + v:x}, {self.am.symname(da + v)}) unmapped')
+                return m.group(0)
+            for sp, (sa, sl) in self.piece_addr.items():
+                if sp.startswith('sparse') and sa <= y < sa + sl:
+                    break
+            else:
+                warn(f'0x{y:x} is in no sparse piece')
+                return m.group(0)
+            no = y - sa
+            nos = f'0x{no:x}' if off.startswith('0x') else str(no)
+            if sp != self.piece[p]:
+                warn(f'{p}.drop {off}: lands in {sp}, not {self.piece[p]}; check the proof')
+            if off in offmap and offmap[off] != nos:
+                warn(f'piece offset {off} maps to both {offmap[off]} and {nos}')
+            offmap[off] = nos
+            self.bump('piece offset')
+            return f'{sp}.drop {m.group(2)}{nos}'
+        text = re.sub(r'(densePiece_[0-9a-f]+)\.drop (\(?)(0x[0-9a-f]+|\d+)', drop, text)
+        # the same offset literal elsewhere in the file (e.g. `off + 8 * i < P.length`)
+        for off, nos in offmap.items():
+            if off.startswith('0x') and off != nos:
+                n0 = len(re.findall(r'(?<![\w])%s(?![\w])' % off, text))
+                text = re.sub(r'(?<![\w])%s(?![\w])' % off, nos, text)
+                if n0:
+                    warn(f'piece offset {off} -> {nos} replaced at {n0} places; check them')
+        for a, b in self.seg_text:
+            if a in text:
+                self.bump('segment text', text.count(a))
+                text = text.replace(a, b)
+
+        def pname(m):
+            p = m.group(1)
+            if p in self.piece:
+                self.bump('piece')
+                return self.piece[p] + (m.group(2) or '')
+            warn(f'piece {p} not in the image segments; kept')
+            return m.group(0)
+        return re.sub(r'(densePiece_[0-9a-f]+)(_length)?(?![0-9a-f])', pname, text)
+
+    # --- names ---------------------------------------------------------------------
+    def rename_dense_ident(self, tok):
+        """rename dense components of an identifier token (possibly qualified)."""
+        if 'dense' not in tok and 'Dense' not in tok:
+            return tok
+        if tok.startswith('Track4.Dense.') or tok == 'Track4.Dense':
+            return 'Track4.Sparse' + tok[len('Track4.Dense'):]
+        parts = tok.split('.')
+        out = []
+        for p in parts:
+            base = p.rstrip("'?!")
+            if re.search(r'(?<![A-Za-z0-9])dense(?![a-z0-9])|Dense(?![a-z0-9])', base) and \
+                    base in self.inv.dshort:
+                p = re.sub(r'(?<![A-Za-z0-9])dense(?![a-z0-9])', 'sparse', p)
+                p = re.sub(r'Dense(?![a-z0-9])', 'Sparse', p)
+                self.bump('dense name')
+            elif re.search(r'(?<![A-Za-z0-9])dense(?![a-z0-9])|Dense(?![a-z0-9])', base):
+                self.unknown_dense.add(p)
+            out.append(p)
+        return '.'.join(out)
+
+    def qualify(self, tok):
+        if tok.startswith('Track4.') and not tok.startswith(('Track4.Sparse', 'Track4.Sp.')):
+            c = self.inv.classify(tok)
+            if c == 'd':
+                self.bump('qualified name')
+                return 'Track4.Sp.' + tok[len('Track4.'):]
+            if c in (None, 'both'):
+                warn(f'qualified name {tok}: cannot tell whether it is dense-specific; kept')
+        return tok
+
+    def code(self, text):
+        ident = re.compile(r"(?<![\w.'])([A-Za-z_][\w']*(?:\.[A-Za-z_][\w'?!]*)*[?!]?)")
+
+        def f(m):
+            t = m.group(1)
+            t2 = self.rename_dense_ident(t)
+            if t2 == t or not t2.startswith('Track4.Sparse'):
+                t2 = self.qualify(t2) if t2.startswith('Track4.') else t2
+            return t2
+        return ident.sub(f, text)
+
+    def comment(self, text):
+        text = re.sub(r'`([^`\n]+)`', lambda m: '`' + self.code(m.group(1)) + '`', text)
+        return re.sub(r'\bdense\b', 'sparse', re.sub(r'\bDense\b', 'Sparse', text))
+
+    # --- line-level directives -----------------------------------------------------
+    def open_targets(self, ns):
+        """namespaces to open in the Sp module for dense `open ns`."""
+        if ns == 'Track4.Dense':
+            return ['Track4.Sparse']
+        if not ns.startswith('Track4.') or ns.startswith(('Track4.Sp.', 'Track4.Sparse')):
+            return [ns]
+        ind, ing = ns in self.inv.dns, ns in self.inv.gns
+        if ind and ing:
+            return [ns, 'Track4.Sp.' + ns[7:]]
+        if ind:
+            return ['Track4.Sp.' + ns[7:]]
+        if not ing:
+            warn(f'open {ns}: unknown namespace; kept')
+        return [ns]
+
+    def port_open(self, line):
+        m = re.match(r'^(\s*open\s+)(.*?)(\s+in)?\s*$', line)
+        if not m:
+            return line
+        head, body, tail = m.group(1), m.group(2), m.group(3) or ''
+        if '(' in body or 'hiding' in body or 'renaming' in body:
+            m2 = re.match(r'^(\S+)\s*\((.*)\)\s*$', body)
+            if m2 and m2.group(1).startswith('Track4'):
+                ns, names = m2.group(1), m2.group(2).split()
+                if ns == 'Track4.Dense':
+                    return f'{head}Track4.Sparse ({" ".join(names)}){tail}\n'
+                d = [x for x in names if self.inv.classify(ns + '.' + x) == 'd']
+                g = [x for x in names if x not in d]
+                parts = []
+                if g:
+                    parts.append(f'{head}{ns} ({" ".join(g)}){tail}')
+                if d:
+                    d = [self.rename_dense_ident(x) for x in d]
+                    parts.append(f'{head}Track4.Sp.{ns[7:] if ns != "Track4" else ""}'
+                                 .rstrip('.') + f' ({" ".join(d)}){tail}')
+                self.bump('open')
+                return '\n'.join(parts) + '\n'
+            return line
+        outs = []
+        for ns in body.split():
+            outs += self.open_targets(ns)
+        new = f'{head}{" ".join(outs)}{tail}\n'
+        if new != line:
+            self.bump('open')
+        return new
+
+    def port(self, src_path):
+        mod = mod_of(src_path)
+        src = open(src_path).read()
+        lines = src.split('\n')
+        out, stack = [], []
+        gns_scope = self.inv.generic_ns_in_scope(mod)
+        # pass 1: line directives (imports, namespace, end, open)
+        for line in lines:
+            s = line.strip()
+            m = re.match(r'^import\s+(\S+)\s*$', s)
+            if m:
+                i = m.group(1)
+                if i.startswith('Track4.Dense.') and dense_specific(i):
+                    i = 'Track4.Sparse.' + i[len('Track4.Dense.'):]
+                    if not os.path.exists(path_of(i)):
+                        warn(f'import {i} does not exist')
+                elif i.startswith('Track4.') and dense_specific(i):
+                    i = 'Track4.Sp.' + i[len('Track4.'):]
+                out.append(f'import {i}')
+                continue
+            m = re.match(r'^(\s*)namespace\s+(\S+)\s*$', line)
+            ev = scope_event(s, stack)
+            if ev == 'namespace':
+                ns = m.group(2)
+                nsl = [x for k, x in stack if k == 'ns']
+                full = '.'.join(nsl)
+                if len(nsl) == 1 and ns.startswith('Track4') and \
+                        (ns == 'Track4' or ns.startswith('Track4.')):
+                    out.append(f'{m.group(1)}namespace Track4.Sp{ns[len("Track4"):]}')
+                else:
+                    out.append(line)
+                if full.startswith('Track4'):
+                    parts = full.split('.')
+                    k0 = max(2, len(parts) - ns.count('.'))
+                    opens = ['.'.join(parts[:k]) for k in range(k0, len(parts) + 1)]
+                    opens = [o for o in opens if o in gns_scope]
+                    if opens:
+                        out.append(f'{m.group(1)}open {" ".join(opens)}')
+                continue
+            if ev == 'end':
+                m = re.match(r'^(\s*)end\s+(Track4\S*)\s*$', line)
+                if m and not any(k == 'ns' for k, _ in stack):
+                    out.append(f'{m.group(1)}end Track4.Sp{m.group(2)[len("Track4"):]}')
+                else:
+                    out.append(line)
+                continue
+            if ev:
+                out.append(line)
+                continue
+            if re.match(r'^\s*open\s', line):
+                out.append(self.port_open(line + '\n').rstrip('\n'))
+                continue
+            out.append(line)
+        text = '\n'.join(out)
+        text = self.pieces(text)
+        # pass 2: segments
+        segs = segments(text)
+        res = []
+        pos = 0
+        for kind, seg in segs:
+            def line_of(off, seg=seg):
+                a = seg.rfind('\n', 0, off) + 1
+                b = seg.find('\n', off)
+                return seg[a:b if b >= 0 else len(seg)]
+            if kind == 'code':
+                # skip import/open/namespace lines for identifier rewriting
+                parts = re.split(r'(^\s*(?:import|open|namespace|end)\b[^\n]*$)', seg,
+                                 flags=re.M)
+                buf = []
+                for k, p in enumerate(parts):
+                    if k % 2 == 1:
+                        buf.append(p)
+                    else:
+                        buf.append(self.code(p))
+                seg = ''.join(buf)
+                seg = self.numbers(seg, lambda o, s=seg: line_of(o, s))
+            elif kind == 'comment':
+                seg = self.comment(seg)
+                seg = self.numbers(seg, lambda o, s=seg: line_of(o, s), prose=True)
+            else:
+                def lab(m):
+                    v = int(m.group(1), 16)
+                    y = self.am.map(v)
+                    if y is None:
+                        warn(f'unmapped label {m.group(0)}')
+                        return m.group(0)
+                    if y != v:
+                        self.bump('label')
+                    return f'"L{y:x}"'
+                seg = re.sub(r'^"L([0-9a-f]{6})"$', lab, seg)
+            res.append(seg)
+            pos += len(seg)
+        return ''.join(res)
+
+
+# --------------------------------------------------------------------------------------
+# Program check against the sparse L0
+# --------------------------------------------------------------------------------------
+
+def sparse_expected(chunk):
+    d = os.path.join(PROOF, 'Track4/Sparse')
+    for f in sorted(os.listdir(d)):
+        if not f.startswith('Code'):
+            continue
+        src = open(os.path.join(d, f)).read()
+        m = re.search(r'def chunk%03d_expected : List \(Directive × Nat\) := \[\n(.*?)\]\n' % chunk,
+                      src, re.S)
+        if m:
+            out = []
+            for l in m.group(1).split('\n'):
+                l = l.strip().rstrip(',')
+                if not l:
+                    continue
+                m2 = re.match(r'^\((.*), (\d+)\)$', l)
+                out.append(m2.group(1) if m2 else l)
+            return out
+    return None
+
+
+def norm_directive(l):
+    l = l.strip()
+    if l.startswith('(') and l.endswith(')'):
+        depth = 0
+        for i, ch in enumerate(l):
+            depth += ch == '('
+            depth -= ch == ')'
+            if depth == 0 and i < len(l) - 1:
+                break
+        else:
+            l = l[1:-1]
+    # implicit-width spelling of movsx/movzx: both elaborate to the same term
+    return re.sub(r'@Operation\.(mov[sz]x) \(Width\.W\d+\) \(Width\.W\d+\)', r'Operation.\1', l)
+
+
+def check_programs(text):
+    results = []
+    for m in re.finditer(r'\bchunk(\d{3})\s*=\s*([A-Za-z_][\w.]*)', text):
+        c, name = int(m.group(1)), m.group(2).split('.')[-1]
+        pat = r'def %s : Program := \[\n?(.*?)\]\n' % re.escape(name)
+        dm = re.search(pat, text, re.S)
+        if not dm:
+            roots = [r for r, _, _ in os.walk(os.path.join(PROOF, 'Track4/Sp'))] + [
+                r for r, _, _ in os.walk(os.path.join(PROOF, 'Track4'))
+                if '/Dense' not in r and '/Sp' not in r]
+            for root in roots:
+                fs = [f for f in os.listdir(root) if f.endswith('.lean')] \
+                    if os.path.isdir(root) else []
+                for f in fs:
+                    if True:
+                        dm = re.search(pat, open(os.path.join(root, f)).read(), re.S)
+                        if dm:
+                            break
+                if dm:
+                    break
+        if not dm:
+            continue
+        mine = []
+        for l in dm.group(1).split('\n'):
+            l = l.strip()
+            if l.endswith(','):
+                l = l[:-1]
+            if l.endswith(']'):
+                l = l[:-1]
+            if l:
+                mine.append(norm_directive(l))
+        exp = sparse_expected(c)
+        exp = exp and [norm_directive(x) for x in exp]
+        if exp is None:
+            results.append((c, name, 'no sparse chunk_expected found'))
+            continue
+        if mine == exp:
+            results.append((c, name, f'OK ({len(mine)} directives)'))
+        else:
+            diff = list(difflib.unified_diff(exp, mine, 'sparse L0', 'ported', lineterm='', n=0))
+            results.append((c, name, 'MISMATCH\n' + '\n'.join(diff[:20])))
+    seen, uniq = set(), []
+    for r in results:
+        if r[:2] not in seen:
+            seen.add(r[:2])
+            uniq.append(r)
+    return uniq
+
+
+# --------------------------------------------------------------------------------------
+
+def deps_order(mods):
+    order, seen = [], set()
+
+    def visit(m):
+        if m in seen:
+            return
+        seen.add(m)
+        for i in imports(m):
+            if i.startswith('Track4.') and not i.startswith('Track4.Dense.') and dense_specific(i):
+                visit(i)
+        order.append(m)
+    for m in mods:
+        visit(m)
+    return order
+
+
+def main(argv):
+    opts = {a for a in argv if a.startswith('--')}
+    files = [a for a in argv if not a.startswith('--')]
+    if not files:
+        print(__doc__)
+        return 2
+    paths = [f if os.path.isabs(f) else os.path.join(PROOF, f) for f in files]
+    if '--deps' in opts:
+        for m in deps_order([mod_of(p) for p in paths]):
+            print(m.replace('.', '/') + '.lean')
+        return 0
+    porter = Porter()
+    rc = 0
+    for p in paths:
+        warnings.clear()
+        porter.counts, porter.unknown_dense = {}, set()
+        mod = mod_of(p)
+        if not dense_specific(mod):
+            print(f'{mod}: generic (does not depend on Track4.Dense); import it unchanged')
+            continue
+        text = porter.port(p)
+        rel = os.path.relpath(p, os.path.join(PROOF, 'Track4'))
+        outp = os.path.join(PROOF, 'Track4/Sp', rel)
+        if '--stdout' in opts:
+            sys.stdout.write(text)
+        elif '--diff' in opts:
+            if os.path.exists(outp):
+                old = open(outp).read().split('\n')
+                for l in difflib.unified_diff(text.split('\n'), old, 'fresh port', outp,
+                                              lineterm='', n=1):
+                    print(l)
+        else:
+            if os.path.exists(outp) and '--force' not in opts:
+                print(f'{outp} exists (use --force to overwrite)')
+            else:
+                os.makedirs(os.path.dirname(outp), exist_ok=True)
+                open(outp, 'w').write(text)
+                if '--quiet' not in opts:
+                    print(f'wrote {outp}')
+        if '--quiet' not in opts:
+            print(f'{mod}: rewrites {dict(sorted(porter.counts.items()))}')
+        for c, name, r in check_programs(text):
+            print(f'{mod}: program {name} vs sparse chunk{c:03d}: {r}')
+            if not r.startswith('OK'):
+                rc = 1
+        if porter.unknown_dense:
+            warn('identifiers with a dense component not declared in Track4 (kept): '
+                 + ' '.join(sorted(porter.unknown_dense)))
+        for w in dict.fromkeys(warnings):
+            print(f'{mod}: WARNING {w}')
+        if warnings:
+            rc = max(rc, 1)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
