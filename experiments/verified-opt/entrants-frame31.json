@@ -1,0 +1,60 @@
+{
+ "dense": [
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "opt/track1 @ 5a02aae0 (C 1a9d58fb/f2bab3f7): c_guard.py ... --build .lake/guard-blk-dense (guard tag blk); block-shim I/O: buffering, parsing and formatting in verified nv_io.c, trusted shim only nv_sysread/nv_syswrite/nv_fail over two volatile buffers (trust-base change, decision 6); copied from that worktree's .lake/guard-blk-dense/, sha256 checked"
+  },
+  {
+   "label": "track1-chexit",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-chx-dense/dense",
+   "build": "frame 28 artifact (opt/track1 @ ecf5808)"
+  },
+  {
+   "label": "track2-check23",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check23/external/dense-hybrid",
+   "build": "frame 30 artifact (opt/track2 @ 65fc2ab6)"
+  },
+  {
+   "label": "track3-iter1",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter1/dense",
+   "build": "frame 29 artifact (opt/track3 @ a7c25255)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+   "build": "opt/track1 @ 5a02aae0 (C 1a9d58fb/f2bab3f7): c_guard.py ... --build .lake/guard-blk-sparse (guard tag blk); block-shim I/O: buffering, parsing and formatting in verified nv_io.c, trusted shim only nv_sysread/nv_syswrite/nv_fail over two volatile buffers (trust-base change, decision 6); copied from that worktree's .lake/guard-blk-sparse/, sha256 checked"
+  },
+  {
+   "label": "track1-chexit",
+   "role": "track1-previous",
+   "path": ".lake/verified-opt/track1-chx-sparse/sparse",
+   "build": "frame 28 artifact (opt/track1 @ ecf5808)"
+  },
+  {
+   "label": "track2-check22",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check22/sparse-external/sparse-hybrid",
+   "build": "frame 26 artifact (opt/track2 @ 88be4ec)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ]
+}
