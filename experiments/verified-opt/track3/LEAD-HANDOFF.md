@@ -53,17 +53,18 @@ Placement rule: each new routine is preceded by its own `t3_padN` symbol (`.p2al
 - `Lib/Dispatch.lean`: `denseDispatch` takes the isautom contract as an argument. `Fn/DenseDispatch.lean` nests refine as `dense_t3_refa_spec (dense_t3_refine_spec (old refine))`.
 - `Fn/Search/Othernode/AutoProcL.lean` uses `dense_t3_isautom_spec`.
 
-## 4. Running / next work (fourth lead, 2026-12-13)
+## 4. Running / next work (fourth lead, 2026-12-13, updated late)
 
-- **Iteration 5 landed and proved** (merge 3a7fe02e, receipt 45a0166b, TRUST row 8456c588); reported to the coordinator.
-- **Iteration 6 = CT3, in progress.** Design `lead/iter6-design.md` on branch `t3/c3`.
-  - Asm frozen: `t3/c3` 33294b63, ELF `~/track3-scratch/c3/build-1/dense` sha `3867c9a3fccfaf7b6cbd8ecc7b895bd3b80e49c98b19178d301ed5f5597b1a33`. t3_refine 1901 bytes, nothing else moves. outcheck 149/149, decoder 0, randtest 3x120 identical, counts vs 8f340347 cycles 1.129 / 1.122 (`c3/counts-2.json`).
-  - Model frozen: `Fn/T3Refine/ModelCE.lean` (agent CM, `t3/cm`), `*E` functions next to the unchanged Model.lean. Trace check of the CT3 ELF: 149 files, 127608 calls, 2586 records; Hex, `run`, `runE` and EndInv-at-every-head all 2586/2586 agree, 0 not run (`~/track3-scratch/cm/sweep1`, checker `track3/tools/tracecheck`, fast path proved equal: `runG_eq`, `runChk_eq`).
-  - Kraken side: agent CK (`t3/ck`) did L0, T3Prog, the index remap (`~/track3-scratch/ck/remapCT3.py`) and froze the E segment statements `Fn/T3Refine/SegsE.lean` (a14f702e). Integration branch: `t3/ck` (worktree `~/track3-scratch/wt-ck`), contains t3/cm.
-  - Running from a14f702e, each in `~/track3-scratch/wt-<x>` + `<x>lean`: CP (PureE*: run_refineE, InvE API, by simulation to the old model), CI (SegInitE, SegStartE, SegSplit2E), CT (SegTCellE, SegTrivE), CN (SegNcHeadE, SegNCellE, SegNtE). Common brief `~/track3-scratch/c3/common-brief.txt`.
-  - Then: merge all into t3/ck, composition (ContractLoop/Fast/Contract with loopE/runE/InvE), Harness.Entry, then merge t3/ck into opt/track3, build.sh (sha 3867c9a3), receipt, layout-iter6.txt, check_trust6.log.
-- **Profile of CT3** (`~/track3-scratch/c3/perf-c3.data`, `c3/prof/*-bylabel.txt`): t3_refine 65.9%, t3_targetcell 13.1%, t3_isautom 12.8%, permset 1.7%, cheapautom 1.7%, nv_read 1.2%, nv_write 1.1%. Inside t3_refine: trivial partition `.Lt_test`+`.Lt_out` 34%, count loop (`.Ln_bump` 15, `.Ln_word` 13, `.Ln_elem` 9, `.Ln_counted` 4, `.Ln_enext` 3) 45%, init 5%. isautom: 93% in `.Lia_bits` (16 instructions per edge; the decoder has no `bt r,r`, only `bts/btc imm`).
-- Rejected after measurement: track 2's "ends" path, nextelement inlining, pair-mode register counts (see RP).
+- **Iteration 5 proved** (8f340347, check_trust5 38474 constants), reported.
+- **Iteration 6 = CT3, merged into opt/track3** (merge 6ea285fc, receipt 9db5228b, design note `lead/iter6-design.md`).
+  - ELF `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80` (frame `ef354d36`). outcheck 149/149, decoder 0 (10480 instructions), randtest 3x120 identical, counts vs 8f340347 cycles 1.133 / 1.120, instructions 1.129 / 1.123 (`~/track3-scratch/c3/counts-4.json`).
+  - CP found the first CT3 (33294b63) false against RefineContract (`active` may hold a non-start; `~/track3-scratch/cp/ce/Cex.lean`); fixed in 88143072: the count load only at a cell start, else the scan. RefineContract unchanged.
+  - Proof structure: old Model/Pure* untouched; `ModelCE.lean` (E functions), `SegsE.lean` (frozen E segment statements; CT and CN proved `SegTCellE'`/`SegNCellKE` with an added `cell1 < 2^31`), `PureE*.lean` (simulation to the old model: `run_refineE`, `InvE`, `invE_*`), composition in ContractLoop/Fast/Contract.
+  - **check_trust6 running** (`~/track3-scratch/logs/check_trust6.log`). When it passes: TRUST row 6, report. Statement diff vs a7c25255 checked empty.
+  - **CM re-running the full-coverage trace check** of ef354d36 against the fixed ModelCE (sha prefix 6b287c37), worktree `~/track3-scratch/wt-cm`, `cmlean`; first CT3 model was 2586/2586 on all verdicts. Remove wt-cm and cmlean when it reports.
+- **Profile of iteration 6** (`~/track3-scratch/c3/perf-c3b.data`, `c3/prof/refine-bylabel-b.txt`): t3_refine 65.6%, t3_targetcell 13.1%, t3_isautom 12.6%, cheapautom 2.0%, permset 1.8%, nv_read 1.3%, nv_write 1.1%. In t3_refine: count loop (`.Ln_bump` 16, `.Ln_word` 14, `.Ln_elem` 10, `.Ln_counted` 4.5) about 45%, partition (`.Lt_test` 18, `.Lt_out` 11) 29%.
+- Measured and rejected: isautom sign-bit test (1.0014 / 1.0028, branch t3/m2). Remaining candidates are all small: RP's v6-style count loop (pair counts and bmin/bmax in registers, about +2% over CT3, about 1.4k proof lines); targetcell `.Ltc_P` (42% of targetcell, maybe 1%). The trivial pass cannot walk neighbours instead of cells: lab order inside cells is observable in the output.
+- Rejected earlier: track 2's "ends" path, nextelement inlining.
 
 ## 5. Pitfalls met in iterations 2–4 (add to the agent handoffs')
 
