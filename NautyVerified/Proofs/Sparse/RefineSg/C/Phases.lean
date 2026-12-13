@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Sparse.RefineSg.C.Entry
+import NautyVerified.Proofs.Sparse.RefineSg.C.NtFacts
 
 /-!
 # The splitter in phases, and the model facts the C proof needs
@@ -359,8 +360,8 @@ theorem trivCell_facts (hD : Dims P) (hI : Inv P s) {v1 : Nat} (hv : v1 < P.n) {
 
 /-- One cell's nontrivial division keeps `Inv` and the hit cells. -/
 theorem ntCell_facts (hD : Dims P) (hI : Inv P s) {v1 : Nat} (hv : v1 < P.n) {t : St}
-    (ht : ntCell P v1 s = some t) : Inv P t ∧ t.hcl = s.hcl := by
-  sorry
+    (ht : ntCell P v1 s = some t) : Inv P t ∧ t.hcl = s.hcl :=
+  ntCell_inv hD hI hv ht
 
 /-- One cell's division keeps `Inv` and the hit cells. -/
 theorem cell_facts (hD : Dims P) (hI : Inv P s) (triv : Bool) {v1 : Nat} (hv : v1 < P.n)

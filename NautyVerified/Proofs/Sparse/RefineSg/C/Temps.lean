@@ -83,8 +83,8 @@ structure Dims (P : Par) : Prop where
   m_lt : 64 * P.m < 2 ^ 31
   vm1 : P.n ≤ P.vm1sz
   vm2 : P.n ≤ P.vm2sz
-  vm1_lt : P.vm1sz < 2 ^ 62
-  vm2_lt : P.vm2sz < 2 ^ 62
+  vm1_lt : P.vm1sz < 2 ^ 63
+  vm2_lt : P.vm2sz < 2 ^ 63
   elen_lt : P.elen < 2 ^ 62
   lev : InInt P.level
   rows : ∀ x < P.n, P.v x + (P.d x).toNat ≤ P.elen ∧

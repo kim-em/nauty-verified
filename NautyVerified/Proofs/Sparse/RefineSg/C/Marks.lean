@@ -42,7 +42,7 @@ theorem wp_clearLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {vm sz 
     (hst : ∀ m' m'' vs k, R m' vs → k < N →
       Mem.store .Mint16signed m' b (elemOfs .Mint16signed (base ofs) k) (.Vint (ir 0)) = some m'' →
       R m'' (Sparse.RefineSg.upd vs k 0))
-    (hN : N < 2 ^ 62)
+    (hN : N < 2 ^ 63)
     (hp : PTree.get vm le = some (.Vptr b ofs)) (hsz : PTree.get sz le = some (.Vlong (lr N)))
     (hvm : vm ≠ sparse.id.«ij») (hszi : sz ≠ sparse.id.«ij»)
     (hij : PTree.get sparse.id.«ij» le = some (.Vlong (lr 0)))
