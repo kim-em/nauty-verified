@@ -7,50 +7,49 @@ is proved with no premises; see TRUST.md. This file is for the next lead, who do
 
 Sparse is in progress on branch opt/track4. Keep `Track4.Final.dense_*` and the dense `Fn/`, `Lib/`
 files untouched (track 3 reuses them); all sparse work is under `proof/Track4/Sparse/` (L0),
-`proof/Track4/Lib/SparseDispatch.lean` (contracts) and `proof/Track4/Sp/` (namespace `Track4.Sp.*`).
-Read `lead/BRIEF-SPARSE.md` and `lead/SPARSE-DESIGN.md` next.
+`proof/Track4/Lib/SparseDispatch.lean` (contracts), `proof/Track4/Sp/` (namespace `Track4.Sp.*`)
+and `proof/Track4/Final/Sparse.lean`. Read `lead/BRIEF-SPARSE.md` and `lead/SPARSE-DESIGN.md` next.
 
 **Lead workflow.** Agents append `<agent>: <path> builds, no sorry` to
 `~/track4-scratch/lead/sparse/ready.log`; the lead tails it (Monitor, 30 min, re-arm) and commits
 each line with `lead/commit.sh "msg" paths…` (run from the track4 dir; refuses any file containing
 the word "sorry", so commit prose-only mentions with git directly). `lead/impcheck.py <track4 dir>`
-checks every committed module's imports are committed (run it after big batches; it caught three
-built-but-unlogged files once). Roster: `~/track4-scratch/lead/sparse/agents.txt`. Handoffs:
-`~/track4-scratch/lead/handoffs/HANDOFF-sp-*.txt`, copied into `lead/handoffs/` when each agent ends.
+checks every committed module's imports are committed. Before committing a file, check it doesn't
+import a module with another agent's uncommitted interface edits (commit those together).
+Roster: `~/track4-scratch/lead/sparse/agents.txt`. Handoffs: `~/track4-scratch/lead/handoffs/HANDOFF-sp-*.txt`.
 Scratch per agent via `lead/mkscratch2.sh <name>` (`SEED=<other scratch>` reuses its oleans).
+At most 6 agents; every brief keeps the no-pgrep/pkill rule (`pkill -f` matches every session on
+the machine), own-PID/marker waits, scratch under ~/track4-scratch, and the kstep tips.
 
-**Done** (each builds without sorry, axioms propext/Classical.choice/Quot.sound):
-L0 `sparse_load`; all shared leaves; doref/maketargetcell ports; cheapautom_sg, nausparse_check,
-nausparse_freedyn, init_sg, distvals, isautom_sg, updatecan_sg (`sparse_updatecan_sg_spec`),
-targetcell_sg (`sparse_targetcell_sg_spec`); emit_generator; firstpathnode0 (`body_first_full`),
-othernode0 (`body_other_full`), `Track4.Sp.Search.nodes_all` (Sp/Fn/Search/Nodes.lean).
-refine_sg: segPrologue, segPick, Bottom/Finish/Epi; StartPure/StartA/StartP/StartB pieces.
-sortindirect: PartB loop, PushB (`push_b`), PivB (`piv_b`), PartSimd block lemmas.
-testcanlab_sg: Base/Model/Exit/Pro/Alloc/Inv/Row. nauty(): 42 of 54 files, init_sg call (`gi473`,`gi494`).
+**Interface changes made (allowed by main: Statement.lean, the sparse end-to-end statement and
+every dense file stay textually unchanged; verified by `git diff 3e2d47c` on those paths):**
+refine_sg `Rep.ptnSmall`, `RepE`; `PassIn.s40`, `PassIn.code15` (longcode < 2^15), `PassIn.start`
+(split is a cell start); `DistIn` rdx/rbx/g/s30; `DynBlock16` for work4 (≥ 16) + `Fixed.b4lo`;
+lab bounds `4 ≤ pl ∧ pl + 4n ≤ 2^47` in `nautyContract`, `SnPre`, `SLoc.Ok.labB`, `RefineSgC`, `Fixed.labB`
+(main gets them from zalloc's `p % 16 = 0 ∧ 0 < p`, carried by `MainD.zcall`/`C0`); `NtMid.start`.
+Pending (spLab task B): `SgInitAt` body := `Owned 8 c ⋆ Zeros 8 ⋆ Owned 8 ⋆ Zeros 56` (main leaves
+junk at +0/+16); re-prove InitSg.lean.
+
+**Done** (axioms propext/Classical.choice/Quot.sound): everything in the dispatch table except
+refine_sg (`Sp/Fn/SparseDispatch.lean` `sparseDispatchFull`), search (`nodes_all`), nauty()
+(`sparse_nauty_spec`), sparsenauty (`sparse_sparsenauty_spec`), sortindirect (`sortindirect_spec`),
+`Final/Sparse.lean` `sparse_correct_of_components` (+ commented templates for `sparse_correct`,
+`sparse_elf_correct`), check_trust sparse mode (`check_trust.lean sparse|sparse-final`,
+`check_trust.sh` step 5, `scripts/elf_from_lean.py --sparse`: hash 867f7cd0… matches receipt),
+draft unreached-site ledger in STATUS.md.
 
 **Left** (handoff file in parentheses):
-- refine_sg (HANDOFF-sp-refine.txt; plan in Sp/Fn/RefineSg/PLAN.md): SegStart machine side
-  (spRefE), SegNontrivial (spRefNt), SegTrivial, SegDist, then Main.lean/`sparse_refine_sg_spec`.
-  Interface decisions: Iface `Rep.ptnSmall`; SegStart's empty-queue exit takes `RepE`.
-  Interface change in progress (spIface, approved by main 2026-12-13): `PassIn.s40` (ACTIVE pointer);
-  sparse `DynBlock` (Sp/Lib/NautyState.lean) carries `16 ≤ p` when cap > 0 (zalloc gives 16-aligned
-  p > 0), refine `Fixed` gets `4 ≤ work4` (sortints needs `4 ≤ p`); `RefineSgC` (Lib/SparseDispatch.lean)
-  pre gains `4 ≤ pl ∧ pl + 4n ≤ 2^47` (sortindirect on lab + v3); PLAN.md SegNontrivial directives
-  += 1267-1273. Constraint from main: Statement.lean and the sparse end-to-end statement stay
-  textually unchanged, and no dense file changes. Every brief must keep the no-pgrep/pkill rule
-  (`pkill -f` matches across all sessions on the machine).
-- testcanlab_sg (HANDOFF-sp-sg.txt): head_spec, stamp test/memset, mark/candidate/final passes, assembly.
-- sortindirect (HANDOFF-sp-sort.txt): RunLB/RunRB (SIMD), PartAll `part_b`, then Ins/Entry
-  (Sortindirect/Ins.lean is spSortC's uncommitted partial), `big_spec`, sortints.
-  The proofs go in Sp/Fn/Sortindirect.lean / Sortints.lean (uncommitted, still contain sorry);
-  SortStmt.lean holds statements only.
-- nauty() (HANDOFF-sp-nauty.txt): FrontA re-glue through the init branch, FrontP/D/F/G/H, BackTop,
-  BackRoot. Contract draft: Sp/Lib/NautyTop.lean (`nautyContract`) — confirm against sparsenauty.
-- harness (HANDOFF-sp-harness.txt): Entry/Start/Top + sparsenauty (spHarnA), then sparse_main.
-- Final: `Final/Sparse.lean` (`sparse_correct`, `sparse_elf_correct`), STATUS.md sparse ledger
-  (unreached sites are listed in each agent's final report / handoff), TRUST.md + check_trust
-  extension with the sparse ELF hash from receipt.json; run check_trust on a clean checkout and
-  report the sha256 to main (main wants it for a frame).
+- refine_sg (HANDOFF-sp-refine.txt, PLAN.md): SegDist = `segDist_of : EntrySeg → CellSeg → SegDist`
+  (DistLoop.lean): CellSeg (spDistC, DistC*), EntrySeg (196-223, distvals call; not started).
+  SegTrivial (spRefTriv, Triv*). SegNontrivial: reset done (NtRstP `nt_reset`), count phase partial
+  (NtCntA/P/S committed; NtCntB/NtCntC uncommitted and failing; rest per spNtA FINAL handoff section),
+  cell loop `SegNtCells` from `NtMid` (spNtB, NtL*). Then RefineSg Main / `sparse_refine_sg_spec`.
+- sortints (HANDOFF-sp-sort.txt): RunRB (`runr_b`) and PartAll; Sortints.lean (uncommitted) then has no sorry (spSortL).
+- main (HANDOFF-sp-harness.txt): MainA..N committed (0..145); spMainD on MainO.. (sparsenauty call,
+  output, colour-loop hookup, `Track4.Sp.Fn.Harness.Main.sparse_main_spec`).
+- Final: fill the templates in Final/Sparse.lean (plug in sparsenauty/sortindirect directly), add
+  imports to proof/Track4.lean, finalize STATUS.md ledger and TRUST.md, run check_trust.sh from a
+  clean checkout with TRACK4_SPARSE_FINAL=1 and report the sparse ELF sha256 to main.
 
 ## 1. Architecture and where things live
 
