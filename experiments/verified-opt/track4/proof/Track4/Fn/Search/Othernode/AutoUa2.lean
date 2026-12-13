@@ -48,6 +48,14 @@ theorem bytes32 {x : BitVec 32} {a : Nat} (h : x = BitVec.ofNat 32 a) (ha : a < 
   rw [toBytes_toInt (n := 4) x]
   rw [show x = BitVec.ofNat (8 * 4) a from h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
 
+theorem bytes32w {x : BitVec 32} {a : Nat} (h : x = BitVec.ofNat 32 a) :
+    Int.toBytes 4 x.toInt = Int.toBytes 4 (a : Int) := by
+  rw [toBytes_toInt (n := 4) x]
+  apply Track4.Search.Firstpath.toBytes_congr
+  rw [show x = BitVec.ofNat (8 * 4) a from h, BitVec.toNat_ofNat]
+  simp only [Nat.reduceMul, Nat.reducePow]
+  omega
+
 theorem uaA : BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 emitGeneratorA)) =
     BitVec.ofInt 64 emitGeneratorA := ofInt_bytes8 _
 
@@ -63,7 +71,7 @@ set_option maxRecDepth 100000 in
 /-- Index 786 to 796: `writeautoms = 0` (the `writeperm` branch is not taken),
 `numgenerators += 1`, `r10 = userautomproc ≠ 0`. -/
 theorem oseg_ua786 (s : MachineData) (bs : NautyF → Int) (sb : BitVec 64) (sf : StatsF → Int)
-    (R : Mem 64 → Prop) (ng : Nat) (hng : ng + 1 < 2 ^ 31)
+    (R : Mem 64 → Prop) (ng : Nat)
     (hbw : bs .writeautoms = 0) (hbu : bs .userautomproc = emitGeneratorA)
     (hsf : sf .numgenerators = ng)
     (hrax : s.regs.rax.toBitVec = sb)
@@ -134,7 +142,7 @@ theorem oseg_ua786 (s : MachineData) (bs : NautyF → Int) (sb : BitVec 64) (sf 
     rw [← hA2]
     have hsa : (statsR sb).addr .numgenerators = sb + 0x10#64 := rfl
     refine fp_conv (by ac_rfl) (store_at (by rw [hsa]; simp (config := { zetaDelta := true }) only [hrax, hraxn]; daddr)
-      (store_bytes (bytes32 ?_ (by omega)) ((statsR sb).store hm' .numgenerators ((ng + 1 : Nat) : Int))))
+      (store_bytes (bytes32w ?_) ((statsR sb).store hm' .numgenerators ((ng + 1 : Nat) : Int))))
     simp (config := { zetaDelta := true }) only [sw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     first | rfl | (rw [BitVec.ofNat_add]; rfl) | bv_omega
   clear hA2
