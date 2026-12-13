@@ -13,7 +13,12 @@
   - Files: models `Proofs/RefineTrivial/*`, `Proofs/RefineCells/{Model,Spec,Posp,...}`; C proofs
     `Proofs/Refine/{TrivFoot,TrivModel,TrivCall,TrivialList,CellsCall}`; Kraken `Triv*.lean`, `Cells*.lean`;
     trace checks `bench/{triv,cells}_model_test.sh`.
-- **check25 in flight: merge of opt/track1 5a02aae0 (block-shim I/O, tag blk).** Agent MB: merge, pins,
+- **check25 passed** (`.lake/t2-check25.log`, e1564b9b): merge of opt/track1 5a02aae0 (block shim),
+  hybrid port (agent MH), `*_track2_shim_calls_ok` and `*_track2_reference_exists` for both programs.
+  Dense `6ec76cbb…` 1.016x / 1.032x over check24, 1.357x / 1.378x over track 1's blk guard; sparse
+  `a9fede90…` 1.149x / 1.153x over check24, 1.133x / 1.143x over blk. Trust check 957896 constants.
+  Next: re-profile sparse and dense, then dense bestcell in asm.
+- **check25 plan as executed: merge of opt/track1 5a02aae0 (block-shim I/O, tag blk).** Agent MB: merge, pins,
   snapshots, full build. Agent MH: hybrid port. Plan (agent PB, `git merge-tree` in `.lake/t2-cl/PB/mt.txt`,
   base ecf5808, 59 conflicts):
   - Build/Snapshot (33): generated; take either side, regenerate (step 4). Accept track 1's deletion of
