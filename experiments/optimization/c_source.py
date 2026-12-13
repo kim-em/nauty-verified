@@ -2016,3 +2016,55 @@ sparse_candidate_source = sparse_sg_scan_source
 if __name__ == "__main__":
     import sys
     Path(sys.argv[3]).write_text(CANDIDATES[sys.argv[1]](Path(sys.argv[2])))
+
+
+def _in_region(text, start, end, edits, start_last=False):
+    """Apply `replace_once` edits to the text between the markers `start` and `end`."""
+    a = text.rindex(start) if start_last else text.index(start)
+    b = text.index(end, a)
+    region = text[a:b]
+    for old, new in edits:
+        region = replace_once(region, old, new)
+    return text[:a] + region + text[b:]
+
+
+def cell_end_source(original, base=None):
+    """bcrep, with `refine` keeping the last position of every cell starting at `c` in
+    `posp[c]`, where `posp = bucket + (n + 2)` (bucket is allocated with `2n + 2` entries
+    instead of `n + 2`). The entry scan records every cell's end. The trivial pass and the
+    nontrivial pass read a listed cell's end from `posp` instead of scanning `ptn`. The
+    trivial split records both fragments' ends, the nontrivial bucket loop records each
+    fragment's end, and the re-link loop walks the fragments by `posp`. The splitter's own
+    end is still found by a scan, because an active position need not be a cell start.
+    The pointer is called `posp` because naugraph.c already has that identifier (in
+    isautom), so no identifier is added and the program's numbering is unchanged."""
+    text = (base or bestcell_rep_source)(original)
+    text = replace_once(text, "static TLS_ATTR int bucket[MAXN+2];",
+                        "static TLS_ATTR int bucket[2*MAXN+2];")
+    text = _in_region(text, "void\nrefine(graph *g", "static long\nrefine_trivial(", [
+        ("    int prev,next;\n", "    int prev,next;\n    int *posp;\n"),
+        ('    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+         '    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");\n#endif\n    posp = bucket + (n + 2);\n'),
+        ("        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 != cell2)\n",
+         "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        posp[cell1] = cell2;\n"
+         "        if (cell1 != cell2)\n"),
+        ("                next = count[cell1];\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n",
+         "                next = count[cell1];\n                cell2 = posp[cell1];\n"),
+        ("                        if (c2 <= cell2) ptn[c2-1] = level;\n",
+         "                        if (c2 <= cell2) ptn[c2-1] = level;\n                        posp[c1] = c2-1;\n"),
+        ("                    for (c2 = c1; ptn[c2] > level; ++c2) {}\n",
+         "                    c2 = posp[c1];\n"),
+    ])
+    text = _in_region(text, "static long\nrefine_trivial(", "return (long)hint * 32768 + longcode;\n}", [
+        ("    int prev,next;\n", "    int prev,next;\n    int *posp;\n"),
+        ("    prev = 0;\n", "    posp = bucket + (n + 2);\n    prev = 0;\n"),
+        ("        next = count[cell1];\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n",
+         "        next = count[cell1];\n        cell2 = posp[cell1];\n"),
+        ("            ptn[c2] = level;\n",
+         "            ptn[c2] = level;\n            posp[cell1] = c2;\n            posp[c1] = cell2;\n"),
+    ], start_last=True)
+    return text
+
+
+CANDIDATES["cellend"] = cell_end_source
+candidate_source = cell_end_source

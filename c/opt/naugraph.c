@@ -53,7 +53,7 @@ DYNALLSTAT(set,dnwork,dnwork_sz);
 #else
 static TLS_ATTR set workset[MAXM];   /* used for scratch work */
 static TLS_ATTR int workperm[MAXN];
-static TLS_ATTR int bucket[MAXN+2];
+static TLS_ATTR int bucket[2*MAXN+2];
 static TLS_ATTR set dnwork[2*500*MAXM];
 #endif
 
@@ -225,17 +225,20 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     set *gptr;
     int maxcell,maxpos,hint;
     int prev,next;
+    int *posp;
 
 #if !MAXN
     DYNALLOC1(int,workperm,workperm_sz,n,"refine");
     DYNALLOC1(set,workset,workset_sz,m,"refine");
-    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");
+    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
 #endif
+    posp = bucket + (n + 2);
     count[0] = n;
     prev = 0;
     for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)
     {
         for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        posp[cell1] = cell2;
         if (cell1 != cell2)
             if (cell1 != 0)
             {
@@ -280,7 +283,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
             for (cell1 = 0; cell1 < n; cell1 = next)
             {
                 next = count[cell1];
-                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+                cell2 = posp[cell1];
                 if (cell1 == cell2)
                 {
                     if (cell1 != 0) count[prev] = next;
@@ -357,6 +360,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                             ++*numcells;
                         }
                         if (c2 <= cell2) ptn[c2-1] = level;
+                        posp[c1] = c2-1;
                         c1 = c2;
                     }
                 for (i = cell1; i <= cell2; ++i)
@@ -372,7 +376,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                 prev = cell1;
                 for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)
                 {
-                    for (c2 = c1; ptn[c2] > level; ++c2) {}
+                    c2 = posp[c1];
                     if (c1 != c2)
                         if (c1 != cell1)
                         {
@@ -398,13 +402,15 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
     int c1,c2,labc1,cell1,cell2;
     set *gptr;
     int prev,next;
+    int *posp;
 
     gptr = GRAPHROW(g,lab[split1],M);
+    posp = bucket + (n + 2);
     prev = 0;
     for (cell1 = 0; cell1 < n; cell1 = next)
     {
         next = count[cell1];
-        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}
+        cell2 = posp[cell1];
         if (cell1 == cell2)
         {
             if (cell1 != 0) count[prev] = next;
@@ -427,6 +433,8 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
         if (c2 >= cell1 && c1 <= cell2)
         {
             ptn[c2] = level;
+            posp[cell1] = c2;
+            posp[c1] = cell2;
             longcode = MASH(longcode,c2);
             ++*numcells;
             if (ISELEMENT(active,cell1) || c2-cell1 >= cell2-c1)
