@@ -12,4 +12,6 @@ cp $W/proof/lean-toolchain "$d"/
 sed "s|\"\.\./\.\./\.\./\.\./\.lake/kraken\"|\"/local/home/kmorrsn/nauty-verified.worktrees/opt-track4/.lake/kraken\"|" $W/proof/lake-manifest.json > "$d/lake-manifest.json"
 cp -r $W/proof/.lake/packages "$d/.lake/"
 cp -r $W/proof/.lake/build "$d/.lake/"
+# Optionally overlay another scratch project's build (e.g. SEED=spL0, which has the sparse L0).
+[ -n "$SEED" ] && cp -r $HOME/track4-scratch/$SEED/.lake/build/. "$d/.lake/build/"
 echo "created $d"
