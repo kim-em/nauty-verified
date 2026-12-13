@@ -265,8 +265,8 @@ refine_sg_pure:
     jle .Lsorted
     movl $1, %eax
 .Lhup:
-    leal 3(%rax,%rax,2), %ecx           /* h < hitcells/3  iff  3h + 3 <= hitcells */
-    cmpl %ebp, %ecx
+    leaq 3(%rax,%rax,2), %rcx           /* h < hitcells/3  iff  3h + 3 <= hitcells (64-bit: no wrap) */
+    cmpq %rbp, %rcx
     jg .Lhpass
     leal 1(%rax,%rax,2), %eax
     jmp .Lhup

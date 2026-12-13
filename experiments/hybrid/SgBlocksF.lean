@@ -42,6 +42,16 @@ theorem magic3bv (x : Nat) (h : x < 2 ^ 32) :
     Nat.mod_eq_of_lt (show x / 3 < 2 ^ 64 by omega), Nat.shiftRight_eq_div_pow, Nat.mul_comm,
     show (2 : Nat) ^ 33 = 8589934592 from rfl, magic3 x h]
 
+theorem g64' (a b : BitVec 64) (x y : Int) (hx : a.toInt = x) (hy : b.toInt = y) :
+    (!((a - b) == 0#64) && ((a - b).msb == ((a - b).toInt != x - y))) = decide (y < x) := by
+  subst hx hy
+  rw [ge64 a b, sub_beq0]
+  by_cases h : a = b
+  · subst h; simp
+  · have : a.toInt ≠ b.toInt := fun e => h (BitVec.eq_of_toInt_eq e)
+    simp only [h, decide_false, Bool.not_false, Bool.true_and, decide_eq_decide]
+    omega
+
 theorem dle_nat (a b : Nat) : decide ((a : Int) ≤ b) = decide (a ≤ b) := by simp only [decide_eq_decide]; omega
 theorem dlt_nat (a b : Nat) : decide ((a : Int) < b) = decide (a < b) := by simp only [decide_eq_decide]; omega
 
@@ -96,7 +106,7 @@ theorem blk_srt1 (s : MachineData) :
       kfin
 
 /-- Instructions 207-209: `3 * h + 3 > len`? -/
-theorem blk_hup (s : MachineData) (h len : Nat) (hh : 3 * h + 3 < 2 ^ 31) (hl : len < 2 ^ 31)
+theorem blk_hup (s : MachineData) (h len : Nat) (hh : h < 2 ^ 31) (hl : len < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 h) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 len) :
     At 206 s (Post (if len < 3 * h + 3 then 212 else 210) { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (3 * h + 3)) }
       s.zmms s.dmem s.df) := by
@@ -110,9 +120,8 @@ theorem blk_hup (s : MachineData) (h len : Nat) (hh : 3 * h + 3 < 2 ^ 31) (hl : 
         tactic =>
           subst hS
           knorm [hrax, hrbp]
-          rw [show (3 : Int64) = Int64.ofNat 3 from rfl, lea_3 h 3 (by decide), setWidth_ofNat (3 * h + 3) (by omega),
-            setWidth_ofNat' (3 * h + 3) (by omega), setWidth_ofNat (3 * h + 3) (by omega), setWidth_ofNat len (by omega),
-            g32' _ _ _ _ rfl rfl, toInt_ofNat32 _ hh, toInt_ofNat32 _ hl, dlt_nat]
+          rw [show (3 : Int64) = Int64.ofNat 3 from rfl, lea_3 h 3 (by decide),
+            g64' _ _ _ _ rfl rfl, toInt_ofNat64 _ (by omega), toInt_ofNat64 _ (by omega), dlt_nat]
           by_cases h : len < 3 * h + 3
           · simp only [h, decide_true, ↓reduceIte, Kraken.Effects.All]
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
