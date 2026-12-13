@@ -4,6 +4,7 @@ import SgEntry
 import SgSelect
 import SgHitsT
 import SgHitsN
+import SgSort
 import SgSpecProof
 
 /-!

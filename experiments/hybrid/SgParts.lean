@@ -92,13 +92,6 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `.Lsort` to `.Lsorted`: Knuth's shellsort of `hcl[0..hc-1]`. -/
-theorem part_shellsort {triv : Bool} {s : St} {hc : Nat} {d : MachineData} (hhc : hc ≤ E.P.n)
-    (hR : ∀ i < E.P.n, I32 (s.hcl i)) (hS : Srt E triv s hc d) (Q : MachineState → Prop)
-    (cont : ∀ d', Srt E triv { s with hcl := shellsort s.hcl hc } hc d' → At 242 d' Q) :
-    At 202 d Q := by
-  sorry
-
 /-- `.Lsorted` for a trivial splitter: the `MASH` of `hitcells` and the trivial division,
     back to `.Lmain`. -/
 theorem part_tdiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
