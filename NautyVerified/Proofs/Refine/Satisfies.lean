@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Refine.Finish
+import NautyVerified.Proofs.Refine.LinkLoop
 import NautyVerified.Proofs.Alloc.Dyn3
 
 /-!
@@ -346,10 +347,76 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     have hm3 := hm.withWork hp hv hu3 hW hS hB
     have hT3 : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
         k ≠ idOf 708 → PTree.get k le3 = PTree.get k (entryTemps L n) := ho3
-    have hnc3 : Exec.evalExpr ge empty_env le3 m3 (.Ederef (pi dense.id.numcells) tint) =
+    -- the list of cells
+    have eT : ∀ k, k ∈ args → PTree.get k le3 = PTree.get k (entryTemps L n) := fun k hk =>
+      hT3 k (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
+        (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
+        (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
+    have hTn : PTree.get dense.id.n le3 = some (.Vint (ir n)) := by
+      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTc : PTree.get dense.id.count le3 = some (.Vptr L.bc L.cofs) := by
+      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTp : PTree.get dense.id.ptn le3 = some (.Vptr L.bp L.pofs) := by
+      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTl : PTree.get dense.id.level le3 = some (.Vint (ir L.level)) := by
+      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    obtain ⟨cv, hcv⟩ := hm3.cnt
+    have hpsz : ptn.size = n := hok0.ptnSize
+    have hlast : ptn[n - 1]! ≤ L.level := by
+      have := hok0.ptnEnd; simp only [initSt] at this; rwa [hpsz] at this
+    wp_step; wp_step; wp_step
+    refine wp_storeV hcv (by omega) dense.id.count hTc (ci 0 tint) 0 hn0 rfl rfl
+      (tv dense.id.n) n hTn rfl ?_
+    intro m4 hcv4 hu4 hk4
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    wp_step; wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    generalize hleL : PTree.set dense.id.cell1 (.Vint (Lib.Integers.Int.repr (zOfInt 0)))
+      (PTree.set dense.id.prev (.Vint (Lib.Integers.Int.repr (zOfInt 0))) le3) = leL
+    have hoL : ∀ z, z ≠ dense.id.cell1 → z ≠ dense.id.prev → PTree.get z leL = PTree.get z le3 :=
+      fun z h1 h2 => by rw [← hleL, temps_gso _ _ h1, temps_gso _ _ h2]
+    have hm4 := Mem.setCnt hok hm3 hu4 hcv4
+    refine wp_linkLoopG (x := dense.id.cell1) (y := dense.id.cell2) (c := 0) (e := n - 1)
+      ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
+        by decide⟩ hok hm4.ptn hpsz hlast hps (by rw [hoL _ (by decide) (by decide)]; exact hTp)
+      (by rw [hoL _ (by decide) (by decide)]; exact hTl)
+      (by rw [hoL _ (by decide) (by decide)]; exact hTc) (Nat.zero_le _) (by omega) hlast
+      (Nat.le_refl _) ?_ (fun _ _ _ => rfl) rfl ?_ rfl (by rw [← hleL, temps_gss]; rfl)
+      (by rw [← hleL, temps_gso _ _ (by decide), temps_gss]; rfl) hcv4
+      (by rw [dec_upd (by omega)]; exact CellList.SpliceInv.init _ _ _ _ _) ?_
+    · intro s1 s2 Q' le' m'' p hx ho hp hW
+      have h2 := ho dense.id.n (by decide) (by decide) (by decide)
+      rw [hoL _ (by decide) (by decide)] at h2
+      apply wp_if_eval
+      simp only [Exec.evalExpr, hx, h2, hTn, typeof, cop]
+      rw [ir_lt (a := (p : Int)) (b := (n : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+      by_cases h : p < n - 1 + 1
+      · rw [if_pos h] at hW; rw [if_pos (by simp; omega)]; exact hW
+      · rw [if_neg h] at hW; rw [if_neg (by simp; omega)]; exact hW
+    · intro le' m'' ho
+      show PTree.get _ _ = _
+      rw [ho _ (by decide) (by decide) (by decide), hoL _ (by decide) (by decide)]; exact hTn
+    intro leB mB prevB vB _ hvB huB hkB hoB hSpl _
+    have hmB := Mem.setCnt hok hm4 huB hvB
+    have hxB : CntList (L.withWork capW bW capS bS capB bB) mB (initSt lab ptn active numcells) :=
+      ⟨vB, hvB, CellList.SpliceInv.built (by omega) (by rw [Nat.sub_add_cancel (by omega)] at hSpl; exact hSpl)⟩
+    have huB' : Unch m3 mB (L.withWork capW bW capS bS capB bB).writes :=
+      (hu4.trans huB).mono fun _ h => .inr (.inr (.inr (.inl h)))
+    have hkB' : Alloc.KeepA m3 mB := hk4.trans hkB
+    have hTB : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
+        k ≠ idOf 708 → k ≠ dense.id.cell1 → k ≠ dense.id.cell2 → k ≠ dense.id.prev →
+        PTree.get k leB = PTree.get k (entryTemps L n) := fun k h1 h2 h3 h4 h5 h6 h7 h8 h9 => by
+      rw [hoB k h7 h8 h9, hoL k h7 h9]; exact hT3 k h1 h2 h3 h4 h5 h6
+    clear hm4 hcv4 hcv hm3
+    have hm3 := hmB
+    have hnc3 : Exec.evalExpr ge empty_env leB mB (.Ederef (pi dense.id.numcells) tint) =
         some (.Vint (ir numcells)) := by
       simp only [Exec.evalExpr, pi]
-      rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      rw [hTB _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by decide) (by decide)]
       simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Exec.derefLoc,
         Cfrontend.Ctypes.access_mode]
       apply load_array hm3.nc (show 0 < 1 by decide)
@@ -377,17 +444,20 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     let st₀ : RefineSt n := initSt lab ptn active numcells
     have ht4 : Tmp (PTree.set dense.id.maxpos (.Vint (ir 0)) (PTree.set dense.id.hint (.Vint (ir 0))
         (PTree.set dense.id.split1 (.Vint (Lib.Integers.Int.neg (ir 1)))
-          (PTree.set dense.id.longcode (.Vlong (lr numcells)) le3)))) (L.withWork capW bW capS bS capB bB)
+          (PTree.set dense.id.longcode (.Vlong (lr numcells)) leB)))) (L.withWork capW bW capS bS capB bB)
         st₀ := by
       constructor <;>
         (simp (config := {decide := true}) only [temps_gso, temps_gss, Loc.withWork, st₀, initSt]) <;>
-        (rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]) <;>
+        (rw [hTB _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)]) <;>
         (simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss])
     have hi0 : StInv n (L.withWork capW bW capS bS capB bB) st₀ :=
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
-    refine wp_mainLoop hT hN hok hcS ⟨aw, hm3, ht4, hi0⟩ ?_
+    refine wp_mainLoop hT hN hok hcS ⟨aw, hm3, ht4, hi0⟩ hxB ?_
     intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
+    replace hu5 := huB'.trans hu5
+    replace hkA5 := hkB'.trans hkA5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=
       hp.notDyn (.inl (by simp)) (hv _ (by simp))
     have hkw : ¬ (L.withWork capW bW capS bS capB bB).writes L.bk := by

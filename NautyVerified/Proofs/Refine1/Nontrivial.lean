@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine1.Satisfies
-import NautyVerified.Proofs.Refine.TrivialCall
+import NautyVerified.Proofs.Refine.TrivialList
+import NautyVerified.Proofs.Refine.NontrivialList
 
 /-!
 # `refine1`'s pass for a nontrivial splitting cell
@@ -50,7 +51,7 @@ theorem cnt1_ok {f : function} {t : Common.AST.ident} (htx : t ≠ dense.id.x) {
 
 /-- `refine1`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial1 : NontrivialPass1 xi := by
-  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n hQ
+  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n _ hQ
   have d := hok.wd
   have hn := hok.nlt
   have hnM := hok.nM
@@ -109,7 +110,7 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
   refine hQ le' m' ⟨aw', hm', hP.tmp,
     { ok := hP.ok, ptnSmall := hP.small,
       ncSmall := by have := hP.nc; have h2 : st1.numcells = st.numcells := rfl; omega,
-      hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ ?_ hP.keep
+      hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ True.intro ?_ hP.keep
   refine hP.unch.mono fun z hz => ?_
   rcases hz with h | h | h | h | h | h | h
   · exact .inl h
