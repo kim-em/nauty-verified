@@ -137,6 +137,11 @@ theorem At.e0 {σ0 : InState} {t : trace} {pos len : Nat} {rem : List Nat}
     (h : At ib σ0 t pos len rem) : At ib σ0 (t ++ E0) pos len rem := by
   rw [append_E0]; exact h
 
+/-- Decide a condition by `omega`. -/
+macro "ifc" : tactic => `(tactic| first
+  | rw [if_pos (by simp; omega)]
+  | rw [if_neg (by simp; omega)])
+
 /-- One step of straight-line code, evaluating with the given facts. -/
 macro "rdx" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| repeat (first
   | (apply wp_seq; try simp only [seqPost, Post.after])
@@ -145,13 +150,13 @@ macro "rdx" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| repe
       temps_gss, temps_gso, typeof, $hs,*, cop, Rd.eq_ss, Rd.le_si, Rd.lt_ss, Rd.add_si, Rd.mul_ui,
       Rd.sub_uu, Rd.gt_uiui, Rd.cast_is, Rd.cast_su, Rd.cast_us, Rd.cast_ss, Rd.cast_iui, Rd.cast_us_i,
       Rd.lr_incr, Rd.cast_ir0, Rd.byte_eq, Rd.byte_lt, Rd.byte_gt, Rd.not_digit_ltu, Rd.lr_digit,
-      Rd.lr_neg, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
+      Rd.lr_neg, Rd.cast_ib_ofbool, Rd.notbool_ofbool, Rd.cast_ib_zero, Rd.one_ne_zero, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
       ite_true, ite_false, Bool.false_eq_true, reduceIte])
   | (apply wp_if_eval; simp (disch := first | decide | omega | assumption) only [Exec.evalExpr,
       temps_gss, temps_gso, typeof, $hs,*, cop, Rd.eq_ss, Rd.le_si, Rd.lt_ss, Rd.add_si, Rd.mul_ui,
       Rd.sub_uu, Rd.gt_uiui, Rd.cast_is, Rd.cast_su, Rd.cast_us, Rd.cast_ss, Rd.cast_iui, Rd.cast_us_i,
       Rd.lr_incr, Rd.cast_ir0, Rd.byte_eq, Rd.byte_lt, Rd.byte_gt, Rd.not_digit_ltu, Rd.lr_digit,
-      Rd.lr_neg, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
+      Rd.lr_neg, Rd.cast_ib_ofbool, Rd.notbool_ofbool, Rd.cast_ib_zero, Rd.one_ne_zero, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_true, Bool.not_false,
       ite_true, ite_false, Bool.false_eq_true, reduceIte])))
 
 theorem flatten_ne_nil {rest : List (List Nat)} (h : rest.flatten ≠ []) :
@@ -181,7 +186,7 @@ theorem wp_refill (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env}
     obtain ⟨c, rest, hr⟩ := flatten_ne_nil (cursor_at_end hc he ▸ hne)
     obtain ⟨hrun1, hc1, hcpos, hccap⟩ := cursor_refill hc he hr
     have hcz : c.length ≠ 0 := by omega
-    rdx []
+    rdx [temps_gss]
     refine wp_sysread E t c.length ?_
     rdx [Rd.lr_le_zero, hcz]
     refine hQ _ _ 0 c.length ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩ hcpos
@@ -218,7 +223,7 @@ theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_e
     by_cases hne : rem = []
     · subst hne
       obtain ⟨-, hrest, hrun1, hc1⟩ := cursor_eof hc
-      rdx []
+      rdx [temps_gss]
       refine wp_sysread E t 0 ?_
       rdx [Rd.lr_le_zero]
       apply wp_break
@@ -229,7 +234,7 @@ theorem wp_refillEof (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_e
     · obtain ⟨c, rest, hr⟩ := flatten_ne_nil (cursor_at_end hc he ▸ hne)
       obtain ⟨hrun1, hc1, hcpos, hccap⟩ := cursor_refill hc he hr
       have hcz : c.length ≠ 0 := by omega
-      rdx []
+      rdx [temps_gss]
       refine wp_sysread E t c.length ?_
       rdx [Rd.lr_le_zero, hcz]
       refine hQ _ _ 0 c.length hne ⟨_, inRunS_append_of hrun hrun1, hok.append (sysOK_read ib _), hc1⟩
@@ -290,6 +295,41 @@ theorem wp_fetch (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
   · rw [hfr2 _ (by decide) h2l.symm]; exact hPL1.2
   · intro x hx1 hx2 hx3 hx4 hx5
     rw [hfr2 x hx3 hx5, hfr1 x hx1 hx2 hx4]
+
+/-- `wsTest` at a byte `b`, then the loop's exit test: on to `Q.normal` at a
+white-space byte, `Q.brk` at any other. -/
+theorem wp_wsTest {f : function} {Q : Post} {le : temp_env} {m : mem} {b : Nat} (hb : b < 256)
+    (hc : PTree.get R.c le = some (.Vint (ir b)))
+    (hsp : Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t705 → PTree.get x le' = PTree.get x le) →
+      Q.normal E0 empty_env le' m)
+    (hns : ¬ Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t705 → PTree.get x le' = PTree.get x le) →
+      Q.brk E0 empty_env le' m) :
+    Wp Statement.xi ge f (.Ssequence wsTest
+      (.Sifthenelse (.Eunop .Onotbool (.Etempvar R.t705 tint) tint) .Sbreak .Sskip)) Q empty_env le m := by
+  unfold wsTest
+  rdx [hc]
+  by_cases h32 : (b : Int) = 32
+  · rw [if_pos h32]
+    rdx [temps_gss]
+    exact hsp (.inl (by omega)) _ fun x hx => temps_gso _ _ hx
+  · rw [if_neg h32]
+    rdx [hc]
+    by_cases h9 : (b : Int) < 9
+    · ifc
+      rdx [temps_gss]
+      apply wp_break
+      exact hns (by unfold Statement.IsSpace; omega) _ fun x hx => temps_gso _ _ hx
+    · ifc
+      rdx [hc]
+      by_cases h13 : 13 < (b : Int)
+      · ifc
+        apply wp_break
+        refine hns (by unfold Statement.IsSpace; omega) _ fun x hx => ?_
+        rw [temps_gso _ _ hx, temps_gso _ _ hx]
+      · ifc
+        apply wp_skip
+        refine hsp (by unfold Statement.IsSpace; omega) _ fun x hx => ?_
+        rw [temps_gso _ _ hx, temps_gso _ _ hx]
 
 end
 

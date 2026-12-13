@@ -55,6 +55,14 @@ theorem cast_us_i : sem_cast (.Vlong x) (Tlong .Unsigned a) (Tint .I32 .Signed b
 theorem shl_ui : sem_binary_operation ce .Oshl (.Vlong x) (Tlong .Unsigned a) (.Vint n) (Tint .I32 .Signed b) m =
     if Lib.Integers.Int.ltu n Lib.Integers.Int64.iwordsize' then
       some (.Vlong (Lib.Integers.Int64.shl x (Lib.Integers.Int64.repr (Lib.Integers.Int.unsigned n)))) else none := rfl
+theorem cast_ib_ofbool (d : Bool) : sem_cast (Val.of_bool d) (Tint .I32 .Signed a) (Tint .IBool .Signed b) m =
+    some (Val.of_bool d) := by cases d <;> rfl
+theorem notbool_ofbool (d : Bool) : sem_unary_operation .Onotbool (Val.of_bool d) (Tint .I32 .Signed a) m =
+    some (Val.of_bool (!d)) := by cases d <;> rfl
+theorem cast_ib_zero : sem_cast (.Vint (Lib.Integers.Int.repr (zOfInt 0))) (Tint .I32 .Signed a)
+    (Tint .IBool .Signed b) m = some (Val.of_bool false) := rfl
+theorem bool_val_ofbool_int (d : Bool) : bool_val (Val.of_bool d) (Tint .I32 .Signed a) m = some d := by
+  cases d <;> rfl
 end Cop
 
 /-! ## Words -/
@@ -115,6 +123,9 @@ theorem lr_digit (V : Int) (b : Nat) (hb : b < 256) :
       (cast_int_long .Signed (Lib.Integers.Int.sub (ir b) (ir 48))) = lr (V * 10 + ((b : Int) - 48)) := by
   rw [ir_sub, cast_int_long_ir (by unfold InInt; omega), cast_int_long_ir (by unfold InInt; omega),
     lrI_mul, lrI_add]
+
+theorem one_ne_zero : Lib.Integers.Int.eq (ir 1) Lib.Integers.Int.zero = false := by decide
+theorem zero_eq_zero : Lib.Integers.Int.eq (ir 0) Lib.Integers.Int.zero = true := by decide
 
 theorem lr_neg (V : Int) : Lib.Integers.Int64.sub (Lib.Integers.Int64.repr (zOfInt 0)) (lr V) = lr (-V) := by
   rw [show Lib.Integers.Int64.repr (zOfInt 0) = lr 0 from rfl, lrI_sub, Int.zero_sub]
