@@ -155,6 +155,7 @@ theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState
       ArrayAt m' .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
         (fun i => .Vint (ir (lo32 xs[i]! : Int))) xs.length →
       Unch m m' (· = b) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) →
       Q.normal t e (PTree.set st (.Vlong (packSt pos' len' 0))
         (PTree.set tmp (.Vlong (packSt pos' len' 0)) le)) m') :
     Wp Statement.xi sparseGe f
@@ -166,11 +167,11 @@ theorem wp_readIntsSt (io : IOFacts) (tmp st : ident) {p c : expr} {σ : InState
   simp only [seqPost, Post.after, E0_append]
   refine wp_readIntsS io tmp (σ := σ) (pos := pos) (len := len) (rem := rem) (xs := xs) (rem' := rem')
     (b := b) (ofs := ofs) he ha ⟨⟨lo, hlo, rfl⟩, hcur, hcons, hlen, vals, harr⟩ ?_
-  rintro t' v m' ⟨σ', pos', len', hrun, hin, hcur', rfl, harr', hu, hv⟩
+  rintro t' v m' ⟨σ', pos', len', hrun, hin, hcur', rfl, harr', hu, hv, hp⟩
   simp only [seqPost, Post.after]
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss, append_E0]
-  exact hQ t' σ' pos' len' m' hrun hin hcur' harr' hu hv
+  exact hQ t' σ' pos' len' m' hrun hin hcur' harr' hu hv hp
 
 /-- `tmp = nv_put(op, x); op = tmp;`. -/
 theorem wp_putOp (io : IOFacts) (tmp op : ident) {a : expr} {P : List Nat} {x : Int}
