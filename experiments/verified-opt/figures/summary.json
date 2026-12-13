@@ -186,6 +186,13 @@
       "track 3 iter 0: 149/149 solved; vs track 4 geomean speedup 0.997x, total-time ratio 0.998x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.65 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "30": [
+      "Track 2: check23, + Kraken refine_trivial: 149/149 solved; vs track 4 geomean speedup 1.728x, total-time ratio 2.291x; vs track 2 check21 1.107x, 1.153x; vs track 1 chexit 1.266x, 1.268x",
+      "Track 1: chexit (incl. cellend, CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 1.365x, total-time ratio 1.808x",
+      "Track 3: iter 1, t3_refine in assembly: 149/149 solved; vs track 4 geomean speedup 1.476x, total-time ratio 1.598x; vs track 2 check23 0.854x, 0.697x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.29 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -362,6 +369,12 @@
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ],
     "29": [
+      "Track 2: check22 + Kraken refine_sg (rotated sorts, aligned): 149/149 solved; vs track 4 geomean speedup 0.840x, total-time ratio 0.944x; vs track 1 chexit 0.992x, 0.996x",
+      "Track 1: chexit (incl. bcprune, CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.846x, total-time ratio 0.948x; vs track 1 bcprune 1.019x, 1.029x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "30": [
       "Track 2: check22 + Kraken refine_sg (rotated sorts, aligned): 149/149 solved; vs track 4 geomean speedup 0.840x, total-time ratio 0.944x; vs track 1 chexit 0.992x, 0.996x",
       "Track 1: chexit (incl. bcprune, CompCert4Lean): 149/149 solved; vs track 4 geomean speedup 0.846x, total-time ratio 0.948x; vs track 1 bcprune 1.019x, 1.029x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",

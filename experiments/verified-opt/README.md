@@ -793,6 +793,28 @@ Track 3's iteration 1, from opt/track3 @ a7c25255, replaces `t3_refine` with pur
 - **Carried-over ratios:** in all three completed runs, the carried-over ratios came out low. Check21 against track 4 was 1.550–1.560× (1.572× in frame 28), chexit was 1.359–1.365× (1.374×), and track 4's total was 14.2–14.65 s (13.93 s).
 - **Track 3:** its ratios agree across the three runs to within 0.004: 1.474–1.478× against track 4 and 1.475–1.479× against iteration 0.
 
+### Frame 30 (dense): track 2 check23, `refine_trivial` in Kraken-proved assembly
+
+Track 2's check23, from opt/track2 @ 65fc2ab6, makes `refine_trivial` the third replaced dense routine. It is now hand-written assembly (`asm/refine_trivial.S`), proved with Kraken. Sparse frame 30 is identical to frame 28.
+- **ELF:** `9f230c2c2fe451e7ac0965b9d69929d5116afc224e9422c30b8bb264e6f5a1fa`. It matches `experiments/hybrid/SHA256SUMS` at d8daa172. I copied it to `.lake/verified-opt/track2-check23/` and checked the hash of the copy.
+- **Objects:** `cells.o` and `leaf.o` are byte-identical to check21's.
+- **Trusted harness:** unchanged.
+- **Audit:** `.lake/t2-check23.log` line 230036 shows that `densenauty_track2` depends only on [propext, Classical.choice, Quot.sound]. Line 303023 shows the same for `densenauty_track2_correct`, and line 303029 shows that the trust check passed on 933778 constants.
+
+**Run.** [runs/frame30-dense](runs/frame30-dense) has 5 entrants and 10 rounds. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs check21 (geomean, total) | vs track 1 chexit (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check23 | 6.24 s | 1.728×, 2.291× | 1.107×, 1.153× | 1.266×, 1.268× |
+| track 2 check21 (frame 25) | 7.19 s | 1.561×, 1.988× | 1 | — |
+| track 1 chexit (frame 28) | 7.91 s | 1.365×, 1.808× | — | 1 |
+| track 3 iter 1 (frame 29) | 8.94 s | 1.476×, 1.598× | — | — |
+| track 4 | 14.29 s | 1 | — | — |
+
+From cycle counts, the track 2 lead had estimated 1.156× over check21 and 1.290× over track 1 cellend. The measured values are 1.107× over check21 by geomean (1.153× by total) and 1.266× over chexit. Against track 3 iteration 1, check23 is 1.171× faster by geomean and 1.434× by total.
+
+**Host load.** CPU 127 was 5% busy before the run and 70% after, and the load average went from 61 to 100. The carried-over ratios match frame 29: check21 against track 4 is 1.561× (1.558× in frame 29), chexit is 1.365× (1.365×) and track 3 iteration 1 is 1.476× (1.474×). Like every frame-29 run, they are about 1% below frame 28's 1.572× and 1.374×.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
