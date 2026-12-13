@@ -663,6 +663,7 @@ struct nv_sg {
     int stk[80];              /* 160: sortindirect's (offset, length) stack */
 };
 static struct nv_sg nv_sg_arg;
+static int nv_sg_e0[1];      /* e when the graph has no edges: regions are nonempty */
 long refine_sg_pure(struct nv_sg *a);
 
 #define NV_SGBIT(x) (((setword)1 << (WORDSIZE-1)) >> SETBT(x))
@@ -1331,6 +1332,7 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
     nv_sg_arg.longcode = longcode;
     nv_sg_arg.level = level; nv_sg_arg.n = n; nv_sg_arg.m = m; nv_sg_arg.nactive = nactive;
     nv_sg_arg.numcells = *numcells; nv_sg_arg.mv1 = vmark1_val; nv_sg_arg.mv2 = vmark2_val;
+    if (nv_sg_arg.elen == 0) { nv_sg_arg.e = nv_sg_e0; nv_sg_arg.elen = 1; }
     for (i = 0; i < m; ++i) active[i] = active[i];
     longcode = refine_sg_pure(&nv_sg_arg);
     *numcells = nv_sg_arg.numcells;
