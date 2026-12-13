@@ -187,6 +187,31 @@ theorem Skip.after_cell {ptn : Array Nat} {level n c b : Nat} (hs : ptn.size = n
     hsk.single.mono (by omega) (Nat.le_refl _)
   exact hrun.all (.inr (by simpa using h3)) j (by omega) hj2
 
+/-- `e` ends the cell starting at `c`. -/
+structure IsEnd (ptn : Array Nat) (level c e : Nat) : Prop where
+  le : c ≤ e
+  stop : ptn[e]! ≤ level
+  run : ∀ i, c ≤ i → i < e → level < ptn[i]!
+  size : e < ptn.size
+
+theorem isEnd_cellEnd {ptn : Array Nat} {level n c : Nat} (hs : ptn.size = n)
+    (hlast : ptn[n - 1]! ≤ level) (hc : c < n) : IsEnd ptn level c (cellEnd ptn level c) :=
+  have h := Spec.cellEnd_spec hs hc hlast
+  ⟨h.1, h.2.2.1, h.2.2.2, by omega⟩
+
+theorem Skip.after_end {ptn : Array Nat} {level c e b : Nat} (he : IsEnd ptn level c e)
+    (hsk : Skip ptn level c b) : e < b ∧ ∀ j, e < j → j < b → ptn[j]! ≤ level := by
+  have hlt : e < b := by
+    have := hsk.lt
+    have hst := hsk.start
+    by_cases hne : e < b
+    · exact hne
+    · have := he.run (b - 1) (by omega) (by omega)
+      omega
+  refine ⟨hlt, fun j hj1 hj2 => ?_⟩
+  have hrun : AllSingle ptn level (e + 1) b := hsk.single.mono (by have := he.le; omega) (Nat.le_refl _)
+  exact hrun.all (.inr (by simpa using he.stop)) j (by omega) hj2
+
 /-- The pass from a listed start `c` with successor `b`: `c`'s cell, then straight to `b`. -/
 theorem passGo_node {σ : Type} (stepC : Nat → Nat → σ → σ) (hid : ∀ c s, stepC c c s = s)
     {ptn0 : Array Nat} {level n c b F : Nat} (s : σ) (hs : ptn0.size = n)
@@ -286,16 +311,15 @@ theorem PassL.prune {cv : Nat → Nat} {ptn : Array Nat} {level n prev c : Nat}
 /-- A trivial split of the listed cell `[c, e]` at `c2` (`ptn[c2] := level`, `c ≤ c2 < e`):
 link `c2 + 1` after `c`, and move on with `prev = c2 + 1`. -/
 theorem PassL.split {cv : Nat → Nat} {ptn : Array Nat} {level n prev c c2 : Nat}
-    (h : PassL cv ptn level n prev c) (hs0 : ptn.size = n) (hlast : ptn[n - 1]! ≤ level)
-    (hc : c < n) (h1 : c ≤ c2) (h2 : c2 < cellEnd ptn level c) :
+    (h : PassL cv ptn level n prev c) (hc : c < n) {e : Nat} (he : IsEnd ptn level c e) (h1 : c ≤ c2) (h2 : c2 < e) :
     PassL (upd (upd cv (c2 + 1) (cv c)) c (c2 + 1)) (ptn.set! c2 level) level n (c2 + 1) (cv c) := by
   obtain ⟨hs, hr⟩ := h.next hc
-  obtain ⟨hlt, -⟩ := hs.after_cell hs0 hlast hc
-  obtain ⟨-, he, hcl, hgt⟩ := Spec.cellEnd_spec hs0 hc hlast
+  obtain ⟨hlt, -⟩ := hs.after_end he
+  have hgt := he.run
   have hpc := h.prev_lt
   have hset : ∀ j, j ≠ c2 → (ptn.set! c2 level)[j]! = ptn[j]! := fun j hj => by
     rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hj)]
-  have hc2n : c2 < ptn.size := by omega
+  have hc2n : c2 < ptn.size := by have := he.size; omega
   have hset2 : (ptn.set! c2 level)[c2]! = level := by
     rw [Array.getElem!_set!_self _ _ _ hc2n]
   let cv' := upd (upd cv (c2 + 1) (cv c)) c (c2 + 1)
@@ -311,9 +335,9 @@ theorem PassL.split {cv : Nat → Nat} {ptn : Array Nat} {level n prev c c2 : Na
   have hsk2 : Skip (ptn.set! c2 level) level (c2 + 1) (cv c) := {
     lt := by omega
     single := by
-      have hin : AllSingle (ptn.set! c2 level) level (c2 + 1 + 1) (cellEnd ptn level c + 1) :=
+      have hin : AllSingle (ptn.set! c2 level) level (c2 + 1 + 1) (e + 1) :=
         (AllSingle.inner (ptn := ptn.set! c2 level) (level := level) (a := c2 + 1)
-          (e := cellEnd ptn level c)
+          (e := e)
           (fun i h1 h2 => by rw [hset i (by omega)]; exact hgt i (by omega) h2))
       refine hin.append ((hs.single.mono (by omega) (Nat.le_refl _)).congr fun j h1 h2 => ?_)
       exact hset j (by omega)
@@ -407,22 +431,21 @@ theorem SpliceInv.single {cv : Nat → Nat} {ptn : Array Nat} {level c nxt prev 
 /-- The walk is done at `e + 1`: back to the pass invariant, with `prev` the last linked
 fragment. `ptn'` is the partition after the split, equal to `ptn` from `e` on. -/
 theorem PassL.splice {cv cv' : Nat → Nat} {ptn ptn' : Array Nat} {level n prev c prev' : Nat}
-    (h : PassL cv ptn level n prev c) (hs0 : ptn.size = n) (hlast : ptn[n - 1]! ≤ level)
-    (hc : c < n) (hlow : ∀ j, j < c → ptn'[j]! = ptn[j]!)
-    (hhigh : ∀ j, cellEnd ptn level c ≤ j → ptn'[j]! = ptn[j]!)
-    (hcvlow : ∀ j, j < c → cv' j = cv j) (hcvhigh : ∀ j, cellEnd ptn level c < j → cv' j = cv j)
-    (hsp : SpliceInv cv' ptn' level c (cv c) prev' (cellEnd ptn level c + 1)) :
+    (h : PassL cv ptn level n prev c) (hc : c < n) {e : Nat} (he : IsEnd ptn level c e) (hlow : ∀ j, j < c → ptn'[j]! = ptn[j]!)
+    (hhigh : ∀ j, e ≤ j → ptn'[j]! = ptn[j]!)
+    (hcvlow : ∀ j, j < c → cv' j = cv j) (hcvhigh : ∀ j, e < j → cv' j = cv j)
+    (hsp : SpliceInv cv' ptn' level c (cv c) prev' (e + 1)) :
     PassL cv' ptn' level n prev' (cv c) := by
   obtain ⟨hs, hr⟩ := h.next hc
-  obtain ⟨hlt, -⟩ := hs.after_cell hs0 hlast hc
-  have hce := (Spec.cellEnd_spec hs0 hc hlast).1
+  obtain ⟨hlt, -⟩ := hs.after_end he
+  have hce := he.le
   have hpre : Seg cv' ptn' level 0 c :=
     h.upTo.congr (fun j _ h2 => hcvlow j h2) (fun j _ h2 => hlow j h2)
-  have hsk : Skip ptn' level prev' (cellEnd ptn level c + 1) := by
+  have hsk : Skip ptn' level prev' (e + 1) := by
     rcases hsp.skip with ⟨-, h'⟩ | h'
     · omega
     · exact h'
-  have hrun : AllSingle ptn' level (cellEnd ptn level c + 1) (cv c) :=
+  have hrun : AllSingle ptn' level (e + 1) (cv c) :=
     (hs.single.mono (by omega) (Nat.le_refl _)).congr fun j h1 h2 => hhigh j (by omega)
   refine ⟨hpre.append hsp.seg, .inr ⟨hsp.link, hsk.extend hrun (by omega) ?_⟩, ?_⟩
   · rw [hhigh _ (by omega)]; exact hs.start
@@ -431,12 +454,11 @@ theorem PassL.splice {cv cv' : Nat → Nat} {ptn ptn' : Array Nat} {level n prev
 /-- A nontrivial pass with no split at `c` (its counts are equal) still overwrites `cv` on
 `c`'s cell; restoring `cv c` gives `keep`. -/
 theorem PassL.restore {cv cv' : Nat → Nat} {ptn : Array Nat} {level n prev c : Nat}
-    (h : PassL cv ptn level n prev c) (hs0 : ptn.size = n) (hlast : ptn[n - 1]! ≤ level)
-    (hc : c < n) (hcvlow : ∀ j, j < c → cv' j = cv j)
-    (hcvhigh : ∀ j, cellEnd ptn level c < j → cv' j = cv j) :
+    (h : PassL cv ptn level n prev c) (hc : c < n) {e : Nat} (he : IsEnd ptn level c e) (hcvlow : ∀ j, j < c → cv' j = cv j)
+    (hcvhigh : ∀ j, e < j → cv' j = cv j) :
     PassL (upd cv' c (cv c)) ptn level n c (cv c) := by
   obtain ⟨hs, hr⟩ := h.next hc
-  obtain ⟨hlt, -⟩ := hs.after_cell hs0 hlast hc
+  obtain ⟨hlt, -⟩ := hs.after_end he
   have := hs.lt
   refine ⟨h.upTo.congr (fun j _ h2 => by rw [upd_ne _ _ (by omega)]; exact hcvlow j h2)
       (fun _ _ _ => rfl), .inr ⟨upd_same _ _ _, hs⟩,

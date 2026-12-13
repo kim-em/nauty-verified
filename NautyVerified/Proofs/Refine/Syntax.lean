@@ -430,6 +430,62 @@ abbrev cellLoopN : statement :=
           cellN)))
     (sk (.Sset dense.id.«cell1» (.Ebinop .Oadd (tv dense.id.«cell2») (ci 1 tint) tint))))
 
+/-- `count[i] = v;` -/
+abbrev cntStore (i v : expr) : statement := .Sassign (ix dense.id.«count» i) v
+
+/-- The walk over the cells of `[x, …)` while `cond` that links each nonsingleton cell
+other than the one starting at `base` after `prev`, with successor `nxt`: `refine`'s entry
+builds the list with it, and the nontrivial pass re-links a split cell's fragments. -/
+abbrev linkLoopG (x y : Common.AST.ident) (cond base nxt : expr) : statement :=
+  .Sloop
+    (.Ssequence (sk (.Sifthenelse cond .Sskip .Sbreak))
+      (.Ssequence (scanEnd y x)
+        (sk (.Sifthenelse (.Ebinop .One (tv x) (tv y) tint)
+          (sk (.Sifthenelse (.Ebinop .One (tv x) base tint)
+            (.Ssequence (sk (cntStore (tv x) nxt))
+              (.Ssequence (sk (cntStore (tv dense.id.«prev») (tv x)))
+                (sk (.Sset dense.id.«prev» (tv x)))))
+            .Sskip))
+          .Sskip))))
+    (sk (.Sset x (.Ebinop .Oadd (tv y) (ci 1 tint) tint)))
+
+/-- A singleton listed cell: unlink it unless it is cell `0`, and go on. -/
+abbrev pruneG : statement :=
+  sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«cell1») (tv dense.id.«cell2») tint)
+    (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .One (tv dense.id.«cell1») (ci 0 tint) tint)
+        (sk (cntStore (tv dense.id.«prev») (tv dense.id.«next»)))
+        .Sskip))
+      .Scontinue)
+    .Sskip)
+
+/-- The nontrivial pass's walk over the listed cells. -/
+abbrev cellLoopNL : statement :=
+  .Sloop
+    (.Ssequence
+      (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«cell1») (tv dense.id.«n») tint) .Sskip .Sbreak))
+      (.Ssequence (sk (.Sset dense.id.«next» (ix dense.id.«count» (tv dense.id.«cell1»))))
+        (.Ssequence (scanEnd dense.id.«cell2» dense.id.«cell1»)
+          (.Ssequence pruneG
+            (.Ssequence (.Sloop cellN (sk .Sbreak))
+              (.Ssequence (sk (cntStore (tv dense.id.«cell1») (tv dense.id.«next»)))
+                (.Ssequence (sk (.Sset dense.id.«prev» (tv dense.id.«cell1»)))
+                  (.Ssequence (sk (.Sset dense.id.«c1» (tv dense.id.«cell1»)))
+                    (linkLoopG dense.id.«c1» dense.id.«c2»
+                      (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«cell2») tint)
+                      (tv dense.id.«cell1») (tv dense.id.«next»))))))))))
+    (sk (.Sset dense.id.«cell1» (tv dense.id.«next»)))
+
+/-- `refine`'s entry builds the list. -/
+abbrev buildList (rest : statement) : statement :=
+  .Ssequence (sk (cntStore (ci 0 tint) (tv dense.id.«n»)))
+    (.Ssequence (sk (.Sset dense.id.«prev» (ci 0 tint)))
+      (.Ssequence
+        (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint)))
+          (linkLoopG dense.id.«cell1» dense.id.«cell2»
+            (.Ebinop .Olt (tv dense.id.«cell1») (tv dense.id.«n») tint) (ci 0 tint) (tv dense.id.«n»)))
+        rest))
+
 abbrev nontrivial : statement :=
   (.Ssequence
     (.Ssequence
@@ -464,7 +520,8 @@ abbrev nontrivial : statement :=
           (sk
             (mash
               (.Ebinop .Oadd (.Ebinop .Osub (tv dense.id.«split2») (tv dense.id.«split1») tint) (ci 1 tint) tint)))
-          (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopN)))))
+          (.Ssequence (sk (.Sset dense.id.«prev» (ci 0 tint)))
+            (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) cellLoopNL))))))
 
 abbrev step : statement :=
   (.Ssequence
@@ -508,13 +565,14 @@ abbrev body : statement :=
           (idOf 708)
           dense.id.«naugraph:__stringlit_3»
           7)
-        (.Ssequence
-          (sk (.Sset dense.id.«longcode» (.Ecast (.Ederef (pi dense.id.«numcells») tint) tlong)))
+        (buildList
           (.Ssequence
-            (sk (.Sset dense.id.«split1» (.Eunop .Oneg (ci 1 tint) tint)))
+            (sk (.Sset dense.id.«longcode» (.Ecast (.Ederef (pi dense.id.«numcells») tint) tlong)))
             (.Ssequence
-              (sk (.Sset dense.id.«hint» (ci 0 tint)))
-              (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint))) (.Ssequence mainLoop finish))))))))
+              (sk (.Sset dense.id.«split1» (.Eunop .Oneg (ci 1 tint) tint)))
+              (.Ssequence
+                (sk (.Sset dense.id.«hint» (ci 0 tint)))
+                (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint))) (.Ssequence mainLoop finish)))))))))
 
 kernel_rfl body_eq : dense.body.refine = body
 

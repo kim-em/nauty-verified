@@ -1324,6 +1324,243 @@ CANDIDATES["trivscan"] = trivial_scan_source
 CANDIDATES["trivscanp"] = lambda o: trivial_scan_source(o, pointer=True)
 
 
+def cell_list_source(original, base=None):
+    """EXPLORATION: refine (m > 1) keeps a linked list of the non-singleton cells in a new
+    global `cnext` (cnext[n] is the head), so the trivial and nontrivial passes visit only those
+    cells instead of scanning all of ptn. Built once per refine call, spliced after each split."""
+    text = (base or isautom_words2_source)(original)
+    text = replace_once(text, "DYNALLSTAT(int,bucket,bucket_sz);\n",
+                        "DYNALLSTAT(int,bucket,bucket_sz);\nDYNALLSTAT(int,cnext,cnext_sz);\n")
+    i, j = _region(text, "refine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{", "#endif /* else case of MAXM==1 */")
+    body = text[i:j]
+    body = replace_once(body, "    int maxcell,maxpos,hint;\n", "    int maxcell,maxpos,hint;\n    int prev,nxt,q,r;\n")
+    body = replace_once(body, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n'
+        '    DYNALLOC1(int,cnext,cnext_sz,n+1,"refine");\n'
+        '    prev = n;\n'
+        '    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n'
+        '        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n'
+        '        if (cell1 != cell2) { cnext[prev] = cell1; prev = cell1; }\n    }\n'
+        '    cnext[prev] = n;\n')
+    body = replace_once(body,
+        "            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n            {\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n                if (cell1 == cell2) continue;\n",
+        "            for (prev = n, cell1 = cnext[n]; cell1 < n; cell1 = nxt)\n            {\n                nxt = cnext[cell1];\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n")
+    body = replace_once(body,
+        "                    longcode = MASH(longcode,bmin+cell1);\n                    continue;\n",
+        "                    longcode = MASH(longcode,bmin+cell1);\n                    prev = cell1;\n                    continue;\n")
+    body = replace_once(body,
+        "                    DELELEMENT(active,maxpos);\n                }\n            }\n",
+        "                    DELELEMENT(active,maxpos);\n                }\n"
+        "                q = prev;\n"
+        "                for (c1 = cell1; c1 <= cell2; c1 = r + 1)\n                {\n"
+        "                    for (r = c1; ptn[r] > level; ++r) {}\n"
+        "                    if (r != c1) { cnext[q] = c1; q = c1; }\n                }\n"
+        "                cnext[q] = nxt;\n                prev = q;\n            }\n")
+    text = text[:i] + body + text[j:]
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int prev,nxt,q;\n")
+    body = replace_once(body,
+        "    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 == cell2) continue;\n",
+        "    for (prev = n, cell1 = cnext[n]; cell1 < n; cell1 = nxt)\n    {\n        nxt = cnext[cell1];\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n")
+    body = replace_once(body,
+        "                if (c2 == cell1) hint = cell1;\n            }\n        }\n",
+        "                if (c2 == cell1) hint = cell1;\n            }\n"
+        "            q = prev;\n"
+        "            if (c2 > cell1) { cnext[q] = cell1; q = cell1; }\n"
+        "            if (cell2 > c1) { cnext[q] = c1; q = c1; }\n"
+        "            cnext[q] = nxt;\n            prev = q;\n        }\n"
+        "        else prev = cell1;\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["celllist"] = cell_list_source
+
+
+def cell_list_triv_source(original, base=None, prune=True):
+    """EXPLORATION: only refine's trivial pass walks a list of cells. `cnext[c]` is the next
+    listed cell start after c; cell 0 is always listed and every non-singleton cell is.
+    `refine_cells` rebuilds the list from ptn at refine's entry and after each nontrivial
+    split; the trivial pass links in the second fragment of each split and (with `prune`)
+    unlinks singleton cells it meets."""
+    text = (base or isautom_words2_source)(original)
+    text = replace_once(text, "DYNALLSTAT(int,bucket,bucket_sz);\n",
+                        "DYNALLSTAT(int,bucket,bucket_sz);\nDYNALLSTAT(int,cnext,cnext_sz);\n")
+    text = replace_once(text, "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{",
+        "static void\nrefine_cells(int *ptn, int level, int n)\n{\n    int c,e,p;\n\n"
+        "    p = 0;\n    for (c = 0; c < n; c = e + 1)\n    {\n"
+        "        for (e = c; ptn[e] > level; ++e) {}\n"
+        "        if (c != e && c != 0) { cnext[p] = c; p = c; }\n    }\n"
+        "    cnext[p] = n;\n}\n\n"
+        "void\nrefine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{")
+    i, j = _region(text, "refine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{", "#endif /* else case of MAXM==1 */")
+    body = text[i:j]
+    body = replace_once(body, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n'
+        '    DYNALLOC1(int,cnext,cnext_sz,n,"refine");\n    refine_cells(ptn,level,n);\n')
+    body = replace_once(body,
+        "                    DELELEMENT(active,maxpos);\n                }\n            }\n",
+        "                    DELELEMENT(active,maxpos);\n                }\n            }\n"
+        "            refine_cells(ptn,level,n);\n")
+    text = text[:i] + body + text[j:]
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int prev,nxt;\n")
+    skip = ("        if (cell1 == cell2)\n        {\n            if (cell1 != 0) cnext[prev] = nxt;\n            continue;\n        }\n"
+            if prune else "        if (cell1 == cell2) continue;\n")
+    body = replace_once(body,
+        "    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 == cell2) continue;\n",
+        "    prev = 0;\n    for (cell1 = 0; cell1 < n; cell1 = nxt)\n    {\n        nxt = cnext[cell1];\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n" + skip)
+    body = replace_once(body,
+        "                if (c2 == cell1) hint = cell1;\n            }\n        }\n",
+        "                if (c2 == cell1) hint = cell1;\n            }\n"
+        "            cnext[cell1] = c1;\n            cnext[c1] = nxt;\n            prev = c1;\n        }\n"
+        "        else prev = cell1;\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["cltriv"] = cell_list_triv_source
+CANDIDATES["cltrivnp"] = lambda o: cell_list_triv_source(o, prune=False)
+
+
+def cell_list_work_source(original, base=None, prune=True):
+    """EXPLORATION: `cltriv` with the list kept in refine's existing scratch array `workperm`
+    (the nontrivial pass clobbers it, and the list is rebuilt after that pass anyway), read
+    through a local pointer in the trivial pass. No new global or allocation."""
+    text = cell_list_triv_source(original, base, prune)
+    text = replace_once(text, "DYNALLSTAT(int,cnext,cnext_sz);\n", "")
+    text = replace_once(text, '    DYNALLOC1(int,cnext,cnext_sz,n,"refine");\n', "")
+    i, j = _region(text, "refine_cells(int *ptn, int level, int n)\n{", "\n}\n")
+    text = text[:i] + text[i:j].replace("cnext[", "workperm[") + text[j:]
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j].replace("cnext[", "cn[")
+    body = replace_once(body, "    int prev,nxt;\n", "    int prev,nxt,*cn;\n")
+    body = replace_once(body, "    prev = 0;\n", "    cn = workperm;\n    prev = 0;\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["clw"] = cell_list_work_source
+CANDIDATES["clwnp"] = lambda o: cell_list_work_source(o, prune=False)
+
+
+def cell_list_count_source(original, base=None):
+    """refine (m > 1) keeps a list of cells in its `count` work array: count[c] is the next
+    listed cell start after the listed cell start c, or n. Cell 0 is always listed and every
+    non-singleton cell is, so both passes walk the list instead of scanning all of ptn.
+    The list is built on entry; a pass unlinks the singleton cells it meets and links in the
+    fragments of each split. The nontrivial pass uses count[cell1..cell2] for the hit counts,
+    so it re-links the cell's fragments after its placement."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{", "#endif /* else case of MAXM==1 */")
+    body = text[i:j]
+    body = replace_once(body, "    int maxcell,maxpos,hint;\n", "    int maxcell,maxpos,hint;\n    int prev,next;\n")
+    body = replace_once(body, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n'
+        '    count[0] = n;\n'
+        '    prev = 0;\n'
+        '    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n'
+        '        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n'
+        '        if (cell1 != cell2 && cell1 != 0)\n        {\n'
+        '            count[cell1] = n;\n            count[prev] = cell1;\n            prev = cell1;\n        }\n    }\n')
+    body = replace_once(body,
+        "            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n            {\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n                if (cell1 == cell2) continue;\n",
+        "            prev = 0;\n"
+        "            for (cell1 = 0; cell1 < n; cell1 = next)\n            {\n                next = count[cell1];\n"
+        "                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n"
+        "                if (cell1 == cell2)\n                {\n                    if (cell1 != 0) count[prev] = next;\n                    continue;\n                }\n")
+    body = replace_once(body,
+        "                    longcode = MASH(longcode,bmin+cell1);\n                    continue;\n",
+        "                    longcode = MASH(longcode,bmin+cell1);\n                    count[cell1] = next;\n                    prev = cell1;\n                    continue;\n")
+    body = replace_once(body,
+        "                    DELELEMENT(active,maxpos);\n                }\n            }\n",
+        "                    DELELEMENT(active,maxpos);\n                }\n"
+        "                count[cell1] = next;\n"
+        "                prev = cell1;\n"
+        "                for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)\n                {\n"
+        "                    for (c2 = c1; ptn[c2] > level; ++c2) {}\n"
+        "                    if (c1 != c2 && c1 != cell1)\n                    {\n"
+        "                        count[c1] = next;\n                        count[prev] = c1;\n                        prev = c1;\n                    }\n                }\n"
+        "            }\n")
+    text = text[:i] + body + text[j:]
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int prev,next;\n")
+    body = replace_once(body,
+        "    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 == cell2) continue;\n",
+        "    prev = 0;\n    for (cell1 = 0; cell1 < n; cell1 = next)\n    {\n        next = count[cell1];\n"
+        "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n"
+        "        if (cell1 == cell2)\n        {\n            if (cell1 != 0) count[prev] = next;\n            continue;\n        }\n")
+    body = replace_once(body,
+        "                if (c2 == cell1) hint = cell1;\n            }\n        }\n",
+        "                if (c2 == cell1) hint = cell1;\n            }\n"
+        "            count[c1] = next;\n            count[cell1] = c1;\n            prev = c1;\n        }\n"
+        "        else prev = cell1;\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["clcount"] = cell_list_count_source
+
+
+def cell_list_source2(original, base=None):
+    """refine (m > 1) keeps a list of cells in its `count` work array: count[c] is the next
+    listed cell start after the listed cell start c, or n. Cell 0 is always listed and every
+    non-singleton cell is, so both passes walk the list instead of scanning all of ptn.
+    The list is built on entry. A pass unlinks the singleton cells it meets and links in the
+    fragments of each split. The nontrivial pass uses count[cell1..cell2] for its counts, so
+    after the (unchanged) cell body, run once inside `do ... while (0)` so that its `continue`
+    still ends it, it re-links the cell's fragments. Conditions are nested ifs, so SimplExpr
+    adds no temporaries."""
+    text = (base or isautom_words2_source)(original)
+    i, j = _region(text, "refine(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n)\n{", "#endif /* else case of MAXM==1 */")
+    body = text[i:j]
+    body = replace_once(body, "    int maxcell,maxpos,hint;\n", "    int maxcell,maxpos,hint;\n    int prev,next;\n")
+    body = replace_once(body, '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n',
+        '    DYNALLOC1(int,bucket,bucket_sz,n+2,"refine");\n#endif\n'
+        '    count[0] = n;\n'
+        '    prev = 0;\n'
+        '    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n'
+        '        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n'
+        '        if (cell1 != cell2)\n            if (cell1 != 0)\n            {\n'
+        '                count[cell1] = n;\n                count[prev] = cell1;\n                prev = cell1;\n            }\n    }\n')
+    body = replace_once(body,
+        "            for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n            {\n                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n                if (cell1 == cell2) continue;\n",
+        "            prev = 0;\n"
+        "            for (cell1 = 0; cell1 < n; cell1 = next)\n            {\n                next = count[cell1];\n"
+        "                for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n"
+        "                if (cell1 == cell2)\n                {\n                    if (cell1 != 0) count[prev] = next;\n                    continue;\n                }\n"
+        "                do\n                {\n")
+    body = replace_once(body,
+        "                    DELELEMENT(active,maxpos);\n                }\n            }\n",
+        "                    DELELEMENT(active,maxpos);\n                }\n"
+        "                } while (0);\n"
+        "                count[cell1] = next;\n"
+        "                prev = cell1;\n"
+        "                for (c1 = cell1; c1 <= cell2; c1 = c2 + 1)\n                {\n"
+        "                    for (c2 = c1; ptn[c2] > level; ++c2) {}\n"
+        "                    if (c1 != c2)\n                        if (c1 != cell1)\n                        {\n"
+        "                            count[c1] = next;\n                            count[prev] = c1;\n                            prev = c1;\n                        }\n                }\n"
+        "            }\n")
+    text = text[:i] + body + text[j:]
+    i, j = _region(text, "refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,\n       int *count, set *active, int *code, int m, int n, int split1,\n       long longcode, int hint, int maxpos)\n{", "\n}\n")
+    body = text[i:j]
+    body = replace_once(body, "    set *gptr;\n", "    set *gptr;\n    int prev,next;\n")
+    body = replace_once(body,
+        "    for (cell1 = 0; cell1 < n; cell1 = cell2 + 1)\n    {\n        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n        if (cell1 == cell2) continue;\n",
+        "    prev = 0;\n    for (cell1 = 0; cell1 < n; cell1 = next)\n    {\n        next = count[cell1];\n"
+        "        for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}\n"
+        "        if (cell1 == cell2)\n        {\n            if (cell1 != 0) count[prev] = next;\n            continue;\n        }\n")
+    body = replace_once(body,
+        "                if (c2 == cell1) hint = cell1;\n            }\n        }\n",
+        "                if (c2 == cell1) hint = cell1;\n            }\n        }\n"
+        "        prev = cell1;\n"
+        "        if (c2 >= cell1)\n            if (c1 <= cell2)\n            {\n"
+        "                count[c1] = next;\n                count[cell1] = c1;\n                prev = c1;\n            }\n")
+    return text[:i] + body + text[j:]
+
+
+CANDIDATES["clist"] = cell_list_source2
+
+
 # Earlier near-misses on top of the current defaults, re-measured under the trio configuration.
 CANDIDATES.update({"w2swar": lambda o: swar_source(isautom_words2_source(o)),
                    "w2hoist": lambda o: hoist_source(o, base=isautom_words2_source)})
@@ -1331,7 +1568,7 @@ SPARSE_CANDIDATES.update({
     "bcmarks": lambda o: sparse_marks_source(sparse_bc_out_source(o)),
     "bcqsbrk": lambda o: sparse_sortints_source(sortints_qsbrk_fn(), base=sparse_bc_out_source)(o)})
 
-candidate_source = isautom_words2_source
+candidate_source = cell_list_source2
 sparse_candidate_source = sparse_bc_out_source
 
 
