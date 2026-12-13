@@ -869,7 +869,7 @@ set_option maxHeartbeats 4000000 in
 theorem s37 {n : Nat} (t : MachineData) (ra : Int64) (sg c : BitVec 64) (f : Nat → Int)
     (nde : Nat) (Z : Mem 64 → Prop) (s : MachineData) (p : Nat)
     (ha : At t ra sg c (W1 (n := n) c sg f nde Z) s) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 p)
-    (hp0 : 0 < p) (hp : p < 2 ^ 47) :
+    (hp0 : 0 < p) (hp : p ≤ 2 ^ 47) :
     Eventually (step1 chunk049.toExecutable)
       (fun st => st.pc = A 41 ∧ At t ra sg c (W1 (n := n) c sg (upd f 4 p) nde Z) st.data ∧
           st.data.regs.rdi.toBitVec = BitVec.ofNat 64 nde)
@@ -1031,6 +1031,241 @@ theorem fin {n : Nat} (t : MachineData) (ra : Int64) (sg c : BitVec 64) (f : Nat
   · rfl
 
 end
+
+/-! ## Assembly: the zalloc calls, the chain, the contract -/
+
+section spec
+attribute [local instance] chunk049_layout
+set_option maxRecDepth 8192
+
+theorem heap_eq : Track4.Sp.Heap = HeapS := rfl
+
+theorem zalloc_entry :
+    sparseNautyZalloc = (letI := chunk017_layout; chunk017.toExecutable.addrOf 0) := by
+  unfold sparseNautyZalloc; rw [chunk017_addrOf' 0 (by decide)]
+
+theorem tgt60 : A 60 + (-29794 : Int64) = sparseNautyZalloc := by rw [zalloc_entry]; decide
+theorem tgt23 : A 23 + (-29683 : Int64) = sparseNautyZalloc := by rw [zalloc_entry]; decide
+theorem tgt37 : A 37 + (-29727 : Int64) = sparseNautyZalloc := by rw [zalloc_entry]; decide
+theorem entry : Int64.ofInt Track4.SparseDispatch.initSgA = A 0 := by decide
+
+/-- A chunk-049 segment, lifted to the process. -/
+theorem seg {Q : MachineState → Prop} {P : Proc → Prop} {s : MachineData} {k : Nat} {os : OS}
+    (h : Eventually (step1 chunk049.toExecutable) Q ⟨s, A k⟩)
+    (hQ : ∀ m', Q m' → Eventually (Proc.step sparseImage) P ⟨m', os, none⟩) :
+    Eventually (Proc.step sparseImage) P ⟨⟨s, A k⟩, os, none⟩ :=
+  lift (by rw [sparseImage_exe]; exact chunk049_eventually' h) hQ
+
+theorem at_congr {t : MachineData} {ra : Int64} {sg c : BitVec 64} {W W' : Mem 64 → Prop}
+    {s : MachineData} (e : W = W') (h : At t ra sg c W s) : At t ra sg c W' s := e ▸ h
+
+theorem res24 (r : BitVec 64) : Reserve 24 (r - 32) = Owned 24 (r - 56) := by
+  unfold Reserve; rw [show r - 32 - BitVec.ofNat 64 24 = r - 56 by bv_omega]
+
+/-- `nauty_zalloc(k * cnt)` from a `call` in the body: back at `ret` in `At`, with `cnt` zero
+cells of `k` bytes at `p > 0` inserted into the frame. -/
+theorem call_zalloc {n : Nat} {t : MachineData} {ra : Int64} {sg c : BitVec 64} {f : Nat → Int}
+    {nde : Nat} {Q O Zr : Mem 64 → Prop} {ret : Int64} {P : Proc → Prop} (os : OS)
+    (d : MachineData) (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (k cnt : Nat)
+    (hc : CallSt t ra sg c (W1 (n := n) c sg f nde (Q ⋆ (O ⋆ Zr))) ret d)
+    (hrdi : d.regs.rdi.toNat = k * cnt) (hkc : k * cnt ≤ 2 ^ 40)
+    (hk : ∀ s' (p : Nat), At t ra sg c (W1 (n := n) c sg f nde
+        (Q ⋆ (O ⋆ (CellsAt k (BitVec.ofNat 64 p) (fun _ => 0) cnt ⋆ Zr)))) s' →
+      s'.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + k * cnt ≤ 2 ^ 47 →
+      Eventually (Proc.step sparseImage) P ⟨⟨s', ret⟩, os, none⟩) :
+    Eventually (Proc.step sparseImage) P ⟨⟨d, sparseNautyZalloc⟩, os, none⟩ := by
+  have hcall : SysV.Call 24 (Heap ⋆ (CellsAt 8 c f 10 ⋆ (cell 8 sg (nde : Int) ⋆
+      (cell 4 (sg + 16) (n : Int) ⋆ ((Q ⋆ (O ⋆ Zr)) ⋆ (RetCell ra t.regs.rsp.toBitVec ⋆
+        (Sv t.regs.rbp (t.regs.rsp.toBitVec - 8) ⋆ (Sv t.regs.rbx (t.regs.rsp.toBitVec - 16) ⋆
+          Owned 8 (t.regs.rsp.toBitVec - 24))))))))) ret d := by
+    refine ⟨?_, hc.df, ?_⟩
+    · show d.regs.rsp.toBitVec.toNat % 16 = 8
+      rw [hc.rsp]; bv_omega
+    · rw [hc.rsp, res24]
+      exact sep_ac (by simp only [W1]; ac_rfl) hc.mem
+  refine ProcSpec.call (sparse_nauty_zalloc_cells k cnt _ ret) ⟨hcall, hrdi, hkc⟩
+    fun os' s' ⟨hos, p, hp, _, hp0, hpk, hret⟩ => ?_
+  subst hos
+  obtain ⟨hrsp, hdf, hsv, hm⟩ := hret
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := hsv
+  rw [hc.rsp, res24] at hm
+  refine hk s' p ⟨?_, hdf, ⟨e3.trans hc.hi.1, e4.trans hc.hi.2.1, e5.trans hc.hi.2.2.1,
+    e6.trans hc.hi.2.2.2⟩, sep_ac (by simp only [Fr, W1]; ac_rfl) hm,
+    by rw [e2]; exact hc.rbp, by rw [e1]; exact hc.rbx⟩ hp hp0 hpk
+  rw [hrsp, hc.rsp]; bv_omega
+
+/-- `SgC` without `nde` and `nv`. -/
+def SgR {n : Nat} (sg : BitVec 64) (L : SgLoc) (G : Hex.SparseGraph n) : Mem 64 → Prop :=
+  let g := Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G
+  cell 8 (sg + 8) (ptr L.v) ⋆ Owned 4 (sg + 20) ⋆ cell 8 (sg + 24) (ptr L.d) ⋆
+      cell 8 (sg + 32) (ptr L.e) ⋆ cell 8 (sg + 40) 0 ⋆ Owned 32 (sg + 48) ⋆
+      CellsAt 8 L.v (fun i => (G.offsets[i]! : Int)) n ⋆
+      CellsAt 4 L.d (fun i => (g.degree i : Int)) n ⋆
+      CellsAt 4 L.e (fun j => (g.neighbor j : Int)) G.neighbors.size
+
+theorem sgC_split {n : Nat} (sg : BitVec 64) (L : SgLoc) (G : Hex.SparseGraph n) :
+    SgC sg L G = (cell 8 sg (G.neighbors.size : Int) ⋆ (cell 4 (sg + 16) (n : Int) ⋆
+      SgR sg L G)) := by
+  simp only [SgC, SgR]; ac_rfl
+
+/-- `canong`'s zero cells other than `vlen`. -/
+def StR (c : BitVec 64) : Mem 64 → Prop :=
+  cell 8 c 0 ⋆ (cell 8 (c + 8) 0 ⋆ (cell 4 (c + 16) 0 ⋆ (cell 4 (c + 20) 0 ⋆
+    (cell 8 (c + 24) 0 ⋆ (cell 8 (c + 32) 0 ⋆ (cell 8 (c + 40) 0 ⋆
+      (cell 8 (c + 56) 0 ⋆ (cell 8 (c + 64) 0 ⋆ cell 8 (c + 72) 0))))))))
+
+theorem init_split (c : BitVec 64) : SgInitAt c = (cell 8 (c + 48) 0 ⋆ StR c) := by
+  rw [zeros_st]; simp only [St, StR]; ac_rfl
+
+theorem cz (c : BitVec 64) : CellsAt 8 c (fun _ => 0) 10 = (cell 8 (c + 48) 0 ⋆ StR c) := by
+  rw [← init_split, ← CellsAt.zeros 8 10 c (by decide)]; rfl
+
+theorem own_of_cell {v : Int} {a : BitVec 64} {m : Mem 64} (h : cell 4 a v m) : Owned 4 a m :=
+  ⟨_, Int.toBytes_length _ _, h⟩
+
+theorem own_sep {v : Int} {a : BitVec 64} {B : Mem 64 → Prop} {m : Mem 64}
+    (h : (cell 4 a v ⋆ B) m) : (Owned 4 a ⋆ B) m :=
+  sep_mono (fun _ h => own_of_cell h) (fun _ h => h) h
+
+theorem ptr_ofNat {p : Nat} (h : p < 2 ^ 64) : ptr (BitVec.ofNat 64 p) = (p : Int) := by
+  simp only [ptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
+theorem blank_size {n : Nat} (G : Hex.SparseGraph n) :
+    (Hex.GraphIso.Nauty.Sparse.Graph.blank (.ofGraph G)).neighbors.size = G.neighbors.size := by
+  simp [Hex.GraphIso.Nauty.Sparse.Graph.blank, Hex.GraphIso.Nauty.Sparse.Graph.ofGraph]
+
+theorem blank_osize {n : Nat} (G : Hex.SparseGraph n) :
+    (Hex.GraphIso.Nauty.Sparse.Graph.blank (.ofGraph G)).offsets.size = n + 1 := by
+  simp [Hex.GraphIso.Nauty.Sparse.Graph.blank]
+
+/-- The blank store from `init_sg`'s cells. -/
+theorem canon_of {n : Nat} (G : Hex.SparseGraph n) (c : BitVec 64) (f : Nat → Int)
+    (pv pd pe : Nat) (hn0 : 0 < n) (hn : n < 2 ^ 30) (hnde : 4 * G.neighbors.size ≤ 2 ^ 40)
+    (hc : c.toNat + 80 ≤ 2 ^ 47) (hv : pv + 8 * n ≤ 2 ^ 47) (hd : pd + 4 * n ≤ 2 ^ 47)
+    (he : pe + 4 * G.neighbors.size ≤ 2 ^ 47)
+    (h1 : f 1 = pv) (h3 : f 3 = pd) (h4 : f 4 = pe) (h5 : f 5 = 0) {m : Mem 64}
+    (h : (SF c f n ⋆ (CellsAt 8 (BitVec.ofNat 64 pv) (fun _ => 0) n ⋆
+      (CellsAt 4 (BitVec.ofNat 64 pd) (fun _ => 0) n ⋆
+        CellsAt 4 (BitVec.ofNat 64 pe) (fun _ => 0) G.neighbors.size))) m) :
+    CanonSgAt c ⟨BitVec.ofNat 64 pv, BitVec.ofNat 64 pd, BitVec.ofNat 64 pe⟩
+      (Hex.GraphIso.Nauty.Sparse.Graph.blank (.ofGraph G)) 0 m := by
+  refine ⟨f 0, n, fun i => f (6 + i), fun _ => 0, fun _ => 0, fun _ => 0,
+    ⟨Nat.zero_le _, fun i h => absurd h (Nat.not_lt_zero _), fun i h => absurd h (Nat.not_lt_zero _),
+      fun i h => absurd h (Nat.not_lt_zero _), fun j h => by simp [baseRows] at h,
+      by simp [baseRows], fun i h => absurd h (Nat.not_lt_zero _), fun j h => by simp [baseRows] at h⟩,
+    blank_osize G, ⟨hn0, hn, by rw [blank_size]; exact hnde, hc, ?_, ?_, ?_⟩, ?_⟩
+  · simp only [BitVec.toNat_ofNat]; rw [Nat.mod_eq_of_lt (by omega)]; exact hv
+  · simp only [BitVec.toNat_ofNat]; rw [Nat.mod_eq_of_lt (by omega)]; exact hd
+  · simp only [BitVec.toNat_ofNat, blank_size]; rw [Nat.mod_eq_of_lt (by omega)]; exact he
+  · rw [blank_size, ptr_ofNat (by omega), ptr_ofNat (by omega), ptr_ofNat (by omega)]
+    unfold SF at h
+    rw [h1, h3, h4, h5] at h
+    have h0 : (cell 4 (c + 20) 0 ⋆ (cell 8 c (f 0) ⋆ (cell 8 (c + 8) (pv : Int) ⋆
+        (cell 4 (c + 16) (n : Int) ⋆ (cell 8 (c + 24) (pd : Int) ⋆ (cell 8 (c + 32) (pe : Int) ⋆
+          (cell 8 (c + 40) 0 ⋆ (CellsAt 8 (c + 48) (fun i => f (6 + i)) 4 ⋆
+            (CellsAt 8 (BitVec.ofNat 64 pv) (fun _ => 0) n ⋆
+              (CellsAt 4 (BitVec.ofNat 64 pd) (fun _ => 0) n ⋆
+                CellsAt 4 (BitVec.ofNat 64 pe) (fun _ => 0) G.neighbors.size)))))))))) m :=
+      sep_ac (by ac_rfl) h
+    exact sep_ac (by ac_rfl) (own_sep h0)
+
+/-- The end: `fin`'s `SysV.Ret` gives the contract's. -/
+theorem finish {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)
+    (c pact popt pst : BitVec 64) (M : Nat) (R : Mem 64 → Prop) (ra : Int64) (t s : MachineData)
+    (f : Nat → Int) (pv pd pe : Nat) (hb : SgBounds sg L n G.neighbors.size)
+    (hc : c.toNat + 80 ≤ 2 ^ 47) (hv : pv + 8 * n ≤ 2 ^ 47) (hd : pd + 4 * n ≤ 2 ^ 47)
+    (he : pe + 4 * G.neighbors.size ≤ 2 ^ 47)
+    (h1 : f 1 = pv) (h3 : f 3 = pd) (h4 : f 4 = pe) (h5 : f 5 = 0)
+    (hret : SysV.Ret 56 (SF c f n ⋆ (cell 8 sg (G.neighbors.size : Int) ⋆
+        (cell 4 (sg + 16) (n : Int) ⋆ (Heap ⋆ (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+          (cell 4 pst 0 ⋆ (CellsAt 4 (BitVec.ofNat 64 pe) (fun _ => 0) G.neighbors.size ⋆
+            (CellsAt 4 (BitVec.ofNat 64 pd) (fun _ => 0) n ⋆
+              (CellsAt 8 (BitVec.ofNat 64 pv) (fun _ => 0) n ⋆
+                (cell 4 popt 1 ⋆ (SgR sg L G ⋆ R))))))))))) ra t s) :
+    ∃ cl : SgLoc,
+      SysV.Ret initSgD (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+        (SgAt sg L G ⋆ (CanonSgAt c cl (Hex.GraphIso.Nauty.Sparse.Graph.blank (.ofGraph G)) 0 ⋆
+          (cell 4 popt 1 ⋆ (cell 4 pst 0 ⋆ (HeapS ⋆ R)))))) ra t s := by
+  refine ⟨⟨BitVec.ofNat 64 pv, BitVec.ofNat 64 pd, BitVec.ofNat 64 pe⟩, hret.1, hret.2.1,
+    hret.2.2.1, ?_⟩
+  refine sep_mono (fun _ h => h) (fun _ h => sep_mono (fun _ h => h) (fun m hX => ?_) h) hret.2.2.2
+  have hX' : ((SF c f n ⋆ (CellsAt 8 (BitVec.ofNat 64 pv) (fun _ => 0) n ⋆
+      (CellsAt 4 (BitVec.ofNat 64 pd) (fun _ => 0) n ⋆
+        CellsAt 4 (BitVec.ofNat 64 pe) (fun _ => 0) G.neighbors.size))) ⋆
+      (SgC sg L G ⋆ (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+        (cell 4 popt 1 ⋆ (cell 4 pst 0 ⋆ (HeapS ⋆ R)))))) m :=
+    sep_ac (by rw [sgC_split, ← heap_eq]; ac_rfl) hX
+  have hX'' : (CanonSgAt c ⟨BitVec.ofNat 64 pv, BitVec.ofNat 64 pd, BitVec.ofNat 64 pe⟩
+      (Hex.GraphIso.Nauty.Sparse.Graph.blank (.ofGraph G)) 0 ⋆
+      (SgAt sg L G ⋆ (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+        (cell 4 popt 1 ⋆ (cell 4 pst 0 ⋆ (HeapS ⋆ R)))))) m :=
+    sep_mono (fun _ h => canon_of G c f pv pd pe hb.n0 hb.nlt hb.ndeLt hc hv hd he
+      h1 h3 h4 h5 h) (fun _ h => sgAt_close hb h) hX'
+  exact sep_ac (by ac_rfl) hX''
+
+set_option maxHeartbeats 4000000 in
+/-- **`init_sg`** (`0x409420`) meets its dispatch contract `InitSgC`. -/
+theorem sparse_init_sg_spec {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)
+    (pgo c pco pl pp pact popt pst : BitVec 64) (M : Nat) (R : Mem 64 → Prop) (ra : Int64) :
+    Track4.SparseDispatch.InitSgC (Int64.ofInt Track4.SparseDispatch.initSgA) G sg L pgo c pco pl
+      pp pact popt pst M R ra := by
+  rintro os t ⟨hcall, hrdi, -, hrdx, -, -, -, hc80, hnm⟩
+  obtain ⟨hal, hdf, hm⟩ := hcall
+  have hn0 := hnm.n0
+  have hn30 : n < 2 ^ 30 := hnm.nlt
+  have hm1 : t.dmem =⋆ SgAt sg L G ⋆ (RetCell ra t.regs.rsp.toBitVec ⋆
+      (Reserve 56 t.regs.rsp.toBitVec ⋆ (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+        (SgInitAt c ⋆ (cell 4 popt 1 ⋆ (Owned 4 pst ⋆ (HeapS ⋆ R))))))) :=
+    sep_ac (by ac_rfl) hm
+  obtain ⟨hb, hm2⟩ := sgAt_open hm1
+  have hpre : SysV.Call 56 (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆
+      (cell 4 (sg + 16) (n : Int) ⋆ (cell 8 (c + 48) 0 ⋆ (cell 4 popt 1 ⋆
+        (StR c ⋆ (cell 8 sg (G.neighbors.size : Int) ⋆ (Heap ⋆ (Owned 4 pst ⋆
+          (SgR sg L G ⋆ R))))))))) ra t :=
+    ⟨hal, hdf, sep_ac (by rw [sgC_split, init_split, ← heap_eq]; ac_rfl) hm2⟩
+  have hnde := hb.ndeLt
+  rw [entry]
+  refine seg (pro t ra sg c popt pact pst M _ hpre hrdi hrdx hn0 hn30) ?_
+  rintro ⟨s1, pc⟩ ⟨hpc, ha1, hrax1, hrdi1⟩
+  simp only at hpc; subst hpc
+  have ha1' := at_congr (W' := W1 (n := n) c sg (fun _ => 0) G.neighbors.size
+    (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆ (Owned 4 pst ⋆
+      (cell 4 popt 1 ⋆ (SgR sg L G ⋆ R))))) (by simp only [W1]; rw [cz]; ac_rfl) ha1
+  refine seg (s53 t ra sg c _ _ _ s1 ha1' hrax1 hrdi1 hn30) ?_
+  rintro ⟨d1, pc⟩ ⟨hpc, hc1, hrdi1⟩
+  simp only at hpc; subst hpc
+  rw [tgt60]
+  refine call_zalloc os d1 hal 8 n hc1 hrdi1 (by omega) fun s2 pv ha2 hrax2 hpv0 hpv => ?_
+  refine seg (s60 t ra sg c _ _ _ s2 pv ha2 hrax2 hpv0 (by omega) (by simp [upd]) hn0 hn30) ?_
+  rintro ⟨d2, pc⟩ ⟨hpc, hc2, hrdi2⟩
+  simp only at hpc; subst hpc
+  rw [tgt23]
+  refine call_zalloc os d2 hal 4 n hc2 hrdi2 (by omega) fun s3 pd ha3 hrax3 hpd0 hpd => ?_
+  refine seg (s23 t ra sg c _ _ _ s3 pd ha3 hrax3 hpd0 (by omega) (by simp [upd]) hnde) ?_
+  rintro ⟨s4, pc⟩ (⟨hpc, hz, ha4, hrdi4⟩ | ⟨hpc, hc4, hrdi4⟩) <;> simp only at hpc <;> subst hpc
+  · have hE : CellsAt 4 (BitVec.ofNat 64 0) (fun _ => (0 : Int)) G.neighbors.size = emp := by
+      rw [hz]; rfl
+    have ha4' := at_congr (W' := W1 (n := n) c sg _ G.neighbors.size
+      (InitArgs t.regs.rsp.toBitVec pact popt pst M n ⋆ (Owned 4 pst ⋆
+        (CellsAt 4 (BitVec.ofNat 64 0) (fun _ => (0 : Int)) G.neighbors.size ⋆
+        (CellsAt 4 (BitVec.ofNat 64 pd) (fun _ => 0) n ⋆
+          (CellsAt 8 (BitVec.ofNat 64 pv) (fun _ => 0) n ⋆
+            (cell 4 popt 1 ⋆ (SgR sg L G ⋆ R)))))))) (by rw [hE, emp_sep]) ha4
+    refine seg (fin t ra sg c _ _ pact popt pst M _ s4 ha4' hrdi4 (by simp [upd]) hn30 (by omega))
+      fun st ⟨hpc, hret⟩ => .done _ ⟨rfl, hpc, rfl, ?_⟩
+    exact finish G sg L c pact popt pst M R ra t st.data _ pv pd 0 hb hc80 hpv hpd (by omega)
+      (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd]) hret
+  · rw [tgt37]
+    refine call_zalloc os s4 hal 4 _ hc4 hrdi4 (by omega) fun s5 pe ha5 hrax5 hpe0 hpe => ?_
+    refine seg (s37 t ra sg c _ _ _ s5 pe ha5 hrax5 hpe0 (by omega)) ?_
+    rintro ⟨s6, pc⟩ ⟨hpc, ha6, hrdi6⟩
+    simp only at hpc; subst hpc
+    refine seg (fin t ra sg c _ _ pact popt pst M _ s6 ha6 hrdi6 (by simp [upd]) hn30 (by omega))
+      fun st ⟨hpc, hret⟩ => .done _ ⟨rfl, hpc, rfl, ?_⟩
+    exact finish G sg L c pact popt pst M R ra t st.data _ pv pd pe hb hc80 hpv hpd hpe
+      (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd]) hret
+
+end spec
 
 end InitSg
 
