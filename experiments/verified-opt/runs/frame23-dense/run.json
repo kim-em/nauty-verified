@@ -1,0 +1,79 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 8,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 56,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "56": 0.0
+    },
+    "host_mean": 0.1707,
+    "loadavg": [
+      41.5,
+      51.11,
+      91.24
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "56": 0.0
+    },
+    "host_mean": 0.2085,
+    "loadavg": [
+      65.63,
+      59.15,
+      80.88
+    ]
+  },
+  "started": "2026-12-13T12:42:08Z",
+  "seconds": 372.5,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "328477477ac50beb34842fd90140f507618d61d2",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track3-iter0",
+      "role": "track3",
+      "path": ".lake/verified-opt/track3-iter0/dense",
+      "build": "opt/track3 @ 56feb86: ELF from that worktree's .lake/verified-opt/track3/frames/f4234e15/dense (iteration 0), sha256 checked",
+      "sha256": "f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    },
+    {
+      "label": "track1-bcrep",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-br-dense/dense",
+      "build": "frame 22 artifact (opt/track1 @ 3f3fa77)",
+      "sha256": "5b36681e8f0d2a475259691e68f0556723b9239237f94916db677e4432397c88"
+    },
+    {
+      "label": "track2-check18",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check18/external/dense-hybrid",
+      "build": "frame 21 artifact (opt/track2 @ 5e13bd2)",
+      "sha256": "b1ad7d337b63ca2483317c462fb4fb44ff5c0ce5a879123228519bd659f51956"
+    }
+  ],
+  "failure": null
+}

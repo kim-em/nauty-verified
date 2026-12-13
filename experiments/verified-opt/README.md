@@ -578,6 +578,26 @@ bcrep on top of bcpair adds 1.019× (geomean) and 1.026× (total). Track 1 now l
 
 **Host load.** Before starting, `ps` showed two lake builds using about 28 of the 192 CPUs, and the load average was 61. CPU 142 was 6% busy before and 1.5% after, and the load average fell from 132 to 36 during the run. The paired ratios held: clpair against track 4 is 1.179× here and 1.178× in frame 20, and track 2 is 1.344× here and 1.340× in frame 21.
 
+### Frame 23 (dense): track 3 iteration 0
+
+Track 3 joins with its iteration-0 baseline from opt/track3 @ 56feb86. It is a proved ELF meant to run the same instructions as track 4, and it is labelled "track 3 iter 0" (purple).
+- **ELF:** `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105`, copied from `.lake/verified-opt/track3/frames/f4234e15/dense`. I checked the hash.
+- **Theorem:** `Track3.dense_elf_correct`. The coordinator reports that check_trust passes on 30867 constants with only the standard axioms; I did not re-run it.
+- **Static comparison with track 4:** the text, data and bss sizes are identical. The disassembly is not identical even with addresses masked, and the symbol tables differ (55 symbols against 77), so this comparison does not establish instruction identity.
+
+**Run.** [runs/frame23-dense](runs/frame23-dense) interleaves track 3, track 4, track 1 bcrep (frame 22) and track 2 (frame 21) for 8 rounds. Every output matched the expected output. Sparse frame 23 is identical to frame 21.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) |
+|---|---:|---:|
+| track 1 bcrep | 8.70 s | 1.255×, 1.626× |
+| track 2 frame 21 | 8.76 s | 1.342×, 1.613× |
+| track 3 iter 0 | 14.13 s | 1.000×, 1.000× |
+| track 4 | 14.14 s | 1 |
+
+As expected, the track 3 and track 4 curves coincide. The per-instance ratio (track 4 time / track 3 time) has a median of 1.000, a 5–95% range of 0.992–1.006, and a full range of 0.968–1.047.
+
+**Host load.** The load average was 41–66. CPU 56 was idle before and after. The paired ratios held: bcrep against track 4 is 1.255× here and 1.259× in frame 22, and track 2 is 1.342× here and 1.344× in frame 22.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
