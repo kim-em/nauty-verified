@@ -2677,6 +2677,17 @@ theorem dense_targetcell_spec {n : Nat} (rows : Array (VSet n)) (g : BitVec 64)
       TargetcellCore.targetcell_core t ra rows g gw lab ptn labv ptnv level hint M b (Heap ⋆ R)
         bs vs s hc hrom hal hn0 hn hnM hM0 hM hlev
 
+/-- The routine at the `targetcell` dispatch slot (`targetcellA`) meets the contract there.
+Rule 2: this is the one instantiation line; the search (`dense_maketargetcell_spec`) and the
+bundle (`DenseDispatch`) reach `targetcell` only through it. -/
+theorem dense_targetcellA_spec {n : Nat} (rows : Array (VSet n)) (g : BitVec 64)
+    (gw : Nat → BitVec 64) (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat)
+    (hint : Int) (M : Nat) (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64) :
+    targetcellContractAt (Int64.ofInt targetcellA) rows g gw lab ptn labv ptnv level tcLevel hint
+      M dnSz dn R ra := by
+  rw [show Int64.ofInt targetcellA = denseTargetcell from Fn.Mtc.oldTargetcell_entry]
+  exact dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
+
 /-- `maketargetcell` (chunk 33, `0x406020`) meets `maketargetcellContract`, calling
 `targetcell` through its function-pointer argument. -/
 theorem dense_maketargetcell_spec {n : Nat} (rows : Array (VSet n)) (g : BitVec 64)
@@ -2686,7 +2697,7 @@ theorem dense_maketargetcell_spec {n : Nat} (rows : Array (VSet n)) (g : BitVec 
     maketargetcellContract rows g gw lab ptn labv ptnv level tcLevel dg hint tcell tw psz ppos sz
       pos M dnSz dn R ra :=
   Fn.maketargetcell_of_targetcell (fun rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra =>
-    dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
+    dense_targetcellA_spec rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
     rows g gw lab ptn labv ptnv level tcLevel dg hint tcell tw psz ppos sz pos M dnSz dn R ra
 
 end Track4.Targetcell

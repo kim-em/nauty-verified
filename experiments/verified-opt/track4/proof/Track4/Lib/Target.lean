@@ -73,12 +73,13 @@ structure TBounds (n M level tcLevel : Nat) (hint : Int) : Prop where
   tclt : tcLevel < 2147483648
 
 /-- `targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n)` in the dense image (the
-corrected `targetcellSpec`): returns HexGraphIso's `targetcell ⟨rows⟩ labv ptnv level tcLevel hint`
-and changes nothing but naugraph.c's work arrays and the heap. -/
-def targetcellContract {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64)
-    (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)
-    (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64) : Prop :=
-  ProcSpec denseImage denseTargetcell ra
+corrected `targetcellSpec`) at the entry `entry`: returns HexGraphIso's
+`targetcell ⟨rows⟩ labv ptnv level tcLevel hint` and changes nothing but naugraph.c's work arrays
+and the heap. -/
+def targetcellContractAt (entry : Int64) {n : Nat} (rows : Array (VSet n)) (g : BitVec 64)
+    (gw : Nat → BitVec 64) (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat)
+    (hint : Int) (M : Nat) (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64) : Prop :=
+  ProcSpec denseImage entry ra
     (fun _ t =>
       SysV.Call 200 (TArgs t.regs.rsp.toBitVec rows g gw lab ptn labv ptnv level hint M dnSz dn R)
         ra t ∧
@@ -92,6 +93,12 @@ def targetcellContract {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : N
         ra t s ∧
       s.regs.rax.toBitVec.setWidth 32 =
         BitVec.ofNat 32 (Hex.GraphIso.Nauty.targetcell ⟨rows⟩ labv ptnv level tcLevel hint))
+
+/-- `targetcellContractAt` at gcc's `targetcell` (`denseTargetcell`). -/
+abbrev targetcellContract {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64)
+    (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)
+    (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64) : Prop :=
+  targetcellContractAt denseTargetcell rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
 
 /-! ### `targetcell`'s frame -/
 
