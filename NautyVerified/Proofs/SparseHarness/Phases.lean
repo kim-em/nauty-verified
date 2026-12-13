@@ -140,6 +140,7 @@ theorem wp_restS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
   · simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop]
     rw [hle0 _ (by decide), hstv, hle0 _ (by decide), hcol, hle0 _ (by decide), hn, hxs]
     simp only [cop, cast_int_long_ir (a := n) ⟨by omega, by omega⟩]
+    rfl
   intro t1 σ1 pos1 len1 m1 hr1 hin1 hcur1 ha1 hu1 hv1 hp1
   have hca1 : ArrayAt m1 .Mint32 bcol 0 (ints (Harness.prefixArr (colours G.toDense) n n)) n := by
     rw [hxs] at ha1
