@@ -1169,13 +1169,24 @@ MODEL_FIXES = [
     (r'\bHex\.GraphIso\.Nauty\.(' + '|'.join(MODEL_OPS) + r')\b(?!\.)', r'Track4.Sp.Hx.\1'),
     (r'^(\s*open Hex\.GraphIso\.Nauty )\(([^)]*)\)([^\n]*)$', _model_open_list),
     (r'^open ((?:[\w.]+ )*Hex\.GraphIso\.Nauty(?: [\w.]+)*)$', _model_open_whole),
+    # (spSearchA) naugraph.c's `bit[]` table is nausparse.c's `sparseBit` (Tabs' third conjunct)
+    (r'\bsparse_naugraphBit_inRom\b', 'sparse_sparseBit_inRom'),
+    (r'\bnaugraphBit\b', 'sparseBit'),
+    # (spSearchA) the partition facts: the κ-generic copy in Sp/Fn/Search/SInv.lean
+    (r'\bNautyVerified\.Spec\.SearchInf\.PartFacts\b', 'Track4.Sp.NautyState.PartFacts'),
+    # (spSearchA) the shared pure namespaces of Fn/Search/{Sweep,Emit} and the Firstpath *Pure
+    # files: the sparse versions live in their own namespaces (both are imported by Track4.lean)
+    (r'\bTrack4Sweep\b', 'Track4SpSweep'),
+    (r'\bTrack4Emit\b', 'Track4SpEmit'),
 ]
 
 # Modules of the model layer, written by hand from a port: never (re)written by the script, even
 # with --force (use --stdout/--diff to compare).
 HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4.Lib.Dispatch',
                    'Track4.Lib.Refine',
-                   'Track4.Fn.Search.Spec'}
+                   'Track4.Fn.Search.Spec',
+                   # spSearchA: the search's sparse pure layer (PORT-NOTES section 5)
+                   'Track4.Fn.Search.SInv'}
 
 
 def deps_order(mods):
