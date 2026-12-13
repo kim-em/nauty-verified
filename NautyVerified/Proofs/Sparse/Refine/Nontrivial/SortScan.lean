@@ -11,8 +11,9 @@ The optimized `refine_sg` (track 1, `experiments/optimization/c_source.py`, cand
 if (hitcells >= (n >> 4))
 {
     k = 0;
+    lj = vmark1_val;
     for (j = 0; j < n; ++j)
-        if (vmark1[j] == vmark1_val) { HITCELL[k] = j; ++k; }
+        if (vmark1[j] == lj) { HITCELL[k] = j; ++k; }
 }
 else sortints(HITCELL,hitcells);
 ```
@@ -97,11 +98,18 @@ theorem getElem!_append_eq (l : List Nat) (p : Nat) : (l ++ [p])[l.length]! = p 
 
 /-! ## The scan loop -/
 
+theorem eq_si (ce : Cfrontend.Ctypes.composite_env) (m : mem) (a b : Cfrontend.Ctypes.attr)
+    (x y : Lib.Integers.int) :
+    Cfrontend.Cop.sem_binary_operation ce .Oeq (.Vint x) (Cfrontend.Ctypes.Tint .I16 .Signed a)
+      (.Vint y) (Cfrontend.Ctypes.Tint .I32 .Signed b) m =
+      some (Val.of_bool (Lib.Integers.Int.eq x y)) := rfl
+
 theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X : Array Nat}
     (hok : Ok n L) (hm : Mem m L G t S) (ht : Tmp le L t)
     (hmk : ∀ k < n, (S.mk1 k = S.st1 ↔ k ∈ X.toList))
     (hk : PTree.get id.«k» le = some (.Vint (ir 0)))
     (hj : PTree.get id.«j» le = some (.Vint (ir 0)))
+    (hlj : PTree.get id.«lj» le = some (.Vint (ir S.st1)))
     (hQ : ∀ le' m' w, Mem m' L G t { S with w4 := w } →
       (∀ i < (scanTo X n).length, w i = .Vint (ir (scanTo X n)[i]!)) → Frame L m m' →
       (∀ x, x ∉ [id.«j», id.«k»] → PTree.get x le' = PTree.get x le) →
@@ -110,8 +118,7 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X : A
         (.Ssequence
           (sk (.Sifthenelse (.Ebinop .Olt (tv id.«j») (tv id.«n») tint) .Sskip .Sbreak))
           (sk (.Sifthenelse
-            (.Ebinop .Oeq (mk id.«nausparse:vmark1» (tv id.«j»))
-              (.Evar id.«nausparse:vmark1_val» tshort) tint)
+            (.Ebinop .Oeq (mk id.«nausparse:vmark1» (tv id.«j»)) (tv id.«lj») tint)
             (.Ssequence (sk (.Sassign (gix id.«nausparse:work4» (tv id.«k»)) (tv id.«j»)))
               (sk (.Sset id.«k» (.Ebinop .Oadd (tv id.«k») (ci 1 tint) tint))))
             .Sskip)))
@@ -136,6 +143,7 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X : A
       hj, by simpa [scanTo] using hk, fun _ _ => rfl⟩
   · rintro v tr e' le' m' ⟨rfl, rfl, p, w, hpn, rfl, hm', hw, hf, hj', hk', ho⟩
     have ht' : Tmp le' L t := ht.frame ho (by decide)
+    have hlj' : PTree.get id.«lj» le' = some (.Vint (ir S.st1)) := by rw [ho _ (by decide)]; exact hlj
     wp_step; wp_step; wp_step
     refine wp_if_ob (b := decide (p < n)) ?_ rfl ?_
     · rw [eval_binop (eval_tv hj') (eval_tv ht'.n)]
@@ -149,8 +157,8 @@ theorem wp_scanLoop {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X : A
       have hmb : 0 ≤ S.mk1 p ∧ S.mk1 p ≤ S.st1 := hm'.k1.bounds p (by omega)
       have hv32 : S.st1 ≤ 32000 := hm'.k1.val32
       refine wp_if_ob (b := decide (S.mk1 p = S.st1)) ?_ rfl ?_
-      · rw [eval_binop (eval_mk1 hok hm' (eval_tv hj') rfl (by omega)) (eval_val1 hm')]
-        simp only [typeof, cop]
+      · rw [eval_binop (eval_mk1 hok hm' (eval_tv hj') rfl (by omega)) (eval_tv hlj')]
+        simp only [typeof, eq_si]
         rw [eq_marks hmb.1 (by omega) (by omega) (by omega)]
       have hsucc := scanTo_succ X p
       have hlen := scanTo_length_le X p
@@ -212,7 +220,7 @@ theorem wp_sortOrScan {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X :
     (hmk : ∀ k < n, (S.mk1 k = S.st1 ↔ k ∈ X.toList))
     (hQ : ∀ le' m' w, Mem m' L G t { S with w4 := w } →
       (∀ i < X.size, w i = .Vint (ir (sortCells X)[i]!)) → Frame L m m' →
-      (∀ x, x ∉ [id.«j», id.«k»] → PTree.get x le' = PTree.get x le) →
+      (∀ x, x ∉ [id.«j», id.«k», id.«lj»] → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
     Wp xi sge F sortOrScan Q empty_env le m := by
   have hnl := hok.nlt
@@ -237,13 +245,18 @@ theorem wp_sortOrScan {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X :
     simp only [Exec.evalExpr]
     wp_step; wp_step; wp_step
     apply wp_set_eval
+    rw [Trivial.eval_val1 hm]
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
     simp only [Exec.evalExpr]
-    have ht2 : Tmp (PTree.set id.«j» (.Vint (ir 0)) (PTree.set id.«k» (.Vint (ir 0)) le)) L t :=
-      ht.frame (ws := [id.«j», id.«k»]) (fun x hx => by
+    have ht2 : Tmp (PTree.set id.«j» (.Vint (ir 0)) (PTree.set id.«lj» (.Vint (ir S.st1))
+        (PTree.set id.«k» (.Vint (ir 0)) le))) L t :=
+      ht.frame (ws := [id.«j», id.«k», id.«lj»]) (fun x hx => by
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
-        rw [temps_gso _ _ hx.1, temps_gso _ _ hx.2]) (by decide)
-    refine wp_scanLoop hok hm ht2 hmk (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
-      ?_
+        rw [temps_gso _ _ hx.1, temps_gso _ _ hx.2.2, temps_gso _ _ hx.2.1]) (by decide)
+    refine wp_scanLoop hok hm ht2 hmk
+      (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
+      (by rw [temps_gso _ _ (by decide), temps_gss]) ?_
     intro le' m' w hm' hw' hf' ho'
     have heq := scanTo_eq_sortCells hnd hXv'
     refine hQ le' m' w hm' (fun i hi => ?_) hf' (fun x hx => ?_)
@@ -257,7 +270,8 @@ theorem wp_sortOrScan {Q : Post} {le : temp_env} {m : mem} {t : RefineSt n} {X :
           have := (sortCells_perm X).length_eq; simp at this; omega)]
       simp
     · simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hx
-      rw [ho' x (by simp; exact hx), temps_gso _ _ hx.1, temps_gso _ _ hx.2]
+      rw [ho' x (by simp; exact ⟨hx.1, hx.2.1⟩), temps_gso _ _ hx.1, temps_gso _ _ hx.2.2,
+        temps_gso _ _ hx.2.1]
   · rw [show decide ((X.size : Int) < ((n / 16 : Nat) : Int)) = true from decide_eq_true (by omega)]
     simp (config := {decide := true}) only [cop, ite_false]
     wp_step; wp_step

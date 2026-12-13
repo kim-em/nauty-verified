@@ -175,9 +175,9 @@ theorem trivialPass : TrivialPass (xi := xi) := by
     wp_step; wp_step
     refine Nontrivial.wp_sortOrScan hok hm8 ht8 (X := X) (by omega) hXn r4 hXv hXnd hhc8 hmk8 ?_
     intro le9 m9 w hm9 hw9 hf9 ho9
-    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k»] := fun x hx h => hx (by
+    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k», id.«lj»] := fun x hx h => hx (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl <;> unfold passTemps cellTemps <;> decide)
+      rcases h with rfl | rfl | rfl <;> unfold passTemps cellTemps <;> decide)
     have ht9 : Tmp le9 L s := ht8.frame ho9 (by decide)
     refine wp_rest hok hm9 ⟨hr8.starts, hr8.queue, hr8.w3size, hr8.w3small, hr8.ptnSmall⟩ ht9 hv
       hbud hcode hsp hXn r2 hw9 (by rw [ho9 _ (by decide)]; exact hhc8) ?_

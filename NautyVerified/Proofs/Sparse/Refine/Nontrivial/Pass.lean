@@ -157,9 +157,9 @@ theorem nontrivialPass_of (hc : CountPass (xi := xi)) : NontrivialPass (xi := xi
     wp_step; wp_step
     refine wp_sortOrScan hok hm3 ht3 (X := X) (by omega) hXn hcr3.touched hXv hXnd hhc3 hmk3 ?_
     intro le4 m4 w hm4 hw4' hf4 ho4
-    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k»] := fun x hx h => hx (by
+    have hjk : ∀ x, x ∉ passTemps → x ∉ [id.«j», id.«k», id.«lj»] := fun x hx h => hx (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl <;> unfold passTemps cellTemps <;> decide)
+      rcases h with rfl | rfl | rfl <;> unfold passTemps cellTemps <;> decide)
     have ht4 : Tmp le4 L s := ht3.frame ho4 (by decide)
     refine wp_rest hc hok hm4 ⟨hr3.starts, hr3.queue, hr3.w3size, hr3.w3small, hr3.ptnSmall⟩ ht4 hv
       hbud hcode hcc hb hcr3.hits hw4' hXn (by rw [ho4 _ (by decide)]; exact hhc3) ?_

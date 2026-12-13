@@ -1848,8 +1848,9 @@ SG_SCAN = """if (hitcells > 1)
                 if (hitcells >= (n >> 4))
                 {
                     k = 0;
+                    lj = vmark1_val;
                     for (j = 0; j < n; ++j)
-                        if (vmark1[j] == vmark1_val)
+                        if (vmark1[j] == lj)
                         {
                             HITCELL[k] = j;
                             ++k;
@@ -1863,6 +1864,7 @@ def sparse_sg_scan_source(original, base=None):
     """sgloops, with `refine_sg` putting the touched cells in order by a scan of `vmark1`
     instead of `sortints` when there are at least `n >> 4` of them. The touched cells are
     exactly the vertices with the current mark, so the scan writes them in increasing order.
+    The mark is read once into `lj` (free at both sites) rather than once per vertex.
     The scan's `HITCELL[k] = j; ++k;` needs no SimplExpr temporary, so the numbering of the
     later temporaries is unchanged."""
     text = (base or sparse_sg_loops_source)(original)

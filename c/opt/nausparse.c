@@ -907,8 +907,9 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
                 if (hitcells >= (n >> 4))
                 {
                     k = 0;
+                    lj = vmark1_val;
                     for (j = 0; j < n; ++j)
-                        if (vmark1[j] == vmark1_val)
+                        if (vmark1[j] == lj)
                         {
                             HITCELL[k] = j;
                             ++k;
@@ -977,8 +978,9 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
                 if (hitcells >= (n >> 4))
                 {
                     k = 0;
+                    lj = vmark1_val;
                     for (j = 0; j < n; ++j)
-                        if (vmark1[j] == vmark1_val)
+                        if (vmark1[j] == lj)
                         {
                             HITCELL[k] = j;
                             ++k;

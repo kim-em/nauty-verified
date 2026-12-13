@@ -779,20 +779,20 @@ abbrev cellLoopT : statement :=
                       fixT)))))))))
     (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
 
-/-- `k = 0; for (j = 0; j < n; ++j) if (vmark1[j] == vmark1_val) { HITCELL[k] = j; ++k; }` -/
+/-- `k = 0; lj = vmark1_val; for (j = 0; j < n; ++j) if (vmark1[j] == lj) { HITCELL[k] = j; ++k; }` -/
 abbrev scanSt : statement :=
   .Ssequence (sk (.Sset id.«k» (ci 0 tint)))
+   (.Ssequence (sk (.Sset id.«lj» (.Evar id.«nausparse:vmark1_val» tshort)))
     (.Ssequence (sk (.Sset id.«j» (ci 0 tint)))
       (.Sloop
         (.Ssequence
           (sk (.Sifthenelse (.Ebinop .Olt (tv id.«j») (tv id.«n») tint) .Sskip .Sbreak))
           (sk (.Sifthenelse
-            (.Ebinop .Oeq (mk id.«nausparse:vmark1» (tv id.«j»))
-              (.Evar id.«nausparse:vmark1_val» tshort) tint)
+            (.Ebinop .Oeq (mk id.«nausparse:vmark1» (tv id.«j»)) (tv id.«lj») tint)
             (.Ssequence (sk (.Sassign (gix id.«nausparse:work4» (tv id.«k»)) (tv id.«j»)))
               (sk (.Sset id.«k» (.Ebinop .Oadd (tv id.«k») (ci 1 tint) tint))))
             .Sskip)))
-        (sk (.Sset id.«j» (.Ebinop .Oadd (tv id.«j») (ci 1 tint) tint)))))
+        (sk (.Sset id.«j» (.Ebinop .Oadd (tv id.«j») (ci 1 tint) tint))))))
 
 /-- `sortints(HITCELL, hitcells)`. -/
 abbrev sortCall : statement :=
