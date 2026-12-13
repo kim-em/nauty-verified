@@ -1,8 +1,8 @@
 import NautyVerified.Build.SparseAllocationCertificate
-import NautyVerified.Build.Snapshot.Sparse.NausparseRefineSgHits
+import NautyVerified.Build.Snapshot.Sparse.RefineSgPure
 
 namespace NautyVerified.Build.SparseAllocations
 
-certify_sparse_allocation «nausparse:refine_sg_hits» as refine_sg_hits
+certify_sparse_allocation refine_sg_pure as refine_sg_pure
 
 end NautyVerified.Build.SparseAllocations

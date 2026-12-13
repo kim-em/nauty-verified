@@ -35,8 +35,6 @@ import NautyVerified.Build.SparseConstprop.NausparseBestcellSg
 import NautyVerified.Build.SparseConstprop.NausparseBestcellSgCount
 import NautyVerified.Build.SparseConstprop.NausparsePreparemarks1
 import NautyVerified.Build.SparseConstprop.NausparsePreparemarks2
-import NautyVerified.Build.SparseConstprop.NausparseRefineSgHits
-import NautyVerified.Build.SparseConstprop.NausparseRefineSgTrivhits
 import NautyVerified.Build.SparseConstprop.NausparseSortindirect
 import NautyVerified.Build.SparseConstprop.NausparseSortints
 import NautyVerified.Build.SparseConstprop.NausparseSortweights
@@ -68,6 +66,7 @@ import NautyVerified.Build.SparseConstprop.RanInit2
 import NautyVerified.Build.SparseConstprop.RanInitTime
 import NautyVerified.Build.SparseConstprop.RanNextran
 import NautyVerified.Build.SparseConstprop.RefineSg
+import NautyVerified.Build.SparseConstprop.RefineSgPure
 import NautyVerified.Build.SparseConstprop.SchreierAddpermutationunmarked
 import NautyVerified.Build.SparseConstprop.SchreierApplyperm
 import NautyVerified.Build.SparseConstprop.SchreierClearfreelists
