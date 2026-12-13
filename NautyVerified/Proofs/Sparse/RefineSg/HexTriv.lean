@@ -278,4 +278,39 @@ theorem trivBack_rep {hits : Nat → Int} {hit : Array Nat} (v2 : Nat) (hh : ∀
     obtain ⟨t1, t2, t3, t4, t5, -⟩ := this
     exact ⟨t1, t2, t3, t4, by omega, fun _ _ _ => trivial⟩
 
+/-! ## `cellT` with its two folds named -/
+
+/-- Track 1's `cellT` from the results `p` of the partition fold and `r` of the write-back. -/
+def tCell (level first : Nat) (b : RefineSt n) (p : Array Nat × Nat × Array Nat)
+    (r : Array Nat × Array Nat × Nat) : RefineSt n :=
+  let v2 := p.2.1
+  let v3 := r.2.2
+  let b1 := (b.hash first).hash p.2.2.size
+  if (v2 != v3 && v2 != first) = true then
+    let st := if (v2 == first + 1) = true then r.2.1.set! r.1[first]! n else r.2.1
+    let st := if (v3 == v2 + 1) = true then st.set! r.1[v2]! n else st
+    let b2 := ({ b1 with numcells := b1.numcells + 1, ptn := b1.ptn.set! (v2 - 1) level, cellend := (b1.cellend.set! first (v2 - 1)).set! v2 (v3 - 1) } : RefineSt n).hash v2
+    if (decide (v2 - first ≤ v3 - v2) && !b.active.mem first) = true then { b2.push first with lab := r.1, cellstart := st }
+    else { b2.push v2 with lab := r.1, cellstart := st }
+  else { b1 with lab := r.1, cellstart := r.2.1 }
+
+theorem cellT_tCell (level stamp first : Nat) (b : RefineSt n) :
+    NautyVerified.Proofs.Sparse.Refine.Trivial.cellT level stamp first b =
+      tCell level first b ((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[]))
+        ((List.range' 0 ((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[])).2.2.size).foldl
+          (TrevStep ((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[])).2.1
+            ((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[])).2.2)
+          (((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[])).1, b.cellstart,
+            ((List.range' first (b.cellend[first]! + 1 - first)).foldl (TpartStep b.vmarks stamp) (b.lab, first, #[])).2.1)) := by
+  unfold NautyVerified.Proofs.Sparse.Refine.Trivial.cellT tCell
+  simp only [Id.run]
+  dsimp only [RefineSt.hash]
+  split <;> rename_i h1 <;> (try simp only [h1, ↓reduceIte, Bool.false_eq_true])
+  all_goals try (split <;> rename_i h2 <;> (try simp only [h2, ↓reduceIte, Bool.false_eq_true]))
+  all_goals try (split <;> rename_i h3 <;> (try simp only [h3, ↓reduceIte, Bool.false_eq_true]))
+  all_goals try (split <;> rename_i h4 <;> (try simp only [h4, ↓reduceIte, Bool.false_eq_true]))
+  all_goals try (split <;> rename_i h5 <;> (try simp only [h5, ↓reduceIte, Bool.false_eq_true]))
+  all_goals try (split <;> rename_i h6 <;> (try simp only [h6, ↓reduceIte, Bool.false_eq_true]))
+  all_goals rfl
+
 end NautyVerified.Sparse.RefineSg
