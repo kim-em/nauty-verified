@@ -1155,3 +1155,27 @@ and 3.2 Gcycles (10.7%) of dense. zalloc and startup are small.
 
 1. **Nonzero-word index lists for very sparse splitters.** These help when the window is still wide, but the proof is larger: a new set representation for the splitter.
 2. **The local suite is at the startup and I/O floor.** An empty dynamic process costs about 1.0 ms. Static linking would help, but that is a harness change.
+
+### The cell list (`clist`): proved
+
+`refine` keeps a linked list of cell starts in its `count` work array (`count[c]` is the next
+listed start, or `n`). Cell 0 and every nonsingleton cell are listed. The list is built on
+entry, and both passes walk it instead of scanning all of `ptn`: a singleton listed cell other
+than 0 is unlinked, a trivial split links its second fragment in, and the nontrivial pass runs
+its unchanged one-cell body (`do { … } while (0)`) and then re-links the cell's fragments.
+`c_source.cell_list_source2` writes it; it is now `candidate_source`.
+
+Proof: `Refine/CellList.lean` (pure list invariant: `Seg`, `PassL`, `SpliceInv`),
+`TrivialList.lean` (`wp_cellLoopTL`, `refineTrivial_satisfiesL`, `wp_trivial`),
+`LinkLoop.lean` (`wp_linkLoopG`, the entry build and the splice), `NontrivialList.lean`
+(`wp_cellLoopNL`, `wp_nontrivial`). `wp_cellN`/`wp_splitN` now also return the `count` array
+(written only on the cell), and the step lemmas carry an extra loop invariant `X`
+(`CntList` for `refine`, `True` for `refine1`).
+
+Guarded: `c_guard.py /tmp/CompCert -I .lake/guard-headers --build .lake/guard-clist` printed
+"Full C proof passed for this compiler input", with `candidateCertified` depending on
+[propext, Classical.choice, Quot.sound]. `Statement.Final` rebuilt in 11:45 wall, 8.9 GB peak.
+The guarded ELF is byte-identical to the explored one (sha256 710bd7a1…).
+
+Counts (dense, 5 rounds, against the trio guard `3e1b9b24…`, total ratio (paired geomean)):
+instructions 1.081 (1.064), cycles 1.114 (1.091), user time 1.137 (1.136).
