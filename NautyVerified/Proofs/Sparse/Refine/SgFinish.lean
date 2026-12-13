@@ -18,7 +18,7 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST CompCert4Lean.Common.M
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word
 open NautyVerified.Source NautyVerified.Proofs.Sparse
-open NautyVerified.Proofs.Set (longs)
+open NautyVerified.Proofs.Set (longs sk)
 open NautyVerified.Proofs.Alloc (DynAt Keep)
 open Hex.GraphIso.Nauty.Sparse (RefineSt Graph)
 open NautyVerified.Spec.SortC (iterF)
@@ -130,6 +130,111 @@ theorem wp_storeNcA {f : function} {Q : Post} {le : temp_env} {m : mem} {L : Loc
     (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
   have : i = 0 := by omega
   subst this; rfl
+
+/-- `nv_sg_arg.f` for an `unsigned long` field at offset `o`. -/
+theorem eval_nvf64 {le : temp_env} {m : mem} {fld : ident} {o : Nat} {v : Lib.Integers.int64}
+    (hl : FieldOfs fld o) (ho : o < 2 ^ 63) (hv : Mem.load .Mint64 m N (zOfInt o) = some (.Vlong v)) :
+    Exec.evalExpr sge empty_env le m (nvf fld tulong) = some (.Vlong v) := by
+  have hu : Ptrofs.unsigned (Ptrofs.repr (zOfInt o)) = zOfInt o := by
+    apply intOfZ_injective
+    rw [intOfZ_Ptrofs_unsigned, bvp_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+  rw [Exec.evalExpr, eval_sgArg]
+  simp only [show typeof (.Evar id.«nausparse:nv_sg_arg» sgArgTy) = sgArgTy from rfl,
+    show Exec.lvalOfField sge sgArgTy fld (.Vptr N Ptrofs.zero) = _ from hl, Exec.derefLoc,
+    Cfrontend.Ctypes.access_mode, Mem.loadv, hu, hv]
+
+/-- `nv_sg_arg.f = rhs;` for a field at offset `o` with chunk `c`, storing `rhs`'s value cast to
+the field's type. -/
+theorem wp_setFieldSC {Q : Post} {le : temp_env} {m : mem} {fld : ident}
+    {ty : Cfrontend.Ctypes.type} {rhs : expr} {o : Nat} {c : memory_chunk} {v v' : val}
+    (hl : FieldOfs fld o) (ho : o < 2 ^ 63)
+    (hmode : Cfrontend.Ctypes.access_mode ty = .By_value c)
+    (hv : Exec.evalExpr sge empty_env le m rhs = some v)
+    (hcast : Cfrontend.Cop.sem_cast v (typeof rhs) ty m = some v')
+    (hacc : Mem.valid_access m c N (zOfInt o) .Writable)
+    (hQ : ∀ m', Mem.store c m N (zOfInt o) v' = some m' → Q.normal E0 empty_env le m') :
+    Wp xi sge sparse.fn.refine_sg
+      (sk (.Sassign (.Efield (.Evar id.«nausparse:nv_sg_arg» sgArgTy) fld ty) rhs)) Q empty_env le m := by
+  obtain ⟨m', hst⟩ := Mem.valid_access_store m c N _ v' hacc
+  wp_step; wp_step
+  apply wp_assign_eval
+  have hu : Ptrofs.unsigned (Ptrofs.repr (zOfInt o)) = zOfInt o := by
+    apply intOfZ_injective
+    rw [intOfZ_Ptrofs_unsigned, bvp_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+  rw [Exec.evalLvalue, eval_sgArg]
+  have e1 : typeof (expr.Efield (.Evar id.«nausparse:nv_sg_arg» sgArgTy) fld ty) = ty := rfl
+  simp only [show typeof (.Evar id.«nausparse:nv_sg_arg» sgArgTy) = sgArgTy from rfl,
+    show Exec.lvalOfField sge sgArgTy fld (.Vptr N Ptrofs.zero) = _ from hl, hv]
+  rw [e1, hcast]
+  simp only [Exec.assignLoc, hmode, Mem.storev, hu, hst]
+  exact hQ m' hst
+
+/-- The `e` region `refine_sg_pure` reads: `g->e` with `g->nde` entries, or `nv_sg_e0` for a
+graph without edges. -/
+def eLoc (b : block) (o : ptrofs) (k : Nat) : ELoc :=
+  if k = 0 then ⟨Block.nvSgE0, Ptrofs.zero, 1⟩ else ⟨b, o, k⟩
+
+/-- A field apart from `e` and `elen`. -/
+def notEL (x : Nat × memory_chunk × val) : Bool := SgApart 40 .Mint64 x && SgApart 112 .Mint64 x
+
+theorem SgFieldsAt.filter {m : mem} {fs : List (Nat × memory_chunk × val)} (h : SgFieldsAt m fs)
+    (p : Nat × memory_chunk × val → Bool) : SgFieldsAt m (fs.filter p) :=
+  fun x hx => h x ((List.mem_filter.1 hx).1)
+
+/-- `if (nv_sg_arg.elen == 0) { nv_sg_arg.e = nv_sg_e0; nv_sg_arg.elen = 1; }` -/
+theorem wp_e0Fix {Q : Post} {le : temp_env} {m : mem} {fs : List (Nat × memory_chunk × val)}
+    {b : block} {o : ptrofs} {nde : Nat}
+    (hf : SgFieldsAt m fs) (hc : SgArgOk m)
+    (hl : Mem.load .Mint64 m N (zOfInt 112) = some (.Vlong (lr nde)))
+    (he : Mem.load .Mint64 m N (zOfInt 40) = some (.Vptr b o)) (hnde : nde < 2 ^ 63)
+    (hQ : ∀ m', SgFieldsAt m' ((112, .Mint64, .Vlong (lr (eLoc b o nde).len)) ::
+        (40, .Mint64, .Vptr (eLoc b o nde).b (eLoc b o nde).ofs) :: fs.filter notEL) →
+      SgArgOk m' → Unch m m' (· = N) → Alloc.KeepA m m' → Q.normal E0 empty_env le m') :
+    Wp xi sge F e0Fix Q empty_env le m := by
+  have hfa : (fs.filter notEL).all (SgApart 40 .Mint64) = true := List.all_eq_true.2 fun x hx => by
+    have := (List.mem_filter.1 hx).2
+    simp only [notEL, Bool.and_eq_true] at this
+    exact this.1
+  have hfb : (fs.filter notEL).all (SgApart 112 .Mint64) = true := List.all_eq_true.2 fun x hx => by
+    have := (List.mem_filter.1 hx).2
+    simp only [notEL, Bool.and_eq_true] at this
+    exact this.2
+  apply wp_if_eval
+  rw [Exec.evalExpr, eval_nvf64 field_elen (by decide) hl]
+  simp only [Exec.evalExpr, typeof, cop]
+  have heq := Sparse.Prep.eq_lr (a := nde) (b := 0) hnde (by decide)
+  simp only [Int.natCast_zero] at heq
+  rw [show Lib.Integers.Int.repr (zOfInt 0) = ir 0 from rfl, cast_int_long_ir (by unfold InInt; omega), heq]
+  by_cases h0 : nde = 0
+  · subst h0
+    simp only [decide_true, ite_true]
+    wp_step
+    refine wp_setFieldS (v := .Vptr Block.nvSgE0 Ptrofs.zero) field_e (by decide) rfl ?_ rfl
+      (hc.access (by decide) (by decide)) ?_
+    · simp only [Exec.evalExpr, Exec.lvalOfVar,
+        show PTree.get id.«nausparse:nv_sg_e0» (empty_env : env) = none from rfl,
+        find_nvSgE0, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+    intro m1 hst1
+    simp only [E0_append]
+    have hc1 := hc.store hst1 (by decide)
+    refine wp_setFieldSC (v := .Vint (ir 1)) (v' := .Vlong (lr 1)) field_elen (by decide) rfl rfl rfl
+      (hc1.access (by decide) (by decide)) ?_
+    intro m2 hst2
+    have f1 := (hf.filter notEL).store hst1 rfl hfa
+    refine hQ m2 (f1.store hst2 rfl ?_) (hc1.store hst2 (by decide))
+      ((Unch.store hst1 (S := (· = N)) rfl).trans (Unch.store hst2 (S := (· = N)) rfl))
+      ((Alloc.KeepA.store hst1 (by rw [intOfZ_zOfInt]; omega)).trans
+        (Alloc.KeepA.store hst2 (by rw [intOfZ_zOfInt]; omega)))
+    simp only [List.all_cons, hfb, Bool.and_true]
+    decide
+  · simp only [h0, decide_false]
+    apply wp_skip
+    refine hQ m (fun x hx => ?_) hc (Unch.refl _ _) (Alloc.KeepA.refl _)
+    simp only [eLoc, h0, ite_false, List.mem_cons] at hx
+    rcases hx with rfl | rfl | hx
+    · exact hl
+    · exact he
+    · exact hf.filter notEL x hx
 
 /-- `longcode = refine_sg_pure(&nv_sg_arg);` then the copy back and `*code = CLEANUP(longcode)`. -/
 theorem wp_callCopy {xi : ExternalCalls}
