@@ -78,6 +78,11 @@ theorem shell_facts (hD : Dims P) {r : St × Nat} (hI : Inv P r.1) (hc : r.2 ≤
     Inv P (shellSt r) ∧ ∀ i < r.2, 0 ≤ (shellSt r).hcl i ∧ (shellSt r).hcl i < P.n := by
   sorry
 
+theorem div_inv (hD : Dims P) (hI : Inv P s) {triv : Bool} {hc : Nat} (hcn : hc ≤ P.n)
+    (hcl : ∀ i < hc, 0 ≤ s.hcl i ∧ s.hcl i < P.n) {s' : St} (hd : divide P triv hc 0 hc s = some s') :
+    Inv P s' := by
+  sorry
+
 end
 
 end NautyVerified.Proofs.RefineSg

@@ -331,4 +331,22 @@ theorem wp_sel {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s 
       simp only [Exec.evalExpr, temps_gss, typeof, bool_val_zero, Bool.false_eq_true, ite_false]
       exact hB _ (hF.frame (xs := [idOf 708]) (by frm)) (hT.frame (xs := [idOf 708]) (by frm)) (by frm)
 
+/-- `NV_SGDEL(isplit)`. -/
+theorem wp_del {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) {c : Nat} (hc : c < C.P.n)
+    (hit : PTree.get sparse.id.«isplit» le = some (.Vint (ir c)))
+    (hQ : ∀ m', MemOk C m' { s with active := Sparse.RefineSg.delElt s.active c } →
+      Q.normal E0 empty_env le m') :
+    Wp xi ge f (sk (.Sassign (aword (tv sparse.id.«isplit»))
+      (.Ebinop .Oand (aword (tv sparse.id.«isplit»))
+        (.Eunop .Onotint (nvBit (tv sparse.id.«isplit»)) tulong) tulong))) Q empty_env le m := by
+  have hm : C.P.m < 2147483648 := by have := hD.m_lt; omega
+  have hc64 : c / 64 < C.P.m := by have := hD.n_le; omega
+  have hc' : c < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  have ha : Exec.evalExpr ge empty_env le m (tv sparse.id.«isplit») = some (.Vint (ir c)) := by
+    simp only [Exec.evalExpr, hit]
+  adv
+  exact wp_storeA hM.as hm hF.as hc64 hc' ha rfl (eval_andnA hM.as hm hF.as hc64 hc' ha rfl) rfl
+    fun m' hst harr => hQ m' (hM.setAs hc64 hst harr)
+
 end NautyVerified.Proofs.RefineSg
