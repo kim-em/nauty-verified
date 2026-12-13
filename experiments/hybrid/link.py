@@ -2,7 +2,12 @@
 
 Both programs call the leaf `nextelement`. The dense program also calls `refine_cells`,
 linked from `asm/refine_cells.S`; the sparse program (which does not link `naugraph`)
-calls `refine_sg_pure`, linked from `asm/refine_sg.S`."""
+calls `refine_sg_pure`, linked from `asm/refine_sg.S`.
+
+As in scripts/build_binary.sh, every function start is aligned to 64 bytes: the printed
+compiler output by scripts/align_functions.py, each routine by one `.align 64` inserted
+after its `.text`. scripts/check_align_diff.py checks both rewrites: only `.align` lines
+change or are inserted. The padding lies between functions and is never executed."""
 import json
 import os
 from pathlib import Path
@@ -20,15 +25,27 @@ def link(c4l, compcert, original, out, kind="dense"):
                               env={**os.environ, "COMPCERT_CONFIG": str(compcert / "compcert.ini")}, check=True)
     if not json.loads(response.stdout)["ok"]:
         raise ValueError(response.stdout)
+    root = here.parents[1]
+    printed = out / f"{kind}.printed.s"
+    printed.write_text((out / f"{kind}.s").read_text())
+    subprocess.run(["python3", root / "scripts/align_functions.py", out / f"{kind}.s"], check=True)
+    subprocess.run(["python3", root / "scripts/check_align_diff.py", printed, out / f"{kind}.s"], check=True)
     subprocess.run([cc, "-c", out / f"{kind}.s", "-o", out / f"{kind}.o"], check=True)
-    subprocess.run([cc, "-c", here.parent / "kraken/nextelement.S", "-o", out / "leaf.o"], check=True)
-    routines = [("nextelement", out / "leaf.o")]
+
+    def routine(src, obj):
+        lines = src.read_text().split("\n")
+        i = lines.index(".text")
+        aligned = out / (obj + ".S")
+        aligned.write_text("\n".join(lines[:i + 1] + ["\t.align\t64"] + lines[i + 1:]))
+        subprocess.run(["python3", root / "scripts/check_align_diff.py", "--insert", src, aligned], check=True)
+        subprocess.run([cc, "-c", aligned, "-o", out / (obj + ".o")], check=True)
+        return out / (obj + ".o")
+
+    routines = [("nextelement", routine(here.parent / "kraken/nextelement.S", "leaf"))]
     if kind == "dense":
-        subprocess.run([cc, "-c", here / "asm/refine_cells.S", "-o", out / "cells.o"], check=True)
-        routines.append(("refine_cells", out / "cells.o"))
+        routines.append(("refine_cells", routine(here / "asm/refine_cells.S", "cells")))
     else:
-        subprocess.run([cc, "-c", here / "asm/refine_sg.S", "-o", out / "sg.o"], check=True)
-        routines.append(("refine_sg_pure", out / "sg.o"))
+        routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
     # Require an actual reference resolved by the linker across these objects.
     undefined = subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split()
     for name, _ in routines:
