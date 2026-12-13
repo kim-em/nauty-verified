@@ -66,3 +66,66 @@ REMAINING: the sparsenauty proof (Sparsenauty*.lean, theorem sparse_sparsenauty_
  STATUS at stop: sparse_sparsenauty_spec NOT started (no segment files). Next agent: write
   Sparsenauty{Frame,Entry,Loop,Alloc,Call}.lean + Sparsenauty.lean (composition), namespace SN, importing
   SparsenautyAddr + SparsenautyPure; add names to HAND_MAINTAINED (Sparsenauty already listed).
+
+==== spMainA (sparse main, chunk000 of the sparse ELF) -- 2026-12-13 ====
+Scratch: ~/track4-scratch/spMainA. ./b.sh <Module> -> logs/<Module>.log (EXIT rc);
+ ./c.sh <path rel to proof/ or abs> <tag> -> logs/<base>.<tag>.chk (lake env lean, TO=secs env, default
+ 1200). USE A NEW TAG PER RUN (killed runs leave orphan lean processes that still write their log).
+ Directive listing: ~/track4-scratch/spMainA/dirs.txt (index: directive). Axiom check: T/Ax.lean.
+BLOCKER (contract mismatch, NOT fixable in main): SgInitAt c := Zeros 80 c (Lib/SparseDispatch.lean) is
+ required by SnTail (SparsenautyDefs) for canong, but SG_INIT(canong) (nausparse.h) only sets v,d,e,w and
+ vlen..wlen: main zeroes canong+8 (0x98), +0x18..+0x30 (movups 0xa8, movq 0xb8), +0x30..+0x50 (movaps
+ 0xc0/0xd0); canong+0 (nde, 8B) and canong+16 (nv + pad, 8B) are never written (stack junk). init_sg writes
+ (%rbx) and 0x10(%rbx) before any read, so the fix is to weaken SgInitAt to
+ Owned 8 c ⋆ Zeros 8 (c+8) ⋆ Owned 8 (c+16) ⋆ Zeros 56 (c+24) (and adapt InitSg.lean / users), lead's call.
+ (sg itself is fine: SgAt's Owned 4 (sg+20) and Owned 32 (sg+48) match.)
+Frame (sp = rsp0 - 376; ret at rsp0, saved regs rsp0-8..-48; callees' ret slot sp-8):
+ 0x8 loop bound (colour+4n, later 4n), 0x10 n then loop index, 0x1c n-1 (4B), 0x20 orbits, 0x28 n, 0x30 4n,
+ 0x38 n, sg = sp+0x40 (80B: nde 0x40, v 0x48, nv 0x50, d 0x58, e 0x60, w 0x68, lens 0x70..0x90),
+ canong = sp+0x90 (80B; .v at 0x98, .d at 0xa8, .e at 0xb0), stats = sp+0xe0 (88B; read back at 0xec..0x118).
+ Registers after the allocs: r15 = colour, rbx = lab, r12 = ptn, r13 = n-1, r14 = colour cursor, ebp = maxc.
+SEGMENT PLAN (sparse chunk000 directive indices; ret addresses / call displacements in MainAddr):
+ DONE A  0..7 pro_seg, 8..19 s8_seg                          (MainA)
+ DONE B  head_seg: entry -> 1st zalloc(4n) return, state Z1  (MainB; Stat/Top/Low/Fr0/frame_split)
+ DONE C  20..22 g20, 23..25 g23, 26..29 g26, 30..36 g30       (MainC)
+ DONE D  zcall, zalloc_seg: Z1@20 -> C0@37 (Arr4, Fr1, Blk4)  (MainD)
+ DONE E  rdcall, rd37_seg 37..38, col_body 39..44             (MainE)
+ DONE F  col_loop: @37 -> @45, colours = keyOf G.toDense, ebp = maxc  (MainF)
+ DONE pure: MainDefs (sparseInput_eq = n :: colInts ++ degInts ++ nbrInts; degInts_get, nbrInts_get,
+      offsets_succ (offsets[i+1] = offsets[i] + deg i), deg_le (≤ n), nde_le (≤ n*n), rootPart_eq
+      (= Nauty.initialPartition G.toDense, so dense MainPure mainLab_eq/mainPtn_eq apply), colInts_eq).
+ TODO G  45..61: rdi=n(0x28), eax=n(0x10), pxor, r14d=0, SG_INIT stores (0x58 movups,0x70/0x80 movaps,
+      0xa8 movups, 0xc0/0xd0 movaps, 0x48/0x68/0x98/0xb8 movq 0), shl rdi 3, nv: mov eax,0x50, call zalloc(8n)
+      [ret 62]; 62..64 rdi=0x30 (4n), v->0x48, call zalloc(4n) [ret 65] (d).
+ TODO H  65..70 edx=0, d->0x58, rax=0x38<<2, 0x8<-4n; degree loop L401140 71..83: 72 0x10<-rdx (byte
+      offset 4i), 73 call nv_read [ret 74], 74..83: rcx=d, rdx=0x10, d[rdx]=eax, rcx=v, cltq,
+      v[2*rdx] (8B) = r14, r14 += rax, rdx += 4, cmp 0x8, jne. Invariant: r14 = offsets[i] (offsets_succ).
+ TODO I  84..88 0x40<-r14 (nde), test, je L4013ed (246..250: zalloc(4) -> 0x60, jmp 101; reached iff nde=0),
+      else rdi=4 nde, call zalloc [ret 89]; 89..91 edx=0, e->0x60; e loop L401198 92..100 (93 0x10<-rdx,
+      94 call nv_read [ret 95], 95..100 e[rdx]=eax, rdx++, cmp r14, jne) -> 101.
+ TODO J  lab/ptn 101..144: same code as dense idx 122..166 with registers renamed (dense r14 colour ->
+      r15, dense r13 ptn -> r12, dense r15 n-1 -> r13, dense esi colour counter -> ecx, dense r12d K -> ebp,
+      lab rbx same); index offset -21 for 101..129; the end-marking loop (126..144) compares eax with
+      0x1c(%rsp) (memory, n-1) instead of esi. Port MainK..N, then lab_ptn via MainPure with G.toDense and
+      rootPart_eq (Sp arrInt/harnessPtn are defeq copies of the dense ones).
+ TODO K  sparsenauty call 145..158 [ret 159]: sub 8, rsi=rbx, r8d=0x414000, rdx=r12, push &canong(sp+0x90),
+      options via rip stores (getcanon=1 @0x414000, defaultptn=0 @0x414010, userautomproc=0x402030 @0x414030,
+      outfile=0x434180 @0x414020), rcx=0x20(orbits), r9=&stats(sp+0xe0), rdi=&sg(sp+0x40); call via
+      SparsenautyC (hypothesis hSN : ∀ ..., SparsenautyC ...; stack: mainStackS = 376+16+8+sparsenautyStack).
+      Needs SgAt sg L G.graph from the built arrays (SgBounds from zalloc bounds, n<2^30, 4 nde ≤ 2^40 from
+      nde_le) and SnTail (SgInitAt: see BLOCKER).
+ TODO L  output 159..241: nv_write(2) [161], pop rcx/rsi, lab loop L4012a0 166..171, write 3 [174], orbits
+      loop L4012d0 178..183 (rbx from 0x20, bound 0x8 = 4n), write 4 [187], rows loop L4012f8 189..213 (rbp =
+      4i byte offset; reads canong.d @0xa8, canong.v @0x98, canong.e @0xb0 each iteration; inner L401320
+      199..209 j<d[i]), write 5 [216], stats 216..231, epilogue 232..241 (rax=0). Rows via CanonRowsI at sr=n
+      (SnOut's CanonSgAt pc cl (updatecan ...) n); then a sparse dnOut_expected: everything written =
+      decimalLines (expectedSparse G) (sparseOutput (runColored G)) -- needs the sparse analogue of
+      MainPure's finish_rootRes/orbits_rootRes/emWords_root/gensWords_emitted (not started).
+ TODO M  composition sparse_main_spec (hSN) : MainContract, as dense MainW3 (head_seg, zalloc_seg,
+      col_loop, ..., ins_eq via sparseInput_eq).  n ≤ 0 path (242..245) unreachable (0 < n).
+Pitfalls seen: `kstep N` across a label into the next loop can hang (stop at the label: g30 uses kstep 1
+ for the nop, pc = addrOf 37). 64-bit lea leaves the value inline in the goal (no rename_i): rewrite it
+ with a lemma of the exact shape (lea_b4, inc1) via `simp only [address_size, lemma ...]`/`rw`; do not put
+ hypotheses like hr15 into a big simp set (hung once). jcc after a flag-producing op: kstep the jcc, then
+ by_cases, `simp only [hflag, hcase, ...]`, then `sym => kstep 0; tactic => exact .done ...` (col_body).
+ `lake env lean` ignores the lakefile options: c.sh passes -DautoImplicit=false.
