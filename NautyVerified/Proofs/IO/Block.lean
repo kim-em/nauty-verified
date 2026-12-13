@@ -179,6 +179,15 @@ def putIntsSpecB (ob : ident) (P : List Nat) (b : block) (ofs : ptrofs) (xs : Li
   post _ m t v m' := m' = m ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
     Appends ob t P (xs.flatMap lineD) P'
 
+/-- `nv_put_ints(pos, p, 0)` with `P` pending, for any pointer value `p` (the
+loop never reads it; `sparse_main` passes `canong.e + canong.v[i]`, `NULL + 0`
+when the canonical graph has no edges): appends nothing. -/
+def putIntsNilSpecB (ob : ident) (P : List Nat) (p : Common.Values.val) : FunSpec where
+  pre args _ := args = [.Vint (ir P.length), p, .Vlong (lr 0)] ∧ P.length ≤ putMax ∧
+    ∀ c ∈ P, c < 256
+  post _ m t v m' := m' = m ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
+    Appends ob t P [] P'
+
 /-- `nv_flush(pos)` with `P` pending: writes `P`, appending nothing. -/
 def flushSpecB (ob : ident) (P : List Nat) : FunSpec where
   pre args _ := args = [.Vint (ir P.length)] ∧ P.length ≤ putMax ∧ ∀ b ∈ P, b < 256

@@ -39,6 +39,10 @@ structure IOFacts : Prop where
     (.Internal sparse.fn.nv_read) (readSpecB ibS σ pos len rem x rem')
   readInts : ∀ (σ : InState) pos len rem xs rem' b ofs, Satisfies Statement.xi sparseGe
     (.Internal sparse.fn.nv_read_ints) (readIntsSpecB ibS σ pos len rem xs rem' b ofs)
+  /-- `nv_put_ints` with no entries, at any pointer (`canong.e` is `NULL` when
+  the canonical graph has no edges). -/
+  putIntsNil : ∀ P p, Satisfies Statement.xi sparseGe
+    (.Internal sparse.fn.nv_put_ints) (IO.putIntsNilSpecB obS P p)
 
 /-- The output functions, from `Proofs/IO/WriteLink.lean`. -/
 theorem IOFacts.put (_ : IOFacts) (P : List Nat) (x : Int) :
@@ -218,6 +222,31 @@ theorem wp_putIntsOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat}
   simp only [seqPost, Post.after]
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss, append_E0]
+  exact hQ t' P' hP' hap
+
+/-- `tmp = nv_put_ints(op, p, c); op = tmp;` with `c = 0`, at any pointer. -/
+theorem wp_putIntsNilOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat} {vp : val}
+    (he : PTree.get sparse.id.nv_put_ints e = none)
+    (ha : Exec.evalExprlist sparseGe e le m [.Etempvar op tint, p, c] [tint, tptr tint, tlong] =
+      some [.Vint (ir P.length), vp, .Vlong (lr 0)])
+    (hP : P.length ≤ putMax) (hb : ∀ c ∈ P, c < 256)
+    (hQ : ∀ t P', P'.length ≤ putMax → Appends obS t P [] P' →
+      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m) :
+    Wp Statement.xi sparseGe f
+      (.Ssequence
+        (sk (.Scall (some tmp) (.Evar sparse.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint))
+          [.Etempvar op tint, p, c]))
+        (.Sset op (.Etempvar tmp tint))) Q e le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_call (vf := .Vptr SparseIOBlock.nvPutInts Ptrofs.zero) _ _ (io.putIntsNil P vp) rfl
+    (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, SparseIOBlock.find_nvPutInts, Exec.derefLoc,
+      Cfrontend.Ctypes.access_mode])
+    ha (by simp [Genv.find_funct, SparseIOBlock.funct_nvPutInts]) ty_putInts ⟨rfl, hP, hb⟩ ?_
+  rintro t' v m' ⟨rfl, P', hP', rfl, hap⟩
+  simp only [seqPost, Post.after]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, set_opttemp, temps_gss, append_E0]
   exact hQ t' P' hP' hap
 
 end NautyVerified.Proofs.SparseHarness
