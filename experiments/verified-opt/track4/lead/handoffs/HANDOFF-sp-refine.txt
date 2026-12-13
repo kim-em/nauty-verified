@@ -1,0 +1,21 @@
+=== spRefA handoff (refine_sg, sparse chunk060) ===
+Files (all under experiments/verified-opt/track4/proof/Track4/Sp/Fn/RefineSg/):
+  PLAN.md      segment plan: frame, statics/DYNALLOC map, segments by directive ranges, loop invariants,
+               callee sites, unreached branches (alloc_error 34/49/64/78/94/111 via zalloc p>0; 216 jle via n>0).
+  Prog.lean    refineSgProg (literal, index+address comments) + chunk060_eq (decide, 10s). BUILDS, in ready.log.
+  Iface.lean   RSF/frameS, RP, BV, items/Body (20 items), Fixed, Mach, Saved, FrOk, At, withScrX, MarksOk, Rep,
+               StI, LoopRegs, Head(335), PassEnd(683), BotIn(686), FinEntry(692), EpiIn(705), preSplit, PassIn(770/443),
+               Done, RPre, mkP, ProRegs, ProOut(116), startIdx, distGuard, DistIn(196);
+               Seg{Prologue,Start,Dist,Pick,Trivial,Nontrivial,Bottom,Finish,Epi}. BUILT before the BotIn edit
+               (last edit: BotIn + 683/686 exits; rebuild to confirm: lake build Track4.Sp.Fn.RefineSg.Iface).
+  RipA/B/C.lean, Calls.lean  generated (gen/mkrip.py in ~/track4-scratch/spRefA/gen): rip-relative and call-target
+               address facts for layout sgA (chunk060_WF), proved by decide +kernel on chunk060_layout. Build was slow
+               (RipA 29 fields >11 min); if too slow split into <=15-field files (edit groups in mkrip.py).
+  Base.lean    AddrOk, xfer (refineSgProg -> sparseProg, with AddrOk given to the kstep proof), sA_zero. NOT YET BUILT.
+Scratch: ~/track4-scratch/spRefA (rsg.lst = index/address/instruction listing used by PLAN.md; rsg.dis).
+No segment proved. Next: build Base; frame 4-in-8 store/load lemma; Body focus lemmas (dense Fn/Refine/Base.lean
+pattern); HeapS = Track4.Sp.Heap (rfl); Owned <-> exists CellsAt; then SegEpi/SegFinish, SegBottom, SegPrologue.
+No edits to Lib/SparseDispatch.lean (NausparseAt already existential over the work blocks; HitsAt kept).
+spRefA update: Iface.lean re-checked after the BotIn edit (lake env lean, no errors). RipA/B/C+Calls build was still
+running at handoff (RipA > 20 min; log ~/track4-scratch/spRefA/bRip.log, ends with "EXIT n"; timeout 3000s). If it
+times out, split RipA (29 fields) / RipC (19) into <=10-field files and retry; Base.lean depends on them.
