@@ -2,11 +2,11 @@ import Track4.Fn.T3Refine.Init
 import Track4.Fn.T3Refine.Finish
 
 /-!
-# `.Lpicked` to the pass: `SegSplit2`
+# `.Lpicked` to the pass: `SegSplit2E` (CT3)
 
 `sp_del`/`sp_del_b`: `DELELEMENT(active, split1)` (the `shr %cl` count `split1 % 64` may be
-0, hence the split into the part before and after it); `sp_scan`: the `.Lsplit2` `ptn` scan
-(by induction); `sp_mash`: `.Lsplit2_done` (`longcode = MASH(longcode, split1 + split2)`, the
+0, hence the split into the part before and after it); `sp_end`: `split2 = ptn[split1] > level ?
+count[split1+1] : split1` (the model's `split2E`; CT3 has no scan); `sp_mash`: `.Lsplit2_done` (`longcode = MASH(longcode, split1 + split2)`, the
 T/NT dispatch).
 -/
 
@@ -138,30 +138,29 @@ theorem sp_del (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
         hdi' (hb _ rfl)
 
 set_option maxHeartbeats 1000000 in
-theorem sp_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (j : Nat)
-    (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d) (hj : j < P.n) (hpI : I32 (s.ptn j))
-    (hsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 j) :
-    Eventually (step1 t3Prog.toExecutable) (fun st =>
-      (s.ptn j ≤ P.level ∧ st.pc = tA kSplit2Done ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
-        st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA kSplit2 ∧
-        st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
-        st.data.rom = d.rom ∧ st.data.df = d.df))
+theorem sp_end (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (split1 split2 : Nat) (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d) (h1 : split1 < P.n)
+    (hpI : I32 (s.ptn split1)) (hs : split2E P.par s split1 = some split2)
+    (hdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 split1)
+    (hsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 split1) :
+    Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kSplit2Done ∧
+        st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 split2⟩ } ∧
+        st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
       ⟨d, tA kSplit2⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
-  obtain ⟨F, hF⟩ := ptn_load ha.mem hj
+  obtain ⟨F, hF⟩ := ptn_load ha.mem h1
   sym =>
   kstep 1
   case h_mem => tactic =>
     refine at_eq hF ?_
-    tsimp; rw [hm.r13, hsi, idx_addrK 4 j (by omega), cellAddr]
+    tsimp; rw [hm.r13, hdx, idx_addrK 4 split1 (by omega), cellAddr]
   case h_len => exact Int.toBytes_length _ _
   kstep 0
   tactic =>
   rename_i v st
-  have hle : ((st.sf != st.of) || st.zf) = decide (s.ptn j ≤ P.level) := by
-    have := cond_le32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (s.ptn j)))) (BitVec.ofNat 32 P.level)
+  have hle : ((st.sf != st.of) || st.zf) = decide (s.ptn split1 ≤ P.level) := by
+    have := cond_le32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (s.ptn split1)))) (BitVec.ofNat 32 P.level)
     rw [ini_toInt32 _ hpI, toInt_ofNat32 (by omega)] at this
     rw [← this]
     simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hm.r15, setWidth32_ofNat,
@@ -170,53 +169,48 @@ theorem sp_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
   sym =>
   kstep 1
   tactic =>
-  by_cases hp : s.ptn j ≤ P.level
+  by_cases hp : s.ptn split1 ≤ P.level
   · simp only [hle, decide_eq_true hp, ↓reduceIte]
-    exact .done _ (Or.inl ⟨hp, rfl, rfl, rfl, rfl, rfl⟩)
+    have h2 : split2 = split1 := by
+      unfold split2E at hs
+      split at hs
+      · rename_i h; simp only [TP.par_level] at h; omega
+      · exact (Option.some.inj hs).symm
+    subst h2
+    refine .done _ ⟨rfl, ?_, rfl, rfl, rfl⟩
+    have e : d.regs.rsi = ⟨BitVec.ofNat 64 split2⟩ := by rw [← hsi]
+    rw [← e]
   · simp only [hle, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
+    have hgt : s.ptn split1 > P.level := by omega
+    have hE : (split1 : Int) < s.count (split1 + 1) ∧ s.count (split1 + 1) < P.n ∧
+        split2 = (s.count (split1 + 1)).toNat := by
+      unfold split2E endAt at hs
+      split at hs
+      · simp only at hs
+        split at hs
+        · rename_i h; simp only [TP.par_n] at h; exact ⟨h.1, h.2, (Option.some.inj hs).symm⟩
+        · cases hs
+      · rename_i h; simp only [TP.par_level] at h; omega
+    have h1' : split1 + 1 < P.n := by omega
+    obtain ⟨F0, hF0⟩ := count_load ha.mem h1'
     sym =>
-    kstep 2
+    kstep 1
+    case h_mem => tactic =>
+      refine at_eq hF0 ?_
+      tsimp; rw [hm.r14, hdx, ini_addr1 _ _ (by omega)]
+    case h_len => exact Int.toBytes_length _ _
     tactic =>
-    rename_i w _
-    have hw : w = BitVec.ofNat 64 (j + 1) := by
-      simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hsi]
-      exact ini_succ j
-    clear_value w; subst hw
-    exact .done _ (Or.inr ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩)
-
-theorem sp_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx P)
-    (hpI : ∀ i < P.n, I32 (s.ptn i)) (hlast : s.ptn (P.n - 1) ≤ P.level) :
-    ∀ (k j : Nat) (d : MachineData), P.n - j = k → j < P.n → At t P s fr d → MapT P d →
-      d.regs.rsi.toBitVec = BitVec.ofNat 64 j →
-      Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kSplit2Done ∧
-        st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
-        st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
-      ⟨d, tA kSplit2⟩ := by
-  intro k
-  induction k with
-  | zero => intro j d hk hj; omega
-  | succ k ih =>
-    intro j d hk hj ha hm hsi
-    refine eventually_trans _ _ _ _ (sp_scan_step t P s fr d j hP ha hm hj (hpI j hj) hsi) ?_
-    rintro ⟨d1, pc1⟩ (⟨hp, hpc, hr, hme, hro, hdf⟩ | ⟨hp, hpc, hr, hme, hro, hdf⟩)
-    · obtain rfl : pc1 = tA kSplit2Done := hpc
-      refine .done _ ⟨rfl, ?_, hme, hro, hdf⟩
-      simp only at hr
-      rw [hr, cellEnd, if_neg (by omega)]
-      have e : d.regs.rsi = ⟨BitVec.ofNat 64 j⟩ := by rw [← hsi]
-      rw [← e]
-    · obtain rfl : pc1 = tA kSplit2 := hpc
-      simp only at hr hme hro hdf
-      have hj1 : j + 1 < P.n := by
-        rcases Nat.lt_or_ge (j + 1) P.n with h | h
-        · exact h
-        · exfalso; rw [show j = P.n - 1 by omega] at hp; omega
-      refine eventually_weaken _ _ _ _ ?_ (ih (j + 1) d1 (by omega) hj1
-        (ha.ini_congr (by rw [hr]) hdf hro hme) (hm.congr (by rw [hr]) (by rw [hr]) (by rw [hr])
-          (by rw [hr]) (by rw [hr])) (by rw [hr]))
-      rintro st ⟨h1, h2, h3, h4, h5⟩
-      refine ⟨h1, ?_, h3.trans hme, h4.trans hro, h5.trans hdf⟩
-      rw [h2, hr, cellEnd, if_pos (by omega)]
+    have hv : BitVec.signExtend 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (s.count (split1 + 1))))) =
+        BitVec.ofNat 64 split2 := by
+      obtain ⟨he1, he2, he3⟩ := hE
+      have he1' : (split1 : Int) < s.count (split1 + 1) := he1
+      have he2' : s.count (split1 + 1) < (P.n : Int) := he2
+      rw [ofInt_ofBytes_toBytes 32 4 rfl]
+      apply BitVec.eq_of_toInt_eq
+      rw [toInt_sx32 (by omega) (by omega), toInt_ofNat64 (by omega), he3, Int.toNat_of_nonneg (by omega)]
+    simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+    simp only [hv]
+    exact .done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 set_option maxHeartbeats 2000000 in
 theorem sp_mash (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
@@ -300,21 +294,36 @@ theorem sp_mash (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     exact .done _ ⟨_, hA _ rfl rfl rfl rfl, hL, ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩, hdx, hsi,
       Or.inr ⟨rfl, Ne.symm he⟩⟩
 
-/-- **`.Lpicked` to the pass**: `SegSplit2`. -/
-theorem seg_split2 : SegSplit2 := by
-  intro t P s fr d split1 hP ha hl hm hg hs h1 hdx
+/-- `split2E`'s result is the end of a cell starting at `split1 < n`. -/
+theorem split2E_bnd {P : TP} {s : St} {split1 split2 : Nat} (h1 : split1 < P.n)
+    (hs : split2E P.par s split1 = some split2) : split1 ≤ split2 ∧ split2 < P.n := by
+  unfold split2E endAt at hs
+  split at hs
+  · simp only at hs
+    split at hs
+    · rename_i h
+      have h1' : (split1 : Int) < s.count (split1 + 1) := h.1
+      have h2' : s.count (split1 + 1) < (P.n : Int) := h.2
+      obtain rfl := (Option.some.inj hs)
+      omega
+    · cases hs
+  · obtain rfl := (Option.some.inj hs); omega
+
+/-- **`.Lpicked` to the pass** (CT3): `SegSplit2E`. -/
+theorem seg_split2E : SegSplit2E := by
+  intro t P s fr d split1 split2 hP ha hl hm hg hs h1 hsp hdx
+  obtain ⟨-, h2⟩ := split2E_bnd h1 hsp
   refine eventually_trans _ _ _ _ (sp_del t P s fr d split1 hP ha hm h1 hdx) ?_
   rintro ⟨d1, pc1⟩ ⟨hpc, ha1, hm1, hdx1, hsi1⟩
   obtain rfl : pc1 = tA kSplit2 := hpc
-  refine eventually_trans _ _ _ _ (sp_scan t P { s with active := delElt s.active split1 } fr hP hg.ptn32 hg.ptnLast (P.n - split1) split1 d1 rfl h1
-    ha1 hm1 hsi1) ?_
+  refine eventually_trans _ _ _ _ (sp_end t P { s with active := delElt s.active split1 } fr d1
+    split1 split2 hP ha1 hm1 h1 (hg.ptn32 split1 h1) hsp hdx1 hsi1) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc, hr2, hme2, hro2, hdf2⟩
   obtain rfl : pc2 = tA kSplit2Done := hpc
   simp only at hr2 hme2 hro2 hdf2
-  obtain ⟨-, hs2, -, -⟩ := cellEnd_spec s.ptn P.level P.n hg.ptnLast (P.n - split1) split1 h1 (Nat.le_refl _)
-  exact sp_mash t P _ fr d2 split1 (split2Of P s split1) hP
+  exact sp_mash t P _ fr d2 split1 split2 hP
     (ha1.ini_congr (by rw [hr2]) hdf2 hro2 hme2) ⟨hl.lc, hl.hint, hl.maxpos⟩
-    (hm1.congr (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2])) h1 hs2 hs.lc
-    (by rw [hr2]; exact hdx1) (by rw [hr2]; rfl)
+    (hm1.congr (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2])) h1 h2 hs.lc
+    (by rw [hr2]; exact hdx1) (by rw [hr2])
 
 end Track3.Refine
