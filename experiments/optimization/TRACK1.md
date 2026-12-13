@@ -1715,3 +1715,73 @@ identical):
 Both guards print "Full C proof passed", with `candidateCertified` depending on
 [propext, Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align`
 lines). `c_guard.py` now defaults to `--candidate clpair`.
+
+### Ordering refine_sg's touched cells by a scan: `sgscan` (48cbca1, 8c25bf8, guarded)
+
+refine_sg sorts `HITCELL[0..hitcells-1]` with `sortints` after each splitter. When many cells
+are touched, it is cheaper to rebuild the list in order. The touched cells are exactly the
+vertices with the current `vmark1` mark, so a scan of the marks finds them in increasing order.
+At both sort sites (after `refine_sg_trivhits` and after `refine_sg_hits`):
+
+```c
+if (hitcells > 1)
+{
+    if (hitcells >= (n >> 4))
+    {
+        k = 0;
+        lj = vmark1_val;
+        for (j = 0; j < n; ++j)
+            if (vmark1[j] == lj) { HITCELL[k] = j; ++k; }
+    }
+    else sortints(HITCELL,hitcells);
+}
+```
+
+`k`, `j` and `lj` are free at both sites. `HITCELL[k] = j; ++k;` needs no SimplExpr temporary,
+unlike `HITCELL[k++] = j`, so the later temporaries keep their numbers. Thresholds and forms,
+against `guard-sl-sparse` (3 rounds, total ratio / paired geomean, 214/214 outputs identical):
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| s4 (`n/4`) | — | 1.010 | — |
+| s16 (`n/16`) | 1.004 / 0.996 | 1.043 / 1.010 | 1.040 / 0.995 |
+| s16x (`n >> 4`, `HITCELL[k++] = j`) | 1.004 / 0.997 | 1.045 / 1.012 | 1.044 / 0.994 |
+| s16n (nontrivial site only) | — | 1.027 / 1.005 | — |
+| s16t (trivial site only) | — | 1.022 / 1.004 | — |
+| s32 | — | 1.026 / 0.999 | — |
+| s64 | — | 0.996 / 0.966 | — |
+| first guarded form (`++k`, mark reloaded per vertex; 7 rounds) | 1.004 / 0.997 | 1.020 / 0.997 | 1.009 / 0.969 |
+| ve (stop when `k == hitcells`) | 1.003 / 0.996 | 1.018 / 0.996 | 1.029 / 1.044 |
+| vbe (`lj` and early stop) | 1.006 / 0.998 | 1.038 / 1.008 | 1.011 / 0.978 |
+| vb (`lj`; 7 rounds) | 1.007 / 0.998 | 1.038 / 1.006 | 1.056 / 0.974 |
+| **sgscan (guarded ELF, = vb; 7 rounds)** | 1.007 / 0.998 | 1.038 / 1.006 | 1.037 / 1.011 |
+
+The first guarded form executed the same instructions as s16x but measured only 1.020 in cycles.
+Its register assignment differed throughout refine_sg because the temporaries are numbered
+differently. Reading the mark once into `lj` recovered the gain. The instruction counts barely
+move: the gain is in cycles.
+
+The proof is `Proofs/Sparse/Refine/Nontrivial/SortScan.lean`:
+
+- `scanTo X p` is the members of `X` below `p` in order. `scanTo_eq_sortCells` shows that
+  `scanTo X n` is `sortCells X` for a duplicate-free `X` below `n`: both lists strictly increase
+  and have the same members (`eq_of_lt_mem`).
+- `wp_scanLoop` runs the loop with invariant `HITCELL[0..] = scanTo X j`, `k = |scanTo X j|`.
+- `wp_sortOrScan` has `wp_sortHitcell`'s postcondition and also frees `j`, `k` and `lj`. It
+  needs `∀ k < n, vmark1[k] = vmark1_val ↔ k ∈ X`. The nontrivial pass gets this from
+  `hcr3.marks` and the hits scan. For the trivial pass, `trivhitsSpec` now exports the mark fact
+  that `wp_edgeLoop` already proved.
+
+The staged refine_sg allocation certificate needed a re-shard. The colour worklists grew shorter
+(1925 and 11612 steps), so `FirstBounds`/`LastBounds` now end there, and `spill_count` went
+from 15 to 18.
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-sv-dense/dense` | `4e95f648140fa76bf44cff4a9fd2b04b1f9b193e5c12a0b2e6e82a061df9be9f` (= clpair, unchanged) |
+| `.lake/guard-sv-sparse/sparse` | `63b70ffdb371b4c902e9e5e37902a09ede6e50a93e1803262f6dad06d1775332` |
+
+Both guards print "Full C proof passed". The sparse `candidateCertified` depends on [propext,
+Classical.choice, Quot.sound], and the alignment check passes (76 and 96 `.align` lines).
+The guarded sparse ELF is byte-identical to the measured `vb` build. `c_guard.py` now defaults
+to `--sparse sgscan`.
