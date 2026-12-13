@@ -1,0 +1,35 @@
+{
+ "dense": [
+  {
+   "label": "track3-iter4",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter4/dense",
+   "build": "opt/track3 @ 256b5332 (TRUST row 820686ed): iterations 3 (t3_isautom) and 4 (t3_refa, removing refine's first-call fallback) on top of iteration 2; check_trust passed (38398 constants, ~/track3-scratch/logs/check_trust4.log); ELF copied from that worktree's .lake/verified-opt/track3/frames/f4c0817b/dense, sha256 checked against experiments/verified-opt/track3/receipt.json @ 256b5332"
+  },
+  {
+   "label": "track3-iter2",
+   "role": "track3-previous",
+   "path": ".lake/verified-opt/track3-iter2/dense",
+   "build": "frame 32 artifact (opt/track3 @ 4b82d7dc)"
+  },
+  {
+   "label": "track2-check24",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check24/external/dense-hybrid",
+   "build": "frame 33 artifact (opt/track2 @ fc24d820)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}
