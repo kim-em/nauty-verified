@@ -557,7 +557,8 @@ class Porter:
         self.dseg, self.sseg = read_segments('dense'), read_segments('sparse')
         self.l0_helpers = set()
         for m in ('Track4.Dense.Basic', 'Track4.Dense.Layout'):
-            self.l0_helpers |= {n.split('.')[-1] for n in scan_decls(m)[0]
+            # top-level names only (`Track4.Dense.Between.nodup` is reached through `Between`)
+            self.l0_helpers |= {n[len('Track4.Dense.'):].split('.')[0] for n in scan_decls(m)[0]
                                 if n.startswith('Track4.Dense.')}
         self.cur_src = ''
         self.piece = {}             # dense piece -> sparse piece
@@ -1173,6 +1174,7 @@ MODEL_FIXES = [
 # Modules of the model layer, written by hand from a port: never (re)written by the script, even
 # with --force (use --stdout/--diff to compare).
 HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4.Lib.Dispatch',
+                   'Track4.Lib.Refine',
                    'Track4.Fn.Search.Spec'}
 
 
