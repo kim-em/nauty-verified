@@ -1118,6 +1118,129 @@ t3_isautom:
 	ret
 	.size t3_isautom, .-t3_isautom
 
+	/* padding after t3_isautom, its own symbol (and chunk) so that t3_isautom's chunk stays
+	   exactly t3_isautom */
+	.globl t3_pad2
+	.type t3_pad2,@function
+t3_pad2:
+	.p2align 6
+	.size t3_pad2, .-t3_pad2
+
+/* t3_refa(g, lab, ptn, level, numcells, count, active, code, m, n): refine's dispatch target
+   (contract RefineC.RefineContract, d = 280), a wrapper of t3_refine. Arguments as t3_refine's:
+   rdi g, rsi lab, rdx ptn, ecx level, r8 numcells, r9 count; at entry 8(%rsp) active,
+   16(%rsp) code, 24(%rsp) m (int), 32(%rsp) n (int).
+
+   Hot path: t3_refine's entry guard (workperm_sz >= n, workset_sz >= m, bucket_sz >= n + 2,
+   unsigned 64-bit compares of the sign-extended n, m), then `jmp t3_refine`, with nothing
+   written but rax, r10, r11 and the flags (as t3_refine's own guard).
+   Otherwise (.Lra_grow) the three DYNALLOC1s of the old refine (0x407d10, naugraph.c's
+   refine), in its order and with its calls:
+     DYNALLOC1(int, workperm, workperm_sz, n, "refine");     .Lra_wp
+     DYNALLOC1(set, workset, workset_sz, m, "refine");       .Lra_ws
+     DYNALLOC1(int, bucket, bucket_sz, n + 2, "refine");     .Lra_bk
+   each: if (sz < k) { if (sz != 0) free(p); sz = k; p = nauty_zalloc(4k or 8k);
+                       if (p == NULL) alloc_error("refine"); }
+   (alloc_error's argument is the old refine's .LC2, "refine" at 0x40d327). Then the argument
+   registers are restored and it tail-jumps to t3_refine, whose guard now passes.
+   naugraph.c's .bss by absolute disp32: bucket_sz 0x4303a0, bucket 0x4303a8,
+   workperm_sz 0x4303b0, workperm 0x4303b8, workset_sz 0x4303c0, workset 0x4303c8.
+
+   Register / stack map of .Lra_grow (r = rsp at entry): rdi, rsi, rdx, rcx, r8, r9 saved at
+   r-8 .. r-48 (push order), 8 bytes of padding at r-56, rsp = r - 56 (16-byte aligned at each
+   call, entry rsp = 8 mod 16); n at 88(%rsp) and m at 80(%rsp) (the caller's stack arguments),
+   re-read after each call; rax the size k (64-bit), rdx the old size, rdi the callee argument.
+   Stack: 56 bytes + the return address + nauty_zalloc's 24 = 88 bytes of the 280 (free uses
+   none); t3_refine is entered at rsp = r (its own 192 bytes). */
+	.p2align 6
+	.globl t3_refa
+	.type t3_refa,@function
+t3_refa:
+	movslq	32(%rsp), %rax		/* n */
+	cmpq	0x4303b0, %rax		/* workperm_sz */
+	ja	.Lra_grow
+	movslq	24(%rsp), %r10		/* m */
+	cmpq	0x4303c0, %r10		/* workset_sz */
+	ja	.Lra_grow
+	leaq	2(%rax), %r11		/* n + 2 */
+	cmpq	0x4303a0, %r11		/* bucket_sz */
+	ja	.Lra_grow
+	jmp	t3_refine
+.Lra_grow:
+	pushq	%rdi
+	pushq	%rsi
+	pushq	%rdx
+	pushq	%rcx
+	pushq	%r8
+	pushq	%r9
+	subq	$8, %rsp
+	/* workperm: k = n, 4k bytes */
+	movslq	88(%rsp), %rax		/* n */
+	movq	0x4303b0, %rdx		/* workperm_sz */
+	cmpq	%rdx, %rax
+	jbe	.Lra_ws
+	testq	%rdx, %rdx
+	je	.Lra_wp
+	movq	0x4303b8, %rdi		/* workperm */
+	call	free
+.Lra_wp:
+	movslq	88(%rsp), %rax		/* n */
+	movq	%rax, 0x4303b0		/* workperm_sz = n */
+	leaq	0(,%rax,4), %rdi
+	call	nauty_zalloc
+	movq	%rax, 0x4303b8		/* workperm */
+	testq	%rax, %rax
+	je	.Lra_err
+.Lra_ws:				/* workset: k = m, 8k bytes */
+	movslq	80(%rsp), %rax		/* m */
+	movq	0x4303c0, %rdx		/* workset_sz */
+	cmpq	%rdx, %rax
+	jbe	.Lra_bk
+	testq	%rdx, %rdx
+	je	.Lra_ws1
+	movq	0x4303c8, %rdi		/* workset */
+	call	free
+.Lra_ws1:
+	movslq	80(%rsp), %rax		/* m */
+	movq	%rax, 0x4303c0		/* workset_sz = m */
+	leaq	0(,%rax,8), %rdi
+	call	nauty_zalloc
+	movq	%rax, 0x4303c8		/* workset */
+	testq	%rax, %rax
+	je	.Lra_err
+.Lra_bk:				/* bucket: k = n + 2, 4k bytes */
+	movslq	88(%rsp), %rax		/* n */
+	leaq	2(%rax), %rax		/* n + 2 */
+	movq	0x4303a0, %rdx		/* bucket_sz */
+	cmpq	%rdx, %rax
+	jbe	.Lra_done
+	testq	%rdx, %rdx
+	je	.Lra_bk1
+	movq	0x4303a8, %rdi		/* bucket */
+	call	free
+.Lra_bk1:
+	movslq	88(%rsp), %rax		/* n */
+	leaq	2(%rax), %rax		/* n + 2 */
+	movq	%rax, 0x4303a0		/* bucket_sz = n + 2 */
+	leaq	0(,%rax,4), %rdi
+	call	nauty_zalloc
+	movq	%rax, 0x4303a8		/* bucket */
+	testq	%rax, %rax
+	je	.Lra_err
+.Lra_done:
+	addq	$8, %rsp
+	popq	%r9
+	popq	%r8
+	popq	%rcx
+	popq	%rdx
+	popq	%rsi
+	popq	%rdi
+	jmp	t3_refine
+.Lra_err:				/* the old refine's .L88 */
+	movl	$0x40d327, %edi		/* "refine" */
+	call	alloc_error
+	.size t3_refa, .-t3_refa
+
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
 	.globl t3_free
