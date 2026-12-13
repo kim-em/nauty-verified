@@ -222,3 +222,35 @@ PITFALLS (new, all hit here): `kstep 0` steps labels only; a `jmp` needs `kstep 
  Track4/Fn/Memcpy.lean, Fn/Memset.lean, Fn/Calloc.lean, Fn/Shortprune.lean, Fn/KStep.lean (BRIEF: the two global AVX kspecs need `use_prune_avx`,
  Fn/TargetcellCore.lean). Suggested order: Push (no SIMD; mostly copies of Pop/Next patterns), Pivot, then RunR/RunL (SIMD).
  spSortD stopped at ~190k tokens; no WIP files left (every file under Sp/Fn/Sortindirect/Part*.lean builds with no sorry).
+
+=== spSortE handoff (2026-12-13), PartB regions of sortindirect. Scratch ~/track4-scratch/spSortD (built: Part, PartPush); my notes/logs ~/track4-scratch/spSortE (run.sh <file> <log> = lake env lean with EXIT marker; show.py) ===
+DONE, NO SORRY (ready.log): Sortindirect/PartPush.lean: push_b : P.Ok → PushB P (axioms propext/Classical.choice/Quot.sound).
+ Structure: push_main (x, ba, dc abstract; hyps P.Out x (children ..), ba+dc<nn, nn<2^31, s0+nn ≤ |X|, |children| ≤ 30, PSb, r10d/r11d) → Post;
+ pop333 (= next_pop's tail from idx 333, reusable); stk_push (StkOk of a push from upd A/L), upd_ne/upd_eq, children_len,
+ stack-slot address lemmas stk_off + stk_a8 / stk_a0 (rsp + ofInt((ofNat 64 (16k)).toInt*1) + ofInt(-96/-104) = entA r k + 8 / entA r k),
+ lea_x (lea 0(r13,idx,4)), sub32, sext32n, sx2, shl16, inc32 (add $1 to r14d), cond_le1 (cmp $1; jle), rd32/rd32'.
+WIP: Sortindirect/PartPiv.lean (builds, no sorry so far, not yet PivB): Fx (frame-equality predicate), cm_l/cm_ge/cm_le/cm_g (cmov/jcc
+ conditions on ofNat 32 operands → Nat conditions), ite32, rdw/rdw'/sw2/e32; med3 (idx 35 → 42, r10d = median k0 kM kL, nn<320 path) and
+ med_fin (idx 407 → 42, r10d = median m1 m2 m3) PROVED. Remaining for PivB: entry 18→35 (+ jg at 34), median-of-9 blocks
+ m1 (372→384, edx), m2 (384→395, r10d), m3 (395→406, eax) [loads; generalize keys before cmp], tail 42→50 (cmp rdi,r13; ja not taken;
+ r8/rbx/rax/r11 := ...; idx 49 is a nop), then piv_b assembling with passes_unfold (PT = contL .. (nn+1) nn a s0 s0 (s0+nn) (s0+nn)).
+PATTERNS that worked (each lemma elaborates in seconds):
+ * After `cmp`: `rename_i v sv; have hv : v = ofNat 32 A - ofNat 32 B := by simp (config := {zetaDelta := true}) only [ofNat_toNat_shr0,
+   BitVec.ofNat_toNat, sw2, <setWidth hyps>]; clear_value v; subst hv`. Then before a jcc: `simp only [e32 hyps]` (the jcc's `of` flag
+   mentions `ofNat 32 reg.toNat`), then rw cond_*32 / cm_*.
+ * cmovcc result is a let var: `rename_i w; have hw : w = ofNat 32 (if c then A else B) := by simp (zetaDelta) only [...,rdw,rdw']; rw [cm_x .., ite32]`;
+   `clear_value w; subst hw`. Final: `congr 1; unfold median; grind`.
+ * cmp with a MEMORY operand (cmpl $1,-0x70(%rsp)): generalize the loaded Int first (`generalize hB : ((ba:Nat):Int) = B at hl1`), then
+   `kstep 1; case h_mem; case h_len; kstep 0` (the kstep 0 is needed after a memory-operand cmp), then rename_i v st, prove hv and
+   `hle : ((st.sf != st.of) || st.zf) = decide ..`, clear_value st v, kstep the jcc, simp only [hle]. Without generalize: whnf timeout.
+ * Stores need a `case h_mem` (owned old bytes): supply via stk_len_load/stk_addr_load/x_load + sep_at_eq' with the normalized address;
+   right after the store `simp only [address_size, Int64.reduceToInt, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt]` and
+   rw the address to entA form, then `have hm := stk_len_store hm _ v` for the next steps.
+RunL/RunR (SIMD) not started; no PartSimd/PartRunL/PartRunR files exist.
+ spSortE addendum: PartPiv.lean also has piv_tail (idx 42 → 50: from PS a, rdi+4 = p+4(s0+nn), ecx = Y[a[s0]], r10d = PV → PHead
+ (nn+1) nn a s0 s0 (s0+nn) (s0+nn) via passes_unfold) PROVED; axioms of med3/med_fin/piv_tail: propext/Classical.choice/Quot.sound.
+ Still missing for piv_b: entry 18→35/372 (loads x[s0], x[s0+nn-1], x[s0+nn/2] and their Y keys; l0_store of rbx = nn at idx 22;
+ rdi = lea -4(r13,r8) NEGATIVE DISP → normalise to rdi+4 = p+4(s0+nn) at once; sar/cltq → nn/2; r11 = 4(nn/2), r8 = 4nn) and the
+ three median-of-9 loading blocks (each: two x loads + two y loads, generalize the keys before the first cmp, then the med3 cmov
+ pattern). Then piv_b := med3/med9 chain composed by eventually_trans with Fx, then piv_tail (show PS from AtDisp + l0_store, VB from out_vals).
+ spSortE stopped at ~155k tokens. No sorry in any file I created.
