@@ -78,7 +78,9 @@ isautom_core:
     je .Lnextrow                        /* w == m */
     addq $256, %r11                     /* pw += 64 */
     movq (%rbp,%rbx,8), %rax            /* x = pg[w] */
-    jmp .Lword
+    testq %rax, %rax
+    je .Lnextw
+    jmp .Lbits
 .Lnextrow:
     incq %r12
     leaq (%rbp,%r9,8), %rbp             /* pgend += m */
