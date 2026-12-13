@@ -405,6 +405,53 @@ theorem HitsOk.join {m : mem} {c n : Nat} {b : block} {H : Array Nat}
     · simp only [ite_eq_left h, ints]
     · simp only [ite_eq_right h]
 
+/-! ### Arrays of plain `int`s -/
+
+/-- Block `b` holds `c` `int`s from offset 0, each some `Vint` (nausparse.c's
+`work1`, `work2` and `work4` up to their capacity). -/
+def IntsOk (m : mem) (c : Nat) (b : block) : Prop :=
+  ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 b 0 (fun i => .Vint (v i)) c
+
+theorem IntsOk.unch {m m' : mem} {S : block → Prop} {c : Nat} {b : block} (h : IntsOk m c b)
+    (hu : Unch m m' S) (hb : ¬ S b) : IntsOk m' c b :=
+  let ⟨v, ha⟩ := h; ⟨v, ha.unch hu hb⟩
+
+theorem IntsOk.zero (m : mem) (b : block) : IntsOk m 0 b :=
+  ⟨fun _ => ir 0, ⟨Int.le_refl _, by decide, fun _ h => absurd h (by omega),
+    fun _ h => absurd h (by omega)⟩⟩
+
+/-- A zero-filled block of `4 * c` bytes. -/
+theorem IntsOk.zeros {m : mem} {c : Nat} {b : block} (hz : Alloc.Zeros m b (4 * c))
+    (hmal : Alloc.Malloced m b (4 * c)) : IntsOk m c b :=
+  ⟨fun _ => ir 0, Alloc.Zeros.array hz (fun o h1 h2 => hmal.perm o (by omega) h2)
+    (by have := hmal.small; omega) .Mint32 4 rfl rfl (.Vint (ir 0)) rfl c (Nat.le_refl _)⟩
+
+/-- An array of `int`-valued entries. -/
+theorem IntsOk.of_vals {m : mem} {c : Nat} {b : block} {w : Nat → val}
+    (h : ArrayAt m .Mint32 b 0 w c) (hw : ∀ i < c, ∃ x, w i = .Vint x) : IntsOk m c b := by
+  refine ⟨fun i => if hi : i < c then Classical.choose (hw i hi) else ir 0, h.congr fun i hi => ?_⟩
+  simp only [dite_eq_left hi]
+  exact Classical.choose_spec (hw i hi)
+
+/-- The entries as values, each some `Vint`. -/
+theorem IntsOk.vals {m : mem} {c : Nat} {b : block} (h : IntsOk m c b) {w : Nat → val}
+    (ha : ArrayAt m .Mint32 b 0 w c) : ∀ i < c, ∃ x, w i = .Vint x := fun i hi => by
+  obtain ⟨v, hv⟩ := h
+  have e := (ha.load i hi).symm.trans (hv.load i hi)
+  exact ⟨v i, Option.some.inj e⟩
+
+/-- The first `n` entries. -/
+theorem IntsOk.head {m : mem} {c : Nat} {b : block} (h : IntsOk m c b) {n : Nat} (hn : n ≤ c) :
+    ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 b 0 (fun i => .Vint (v i)) n := by
+  obtain ⟨v, ha⟩ := h
+  have hs := ha.slice 0 n (by omega)
+  simp only [Nat.zero_add] at hs
+  exact ⟨v, hs⟩
+
+/-- `HITS`'s naturals are `int`s. -/
+theorem HitsOk.ints {m : mem} {c : Nat} {b : block} (h : HitsOk m c b) : IntsOk m c b :=
+  let ⟨T, _, ha⟩ := h; ⟨fun i => ir (T i), ha⟩
+
 /-- `eval_idx` for a pointer temporary `q`. -/
 theorem eval_tidx {e : env} {le : temp_env} {m : mem} {q : ident} {ty : Cfrontend.Ctypes.type}
     {chunk : memory_chunk} {bo : block} {ofs : ptrofs} {vals : Nat → val} {n : Nat}
