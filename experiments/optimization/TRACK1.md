@@ -2145,3 +2145,18 @@ byte-identical to the measured builds. Their outputs match `guard-br-*` on 214 o
 | --- | --- | --- |
 | `.lake/guard-ce-dense/dense` | `2fbb62aadf9402c58baf2337d9e3d4a4ed66660fe70d007a120b769ba5fc3436` | 1.095 / 1.070 |
 | `.lake/guard-ce-sparse/sparse` | `9efadae989227290e3bcaff473487c0b7dc34b5b6b80d8d8342cc57597fe9984` | 1.063 / 1.080 |
+
+### cheapautom early exit: `chexit` (4f8c5f2, proved and guarded, tag `chx`)
+
+The cha1 change, in dense `cheapautom` and sparse `cheapautom_sg` together, because their
+bodies and allocation certificate are shared. The proofs are `Proofs/Cheapautom/Syntax.lean`
+(8a9b57a) and `Loop.lean` with `go_gap` and `wp_exit` (ecf5808). `cheapautomSpec` is unchanged.
+Both guards pass. `.lake/guard-chx-axioms.log`, which `guards.sh` now writes, lists the axioms of
+all 11 end-to-end theorems in `scripts/check_trust.lean`: [propext, Classical.choice,
+Quot.sound]. The ce frame's equivalent is `.lake/axioms-ce.log`, from a rebuild at 254e75e in
+the worktree `opt-track1-axce`. Outputs match the ce guards on 214 of 214 inputs.
+
+| ELF | sha256 | Cycles vs ce, 5 rounds | Instructions |
+| --- | --- | --- | --- |
+| `.lake/guard-chx-sparse/sparse` | `faae10294de681e76f46445c79043ac16970065468ae62f092a7cbdbc5d2939f` | 1.033 / 1.023 | 1.025 / 1.017 |
+| `.lake/guard-chx-dense/dense` | `24a4eb4bfbc93d9878858b60100bb499ad38cfbab096b1394773138d40f4f623` | 1.009 / 1.006 | 1.007 / 1.004 |

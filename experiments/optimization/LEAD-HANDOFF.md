@@ -16,11 +16,14 @@ Written by the track-1 lead at the coordinator's request (context budget), on br
 - Allocator heuristic (loop-depth weights): prototyped in `experiments/optimization/rap/`. It is
   under threshold (cycles ~1.00 dense, ~1.007 sparse), so it is dropped. The certificate-cost
   notes are in TRACK1.
-- In flight at handoff: `chexit` (cheapautom early exit, both variants; `c_source.cheap_exit_*`).
-  It must change dense and sparse together, because dense `cheapautom` shares sparse's
-  allocation certificate (`DenseAllocation/Shared.lean`). Measured as cha1: sparse 1.031x on top
-  of bcprune (cb2 = 1.100x vs guard-br). Not yet regenerated or proved.
-- Next, the coordinator's priority: the block-shim I/O. It is approved under decision 6 = d. The
+- `chexit` (cheapautom early exit, both variants) is proved and guarded (tag `chx`): sparse
+  `faae1029…939f`, 1.033 / 1.023 cycles vs ce; dense `24a4eb4b…f623`, 1.009 / 1.006. Reported. It
+  is now the default in `c_guard.py` (`--candidate chexit`, `--sparse chexit`).
+- `guards.sh` also writes `.lake/guard-TAG-axioms.log`, with the axioms of every theorem in
+  `scripts/check_trust.lean`'s list. The coordinator asked for this.
+- `opt-track1-axce` (a detached worktree at 254e75e with a copy of `.lake`, about 18 GB) only
+  exists to produce `.lake/axioms-ce.log`. It can be removed with `git worktree remove`.
+- Next (start here), the coordinator's priority: the block-shim I/O. It is approved under decision 6 = d. The
   shim does only `read(0, buf, cap)` / `write(1, buf, len)` (looping on short writes) plus
   `nv_fail`. All buffering, EOF handling, parsing and formatting move into verified C (nv_io.c).
   Document the shim's exact semantics in TRUST.md and the trust note, with a diff of the
