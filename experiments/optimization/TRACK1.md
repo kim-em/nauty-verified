@@ -1587,3 +1587,67 @@ Its cost against the current, luckier 16-byte layout is dense cycles 0.987 / 0.9
 Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound]. The
 ELFs are byte-identical to the experiment's realigned builds. The full `run_interp.sh` passes all
 104 checks with the byte model.
+
+### Sparse loop shapes: `sgloops` / `clistca` (f4947aa, guarded)
+
+I compared CompCert's assembly with gcc's for the hot sparse functions. Three source shapes cost
+CompCert time that gcc does not pay:
+
+- A `for` loop is compiled as a test at the top plus a `jmp` back. A do-while, guarded by one
+  test when the count can be zero, removes a jump and a compare from every iteration.
+- `vmark1` and `vmark1_val` are globals. CompCert reloads them after every store, so a mark loop
+  that writes `vmark1[...]` re-reads both on each iteration. Copying them into locals once per
+  vertex removes the reloads.
+- refine_sg spills `ptn` and `level` in its cell loops. Copying them into locals helped only about
+  0.8% (candidate `split2` below), so I did not pursue it.
+
+Candidates, measured against the aligned sparse guard (3 rounds, total ratio / paired geomean).
+All 214 outputs were identical for each.
+
+| Candidate | Instructions | Cycles | User time |
+| --- | --- | --- | --- |
+| shape: all loops, including refine_sg_hits | 1.044 / 1.029 | 1.025 / 1.012 | 1.047 / 1.043 |
+| split: shape, plus refine_sg locals | 1.062 / 1.040 | 1.031 / 1.019 | 1.042 / 0.997 |
+| small: shape, without the hits change | 1.033 / 1.023 | 1.040 / 1.018 | 1.027 / 0.991 |
+| split2: split, without the hits change | 1.051 / 1.035 | 1.048 / 1.025 | 1.034 / 1.023 |
+| **sgloops (proved)** | 1.030 / 1.021 | 1.040 / 1.019 | 1.027 / 1.005 |
+
+The do-while in refine_sg_hits costs 154 Mcycles per round, so it is left out.
+
+`sgloops` changes these loops:
+
+- isautom_sg: both neighbour loops walk the row by pointer, with `mark`/`tv` locals for the marks.
+- cheapautom: the cell loop is a do-while. The function is shared, so this is the dense `clistca`.
+- refine_sg_trivhits: the neighbour scan is a do-while.
+- bestcell_sg_count: both of its loops are do-whiles.
+
+New locals use names from the stock dense key table (`denseStock.keys`), so no sparse-only
+identifier changes its first occurrence and the block numbering is unchanged. A first version used
+the names `ep`/`vm`/`mv`, which first occur later in nausparse.c. Using them earlier reordered the
+sparse keys and moved every block.
+
+The four proofs share `Proofs/DoWhile.lean`, which gives `wp_doDown` for
+`if (di > 0) do B while (--di > 0)` and `wp_doUp` for `if (hi > 0) do B while (++h < hi)`, both
+reduced to an invariant indexed by the iteration count. The existing loop-body proofs carried over
+unchanged.
+
+The per-function profile is 1 round of Mcycles: the aligned guard, then `sgloops`, then gcc -O2.
+
+| Function | guard-al | sgloops | gcc |
+| --- | --- | --- | --- |
+| total | 11690 | 11275 | 9452 |
+| bestcell_sg_count | 1437 | 1306 | (inlined) |
+| refine_sg_trivhits | 762 | 694 | (inlined) |
+| cheapautom_sg | 509 | 392 | 318 |
+| isautom_sg | 460 | 338 | 246 |
+
+Sparse now takes 1.19× as long as gcc in total, down from 1.24×. Dense is neutral (cycles
+1.003 / 1.003, instructions 1.001 / 1.000).
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-sl-dense/dense` | `9818a68368e42b5f6a6c047bfb1718ec172b9c6423ad2a52daa69143f1532eb9` |
+| `.lake/guard-sl-sparse/sparse` | `1d872730f7e4a210e160caf76e6713e4424f84acf28a4ac891bbd8795ce18f00` |
+
+Both guards print "Full C proof passed", with axioms [propext, Classical.choice, Quot.sound].
+`c_guard.py` now defaults to `--candidate clistca` and `--sparse sgloops`.
