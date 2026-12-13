@@ -2123,3 +2123,40 @@ def sparse_bestcell_prune_source(original, base=None):
 
 SPARSE_CANDIDATES["bcprune"] = sparse_bestcell_prune_source
 sparse_candidate_source = sparse_bestcell_prune_source
+
+CHEAP_EXIT_OLD = """                do ++i; while (ptn[i] > level);
+            }
+            ++i;
+        } while (i < n);
+"""
+CHEAP_EXIT_NEW = """                do ++i; while (ptn[i] > level);
+                if (i + 1 + k - n > nnt + 1 && i + 1 + k - n > 4) return FALSE;
+            }
+            ++i;
+        } while (i < n);
+"""
+
+
+def cheap_exit(text, name):
+    """cheapautom (`name`) returns FALSE as soon as its final test must fail. At the check,
+    `i + 1 + k - n` is the number of vertices seen minus the number of cells seen. It never
+    decreases, nor does it minus `nnt`, and it ends equal to `k`. So once it exceeds both
+    `nnt + 1` and 4, the final `k <= nnt + 1 || k <= 4` is false."""
+    return _in_region(text, name + "(int *ptn, int level, boolean digraph, int n)", "\n}\n",
+                      [(CHEAP_EXIT_OLD, CHEAP_EXIT_NEW)])
+
+
+def cheap_exit_source(original, base=None):
+    """cellend, with cheapautom's early exit (see `cheap_exit`)."""
+    return cheap_exit((base or cell_end_source)(original), "\ncheapautom")
+
+
+def sparse_cheap_exit_source(original, base=None):
+    """bcprune, with cheapautom_sg's early exit (see `cheap_exit`)."""
+    return cheap_exit((base or sparse_bestcell_prune_source)(original), "\ncheapautom_sg")
+
+
+CANDIDATES["chexit"] = cheap_exit_source
+SPARSE_CANDIDATES["chexit"] = sparse_cheap_exit_source
+candidate_source = cheap_exit_source
+sparse_candidate_source = sparse_cheap_exit_source
