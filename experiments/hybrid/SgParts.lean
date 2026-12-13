@@ -24,7 +24,7 @@ continuation-passing: from their start, every execution reaches the continuation
 * `part_select` (in `SgSelect`): `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
 * `part_hits_triv`, `part_hits_nt`: `.Lm1ok` to `.Lsort`;
 * `part_shellsort`: `.Lsort` to `.Lsorted`;
-* `part_tdiv`, `part_ndiv`: `.Lsorted` (the `MASH` of `hitcells`) through a division back
+* `part_tdiv` (in `SgTCell`), `part_ndiv`: `.Lsorted` (the `MASH` of `hitcells`) through a division back
   to `.Lmain`.
 -/
 
@@ -91,15 +91,6 @@ structure Srt (E : Ctx) (triv : Bool) (s : St) (hc : Nat) (d : MachineData) : Pr
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
-
-/-- `.Lsorted` for a trivial splitter: the `MASH` of `hitcells` and the trivial division,
-    back to `.Lmain`. -/
-theorem part_tdiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
-    (ht : (pre E.P s).2.1 = true) (hh : hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2 = some (s2, hc))
-    (hS : Srt E true { s2 with hcl := shellsort s2.hcl hc } hc d)
-    (hd : divide E.P true hc 0 hc (sorted s2 hc) = some s')
-    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 242 d Q := by
-  sorry
 
 /-- `.Lsorted` for a nontrivial splitter: the `MASH` of `hitcells` and the nontrivial
     division (with `sortindirect` and the extra fragments), back to `.Lmain`. -/

@@ -4,8 +4,8 @@ import SgBlocksG
 /-!
 # The trivial division: `.Lsorted` (the `MASH` of `hitcells`) through `.Ltd` back to `.Lmain`
 
-`loop_tdl` is `trivScan`, `loop_tdr` is `trivBack`, `cell_td` one hit cell (`trivCell`),
-`loop_td` the loop over `hcl` (`divide`), and `part_tdiv` the part lemma of `SgParts`.
+`loop_tdl` is `trivScan` and `loop_tdr` is `trivBack`; `SgTCell` has the hit cell, the loop
+over `hcl` and `part_tdiv`.
 -/
 
 namespace NautyVerified.Hybrid.SgAsm

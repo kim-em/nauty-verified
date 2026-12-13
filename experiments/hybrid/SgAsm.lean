@@ -1,4 +1,5 @@
 import SgParts
+import SgTCell
 import SgExit
 import SgEntry
 import SgSelect

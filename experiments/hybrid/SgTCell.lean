@@ -361,4 +361,133 @@ theorem cell_td (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : Mac
 
 end
 
+
+theorem ptr_ne (X : BitVec 64) {i hc : Nat} (hi : i < hc) (hc' : hc < 2 ^ 31) :
+    X + BitVec.ofNat 64 (4 * i) ≠ X + BitVec.ofNat 64 (4 * hc) := by
+  intro e
+  have e2 : BitVec.ofNat 64 (4 * i) = BitVec.ofNat 64 (4 * hc) := by
+    have := congrArg (· - X) e
+    simpa using this
+  have := congrArg BitVec.toNat e2
+  simp only [BitVec.toNat_ofNat] at this
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
+  omega
+
+theorem trivHits_lc (P : Par) : ∀ k p (st r : St × Nat), trivHits P k p st = some r → r.1.longcode = st.1.longcode := by
+  intro k
+  induction k with
+  | zero => intro p st r h; simp only [trivHits, Option.some.injEq] at h; subst h; rfl
+  | succ k ih =>
+    intro p st r h
+    obtain ⟨s, hc⟩ := st
+    simp only [trivHits] at h
+    repeat' (split at h)
+    all_goals first | (rw [ih _ _ _ h]) | simp at h
+
+theorem pre_lc (P : Par) (s : St) : (pre P s).2.2.longcode < 32768 := by
+  unfold pre
+  generalize pick P s = p
+  obtain ⟨a, b, c⟩ := p
+  dsimp only
+  generalize resetMarks P.vm1sz c.vm1 c.mv1 = q
+  obtain ⟨q1, q2⟩ := q
+  exact Proofs.RefineSg.mash_lt _ _
+
+theorem hits_lc (P : Par) (s s2 : St) (hc : Nat) (hh : hitsOf P (pre P s).1 true (pre P s).2.2 = some (s2, hc)) :
+    s2.longcode < 32768 := by
+  unfold hitsOf at hh
+  rw [if_pos rfl] at hh
+  generalize resetMarks P.vm2sz (pre P s).2.2.vm2 (pre P s).2.2.mv2 = q at hh
+  obtain ⟨q1, q2⟩ := q
+  dsimp only at hh
+  have := trivHits_lc P _ _ _ _ hh
+  rw [show s2.longcode = (pre P s).2.2.longcode from this]
+  exact pre_lc P s
+
+section
+variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
+include h
+
+/-- `.Ltd`, the loop over `hcl[i..hc-1]` (`divide`), to `.Lmain`. -/
+theorem loop_td (hD : Proofs.RefineSg.Dims E.P) {hc : Nat} {s' : St} (hcn : hc ≤ E.P.n)
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
+    ∀ f i (s : St) (d : MachineData), i + f = hc → Proofs.RefineSg.Inv E.P s →
+      (∀ j < hc, 0 ≤ s.hcl j ∧ s.hcl j < E.P.n) → s.longcode < 32768 →
+      divide E.P true f i hc s = some s' → TD E s i hc d → At 253 d Q := by
+  have hn := h.n_lt
+  intro f
+  induction f with
+  | zero =>
+    intro i s d hif hI hcl hlc hd hT
+    simp only [divide, Option.some.injEq] at hd
+    subst hd
+    obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
+    refine At.seq (blk_td d (E.hcl + BitVec.ofNat 64 (4 * i)) (E.hcl + BitVec.ofNat 64 (4 * hc)) F.z10 h12)
+      fun d1 r1 z1 m1 df1 => ?_
+    rw [if_pos (by rw [show i = hc by omega])]
+    refine At.seq (blk_tddone d1 E.A E.hcl (BitVec.ofNat 64 s.nactive) (by rw [z1]; exact hz9)
+      (by rw [r1]; exact F.rdi) (by rw [m1]; exact h.l72 himg)) fun d2 r2 z2 m2 df2 => ?_
+    exact cont d2 {
+      rdi := by rw [r2, r1]; exact F.rdi
+      rsp := by rw [r2, r1]; exact F.rsp
+      z := by rw [z2, z1]; exact F.z
+      df := by rw [df2, df1]; exact F.df
+      r8 := by rw [r2, r1]; exact F.r8
+      r9 := by rw [r2, r1]; exact F.r9
+      r10 := by rw [r2, r1]; exact F.r10
+      r11 := by rw [r2, r1]; exact F.r11
+      r12 := by rw [r2]
+      r15 := by rw [r2, r1, ← sw_ofInt32]; exact F.r15
+      rbx := by rw [r2, r1, Nat.mod_eq_of_lt (by omega)]; exact hrbx
+      rbp := by rw [r2]
+      img := by rw [m2, m1]; exact himg }
+  | succ f ih =>
+    intro i s d hif hI hcl hlc hd hT
+    have hi : i < hc := by omega
+    simp only [divide, if_pos hi] at hd
+    split at hd
+    · cases hd
+    rename_i t ht
+    rw [if_pos trivial] at ht
+    have hv := hcl i hi
+    obtain ⟨hI', hcl'⟩ := Proofs.RefineSg.trivCell_facts hD hI (by omega) ht
+    obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
+    refine At.seq (blk_td d (E.hcl + BitVec.ofNat 64 (4 * i)) (E.hcl + BitVec.ofNat 64 (4 * hc)) F.z10 h12)
+      fun d1 r1 z1 m1 df1 => ?_
+    rw [if_neg (ptr_ne _ hi (by omega))]
+    refine cell_td h hD hI (by omega) hv hlc ht ⟨by rw [r1, z1, df1]; exact F, by rw [r1]; exact h12,
+      by rw [r1]; exact hrbx, by rw [z1]; exact hz9, by rw [m1]; exact himg⟩ Q fun d2 hT2 => ?_
+    exact ih (i + 1) t d2 (by omega) hI' (by rw [hcl']; exact hcl) (trivCell_lc ht) hd hT2
+
+/-- `.Lsorted` for a trivial splitter: the `MASH` of `hitcells` and the trivial division,
+    back to `.Lmain`. -/
+theorem part_tdiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
+    (ht : (pre E.P s).2.1 = true) (hh : hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2 = some (s2, hc))
+    (hS : Srt E true { s2 with hcl := shellsort s2.hcl hc } hc d)
+    (hd : divide E.P true hc 0 hc (sorted s2 hc) = some s')
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 242 d Q := by
+  have hn := h.n_lt
+  have hD := hW.dims
+  obtain ⟨hInv, hcn, hhcl⟩ := div_pre E.P s s2 hc hW hC (by rw [ht]; exact hh)
+  have hL := hits_lc E.P s s2 hc hh
+  refine At.seq (blk_sorted d s2.longcode hc true (by omega) (by omega) hS.z8 hS.rbp hS.r14)
+    fun d1 r1 z1 m1 df1 => ?_
+  rw [if_pos rfl]
+  refine At.seq (blk_tdinit d1 E.A E.hcl E.vm2 hc (BitVec.ofInt 32 s2.mv2) (by rw [r1]; exact hS.rdi)
+    (by rw [r1]; exact hS.r12) (by rw [r1]; exact hS.rbp) (by rw [m1]; exact h.l88 hS.img)
+    (by rw [m1]; exact h.l156 (s := { s2 with hcl := shellsort s2.hcl hc }) hS.img)) fun d2 r2 z2 m2 df2 => ?_
+  refine loop_td h hD hcn Q cont hc 0 (sorted s2 hc) d2 (by omega) hInv hhcl
+    (by unfold sorted; dsimp only; exact Proofs.RefineSg.mash_lt _ _) hd ⟨?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨by rw [r2, r1]; exact hS.rdi, by rw [r2, r1]; exact hS.rsp, by rw [z2, z1]; exact hS.z,
+      by rw [df2, df1]; exact hS.df, by rw [r2, r1]; exact hS.r8, by rw [r2, r1]; exact hS.r9,
+      by rw [r2, r1]; exact hS.r10, by rw [r2, r1]; exact hS.r11, by rw [r2], ?_,
+      by rw [r2, r1, sw_ofInt32 E.P.level]; exact hS.r15, by rw [z2]⟩
+    rw [r2]; try rfl
+  · rw [r2, r1, show E.hcl + BitVec.ofNat 64 (4 * 0) = E.hcl by simp]; exact hS.r12
+  · rw [r2, r1]; try rfl
+  · rw [z2, z1]; exact hS.z9
+  · rw [m2, m1]; exact Ctx.img_congr rfl hS.img
+
+end
+
 end NautyVerified.Hybrid.SgAsm
