@@ -1,0 +1,181 @@
+import Track4.Fn.T3Isautom.Maps
+
+/-!
+# `t3_isautom`: the row head `.Lia_row` (indices 7..18) (Tier A)
+-/
+
+namespace Track3.Isautom
+
+open Kraken (WellFormedLayout)
+open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
+open Std.ExtHashMap
+open Track4 (CellsAt cell cellAddr)
+
+set_option linter.unusedSimpArgs false
+set_option maxRecDepth 100000
+
+section
+variable [WellFormedLayout iaProg]
+
+set_option maxHeartbeats 2000000 in
+/-- `andq (%r11,%rbp,8), %r12` (index 18). -/
+theorem and_spec (t : MachineData) (ra : Int64) (R : Mem 64 → Prop) (n M : Nat)
+    (g : BitVec 64) (gw : Nat → BitVec 64) (pp : BitVec 64) (perm : Array Nat)
+    (hb : Bnd n M) (Q : MachineState → Prop) (i : Nat) (hin : i < n) (s : MachineData)
+    (hfx : Fix t ra (IRest R n M g gw pp perm) s)
+    (hrdi : s.regs.rdi.toBitVec = g) (hrsi : s.regs.rsi.toBitVec = pp)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 n) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 M)
+    (hr10 : s.regs.r10.toBitVec = BitVec.ofNat 64 i)
+    (hr11 : s.regs.r11.toBitVec = cellAddr 8 g (M * i))
+    (hrbx : s.regs.rbx.toBitVec = cellAddr 8 g (M * perm[i]!))
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (i / 64))
+    (hr12 : s.regs.r12.toBitVec = after i)
+    (hK : ∀ s', MapB t ra (IRest R n M g gw pp perm) n M g pp i perm[i]! (i / 64)
+      (first (par n M gw perm) i) s' →
+      Eventually (step1 iaProg.toExecutable) Q ⟨s', iaProg.toExecutable.addrOf 19⟩) :
+    Eventually (step1 iaProg.toExecutable) Q ⟨s, iaProg.toExecutable.addrOf 18⟩ := by
+  have hw : i / 64 < M := by unfold Bnd at hb; omega
+  have hk : M * i + i / 64 < M * n := load_lt hin hw
+  obtain ⟨Fg, hg⟩ := ld_g hfx.mem hk
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine Track4.sep_at_eq hg ?_
+    kaddr
+    rw [hr11, hrbp, addr_mul, cellAddr_add]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  rename_i vx _
+  have hvx : vx = first (par n M gw perm) i := by
+    simp (config := { zetaDelta := true }) only [hr12, BitVec.ofInt_ofBytes_toBytes 64 8 rfl,
+      first, par, BitVec.and_comm]
+  clear_value vx
+  subst hvx
+  exact hK _ ⟨⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14, hfx.r15⟩, hrdi, hrsi, hr8, hr9, hr10,
+    hr11, hrbx, hrbp, rfl⟩
+
+set_option maxHeartbeats 2000000 in
+/-- `mov %r10, %rcx; movabs $0x7fff…, %r12; shr %cl, %r12` (indices 15..17), then `and_spec`. -/
+theorem shr_spec (t : MachineData) (ra : Int64) (R : Mem 64 → Prop) (n M : Nat)
+    (g : BitVec 64) (gw : Nat → BitVec 64) (pp : BitVec 64) (perm : Array Nat)
+    (hb : Bnd n M) (Q : MachineState → Prop) (i : Nat) (hin : i < n) (s : MachineData)
+    (hfx : Fix t ra (IRest R n M g gw pp perm) s)
+    (hrdi : s.regs.rdi.toBitVec = g) (hrsi : s.regs.rsi.toBitVec = pp)
+    (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 n) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 M)
+    (hr10 : s.regs.r10.toBitVec = BitVec.ofNat 64 i)
+    (hr11 : s.regs.r11.toBitVec = cellAddr 8 g (M * i))
+    (hrbx : s.regs.rbx.toBitVec = cellAddr 8 g (M * perm[i]!))
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (i / 64))
+    (hK : ∀ s', MapB t ra (IRest R n M g gw pp perm) n M g pp i perm[i]! (i / 64)
+      (first (par n M gw perm) i) s' →
+      Eventually (step1 iaProg.toExecutable) Q ⟨s', iaProg.toExecutable.addrOf 19⟩) :
+    Eventually (step1 iaProg.toExecutable) Q ⟨s, iaProg.toExecutable.addrOf 15⟩ := by
+  sym =>
+  kstep 3
+  tactic =>
+  rename_i cnt
+  have hcnt : cnt = i % 64 := by
+    simp (config := { zetaDelta := true }) only [hr10, Nat.shiftRight_zero, BitVec.toNat_ofNat]
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
+  clear_value cnt; subst hcnt
+  have hfx' := hfx
+  obtain ⟨hrsp, hdf, hmem, h13, h14, h15⟩ := hfx'
+  by_cases h0 : i % 64 = 0
+  · simp only [h0, beq_self_eq_true, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    exact and_spec t ra R n M g gw pp perm hb Q i hin _ ⟨hrsp, hdf, hmem, h13, h14, h15⟩ hrdi hrsi
+      hr8 hr9 hr10 hr11 hrbx hrbp (by simp [after, h0]) hK
+  · have h1 : (i % 64 == 0) = false := by simp [h0]
+    simp only [h1, Bool.false_eq_true, ↓reduceIte, show i % 64 < 64 from Nat.mod_lt _ (by omega)]
+    sym => kstep 0; tactic =>
+    split
+    · sym => kstep 0; tactic =>
+      exact and_spec t ra R n M g gw pp perm hb Q i hin _ ⟨hrsp, hdf, hmem, h13, h14, h15⟩ hrdi hrsi
+        hr8 hr9 hr10 hr11 hrbx hrbp rfl hK
+    · sym => kstep 0; tactic =>
+      exact and_spec t ra R n M g gw pp perm hb Q i hin _ ⟨hrsp, hdf, hmem, h13, h14, h15⟩ hrdi hrsi
+        hr8 hr9 hr10 hr11 hrbx hrbp rfl hK
+
+set_option maxHeartbeats 2000000 in
+theorem row_spec (t : MachineData) (ra : Int64) (R : Mem 64 → Prop) (n M : Nat)
+    (g : BitVec 64) (gw : Nat → BitVec 64) (pp : BitVec 64) (perm : Array Nat)
+    (hb : Bnd n M) (hperm : ∀ x < n, perm[x]! < n)
+    (Q : MachineState → Prop) (i : Nat) (hi : i ≤ n) (s : MachineData)
+    (hs : MapR t ra (IRest R n M g gw pp perm) n M g pp i s)
+    (hT : n ≤ i → ∀ st, Done t (IRest R n M g gw pp perm) ra true st → Q st)
+    (hK : i < n → ∀ s', MapB t ra (IRest R n M g gw pp perm) n M g pp i perm[i]! (i / 64)
+      (first (par n M gw perm) i) s' →
+      Eventually (step1 iaProg.toExecutable) Q ⟨s', iaProg.toExecutable.addrOf 19⟩) :
+    Eventually (step1 iaProg.toExecutable) Q ⟨s, iaProg.toExecutable.addrOf 7⟩ := by
+  obtain ⟨hfx, hrdi, hrsi, hr8, hr9, hr10, hr11⟩ := hs
+  have hn31 : n < 2 ^ 31 := by unfold Bnd at hb; omega
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i v0 st0
+  have hcf : st0.cf = decide (i < n) := by
+    simp (config := { zetaDelta := true }) only [shr0_bv, hr10, hr8, jb_cond,
+      BitVec.toNat_ofNat]
+    congr 1; apply propext; constructor <;> intro h <;> omega
+  clear_value v0 st0
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hin : n ≤ i
+  · have hc : st0.cf = false := by rw [hcf]; simp; omega
+    simp only [hc, Bool.not_false, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    exact eventually_trans _ _ _ _ (true_spec t ra _ _ ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13,
+      hfx.r14, hfx.r15⟩) fun st hst => .done _ (hT hin st hst)
+  have hc : st0.cf = true := by rw [hcf]; simp; omega
+  simp only [hc, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  have hin' : i < n := by omega
+  obtain ⟨Fp, hp⟩ := ld_p hfx.mem hin'
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine Track4.sep_at_eq hp ?_
+    kaddr
+    rw [hrsi, hr10, addr_mul]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 0
+  tactic =>
+  have hpi : perm[i]! < n := hperm i hin'
+  simp only [sx_nat (show perm[i]! < 2 ^ 31 by omega)]
+  sym =>
+  kstep 4
+  tactic =>
+  rename_i vm cfm b1 b2 b3 b4 cnt
+  have hcnt : cnt = 6 := by simp (config := { zetaDelta := true })
+  have hvm : vm = BitVec.ofNat 64 (M * perm[i]!) := by
+    simp (config := { zetaDelta := true }) only [hr9, shr0_bv]
+    rw [← BitVec.ofNat_mul, Nat.mul_comm]
+  clear_value vm cnt; subst hcnt hvm
+  simp only [show ((6 : Nat) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte]
+  sym => kstep 0; tactic =>
+  simp only [show (6 : Nat) < 64 from by decide, show ((6 : Nat) == 1) = false from rfl,
+    Bool.false_eq_true, ↓reduceIte]
+  sym => kstep 0; tactic =>
+  have hMp : M * perm[i]! < 2 ^ 60 := by
+    unfold Bnd at hb
+    have : M * perm[i]! ≤ M * n := Nat.mul_le_mul_left _ (by omega)
+    have : M * n ≤ 2 ^ 25 * 2 ^ 31 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  exact shr_spec t ra R n M g gw pp perm hb Q i hin' _
+    ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14, hfx.r15⟩ hrdi hrsi hr8 hr9 hr10 hr11
+    (by
+      simp (config := { zetaDelta := true }) only [address_size, Track4.Fn.ofNat_toNat_u64,
+        BitVec.ofInt_toInt, BitVec.setWidth_eq, Track4.Fn.ofInt_toInt_mul, Track4.Fn.ofInt_zero64,
+        Track4.Fn.ofNat_toNat_bv, Track4.Fn.ofInt_disp_zero, BitVec.add_zero, hrdi]
+      rw [addr_mul])
+    (by
+      simp (config := { zetaDelta := true }) only [hr10]
+      apply BitVec.eq_of_toNat_eq
+      simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      omega)
+    (hK hin')
+
+end
+
+end Track3.Isautom
