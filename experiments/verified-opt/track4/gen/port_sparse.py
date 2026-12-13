@@ -1438,6 +1438,9 @@ HAND_MAINTAINED = {'Track4.Lib.NautyState', 'Track4.Lib.NautyStateSpec', 'Track4
 # hand rewrite of the dense file (wrappers of SweepOff), also kept as POST_FIXES.
 HAND_MAINTAINED |= {'Track4.Fn.Search.SweepOff', 'Track4.Fn.Search.EmitOff',
                     'Track4.Fn.Search.Othernode.ClassifyPure'}
+# (spOtherC) Othernode/LeafSpec: the sparse classification unrolled (dense Spec/Processnode's
+# canonTestS/classifyCanon/classify_eq for Hx.classify) and Sparse.Store -> Fits; no dense original.
+HAND_MAINTAINED |= {'Track4.Fn.Search.Othernode.LeafSpec'}
 
 
 # (spSearchB) HAND_FIXES for hand-rewritten ported modules, kept in gen/port_sparse_post.py and

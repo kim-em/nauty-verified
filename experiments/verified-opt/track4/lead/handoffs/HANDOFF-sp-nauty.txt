@@ -1,0 +1,72 @@
+
+=== spNautyA (2026-12-13): sparse nauty() port, part 1 ===
+Scratch: ~/track4-scratch/spNautyA (SEED spSearchC). Logs b*.log there; prototypes t/I1.lean (done), t/I2.lean (WIP).
+All paths below relative to experiments/verified-opt/track4/proof/.
+
+BUILT, no sorry (logged in ready.log): Track4/Sp/Fn/Nauty/{Frame, Seg1, Seg2, Addr, Proc, Seg3, Dyn, Dyn2, Dyn3, Top1,
+ Opt1, OptLem, Opt2, Opt3, Top2, PtnPure, Ptn, Top3, Slot4, Act, ActPure, Top4, AddLoop, Top5, Lanes, BackDefs, OrbPure,
+ Orb, Orb2, Root1, BackCall, BackCopy, BackEpi, BackFree, BackStats, FrontA, FrontB, FrontB2, FrontB3, FrontC, FrontC2,
+ FrontE}.lean (script ports + post fixes; `port_sparse.py --diff` empty for all), plus NEW (not ports):
+ - Track4/Sp/Fn/Nauty/Avx.lean: command `use_sp_nauty_avx`. IMPORTANT: `use_sp_prune_avx` is WRONG for the nauty chain:
+   Sp.Fn.Shortprune's Prune pair is not imported there, so erasing both KStep pairs leaves no 16-byte kspec (Seg1 failed
+   with "Case tag h_mem not found"). use_sp_nauty_avx erases Track4.Fn.{load,store}Avx_sep and both Prune pairs, keeps
+   Track4.Sp.Fn's. Frame.lean imports Avx (post fix); all 21 files use `use_sp_nauty_avx` (post fixes).
+ - Track4/Sp/Fn/Nauty/Init.lean: `gi473` (PROVED, axioms propext/Classical.choice/Quot.sound): index 473 -> init_sg entry.
+   Pre: dmem =⋆ nautyR.At b ⋆ (frR (sp-136) fv ⋆ (Owned 8 (sp-144) ⋆ (CellsAt 8 (sp-184) vs 5 ⋆ (Owned 8 (sp-192) ⋆ Q)))),
+   rsp = sp-136, b .dInit = initA. Post: pc = Int64.ofInt initSgA, rsp = sp-192, df, SavedRegs, rom, rdi = ofInt (fv .l18),
+   rsi = 0x4342d0 (&g), rdx = r15, rcx = 0x4342c8 (&canong), r8 = rbp, r9 = rbx, ∃ x0 x2 (ofInt x0 = ofInt (b .active),
+   ofInt x2 = sp-60 = &initstatus), dmem =⋆ RetCell (A 494) (sp-192) ⋆ (CellsAt 8 (sp-184) (upd^5 vs: 4↦r8, 3↦r9, 2↦x2,
+   1↦r14, 0↦x0) 5 ⋆ (nautyR.At (setF (setF b .canong 0) .g 0) ⋆ (frR.At (setF fv .l4c 0) ⋆ (Owned 8 (sp-144) ⋆ Q)))).
+ - Track4/Sp/Lib/NautyTop.lean: NEW FILE OUTSIDE my assigned dir (needed: every Fn/Nauty file but 6 imports Lib/NautyTop,
+   and Sp/Lib/NautyTop did not exist). Script port + post fixes (recorded): optA 0x414000, dispA 0x4140a0 (dispatch_sparse),
+   dispVals with slot 9 = initA, NautyIn uses NausparseAt, nautyRoA 0x411030, nautyOneA 0x411828, stdoutA 0x414128,
+   rootPart G := Sparse.initialPartitionWith n k G.coloring.cells.toArray Fin.val, rootSt G := sparseInitialC (.ofGraph G.graph)
+   .., rootCells, and `nautyContract G sg L pl pp po sb pc ws capD M outf O R ra` per SPARSE-DESIGN §4 (SgAt sg L G.graph;
+   lab/ptn from rootPart; canong pre `SgInitAt pc`, pc ≠ 0, pc+80 ≤ 2^47 (no g/canong M*n bounds); post
+   `∃ cl, CanonSgAt pc cl (Sparse.updatecan (.ofGraph G.graph) r.2.canong.toRows r.2.canonlab r.2.samerows) n`).
+   LEAD: please review/approve this contract (it is the harness's interface).
+Other hand fixes: Seg1 dispatch addr 4276384 (0x4140a0) and dispB `.dInit => initA`; Proc nautyOneA offset 0x828;
+ PtnPure keeps DENSE `Hex.GraphIso.Colored` (its facts are used at `G.toDense`; HexGraphIso
+ `Sparse.initialPartition_eq : initialPartitionWith n k G.coloring.cells.toArray Fin.val = Nauty.initialPartition G.toDense`
+ bridges rootPart G to the dense facts; also Sparse.initialPartition_{perm,size,sorted,lt,last,count}).
+NOT ported: Fn/Nauty/NaugraphFreedyn (dense-only function); Frame imports Sp/Fn/NausparseFreedyn instead (BackTop must too).
+
+NOTE Root1/FrontA build but prove the dense path (dInit = 0, je 404b58 taken): true but useless for sparse (dInit = initA).
+
+NEXT (in order):
+1. gi494 (t/I2.lean, WIP, steps through 494..~506 so far): index 494 -> 511 after init returns. Hyps: frame/nautyR at
+   rsp = sp-184, fv .l4c = 0, b .g = 0, b .canong = 0, b .doschreier = 0, b .n = n, fv .l18 = gv.toInt, 0<n<2^31.
+   Post like dense g473's but r8 low32 = n (r8d reloaded from n static) instead of r8 = s.r8, rsp = sp-136, memory
+   nautyR.At (setF (setF b .g gv.toInt) .canong r15.toInt) ⋆ frR.At fv ⋆ Q. Code: 494 mov eax,l4c; 495 add rsp,0x30;
+   496/497 test/jne(not); 498 cmpq $0,g (st0.zf = true by decide); 499 rax=canong(0); 500 r8d=n; 501 je L404ed0 (taken):
+   mov rsi,l18; g=rsi; jmp L404673; test rax; je L404b64 (taken; `kstep 4` = jmp,label,test,je): canong=r15;
+   jmp L40467c; doschreier load/test/jne (dense pattern); label; test r8d -> stop at A 511. Then put it in Init.lean,
+   plus gi494_514 (= dense g473_514 with gi494 replacing g473; reuse g511/g513 from Root1).
+2. Process-level fa473 (FrontA, post fix): pt_run gi473; pt_call with hDB.init (InitSgC (Int64.ofInt initSgA) G.graph sg L
+   (0x4342d0) pc (0x4342c8) pl pp pact optA pst M R (A 494)); then pt_run gi494_514; then orb_seg as dense. Glue:
+   - stack: Owned 8 (sp-144) ⋆ Reserve 24 (sp-144) ⋆ Owned (D-168)(sp-D) -> ... ⋆ CellsAt 8 (sp-184) _ 5 ⋆ Owned 8 (sp-192)
+     ⋆ Reserve 56 (sp-192) (initSgD = 56) ⋆ rest; split like Proc.stk_call (Owned.split).
+   - InitArgs (sp-192) pact optA pst M n = the 5 cells (sp-184+8i): cell 8 (ptr pact) needs toBytes congruence from
+     ofInt x0 = ofInt (b .active) (b .active = ptr pact from b403); StackInt (sp-160) M from r9 low32 = M (r9d reload at
+     0x4045d8), StackInt (sp-152) n from r8 low32 = n.
+   - `cell 4 popt 1`: optR.focus (optVals outf fr) .getcanon (optA + 0, getcanon = 1); r14 = optA from seg_b (r14 = r9).
+   - `Owned 4 pst`: frR.focus .l4c (pst = sp-60), refold after with cell 4 pst 0 (frR.rest_update).
+   - SgAt sg L G.graph and SgInitAt pc must be in fa473's frame F (currently FrontF's ffR has GraphAt/CellsAt 8 pc (words cw)
+     (M*n)); post replaces SgInitAt pc by ∃ cl, CanonSgAt pc cl (Graph.blank (.ofGraph G.graph)) 0; Heap = HeapS (rfl).
+   - NM n M: n < 2^30 from SgAt's SgBounds.nlt; M ≤ 1024, 0 < M; pc.toNat + 80 ≤ 2^47 from the contract.
+   - fa473 takes `hDB : Track4.Sp.Dispatch.DispatchBundle UA dR dR` (or SparseDispatchBundle) as a hypothesis.
+3. Rep-specific front files: FrontP (SInv/nodeOk root: use Sp Link `sparseNodeOk_init`, Sp SInv), FrontD (frontS/fd_*: SgAt,
+   CanonAt/SgInitAt, NausparseAt, rootPart), FrontF (ffR/ffQ: see 2), FrontG (front_call: nodeSpec at level 1 in Sp Search Spec),
+   FrontH (final theorem `sparse_nauty_spec`, hN : ∀ S, NodesAt refineSgD G S 1 as hypothesis, as dense).
+4. Back half: BackTop (final updatecan via hDB.updatecan / UpdatecanSgC (needs Fits, LabOk, Rw.neighbors.size); freedyn:
+   NausparseFreedynC via hDB.freedyn (n ≥ 320), Sp/Fn/Nauty/NautyFreedyn, Freedyn (nautil)); BackRoot.
+BLOCKED on Nodes/othernode0: nothing in Fn/Nauty imports Fn/Search/Nodes (only Final/Dense does); FrontG/FrontH/BackTop/
+ BackRoot use nodeSpec/NodesAt from Sp/Fn/Search/Spec (ported) and take the level-1 node contract as a hypothesis (hN),
+ so no file is blocked; they are blocked only on the rep-specific hand work above.
+UPDATE spNautyA (final): gi494 PROVED and added to Sp/Fn/Nauty/Init.lean (axioms propext/Classical.choice/Quot.sound):
+  gi494 s b fv Q sp gv n (hm : s.dmem =⋆ nautyR.At b ⋆ ((frR (sp-136)).At fv ⋆ Q)) (hsp : rsp = sp-184) (hl4c : fv .l4c = 0)
+    (hg : b .g = 0) (hc : b .canong = 0) (hds : b .doschreier = 0) (hbn : b .n = n) (hl18 : fv .l18 = gv.toInt)
+    (hn0 : 0 < n) (hn : n < 2^31) : Eventually step1 (pc = A 511 ∧ zf = sf = of = false ∧ rsp = sp-136 ∧ df ∧ SavedRegs s ∧
+    rom ∧ r8 = ofNat 64 n ∧ dmem =⋆ nautyR.At (setF (setF b .g gv.toInt) .canong s.r15.toInt) ⋆ (frR.At fv ⋆ Q)) ⟨s, A 494⟩.
+  NEXT step 1 is therefore just gi494_514 (gi494 ; g511 ; g513 from Root1) and then step 2 (process glue in FrontA).
+  Note r8 after gi494 is exactly ofNat 64 n (g511 needs only its low 32 bits).
