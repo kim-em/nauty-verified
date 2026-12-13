@@ -18,7 +18,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Harness (tv pi forT wp_forT prefixArr prefixArr_get)
+
 open NautyVerified.Proofs.Sparse (sgTy eval_idx wp_idx_store lr_add)
 
 /-- `sg.d`, `sg.v`. -/
