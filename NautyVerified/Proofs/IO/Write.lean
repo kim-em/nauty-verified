@@ -1058,4 +1058,183 @@ theorem flush_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : f
       subst hP0
       exact Appends.nil ob []
 
+namespace PutAux
+
+theorem add_pl (ce : Cfrontend.Ctypes.composite_env) (b : block) (o : ptrofs) (y : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Oadd (.Vptr b o) (tptr tint) (.Vlong y) tlong m =
+      some (.Vptr b (Ptrofs.add o (Ptrofs.mul (Ptrofs.repr (Cfrontend.Ctypes.sizeof ce tint))
+        (Ptrofs.of_int64 y)))) := rfl
+
+theorem of_int64_lr {k : Nat} (hk : k < 2 ^ 31) : Ptrofs.of_int64 (lr k) = Ptrofs.of_ints (ir k) := by
+  apply bvp_inj.1
+  rw [bvp_of_int64, bvp_of_ints, bv64_repr, intOfZ_zOfInt, toInt_ir ⟨by omega, by omega⟩]
+
+theorem lt_ll' (ce : Cfrontend.Ctypes.composite_env) (x y : Lib.Integers.int64) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Olt (.Vlong x) tlong (.Vlong y) tlong m =
+      some (Val.of_bool (Lib.Integers.Int64.lt x y)) := rfl
+
+theorem lt_lr {a b : Int} (ha1 : -2 ^ 63 ≤ a) (ha2 : a < 2 ^ 63) (hb1 : -2 ^ 63 ≤ b) (hb2 : b < 2 ^ 63) :
+    Lib.Integers.Int64.lt (lr a) (lr b) = decide (a < b) := by
+  show WordCore.lt _ _ = _
+  rw [toBV_lt (by decide)]
+  apply decide_eq_decide.2
+  have e : ∀ c : Int, -2 ^ 63 ≤ c → c < 2 ^ 63 → (bv64 (lr c)).toInt = c := fun c h1 h2 => by
+    rw [bv64_repr, intOfZ_zOfInt, BitVec.toInt_ofInt]; apply Int.bmod_eq_of_le <;> omega
+  change (bv64 (lr a)).toInt < (bv64 (lr b)).toInt ↔ _
+  rw [e a ha1 ha2, e b hb1 hb2]
+
+theorem add_l_i (ce : Cfrontend.Ctypes.composite_env) (x : Lib.Integers.int64) (n : Lib.Integers.int) (m : mem) :
+    Cfrontend.Cop.sem_binary_operation ce .Oadd (.Vlong x) tlong (.Vint n) tint m =
+      some (.Vlong (Lib.Integers.Int64.add x (Cfrontend.Cop.cast_int_long .Signed n))) := rfl
+
+/-- `(long)a[j]` for `a` an `int *` temporary at the array of `xs` and `j` a
+`long` holding `k`. -/
+theorem eval_xk {ge : genv} {le : temp_env} {m : mem} {b : block} {ofs : ptrofs}
+    {xs : List Int} (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs))
+      (fun i => .Vint (ir xs[i]!)) xs.length) (hn : xs.length < 2 ^ 31)
+    (ha : PTree.get PI.a le = some (.Vptr b ofs)) {k : Nat} (hk : k < xs.length)
+    (hj : PTree.get PI.j le = some (.Vlong (lr k))) (hx : InInt xs[k]!) :
+    Exec.evalExpr ge empty_env le m
+      (.Ecast (.Ederef (.Ebinop .Oadd (.Etempvar PI.a (tptr tint)) (.Etempvar PI.j tlong) (tptr tint))
+        tint) tlong) = some (.Vlong (lr xs[k]!)) := by
+  have hl : Mem.loadv .Mint32 m (.Vptr b (Ptrofs.add ofs (Ptrofs.mul
+      (Ptrofs.repr (Cfrontend.Ctypes.sizeof ge.genv_cenv tint)) (Ptrofs.of_ints (ir k))))) =
+      some (.Vint (ir xs[k]!)) := by
+    apply load_array harr hk
+    apply addr_elem ofs _ .Mint32 rfl rfl (by omega)
+    have hf := harr.fits
+    have h4 : csize .Mint32 = 4 := rfl
+    rw [h4] at hf ⊢
+    omega
+  simp only [Exec.evalExpr, ha, hj, typeof, add_pl, Exec.derefLoc, Cfrontend.Ctypes.access_mode,
+    of_int64_lr (show k < 2 ^ 31 by omega), hl, cast_i_l, cast_int_long_ir hx]
+
+end PutAux
+
+theorem flatMap_take_succ {xs : List Int} {k : Nat} (hk : k < xs.length) :
+    (xs.take (k + 1)).flatMap lineD = (xs.take k).flatMap lineD ++ lineD xs[k]! := by
+  rw [List.take_succ_eq_append_getElem hk, List.flatMap_append, List.getElem!_eq_getElem?_getD,
+    List.getElem?_eq_getElem hk]
+  simp
+
+/-- `nv_put_ints` meets `putIntsSpecB`, in a program where its Clight is
+`putIntsBody` over the shim's identifiers. -/
+theorem put_ints_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function}
+    (hbody : f.fn_body = putIntsBody sw ob)
+    (hparams : f.fn_params = [(PI.pos, tint), (PI.a, tptr tint), (PI.n, tlong)])
+    (hvars : f.fn_vars = []) (hret : f.fn_return = tint)
+    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [PI.pos, PI.a, PI.n] (var_names f.fn_temps))
+    (hne : f ≠ Source.dense.fn.nextelement) (P : List Nat) (b : block) (ofs : ptrofs)
+    (xs : List Int) :
+    Satisfies Statement.xi ge (.Internal f) (putIntsSpecB ob P b ofs xs) := by
+  refine satisfies_internal (Entry := fun _ m₀ e le m => e = empty_env ∧
+    le = PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
+      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps))) ∧ m = m₀) ?_ ?_
+    (fun h => absurd h hne)
+  · rintro args m ⟨rfl, -⟩
+    refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
+    · rw [hvars]; exact .nil _
+    · rw [hparams]
+      exact .cons _ (fun h => by simp at h; rcases h with h | h <;> exact absurd h (by decide))
+        (.cons _ (fun h => by simp at h; exact absurd h (by decide)) (.cons _ (fun h => by cases h) (.nil _)))
+    · rw [hparams]; exact hdis
+    · rw [hvars]; exact .nil _ _
+    · rw [hparams]; rfl
+  · rintro args m₀ ⟨rfl, hP, hxs, -, hxb, harr⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨rfl, rfl, rfl⟩
+    rw [hbody, putIntsBody]
+    let L := xs.length
+    have hn : PTree.get PI.n (PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
+      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps)))) =
+        some (.Vlong (lr xs.length)) := temps_gss _ _ _
+    generalize hle : PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
+      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps))) = le0 at hn ⊢
+    have ha0 : PTree.get PI.a le0 = some (.Vptr b ofs) := by
+      rw [← hle, temps_gso _ _ (by decide), temps_gss]
+    have hpos0 : PTree.get PI.pos le0 = some (.Vint (ir P.length)) := by
+      rw [← hle, temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
+    -- `j = 0;` and the loop
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_set_eval
+    simp only [Exec.evalExpr, typeof, cast_i_l, cast_int_long_ir (show InInt 0 by unfold InInt; omega),
+      after_E0]
+    let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
+      m' = m ∧ ∃ k, k ≤ L ∧ r = L - k ∧ PTree.get PI.j le' = some (.Vlong (lr k)) ∧
+        PTree.get PI.n le' = some (.Vlong (lr L)) ∧ PTree.get PI.a le' = some (.Vptr b ofs) ∧
+        ∃ Pk : List Nat, Pk.length ≤ putMax ∧ PTree.get PI.pos le' = some (.Vint (ir Pk.length)) ∧
+          Appends ob t P ((xs.take k).flatMap lineD) Pk
+    let J := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
+      m' = m ∧ ∃ k, k < L ∧ r = L - k ∧ PTree.get PI.j le' = some (.Vlong (lr k)) ∧
+        PTree.get PI.n le' = some (.Vlong (lr L)) ∧ PTree.get PI.a le' = some (.Vptr b ofs) ∧
+        ∃ Pk : List Nat, Pk.length ≤ putMax ∧ PTree.get PI.pos le' = some (.Vint (ir Pk.length)) ∧
+          Appends ob t P ((xs.take (k + 1)).flatMap lineD) Pk
+    refine wp_loop (I := I) (J := J) (n := L) ?_ ?_
+      ⟨rfl, rfl, 0, Nat.zero_le _, rfl, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn,
+        by rw [temps_gso _ _ (by decide)]; exact ha0, P, hP,
+        by rw [temps_gso _ _ (by decide)]; exact hpos0, by rw [List.take_zero, List.flatMap_nil]; exact Appends.nil ob P⟩
+    · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hj, hn', ha', Pk, hPk, hpos', hA⟩
+      unfold putIntsStep
+      apply wp_seq; simp only [seqPost]
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      apply wp_if_eval
+      simp only [Exec.evalExpr, hj, hn', typeof, lt_ll',
+        lt_lr (a := (k : Int)) (b := (L : Int)) (by omega) (by omega) (by omega) (by omega),
+        Exec.bool_of_bool]
+      by_cases hkL : k < L
+      · simp only [show (k : Int) < L by omega, decide_true, ↓reduceIte]
+        apply wp_skip
+        simp only [after_E0]
+        apply wp_seq; simp only [seqPost]
+        apply wp_seq; simp only [seqPost]
+        apply wp_skip
+        apply wp_set_eval
+        have hxk := hxb xs[k]! (by
+          rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hkL]; exact List.getElem_mem _)
+        rw [eval_xk harr hxs ha' hkL hj (by unfold InInt; omega)]
+        simp only [after_E0, after_after, append_E0]
+        refine wp_core E Pk xs[k]! hPk (by omega) (by omega) (by rw [temps_gso _ _ (by decide)]; exact hpos')
+          (temps_gss _ _ _) fun t2 le2 P' hP' hA2 hnext ho2 => ?_
+        apply wp_seq; simp only [seqPost]
+        apply wp_skip
+        apply wp_set_eval
+        simp only [hnext, after_after, Post.after, append_E0, E0_append]
+        refine ⟨rfl, rfl, k, hkL, rfl, ?_, ?_, ?_, P', hP', temps_gss _ _ _, ?_⟩
+        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
+            (by decide), temps_gso _ _ (by decide), hj]
+        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
+            (by decide), temps_gso _ _ (by decide), hn']
+        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
+            (by decide), temps_gso _ _ (by decide), ha']
+        · rw [flatMap_take_succ hkL]
+          exact hA.append hA2
+      · have hkL' : k = L := by omega
+        simp only [show ¬ (k : Int) < L by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
+        apply wp_break
+        simp only [Post.after, append_E0]
+        apply wp_seq; simp only [seqPost]
+        apply wp_skip
+        apply wp_return_some_eval
+        simp only [Exec.evalExpr, hpos', typeof, hret, cast_ii', after_after, after_E0]
+        show match Mem.free_list _ [] with | some m' => _ | none => False
+        simp only [Mem.free_list, Post.after, append_E0]
+        refine ⟨rfl, Pk, hPk, rfl, ?_⟩
+        rw [hkL', List.take_of_length_le (Nat.le_refl _)] at hA
+        exact hA
+    · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hj, hn', ha', Pk, hPk, hpos', hA⟩
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hj, typeof, add_l_i, cast_int_long_ir (show InInt 1 by unfold InInt; omega),
+        lrI_add, Post.after, E0_append, append_E0]
+      refine ⟨L - (k + 1), by omega, rfl, rfl, k + 1, hk, rfl, ?_, ?_, ?_, Pk, hPk, ?_, hA⟩
+      · rw [temps_gss]; push_cast; rfl
+      · rw [temps_gso _ _ (by decide), hn']
+      · rw [temps_gso _ _ (by decide), ha']
+      · rw [temps_gso _ _ (by decide), hpos']
+
 end NautyVerified.Proofs.IO
