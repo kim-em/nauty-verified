@@ -1327,7 +1327,7 @@ refine_sg(graph *g, int *lab, int *ptn, int level, int *numcells,
     nv_sg_arg.cst = CELLSTART; nv_sg_arg.act = ACTIVE; nv_sg_arg.hits = HITS; nv_sg_arg.hcl = HITCELL;
     nv_sg_arg.vm1 = vmark1; nv_sg_arg.vm2 = vmark2;
     nv_sg_arg.vm1sz = vmark1_sz; nv_sg_arg.vm2sz = vmark2_sz;
-    nv_sg_arg.elen = ((sparsegraph*)g)->elen;
+    nv_sg_arg.elen = ((sparsegraph*)g)->nde;
     nv_sg_arg.longcode = longcode;
     nv_sg_arg.level = level; nv_sg_arg.n = n; nv_sg_arg.m = m; nv_sg_arg.nactive = nactive;
     nv_sg_arg.numcells = *numcells; nv_sg_arg.mv1 = vmark1_val; nv_sg_arg.mv2 = vmark2_val;
