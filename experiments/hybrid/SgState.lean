@@ -62,9 +62,9 @@ structure Ctx.Ok (E : Ctx) : Prop where
   m_lt : 64 * E.P.m < 2 ^ 31
   vm1_le : E.P.n ≤ E.P.vm1sz
   vm2_le : E.P.n ≤ E.P.vm2sz
-  vm1_lt : 2 * E.P.vm1sz < 2 ^ 63
-  vm2_lt : 2 * E.P.vm2sz < 2 ^ 63
-  elen_lt : 4 * E.P.elen < 2 ^ 63
+  vm1_lt : 2 * E.P.vm1sz < 2 ^ 64
+  vm2_lt : 2 * E.P.vm2sz < 2 ^ 64
+  elen_lt : 4 * E.P.elen < 2 ^ 64
   level : -2 ^ 31 ≤ E.P.level ∧ E.P.level < 2 ^ 31
   init : E.P.init = decide (E.init ≠ 0)
   apart : ∀ s, (E.regions s).Pairwise Apart

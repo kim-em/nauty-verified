@@ -21,26 +21,24 @@ variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
 /-- One splitter, from `.Lmain` back to `.Lmain`. -/
-theorem main_step {s : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hc : Cond E.P s)
-    (Q : MachineState → Prop) (cont : ∀ d', Main E (step E.P s) d' → At 37 d' Q) : At 37 d Q := by
-  rw [step_eq] at cont
-  have hb := hits_bounds E.P s hW hc
-  refine part_select h hM hW hc Q fun d1 hS => ?_
+theorem main_step {s s' : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hC : Cond E.P s)
+    (hs : step E.P s = some s') (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
+    At 37 d Q := by
+  rw [step_eq] at hs
+  split at hs
+  · cases hs
+  rename_i s2 hc hh
+  have hb := hits_bounds E.P s s2 hc hW hC hh
+  refine part_select h hM hW hC Q fun d1 hS => ?_
   cases ht : (pre E.P s).2.1
-  · rw [ht] at hS hb
-    refine part_hits_nt h hW hc ht hS Q fun d2 hS2 => ?_
+  · rw [ht] at hS hh hs
+    refine part_hits_nt h hW hC ht hS hh Q fun d2 hS2 => ?_
     refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
-    refine part_ndiv h hW hc ht hS3 Q fun d4 hM4 => ?_
-    apply cont
-    simp only [ht]
-    exact hM4
-  · rw [ht] at hS hb
-    refine part_hits_triv h hW hc ht hS Q fun d2 hS2 => ?_
+    exact part_ndiv h hW hC ht hh hS3 hs Q cont
+  · rw [ht] at hS hh hs
+    refine part_hits_triv h hW hC ht hS hh Q fun d2 hS2 => ?_
     refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
-    refine part_tdiv h hW hc ht hS3 Q fun d4 hM4 => ?_
-    apply cont
-    simp only [ht]
-    exact hM4
+    exact part_tdiv h hW hC ht hh hS3 hs Q cont
 
 /-- The main loop, as `RefineSg.mainLoop`, and the epilogue. -/
 theorem main_loop {ra : _root_.Int64}
@@ -62,7 +60,10 @@ theorem main_loop {ra : _root_.Int64}
     simp only [mainLoop] at hl
     split at hl
     · rename_i hc
-      exact main_step h hM hW hc _ fun d' hM' => ih (step E.P s) st' d' hM' (wf_step E.P s hW hc) hl
+      split at hl
+      · cases hl
+      · rename_i s1 hs
+        exact main_step h hM hW hc hs _ fun d' hM' => ih s1 st' d' hM' (wf_step E.P s s1 hW hc hs) hl
     · rename_i hc
       cases hl
       exact part_exit h hM hW hc hret

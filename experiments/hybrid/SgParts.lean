@@ -11,9 +11,9 @@ source labels of `asm/refine_sg.S` are
 * `115` `.Lm2ok`, `131` `.Lth` (trivial hits), `152` `.Lnthits`, `158` `.Lnto` (nontrivial
   hits), `202` `.Lsort` (shellsort), `242` `.Lsorted`,
 * `253` `.Ltd` (trivial division), `349` `.Ltddone`, `353` `.Lntdiv`, `356` `.Lnd`
-  (nontrivial division), `376` `.Lndpart`, `382` `.Lndl`, `430` `.Lndend`, `500`
-  `.Lnddone`, `504` `.Lndextra`, `522` `.Lqpop` (`sortindirect`), `800` `.Lqdone`,
-  `837` `.Lfr` (the extra fragments), `885` `.Lfrend`, `916` `.Lend`.
+  (nontrivial division), `376` `.Lndpart`, `382` `.Lndl`, `431` `.Lndend`, `501`
+  `.Lnddone`, `505` `.Lndextra`, `523` `.Lqpop` (`sortindirect`), `801` `.Lqdone`,
+  `838` `.Lfr` (the extra fragments), `886` `.Lfrend`, `917` `.Lend`.
 
 Every lemma holds for every well-formed layout of `sgProgram`. The part lemmas are
 continuation-passing: from their start, every execution reaches the continuation's state.
@@ -86,9 +86,9 @@ structure Srt (E : Ctx) (triv : Bool) (s : St) (hc : Nat) (d : MachineData) : Pr
 /-! ## Model facts the parts share -/
 
 /-- The hit pass leaves at most `n` hit cells, and `hcl` holds `int`s. -/
-theorem hits_bounds (P : Par) (s : St) (hW : Wf P s) (hc : Cond P s) :
-    (hitsOf P (pre P s).1 (pre P s).2.1 (pre P s).2.2).2 ≤ P.n ∧
-      ∀ i < P.n, I32 ((hitsOf P (pre P s).1 (pre P s).2.1 (pre P s).2.2).1.hcl i) := by
+theorem hits_bounds (P : Par) (s s2 : St) (hc : Nat) (hW : Wf P s) (hC : Cond P s)
+    (hh : hitsOf P (pre P s).1 (pre P s).2.1 (pre P s).2.2 = some (s2, hc)) :
+    hc ≤ P.n ∧ ∀ i < P.n, I32 (s2.hcl i) := by
   sorry
 
 /-! ## The part lemmas -/
@@ -121,19 +121,17 @@ theorem part_select {s : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s)
   sorry
 
 /-- `.Lm1ok` to `.Lsort` for a trivial splitter: `RESETMARKS2` and the trivial hit pass. -/
-theorem part_hits_triv {s : St} {d : MachineData} (hW : Wf E.P s) (hc : Cond E.P s)
+theorem part_hits_triv {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
     (ht : (pre E.P s).2.1 = true) (hS : Sel E (pre E.P s).1 true (pre E.P s).2.2 d)
-    (Q : MachineState → Prop)
-    (cont : ∀ d', Srt E true (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).1
-      (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2 d' → At 202 d' Q) : At 94 d Q := by
+    (hh : hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2 = some (s2, hc))
+    (Q : MachineState → Prop) (cont : ∀ d', Srt E true s2 hc d' → At 202 d' Q) : At 94 d Q := by
   sorry
 
 /-- `.Lm1ok` to `.Lsort` for a nontrivial splitter: the nontrivial hit pass. -/
-theorem part_hits_nt {s : St} {d : MachineData} (hW : Wf E.P s) (hc : Cond E.P s)
+theorem part_hits_nt {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
     (ht : (pre E.P s).2.1 = false) (hS : Sel E (pre E.P s).1 false (pre E.P s).2.2 d)
-    (Q : MachineState → Prop)
-    (cont : ∀ d', Srt E false (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).1
-      (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2 d' → At 202 d' Q) : At 94 d Q := by
+    (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
+    (Q : MachineState → Prop) (cont : ∀ d', Srt E false s2 hc d' → At 202 d' Q) : At 94 d Q := by
   sorry
 
 /-- `.Lsort` to `.Lsorted`: Knuth's shellsort of `hcl[0..hc-1]`. -/
@@ -145,34 +143,20 @@ theorem part_shellsort {triv : Bool} {s : St} {hc : Nat} {d : MachineData} (hhc 
 
 /-- `.Lsorted` for a trivial splitter: the `MASH` of `hitcells` and the trivial division,
     back to `.Lmain`. -/
-theorem part_tdiv {s : St} {d : MachineData} (hW : Wf E.P s) (hc : Cond E.P s)
-    (ht : (pre E.P s).2.1 = true)
-    (hS : Srt E true { (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).1 with
-      hcl := shellsort (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).1.hcl
-        (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2 }
-      (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2 d)
-    (Q : MachineState → Prop)
-    (cont : ∀ d', Main E (divide E.P true (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2 0
-      (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2
-      (sorted (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).1
-        (hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2).2)) d' → At 37 d' Q) :
-    At 242 d Q := by
+theorem part_tdiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
+    (ht : (pre E.P s).2.1 = true) (hh : hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2 = some (s2, hc))
+    (hS : Srt E true { s2 with hcl := shellsort s2.hcl hc } hc d)
+    (hd : divide E.P true hc 0 hc (sorted s2 hc) = some s')
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 242 d Q := by
   sorry
 
 /-- `.Lsorted` for a nontrivial splitter: the `MASH` of `hitcells` and the nontrivial
     division (with `sortindirect` and the extra fragments), back to `.Lmain`. -/
-theorem part_ndiv {s : St} {d : MachineData} (hW : Wf E.P s) (hc : Cond E.P s)
-    (ht : (pre E.P s).2.1 = false)
-    (hS : Srt E false { (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).1 with
-      hcl := shellsort (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).1.hcl
-        (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2 }
-      (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2 d)
-    (Q : MachineState → Prop)
-    (cont : ∀ d', Main E (divide E.P false (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2 0
-      (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2
-      (sorted (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).1
-        (hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2).2)) d' → At 37 d' Q) :
-    At 242 d Q := by
+theorem part_ndiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
+    (ht : (pre E.P s).2.1 = false) (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
+    (hS : Srt E false { s2 with hcl := shellsort s2.hcl hc } hc d)
+    (hd : divide E.P false hc 0 hc (sorted s2 hc) = some s')
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 242 d Q := by
   sorry
 
 end

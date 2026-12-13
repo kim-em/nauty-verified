@@ -52,7 +52,7 @@ def SgNative (exe : Executable) : Prop :=
     R.Pairwise Apart →
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside sa 148 a) →
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → 8 ≤ (a - s.data.regs.rsp.toBitVec).toNat) →
-    (∀ r ∈ R, r.2.1 < 2 ^ 63) →
+    (∀ r ∈ R, r.2.1 < 2 ^ 64) →
     RefineSg.onBytes vm1sz.toInt vm2sz.toInt elen.toInt lc.toInt level.toInt n.toInt m.toInt na.toInt
       init.toInt (R.map regionBytes) = some (lc', outs) →
     Eventually (step1 exe) (fun u =>
