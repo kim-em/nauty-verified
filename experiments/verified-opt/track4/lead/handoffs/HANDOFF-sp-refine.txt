@@ -19,3 +19,25 @@ No edits to Lib/SparseDispatch.lean (NausparseAt already existential over the wo
 spRefA update: Iface.lean re-checked after the BotIn edit (lake env lean, no errors). RipA/B/C+Calls build was still
 running at handoff (RipA > 20 min; log ~/track4-scratch/spRefA/bRip.log, ends with "EXIT n"; timeout 3000s). If it
 times out, split RipA (29 fields) / RipC (19) into <=10-field files and retry; Base.lean depends on them.
+
+=== spRefB handoff (refine_sg, sparse chunk060), 2026-12-13 ===
+Scratch: ~/track4-scratch/spRefA (taken over; all RefineSg modules below are built in its .lake). Logs b*.log/l*.log there.
+Built, no sorry, appended to lead/sparse/ready.log (all under proof/Track4/Sp/Fn/RefineSg/):
+  Addr.lean    NEW: sgA (moved from RipA), szs, sgA_eq, tactic `sgaval` (fast address facts, dense Fn/Nauty/Addr.lean pattern).
+  RipA/B/C.lean, Calls.lean  regenerated proofs `constructor <;> sgaval` (seconds; old decide +kernel ran >30 min). No split.
+               gen/mkrip.py updated to emit this form.
+  Base.lean    (spRefA's) AddrOk, xfer, sA_zero: builds unchanged.
+  Body.lean    NEW: owned_iff_cells / cells_of_owned_sep; lo32, cell8_load4/store4, region_load4/store4; frameS_of_owned,
+               owned_of_frameS, reserve912; body_focus/rest_*/{lab,ptn,nc,aw,w1..w4,mk1,mk2,st1,st2,b,fr}_load/_store, fr_load4/fr_store4.
+  Callees.lean NEW: DistvalsSpec / SortintsSpec / SortindirectSpec = published DistvalsC/SortintsC/SortindirectC at all args
+               (instantiate SegDist/SegTrivial/SegNontrivial's Prop params with these; Main discharges with the proved theorems).
+  Epi.lean     NEW: epi_prog, segEpi : SegEpi.
+  Finish.lean  NEW: finish_prog (692-704 then epi_prog), segFinish : SegFinish.
+  Bottom.lean  NEW: bot686_prog, bot683_prog, segBottom : SegBottom.
+  ProEntry.lean NEW: prologue directives 0-19: pro_frame_intro, pro_push (0->11, ProPush), pro_args (11->20, ProArgs).
+Iface.lean unchanged. PLAN.md: appended "Status (spRefB)" section with per-file status and tips.
+NEXT: SegPrologue directives 20-115 + free blocks (311-316, 1239-1266) from ProArgs at addrOf 20 (see PLAN.md notes: dense
+  Prologue{0,1,2,Call,Mem} structure; callee region Owned 720 (r-912) below return address at r-192; r11 spilled to 0x08 around
+  calls; alloc_error je's unreached via zalloc post 0<p; Heap_eq : Sp.Heap = HeapS in Sp/Lib/Dispatch.lean). Then the
+  SegPrologue assembly from RPre (SysV.Call -> pro_frame_intro -> pro_push -> pro_args -> blocks -> ProOut).
+  Then SegStart/SegPick/SegDist/SegTrivial/SegNontrivial (parallel) and Main.

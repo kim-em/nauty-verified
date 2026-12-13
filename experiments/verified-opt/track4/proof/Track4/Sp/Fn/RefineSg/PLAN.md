@@ -285,3 +285,39 @@ weights path in refine_sg at all.
   - `Owned ↔ ∃ CellsAt`.
 
   Then `SegEpi`/`SegFinish` (small), `SegBottom`, and then the prologue.
+
+## Status (spRefB, 2026-12-13)
+
+All files below build with no `sorry`; axioms of the segment theorems are propext,
+Classical.choice, Quot.sound only.
+
+| file | contents | status |
+|---|---|---|
+| `Addr.lean` | `sgA` (moved here from RipA), `szs` (1555 sizes), `sgA_eq`, tactic `sgaval` (dense `Fn/Nauty/Addr.lean` pattern) | builds (3 s) |
+| `RipA/B/C.lean`, `Calls.lean` | now proved by `constructor <;> sgaval` (the old `decide +kernel` took > 30 min on RipA); no split needed | build (seconds) |
+| `Base.lean` | `AddrOk`, `xfer`, `sA_zero` | builds |
+| `Body.lean` | `owned_iff_cells`, `cells_of_owned_sep`; `lo32`, `cell8_load4`/`cell8_store4`, `region_load4`/`region_store4` (4-byte access to an 8-byte cell/field); `frameS_of_owned`, `owned_of_frameS`, `reserve912`; `body_focus`, `rest_*`, `*_load`, `*_store` for all 20 items, incl. `fr_load4`/`fr_store4` | builds |
+| `Callees.lean` | `DistvalsSpec`, `SortintsSpec`, `SortindirectSpec`: the published contracts (`DistvalsC`, `SortintsC`, `SortindirectC`) at every argument. Prove `SegDist DistvalsSpec SortindirectSpec`, `SegTrivial SortintsSpec`, `SegNontrivial SortintsSpec SortindirectSpec`. | builds |
+| `Epi.lean` | `FinM`, `code_load`, `fin_store`, `finM_*`, `at_eq`, macro `sfaddr`; `epi_prog`, **`segEpi : SegEpi`** | builds |
+| `Finish.lean` | MASH/CLEANUP arithmetic (`sg_mash_bits` needs only the low 32 bits of `rax`), `finish_prog` (692-704, then `epi_prog`), **`segFinish : SegFinish`** | builds |
+| `Bottom.lean` | `BotOut`, `frOk_s28`, `rep_s28`, `bot686_prog`, `bot683_prog`, **`segBottom : SegBottom`** | builds |
+| `ProEntry.lean` | prologue part 1: `pro_frame_intro` (Reserve 912 → callees' stack ⋆ frame), `pro_push` (0-10 → `ProPush` at 11), `pro_args` (11-19 → `ProArgs` at 20: frame slots 0x50/0x58/0x60/0x68, `rbp = n`, `ebx = m`) | builds |
+| `SegPrologue` (rest), `SegStart`, `SegDist`, `SegPick`, `SegTrivial`, `SegNontrivial`, Main | | not started |
+
+Notes for the next agents:
+- `Iface.lean` is unchanged. `FinEntry.ncLe` follows from `StI.budget` and
+  `Hex.GraphIso.Nauty.bcount_le` (see `bot686_prog`).
+- Every program-point predicate carries `RomInv` (`Mach.rom`); keep it across stores with
+  `hrom.2.store hF (Int.toBytes_length _ _) v` (`Track4.Absent.store`) on the load form `hF`.
+- Address goals: `kaddr; rw [hrsp, show BitVec.ofInt 64 (Int64.toInt D) = D#64 from rfl]` then
+  `bv_omega` or `rfl` (write `<;> bv_omega` when `rw` may already close it).
+- Reads leave a `require_read_access` effect goal: `simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]` (writes: `..._write_access`).
+- Prologue continuation (directives 20-115 and the free blocks 311-316, 1239-1266): follow the
+  dense `Fn/Refine/Prologue{0,1,2,Call,Mem}.lean` structure (`pr_B`/`pr_K` states, one block
+  lemma per `DYNALLOC1`, calls composed in the process with `call_proc`). Start from
+  `ProArgs t L n M X s` at `addrOf 20`; `X` holds `Owned 728 ⋆ RetCell ⋆ StackArgs ⋆ SgAt ⋆
+  RefineMemS's other parts`. Around each call `r11` is spilled to slot 0x08 (27/30, 42/45, …)
+  and the call's return address goes at `r - 192`: the callee's region is `Owned 720 (r - 912)`
+  below it (zalloc needs 24 + 8 bytes, `free` 8). The six blocks differ only in the static
+  field pair, the element size (4 or 2) and, for the marks, the `0x7d00` stamp store; write one
+  generic block lemma parameterised by the `NausparseF` pair if `kstep` allows it.
