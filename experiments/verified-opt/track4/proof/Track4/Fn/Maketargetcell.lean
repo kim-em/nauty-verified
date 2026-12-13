@@ -1706,8 +1706,8 @@ theorem mtcRet2_target :
 set_option maxRecDepth 100000 in
 theorem c52a0 : (letI := chunk052_layout; chunk052.toExecutable.addrOf 0) = 0x4091b0 := by decide
 
-/-- `targetcellA` is `targetcell`'s entry. -/
-theorem targetcellA_entry : Int64.ofBitVec (BitVec.ofInt 64 targetcellA) = denseTargetcell := by
+/-- `0x4091b0` is gcc's `targetcell`'s entry (the slot's value `targetcellA` may differ). -/
+theorem oldTargetcell_entry : Int64.ofInt 0x4091b0 = denseTargetcell := by
   have h := chunk052_addrOf' 0 (by decide)
   rw [c52a0] at h
   rw [denseTargetcell, show (8974 : Nat) = 8974 + 0 from rfl, ← h]
@@ -1728,7 +1728,8 @@ theorem maketargetcell_of_targetcell
     (htc : ∀ {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64)
       (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)
       (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64),
-      targetcellContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
+      targetcellContractAt (Int64.ofInt targetcellA) rows g gw lab ptn labv ptnv level tcLevel
+        hint M dnSz dn R ra)
     {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64) (lab ptn : BitVec 64)
     (labv ptnv : Array Nat) (level tcLevel : Nat) (dg hint : Int) (tcell : BitVec 64)
     (tw : Nat → BitVec 64) (psz ppos : BitVec 64) (sz pos : Int) (M : Nat) (dnSz dn : Int)
@@ -1766,7 +1767,7 @@ theorem maketargetcell_of_targetcell
         (MOwn t.regs.rsp.toBitVec tcLevel dg hint tcell tw psz ppos sz pos M n) R) mtcRet1).romInv
       dense_nautilBit_inRom) ?_ ?_
   · rw [denseImage_exe]
-    exact eventually_weaken _ _ _ _ (fun _ ⟨h1, h2⟩ => ⟨h1.trans targetcellA_entry, h2⟩)
+    exact eventually_weaken _ _ _ _ (fun _ ⟨h1, h2⟩ => ⟨h1, h2⟩)
       (chunk033_eventually (@chunk033_seg1 chunk033_WF n t ra rows g gw lab ptn labv ptnv level
         tcLevel dg hint tcell tw psz ppos sz pos M dnSz dn R hcall hrdi hrsi hrdx hrcx hr8 hr9 hab1
         hab2 hb.levlt hb.tclt))

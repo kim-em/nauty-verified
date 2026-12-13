@@ -18,7 +18,8 @@ contracts are the dense ones, in the shape of their theorems:
   `dense_testcanlab_spec`, `dense_updatecan_spec`, `dense_cheapautom_spec` over an entry;
 * `refine`/`refine1`: `RefineC.RefineContract` at `refineA`/`refine1A` with their stack depths
   `dR`/`dR1` (parameters until those contracts land);
-* `targetcell`: `NautyState.targetcellContract` (its entry is `denseTargetcell`);
+* `targetcell`: `NautyState.targetcellContractAt` at `targetcellA` (gcc's `targetcell`,
+  `denseTargetcell`, is at `0x4091b0`, `entry_targetcell`);
 * the user hook `userautomproc` (`emit_generator`): the parameter `UA`, a contract statement.
 
 `DispatchBundle UA dR dR1` collects them; `denseDispatch` proves it from the committed dense
@@ -119,7 +120,7 @@ def CheapautomC (entry : Int64) (ptn : Array Nat) (level n : Nat) (p : BitVec 64
 
 /-- **The dispatch bundle** (dense): the contracts of the procedures the search calls through
 nauty.c's dispatch slots, each at the entry its slot holds (`bssOf`: `isautomA`, …;
-`targetcellContract` is at `denseTargetcell`, `entry_targetcell`), for every argument. `refine`
+`targetcellContractAt` at `targetcellA`), for every argument. `refine`
 and `refine1` need `dR`/`dR1` bytes of stack; `UA` is the contract of the user hook
 `userautomproc` (`emit_generator`). -/
 structure DispatchBundle (UA : Prop) (dR dR1 : Nat) : Prop where
@@ -140,7 +141,8 @@ structure DispatchBundle (UA : Prop) (dR dR1 : Nat) : Prop where
   cheapautom : ∀ ptn level n p R ra, CheapautomC (Int64.ofInt cheapautomA) ptn level n p R ra
   targetcell : ∀ {n : Nat} (rows : Array (VSet n)) g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra,
-    targetcellContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
+    targetcellContractAt (Int64.ofInt targetcellA) rows g gw lab ptn labv ptnv level tcLevel hint
+      M dnSz dn R ra
   userautom : UA
 
 /-! ## The slots' values are the contracts' entries -/
@@ -164,7 +166,7 @@ theorem entry_cheapautom : denseCheapautom = Int64.ofInt cheapautomA := by
   rw [denseCheapautom, ← chunk050_addrOf' 0 (by decide)]
   letI := chunk050_layout; decide
 
-theorem entry_targetcell : denseTargetcell = Int64.ofInt targetcellA := by
+theorem entry_targetcell : denseTargetcell = Int64.ofInt 0x4091b0 := by
   rw [denseTargetcell, ← chunk052_addrOf' 0 (by decide)]
   letI := chunk052_layout; decide
 
@@ -187,7 +189,8 @@ theorem denseDispatch {UA : Prop} {dR dR1 : Nat}
         pcode lab ptn active numcells dnSz dn R ra)
     (htarget : ∀ {n : Nat} (rows : Array (VSet n)) g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra,
-      targetcellContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
+      targetcellContractAt (Int64.ofInt targetcellA) rows g gw lab ptn labv ptnv level tcLevel
+        hint M dnSz dn R ra)
     (hua : UA) : DispatchBundle UA dR dR1 where
   isautom rows g gw pp perm M R ra := by
     rw [← entry_isautom]; exact dense_isautom_spec rows g gw pp perm M R ra

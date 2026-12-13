@@ -11,7 +11,8 @@ import Track4.Fn.T3Refine.Contract
 `testcanlab`, `updatecan` and `cheapautom`. Here its remaining hypotheses are discharged:
 `refine` from track 3's `dense_t3_refine_spec` (`t3_refine` at 0x4098c0, falling back to `dense_refine_spec`'s old refine) and `refine1` from `dense_refine1_spec` at the stack depth
 `dispatchDepth = 280`, which both satisfy (`280 ≤ d` and `248 ≤ d`), and `targetcell` from
-`dense_targetcell_spec`. The only parameter left is the user hook's contract `UA`.
+`dense_targetcellA_spec` (`Fn/Targetcell.lean`, the routine at the slot `targetcellA`). The only
+parameter left is the user hook's contract `UA`.
 -/
 
 namespace Track4.Dispatch
@@ -50,7 +51,7 @@ theorem denseDispatchFull {UA : Prop} (hua : UA) :
       exact Track4.Fn.Refine1.dense_refine1_spec _ (by decide) ctx g gw 1 rfl pl pp level pnc
         pcnt pact pcode lab ptn active numcells dnSz dn R ra)
     (fun rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra =>
-      Track4.Targetcell.dense_targetcell_spec rows g gw lab ptn labv ptnv level tcLevel hint M
+      Track4.Targetcell.dense_targetcellA_spec rows g gw lab ptn labv ptnv level tcLevel hint M
         dnSz dn R ra)
     hua
 
