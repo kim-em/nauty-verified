@@ -85,8 +85,7 @@ theorem lr_lt_nat {a b : Nat} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) :
   simp
 
 theorem lr_le_zero {a : Nat} (ha : a < 2 ^ 63) :
-    Lib.Integers.Int64.cmp .Cle (lr a) (cast_int_long .Signed (ir 0)) = decide (a = 0) := by
-  rw [cast_int_long_ir (by unfold InInt; omega)]
+    Lib.Integers.Int64.cmp .Cle (lr a) (lr ((0 : Nat) : Int)) = decide (a = 0) := by
   show (!Lib.Integers.Int64.lt (lr ((0 : Nat) : Int)) (lr a)) = _
   rw [lr_lt_nat (by omega) ha]
   by_cases h : a = 0 <;> simp [h] <;> omega
@@ -120,20 +119,17 @@ theorem lr_digit (V : Int) (b : Nat) (hb : b < 256) :
 theorem lr_neg (V : Int) : Lib.Integers.Int64.sub (Lib.Integers.Int64.repr (zOfInt 0)) (lr V) = lr (-V) := by
   rw [show Lib.Integers.Int64.repr (zOfInt 0) = lr 0 from rfl, lrI_sub, Int.zero_sub]
 
-theorem byte_eq {b n : Nat} (hb : b < 256) (hn : n < 256) :
-    Lib.Integers.Int.eq (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide (b = n) := by
-  rw [show Lib.Integers.Int.repr (zOfInt n) = ir n from rfl, ir_eq (by unfold InInt; omega) (by unfold InInt; omega)]
-  exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
+theorem byte_eq {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.eq (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide ((b : Int) = n) :=
+  ir_eq (by unfold InInt; omega) (by unfold InInt; omega)
 
-theorem byte_lt {b n : Nat} (hb : b < 256) (hn : n < 256) :
-    Lib.Integers.Int.lt (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide (b < n) := by
-  rw [show Lib.Integers.Int.repr (zOfInt n) = ir n from rfl, ir_lt (by unfold InInt; omega) (by unfold InInt; omega)]
-  simp
+theorem byte_lt {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.lt (ir b) (Lib.Integers.Int.repr (zOfInt n)) = decide ((b : Int) < n) :=
+  ir_lt (by unfold InInt; omega) (by unfold InInt; omega)
 
-theorem byte_gt {b n : Nat} (hb : b < 256) (hn : n < 256) :
-    Lib.Integers.Int.lt (Lib.Integers.Int.repr (zOfInt n)) (ir b) = decide (n < b) := by
-  rw [show Lib.Integers.Int.repr (zOfInt n) = ir n from rfl, ir_lt (by unfold InInt; omega) (by unfold InInt; omega)]
-  simp
+theorem byte_gt {b : Nat} {n : Int} (hb : b < 256) (h0 : 0 ≤ n) (hn : n < 256) :
+    Lib.Integers.Int.lt (Lib.Integers.Int.repr (zOfInt n)) (ir b) = decide (n < (b : Int)) :=
+  ir_lt (by unfold InInt; omega) (by unfold InInt; omega)
 
 /-- `(unsigned int)(c - '0') > 9U`. -/
 theorem not_digit_ltu {b : Nat} (hb : b < 256) :
