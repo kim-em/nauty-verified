@@ -37,12 +37,25 @@ abbrev skip : statement :=
   .Sloop (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))
     (sk (.Sifthenelse (.Ebinop .Ogt (ptnAt (tv id.i)) (tv id.level) tint) .Sskip .Sbreak))
 
+/-- `i + 1 + k - n`: vertices seen minus cells seen. -/
+abbrev gap : expr :=
+  .Ebinop .Osub (.Ebinop .Oadd (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint) (tv id.k) tint) (tv id.n) tint
+
+/-- `if (gap > nnt + 1 && gap > 4) return FALSE;` -/
+abbrev exit : statement :=
+  .Ssequence
+    (sk (.Sifthenelse (.Ebinop .Ogt gap (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint) tint)
+      (sk (.Sset id.t1 (.Ecast (.Ebinop .Ogt gap (ci 4 tint) tint) tbool)))
+      (.Sset id.t1 (ci 0 tint))))
+    (.Sifthenelse (tv id.t1) (sk (.Sreturn (some (ci 0 tint)))) .Sskip)
+
 /-- The body of the loop over cells. -/
 abbrev cellBody : statement :=
   .Ssequence (sk (.Sset id.k (.Ebinop .Osub (tv id.k) (ci 1 tint) tint)))
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Ogt (ptnAt (tv id.i)) (tv id.level) tint)
-        (.Ssequence (sk (.Sset id.nnt (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint))) skip)
+        (.Ssequence (sk (.Sset id.nnt (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint)))
+          (.Ssequence skip exit))
         .Sskip))
       (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint))))
 
@@ -57,9 +70,9 @@ abbrev loop : statement :=
 abbrev ret : statement :=
   .Ssequence
     (sk (.Sifthenelse (.Ebinop .Ole (tv id.k) (.Ebinop .Oadd (tv id.nnt) (ci 1 tint) tint) tint)
-      (.Sset id.t1 (ci 1 tint))
-      (sk (.Sset id.t1 (.Ecast (.Ebinop .Ole (tv id.k) (ci 4 tint) tint) tbool)))))
-    (.Sreturn (some (tv id.t1)))
+      (.Sset id.t2 (ci 1 tint))
+      (sk (.Sset id.t2 (.Ecast (.Ebinop .Ole (tv id.k) (ci 4 tint) tint) tbool)))))
+    (.Sreturn (some (tv id.t2)))
 
 abbrev body : statement :=
   .Ssequence (sk (.Sifthenelse (tv id.digraph) (sk (.Sreturn (some (ci 0 tint)))) .Sskip))
