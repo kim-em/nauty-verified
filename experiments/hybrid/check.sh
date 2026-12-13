@@ -12,7 +12,7 @@ cd "$root"
 "$root/scripts/build_binary.sh" "$c4l" "$compcert" "$out/original" --check
 "$root/scripts/build_binary.sh" "$c4l" "$compcert" "$out/sparse-original" --sparse --check
 mkdir -p "$out/external"
-lake build NautyVerified.Statement.Final NautyVerified.Statement.SparseFinal NautyVerified.Logic.Footprint NautyVerified.Logic.SameContents NautyVerified.Build.SparseBackendRun NautyVerified.Proofs.Nextelement.Satisfies NautyVerified.Proofs.Sparse.RefineSg.Spec nvDenseBench
+lake build NautyVerified.Statement.Final NautyVerified.Statement.SparseFinal NautyVerified.Logic.Footprint NautyVerified.Logic.SameContents NautyVerified.Build.SparseBackendRun NautyVerified.Proofs.Nextelement.Satisfies NautyVerified.Proofs.Sparse.RefineSg.Spec NautyVerified.Proofs.Sparse.RefineSg.C.Step nvDenseBench
 # Export both externalized compiler outputs. The exporters import the
 # externalized program modules, which are compiled here first.
 json_work=$(mktemp -d)
