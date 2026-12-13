@@ -72,3 +72,53 @@ So ALL instructions of init_sg are done. REMAINING (glue only, no kstep):
       [zalloc(4 nde) -> s37 -> fin]; finally SysV.Ret 56 .. -> the InitSgC post: CanonSgAt c cl (blank) 0 with
       cl = ⟨pv, pd, pe or 0⟩, nde field = G.neighbors.size, nv = n, lens = (n, n, nde or 0, 0), CanonRowsI at sr=0
       trivial; SgBounds from zalloc posts; HeapS ↔ Track4.Sp.Heap (should be rfl).
+=== spTgtB handoff (2026-12-13, near context limit) ===
+Scratch: ~/track4-scratch/spTgt (all built: InitSg, TargetcellSg.Frame, TargetcellSg.Front oleans).
+  Fast check: cd ~/track4-scratch/spTgt; lake env lean <proof>/Track4/Sp/Fn/TargetcellSg/<F>.lean
+  Chunk-052 directive index table (label/instr per index): ~/track4-scratch/spTgt/idx052.txt
+  (made by ~/track4-scratch/spTgt/tools/idx.py from Sparse/Code06.lean).
+TASK 1 DONE: Sp/Fn/InitSg.lean: sparse_init_sg_spec : InitSgC (Int64.ofInt initSgA) G sg L pgo c pco pl pp
+  pact popt pst M R ra, axioms clean. (Edit to committed part: s37's hp weakened `p < 2^47` -> `p ≤ 2^47`.)
+TASK 2 (targetcell_sg) PARTIAL. TargetcellSgC / TArgsS NOT changed.
+ Sp/Fn/TargetcellSg/Frame.lean (namespace Track4.Sp.Fn.TargetcellSg): Loc r bs (72 B at r-120),
+   TFr r bs vs ra A := Owned 32 (r-152) ⋆ (Loc ⋆ (Saved r vs ⋆ (RetCell ra r ⋆ A))) (Saved/SavedOk from
+   Track4.NautyState); reserve152, entry_mem, ret_mem, saved_load/store, ret_load, TFr.pull;
+   HintOK, targetcell_hint/best/scan (Sparse.targetcell), find_range.
+ Sp/Fn/TargetcellSg/Front.lean: A k := chunk052 addrOf k (local chunk052_layout);
+   push_spec: A0 -> A10 (rdi=t.rdi, r13=t.rsi(lab), r12=t.rdx(ptn), edx=ecx(level), r8 same, rsp=r-120);
+   exit0_spec (A269 L409998, eax=0), exitv_spec (A35 L409675, rax kept): post pc=ra ∧ SysV.Ret 152 Ar ra t ∧ ..;
+   targs_part, ptn_load; ScanDone; scan_loop (A32 L40966f); structure FAt (rsp,df,bsLen,saved,mem,rdi,r13,
+   r12,rdx,r8) + FAt.partOk; TFin; scan_start (A21: xor/test ebx/jg; jmp idx25 unreached by n>0);
+   FrontPost (TFin targetcell ∨ (pc = A53 ∧ FAt ∧ ebx = n ∧ targetcell = bestcell)); from18 (A18 L409649).
+ NEXT (port of dense Fn/Targetcell.lean at49/at18/front_spec, lines 591-840, registers: hint eax, n ebx,
+   ptn r12, level edx, rsi = 4*hint):
+   front: A10: idx10 mov eax,[rsp+0x80] (ArgInt (r+8) hint, use Track4.Targetcell.arg_load / StackInt.load);
+   11 mov ebx,[rsp+0x90] (n); 12 test; 13 js L409649(18) -> from18; 14 movslq rcx; 15 lea rsi=4rcx;
+   16 cmp [r12+4rcx],edx; 17 jg L409688(45) else 18. At 45: 46 test eax; 47 je L409998(269) (hint=0:
+   exit0_spec, HintOK via Or.inl); 48 cmp [r12+rsi-4],edx; 49 jle L409675(35) (exitv_spec, HintOK);
+   50 cmp edx,r8d; 51 jg L40964e(21) -> scan_start; 52 nop; 53 L4096a0 -> bestcell (FrontPost.inr).
+ THEN bestcell_sg from A53 (0x4096a0..0x409993) + the contract. Plan (see disassembly ~/track4-scratch/lead/sparse.dis):
+   54-60: rbp=sext n; spill sg->v,d,e to locals 0x10,0x18,0x20 (rsp-rel); DYNALLOC1 x4 on nausparse statics
+   (work1 0x4343f0/f8, work2 e0/e8, work3 d0/d8, work4 c0/c8): `cmp sz,rbp; jbe skip; test sz; jne free-path;
+   sz:=n; call nauty_zalloc(4n) (A70 etc.); test rax; je alloc_error(L4099e1)` -- alloc_error unreached by
+   sparse_nauty_zalloc_cells' 0<p; free paths (0x409a0d/26/3f, 0x4099f7) call free (Sp/Fn/Free.lean) then
+   zalloc; use InitSg.call_zalloc pattern (ProcSpec.call + lift via chunk052_eventually', sparseImage_exe).
+   NB the whole function must then be a Proc-level ProcSpec (zalloc is a ProcSpec): lift step1 segments with
+   `lift (by rw [sparseImage_exe]; exact chunk052_eventually' h)` as InitSg.seg.
+   HITS (work3) is HitsAt (persistent, values < 2^31): on reallocation zalloc gives zeros; memset (0x409843..6b,
+   memset(work4,0,4nnt), memset(work3,0,4nnt)) zeroes the first nnt entries; afterwards all of 0..nnt-1 are 0
+   again (count_fold) and entries >= nnt untouched -> HitsAt restored. During the loops hits[k] <= row length
+   <= n < 2^30 (Hex.SparseGraph rows strictly sorted => degree <= n), so the signed `test edi; jle` /
+   `cmp (r15,rax,4),edi; jge` compares are exact.
+   Overlap check idx ~0x409831/0x40983d (`cmp rax,r9; jae; ...; jb L409a58`): L409a58 (scalar zero loop)
+   is unreached when work3/work4 blocks are disjoint with no wrap (both >= 4nnt bytes, from separation
+   of HitsAt/DynBlock cells): prove `work3+4nnt <= work4 ∨ work4+4nnt <= work3` from disjoint footprints.
+   Cell scan 0x4097d0..0x409805 = Bestcell.Model.cellRun/cellStep (work1 = starts at r8, SIZE at r15 =
+   work1 + 4*(n/2) [sar of n], work2 = nntcell at rbp); nnt=0 -> 0x4099f0 returns n... careful: eax:=ebx=n
+   then L409675 (model: starts.isEmpty -> n). Join loops 0x4098b0..0x409934 = Model.joins/hitStep/countStep
+   over row(v) with v=lab[start]; work4 = COUNT; argmax 0x409949..0x409982 = Model.argStep / choose_arg;
+   result eax = work1[best] (r8 = work1 + 4*best). Use bestcell_eq (Model) and Cells.Good/good_start/
+   good_single/good_nontriv, hit_fold, count_fold, joins_zero, zero_pick.
+ Unreached sites so far discharged: idx 25 (`jmp L409675` when n <= 0) in scan_start by TBounds.n0.
+ Remaining unreached to discharge: alloc_error (4 sites, 0x4096f9/0x40973a/0x40977b/0x4099db), L409a58
+   scalar path (or prove it too), the frees only when sz>0 (they ARE reachable: prove via free contract).
