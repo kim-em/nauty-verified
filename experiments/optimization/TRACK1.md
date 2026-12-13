@@ -2236,3 +2236,52 @@ records as events. Those buffers behave as ordinary memory shared with `read(2)`
 
 `nv_io.c` was already in the verified part before this change, as was the grammar
 (`InputText`, unchanged).
+
+## Round after blk
+
+### Profile at blk, with gcc
+
+One pass over the corpus, Mcycles, from `counters/profile.py` (`.lake/blk/prof-gcc-blk-*.log`).
+The gcc builds are `gcc -O2` of the same sources, made by `.lake/gcc/build2.sh` into
+`.lake/gcc/{dense,sparse}-blk`. Their output matches blk on 214 of 214 inputs. gcc inlines
+the static helpers into their callers.
+
+| Dense | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 26666 | 24066 (CompCert 1.108×) |
+| refine + refine_trivial | 18972 | 17757 |
+| bestcell (gcc: in targetcell) | 2761 | 2184 |
+| isautom | 2993 | 2470 |
+| nv_read + nv_put + nv_put_ints | 652 | 529 |
+
+| Sparse | CompCert | gcc |
+| --- | ---: | ---: |
+| total | 8462 | 7113 (CompCert 1.190×) |
+| refine_sg + hits + trivhits + sortints | 5464 | 4516 |
+| bestcell_sg + count + targetcell_sg | 1069 | 975 |
+| nv_put_ints + nv_read_ints | 837 | 719 |
+| isautom_sg | 333 | 280 |
+
+### Candidates measured and not taken
+
+Compared with the blk guards. Every build's output was identical to blk on all 214 inputs.
+Ratios are blk / candidate, total / paired geomean.
+
+| Candidate | Change | Rounds | Cycles |
+| --- | --- | --- | --- |
+| p1 | nv_put_ints: 32-bit, branch-free length (nine compares) | 5 | 0.972 / 0.963 |
+| p2 | nv_put_ints: 32-bit, length loop kept | 5 | 1.000 / 1.001 |
+| p3 | p2, two digits per step (`/100`) | 5 | 0.998 / 1.000 |
+| hc3, hc5, hc6 | refine_sg: sort/scan threshold `n >> 4` becomes 3, 5, 6 | 3 | 0.994, 0.981, 0.943 |
+| ia1 | isautom: halving search as single-assignment ifs (cmov) | 3 | 0.908 / 0.939 (dense) |
+| rh1 | refine_sg_hits: `long j, k` (fewer sign extensions) | 3 | 0.996 / 1.007 |
+
+- The branchy searches predict well. Turning them into cmov chains lengthens the dependency
+  chain and loses.
+- In nv_put_ints, the multiply chain is not the bottleneck.
+- The current sort/scan threshold is the best of those tried.
+- Earlier rounds already covered inlining and the trio passes, the allocator heuristic, and
+  the refine and refine_sg loop rewrites.
+- What remains of the gap is code generation: no LICM, spilled loop invariants, and sign
+  extensions and address recomputation in the hot loops. No source change measured here
+  comes near 1.02.
