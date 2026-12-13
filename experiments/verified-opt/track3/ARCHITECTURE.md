@@ -101,6 +101,11 @@ review artifact of each iteration.
   disagreements, whole and per chunk.
 - `gen_dense.py` regenerates L0. Chunks 0..53 come out textually identical, and chunk 54 is F.
 - File pieces keep their names because the offsets are unchanged.
+- **Proved.** `Track4.Final.dense_elf_correct` holds about these bytes, with no proof edits.
+  `check_trust.sh` passes: 30866 constants, axioms `propext`, `Classical.choice` and
+  `Quot.sound`, and `denseElf` hashes to `receipt.json`'s `f4234e15…`.
+- All 149 outputs are byte-identical to track 4's.
+- The ELF is at `.lake/verified-opt/track3/frames/f4234e15/dense`.
 
 ## 3. How proofs survive edits
 
@@ -155,8 +160,9 @@ Per iteration:
 - `gen_dense.py`: under 1 s.
 - `lake build Track4.Final.Dense`: everything imports `Track4.Dense.All`, so every Track4
   module rebuilds.
-  - Measured on iteration 0's ELF (log `~/track3-scratch/logs/rebuild0.log`): **TBD wall,
-    TBD CPU-hours** on this 192-core host at load 60–80.
+  - Measured on iteration 0's ELF (log `~/track3-scratch/logs/rebuild0.log`): **64 min wall,
+    7.8 CPU-hours over the 449 rebuilt modules**, on this 192-core host at load 80–145. Every
+    proof replayed with no edit.
   - Track 4's clean-checkout build took 64 min wall and 8.4 CPU-hours over the modules.
   - The critical path is the othernode0 RIP/address `decide` files (`Othernode/Rip*`,
     `LeafAutoB*`), at 20–27 min each.
@@ -259,5 +265,5 @@ Unchanged from track 4 (`track4/TRUST.md`); `track3/TRUST.md` will restate it fo
   track 4's module tree stays in `experiments/verified-opt/track4/proof` on this branch, which
   avoids moving 3000 modules. `track3/receipt.json` and `track3/check_trust.sh` identify the
   track-3 ELF. A `Track3.dense_elf_correct` alias is cheap, if wanted.
-- **Frame 0 of track 3.** Iteration 0 (`f4234e15…`) runs the same instructions as track 4.
-  I report it once its rebuild and trust check pass, as the baseline of track 3's line.
+- **Frame 0 of track 3.** Iteration 0 (`f4234e15…`) is proved and runs the same instructions
+  as track 4. It is the baseline of track 3's line; measure it, or count it as track 4's frame.
