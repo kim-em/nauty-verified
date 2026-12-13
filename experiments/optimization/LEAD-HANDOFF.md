@@ -34,8 +34,12 @@ Written by the track-1 lead at the coordinator's request (context budget), on br
   - Harness proofs: `Proofs/Harness/*` (dense `main_ok`) and `Proofs/SparseHarness/*`
     (`sparse_main_ok`).
   - C units now live in `c/harness/{nv_io,dense_main,sparse_main,io_stdio}.c`.
-  - New identifiers shift the candidate keys beyond denseStock. Pinning a key table is an open
-    question for the user.
+  - Key-table pinning is deferred, as agreed with the coordinator.
+    - Why it costs: an extending link sets `fresh = baseKeys + 1` (Link.lean, trusted). Extending
+      `denseStock` therefore renumbers every function's SimplExpr temporaries, which
+      regenerates every snapshot and certificate.
+    - When to do it: only alongside a change that regenerates everything anyway.
+    - Meanwhile, keep the harness units first in `c_link`, so a candidate's new keys come last.
   - Next: continue the gap list below.
 - Lesson: never run two sub-agents' builds in one tree while one has uncommitted changes in
   shared modules. Use a separate worktree, or keep the work in progress off the shared tree.
