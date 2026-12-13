@@ -237,7 +237,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
   obtain ⟨aw', hm'⟩ := hP.mem
   exact hQ le' m' ⟨aw', hm', hP.tmp,
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
-      maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep
+      maxpos := hP.maxpos, code := hP.code }⟩ (hP.unch.mono fun _ h => L.writesC_writes h) hP.keep
 
 /-- The arguments of `refine_trivial`. -/
 def trivialArgs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=

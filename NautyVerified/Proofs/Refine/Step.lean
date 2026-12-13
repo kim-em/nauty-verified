@@ -11,8 +11,9 @@ import NautyVerified.Proofs.Refine.CellList
 `wp_step`: `DELELEMENT(active, split1)`, `split2` the end of `split1`'s cell,
 `longcode = MASH(longcode, split1 + split2)`, then the trivial or nontrivial
 pass, computes HexGraphIso's `refineStep`. The passes enter as hypotheses
-(`TrivialPass`, `NontrivialPass`), proved in `Refine/Trivial.lean` and
-`Refine/Nontrivial.lean`.
+(`TrivialPass`, `NontrivialPass`), proved in `Refine/TrivialList.lean` and
+`Refine/CellsCall.lean`. `refine`'s loop keeps `RX`: `count` holds the list of cells, and
+the work arrays hold `int`s.
 -/
 
 namespace NautyVerified.Proofs.Refine
@@ -110,15 +111,57 @@ theorem dec_eq {x : val} (h : 0 < dec x) : x = .Vint (ir (dec x : Int)) ∧ dec 
     · rw [if_neg h0] at h; omega
   | _ => simp [dec] at h
 
-/-- `refine`'s `count` array holds the list of cells (`Refine/CellList.lean`) for `st`'s
-partition. -/
+/-- Every entry is an `int` (`refine_cells` reads all of `count` as bytes). -/
+def IntArr (v : Nat → val) : Prop := ∀ j, ∃ i : Lib.Integers.int, v j = .Vint i
+
+theorem IntArr.upd {v : Nat → val} (h : IntArr v) (c : Nat) (i : Lib.Integers.int) :
+    IntArr (upd v c (.Vint i)) := fun j => by
+  unfold NautyVerified.Logic.upd
+  split
+  · exact ⟨i, rfl⟩
+  · exact h j
+
+theorem IntArr.ints (f : Nat → Lib.Integers.int) : IntArr (fun j => .Vint (f j)) := fun j => ⟨f j, rfl⟩
+
+/-- An `IntArr` as an array of `int`s. -/
+theorem IntArr.arr {m : mem} {b : block} {base : Int} {v : Nat → val} {k : Nat} (h : IntArr v)
+    (ha : ArrayAt m .Mint32 b base v k) :
+    ∃ c : Nat → Lib.Integers.int, ArrayAt m .Mint32 b base (fun i => .Vint (c i)) k ∧
+      ∀ j, v j = .Vint (c j) :=
+  ⟨fun j => Classical.choose (h j), ha.congr fun i _ => Classical.choose_spec (h i),
+    fun j => Classical.choose_spec (h j)⟩
+
+theorem dec_vint (c : Lib.Integers.int) : dec (.Vint c) = (bv32 c).toInt.toNat := by
+  simp only [dec]
+  split
+  · rfl
+  · rename_i h; rw [Int.toNat_of_nonpos (by omega)]
+
+/-- `refine`'s `count` array holds `int`s, and the list of cells (`Refine/CellList.lean`) for
+`st`'s partition. -/
 def CntList {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop :=
-  ∃ v, ArrayAt m .Mint32 L.bc L.cb v n ∧ CellList.ListOk (fun j => dec (v j)) st.ptn L.level n
+  ∃ v, ArrayAt m .Mint32 L.bc L.cb v n ∧ IntArr v ∧
+    CellList.ListOk (fun j => dec (v j)) st.ptn L.level n
 
 theorem cntList_xok {n : Nat} {L : Loc} (hok : Ok n L) : XOk (n := n) L (CntList L) :=
-  ⟨fun ⟨v, hv, hl⟩ hu hp => ⟨v, hv.unch hu (by
+  ⟨fun ⟨v, hv, hi, hl⟩ hu hp => ⟨v, hv.unch hu (by
     have d := hok.distinct
-    exact pw_ne d 4 5 (by decide) (by simp [Loc.blocks])), by rw [hp]; exact hl⟩⟩
+    exact pw_ne d 4 5 (by decide) (by simp [Loc.blocks])), hi, by rw [hp]; exact hl⟩⟩
+
+/-- What `refine`'s call of `refine_cells` needs besides `Mem`: the work arrays
+`count`, `workperm` and `bucket` hold `int`s (`refine` zeroes them on entry, and
+its passes store only `int`s in them), and `nv_cells_arg` is writable. -/
+def Plain (n : Nat) (L : Loc) (m : mem) : Prop :=
+  (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n) ∧
+  (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bW 0 (fun i => .Vint (v i)) n) ∧
+  (∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bB 0 (fun i => .Vint (v i)) (n + 2)) ∧
+  CellsOk m
+
+theorem Plain.unch {n : Nat} {L : Loc} {m m' : mem} {S : block → Prop} (h : Plain n L m)
+    (hu : Unch m m' S) (hc : ¬ S L.bc) (hW : ¬ S L.bW) (hB : ¬ S L.bB)
+    (hN : ¬ S Block.nvCellsArg) : Plain n L m' := by
+  obtain ⟨⟨c, hc'⟩, ⟨w, hw'⟩, ⟨b, hb'⟩, hC⟩ := h
+  exact ⟨⟨c, hc'.unch hu hc⟩, ⟨w, hw'.unch hu hW⟩, ⟨b, hb'.unch hu hB⟩, hC.unch hu hN⟩
 
 /-- The trivial-splitter pass, as `Refine/Trivial.lean` proves it. -/
 def TrivialPass (xi : ExternalCalls) : Prop :=
@@ -128,22 +171,23 @@ def TrivialPass (xi : ExternalCalls) : Prop :=
     st.numcells < n → PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     CntList L m st →
     (∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
-      CntList L m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writes → Alloc.KeepA m m' →
+      CntList L m' (refineTrivial ctx L.level split1 st) → Unch m m' L.writesC → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') →
     Wp xi ge dense.fn.refine trivial Q empty_env le m
 
-/-- The nontrivial-splitter pass, as `Refine/Nontrivial.lean` proves it. -/
+/-- The nontrivial-splitter pass, as `Refine/CellsCall.lean` proves it. -/
 def NontrivialPass (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 split2 : Nat},
-    Ok n L → L.M ≤ L.capS → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.numcells < n →
+    Ok n L → L.M ≤ L.capS → Mem m L ctx st aw → Plain n L m → Tmp le L st → StInv n L st →
+    st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) →
     PTree.get dense.id.split2 le = some (.Vint (ir split2)) →
     split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n →
     CntList L m st →
-    (∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) →
+    (∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
       CntList L m' (refineNontrivial ctx L.level split1 split2 st) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
+      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
     Wp xi ge dense.fn.refine nontrivial Q empty_env le m
 
 theorem pickSplit_mem {n : Nat} {active : VSet n} {hint s : Nat}
@@ -217,7 +261,7 @@ def NontrivialPassAt (xi : ExternalCalls) (f : function) (ntr : statement) {n : 
     split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n → X m st →
     (∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) →
       X m' (refineNontrivial ctx L.level split1 split2 st) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
+      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
     Wp xi ge f ntr Q empty_env le m
 
 /-- One iteration in dialect `D`: HexGraphIso's `refineStep` for the chosen `split1`. -/
@@ -231,7 +275,7 @@ theorem wp_iterG {D : Dialect} (hD : D.Sem) {f : function} {tr ntr : statement} 
     (hps : pickSplit st.active st.hint = some s)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir s)))
     (hQ : ∀ le' m', Done le' m' L ctx (refineStep ctx L.level s st) →
-      X m' (refineStep ctx L.level s st) → Unch m m' L.writes → Alloc.KeepA m m' →
+      X m' (refineStep ctx L.level s st) → Unch m m' L.writesN → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') :
     Wp xi ge f (stepG D tr ntr) Q empty_env le m := by
   have hsn : s < n := VSet.mem_lt (pickSplit_mem hps)
@@ -284,9 +328,10 @@ theorem wp_iterG {D : Dialect} (hD : D.Sem) {f : function} {tr ntr : statement} 
     rw [temps_gso _ _ (by decide)]; exact hs2
   have hx2 : X m1 st2 := hX.act hx hu1 rfl
   have hQ' : ∀ le' m', Done le' m' L ctx (refineStep ctx L.level s st) →
-      X m' (refineStep ctx L.level s st) → Unch m1 m' L.writes →
+      X m' (refineStep ctx L.level s st) → Unch m1 m' L.writesN →
       Alloc.KeepA m1 m' → Q.normal E0 empty_env le' m' := fun le' m' hd hx' hu hk =>
-    hQ le' m' hd hx' ((hu1.mono fun z hz => .inr (.inr (.inr (.inr (.inl hz))))).trans hu) (hk1.trans hk)
+    hQ le' m' hd hx' ((hu1.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
+      (hk1.trans hk)
   dsimp only
   wp_step; wp_step
   apply wp_if_eval
@@ -298,28 +343,79 @@ theorem wp_iterG {D : Dialect} (hD : D.Sem) {f : function} {tr ntr : statement} 
     have : refineStep ctx L.level s st = refineTrivial ctx L.level s st2 := by
       simp only [refineStep]; rw [ite_eq_left (by simp [en, ← hse])]
     refine hT hm2 ht3 hi2 (mash_lt _ _) hnc hs1'' hsn hx2 fun le' m' hd hx' hu hk =>
-      hQ' le' m' (by rw [this]; exact hd) (by rw [this]; exact hx') hu hk
+      hQ' le' m' (by rw [this]; exact hd) (by rw [this]; exact hx') (hu.mono fun _ h => .inl h) hk
   · rw [ite_eq_right (by simp; omega)]
     have : refineStep ctx L.level s st = refineNontrivial ctx L.level s en st2 := by
       simp only [refineStep]; rw [ite_eq_right (by simpa [en] using hse)]
     refine hN hm2 ht3 hi2 hnc hs1'' hs2'' (by omega) rfl hce2 hx2 fun le' m' hd hx' hu hk =>
       hQ' le' m' (by rw [this]; exact hd) (by rw [this]; exact hx') hu hk
 
+/-- `refine`'s loop invariant besides `Done`: `count` holds the list, and the work arrays
+hold `int`s. -/
+def RX {n : Nat} (L : Loc) (m : mem) (st : RefineSt n) : Prop := CntList L m st ∧ Plain n L m
+
+theorem rx_xok {n : Nat} {L : Loc} (hok : Ok n L) : XOk (n := n) L (RX L) := by
+  have d := hok.distinct
+  exact ⟨fun ⟨hc, hp⟩ hu hpt => ⟨(cntList_xok hok).act hc hu hpt,
+    hp.unch hu (pw_ne d 4 5 (by decide) (by simp [Loc.blocks]))
+      (fun e => pw_ne d 5 7 (by decide) (by simp [Loc.blocks]) e.symm)
+      (fun e => pw_ne d 5 9 (by decide) (by simp [Loc.blocks]) e.symm)
+      (fun e => pw_ne d 5 19 (by decide) (by simp [Loc.blocks]) e.symm)⟩⟩
+
+/-- `workperm`, `bucket` and `nv_cells_arg` are none of the trivial pass's blocks. -/
+theorem notWC {n : Nat} {L : Loc} (hok : Ok n L) :
+    ¬ L.writesC L.bW ∧ ¬ L.writesC L.bB ∧ ¬ L.writesC Block.nvCellsArg := by
+  have d := hok.distinct
+  refine ⟨?_, ?_, ?_⟩ <;> rintro ((h | h | h | h) | h)
+  · exact pw_ne d 1 7 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 2 7 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 3 7 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 5 7 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 4 7 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 1 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 2 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 3 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 5 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 4 9 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 1 19 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 2 19 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 3 19 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 5 19 (by decide) (by simp [Loc.blocks]) h.symm
+  · exact pw_ne d 4 19 (by decide) (by simp [Loc.blocks]) h.symm
+
+theorem CntList.ints {n : Nat} {L : Loc} {m : mem} {st : RefineSt n} (h : CntList L m st) :
+    ∃ c : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (c i)) n := by
+  obtain ⟨v, hv, hi, -⟩ := h
+  obtain ⟨c, hc, -⟩ := hi.arr hv
+  exact ⟨c, hc⟩
+
+theorem trivialAt (hT : TrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok : Ok n L) :
+    TrivialPassAt xi dense.fn.refine trivial L ctx (RX L) :=
+  fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx.1 fun le' m' hd hc' hu hk =>
+    hQ le' m' hd ⟨hc', hc'.ints, (hx.2.2.1.elim fun w hw => ⟨w, hw.unch hu (notWC hok).1⟩),
+      (hx.2.2.2.1.elim fun b hb => ⟨b, hb.unch hu (notWC hok).2.1⟩),
+      hx.2.2.2.2.unch hu (notWC hok).2.2⟩
+      (hu.mono fun _ h => L.writesC_writes h) hk
+
+theorem nontrivialAt (hN : NontrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok : Ok n L)
+    (hcS : L.M ≤ L.capS) : NontrivialPassAt xi dense.fn.refine nontrivial L ctx (RX L) :=
+  fun hm ht hi hnc hs1 hs2 h12 he h2n hx hQ =>
+    hN hok hcS hm hx.2 ht hi hnc hs1 hs2 h12 he h2n hx.1 fun le' m' hd hp hc hu hk =>
+      hQ le' m' hd ⟨hc, hp⟩ hu hk
+
 /-- One iteration: HexGraphIso's `refineStep` for the chosen `split1`. -/
 theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {s : Nat} (hok : Ok n L) (hcS : L.M ≤ L.capS)
     (hm : Mem m L ctx st aw)
-    (ht : Tmp le L st) (hi : StInv n L st) (hnc : st.numcells < n) (hx : CntList L m st)
+    (ht : Tmp le L st) (hi : StInv n L st) (hnc : st.numcells < n) (hx : RX L m st)
     (hps : pickSplit st.active st.hint = some s)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir s)))
     (hQ : ∀ le' m', Done le' m' L ctx (refineStep ctx L.level s st) →
-      CntList L m' (refineStep ctx L.level s st) → Unch m m' L.writes → Alloc.KeepA m m' →
+      RX L m' (refineStep ctx L.level s st) → Unch m m' L.writesN → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine step Q empty_env le m :=
-  wp_iterG D0_sem True.intro hok (cntList_xok hok)
-    (fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx hQ)
-    (fun hm ht hi hnc hs1 hs2 h12 he h2n hx hQ => hN hok hcS hm ht hi hnc hs1 hs2 h12 he h2n hx hQ)
+  wp_iterG D0_sem True.intro hok (rx_xok hok) (trivialAt hT hok) (nontrivialAt hN hok hcS)
     hm ht hi hnc hx hps hs1 hQ
 
 /-- The loop state with fuel `F`: memory and temporaries describe `st`, and the
@@ -327,7 +423,7 @@ rest of HexGraphIso's loop from `st` with fuel `F` gives the final result. -/
 def LoopAt {n : Nat} (L : Loc) (ctx : Ctx n) (X : mem → RefineSt n → Prop) (st₀ : RefineSt n)
     (m₀ : mem) (F : Nat) (le : temp_env) (m : mem) : Prop :=
   ∃ st, Done le m L ctx st ∧ X m st ∧ refineFuel st < F ∧
-    refineLoop ctx L.level (4 * n + 8) st₀ = refineLoop ctx L.level F st ∧ Unch m₀ m L.writes ∧
+    refineLoop ctx L.level (4 * n + 8) st₀ = refineLoop ctx L.level F st ∧ Unch m₀ m L.writesN ∧
       Alloc.KeepA m₀ m
 
 /-- The main loop in dialect `D` is HexGraphIso's `refineLoop` with fuel `4n + 8`. -/
@@ -338,7 +434,7 @@ theorem wp_mainLoopG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
     (hMok : D.okM L.M) (hok : Ok n L) (hX : XOk L X) (hT : TrivialPassAt xi f tr L ctx X)
     (hN : NontrivialPassAt xi f ntr L ctx X) (hd : Done le m L ctx st₀) (hx : X m st₀)
     (hQ : ∀ le' m', Done le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
+      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge f (mainLoopG D u0 u1 u2 u3 u4 u5 tr ntr) Q empty_env le m := by
   simp only [mainLoopG]
   refine wp_loop (I := fun F t e le' m' => t = E0 ∧ e = empty_env ∧ LoopAt L ctx X st₀ m F le' m')
@@ -367,13 +463,11 @@ theorem wp_mainLoopG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
 /-- `refine`'s main loop is HexGraphIso's `refineLoop` with fuel `4n + 8`. -/
 theorem wp_mainLoop (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st₀ : RefineSt n} (hok : Ok n L)
-    (hcS : L.M ≤ L.capS) (hd : Done le m L ctx st₀) (hx : CntList L m st₀)
+    (hcS : L.M ≤ L.capS) (hd : Done le m L ctx st₀) (hx : RX L m st₀)
     (hQ : ∀ le' m', Done le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
-      Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
+      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine mainLoop Q empty_env le m :=
-  wp_mainLoopG D0_sem (by decide) True.intro hok (cntList_xok hok)
-    (fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx hQ)
-    (fun hm ht hi hnc hs1 hs2 h12 he h2n hx hQ => hN hok hcS hm ht hi hnc hs1 hs2 h12 he h2n hx hQ)
-    hd hx hQ
+  wp_mainLoopG D0_sem (by decide) True.intro hok (rx_xok hok) (trivialAt hT hok)
+    (nontrivialAt hN hok hcS) hd hx hQ
 
 end NautyVerified.Proofs.Refine

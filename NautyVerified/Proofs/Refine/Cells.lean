@@ -1,7 +1,8 @@
 import NautyVerified.Proofs.Refine.CellsCall
 import NautyVerified.Proofs.Refine.Fn
-import NautyVerified.Proofs.Refine.TrivialCall
+import NautyVerified.Proofs.Refine.TrivialList
 import NautyVerified.Proofs.RefineCells.Hex
+import NautyVerified.Proofs.RefineCells.HexList
 import NautyVerified.Proofs.RefineCells.Satisfies
 
 /-!
@@ -9,7 +10,8 @@ import NautyVerified.Proofs.RefineCells.Satisfies
 
 `wp_nontrivial`: the nontrivial-splitter pass, from `refine_cells`'s
 specification (`refineCells_satisfies`) and the model's facts `run_refineNontrivial` and
-`refineNontrivial_bounds`. `refineFn_refine'`: `refine` is a refinement
+`refineNontrivial_bounds`; the trivial-splitter pass `wp_trivial` is
+`Refine/TrivialList.lean`'s. `refineFn_refine'`: `refine` is a refinement
 procedure for any number of words per set.
 -/
 

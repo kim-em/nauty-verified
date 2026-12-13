@@ -233,6 +233,15 @@ theorem signed_lr' {a : Int} (h1 : -2 ^ 63 ≤ a) (h2 : a < 2 ^ 63) :
 theorem ints_two (f : Nat → Int) : intBytes (f 0) ++ intBytes (f 1) = ints f 2 := by
   simp [RefineCells.ints, List.range_succ]
 
+theorem inInt_bv32 (c : Lib.Integers.int) : InInt (bv32 c).toInt := by
+  have h1 := BitVec.le_toInt (bv32 c)
+  have h2 := BitVec.toInt_lt (x := bv32 c)
+  simp at h1 h2
+  exact ⟨by omega, by omega⟩
+
+/-- The list as the model reads it from `count`'s bytes. -/
+abbrev cntOf (cv : Nat → Lib.Integers.int) : Nat → Nat := fun j => (bv32 (cv j)).toInt.toNat
+
 theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m : mem} {ins : List (List byte)}
@@ -241,9 +250,12 @@ theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
     (hz : ∀ j < L.M, (j < lo ∨ lo + w ≤ j) → bv64 (w2 j) = 0)
-    (hins : ins.map (·.map byteNat) = cellsIns L st aw w2 cv bv wv (ir st.hint) (ir st.maxpos)) :
+    (hins : ins.map (·.map byteNat) = cellsIns L st aw w2 cv bv wv (ir st.hint) (ir st.maxpos))
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n) :
     let st1 : RefineSt n := { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) }
     ∃ s', Corr L.M s' (refineNontrivial ctx L.level split1 split2 st) ∧
+      CellList.ListOk (fun j => (s'.count j).toNat) (refineNontrivial ctx L.level split1 split2 st).ptn
+        L.level n ∧
       RefineCells.spec.run (([.Vptr N Ptrofs.zero] : List val) ++ cellsPtrs L st1 lo w |>.map
         Hybrid.Footprint.view) ins =
         some (.Vlong (lr s'.longcode),
@@ -292,7 +304,7 @@ theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
         show intAt _ 1 = _
         rw [hmh, intAt_ints (by decide) (by have := hi.maxpos; simp; omega)]; simp [st1]
       longcode := rfl }
-  obtain ⟨s', hrun, hc'⟩ := hR (ctx := ctx) (level := L.level) (P := cellsPar n L lo w w2) (s := s)
+  obtain ⟨s', hrun, hc', hlist'⟩ := hR (ctx := ctx) (level := L.level) (P := cellsPar n L lo w w2) (s := s)
     rfl rfl hlev (show 64 * L.M < _ by omega) (by omega)
     (fun v hv => Graph.setRep_congr (hm.graph.rep v hv) fun k hk => by
       simp only [cellsPar] at hk ⊢
@@ -304,7 +316,10 @@ theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
       show wordAt _ _ = _
       rw [wordAt_words (n := L.M) (f := fun i => bv64 (w2 i)) hk]; exact hz k hk hk')
     hw0 hwin hso hnc h12 h2n hcorr
-  refine ⟨s', hc', ?_⟩
+    (CellList.Seg.congr hL (fun j _ hj => by
+      show (intAt _ j).toNat = _
+      rw [intAt_ints hj (inInt_bv32 (cv j))]) fun _ _ _ => rfl)
+  refine ⟨s', hc', hlist', ?_⟩
   simp only [RefineCells.spec, RefineCells.callRun, cellsPtrs, List.cons_append, List.nil_append,
     List.map_cons, List.map_nil, Hybrid.Footprint.view, List.getElem?_cons_succ, List.getElem?_cons_zero]
   rw [hins, signed_ir hlev, signed_ir (show L.M < 2147483648 by omega), signed_ir (show n < 2147483648 by omega),
@@ -553,9 +568,11 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
     (hS : ArrayAt m .Mint64 L.bS 0 (longs w2) L.M) (hC : CellsOk m)
     (hf : FieldsAt m (cellsFields L
       { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
-    (hcert : RefineCells.Cert sg [.Vptr N Ptrofs.zero] m v m') :
+    (hcert : RefineCells.Cert sg [.Vptr N Ptrofs.zero] m v m')
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n) :
     let st' := refineNontrivial ctx L.level split1 split2 st
     v = .Vlong (lr st'.longcode) ∧ (∃ aw', Mem m' L ctx st' aw') ∧ StInv n L st' ∧ Plain n L m' ∧
+      CntList L m' st' ∧
       Mem.load .Mint32 m' N (zOfInt 92) = some (.Vint (ir st'.hint)) ∧
       Mem.load .Mint32 m' N (zOfInt 96) = some (.Vint (ir st'.maxpos)) ∧
       Unch m m' L.writesN ∧ Alloc.KeepA m m' := by
@@ -566,7 +583,8 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
   obtain ⟨ins, hread, hins⟩ := readAll_cells (st := st) hok hm hc hW hB hS
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields]))
-  obtain ⟨s', hcorr, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv) hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hins
+  obtain ⟨s', hcorr, hlist, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv) hR hok
+    hm hi hnc h12 h2n hwsR hwin hw0 hz hins hL
   obtain ⟨m'', hsem, hsame⟩ := hcert
   cases hsem with
   | exec _ _ _ ptrs locs ins' res outs _ _ fetched located disjoint read ran written =>
@@ -623,12 +641,18 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
   refine ⟨by rw [hcorr.longcode], ⟨fun i => Int64.repr (zOfInt (s'.active i).toNat), ?_⟩,
     ⟨bok, bsmall, bnc, bhint, bmax, Nat.lt_trans bcode (by decide)⟩,
     ⟨⟨_, cnt'⟩, ⟨_, wp'⟩, ⟨_, bkt'⟩, fun i hi => hacc _ _ _ (hC i hi)⟩,
+    ⟨_, cnt', IntArr.ints _, hlist.congr_node fun j _ h1 h2 => ?_⟩,
     by rw [lh, hcorr.hint], by rw [lm, hcorr.maxpos], hu, hk⟩
   exact Mem.frameN hok hm hu (hk _) (hk _) (hk _)
     (lab'.congr fun i hi => by rw [hcorr.lab i hi]; rfl)
     (ptn'.congr fun i hi => by rw [hcorr.ptn i hi]; rfl)
     (nc'.congr fun i hi => by rw [hcorr.numcells])
     act' (Graph.setRep_congr hcorr.active fun k _ => (bv64_toNat_repr _).symm) ⟨_, cnt'⟩
+  · show dec (.Vint (ir (s'.count j))) = (s'.count j).toNat
+    generalize s'.count j = x at h1 h2 ⊢
+    obtain ⟨k, rfl⟩ : ∃ k : Nat, x = k := ⟨x.toNat, by omega⟩
+    simp only [Int.toNat_natCast] at h2 ⊢
+    exact dec_ir (by omega)
 
 /-- The call's precondition. -/
 theorem pre_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
@@ -644,15 +668,16 @@ theorem pre_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
     (hB : ArrayAt m .Mint32 L.bB 0 (fun i => .Vint (bv i)) (n + 2))
     (hS : ArrayAt m .Mint64 L.bS 0 (longs w2) L.M) (hC : CellsOk m)
     (hf : FieldsAt m (cellsFields L
-      { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w)) :
+      { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n) :
     RefineCells.Pre [.Vptr N Ptrofs.zero] m := by
   have hn := hok.nlt
   have hMl := hok.Mlt
   obtain ⟨ins, hread, hins⟩ := readAll_cells (st := st) hok hm hc hW hB hS
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields]))
-  obtain ⟨s', _, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv) hR hok hm hi
-    hnc h12 h2n hwsR hwin hw0 hz hins
+  obtain ⟨s', _, _, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv) hR hok hm hi
+    hnc h12 h2n hwsR hwin hw0 hz hins hL
   exact ⟨N, _, _, ins, _, _, rfl, loadFields_cells hf, locate_cells _ _ _ _ (by omega) (by omega),
     cells_distinct hok, hread, hrun, regionsOk_cells hok hm hc hW hB hS hC⟩
 
@@ -740,11 +765,13 @@ theorem wp_cellsCall
     (hf : FieldsAt m (cellsFields L
       { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
     (hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n)
     {st0 : RefineSt n} (ht : Tmp le L st0)
     (hQ : ∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
+      CntList L m' (refineNontrivial ctx L.level split1 split2 st) →
       Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine cellsCall Q empty_env le m := by
-  have hpre := pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf
+  have hpre := pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hL
   obtain ⟨ins, hread, -⟩ := readAll_cells (st := st) hok hm hc hW hB hS
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields]))
@@ -762,8 +789,8 @@ theorem wp_cellsCall
     rfl
   · simp [Genv.find_funct, funct_refineCells]
   rintro t v m' ⟨rfl, hcert⟩
-  obtain ⟨rfl, ⟨aw', hm'⟩, hi', hpl', lh, lm, hu, hk⟩ :=
-    post_cells hR hBd hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert
+  obtain ⟨rfl, ⟨aw', hm'⟩, hi', hpl', hcl', lh, lm, hu, hk⟩ :=
+    post_cells hR hBd hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
   simp only [temps_gss]
@@ -775,7 +802,7 @@ theorem wp_cellsCall
   wp_step; wp_step
   apply wp_set_eval
   rw [eval_field_int field_maxpos (by decide) lm]
-  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hpl' hu hk
+  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hpl' hcl' hu hk
   refine ht.update (fun x hx => ?_) (by
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
     (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
@@ -801,8 +828,10 @@ theorem wp_activeCall
     (hS : ArrayAt m .Mint64 L.bS 0 (longs w2) L.M) (hC : CellsOk m)
     (hf : FieldsAt m (cellsFields L
       { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
+    (hL : CellList.ListOk (cntOf cv) st.ptn L.level n)
     {st0 : RefineSt n} (ht : Tmp le L st0)
     (hQ : ∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
+      CntList L m' (refineNontrivial ctx L.level split1 split2 st) →
       Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine (.Ssequence activeLoop cellsCall) Q empty_env le m := by
   have D := hok.distinct
@@ -824,10 +853,10 @@ theorem wp_activeCall
       ⟨cv0, hcv0.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))⟩
   refine wp_cellsCall hsat hR hBd hok hm5 hi hnc h12 h2n hwsR hwin hw0 hz
     (hc.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))) (hW.unch hu5 aW) (hB.unch hu5 aB)
-    (hS.unch hu5 aS) (hC.unch hu5 aN) (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5
+    (hS.unch hu5 aS) (hC.unch hu5 aN) (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5 hL
     (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
-  intro le' m' hD hpl hu hk
-  exact hQ le' m' hD hpl ((hu5.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
+  intro le' m' hD hpl hcl hu hk
+  exact hQ le' m' hD hpl hcl ((hu5.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
     (hk5.trans hk)
 
 /-- `Mem` survives stores into `nv_cells_arg`. -/
@@ -853,7 +882,7 @@ given `refine_cells`'s specification and the model's two facts. -/
 theorem wp_nontrivial_of
     (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (NautyVerified.Proofs.RefineCells.funSpecB ge))
     (hR : RunHex) (hBd : BoundsHex) : NontrivialPass xi := by
-  intro n Q le m L ctx st aw split1 split2 hok hcS hm hpl ht hi hnc hs1 hs2 h12 hse h2n hQ
+  intro n Q le m L ctx st aw split1 split2 hok hcS hm hpl ht hi hnc hs1 hs2 h12 hse h2n hx hQ
   have d := hok.wd
   have D := hok.distinct
   have hn := hok.nlt
@@ -933,6 +962,12 @@ theorem wp_nontrivial_of
   have ht3 := ht2'.setCode (Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1))
   simp only [seqPost, Post.after, E0_append]
   obtain ⟨⟨cv, hcv⟩, ⟨wv, hwv⟩, ⟨bv, hbv⟩, hC2⟩ := hpl2
+  have hL : CellList.ListOk (cntOf cv) st.ptn L.level n := by
+    obtain ⟨v, hv, -, hl⟩ := hx
+    have hv2 := hv.unch hu12 d.bc_bS
+    exact hl.congr (fun j _ hj => by
+      rw [show v j = .Vint (cv j) from
+        Option.some.inj ((hv2.load j hj).symm.trans (hcv.load j hj)), dec_vint]) fun _ _ _ => rfl
   refine wp_cellsArgs ht3 (by rw [temps_gso _ _ (by decide)]; exact hlo)
     (by rw [temps_gso _ _ (by decide)]; exact hwn) hwsp2 hBp hWp hC2 ?_
   intro m4 hf4 hc4 hu4 hk4
@@ -940,9 +975,9 @@ theorem wp_nontrivial_of
     (hcv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])))
     (hwv.unch hu4 (pw_ne D 7 19 (by decide) (by simp [Loc.blocks])))
     (hbv.unch hu4 (pw_ne D 9 19 (by decide) (by simp [Loc.blocks])))
-    (hw2.unch hu4 nSN) hc4 hf4 ht3 ?_
-  intro le' m' hD hpl' hu' hk'
-  refine hQ le' m' hD hpl' ?_ (((((Alloc.KeepA.of_keep hu1 hk1).trans hk2).trans hk4).trans hk'))
+    (hw2.unch hu4 nSN) hc4 hf4 hL ht3 ?_
+  intro le' m' hD hpl' hcl' hu' hk'
+  refine hQ le' m' hD hpl' hcl' ?_ (((((Alloc.KeepA.of_keep hu1 hk1).trans hk2).trans hk4).trans hk'))
   exact ((hu12.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))).trans
     (hu4.mono fun _ h => .inr h)).trans hu'
 

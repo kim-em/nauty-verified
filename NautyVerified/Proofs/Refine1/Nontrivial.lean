@@ -1,7 +1,5 @@
 import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine1.Satisfies
-import NautyVerified.Proofs.Refine.TrivialList
-import NautyVerified.Proofs.Refine.NontrivialList
 
 /-!
 # `refine1`'s pass for a nontrivial splitting cell
@@ -111,7 +109,7 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
     { ok := hP.ok, ptnSmall := hP.small,
       ncSmall := by have := hP.nc; have h2 : st1.numcells = st.numcells := rfl; omega,
       hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ True.intro ?_ hP.keep
-  refine hP.unch.mono fun z hz => ?_
+  refine hP.unch.mono fun z hz => .inl ?_
   rcases hz with h | h | h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -124,9 +122,5 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
 /-- `refine1` is a refinement procedure for one-word sets. -/
 theorem refineFn_refine1' : RefineFn xi 1 (.Vptr Block.refine1 Ptrofs.zero) :=
   refineFn_refine1 wp_nontrivial1
-
-/-- `refine` is a refinement procedure for any number of words per set. -/
-theorem refineFn_refine' (M : Nat) : RefineFn xi M (.Vptr Block.refine Ptrofs.zero) :=
-  refineFn_refine wp_trivial wp_nontrivial M
 
 end NautyVerified.Proofs.Refine

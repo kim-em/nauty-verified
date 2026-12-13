@@ -133,6 +133,19 @@ theorem Seg.congr {cv cv' : Nat → Nat} {ptn ptn' : Array Nat} {level a b : Nat
     · rw [hca]
       exact ih (fun j h1 h2 => hc j (by omega) h2) (fun j h1 h2 => he j (by omega) h2)
 
+/-- `Seg a b` only reads `cv` at its nodes `j`, where `j < cv j ≤ b`. -/
+theorem Seg.congr_node {cv cv' : Nat → Nat} {ptn : Array Nat} {level a b : Nat}
+    (h : Seg cv ptn level a b) (hc : ∀ j, a ≤ j → j < cv j → cv j ≤ b → cv' j = cv j) :
+    Seg cv' ptn level a b := by
+  induction h with
+  | refl => exact .refl _
+  | @step a b hs hr ih =>
+    have hca : cv' a = cv a := hc a (Nat.le_refl _) hs.lt hr.le
+    refine .step (cv := cv') ?_ ?_
+    · rw [hca]; exact hs
+    · rw [hca]
+      exact ih fun j h1 h2 h3 => hc j (by have := hs.lt; omega) h2 h3
+
 /-! ## The list is valid -/
 
 /-- The list in `cv` is valid for the partition `ptn` at `level`. -/

@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Refine.Finish
-import NautyVerified.Proofs.Refine.LinkLoop
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Refine.Zero
+import NautyVerified.Proofs.Refine.LinkLoop
 
 /-!
 # `refine` satisfies its specification
@@ -56,7 +57,7 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧
     (∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Mem.valid_block m z) ∧
     StOk n L.level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
-    numcells ≤ n
+    numcells ≤ n ∧ CellsOk m
   post _ m t _ m' := t = E0 ∧ ∃ capW bW capS bS capB bB aw',
     Mem m' (L.withWork capW bW capS bS capB bB) ctx
       (refine ctx L.level lab ptn active numcells) aw' ∧
@@ -68,8 +69,8 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     ((capB = L.capB ∧ bB = L.bB) ∨ ¬ Mem.valid_block m bB) ∧
     bW ≠ bS ∧ bW ≠ bB ∧ bS ≠ bB ∧
     Unch m m' (fun z => (z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.bc ∨ z = L.ba) ∨ z = L.bk ∨
-      dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z) ∧
-    ∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Keep m m' z
+      dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z ∨ z = Block.nvCellsArg) ∧
+    ∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, Block.nvCellsArg], Keep m m' z
 
 /-- The temporaries on entry. -/
 def entryTemps (L : Loc) (n : Nat) : temp_env :=
@@ -84,14 +85,15 @@ theorem Loc.blocks_eq (L : Loc) : L.blocks = [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba
     [L.bW, L.bS, L.bB] ++
     [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
      Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit] := rfl
+     Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg] := rfl
 
 /-- After the allocations: `Ok` for the new work blocks. -/
 theorem PreOk.withWork {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
     (hv : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
        Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], Mem.valid_block m z)
+       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
+      Mem.valid_block m z)
     {capW capS capB : Nat} {bW bS bB : block} (hcW : n ≤ capW) (hcS : 0 < capS)
     (hcB : n + 2 ≤ capB)
     (hbW : (capW = L.capW ∧ bW = L.bW) ∨ ¬ Mem.valid_block m bW)
@@ -108,7 +110,7 @@ theorem PreOk.withWork {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
   have hnew : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
       [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
        Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit],
+       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
       z ≠ bW ∧ z ≠ bS ∧ z ≠ bB := by
     intro z hz
     have hzv := hv z hz
@@ -297,7 +299,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine.fn_body_eq, body_eq]
@@ -307,7 +309,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     obtain ⟨⟨dA, dN, dAN⟩, dG, dANG⟩ := d
     have dNG : ∀ b ∈ [L.bW, L.bS, L.bB], ∀ g ∈ [Block.naugraphWorkperm, Block.naugraphWorkpermSz,
         Block.naugraphWorkset, Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-        Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], b ≠ g :=
+        Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg], b ≠ g :=
       fun b hb g hg => dANG b (List.mem_append.2 (.inr hb)) g hg
     simp only [List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
       forall_eq, List.Pairwise.nil, and_true] at dN dNG
@@ -326,12 +328,13 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     have hvG : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
         [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
          Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
-         Block.naugraphBit, Block.naugraphBytecount, Block.leftbit], Mem.valid_block m z := by
+         Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
+        Mem.valid_block m z := by
       intro z hz
       rcases List.mem_append.1 hz with hz | hz
       · exact hv z hz
       · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
-        rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact Alloc.valid_of_access hm.dW.bpW
         · exact Alloc.valid_of_access hm.dW.bsW
         · exact Alloc.valid_of_access hm.dS.bpW
@@ -341,33 +344,78 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bit 0 (by decide)))
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bytes 0 (by decide)))
         · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.left 0 (by decide)))
+        · exact Alloc.valid_of_access (hcells 0 (by decide))
     have hok : Ok n (L.withWork capW bW capS bS capB bB) :=
       hp.withWork hvG hcW (by have := hp.M1; omega) hcB hbW hbS hbB (hWS (by omega) (by have := hp.M1; omega))
         (hWB (by omega) (by omega)) (hSB (by have := hp.M1; omega) (by omega))
     have hm3 := hm.withWork hp hv hu3 hW hS hB
     have hT3 : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
         k ≠ idOf 708 → PTree.get k le3 = PTree.get k (entryTemps L n) := ho3
-    -- the list of cells
-    have eT : ∀ k, k ∈ args → PTree.get k le3 = PTree.get k (entryTemps L n) := fun k hk =>
-      hT3 k (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
-        (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
-        (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide)
-    have hTn : PTree.get dense.id.n le3 = some (.Vint (ir n)) := by
-      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
-    have hTc : PTree.get dense.id.count le3 = some (.Vptr L.bc L.cofs) := by
-      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
-    have hTp : PTree.get dense.id.ptn le3 = some (.Vptr L.bp L.pofs) := by
-      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
-    have hTl : PTree.get dense.id.level le3 = some (.Vint (ir L.level)) := by
-      rw [eT _ (by decide)]; simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hcp3 : PTree.get dense.id.count le3 = some (.Vptr L.bc L.cofs) := by
+      rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hn3 : PTree.get dense.id.n le3 = some (.Vint (ir n)) := by
+      rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
     obtain ⟨cv, hcv⟩ := hm3.cnt
+    obtain ⟨wv, hwv⟩ := Alloc.malloced_array (hm3.dW.mal (show 0 < capW by omega)) .Mint32 4 rfl rfl n
+      (show 4 * n ≤ 4 * capW by omega)
+    obtain ⟨bv, hbv⟩ := Alloc.malloced_array (hm3.dB.mal (show 0 < capB by omega)) .Mint32 4 rfl rfl
+      (n + 2) (show 4 * (n + 2) ≤ 4 * capB by omega)
+    have d4 := hok.wd
+    refine wp_zeroThen (by omega) hcp3 hn3 hcv hwv (hm3.dW.ptr (show 0 < capW by omega)) hbv
+      (hm3.dB.ptr (show 0 < capB by omega)) d4.bc_bW d4.bc_bB d4.bW_bB (Ne.symm d4.bc_g0) (Ne.symm d4.bW_g0)
+      (Ne.symm d4.bB_g0) (Ne.symm d4.bc_g4) (Ne.symm d4.bW_g4) (Ne.symm d4.bB_g4) ?_
+    intro le4 m4 ho4 hc4 hw4 hb4 hu4 hk4
+    have n3 : ∀ {z : block}, z ≠ L.bc → z ≠ bW → z ≠ bB → ¬ (z = L.bc ∨ z = bW ∨ z = bB) :=
+      fun h1 h2 h3 h => by rcases h with h | h | h <;> contradiction
+    have hm4 : Mem m4 (L.withWork capW bW capS bS capB bB) ctx (initSt lab ptn active numcells) aw :=
+      hm3.frame hok (hu4.mono fun z h => by
+          rcases h with h | h | h
+          · exact .inr (.inr (.inr (.inl h)))
+          · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+          · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
+        (hk4 _) (hk4 _) (hk4 _) (hm3.lab.unch hu4 (n3 d4.bl_bc d4.bl_bW d4.bl_bB))
+        (hm3.ptn.unch hu4 (n3 d4.bp_bc d4.bp_bW d4.bp_bB))
+        (hm3.nc.unch hu4 (n3 d4.bn_bc d4.bn_bW d4.bn_bB))
+        (hm3.act.unch hu4 (n3 (Ne.symm d4.bc_ba) d4.ba_bW d4.ba_bB)) hm3.actRep ⟨_, hc4⟩
+    have hT4 : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
+        k ≠ idOf 708 → k ≠ dense.id.i → PTree.get k le4 = PTree.get k (entryTemps L n) :=
+      fun k h1 h2 h3 h4 h5 h6 h7 => (ho4 k h7).trans (hT3 k h1 h2 h3 h4 h5 h6)
+    have dN0 : L.bW ≠ Block.nvCellsArg ∧ L.bS ≠ Block.nvCellsArg ∧ L.bB ≠ Block.nvCellsArg :=
+      ⟨pw_ne hp.distinct 7 19 (by decide) (by simp [Loc.blocks]),
+        pw_ne hp.distinct 8 19 (by decide) (by simp [Loc.blocks]),
+        pw_ne hp.distinct 9 19 (by decide) (by simp [Loc.blocks])⟩
+    have dNc : L.bc ≠ Block.nvCellsArg := pw_ne hok.distinct 4 19 (by decide) (by simp [Loc.blocks])
+    have dNW : bW ≠ Block.nvCellsArg := pw_ne hok.distinct 7 19 (by decide) (by simp [Loc.blocks])
+    have dNB : bB ≠ Block.nvCellsArg := pw_ne hok.distinct 9 19 (by decide) (by simp [Loc.blocks])
+    have hN3 : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB Block.nvCellsArg := by
+      have vN : Mem.valid_block m Block.nvCellsArg := Alloc.valid_of_access (hcells 0 (by decide))
+      rintro (h | h | h | h | h | h | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | h)
+      all_goals first | exact absurd h (by decide) | exact h vN | skip
+      · exact dN0.1 h.symm
+      · exact dN0.2.1 h.symm
+      · exact dN0.2.2 h.symm
+    -- the list of cells
+    have hTn : PTree.get dense.id.n le4 = some (.Vint (ir n)) := by
+      rw [hT4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTc : PTree.get dense.id.count le4 = some (.Vptr L.bc L.cofs) := by
+      rw [hT4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTp : PTree.get dense.id.ptn le4 = some (.Vptr L.bp L.pofs) := by
+      rw [hT4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
+    have hTl : PTree.get dense.id.level le4 = some (.Vint (ir L.level)) := by
+      rw [hT4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
     have hpsz : ptn.size = n := hok0.ptnSize
     have hlast : ptn[n - 1]! ≤ L.level := by
       have := hok0.ptnEnd; simp only [initSt] at this; rwa [hpsz] at this
     wp_step; wp_step; wp_step
-    refine wp_storeV hcv (by omega) dense.id.count hTc (ci 0 tint) 0 hn0 rfl rfl
+    refine wp_storeV hc4 (by omega) dense.id.count hTc (ci 0 tint) 0 hn0 rfl rfl
       (tv dense.id.n) n hTn rfl ?_
-    intro m4 hcv4 hu4 hk4
+    intro m4' hcv4 hu4' hk4'
     wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr]
@@ -375,17 +423,18 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     apply wp_set_eval
     simp only [Exec.evalExpr]
     generalize hleL : PTree.set dense.id.cell1 (.Vint (Lib.Integers.Int.repr (zOfInt 0)))
-      (PTree.set dense.id.prev (.Vint (Lib.Integers.Int.repr (zOfInt 0))) le3) = leL
-    have hoL : ∀ z, z ≠ dense.id.cell1 → z ≠ dense.id.prev → PTree.get z leL = PTree.get z le3 :=
+      (PTree.set dense.id.prev (.Vint (Lib.Integers.Int.repr (zOfInt 0))) le4) = leL
+    have hoL : ∀ z, z ≠ dense.id.cell1 → z ≠ dense.id.prev → PTree.get z leL = PTree.get z le4 :=
       fun z h1 h2 => by rw [← hleL, temps_gso _ _ h1, temps_gso _ _ h2]
-    have hm4 := Mem.setCnt hok hm3 hu4 hcv4
+    have hm4' := Mem.setCnt hok hm4 hu4' hcv4
     refine wp_linkLoopG (x := dense.id.cell1) (y := dense.id.cell2) (c := 0) (e := n - 1)
       ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
-        by decide⟩ hok hm4.ptn hpsz hlast hps (by rw [hoL _ (by decide) (by decide)]; exact hTp)
+        by decide⟩ hok hm4'.ptn hpsz hlast hps (by rw [hoL _ (by decide) (by decide)]; exact hTp)
       (by rw [hoL _ (by decide) (by decide)]; exact hTl)
       (by rw [hoL _ (by decide) (by decide)]; exact hTc) (Nat.zero_le _) (by omega) hlast
       (Nat.le_refl _) ?_ (fun _ _ _ => rfl) rfl ?_ rfl (by rw [← hleL, temps_gss]; rfl)
       (by rw [← hleL, temps_gso _ _ (by decide), temps_gss]; rfl) hcv4
+      ((IntArr.ints (fun _ => ir 0)).upd _ _)
       (by rw [dec_upd (by omega)]; exact CellList.SpliceInv.init _ _ _ _ _) ?_
     · intro s1 s2 Q' le' m'' p hx ho hp hW
       have h2 := ho dense.id.n (by decide) (by decide) (by decide)
@@ -399,33 +448,40 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     · intro le' m'' ho
       show PTree.get _ _ = _
       rw [ho _ (by decide) (by decide) (by decide), hoL _ (by decide) (by decide)]; exact hTn
-    intro leB mB prevB vB _ hvB huB hkB hoB hSpl _
-    have hmB := Mem.setCnt hok hm4 huB hvB
+    intro leB mB prevB vB _ hvB hiB huB hkB hoB hSpl _
+    have hmB := Mem.setCnt hok hm4' huB hvB
     have hxB : CntList (L.withWork capW bW capS bS capB bB) mB (initSt lab ptn active numcells) :=
-      ⟨vB, hvB, CellList.SpliceInv.built (by omega) (by rw [Nat.sub_add_cancel (by omega)] at hSpl; exact hSpl)⟩
-    have huB' : Unch m3 mB (L.withWork capW bW capS bS capB bB).writes :=
-      (hu4.trans huB).mono fun _ h => .inr (.inr (.inr (.inl h)))
-    have hkB' : Alloc.KeepA m3 mB := hk4.trans hkB
+      ⟨vB, hvB, hiB,
+        CellList.SpliceInv.built (by omega) (by rw [Nat.sub_add_cancel (by omega)] at hSpl; exact hSpl)⟩
+    have huL : Unch m4 mB (· = L.bc) := hu4'.trans huB
+    have hkL : Alloc.KeepA m4 mB := hk4'.trans hkB
     have hTB : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
-        k ≠ idOf 708 → k ≠ dense.id.cell1 → k ≠ dense.id.cell2 → k ≠ dense.id.prev →
-        PTree.get k leB = PTree.get k (entryTemps L n) := fun k h1 h2 h3 h4 h5 h6 h7 h8 h9 => by
-      rw [hoB k h7 h8 h9, hoL k h7 h9]; exact hT3 k h1 h2 h3 h4 h5 h6
-    clear hm4 hcv4 hcv hm3
-    have hm3 := hmB
-    have hnc3 : Exec.evalExpr ge empty_env leB mB (.Ederef (pi dense.id.numcells) tint) =
+        k ≠ idOf 708 → k ≠ dense.id.i → k ≠ dense.id.cell1 → k ≠ dense.id.cell2 → k ≠ dense.id.prev →
+        PTree.get k leB = PTree.get k (entryTemps L n) := fun k h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
+      rw [hoB k h8 h9 h10, hoL k h8 h10]; exact hT4 k h1 h2 h3 h4 h5 h6 h7
+    have hcWB : ¬ bW = L.bc ∧ ¬ bB = L.bc := ⟨fun h => d4.bc_bW h.symm, fun h => d4.bc_bB h.symm⟩
+    have hplain : Plain n (L.withWork capW bW capS bS capB bB) mB := by
+      obtain ⟨cB, hcB', -⟩ := hiB.arr hvB
+      exact ⟨⟨cB, hcB'⟩, ⟨_, hw4.unch huL hcWB.1⟩, ⟨_, hb4.unch huL hcWB.2⟩,
+        ((hcells.unch hu3 hN3).unch hu4 (n3 (Ne.symm dNc) (Ne.symm dNW) (Ne.symm dNB))).unch huL
+          (fun h => dNc h.symm)⟩
+    have hu4B : Unch m3 mB (fun z => z = L.bc ∨ z = bW ∨ z = bB) := hu4.trans (huL.mono fun _ h => .inl h)
+    have hk4B : Alloc.KeepA m3 mB := hk4.trans hkL
+    clear hm4' hcv4
+    have hnc4 : Exec.evalExpr ge empty_env leB mB (.Ederef (pi dense.id.numcells) tint) =
         some (.Vint (ir numcells)) := by
       simp only [Exec.evalExpr, pi]
       rw [hTB _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide)]
+        (by decide) (by decide) (by decide)]
       simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Exec.derefLoc,
         Cfrontend.Ctypes.access_mode]
-      apply load_array hm3.nc (show 0 < 1 by decide)
+      apply load_array hmB.nc (show 0 < 1 by decide)
       unfold elemOfs
       rw [show csize .Mint32 * ((0 : Nat) : Int) = 0 by simp, Int.add_zero, Loc.withWork, Loc.nb,
         zOfInt_intOfZ]
     wp_step; wp_step; wp_step
     apply wp_set_eval
-    rw [Exec.evalExpr, hnc3]
+    rw [Exec.evalExpr, hnc4]
     simp only [typeof, cop, cast_int_long_ir (a := numcells) ⟨by omega, by omega⟩]
     simp only [seqPost, Post.after, E0_append]
     wp_step; wp_step; wp_step
@@ -449,20 +505,18 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       constructor <;>
         (simp (config := {decide := true}) only [temps_gso, temps_gss, Loc.withWork, st₀, initSt]) <;>
         (rw [hTB _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide)]) <;>
+        (by decide) (by decide) (by decide)]) <;>
         (simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss])
     have hi0 : StInv n (L.withWork capW bW capS bS capB bB) st₀ :=
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
-    refine wp_mainLoop hT hN hok hcS ⟨aw, hm3, ht4, hi0⟩ hxB ?_
+    refine wp_mainLoop hT hN hok hcS ⟨aw, hmB, ht4, hi0⟩ ⟨hxB, hplain⟩ ?_
     intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
-    replace hu5 := huB'.trans hu5
-    replace hkA5 := hkB'.trans hkA5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=
       hp.notDyn (.inl (by simp)) (hv _ (by simp))
-    have hkw : ¬ (L.withWork capW bW capS bS capB bB).writes L.bk := by
+    have hkw : ¬ (L.withWork capW bW capS bS capB bB).writesN L.bk := by
       have := hok.distinct
-      rintro (h | h | h | h | h | h | h | h)
+      rintro ((h | h | h | h | h | h | h | h) | h)
       · exact pw_ne this 1 6 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne this 2 6 (by decide) (by simp [Loc.blocks]) h.symm
       · exact pw_ne this 3 6 (by decide) (by simp [Loc.blocks]) h.symm
@@ -471,7 +525,12 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       · exact pw_ne this 6 7 (by decide) (by simp [Loc.blocks]) h
       · exact pw_ne this 6 8 (by decide) (by simp [Loc.blocks]) h
       · exact pw_ne this 6 9 (by decide) (by simp [Loc.blocks]) h
-    have hk5 : ArrayAt m5 .Mint32 L.bk L.kb kv 1 := (hk.unch hu3 hkn).unch hu5 hkw
+      · exact pw_ne this 6 19 (by decide) (by simp [Loc.blocks]) h
+    have hk4n : ¬ (L.bk = L.bc ∨ L.bk = bW ∨ L.bk = bB) :=
+      n3 (pw_ne hok.distinct 4 6 (by decide) (by simp [Loc.blocks])).symm
+        (pw_ne hok.distinct 6 7 (by decide) (by simp [Loc.blocks]))
+        (pw_ne hok.distinct 6 9 (by decide) (by simp [Loc.blocks]))
+    have hk5 : ArrayAt m5 .Mint32 L.bk L.kb kv 1 := ((hk.unch hu3 hkn).unch hu4B hk4n).unch hu5 hkw
     refine wp_finish hok hm5 ht5 hi5 (kv := kv) hk5 ?_
     intro m6 harr6 hu6 hkA6
     have hpos : 0 < capW ∧ 0 < capS ∧ 0 < capB := ⟨by omega, by have := hp.M1; omega, by omega⟩
@@ -481,28 +540,47 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       rintro cap cap' b b' hc (⟨rfl, rfl⟩ | hnv) z rfl
       · exact .inl ⟨hc, rfl⟩
       · exact .inr hnv
+    have dW' : ∀ z, z = bW → dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew hpos.1 hbW z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    have dS' : ∀ z, z = bS → dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew hpos.2.1 hbS z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h')))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    have dB' : ∀ z, z = bB → dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew hpos.2.2 hbB z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    have hkN : Keep m mB Block.nvCellsArg :=
+      (Keep.unch hu3 hN3).trans (hk4B _)
     refine ⟨m6, Nextelement.free_empty m6, by simp, capW, bW, capS, bS, capB, bB, aw5,
       (hm5.unchCode hok hu6).congr rfl rfl rfl rfl, harr6, hcW, hcB, hbW, hbS, hbB,
-      hWS hpos.1 hpos.2.1, hWB hpos.1 hpos.2.2, hSB hpos.2.1 hpos.2.2, ?_,
-      fun z hz => ((Keep.unch hu3 (hp.notDyn (.inl (List.mem_cons_of_mem _ hz))
-        (hv z (List.mem_cons_of_mem _ hz))) : Keep m m3 z).trans (hkA5 z)).trans (hkA6 z)⟩
-    refine ((hu3.mono fun z hz => .inr (.inr hz)).trans (hu5.mono fun z hz => ?_)).trans
-      (hu6.mono fun z hz => .inr (.inl hz))
-    unfold dyn3Set
-    rcases hz with h | h | h | h | h | h | h | h
-    · exact .inl (.inl h)
-    · exact .inl (.inr (.inl h))
-    · exact .inl (.inr (.inr (.inl h)))
-    · exact .inl (.inr (.inr (.inr (.inl h))))
-    · exact .inl (.inr (.inr (.inr (.inr h))))
-    · rcases hnew hpos.1 hbW z h with h' | h'
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))))
-    · rcases hnew hpos.2.1 hbS z h with h' | h'
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h')))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))))
-    · rcases hnew hpos.2.2 hbB z h with h' | h'
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))))
+      hWS hpos.1 hpos.2.1, hWB hpos.1 hpos.2.2, hSB hpos.2.1 hpos.2.2, ?_, fun z hz => ?_⟩
+    · refine ((hu3.mono fun z hz => .inr (.inr (.inl hz))).trans ((hu4B.mono fun z hz => ?_).trans
+        (hu5.mono fun z hz => ?_))).trans (hu6.mono fun z hz => .inr (.inl hz))
+      · rcases hz with h | h | h
+        · exact .inl (.inr (.inr (.inr (.inl h))))
+        · exact .inr (.inr (.inl (dW' z h)))
+        · exact .inr (.inr (.inl (dB' z h)))
+      · rcases hz with (h | h | h | h | h | h | h | h) | h
+        · exact .inl (.inl h)
+        · exact .inl (.inr (.inl h))
+        · exact .inl (.inr (.inr (.inl h)))
+        · exact .inl (.inr (.inr (.inr (.inl h))))
+        · exact .inl (.inr (.inr (.inr (.inr h))))
+        · exact .inr (.inr (.inl (dW' z h)))
+        · exact .inr (.inr (.inl (dS' z h)))
+        · exact .inr (.inr (.inl (dB' z h)))
+        · exact .inr (.inr (.inr h))
+    · have hz' : z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ∨ z = Block.nvCellsArg := by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz ⊢
+        rcases hz with h | h | h | h | h | h | h
+        all_goals first | exact .inr h | exact .inl (by simp [h])
+      rcases hz' with hz' | rfl
+      · have k3 : Keep m m3 z := Keep.unch hu3 (hp.notDyn (.inl (List.mem_cons_of_mem _ hz'))
+          (hv z (List.mem_cons_of_mem _ hz')))
+        exact ((k3.trans (hk4B z)).trans (hkA5 z)).trans (hkA6 z)
+      · exact (hkN.trans (hkA5 _)).trans (hkA6 _)
 
 end NautyVerified.Proofs.Refine

@@ -64,10 +64,10 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
     (htn : typeof nxt = tint)
     (hx0 : PTree.get x le = some (.Vint (ir (c : Int))))
     (hprev : PTree.get dense.id.prev le = some (.Vint (ir (c : Int))))
-    (hv : ArrayAt m .Mint32 L.bc L.cb v n)
+    (hv : ArrayAt m .Mint32 L.bc L.cb v n) (hvi : IntArr v)
     (hinit : CellList.SpliceInv (fun j => dec (v j)) ptn L.level c nx c c)
     (hQ : ∀ le' m' (prev' : Nat) v', PTree.get dense.id.prev le' = some (.Vint (ir (prev' : Int))) →
-      ArrayAt m' .Mint32 L.bc L.cb v' n → Unch m m' (· = L.bc) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb v' n → IntArr v' → Unch m m' (· = L.bc) → Alloc.KeepA m m' →
       Away x y le' le →
       CellList.SpliceInv (fun j => dec (v' j)) ptn L.level c nx prev' (e + 1) →
       (∀ j, j < c ∨ e < j → v' j = v j) → Q.normal E0 empty_env le' m') :
@@ -79,7 +79,7 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
     e' = empty_env ∧ ∃ (p prev' : Nat) (v' : Nat → val), k = e + 1 - p ∧ c ≤ p ∧ p ≤ e + 1 ∧
       PTree.get x le' = some (.Vint (ir (p : Int))) ∧
       PTree.get dense.id.prev le' = some (.Vint (ir (prev' : Int))) ∧ Away x y le' le ∧
-      ArrayAt m' .Mint32 L.bc L.cb v' n ∧ Unch m m' (· = L.bc) ∧ Alloc.KeepA m m' ∧
+      ArrayAt m' .Mint32 L.bc L.cb v' n ∧ IntArr v' ∧ Unch m m' (· = L.bc) ∧ Alloc.KeepA m m' ∧
       CellList.SpliceInv (fun j => dec (v' j)) ptn L.level c nx prev' p ∧
       (∀ j, j < c ∨ e < j → v' j = v j)
   let J := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
@@ -87,13 +87,13 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
       PTree.get y le' = some (.Vint (ir (q : Int))) ∧
       PTree.get dense.id.prev le' = some (.Vint (ir (prev' : Int))) ∧
       (∀ z, z ≠ x → z ≠ y → z ≠ dense.id.prev → PTree.get z le' = PTree.get z le) ∧
-      ArrayAt m' .Mint32 L.bc L.cb v' n ∧ Unch m m' (· = L.bc) ∧ Alloc.KeepA m m' ∧
+      ArrayAt m' .Mint32 L.bc L.cb v' n ∧ IntArr v' ∧ Unch m m' (· = L.bc) ∧ Alloc.KeepA m m' ∧
       CellList.SpliceInv (fun j => dec (v' j)) ptn L.level c nx prev' (q + 1) ∧
       (∀ j, j < c ∨ e < j → v' j = v j)
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := e + 1 - c)
-    ⟨rfl, rfl, c, c, v, rfl, Nat.le_refl _, by omega, hx0, hprev, fun _ _ _ _ => rfl, hv,
+    ⟨rfl, rfl, c, c, v, rfl, Nat.le_refl _, by omega, hx0, hprev, fun _ _ _ _ => rfl, hv, hvi,
       Unch.refl _ _, Alloc.KeepA.refl _, hinit, fun _ _ => rfl⟩
-  · rintro k t e' le' m' ⟨rfl, rfl, p, prev', v', rfl, hcp, hpe, hxp, hpv, ho, hv', hu, hk, hS, hfr⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, p, prev', v', rfl, hcp, hpe, hxp, hpv, ho, hv', hvi', hu, hk, hS, hfr⟩
     have hparr' := hparr.unch hu hpc
     wp_step; wp_step; wp_step
     refine hcond _ _ _ le' m' p hxp ho hpe ?_
@@ -123,11 +123,11 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
       -- the J state
       have hJ : ∀ le2 m2 prev2 v2, PTree.get y le2 = some (.Vint (ir (q : Int))) →
           PTree.get dense.id.prev le2 = some (.Vint (ir (prev2 : Int))) → Away x y le2 le →
-          ArrayAt m2 .Mint32 L.bc L.cb v2 n → Unch m m2 (· = L.bc) → Alloc.KeepA m m2 →
+          ArrayAt m2 .Mint32 L.bc L.cb v2 n → IntArr v2 → Unch m m2 (· = L.bc) → Alloc.KeepA m m2 →
           CellList.SpliceInv (fun j => dec (v2 j)) ptn L.level c nx prev2 (q + 1) →
           (∀ j, j < c ∨ e < j → v2 j = v j) → J (e + 1 - p) E0 empty_env le2 m2 :=
-        fun le2 m2 prev2 v2 h1 h2 h3 h4 h5 h6 h7 h8 =>
-          ⟨rfl, rfl, p, q, prev2, v2, rfl, hcp, hq1, hqe, h1, h2, h3, h4, h5, h6, h7, h8⟩
+        fun le2 m2 prev2 v2 h1 h2 h3 h4 h4' h5 h6 h7 h8 =>
+          ⟨rfl, rfl, p, q, prev2, v2, rfl, hcp, hq1, hqe, h1, h2, h3, h4, h4', h5, h6, h7, h8⟩
       wp_step; wp_step
       apply wp_if_eval
       simp only [Exec.evalExpr, hx1, hy1, typeof, cop]
@@ -137,7 +137,7 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
         subst hpq
         rw [if_neg (by simp)]
         apply wp_skip
-        refine hJ le1 m' prev' v' hy1 hpv1 ho1' hv' hu hk ?_ hfr
+        refine hJ le1 m' prev' v' hy1 hpv1 ho1' hv' hvi' hu hk ?_ hfr
         by_cases hpc' : p = c
         · subst hpc'; exact hS.first (Nat.le_refl _) (fun i h1 h2 => by omega) hq3
         · exact hS.single hpc' hq3
@@ -151,7 +151,7 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
         · subst hpc'
           rw [if_neg (by simp)]
           apply wp_skip
-          exact hJ le1 m' prev' v' hy1 hpv1 ho1' hv' hu hk (hS.first hq1 hq4 hq3) hfr
+          exact hJ le1 m' prev' v' hy1 hpv1 ho1' hv' hvi' hu hk (hS.first hq1 hq4 hq3) hfr
         · rw [if_pos (by simp; omega)]
           have ex : ∀ mm, Exec.evalExpr ge empty_env le1 mm (tv x) = some (.Vint (ir (p : Int))) :=
             fun _ => by show PTree.get _ _ = _; exact hx1
@@ -171,7 +171,7 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
           simp only [Exec.evalExpr, hx1]
           refine hJ _ m2 p _ (by rw [temps_gso _ _ hid.yv]; exact hy1) (temps_gss _ _ _)
             (fun z h1 h2 h3 => by rw [temps_gso _ _ h3]; exact ho1' z h1 h2 h3) hv2
-            (hu.trans (hu1.trans hu2)) (hk.trans (hk1.trans hk2)) ?_ ?_
+            ((hvi'.upd _ _).upd _ _) (hu.trans (hu1.trans hu2)) (hk.trans (hk1.trans hk2)) ?_ ?_
           · rw [dec_upd (by omega), dec_upd (by omega)]
             exact hS.link_in hpc' hq1 hq4 hq3
           · intro j hj
@@ -183,15 +183,15 @@ theorem wp_linkLoopG {x y : Common.AST.ident} (hid : LinkIds x y) {cond base nxt
       apply wp_break
       have hpe1 : p = e + 1 := by omega
       subst hpe1
-      exact hQ le' m' prev' v' hpv hv' hu hk ho hS hfr
-  · rintro k t e' le' m' ⟨rfl, rfl, p, q, prev', v', rfl, hcp, hpq, hqe, hy, hpv, ho, hv', hu, hk,
+      exact hQ le' m' prev' v' hpv hv' hvi' hu hk ho hS hfr
+  · rintro k t e' le' m' ⟨rfl, rfl, p, q, prev', v', rfl, hcp, hpq, hqe, hy, hpv, ho, hv', hvi', hu, hk,
       hS, hfr⟩
     wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hy, typeof, cop, ir_add]
     refine ⟨e + 1 - (q + 1), by omega, by simp, rfl, q + 1, prev', v', rfl, by omega, by omega,
       ?_, by rw [temps_gso _ _ (Ne.symm hid.xv)]; exact hpv,
-      fun z h1 h2 h3 => by rw [temps_gso _ _ h1]; exact ho z h1 h2 h3, hv', hu, hk, hS, hfr⟩
+      fun z h1 h2 h3 => by rw [temps_gso _ _ h1]; exact ho z h1 h2 h3, hv', hvi', hu, hk, hS, hfr⟩
     rw [temps_gss]; push_cast; rfl
 
 end NautyVerified.Proofs.Refine
