@@ -40,7 +40,12 @@ Written by the track-1 lead at the coordinator's request (context budget), on br
       regenerates every snapshot and certificate.
     - When to do it: only alongside a change that regenerates everything anyway.
     - Meanwhile, keep the harness units first in `c_link`, so a candidate's new keys come last.
-  - Next: continue the gap list below.
+  - Round after blk (TRACK1): CompCert vs gcc -O2 is 1.108× dense and 1.190× sparse. Six
+    source candidates were measured (I/O formatting, sort threshold, branch-free isautom,
+    long indices); none beat 1.01, and the results are in TRACK1. The source-level gap list is
+    exhausted. What remains is code generation (no LICM, spills, sign extensions). The next
+    step is the coordinator's call: a compiler-level change (LICM or a better allocator inside
+    CompCert4Lean, both large) or stop track 1 here.
 - Lesson: never run two sub-agents' builds in one tree while one has uncommitted changes in
   shared modules. Use a separate worktree, or keep the work in progress off the shared tree.
   Heavy builds take `mkdir .lake/heavy.lock`. `.lake/p2/cmp.sh` writes fixed files: run one at a
