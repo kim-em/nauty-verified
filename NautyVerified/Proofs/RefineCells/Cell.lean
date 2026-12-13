@@ -1,14 +1,15 @@
 import NautyVerified.Proofs.RefineCells.Members
 import NautyVerified.Proofs.RefineCells.Scan
 import NautyVerified.Proofs.RefineCells.Place
-import NautyVerified.Proofs.RefineCells.Ends
+import NautyVerified.Proofs.RefineCells.Relink
 import NautyVerified.Proofs.RefineCells.Mash
 
 /-!
 # One nontrivial cell
 
 `wp_cellBody`: the body of the cells loop on a cell `[cell1, cell2]` with
-`cell1 < cell2` is the model's `cell`, and keeps `Inv`.
+`cell1 < cell2` is the model's `cell` followed by the cell's link and, if it split, the
+relinking of its fragments (`after`), and keeps `Inv`.
 -/
 
 namespace NautyVerified.Proofs.RefineCells
@@ -26,7 +27,18 @@ variable {xi : ExternalCalls}
 abbrev cellIds : List ident :=
   [dense.id.«i», dense.id.«bmin», dense.id.«bmax», dense.id.«set1», dense.id.«set2»,
    dense.id.«cnt», dense.id.«c1», dense.id.«x», dense.id.«nv_t», idOf 703, idOf 704, idOf 705,
-   idOf 706, dense.id.«c2», dense.id.«maxcell», dense.id.«maxpos», dense.id.«hint», dense.id.«longcode»]
+   idOf 706, dense.id.«c2», dense.id.«maxcell», dense.id.«maxpos», dense.id.«hint», dense.id.«longcode»,
+   dense.id.«prev», idOf 707]
+
+/-- What follows `cell` in the walk on a nonsingleton cell `[cell1, cell2]` whose cell pass
+gave `s'`: its link `next` is kept in `count[cell1]`, and if it split, its other fragments
+are linked in after it. The new state and `prev`. -/
+def after (P : Par) (s s' : St) (cell1 cell2 : Nat) (next : Int) : St × Nat :=
+  let s' := { s' with count := RefineCells.upd s'.count cell1 next }
+  if RefineCells.splits P cell1 cell2 s then
+    let r := RefineCells.relink P s'.ptn cell1 cell2 next (cell2 + 1 - cell1) cell1 cell1 s'.count
+    ({ s' with count := r.1 }, r.2)
+  else (s', cell1)
 
 theorem MemOk.congr {C : Ctx} {m : mem} {s t : St} (h : MemOk C m s) (e1 : t.lab = s.lab)
     (e2 : t.ptn = s.ptn) (e3 : t.numcells = s.numcells) (e4 : t.count = s.count)
@@ -47,21 +59,17 @@ theorem MemOk.scalars {C : Ctx} {m : mem} {s : St} (h : MemOk C m s) (l : Nat) (
     MemOk C m { s with longcode := l, hint := hi, maxpos := mp } :=
   ⟨h.agrees, h.lab, h.ptn, h.nc, h.count, h.act, h.actB, h.bucket, h.wp, h.g, h.ws⟩
 
-/-- Enter sequences and skips. -/
-macro "wpseq" : tactic => `(tactic| repeat (first
-  | (apply wp_seq; try simp only [seqPost, Post.after])
-  | (apply wp_skip; try simp only [seqPost, Post.after, E0_append, append_E0])))
-
-/-- Read a temporary through `PTree.set`s. -/
-macro "tget" : tactic => `(tactic| simp (disch := decide) only [temps_gso, temps_gss])
-
 theorem wp_cellBody {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s) (hI : Inv C.P s)
     (hlev : InInt C.P.level) {cell1 cell2 : Nat} (h12 : cell1 < cell2) (h2 : cell2 < C.P.n)
     (hc1 : PTree.get dense.id.«cell1» le = some (.Vint (ir cell1)))
     (hc2 : PTree.get dense.id.«cell2» le = some (.Vint (ir cell2)))
+    {nx : Int} (hnx : PTree.get dense.id.«next» le = some (.Vint (ir nx))) (hnxI : InInt nx)
     {s' : St} (hcell : RefineCells.cell C.P cell1 cell2 s = some s')
-    (hQ : ∀ le' m', Frame cellIds le le' → MemOk C m' s' → StT le' s' → Inv C.P s' →
+    (hQ : ∀ le' m', Frame cellIds le le' → MemOk C m' (after C.P s s' cell1 cell2 nx).1 →
+      StT le' (after C.P s s' cell1 cell2 nx).1 → Inv C.P (after C.P s s' cell1 cell2 nx).1 →
+      PTree.get dense.id.«prev» le' = some (.Vint (ir ((after C.P s s' cell1 cell2 nx).2 : Nat))) →
+      (after C.P s s' cell1 cell2 nx).2 < C.P.n →
       Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') :
     Wp xi ge f cellBody Q empty_env le m := by
   obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ :=
@@ -70,8 +78,23 @@ theorem wp_cellBody {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
     at hr1 hr2 hr3 hr4 hr5
   obtain ⟨cnt, bmin, bmax⟩ := R
   simp only at hr1 hr2 hr3 hr4 hr5
+  have hsp : RefineCells.splits C.P cell1 cell2 s = (bmin != bmax) := by
+    simp only [RefineCells.splits, hR]
   have hn1 := hD.n_le
   have hn2 := hD.m_lt
+  have hn31 : C.P.n < 2147483648 := by omega
+  have hcntI : ∀ j, InInt (cnt j) := by
+    intro j
+    by_cases hj : cell1 ≤ j ∧ j < cell1 + (cell2 + 1 - cell1)
+    · rw [hr2 j hj.1 hj.2]
+      have := rowCount_le C.P (s.lab j).toNat
+      have := hD.window
+      constructor <;> omega
+    · rw [hr1 j (by omega)]; exact hI.count j
+  have hupdI : ∀ j, InInt (RefineCells.upd cnt cell1 nx j) := by
+    intro j; simp only [RefineCells.upd]; split
+    · exact hnxI
+    · exact hcntI j
   simp only [cellBody]
   wpseq
   apply wp_set_eval
@@ -117,14 +140,35 @@ theorem wp_cellBody {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
     have hwn := hD.window
     apply wp_mashU (l := s.longcode) (i := bmin + cell1) hl1 (by have := hI.code; omega)
       (by simp only [Exec.evalExpr, hbmin, hc1', typeof, cop, ir_add]; push_cast; rfl) rfl (by omega)
-    apply wp_continue
-    simp only [E0_append]
     have hf2 : Frame cellIds le (PTree.set dense.id.«longcode» (.Vlong (lr (mash s.longcode (bmin + cell1) : Nat))) le1) :=
       Frame.set' (hf1.mono (by decide)) (by decide) _
-    refine (hQ _ m1 hf2 (hM1.scalars _ s.hint s.maxpos) ?_ ?_).2
+    have hF2 := Fix.frame hF hf2
+    wpseq
+    have hc1L : PTree.get dense.id.«cell1» (PTree.set dense.id.«longcode»
+        (.Vlong (lr (mash s.longcode (bmin + cell1) : Nat))) le1) = some (.Vint (ir cell1)) := by
+      tget; exact hc1'
+    have hnxL : PTree.get dense.id.«next» (PTree.set dense.id.«longcode»
+        (.Vlong (lr (mash s.longcode (bmin + cell1) : Nat))) le1) = some (.Vint (ir nx)) := by
+      tget; exact (hf1.get (by decide)).trans hnx
+    refine wp_storeI hM1.count hn31 hF2.count (a := tv dense.id.«cell1») (c := cell1) (by omega)
+      hc1L rfl (rhs := tv dense.id.«next») hnxL rfl (fun m2 hst harr => ?_)
+    have hM2 := (hM1.scalars (mash s.longcode (bmin + cell1)) s.hint s.maxpos).setCount
+      (by omega) hst harr
+    wpseq
+    apply wp_set_eval
+    simp only [Exec.evalExpr, E0_append]
+    rw [show PTree.get dense.id.«cell1» (PTree.set dense.id.«longcode»
+      (.Vlong (lr (mash s.longcode (bmin + cell1) : Nat))) le1) = some (.Vint (ir cell1)) by
+        tget; exact hc1']
+    apply wp_continue
+    simp only [E0_append]
+    have hsp' : RefineCells.splits C.P cell1 cell2 s = false := by simp [hsp]
+    unfold after at hQ
+    simp only [hsp', Bool.false_eq_true, ite_false] at hQ
+    refine (hQ _ m2 (Frame.set' hf2 (by decide) _) hM2 ?_ ?_ (by tget) (by omega)).2
     · exact ⟨by tget; exact (hf1.get (by decide)).trans hT.hint,
         by tget; exact (hf1.get (by decide)).trans hT.maxpos, by tget⟩
-    · exact ⟨hI.ptn, hI.last, hI.lab, mash_lt _ _⟩
+    · exact ⟨hI.ptn, hI.last, hI.lab, mash_lt _ _, hupdI⟩
   · rw [if_neg hb, if_neg (show ¬ bmax > C.P.n + 1 by omega)] at hcell
     simp only [show ¬ ((bmin : Int) = bmax) by omega, decide_false, Bool.false_eq_true, ite_false]
     apply wp_skip
@@ -207,6 +251,7 @@ theorem wp_cellBody {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
     intro le6 m6 hf6 hM6
     simp only [E0_append]
     have hF6 : Fix C le6 := Fix.frame hF5 hf6
+    apply wp_seq; simp only [seqPost, Post.after]
     refine wp_fix (C := C) (cell1 := cell1) hF6 hM6 hD (by omega) (by dsimp only; omega)
       ((hf6.get (by decide)).trans ((hf5.get (by decide)).trans hc1''))
       (by rw [hf6.get (by decide), hf5.get (by decide)]; exact hT4.maxpos) ?_
@@ -215,10 +260,21 @@ theorem wp_cellBody {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
     obtain rfl := (Option.some.inj hcell).symm
     have hfr : Frame cellIds le le6 := (hf1.mono (by decide)).trans ((hf3'.mono (by decide)).trans
       ((hf4.mono (by decide)).trans ((hf5.mono (by decide)).trans (hf6.mono (by decide)))))
-    refine (hQ le6 m7 hfr (hM7.congr rfl rfl rfl rfl rfl rfl rfl) ⟨?_, ?_, ?_⟩ ⟨hptn4, hsc.last, ?_, hsc.code⟩).1
-    · rw [hf6.get (by decide), hf5.get (by decide)]; exact hT4.hint
-    · rw [hf6.get (by decide), hf5.get (by decide)]; exact hT4.maxpos
-    · rw [hf6.get (by decide), hf5.get (by decide)]; exact hT4.longcode
+    have hsp' : RefineCells.splits C.P cell1 cell2 s = true := by simp [hsp, hb]
+    unfold after at hQ
+    simp only [hsp', ite_true] at hQ
+    have hF6' : Fix C le6 := Fix.frame hF hfr
+    refine wp_tail (C := C) (hM7.congr rfl rfl rfl rfl rfl rfl rfl) hD hptn4 hsc.last hlev
+      (Nat.le_of_lt h12) h2 ((hfr.get (by decide)).trans hc1) ((hfr.get (by decide)).trans hc2)
+      ((hfr.get (by decide)).trans hnx) ?_ (hF := hF6')
+    intro le7 m8 hf7 hM8 hp8
+    obtain ⟨hpb, hcb⟩ := relink_bounds C.P r.ptn cell1 cell2 nx C.P.n hn31 h2 hnxI
+      (cell2 + 1 - cell1) cell1 cell1 (RefineCells.upd cnt cell1 nx) (by omega) hupdI
+    refine (hQ le7 m8 (hfr.trans (hf7.mono (by decide))) hM8 ⟨?_, ?_, ?_⟩
+      ⟨hptn4, hsc.last, ?_, hsc.code, hcb⟩ hp8 hpb).1
+    · rw [hf7.get (by decide), hf6.get (by decide), hf5.get (by decide)]; exact hT4.hint
+    · rw [hf7.get (by decide), hf6.get (by decide), hf5.get (by decide)]; exact hT4.maxpos
+    · rw [hf7.get (by decide), hf6.get (by decide), hf5.get (by decide)]; exact hT4.longcode
     · intro i hi
       dsimp only
       rw [copy_eq]

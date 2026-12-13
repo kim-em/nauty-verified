@@ -3,8 +3,8 @@ import NautyVerified.Proofs.RefineCells.Temps
 /-!
 # The cell's end and the active-set fix
 
-`wp_cellEnd`: `for (cell2 = cell1; ptn[cell2] > level; ++cell2) {}` is the model's
-`cellEnd`. `wp_fix`: `if (!ISELEMENT(active, cell1)) { ADDELEMENT(active, cell1);
+`wp_endLoop`: `for (y = x; ptn[y] > level; ++y) {}` is the model's `cellEnd`
+(`wp_cellEnd` for `cell2`). `wp_fix`: `if (!ISELEMENT(active, cell1)) { ADDELEMENT(active, cell1);
 DELELEMENT(active, maxpos); }`.
 -/
 
@@ -46,25 +46,27 @@ theorem ends_cellEnd_spec (ptn : Nat → Int) (level : Int) (N : Nat) (hlast : p
     · simp only [hp, ↓reduceIte]
       exact ⟨Nat.le_refl _, hj, by omega, fun i h1 h2 => by omega⟩
 
-theorem wp_cellEnd {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+theorem wp_endLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    {x y : ident} (hxy : x ≠ y) (hy : y ∉ fixIds)
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)
     (hptn : ∀ j, InInt (s.ptn j)) (hlast : s.ptn (C.P.n - 1) ≤ C.P.level)
     (hlev : InInt C.P.level)
     {cell1 : Nat} (h1 : cell1 < C.P.n)
-    (hc1 : PTree.get dense.id.«cell1» le = some (.Vint (ir cell1)))
-    (hQ : ∀ le', Frame [dense.id.«cell2»] le le' →
+    (hc1 : PTree.get x le = some (.Vint (ir cell1)))
+    (hQ : ∀ le', Frame [y] le le' →
       cell1 ≤ NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 →
       NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 < C.P.n →
-      PTree.get dense.id.«cell2» le' =
+      PTree.get y le' =
         some (.Vint (ir (NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 : Nat))) →
       Q.normal E0 empty_env le' m) :
-    Wp xi ge f (.Ssequence (sk (.Sset dense.id.«cell2» (tv dense.id.«cell1»))) cellEnd) Q empty_env le m := by
+    Wp xi ge f (.Ssequence (sk (.Sset y (tv x))) (endLoop y)) Q empty_env le m := by
   obtain ⟨hce, hen, hstop, hgo⟩ := ends_cellEnd_spec s.ptn C.P.level C.P.n hlast _ cell1 h1 rfl
   generalize NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 = en at hce hen hstop hgo hQ
   have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  have hfx : ∀ z ∈ fixIds, z ∉ [y] := fun z hz h => hy (by simp at h; subst h; exact hz)
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = empty_env ∧
-    m' = m ∧ ∃ j, cell1 ≤ j ∧ j ≤ en ∧ v = en - j ∧ PTree.get dense.id.«cell2» le' = some (.Vint (ir j)) ∧
-      Frame [dense.id.«cell2»] le le'
+    m' = m ∧ ∃ j, cell1 ≤ j ∧ j ≤ en ∧ v = en - j ∧ PTree.get y le' = some (.Vint (ir j)) ∧
+      Frame [y] le le'
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hc1, E0_append]
@@ -73,10 +75,10 @@ theorem wp_cellEnd {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx}
     ⟨rfl, rfl, rfl, cell1, Nat.le_refl _, hce, rfl, temps_gss _ _ _,
       fun z hz => temps_gso _ _ (by simpa using hz)⟩
   · rintro v t e' le' m' ⟨rfl, rfl, rfl, j, hj1, hj2, rfl, hxj, ho⟩
-    have hF' := hF.frame ho
+    have hF' := hF.frame ho hfx
     wp_step; wp_step; wp_step
     apply wp_if_eval
-    have hpe := eval_ix (e := empty_env) hM.ptn hn hF'.ptn (a := tv dense.id.«cell2»)
+    have hpe := eval_ix (e := empty_env) hM.ptn hn hF'.ptn (a := tv y)
       (c := j) (by omega) hxj rfl
     rw [Exec.evalExpr, hpe, show Exec.evalExpr ge empty_env le' _ (tv dense.id.«level») = _ from hF'.level]
     simp only [I32, typeof, cop]
@@ -98,6 +100,22 @@ theorem wp_cellEnd {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx}
     refine ⟨en - (j + 1), by omega, by simp, rfl, rfl, j + 1, by omega, by omega, rfl, ?_, ?_⟩
     · rw [temps_gss]; push_cast; rfl
     · exact ho.set' (by simp) _
+
+theorem wp_cellEnd {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)
+    (hptn : ∀ j, InInt (s.ptn j)) (hlast : s.ptn (C.P.n - 1) ≤ C.P.level)
+    (hlev : InInt C.P.level)
+    {cell1 : Nat} (h1 : cell1 < C.P.n)
+    (hc1 : PTree.get dense.id.«cell1» le = some (.Vint (ir cell1)))
+    (hQ : ∀ le', Frame [dense.id.«cell2»] le le' →
+      cell1 ≤ NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 →
+      NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 < C.P.n →
+      PTree.get dense.id.«cell2» le' =
+        some (.Vint (ir (NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - cell1) cell1 : Nat))) →
+      Q.normal E0 empty_env le' m) :
+    Wp xi ge f (.Ssequence (sk (.Sset dense.id.«cell2» (tv dense.id.«cell1»))) (endLoop dense.id.«cell2»))
+      Q empty_env le m :=
+  wp_endLoop (by decide) (by decide) hF hM hD hptn hlast hlev h1 hc1 hQ
 
 theorem wp_fix {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)

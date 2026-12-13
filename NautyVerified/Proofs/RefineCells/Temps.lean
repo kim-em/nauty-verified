@@ -89,11 +89,13 @@ structure Dims (P : Par) : Prop where
   window : P.wlo + P.wn ≤ P.m
 
 /-- What every cell keeps: `ptn` holds `int`s and ends at most `level`, `lab` holds
-vertices, and `longcode` is a `MASH` value. -/
+vertices, `longcode` is a `MASH` value, and `count` holds `int`s (it carries the cell list's
+links, which the walk follows). -/
 structure Inv (P : Par) (s : St) : Prop where
   ptn : ∀ j, InInt (s.ptn j)
   last : s.ptn (P.n - 1) ≤ P.level
   lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
   code : s.longcode < 32768
+  count : ∀ j, InInt (s.count j)
 
 end NautyVerified.Proofs.RefineCells
