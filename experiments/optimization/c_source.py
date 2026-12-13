@@ -1608,6 +1608,29 @@ CANDIDATES["ref1w"] = refine_one_word_source
 CANDIDATES["both1w"] = lambda o: bestcell_one_word_source(o, base=refine_one_word_source)
 
 
+def refine_small_splitter_source(original, base=None, k=4):
+    """clist, with refine's count of a vertex done by testing the splitter's members in its
+    row when the splitter has fewer than k members, instead of a popcount over the window."""
+    text = (base or cell_list_source2)(original)
+    for ind in (" " * 16, " " * 20):
+        old = (f"{ind}set1 = workset + wlo;\n{ind}set2 = GRAPHROW(g,lab[i],m) + wlo;\n{ind}cnt = 0;\n"
+               f"{ind}for (c1 = wn; --c1 >= 0;)\n{ind}    if ((x = ((*set1++) & (*set2++))) != 0)\n"
+               f"{ind}        cnt += POPCOUNT(x);\n")
+        new = (f"{ind}cnt = 0;\n{ind}if (split2 - split1 < {k})\n{ind}{{\n"
+               f"{ind}    set2 = GRAPHROW(g,lab[i],m);\n"
+               f"{ind}    for (c1 = split1; c1 <= split2; ++c1)\n"
+               f"{ind}        if (ISELEMENT(set2,lab[c1])) ++cnt;\n{ind}}}\n{ind}else\n{ind}{{\n"
+               f"{ind}set1 = workset + wlo;\n{ind}set2 = GRAPHROW(g,lab[i],m) + wlo;\n"
+               f"{ind}for (c1 = wn; --c1 >= 0;)\n{ind}    if ((x = ((*set1++) & (*set2++))) != 0)\n"
+               f"{ind}        cnt += POPCOUNT(x);\n{ind}}}\n")
+        text = replace_once(text, old, new)
+    return text
+
+
+for _k in (2, 3, 5, 9):
+    CANDIDATES[f"smallw{_k}"] = (lambda kk: lambda o: refine_small_splitter_source(o, k=kk))(_k)
+
+
 # Earlier near-misses on top of the current defaults, re-measured under the trio configuration.
 CANDIDATES.update({"w2swar": lambda o: swar_source(isautom_words2_source(o)),
                    "w2hoist": lambda o: hoist_source(o, base=isautom_words2_source)})

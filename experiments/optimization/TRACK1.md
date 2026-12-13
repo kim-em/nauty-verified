@@ -1205,3 +1205,220 @@ it is only about 2% of cycles, so a cell list gains nothing there. The program
 share is spread out: refine_sg 15%, refine_sg_hits 10%, bestcell_sg_count 7%,
 sortints 6% (its variants were tried before), trivhits 5%. No single spot is
 large enough for a clear 1.02x source change.
+
+## Round after clist: Inlining, small splitters, buffered I/O
+
+### Inlining on top of the trio (not taken)
+
+`explore.py --passes` with the trio plus Inlining. `inline-once` inlines static functions called
+once: `refine_trivial` into `refine` and `bestcell` into `targetcell` (dense), and
+`refine_sg_hits`, `refine_sg_trivhits` and `bestcell_sg_count` (sparse). `inline=nextelement`
+forces the one hot non-static leaf. The hot entry points (`refine`, `refine_sg`, `isautom`,
+`targetcell`) are called through nauty's function pointers, so Inlining cannot reach them.
+counts.py, 3 rounds, against the clist guard (dense) and the trio guard (sparse):
+
+| Passes added to the trio | Dense ins | Dense cyc | Sparse ins | Sparse cyc |
+| --- | --- | --- | --- | --- |
+| inline-once | 1.001 (1.002) | 1.005 (1.004) | 1.001 (1.003) | 1.003 (1.004) |
+| inline-once, tailcall | 1.001 (1.002) | 1.006 (1.004) | 1.001 (1.003) | 0.996 (1.000) |
+| inline-once, inline=nextelement | 1.010 (1.011) | 0.995 (0.995) | 1.004 (1.005) | 0.998 (1.002) |
+| all of these | 1.010 (1.011) | 0.999 (0.996) | 1.004 (1.005) | 0.967 (0.987) |
+
+Nothing reaches 1.02, so there is no proof-cost case to make. (Had there been, the cost would
+be lower than for the trio: Inlining has no value analysis and `kernel_run` already runs
+`Inlining.transf_program`. But every changed function's register allocation certificate would
+need regenerating, and the largest, `refine` with `refine_trivial` inlined, is already the
+slowest module.)
+
+### Small splitting cells in refine's count loop (`smallw<k>`, not taken)
+
+refine's count loop is about 20% of dense cycles, and its popcount is CompCert's byte-table
+`POPCOUNTMAC`: 8 table loads per nonzero word. `smallw<k>`: when the splitting cell has fewer
+than k members, a vertex's count is the number of the cell's members in its row
+(`ISELEMENT(row, lab[j])`, two loads each) instead of a popcount over the window. The
+splitting cell's `lab` range is permuted only within itself during the pass, so the set is
+the workset's. 3 rounds, against the clist guard:
+
+| candidate | ins | cyc | us |
+| --- | --- | --- | --- |
+| smallw2 | 1.023 (1.017) | 1.018 (1.013) | 1.028 (1.045) |
+| smallw3 | 1.024 (1.016) | 1.017 (1.013) | 1.017 (1.006) |
+| smallw5 | 0.997 (0.984) | 0.999 (0.991) | 1.010 (1.028) |
+| smallw9 | 0.987 (0.972) | 0.998 (0.987) | 0.985 (0.966) |
+
+The best is 1.018 in total cycles, a near-miss below the 1.02 bar. Not proved.
+
+### Buffered I/O (decision 6)
+
+**Measurement.** Every variant relinks a guard's own assembly with a different I/O object. With
+the stock `io_stdio.c`, the relink reproduces each guard ELF byte for byte. Outputs, stderr and
+exit status are identical on the 149-instance corpus and on the 214-graph set (threeway local,
+which includes the fixtures, plus bliss), for both programs. Total cycles in G, with the ratio
+over the stock `io_stdio.c` (5 rounds):
+
+| Program (guard) | scanf/printf | one read() + own parser (`counters/io_onebuf.c`) | ratio |
+| --- | --- | --- | --- |
+| dense (clist) | 39.92 | 36.26 | 1.101 (paired 1.222) |
+| dense (trio) | 44.39 | 43.05 | 1.031 (paired 1.150) |
+| sparse (trio) | 16.54 | 11.37 | 1.455 (paired 1.458) |
+
+The chunked `counters/io_fast.c` is the same within noise: 1.096 on clist, 1.510 on sparse. Both
+dense guards save the same 18.2 G instructions. A repeat run reproduced the trio's cycle ratio
+(1.032), so the difference between the two dense cycle ratios is real, not noise. I have not
+explained it.
+
+**Phase 1 (option b), done.** `c/harness/io_stdio.c` is now the buffered provider. The contract
+is in its header:
+- Input is whitespace-separated decimal integers, each with an optional sign and within the
+  range of `long`.
+- A missing or malformed token prints "nv_read: end of input" on stderr and exits with status 2.
+- An out-of-range value prints "nv_read: value out of range" and exits with status 2. scanf
+  silently saturated these. This is the only behaviour that differs, and it lies outside the
+  statement's model, where `nv_read` returns a `long`.
+- Output is `%ld\n` per `nv_write`, buffered in 64 KiB and written with write(2) when full and
+  at exit. A failed write exits with status 3.
+- read and write retry on EINTR and continue after short counts. The input length is unbounded.
+
+The same equivalence checks pass, and so do the edge cases: empty, truncated and malformed
+input, n = 0, `LONG_MIN`/`LONG_MAX` and one beyond each, and a 21 MB input fed through a pipe in
+7-byte pieces, with the output read back in 3-byte pieces. `scripts/run_native.sh` passes (104/104).
+
+Guarded (`c_guard.py --build`, both "Full C proof passed", `candidateCertified` on [propext,
+Classical.choice, Quot.sound]). The assembly is unchanged from the clist and trio guards. Only
+the linked provider differs:
+
+| Program | ELF | sha256 |
+| --- | --- | --- |
+| dense (clist) | `.lake/guard-io-dense/dense` | `b664fcbcdec3e48e276dc3491092ea61a640f3eb370aea356f6d02ea4e85fd15` |
+| sparse (bcout, trio) | `.lake/guard-io-sparse/sparse` | `c839b9d26b0a4e9f9e24b0926b71a6b68aee39a55e0c7a20dc8e754abd8b1775` |
+
+**The allocator is not trusted.** `zalloc.c` is part of the verified program: `c_link dense := …
+zalloc`, with its proof in `Proofs/Alloc/Zalloc.lean`. CompCert's `malloc` is the trusted
+memory model, not glibc's. Replacing it with a trusted calloc or arena would *add* trusted code,
+for at most its measured share: 0.3% of dense and 1.6% of sparse cycles. The faithful speed-up
+keeps it verified: zero the block with 8-byte stores, plus a byte tail. Storing `Vlong 0` as
+`Mint64` encodes 8 zero bytes, so `zallocSpec` (all `sz` bytes are `zb`) still holds. The cost is
+about half a day, mostly `Proofs/Alloc/Zalloc.lean` (251 lines).
+
+**Merge-ready trust text.** In `docs/trust.md` and the README's trusted list, replace
+"`io_stdio.c`" with:
+
+> `c/harness/io_stdio.c`, the I/O provider, which turns the trace of `nv_read` and `nv_write`
+> calls into text: each `nv_read` returns the next whitespace-separated decimal integer on
+> standard input, which must fit in a `long`; each `nv_write` appends the decimal value and a
+> newline to standard output, buffered and written with `write(2)` by exit. Its header states the
+> contract in full.
+
+In the README layout table, the `c/harness/` row now reads "`io_stdio.c`, the trusted I/O
+provider linked into every native build". These two README edits are on `opt/track1`, against
+its older README.
+
+**Track 2.** Its hybrids link the same `io_stdio.o`: `experiments/hybrid/build.py` takes it from
+the baseline directory that `scripts/build_binary.sh` compiles from `c/harness/io_stdio.c`, and
+`link.py` and `pc_alignment.py` do the same. Merging the new `io_stdio.c` and rebuilding the
+baseline is enough. No track-2 source changes. The CompCert code is linked first, so the PCs of
+the verified functions do not move, and the extent checks in `build.py` compare the baseline and
+the hybrid, which both carry the new object. Each hybrid's ELF hash changes and needs a new
+frame entry with the same label.
+
+### Phase 2 design: verified I/O (option c)
+
+**What CompCert allows a syscall model to be.** CompCert4Lean's `extcall_properties` requires:
+- at most one event per external call (`ec_trace_length`);
+- that any two runs of a call from the same arguments and memory have matching traces
+  (`ec_determ`). For a syscall event this means the same name and arguments, so input data can
+  only appear in the event's *result*, a single `eventval` of at most 64 bits.
+
+So a `read(fd, buf, n)` that fills a buffer cannot be modelled faithfully beyond 8 bytes per
+call. A `write(fd, buf, n)` can be modelled: the event's arguments are the bytes, read from
+memory with `loadbytes`, and they are determined by the memory. Under extension and injection
+the bytes are preserved, because they must be defined (`Byte`) to form event values.
+
+**The model.** These replace `readSem`/`writeSem` in `Statement/Harness.lean`:
+- `long nv_in(void)`: the event is `Event_syscall "nv_in" [] (EVlong w)`, where `w` packs
+  `k ≤ 7` bytes (low byte `k`, then the bytes in order; `k = 0` is end of input). Any valid `w`
+  is possible (input nondeterminism, as now).
+- `void nv_out(long w)`: the event is `Event_syscall "nv_out" [EVlong w] (EVint r)`, with `w`
+  packed the same way and `1 ≤ k ≤ 7`.
+- The alternative of `nv_out(buf, n)` with byte arguments is possible, but buys nothing while
+  the input side needs chunks anyway.
+
+The trusted provider shrinks to byte copying over read(2)/write(2): no parsing, no formatting,
+about 40 lines (prototype in `.lake/ioc/chunk_provider.c`). It still buffers both directions:
+- A syscall per 7-byte chunk would be about 14 M read(2) and 16 M write(2) calls per corpus
+  pass, which costs seconds.
+- On the input side, the event rule forces this. On the output side, the verified program could
+  buffer and call a byte-argument `write`. But the buffer would then be global state written
+  from inside the search (`emit_generator` is nauty's `userautomproc`), and every search spec's
+  memory frame would have to carry it.
+
+**The verified layer.** A new C unit `nv_io.c`, compiled by CompCert4Lean and linked with the
+harness:
+- `nv_read` keeps its input state in globals: the current chunk, its count and one byte of
+  lookahead. It skips whitespace, then reads the sign and the digits, with the overflow check of
+  `io_stdio.c`. `nv_read` is only called in `main`'s input phase, so that state only needs
+  framing through the harness's input loops (and the `nauty_zalloc` calls between them, which
+  only create fresh blocks).
+- `nv_write` keeps **no state**. It formats into a local array and hands over complete chunks of
+  at most 7 bytes. It needs no flush and no change to `main`, and it can be called from the
+  search without touching any search spec's frame.
+
+The prototype of this layer (`.lake/ioc/nv_layer2.c`, compiled here by ccomp -O without
+inlining or tail calls, standing in for CompCert4Lean with the trio) produces identical output
+on all 149 instances of both programs. Total cycles in G (3 rounds):
+
+| Program | scanf/printf (guard) | trusted io_fast (phase 1) | verified layer (prototype) |
+| --- | --- | --- | --- |
+| dense | 39.92 | 36.63 | 37.65 (0.973 against phase 1) |
+| sparse | 16.54 | 11.78 | 12.78 (0.922 against phase 1) |
+
+The cost is CompCert's code for the per-byte loops plus one external call per 7 bytes. A
+variant whose output state persists across calls was slightly slower (0.968, 0.905). Option c
+keeps about 80% of the sparse gain from leaving scanf (16.54 → 12.78, 1.29×) and most of the
+dense one.
+
+**The statement change.**
+- `reads`/`writes` become `inBytes t` and `outBytes t`, the concatenated bytes of the `nv_in`
+  and `nv_out` events.
+- `Consistent ins beh` becomes: the input bytes the trace consumed are a prefix of a text
+  `stdin` with `Tokens stdin ins`, meaning whitespace-separated decimal tokens of exactly the
+  values of `ins`, and `Encodes`/`SparseEncodes` are unchanged. The volatile clause is
+  unchanged.
+- The conclusion `writes t = expected G` becomes `outBytes t = render (expected G)`, where
+  `render` joins each value's decimal text and a newline. The integer-level `expected` stays as
+  it is.
+- `Compose.norm` and the corollaries switch to the new event names.
+
+**Which theorems move.**
+- New: Clight proofs of `nv_read` (whitespace loop, sign, digit loop with overflow, lookahead
+  across chunk boundaries) and of `nv_write` (digit loop into the local array, reversal, chunk
+  packing). Pure lemmas: decimal render/parse round trip, chunk concatenation, `Tokens` of
+  `render`.
+- Changed: `wp_rd` and `wp_wr` in `Proofs/Harness/Calls.lean` change from external calls to
+  internal calls with these specs. Their 52 uses across 16 files keep their shape, except that
+  `wp_rd` now carries the input-state invariant (remaining text, global chunk state) through:
+  - the dense input loops: `Input`, `InputMain`, `Graph`;
+  - the sparse input loops: `Deg`, `Rows`, `Edge`, `Main`.
+
+  The `wp_wr` uses in the search (`Search/Emit`, `Processnode/*`) change only in the trace
+  they produce.
+- Statement: `Statement/Harness.lean` and its sparse twin, `Compose`, `Final`, `SparseFinal` and
+  the corollaries.
+- Build: one new unit in both links, its Clight snapshot, and allocation certificates for two
+  small functions. The trust check and `docs/trust.md` change to "two byte-chunk syscall models
+  and their 40-line provider".
+
+**Cost estimate.** About 6 to 9 days for one agent:
+
+| Item | Time |
+| --- | --- |
+| model and its `extcall_properties` (adapting `read_properties`/`write_properties`) | 0.5 d |
+| the C unit, its snapshot and certificates | 0.5 d |
+| `nv_read` and `nv_write` Clight proofs, about 1500 lines | 2-3 d |
+| pure decimal/chunk lemmas | 0.5-1 d |
+| threading the input invariant through the dense and sparse input proofs | 1-2 d |
+| statement, compose and corollaries | 1 d |
+| build, CI and trust note | 0.5 d |
+
+The allocator's verified word fill is a separate half day, and is worth at most 1.6% of sparse
+cycles.
