@@ -85,8 +85,11 @@ theorem wp_reps {Q : Post} {le : temp_env} {m : mem}
     (hwS : ∀ k < S.length, wv k = .Vint (ir (S[k]! : Int))) (hSn : ∀ k < S.length, S[k]! < n)
     (hS2 : 2 * S.length ≤ n)
     (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
+    {ls : List Hybrid.Footprint.Loc} {KP : Nat}
+    (hlP : (⟨bP, Ptrofs.zero, 4 * KP, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    (hKP : 2 * S.length ≤ KP)
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bP 0 (repW wv lab S S.length) n →
-      Unch m m' (· = bP) → Keep m m' bP →
+      Unch m m' (· = bP) → Keep m m' bP → Hybrid.Footprint.AgreesB m ls m' →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi ge Source.dense.fn.bestcell_core reps Q empty_env le m := by
   have hnlt := h.nlt
@@ -94,19 +97,20 @@ theorem wp_reps {Q : Post} {le : temp_env} {m : mem}
     PTree.get id.i le' = some (.Vint (ir k)) ∧
     PTree.get id.nnt le' = some (.Vint (ir (S.length : Int))) ∧
     ArrayAt m' .Mint32 bP 0 (repW wv lab S k) n ∧ Unch m m' (· = bP) ∧
-    Keep m m' bP ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
+    Keep m m' bP ∧ Hybrid.Footprint.AgreesB m ls m' ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     PTree.get id.i le' = some (.Vint (ir k)) ∧ k < S.length ∧
     PTree.get id.nnt le' = some (.Vint (ir (S.length : Int))) ∧
     ArrayAt m' .Mint32 bP 0 (repW wv lab S (k + 1)) n ∧ Unch m m' (· = bP) ∧
-    Keep m m' bP ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
+    Keep m m' bP ∧ Hybrid.Footprint.AgreesB m ls m' ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   refine wp_forLoop id.i id.nnt _ S.length (by omega) Inv Mid ?_ ?_ ?_ ?_ ?_
   · rintro k le' m' ⟨hk, hi, hn', -⟩
     exact ⟨hk, hi, hn'⟩
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hnnt,
-      hw.congr fun p _ => ?_, Unch.refl _ _, Keep.refl _ _, fun x hx => temps_gso _ _ hx⟩
+      hw.congr fun p _ => ?_, Unch.refl _ _, Keep.refl _ _, Hybrid.Footprint.AgreesB.refl _ _,
+      fun x hx => temps_gso _ _ hx⟩
     simp only [repW]; rw [ite_eq_right (by omega)]
-  · rintro k le' m' hk ⟨-, hi, hn', harr, hu, hkp, ho⟩
+  · rintro k le' m' hk ⟨-, hi, hn', harr, hu, hkp, hag, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inl hz)).temps (le' := le')
       fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have hsk := hSn k hk
@@ -117,16 +121,16 @@ theorem wp_reps {Q : Post} {le : temp_env} {m : mem}
         some (.Vint (ir ((S.length + k : Nat) : Int))) := by
       simp only [Exec.evalExpr, hn', hi, typeof, cop, ir_add]; push_cast; rfl
     wp_step; wp_step
-    refine wp_tstore hf.wpP harr (by omega)
-      _ (S.length + k) (by omega) ha rfl _ _ hl rfl ?_
-    intro m'' harr' hu' hk'
+    refine wp_tstoreA hf.wpP harr (by omega)
+      _ (S.length + k) (by omega) ha rfl _ _ hl rfl hlP (by omega) ?_
+    intro m'' harr' hu' hk' hag'
     exact ⟨rfl, hi, hk, hn', harr'.congr fun p _ => repW_succ wv lab S k p, hu.trans hu',
-      hkp.trans hk', ho⟩
-  · rintro k le' m' ⟨hi, hk, hn', harr, hu, hkp, ho⟩
+      hkp.trans hk', hag.trans hag', ho⟩
+  · rintro k le' m' ⟨hi, hk, hn', harr, hu, hkp, hag, ho⟩
     exact ⟨hi, by omega, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn', harr, hu,
-      hkp, fun x hx => by rw [temps_gso _ _ hx, ho x hx]⟩
-  · rintro le' m' ⟨-, -, -, harr, hu, hkp, ho⟩
-    exact hQ le' m' harr hu hkp ho
+      hkp, hag, fun x hx => by rw [temps_gso _ _ hx, ho x hx]⟩
+  · rintro le' m' ⟨-, -, -, harr, hu, hkp, hag, ho⟩
+    exact hQ le' m' harr hu hkp hag ho
 
 end
 

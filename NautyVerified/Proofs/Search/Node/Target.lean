@@ -151,6 +151,7 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
         Ne.symm (mem (by simp [SLoc.blocks]) (nB hc)), Ne.symm (mem (by simp [SLoc.blocks]) (nB hc))⟩
       cells := h.work.cells
       cN := fun z hz => by rcases hz with rfl | rfl | rfl <;> sep_ne hd
+      dGL := by sep_ne hd, dGP := by sep_ne hd, dLP := by sep_ne hd
       nP := fun hc => mem' (by simp [SLoc.blocks]) (nW hc)
       nS := fun hc => mem' (by simp [SLoc.blocks]) (nS hc)
       nB := fun hc => mem' (by simp [SLoc.blocks]) (nB hc)

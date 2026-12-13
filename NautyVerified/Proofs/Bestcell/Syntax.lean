@@ -12,9 +12,10 @@ The Clight of naugraph.c's `bestcell_core` (`long bestcell_core(struct nv_bc *a)
 pieces; `coreBody_eq` pins it to `dense.body.bestcell_core`. It loads its arguments from the
 struct into temporaries (`coreLoads`), so `workperm`, `workset` and `bucket` are the
 temporaries `id.wp`, `id.ws`, `id.bk`, and sets bits by shifts (`NV_ADD`). The static
-`bestcell` (`body_eq`) keeps its three `DYNALLOC1`s, stores the struct `nv_bc_arg`'s fields
-(`bcArgs`), clears `workset` (`wsClear`, so its bytes are plain) and calls `bestcell_core`
-(`coreCall`).
+`bestcell` (`body_eq`) keeps its three `DYNALLOC1`s, zeroes `workperm[0..n)` and
+`bucket[0..n)` (`zeroLoop`), stores the struct `nv_bc_arg`'s fields (`bcArgs`), clears
+`workset` (`wsClear`), so the regions `bestcell_core` reads hold plain bytes, and calls
+`bestcell_core` (`coreCall`).
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -352,12 +353,17 @@ abbrev coreCall : statement :=
       [.Eaddrof bcArg (tptr bcTy)]))
     (.Sreturn (some (.Ecast (.Etempvar id.res tlong) tint)))
 
+/-- `for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }` for the globals. -/
+abbrev zeroLoop : statement := NautyVerified.Logic.forLoop id.i id.n
+  (.Ssequence (sk (.Sassign (Alloc.gat id.gwp (tv id.i)) (ci 0 tint)))
+    (sk (.Sassign (Alloc.gat id.gbk (tv id.i)) (ci 0 tint))))
+
 abbrev body : statement :=
   .Ssequence (Alloc.dynalloc1 id.wsz id.gwp tint (tv id.n) id.t3 id.t4 id.msg 9)
     (.Ssequence (Alloc.dynalloc1 id.wssz id.gws tulong (tv id.m) id.t5 id.t6 id.msg 9)
       (.Ssequence
         (Alloc.dynalloc1 id.bksz id.gbk tint (.Ebinop .Oadd (tv id.n) (ci 2 tint) tint) id.t7 id.t8 id.msg 9)
-        (bcArgs (.Ssequence wsClear coreCall))))
+        (.Ssequence zeroLoop (bcArgs (.Ssequence wsClear coreCall)))))
 
 kernel_rfl body_eq : dense.body.«naugraph:bestcell» = body
 

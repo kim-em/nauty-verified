@@ -426,11 +426,17 @@ theorem dense_targetcell (xi : ExternalCalls) : denseRep.TargetcellFn xi denseRe
   have hw := hc.work
   obtain ⟨⟨cP, bP, dP⟩, ⟨cS, bS, dS⟩, ⟨cB, bB, dB⟩⟩ := dense_dyn hw
   obtain ⟨hz, sP, sS, sB⟩ := dense_pre3 hw hsep dP dS dB
+  have d3 : bg ≠ bl ∧ bg ≠ bp ∧ bl ≠ bp := by
+    have d := hsep.distinct
+    simp only [denseRep_graphBlocks, List.singleton_append, List.pairwise_cons, List.mem_cons,
+      List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true,
+      ne_eq] at d
+    exact ⟨d.1.1, d.1.2, d.2.1⟩
   refine ⟨_, Satisfies.grow (Targetcell.targetcell_satisfies bg gofs gw G.g bl lofs lab bp pofs ptn
     level tcLevel dg hint M cP bP cS bS cB bB),
     ⟨hargs, ⟨hg, hl, hlsm, hp, hps, hpsm, hpl, hlev, dP, dS, dB, hc.tables.1,
       fun z h => hz z (by rcases h with rfl | rfl | rfl <;> simp), sP, sS, sB, hw.2.2,
-      fun z h => sep_cells hsep (by rcases h with rfl | rfl | rfl <;> simp),
+      fun z h => sep_cells hsep (by rcases h with rfl | rfl | rfl <;> simp), d3.1, d3.2.1, d3.2.2,
       fun h => work_ne_cells hw (dense_inUseW dP h), fun h => work_ne_cells hw (dense_inUseS dS h),
       fun h => work_ne_cells hw (dense_inUseB dB h), hc.n0, hc.nlt, hc.M1,
       hc.Mlt, hc.nM⟩, hh, hh0, htc⟩, ?_⟩

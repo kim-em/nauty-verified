@@ -54,6 +54,9 @@ structure Pre {n : Nat} (m : mem) (bg : block) (gofs : ptrofs) (gw : Nat → Lib
   sB : 0 < capB → bB ≠ WP ∧ bB ≠ WPS ∧ bB ≠ WS ∧ bB ≠ WSS ∧ bB ≠ BIT
   cells : Refine.CellsOk m
   cN : ∀ z, z = bg ∨ z = bl ∨ z = bp → z ≠ Block.nvCellsArg
+  dGL : bg ≠ bl
+  dGP : bg ≠ bp
+  dLP : bl ≠ bp
   nP : 0 < capP → bP ≠ Block.nvCellsArg
   nS : 0 < capS → bS ≠ Block.nvCellsArg
   nB : 0 < capB → bB ≠ Block.nvCellsArg

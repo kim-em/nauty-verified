@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Bestcell.Frame
+import NautyVerified.Proofs.Bestcell.Agree
 
 /-!
 # `bestcell`'s first loop
@@ -84,10 +84,14 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n)
     (hi : PTree.get id.i le = some (.Vint (ir 0))) (hnnt : PTree.get id.nnt le = some (.Vint (ir 0)))
+    {ls : List Hybrid.Footprint.Loc} {KP : Nat}
+    (hlP : (⟨bP, Ptrofs.zero, 4 * KP, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    (hKP : (starts' ptn level n).length ≤ KP)
     (hQ : ∀ le' m' wv', ArrayAt m' .Mint32 bP 0 wv' n →
       (∀ k < (starts' ptn level n).length, wv' k = .Vint (ir ((starts' ptn level n)[k]! : Int))) →
       PTree.get id.nnt le' = some (.Vint (ir ((starts' ptn level n).length : Int))) →
-      Unch m m' (· = bP) → Keep m m' bP → (∀ x, Args x → PTree.get x le' = PTree.get x le) →
+      Unch m m' (· = bP) → Keep m m' bP → Hybrid.Footprint.AgreesB m ls m' →
+      (∀ x, Args x → PTree.get x le' = PTree.get x le) →
       (starts' ptn level n).length ≤ n → Q.normal E0 empty_env le' m') :
     Wp xi ge Source.dense.fn.bestcell_core starts Q empty_env le m := by
   have hnlt := h.nlt
@@ -100,11 +104,13 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
       PTree.get id.nnt le' = some (.Vint (ir (pre.length : Int))) ∧ pre.length ≤ c ∧
       pre ++ startsOf (cells.go ptn level n (n - c) c) = S ∧
       ArrayAt m' .Mint32 bP 0 wv' n ∧ (∀ k < pre.length, wv' k = .Vint (ir (pre[k]! : Int))) ∧
-      Unch m m' (· = bP) ∧ Keep m m' bP ∧ ∀ x, Args x → PTree.get x le' = PTree.get x le
+      Unch m m' (· = bP) ∧ Keep m m' bP ∧ Hybrid.Footprint.AgreesB m ls m' ∧
+      ∀ x, Args x → PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := fun v t e' le' m' => ∃ v', v' < v ∧ I v' t e' le' m') ?_ ?_
     (n := n - 0) ⟨rfl, rfl, 0, [], wv, Nat.zero_le _, rfl, hi, hnnt, Nat.le_refl _, rfl, hw,
-      fun k hk => absurd hk (by simp), Unch.refl _ _, Keep.refl _ _, fun _ _ => rfl⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, c, pre, wv', hc, rfl, hic, hnc, hpl, hpre, hw', hwv, hu, hk, ho⟩
+      fun k hk => absurd hk (by simp), Unch.refl _ _, Keep.refl _ _,
+      Hybrid.Footprint.AgreesB.refl _ _, fun _ _ => rfl⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, c, pre, wv', hc, rfl, hic, hnc, hpl, hpre, hw', hwv, hu, hk, hag, ho⟩
     have hf := (h.unch (hu.mono fun _ hz => .inl hz)).temps ho
     have hn' := hf.hn
     wp_step; wp_step; wp_step
@@ -129,12 +135,18 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
         simp only [Exec.evalExpr, hnc]
         apply wp_set_eval
         simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
-        refine wp_tstore (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hf.wpP)
+        have hlt : pre.length < S.length := by
+          have := congrArg List.length (show (pre ++ [c]) ++ startsOf (cells.go ptn level n
+            (n - (cellEnd ptn level c + 1)) (cellEnd ptn level c + 1)) = S by
+            rw [List.append_assoc, ← hpre, hstep])
+          simp at this; omega
+        refine wp_tstoreA (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hf.wpP)
           hw' (by omega) (tv id.t10)
           pre.length (by omega)
           (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide), temps_gss]) rfl
-          (tv id.i) c (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hic) rfl ?_
-        intro m2 hw2 hu2 hk2
+          (tv id.i) c (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hic) rfl
+          hlP (Nat.lt_of_lt_of_le hlt hKP) ?_
+        intro m2 hw2 hu2 hk2 hag2
         simp only [E0_append]
         have hf2 := (hf.unch (hu2.mono fun _ hz => .inl hz)).temps (le' := PTree.set id.nnt
           (.Vint (ir ((pre.length : Int) + 1))) (PTree.set id.t10 (.Vint (ir (pre.length : Int))) le'))
@@ -149,7 +161,7 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
         refine ⟨n - (cellEnd ptn level c + 1), by omega, by simp, rfl, cellEnd ptn level c + 1,
           pre ++ [c], upd wv' pre.length (.Vint (ir (c : Int))), by omega, rfl,
           by rw [temps_gss]; push_cast; rfl, ?_, by simp; omega, ?_, hw2, ?_,
-          hu.trans hu2, hk.trans hk2, ?_⟩
+          hu.trans hu2, hk.trans hk2, hag.trans hag2, ?_⟩
         · rw [temps_gso _ _ (by decide), ho3 _ (by decide), temps_gss]; simp
         · rw [List.append_assoc, ← hpre, hstep]
         · intro k hk'
@@ -172,7 +184,7 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
         simp only [Exec.evalExpr, hic, typeof, cop, ir_add]
         refine ⟨n - (c + 1), by omega, by simp, rfl, c + 1, pre, wv', by omega, rfl,
           by rw [temps_gss]; push_cast; rfl, by rw [temps_gso _ _ (by decide)]; exact hnc, by omega,
-          ?_, hw', hwv, hu, hk, ?_⟩
+          ?_, hw', hwv, hu, hk, hag, ?_⟩
         · rw [← hpre, hstep, hce]
         · intro x hx
           rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide), ho x hx]
@@ -182,7 +194,7 @@ theorem wp_starts {Q : Post} {le : temp_env} {m : mem}
       subst hcn'
       rw [starts_end _ _ (Nat.le_refl _), List.append_nil] at hpre
       subst hpre
-      exact hQ le' m' wv' hw' hwv hnc hu hk ho hpl
+      exact hQ le' m' wv' hw' hwv hnc hu hk hag ho hpl
   · rintro v t e' le' m' hJ
     apply wp_skip
     simpa using hJ

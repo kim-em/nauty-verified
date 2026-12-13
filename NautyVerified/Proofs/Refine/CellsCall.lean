@@ -902,7 +902,7 @@ theorem wp_nontrivial_of
   refine NautyVerified.Proofs.Set.wp_emptySetG (g := dense.id.«naugraph:workset») (mv := dense.id.m) (es := dense.id.es_)
     (tmp := idOf 716) (by decide) rfl find_naugraphWorkset hwsp (Ne.symm d.bS_g2) hv0 hM1 (by omega)
     ht.m ?_
-  intro le1 m1 hw1 hu1 _ hk1 g1
+  intro le1 m1 hw1 hu1 _ hk1 _ g1
   have hm1 : Mem m1 L ctx st aw := by
     obtain ⟨cv, hcv⟩ := hm.cnt
     exact hm.frame hok (hu1.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))

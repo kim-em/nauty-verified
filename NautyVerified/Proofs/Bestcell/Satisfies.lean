@@ -1,13 +1,16 @@
 import NautyVerified.Proofs.Bestcell.Spec
-import NautyVerified.Proofs.Bestcell.Core
+import NautyVerified.Proofs.Bestcell.CoreSat
 import NautyVerified.Proofs.Set.Global
 
 /-!
 # `bestcell` meets its specification
 
-After its three `DYNALLOC1`s, `bestcell` stores `bestcell_core`'s arguments into `nv_bc_arg`
-(`wp_bcArgs`), clears `workset` and calls `bestcell_core(&nv_bc_arg)` (`wp_coreCall`, the
-one use of `coreSpec`, which `bestcellCore_satisfies` proves for the C function).
+After its three `DYNALLOC1`s, `bestcell` zeroes `workperm[0..n)` and `bucket[0..n)`
+(`wp_zeroLoop`), stores `bestcell_core`'s arguments into `nv_bc_arg` (`wp_bcArgs`), clears
+`workset` and calls `bestcell_core(&nv_bc_arg)` (`wp_coreCall`, the one use of `coreSpec`,
+which `bestcellCore_satisfies` proves for the C function). The zeroing and the clearing leave
+the regions `bestcell_core` writes holding `int`s and plain bytes, as `CorePre` asks, so that
+the call is certified (`BestcellCore.Cert`).
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -143,6 +146,61 @@ theorem wp_bcArgs {f : function} {Q : NautyVerified.Logic.Post} {le : temp_env} 
   intro m9 hf9 hc9 hu9 hk9
   exact hQ m9 hf9 hc9 hu9 hk9
 
+/-- `for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }`. -/
+theorem wp_zeroLoop {Q : NautyVerified.Logic.Post} {le : temp_env} {m : mem} {n : Nat}
+    {bP bB : block} {wv bv : Nat → val}
+    (hn : PTree.get id.n le = some (.Vint (ir n))) (hnlt : n + 2 < 2147483648)
+    (hpP : Mem.load .Mint64 m WP (zOfInt 0) = some (.Vptr bP Ptrofs.zero))
+    (hpB : Mem.load .Mint64 m BK (zOfInt 0) = some (.Vptr bB Ptrofs.zero))
+    (hw : ArrayAt m .Mint32 bP 0 wv n) (hb : ArrayAt m .Mint32 bB 0 bv (n + 2))
+    (hPB : bP ≠ bB) (hWP : WP ≠ bP) (hWB : WP ≠ bB) (hKP : BK ≠ bP) (hKB : BK ≠ bB)
+    (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bP 0 (fun _ => .Vint (ir 0)) n →
+      ArrayAt m' .Mint32 bB 0 bv' (n + 2) → (∀ i < n, bv' i = .Vint (ir 0)) →
+      Unch m m' (fun z => z = bP ∨ z = bB) → Keep m m' bP → Keep m m' bB →
+      (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+    Wp xi ge Source.dense.fn.«naugraph:bestcell» zeroLoop Q empty_env le m := by
+  let A (k : Nat) (le' : temp_env) (m' : mem) : Prop :=
+    (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) ∧ ∃ wv' bv',
+      ArrayAt m' .Mint32 bP 0 wv' n ∧ (∀ i < k, wv' i = .Vint (ir 0)) ∧
+      ArrayAt m' .Mint32 bB 0 bv' (n + 2) ∧ (∀ i < k, bv' i = .Vint (ir 0)) ∧
+      Unch m m' (fun z => z = bP ∨ z = bB) ∧ Keep m m' bP ∧ Keep m m' bB
+  refine wp_forLoop id.i id.n _ n (by omega)
+    (fun k le' m' => k ≤ n ∧ PTree.get id.i le' = some (.Vint (ir k)) ∧ A k le' m')
+    (fun k le' m' => k < n ∧ PTree.get id.i le' = some (.Vint (ir k)) ∧ A (k + 1) le' m')
+    ?_ ?_ ?_ ?_ ?_
+  · rintro k le' m' ⟨hk, hi, ho, -⟩
+    exact ⟨hk, hi, by rw [ho _ (by decide)]; exact hn⟩
+  · exact ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx, wv, bv, hw,
+      fun i hi => absurd hi (by omega), hb, fun i hi => absurd hi (by omega), Unch.refl _ _,
+      Keep.refl _ _, Keep.refl _ _⟩
+  · rintro k le' m' hk ⟨-, hi, ho, wv', bv', hw', hzw, hb', hzb, hu, kP, kB⟩
+    have nP : ∀ z, z ≠ bP → z ≠ bB → ¬ (z = bP ∨ z = bB) :=
+      fun z h1 h2 h => by rcases h with h | h <;> contradiction
+    wp_step; wp_step; wp_step
+    refine Alloc.wp_gstore rfl find_naugraphWorkperm
+      (by rw [hu.load _ _ _ (nP _ hWP hWB)]; exact hpP) hw' (by omega) (tv id.i) k hk hi rfl
+      (ci 0 tint) 0 rfl rfl ?_
+    intro m1 hw1 hu1 k1
+    simp only [seqPost, Post.after, E0_append]
+    wp_step; wp_step
+    refine Alloc.wp_gstore rfl find_naugraphBucket
+      (by rw [hu1.load _ _ _ hKP, hu.load _ _ _ (nP _ hKP hKB)]; exact hpB)
+      (hb'.unch hu1 hPB.symm) (by omega) (tv id.i) k (by omega) hi rfl (ci 0 tint) 0 rfl rfl ?_
+    intro m2 hb2 hu2 k2
+    refine ⟨rfl, hk, hi, ho, _, _, hw1.unch hu2 hPB, fun i hi' => ?_, hb2, fun i hi' => ?_,
+      (hu.trans (hu1.mono fun _ h => .inl h)).trans (hu2.mono fun _ h => .inr h),
+      (kP.trans k1).trans (Keep.unch hu2 hPB), (kB.trans (Keep.unch hu1 hPB.symm)).trans k2⟩
+    · simp only [upd]; split
+      · rfl
+      · exact hzw i (by omega)
+    · simp only [upd]; split
+      · rfl
+      · exact hzb i (by omega)
+  · rintro k le' m' ⟨hk, hi, ho, rest⟩
+    exact ⟨hi, by omega, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
+  · rintro le' m' ⟨-, -, ho, wv', bv', hw', hzw, hb', hzb, hu, kP, kB⟩
+    exact hQ le' m' bv' (hw'.congr hzw) hb' hzb hu kP kB ho
+
 /-- `return (int)bestcell_core(&nv_bc_arg);`: the one use of `coreSpec`. -/
 theorem wp_coreCall {Q : NautyVerified.Logic.Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gofs : ptrofs}
     {gw : Nat → Lib.Integers.int64} {grows : Array (VSet n)} {bl : block} {lofs : ptrofs}
@@ -164,7 +222,7 @@ theorem wp_coreCall {Q : NautyVerified.Logic.Post} {le : temp_env} {m : mem} {n 
   · simp only [Exec.evalExprlist, Exec.evalExpr, lval_bcArg, typeof]
     rfl
   · simp [Genv.find_funct, funct_bestcellCore]
-  rintro t v m' ⟨rfl, rfl, hmod⟩
+  rintro t v m' ⟨rfl, rfl, hmod, -⟩
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   apply wp_return_some_eval
   have hr : Hex.GraphIso.Nauty.bestcell ⟨grows⟩ lab ptn level < 2147483648 := by
@@ -337,33 +395,67 @@ theorem bestcell_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
         hDB.keep hu (nd _ gP.2.2.2.2.1.symm gS.2.2.2.2.1.symm gB.2.2.2.2.1.symm (by decide))
           (nd _ gP.2.2.2.2.2.1.symm gS.2.2.2.2.2.1.symm gB.2.2.2.2.2.1.symm (by decide)) fun _ => kB,
         hfP, hfS, hfB, (hU.mono fun _ h => .inl h).trans (hu.mono memDN), hPS, hPB, hSB, hcF⟩
+    -- `workperm[0..n)` and `bucket[0..n)` zeroed
+    have hPS' := hPS hcP0 hcS0
+    have hPB' := hPB hcP0 hcB0
+    have hSB' := hSB hcS0 hcB0
+    wp_step
+    refine wp_zeroLoop en (by omega) (hDP.ptr hcP0) (hDB.ptr hcB0) hw hb hPB' gP.1.symm gB.1.symm
+      gP.2.2.2.2.1.symm gB.2.2.2.2.1.symm ?_
+    intro lez mz bvz hwz hbz hbz0 huz kPz kBz hoz
+    have ndz : ∀ z, z ≠ bP' → z ≠ bB' → ¬ (z = bP' ∨ z = bB') :=
+      fun z h1 h2 h => by rcases h with h | h <;> contradiction
+    have egz : PTree.get id.g lez = some (.Vptr bg gofs) := by rw [hoz _ (by decide)]; exact eg
+    have elz : PTree.get id.lab lez = some (.Vptr bl lofs) := by rw [hoz _ (by decide)]; exact el
+    have epz : PTree.get id.ptn lez = some (.Vptr bp pofs) := by rw [hoz _ (by decide)]; exact ep
+    have elvz : PTree.get id.level lez = some (.Vint (ir level)) := by
+      rw [hoz _ (by decide)]; exact elv
+    have emz : PTree.get id.m lez = some (.Vint (ir M)) := by rw [hoz _ (by decide)]; exact em
+    have enz : PTree.get id.n lez = some (.Vint (ir n)) := by rw [hoz _ (by decide)]; exact en
+    have pPz : Mem.load .Mint64 mz WP (zOfInt 0) = some (.Vptr bP' Ptrofs.zero) := by
+      rw [huz.load _ _ _ (ndz _ gP.1.symm gB.1.symm)]; exact hDP.ptr hcP0
+    have pSz : Mem.load .Mint64 mz WS (zOfInt 0) = some (.Vptr bS' Ptrofs.zero) := by
+      rw [huz.load _ _ _ (ndz _ gP.2.2.1.symm gB.2.2.1.symm)]; exact hDS.ptr hcS0
+    have pBz : Mem.load .Mint64 mz BK (zOfInt 0) = some (.Vptr bB' Ptrofs.zero) := by
+      rw [huz.load _ _ _ (ndz _ gP.2.2.2.2.1.symm gB.2.2.2.2.1.symm)]; exact hDB.ptr hcB0
+    have hCz : CellsOk mz := hC1.unch huz (ndz _ nN.1 nN.2.2)
     -- the stores into `nv_bc_arg`
-    refine wp_bcArgs eg el ep elv em en (hDP.ptr hcP0) (hDS.ptr hcS0) (hDB.ptr hcB0) hC1 ?_
+    refine wp_bcArgs egz elz epz elvz emz enz pPz pSz pBz hCz ?_
     intro m2 hf2 hc2 hu2 hk2
     -- `EMPTYSET(workset,m);`
     wp_step
     refine Set.wp_emptySetG (ofs := Ptrofs.zero) (by decide) rfl find_naugraphWorkset
-      (by rw [hu2.load _ _ _ (by decide)]; exact hDS.ptr hcS0) gS.2.2.1.symm
-      (hws.unch hu2 (Ne.symm nN.2.1)) hM1 (by omega) em ?_
-    intro le3 m3 hws3 hu3 _ hk3 _
+      (by rw [hu2.load _ _ _ (by decide)]; exact pSz) gS.2.2.1.symm
+      ((hws.unch huz (ndz _ hPS'.symm hSB')).unch hu2 (Ne.symm nN.2.1)) hM1 (by omega) emz ?_
+    intro le3 m3 hws3 hu3 _ hk3 hpl3 _
     simp only [seqPost, Post.after, E0_append]
-    have hu13 : Unch m1 m3 (fun z => z = N ∨ z = bS') :=
-      (hu2.mono fun _ h => .inl h).trans (hu3.mono fun _ h => .inr h)
-    have nd13 : ∀ z, z ≠ N → z ≠ bS' → ¬ (z = N ∨ z = bS') :=
-      fun z h1 h2 h => by rcases h with h | h <;> contradiction
-    have hPS' := hPS hcP0 hcS0
-    have hPB' := hPB hcP0 hcB0
-    have hSB' := hSB hcS0 hcB0
+    have hu13 : Unch m1 m3 (fun z => z = N ∨ z = bS' ∨ z = bP' ∨ z = bB') :=
+      ((huz.mono fun _ h => .inr (.inr h)).trans (hu2.mono fun _ h => .inl h)).trans
+        (hu3.mono fun _ h => .inr (.inl h))
+    have nd13 : ∀ z, z ≠ N → z ≠ bS' → z ≠ bP' → z ≠ bB' →
+        ¬ (z = N ∨ z = bS' ∨ z = bP' ∨ z = bB') :=
+      fun z h1 h2 h3 h4 h => by rcases h with h | h | h | h <;> contradiction
+    have nd3 : ∀ z, z = bg ∨ z = bl ∨ z = bp → ¬ (z = N ∨ z = bS' ∨ z = bP' ∨ z = bB') :=
+      fun z hz => nd13 _ (hpre.cN z hz) (cNe z hz).2.1 (cNe z hz).1 (cNe z hz).2.2
     have hpre3 : CorePre m3 bg gofs gw grows bl lofs lab bp pofs ptn level M bP' bS' bB' :=
-      { graph := ⟨graph1.arr.unch hu13 (nd13 _ (hpre.cN bg (.inl rfl)) (cNe bg (.inl rfl)).2.1),
-          graph1.rep⟩
-        larr := larr1.unch hu13 (nd13 _ (hpre.cN bl (.inr (.inl rfl))) (cNe bl (.inr (.inl rfl))).2.1)
-        parr := parr1.unch hu13 (nd13 _ (hpre.cN bp (.inr (.inr rfl))) (cNe bp (.inr (.inr rfl))).2.1)
+      { graph := ⟨graph1.arr.unch hu13 (nd3 bg (.inl rfl)), graph1.rep⟩
+        larr := larr1.unch hu13 (nd3 bl (.inr (.inl rfl)))
+        parr := parr1.unch hu13 (nd3 bp (.inr (.inr rfl)))
         lsmall := hpre.lsmall, psize := hpre.psize, psmall := hpre.psmall, plast := hpre.plast
         levlt := hpre.levlt
-        wpA := ⟨wv, hw.unch hu13 (nd13 _ nN.1.symm hPS')⟩
+        wpA := ⟨fun _ => ir 0, (hwz.unch hu2 nN.1.symm).unch hu3 hPS'⟩
         wsA := ⟨_, hws3⟩
-        bkA := ⟨bv, hb.unch hu13 (nd13 _ nN.2.2.symm hSB'.symm)⟩
+        wsP := hpl3
+        bkA := ⟨bvz, fun _ => ir 0, (hbz.unch hu2 nN.2.2.symm).unch hu3 hSB'.symm, hbz0⟩
+        dGL := hpre.dGL, dGP := hpre.dGP, dLP := hpre.dLP
+        nN := by
+          rintro z (rfl | rfl | rfl | rfl | rfl | rfl)
+          · exact hpre.cN _ (.inl rfl)
+          · exact hpre.cN _ (.inr (.inl rfl))
+          · exact hpre.cN _ (.inr (.inr rfl))
+          · exact nN.1.symm
+          · exact nN.2.1.symm
+          · exact nN.2.2.symm
         dPS := hPS', dPB := hPB', dSB := hSB'
         owned := by
           rintro z (rfl | rfl | rfl)
@@ -377,16 +469,20 @@ theorem bestcell_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     refine wp_coreCall (fun x hx => by rw [hu3.load _ _ _ nN.2.1]; exact hf2 x hx) hpre3 ?_
     intro m4 hmod4
     refine ⟨rfl, rfl, post m4 ?_ ?_ ?_ ?_ ?_⟩
-    · exact ((hu2.mono fun _ h => .inr (.inr (.inr h))).trans
+    · exact (((huz.mono fun _ h => by
+          rcases h with h | h
+          · exact .inl h
+          · exact .inr (.inr (.inl h))).trans
+        (hu2.mono fun _ h => .inr (.inr (.inr h)))).trans
         (hu3.mono fun _ h => .inr (.inl h))).trans
         (hmod4.1.mono fun _ h => by
           rcases h with h | h | h
           · exact .inl h
           · exact .inr (.inl h)
           · exact .inr (.inr (.inl h)))
-    · exact (hk2 bP').trans ((Keep.unch hu3 hPS').trans hmod4.2.1)
-    · exact (hk2 bS').trans (hk3.trans hmod4.2.2.1)
-    · exact (hk2 bB').trans ((Keep.unch hu3 hSB'.symm).trans hmod4.2.2.2)
+    · exact kPz.trans ((hk2 bP').trans ((Keep.unch hu3 hPS').trans hmod4.2.1))
+    · exact (Keep.unch huz (ndz _ hPS'.symm hSB')).trans ((hk2 bS').trans (hk3.trans hmod4.2.2.1))
+    · exact kBz.trans ((hk2 bB').trans ((Keep.unch hu3 hSB'.symm).trans hmod4.2.2.2))
     · exact (hc2.unch hu3 nN.2.1).unch hmod4.1 (by
         rintro (h | h | h); exact nN.1 h; exact nN.2.1 h; exact nN.2.2 h)
 

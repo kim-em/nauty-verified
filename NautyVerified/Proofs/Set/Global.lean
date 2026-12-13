@@ -22,7 +22,7 @@ set_option linter.unusedSectionVars false
 open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
 open CompCert4Lean.Common.Globalenvs
 open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lean.Common.Events
-open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
+open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST CompCert4Lean.Common.Memdata
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Proofs.Alloc (Keep)
@@ -66,6 +66,40 @@ theorem eval_gptr {e : env} {le : temp_env} {m : mem} {g : Common.AST.ident} {bg
   simp only [Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Alloc.Mptr_eq,
     show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hp]
 
+/-- A Mint64 store of a `long` just below plain bytes extends them. -/
+theorem plain_store_below {m m' : mem} {b : block} {base : Int} {j r : Nat}
+    {x : Lib.Integers.int64}
+    (hst : Mem.store .Mint64 m b (elemOfs .Mint64 base j) (.Vlong x) = some m')
+    (hp : ∃ ys : List byte, Mem.loadbytes m b (zOfInt (base + 8 * (j + 1)))
+      (ZArith.BinInt.Z.of_nat (8 * r)) = some (ys.map memval.Byte)) :
+    ∃ ys : List byte, Mem.loadbytes m' b (zOfInt (base + 8 * j))
+      (ZArith.BinInt.Z.of_nat (8 * (r + 1))) = some (ys.map memval.Byte) := by
+  obtain ⟨ys, hys⟩ := hp
+  have h8 : intOfZ (size_chunk .Mint64) = 8 := rfl
+  have he : elemOfs .Mint64 base j = zOfInt (base + 8 * j) := rfl
+  rw [he] at hst
+  have h1 := Mem.loadbytes_store_same _ _ _ _ _ _ hst
+  have h2 : Mem.loadbytes m' b (ZArith.BinInt.Z.add (zOfInt (base + 8 * j)) (size_chunk .Mint64))
+      (ZArith.BinInt.Z.of_nat (8 * r)) = some (ys.map memval.Byte) := by
+    have ea : ZArith.BinInt.Z.add (zOfInt (base + 8 * j)) (size_chunk .Mint64) =
+        zOfInt (base + 8 * (j + 1)) := by
+      apply intOfZ_injective
+      simp only [intOfZ_add, intOfZ_zOfInt, h8]; push_cast; omega
+    rw [ea, Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr (.inr ?_)))]
+    · exact hys
+    · show intOfZ _ ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, h8]; push_cast; omega
+  have hc := Mem.loadbytes_concat _ _ _ _ _ _ _ h1 h2 (by decide)
+    (by show intOfZ _ ≤ intOfZ _; simp only [intOfZ_of_nat]; exact Int.natCast_nonneg _)
+  refine ⟨encode_int 8 (Int64.unsigned x) ++ ys, ?_⟩
+  have ez : ZArith.BinInt.Z.of_nat (8 * (r + 1)) =
+      ZArith.BinInt.Z.add (size_chunk .Mint64) (ZArith.BinInt.Z.of_nat (8 * r)) := by
+    apply intOfZ_injective
+    simp only [intOfZ_add, intOfZ_of_nat, h8]; push_cast; omega
+  rw [ez, hc, List.map_append]
+  rfl
+
+/-- `EMPTYSET(g, m)`: the set's words become zero, as plain bytes. -/
 theorem wp_emptySetG {g mv es tmp : Common.AST.ident} (het : es ≠ tmp) {f : function} {Q : Post}
     {e : env} {le : temp_env} {m : mem} {bg ba : block} {ofs : ptrofs} {vals : Nat → val} {M : Nat}
     (hge : PTree.get g e = none) (hg : Genv.find_symbol ge.genv_genv g = some bg)
@@ -76,6 +110,8 @@ theorem wp_emptySetG {g mv es tmp : Common.AST.ident} (het : es ≠ tmp) {f : fu
       Unch m m' (· = ba) →
       Outside m m' ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * M) →
       Keep m m' ba →
+      (∃ ys : List byte, Mem.loadbytes m' ba (Ptrofs.unsigned ofs)
+        (ZArith.BinInt.Z.of_nat (8 * M)) = some (ys.map memval.Byte)) →
       (∀ k, k ≠ es → k ≠ tmp → PTree.get k le' = PTree.get k le) → Q.normal E0 e le' m') :
     Wp xi ge f (emptySetG g mv es tmp) Q e le m := by
   have hf := harr.fits
@@ -95,17 +131,22 @@ theorem wp_emptySetG {g mv es tmp : Common.AST.ident} (het : es ≠ tmp) {f : fu
       PTree.get es le' = some (.Vptr ba (ptrTo base 8 k)) ∧
       ArrayAt m' .Mint64 ba base (clearedFromV vals k) M ∧ Unch m m' (· = ba) ∧
       Outside m m' ba base (base + 8 * M) ∧ Keep m m' ba ∧
+      (∃ ys : List byte, Mem.loadbytes m' ba (zOfInt (base + 8 * k))
+        (ZArith.BinInt.Z.of_nat (8 * (M - k))) = some (ys.map memval.Byte)) ∧
       ∀ k', k' ≠ es → k' ≠ tmp → PTree.get k' le' = PTree.get k' le)
     (J := fun k t e' le' m' => ∃ k' < k, t = E0 ∧ e = e' ∧ k' ≤ M ∧
       PTree.get es le' = some (.Vptr ba (ptrTo base 8 k')) ∧
       ArrayAt m' .Mint64 ba base (clearedFromV vals k') M ∧ Unch m m' (· = ba) ∧
       Outside m m' ba base (base + 8 * M) ∧ Keep m m' ba ∧
+      (∃ ys : List byte, Mem.loadbytes m' ba (zOfInt (base + 8 * k'))
+        (ZArith.BinInt.Z.of_nat (8 * (M - k'))) = some (ys.map memval.Byte)) ∧
       ∀ k'', k'' ≠ es → k'' ≠ tmp → PTree.get k'' le' = PTree.get k'' le) ?_ ?_ (n := M)
     ⟨rfl, rfl, Nat.le_refl _, temps_gss _ _ _, by
       refine ⟨hb, by rw [h8]; omega, fun i hi => ?_, fun i hi => harr.writable i hi⟩
       simp only [clearedFromV, ite_eq_left hi]; exact harr.load i hi,
-      Unch.refl _ _, Outside.refl _ _ _ _, Alloc.Keep.refl _ _, fun k' hk _ => temps_gso _ _ hk⟩
-  · rintro k t e' le' m' ⟨rfl, rfl, hk, hes, harr', hu, hout, hkp, hother⟩
+      Unch.refl _ _, Outside.refl _ _ _ _, Alloc.Keep.refl _ _,
+      ⟨[], Mem.loadbytes_empty _ _ _ _ (by rw [Nat.sub_self]; decide)⟩, fun k' hk _ => temps_gso _ _ hk⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, hk, hes, harr', hu, hout, hkp, hpl, hother⟩
     have hp' : Mem.load .Mint64 m' bg (zOfInt 0) = some (.Vptr ba ofs) := by
       rw [hu.load _ _ _ hbg]; exact hp
     wp_step; wp_step; wp_step
@@ -120,7 +161,10 @@ theorem wp_emptySetG {g mv es tmp : Common.AST.ident} (het : es ≠ tmp) {f : fu
       apply wp_break
       have h0 : clearedFromV vals 0 = longs fun _ => lr 0 := by funext w; simp [clearedFromV, longs]
       rw [h0] at harr'
-      exact hQ le' m' harr' hu hout hkp hother
+      refine hQ le' m' harr' hu hout hkp ?_ hother
+      rw [show base + 8 * ((0 : Nat) : Int) = base by omega, Nat.sub_zero] at hpl
+      rw [← zOfInt_intOfZ (Ptrofs.unsigned ofs)]
+      exact hpl
     · rw [ite_eq_left (by simp)]
       apply wp_skip
       simp only [E0_append]
@@ -144,9 +188,12 @@ theorem wp_emptySetG {g mv es tmp : Common.AST.ident} (het : es ≠ tmp) {f : fu
         rw [← zOfInt_intOfZ (Ptrofs.unsigned _), hu8]; rfl, hst]
       refine ⟨j, by omega, trivial, trivial, by omega, ?_, ?_, hu.trans (Unch.store hst rfl),
         hout.trans (Outside.store harr' hj hst (Int.le_refl _) (by rw [h8]; exact Int.le_refl _)),
-        hkp.trans (Alloc.Keep.store hst (by simp only [elemOfs, intOfZ_zOfInt, h8]; omega)), ?_⟩
+        hkp.trans (Alloc.Keep.store hst (by simp only [elemOfs, intOfZ_zOfInt, h8]; omega)), ?_, ?_⟩
       · rfl
       · rw [← clearedFromV_succ]; exact harr''
+      · have := plain_store_below (r := M - (j + 1)) hst hpl
+        rw [show M - (j + 1) + 1 = M - j by omega] at this
+        exact this
       · intro k'' h1 h2
         rw [temps_gso _ _ h1, temps_gso _ _ h2, hother _ h1 h2]
   · rintro k t e' le' m' ⟨k', hk', h⟩
