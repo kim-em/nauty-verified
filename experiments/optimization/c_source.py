@@ -1561,6 +1561,53 @@ def cell_list_source2(original, base=None):
 CANDIDATES["clist"] = cell_list_source2
 
 
+def bestcell_one_word_source(original, base=None):
+    """clist, with bestcell's pair test done without the word loop when the cell's window is
+    one word."""
+    text = (base or cell_list_source2)(original)
+    return replace_once(text,
+        "            setword1 = setword2 = 0;\n            for (i = wn; --i >= wlo;)\n            {\n"
+        "                setword1 |= workset[i] & gp[i];\n                setword2 |= workset[i] & ~gp[i];\n            }\n",
+        "            if (wn - wlo == 1)\n            {\n                setword1 = workset[wlo] & gp[wlo];\n"
+        "                setword2 = workset[wlo] & ~gp[wlo];\n            }\n            else\n            {\n"
+        "            setword1 = setword2 = 0;\n            for (i = wn; --i >= wlo;)\n            {\n"
+        "                setword1 |= workset[i] & gp[i];\n                setword2 |= workset[i] & ~gp[i];\n            }\n"
+        "            }\n")
+
+
+def refine_one_word_source(original, base=None):
+    """clist, with refine's count of a vertex done without the word loop when the splitter's
+    window is one word."""
+    text = (base or cell_list_source2)(original)
+    old = ("                    cnt = 0;\n                    for (c1 = wn; --c1 >= 0;)\n"
+           "                        if ((x = ((*set1++) & (*set2++))) != 0)\n"
+           "                            cnt += POPCOUNT(x);\n")
+    new = ("                    cnt = 0;\n                    if (wn == 1)\n                    {\n"
+           "                        if ((x = ((*set1) & (*set2))) != 0)\n"
+           "                            cnt = POPCOUNT(x);\n                    }\n                    else\n"
+           "                    for (c1 = wn; --c1 >= 0;)\n"
+           "                        if ((x = ((*set1++) & (*set2++))) != 0)\n"
+           "                            cnt += POPCOUNT(x);\n")
+    if text.count(old) != 1:
+        raise ValueError("refine count loop")
+    text = text.replace(old, new)
+    old0 = ("                cnt = 0;\n                for (c1 = wn; --c1 >= 0;)\n"
+            "                    if ((x = ((*set1++) & (*set2++))) != 0)\n"
+            "                        cnt += POPCOUNT(x);\n")
+    new0 = ("                cnt = 0;\n                if (wn == 1)\n                {\n"
+            "                    if ((x = ((*set1) & (*set2))) != 0)\n"
+            "                        cnt = POPCOUNT(x);\n                }\n                else\n"
+            "                for (c1 = wn; --c1 >= 0;)\n"
+            "                    if ((x = ((*set1++) & (*set2++))) != 0)\n"
+            "                        cnt += POPCOUNT(x);\n")
+    return replace_once(text, old0, new0)
+
+
+CANDIDATES["bc1w"] = bestcell_one_word_source
+CANDIDATES["ref1w"] = refine_one_word_source
+CANDIDATES["both1w"] = lambda o: bestcell_one_word_source(o, base=refine_one_word_source)
+
+
 # Earlier near-misses on top of the current defaults, re-measured under the trio configuration.
 CANDIDATES.update({"w2swar": lambda o: swar_source(isautom_words2_source(o)),
                    "w2hoist": lambda o: hoist_source(o, base=isautom_words2_source)})

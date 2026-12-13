@@ -1179,3 +1179,29 @@ The guarded ELF is byte-identical to the explored one (sha256 710bd7a1…).
 
 Counts (dense, 5 rounds, against the trio guard `3e1b9b24…`, total ratio (paired geomean)):
 instructions 1.081 (1.064), cycles 1.114 (1.091), user time 1.137 (1.136).
+
+## After clist: profile and one-word fast paths (not taken)
+
+Dense profile of the clist guard (`.lake/profile-clist-dense.txt`): refine 38%,
+refine_trivial 21%, bestcell 18%, data_start 10%, isautom 7.5%. Raw PC samples
+put about 20% of all cycles in refine's windowed count/popcount loop, 13% in
+refine_trivial's swap-loop membership test, and 13% in bestcell's window word
+loop.
+
+Candidates (counts.py, 5 rounds, against `.lake/guard-clist/dense`; total ratio,
+paired geomean):
+
+| candidate | ins | cyc | us |
+|---|---|---|---|
+| `bc1w` (bestcell: single-word window without the loop) | 1.007 / 1.009 | 0.999 / 1.002 | 1.013 / 1.028 |
+| `ref1w` (refine count loops: `wn == 1` fast path) | 1.014 / 1.018 | 1.005 / 1.006 | 1.004 / 1.060 |
+| `both1w` | 1.022 / 1.028 | 1.004 / 1.007 | 0.994 / 0.970 |
+
+Cycles barely change: the windows are already narrow and the loops are bound by
+loads, not by loop overhead. None are proved.
+
+Sparse: bestcell_sg already starts from an O(n) scan and counts by degree, and
+it is only about 2% of cycles, so a cell list gains nothing there. The program
+share is spread out: refine_sg 15%, refine_sg_hits 10%, bestcell_sg_count 7%,
+sortints 6% (its variants were tried before), trivhits 5%. No single spot is
+large enough for a clear 1.02x source change.
