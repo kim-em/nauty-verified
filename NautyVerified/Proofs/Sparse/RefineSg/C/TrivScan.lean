@@ -193,4 +193,90 @@ theorem wp_trivScan {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx
       exact hQ _ _ lab hits v2 k (j + 1) hfr2 rfl hv12 hvk (by omega) hlab hhits
         (by tget; exact hkt') (by tget; exact hv2t') hM2
 
+abbrev tbIds : List ident := [idOf 721, sparse.id.«k», sparse.id.«j», idOf 722, sparse.id.«v3»]
+
+theorem wp_trivBack {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+    (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) {k0 v2 : Nat}
+    (hh : ∀ i < k0, 0 ≤ s.hits i ∧ s.hits i < C.P.n) (hend : v2 + k0 ≤ C.P.n)
+    (hlab : LabR C.P s.lab)
+    (hkt : PTree.get sparse.id.«k» le = some (.Vint (ir k0)))
+    (hv2t : PTree.get sparse.id.«v2» le = some (.Vint (ir v2)))
+    (hv3t : PTree.get sparse.id.«v3» le = some (.Vint (ir v2)))
+    (hQ : ∀ le' m', Frame tbIds le le' →
+      LabR C.P (Sparse.RefineSg.trivBack s.hits v2 k0 v2 (s.lab, s.cst)).1 →
+      PTree.get sparse.id.«v3» le' = some (.Vint (ir ((v2 + k0 : Nat) : Int))) →
+      MemOk C m' { s with lab := (Sparse.RefineSg.trivBack s.hits v2 k0 v2 (s.lab, s.cst)).1, cst := (Sparse.RefineSg.trivBack s.hits v2 k0 v2 (s.lab, s.cst)).2 } →
+      Q.normal E0 empty_env le' m') :
+    Wp xi sge f trivBackLoop Q empty_env le m := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  generalize hr : Sparse.RefineSg.trivBack s.hits v2 k0 v2 (s.lab, s.cst) = R at hQ
+  let I := fun (w : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ (k v3 : Nat) (lab cst : Nat → Int), w = k ∧ k ≤ k0 ∧ v3 + k = v2 + k0 ∧
+      Sparse.RefineSg.trivBack s.hits v2 k v3 (lab, cst) = R ∧ LabR C.P lab ∧
+      PTree.get sparse.id.«k» le' = some (.Vint (ir k)) ∧
+      PTree.get sparse.id.«v3» le' = some (.Vint (ir v3)) ∧
+      MemOk C m' { s with lab := lab, cst := cst } ∧ Frame tbIds le le'
+  refine wp_loop (I := I) (J := fun w t e' le' m' => ∃ w' < w, I w' t e' le' m') ?_ ?_
+    (n := k0) ⟨rfl, rfl, k0, v2, s.lab, s.cst, rfl, Nat.le_refl _, rfl, hr, hlab, hkt, hv3t, hM,
+      Frame.refl _ _⟩
+  · rintro w t e' le' m' ⟨rfl, rfl, k, v3, lab, cst, hw, hk0, hv3, hrun, hlab', hkt', hv3t', hM', hfr⟩
+    subst w
+    have hF' := hF.frame hfr
+    have hv2t' : PTree.get sparse.id.«v2» le' = some (.Vint (ir v2)) := by
+      rw [hfr _ (by decide), hv2t]
+    have hfrc : ∀ le2 : temp_env, (∀ z, z ∉ tbIds → PTree.get z le2 = PTree.get z le') →
+        Frame tbIds le le2 := fun le2 h z hz => (h z hz).trans (hfr z hz)
+    adv
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hkt', typeof, cop, ir_sub, cast_int_self]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gss]
+    apply wp_if_eval
+    simp (disch := decide) only [Exec.evalExpr, temps_gso, temps_gss, typeof, cop]
+    rw [ir_lt (a := (k : Int) - 1) (b := 0) ⟨by omega, by omega⟩ ⟨by decide, by decide⟩]
+    by_cases hk : 0 < k
+    · simp only [show ¬ ((k : Int) - 1 < 0) by omega, decide_false, Bool.not_false, ite_true]
+      apply wp_skip
+      obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+      simp only [Sparse.RefineSg.trivBack] at hrun
+      have hhk := hh k (by omega)
+      have hj : (((s.hits k).toNat : Nat) : Int) = s.hits k := Int.toNat_of_nonneg hhk.1
+      have hjn : (s.hits k).toNat < C.P.n := by omega
+      have hkk : (((k + 1 : Nat) : Int) - 1) = (k : Int) := by omega
+      adv
+      apply wp_set_eval
+      rw [eval_ix hM'.hits hn (by tget; exact hF'.hits) (c := k) (by omega)
+        (by simp only [Exec.evalExpr]; tget; rw [hkk]) rfl]
+      adv
+      refine wp_storeI hM'.cst hn (by tget; exact hF'.cst) (c := (s.hits k).toNat) hjn
+        (by simp only [Exec.evalExpr]; tget; simp only [RefineCells.I32]; rw [hj]) rfl (x := v2)
+        (by simp only [Exec.evalExpr]; tget; exact hv2t') rfl ?_
+      intro m2 hst2 harr2
+      have hM2 := hM'.setCst hjn hst2 harr2
+      adv
+      apply wp_set_eval
+      simp only [Exec.evalExpr]
+      rw [show PTree.get sparse.id.«v3» _ = some (.Vint (ir v3)) by tget; exact hv3t']
+      apply wp_set_eval
+      simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
+      refine wp_storeI hM2.lab hn (by tget; exact hF'.lab) (c := v3) (by omega)
+        (by simp only [Exec.evalExpr]; tget) rfl (x := s.hits k)
+        (by simp only [Exec.evalExpr]; tget) rfl ?_
+      intro m3 hst3 harr3
+      have hM3 := hM2.setLab (by omega) hst3 harr3
+      exact ⟨k, by omega, by simp, rfl, k, v3 + 1, Sparse.RefineSg.upd lab v3 (s.hits k),
+        Sparse.RefineSg.upd cst (s.hits k).toNat v2, rfl, by omega, by omega, hrun,
+        hlab'.upd v3 hhk.1 hhk.2, by tget; rw [hkk], by tget; rw [show ((v3 + 1 : Nat) : Int) = (v3 : Int) + 1 by omega],
+        hM3, hfrc _ (fun z hz => by repeat rw [temps_gso (h := fun e => hz (by subst e; simp))])⟩
+    · simp only [show ((k : Int) - 1 < 0) by omega, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_break
+      obtain rfl : k = 0 := by omega
+      simp only [Sparse.RefineSg.trivBack] at hrun
+      subst hrun
+      exact hQ _ _ (hfrc _ (fun z hz => by repeat rw [temps_gso (h := fun e => hz (by subst e; simp))]))
+        hlab' (by tget; rw [show v2 + k0 = v3 by omega]; exact hv3t') hM'
+  · rintro w t e' le' m' ⟨w', hw, hI'⟩
+    apply wp_skip
+    exact ⟨w', hw, by simpa using hI'⟩
+
 end NautyVerified.Proofs.RefineSg
