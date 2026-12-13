@@ -2068,3 +2068,58 @@ def cell_end_source(original, base=None):
 
 CANDIDATES["cellend"] = cell_end_source
 candidate_source = cell_end_source
+
+BC_PRUNE_OLD = """    for (i = 0; i < nnt; ++i)
+    {
+        vi = v[lab[START[i]]];
+        di = d[lab[START[i]]];
+
+        COUNT[i] = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);
+    }
+
+     /* find first greatest bucket value */
+
+    j = 0;
+    maxcnt = COUNT[0];
+    for (i = 1; i < nnt; ++i)
+        if (COUNT[i] > maxcnt)
+        {
+            j = i;
+            maxcnt = COUNT[i];
+        }
+"""
+
+BC_PRUNE_NEW = """    j = 0;
+    maxcnt = -1;
+    for (i = 0; i < nnt; ++i)
+    {
+        if (maxcnt >= nnt) break;
+        k = lab[START[i]];
+        di = d[k];
+        if (di > maxcnt)
+        {
+            vi = v[k];
+            k = bestcell_sg_count(e,vi,di,n,NNTCELL,HITS,stack,SIZE);
+            if (k > maxcnt)
+            {
+                j = i;
+                maxcnt = k;
+            }
+        }
+    }
+"""
+
+
+def sparse_bestcell_prune_source(original, base=None):
+    """sgscan, with bestcell_sg choosing the first cell of largest count in the counting loop
+    and counting only cells that could beat the best so far. A cell's count is the number of
+    distinct nontrivial cells its representative's edges hit, so it is at most the
+    representative's degree `di` and at most `nnt`. A cell with `di <= maxcnt` is skipped,
+    and the loop stops once `maxcnt >= nnt`; replacement needs a strictly larger count, so the
+    first maximum is unchanged. `k` is an existing, previously unused local."""
+    text = (base or sparse_sg_scan_source)(original)
+    return replace_once(text, BC_PRUNE_OLD, BC_PRUNE_NEW)
+
+
+SPARSE_CANDIDATES["bcprune"] = sparse_bestcell_prune_source
+sparse_candidate_source = sparse_bestcell_prune_source
