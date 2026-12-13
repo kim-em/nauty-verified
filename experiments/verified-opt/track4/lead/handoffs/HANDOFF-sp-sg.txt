@@ -86,3 +86,69 @@ NOT STARTED: updatecan_sg (chunk048, 0x409200, 537 bytes) -> UpdatecanSgC; testc
     d == 0 skips (je 0x409376). Then k += d, i++, cmp/jg 0x409300.
   - Model: Rows.updatecan_rows (NautyVerified/Proofs/Sparse/Updatecan/Rows.lean; not importable - copy statement+proof; its `start` = SparseDispatch.startRows,
     `base` = baseRows) gives offsets/neighbours of updatecan; CanonSgAt post needs CanonRowsI R' n (deg, small, mono from LabOk + Fits).
+
+=== HANDOFF spSgC (continuing spSgB: updatecan_sg), 2026-12-13 ===
+Scratch ~/track4-scratch/spSg (chk.sh <File.lean>; scripts/idx.py chunk048 409200 <Sparse/Code06.lean> prints
+directive index -> address; ax/AxU.lean = axiom check). Contracts unchanged. All files below build as oleans,
+0 sorry, axioms propext/Classical.choice/Quot.sound, listed in lead/sparse/ready.log.
+Namespace Track4.Sp.Fn.UpdatecanSg; `attribute [local instance] chunk048_layout`; reuses IsautomSg's frame
+(BodyMem/CallMem/Fr/slot_load/slot_store/call_mem/cret_load/SgS/VC/DC/EC, saddr macro, be_cond', beq_zero_ofNat,
+sx4, mulc, sub64_beq_zero, deg_le, off_deg (IsautomSgMark), nbr_lt) via `open Track4.Sp.Fn.IsautomSg (...)`
+(do NOT open SavedOk unqualified: clashes with NautyState.SavedOk; write IsautomSg.SavedOk).
+Import chain: Model ; IsautomSg + Model <- Base <- Pro <- Alloc <- Inv.
+ UpdatecanSgModel.lean (pure): upd_rows (= Clight updatecan_rows with startRows/baseRows + sizes), row_of,
+   upd_canon: machine facts (rows < sr kept: vv/dv = vv0/dv0, ev = ev0 below baseRows R sr; row sr+k at
+   S k := startRows g lab sr (baseRows R sr) k: vv = S k, dv = g.degree lab[sr+k], ev (S k + j) = inverse[g.neighbor
+   (g.offsets[lab[sr+k]] + j)]) + CanonRowsI R sr vv0 dv0 ev0 + Fits -> CanonRowsI (updatecan ..) n vv dv ev
+   ∧ offsets.size = n+1 ∧ neighbors.size = R.neighbors.size. (hdeg arg: use deg_le; hlsz: LabOk.size.)
+ UpdatecanSgBase.lean: CS c cl nde nv lens (store struct), UX G sg L c cl pl lab nde nv lens vv dv ev W b Z
+   = VC ⋆ DC ⋆ EC ⋆ SgS ⋆ CS ⋆ cl.v cells vv n ⋆ cl.d cells dv n ⋆ cl.e cells ev G.neighbors.size ⋆ lab cells ⋆ W ⋆
+   nausparseR.At b ⋆ Z. Loads gv/gd/ge/lab/cv/cd/w_load, ns_load', sg{v,d,e,w,n}_load', cs{v,d,e,w}_load;
+   stores cv/cd/ce/w_store, ns_store', nde_store, nv_store. (Pattern: unfold UX; simp only [sep_comm_l _ A _].)
+ UpdatecanSgPro.lean: P13, pro1_spec (0 -> 13), slot_store', SlOk (saved regs + slots 0..4 = L.v,L.d,L.e,cl.e,0),
+   UR (regs at 26), pro2_spec (13 -> continuation K giving three branches: idx 44 if n <= work1_sz,
+   31 if work1_sz = 0 < n, 137 if 0 < work1_sz < n).
+ UpdatecanSgAlloc.lean: W4/slot_store4/slot_lo4/slot_load4 (gcc spills 32-bit edx into 8-byte slots 6/7),
+   U31 (regs at 31 and 44; UR.u31), ZRg (callee-saved across calls), store_eq, setW_toInt, zext32, toInt_bv64,
+   ZCall/za_spec (31 -> call nauty_zalloc at 37, target addrOf 38 + -29214, rdi = 4n, work1_sz := n),
+   zb_spec (38 -> 44; work1 := p; alloc_error je at 43 discharged by p > 0),
+   FCall/fcall_spec (137 -> call free at 142, target addrOf 143 + -30079), fb_spec (143 -> 146 jmp 31 -> za_spec).
+ UpdatecanSgInv.lean: IR, InvAt i (pc idx 53 = label L4092d0), InvDone (idx 59), s44_spec (44 -> InvAt 0:
+   c->nv = n, c->nde = nde; jle n<=0 at 49 discharged by n > 0; needs nde < 2^40 from SgBounds.ndeLt),
+   inv_step, inv_loop (work1[lab[i]] = i; injectivity via NautyVerified.Spec.surj_inj).
+   NB labels are directives: kstep 1 on a label index executes only the label.
+
+REMAINING for sparse_updatecan_sg_spec (chunk048 indices; see scripts/idx.py output):
+ a. Dispatch (InvDone at 59): 59 test edx; 60 je 115 (sr = 0: 116/117 xor r15d,r10d; 118 jmp 68).
+    61 label; 62 r10 = movslq edx; 63 rdi = work1 (rip, addrOf 64 = 0x4092f2); 64 r15 = movslq c->d[sr-1]
+    (disp -4 off r14 + r10*4); 65 r15 += c->v[sr-1] (disp -8 off r13 + r10*8) = baseRows R sr (CanonRowsI v,d,mono);
+    66 cmp %edx,%ebp; 67 jle 106 (sr = n: exit with no rows written).
+ b. Row head RowAt i k (idx 68 = label L409300), regs: df,rsp,rbx=pl,rbp=n,r12=0,r13=cl.v,r14=cl.d,rdi=p(work1),
+    r10=i, r15=k=S(i-sr); W = CellsAt 4 p w cap with ∀ x<n, w x = (inverse n lab)[x]! (from InvDone + inverse_get
+    + LabOk.surj); vv/dv/ev invariants as in upd_canon's hypotheses for k < i - sr.
+    69 rax=sx lab[i]; 70 rdx=slot1; 71 c->v[i] = r15 (8B); 72 rsi=slot0; 73 rdx = sx g->d[lab i]; 74 c->d[i]=edx;
+    75 rax = sx lab[i]; 76 rsi = g->v[lab i] (8B); 77 test r12; 78 je 120 -- ALWAYS taken (r12 = g->w = 0, SgAt cell
+    sg+40 = 0): the weighted copy 79..99 is unreachable, discharge with r12 = 0.
+    120 label; 121 test rdx; 122 je 102 (degree 0); 123 rax=slot2; 124 lea r8=(rax,rsi,4); 125 rax=slot3;
+    126 lea rsi=(rax,r15,4); 127 xor eax; 128 nop; copy loop head 129 (label): 130 rcx = sx (r8,rax,4) [g->e];
+    131 ecx = (rdi,rcx,4) [work1]; 132 (rsi,rax,4) = ecx [c->e[k+j]]; 133 rax++; 134 cmp rdx,rax; 135 jne 129;
+    136 jmp 100 (label); 101 r15 += rax; 102 label; 103 r10++; 104 cmp %r10d,%ebp; 105 jg 68 (i+1 < n) else 106.
+    Bounds: g->e index off+j < nde by Hex.SparseGraph.offset_mono/offset_last + off_deg; c->e index k+j < nde from
+    Fits (S(n-sr) <= Rw.neighbors.size = G.neighbors.size) and start_mono'; neighbor < n by nbr_lt.
+ c. Exit (106 label, 107 add rsp, 108..113 pops, 114 ret): copy IsautomSgSeg.exit0_spec without the eax line.
+ d. Proc level (pattern IsautomSg.lean): seg48 (lift via chunk048_eventually'), entry48
+    (Int64.ofInt updatecanSgA = chunk048.addrOf 0), zalloc_entry (addrOf 38 + -29214 = sparseNautyZalloc, chunk017),
+    free_entry (addrOf 143 + -30079 = sparseFree, chunk008); free via sparse_free_spec (frame), zalloc via
+    sparse_nauty_zalloc_cells 4 n: pass the old work1 DynBlock out of UX with the frame and absorb it into Heap after
+    (Sp.Heap.absorb, cf IsautomSg.za_pre/za_post; W := emp during the call, then CellsAt 4 p 0s n).
+    No-realloc path: W = DynBlock 4 cap p -> CellsAt 4 via CellsAt.of_owned (cap >= n > 0 so 0 <= p, p+4cap <= 2^47).
+ e. Conv: contract memory -> UX (cf IsautomSgConv.open_pre: NausparseAt opened, work1 DynBlock as W, rest of b in
+    Oth-like Z with HeapS ⋆ R; CanonSgAt c cl Rw sr opened to CS + cells + CanonRowsI/sizes/SgBounds); post: re-close
+    with setF b .work1Sz/.work1 updated (DynBlock 4 n p from CellsAt.owned), CanonSgAt c cl (updatecan ..) n via
+    upd_canon (nde/nv existential). SgBounds c cl n R'.neighbors.size from the old one + sizes equality.
+ Unreached-branch ledger for updatecan_sg: alloc_error (43 -> 151): zb_spec (zalloc p > 0);
+  n <= 0 jle (49 -> 147): s44_spec (n > 0); weighted copy (78 not taken -> 79..99): TODO row lemma, r12 = g->w = 0.
+ Then TestcanlabSgC (chunk054, 0x409ca0): NOT STARTED.
+ UPDATE spSgC: item c DONE: UpdatecanSgExit.lean (imports Alloc): UpdDone t X ra st := pc = ra ∧ SysV.Ret 152 X ra t;
+  exit_spec (SavedOk t vs, rsp = r-120, df, BodyMem r vs ra X) at idx 106 -> UpdDone. Built, axioms clean, in ready.log.
+  Next agent: start at item a/b (new file UpdatecanSgRow.lean importing Inv + Exit), then d/e (UpdatecanSg.lean).
