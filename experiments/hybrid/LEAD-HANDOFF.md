@@ -88,6 +88,13 @@
 - **H2 dom re-check** (`.lake/t2-cl/H2/dom/results.txt`) finished. Of the 206 traces, 180
   pass, covering 4402 records with 0 mismatches. The other 26 hit the 600 s timeout with no
   output; they are large lattice, paley and similar traces.
+
+## Original handoff (first lead)
+
+State at handoff: opt/track2 is at 5e13bd2 plus this file, not pushed. check18 passed
+(`.lake/t2-check18.log`). Both end-to-end theorems are closed. Each has no
+hypotheses, and their only axioms are propext, Classical.choice and Quot.sound:
+
 - `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)): ELF
   `b1ad7d33…`, with `nextelement` and `refine_cells` (asm/refine_cells.S) replaced.
 - `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)):
