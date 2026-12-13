@@ -2,13 +2,14 @@ import Track4.Lib.Dispatch
 import Track4.Fn.Refine
 import Track4.Fn.Refine1
 import Track4.Fn.Targetcell
+import Track4.Fn.T3Refine.Contract
 
 /-!
 # The dense dispatch bundle
 
 `denseDispatch` (Lib/Dispatch.lean) builds the bundle from the dense theorems for `isautom`,
 `testcanlab`, `updatecan` and `cheapautom`. Here its remaining hypotheses are discharged:
-`refine` and `refine1` from `dense_refine_spec` and `dense_refine1_spec` at the stack depth
+`refine` from track 3's `dense_t3_refine_spec` (`t3_refine` at 0x4098c0, falling back to `dense_refine_spec`'s old refine) and `refine1` from `dense_refine1_spec` at the stack depth
 `dispatchDepth = 280`, which both satisfy (`280 ≤ d` and `248 ≤ d`), and `targetcell` from
 `dense_targetcell_spec`. The only parameter left is the user hook's contract `UA`.
 -/
@@ -23,7 +24,8 @@ abbrev dispatchDepth : Nat := 280
 section entries
 set_option maxRecDepth 100000
 
-theorem entry_refine : Track4.Fn.RefineP.denseRefine = Int64.ofInt refineA := by
+/-- The old `refine` (gcc's, 0x407d10): track 3's `t3_refine` falls back to it. -/
+theorem entry_refine : Track4.Fn.RefineP.denseRefine = Int64.ofInt Track3.Refine.oldRefineA := by
   rw [Track4.Fn.RefineP.denseRefine, ← chunk048_addrOf' 0 (by decide)]
   letI := chunk048_layout; decide
 
@@ -37,10 +39,12 @@ end entries
 theorem denseDispatchFull {UA : Prop} (hua : UA) :
     DispatchBundle UA dispatchDepth dispatchDepth :=
   denseDispatch
-    (fun ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra => by
-      rw [← entry_refine]
-      exact Track4.Fn.RefineP.dense_refine_spec _ (by decide) ctx g gw M pl pp level pnc pcnt pact
-        pcode lab ptn active numcells dnSz dn R ra)
+    (fun ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra =>
+      Track3.Refine.dense_t3_refine_spec _ (by decide) ctx g gw M pl pp level pnc pcnt pact pcode
+        lab ptn active numcells dnSz dn R ra
+        (by rw [← entry_refine]
+            exact Track4.Fn.RefineP.dense_refine_spec _ (by decide) ctx g gw M pl pp level pnc
+              pcnt pact pcode lab ptn active numcells dnSz dn R ra))
     (fun ctx g gw pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn R ra => by
       rw [← entry_refine1]
       exact Track4.Fn.Refine1.dense_refine1_spec _ (by decide) ctx g gw 1 rfl pl pp level pnc
