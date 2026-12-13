@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.IO.Block
+import NautyVerified.Proofs.IO.BlockOut
 
 /-!
 # The input machine: `inRunS`, `SysOK` and `Cursor`
@@ -32,24 +32,11 @@ abbrev readEv (ib : ident) (r : Nat) : event :=
 
 /-! ## Runs -/
 
-theorem inRunS_nil (σ : InState) : inRunS σ [] = some σ := rfl
-
-theorem inRunS_append (σ : InState) (t₁ t₂ : trace) :
-    inRunS σ (t₁ ++ t₂) = (inRunS σ t₁).bind fun σ' => inRunS σ' t₂ := by
-  unfold inRunS
-  exact List.foldlM_append
-
 theorem inRunS_append_of {σ σ₁ σ₂ : InState} {t₁ t₂ : trace} (h₁ : inRunS σ t₁ = some σ₁)
     (h₂ : inRunS σ₁ t₂ = some σ₂) : inRunS σ (t₁ ++ t₂) = some σ₂ := by
   rw [inRunS_append, h₁]; exact h₂
 
 theorem SysOK.nil (ib ob : ident) : SysOK ib ob [] := fun _ h => absurd h List.not_mem_nil
-
-theorem SysOK.append {ib ob : ident} {t₁ t₂ : trace} (h₁ : SysOK ib ob t₁) (h₂ : SysOK ib ob t₂) :
-    SysOK ib ob (t₁ ++ t₂) := fun e he => by
-  rcases List.mem_append.1 he with h | h
-  · exact h₁ e h
-  · exact h₂ e h
 
 theorem offsetOf_repr {p : Nat} (h : p < 2 ^ 64) : offsetOf (Ptrofs.repr (zOfInt p)) = p := by
   unfold offsetOf

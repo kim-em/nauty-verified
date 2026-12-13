@@ -54,7 +54,7 @@ abbrev srCall (sr ib : ident) (t : ident) : statement :=
   sk (.Scall (some t) (.Evar sr tySr) [.Evar ib tyIb, ci 32768 tint])
 
 /-- `if (pos == len) { len = nv_sysread(nv_inbuf, NV_CAP); pos = 0; if (len <= 0) nv_fail(); }` -/
-def refill (sr fl ib t : ident) : statement :=
+@[irreducible] def refill (sr fl ib t : ident) : statement :=
   sk (.Sifthenelse eqPL
     (.Ssequence
       (.Ssequence (srCall sr ib t) (.Sset R.len (.Etempvar t tlong)))
@@ -65,7 +65,7 @@ def refill (sr fl ib t : ident) : statement :=
     .Sskip)
 
 /-- As `refill`, but `if (len <= 0) { len = 0; break; }`. -/
-def refillEof (sr ib t : ident) : statement :=
+@[irreducible] def refillEof (sr ib t : ident) : statement :=
   sk (.Sifthenelse eqPL
     (.Ssequence
       (.Ssequence (srCall sr ib t) (.Sset R.len (.Etempvar t tlong)))
@@ -76,7 +76,7 @@ def refillEof (sr ib t : ident) : statement :=
     .Sskip)
 
 /-- `c = nv_inbuf[pos];` -/
-def load (ib t : ident) : statement :=
+@[irreducible] def load (ib t : ident) : statement :=
   .Ssequence
     (sk (.Sbuiltin (some t) (.EF_vload .Mint8unsigned) [tptr tvuchar]
       [.Eaddrof (.Ederef (.Ebinop .Oadd (.Evar ib tyIb) (.Etempvar R.pos tlong) (tptr tvuchar)) tvuchar)
@@ -84,7 +84,7 @@ def load (ib t : ident) : statement :=
     (.Sset R.c (.Etempvar t tvuchar))
 
 /-- `t705 = c == ' ' || (c >= 9 && c <= 13)` -/
-def wsTest : statement :=
+@[irreducible] def wsTest : statement :=
   sk (.Sifthenelse (.Ebinop .Oeq (.Etempvar R.c tint) (ci 32 tint) tint)
     (.Sset R.t705 (ci 1 tint))
     (sk (.Sifthenelse (.Ebinop .Oge (.Etempvar R.c tint) (ci 9 tint) tint)
@@ -94,7 +94,7 @@ def wsTest : statement :=
       (sk (.Sset R.t705 (.Ecast (ci 0 tint) tbool))))))
 
 /-- The white-space loop. -/
-def wsLoop (sr fl ib : ident) : statement :=
+@[irreducible] def wsLoop (sr fl ib : ident) : statement :=
   .Sloop
     (.Ssequence (sk .Sskip)
       (.Ssequence (refill sr fl ib R.t703)
@@ -105,7 +105,7 @@ def wsLoop (sr fl ib : ident) : statement :=
     .Sskip
 
 /-- The sign. -/
-def signS (sr fl ib : ident) : statement :=
+@[irreducible] def signS (sr fl ib : ident) : statement :=
   .Ssequence
     (sk (.Sifthenelse (.Ebinop .Oeq (.Etempvar R.c tint) (ci 45 tint) tint)
       (.Sset R.t708 (ci 1 tint))
@@ -121,10 +121,10 @@ abbrev notDigit : expr :=
   .Ebinop .Ogt (.Ecast (.Ebinop .Osub (.Etempvar R.c tint) (ci 48 tint) tint) tuint) (ci 9 tuint) tint
 
 /-- The digit check before the digits. -/
-def chkS (fl : ident) : statement := sk (.Sifthenelse notDigit (failCall fl) .Sskip)
+@[irreducible] def chkS (fl : ident) : statement := sk (.Sifthenelse notDigit (failCall fl) .Sskip)
 
 /-- The digit loop. -/
-def dlLoop (sr ib : ident) : statement :=
+@[irreducible] def dlLoop (sr ib : ident) : statement :=
   .Sloop
     (.Ssequence (sk .Sskip)
       (.Ssequence
@@ -136,7 +136,7 @@ def dlLoop (sr ib : ident) : statement :=
     .Sskip
 
 /-- `if (k) v = 0UL - v;` -/
-def negS : statement :=
+@[irreducible] def negS : statement :=
   sk (.Sifthenelse (.Etempvar R.k tint)
     (sk (.Sset R.v (.Ebinop .Osub (cl 0 tulong) (.Etempvar R.v tulong) tulong))) .Sskip)
 
@@ -164,7 +164,7 @@ abbrev packE : expr :=
     (.Ebinop .Oshl (.Ecast (.Etempvar R.pos tlong) tulong) (ci 32 tint) tulong) tulong
 
 /-- `nv_read`'s return. -/
-def readRet : statement :=
+@[irreducible] def readRet : statement :=
   sk (.Sreturn (some (.Ecast (.Ebinop .Oor packE
     (.Ebinop .Oand (.Etempvar R.v tulong) (cl 4294967295 tulong) tulong) tulong) tlong)))
 
@@ -172,12 +172,12 @@ def readRet : statement :=
 def readBody (st u sr fl ib : ident) : statement := unpack st u (parse sr fl ib readRet)
 
 /-- `a[j] = (int)v;` -/
-def storeS : statement :=
+@[irreducible] def storeS : statement :=
   sk (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar R.a (tptr tint)) (.Etempvar R.j tlong) (tptr tint)) tint)
     (.Ecast (.Etempvar R.v tulong) tint))
 
 /-- `nv_read_ints`'s loop. -/
-def intsLoop (sr fl ib : ident) : statement :=
+@[irreducible] def intsLoop (sr fl ib : ident) : statement :=
   .Sloop
     (.Ssequence (sk (.Sifthenelse (.Ebinop .Olt (.Etempvar R.j tlong) (.Etempvar R.n tlong) tint)
         .Sskip .Sbreak))
@@ -192,10 +192,12 @@ def readIntsBody (st u sr fl ib : ident) : statement :=
 
 theorem dense_read_body :
     Source.dense.fn.nv_read.fn_body =
-      readBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
+      readBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := by
+  with_unfolding_all rfl
 
 theorem dense_readInts_body :
     Source.dense.fn.nv_read_ints.fn_body =
-      readIntsBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := rfl
+      readIntsBody Source.dense.id.st Source.dense.id.u Source.dense.id.nv_sysread Source.dense.id.nv_fail Source.dense.id.nv_inbuf := by
+  with_unfolding_all rfl
 
 end NautyVerified.Proofs.IO
