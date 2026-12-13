@@ -305,3 +305,63 @@ REMAINING: finish head_spec (loads 79..84: r8 = sx cd[i] (hCR.d), rax = sx lab[i
   then a placeholder) did not finish within 15 min wall-clock (killed, no error output) -- split it into short segments
   (e.g. 74..78 ending in an explicit state, then 79..84, then 85/86) and avoid `rw [hCR.v i hi] at *` (likely culprit:
   rewrites inside the hypotheses kstep sees). Next agent: re-add head_spec to Row.lean in pieces.
+
+=== HANDOFF spSgG (continuing spSgF: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg (chk.sh; t/idx54.txt).
+DONE (all in ready.log, oleans built for Row and Stamp):
+ TestcanlabSgRow.lean: def `Fin` RENAMED `TFin` (section TFinS); users updated. Re-logged.
+ TestcanlabSgHead.lean (imports Row): head_c (85/86: cmp/jne -> deg_exit (via hQ : TFin -> Q) or K At87),
+  head_b2 (82..84: r9 = gv[lab i], rsi = slot1, eax = gd[lab i]; calls head_c). Hyps passed explicitly
+  (RR for regs, hrsi/hr10/hr8/hrax, SlR, h4 = slot4 hi, MkOk, ...). head_b1/head_a moved out (see below).
+ TestcanlabSgStamp.lean (imports Row): R90 (TR,rbx,rdi,rbp,rcx=sv,r8,r9,r10), At90 (marks < sv, no v0
+  relation), At151 (At87 data with sv = 32000), s87_spec (87..89: K90 with sv+1 / K151).
+ TestcanlabSgMark.lean (imports Stamp): rw_chain, row_in (off+deg <= baseRows Rw n), RM (TR,rbx,rdi,rbp,
+  rcx=sv,r8=deg,r11=cellAddr 4 cl.e off), At131 (pc 131: row i none, i.e. forall i' < i+1 rowCode none;
+  MkOk cap sv mk), MarkL j (98), At104 (MarkP over (range' off deg).map neighbors), m90_spec (91/92 je ->
+  K131 for deg 0, rowCode_none via candidate_eq; else 93..97 -> MarkL 0), mk_store', mark_step, mark_loop.
+IN PROGRESS / PROBLEM: head_b1 (79..81) and head_a (74..78) text is in ~/track4-scratch/spSg/t/head_rest.lean
+  (also head_spec wrapper). Checking a file containing them used 70 GB RSS and did not finish in 18 min
+  (killed). TestcanlabSgMs.lean (MsCall def, slr_spill, ms_call_spec 151..159) showed the same symptom
+  (18 GB, 14 min, killed) -- both contain a slot STORE (slot_store4h / slot_store4 via generalize + store_eq);
+  head_b2 (loads only) is fine. Bisect files t/TA0..TA2.lean (head_a cut before store / after store kstep /
+  after hm1, ending in a placeholder) -- see their .log for which part blows up.
+ UPDATE spSgG (later): ROOT CAUSE of the hangs found by bisection (t/TB*.lean): a hypothesis
+  `hw : ∀ j < n, w lab[j]! = j` in the context of a `kstep` (memory load) makes the step blow up
+  (20-70 GB). Fix: Stamp.lean now defines `WInv n lab w` (opaque def of that statement); do
+  `replace hw : WInv n lab w := hw` right after destructuring, before any `sym`/kstep (defeq, so it can
+  be passed back where the unfolded form is expected). Use it in every remaining kstep lemma.
+  TestcanlabSgHeadA.lean (imports Head + Stamp): head_b1 (79..81), head_a (74..78), head_spec
+  (RowAt i (PS = cell 4 psr x0) -> Eventually Q, given hQ : TFin -> Q, K : At87 -> ..., hCR, hlab, hn,
+  hoff/hgoff (< 2^40), hS). BUILDS, in ready.log. Oleans built: Row, Head, Stamp, Mark (HeadA not yet).
+  TestcanlabSgMs.lean: MsCall def (pc = addrOf 160 + -34195, ZT 160, rbx/rbp/rdi, rsi low 8 = 0,
+  rdx = 2cap, spills vs 7/8/9, CallMem), slr_spill, ms_call_spec (At151 -> MsCall; je at 153 discharged
+  by vs 6 = cap >= n > 0 via beq_zero_ofNat). Re-checked with the WInv fix: see chk_TestcanlabSgMs.lean.log.
+ REMAINING (design notes):
+  ms_back_spec (160..166): 160 r10 = slot7, 161 r9 = slot8, 162 r8 = movslq slot9 lo (slot_lo4 with
+   toBytes 4 (vs 9) = toBytes 4 deg, sx4), 163 rdi = rax (= vmark1 from memset), 165 ecx = 1, 166 jmp 90 ->
+   At90 with sv = 1, mk = fun _ => 0. Process level as IsautomSgRows.rows_proc: ms_pre/ms_post pattern
+   for TX (CellsAt 2 pm mk cap is MK), sparse_memset_spec, memset entry
+   `chunk054.toExecutable.addrOf 160 + (-34195) = sparseMemset` (cf. IsautomSgRows.ms_entry).
+   Needs hypothesis 2 * cap < 2^64 (or <= ) from proc level.
+  candidate pass (104..127, new file importing Mark): 104 rax = r14+4*r9 (cellAddr 4 L.e goff), 105 r9 +=
+   r8, 106 r10 = r14+4*r9, 107 mov r12d,r9d (r9 = n), 108 jmp 116. Loop CandL j at 116 with UnP n cap
+   (fun k => decide (k ∈ stored Rw i)) mk sv ((range' goff j).map (fun j => (inverse n lab)[g.neighbor j]!))
+   mina (unP_nil from At104's MarkP; stored Rw i is defeq to the range' list). Body: 117 rdx = sx L.e[goff+j]
+   (ge_load, nbr_lt), 118 rsi = sx work1[v] (w_load; w v = inverse[v] from WInv + hlab.surj + inverse_get
+   (Hex Inverse.lean) + NautyVerified.Spec.surj_inj; needs n <= cap1), 119/120 rsi = cellAddr 2 pm k,
+   121 cmp cx,(rsi) = mem - cx (16-bit; write the mirror of IsautomSgMark.cmp16_beq), 122 jne 110.
+   Unmarked 110..115: cmp edx,r9d; cmovg (Kraken: v := if cc then src else dst; .g = !zf && sf == of;
+   combine IsautomSg.sub_beq_zero + UpdatecanSgDisp.u_jge for `decide (k < mina)`), rax += 4, cmp rax,r10,
+   je 128 / fall to 116 (unP_unmarked). Marked 123..127: edx = 0, rax += 4, (rsi) := 0 (mk_store', unP_marked),
+   cmp, jne 116 / fall 128.
+  128..141: cmp r12d,r9d; jne 167 (mina != n) else 131 (At131 with rowCode i = none via row_none).
+   next_spec from At131: rbp++, edx = 1, cmp rbp,slot5 (= n), jne 74 -> RowAt (i+1); else 136 vmark1_val := cx
+   (st_store), 137..140 *psr = slot9 hi (n), exit0_spec -> TFin with scan_all.
+  167..183 final pass then exit1/exitm (row_lt / row_gt, scan_first); r11 = cellAddr 4 cl.e off (RM.r11).
+  Proc-level assembly + conv (UpdatecanSg.lean / UpdatecanSgConv.lean pattern); rows loop measure n - i
+   (IsautomSgRows.rows_proc), RowStop = TFin ∨ RowAt (i+1) ∨ MsCall i.
+  Unreached-branch ledger: jle 54 (s51_spec), je 153 (ms_call_spec, cap >= n > 0), alloc_error 32/47 (Alloc).
+ UPDATE spSgG (final): TestcanlabSgMs.lean BUILDS (earlier hang there was also an unopened `W4`; now
+  `open Track4.Sp.Fn.UpdatecanSg (store_eq setW_toInt W4)`). Logged. Files done this session: Row (rename),
+  Head, HeadA, Stamp, Mark, Ms. Next agent: build oleans for HeadA/Ms (`lake build Track4.Sp.Fn.TestcanlabSgMs`,
+  `...HeadA`), then ms_back_spec, candidate pass, 128..141, final pass, proc level (notes above).
