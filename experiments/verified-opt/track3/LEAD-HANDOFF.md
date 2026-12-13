@@ -13,6 +13,7 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 | 2 | `c6b654f9…` | t3_targetcell 0x40a000 | passed, 37540 (`check_trust2.log`) | 1.272 / 1.123 (`~/track3-scratch/lead/counts-c6b654f9.json`) |
 | 3 | `fabe1075…` | t3_isautom 0x40a300 | passed, 37977 (`check_trust3.log`) | 1.031 / 1.032 (`counts-fabe1075.json`) |
 | 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | passed, 38398 (`check_trust4.log`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
+| 5 | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | t3_refine T1 (bottom-tested partition and scans); targetcell 0x40a040, isautom 0x40a340, refa 0x40a400 | passed, 38474 (`check_trust5.log`) | 1.147 / 1.129 (`~/track3-scratch/r5/counts-1.json`) |
 
 - Iterations 2 and 3 were accepted by the coordinator, and iteration 2 is in the benchmark.
 - Iteration 4's check_trust passed (38398 constants, standard axioms) and was reported to the coordinator, who benchmarks 3 and 4 together. **First action now:** land iteration 5 (§4).
@@ -52,29 +53,17 @@ Placement rule: each new routine is preceded by its own `t3_padN` symbol (`.p2al
 - `Lib/Dispatch.lean`: `denseDispatch` takes the isautom contract as an argument. `Fn/DenseDispatch.lean` nests refine as `dense_t3_refa_spec (dense_t3_refine_spec (old refine))`.
 - `Fn/Search/Othernode/AutoProcL.lean` uses `dense_t3_isautom_spec`.
 
-## 4. Running / next work
+## 4. Running / next work (fourth lead, 2026-12-13)
 
-- **Iteration 5 = "T1": R5 finished; merged and built, NOT yet landed.** RP's bottom-tested partition and the four ptn scans are now applied to t3_refine in place, with its proofs repaired.
-  - R5 branch `t3/r5` (commit `e4f94927`), handoff `lead/handoffs/R5-refine-t1.md`.
-  - Merged into side worktree `~/track3-scratch/wt-it5`, branch `t3/it5`, merge commit `594d367b` (parent `f03715cb`). Its build gives ELF sha `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` (also `~/track3-scratch/r5/build-3/dense`).
-  - t3_refine grew by 0x40, so later routines moved: targetcell 0x40a040, isautom 0x40a340, refa 0x40a400.
-  - Checks: outcheck 149/149, decoder 0 disagreements, 360 random graphs identical. Counts vs f4c0817b: cycles 1.147 / 1.129, instructions 1.048 / 1.041.
-  - **To land, only after check_trust4 finishes:**
-    1. merge `t3/it5` into opt/track3;
-    2. `build.sh` and check the sha is 8f340347;
-    3. run outcheck and the decoder check;
-    4. copy receipt.json and write layout-iter5.txt;
-    5. commit;
-    6. run `check_trust.sh` with the log `check_trust5.log`;
-    7. add the TRUST row and report.
-- **Iteration 6 = cellend-in-count, RP's "CT3"** (approved by the coordinator).
-  - Each nonsingleton cell keeps its end in `count[c+1]`; no new memory, and t3_refa unchanged. 1.299× / 1.261× vs fabe1075 including T1.
-  - It changes Model.lean and the pure layer (`run_refine`).
-  - **Coordinator requirement:** trace-check the new model before freezing it, covering ALL trace files this time (longer timeouts or a sampled subset), and report the coverage precisely. The iteration-1 tracer is `~/track3-scratch/p1/rtrace` and the checker `~/track3-scratch/p1lean`.
-- Rejected after measurement:
-  - track 2's "ends" path (0 gain: pair mode already covers 2-member splitters);
-  - nextelement inlining (0.4%);
-  - pair-mode register counts (1–2% for a 1.4k-line rework).
+- **Iteration 5 landed and proved** (merge 3a7fe02e, receipt 45a0166b, TRUST row 8456c588); reported to the coordinator.
+- **Iteration 6 = CT3, in progress.** Design `lead/iter6-design.md` on branch `t3/c3`.
+  - Asm frozen: `t3/c3` 33294b63, ELF `~/track3-scratch/c3/build-1/dense` sha `3867c9a3fccfaf7b6cbd8ecc7b895bd3b80e49c98b19178d301ed5f5597b1a33`. t3_refine 1901 bytes, nothing else moves. outcheck 149/149, decoder 0, randtest 3x120 identical, counts vs 8f340347 cycles 1.129 / 1.122 (`c3/counts-2.json`).
+  - Model frozen: `Fn/T3Refine/ModelCE.lean` (agent CM, `t3/cm`), `*E` functions next to the unchanged Model.lean. Trace check of the CT3 ELF: 149 files, 127608 calls, 2586 records; Hex, `run`, `runE` and EndInv-at-every-head all 2586/2586 agree, 0 not run (`~/track3-scratch/cm/sweep1`, checker `track3/tools/tracecheck`, fast path proved equal: `runG_eq`, `runChk_eq`).
+  - Kraken side: agent CK (`t3/ck`) did L0, T3Prog, the index remap (`~/track3-scratch/ck/remapCT3.py`) and froze the E segment statements `Fn/T3Refine/SegsE.lean` (a14f702e). Integration branch: `t3/ck` (worktree `~/track3-scratch/wt-ck`), contains t3/cm.
+  - Running from a14f702e, each in `~/track3-scratch/wt-<x>` + `<x>lean`: CP (PureE*: run_refineE, InvE API, by simulation to the old model), CI (SegInitE, SegStartE, SegSplit2E), CT (SegTCellE, SegTrivE), CN (SegNcHeadE, SegNCellE, SegNtE). Common brief `~/track3-scratch/c3/common-brief.txt`.
+  - Then: merge all into t3/ck, composition (ContractLoop/Fast/Contract with loopE/runE/InvE), Harness.Entry, then merge t3/ck into opt/track3, build.sh (sha 3867c9a3), receipt, layout-iter6.txt, check_trust6.log.
+- **Profile of CT3** (`~/track3-scratch/c3/perf-c3.data`, `c3/prof/*-bylabel.txt`): t3_refine 65.9%, t3_targetcell 13.1%, t3_isautom 12.8%, permset 1.7%, cheapautom 1.7%, nv_read 1.2%, nv_write 1.1%. Inside t3_refine: trivial partition `.Lt_test`+`.Lt_out` 34%, count loop (`.Ln_bump` 15, `.Ln_word` 13, `.Ln_elem` 9, `.Ln_counted` 4, `.Ln_enext` 3) 45%, init 5%. isautom: 93% in `.Lia_bits` (16 instructions per edge; the decoder has no `bt r,r`, only `bts/btc imm`).
+- Rejected after measurement: track 2's "ends" path, nextelement inlining, pair-mode register counts (see RP).
 
 ## 5. Pitfalls met in iterations 2–4 (add to the agent handoffs')
 
