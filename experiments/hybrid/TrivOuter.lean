@@ -258,4 +258,121 @@ theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.
   intro d' hd'
   exact kS hs d' hd'
 
+/-! ## The walk -/
+
+theorem cellEnd_single (ptn : Nat → Int) (lv : Int) (k c : Nat) (hp : ¬ lv < ptn c) :
+    cellEnd ptn lv (k + 1) c = c := by
+  simp only [cellEnd, if_neg hp]
+
+/-- From the loop head with the model's walk `cells` from `c` (previous listed start `pv`)
+    ending in `st'`, the routine returns with `st'`. -/
+theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.n) (ra : _root_.Int64)
+    (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
+    ∀ (k : Nat) (st : St) (c pv : Nat) (d : MachineData) (st' : St), Outer E v0 st c pv d → Wf E.P st →
+      c < 2 ^ 31 → pv < E.P.n → RefineTrivial.cells E.P (row E.P v0) k c pv st = some st' → At 22 d (Final E ra st') := by
+  have hn := h.n_lt
+  have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
+  intro k
+  induction k with
+  | zero =>
+    intro st c pv d st' O hw hc hpv hrun
+    simp only [RefineTrivial.cells] at hrun
+    split at hrun
+    · cases hrun
+    · cases hrun
+      exact finish h O (by omega) hc ra hret
+  | succ k ih =>
+    intro st c pv d st' O hw hc hpv hrun
+    simp only [RefineTrivial.cells] at hrun
+    by_cases hcn : ¬ c < E.P.n
+    · rw [if_neg hcn] at hrun
+      cases hrun
+      exact finish h O (by omega) hc ra hret
+    rw [if_pos (by omega)] at hrun
+    by_cases hnx : st.count c ≤ (c : Int)
+    · rw [if_pos hnx] at hrun; cases hrun
+    rw [if_neg hnx] at hrun
+    have hcn' : c < E.P.n := by omega
+    have hcnt := hw.count c hcn'
+    have hpt := hw.ptn c hcn'
+    refine At.seq (blk_test d E.A E.P.n c hn hc O.rdi O.r8 (load_n h O.img)) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    rw [if_neg (by omega)]
+    have O1 : Outer E v0 st c pv d1 := O.next st c pv d1 (by rw [hr1]) (by rw [hz1]) (by rw [hr1]; exact O.r8)
+      (by rw [hr1]; exact O.rsi) (by rw [hz1]; exact O.z12) (by rw [hdf1]) (by rw [hm1]; exact O.img)
+    refine At.seq (blk_ptn d1 E.ptn c _ _ O1.r11 O1.r8 O1.rdx (load_ptn h O1.img c hcn')) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    have O2 : Outer E v0 st c pv d2 := O1.next st c pv d2 (by rw [hr2]) (by rw [hz2]) (by rw [hr2]; exact O1.r8)
+      (by rw [hr2]; exact O1.rsi) (by rw [hz2]; exact O1.z12) (by rw [hdf2]) (by rw [hm2]; exact O1.img)
+    obtain ⟨kk, hkk⟩ : ∃ kk, E.P.n - c = kk + 1 := ⟨E.P.n - c - 1, by omega⟩
+    rw [hlv, toInt_ofInt32 _ hpt.1 hpt.2]
+    by_cases hp : E.P.level < st.ptn c
+    · rw [if_pos hp]
+      have hc1 : c + 1 < E.P.n := by
+        have : c ≠ E.P.n - 1 := fun e => by have := hw.last; rw [← e] at this; omega
+        omega
+      have hce : cellEnd st.ptn E.P.level (E.P.n - c) c =
+          cellEnd st.ptn E.P.level (E.P.n - c - 1) (c + 1) := by
+        rw [hkk]; simp only [cellEnd, if_pos hp]; congr 1
+      have hb := cellEnd_bounds' st.ptn E.P.level E.P.n hw.last (E.P.n - c - 1) (c + 1) hc1 (by omega)
+      rw [← hce] at hb
+      refine cell_path h hv0 O2 hw hcn' hp (by omega) hcnt.2 _ ?_ ?_
+      · dsimp only
+        intro hs d' O'
+        generalize hcell2 : cellEnd st.ptn E.P.level (E.P.n - c) c = cell2 at hs O' hrun hb
+        generalize hres : part (row E.P v0) (cell2 - c + 2) st.lab c cell2 = r at hs O' hrun
+        rw [if_neg (by omega), if_pos hs] at hrun
+        have hps := part_spec (row E.P v0) E.P.n (cell2 - c + 2) st.lab c cell2 (by omega) (by omega)
+          (by omega) (by omega) hw.lab
+        rw [hres] at hps
+        obtain ⟨hp1, hp2, hp3, hp4⟩ := hps
+        obtain ⟨hs1, hs2⟩ := hs
+        have e1 : ((r.2.1.toNat : Nat) : Int) = r.2.1 := by omega
+        have e2 : ((r.2.2.toNat : Nat) : Int) = r.2.2 := by omega
+        unfold linked at O'
+        rw [e1, e2] at O'
+        have e3 : (split E.P.level c cell2 r.2.1 r.2.2 { st with lab := r.1 }).count c = st.count c := by
+          rw [split_count]
+        rw [e3] at O'
+        have hwl : Wf E.P { st with lab := r.1 } := ⟨hp4, hw.ptn, hw.last, hw.count, hw.code⟩
+        have hws := wf_split E.P c cell2 r.2.1 r.2.2 _ hwl h.level
+        refine ih _ _ _ d' st' O' ?_ (by omega) (by omega) hrun
+        refine wf_count hws _ (cnt_upd _ _ (cnt_upd _ _ hws.count _ _ hcnt.1 hcnt.2) _ _ (by omega) (by omega))
+      · dsimp only
+        intro hs d' O'
+        generalize hcell2 : cellEnd st.ptn E.P.level (E.P.n - c) c = cell2 at hs O' hrun hb
+        generalize hres : part (row E.P v0) (cell2 - c + 2) st.lab c cell2 = r at hs O' hrun
+        rw [if_neg (by omega), if_neg hs, split, if_neg hs] at hrun
+        have hps := part_spec (row E.P v0) E.P.n (cell2 - c + 2) st.lab c cell2 (by omega) (by omega)
+          (by omega) (by omega) hw.lab
+        rw [hres] at hps
+        exact ih _ _ _ d' st' O' ⟨hps.2.2.2, hw.ptn, hw.last, hw.count, hw.code⟩ (by omega) hcn' hrun
+    · rw [if_neg hp]
+      rw [hkk, cellEnd_single _ _ _ _ hp, if_pos rfl] at hrun
+      have hx := load_count h O2.img c hcn'
+      refine At.seq (blk_single d2 E.count c _ (by omega) O2.rbx O2.r8 hx) ?_
+      intro d3 hr3 hz3 hm3 hdf3
+      have hsx : (BitVec.ofInt 32 (st.count c)).signExtend 64 = BitVec.ofNat 64 (st.count c).toNat :=
+        sext_ofInt32 _ (by omega) hcnt.2
+      by_cases hc0 : c = 0
+      · rw [if_pos hc0] at hrun ⊢
+        refine At.seq (blk_head d3) ?_
+        intro d4 hr4 hz4 hm4 hdf4
+        refine ih st _ pv d4 st' (O2.next st _ pv d4 (by rw [hr4, hr3] <;> rfl) (by rw [hz4, hz3])
+          (by rw [hr4, hr3]; exact hsx) (by rw [hr4, hr3]; exact O2.rsi) (by rw [hz4, hz3]; exact O2.z12)
+          (by rw [hdf4, hdf3]) (by rw [hm4, hm3]; exact O2.img)) hw (by omega) hpv hrun
+      · rw [if_neg hc0] at hrun ⊢
+        have hm := load_count h O2.img pv hpv
+        refine At.seq (blk_unlink d3 E.count pv _ (by rw [hr3]; exact O2.rbx) (by rw [hr3]; exact O2.rsi)
+          (by rw [hr3]) (by rw [hm3, hm]; rfl)) ?_
+        intro d4 hr4 hz4 hm4 hdf4
+        have himg4 := img_count h O2.img pv hpv (st.count c)
+        rw [← hm3] at himg4
+        refine At.seq (blk_head d4) ?_
+        intro d5 hr5 hz5 hm5 hdf5
+        refine ih _ _ pv d5 st' (O2.next _ _ pv d5 (by rw [hr5, hr4, hr3] <;> rfl) (by rw [hz5, hz4, hz3])
+          (by rw [hr5, hr4, hr3]; exact hsx) (by rw [hr5, hr4, hr3]; exact O2.rsi)
+          (by rw [hz5, hz4, hz3]; exact O2.z12) (by rw [hdf5, hdf4, hdf3]) (by rw [hm5, hm4]; exact himg4))
+          (wf_count hw _ (cnt_upd _ _ hw.count _ _ hcnt.1 hcnt.2)) (by omega) hpv hrun
+
 end NautyVerified.Hybrid.TrivAsm
