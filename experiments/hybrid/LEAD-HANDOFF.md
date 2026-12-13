@@ -1,5 +1,22 @@
 # Track 2 lead handoff
 
+## State (third lead)
+
+- **check23 passed** (`.lake/t2-check23.log`, opt/track2 65fc2ab6, docs d8daa172). refine_trivial is now
+  asm (`asm/refine_trivial.S`, struct `nv_triv` in union `nv_arg` with nv_cells), the third replaced dense
+  routine. Dense `9f230c2c…`: 1.156x / 1.122x cycles (total / geomean) over check22, 1.290x / 1.313x over
+  track 1's cellend guard. Sparse unchanged (`985c4947…`). Trust check 933778 constants.
+  - Model `Proofs/RefineTrivial/*` (TM); C `Proofs/Refine/{TrivFoot,TrivModel,TrivCall}` (C1); Kraken
+    `experiments/hybrid/Triv*.lean` (K1); integration (I1). Trace tools `bench/triv_*`.
+- **In flight (check24):** merges of opt/track1 6c00f21 (cellend, bcprune; 6caf0bf9) and ecf5808 (chexit;
+  5758fb3b), agent MG doing JSON/pins/snapshots/caller proofs; agent MD porting posp into both footprint
+  models (posp as its own region in the bucket block, plan by agent PL). Then: Clight (trivial, cells),
+  Kraken (P1's asm deltas in `.lake/t2-cl/P1/asm/{triv,cells}.diff`, measured 1.047x), pure proofs.
+- **Measured candidates after that:** dense bestcell (gcc 1.36x faster than CompCert on it, ~2.9 G of
+  25 G cycles); refine itself (gcc 1.036x overall). Sparse: no bestcell_sg asm (only 1.024x over
+  bcprune). nv_write/nv_read and block I/O are track 1's; merge when guarded.
+- Measurements: `.lake/t2-cl/{M1,D1,P1}/`, `.lake/t2-cl/m19/c23/`.
+
 ## State (second lead)
 
 - **check20 passed** (`.lake/t2-check20.log`, artifacts `.lake/t2-check20/`, hashes in
