@@ -331,6 +331,84 @@ theorem wp_wsTest {f : function} {Q : Post} {le : temp_env} {m : mem} {b : Nat} 
         refine hsp (by unfold Statement.IsSpace; omega) _ fun x hx => ?_
         rw [temps_gso _ _ hx, temps_gso _ _ hx]
 
+theorem wp_sk_skip {f : function} {s : statement} {Q : Post} {le : temp_env} {m : mem}
+    (h : Wp Statement.xi ge f s Q empty_env le m) :
+    Wp Statement.xi ge f (.Ssequence (sk .Sskip) s) Q empty_env le m := by
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost]
+  apply wp_skip
+  simp only [seqPost, Post.after_after, append_E0, Post.after_nil]
+  exact h
+
+theorem At.congr {σ0 : InState} {t t' : trace} {pos len : Nat} {rem : List Nat}
+    (h : At ib σ0 t pos len rem) (e : t = t') : At ib σ0 t' pos len rem := e ▸ h
+
+theorem tnil_app (a : trace) : (show trace from []) ++ a = a := List.nil_append a
+
+/-- Prove an equation of traces. -/
+macro "treq" : tactic => `(tactic| first
+  | rfl
+  | (simp only [tapp_nil, tnil_app, trace_append_assoc, append_E0, E0_append]; done)
+  | (simp only [E0, List.append_assoc, List.append_nil, List.nil_append]; done))
+
+/-- The white-space loop, over the spaces `sp` to the byte `b`. -/
+theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {fl : ident}
+    {σ0 : InState} {t0 : trace} {pos len : Nat} (sp : List Nat) (b : Nat) (more : List Nat)
+    (hsp : ∀ s ∈ sp, Statement.IsSpace s) (hb : ¬ Statement.IsSpace b)
+    (hA : At ib σ0 t0 pos len (sp ++ b :: more)) (hPL : PL le pos len)
+    (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' more → PL le' pos' len' →
+      PTree.get R.c le' = some (.Vint (ir b)) → b < 256 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t703 → x ≠ R.t704 → x ≠ R.t705 →
+        PTree.get x le' = PTree.get x le) →
+      Q.normal tr empty_env le' m) :
+    Wp Statement.xi ge f (wsLoop sr fl ib) Q empty_env le m := by
+  unfold wsLoop
+  let I := fun (n : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧ m' = m ∧
+    ∃ pre rest p l, sp = pre ++ rest ∧ n = rest.length ∧ At ib σ0 (t0 ++ t) p l (rest ++ b :: more) ∧
+      PL le' p l ∧ ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t703 → x ≠ R.t704 → x ≠ R.t705 →
+        PTree.get x le' = PTree.get x le
+  refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := sp.length) ?_ ?_
+    ⟨rfl, rfl, [], sp, pos, len, rfl, rfl, hA.congr (by treq), hPL, fun _ _ _ _ _ _ _ => rfl⟩
+  · rintro n t e' le' m' ⟨rfl, rfl, pre, rest, p, l, hsplit, rfl, hA', hPL', hfr⟩
+    apply wp_sk_skip
+    cases rest with
+    | nil =>
+      refine wp_fetch E (t1 := R.t703) (t2 := R.t704) (by decide) (by decide) (by decide) (by decide)
+        (by decide) hA' hPL' ?_
+      intro tr le2 p2 l2 hA2 hPL2 hc2 hb2 hfr2
+      apply wp_seq
+      refine wp_incr hPL2.1 ?_
+      simp only [seqPost, Post.after_after]
+      refine wp_wsTest hb2 (by rw [temps_gso _ _ (by decide)]; exact hc2) (fun h => absurd h hb) ?_
+      intro _ le3 hfr3
+      simp only [Post.after]
+      refine hQ _ le3 (p2 + 1) l2 (hA2.congr (by treq)) ⟨?_, ?_⟩ ?_ hb2 ?_
+      · rw [hfr3 _ (by decide)]; simp
+      · rw [hfr3 _ (by decide), temps_gso _ _ (by decide)]; exact hPL2.2
+      · rw [hfr3 _ (by decide), temps_gso _ _ (by decide)]; exact hc2
+      · intro x hx1 hx2 hx3 hx4 hx5 hx6
+        rw [hfr3 x hx6, temps_gso _ _ hx1, hfr2 x hx1 hx2 hx3 hx4 hx5, hfr x hx1 hx2 hx3 hx4 hx5 hx6]
+    | cons s rest =>
+      have hs : Statement.IsSpace s := hsp s (by rw [hsplit]; simp)
+      refine wp_fetch E (t1 := R.t703) (t2 := R.t704) (by decide) (by decide) (by decide) (by decide)
+        (by decide) hA' hPL' ?_
+      intro tr le2 p2 l2 hA2 hPL2 hc2 hb2 hfr2
+      apply wp_seq
+      refine wp_incr hPL2.1 ?_
+      simp only [seqPost, Post.after_after]
+      refine wp_wsTest hb2 (by rw [temps_gso _ _ (by decide)]; exact hc2) ?_ (fun h => absurd hs h)
+      intro _ le3 hfr3
+      simp only [Post.after]
+      refine ⟨by simp, rfl, rfl, pre ++ [s], rest, p2 + 1, l2, by rw [hsplit]; simp, by simp,
+        hA2.congr (by treq), ⟨?_, ?_⟩, ?_⟩
+      · rw [hfr3 _ (by decide)]; simp
+      · rw [hfr3 _ (by decide), temps_gso _ _ (by decide)]; exact hPL2.2
+      · intro x hx1 hx2 hx3 hx4 hx5 hx6
+        rw [hfr3 x hx6, temps_gso _ _ hx1, hfr2 x hx1 hx2 hx3 hx4 hx5, hfr x hx1 hx2 hx3 hx4 hx5 hx6]
+  · rintro n t e' le' m' hJ
+    apply wp_skip
+    exact ⟨n - 1, by omega, by simpa using hJ.2⟩
+
 end
 
 end NautyVerified.Proofs.IO
