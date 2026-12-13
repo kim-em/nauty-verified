@@ -1011,4 +1011,51 @@ theorem put_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : fun
     exact ⟨rfl, P', hP', rfl, hA⟩
 
 
+/-- `nv_flush` meets `flushSpecB`, in a program where its Clight is `flushBody`
+over the shim's identifiers. -/
+theorem flush_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function}
+    (hbody : f.fn_body = flushBody sw ob) (hparams : f.fn_params = [(PI.pos, tint)])
+    (hvars : f.fn_vars = [])
+    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [PI.pos] (var_names f.fn_temps))
+    (hne : f ≠ Source.dense.fn.nextelement) (P : List Nat) :
+    Satisfies Statement.xi ge (.Internal f) (flushSpecB ob P) := by
+  refine satisfies_internal (Entry := fun _ m₀ e le m => e = empty_env ∧
+    le = PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps) ∧ m = m₀) ?_ ?_
+    (fun h => absurd h hne)
+  · rintro args m ⟨rfl, -⟩
+    refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
+    · rw [hvars]; exact .nil _
+    · rw [hparams]; exact .cons _ (fun h => by cases h) (.nil _)
+    · rw [hparams]; exact hdis
+    · rw [hvars]; exact .nil _ _
+    · rw [hparams]; rfl
+  · rintro args m₀ ⟨rfl, hP, -⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨rfl, rfl, rfl⟩
+    have hPm : P.length ≤ 32765 := hP
+    rw [hbody, flushBody]
+    apply wp_seq; simp only [seqPost]
+    apply wp_skip
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, Exec.gt_ii,
+      ir_lt' (show InInt 0 by unfold InInt; omega) (show InInt (P.length : Int) by unfold InInt; omega),
+      Exec.bool_of_bool]
+    by_cases hc : (0 : Int) < P.length
+    · simp only [decide_eq_true hc, ↓reduceIte]
+      apply wp_seq; simp only [seqPost]
+      apply wp_skip
+      refine wp_sw E P.length (by unfold putMax nvCap at *; omega) (temps_gss _ _ _) fun r => ?_
+      show ∃ m', Mem.free_list m [] = some m' ∧ _
+      refine ⟨m, rfl, rfl, ?_⟩
+      simp only [E0_append]
+      exact (Wrote.flush ob (by unfold putMax nvCap at *; omega) r (fun _ => 0)).appends
+        (fun i h => absurd h (Nat.not_lt_zero i)) (Nat.zero_le _) (by simp)
+    · simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+      apply wp_skip
+      show ∃ m', Mem.free_list m [] = some m' ∧ _
+      refine ⟨m, rfl, rfl, ?_⟩
+      have hP0 : P = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst hP0
+      exact Appends.nil ob []
+
 end NautyVerified.Proofs.IO
