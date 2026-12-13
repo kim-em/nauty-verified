@@ -1,0 +1,100 @@
+import NautyVerified.Proofs.Sparse.RefineSg.C.Select
+
+/-!
+# The row pointer
+
+`ep = e + v[x]` (`eval_setEp`), `*ep` (`eval_ep`) and `ep + 1` (`eval_epInc`), with
+`ep` at `epOf C.oe p` for the `p`th entry of `e` (as `Bestcell/Count.lean`).
+-/
+
+namespace NautyVerified.Proofs.RefineSg
+
+open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
+open CompCert4Lean.Common.Values CompCert4Lean.Common.Events CompCert4Lean.Common.ExternalCalls
+open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
+open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
+open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Source
+open NautyVerified.Sparse.RefineSg (Par St)
+open NautyVerified.Proofs.RefineCells (Frame Frame.refl Frame.set' fofs base w2l)
+
+variable {ge : genv}
+
+/-- The address of `e[p]`. -/
+def epOf (eo : ptrofs) (p : Nat) : ptrofs := Ptrofs.add eo (Ptrofs.repr (zOfInt (4 * p)))
+
+theorem ep_unsigned (eo : ptrofs) {p : Nat} (h : intOfZ (Ptrofs.unsigned eo) + 4 * p < 2 ^ 64) :
+    Ptrofs.unsigned (epOf eo p) = elemOfs .Mint32 (intOfZ (Ptrofs.unsigned eo)) p := by
+  apply intOfZ_injective
+  rw [intOfZ_Ptrofs_unsigned, elemOfs, intOfZ_zOfInt]
+  simp only [epOf, bvp_add, bvp_repr, intOfZ_zOfInt, BitVec.toNat_add, BitVec.toNat_ofInt]
+  have hb : ((bvp eo).toNat : Int) = intOfZ (Ptrofs.unsigned eo) := by
+    rw [intOfZ_Ptrofs_unsigned]
+  have h4 : ((4 * (p : Int)) % ((2 ^ 64 : Nat) : Int)).toNat = 4 * p := by omega
+  rw [h4]
+  have hlt : (bvp eo).toNat + 4 * p < 2 ^ 64 := by omega
+  rw [Nat.mod_eq_of_lt hlt]
+  have hc4 : csize .Mint32 = 4 := by decide
+  rw [hc4]
+  omega
+
+/-- `*ep`. -/
+theorem eval_ep {e : env} {le : temp_env} {m : mem} {C : Ctx} {s : St} (hM : MemOk C m s)
+    {p : Nat} (hp : p < C.P.elen)
+    (hep : PTree.get sparse.id.«ep» le = some (.Vptr C.be (epOf C.oe p))) :
+    Exec.evalExpr ge e le m (.Ederef (pi sparse.id.«ep») tint) = some (.Vint (ir (C.P.e p))) := by
+  have hf := hM.e.fits
+  have hb := hM.e.base_nonneg
+  simp only [Exec.evalExpr, hep, Exec.derefLoc, Cfrontend.Ctypes.access_mode, typeof]
+  show Mem.loadv .Mint32 m (.Vptr C.be (epOf C.oe p)) = _
+  simp only [Mem.loadv]
+  rw [ep_unsigned C.oe (by unfold base at hf hb; omega)]
+  exact hM.e.load p hp
+
+/-- `ep + 1`. -/
+theorem eval_epInc {e : env} {le : temp_env} {m : mem} {C : Ctx} {p : Nat}
+    (hep : PTree.get sparse.id.«ep» le = some (.Vptr C.be (epOf C.oe p))) :
+    Exec.evalExpr ge e le m (.Ebinop .Oadd (pi sparse.id.«ep») (ci 1 tint) (tptr tint)) =
+      some (.Vptr C.be (epOf C.oe (p + 1))) := by
+  simp only [Exec.evalExpr, hep, typeof, cop]
+  congr 2
+  apply bvp_inj.1
+  have hs : intOfZ (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) = 4 := rfl
+  simp only [epOf, bvp_add, bvp_mul, bvp_repr, bvp_of_ints, intOfZ_zOfInt, hs,
+    toInt_ir (a := 1) ⟨by decide, by decide⟩]
+  rw [show (4 * ((p + 1 : Nat) : Int)) = 4 * (p : Int) + 4 * 1 by omega,
+    BitVec.ofInt_add, BitVec.ofInt_mul 4 1, BitVec.add_assoc]
+
+/-- `v[x]`. -/
+theorem eval_vx {e : env} {le : temp_env} {m : mem} {C : Ctx} {s : St} (hF : Fix C le)
+    (hM : MemOk C m s) (hD : Dims C.P) {y : ident} {x : Nat} (hx : x < C.P.n)
+    (hy : PTree.get y le = some (.Vint (ir x))) :
+    Exec.evalExpr ge e le m (wx sparse.id.«v» (tv y)) = some (.Vlong (lr (C.P.v x))) := by
+  have hn : C.P.n < 2147483648 := by have := hD.n_le; have := hD.m_lt; omega
+  have hf := hM.v.fits
+  have hb := hM.v.base_nonneg
+  simp only [Exec.evalExpr, hF.v, hy, typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  show Mem.loadv .Mint64 m (.Vptr C.bv _) = _
+  simp only [Mem.loadv]
+  rw [addr_elem C.ov (Cfrontend.Ctypes.sizeof ge.genv_cenv tulong) .Mint64 rfl rfl (i := x) (by omega) (by
+    have : csize .Mint64 = 8 := by decide
+    rw [this]; unfold base at hf; omega)]
+  rw [hM.v.load x hx]
+  congr 2
+  have hv := hD.v x
+  simp only [w2l, vWords, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, lr]
+
+/-- `ep = e + v[x]`. -/
+theorem eval_setEp {e : env} {le : temp_env} {m : mem} {C : Ctx} {s : St} (hF : Fix C le)
+    (hM : MemOk C m s) (hD : Dims C.P) {y : ident} {x : Nat} (hx : x < C.P.n)
+    (hy : PTree.get y le = some (.Vint (ir x))) :
+    Exec.evalExpr ge e le m (.Ebinop .Oadd (pi sparse.id.«e») (wx sparse.id.«v» (tv y)) (tptr tint)) =
+      some (.Vptr C.be (epOf C.oe (C.P.v x))) := by
+  rw [Exec.evalExpr, eval_vx hF hM hD hx hy]
+  simp only [Exec.evalExpr, hF.e, typeof, cop]
+  congr 2
+  apply bvp_inj.1
+  have hs : intOfZ (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) = 4 := rfl
+  simp only [epOf, bvp_add, bvp_mul, bvp_repr, bvp_of_int64, bv64_repr, intOfZ_zOfInt, hs]
+  rw [BitVec.ofInt_mul]
+
+end NautyVerified.Proofs.RefineSg
