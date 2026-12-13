@@ -1,6 +1,6 @@
 # Track 2: what you have to trust
 
-Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers (the `w2cellspureg` C source: track 1's isautomw2 with `cellspureg`, `c/opt/naugraph.c`, with `nextelement` and `refine_cells` declared external), the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `refine_cells` (from [asm/refine_cells.S](asm/refine_cells.S)), `io_stdio.o` and `libcompcert.a`. SHA-256 `ae23e8f81bcc2df4f16842a9e048f64c05092cd81398d384c0650d6375beac0b` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x40afc1` and `refine_cells` at `0x40b00a`.
+Artifact: `external/dense-hybrid` built by `experiments/hybrid/check.sh`. It is non-PIE x86-64 and links the CompCert4Lean-compiled dense callers (the `w2cellspureg` C source: track 1's isautomw2 with `cellspureg`, `c/opt/naugraph.c`, compiled with track 1's Constprop, CSE and Deadcode configuration, with `nextelement` and `refine_cells` declared external), the 73-byte `nextelement` (from `experiments/kraken/nextelement.S`), `refine_cells` (from [asm/refine_cells.S](asm/refine_cells.S)), `io_stdio.o` and `libcompcert.a`. SHA-256 `bc41424d49cd99ae4102e262e4fb1d1cd9eebadf4c9410b798cba592b09b60fb` (all artifacts in [SHA256SUMS](SHA256SUMS)). The leaf symbol is at `0x409e6d` and `refine_cells` at `0x409eb6`.
 
 Theorem: `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)). It is the conjunction of:
 
@@ -15,7 +15,7 @@ There are no hypotheses about caller, callee or search correctness. The leaf's p
 
 ## Sparse
 
-Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness (track 1's bcout `c/opt/nausparse.c`). SHA-256 `49ce539d0dc4b5c45a5b55e517cfddbec01d725cdcd1f2099d1cdd73a487e8c4`. The leaf symbol is at `0x40f441`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the first three parts (the sparse harness has no `refine_cells`):
+Artifact: `sparse-external/sparse-hybrid`, built the same way from the sparse harness (track 1's bcout `c/opt/nausparse.c`). SHA-256 `972a1ff5ada20a4acb62167732ba0d3158faf494cb1f397f514dd94569d73af6`. The leaf symbol is at `0x40d33d`. Theorem: `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)). It has the first three parts (the sparse harness has no `refine_cells`):
 
 1. `Sparse.compileExternal_eq`;
 2. `sparsenauty_track2_correct`, with output `expectedSparse G` for every `SparseEncodes G ins`;
