@@ -1,5 +1,59 @@
 # Track 2 lead handoff
 
+## State (second lead)
+
+- **check20 passed** (`.lake/t2-check20.log`, artifacts `.lake/t2-check20/`, hashes in
+  [SHA256SUMS](SHA256SUMS)). It covers opt/track2 98cb581: the merge of opt/track1 634fa6f
+  (clistca, sgloops, bcpair, 64-byte alignment, token grammar), the refine_cells "ends"
+  path, and 64-byte alignment of the hybrid link. Both theorems are closed with axioms
+  [propext, Classical.choice, Quot.sound].
+  - dense `bcd664c9…`: 1.217x cycles over check18, 1.229x over track 1's bcpair guard, and
+    1.577x over the same-I/O CompCert build;
+  - sparse `1aa6e3a6…`: 1.020x over check18, 1.076x over sgscan, and 1.190x over CompCert.
+- **After check20.** 9afadf3 merges opt/track1 9054a47, i.e. bcrep (3f3fa77), which lies
+  in bestcell, outside our regions. c/opt is c_source's `cellsrep` (dense) and
+  `sgpureloops` (sparse). Snapshots, a full `lake build` and check21 come next; see
+  `.lake/t2-cl/m19/` for scripts (`check19.sh` is the template).
+- **Rebase recipe as used** (both merges took about an hour plus a check run):
+  - Resolve the conflicts:
+    - In c/opt, keep our outlined refine/refine_sg callers and drop track 1's hunks
+      inside the replaced regions. clpair added `v1`/`v2` to refine, and sgscan rewrote
+      refine_sg's sorts.
+    - Proofs/Refine/{CellN,NontrivialList,Syntax} and Sparse/Refine/Syntax: take ours.
+      Delete track 1's CountP.lean and SortScan.lean.
+    - modify/delete conflicts: keep the deletion.
+  - In c_source.py, keep both sides, but end the file with our composite candidates
+    (`cells_list_bcpair`, `cells_list_rep`, `sparse_sg_pure_loops_source`) as
+    `candidate_source` / `sparse_candidate_source`. Check that they reproduce c/opt.
+  - Regenerate the JSON as in the recipe below.
+  - Block pins did not move: fixpins changed nothing, and only the sparse composite idents
+    shifted by 2 (Ints/Sort Syntax, taken from track 1).
+  - Hybrid ports for the token grammar: ExternalClight, SparseExternalClight and
+    DenseMixed now prove `RefRuns` per input text through `Proofs.IO.segs_of_input`.
+    Harness/IO and IO/Read keep the `Unrecorded f` hypothesis.
+- **Measurement kit:** `.lake/t2-cl/m19/bin/`.
+  - `splice.py`: put another .s file's CompCert functions into a hybrid .s, optionally
+    64-aligned.
+  - `relink.sh`: relink with the check18 objects. It reproduces the check18 ELFs exactly.
+  - `gproxy.py`: gcc -O2 stand-ins for named functions, or for refine_cells /
+    refine_sg_pure themselves.
+  - `fndiff.py`: list the functions that differ between two .s files.
+- **Measured candidates** (gcc stand-ins, cycles, against the rebase stand-in):
+  - refine_trivial asm 1.056x; bestcell 1.054x (before bcrep); isautom 1.025x.
+  - sparse: sgscan inside refine_sg.S 1.036x (s16; always-scan loses at 0.69x);
+    bestcell_sg 1.022x; isautom_sg + cheapautom_sg 1.011x; distances_sg 1.00x.
+  - gcc's refine_sg_pure matches our asm in cycles even though it runs 10% more
+    instructions, so asm-level tuning of refine_sg.S is open. Agent T1 measured this;
+    scratch is in `.lake/t2-cl/T1/`.
+- **Alignment matters for sparse.** Without `.align 64` on refine_sg.S, track 1's 64-byte
+  layout cost sparse 5% cycles. link.py now aligns every routine; check_align_diff
+  `--insert` checks this.
+- **H2 dom re-check** (`.lake/t2-cl/H2/dom/run.sh`, `results.txt`): about 191 of 621
+  traces were done at handoff time, with 0 mismatches. Its FAILs are 600 s timeouts with
+  empty output.
+
+## Original handoff (first lead)
+
 State at handoff: opt/track2 is at 5e13bd2 plus this file, not pushed. check18 passed
 (`.lake/t2-check18.log`). Both end-to-end theorems are closed. Each has no
 hypotheses, and their only axioms are propext, Classical.choice and Quot.sound:
