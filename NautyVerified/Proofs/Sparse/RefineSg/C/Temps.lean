@@ -107,7 +107,7 @@ structure Inv (P : Par) (s : St) : Prop where
   act : ∀ i < s.nactive, 0 ≤ s.act i ∧ s.act i < P.n
   actI : ∀ i, InInt (s.act i)
   nact : s.nactive ≤ P.n
-  nc : 0 ≤ s.numcells ∧ s.numcells ≤ P.n
+  nc : InInt s.numcells
   mv1 : 1 ≤ s.mv1 ∧ s.mv1 ≤ 32000
   mv2 : 1 ≤ s.mv2 ∧ s.mv2 ≤ 32000
   vm1 : ∀ i, -32768 ≤ s.vm1 i ∧ s.vm1 i ≤ 32767
