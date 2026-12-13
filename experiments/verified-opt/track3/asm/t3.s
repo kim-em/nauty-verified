@@ -136,13 +136,14 @@ t3_refine:
 	movq	%rax, %rcx		/* cell2 = cell1 */
 	cmpl	%r15d, (%r13,%rcx,4)
 	jle	.Linit_cell
-.Linit_scan:
+.Linit_scan:				/* for (; ptn[cell2] > level; ++cell2) */
 	incq	%rcx
 	cmpl	%r15d, (%r13,%rcx,4)
 	jg	.Linit_scan
 .Linit_cell:
 	cmpq	%rax, %rcx
 	je	.Linit_next
+	movl	%ecx, 4(%r14,%rax,4)	/* cellend: count[cell1+1] = cell2 */
 	testq	%rax, %rax
 	je	.Linit_next
 	movl	%ebp, (%r14,%rax,4)	/* count[cell1] = n */
@@ -201,11 +202,19 @@ t3_refine:
 	notq	%rax
 	andq	%rax, (%rdi)		/* DELELEMENT(active, split1) */
 	movq	%rdx, %rsi		/* split2 = split1 */
-.Lsplit2:				/* for (; ptn[split2] > level; ++split2) */
-	cmpl	%r15d, (%r13,%rsi,4)
+	cmpl	%r15d, (%r13,%rdx,4)
 	jle	.Lsplit2_done
+	testl	%edx, %edx
+	je	.Lsplit2_end		/* split1 = 0: a cell start */
+	cmpl	%r15d, -4(%r13,%rdx,4)
+	jle	.Lsplit2_end		/* ptn[split1-1] <= level: a cell start */
+.Lsplit2:				/* not a start: for (; ptn[split2] > level; ++split2) */
 	incq	%rsi
-	jmp	.Lsplit2
+	cmpl	%r15d, (%r13,%rsi,4)
+	jg	.Lsplit2
+	jmp	.Lsplit2_done
+.Lsplit2_end:
+	movslq	4(%r14,%rdx,4), %rsi	/* cellend: split2 = count[split1+1] */
 .Lsplit2_done:
 	leaq	(%rdx,%rsi), %rcx
 	movq	S_LC(%rsp), %rax
@@ -233,16 +242,11 @@ t3_refine:
 	cmpq	%rbp, %r8
 	jge	.Lmain
 	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
-	movq	%r8, %r9		/* cell2 = cell1 */
-	cmpl	%r15d, (%r13,%r9,4)
+	cmpl	%r15d, (%r13,%r8,4)
 	jle	.Lt_scanned
-.Lt_scan:
-	incq	%r9
-	cmpl	%r15d, (%r13,%r9,4)
-	jg	.Lt_scan
+	movslq	4(%r14,%r8,4), %r9	/* cellend: cell2 = count[cell1+1] */
+	jmp	.Lt_split
 .Lt_scanned:
-	cmpq	%r8, %r9
-	jne	.Lt_split
 	testq	%r8, %r8
 	je	.Lt_single
 	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
@@ -257,10 +261,10 @@ t3_refine:
 .Lt_test:				/* rcx = lab[c1] */
 	movq	%rcx, %rax
 	shrq	$6, %rax
-	movabsq	$MIN, %rbx
-	shrq	%cl, %rbx
-	testq	%rbx, (%rdi,%rax,8)	/* ISELEMENT(gptr, labc1) */
-	je	.Lt_out
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx		/* bit labc1 of the row to the sign */
+	testq	%rbx, %rbx		/* (shl by 0 leaves the flags unchanged) */
+	jns	.Lt_out			/* !ISELEMENT(gptr, labc1) */
 	incq	%rsi			/* ++c1 */
 	cmpq	%rdx, %rsi
 	jle	.Lt_part
@@ -327,6 +331,14 @@ t3_refine:
 	jne	.Lt_link
 	movq	%rsi, S_HINT(%rsp)	/* if (c1 == cell2) hint = c1 */
 .Lt_link:
+	cmpq	%r8, %rdx
+	je	.Lt_e1
+	movl	%edx, 4(%r14,%r8,4)	/* cellend: count[cell1+1] = c2 */
+.Lt_e1:
+	cmpq	%r9, %rsi
+	je	.Lt_e2
+	movl	%r9d, 4(%r14,%rsi,4)	/* cellend: count[c1+1] = cell2 */
+.Lt_e2:
 	movl	%r10d, (%r14,%rsi,4)	/* count[c1] = next */
 	movl	%esi, (%r14,%r8,4)	/* count[cell1] = c1 */
 	movq	%rsi, %r11		/* prev = c1 */
@@ -432,16 +444,11 @@ t3_refine:
 	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
 	movq	S_PTN(%rsp), %rsi
 	movl	S_LEV(%rsp), %edx
-	movq	%r8, %r9		/* cell2 = cell1 */
-	cmpl	%edx, (%rsi,%r9,4)
+	cmpl	%edx, (%rsi,%r8,4)
 	jle	.Ln_scanned
-.Ln_scan:
-	incq	%r9
-	cmpl	%edx, (%rsi,%r9,4)
-	jg	.Ln_scan
+	movslq	4(%r14,%r8,4), %r9	/* cellend: cell2 = count[cell1+1] */
+	jmp	.Ln_split
 .Ln_scanned:
-	cmpq	%r8, %r9
-	jne	.Ln_split
 	testq	%r8, %r8
 	je	.Ln_single
 	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
@@ -516,7 +523,11 @@ t3_refine:
 	addq	%rcx, %rax
 	andl	$32767, %eax
 	movq	%rax, S_LC(%rsp)	/* longcode = MASH(longcode, bmin + cell1) */
-	jmp	.Ln_tail
+	movq	S_NEXT(%rsp), %r10
+	movl	%r10d, (%r14,%r8,4)	/* count[cell1] = next */
+	movl	%r9d, 4(%r14,%r8,4)	/* cellend: count[cell1+1] = cell2 */
+	movq	%r8, %r11		/* prev = cell1 */
+	jmp	.Ln_subdone
 	/* Group loop (C 345-365): for (i = bmin; i <= bmax; ++i) if (bucket[i]) { ... }.
 	   r10 i, r11 bmax, r8 c1 (from cell1), rax bucket[i] = c2 - c1, rdx c2. */
 .Ln_groups:
@@ -639,6 +650,7 @@ t3_refine:
 .Ln_subcell:
 	cmpq	%rax, %rcx
 	je	.Ln_subnext
+	movl	%ecx, 4(%r14,%rax,4)	/* cellend: count[c1+1] = c2 */
 	cmpq	%r8, %rax
 	je	.Ln_subnext
 	movl	%r10d, (%r14,%rax,4)	/* count[c1] = next */

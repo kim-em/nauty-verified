@@ -1,12 +1,14 @@
 import Track4.Fn.T3Refine.Prologue
 import Track4.Fn.T3Refine.InitDone
+import Track4.Fn.T3Refine.SegsE
 
 /-!
-# The cell-list build `.Linit` (`SegInit`) and the start `kPush` to `.Lmain` (`SegStart`)
+# The cell-list build `.Linit` (`SegInitE`) and the start `kPush` to `.Lmain` (`SegStartE`)
 
 `.Linit_scan` (the `ptn` scan for the cell's end, `ini_scan` by induction) and `.Linit_cell`
-(`ini_cell`: link the cell unless it is a singleton or starts at 0); the loop `ini_loop` by
-induction on the fuel. `SegStart` composes `SegPro`, `SegInit` (fuel `n`), `SegInitDone`.
+(`ini_cellE`: store the cell end `count[cell1+1] = cell2` unless the cell is a singleton, then
+link it unless it starts at 0); the loop `ini_loopE` (CT3's `buildE`) by induction on the fuel.
+`SegStartE` composes `SegPro`, `SegInitE` (fuel `n`), `SegInitDone`.
 -/
 
 namespace Track3.Refine
@@ -33,6 +35,13 @@ theorem At.ini_congr {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d'
     (h : At t P s fr d) (hr : d'.regs.rsp = d.regs.rsp) (hdf : d'.df = d.df) (hrom : d'.rom = d.rom)
     (hm : d'.dmem = d.dmem) : At t P s fr d' :=
   ⟨hr ▸ h.rsp, hdf ▸ h.df, hrom ▸ h.rom, hm ▸ h.mem, h.fix⟩
+
+/-- The address `4(base,x,4)` is cell `x + 1`. -/
+theorem ini_addr1 (p : BitVec 64) (c : Nat) (hc : c < 2^61) :
+    p + BitVec.ofInt 64 ((BitVec.ofNat 64 c).toInt * ((4 : Nat) : Int)) + BitVec.ofInt 64 (Int64.toInt 4) =
+      cellAddr 4 p (c + 1) := by
+  rw [idx_addrK 4 c (by omega), show BitVec.ofInt 64 (Int64.toInt 4) = BitVec.ofNat 64 4 from rfl,
+    cellAddr, BitVec.add_assoc, ← BitVec.ofNat_add, show 4 * c + 4 = 4 * (c + 1) by omega]
 
 variable [WellFormedLayout t3Prog]
 
@@ -205,19 +214,21 @@ theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx 
       refine ⟨h1, ?_, h3.trans hme, h4.trans hro, h5.trans hdf⟩
       rw [h2, hr, cellEnd, if_pos (by omega)]
 set_option maxHeartbeats 1000000 in
-theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+theorem ini_cellE (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 prev : Nat) (hP : Fx P) (ha : At t P s fr d) (hm : MapT P d)
-    (h1 : cell1 < P.n) (h2 : cell2 < P.n) (hp : prev < P.n)
+    (h1 : cell1 < P.n) (h2 : cell2 < P.n) (h12 : cell1 ≤ cell2) (hp : prev < P.n)
     (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 cell1)
     (hcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 cell2)
     (hdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 prev) (h8 : d.regs.r8.toBitVec = P.pnc) :
     Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kInit ∧
-      ((cell1 ≠ cell2 ∧ cell1 ≠ 0 ∧ ∃ fr', At t P { s with count := upd (upd s.count cell1 P.n) prev cell1 } fr' st.data ∧
-          MapT P st.data ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 (cell2 + 1) ∧
-          st.data.regs.rdx.toBitVec = BitVec.ofNat 64 cell1 ∧ st.data.regs.r8.toBitVec = P.pnc) ∨
-       (¬ (cell1 ≠ cell2 ∧ cell1 ≠ 0) ∧ ∃ fr', At t P s fr' st.data ∧
-          MapT P st.data ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 (cell2 + 1) ∧
-          st.data.regs.rdx.toBitVec = BitVec.ofNat 64 prev ∧ st.data.regs.r8.toBitVec = P.pnc)))
+      st.data.regs.rax.toBitVec = BitVec.ofNat 64 (cell2 + 1) ∧ st.data.regs.r8.toBitVec = P.pnc ∧
+      MapT P st.data ∧
+      ((cell1 ≠ cell2 ∧ cell1 ≠ 0 ∧ ∃ fr', At t P { s with count := upd (upd (upd s.count (cell1 + 1) cell2) cell1 P.n) prev cell1 } fr' st.data ∧
+          st.data.regs.rdx.toBitVec = BitVec.ofNat 64 cell1) ∨
+       (cell1 ≠ cell2 ∧ cell1 = 0 ∧ ∃ fr', At t P { s with count := upd s.count (cell1 + 1) cell2 } fr' st.data ∧
+          st.data.regs.rdx.toBitVec = BitVec.ofNat 64 prev) ∨
+       (cell1 = cell2 ∧ ∃ fr', At t P s fr' st.data ∧
+          st.data.regs.rdx.toBitVec = BitVec.ofNat 64 prev)))
       ⟨d, tA kInitCell⟩ := by
   have hn := hP.nlt
   have hc1 : cell1 < 2^63 := by omega
@@ -243,11 +254,25 @@ theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     sym =>
     kstep 2
     tactic =>
-    refine .done _ ⟨rfl, Or.inr ⟨by omega, fr, ⟨ha.rsp, ha.df, ha.rom, ha.mem, ha.fix⟩,
-      ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩, ?_, hdx, h8⟩⟩
+    refine .done _ ⟨rfl, ?_, h8, ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩,
+      Or.inr (Or.inr ⟨he.symm, fr, ⟨ha.rsp, ha.df, ha.rom, ha.mem, ha.fix⟩, hdx⟩)⟩
     tsimp
     rw [hcx]; exact ini_lea cell2
   · simp only [hz, decide_eq_false he, Bool.false_eq_true, ↓reduceIte]
+    have h1' : cell1 + 1 < P.n := by omega
+    obtain ⟨F0, hF0⟩ := count_load ha.mem h1'
+    sym =>
+    kstep 1
+    case h_mem => tactic =>
+      refine at_eq hF0 ?_
+      tsimp; rw [hm.r14, hax, ini_addr1 _ _ (by omega)]
+    case h_len => exact Int.toBytes_length _ _
+    tactic =>
+    simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+    tsimp
+    rw [hcx, setWidth32_ofNat, toInt_ofNat32 (by omega)]
+    refine gen_body _ _ (store_eq (count_store ha.mem h1' (cell2 : Int))
+      (by rw [hm.r14, hax, ini_addr1 _ _ (by omega)])) fun m0 hm0 => ?_
     sym =>
     kstep 1
     tactic =>
@@ -266,12 +291,12 @@ theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
       sym =>
       kstep 2
       tactic =>
-      refine .done _ ⟨rfl, Or.inr ⟨by omega, fr, ⟨ha.rsp, ha.df, ha.rom, ha.mem, ha.fix⟩,
-        ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩, ?_, hdx, h8⟩⟩
+      refine .done _ ⟨rfl, ?_, h8, ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩,
+        Or.inr (Or.inl ⟨Ne.symm he, h0, fr, ⟨ha.rsp, ha.df, ha.rom, hm0, ha.fix⟩, hdx⟩)⟩
       tsimp
       rw [hcx]; exact ini_lea cell2
     simp only [hu, decide_eq_false h0, Bool.false_eq_true, ↓reduceIte]
-    obtain ⟨F1, hF1⟩ := count_load ha.mem h1
+    obtain ⟨F1, hF1⟩ := count_load hm0 h1
     sym =>
     kstep 1
     case h_mem => tactic =>
@@ -282,7 +307,7 @@ theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
     tsimp
     rw [hm.rbp, setWidth32_ofNat, toInt_ofNat32 (by omega)]
-    refine gen_body _ _ (store_eq (count_store ha.mem h1 (P.n : Int))
+    refine gen_body _ _ (store_eq (count_store hm0 h1 (P.n : Int))
       (by rw [hm.r14, hax, idx_addrK 4 cell1 (by omega), cellAddr])) fun m1 hm1 => ?_
     obtain ⟨F2, hF2⟩ := count_load hm1 hp
     sym =>
@@ -300,8 +325,8 @@ theorem ini_cell (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     sym =>
     kstep 3
     tactic =>
-    refine .done _ ⟨rfl, Or.inl ⟨Ne.symm he, h0, fr, ⟨ha.rsp, ha.df, ha.rom, hm2, ha.fix⟩,
-      ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩, ?_, hax, h8⟩⟩
+    refine .done _ ⟨rfl, ?_, h8, ⟨hm.r12, hm.r13, hm.r14, hm.r15, hm.rbp⟩,
+      Or.inl ⟨Ne.symm he, h0, fr, ⟨ha.rsp, ha.df, ha.rom, hm2, ha.fix⟩, hax⟩⟩
     tsimp
     rw [hcx]; exact ini_lea cell2
 
@@ -341,7 +366,7 @@ theorem ini_head (P : TP) (d : MachineData) (cell1 : Nat)
   tactic =>
   exact .done _ (Or.inr ⟨hcl, rfl, rfl, rfl, rfl, rfl⟩)
 
-theorem ini_loop (t : MachineData) (P : TP) (hP : Fx P) :
+theorem ini_loopE (t : MachineData) (P : TP) (hP : Fx P) :
     ∀ (k : Nat) (s : St) (fr : SF → Int) (d : MachineData) (cell1 prev : Nat),
     At t P s fr d → MapT P d → (∀ i < P.n, I32 (s.ptn i)) →
     s.ptn (P.n - 1) ≤ P.level → cell1 ≤ P.n → prev < P.n → P.n - cell1 ≤ k →
@@ -349,7 +374,7 @@ theorem ini_loop (t : MachineData) (P : TP) (hP : Fx P) :
     d.regs.r8.toBitVec = P.pnc →
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kInitDone ∧
-        ∃ fr', At t P { s with count := build P.par s.ptn k cell1 prev s.count } fr' st.data ∧
+        ∃ fr', At t P { s with count := buildE P.par s.ptn k cell1 prev s.count } fr' st.data ∧
           MapT P st.data ∧ st.data.regs.r8.toBitVec = P.pnc)
       ⟨d, tA kInit⟩ := by
   intro k
@@ -366,8 +391,8 @@ theorem ini_loop (t : MachineData) (P : TP) (hP : Fx P) :
     refine eventually_trans _ _ _ _ (ini_head P d cell1 hP hm hc hax) ?_
     rintro ⟨d1, pc1⟩ (⟨hc1, hpc, hr, hme, hro, hdf⟩ | ⟨hc1, hpc, hr, hme, hro, hdf⟩)
     · obtain rfl : pc1 = tA kInitDone := hpc
-      have hb : build P.par s.ptn (k + 1) cell1 prev s.count = s.count := by
-        simp [build, hc1]
+      have hb : buildE P.par s.ptn (k + 1) cell1 prev s.count = s.count := by
+        simp [buildE, hc1]
       refine .done _ ⟨rfl, fr, ?_, hm.congr (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]),
         by simp only at hr; rw [hr]; exact h8⟩
       rw [hb]; exact ha.ini_congr (by simp only at hr; rw [hr]) hdf hro hme
@@ -384,34 +409,40 @@ theorem ini_loop (t : MachineData) (P : TP) (hP : Fx P) :
     generalize hc2 : cellEnd s.ptn (↑P.level) (P.n - cell1) cell1 = cell2 at hr2 hs1 hs2
     have ha2 : At t P s fr d2 := ha1.ini_congr (by rw [hr2]) hdf2 hro2 hme2
     have hm2 : MapT P d2 := hm1.congr (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2]) (by rw [hr2])
-    refine eventually_trans _ _ _ _ (ini_cell t P s fr d2 cell1 cell2 prev hP ha2 hm2 hc1 hs2 hp
+    refine eventually_trans _ _ _ _ (ini_cellE t P s fr d2 cell1 cell2 prev hP ha2 hm2 hc1 hs2 hs1 hp
       (by rw [hr2, hr]; exact hax) (by rw [hr2]) (by rw [hr2, hr]; exact hdx) (by rw [hr2, hr]; exact h8)) ?_
-    rintro ⟨d3, pc3⟩ ⟨hpc, (⟨hne, hn0, fr3, ha3, hm3, hax3, hdx3, h83⟩ | ⟨hne, fr3, ha3, hm3, hax3, hdx3, h83⟩)⟩
-    · obtain rfl : pc3 = tA kInit := hpc
-      have hb : build P.par s.ptn (k + 1) cell1 prev s.count =
-          build P.par s.ptn k (cell2 + 1) cell1 (upd (upd s.count cell1 P.n) prev cell1) := by
-        rw [build]; simp only [TP.par_n, TP.par_level, hc2, if_pos hc1]; rw [if_pos ⟨hne, hn0⟩]
+    rintro ⟨d3, pc3⟩ ⟨hpc, hax3, h83, hm3, hcase⟩
+    obtain rfl : pc3 = tA kInit := hpc
+    rcases hcase with ⟨hne, hn0, fr3, ha3, hdx3⟩ | ⟨hne, h0, fr3, ha3, hdx3⟩ | ⟨heq, fr3, ha3, hdx3⟩
+    · have hb : buildE P.par s.ptn (k + 1) cell1 prev s.count =
+          buildE P.par s.ptn k (cell2 + 1) cell1
+            (upd (upd (upd s.count (cell1 + 1) cell2) cell1 P.n) prev cell1) := by
+        rw [buildE]; simp only [TP.par_n, TP.par_level, hc2, if_pos hc1]; rw [if_pos hne, if_pos hn0]
       rw [hb]
       exact ih _ fr3 d3 (cell2 + 1) cell1 ha3 hm3 hpI hlast (by omega) hc1 (by omega) hax3 hdx3 h83
-    · obtain rfl : pc3 = tA kInit := hpc
-      have hb : build P.par s.ptn (k + 1) cell1 prev s.count =
-          build P.par s.ptn k (cell2 + 1) prev s.count := by
-        rw [build]; simp only [TP.par_n, TP.par_level, hc2, if_pos hc1]; rw [if_neg hne]
+    · have hb : buildE P.par s.ptn (k + 1) cell1 prev s.count =
+          buildE P.par s.ptn k (cell2 + 1) prev (upd s.count (cell1 + 1) cell2) := by
+        rw [buildE]; simp only [TP.par_n, TP.par_level, hc2, if_pos hc1]; rw [if_pos hne, if_neg (by omega)]
+      rw [hb]
+      exact ih _ fr3 d3 (cell2 + 1) prev ha3 hm3 hpI hlast (by omega) hp (by omega) hax3 hdx3 h83
+    · have hb : buildE P.par s.ptn (k + 1) cell1 prev s.count =
+          buildE P.par s.ptn k (cell2 + 1) prev s.count := by
+        rw [buildE]; simp only [TP.par_n, TP.par_level, hc2, if_pos hc1]; rw [if_neg (by omega)]
       rw [hb]
       exact ih s fr3 d3 (cell2 + 1) prev ha3 hm3 hpI hlast (by omega) hp (by omega) hax3 hdx3 h83
 
-/-- **`.Linit` to `.Linit_done`**: `SegInit`. -/
-theorem seg_init : SegInit := by
+/-- **`.Linit` to `.Linit_done`** (CT3): `SegInitE`. -/
+theorem seg_initE : SegInitE := by
   intro t P s fr d k cell1 prev hP ha hm hpI hlast hc hp hk hax hdx h8
-  exact ini_loop t P hP k s fr d cell1 prev ha hm hpI hlast hc hp hk hax hdx h8
+  exact ini_loopE t P hP k s fr d cell1 prev ha hm hpI hlast hc hp hk hax hdx h8
 
-/-- **`kPush` to `.Lmain`**: `SegStart`. -/
-theorem seg_start : SegStart := by
+/-- **`kPush` to `.Lmain`** (CT3): `SegStartE`. -/
+theorem seg_startE : SegStartE := by
   intro t P s fr d hP ha hr hdf hdi hsi hdx hcx hr8 hr9 hm hpI hlast hnc0 hnc1
   refine eventually_trans _ _ _ _ (seg_pro t P s fr d hP ha hr hdf hdi hsi hdx hcx hr8 hr9 hm) ?_
   rintro ⟨d1, pc1⟩ ⟨hpc, fr1, ha1, hm1, hax1, hdx1, h81⟩
   obtain rfl : pc1 = tA kInit := hpc
-  refine eventually_trans _ _ _ _ (seg_init t P _ fr1 d1 P.n 0 0 hP ha1 hm1 hpI hlast (Nat.zero_le _)
+  refine eventually_trans _ _ _ _ (seg_initE t P _ fr1 d1 P.n 0 0 hP ha1 hm1 hpI hlast (Nat.zero_le _)
     hP.n0 (by omega) hax1 hdx1 h81) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc, fr2, ha2, hm2, h82⟩
   obtain rfl : pc2 = tA kInitDone := hpc

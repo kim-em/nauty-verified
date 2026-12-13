@@ -1,6 +1,7 @@
 import Track4.Fn.T3Refine.NcSplitMem
 import Track4.Fn.T3Refine.NcSplitGrp
-import Track4.Fn.T3Refine.NcRelink
+import Track4.Fn.T3Refine.NcRelinkAct
+import Track4.Fn.T3Refine.ModelCE
 
 /-!
 # Pure facts for the nontrivial cell loop (K8)
@@ -161,6 +162,76 @@ theorem ntCells_nc (P : Par) (sp : Spl) :
           · rename_i s1 b hc
             have h2 := ntCells_nc P sp k _ _ _ _ h
             exact Int.le_trans (ntCell_nc P sp _ _ _ _ _ hc) h2
+    · simp only [Option.some.injEq] at h; rw [h]; exact Int.le_refl _
+
+/-! ## CT3: `relinkE`, `ntCellsE` -/
+
+theorem ncE_cellEnd_le (ptn : Nat → Int) (level : Int) : ∀ k j, cellEnd ptn level k j ≤ j + k
+  | 0, j => by simp [cellEnd]
+  | k + 1, j => by
+    rw [cellEnd]; split
+    · have := ncE_cellEnd_le ptn level k (j + 1); omega
+    · omega
+
+theorem relinkE_bnd (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (nx : Int) (N M : Nat)
+    (hnx : I32 nx) (hc2 : cell2 < M) (hM : M ≤ 2147483648) (hn : P.n < 2147483648) :
+    ∀ (k c1 prev : Nat) (C : Nat → Int), (∀ j < N, I32 (C j)) → prev < M →
+      (∀ j < N, I32 ((relinkE P ptn cell1 cell2 nx k c1 prev C).1 j)) ∧
+      (relinkE P ptn cell1 cell2 nx k c1 prev C).2 < M
+  | 0, _, _, _, hC, hp => ⟨hC, hp⟩
+  | k + 1, c1, prev, C, hC, hp => by
+    rw [relinkE]
+    split
+    · rename_i hle
+      have hce := ncE_cellEnd_le ptn P.level (P.n - c1) c1
+      have hI2 : I32 ((cellEnd ptn P.level (P.n - c1) c1 : Nat) : Int) := ⟨by omega, by omega⟩
+      dsimp only
+      split
+      · have hC1 : ∀ j < N, I32 (upd C (c1 + 1) (cellEnd ptn P.level (P.n - c1) c1 : Int) j) := by
+          intro j hj; simp only [upd]; split
+          · exact hI2
+          · exact hC j hj
+        split
+        · refine relinkE_bnd P ptn cell1 cell2 nx N M hnx hc2 hM hn k _ _ _ ?_ (by omega)
+          intro j hj
+          simp only [upd]
+          split
+          · exact ⟨by omega, by omega⟩
+          · split
+            · exact hnx
+            · have := hC1 j hj; simp only [upd] at this; exact this
+        · exact relinkE_bnd P ptn cell1 cell2 nx N M hnx hc2 hM hn k _ _ _ hC1 hp
+      · exact relinkE_bnd P ptn cell1 cell2 nx N M hnx hc2 hM hn k _ _ _ hC hp
+    · exact ⟨hC, hp⟩
+
+theorem ntCellsE_nc (P : Par) (sp : Spl) :
+    ∀ (k cell1 prev : Nat) (s s' : St), ntCellsE P sp k cell1 prev s = some s' →
+      s.numcells ≤ s'.numcells
+  | 0, cell1, _, s, s', h => by
+    simp only [ntCellsE] at h
+    split at h
+    · exact absurd h (by simp)
+    · simp only [Option.some.injEq] at h; rw [h]; exact Int.le_refl _
+  | k + 1, cell1, prev, s, s', h => by
+    simp only [ntCellsE] at h
+    split at h
+    · split at h
+      · exact absurd h (by simp)
+      · split at h
+        · have := ntCellsE_nc P sp k _ _ _ _ h
+          split at this
+          · exact this
+          · exact this
+        · split at h
+          · exact absurd h (by simp)
+          · split at h
+            · exact absurd h (by simp)
+            · rename_i s1 hc
+              have h2 := ntCellsE_nc P sp k _ _ _ _ h
+              exact Int.le_trans (ntCell_nc P sp _ _ _ _ _ hc) h2
+            · rename_i s1 hc
+              have h2 := ntCellsE_nc P sp k _ _ _ _ h
+              exact Int.le_trans (ntCell_nc P sp _ _ _ _ _ hc) h2
     · simp only [Option.some.injEq] at h; rw [h]; exact Int.le_refl _
 
 end Track3.Refine.Nc

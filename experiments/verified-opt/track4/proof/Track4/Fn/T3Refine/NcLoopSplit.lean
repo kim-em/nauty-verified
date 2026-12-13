@@ -37,7 +37,8 @@ theorem nc_cell_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF �
     (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin)
     (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 bmax) (hdi : d.regs.rdi.toBitVec = P.pB) :
     Eventually (step1 t3Prog.toExecutable)
-      (CellPost t P sp (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx) ⟨d, tA kNGroups⟩ := by
+      (CellPostE t P sp (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
+        (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 nx) ⟨d, tA kNGroups⟩ := by
   have hn := hF.nlt
   have hnM := hF.nM
   obtain ⟨hSI0, hSI, hfc1, hmp1, hmp2, hRp, hwp, hInv, hprev⟩ :=

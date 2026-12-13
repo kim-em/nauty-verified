@@ -58,9 +58,9 @@ theorem ntw_add_or (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 :
     (hr9 : d.regs.r9.toBitVec = cellAddr 8 P.pS (c / 64))
     (hrax : d.regs.rax.toBitVec = bit c) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 235 ∧ NtWI t P { s with ws := addElt s.ws c } fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 247 ∧ NtWI t P { s with ws := addElt s.ws c } fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1))
-      ⟨d, tA 244⟩ := by
+      ⟨d, tA 256⟩ := by
   obtain ⟨F, hF⟩ := ws_load h.ha.mem (i := c / 64) hc
   sym =>
   kstep 1
@@ -96,10 +96,10 @@ theorem ntw_add_step (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2
       (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i)
       (hlab : ∀ j < P.n, 0 ≤ s.lab j ∧ s.lab j < P.n) (hM : P.M < 33554432) (hnM : P.n ≤ 64 * P.M) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 235 ∧
+      (fun st => st.pc = tA 247 ∧
         NtWI t P { s with ws := addElt s.ws (s.lab i).toNat } fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1))
-      ⟨d, tA 235⟩ := by
+      ⟨d, tA 247⟩ := by
   have hl0 := (hlab i (by omega)).1
   have hl1 : s.lab i < 2 ^ 31 := by have := (hlab i (by omega)).2; omega
   have hl2 : (s.lab i).toNat < P.n := by have := (hlab i (by omega)).2; omega
@@ -178,8 +178,8 @@ theorem ntw_add_exit (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2
     (s : St) (d : MachineData) (h : NtWI t P s fr split1 split2 d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 (split2 + 1)) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 247 ∧ NtWI t P s fr split1 split2 st.data)
-      ⟨d, tA 235⟩ := by
+      (fun st => st.pc = tA 259 ∧ NtWI t P s fr split1 split2 st.data)
+      ⟨d, tA 247⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -203,9 +203,9 @@ theorem ntw_add (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : Na
       (∀ j < P.n, 0 ≤ s.lab j ∧ s.lab j < P.n) → NtWI t P s fr split1 split2 d →
       d.regs.r8.toBitVec = BitVec.ofNat 64 i →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 247 ∧
+      (fun st => st.pc = tA 259 ∧
         NtWI t P { s with ws := wsFill s.lab k i s.ws } fr split1 split2 st.data)
-      ⟨d, tA 235⟩
+      ⟨d, tA 247⟩
   | 0, i, s, d, hik, _, h, hr8 => by
     rw [show { s with ws := wsFill s.lab 0 i s.ws } = s from rfl]
     exact ntw_add_exit t P fr split1 split2 hn hs2 s d h (by rw [hr8, show i = split2 + 1 by omega])
@@ -227,9 +227,9 @@ theorem ntw_wlo (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 sp
     ∀ (k j : Nat) (d : MachineData), j + k = P.M → j ≤ j0 → NtWI t P s fr split1 split2 d →
       d.regs.r8.toBitVec = BitVec.ofNat 64 j →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 254 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 266 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 (wsLo s.ws k j))
-      ⟨d, tA 249⟩
+      ⟨d, tA 261⟩
   | 0, j, d, hjk, hj, _, _ => by omega
   | k + 1, j, d, hjk, hj, h, hr8 => by
     obtain ⟨F, hF⟩ := ws_load h.ha.mem (i := j) (by omega)
@@ -276,10 +276,10 @@ theorem ntw_wn (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 spl
     ∀ (j : Nat) (d : MachineData), j0 < j → j ≤ P.M → NtWI t P s fr split1 split2 d →
       d.regs.r9.toBitVec = BitVec.ofNat 64 j → d.regs.r8.toBitVec = r8 →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 261 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 273 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = r8 ∧
         st.data.regs.r9.toBitVec = BitVec.ofNat 64 (wsHi s.ws j j))
-      ⟨d, tA 256⟩
+      ⟨d, tA 268⟩
   | 0, d, hj, _, _, _, _ => by omega
   | j + 1, d, hj, hjM, h, hr9, hr8 => by
     obtain ⟨F, hF⟩ := ws_load h.ha.mem (i := j) (by omega)

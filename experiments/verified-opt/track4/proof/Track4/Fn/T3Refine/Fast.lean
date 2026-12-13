@@ -1,14 +1,15 @@
 import Track4.Fn.T3Refine.ContractLoop
 import Track4.Fn.T3Refine.Exit
+import Track4.Fn.T3Refine.InitEBound
 
 /-!
 # `t3_refine`'s fast path (Tier C)
 
 `fast_spec`: `FastContract` at the first `push` (`0x4098f8`): from `RefineContract`'s
-precondition with `GuardMem`, the memory is the body's (`en_mem`), `SegStart` runs the prologue
-and the list build, the main loop (`t3_loop`) follows the model's `loop` (which succeeds, by
-P2's `run_refine`, from the invariant `inv_init`), `SegFinish` stores the code and returns, and
-the final memory is `RefineContract`'s post (`ex_mem`). The segments are hypotheses
+precondition with `GuardMem`, the memory is the body's (`en_mem`), `SegStartE` runs the prologue
+and the list build (`buildE`), the main loop (`t3_loop`) follows the CT3 model's `loopE` (which
+succeeds, by `run_refineE`, from the invariant `invE_init`), `SegFinish` stores the code and
+returns, and the final memory is `RefineContract`'s post (`ex_mem`). The segments are hypotheses
 (`∀ [WellFormedLayout t3Prog], Seg…`), closed in `Contract.lean`.
 -/
 
@@ -26,39 +27,15 @@ open Hex.GraphIso.Nauty (VSet RefineSt Ctx)
 
 set_option maxRecDepth 100000
 
-/-! ## `build` keeps `count`'s values `int`s -/
-
-theorem upd_I32 {c : Nat → Int} {n : Nat} (hc : ∀ i < n, I32 (c i)) (j : Nat) {v : Int}
-    (hv : I32 v) : ∀ i < n, I32 (upd c j v i) := by
-  intro i hi
-  unfold upd
-  split
-  · exact hv
-  · exact hc i hi
-
-theorem build_I32 (Q : Par) (hn : Q.n < 2 ^ 30) (ptn : Nat → Int) :
-    ∀ (k cell1 prev : Nat) (c : Nat → Int), (∀ i < Q.n, I32 (c i)) →
-      ∀ i < Q.n, I32 (build Q ptn k cell1 prev c i)
-  | 0, _, _, c, hc => hc
-  | k + 1, cell1, prev, c, hc => by
-    simp only [build]
-    split
-    · rename_i h1
-      split
-      · exact build_I32 Q hn ptn k _ _ _
-          (upd_I32 (upd_I32 hc _ ⟨by omega, by omega⟩) _ ⟨by omega, by omega⟩)
-      · exact build_I32 Q hn ptn k _ _ c hc
-    · exact hc
-
 theorem t3_kpush : dA3 kPush = Int64.ofInt 0x4098f8 :=
   (Track4.Dense.chunk054_addrOf' 9 (by decide)).symm.trans t3_fast
 
 /-! ## The fast path -/
 
 section
-variable (hStart : ∀ [WellFormedLayout t3Prog], SegStart)
-  (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2)
-  (hTriv : ∀ [WellFormedLayout t3Prog], SegTriv) (hNt : ∀ [WellFormedLayout t3Prog], SegNt)
+variable (hStart : ∀ [WellFormedLayout t3Prog], SegStartE)
+  (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2E)
+  (hTriv : ∀ [WellFormedLayout t3Prog], SegTrivE) (hNt : ∀ [WellFormedLayout t3Prog], SegNtE)
   (hFin : ∀ [WellFormedLayout t3Prog], SegFinish)
 include hStart hSplit hTriv hNt hFin
 
@@ -86,19 +63,19 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
   have hs : Holds M s (initSt lab ptn active numcells) :=
     ⟨fun _ _ => rfl, fun _ _ => rfl, haw, rfl⟩
   -- the model
-  obtain ⟨s'', hrun, hhold⟩ := run_refine ctx gw lab ptn active numcells s hP hrows hs
-  have hrun' : run P.par s = _ := hrun
-  rw [run_eq P s] at hrun'
-  have hI : Inv P.n P.par P.level (4 * P.n + 8) (initS P s) :=
-    inv_init gw lab ptn active numcells s hP hs
-  have hscr : Scr P (initS P s) := by
+  obtain ⟨s'', hrun, hhold⟩ := run_refineE ctx gw lab ptn active numcells s hP hrows hs
+  have hrun' : runE P.par s = _ := hrun
+  rw [runE_eq P s] at hrun'
+  have hI : InvE P.n P.par P.level (4 * P.n + 8) (initSE P s) :=
+    invE_init gw lab ptn active numcells s hP hs
+  have hscr : Scr P (initSE P s) := by
     have hIn : I32 (P.n : Int) := ⟨by omega, by show (n : Int) < _; omega⟩
-    refine ⟨build_I32 P.par hn s.ptn _ _ _ _ (upd_I32 (fun i _ => I32_sx _) _ hIn),
+    refine ⟨buildE_I32 P.par hn s.ptn _ _ _ _ (upd_I32E (fun i _ => I32_sx _) _ hIn),
       fun i _ => I32_sx _, fun i _ => I32_sx _, ?_⟩
     show (numcells : Int).toNat < 2147483648
     have := hP.ncle
     omega
-  cases hL : loop P.par (4 * P.n + 8) (initS P s) with
+  cases hL : loopE P.par (4 * P.n + 8) (initSE P s) with
   | none => rw [hL] at hrun'; cases hrun'
   | some s' =>
   rw [hL] at hrun'
@@ -114,7 +91,7 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
     have := hP.ptnLast; show (ptn[n - 1]! : Int) ≤ (level : Int); omega
   have hnc1 : s.numcells < 2147483648 := by
     have := hP.ncle; show (numcells : Int) < _; omega
-  have hmain := xfer3 (fun A st => st.pc = A kMain ∧ AtT t P (initS P s) st.data) kPush
+  have hmain := xfer3 (fun A st => st.pc = A kMain ∧ AtT t P (initSE P s) st.data) kPush
     (by decide) t fun {_} => hStart t P s fr t hx (Agree.refl t) rfl hdf hrdi hrsi hrdx hrcx hr8
       hr9 hbody' hptn hlast (Int.natCast_nonneg _) hnc1
   rw [t3_kpush] at hmain
@@ -125,7 +102,7 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
   rintro ⟨d1, pc1⟩ ⟨hpc1, hat1⟩
   obtain rfl : pc1 = dA3 kMain := hpc1
   refine eventually_trans _ _ _ _
-    (t3_loop hSplit hTriv hNt (t := t) (P := P) (ctx := ctx) hx hrows' (4 * P.n + 8) (initS P s) d1 hI hat1 hscr hL) ?_
+    (t3_loop hSplit hTriv hNt (t := t) (P := P) (ctx := ctx) hx hrows' (4 * P.n + 8) (initSE P s) d1 hI hat1 hscr hL) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, fr2, ha2, hl2, hs2, hnc0', hnc1'⟩
   obtain rfl : pc2 = dA3 kFinish := hpc2
   refine eventually_trans _ _ _ _

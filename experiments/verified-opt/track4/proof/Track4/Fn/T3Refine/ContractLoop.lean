@@ -1,11 +1,13 @@
 import Track4.Fn.T3Refine.ContractNext
+import Track4.Fn.T3Refine.PureEMain
+import Track4.Fn.T3Refine.SegsE
 
 /-!
 # `t3_refine`'s main loop in the dense program (Tier C)
 
-By induction on the model's `loop` fuel with P2's invariant `Inv`: each turn is `SegHead`, the
-`nextelement` calls (`t3_callret`) with `SegRet1`/`SegRet2`, then `SegSplit2` and one of the
-passes `SegTriv`/`SegNt`, back at `.Lmain`. `SegSplit2`, `SegTriv`, `SegNt` are hypotheses
+By induction on the CT3 model's `loopE` fuel with the invariant `InvE`: each turn is `SegHead`,
+the `nextelement` calls (`t3_callret`) with `SegRet1`/`SegRet2`, then `SegSplit2E` and one of the
+passes `SegTrivE`/`SegNtE`, back at `.Lmain`. `SegSplit2E`, `SegTrivE`, `SegNtE` are hypotheses
 (proved in their own files); `SegHead`, `SegRet1`, `SegRet2` are `seg_head`, `seg_ret1`,
 `seg_ret2`.
 -/
@@ -31,14 +33,14 @@ def HeadPostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF �
   (st.pc = A kPicked ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = true ∧
     At t P s fr st.data ∧ MapT P st.data ∧
     st.data.regs.rdx.toBitVec = BitVec.ofNat 64 s.hint.toNat) ∨
-  (st.pc = A kRet1 + (-16662) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
+  (st.pc = A kRet1 + (-16667) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
     CallSt t P s fr (A kRet1) s.hint st.data)
 
 def Ret1PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (v : Int)
     (st : MachineState) : Prop :=
   (0 ≤ v ∧ st.pc = A kPicked ∧ At t P s fr st.data ∧ MapT P st.data ∧
     st.data.regs.rdx.toBitVec = BitVec.ofInt 64 v) ∨
-  (v < 0 ∧ st.pc = A kRet2 + (-16688) ∧ CallSt t P s fr (A kRet2) (-1) st.data)
+  (v < 0 ∧ st.pc = A kRet2 + (-16693) ∧ CallSt t P s fr (A kRet2) (-1) st.data)
 
 def Ret2PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (v : Int)
     (st : MachineState) : Prop :=
@@ -46,13 +48,12 @@ def Ret2PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (fr : SF �
     st.data.regs.rdx.toBitVec = BitVec.ofInt 64 v) ∨
   (v < 0 ∧ st.pc = A kFinish ∧ At t P s fr st.data ∧ MapT P st.data)
 
-def Split2PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (split1 : Nat)
+def Split2PostA (A : Nat → Int64) (t : MachineData) (P : TP) (s : St) (split1 split2 : Nat)
     (st : MachineState) : Prop :=
-  ∃ fr', At t P (delS P s split1) fr' st.data ∧ Loc (delS P s split1) fr' ∧
+  ∃ fr', At t P (delSE s split1 split2) fr' st.data ∧ Loc (delSE s split1 split2) fr' ∧
     MapT P st.data ∧ st.data.regs.rdx.toBitVec = BitVec.ofNat 64 split1 ∧
-    st.data.regs.rsi.toBitVec = BitVec.ofNat 64 (split2Of P s split1) ∧
-    ((st.pc = A kT ∧ split1 = split2Of P s split1) ∨
-     (st.pc = A kNt ∧ split1 ≠ split2Of P s split1))
+    st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split2 ∧
+    ((st.pc = A kT ∧ split1 = split2) ∨ (st.pc = A kNt ∧ split1 ≠ split2))
 
 def PassPostA (A : Nat → Int64) (t : MachineData) (P : TP) (s' : St) (st : MachineState) :
     Prop :=
@@ -65,26 +66,40 @@ def LEnd (t : MachineData) (P : TP) (s' : St) (st : MachineState) : Prop :=
 
 /-! ## Facts from the invariant -/
 
-theorem glob_of_inv {P : TP} {k : Nat} {s : St} (hI : Inv P.n P.par P.level k s) : Glob P s := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := inv_glob (P := P.par) rfl rfl hI
+theorem glob_of_invE {P : TP} {k : Nat} {s : St} (hI : InvE P.n P.par P.level k s) : Glob P s := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := invE_glob (P := P.par) rfl rfl hI
   exact ⟨h1, h2, h3, h4, h5, h6⟩
 
 theorem mash_lt' (l i : Nat) : mash l i < 2147483648 :=
   Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
 
-theorem scr_delS {P : TP} {s : St} (hs : Scr P s) (split1 : Nat) : Scr P (delS P s split1) :=
+theorem scr_delSE {P : TP} {s : St} (hs : Scr P s) (split1 split2 : Nat) :
+    Scr P (delSE s split1 split2) :=
   ⟨hs.count, hs.bucket, hs.workperm, mash_lt' _ _⟩
 
-theorem glob_delS {P : TP} {s : St} (hg : Glob P s) (split1 : Nat) : Glob P (delS P s split1) :=
+theorem glob_delSE {P : TP} {s : St} (hg : Glob P s) (split1 split2 : Nat) :
+    Glob P (delSE s split1 split2) :=
   ⟨hg.lab, hg.ptn, hg.ptnLast, hg.nc, hg.hint, hg.maxpos⟩
 
-theorem loop_stop {P : Par} {k : Nat} {s : St} (h : ¬ s.numcells < P.n) :
-    loop P (k + 1) s = some s := by
-  simp [loop, h]
-
-theorem loop_none {P : Par} {k : Nat} {s : St} (h : pick P.m s.active s.hint.toNat = none) :
-    loop P (k + 1) s = some s := by
-  simp only [loop, h]; split <;> rfl
+/-- The loaded `split2` is a cell end: `split1 ≤ split2 < n`. -/
+theorem split2E_bound {P : TP} {s : St} {split1 split2 : Nat} (hg : Glob P s) (hs1 : split1 < P.n)
+    (h : split2E P.par s split1 = some split2) : split1 ≤ split2 ∧ split2 < P.n := by
+  unfold split2E at h
+  split at h
+  · cases h; exact ⟨Nat.le_refl _, hs1⟩
+  split at h
+  · unfold endAt at h
+    dsimp only at h
+    split at h
+    · rename_i hc
+      have hc' : (split1 : Int) < s.count (split1 + 1) ∧ s.count (split1 + 1) < (P.n : Int) := hc
+      cases h
+      have : ((s.count (split1 + 1)).toNat : Int) = s.count (split1 + 1) := Int.toNat_of_nonneg (by omega)
+      constructor <;> omega
+    · cases h
+  · cases h
+    have hce := cellEnd_spec s.ptn (P.level : Int) P.n hg.ptnLast (P.n - split1) split1 hs1 (by omega)
+    exact ⟨hce.1, hce.2.1⟩
 
 theorem nextSpec_range {a : Nat → BitVec 64} {M : Nat} {pos r : Int} (h : NextSpec a M pos r)
     (hp : -1 ≤ pos) : r = -1 ∨ 0 ≤ r := by
@@ -93,89 +108,86 @@ theorem nextSpec_range {a : Nat → BitVec 64} {M : Nat} {pos r : Int} (h : Next
   · exact Or.inr (by omega)
 
 section
-variable (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2)
-  (hTriv : ∀ [WellFormedLayout t3Prog], SegTriv) (hNt : ∀ [WellFormedLayout t3Prog], SegNt)
+variable (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2E)
+  (hTriv : ∀ [WellFormedLayout t3Prog], SegTrivE) (hNt : ∀ [WellFormedLayout t3Prog], SegNtE)
   {t : MachineData} {P : TP} {ctx : Ctx P.n} (hx : Fx P)
   (hrows : ∀ v < P.n, SetRep (fun w => P.gw (P.M * v + w)) P.M ctx.g[v]!)
 include hSplit hTriv hNt hx hrows
 
 /-- `.Lpicked` with the splitter `split1` (`pick`'s choice) to the next turn. -/
 theorem t3_picked {k : Nat} {s' : St}
-    (ih : ∀ s d, Inv P.n P.par P.level k s → AtT t P s d → Scr P s → loop P.par k s = some s' →
+    (ih : ∀ s d, InvE P.n P.par P.level k s → AtT t P s d → Scr P s →
+      loopE P.par k s = some s' →
       Eventually (step1 denseProg.toExecutable) (LEnd t P s') ⟨d, dA3 kMain⟩)
     {s : St} {fr : SF → Int} {d1 : MachineData} {split1 : Nat}
-    (hI : Inv P.n P.par P.level (k + 1) s) (hnc : s.numcells < P.n)
+    (hI : InvE P.n P.par P.level (k + 1) s) (hnc : s.numcells < P.n)
     (hp : pick P.M s.active s.hint.toNat = some split1) (ha : At t P s fr d1) (hl : Loc s fr)
     (hT : MapT P d1) (hrdx : d1.regs.rdx.toBitVec = BitVec.ofNat 64 split1) (hs : Scr P s)
-    (hloop : loop P.par (k + 1) s = some s') :
+    (hloop : loopE P.par (k + 1) s = some s') :
     Eventually (step1 denseProg.toExecutable) (LEnd t P s') ⟨d1, dA3 kPicked⟩ := by
-  obtain ⟨s1, hpass, hI1⟩ := inv_step (ctx := ctx) (P := P.par) rfl rfl hx.levlt hx.nM hrows hI
-    hnc hp
-  have hloop1 : loop P.par k s1 = some s' := by
+  obtain ⟨split2, h2, s1, hpass, hI1⟩ := invE_step (ctx := ctx) (P := P.par) rfl rfl hx.levlt
+    hx.nM hrows hI hnc hp
+  have hloop1 : loopE P.par k s1 = some s' := by
     have hp' : pick P.par.m s.active s.hint.toNat = some split1 := hp
-    rw [loop, if_pos (show s.numcells < ((P.par.n : Nat) : Int) from hnc), hp'] at hloop
+    rw [loopE, if_pos (show s.numcells < ((P.par.n : Nat) : Int) from hnc), hp'] at hloop
+    dsimp only at hloop
+    rw [split2E_active, h2] at hloop
     dsimp only at hloop
     rw [hpass] at hloop
     exact hloop
-  have hg := glob_of_inv hI
+  have hg := glob_of_invE hI
   have hs1 : split1 < P.n := by
-    obtain ⟨st, hr, -, hb, -, -⟩ := hI
     have hh : s.hint.toNat < P.n := by have := hg.hint; omega
-    rw [Pure.pick_eq (M := P.M) (a := s.active) (W := st.active) hr.active hh] at hp
+    obtain ⟨s0, CE, ⟨st, hr, -, hb, -, -⟩, hs0, -, -⟩ := hI
+    subst hs0
+    dsimp only at hp hh
+    rw [Pure.pick_eq (M := P.M) (a := s0.active) (W := st.active) hr.active hh] at hp
     exact Hex.GraphIso.Nauty.pickSplit_lt hp
-  have hg1 := glob_of_inv hI1
-  have hce := cellEnd_spec s.ptn (P.level : Int) P.n hg.ptnLast (P.n - split1) split1 hs1 (by omega)
-  refine eventually_trans _ _ _ _ (xfer3 (fun A => Split2PostA A t P s split1) kPicked (by decide)
-    d1 fun {_} => hSplit t P s fr d1 split1 hx ha hl hT hg hs hs1 hrdx) ?_
+  have hg1 := glob_of_invE hI1
+  have hb2 := split2E_bound hg hs1 h2
+  refine eventually_trans _ _ _ _ (xfer3 (fun A => Split2PostA A t P s split1 split2) kPicked
+    (by decide) d1 fun {_} => hSplit t P s fr d1 split1 split2 hx ha hl hT hg hs hs1 h2 hrdx) ?_
   rintro ⟨d2, pc2⟩ ⟨fr2, ha2, hl2, hT2, hdx2, hsi2, ⟨hpc, heq⟩ | ⟨hpc, hne⟩⟩
   · obtain rfl : pc2 = dA3 kT := hpc
-    have htr : trivCells P.par ((delS P s split1).lab split1).toNat (P.n + 1) 0 0
-        (delS P s split1) = some s1 := by
-      have e := pass_triv P (delS P s split1) split1
-      rw [← e]
-      have hpass' : pass P.par split1 (split2Of P s split1) (delS P s split1) = some s1 := hpass
-      rw [← heq] at hpass'
-      exact hpass'
+    subst heq
+    have htr : trivCellsE P.par ((delSE s split1 split1).lab split1).toNat (P.n + 1) 0 0
+        (delSE s split1 split1) = some s1 := by
+      rw [← passE_triv P (delSE s split1 split1) split1]
+      exact hpass
     refine eventually_trans _ _ _ _ (xfer3 (fun A => PassPostA A t P s1) kT (by decide) d2
-      fun {_} => hTriv t P (delS P s split1) fr2 d2 split1 s1 hx ha2 hl2 hT2 (glob_delS hg _)
-        (scr_delS hs _) hs1 hdx2 htr hg1.nc.2) ?_
+      fun {_} => hTriv t P (delSE s split1 split1) fr2 d2 split1 s1 hx ha2 hl2 hT2
+        (glob_delSE hg _ _) (scr_delSE hs _ _) hs1 hdx2 htr hg1.nc.2) ?_
     rintro ⟨d3, pc3⟩ ⟨hpc3, hat3, hs3⟩
     obtain rfl : pc3 = dA3 kMain := hpc3
     exact ih s1 d3 hI1 hat3 hs3 hloop1
   · obtain rfl : pc2 = dA3 kNt := hpc
-    have hlt : split1 < split2Of P s split1 := by
-      have hne' : split1 ≠ cellEnd s.ptn (P.level : Int) (P.n - split1) split1 := hne
-      have := hce.1
-      show split1 < cellEnd s.ptn (P.level : Int) (P.n - split1) split1
-      omega
-    have hnt : ntCells P.par (ntSp P (delS P s split1) split1 (split2Of P s split1)) (P.n + 1) 0 0
-        (ntS P (delS P s split1) split1 (split2Of P s split1)) = some s1 := by
-      rw [← pass_nt P (delS P s split1) hne]
+    have hlt : split1 < split2 := by have := hb2.1; omega
+    have hnt : ntCellsE P.par (ntSp P (delSE s split1 split2) split1 split2) (P.n + 1) 0 0
+        (ntS P (delSE s split1 split2) split1 split2) = some s1 := by
+      rw [← passE_nt P (delSE s split1 split2) hne]
       exact hpass
     refine eventually_trans _ _ _ _ (xfer3 (fun A => PassPostA A t P s1) kNt (by decide) d2
-      fun {_} => hNt t P (delS P s split1) fr2 d2 split1 (split2Of P s split1) s1 hx ha2 hl2 hT2
-        (glob_delS hg _) (scr_delS hs _) hlt hce.2.1 hdx2 hsi2 hnt hg1.nc.2) ?_
+      fun {_} => hNt t P (delSE s split1 split2) fr2 d2 split1 split2 s1 hx ha2 hl2 hT2
+        (glob_delSE hg _ _) (scr_delSE hs _ _) hlt hb2.2 hdx2 hsi2 hnt hg1.nc.2) ?_
     rintro ⟨d3, pc3⟩ ⟨hpc3, hat3, hs3⟩
     obtain rfl : pc3 = dA3 kMain := hpc3
     exact ih s1 d3 hI1 hat3 hs3 hloop1
 
-
 /-- **The main loop** from `.Lmain`, by induction on the fuel. -/
 theorem t3_loop {s' : St} : ∀ (k : Nat) (s : St) (d : MachineData),
-    Inv P.n P.par P.level k s → AtT t P s d → Scr P s → loop P.par k s = some s' →
+    InvE P.n P.par P.level k s → AtT t P s d → Scr P s → loopE P.par k s = some s' →
     Eventually (step1 denseProg.toExecutable) (LEnd t P s') ⟨d, dA3 kMain⟩ := by
   intro k
   induction k with
   | zero =>
     intro s d hI
-    obtain ⟨st, -, -, -, -, hF⟩ := hI
-    omega
+    exact absurd hI invE_zero
   | succ k ih =>
     intro s d hI ⟨fr, ha, hl, hT⟩ hs hloop
-    have hg := glob_of_inv hI
+    have hg := glob_of_invE hI
     have hh : s.hint.toNat < P.n := by have := hg.hint; omega
-    obtain ⟨st, hr, -, -, -, -⟩ := id hI
-    have hW : SetRep s.active P.M st.active := hr.active
+    obtain ⟨s0, CE, ⟨st, hr, -⟩, hs0, -, -⟩ := id hI
+    have hW : SetRep s.active P.M st.active := by rw [hs0]; exact hr.active
     have hfin : ∀ (d' : MachineData), At t P s fr d' → s' = s →
         Eventually (step1 denseProg.toExecutable) (LEnd t P s') ⟨d', dA3 kFinish⟩ := by
       rintro d' ha' rfl
@@ -184,7 +196,7 @@ theorem t3_loop {s' : St} : ∀ (k : Nat) (s : St) (d : MachineData),
       fun {_} => seg_head t P s fr d hx ha hl hT hg) ?_
     rintro ⟨d1, pc1⟩ (⟨hpc, hge, ha1, hT1⟩ | ⟨hpc, hnc, hel, ha1, hT1, hdx⟩ | ⟨hpc, hnc, hel, hK⟩)
     · obtain rfl : pc1 = dA3 kFinish := hpc
-      rw [loop_stop hge] at hloop
+      rw [loopE_stop hge] at hloop
       exact hfin d1 ha1 (Option.some.inj hloop).symm
     · obtain rfl : pc1 = dA3 kPicked := hpc
       exact t3_picked hSplit hTriv hNt hx hrows ih hI hnc (pk3_hint hel) ha1 hl hT1 hdx hs hloop
@@ -219,7 +231,7 @@ theorem t3_loop {s' : St} : ∀ (k : Nat) (s : St) (d : MachineData),
           rw [hdx5, ← BitVec.ofInt_natCast, Int.toNat_of_nonneg hv0]
         · obtain rfl : pc5 = dA3 kFinish := hpc5
           rw [if_pos (by rcases nextSpec_range hns2 (by omega) with h | h <;> omega)] at hpk
-          rw [loop_none hpk] at hloop
+          rw [loopE_none hpk] at hloop
           exact hfin d5 ha5 (Option.some.inj hloop).symm
 
 end

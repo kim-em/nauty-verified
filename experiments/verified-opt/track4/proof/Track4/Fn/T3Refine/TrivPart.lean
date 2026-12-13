@@ -25,8 +25,8 @@ theorem tp_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
       d'.regs.rcx.toBitVec = BitVec.ofNat 64 (s.lab c1).toNat →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 145⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 143⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 149⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 147⟩ := by
   have hL : (s.lab c1).toNat < P.n := by have := hlab c1 hc1; omega
   have hLe : s.lab c1 = ((s.lab c1).toNat : Int) := by have := hlab c1 hc1; omega
   obtain ⟨Fl, hl⟩ := lab_load hc.b.at_.mem hc1
@@ -47,8 +47,7 @@ theorem tp_load (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
   tsimp; exact e5
 
 set_option maxHeartbeats 1000000 in
-/-- `.Lt_test` (145) to the membership test (150): from `rcx = L`, its word (`rax`) and bit
-(`rbx`). -/
+/-- `.Lt_test` (149) to the row load (152): from `rcx = L`, its word (`rax`). -/
 theorem tp_bits (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hn : P.n < 1073741824) (L : Nat) (hL : L < P.n)
@@ -57,9 +56,8 @@ theorem tp_bits (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx → d'.regs.rcx = d.regs.rcx →
       d'.regs.rax.toBitVec = BitVec.ofNat 64 (L / 64) →
-      d'.regs.rbx.toBitVec = bit L →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 150⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 145⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 152⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 149⟩ := by
   sym =>
   kstep 2
   tactic =>
@@ -68,31 +66,70 @@ theorem tp_bits (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
   clear_value cnt
   subst hcnt
   simp only [Nat.reduceBEq, Nat.reduceLT, Bool.false_eq_true, ↓reduceIte]
-  sym =>
-  kstep 2
-  tactic =>
-  rename_i cnt
-  have hcnt : cnt = L % 64 := by
-    simp only [cnt]
-    rw [tv_cnt_eq, hrcx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hL (by omega))]
-  clear_value cnt; subst hcnt
   have eax : BitVec.ofNat 64 L >>> 6 = BitVec.ofNat 64 (L / 64) :=
     tv_shr6 (Nat.lt_trans hL (Nat.lt_trans hn (by decide)))
-  by_cases h0 : L % 64 = 0
-  · simp only [h0, beq_self_eq_true, ↓reduceIte]
+  sym => kstep 0; tactic =>
+  refine hK.out _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl ?_
+  tsimp; rw [hrcx]; exact eax
+
+/-- `shlq %cl` then the sign: bit `c` of `w` in nauty's MSB-first order (`ISELEMENT`). -/
+theorem tv_shl_msb (w : BitVec 64) (c : Nat) :
+    (w <<< (c % 64)).msb = (w &&& ((1#64 <<< 63) >>> (c % 64)) != 0#64) := by
+  have hk : c % 64 < 64 := Nat.mod_lt _ (by decide)
+  generalize c % 64 = k at hk ⊢
+  have hm : (1#64 <<< 63) >>> k = BitVec.twoPow 64 (63 - k) := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_twoPow,
+      BitVec.getLsbD_one]
+    rw [Bool.eq_iff_iff]; simp; omega
+  rw [hm, BitVec.and_twoPow, BitVec.msb_shiftLeft, BitVec.getMsbD_eq_getLsbD]
+  have hne : BitVec.twoPow 64 (63 - k) ≠ 0#64 := by
+    intro h; have := congrArg (fun x => x.getLsbD (63 - k)) h
+    simp [BitVec.getLsbD_twoPow] at this; omega
+  by_cases hb : w.getLsbD (63 - k)
+  · simp only [hb, decide_eq_true hk, Bool.true_and, ↓reduceIte]
+    exact (bne_iff_ne.mpr hne).symm
+  · simp [hb]
+
+set_option maxHeartbeats 1000000 in
+/-- The sign test (154): `testq %rbx, %rbx; jns .Lt_out` (to 160), else `++c1` and on to the
+in-path's compare (157). -/
+theorem tp_sign (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
+    (c1 : Nat) (L : Nat)
+    (hc : TvC t P v s fr cell1 cell2 next d)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
+    (hsgn : d.regs.rbx.toBitVec.msb = adj P.par v L)
+    (hIn : THide (adj P.par v L = true → ∀ d' : MachineData,
+      TvC t P v s fr cell1 cell2 next d' →
+      d'.regs.rsi.toBitVec = BitVec.ofNat 64 (c1 + 1) → d'.regs.rdx = d.regs.rdx →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 157⟩))
+    (hOut : THide (adj P.par v L = false → ∀ d' : MachineData,
+      TvC t P v s fr cell1 cell2 next d' →
+      d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx → d'.regs.rcx = d.regs.rcx →
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 160⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 154⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  refine gen_status _ _ fun st hst => ?_
+  have hsf : st.sf = adj P.par v L := by
+    rw [← hst]
+    simp (config := {zetaDelta := true}) only [Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      BitVec.and_self]
+    exact hsgn
+  sym => kstep 1; tactic =>
+  simp only [hsf]
+  cases hadj : adj P.par v L
+  · simp only [Bool.not_false, ↓reduceIte]
     sym => kstep 0; tactic =>
-    refine hK.out _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl
-      ?_ ?_
-    · tsimp; rw [hrcx]; exact eax
-    · tsimp; rw [← tv_bit_eq, h0]; rfl
-  · have hc0 : (L % 64 == 0) = false := by simpa using h0
-    simp only [hc0, Bool.false_eq_true, ↓reduceIte, Nat.mod_lt _ (show 64 > 0 by omega)]
-    sym => kstep 0; tactic =>
-    split <;> (sym => kstep 0; tactic =>
-      refine hK.out _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl
-        ?_ ?_
-      · tsimp; rw [hrcx]; exact eax
-      · tsimp; rw [← tv_bit_eq]; rfl)
+    exact hOut.out hadj _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl
+  · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    sym => kstep 1; tactic =>
+    refine hIn.out hadj _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) ?_ rfl
+    tsimp
+    rw [hrsi]; exact ofNat64_add_one c1
 
 set_option maxHeartbeats 1000000 in
 /-- The in-path's bottom compare (153): `c1 ≤ c2` back to `.Lt_part` (143), otherwise
@@ -105,11 +142,11 @@ theorem tp_cmpA (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 b)
     (hX : THide (b < a → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 164⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 168⟩))
     (hK : THide ((a : Int) ≤ b → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 143⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 153⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 147⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 157⟩ := by
   have e1 : (BitVec.ofNat 64 a).toInt = a := toInt_ofNat64 (by omega)
   have e2 : (BitVec.ofInt 64 b).toInt = b := tv_toInt_ofInt64 (by omega) (by omega)
   sym =>
@@ -143,11 +180,11 @@ theorem tp_cmpB (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 b)
     (hX : THide (b < a → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 164⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 168⟩))
     (hK : THide ((a : Int) ≤ b → ∀ d' : MachineData, TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx → d'.regs.rcx = d.regs.rcx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 145⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 162⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 149⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 166⟩ := by
   have e1 : (BitVec.ofNat 64 a).toInt = a := toInt_ofNat64 (by omega)
   have e2 : (BitVec.ofInt 64 b).toInt = b := tv_toInt_ofInt64 (by omega) (by omega)
   sym =>
@@ -171,24 +208,23 @@ theorem tp_cmpB (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     exact hX.out (by omega) _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl
 
 set_option maxHeartbeats 1000000 in
-/-- The membership test `ISELEMENT(gptr, labc1)`: `++c1` on to the bottom compare (153),
-or the swap branch `.Lt_out` (156). -/
+/-- The row load and shift (152): `rbx = gptr[L / 64] << (L % 64)`, then `tp_sign`. -/
 theorem tp_test (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (cell1 cell2 : Nat) (next : Int) (d : MachineData) {Q : MachineState → Prop}
     (hF : Fx P) (hv : v < P.n) (c1 : Nat) (L : Nat) (hL : L < P.n)
     (hc : TvC t P v s fr cell1 cell2 next d)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
     (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 (L / 64))
-    (hrbx : d.regs.rbx.toBitVec = bit L)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 L)
     (hIn : THide (adj P.par v L = true → ∀ d' : MachineData,
       TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi.toBitVec = BitVec.ofNat 64 (c1 + 1) → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 153⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 157⟩))
     (hOut : THide (adj P.par v L = false → ∀ d' : MachineData,
       TvC t P v s fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx → d'.regs.rcx = d.regs.rcx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 156⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 150⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 160⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 152⟩ := by
   have hn := hF.nlt
   have hwi : P.M * v + L / 64 < P.M * P.n := by
     have h1 := hF.nM
@@ -210,25 +246,35 @@ theorem tp_test (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-  intro af
-  refine gen_status _ _ fun st hst => ?_
-  have hzf : st.zf = !adj P.par v L := by
-    rw [← hst]
-    simp only [ofInt_ofBytes_toBytes 64 8 rfl, wd, BitVec.ofInt_toInt, hrbx, adj, TP.par_g,
-      TP.par_m, bne, Bool.not_not]
+  have hWa : ((BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (wd P.gw (P.M * v + L / 64))))) <<<
+      (L % 64)).msb = adj P.par v L := by
+    rw [ofInt_ofBytes_toBytes 64 8 rfl, wd, BitVec.ofInt_toInt, tv_shl_msb]
+    simp only [adj, TP.par_g, TP.par_m, bit]
     rfl
+  generalize BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (wd P.gw (P.M * v + L / 64)))) = W at hWa ⊢
   clear hg eg
-  sym => kstep 1; tactic =>
-  simp only [hzf]
-  cases hadj : adj P.par v L
-  · simp only [Bool.not_false, ↓reduceIte]
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i cnt
+  have hcnt : cnt = L % 64 := by
+    simp only [cnt]
+    rw [tv_cnt_eq, hrcx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hL (by omega))]
+  clear_value cnt; subst hcnt
+  by_cases h0 : L % 64 = 0
+  · simp only [h0, beq_self_eq_true, ↓reduceIte]
     sym => kstep 0; tactic =>
-    exact hOut.out hadj _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl
-  · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    sym => kstep 1; tactic =>
-    refine hIn.out hadj _ (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) ?_ rfl
-    tsimp
-    rw [hrsi]; exact ofNat64_add_one c1
+    refine tp_sign t P v s fr cell1 cell2 next _ c1 L
+      (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) hrsi ?_ hIn hOut
+    rw [h0, BitVec.shiftLeft_zero] at hWa
+    tsimp; exact hWa
+  · have hc0 : (L % 64 == 0) = false := by simpa using h0
+    simp only [hc0, Bool.false_eq_true, ↓reduceIte, Nat.mod_lt _ (show 64 > 0 by omega)]
+    sym => kstep 0; tactic =>
+    split <;> (sym => kstep 0; tactic =>
+      refine tp_sign t P v s fr cell1 cell2 next _ c1 L
+        (hc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) hrsi ?_ hIn hOut
+      tsimp; exact hWa)
 
 set_option maxHeartbeats 1000000 in
 /-- `.Lt_out` (156) to the out-path's compare (162): `lab[c1] = lab[c2]; lab[c2] = labc1; --c2`,
@@ -245,8 +291,8 @@ theorem tp_swap (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
         cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx.toBitVec = BitVec.ofInt 64 ((c2 : Int) - 1) →
       d'.regs.rcx.toBitVec = BitVec.ofInt 64 (s.lab c2) →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 162⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 156⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 166⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 160⟩ := by
   have ea2 : P.pl + BitVec.ofInt 64 ((BitVec.ofNat 64 c2).toInt * ((4 : Nat) : Int)) =
       cellAddr 4 P.pl c2 := by
     rw [idx_addrK 4 _ (by omega), cellAddr]
@@ -324,14 +370,14 @@ theorem t_partT (t : MachineData) (P : TP) (v : Nat) (fr : SF → Int) (cell1 ce
     (hK : THide (∀ d' : MachineData, TvC t P v { s0 with lab := lab' } fr cell1 cell2 next d' →
       d'.regs.rsi.toBitVec = BitVec.ofInt 64 c1' → d'.regs.rdx.toBitVec = BitVec.ofInt 64 c2' →
       c1' = c2' + 1 → (cell1 : Int) ≤ c1' → c2' ≤ cell2 → TvLabOk P lab' →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 164⟩)) :
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 168⟩)) :
     ∀ (k : Nat) (lab : Nat → Int) (c1 : Nat) (c2 : Int) (d : MachineData),
       TvC t P v { s0 with lab := lab } fr cell1 cell2 next d →
       d.regs.rsi.toBitVec = BitVec.ofNat 64 c1 → d.regs.rdx.toBitVec = BitVec.ofInt 64 c2 →
       d.regs.rcx.toBitVec = BitVec.ofNat 64 (lab c1).toNat →
       cell1 ≤ c1 → (c1 : Int) ≤ c2 → c2 ≤ cell2 → TvLabOk P lab →
       split P.par v k lab c1 c2 = some (lab', c1', c2') →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 145⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 149⟩ := by
   have hn := hF.nlt
   intro k
   induction k with
@@ -344,9 +390,9 @@ theorem t_partT (t : MachineData) (P : TP) (v : Nat) (fr : SF → Int) (cell1 ce
     have hL : (lab c1).toNat < P.n := by have := hl c1 hc1; omega
     simp only [split, show ((c1 : Int) ≤ c2) by omega, ↓reduceIte, Int.toNat_natCast] at hs
     refine tp_bits t P v _ fr cell1 cell2 next d hn _ hL hc hrcx
-      (THide.mk fun d' hc' e1 e2 e3 hrax hrbx => ?_)
+      (THide.mk fun d' hc' e1 e2 e3 hrax => ?_)
     refine tp_test t P v _ fr cell1 cell2 next d' hF hv c1 _ hL hc' (by rw [e1]; exact hrsi)
-      hrax hrbx (THide.mk fun hadj d'' hc'' e4 e5 => ?_)
+      hrax (by rw [e3]; exact hrcx) (THide.mk fun hadj d'' hc'' e4 e5 => ?_)
       (THide.mk fun hadj d'' hc'' e4 e5 e6 => ?_)
     · simp only [hadj, ↓reduceIte] at hs
       refine tp_cmpA t P v _ fr cell1 cell2 next d'' hn (c1 + 1) c2 (by omega) (by omega)
@@ -406,13 +452,13 @@ theorem t_part (t : MachineData) (P : TP) (v : Nat) (fr : SF → Int) (cell1 cel
     (hK : THide (∀ d' : MachineData, TvC t P v { s0 with lab := lab' } fr cell1 cell2 next d' →
       d'.regs.rsi.toBitVec = BitVec.ofInt 64 c1' → d'.regs.rdx.toBitVec = BitVec.ofInt 64 c2' →
       c1' = c2' + 1 → (cell1 : Int) ≤ c1' → c2' ≤ cell2 → TvLabOk P lab' →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 164⟩)) :
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 168⟩)) :
     ∀ (k : Nat) (lab : Nat → Int) (c1 : Nat) (c2 : Int) (d : MachineData),
       TvC t P v { s0 with lab := lab } fr cell1 cell2 next d →
       d.regs.rsi.toBitVec = BitVec.ofNat 64 c1 → d.regs.rdx.toBitVec = BitVec.ofInt 64 c2 →
       cell1 ≤ c1 → (c1 : Int) ≤ c2 → c2 ≤ cell2 → TvLabOk P lab →
       split P.par v k lab c1 c2 = some (lab', c1', c2') →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 143⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 147⟩ := by
   have hn := hF.nlt
   intro k lab c1 c2 d hc hrsi hrdx h1 h2 h3 hl hs
   refine tp_load t P v _ fr cell1 cell2 next d hn c1 (by omega) hc hl hrsi
