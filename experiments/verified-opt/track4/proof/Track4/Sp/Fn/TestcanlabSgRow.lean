@@ -3,7 +3,7 @@ import Track4.Sp.Fn.TestcanlabSgInv
 /-!
 # `testcanlab_sg`: the row head (chunk 54, indices 74..86) and the degree-mismatch exit (198..209)
 
-`Fin`: the procedure's end, `eax = (testcanlab g R lab).1`, `*samerows = .2`, the stamp written
+`TFin`: the procedure's end, `eax = (testcanlab g R lab).1`, `*samerows = .2`, the stamp written
 back with all marks below it. `deg_exit` (index 198: `vmark1_val = cx` if a row was done,
 `*samerows = i`, `jge` to `return 1`, else `return -1`); `At87`, the state after the row's loads (74..86) when the degrees agree.
 -/
@@ -27,7 +27,7 @@ attribute [local instance] chunk054_layout
 set_option maxRecDepth 100000 in
 theorem c54a202 : chunk054.toExecutable.addrOf 202 = 0x409f60 := by decide
 
-section Fin
+section TFinS
 variable (t : MachineData) (ra : Int64) {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64)
   (L : SgLoc) (c : BitVec 64) (cl : SgLoc) (pl psr : BitVec 64) (lab : Array Nat)
   (Z : Mem 64 → Prop) (nde nv : Int) (lens vv dv ev : Nat → Int)
@@ -35,20 +35,20 @@ variable (t : MachineData) (ra : Int64) {n : Nat} (G : Hex.SparseGraph n) (sg : 
   (Rw : Hex.GraphIso.Nauty.Sparse.Rows n)
 
 /-- The end of `testcanlab_sg`. -/
-def Fin (st : MachineState) : Prop :=
+def TFin (st : MachineState) : Prop :=
   ∃ (w mk : Nat → Int) (sv : Nat), MkOk cap sv mk ∧
     TDone t (TX G sg L c cl pl lab nde nv lens vv dv ev (CellsAt 4 (BitVec.ofInt 64 (b .work1)) w cap1)
       (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk cap) (cell 2 vmark1ValA (sv : Int))
       (cell 4 psr ((Hex.GraphIso.Nauty.Sparse.testcanlab (.ofGraph G) Rw lab).2 : Int)) b Z) ra
       (Hex.GraphIso.Nauty.Sparse.testcanlab (.ofGraph G) Rw lab).1 st
 
-/-- From the exit lemmas' `TDone` to `Fin`, once the result is known. -/
+/-- From the exit lemmas' `TDone` to `TFin`, once the result is known. -/
 theorem fin_of {w mk : Nat → Int} {sv : Nat} (hM : MkOk cap sv mk) {v : Int} {i : Nat}
     (hr : Hex.GraphIso.Nauty.Sparse.testcanlab (.ofGraph G) Rw lab = (v, i)) {st : MachineState}
     (h : TDone t (TX G sg L c cl pl lab nde nv lens vv dv ev (CellsAt 4 (BitVec.ofInt 64 (b .work1)) w cap1)
       (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk cap) (cell 2 vmark1ValA (sv : Int))
       (cell 4 psr (i : Int)) b Z) ra v st) :
-    Fin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw st :=
+    TFin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw st :=
   ⟨w, mk, sv, hM, by rw [hr]; exact h⟩
 
 set_option maxHeartbeats 4000000 in
@@ -67,7 +67,7 @@ theorem deg_tail (i sv : Nat) (vs : Nat → Int) (w mk : Nat → Int) (x0 : Int)
       (TX G sg L c cl pl lab nde nv lens vv dv ev (CellsAt 4 (BitVec.ofInt 64 (b .work1)) w cap1)
         (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk cap) (cell 2 vmark1ValA (sv : Int)) (cell 4 psr x0) b Z)) :
     Eventually (step1 chunk054.toExecutable)
-      (Fin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw)
+      (TFin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw)
       ⟨s, chunk054.toExecutable.addrOf 202⟩ := by
   obtain ⟨F1, h1⟩ := slot_load hmem (i := 11) (by omega)
   obtain ⟨F2, h2⟩ := slot_hi4 hmem (i := 4) (by omega) h4
@@ -167,7 +167,7 @@ theorem deg_exit (i sv : Nat) (vs : Nat → Int) (w mk : Nat → Int) (v0 x0 : I
       (TX G sg L c cl pl lab nde nv lens vv dv ev (CellsAt 4 (BitVec.ofInt 64 (b .work1)) w cap1)
         (CellsAt 2 (BitVec.ofInt 64 (b .vmark1)) mk cap) (cell 2 vmark1ValA v0) (cell 4 psr x0) b Z)) :
     Eventually (step1 chunk054.toExecutable)
-      (Fin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw)
+      (TFin t ra G sg L c cl pl psr lab Z nde nv lens vv dv ev b cap cap1 Rw)
       ⟨s, chunk054.toExecutable.addrOf 198⟩ := by
   have hr := scan_first hS hi hpre (NautyVerified.Proofs.Sparse.rowCode.eq_def .. ▸ by
     simp only [hdeg, ne_eq, not_false_eq_true, ↓reduceIte] :
@@ -255,5 +255,5 @@ theorem ld8 {v : Nat} (h : v < 2 ^ 63) :
     BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (v : Int))) = BitVec.ofNat 64 v := by
   rw [ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_natCast]
 
-end Fin
+end TFinS
 end Track4.Sp.Fn.TestcanlabSg
