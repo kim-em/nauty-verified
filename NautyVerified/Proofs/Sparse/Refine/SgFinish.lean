@@ -96,4 +96,248 @@ theorem Mem.ofWrites {n : Nat} {m m' : mem} {L : Loc} {G : Hex.SparseGraph n} {t
     erw [hu.load _ _ _ (hok.nS (z := (NautyEnv.leftbit : block)) (by simp [Loc.rblocks]))]
     exact hm.left q hq
 
+/-- `nv_sg_arg.f` for an `int` field at offset `o`. -/
+theorem eval_nvf32 {le : temp_env} {m : mem} {fld : ident} {o : Nat} {v : Lib.Integers.int}
+    (hl : FieldOfs fld o) (ho : o < 2 ^ 63) (hv : Mem.load .Mint32 m N (zOfInt o) = some (.Vint v)) :
+    Exec.evalExpr sge empty_env le m (nvf fld tint) = some (.Vint v) := by
+  have hu : Ptrofs.unsigned (Ptrofs.repr (zOfInt o)) = zOfInt o := by
+    apply intOfZ_injective
+    rw [intOfZ_Ptrofs_unsigned, bvp_repr, intOfZ_zOfInt, BitVec.toNat_ofInt]; omega
+  rw [Exec.evalExpr, eval_sgArg]
+  simp only [show typeof (.Evar id.«nausparse:nv_sg_arg» sgArgTy) = sgArgTy from rfl,
+    show Exec.lvalOfField sge sgArgTy fld (.Vptr N Ptrofs.zero) = _ from hl, Exec.derefLoc,
+    Cfrontend.Ctypes.access_mode, Mem.loadv, hu, hv]
+
+/-- `*numcells = x`, given only the array. -/
+theorem wp_storeNcA {f : function} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {old : Nat → val}
+    {rhs : expr} {x : Nat}
+    (hle : PTree.get id.numcells le = some (.Vptr L.bn L.nofs))
+    (hnc : ArrayAt m .Mint32 L.bn L.nb old 1)
+    (hrhs : Exec.evalExpr sge empty_env le m rhs = some (.Vint (ir x))) (hrty : typeof rhs = tint)
+    (hQ : ∀ m', ArrayAt m' .Mint32 L.bn L.nb (fun _ => .Vint (ir x)) 1 → Unch m m' (· = L.bn) →
+      Alloc.KeepA m m' → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Q.normal E0 empty_env le m') :
+    Wp xi sge f (.Sassign (.Ederef (pi id.numcells) tint) rhs) Q empty_env le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array hnc (show 0 < 1 by decide) (.Vint (ir x)) rfl
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hle, hrhs, hrty]
+  simp only [typeof, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode, Mem.storev]
+  have he : elemOfs .Mint32 L.nb 0 = Ptrofs.unsigned L.nofs := by
+    unfold elemOfs
+    rw [show csize .Mint32 * ((0 : Nat) : Int) = 0 by simp, Int.add_zero, zOfInt_intOfZ]
+  rw [← he, hst]
+  refine hQ m' (harr'.congr fun i hi => ?_) (Unch.store hst rfl) (Alloc.KeepA.storeArr hnc hst)
+    (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
+  have : i = 0 := by omega
+  subst this; rfl
+
+/-- `longcode = refine_sg_pure(&nv_sg_arg);` then the copy back and `*code = CLEANUP(longcode)`. -/
+theorem wp_callCopy {xi : ExternalCalls}
+    (hP : Satisfies xi sge (.Internal sparse.fn.refine_sg_pure) (NautyVerified.Sparse.RefineSg.funSpecB sge))
+    (hR : NautyVerified.Sparse.RefineSg.RunHex) {Q : Post} {le : temp_env} {n : Nat} {L : Loc}
+    {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr} {E : ELoc} {d : Bool}
+    {ev cv av kv : Nat → Lib.Integers.int} {m : mem}
+    (hok : Ok n L) (hm : Mem m L G t S) (hr : RepD d L t S) (hv : t.Valid L.level)
+    (hb : Budget L.level t) (hc : t.longcode < 2 ^ 31)
+    (hsat : (iterF (loopStep (.ofGraph G) L.level) n t).queue.isEmpty = true ∨
+      n ≤ (iterF (loopStep (.ofGraph G) L.level) n t).numcells)
+    (hf : SgFieldsAt m (callFields L t S E d)) (hsg : SgArgOk m)
+    (he : ArrayAt m .Mint32 E.b (intOfZ (Ptrofs.unsigned E.ofs)) (fun j => .Vint (ev j)) E.len)
+    (he0 : 0 < E.len) (hel : G.neighbors.size ≤ E.len) (helt : E.len < 2147483648)
+    (hev : ∀ j < G.neighbors.size, ev j = ir ((Graph.ofGraph G).neighbor j : Int))
+    (hcv : ArrayAt m .Mint32 L.b1 0 (fun i => .Vint (cv i)) n)
+    (hav : ArrayAt m .Mint32 L.b2 0 (fun i => .Vint (av i)) n)
+    (hkv : ArrayAt m .Mint32 L.b4 0 (fun i => .Vint (kv i)) n)
+    (hcst : d = true → ∀ v < n, cv v = ir (t.cellstart[v]! : Int))
+    (hq : ∀ i < t.queue.size, av i = ir (t.queue[i]! : Int))
+    (hdist : [L.bl, L.bp, L.ba, L.bv, L.bd, E.b, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N].Pairwise (· ≠ ·))
+    (hpa : NautyVerified.Proofs.Refine.PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
+    (ht : Tmp le L t)
+    (hQ : ∀ le' m' S', Mem m' L G (iterF (loopStep (.ofGraph G) L.level) n t) S' →
+      (∀ i < n, S'.w3[i]! < 2147483648) →
+      ArrayAt m' .Mint32 L.bk L.kb (fun _ => .Vint (ir (Hex.GraphIso.Nauty.cleanup
+        (Hex.GraphIso.Nauty.mash (iterF (loopStep (.ofGraph G) L.level) n t).longcode
+          (iterF (loopStep (.ofGraph G) L.level) n t).numcells)))) 1 →
+      Unch m m' (fun z => L.writes z ∨ z = N) → Alloc.KeepA m m' →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → SgArgOk m' →
+      Q.normal E0 empty_env le' m') :
+    Wp xi sge F (.Ssequence callPure copyBack) Q empty_env le m := by
+  have hdist' : [N, L.bl, L.bp, L.ba, L.bv, L.bd, E.b, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2].Pairwise (· ≠ ·) :=
+    List.Pairwise.perm (l := [L.bl, L.bp, L.ba, L.bv, L.bd, E.b, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2] ++ [N])
+      hdist (List.perm_append_singleton _ _) fun h => Ne.symm h
+  have hpre := pre_sg hR hok hm hr hv hb hc hsat hf hsg he he0 hel helt hev hcv hav hkv hcst hq hdist'
+  obtain ⟨stk, ins, hread, -⟩ := readAll_sg (d := d) hok hm hf hsg he he0 hcv hav hkv
+  have hwr := written_sg (by have := hok.Mlt; omega) (by have := hok.nlt; omega)
+    (by have := hm.k1.dyn.capLt; omega) (by have := hm.k2.dyn.capLt; omega) (by omega) hf hread hpa
+  wp_step; wp_step; wp_step; wp_step
+  refine wp_call (vf := .Vptr Block.pure Ptrofs.zero) (targs := [tptr (Cfrontend.Ctypes.type.Tstruct id.«nv_sg» Cfrontend.Ctypes.noattr)])
+    (tres := tlong) (cc := cc_default) _ (NautyVerified.Sparse.RefineSg.funSpecB sge) hP rfl ?_ ?_ ?_ rfl
+    ⟨hpre, hwr⟩ ?_
+  · simp only [Exec.evalExpr, Exec.lvalOfVar,
+      show PTree.get id.refine_sg_pure (empty_env : env) = none from rfl,
+      find_pure, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  · simp only [Exec.evalExprlist, Exec.evalExpr, Exec.evalLvalue, Exec.lvalOfVar,
+      show PTree.get id.«nausparse:nv_sg_arg» (empty_env : env) = none from rfl,
+      find_nvSgArg, typeof]
+    rfl
+  · simp [Genv.find_funct, funct_pure]
+  rintro tr v m1 ⟨rfl, hcert⟩
+  obtain ⟨rfl, sa, hval, hbud⟩ := post_sg hR hok hm hr hv hb hc hsat hf hsg he he0 hel helt hev hcv hav
+    hkv hcst hq hdist hcert
+  simp only [set_opttemp, E0_append]
+  wp_step
+  simp only [temps_gss, E0_append]
+  have pw := pw_ne hok.wdistinct
+  have hWN : ∀ z ∈ L.wblocks, z ≠ N := hok.sgw
+  have hnN : L.bn ≠ N := hWN _ (by simp [Loc.wblocks])
+  have h1N : Block.vmark1Val ≠ N := hWN _ (by simp [Loc.wblocks])
+  have h2N : Block.vmark2Val ≠ N := hWN _ (by simp [Loc.wblocks])
+  have hnL : L.bn ∉ [L.bl, L.bp, L.ba, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N] := by
+    simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
+    exact ⟨Ne.symm (pw 0 2 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 1 2 (by decide) (by simp [Loc.wblocks])), pw 2 3 (by decide) (by simp [Loc.wblocks]),
+      pw 2 5 (by decide) (by simp [Loc.wblocks]), pw 2 6 (by decide) (by simp [Loc.wblocks]),
+      pw 2 7 (by decide) (by simp [Loc.wblocks]), pw 2 8 (by decide) (by simp [Loc.wblocks]),
+      pw 2 9 (by decide) (by simp [Loc.wblocks]), pw 2 10 (by decide) (by simp [Loc.wblocks]), hnN⟩
+  have h1L : Block.vmark1Val ∉ [L.bl, L.bp, L.ba, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N] := by
+    simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
+    exact ⟨Ne.symm (pw 0 11 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 1 11 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 3 11 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 5 11 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 6 11 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 7 11 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 8 11 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 9 11 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 10 11 (by decide) (by simp [Loc.wblocks])), h1N⟩
+  have h2L : Block.vmark2Val ∉ [L.bl, L.bp, L.ba, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N] := by
+    simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
+    exact ⟨Ne.symm (pw 0 12 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 1 12 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 3 12 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 5 12 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 6 12 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 7 12 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 8 12 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 9 12 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 10 12 (by decide) (by simp [Loc.wblocks])), h2N⟩
+  have hle_nc : PTree.get id.numcells (PTree.set id.longcode (Vlong (lr (Hex.GraphIso.Nauty.mash
+      (iterF (loopStep (Graph.ofGraph G) L.level) n t).longcode (iterF (loopStep (Graph.ofGraph G) L.level) n t).numcells : Nat)))
+      (PTree.set (idOf 729) (Vlong (lr (Hex.GraphIso.Nauty.mash
+      (iterF (loopStep (Graph.ofGraph G) L.level) n t).longcode (iterF (loopStep (Graph.ofGraph G) L.level) n t).numcells : Nat))) le)) =
+      some (.Vptr L.bn L.nofs) := by
+    rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact ht.numcells
+  wp_step; wp_step; wp_step
+  refine wp_storeNcA hle_nc (hm.nc.unch sa.unch hnL) (eval_nvf32 field_numcells (by decide) sa.nc) rfl ?_
+  intro m2 hnc2 hu2 hk2 hv2
+  have pwb : ∀ i j (hij : i < j) (hj : j < 13), L.wblocks[i]'(by simp [Loc.wblocks]; omega) ≠
+      L.wblocks[j]'(by simp [Loc.wblocks]; omega) :=
+    fun i j hij hj => pw i j hij (by simp [Loc.wblocks]; omega)
+  have nS : ∀ i (hi : i < 13), i ≠ 2 → i ≠ 11 → i ≠ 12 →
+      ¬ (L.wblocks[i]'(by simp [Loc.wblocks]; omega) = L.bn ∨
+        L.wblocks[i]'(by simp [Loc.wblocks]; omega) = Block.vmark1Val ∨
+        L.wblocks[i]'(by simp [Loc.wblocks]; omega) = Block.vmark2Val) := by
+    intro i hi h2 h11 h12 e
+    rcases e with e | e | e
+    · rcases Nat.lt_or_gt_of_ne h2 with h | h
+      · exact pwb i 2 h (by decide) e
+      · exact pwb 2 i h hi e.symm
+    · rcases Nat.lt_or_gt_of_ne h11 with h | h
+      · exact pwb i 11 h (by decide) e
+      · exact pwb 11 i h hi e.symm
+    · exact pwb i 12 (by omega) (by decide) e
+  obtain ⟨st1', mk1', s1a, s1b, l152, a1, b1⟩ := sa.k1
+  obtain ⟨st2', mk2', s2a, s2b, l156, a2, b2⟩ := sa.k2
+  have hW1 : Mem.valid_access m2 .Mint16signed Block.vmark1Val (zOfInt 0) .Writable :=
+    hu2.access _ _ _ _ (pwb 2 11 (by decide) (by decide)).symm (sa.unch.access _ _ _ _ h1L hm.k1.valW)
+  simp only [E0_append]
+  wp_step; wp_step; wp_step
+  refine Sparse.wp_storeVal (x := st1') (by omega)
+    (eval_nvf32 field_mv1 (by decide) ((hu2.load _ _ _ (fun e => hnN e.symm)).trans l152)) rfl hW1 ?_
+  intro m3 hst3
+  have hu3 : Unch m2 m3 (· = Block.vmark1Val) := Unch.store hst3 rfl
+  have hW2 : Mem.valid_access m3 .Mint16signed Block.vmark2Val (zOfInt 0) .Writable :=
+    hu3.access _ _ _ _ (pwb 11 12 (by decide) (by decide)).symm
+      (hu2.access _ _ _ _ (pwb 2 12 (by decide) (by decide)).symm (sa.unch.access _ _ _ _ h2L hm.k2.valW))
+  simp only [E0_append]
+  wp_step; wp_step; wp_step
+  refine Marks2.wp_storeVal (x := st2') (by omega)
+    (eval_nvf32 field_mv2 (by decide) (((hu3.load _ _ _ (fun e => h1N e.symm)).trans
+      (hu2.load _ _ _ (fun e => hnN e.symm))).trans l156)) rfl hW2 ?_
+  intro m4 hst4
+  have hu4 : Unch m3 m4 (· = Block.vmark2Val) := Unch.store hst4 rfl
+  have U : Unch m1 m4 (fun z => z = L.bn ∨ z = Block.vmark1Val ∨ z = Block.vmark2Val) :=
+    ((hu2.mono fun _ h => .inl h).trans (hu3.mono fun _ h => .inr (.inl h))).trans
+      (hu4.mono fun _ h => .inr (.inr h))
+  have U34 : Unch m2 m4 (fun z => z = Block.vmark1Val ∨ z = Block.vmark2Val) :=
+    (hu3.mono fun _ h => .inl h).trans (hu4.mono fun _ h => .inr h)
+  have hk4 : Alloc.KeepA m m4 :=
+    ((sa.keep.trans hk2).trans (Alloc.KeepA.store hst3 (by rw [intOfZ_zOfInt]; omega))).trans
+      (Alloc.KeepA.store hst4 (by rw [intOfZ_zOfInt]; omega))
+  have hv4 : ∀ z, Mem.valid_block m z → Mem.valid_block m4 z := fun z h =>
+    Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (Mem.store_valid_block_1 _ _ _ _ _ _ hst3 _
+      (hv2 _ (sa.valid _ h)))
+  have hU4 : Unch m m4 (fun z => L.writes z ∨ z = N) := by
+    refine (sa.unch.mono fun z hz => ?_).trans (U.mono fun z hz => ?_)
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+      rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals first | exact .inr rfl | exact .inl (by simp [Loc.writes, Loc.wblocks])
+    · rcases hz with rfl | rfl | rfl <;> exact .inl (by simp [Loc.writes, Loc.wblocks])
+  obtain ⟨aw, haw, hrep⟩ := sa.act
+  obtain ⟨c1, hc1⟩ := sa.w1
+  obtain ⟨c2, hc2⟩ := sa.w2
+  obtain ⟨c4, hc4⟩ := sa.w4
+  obtain ⟨h3, hsz3, hlt3, ha3⟩ := sa.w3
+  obtain ⟨kv, hkv⟩ := hm.code
+  have hkL : L.bk ∉ [L.bl, L.bp, L.ba, L.b1, L.b2, L.b3, L.b4, L.mb1, L.mb2, N] := by
+    simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
+    exact ⟨Ne.symm (pw 0 4 (by decide) (by simp [Loc.wblocks])),
+      Ne.symm (pw 1 4 (by decide) (by simp [Loc.wblocks])), Ne.symm (pw 3 4 (by decide) (by simp [Loc.wblocks])),
+      pw 4 5 (by decide) (by simp [Loc.wblocks]), pw 4 6 (by decide) (by simp [Loc.wblocks]),
+      pw 4 7 (by decide) (by simp [Loc.wblocks]), pw 4 8 (by decide) (by simp [Loc.wblocks]),
+      pw 4 9 (by decide) (by simp [Loc.wblocks]), pw 4 10 (by decide) (by simp [Loc.wblocks]),
+      hWN _ (by simp [Loc.wblocks])⟩
+  have hse1 := Search.sign_ext16_ir (a := (st1' : Int)) (by omega) (by omega)
+  have hse2 := Search.sign_ext16_ir (a := (st2' : Int)) (by omega) (by omega)
+  let S' : Scr :=
+    { w1 := fun i => if i < n then .Vint (c1 i) else S.w1 i
+      w2 := fun i => if i < n then .Vint (c2 i) else S.w2 i
+      w3 := h3
+      w4 := fun i => if i < n then .Vint (c4 i) else S.w4 i
+      st1 := st1', mk1 := mk1', st2 := st2', mk2 := mk2', aw := aw }
+  have hm4 : Mem m4 L G (iterF (loopStep (.ofGraph G) L.level) n t) S' :=
+    Mem.ofWrites (S' := S') hok hm hU4 hk4
+      (sa.lab.unch U (nS 0 (by decide) (by decide) (by decide) (by decide)))
+      (sa.ptn.unch U (nS 1 (by decide) (by decide) (by decide) (by decide)))
+      (hnc2.unch U34 fun e => e.elim (pwb 2 11 (by decide) (by decide)) (pwb 2 12 (by decide) (by decide)))
+      (haw.unch U (nS 3 (by decide) (by decide) (by decide) (by decide))) hrep
+      ⟨kv, (hkv.unch sa.unch hkL).unch U (nS 4 (by decide) (by decide) (by decide) (by decide))⟩
+      (hc1.unch U (nS 5 (by decide) (by decide) (by decide) (by decide)))
+      (hc2.unch U (nS 6 (by decide) (by decide) (by decide) (by decide)))
+      (ha3.unch U (nS 7 (by decide) (by decide) (by decide) (by decide)))
+      (sa.hi.unch U (nS 7 (by decide) (by decide) (by decide) (by decide)))
+      (hc4.unch U (nS 8 (by decide) (by decide) (by decide) (by decide)))
+      (by
+        rw [hu4.load _ _ _ (show ¬ Block.vmark1Val = Block.vmark2Val from pwb 11 12 (by decide) (by decide)),
+          Mem.load_store_same _ _ _ _ _ _ hst3]
+        exact congrArg (fun x => some (Vint x)) hse1)
+      ⟨s1a, s1b⟩
+      (a1.unch U (nS 9 (by decide) (by decide) (by decide) (by decide))) b1
+      (by
+        rw [Mem.load_store_same _ _ _ _ _ _ hst4]
+        exact congrArg (fun x => some (Vint x)) hse2)
+      ⟨s2a, s2b⟩
+      (a2.unch U (nS 10 (by decide) (by decide) (by decide) (by decide))) b2
+  simp only [E0_append]
+  wp_step; wp_step
+  refine wp_code hok hm4 (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact ht.code)
+    (temps_gss _ _ _) (Nat.lt_trans (NautyVerified.Proofs.Refine.mash_lt _ _) (by decide)) ?_
+  intro m5 hm5 hcode5 hu5 hk5 hv5
+  refine hQ _ m5 S' hm5 (fun i hi => by simpa [S'] using hlt3 i hi) hcode5
+    (hU4.trans (hu5.mono fun z hz => .inl (by rw [hz]; simp [Loc.writes, Loc.wblocks])))
+    (hk4.trans hk5) (fun z h => hv5 _ (hv4 _ h)) ?_
+  refine (sa.sg.unch U (fun e => ?_) (fun e => ?_)).unch hu5 (fun e => ?_) (fun e => ?_)
+  · rcases e with e | e | e
+    · exact hnN e.symm
+    · exact h1N e.symm
+    · exact h2N e.symm
+  · rcases e with e | e | e
+    · exact hok.e0w _ (by simp [Loc.wblocks]) e.symm
+    · exact hok.e0w _ (by simp [Loc.wblocks]) e.symm
+    · exact hok.e0w _ (by simp [Loc.wblocks]) e.symm
+  · exact hWN _ (by simp [Loc.wblocks]) e.symm
+  · exact hok.e0w _ (by simp [Loc.wblocks]) e.symm
+
 end NautyVerified.Proofs.Sparse.Refine
