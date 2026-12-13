@@ -38,34 +38,6 @@ private theorem ce_le (f : Nat → Int) (L : Int) : ∀ k j, cellEnd f L k j ≤
     · have := ce_le f L k (j + 1); omega
     · omega
 
-/-- `buildE` keeps `count`'s values `int`s (State.lean's `I32`, unfolded; for `Scr`). -/
-theorem buildE_I32 (Q : Par) (hn : Q.n < 2 ^ 30) (ptn : Nat → Int) :
-    ∀ (k cell1 prev : Nat) (c : Nat → Int), (∀ i < Q.n, -2147483648 ≤ c i ∧ c i < 2147483648) →
-      ∀ i < Q.n, -2147483648 ≤ buildE Q ptn k cell1 prev c i ∧
-        buildE Q ptn k cell1 prev c i < 2147483648
-  | 0, _, _, c, hc => hc
-  | k + 1, cell1, prev, c, hc => by
-    have hupd : ∀ (c : Nat → Int), (∀ i < Q.n, -2147483648 ≤ c i ∧ c i < 2147483648) →
-        ∀ (j : Nat) (v : Int), -2147483648 ≤ v → v < 2147483648 →
-          ∀ i < Q.n, -2147483648 ≤ upd c j v i ∧ upd c j v i < 2147483648 := by
-      intro c hc j v h1 h2 i hi
-      unfold upd; split
-      · exact ⟨h1, h2⟩
-      · exact hc i hi
-    simp only [buildE]
-    split
-    · rename_i h1
-      have he := ce_le ptn Q.level (Q.n - cell1) cell1
-      split
-      · have hc1 := hupd c hc (cell1 + 1) (cellEnd ptn Q.level (Q.n - cell1) cell1)
-          (by omega) (by omega)
-        split
-        · exact buildE_I32 Q hn ptn k _ _ _
-            (hupd _ (hupd _ hc1 _ _ (by omega) (by omega)) _ _ (by omega) (by omega))
-        · exact buildE_I32 Q hn ptn k _ _ _ hc1
-      · exact buildE_I32 Q hn ptn k _ _ c hc
-    · exact hc
-
 /-! ## Facts for the simulation -/
 
 namespace PureE
