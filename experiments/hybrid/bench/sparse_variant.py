@@ -1,5 +1,5 @@
 """Exploration only (never a frame): build an unproved sparse variant with CompCert4Lean
-(track 1's explore.build) from c/opt/nausparse.c with one of refine_sg's loops outlined into
+(track 1's explore.build, with the trio passes) from c/opt/nausparse.c with one of refine_sg's loops outlined into
 a static function, as a target for a hand-written routine (measure with sparse_proxy.py).
 
 usage: sparse_variant.py COMPCERT OUT_DIR NAME     NAME: cellstart, triv, nontriv"""
@@ -91,7 +91,8 @@ def main():
         Path(sys.argv[4]).write_text(rewrite(ROOT / "c/nauty-2.9.3/nausparse.c"))
         return
     with tempfile.TemporaryDirectory() as w:
-        print(build("sparse", {"nausparse": rewrite}, compcert, [ROOT / ".lake/guard-headers"], Path(w), out))
+        print(build("sparse", {"nausparse": rewrite}, compcert, [ROOT / ".lake/guard-headers"], Path(w), out,
+                    "constprop,cse,redundancy"))
 
 
 if __name__ == "__main__":
