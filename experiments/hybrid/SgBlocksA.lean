@@ -1,13 +1,8 @@
 import SgParts
-import CellsFlags
+import SgArith
 
 /-!
 # Blocks of `refine_sg_pure`: the loop test and the epilogue
-
-`hide_flags` replaces the status flags of the current state by a variable before a
-conditional jump; `kstep` then leaves the branch condition as a test on the variable
-rather than evaluating the flags of symbolic values (which runs `Nat` division by
-`whnf`).
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -17,26 +12,6 @@ open NautyVerified.Hybrid.CellsAsm NautyVerified.Sparse NautyVerified.Sparse.Ref
 set_option linter.deprecated false
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
-
-theorem hide_flags [Kraken.WellFormedLayout sg] {P : MachineState → Prop} {r : Reg64s} {z : RegZmms}
-    {st : StatusFlags} {df : Bool} {m : DataMem} {pc : _root_.Int64}
-    (h : ∀ S : StatusFlags, S = st → Eventually (step1 sg.toExecutable) P
-      ⟨{regs := r, zmms := z, status := S, df := df, dmem := m}, pc⟩) :
-    Eventually (step1 sg.toExecutable) P ⟨{regs := r, zmms := z, status := st, df := df, dmem := m}, pc⟩ :=
-  h st rfl
-
-theorem msb_ofNat32 (c : Nat) (h : c < 2 ^ 31) : (BitVec.ofNat 32 c).msb = false := by
-  rw [BitVec.msb_eq_decide]; simp; omega
-
-theorem beq_zero32 (c : Nat) (h : c < 2 ^ 32) : (BitVec.ofNat 32 c == 0#32) = decide (c = 0) := by
-  by_cases h0 : c = 0
-  · subst h0; rfl
-  · have : BitVec.ofNat 32 c ≠ 0#32 := by
-      intro e; have := congrArg BitVec.toNat e; simp at this; omega
-    simp [h0, this]
-
-theorem sw32_64' (x : BitVec 32) : (x.setWidth 64).setWidth 32 = x := by
-  apply BitVec.eq_of_toNat_eq; simp
 
 variable [Kraken.WellFormedLayout sg]
 

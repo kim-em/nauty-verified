@@ -1,5 +1,6 @@
 import SgParts
 import SgExit
+import SgEntry
 import SgSpecProof
 
 /-!

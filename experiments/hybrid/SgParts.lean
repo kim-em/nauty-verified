@@ -18,7 +18,7 @@ source labels of `asm/refine_sg.S` are
 Every lemma holds for every well-formed layout of `sgProgram`. The part lemmas are
 continuation-passing: from their start, every execution reaches the continuation's state.
 
-* `part_entry`: entry to `.Lmain` (the prologue and `CELLSTART`);
+* `part_entry` (in `SgEntry`): entry to `.Lmain` (the prologue and `CELLSTART`);
 * `part_exit` (in `SgExit`): `.Lmain` with the loop condition false, the final `MASH` and the
   epilogue;
 * `part_select`: `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
@@ -97,14 +97,6 @@ theorem hits_bounds (P : Par) (s s2 : St) (hc : Nat) (hW : Wf P s) (hC : Cond P 
 section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
-
-/-- Instructions 0-37: park the callee-saved registers, load the table registers, and run
-    `CELLSTART` if `init` is set. -/
-theorem part_entry {st : St} (hA : E.s0.regs.rdi.toBitVec = E.A) (himg : E.Img st E.s0.dmem)
-    (hR : Ranged E.P st) (hlc : Mem.loadInt E.s0.dmem (E.A + 120) 8 = some (st.longcode : Int))
-    (hna : Mem.loadInt E.s0.dmem (E.A + 140) 4 = some (st.nactive : Int)) (hD : Dom E.P st)
-    (Q : MachineState → Prop) (cont : ∀ d, Main E (initSt E.P st) d → At 37 d Q) : At 0 E.s0 Q := by
-  sorry
 
 /-- `.Lmain` with the loop condition true, to `.Lm1ok`: the choice of the splitter,
     `DELELEMENT`, its `MASH`, `RESETMARKS1`. -/
