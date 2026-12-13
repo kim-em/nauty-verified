@@ -3,7 +3,7 @@ import NautyVerified.Proofs.RefineCells.Temps
 /-!
 # The cell's end and the active-set fix
 
-`wp_pospLoad`: `y = posp[x]` reads a cell's end from `posp`. `wp_fix`: `if (!ISELEMENT(active, cell1)) { ADDELEMENT(active, cell1);
+`wp_cellsPospLoad`: `y = posp[x]` reads a cell's end from `posp`. `wp_fix`: `if (!ISELEMENT(active, cell1)) { ADDELEMENT(active, cell1);
 DELELEMENT(active, maxpos); }`.
 -/
 
@@ -19,7 +19,7 @@ open NautyVerified.RefineCells (Par St Scan bit mash)
 variable {xi : ExternalCalls}
 
 /-- `y = posp[x]`: a cell's end, read from `posp`. -/
-theorem wp_pospLoad {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
+theorem wp_cellsPospLoad {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     {x y : ident} (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)
     {c : Nat} (hc : c < C.P.n) (hx : PTree.get x le = some (.Vint (ir c))) {v : Int}
     (hv : s.posp c = v)

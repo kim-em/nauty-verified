@@ -98,7 +98,7 @@ theorem wp_cells {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {
       have hF1 : Fix C (PTree.set dense.id.«next» (.Vint (ir (s₁.count c))) le') :=
         Fix.frame hF' (Frame.set' (Frame.refl iterIds le') (by decide) _)
       apply wp_seq; simp only [seqPost, Post.after]
-      refine wp_pospLoad (C := C) (s := s₁) (x := dense.id.«cell1») (y := dense.id.«cell2») hF1 hM' hD
+      refine wp_cellsPospLoad (C := C) (s := s₁) (x := dense.id.«cell1») (y := dense.id.«cell2») hF1 hM' hD
         (c := c) hcn (by tget; exact hc1) (v := s₁.posp c) rfl ?_
       intro hc2 hf2
       have hg : (c : Int) ≤ s₁.posp c ∧ s₁.posp c < C.P.n :=

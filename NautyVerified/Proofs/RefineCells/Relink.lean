@@ -128,7 +128,7 @@ theorem wp_tail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
       obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
       simp only [RefineCells.relink, if_pos hce] at hrl
       apply wp_seq; simp only [seqPost, Post.after]
-      refine wp_pospLoad (C := C) (s := { s with count := cnt }) (x := dense.id.«c1»)
+      refine wp_cellsPospLoad (C := C) (s := { s with count := cnt }) (x := dense.id.«c1»)
         (y := dense.id.«c2») hF' hM' hD (c := c) (by omega) hxc (v := s.posp c) rfl ?_
       intro hq3 hf1
       have hg : (c : Int) ≤ s.posp c ∧ s.posp c < C.P.n :=
