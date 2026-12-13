@@ -19,7 +19,8 @@ struct `nv_sg_arg`.
   cells (the first run `runD`, the three-way insertion `minD` and the installation
   of the fragments `installD`, with `startsD`, `fragLoopD` and `runLoopD`), then
   `nv_sg_arg.init = 0`; otherwise `nv_sg_arg.init = 1`;
-- `tail`: the stores of the arguments into `nv_sg_arg`, `activeLoop` (each word of
+- `tail`: the stores of the arguments into `nv_sg_arg`, `e0Fix` (a graph without
+  edges passes the one-`int` `nv_sg_e0` as `e`, with `elen = 1`), `activeLoop` (each word of
   `active` stored back to itself, so it holds plain bytes), `callPure` (the call of
   `refine_sg_pure`), `copyBack` (`*numcells` and the two mark stamps from the
   struct) and the final code.
@@ -94,6 +95,7 @@ abbrev «w2» : Common.AST.ident := sparse.id.«w2»
 abbrev «w3» : Common.AST.ident := sparse.id.«w3»
 abbrev «nv_sg» : Common.AST.ident := sparse.id.«nv_sg»
 abbrev «nausparse:nv_sg_arg» : Common.AST.ident := sparse.id.«nausparse:nv_sg_arg»
+abbrev «nausparse:nv_sg_e0» : Common.AST.ident := sparse.id.«nausparse:nv_sg_e0»
 abbrev «refine_sg_pure» : Common.AST.ident := sparse.id.«refine_sg_pure»
 abbrev «init» : Common.AST.ident := sparse.id.«init»
 abbrev «cst» : Common.AST.ident := sparse.id.«cst»
@@ -630,6 +632,14 @@ abbrev activeLoop : statement :=
           (.Ederef (.Ebinop .Oadd (pv id.«active») (tv id.«i») (tptr tulong)) tulong))))
     (sk (.Sset id.«i» (.Ebinop .Oadd (tv id.«i») (ci 1 tint) tint))))
 
+/-- `if (nv_sg_arg.elen == 0) { nv_sg_arg.e = nv_sg_e0; nv_sg_arg.elen = 1; }` -/
+abbrev e0Fix : statement :=
+  (.Sifthenelse (.Ebinop .Oeq (nvf id.«elen» tulong) (ci 0 tint) tint)
+    (.Ssequence
+      (sk (.Sassign (nvf id.«e» (tptr tint)) (.Evar id.«nausparse:nv_sg_e0» (tarray tint 1))))
+      (sk (.Sassign (nvf id.«elen» tulong) (ci 1 tint))))
+    .Sskip)
+
 abbrev callPure : statement :=
   (.Ssequence
     (sk
@@ -740,10 +750,12 @@ abbrev tail : statement :=
                                                     (nvf id.«mv2» tint)
                                                     (.Evar id.«nausparse:vmark2_val» tshort)))
                                                 (.Ssequence
+                                                  (sk e0Fix)
                                                   (.Ssequence
-                                                    (sk (.Sset id.«i» (ci 0 tint)))
-                                                    activeLoop)
-                                                  (.Ssequence callPure copyBack)))))))))))))))))))))))))
+                                                    (.Ssequence
+                                                      (sk (.Sset id.«i» (ci 0 tint)))
+                                                      activeLoop)
+                                                    (.Ssequence callPure copyBack))))))))))))))))))))))))))
 
 abbrev body : statement :=
   (.Ssequence

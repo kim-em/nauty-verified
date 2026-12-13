@@ -140,7 +140,8 @@ def sgFields {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (t : RefineSt n) (S : S
 
 /-- What follows the stores in `tail`. -/
 abbrev afterStores : statement :=
-  .Ssequence (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) activeLoop) (.Ssequence callPure copyBack)
+  .Ssequence (sk e0Fix)
+    (.Ssequence (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) activeLoop) (.Ssequence callPure copyBack))
 
 theorem wp_tailStores {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc}
     {G : Hex.SparseGraph n} {t : RefineSt n} {S : Scr} {iv : Lib.Integers.int}
