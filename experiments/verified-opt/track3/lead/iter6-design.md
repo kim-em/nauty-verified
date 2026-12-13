@@ -47,3 +47,20 @@ unchanged. A new file `Fn/T3Refine/ModelCE.lean` defines the changed functions w
 every unchanged one (`cellEnd`, `split`, `members`, `ntCell`, `scan`, `place`, `copy`, `pick`, ...).
 `runE` is related to `run` by a simulation (states equal but for `count` off the list slots,
 plus EndInv), which gives `run_refineE` from `run_refine`.
+
+## Revision (88143072): ELF ef354d36
+
+- CP found that CT3 as first written (33294b63) is false against RefineContract: `active` may
+  hold a non-start `split1`, and then `count[split1+1]` is not its cell end (counterexample
+  `~/track3-scratch/cp/ce/Cex.lean`). The load at `.Lsplit2_done` is now taken only when
+  `split1 = 0 || ptn[split1-1] <= level`; otherwise the bottom-tested scan `.Lsplit2`. ModelCE's
+  `split2E` follows.
+- `.Lt_test` tests the row bit by `mov (row word); shl %cl; test; jns` (no `movabs`), to fit the
+  extra bytes in the t3_refine slot (a first version without the `test` was wrong: `shl` by 0
+  leaves the flags).
+- ELF `~/track3-scratch/c3/build-4/dense`, sha
+  `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80`; t3_refine ends 0x40a03d.
+  outcheck 149/149; decoder 0 disagreements (10480 instructions, whole and 62 regions); randtest
+  seeds 1, 2, 3 x 120 vs 8f340347 identical. Counts vs 8f340347 (`c3/counts-4.json`):
+  instructions 1.129 / 1.123, cycles 1.133 / 1.120 (the split2 fix alone, `c3/build-2`:
+  cycles 1.087 / 1.073, host noise included).
