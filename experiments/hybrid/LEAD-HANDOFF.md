@@ -1,0 +1,203 @@
+# Track 2 lead handoff
+
+State at handoff: opt/track2 is at 5e13bd2 plus this file, not pushed. check18 passed
+(`.lake/t2-check18.log`). Both end-to-end theorems are closed. Each has no
+hypotheses, and their only axioms are propext, Classical.choice and Quot.sound:
+
+- `NautyVerified.Hybrid.densenauty_track2` ([Track2.lean](Track2.lean)): ELF
+  `b1ad7d33…`, with `nextelement` and `refine_cells` (asm/refine_cells.S) replaced.
+- `NautyVerified.Hybrid.Sparse.sparsenauty_track2` ([SparseTrack2.lean](SparseTrack2.lean)):
+  ELF `8a53b5f2…`, with `nextelement` and `refine_sg_pure` (asm/refine_sg.S) replaced.
+
+Both include opt/track1 e3bbf25 (verified nv_io, byte shim). Measured against the
+same-I/O CompCert build on the opt-bench inputs, they gain:
+
+| ELF | instructions | cycles |
+|---|---|---|
+| dense | 1.553x | 1.411x |
+| sparse | 1.396x | 1.199x |
+
+Hashes are in [SHA256SUMS](SHA256SUMS). The trust base is in [TRUST.md](TRUST.md), and
+the design detail in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Architecture (route b: the theorem is stated at CompCert Asm)
+
+- **Footprint externals.** A replaced routine is declared external in the Clight
+  program, and its external semantics is `Footprint.Sem spec`
+  (`NautyVerified/Logic/Footprint.lean`).
+  - A spec lists regions: block index from the argument fields, length, wide flag,
+    written flag. It also gives a model on bytes (`onBytes`).
+  - `Sem` reads every region (`readAll`), so each region must have nonzero length and
+    hold plain bytes. It runs the model and stores the outputs.
+  - `WrittenBytes`: a wide written region must hold plain bytes before the call. The C
+    therefore stores such arrays back to themselves word by word just before the call
+    (`active[i] = active[i]`).
+  - The extcall laws for Footprint are proved generically (`Footprint.properties`).
+- **The model is the contract.** `Proofs/RefineCells/Model.lean` (dense) and
+  `Proofs/Sparse/RefineSg/Model.lean` (sparse) are the common target of three proofs:
+  - **Clight:** `RefineCells/…Satisfies`, `RefineSg/C/*`, giving `refineSgPure_satisfies`
+    (the C function meets `funSpecB`).
+  - **Kraken:** `Cells*.lean`, `Sg*.lean`, the linked bytes against `onBytes`.
+  - **Pure:** `HexList`, `RefineSg/Hex*`, giving `RunHex`, which says the model computes
+    track 1's HexGraphIso refinement.
+
+  Freeze the model early. Before freezing, check it against traces of real calls
+  (bench/sg_trace.py and sg_model_test.sh decide `Dom` and compare outputs record by
+  record).
+- **Recorded-call registry.** `Logic.recordedFunctions` (`Logic/Recorded.lean`) lists
+  each replaced function with its certificate (`RefineCells.Cert`,
+  `Sparse.RefineSg.Cert`). `Steps.recorded` lets the whole-program C proof take a call
+  of such a function as one certified step.
+  - `satisfies_internal` takes a `record` argument, which by default is discharged by
+    `unrecorded_of_params (by decide +kernel)`. Generic `f` must pass an `Unrecorded f`
+    hypothesis; see `Proofs/IO/Read.lean`.
+  - In each hybrid, a recorded call of the *other* program's function is shown
+    unreachable with `Found` (every pending call is to a function the program defines),
+    e.g. `SameXi.sg_not_dense`, `SparseExternalClight.cells_not_def`.
+- **SameContents** (SameClight.lean, SameXi.lean). The footprint step yields a memory
+  with the same contents but not the same `mem` value. `SameState.star` transfers whole
+  Clight runs between such memories, given that every external respects `Same`
+  (`xi_respects`, `hybrid_respects`).
+- **PassCongr / pipeline** (PassCongr.lean, ExternalPipeline.lean,
+  SparseExternalPipeline.lean). `compileExternal_eq` proves the compiled program with
+  the externals equals the program compiled through the snapshot passes with each
+  replaced function's code swapped for an external declaration (`replaceLeaf`). The
+  kernel re-checks this on the regenerated `Build/Snapshot` files.
+- **Bridges / E7** (Abi.lean, CellsBridge.lean, SgBridge.lean).
+  `Abi.external_bridge` turns `Abi.Realizes` (Kraken: from `AtCall`, the decoded bytes
+  reach `AtReturn` with `Footprint.Sem`'s result) into the Asm-level bridge conjunct.
+  Every E7 ABI fact is a small definition listed in TRUST.md with a one-line
+  justification, checkable against the ELF. The routines keep callee-saved registers in
+  xmm registers and use no stack memory, so no new ABI fact was needed.
+- **Generated, ELF-checked modules:** `Programs`, `CellsPrograms`, `SparsePrograms`,
+  `SgPrograms` (decoded bytes + layouts), `LinkedZero` (zalloc). check.sh regenerates
+  them from each fresh ELF.
+
+## Rebasing onto track 1
+
+1. `git merge <track1 commit>` in the worktree. Tell sub-agents first: they must not
+   commit or stage while the merge is open. Commit the merge quickly with the pins
+   stale, then fix the pins in a follow-up commit.
+2. Csyntax. Regenerate a changed unit's JSON only through
+   `c_guard.regenerate(..., [ROOT/.lake/guard-headers], ...)`; see
+   `scripts/env/regen_json.py`. Write it as `json.dumps(d, separators=(',',':'))+'\n'`.
+   - A direct `compile_c.py` export (scripts/export_csyntax.sh) uses the system headers.
+     Their composites differ, and `c_link` then fails with "linker rejects the units".
+   - Pass `-U__POPCNT__`. Under zsh, run flag lists through `bash -c`.
+3. Block pins.
+   - `lake build NautyVerified.Source.Shared`, then print the block table with
+     `lake env lean scripts/env/blocks2.lean > blocks2.txt`, which gives `D|S key ident (some b)`.
+   - `python3 scripts/env/fixpins.py blocks2.txt <files with "def X : block := Pos.of_nat N">`
+     rewrites each pin from the `kernel_rfl find_X` facts in the same file. It picks the
+     program by genv name (sge/sparseGe = sparse, ge = dense), not by `dense.id` vs
+     `sparse.id`; the sparse program uses dense identifiers.
+   - Fix the inline numbers by hand:
+     - `Dispatch/Sparse/{Fns,Rep}.lean`: cheapautom, check, freedyn;
+     - `Sparse/Blocks.lean` allocError;
+     - `genv_next` and the bounds `posToNat z < N` in `Sparsenauty/{Init,Satisfies,TopInit}` and `Top/{Nauty,NautyEntry}`.
+4. Snapshots and certificates. Under the lock:
+   `lake build NautyVerified.Build.SparseRTLFront NautyVerified.Build.DenseRTLFront && lake env lean scripts/passcert_modules.lean && lake build NautyVerified.Build.SparseRTL NautyVerified.Build.DenseRTL && lake env lean scripts/snapshot_rtl.lean`.
+   - Commit the rewritten `Build/Snapshot` files.
+   - Big functions' allocation certificates are staged (`scripts/staged_allocation_modules.py`, STAGED round lists; refine_sg [1,1], refine_sg_pure [1,1,1]). An "Unknown identifier …roundK.prepared" error means one more round.
+5. A full `lake build`, then check.sh (below). Track 1's changes to I/O and to zalloc
+   need hybrid ports:
+   - SameXi.extSem_same and ExternalClight input matching follow `Statement/IOModel.lean`;
+   - ZeroFill.lean / zero.py follow the linked zalloc suffix;
+   - scripts/check_trust.lean skips parser-only oleans.
+
+check.sh, wrapped in the lock (it runs lake itself):
+```
+flock .lake/t2-cl/lake.lock env TMPDIR=$PWD/.lake/tmp HYBRID_WORK=$PWD/.lake/t2-checkN-work \
+  bash experiments/hybrid/check.sh .lake/packages/compcert4lean .lake/CompCert .lake/t2-checkN > .lake/t2-checkN.log 2>&1
+```
+`.lake/CompCert` is a clone of CompCert 7b1f02b, built in the opam switch compcert-3.17
+with `./configure x86_64-linux; make -j16 all`, because /tmp does not survive reboots.
+The run takes about 1.5 h. After it, refresh TRUST.md artifact lines and SHA256SUMS,
+then measure with `experiments/optimization/counters/counts.py OUT.json {dense|sparse} BASE CAND --rounds 3`.
+
+## Sub-agent brief and rules (put these in every brief)
+
+- Work only in /local/home/kmorrsn/nauty-verified.worktrees/opt-track2. Commit small
+  steps, only compiling files, staging by explicit path (never `git add -A`). Never
+  push. Put scratch under `.lake/t2-cl/<NAME>/`.
+- Run lake builds only under `flock .lake/t2-cl/lake.lock`. Prefer private compiles
+  with `lake env lean -o <own dir>/X.olean`.
+- Wait on your own PIDs (`while kill -0 $PID`). Never use `pgrep -f` waits or
+  filesystem-wide find.
+- Name the files the agent owns and the frozen files it must not edit (models, Corr,
+  other agents' files).
+- Report to the parent with SendMessage, never "main". Agents often cannot resolve the
+  parent's name; their final message is then the report, so ask for one.
+- When context nears full, commit what compiles and send a precise handoff: statement,
+  instruction ranges, reusable lemmas, pitfalls. Most proofs here went through two or
+  three agents this way (H2 to H3, K2 to K3 to K4).
+- At most 6 agents at once. Asking a fresh agent to continue from a precise handoff
+  worked better than resuming a nearly full one.
+
+## Lessons
+
+- Check the model against traces before freezing it. Bugs found that way include: the
+  harness never sets `elen`, so `nde` must be passed; hits and numcells wrap at i32;
+  bounds on queue and sort-stack depth; `lab` must be injective in `Dom`.
+- Find footprint obligations early. These turned up late:
+  - regions must be nonempty (graphs with no edges);
+  - read regions must hold plain bytes, which led to the `WorkInts` invariant;
+  - region blocks must be distinct (`SgSep.gdistinct`).
+
+  The cheap C fix (zeroing work arrays before each call) cost 13% of instructions. The
+  proof route (allocations are zero-filled and every writer stores ints) cost nothing at
+  run time.
+- Asm comparisons on pointers or 32-bit sums can wrap when an input is unbounded. Two
+  such cases forced asm edits (`leal`→`leaq` in the shellsort gap, `jae`→`je` on
+  `hcl + 4i`). Write the asm with the proof in mind.
+- A contract `RunHex` was false at n = 0, because `Dom` requires `0 < n`. State
+  contracts with the caller's facts in mind.
+- Shared worktree: a full `lake build` builds agents' uncommitted edits. Expect
+  failures in files under edit, and read `git status` before blaming a commit.
+- Removing Clight proof files can leave pure definitions orphaned. `Trivial/Pure.lean`
+  rescued `partAt`/`revAt` for `CellModel`. Grep for importers before deleting.
+
+## Candidates for the next iterations
+
+1. **Rebase onto opt/track1 52f342c (clpair, sgscan, scanf token grammar).** This is not
+   a plain pin rebase.
+   - **sgscan** (48cbca1, 8c25bf8) changes `refine_sg` to collect hit cells by a mark scan
+     instead of sorting. That is inside the code `refine_sg_pure` replaces, so
+     `RefineSg/Model.lean`, the C form (c_source `sg_pure`), refine_sg.S and all three
+     proofs must follow.
+   - Recommendation: first measure sgscan C against the current asm (counts.py,
+     sparse). If the asm still wins clearly, port the asm and model to the mark scan,
+     which also removes the shellsort (candidate 2).
+   - **clpair** (436e495) changes refine's two-position splitter counting, which is in
+     the dense `refine_cells` region. Check whether it falls inside or outside the
+     outlined pass before choosing a plan.
+2. **refine_sg shellsort of hit cells.** Unmeasured. It goes away if sgscan is adopted,
+   so do not spend on it separately.
+3. **Further dense replacements.** gcc -O2 stand-in estimates, total instructions over
+   the 214-graph corpus against window2 CompCert:
+
+   | replacement | estimate |
+   |---|---|
+   | `bestcell` | 1.034x |
+   | `bestcell` + whole `refine` | 1.384x |
+   | whole `refine` | 1.324x (most of it already taken by `refine_cells`) |
+   | `refine_trivial` outlined, gcc | 1.071x |
+   | `isautom` | 1.001x (not worth it) |
+   | `nv_popand` leaf | loses (0.93x to 0.98x) |
+
+   - Lesson from these numbers: small leaves lose to call overhead. Gains come from
+     register allocation across loops.
+   - Next best dense targets: `refine_trivial` (the singleton-splitter pass, still
+     CompCert) and `bestcell`. Re-measure them on the current clist base first, because
+     the old numbers were taken against window2.
+4. **Sparse:** `bestcell_sg` and `distances_sg` are unmeasured. Measure them with
+   bench/sparse_proxy.py before choosing.
+
+## Pointers
+
+- Logs: `.lake/t2-check18.log`; measurements in `.lake/t2-cl/m18/`; the dom trace
+  re-check in `.lake/t2-cl/H2/dom/results.txt` (3667 records pass; 23 large traces
+  timed out at 600 s).
+- Helper scripts: `scripts/env/{blocks2.lean,fixpins.py,regen_json.py}`. They are
+  copies of the ones used in this rebase. regen_json.py has the worktree path and the
+  unit (nausparse) hard-coded; edit both before use.
