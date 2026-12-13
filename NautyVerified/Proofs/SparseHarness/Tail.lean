@@ -1,13 +1,17 @@
 import NautyVerified.Proofs.SparseHarness.Opts
+import NautyVerified.Proofs.SparseHarness.Rows
+import NautyVerified.Proofs.SparseHarness.Stats
+import NautyVerified.Proofs.Harness.Tail
 import HexGraphIso.Nauty.Sparse.Result
 import HexGraphIso.Nauty.Sparse.Orbits
 
 /-!
 # After `sparsenauty`
 
-`wp_tailS`: from what `sparsenautySpec` leaves in memory, the output loops
-and the statistics write `outWordsS G`, the part of `expectedSparse G` after
-the generators, and `main` returns 0. `wp_callS`: the `sparsenauty` call
+`wp_tailS`: from what `sparsenautySpec` leaves in memory, the output (`op`
+from 0 through `nv_put`, `nv_put_ints`, the rows and the statistics, then
+`nv_flush`) writes `outWordsS G`, the part of `expectedSparse G` after the
+generators, and `main` returns 0. `wp_callS`: the `sparsenauty` call
 (through `sparsenautySpec`) and everything after it.
 -/
 
@@ -21,12 +25,14 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk)
-open NautyVerified.Proofs.Search (Writes FieldAt Emits gensWords)
-open NautyVerified.Proofs.Harness (tv pi ix wr IOEnv forT wp_wrSeqG wp_intsOutG wp_statsG StatsLay
-  tStats range_map_get write_ci)
+open NautyVerified.Proofs.Search (Writes FieldAt Emits gensWords putSparse)
+open NautyVerified.Proofs.Harness (OutAt wp_putopG wp_putintsG StatsLay range_map_get)
+open NautyVerified.Proofs.IO (Appends lineD)
 open NautyVerified.Proofs.Sparse (sgTy)
 open NautyVerified.Proofs.Dispatch (Arrs sparseCanonRep)
 open Hex.GraphIso
+
+attribute [local instance] NautyEnv.sparse
 
 /-- What `sparse_main` writes after the generators. -/
 def outWordsS {n k : Nat} (G : Sparse.Colored n k) : List Int :=
@@ -38,26 +44,69 @@ def outWordsS {n k : Nat} (G : Sparse.Colored n k) : List Int :=
     Statement.asLong r.numbadleaves, Statement.asInt r.maxlevel, Statement.asLong r.tctotal,
     Statement.asLong r.canupdates, 0]
 
+/-- `op = nv_put(op, c)` through `tmp`. -/
+abbrev putC (tmp : ident) (c : Nat) : statement :=
+  .Ssequence (sk (.Scall (some tmp) (.Evar sparse.id.nv_put (tfun [tint, tlong] tint))
+    [tv sparse.id.op, ci c tint])) (.Sset sparse.id.op (tv tmp))
+
+/-- `op = nv_put_ints(op, p, n)` through `tmp`. -/
+abbrev putA (tmp p : ident) : statement :=
+  .Ssequence (sk (.Scall (some tmp) (.Evar sparse.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint))
+    [tv sparse.id.op, pi p, tv sparse.id.n])) (.Sset sparse.id.op (tv tmp))
+
+/-- The statistics, the flush and `return 0`. -/
+abbrev statsS : statement :=
+  (.Ssequence (putopS putSparse (idOf 734) (ci 5 tint))
+  (.Ssequence (putopS putSparse (idOf 735)
+    (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numorbits tint))
+  (.Ssequence (putopS putSparse (idOf 736)
+    (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numgenerators tint))
+  (.Ssequence (putopS putSparse (idOf 737)
+    (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numnodes tulong) tlong))
+  (.Ssequence (putopS putSparse (idOf 738)
+    (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numbadleaves tulong) tlong))
+  (.Ssequence (putopS putSparse (idOf 739)
+    (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.maxlevel tint))
+  (.Ssequence (putopS putSparse (idOf 740)
+    (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.tctotal tulong) tlong))
+  (.Ssequence (putopS putSparse (idOf 741)
+    (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.canupdates tulong) tlong))
+  (.Ssequence (putopS putSparse (idOf 742)
+    (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.errstatus tint))
+  (.Ssequence (sk (.Scall none (.Evar putSparse.idFlush (tfun [tint] .Tvoid)) [tv sparse.id.op]))
+    (sk (.Sreturn (some (ci 0 tint))))))))))))))
+
 /-- The output after `sparsenauty`. -/
 abbrev tailS : statement :=
-  .Ssequence (sk (wr (ci 2 tint)))
-    (.Ssequence (forT sparse.id.i (tv sparse.id.n) (sk (wr (ix sparse.id.lab (tv sparse.id.i)))))
-      (.Ssequence (sk (wr (ci 3 tint)))
-        (.Ssequence (forT sparse.id.i (tv sparse.id.n) (sk (wr (ix sparse.id.orbits (tv sparse.id.i)))))
-          (.Ssequence (sk (wr (ci 4 tint)))
-            (.Ssequence (forT sparse.id.i (tv sparse.id.n) rowBody) tStats)))))
+  .Ssequence (sk (.Sset sparse.id.op (ci 0 tint)))
+    (.Ssequence (putC (idOf 727) 2)
+      (.Ssequence (putA (idOf 728) sparse.id.lab)
+        (.Ssequence (putC (idOf 729) 3)
+          (.Ssequence (putA (idOf 730) sparse.id.orbits)
+            (.Ssequence (putC (idOf 731) 4)
+              (.Ssequence (.Ssequence (sk (.Sset sparse.id.i (ci 0 tint))) rowOut) statsS))))))
 
 set_option maxRecDepth 100000 in
 theorem statsLay_sparse : StatsLay sparseGe :=
   ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl,
     fun _ => rfl⟩
 
+theorem eval_putC {e : env} {le : temp_env} {m : mem} {P : List Nat} (c : Nat) (hc : c < 2147483648)
+    (hop : PTree.get sparse.id.op le = some (.Vint (ir P.length))) :
+    Exec.evalExprlist sparseGe e le m [.Etempvar sparse.id.op tint, ci c tint] [tint, tlong] =
+      some [.Vint (ir P.length), .Vlong (lr (c : Int))] := by
+  simp only [Exec.evalExprlist, Exec.evalExpr, hop, typeof, cop]
+  rw [show Lib.Integers.Int.repr (zOfInt (c : Int)) = ir (c : Int) from rfl,
+    cast_int_long_ir ⟨by omega, by omega⟩]
+
 set_option maxRecDepth 100000 in
-theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) {f : function} (hret : f.fn_return = tint)
-    (io : IOEnv sparseGe) {Q : Post} {e : env} {le : temp_env} {m : mem} {bst bl bo bc : block}
+theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : function}
+    (hret : f.fn_return = tint) {Q : Post} {e : env} {le : temp_env} {m : mem} {bst bl bo bc : block}
     {cl : Dispatch.CArrs} (hn0 : 0 < n) (hN : n < 2147483648)
     (hst : PTree.get dense.id.stats e = some (bst, Tstruct dense.id.«_1024» noattr))
-    (hcg : PTree.get sparse.id.canong e = some (bc, sgTy)) (hw : PTree.get dense.id.nv_write e = none)
+    (hcg : PTree.get sparse.id.canong e = some (bc, sgTy))
+    (hw : PTree.get sparse.id.nv_put e = none) (hwi : PTree.get sparse.id.nv_put_ints e = none)
+    (hwf : PTree.get sparse.id.nv_flush e = none)
     (hn : PTree.get sparse.id.n le = some (.Vint (ir n)))
     (hl : PTree.get sparse.id.lab le = some (.Vptr bl Ptrofs.zero))
     (ho : PTree.get sparse.id.orbits le = some (.Vptr bo Ptrofs.zero))
@@ -84,28 +133,56 @@ theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) {f : function} (hret : f.f
   have hs3 : (Nauty.Sparse.runColored G).orbits.size = n := horbs.1
   have hs4 : ∀ i < n, (Nauty.Sparse.runColored G).orbits[i]! < 2147483648 := fun i hi => by
     have := (horbs.2 i hi).1; omega
-  have hc : ∀ (v : Nat) (le' : temp_env), Exec.evalExprlist sparseGe e le' m [ci v tint] [tlong] =
-      some [.Vlong (Cfrontend.Cop.cast_int_long .Signed (ir v))] := fun _ _ => rfl
-  refine wp_wrSeqG io hw (hc 2 le) fun t1 w1 => ?_
+  -- `op = 0`
+  apply wp_seq; apply wp_seq; apply wp_skip
+  simp only [seqPost, Post.after, E0_append]
+  apply wp_set_eval
+  simp only [Exec.evalExpr]
+  simp only [seqPost, Post.after, E0_append]
+  let le0 := PTree.set sparse.id.op (.Vint (ir (([] : List Nat).length : Int))) le
+  have hop0 : PTree.get sparse.id.op le0 = some (.Vint (ir (([] : List Nat).length : Int))) :=
+    temps_gss _ _ _
+  have hle0 : ∀ x, x ≠ sparse.id.op → PTree.get x le0 = PTree.get x le := fun x h => temps_gso _ _ h
+  show Wp _ _ _ _ _ _ le0 _
   apply wp_seq
-  refine wp_intsOutG io sparse.id.lab (by decide) _ hN hs2 hl hn hlab hw fun t2 le2 w2 hle2 => ?_
+  refine wp_putopG putSparse (idOf 727) sparse.id.op hw (eval_putC 2 (by decide) hop0) (by omega)
+    (by omega) (OutAt.start _) fun t1 P1 w1 => ?_
   simp only [seqPost, Post.after]
-  refine wp_wrSeqG io hw (hc 3 le2) fun t3 w3 => ?_
   apply wp_seq
-  refine wp_intsOutG io sparse.id.orbits (by decide) _ hN hs4 (by rw [hle2 _ (by decide)]; exact ho)
-    (by rw [hle2 _ (by decide)]; exact hn) horb hw fun t4 le4 w4 hle4 => ?_
+  refine wp_putintsG putSparse (idOf 728) sparse.id.op sparse.id.lab sparse.id.n hwi (temps_gss _ _ _)
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hl)
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hn)
+    hN hs2 hlab w1 fun t2 P2 w2 => ?_
   simp only [seqPost, Post.after]
-  refine wp_wrSeqG io hw (hc 4 le4) fun t5 w5 => ?_
   apply wp_seq
-  refine wp_rowsOut io hn0 hN hcg hw hC.1
-    (by rw [hle4 _ (by decide), hle2 _ (by decide)]; exact hn) fun t6 le6 w6 _ => ?_
+  refine wp_putopG putSparse (idOf 729) sparse.id.op hw (eval_putC 3 (by decide) (temps_gss _ _ _))
+    (by omega) (by omega) w2 fun t3 P3 w3 => ?_
   simp only [seqPost, Post.after]
-  refine wp_statsG io statsLay_sparse hret hst hw h1 h2 h3 h4 h5 h6 h7 h8 hfl fun t7 m7 w7 => ?_
+  apply wp_seq
+  refine wp_putintsG putSparse (idOf 730) sparse.id.op sparse.id.orbits sparse.id.n hwi (temps_gss _ _ _)
+    (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact ho)
+    (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
+    hN hs4 horb w3 fun t4 P4 w4 => ?_
+  simp only [seqPost, Post.after]
+  apply wp_seq
+  refine wp_putopG putSparse (idOf 731) sparse.id.op hw (eval_putC 4 (by decide) (temps_gss _ _ _))
+    (by omega) (by omega) w4 fun t5 P5 w5 => ?_
+  simp only [seqPost, Post.after]
+  apply wp_seq
+  rw [rowOut_eq]
+  refine wp_rowsOut io hn0 hN hcg hw hwi hC.1
+    (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
+    (temps_gss _ _ _) w5 fun t6 le6 P6 w6 hop6 _ => ?_
+  simp only [seqPost, Post.after]
+  obtain ⟨m', hfm⟩ := hfl
+  refine wp_statsS putSparse statsLay_sparse hret hst hw hwf h1 h2 h3 h4 h5 h6 h7 h8 ⟨m', hfm⟩ hop6 w6
+    fun t7 m7 w7 => ?_
   refine hQ _ m7 ?_
-  have h := w1.append (w2.append (w3.append (w4.append (w5.append (w6.append w7)))))
-  rw [write_ci 2 (by decide), write_ci 3 (by decide), write_ci 4 (by decide),
-    range_map_get hs1, range_map_get hs3] at h
-  simpa [outWordsS, List.append_assoc] using h
+  rw [range_map_get hs1, range_map_get hs3] at w7
+  unfold Writes
+  simp only [outWordsS, List.append_assoc, trace_append_assoc, List.flatMap_append, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append, E0_append, rowsBytes] at w7 ⊢
+  exact w7
 
 /-- `sparsenauty(&sg, lab, ptn, orbits, &options, &stats, &canong)`. -/
 abbrev callS : statement :=
@@ -126,14 +203,16 @@ abbrev callS : statement :=
 set_option maxRecDepth 100000 in
 /-- The `sparsenauty` call and everything after it. -/
 theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) (gl : Arrs)
-    {f : function} (hret : f.fn_return = tint) (io : IOEnv sparseGe) {Q : Post} {e : env}
+    (io : IOFacts) {f : function} (hret : f.fn_return = tint) {Q : Post} {e : env}
     {le : temp_env} {m : mem} {bsg bl bp bo bst bc : block}
     (hsn : Satisfies Statement.xi sparseGe (.Internal sparse.fn.sparsenauty)
       (Sparsenauty.sparsenautySpec G gens gl bsg bl bp bo bst bc))
     (hn0 : 0 < n) (hN : n < 2147483648)
     (hst : PTree.get dense.id.stats e = some (bst, Tstruct dense.id.«_1024» noattr))
     (hsg : PTree.get sparse.id.sg e = some (bsg, sgTy))
-    (hcg : PTree.get sparse.id.canong e = some (bc, sgTy)) (hw : PTree.get dense.id.nv_write e = none)
+    (hcg : PTree.get sparse.id.canong e = some (bc, sgTy))
+    (hw : PTree.get sparse.id.nv_put e = none) (hwi : PTree.get sparse.id.nv_put_ints e = none)
+    (hwf : PTree.get sparse.id.nv_flush e = none)
     (hEo : PTree.get sparse.id.«sparse_main:options» e = none)
     (hEs : PTree.get sparse.id.sparsenauty e = none)
     (hn : PTree.get sparse.id.n le = some (.Vint (ir n)))
@@ -164,7 +243,7 @@ theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
     rfl
   · rfl
   rintro t v m' ⟨hem, hlab, horb, ⟨cl, hC⟩, h1, h2, h3, h4, h5, h6, h7, h8, hfst, -, hfg⟩
-  exact wp_tailS G hret io hn0 hN hst hcg hw hn hl ho hlab horb hC ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+  exact wp_tailS G io hret hn0 hN hst hcg hw hwi hwf hn hl ho hlab horb hC ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
     (hfree m' hfg hC.2.2.2 hfst) fun t' m'' hw' => hQ _ m'' (hem.append hw'.emits)
 
 end NautyVerified.Proofs.SparseHarness
