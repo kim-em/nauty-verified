@@ -3,7 +3,8 @@ import NautyVerified.Proofs.RefineCells.Base
 /-!
 # `refine_cells`'s memory, against the model's state
 
-`Ctx` fixes the struct's block, the nine regions' blocks and offsets, the read-only
+`Ctx` fixes the struct's block, the nine regions' blocks and offsets (and `posp`'s, in
+`bucket`'s block after `bucket`'s `n + 2` entries), the read-only
 inputs `P` and the entry memory `m0`. `MemOk C m s` says memory `m` holds the
 model state `s`: each `int` region as an `ArrayAt` of `s`'s values, `active` as an
 `ArrayAt` of words together with its bytes, the graph and `workset` as loads, and
@@ -33,6 +34,23 @@ structure RO (m : mem) (b : block) (base : Int) (w : Nat → BitVec 64) (K : Nat
   fits : base + 8 * K < 2 ^ 64
   load : ∀ k < K, Mem.load .Mint64 m b (elemOfs .Mint64 base k) = some (.Vlong (w2l (w k)))
 
+theorem ptrofs_eq_of_base {x y : ptrofs} (h : base x = base y) : x = y := by
+  apply bvp_inj.1
+  apply BitVec.eq_of_toNat_eq
+  simp only [base, intOfZ_Ptrofs_unsigned] at h
+  omega
+
+/-- An offset `k` from `o` that does not wrap. -/
+theorem base_add_nat {o : ptrofs} {k : Nat} (h : base o + k < 2 ^ 64) :
+    base (Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k))) = base o + k := by
+  simp only [base, intOfZ_Ptrofs_unsigned, bvp_add, bvp_repr, zofNat, intOfZ_zOfInt,
+    BitVec.toNat_add, BitVec.toNat_ofInt] at h ⊢
+  have hk : (k : Int) < 2 ^ 64 := by omega
+  rw [Int.emod_eq_of_lt (by omega) (by omega)]
+  simp only [Int.toNat_natCast]
+  rw [Nat.mod_eq_of_lt (by omega)]
+  push_cast; rfl
+
 structure Ctx where
   bs : block
   bg : block
@@ -53,8 +71,11 @@ structure Ctx where
   ows : ptrofs
   obk : ptrofs
   owp : ptrofs
+  /-- `posp = bucket + (n + 2)`, in `bucket`'s block. -/
+  opp : ptrofs
   P : Par
   m0 : mem
+  opp_eq : base opp = base obk + 4 * (P.n + 2)
   distinct : [bs, bg, blab, bptn, bnc, bcnt, bact, bws, bbk, bwp].Pairwise (· ≠ ·)
 
 /-- The struct's `hint`/`maxpos` pair. -/
@@ -66,7 +87,8 @@ def Ctx.locs (C : Ctx) : List Loc :=
    ⟨C.bptn, C.optn, 4 * C.P.n, true, false⟩, ⟨C.bnc, C.onc, 4, true, false⟩,
    ⟨C.bcnt, C.ocnt, 4 * C.P.n, true, false⟩, ⟨C.bact, C.oact, 8 * C.P.m, true, true⟩,
    ⟨C.bws, C.ows, 8 * C.P.m, false, true⟩, ⟨C.bbk, C.obk, 4 * (C.P.n + 2), true, false⟩,
-   ⟨C.bwp, C.owp, 4 * C.P.n, true, false⟩, ⟨C.bs, ohm, 8, true, false⟩]
+   ⟨C.bwp, C.owp, 4 * C.P.n, true, false⟩, ⟨C.bs, ohm, 8, true, false⟩,
+   ⟨C.bbk, C.opp, 4 * C.P.n, true, false⟩]
 
 /-- Memory `m` holds the model state `s`. -/
 structure MemOk (C : Ctx) (m : mem) (s : St) : Prop where
@@ -82,6 +104,7 @@ structure MemOk (C : Ctx) (m : mem) (s : St) : Prop where
   wp : ArrayAt m .Mint32 C.bwp (base C.owp) (I32 s.workperm) C.P.n
   g : RO m C.bg (base C.og) C.P.g (C.P.m * C.P.n)
   ws : RO m C.bws (base C.ows) C.P.ws C.P.m
+  posp : ArrayAt m .Mint32 C.bbk (base C.opp) (I32 s.posp) C.P.n
 
 theorem upd_I32 (f : Nat → Int) (c : Nat) (x : Int) :
     Logic.upd (I32 f) c (.Vint (ir x)) = I32 (RefineCells.upd f c x) := by
@@ -244,7 +267,7 @@ theorem MemOk.setLab {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
       h.agrees hst rfl rfl hc, upd_I32 s.lab c x ▸ harr,
     h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne),
     actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne),
-    h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
 
 theorem MemOk.setPtn {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bptn (elemOfs .Mint32 (base C.optn) c) (.Vint (ir x)) = some m')
@@ -253,7 +276,7 @@ theorem MemOk.setPtn {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bptn, C.optn, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), upd_I32 s.ptn c x ▸ harr, h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.lab.unch hu (by bne), upd_I32 s.ptn c x ▸ harr, h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
 
 theorem MemOk.setCount {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bcnt (elemOfs .Mint32 (base C.ocnt) c) (.Vint (ir x)) = some m')
@@ -262,7 +285,40 @@ theorem MemOk.setCount {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bcnt, C.ocnt, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), upd_I32 s.count c x ▸ harr, h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), upd_I32 s.count c x ▸ harr, h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
+
+/-- A store into `bucket` misses `posp`. -/
+theorem bucket_posp_far {c : Nat} (hc : c < C.P.n + 2) :
+    C.bbk ≠ C.bbk ∨ intOfZ (elemOfs .Mint32 (base C.obk) c) + csize .Mint32 ≤ base C.opp ∨
+      base C.opp + csize .Mint32 * C.P.n ≤ intOfZ (elemOfs .Mint32 (base C.obk) c) := by
+  right; left
+  have h4 : csize .Mint32 = 4 := rfl
+  have := C.opp_eq
+  have := base_nonneg C.obk
+  simp only [elemOfs, intOfZ_zOfInt, h4]
+  omega
+
+/-- A store into `posp` misses `bucket`. -/
+theorem posp_bucket_far (c : Nat) :
+    C.bbk ≠ C.bbk ∨ intOfZ (elemOfs .Mint32 (base C.opp) c) + csize .Mint32 ≤ base C.obk ∨
+      base C.obk + csize .Mint32 * (C.P.n + 2 : Nat) ≤ intOfZ (elemOfs .Mint32 (base C.opp) c) := by
+  right; right
+  have h4 : csize .Mint32 = 4 := rfl
+  have := C.opp_eq
+  simp only [elemOfs, intOfZ_zOfInt, h4]
+  push_cast
+  omega
+
+theorem MemOk.setPosp {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
+    (hst : Mem.store .Mint32 m C.bbk (elemOfs .Mint32 (base C.opp) c) (.Vint (ir x)) = some m')
+    (harr : ArrayAt m' .Mint32 C.bbk (base C.opp) (Logic.upd (I32 s.posp) c (.Vint (ir x))) C.P.n) :
+    MemOk C m' { s with posp := RefineCells.upd s.posp c x } := by
+  have hu := unch_of hst
+  exact ⟨agrees_store (l := ⟨C.bbk, C.opp, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl
+      h.agrees hst rfl rfl hc,
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne),
+    h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.store_away hst (posp_bucket_far c),
+    h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), upd_I32 s.posp c x ▸ harr⟩
 
 theorem MemOk.setBucket {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < (C.P.n + 2)) {x : Int}
     (hst : Mem.store .Mint32 m C.bbk (elemOfs .Mint32 (base C.obk) c) (.Vint (ir x)) = some m')
@@ -271,7 +327,7 @@ theorem MemOk.setBucket {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : 
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bbk, C.obk, 4 * (C.P.n + 2), true, false⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), upd_I32 s.bucket c x ▸ harr, h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), upd_I32 s.bucket c x ▸ harr, h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.store_away hst (bucket_posp_far hc)⟩
 
 theorem MemOk.setWp {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bwp (elemOfs .Mint32 (base C.owp) c) (.Vint (ir x)) = some m')
@@ -280,7 +336,7 @@ theorem MemOk.setWp {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < 
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bwp, C.owp, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), upd_I32 s.workperm c x ▸ harr, h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), upd_I32 s.workperm c x ▸ harr, h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
 
 theorem MemOk.setNc {m m' : mem} {s : St} (h : MemOk C m s) {x : Int}
     (hst : Mem.store .Mint32 m C.bnc (elemOfs .Mint32 (base C.onc) 0) (.Vint (ir x)) = some m')
@@ -291,7 +347,7 @@ theorem MemOk.setNc {m m' : mem} {s : St} (h : MemOk C m s) {x : Int}
       h.agrees hst rfl rfl (Nat.zero_lt_one),
     h.lab.unch hu (by bne), h.ptn.unch hu (by bne), harr.congr (fun i hi => by
       obtain rfl : i = 0 := by omega
-      simp [Logic.upd, I32]), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+      simp [Logic.upd, I32]), h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne), h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
 
 theorem MemOk.setAct {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k < C.P.m) {x : BitVec 64}
     (hst : Mem.store .Mint64 m C.bact (elemOfs .Mint64 (base C.oact) k) (.Vlong (w2l x)) = some m')
@@ -325,7 +381,7 @@ theorem MemOk.setAct {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k <
           omega
   exact ⟨agrees_store (l := ⟨C.bact, C.oact, 8 * C.P.m, true, true⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hk,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), harr, hB, h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne), h.count.unch hu (by bne), harr, hB, h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne), h.posp.unch hu (by bne)⟩
 
 end
 

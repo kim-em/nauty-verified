@@ -25,17 +25,20 @@ theorem cells_done {P : Par} : ∀ {k c p : Nat} {s s' : St}, P.n ≤ c →
   | _ + 1, c, _, _, _, hc, h => by
     simp only [RefineCells.cells, if_neg (show ¬ c < P.n by omega)] at h; exact (Option.some.inj h).symm
 
-/-- The walk on a nonsingleton cell is `cell` followed by `after`. -/
+/-- The walk on a nonsingleton cell, whose end `posp[c]` the model accepts, is `cell`
+followed by `after`. -/
 theorem cells_cell {P : Par} {k c p : Nat} {s s' : St} (hc : c < P.n) (hnx : ¬ s.count c ≤ c)
-    (hne : ¬ c = NautyVerified.RefineCells.cellEnd s.ptn P.level (P.n - c) c)
-    (hcs : RefineCells.cell P c (NautyVerified.RefineCells.cellEnd s.ptn P.level (P.n - c) c) s = some s') :
+    (hg : (c : Int) ≤ s.posp c ∧ s.posp c < P.n) (hne : ¬ c = (s.posp c).toNat)
+    (hcs : RefineCells.cell P c (s.posp c).toNat s = some s') :
     RefineCells.cells P (k + 1) c p s =
-      RefineCells.cells P k (s.count c).toNat
-        (after P s s' c (NautyVerified.RefineCells.cellEnd s.ptn P.level (P.n - c) c) (s.count c)).2
-        (after P s s' c (NautyVerified.RefineCells.cellEnd s.ptn P.level (P.n - c) c) (s.count c)).1 := by
-  simp only [RefineCells.cells, if_pos hc, if_neg hnx, if_neg hne, hcs]
+      match after P s s' c (s.posp c).toNat (s.count c) with
+      | none => none
+      | some a => RefineCells.cells P k (s.count c).toNat a.2 a.1 := by
+  simp only [RefineCells.cells, if_pos hc, if_neg hnx, if_neg (not_not_intro hg), if_neg hne, hcs]
   unfold after
-  split <;> rfl
+  split
+  · split <;> (rename_i heq; simp only [heq])
+  · rfl
 
 /-- The temporaries an iteration sets. -/
 abbrev iterIds : List ident := dense.id.«cell1» :: dense.id.«cell2» :: dense.id.«next» :: cellIds
@@ -95,11 +98,19 @@ theorem wp_cells {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {
       have hF1 : Fix C (PTree.set dense.id.«next» (.Vint (ir (s₁.count c))) le') :=
         Fix.frame hF' (Frame.set' (Frame.refl iterIds le') (by decide) _)
       apply wp_seq; simp only [seqPost, Post.after]
-      refine wp_cellEnd (C := C) (s := s₁) hF1 hM' hD hI'.ptn hI'.last hlev hcn (by tget; exact hc1) ?_
-      intro le2 hf2 hce1 hce2 hc2
-      have hne := fun (s' : St) => cells_cell (k := k') (p := p) (s' := s') hcn hle
+      refine wp_pospLoad (C := C) (s := s₁) (x := dense.id.«cell1») (y := dense.id.«cell2») hF1 hM' hD
+        (c := c) hcn (by tget; exact hc1) (v := s₁.posp c) rfl ?_
+      intro hc2 hf2
+      have hg : (c : Int) ≤ s₁.posp c ∧ s₁.posp c < C.P.n :=
+        Classical.byContradiction fun hg => by rw [if_pos hg] at hcl; cases hcl
+      rw [if_neg (not_not_intro hg)] at hcl
+      rw [ir_posp hg] at hc2 hf2 ⊢
+      have hce1 : c ≤ (s₁.posp c).toNat := by omega
+      have hce2 : (s₁.posp c).toNat < C.P.n := by omega
+      have hne := fun (s' : St) => cells_cell (k := k') (p := p) (s' := s') hcn hle hg
       revert hne
-      generalize NautyVerified.RefineCells.cellEnd s₁.ptn C.P.level (C.P.n - c) c = c2 at hce1 hce2 hc2 hcl
+      generalize (s₁.posp c).toNat = c2 at hce1 hce2 hc2 hcl hf2 ⊢
+      generalize PTree.set dense.id.«cell2» _ _ = le2 at hc2 hf2 ⊢
       intro hne
       simp only [E0_append]
       have hfr2 : Frame iterIds le' le2 := (Frame.set' (Frame.refl iterIds le') (by decide) _).trans (hf2.mono (by decide))
@@ -149,7 +160,12 @@ theorem wp_cells {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {
         | none => rw [hcs] at hcl; cases hcl
         | some s₂ =>
           rw [hne s₂ he hcs] at hcl0
-          refine wp_cellBody hF2 hM' hD hT2 hI' hlev (by omega) hce2 hc1' hc2 hnx2 hnxI hcs ?_
+          cases ha : after C.P s₁ s₂ c c2 (s₁.count c) with
+          | none => rw [ha] at hcl0; cases hcl0
+          | some a =>
+          rw [ha] at hcl0
+          simp only at hcl0
+          refine wp_cellBody hF2 hM' hD hT2 hI' hlev (by omega) hce2 hc1' hc2 hnx2 hnxI hcs ha ?_
           intro le3 m3 hf3 hM3 hT3 hI3 hp3 hpb3
           have hj : J (C.P.n + 1 - c) E0 empty_env le3 m3 :=
             ⟨rfl, rfl, c, s₁.count c, _, k', _, rfl, hcn, by omega, hnxI, hpb3, hcl0, Fix.frame hF2 hf3,

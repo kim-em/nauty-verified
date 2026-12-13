@@ -6,7 +6,7 @@ import NautyVerified.Proofs.RefineCells.Pop
 # `refine_cells`'s temporaries and invariants
 
 `Fix C le`: the temporaries the prologue sets and the body never changes (the
-struct pointer, the nine array pointers and the `int` fields). `StT le s`: `hint`,
+struct pointer, the nine array pointers, the `int` fields and `posp`). `StT le s`: `hint`,
 `maxpos` and `longcode` hold the model's. `Frame xs le le'`: `le'` is `le` except
 at `xs`. `Inv P s`: the model facts the C comparisons and indexing need, kept by
 every cell.
@@ -36,13 +36,14 @@ structure Fix (C : Ctx) (le : temp_env) : Prop where
   n : PTree.get dense.id.«n» le = some (.Vint (ir C.P.n))
   wlo : PTree.get dense.id.«wlo» le = some (.Vint (ir C.P.wlo))
   wn : PTree.get dense.id.«wn» le = some (.Vint (ir C.P.wn))
+  posp : PTree.get dense.id.«posp» le = some (.Vptr C.bbk C.opp)
 
 /-- The temporaries `Fix` reads. -/
 abbrev fixIds : List ident :=
   [dense.id.«a», dense.id.«g», dense.id.«lab», dense.id.«ptn», dense.id.«numcells»,
    dense.id.«count», dense.id.«active», dense.id.«workset__1», dense.id.«bucket__1»,
    dense.id.«workperm__1», dense.id.«level», dense.id.«m», dense.id.«n», dense.id.«wlo»,
-   dense.id.«wn»]
+   dense.id.«wn», dense.id.«posp»]
 
 /-- `le'` is `le` except at `xs`. -/
 def Frame (xs : List ident) (le le' : temp_env) : Prop :=
@@ -72,7 +73,8 @@ theorem Fix.frame {C : Ctx} {le le' : temp_env} (h : Fix C le) {xs : List ident}
     (g _ (by simp)).trans h.ptn, (g _ (by simp)).trans h.nc, (g _ (by simp)).trans h.count,
     (g _ (by simp)).trans h.act, (g _ (by simp)).trans h.ws, (g _ (by simp)).trans h.bucket,
     (g _ (by simp)).trans h.wp, (g _ (by simp)).trans h.level, (g _ (by simp)).trans h.m,
-    (g _ (by simp)).trans h.n, (g _ (by simp)).trans h.wlo, (g _ (by simp)).trans h.wn⟩
+    (g _ (by simp)).trans h.n, (g _ (by simp)).trans h.wlo, (g _ (by simp)).trans h.wn,
+    (g _ (by simp)).trans h.posp⟩
 
 /-- `hint`, `maxpos` and `longcode` hold the model's. -/
 structure StT (le : temp_env) (s : St) : Prop where

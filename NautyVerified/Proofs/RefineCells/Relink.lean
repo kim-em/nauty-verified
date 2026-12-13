@@ -3,9 +3,10 @@ import NautyVerified.Proofs.RefineCells.Ends
 /-!
 # Relinking a split cell's fragments
 
-`wp_relink`: `for (c1 = cell1; c1 <= cell2; c1 = c2 + 1) { for (c2 = c1; ptn[c2] > level;
-++c2) {} if (c1 != c2 && c1 != cell1) { count[c1] = next; count[prev] = c1; prev = c1; } }`
-is the model's `relink`.
+`wp_tail`: `count[cell1] = next; prev = cell1;` and
+`for (c1 = cell1; c1 <= cell2; c1 = c2 + 1) { c2 = posp[c1];
+if (c1 != c2 && c1 != cell1) { count[c1] = next; count[prev] = c1; prev = c1; } }`
+is the model's `relink`, where it is defined (each fragment end `posp[c1]` in `[c1, n)`).
 -/
 
 namespace NautyVerified.Proofs.RefineCells
@@ -28,29 +29,34 @@ macro "wpseq" : tactic => `(tactic| repeat (first
 macro "tget" : tactic => `(tactic| simp (disch := decide) only [temps_gso, temps_gss])
 
 /-- `relink` keeps `prev` below `N`, and `count` in `int` range. -/
-theorem relink_bounds (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) (N : Nat)
+theorem relink_bounds (P : Par) (posp : Nat → Int) (cell1 cell2 : Nat) (next : Int) (N : Nat)
     (hN : N < 2147483648) (h2 : cell2 < N) (hnx : InInt next) :
-    ∀ k c p (cnt : Nat → Int), p < N → (∀ j, InInt (cnt j)) →
-      (RefineCells.relink P ptn cell1 cell2 next k c p cnt).2 < N ∧
-      ∀ j, InInt ((RefineCells.relink P ptn cell1 cell2 next k c p cnt).1 j)
-  | 0, _, _, _, hp, hc => ⟨hp, hc⟩
-  | k + 1, c, p, cnt, hp, hc => by
-    simp only [RefineCells.relink]
-    split
-    · split
-      · refine relink_bounds P ptn cell1 cell2 next N hN h2 hnx k _ _ _ (by omega) ?_
-        intro j
-        simp only [RefineCells.upd]
-        split
-        · constructor <;> omega
-        · split
-          · exact hnx
-          · exact hc j
-      · exact relink_bounds P ptn cell1 cell2 next N hN h2 hnx k _ _ _ hp hc
-    · exact ⟨hp, hc⟩
+    ∀ k c p (cnt : Nat → Int) r, p < N → (∀ j, InInt (cnt j)) →
+      RefineCells.relink P posp cell1 cell2 next k c p cnt = some r →
+      r.2 < N ∧ ∀ j, InInt (r.1 j)
+  | 0, _, _, _, r, hp, hc, h => by
+    simp only [RefineCells.relink, Option.some.injEq] at h; subst h; exact ⟨hp, hc⟩
+  | k + 1, c, p, cnt, r, hp, hc, h => by
+    simp only [RefineCells.relink] at h
+    split at h
+    · split at h
+      · cases h
+      · split at h
+        · rename_i hg hcn
+          refine relink_bounds P posp cell1 cell2 next N hN h2 hnx k _ _ _ r (by omega) ?_ h
+          intro j
+          simp only [RefineCells.upd]
+          split
+          · constructor <;> omega
+          · split
+            · exact hnx
+            · exact hc j
+        · exact relink_bounds P posp cell1 cell2 next N hN h2 hnx k _ _ _ r hp hc h
+    · simp only [Option.some.injEq] at h; subst h; exact ⟨hp, hc⟩
 
-theorem relink_done (P : Par) (ptn : Nat → Int) (cell1 cell2 : Nat) (next : Int) :
-    ∀ k c p (cnt : Nat → Int), cell2 < c → RefineCells.relink P ptn cell1 cell2 next k c p cnt = (cnt, p)
+theorem relink_done (P : Par) (posp : Nat → Int) (cell1 cell2 : Nat) (next : Int) :
+    ∀ k c p (cnt : Nat → Int), cell2 < c →
+      RefineCells.relink P posp cell1 cell2 next k c p cnt = some (cnt, p)
   | 0, _, _, _, _ => rfl
   | k + 1, c, p, cnt, h => by simp only [RefineCells.relink, if_neg (show ¬ c ≤ cell2 by omega)]
 
@@ -64,23 +70,20 @@ theorem cast_bool (b : Bool) (m : mem) :
 /-- `tailS`: `count[cell1] = next; prev = cell1;` and the relinking loop. -/
 theorem wp_tail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P)
-    (hptn : ∀ j, InInt (s.ptn j)) (hlast : s.ptn (C.P.n - 1) ≤ C.P.level) (hlev : InInt C.P.level)
     {cell1 cell2 : Nat} (h12 : cell1 ≤ cell2) (h2 : cell2 < C.P.n)
     (hc1 : PTree.get dense.id.«cell1» le = some (.Vint (ir cell1)))
     (hc2 : PTree.get dense.id.«cell2» le = some (.Vint (ir cell2)))
     {nx : Int} (hnx : PTree.get dense.id.«next» le = some (.Vint (ir nx)))
-    (hQ : ∀ le' m', Frame relinkIds le le' →
-      MemOk C m' { s with count := (RefineCells.relink C.P s.ptn cell1 cell2 nx (cell2 + 1 - cell1)
-        cell1 cell1 (RefineCells.upd s.count cell1 nx)).1 } →
-      PTree.get dense.id.«prev» le' = some (.Vint (ir ((RefineCells.relink C.P s.ptn cell1 cell2 nx
-        (cell2 + 1 - cell1) cell1 cell1 (RefineCells.upd s.count cell1 nx)).2 : Nat))) →
+    {R : (Nat → Int) × Nat}
+    (hR : RefineCells.relink C.P s.posp cell1 cell2 nx (cell2 + 1 - cell1) cell1 cell1
+      (RefineCells.upd s.count cell1 nx) = some R)
+    (hQ : ∀ le' m', Frame relinkIds le le' → MemOk C m' { s with count := R.1 } →
+      PTree.get dense.id.«prev» le' = some (.Vint (ir (R.2 : Nat))) →
       Q.normal E0 empty_env le' m') :
     Wp xi ge f tailS Q empty_env le m := by
   have hn1 := hD.n_le
   have hn2 := hD.m_lt
   have hn31 : C.P.n < 2147483648 := by omega
-  generalize hR : RefineCells.relink C.P s.ptn cell1 cell2 nx (cell2 + 1 - cell1) cell1 cell1
-    (RefineCells.upd s.count cell1 nx) = R at hQ
   simp only [tailS]
   wpseq
   refine wp_storeI hM.count hn31 hF.count (a := tv dense.id.«cell1») (c := cell1) (by omega) hc1 rfl
@@ -96,13 +99,13 @@ theorem wp_tail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
     some (.Vint (ir cell1)) by tget; exact hc1]
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c k p cnt, v = cell2 + 1 - c ∧ cell1 ≤ c ∧ c ≤ C.P.n ∧ cell2 + 1 - c ≤ k ∧
-      p < C.P.n ∧ RefineCells.relink C.P s.ptn cell1 cell2 nx k c p cnt = R ∧
+      p < C.P.n ∧ RefineCells.relink C.P s.posp cell1 cell2 nx k c p cnt = some R ∧
       PTree.get dense.id.«c1» le' = some (.Vint (ir c)) ∧
       PTree.get dense.id.«prev» le' = some (.Vint (ir p)) ∧ Frame relinkIds le le' ∧
       MemOk C m' { s with count := cnt }
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c q k p cnt, v = cell2 + 1 - c ∧ cell1 ≤ c ∧ c ≤ cell2 ∧ c ≤ q ∧ q < C.P.n ∧
-      cell2 - q ≤ k ∧ p < C.P.n ∧ RefineCells.relink C.P s.ptn cell1 cell2 nx k (q + 1) p cnt = R ∧
+      cell2 - q ≤ k ∧ p < C.P.n ∧ RefineCells.relink C.P s.posp cell1 cell2 nx k (q + 1) p cnt = some R ∧
       PTree.get dense.id.«c2» le' = some (.Vint (ir q)) ∧
       PTree.get dense.id.«prev» le' = some (.Vint (ir p)) ∧ Frame relinkIds le le' ∧
       MemOk C m' { s with count := cnt }
@@ -125,11 +128,17 @@ theorem wp_tail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
       obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
       simp only [RefineCells.relink, if_pos hce] at hrl
       apply wp_seq; simp only [seqPost, Post.after]
-      refine wp_endLoop (C := C) (s := { s with count := cnt }) (x := dense.id.«c1»)
-        (y := dense.id.«c2») (by decide) (by decide) hF' hM' hD hptn hlast hlev (by omega) hxc ?_
-      intro le1 hf1 hq1 hq2 hq3
-      dsimp only at hq1 hq2 hq3 hrl
-      generalize NautyVerified.RefineCells.cellEnd s.ptn C.P.level (C.P.n - c) c = q at hq1 hq2 hq3 hrl
+      refine wp_pospLoad (C := C) (s := { s with count := cnt }) (x := dense.id.«c1»)
+        (y := dense.id.«c2») hF' hM' hD (c := c) (by omega) hxc (v := s.posp c) rfl ?_
+      intro hq3 hf1
+      have hg : (c : Int) ≤ s.posp c ∧ s.posp c < C.P.n :=
+        Classical.byContradiction fun hg => by rw [if_pos hg] at hrl; cases hrl
+      rw [if_neg (not_not_intro hg)] at hrl
+      rw [ir_posp hg] at hq3 hf1 ⊢
+      have hq1 : c ≤ (s.posp c).toNat := by omega
+      have hq2 : (s.posp c).toNat < C.P.n := by omega
+      generalize (s.posp c).toNat = q at hq1 hq2 hq3 hrl hf1 ⊢
+      generalize PTree.set dense.id.«c2» _ le' = le1 at hq3 hf1 ⊢
       have hxc1 : PTree.get dense.id.«c1» le1 = some (.Vint (ir c)) := (hf1.get (by decide)).trans hxc
       have hxp1 : PTree.get dense.id.«prev» le1 = some (.Vint (ir p)) := (hf1.get (by decide)).trans hxp
       have hcl1 : PTree.get dense.id.«cell1» le1 = some (.Vint (ir cell1)) :=
@@ -201,7 +210,7 @@ theorem wp_tail {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
     · rw [ite_eq_right (by simp; omega)]
       apply wp_break
       rw [relink_done _ _ _ _ _ _ _ _ _ (by omega)] at hrl
-      subst hrl
+      obtain rfl := Option.some.inj hrl
       exact hQ le' m' hfr hM' hxp
   · rintro v t e' le' m' ⟨rfl, rfl, c, q, k, p, cnt, rfl, hc, hce, hcq, hq, hk, hp, hrl, hxq, hxp, hfr, hM'⟩
     wpseq

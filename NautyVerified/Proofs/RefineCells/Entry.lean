@@ -353,8 +353,11 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
   obtain ⟨B9, O9, L9, hx9, hl9, rfl⟩ := locate_cons hl8
   simp only [List.getElem?_cons_zero, Option.some.injEq, val.Vptr.injEq] at hx9
   obtain ⟨rfl, rfl⟩ := hx9
-  simp only [locate, Option.some.injEq] at hl9
-  subst hl9
+  obtain ⟨B10, O10, L10, hx10, hl10, rfl⟩ := locate_cons hl9
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, val.Vptr.injEq] at hx10
+  obtain ⟨rfl, rfl⟩ := hx10
+  simp only [locate, Option.some.injEq] at hl10
+  subst hl10
   simp only [List.map, List.getElem?_cons_succ, List.getElem?_cons_zero] at hloc hread hok hdist hB' ⊢
   simp only [RefineCells.spec, RefineCells.callRun, List.cons_append, List.nil_append, List.map,
     List.getElem?_cons_succ, List.getElem?_cons_zero] at hrun
@@ -380,8 +383,9 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
   obtain ⟨bs7, xs7, r7, hz7, ha7, hlb7, hrb7, hr7, rfl⟩ := readAll_cons hr6
   obtain ⟨bs8, xs8, r8, hz8, ha8, hlb8, hrb8, hr8, rfl⟩ := readAll_cons hr7
   obtain ⟨bs9, xs9, r9, hz9, ha9, hlb9, hrb9, hr9, rfl⟩ := readAll_cons hr8
-  simp only [readAll, Option.some.injEq] at hr9
-  subst hr9
+  obtain ⟨bs10, xs10, r10, hz10, ha10, hlb10, hrb10, hr10, rfl⟩ := readAll_cons hr9
+  simp only [readAll, Option.some.injEq] at hr10
+  subst hr10
   simp only [add_repr0] at hB' hok hdist hlb0 hlb1 hlb2 hlb3 hlb4 hlb5 hlb6 hlb7 hlb8 hlb9 ha0 ha1 ha2 ha3 ha4 ha5 ha6 ha7 ha8 ha9
   simp only [RefineCells.onBytes, RefineCells.decode, List.map] at hrun
   split at hrun
@@ -416,11 +420,21 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
       (RefineCells.intAt (List.map RefineCells.byteNat xs3) 0)
       (RefineCells.intAt (List.map RefineCells.byteNat xs9) 0)
       (RefineCells.intAt (List.map RefineCells.byteNat xs9) 1)
-      (intOfZ (Int64.signed lc)).toNat) = s at hrunP hdom
+      (intOfZ (Int64.signed lc)).toNat
+      (RefineCells.intAt (List.map RefineCells.byteNat xs10))) = s at hrunP hdom
   have hD := hdom
   obtain ⟨hn0, hnm, hm31, hwn0, hwin, hlast, hlab, hnc, hcode⟩ := hD
+  have k7' := hok 7 _ rfl
+  simp only [RefineCells.aligns, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
+    Option.getD_some, forall_const] at k7'
+  have hopp : base (Ptrofs.add Obk (Ptrofs.repr (ZArith.BinInt.Z.of_nat (4 * (P.n + 2))))) =
+      base Obk + 4 * (P.n + 2) := by
+    rw [base_add_nat] <;> subst hPe
+    · push_cast; rfl
+    · exact k7'.2.1
   refine ⟨⟨b, Bg, Blab, Bptn, Bnc, Bcnt, Bact, Bws, Bbk, Bwp, Og, Olab, Optn, Onc, Ocnt, Oact, Ows, Obk,
-    Owp, P, m₀, hdist'⟩, s, sF, rfl, rfl, ?_⟩
+    Owp, Ptrofs.add Obk (Ptrofs.repr (ZArith.BinInt.Z.of_nat (4 * (P.n + 2)))), P, m₀, hopp, hdist'⟩,
+    s, sF, rfl, rfl, ?_⟩
   subst hPe hse
   obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := hpos
   have hok' := fun i => hok i
@@ -434,9 +448,10 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
   have k7 := hok 7 _ rfl
   have k8 := hok 8 _ rfl
   have k9 := hok 9 _ rfl
+  have k10 := hok 10 _ rfl
   simp only [RefineCells.aligns, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
-    Option.getD_some, forall_const] at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9
-  push_cast at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9
+    Option.getD_some, forall_const] at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10
+  push_cast at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10
   have h92 : Ptrofs.unsigned (fofs 92) = zOfInt 92 := fofs_unsigned (by decide)
   rw [h92] at k9 hlb9
   have hl9 : Mem.loadbytes m₀ b (zOfInt 92) (zOfInt (4 * 2 : Nat)) = some (xs9.map .Byte) := by
@@ -455,7 +470,8 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
                                 rfl),
       arr32_entry hlb4 hrb4 k4.1 k4.2.1 k4.2.2, hA, hAB,
       arr32_entry hlb7 hrb7 k7.1 k7.2.1 k7.2.2, arr32_entry hlb8 hrb8 k8.1 k8.2.1 k8.2.2,
-      ro_entry hlb0 hrb0 k0.1 (by have h := k0.2.1; push_cast; rw [← Int.mul_assoc]; exact h), ro_entry hlb6 hrb6 k6.1 k6.2.1⟩
+      ro_entry hlb0 hrb0 k0.1 (by have h := k0.2.1; push_cast; rw [← Int.mul_assoc]; exact h), ro_entry hlb6 hrb6 k6.1 k6.2.1,
+      arr32_entry hlb10 hrb10 k10.1 k10.2.1 k10.2.2⟩
   case dims =>
     exact ⟨hn0, hnm, hm31, hwn0, hwin⟩
   case inv =>
@@ -517,7 +533,11 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
       have s32 : size_chunk_nat .Mint32 = 4 := by decide
       simp only [Disjoint, RefineCells.spec, RefineCells.fields, fieldLocs, List.getElem?_cons_zero,
         List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
-        forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, s64, s32]
+        forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, s64, s32, view, RefineCells.len,
+        List.map, List.getElem?_cons_succ]
+      have hopp2 : intOfZ (Ptrofs.unsigned (Ptrofs.add Obk (Ptrofs.repr
+          (ZArith.BinInt.Z.of_nat (4 * ((intOfZ (Int.signed nI)).toNat + 2)))))) =
+          intOfZ (Ptrofs.unsigned Obk) + 4 * ((intOfZ (Int.signed nI)).toNat + 2) := hopp
       repeat' apply And.intro
       all_goals first
         | (intro _ h; exact h.elim)
@@ -530,7 +550,7 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
       intro p hp hw
       simp only [RefineCells.encode, List.map, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
         List.not_mem_nil, or_false, List.getD] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       all_goals (try simp at hw)
       all_goals dsimp only
       all_goals refine ⟨by simp [length_ints, length_words, RefineCells.intBytes, length_leBytes, RefineCells.len, view], ?_⟩
@@ -543,11 +563,12 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
       · exact k7.2.2
       · exact k8.2.2
       · exact k9.2.2
+      · exact k10.2.2
     case cont =>
       intro p hp hw
       simp only [RefineCells.encode, List.map, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
         List.not_mem_nil, or_false, List.getD] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       all_goals (try simp at hw)
       · exact cont_int hM'.lab
       · exact cont_int hM'.ptn
@@ -562,6 +583,7 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
         rw [h92]
         rw [toMem_eq] at hhm
         exact hhm
+      · exact cont_int hM'.posp
 
 
 end NautyVerified.Proofs.RefineCells

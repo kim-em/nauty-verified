@@ -61,6 +61,9 @@ abbrev gPtnS : statement :=
         (tv dense.id.«level»)))
     .Sskip
 
+abbrev gPospS : statement :=
+  .Sassign (ix dense.id.«posp» (tv dense.id.«c1»)) (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint)
+
 theorem scanGroup_eq : scanGroup =
     (.Ssequence
       (sk (.Sset dense.id.«c2» (.Ebinop .Oadd (tv dense.id.«c1») (ix dense.id.«bucket__1» (tv dense.id.«i»)) tint)))
@@ -70,7 +73,8 @@ theorem scanGroup_eq : scanGroup =
           (sk (mashS (.Ebinop .Oadd (tv dense.id.«i») (tv dense.id.«c1») tint)))
           (.Ssequence (sk gMaxS)
             (.Ssequence (sk gActS)
-              (.Ssequence (sk gPtnS) (sk (.Sset dense.id.«c1» (tv dense.id.«c2»))))))))) := rfl
+              (.Ssequence (sk gPtnS)
+                (.Ssequence (sk gPospS) (sk (.Sset dense.id.«c1» (tv dense.id.«c2»)))))))))) := rfl
 
 theorem wp_gMax {f : function} {Q : Post} {le : temp_env} {m : mem} {c k mc mp : Int}
     (hcc : PTree.get dense.id.«c1» le = some (.Vint (ir c)))
@@ -223,7 +227,8 @@ theorem wp_gPtn {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
 
 /-- Memory's view of a scan state. -/
 abbrev sW (s : St) (st : Scan) : St :=
-  { s with bucket := st.bucket, ptn := st.ptn, active := st.active, numcells := st.numcells }
+  { s with bucket := st.bucket, ptn := st.ptn, active := st.active, numcells := st.numcells,
+           posp := st.posp }
 
 /-- The temporaries' view of a scan state. -/
 abbrev sT (s : St) (st : Scan) : St :=
@@ -323,12 +328,25 @@ theorem wp_group {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {
     (by rw [g4 dense.id.«c2» (by decide), g3' dense.id.«c2» (by decide) (by decide), hc2t']; push_cast; rfl)
     (by rw [g4 dense.id.«cell2» (by decide), g3 dense.id.«cell2» (by decide)]; exact hc2) (by omega) (by omega) h2 ?_
   intro m5 hM5
+  -- posp[c1] = c2 - 1
+  wp_step; wp_step; wp_step
+  have hcc4 : PTree.get dense.id.«c1» le4 = some (.Vint (ir c)) := by
+    rw [g4 dense.id.«c1» (by decide), g3' dense.id.«c1» (by decide) (by decide),
+      g2 dense.id.«c1» (by decide) (by decide)]; exact hcc
+  have hc24 : PTree.get dense.id.«c2» le4 = some (.Vint (ir ((c : Int) + k))) := by
+    rw [g4 dense.id.«c2» (by decide), g3' dense.id.«c2» (by decide) (by decide), hc2t']
+  refine wp_storeI hM5.posp (by omega) hF4.posp (c := c) (by omega)
+    (by simp only [Exec.evalExpr, hcc4]) rfl (x := (c : Int) + k - 1)
+    (by simp only [Exec.evalExpr, hc24, typeof, cop, ir_sub]) rfl ?_
+  intro m6 hst6 harr6
+  have hM6 := MemOk.setPosp hM5 (by omega) hst6 harr6
+  simp only [E0_append]
   wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, g4 dense.id.«c2» (by decide), g3' dense.id.«c2» (by decide) (by decide), hc2t']
   have fr : Frame grpIds le le4 := fun z hz => by
     rw [g4 z (fun e => hz (e ▸ by simp)), g3 z hz]
-  refine hQ _ m5 (fr.set' (by simp) _) (temps_gss _ _ _) ?_ ⟨?_, ?_, ?_⟩ ?_
+  refine hQ _ m6 (fr.set' (by simp) _) (temps_gss _ _ _) ?_ ⟨?_, ?_, ?_⟩ ?_
   · rw [temps_gso _ _ (by decide), g4 dense.id.«maxcell» (by decide)]; exact hmc3
   · rw [temps_gso _ _ (by decide), hh4]
     by_cases e : c = cell1
@@ -339,7 +357,7 @@ theorem wp_group {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {
   · rw [temps_gso _ _ (by decide), g4 dense.id.«longcode» (by decide),
       g3' dense.id.«longcode» (by decide) (by decide), hlc2]
     simp
-  · refine cast (congrArg (MemOk C m5) ?_) hM5
+  · refine cast (congrArg (MemOk C m6) ?_) hM6
     have ht : ((c : Int) + k - 1).toNat = c + k - 1 := by omega
     have hc' : (c : Int).toNat = c := by omega
     rw [ht, hc']
@@ -378,7 +396,8 @@ abbrev scanIds : List ident :=
 /-- The scan's start, as `RefineCells.cell` builds it. -/
 abbrev scan0 (s : St) (cell1 : Nat) : Scan :=
   { c1 := cell1, maxcell := -1, bucket := s.bucket, ptn := s.ptn, active := s.active,
-    numcells := s.numcells, hint := s.hint, maxpos := s.maxpos, longcode := s.longcode }
+    numcells := s.numcells, hint := s.hint, maxpos := s.maxpos, longcode := s.longcode,
+    posp := s.posp }
 
 theorem wp_scan {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}
     (hF : Fix C le) (hM : MemOk C m s) (hD : Dims C.P) (hT : StT le s)
@@ -405,7 +424,8 @@ theorem wp_scan {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s
         bucket := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).bucket,
         ptn := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).ptn,
         active := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).active,
-        numcells := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).numcells } →
+        numcells := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).numcells,
+        posp := (RefineCells.scan C.P.level cell1 cell2 (bmax + 1 - bmin) bmin (scan0 s cell1)).posp } →
       Q.normal E0 empty_env le' m') :
     Wp xi ge f (.Ssequence (sk (.Sset dense.id.«i» (tv dense.id.«bmin»))) scanLoop) Q empty_env le m := by
   have hnl := hD.n_le

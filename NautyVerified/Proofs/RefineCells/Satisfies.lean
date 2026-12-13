@@ -105,7 +105,26 @@ theorem MemOk.setS {m m' : mem} {s : St} (h : MemOk C m s) {o : Nat} (h1 : 92 �
           show size_chunk_nat .Mint32 = 4 by decide]; omega)
   exact ⟨h.agrees.store hst hin, h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.nc.unch hu (by bne),
     h.count.unch hu (by bne), h.act.unch hu (by bne), actB_store h.actB hst (by bne),
-    h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne)⟩
+    h.bucket.unch hu (by bne), h.wp.unch hu (by bne), h.g.store hst (by bne), h.ws.store hst (by bne),
+    h.posp.unch hu (by bne)⟩
+
+/-- `bucket + (n + 2)` is `posp`'s address. -/
+theorem opp_addr {m : mem} {s : St} (h : MemOk C m s) (hD : Dims C.P) :
+    Ptrofs.add C.obk (Ptrofs.mul (Ptrofs.repr (Cfrontend.Ctypes.sizeof ge.genv_cenv tint))
+      (Ptrofs.of_ints (ir ((C.P.n + 2 : Nat) : Int)))) = C.opp := by
+  have hn := hD.n_le
+  have hm := hD.m_lt
+  have hf := h.posp.fits
+  have he := C.opp_eq
+  have h4 : csize .Mint32 = 4 := rfl
+  rw [h4] at hf
+  unfold base at hf he
+  have ha := addr_elem C.obk (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) .Mint32 rfl rfl
+    (i := C.P.n + 2) (by push_cast; omega) (by rw [h4]; push_cast; omega)
+  apply ptrofs_eq_of_base
+  unfold base
+  rw [he, ha, elemOfs, intOfZ_zOfInt, h4]
+  push_cast; rfl
 
 end
 
@@ -172,6 +191,15 @@ theorem refineCells_body {Q : Post} {C : Ctx} {s sF : St} (hS : Start C s sF)
   fldset lf_hint (by rw [loadv_fofs (by decide)]; exact hS.hint)
   fldset lf_maxpos (by rw [loadv_fofs (by decide)]; exact hS.maxpos)
   fldset lf_longcode hS.f14
+  -- posp = bucket + (n + 2)
+  apply wp_seq; simp only [seqPost, Post.after]
+  apply wp_seq; simp only [seqPost, Post.after]
+  apply wp_skip; simp only [E0_append]
+  apply wp_set_eval
+  simp (disch := decide) only [Exec.evalExpr, temps_gso, temps_gss, typeof, cop, ir_add]
+  rw [show ir ((C.P.n : Int) + 2) = ir ((C.P.n + 2 : Nat) : Int) by push_cast; rfl,
+    opp_addr hS.memOk hS.dims]
+  simp only [E0_append]
   -- prev = 0
   apply wp_seq; simp only [seqPost, Post.after]
   apply wp_seq; simp only [seqPost, Post.after]
@@ -180,7 +208,7 @@ theorem refineCells_body {Q : Post} {C : Ctx} {s sF : St} (hS : Start C s sF)
   simp only [Exec.evalExpr, E0_append]
   apply wp_seq; simp only [seqPost, Post.after]
   refine wp_cells (C := C) (s := s) (sF := sF) ⟨by tget, by tget, by tget, by tget, by tget, by tget,
-    by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hS.memOk hS.dims
+    by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hS.memOk hS.dims
     ⟨by tget, by tget, by tget⟩ hS.inv hS.lev (by tget; rfl) hS.cells ?_
   intro le' m' hF hM hT
   have hv1 := valid_access_agrees hM.agrees hS.wr92
