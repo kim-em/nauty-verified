@@ -102,6 +102,92 @@ theorem blk_piv (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn : Nat)
       rfl⟩ (by rw [z8, z7, z6, z5, z4, z3, z2, z1])
       (by rw [df8, df7, df6, df5, df4, df3, df2, df1]) (by rw [m8, m7, m6, m5, m4, m3', m2, m1])
 
+/-- `swapRun p q` from `i` (instruction 741) to its exit (instruction 750): `r9` and `r10` hold
+`lab + 4 p`, `lab + 4 q`, `rsi` the bound `K = i + k`. -/
+theorem loop_sw1 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (p q K : Nat)
+    (hK : K < 2 ^ 31) (hP : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * p))
+    (hQ : r0.r10.toBitVec = E.lab + BitVec.ofNat 64 (4 * q)) (hB : r0.rsi.toBitVec = BitVec.ofNat 64 K)
+    (R : Nat → Int)
+    (cont : ∀ d : MachineData, (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 K), r12 := a, r14 := b }) →
+      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 750 d Q) :
+    ∀ k i (lab : Nat → Int) (d : MachineData), i + k = K → p + K ≤ E.P.n → q + K ≤ E.P.n →
+      Proofs.RefineSg.LabOK E.P.n lab → swapRun p q k i lab = R →
+      (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), r12 := a, r14 := b }) →
+      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 741 d Q := by
+  have hn := h.n_lt
+  intro k
+  induction k with
+  | zero =>
+    intro i lab d hik hp hq hL hR ⟨a, b, hd⟩ hz hdf himg
+    simp only [swapRun] at hR
+    subst hR
+    refine At.seq (blk_swc1 d i K (by omega) hK (by rw [hd]) (by rw [hd]; exact hB)) fun d1 r1 z1 m1 df1 => ?_
+    rw [if_pos (by omega)]
+    exact cont d1 ⟨a, b, by rw [r1, hd, show i = K by omega]⟩ (by rw [z1, hz]) (by rw [df1, hdf])
+      (by rw [m1]; exact himg)
+  | succ k ih =>
+    intro i lab d hik hp hq hL hR ⟨a, b, hd⟩ hz hdf himg
+    simp only [swapRun] at hR
+    refine At.seq (blk_swc1 d i K (by omega) hK (by rw [hd]) (by rw [hd]; exact hB)) fun d1 r1 z1 m1 df1 => ?_
+    rw [if_neg (by omega)]
+    have hq1 := h.ld_labW himg p i (by omega)
+    have hq2 := h.ld_labW himg q i (by omega)
+    have himg1 := h.st_labx himg p i (by omega) (lab (q + i))
+    have himg2 := h.st_labx himg1 q i (by omega) (lab (p + i))
+    rw [← hP, ← m1] at hq1
+    rw [← hP, ← hQ, ← m1] at himg2
+    rw [← hQ, ← m1] at hq2
+    refine At.seq (blk_swb1 d1 _ _ i _ _ (by omega) (by rw [r1, hd]) (by rw [r1, hd]) (by rw [r1, hd]) hq1 hq2
+      (by rw [m1, hP, hQ]; exact some_isSome (h.ld_labW himg1 q i (by omega)))) fun d2 r2 z2 m2 df2 => ?_
+    have hsw : upd (upd lab (p + i) (lab (q + i))) (q + i) (lab (p + i)) = swap lab (p + i) (q + i) := by
+      rw [swap_eq, swap_comm]
+    refine ih (i + 1) (swap lab (p + i) (q + i)) d2 (by omega) hp hq (hL.swap hn (by omega) (by omega)) hR
+      ⟨_, _, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf]) ?_
+    rw [m2]; dsimp only; rw [← hsw]; exact himg2
+
+/-- `swapRun p q` from `i` (instruction 756) to its exit (instruction 765): `rsi` and `r10` hold
+`lab + 4 p`, `lab + 4 q`, `rdx` the bound `K = i + k`. -/
+theorem loop_sw2 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (p q K : Nat)
+    (hK : K < 2 ^ 31) (hP : r0.rsi.toBitVec = E.lab + BitVec.ofNat 64 (4 * p))
+    (hQ : r0.r10.toBitVec = E.lab + BitVec.ofNat 64 (4 * q)) (hB : r0.rdx.toBitVec = BitVec.ofNat 64 K)
+    (R : Nat → Int)
+    (cont : ∀ d : MachineData, (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 K), r12 := a, r14 := b }) →
+      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 765 d Q) :
+    ∀ k i (lab : Nat → Int) (d : MachineData), i + k = K → p + K ≤ E.P.n → q + K ≤ E.P.n →
+      Proofs.RefineSg.LabOK E.P.n lab → swapRun p q k i lab = R →
+      (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), r12 := a, r14 := b }) →
+      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 756 d Q := by
+  have hn := h.n_lt
+  intro k
+  induction k with
+  | zero =>
+    intro i lab d hik hp hq hL hR ⟨a, b, hd⟩ hz hdf himg
+    simp only [swapRun] at hR
+    subst hR
+    refine At.seq (blk_swc2 d i K (by omega) hK (by rw [hd]) (by rw [hd]; exact hB)) fun d1 r1 z1 m1 df1 => ?_
+    rw [if_pos (by omega)]
+    exact cont d1 ⟨a, b, by rw [r1, hd, show i = K by omega]⟩ (by rw [z1, hz]) (by rw [df1, hdf])
+      (by rw [m1]; exact himg)
+  | succ k ih =>
+    intro i lab d hik hp hq hL hR ⟨a, b, hd⟩ hz hdf himg
+    simp only [swapRun] at hR
+    refine At.seq (blk_swc2 d i K (by omega) hK (by rw [hd]) (by rw [hd]; exact hB)) fun d1 r1 z1 m1 df1 => ?_
+    rw [if_neg (by omega)]
+    have hq1 := h.ld_labW himg p i (by omega)
+    have hq2 := h.ld_labW himg q i (by omega)
+    have himg1 := h.st_labx himg p i (by omega) (lab (q + i))
+    have himg2 := h.st_labx himg1 q i (by omega) (lab (p + i))
+    rw [← hP, ← m1] at hq1
+    rw [← hP, ← hQ, ← m1] at himg2
+    rw [← hQ, ← m1] at hq2
+    refine At.seq (blk_swb2 d1 _ _ i _ _ (by omega) (by rw [r1, hd]) (by rw [r1, hd]) (by rw [r1, hd]) hq1 hq2
+      (by rw [m1, hP, hQ]; exact some_isSome (h.ld_labW himg1 q i (by omega)))) fun d2 r2 z2 m2 df2 => ?_
+    have hsw : upd (upd lab (p + i) (lab (q + i))) (q + i) (lab (p + i)) = swap lab (p + i) (q + i) := by
+      rw [swap_eq, swap_comm]
+    refine ih (i + 1) (swap lab (p + i) (q + i)) d2 (by omega) hp hq (hL.swap hn (by omega) (by omega)) hR
+      ⟨_, _, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf]) ?_
+    rw [m2]; dsimp only; rw [← hsw]; exact himg2
+
 end
 
 end NautyVerified.Hybrid.SgAsm
