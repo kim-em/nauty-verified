@@ -2,11 +2,10 @@ import Track4.Fn.Harness.MainA
 import Track4.Fn.NvRead
 
 /-!
-# `main` (chunk 0): callee addresses, the two hypotheses, and short call glue
+# `main` (chunk 0): callee addresses, the nauty hypothesis, and short call glue
 
 * `c0_*`: each `call` of chunk 0 lands on its callee's entry in `denseProg`.
-* `NvWriteContract`: the statement of `dense_nv_write_spec` (Fn/NvWrite.lean), with
-  `denseNvWrite` unfolded; `NautyHyp`: `nautyContract` for every argument.
+* `NautyHyp`: `nautyContract` for every argument (`densenauty`'s `hnauty`).
 -/
 
 open Kraken (Layout WellFormedLayout)
@@ -17,16 +16,6 @@ set_option maxRecDepth 10000
 namespace Track4.Fn.Harness.Main
 open Track4.Dense Track4.IO Track4.Fn Track4.NautyState Track4.NautyTop
 open Track4.Fn.Harness.DN Track4.Fn.Harness.Top
-
-/-- `dense_nv_write_spec`'s statement (Fn/NvWrite.lean), `denseNvWrite` unfolded. -/
-def NvWriteContract : Prop :=
-  ∀ (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : Int64),
-    ProcSpec denseImage (denseProg.toExecutable.addrOf 258) ra
-      (fun os t => SysV.Call 40 (OutState os.out O ⋆ R) ra t ∧ RomOk t ∧
-        t.regs.rdi.toBitVec = BitVec.ofInt 64 x ∧ -2 ^ 63 ≤ x ∧ x < 2 ^ 63)
-      (fun os t os' s => os'.stdin = os.stdin ∧
-        SysV.Ret 40 (OutState os'.out (O ++ decimal x ++ [10]) ⋆ R) ra t s ∧ s.rom = t.rom ∧
-        SameKeys t.dmem s.dmem)
 
 /-- `nauty()`'s contract for every argument (`densenauty`'s `hnauty`). -/
 def NautyHyp : Prop :=

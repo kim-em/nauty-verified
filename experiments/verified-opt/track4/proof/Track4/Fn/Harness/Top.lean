@@ -2,6 +2,7 @@ import Track4.Fn.Harness.Entry
 import Track4.Fn.Harness.Start
 import Track4.Fn.Harness.Densenauty
 import Track4.Statement
+import Track4.Fn.Harness.MainBit
 
 /-!
 # From `main`'s contract to the end-to-end statement
@@ -110,7 +111,9 @@ def MainPost {n k : Nat} (G : Colored n k) (ra : Int64) (_os : OS) (t : MachineD
 def MainContract : Prop :=
   ∀ {n k : Nat} (G : Colored n k) (ins : List Int) (R : Mem 64 → Prop) (ra : Int64),
     Encodes G ins → 0 < n → n ≤ maxN → k ≤ maxN →
-    ProcSpec denseImage denseMain ra (MainPre G ins R ra) (MainPost G ra)
+    ProcSpec denseImage denseMain ra
+      (fun os t => MainPre G ins R ra os t ∧ RomInv denseImage.romMem MainBit.mainBitA 512 t)
+      (MainPost G ra)
 
 /-! ## Addresses -/
 
@@ -174,6 +177,8 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
   intro n k G hn hmax hk ins henc sb σ hsb hent
   obtain ⟨hm, -⟩ := dense_entry_mem _ _ σ hent
   have htt := entry_tt hent
+  have hri : RomInv denseImage.romMem MainBit.mainBitA 512 σ.m.data :=
+    ⟨hent.rom, entry_absent hent _ _ (by decide) (by decide)⟩
   have hal := hent.aligned
   have hlow := hent.stackLow
   have hdf := hent.df
@@ -182,7 +187,7 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
   have hex := hent.running
   rw [← UInt64.toNat_toBitVec] at hal hlow
   obtain ⟨⟨t, pc⟩, os, ex⟩ := σ
-  simp only at hm htt hal hlow hdf hpc hos hex ⊢
+  simp only at hm htt hri hal hlow hdf hpc hos hex ⊢
   subst hpc hos hex
   simp only at hm
   generalize hr : t.regs.rsp.toBitVec = r at hm hal hlow
@@ -195,9 +200,9 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
   rw [← hr] at hm1 hal
   rw [entry_eq]
   rw [← chunk001_addrOf' 0 (by decide)]
-  refine lift_tt (by rw [denseImage_exe]; exact chunk001_eventually' (start_seg t _ hal hm1)) htt ?_
-  rintro ⟨d1, pc1⟩ ⟨hpc1, hrsp1, hdf1, hm2⟩ htt1
-  simp only at hpc1 hrsp1 hdf1 hm2 htt1 ⊢
+  refine MainBit.lift_tt_ri (by rw [denseImage_exe]; exact chunk001_eventually' (start_seg t _ hal hm1)) htt hri ?_
+  rintro ⟨d1, pc1⟩ ⟨hpc1, hrsp1, hdf1, hm2⟩ htt1 hri1
+  simp only at hpc1 hrsp1 hdf1 hm2 htt1 hri1 ⊢
   rw [c1a3] at hpc1
   subst hpc1
   rw [hr] at hrsp1 hm2
@@ -210,16 +215,16 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
             Owned 8 (r - 16)))))) := by
     rw [hrsp1, show r - 8 - 16 = r - 24 by bv_omega]; ecancel
   rw [← chunk015_addrOf' 0 (by decide)]
-  refine lift_tt (by rw [denseImage_exe]; exact chunk015_eventually' (nvstart_head d1 _ hm3)) htt1 ?_
-  rintro ⟨d2, pc2⟩ ⟨hpc2, hrsp2, hdf2, hm4⟩ htt2
-  simp only at hpc2 hrsp2 hdf2 hm4 htt2 ⊢
+  refine MainBit.lift_tt_ri (by rw [denseImage_exe]; exact chunk015_eventually' (nvstart_head d1 _ hm3)) htt1 hri1 ?_
+  rintro ⟨d2, pc2⟩ ⟨hpc2, hrsp2, hdf2, hm4⟩ htt2 hri2
+  simp only at hpc2 hrsp2 hdf2 hm4 htt2 hri2 ⊢
   rw [c15a2, main_eq] at hpc2
   subst hpc2
   rw [hrsp1, show r - 8 - 16 = r - 24 by bv_omega] at hrsp2 hm4
   rw [nvret_eq] at hm4
   refine ProcSpec.call (hmain G ins (RetCell (letI := chunk001_layout; chunk001.toExecutable.addrOf 3)
     (r - 8) ⋆ (Junk ⋆ (Owned (sb - (mainStack n + 24)) (r - BitVec.ofNat 64 sb) ⋆ Owned 8 (r - 16))))
-    denseNvStartRet henc hn hmax hk) ⟨⟨?_, ?_, ?_⟩, htt2⟩ ?_
+    denseNvStartRet henc hn hmax hk) ⟨⟨⟨?_, ?_, ?_⟩, htt2⟩, hri2⟩ ?_
   · show d2.regs.rsp.toBitVec.toNat % 16 = 8
     have h24 : 24 ≤ r.toNat := by
       have : 24 ≤ denseStackNeed n := by simp only [denseStackNeed]; omega
