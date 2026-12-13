@@ -407,6 +407,7 @@ import NautyVerified.Proofs.Sparse.Refine.ActiveSg
 import NautyVerified.Proofs.Sparse.Refine.SgBytes
 import NautyVerified.Proofs.Sparse.Refine.SgCall
 import NautyVerified.Proofs.Sparse.Refine.SgPost
+import NautyVerified.Proofs.Sparse.Refine.SgFinish
 import NautyVerified.Proofs.Sparse.Refine.PureCall
 import NautyVerified.Proofs.Sparse.Refine.Final
 import NautyVerified.Proofs.Sparse.RefineSg.HexBasic
