@@ -120,7 +120,27 @@ theorem t_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv :
       refine ts_scanned t P v s fr d3 hn cell1 _ prev (s.count cell1) hlt hce2 hprev hnext hb3
         (by rw [e7, e3, e1]; exact hr8) e10 (by rw [e8]; exact e5) (by rw [e9, e4, e2]; exact hr11)
         (THide.mk fun hne d4 hc4 e11 e12 => ?_) (THide.mk fun heq d4 hb4 e11 e12 => ?_)
-      · sorry
-      · sorry
+      · simp only [TP.par_level] at h
+        simp only [eq_false hne, ↓reduceIte] at h
+        split at h
+        · exact absurd h (by simp)
+        rename_i lab c1 c2 hsp
+        have hfin' := Int.lt_of_le_of_lt (trivCells_nc _ _ _ _ _ _ _ h) hfin
+        refine t_splitcell t P v s fr cell1 _ (s.count cell1) d4 hF hv hce1 hce2 hnext hinv lab c1 c2
+          hsp (by omega) hc4 e11 e12 (THide.mk fun hinv' hprev' fr' d5 hb5 e13 e14 => ?_)
+        exact ih _ _ _ fr' d5 hinv' hprev' (by have := hnext.2; omega) hb5
+          (by rw [e13, ofInt_toNat64 (by omega)]) e14 h
+      · simp only [TP.par_level] at h
+        simp only [eq_true heq, ↓reduceIte] at h
+        have hinv1 : TInv P (if cell1 = 0 then s else
+            { s with count := upd s.count prev (s.count cell1) }) := by
+          split
+          · exact hinv
+          · exact ⟨hinv.lab, hinv.ptn, hinv.last, hinv.nc, ⟨fun i hi => by
+              simp only [upd]; split
+              · exact hnext
+              · exact hinv.scr.count i hi, hinv.scr.bucket, hinv.scr.workperm, hinv.scr.lc⟩⟩
+        exact ih _ _ _ fr d4 hinv1 hprev (by have := hnext.2; omega) hb4
+          (by rw [e11, ofInt_toNat64 (by omega)]) (by rw [e12, e9, e4, e2]; exact hr11) h
 
 end Track3.Refine
