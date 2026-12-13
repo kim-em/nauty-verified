@@ -1445,6 +1445,12 @@ HAND_MAINTAINED |= {'Track4.Fn.Search.Othernode.LeafSpec'}
 HAND_MAINTAINED |= {'Track4.Fn.Harness.SparsenautyDefs', 'Track4.Fn.Harness.SparsenautyPure',
                     'Track4.Fn.Harness.SparsenautyAddr',
                     'Track4.Fn.Harness.Sparsenauty'}
+# (spMainA) the sparse main (chunk 0): hand-written, not ports of the dense Main* (different code).
+HAND_MAINTAINED |= {'Track4.Fn.Harness.' + m for m in
+                    ['MainA', 'MainB', 'MainC', 'MainD', 'MainE', 'MainF', 'MainG', 'MainH', 'MainI',
+                     'MainJ', 'MainK', 'MainL', 'MainM', 'MainN', 'MainO', 'MainP', 'MainQ', 'MainR',
+                     'MainS', 'MainT', 'MainU', 'MainV', 'MainW1', 'MainW2', 'MainW3', 'MainAddr',
+                     'MainDefs']}
 
 
 # (spSearchB) HAND_FIXES for hand-rewritten ported modules, kept in gen/port_sparse_post.py and
