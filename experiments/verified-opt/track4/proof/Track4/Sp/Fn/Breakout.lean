@@ -22,7 +22,6 @@ open NautyVerified.Spec (SetRep bitAt)
 set_option maxRecDepth 10000
 
 namespace Track4.Sp.Fn
-open Track4.Fn
 
 open Track4.Sparse Track4.Dense
 

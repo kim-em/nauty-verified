@@ -1,5 +1,5 @@
 import Track4.Sp.Lib.Nauty
-import Track4.Lib.Heap
+import Track4.Sp.Lib.Heap
 import Track4.Sp.Fn.Memset
 import NautyVerified.Spec.Setwords
 

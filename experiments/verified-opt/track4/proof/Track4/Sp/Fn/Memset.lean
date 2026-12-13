@@ -1,8 +1,8 @@
 import Track4.Sparse.Program
 import Track4.Sparse.All
 import Track4.Contract
-import Track4.Lib.Heap
-import Track4.Fn.KStep
+import Track4.Sp.Lib.Heap
+import Track4.Sp.Fn.KStep
 import Kraken.Tactics
 import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
@@ -24,7 +24,6 @@ open Std.ExtHashMap
 set_option linter.unusedSimpArgs false
 
 namespace Track4.Sp.Fn
-open Track4.Fn
 
 open Track4.Sparse Track4.Dense
 
