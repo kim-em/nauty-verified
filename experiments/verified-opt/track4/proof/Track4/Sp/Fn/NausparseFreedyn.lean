@@ -792,6 +792,10 @@ theorem dyn_drop {k : Nat} {cap p : Int} {m : Mem 64} (_h : DynBlock k cap p m) 
   refine ⟨Int.le_refl _, .inl rfl, ?_⟩
   simp only [Int.toNat_zero, Nat.mul_zero, Owned.zero]; exact hm'
 
+theorem dyn16_drop {k : Nat} {cap p : Int} {m : Mem 64} (_h : DynBlock16 k cap p m) :
+    (DynBlock16 k 0 0 ⋆ Track4.Junk) m := by
+  rw [DynBlock16.zero, emp_sep]; exact trivial
+
 theorem hits_drop {cap p : Int} {m : Mem 64} (_h : HitsAt cap p m) :
     (HitsAt 0 0 ⋆ Track4.Junk) m := by
   have h' : (emp ⋆ Track4.Junk) m := by rw [emp_sep]; exact trivial
@@ -826,7 +830,7 @@ theorem sparse_nausparse_freedyn_spec (snSz sn : Int) (W R : Mem 64 → Prop) (r
       ((nausparseR.At b ⋆ MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
         MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ DynBlock 4 (b .work1Sz) (b .work1) ⋆
         DynBlock 4 (b .work2Sz) (b .work2) ⋆ HitsAt (b .work3Sz) (b .work3) ⋆
-        DynBlock 4 (b .work4Sz) (b .work4)) ⋆ (W ⋆ (HeapS ⋆ R))))) t.dmem :=
+        DynBlock16 4 (b .work4Sz) (b .work4)) ⋆ (W ⋆ (HeapS ⋆ R))))) t.dmem :=
     ⟨m1, m2, hu, hd, h1, m3, m4, hu3, hd3, h3, m5, m6, hu5, hd5, h5, h6⟩
   rw [pre_eq] at hm0
   refine eventually_trans _ _ _ _ (NausparseFreedyn.freedyn_code b _ ra os t ⟨hal, hdf, hm0⟩) ?_
@@ -839,7 +843,7 @@ theorem sparse_nausparse_freedyn_spec (snSz sn : Int) (W R : Mem 64 → Prop) (r
     sep_mono (fun _ h => dyn_drop h) (fun _ h =>
     sep_mono (fun _ h => dyn_drop h) (fun _ h =>
     sep_mono (fun _ h => hits_drop h) (fun _ h =>
-    sep_mono (fun _ h => dyn_drop h) (fun _ h =>
+    sep_mono (fun _ h => dyn16_drop h) (fun _ h =>
     sep_mono (fun _ h => junk_any h) (fun _ h => h) h) h) h) h) h) h) h) h
   rw [post_eq] at h'
   refine sep_mono (fun m h => ⟨NausparseFreedyn.freed b, freed_zero b _, freed_zero b _, ?_⟩)

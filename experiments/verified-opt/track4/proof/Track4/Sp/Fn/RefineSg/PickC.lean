@@ -351,7 +351,8 @@ theorem pk_hit (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mach
     exact (pk_out (pk_position_found P.level st hi hc hb) hip hS.lt hS.sti hS.rep
       (setF (setF V.fr .s24 Y) .s28 Z) (upd V.w2 i (V.w2 (st.queue.size - 1))) (fun _ _ => rfl)
       (by rw [setF_ne _ _ (by decide), setF_self]; exact hY')
-      (by rw [setF_self]; exact hZ) hat'
+      (by rw [setF_self]; exact hZ)
+      (by rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact hS.s40) hat'
       ⟨by rw [e2]; exact hS.regs.lab, by rw [e3]; exact hS.regs.ptn, by rw [e4]; exact hS.regs.level⟩
       (by rw [e5]; exact hrbp) hrax' (Or.inl ⟨rfl, hc⟩))
 

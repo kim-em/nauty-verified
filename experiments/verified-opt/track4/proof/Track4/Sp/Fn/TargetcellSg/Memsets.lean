@@ -18,7 +18,7 @@ set_option maxRecDepth 10000
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (SgLoc HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
+open Track4.SparseDispatch (DynBlock16 SgLoc HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 
 /-! ## `HITS` and `COUNT` with their first `k` cells open -/
 
@@ -77,9 +77,11 @@ structure WB34 (b : NausparseF → Int) (n : Nat) : Prop where
   c4 : (n : Int) ≤ b .work4Sz
   b3 : 0 ≤ b .work3 ∧ b .work3 + 4 * (b .work3Sz).toNat ≤ 2 ^ 47
   b4 : 0 ≤ b .work4 ∧ b .work4 + 4 * (b .work4Sz).toNat ≤ 2 ^ 47
+  /-- `work4` is at least 16 (`DynBlock16`) -/
+  lo4 : 16 ≤ b .work4
 
 private theorem sm_split (b : NausparseF → Int) (n : Nat) (W1 W2 : Nat → Int) :
-    SM b n W1 W2 = (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4)) ⋆
+    SM b n W1 W2 = (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4)) ⋆
       (CellsAt 4 (BitVec.ofInt 64 (b .work1)) W1 n ⋆
         (CellsAt 4 (BitVec.ofInt 64 (b .work2)) W2 n ⋆
         (nausparseR.At b ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
@@ -108,9 +110,10 @@ theorem sm_sj {b : NausparseF → Int} {n k : Nat} {W1 W2 : Nat → Int} {m : Me
   rw [sm_split] at h
   obtain ⟨x, y, hu, hd, ⟨x3, x4, hu', hd', hx3, hx4⟩, hy⟩ := h
   obtain ⟨hb3, H, hH, hx3'⟩ := hits_open hx3 (k := k) (by omega)
-  obtain ⟨hb4, C, hx4'⟩ := dyn_open hx4 (n := k) (by omega) hk0
+  obtain ⟨hb4, C, hx4'⟩ := dyn_open hx4.dyn (n := k) (by omega) hk0
   have hb3' := hb3.2.resolve_left (by omega)
-  refine ⟨⟨h3, h4, hb3', hb4⟩, H, C, hH, ?_⟩
+  have hlo4 : 16 ≤ b .work4 := hx4.1.resolve_left (by omega)
+  refine ⟨⟨h3, h4, hb3', hb4, hlo4⟩, H, C, hH, ?_⟩
   rw [sj_split]
   exact ⟨x, y, hu, hd, ⟨x3, x4, hu', hd', hx3', hx4'⟩, hy⟩
 
@@ -124,7 +127,7 @@ theorem sj_sm {b : NausparseF → Int} {n k : Nat} {W1 W2 H C : Nat → Int} {m 
   have c4 := hw.c4
   rw [sm_split]
   exact ⟨x, y, hu, hd, ⟨x3, x4, hu', hd', hits_close hx3 hH (by omega) ⟨by omega, .inr hw.b3⟩,
-    dyn_close hx4 (by omega) hw.b4⟩, hy⟩
+    DynBlock16.intro (.inr hw.lo4) (dyn_close hx4 (by omega) hw.b4)⟩, hy⟩
 
 /-! ## `memset` from a `call` -/
 
@@ -164,7 +167,7 @@ end Track4.Sp.Fn.TargetcellSg
 
 namespace Track4.Sp.Fn.TargetcellSg
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (SgLoc HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
+open Track4.SparseDispatch (DynBlock16 SgLoc HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open Track4.Targetcell (sep_at_eq' setW setW_length window_setW_self window_setW_ne)
 
 section

@@ -34,6 +34,7 @@ theorem pk_lastB (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
     (hpos : RefineSt.position P.level st = st.queue.size - 1)
     (hY : BitVec.ofInt 32 Y = BitVec.ofNat 32 (st.queue.size - 1))
     (hcode : BitVec.ofInt 64 (V.fr .s08) = BitVec.ofNat 64 st.longcode)
+    (h40 : BitVec.ofInt 64 (V.fr .s40) = P.p2)
     (hat : At t P { V with fr := setF V.fr .s24 Y } s) (hregs : LoopRegs P s)
     (hrbx : s.regs.rbx.toBitVec = P.pact)
     (hrcx : s.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 (st.queue[st.queue.size - 1]! / 64))
@@ -219,6 +220,7 @@ theorem pk_lastB (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
     exact pk_out hpos hp1 hlt hsti hrep (setF (setF V.fr .s24 Y) .s28 Z) V.w2
       (fun i hi => by rw [if_neg (by omega)])
       (by rw [setF_ne _ _ (by decide), setF_self]; exact hY) (by rw [setF_self]; exact hZ')
+      (by rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact h40)
       (pk_at_status hat3 f) ⟨hregs3.lab, hregs3.ptn, hregs3.level⟩ hrbp3 hrax2 hex
   by_cases hle : st.ptn[q]! ≤ P.level
   · rcases Nat.lt_or_ge st.ptn[q]! P.level with h3 | h3
@@ -429,7 +431,7 @@ theorem pk_last (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mac
   subst hqq
   refine pk_rom430 s3 _ (Nat.mod_lt _ (by decide)) (by rw [e3.2.2.1]; exact hS.at_.mach.rom.1)
     (by rw [e3.2.2.2.1]; exact hab1) hrax3 ?_
-  exact pk_lastB t P st V _ Y hAd hF hS.rep hS.sti hS.lt hne (pk_position_none _ _ hb) hY' hS.code
+  exact pk_lastB t P st V _ Y hAd hF hS.rep hS.sti hS.lt hne (pk_position_none _ _ hb) hY' hS.code hS.s40
     ⟨⟨by show s3.regs.rsp.toBitVec = _; rw [e3.1]; exact hrsp,
       by show s3.df = _; rw [e3.2.1]; exact hS.at_.mach.df,
       by show s3.rom = _; rw [e3.2.2.1]; exact hS.at_.mach.rom.1,

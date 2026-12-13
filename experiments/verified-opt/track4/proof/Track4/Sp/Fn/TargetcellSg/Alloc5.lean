@@ -17,7 +17,7 @@ set_option maxRecDepth 10000
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
+open Track4.SparseDispatch (DynBlock16 TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
   nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open Track4.Targetcell (sep_at_eq' setW setW_length window_setW_self window_setW_ne)
 
@@ -29,7 +29,7 @@ def Sn4T (b : NausparseF → Int) : Mem 64 → Prop :=
         HitsAt (b .work3Sz) (b .work3))))
 
 theorem sn_4 (b : NausparseF → Int) :
-    SnOpen b = DynBlock 4 (b .work4Sz) (b .work4) ⋆ (nausparseR.At b ⋆ Sn4T b) := by
+    SnOpen b = DynBlock16 4 (b .work4Sz) (b .work4) ⋆ (nausparseR.At b ⋆ Sn4T b) := by
   unfold SnOpen Sn4T; ac_rfl
 
 theorem sn4t_set (b : NausparseF → Int) (f : NausparseF) (v : Int)
@@ -44,12 +44,13 @@ theorem w4_mem {n : Nat} {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs : Na
     (h : m =⋆ TFr r bs vs ra (XArgsS r G sg L lab ptn labv ptnv level hint M
       (CellsAt 4 (BitVec.ofNat 64 p) (fun _ => 0) c ⋆
         (nausparseR.At (setF (setF b .work4Sz c) .work4 p) ⋆ Sn4T b)) F))
-    (hp : p + 4 * c ≤ 2 ^ 47) :
+    (hp : p + 4 * c ≤ 2 ^ 47) (hp16 : 16 ≤ p) :
     m =⋆ TFr r bs vs ra (XArgsS r G sg L lab ptn labv ptnv level hint M
       (SnOpen (setF (setF b .work4Sz c) .work4 p)) F) := by
   rw [sn_4, sn4t_set _ _ _ (.inr rfl), sn4t_set _ _ _ (.inl rfl), setF_self,
     setF_ne _ _ (by decide : NausparseF.work4Sz ≠ .work4), setF_self]
-  exact xs_mono (fun m0 ⟨m1, m2, hu, hd, h1, h2⟩ => ⟨m1, m2, hu, hd, dyn_of_cellsS h1 hp, h2⟩) h
+  exact xs_mono (fun m0 ⟨m1, m2, hu, hd, h1, h2⟩ => ⟨m1, m2, hu, hd,
+    DynBlock16.intro (.inr (by omega)) (dyn_of_cellsS h1 hp), h2⟩) h
 
 theorem ja_cond4 (x : BitVec 64) (k : Nat) (hk : k < 2 ^ 64) :
     (!(x - BitVec.ofNat 64 k).unsigned != x.unsigned - (BitVec.ofNat 64 k).unsigned &&
@@ -87,7 +88,7 @@ theorem p105 {n : Nat} (t : MachineData) (ra : Int64) (G : Hex.SparseGraph n) (s
       (QW4 t ra G sg L lab ptn labv ptnv level hint M R b bs vs) ⟨s, A 105⟩ := by
   have hmS := hx.mem
   rw [sn_4] at hmS
-  obtain ⟨hc0, hc1⟩ := dyn_factsS hmS (by omega)
+  obtain ⟨hc0, hc1⟩ := dyn16_factsS hmS (by omega)
   have hmF := hx.mem
   unfold SnOpen at hmF
   rw [frame_sn] at hmF
@@ -312,7 +313,7 @@ theorem p288 {n : Nat} (t : MachineData) (ra : Int64) (G : Hex.SparseGraph n) (s
     (hy : YS t ra G sg L lab ptn labv ptnv level hint M
       (CellsAt 4 (BitVec.ofNat 64 p) (fun _ => 0) n ⋆ (nausparseR.At (setF b .work4Sz n) ⋆ Sn4T b)) R bs vs s)
     (hlv : level < 2 ^ 31) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 p)
-    (hp0 : 0 < p) (hp : p + 4 * n ≤ 2 ^ 47) :
+    (hp0 : 0 < p) (hp : p + 4 * n ≤ 2 ^ 47) (hp16 : p % 16 = 0) :
     Eventually (step1 chunk052.toExecutable) (fun st => st.pc = A 109 ∧
       XS t ra G sg L lab ptn labv ptnv level hint M
         (SnOpen (setF (setF b .work4Sz n) .work4 p)) R bs vs st.data)
@@ -352,7 +353,7 @@ theorem p288 {n : Nat} (t : MachineData) (ra : Int64) (G : Hex.SparseGraph n) (s
   have hm2 := sn_storeC .work4 hd hm (by simp only [address_size, tc_ripS]; decide)
   clear hd
   rw [hrax, toInt64N (by omega)] at hm2
-  have hm3 := w4_mem hm2 hp
+  have hm3 := w4_mem hm2 hp (by omega)
   sym => kstep 1; tactic =>
   simp only [Bool.not_false, Bool.false_eq_true, ite_True'', ite_False'']
   sym => kstep 0; tactic =>

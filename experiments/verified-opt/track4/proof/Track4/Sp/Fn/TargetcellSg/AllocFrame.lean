@@ -19,7 +19,7 @@ set_option maxRecDepth 10000
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (TArgsS SgAt SgLoc NausparseAt HeapS targetcellSgD NausparseF
+open Track4.SparseDispatch (DynBlock16 TArgsS SgAt SgLoc NausparseAt HeapS targetcellSgD NausparseF
   nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open Track4.Targetcell (sep_at_eq' setW setW_length window_setW_self window_setW_ne)
 
@@ -30,13 +30,13 @@ def SnOpen (b : NausparseF → Int) : Mem 64 → Prop :=
   nausparseR.At b ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
     (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ (DynBlock 4 (b .work1Sz) (b .work1) ⋆
       (DynBlock 4 (b .work2Sz) (b .work2) ⋆ (HitsAt (b .work3Sz) (b .work3) ⋆
-        DynBlock 4 (b .work4Sz) (b .work4))))))
+        DynBlock16 4 (b .work4Sz) (b .work4))))))
 
 theorem sn_body (b : NausparseF → Int) :
     (nausparseR.At b ⋆ MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ DynBlock 4 (b .work1Sz) (b .work1) ⋆
       DynBlock 4 (b .work2Sz) (b .work2) ⋆ HitsAt (b .work3Sz) (b .work3) ⋆
-      DynBlock 4 (b .work4Sz) (b .work4)) = SnOpen b := by
+      DynBlock16 4 (b .work4Sz) (b .work4)) = SnOpen b := by
   unfold SnOpen; ac_rfl
 
 /-- `TArgsS` with nausparse.c's part `Gs` and the rest `F`. -/
@@ -132,6 +132,24 @@ theorem dyn_factsS {n : Nat} {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs 
     0 ≤ cap ∧ cap ≤ 2 ^ 47 := by
   rw [TFr.pull (xargs_pullS ..), sep_assoc] at h
   obtain ⟨m1, m2, -, -, hb, -⟩ := h
+  refine ⟨hb.cap_nonneg, ?_⟩
+  rcases hb.2.1 with h0 | ⟨hp, hb'⟩
+  · have := hb.cap_nonneg; omega
+  · have h1 : cap.toNat ≤ k * cap.toNat := Nat.le_mul_of_pos_left _ hk
+    have : ((cap.toNat : Nat) : Int) ≤ (k : Int) * (cap.toNat : Int) := by exact_mod_cast h1
+    have := Int.toNat_of_nonneg hb.cap_nonneg
+    omega
+
+/-- The facts of `work4`'s block (`DynBlock16`) in the statics. -/
+theorem dyn16_factsS {n : Nat} {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs : Nat → Int}
+    {ra : Int64} {G : Hex.SparseGraph n} {sg : BitVec 64} {L : SgLoc}
+    {lab ptn : BitVec 64} {labv ptnv : Array Nat} {level : Nat} {hint : Int} {M : Nat}
+    {Gs F : Mem 64 → Prop} {k : Nat} {cap p : Int}
+    (h : m =⋆ TFr r bs vs ra (XArgsS r G sg L lab ptn labv ptnv level hint M
+      (DynBlock16 k cap p ⋆ Gs) F)) (hk : 0 < k) :
+    0 ≤ cap ∧ cap ≤ 2 ^ 47 := by
+  rw [TFr.pull (xargs_pullS ..), sep_assoc] at h
+  obtain ⟨m1, m2, -, -, ⟨-, hb⟩, -⟩ := h
   refine ⟨hb.cap_nonneg, ?_⟩
   rcases hb.2.1 with h0 | ⟨hp, hb'⟩
   · have := hb.cap_nonneg; omega
@@ -356,7 +374,7 @@ theorem call_zallocS {n : Nat} {t : MachineData} {ra : Int64} {G : Hex.SparseGra
           (CellsAt k (BitVec.ofNat 64 p) (fun _ => 0) c ⋆ Gs) (HeapS ⋆ R))) →
       s'.regs.r13 = d.regs.r13 → s'.regs.r12 = d.regs.r12 →
       s'.regs.rbx = d.regs.rbx → s'.regs.rbp = d.regs.rbp →
-      s'.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + k * c ≤ 2 ^ 47 →
+      s'.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + k * c ≤ 2 ^ 47 → p % 16 = 0 →
       Eventually (Proc.step sparseImage) P ⟨⟨s', ret⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) P ⟨⟨d, sparseNautyZalloc⟩, os, none⟩ := by
   have hcall : SysV.Call 24 (Track4.Sp.Heap ⋆ Rest t.regs.rsp.toBitVec bs vs ra
@@ -367,11 +385,11 @@ theorem call_zallocS {n : Nat} {t : MachineData} {ra : Int64} {G : Hex.SparseGra
     · rw [hc.rsp]; exact (rest_heapS .. ▸ hc.mem :)
   refine ProcSpec.call (sparse_nauty_zalloc_cells k c _ ret) ⟨hcall, hrdi, hkc⟩
     fun os' s' hpost => ?_
-  obtain ⟨hos, p, hp, _, hp0, hpk, hret⟩ := hpost
+  obtain ⟨hos, p, hp, hp16, hp0, hpk, hret⟩ := hpost
   subst hos
   obtain ⟨hrsp, hdf, hsv, hm⟩ := hret
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := hsv
   rw [hc.rsp] at hm
-  refine hk s' p ?_ hdf (ret_zallocS hm) e4 e3 e1 e2 hp hp0 hpk
+  refine hk s' p ?_ hdf (ret_zallocS hm) e4 e3 e1 e2 hp hp0 hpk hp16
   rw [hrsp, hc.rsp]; bv_omega
 

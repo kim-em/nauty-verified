@@ -20,7 +20,7 @@ open Std.ExtHashMap
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (SgLoc SgAt HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
+open Track4.SparseDispatch (DynBlock16 SgLoc SgAt HeapS NausparseF nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open NautyVerified.Proofs.Sparse.Bestcell (Cells Good cellRun cellStep cells mark mark_get
   mark_size push_get cellStep_single cellStep_nontriv good_single good_nontriv cellRun_succ
   cellRun_fuel)
@@ -36,7 +36,7 @@ def SnR (b : NausparseF → Int) (n : Nat) : Mem 64 → Prop :=
     (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
       (Owned (4 * ((b .work1Sz).toNat - n)) (BitVec.ofInt 64 (b .work1) + BitVec.ofNat 64 (4 * n)) ⋆
       (Owned (4 * ((b .work2Sz).toNat - n)) (BitVec.ofInt 64 (b .work2) + BitVec.ofNat 64 (4 * n)) ⋆
-        (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4))))))
+        (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4))))))
 
 /-- The statics with `work1` and `work2` open: `n` cells `W1` at `work1`, `W2` at `work2`. -/
 def SM (b : NausparseF → Int) (n : Nat) (W1 W2 : Nat → Int) : Mem 64 → Prop :=
@@ -93,7 +93,7 @@ theorem snopen_sm {b : NausparseF → Int} {n : Nat} {m : Mem 64} (h : SnOpen b 
       Owned (4 * ((b .work2Sz).toNat - n)) (BitVec.ofInt 64 (b .work2) + BitVec.ofNat 64 (4 * n))) ⋆
       (nausparseR.At b ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
         (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
-          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4)))))) := by
+          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4)))))) := by
     unfold SM SnR; ac_rfl
   rw [e]
   have hm : (nausparseR.At b ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
@@ -102,7 +102,7 @@ theorem snopen_sm {b : NausparseF → Int} {n : Nat} {m : Mem 64} (h : SnOpen b 
       Owned (4 * ((b .work1Sz).toNat - n)) (BitVec.ofInt 64 (b .work1) + BitVec.ofNat 64 (4 * n))) ⋆
         ((CellsAt 4 (BitVec.ofInt 64 (b .work2)) W2 n ⋆
       Owned (4 * ((b .work2Sz).toNat - n)) (BitVec.ofInt 64 (b .work2) + BitVec.ofNat 64 (4 * n))) ⋆
-          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4))))))) m :=
+          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4))))))) m :=
     ⟨a0, r0, u0, d0, ha0, a1, r1, u1, d1, ha1, a2, r2, u2, d2, ha2, a3, r3, u3, d3, hW1,
       a4, r4, u4, d4, hW2, r4h⟩
   exact sep_acS (by ac_rfl) hm
@@ -115,7 +115,7 @@ theorem sm_snopen {b : NausparseF → Int} {n : Nat} {m : Mem 64} {W1 W2 : Nat �
       Owned (4 * ((b .work1Sz).toNat - n)) (BitVec.ofInt 64 (b .work1) + BitVec.ofNat 64 (4 * n))) ⋆
         ((CellsAt 4 (BitVec.ofInt 64 (b .work2)) W2 n ⋆
       Owned (4 * ((b .work2Sz).toNat - n)) (BitVec.ofInt 64 (b .work2) + BitVec.ofNat 64 (4 * n))) ⋆
-          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4)))))) := by
+          (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4)))))) := by
     unfold SM SnR; ac_rfl
   rw [e] at h
   unfold SnOpen

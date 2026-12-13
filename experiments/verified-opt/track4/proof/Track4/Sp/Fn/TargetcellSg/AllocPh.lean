@@ -73,9 +73,9 @@ theorem ph4z (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hn : n < 2 ^ 30) (hlv :
   rintro ⟨d, pc⟩ ⟨hpc, hc, hrdi⟩
   simp only at hpc; subst hpc
   refine call_zallocS os d hal 4 n hc hrdi (by omega)
-    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk => ?_
+    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk hp16 => ?_
   refine seg52 (p288 t ra G sg L lab ptn labv ptnv level hint M R b _ vs s' p
-    (ys_of hc hrsp hdf hm e13 e12 ebx ebp) hlv hrax hp0 hpk) ?_
+    (ys_of hc hrsp hdf hm e13 e12 ebx ebp) hlv hrax hp0 hpk hp16) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hx2⟩
   simp only at hpc2; subst hpc2
   exact hk _ _ d2 hx2 (by simp [setF, h1]) (by simp [setF, h2]) (by simp [setF, h3])
@@ -115,7 +115,7 @@ theorem ph3z (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hn : n < 2 ^ 30) (hlv :
   rintro ⟨d, pc⟩ ⟨hpc, hc, hrdi⟩
   simp only at hpc; subst hpc
   refine call_zallocS os d hal 4 n hc hrdi (by omega)
-    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk => ?_
+    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk hp16 => ?_
   refine seg52 (p101 t ra G sg L lab ptn labv ptnv level hint M R b _ vs s' p
     (ys_of hc hrsp hdf hm e13 e12 ebx ebp) hlv hrax hp0 hpk) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hx2⟩
@@ -156,7 +156,7 @@ theorem ph2z (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hn : n < 2 ^ 30) (hlv :
   rintro ⟨d, pc⟩ ⟨hpc, hc, hrdi⟩
   simp only at hpc; subst hpc
   refine call_zallocS os d hal 4 n hc hrdi (by omega)
-    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk => ?_
+    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk hp16 => ?_
   refine seg52 (p86 t ra G sg L lab ptn labv ptnv level hint M R b _ vs s' p
     (ys_of hc hrsp hdf hm e13 e12 ebx ebp) hlv hrax hp0 hpk) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hx2⟩
@@ -196,7 +196,7 @@ theorem ph1z (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hn : n < 2 ^ 30) (hlv :
   rintro ⟨d, pc⟩ ⟨hpc, hc, hrdi⟩
   simp only at hpc; subst hpc
   refine call_zallocS os d hal 4 n hc hrdi (by omega)
-    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk => ?_
+    fun s' p hrsp hdf hm e13 e12 ebx ebp hrax hp0 hpk hp16 => ?_
   refine seg52 (p71 t ra G sg L lab ptn labv ptnv level hint M R b _ vs s' p
     (ys_of hc hrsp hdf hm e13 e12 ebx ebp) hlv hrax hp0 hpk) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hx2⟩

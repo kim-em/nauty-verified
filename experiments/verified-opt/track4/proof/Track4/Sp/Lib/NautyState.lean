@@ -991,7 +991,7 @@ theorem NausparseAt.init {m : Mem 64}
     (h : (nausparseR.At (fun _ => 0) ⋆ cell 2 vmark1ValA 32000 ⋆ cell 2 vmark2ValA 32000) m) :
     NausparseAt 0 0 m := by
   refine ⟨fun _ => 0, rfl, rfl, ?_⟩
-  simp only [Track4.NautyState.DynBlock.zero, hits_emp, sep_emp]
+  simp only [Track4.NautyState.DynBlock.zero, Track4.SparseDispatch.DynBlock16.zero, hits_emp, sep_emp]
   exact sep_mono (fun _ h => sep_mono (fun _ h => h) (fun _ => marks_init _) h)
     (fun _ => marks_init _) h
 

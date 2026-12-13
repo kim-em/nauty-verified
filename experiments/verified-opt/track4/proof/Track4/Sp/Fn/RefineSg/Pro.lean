@@ -47,7 +47,7 @@ theorem pa_l115 : sA 115 = sA 116 := by
 /-- The six work blocks of the statics `b`, then `W`. -/
 def paBlk (b : NausparseF → Int) (W : Mem 64 → Prop) : Mem 64 → Prop :=
   DynBlock 4 (b .work1Sz) (b .work1) ⋆ (DynBlock 4 (b .work2Sz) (b .work2) ⋆
-    (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock 4 (b .work4Sz) (b .work4) ⋆
+    (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock16 4 (b .work4Sz) (b .work4) ⋆
     (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
     (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ W)))))
 
@@ -103,7 +103,7 @@ theorem pa_entry {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc) 
   have h : m =⋆ (nausparseR.At b ⋆ MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ DynBlock 4 (b .work1Sz) (b .work1) ⋆
       DynBlock 4 (b .work2Sz) (b .work2) ⋆ HitsAt (b .work3Sz) (b .work3) ⋆
-      DynBlock 4 (b .work4Sz) (b .work4)) ⋆ _ := ⟨m1, m2, hu, hdj, h3, h4⟩
+      DynBlock16 4 (b .work4Sz) (b .work4)) ⋆ _ := ⟨m1, m2, hu, hdj, h3, h4⟩
   clear h3 h4 hu hdj
   refine pa_foc (C := SgAt sg L G) (by ecancel) fun h1 => ?_
   clear h
@@ -198,15 +198,24 @@ theorem pa_bf {r : BitVec 64} {fr : RSF → Int} {b : NausparseF → Int} {W : M
   · refine pa_foc (C := HitsAt (b .work3Sz) (b .work3)) (by ecancel) fun h1 => ?_
     obtain ⟨m1, m2, -, -, ⟨_, _, hb0, hb1, _⟩, -⟩ := h1
     exact ⟨hb0, hb1⟩
-  · refine pa_foc (C := DynBlock 4 (b .work4Sz) (b .work4)) (by ecancel) fun h1 => ?_
+  · refine pa_foc (C := DynBlock16 4 (b .work4Sz) (b .work4)) (by ecancel) fun h1 => ?_
     obtain ⟨m1, m2, -, -, hb, -⟩ := h1
-    exact ⟨hb.1, hb.2.1⟩
+    exact ⟨hb.2.1, hb.2.2.1⟩
   · refine pa_foc (C := MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1)) (by ecancel) fun h1 => ?_
     obtain ⟨m1, m2, -, -, ⟨_, _, _, _, _, hb0, hb1, _⟩, -⟩ := h1
     exact ⟨hb0, hb1⟩
   · refine pa_foc (C := MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2)) (by ecancel) fun h1 => ?_
     obtain ⟨m1, m2, -, -, ⟨_, _, _, _, _, hb0, hb1, _⟩, -⟩ := h1
     exact ⟨hb0, hb1⟩
+
+/-- `work4`'s pointer, when the block is nonempty, is at least 16 (`DynBlock16`). -/
+theorem pa_w4lo {r : BitVec 64} {fr : RSF → Int} {b : NausparseF → Int} {W : Mem 64 → Prop}
+    {m : Mem 64} (h : m =⋆ PM r fr b (paBlk b W)) :
+    (b .work4Sz).toNat = 0 ∨ 16 ≤ b .work4 := by
+  simp only [PM, paBlk] at h
+  refine pa_foc (C := DynBlock16 4 (b .work4Sz) (b .work4)) (by ecancel) fun h1 => ?_
+  obtain ⟨m1, m2, -, -, hb, -⟩ := h1
+  exact hb.1
 
 section Blocks
 variable {t : MachineData} {n M : Nat} {L : SgLoc} {b : NausparseF → Int} {W : Mem 64 → Prop}
@@ -243,7 +252,7 @@ theorem pa_w2 (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat %
   have hc := bf_cap (by decide) (pa_bf hB.mem).2.1
   have hB0 : PB t n M L fr b (DynBlock 4 (b .work2Sz) (b .work2) ⋆
       (DynBlock 4 (b .work1Sz) (b .work1) ⋆ (HitsAt (b .work3Sz) (b .work3) ⋆
-      (DynBlock 4 (b .work4Sz) (b .work4) ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
+      (DynBlock16 4 (b .work4Sz) (b .work4) ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ W)))))) s :=
     pb_mem hB fun m h => by simp only [paBlk] at h; ecancel
   refine st_w2 hn hn0 hal hB0 hr11 hrom hc.1 hc.2 fun s' fr' b' hB' hr hrom' hle hf => ?_
@@ -268,7 +277,7 @@ theorem pa_w3 (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat %
   have hc := bf_cap (by decide) (pa_bf hB.mem).2.2.1
   have hB0 : PB t n M L fr b (HitsAt (b .work3Sz) (b .work3) ⋆
       (DynBlock 4 (b .work1Sz) (b .work1) ⋆ (DynBlock 4 (b .work2Sz) (b .work2) ⋆
-      (DynBlock 4 (b .work4Sz) (b .work4) ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
+      (DynBlock16 4 (b .work4Sz) (b .work4) ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ W)))))) s :=
     pb_mem hB fun m h => by simp only [paBlk] at h; ecancel
   refine st_w3 hn hn0 hal hB0 hr11 hrom hc.1 hc.2 fun s' fr' b' hB' hr hrom' hle hf => ?_
@@ -291,7 +300,7 @@ theorem pa_w4 (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat %
       Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 79⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 65⟩, os, none⟩ := by
   have hc := bf_cap (by decide) (pa_bf hB.mem).2.2.2.1
-  have hB0 : PB t n M L fr b (DynBlock 4 (b .work4Sz) (b .work4) ⋆
+  have hB0 : PB t n M L fr b (DynBlock16 4 (b .work4Sz) (b .work4) ⋆
       (DynBlock 4 (b .work1Sz) (b .work1) ⋆ (DynBlock 4 (b .work2Sz) (b .work2) ⋆
       (HitsAt (b .work3Sz) (b .work3) ⋆ (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ W)))))) s :=
@@ -317,7 +326,7 @@ theorem pa_m1 (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat %
   have hc := bf_cap (by decide) (pa_bf hB.mem).2.2.2.2.1
   have hB0 : PB t n M L fr b (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       (DynBlock 4 (b .work1Sz) (b .work1) ⋆ (DynBlock 4 (b .work2Sz) (b .work2) ⋆
-      (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock 4 (b .work4Sz) (b .work4) ⋆
+      (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock16 4 (b .work4Sz) (b .work4) ⋆
       (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ W)))))) s :=
     pb_mem hB fun m h => by simp only [paBlk] at h; ecancel
   refine st_m1 hn hn0 hal hB0 hr11 hrom hc.1 hc.2 fun s' fr' b' hB' hr hrom' hle hf => ?_
@@ -341,7 +350,7 @@ theorem pa_m2 (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat %
   have hc := bf_cap (by decide) (pa_bf hB.mem).2.2.2.2.2
   have hB0 : PB t n M L fr b (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
       (DynBlock 4 (b .work1Sz) (b .work1) ⋆ (DynBlock 4 (b .work2Sz) (b .work2) ⋆
-      (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock 4 (b .work4Sz) (b .work4) ⋆
+      (HitsAt (b .work3Sz) (b .work3) ⋆ (DynBlock16 4 (b .work4Sz) (b .work4) ⋆
       (MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆ W)))))) s :=
     pb_mem hB fun m h => by simp only [paBlk] at h; ecancel
   refine st_m2 hn hn0 hal hB0 hr11 hrom hc.1 hc.2 fun s' fr' b' hB' hr hrom' hle hf => ?_
@@ -408,9 +417,9 @@ theorem pa_body {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc) (
   have h : m =⋆ CellsAt 4 (BitVec.ofInt 64 (b .work2)) w2 (b .work2Sz).toNat ⋆ _ :=
     ⟨m1, m2, hu, hdj, h3, h4⟩
   clear h3 h4 hu hdj
-  refine pa_foc (C := DynBlock 4 (b .work4Sz) (b .work4)) (by ecancel) fun h1 => ?_
+  refine pa_foc (C := DynBlock16 4 (b .work4Sz) (b .work4)) (by ecancel) fun h1 => ?_
   clear h
-  obtain ⟨m1, m2, hu, hdj, ⟨-, -, h3⟩, h4⟩ := h1
+  obtain ⟨m1, m2, hu, hdj, ⟨-, -, -, h3⟩, h4⟩ := h1
   obtain ⟨w4, h3⟩ := (owned_iff_cells 4 _ _ (bf_le hbf.2.2.2.1) m1).1 h3
   have h : m =⋆ CellsAt 4 (BitVec.ofInt 64 (b .work4)) w4 (b .work4Sz).toNat ⋆ _ :=
     ⟨m1, m2, hu, hdj, h3, h4⟩
@@ -501,6 +510,7 @@ theorem segPrologue : SegPrologue := by
   have e4 := bf_bound hbf.2.2.2.1 c4 hn0
   have e5 := bf_bound hbf.2.2.2.2.1 c5 hn0
   have e6 := bf_bound hbf.2.2.2.2.2 hle6 hn0
+  have e7 : 16 ≤ b6 .work4 := (pa_w4lo hB6.mem).resolve_left (by omega)
   obtain ⟨w1, w2, w3, w4, mk1, mk2, st1, st2, hmk, hbody⟩ := pa_body G sg L M pl pp level pnc
     pcnt pact pcode lab ptn numcells R ra t aw fr6 b6 s6.dmem hsb hB6.mem
   obtain ⟨hsv, hv, hd, h60, he⟩ := hB6.fc
@@ -510,7 +520,7 @@ theorem segPrologue : SegPrologue := by
       by show n ≤ (b6 .work1Sz).toNat; omega, by show n ≤ (b6 .work2Sz).toNat; omega,
       by show n ≤ (b6 .work3Sz).toNat; omega, by show n ≤ (b6 .work4Sz).toNat; omega,
       by show n ≤ (b6 .vmark1Sz).toNat; omega, by show n ≤ (b6 .vmark2Sz).toNat; omega,
-      e1, e2, e3, e4, e5, e6, ?_⟩
+      e1, e2, e3, e4, e5, e6, ?_, e7⟩
     ⟨⟨⟨hB6.rsp, hB6.df, hrom6⟩, ⟨hsv, hv, hd, by rw [h60, hr8]; rfl, he⟩, hbody⟩,
       ⟨by rw [g12]; exact hrdi, by rw [hr6]; exact hrsi, by rw [g14]; exact hrdx,
         g15.trans hrcx, gbp, gbx⟩,

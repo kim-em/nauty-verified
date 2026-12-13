@@ -17,7 +17,7 @@ set_option maxRecDepth 10000
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
+open Track4.SparseDispatch (DynBlock16 TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
   nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open Track4.Targetcell (sep_at_eq')
 
@@ -39,7 +39,7 @@ theorem sm_rec (W1 W2 : Nat → Int)
         (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
         (Owned (4 * ((b .work1Sz).toNat - n)) (BitVec.ofInt 64 (b .work1) + BitVec.ofNat 64 (4 * n)) ⋆
         (Owned (4 * ((b .work2Sz).toNat - n)) (BitVec.ofInt 64 (b .work2) + BitVec.ofNat 64 (4 * n)) ⋆
-        (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock 4 (b .work4Sz) (b .work4)))))))) F) := by
+        (HitsAt (b .work3Sz) (b .work3) ⋆ DynBlock16 4 (b .work4Sz) (b .work4)))))))) F) := by
   rw [← frame_gen]
   refine sep_acS ?_ h
   unfold SM SnR
@@ -219,7 +219,7 @@ theorem w34_small {n : Nat} {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs :
   obtain ⟨_, hS⟩ := sep_r hS
   obtain ⟨_, hS⟩ := sep_r hS
   obtain ⟨_, hS⟩ := sep_r hS
-  obtain ⟨x, y, -, -, ⟨T, -, hc0, hb3, -⟩, ⟨hc4, hb4, -⟩⟩ := hS
+  obtain ⟨x, y, -, -, ⟨T, -, hc0, hb3, -⟩, ⟨-, hc4, hb4, -⟩⟩ := hS
   obtain ⟨hp3, hp3'⟩ := hb3.resolve_left (by omega)
   obtain ⟨hp4, hp4'⟩ := hb4.resolve_left (by omega)
   have e3 : (BitVec.ofInt 64 (b .work3)).toNat = (b .work3).toNat := by

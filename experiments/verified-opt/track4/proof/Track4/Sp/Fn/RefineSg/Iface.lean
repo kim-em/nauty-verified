@@ -181,6 +181,8 @@ structure Fixed (t : MachineData) (P : RP) : Prop where
   bm2 : 0 ≤ P.b .vmark2 ∧ P.b .vmark2 + 2 * P.mc2 ≤ 2 ^ 47
   /-- the sizes the code compares unsigned are small (`snwork`'s pair is the caller's) -/
   szs : ∀ f, f ≠ .snworkSz → f ≠ .snwork → P.b f < 2 ^ 62 ∧ 0 ≤ P.b f
+  /-- `work4` (`HITCELL`, passed to `sortints`) is at least 16 (`DynBlock16`) -/
+  b4lo : 16 ≤ P.b .work4
 
 /-- The machine in the body: `rsp` at the frame, `df` clear, `bit[]` in read-only memory. -/
 structure Mach (t : MachineData) (P : RP) (s : MachineData) : Prop where
@@ -344,6 +346,8 @@ structure PassIn (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V
   rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * split)
   code : BitVec.ofInt 64 (V.fr .s28) = BitVec.ofNat 64 st.longcode
   eax : s.regs.rax.toBitVec = BitVec.ofInt 64 V.st1
+  /-- Slot `0x40` = the `ACTIVE` (`work2`) pointer (the pass appends to `ACTIVE` through it). -/
+  s40 : BitVec.ofInt 64 (V.fr .s40) = P.p2
 
 /-- The epilogue's result: `*code` written, the frame and the callees' stack given back. -/
 def Done (t : MachineData) (P : RP) (V : BV) (code : Nat) (st : MachineState) : Prop :=

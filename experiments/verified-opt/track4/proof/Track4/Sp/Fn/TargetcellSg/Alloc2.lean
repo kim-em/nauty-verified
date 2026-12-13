@@ -16,7 +16,7 @@ set_option maxRecDepth 10000
 namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
-open Track4.SparseDispatch (TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
+open Track4.SparseDispatch (DynBlock16 TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
   nausparseR MarksAt HitsAt vmark1ValA vmark2ValA)
 open Track4.Targetcell (sep_at_eq' setW setW_length window_setW_self window_setW_ne)
 
@@ -73,7 +73,7 @@ def Sn1T (b : NausparseF → Int) : Mem 64 → Prop :=
   MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
     (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
       (DynBlock 4 (b .work2Sz) (b .work2) ⋆ (HitsAt (b .work3Sz) (b .work3) ⋆
-        DynBlock 4 (b .work4Sz) (b .work4))))
+        DynBlock16 4 (b .work4Sz) (b .work4))))
 
 theorem sn1_T (b : NausparseF → Int) : Sn1 b = nausparseR.At b ⋆ Sn1T b := rfl
 

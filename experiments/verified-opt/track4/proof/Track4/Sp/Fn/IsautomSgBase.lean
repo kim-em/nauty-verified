@@ -175,7 +175,7 @@ theorem sgAt_eq {n : Nat} (sg : BitVec 64) (L : SgLoc) (G : Hex.SparseGraph n) (
 def Oth (b : NausparseF → Int) : Mem 64 → Prop :=
   MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ (DynBlock 4 (b .work1Sz) (b .work1) ⋆
     (DynBlock 4 (b .work2Sz) (b .work2) ⋆ (HitsAt (b .work3Sz) (b .work3) ⋆
-    DynBlock 4 (b .work4Sz) (b .work4))))
+    DynBlock16 4 (b .work4Sz) (b .work4))))
 
 /-- The rest of the body's memory: the graph's arrays, `perm`, the marks `MK`, the stamp `ST`,
 nausparse.c's statics `b`, the graph's struct, and `Z`. -/

@@ -21,7 +21,7 @@ open Track4.Sp.Fn.IsautomSg (SgS VC DC EC sep_conv sgAt_fun)
 def OthU (b : NausparseF → Int) : Mem 64 → Prop :=
   MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆ (MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆
     (DynBlock 4 (b .work2Sz) (b .work2) ⋆ (HitsAt (b .work3Sz) (b .work3) ⋆
-    DynBlock 4 (b .work4Sz) (b .work4))))
+    DynBlock16 4 (b .work4Sz) (b .work4))))
 
 theorem othU_set (b : NausparseF → Int) (v w : Int) :
     OthU (setF (setF b .work1Sz v) .work1 w) = OthU b := by

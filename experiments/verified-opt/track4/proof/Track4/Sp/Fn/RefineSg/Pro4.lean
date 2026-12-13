@@ -269,27 +269,27 @@ end
 theorem st_w4 {t : MachineData} {n M : Nat} {L : SgLoc} {b : NausparseF → Int}
     {G1 : Mem 64 → Prop} {fr : RSF → Int} {s : MachineData} {os : OS} {Q : Proc → Prop}
     (hn : n < 2 ^ 30) (hn0 : 0 < n) (hal : t.regs.rsp.toBitVec.toNat % 16 = 8)
-    (hB : PB t n M L fr b (DynBlock 4 (b .work4Sz) (b .work4) ⋆ G1) s)
+    (hB : PB t n M L fr b (DynBlock16 4 (b .work4Sz) (b .work4) ⋆ G1) s)
     (hr11 : s.regs.r11 = t.regs.rsi)
     (hrom : RomInv sparseImage.romMem sparseBit 512 s)
     (hc0 : 0 ≤ b .work4Sz) (hc1 : b .work4Sz < 2 ^ 62)
-    (hk : ∀ s' fr' b', PB t n M L fr' b' (DynBlock 4 (b' .work4Sz) (b' .work4) ⋆ G1) s' →
+    (hk : ∀ s' fr' b', PB t n M L fr' b' (DynBlock16 4 (b' .work4Sz) (b' .work4) ⋆ G1) s' →
       s'.regs.r11 = t.regs.rsi → RomInv sparseImage.romMem sparseBit 512 s' →
       (n : Int) ≤ b' .work4Sz → (∀ f, f ≠ .work4Sz → f ≠ .work4 → b' f = b f) →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 79⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 65⟩, os, none⟩ := by
-  have hz : ∀ m, Zw4 t n M L b (DynBlock 4 (b .work4Sz) (b .work4) ⋆ G1)
+  have hz : ∀ m, Zw4 t n M L b (DynBlock16 4 (b .work4Sz) (b .work4) ⋆ G1)
       (fun j => sA (min j 1555)) m → RomInv sparseImage.romMem sparseBit 512 m.data →
       Eventually (Proc.step sparseImage) Q ⟨m, os, none⟩ := by
     rintro ⟨s1, pc⟩ ⟨hpc, fr1, hK, h08, hrdi⟩ hrom1
     obtain rfl : pc = _ := hpc
     rw [show ((fun j => sA (min j 1555)) 75 + -35603 : Int64) = sparseNautyZalloc from tZ74]
-    refine pro_zal (4 * n) hK hal ?_ (by omega) hrom1 fun s2 p hB2 hrax hp0 hp1 hrom2 => ?_
+    refine pro_zal16 (4 * n) hK hal ?_ (by omega) hrom1 fun s2 p hB2 hrax hp0 hp1 hrom2 hp16 => ?_
     · show s1.regs.rdi.toBitVec.toNat = _
       rw [hrdi, BitVec.toNat_ofNat]; omega
     refine pro_lift (xfer (fun A m => m.pc = A 79 ∧
         PB t n M L fr1 (setF (setF b .work4Sz n) .work4 p)
-          (Zeros (4 * n) (BitVec.ofNat 64 p) ⋆ (DynBlock 4 (b .work4Sz) (b .work4) ⋆ G1)) m.data ∧
+          (Zeros (4 * n) (BitVec.ofNat 64 p) ⋆ (DynBlock16 4 (b .work4Sz) (b .work4) ⋆ G1)) m.data ∧
         m.data.regs.r11 = t.regs.rsi) 75 (by omega) s2
       fun {_} hA => w4_r t n M L _ _ hA fr1 s2 p hB2 h08 hrax hp0 (by omega)) hrom2 ?_
     rintro ⟨s3, pc3⟩ ⟨hpc3, hB3, hr3⟩ hrom3
@@ -297,7 +297,7 @@ theorem st_w4 {t : MachineData} {n M : Nat} {L : SgLoc} {b : NausparseF → Int}
     refine hk s3 fr1 _ (pb_mem hB3 (heap_fresh fun m h => ?_)) hr3 hrom3 (by simp [setF])
       (by intro f h1 h2; simp [setF, h1, h2])
     simp only [setF, ↓reduceIte, reduceCtorEq]
-    exact zeros_dyn (by omega) m h
+    exact ⟨Or.inr (by omega), zeros_dyn (by omega) m h⟩
   refine pro_lift (xfer (Ow4 t n M L b _) 65 (by omega) s
     fun {_} hA => w4_t t n M L b _ hA hn fr s hB hr11 hc0 hc1) hrom ?_
   rintro ⟨s1, pc⟩ (⟨hpc, fr1, hB1, hr1, hle⟩ | ⟨hpc, fr1, hK, h08⟩ | hZ) hrom1

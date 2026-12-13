@@ -138,6 +138,35 @@ def nausparseR : Region NausparseF where
   nodup := NausparseF.nodup_all
   complete := NausparseF.mem_all
 
+/-- `work4`'s `DYNALLSTAT` block: a `DynBlock` whose pointer, when the block is nonempty, is at
+least 16 (`nauty_zalloc` returns nonzero 16-aligned pointers). `refine_sg` passes `work4` to
+`sortints` (`HITCELL`), whose contract needs `4 ≤ p`. -/
+def DynBlock16 (k : Nat) (cap p : Int) : Mem 64 → Prop := fun m =>
+  (cap.toNat = 0 ∨ 16 ≤ p) ∧ DynBlock k cap p m
+
+theorem DynBlock16.dyn {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock16 k cap p m) :
+    DynBlock k cap p m := h.2
+
+theorem DynBlock16.intro {k : Nat} {cap p : Int} {m : Mem 64} (h16 : cap.toNat = 0 ∨ 16 ≤ p)
+    (h : DynBlock k cap p m) : DynBlock16 k cap p m := ⟨h16, h⟩
+
+theorem DynBlock16.bound {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock16 k cap p m)
+    (hc : cap.toNat ≠ 0) : 0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47 := h.2.bound hc
+
+theorem DynBlock16.bound16 {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock16 k cap p m)
+    (hc : cap.toNat ≠ 0) : 16 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47 :=
+  ⟨h.1.resolve_left hc, (h.2.bound hc).2⟩
+
+theorem DynBlock16.cap_nonneg {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock16 k cap p m) :
+    0 ≤ cap := h.2.cap_nonneg
+
+theorem DynBlock16.owned {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock16 k cap p m) :
+    Owned (k * cap.toNat) (BitVec.ofInt 64 p) m := h.2.owned
+
+theorem DynBlock16.zero (k : Nat) (p : Int) : DynBlock16 k 0 p = emp := by
+  funext m
+  simp only [DynBlock16, Int.toNat_zero, true_or, true_and, Track4.NautyState.DynBlock.zero]
+
 /-- A `vmark` array: the stamp at `valA` (a `short` in `[1, 32000]`) and `cap` `short` marks at
 `p`, each in `[0, stamp]`. The marks persist between calls; this bound is what makes the next
 `RESETMARKS` correct (a stale mark never equals the new stamp). -/
@@ -155,14 +184,14 @@ def HitsAt (cap p : Int) : Mem 64 → Prop := fun m =>
 
 /-- **nausparse.c's statics** with `snwork`'s pair `(snSz, sn)` (the automorphism workspace,
 owned elsewhere as `AutosAt`), the four work arrays wherever their last allocation put them
-(contents irrelevant except `HITS`), and the two mark arrays with their stamps. Replaces
+(contents irrelevant except `HITS`; `work4` nonempty at `≥ 16`, `DynBlock16`), and the two mark arrays with their stamps. Replaces
 `NaugraphAt dnSz dn`. -/
 def NausparseAt (snSz sn : Int) : Mem 64 → Prop := fun m =>
   ∃ b : NausparseF → Int, b .snworkSz = snSz ∧ b .snwork = sn ∧
     (nausparseR.At b ⋆ MarksAt vmark1ValA (b .vmark1Sz) (b .vmark1) ⋆
       MarksAt vmark2ValA (b .vmark2Sz) (b .vmark2) ⋆ DynBlock 4 (b .work1Sz) (b .work1) ⋆
       DynBlock 4 (b .work2Sz) (b .work2) ⋆ HitsAt (b .work3Sz) (b .work3) ⋆
-      DynBlock 4 (b .work4Sz) (b .work4)) m
+      DynBlock16 4 (b .work4Sz) (b .work4)) m
 
 /-! ## `sparsegraph`s
 

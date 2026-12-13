@@ -407,6 +407,7 @@ theorem pk_out {t : MachineData} {P : RP} {st : RefineSt P.n} {A : Nat → Int64
       w2' i = if i = pos then V.w2 (st.queue.size - 1) else V.w2 i)
     (h24 : BitVec.ofInt 32 (fr' .s24) = BitVec.ofNat 32 (st.queue.size - 1))
     (h28 : BitVec.ofInt 64 (fr' .s28) = BitVec.ofNat 64 (mash st.longcode st.queue[pos]!))
+    (h40 : BitVec.ofInt 64 (fr' .s40) = P.p2)
     (hat : At t P { V with fr := fr', w2 := w2', aw := pkAw V.aw st.queue[pos]! } s'.data)
     (hregs : LoopRegs P s'.data)
     (hrbp : s'.data.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * st.queue[pos]!))
@@ -418,6 +419,6 @@ theorem pk_out {t : MachineData} {P : RP} {st : RefineSt P.n} {A : Nat → Int64
   unfold PickOut
   rw [hpos]
   exact Or.inr ⟨hlt, _, ⟨hat, pk_rep hrep hp fr' w2' hw2 h24, pk_sti hsti hp, hregs,
-    pk_queue_lt hsti hp, hrbp, by rw [pk_preSplit_lc]; exact h28, hrax⟩, hexit⟩
+    pk_queue_lt hsti hp, hrbp, by rw [pk_preSplit_lc]; exact h28, hrax, h40⟩, hexit⟩
 
 end Track4.Sp.Fn.RefineSg

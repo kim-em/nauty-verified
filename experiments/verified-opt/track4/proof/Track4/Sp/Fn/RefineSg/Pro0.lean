@@ -184,15 +184,15 @@ theorem pro_lift {Q : MachineState → Prop} {P : Proc → Prop} {m : MachineSta
   subst he hos
   exact hQ m' hq hr
 
-/-- `nauty_zalloc(sz)` from the body: back at `ret` with `sz` zero bytes at `p`. -/
-theorem pro_zal {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}
+/-- `nauty_zalloc(sz)` from the body: back at `ret` with `sz` zero bytes at `p`, `p` 16-aligned. -/
+theorem pro_zal16 {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}
     {b : NausparseF → Int} {G : Mem 64 → Prop} {ret : Int64} {s : MachineData} {os : OS}
     {Q : Proc → Prop} (sz : Nat) (h : PK t n M L fr b G ret s)
     (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hrdi : s.regs.rdi.toNat = sz)
     (hsz : sz ≤ 2 ^ 40) (hrom : RomInv sparseImage.romMem sparseBit 512 s)
     (hk : ∀ s' (p : Nat), PB t n M L fr b (Zeros sz (BitVec.ofNat 64 p) ⋆ G) s' →
       s'.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + sz ≤ 2 ^ 47 →
-      RomInv sparseImage.romMem sparseBit 512 s' →
+      RomInv sparseImage.romMem sparseBit 512 s' → p % 16 = 0 →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) Q ⟨⟨s, sparseNautyZalloc⟩, os, none⟩ := by
   obtain ⟨hrsp, hdf, hm, hfc, hrg⟩ := h
@@ -213,10 +213,10 @@ theorem pro_zal {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}
       rw [e] at hm; exact hm
   refine ProcSpec.call (ProcSpec.romInv (sparse_nauty_zalloc_spec sz _ ret)
     Track4.Sp.Search.sparse_sparseBit_inRom) ⟨⟨hcall, hrdi, hsz⟩, hrom⟩ ?_
-  rintro os' s' ⟨⟨rfl, p, hrax, -, hp0, hp1, hret⟩, hrom'⟩
+  rintro os' s' ⟨⟨rfl, p, hrax, hp16, hp0, hp1, hret⟩, hrom'⟩
   obtain ⟨hrsp', hdf', hsv, hm'⟩ := hret
   refine hk s' p ⟨by rw [hrsp', hrsp]; bv_omega, hdf', ?_, hfc, pregs_saved hrg hsv⟩ hrax hp0 hp1
-    hrom'
+    hrom' hp16
   rw [hrsp, Reserve, show t.regs.rsp.toBitVec - 192#64 - BitVec.ofNat 64 24 =
     t.regs.rsp.toBitVec - 216#64 by bv_omega] at hm'
   have e : Owned 8 (t.regs.rsp.toBitVec - 192#64) ⋆ (Owned 24 (t.regs.rsp.toBitVec - 216#64) ⋆
@@ -225,6 +225,19 @@ theorem pro_zal {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}
       PM t.regs.rsp.toBitVec fr b (Zeros sz (BitVec.ofNat 64 p) ⋆ G) := by
     unfold PM; rw [pro_own32]; ac_rfl
   rw [e] at hm'; exact hm'
+
+/-- `nauty_zalloc(sz)` from the body: back at `ret` with `sz` zero bytes at `p`. -/
+theorem pro_zal {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}
+    {b : NausparseF → Int} {G : Mem 64 → Prop} {ret : Int64} {s : MachineData} {os : OS}
+    {Q : Proc → Prop} (sz : Nat) (h : PK t n M L fr b G ret s)
+    (hal : t.regs.rsp.toBitVec.toNat % 16 = 8) (hrdi : s.regs.rdi.toNat = sz)
+    (hsz : sz ≤ 2 ^ 40) (hrom : RomInv sparseImage.romMem sparseBit 512 s)
+    (hk : ∀ s' (p : Nat), PB t n M L fr b (Zeros sz (BitVec.ofNat 64 p) ⋆ G) s' →
+      s'.regs.rax.toBitVec = BitVec.ofNat 64 p → 0 < p → p + sz ≤ 2 ^ 47 →
+      RomInv sparseImage.romMem sparseBit 512 s' →
+      Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, sparseNautyZalloc⟩, os, none⟩ :=
+  pro_zal16 sz h hal hrdi hsz hrom fun s' p hB hrax hp0 hp1 hrom' _ => hk s' p hB hrax hp0 hp1 hrom'
 
 /-- `free(…)` from the body: back at `ret`, memory unchanged. -/
 theorem pro_fre {t : MachineData} {n M : Nat} {L : SgLoc} {fr : RSF → Int}

@@ -72,7 +72,7 @@ theorem w34_apart {n : Nat} {m : Mem 64} {r : BitVec 64} {bs : List UInt8} {vs :
   obtain ⟨_, hS⟩ := sep_r hS
   obtain ⟨_, hS⟩ := sep_r hS
   obtain ⟨_, hS⟩ := sep_r hS
-  obtain ⟨x, y, hu, hd, ⟨T, -, hc0, hb3, hcells⟩, ⟨hc4, hb4, hown⟩⟩ := hS
+  obtain ⟨x, y, hu, hd, ⟨T, -, hc0, hb3, hcells⟩, ⟨-, hc4, hb4, hown⟩⟩ := hS
   have hn3 : (b .work3Sz).toNat ≠ 0 := by omega
   have hn4 : (b .work4Sz).toNat ≠ 0 := by omega
   obtain ⟨hp3, hp3'⟩ := hb3.resolve_left hn3
