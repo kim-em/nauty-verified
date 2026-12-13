@@ -800,3 +800,13 @@ DONE: ntInsSeg : NtInsSeg in RefineSg/NtLIZ.lean; #print axioms = [propext, Clas
 Files (all build, no sorry, no sorry fallbacks): NtLIA, NtLIH, NtLIB, NtLIC, NtLID, NtLIE, NtLIF, NtLIG, NtLIZ.
 Note: stepping 985 (lea -1(%rbp),%edx) together with 986 in one proof hits "(kernel) deep recursion";
 ni_985 steps it alone with a continuation (hK) -- reuse that trick if it recurs elsewhere.
+
+== spDistI final (DONE) ==
+instSeg : InstSeg proved in RefineSg/DistCIZ.lean (imports DistCIA..DistCIG). All 8 DistCI* files
+lake-build clean, no sorry; #print axioms instSeg = propext, Classical.choice, Quot.sound.
+Top-level names prefixed (ia_*, ia*, Di*, DM.di_*, T1371.di_mv); grep -w found no clash with other
+RefineSg files. Interface change (approved earlier): InstSeg takes AddrOk; DistCCell passes hAd.
+Lessons: kernel "deep recursion" came from omega over toNat of x + 18446744073709551615#64
+(rewrite to x - 1#64 first via bv_omega) and from sym blocks whose state carries lea -1 terms
+(split the lea into its own one-step lemma ia_1530 with an existential rax, as Distvals/Fill f31).
+Nothing left for spDistI. Not committed.
