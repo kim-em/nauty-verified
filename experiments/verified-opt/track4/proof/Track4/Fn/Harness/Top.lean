@@ -107,12 +107,16 @@ def MainPost {n k : Nat} (G : Colored n k) (ra : Int64) (_os : OS) (t : MachineD
   SysV.Ret (mainStack n) (OutState os'.out (decimalLines (expected G)) ⋆ Junk) ra t s ∧
     s.regs.rax.toBitVec = 0
 
-/-- **`main`'s contract**, for every coloured graph in the domain and every input encoding it. -/
+/-- **`main`'s contract**, for every coloured graph in the domain and every input encoding it.
+Besides `MainPre` and the readable `bit[]` table, the precondition places the stack: `main`'s
+`rsp` at entry lies in `[mainStack n, 2^47]` (a stack-placement fact the caller discharges from
+the entry state, not a correctness hypothesis; `densenauty` needs `&stats` below `2^47`). -/
 def MainContract : Prop :=
   ∀ {n k : Nat} (G : Colored n k) (ins : List Int) (R : Mem 64 → Prop) (ra : Int64),
     Encodes G ins → 0 < n → n ≤ maxN → k ≤ maxN →
     ProcSpec denseImage denseMain ra
-      (fun os t => MainPre G ins R ra os t ∧ RomInv denseImage.romMem MainBit.mainBitA 512 t)
+      (fun os t => MainPre G ins R ra os t ∧ RomInv denseImage.romMem MainBit.mainBitA 512 t ∧
+        mainStack n ≤ t.regs.rsp.toBitVec.toNat ∧ t.regs.rsp.toBitVec.toNat ≤ 2 ^ 47)
       (MainPost G ra)
 
 /-! ## Addresses -/
@@ -181,16 +185,17 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
     ⟨hent.rom, entry_absent hent _ _ (by decide) (by decide)⟩
   have hal := hent.aligned
   have hlow := hent.stackLow
+  have hhigh := hent.stackHigh
   have hdf := hent.df
   have hpc := hent.pc
   have hos := hent.os
   have hex := hent.running
-  rw [← UInt64.toNat_toBitVec] at hal hlow
+  rw [← UInt64.toNat_toBitVec] at hal hlow hhigh
   obtain ⟨⟨t, pc⟩, os, ex⟩ := σ
-  simp only at hm htt hri hal hlow hdf hpc hos hex ⊢
+  simp only at hm htt hri hal hlow hhigh hdf hpc hos hex ⊢
   subst hpc hos hex
   simp only at hm
-  generalize hr : t.regs.rsp.toBitVec = r at hm hal hlow
+  generalize hr : t.regs.rsp.toBitVec = r at hm hal hlow hhigh
   rw [stack_split r sb (mainStack n) (by omega) hlow r.isLt] at hm
   have hm1 : t.dmem =⋆ Owned 8 (r - 8) ⋆ (Owned 8 (r - 24) ⋆ (Reserve (mainStack n) (r - 24) ⋆
       (MainMem (decimalLines ins) (decimalLines ins) [] emp ⋆
@@ -224,7 +229,7 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
   rw [nvret_eq] at hm4
   refine ProcSpec.call (hmain G ins (RetCell (letI := chunk001_layout; chunk001.toExecutable.addrOf 3)
     (r - 8) ⋆ (Junk ⋆ (Owned (sb - (mainStack n + 24)) (r - BitVec.ofNat 64 sb) ⋆ Owned 8 (r - 16))))
-    denseNvStartRet henc hn hmax hk) ⟨⟨⟨?_, ?_, ?_⟩, htt2⟩, hri2⟩ ?_
+    denseNvStartRet henc hn hmax hk) ⟨⟨⟨?_, ?_, ?_⟩, htt2⟩, hri2, ?_, ?_⟩ ?_
   · show d2.regs.rsp.toBitVec.toNat % 16 = 8
     have h24 : 24 ≤ r.toNat := by
       have : 24 ≤ denseStackNeed n := by simp only [denseStackNeed]; omega
@@ -237,6 +242,11 @@ theorem dense_correct_of_main (hmain : MainContract) : DenseCorrect denseImage d
   · rw [hrsp2, mainMem_frame]
     simp only
     ecancel
+  · have h24 : mainStack n + 24 ≤ r.toNat := by simp only [denseStackNeed] at hsb; omega
+    rw [hrsp2, show (r - 24).toNat = r.toNat - 24 by bv_omega]; omega
+  · have h24 : mainStack n + 24 ≤ r.toNat := by simp only [denseStackNeed] at hsb; omega
+    simp only [userTop] at hhigh
+    rw [hrsp2, show (r - 24).toNat = r.toNat - 24 by bv_omega]; omega
   · rintro os' s ⟨⟨-, -, -, hm5⟩, hrax⟩
     have hm6 : s.dmem =⋆ OutState os'.out (decimalLines (expected G)) ⋆
         (Owned 8 d2.regs.rsp.toBitVec ⋆ (Reserve (mainStack n) d2.regs.rsp.toBitVec ⋆ Junk)) := by
