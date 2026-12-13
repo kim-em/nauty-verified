@@ -131,7 +131,7 @@ cp "$here"/{PassCongr,ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Co
 cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsBlocksD,CellsImgOps,CellsLoopA,CellsLoopB,CellsSplit,CellsRelink,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # The Kraken proof of refine_sg_pure (asm/refine_sg.S), in dependency order. SgBridge
 # instantiates Abi.external_bridge with it.
-sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgNExtra SgNDiv SgAsm SgImage SgRealize)
+sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgBlocksI SgNExtra SgNDiv SgAsm SgImage SgRealize)
 for mod in "${sg_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
 # to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
