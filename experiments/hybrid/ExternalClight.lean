@@ -223,14 +223,14 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
     by_cases leaf : name = leafName ∧ sg = leafSignature
     · obtain ⟨rfl, rfl⟩ := leaf
       exact False.elim (by
-        have nr : leafName ≠ Statement.nameRead := by decide +kernel
-        have nw : leafName ≠ Statement.nameWrite := by decide +kernel
+        have nr : leafName ≠ Statement.nameGetc := by decide +kernel
+        have nw : leafName ≠ Statement.namePutc := by decide +kernel
         simp [Statement.extSem, Statement.noSem, nr, nw] at c)
     · by_cases cells : name = cellsName ∧ sg = cellsSignature
       · obtain ⟨rfl, rfl⟩ := cells
         exact False.elim (by
-          have nr : cellsName ≠ Statement.nameRead := by decide +kernel
-          have nw : cellsName ≠ Statement.nameWrite := by decide +kernel
+          have nr : cellsName ≠ Statement.nameGetc := by decide +kernel
+          have nw : cellsName ≠ Statement.namePutc := by decide +kernel
           simp [Statement.extSem, Statement.noSem, nr, nw] at c)
       · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
           else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
@@ -297,7 +297,7 @@ private theorem transfer_step (oracle : MachineState → UInt64) {s t s'}
   case step_internal_function =>
     rename_i f args k m e le m' entry
     change f ≠ Source.dense.fn.nextelement ∧ _ at ok
-    have notCells : f ≠ Source.dense.fn.refine_cells := fun e => ok.2 _ (List.mem_singleton.mpr rfl) e.symm
+    have notCells : f ≠ Source.dense.fn.refine_cells := fun e => ok.2 _ List.mem_cons_self e.symm
     simpa [changedState, changedFun, ok.1, notCells, step2] using
       (step_internal_function f args k m e le m' (transfer_entry entry) :
       step2 (hybridCalls oracle) newEnv (.Callstate (.Internal f) args k m) E0 _)
@@ -323,11 +323,12 @@ omit [SentinelFree] in
 /-- A recorded call of `refine_cells` is one step of the external `refine_cells`, to a
 memory with the contents of the call's exit memory. -/
 private theorem external_cells_call (oracle : MachineState → UInt64) {R : RecordedFunction}
-    (mem : R ∈ Logic.recordedFunctions) {args m v m'} (cert : R.cert oldEnv args m v m') (k : cont) :
+    (mem : R ∈ Logic.recordedFunctions) {args m v m'} (cert : R.cert oldEnv args m v m') (k : cont)
+    (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
     ∃ m'', step2 (hybridCalls oracle) newEnv
       (changedState (.Callstate (.Internal R.fn) args k m)) E0 (.Returnstate v k m'') ∧ Same m' m'' := by
   classical
-  obtain ⟨hfn, hcert⟩ := recorded_cells mem
+  obtain ⟨hfn, hcert⟩ := recorded_cells mem found
   obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
   rw [hfn]
   refine ⟨m'', ?_, same⟩
@@ -344,7 +345,7 @@ private theorem external_cells_call (oracle : MachineState → UInt64) {R : Reco
     exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
 
 private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
-    (run : Steps Statement.xi oldEnv s t s') :
+    (run : Steps Statement.xi oldEnv s t s') (found : Found Source.dense.locals s) :
     ∀ {s₂}, SameState (changedState s) s₂ → ∃ s₂', star (step2 (hybridCalls oracle)) newEnv s₂ t s₂' ∧
       SameState (changedState s') s₂' := by
   induction run with
@@ -352,18 +353,18 @@ private theorem externalStar (oracle : MachineState → UInt64) {s t s'}
   | step ok h _ ih =>
     intro s₂ r
     obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) (transfer_step oracle ok h)
-    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    obtain ⟨s₄, run, r₄⟩ := ih (Found.step h) r₃
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | leaf cert _ _ ih =>
     intro s₂ r
     obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) (external_leaf_call oracle cert _)
-    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    obtain ⟨s₄, run, r₄⟩ := ih Found.ret r₃
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    obtain ⟨m'', call, same⟩ := external_cells_call oracle mem cert _
+    obtain ⟨m'', call, same⟩ := external_cells_call oracle mem cert _ found
     obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
-    obtain ⟨s₄, run, r₄⟩ := ih (SameState.trans (.ret _ _ same) r₃)
+    obtain ⟨s₄, run, r₄⟩ := ih Found.ret (SameState.trans (.ret _ _ same) r₃)
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
 
 
@@ -447,14 +448,14 @@ private theorem hybrid_first_match (oracle : MachineState → UInt64)
     cases hm with
     | match_traces_E0 => rfl
     | match_traces_syscall id args r1 r2 _ _ _ =>
-      by_cases hk : id = nameRead ∧ args = []
+      by_cases hk : id = nameGetc ∧ args = []
       · obtain ⟨rfl, rfl⟩ := hk
         simp only [reads, ite_true, List.singleton_append] at hr hnone
         have hh := (List.cons_prefix_cons.1 hr).1
         cases r2 with
-        | EVlong x2 =>
+        | EVint x2 =>
           cases r1 with
-          | EVlong x1 =>
+          | EVint x1 =>
             simp only [Option.some.injEq] at hh
             rw [intOfZ_signed_inj hh]
           | _ => simp at hh
@@ -492,11 +493,11 @@ theorem densenauty_external_clight_correct (oracle : MachineState → UInt64)
     {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : Encodes G ins)
     {beh : program_behavior} (runs : program_behaves (externalClight oracle) beh) (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   obtain ⟨m, init⟩ := init_mem_some
   obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
     Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
-  obtain ⟨sF, run, final⟩ := externalStar oracle steps (SameState.refl _)
+  obtain ⟨sF, run, final⟩ := externalStar oracle steps (Found.initial (initial_main init)) (SameState.refl _)
   cases final with
   | ret _ _ same₀ =>
   rename_i last'

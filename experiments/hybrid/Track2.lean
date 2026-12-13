@@ -44,12 +44,12 @@ open NautyVerified.Statement Hex.GraphIso
 abbrev track2Semantics := X86.Asm.semantics Build.config frameCalls externalTarget
 
 /-- Every valid dense input: every behaviour of the track-2 program terminates
-    with exit status 0, and its whole write trace is HexGraphIso's `expected G`. -/
+    with exit status 0, and the bytes it writes are the text of HexGraphIso's `expected G`. -/
 theorem densenauty_track2_correct
     {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : Encodes G ins) {beh : program_behavior}
     (runs : program_behaves track2Semantics beh) (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G :=
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) :=
   densenauty_frame_asm_correct G hn hmax hk hins runs input
 
 /-- The complete track-2 dense statement: compilation, whole-program output,
@@ -59,7 +59,7 @@ theorem densenauty_track2 :
     (∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, Encodes G ins → ∀ {beh : program_behavior},
         program_behaves track2Semantics beh → Consistent ins beh →
-        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G) ∧
+        ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G)) ∧
     (∀ (p : Abi.Placement) rs m tr rs' m',
       rs .PC = Genv.symbol_address targetEnv Source.dense.id.nextelement Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →

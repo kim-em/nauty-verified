@@ -32,7 +32,7 @@ theorem densenauty_external_asm_correct (oracle : MachineState → UInt64)
     {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config (hybridCalls oracle) externalTarget) beh)
     (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   obtain ⟨source, sourceRuns, improves⟩ :=
     backward_simulation_behavior_improves _ _ (external_backward oracle) beh runs
   rcases improves with rfl | ⟨trace, rfl, rest, rfl⟩

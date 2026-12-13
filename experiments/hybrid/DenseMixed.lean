@@ -23,7 +23,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       cases h₂ with
       | ordinary _ h' => exact det.sd_determ _ _ _ _ _ h h'
       | foreign => exact False.elim (ok.1 rfl)
-      | cells => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+      | cells => exact False.elim (ok.2 _ List.mem_cons_self rfl)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
       | ordinary ok => exact False.elim (ok.1 rfl)
@@ -32,7 +32,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
         exact ⟨.match_traces_E0, fun _ => rfl⟩
     | cells _ _ _ _ _ sem =>
       cases h₂ with
-      | ordinary ok => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+      | ordinary ok => exact False.elim (ok.2 _ List.mem_cons_self rfl)
       | cells _ _ _ _ _ sem' =>
         obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
@@ -55,7 +55,7 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
     cases r with
     | ordinary _ next => exact first_match (P := Source.dense.locals) step next pre integer vt vu
     | foreign => exact False.elim (ok.1 rfl)
-    | cells => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+    | cells => exact False.elim (ok.2 _ List.mem_cons_self rfl)
   | foreign _ _ _ _ _ _ _ _ run =>
     cases r with
     | ordinary ok => exact False.elim (ok.1 rfl)
@@ -64,7 +64,7 @@ private theorem mixed_first_match (choose : MachineState → UInt64) : FirstStep
       exact ⟨rfl, rfl⟩
   | cells _ _ _ _ _ sem =>
     cases r with
-    | ordinary ok => exact False.elim (ok.2 _ (List.mem_singleton.mpr rfl) rfl)
+    | ordinary ok => exact False.elim (ok.2 _ List.mem_cons_self rfl)
     | cells _ _ _ _ _ sem' =>
       obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
       exact ⟨rfl, rfl⟩
@@ -76,11 +76,12 @@ theorem densenauty_mixed_correct (choose : MachineState → UInt64)
     {n k : Nat} (G : Colored n k) (hn : 0 < n) (hmax : n ≤ maxN) (hk : k ≤ maxN)
     {ins : List _root_.Int} (hins : Encodes G ins)
     {beh : program_behavior} (runs : program_behaves (mixed choose) beh) (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   obtain ⟨m, init⟩ := init_mem_some
   obtain ⟨t, v, last, steps, rfl, reads, output, loads⟩ :=
     Proofs.Top.main_ok G ins hins hn hmax hk [] m ⟨rfl, init⟩ .Kstop trivial
-  obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (SameContents.SameState.refl _)
+  obtain ⟨sF, run, final⟩ := mixedStar choose xi_respects steps (Found.initial (initial_main init))
+    (SameContents.SameState.refl _)
   cases final with
   | ret _ _ same₀ =>
   rename_i last'

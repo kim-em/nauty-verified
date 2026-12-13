@@ -158,35 +158,37 @@ theorem mixedStep_same (oracle : MachineState → UInt64) {xi ge} (hext : ∀ ef
       obtain ⟨m₁', sem', h'⟩ := sem.same h
       exact ⟨_, .cells args k _ v m₁' sem', .ret _ _ h'⟩
 
+set_option maxRecDepth 100000 in
 open NautyVerified.Hybrid.SameContents in
 /-- A verified run is a mixed run, up to memories with the same contents: each
     recorded call of `refine_cells` is one footprint step to a memory with the
     contents of the C function's exit memory. -/
-theorem mixedStar (oracle : MachineState → UInt64) {xi ge s t s'} (hext : ∀ ef, Respects xi ef)
-    (steps : Steps xi ge s t s') :
-    ∀ {s₂}, SameState s s₂ → ∃ s₂', Common.Smallstep.star (mixedStep oracle xi) ge s₂ t s₂' ∧
+theorem mixedStar (oracle : MachineState → UInt64) {xi s t s'} (hext : ∀ ef, Respects xi ef)
+    (steps : Steps xi (Cfrontend.Clight.globalenv Source.dense.locals) s t s')
+    (found : Found Source.dense.locals s) :
+    ∀ {s₂}, SameState s s₂ → ∃ s₂', Common.Smallstep.star (mixedStep oracle xi) (Cfrontend.Clight.globalenv Source.dense.locals) s₂ t s₂' ∧
       SameState s' s₂' := by
   induction steps with
   | refl => exact fun r => ⟨_, .star_refl _, r⟩
   | step ok h _ ih =>
     intro s₂ r
     obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.ordinary ok h) r
-    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    obtain ⟨s₄, run, r₄⟩ := ih (Found.step h) r₃
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | leaf cert _ _ ih =>
     intro s₂ r
     obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (mixedStep_of_leaf oracle _ cert _) r
-    obtain ⟨s₄, run, r₄⟩ := ih r₃
+    obtain ⟨s₄, run, r₄⟩ := ih Found.ret r₃
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    obtain ⟨hfn, hcert⟩ := recorded_cells mem
+    obtain ⟨hfn, hcert⟩ := recorded_cells mem found
     obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
     rw [hfn] at r
     obtain ⟨s₃, st, r₃⟩ := mixedStep_same oracle hext (.cells _ _ _ _ _ sem) r
     cases r₃ with
     | ret _ _ h =>
-      obtain ⟨s₄, run, r₄⟩ := ih (.ret _ _ (same.trans h))
+      obtain ⟨s₄, run, r₄⟩ := ih Found.ret (.ret _ _ (same.trans h))
       exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
 
 end NautyVerified.Hybrid

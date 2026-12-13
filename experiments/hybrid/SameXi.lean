@@ -13,8 +13,10 @@ volatile accesses, `malloc`, `free`, `memcpy`, annotations). `xi_respects`
 instantiates it for the stock I/O models. With `SameState.step`, a Clight run
 then transfers between such memories.
 
-`recorded_cells`: the only recorded function is `refine_cells`, whose
-certificate is `RefineCells.Cert`.
+`recorded_cells`: the only recorded function a dense run can call is
+`refine_cells`, whose certificate is `RefineCells.Cert`. The registry's other
+entry, `refine_sg_pure`, is not defined in the dense program, and `Found` keeps
+every pending call to a defined function.
 -/
 
 namespace NautyVerified.Hybrid
@@ -27,18 +29,18 @@ theorem extSem_same {name sg ge args m m' t v m₁} (h : Same m m')
     (e : Statement.extSem name sg ge args m t v m₁) :
     ∃ m₁', Statement.extSem name sg ge args m' t v m₁' ∧ Same m₁ m₁' := by
   unfold Statement.extSem at e ⊢
-  by_cases h1 : name = Statement.nameRead ∧ sg = Statement.sigRead
-  · rw [if_pos h1] at e ⊢
-    change Statement.ReadStep _ _ _ _ _ _ at e
+  by_cases h1 : name = Statement.nameGetc ∧ sg = Statement.sigGetc
+  · rw [ite_eq_left h1] at e ⊢
+    change Statement.GetcStep _ _ _ _ _ _ at e
     cases e
     exact ⟨m', .intro _ _ _ _ ‹_›, h⟩
-  · rw [if_neg h1] at e ⊢
-    by_cases h2 : name = Statement.nameWrite ∧ sg = Statement.sigWrite
-    · rw [if_pos h2] at e ⊢
-      change Statement.WriteStep _ _ _ _ _ _ at e
+  · rw [ite_eq_right h1] at e ⊢
+    by_cases h2 : name = Statement.namePutc ∧ sg = Statement.sigPutc
+    · rw [ite_eq_left h2] at e ⊢
+      change Statement.PutcStep _ _ _ _ _ _ at e
       cases e
       exact ⟨m', .intro _ _ _ _, h⟩
-    · rw [if_neg h2] at e
+    · rw [ite_eq_right h2] at e
       exact e.elim
 
 /-- If every `EF_external` of `xi` respects `Same`, so does every external function. -/
@@ -142,13 +144,65 @@ theorem sem_det {S : Footprint.Spec} {ge ge' args m t t' v v' m' m''}
 theorem xi_respects : ∀ ef, Respects Statement.xi ef :=
   respects_of _ (fun h e => extSem_same h e) rfl
 
-/-- The recorded function and its certificate. -/
-theorem recorded_cells {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedFunctions) :
+section Found
+
+open CompCert4Lean.Cfrontend CompCert4Lean.Cfrontend.Clight CompCert4Lean.Common.Globalenvs
+
+/-- Every pending call of `s` is to a function defined in `p`. -/
+def Found (p : Clight.program) (s : state) : Prop :=
+  ∀ fd args k m, s = .Callstate fd args k m →
+    ∃ id, (id, Gfun fd) ∈ (Ctypes.program_of_program p).prog_defs
+
+theorem Found.step {xi p s t s'} (h : step2 xi (globalenv p) s t s') : Found p s' := by
+  intro fd args k m e
+  cases h <;> cases e
+  exact Genv.find_funct_inversion _ _ _ _ _ ‹_›
+
+theorem Found.initial {p s} (init : initial_state p s) : Found p s := by
+  cases init with
+  | intro b f m hm hs hf ht =>
+    intro fd args k m' e
+    cases e
+    exact Genv.find_funct_ptr_inversion _ _ _ _ _ hf
+
+theorem Found.ret {p v k m} : Found p (.Returnstate v k m) := fun _ _ _ _ e => by cases e
+
+-- `refine_sg_pure` belongs to `nausparse.c`, which the dense harness does not link.
+private def identifiesSg : globdef Clight.fundef Ctypes.type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_temps.map Prod.fst)
+  | _ => false
+
+set_option maxRecDepth 100000 in
+private theorem sg_absent :
+    (Ctypes.program_of_program Source.dense.locals).prog_defs.filter (identifiesSg ∘ Prod.snd) = [] := rfl
+
+/-- The dense program does not define `refine_sg_pure`. -/
+theorem sg_not_dense {id}
+    (mem : (id, Gfun (.Internal Source.sparse.fn.refine_sg_pure)) ∈
+      (Ctypes.program_of_program Source.dense.locals).prog_defs) : False := by
+  have h : (id, Gfun (.Internal Source.sparse.fn.refine_sg_pure)) ∈
+      (Ctypes.program_of_program Source.dense.locals).prog_defs.filter (identifiesSg ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by simp [identifiesSg]⟩
+  rw [sg_absent] at h
+  exact List.not_mem_nil h
+
+/-- A recorded call in a dense run is of `refine_cells`, with `RefineCells.Cert` as
+    its certificate: the other recorded function, `refine_sg_pure`, is not defined
+    in the dense program. -/
+theorem recorded_cells {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedFunctions)
+    {args k m} (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
     R.fn = Source.dense.fn.refine_cells ∧
       ∀ ge args m v m', R.cert ge args m v m' →
         RefineCells.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' := by
-  simp only [Logic.recordedFunctions, List.mem_singleton] at mem
-  subst mem
-  exact ⟨rfl, fun _ _ _ _ _ h => h⟩
+  simp only [Logic.recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with rfl | rfl
+  · exact ⟨rfl, fun _ _ _ _ _ h => h⟩
+  · obtain ⟨id, d⟩ := found _ _ _ _ rfl
+    exact (sg_not_dense d).elim
+
+end Found
 
 end NautyVerified.Hybrid

@@ -43,7 +43,7 @@ theorem densenauty_frame_asm_correct
     {ins : List _root_.Int} (hins : Encodes G ins) {beh : program_behavior}
     (runs : program_behaves (X86.Asm.semantics Build.config frameCalls externalTarget) beh)
     (input : Consistent ins beh) :
-    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = expected G := by
+    ∃ t, beh = .Terminates t (Lib.Integers.Int.repr .Z0) ∧ writes t = render (expected G) := by
   rw [frameCalls_eq (fun _ => 0)] at runs
   exact densenauty_external_asm_correct _ G hn hmax hk hins runs input
 
