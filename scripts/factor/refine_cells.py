@@ -14,10 +14,13 @@ MACROS = [
   ('aword', ['a'],
    '(.Ederef (.Ebinop .Oadd (pv id.«active») (.Ebinop .Oshr ?a (ci 6 tint) tint) (tptr tulong)) tulong)'),
   ('incr', ['i'], '(sk (.Sset ?i (.Ebinop .Oadd (tv ?i) (ci 1 tint) tint)))'),
+  ('endLoop', ['y'],
+   '(.Sloop (.Ssequence (sk (.Sifthenelse (.Ebinop .Ogt (ix id.«ptn» (tv ?y)) (tv id.«level») tint) .Sskip .Sbreak)) .Sskip) (incr ?y))'),
 ]
 PIECES = [
-  ('cellsLoop', 74), ('cellEnd', 86), ('cellBody', 103), ('membersLoop', 116), ('member', 123),
-  ('popLoop', 140), ('popBody', 151), ('split', 195), ('zeroLoop', 210), ('fillLoop', 228),
-  ('scanLoop', 254), ('scanGroup', 264), ('placeLoop', 328), ('copyLoop', 350), ('fix', 365),
+  ('cellsLoop', 78), ('cellBody', 119), ('membersLoop', 132), ('member', 139),
+  ('popLoop', 156), ('popBody', 167), ('splitS', 211), ('zeroLoop', 234), ('fillLoop', 252),
+  ('scanLoop', 278), ('scanGroup', 288), ('placeLoop', 352), ('copyLoop', 374), ('fixS', 390),
+  ('tailS', 399), ('relinkLoop', 411),
 ]
 TOP = 'body'
