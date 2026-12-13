@@ -9,6 +9,8 @@ import Track4.Sp.Fn.Memcpy
 * the swap of `[s0, s0 + left)` with `[b - left, b)`: the scalar loop `L407fac` (`rl_sc_entry`), the
   16-byte loop `L407a70`, the 8-byte step `L407ab2` (`rl_two`, `movq`) and the last cell `L407ae9`
   (`rl_one1`). Every chunk is two block loads and two block stores (`blk_load`, `blk_store`, `ovl_swap`).
+* `rl_q_tail` (113 → 147), `rl_sw` (86 → 147: alias test, `left = 1`, `left ≤ 3`, 16-byte loop), `rl_jle` (85),
+  and `runl_b : RunLB P`.
 -/
 
 open Kraken (Layout WellFormedLayout)
@@ -748,6 +750,338 @@ theorem rl_q_loop (s0 : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (
     · simp only at hpc; subst hpc
       exact ih (t + 1) d (by omega) hI'
     · omega
+
+end Blocks
+
+/-! ## The tail of the 16-byte loop, the dispatch at idx 86, and `runl_b` -/
+
+theorem andm4c (k : Nat) (hk : k < 2 ^ 32) :
+    BitVec.ofNat 32 k &&& 0xfffffffc#32 = BitVec.ofNat 32 (4 * (k / 4)) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hk, show 0xfffffffc % 2 ^ 32 = 2 ^ 32 - 4 by decide]
+  rw [Nat.mod_eq_of_lt (by omega)]
+  have e1 : (2 : Nat) ^ 32 - 4 = (2 ^ 30 - 1) <<< 2 := by decide
+  have e2 : 4 * (k / 4) = (k >>> 2) <<< 2 := by
+    rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega
+  rw [e1, e2]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft, Nat.testBit_shiftRight,
+    Nat.testBit_two_pow_sub_one]
+  by_cases hi : 2 ≤ i
+  · rw [show 2 + (i - 2) = i by omega]
+    by_cases h32 : i < 32
+    · simp [hi, show i - 2 < 30 by omega]
+    · have : k.testBit i = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hk (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [this]
+  · simp [hi]
+
+theorem zx64 (v : Nat) (hv : v < 2 ^ 32) : BitVec.setWidth 64 (BitVec.ofNat 32 v) = BitVec.ofNat 64 v := by
+  apply BitVec.eq_of_toNat_eq; simp; omega
+
+theorem tw32 (v : Nat) : BitVec.setWidth 32 (BitVec.ofNat 64 v) = BitVec.ofNat 32 v := by
+  apply BitVec.eq_of_toNat_eq; simp [Nat.mod_mod_of_dvd v (show 2 ^ 32 ∣ 2 ^ 64 by decide)]
+
+theorem addq (p : BitVec 64) (u m : Nat) :
+    p + BitVec.ofNat 64 (4 * u) + BitVec.ofNat 64 (4 * (4 * m)) = p + BitVec.ofNat 64 (4 * (u + 4 * m)) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2; omega
+
+theorem cond_le3 (v : Nat) (h : v < 2 ^ 31) :
+    ((BitVec.ofNat 32 v - 3#32).msb != ((BitVec.ofNat 32 v - 3#32).toInt != (BitVec.ofNat 32 v).toInt - 3) ||
+      BitVec.ofNat 32 v - 3#32 == BitVec.zero 32) = decide (v ≤ 3) := by
+  have := Track4.cond_le32 (BitVec.ofNat 32 v) 3#32
+  rw [Track4.Search.Othernode.toInt32_ofNat h, show (3#32).toInt = 3 from rfl] at this
+  simp only [Track4.Search.Othernode.toInt32_ofNat h] at this ⊢
+  rw [this]; simp only [decide_eq_decide]; omega
+
+theorem ushr2 (k : Nat) (hk : k < 2 ^ 32) : (BitVec.ofNat 32 k).ushiftRight 2 = BitVec.ofNat 32 (k / 4) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
+
+theorem shl4q (q : Nat) (hq : q < 2 ^ 31) : BitVec.ofNat 64 q <<< 4 = BitVec.ofNat 64 (16 * q) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+
+section Blocks
+variable [WellFormedLayout sortindirectProg]
+
+set_option maxHeartbeats 2000000 in
+theorem rl_q_tail (s0 s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j k m : Nat) (hm : m = k / 4) (h4 : 4 ≤ k) (hk31 : k < 2 ^ 31) (hij : i + k ≤ j) (hjN : j + k ≤ N)
+    (hN : x.size = N) (hpN : p.toNat + 4 * N ≤ 2 ^ 47)
+    (h13 : s0.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i))
+    (hsi : s0.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 k)
+    (hbp : s0.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * k))
+    (hdx : s0.regs.rdx.toBitVec = p + BitVec.ofNat 64 (4 * (j + k)))
+    (hI : QI s0 p x N R i j m m s) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 147 ∧ SwP s0 p N R (swapRun i j k x) st.data)
+      ⟨s, sortindirectProg.toExecutable.addrOf 113⟩ := by
+  obtain ⟨hmem, hkp, hdi, h8, hcx, hsi', hbp'⟩ := hI
+  have h13' : s.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i) := by rw [hkp.2.2.2.1, h13]
+  have hsis : s.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 k := by rw [hsi', hsi]
+  sym => kstep 0; kstep 1; kstep 1; tactic =>
+  rename_i va _
+  have hva : va = BitVec.ofNat 32 (4 * m) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw', e32 hsis, rdw]
+    rw [hm]; exact andm4c k (by omega)
+  clear_value va; subst hva
+  sym => kstep 1; kstep 1; tactic =>
+  have h4m : 4 * m < 2 ^ 31 := by omega
+  simp only [address_size, Int64.reduceToInt, BitVec.ofNat_toNat, BitVec.setWidth_eq, zx64 _ (show 4 * m < 2 ^ 32 by omega),
+    tw32, toInt64_ofNat (show 4 * m < 2 ^ 63 by omega)]
+  rw [l4nn _ h4m]
+  sym => kstep 1; kstep 1; tactic =>
+  rename_i vc sc vd sd
+  have hvc : vc = p + BitVec.ofNat 64 (4 * (j + 4 * m)) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, BitVec.setWidth_eq, hcx]
+    first | exact addq p j m | (rw [BitVec.add_comm]; exact addq p j m)
+  have hvd : vd = p + BitVec.ofNat 64 (4 * (i + 4 * m)) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, BitVec.setWidth_eq, h13']
+    first | exact addq p i m | (rw [BitVec.add_comm]; exact addq p i m)
+  clear_value vc vd; subst hvc hvd
+  sym => kstep 1; tactic =>
+  rename_i vz sz
+  have hz : (vz == BitVec.zero 32) = decide (4 * m = k) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw',
+      e32 hsis, hsis]
+    rw [Track4.cond_z32]; simp only [decide_eq_decide]
+    constructor
+    · intro h; have := congrArg BitVec.toNat h; simp at this; omega
+    · intro h; subst h; simp
+  clear_value vz
+  sym => kstep 1; tactic =>
+  simp only [hz]
+  by_cases he : 4 * m = k
+  · simp only [decide_eq_true he, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    rw [← he]
+    exact .done _ ⟨rfl, hmem, Kp.trans hkp ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
+  · simp only [decide_eq_false he, Bool.false_eq_true, ↓reduceIte]
+    sym => kstep 1; kstep 1; kstep 1; tactic =>
+    rename_i vs ss vo so
+    have hvs : vs = BitVec.ofNat 32 (k - 4 * m) := by
+      simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw',
+        e32 hsis, hsis]
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
+    clear_value vs; subst hvs
+    have ho : (vo == BitVec.zero 32) = decide (k - 4 * m = 1) := by
+      simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw',
+        rdw]
+      rw [Track4.cond_z32]; simp only [decide_eq_decide]
+      constructor
+      · intro h; have := congrArg BitVec.toNat h; simp at this; omega
+      · intro h; rw [h]
+    clear_value vo
+    sym => kstep 1; tactic =>
+    simp only [ho]
+    have hy := swapRun_size i j (4 * m) x
+    by_cases h1 : k - 4 * m = 1
+    · simp only [decide_eq_true h1, ↓reduceIte]
+      refine eventually_weaken _ _ _ _ ?_ (rl_one1 _ p _ N R (i + 4 * m) (j + 4 * m) (by omega) (by omega)
+        (by rw [hy]; exact hN) hmem rfl rfl)
+      rintro st ⟨hpc, hm', hkp'⟩
+      refine ⟨hpc, ?_, Kp.trans hkp (Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp')⟩
+      rw [show k = 4 * m + 1 by omega, swapRun_add]; exact hm'
+    · simp only [decide_eq_false h1, Bool.false_eq_true, ↓reduceIte]
+      refine eventually_weaken _ _ _ _ ?_ (rl_two _ p _ N R i j k (4 * m) (by omega) (by omega) hij hjN
+        (by rw [hy]; exact hN) hk31 hpN hmem rfl (by rw [hbp', hbp]) (by rw [hkp.2.2.2.2.2.2.2.1, hdx]) h13'
+        (by simp only [rdw', BitVec.ofNat_toNat, BitVec.setWidth_eq, zx64 _ (show k - 4 * m < 2 ^ 32 by omega), tw32]) rfl rfl)
+      rintro st ⟨hpc, hm', hkp'⟩
+      refine ⟨hpc, ?_, Kp.trans hkp (Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp')⟩
+      rw [show k = 4 * m + (k - 4 * m) by omega, swapRun_add]; exact hm'
+
+
+set_option maxHeartbeats 2000000 in
+theorem rl_alias (s : MachineData) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 95 ∧ st.data.dmem = s.dmem ∧ Kp s st.data ∧
+        st.data.regs.rcx = s.regs.rcx ∧ st.data.regs.rsi = s.regs.rsi ∧ st.data.regs.r8 = s.regs.r8 ∧
+        st.data.regs.rbp = s.regs.rbp)
+      ⟨s, sortindirectProg.toExecutable.addrOf 86⟩ := by
+  sym => kstep 1; kstep 1; kstep 1; kstep 1; kstep 1; kstep 1; kstep 1; kstep 1; kstep 1; tactic =>
+  exact .done _ ⟨rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 2000000 in
+theorem rl_sw96 (s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j k : Nat) (hk : 1 ≤ k) (hk31 : k < 2 ^ 31) (hij : i + k ≤ j) (hjN : j + k ≤ N) (hN : x.size = N)
+    (hpN : p.toNat + 4 * N ≤ 2 ^ 47)
+    (hmem : s.dmem =⋆ CellsAt 4 p (arrInt x) N ⋆ R)
+    (h13 : s.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i))
+    (hcx : s.regs.rcx.toBitVec = p + BitVec.ofNat 64 (4 * j))
+    (hdx : s.regs.rdx.toBitVec = p + BitVec.ofNat 64 (4 * (j + k)))
+    (hsi : s.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 k)
+    (h8 : s.regs.r8.toBitVec = BitVec.ofNat 64 k) (hbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * k)) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 147 ∧ SwP s p N R (swapRun i j k x) st.data)
+      ⟨s, sortindirectProg.toExecutable.addrOf 96⟩ := by
+  sym => kstep 1; tactic =>
+  rename_i vo so
+  have ho : (vo == BitVec.zero 32) = decide (k = 1) := by
+    simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw',
+      rdw, e32 hsi, hsi]
+    rw [Track4.cond_z32]; simp only [decide_eq_decide]
+    constructor
+    · intro h; have := congrArg BitVec.toNat h; simp at this; omega
+    · intro h; rw [h]
+  clear_value vo
+  sym => kstep 1; tactic =>
+  simp only [ho]
+  by_cases h1 : k = 1
+  · simp only [decide_eq_true h1, ↓reduceIte]
+    refine eventually_weaken _ _ _ _ ?_ (rl_sc_entry _ p x N R i j k hk hk31 hij hjN hN hpN hmem h13 hcx h8)
+    rintro st ⟨hpc, hm', hkp'⟩
+    exact ⟨hpc, hm', Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp'⟩
+  · simp only [decide_eq_false h1, Bool.false_eq_true, ↓reduceIte]
+    sym => kstep 1; kstep 1; tactic =>
+    rename_i vt st
+    have hle : ((st.sf != st.of) || st.zf) = decide (k ≤ 3) := by
+      simp (config := { zetaDelta := true }) only [ofNat_toNat_shr0, BitVec.ofNat_toNat, sw2, BitVec.setWidth_eq, rdw',
+        rdw, e32 hsi, hsi]
+      exact cond_le3 k hk31
+    clear_value st vt
+    sym => kstep 1; tactic =>
+    simp only [hle]
+    by_cases h3 : k ≤ 3
+    · simp only [decide_eq_true h3, ↓reduceIte]
+      sym => kstep 0; kstep 1; kstep 1; kstep 1; tactic =>
+      rename_i vx _
+      have hvx : vx = 0#32 := by simp (config := { zetaDelta := true })
+      clear_value vx; subst hvx
+      refine eventually_weaken _ _ _ _ ?_ (rl_two _ p x N R i j k 0 (by omega) (by omega) hij hjN hN hk31 hpN hmem
+        rfl hbp (by rw [hdx]) h13 (by simp only [rdw', e32 hsi, Nat.sub_zero]) (by rw [hcx, Nat.add_zero]) (by rw [h13, Nat.add_zero]))
+      rintro st ⟨hpc, hm', hkp'⟩
+      refine ⟨hpc, ?_, Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp'⟩
+      simpa using hm'
+    · simp only [decide_eq_false h3, Bool.false_eq_true, ↓reduceIte]
+      sym => kstep 1; kstep 1; kstep 1; tactic =>
+      rename_i vx _ cnt
+      have hcnt : cnt = 2 := by simp (config := { zetaDelta := true })
+      clear_value cnt; subst hcnt
+      sym => kstep 0; tactic =>
+      simp only [ite_False', ite_True']
+      sym => kstep 0; tactic =>
+      have hvx : vx = 0#32 := by simp (config := { zetaDelta := true })
+      clear_value vx; subst hvx
+      simp only [e32 hsi, zx64 _ (show k < 2 ^ 32 by omega), BitVec.ofNat_toNat, BitVec.setWidth_eq, tw32,
+        ushr2 k (by omega), zx64 _ (show k / 4 < 2 ^ 32 by omega)]
+      sym => kstep 1; tactic =>
+      rename_i cnt
+      have hcnt : cnt = 4 := by simp (config := { zetaDelta := true })
+      clear_value cnt; subst hcnt
+      sym => kstep 0; tactic =>
+      simp only [ite_False']
+      sym => kstep 0; tactic =>
+      simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq, shl4q (k / 4) (by omega), ↓reduceIte]
+      sym => kstep 0; tactic =>
+      refine eventually_trans _ _ _ _ (rl_q_loop _ p x N R i j (k / 4) (by omega) (by omega) (by omega) hN hpN h13
+        (k / 4 - 1) 0 _ (by omega) ⟨by rw [Nat.mul_zero, swapRun_zero]; exact hmem,
+          ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, hcx, rfl, rfl⟩) ?_
+      rintro ⟨d, pc⟩ ⟨hpc, hI⟩
+      simp only at hpc; subst hpc
+      refine eventually_weaken _ _ _ _ ?_ (rl_q_tail _ d p x N R i j k (k / 4) rfl (by omega) hk31 hij hjN hN hpN
+        h13 hsi hbp hdx hI)
+      rintro st ⟨hpc, hm', hkp'⟩
+      exact ⟨hpc, hm', Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp'⟩
+
+set_option maxHeartbeats 2000000 in
+theorem rl_sw95 (s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j k : Nat) (hk : 1 ≤ k) (hk31 : k < 2 ^ 31) (hij : i + k ≤ j) (hjN : j + k ≤ N) (hN : x.size = N)
+    (hpN : p.toNat + 4 * N ≤ 2 ^ 47)
+    (hmem : s.dmem =⋆ CellsAt 4 p (arrInt x) N ⋆ R)
+    (h13 : s.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i))
+    (hcx : s.regs.rcx.toBitVec = p + BitVec.ofNat 64 (4 * j))
+    (hdx : s.regs.rdx.toBitVec = p + BitVec.ofNat 64 (4 * (j + k)))
+    (hsi : s.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 k)
+    (h8 : s.regs.r8.toBitVec = BitVec.ofNat 64 k) (hbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * k)) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 147 ∧ SwP s p N R (swapRun i j k x) st.data)
+      ⟨s, sortindirectProg.toExecutable.addrOf 95⟩ := by
+  sym => kstep 1; tactic =>
+  by_cases hz : s.status.zf = true
+  · simp only [hz, ↓reduceIte]
+    refine eventually_weaken _ _ _ _ ?_ (rl_sc_entry _ p x N R i j k hk hk31 hij hjN hN hpN hmem h13 hcx h8)
+    rintro st ⟨hpc, hm', hkp'⟩
+    exact ⟨hpc, hm', Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp'⟩
+  · simp only [hz, Bool.false_eq_true, ↓reduceIte]
+    refine eventually_weaken _ _ _ _ ?_ (rl_sw96 _ p x N R i j k hk hk31 hij hjN hN hpN hmem h13 hcx hdx hsi h8 hbp)
+    rintro st ⟨hpc, hm', hkp'⟩
+    exact ⟨hpc, hm', Kp.trans ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hkp'⟩
+
+/-- idx 86 → 147: the block swap of `[i, i + k)` with `[j, j + k)`, `1 ≤ k`. -/
+theorem rl_sw (s : MachineData) (p : BitVec 64) (x : Array Nat) (N : Nat) (R : Mem 64 → Prop)
+    (i j k : Nat) (hk : 1 ≤ k) (hk31 : k < 2 ^ 31) (hij : i + k ≤ j) (hjN : j + k ≤ N) (hN : x.size = N)
+    (hpN : p.toNat + 4 * N ≤ 2 ^ 47)
+    (hmem : s.dmem =⋆ CellsAt 4 p (arrInt x) N ⋆ R)
+    (h13 : s.regs.r13.toBitVec = p + BitVec.ofNat 64 (4 * i))
+    (hcx : s.regs.rcx.toBitVec = p + BitVec.ofNat 64 (4 * j))
+    (hdx : s.regs.rdx.toBitVec = p + BitVec.ofNat 64 (4 * (j + k)))
+    (hsi : s.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 k)
+    (h8 : s.regs.r8.toBitVec = BitVec.ofNat 64 k) (hbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * k)) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st =>
+      st.pc = sortindirectProg.toExecutable.addrOf 147 ∧ SwP s p N R (swapRun i j k x) st.data)
+      ⟨s, sortindirectProg.toExecutable.addrOf 86⟩ := by
+  refine eventually_trans _ _ _ _ (rl_alias s) ?_
+  rintro ⟨d, pc⟩ ⟨hpc, hdm, hkp, hc, hs, h8', hb⟩
+  simp only at hpc hdm hkp hc hs h8' hb; subst hpc
+  refine eventually_weaken _ _ _ _ ?_ (rl_sw95 d p x N R i j k hk hk31 hij hjN hN hpN (by rw [hdm]; exact hmem)
+    (by rw [hkp.2.2.2.1, h13]) (by rw [hc, hcx]) (by rw [hkp.2.2.2.2.2.2.2.1, hdx]) (by rw [hs, hsi])
+    (by rw [h8', h8]) (by rw [hb, hbp]))
+  rintro st ⟨hpc, hm', hkp'⟩
+  exact ⟨hpc, hm', Kp.trans hkp hkp'⟩
+
+/-- The `jle` at idx 85. -/
+theorem rl_jle (s : MachineData) (lf : Nat)
+    (hf : (s.status.sf != s.status.of || s.status.zf) = decide (lf = 0)) :
+    Eventually (step1 sortindirectProg.toExecutable) (fun st => st.data = s ∧
+      ((st.pc = sortindirectProg.toExecutable.addrOf 147 ∧ lf = 0) ∨
+        (st.pc = sortindirectProg.toExecutable.addrOf 86 ∧ lf ≠ 0)))
+      ⟨s, sortindirectProg.toExecutable.addrOf 85⟩ := by
+  sym => kstep 1; tactic =>
+  simp only [hf]
+  by_cases h0 : lf = 0
+  · simp only [decide_eq_true h0, ↓reduceIte]
+    exact .done _ ⟨rfl, Or.inl ⟨rfl, h0⟩⟩
+  · simp only [decide_eq_false h0, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ ⟨rfl, Or.inr ⟨rfl, h0⟩⟩
+
+theorem runl_b (P : Par) (hok : P.Ok) : RunLB P := by
+  intro a s0 nn rest s hout hn hex
+  obtain ⟨x, aa, b, c, d, hpt, hcb, hbd, hps, hdx, hdi, hax, h11⟩ := hex
+  have hob := outer_bounds hout
+  have hseg : s0 + nn ≤ P.X.size := by have := hok.1; omega
+  have hnn : nn < 2 ^ 31 := by have := hok.2.1; omega
+  have hpN := hok.2.2.2.2.2.2.1
+  refine eventually_trans _ _ _ _ (runl_pre P hok a s0 nn rest s hn hseg x aa b c d hnn hcb hbd hps hdx hdi hax h11) ?_
+  rintro ⟨d1, pc1⟩ ⟨hpc, hlq, hfl⟩
+  simp only at hpc; subst hpc
+  obtain ⟨lf, hlf⟩ : ∃ lf, lf = min (aa - s0) (b - aa) := ⟨_, rfl⟩
+  rw [← hlf] at hlq hfl
+  refine eventually_trans _ _ _ _ (rl_jle d1 lf hfl) ?_
+  rintro ⟨d2, pc2⟩ ⟨hd2, (⟨hpc, h0⟩ | ⟨hpc, h0⟩)⟩
+  all_goals simp only at hd2 hpc; subst hd2 hpc
+  · obtain ⟨hpsb, hdx', hax', h10, h11', -⟩ := hlq
+    refine .done _ ⟨rfl, x, aa, b, c, d, hpt, hcb, hbd, ?_, hdx', hax', by rw [h10, tw32],
+      by rw [h11', tw32]⟩
+    rw [← hlf, h0]; exact hpsb
+  · obtain ⟨hpsb, hdx', hax', h10, h11', hsi, h8, hbp, hcx⟩ := hlq
+    obtain ⟨A, L, ⟨vs, hsav, hrsp, hdf, hr12, hmem⟩, ⟨c1, c2, c3, c4, c5, c6⟩, hvb⟩ := hpsb
+    rw [fr_rest] at hmem
+    unfold Bd at hbd
+    have hlf1 : lf ≤ aa - s0 := by rw [hlf]; exact Nat.min_le_left _ _
+    have hlf2 : lf ≤ b - aa := by rw [hlf]; exact Nat.min_le_right _ _
+    refine eventually_weaken _ _ _ _ ?_ (rl_sw _ P.p x P.X.size _ s0 (b - lf) lf (by omega) (by omega) (by omega)
+      (by omega) hvb.1 hpN hmem c3 hcx (by rw [hdx']; congr 3; omega) hsi h8 hbp)
+    rintro st ⟨hpc, hm', kp⟩
+    obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := kp
+    subst hlf
+    refine ⟨hpc, x, aa, b, c, d, hpt, hcb, ⟨hbd.1, hbd.2.1, hbd.2.2.1, hbd.2.2.2.1, hbd.2.2.2.2⟩,
+      ⟨A, L, ⟨vs, hsav, by rw [k1, hrsp], by rw [k2, hdf], by rw [k3, hr12], by rw [fr_rest]; exact hm'⟩,
+        ⟨c1, c2, by rw [k4, c3], by rw [k5, c4], by rw [k6, c5], by rw [k7, c6]⟩,
+        vb_swapRun hvb _ _ _ (by omega) (by omega) (by omega) (by omega) hseg⟩,
+      by rw [k8, hdx'], by rw [k9, hax'], by rw [k10, h10, tw32], by rw [k11, h11', tw32]⟩
 
 end Blocks
 
