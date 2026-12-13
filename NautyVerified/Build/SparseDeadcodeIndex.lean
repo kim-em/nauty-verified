@@ -58,8 +58,11 @@ import NautyVerified.Build.SparseDeadcode.NautyToSg
 import NautyVerified.Build.SparseDeadcode.NautyZalloc
 import NautyVerified.Build.SparseDeadcode.Newgroup
 import NautyVerified.Build.SparseDeadcode.Nextelement
+import NautyVerified.Build.SparseDeadcode.NvFlush
+import NautyVerified.Build.SparseDeadcode.NvPut
+import NautyVerified.Build.SparseDeadcode.NvPutInts
 import NautyVerified.Build.SparseDeadcode.NvRead
-import NautyVerified.Build.SparseDeadcode.NvWrite
+import NautyVerified.Build.SparseDeadcode.NvReadInts
 import NautyVerified.Build.SparseDeadcode.Orbjoin
 import NautyVerified.Build.SparseDeadcode.Permset
 import NautyVerified.Build.SparseDeadcode.Pruneset

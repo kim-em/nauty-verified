@@ -6,9 +6,12 @@ import NautyVerified.Exec.Expr
 `doStep` executes one transition of CompCert4Lean's Clight `step` with
 `function_entry2` (the semantics of SimplLocals output), and `runProgram` runs a
 whole program from its initial state. The harness's external functions act on
-a `World`: `nv_getc` takes the next input byte (`-1` at the end of the input,
-as `io_stdio.c`'s does), `nv_putc` appends a byte to the output, and volatile
-loads (nauty's `nauty_kill_request`) read zero.
+a `World`, as `io_stdio.c`'s do: `nv_sysread(buf, cap)` moves the next bytes of the
+input (at most `cap`, and at most `World.chunk`) into the volatile bytes at
+`buf` and returns their number (0 at the end of the input), and
+`nv_syswrite(buf, len)` appends the `len` volatile bytes at `buf` to the
+output. Volatile stores and loads act on those bytes (`World.vol`), which start
+at zero (so nauty's `nauty_kill_request` reads zero); `nv_fail` is stuck.
 
 This is a testing tool: running the linked program on the fixtures and
 comparing with the native binary checks the exported program and the
@@ -35,6 +38,17 @@ variable [binary32_certificate : BinaryNormalizeCertificate
 structure World where
   input : List Int
   output : Array Int := #[]
+  /-- The most bytes one `nv_sysread` returns. -/
+  chunk : Nat := 32768
+  /-- The volatile memory: the value at (block, offset), zero if never stored. -/
+  vol : Std.HashMap (Nat × Int) val := {}
+
+/-- The volatile byte at `b`, `ofs`. -/
+def World.vget (w : World) (b : block) (ofs : Int) : val :=
+  w.vol.getD (posToNat b, ofs) (.Vint Int.zero)
+
+def World.vset (w : World) (b : block) (ofs : Int) (v : val) : World :=
+  { w with vol := w.vol.insert (posToNat b, ofs) v }
 
 def bytesOf : Foundation.RocqString.Rocq.Coq.Strings.String.string → List UInt8
   | .EmptyString => []
@@ -52,20 +66,31 @@ def ptrofsOfVal : val → Option ptrofs
 def externalCall (ge : genv) (w : World) (ef : external_function) (vargs : List val)
     (m : mem) : Option (World × val × mem) :=
   match ef, vargs with
-  | .EF_external name _, [] =>
-      if nameIs name "nv_getc" then
-        match w.input with
-        | x :: rest => some ({ w with input := rest }, .Vint (Lib.Integers.Int.repr (zOfInt x)), m)
-        | [] => some (w, .Vint (Lib.Integers.Int.repr (zOfInt (-1))), m)
-      else none
-  | .EF_external name _, [.Vint x] =>
-      if nameIs name "nv_putc" then
-        some ({ w with output := w.output.push (intOfZ (Lib.Integers.Int.unsigned x) % 256) }, .Vundef, m)
+  | .EF_external name _, [.Vptr b ofs, .Vlong cap] =>
+      let o := intOfZ (Ptrofs.unsigned ofs)
+      let n := intOfZ (Int64.signed cap)
+      if nameIs name "nv_sysread" then
+        if n < 0 then none else
+        let k := min (min n.toNat w.input.length) w.chunk
+        let w' := ((w.input.take k).zipIdx 0).foldl
+          (fun w (x, i) => w.vset b (o + (i : Int)) (.Vint (Lib.Integers.Int.repr (zOfInt x)))) w
+        some ({ w' with input := w.input.drop k }, .Vlong (Int64.repr (zOfInt k)), m)
+      else if nameIs name "nv_syswrite" then
+        if n < 0 then none else
+        let bytes : List Int := (List.range n.toNat).map fun (i : Nat) =>
+          match w.vget b (o + (i : Int)) with
+          | .Vint x => intOfZ (Lib.Integers.Int.unsigned x) % 256
+          | _ => 0
+        some ({ w with output := w.output ++ bytes.toArray }, .Vundef, m)
       else none
   | .EF_vload chunk, [.Vptr b ofs] =>
       if Genv.block_is_volatile ge.genv_genv b then
-        some (w, Val.load_result chunk (.Vint Int.zero), m)
+        some (w, Val.load_result chunk (w.vget b (intOfZ (Ptrofs.unsigned ofs))), m)
       else (Mem.load chunk m b (Ptrofs.unsigned ofs)).map fun v => (w, v, m)
+  | .EF_vstore chunk, [.Vptr b ofs, v] =>
+      if Genv.block_is_volatile ge.genv_genv b then
+        some (w.vset b (intOfZ (Ptrofs.unsigned ofs)) (Val.load_result chunk v), .Vundef, m)
+      else (Mem.store chunk m b (Ptrofs.unsigned ofs) v).map fun m' => (w, .Vundef, m')
   | .EF_malloc, [v] =>
       match ptrofsOfVal v with
       | some sz =>
@@ -227,8 +252,9 @@ def run (ge : genv) : Nat → Nat → World → state → RunResult
           | some (w', s') => run ge fuel (n + 1) w' s'
           | none => .stuck (describe ge s) w.output n
 
-/-- Run a program's `main` on the given input. -/
-def runProgram (p : program) (input : List Int) (fuel : Nat) : Option RunResult :=
+/-- Run a program's `main` on the given input, `nv_sysread` returning at most `chunk` bytes. -/
+def runProgram (p : program) (input : List Int) (fuel : Nat) (chunk : Nat := 32768) :
+    Option RunResult :=
   let ge := globalenv p
   match Genv.init_mem (program_of_program p) with
   | none => none
@@ -237,6 +263,6 @@ def runProgram (p : program) (input : List Int) (fuel : Nat) : Option RunResult 
       | none => none
       | some b =>
           (Genv.find_funct_ptr ge.genv_genv b).map fun f =>
-            run ge fuel 0 { input } (.Callstate f [] .Kstop m0)
+            run ge fuel 0 { input, chunk } (.Callstate f [] .Kstop m0)
 
 end NautyVerified.Exec

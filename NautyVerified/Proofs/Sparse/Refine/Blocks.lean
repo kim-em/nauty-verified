@@ -18,23 +18,23 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open NautyVerified.Source
 
 namespace Block
-def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 266
-def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 346
-def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 213
-def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 294
-def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 256
-def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 338
-def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 244
-def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 329
-def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 358
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 150
-def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 208
-def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 312
-def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 301
-def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 220
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 91
-def hits : Common.Values.block := PArith.BinPos.Pos.of_nat 260
-def trivhits : Common.Values.block := PArith.BinPos.Pos.of_nat 341
+def work2 : Common.Values.block := PArith.BinPos.Pos.of_nat 299
+def work2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 260
+def work3 : Common.Values.block := PArith.BinPos.Pos.of_nat 340
+def work3Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 240
+def work4 : Common.Values.block := PArith.BinPos.Pos.of_nat 321
+def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 281
+def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 309
+def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 271
+def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 242
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 74
+def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 335
+def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 201
+def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 215
+def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 345
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 111
+def hits : Common.Values.block := PArith.BinPos.Pos.of_nat 292
+def trivhits : Common.Values.block := PArith.BinPos.Pos.of_nat 252
 end Block
 
 kernel_rfl find_work2 :
