@@ -1,0 +1,35 @@
+{
+ "dense": [
+  {
+   "label": "track2-check23",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check23/external/dense-hybrid",
+   "build": "opt/track2 @ 65fc2ab6 (docs d8daa172): experiments/hybrid/check.sh ... .lake/t2-check23 (refine_trivial as hand-written Kraken-proved asm, the third replaced dense routine); ELF copied from that worktree's .lake/t2-check23/external/dense-hybrid, sha256 checked against experiments/hybrid/SHA256SUMS @ d8daa172"
+  },
+  {
+   "label": "track2-check21",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check21/external/dense-hybrid",
+   "build": "frame 25 artifact (opt/track2 @ 06927cb)"
+  },
+  {
+   "label": "track1-chexit",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-chx-dense/dense",
+   "build": "frame 28 artifact (opt/track1 @ ecf5808)"
+  },
+  {
+   "label": "track3-iter1",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter1/dense",
+   "build": "frame 29 artifact (opt/track3 @ a7c25255)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}
