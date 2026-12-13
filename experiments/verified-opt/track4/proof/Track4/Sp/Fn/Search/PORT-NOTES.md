@@ -312,3 +312,51 @@ them). All hand edits are recorded as POST_FIXES (`--diff` empty for every First
   `(hni.visit_ready hn0 hlevel).compare _`.ready).
 * Unreached leaf sites (section 6 list): `seg_la` (LeafA), `seg_lb` (LeafF), `seg_lc` (LeafK) now
   built.
+
+## 6. `othernode0` (spOtherA)
+
+**Pure layer (hand-maintained, build, no sorry):**
+
+| file | what |
+|---|---|
+| `Sp/Fn/Search/SweepOff.lean` (ns `Track4SpSweep`) | `otherChild` (dense text at the policy: `childP false`, `recoverP`; `otherChild_eq` is `rfl` against `Track4Sweep.otherChildG (.ofGraph ctx)`), `sweep_false_none/some`, `node_false_succ` (`Sparse.visit`, `compareCodes`, `Sparse.chooseTarget`, `Sparse.classify`, `leafExit`, `cheapCheck`, `afterSweepP false`); **`SweepOkOff G level nc tc cell cursor st`** := `SparseSweepOff₀ ∧ Sparse.Store G.graph st ∧ GcaSw level st ∧ Scratch.Bounded` (`.1` is the renamed-run part as dense `SweepOkOff.1`; `.toSparse`, `.bounded`, `.gca`, `.pos`); `nodeOk_sweepOff hn0 hn (h : sparseNodeOk G false …) tcLevel : lx.1 = .done → SweepOkOff … (cheapCheck false level lx.2)` (the policy's states); `sweepOkOff_tc`; `sparseNodeOk_childOff hn0 h : sparseNodeOk G false (level+1) (nc+1) (childP false level tc tv st)`; `sweepOkOff_next hn0 hn h ctx (hctx : ctx = G.graph) fuel hdone` (tcLevel 100, `nautyInf`). |
+| `Sp/Fn/Search/EmitOff.lean` (ns `Track4SpEmit`) | `procExit`/`procWords` (dense text, `Hx.classify`), `sweepEm` (`childP false`, sparse `otherChild`), `EmLawOff` (policy ops), `sweepEmG_sparse`, `EmLawOff.ofG`, **`emLawOff ctx : EmLawOff (Track4.Sp.Search.emWords ctx) ctx`** (from `Track4Emit.emLawOffG (sparseSteps _)`). |
+| `Sp/Fn/Search/Othernode/ClassifyPure.lean` (ns `Track4.Sp.NautyState`) | `sparse_testcanlab_range` (`-1 ≤ c ≤ 1`, prefix `≤ n`; mvcgen as `Sparse.testcanlab_bound`), `sparse_update_offsets` (`Sparse.updatecan_sizes`), **`SRest.classify`** for `Track4.Sp.Hx.classify` (same statement as dense: `SRest (Hx.classify …).2 ∧ ∀ sr, … = .better sr → sr ≤ n`). |
+| `Sp/Fn/Search/Othernode/ChildP.lean` | hand-maintained wrappers: `sweepOkOff_tc'` (on `SparseSweepOff₀`, so dense `sweepOkOff_tc' h.1` call sites work), `sparseNodeOk_childOff` (at `childP false`), `child_false_eq` (HexGraphIso's `child false`, rfl). |
+
+**Tracking (as section 5).** Segments track HexGraphIso/`Hx` states; the child call is made on the
+policy's `Track4SpSweep.childP false level tc tv st` (ChildD: `hN false (childP …)`, memory
+rewritten with `← NautyStatics_childP`); after `recover` the process lemmas (ChildM `orec_proc`
+and later) carry `recoverP` (rewrite `← NautyStatics_recoverP` on the memory the clamps give);
+ChildN's `oswR` is `Generic.sweep false (Sparse.Graph.ofGraph ctx)`; `ocR` is the sparse
+`otherChild`. Statements: `NautyVerified.Spec.SearchInf.SweepOkOff` → `Track4SpSweep.SweepOkOff`,
+`SweepOkOff₀` → `SparseSweepOff₀` (ChildB `SweepOkOff₀.pos'` proved by `sparse_sweep_args`).
+
+**Script.** `HAND_FIXES` (spOtherA block after `_MTC_FIXES`): 14 Othernode modules where the
+porter keeps `open Track4.Search.Firstpath (Env Outer …)` (Alloc, AutoFirst3, ChildG, ChildK,
+ChooseT, ChooseU, Compare, CompareProc, Fmseg, Head, InternalP, LeafAutoG, Refcall, Target) get
+`open Track4.Sp.Search.Firstpath (`. Hand edits of ported Othernode files are recorded with
+spSearchB's `--mkfix` (gen/port_sparse_post.py).
+
+**Othernode-specific hand fixes so far:** `Refproc` (`orefproc` takes `hspre : SRefinePre n level
+st.lab st.ptn st.active nc`, passed to the sparse `doref_call`); `ChooseProc` (`open Track4.Sp.Hx
+(chooseTarget maketargetcell)`; `omtc_bounds` via `sparse_targetcell_lt` + `sp_lab_perm`, any
+hint); `ChildB`, `ChildD`, `ChildM`, `ChildN`, `RetC` (child/recover/sweep/SweepOkOff as above).
+
+**Unreached call sites of `othernode0` (dense STATUS rows; sparse othernode0 = dense + 0x50,
+same instruction count, chunk019 index-for-index).** Each dense discharging lemma has the same
+name in `Track4.Sp.Search.Othernode` (mechanical port; the guards read the same `bssOf` fields):
+
+| dense site → sparse site | guard | sparse lemma |
+|---|---|---|
+| alloc_error 0x402fa7 → 0x402ff7 (`je` 0x402b6f, 0x402b8f) | zalloc NULL | `oseg_a2`, `oseg_a3` (Sp/…/Othernode/Alloc.lean, built), `oalloc_proc`/`ohead_proc` (Head.lean, built) |
+| kill return 0x402234 → 0x402284 | `killRequest = 0` | `oseg_kill` (Found.lean, built) |
+| usernodeproc 0x40237d → 0x4023cd | `usernodeproc = 0`, getcanon | `oseg_t1`, `oseg_t2`, `oseg_t4` (Target.lean; building) |
+| usercanonproc 0x402560 → 0x4025b0 | `usercanonproc = 0` | `oseg_uc` (Canonproc.lean; not yet built) |
+| shortprune 0x402a4e → 0x402a9e | `needshortprune = 0` | `oseg_i0` (InternalA.lean; building) |
+| pruneset 0x4028d3 → 0x402923 | `doschreier = 0` | `oseg_ds` (ChildI.lean; not yet built) |
+| getcanon skip `je` 0x4027fb → 0x40284b | `getcanon = 1` | `ocl3` (ChildK.lean; not yet built) |
+| leaf `jg` 0x402c72 → 0x402cc2 | testcanlab = -1 | `oseg_s656n` (Leaf721C.lean; not yet built) |
+| writeperm 0x402d01, 0x402f4c → 0x402d51, 0x402f9c | `writeautoms = 0` | `oseg_oj476` (AutoOj), `oseg_ua786` (AutoUa2); not yet built |
+| addgenerator 0x402d22, 0x402f74 → 0x402d72, 0x402fc4 | `doschreier = 0` | `oseg_uad` k=504/802 (AutoUa3); not yet built |
+| userautomproc 0x4029e7, 0x402ed2 → 0x402a37, 0x402f22 (reached) | — | `UserautomC` at 0x402030 (`Sp/Fn/Search/Spec.lean` `Tabs`/bundle) |

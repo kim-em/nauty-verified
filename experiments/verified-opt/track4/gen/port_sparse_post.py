@@ -246,6 +246,8 @@ POST_FIXES = {
    "    rw [f1]; simp only [Env.a]; bv_omega\n  · rw [f1, ← Track4SpSweep.NautyStatics_childP]; exact fp_conv (by ac_rfl) hm6\n  rintro os' s2 ⟨hstdin, ⟨chain', hlen', hok', htake', hrsp2', hdf2, ⟨sbx, sbp, s12, s13, s14, s15⟩,\n"),
  ],
  'Track4.Fn.Search.Othernode.ChildM': [
+  ('open Track4.Sp.Search.Firstpath (Env Outer Low fp_conv clamp1 clamp2 clamp3 clamp4 clamps_recover statics_tcv TcV)\nopen Hex.GraphIso.Nauty (VSet)\n',
+   'open Track4.Sp.Search.Firstpath (Env Outer Low fp_conv clamp1 clamp2 clamp3 clamp4 clamps_recover statics_tcv TcV)\nopen Track4.SparseDispatch (NausparseAt)\nopen Hex.GraphIso.Nauty (VSet)\n'),
   ('    (hk : ∀ s1, OAtW E S ctx false chain0 level nc Z tc tv1 cl\n        (Hex.GraphIso.Nauty.recover nautyInf level st) false tv s1 → Tabs s1 →\n      Eventually (Proc.step sparseImage) G ⟨⟨s1, chunk019.toExecutable.addrOf 402⟩, os, none⟩) :\n',
    '    (hk : ∀ s1, OAtW E S ctx false chain0 level nc Z tc tv1 cl\n        (Track4SpSweep.recoverP nautyInf level st) false tv s1 → Tabs s1 →\n      Eventually (Proc.step sparseImage) G ⟨⟨s1, chunk019.toExecutable.addrOf 402⟩, os, none⟩) :\n'),
   ('  subst hpc\n  have hB1 : OBody E b (NautyStatics S ctx (Hex.GraphIso.Nauty.recover nautyInf level st) false false\n      chain ⋆ (Heap ⋆ Z)) t1 :=\n    show t1.dmem =⋆ (oframeR E.a).At b ⋆ (Outer E ⋆ _) from fp_conv (by ac_rfl) gm\n  exact hk t1 ⟨b, chain, nd, tw, hnd, hok, htake, hB1, hsv, hbnc, hbret, hbtc, hbtt, hv08, hrep, hnd2,\n',
@@ -256,6 +258,8 @@ POST_FIXES = {
    "        (if tv == tv1 then Hex.GraphIso.Nauty.longprune cl' st.fixedpts st.autos else cl')\n        (Track4SpSweep.recoverP nautyInf level st) false tv s1 → Tabs s1 →\n        Eventually (Proc.step sparseImage) G ⟨⟨s1, chunk019.toExecutable.addrOf 402⟩, os, none⟩) →\n"),
  ],
  'Track4.Fn.Search.Othernode.ChildN': [
+  ('import Track4.Sp.Fn.Search.Firstpath.Loop\n\n',
+   'import Track4.Sp.Fn.Search.Firstpath.Loop\nimport Track4.Sp.Fn.Search.EmitOff\n\n'),
   ('    ocR ctx level nc tc tv1 tv cl st = (.done, oprunedCell cl (oretSt ctx level nc tc tv st) sh tv tv1,\n      Hex.GraphIso.Nauty.recover nautyInf level (oretSt ctx level nc tc tv st)) := by\n  simp only [ocR, Track4SpSweep.otherChild, ochR, hexNode] at h ⊢\n',
    '    ocR ctx level nc tc tv1 tv cl st = (.done, oprunedCell cl (oretSt ctx level nc tc tv st) sh tv tv1,\n      Track4SpSweep.recoverP nautyInf level (oretSt ctx level nc tc tv st)) := by\n  simp only [ocR, Track4SpSweep.otherChild, ochR, hexNode] at h ⊢\n'),
   ('    ocR ctx level nc tc tv1 tv cl st = (.done, oprunedCell cl (oretSt ctx level nc tc tv st) false tv tv1,\n      Hex.GraphIso.Nauty.recover nautyInf level (oretSt ctx level nc tc tv st)) := by\n  simp only [ocR, Track4SpSweep.otherChild, ochR, hexNode] at h ⊢\n',
@@ -280,6 +284,8 @@ POST_FIXES = {
    '            (Heap ⋆ (OutState os1.out (O ++ decimalLines (emWords (ctxOf G) false (level + 1) (nc + 1)\n              (Track4SpSweep.childP false level tc.toNat tv st))) ⋆ R) ⋆\n              ((oframeR E.a).At b ⋆ Outer E)) :=\n'),
   ("        exact (NautyStatics.open h).2.1\n      have hsw' : NautyVerified.Spec.SearchInf.SweepOkOff G level nc tc.toNat\n          (ocR (ctxOf G) level nc tc.toNat tv1 tv cl st).2.1\n",
    "        exact (NautyStatics.open h).2.1\n      have hsw' : Track4SpSweep.SweepOkOff G level nc tc.toNat\n          (ocR (ctxOf G) level nc tc.toNat tv1 tv cl st).2.1\n"),
+  ("        Track4SpSweep.sweepOkOff_next hS.n0 (by show n + 2 < 2000000002; have := hS.nlt; omega) hsw\n          (ctxOf G) 100 (nodeFuel n (level + 1)) hd\n      refine onx_proc E S (ctxOf G) chain0 level nc _ tc tv1 _ _ tv s1 os1 Gp hED144 hED' hal htv\n",
+   "        Track4SpSweep.sweepOkOff_next hS.n0 (by show n + 2 < 2000000002; have := hS.nlt; omega) hsw\n          (ctxOf G) rfl (nodeFuel n (level + 1)) hd\n      refine onx_proc E S (ctxOf G) chain0 level nc _ tc tv1 _ _ tv s1 os1 Gp hED144 hED' hal htv\n"),
   ("        refine ih v _ _ (O ++ decimalLines (emWords (ctxOf G) false (level + 1) (nc + 1)\n            (Hex.GraphIso.Nauty.child false level tc.toNat tv st))) os1 s2\n          (by omega) hsw' hL hT2 ?_ ?_\n",
    "        refine ih v _ _ (O ++ decimalLines (emWords (ctxOf G) false (level + 1) (nc + 1)\n            (Track4SpSweep.childP false level tc.toNat tv st))) os1 s2\n          (by omega) hsw' hL hT2 ?_ ?_\n"),
  ],

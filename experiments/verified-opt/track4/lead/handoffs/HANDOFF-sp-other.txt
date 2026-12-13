@@ -1,0 +1,48 @@
+HANDOFF spOtherA (track 4 sparse: othernode0 port) -- 2026-12-13
+Scratch: ~/track4-scratch/spOtherA (SEED=spDoref, plus spSearchB's Sp build copied in). Logs b1..b7.log, c1..c4.log;
+  ax.lean/ax2.lean = axiom audit (all clean: SRest.classify, sparse_testcanlab_range, nodeOk_sweepOff, sweepOkOff_next,
+  sparseNodeOk_childOff, node_false_succ, emLawOff, ohead_proc, okill_proc, oalloc_proc, ocompare_proc, ochoose_proc,
+  oseg_i0/t1/t2/t4/kill/a2/a3/i4).
+PURE LAYER (hand-maintained, build, no sorry; see PORT-NOTES.md section 6):
+  Sp/Fn/Search/SweepOff.lean (ns Track4SpSweep): otherChild (rfl = Track4Sweep.otherChildG), sweep_false_none/some,
+    node_false_succ, SweepOkOff := SparseSweepOff₀ ∧ Store ∧ GcaSw ∧ Scratch.Bounded (.toSparse/.bounded/.gca/.pos),
+    nodeOk_sweepOff, sweepOkOff_tc, sparseNodeOk_childOff (childP false), sweepOkOff_next (hctx : ctx = G.graph).
+  Sp/Fn/Search/EmitOff.lean (ns Track4SpEmit): procExit/procWords (Hx.classify), sweepEm, EmLawOff, sweepEmG_sparse,
+    EmLawOff.ofG, emLawOff.
+  Sp/Fn/Search/Othernode/ClassifyPure.lean: sparse_testcanlab_range, sparse_update_offsets, SRest.classify (Hx.classify).
+  Sp/Fn/Search/Othernode/ChildP.lean: wrappers (sweepOkOff_tc' on SparseSweepOff₀, sparseNodeOk_childOff on childP).
+PORTED + BUILT (lake, no sorry, ready.log lines appended): Othernode/ Rip Rip2 Rip3 Frame Entry Alloc Found Head Refcall
+  Refproc CmpLib Target Half ChooseU Compare CompareProc ChooseT ChooseH ChooseProc InternalA Classify Prune Newlevel
+  InternalB InternalP InternalQ Ret ChildA ChildB ChildC ChildD ChildE ChildF RetC ChildG ChildH ChildI ChildJ ChildL.
+  ALL 108 Othernode files are ported (script) in Sp/Fn/Search/Othernode/; the rest are unbuilt.
+IN FLIGHT at stop: `lake build Track4.Sp.Fn.Search.Othernode.ChildN` (b7.log): ChildK, ChildM, ChildN were compiling.
+  ChildM (orec_proc and later: recoverP, hB1 rewritten with ← NautyStatics_recoverP) and ChildN (oswR = Generic.sweep
+  false (Sparse.Graph.ofGraph ctx), recover -> recoverP, child -> childP) are hand-edited but NOT yet checked; expect
+  small fixes (oc_* lemmas `simp only [ocR, Track4SpSweep.otherChild, ochR, hexNode]` may need hexNodeS/recoverP
+  unfolding; oloop_proc's sweepOkOff_next call now needs `(ctxOf G) rfl` style args: sweepOkOff_next hn0 hn hsw ctx
+  hctx fuel hdone). After fixing, re-run `port_sparse.py --mkfix Track4/Fn/Search/Othernode/<X>.lean`.
+HAND FIXES (recorded with spSearchB's --mkfix in gen/port_sparse_post.py): Refproc (orefproc + hspre : SRefinePre ..,
+  passed to doref_call), ChooseProc (hD : Dispatch.DispatchBundle UA dR dR threaded into ounh_proc/ohint_proc/
+  ochoose_proc and mtc_call' hD; open Track4.Sp.Hx (chooseTarget maketargetcell); omtc_bounds via sparse_targetcell_lt
+  + sp_lab_perm), InternalP (hD into oint_cheap, hD.cheapautom, open Track4.SparseDispatch (NausparseAt)),
+  ChildB (SparseSweepOff₀; SweepOkOff₀.pos' by sparse_sweep_args; SInv.brokenSt takes no ctx/tcLevel), ChildD
+  (childP, Track4SpSweep.SweepOkOff, memory ← NautyStatics_childP before hN), ChildM, ChildN, RetC, ChildP.
+  Script (gen/port_sparse.py, additive): spOtherA HAND_FIXES block (14 modules: open Track4.Search.Firstpath ( ->
+  open Track4.Sp.Search.Firstpath (), HAND_MAINTAINED |= {SweepOff, EmitOff, Othernode.ClassifyPure}.
+CALLER CHANGES TO PROPAGATE (BodyOther.lean): ochoose_proc and oint_cheap now take hD first; orefproc takes hspre
+  (SRefinePre n level st.lab st.ptn st.active nc: from sparseNodeOk as Firstpath Body does).
+NEXT (--deps order after ChildN): Fmseg/Fmproc, Autos, Auto*, LeafAuto*, Leaf721*, LeafCanon, LeafEq, Better*,
+  Canonproc, LeafDispatch, LeafFull/FullA/Full2 (oleaf_first_full, oleaf_full2), PruneProc, BodyOtherPure (HAND:
+  rewrite against Track4SpSweep.node_false_succ, nodeOk_sweepOff, Track4SpEmit.emLawOff, SRest.classify; Hx.classify =
+  Sparse.classify by Hx.classify_eq; visit/target Same bridges as Firstpath BodyPure), BodyOther (body_other_at).
+  Leaf files with dense model (Leaf721P mem=49 leaf=6, AutoProc*, LeafAutoD, LeafFullA): isautom/testcanlab/
+  updatecan via hDB.{isautom,testcanlab,updatecan} (budgets 152/184/152, NausparseAt/HeapS frames, PORT-NOTES kind 2).
+  Address `decide` files ≤ 15 lemmas each (dense LeafAutoB* lesson).
+UNREACHED SITES: table in PORT-NOTES.md section 6 (sparse othernode0 = dense + 0x50; lemma names unchanged in
+  Track4.Sp.Search.Othernode; oseg_a2/a3/kill/t1/t2/t4/i0 built; oseg_ds (ChildI) built; ocl3 (ChildK), oseg_uc,
+  oseg_s656n, oseg_oj476, oseg_ua786, oseg_uad not yet built).
+UPDATE at stop (spOtherA): ChildK and ChildM now BUILD (ChildM needed open Track4.SparseDispatch (NausparseAt)).
+ChildN does NOT build yet (b9.log): 187:2 `Generic.sweep` unknown -> write `Hex.GraphIso.Nauty.Generic.sweep`;
+204:6 "No goals" in osw_done (drop the trailing `conv => lhs; rw [e]` or its last step; sweep_false_some closes it);
+123:6 application type mismatch in overtex_proc (check the childP/recoverP spelling against ChildM's onx_proc/orec
+statements). Already done in ChildN: import EmitOff, sweepOkOff_next (ctxOf G) rfl fuel hd. Re-run --mkfix after.
