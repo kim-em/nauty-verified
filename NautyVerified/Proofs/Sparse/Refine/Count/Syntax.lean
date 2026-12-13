@@ -328,21 +328,12 @@ abbrev innerG (d : Bool) (t1 t2 t3 t4 t5 : Common.AST.ident) (frag : statement) 
     .Sskip)
 
 theorem runD_eq : runD = runG (idOf 716) := rfl
-theorem runN_eq : runN = runG (idOf 750) := rfl
 theorem minD_eq : minD = minG (idOf 718) := rfl
-theorem minN_eq : minN = minG (idOf 752) := rfl
-theorem startsN_eq : startsN = startsD := rfl
 theorem runLoopD_eq : runLoopD = runLoopG (idOf 724) := rfl
-theorem runLoopN_eq : runLoopN = runLoopG (idOf 758) := rfl
 theorem fragLoopD_eq : fragLoopD = fragG true (idOf 723) (runLoopG (idOf 724)) := rfl
-theorem fragLoopN_eq : fragLoopN = fragG false (idOf 757) (runLoopG (idOf 758)) := rfl
 theorem installD_eq : installD =
     .Ssequence (sk (mash (tv id.«w2»))) (.Ssequence (sk (mash (tv id.«v2»)))
       (.Ssequence (sk (innerG true (idOf 721) (idOf 719) (idOf 720) (idOf 722) (idOf 725)
         (fragG true (idOf 723) (runLoopG (idOf 724))))) (sk (.Sset id.«v1» (tv id.«j»))))) := rfl
-theorem installN_eq : installN =
-    .Ssequence (sk (mash (tv id.«w1»))) (.Ssequence (sk (mash (tv id.«v2»)))
-      (sk (innerG false (idOf 755) (idOf 753) (idOf 754) (idOf 756) (idOf 759)
-        (fragG false (idOf 757) (runLoopG (idOf 758)))))) := rfl
 
 end NautyVerified.Proofs.Sparse.Refine.Count

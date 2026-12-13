@@ -70,8 +70,7 @@ abbrev restS : statement :=
             (.Ecast (.Ebinop .Omod (.Etempvar id.«longcode» tlong) (ci 32767 tint) tlong) tint)))
           (.Sreturn none))
         .Sskip))
-      (.Ssequence (.Ssequence (sk (.Sset id.«i» (ci 0 tint))) startLoop)
-        (.Ssequence dist (.Ssequence mainLoop finish))))
+      (.Ssequence dist tail))
 
 theorem body_pro : body = pro restS := rfl
 

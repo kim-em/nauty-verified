@@ -1,6 +1,8 @@
-# Factoring of nausparse.c's `refine_sg` for scripts/factor_clight.py.
+# Factoring of nausparse.c's `refine_sg` (the sgpure wrapper of `refine_sg_pure`) for
+# scripts/factor_clight.py.
 SK = '(.Ssequence .Sskip ?s)'
 MACROS = [
+  ('nvf', ['f', 't'], '(.Efield (.Evar id.«nausparse:nv_sg_arg» (Tstruct id.«nv_sg» noattr)) ?f ?t)'),
   ('sk', ['s'], SK),
   ('tv', ['x'], '(.Etempvar ?x tint)'),
   ('pv', ['x'], '(.Etempvar ?x (tptr tulong))'),
@@ -27,12 +29,8 @@ MACROS = [
    '(.Ederef (.Ebinop .Oadd (.Evar ?arr (tptr tshort)) ?a (tptr tshort)) tshort)'),
 ]
 PIECES = [
-  ('queueLoop', 158), ('startLoop', 194), ('dist', 230), ('distLoop', 271), ('runD', 301),
-  ('minD', 341), ('installD', 444), ('startsD', 475), ('fragLoopD', 569), ('runLoopD', 613),
-  ('mainLoop', 690), ('selectLoop', 708), ('trivial', 776), ('edgeLoopT', 857),
-  ('cellLoopT', 916), ('partLoopT', 944), ('revLoopT', 984), ('fixT', 1019),
-  ('nontrivial', 1083), ('countLoop', 1118), ('edgeLoopN', 1131), ('clearLoop', 1165),
-  ('cellLoopN', 1211), ('runN', 1235), ('minN', 1271), ('installN', 1374), ('startsN', 1404),
-  ('fragLoopN', 1506), ('runLoopN', 1550), ('finish', 1621),
+  ('queueLoop', 158), ('dist', 190), ('startLoop', 216), ('distLoop', 272), ('runD', 302),
+  ('minD', 342), ('installD', 445), ('startsD', 476), ('fragLoopD', 570), ('runLoopD', 614),
+  ('tail', 695), ('callPure', 788), ('copyBack', 793),
 ]
 TOP = 'body'

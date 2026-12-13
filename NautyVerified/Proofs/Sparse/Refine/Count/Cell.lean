@@ -319,10 +319,6 @@ theorem cellD_eq : cellD = cellG true (idOf 716) (idOf 718) (idOf 717)
     (innerG true (idOf 721) (idOf 719) (idOf 720) (idOf 722) (idOf 725)
       (fragG true (idOf 723) (runLoopG (idOf 724)))) := rfl
 
-theorem cellN_eq : cellN = cellG false (idOf 750) (idOf 752) (idOf 751)
-    (innerG false (idOf 755) (idOf 753) (idOf 754) (idOf 756) (idOf 759)
-      (fragG false (idOf 757) (runLoopG (idOf 758)))) := rfl
-
 end NautyVerified.Proofs.Sparse.Refine.Count
 
 namespace NautyVerified.Proofs.Sparse.Refine.Count
@@ -630,21 +626,14 @@ attribute [local instance] NautyEnv.sparse
 
 variable {xi : ExternalCalls}
 
-/-- The count split of one cell, in both passes, computes `splitCounts`. -/
+/-- The count split of one cell of the distance pass computes `splitCounts`. -/
 theorem countPass : CountPass (xi := xi) := by
-  intro d n L G Q le m s S first hok hm hr ht hv hb hc hh hcell hlt hce hkey hv1 hw1 hQ
-  cases d
-  · show Wp xi sge F cellN Q empty_env le m
-    rw [cellN_eq]
-    exact wp_cellG ⟨by unfold TT; decide, by unfold TT; decide, by unfold TT; decide,
-      by unfold TT; decide, by unfold TT; decide, ⟨by decide, by decide, by decide,
-      by decide⟩, by decide, by decide, by decide, ⟨by decide, by decide⟩, by decide,
-      fun x hx => by revert x; decide⟩ hok hm hr ht hv hb hc hh hcell hlt hce hkey hv1 hw1 hQ
-  · show Wp xi sge F cellD Q empty_env le m
-    rw [cellD_eq]
-    exact wp_cellG ⟨by unfold TT; decide, by unfold TT; decide, by unfold TT; decide,
-      by unfold TT; decide, by unfold TT; decide, ⟨by decide, by decide, by decide,
-      by decide⟩, by decide, by decide, by decide, ⟨by decide, by decide⟩, by decide,
-      fun x hx => by revert x; decide⟩ hok hm hr ht hv hb hc hh hcell hlt hce hkey hv1 hw1 hQ
+  intro n L G Q le m s S first hok hm hr ht hv hb hc hh hcell hlt hce hkey hv1 hw1 hQ
+  show Wp xi sge F cellD Q empty_env le m
+  rw [cellD_eq]
+  exact wp_cellG ⟨by unfold TT; decide, by unfold TT; decide, by unfold TT; decide,
+    by unfold TT; decide, by unfold TT; decide, ⟨by decide, by decide, by decide,
+    by decide⟩, by decide, by decide, by decide, ⟨by decide, by decide⟩, by decide,
+    fun x hx => by revert x; decide⟩ hok hm hr ht hv hb hc hh hcell hlt hce hkey hv1 hw1 hQ
 
 end NautyVerified.Proofs.Sparse.Refine.Count

@@ -6,8 +6,8 @@ import NautyVerified.Proofs.Refine.Finish
 
 `*code = CLEANUP(longcode)`, with `CLEANUP(l)` the `int` cast of `l % 077777`:
 `wp_code` writes HexGraphIso's `cleanup l` into `*code`, both at the early
-return (`l` the cell count) and at the end, after
-`longcode = MASH(longcode, *numcells)` (`wp_finish`).
+return (`l` the cell count) and at the end (`l` the code `refine_sg_pure`
+returns, after its final `MASH`).
 -/
 
 namespace NautyVerified.Proofs.Sparse.Refine
@@ -111,23 +111,5 @@ theorem wp_code {f : function} {Q : Post} {le : temp_env} {m : mem} (hok : Ok n 
     harr'.congr fun i hi => by simp [upd, show i = 0 by omega]
   exact hQ m' (hm.setCode hok (Unch.store hst rfl) _ harr) harr (Unch.store hst rfl)
     (Alloc.KeepA.storeArr hk hst) (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ h)
-
-/-- `longcode = MASH(longcode, *numcells); *code = CLEANUP(longcode);` -/
-theorem wp_finish {Q : Post} {le : temp_env} {m : mem} (hok : Ok n L) (hm : Mem m L G t S)
-    (ht : Tmp le L t) (hnc : t.numcells < 2147483648)
-    (hQ : ∀ m', Mem m' L G t S →
-      ArrayAt m' .Mint32 L.bk L.kb (fun _ => .Vint (ir (Hex.GraphIso.Nauty.cleanup
-        (Hex.GraphIso.Nauty.mash t.longcode t.numcells) : Nat))) 1 →
-      Unch m m' (· = L.bk) → Alloc.KeepA m m' → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      Q.normal E0 empty_env (PTree.set id.longcode
-        (.Vlong (lr (Hex.GraphIso.Nauty.mash t.longcode t.numcells : Nat))) le) m') :
-    Wp xi sge F finish Q empty_env le m := by
-  have hml := Refine.mash_lt t.longcode t.numcells
-  wp_step; wp_step; wp_step
-  refine wp_mashAny ht.longcode (eval_nc hm ht) rfl hnc ?_
-  simp only [E0_append]
-  wp_step; wp_step
-  exact wp_code hok hm (by rw [temps_gso _ _ (by decide)]; exact ht.code) (temps_gss _ _ _)
-    (by omega) hQ
 
 end NautyVerified.Proofs.Sparse.Refine

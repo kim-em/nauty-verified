@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Refine.MainLoop
+import NautyVerified.Proofs.Sparse.Refine.Select
 
 /-!
 # The distance pass's cell loop
@@ -138,7 +138,7 @@ theorem wp_distLoop (hC : CountPass (xi := xi)) {Q : Post} {le : temp_env} {m : 
           have hq := perm_bound' hds.valid (show q < n by omega)
           rw [hds.hits]; have := hd _ hq; omega
         have hcs := hds.valid.counts first true hcell.1 hcell.2.2 hkey
-        refine hC true hok hm hr (ht2.set (x := id.«w1») _ (by decide)) hds.valid hb hc hh hcell.1 hlt
+        refine hC hok hm hr (ht2.set (x := id.«w1») _ (by decide)) hds.valid hb hc hh hcell.1 hlt
           hcell.2.2 hkey (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hv1)
           (by rw [temps_gss]; rfl) ?_
         intro le3 m3 S3 ha hw3 _ _ _ _ _ hv13
