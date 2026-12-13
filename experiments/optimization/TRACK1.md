@@ -1344,7 +1344,7 @@ the bytes are preserved, because they must be defined (`Byte`) to form event val
   the input side needs chunks anyway.
 
 The trusted provider shrinks to byte copying over read(2)/write(2): no parsing, no formatting,
-about 40 lines (prototype in `.lake/ioc/chunk_provider.c`). It still buffers both directions:
+about 40 lines (prototype in `io-proto/chunk_provider.c`). It still buffers both directions:
 - A syscall per 7-byte chunk would be about 14 M read(2) and 16 M write(2) calls per corpus
   pass, which costs seconds.
 - On the input side, the event rule forces this. On the output side, the verified program could
@@ -1363,7 +1363,7 @@ harness:
   at most 7 bytes. It needs no flush and no change to `main`, and it can be called from the
   search without touching any search spec's frame.
 
-The prototype of this layer (`.lake/ioc/nv_layer2.c`, compiled here by ccomp -O without
+The prototype of this layer (`io-proto/nv_layer2.c`, compiled here by ccomp -O without
 inlining or tail calls, standing in for CompCert4Lean with the trio) produces identical output
 on all 149 instances of both programs. Total cycles in G (3 rounds):
 
