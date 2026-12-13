@@ -21,7 +21,7 @@ Scratch per agent via `lead/mkscratch2.sh <name>` (`SEED=<other scratch>` reuses
 At most 6 agents; every brief keeps the no-pgrep/pkill rule (`pkill -f` matches every session on
 the machine), own-PID/marker waits, scratch under ~/track4-scratch, and the kstep tips.
 Waits must be bounded (`end=$((SECONDS+N)); until grep -q '^EXIT' log || [ $SECONDS -ge $end ]; do sleep 10; done`)
-and the sentinel must start a line: `cmd > log 2>&1; echo; echo "EXIT $?" >> log` (an EXIT appended after a
+and the sentinel must start a line: `cmd > log 2>&1; rc=$?; echo >> log; echo "EXIT $rc" >> log` (capture `$?` first: after a bare `echo` it is 0) (an EXIT appended after a
 partial line once left six unbounded `until grep -q '^EXIT'` loops waiting forever; main stopped them).
 
 **Interface changes made (allowed by main: Statement.lean, the sparse end-to-end statement and
