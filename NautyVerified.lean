@@ -202,8 +202,9 @@ import NautyVerified.Proofs.Harness.Spec
 import NautyVerified.Proofs.Search.Node.Firstpathnode
 import NautyVerified.Proofs.Search.Node.Othernode
 import NautyVerified.Proofs.Search.Node.Env
-import NautyVerified.Proofs.Harness.IO
 import NautyVerified.Proofs.Harness.Syntax
+import NautyVerified.Proofs.Harness.IOEnv
+import NautyVerified.Proofs.Harness.Rd
 import NautyVerified.Proofs.Search.Ops
 import NautyVerified.Proofs.Search.Node.Fields
 import NautyVerified.Proofs.Search.Node.Tc

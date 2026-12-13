@@ -132,15 +132,16 @@ theorem searchEv_inRunS {ob : ident} : ∀ {t : List event}, (∀ e ∈ t, OutEv
     ∀ σ, ∃ σ', inRunS σ (show trace from t) = some σ'
   | [], _, σ => ⟨σ, rfl⟩
   | e :: t, h, σ => by
-    have h1 : ∃ σ1, inRunS σ [e] = some σ1 := by
+    have h1 : ∃ σ1, IO.inStepS σ e = some σ1 := by
       rcases h e List.mem_cons_self with ⟨id, ofs, rfl⟩ | ho
-      · exact ⟨σ, by simp [IO.inRunS, IO.inStepS, Statement.inStep]⟩
-      · obtain ⟨σ1, h1, -⟩ := OutOnly.inRunS (t := [e]) ho σ
+      · exact ⟨σ, by simp [IO.inStepS, Statement.inStep]⟩
+      · obtain ⟨σ1, h1, -⟩ := IO.inStepS_outOnly (ho e (List.mem_singleton_self e)) σ
         exact ⟨σ1, h1⟩
     obtain ⟨σ1, h1⟩ := h1
     obtain ⟨σ2, h2⟩ := searchEv_inRunS (t := t) (fun e he => h e (List.mem_cons_of_mem _ he)) σ1
     refine ⟨σ2, ?_⟩
-    rw [show (show trace from e :: t) = [e] ++ t from rfl, IO.inRunS_append, h1]
+    show List.foldlM IO.inStepS σ (e :: t) = _
+    rw [List.foldlM_cons, h1]
     exact h2
 
 theorem searchEv_sysOK {ib ob : ident} {t : trace} (h : ∀ e ∈ (show List event from t), OutEv ob e) :
@@ -239,6 +240,222 @@ theorem expected_eq {n k : Nat} (G : Colored n k) :
     Statement.expected G = autosWords G ++ outWords G := by
   simp only [Statement.expected, autosWords, outWords, List.append_assoc]
 
-MAIN_PLACEHOLDER
+/-- The post of `mainSpecB` from the input read (`RdAt`) and what the search
+and output emit. -/
+theorem mainPost_of {n k : Nat} (G : Colored n k) (cs : List (List Nat)) {t0 t2 : trace}
+    {pos len : Nat} {rem : List Nat}
+    (hR : RdAt dense.id.nv_inbuf ⟨Statement.Cells.none, cs⟩ t0 pos len rem)
+    (hw : NautyVerified.Proofs.Search.Emits t2 (Statement.expected G)) {T : trace}
+    (hT : T = t0 ++ t2) (m₀ m' : mem) :
+    (Statement.mainSpecB dense.id.nv_inbuf dense.id.nv_outbuf G cs).post [] m₀ T (.Vint (ir 0)) m' := by
+  subst hT
+  obtain ⟨σ, hσ, hok, hin, -⟩ := hR
+  obtain ⟨hev, he⟩ := hw
+  refine ⟨rfl, ?_, ?_, ?_⟩
+  · obtain ⟨σ2, h2⟩ := searchEv_inRunS (ob := dense.id.nv_outbuf) hev σ
+    exact ⟨σ2, by rw [IO.inRunS_append, hσ]; exact h2⟩
+  · exact IO.SysOK.append (sysOK_of_in hok hin) (searchEv_sysOK (ob := dense.id.nv_outbuf) hev)
+  · have h := (IO.emits_neutral (neutral_of_in (by decide) hok hin) []).append he
+    rw [h.writes, IO.render_eq]
+    rfl
+
+set_option maxRecDepth 100000 in
+theorem main_satisfies {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (ins : List Int)
+    (s : List Nat) (cs : List (List Nat)) (hins : Statement.Encodes G ins)
+    (hs : Statement.InputText ins s) (hc : Statement.Chunks s cs) (hn0 : 0 < n)
+    (hmax : n ≤ Statement.maxN) (hkmax : k ≤ Statement.maxN)
+    (hgens : gensWords gens n = autosWords G)
+    (hdn : ∀ bg bl bp bo bst bc, Satisfies Statement.xi ge (.Internal dense.fn.densenauty)
+      (densenautySpec G gens bg bl bp bo bst bc)) :
+    Satisfies Statement.xi ge (.Internal dense.fn.main)
+      (Statement.mainSpecB dense.id.nv_inbuf dense.id.nv_outbuf G cs) := by
+  refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bst, e = envOf bst ∧
+    le = create_undef_temps dense.fn.main.fn_temps ∧ Genv.init_mem Init.prog = some m₀ ∧
+    Since m₀ m ∧ ¬ Mem.valid_block m₀ bst ∧ Mem.valid_block m bst ∧
+    Mem.range_perm m bst (zOfInt 0) (zOfInt 88) .Cur .Freeable) ?_ ?_
+  · rintro args m ⟨rfl, hm⟩
+    have hsz : Cfrontend.Ctypes.sizeof ge.genv_cenv (Cfrontend.Ctypes.Tstruct dense.id.«_1024» Cfrontend.Ctypes.noattr) =
+        zOfInt 88 := rfl
+    have hal : Mem.alloc m (zOfInt 0) (zOfInt 88) =
+        ((Mem.alloc m (zOfInt 0) (zOfInt 88)).1, (Mem.alloc m (zOfInt 0) (zOfInt 88)).2) := rfl
+    generalize (Mem.alloc m (zOfInt 0) (zOfInt 88)).1 = m1 at hal
+    generalize (Mem.alloc m (zOfInt 0) (zOfInt 88)).2 = b at hal
+    have hfresh : ¬ Mem.valid_block m b := Mem.fresh_block_alloc _ _ _ _ _ hal
+    refine ⟨envOf b, _, m1, ⟨?_, ?_, ?_, .cons _ _ _ _ _ _ _ _ _ hal (.nil _ _), rfl⟩,
+      b, rfl, rfl, hm, ⟨(Alloc.Unch.alloc hal).mono fun z hz => hz ▸ hfresh,
+        fun z hz => Mem.valid_block_alloc _ _ _ _ _ hal _ hz⟩, hfresh,
+      Mem.valid_new_block _ _ _ _ _ hal, fun o ho => Mem.perm_alloc_2 _ _ _ _ _ hal o .Cur ho⟩
+    · exact Nextelement.norepet_of_nodup (by decide)
+    · exact .nil _
+    · exact Nextelement.disjoint_of (by decide)
+  · rintro args m₀ ⟨rfl, hm⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨bst, rfl, rfl, hm₀, hS, hnb, hvb, hfree⟩
+    rw [dense.fn.main.fn_body_eq, body_eq]
+    obtain ⟨hC0, rEnd, hCall⟩ := IO.consumes_of_input dense.id.nv_inbuf hs hc
+    obtain ⟨es, rfl, hnd, hrev, hloop, hadj⟩ := hins
+    have hmax : n ≤ 65536 := hmax
+    have hk : k < 2147483648 := by have : k ≤ 65536 := hkmax; omega
+    have hne := length_edges_lt es hnd hloop hrev hmax
+    have hN : n < 2147483648 := by omega
+    have hE : ∀ x, x ≠ dense.id.stats → PTree.get x (envOf bst) = none := fun x hx => by
+      rw [PTree.gso _ _ hx]; rfl
+    have hins : [(n : Int)] ++ (List.finRange n).map (fun v => ((G.coloring.cells.get v).val : Int)) ++
+        [(es.length : Int)] ++ es.flatMap (fun e => [(e.1.val : Int), (e.2.val : Int)]) =
+        (n : Int) :: ((colours G).map (fun c : Nat => (c : Int)) ++ [(es.length : Int)] ++
+          edgeIns es es.length) := by
+      simp [colours, edgeIns, List.map_map, Function.comp_def]
+    rw [hins] at hCall
+    obtain ⟨r1, hCn, hCrest⟩ := hCall
+    apply wp_seq; apply wp_seq; apply wp_seq; apply wp_seq; apply wp_skip
+    simp only [seqPost, Post.after, E0_append]
+    refine wp_readG ioDense (idOf 703) (hE _ (by decide)) (pos := 0) (len := 0) (lo := 0)
+      (by rw [packSt_zero]; rfl) (by decide) hC0 hCn fun t0 σ' pos' len' hr hok hin hc' => ?_
+    have hR0 : RdAt dense.id.nv_inbuf ⟨Statement.Cells.none, cs⟩ t0 pos' len' r1 :=
+      ⟨σ', hr, hok, hin, hc'⟩
+    obtain ⟨hp0, hl0⟩ := hR0.bound
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gss]
+    simp only [seqPost, Post.after, E0_append, append_E0]
+    apply wp_seq; apply wp_seq; apply wp_skip
+    simp only [seqPost, Post.after, E0_append]
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, cop]
+    rw [repr_unsigned_packSt _ hp0 hl0]
+    simp only [E0_append]
+    apply wp_seq; apply wp_seq; apply wp_skip
+    simp only [seqPost, Post.after, E0_append]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, cop]
+    rw [show Lib.Integers.Int.repr (zOfInt 0) = ir 0 from rfl,
+      ir_lt (a := 0) (b := (n : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    rw [ite_eq_right (by simp; omega)]
+    apply wp_skip
+    simp only [E0_append]
+    let le0 := PTree.set dense.id.n (.Vint (ir (n : Int)))
+      (PTree.set dense.id.st (.Vlong (packSt pos' len' (lo32 (n : Int))))
+      (PTree.set (idOf 703) (.Vlong (packSt pos' len' (lo32 (n : Int))))
+      (create_undef_temps dense.fn.main.fn_temps)))
+    have hn : PTree.get dense.id.n le0 = some (.Vint (ir (n : Int))) := temps_gss _ _ _
+    have hst0 : PTree.get dense.id.st le0 = some (.Vlong (packSt pos' len' (lo32 (n : Int)))) := by
+      simp only [le0]; rw [temps_gso _ _ (by decide), temps_gss]
+    show Wp _ _ _ _ _ _ le0 _
+    apply wp_seq; apply wp_seq; apply wp_skip
+    simp only [seqPost, Post.after, E0_append]
+    apply wp_set_eval
+    rw [show Exec.evalExpr ge (envOf bst) le0 m
+      (.Ebinop .Oadd (.Ebinop .Oshr (.Ebinop .Osub (tv dense.id.n) (ci 1 tint) tint) (ci 6 tint) tint)
+        (ci 1 tint) tint) = some (.Vint (ir (wordsOf n : Int))) by
+      simp only [Exec.evalExpr, hn, typeof, cop]
+      rw [show Lib.Integers.Int.repr (zOfInt 1) = ir 1 from rfl,
+        show Lib.Integers.Int.repr (zOfInt 6) = ir 6 from rfl,
+        show Int.ltu (ir 6) Int.iwordsize = true from rfl, ite_eq_left (rfl : true = true), ir_sub,
+        ir_shr6 ⟨by omega, by omega⟩]
+      simp only [cop, ir_add]
+      congr 3
+      simp only [wordsOf, Statement.setwordsNeeded]
+      omega]
+    simp only [E0_append]
+    have hMw : wordsOf n < 2147483648 := by simp only [wordsOf, Statement.setwordsNeeded]; omega
+    have hMN := wordsOf_mul hmax
+    have hza : PTree.get dense.id.nauty_zalloc (envOf bst) = none := hE _ (by decide)
+    have h4 : n * 4 < 2 ^ 62 := by omega
+    have h8 : wordsOf n * n * 8 < 2 ^ 62 := by omega
+    have hp4 : 0 < n * 4 := by omega
+    have hM0 : 0 < wordsOf n := by simp only [wordsOf, Statement.setwordsNeeded]; omega
+    have hp8 : 0 < wordsOf n * n * 8 := Nat.mul_pos (Nat.mul_pos hM0 hn0) (by decide)
+    refine wp_zaSet (idOf 705) dense.id.colour hza
+      (eval_size4 hN (by rw [temps_gso _ _ (by decide)]; exact hn)) h4 fun b1 m1 f1 z1 => ?_
+    refine wp_zaSet (idOf 706) dense.id.lab hza
+      (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
+      fun b2 m2 f2 z2 => ?_
+    refine wp_zaSet (idOf 707) dense.id.ptn hza
+      (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
+      fun b3 m3 f3 z3 => ?_
+    refine wp_zaSet (idOf 708) dense.id.orbits hza
+      (eval_size4 hN (by simp (config := {decide := true}) only [temps_gso]; exact hn)) h4
+      fun b4 m4 f4 z4 => ?_
+    refine wp_zaSet (idOf 709) dense.id.g hza
+      (eval_size8 hN hMw (by simp (config := {decide := true}) only [temps_gso]; exact hn)
+        (by simp (config := {decide := true}) only [temps_gso, temps_gss])) h8
+      fun b5 m5 f5 z5 => ?_
+    refine wp_zaSet (idOf 710) dense.id.canong hza
+      (eval_size8 hN hMw (by simp (config := {decide := true}) only [temps_gso]; exact hn)
+        (by simp (config := {decide := true}) only [temps_gso, temps_gss])) h8
+      fun b6 m6 f6 z6 => ?_
+    obtain ⟨S1, n1⟩ := hS.fresh f1
+    obtain ⟨S2, n2⟩ := S1.fresh f2
+    obtain ⟨S3, n3⟩ := S2.fresh f3
+    obtain ⟨S4, n4⟩ := S3.fresh f4
+    obtain ⟨S5, n5⟩ := S4.fresh f5
+    obtain ⟨S6, n6⟩ := S5.fresh f6
+    have v1 := f1.valid hp4
+    have v2 := f2.valid hp4
+    have v3 := f3.valid hp4
+    have v4 := f4.valid hp4
+    have v5 := f5.valid hp8
+    have v6 := f6.valid hp8
+    have g2 := f2.grow
+    have g3 := f3.grow
+    have g4 := f4.grow
+    have g5 := f5.grow
+    have g6 := f6.grow
+    have vs0 := f1.grow _ hvb
+    have d01 := f1.ne hvb
+    have d02 := f2.ne vs0
+    have d03 := f3.ne (g2 _ vs0)
+    have d04 := f4.ne (g3 _ (g2 _ vs0))
+    have d05 := f5.ne (g4 _ (g3 _ (g2 _ vs0)))
+    have d06 := f6.ne (g5 _ (g4 _ (g3 _ (g2 _ vs0))))
+    have d12 := f2.ne v1
+    have d13 := f3.ne (g2 _ v1)
+    have d14 := f4.ne (g3 _ (g2 _ v1))
+    have d15 := f5.ne (g4 _ (g3 _ (g2 _ v1)))
+    have d16 := f6.ne (g5 _ (g4 _ (g3 _ (g2 _ v1))))
+    have d23 := f3.ne v2
+    have d24 := f4.ne (g3 _ v2)
+    have d25 := f5.ne (g4 _ (g3 _ v2))
+    have d26 := f6.ne (g5 _ (g4 _ (g3 _ v2)))
+    have d34 := f4.ne v3
+    have d35 := f5.ne (g4 _ v3)
+    have d36 := f6.ne (g5 _ (g4 _ v3))
+    have d45 := f5.ne v4
+    have d46 := f6.ne (g5 _ v4)
+    have d56 := f6.ne v5
+    have a1 := ((((f1.ints z1 h4).unch f2.unch d12).unch f3.unch d13).unch f4.unch d14).unch f5.unch d15
+      |>.unch f6.unch d16
+    have a2 := (((f2.ints z2 h4).unch f3.unch d23).unch f4.unch d24).unch f5.unch d25
+      |>.unch f6.unch d26
+    have a3 := ((f3.ints z3 h4).unch f4.unch d34).unch f5.unch d35 |>.unch f6.unch d36
+    have a4 := ((f4.ints z4 h4).unch f5.unch d45).unch f6.unch d46
+    have a5 := (f5.longs (N := wordsOf n * n) z5 h8).unch f6.unch d56
+    have a6 := f6.longs (N := wordsOf n * n) z6 h8
+    have hfree6 := Unch.range_perm f6.unch d06 <| Unch.range_perm f5.unch d05 <|
+      Unch.range_perm f4.unch d04 <| Unch.range_perm f3.unch d03 <| Unch.range_perm f2.unch d02 <|
+      Unch.range_perm f1.unch d01 hfree
+    refine wp_phases G gens es hne hadj hn0 hmax hk (resultFacts G hN) (hdn _ _ _ _ _ _) hm₀ S6.1 S6.2 ?_ ?_ hfree6
+      (by simp (config := {decide := true}) only [temps_gso]; exact hn)
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gso, temps_gss])
+      (by simp (config := {decide := true}) only [temps_gss])
+      a1 a2 a3 a4 a5 a6
+      (by simp (config := {decide := true}) only [temps_gso]; exact hst0) (lo32_lt _) hR0 hCrest ?_
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
+      exact ⟨⟨hnb, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ vs0))))⟩, ⟨n1, g6 _ (g5 _ (g4 _ (g3 _ (g2 _ v1))))⟩,
+        ⟨n2, g6 _ (g5 _ (g4 _ (g3 _ v2)))⟩, ⟨n3, g6 _ (g5 _ (g4 _ v3))⟩, ⟨n4, g6 _ (g5 _ v4)⟩,
+        ⟨n5, g6 _ v5⟩, ⟨n6, v6⟩⟩
+    · simp only [List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
+        forall_eq, List.Pairwise.nil, and_true]
+      exact ⟨⟨d01, d02, d03, d04, d05, d06⟩, ⟨d12, d13, d14, d15, d16⟩, ⟨d23, d24, d25, d26⟩,
+        ⟨d34, d35, d36⟩, ⟨d45, d46⟩, d56, fun _ h => h.elim⟩
+    · intro t1 t2 m' hr hw
+      obtain ⟨p1, l1, hr1⟩ := hr
+      rw [hgens, ← expected_eq] at hw
+      show (Statement.mainSpecB _ _ G cs).post [] m₀ _ _ m'
+      exact mainPost_of G cs hr1 hw (by simp only [append_E0, E0_append, trace_append_assoc]) _ _
 
 end NautyVerified.Proofs.Harness
