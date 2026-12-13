@@ -4,7 +4,7 @@ import NautyVerified.Proofs.RefineCells.Entry
 # `refine_cells` satisfies its specification
 
 `refineCells_body`: from the entry state of `pre_entry`'s `Start`, the body loads
-the struct's fields, runs the cells loop (`wp_cells`), stores `hint` and `maxpos`
+the struct's fields, sets `prev = 0`, runs the walk over the cell list (`wp_cells`), stores `hint` and `maxpos`
 back and returns `longcode`, certifying the call.
 
 `refineCells_satisfies`: the function satisfies `funSpecB`, which is `funSpec`
@@ -172,10 +172,16 @@ theorem refineCells_body {Q : Post} {C : Ctx} {s sF : St} (hS : Start C s sF)
   fldset lf_hint (by rw [loadv_fofs (by decide)]; exact hS.hint)
   fldset lf_maxpos (by rw [loadv_fofs (by decide)]; exact hS.maxpos)
   fldset lf_longcode hS.f14
+  -- prev = 0
+  apply wp_seq; simp only [seqPost, Post.after]
+  apply wp_seq; simp only [seqPost, Post.after]
+  apply wp_skip; simp only [E0_append]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, E0_append]
   apply wp_seq; simp only [seqPost, Post.after]
   refine wp_cells (C := C) (s := s) (sF := sF) ⟨by tget, by tget, by tget, by tget, by tget, by tget,
     by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget, by tget⟩ hS.memOk hS.dims
-    ⟨by tget, by tget, by tget⟩ hS.inv hS.lev hS.cells ?_
+    ⟨by tget, by tget, by tget⟩ hS.inv hS.lev (by tget; rfl) hS.cells ?_
   intro le' m' hF hM hT
   have hv1 := valid_access_agrees hM.agrees hS.wr92
   obtain ⟨m1, hst1⟩ := Mem.valid_access_store m' .Mint32 C.bs (zOfInt 92) (.Vint (ir sF.hint)) hv1

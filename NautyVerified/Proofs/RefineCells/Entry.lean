@@ -232,7 +232,7 @@ structure Start (C : Ctx) (s sF : St) : Prop where
   dims : Dims C.P
   inv : Inv C.P s
   lev : InInt C.P.level
-  cells : RefineCells.cells C.P C.P.n 0 s = some sF
+  cells : RefineCells.cells C.P (C.P.n + 1) 0 0 s = some sF
   f0 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 0)) = some (.Vptr C.bg C.og)
   f1 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 8)) = some (.Vptr C.blab C.olab)
   f2 : Mem.loadv .Mint64 C.m0 (.Vptr C.bs (fofs 16)) = some (.Vptr C.bptn C.optn)
@@ -459,7 +459,8 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : RefineCells.Pre args m₀)
   case dims =>
     exact ⟨hn0, hnm, hm31, hwn0, hwin⟩
   case inv =>
-    exact ⟨fun j => intAt_inInt (bytes_lt_of xs2) j, hlast, hlab, hcode⟩
+    exact ⟨fun j => intAt_inInt (bytes_lt_of xs2) j, hlast, hlab, hcode,
+      fun j => intAt_inInt (bytes_lt_of xs4) j⟩
   case lev =>
     show InInt (intOfZ (Int.signed lvl))
     rw [intOfZ_Int_signed]
