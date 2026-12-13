@@ -558,7 +558,7 @@ theorem wp_nodeVisitG {D : DispatchC ge O} {n : Nat} {f : function} {Q : Post} {
   have hRS : (D.refineSpec G gl S.bg S.gofs S.bl S.lofs st.lab S.bp S.pofs st.ptn level bnc
       Ptrofs.zero numcells S.bWP Ptrofs.zero S.bA Ptrofs.zero st.active bk Ptrofs.zero S.M).pre
       (Doref.refArgs L n) m := by
-    refine ⟨rfl, ⟨h.work.disp, h.tables.disp, h.tables.env, hn0, hnl, h.M1, h.Mlt, h.nM⟩,
+    refine ⟨rfl, ⟨h.work.disp, h.tables.disp, h.tables.env, hn0, h.nlt', h.M1, h.Mlt, h.nM⟩,
       h.arrays.graph, h.graphOk, h.arrays.lab, h.arrays.ptn, hnc, ⟨wv, hwv⟩, ⟨aw, haw, hawr⟩,
       ⟨kv, hkv⟩, ?_, ?_, hncn, by omega, hsep, hact,
       Dispatch.perm_range_of_surj hI.labSize hI.labSurj⟩

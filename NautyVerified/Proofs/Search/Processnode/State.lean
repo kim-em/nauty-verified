@@ -632,7 +632,7 @@ theorem PAt.sepGC (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S 
 /-- What a call of one of `D`'s procedures needs of the state around it. -/
 theorem _root_.NautyVerified.Proofs.Search.SearchAtG.ctx {D : DispatchRep ge O} {gl : D.GLoc} {cl : D.CLoc} {pre : Bool} (h : SearchAtG D m S gl cl G st pre nsp) :
     D.Ctx m n S.M :=
-  ⟨h.work.disp, h.tables.disp, h.tables.env, h.n0, h.nlt, h.M1, h.Mlt, h.nM⟩
+  ⟨h.work.disp, h.tables.disp, h.tables.env, h.n0, h.nlt', h.M1, h.Mlt, h.nM⟩
 
 end Generic
 

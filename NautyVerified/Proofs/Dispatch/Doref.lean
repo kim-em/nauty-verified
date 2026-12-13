@@ -49,7 +49,7 @@ theorem refinePre_unch {n : Nat} {G : O.Gr n} {gl : R.GLoc} {bg : block} {gofs :
     fun z hz hWz => (hW z hWz).1 hz
   refine ⟨hargs, ⟨hwk.1, R.tables_unch hc.tables hu fun z hz _ hWz => (hW z hWz).2.1 hz,
     hc.etables.unch hu (fun hWz => (hW _ hWz).2.2.2.1 rfl) (fun hWz => (hW _ hWz).2.2.2.2.1 rfl)
-      (fun hWz => (hW _ hWz).2.2.2.2.2 rfl), hc.n0, hc.nlt, hc.M1, hc.Mlt, hc.nM⟩,
+      (fun hWz => (hW _ hWz).2.2.2.2.2 rfl), hc.n0, hc.nlt', hc.M1, hc.Mlt, hc.nM⟩,
     R.graph_unch hg hu (fun z hz => nA z (List.mem_append_left _ hz)), hgo, hl.unch hu (nA bl (by simp)),
     hp.unch hu (nA bp (by simp)), hnc.unch hu (nA bn (by simp)),
     ⟨v, hcnt.unch hu (nA bc (by simp))⟩, ⟨aw, ha.unch hu (nA ba (by simp)), har⟩,

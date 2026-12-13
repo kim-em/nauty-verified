@@ -394,10 +394,15 @@ structure SearchAt {n : Nat} (m : mem) (S : SLoc) (ctx : Ctx n) (st : Search n) 
   distinct : S.blocks.Pairwise (· ≠ ·)
   inv : SInv st
   n0 : 0 < n
-  nlt : n < 1073741824
+  /-- Dense `refine` computes `2 * n + 2` in `int`. -/
+  nlt' : n < 1073741823
   nM : n ≤ 64 * S.M
   M1 : 0 < S.M
   Mlt : S.M < 33554432
+
+theorem SearchAt.nlt {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Search n} {pre nsp : Bool}
+    (h : SearchAt m S ctx st pre nsp) : n < 1073741824 := by
+  have := h.nlt'; omega
 
 /-! ### The search state for any dispatch representation
 
@@ -656,10 +661,16 @@ structure SearchAtG {n : Nat} (m : mem) (S : SLoc) (gl : D.GLoc) (cl : D.CLoc) (
   inv : SInvG O G st
   graphOk : O.GraphOk G
   n0 : 0 < n
-  nlt : n < 1073741824
+  /-- Dense `refine` computes `2 * n + 2` in `int`. -/
+  nlt' : n < 1073741823
   nM : n ≤ 64 * S.M
   M1 : 0 < S.M
   Mlt : S.M < 33554432
+
+theorem SearchAtG.nlt {n : Nat} {m : mem} {S : SLoc} {gl : D.GLoc} {cl : D.CLoc} {G : O.Gr n}
+    {st : SearchState n (O.Canon n)} {pre nsp : Bool} (h : SearchAtG D m S gl cl G st pre nsp) :
+    n < 1073741824 := by
+  have := h.nlt'; omega
 
 end Generic
 
@@ -875,7 +886,7 @@ theorem SearchAt.toG {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Search n
       distinct := SLoc.distinctG h.distinct
       inv := { h.inv with canong := h.inv.canongSize }
       graphOk := trivial
-      n0 := h.n0, nlt := h.nlt, nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
+      n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
 
 /-- The generic search state at `denseRep` as the dense one, given the graph's
 words `S.gw` (`SearchAt.gw`). -/
@@ -898,7 +909,7 @@ theorem SearchAtG.dense {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Searc
         h.tables.disp.2⟩
       distinct := SLoc.distinct_ofG h.distinct
       inv := { h.inv with canongSize := h.inv.canong }
-      n0 := h.n0, nlt := h.nlt, nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
+      n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
 
 end Dense
 

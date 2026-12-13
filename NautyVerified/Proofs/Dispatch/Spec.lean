@@ -255,10 +255,14 @@ structure Ctx (m : mem) (n M : Nat) : Prop where
   tables : R.Tables m
   etables : ETables m
   n0 : 0 < n
-  nlt : n < 1073741824
+  /-- Dense `refine` computes `2 * n + 2` in `int`. -/
+  nlt' : n < 1073741823
   M1 : 0 < M
   Mlt : M < 33554432
   nM : n ≤ 64 * M
+
+theorem Ctx.nlt {m : mem} {n M : Nat} (h : R.Ctx m n M) : n < 1073741824 := by
+  have := h.nlt'; omega
 
 /-- A procedure's call, besides writing the blocks `out`: it may change its
 written globals, its scratch blocks in use and new blocks; afterwards its

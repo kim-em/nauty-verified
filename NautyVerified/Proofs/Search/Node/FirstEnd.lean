@@ -64,7 +64,7 @@ theorem SearchAt.storeLow {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n} 
       tables := h.tables.unch hu (by sep_all hd)
       distinct := hd
       inv := { h.inv with }
-      n0 := h.n0, nlt := h.nlt, nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
+      n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
 
 /-- `t718 = stats->grpsize1 * index; stats->grpsize1 = t718;` and the
 normalisation `if (t718 >= 1e10) { grpsize1 /= 1e10; grpsize2 += 10; }`. -/

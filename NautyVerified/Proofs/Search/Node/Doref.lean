@@ -164,7 +164,7 @@ theorem wp_nodeDoref {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       ba := S.bA, aofs := Ptrofs.zero, bk := bk, kofs := Ptrofs.zero, bW := bW', capW := cW,
       bS := bS', capS := cS, bB := bB', capB := cB, level := level, M := S.M }
   have hp : Refine.PreOk n L := ⟨hdist, h.n0, h.nM, h.M1, h.Mlt,
-    show level < 2147483648 by have := h.nlt; omega, h.nlt⟩
+    show level < 2147483648 by have := h.nlt; omega, h.nlt'⟩
   obtain ⟨aw, haw, hawr⟩ := h.arrays.active
   have hmem : Refine.Mem m L ctx (Refine.initSt st.lab st.ptn st.active numcells) aw :=
     { graph := h.arrays.graph
