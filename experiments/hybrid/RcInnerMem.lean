@@ -88,4 +88,73 @@ theorem holds_self (m : DataMem) : ∀ (shapes : List (BitVec 64 × Nat)), (∀ 
       | some v => rfl
     · exact holds_self m xs (fun y hy => hm y (List.mem_cons_of_mem _ hy)) a
 
+/-! ## The varying fields -/
+
+/-- The inner structs' varying fields: cells `wlo .. longcode` `[A + 300, A + 328)`, triv
+    `split1 .. longcode` `[A + 396, A + 416)`. -/
+def Lay.Vary (L : Lay) (a : BitVec 64) : Prop := Inside (L.A + 300#64) 28 a ∨ Inside (L.A + 396#64) 20 a
+
+/-- What the main loop writes, finely: the model regions, the slot and the varying fields. -/
+def Lay.LoopV (L : Lay) (a : BitVec 64) : Prop := L.In [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] a ∨ L.Vary a
+
+theorem inside_struct (A : BitVec 64) (b L o j : Nat) (h1 : b ≤ o) (h2 : o + j < b + L) (h3 : b + L < 2 ^ 63) :
+    Inside (A + BitVec.ofNat 64 b) L (A + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
+  unfold Inside
+  rw [show A + BitVec.ofNat 64 o + BitVec.ofNat 64 j - (A + BitVec.ofNat 64 b) = BitVec.ofNat 64 (o + j - b) by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega, BitVec.toNat_ofNat]
+  omega
+
+theorem not_inside_struct (A : BitVec 64) (b L o w j : Nat) (h : o + w ≤ b ∨ b + L ≤ o) (hj : j < w)
+    (h3 : b + L < 2 ^ 63) (h4 : o + w < 2 ^ 63) :
+    ¬ Inside (A + BitVec.ofNat 64 b) L (A + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
+  unfold Inside
+  rw [show A + BitVec.ofNat 64 o + BitVec.ofNat 64 j - (A + BitVec.ofNat 64 b) =
+      BitVec.ofNat 64 (o + j + (2 ^ 64 - b)) by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega, BitVec.toNat_ofNat]
+  omega
+
+theorem Frame.loopV {L : Lay} {m m' : DataMem} (h : Frame L.LoopV m m') : Frame L.Loop m m' :=
+  h.mono fun a ha => by
+    rcases ha with ha | ha | ha
+    · exact .inl ha
+    · exact .inr (by
+        have := ha; unfold Inside at this
+        unfold Lay.Inner Inside
+        have e : a - (L.A + 216#64) = (a - (L.A + 300#64)) + 84#64 := by bv_omega
+        rw [e]; bv_omega)
+    · exact .inr (by
+        have := ha; unfold Inside at this
+        unfold Lay.Inner Inside
+        have e : a - (L.A + 216#64) = (a - (L.A + 396#64)) + 180#64 := by bv_omega
+        rw [e]; bv_omega)
+
+theorem frame_triv_vary (L : Lay) (m : DataMem) (x y z : Int) :
+    Frame L.LoopV m (Mem.storeInt (Mem.storeInt (Mem.storeInt m (L.A + 396#64) 4 x) (L.A + 400#64) 4 y)
+      (L.A + 408#64) 8 z) := by
+  kframe
+  all_goals exact fun j hj => .inr (.inr (inside_struct _ 396 20 _ j (by omega) (by omega) (by omega)))
+
+theorem frame_cells_vary (L : Lay) (m : DataMem) (a b c d e : Int) :
+    Frame L.LoopV m (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m
+      (L.A + 300#64) 4 a) (L.A + 304#64) 4 b) (L.A + 308#64) 4 c) (L.A + 312#64) 4 d) (L.A + 320#64) 8 e) := by
+  kframe
+  all_goals exact fun j hj => .inr (.inl (inside_struct _ 300 28 _ j (by omega) (by omega) (by omega)))
+
+/-- A load of an inner struct's constant fields after a fine loop frame. -/
+theorem Lay.Ok.loopV_const {L : Lay} (h : L.Ok) {m m' : DataMem} (hf : Frame L.LoopV m m') (o w : Nat)
+    (hw : (216 ≤ o ∧ o + w ≤ 300) ∨ (328 ≤ o ∧ o + w ≤ 396)) :
+    Mem.loadInt m' (L.A + BitVec.ofNat 64 o) w = Mem.loadInt m (L.A + BitVec.ofNat 64 o) w :=
+  hf.load fun j hj => by
+    rintro (hin | hin | hin)
+    · exact h.notIn (j := 1) (by decide) (by
+        have := h.inScr (S := [1]) (by decide) o j (by omega) (by omega)
+        obtain ⟨i, hi, hin⟩ := this
+        simp only [List.mem_singleton] at hi; subst hi; exact hin) hin
+    · exact not_inside_struct _ 300 28 o w j (by omega) hj (by omega) (by omega) hin
+    · exact not_inside_struct _ 396 20 o w j (by omega) hj (by omega) (by omega) hin
+
 end NautyVerified.Hybrid.RcAsm
