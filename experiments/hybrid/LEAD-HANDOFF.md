@@ -1,5 +1,26 @@
 # Track 2 lead handoff
 
+## State (fifth lead)
+
+- **check27 passed** (`.lake/t2-check27.log`, artifacts `.lake/t2-check27/`, integration 70e8822c):
+  dense `isautom_core` (asm/isautom_core.S, five register arguments, no struct) is the fifth replaced
+  dense routine; seventh Track2 conjunct `Abi.ia_bridge` (IaBridge.lean). Dense `5cd45c57…`: 1.055x /
+  1.052x cycles (total / paired geomean, 4 rounds), 1.146x / 1.113x instructions over check26
+  (`.lake/t2-cl/L5/m27/de_vs_c26.json`). Sparse unchanged (`1297f239…`). Trust check 973389 constants.
+- Dev compile kit: `.lake/t2-cl/L5/bin/dev.sh MOD...` compiles hybrid modules privately in
+  `.lake/t2-cl/L5/dev` (generated Programs from check27a + IK's IaPrograms); the dense chain up to
+  Track2 compiles in about 10 minutes, so iterate there before check.sh.
+- Profiles at check27 (`.lake/t2-cl/L5/prof27.{dense,sparse}.txt`; columns hybrid, CompCert-only,
+  gcc -O2 no-inline-once, gcc -O2 of the same sources, built by `L5/bin/build_gcc.sh`). Dense 2599
+  Mcycles (gcc 2805): refine_cells 826, refine_trivial 583, isautom_core 254, bestcell_core 254,
+  refine 230 (gcc 92-107). Sparse 1316 (gcc 1285): refine_sg_pure 684 (gcc 744), nv_read_ints 135
+  (gcc 120), bestcell_sg_core 110, nv_put_ints 91 (gcc 70), isautom_sg 52 (gcc 35-39).
+- refine's outer loop: gcc stand-in for refine alone (`L5/bin/gproxy27.py`, which now also links
+  the other asm routines instead of gcc's local copies) 1.060x / 1.035x cycles. 60% of refine's
+  samples are its init zeroing loop and cell scan (`L5/sr/refine_pcs.txt`). C-level variants under
+  real ccomp (agent RI, `.lake/t2-cl/RI/`, calibration 1.000): best is a separate `refine_init`
+  plus dropping the `active[i] = active[i]` copies, 1.015x / 1.010x: below the 1.02 bar.
+
 ## State (fourth lead)
 
 - **Profile at check25** (`.lake/t2-cl/m19/c25p/prof2.{dense,sparse}.txt`; columns hybrid, CompCert-only,
