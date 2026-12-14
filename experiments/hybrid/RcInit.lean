@@ -99,3 +99,105 @@ theorem img_store_int {m : DataMem} {b : BitVec 64} {f : Nat → Int} {n : Nat}
   · rename_i hc; rw [if_neg hc] at e; rw [img_ints_byte h hj hj, e]; rfl
 
 end NautyVerified.Hybrid.RcAsm
+
+namespace NautyVerified.Hybrid.RcAsm
+open NautyVerified.Hybrid.CellsAsm
+open NautyVerified.RefineCells (intBytes ints words intAt wordAt le leBytes upd)
+set_option linter.deprecated false
+
+/-! ## Zero stores -/
+
+theorem toBytes_zero (k : Nat) (hk : k = 4 ∨ k = 8) (i : Nat) (hi : i < k) : (Int.toBytes k 0)[i]! = 0 := by
+  rcases hk with rfl | rfl
+  · rw [toBytes4]; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl <;> rfl
+  · exact toBytes8_zero i hi
+
+/-- A zero store keeps a zero byte zero. -/
+theorem zero_keep {m : DataMem} {x : BitVec 64} (h : m[x]? = some 0) (a : BitVec 64) (k : Nat)
+    (hk : k = 4 ∨ k = 8) : (Mem.storeInt m a k 0)[x]? = some 0 := by
+  rw [getElem?_storeInt _ _ _ _ _ (by omega)]
+  split
+  · rename_i h1; rw [toBytes_zero k hk _ h1]
+  · exact h
+
+/-- A zero store zeroes its bytes. -/
+theorem zero_set (m : DataMem) (a : BitVec 64) (k : Nat) (hk : k = 4 ∨ k = 8) (t : Nat) (ht : t < k) :
+    (Mem.storeInt m a k 0)[a + BitVec.ofNat 64 t]? = some 0 := by
+  rw [getElem?_storeInt _ _ _ _ _ (by omega), show a + BitVec.ofNat 64 t - a = BitVec.ofNat 64 t by bv_omega,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), if_pos ht, toBytes_zero k hk _ ht]
+
+theorem zw2_keep (C W : BitVec 64) : ∀ (j k : Nat) (m : DataMem) (x : BitVec 64), m[x]? = some 0 →
+    (zw2 C W m k j)[x]? = some 0 := by
+  intro j
+  induction j with
+  | zero => intro k m x h; exact h
+  | succ j ih => intro k m x h; exact ih _ _ _ (zero_keep (zero_keep h _ 8 (.inr rfl)) _ 8 (.inr rfl))
+
+theorem zw1_keep (B : BitVec 64) : ∀ (j k : Nat) (m : DataMem) (x : BitVec 64), m[x]? = some 0 →
+    (zw1 B m k j)[x]? = some 0 := by
+  intro j
+  induction j with
+  | zero => intro k m x h; exact h
+  | succ j ih => intro k m x h; exact ih _ _ _ (zero_keep h _ 8 (.inr rfl))
+
+theorem off_split (b : BitVec 64) (o t : Nat) (h : o ≤ t) :
+    b + BitVec.ofNat 64 t = b + BitVec.ofNat 64 o + BitVec.ofNat 64 (t - o) := by
+  rw [add_ofNat_ofNat, Nat.add_sub_cancel' h]
+
+theorem zw2_zero (C W : BitVec 64) : ∀ (j k : Nat) (m : DataMem) (t : Nat), 8 * k ≤ t → t < 8 * (k + j) →
+    (zw2 C W m k j)[C + BitVec.ofNat 64 t]? = some 0 ∧ (zw2 C W m k j)[W + BitVec.ofNat 64 t]? = some 0 := by
+  intro j
+  induction j with
+  | zero => intro k m t h1 h2; omega
+  | succ j ih =>
+    intro k m t h1 h2
+    rw [zw2]
+    by_cases ht : t < 8 * k + 8
+    · refine ⟨zw2_keep _ _ _ _ _ _ (zero_keep ?_ _ 8 (.inr rfl)), zw2_keep _ _ _ _ _ _ ?_⟩
+      · rw [off_split C (8 * k) t h1]; exact zero_set _ _ 8 (.inr rfl) _ (by omega)
+      · rw [off_split W (8 * k) t h1]; exact zero_set _ _ 8 (.inr rfl) _ (by omega)
+    · exact ih (k + 1) _ t (by omega) (by omega)
+
+theorem zw1_zero (B : BitVec 64) : ∀ (j k : Nat) (m : DataMem) (t : Nat), 8 * k ≤ t → t < 8 * (k + j) →
+    (zw1 B m k j)[B + BitVec.ofNat 64 t]? = some 0 := by
+  intro j
+  induction j with
+  | zero => intro k m t h1 h2; omega
+  | succ j ih =>
+    intro k m t h1 h2
+    rw [zw1]
+    by_cases ht : t < 8 * k + 8
+    · refine zw1_keep _ _ _ _ _ ?_
+      rw [off_split B (8 * k) t h1]; exact zero_set _ _ 8 (.inr rfl) _ (by omega)
+    · exact ih (k + 1) _ t (by omega) (by omega)
+
+/-- After the zeroing, `count` and `workperm` (`4n` bytes) and `bucket` with `posp`
+    (`8(n+1)` bytes from `bucket`) read zero. -/
+theorem pMem2_zero (m : DataMem) (CNT WP BK : BitVec 64) (n : Nat) :
+    (∀ t < 4 * n, (pMem2 m CNT WP BK n)[CNT + BitVec.ofNat 64 t]? = some 0 ∧
+      (pMem2 m CNT WP BK n)[WP + BitVec.ofNat 64 t]? = some 0) ∧
+    (∀ t < 8 * (n + 1), (pMem2 m CNT WP BK n)[BK + BitVec.ofNat 64 t]? = some 0) := by
+  refine ⟨fun t ht => ?_, fun t ht => zw1_zero BK _ 0 _ t (by omega) (by omega)⟩
+  unfold pMem2
+  have odd : (oddMem (zw2 CNT WP m 0 (n / 2)) CNT WP n)[CNT + BitVec.ofNat 64 t]? = some 0 ∧
+      (oddMem (zw2 CNT WP m 0 (n / 2)) CNT WP n)[WP + BitVec.ofNat 64 t]? = some 0 := by
+    unfold oddMem
+    by_cases h2 : t < 8 * (n / 2)
+    · have z := zw2_zero CNT WP (n / 2) 0 m t (by omega) (by omega)
+      split
+      · exact z
+      · exact ⟨zero_keep (zero_keep z.1 _ 4 (.inl rfl)) _ 4 (.inl rfl),
+          zero_keep (zero_keep z.2 _ 4 (.inl rfl)) _ 4 (.inl rfl)⟩
+    · rw [if_neg (by omega)]
+      refine ⟨zero_keep ?_ _ 4 (.inl rfl), ?_⟩
+      · rw [off_split CNT (4 * (n - 1)) t (by omega)]; exact zero_set _ _ 4 (.inl rfl) _ (by omega)
+      · rw [off_split WP (4 * (n - 1)) t (by omega)]; exact zero_set _ _ 4 (.inl rfl) _ (by omega)
+  exact ⟨zw1_keep _ _ _ _ _ odd.1, zw1_keep _ _ _ _ _ odd.2⟩
+
+/-- Zero bytes are the image of an `int` array that is zero below its length. -/
+theorem img_zero {m : DataMem} {b : BitVec 64} {n : Nat} (f : Nat → Int) (hz : ∀ i < n, f i = 0)
+    (h : ∀ t < 4 * n, m[b + BitVec.ofNat 64 t]? = some 0) : Img m (b, 4 * n) (ints f n) := fun j hj => by
+  rw [h j hj, ints_getD _ _ _ hj, hz _ (by omega)]
+  simp [intByte]
+
+end NautyVerified.Hybrid.RcAsm
