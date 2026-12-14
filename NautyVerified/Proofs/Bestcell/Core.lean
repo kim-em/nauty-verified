@@ -4,6 +4,7 @@ import NautyVerified.Proofs.Bestcell.Argmax
 import NautyVerified.Proofs.Bestcell.Reps
 import NautyVerified.Proofs.Refine.CellsArgs
 import NautyVerified.Proofs.BestcellCore.Spec
+import NautyVerified.Logic.AgreesArr
 
 /-!
 # `bestcell_core` meets its specification
@@ -106,9 +107,16 @@ structure CorePre {n : Nat} (m : mem) (bg : block) (gofs : ptrofs) (gw : Nat →
   Mlt : M < 33554432
   nM : n ≤ 64 * M
 
+/-- The parts of `workperm`, `workset` and `bucket` that `bestcell_core` may write: their
+first `n`, `M` and `n` entries. -/
+def coreOut (n M : Nat) (bP bS bB : block) : List Hybrid.Footprint.Loc :=
+  [⟨bP, Ptrofs.zero, 4 * n, true, false⟩, ⟨bS, Ptrofs.zero, 8 * M, true, true⟩,
+   ⟨bB, Ptrofs.zero, 4 * n, true, false⟩]
+
 /-- `bestcell_core`'s specification: on `&nv_bc_arg` holding `bcFields`, it returns HexGraphIso's
-`bestcell`, changes only `workperm`, `workset` and `bucket`, keeping their permissions, and
-certifies the call (`BestcellCore.Cert`, the certificate `Logic.recordedFunctions` records for
+`bestcell`, changes only `workperm`, `workset` and `bucket`, keeping their permissions,
+writes only their first `n`, `M` and `n` entries, with plain bytes (`coreOut`), and certifies
+the call (`BestcellCore.Cert`, the certificate `Logic.recordedFunctions` records for
 `bestcell_core`). -/
 def coreSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
     (grows : Array (VSet n)) (bl : block) (lofs : ptrofs) (lab : Array Nat) (bp : block)
@@ -118,7 +126,7 @@ def coreSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.i
     CorePre m bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB
   post args m t v m' := t = E0 ∧
     v = .Vlong (lr (Hex.GraphIso.Nauty.bestcell ⟨grows⟩ lab ptn level : Int)) ∧
-    Mod m m' bP bS bB ∧
+    (Mod m m' bP bS bB ∧ Hybrid.Footprint.AgreesB m (coreOut n M bP bS bB) m') ∧
     BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m'
 
 /-! ## The loads -/

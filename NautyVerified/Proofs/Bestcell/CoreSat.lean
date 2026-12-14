@@ -68,6 +68,18 @@ theorem coreWr_sub {n M K : Nat} {bg : block} {gofs : ptrofs} {bl : block} {lofs
   · exact ⟨⟨bB, Ptrofs.zero, 4 * n, true, false⟩, by simp [coreLocs], rfl, hb, h1,
       by simp only [unsigned_zero'] at h2 ⊢; omega⟩
 
+theorem coreWr_out {n M K : Nat} {bP bS bB : block} (hK : 2 * K ≤ n) :
+    ∀ b z, Hybrid.Footprint.InWritten (coreWr K M bP bS bB) b z →
+      Hybrid.Footprint.InWritten (coreOut n M bP bS bB) b z := by
+  rintro b z ⟨l, hl, hw, hb, h1, h2⟩
+  simp only [coreWr, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl
+  · exact ⟨⟨bP, Ptrofs.zero, 4 * n, true, false⟩, by simp [coreOut], rfl, hb, h1,
+      by simp only [unsigned_zero'] at h2 ⊢; omega⟩
+  · exact ⟨_, by simp [coreOut], rfl, hb, h1, h2⟩
+  · exact ⟨⟨bB, Ptrofs.zero, 4 * n, true, false⟩, by simp [coreOut], rfl, hb, h1,
+      by simp only [unsigned_zero'] at h2 ⊢; omega⟩
+
 /-- No byte of `b` from `lo` on is written, if every region of `b` ends by `lo`. -/
 theorem not_written {ls : List Hybrid.Footprint.Loc} {b : block} {lo : Int}
     (h : ∀ l ∈ ls, l.writes = true → l.b = b → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ lo) :
@@ -324,7 +336,7 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
           .Vlong (lr (Hex.GraphIso.Nauty.bestcell ⟨grows⟩ lab ptn level : Int)) := by
         rw [bestcell_nil _ _ _ _ (by rw [← hSd] at hS0; exact hS0),
           cast_int_long_ir ⟨by omega, by omega⟩]
-      refine ⟨rfl, hv, hmod3, ?_⟩
+      refine ⟨rfl, hv, ⟨hmod3, hag3.widen (coreWr_out (by omega))⟩, ?_⟩
       rw [hv]
       have hws3 := hws.unch hu3 hf.dPS.symm
       have hb3 := hb.unch hu3 hf.dPB.symm
@@ -392,7 +404,7 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
       have hw5 := hw4.unch hu5 (by rintro (h | h); exact hf.dPS h; exact hf.dPB h)
       subst hSd
       refine ⟨rfl, eq_and_cert (D := fun v => BestcellCore.Cert _ [.Vptr N Ptrofs.zero] m v m5) ?_
-        hmod5 (cert_fin hfl hpre hw hws hb hbi hag hw5 hwS4 hwR4 hws5 hW5 hb5 hbv5)⟩
+        ⟨hmod5, hag.widen (coreWr_out hS2)⟩ (cert_fin hfl hpre hw hws hb hbi hag hw5 hwS4 hwR4 hws5 hW5 hb5 hbv5)⟩
       generalize hSd : starts' ptn level n = S at *
       have hS0' : (startsOf (cells.go ptn level n (n - 0) 0)).length ≠ 0 := by
         rw [← hSd] at hS0; exact hS0
