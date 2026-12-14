@@ -11,13 +11,17 @@ the asm level, over words, bits and indices:
   `active`), to `R19` (140) with the first nonzero one, or to `R20` (129) if all are zero.
 - `loop_s2`: the second scan (`R22`, 132; `nextelement(active, m, -1)`), to 140 or to `R17` (238).
 - `loop_ez`: `EMPTYSET(workset, m)` from `R27` (188), to 191 with `ezMem`.
+- `loop_sp` (`split2`, 155 → 160), `loop_wlo` (205 → 210), `loop_wn` (212 → 217, downwards),
+  `loop_add` (`ADDELEMENT`, 194 → 204, over a caller-supplied memory invariant).
+- `search` (110 → 145 or 238): the whole splitter search; `seg_split` (145 → 167 or 177):
+  `DELELEMENT`, the `split2` scan and `MASH`.
 
 Each loop is stated in continuation form, with the exact machine data at each exit.
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
 open NautyVerified.Hybrid.CellsAsm
-open NautyVerified.RefineCells (bit)
+open NautyVerified.RefineCells (bit mash)
 set_option linter.deprecated false
 set_option maxHeartbeats 400000
 
@@ -401,5 +405,140 @@ theorem loop_add (WS LAB : BitVec 64) (e : Nat) (he : e + 1 < 2 ^ 31) (v : Nat �
     intro d' hr' hz' hm' hdf'
     exact hK d' (by rw [hr', hr3, hr2, hr1]) (hz'.trans (hz3.trans (hz2.trans hz1))) hm'
       (hdf'.trans (hdf3.trans (hdf2.trans hdf1)))
+
+/-- The masked word sequence of the first scan: word `h / 64` masked by `BITMASK(SETBT(h))`. -/
+def scanWords (act : Nat → BitVec 64) (h : Nat) (k : Nat) : BitVec 64 :=
+  if k = h / 64 then act k &&& (bit h - 1) else act k
+
+/-- The splitter search, instructions 110-144: from 110 with `hint = h` to `R18` (145) with
+    `rcx = split1`, in three ways (the hint is in `active`; the first scan finds word `j`;
+    the second scan finds word `j`), or to `R17` (238) if `active` is empty. -/
+theorem search (d : MachineData) (A ACT : BitVec 64) (m h : Nat) (hm : m < 2 ^ 31) (hh : h < 2 ^ 31)
+    (hhm : h < 64 * m)
+    (act : Nat → BitVec 64) (Q : MachineState → Prop)
+    (hrbx : d.regs.rbx.toBitVec = A) (hr12 : d.regs.r12.toBitVec = BitVec.ofNat 64 h)
+    (hr14 : d.regs.r14.toBitVec = ACT)
+    (h76 : Mem.loadInt d.dmem (A + 76#64) 4 = some ((BitVec.ofNat 32 m).toNat : Int))
+    (hld : ∀ k, k < m → Mem.loadInt d.dmem (ACT + BitVec.ofNat 64 (8 * k)) 8 = some ((act k).toNat : Int))
+    (hHit : act (h / 64) &&& bit h ≠ 0 →
+      ∀ d' : MachineData, d'.regs = { d.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 h), rdx := .ofBitVec (BitVec.ofNat 64 (h / 64)),
+          rsi := .ofBitVec (act (h / 64)), rax := .ofBitVec (bit h) } →
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 145 d' Q)
+    (hScan : act (h / 64) &&& bit h = 0 → ∀ j, h / 64 ≤ j → j < m →
+      (∀ i, h / 64 ≤ i → i < j → scanWords act h i = 0) → scanWords act h j ≠ 0 →
+      ∀ d' : MachineData, d'.regs = { d.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (64 * j + (scanWords act h j).clz.toNat)),
+          rdx := .ofBitVec (BitVec.ofNat 64 (64 * j)), rsi := .ofBitVec (scanWords act h j),
+          rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 145 d' Q)
+    (hWrap : act (h / 64) &&& bit h = 0 → (∀ i, h / 64 ≤ i → i < m → scanWords act h i = 0) →
+      ∀ j, j < m → (∀ i, i < j → act i = 0) → act j ≠ 0 →
+      ∀ d' : MachineData, d'.regs = { d.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (64 * j + (act j).clz.toNat)),
+          rdx := .ofBitVec (BitVec.ofNat 64 (64 * j)), rsi := .ofBitVec (act j),
+          rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 145 d' Q)
+    (hEmpty : act (h / 64) &&& bit h = 0 → (∀ i, h / 64 ≤ i → i < m → scanWords act h i = 0) →
+      (∀ i, i < m → act i = 0) →
+      ∀ d' : MachineData, d'.regs = { d.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 h), rdx := .ofBitVec (BitVec.ofNat 64 m), rsi := .ofBitVec 0#64,
+          rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 238 d' Q) :
+    At 110 d Q := by
+  have hw : h / 64 < m := by omega
+  refine At.seq (blk_hint d ACT (act (h / 64)) h (by omega) hr12 hr14 (hld _ hw)) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  refine At.seq (blk_shr115 d1 9223372036854775808#64 h (by rw [hr1]) (by rw [hr1])) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  refine At.seq (blk_isel d2 (act (h / 64)) (bit h) (by rw [hr2, hr1]) (by rw [hr2]; rfl)) ?_
+  intro d3 hr3 hz3 hm3 hdf3
+  by_cases hb : act (h / 64) &&& bit h = 0
+  · rw [if_pos hb]
+    refine At.seq (blk_mask d3 A (act (h / 64)) (bit h) m hm (by rw [hr3, hr2, hr1]; exact hrbx)
+      (by rw [hr3, hr2, hr1]) (by rw [hr3, hr2]; rfl) (by rw [hm3, hm2, hm1]; exact h76)) ?_
+    intro d4 hr4 hz4 hm4 hdf4
+    have e4 : d4.dmem = d.dmem := hm4.trans (hm3.trans (hm2.trans hm1))
+    have z4 : d4.zmms = d.zmms := hz4.trans (hz3.trans (hz2.trans hz1))
+    have f4 : d4.df = d.df := hdf4.trans (hdf3.trans (hdf2.trans hdf1))
+    refine loop_s1 ACT m hm (scanWords act h) Q (m - h / 64 - 1) (h / 64) d4 (by omega)
+      (by rw [hr4, hr3, hr2, hr1]) (by rw [hr4]; simp [scanWords]) (by rw [hr4]) (by rw [hr4, hr3, hr2, hr1]; exact hr14)
+      (fun j h1 h2 => by rw [e4, show scanWords act h j = act j by simp [scanWords]; omega]; exact hld j h2) ?_ ?_
+    · intro j h1 h2 hz hj d5 hr5 hz5 hm5 hdf5
+      refine At.seq (blk_bit d5 (scanWords act h j) j (by omega) hj (by rw [hr5]) (by rw [hr5])) ?_
+      intro d6 hr6 hz6 hm6 hdf6
+      exact hScan hb j h1 h2 hz hj d6 (by rw [hr6, hr5, hr4, hr3, hr2, hr1]) (hz6.trans (hz5.trans z4))
+        (hm6.trans (hm5.trans e4)) (hdf6.trans (hdf5.trans f4))
+    · intro hz d5 hr5 hz5 hm5 hdf5
+      have h0 : Mem.loadInt d5.dmem ACT 8 = some ((act 0).toNat : Int) := by
+        rw [hm5, e4]; simpa using hld 0 (by omega)
+      refine At.seq (blk_wrap d5 ACT (act 0) (by rw [hr5, hr4, hr3, hr2, hr1]; exact hr14) h0) ?_
+      intro d6 hr6 hz6 hm6 hdf6
+      have e6 : d6.dmem = d.dmem := hm6.trans (hm5.trans e4)
+      have z6 : d6.zmms = d.zmms := hz6.trans (hz5.trans z4)
+      have f6 : d6.df = d.df := hdf6.trans (hdf5.trans f4)
+      refine loop_s2 ACT m hm act Q (m - 1) 0 d6 (by omega) (by rw [hr6]) (by rw [hr6])
+        (by rw [hr6, hr5, hr4]) (by rw [hr6, hr5, hr4, hr3, hr2, hr1]; exact hr14)
+        (fun j h1 h2 => by rw [e6]; exact hld j h2) ?_ ?_
+      · intro j _ h2 hz' hj d7 hr7 hz7 hm7 hdf7
+        refine At.seq (blk_bit d7 (act j) j (by omega) hj (by rw [hr7]) (by rw [hr7])) ?_
+        intro d8 hr8 hz8 hm8 hdf8
+        exact hWrap hb hz j h2 (fun i i2 => hz' i (Nat.zero_le _) i2) hj d8
+          (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]) (hz8.trans (hz7.trans z6))
+          (hm8.trans (hm7.trans e6)) (hdf8.trans (hdf7.trans f6))
+      · intro hz' d7 hr7 hz7 hm7 hdf7
+        exact hEmpty hb hz (fun i i2 => hz' i (Nat.zero_le _) i2) d7
+          (by rw [hr7, hr6, hr5, hr4, hr3, hr2, hr1]) (hz7.trans z6) (hm7.trans e6) (hdf7.trans f6)
+  · rw [if_neg hb]
+    exact hHit hb d3 (by rw [hr3, hr2, hr1]; rfl) (hz3.trans (hz2.trans hz1)) (hm3.trans (hm2.trans hm1))
+      (hdf3.trans (hdf2.trans hdf1))
+
+theorem ofNat_mul8 (n : Nat) : BitVec.ofNat 64 n * 8#64 = BitVec.ofNat 64 (8 * n) := by
+  rw [show (8#64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
+
+/-- Instructions 145-166: `DELELEMENT(active, split1)`, the `split2` scan, `MASH`: from `R18` (145)
+    with `rcx = split1 = c` to 167 (`split2 = c`, a trivial cell) or `R25` (177). `ptn[c + k] ≤ level`
+    bounds the scan. -/
+theorem seg_split (d : MachineData) (A ACT PTN u : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32)
+    (c k L : Nat) (hck : 2 * c + k < 2 ^ 31) (hL : L < 2 ^ 63) (Q : MachineState → Prop)
+    (hrbx : d.regs.rbx.toBitVec = A) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c)
+    (hr14 : d.regs.r14.toBitVec = ACT) (hrbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 L)
+    (hu : Mem.loadInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 = some (u.toNat : Int))
+    (h16 : Mem.loadInt (Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt)
+      (A + 16#64) 8 = some (PTN.toNat : Int))
+    (h72 : Mem.loadInt (Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt)
+      (A + 72#64) 4 = some (lv.toNat : Int))
+    (hp : ∀ i, c ≤ i → i ≤ c + k →
+      Mem.loadInt (Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt)
+        (PTN + BitVec.ofNat 64 (4 * i)) 4 = some ((p i).toNat : Int))
+    (hend : (p (c + k)).toInt ≤ lv.toInt)
+    (hK : ∀ e, c ≤ e → e ≤ c + k → (∀ i, c ≤ i → i < e → lv.toInt < (p i).toInt) → (p e).toInt ≤ lv.toInt →
+      ∀ d' : MachineData, d'.regs = { d.regs with
+          rdx := .ofBitVec (BitVec.ofNat 64 e), rax := .ofBitVec (BitVec.ofNat 64 (c + e)),
+          rbp := .ofBitVec (BitVec.ofNat 64 (mash L (c + e))), rsi := .ofBitVec PTN,
+          rdi := .ofBitVec (lv.setWidth 64) } →
+        d'.zmms = d.zmms →
+        d'.dmem = Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt →
+        d'.df = d.df → At (if e = c then 167 else 177) d' Q) :
+    At 145 d Q := by
+  refine At.seq (blk_del1 d c (by omega) hrcx) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  refine At.seq (blk_shr149 d1 9223372036854775808#64 c (by rw [hr1]; exact hrcx) (by rw [hr1])) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  refine At.seq (blk_del2 d2 A ACT (ACT + BitVec.ofNat 64 (8 * (c / 64))) (bit c) u PTN lv
+    (by rw [hr2, hr1]; exact hrbx) (by rw [hr2, hr1]; exact hr14) (by rw [hr2]; rfl)
+    (by rw [hr2, hr1]; exact congrArg _ (ofNat_mul8 _)) (by rw [hm2, hm1]; exact hu)
+    (by rw [hm2, hm1]; exact h16) (by rw [hm2, hm1]; exact h72)) ?_
+  intro d3 hr3 hz3 hm3 hdf3
+  rw [hm2, hm1] at hm3
+  refine loop_sp PTN lv p Q k c d3 (by omega) (by rw [hr3]) (by rw [hr3, hr2, hr1]; exact hrcx) (by rw [hr3])
+    (fun i h1 h2 => by rw [hm3]; exact hp i h1 h2) hend ?_
+  intro e h1 h2 hlt he d4 hr4 hz4 hm4 hdf4
+  refine At.seq (blk_mash d4 c e L (by omega) hL (by rw [hr4, hr3, hr2, hr1]; exact hrcx) (by rw [hr4])
+    (by rw [hr4, hr3, hr2, hr1]; exact hrbp)) ?_
+  intro d5 hr5 hz5 hm5 hdf5
+  refine hK e h1 h2 hlt he d5 ?_ (hz5.trans (hz4.trans (hz3.trans (hz2.trans hz1))))
+    (by rw [hm5, hm4, hm3]) (hdf5.trans (hdf4.trans (hdf3.trans (hdf2.trans hdf1))))
+  rw [hr5, hr4, hr3, hr2, hr1]
 
 end NautyVerified.Hybrid.RcAsm
