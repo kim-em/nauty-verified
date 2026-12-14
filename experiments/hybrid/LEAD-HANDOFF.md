@@ -31,6 +31,11 @@
   `add_m1` (SgBmBits) before the next ALU step or the kernel hits deep recursion; check.sh must not be edited while it
   runs (bash reads it incrementally).
 - Worktrees: opt-track2-bm, c28m and int removed (all merged); only opt-track2 remains. Lead notes `.lake/t2-cl/L8/notes.txt`.
+- **Profiles running at handoff** (started by the eighth lead, script `.lake/t2-cl/L8/prof/prof.sh`, background, no PID
+  file): check29 sparse vs gcc stand-in (P1/g28/sparse) and track 4 (P1/t4sparse), 3 rounds, `--period 2000000`, output
+  `.lake/t2-cl/L8/prof/prof29.sparse.txt`; then dense (vs P1/g28/dense, P1/t4dense), 2 rounds, output
+  `.lake/t2-cl/L8/prof/prof29.dense.txt`. Each file ends with `EXIT n` when done. Read them for the next candidate.
+- Cleanup: opt-track2-bm is already removed (`git worktree remove`, `branch -d`, after copying artifacts); nothing pending.
 - Next candidates (from P1's profile, `.lake/t2-cl/P1/`): dense refine_core vs gcc (1365 vs 815 Mcycles, cause
   unknown), refine_trivial 4273, isautom_core 2062; sparse bestcell_sg_core 743, nv_put_ints 584. Re-profile on the
   static ELFs first.
