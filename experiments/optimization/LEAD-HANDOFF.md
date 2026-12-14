@@ -1,6 +1,33 @@
 # Track 1 lead handoff
 
-Updated by the fourth track-1 lead (the G0 lead), 2026-12-14. Nothing pushed.
+Updated by the fifth track-1 lead (L5, second of the gcc era), 2026-12-14. Nothing pushed.
+
+## State after round 2 under gcc (L5)
+
+- opt/track1 has popc, trv, tly, iso, bcr and unr (`-funroll-loops`). TRACK1.md "Round 2
+  under gcc" has the table: commits, check_trust/guard logs, ELF shas, 5-round counts.
+  Current accepted ELFs: `opt-track1-trv/.lake/guard-unr/{dense,sparse}` (dense
+  `a3a1f779…08fb`, sparse `be981fec…0001`). Dense is about 1.31x G0 in cycles, sparse about
+  1.07x.
+- Worktrees (each with its own `.lake` copy, about 19 GB): `opt-track1-trv` (branches
+  trv/tt/all/unr; the one with the accepted build), `opt-track1-tly` (now opt/track1-msc),
+  `opt-track1-iso`, `opt-track1-bcr` (finished; can be removed with `git worktree remove`
+  after their branches are merged, which they are). `opt-track1` is on opt/track1-popc and
+  holds the explore builds `.lake/l5/x-*` and logs. opt/track1 itself is checked out in
+  `~/track1-scratch/wt-docs` (no .lake): merge there with `--ff-only` or plain merges.
+- Explore loop: `~/track1-scratch/l5/cand.sh NAME VARIANTS ROUNDS BASEDIR UNIT=PATH...`
+  (builds with the current flags, then counts.py vs BASEDIR). Sources in `~/track1-scratch/l5/`;
+  `base2.c`/`sbase2.c` are the accepted naugraph/nausparse.
+- In flight at this update: msc (opt/track1-msc fb9ae23f, proof sub-agent in
+  `opt-track1-tly`): refine counts a small splitter (`split2 - split1 < wn`) member by member
+  with the shl test, plus shl at the pair tests; dense 1.028 / 1.022 (5 rounds) vs guard-unr.
+  When it reports: merge into opt/track1 (expect conflicts only in c_source.py/JSON if
+  something else landed), guard, 5-round counts vs guard-unr, report to main.
+- Lessons: store-to-load chains through memory (`++bucket[x]` on repeated x) were the biggest
+  gcc-era wins (tly 1.13, bcr 1.03); look for more of those first. Branch-free variants and
+  loop unswitching lost under gcc. Dense remaining profile: trivial partition 26%
+  (mispredict-bound), nontrivial counts 34%, targetcell 12% (row loads), isautom 7%.
+
 
 ## Track 1 now (the user's ruling of 2026-12-14)
 
