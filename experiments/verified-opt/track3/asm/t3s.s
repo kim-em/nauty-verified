@@ -562,7 +562,6 @@ t3s_cheapautom:
 	jmp	0x409530
 	.size t3s_cheapautom, .-t3s_cheapautom
 
-	.p2align 4
 	.globl t3s_pad4
 	.type t3s_pad4,@function
 t3s_pad4:
