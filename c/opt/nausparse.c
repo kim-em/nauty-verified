@@ -669,6 +669,7 @@ struct nv_sg {
     int level,n,m,nactive;    /* 128 132 136 140 */
     int init,numcells,mv1,mv2;/* 144 148 152 156 */
     int stk[80];              /* 160: sortindirect's (offset, length) stack */
+    long bm[64];              /* 480: the asm's bitmap sort scratch; size 992 */
 };
 static struct nv_sg nv_sg_arg;
 static int nv_sg_e0[1];      /* e when the graph has no edges: regions are nonempty */
