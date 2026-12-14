@@ -350,64 +350,96 @@ t3s_pad1:
 	.size t3s_pad1, .-t3s_pad1
 
 /* t3s_nv_read(): NvRead's contract (freestanding.c's nv_read, called by main's four
-   `call nv_read`, redirected here by ARCHITECTURE amendment 2a). Design and reference C:
-   track3/lead/sp-iter3-design.md.
-   The fast path for a number that lies wholly inside the buffer: whitespace, an optional '-',
-   digits, and a terminating non-digit at an index < inlen. It keeps inpos in rcx and stores it
-   once, at the terminator (where nv_read leaves it). Every other case (the buffer runs out,
-   '+', a byte that is neither whitespace, '-' nor a digit, a non-digit after '-') tail-jumps
-   to the old nv_read (0x4016c0) before anything is written, with rsp and memory as at entry.
-   Statics (absolute): inlen 0x414150, inpos 0x414158, inbuf 0x414160. No stack, no calls.
-   rcx p, rsi len, rax byte / value, rdx digit, r9 sign. */
+   `call nv_read`, redirected here by ARCHITECTURE amendment 2a). Iteration-3 candidate IO1
+   (unrolled, branchy, no loop): the fast path is one whitespace byte at p = inpos (the previous
+   number's terminator), then 1..6 digits at p+1.., then a non-digit at p+i, i in 2..7, all inside
+   the window [p, p+8) with p + 8 <= inlen (so every byte read is inside inbuf: inlen <= 65536).
+   On it, inpos = p + i (a constant offset per exit, so the inpos store -> next call's load
+   chain is one add) and rax = the digits' value (V = 10 V + d, at most 6 digits, no wrap).
+   Every other case (p + 8 > inlen, c0 not whitespace, c1 not a digit (more whitespace, a sign,
+   a bad byte), 7 or more digits) tail-jumps to the old nv_read (0x4016c0) before anything is
+   written, with rsp and memory as at entry. Statics (absolute): inlen 0x414150, inpos 0x414158,
+   inbuf 0x414160. No stack, no calls. rcx p, rax c0 / V, rdx c_i - 48. */
 	.globl t3s_nv_read
 	.type t3s_nv_read,@function
 t3s_nv_read:
 	movq	0x414158, %rcx		/* p = inpos */
-	movq	0x414150, %rsi		/* len = inlen */
-	xorl	%r9d, %r9d		/* sign = 0 */
-.Lr_ws:					/* head: inbuf[inpos..p) whitespace, p <= len */
-	cmpq	%rsi, %rcx
-	jae	.Lr_old			/* p = len: a refill -> old */
-	movzbl	0x414160(%rcx), %eax	/* c = inbuf[p] */
-	leaq	-48(%rax), %rdx
-	cmpq	$9, %rdx
-	jbe	.Lr_dig			/* a digit */
-	addq	$1, %rcx
-	cmpq	$32, %rax
-	je	.Lr_ws
-	leaq	-9(%rax), %rdx
-	cmpq	$4, %rdx
-	jbe	.Lr_ws			/* '\t'..'\r' */
-	cmpq	$45, %rax
-	jne	.Lr_old			/* '+' or a bad byte -> old */
-	cmpq	%rsi, %rcx		/* after '-': rcx = p + 1 */
-	jae	.Lr_old
-	movzbl	0x414160(%rcx), %edx
+	leaq	8(%rcx), %rax
+	cmpq	0x414150, %rax
+	ja	.Lr_old			/* p + 8 > inlen -> old */
+	movzbl	0x414160(%rcx), %eax	/* c0 = inbuf[p] */
+	cmpq	$10, %rax
+	jne	.Lr_ws			/* not '\n': the other whitespace, else old */
+.Lr_go:
+	movzbl	0x414161(%rcx), %eax
+	subq	$48, %rax		/* V = c1 - 48 */
+	cmpq	$9, %rax
+	ja	.Lr_old			/* c1 not a digit -> old */
+	movzbl	0x414162(%rcx), %edx
 	subq	$48, %rdx
 	cmpq	$9, %rdx
-	ja	.Lr_old			/* '-' not followed by a digit -> old (its error path) */
-	movl	$1, %r9d		/* sign = 1 */
-.Lr_dig:				/* rdx = the first digit, at index rcx */
-	movq	%rdx, %rax		/* V = d */
-	jmp	.Lr_dn
-.Lr_dl:
+	ja	.Lr_e2			/* c2 not a digit: the terminator at p + 2 */
 	leaq	(%rax,%rax,4), %rax
 	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-.Lr_dn:					/* head: inbuf[q0..rcx] digits of value V (mod 2^64), rcx < len */
-	addq	$1, %rcx
-	cmpq	%rsi, %rcx
-	jae	.Lr_old			/* the number reaches the buffer's end -> old */
-	movzbl	0x414160(%rcx), %edx
+	movzbl	0x414163(%rcx), %edx
 	subq	$48, %rdx
 	cmpq	$9, %rdx
-	jbe	.Lr_dl
-.Lr_end:				/* inbuf[rcx] is not a digit, rcx < len */
-	movq	%rcx, 0x414158		/* inpos = rcx */
-	movq	%rax, %rdx
-	negq	%rdx
-	testq	%r9, %r9
-	cmovne	%rdx, %rax		/* sign ? -V : V */
+	ja	.Lr_e3			/* c3 not a digit: the terminator at p + 3 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414164(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e4			/* c4 not a digit: the terminator at p + 4 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414165(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e5			/* c5 not a digit: the terminator at p + 5 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414166(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e6			/* c6 not a digit: the terminator at p + 6 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414167(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e7			/* c7 not a digit: the terminator at p + 7 */
+	jmp	.Lr_old			/* 7 digits: no terminator in the window -> old */
+.Lr_e2:
+	addq	$2, %rcx
+	movq	%rcx, 0x414158
 	ret
+.Lr_e3:
+	addq	$3, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e4:
+	addq	$4, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e5:
+	addq	$5, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e6:
+	addq	$6, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e7:
+	addq	$7, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_ws:
+	cmpq	$32, %rax
+	je	.Lr_go
+	subq	$9, %rax
+	cmpq	$4, %rax
+	jbe	.Lr_go
 .Lr_old:
 	jmp	0x4016c0
 	.size t3s_nv_read, .-t3s_nv_read
