@@ -7,13 +7,15 @@ import SgSelect
 import SgHitsT
 import SgHitsN
 import SgSort
+import SgBm
 import SgSpecProof
 
 /-!
 # `refine_sg.S` implements `RefineSg.onBytes`
 
 `main_step` runs one splitter from `.Lmain` back to `.Lmain` through the parts of
-`SgParts`, following `step_eq`; `main_loop` follows `RefineSg.mainLoop`; `ctx_spec` runs
+`SgParts` (the sort by `part_sort`, with the bitmap sort `part_bm` of `SgBm`), following
+`step_eq`; `main_loop` follows `RefineSg.mainLoop`; `ctx_spec` runs
 the routine from its entry and gives `CtxSpec`; `sg_native_of_ctx` turns it into the
 byte-level contract `SgNative` of the linked routine.
 -/
@@ -36,16 +38,16 @@ theorem main_step {s s' : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s
   split at hs
   · cases hs
   rename_i s2 hc hh
-  have hb := hits_bounds E.P s s2 hc hW hC h.vm1_le h.n_lt hh
+  have hb := hits_facts E.P s s2 hc hW hC h.vm1_le h.n_lt hh
   refine part_select h hM hW hC Q fun d1 hS => ?_
   cases ht : (pre E.P s).2.1
   · rw [ht] at hS hh hs
     refine part_hits_nt h hW hC ht hS hh Q fun d2 hS2 => ?_
-    refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
+    refine part_sort part_bm h hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 hS2 Q fun d3 hS3 => ?_
     exact part_ndiv h hW hC ht hh hS3 hs Q cont
   · rw [ht] at hS hh hs
     refine part_hits_triv h hW hC ht hS hh Q fun d2 hS2 => ?_
-    refine part_shellsort h hb.1 hb.2 hS2 Q fun d3 hS3 => ?_
+    refine part_sort part_bm h hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 hS2 Q fun d3 hS3 => ?_
     exact part_tdiv h hW hC ht hh hS3 hs Q cont
 
 /-- The main loop, as `RefineSg.mainLoop`, and the epilogue. -/

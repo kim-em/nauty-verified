@@ -227,7 +227,7 @@ cp "$here"/{PassCongr,ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Co
 cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsBlocksD,CellsImgOps,CellsLoopA,CellsLoopB,CellsEnds,CellsSplit,CellsRelink,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # The Kraken proof of refine_sg_pure (asm/refine_sg.S), in dependency order. SgBridge
 # instantiates Abi.external_bridge with it.
-sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgBlocksI SgBlocksJ SgBlocksK SgBlocksL SgSortI SgPart SgSortQ SgSortL SgSortP SgSortS SgFrag SgFragT SgNExtra SgNDiv SgAsm SgImage SgRealize)
+sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBmPure SgBmHits SgBmMem SgBmBlocks SgBmBlocks2 SgBmBits SgBm SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgBlocksI SgBlocksJ SgBlocksK SgBlocksL SgSortI SgPart SgSortQ SgSortL SgSortP SgSortS SgFrag SgFragT SgNExtra SgNDiv SgAsm SgImage SgRealize)
 for mod in "${sg_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of refine_trivial (asm/refine_trivial.S), in dependency order. It builds on
 # the refine_cells modules (CellsStep, CellsNative). TrivBridge instantiates
