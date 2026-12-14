@@ -166,6 +166,40 @@ theorem b_store (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : 
   exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
     hfx.r15⟩, hm1, hwords, hwr', hrax, hrdx, rfl, hrsi, hr9, rfl, by simp, hd1, hdw, hc64, hw, hi, hnz⟩
 
+set_option maxHeartbeats 2000000 in
+theorem b_shl (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (word : BitVec 64)
+    (Bv xv : Nat → Int) (s : MachineData) (hs : SC P base W B d i c word 1#64 Bv xv s)
+    (Q : MachineState → Prop)
+    (K : Hid <| ∀ s', SC P base W B d i c word (1#64 <<< (63 - word.clz.toNat)) Bv xv s' →
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 66⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 65⟩ := by
+  obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, hr10, hd1, hdw, hc64, hw, hi,
+    hnz⟩ := hs
+  have hl := Track3.Isautom.clz_toNat_lt hnz
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i cnt
+  have hcnt : cnt = 63 - word.clz.toNat := by
+    simp (config := { zetaDelta := true }) only [hrcx, Nat.shiftRight_zero, BitVec.toNat_ofNat]
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
+  clear_value cnt; subst hcnt
+  by_cases h0 : 63 - word.clz.toNat = 0
+  · simp only [h0, beq_self_eq_true, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+        hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, by rw [hr10, h0]; rfl, hd1, hdw, hc64, hw, hi, hnz⟩
+  · have h1 : (63 - word.clz.toNat == 0) = false := by simp [h0]
+    simp only [h1, Bool.false_eq_true, ↓reduceIte, show 63 - word.clz.toNat < 64 by omega]
+    sym => kstep 0; tactic =>
+    split
+    · sym => kstep 0; tactic =>
+      exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+        hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, by rw [hr10], hd1, hdw, hc64, hw, hi, hnz⟩
+    · sym => kstep 0; tactic =>
+      exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+        hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, by rw [hr10], hd1, hdw, hc64, hw, hi, hnz⟩
+
 end
 
 end Track3.SpSortints
