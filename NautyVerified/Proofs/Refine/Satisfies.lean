@@ -57,7 +57,7 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧
     (∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Mem.valid_block m z) ∧
     StOk n L.level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
-    numcells ≤ n
+    numcells ≤ n ∧ lab.toList.Perm (List.range n)
   post _ m t _ m' := t = E0 ∧ ∃ capW bW capS bS capB bB aw',
     Mem m' (L.withWork capW bW capS bS capB bB) ctx
       (refine ctx L.level lab ptn active numcells) aw' ∧
@@ -298,7 +298,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hperm⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine.fn_body_eq, body_eq]
@@ -533,7 +533,8 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
     refine wp_mainLoop hT hN hok hcS ⟨aw, hm3, ht4, hi0⟩
-      ⟨hxB, (by simp (config := {decide := true}) only [temps_gso]; exact hptB), hcB⟩ ?_
+      ⟨hxB, (by simp (config := {decide := true}) only [temps_gso]; exact hptB), hcB⟩
+      (labInj_of_perm_range hok0.labSize hperm) ?_
     intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
     replace hu5 := huB'.trans hu5
     replace hkA5 := hkB'.trans hkA5

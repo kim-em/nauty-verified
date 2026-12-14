@@ -51,7 +51,7 @@ theorem cnt1_ok {f : function} {t : Common.AST.ident} (htx : t ≠ dense.id.x) {
 
 /-- `refine1`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial1 : NontrivialPass1 xi := by
-  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n _ hQ
+  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi _ hnc hs1 hs2 h12 hse h2n _ hQ
   have d := hok.wd
   have hn := hok.nlt
   have hnM := hok.nM
