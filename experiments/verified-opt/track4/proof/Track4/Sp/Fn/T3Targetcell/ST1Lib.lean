@@ -74,4 +74,47 @@ theorem hint_val {P : TP} (hP : Fx P) :
   rw [Track3.Refine.toInt_sx32 (by omega) (by omega), BitVec.toInt_ofInt, Int.bmod_def]
   split <;> omega
 
+theorem sn_w1_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w1)).At 0x4343f8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc, sep_comm_l _ (cell 8 0x4343f8#64 (ptrI P.w1))] at this
+  exact ⟨_, this⟩
+
+theorem sn_w2_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w2)).At 0x4343e8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc, sep_comm_l _ (cell 8 0x4343e8#64 (ptrI P.w2))] at this
+  exact ⟨_, this⟩
+
+theorem sn_w3_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w3)).At 0x4343d8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc, sep_comm_l _ (cell 8 0x4343d8#64 (ptrI P.w3))] at this
+  exact ⟨_, this⟩
+
+theorem sn_w4_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w4)).At 0x4343c8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc, sep_comm_l _ (cell 8 0x4343c8#64 (ptrI P.w4))] at this
+  exact ⟨_, this⟩
+
+theorem ptr_val (p : BitVec 64) :
+    BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (p.toNat : Int))) = p := by
+  rw [ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- `movslq` of a 32-bit `int` as a 64-bit `ofInt`. -/
+theorem sx_ofInt {y : Int} (h1 : -2^31 ≤ y) (h2 : y < 2^31) :
+    BitVec.signExtend 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 y))) = BitVec.ofInt 64 y := by
+  rw [ofInt_ofBytes_toBytes 32 4 rfl]
+  apply BitVec.eq_of_toInt_eq
+  rw [Track3.Refine.toInt_sx32 h1 h2, Track3.Targetcell.KA.toInt_ofInt64_small (by omega) (by omega)]
+
+/-- `movq %rcx, %rax; shrq $1, %rax` value: `n / 2`. -/
+theorem shr_ofNat (n : Nat) (h : n < 2 ^ 64) :
+    (BitVec.ofNat 64 n).ushiftRight 1 = BitVec.ofNat 64 (n / 2) := by
+  show (BitVec.ofNat 64 n) >>> 1 = _
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (by omega), Nat.pow_one]
+
 end Track3.SpTargetcell.ST1
