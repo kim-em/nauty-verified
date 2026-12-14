@@ -8,6 +8,23 @@ Base: sparse iteration 2 (`t3/ss` abe66fd6, sparse ELF `350e707b`).
 Result: sparse ELF `d2100100bcff40340c5a3dc954150597fbbcdf983e0cb32452ca8ecdf116ff5a`; the dense ELF
 is unchanged (`ef354d36…fb80`).
 
+> **Iteration 3 as built (seventh lead, IO1, 2026-12-14).** This note was written for SN's ELF
+> d2100100. The ELF now being proved is **699e780f** (t3/io1 925f1f8f, ported to t3/io):
+> - `t3s_nv_read` at 0x40dac0 (315 bytes) is IO1's unrolled routine. It has no loop. The fast
+>   path needs p + 8 <= inlen, c0 whitespace, c1..c(i-1) digits and c_i a non-digit, for i in
+>   2..7. It then sets inpos = p + i and rax = the digits' value (Horner with lea; 6 digits at
+>   most). Every other case jumps to 0x4016c0 before writing anything.
+>   The asm comments in `asm/t3s.s` are the reference; §3's nv_read C and §6's loop heads are
+>   superseded.
+> - `t3s_pad2` is at 0x40dbfb.
+> - `t3s_nv_write` is at **0x40dc00**: SN's SWAR routine, byte for byte, at a new address. §3
+>   and §4 still hold for it.
+> - `t3s_free` covers [0x40dce0, 0x410c85).
+> - The 23 rel32 values in §2's table for nv_write are stale: they now resolve to 0x40dc00.
+>   The authoritative list is `layout-sparse-iter3.txt`, regenerated from 699e780f.
+> - Counts vs 350e707b: cycles 1.038 / 1.035, instructions 1.099 / 1.124
+>   (`~/track3-scratch/io1/counts-U*.json`).
+
 ## 0. Why, and what was measured first
 
 In iteration 2's profile, nv_read takes 9.2% and nv_write 6.7%. Both are called directly from
