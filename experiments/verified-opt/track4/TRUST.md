@@ -136,9 +136,12 @@ for dense, every call site that is never reached is discharged by proof inside t
 the function that contains it, never taken as a premise. STATUS.md ("Sparse: unreached call
 sites") lists each one with its discharging lemma.
 
-TODO(lead): once `sparse_correct` and `sparse_elf_correct` are uncommented in Final/Sparse.lean,
-check that the names and the composition above match what landed (the template plugs in
-`fun _ _ _ => Track4.Sp.Fn.sparse_refine_sg_spec`).
+As landed (Final/Sparse.lean): `sparse_correct` is `sparse_correct_of_components` applied to
+`sparse_main_spec`, `sparse_sparsenauty_spec`, `fun _ _ _ => Track4.Sp.Fn.sparse_refine_sg_spec`,
+`sortints_spec` and `sortindirect_spec`, and `sparse_elf_correct` is
+`⟨sparseImage, sparse_load, sparse_correct⟩`. `sparse_refine_sg_spec` (Sp/Fn/RefineSg.lean) is
+`RefineSg.refine_of_segs` applied to its six segment proofs and to the contracts of `distvals`,
+`sortints` and `sortindirect`.
 
 ## Axioms
 
@@ -148,8 +151,8 @@ in the import closure of `Track4.Final.Sparse`, and prints the axioms of each sp
 theorem: `sparse_elf_correct`, `sparse_correct`, the five component contracts above, and the
 theorems already plugged into the reduction (`sparseTheorems` in `check_trust.lean`).
 
-TODO(lead): fill in the constant count that `check_trust.lean sparse-final` prints ("trust check
-passed: N constants").
+`check_trust.lean sparse-final` prints "trust check passed: 58751 constants, axioms [propext,
+Quot.sound, Classical.choice]" (the dense mode prints 31526 constants).
 
 ## Trusted base
 
@@ -205,5 +208,14 @@ From a clean checkout this runs the dense check (Part I, steps 1-4), then step 5
 
 The script ends with "track 4 sparse trust check passed".
 
-TODO(lead): run it from a clean checkout once `sparse_elf_correct` is proved, and record the
-result here (and the sparse ELF sha256 reported to main).
+Recorded run (2026-12-14): `TRACK4_SPARSE_FINAL=1 check_trust.sh` in a fresh clone of opt/track4,
+exit 0. The run was first started at 5e21c709 and killed by an external SIGTERM partway through the
+dense build; it was resumed in the same clone at b9f6e8e3, which differs from 5e21c709 only in
+`kraken/setup.sh` (accepting an already-applied patch series on a re-run), so every proof source
+is identical. It printed "track 4 dense trust check passed" (denseElf and receipt `99bb6608…1408`),
+the sparse-final axiom list (every end-to-end and component theorem: propext, Classical.choice,
+Quot.sound; `sparse_load`: propext, Quot.sound), "trust check passed: 58751 constants", and
+`sparseElf` = receipt `elf_sha256.sparse` =
+`867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875`, then "track 4 sparse trust
+check passed". The built ELFs in the worktree (`.lake/verified-opt/track4/{dense,sparse}`) hash to
+the same two values.

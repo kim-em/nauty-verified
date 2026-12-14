@@ -1,11 +1,18 @@
-# Track 4 lead handoff (dense done; sparse in progress, see section 0)
+# Track 4 lead handoff (dense and sparse done, see section 0)
 
 Written by the dense lead on 2026-12-13. The dense end-to-end theorem `Track4.Final.dense_elf_correct`
 is proved with no premises; see TRUST.md. This file is for the next lead, who does sparse.
 
-## 0. Sparse status (written by the sparse lead, 2026-12-13; read this first)
+## 0. Sparse status (written by the sparse lead, 2026-12-14; read this first)
 
-Sparse is in progress on branch opt/track4. Keep `Track4.Final.dense_*` and the dense `Fn/`, `Lib/`
+**Sparse is done.** `Track4.Final.sparse_correct : SparseCorrect sparseImage sparseStackNeed` and
+`Track4.Final.sparse_elf_correct` are proved with no premises (af8ad9d3); axioms propext,
+Classical.choice, Quot.sound. `TRACK4_SPARSE_FINAL=1 check_trust.sh` passed from a fresh clone
+(58751 constants; sparse ELF sha256 867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875
+= receipt = built ELF); details in TRUST.md Part II. The STATUS sparse ledger has every row
+"done (in `sparse_correct`)". The rest of this section is the workflow and history, kept for reference.
+
+Branch opt/track4. Keep `Track4.Final.dense_*` and the dense `Fn/`, `Lib/`
 files untouched (track 3 reuses them); all sparse work is under `proof/Track4/Sparse/` (L0),
 `proof/Track4/Lib/SparseDispatch.lean` (contracts), `proof/Track4/Sp/` (namespace `Track4.Sp.*`)
 and `proof/Track4/Final/Sparse.lean`. Read `lead/BRIEF-SPARSE.md` and `lead/SPARSE-DESIGN.md` next.
@@ -32,28 +39,19 @@ lab bounds `4 ≤ pl ∧ pl + 4n ≤ 2^47` in `nautyContract`, `SnPre`, `SLoc.Ok
 (main gets them from zalloc's `p % 16 = 0 ∧ 0 < p`, carried by `MainD.zcall`/`C0`); `NtMid.start`.
 Also `SgInitAt` body := `Owned 8 c ⋆ Zeros 8 ⋆ Owned 8 ⋆ Zeros 56` (main leaves junk at +0/+16;
 InitSg re-proved, ff95916d). Docs: TRUST.md Part II and the STATUS sparse ledger committed (60e58d58);
-their TODO(lead) items wait on `sparse_correct`.
+their TODO(lead) items are resolved. Late fix: duplicate top-level names across refine_sg files
+(RH/FH/FX/RE/E1/IL/TK/TR/memset_bv) were renamed (949235f8) so all families import together; give
+new names a family prefix. `kraken/setup.sh` now accepts an already-applied patch series on re-run
+(b9f6e8e3), after an external SIGTERM interrupted the first clean check.
 
-**Done** (axioms propext/Classical.choice/Quot.sound): everything in the dispatch table except
-refine_sg (`Sp/Fn/SparseDispatch.lean` `sparseDispatchFull`), search (`nodes_all`), nauty()
-(`sparse_nauty_spec`), sparsenauty (`sparse_sparsenauty_spec`), sortindirect (`sortindirect_spec`),
-`Final/Sparse.lean` `sparse_correct_of_components` (+ commented templates for `sparse_correct`,
-`sparse_elf_correct`), check_trust sparse mode (`check_trust.lean sparse|sparse-final`,
-`check_trust.sh` step 5, `scripts/elf_from_lean.py --sparse`: hash 867f7cd0… matches receipt),
-draft unreached-site ledger in STATUS.md.
+**Done** (axioms propext/Classical.choice/Quot.sound): every sparse component. refine_sg is
+`Track4.Sp.Fn.sparse_refine_sg_spec` (Sp/Fn/RefineSg.lean) = `refine_of_segs (segTrivial_of
+cellLoopOk) ntInsSeg ntTailSeg entrySeg instSeg tailSeg_of` plus the callee contracts; per-piece
+history in lead/handoffs/HANDOFF-sp-refine.txt and Sp/Fn/RefineSg/PLAN.md. proof/Track4.lean
+imports neither Final module (as for dense); check_trust builds `Track4.Final.Dense` and
+`Track4.Final.Sparse` directly.
 
-**Left** (handoff file in parentheses):
-- refine_sg (HANDOFF-sp-refine.txt, PLAN.md): SegDist = `segDist_of : EntrySeg → CellSeg → SegDist`
-  (DistLoop.lean): CellSeg (spDistC, DistC*), EntrySeg (196-223, distvals call; not started).
-  SegTrivial (spRefTriv, Triv*). SegNontrivial: reset done (NtRstP `nt_reset`), count phase partial
-  (NtCntA/P/S committed; NtCntB/NtCntC uncommitted and failing; rest per spNtA FINAL handoff section),
-  cell loop `SegNtCells` from `NtMid` (spNtB, NtL*). Then RefineSg Main / `sparse_refine_sg_spec`.
-- sortints (HANDOFF-sp-sort.txt): RunRB (`runr_b`) and PartAll; Sortints.lean (uncommitted) then has no sorry (spSortL).
-- main (HANDOFF-sp-harness.txt): MainA..N committed (0..145); spMainD on MainO.. (sparsenauty call,
-  output, colour-loop hookup, `Track4.Sp.Fn.Harness.Main.sparse_main_spec`).
-- Final: fill the templates in Final/Sparse.lean (plug in sparsenauty/sortindirect directly), add
-  imports to proof/Track4.lean, finalize STATUS.md ledger and TRUST.md, run check_trust.sh from a
-  clean checkout with TRACK4_SPARSE_FINAL=1 and report the sparse ELF sha256 to main.
+**Left:** nothing for sparse.
 
 ## 1. Architecture and where things live
 
