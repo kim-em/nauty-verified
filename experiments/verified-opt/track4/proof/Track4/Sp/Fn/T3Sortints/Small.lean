@@ -1,6 +1,12 @@
 import Track4.Sp.Fn.T3Sortints.Frame
 import Track4.Sp.Fn.Sortints
 
+/-!
+# `t3s_sortints`: the small path (any layout)
+
+`small1_spec`: `k ≤ 1` (`cmp $2,%esi; ja; jb .Lsi_ret; ret`) returns with `Z = X`.
+-/
+
 namespace Track3.SpSortints
 
 open Kraken (WellFormedLayout)
@@ -11,7 +17,7 @@ open Track4.SparseDispatch (sortD)
 
 set_option linter.unusedSimpArgs false
 set_option maxRecDepth 100000
-open Track4.Fn (ofNat32_toNat)
+open Track4.Fn (ofNat32_toNat ofNat_toNat_u64 ofInt_toInt_mul ofInt_zero64 ofNat_toNat_bv ofInt_disp_zero)
 
 section
 variable [WellFormedLayout siProg]
@@ -47,6 +53,7 @@ theorem small1_spec (P : Par) (hok : P.Ok) (hl : P.len ≤ 1) (tgt : Int64) :
   · simp (config := { zetaDelta := true })
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact Owned.intro hm (Int.toBytes_length _ _)
+
 
 end
 end Track3.SpSortints

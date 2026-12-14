@@ -2,6 +2,7 @@ import Track4.Sp.Fn.T3Sortints.Prog
 import Track4.Sp.Fn.T3Sortints.Model
 import Track4.Sp.Fn.SortStmt
 import Track4.Fn.KStep
+import Track4.Fn.T3Isautom.Maps
 import Kraken.Tactics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
@@ -169,5 +170,28 @@ theorem ret_of_body {P : Par} {Bv xv : Nat → Int} {m : Mem 64} (h : m =⋆ Bod
     m =⋆ Owned 8 P.r ⋆ (Reserve 720 P.r ⋆ (CellsAt 4 P.p xv P.X.size ⋆ P.R)) := by
   have h' := entry_of_body h
   exact sep_mono (fun _ h => ⟨_, Int.toBytes_length _ _, h⟩) (fun _ h => h) h'
+
+/-- An array cell, from the entry's memory shape. -/
+theorem ld_entry {m : Mem 64} {A B R : Mem 64 → Prop} {p : BitVec 64} {xv : Nat → Int} {N i : Nat}
+    (h : m =⋆ A ⋆ (B ⋆ (CellsAt 4 p xv N ⋆ R))) (hi : i < N) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 4 (xv i)).At (cellAddr 4 p i)) ⋆ F := by
+  obtain ⟨F, hF⟩ := Track4.CellsAt.extract (k := 4) (a := p) (vs := xv) hi
+  rw [hF] at h
+  refine ⟨F ⋆ R ⋆ A ⋆ B, ?_⟩
+  have e : (Eq ((Int.toBytes 4 (xv i)).At (cellAddr 4 p i)) ⋆ (F ⋆ R ⋆ A ⋆ B)) =
+      A ⋆ (B ⋆ ((cell 4 (cellAddr 4 p i) (xv i) ⋆ F) ⋆ R)) := by unfold cell; ac_rfl
+  rw [e]; exact h
+
+theorem zx_nat {v : Nat} (hv : v < 2 ^ 32) :
+    BitVec.setWidth 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (v : Int)))) =
+      BitVec.ofNat 64 v := by
+  rw [Track3.Isautom.ofInt_ofBytes_toBytes' 32 4 rfl, BitVec.ofInt_natCast]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  omega
+
+theorem x_addr (p : BitVec 64) (start i : Nat) :
+    p + BitVec.ofNat 64 (4 * start) + BitVec.ofNat 64 (4 * i) = cellAddr 4 p (start + i) := by
+  simp only [cellAddr, Nat.mul_add, BitVec.ofNat_add, BitVec.add_assoc]
 
 end Track3.SpSortints
