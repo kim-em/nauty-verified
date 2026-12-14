@@ -67,9 +67,11 @@ theorem args_names : ∀ x ∈ args ++ [dense.id.longcode, dense.id.hint, dense.
   decide
 
 /-- The temporaries a per-member count assigns: `cnt`, `x`, the word pointers and
-cursor of the multi-word loop, and SimplExpr's temporaries `ht`. -/
+cursor of the multi-word loop, SimplExpr's temporaries `ht`, and the pair test's row
+pointer `gptr` and member `labc1`. -/
 abbrev hdTemps (ht : List Common.AST.ident) : List Common.AST.ident :=
-  [dense.id.set1, dense.id.set2, dense.id.cnt, dense.id.c1] ++ ht ++ [dense.id.x]
+  [dense.id.set1, dense.id.set2, dense.id.cnt, dense.id.c1] ++ ht ++ [dense.id.x, dense.id.gptr,
+    dense.id.labc1]
 
 /-- The temporaries the counting loop assigns. -/
 abbrev cntTempsG (t1 t2 t3 : Common.AST.ident) (ht : List Common.AST.ident) :

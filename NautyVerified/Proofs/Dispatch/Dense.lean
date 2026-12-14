@@ -421,8 +421,8 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
   obtain ⟨fd, hfd, hty, hsat⟩ := h
   refine ⟨fd, hfd, hty, fun G _ bg gofs bl lofs lab bp pofs ptn level bn nofs numcells bc cofs ba
     aofs active bk kofs => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨gw, hg⟩, _, hl, hp, hnc, hcnt, ⟨aw, ha, har⟩, hk,
-    hok, hps, hncl, hlev, hsep, _, _⟩ => ?_
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨gw, hg⟩, hgo, hl, hp, hnc, hcnt, ⟨aw, ha, har⟩, hk,
+    hok, hps, hncl, hlev, hsep, _, hperm⟩ => ?_
   have hw := hc.work
   obtain ⟨⟨cP, bP, dP⟩, ⟨cS, bS, dS⟩, ⟨cB, bB, dB⟩⟩ := dense_dyn hw
   obtain ⟨bP', dP', eP⟩ := slotBlk dP (dense_inUseW dP) Block.naugraphDnwork
@@ -522,7 +522,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
   refine ⟨_, Satisfies.grow (hsat L rfl G lab ptn active numcells aw),
     ⟨hargs, ⟨hd, hc.n0, hc.nM, hc.M1, hc.Mlt, hlev, hc.nlt'⟩,
       ⟨hg, hl, hp, hnc, ha, har, hcnt, dP', dS', dB', hc.tables.1, hc.tables.2, hc.etables.left⟩,
-      hk, hvA, hok, hps, hncl⟩, ?_⟩
+      hk, hvA, hok, hps, hncl, hperm, hgo⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, cW₁, bW₁, cS₁, bS₁, cB₁, bB₁, aw', hm', hk', -, -, rW, rS, rB, nWS, nWB, nSB, hu,
     hkeep⟩, hval⟩
   -- the relations to the pairs before, through the stand-ins

@@ -1,4 +1,6 @@
 import NautyVerified.Proofs.Refine.CellCount
+import NautyVerified.Proofs.Refine.Trivial
+import NautyVerified.Proofs.Refine.Perm
 import NautyVerified.Proofs.Set.Elem
 import HexGraphIso.Nauty.Equitable.Basic
 
@@ -6,13 +8,15 @@ import HexGraphIso.Nauty.Equitable.Basic
 # The neighbour count into a two-position splitter
 
 The optimized `refine` (track 1, `experiments/optimization/c_source.py`, candidate
-`clpair`) counts each member's neighbours in a splitter cell of two positions
-(`split2 == split1 + 1`) by testing the row at its members `v1 = lab[split1]` and
-`v2 = lab[split2]`, read before the pass; `v2 != v1` guards the second test, since
-the `lab` invariant gives no distinctness. Other splitters use the word window
-(`cntBodyW`, the loop of `cntHeadW`).
+`p2h`) counts each member `labc1 = lab[i]`'s neighbours in a splitter cell of two
+positions (`split2 == split1 + 1`) by testing bit `labc1` of the splitter's rows
+`gptr = GRAPHROW(g, v1, m)` and `set1 = GRAPHROW(g, v2, m)`, for its members
+`v1 = lab[split1]` and `v2 = lab[split2]`, read before the pass. Both tests are
+unconditional: the rows are symmetric (`GSymm`) and `v1 != v2` (`LabInj`). Other
+splitters use the word window (`cntBodyW`, the loop of `cntHeadW`).
 
-- `cardInter_pair`: the count into `worksetOf lab s (s + 1)` is `pairCnt`;
+- `cardInter_pair`: the count of `c`'s neighbours into `worksetOf lab s (s + 1)` is
+  `pairCnt`;
 - `wp_cntPair`: the two tests leave `cnt` holding `pairCnt`;
 - `cntHeadP_ok`: the whole per-member count is a `CountHead` for `SpPair`, the
   window's `SpWin` with the splitter's positions and members in temporaries.
@@ -34,32 +38,29 @@ variable {xi : ExternalCalls}
 
 /-! ## The count -/
 
-/-- The neighbours of `r` among `a` and `b`, counting `b` only when it differs from `a`. -/
-def pairCnt {n : Nat} (r : VSet n) (a b : Nat) : Nat :=
-  (if r.mem a then 1 else 0) + (if b ≠ a then (if r.mem b then 1 else 0) else 0)
+/-- Whether `c` is in the rows `ra` and `rb`, counted: for rows `g[a]`, `g[b]` of a symmetric
+graph and `a ≠ b`, the number of `c`'s neighbours among `a` and `b`. -/
+def pairCnt {n : Nat} (ra rb : VSet n) (c : Nat) : Nat :=
+  (if ra.mem c then 1 else 0) + (if rb.mem c then 1 else 0)
 
-theorem pairCnt_le {n : Nat} (r : VSet n) (a b : Nat) : pairCnt r a b ≤ 2 := by
-  unfold pairCnt; split <;> split <;> (try split) <;> omega
+theorem pairCnt_le {n : Nat} (ra rb : VSet n) (c : Nat) : pairCnt ra rb c ≤ 2 := by
+  unfold pairCnt; split <;> split <;> omega
 
-theorem cardInter_pair {n : Nat} (lab : Array Nat) (s : Nat) (r : VSet n) :
-    (worksetOf n lab s (s + 1)).cardInter r = pairCnt r lab[s]! lab[s + 1]! := by
+theorem cardInter_pair {n : Nat} {ctx : Ctx n} (hsym : GSymm ctx) (lab : Array Nat) (s : Nat)
+    (hne : lab[s]! ≠ lab[s + 1]!) (ha : lab[s]! < n) (hb : lab[s + 1]! < n) {c : Nat} (hc : c < n) :
+    (worksetOf n lab s (s + 1)).cardInter ctx.g[c]! =
+      pairCnt ctx.g[lab[s]!]! ctx.g[lab[s + 1]!]! c := by
   rw [worksetOf_split (j := s) (Nat.le_refl s) (by omega), worksetOf_singleton,
-    worksetOf_singleton, pairCnt]
-  by_cases hab : lab[s + 1]! = lab[s]!
-  · rw [hab, show ((VSet.empty : VSet n).insert lab[s]!).union (VSet.empty.insert lab[s]!) =
-        VSet.empty.insert lab[s]! from VSet.ext fun v => by rw [VSet.mem_union, Bool.or_self],
-      VSet.cardInter_singleton]
-    simp
-  · rw [VSet.cardInter_union_disjoint, VSet.cardInter_singleton, VSet.cardInter_singleton]
-    · simp [hab]
-    · refine VSet.eq_empty_iff.mpr fun v => ?_
-      rw [VSet.mem_inter, VSet.mem_insert, VSet.mem_insert, VSet.mem_empty]
-      by_cases h1 : lab[s]! = v
-      · subst h1
-        have : (lab[s + 1]! == lab[s]!) = false := by simpa using hab
-        simp [this]
-      · have : (lab[s]! == v) = false := by simpa using h1
-        simp [this]
+    worksetOf_singleton, pairCnt, VSet.cardInter_union_disjoint, VSet.cardInter_singleton,
+    VSet.cardInter_singleton, ← hsym c _ hc ha, ← hsym c _ hc hb]
+  refine VSet.eq_empty_iff.mpr fun v => ?_
+  rw [VSet.mem_inter, VSet.mem_insert, VSet.mem_insert, VSet.mem_empty]
+  by_cases h1 : lab[s]! = v
+  · subst h1
+    have : (lab[s + 1]! == lab[s]!) = false := by simpa using hne.symm
+    simp [this]
+  · have : (lab[s]! == v) = false := by simpa using h1
+    simp [this]
 
 /-! ## The statements -/
 
@@ -73,17 +74,22 @@ abbrev rowPtr : expr :=
 abbrev incCnt : statement :=
   Set.sk (.Sset dense.id.cnt (.Ebinop .Oadd (tv dense.id.cnt) (ci 1 tint) tint))
 
-/-- `if (ISELEMENT(set2, x)) ++cnt;` -/
-abbrev bitInc (x : Common.AST.ident) : statement :=
-  .Sifthenelse (isElement dense.id.set2 dense.id.«naugraph:bit» (tv x)) incCnt .Sskip
+/-- `GRAPHROW(g, x, m)`. -/
+abbrev rowPtrV (x : Common.AST.ident) : expr :=
+  .Ebinop .Oadd (.Ecast (Set.pv dense.id.g) (tptr tulong))
+    (.Ebinop .Omul (tv dense.id.m) (.Ecast (tv x) tulong) tulong) (tptr tulong)
 
-/-- `set2 = GRAPHROW(g, lab[i], m); if (ISELEMENT(set2, v1)) ++cnt;
-if (v2 != v1) if (ISELEMENT(set2, v2)) ++cnt;` -/
+/-- `if ((long)(s[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;` -/
+abbrev rowInc (s : Common.AST.ident) : statement :=
+  .Sifthenelse (inRowE s (tv dense.id.labc1)) incCnt .Sskip
+
+/-- `gptr = GRAPHROW(g, v1, m); set1 = GRAPHROW(g, v2, m); labc1 = lab[i];` and the two
+tests of bit `labc1` of `gptr` and `set1`. -/
 abbrev cntPair : statement :=
-  .Ssequence (Set.sk (.Sset dense.id.set2 rowPtr))
-    (.Ssequence (Set.sk (bitInc dense.id.v1))
-      (Set.sk (.Sifthenelse (.Ebinop .One (tv dense.id.v2) (tv dense.id.v1) tint)
-        (Set.sk (bitInc dense.id.v2)) .Sskip)))
+  .Ssequence (Set.sk (.Sset dense.id.gptr (rowPtrV dense.id.v1)))
+    (.Ssequence (Set.sk (.Sset dense.id.set1 (rowPtrV dense.id.v2)))
+      (.Ssequence (Set.sk (.Sset dense.id.labc1 (ix dense.id.lab (tv dense.id.i))))
+        (.Ssequence (Set.sk (rowInc dense.id.gptr)) (Set.sk (rowInc dense.id.set1)))))
 
 /-- `set1 = workset + wlo; set2 = GRAPHROW(g, lab[i], m) + wlo;` and the word loop over
 `wn` words with temporaries `a b c d`. -/
@@ -126,32 +132,48 @@ theorem eval_rowPtr {le : temp_env} {m : mem} {n : Nat} {L : Loc} {st : RefineSt
   rw [show ((L.M : Int) * (st.lab[i]! : Int)) = ((L.M * st.lab[i]! : Nat) : Int) by push_cast; rfl,
     Graph.add_ptrTo_long]
 
-/-! ## One bit test -/
-
-theorem wp_bitInc {f : function} {Q : Post} {le : temp_env} {m : mem} {x : Common.AST.ident}
-    {n : Nat} {L : Loc} {r : VSet n} {gw : Nat → Lib.Integers.int64} {ofs : ptrofs} {c k : Nat}
-    (hok : Ok n L)
-    (hrow : ArrayAt m .Mint64 L.bg (intOfZ (Ptrofs.unsigned ofs)) (longs gw) L.M)
-    (hrep : SetRep (fun w => bv64 (gw w)) L.M r)
-    (hs2 : PTree.get dense.id.set2 le = some (.Vptr L.bg ofs))
-    (hxv : PTree.get x le = some (.Vint (ir c))) (hc : c < n)
-    (hk : PTree.get dense.id.cnt le = some (.Vint (ir k)))
-    (hbit : Set.BitTable m Block.naugraphBit)
-    (hQ : ∀ le', PTree.get dense.id.cnt le' =
-        some (.Vint (ir (k + (if r.mem c then 1 else 0) : Nat))) →
-      (∀ z, z ≠ dense.id.cnt → PTree.get z le' = PTree.get z le) →
-      Q.normal E0 empty_env le' m) :
-    Wp xi ge f (bitInc x) Q empty_env le m := by
+/-- `GRAPHROW(g, x, m)`, for `x` holding a vertex `v`. -/
+theorem eval_rowPtrV {le : temp_env} {m : mem} {n : Nat} {L : Loc} {st : RefineSt n}
+    {x : Common.AST.ident} {v : Nat}
+    (hok : Ok n L) (ht : Tmp le L st) (hx : PTree.get x le = some (.Vint (ir v))) (hv : v < n) :
+    Exec.evalExpr ge empty_env le m (rowPtrV x) =
+      some (.Vptr L.bg (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * v))) := by
   have hM := hok.Mlt
   have hn := hok.nlt
-  have hel := Set.eval_isElement (e := empty_env) (le := le) (s := dense.id.set2)
-    (bitId := dense.id.«naugraph:bit») (a := tv x) hrow (by omega) hs2
-    (by simp only [Exec.evalExpr]; exact hxv) rfl (by have := hrep.1; omega) (by omega) hbit rfl
-    find_naugraphBit
-  rw [hrep.2 c (by have := hrep.1; omega)] at hel
+  have e3 : Exec.evalExpr ge empty_env le m (.Ecast (tv x) tulong) = some (.Vlong (lr (v : Int))) := by
+    rw [Exec.evalExpr, show Exec.evalExpr ge empty_env le m (tv x) = some (.Vint (ir v)) from hx]
+    simp only [typeof, cop, cast_int_long_ir (a := (v : Int)) ⟨by omega, by omega⟩]
+  rw [Exec.evalExpr, show Exec.evalExpr ge empty_env le m (.Ecast (Set.pv dense.id.g) (tptr tulong)) =
+    some (.Vptr L.bg L.gofs) by simp only [Exec.evalExpr]; rw [ht.g]; simp only [typeof, cop],
+    Exec.evalExpr, show Exec.evalExpr ge empty_env le m (tv dense.id.m) = some (.Vint (ir L.M)) from ht.m,
+    e3]
+  simp only [typeof, cop, Graph.mul_lr (show L.M < 2147483648 by omega)]
+  rw [show ((L.M : Int) * (v : Int)) = ((L.M * v : Nat) : Int) by push_cast; rfl,
+    Graph.add_ptrTo_long]
+
+/-! ## One bit test -/
+
+theorem wp_rowInc {f : function} {Q : Post} {le : temp_env} {m : mem} {s : Common.AST.ident}
+    {n : Nat} {L : Loc} {rows : Array (VSet n)} {v c k : Nat}
+    (hok : Ok n L) (hg : GraphAt m L.bg L.gofs L.gw rows L.M) (hv : v < n)
+    (hs : PTree.get s le = some (.Vptr L.bg (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * v))))
+    (hcv : PTree.get dense.id.labc1 le = some (.Vint (ir c))) (hc : c < n)
+    (hk : PTree.get dense.id.cnt le = some (.Vint (ir k)))
+    (hQ : ∀ le', PTree.get dense.id.cnt le' =
+        some (.Vint (ir (k + (if rows[v]!.mem c then 1 else 0) : Nat))) →
+      (∀ z, z ≠ dense.id.cnt → PTree.get z le' = PTree.get z le) →
+      Q.normal E0 empty_env le' m) :
+    Wp xi ge f (rowInc s) Q empty_env le m := by
+  have hM := hok.Mlt
+  have hn := hok.nlt
+  have hnM := hok.nM
+  have hel : Exec.evalExpr ge empty_env le m (inRowE s (tv dense.id.labc1)) =
+      some (Val.of_bool (rows[v]!.mem c)) := by
+    rw [eval_inRowE (hg.row hv) (by omega) hs (by simp only [Exec.evalExpr]; exact hcv) rfl
+      (by omega) (by omega), (hg.rep v hv).2 c (by omega)]
   apply wp_if_eval
   rw [hel]
-  by_cases hm : r.mem c = true
+  by_cases hm : rows[v]!.mem c = true
   · rw [hm]
     simp only [Val.of_bool, ite_true, Vtrue, typeof, cop]
     simp only [incCnt, Set.sk]
@@ -177,49 +199,53 @@ theorem wp_cntPair {f : function} {Q : Post} {le : temp_env} {m : mem}
     (hv1 : PTree.get dense.id.v1 le = some (.Vint (ir a)))
     (hv2 : PTree.get dense.id.v2 le = some (.Vint (ir b))) (ha : a < n) (hb : b < n)
     (hc0 : PTree.get dense.id.cnt le = some (.Vint (ir 0)))
-    (hbit : Set.BitTable m Block.naugraphBit)
     (hQ : ∀ le', PTree.get dense.id.cnt le' =
-        some (.Vint (ir (pairCnt ctx.g[st.lab[i]!]! a b : Nat))) →
-      (∀ z, z ≠ dense.id.set2 → z ≠ dense.id.cnt → PTree.get z le' = PTree.get z le) →
+        some (.Vint (ir (pairCnt ctx.g[a]! ctx.g[b]! st.lab[i]! : Nat))) →
+      (∀ z, z ≠ dense.id.gptr → z ≠ dense.id.set1 → z ≠ dense.id.labc1 → z ≠ dense.id.cnt →
+        PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m) :
     Wp xi ge f cntPair Q empty_env le m := by
   have hn := hok.nlt
-  have hrow := hg.row hli
-  have hrep := hg.rep _ hli
   simp only [cntPair, Set.sk]
   wp_step; wp_step; wp_step
   apply wp_set_eval
-  rw [eval_rowPtr hok ht hlab hi hin hli]
+  rw [eval_rowPtrV hok ht hv1 ha]
   dsimp only
-  have s2v1 : dense.id.v1 ≠ dense.id.set2 := by decide
-  have s2v2 : dense.id.v2 ≠ dense.id.set2 := by decide
-  have s2c : dense.id.cnt ≠ dense.id.set2 := by decide
+  let le1 := PTree.set dense.id.gptr
+    (.Vptr L.bg (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * a))) le
+  have ht1 : Tmp le1 L st := ht.temps fun x hx => temps_gso _ _ (by
+    rintro rfl; rcases hx with hx | hx | hx | hx <;> revert hx <;> decide)
   wp_step; wp_step; wp_step
-  refine wp_bitInc (k := 0) hok hrow hrep (temps_gss _ _ _)
-    (by rw [temps_gso _ _ s2v1]; exact hv1) ha (by rw [temps_gso _ _ s2c]; exact hc0)
-    hbit ?_
-  intro le1 hc1 ho1
+  apply wp_set_eval
+  rw [eval_rowPtrV hok ht1 (by show PTree.get _ le1 = _; rw [temps_gso _ _ (by decide)]; exact hv2) hb]
+  dsimp only
+  let le2 := PTree.set dense.id.set1
+    (.Vptr L.bg (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * b))) le1
+  have ht2 : Tmp le2 L st := ht1.temps fun x hx => temps_gso _ _ (by
+    rintro rfl; rcases hx with hx | hx | hx | hx <;> revert hx <;> decide)
+  have hle := eval_at (ge := ge) (e := empty_env) (le := le2) (m := m) hlab (by omega)
+    dense.id.lab ht2.lab (tv dense.id.i) i hin
+    (by show PTree.get _ le2 = _; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi) rfl
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [hle]
+  dsimp only
+  simp only [ints]
+  wp_step; wp_step; wp_step
+  refine wp_rowInc (k := 0) hok hg ha
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
+    (temps_gss _ _ _) hli
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hc0)
+    ?_
+  intro le3 hc3 ho3
   wp_step; wp_step
-  apply wp_if_eval
-  simp only [Exec.evalExpr]
-  rw [ho1 _ (by decide), ho1 _ (by decide), temps_gso _ _ s2v1, temps_gso _ _ s2v2, hv1, hv2]
-  simp only [typeof, cop]
-  rw [ir_eq (a := (b : Int)) (b := (a : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
-  by_cases hab : b = a
-  · simp only [hab, decide_true, Bool.not_true]
-    simp (config := {decide := true}) only [ite_false, cop]
-    apply wp_skip
-    refine hQ le1 ?_ fun z h1 h2 => by rw [ho1 z h2, temps_gso _ _ h1]
-    rw [hc1]; simp [pairCnt, hab]
-  · have hab' : ((b : Int) = (a : Int)) = False := by simp only [eq_iff_iff, iff_false]; omega
-    simp only [hab', decide_false, Bool.not_false]
-    simp only [ite_true, cop]
-    wp_step; wp_step
-    refine wp_bitInc hok hrow hrep (by rw [ho1 _ (by decide), temps_gss])
-      (by rw [ho1 _ (by decide), temps_gso _ _ s2v2]; exact hv2) hb hc1 hbit ?_
-    intro le2 hc2 ho2
-    refine hQ le2 ?_ fun z h1 h2 => by rw [ho2 z h2, ho1 z h2, temps_gso _ _ h1]
-    rw [hc2]; simp [pairCnt, hab]
+  refine wp_rowInc hok hg hb
+    (by rw [ho3 _ (by decide), temps_gso _ _ (by decide), temps_gss])
+    (by rw [ho3 _ (by decide), temps_gss]) hli hc3 ?_
+  intro le4 hc4 ho4
+  refine hQ le4 ?_ fun z h1 h2 h3 h4 => ?_
+  · rw [hc4]; simp [pairCnt]
+  · rw [ho4 z h4, ho3 z h4, temps_gso _ _ h3, temps_gso _ _ h2, temps_gso _ _ h1]
 
 /-! ## The window loop, without its `cnt = 0` -/
 
@@ -297,21 +323,21 @@ theorem wp_cntBodyW {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d
 
 /-- The optimized `refine`'s splitter, for `cntHeadP`: the window (`SpWin`), the
 positions `s1`, `s2` in `split1`, `split2`, the members `a`, `b` in `v1`, `v2`, and, for
-a two-position splitter, its counts as `pairCnt`. -/
-def SpPair {n : Nat} (L : Loc) (ws : VSet n) (wsw : Nat → Lib.Integers.int64) (lo w s1 s2 a b : Nat)
+a two-position splitter, its counts as `pairCnt` of the members' rows. -/
+def SpPair {n : Nat} (L : Loc) (ctx : Ctx n) (ws : VSet n) (wsw : Nat → Lib.Integers.int64) (lo w s1 s2 a b : Nat)
     (le : temp_env) (m : mem) : Prop :=
   SpWin L ws wsw lo w le m ∧
     PTree.get dense.id.split1 le = some (.Vint (ir s1)) ∧
     PTree.get dense.id.split2 le = some (.Vint (ir s2)) ∧
     PTree.get dense.id.v1 le = some (.Vint (ir a)) ∧
     PTree.get dense.id.v2 le = some (.Vint (ir b)) ∧
-    a < n ∧ b < n ∧ s1 < s2 ∧ s2 < n ∧ (s2 = s1 + 1 → ∀ r : VSet n, ws.cardInter r = pairCnt r a b)
+    a < n ∧ b < n ∧ s1 < s2 ∧ s2 < n ∧ (s2 = s1 + 1 → ∀ c < n, ws.cardInter ctx.g[c]! = pairCnt ctx.g[a]! ctx.g[b]! c)
 
-theorem SpPair.ok {n : Nat} {L : Loc} {ws : VSet n} {wsw : Nat → Lib.Integers.int64}
+theorem SpPair.ok {n : Nat} {L : Loc} {ctx : Ctx n} {ws : VSet n} {wsw : Nat → Lib.Integers.int64}
     {lo w s1 s2 a b : Nat} (d : WDist L) (T : List Common.AST.ident)
     (hT : dense.id.wlo ∉ T ∧ dense.id.wn ∉ T ∧ dense.id.split1 ∉ T ∧ dense.id.split2 ∉ T ∧
       dense.id.v1 ∉ T ∧ dense.id.v2 ∉ T) :
-    SpOk (SpPair L ws wsw lo w s1 s2 a b) L T where
+    SpOk (SpPair L ctx ws wsw lo w s1 s2 a b) L T where
   unch := fun ⟨hs, h1⟩ hu hS => ⟨(SpWin.ok d T ⟨hT.1, hT.2.1⟩).unch hs hu hS, h1⟩
   temps := fun ⟨hs, h1, h2, h3, h4, h5⟩ ho =>
     ⟨(SpWin.ok d T ⟨hT.1, hT.2.1⟩).temps hs ho, by rw [ho _ hT.2.2.1]; exact h1,
@@ -322,7 +348,7 @@ theorem cntHeadP_ok {f : function} {a b c d : Common.AST.ident}
     (hd : [dense.id.c1, a, b, c, d, dense.id.x, dense.id.set1, dense.id.set2, dense.id.cnt,
       dense.id.wn].Pairwise (· ≠ ·)) {n : Nat} {L : Loc} {ctx : Ctx n} {ws : VSet n}
     {wsw : Nat → Lib.Integers.int64} {lo w s1 s2 va vb : Nat} :
-    CountHead xi f (cntHeadP a b c d) [a, b, c, d] L ctx ws (SpPair L ws wsw lo w s1 s2 va vb) := by
+    CountHead xi f (cntHeadP a b c d) [a, b, c, d] L ctx ws (SpPair L ctx ws wsw lo w s1 s2 va vb) := by
   intro Q le m rest st i ⟨⟨⟨hA, hR, hp⟩, hlo, hwn, hwin, hz⟩, hs1, hs2, hv1, hv2, ha, hb, hs12', hs2n, hcard⟩
     hf ht hi hin hQ
   have hn := hf.ok.nlt
@@ -349,11 +375,11 @@ theorem cntHeadP_ok {f : function} {a b c d : Common.AST.ident}
     simp only [ite_true, cop]
     refine wp_cntPair hf.ok ht0 hf.graph hf.larr (by rw [e (by decide)]; exact hi) hin
       (hf.labs i hin) (by rw [e (by decide)]; exact hv1) (by rw [e (by decide)]; exact hv2) ha hb
-      (temps_gss _ _ _) hf.bit ?_
+      (temps_gss _ _ _) ?_
     intro le' hc ho
-    refine hQ' le' (by rw [hc, hcard hpair]) fun z hz => ?_
+    refine hQ' le' (by rw [hc, hcard hpair _ (hf.labs i hin)]) fun z hz => ?_
     have e' : ∀ y ∈ hdTemps [a, b, c, d], z ≠ y := fun y hy h => hz (h ▸ hy)
-    rw [ho z (e' _ (by simp)) (e' _ (by simp)), e (e' _ (by simp))]
+    rw [ho z (e' _ (by simp)) (e' _ (by simp)) (e' _ (by simp)) (e' _ (by simp)), e (e' _ (by simp))]
   · rw [show decide ((s2 : Int) = (s1 : Int) + 1) = false by simp; omega]
     simp (config := {decide := true}) only [ite_false, cop]
     refine wp_cntBodyW hd hf.ok ht0 hf.graph hf.larr hA hR hp (by rw [e (by decide)]; exact hlo)

@@ -485,7 +485,7 @@ theorem wp_cellLoopNL {T : List Common.AST.ident}
 
 /-- `refine`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial : NontrivialPass xi := by
-  intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi hnc hs1 hs2 h12 hse h2n hx hQ
+  intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi hinj hsym hnc hs1 hs2 h12 hse h2n hx hQ
   obtain ⟨⟨⟨cvx, hcvx, hLx⟩, pvx, hpax, hpox⟩, hptx, hcap2⟩ := hx
   have d := hok.wd
   have hn := hok.nlt
@@ -587,7 +587,7 @@ theorem wp_nontrivial : NontrivialPass xi := by
       refineNontrivialFast.go ctx L.level (worksetOf n st.lab split1 split2) st1.ptn n 0 st1 := by
     rw [refineNontrivial_eq_fast]; rfl
   have hCP : CellPassP xi Source.dense.fn.refine cellN cellTemps L ctx
-      (worksetOf n st.lab split1 split2) (SpPair L (worksetOf n st.lab split1 split2) w2 lo w split1
+      (worksetOf n st.lab split1 split2) (SpPair L ctx (worksetOf n st.lab split1 split2) w2 lo w split1
         split2 st.lab[split1]! st.lab[split2]!) :=
     fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hp1 hp2 hp3 hp4 hQ =>
       wp_cellNT (by decide) D0_sem (cntHeadP_ok (by decide)) (cntHeadP_ok (by decide)) hSp
@@ -611,7 +611,11 @@ theorem wp_nontrivial : NontrivialPass xi := by
           by simp (disch := decide) only [temps_gso, temps_gss]; rfl,
           by simp (disch := decide) only [temps_gso, temps_gss]; rfl,
           hlabs _ (by omega), hlabs _ (by omega), h12, h2n,
-          fun hp r => by subst hp; exact cardInter_pair st.lab split1 r⟩
+          fun hp c hc => by
+            subst hp
+            exact cardInter_pair hsym st.lab split1
+              (fun he => by have := hinj _ _ (by omega) (by omega) he; omega)
+              (hlabs _ (by omega)) (hlabs _ (by omega)) hc⟩
         pn := Nat.zero_le _
         fuel := ⟨n, by omega, hR⟩
         agree := fun _ _ _ => rfl

@@ -268,7 +268,8 @@ theorem wp_nodeDoref {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
   · simp [Exec.evalExpr, Exec.lvalOfVar, hgn dense.id.«doref» (by simp), find_dorefFn,
       Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   · simp [Genv.find_funct, funct_dorefFn]
-  · refine ⟨rfl, ⟨rfl, hp, hmem, ⟨kv, hkv⟩, hvalid, ?_, ?_, hncn⟩, hRef, dN, ⟨qv, hqv⟩, hl2.2.1,
+  · refine ⟨rfl, ⟨rfl, hp, hmem, ⟨kv, hkv⟩, hvalid, ?_, ?_, hncn,
+      Refine.perm_range_of_surj h.inv.labSize h.inv.labSurj, h.symm⟩, hRef, dN, ⟨qv, hqv⟩, hl2.2.1,
       ?_, ?_⟩
     · have hi := h.inv
       refine ⟨hi.labSize, fun i hiz => hi.labSmall i (by have := hi.labSize; simp only [Refine.initSt] at hiz; omega),

@@ -198,7 +198,7 @@ theorem cntTemps_away {t1 t2 t3 : Common.AST.ident} {hts : List Common.AST.ident
   intro x hx hm
   have hc : ∀ y ∈ args ++ [dense.id.longcode, dense.id.hint, dense.id.maxpos],
       y ∉ [dense.id.i, dense.id.set1, dense.id.set2, dense.id.cnt, dense.id.c1, dense.id.x,
-        dense.id.bmin, dense.id.bmax] := by decide
+        dense.id.gptr, dense.id.labc1, dense.id.bmin, dense.id.bmax] := by decide
   have hA := hT.notMem (l := [t1, t2, t3] ++ hts) (fun y hy => hy) (args_names x hx)
   have hB := hc x hx
   simp only [cntTempsG, hdTemps, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false,
@@ -499,7 +499,7 @@ theorem cntTempsT_away {t1 : Common.AST.ident} {hts : List Common.AST.ident}
   intro x hx hm
   have hc : ∀ y ∈ args ++ [dense.id.longcode, dense.id.hint, dense.id.maxpos],
       y ∉ [dense.id.i, dense.id.set1, dense.id.set2, dense.id.cnt, dense.id.c1, dense.id.x,
-        dense.id.bmin, dense.id.bmax] := by decide
+        dense.id.gptr, dense.id.labc1, dense.id.bmin, dense.id.bmax] := by decide
   have hA := hT.notMem (l := [t1] ++ hts) (fun y hy => hy) (args_names x hx)
   have hB := hc x hx
   simp only [cntTempsTG, hdTemps, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false,

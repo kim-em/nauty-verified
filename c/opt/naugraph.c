@@ -290,10 +290,11 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                 cnt = 0;
                 if (split2 == split1 + 1)
                 {
-                    set2 = GRAPHROW(g,lab[i],m);
-                    if (ISELEMENT(set2,v1)) ++cnt;
-                    if (v2 != v1)
-                        if (ISELEMENT(set2,v2)) ++cnt;
+                    gptr = GRAPHROW(g,v1,m);
+                    set1 = GRAPHROW(g,v2,m);
+                    labc1 = lab[i];
+                    if ((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;
+                    if ((long)(set1[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;
                 }
                 else
                 {
@@ -310,10 +311,11 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                     cnt = 0;
                     if (split2 == split1 + 1)
                     {
-                        set2 = GRAPHROW(g,lab[i],m);
-                        if (ISELEMENT(set2,v1)) ++cnt;
-                        if (v2 != v1)
-                            if (ISELEMENT(set2,v2)) ++cnt;
+                        gptr = GRAPHROW(g,v1,m);
+                        set1 = GRAPHROW(g,v2,m);
+                        labc1 = lab[i];
+                        if ((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;
+                        if ((long)(set1[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;
                     }
                     else
                     {
