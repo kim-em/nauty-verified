@@ -13,11 +13,10 @@ import Track4.Sp.Fn.Sortindirect
 import Track4.Sp.Fn.RefineSg
 
 /-!
-# The sparse end-to-end theorem, from the components still to be proved
+# The sparse end-to-end theorem
 
 `sparse_correct_of_components` reduces `SparseCorrect sparseImage sparseStackNeed` to the
-contracts of the functions whose proofs are still in progress, each stated as the proof will
-produce it:
+contracts of five functions, each stated as its proof produces it:
 
 * `main` (`MainContract`, given `sparsenauty`'s contract at every argument, `SparsenautyHyp`);
 * `sparsenauty` (`SparsenautyC`, given `nauty()`'s `nautyContract` at `M = setwords n`);
@@ -31,6 +30,11 @@ Everything else is plugged in: the dispatch bundle (`sparseDispatchFull`: `isaut
 (`Emit.sparse_userautom`), `nauty()` (`Track4.Sp.Fn.NautyBody.sparse_nauty_spec`), both
 search nodes at every level (`Track4.Sp.Search.nodes_all`), and the harness's outer layer
 (`sparse_correct_of_main`).
+
+The five are proved (`Track4.Sp.Fn.Harness.Main.sparse_main_spec`,
+`Track4.Sp.Fn.Harness.SN.sparse_sparsenauty_spec`, `Track4.Sp.Fn.sparse_refine_sg_spec`,
+`Track4.Sp.Fn.Sortints.sortints_spec`, `Track4.Sp.Fn.Sortindirect.sortindirect_spec`), which gives
+`sparse_correct` and `sparse_elf_correct` at the end of this file, with no hypotheses.
 -/
 
 namespace Track4.Final
