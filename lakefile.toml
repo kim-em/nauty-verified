@@ -9,9 +9,7 @@ rev = "b2273b556c5ed09dd839879fd0f04e1240d4f17b"  # branch nauty-verified-v4.37.
 [[require]]
 name = "hex-graph-iso"
 git = "https://github.com/leanprover/hex-graph-iso.git"
-# TODO(v4.37.0-rc2): bump to the first hex-graph-iso release on v4.37.0-rc2.
-# v0.12.0 targets v4.35.0-rc3; this branch builds against a locally patched copy.
-rev = "v0.12.0"
+rev = "v0.15.0"
 
 [[lean_lib]]
 name = "NautyVerified"
