@@ -634,7 +634,7 @@ abbrev postState (ctx : Ctx n) (st : Search n) : Search n :=
   { canonState ctx st with lab := st.canonlab }
 
 /-- `nauty()` after the search returned, up to the release (`tPost` up to `tFree`). -/
-theorem wp_tPost {Q : Post} {le : temp_env} {m : mem} {st : Search n} {nsp : Bool} {v : Nat}
+theorem wp_tPost [NautyVerified.Proofs.Refine.RefineCoreOk] {Q : Post} {le : temp_env} {m : mem} {st : Search n} {nsp : Bool} {v : Nat}
     (hs : SearchAt m S ctx st false nsp) (hvm : ∀ z ∈ S.blocks, Mem.valid_block m z)
     (hso : S.sofs = Ptrofs.zero)
     (hret : PTree.get dense.id.«retval» le = some (.Vint (ir v))) (hv : v ≤ 1)

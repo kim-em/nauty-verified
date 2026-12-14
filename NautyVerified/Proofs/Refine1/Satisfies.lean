@@ -2,6 +2,9 @@ import NautyVerified.Proofs.Refine.Satisfies
 import NautyVerified.Proofs.Refine.Trivial
 import NautyVerified.Proofs.Refine.Fn
 import NautyVerified.Proofs.Alloc.Dyn2
+import NautyVerified.Proofs.Alloc.Dyn2W
+import NautyVerified.Proofs.Refine.NontrivialN
+import NautyVerified.Proofs.Alloc.WordsB
 
 /-!
 # `refine1` satisfies `refine`'s specification
@@ -95,7 +98,7 @@ theorem PreOk.withWork' {n : Nat} {L : Loc} {m : mem} (hp : PreOk n L)
 /-- `refine1`'s nontrivial-splitter pass, on every location with one-word sets. -/
 def NontrivialPass1 (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {L : Loc} {ctx : Ctx n}, Ok n L → L.M = 1 →
-    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx (fun _ _ => True)
+    NontrivialPassAt xi dense.fn.refine1 Refine1.nontrivial L ctx (fun m _ => WorkC n L m)
 
 /-- `refine1`'s temporaries on entry. -/
 def entryTemps1 (L : Loc) (n : Nat) : temp_env :=
@@ -117,7 +120,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells, hIW, hLS, hIB, hcI⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine1.fn_body_eq, Refine1.body_eq]
@@ -134,14 +137,14 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     have hn0 := hp.n0
     have hnl := hp.nlt
     have hMl := hp.Mlt
-    refine Alloc.wp_dyn2 (xn := dense.id.n) (n := n) hm.dW hm.dS hm.dB
+    refine Alloc.wp_dyn2W (xn := dense.id.n) (n := n) hm.dW hm.dS hm.dB hIW hLS hIB
       (by simp (config := {decide := true}) only [entryTemps1, temps_gss])
       (by omega) (by decide)
       (fun _ => ⟨dNG.1.2.2.1, dNG.1.2.2.2.1, dNG.1.2.2.2.2.1, dNG.1.2.2.2.2.2.1, fun _ => dN.1.1,
         fun _ => dN.1.2⟩)
       (fun _ => ⟨dNG.2.1.1, dNG.2.1.2.1, dNG.2.1.2.2.2.2.1, dNG.2.1.2.2.2.2.2.1, fun _ => dN.2.1⟩)
       (fun _ => ⟨dNG.2.2.1, dNG.2.2.2.1, dNG.2.2.2.2.1, dNG.2.2.2.2.2.1⟩) ?_
-    intro le3 m3 capW bW capB bB hW hS hB hcW hcB hbW hbB hg3 ho3 hu3 hWS hWB hSB
+    intro le3 m3 capW bW capB bB hW hS hB hcW hcB hbW hbB hg3 ho3 hu3 hWS hWB hSB iW3 iS3 iB3
     -- the workset is not touched; when its capacity is 0 its block is any block, and a block
     -- not valid in `m3` keeps `Ok`'s distinctness
     let bS : block := if 0 < L.capS then L.bS else Mem.nextblock m3
@@ -228,11 +231,47 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
     have hM1 : D1.okM (L.withWork capW bW L.capS bS capB bB).M := hL
-    refine wp_mainLoopG D1_sem (by decide) hM1 hok (XOk.true _)
-      (fun hm ht hi _ hnc hs hsp _ hQ => wp_trivial1 hM1 hok hm ht hi hnc hs hsp
-        fun le' m' hd hu hk => hQ le' m' hd True.intro (hu.mono fun _ h => .inl (Loc.writesC_writes _ h)) hk)
-      (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ True.intro ?_
-    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
+    -- frame: the work arrays and `count` hold `int`s / `long`s
+    have D3 := hok.distinct
+    have hX : XOk (n := n) (L.withWork capW bW L.capS bS capB bB)
+        (fun m (_ : RefineSt n) => WorkC n (L.withWork capW bW L.capS bS capB bB) m) :=
+      ⟨fun ⟨hw, cv, hcv⟩ hu _ => ⟨hw.unch hu (fun e => pw_ne D3 5 7 (by decide) (by simp [Loc.blocks]) e.symm)
+        (fun e => pw_ne D3 5 8 (by decide) (by simp [Loc.blocks]) e.symm)
+        (fun e => pw_ne D3 5 9 (by decide) (by simp [Loc.blocks]) e.symm),
+        cv, hcv.unch hu (pw_ne D3 4 5 (by decide) (by simp [Loc.blocks]))⟩⟩
+    have hx3 : WorkC n (L.withWork capW bW L.capS bS capB bB) m3 := by
+      refine ⟨⟨iW3, ?_, iB3⟩, ?_⟩
+      · by_cases hc : 0 < L.capS
+        · rw [show bS = L.bS from ite_eq_left hc]; exact iS3
+        · rw [show L.capS = 0 by omega]; exact Alloc.LongsOk.zero _ _
+      · obtain ⟨cv, hcv⟩ := hcI
+        exact ⟨cv, hcv.unch hu3 (hp.notDyn (.inl (by simp)) (hv _ (by simp)))⟩
+    have nWT : ∀ {z : block}, z = bW ∨ z = bS →
+        ¬ (L.withWork capW bW L.capS bS capB bB).writesC z := by
+      rintro z (rfl | rfl) ((h | h | h | h) | h | h)
+      all_goals first
+        | exact pw_ne D3 1 7 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 2 7 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 3 7 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 5 7 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 4 7 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 7 9 (by decide) (by simp [Loc.blocks]) h
+        | exact pw_ne D3 1 8 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 2 8 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 3 8 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 5 8 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 4 8 (by decide) (by simp [Loc.blocks]) h.symm
+        | exact pw_ne D3 8 9 (by decide) (by simp [Loc.blocks]) h
+    refine wp_mainLoopG D1_sem (by decide) hM1 hok hX
+      (fun hm ht hi _ hnc hs hsp hx hQ => wp_trivial1 hM1 hok hm ht hi hnc hs hsp
+        fun le' m' hd hu hk hbw => hQ le' m' hd
+          (by
+            obtain ⟨⟨hwW, hwS, hwB⟩, cv, hcv⟩ := hx
+            exact ⟨⟨hwW.unch hu (nWT (.inl rfl)), hwS.unch hu (nWT (.inr rfl)),
+              hwB.byteW hbw.2 hbw.1⟩, Alloc.ints_byteW hcv hbw.2 hbw.1⟩)
+          (hu.mono fun _ h => .inl (Loc.writesC_writes _ h)) hk)
+      (hN hok hL) ⟨aw, hm3, ht4, hi0⟩ hx3 ?_
+    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5 hx5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=
       hp.notDyn (.inl (by simp)) (hv _ (by simp))
     have hkw : ¬ (L.withWork capW bW L.capS bS capB bB).writesN L.bk := by
@@ -267,7 +306,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       · exact pw_ne d0 9 19 (by decide) (by simp [Loc.blocks]) h.symm
     refine ⟨m6, Nextelement.free_empty m6, by simp, capW, bW, L.capS, bS, capB, bB, aw5,
       (hm5.unchCode hok hu6).congr rfl rfl rfl rfl, harr6, hcW, hcB, hbW, hbS, hbB,
-      hWS', hWB (by omega) (by omega), hSB', ?_, fun z hz => ?_⟩
+      hWS', hWB (by omega) (by omega), hSB', ?_, fun z hz => ?_, ?_⟩
     · refine ((hu3.mono fun z hz => .inr (.inr (.inl hz))).trans (hu5.mono fun z hz => ?_)).trans
         (hu6.mono fun z hz => .inr (.inl hz))
       rcases hz with (h | h | h | h | h | h | h | h) | h
@@ -299,6 +338,12 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
       · exact ((Keep.unch hu3 (hp.notDyn (.inl (List.mem_cons_of_mem _ hz'))
           (hv z (List.mem_cons_of_mem _ hz'))) : Keep m m3 z).trans (hkA5 z)).trans (hkA6 z)
       · exact ((Keep.unch hu3 hN3).trans (hkA5 _)).trans (hkA6 _)
+    · -- the work arrays and `count` (`refine1` writes `*code` last)
+      obtain ⟨⟨hwW, hwS, hwB⟩, cI, hcI5⟩ := hx5
+      exact ⟨hwW.unch hu6 (pw_ne D3 6 7 (by decide) (by simp [Loc.blocks])).symm,
+        hwS.unch hu6 (pw_ne D3 6 8 (by decide) (by simp [Loc.blocks])).symm,
+        hwB.unch hu6 (pw_ne D3 6 9 (by decide) (by simp [Loc.blocks])).symm,
+        cI, hcI5.unch hu6 (pw_ne D3 4 6 (by decide) (by simp [Loc.blocks]))⟩
 
 
 /-- `refine1` is a refinement procedure for one-word sets. -/

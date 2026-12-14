@@ -49,7 +49,7 @@ theorem cnt1_ok {f : function} {t : Common.AST.ident} (htx : t ≠ dense.id.x) {
 
 /-- `refine1`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial1 : NontrivialPass1 xi := by
-  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n _ hQ
+  intro n L ctx hok hL Q le m st aw split1 split2 hm ht hi hnc hs1 hs2 h12 hse h2n hx hQ
   have d := hok.wd
   have hn := hok.nlt
   have hnM := hok.nM
@@ -86,7 +86,7 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
       wp_cellN (by decide) D1_sem (cnt1_ok (by decide) hL) (cnt1_ok (by decide) hL) hSp
         (SpOne.ok (by decide)) hL hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv
         (fun h => absurd h (by decide))
-        fun le' m' aw' h1 h2 h3 h4 => hQ le' m' aw' h1 h2 h3 (h4.elim fun bv h => ⟨bv, h.1⟩)
+        fun le' m' aw' h1 h2 h3 h4 => hQ le' m' aw' h1 h2 h3 (h4.elim fun bv h => ⟨bv, h.1, h.2.2.2 rfl⟩)
   refine wp_cellLoopN (by decide) hCP (SpOne.ok (by decide)) (st0 := st1) (stc := st1)
     (R := refineNontrivial ctx L.level split1 split2 st)
     hok ⟨hso.labSize, hso.labOk, hso.ptnSize, hso.ptnEnd⟩
@@ -103,14 +103,15 @@ theorem wp_nontrivial1 : NontrivialPass1 xi := by
       nc := Nat.le_add_right _ _
       hint := hi.hint
       maxpos := hi.maxpos
-      code := by have := mash_lt st.longcode (split2 - split1 + 1); exact Nat.lt_trans this (by decide) }
+      code := by have := mash_lt st.longcode (split2 - split1 + 1); exact Nat.lt_trans this (by decide)
+      work := hx }
     (by rw [temps_gss]; rfl) ?_
   intro le' m' hP
   obtain ⟨aw', hm'⟩ := hP.mem
   refine hQ le' m' ⟨aw', hm', hP.tmp,
     { ok := hP.ok, ptnSmall := hP.small,
       ncSmall := by have := hP.nc; have h2 : st1.numcells = st.numcells := rfl; omega,
-      hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ True.intro ?_ hP.keep
+      hint := hP.hint, maxpos := hP.maxpos, code := hP.code }⟩ hP.work ?_ hP.keep
   refine hP.unch.mono fun z hz => .inl ?_
   rcases hz with h | h | h | h | h | h | h
   · exact .inl h

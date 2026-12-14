@@ -61,6 +61,7 @@ import NautyVerified.Build.DenseCSE.RanNextran
 import NautyVerified.Build.DenseCSE.Refine
 import NautyVerified.Build.DenseCSE.Refine1
 import NautyVerified.Build.DenseCSE.RefineCells
+import NautyVerified.Build.DenseCSE.RefineCore
 import NautyVerified.Build.DenseCSE.RefineTrivial
 import NautyVerified.Build.DenseCSE.SchreierAddpermutationunmarked
 import NautyVerified.Build.DenseCSE.SchreierApplyperm

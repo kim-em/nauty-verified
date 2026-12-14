@@ -1,3 +1,4 @@
+import NautyVerified.Proofs.Refine.CoreOk
 import NautyVerified.Proofs.Top.NautyEntry
 import NautyVerified.Proofs.Top.Densenauty
 import NautyVerified.Proofs.Top.NautyFree
@@ -40,7 +41,7 @@ set_option linter.unusedSimpArgs false
 variable {xi : ExternalCalls} {n : Nat}
 
 /-- The root `firstpathnode0` call meets its specification. -/
-theorem root_satisfies {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
+theorem root_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩) (S : SLoc) :
     ∀ st nc ch, Satisfies xi ge (.Internal dense.fn.«nauty:firstpathnode0»)
       (firstpathnodeSpecG xi G Em S st 1 nc ch) := by
@@ -147,14 +148,14 @@ theorem blocks_pairwise (S : SLoc) (hU : S.bUA = Harness.Block.emitGenerator)
     (h1 : [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL, S.bFC, S.bCC,
       S.bTC].Pairwise (· ≠ ·))
     (h2 : ∀ x ∈ [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL, S.bFC,
-      S.bCC, S.bTC], ∀ g : block, posToNat g < 326 → x ≠ g) :
+      S.bCC, S.bTC], ∀ g : block, posToNat g < 327 → x ≠ g) :
     S.blocks.Pairwise (· ≠ ·) := by
   have hl : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL,
       S.bFC, S.bCC, S.bTC] ++ (S.blocks.drop 15) := rfl
   have hd : S.blocks.drop 15 = Harness.Block.emitGenerator :: (S.blocks.drop 16) := by
     rw [← hU]; rfl
   have hc : (Harness.Block.emitGenerator :: (S.blocks.drop 16)).Pairwise (· ≠ ·) ∧
-      ∀ g ∈ Harness.Block.emitGenerator :: (S.blocks.drop 16), posToNat g < 326 := by
+      ∀ g ∈ Harness.Block.emitGenerator :: (S.blocks.drop 16), posToNat g < 327 := by
     simp only [SLoc.blocks, List.drop_succ_cons, List.drop_zero]
     decide
   rw [hl, List.pairwise_append, hd]
@@ -237,7 +238,7 @@ def consts : List block :=
 theorem blocks_eq (S : SLoc) : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF,
     S.bWP, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bUA] ++ consts := rfl
 
-theorem consts_small : ∀ g ∈ Harness.Block.emitGenerator :: consts, posToNat g < 326 := by decide
+theorem consts_small : ∀ g ∈ Harness.Block.emitGenerator :: consts, posToNat g < 327 := by decide
 
 /-- A block of `S` is one of its fifteen data blocks or a global. -/
 theorem mem_blocks {S : SLoc} (hU : S.bUA = Harness.Block.emitGenerator) {z : block}
@@ -268,7 +269,7 @@ theorem allocDs_globals (M n : Nat) : Alloc.DynD.globals (allocDs M n) = allocG 
 
 set_option hygiene false in
 /-- `¬ (¬ valid z ∨ z ∈ G)` and similar side conditions, for a block `z` that is a
-global (below 326) or one of the blocks of the lists `P0`/`P` (pairwise distinct,
+global (below 327) or one of the blocks of the lists `P0`/`P` (pairwise distinct,
 `hP0`/`hP`, and apart from the globals, `hPg0`/`hPg`). -/
 macro "nb" : tactic => `(tactic| (
   (try dsimp only [S]) <;>
@@ -299,7 +300,7 @@ macro "nG " hm:term : tactic =>
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
-theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
+theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩)
     (hEm : Em true 1 (initialPartition G).2.length
@@ -411,7 +412,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     · refine hbI x ?_
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx ⊢
       rcases hx with h | h | h | h | h | h <;> simp [h]
-  have hPg0 : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI], ∀ g : block, posToNat g < 326 → x ≠ g := by
+  have hPg0 : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI], ∀ g : block, posToNat g < 327 → x ≠ g := by
     intro x hx g hg he
     have hv := valid_init hm0 hg
     rw [← he] at hv
@@ -511,7 +512,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hy
       exact hfA i (List.mem_range.1 hi) (he ▸ hv13 _ (hvb x hx))
   have hPg : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI, (cb 0).2, (cb 1).2, (cb 2).2, (cb 3).2,
-      (cb 4).2, (cb 5).2, (cb 6).2, (cb 7).2, (cb 8).2], ∀ g : block, posToNat g < 326 → x ≠ g := by
+      (cb 4).2, (cb 5).2, (cb 6).2, (cb 7).2, (cb 8).2], ∀ g : block, posToNat g < 327 → x ≠ g := by
     intro x hx g hg he
     have hx' : x ∈ [bg, bl, bp, bo, bst, bc, bD, bI] ∨ ∃ i < 9, x = (cb i).2 := by
       have hl : [bg, bl, bp, bo, bst, bc, bD, bI, (cb 0).2, (cb 1).2, (cb 2).2, (cb 3).2, (cb 4).2,
@@ -870,7 +871,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       orbits := horb9.unch F9 (by nb)
       active := let ⟨aw, ha, hr⟩ := hact7; ⟨aw, ha.unch F7 (by nb), hr⟩
       fixedpts := ⟨fun _ => lr 0, hfw10.unch F10 (by nb), Set.setRep_zero hnM⟩
-      workperm := ⟨_, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
+      workperm := ⟨fun _ => ir 0, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
       firstlab := ((arr_of_dyn d4 z4 c4p .Mint32 rfl rfl _ rfl n c4).unch F4 (by nb)).congr
         fun i hi => by simp only [ints, st0, SearchInf.initialC, initial]; rw [hrep hi]; rfl
       canonlab := ((arr_of_dyn d5 z5 c5p .Mint32 rfl rfl _ rfl n c5).unch F4 (by nb)).congr
@@ -923,7 +924,9 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0)⟩,
-      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb)⟩
+      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb),
+      ⟨⟨0, _, hw1, Alloc.IntsOk.zero _ _⟩, ⟨0, _, hw2, Alloc.LongsOk.zero _ _⟩,
+        ⟨0, _, hw3, Alloc.IntsOk.zero _ _⟩⟩⟩
   have htab : Tables m11 := by
     have h0 : Tables m₀ := ⟨hgl.nautyBit, hgl.naugraphBit, hgl.nautilBit, hgl.leftbit, hgl.bytecount⟩
     refine (h0.unch U01 ?_).unch B6 ?_
@@ -956,10 +959,10 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     ⟨hfix, hsc, hstats, harrs, hdyns, hwork, htab, hdist, SInv.root G hn0 (by omega), hn0,
       by omega, hnM, hM0, show Harness.wordsOf n < 33554432 by omega⟩
   have hnw11 : ∀ z, ¬ IsWork m11 z := noWork hw1 hw2 hw3 hw4
-  have hvG : ∀ z : block, posToNat z < 326 → Mem.valid_block m11 z := fun z hz =>
+  have hvG : ∀ z : block, posToNat z < 327 → Mem.valid_block m11 z := fun z hz =>
     hv111 _ (hv01 _ (valid_init hm0 hz))
   -- blocks outside `S`
-  have hout : ∀ z : block, posToNat z < 326 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
+  have hout : ∀ z : block, posToNat z < 327 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
       z ∉ S.blocks := by
     intro z hz h1 h2 hm
     rcases mem_blocks rfl hm with h | h
@@ -1034,7 +1037,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (hW12 z h).elim (fun h => absurd h (hnw11 z)) id
   have hvm12 : ∀ z ∈ S.blocks, Mem.valid_block m12 z := fun z hz =>
     hF12.2 _ (hS11.valid_all hvU hvT z hz)
-  have hld12 : ∀ z : block, posToNat z < 326 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
+  have hld12 : ∀ z : block, posToNat z < 327 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
       z ≠ Search.Block.tcnode0 → ∀ c o, Mem.load c m12 z o = Mem.load c m11 z o :=
     fun z hz h1 h2 h3 c o => hF12.1.load _ _ _ (hNF z (hout z hz h1 h2) (hvG z hz) h3)
   refine wp_tPost (S := S) (ctx := ⟨rowsOf G⟩) (v := v) hS12 hvm12 rfl (by rw [temps_gss, hv]) hv1
@@ -1198,7 +1201,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
           (fun h => h (hgrow0 _ (valid_init hm0 (by decide)))) hopt.digraph.writable)))))
 
 /-- `densenauty` meets the harness's specification, given the emission laws. -/
-theorem densenauty_ok {k : Nat} (G : Colored n k) (gens : List (Array Nat))
+theorem densenauty_ok [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩)
     (hEm : Em true 1 (initialPartition G).2.length
@@ -1259,7 +1262,7 @@ theorem gensWords_emitted {k : Nat} (G : Colored n k) :
 /-- `main` meets its specification: `Statement.mainSpecB` for every graph
 within the bounds, every encoding of it, every input text of the encoding and
 every chunking of the text. -/
-theorem main_ok : Statement.MainOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf := by
+theorem main_ok [NautyVerified.Proofs.Refine.RefineCoreOk] : Statement.MainOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf := by
   intro n k G ins s cs hins hn0 hmax hkmax hs hc
   have hmax' : n + 2 < 2000000002 := by
     have : Statement.maxN = 65536 := rfl

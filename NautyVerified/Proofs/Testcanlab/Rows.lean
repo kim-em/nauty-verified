@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Testcanlab.Cmp
 import NautyVerified.Proofs.Updatecan.Rows
 import NautyVerified.Proofs.Alloc.Keep
+import NautyVerified.Proofs.Alloc.Words
 import NautyVerified.Spec.Testcanlab
 
 /-!
@@ -109,18 +110,18 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
     {gw : Nat → Lib.Integers.int64} {grows : Array (VSet n)} {bc : block} {cofs : ptrofs}
     {cw : Nat → Lib.Integers.int64} {canong : Array (VSet n)} {bl : block} {lofs : ptrofs}
     {lab : Array Nat} {bW bWS bs : block} {so : ptrofs} {M : Nat} {ws0 : Nat → val}
-    {vals : Nat → val}
+    {vals : Nat → val} {capS : Nat}
     (h : Frame m le bg gofs gw grows bc cofs cw canong bl lofs lab bW bWS bs so M)
-    (hws0 : ArrayAt m .Mint64 bWS 0 ws0 M)
+    (hws0 : ArrayAt m .Mint64 bWS 0 ws0 M) (hL0 : Alloc.LongsOk m capS bWS)
     (hsarr : ArrayAt m .Mint32 bs (intOfZ (Ptrofs.unsigned so)) vals 1) (hsW : bs ≠ bWS)
     (hQn : tclGo ⟨grows⟩ canong lab (List.range n) = (0, n) → ∀ le' m' (ws' : Nat → val),
       ArrayAt m' .Mint64 bWS 0 ws' M → Unch m m' (· = bWS) → Keep m m' bWS →
       (∀ x, x ≠ id.i → x ≠ id.ph → x ≠ id.j → PTree.get x le' = PTree.get x le) →
-      Q.normal E0 empty_env le' m')
+      Alloc.LongsOk m' capS bWS → Q.normal E0 empty_env le' m')
     (hQr : ∀ m' (r : Int) c, tclGo ⟨grows⟩ canong lab (List.range n) = (r, c) →
       ArrayAt m' .Mint32 bs (intOfZ (Ptrofs.unsigned so)) (fun _ => .Vint (ir c)) 1 →
       Unch m m' (fun z => z = bWS ∨ z = bs) → Keep m m' bWS → Keep m m' bs →
-      Q.ret E0 (.Vint (ir r)) m') :
+      Alloc.LongsOk m' capS bWS → Q.ret E0 (.Vint (ir r)) m') :
     Wp xi ge Source.dense.fn.testcanlab rows Q empty_env le m := by
   have hM1 := h.M1
   have hMlt := h.Mlt
@@ -135,12 +136,14 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
     e' = empty_env ∧ ∃ (c : Nat) (ws' : Nat → val), c ≤ n ∧ v = n - c ∧ PTree.get id.i le' = some (.Vint (ir c)) ∧
       PTree.get id.ph le' = some (.Vptr bc (ptrTo basec 8 (M * c))) ∧
       T = tclGo ctx canong lab (List.range' c (n - c)) ∧
-      ArrayAt m' .Mint64 bWS 0 ws' M ∧ Unch m m' (· = bWS) ∧ Keep m m' bWS ∧ Oth le'
+      ArrayAt m' .Mint64 bWS 0 ws' M ∧ Unch m m' (· = bWS) ∧ Keep m m' bWS ∧ Oth le' ∧
+      Alloc.LongsOk m' capS bWS
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ (c : Nat) (ws' : Nat → val), c < n ∧ v = n - c ∧ PTree.get id.i le' = some (.Vint (ir c)) ∧
       PTree.get id.ph le' = some (.Vptr bc (ptrTo basec 8 (M * c))) ∧
       T = tclGo ctx canong lab (List.range' (c + 1) (n - (c + 1))) ∧
-      ArrayAt m' .Mint64 bWS 0 ws' M ∧ Unch m m' (· = bWS) ∧ Keep m m' bWS ∧ Oth le'
+      ArrayAt m' .Mint64 bWS 0 ws' M ∧ Unch m m' (· = bWS) ∧ Keep m m' bWS ∧ Oth le' ∧
+      Alloc.LongsOk m' capS bWS
   wp_step; wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr]
@@ -151,8 +154,8 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0)
     ⟨rfl, rfl, 0, ws0, Nat.zero_le _, rfl, by rw [temps_gso _ _ (by decide), temps_gss]; rfl,
       by rw [temps_gss, Nat.mul_zero, Graph.ptrTo_zero], by simp [T, List.range_eq_range'], hws0,
-      Unch.refl _ _, Keep.refl _ _, fun x h1 h2 _ => by rw [temps_gso _ _ h2, temps_gso _ _ h1]⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, c, ws', hcn, rfl, hi, hph, hT, harr', hu, hk, ho⟩
+      Unch.refl _ _, Keep.refl _ _, fun x h1 h2 _ => by rw [temps_gso _ _ h2, temps_gso _ _ h1], hL0⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, c, ws', hcn, rfl, hi, hph, hT, harr', hu, hk, ho, hL⟩
     have hf := (h.temps ho).unch hu
     wp_step; wp_step; wp_step
     apply wp_if_eval
@@ -199,6 +202,8 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
           hf.sW (by omega), hf.sbit, hf.slb, hM1, hMlt⟩ ?_
       rintro t r m2 ⟨rfl, ws'', harr2, hrep2, hu2, hout2⟩
       have hk2 : Keep m' m2 bWS := Keep.of_outside (hi := 0 + 8 * M) hout2
+      have hL2 : Alloc.LongsOk m2 capS bWS :=
+        hL.after 0 M (w := longs ws'') (by simpa using harr2) (fun i _ => ⟨_, rfl⟩) (by simpa using hout2)
       have hf2 := hf.unch hu2
       have hsarr2 := (hsarr.unch hu hsW).unch hu2 hsW
       have hrowc := hf2.cgraph.rep c hc
@@ -217,7 +222,7 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
         rw [heq] at hTc
         refine ⟨by simp, rfl, c, longs ws'', hc, rfl, by rw [ho2 _ (by decide)]; exact hi,
           by rw [ho2 _ (by decide)]; exact hph, hTc, harr2, hu.trans hu2, hk.trans hk2,
-          fun x h1 h2 h3 => by rw [ho2 x h3, ho x h1 h2 h3]⟩
+          fun x h1 h2 h3 => by rw [ho2 x h3, ho x h1 h2 h3], hL2⟩
       · intro m3 harr3 hu3 hk3s
         have hKs : Keep m m3 bs := (Keep.unch (hu.trans hu2) hsW).trans hk3s
         have hU : Unch m m3 (fun z => z = bWS ∨ z = bs) :=
@@ -226,16 +231,16 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
         refine ⟨fun hlt => ?_, fun hgt => ?_⟩
         · rw [hcmp] at hlt
           rw [hlt] at hTc
-          exact hQr m3 (-1) c hTc harr3 hU hK hKs
+          exact hQr m3 (-1) c hTc harr3 hU hK hKs (hL2.unch hu3 (Ne.symm hsW))
         · rw [hcmp] at hgt
           rw [hgt] at hTc
-          exact hQr m3 1 c hTc harr3 hU hK hKs
+          exact hQr m3 1 c hTc harr3 hU hK hKs (hL2.unch hu3 (Ne.symm hsW))
     · rw [ite_eq_right (by simpa using hc)]
       apply wp_break
       have hcn' : n - c = 0 := by omega
       have hT0 : T = (0, n) := by rw [hcn'] at hT; exact hT
-      exact hQn hT0 le' m' ws' harr' hu hk ho
-  · rintro v t e' le' m' ⟨rfl, rfl, c, ws', hcn, rfl, hi, hph, hT, harr', hu, hk, ho⟩
+      exact hQn hT0 le' m' ws' harr' hu hk ho hL
+  · rintro v t e' le' m' ⟨rfl, rfl, c, ws', hcn, rfl, hi, hph, hT, harr', hu, hk, ho, hL⟩
     have hf := (h.temps ho).unch hu
     wp_step; wp_step; wp_step
     apply wp_set_eval
@@ -248,6 +253,6 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
     rw [Prune.Long.add_ptrTo8 _ _ _ _ (by omega)]
     refine ⟨n - (c + 1), by omega, by simp, rfl, c + 1, ws', by omega, rfl,
       by rw [temps_gso _ _ (by decide), temps_gss]; rfl, by rw [temps_gss, Nat.mul_succ], hT, harr', hu, hk,
-      fun x h1 h2 h3 => by rw [temps_gso _ _ h2, temps_gso _ _ h1, ho x h1 h2 h3]⟩
+      fun x h1 h2 h3 => by rw [temps_gso _ _ h2, temps_gso _ _ h1, ho x h1 h2 h3], hL⟩
 
 end NautyVerified.Proofs.Testcanlab

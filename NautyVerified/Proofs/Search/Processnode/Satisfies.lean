@@ -279,7 +279,7 @@ theorem processnode_satisfiesG (D : DispatchC ge O) (C : Classifier O) (S : SLoc
 
 /-- The dense instance: nauty.c's `processnode` is HexGraphIso's `classify` followed by
 `leafExit`. -/
-theorem processnode_satisfies (S : SLoc) (ctx : Ctx n) (st : Search n) (level numcells : Nat) :
+theorem processnode_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] (S : SLoc) (ctx : Ctx n) (st : Search n) (level numcells : Nat) :
     Satisfies xi Program.ge (.Internal dense.fn.«nauty:processnode»)
       (processnodeSpec xi S ctx st level numcells) :=
   processnodeSpec_ofG

@@ -151,7 +151,7 @@ theorem wp_tMainG (D : DispatchC ge O) {Q : Post} {le : temp_env} {m : mem} {M n
 end Generic
 
 variable {xi : ExternalCalls} in
-theorem wp_tMain {Q : Post} {le : temp_env} {m : mem} {M n : Nat}
+theorem wp_tMain [NautyVerified.Proofs.Refine.RefineCoreOk] {Q : Post} {le : temp_env} {m : mem} {M n : Nat}
     (hm : PTree.get dense.id.m_arg le = some (.Vint (ir M)))
     (hn : PTree.get dense.id.n_arg le = some (.Vint (ir n)))
     (hMl : M < 2147483648) (hnl : n < 2147483648)
@@ -164,6 +164,6 @@ theorem wp_tMain {Q : Post} {le : temp_env} {m : mem} {M n : Nat}
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       Wp xi ge dense.fn.nauty Nauty.tAlloc Q (nEnv bI) le m') :
     Wp xi ge dense.fn.nauty Nauty.tMain Q (nEnv bI) le m :=
-  wp_tMainG Dispatch.dense hm hn hMl hnl hmw hnw hD.toG hcp (by decide) (by decide) hQ
+  wp_tMainG Dispatch.dense hm hn hMl hnl hmw hnw hD.toG hcp (by dsimp only [Dispatch.dense]; decide) (by dsimp only [Dispatch.dense]; decide) hQ
 
 end NautyVerified.Proofs.Top

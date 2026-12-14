@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Refine.CellsCall
 import NautyVerified.Proofs.Refine.Fn
+import NautyVerified.Proofs.Refine.Wrapper
 import NautyVerified.Proofs.Refine.TrivCall
 import NautyVerified.Proofs.RefineCells.Hex
 import NautyVerified.Proofs.RefineCells.HexList
@@ -12,7 +13,7 @@ import NautyVerified.Proofs.RefineCells.Satisfies
 specification (`refineCells_satisfies`) and the model's facts `run_refineNontrivial` and
 `refineNontrivial_bounds`; the trivial-splitter pass `wp_trivial` is
 `Refine/TrivialList.lean`'s. `refineFn_refine'`: `refine` is a refinement
-procedure for any number of words per set.
+procedure for any number of words per set, given `RefineCoreOk` (`Refine/Wrapper.lean`).
 -/
 
 namespace NautyVerified.Proofs.Refine
@@ -28,8 +29,9 @@ theorem wp_nontrivial : NontrivialPass xi :=
   wp_nontrivial_of NautyVerified.Proofs.RefineCells.refineCells_satisfies RefineCells.run_refineNontrivial
     RefineCells.refineNontrivial_bounds
 
-/-- `refine` is a refinement procedure for any number of words per set. -/
-theorem refineFn_refine' (M : Nat) : RefineFn xi M (.Vptr Block.refine Ptrofs.zero) :=
-  refineFn_refine wp_trivial wp_nontrivial M
+/-- `refine` is a refinement procedure for any number of words per set (the wrapper around
+`refine_core`, given `RefineCoreOk`). -/
+theorem refineFn_refine' [RefineCoreOk] (M : Nat) : RefineFn xi M (.Vptr Block.refine Ptrofs.zero) :=
+  refineFn_refine refine_satisfies M
 
 end NautyVerified.Proofs.Refine

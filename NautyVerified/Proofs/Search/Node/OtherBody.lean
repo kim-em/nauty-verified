@@ -683,7 +683,7 @@ theorem othernode_bodyG (D : DispatchC ge O) (C : Classifier O) (L : PolicyLink 
 end Generic
 
 /-- The dense instance of `othernode_bodyG`. -/
-theorem othernode_body {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
+theorem othernode_body [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
     (hLaw : EmLawOff Em ⟨rowsOf G⟩) (S : SLoc) (st : Search n) (level nc : Nat)
     (chain : List (block × block))
     (_hRef : Refine.RefineFn xi S.M (.Vptr S.refineBlock Ptrofs.zero))

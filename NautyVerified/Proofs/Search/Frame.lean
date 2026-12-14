@@ -225,7 +225,10 @@ theorem WorkAt.unch {n : Nat} {m m' : mem} {S : SLoc} {L : List block} {W : bloc
     dS.keep hu g3 g4 fun hc => Keep.unch hu (hwk _ (.inr (.inl ⟨cS, hc, dS⟩))),
     dB.keep hu g5 g6 fun hc => Keep.unch hu (hwk _ (.inr (.inr (.inl ⟨cB, hc, dB⟩)))),
     dN.keep hu g7 g8 fun hc => Keep.unch hu (hwk _ (.inr (.inr (.inr ⟨cN, hc, dN⟩)))), rest⟩,
-    h.cells.unch hu g9⟩
+    h.cells.unch hu g9,
+    h.ints.unch hu ⟨g1, g2, g3, g4, g5, g6⟩ (fun c _ hc d => hwk _ (.inl ⟨c, hc, d⟩))
+      (fun c _ hc d => hwk _ (.inr (.inl ⟨c, hc, d⟩)))
+      (fun c _ hc d => hwk _ (.inr (.inr (.inl ⟨c, hc, d⟩))))⟩
 
 /-- `SearchAt` across a change avoiding every block of `S` and the work blocks in use. -/
 theorem SearchAt.unch {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}

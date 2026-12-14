@@ -9,7 +9,7 @@ open Common.Switch Foundation.Numbers.Rocq.Coq
 
 private def replaceDef (g : ident × globdef (fundef α) V) : ident × globdef (fundef α) V :=
   (g.1, replaced g.1 (.External leafFunction) (.External cellsFunction) (.External trivFunction)
-    (.External bcFunction) (.External iaFunction) g.2)
+    (.External bcFunction) (.External iaFunction) (.External rcFunction) g.2)
 
 private def replaceLeaf (p : program (fundef α) V) : program (fundef α) V :=
   {p with prog_defs := p.prog_defs.map replaceDef}
@@ -22,6 +22,7 @@ private theorem replaceDefs_pass {f : fundef α → res (fundef β)}
     (ext'' : f (.External trivFunction) = .OK (.External trivFunction))
     (ext3 : f (.External bcFunction) = .OK (.External bcFunction))
     (ext4 : f (.External iaFunction) = .OK (.External iaFunction))
+    (ext5 : f (.External rcFunction) = .OK (.External rcFunction))
     {xs : List (ident × globdef (fundef α) V)}
     {zs : List (ident × globdef (fundef β) V)}
     (h : transf_globdefs (fun _ => f) (fun _ v => .OK v) xs = .OK zs) :
@@ -55,7 +56,9 @@ private theorem replaceDefs_pass {f : fundef α → res (fundef β)}
                 · subst key3; simp [replaceDef, replaced, key, key', key'', transf_globdefs, ext3, tailEq]
                 · by_cases key4 : id = Source.dense.id.isautom_core
                   · subst key4; simp [replaceDef, replaced, key, key', key'', key3, transf_globdefs, ext4, tailEq]
-                  · simp [replaceDef, replaced, key, key', key'', key3, key4, transf_globdefs, hf, tailEq]
+                  · by_cases key5 : id = Source.dense.id.refine_core
+                    · subst key5; simp [replaceDef, replaced, key, key', key'', key3, key4, transf_globdefs, ext5, tailEq]
+                    · simp [replaceDef, replaced, key, key', key'', key3, key4, key5, transf_globdefs, hf, tailEq]
       | Gvar v =>
         cases v
         simp [transf_globdefs, transf_globvar, ht] at h
@@ -70,7 +73,9 @@ private theorem replaceDefs_pass {f : fundef α → res (fundef β)}
               · subst key3; simp [replaceDef, replaced, key, key', key'', transf_globdefs, ext3, tailEq]
               · by_cases key4 : id = Source.dense.id.isautom_core
                 · subst key4; simp [replaceDef, replaced, key, key', key'', key3, transf_globdefs, ext4, tailEq]
-                · simp [replaceDef, replaced, key, key', key'', key3, key4, transf_globdefs, transf_globvar, tailEq]
+                · by_cases key5 : id = Source.dense.id.refine_core
+                  · subst key5; simp [replaceDef, replaced, key, key', key'', key3, key4, transf_globdefs, ext5, tailEq]
+                  · simp [replaceDef, replaced, key, key', key'', key3, key4, key5, transf_globdefs, transf_globvar, tailEq]
 
 private theorem replace_pass {f : fundef α → res (fundef β)}
     (ext : f (.External leafFunction) = .OK (.External leafFunction))
@@ -78,6 +83,7 @@ private theorem replace_pass {f : fundef α → res (fundef β)}
     (ext'' : f (.External trivFunction) = .OK (.External trivFunction))
     (ext3 : f (.External bcFunction) = .OK (.External bcFunction))
     (ext4 : f (.External iaFunction) = .OK (.External iaFunction))
+    (ext5 : f (.External rcFunction) = .OK (.External rcFunction))
     {p : program (fundef α) V} {q : program (fundef β) V}
     (pass : transform_partial_program f p = .OK q) :
     transform_partial_program f (replaceLeaf p) = .OK (replaceLeaf q) := by
@@ -87,7 +93,7 @@ private theorem replace_pass {f : fundef α → res (fundef β)}
   | OK defs =>
     simp [h] at pass
     subst q
-    have ht := replaceDefs_pass ext ext' ext'' ext3 ext4 h
+    have ht := replaceDefs_pass ext ext' ext'' ext3 ext4 ext5 h
     simp [replaceLeaf, ht]
 
 private theorem replace_total {f : fundef α → fundef β}
@@ -95,7 +101,8 @@ private theorem replace_total {f : fundef α → fundef β}
     (ext' : f (.External cellsFunction) = .External cellsFunction)
     (ext'' : f (.External trivFunction) = .External trivFunction)
     (ext3 : f (.External bcFunction) = .External bcFunction)
-    (ext4 : f (.External iaFunction) = .External iaFunction) (p : program (fundef α) V) :
+    (ext4 : f (.External iaFunction) = .External iaFunction)
+    (ext5 : f (.External rcFunction) = .External rcFunction) (p : program (fundef α) V) :
     transform_program f (replaceLeaf p) = replaceLeaf (transform_program f p) := by
   unfold transform_program replaceLeaf
   simp only [List.map_map]
@@ -118,7 +125,10 @@ private theorem replace_total {f : fundef α → fundef β}
         · by_cases key4 : id = Source.dense.id.isautom_core
           · subst id
             cases g <;> simp [replaceDef, replaced, key, key', key'', key3, transform_program_globdef, ext4]
-          · cases g <;> simp [replaceDef, replaced, transform_program_globdef, key, key', key'', key3, key4]
+          · by_cases key5 : id = Source.dense.id.refine_core
+            · subst id
+              cases g <;> simp [replaceDef, replaced, key, key', key'', key3, key4, transform_program_globdef, ext5]
+            · cases g <;> simp [replaceDef, replaced, transform_program_globdef, key, key', key'', key3, key4, key5]
 
 -- The middle-end passes. Constprop, CSE and Deadcode read the program's read-only
 -- globals (`romem_for`) and, CSE and Deadcode, its known runtime functions
@@ -127,7 +137,7 @@ private theorem replace_total {f : fundef α → fundef β}
 private def keyed (id : ident) : Bool :=
   id == Source.dense.id.nextelement || id == Source.dense.id.refine_cells ||
     id == Source.dense.id.refine_trivial || id == Source.dense.id.bestcell_core ||
-    id == Source.dense.id.isautom_core
+    id == Source.dense.id.isautom_core || id == Source.dense.id.refine_core
 
 private def shapedB (l : List (ident × globdef (fundef RTL.function) Unit)) : Bool :=
   l.all fun g => !keyed g.1 || (match g.2 with | .Gfun (.Internal _) => true | _ => false)
@@ -152,22 +162,27 @@ private theorem ia_ne' : Source.dense.id.isautom_core ≠ Source.dense.id.nextel
 private theorem ia_ne_cells : Source.dense.id.isautom_core ≠ Source.dense.id.refine_cells := by decide
 private theorem ia_ne_triv : Source.dense.id.isautom_core ≠ Source.dense.id.refine_trivial := by decide
 private theorem ia_ne_bc : Source.dense.id.isautom_core ≠ Source.dense.id.bestcell_core := by decide
+private theorem rc_ne' : Source.dense.id.refine_core ≠ Source.dense.id.nextelement := by decide
+private theorem rc_ne_cells : Source.dense.id.refine_core ≠ Source.dense.id.refine_cells := by decide
+private theorem rc_ne_triv : Source.dense.id.refine_core ≠ Source.dense.id.refine_trivial := by decide
+private theorem rc_ne_bc : Source.dense.id.refine_core ≠ Source.dense.id.bestcell_core := by decide
+private theorem rc_ne_ia : Source.dense.id.refine_core ≠ Source.dense.id.isautom_core := by decide
 
 private theorem keyed_iff {id : ident} :
     keyed id = true ↔ id = Source.dense.id.nextelement ∨ id = Source.dense.id.refine_cells ∨
       id = Source.dense.id.refine_trivial ∨ id = Source.dense.id.bestcell_core ∨
-      id = Source.dense.id.isautom_core := by
+      id = Source.dense.id.isautom_core ∨ id = Source.dense.id.refine_core := by
   simp [keyed, or_assoc]
 
 private theorem replaced_keyed {id : ident} {gd : globdef (fundef RTL.function) Unit} (k : keyed id = false) :
     replaced id (.External leafFunction) (.External cellsFunction) (.External trivFunction)
-      (.External bcFunction) (.External iaFunction) gd = gd := by
+      (.External bcFunction) (.External iaFunction) (.External rcFunction) gd = gd := by
   have : ¬ (id = Source.dense.id.nextelement ∨ id = Source.dense.id.refine_cells ∨
       id = Source.dense.id.refine_trivial ∨ id = Source.dense.id.bestcell_core ∨
-      id = Source.dense.id.isautom_core) :=
+      id = Source.dense.id.isautom_core ∨ id = Source.dense.id.refine_core) :=
     fun h => by rw [← keyed_iff] at h; simp_all
   simp only [not_or] at this
-  simp [replaced, this.1, this.2.1, this.2.2.1, this.2.2.2.1, this.2.2.2.2]
+  simp [replaced, this.1, this.2.1, this.2.2.1, this.2.2.2.1, this.2.2.2.2.1, this.2.2.2.2.2]
 
 private theorem alloc_replace {cfg rm} {g : ident × globdef (fundef RTL.function) Unit}
     (h : keyed g.1 = true → ∃ f, g.2 = .Gfun (.Internal f)) :
@@ -177,9 +192,10 @@ private theorem alloc_replace {cfg rm} {g : ident × globdef (fundef RTL.functio
   · simp only [replaceDef]
     rw [replaced_keyed k]
   · obtain ⟨f, rfl⟩ := h k
-    rcases keyed_iff.mp k with e | e | e | e | e <;> subst e <;>
+    rcases keyed_iff.mp k with e | e | e | e | e | e <;> subst e <;>
       simp [replaceDef, replaced, cells_ne', triv_ne', triv_ne_cells, bc_ne', bc_ne_cells, bc_ne_triv,
-        ia_ne', ia_ne_cells, ia_ne_triv, ia_ne_bc, ValueAnalysis.alloc_global] <;> rfl
+        ia_ne', ia_ne_cells, ia_ne_triv, ia_ne_bc, rc_ne', rc_ne_cells, rc_ne_triv, rc_ne_bc, rc_ne_ia,
+        ValueAnalysis.alloc_global] <;> rfl
 
 private theorem foldl_alloc {cfg} : ∀ (l : List (ident × globdef (fundef RTL.function) Unit)) (init), Shaped l →
     (l.map replaceDef).foldl (fun rm g => ValueAnalysis.alloc_global cfg rm g) init =
@@ -216,10 +232,10 @@ private theorem known_fold : ∀ (l : List (ident × globdef (fundef RTL.functio
       cases k : keyed id
       · rw [replaced_keyed k]
       · obtain ⟨f, rfl⟩ := sh _ (.head _) k
-        rcases keyed_iff.mp k with e | e | e | e | e <;> subst e <;>
+        rcases keyed_iff.mp k with e | e | e | e | e | e <;> subst e <;>
           simp [replaced, cells_ne', triv_ne', triv_ne_cells, bc_ne', bc_ne_cells, bc_ne_triv, ia_ne',
-            ia_ne_cells, ia_ne_triv, ia_ne_bc, known, leafFunction, cellsFunction, trivFunction, bcFunction,
-            iaFunction]
+            ia_ne_cells, ia_ne_triv, ia_ne_bc, rc_ne', rc_ne_cells, rc_ne_triv, rc_ne_bc, rc_ne_ia, known,
+            leafFunction, cellsFunction, trivFunction, bcFunction, iaFunction, rcFunction]
     · rw [Lib.Maps.PTree.gso _ _ e, Lib.Maps.PTree.gso _ _ e]
       exact hm id
 
@@ -238,21 +254,21 @@ private theorem replace_constprop {p q : RTL.program} (shape : Shaped p.prog_def
   show transform_program (Constprop.transf_fundef Build.config
     (ValueAnalysis.romem_for Build.config (replaceLeaf p))) (replaceLeaf p) = _
   rw [romem_replace shape]
-  exact replace_total rfl rfl rfl rfl rfl p
+  exact replace_total rfl rfl rfl rfl rfl rfl p
 
 private theorem replace_cse {p q : RTL.program} (shape : Shaped p.prog_defs)
     (h : CSE.transf_program Build.config p = .OK q) :
     CSE.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
   unfold CSE.transf_program at h ⊢
   rw [romem_replace shape, PassCongr.cse_fundef (known_replace shape)]
-  exact replace_pass (f := CSE.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl rfl rfl rfl h
+  exact replace_pass (f := CSE.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl rfl rfl rfl rfl h
 
 private theorem replace_deadcode {p q : RTL.program} (shape : Shaped p.prog_defs)
     (h : Deadcode.transf_program Build.config p = .OK q) :
     Deadcode.transf_program Build.config (replaceLeaf p) = .OK (replaceLeaf q) := by
   unfold Deadcode.transf_program at h ⊢
   rw [romem_replace shape, PassCongr.deadcode_fundef (known_replace shape)]
-  exact replace_pass (f := Deadcode.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl rfl rfl rfl h
+  exact replace_pass (f := Deadcode.transf_fundef Build.config (prog_defmap p) (ValueAnalysis.romem_for Build.config p)) rfl rfl rfl rfl rfl rfl h
 
 set_option maxRecDepth 100000 in
 private theorem shaped_renumbered : Shaped Build.denseRTL.renumbered.prog_defs :=
@@ -271,7 +287,7 @@ private theorem constprop_eq :
 
 private theorem cpRenumber_eq :
     Renumber.transf_program (replaceLeaf Build.denseRTL.propagated) = replaceLeaf Build.denseRTL.cpRenumbered :=
-  (replace_total (f := Renumber.transf_fundef) rfl rfl rfl rfl rfl _).trans (congrArg replaceLeaf Build.denseRTL.cpRenumbered_eq)
+  (replace_total (f := Renumber.transf_fundef) rfl rfl rfl rfl rfl rfl _).trans (congrArg replaceLeaf Build.denseRTL.cpRenumbered_eq)
 
 private theorem cse_eq :
     CSE.transf_program Build.config (replaceLeaf Build.denseRTL.cpRenumbered) = .OK (replaceLeaf Build.denseRTL.cse) :=
@@ -283,12 +299,12 @@ private theorem deadcode_eq :
 
 set_option maxRecDepth 100000 in
 private theorem external_backend : Build.finishBackend (replaceLeaf Build.denseRTL.live) = .OK externalTarget := by
-  have alloc := replace_pass (f := Allocation.transf_fundef Build.config (Allocator.regalloc Build.config .empty)) rfl rfl rfl rfl rfl Build.denseLTL.allocation_eq
-  have tunnel := replace_total (f := Tunneling.tunnel_fundef) rfl rfl rfl rfl rfl Build.denseLTL.program
-  have linear := replace_pass (f := Linearize.transf_fundef Prototype.enumeration) rfl rfl rfl rfl rfl Build.denseLinear.linearized_eq
-  have clean := replace_total (f := CleanupLabels.transf_fundef) rfl rfl rfl rfl rfl Build.denseLinear.linearized
-  have mach := replace_pass (f := Stacking.transf_fundef Build.config) rfl rfl rfl rfl rfl Build.denseMach.program_eq
-  have asm := replace_pass (f := X86.Asmgen.transf_fundef) rfl rfl rfl rfl rfl Build.denseAsm.program_eq
+  have alloc := replace_pass (f := Allocation.transf_fundef Build.config (Allocator.regalloc Build.config .empty)) rfl rfl rfl rfl rfl rfl Build.denseLTL.allocation_eq
+  have tunnel := replace_total (f := Tunneling.tunnel_fundef) rfl rfl rfl rfl rfl rfl Build.denseLTL.program
+  have linear := replace_pass (f := Linearize.transf_fundef Prototype.enumeration) rfl rfl rfl rfl rfl rfl Build.denseLinear.linearized_eq
+  have clean := replace_total (f := CleanupLabels.transf_fundef) rfl rfl rfl rfl rfl rfl Build.denseLinear.linearized
+  have mach := replace_pass (f := Stacking.transf_fundef Build.config) rfl rfl rfl rfl rfl rfl Build.denseMach.program_eq
+  have asm := replace_pass (f := X86.Asmgen.transf_fundef) rfl rfl rfl rfl rfl rfl Build.denseAsm.program_eq
   have allocated : Allocation.transf_program Build.config (Allocator.regalloc Build.config .empty)
       (replaceLeaf Build.denseRTL.live) = .OK (replaceLeaf Build.denseLTL.program) := alloc
   have tunneled : Tunneling.tunnel_program (replaceLeaf Build.denseLTL.program) =

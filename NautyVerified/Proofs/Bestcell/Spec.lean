@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Bestcell.Frame
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Alloc.Words
 import NautyVerified.Proofs.Refine.State
 
 /-!
@@ -10,7 +11,8 @@ whose last cell is closed at `level`, naugraph.c's `bestcell` returns
 HexGraphIso's `bestcell ⟨g⟩ lab ptn level`. Its three `DYNALLOC1`s may replace
 `workperm`, `workset` and `bucket` (`DynAt`); nothing else visible changes
 (`dyn3Set`) but the struct `nv_bc_arg` in `Block.nvCellsArg`, which stays writable
-(`Refine.CellsOk`).
+(`Refine.CellsOk`). The work arrays hold `int`s and `long`s up to their capacities before
+and after (`Alloc.IntsOk`, `Alloc.LongsOk`).
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -65,6 +67,10 @@ structure Pre {n : Nat} (m : mem) (bg : block) (gofs : ptrofs) (gw : Nat → Lib
   M1 : 0 < M
   Mlt : M < 33554432
   nM : n ≤ 64 * M
+  /-- The work arrays hold `int`s and `long`s up to their capacities (`Alloc.Words`). -/
+  iP : Alloc.IntsOk m capP bP
+  iS : Alloc.LongsOk m capS bS
+  iB : Alloc.IntsOk m capB bB
 
 /-- What `bestcell` and `targetcell` leave: the three `DYNALLSTAT` pairs, each
 either as before or a block not valid before, pairwise distinct when in use,
@@ -78,15 +84,17 @@ def Post (m m' : mem) (capP : Nat) (bP : block) (capS : Nat) (bS : block) (capB 
     ((capB' = capB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB') ∧
     Unch m m' (fun z => dyn3Set m capP bP capS bS capB bB z ∨ z = Block.nvCellsArg) ∧
     (0 < capP' → 0 < capS' → bP' ≠ bS') ∧ (0 < capP' → 0 < capB' → bP' ≠ bB') ∧
-    (0 < capS' → 0 < capB' → bS' ≠ bB') ∧ Refine.CellsOk m'
+    (0 < capS' → 0 < capB' → bS' ≠ bB') ∧ Refine.CellsOk m' ∧
+    (Alloc.IntsOk m' capP' bP' ∧ Alloc.LongsOk m' capS' bS' ∧ Alloc.IntsOk m' capB' bB')
 
 theorem Post.refl {m : mem} {capP capS capB : Nat} {bP bS bB : block}
     (hP : DynAt m WP WPS 4 capP bP) (hS : DynAt m WS WSS 8 capS bS) (hB : DynAt m BK BKS 4 capB bB)
     (hPS : 0 < capP → 0 < capS → bP ≠ bS) (hPB : 0 < capP → 0 < capB → bP ≠ bB)
-    (hSB : 0 < capS → 0 < capB → bS ≠ bB) (hC : Refine.CellsOk m) :
+    (hSB : 0 < capS → 0 < capB → bS ≠ bB) (hC : Refine.CellsOk m)
+    (iP : Alloc.IntsOk m capP bP) (iS : Alloc.LongsOk m capS bS) (iB : Alloc.IntsOk m capB bB) :
     Post m m capP bP capS bS capB bB :=
   ⟨capP, bP, capS, bS, capB, bB, hP, hS, hB, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩,
-    Unch.refl _ _, hPS, hPB, hSB, hC⟩
+    Unch.refl _ _, hPS, hPB, hSB, hC, iP, iS, iB⟩
 
 /-- `Post.refl` with the separation `Pre` records. -/
 theorem Pre.post_refl {n : Nat} {m : mem} {bg : block} {gofs : ptrofs}
@@ -96,7 +104,7 @@ theorem Pre.post_refl {n : Nat} {m : mem} {bg : block} {gofs : ptrofs}
     (h : Pre m bg gofs gw grows bl lofs lab bp pofs ptn level M capP bP capS bS capB bB) :
     Post m m capP bP capS bS capB bB :=
   Post.refl h.dP h.dS h.dB (fun hc => (h.sP hc).2.2.2.2.2.1) (fun hc => (h.sP hc).2.2.2.2.2.2)
-    (fun hc => (h.sS hc).2.2.2.2.2) h.cells
+    (fun hc => (h.sS hc).2.2.2.2.2) h.cells h.iP h.iS h.iB
 
 def bestcellSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
     (grows : Array (VSet n)) (bl : block) (lofs : ptrofs) (lab : Array Nat) (bp : block)
