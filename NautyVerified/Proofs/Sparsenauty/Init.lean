@@ -173,8 +173,12 @@ theorem e0_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refi
     exact ⟨fun o ho => hw o ⟨ho.1, by have := ho.2; exact this⟩, ⟨zOfInt 0, rfl⟩⟩
 
 theorem nsg_init {m : mem} (hm : Genv.init_mem sparseProg = some m) : Sparse.Refine.SgArgOk m := by
-  refine ⟨Top.globWritableG sparse_ge_eq hm info_nsg, fun o h1 h2 => ⟨Lib.Integers.Int.zero, ?_⟩,
-    e0_init hm⟩
+  refine ⟨fun z hz => Top.globWritableG sparse_ge_eq hm info_nsg z ⟨hz.1, by
+      have h2 := hz.2
+      show intOfZ z < intOfZ (zOfInt 992)
+      change intOfZ z < intOfZ (zOfInt 480) at h2
+      simp only [intOfZ_zOfInt] at h2 ⊢; omega⟩,
+    fun o h1 h2 => ⟨Lib.Integers.Int.zero, ?_⟩, e0_init hm⟩
   obtain ⟨v, hv, hi, -, hvol⟩ := Top.var_of_mapG info_nsg
   have h := (Top.var_initG sparse_ge_eq hm hv hvol).2
   rw [hi] at h
