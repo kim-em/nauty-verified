@@ -2,6 +2,38 @@
 
 Updated by the sixth track-1 lead (third of the gcc era), 2026-12-14. Nothing pushed.
 
+## State after G1 (lead 7)
+
+- G1 is accepted by main. The static freestanding ELFs are track 1's primary entrant:
+  - `opt-track1-tly/.lake/guard-g1/static/dense` `9be4336b…7de2`;
+  - `…/static/sparse` `c4cc123e…85a1`.
+
+  The guard still builds and checks the dynamic ELFs (`guard-g1/{dense,sparse}`, equal to
+  p2h). Guard log `.lake/g1/guard-g1.log`, EXIT 0. TRACK1.md "Static freestanding link
+  (milestone G1)" has the runtime (`c/harness/start.S`, `c/harness/nv_rt.c`), the trust note,
+  the docs/trust.md wording and the measurements. The wall-time gain over dynamic is sparse
+  1.031 / 1.128 and dense 1.013 / 1.058; cycles are flat.
+- From now on, the base for every candidate is `guard-g1/static/<v>`. Compare candidates as
+  `OUT/static/<v>` (build_gcc.py always writes both).
+- opt/track1 = opt/track1-g1 + 5c4cb6e4/4d9f8607 (G0 malloc wording corrected: under glibc a
+  NULL in the harness is unspecified; under G1 every allocation failure exits 2).
+  `opt-track1-tly` is on branch opt/track1-g1 (38e4a8fd), which holds the accepted build.
+- Fresh user-cycle profile of the static ELFs, `.lake/g1/prof-{sparse,dense}.log` (2 rounds,
+  `counters/profile.py`; psample is now built at `opt-track1-tly/.lake/psample`; set TMPDIR to
+  `.lake/g1/tmp`, since profile.py uses tempfile). Mcycles per round, track 1 vs track 4:
+  - sparse 1180 vs 1414: refine_sg 642 (54%), nv_read_ints 121 (10%), targetcell_sg 106 (9%),
+    nv_put_ints 71 (6%), sortints 45, memset 28 (2.4%, gcc-emitted, mostly zalloc's fill),
+    isautom_sg 26, nv_flush 24, sortindirect 24, distvals 23, cheapautom_sg 16.
+  - dense 2362 vs 5688: refine 1606 (68%), targetcell 271 (11%), isautom 149, nv_read 124,
+    main 64, permset 46, memset 18.
+  - Track 1 is ahead of track 4 in user cycles on both sides. Frame 40's sparse 1.015x wall vs
+    track 4 was start-up, which G1 removes. Sparse's remaining rivals are tracks 2 and 3 (frame
+    40 sparse totals: track3-s2 2.42 s, track1-unr 2.45, track2 2.53).
+- Not tried (budget): any new C candidate. The I/O loops (16% of sparse) are bound by
+  CompCert volatile byte loads (one event per byte), so speeding them needs an I/O-model
+  change. A faster memset (`rep stos`) would break main's rule that memset/memcpy are plain
+  loops, and is worth at most about 1-2% sparse.
+
 ## State after p2h (lead 6)
 
 - Accepted build: `opt-track1-tly/.lake/guard-p2h/{dense,sparse}`, dense `ba7a2a2c…7531`,
