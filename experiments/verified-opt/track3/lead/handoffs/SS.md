@@ -131,3 +131,26 @@ Kstep idioms that worked (see Small.lean):
 - `simp … at *` does not reach let-bound values; prove facts about them with `zetaDelta`.
 - No interim report was sent: the lead's agent name was not known (only main and L*/N* are
   listed), and the brief forbids messaging main.
+
+
+## SS2 update (2026-12-14)
+
+Commits on t3/ss: 9138fd62 (Small2), then Inv + Mm. All compile without sorry (`ss/lt/mk.sh`,
+order Prog, Model, Frame, Small, Small2, Inv, Mm).
+- `Small2.lean`: **`small2_spec (P) (hok : P.Ok) (hl : P.len = 2) (tgt)` : Eventually … (Done P ∨ Old P tgt)
+  from `addrOf 0`.** Helpers: `rot3/rot3'/rot3_ex` (frame rotation), `store_eq'`, `val32`,
+  `upd2_splice`, `extract2`, `sort2_le`, `sort2_gt`.
+- `Inv.lean`: `Hid`, `x P q = X[start+q]!`, `xs P`, `Base P` (the bounds), block states `SOld`,
+  `SM i lo hi`, `Win base W` (pure), `SZ base W c Bv`, `SS base W B i Bv`, `Wr`, `Final`,
+  `SX base W B d i Bv xv`, `SB base W B d i c word Bv xv`; memory views `body_rot/unrot`, `ld_x`,
+  `ld_w`, `st_x`, `st_w`.
+- `Mm.lean`: **`big_entry`** (0..15, 3 ≤ len → `SM 1 x0 x0` at 16), **`mm_step`** (one round
+  16..24, continuations to 16 / 25 with `min/max`). Helpers `r8_val`, `idx_addr`, `inc64`.
+
+Remaining: window (25..31) + `old_spec` (72..73), zero loop, set loop, extraction loops,
+the inductions, and the `Spec.lean` wrapper (plan unchanged, above).
+Idioms found: after a load the next `kstep` names values as `v✝ status✝`: `rename_i v st`;
+`add` gives `rename_i v st`; cmov values via `split` + `Nat.min_eq_*`. omega does not see through
+the `x` abbrev: `simp only [x] at *` first. Avoid `bv_decide` (axiom ofReduceBool).
+For `lo &&& -64`: plan was an ext proof of `x &&& -64#64 = (x >>> 6) <<< 6` (bits by `decide`
+over `Fin 64`), then toNat.
