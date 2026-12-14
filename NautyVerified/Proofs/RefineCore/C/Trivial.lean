@@ -177,4 +177,105 @@ theorem wp_trivCallC {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n
   rw [hev]
   exact hQ m' hpost
 
+/-! ## The pass -/
+
+/-- `r` holds `&bR[0]`. -/
+def KR (bR : block) (le : temp_env) : Prop := PTree.get dense.id.«r» le = some (.Vptr bR Ptrofs.zero)
+
+/-- `refine_core`'s loop invariant on memory: the list of cells and the work arrays, the
+callee structs `r->triv` and `r->cells` writable, `active`'s plain bytes and the struct's
+fields. -/
+structure XC (n : Nat) (L : Loc) (bR : block) (m : mem) (st : RefineSt n) : Prop where
+  cnt : CntList L m st
+  bk : BucketInts n L m
+  wp : ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bW 0 (fun i => .Vint (v i)) n
+  sT : StructOk bR (oT Ptrofs.zero) 11 m
+  sC : StructOk bR (oC Ptrofs.zero) 14 m
+  act : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)
+  fields : FieldsR m bR L n
+
+/-- `refine_core`'s temporaries after the trivial pass. -/
+abbrev trivLe (le : temp_env) (c h : Nat) : temp_env :=
+  PTree.set dense.id.hint (.Vint (ir h))
+    (PTree.set dense.id.longcode (.Vlong (lr c)) (PTree.set (idOf 709) (.Vlong (lr c)) le))
+
+/-- The trivial pass, with the callee's post-state for the continuation: `m₁` is the memory
+at the call (after the stores into `r->triv`). -/
+theorem wp_trivialCR {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n}
+    {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {split1 : Nat} {m : mem} {bR : block}
+    (hok : Ok n L) (hA : L.Apart bR) (hr : KR bR le) (hm : Mem m L ctx st aw) (ht : TmpC le L st)
+    (hi : StInv n L st) (hcode : st.longcode < 32768) (hnc : st.numcells < n)
+    (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
+    (hx : CntList L m st) (hbk : BucketInts n L m) (hsT : StructOk bR (oT Ptrofs.zero) 11 m)
+    (hpa : PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M))
+    (hQ : ∀ m₁ m', Unch m m₁ (· = bR) → Alloc.KeepA m m₁ →
+      Hybrid.Footprint.Agrees m [⟨bR, oT Ptrofs.zero, 88, true, false⟩] m₁ →
+      FieldsAtB bR (oT Ptrofs.zero) m₁ (trivFields L st split1) →
+      (trivSpecCAt bR (oT Ptrofs.zero) L ctx st aw split1).post [.Vptr bR (oT Ptrofs.zero)] m₁ E0
+        (.Vlong (lr (refineTrivial ctx L.level split1 st).longcode)) m' →
+      Q.normal E0 empty_env (trivLe le (refineTrivial ctx L.level split1 st).longcode
+        (refineTrivial ctx L.level split1 st).hint) m') :
+    Wp xi ge dense.fn.refine_core trivialC Q empty_env le m := by
+  have hfit : intOfZ (Ptrofs.unsigned (oT Ptrofs.zero)) + 88 < 2 ^ 64 := by rw [oT_zero]; decide
+  have hBR : L.bB ≠ bR := hA 9 (by decide)
+  have hCR : L.bc ≠ bR := hA 4 (by decide)
+  refine wp_trivArgsC ht hr hfit hs1
+    (fun m' hu => (hm.unchAt hok hA hu).dB.ptr (by have := hok.capB; omega)) hsT ?_
+  intro m1 hf1 hc1 hu1 hk1 hg1
+  have hm1 := hm.unchAt hok hA hu1
+  have hx1 : CntList L m1 st := by
+    obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv', hpv', hpo⟩, hcap⟩ := hx
+    exact ⟨⟨v, hv.unch hu1 hCR, hiv, hl⟩, ⟨pv', hpv'.unch hu1 hBR, hpo⟩, hcap⟩
+  have hbk1 : BucketInts n L m1 := by
+    obtain ⟨⟨lv, hlv⟩, ⟨pv, hpv⟩⟩ := hbk
+    exact ⟨⟨lv, hlv.unch hu1 hBR⟩, ⟨pv, hpv.unch hu1 hBR⟩⟩
+  have hpa1 : PlainAt m1 L.ba (Ptrofs.unsigned L.aofs) (8 * L.M) :=
+    hpa.agrees hg1 <| by
+      rintro z ⟨l, hl, -, hb, -⟩
+      rw [List.mem_singleton] at hl
+      subst hl
+      exact hA 5 (by decide) hb.symm
+  exact wp_trivCallC hr ⟨⟨rfl, hfit, hA, hf1, hc1, hok, hm1, hi, hnc, hsp, hx1, hbk1⟩, hcode, hpa1⟩
+    fun m' hp => hQ m1 m' hu1 hk1 hg1 hf1 hp
+
+/-- `refine_core`'s trivial pass is HexGraphIso's `refineTrivial`, keeps `XC` and `KR`, and
+writes only `refine`'s blocks and the struct. -/
+theorem wp_trivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok n L) (hA : L.Apart bR) :
+    TrivialPassK xi dense.fn.refine_core trivialC L ctx (XC n L bR) (KR bR) (L.writesAt bR) := by
+  intro Q le m st aw split1 hm ht hk hi hcode hnc hs1 hsp hx hQ
+  refine wp_trivialCR hok hA hk hm ht hi hcode hnc hs1 hsp hx.cnt hx.bk hx.sT hx.act ?_
+  intro m1 m' hu1 hk1 hg1 _ hpost
+  obtain ⟨⟨-, -, ⟨aw', hm'⟩, hi', hx', hbk', -, hu, hkA⟩, -, hag⟩ := hpost
+  have nW : ¬ (L.writesC L.bW ∨ L.bW = bR) := fun h => h.elim (notWC hok).1 (hA 7 (by decide))
+  have hout1 : ∀ z : Z, intOfZ z < 88 →
+      ¬ Hybrid.Footprint.InWritten [⟨bR, oT Ptrofs.zero, 88, true, false⟩] bR z :=
+    by
+      rintro z hz ⟨l, hl, -, -, h1, -⟩
+      rw [List.mem_singleton] at hl
+      subst hl
+      dsimp only at h1
+      rw [oT_zero] at h1; omega
+  obtain ⟨wv, hwv⟩ := hx.wp
+  refine hQ _ m' ⟨aw', hm', ?_, ?_, hi'⟩ ⟨hx', hbk', ⟨wv, (hwv.unch hu1 (hA 7 (by decide))).unch hu nW⟩,
+    hx.sT.keep ((hk1.trans hkA).keep bR), ((hx.sC.agrees hg1).keep (hkA.keep bR)),
+    hx.act.agrees hg1 (by
+      rintro z ⟨l, hl, -, hb, -⟩
+      rw [List.mem_singleton] at hl
+      subst hl
+      exact hA 5 (by decide) hb.symm) |>.agreesB hag,
+    (hx.fields.agrees hg1 hout1).agrees hag.1 (trivLocs_outR hA)⟩
+    ((hu1.mono fun _ h => .inr h).trans (hu.mono fun _ h => h.elim (fun h => .inl (L.writesC_writes h)) .inr))
+    (hk1.trans hkA)
+  · refine ht.update (fun x hx => ?_) (by rw [temps_gso _ _ (by decide), temps_gss])
+      (temps_gss _ _ _) (by
+        rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+          refineTrivial_maxpos]
+        exact ht.maxpos)
+    simp only [args, List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (config := {decide := true}) only [temps_gso]
+  · show PTree.get dense.id.«r» _ = _
+    rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
+    exact hk
+
 end NautyVerified.Proofs.Refine
