@@ -306,7 +306,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                     set2 = GRAPHROW(g,lab[i],m) + wlo;
                     for (c1 = wn; --c1 >= 0;)
                         if ((x = ((*set1++) & (*set2++))) != 0)
-                            cnt += POPCOUNT(x);
+                            do { x &= x - 1; ++cnt; } while (x != 0);
                 }
 
                 count[i] = bmin = bmax = cnt;
@@ -327,7 +327,7 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                         set2 = GRAPHROW(g,lab[i],m) + wlo;
                         for (c1 = wn; --c1 >= 0;)
                             if ((x = ((*set1++) & (*set2++))) != 0)
-                                cnt += POPCOUNT(x);
+                                do { x &= x - 1; ++cnt; } while (x != 0);
                     }
 
                     while (bmin > cnt) bucket[--bmin] = 0;

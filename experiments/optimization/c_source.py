@@ -2160,3 +2160,24 @@ CANDIDATES["chexit"] = cheap_exit_source
 SPARSE_CANDIDATES["chexit"] = sparse_cheap_exit_source
 candidate_source = cheap_exit_source
 sparse_candidate_source = sparse_cheap_exit_source
+
+
+def popcount_loop(text):
+    """Count bits by clearing the lowest set bit: gcc (>= 9) recognises the loop as popcount
+    and emits `popcnt` under -mpopcnt. Used in refine's multiword count loops, where the word
+    is known to be nonzero. refine1 keeps the table POPCOUNT: it is not hot on the corpus
+    (changing it too measured the same), and keeping a use of `bytecount` keeps the unit's
+    globals, and so every identifier and block, as they are."""
+    a = "cnt += POPCOUNT(x);"
+    if text.count(a) != 2:
+        raise ValueError("popcount_loop: unexpected POPCOUNT sites")
+    return text.replace(a, "do { x &= x - 1; ++cnt; } while (x != 0);")
+
+
+def popcount_loop_source(original, base=None):
+    """chexit, with refine's POPCOUNT as a bit-clearing loop (gcc runtime)."""
+    return popcount_loop((base or cheap_exit_source)(original))
+
+
+CANDIDATES["popc"] = popcount_loop_source
+candidate_source = popcount_loop_source
