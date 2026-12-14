@@ -230,6 +230,12 @@ for mod in "${bc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # Abi.external_bridge with it.
 ia_modules=(IaBits IaNative IaStep IaBlocks IaState IaLoops IaSpec IaSpecProof IaAsm IaRealize IaBridge)
 for mod in "${ia_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
+# The Kraken proof of refine_core (asm/refine_core.S) over rcProgram, in dependency order. It
+# builds on the refine_cells and refine_trivial modules (CellsAsm, TrivAsm, whose contracts it
+# instantiates at the callees' places in rcProgram). RcBridge instantiates Abi.external_bridge
+# with it.
+rc_modules=(RcStep RcMem RcBlocksA RcBlocksA2 RcBlocksB RcBlocksC RcBlocksD RcLoopsA RcPrologue RcLoopsB RcCompose RcCall RcInner RcNorm RcFrame RcFrames RcNative RcState RcLoopMem RcInnerMem RcEntry RcCallLoop RcCallImg RcTails RcImg RcBlocksI RcTailsI RcPick RcSteps RcInv RcFront RcRealize RcBridge)
+for mod in "${rc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of bestcell_sg_core (asm/bestcell_sg_core.S), in dependency order. It builds
 # on the refine_cells and refine_sg_pure modules (CellsStep, CellsNative, CellsBytes, SgBytes,
 # SgImage). BsBridge instantiates Abi.external_bridge with it.
@@ -258,7 +264,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparseTrack2 DenseMixed Audit; do
+    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" "${rc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -271,6 +277,7 @@ import NautyVerified.Proofs.RefineCells.Satisfies
 import NautyVerified.Proofs.Bestcell.CoreSat
 import NautyVerified.Proofs.Isautom.Satisfies
 import NautyVerified.Proofs.Isautom.CoreFoot
+import NautyVerified.Proofs.Refine.Wrapper
 import NautyVerified.Proofs.Sparse.Bestcell.CoreSat
 import SameClight
 import Audit
@@ -302,6 +309,12 @@ import Audit
 #audit NautyVerified.Hybrid.IaRealize.ia_realize
 #audit NautyVerified.Proofs.Isautom.isautomCore_satisfies
 #audit NautyVerified.Proofs.Isautom.cert_core
+#audit NautyVerified.Hybrid.Abi.rc_bridge
+#audit NautyVerified.Hybrid.Abi.rc_realizes
+#audit NautyVerified.Hybrid.RcAsm.rc_native
+#audit NautyVerified.Hybrid.RcRealize.rc_realize
+#audit NautyVerified.RefineCore.refineCore_satisfies
+#audit NautyVerified.Proofs.Refine.refine_satisfies_of
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
@@ -469,4 +482,4 @@ if [[ $route_a = 1 ]]; then
     for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
 fi
 (cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
-echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells, refine_trivial, bestcell_core and isautom_core (dense) and refine_sg_pure and bestcell_sg_core (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."
+echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells, refine_trivial, bestcell_core, isautom_core and refine_core (dense) and refine_sg_pure and bestcell_sg_core (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."

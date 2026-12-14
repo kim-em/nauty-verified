@@ -1,8 +1,11 @@
 """Print the compiler's externalized assembly, assemble the replaced routines, and link the objects.
 
-Both programs call the leaf `nextelement`. The dense program also calls `refine_cells`,
-`refine_trivial`, `bestcell_core` and `isautom_core`, linked from `asm/refine_cells.S`,
-`asm/refine_trivial.S`, `asm/bestcell_core.S` and `asm/isautom_core.S`; the sparse program (which does not link `naugraph`)
+Both programs call the leaf `nextelement`. The dense program also calls `refine_core`,
+`refine_cells`, `refine_trivial`, `bestcell_core` and `isautom_core`, linked from
+`asm/refine_core.S`, `asm/refine_cells.S`, `asm/refine_trivial.S`, `asm/bestcell_core.S` and
+`asm/isautom_core.S`; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
+linked in this order, next to each other, so that check.sh decodes them as one contiguous
+`rcProgram` (rc_programs.py checks the order and the gaps); the sparse program (which does not link `naugraph`)
 calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
 `asm/bestcell_sg_core.S`.
 
@@ -45,6 +48,8 @@ def link(c4l, compcert, original, out, kind="dense"):
 
     routines = [("nextelement", routine(here.parent / "kraken/nextelement.S", "leaf"))]
     if kind == "dense":
+        # refine_core, refine_cells, refine_trivial: in this order and adjacent (rc_programs.py).
+        routines.append(("refine_core", routine(here / "asm/refine_core.S", "rc")))
         routines.append(("refine_cells", routine(here / "asm/refine_cells.S", "cells")))
         routines.append(("refine_trivial", routine(here / "asm/refine_trivial.S", "triv")))
         routines.append(("bestcell_core", routine(here / "asm/bestcell_core.S", "bc")))
@@ -52,10 +57,15 @@ def link(c4l, compcert, original, out, kind="dense"):
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
         routines.append(("bestcell_sg_core", routine(here / "asm/bestcell_sg_core.S", "bs")))
-    # Require an actual reference resolved by the linker across these objects.
-    undefined = subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split()
+    # Require an actual reference resolved by the linker across these objects. With refine_core
+    # external, the compiled callers need not call refine_cells and refine_trivial themselves:
+    # refine_core's object references them.
+    def undefined(obj):
+        return subprocess.check_output(["nm", "-u", obj], text=True).split()
+    callers = undefined(out / f"{kind}.o")
+    inner = undefined(out / "rc.o") if kind == "dense" else []
     for name, _ in routines:
-        if name not in undefined:
+        if name not in callers and not (name in ("refine_cells", "refine_trivial") and name in inner):
             raise ValueError(f"compiled callers have no external {name} reference")
     subprocess.run([cc, "-no-pie", "-o", out / f"{kind}-hybrid", out / f"{kind}.o",
                     *[obj for _, obj in routines],
