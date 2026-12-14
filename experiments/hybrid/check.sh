@@ -234,7 +234,7 @@ for mod in "${ia_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # builds on the refine_cells and refine_trivial modules (CellsAsm, TrivAsm, whose contracts it
 # instantiates at the callees' places in rcProgram). RcBridge instantiates Abi.external_bridge
 # with it.
-rc_modules=(RcStep RcMem RcBlocksA RcBlocksA2 RcBlocksB RcBlocksC RcBlocksD RcLoopsA RcPrologue RcLoopsB RcCompose RcCall RcInner RcNorm RcFrame RcFrames RcNative RcState RcLoopMem RcInnerMem RcEntry RcCallLoop RcCallImg RcTails RcImg RcBlocksI RcTailsI RcPick RcSteps RcInv RcFront RcRealize RcBridge)
+rc_modules=(RcStep RcMem RcBlocksA RcBlocksA2 RcBlocksB RcBlocksC RcBlocksD RcLoopsA RcPrologue RcLoopsB RcCompose RcCall RcInner RcNorm RcFrame RcFrames RcNative RcState RcLoopMem RcInnerMem RcEntry RcCallLoop RcCallImg RcTails RcImg RcBlocksI RcTailsI RcPick RcSteps RcInv RcFront RcTriv RcCells RcMid RcLoop RcExit RcInit RcStart RcRealize RcBridge)
 for mod in "${rc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of bestcell_sg_core (asm/bestcell_sg_core.S), in dependency order. It builds
 # on the refine_cells and refine_sg_pure modules (CellsStep, CellsNative, CellsBytes, SgBytes,

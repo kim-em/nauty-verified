@@ -1,5 +1,6 @@
 import Abi
 import RcRealize
+import RcStart
 
 /-!
 # The bridge for `refine_core`
@@ -18,8 +19,8 @@ footprint semantics `Footprint.Sem RefineCore.spec` in the sense of `Abi.Realize
 `rc_bridge_of`: given the Kraken contract of the linked bytes, every CompCert Asm step from the
 entry of the external `refine_core` of `externalTarget` is realized by every Kraken execution of
 the linked bytes from every native state related to the CompCert state by `Abi.AtCall`, and the
-execution ends in `Abi.AtReturn`, as `ia_bridge`. `rc_bridge` (below) discharges the contract
-with `RcAsm.rc_native`.
+execution ends in `Abi.AtReturn`, as `ia_bridge`. `rc_realizes'` and `rc_bridge` discharge the
+contract with the Kraken proof `RcAsm.rc_native` (RcStart.lean).
 -/
 
 namespace NautyVerified.Hybrid.Abi
@@ -36,6 +37,11 @@ variable [Kraken.WellFormedLayout rcProgram]
 theorem rc_realizes_of (native : RcAsm.RcNative rcExe) :
     Realizes rcExe (Footprint.Sem RefineCore.spec) [.DI] (fun _ _ => True) :=
   rc_realizes native
+
+/-- The linked bytes of `refine_core` (with its callees) realize its footprint semantics. -/
+theorem rc_realizes' :
+    Realizes rcExe (Footprint.Sem RefineCore.spec) [.DI] (fun _ _ => True) :=
+  rc_realizes RcAsm.rc_native
 
 /-- The block of the external `refine_core` in the compiled program. -/
 def rcBlock := (Genv.find_symbol targetEnv Source.dense.id.refine_core).getD (posOfNatDirect 1)
@@ -87,5 +93,15 @@ theorem rc_bridge_of (native : RcAsm.RcNative rcExe) (p : Placement) {rs m tr rs
     have := e.1; revert this; decide +kernel
   rwa [ite_eq_right ne, ite_eq_right ne', ite_eq_right ne'', ite_eq_right ne3, ite_eq_right ne4,
     ite_eq_left ⟨rfl, rfl⟩] at h
+
+set_option maxRecDepth 100000 in
+/-- **Bridge for `refine_core`.** `rc_bridge_of` with the Kraken contract `RcAsm.rc_native` of
+    the linked bytes. -/
+theorem rc_bridge (p : Placement) {rs m tr rs' m'}
+    (pc : rs .PC = Genv.symbol_address targetEnv Source.dense.id.refine_core Ptrofs.zero)
+    (step : X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m'))
+    (s : MachineState) (entry : s.pc = rcExe.addrOf 0) (call : AtCall p rs m s) :
+    tr = E0 ∧ Eventually (step1 rcExe) (fun t => AtReturn p rs' m' t) s :=
+  rc_bridge_of RcAsm.rc_native p pc step s entry call
 
 end NautyVerified.Hybrid.Abi
