@@ -63,13 +63,13 @@ theorem nt_front (hSI : SortintsSpec) {t : MachineData} {P : RP} {st : RefineSt 
     have e : ntT P st V0.w3 split = (ntC P st V0.w3 split).2.2 := sortCells_one _ h0
     rw [e] at hi ⊢
     exact hH.crel.touched i hi
-  · refine pro_lift (xfer (fun A m => m.pc = A 1152 + -15356 ∧ ∃ x, SK t P st split V0
+  · refine pro_lift (xfer (fun A m => m.pc = A 1152 + 7620 ∧ ∃ x, SK t P st split V0
         { ({ V1 with fr := setF (setF V1.fr .s74 x74) .s08 x08 } : BV) with fr := setF (setF (setF V1.fr .s74 x74) .s08 x08) .s10 x }
         (A 1152) m.data) 1147 (by omega) s2
       fun {_} _ => nh_1147 t P st split V0 _ s2 hH h0) hrom2 ?_
     rintro ⟨s3, pc3⟩ ⟨hpc3, x, hK⟩ hrom3
     obtain rfl : pc3 = _ := hpc3
-    rw [show ((fun j => sA (min j 1555)) 1152 + -15356 : Int64) = Int64.ofInt sortintsA from tS1151]
+    rw [show ((fun j => sA (min j 1555)) 1152 + 7620 : Int64) = Int64.ofInt t3sSortintsA from tS1151]
     refine nh_si hSI hF hK hsti hlt hstart hrom3 fun V4 s4 hS => ?_
     refine pro_lift (xfer (fun A m => m.pc = A 519 ∧ At t P V4 m.data ∧ LoopRegs P m.data ∧
         m.data.regs.r14.toBitVec = P.p1 ∧ m.data.regs.rbx.toBitVec = P.p3) 1152 (by omega) s4

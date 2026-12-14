@@ -72,7 +72,7 @@ set_option maxHeartbeats 4000000 in
 theorem nh_1147 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V : BV)
     (s : MachineData) (hH : HX t P st split V0 V s) (h1 : 1 < (ntC P st V0.w3 split).2.2.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 1152 1555) + -15356 ∧
+      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 1152 1555) + 7620 ∧
         ∃ x, SK t P st split V0 { V with fr := setF V.fr .s10 x }
           (refineSgProg.toExecutable.addrOf (min 1152 1555)) m.data)
       ⟨s, refineSgProg.toExecutable.addrOf 1147⟩ := by

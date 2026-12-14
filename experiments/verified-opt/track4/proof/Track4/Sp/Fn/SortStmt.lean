@@ -32,6 +32,9 @@ open Track4.Sparse Track4.SparseDispatch
 /-- `sortints` (`chunk045`) and `sortindirect` (`chunk044`) in the sparse image. -/
 abbrev sortintsA : Int := 0x408000
 abbrev sortindirectA : Int := 0x4078f0
+/-- Track 3's `t3s_sortints` (`chunk072`, sparse iteration 2), the target of `refine_sg`'s two
+`sortints` calls; it falls back to `sortints` at `sortintsA`. -/
+abbrev t3sSortintsA : Int := 0x40d9c0
 
 /-- **`sortints(x, n)`** with `x = p + 4 start`, `n = len`: the segment `[start, start + len)` of
 the `int` array `X` at `p` becomes `sortCells` of itself; the rest of `X` and `R` are unchanged. -/

@@ -63,7 +63,7 @@ structure TR (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
   rbp : s.regs.rbp.toBitVec = P.p1
   s10 : Int.toBytes 4 (V.fr .s10) = Int.toBytes 4 (BitVec.ofNat 32 P.level).toInt
 
-theorem tS1144 : sA 1145 + -15328 = Int64.ofInt sortintsA :=
+theorem tS1144 : sA 1145 + 7648 = Int64.ofInt t3sSortintsA :=
   sA_tgt (by omega) (by rw [calls_sgA.c1144, sortints_bv])
 
 /-- `HITCELL` after `sortints`: `Z` below `k`. -/
@@ -77,7 +77,7 @@ theorem te_call (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V 
     (s : MachineData) (hT : TF t P st split V (tT P st split) s) (h1 : 1 < (tT P st split).size)
     (hrcx : s.regs.rcx.toBitVec.setWidth 32 = BitVec.ofNat 32 (tT P st split).size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 1145 1555) + -15328 ∧
+      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 1145 1555) + 7648 ∧
         ∃ x, TK t P st split { V with fr := setF V.fr .s10 x }
           (refineSgProg.toExecutable.addrOf (min 1145 1555)) m.data)
       ⟨s, refineSgProg.toExecutable.addrOf 1140⟩ := by
@@ -180,7 +180,7 @@ theorem te_si (hSI : SortintsSpec) {t : MachineData} {P : RP} {st : RefineSt P.n
     (hrom : RomInv sparseImage.romMem sparseBit 512 s)
     (hk : ∀ V' s', TR t P st split V' s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
-    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt sortintsA⟩, os, none⟩ := by
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt t3sSortintsA⟩, os, none⟩ := by
   have hal : P.r.toNat % 16 = 8 := by rw [hF.r]; exact hF.al
   have hn := hF.nm.nlt
   have hb4 := hF.b4
@@ -249,12 +249,12 @@ theorem te_sort (hSI : SortintsSpec) {t : MachineData} {P : RP} {st : RefineSt P
     (hk : ∀ V' s', TF t P st split V' (sortCells (tT P st split)) s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', sA 830⟩, os, none⟩) :
     Eventually (Proc.step sparseImage) Q ⟨⟨s, sA 1140⟩, os, none⟩ := by
-  refine pro_lift (xfer (fun A m => m.pc = A 1145 + -15328 ∧ ∃ x, TK t P st split
+  refine pro_lift (xfer (fun A m => m.pc = A 1145 + 7648 ∧ ∃ x, TK t P st split
       { V with fr := setF V.fr .s10 x } (A 1145) m.data) 1140 (by omega) s
     fun {_} _ => te_call t P st split V s hT h1 hrcx) hrom ?_
   rintro ⟨s3, pc3⟩ ⟨hpc3, x, hK⟩ hrom3
   obtain rfl : pc3 = _ := hpc3
-  rw [show ((fun j => sA (min j 1555)) 1145 + -15328 : Int64) = Int64.ofInt sortintsA from tS1144]
+  rw [show ((fun j => sA (min j 1555)) 1145 + 7648 : Int64) = Int64.ofInt t3sSortintsA from tS1144]
   refine te_si hSI hF hK hrom3 fun V4 s4 hS => ?_
   refine pro_lift (xfer (fun A m => m.pc = A 830 ∧
       TF t P st split V4 (sortCells (tT P st split)) m.data) 1145 (by omega) s4

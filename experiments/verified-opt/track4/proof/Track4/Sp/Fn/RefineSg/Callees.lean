@@ -11,7 +11,9 @@ parameters. The segment proofs prove them at the published statements below
 `SegNontrivial SortintsSpec SortindirectSpec`); the assembly (`Main.lean`) discharges the
 hypotheses with the proved theorems (`Track4.Sp.Fn.sparse_distvals_spec` in `Sp/Fn/Distvals.lean`,
 `Track4.Sp.Fn.SortStmt.sparse_sortints_spec`/`sparse_sortindirect_spec`). The call targets
-(`Calls.c211`, `c1013`, `c1144`, `c1151`, `c1382`) are `distvalsA`, `sortindirectA`, `sortintsA`.
+(`Calls.c211`, `c1013`, `c1144`, `c1151`, `c1382`) are `distvalsA`, `sortindirectA`,
+`t3sSortintsA`: since sparse iteration 2 both `sortints` calls go to track 3's `t3s_sortints`
+(`Track3.SpSortints.t3s_sortints_spec`), which falls back to gcc's `sortints` at `sortintsA`.
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -28,7 +30,7 @@ def DistvalsSpec : Prop :=
 /-- `sortints`' contract (`SortStmt.SortintsC`) at every argument. -/
 def SortintsSpec : Prop :=
   ∀ (p : BitVec 64) (X : Array Nat) (start len : Nat) (R : Mem 64 → Prop) (ra : Int64),
-    SortintsC (Int64.ofInt sortintsA) p X start len R ra
+    SortintsC (Int64.ofInt t3sSortintsA) p X start len R ra
 
 /-- `sortindirect`'s contract (`SortStmt.SortindirectC`) at every argument. -/
 def SortindirectSpec : Prop :=

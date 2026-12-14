@@ -31,10 +31,10 @@ structure Calls (A : Nat → Int64) : Prop where
   c314 : (A 315 + -37033).toBitVec = 0x401e70#64
   /-- directive 1013: `sortindirect` -/
   c1013 : (A 1014 + -16638).toBitVec = 0x4078f0#64
-  /-- directive 1144: `sortints` -/
-  c1144 : (A 1145 + -15328).toBitVec = 0x408000#64
-  /-- directive 1151: `sortints` -/
-  c1151 : (A 1152 + -15356).toBitVec = 0x408000#64
+  /-- directive 1144: `t3s_sortints` (track 3) -/
+  c1144 : (A 1145 + 7648).toBitVec = 0x40d9c0#64
+  /-- directive 1151: `t3s_sortints` (track 3) -/
+  c1151 : (A 1152 + 7620).toBitVec = 0x40d9c0#64
   /-- directive 1173: `memset` -/
   c1173 : (A 1174 + -41734).toBitVec = 0x401950#64
   /-- directive 1188: `memset` -/
