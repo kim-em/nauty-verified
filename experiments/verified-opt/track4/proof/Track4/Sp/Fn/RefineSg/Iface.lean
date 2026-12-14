@@ -1,4 +1,4 @@
-import Track4.Sp.Fn.RefineSg.Prog
+import Track4.Sp.Fn.RefineSg.Addr
 import Track4.Lib.SparseDispatch
 import NautyVerified.Proofs.Sparse.Refine.Model
 
@@ -31,8 +31,9 @@ open Track4.Sparse Track4.NautyState Track4.RefineC Track4.SparseDispatch
 open Hex.GraphIso.Nauty (VSet mash cleanup)
 open Hex.GraphIso.Nauty.Sparse (RefineSt Graph)
 
-/-- Directive `k` of `refine_sg` in the sparse program. -/
-noncomputable abbrev sA (k : Nat) : Int64 := sparseProg.toExecutable.addrOf (10982 + k)
+/-- The address of directive `k` of `refine_sg` (of the literal `refineSgProg`, at its own
+addresses `sgA`; the same in the sparse program, which runs it through `sg_shadow`). -/
+abbrev sA (k : Nat) : Int64 := sgA k
 
 /-! ## The frame (`rsp = r - 184` in the body; offsets from there) -/
 

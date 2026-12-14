@@ -1,8 +1,11 @@
 import Track4.Sparse.All
 
-/-! `refine_sg` (nausparse.c): chunk 60 of the sparse ELF, `0x40aa40 .. 0x40c1f0`,
-as a literal program (`chunk060_eq`). Comments give each directive's index and address. Generated
-from `Track4.Sparse.chunk060_expected` (spRefA). -/
+/-! `refine_sg` (nausparse.c): piece 60 of the sparse ELF, `0x40aa40 .. 0x40c1f0`,
+as a literal program. Comments give each directive's index and address. Generated from
+`Track4.Sparse.chunk060_expected` of the sparse ELF before the NT A2 slice (spRefA), with a trap
+(`Track4.Dense.trap 6`) at directive 509, the `jg` the slice retargets to `L40dd80`: the literal
+is a *shadow* of today's piece 60 (`Addr.lean`: `sg_walk`, `sg_labels`), and its segment proofs
+move to the whole program by `eventually_chunk_shadow` (`Base.lean`). -/
 
 namespace Track4.Sp.Fn.RefineSg
 
@@ -1029,8 +1032,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.rsp)), idx := none, disp := ConstExpr.int64 16 })))),
   -- 508 0x40b250
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W8 }, disp := ConstExpr.int64 (-4) }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32)))))),
-  -- 509 0x40b255
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.g) "L40b198")),
+  -- 509 0x40b255 (trap: the ELF's `jg L40dd80`, 6 bytes; stepped in the whole program, `NtCntW`)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 510 0x40b25b
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.rsp)), idx := none, disp := ConstExpr.int64 40 })))),
   -- 511 0x40b260
@@ -3121,8 +3124,5 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.sub (ConstExpr.label "L40b518") (ConstExpr.after_current_instruction))))),
   -- 1554 0x40c1ef
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.nop 1))]
-
-set_option maxRecDepth 100000 in
-theorem chunk060_eq : chunk060 = refineSgProg := by decide
 
 end Track4.Sp.Fn.RefineSg

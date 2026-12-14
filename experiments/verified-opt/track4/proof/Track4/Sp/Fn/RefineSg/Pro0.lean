@@ -305,9 +305,9 @@ theorem zeros_hits {n p : Nat} (hp : p + 4 * n ≤ 2 ^ 47) (m : Mem 64)
 
 /-! ## Call targets -/
 
-theorem sA_tgt {k : Nat} (hk : k ≤ 1555) {d x : Int64} (h : (sgA k + d).toBitVec = x.toBitVec) :
+theorem sA_tgt {k : Nat} (_hk : k ≤ 1555) {d x : Int64} (h : (sgA k + d).toBitVec = x.toBitVec) :
     sA k + d = x := by
-  rw [sA, ← chunk060_addrOf k hk]; exact Int64.toBitVec_inj.1 h
+  exact Int64.toBitVec_inj.1 h
 
 theorem zalloc_bv : sparseNautyZalloc.toBitVec = 0x402070#64 := by
   rw [sparseNautyZalloc, ← chunk017_addrOf' 0 (by decide)]; decide +kernel

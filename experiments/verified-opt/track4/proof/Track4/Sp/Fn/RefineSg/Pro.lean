@@ -27,19 +27,15 @@ set_option linter.unusedSimpArgs false
 /-! ## Labels: a zero-size label has the next directive's address -/
 
 theorem pa_l34 : sA 34 = sA 35 := by
-  rw [sA, sA, ← chunk060_addrOf 34 (by omega), ← chunk060_addrOf 35 (by omega)]
   show sgA 34 = sgA 35; sgaval
 
 theorem pa_l49 : sA 49 = sA 50 := by
-  rw [sA, sA, ← chunk060_addrOf 49 (by omega), ← chunk060_addrOf 50 (by omega)]
   show sgA 49 = sgA 50; sgaval
 
 theorem pa_l64 : sA 64 = sA 65 := by
-  rw [sA, sA, ← chunk060_addrOf 64 (by omega), ← chunk060_addrOf 65 (by omega)]
   show sgA 64 = sgA 65; sgaval
 
 theorem pa_l115 : sA 115 = sA 116 := by
-  rw [sA, sA, ← chunk060_addrOf 115 (by omega), ← chunk060_addrOf 116 (by omega)]
   show sgA 115 = sgA 116; sgaval
 
 /-! ## Memory shapes -/

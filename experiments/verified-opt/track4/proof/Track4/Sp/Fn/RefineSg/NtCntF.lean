@@ -3,8 +3,10 @@ import Track4.Sp.Fn.RefineSg.NtCntE
 /-!
 # `refine_sg`'s nontrivial pass, part 1f: the count scan's outer tail (505-509)
 
-`ot_step`: from `OT q` (505), slot `0x10 += 4`; `ptn[q] > level`: the next position (456, `OH (q + 1)`);
-else `q` is the splitter cell's end and the scan is done (510, `OX`: the arrays hold `countPhase`).
+`ot_pre`: from `OT q` (505), slot `0x10 += 4`, `cmp ptn[q], level`, to the `jg` (509, a trap in
+`refineSgProg`; in the ELF it goes to the NT A2 slice): taken (`ptn[q] > level`), the next
+position `OH (q + 1)`; not taken, `q` is the splitter cell's end and the scan is done (`OX`: the
+arrays hold `countPhase`). The `jg` is stepped in the whole program (`NtCntW`).
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -27,18 +29,18 @@ section
 variable [WellFormedLayout refineSgProg]
 set_option maxRecDepth 100000
 set_option maxHeartbeats 8000000 in
-theorem ot_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V : BV)
+theorem ot_pre (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V : BV)
     (q : Nat) (s : MachineData) (hF : Fixed t P)
     (hcell : Hex.GraphIso.Nauty.IsCell st.ptn P.level split
       ((withScrX st V0.w3).cellend[split]! + 1 - split))
     (hqe : q ≤ (withScrX st V0.w3).cellend[split]!) (hce : (withScrX st V0.w3).cellend[split]! < P.n)
     (hT : OT t P st split V0 V q s) :
     Eventually (step1 refineSgProg.toExecutable) (fun m =>
-      (m.pc = refineSgProg.toExecutable.addrOf (min 456 1555) ∧
-        q + 1 ≤ (withScrX st V0.w3).cellend[split]! ∧
-        ∃ x, OH t P st split V0 { V with fr := setF V.fr .s10 x } (q + 1) m.data) ∨
-      (m.pc = refineSgProg.toExecutable.addrOf (min 510 1555) ∧
-        ∃ x, OX t P st split V0 { V with fr := setF V.fr .s10 x } m.data))
+      m.pc = refineSgProg.toExecutable.addrOf 509 ∧
+        (CondCode.g.interp m.data.status = true → q + 1 ≤ (withScrX st V0.w3).cellend[split]! ∧
+          ∃ x, OH t P st split V0 { V with fr := setF V.fr .s10 x } (q + 1) m.data) ∧
+        (CondCode.g.interp m.data.status = false →
+          ∃ x, OX t P st split V0 { V with fr := setF V.fr .s10 x } m.data))
       ⟨s, refineSgProg.toExecutable.addrOf 505⟩ := by
   have hC := hT.nc
   have hm := hC.at_.mem
@@ -105,12 +107,13 @@ theorem ot_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     pk_lo32, hC.regs.level]
   have hfl := pk_sub_flags st.ptn[q]! P.level hps hlv
   rw [hfl.1, hfl.2.1, hfl.2.2]
-  sym =>
-  kstep 1
-  tactic =>
-  by_cases hgt : P.level < st.ptn[q]!
-  · simp only [decide_eq_false (Nat.ne_of_gt hgt), decide_eq_false (Nat.not_lt_of_gt hgt),
-      Bool.not_false, Bool.true_and, beq_self_eq_true, ↓reduceIte]
+  refine .done _ ⟨rfl, fun hg => ?_, fun hg => ?_⟩
+  · have hgt : P.level < st.ptn[q]! := by
+      simp only [CondCode.interp] at hg
+      refine Nat.lt_of_not_le fun hc => ?_
+      rcases Nat.lt_or_eq_of_le hc with h | h
+      · simp [h, Nat.ne_of_lt h] at hg
+      · simp [h] at hg
     have hqc : q < (withScrX st V0.w3).cellend[split]! := by
       rcases Nat.lt_or_ge q (withScrX st V0.w3).cellend[split]! with h | h
       · exact h
@@ -118,30 +121,29 @@ theorem ot_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
         have e : q = (withScrX st V0.w3).cellend[split]! := by omega
         have : st.ptn[(withScrX st V0.w3).cellend[split]!]! ≤ P.level := hlast
         rw [← e] at this; omega
-    exact .done _ (Or.inl ⟨rfl, by omega, (BitVec.ofNat 64 (4 * (q + 1))).toInt, ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1
+    exact ⟨by omega, (BitVec.ofNat 64 (4 * (q + 1))).toInt, ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1
         (frOk_set hC.at_.fr (by decide) _) rfl rfl rfl rfl rfl rfl rfl rfl rfl
         (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s24 ≠ RSF.s10 by decide)) (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s28 ≠ RSF.s10 by decide))
         (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s40 ≠ RSF.s10 by decide)) (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s18 ≠ RSF.s10 by decide)),
       by omega, by omega, by simp only [setF_self, BitVec.ofInt_toInt],
-      hT.r8, hT.crel⟩⟩)
-  · have hqc : q = (withScrX st V0.w3).cellend[split]! := by
+      hT.r8, hT.crel⟩⟩
+  · have hgt : ¬ P.level < st.ptn[q]! := by
+      intro hgt
+      simp only [CondCode.interp] at hg
+      simp [decide_eq_false (Nat.ne_of_gt hgt), decide_eq_false (Nat.not_lt_of_gt hgt)] at hg
+    have hqc : q = (withScrX st V0.w3).cellend[split]! := by
       rcases Nat.lt_or_ge q (withScrX st V0.w3).cellend[split]! with h | h
       · exfalso
         have := hint q hsq (show q + 1 < split + ((withScrX st V0.w3).cellend[split]! + 1 - split) by omega)
         omega
       · omega
-    have e1 : (!decide (st.ptn[q]! = P.level) && decide (st.ptn[q]! < P.level) == false) = false := by
-      rcases Nat.lt_or_eq_of_le (Nat.not_lt.mp hgt) with h | h
-      · simp [h, Nat.ne_of_lt h]
-      · simp [h]
-    simp only [e1, Bool.false_eq_true, ↓reduceIte]
     have e : countTo P.g (withScrX st V0.w3) split (q + 1) = ntC P st V0.w3 split := by
       rw [hqc]; exact countTo_end _ _ _
-    exact .done _ (Or.inr ⟨rfl, (BitVec.ofNat 64 (4 * (q + 1))).toInt, ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1
+    exact ⟨(BitVec.ofNat 64 (4 * (q + 1))).toInt, ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1
         (frOk_set hC.at_.fr (by decide) _) rfl rfl rfl rfl rfl rfl rfl rfl rfl
         (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s24 ≠ RSF.s10 by decide)) (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s28 ≠ RSF.s10 by decide))
         (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s40 ≠ RSF.s10 by decide)) (setF_ne _ (BitVec.ofNat 64 (4 * (q + 1))).toInt (show RSF.s18 ≠ RSF.s10 by decide)),
-      by rw [← e]; exact hT.r8, by rw [← e]; exact hT.crel⟩⟩)
+      by rw [← e]; exact hT.r8, by rw [← e]; exact hT.crel⟩⟩
 
 end
 end Track4.Sp.Fn.RefineSg

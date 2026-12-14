@@ -103,8 +103,14 @@ end ProcTT
 
 section Contract
 
-/-- `sparsenauty`'s entry in the sparse image (chunk 69, `0x40d580`). -/
-noncomputable def sparseSparsenauty : Int64 := sparseProg.toExecutable.addrOf 13878
+/-- `sparsenauty`'s entry in the sparse image (piece 69, `0x40d580`; its whole-program index is
+`chunk069_off`, checked by `sparseSparsenauty_eq`). -/
+noncomputable def sparseSparsenauty : Int64 := sparseProg.toExecutable.addrOf 13879
+
+/-- `sparseSparsenauty` is piece 69's entry. -/
+theorem sparseSparsenauty_eq :
+    sparseSparsenauty = (letI := chunk069_layout; chunk069.toExecutable.addrOf 0) :=
+  (chunk069_addrOf' 0 (by decide)).symm
 
 /-- The stack `sparsenauty` needs below its return address: its 104-byte frame (six pushes and
 `sub $0x38`), `nauty()`'s six stack arguments, `nauty()`'s return address, and `nauty()`'s need

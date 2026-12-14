@@ -6,7 +6,9 @@ import Track4.Sp.Fn.RefineSg.NtCntC
 
 Compositions of the step lemmas (`oh_body`, `ih_a`, `ik_step`, `ij_step`, `ih_m`, `cl_step`, `ot_step`):
 `cl_loop` (the first-touch clearing), `nb_one` (one neighbour), `nb_loop` (a position's neighbours),
-`oh_loop` (the positions of the splitter cell), `count_scan` (456 → 510, `OX`).
+`oh_first` (the splitter cell's first position, to the `jg` at 509), `count_scan` (446 → 509,
+`JgSt`). The `jg` (a trap in `refineSgProg`) and the remaining positions (the NT A2 slice
+`t3s_ntcount`) are in the whole program (`NtCntW`).
 The ghost invariant is `CInv` (`NtCntP`).
 -/
 
@@ -32,6 +34,14 @@ theorem cinv_upto {n : Nat} (G : Hex.SparseGraph n) {level : Nat} {s : RefineSt 
     ∀ r, r ≤ deg (.ofGraph G) s q → CInv G s split q r
   | 0, _ => h0
   | r + 1, hr => cinv_step G hv hn hq (by omega) (cinv_upto G hv hn hq h0 r (by omega))
+
+/-- The state at the count scan's `jg` (509) after position `q`: taken, the next position
+`q + 1` (`OH`, `CInv`; the slice's precondition, `NtCntW`); not taken, the scan's end (`OX`). -/
+def JgSt (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 : BV) (q : Nat)
+    (m : MachineData) : Prop :=
+  (CondCode.g.interp m.status = true → q + 1 ≤ (withScrX st V0.w3).cellend[split]! ∧
+    CInv P.G (sX P st V0.w3) split (q + 1) 0 ∧ ∃ V', OH t P st split V0 V' (q + 1) m) ∧
+  (CondCode.g.interp m.status = false → ∃ V', OX t P st split V0 V' m)
 
 section
 variable [WellFormedLayout refineSgProg]
@@ -131,74 +141,51 @@ theorem nb_loop (hF : Fixed t P) (hv : st.Valid P.level) (q : Nat) :
         (cinv_step P.G (withScrX_valid hv V0.w3) hn hI.hq hI.hr hci)
     · exact .done _ ⟨hpc, V', hT⟩
 
-theorem oh_loop (hF : Fixed t P) (hv : st.Valid P.level)
+/-- **The first position of the splitter cell** (456 → 509, the `jg`, a trap here): `oh_body`,
+the neighbours (`nb_loop`), the position's tail (`ot_pre`), to `JgSt` (the `jg` is stepped in the
+whole program, `NtCntW`). -/
+theorem oh_first (hF : Fixed t P) (hv : st.Valid P.level)
     (hcell : Hex.GraphIso.Nauty.IsCell st.ptn P.level split
       ((withScrX st V0.w3).cellend[split]! + 1 - split))
-    (hce : (withScrX st V0.w3).cellend[split]! < P.n) :
-    ∀ (d q : Nat) (V : BV) (s : MachineData), (withScrX st V0.w3).cellend[split]! - q = d →
-      q ≤ (withScrX st V0.w3).cellend[split]! → OH t P st split V0 V q s →
-      CInv P.G (sX P st V0.w3) split q 0 →
-      Eventually (step1 refineSgProg.toExecutable) (fun m =>
-        m.pc = refineSgProg.toExecutable.addrOf 510 ∧ ∃ V', OX t P st split V0 V' m.data)
-        ⟨s, refineSgProg.toExecutable.addrOf 456⟩ := by
+    (hce : (withScrX st V0.w3).cellend[split]! < P.n) (q : Nat) (V : BV) (s : MachineData)
+    (hqe : q ≤ (withScrX st V0.w3).cellend[split]!) (hO : OH t P st split V0 V q s)
+    (hci : CInv P.G (sX P st V0.w3) split q 0) :
+    Eventually (step1 refineSgProg.toExecutable) (fun m =>
+      m.pc = refineSgProg.toExecutable.addrOf 509 ∧ JgSt t P st split V0 q m.data)
+      ⟨s, refineSgProg.toExecutable.addrOf 456⟩ := by
   have hn : P.n < 2 ^ 31 := by have := hF.nm.nlt; omega
-  intro d
-  induction d with
-  | zero =>
-    intro q V s hd hqe hO hci
-    have kT : ∀ (V : BV) (md : MachineData), OT t P st split V0 V q md →
-        Eventually (step1 refineSgProg.toExecutable) (fun m =>
-          m.pc = refineSgProg.toExecutable.addrOf 510 ∧ ∃ V', OX t P st split V0 V' m.data)
-          ⟨md, refineSgProg.toExecutable.addrOf 505⟩ := fun V md hT =>
-      ev_post (ot_step t P st split V0 V q md hF hcell hqe hce hT) fun m hm => by
-        rcases hm with ⟨_, h, _⟩ | ⟨h1, x, h2⟩
-        · exfalso; omega
-        · exact ⟨h1, _, h2⟩
-    refine ev_bind (oh_body t P st split V0 V q s hF hv hO) ?_
-    rintro ⟨md, mpc⟩ (⟨hpc, _, hT⟩ | ⟨hpc, x, hI⟩) <;> simp only at hpc <;> subst hpc
-    · exact kT V md hT
-    · refine ev_bind (nb_loop t P st split V0 hF hv q _ 0 _ md rfl hI hci) ?_
-      rintro ⟨md2, mpc2⟩ ⟨hpc2, V2, hT2⟩
-      simp only at hpc2 hT2
-      subst hpc2
-      exact kT V2 md2 hT2
-  | succ d ih =>
-    intro q V s hd hqe hO hci
-    have hq := hO.hq
-    have hsq := hO.hsq
-    have hcD := cinv_next P.G hsq (cinv_upto P.G (withScrX_valid hv V0.w3) hn hq hci _ (Nat.le_refl _))
-    have kT : ∀ (V : BV) (md : MachineData), OT t P st split V0 V q md →
-        Eventually (step1 refineSgProg.toExecutable) (fun m =>
-          m.pc = refineSgProg.toExecutable.addrOf 510 ∧ ∃ V', OX t P st split V0 V' m.data)
-          ⟨md, refineSgProg.toExecutable.addrOf 505⟩ := by
-      intro V md hT
-      refine ev_bind (ot_step t P st split V0 V q md hF hcell hqe hce hT) ?_
-      rintro ⟨md2, mpc2⟩ (⟨hpc2, hle, x, hO2⟩ | ⟨hpc2, x, hX⟩)
-      · simp only at hpc2 hO2
-        subst hpc2
-        exact ih (q + 1) _ md2 (by omega) hle hO2 hcD
-      · exact .done _ ⟨hpc2, _, hX⟩
-    refine ev_bind (oh_body t P st split V0 V q s hF hv hO) ?_
-    rintro ⟨md, mpc⟩ (⟨hpc, _, hT⟩ | ⟨hpc, x, hI⟩) <;> simp only at hpc <;> subst hpc
-    · exact kT V md hT
-    · refine ev_bind (nb_loop t P st split V0 hF hv q _ 0 _ md rfl hI hci) ?_
-      rintro ⟨md2, mpc2⟩ ⟨hpc2, V2, hT2⟩
-      simp only at hpc2 hT2
-      subst hpc2
-      exact kT V2 md2 hT2
+  have hq := hO.hq
+  have hsq := hO.hsq
+  have hcD := cinv_next P.G hsq (cinv_upto P.G (withScrX_valid hv V0.w3) hn hq hci _ (Nat.le_refl _))
+  have kT : ∀ (V : BV) (md : MachineData), OT t P st split V0 V q md →
+      Eventually (step1 refineSgProg.toExecutable) (fun m =>
+        m.pc = refineSgProg.toExecutable.addrOf 509 ∧ JgSt t P st split V0 q m.data)
+        ⟨md, refineSgProg.toExecutable.addrOf 505⟩ := fun V md hT =>
+    ev_post (ot_pre t P st split V0 V q md hF hcell hqe hce hT) fun _ ⟨hpc, h1, h2⟩ =>
+      ⟨hpc, fun hg => let ⟨hle, _, hO'⟩ := h1 hg; ⟨hle, hcD, _, hO'⟩,
+        fun hg => let ⟨_, hX⟩ := h2 hg; ⟨_, hX⟩⟩
+  refine ev_bind (oh_body t P st split V0 V q s hF hv hO) ?_
+  rintro ⟨md, mpc⟩ (⟨hpc, _, hT⟩ | ⟨hpc, x, hI⟩) <;> simp only at hpc <;> subst hpc
+  · exact kT V md hT
+  · refine ev_bind (nb_loop t P st split V0 hF hv q _ 0 _ md rfl hI hci) ?_
+    rintro ⟨md2, mpc2⟩ ⟨hpc2, V2, hT2⟩
+    simp only at hpc2 hT2
+    subst hpc2
+    exact kT V2 md2 hT2
 
 omit [WellFormedLayout refineSgProg] in
 theorem countTo_self {n : Nat} (g : Graph n) (s : RefineSt n) (split : Nat) :
     countTo g s split split = (s.marks, s.hits, #[]) := by
   simp [countTo]
 
-/-- **The count scan** (446 → 510): from `NtR` (the stamp fresh) to `OX` with `countPhase`. -/
+/-- **The count scan's first position** (446 → 509, the `jg`): from `NtR` (the stamp fresh) to
+`JgSt` at the splitter cell's first position. -/
 theorem count_scan (V : BV) (s : MachineData)
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j) (hF : Fixed t P)
     (hv : st.Valid P.level) (hstart : split = 0 ∨ st.ptn[split - 1]! ≤ P.level)
     (hR : NtR t P st split V s) :
     Eventually (step1 refineSgProg.toExecutable) (fun m =>
-      m.pc = refineSgProg.toExecutable.addrOf 510 ∧ ∃ V', OX t P st split V V' m.data)
+      m.pc = refineSgProg.toExecutable.addrOf 509 ∧ JgSt t P st split V split m.data)
       ⟨s, refineSgProg.toExecutable.addrOf 446⟩ := by
   have hn : P.n < 2 ^ 31 := by have := hF.nm.nlt; omega
   have hsp := hR.lt
@@ -221,7 +208,7 @@ theorem count_scan (V : BV) (s : MachineData)
   have hci : CInv P.G (sX P st V.w3) split split 0 :=
     cinv_init P.G (withScrX_valid hv V.w3) split fun v hv => by
       rw [withScrX_hits _ _ hv]; have := hmk.hits v (show v < P.c3 by have : P.n ≤ P.c3 := hF.c3; omega); omega
-  exact oh_loop t P st split V hF hv hcell hce _ split _ md rfl hse hO hci
+  exact oh_first t P st split V hF hv hcell hce split _ md hse hO hci
 
 end
 end Track4.Sp.Fn.RefineSg
