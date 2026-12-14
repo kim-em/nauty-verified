@@ -229,4 +229,65 @@ theorem blk_bset (s : MachineData) (X A : BitVec 64) (base i len x : Nat) (wv : 
                   · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
                     exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Instructions 964-965: `k = 0`, `out = 0`. -/
+theorem blk_bz (s : MachineData) :
+    At 964 s (Post 966 { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 0), rsi := .ofBitVec (BitVec.ofNat 64 0) }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    tactic =>
+      simp (config := { decide := true, zetaDelta := true }) only [↓reduceIte, Bool.false_eq_true,
+        Kraken.Effects.All]
+      try intro af
+      sym =>
+        kstep 1
+        tactic =>
+          simp (config := { decide := true, zetaDelta := true }) only [↓reduceIte, Bool.false_eq_true,
+            Kraken.Effects.All]
+          try intro af'
+          knorm [BitVec.xor_self, BitVec.setWidth_zero]
+          kfin
+
+/-- Instructions 967-969 (`.Lbw`): `w = bm[k]`; `w == 0`? -/
+theorem blk_bw (s : MachineData) (A : BitVec 64) (k : Nat) (wv : BitVec 64) (hk : k < 64)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 k) (hrdi : s.regs.rdi.toBitVec = A)
+    (hw : Mem.loadInt s.dmem (A + 148 + BitVec.ofNat 64 (332 + 8 * k)) 8 = some (wv.toNat : Int)) :
+    At 966 s (Post (if wv = 0 then 979 else 970) { s.regs with r13 := .ofBitVec wv } s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hrdi, hrdx, addr_bm A _ hk]; exact kread hw
+    kstep 1
+    tactic =>
+      refine hide_flags fun S hS => ?_
+      sym =>
+        kstep 1
+        tactic =>
+          subst hS
+          knorm [BitVec.and_self]
+          by_cases hz : wv = 0
+          · subst hz
+            simp only [beq_self_eq_true, ↓reduceIte, Kraken.Effects.All]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+          · have hz' : (wv == 0#64) = false := beq_eq_false_iff_ne.mpr hz
+            simp only [hz, hz', ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
+            exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Instruction 970: `bm[k] = 0`. -/
+theorem blk_bw0 (s : MachineData) (A : BitVec 64) (k : Nat) (hk : k < 64)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 k) (hrdi : s.regs.rdi.toBitVec = A)
+    (hm : (Mem.loadInt s.dmem (A + 148 + BitVec.ofNat 64 (332 + 8 * k)) 8).isSome) :
+    At 970 s (Post 971 s.regs s.zmms (Mem.storeInt s.dmem (A + 148 + BitVec.ofNat 64 (332 + 8 * k)) 8
+      (0 : BitVec 64).toInt) s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case mapped => tactic => knorm [hrdi, hrdx, addr_bm A _ hk]; exact hm
+    tactic =>
+      knorm [hrdi, hrdx, addr_bm A _ hk]
+      simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+
 end NautyVerified.Hybrid.SgAsm
