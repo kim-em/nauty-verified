@@ -112,4 +112,146 @@ theorem cont_rc {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {m : mem} {s : Re
   · exact NautyVerified.Proofs.RefineCells.cont_int (f := s.posp) hg.posp
   · exact scratch_bytes hz
 
+/-! ## The work arrays at exit -/
+
+/-- An array whose first `k` elements are in `m'` and whose other elements no written region
+reaches. -/
+theorem arr_glue {m m' : mem} {ls : List Hybrid.Footprint.Loc} (hA : Hybrid.Footprint.Agrees m ls m')
+    {chunk : memory_chunk} {b : block} {base : Int} {v w : Nat → val} {k cap : Nat}
+    (hcs : (size_chunk_nat chunk : Int) = csize chunk) (h0 : ArrayAt m chunk b base v cap)
+    (h1 : ArrayAt m' chunk b base w k) (hk : k ≤ cap)
+    (hout : ∀ z : Z, base + csize chunk * k ≤ intOfZ z → intOfZ z < base + csize chunk * cap →
+      ¬ Hybrid.Footprint.InWritten ls b z) :
+    ArrayAt m' chunk b base (fun i => if i < k then w i else v i) cap := by
+  have hp := csize_pos chunk
+  refine ⟨h0.base_nonneg, h0.fits, fun i hi => ?_, fun i hi => ?_⟩
+  · by_cases hik : i < k
+    · rw [if_pos hik]; exact h1.load i hik
+    · rw [if_neg hik]
+      have e1 : csize chunk * (k : Int) ≤ csize chunk * (i : Int) :=
+        Int.mul_le_mul_of_nonneg_left (by omega) (Int.le_of_lt hp)
+      have e2 : csize chunk * (i : Int) + csize chunk ≤ csize chunk * cap := by
+        rw [show csize chunk * (i : Int) + csize chunk = csize chunk * ((i : Int) + 1) by
+          rw [Int.mul_add, Int.mul_one]]
+        exact Int.mul_le_mul_of_nonneg_left (by omega) (Int.le_of_lt hp)
+      rw [Hybrid.Footprint.Agrees.load_eq hA (fun z h1 h2 => hout z (by
+        simp only [elemOfs, intOfZ_zOfInt] at h1; omega) (by
+        simp only [elemOfs, intOfZ_zOfInt] at h2; omega))]
+      exact h0.load i hi
+  · have hv := h0.writable i hi
+    unfold Mem.valid_access Mem.range_perm Mem.perm at hv ⊢
+    rw [hA.access]
+    exact hv
+
+/-- Two adjacent `int` arrays. -/
+theorem arr_app32 {m : mem} {b : block} {base : Int} {v w : Nat → val} {j k : Nat}
+    (h0 : ArrayAt m .Mint32 b base v j) (h1 : ArrayAt m .Mint32 b (base + 4 * (j : Int)) w k) :
+    ArrayAt m .Mint32 b base (fun i => if i < j then v i else w (i - j)) (j + k) := by
+  have c4 : csize .Mint32 = 4 := rfl
+  have e : ∀ i, j ≤ i → elemOfs .Mint32 (base + 4 * (j : Int)) (i - j) = elemOfs .Mint32 base i :=
+    fun i h => by
+      simp only [elemOfs, c4]
+      rw [show base + 4 * (j : Int) + 4 * ((i - j : Nat) : Int) = base + 4 * (i : Int) by omega]
+  refine ⟨h0.base_nonneg, by have := h1.fits; rw [c4] at this ⊢; push_cast; omega,
+    fun i hi => ?_, fun i hi => ?_⟩
+  · by_cases hik : i < j
+    · rw [if_pos hik]; exact h0.load i hik
+    · rw [if_neg hik, ← e i (by omega)]; exact h1.load (i - j) (by omega)
+  · by_cases hik : i < j
+    · exact h0.writable i hik
+    · rw [← e i (by omega)]; exact h1.writable (i - j) (by omega)
+
+section
+variable {n : Nat} {L : Loc} {bR : block}
+
+theorem rcLocs_outW (hok : Ok n L) (hA : L.Apart bR) (z : Z) (hz : 4 * (n : Int) ≤ intOfZ z) :
+    ¬ Hybrid.Footprint.InWritten (rcLocs n L bR) L.bW z := by
+  rintro ⟨l, hl, hw, hb, h1, h2⟩
+  simp only [rcLocs, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · cases hw
+  · exact blk_ne hok 1 7 (by decide) (by decide) hb
+  · exact blk_ne hok 2 7 (by decide) (by decide) hb
+  · exact blk_ne hok 3 7 (by decide) (by decide) hb
+  · exact blk_ne hok 4 7 (by decide) (by decide) hb
+  · exact blk_ne hok 5 7 (by decide) (by decide) hb
+  · exact blk_ne hok 7 8 (by decide) (by decide) hb.symm
+  · exact blk_ne hok 7 9 (by decide) (by decide) hb.symm
+  · simp only [unsigned_zero'] at h2; push_cast at h2; omega
+  · exact blk_ne hok 7 9 (by decide) (by decide) hb.symm
+  · exact hA 7 (by decide) hb.symm
+
+theorem rcLocs_outS (hok : Ok n L) (hA : L.Apart bR) (z : Z) (hz : 8 * (L.M : Int) ≤ intOfZ z) :
+    ¬ Hybrid.Footprint.InWritten (rcLocs n L bR) L.bS z := by
+  rintro ⟨l, hl, hw, hb, h1, h2⟩
+  simp only [rcLocs, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · cases hw
+  · exact blk_ne hok 1 8 (by decide) (by decide) hb
+  · exact blk_ne hok 2 8 (by decide) (by decide) hb
+  · exact blk_ne hok 3 8 (by decide) (by decide) hb
+  · exact blk_ne hok 4 8 (by decide) (by decide) hb
+  · exact blk_ne hok 5 8 (by decide) (by decide) hb
+  · simp only [unsigned_zero'] at h2; push_cast at h2; omega
+  · exact blk_ne hok 8 9 (by decide) (by decide) hb.symm
+  · exact blk_ne hok 7 8 (by decide) (by decide) hb
+  · exact blk_ne hok 8 9 (by decide) (by decide) hb.symm
+  · exact hA 8 (by decide) hb.symm
+
+theorem rcLocs_outB (hok : Ok n L) (hA : L.Apart bR) (z : Z)
+    (hz : 4 * (2 * (n : Int) + 2) ≤ intOfZ z) :
+    ¬ Hybrid.Footprint.InWritten (rcLocs n L bR) L.bB z := by
+  rintro ⟨l, hl, hw, hb, h1, h2⟩
+  simp only [rcLocs, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · cases hw
+  · exact blk_ne hok 1 9 (by decide) (by decide) hb
+  · exact blk_ne hok 2 9 (by decide) (by decide) hb
+  · exact blk_ne hok 3 9 (by decide) (by decide) hb
+  · exact blk_ne hok 4 9 (by decide) (by decide) hb
+  · exact blk_ne hok 5 9 (by decide) (by decide) hb
+  · exact blk_ne hok 8 9 (by decide) (by decide) hb
+  · simp only [unsigned_zero'] at h2; push_cast at h2; omega
+  · exact blk_ne hok 7 9 (by decide) (by decide) hb
+  · simp only at h2
+    rw [pospOfs_base (by have := hok.nlt; omega)] at h2
+    push_cast at h2; omega
+  · exact hA 9 (by decide) hb.symm
+
+end
+
+/-- The work arrays at exit: the ghost's arrays below the regions' ends, the entry contents
+beyond. -/
+theorem workWords_exit {n : Nat} {L : Loc} {bR : block} {m m' : mem} {s : RefineCore.St}
+    {st : RefineSt n} (hok : Ok n L) (hA : L.Apart bR) (hcS : L.M ≤ L.capS)
+    (hcB : 2 * n + 2 ≤ L.capB) (hW : WorkWords n L m)
+    (hag : Hybrid.Footprint.Agrees m (rcLocs n L bR) m') (hg : Ghost n L s st m') :
+    WorkWords n L m' := by
+  obtain ⟨-, ⟨vW, hvW⟩, ⟨vS, hvS⟩, ⟨vB, hvB⟩⟩ := hW
+  have c4 : csize .Mint32 = 4 := rfl
+  have c8 : csize .Mint64 = 8 := rfl
+  have hcW := hok.capW
+  refine ⟨⟨_, hg.cnt⟩, ?_, ?_, ?_⟩
+  · refine ⟨fun i => if i < n then ir (s.workperm i) else vW i, ?_⟩
+    refine (arr_glue hag rfl hvW hg.wp hcW fun z h1 _ => rcLocs_outW hok hA z (by
+      rw [c4] at h1; omega)).congr fun i _ => ?_
+    dsimp only; split <;> rfl
+  · refine ⟨fun i => if i < L.M then Int64.repr (zOfInt (s.workset i).toNat) else vS i, ?_⟩
+    refine (arr_glue hag rfl hvS hg.ws hcS fun z h1 _ => rcLocs_outS hok hA z (by
+      rw [c8] at h1; omega)).congr fun i _ => ?_
+    dsimp only; split <;> rfl
+  · have hpb : intOfZ (Ptrofs.unsigned (pospOfs n)) = 0 + 4 * ((n + 2 : Nat) : Int) := by
+      rw [pospOfs_base (by have := hok.nlt; omega)]; omega
+    have hp : ArrayAt m' .Mint32 L.bB (0 + 4 * ((n + 2 : Nat) : Int))
+        (fun i => .Vint (ir (s.posp i))) n := by rw [← hpb]; exact hg.posp
+    have happ := arr_app32 hg.bkt (by simpa using hp)
+    have hg1 := arr_glue hag rfl hvB happ (by omega) fun z h1 _ => rcLocs_outB hok hA z (by
+      rw [c4] at h1; push_cast at h1; omega)
+    refine ⟨fun i => if i < n + 2 + n then
+      (if i < n + 2 then ir (s.bucket i) else ir (s.posp (i - (n + 2)))) else vB i, ?_⟩
+    refine hg1.congr fun i _ => ?_
+    dsimp only; split
+    · split <;> rfl
+    · rfl
+
 end NautyVerified.Proofs.Refine
