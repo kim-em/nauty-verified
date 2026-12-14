@@ -2589,3 +2589,56 @@ Csyntax is not compared) through `.lake/g0/cand.sh NAME VARIANTS UNIT=FILE`, whi
 - tp1 adds about 1.5% on top of popc, which is under the bar on its own. It changes every
   ISELEMENT in naugraph, so its proof cost depends on whether the proofs share one ISELEMENT
   eval lemma.
+
+## Round 2 under gcc (fifth track-1 lead)
+
+Ratios are base / candidate from `counters/counts.py`, total / paired geomean; above 1 means
+the candidate is faster. Explore builds and logs: `.lake/l5/` in the opt-track1 worktree,
+C sources in `~/track1-scratch/l5/`. Each accepted step was proved (check_trust EXIT 0, the
+six `*_source_*` theorems on `[propext, Classical.choice, Quot.sound]`), guarded
+(`build_gcc.py OUT --check` EXIT 0: 10 units identical, layout dump run, 149/149 corpus and
+52/52 fixtures per variant, clean tree) and counted over 5 rounds against the previous
+accepted build. Worktree W = `opt-track1-trv` (its `.lake`).
+
+### Accepted
+
+| Step | Change | Commit | check_trust / guard | Dense ELF | Sparse ELF | Cycles vs previous (5 rounds) |
+| --- | --- | --- | --- | --- | --- | --- |
+| popc | refine's multiword count loops as `do { x &= x - 1; ++cnt; } while (x != 0);` (popcnt) | 9ad98e13 | `.lake/g0/check-trust-popc.log`, `.lake/g0/guard-popc.log` | `5e3a60ac…ff15` | `c1938f06…0dd8` (G0) | dense 1.032 / 1.043 vs gcc-g0b |
+| trv | trivial partition loop (refine_trivial and refine1): `lab[c1]` kept across a swap, exit from inside the loop, membership by `(long)(row[SETWD(v)] << SETBT(v)) < 0` | 09f7ea19 | W `trust-trv.log`, `guard-trv.log` | `c785bb92…0b67` | G0 | dense 1.051 / 1.045 vs popc |
+| tly (merged as tt) | refine's nontrivial pass keeps only bmin/bmax in the member loop; the bucket tally (zero `bucket[bmin..bmax]`, `++bucket[count[i]]`) runs after it, only for a cell that splits | 0518d69e, merge 2a8083f5 | W `trust-tt.log`, `guard-tt.log` | `ed9d78b6…6efa` | G0 | dense 1.134 / 1.126 vs trv |
+| iso + bcr (merged as all) | isautom walks a word's members from the lowest machine bit, `b = 63 - popcount((w & -w) - 1)`, `w &= w - 1`; bestcell_sg_count adds HITS once per run of neighbours in one cell | iso 44d3c13c, bcr ee63497c, merge eadb67ff | W `trust-all.log`, `guard-all.log` | `d452cc44…2d4d` | `e6a010b3…6e65` | dense 1.062 / 1.060 vs tt; sparse 1.032 / 1.004 vs G0 (bcr alone, `c5-bcr-sparse.log`; claimed on total) |
+
+Dense, gcc-g0b to all: about 1.032 × 1.051 × 1.134 × 1.062 ≈ 1.31. Before iso, the explore
+build with the same refine was 1.057 / 1.112 behind track 3 iteration 6 (`c3-i2-vs-t3.log`),
+down from 1.40 / 1.46 at G0.
+
+Why tly wins: perf put 12% of all dense cycles on `++bucket[cnt]`, a store-to-load
+forwarding chain through memory whenever consecutive members have the same count, which is
+the usual case; most cells do not split, so the tally is usually skipped. bcr removes the
+same kind of chain from bestcell_sg_count.
+
+Proof notes: in SimplExpr's numbering, temporaries are per function. trv's `++c1`/`--c2`
+each take one, so refine1's temporaries from 713 up moved by 2. tly's placement temporary
+moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: keep trv's
+`cellN_D1`, and keep `cellN_D0` in tly's new `CellT.lean`. `Proofs/Isautom/Clz.lean` is now
+`Lowbit.lean`. The halving search described earlier in this file is gone.
+
+### Measured and not taken (3 rounds unless stated)
+
+| Name | Change | Base | Cycles |
+| --- | --- | --- | --- |
+| a4/l1 | trv with long indices | popc / i2 | 1.064 vs 1.054 (a1), then 1.002 on i2 |
+| a8 | trv + shl at refine's pair sites | popc | 1.058 (trv alone 1.052); about +0.6%, held to bundle |
+| t1 | every naugraph ISELEMENT as shl-to-sign | i2 | 0.782 |
+| i3 | isautom keeping the order: smear + popcount for clz | n1 | 0.937 |
+| b1, b2, b3 | bestcell: register counter for bucket[v2]; branch-free increments | n1 | 1.002, 1.005, 0.994 |
+| m1 | while-form popcount without the nonzero guard | i2 | 0.997 |
+| u1, u2 | refine nontrivial: unswitched pair/window member loops | i2 | 0.951, 0.967 |
+| s2 | refine_sg trivial split, branch-free | s1 | 0.969 |
+| io1 | nv_put_ints two digits per step | G0 sparse | 1.002 |
+
+Profile after this round (perf, `-g` build of i2 ≈ all): refine 72% (trivial partition 26%
+of the total, nontrivial counts 34%, splits 8%), targetcell 12%, isautom 7%. The
+partition is branch-mispredict bound; the branch-free forms lost. Sparse refine_sg (61%) is
+bound by random loads (`CELLSTART[j]`, `vmark1[k]`).
