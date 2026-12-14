@@ -40,8 +40,8 @@
     IaPrograms generation + layout in check.sh; `Abi.ia_bridge` via `external_bridge` (check
     `loc_arguments IsautomCore.sg = [.DI,.SI,.DX,.CX,.R8]` by rfl); seventh Track2 conjunct; link.py;
     check.sh #audit; TRUST.md. Then check27 on top, counts vs check26 dense and track 1 blk.
-  - Worktree opt-track2-bc (branch opt/track2-bc, at 828b64bb, fully merged, has a current full build)
-    is to be removed with `git worktree remove` + `git branch -d` (coordinator's rule); its check26
+  - Worktree opt-track2-bc (branch opt/track2-bc, at 828b64bb, fully merged) has been REMOVED
+    (git worktree remove, git branch -d, per the coordinator); its check26
     artifacts and agent logs are copied into this worktree (`.lake/t2-check26{,.log}`, `.lake/t2-cl/bc-*`).
     The main worktree's .lake build is stale relative to 828b64bb: rebuild before integrating.
 - Pattern per routine (about 8 agents): asm draft + stand-in measurement (gcc wrapper + asm, an
