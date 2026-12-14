@@ -116,8 +116,9 @@ def entryLoop (P : Par) (s : St) : Option St :=
                          maxpos := 0 }
 
 theorem run_eq {P : Par} {s : St} (h : Dom P s) :
-    run P s = (entryLoop P s).bind fun s₀ => (loop P (4 * P.n + 8) s₀).map fun (s' : St) =>
-      (((RefineCells.mash s'.longcode s'.numcells.toNat % 32767 : Nat) : Int),
+    run P s = (entryLoop P s).bind fun s₀ => (loop P (4 * P.n + 8) s₀).bind fun (s' : St) =>
+      if s'.numcells < 0 then none else
+      some (((RefineCells.mash s'.longcode s'.numcells.toNat % 32767 : Nat) : Int),
         { s' with longcode := RefineCells.mash s'.longcode s'.numcells.toNat }) := by
   unfold run entryLoop
   rw [if_pos h]
