@@ -2289,3 +2289,33 @@ def isautom_lowbit_source(original, base=None):
 
 CANDIDATES["iso"] = isautom_lowbit_source
 candidate_source = isautom_lowbit_source
+
+def bestcell_sg_run(text):
+    """bestcell_sg_count adds runs: consecutive neighbours in the same nonsingleton cell are
+    counted in a register (`h`, with the run's cell in `cnt`) and added to HITS once per run,
+    instead of `++hts[k]` per neighbour, a store-to-load chain through memory when the run
+    repeats (the common case, as track 3 measured). The first neighbour of a cell still
+    pushes it when its HITS entry is 0."""
+    old = ("    hitcells = 0;\n    ep = e + vi;\n    if (di > 0)\n        do\n        {\n"
+           "            k = nn[*ep];\n            ++ep;\n            if (k != n)\n            {\n"
+           "                if (hts[k] == 0) stack[hitcells++] = k;\n                ++hts[k];\n"
+           "            }\n        } while (--di > 0);\n    cnt = 0;\n")
+    new = ("    hitcells = 0;\n    ep = e + vi;\n    cnt = n;\n    h = 0;\n    if (di > 0)\n        do\n"
+           "        {\n            k = nn[*ep];\n            ++ep;\n            if (k != n)\n            {\n"
+           "                if (k == cnt) ++h;\n                else\n                {\n"
+           "                    if (cnt != n) hts[cnt] += h;\n"
+           "                    if (hts[k] == 0) stack[hitcells++] = k;\n"
+           "                    cnt = k;\n                    h = 1;\n                }\n"
+           "            }\n        } while (--di > 0);\n    if (cnt != n) hts[cnt] += h;\n    cnt = 0;\n")
+    if text.count(old) != 1:
+        raise ValueError("bestcell_sg_run: unexpected bestcell_sg_count")
+    return text.replace(old, new)
+
+
+def sparse_bestcell_run_source(original, base=None):
+    """chexit (sparse), with bestcell_sg_count's run counts (gcc runtime)."""
+    return bestcell_sg_run((base or sparse_cheap_exit_source)(original))
+
+
+SPARSE_CANDIDATES["bcr"] = sparse_bestcell_run_source
+sparse_candidate_source = sparse_bestcell_run_source
