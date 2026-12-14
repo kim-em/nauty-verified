@@ -79,4 +79,98 @@ theorem ofNat32_eq_ofInt (h : Nat) : BitVec.ofNat 32 h = BitVec.ofInt 32 (h : In
   rw [BitVec.toNat_ofInt, BitVec.toNat_ofNat]
   omega
 
+theorem toInt_ofNat64 (x : Nat) (h : x < 2 ^ 63) : (BitVec.ofNat 64 x).toInt = x := by
+  rw [BitVec.toInt_eq_toNat_cond, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  split <;> omega
+
+/-- The trivial call's set-up writes only the triv struct's varying fields. -/
+theorem frame_trivSet (L : Lay) (m : DataMem) (sp hh : BitVec 32) (lc : BitVec 64) :
+    Frame (fun a => Inside (L.A + 396#64) 20 a) m (trivSet m L.A sp hh lc) := by
+  unfold trivSet
+  kframe
+  all_goals exact fun j hj => inside_struct _ 396 20 _ j (by omega) (by omega) (by omega)
+
+/-- The cells call's set-up writes only the cells struct's varying fields. -/
+theorem frame_cellsSet (L : Lay) (m : DataMem) (wlo wn hh mp : BitVec 32) (lc : BitVec 64) :
+    Frame (fun a => Inside (L.A + 300#64) 28 a) m (cellsSet m L.A wlo wn hh mp lc) := by
+  unfold cellsSet
+  kframe
+  all_goals exact fun j hj => inside_struct _ 300 28 _ j (by omega) (by omega) (by omega)
+
+variable [Kraken.WellFormedLayout rc]
+
+set_option maxHeartbeats 1000000 in
+/-- Instructions 167-176 and the trivial call: from a trivial splitting cell `split1 = c` (167)
+    back to `.Lloop` (106). The memory holds the images of `refine_trivial`'s encoding of
+    `(Pc, st)` but for the `hint` region, which the set-up writes (`st.hint = hint`). -/
+theorem triv_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
+    (m1 : DataMem) (lv mm : BitVec 32) (hmm : mm = BitVec.ofNat 32 L.m)
+    (hmap : L.Mapd (proMem m1 L lv mm)) (hf : Frame L.LoopV (proMem m1 L lv mm) s.dmem)
+    (c hn Lc : Nat) (hc : c < 2 ^ 31) (hh : hn < 2 ^ 31) (hL : Lc < 2 ^ 63)
+    (hrbx : s.regs.rbx.toBitVec = L.A) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c)
+    (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 hn) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 Lc)
+    (hrsp : s.regs.rsp.toBitVec = L.RSP)
+    (Pc : RefineTrivial.Par) (st st' : RefineTrivial.St) (hPm : Pc.m = L.m) (hPn : Pc.n = L.n)
+    (hlv : lv.toInt = Pc.level) (hsp : Pc.split1 = c) (hlc : st.longcode = Lc) (hhint : st.hint = hn)
+    (himg : ∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st).length), k ≠ 6 →
+      Img s.dmem L.trivSh[k] (trivIns Pc st)[k])
+    (hrun : RefineTrivial.run (trivCutP Pc) (trivNorm Pc st) = some st')
+    (h' : Nat) (hh' : h' < 2 ^ 31) (hhint' : st'.hint = h')
+    (hk : ∀ d : MachineData, d.regs.rbx = s.regs.rbx → d.regs.rbp.toBitVec = BitVec.ofNat 64 st'.longcode →
+      d.regs.r12.toBitVec = BitVec.ofNat 64 h' → d.regs.r13 = s.regs.r13 → d.regs.r14 = s.regs.r14 →
+      d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
+      (∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st').length),
+        Img d.dmem L.trivSh[k] (trivIns Pc st')[k]) →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 106 d P) :
+    At 167 s P := by
+  have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
+  refine At.seq (blk_triv s L.A c hn Lc (by omega) (by omega) hrbx hrcx hr12 hrbp
+    (h.scr_load m1' 396 4 (by decide) (by decide)) (h.scr_load m1' 400 4 (by decide) (by decide))
+    (h.scr_load m1' 408 8 (by decide) (by decide))) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  refine call_triv_img L h d1 P m1 s.dmem lv mm (BitVec.ofNat 32 c) (BitVec.ofNat 32 hn) (BitVec.ofNat 64 Lc)
+    hmm hmap hf (by rw [hm1]; rfl) (by rw [hr1]; show s.regs.rsp.toBitVec + 8#64 = _; rw [hrsp])
+    (by rw [hr1]) Pc st st' hPm hPn hlv (by rw [toInt_ofNat32 _ hc, hsp])
+    (by rw [toInt_ofNat64 _ hL, hlc]) ?_ hrun ?_
+  · intro k h1 h2
+    by_cases hk6 : k = 6
+    · subst hk6
+      show Img d1.dmem (L.A + 400#64, 4) (intBytes st.hint)
+      rw [hhint, hm1, ofNat32_eq_ofInt hn]
+      refine (img_store4 _ _ _).frame (X := fun a => Inside (L.A + 408#64) 8 a)
+        (Frame.store' _ _ _ (by decide) fun j hj => inside_struct _ 408 8 408 j (by omega) (by omega) (by omega))
+        (fun a ha => sep_off L.A 400 4 408 8 (by omega) (by omega) (by omega) a ha) (show (4 : Nat) ≤ 2 ^ 64 by decide)
+    · have ed : d1.dmem = trivSet s.dmem L.A (BitVec.ofNat 32 c) (BitVec.ofNat 32 hn) (BitVec.ofNat 64 Lc) := by
+        rw [hm1]; rfl
+      rw [ed]
+      have fT := frame_trivSet L s.dmem (BitVec.ofNat 32 c) (BitVec.ofNat 32 hn) (BitVec.ofNat 64 Lc)
+      have miss : ∀ i, i ≠ 1 → ∀ a, Inside (L.area i).1 (L.area i).2 a → ¬ Inside (L.A + 396#64) 20 a :=
+        fun i hi a ha hin => h.sep' hi a ha (within_scr L 396 20 (by omega) (by omega) a hin)
+      have lenA : ∀ i, (L.area i).2 ≤ 2 ^ 64 := fun i => by have := h.len_lt i; omega
+      have hk8 : k < 8 := by simpa [Lay.trivSh, trivIdx] using h1
+      rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 7) with
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact (himg 0 h1 h2 (by decide)).frame fT (miss 2 (by decide)) (lenA 2)
+      · exact (himg 1 h1 h2 (by decide)).frame fT (miss 3 (by decide)) (lenA 3)
+      · exact (himg 2 h1 h2 (by decide)).frame fT (miss 4 (by decide)) (lenA 4)
+      · exact (himg 3 h1 h2 (by decide)).frame fT (miss 5 (by decide)) (lenA 5)
+      · exact (himg 4 h1 h2 (by decide)).frame fT (miss 6 (by decide)) (lenA 6)
+      · exact (himg 5 h1 h2 (by decide)).frame fT (miss 7 (by decide)) (lenA 7)
+      · exact (himg 7 h1 h2 (by decide)).frame fT (miss 11 (by decide)) (lenA 11)
+  · intro d hrax hrsp' hrbx' hrbp' hr12' hr13 hr14 hr15 hdf himg' _ hF
+    have i6 : Img d.dmem (L.A + 400#64, 4) (intBytes st'.hint) := himg' 6 (by simp [Lay.trivSh, trivIdx]) (by simp [trivIns])
+    have h400 := load_img_int i6
+    rw [hhint', ← ofNat32_eq_ofInt] at h400
+    refine At.seq (blk_rt d L.A h' hh' (by rw [hrbx', hr1]; exact hrbx) h400) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine hk d2 (by rw [hr2, hrbx', hr1]) (by rw [hr2]; exact hrax) (by rw [hr2])
+      (by rw [hr2, hr13, hr1]) (by rw [hr2, hr14, hr1]) (by rw [hr2, hr15, hr1]) ?_
+      (hdf2.trans (hdf.trans hdf1)) (by rw [hm2]; exact himg') (by rw [hm2]; exact hF)
+    rw [hr2]
+    apply uint64_ext
+    show d.regs.rsp.toBitVec - 8#64 = _
+    rw [hrsp', hr1]
+    show s.regs.rsp.toBitVec + 8#64 - 8#64 = _
+    bv_omega
+
 end NautyVerified.Hybrid.RcAsm
