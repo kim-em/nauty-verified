@@ -24,7 +24,7 @@ def front2 (P : NautyVerified.RefineCore.Par) (c : Nat) (s : NautyVerified.Refin
   { s with active := delElt s.active c, longcode := mash s.longcode (c + cellEnd s.ptn P.level (P.n - c) c) }
 
 section
-variable {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
+variable {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
   {s : NautyVerified.RefineCore.St} {d : MachineData}
 
 theorem frame_loopV_of {pm m m' : DataMem} {S : List Nat} (hS : ∀ i ∈ S, i ∈ [3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
@@ -32,12 +32,12 @@ theorem frame_loopV_of {pm m m' : DataMem} {S : List Nat} (hS : ∀ i ∈ S, i �
   h0.trans (h1.mono fun _ ⟨i, hi, hin⟩ => Or.inl ⟨i, hS i hi, hin⟩)
 
 /-- The invariant after a change of `active` (area 7) only. -/
-theorem Inv.mem7 (h : Inv L m1 lv mm P s d) {d' : MachineData} (hf : Frame (L.In [7]) d.dmem d'.dmem)
+theorem Inv.mem7 (h : Inv L m1 lv mm DF P s d) {d' : MachineData} (hf : Frame (L.In [7]) d.dmem d'.dmem)
     (a : Nat → BitVec 64) (himg : Img d'.dmem (L.area 7) (words a L.m)) (lc : Nat)
     (hrbx : d'.regs.rbx = d.regs.rbx) (hrbp : d'.regs.rbp.toBitVec = BitVec.ofNat 64 lc)
     (hr12 : d'.regs.r12 = d.regs.r12) (hr13 : d'.regs.r13 = d.regs.r13) (hr14 : d'.regs.r14 = d.regs.r14)
-    (hr15 : d'.regs.r15 = d.regs.r15) (hrsp : d'.regs.rsp = d.regs.rsp) :
-    Inv L m1 lv mm P { s with active := a, longcode := lc } d' := by
+    (hr15 : d'.regs.r15 = d.regs.r15) (hrsp : d'.regs.rsp = d.regs.rsp) (hdf : d'.df = d.df) :
+    Inv L m1 lv mm DF P { s with active := a, longcode := lc } d' := by
   have ok := h.ok
   have miss : ∀ j, j ≠ 7 → ∀ x, Inside (L.area j).1 (L.area j).2 x → ¬ L.In [7] x :=
     fun j hj x hx => ok.notIn (S := [7]) (by simpa using hj) hx
@@ -70,15 +70,16 @@ theorem Inv.mem7 (h : Inv L m1 lv mm P s d) {d' : MachineData} (hf : Frame (L.In
     h.ptnI,
     h.ncI,
     h.hintI,
-    h.maxI⟩
+    h.maxI,
+    by rw [hdf]; exact h.dfe⟩
 
 /-- The invariant after a change of `workset` (area 8) only. -/
-theorem Inv.mem8 (h : Inv L m1 lv mm P s d) {d' : MachineData} (hf : Frame (L.In [8]) d.dmem d'.dmem)
+theorem Inv.mem8 (h : Inv L m1 lv mm DF P s d) {d' : MachineData} (hf : Frame (L.In [8]) d.dmem d'.dmem)
     (w : Nat → BitVec 64) (himg : Img d'.dmem (L.area 8) (words w L.m))
     (hrbx : d'.regs.rbx = d.regs.rbx) (hrbp : d'.regs.rbp = d.regs.rbp)
     (hr12 : d'.regs.r12 = d.regs.r12) (hr13 : d'.regs.r13 = d.regs.r13) (hr14 : d'.regs.r14 = d.regs.r14)
-    (hr15 : d'.regs.r15 = d.regs.r15) (hrsp : d'.regs.rsp = d.regs.rsp) :
-    Inv L m1 lv mm P { s with workset := w } d' := by
+    (hr15 : d'.regs.r15 = d.regs.r15) (hrsp : d'.regs.rsp = d.regs.rsp) (hdf : d'.df = d.df) :
+    Inv L m1 lv mm DF P { s with workset := w } d' := by
   have ok := h.ok
   have miss : ∀ j, j ≠ 8 → ∀ x, Inside (L.area j).1 (L.area j).2 x → ¬ L.In [8] x :=
     fun j hj x hx => ok.notIn (S := [8]) (by simpa using hj) hx
@@ -111,7 +112,8 @@ theorem Inv.mem8 (h : Inv L m1 lv mm P s d) {d' : MachineData} (hf : Frame (L.In
     h.ptnI,
     h.ncI,
     h.hintI,
-    h.maxI⟩
+    h.maxI,
+    by rw [hdf]; exact h.dfe⟩
 
 end
 
@@ -119,11 +121,11 @@ variable [Kraken.WellFormedLayout rc]
 
 /-- From the found splitter `c` at `R18` (145): `DELELEMENT`, `split2`, `MASH`, with the invariant
     for `front2 P c s` at 167 or 177. -/
-theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hc : c < P.n)
     (hsp : cellEnd s.ptn P.level (P.n - c) c < P.n)
-    (hK : ∀ d', Inv L m1 lv mm P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
+    (hK : ∀ d', Inv L m1 lv mm DF P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
       d'.regs.rdx.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - c) c) →
       At (if cellEnd s.ptn P.level (P.n - c) c = c then 167 else 177) d' Q) :
     At 145 d Q := by
@@ -164,19 +166,19 @@ theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
     exact img_store_word ia (by have := ok.m_lt; omega) hcm _
   have hI2 := hI.mem7 (d' := d') (by rw [hm2]; exact fD) (delElt s.active c) img7
     (mash s.longcode (c + e')) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
-    (by rw [hr']) (by rw [hr'])
+    (by rw [hr']) (by rw [hr']) hdf'
   have := hK d' (by unfold front2; rw [hI.pn, he]; exact hI2) (by rw [hr']; exact hrcx) (by rw [hr'])
   exact this
 
 /-- Instructions 110-166: the splitter search (the model's `pick` of `active` from `hint`), then
     `rc_split`; or `.Lend` (238) if `active` is empty, the invariant kept. -/
-theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n)
-    (hexit : pick P.m s.active s.hint.toNat = none → ∀ d', Inv L m1 lv mm P s d' → At 238 d' Q)
+    (hexit : pick P.m s.active s.hint.toNat = none → ∀ d', Inv L m1 lv mm DF P s d' → At 238 d' Q)
     (hc : ∀ c, pick P.m s.active s.hint.toNat = some c → c < P.n ∧ cellEnd s.ptn P.level (P.n - c) c < P.n)
     (hK : ∀ c, pick P.m s.active s.hint.toNat = some c →
-      ∀ d', Inv L m1 lv mm P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
+      ∀ d', Inv L m1 lv mm DF P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
         d'.regs.rdx.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - c) c) →
         At (if cellEnd s.ptn P.level (P.n - c) c = c then 167 else 177) d' Q) :
     At 110 d Q := by
@@ -192,23 +194,23 @@ theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
   have go : ∀ c, pick L.m s.active s.hint.toNat = some c → ∀ d' : MachineData,
       d'.dmem = d.dmem → d'.regs.rbx = d.regs.rbx → d'.regs.rbp = d.regs.rbp → d'.regs.r12 = d.regs.r12 →
       d'.regs.r13 = d.regs.r13 → d'.regs.r14 = d.regs.r14 → d'.regs.r15 = d.regs.r15 →
-      d'.regs.rsp = d.regs.rsp → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c → At 145 d' Q :=
-    fun c hp d' e1 e2 e3 e4 e5 e6 e7 e8 hrcx =>
-      rc_split (hI.congr e1 e2 e3 e4 e5 e6 e7 e8) Q c hrcx (hc c hp).1 (hc c hp).2 (hK c hp)
+      d'.regs.rsp = d.regs.rsp → d'.df = d.df → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c → At 145 d' Q :=
+    fun c hp d' e1 e2 e3 e4 e5 e6 e7 e8 e9 hrcx =>
+      rc_split (hI.congr e1 e2 e3 e4 e5 e6 e7 e8 e9) Q c hrcx (hc c hp).1 (hc c hp).2 (hK c hp)
   refine search d L.A L.ACT L.m s.hint.toNat (by omega) (by omega) (by omega) s.active Q hI.rbx hr12 hI.r14
     (by rw [hI.ld 76 4 (by decide), ← hI.hmm]; exact hI.fields.m)
     (fun k hk => load_words ia (Nat.le_refl _) hk) ?_ ?_ ?_ ?_
-  · intro hb d' hr' _ hm' _
+  · intro hb d' hr' _ hm' hdf'
     exact go _ (pick_hit _ _ _ hb) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
-      (by rw [hr']) (by rw [hr']) (by rw [hr'])
-  · intro hb j h1 h2 hz hj d' hr' _ hm' _
+      (by rw [hr']) (by rw [hr']) hdf' (by rw [hr'])
+  · intro hb j h1 h2 hz hj d' hr' _ hm' hdf'
     exact go _ (pick_scan _ _ _ (by omega) hb j h1 h2 hz hj) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
-      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
-  · intro hb hz j h2 hz' hj d' hr' _ hm' _
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) hdf' (by rw [hr'])
+  · intro hb hz j h2 hz' hj d' hr' _ hm' hdf'
     exact go _ (pick_wrap _ _ _ hb hz j h2 hz' hj) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
-      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
-  · intro hb hz hz' d' hr' _ hm' _
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) hdf' (by rw [hr'])
+  · intro hb hz hz' d' hr' _ hm' hdf'
     exact hexit (pick_empty _ _ _ hb hz hz') d' (hI.congr hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
-      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']))
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) hdf')
 
 end NautyVerified.Hybrid.RcAsm

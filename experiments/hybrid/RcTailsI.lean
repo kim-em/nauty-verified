@@ -84,6 +84,7 @@ theorem triv_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
       d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
       (∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st').length),
         Img d.dmem L.trivSh[k] (trivIns Pc st')[k]) →
+      (∀ j, (j = 8 ∨ j = 9 ∨ j = 10) → ∀ bs, Img s.dmem (L.area j) bs → Img d.dmem (L.area j) bs) →
       Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 106 d P) :
     At 167 s P := by
   have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
@@ -120,14 +121,35 @@ theorem triv_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
       · exact (himg 4 h1 h2 (by decide)).frame fT (miss 6 (by decide)) (lenA 6)
       · exact (himg 5 h1 h2 (by decide)).frame fT (miss 7 (by decide)) (lenA 7)
       · exact (himg 7 h1 h2 (by decide)).frame fT (miss 11 (by decide)) (lenA 11)
-  · intro d hrax hrsp' hrbx' hrbp' hr12' hr13 hr14 hr15 hdf himg' _ hF
+  · intro d hrax hrsp' hrbx' hrbp' hr12' hr13 hr14 hr15 hdf himg' hCF hF
+    have ers : d1.regs.rsp.toBitVec - 8 = L.RSP := by
+      rw [hr1]; show s.regs.rsp.toBitVec + 8#64 - 8 = _; rw [hrsp]; bv_omega
+    obtain ⟨v, epm⟩ : ∃ v, (pushed d1 172).dmem = Mem.storeInt d1.dmem L.RSP 8 v :=
+      ⟨_, by simp only [pushed]; rw [ers]⟩
+    have keep : ∀ j, (j = 8 ∨ j = 9 ∨ j = 10) → ∀ bs, Img s.dmem (L.area j) bs → Img d.dmem (L.area j) bs := by
+      intro j hj bs hi
+      have len : (L.area j).2 ≤ 2 ^ 64 := by have := h.len_lt j; omega
+      have i1 : Img d1.dmem (L.area j) bs := by
+        rw [hm1]
+        exact hi.frame (frame_trivSet L s.dmem (BitVec.ofNat 32 c) (BitVec.ofNat 32 hn) (BitVec.ofNat 64 Lc))
+          (fun a ha hin => h.sep' (i := j) (j := 1) (by omega) a ha (within_scr L 396 20 (by omega) (by omega) a hin)) len
+      have i2 : Img (pushed d1 172).dmem (L.area j) bs := by
+        rw [epm]
+        exact i1.frame (h.frame_slot (S := [12]) (by decide) d1.dmem v)
+          (fun a ha => h.notIn (S := [12]) (by simp; omega) ha) len
+      refine i2.frame hCF ?_ len
+      rintro a ha ⟨x, hx, hin⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      have hij : j ≠ i := by simp only [trivIdx, List.mem_cons, List.mem_nil_iff, or_false] at hi; omega
+      exact h.sepW (within_scr L 400 4 (by omega) (by omega)) hij a (by rw [areaW_ne L _ (by omega)]; exact ha) hin
     have i6 : Img d.dmem (L.A + 400#64, 4) (intBytes st'.hint) := himg' 6 (by simp [Lay.trivSh, trivIdx]) (by simp [trivIns])
     have h400 := load_img_int i6
     refine At.seq (blk_rt' d L.A (BitVec.ofInt 32 st'.hint) (by rw [hrbx', hr1]; exact hrbx) h400) ?_
     intro d2 hr2 hz2 hm2 hdf2
     refine hk d2 (by rw [hr2, hrbx', hr1]) (by rw [hr2]; exact hrax) (by rw [hr2])
       (by rw [hr2, hr13, hr1]) (by rw [hr2, hr14, hr1]) (by rw [hr2, hr15, hr1]) ?_
-      (hdf2.trans (hdf.trans hdf1)) (by rw [hm2]; exact himg') (by rw [hm2]; exact hF)
+      (hdf2.trans (hdf.trans hdf1)) (by rw [hm2]; exact himg')
+      (fun j hj bs hi => by rw [hm2]; exact keep j hj bs hi) (by rw [hm2]; exact hF)
     rw [hr2]
     apply uint64_ext
     show d.regs.rsp.toBitVec - 8#64 = _

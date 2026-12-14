@@ -4,7 +4,7 @@ import RcSteps
 /-!
 # The main loop's invariant
 
-`Inv L m1 lv mm P s d`: the machine data `d` inside the main loop holds the core model state
+`Inv L m1 lv mm DF P s d`: the machine data `d` inside the main loop holds the core model state
 `s` (`RefineCore.St`) for the parameters `P`. Its memory is a fine loop frame of the memory at
 the first `.Lloop` (`proMem m1 L lv mm`), whose struct fields are the pointers and `level`, `m`
 (`Fields`); the areas hold the images of the graph and of `s`'s arrays and `*numcells`; the
@@ -31,7 +31,7 @@ structure Fields (L : Lay) (lv mm : BitVec 32) (pm : DataMem) : Prop where
   m : Mem.loadInt pm (L.A + 76#64) 4 = some (mm.toNat : Int)
 
 /-- The main loop's invariant for the core state `s`. -/
-structure Inv (L : Lay) (m1 : DataMem) (lv mm : BitVec 32) (P : NautyVerified.RefineCore.Par)
+structure Inv (L : Lay) (m1 : DataMem) (lv mm : BitVec 32) (DF : Bool) (P : NautyVerified.RefineCore.Par)
     (s : NautyVerified.RefineCore.St) (d : MachineData) : Prop where
   ok : L.Ok
   hmm : mm = BitVec.ofNat 32 L.m
@@ -62,26 +62,27 @@ structure Inv (L : Lay) (m1 : DataMem) (lv mm : BitVec 32) (P : NautyVerified.Re
   ncI : InInt s.numcells
   hintI : InInt s.hint
   maxI : InInt s.maxpos
+  dfe : d.df = DF
 
 section
-variable {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
+variable {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
   {s : NautyVerified.RefineCore.St} {d : MachineData}
 
 /-- The invariant depends on the memory and seven registers only. -/
-theorem Inv.congr (h : Inv L m1 lv mm P s d) {d' : MachineData} (hm : d'.dmem = d.dmem)
+theorem Inv.congr (h : Inv L m1 lv mm DF P s d) {d' : MachineData} (hm : d'.dmem = d.dmem)
     (hrbx : d'.regs.rbx = d.regs.rbx) (hrbp : d'.regs.rbp = d.regs.rbp) (hr12 : d'.regs.r12 = d.regs.r12)
     (hr13 : d'.regs.r13 = d.regs.r13) (hr14 : d'.regs.r14 = d.regs.r14) (hr15 : d'.regs.r15 = d.regs.r15)
-    (hrsp : d'.regs.rsp = d.regs.rsp) : Inv L m1 lv mm P s d' := by
+    (hrsp : d'.regs.rsp = d.regs.rsp) (hdf : d'.df = d.df) : Inv L m1 lv mm DF P s d' := by
   obtain ⟨ok, hmm, pn, pm, plv, mapd, fields, frame, rbx, rbp, r12, r13, r14, r15, rsp, g, lab, ptn, nc, count,
-    active, ws, bucket, wp, posp, ptnI, ncI, hintI, maxI⟩ := h
+    active, ws, bucket, wp, posp, ptnI, ncI, hintI, maxI, dfe⟩ := h
   rw [← hm] at frame g lab ptn nc count active ws bucket wp posp
   rw [← hrbx] at rbx; rw [← hrbp] at rbp; rw [← hr12] at r12; rw [← hr13] at r13; rw [← hr14] at r14
-  rw [← hr15] at r15; rw [← hrsp] at rsp
+  rw [← hr15] at r15; rw [← hrsp] at rsp; rw [← hdf] at dfe
   exact ⟨ok, hmm, pn, pm, plv, mapd, fields, frame, rbx, rbp, r12, r13, r14, r15, rsp, g, lab, ptn, nc, count,
-    active, ws, bucket, wp, posp, ptnI, ncI, hintI, maxI⟩
+    active, ws, bucket, wp, posp, ptnI, ncI, hintI, maxI, dfe⟩
 
 /-- A struct load inside the loop reads the loop's first memory. -/
-theorem Inv.ld (h : Inv L m1 lv mm P s d) (o w : Nat) (hw : o + w ≤ 84) :
+theorem Inv.ld (h : Inv L m1 lv mm DF P s d) (o w : Nat) (hw : o + w ≤ 84) :
     Mem.loadInt d.dmem (L.A + BitVec.ofNat 64 o) w = Mem.loadInt (proMem m1 L lv mm) (L.A + BitVec.ofNat 64 o) w :=
   h.ok.loop_struct h.frame.loopV o w hw
 
@@ -96,16 +97,16 @@ theorem toInt_ofInt32 {x : Int} (h : InInt x) : (BitVec.ofInt 32 x).toInt = x :=
 variable [Kraken.WellFormedLayout rc]
 
 /-- `.Lloop`: to `.Lend` (238) if `*numcells ≥ n`, else to 110, the invariant kept. -/
-theorem rc_head {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
-    (h238 : (P.n : Int) ≤ s.numcells → ∀ d', Inv L m1 lv mm P s d' → At 238 d' Q)
-    (h110 : s.numcells < P.n → ∀ d', Inv L m1 lv mm P s d' → At 110 d' Q) : At 106 d Q := by
+theorem rc_head {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
+    (h238 : (P.n : Int) ≤ s.numcells → ∀ d', Inv L m1 lv mm DF P s d' → At 238 d' Q)
+    (h110 : s.numcells < P.n → ∀ d', Inv L m1 lv mm DF P s d' → At 110 d' Q) : At 106 d Q := by
   have hn := hI.ok.n_lt
   refine At.seq (blk_head' d L.A L.NC (BitVec.ofInt 32 s.numcells) L.n (by omega) hI.rbx hI.r15
     (by rw [hI.ld 24 8 (by decide)]; exact hI.fields.nc) (load_img_int hI.nc)) ?_
   intro d1 hr hz hm hdf
-  have hI1 : Inv L m1 lv mm P s d1 :=
-    hI.congr hm (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr])
+  have hI1 : Inv L m1 lv mm DF P s d1 :=
+    hI.congr hm (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) (by rw [hr]) hdf
   rw [toInt_ofInt32 hI.ncI, ← hI.pn] at *
   by_cases hc : (P.n : Int) ≤ s.numcells
   · rw [if_pos hc]; exact h238 hc d1 hI1
