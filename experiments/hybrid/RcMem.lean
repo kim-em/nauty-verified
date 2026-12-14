@@ -79,6 +79,26 @@ theorem load_store_off (m : DataMem) (A : BitVec 64) (o p : Nat) (v : Int) (k n 
   rw [this, BitVec.toNat_ofNat]
   omega
 
+/-- A mapped load maps every load inside it. -/
+theorem mapped_sub {m : DataMem} {A : BitVec 64} {lo N : Nat} (h : (Mem.loadInt m (A + BitVec.ofNat 64 lo) N).isSome)
+    (x : BitVec 64) (k : Nat) (hx : lo ≤ x.toNat ∧ x.toNat + k ≤ lo + N) (hN : lo + N < 2 ^ 64) :
+    (Mem.loadInt m (A + x) k).isSome := by
+  apply (mapped_iff ..).mpr
+  intro j hj
+  have := (mapped_iff ..).mp h (x.toNat - lo + j) (by omega)
+  have e : A + BitVec.ofNat 64 lo + BitVec.ofNat 64 (x.toNat - lo + j) = A + x + BitVec.ofNat 64 j := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    have := x.isLt
+    rw [Nat.mod_eq_of_lt (show lo < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show x.toNat - lo + j < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega)]
+    omega
+  rwa [e] at this
+
+/-- A load through stores into the scratch of a mapped block `[A + lo, A + lo + N)`. -/
+macro "kmapped " h:term : tactic =>
+  `(tactic| ((repeat apply mapped_store) <;> exact mapped_sub $h _ _ (by decide) (by decide)))
+
 end NautyVerified.Hybrid.RcAsm
 
 namespace NautyVerified.Hybrid.RcAsm
