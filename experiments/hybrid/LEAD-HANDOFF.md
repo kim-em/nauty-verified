@@ -1,5 +1,35 @@
 # Track 2 lead handoff
 
+## State (fourth lead)
+
+- **Profile at check25** (`.lake/t2-cl/m19/c25p/prof2.{dense,sparse}.txt`; columns hybrid, CompCert-only,
+  gcc -O2 no-inline-once, gcc -O2 of the same sources, built by `c25p/build_gcc.sh`; compile zalloc.c
+  WITHOUT -Dmalloc=nauty_zalloc or it recurses). gcc stand-ins via `m19/bin/gproxy25.py` (check25 objects):
+  dense bestcell 1.036x, isautom 1.028x, zalloc 1.000x; sparse bestcell_sg+count 1.025x, zalloc 1.003x.
+  The hybrid already beats whole-program gcc -O2 on dense (1.05x) and ties it on sparse.
+- **check26 passed** (`opt-track2-bc/.lake/t2-check26.log`, 2bac2807, merged at 18eeac48): dense
+  `bestcell_core` (asm/bestcell_core.S, struct nv_bc in nv_arg) is the fourth replaced dense routine;
+  sixth Track2 conjunct `Abi.bc_bridge`. Dense `75808a14…` 1.039x / 1.030x cycles over check25, 1.412x /
+  1.424x over track 1's blk. Sparse unchanged. Trust check 967198 constants. The C wrapper zeroes
+  workperm/bucket[0..n) and workset (plain bytes for the footprint), costing ~1% of the 1.049x stand-in.
+  - Files: model `Proofs/BestcellCore/*`; C `Proofs/Bestcell/{Core,CoreSat,CoreFoot,CoreModel,Agree}`;
+    Kraken `experiments/hybrid/Bc*.lean`; trace `bench/bc_model_test.sh`; stand-in kit `bench/bc_asm*`.
+- **check27 in progress** (sparse `bestcell_sg_core` + dense `isautom_core`):
+  - sparse: asm `asm/bestcell_sg_core.S` (stand-in 1.055x cycles), model `Proofs/Sparse/BestcellSgCore/*`,
+    Kraken `Bs*.lean` (`bs_native`, `Abi.bs_realizes`), C + footprint on branch opt/track2-sg (93d33eb0).
+    Agent SI: merge opt/track2 into opt/track2-sg, integrate, run check27a.
+  - dense: asm `asm/isautom_core.S` (stand-in 1.052x; 5 register args, no struct, `Footprint` with
+    `fields = []`), model `Proofs/IsautomCore/*`, Kraken `Ia*.lean` (`ia_native`, `Abi.ia_realizes`).
+    Agent IC: C interface + Clight + footprint on opt/track2-bc. Then integration + check27.
+  - Helper branches opt/track2-bc / opt/track2-sg (worktrees with copied .lake): when fully merged into
+    opt/track2, `git worktree remove` and `git branch -d` (coordinator's instruction; never force).
+- Pattern per routine (about 8 agents): asm draft + stand-in measurement (gcc wrapper + asm, an
+  equivalence-check ELF); model + trace check (freeze); pure model = Hex; C interface in a separate
+  worktree (c_source composite, regen JSON/pins/snapshots, callee spec); Clight footprint (recorded
+  function, Cert); Kraken (blocks, loops, ctx_spec, native, realize; split at a clean seam across 2-3
+  agents); integration + check (pattern of 65fc2ab6, 2bac2807).
+- Next candidates: refine's own outer loop (CompCert 233 vs gcc 90 Mcycles in the c25 profile).
+
 ## State (third lead)
 
 - **check23 passed** (`.lake/t2-check23.log`, 65fc2ab6). refine_trivial is asm (`asm/refine_trivial.S`,
