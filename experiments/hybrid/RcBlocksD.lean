@@ -307,4 +307,105 @@ theorem blk_ret (s : MachineData) (ra : _root_.Int64)
       knorm []
       exact Eventually.done _ ⟨rfl, rfl, rfl, rfl⟩
 
+/-- Instructions 248-300: restore, zero the scratch, `ret` to `save[0]`. -/
+theorem blk_exit (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
+    (hrbx : s.regs.rbx.toBitVec = A)
+    (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome)
+    (hslot : (Mem.loadInt s.dmem s.regs.rsp.toBitVec 8).isSome)
+    (hout : ∀ j < 8, ¬ Inside (A + 88#64) 328 (s.regs.rsp.toBitVec + BitVec.ofNat 64 j))
+    (h88 : Mem.loadInt s.dmem (A + 88#64) 8 = some (ra.toBitVec.toNat : Int))
+    (h96 : Mem.loadInt s.dmem (A + 96#64) 8 = some (b0.toNat : Int))
+    (h104 : Mem.loadInt s.dmem (A + 104#64) 8 = some (b1.toNat : Int))
+    (h112 : Mem.loadInt s.dmem (A + 112#64) 8 = some (b2.toNat : Int))
+    (h120 : Mem.loadInt s.dmem (A + 120#64) 8 = some (b3.toNat : Int))
+    (h128 : Mem.loadInt s.dmem (A + 128#64) 8 = some (b4.toNat : Int))
+    (h136 : Mem.loadInt s.dmem (A + 136#64) 8 = some (b5.toNat : Int)) :
+    At 248 s (fun u => u.pc = ra ∧
+      u.data.regs =
+        { s.regs with
+            rdi := .ofBitVec A, rcx := .ofBitVec 0, rbx := .ofBitVec b0, rbp := .ofBitVec b1,
+            r12 := .ofBitVec b2, r13 := .ofBitVec b3, r14 := .ofBitVec b4, r15 := .ofBitVec b5,
+            rsp := s.regs.rsp + 8 } ∧
+      u.data.dmem = scratchZero (Mem.storeInt s.dmem s.regs.rsp.toBitVec 8 ra.toBitVec.toInt) A ∧
+      u.data.df = s.df) := by
+  refine At.seq (blk_restore s A b0 b1 b2 b3 b4 b5 ra hrbx hslot hout h88 h96 h104 h112 h120 h128 h136)
+    fun d1 r1 z1 m1 f1 => ?_
+  have sc1 : (Mem.loadInt d1.dmem (A + BitVec.ofNat 64 88) 328).isSome := by rw [m1]; exact mapped_store hscr _ _ _
+  refine At.seq (blk_zA d1 A (by rw [r1]) (by rw [r1]) sc1) fun d2 r2 z2 m2 f2 => ?_
+  have sc2 : (Mem.loadInt d2.dmem (A + BitVec.ofNat 64 88) 328).isSome := by
+    rw [m2]; unfold zAMem; repeat apply mapped_store
+    exact sc1
+  refine At.seq (blk_zB d2 A (by rw [r2, r1]) (by rw [r2, r1]) sc2) fun d3 r3 z3 m3 f3 => ?_
+  have sc3 : (Mem.loadInt d3.dmem (A + BitVec.ofNat 64 88) 328).isSome := by
+    rw [m3]; unfold zBMem; repeat apply mapped_store
+    exact sc2
+  refine At.seq (blk_zC d3 A (by rw [r3, r2, r1]) (by rw [r3, r2, r1]) sc3) fun d4 r4 z4 m4 f4 => ?_
+  have e4 : d4.dmem = scratchZero (Mem.storeInt s.dmem s.regs.rsp.toBitVec 8 ra.toBitVec.toInt) A := by
+    rw [m4, m3, m2, m1]; rfl
+  have hrsp : d4.regs.rsp = s.regs.rsp := by rw [r4, r3, r2, r1]
+  have h5 := blk_ret d4 ra (by rw [e4, hrsp]; exact ret_load _ _ _ ra hout)
+  unfold At at h5 ⊢
+  refine eventually_trans _ _ _ _ h5 ?_
+  rintro u ⟨hpc, hr, hm, hdf⟩
+  refine Eventually.done _ ⟨hpc, ?_, by rw [hm, e4], by rw [hdf, f4, f3, f2, f1]⟩
+  rw [hr, hrsp, r4, r3, r2, r1]
+
+/-- Instructions 238-300: `longcode = MASH(longcode, *numcells)`, `CLEANUP`, restore, zero the
+    scratch and return `CLEANUP(longcode)` in `rax`. -/
+theorem rc_end (s : MachineData) (A NC b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64) (L c : Nat)
+    (hL : L < 2 ^ 63) (hc : c < 2 ^ 31)
+    (hrbx : s.regs.rbx.toBitVec = A) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 L)
+    (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (NC.toNat : Int))
+    (hnc : Mem.loadInt s.dmem NC 4 = some ((BitVec.ofNat 32 c).toNat : Int))
+    (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome)
+    (hslot : (Mem.loadInt s.dmem s.regs.rsp.toBitVec 8).isSome)
+    (hout : ∀ j < 8, ¬ Inside (A + 88#64) 328 (s.regs.rsp.toBitVec + BitVec.ofNat 64 j))
+    (h88 : Mem.loadInt s.dmem (A + 88#64) 8 = some (ra.toBitVec.toNat : Int))
+    (h96 : Mem.loadInt s.dmem (A + 96#64) 8 = some (b0.toNat : Int))
+    (h104 : Mem.loadInt s.dmem (A + 104#64) 8 = some (b1.toNat : Int))
+    (h112 : Mem.loadInt s.dmem (A + 112#64) 8 = some (b2.toNat : Int))
+    (h120 : Mem.loadInt s.dmem (A + 120#64) 8 = some (b3.toNat : Int))
+    (h128 : Mem.loadInt s.dmem (A + 128#64) 8 = some (b4.toNat : Int))
+    (h136 : Mem.loadInt s.dmem (A + 136#64) 8 = some (b5.toNat : Int)) :
+    At 238 s (fun u => u.pc = ra ∧
+      u.data.regs =
+        { s.regs with
+            rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)),
+            rdi := .ofBitVec A, rcx := .ofBitVec 0, rbx := .ofBitVec b0, rbp := .ofBitVec b1,
+            r12 := .ofBitVec b2, r13 := .ofBitVec b3, r14 := .ofBitVec b4, r15 := .ofBitVec b5,
+            rsp := s.regs.rsp + 8 } ∧
+      u.data.dmem = scratchZero (Mem.storeInt s.dmem s.regs.rsp.toBitVec 8 ra.toBitVec.toInt) A ∧
+      u.data.df = s.df) := by
+  have hm := mash_lt L c
+  have h1 := blk_end s A NC L c hL hc hrbx hrbp h24 hnc
+  have tail : ∀ d : MachineData, d.regs = { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)), rbp := .ofBitVec (BitVec.ofNat 64 (mash L c)) } → d.zmms = s.zmms → d.dmem = s.dmem → d.df = s.df →
+      At 248 d (fun u => u.pc = ra ∧
+      u.data.regs =
+        { s.regs with
+            rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)),
+            rdi := .ofBitVec A, rcx := .ofBitVec 0, rbx := .ofBitVec b0, rbp := .ofBitVec b1,
+            r12 := .ofBitVec b2, r13 := .ofBitVec b3, r14 := .ofBitVec b4, r15 := .ofBitVec b5,
+            rsp := s.regs.rsp + 8 } ∧
+      u.data.dmem = scratchZero (Mem.storeInt s.dmem s.regs.rsp.toBitVec 8 ra.toBitVec.toInt) A ∧
+      u.data.df = s.df) := by
+    intro d r z m f
+    have e : d.regs.rsp = s.regs.rsp := by rw [r]
+    have h2 := blk_exit d A b0 b1 b2 b3 b4 b5 ra (by rw [r]; exact hrbx) (by rw [m]; exact hscr)
+      (by rw [m, e]; exact hslot) (by rw [e]; exact hout) (by rw [m]; exact h88) (by rw [m]; exact h96)
+      (by rw [m]; exact h104) (by rw [m]; exact h112) (by rw [m]; exact h120) (by rw [m]; exact h128)
+      (by rw [m]; exact h136)
+    unfold At at h2 ⊢
+    refine eventually_trans _ _ _ _ h2 ?_
+    rintro u ⟨hpc, hr, hm', hdf⟩
+    refine Eventually.done _ ⟨hpc, ?_, by rw [hm', m, e], by rw [hdf, f]⟩
+    rw [hr, e, r]
+  by_cases hx : mash L c = 32767
+  · rw [if_pos hx] at h1
+    refine At.seq h1 fun d r z m f => ?_
+    refine At.seq (blk_cleanup d) fun d' r' z' m' f' => tail d' ?_ (by rw [z', z]) (by rw [m', m]) (by rw [f', f])
+    rw [r', r, hx]; rfl
+  · rw [if_neg hx] at h1
+    refine At.seq h1 fun d r z m f => tail d ?_ z m f
+    rw [r, Nat.mod_eq_of_lt (by omega)]
+
 end NautyVerified.Hybrid.RcAsm
