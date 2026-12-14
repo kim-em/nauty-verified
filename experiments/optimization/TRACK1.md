@@ -2654,6 +2654,9 @@ moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: 
 | p1, p2 | g2, and the pair test reads the splitter rows (`gptr` = row v1, `set1` = row v2, set once per splitting cell) at bit `lab[i]` instead of row `lab[i]` at bits v1, v2; p2 with shl-to-sign. Needs graph symmetry as well as distinct lab (5 rounds) | unr | p1 1.036 / 1.030, p2 1.040 / 1.033; p2 vs g2 1.015 / 1.013 (`c5-p2-vs-g2.log`) |
 | p3, p4 | p2 plus small splitters counted through the splitter members' rows at bit `lab[i]` (`split2 - split1 < wn` / `< 2 * wn`) | unr | 1.029 / 1.024, 1.004 / 1.004 (both below p2) |
 | bc4 | p2 plus bestcell's pair cells tested through the two members' rows at bit rep (symmetry) | p2 | 0.994 / 0.998 |
+| t3 | p2h plus a triple-splitter case reading `lab[split1+1]`'s row per member | p2h | wrong output (11 dense corpus inputs): `lab[split1+1]` moves when the splitter cell itself splits mid-pass; only `v1`/`v2`, read at pass start, are stable |
+| t4 | t3 with the middle vertex kept in a new local `v3` read at pass start | p2h | 0.996 / 0.997 (`opt-track1/.lake/l5/c5-t4-dense.log`) |
+| p2h (explore) | as accepted, explore build | unr | 1.052 / 1.042 (`c5-p2h-dense.log`); p2 (rows set once per splitting cell) was 1.040 but needs per-mode head temporaries in the proof |
 
 Go/no-go on the lab-permutation work (lead 3, 2026-12-14): the best msc variant plus the best
 bestcell variant come to 1.043 / 1.039 (k6; every bestcell variant loses), short of the 1.05
