@@ -2181,3 +2181,34 @@ def popcount_loop_source(original, base=None):
 
 CANDIDATES["popc"] = popcount_loop_source
 candidate_source = popcount_loop_source
+
+
+def isautom_lowbit(text):
+    """isautom visits a word's members from the lowest machine bit (the largest position b)
+    instead of finding the leading one by a binary search: b = 63 - popcount((w & -w) - 1),
+    with the popcount as a bit-clearing loop (gcc emits `popcnt`), and the member is cleared
+    by `w &= w - 1`. The set of members checked is the same; only the order within a word
+    changes, and isautom's result does not depend on it."""
+    old = ("                x = setwd;\n                b = 0;\n"
+           "                if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }\n"
+           "                if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }\n"
+           "                if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }\n"
+           "                if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }\n"
+           "                if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }\n"
+           "                if ((x & 0x8000000000000000UL) == 0) b += 1;\n"
+           "                setwd &= BITMASK(b);\n")
+    new = ("                x = (setwd & (0 - setwd)) - 1;\n                b = 63;\n"
+           "                while (x != 0) { x &= x - 1; --b; }\n"
+           "                setwd &= setwd - 1;\n")
+    if text.count(old) != 1:
+        raise ValueError("isautom_lowbit: unexpected isautom bit search")
+    return text.replace(old, new)
+
+
+def isautom_lowbit_source(original, base=None):
+    """popc, with isautom's lowest-bit-first member walk (gcc runtime)."""
+    return isautom_lowbit((base or popcount_loop_source)(original))
+
+
+CANDIDATES["iso"] = isautom_lowbit_source
+candidate_source = isautom_lowbit_source
