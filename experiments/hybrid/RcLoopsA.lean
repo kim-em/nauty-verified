@@ -326,4 +326,72 @@ theorem loop_scan (CNT PP PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Na
       rw [hm]
       cases k <;> simp [scanMem, hc]
 
+/-! ## The init phase: instructions 23-39 -/
+
+/-- `count[n-1]`, `workperm[n-1]` zeroed when `n` is odd. -/
+def oddMem (m : DataMem) (CNT WP : BitVec 64) (n : Nat) : DataMem :=
+  if n % 2 = 0 then m else
+    Mem.storeInt (Mem.storeInt m (CNT + BitVec.ofNat 64 (4 * (n - 1))) 4 0) (WP + BitVec.ofNat 64 (4 * (n - 1))) 4 0
+
+omit [Kraken.WellFormedLayout rc] in
+theorem mapped_zw2 {a : BitVec 64} {k : Nat} (C W : BitVec 64) :
+    ∀ (m : DataMem) (i j : Nat), (Mem.loadInt m a k).isSome → (Mem.loadInt (zw2 C W m i j) a k).isSome
+  | m, _, 0, h => h
+  | m, i, j + 1, h => mapped_zw2 C W _ (i + 1) j (mapped_store (mapped_store h _ _ _) _ _ _)
+
+omit [Kraken.WellFormedLayout rc] in
+theorem mapped_zw1 {a : BitVec 64} {k : Nat} (B : BitVec 64) :
+    ∀ (m : DataMem) (i j : Nat), (Mem.loadInt m a k).isSome → (Mem.loadInt (zw1 B m i j) a k).isSome
+  | m, _, 0, h => h
+  | m, i, j + 1, h => mapped_zw1 B _ (i + 1) j (mapped_store h _ _ _)
+
+omit [Kraken.WellFormedLayout rc] in
+theorem mapped_oddMem {a : BitVec 64} {k : Nat} {m : DataMem} (h : (Mem.loadInt m a k).isSome)
+    (CNT WP : BitVec 64) (n : Nat) : (Mem.loadInt (oddMem m CNT WP n) a k).isSome := by
+  unfold oddMem; split
+  · exact h
+  · exact mapped_store (mapped_store h _ _ _) _ _ _
+
+/-- Instructions 23-39: `count`, `workperm` (`n >> 1` words, then the last `int` if `n` is odd)
+    and `bucket` (`n + 1` words) zeroed. -/
+theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 < n) (hn : n < 2 ^ 31)
+    (hrdi : s.regs.rdi.toBitVec = CNT) (hrsi : s.regs.rsi.toBitVec = WP) (hrdx : s.regs.rdx.toBitVec = BK)
+    (hrcx : s.regs.rcx.toBitVec = 0) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 (n / 2))
+    (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n) (hrax : s.regs.rax.toBitVec = 0)
+    (hmc : ∀ i < n / 2, (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 (8 * i)) 8).isSome ∧
+      (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (8 * i)) 8).isSome)
+    (hml : n % 2 = 1 → (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 (4 * (n - 1))) 4).isSome ∧
+      (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (4 * (n - 1))) 4).isSome)
+    (hmb : ∀ i < n + 1, (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 (8 * i)) 8).isSome) :
+    At 23 s (Post 40 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (n + 1)), r8 := .ofBitVec (BitVec.ofNat 64 (n + 1)) } s.zmms
+      (zw1 BK (oddMem (zw2 CNT WP s.dmem 0 (n / 2)) CNT WP n) 0 (n + 1)) s.df) := by
+  have h1 := loop_z1 CNT WP (n / 2) (by omega) (n / 2) 0 s (by omega) hrdi hrsi (by rw [hrcx]; rfl) hr8 hrax
+    (fun i _ hi => hmc i hi)
+  refine At.seq h1 fun d1 r1 z1 m1 f1 => ?_
+  have h2 := blk_odd d1 n (by rw [r1]; exact hr15)
+  -- after the odd test, at 30 with memory `oddMem`
+  have h30 : ∀ d : MachineData, d.regs = d1.regs → d.zmms = s.zmms → d.dmem = oddMem d1.dmem CNT WP n →
+      d.df = s.df →
+      At 30 d (Post 40 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (n + 1)), r8 := .ofBitVec (BitVec.ofNat 64 (n + 1)) } s.zmms
+      (zw1 BK (oddMem (zw2 CNT WP s.dmem 0 (n / 2)) CNT WP n) 0 (n + 1)) s.df) := by
+    intro d r z m f
+    refine At.seq (blk_z2s d n hn (by rw [r, r1]; exact hr15)) fun d2 r2 z2 m2 f2 => ?_
+    have h3 := loop_z2 BK (n + 1) (by omega) (n + 1) 0 d2 (by omega) (by rw [r2, r, r1]; exact hrdx)
+      (by rw [r2]; rfl) (by rw [r2]) (by rw [r2, r, r1]; exact hrax)
+      (fun i _ hi => by rw [m2, m, m1]; exact mapped_oddMem (mapped_zw2 _ _ _ _ _ (hmb i hi)) _ _ _)
+    rw [r2, r, r1, z2, z, m2, m, m1, f2, f] at h3
+    exact h3
+  by_cases hp : n % 2 = 0
+  · rw [if_pos hp] at h2
+    refine At.seq h2 fun d r z m f => h30 d r (by rw [z, z1]) (by rw [m]; unfold oddMem; rw [if_pos hp])
+      (by rw [f, f1])
+  · rw [if_neg hp] at h2
+    refine At.seq h2 fun d r z m f => ?_
+    obtain ⟨hc, hw⟩ := hml (by omega)
+    refine At.seq (blk_oddz d CNT WP n hn0 hn (by rw [r, r1]; exact hrdi) (by rw [r, r1]; exact hrsi)
+      (by rw [r, r1]; exact hr15) (by rw [r, r1]; exact hrax)
+      (by rw [m, m1]; exact mapped_zw2 _ _ _ _ _ hc) (by rw [m, m1]; exact mapped_zw2 _ _ _ _ _ hw))
+      fun d' r' z' m' f' => h30 d' (by rw [r', r]) (by rw [z', z, z1]) (by rw [m', m]; unfold oddMem; rw [if_neg hp])
+        (by rw [f', f, f1])
+
 end NautyVerified.Hybrid.RcAsm

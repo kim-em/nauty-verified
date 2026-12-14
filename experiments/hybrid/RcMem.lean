@@ -110,4 +110,10 @@ theorem load_store_off' (m : DataMem) (A x y : BitVec 64) (v : Int) (k n : Nat)
   have e1 := load_store_off m A x.toNat y.toNat v k n h hy hx
   simpa only [BitVec.ofNat_toNat, BitVec.setWidth_eq] using e1
 
+/-- A load from the struct's fields `[A, A + 88)` misses a store into the scratch. -/
+theorem load_store_hi (m : DataMem) (A o y : BitVec 64) (v : Int) (k n : Nat) (hk : o.toNat + n ≤ 88)
+    (hy : 88 ≤ y.toNat ∧ y.toNat + k ≤ 416) :
+    Mem.loadInt (Mem.storeInt m (A + y) k v) (A + o) n = Mem.loadInt m (A + o) n :=
+  load_store_off' m A o y v k n (by omega) (by omega) (by omega)
+
 end NautyVerified.Hybrid.RcAsm
