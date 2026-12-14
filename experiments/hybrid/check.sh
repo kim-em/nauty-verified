@@ -278,6 +278,7 @@ import NautyVerified.Proofs.Bestcell.CoreSat
 import NautyVerified.Proofs.Isautom.Satisfies
 import NautyVerified.Proofs.Isautom.CoreFoot
 import NautyVerified.Proofs.Refine.Wrapper
+import NautyVerified.Proofs.RefineCore.C.CertSat
 import NautyVerified.Proofs.Sparse.Bestcell.CoreSat
 import SameClight
 import Audit
@@ -313,7 +314,7 @@ import Audit
 #audit NautyVerified.Hybrid.Abi.rc_realizes
 #audit NautyVerified.Hybrid.RcAsm.rc_native
 #audit NautyVerified.Hybrid.RcRealize.rc_realize
-#audit NautyVerified.RefineCore.refineCore_satisfies
+#audit NautyVerified.Proofs.Refine.refineCore_satisfies
 #audit NautyVerified.Proofs.Refine.refine_satisfies_of
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
