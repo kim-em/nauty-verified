@@ -13,8 +13,9 @@ file is the meeting point of three proofs: the C function against the model (Cli
 assembly against the model (Kraken), and the model against HexGraphIso's `refine` (pure).
 
 The two passes are the frozen models `RefineTrivial.run` and `RefineCells.run`, applied to
-the contents the C passes them through its struct, so the assembly can call the proved
-routines. The model mirrors the C loop by loop on decoded contents (`int` arrays as
+the contents the C passes them through its struct, as the callees see them in memory (cut
+through bytes: `cutI`, `cutW`, `wrap32`), with their results cut the same way, so the
+assembly can call the proved routines and every model state is the decoding of memory. The model mirrors the C loop by loop on decoded contents (`int` arrays as
 `Nat → Int`, `set` arrays as `Nat → BitVec 64`, indexed by element). The init loop is given
 in closed form (every entry it zeroes). It returns `none` outside its domain (`Dom`), when a
 pass returns `none`, when the hint or the chosen splitter is not below `n`, when a label is
@@ -143,32 +144,56 @@ def highNZ (ws : Nat → BitVec 64) : Nat → Nat → Nat
   | 0, k => k
   | f + 1, k => if ws (k - 1) = 0 then highNZ ws f (k - 1) else k
 
+/-! ## The callees' view
+
+Each callee reads its regions from memory and the core reads back what it wrote, so the
+callee's inputs and the core's state after the call are the contents cut through bytes: an
+`int` wrapped to 32 bits, an `int` array zero from its length on, a word array zero from its
+length on (`Cut.lean`: `cutI n f = intAt (ints f n)`, `cutW m f = wordAt (words f m)`). -/
+
+/-- An `int` as stored and loaded again: wrapped to 32 bits (`Cut.wrap32_eq`:
+`intAt (intBytes v) 0 = wrap32 v`). -/
+def wrap32 (v : Int) : Int :=
+  let u := v % 2 ^ 32
+  if u < 2 ^ 31 then u else u - 2 ^ 32
+
+/-- An `int` array of length `n` as stored and loaded again. -/
+def cutI (n : Nat) (f : Nat → Int) : Nat → Int := fun i => if i < n then wrap32 (f i) else 0
+
+/-- A word array of length `m` as stored and loaded again. -/
+def cutW (m : Nat) (f : Nat → BitVec 64) : Nat → BitVec 64 := fun k => if k < m then f k else 0
+
 /-- The trivial pass for the splitter `split1` (`refine_trivial` on the fields refine
-fills). -/
+fills), on the cut contents, its results cut. -/
 def trivial (P : Par) (split1 : Nat) (s : St) : Option St :=
-  match RefineTrivial.run ⟨P.n, P.m, P.level, split1, P.g⟩
-      ⟨s.lab, s.ptn, s.count, s.active, s.numcells, s.hint, s.longcode, s.posp⟩ with
+  match RefineTrivial.run ⟨P.n, P.m, P.level, split1, cutW (P.m * P.n) P.g⟩
+      ⟨cutI P.n s.lab, cutI P.n s.ptn, cutI P.n s.count, cutW P.m s.active, wrap32 s.numcells,
+       wrap32 s.hint, s.longcode, cutI P.n s.posp⟩ with
   | none => none
-  | some t => some { s with lab := t.lab, ptn := t.ptn, count := t.count, active := t.active,
-                            numcells := t.numcells, hint := t.hint, longcode := t.longcode,
-                            posp := t.posp }
+  | some t => some { s with lab := cutI P.n t.lab, ptn := cutI P.n t.ptn,
+                            count := cutI P.n t.count, active := cutW P.m t.active,
+                            numcells := wrap32 t.numcells, hint := wrap32 t.hint,
+                            longcode := t.longcode, posp := cutI P.n t.posp }
 
 /-- The nontrivial pass for the splitter `[split1, split2]`: `EMPTYSET(workset,m)`, the
 splitter's labels added, the window `wlo`, `wn`, `MASH(longcode, split2-split1+1)` and
-`refine_cells` on the fields refine fills. -/
+`refine_cells` on the fields refine fills, on the cut contents, its results cut. -/
 def nontrivial (P : Par) (split1 split2 : Nat) (s : St) : Option St :=
   let ws := addLabs s.lab (split2 + 1 - split1) split1 (fun k => if k < P.m then 0 else s.workset k)
   let wlo := lowNZ ws P.m 0
   let wn := highNZ ws P.m P.m - wlo
   let s := { s with workset := ws, longcode := mash s.longcode (split2 + 1 - split1) }
-  match RefineCells.run ⟨P.n, P.m, wlo, wn, P.level, P.g, ws⟩
-      ⟨s.lab, s.ptn, s.count, s.bucket, s.workperm, s.active, s.numcells, s.hint, s.maxpos,
-       s.longcode, s.posp⟩ with
+  match RefineCells.run ⟨P.n, P.m, wlo, wn, P.level, cutW (P.m * P.n) P.g, cutW P.m ws⟩
+      ⟨cutI P.n s.lab, cutI P.n s.ptn, cutI P.n s.count, cutI (P.n + 2) s.bucket,
+       cutI P.n s.workperm, cutW P.m s.active, wrap32 s.numcells, wrap32 s.hint,
+       wrap32 s.maxpos, s.longcode, cutI P.n s.posp⟩ with
   | none => none
-  | some c => some { s with lab := c.lab, ptn := c.ptn, count := c.count, bucket := c.bucket,
-                            workperm := c.workperm, active := c.active, numcells := c.numcells,
-                            hint := c.hint, maxpos := c.maxpos, longcode := c.longcode,
-                            posp := c.posp }
+  | some c => some { s with lab := cutI P.n c.lab, ptn := cutI P.n c.ptn,
+                            count := cutI P.n c.count, bucket := cutI (P.n + 2) c.bucket,
+                            workperm := cutI P.n c.workperm, active := cutW P.m c.active,
+                            numcells := wrap32 c.numcells, hint := wrap32 c.hint,
+                            maxpos := wrap32 c.maxpos, longcode := c.longcode,
+                            posp := cutI P.n c.posp }
 
 /-- One iteration of the main loop for the chosen `split1`: `DELELEMENT(active,split1)`,
 `split2` by the `ptn` scan, `MASH(longcode, split1+split2)` and the pass. `none` if
