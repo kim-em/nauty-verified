@@ -40,3 +40,44 @@ theorem bb_lea4u (a b : UInt64) :
   bb_lea4 a.toBitVec b.toBitVec
 
 end Track4.Sp.Fn.T3Triv
+
+namespace Track4.Sp.Fn.T3Triv
+open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
+open Track4.Sparse Track4.NautyState Track4.RefineC Track4.SparseDispatch
+open Hex.GraphIso.Nauty.Sparse (RefineSt)
+open Track4.Sp.Fn.RefineSg
+
+/-- `cmp` of two `HITCELL` slot addresses. -/
+theorem bb_z4 (a : BitVec 64) {x y : Nat} (hx : x < 2 ^ 60) (hy : y < 2 ^ 60) :
+    (a + BitVec.ofNat 64 (4 * x) - (a + BitVec.ofNat 64 (4 * y)) == BitVec.zero 64) =
+      decide (x = y) := by
+  by_cases h : x = y
+  · subst h; simp
+  · rw [decide_eq_false h]
+    cases hb : (a + BitVec.ofNat 64 (4 * x) - (a + BitVec.ofNat 64 (4 * y)) == BitVec.zero 64)
+    · rfl
+    · exfalso
+      have e := beq_iff_eq.mp hb
+      apply h
+      have e' : (a + BitVec.ofNat 64 (4 * x) - (a + BitVec.ofNat 64 (4 * y))).toNat = 0 := by
+        rw [e]; rfl
+      simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at e'
+      have := a.isLt
+      omega
+
+/-- `TPC` at a state with the same memory and fixed registers. -/
+theorem TPC.mv {t : MachineData} {P : RP} {st : RefineSt P.n} {L : Array Nat} {w : RefineSt P.n}
+    {V : BV} {s s' : MachineData} (h : TPC t P st L w V s) (hmem : s'.dmem = s.dmem)
+    (hrom : s'.rom = s.rom) (hdf : s'.df = s.df) (hrsp : s'.regs.rsp = s.regs.rsp)
+    (h15 : s'.regs.r15 = s.regs.r15) (h12 : s'.regs.r12 = s.regs.r12)
+    (h11 : s'.regs.r11 = s.regs.r11) (h9 : s'.regs.r9 = s.regs.r9)
+    (hsi : s'.regs.rsi = s.regs.rsi) (h13 : s'.regs.r13 = s.regs.r13)
+    (h14 : s'.regs.r14 = s.regs.r14) (hbp : s'.regs.rbp = s.regs.rbp) : TPC t P st L w V s' :=
+  ⟨⟨⟨by rw [hrsp]; exact h.at_.mach.rsp, by rw [hdf]; exact h.at_.mach.df,
+      ⟨by rw [hrom]; exact h.at_.mach.rom.1, by rw [hmem]; exact h.at_.mach.rom.2⟩⟩, h.at_.fr,
+      by rw [hmem]; exact h.at_.mem⟩, h.rep,
+    ⟨by rw [h15]; exact h.regs.lab, by rw [h12]; exact h.regs.ptn, by rw [h11]; exact h.regs.level⟩,
+    h.s40, by rw [h9]; exact h.r9, by rw [hsi]; exact h.rsi, by rw [h13]; exact h.r13,
+    by rw [h14]; exact h.r14, by rw [hbp]; exact h.rbp, h.mk2, h.w4⟩
+
+end Track4.Sp.Fn.T3Triv
