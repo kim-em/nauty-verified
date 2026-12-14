@@ -1186,6 +1186,49 @@ In the figure, its curve lies under track 4's.
 - **Dense:** CPU 10 was 0% busy before and 22% after, and the load average went from 131 to 110. Track 4's total was 14.61 s, against about 13.96 s when quiet. The carried-over ratios held: blk 1.388× (1.391× in frame 37) and iteration 6 2.110× (2.118×).
 - **Sparse:** CPU 119 was 4% busy before and 56% after, and the load average went from 107 to 571. Track 4's total was 3.05 s, against 2.79 s. The carried-over ratios are about 1% low: blk 0.889× (0.898× in frame 39), check27a 1.003× (1.012×), and s0 1.001× (1.000×).
 
+### Frame 41 (dense and sparse): track 1 G1 (static link) and track 3 dense iteration 7, run under load
+
+**Run under load.** The coordinator asked for a quiet 14-round re-run of frame 40 (load below 80 for dense, below 60 for sparse). The load average dipped to 74 at 12:21 UTC and a first dense attempt started then, but the load went back to 110–230 within minutes and stayed above 100 for the next hour. Under the fallback, both sides were run at twice the usual rounds, and user-mode cycles were recorded as well. Compare entrants only within this frame. Rounds must be a multiple of the entrant count, so the base was 18 dense (9 entrants) and 16 sparse (8 entrants), not 14; the runs used 36 and 32.
+
+**Track 1 link change.** Track 1's primary entrant is now **G1** (branch opt/track1-g1 38e4a8fd): the same gcc-runtime C and flags as p2h/unr (`-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off`, shim `-O2`), but linked **static and freestanding, like track 4** (`start.S`, `nv_rt.c`, c709b863). The dynamically linked p2h (dense) and unr (sparse) stay as lighter secondary curves. The trust ruling is unchanged from frame 40: the C is proved via CompCert4Lean's C semantics, and gcc is trusted at runtime.
+
+**Entrants.** The provenance is in `entrants-frame41.json`. These are frame 40's entrants plus:
+- **Track 1 G1:** dense `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2`, sparse `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1`, from opt-track1-tly `.lake/guard-g1/static/`. The coordinator verified them, and the bench agent checked the hashes of the source and the copy (`.lake/verified-opt/track1-g1/`).
+- **Track 3 dense iteration 7:** `a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5`, opt/track3 43f0ec5b. In `t3_refine`, the count loop keeps only bmin/bmax (cmov), in separate pair and window loops. The bucket is zeroed and tallied only for a cell that splits; `seg_ncCount` is re-proved. Of the receipt's sources, only `t3.s` changed (`2ec324b6…` to `be05fd76…`). `Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]`, "trust check passed: 39183 constants", denseElf, receipt and built ELF all `a105feec…`, EXIT 0 (`~/track3-scratch/logs/check_trust7.log` lines 125966, 125975–125981; line 7 has the usual Kraken `IncrementDMA.lean` sorry warning, outside the theorem's closure). The copy is from opt-track3 `.lake/verified-opt/track3/frames/a105feec/dense`.
+
+**Runs.** [runs/frame41-dense](runs/frame41-dense) has 9 entrants and 36 rounds; [runs/frame41-sparse](runs/frame41-sparse) has 8 entrants and 32 rounds. [runs/frame41-dense-first](runs/frame41-dense-first) is the 18-round first attempt. Every output matched the expected output. The cycle columns are user-mode cycles from `ucount`, the minimum of 3 runs on CPU 85 at a load average of 120–126 (`runs/frame41-*/cycles.json`).
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) | Wall vs track 1 CompCert blk |
+|---|---:|---:|---:|---:|
+| **track 3 iter 7** | 5.32 s | **2.204×, 2.846×** | 2.386×, 2.943× | 1.594×, 1.560× |
+| track 3 iter 6 | 5.57 s | 2.105×, 2.718× | 2.265×, 2.801× | 1.522×, 1.491× |
+| **track 1 (gcc runtime) G1, static** | 5.71 s | **1.991×, 2.649×** | 2.123×, 2.737× | 1.440×, 1.453× |
+| track 2 check27 | 5.68 s | 1.956×, 2.663× | 2.201×, 2.797× | 1.414×, 1.460× |
+| track 1 (gcc runtime) p2h, dynamic | 5.78 s | 1.878×, 2.618× | 2.102×, 2.744× | 1.358×, 1.436× |
+| interim gcc build, static link | 7.45 s | 1.587×, 2.030× | 1.653×, 2.079× | 1.148×, 1.113× |
+| track 1 (gcc runtime) G0 | 7.75 s | 1.450×, 1.951× | 1.553×, 2.018× | 1.048×, 1.070× |
+| track 1 (CompCert) blk | 8.30 s | 1.383×, 1.824× | 1.470×, 1.883× | 1 |
+| track 4 | 15.13 s | 1 | 1 | — |
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) | Wall vs track 1 CompCert blk |
+|---|---:|---:|---:|---:|
+| **track 1 (gcc runtime) G1, static** | 2.26 s | **1.145×, 1.294×** | 1.216×, 1.362× | 1.294×, 1.256× |
+| track 3 sparse iter 2 | 2.32 s | 1.142×, 1.255× | 1.175×, 1.292× | 1.291×, 1.218× |
+| track 1 (gcc runtime) unr, dynamic | 2.34 s | 1.007×, 1.250× | 1.170×, 1.361× | 1.138×, 1.213× |
+| track 3 sparse iter 0 | 2.92 s | 1.000×, 0.999× | 1.000×, 1.000× | 1.130×, 0.969× |
+| track 2 check27a | 2.45 s | 0.993×, 1.191× | 1.134×, 1.275× | 1.122×, 1.156× |
+| track 1 (gcc runtime) G0 | 2.46 s | 0.989×, 1.185× | 1.138×, 1.268× | 1.118×, 1.150× |
+| track 1 (CompCert) blk | 2.83 s | 0.884×, 1.030× | 0.965×, 1.075× | 1 |
+| track 4 (proved) | 2.92 s | 1 | 1 | — |
+
+- **Track 3 iteration 7:** 1.047× faster than iteration 6 by both geomean and total (1.044×, 1.047× in the first attempt). Against check27 it is 1.127× and 1.069×. Track 3 still leads dense.
+- **Track 1 G1:** the static link is worth 1.060× by geomean against p2h on dense, but only 1.012× by total. On sparse it is worth 1.137× and 1.035× against unr. The gain is largest on short instances, where process startup matters. The gap between wall-time and cycle ratios mostly closes (sparse G1 1.145× by wall time against 1.216× by cycles; unr 1.007× against 1.170×). On sparse, G1 is level with track 3 iteration 2 by geomean (1.002×) and ahead by total (1.031×). On dense, G1 passes check27 by geomean (1.018×) and is level by total (0.995×).
+- **Drawn curves:** G0 and the interim build are in the runs but are no longer drawn.
+
+**Host load.**
+- **Dense:** CPU 70 was 4% busy before and 2% after, and the load average went from 121 to 114. Track 4's total was 15.13 s, against about 13.96 s when quiet. The carried-over ratios against frame 40 (also under load) moved by 0.012 at most: p2h 1.878× (1.890×), check27 1.956× (1.969×), iter 6 2.105× (2.110×), blk 1.383× (1.388×). In the first attempt (CPU 165, 0% before and 99% after, load 74 to 142, track 4 15.50 s), every ratio is within 0.007 of the final run's.
+- **Sparse:** CPU 19 was 1% busy before and 8% after, and the load average went from 102 to 108. Track 4's total was 2.92 s, against 2.79 s. Carried over: s2 1.142× (1.142× in frame 40), unr 1.007× (1.015×), check27a 0.993× (1.003×), blk 0.884× (0.889×), s0 1.000×.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

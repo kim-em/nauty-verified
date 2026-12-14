@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–40 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–41 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -204,6 +204,15 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Link mode:** G0, unr, p2h and the CompCert blk are dynamically linked against glibc (`-no-pie`, shim at -O2). Track 4 and the interim builds are `-static -nostdlib`. Comparing G0 or unr with the interim build shows the link and flag effects.
 - **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
 - **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
+
+## Frame 41 (done): track 1 G1 and track 3 dense iteration 7, run under load
+
+- **New entrants:** `track1-g1` (`.lake/verified-opt/track1-g1/{dense,sparse}`, dense 9be4336b…, sparse c4cc123e…; opt/track1-g1 38e4a8fd; static freestanding link like track 4; coordinator-verified) is now track 1's **primary** line on both sides. p2h (dense) and unr (sparse) stay as lighter secondary curves. `track3-iter7` (`.lake/verified-opt/track3-iter7/dense`, a105feec…; opt/track3 43f0ec5b; check_trust7.log 125966, 125975–125981) is the track 3 dense leader. G0 and the interim build are still in the runs but not drawn.
+- **Runs:** `runs/frame41-dense` (9 entrants, 36 rounds), `runs/frame41-dense-first` (18 rounds, agrees to within 0.007), `runs/frame41-sparse` (8 entrants, 32 rounds), plus `cycles.json` in each (ucount, min of 3, CPU 85). The host stayed above 100 except for a brief dip to 74, so the 2× fallback applied. With 9 and 8 entrants the base round counts are 18 and 16, not 14.
+- **Standings (wall vs track 4, geomean / total):** dense: iter 7 2.204× / 2.846×, iter 6 2.105× / 2.718×, G1 1.991× / 2.649×, check27 1.956× / 2.663×, p2h 1.878× / 2.618×. Sparse: G1 1.145× / 1.294×, s2 1.142× / 1.255×, unr 1.007× / 1.250×, check27a 0.993× / 1.191×.
+- **Wait-loop note:** at load 600 a shell `while … awk …` load wait logged only a few lines in 10 minutes because process spawning stalled. A Python loop that reads `/proc/loadavg` (`.lake/verified-opt/wait-frame41-load2.log`) is more reliable.
+- **Track 4 dense?** `check_trust7.log` line 125967 prints `Track4.Final.dense_elf_correct: [propext, Classical.choice, Quot.sound]`. Track 4 dense is still drawn as "proof pending" until the coordinator says otherwise.
+- **Expected next:** check28 from track 2 and further G1-based track 1 builds.
 
 ## Practical notes (frames 24–36)
 

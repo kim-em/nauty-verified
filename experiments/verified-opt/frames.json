@@ -9042,6 +9042,200 @@
    ],
    "notes": "Run under load (dense load average 131 -> 110, sparse 107 -> 571; the host was above 80 from about 05:00 to 11:00 and the coordinator's fallback applied): 28 rounds (2x), quietest CPU (dense CPU 10 0% -> 22%, sparse CPU 119 4% -> 56%); compare within this run only. Track 1 is now gcc runtime (user ruling: the C is proved via CompCert4Lean's C semantics, gcc trusted at runtime). Dense wall vs track 4 (geomean / total): p2h 1.890x / 2.642x, G0 1.454x / 1.964x, interim static-link gcc build 1.588x / 2.039x, CompCert blk 1.388x / 1.837x, check27 1.969x / 2.686x, iter 6 2.110x / 2.730x; p2h vs blk 1.362x / 1.438x. Sparse wall vs track 4: unr 1.015x / 1.247x, G0 0.997x / 1.197x, blk 0.889x / 1.022x, check27a 1.003x / 1.208x, s2 1.142x / 1.261x, s0 1.001x / 0.994x; unr vs blk 1.142x / 1.220x. Track 4 totals 14.61 s dense, 3.05 s sparse (loaded). User-mode cycles (ucount, min of 3, CPU 10, load 110-210; .lake/verified-opt/counters/frame40-*-cycles.json) vs track 4: dense p2h 2.110x / 2.759x, blk 1.473x / 1.885x, check27 2.206x / 2.806x, iter 6 2.271x / 2.813x; sparse unr 1.174x / 1.361x, blk 0.965x / 1.077x, check27a 1.138x / 1.281x, s2 1.177x / 1.297x, s0 1.001x / 1.001x. User-mode cycles leave out the kernel's share of process startup; the dynamically linked gcc-runtime builds (and CompCert blk) pay more of it than the static track 4 / track 3 / track 2 ELFs, which is visible in the wall-time gap (unr 1.015x wall vs 1.174x cycles). Interim static-link build vs G0 (dense): 1.588x vs 1.454x wall, 1.651x vs 1.554x cycles.",
    "plot_note": "run under load (avg dense 120, sparse 107-571), 28 rounds; track 1 is gcc runtime (gcc trusted)."
+  },
+  {
+   "id": "41",
+   "title": "Frame 41, G1 and iter 7 (under load)",
+   "runs": {
+    "dense": "runs/frame41-dense",
+    "sparse": "runs/frame41-sparse"
+   },
+   "artifact": {
+    "dense": "track 1 G1 9be4336b… (static; opt/track1-g1 @ 38e4a8fd); track 3 iter 7 a105feec… (@ 43f0ec5b)",
+    "sparse": "track 1 G1 c4cc123e… (gcc runtime, static; opt/track1-g1 @ 38e4a8fd)"
+   },
+   "theorem": {
+    "dense": "track 1: densenauty_source_* (gcc trusted); track 2: densenauty_track2; track 3: dense_elf_correct",
+    "sparse": "track 1: sparsenauty_source_* (gcc trusted); track 2/3/4: sparse ELF theorems"
+   },
+   "audit": {
+    "dense": "track 3 iter 7: 39183 constants [propext, Classical.choice, Quot.sound]; G1 coordinator-verified",
+    "sparse": "track 1 G1 coordinator-verified; track 3 s2 68300 constants; [propext, Classical.choice, Quot.sound]"
+   },
+   "guard": {
+    "note": "frame 41 entrant provenance: entrants-frame41.json build strings; frame 40 entrants as in frame 40",
+    "entrants_sha256": {
+     "dense": {
+      "track1-p2h": "ba7a2a2cb6635c4ccc11c77ee802757eeefe34bae183586986e4af697f107531",
+      "track1-g0": "f39db43c5718fd953a5f79289687c1571df570add8a529c2702897621a2def2c",
+      "track1-gcc-rt": "e3158bcda14989c9d734c69462701446f670cabc57e21545ecf107b53b402fb3",
+      "track2-check27": "5cd45c57d2060ace116f4315ab6c18242a3eb9a8a6dec05795f182ff653cd835",
+      "track1-g1": "9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2",
+      "track3-iter7": "a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5"
+     },
+     "sparse": {
+      "track1-unr": "be981fec0a13d35eccc38f4a323f6d503b7398fd77f53c753c104390c4a60001",
+      "track1-g0": "c1938f0636b5517b2e465d2207efaa9dd6a29aa85aee8e27c535e1964cd90dd8",
+      "track3-s2": "350e707b834fd5317ad80a0fb6069954f04c8d4c9a373eda919dd8055f6aaa50",
+      "track1-g1": "c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1"
+     }
+    },
+    "gcc_flags": "-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off, shim -O2, link -no-pie (dynamic glibc); G0 without -funroll-loops",
+    "interim": "track1-gcc-rt: experiments/verified-opt/track1-gcc/build.sh, EXTRA_CFLAGS=-fwrapv -fno-strict-aliasing, track 4 static -nostdlib link (freestanding_blk.c); informational, not track 1's entrant",
+    "track1_g1": {
+     "branch": "opt/track1-g1",
+     "commit": "38e4a8fd",
+     "source": "opt-track1-tly .lake/guard-g1/static/{dense,sparse}",
+     "link": "static freestanding (start.S, nv_rt.c; c709b863), like track 4",
+     "gcc_flags": "-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off, shim -O2 (guard-g1/receipt.json)",
+     "verified": "by the coordinator; sha256 of source and copy checked by the bench agent",
+     "measured_copy": ".lake/verified-opt/track1-g1/{dense,sparse}"
+    },
+    "track3_iter7": {
+     "branch": "opt/track3",
+     "commit": "43f0ec5b",
+     "receipt": "experiments/verified-opt/track3/receipt.json @ 43f0ec5b elf_sha256.dense a105feec…; only t3.s changed (2ec324b6… -> be05fd76…)",
+     "change": "iteration 7: t3_refine's count loop keeps only bmin/bmax (cmov); bucket zeroed and tallied only for a cell that splits; seg_ncCount re-proved",
+     "theorem": "Track3.dense_elf_correct",
+     "audit_output": [
+      "Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]",
+      "trust check passed: 39183 constants, axioms [propext, Quot.sound, Classical.choice]",
+      "denseElf (from the proof sources): a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5",
+      "track3/receipt.json elf_sha256.dense: a105feec…",
+      "built ELF …/opt-track3/.lake/verified-opt/track3/dense: a105feec…",
+      "track 3 dense trust check passed",
+      "EXIT 0"
+     ],
+     "audit_output_source": "~/track3-scratch/logs/check_trust7.log lines 125966, 125975-125979, 125981",
+     "sorry_warning": "line 7: Kraken's Examples/IncrementDMA.lean sorry warning, outside the theorem's closure (as before)",
+     "measured_copy": "copied from opt-track3 .lake/verified-opt/track3/frames/a105feec/dense into .lake/verified-opt/track3-iter7/dense; hash checked"
+    },
+    "cycles": "user-mode cycles (ucount, min of 3, CPU 85, load 120-126): .lake/verified-opt/counters/frame41-*-cycles.json, copied to runs/frame41-*/cycles.json"
+   },
+   "track4_entrant": "track4-gcc-generic",
+   "curves": [
+    {
+     "entrant": "track3-iter7",
+     "label": "Track 3: iter 7, bmin/bmax count loop",
+     "proved": true,
+     "color": "#8e5bd6",
+     "variants": [
+      "dense"
+     ],
+     "versus": {
+      "entrant": "track3-iter6",
+      "label": "iter 6"
+     }
+    },
+    {
+     "entrant": "track3-iter6",
+     "label": "track 3 iter 6",
+     "proved": true,
+     "color": "#c7b3ea",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track2-check27",
+     "label": "Track 2: check27, + isautom_core in asm",
+     "proved": true,
+     "color": "#00b894",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track1-g1",
+     "label": "Track 1 (gcc runtime): G1, static link",
+     "proved": true,
+     "color": "#257de0",
+     "versus": {
+      "entrant": "track1-blk",
+      "label": "track 1 CompCert"
+     }
+    },
+    {
+     "entrant": "track1-p2h",
+     "label": "track 1 (gcc runtime) p2h, dynamic",
+     "proved": true,
+     "color": "#c6dcf5",
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track3-s2",
+     "label": "Track 3: sparse iter 2, bitmap sortints",
+     "proved": true,
+     "color": "#8e5bd6",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track3-s0",
+     "label": "track 3 sparse iter 0",
+     "proved": true,
+     "color": "#c7b3ea",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track2-check27a",
+     "label": "Track 2: check27a, + bestcell_sg_core in asm",
+     "proved": true,
+     "color": "#00b894",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-unr",
+     "label": "track 1 (gcc runtime) unr, dynamic",
+     "proved": true,
+     "color": "#c6dcf5",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "track1-blk",
+     "label": "track 1 (CompCert4Lean-compiled) blk",
+     "proved": true,
+     "color": "#9ec5f0"
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic",
+     "proved": false,
+     "variants": [
+      "dense"
+     ]
+    },
+    {
+     "entrant": "track4-gcc-generic",
+     "label": "Track 4: gcc, nauty configure --enable-generic (proved)",
+     "proved": true,
+     "color": "#8c8c8c",
+     "variants": [
+      "sparse"
+     ]
+    },
+    {
+     "entrant": "hexgraphiso",
+     "label": "HexGraphIso (native Lean)",
+     "reference": true,
+     "color": "#f47230",
+     "runs": {
+      "dense": "runs/frame0-dense",
+      "sparse": "runs/frame0-sparse"
+     }
+    }
+   ],
+   "notes": "Run under load (coordinator's fallback): the host stayed above 80 (quiet target) for over an hour after a brief dip to 74 at 12:21; a first 18-round dense attempt started then (runs/frame41-dense-first, CPU 165 0% -> 99%, load 74 -> 142, track 4 15.50 s) and agrees with the 36-round run to within 0.007. Final runs: dense 36 rounds (2x of 18; 9 entrants), CPU 70 4% -> 2%, load 121 -> 114, track 4 15.13 s; sparse 32 rounds (2x of 16; 8 entrants), CPU 19 1% -> 8%, load 102 -> 108, track 4 2.92 s. Compare within this run only. New: track 1 G1 (opt/track1-g1 38e4a8fd; gcc runtime, static freestanding link like track 4) replaces dynamic p2h/unr as track 1's primary line; track 3 dense iteration 7 (opt/track3 43f0ec5b, a105feec; Track3.dense_elf_correct, 39183 constants, check_trust7.log). Dense wall vs track 4 (geomean / total): iter 7 2.204x / 2.846x, iter 6 2.105x / 2.718x, G1 1.991x / 2.649x, check27 1.956x / 2.663x, p2h 1.878x / 2.618x, interim 1.587x / 2.030x, G0 1.450x / 1.951x, blk 1.383x / 1.824x. iter 7 vs iter 6 1.047x / 1.047x; G1 vs p2h 1.060x / 1.012x. Sparse wall vs track 4: G1 1.145x / 1.294x, s2 1.142x / 1.255x, unr 1.007x / 1.250x, s0 1.000x / 0.999x, check27a 0.993x / 1.191x, G0 0.989x / 1.185x, blk 0.884x / 1.030x. G1 vs unr 1.137x / 1.035x. User-mode cycles (ucount, min of 3, CPU 85, load 120-126) vs track 4: dense iter 7 2.386x / 2.943x, iter 6 2.265x / 2.801x, check27 2.201x / 2.797x, G1 2.123x / 2.737x, p2h 2.102x / 2.744x, blk 1.470x / 1.883x; sparse G1 1.216x / 1.362x, s2 1.175x / 1.292x, unr 1.170x / 1.361x, check27a 1.134x / 1.275x, blk 0.965x / 1.075x. The static link closes most of the wall/cycles gap seen for unr in frame 40 (G1 sparse 1.145x wall vs 1.216x cycles; unr 1.007x vs 1.170x). Curves G0 and the interim build are in the runs but not drawn.",
+   "plot_note": "run under load (avg 102-121): 2x rounds; track 1 G1 now static like track 4. Compare within this run only."
   }
  ]
 }
