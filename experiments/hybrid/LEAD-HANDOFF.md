@@ -20,6 +20,20 @@
   samples are its init zeroing loop and cell scan (`L5/sr/refine_pcs.txt`). C-level variants under
   real ccomp (agent RI, `.lake/t2-cl/RI/`, calibration 1.000): best is a separate `refine_init`
   plus dropping the `active[i] = active[i]` copies, 1.015x / 1.010x: below the 1.02 bar.
+- Track 1's tly is already track 2's shape (refine_cells keeps only bmin/bmax in the member loop).
+- Same-settings profile against track 3 iteration 6 (`L5/prof27_vs_t3.txt`): check27 dense 2384
+  Mcycles vs track 3's 2476. Refine family ours 1492 (cells 737, triv 545, refine 210) vs t3_refine
+  1596; by track 3's label shares: their outer+init about 95, trivial about 538, nontrivial about
+  963. Only our CompCert outer loop is behind.
+- gcc stand-ins below the bar (cycles total/geomean, `L5/sr/*.json`): sparse isautom_sg 1.009/1.007,
+  +cheapautom_sg 1.013/1.009, nv_read_ints 1.005/1.007, nv_put_ints 1.012/1.014, all four sparse I/O
+  1.018/1.023; dense nv_read 1.006/1.012, permset 1.002/1.004.
+- **Route B approved in principle by the coordinator** (refine's whole body as asm `refine_core`,
+  about 1.05x): no asm-owned stack frame and no E7 change. Plan sent to main: struct nv_ref with a
+  caller-provided save area, inner calls by rewriting the return slot [RSP] and `jmp` (no `call`),
+  nextelement inlined; agents A1 (asm + stand-in, go/no-go), A2 (model), A3 (C + Clight Cert of a
+  recorded function making recorded calls), A4-A5 (Kraken, with composition of cells_native and
+  triv_native inside one executable), A6 (integration, check28).
 
 ## State (fourth lead)
 
