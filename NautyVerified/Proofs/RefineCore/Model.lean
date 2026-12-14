@@ -235,6 +235,7 @@ def run (P : Par) (s : St) : Option (Int × St) :=
       match loop P (4 * P.n + 8) s with
       | none => none
       | some s =>
+        if s.numcells < 0 then none else
         let lc := mash s.longcode s.numcells.toNat
         some ((lc % 32767 : Nat), { s with longcode := lc })
   else none
