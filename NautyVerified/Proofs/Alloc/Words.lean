@@ -158,4 +158,36 @@ theorem LongsOk.next {m m' : mem} {c c' : Nat} {b b' : block} (h : LongsOk m c b
     · exact LongsOk.zeros hz (hmal hc)
     · rw [show c' = 0 by omega]; exact LongsOk.zero _ _
 
+/-- An `IntsAt` pair across a step that leaves the pair and its block in use alone. -/
+theorem IntsAt.unch {m m' : mem} {S : block → Prop} {bp bs : block} (h : IntsAt m bp bs)
+    (hu : Unch m m' S) (hp : ¬ S bp) (hs : ¬ S bs)
+    (hk : ∀ c b, 0 < c → DynAt m bp bs 4 c b → ¬ S b) : IntsAt m' bp bs := by
+  obtain ⟨c, b, d, hI⟩ := h
+  refine ⟨c, b, d.keep hu hp hs fun hc => Keep.unch hu (hk c b hc d), ?_⟩
+  by_cases hc : 0 < c
+  · exact hI.unch hu (hk c b hc d)
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
+
+theorem LongsAt.unch {m m' : mem} {S : block → Prop} {bp bs : block} (h : LongsAt m bp bs)
+    (hu : Unch m m' S) (hp : ¬ S bp) (hs : ¬ S bs)
+    (hk : ∀ c b, 0 < c → DynAt m bp bs 8 c b → ¬ S b) : LongsAt m' bp bs := by
+  obtain ⟨c, b, d, hI⟩ := h
+  refine ⟨c, b, d.keep hu hp hs fun hc => Keep.unch hu (hk c b hc d), ?_⟩
+  by_cases hc : 0 < c
+  · exact hI.unch hu (hk c b hc d)
+  · rw [show c = 0 by omega]; exact LongsOk.zero _ _
+
+/-- `IntsOk` moves to another block of a `DynAt` with the same capacity. -/
+theorem IntsOk.reblock {m : mem} {c : Nat} {b b' : block} (h : IntsOk m c b)
+    (e : 0 < c → b' = b) : IntsOk m c b' := by
+  by_cases hc : 0 < c
+  · rw [e hc]; exact h
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
+
+theorem LongsOk.reblock {m : mem} {c : Nat} {b b' : block} (h : LongsOk m c b)
+    (e : 0 < c → b' = b) : LongsOk m c b' := by
+  by_cases hc : 0 < c
+  · rw [e hc]; exact h
+  · rw [show c = 0 by omega]; exact LongsOk.zero _ _
+
 end NautyVerified.Proofs.Alloc
