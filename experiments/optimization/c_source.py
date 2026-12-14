@@ -3428,8 +3428,8 @@ def cells_list_ia(original):
     `long isautom_core(graph *g, int *perm, int digraph, int m, int n)` (the interface of
     asm/isautom_core.S), which returns TRUE or FALSE and tests bits by shifts (NV_IS, whose
     definitions move above it) instead of the bit table, so that it reads only g and perm.
-    isautom, in the dispatch table, returns (boolean)isautom_core(g,perm,digraph,m,n). This
-    is c/opt/naugraph.c on opt/track2."""
+    isautom, in the dispatch table, returns (boolean)isautom_core(g,perm,digraph,m,n). cells_list_rc
+    builds on it."""
     text = cells_list_bc(original)
     text = replace_once(text, IA_NV_OLD, IA_NV_NEW)
     a = text.index(IA_OLD_HEAD)
@@ -3444,3 +3444,142 @@ def cells_list_ia(original):
 
 CANDIDATES["cellsia"] = cells_list_ia
 candidate_source = cells_list_ia
+
+
+# Track 2: refine's body after its allocations is refine_core (the interface of
+# asm/refine_core.S), which takes `struct nv_ref *`. The struct (416 bytes) holds refine's
+# arguments and work arrays (read-only fields, 0 .. 84) and a scratch region [88, 416): the
+# asm's save area and the two callee structs, which refine_core fills before each call of
+# refine_trivial (&r->triv, offset 328) or refine_cells (&r->cells, offset 216) and zeroes
+# before it returns, so that its footprint is that of the asm.
+RC_STRUCT = """/* The state of refine after its allocations (refine_core). The fields up to n are read
+   only; save, cells and triv are scratch: refine_core fills cells and triv before each call
+   of refine_cells or refine_trivial (asm/refine_core.S keeps its caller's registers in save),
+   and the scratch is all zero when refine_core returns. */
+struct nv_ref
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n,pad;
+    long save[16];
+    struct nv_cells cells;
+    struct nv_triv triv;
+};
+
+int refine_core(struct nv_ref *r);
+
+"""
+
+RC_OLD_HEAD = """void
+refine(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n)
+{
+
+#if MAXM==1
+    refine1(g,lab,ptn,level,numcells,count,active,code,m,n);
+}
+#else
+
+"""
+
+RC_OLD_ALLOC = """#if !MAXN
+    DYNALLOC1(int,workperm,workperm_sz,n,"refine");
+    DYNALLOC1(set,workset,workset_sz,m,"refine");
+    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
+#endif
+
+"""
+
+RC_OLD_TAIL = """    longcode = MASH(longcode,*numcells);
+    *code = CLEANUP(longcode);
+}
+#endif /* else case of MAXM==1 */
+"""
+
+RC_CORE_HEAD = """int
+refine_core(struct nv_ref *r)
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n;
+"""
+
+RC_CORE_LOADS = """    long *zp;
+    int zi;
+
+    g = r->g; lab = r->lab; ptn = r->ptn; numcells = r->numcells; count = r->count;
+    active = r->active; workset = r->workset; bucket = r->bucket; workperm = r->workperm;
+    level = r->level; m = r->m; n = r->n;
+
+"""
+
+RC_CORE_TAIL = """    longcode = MASH(longcode,*numcells);
+    zp = r->save;
+    for (zi = 0; zi < 41; ++zi) zp[zi] = 0;
+    return CLEANUP(longcode);
+}
+
+"""
+
+RC_WRAPPER = """void
+refine(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n)
+{
+
+#if MAXM==1
+    refine1(g,lab,ptn,level,numcells,count,active,code,m,n);
+}
+#else
+
+    struct nv_ref nv_ref_arg;
+    long *zp;
+    int zi;
+
+#if !MAXN
+    DYNALLOC1(int,workperm,workperm_sz,n,"refine");
+    DYNALLOC1(set,workset,workset_sz,m,"refine");
+    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
+#endif
+
+    zp = nv_ref_arg.save;
+    for (zi = 0; zi < 41; ++zi) zp[zi] = 0;
+    nv_ref_arg.g = g; nv_ref_arg.lab = lab; nv_ref_arg.ptn = ptn; nv_ref_arg.numcells = numcells;
+    nv_ref_arg.count = count; nv_ref_arg.active = active; nv_ref_arg.workset = workset;
+    nv_ref_arg.bucket = bucket; nv_ref_arg.workperm = workperm;
+    nv_ref_arg.level = level; nv_ref_arg.m = M; nv_ref_arg.n = n;
+    *code = refine_core(&nv_ref_arg);
+}
+#endif /* else case of MAXM==1 */
+"""
+
+
+def cells_list_rc(original):
+    """cellsia with refine's body after its three DYNALLOC1s outlined into the non-static
+    `int refine_core(struct nv_ref *r)` (the interface of asm/refine_core.S). refine_core
+    loads the fields into locals of refine's names (workperm, workset and bucket shadow the
+    DYNALLSTAT globals), runs refine's former body with the callee structs r->triv and
+    r->cells in place of nv_arg's members, zeroes the scratch save .. triv (41 words) and
+    returns CLEANUP(longcode). refine keeps its allocations, zeroes the scratch of its local
+    struct nv_ref, stores the fields and sets *code = refine_core(&nv_ref_arg). nv_arg keeps
+    its three members (bestcell uses nv_bc_arg). This is c/opt/naugraph.c on opt/track2."""
+    text = cells_list_ia(original)
+    a = text.index(RC_OLD_HEAD)
+    c = text.index(RC_OLD_ALLOC, a)
+    decls = text[a + len(RC_OLD_HEAD):c]
+    d = c + len(RC_OLD_ALLOC)
+    e = text.index(RC_OLD_TAIL, d)
+    body = text[d:e]
+    body = body.replace("nv_triv_arg.", "r->triv.").replace("&nv_triv_arg", "&r->triv")
+    body = body.replace("nv_cells_arg.", "r->cells.").replace("&nv_cells_arg", "&r->cells")
+    s = text.index("union nv_args\n")
+    core = RC_CORE_HEAD + decls + RC_CORE_LOADS + body + RC_CORE_TAIL
+    return (text[:s] + RC_STRUCT + text[s:a] + core + RC_WRAPPER
+            + text[e + len(RC_OLD_TAIL):])
+
+
+CANDIDATES["cellsrc"] = cells_list_rc
+candidate_source = cells_list_rc

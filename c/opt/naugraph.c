@@ -255,6 +255,24 @@ struct nv_bc
 
 long bestcell_core(struct nv_bc *a);
 
+/* The state of refine after its allocations (refine_core). The fields up to n are read
+   only; save, cells and triv are scratch: refine_core fills cells and triv before each call
+   of refine_cells or refine_trivial (asm/refine_core.S keeps its caller's registers in save),
+   and the scratch is all zero when refine_core returns. */
+struct nv_ref
+{
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n,pad;
+    long save[16];
+    struct nv_cells cells;
+    struct nv_triv triv;
+};
+
+int refine_core(struct nv_ref *r);
+
 union nv_args
 {
     struct nv_cells cells;
@@ -267,16 +285,14 @@ static union nv_args nv_arg;
 #define nv_triv_arg (nv_arg.triv)
 #define nv_bc_arg (nv_arg.bc)
 
-void
-refine(graph *g, int *lab, int *ptn, int level, int *numcells,
-       int *count, set *active, int *code, int m, int n)
+int
+refine_core(struct nv_ref *r)
 {
-
-#if MAXM==1
-    refine1(g,lab,ptn,level,numcells,count,active,code,m,n);
-}
-#else
-
+    graph *g;
+    int *lab,*ptn,*numcells,*count;
+    set *active,*workset;
+    int *bucket,*workperm;
+    int level,m,n;
     int i,c1,c2,labc1;
     setword x;
     set *set1,*set2;
@@ -288,11 +304,12 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
     int prev,next;
     int *posp;
 
-#if !MAXN
-    DYNALLOC1(int,workperm,workperm_sz,n,"refine");
-    DYNALLOC1(set,workset,workset_sz,m,"refine");
-    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
-#endif
+    long *zp;
+    int zi;
+
+    g = r->g; lab = r->lab; ptn = r->ptn; numcells = r->numcells; count = r->count;
+    active = r->active; workset = r->workset; bucket = r->bucket; workperm = r->workperm;
+    level = r->level; m = r->m; n = r->n;
 
     for (i = 0; i < n; ++i)
     {
@@ -332,13 +349,13 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
         longcode = MASH(longcode,split1+split2);
         if (split1 == split2)       /* trivial splitting cell */
         {
-            nv_triv_arg.g = g; nv_triv_arg.lab = lab; nv_triv_arg.ptn = ptn; nv_triv_arg.numcells = numcells;
-            nv_triv_arg.count = count; nv_triv_arg.active = active; nv_triv_arg.bucket = bucket;
-            nv_triv_arg.level = level; nv_triv_arg.m = M; nv_triv_arg.n = n; nv_triv_arg.split1 = split1;
-            nv_triv_arg.hint = hint; nv_triv_arg.longcode = longcode;
+            r->triv.g = g; r->triv.lab = lab; r->triv.ptn = ptn; r->triv.numcells = numcells;
+            r->triv.count = count; r->triv.active = active; r->triv.bucket = bucket;
+            r->triv.level = level; r->triv.m = M; r->triv.n = n; r->triv.split1 = split1;
+            r->triv.hint = hint; r->triv.longcode = longcode;
             for (i = 0; i < M; ++i) active[i] = active[i];
-            longcode = refine_trivial(&nv_triv_arg);
-            hint = nv_triv_arg.hint;
+            longcode = refine_trivial(&r->triv);
+            hint = r->triv.hint;
         }
 
         else        /* nontrivial splitting cell */
@@ -351,19 +368,50 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
             wn -= wlo;
             longcode = MASH(longcode,split2-split1+1);
 
-            nv_cells_arg.g = g; nv_cells_arg.lab = lab; nv_cells_arg.ptn = ptn; nv_cells_arg.numcells = numcells;
-            nv_cells_arg.count = count; nv_cells_arg.active = active; nv_cells_arg.workset = workset;
-            nv_cells_arg.bucket = bucket; nv_cells_arg.workperm = workperm; nv_cells_arg.level = level;
-            nv_cells_arg.m = M; nv_cells_arg.n = n; nv_cells_arg.wlo = wlo; nv_cells_arg.wn = wn; nv_cells_arg.hint = hint;
-            nv_cells_arg.maxpos = maxpos; nv_cells_arg.longcode = longcode;
+            r->cells.g = g; r->cells.lab = lab; r->cells.ptn = ptn; r->cells.numcells = numcells;
+            r->cells.count = count; r->cells.active = active; r->cells.workset = workset;
+            r->cells.bucket = bucket; r->cells.workperm = workperm; r->cells.level = level;
+            r->cells.m = M; r->cells.n = n; r->cells.wlo = wlo; r->cells.wn = wn; r->cells.hint = hint;
+            r->cells.maxpos = maxpos; r->cells.longcode = longcode;
             for (i = 0; i < M; ++i) active[i] = active[i];
-            longcode = refine_cells(&nv_cells_arg);
-            hint = nv_cells_arg.hint; maxpos = nv_cells_arg.maxpos;
+            longcode = refine_cells(&r->cells);
+            hint = r->cells.hint; maxpos = r->cells.maxpos;
         }
     }
 
     longcode = MASH(longcode,*numcells);
-    *code = CLEANUP(longcode);
+    zp = r->save;
+    for (zi = 0; zi < 41; ++zi) zp[zi] = 0;
+    return CLEANUP(longcode);
+}
+
+void
+refine(graph *g, int *lab, int *ptn, int level, int *numcells,
+       int *count, set *active, int *code, int m, int n)
+{
+
+#if MAXM==1
+    refine1(g,lab,ptn,level,numcells,count,active,code,m,n);
+}
+#else
+
+    struct nv_ref nv_ref_arg;
+    long *zp;
+    int zi;
+
+#if !MAXN
+    DYNALLOC1(int,workperm,workperm_sz,n,"refine");
+    DYNALLOC1(set,workset,workset_sz,m,"refine");
+    DYNALLOC1(int,bucket,bucket_sz,2*n+2,"refine");
+#endif
+
+    zp = nv_ref_arg.save;
+    for (zi = 0; zi < 41; ++zi) zp[zi] = 0;
+    nv_ref_arg.g = g; nv_ref_arg.lab = lab; nv_ref_arg.ptn = ptn; nv_ref_arg.numcells = numcells;
+    nv_ref_arg.count = count; nv_ref_arg.active = active; nv_ref_arg.workset = workset;
+    nv_ref_arg.bucket = bucket; nv_ref_arg.workperm = workperm;
+    nv_ref_arg.level = level; nv_ref_arg.m = M; nv_ref_arg.n = n;
+    *code = refine_core(&nv_ref_arg);
 }
 #endif /* else case of MAXM==1 */
 
