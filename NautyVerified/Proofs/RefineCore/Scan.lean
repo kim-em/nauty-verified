@@ -50,22 +50,22 @@ theorem scan_sim {level : Nat} {P : Par} {f : Nat → Int} {ptn : Array Nat}
           by_cases hcc : c' = c
           · subst hcc; exact ⟨_, by simp [upd], hce⟩
           · by_cases hlt : c' < c
-            · simp only [upd, if_neg hcc]; exact hpb c' hlt hs'
+            · simp only [upd, ite_eq_right hcc]; exact hpb c' hlt hs'
             · exfalso
               rcases hs' with h0 | h0
               · omega
               · have := hce.run (c' - 1) (by omega) (by omega); omega
       have hrest := scan_sim hl hs hlast hf k (cellEnd ptn level c + 1)
-      rw [scan, if_pos hc]
+      rw [scan, ite_eq_left hc]
       dsimp only
       rw [hend]
       by_cases hlink : c ≠ cellEnd ptn level c ∧ c ≠ 0
-      · rw [if_pos hlink]
+      · rw [ite_eq_left hlink]
         refine hrest c _ _ (by have := hce.le; omega) (by have := hce.size; omega) ?_ hpb'
         rw [cvOf_upd, cvOf_upd]
         have := hsp.link_in hlink.2 hce.le hce.run hce.stop
         simpa [cvOf] using this
-      · rw [if_neg hlink]
+      · rw [ite_eq_right hlink]
         refine hrest prev _ _ (by have := hce.le; omega) (by have := hce.size; omega) ?_ hpb'
         by_cases h0 : c = 0
         · subst h0; exact hsp.first hce.le hce.run hce.stop
