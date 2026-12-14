@@ -1,6 +1,6 @@
 # Track 3 lead handoff (dense)
 
-Written by the third track-3 lead on 2026-12-13, after iterations 2 and 3 (proved) and 4 (full
+Written by the third track-3 lead on 2026-12-13; updated by the fourth lead on 2026-12-14 (iterations 5 and 6 proved; next: sparse), after iterations 2 and 3 (proved) and 4 (full
 check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktrees/opt-track3`,
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
@@ -14,6 +14,7 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 | 3 | `fabe1075…` | t3_isautom 0x40a300 | passed, 37977 (`check_trust3.log`) | 1.031 / 1.032 (`counts-fabe1075.json`) |
 | 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | passed, 38398 (`check_trust4.log`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
 | 5 | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | t3_refine T1 (bottom-tested partition and scans); targetcell 0x40a040, isautom 0x40a340, refa 0x40a400 | passed, 38474 (`check_trust5.log`) | 1.147 / 1.129 (`~/track3-scratch/r5/counts-1.json`) |
+| 6 | `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80` | t3_refine CT3 (cellend in count[c+1], start-tested split2, shl bit test) | passed, 39110 (`check_trust6.log`) | 1.133 / 1.120 (`~/track3-scratch/c3/counts-4.json`) |
 
 - Iterations 2 and 3 were accepted by the coordinator, and iteration 2 is in the benchmark.
 - Iteration 4's check_trust passed (38398 constants, standard axioms) and was reported to the coordinator, who benchmarks 3 and 4 together. **First action now:** land iteration 5 (§4).
@@ -53,7 +54,38 @@ Placement rule: each new routine is preceded by its own `t3_padN` symbol (`.p2al
 - `Lib/Dispatch.lean`: `denseDispatch` takes the isautom contract as an argument. `Fn/DenseDispatch.lean` nests refine as `dense_t3_refa_spec (dense_t3_refine_spec (old refine))`.
 - `Fn/Search/Othernode/AutoProcL.lean` uses `dense_t3_isautom_spec`.
 
-## 4. Running / next work (fourth lead, 2026-12-13, updated late)
+## 4. Next work: SPARSE (coordinator's decision, 2026-12-14)
+
+Dense track 3 stops at iteration 6 (accepted by the coordinator; frame 37 benchmarks it).
+Deferred dense candidates (poor trade now): RP's v6-style count loop (pair counts and bmin/bmax in
+registers, about +2% over CT3, about 1.4k proof lines); targetcell `.Ltc_P` (about 1%); isautom
+sign-bit test measured 1.0014 / 1.0028 (rejected, branch t3/m2).
+
+**Plan for the next lead (sparse):**
+1. Wait for the coordinator to confirm track 4's sparse clean-clone check_trust
+   (`Track4.Final.sparse_elf_correct`, opt/track4 af8ad9d3). Do not start before.
+2. Sparse iteration 0, as dense iteration 0 was done (ARCHITECTURE.md §2, §5):
+   - bring opt/track4's sparse proof into opt/track3 (merge, mind conflicts with track 3's
+     changes under track4/proof; the dense side must still build and hash to ef354d36);
+   - make the sparse unit sources maintained assembly (`gcc -O4 -mpopcnt -S` of track 4's sparse
+     compile commands) and check they reassemble byte-identically to track 4's sparse ELF;
+   - extend `build.sh`/`check_trust.sh` with a sparse mode and receipt field, add the
+     `Track3.sparse_elf_correct` alias and list it in check_trust;
+   - write `layout-sparse-iter0.txt`; free any code region the sparse ELF never reaches (as
+     schreier/naurng for dense), proving the theorem still holds with no proof edits.
+3. Profile sparse (perf over the 149 `.sparse.in` inputs). `refine_sg` dominated in tracks 1 and 2;
+   track 2's `refine_sg_pure` asm beats gcc and is a source of ideas.
+
+**Loose ends from iteration 6:**
+- Agent CM is re-running the full-coverage trace check of the FIXED model (ELF ef354d36,
+  ModelCE sha256 prefix 6b287c37) and will write `~/track3-scratch/cm/REPORT-ef354d36.md`. The
+  model is proved (`run_refineE`), so this check is no longer a gate; relay the exact coverage to
+  the coordinator, then remove `~/track3-scratch/wt-cm` (branch t3/cm) and `~/track3-scratch/cmlean`.
+  For the first CT3 model (3867c9a3): 149 files, 127608 calls, 2586/2586 records agree for Hex,
+  run, runE and EndInv, 0 not run (`~/track3-scratch/cm/sweep1`).
+- Old worktrees with uncommitted work left in place: `wt-tk0`, `wt-tk1` (and `wt-rp`, measure only).
+
+## Iteration 6 record
 
 - **Iteration 5 proved** (8f340347, check_trust5 38474 constants), reported.
 - **Iteration 6 = CT3, merged into opt/track3** (merge 6ea285fc, receipt 9db5228b, design note `lead/iter6-design.md`).
