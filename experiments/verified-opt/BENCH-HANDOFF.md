@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–43 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–44 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -204,6 +204,12 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Link mode:** G0, unr, p2h and the CompCert blk are dynamically linked against glibc (`-no-pie`, shim at -O2). Track 4 and the interim builds are `-static -nostdlib`. Comparing G0 or unr with the interim build shows the link and flag effects.
 - **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
 - **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
+
+## Frame 44 (done): track 3 sparse iteration 4 (sparse only)
+
+- **New entrant:** `track3-s4` (`.lake/verified-opt/track3-s4/sparse`, 3a6f8182…; opt/track3 1d95ff52; cheapautom leaf; check_trust_s4.log 223811/223829/223835). s3 is now a lighter curve.
+- **Run:** `runs/frame44-sparse` (8 entrants, 32 rounds, under-load fallback at load 148–256, track 4 3.16 s, cycles.json). The carried-over ratios are within 0.004 of frame 43. Frame 44's dense side points at `runs/frame43-dense`.
+- **Sparse standings (geomean / total vs track 4):** s4 1.196× / 1.339×, s3 1.167× / 1.293×, G1 1.146× / 1.293×, check29a 1.132× / 1.232×.
 
 ## Frame 43 (done): track 2 check29a, static on both sides
 

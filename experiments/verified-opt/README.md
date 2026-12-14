@@ -1326,6 +1326,34 @@ The coordinator verified both artifacts. The bench agent checked the hashes of t
 - **Dense:** CPU 38 was 3% busy before and 46% after, and the load average went from 76 to 99. Carried over against frame 42: iter 7 2.214× (2.211×), G1 2.003× (1.997×), p2h 1.896× (1.890×), check28 2.013× (2.007×), blk 1.391× (1.388×).
 - **Sparse:** the load wait reached 56 and the run started at 62. CPU 78 was 4% busy before and 3% after, and the load average went from 62 to 104. Carried over against frame 42 (28 rounds, under load): s3 1.168× (1.167×), G1 1.148× (1.146×), unr 1.020× (1.011×), check27a 1.002× (0.995×), blk 0.891× (0.886×).
 
+### Frame 44 (sparse): track 3 sparse iteration 4
+
+**Sparse run under load.** The load average rose from 91 to 260 during a 30-minute wait (target below 60), so under the coordinator's fallback the run used 32 rounds (twice 16, for 8 entrants), and user-mode cycles were recorded too. Compare entrants only within this frame. The carried-over ratios still agree with frame 43, which ran near quiet, to within 0.004. Dense is unchanged, and its curves use [runs/frame43-dense](runs/frame43-dense).
+
+**Entrant.** Track 3 sparse iteration 4, `3a6f81828508b0a5bdebf31bc5439c9c5ac5a4cb5deb0940d606df935b728f7d`, opt/track3 1d95ff52 (receipt and TRUST row 4 at b2216f55). It adds a `t3s_cheapautom` leaf at 0x40dd00: cheapautom_sg's counts are kept in registers, and the routine returns FALSE early. `dispatch_sparse`'s cheapautom slot is repointed, and the contract is unchanged. Its log is `~/track3-scratch/logs/check_trust_s4.log`:
+- line 223811: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+- line 223829: "trust check passed: 69297 constants";
+- line 223835: EXIT 0.
+
+The coordinator verified it, and the bench agent checked the hashes of the source and the copy. Iteration 3 stays as a lighter curve. The provenance is in `entrants-frame44.json`.
+
+**Run.** [runs/frame44-sparse](runs/frame44-sparse) has 8 entrants and 32 rounds. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 37 at a load average of 152–157 (`runs/frame44-sparse/cycles.json`).
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 4** | 2.36 s | **1.196×, 1.339×** | 1.257×, 1.407× |
+| track 3 sparse iter 3 | 2.44 s | 1.167×, 1.293× | 1.210×, 1.347× |
+| track 1 (gcc runtime) G1, static | 2.44 s | 1.146×, 1.293× | 1.210×, 1.362× |
+| track 2 check29a, static | 2.56 s | 1.132×, 1.232× | 1.187×, 1.289× |
+| track 1 (gcc runtime) unr, dynamic | 2.51 s | 1.020×, 1.256× | 1.166×, 1.359× |
+| track 2 check27a, dynamic | 2.65 s | 1.001×, 1.193× | 1.135×, 1.280× |
+| track 1 (CompCert) blk | 3.07 s | 0.892×, 1.028× | 0.962×, 1.077× |
+| track 4 (proved) | 3.16 s | 1 | 1 |
+
+- **Iteration 4:** 1.025× faster than iteration 3 by geomean and 1.036× by total. It leads sparse: 1.043× and 1.035× ahead of G1, and 1.056× and 1.086× ahead of check29a.
+
+**Host load.** CPU 71 was 0% busy before and 6% after, and the load average went from 256 to 148. Track 4's total was 3.16 s, against about 2.79 s when quiet. Carried over against frame 43: s3 1.167× (1.168×), G1 1.146× (1.148×), check29a 1.132× (1.133×), unr 1.020× (1.020×), check27a 1.001× (1.002×), blk 0.892× (0.891×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
