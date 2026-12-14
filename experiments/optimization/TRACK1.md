@@ -2285,3 +2285,225 @@ Ratios are blk / candidate, total / paired geomean.
 - What remains of the gap is code generation: no LICM, spilled loop invariants, and sign
   extensions and address recomputation in the hot loops. No source change measured here
   comes near 1.02.
+
+## gcc runtime (milestone G0)
+
+The user's ruling of 2026-12-14 redefines track 1. Track 1 is C that is proved correct
+through CompCert4Lean's C semantics and the existing Lean proofs, against HexGraphIso's
+`expected G`. At run time, gcc is trusted to compile that C, and the program is benchmarked
+and optimised as gcc-compiled C. The CompCert-compiled binaries and their theorems are
+unchanged.
+
+### The theorems
+
+`NautyVerified/Statement/Source.lean` is a new file. The existing Statement files are
+unchanged.
+
+| Theorem | Statement |
+| --- | --- |
+| `densenauty_source_correct`, `sparsenauty_source_correct` | Every behaviour of `Clight.semantics2 xi c2` that is consistent with `ins` is `Terminates t 0` with `writes t = render (expected G)` (`expectedSparse` for sparse). |
+| `densenauty_source_shim_calls_ok`, `sparsenauty_source_shim_calls_ok` | Every such behaviour also satisfies `SysOK nv_inbuf nv_outbuf t`. |
+| `densenauty_source_reference_exists`, `sparsenauty_source_reference_exists` | Non-vacuity: for every input text and every chunking, a consistent terminating behaviour exists that writes the expected text. |
+
+In each theorem, `c2` is the Clight that CompCert4Lean's verified front-end passes produce from
+the linked Csyntax:
+- `SimplExpr.transl_program (freshContext fresh) Source.dense.program = .OK c1`;
+- then `SimplLocals.transf_program cfg c1 = .OK c2`, for any `cfg` with debug information off.
+
+The shim model `xi`, `Consistent`, `writes`, `InputText`, `Chunks` and `SysOK` are those of the
+binary theorems.
+
+The theorems are `behaves_unique` (Compose.lean) applied to `refRuns_of_main main_ok` and
+`refRuns_of_sparse_main sparse_main_ok`. These are the source halves of the existing
+`*_binary_correct` proofs. The new file imports no compiler backend. All six theorems are in
+`scripts/check_trust.lean`.
+
+Axioms (`.lake/g0/axioms-source.log`, and `.lake/g0/check-trust.log`, which ends `trust check
+passed: 900491 constants … EXIT 0`): `[propext, Classical.choice, Quot.sound]` for all six.
+
+**Why Clight and not Csem.** CompCert's Csem (the semantics of Csyntax) leaves the evaluation
+order of unsequenced operands nondeterministic. Every front-end result in CompCert4Lean runs
+from Csem to Clight:
+- Cstrategy gives a backward simulation;
+- SimplExpr gives a forward simulation.
+
+None of them shows that every Csem behaviour is safe, so a statement about all Csem behaviours
+would need its own proof that nauty's expressions are order-independent. SimplExpr fixes one
+order. The assumption "gcc refines this Clight" therefore includes gcc's choice of order having
+the same effect. `scripts/lint_order.py` (below) checks for this. This is the user's decision
+10, put to the user by the coordinator, who recommended "Clight now, Csem possibly later".
+
+### The build: `scripts/build_gcc.py OUT --check`
+
+1. **Frontend.** For each of the ten units, the script runs the CompCert frontend (the
+   CompCert4Lean bridge) on its C source, with the pinned preprocessor flags (`c/flags.sh`,
+   `-U__POPCNT__`, `.lake/guard-headers`).
+   - The paths passed are relative to the repository root, so the preprocessed text does not
+     depend on the worktree.
+   - The script keeps the text the frontend parsed and fails unless the Csyntax it produces
+     is byte-identical to the committed `c/csyntax/<unit>.json`, which the Lean development
+     reads. This is the guard that the bytes gcc compiles are the bytes CompCert4Lean's
+     frontend parsed.
+2. **The `_Float` filter.** CompCert preprocesses with `__GNUC__` undefined, so glibc's
+   `floatn-common.h` declares `typedef float _Float32;`, `typedef double _Float64;`,
+   `typedef double _Float32x;` and `typedef long double _Float64x;`. gcc treats these names
+   as keywords and rejects the declarations.
+   - The script deletes exactly those four lines.
+   - It fails unless the deleted lines are exactly those four, each once, and the rest of
+     the text is unchanged. `nv_io.c` includes no system header and has none.
+   - The verified code does not use these types.
+3. **Layout.** `scripts/layout_dump.lean` prints every composite's `co_sizeof`,
+   `co_alignof` and field offsets (`field_offset`) from each unit's composite environment.
+   This is the layout CompCert's semantics computes, including the `sizeof` constants in the
+   Csyntax. The script turns this into `_Static_assert`s on `sizeof`, `_Alignof` and
+   `__builtin_offsetof`, plus the scalar types, and compiles them with gcc against the same
+   text.
+   - 662 asserts hold.
+   - The 7 bitfield members are not checked. All 7 are `_flags2` in glibc's `struct _IO_FILE`,
+     one per unit, which the verified code never touches.
+   - Anonymous structs are found through their typedef, or, for nautil's local sort stack,
+     redeclared at file scope from the same body.
+   - The check was tested by corrupting a size and an offset: each fails.
+4. **Evaluation-order lint.** `scripts/lint_order.py`, untrusted, runs on each linked
+   program's Csyntax JSON.
+   - It flags sibling operands with no sequence point between them (binary operators,
+     assignment sides, call function and arguments) when one may write what the other reads
+     or writes.
+   - It also flags an assignment's store against an operand's unsequenced side effect
+     (C11 6.5.16p3).
+   - Locations are field-sensitive. A call's effect comes from a whole-program fixpoint of
+     per-function summaries. Pointer accesses are "any memory", which excludes scalar locals
+     whose address is never taken. Chained `x = y = v` stores of the same type and value
+     count as order-independent.
+   - Result: dense 79 functions, 0 findings and 4 reviewed; sparse 99 functions, 0 findings.
+   - The 4 reviewed findings are naugraph's `workperm[bucket[count[i]]++] = lab[i]` in
+     `refine` and `refine1`. workperm, bucket and count are separate DYNALLOC blocks, and lab
+     is the caller's array, so the `++` writes nothing the other operands read.
+   - A negative test (`g++ + g`, `a[i] = i++`, `f() + g` where f writes g, `*p = (*q)++`)
+     flags all four.
+   - gcc `-Wall` (which includes `-Wsequence-point` and `-Wmaybe-uninitialized`) gives no
+     warnings on any unit.
+5. **Compile and link.** The script compiles each filtered text with `GCC_FLAGS` from
+   `c/gcc_flags.sh`, and the shim `c/harness/io_stdio.c` with `-O2`.
+   - It links with `-no-pie`, in `c_link`'s unit order: dense
+     `dense_main nauty nautil naugraph schreier naurng zalloc nv_io` plus the shim; sparse
+     with `sparse_main` and `nausparse`.
+   - Static names are file-local in both the link model and the system linker.
+   - CompCert's `libcompcert.a` is not linked.
+6. **Receipt and check.** `OUT/receipt.json` records:
+   - the gcc version and flags;
+   - the sha256 of every source, preprocessed text, filtered text, Csyntax file and object;
+   - the ELF shas, the commit, and whether the tree was clean.
+
+   `--check` compares against the opt-bench corpus's expected outputs (149 per variant: exit
+   0, empty stderr, identical stdout) and against the tests/fixtures recordings (52 graphs).
+
+### Flags (`c/gcc_flags.sh`)
+
+`-O4 -mpopcnt -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off`, gcc 11.5.0
+(track 4's compiler). In gcc, `-O4` is the same as `-O3`.
+
+| Where ISO C is undefined | CompCert's semantics | gcc |
+| --- | --- | --- |
+| signed overflow | wraps (`Int.add`, `Int.mul`, …) | `-fwrapv` |
+| pointer arithmetic out of an object, or wrapping | defined offset arithmetic; only the access is checked | `-fwrapv-pointer`. gcc's same-object assumption matches CompCert's provenance (an offset never leaves its block). |
+| type punning | untyped byte memory | `-fno-strict-aliasing` |
+| contraction into FMA | every operation rounds | `-ffp-contract=off` (nauty uses doubles only for the group size) |
+| null dereference | stuck (UB) | nothing needed: gcc deletes null checks only after a dereference that would be UB. `-fno-delete-null-pointer-checks` cost 1.0% sparse cycles and 0.0% dense, so it was dropped, as the coordinator's rule requires. |
+| shift count ≥ width; division by zero; `INT_MIN / -1` | UB in CompCert too | nothing needed. Signed `<<` of a negative value: CompCert defines it, and gcc documents that it does not exploit this. Signed `>>` is arithmetic in both. |
+| relational comparison of pointers into different objects | UB in CompCert (no step) | nothing needed |
+| uninitialised automatic variables | `Vundef`, which may be copied; any observable use (branch, address, event, output) is stuck, and the theorems exclude such runs | no flag in gcc 11. `-ftrivial-auto-var-init=zero` needs gcc ≥ 12. See the gcc 14 variant below; `-Wmaybe-uninitialized` is clean. |
+| evaluation order of unsequenced operands | Csem: any order; Clight: SimplExpr's | not controllable by a flag; covered by the lint above |
+| `_Bool` holding other values; bitfields | no `_Bool` in program code (only in a builtin's declaration); bitfields only in glibc's FILE, unused | nothing needed |
+
+### Results
+
+Guard log `.lake/g0/gcc-g0b.log` (EXIT 0), receipt `.lake/g0/gcc-g0b/receipt.json`, at
+6cf96239 with a clean tree:
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/g0/gcc-g0b/dense` | `f39db43c5718fd953a5f79289687c1571df570add8a529c2702897621a2def2c` |
+| `.lake/g0/gcc-g0b/sparse` | `c1938f0636b5517b2e465d2207efaa9dd6a29aa85aee8e27c535e1964cd90dd8` |
+
+- 149 of 149 corpus inputs per variant match the manifest's expected output.
+- 52 of 52 fixtures match.
+- On 214 of 214 `.lake/io-inputs` per variant, stdout, stderr and status agree with the
+  proved CompCert binaries `guard-blk-*` (`.lake/g0/cmp-214b.log`).
+- Two builds from scratch gave identical ELFs.
+
+Cost of the trust story, from `counters/counts.py`, 5 rounds. Ratios are base/candidate;
+above 1 means the candidate is faster. Logs are `.lake/g0/counts-*`.
+
+| Comparison (base → candidate) | Dense cycles, total / geomean | Sparse cycles |
+| --- | --- | --- |
+| G0 flags with the null-check flag → plain `-O4 -mpopcnt` | 1.026 / 1.019 | 1.006 / 1.008 |
+| with → without `-fno-delete-null-pointer-checks` | 1.000 / 1.000 | 1.011 / 1.008 |
+| gcc 14 with `-ftrivial-auto-var-init=zero` → gcc 14 without | 1.000 / 0.999 | 1.015 / 1.039 |
+| gcc 11.5 (G0 flags) → gcc 14.2 (G0 flags) | 1.053 / 1.054 | 1.035 / 1.032 |
+
+The gcc 14 rows are for information only. The primary build stays on gcc 11.5, as the
+coordinator ruled.
+
+### Trusted for the gcc-runtime build
+
+- Lean's kernel (as for every theorem here).
+- CompCert's C frontend: preprocessing (`gcc -E` with CompCert's settings and the pinned
+  `struct_FILE.h`), parsing and elaboration to Csyntax, and CompCert4Lean's decoder of the
+  interchange file. After this, SimplExpr and SimplLocals are kernel-checked runs of
+  CompCert4Lean's passes.
+- That gcc 11.5.0, with the flags above, compiles the filtered preprocessed text so that every
+  behaviour of the binary is a behaviour of the theorems' Clight program, or improves one
+  that goes wrong. CompCert gives the same kind of guarantee about its own output. This
+  covers:
+  - gcc's choice of evaluation order having the same effect as SimplExpr's (the lint is the
+    evidence);
+  - gcc's layout agreeing with CompCert's (checked by the layout asserts).
+- The `_Float` filter: deleting four unused typedefs, checked mechanically on every build.
+- libc, the assembler and the linker:
+  - `read`, `write` and `_exit` in the shim;
+  - `malloc` and `free`;
+  - `memcpy` and `memset`, which gcc may emit for struct copies and recognised loops;
+  - the system linker resolving names as `Source/Link.lean` models it.
+- The shim `c/harness/io_stdio.c` and its volatile-buffer assumption, unchanged from the
+  CompCert build.
+- CompCert's memory model:
+  - Allocation never fails. In the gcc build a failed `malloc` reaches nauty's
+    `alloc_error`, which prints a message and exits with status 2. That run is outside the
+    theorem, like the shim's other nonzero exits.
+  - The stack is unbounded. The gcc binary runs under the process stack limit (`ulimit -s`;
+    the default 8 MiB suffices for every benchmark input).
+
+Not trusted: the layout dump and the order lint, which are tooling whose failures are
+reported; every compiler pass after SimplLocals (they play no part in the gcc build); and
+CompCert4Lean's assembly printer, `align_functions.py` and `libcompcert.a`.
+
+### Proposed wording for docs/trust.md (for the coordinator)
+
+> ## The gcc-runtime build (track 1)
+>
+> `scripts/build_gcc.py` builds the same verified C with gcc instead of CompCert4Lean's
+> backend. Its theorems are `densenauty_source_correct` and `sparsenauty_source_correct`, with
+> `*_source_shim_calls_ok` and `*_source_reference_exists` (`Statement/Source.lean`). They
+> are about the Clight that CompCert4Lean's own SimplExpr and SimplLocals produce from the
+> linked Csyntax. No compiler pass after SimplLocals enters them.
+>
+> The build preprocesses and parses each unit with the CompCert frontend. It checks that the
+> Csyntax is byte-identical to the committed `c/csyntax/*.json` that the proofs read. It then
+> compiles exactly the preprocessed text the frontend parsed with gcc 11.5.0 at `-O4 -mpopcnt
+> -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off`. The only change is the
+> deletion of four glibc `_Float` typedefs, which gcc rejects; a checker allows exactly those
+> four lines. Every composite's size, alignment and field offsets, as CompCert's semantics
+> computes them, are checked against gcc with `_Static_assert`.
+>
+> In addition to the trusted base above, minus CompCert4Lean's backend, printer and runtime
+> library, this build trusts:
+> - that gcc preserves the semantics of that Clight under these flags. The flags make
+>   signed overflow and pointer arithmetic wrap and turn off type-based aliasing and FMA
+>   contraction; these are the cases where ISO C is undefined but CompCert's semantics is
+>   defined.
+> - that gcc's choice of evaluation order for unsequenced operands has the same effect as
+>   SimplExpr's. `scripts/lint_order.py` finds no expression where it could matter, apart from
+>   one reviewed pattern.
+> - libc's `malloc`, `free`, `memcpy`, `memset`, `read` and `write`, and the process stack
+>   limit. A failed `malloc` ends the program with status 2, outside the theorem.
