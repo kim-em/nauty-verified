@@ -63,7 +63,14 @@ cp lean-toolchain "$work/core/"
 mkdir "$work/modules"
 python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
 python3 "$here/extract.py" "$sparse_elf" sparseLeafProgram > "$work/modules/SparseDecode.lean"
+# Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
+# to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
+# checked only with HYBRID_ROUTE_A=1. Its scripts (zero.py's malloc@plt, ...) assume the
+# dynamically linked ELF of check28 and earlier; the ELFs are static since check29a.
+route_a=${HYBRID_ROUTE_A:-0}
+if [[ $route_a = 1 ]]; then
 python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
+fi
 python3 "$here/extract.py" "$elf" cellsProgram refine_cells > "$work/modules/CellsDecode.lean"
 # refine_trivial's labels are T..., so that they differ from refine_cells' L... in rcProgram.
 python3 "$here/extract.py" "$elf" trivProgram refine_trivial T > "$work/modules/TrivDecode.lean"
@@ -79,10 +86,12 @@ python3 "$here/extract.py" "$sparse_elf" bsProgram bestcell_sg_core > "$work/mod
     lake env bash -eu -c '
         cd "$1"
         export LEAN_PATH="$PWD:$LEAN_PATH"
+        if [ -e ZeroDecode.lean ]; then  # route (a) only
         lean -o ZeroDecode.olean ZeroDecode.lean
         echo "import ZeroDecode
 #eval IO.println (reprStr zeroProgram)" | lean --stdin > zero.ast
         { echo "import ZeroDecode"; echo "example : zeroProgram ="; cat zero.ast; echo ":= rfl"; } | lean --stdin
+        fi
         lean -o Decode.olean Decode.lean
         echo "import Decode
 #eval IO.println (reprStr leafProgram)" | lean --stdin > ast
@@ -246,10 +255,7 @@ for mod in "${rc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # SgImage). BsBridge instantiates Abi.external_bridge with it.
 bs_modules=(BsModel BsNative BsState BsStep BsSpec BsSpecProof BsBlocksA BsBlocksB BsLoops BsHits BsCount BsCell BsCellLoop BsAsm BsRealize BsBridge)
 for mod in "${bs_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
-# Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
-# to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
-# checked only with HYBRID_ROUTE_A=1.
-route_a=${HYBRID_ROUTE_A:-0}
+# Route (a) (see above), only with HYBRID_ROUTE_A=1.
 if [[ $route_a = 1 ]]; then
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
