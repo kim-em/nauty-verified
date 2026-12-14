@@ -6,6 +6,7 @@ import NautyVerified.Proofs.RefineCells.FunSpec
 import NautyVerified.Proofs.RefineCells.Corr
 import NautyVerified.Proofs.RefineCells.Satisfies
 import NautyVerified.Proofs.Refine.ActiveCopy
+import NautyVerified.Proofs.Alloc.ByteW
 
 /-!
 # `refine`'s call of `refine_cells`
@@ -584,7 +585,9 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
       CntList L m' st' ∧
       Mem.load .Mint32 m' N (zOfInt 92) = some (.Vint (ir st'.hint)) ∧
       Mem.load .Mint32 m' N (zOfInt 96) = some (.Vint (ir st'.maxpos)) ∧
-      Unch m m' L.writesN ∧ Alloc.KeepA m m' := by
+      Unch m m' L.writesN ∧ Alloc.KeepA m m' ∧
+      -- frame (work arrays): only plain bytes, only in `refine_cells`'s written regions
+      Hybrid.Footprint.AgreesB m (cellsLocs L n) m' := by
   intro st'
   have hn := hok.nlt
   have hMl := hok.Mlt
@@ -655,7 +658,8 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
     ⟨⟨_, cnt'⟩, ⟨_, wp'⟩, ⟨_, bkt'⟩, fun i hi => hacc _ _ _ (hC i hi), ⟨_, posp'⟩⟩,
     ⟨⟨_, cnt', IntArr.ints _, hlist.congr_node fun j _ h1 h2 => ?_⟩, ⟨_, posp', pospOk_of_pospI hpos⟩,
       hcap⟩,
-    by rw [lh, hcorr.hint], by rw [lm, hcorr.maxpos], hu, hk⟩
+    by rw [lh, hcorr.hint], by rw [lm, hcorr.maxpos], hu, hk,
+    Alloc.agreesB_of_writeAll written hsame⟩
   exact Mem.frameN hok hm hu (hk _) (hk _) (hk _)
     (lab'.congr fun i hi => by rw [hcorr.lab i hi]; rfl)
     (ptn'.congr fun i hi => by rw [hcorr.ptn i hi]; rfl)
@@ -786,7 +790,9 @@ theorem wp_cellsCall
     {st0 : RefineSt n} (ht : Tmp le L st0)
     (hQ : ∀ le' m', Done le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) → Plain n L m' →
       CntList L m' (refineNontrivial ctx L.level split1 split2 st) →
-      Unch m m' L.writesN → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
+      Unch m m' L.writesN → Alloc.KeepA m m' →
+      -- frame (work arrays)
+      Hybrid.Footprint.AgreesB m (cellsLocs L n) m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine cellsCall Q empty_env le m := by
   have hpre := pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hL hP hPo
   obtain ⟨ins, hread, -⟩ := readAll_cells (st := st) hok hm hc hW hB hS
@@ -804,7 +810,7 @@ theorem wp_cellsCall
     rfl
   · simp [Genv.find_funct, funct_refineCells]
   rintro t v m' ⟨rfl, hcert⟩
-  obtain ⟨rfl, ⟨aw', hm'⟩, hi', hpl', hcl', lh, lm, hu, hk⟩ :=
+  obtain ⟨rfl, ⟨aw', hm'⟩, hi', hpl', hcl', lh, lm, hu, hk, hag⟩ :=
     post_cells hR hBd hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL hP hPo hcap
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
@@ -817,7 +823,7 @@ theorem wp_cellsCall
   wp_step; wp_step
   apply wp_set_eval
   rw [eval_field_int field_maxpos (by decide) lm]
-  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hpl' hcl' hu hk
+  refine hQ _ m' ⟨aw', hm', ?_, hi'⟩ hpl' hcl' hu hk hag
   refine ht.update (fun x hx => ?_) (by
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
     (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
@@ -872,7 +878,7 @@ theorem wp_activeCall
     (hc.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))) (hW.unch hu5 aW) (hB.unch hu5 aB)
     (hS.unch hu5 aS) (hC.unch hu5 aN) (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5 hL
     (hP.unch hu5 aB) hPo hcap (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
-  intro le' m' hD hpl hcl hu hk
+  intro le' m' hD hpl hcl hu hk _
   exact hQ le' m' hD hpl hcl ((hu5.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inl hz)))))).trans hu)
     (hk5.trans hk)
 
