@@ -1,0 +1,428 @@
+=== HANDOFF spSg (isautom_sg / updatecan_sg / testcanlab_sg), 2026-12-13 ===
+Worktree: /local/home/kmorrsn/nauty-verified.worktrees/opt-track4 (branch opt/track4), nothing committed.
+Scratch: ~/track4-scratch/spSg (lake project; chk.sh <File.lean> = lake env lean, errors grepped
+into chk_<File>.log; build oleans with `lake build Track4.Sp.Fn.<Mod>` there).
+All files in proof/Track4/Sp/Fn/, namespace Track4.Sp.Fn.IsautomSg, `attribute [local instance]
+chunk053_layout`. Import chain: Base <- Seg <- Loop <- Row <- Mark. All five build, 0 sorry, oleans
+built, axioms = propext, Classical.choice, Quot.sound. Listed in lead/sparse/ready.log.
+
+DONE (chunk053 = isautom_sg, directive indices; labels count as one kstep):
+ Base: frame model. BodyMem r vs ra X = Owned 24 (r-152) * Owned 8 (r-128) * 15 slots at r-120 *
+   RetCell * X; IsoX G sg L pp perm b MK ST Z (v,d,e cells, perm, marks MK, stamp ST, nausparseR, SgS, Z);
+   load/store lemmas (v/d/e/p/mk/st/ns load, mk_store, st_store, ns_store, slot_load/store, call_mem).
+ Seg: pro1_spec (0->11), pro2_spec (11: K34 / K20 realloc / KF free), za_spec (20 -> ZCall stop at
+   zalloc), fcall_spec (143 -> FCall stop), fb_spec (back from free at 147 -> za_spec), zb_spec (back from
+   zalloc at 26; alloc_error at 30/154 discharged with rax=p>0 via beq_zero_ofNat), exit0/exit1 (93/113),
+   HRegs/MOk/RowsOk/XF/LOk/Head defs.
+ Loop: setup_spec (34 -> Head 0; jle at 36 discharged by n>0).
+ Row: Fin0 := IsoDone t XF ra (isautom (.ofGraph G) perm); st90_spec (90), e150_spec (150, deg mismatch),
+   e109_spec (109, return 1), head_spec (50: Kn Nxt / K64 At64 / K122 At122 / Fin0), next_spec (105:
+   Head (c+1) or return 1 via isautom_rows), res_false, deg_le (degree <= n, copied from Clight Graph.lean),
+   RowR/RowF/At64/At122 defs.
+ Mark: MarkInv/MR/MarkL/ChkL, e103_spec, m64_spec, mark_step, chk_step, mark_loop, chk_loop,
+   tail_spec (At64 c st -> Eventually Q st, given hQ (Fin0 -> Q) and Kn (Nxt c -> ...)),
+   rowok_of_chk / not_rowok (RowOk from the marks).
+
+REMAINING for sparse_isautom_sg_spec (file IsautomSg.lean or more IsautomSg*.lean):
+ 1. memset path: At122 c (index 122) -> 123 cmpq $0,slot1 (vs 1 = cap >= n > 0, so je 139 is
+    unreachable: discharge with LOk.s1, LOk.ncap, LOk.n0) -> 125 rdx=slot2 (=2cap), xor esi, spill
+    r11,rcx,r10,r9,r8 to slots 7,6,5,4,3 -> call memset at 132 (stop: pc = addrOf 133 + -33517, CallMem
+    (addrOf 133)). Back segment from 133: reload r8,r9,r10,rcx (slots 3..6), rdi=rax (memset returns d),
+    r11 (slot 7), 140 edx=1, 141 jmp 64 -> At64 c with stn=1, marks = 0 (CellsAt 2 mp 0s cap, from
+    memset's Eq (replicate (2cap) 0).At mp via CellsAt.zeros). Note: rsi is zeroed here, harmless (At64 needs
+    no sil flag; r13b=1 is callee-saved).
+ 2. rows loop at chunk level: Head c -> Eventually (Fin0 OR memset-stop at row c' >= c), strong induction
+    on n-c, using head_spec + tail_spec + next_spec. Post-memset resume: back segment -> tail_spec ->
+    Next c -> Head (c+1) -> ... gives stops at rows > c (measure n - c).
+ 3. Proc level (pattern: dense Fn/Isautom.lean loop_dense + chunk044_entry/back + call_step1):
+    chunk053_eventually' / chunk053_addrOf' exist in Sparse/Chunks.lean. Callees: sparse_free_spec,
+    sparse_memset_spec (Sp/Fn/Memset.lean), nauty_zalloc (Sp/Fn/Calloc.lean, still written against Heap at
+    the dense arena, spPort was mid-edit; needs a HeapS version or a Heap<->HeapS bridge, plus HeapS.absorb
+    for the new block). The free -> zalloc -> zb_spec chain happens at most once (prologue).
+ 4. Entry/exit conversion: NausparseAt snSz sn (exists b) and SgAt -> IsoX with
+    MK = MarksAt vmark1 cells (CellsAt 2 ... cap) and ST = stamp cell; after realloc
+    b' = setF (setF b .vmark1Sz n) .vmark1 p. The end: XF -> NausparseAt/SgAt/perm cells again, eax =
+    isautom. Contract IsautomSgC unchanged so far.
+ Then UpdatecanSgC (chunk048, 0x409200) and TestcanlabSgC (chunk054, 0x409ca0): NOT STARTED.
+
+Unreached-branch sites so far: alloc_error (idx 30 -> 154): zb_spec, rax = p > 0 (beq_zero_ofNat);
+ jle at 36 (n <= 0): setup_spec, n > 0; digraph: r15b = 0 (HRegs.r15/RowR.r15), so the `or r13b,r15b`
+ at 54 is just r13b; memset skip at 124 (cap = 0): still to do, cap >= n > 0.
+Contract/shared-predicate changes: none.
+Tactics tips: kstep at a jcc times out (whnf) unless the flag is a literal: prove (v == 0) = decide P,
+ clear_value v, `simp (config := {zetaDelta := true}) only [hz]` (status is a let), by_cases P, simp,
+ then kstep 1; simp only [ite_true/ite_false]. Don't have hypotheses about s.regs.* in context that kstep
+ might rewrite with before a jcc (caused timeouts). Normalize sign-extended loads in the goal with
+ `simp only [sx4 ...]` before the next memory access, or kstep's address search times out in grind.
+
+=== HANDOFF spSgB (continuing spSg), 2026-12-13 ===
+DONE: isautom_sg fully proved. `Track4.Sp.Fn.IsautomSg.sparse_isautom_sg_spec : IsautomSgC (Int64.ofInt isautomSgA) G sg L pp perm M snSz sn R ra`
+ (contract unchanged). Axioms: propext, Classical.choice, Quot.sound. All built as oleans in ~/track4-scratch/spSg, listed in ready.log.
+ New files (proof/Track4/Sp/Fn/, namespace Track4.Sp.Fn.IsautomSg), import chain Mark <- Ms <- Rows <- Conv <- IsautomSg:
+  IsautomSgMs.lean: CS/Spill/MsCall; ms_call_spec (At122 -> MsCall: je at 124 discharged, cap >= n > 0); ms_back_spec (133 -> At64, stamp 1, marks 0).
+  IsautomSgRows.lean: seg53 (chunk segment -> process), ev_mono, ms_entry (memset target), ms_pre/ms_post (memset frame),
+    RowStop/RowStop2, kn_spec, row_chunk, row_back, rows_proc (strong induction on n - c, memset via sparse_memset_spec).
+  IsautomSgConv.lean: sgAt_fun, nsAt_fun, marks_fun, open_pre (contract memory -> IsoX with Z = Oth b * (HeapS * R)), close_post (XF -> contract memory).
+  IsautomSg.lean: free_entry/zalloc_entry/entry53, res24, heap_eq', oth_set, free_pre/free_post, za_pre/za_post (old vmark1 block absorbed by Sp.Heap.absorb),
+    fin_proc, zcall_proc (zalloc -> zb_spec -> setup_spec -> rows_proc), sparse_isautom_sg_spec.
+ Unreached branches of isautom_sg: alloc_error (30->154): zb_spec (zalloc gives p > 0); n <= 0 jle (36): setup_spec (n > 0);
+  memset skip je (124): ms_call_spec (vmark1_sz >= n > 0); digraph or-flag at 54: r15b = 0 (HRegs/RowR).
+ Uncommitted edit by spSg in IsautomSgRow.lean (val0 bounds in At64/At122) is required by Mark/Ms (already in ready.log).
+
+NOT STARTED: updatecan_sg (chunk048, 0x409200, 537 bytes) -> UpdatecanSgC; testcanlab_sg left to another agent.
+ Plan for updatecan_sg (C: nausparse.c updatecan_sg; Clight decomposition NautyVerified/Proofs/Sparse/Updatecan/{Row,Rows,Copy}.lean):
+  - Same frame style as isautom (6 pushes + sub $0x48 = 152 bytes, slots at r-120: 0 g->v, 1 g->d, 2 g->e, 3 c->d, 4 c->e, 5..7 spills around calls).
+    Copy IsautomSgBase's Fr/BodyMem/CallMem/slot_load/slot_store pattern (new namespace, e.g. Track4.Sp.Fn.UpdatecanSg).
+  - Prologue 0x409200..0x409263: r8=g, r15=canong, rbx=lab, edx=samerows, rcx=rbp=n (movslq r9d), r12=g->w (=0 by SgAt: cell 8 (sg+40) 0),
+    r13=c->v, r14=c->d, slots 0..4 = g->v,g->d,g->e,c->e,c->w? (check: 0x18(%rsp)=c->e(0x20), 0x20(%rsp)=c->w(0x28)).
+  - work1 realloc (DYNALLOC1 work1, n ints) at 0x409263..0x4092ab exactly like isautom's vmark1: jbe if n <= work1_sz; free at 0x4093d5 (then jmp 0x40926c),
+    nauty_zalloc(4n) at 0x40928f, alloc_error at 0x40940f unreachable (p > 0). Reuse zcall/free proc pattern of IsautomSg.lean (za_pre/za_post, free_pre/free_post).
+    Old work1 is a DynBlock 4 (in NausparseAt): absorb it into Sp.Heap; new block p becomes DynBlock 4 n p (Owned via CellsAt.owned_sep).
+  - 0x4092ac: c->nde = g->nde, c->nv = n; jle n<=0 at 0x4092bb unreachable (NM.n0). invlab loop 0x4092d0: work1[lab[i]] = i for i < n (LabOk).
+  - samerows == 0 -> 0x40938e (k=0, i=0); else k = c->v[sr-1] + c->d[sr-1] (= baseRows R sr; CanonRowsI.v/.d at sr-1), i = sr;
+    samerows == n -> exit (cmp %edx,%ebp; jle 0x40937f).
+  - Row loop head 0x409300: c->v[i] = k, c->d[i] = g->d[lab[i]], src = g->v[lab[i]]; r12 (w) == 0 -> 0x4093a0 (unweighted copy loop 0x4093c0:
+    c->e[k+j] = work1[g->e[src+j]]); the weighted branch 0x409332..0x409370 is unreached (w = NULL from SgAt), discharge with r12 = 0.
+    d == 0 skips (je 0x409376). Then k += d, i++, cmp/jg 0x409300.
+  - Model: Rows.updatecan_rows (NautyVerified/Proofs/Sparse/Updatecan/Rows.lean; not importable - copy statement+proof; its `start` = SparseDispatch.startRows,
+    `base` = baseRows) gives offsets/neighbours of updatecan; CanonSgAt post needs CanonRowsI R' n (deg, small, mono from LabOk + Fits).
+
+=== HANDOFF spSgC (continuing spSgB: updatecan_sg), 2026-12-13 ===
+Scratch ~/track4-scratch/spSg (chk.sh <File.lean>; scripts/idx.py chunk048 409200 <Sparse/Code06.lean> prints
+directive index -> address; ax/AxU.lean = axiom check). Contracts unchanged. All files below build as oleans,
+0 sorry, axioms propext/Classical.choice/Quot.sound, listed in lead/sparse/ready.log.
+Namespace Track4.Sp.Fn.UpdatecanSg; `attribute [local instance] chunk048_layout`; reuses IsautomSg's frame
+(BodyMem/CallMem/Fr/slot_load/slot_store/call_mem/cret_load/SgS/VC/DC/EC, saddr macro, be_cond', beq_zero_ofNat,
+sx4, mulc, sub64_beq_zero, deg_le, off_deg (IsautomSgMark), nbr_lt) via `open Track4.Sp.Fn.IsautomSg (...)`
+(do NOT open SavedOk unqualified: clashes with NautyState.SavedOk; write IsautomSg.SavedOk).
+Import chain: Model ; IsautomSg + Model <- Base <- Pro <- Alloc <- Inv.
+ UpdatecanSgModel.lean (pure): upd_rows (= Clight updatecan_rows with startRows/baseRows + sizes), row_of,
+   upd_canon: machine facts (rows < sr kept: vv/dv = vv0/dv0, ev = ev0 below baseRows R sr; row sr+k at
+   S k := startRows g lab sr (baseRows R sr) k: vv = S k, dv = g.degree lab[sr+k], ev (S k + j) = inverse[g.neighbor
+   (g.offsets[lab[sr+k]] + j)]) + CanonRowsI R sr vv0 dv0 ev0 + Fits -> CanonRowsI (updatecan ..) n vv dv ev
+   ∧ offsets.size = n+1 ∧ neighbors.size = R.neighbors.size. (hdeg arg: use deg_le; hlsz: LabOk.size.)
+ UpdatecanSgBase.lean: CS c cl nde nv lens (store struct), UX G sg L c cl pl lab nde nv lens vv dv ev W b Z
+   = VC ⋆ DC ⋆ EC ⋆ SgS ⋆ CS ⋆ cl.v cells vv n ⋆ cl.d cells dv n ⋆ cl.e cells ev G.neighbors.size ⋆ lab cells ⋆ W ⋆
+   nausparseR.At b ⋆ Z. Loads gv/gd/ge/lab/cv/cd/w_load, ns_load', sg{v,d,e,w,n}_load', cs{v,d,e,w}_load;
+   stores cv/cd/ce/w_store, ns_store', nde_store, nv_store. (Pattern: unfold UX; simp only [sep_comm_l _ A _].)
+ UpdatecanSgPro.lean: P13, pro1_spec (0 -> 13), slot_store', SlOk (saved regs + slots 0..4 = L.v,L.d,L.e,cl.e,0),
+   UR (regs at 26), pro2_spec (13 -> continuation K giving three branches: idx 44 if n <= work1_sz,
+   31 if work1_sz = 0 < n, 137 if 0 < work1_sz < n).
+ UpdatecanSgAlloc.lean: W4/slot_store4/slot_lo4/slot_load4 (gcc spills 32-bit edx into 8-byte slots 6/7),
+   U31 (regs at 31 and 44; UR.u31), ZRg (callee-saved across calls), store_eq, setW_toInt, zext32, toInt_bv64,
+   ZCall/za_spec (31 -> call nauty_zalloc at 37, target addrOf 38 + -29214, rdi = 4n, work1_sz := n),
+   zb_spec (38 -> 44; work1 := p; alloc_error je at 43 discharged by p > 0),
+   FCall/fcall_spec (137 -> call free at 142, target addrOf 143 + -30079), fb_spec (143 -> 146 jmp 31 -> za_spec).
+ UpdatecanSgInv.lean: IR, InvAt i (pc idx 53 = label L4092d0), InvDone (idx 59), s44_spec (44 -> InvAt 0:
+   c->nv = n, c->nde = nde; jle n<=0 at 49 discharged by n > 0; needs nde < 2^40 from SgBounds.ndeLt),
+   inv_step, inv_loop (work1[lab[i]] = i; injectivity via NautyVerified.Spec.surj_inj).
+   NB labels are directives: kstep 1 on a label index executes only the label.
+
+REMAINING for sparse_updatecan_sg_spec (chunk048 indices; see scripts/idx.py output):
+ a. Dispatch (InvDone at 59): 59 test edx; 60 je 115 (sr = 0: 116/117 xor r15d,r10d; 118 jmp 68).
+    61 label; 62 r10 = movslq edx; 63 rdi = work1 (rip, addrOf 64 = 0x4092f2); 64 r15 = movslq c->d[sr-1]
+    (disp -4 off r14 + r10*4); 65 r15 += c->v[sr-1] (disp -8 off r13 + r10*8) = baseRows R sr (CanonRowsI v,d,mono);
+    66 cmp %edx,%ebp; 67 jle 106 (sr = n: exit with no rows written).
+ b. Row head RowAt i k (idx 68 = label L409300), regs: df,rsp,rbx=pl,rbp=n,r12=0,r13=cl.v,r14=cl.d,rdi=p(work1),
+    r10=i, r15=k=S(i-sr); W = CellsAt 4 p w cap with ∀ x<n, w x = (inverse n lab)[x]! (from InvDone + inverse_get
+    + LabOk.surj); vv/dv/ev invariants as in upd_canon's hypotheses for k < i - sr.
+    69 rax=sx lab[i]; 70 rdx=slot1; 71 c->v[i] = r15 (8B); 72 rsi=slot0; 73 rdx = sx g->d[lab i]; 74 c->d[i]=edx;
+    75 rax = sx lab[i]; 76 rsi = g->v[lab i] (8B); 77 test r12; 78 je 120 -- ALWAYS taken (r12 = g->w = 0, SgAt cell
+    sg+40 = 0): the weighted copy 79..99 is unreachable, discharge with r12 = 0.
+    120 label; 121 test rdx; 122 je 102 (degree 0); 123 rax=slot2; 124 lea r8=(rax,rsi,4); 125 rax=slot3;
+    126 lea rsi=(rax,r15,4); 127 xor eax; 128 nop; copy loop head 129 (label): 130 rcx = sx (r8,rax,4) [g->e];
+    131 ecx = (rdi,rcx,4) [work1]; 132 (rsi,rax,4) = ecx [c->e[k+j]]; 133 rax++; 134 cmp rdx,rax; 135 jne 129;
+    136 jmp 100 (label); 101 r15 += rax; 102 label; 103 r10++; 104 cmp %r10d,%ebp; 105 jg 68 (i+1 < n) else 106.
+    Bounds: g->e index off+j < nde by Hex.SparseGraph.offset_mono/offset_last + off_deg; c->e index k+j < nde from
+    Fits (S(n-sr) <= Rw.neighbors.size = G.neighbors.size) and start_mono'; neighbor < n by nbr_lt.
+ c. Exit (106 label, 107 add rsp, 108..113 pops, 114 ret): copy IsautomSgSeg.exit0_spec without the eax line.
+ d. Proc level (pattern IsautomSg.lean): seg48 (lift via chunk048_eventually'), entry48
+    (Int64.ofInt updatecanSgA = chunk048.addrOf 0), zalloc_entry (addrOf 38 + -29214 = sparseNautyZalloc, chunk017),
+    free_entry (addrOf 143 + -30079 = sparseFree, chunk008); free via sparse_free_spec (frame), zalloc via
+    sparse_nauty_zalloc_cells 4 n: pass the old work1 DynBlock out of UX with the frame and absorb it into Heap after
+    (Sp.Heap.absorb, cf IsautomSg.za_pre/za_post; W := emp during the call, then CellsAt 4 p 0s n).
+    No-realloc path: W = DynBlock 4 cap p -> CellsAt 4 via CellsAt.of_owned (cap >= n > 0 so 0 <= p, p+4cap <= 2^47).
+ e. Conv: contract memory -> UX (cf IsautomSgConv.open_pre: NausparseAt opened, work1 DynBlock as W, rest of b in
+    Oth-like Z with HeapS ⋆ R; CanonSgAt c cl Rw sr opened to CS + cells + CanonRowsI/sizes/SgBounds); post: re-close
+    with setF b .work1Sz/.work1 updated (DynBlock 4 n p from CellsAt.owned), CanonSgAt c cl (updatecan ..) n via
+    upd_canon (nde/nv existential). SgBounds c cl n R'.neighbors.size from the old one + sizes equality.
+ Unreached-branch ledger for updatecan_sg: alloc_error (43 -> 151): zb_spec (zalloc p > 0);
+  n <= 0 jle (49 -> 147): s44_spec (n > 0); weighted copy (78 not taken -> 79..99): TODO row lemma, r12 = g->w = 0.
+ Then TestcanlabSgC (chunk054, 0x409ca0): NOT STARTED.
+ UPDATE spSgC: item c DONE: UpdatecanSgExit.lean (imports Alloc): UpdDone t X ra st := pc = ra ∧ SysV.Ret 152 X ra t;
+  exit_spec (SavedOk t vs, rsp = r-120, df, BodyMem r vs ra X) at idx 106 -> UpdDone. Built, axioms clean, in ready.log.
+  Next agent: start at item a/b (new file UpdatecanSgRow.lean importing Inv + Exit), then d/e (UpdatecanSg.lean).
+
+=== HANDOFF spSgD (continuing spSgC: updatecan_sg), 2026-12-13 ===
+DONE: updatecan_sg fully proved, contract unchanged.
+ `Track4.Sp.Fn.UpdatecanSg.sparse_updatecan_sg_spec : UpdatecanSgC (Int64.ofInt updatecanSgA) G sg L Rw c cl lab pl sr M snSz sn R ra`
+ axioms propext, Classical.choice, Quot.sound (~/track4-scratch/spSg/ax/AxU2.lean). All oleans built in ~/track4-scratch/spSg; in ready.log.
+ New files (proof/Track4/Sp/Fn/), import chain Inv+Exit <- Disp <- Row <- Conv <- UpdatecanSg:
+  UpdatecanSgDisp.lean: u_jge/u_jle (32-bit signed cmp flags), beq32_ofNat, addr_mc/addr_m4/addr_m8 (negative-displacement
+    addresses, algebraic proofs: omega on 2^64 mods hit kernel deep recursion), SS/DG/NB abbrevs (startRows / degree / relabelled nbr),
+    RowInv (machine arrays after j rewritten rows; fields match upd_canon's hypotheses), RR (regs at row head), RM, RowAt, RowEnd,
+    disp_spec (idx 59: sr=0 -> RowAt 0; sr>0: k = c->d[sr-1]+c->v[sr-1] = baseRows; sr=n -> RowEnd), RowInv.ev_upd/vd_upd/succ, ss_*.
+  UpdatecanSgRow.lean: off_le, H120/head_spec (idx 68..78; weighted branch 79..99 unreachable: je at 78 taken since r12 = 0),
+    CopyAt/TailAt/C100, h120_spec (deg 0 -> tail), copy_step/copy_loop (idx 129..136), c100_spec, u_jg, tail_spec (idx 102..105),
+    row_one, row_loop, XU, rows_exit (InvDone at 59 -> exit_spec -> UpdDone, with work1[x] = inverse[x] from inverse_get).
+  UpdatecanSgConv.lean: OthU (statics minus work1 block), othU_set, nsAt_funU, dyn_fun, canon_fun, open_pre (contract mem -> UX with
+    W = Owned(4 cap) work1, Z = OthU b * (HeapS * R)), close_post (UX with CellsAt work1 -> contract mem, store at U).
+  UpdatecanSg.lean: free_entry48/zalloc_entry48/entry48, seg48, ev48, ux_split/ux_cells, free_pre48/post48, za_pre48/post48
+    (old work1 block absorbed into Sp.Heap), Done48, from44 (s44 -> inv_loop -> rows_exit), fin48 (upd_canon + close_post),
+    zcall48, sparse_updatecan_sg_spec.
+ Unreached branches of updatecan_sg: alloc_error (43 -> 151): zb_spec (p > 0); n <= 0 jle (49 -> 147): s44_spec (n > 0);
+  weighted copy (78 not taken -> 79..99): head_spec (r12 = g->w = 0 from SgAt cell sg+40).
+ Tips: `kstep 1` on a label only steps the label; stores need an Eq frame (load lemma) for h_mem, then generalize the storeInt and
+  use store_eq + *_store; `simp only [h0]` with an abbrev-valued hypothesis can rewrite the post too -- use decide_eq_true h instead;
+  omega sees abbrevs (DG/SS) and their unfoldings as different atoms -- `simp only [DG, SS] at ...` first.
+
+NOT STARTED: testcanlab_sg (chunk054, 0x409ca0, ~0x300 bytes) -> TestcanlabSgC. Structure from sparse.dis: two DYNALLOC1s
+ (work1 at 0x409ce0.., work2 at 0x409d22..; each: jbe skip / free+jmp back / nauty_zalloc / je alloc_error), PREPAREMARKS-like
+ vmark reset with memset at 0x409ede (cf IsautomSgMs), INVLAB loop 0x409d90, row loop 0x409dd0..0x409e94 with mark/compare
+ inner loops 0x409e28/0x409e50/0x409e60, three ret sites (0x409ebc, 0x409f43, 0x409f83) for result -1/0/1, a final comparison
+ loop 0x409f18..0x409f6e. Model: Proofs.Sparse.Testcanlab.Rows (importable). Reuse UpdatecanSg Base/Pro/Alloc patterns.
+
+=== HANDOFF spSgE (testcanlab_sg, chunk054 at 0x409ca0), 2026-12-13 ===
+Scratch ~/track4-scratch/spSg (chk.sh <File.lean>; t/idx54.txt = directive index -> address for chunk054;
+NB in idx54.txt a `jmp X` directive prints as its target label name, e.g. 108 "L409e60" at 0x409e46 is the jmp).
+Contracts / shared Lib predicates: unchanged. No edits to UpdatecanSg*/IsautomSg* files.
+Namespace Track4.Sp.Fn.TestcanlabSg, `attribute [local instance] chunk054_layout`. Import chain
+ UpdatecanSg <- Base <- Exit <- Pro <- Alloc ; Model (pure, imports only SparseDispatch + Testcanlab.Rows).
+All five build with no sorry, listed in ready.log; oleans built for Base/Model/Exit/Pro (Alloc olean build
+started, log bE4.log).
+ TestcanlabSgBase.lean: OWN frame (isautom's is 15 cells; this one is 6 pushes + sub $0x68):
+   Fr/BodyMem/CallMem with CellsAt 8 (r-152) vs 19, callee cell r-160, Owned 24 (r-184); reserve184,
+   entry_mem/ret_mem (Reserve 184), slot_load/slot_store, 32-bit halves: hi4 u, W4H v u (high half
+   overwritten), lo_W4H/hi_W4H/lo_W4/hi_W4, slot_split, slot_lo4/slot_hi4 (take a bytes equation),
+   slot_store4 (low half -> UpdatecanSg.W4), slot_store4h (high half -> W4H), ret_load/cret_load/rest_load/
+   rest_store/call_mem/callmem_body/body_mono. Memory TX G sg L c cl pl lab nde nv lens vv dv ev W MK ST PS b Z
+   (graph VC/DC/EC/SgS, UpdatecanSg.CS store struct, cl.v/cl.d/cl.e cells (ce size G.neighbors.size), lab,
+   W = work1, MK = marks, ST = stamp cell, PS = *samerows cell, nausparseR.At b, Z). Loads gv/gd/ge/lab/cv/cd/
+   ce/w/mk/st/ns/sgv/sgd/sge/csv/csd/cse_load; stores w/mk/st/ps/ns_store.
+   Frame slot map: 0 g->v, 1 g->d, 2 c->v, 3 c->d, 4 hi = i (0x24), 5 n (0x28), 6 vmark1_sz (0x30),
+   7 r10 / 8 r9 spills (0x38/0x40), 9 lo = r8d spill (0x48), 9 hi = n (0x4c), 10 2*cap (0x50), 11 psr (0x58),
+   13..18 saved rbx,rbp,r12,r13,r14,r15.
+ TestcanlabSgModel.lean (pure): scan_first / scan_all (Scan -> result), MarkP (mark pass invariant) +
+   markP_nil/markP_step, UnP (candidate pass = unmark fold) + unP_nil/unP_marked/unP_unmarked, unmark_snd_le,
+   row_none/row_lt/row_gt/row_deg (machine facts -> rowCode), stored_eq/candidate_eq/range'_map_succ.
+   Final assembly: testcanlab_rows (Rows.lean) gives Scan; hR there from CanonRowsI.small/mono with
+   baseRows Rw n = Rw.offsets[n]! (n > 0).
+ TestcanlabSgExit.lean: SavedOk (slots 13..18), slots_regs, savedOk_upd (i < 13), TDone t X ra res st
+   (pc = ra, SysV.Ret 184 X ra t, eax = BitVec.ofInt 32 res); exit0_spec (idx 141, eax 0), exit1_spec (185, 1),
+   exitm_spec (209, -1); all need rsp = r-152, df, BodyMem.
+ TestcanlabSgPro.lean: P9, pro1_spec (0 -> 9: pushes, r13 = pl, r12 = n, sub), taddr macro (saddr + dsp36..88),
+   slot_store', slot_hiF, SlT (SavedOk; s0..s3 = L.v,L.d,cl.v,cl.d; s9 : hi4 (vs 9) = toBytes 4 n; s11 = psr),
+   TR (df, rsp=r-152, r12=n, r13=pl, r14=L.e, r15=cl.e), pro2_spec (9 -> K: idx 33 if n <= work1_sz,
+   26 if work1_sz = 0 < n, 194 if 0 < work1_sz < n).
+ TestcanlabSgAlloc.lean: toI64, toInt_ofInt64, ZT (callee-saved, rsp = r-d), TR.zt/ZT.tr; work1:
+   ZCall1/za1_spec (26 -> call zalloc at 29, target addrOf 30 + -31906, rdi = 4n, work1_sz := n),
+   zb1_spec (30 -> 33, work1 := p; je alloc_error at 32 not taken, p > 0), FCall1/f1_spec (194 -> call free,
+   target addrOf 197 + -32992, rdi = work1), fb1_spec (197 jmp -> za1). vmark1 (preparemarks1 inlined):
+   vm_spec (33: slot6 := vmark1_sz, rdi = vmark1; K: 51 if n <= cap, 41 if cap = 0 < n, 218 if 0 < cap < n),
+   ZCall2/za2_spec (41 -> call zalloc at 44, target addrOf 45 + -31971, rdi = 2n, vmark1_sz := n),
+   zb2_spec (45 -> 51: vmark1 := p, je at 47 not taken, slot6 := n, ST := cell 2 vmark1ValA 32000),
+   FCall2/f2_spec (218 -> call free(vmark1), target addrOf 220 + -33049; needs rdi = vmark1 from vm_spec),
+   fb2_spec (220 jmp -> za2). No frame spills around these calls (all live regs callee-saved).
+
+REMAINING for sparse_testcanlab_sg_spec (chunk054 indices; full listing in t/idx54.txt):
+ a. 51..73 setup (new file TestcanlabSgInv.lean): 52 ecx = slot9 hi (n) [slot_hi4 with SlT.s9]; 53 test;
+    54 jle 137 UNREACHABLE (n > 0); 55 rbx = work1 (rip); 56 eax = 0; inv loop 58..63 (59 rdx = sx lab[rax];
+    60 work1[rdx] = eax (4B); 61 rax++; 62 cmp rax,r12; 63 jne 58) -- copy UpdatecanSgInv.inv_step/inv_loop
+    (W = CellsAt 4 p w cap1, cap1 >= n); 64 rax = slot6 (cap); 65 slot5 := r12 (n); 66 ebp = 0; 67 edx = 0;
+    68 rdi = vmark1 (rip); 69 ecx = movzwl vmark1_val (16-bit load of ST); 70 rax += rax; 71 r12d = slot9 hi;
+    72 slot10 := 2cap; 73 nop -> row head 74.
+ b. Row head RowAt i (idx 74 label L409dd0). Invariant: rbp = i, dl = (if i = 0 then 0 else 1), ecx = sv
+    (1 <= sv <= 32000, zero-extended), rdi = vmark1 p, rbx = work1, r12 = n (32-bit), r13 = pl, r14 = L.e,
+    r15 = cl.e; slots as SlT plus 5 = n, 6 = cap, 10 = 2cap; MK = CellsAt 2 p mk cap with 0 <= mk x <= sv
+    for x < cap, cap >= n; ST = cell 2 vmark1ValA v0 with (i = 0 -> v0 = sv) [gcc keeps the stamp in cx, writes
+    it back only at 136/170/201, the last only if dl]; W cells w x = inverse[x] for x < n; forall i' < i,
+    rowCode i' = none. 75..84 loads (slot4 hi := ebp via slot_store4h; r10 = cv[i] = Rw.offsets[i];
+    r8 = sx cd[i] = Rw.degree i; r9 = v[lab i]; eax = d[lab i]); 85 cmp eax,r8d; 86 jne 198 (degree mismatch).
+ c. 198..207: test dl / je 202 / 201 store cx to vmark1_val; 203..205 *psr = slot4 hi (i); 206 cmp eax,r8d;
+    207 jge 184 -> exit1 (Rw.degree i > g.degree), else 208 -> exitm. rowCode via row_deg; result via scan_first.
+ d. 87 cmp $0x7cff,%cx; 88 jg 151 (sv >= 32000 -> memset path) else 89 ecx += 1. Memset path 151..166:
+    152 cmpq $0,slot6; 153 je 164 UNREACHABLE (cap >= n > 0); 154 rdx = slot10; 155 esi = 0; 156 slot9 lo := r8d
+    (slot_store4; keeps hi = n by hi_W4); 157 slot8 := r9; 158 slot7 := r10; 159 call memset (target
+    0x401950); 160..162 reload (162 movslq slot9 lo); 163 rdi = rax; 165 ecx = 1; 166 jmp 90. Pattern:
+    IsautomSgMs.ms_call_spec/ms_back_spec + IsautomSgRows.ms_pre/ms_post (sparse_memset_spec, CellsAt.zeros).
+ e. 90..103 mark pass: 91 test r8; 92 je 131 (degree 0: row none, next); 93 r11 = r15+4*r10; 94 r10 += r8;
+    95 rax = r11; 96 rsi = r15+4*r10; loop 98..103: rdx = sx ce[..]; rax += 4; mk[rdx] := cx (2B); cmp/jne.
+    Use MarkP with S = (range' vi j).map (Rw.neighbors[.]!) (markP_nil needs old marks < new stamp sv').
+ f. 104..127 candidate pass: 104 rax = r14+4*r9; 105 r9 += r8; 106 r10 = r14+4*r9; 107 r9d = r12d (mina = n);
+    108 jmp 116. Loop 116..127: rdx = sx e[..]; rsi = sx work1[rdx] (= k = inverse[nbr]); rsi = rdi+2k;
+    121 cmp cx,(rsi) (16-bit); 122 jne 110 -> 111 cmp edx,r9d; 112 cmovg (mina := k if mina > k); 113 rax+=4;
+    114 cmp; 115 je 128 else falls to 116. Marked: 123 edx = 0; 124 rax += 4; 125 (rsi) := dx (2B); 126 cmp;
+    127 jne 116. Invariant UnP with B = (range' vli j).map (inverse[g.neighbor .]!), unP_marked/unP_unmarked.
+ g. 128..136: 129 cmp r12d,r9d; 130 jne 167 (mina != n); 131 rbp++; 133 edx = 1; 134 cmp rbp,slot5;
+    135 jne 74 (next row; row_none) else 136 store cx -> vmark1_val; 137..140 *psr = slot9 hi (n); exit0.
+ h. 167..183 final pass: 168 rax = slot11; 169 ebx = slot4 hi (i); 170 vmark1_val := cx; 171 *psr := i;
+    172 eax = 0; loop 174..183: rsi = sx ce[vi+j] (r11 + 4j); 176 cmp cx,mk[rsi]; 177 jne 180; 178 cmp esi,r9d;
+    179 jg 208 (marked and k < mina -> exitm, row_lt); 181 j++; 182 cmp r8,rax; 183 jb 174; fall to 184 -> exit1
+    (row_gt).
+ i. Proc level + conv (cf UpdatecanSg.lean, UpdatecanSgConv.lean, IsautomSg.lean/IsautomSgConv.lean):
+    entry Int64.ofInt testcanlabSgA = chunk054.addrOf 0; zalloc target = sparseNautyZalloc (chunk017),
+    free = sparseFree (chunk008), memset = sparse memset; open NausparseAt (W = work1 DynBlock -> CellsAt,
+    MK/ST from MarksAt vmark1, other statics into Z with HeapS * R), CanonSgAt c cl Rw n -> CS + cells +
+    CanonRowsI Rw n; old work1/vmark1 blocks absorbed into Sp.Heap after realloc (za_pre48/post48 pattern).
+    Post: MarksAt with the final stamp sv (all marks <= sv), cell 4 psr (testcanlab ..).2, eax = .1.
+ Unreached-branch ledger so far: alloc_error (32 -> 221): zb1_spec, p > 0; alloc_error (47 -> 224): zb2_spec,
+  p > 0. Still to discharge: jle at 54 (n <= 0) by n > 0; je at 153 (vmark1_sz = 0) by cap >= n > 0.
+ UPDATE spSgE: Alloc olean built too (all five oleans in ~/track4-scratch/spSg). Next agent: start at item a (TestcanlabSgInv.lean importing Alloc).
+
+=== HANDOFF spSgF (continuing spSgE: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg (chk.sh; t/idx54.txt).
+DONE:
+ TestcanlabSgInv.lean (imports Alloc + Model; olean built, in ready.log):
+  c54a56/c54a69/c54a70; IR (TR + rbx = work1 + rax = i); InvAt/InvDone (index 58/64, ∃ w, ∀ j<i, w lab[j]! = j,
+  memory BodyMem r vs ra (TX ... (CellsAt 4 (ofInt (b .work1)) w cap1) MK ST PS b Z));
+  s51_spec (51 -> InvAt 0; jle at 54 UNREACHABLE discharged by n > 0 via SlT.s9 = n);
+  inv_step / inv_loop (58..63); RR (row-head regs: tr, rbx = pw, rdi = pm, rbp = i,
+  rdx = ofNat (if i = 0 then 0 else 1), rcx = ofNat sv), SlR (SlT + vs5 = n, vs6 = cap, vs10 = 2cap),
+  MkOk cap sv mk (1 <= sv <= 32000, marks in [0, sv]); RowAt i (index 74: ∃ vs sv w mk v0, RR, SlR, MkOk,
+  (i = 0 -> v0 = sv), i < n, w inverse, earlier rows rowCode none, memory with MK = CellsAt 2 pm mk cap,
+  ST = cell 2 vmark1ValA v0, PS generic); s64_spec (InvDone with ST = cell 2 vmark1ValA (v0:Nat), MkOk cap v0 mk,
+  vs 6 = cap -> RowAt 0).
+ TestcanlabSgRow.lean (imports Inv; IN PROGRESS):
+  Fin (TDone with marks MkOk cap sv mk, ST = cell 2 vmark1ValA sv, PS = cell 4 psr (testcanlab ..).2,
+  eax = .1), fin_of (TDone with known result -> Fin), deg_tail (202..: *psr = i, jge -> exit1 / exitm),
+  deg_exit (198: dl test; stores cx iff i != 0; uses scan_first + rowCode unfolding) -- these three
+  checked OK. R87/At87 (index 87 state: r8 = deg, r9 = G.offsets[lab i], r10 = Rw.offsets[i], slot4 hi = i,
+  Rw.degree i = g.degree lab[i]!), zx4, ld8, head_spec (74..86) partially written (ends in a
+  placeholder after the c->v[i] load; first attempt at this lemma was being checked when I stopped).
+  head_spec takes hoff/hgoff (offsets < 2^40) as hypotheses: derive from CanonRowsI/SgBounds at proc level.
+REMAINING: finish head_spec (loads 79..84: r8 = sx cd[i] (hCR.d), rax = sx lab[i], r9 = gv[lab i] (gv_load),
+  rsi = slot1, eax = gd[lab i] (zx4); cmp/jne via sub_beq_zero on ofNat32_of64 forms (see deg_tail's e8/ea trick:
+  flags mention BitVec.ofNat 32 s.regs.r8.toNat, rewrite with ← UInt64.toNat_toBitVec, hr8, ofNat32_of64);
+  mismatch -> deg_exit with PS = cell 4 psr x0; equal -> K At87). Then items d..i of spSgE unchanged
+  (87 stamp test / memset path 151..166, mark pass 90..103, candidate pass 104..127, 128..136 next row/exit0
+  via scan_all, final pass 167..183, proc-level assembly + conv). Unreached: jle 54 DONE (s51_spec);
+  je 153 (vmark1_sz = 0) still to discharge (cap >= n > 0).
+ Tips: TR fields must be re-packed (⟨hR.df, hR.rsp, hR.r12, hR.r13, hR.r14, hR.r15⟩) after a flag-setting step;
+  rw [hR.tr.r12] works where simp [hR.tr.r12] makes no progress (projection of ⟨s,pc⟩.data);
+  each chk of a file with kstep lemmas takes 3-10 min.
+ UPDATE spSgF (final): TestcanlabSgRow.lean now builds with no placeholder (defs Fin/fin_of/deg_tail/deg_exit/R87/At87/zx4/ld8;
+  in ready.log). head_spec was MOVED OUT to ~/track4-scratch/spSg/t/head_spec_draft.lean: that draft (up to the c->v[i] load,
+  then a placeholder) did not finish within 15 min wall-clock (killed, no error output) -- split it into short segments
+  (e.g. 74..78 ending in an explicit state, then 79..84, then 85/86) and avoid `rw [hCR.v i hi] at *` (likely culprit:
+  rewrites inside the hypotheses kstep sees). Next agent: re-add head_spec to Row.lean in pieces.
+
+=== HANDOFF spSgG (continuing spSgF: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg (chk.sh; t/idx54.txt).
+DONE (all in ready.log, oleans built for Row and Stamp):
+ TestcanlabSgRow.lean: def `Fin` RENAMED `TFin` (section TFinS); users updated. Re-logged.
+ TestcanlabSgHead.lean (imports Row): head_c (85/86: cmp/jne -> deg_exit (via hQ : TFin -> Q) or K At87),
+  head_b2 (82..84: r9 = gv[lab i], rsi = slot1, eax = gd[lab i]; calls head_c). Hyps passed explicitly
+  (RR for regs, hrsi/hr10/hr8/hrax, SlR, h4 = slot4 hi, MkOk, ...). head_b1/head_a moved out (see below).
+ TestcanlabSgStamp.lean (imports Row): R90 (TR,rbx,rdi,rbp,rcx=sv,r8,r9,r10), At90 (marks < sv, no v0
+  relation), At151 (At87 data with sv = 32000), s87_spec (87..89: K90 with sv+1 / K151).
+ TestcanlabSgMark.lean (imports Stamp): rw_chain, row_in (off+deg <= baseRows Rw n), RM (TR,rbx,rdi,rbp,
+  rcx=sv,r8=deg,r11=cellAddr 4 cl.e off), At131 (pc 131: row i none, i.e. forall i' < i+1 rowCode none;
+  MkOk cap sv mk), MarkL j (98), At104 (MarkP over (range' off deg).map neighbors), m90_spec (91/92 je ->
+  K131 for deg 0, rowCode_none via candidate_eq; else 93..97 -> MarkL 0), mk_store', mark_step, mark_loop.
+IN PROGRESS / PROBLEM: head_b1 (79..81) and head_a (74..78) text is in ~/track4-scratch/spSg/t/head_rest.lean
+  (also head_spec wrapper). Checking a file containing them used 70 GB RSS and did not finish in 18 min
+  (killed). TestcanlabSgMs.lean (MsCall def, slr_spill, ms_call_spec 151..159) showed the same symptom
+  (18 GB, 14 min, killed) -- both contain a slot STORE (slot_store4h / slot_store4 via generalize + store_eq);
+  head_b2 (loads only) is fine. Bisect files t/TA0..TA2.lean (head_a cut before store / after store kstep /
+  after hm1, ending in a placeholder) -- see their .log for which part blows up.
+ UPDATE spSgG (later): ROOT CAUSE of the hangs found by bisection (t/TB*.lean): a hypothesis
+  `hw : ∀ j < n, w lab[j]! = j` in the context of a `kstep` (memory load) makes the step blow up
+  (20-70 GB). Fix: Stamp.lean now defines `WInv n lab w` (opaque def of that statement); do
+  `replace hw : WInv n lab w := hw` right after destructuring, before any `sym`/kstep (defeq, so it can
+  be passed back where the unfolded form is expected). Use it in every remaining kstep lemma.
+  TestcanlabSgHeadA.lean (imports Head + Stamp): head_b1 (79..81), head_a (74..78), head_spec
+  (RowAt i (PS = cell 4 psr x0) -> Eventually Q, given hQ : TFin -> Q, K : At87 -> ..., hCR, hlab, hn,
+  hoff/hgoff (< 2^40), hS). BUILDS, in ready.log. Oleans built: Row, Head, Stamp, Mark (HeadA not yet).
+  TestcanlabSgMs.lean: MsCall def (pc = addrOf 160 + -34195, ZT 160, rbx/rbp/rdi, rsi low 8 = 0,
+  rdx = 2cap, spills vs 7/8/9, CallMem), slr_spill, ms_call_spec (At151 -> MsCall; je at 153 discharged
+  by vs 6 = cap >= n > 0 via beq_zero_ofNat). Re-checked with the WInv fix: see chk_TestcanlabSgMs.lean.log.
+ REMAINING (design notes):
+  ms_back_spec (160..166): 160 r10 = slot7, 161 r9 = slot8, 162 r8 = movslq slot9 lo (slot_lo4 with
+   toBytes 4 (vs 9) = toBytes 4 deg, sx4), 163 rdi = rax (= vmark1 from memset), 165 ecx = 1, 166 jmp 90 ->
+   At90 with sv = 1, mk = fun _ => 0. Process level as IsautomSgRows.rows_proc: ms_pre/ms_post pattern
+   for TX (CellsAt 2 pm mk cap is MK), sparse_memset_spec, memset entry
+   `chunk054.toExecutable.addrOf 160 + (-34195) = sparseMemset` (cf. IsautomSgRows.ms_entry).
+   Needs hypothesis 2 * cap < 2^64 (or <= ) from proc level.
+  candidate pass (104..127, new file importing Mark): 104 rax = r14+4*r9 (cellAddr 4 L.e goff), 105 r9 +=
+   r8, 106 r10 = r14+4*r9, 107 mov r12d,r9d (r9 = n), 108 jmp 116. Loop CandL j at 116 with UnP n cap
+   (fun k => decide (k ∈ stored Rw i)) mk sv ((range' goff j).map (fun j => (inverse n lab)[g.neighbor j]!))
+   mina (unP_nil from At104's MarkP; stored Rw i is defeq to the range' list). Body: 117 rdx = sx L.e[goff+j]
+   (ge_load, nbr_lt), 118 rsi = sx work1[v] (w_load; w v = inverse[v] from WInv + hlab.surj + inverse_get
+   (Hex Inverse.lean) + NautyVerified.Spec.surj_inj; needs n <= cap1), 119/120 rsi = cellAddr 2 pm k,
+   121 cmp cx,(rsi) = mem - cx (16-bit; write the mirror of IsautomSgMark.cmp16_beq), 122 jne 110.
+   Unmarked 110..115: cmp edx,r9d; cmovg (Kraken: v := if cc then src else dst; .g = !zf && sf == of;
+   combine IsautomSg.sub_beq_zero + UpdatecanSgDisp.u_jge for `decide (k < mina)`), rax += 4, cmp rax,r10,
+   je 128 / fall to 116 (unP_unmarked). Marked 123..127: edx = 0, rax += 4, (rsi) := 0 (mk_store', unP_marked),
+   cmp, jne 116 / fall 128.
+  128..141: cmp r12d,r9d; jne 167 (mina != n) else 131 (At131 with rowCode i = none via row_none).
+   next_spec from At131: rbp++, edx = 1, cmp rbp,slot5 (= n), jne 74 -> RowAt (i+1); else 136 vmark1_val := cx
+   (st_store), 137..140 *psr = slot9 hi (n), exit0_spec -> TFin with scan_all.
+  167..183 final pass then exit1/exitm (row_lt / row_gt, scan_first); r11 = cellAddr 4 cl.e off (RM.r11).
+  Proc-level assembly + conv (UpdatecanSg.lean / UpdatecanSgConv.lean pattern); rows loop measure n - i
+   (IsautomSgRows.rows_proc), RowStop = TFin ∨ RowAt (i+1) ∨ MsCall i.
+  Unreached-branch ledger: jle 54 (s51_spec), je 153 (ms_call_spec, cap >= n > 0), alloc_error 32/47 (Alloc).
+ UPDATE spSgG (final): TestcanlabSgMs.lean BUILDS (earlier hang there was also an unopened `W4`; now
+  `open Track4.Sp.Fn.UpdatecanSg (store_eq setW_toInt W4)`). Logged. Files done this session: Row (rename),
+  Head, HeadA, Stamp, Mark, Ms. Next agent: build oleans for HeadA/Ms (`lake build Track4.Sp.Fn.TestcanlabSgMs`,
+  `...HeadA`), then ms_back_spec, candidate pass, 128..141, final pass, proc level (notes above).
+
+=== HANDOFF spSgH (continuing spSgG: testcanlab_sg, chunk054), 2026-12-13 ===
+Contracts / shared Lib predicates: unchanged. Scratch ~/track4-scratch/spSg. New capped scripts there:
+ chk2.sh <File.lean> [timeout_s]  (lake env lean, ulimit -v 60 GB, timeout; log chk_<File>.log ends "EXIT n")
+ bld.sh <Mod> <log> [vmem_kb]     (lake build Track4.Sp.Fn.<Mod>, timeout 40 min; HeadA/Head needed 150 GB vmem:
+                                   pass 157286400; at 60 GB Head's rebuild died "INTERNAL PANIC: out of memory").
+Oleans built this session: Ms, HeadA (and Head rebuilt), Cand.
+DONE (all logged in ready.log):
+ TestcanlabSgBack.lean (imports Ms): ms_back_spec (160..166 -> At90 with stamp 1, marks fun _ => 0). Takes the
+  post-memset facts explicitly (TR, rbx, rbp, rax = vmark1, SlR, h4, vs 7/8/9 spills, WInv, memory with zero marks).
+ TestcanlabSgNext.lean (imports Mark): c54a137, all_exit (137..: *psr = n, exit0 -> TFin given testcanlab = (0,n)),
+  next_spec (At131 -> RowAt (i+1) [PS = cell 4 psr x0] or, if i+1 = n, vmark1_val := cx, all_exit via scan_all).
+ TestcanlabSgCand.lean (imports Mark): cmp16m_beq (mem - cx), u_jg (jg/cmovg cond = decide (b < a)), winv_get
+  (WInv -> w x = inverse[x]), cmov_val, CandL j (116), At128, c104_spec (104..108 -> CandL 0), cand_step (116..127,
+  both branches: marked -> unP_marked + mk := 0; unmarked -> cmovg + unP_unmarked).
+IN PROGRESS:
+ TestcanlabSgFinal.lean (imports Cand): c54a171, cf_ofNat (jb borrow), At167, FinL i j (174), c128_spec (128..130:
+  At131 via row_none / At167), f167_spec (167..173 -> FinL 0, stores vmark1_val and *psr = i), fin_tail (180..185,
+  exit1 via row_gt), fin_step (174..179, exitm via row_lt), fin_loop, cand_loop. Last check: one error (a redundant
+  `exact` at old line 375, removed); re-check running at handoff time -> see chk_TestcanlabSgFinal.lean.log.
+ TestcanlabSgRows.lean (imports Final, Next, Back, HeadA, Memset, Lift): DRAFT, NEVER CHECKED (needs Final olean:
+  ./bld.sh TestcanlabSgFinal bX.log 157286400; also Next/Back oleans). seg54, ms_entry54 (addrOf 160 + -34195 =
+  sparseMemset), ms_pre54/ms_post54 (TX versions of IsautomSgRows.ms_pre/post), RowStop, structure RowsOk (cap, cap1,
+  2cap < 2^64, CanonRowsI Rw n, sizes, n < 2^30, LabOk, offsets < 2^40 for Rw and G, Scan), from90 (At90 -> TFin or
+  RowAt (i+1)), row_chunk (RowAt i -> RowStop), rows_proc (process level, measure n - i, memset via ProcSpec.call
+  sparse_memset_spec then ms_back_spec + from90).
+REMAINING: fix Rows; then the top level (new file, e.g. TestcanlabSg.lean): entry Int64.ofInt testcanlabSgA =
+ chunk054.addrOf 0; pro1/pro2 (Pro) -> K at 33/26/194; work1 allocation at proc level (ZCall1/FCall1, zalloc target
+ sparseNautyZalloc via sparse_nauty_zalloc_cells, free via sparse_free_spec; old blocks into Sp.Heap; pattern
+ UpdatecanSg.zcall48 / free_pre48 / za_pre48/za_post48), vm_spec + vmark1 (ZCall2/FCall2), s51_spec -> inv_loop ->
+ s64_spec -> RowAt 0 (needs v0 = stamp read; MkOk), rows_proc, then TFin -> contract post (conv: NausparseAt opened
+ like UpdatecanSgConv.open_pre but also MarksAt vmark1 -> MK/ST (MarksAt from OthU), CanonSgAt c cl Rw n -> CS +
+ cells + CanonRowsI; post: MarksAt with final stamp sv (MkOk), cell 4 psr (testcanlab ..).2, eax). Scan from
+ NautyVerified.Proofs.Sparse.testcanlab_rows (Rows.lean; hR from CanonRowsI.small/mono, baseRows Rw n).
+ RowsOk.off/goff: Rw.offsets[i] <= baseRows <= nde (4 nde <= 2^40 from SgBounds.ndeLt), G.offset_le similarly.
+Unreached-branch ledger (testcanlab_sg): alloc_error 32 (zb1_spec, p > 0), alloc_error 47 (zb2_spec, p > 0),
+ jle 54 n <= 0 (s51_spec), je 153 vmark1_sz = 0 (ms_call_spec, cap >= n > 0). No others in 74..185.
+TIPS (new): hypotheses obtained from a predicate on ⟨s, pc⟩ are stated about `{data := s, pc := ..}.data.regs..`:
+ `rw` with them works but `simp only [h]` does not; `replace h : s.regs.r9.toBitVec = .. := h` first. Register
+ structures (RM, TR) must be passed as inline anonymous constructors after steps, not as a named `have`. Give
+ existential witnesses explicitly when a field is closed by simp (else `?m`). Kstep counts: labels are one step;
+ a jcc/jmp lands on the target label's own index (e.g. CandL at 116, FinL at 174).
+ UPDATE spSgH (final): TestcanlabSgFinal.lean BUILDS (logged); TestcanlabSgRows.lean BUILDS (logged; RowsOk moved
+  out of the section, fields ncap/ncap1/cb/cr/sz/n30/hlab/off/goff/scan). Oleans built: Back, Next, Final (Rows olean
+  build started, log bH6.log). rows_proc is the process-level rows loop: from RowAt (cell 4 psr x0) i, given
+  hal (entry rsp % 16 = 8) and hfin : TFin -> P, Eventually P. Next agent: only the top level remains (entry ->
+  RowAt 0 with the two DYNALLOCs at process level, then TFin -> contract post, + conv); see REMAINING above.
+
+=== HANDOFF spSgI (testcanlab_sg top level), 2026-12-13 ===
+DONE: sparse_testcanlab_sg_spec PROVED. #print axioms: propext, Classical.choice, Quot.sound (ax/AxT.lean).
+ TestcanlabSgConv.lean (imports Inv): OthT b (vmark2, work2, work3, work4 statics), othT_set1/2, nsAt_funT,
+  dyn_mk (fresh DynBlock from 16 <= p: the ONE place to fix if DynBlock's pure part changes), dyn_split
+  (opens a DynBlock, returns a closure Owned -> DynBlock so kept blocks never re-prove the pure part),
+  open_pre / close_post (contract memory <-> TX with W = owned work1, MK/ST = vmark1 marks/stamp, PS = *samerows).
+ TestcanlabSg.lean (imports Rows, Conv): entry/zalloc/free address lemmas, zaW_/zaM_ pre/post (old block absorbed
+  by Heap.absorb), tx_cells, cell2_twice + marks_big_false (a kept vmark1 block at 0 with 2^46 marks overlaps the
+  stamp cell; needed for s64_spec's cap < 2^46), RB/rb_of (RowsOk minus caps, incl. Scan via testcanlab_rows),
+  W1Ok/FinOk/HFin, Post54/fin54, from51 (s51 -> inv_loop -> s64 -> rows_proc), zcall2, from33 (vm_spec 3 ways),
+  zcall1, sparse_testcanlab_sg_spec. Both files logged in ready.log; oleans built in ~/track4-scratch/spSg.
+Unreached-branch ledger (testcanlab_sg): alloc_error 32 (zb1_spec), alloc_error 47 (zb2_spec), jle 54 n<=0
+ (s51_spec), je 153 vmark1_sz=0 (ms_call_spec). Nothing remaining for testcanlab_sg.

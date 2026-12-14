@@ -1,0 +1,11 @@
+spDoref (lead's summary of its final report)
+- sparse_doref_spec: specialised to RefineSgC (not an arbitrary footprint). Entry sparseDoref. Budget 176 + refineSgD (no d arg: Cfg.d abbrev refineSgD; search call sites need hD.dR_eq).
+  Pre: DArgs stack args, RefineMemS ctx g gl M pl pp pnc pcnt pact lab ptn active numcells snSz sn, Owned 4 pcode, Owned 4 pq, NautilAt, Heap ⋆ R;
+  six regs, RomInv sparseImage.romMem sparseBit 512 t (one conjunct, Tabs.2.2.1, replacing dense t.rom = … ∧ Absent …), RefinePre, SRefinePre.
+  Post: RefineMemS … r.lab r.ptn r.active r.numcells …, cell 4 pcode r.longcode, cell 4 pq 0, r = Track4.Sp.Hx.refine ctx level lab ptn active numcells.
+  Cfg.Ref := SRefinePre ∧ ∀ R' ra', RefineSgC …; RefineSgC post has no Junk (ref_ret_mem drops it).
+- maketargetcell: maketargetcell_of_targetcell (htc : bundle-field-shaped TargetcellSgC) proves maketargetcellContract; sparse_maketargetcell_spec (hD : SparseDispatchBundle UA) — use this in ChooseCall.
+  Shim Sp/Lib/Target (ns Track4.Sp.NautyState): TBounds (dense), TArgsS, TargetcellSgC, targetcellSgD, targetcellSgA, sparseMaketargetcell (addrOf 5445), MArgs (SgAt sg L G, NausparseAt snSz sn), maketargetcellContract, TArgsS_heap.
+  Interface changes for ChooseCall/Rip2: budget 112 + targetcellSgD (=264, was 312); post Track4.Sp.Hx.maketargetcell G labv ptnv …; pre last conjunct labv.toList.Perm (List.range n) ∧ bcount ptnv level n < n (from PartFacts hp.count and hperm) instead of ∃ x < n, level < ptnv[x]!; pre only t.rom = sparseImage.romMem ∧ Absent nautilBit 512 t.dmem.
+- Notes: sparse_targetcell_lt is Track4.Sp.NautyState.sparse_targetcell_lt (Link.lean). NausparseAt, sparseBit not exported by Sp.NautyState: open Track4.SparseDispatch (…). refineFn_contract in Sp/Lib/Dispatch.
+- Porting Fn/Doref.lean exits 1 with two harmless "unmapped 0x40dba0" warnings (lines replaced by hand fixes).

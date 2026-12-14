@@ -1,7 +1,57 @@
-# Track 4 lead handoff (dense done; sparse next)
+# Track 4 lead handoff (dense and sparse done, see section 0)
 
 Written by the dense lead on 2026-12-13. The dense end-to-end theorem `Track4.Final.dense_elf_correct`
 is proved with no premises; see TRUST.md. This file is for the next lead, who does sparse.
+
+## 0. Sparse status (written by the sparse lead, 2026-12-14; read this first)
+
+**Sparse is done.** `Track4.Final.sparse_correct : SparseCorrect sparseImage sparseStackNeed` and
+`Track4.Final.sparse_elf_correct` are proved with no premises (af8ad9d3); axioms propext,
+Classical.choice, Quot.sound. `TRACK4_SPARSE_FINAL=1 check_trust.sh` passed from a fresh clone
+(58751 constants; sparse ELF sha256 867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875
+= receipt = built ELF); details in TRUST.md Part II. The STATUS sparse ledger has every row
+"done (in `sparse_correct`)". The rest of this section is the workflow and history, kept for reference.
+
+Branch opt/track4. Keep `Track4.Final.dense_*` and the dense `Fn/`, `Lib/`
+files untouched (track 3 reuses them); all sparse work is under `proof/Track4/Sparse/` (L0),
+`proof/Track4/Lib/SparseDispatch.lean` (contracts), `proof/Track4/Sp/` (namespace `Track4.Sp.*`)
+and `proof/Track4/Final/Sparse.lean`. Read `lead/BRIEF-SPARSE.md` and `lead/SPARSE-DESIGN.md` next.
+
+**Lead workflow.** Agents append `<agent>: <path> builds, no sorry` to
+`~/track4-scratch/lead/sparse/ready.log`; the lead tails it (Monitor, 30 min, re-arm) and commits
+each line with `lead/commit.sh "msg" paths…` (run from the track4 dir; refuses any file containing
+the word "sorry", so commit prose-only mentions with git directly). `lead/impcheck.py <track4 dir>`
+checks every committed module's imports are committed. Before committing a file, check it doesn't
+import a module with another agent's uncommitted interface edits (commit those together).
+Roster: `~/track4-scratch/lead/sparse/agents.txt`. Handoffs: `~/track4-scratch/lead/handoffs/HANDOFF-sp-*.txt`.
+Scratch per agent via `lead/mkscratch2.sh <name>` (`SEED=<other scratch>` reuses its oleans).
+At most 6 agents; every brief keeps the no-pgrep/pkill rule (`pkill -f` matches every session on
+the machine), own-PID/marker waits, scratch under ~/track4-scratch, and the kstep tips.
+Waits must be bounded (`end=$((SECONDS+N)); until grep -q '^EXIT' log || [ $SECONDS -ge $end ]; do sleep 10; done`)
+and the sentinel must start a line: `cmd > log 2>&1; rc=$?; echo >> log; echo "EXIT $rc" >> log` (capture `$?` first: after a bare `echo` it is 0) (an EXIT appended after a
+partial line once left six unbounded `until grep -q '^EXIT'` loops waiting forever; main stopped them).
+
+**Interface changes made (allowed by main: Statement.lean, the sparse end-to-end statement and
+every dense file stay textually unchanged; verified by `git diff 3e2d47c` on those paths):**
+refine_sg `Rep.ptnSmall`, `RepE`; `PassIn.s40`, `PassIn.code15` (longcode < 2^15), `PassIn.start`
+(split is a cell start); `DistIn` rdx/rbx/g/s30; `DynBlock16` for work4 (≥ 16) + `Fixed.b4lo`;
+lab bounds `4 ≤ pl ∧ pl + 4n ≤ 2^47` in `nautyContract`, `SnPre`, `SLoc.Ok.labB`, `RefineSgC`, `Fixed.labB`
+(main gets them from zalloc's `p % 16 = 0 ∧ 0 < p`, carried by `MainD.zcall`/`C0`); `NtMid.start`.
+Also `SgInitAt` body := `Owned 8 c ⋆ Zeros 8 ⋆ Owned 8 ⋆ Zeros 56` (main leaves junk at +0/+16;
+InitSg re-proved, ff95916d). Docs: TRUST.md Part II and the STATUS sparse ledger committed (60e58d58);
+their TODO(lead) items are resolved. Late fix: duplicate top-level names across refine_sg files
+(RH/FH/FX/RE/E1/IL/TK/TR/memset_bv) were renamed (949235f8) so all families import together; give
+new names a family prefix. `kraken/setup.sh` now accepts an already-applied patch series on re-run
+(b9f6e8e3), after an external SIGTERM interrupted the first clean check.
+
+**Done** (axioms propext/Classical.choice/Quot.sound): every sparse component. refine_sg is
+`Track4.Sp.Fn.sparse_refine_sg_spec` (Sp/Fn/RefineSg.lean) = `refine_of_segs (segTrivial_of
+cellLoopOk) ntInsSeg ntTailSeg entrySeg instSeg tailSeg_of` plus the callee contracts; per-piece
+history in lead/handoffs/HANDOFF-sp-refine.txt and Sp/Fn/RefineSg/PLAN.md. proof/Track4.lean
+imports neither Final module (as for dense); check_trust builds `Track4.Final.Dense` and
+`Track4.Final.Sparse` directly.
+
+**Left:** nothing for sparse.
 
 ## 1. Architecture and where things live
 

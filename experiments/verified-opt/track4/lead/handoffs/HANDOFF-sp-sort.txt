@@ -1,0 +1,332 @@
+=== spSort handoff (2026-12-13) — sortints (0x408000, chunk045) / sortindirect (0x4078f0, chunk044) ===
+Worktree files (all under experiments/verified-opt/track4/proof/Track4/Sp/Fn/), scratch ~/track4-scratch/spSort
+(build: cd there; `lake build Track4.Sp.Fn.X` or `lake env lean <abs path>` once deps are built).
+
+PUBLISHED STATEMENTS (refine_sg codes against these; ready.log noted): SortStmt.lean, namespace Track4.Sp.Fn.SortStmt
+  sortintsA = 0x408000, sortindirectA = 0x4078f0
+  SortintsC entry p X start len R ra : ProcSpec sparseImage entry ra
+    Pre: SysV.Call sortD (CellsAt 4 p (arrInt X) X.size ⋆ R) ra t ∧ rdi = p + ofNat(4*start) ∧ esi = len ∧
+         start+len ≤ X.size ∧ len < 2^31 ∧ (∀ i in [start,start+len), X[i]! < 2^31) ∧ 4 ≤ p.toNat ∧ p.toNat + 4*X.size ≤ 2^47
+    Post: os'=os ∧ ∃ Z, Z.size = X.size ∧ Z.extract start (start+len) = sortCells (X.extract start (start+len)) ∧
+          (outside unchanged) ∧ SysV.Ret sortD (CellsAt 4 p (arrInt Z) X.size ⋆ R) ra t s
+    (= Clight sortintsSpec post, which wp_sortHitcell in Proofs/Sparse/Refine/Nontrivial/Sort.lean uses)
+  SortindirectC entry p X start len q Y R ra : Pre: SysV.Call sortD (CellsAt 4 p (arrInt X) X.size ⋆ (CellsAt 4 q (arrInt Y) Y.size ⋆ R)),
+    rdi = p+4start, rsi = q, edx = len, start+len ≤ X.size, len < 2^31, segment entries < Y.size, Y.size ≤ 2^31,
+    Y values < 2^31, 4 ≤ p.toNat, p + 4|X| ≤ 2^47, q + 4|Y| ≤ 2^47.
+    Post: os'=os ∧ SysV.Ret sortD (CellsAt 4 p (arrInt (Sort.indirect X Y start len)) X.size ⋆ (CellsAt 4 q (arrInt Y) Y.size ⋆ R))
+    (= Clight wp_sort in Proofs/Sparse/Refine/Count/Sort.lean, which uses equality with Sort.indirect + indirect_congr)
+  SortStmt also has sparse_sortints_spec / sparse_sortindirect_spec := sorry (placeholders). The real proofs are
+  Sortints.sortints_spec / Sortindirect.sortindirect_spec (same statements); the lead should drop the SortStmt
+  placeholders (or make them `:= Sortints.sortints_spec ..`, needs import order: SortStmt is imported by Sortints) when done.
+
+BUILT, NO SORRY: SortintsProg.lean, SortindirectProg.lean (computable decoded programs sortintsProg/sortindirectProg,
+  chunk045_eq / chunk044_eq by decide, fast), SortFrame.lean (namespace Track4.Sp.Fn.SortFrame; both functions have the
+  SAME frame: Ent e a l = cell 8 e a ⋆ cell 4 (e+8) l ⋆ Owned 4 (e+12); StkAt b A L n (stride 16) with focus/of_owned/owned;
+  Fr r vs l0 l1 l2 A L ra Rest = saved regs CellsAt 8 (r-48) vs 6 ⋆ Owned 8 (r-56) ⋆ StkAt (r-0x2b8) A L 40 ⋆
+  cell 8 (r-0x2c8) l0 [-0x78(rsp)=nn] ⋆ cell 4 (r-0x2c0) l1 [-0x70=ba] ⋆ cell 4 (r-0x2bc) l2 [-0x6c=dc] ⋆ Owned 8 (r-720) ⋆ RetCell ra r ⋆ Rest;
+  entry_mem (Reserve 720 → ∃ Fr), ret_mem (Fr → Owned 8 r ⋆ Reserve 720 ⋆ Rest); SavedOk as Breakout.
+  r = entry rsp; after prologue rsp = r - 0x250; stack[k].addr at r-0x2b8+16k (= -0x68(%rsp,k*16)), len at +8.)
+
+BUILT WITH ONE SORRY EACH (big_spec, the n ≥ 2 path): Sortints.lean (ns Track4.Sp.Fn.Sortints), Sortindirect.lean (ns ...Sortindirect).
+  Proved there: small_spec (n ≤ 1: cmp $1; jle; ret), prog_spec (case split), prog_spec_of_eq, entry_eq
+  (Int64.ofInt A = sparseProg.toExecutable.addrOf 7821 / 7286 via chunk04x_addrOf 0, addrOf_zero, chunk04x_start, decide),
+  and the final sortints_spec / sortindirect_spec : SortintsC/SortindirectC (Int64.ofInt A) … (modulo big_spec).
+  Sortints: Yid := Array.range (2^31), yid_get, post_of_indirect (Z := Sort.indirect X Yid start len gives the whole
+  SortintsC post via NautyVerified.Spec.SortC.indirect_ident, indirect_size, indirect_outside) — so big_spec for
+  sortints should be proved as "memory ends as arrInt (Sort.indirect X Yid start len)", then post_of_indirect.
+  Sortindirect: indirect_small (len ≤ 1 → indirect = X).
+  Done predicates: Sortints.Done t p X start len R ra st (∃ Z form), Sortindirect.Done t p X start len q Y R ra st.
+
+PLAN FOR big_spec (both functions; same algorithm, sortindirect has key loads y[x[i]] (movslq x, then (%r12,%rax,4))):
+ Model (importable NautyVerified.Spec.SortC = Spec/SparseSort.lean + Spec/SparseInts.lean): indirect_eq (indirect =
+ (iterF (bodyS y) (2len+1) (x, [(s,len)])).1), insertion_eq (foldl insStep, shift), partition_eq (partFinish of
+ iterF bodyP with bodyL/bodyR, swapRun), scanL_inv/scanR_inv/bodyP_inv, cutsL/cutsR/cutsP (HexGraphIso Cuts:
+ [lo,a)=v, [a,b)<v, [c,d)>v, [d,hi)=v), swapRun_outside, scanL_same/scanL_adv. HexGraphIso SortStack: children,
+ weight, children_weight, indirect_induction, partition_proper (fragments exclude a pivot: ba+dc < size).
+ Outer-loop invariant (at the pop point, sortints idx 240 L40832c / sortindirect idx 244 L407c38, and the two
+ dispatch points L408040 (idx 18, nn>10 partition) / L408343 (idx 246, insertion); sortindirect L407930 (18) / L407c4f (250)):
+   regs r15 (sortindirect r13) = p + 4*s0 = x0, r14 (sortindirect r15) = nn, r9 = top, r11 = top+1 (sortindirect: r14 = top+1),
+   sortindirect also r12 = q; memory CellsAt 4 p (arrInt a) |X| ⋆ Fr with A i = p+4 s_i, L i = len_i for i < top
+   (the model stack list = (s0,nn) :: reverse of entries 0..top-1), AND A top = x0 (gcc reuses entry `top`'s addr:
+   after a partition with ba>dc it writes only stack[r9].len = ba, see 4082f8); invariant on the model:
+   (iterF (bodyS y) F (a, (s0,nn)::rest)).1 = indirect X y start len ∧ weight ((s0,nn)::rest) < F, all entries
+   len > 1 and inside [start,start+len), top < 40 (needs a depth bound: smaller-side-first ⇒ depth ≤ log2 len + 1 < 32; prove
+   via a "len_i ≥ 2*len_{i+1}"-style invariant on the stack, or check HexGraphIso for a depth lemma — none found yet; this is
+   the one genuinely new math fact; Clight proved it in Proofs/Sparse/Sort/Stack.lean `Pend`/StackAt — copy the idea).
+   Induct on F (or on weight) with Eventually as Longprune.cont_all / scalar_spec (Nat.strongRecOn, CPS `Cont`).
+ Exit: insertion path end L408461 (idx 323): `test r9; je L408658` → epilogue idx 486 (add $0x220; 6 pops; ret) → Done with
+   Fr → ret_mem; model: stack empty ⇒ iterF F (a, []) = a (F ≥ 1).
+ Blocks of one partition (sortints; sortindirect analogous at the listed labels):
+   pivot: L408040..L40808e: median of 3 (nn < 320, branch L408598) or median of 9 (L4084c6..L408530 with
+     L4085a7/L4085b6/L4085c5/L4085d7) → eax = v = pivot a Yid s0 nn. Straight-line + branches; model `pivot`/`median`.
+   L40808e: `cmp %rbp,%r15; ja L408461` dead (rbp = x0+4(nn-1) ≥ x0): discharge by guard.
+   left scan L4080a8 (rdi = xb, r10 = xb+4, r8 = xa, rbp = xc, rdx = xd) ↔ bodyL; right scan L40849a/L408488/L408496
+     (rbp = xc, rdx = xd) ↔ bodyR; swap at 4084b3 then back to L4080c5 ↔ bodyP .yield; exit at L4080d2 (idx 62).
+     C's cursors are inclusive (xc), model's exclusive (c = xc+1): xc can reach x0-4 (hence 4 ≤ p in the pre).
+   left run (4080d2..L4081e3): a = xa-x0, ba = xb-xa (spilled -0x70), s = min; gcc copies `*xl=*xh; *xh=v` (NOT a swap):
+     equals the model's swapRun because x[s0..a) all = v (Cuts.left_eq); regions [s0,s0+s) and [b-s,b) are disjoint.
+     Vectorized: alias test → scalar loop L408637/L408640 (idx 475/478); else 4-wide loop L408170 (movdqu/movups, pshufd
+     broadcast of v) + remainder 2 (L4081ac, movq) + remainder 1 (L4081dc). Prove each variant equals the scalar
+     "moveRun" fold, then moveRun = swapRun under Cuts. right run (L4081e3..L4082de): same with L40861e/L408620 scalar,
+     L408268 vector, L4082a8, L4082d8; uses dc (-0x6c), nn-1-d.
+   push/pop L4082de..L408339 (+L408535, L408568, L4085e9, L4085f1, L408603): exactly `children` (ba>dc order) then pop.
+   insertion L408343..L408461: outer loop L408360 (rdx = i-1, rdi), the inner loop is FULLY UNROLLED 9 levels
+     (cmp/jge chains 408385..40844c, exits L408453 / L408590 / L408616): induct on nn ≤ 10 cases or prove each level as
+     one `shift` step; model insertion_eq/insStep/shift.
+ Callers' facts: refine_sg needs nothing else (no rom reads, no calls inside; both are leaves; ProcSpec.romInv gives RomInv).
+
+PITFALLS SEEN: after `kstep 1` on cmp, `rename_i v _` (value, then status); prove v, clear_value, subst; `kstep 1` the jcc
+ separately, then `simp only [ofNat32_toNat, hrsi]` and decide the `if` (cond_le32 & co in Track4 ns, Lib/Nauty.lean);
+ SavedRegs after ret: `exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩`; ret target: `rw [BitVec.ofInt_ofBytes_toBytes 64 8 rfl,
+ Int64.ofBitVec_toBitVec]`; Done is a def: `refine .done _ ?_; unfold Done` before rewriting inside it.
+ Imports needed: Track4.Sparse.All (sparseImage_exe, chunk04x_*), Track4.Fn.Nextelement (ofNat_toNat_shr0, ofNat32_toNat).
+ SortFrame: open Std.ExtHashMap for emp/sep lemmas; ac_rfl needs RetCell (not its Eq unfolding) on both sides.
+ Scratch tools: gen/mkprog.py, gen/sortints.map, gen/sortindirect.map (directive index, address, objdump text; labels
+ shown as <Lxxxx>), sortints.dis / sortindirect.dis.
+Axioms: not audited yet (sorry present in big_spec only).
+Axioms (spSort): small_spec, entry_eq, post_of_indirect (both files), SortFrame.entry_mem/ret_mem, chunk044_eq: only propext/Classical.choice/Quot.sound.
+
+=== spSortB handoff (2026-12-13), continuing spSort. Scratch ~/track4-scratch/spSort (built: SortMath, SortMathPart, SortFrameMem, Sortindirect.Inv) ===
+NEW FILES (all under experiments/verified-opt/track4/proof/Track4/Sp/Fn/; first four in ready.log, no sorry):
+ SortMath.lean (ns Track4.Sp.Fn.SortMath, imports only NautyVerified.Spec.SparseInts): iterF_yield/iterF_done; cost stk = Σ(2 len-1);
+   SInv; Deep len stk (top first: p.2 * 2^|rest| ≤ len) with Deep.length_lt (len<2^31 ∧ entries>1 ⇒ |stk| ≤ 30 < 40: THE STACK
+   DEPTH FACT), children_deep, children_cost (needs 2≤size), children_inv, bodyS_ins/part/nil;
+   Outer N lo hi len y fin a stk := ∃F, (iterF (bodyS y) F (a,stk)).1 = fin ∧ cost stk < F ∧ SInv ∧ Deep;
+   outer_init (from indirect_eq), outer_nil (stack empty ⇒ a = fin), outer_bounds, outer_ins (size<11), outer_part (11≤size).
+ SortMathPart.lean: partition loop cut at the scan heads, model cursors (c,d exclusive; C's xc = x0+4(c-1)):
+   contL y v len g f x a b c d (inside left scan, f = left-scan fuel, g = bodyP fuel), contR y v len g x a b c d f (inside right scan).
+   passes_unfold: iterF (bodyP y v len) (g+1) (x,a,b,c,d) = contL .. (g+1) len x a b c d; passes_stop (c ≤ b ⇒ = state).
+   contL_lt / contL_eq (b<c; consume fuel f+1→f; eq swaps a,b) / contL_gt (key>v ⇒ contR .. len) / contL_stop (c≤b ⇒ contR);
+   contR_gt / contR_eq (swap c-1,d-1) / contR_lt (key<v ⇒ iterF bodyP (g-1) (swap b (c-1), a, b+1, c-1, d)) / contR_stop (c≤b ⇒ (x,a,b,c,d)).
+   Machine invariant to use: at L4079b0 (left head) T = contL g f x a b c d ∧ c-b ≤ f ∧ c-b < g; at L407db9 (right head)
+   T = contR g x a b c d f ∧ c-b ≤ f ∧ c-b < g (g ≥ 2 when b<c); T := iterF bodyP (nn+1) (a,s0,s0,s0+nn,s0+nn) (partition_eq).
+   swapRun_succ/zero/add/size, swapRun_get (blocks disjoint ⇒ pointwise) — the SSE 4-wide/2-wide chunks are taken only when
+   |xh-x0| ≥ 16 bytes (alias test), so chunk = swapRun of 4 (resp. 2) by swapRun_get on that chunk, whole run by swapRun_add.
+   NOTE sortindirect's runs are real swaps (movdqu both ways); sortints copies `*xl=*xh; *xh=v` — needs Cuts.left_eq (= v) to
+   equal swapRun; both runs' regions are always disjoint (C argument in the template: xb+s ≤ xd+1 ≤ x0+nn-s).
+ SortFrameMem.lean (ns SortFrame): entA r k = r-0x2b8+16k; slot_load, ret_load, slots_regs (SortFrame.SavedOk), fr_rest
+   (Fr .. (Q ⋆ Rest) = Q ⋆ Fr .. Rest), upd_same, fr_ent, stk_len_load/stk_len_store (at entA r k + 8, 4 bytes),
+   stk_addr_load/stk_addr_store (entA r k, 8 bytes). ac_rfl on Fr terms with StkAt may time out: use sep_assoc/sep_comm_l.
+ Sortindirect/Inv.lean (ns Sortindirect): Done (MOVED here from Sortindirect.lean, which now imports Inv), Par (t p X start len q Y R ra),
+   Par.Out, Par.Ok (the pre's bounds), StkOk p A L stk (entry i = stk.reverse[i]!: ofInt 64 (A i) = p+4 s_i, L i = len_i),
+   Base P a A L s (∃ vs l0 l1 l2, SavedOk ∧ rsp = r-0x250 ∧ df=false ∧ r12 = q ∧ dmem =⋆ Fr r vs l0 l1 l2 A L ra (CellsAt X(a) ⋆ (CellsAt Y ⋆ R))),
+   AtDisp (idx 18 if nn>10 else 250; r13 = p+4s0, r15d = nn, r9d = |rest|, r14d = |rest|+1, A |rest| = x0),
+   AtNext (idx 330 L407d81, r9d = |stk|), AtPop (idx 244 L407c38, rax = |rest|, r14d = |rest|+1, r15d = nn, whole stk in array).
+   Block contracts (Props): EntryB, NextB, PopB, InsB, PartB; loop_of_blocks (strong induction on cost), big_of_blocks.
+   => big_spec P = big_of_blocks P (entry) (next) (pop) (ins) (part) hcall hrdi hrsi hrdx hl, with P := ⟨t,p,X,start,len,q,Y,R,ra⟩.
+   The block theorems may assume P.Ok (pass it from big_spec's hypotheses).
+ Sortindirect/Next.lean (ONE sorry): next_exit PROVED (empty stack: test/je/add rsp/6 pops/ret → Done via outer_nil+ret_mem;
+   pattern: `have hc : (0#32 == BitVec.zero 32) = true := by decide; simp only [hc, ↓reduceIte]` — `rw [if_pos]` FAILS here).
+   next_pop (hok : P.Ok) WIP: proved up to the 32-bit `lea -0x1(%r9),%eax` (je not taken via hc=false); remaining: normalise the
+   lea value (kernel pitfall: generalize), mov/cltq/shl, load r15d via stk_len_load at k=|rest|, jmp; then NextB from next_exit/next_pop
+   by cases stk.
+TODO (in order): next_pop + NextB; PopB (L407c38: shl rax; r9d = r14-1; r13 = stack[rax].addr (stk_addr_load); cmp $0xa,r15d; jg);
+ InsB (L407c4f..L407d7b, unrolled 8 levels, exits L407ef0/L407f80/L407d72; model insertion_eq/insStep/shift; per-i invariant at
+ L407c68 with rdx = i-1, rdi = x0+4i, r15d = nn-1); EntryB (prologue idx 0..17: pushes via SortFrame.entry_mem, stack[0] = (x,n) at
+ -0x68/-0x60(rsp), r14=1, r9=0); PartB split by region: Pivot (idx 18..42 + 372..471: median-of-3 / median-of-9 via cmov; values
+ < 2^31 so signed cmp = Nat cmp; result = pivot a Y s0 nn), Scan (L4079b0/L407db9 heads, exit L4079e2, contL/contR lemmas),
+ LeftRun (idx 66..147 + 501..514 + 530..533), RightRun (147..223 + 488..500 + 526..529), Push (223..249 + 414..436 + 472..484).
+ Then the same for sortints (same structure; keys = values, Yid; copy semantics in the runs). Then SortStmt: drop/alias the two
+ sorry placeholders. Axioms of finished pieces not audited yet (next_exit, SortMath*: no tactics beyond simp/omega/grind/decide).
+
+=== spSortC handoff (2026-12-13), continuing spSortB. Scratch ~/track4-scratch/spSortC (built: Next, Pop, Vals) ===
+DONE, NO SORRY (ready.log): Sortindirect/Next.lean (next_b : P.Ok → NextB P; helpers lea_dec, sext_ofNat, rev_top),
+ Sortindirect/Pop.lean (pop_b : P.Ok → PopB P; helpers rev_lt, stk_tail, g10 = jg-on-10 condition),
+ Sortindirect/Vals.lean (NEW: iterF_perm, outer_mem, out_vals : P.Ok → P.Out a stk → ∀ i ∈ [start,start+len), a[i]! < P.Y.size).
+ Axioms of next_b, pop_b, out_vals: propext, Classical.choice, Quot.sound.
+ NOTE: AtDisp/AtNext/AtPop carry no bound on a's entries; out_vals derives it (InsB and PartB both need it for y[x[k]] loads).
+WIP: Sortindirect/Ins.lean (compiles, sorries). Defs: ICm (r13 = x0, r15d = nn-1, r9d = |rest|, edx = i), ILoop (at idx 257,
+ rdi = p+4(s0+i)), ILv (at a level: rdi = p+4(s0+i+1), rax = p+4(s0+i), ecx = key, r8d = tmp), ITl (at idx 325 with res =
+ (array, hole): rsi = p+4(s0+hole)). Helpers proved: x_load/y_load (cellAddr/arrInt form), x_store, arrInt_set, sext32, ld32,
+ toInt64_ofNat, ofNat64_toNat, addrD (p+4b = p+4a+ofInt 0+ofInt c when 4a+c=4b), addrY (y address), sw32_ofNat, shift_succ, shift_zero.
+ ins_lv2 (level 2, idx 276, takes `hnext` = the level-3 lemma at idx 283): loads, lea, cmp, jle, the ≤ branch (→ 325, proved) and the
+ store of the > branch are done; remaining: `cmp $2,%edx; je 438` then j=0 → 438 (mov r13,rsi; jmp 325) with shift_zero, else hnext.
+ ins_lv0 (idx 257 → 325, the first two loads + y loads done, no cmp/jge yet) is parked in ~/track4-scratch/spSortC/T/lv0.txt (re-add).
+ PLAN: levels ℓ=1..8 lemmas as ins_lv2 (copy and change displacements/indices; level ℓ≥2 idx 276+7(ℓ-2), level 1 idx 270 (≤ → L407f80
+ idx 486: mov rax,rsi; jmp), level 4 uses `cmp mem,%ecx; jge` (cond_ge32), level 8 idx 318 has no edx test (j=1 forced: i ≤ 8);
+ prove 8 first, then 7 using 8, ...; level 0 = ins_lv0 + jge (idx 266) + store 4(%rax) + test edx; je 438 / level 1.
+ Then tail lemma at 325 (add $1,%edx; mov %r8d,(%rsi) [x_store at hole]; cmp %r15d,%edx; jne 257) and loop induction over i with
+ b_i = foldl (insStep Y s0) a (range' 1 i) (insertion_eq, List.range'_concat), invariants size/VB (prove shift/insStep keep segment
+ entries < Y.size), entry 250..256 (cmp $1 jle not taken; mov r13,rdi; sub $1,r15d; xor edx), exit to 330 → AtNext via outer_ins.
+KERNEL/ELAB PITFALLS FOUND (important, cost hours):
+ 1. Negative displacements: NEVER leave `ofInt 64 (-k).toInt` (from the decoded program) un-normalized in the state across further
+    ksteps: the kernel reports "deep recursion" for the whole sym block. Right after a 64-bit lea/store with negative disp do
+    `simp only [Int64.reduceToInt, address_size, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt, BitVec.ofNat_toNat, hax]`
+    then `rw [show <normalized> = <target> from (addrD _ _ _ _ (by omega)).symm]` (see ins_lv2). `rw [show Int64.toInt (-4) = -4 ...]`
+    does NOT match the program's literal; Int64.reduceToInt does.
+ 2. Address equalities: do not use omega on `% 2^64` toNat forms for negative offsets (addr_nat macro: kernel deep recursion,
+    15-min elaboration); use addrD/addrY (ofInt_add algebra, omega on Int only).
+ 3. cmp with a y-load operand then jcc: kstep on the jcc times out at whnf (status has ofBytes/toBytes of the loaded value).
+    Fix: generalize the loaded key (`generalize hK0 : P.Y[x[..]!]! = k0 at hk0 hy0 ⊢` BEFORE the cmp kstep), then after the cmp
+    `rename_i v st`, prove v and the flag combination (`hle : ((st.sf != st.of) || st.zf) = decide (k0 ≤ key)` via cond_le32 and
+    toInt32_ofNat), `clear_value st v`, kstep the jcc, `simp only [hle]` (rw fails: Decidable motive).
+ 4. Use run_in_background or bounded `until grep -q '^EXIT'` loops; a `lake env lean` of Ins.lean takes ~5-60 s when healthy.
+TODO after InsB: EntryB (idx 0..17; pushes into SortFrame slots via entry_mem; needs a slot store lemma (CellsAt.store on
+ CellsAt 8 (r-48) vs 6 inside Fr, cf. fr_rest), stk_addr_store/stk_len_store at k=0, r14=1, r9d=lea -1(r14)=0 [use lea_dec-like]),
+ PartB (unassigned after spSortD stopped), then big_spec := big_of_blocks P (entry) (next_b P hok) (pop_b P hok) (ins) (part) ...
+ in Sortindirect.lean and SortStmt's sparse_sortindirect_spec alias.
+
+=== spSortD handoff (2026-12-13), PartB of sortindirect. Scratch ~/track4-scratch/spSortD (built: PartDefs, PartScan; gen/ T/ copied from spSortC) ===
+DONE, NO SORRY (ready.log; axioms propext/Classical.choice/Quot.sound), all in Sp/Fn/Sortindirect/, namespace Track4.Sp.Fn.Sortindirect.Part:
+ PartDefs.lean: model abbrevs PV P a s0 nn = pivot a P.Y s0 nn, PT P a s0 nn = iterF (bodyP P.Y PV nn) (nn+1) (a,s0,s0,s0+nn,s0+nn);
+   Bd s0 nn aa b c d (s0≤aa≤b≤c≤d≤s0+nn); VB P s0 nn x (size = |X|, segment entries < |Y|) + vb_swap, vb_swapRun;
+   y31 (P.Y[i]! < 2^31), median_lt, pv31 (PV < 2^31);
+   BaseL P x A L l0 l1 l2 s (Base with spilled locals explicit; BaseL.base), PCm (StkOk rest, A |rest| = x0, r13, r15d=nn, r9d=|rest|, r14d=|rest|+1),
+   PS P s0 nn rest x s (∃ A L l1 l2, BaseL .. (nn:Int) l1 l2 ∧ PCm ∧ VB), PSb .. x ba dc (l1 = ba, l2 = dc), ps_of / psb_of (frame: same rsp df r12 dmem r13 r15 r9 r14);
+   CUT POINTS: PHead (idx 50) g f x aa b c d: PT = contL .. g f x aa b c d, Bd, b<c, c-b ≤ f, c-b < g, r8 = p+4b, rbx = p+4b+4, rdi+4 = p+4c,
+     rax+4 = p+4d, r11 = p+4aa, ecx = Y[x[b]], r10d = PV.  PRight (idx 350): PT = contR .. g x aa b c d f, (b<c → PV < Y[x[b]]), rdx = r8 = p+4b, rbx, rdi+4, rax+4, r11, r10d.
+     PExit (idx 66): ∃ x aa b c d, PT = (x,aa,b,c,d) ∧ c ≤ b ∧ Bd ∧ PS x ∧ rdx = p+4b ∧ rdi+4 = p+4c ∧ rax+4 = p+4d ∧ r11 = p+4aa.
+     PRunL (idx 147): same ∃ + PSb (swapRun s0 (b-left) left x) (b-aa) (d-c) with left = min (aa-s0) (b-aa), rdx = p+4b, rax+4 = p+4d, r10d = b-aa, r11d = d-c.
+     PRunR (idx 223): PSb (partition a Y s0 nn).1 ba dc ∧ r10d = ba ∧ r11d = dc (ba,dc = (partition ..).2.1/.2.2).
+   memory: x_load, y_load, x_store, arrInt_set, swap_set (swapIfInBounds i j = (x.set! i x[j]!).set! j x[i]!), fr_l0/l1/l2, l0/l1/l2_load/_store (cells r-0x2c8 (8B), r-0x2c0, r-0x2bc);
+   values: sext32, ld32, toInt64_ofNat, sw32_ofNat, addrD, addrY, addrK, m4_of (p+4k+4 = p+4(k+1)), tn_add, tn_m4 (toNat from rdi+4 = p+4c), cond_be64 (jbe).
+ PartScan.lean: cond_a64 (ja), sv32/sv32' (stored-value forms), m4_inv, iterF_stop, add_ofInt0; df8 (idx 368→50), adv (idx 60), head_step (idx 50),
+   rs_lt (idx 357), rs_eq (idx 344), right_step (idx 350), scan_loop (strong induction, measure 2(c-b)+1 at the left head, 2(c-b) at the right head):
+   PHead .. → Eventually (pc 66 ∧ PExit) and PRight .. → same.
+ Part.lean: defs PivB (AtDisp, 10<nn, idx 18 → pc 50 ∧ PHead (nn+1) nn a s0 s0 (s0+nn) (s0+nn)), RunLB (PExit, idx 66 → 147 PRunL), RunRB (PRunL, 147 → 223 PRunR),
+   PushB (PRunR, 223 → PartB's post); theorem part_of_regions P hok : PivB P → RunLB P → RunRB P → PushB P → PartB P (PROVED, uses scan_loop).
+TODO (to finish PartB): prove PivB, RunLB, RunRB, PushB (each in its own file Part{Pivot,RunL,RunR,Push}.lean importing PartScan), then in Part.lean
+ `theorem part_b (P) (hok : P.Ok) : PartB P := part_of_regions P hok (piv_b P hok) (runl_b P hok) (runr_b P hok) (push_b P hok)` (add the imports).
+ PIVOT (idx 19..48, + 372..413/441..464/465..471): first `kstep` the 8-byte spill `mov %rbx,-0x78(%rsp)` with l0_store (rbx = sext nn = ofNat 64 nn via
+   sext_ofNat / sext32-like), rdi = lea -4(r13,r8) (NEGATIVE DISP: normalise at once; state rdi+4 = p+4(s0+nn), addrD), keys k0 = Y[a[s0]] (ecx), kL = Y[a[s0+nn-1]] (esi),
+   kM = Y[a[s0+nn/2]] (eax, sar+cltq: nn/2), then `cmp $0x13f; jg 372`. Median-of-3 (nn<320): 35..41 / 465..471, r10d := cmov chain; check vs `median k0 kM kL`
+   (I verified by hand: a≤b branch r10 = kM≤kL ? kM : (k0≥kL ? k0 : kL); a>b branch r10 = k0≤kL ? k0 : (kM<kL ? kL : kM)). Median-of-9: m1 = median k0 k1 k2 (373..383/459..463, edx),
+   m2 = median kA kM kB with kA = Y[a[s0+nn/2-1]], kB = Y[a[s0+nn/2+1]] (385..394/453..457, r10d; disp -4/+4 off r13+r11, r11 = 4(nn/2)),
+   m3 = median kC kD kL, kC = Y[a[s0+nn-3]], kD = Y[a[s0+nn-2]] (396..405/447..451, eax; disp -0xc/-8 off r13+r8, r8 = 4nn), final 407..412/441..445 → r10d; all
+   cmov's verified to equal Hex `median` (same argument order as `pivot`). Suggest one lemma per median block (cut at 384, 395, 406, 42) with the keys generalized.
+   Then 42..48: `cmp %rdi,%r13; ja L407d81` NOT taken (x0 ≤ xc, cond_a64 with tn_add/tn_m4), r8 = r13, rbx = r13+4, rax = rdi, r11 = r13 → PHead via passes_unfold.
+   rcx at 50 must be Y[a[s0]] (ecx untouched in both paths: check).
+ RUNL (66..147 + 501..514 + 530..533): r10 = (rdx-r11)>>2 = b-aa (sar on a non-negative 64-bit difference), rsi = (r11-r13)>>2 = aa-s0, esi = min (cmovle), l1 store
+   -0x70 (l1_store, 4 bytes, value r10d), r11 = (rax-rdi)>>2 = d-c (rax+4 = p+4d, rdi+4 = p+4c: difference is exact), l2 store -0x6c, rcx = rdx - 4*left;
+   left ≤ 0 → 147; alias test (setae/or/je → scalar loop L407fac idx 501) or left=1 → scalar; left ≤ 3 → L407ff1 (idx 530: rdi = r13, r8d = 0, jmp 407ab2 = 2-wide part);
+   else 4-wide loop L407a70 (movdqu/movups both ways: a real swap of 16 bytes = swapRun of 4 by swapRun_get, blocks disjoint since 2*left ≤ b - s0), then remainder 2
+   (L407ab2, 8-byte movq swap) and 1 (L407ae9). Model: swapRun s0 (b-left) left x (swapRun_add to chunk). NOTE the scalar loop and the SSE need the 16-byte loads
+   from CellsAt 4: you need a lemma reading/writing 4 (resp. 2) consecutive cells as one 16 (8)-byte access (CellsAt split + toBytes concatenation); none exists yet —
+   check Track4/Lib for a CellsAt "block" lemma (memcpy/memset contracts may have one) before writing it. The SIMD instructions: check that kstep supports movdqu/movups/movq
+   on xmm (Kraken X64 semantics) — if not, this region is the hard one.
+ RUNR (147..223 + 488..500 + 526..529): same pattern; rax = (rax-r13)>>2 = d-1-s0, ecx = nn-1-(d-1-s0) = s0+nn-d, right = min with r11d (dc), rax = r13+4(nn-right),
+   rdi = l0 - right (l0_load: -0x78 holds nn as 8 bytes), rsi = r13+4rdi; swaps rdx[i] (b+i) with rax[i] (s0+nn-right+i). Disjoint since b = c (PExit gives c ≤ b, Bd b ≤ c)
+   and 2*right ≤ s0+nn-c. Ends with PRunR via partition_eq / partFinish (unfold: left/right definitions match min (aa-s0) (b-aa) and min (d-c) (s0+nn-d)).
+ PUSH (223..243 + 414..436 + 472..484): branches on ba>dc (r10d vs r11d, jle), ba>1, dc>1 exactly as `children` (Hex SortStack.children); stack writes via
+   stk_len_store / stk_addr_store at k = |rest| or |rest|+1 (depth bound: Deep.length_lt on children via outer_part; slots < 40); ba>dc: only stack[top].len = ba
+   (addr stays x0 = A |rest|, from PCm). Paths ending at L407f53 (idx 472: r9d = r14d; jmp L407d8a = idx 333) must replay next_pop's steps 333..340 (copy from
+   Next.lean next_pop after its `je`) to reach AtPop at 244; paths to L407d81 (idx 330) give AtNext with stk = rest (children = rest when ba,dc ≤ 1); dead branch
+   L407f6e→407c12 (ba ≤ 1 but dc > 1 with ba > dc) is impossible (dc < ba ≤ 1): discharge by the guard. Post model: outer_part (P.Out a ((s0,nn)::rest), 11 ≤ nn).
+PITFALLS (new, all hit here): `kstep 0` steps labels only; a `jmp` needs `kstep 1`. Literals: after kstep, `+ 4` appears as `4#64`, so `rw [m4_of]` fails: use
+ `rw [BitVec.add_comm]; exact m4_of P.p b` (defeq). Flag conditions on `if c = true` need `simp only [h]` with h : c = decide ..., never `rw` (Decidable motive).
+ jl/jge after a 32-bit cmp: rewrite `BitVec.ofNat 32 s.regs.r10.toNat` via `rw [← h10, UInt64.toNat, BitVec.ofNat_toNat]` first, then Track4.cond_l32/cond_ge32/cond_z32 +
+ Track4.Search.Othernode.toInt32_ofNat. ja/jbe: cond_a64/cond_be64 then tn_add/tn_m4 + omega (outside sym, fast). omega treats `PV P a s0 nn` and `pivot a P.Y s0 nn` as
+ different atoms: `show .. pivot ..` first. Don't build a `have hps2 : PS .. _` with a placeholder state (it unifies with s): inline the anonymous constructor.
+ Each lemma here elaborates in ~10-60 s; the whole PartScan ~4 min.
+ spSortD addendum: Kraken has semantics for movdqu/movups (Semantics.lean:894/915, setAvxLegacy) and movq; earlier xmm proofs to copy from:
+ Track4/Fn/Memcpy.lean, Fn/Memset.lean, Fn/Calloc.lean, Fn/Shortprune.lean, Fn/KStep.lean (BRIEF: the two global AVX kspecs need `use_prune_avx`,
+ Fn/TargetcellCore.lean). Suggested order: Push (no SIMD; mostly copies of Pop/Next patterns), Pivot, then RunR/RunL (SIMD).
+ spSortD stopped at ~190k tokens; no WIP files left (every file under Sp/Fn/Sortindirect/Part*.lean builds with no sorry).
+
+=== spSortE handoff (2026-12-13), PartB regions of sortindirect. Scratch ~/track4-scratch/spSortD (built: Part, PartPush); my notes/logs ~/track4-scratch/spSortE (run.sh <file> <log> = lake env lean with EXIT marker; show.py) ===
+DONE, NO SORRY (ready.log): Sortindirect/PartPush.lean: push_b : P.Ok → PushB P (axioms propext/Classical.choice/Quot.sound).
+ Structure: push_main (x, ba, dc abstract; hyps P.Out x (children ..), ba+dc<nn, nn<2^31, s0+nn ≤ |X|, |children| ≤ 30, PSb, r10d/r11d) → Post;
+ pop333 (= next_pop's tail from idx 333, reusable); stk_push (StkOk of a push from upd A/L), upd_ne/upd_eq, children_len,
+ stack-slot address lemmas stk_off + stk_a8 / stk_a0 (rsp + ofInt((ofNat 64 (16k)).toInt*1) + ofInt(-96/-104) = entA r k + 8 / entA r k),
+ lea_x (lea 0(r13,idx,4)), sub32, sext32n, sx2, shl16, inc32 (add $1 to r14d), cond_le1 (cmp $1; jle), rd32/rd32'.
+WIP: Sortindirect/PartPiv.lean (builds, no sorry so far, not yet PivB): Fx (frame-equality predicate), cm_l/cm_ge/cm_le/cm_g (cmov/jcc
+ conditions on ofNat 32 operands → Nat conditions), ite32, rdw/rdw'/sw2/e32; med3 (idx 35 → 42, r10d = median k0 kM kL, nn<320 path) and
+ med_fin (idx 407 → 42, r10d = median m1 m2 m3) PROVED. Remaining for PivB: entry 18→35 (+ jg at 34), median-of-9 blocks
+ m1 (372→384, edx), m2 (384→395, r10d), m3 (395→406, eax) [loads; generalize keys before cmp], tail 42→50 (cmp rdi,r13; ja not taken;
+ r8/rbx/rax/r11 := ...; idx 49 is a nop), then piv_b assembling with passes_unfold (PT = contL .. (nn+1) nn a s0 s0 (s0+nn) (s0+nn)).
+PATTERNS that worked (each lemma elaborates in seconds):
+ * After `cmp`: `rename_i v sv; have hv : v = ofNat 32 A - ofNat 32 B := by simp (config := {zetaDelta := true}) only [ofNat_toNat_shr0,
+   BitVec.ofNat_toNat, sw2, <setWidth hyps>]; clear_value v; subst hv`. Then before a jcc: `simp only [e32 hyps]` (the jcc's `of` flag
+   mentions `ofNat 32 reg.toNat`), then rw cond_*32 / cm_*.
+ * cmovcc result is a let var: `rename_i w; have hw : w = ofNat 32 (if c then A else B) := by simp (zetaDelta) only [...,rdw,rdw']; rw [cm_x .., ite32]`;
+   `clear_value w; subst hw`. Final: `congr 1; unfold median; grind`.
+ * cmp with a MEMORY operand (cmpl $1,-0x70(%rsp)): generalize the loaded Int first (`generalize hB : ((ba:Nat):Int) = B at hl1`), then
+   `kstep 1; case h_mem; case h_len; kstep 0` (the kstep 0 is needed after a memory-operand cmp), then rename_i v st, prove hv and
+   `hle : ((st.sf != st.of) || st.zf) = decide ..`, clear_value st v, kstep the jcc, simp only [hle]. Without generalize: whnf timeout.
+ * Stores need a `case h_mem` (owned old bytes): supply via stk_len_load/stk_addr_load/x_load + sep_at_eq' with the normalized address;
+   right after the store `simp only [address_size, Int64.reduceToInt, BitVec.setWidth_eq, ofNat64_toNat, BitVec.ofInt_toInt]` and
+   rw the address to entA form, then `have hm := stk_len_store hm _ v` for the next steps.
+RunL/RunR (SIMD) not started; no PartSimd/PartRunL/PartRunR files exist.
+ spSortE addendum: PartPiv.lean also has piv_tail (idx 42 → 50: from PS a, rdi+4 = p+4(s0+nn), ecx = Y[a[s0]], r10d = PV → PHead
+ (nn+1) nn a s0 s0 (s0+nn) (s0+nn) via passes_unfold) PROVED; axioms of med3/med_fin/piv_tail: propext/Classical.choice/Quot.sound.
+ Still missing for piv_b: entry 18→35/372 (loads x[s0], x[s0+nn-1], x[s0+nn/2] and their Y keys; l0_store of rbx = nn at idx 22;
+ rdi = lea -4(r13,r8) NEGATIVE DISP → normalise to rdi+4 = p+4(s0+nn) at once; sar/cltq → nn/2; r11 = 4(nn/2), r8 = 4nn) and the
+ three median-of-9 loading blocks (each: two x loads + two y loads, generalize the keys before the first cmp, then the med3 cmov
+ pattern). Then piv_b := med3/med9 chain composed by eventually_trans with Fx, then piv_tail (show PS from AtDisp + l0_store, VB from out_vals).
+ spSortE stopped at ~155k tokens. No sorry in any file I created.
+
+=== spSortF handoff (2026-12-13), PartB of sortindirect. Scratch ~/track4-scratch/spSortD (oleans built through PartSimd); my notes ~/track4-scratch/spSortF (run.sh <file> <log>; listing.txt = idx/addr/asm of sortindirect; T/ = experiments) ===
+DONE, NO SORRY (ready.log; axioms of piv_b/piv_entry: propext/Classical.choice/Quot.sound):
+ PartPiv.lean (NOTE: its import is now Track4.Sp.Fn.Sortindirect.PartPush, for sext32n/lea_x): piv_b : P.Ok → PivB P.
+   piv_entry (18 → 35 if nn<320 / 372 otherwise; PE = PS a ∧ rdi+4 = p+4(s0+nn) ∧ ecx/eax/esi = k0/kM/kL ∧ r8 = 4nn ∧ r11 = 4(nn/2)),
+   ld9a/ld9b/ld9c (372→377, 384→389, 395→400: two x loads + two y loads), med9a/med9b/med9c (377→384, 389→395, 400→406, pure cmov),
+   med_fin now starts at idx 406 (label L407e7b; `kstep 0; kstep 1` first), med3, piv_tail; Fx.trans, ps_fx.
+   Helpers: l4nn (lea 0(,r,4)), dlea (lea -4(r13,r8)), sar1 (sar $1 = /2), addrJ, addrR (disp(r13,reg,1)), cond_g319.
+ PartSimd.lean: blk f i k (bytes of k int cells), blk_length, blk_congr, cellAddr_add, cells_split, blk_cells, cells_focus,
+   blk_load / blk_store (generic `m =⋆ CellsAt 4 p f N ⋆ R`), xblk_load / xblk_store (inside SortFrame.Fr, like x_load/x_store),
+   ovl f i k g (block overwrite), ovl_swap: two block stores = arrInt (swapRun i j k x) for disjoint blocks.
+   STILL NEEDED for the SIMD steps: byte round-trip lemmas for the loaded values, cf. Fn/Memcpy.lean xmm_val (16 bytes,
+   movdqu→movups) and toBytes_ofInt_ofBytes (k bytes, via Lib/Heap.lean toBytes_toInt); movq (8 bytes into xmm) needs its own.
+PITFALLS found: a Eventually target pc at a label idx that the code only reaches via fallthrough/jmp to the PREVIOUS label idx
+ is not rfl-equal (addrOf 406 vs 407 made `refine .done _ ⟨rfl, ..⟩` whnf-time out with every later line reporting heartbeats):
+ always end a block at the label idx the jmp targets. `kstep 0` at a label does not move; `kstep 0; kstep 1` steps label+instr.
+ sar/shl by an immediate: `rename_i cnt; have : cnt = k := by simp (config := {zetaDelta := true}); clear_value cnt; subst;
+ sym => kstep 0; simp only [ite_False', ite_True']; sym => kstep 0` (see piv_entry). 8-byte store to a stack local:
+ `kstep 1; case h_mem => exact sep_at_eq' (l0_load ..) (by simp (zetaDelta); rw [hrsp]; bv_omega); case h_len; kstep 0`,
+ then `simp only [address_size, ...]; rw [show rsp + ofInt 0 + ofInt (-120) = r - 0x2c8 by rw [hrsp]; bv_omega]`, then l0_store.
+TODO RunLB (66 → 147): plan = prefix lemma 66→85 (r10 = b-aa, rsi = aa-s0 via sar $2 of exact multiples, l1/l2 stores,
+ esi = left = min (cmovle), r8 = left, rbp = 4left, rcx = p+4(b-left); left = 0 → 147 directly) + one swap lemma 86 → 147
+ (state: PSb x (b-aa) (d-c), rdx/rax/r10/r11 untouched by idx 86..146/501..514/530..533, so carry them as equalities).
+ Swap paths: alias test 86..95 (setae/or/je → 501 scalar loop), left=1 → 501, left≤3 → 530 (rdi=r13, r8d=0, jmp 125 = 2-wide),
+ else 4-wide loop 105..112 (induction on chunks; swapRun_add + ovl_swap with k=4, blocks disjoint since s0+left ≤ b-left),
+ tail 113..124, 2-wide 125..141 (GPR 8-byte load of block i, movq load of block j, movq store, GPR store), 1-wide 142..146.
+ Scalar loop 501..514: x_load/x_store + swap_set (= swapRun_succ). Note b = c at PExit (c ≤ b and Bd b ≤ c).
+TODO RunRB (147 → 223): same shape; 2-wide (202..217) uses only 64-bit GPR loads/stores; scalar loop 489..500.
+TODO PartAll.lean: part_b := part_of_regions P hok (piv_b P hok) (runl_b ..) (runr_b ..) (push_b P hok).
+ spSortF addendum: RunL prefix WIP in ~/track4-scratch/spSortF/T/r1.lean (scratch only, imports PartSimd): runl_pre steps 66..74 PROVED
+ there (subP: (p+4b)-(p+4aa) = 4(b-aa); sar2: sar $2 of ofNat(4m) = m; the two sar's via the cnt pattern), cmp at 75 done.
+ The next block (l1 store at 76 with `simp (config := {zetaDelta := true})` + bv_omega for the address, then the simp/rw of the
+ stored value) made `lake env lean` run > 15 min (no output; run.sh's 1200 s timeout kills it): replace that unrestricted
+ simp with the `simp only [address_size, ...]` + `rw [show rsp + ofInt 0 + ofInt (-112) = r - 0x2c0 by rw [hrsp]; bv_omega]`
+ pattern used for the l0 store in piv_entry, and bisect with trace_state. Statement still has a placeholder post (pc 147 only).
+ spSortF stopped here (context budget). No sorry in any worktree file I created (PartPiv, PartSimd).
+
+=== spSortG handoff (2026-12-13), RunLB of sortindirect. Scratch build dir ~/track4-scratch/spSortD (PartRunL olean built by `lake build Track4.Sp.Fn.Sortindirect.PartRunL`); my notes ~/track4-scratch/spSortG (run.sh <file> <log> [timeout]; T/ = drafts) ===
+DONE, NO SORRY (ready.log): Sortindirect/PartRunL.lean (imports PartSimd + Track4.Sp.Fn.Memcpy). Contents:
+ runl_pre (idx 66 → 85, BEFORE the jle): post pc 85 ∧ LQ P s0 nn rest x aa b c d left ∧ (sf != of || zf) = decide (left = 0),
+   left = min (aa - s0) (b - aa). LQ = PSb x (b-aa) (d-c) ∧ rdx = p+4b ∧ rax+4 = p+4d ∧ r10 = ofNat64 (b-aa) ∧ r11 = ofNat64 (d-c)
+   ∧ esi(32) = left ∧ r8 = ofNat64 left ∧ rbp = ofNat64 (4 left) ∧ rcx = p+4(b-left).
+ Generic swap pieces (memory `s.dmem =⋆ CellsAt 4 p (arrInt x) N ⋆ R`, x.size = N; post `SwP s p N R y st` = memory of y ∧ Kp s st,
+   Kp = rsp/df/r12/r13/r15/r9/r14/rdx/rax/r10/r11 unchanged; Kp.trans):
+   rl_sc_entry (idx 501 → 147, scalar loop, r13 = p+4i, rcx = p+4j, r8 = ofNat64 k, 1 ≤ k, i+k ≤ j): SwP (swapRun i j k x).
+   rl_one1 (idx 142 → 147, rdi = p+4u, rcx = p+4v): SwP (swapRun u v 1 y).
+   rl_two (idx 125 → 147, q+2 ≤ k ≤ q+3; r8 = ofNat64 q, rbp = 4k, rdx = p+4(j+k), r13 = p+4i, ebx = k-q, rcx = p+4(j+q), rdi = p+4(i+q)):
+     SwP (swapRun (i+q) (j+q) (k-q) y)  (uses rl_one1 when k-q = 3).
+   rl_q_body (idx 105 → 105 / 113, one 16-byte chunk; invariant QI s0 p x N R i j m t: memory swapRun i j (4t) x, Kp s0, rdi = 16t,
+     r8 = 16m, rcx = p+4j, rsi/rbp = s0's).
+TODO for RunLB: (1) rl_q_loop: induction on m - t from rl_q_body (copy rl_sc_loop). (2) rl_q_tail idx 113 → 147: ebx = k & ~3 = 4m,
+ r8 = 4m, rdi = lea 0(,r8,4) = 16m, rcx += rdi, rdi += r13, cmp esi,ebx; je 147 (k = 4m) | esi -= ebx; cmp $1; je 142 → rl_one1 |
+ fallthrough 125 → rl_two with q = 4m; compose with swapRun_add. (3) rl_sw idx 86 → 147: 86..95 alias test (keep the setae/or
+ values opaque, by_cases on the je flag; both branches are correct: 501 → rl_sc_entry), 96/97 left = 1 → 501, 98..100 left ≤ 3 →
+ 530 (531 rdi = r13, 532 r8d = 0, 533 jmp 125 → rl_two with q = 0), else 101..104 r8 = 16(k/4), rdi = 0 → 105 loop.
+ (4) the jle at 85 as its own tiny lemma (kstep 1 with the status opaque, then `simp only [hflag]`), (5) runl_b: unfold PExit;
+ b = c (c ≤ b ∧ Bd); i = s0, j = b - left, k = left (s0 + left ≤ b - left since left ≤ both); memory via fr_rest; PRunL from LQ.
+PITFALLS (new): (a) a kstep of a jcc right after a long run in the same declaration hung/timed out (runl_pre's jle at 85): end the
+ lemma before the jcc. (b) movdqu/movups with Track4.Sp.Fn.KStep in scope: "error: TODO" from kstep = two kspecs match; the
+ `use_sort_avx` command in PartRunL (after `variable` in the section) erases the extra copies. (c) after stores, include
+ BitVec.ofNat_toNat in the simp so the store address is normalized, else the next h_mem's sep_at_eq' whnf-times out.
+ (d) the stored values of movq/movups: `simp only [movq_int]` / `simp only [xmm_int]` first, then Memcpy.toBytes_ofInt_ofBytes 8/16
+ for blk_store's hv. (e) `simp only [hm]` with hm : m = t+1 rewrites m inside the post: use decide_eq_true hm instead.
+ RunRB (147 → 223) and PartAll not started.
+ spSortG addendum: rl_q_loop (idx 105 → 113 with QI .. m m, induction on m - t) PROVED and in PartRunL.lean; TODO (1) above is done. spSortG stopped here (context budget). No sorry in PartRunL.lean.
+
+=== spSortH (2026-12-13): PartB of sortindirect DONE. Scratch build dir ~/track4-scratch/spSortD (oleans through PartAll); my drafts ~/track4-scratch/spSortH/T ===
+DONE, NO SORRY (ready.log), axioms of runl_b/runr_b/part_b: propext/Classical.choice/Quot.sound.
+ PartRunL.lean (appended): andm4c (and $~3, no bv_decide), zx64, tw32, addq, cond_le3, ushr2, shl4q; rl_q_tail (113 → 147),
+   rl_alias (86 → 95, values opaque), rl_sw95 (je on opaque zf), rl_sw96 (96 → 147), rl_sw (86 → 147), rl_jle (85), runl_b : RunLB P.
+ PartRunR.lean (new): Kq (rsp df r12 r13 r15 r9 r14 r10 r11), SwQ, RScI, RQI; rr_sc_body/loop/entry (488), rr_one1 (218), rr_two (202,
+   GPR 8-byte moves), rr_q_body/loop (182), rr_q_tail (190), rr_sw172, rr_lea32m1, sarm1 (sar of 4w-4, w may be 0), subw32, part_of_pt
+   (partition = partFinish of PT via partition_eq), psb_kq, rr_pre1 (147 → 150, 32-bit lea split off), rr_pre2 (150 → 159), rr_jle,
+   rr_mid (160 → 165, l0 load), rr_alias, rr_sw171, rr_sw (165 → 223), runr_b : RunRB P.
+ PartAll.lean (new): part_b (P) (hok : P.Ok) : PartB P := part_of_regions P hok (piv_b ..) (runl_b ..) (runr_b ..) (push_b ..).
+ Note: a `bv_decide` helper leaks `._native.bv_decide.ax_*` into #print axioms; prove bit lemmas via toNat/testBit instead.

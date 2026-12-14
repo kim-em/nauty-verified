@@ -1,0 +1,71 @@
+HANDOFF spSearchA (track 4 sparse: search pure layer + firstpathnode0) -- 2026-12-13
+Scratch: ~/track4-scratch/spSearchA (SEED=spModel). Logs b1..b10.log there; ax.lean = axiom audit (all clean).
+DONE (build, no sorry; ready.log lines appended):
+  Sp/Fn/Search/SInv.lean, Sweep.lean (ns Track4SpSweep), Emit.lean (ns Track4SpEmit)  [HAND_MAINTAINED]
+  Sp/Fn/Search/Firstpath/LoopPure.lean, ChildPure.lean (shims, content in Sweep.lean)  [HAND_MAINTAINED]
+  Sp/Fn/Search/Firstpath/RetPure.lean, RefView.lean (script + HAND_FIXES)
+  Sp/Fn/Search/Firstpath/{Entry,Stack,Chain,Alloc,Run,Epi,Tail2,Visit,Refcall}.lean (pure script)
+  ChooseView.lean ported with HAND_FIXES but NOT built (imports Area, blocked).
+SCRIPT (gen/port_sparse.py): MODEL_FIXES Track4Sweep->Track4SpSweep, Track4Emit->Track4SpEmit
+  (+ `Track4.Sp(Sweep|Emit)` repair of the porter's `end` rewrite), naugraphBit->sparseBit,
+  sparse_naugraphBit_inRom->sparse_sparseBit_inRom, NautyVerified.Spec.SearchInf.PartFacts ->
+  Track4.Sp.NautyState.PartFacts; HAND_FIXES for Firstpath/RetPure, RefView, ChooseView;
+  HAND_MAINTAINED += Fn/Search/{SInv,Sweep,Emit}, Firstpath/{LoopPure,ChildPure}.
+  Run.lean was re-ported with --force after the sparseBit fix (no hand edits in it).
+DESIGN (PORT-NOTES.md section 5, read it): segments track Hx states up to the loop; the loop runs on
+  the policy's states; transport with NautyStatics_same at loop entry (visit_same+target_same; needs a
+  copy of Clight sparse_targetOk_node/sparse_targetOk + a Same congruence for recordFirst/cheapCheck/
+  firstterminal -- NOT written yet), NautyStatics_childP at the child call, NautyStatics_recoverP after
+  recover, NautyStatics_afterSweepP after the loop.
+BLOCKED: Firstpath/Area.lean needs `Fn.sparseDoref` (dense Fn/Doref.lean:35 `denseDoref := addrOf 6983`),
+  i.e. the ported Sp/Fn/Doref.lean; when it exists, drop RefView's HAND_FIX `import ...Doref.Frame`
+  (go back to `import Track4.Sp.Fn.Doref`) and re-port RefView with --force. Docall/Refproc need the
+  generalised doref contract (design 1.4) with RefineSgC; every later Firstpath file imports Docall.
+  ChooseCall needs the generalised maketargetcell contract (Lib/Target shim).
+NEXT (in --deps order after RefView): Area, Docall, Refproc, Focus, Code (visit_code_lt/codes_set are in
+  Sp SInv), Hooks, Choose, Choose1, ChooseView, ChooseCall, Choose2, ChoosePure (hand: Hx.chooseTarget /
+  Hx.maketargetcell; it is unqualified `chooseTarget` in the dense text, the script does not catch it),
+  ChooseProc (PartFacts.target_lt now needs hperm), Kill, HookProc, Cheap (import Sp/Lib/Dispatch instead
+  of Fn.Cheapautom, hDB.cheapautom), Loop0, LoopEntry, Loop1, Loop2 (sweep_start: restate with the
+  policy's start state, Track4SpSweep.nodeOk_sweepFirst hn0 hn h), Orb, Adv, Bk, BkCall, Fx, Child, Call
+  (childP; hNO.1 / nodeOk_bounds; `obtain ⟨⟨_, _, _, h1, _⟩, _⟩ := hsw` still works), Ret, RetProc, ...,
+  Vertex, Loop (sweepOkFirst_next hn0 hn hsw (ctxOf G) rfl (nodeFuel n (level+1)) hd), BodyPure (hand),
+  LeafPure (hand), Leaf*, Body, LeafM (body_first_full).
+
+===== spSearchB handoff (2026-12-13, stopped at ~200k tokens) =====
+Scratch: ~/track4-scratch/spSearchB (SEED=spDoref). Logs b0..b13.log; ax.lean = axiom audit (12 top lemmas clean).
+READ FIRST: proof/Track4/Sp/Fn/Search/PORT-NOTES.md section 6 (interfaces, script workflow, unreached sites).
+SCRIPT: hand fixes of search files are POST_FIXES in gen/port_sparse_post.py (generated). Workflow: edit the Sp
+  file, then `python3 gen/port_sparse.py --mkfix Track4/Fn/Search/Firstpath/X.lean`; check `--diff` is empty.
+  New MODEL_FIXES: GraphAt/CanongAt -> SgAt/CanonAt; Fn.Refine.Pick / Fn.Refine1.Place* stay DENSE (do not port
+  Fn/Refine*, Fn/Refine1*, though --deps lists them).
+BUILT, no sorry (ready.log): Sp/Fn/Search/{SpFacts,Bridge}.lean (new, hand-maintained, NOT yet in HAND_MAINTAINED
+  -- they are not ports, so the script never writes them); Firstpath/{Docall,Refproc,Focus,Code,Hooks,Choose,
+  Choose1,ChooseView,ChooseCall,Choose2,ChoosePure,ChooseProc,Kill,HookProc,Cheap,Loop0,LoopEntry,Loop1,Loop2,Orb,
+  Adv,Bk,BkCall,Fx,Child,Call,Ret,RetProc,Nsp,SpView,Sp,SpProc,RecLoop,Clamp,RecProc,After,Vertex}.
+KEY NEW LEMMAS: Loop2: vP/ctP/st6P (policy's visit/target/loop state), sweep_start (sparse), loop_bridge
+  (ncvOf/ctOf = policy's, Same st6 st6P, Same firstterminal); Bridge: first_bridge, sp_targetOk_record,
+  hxTarget_congr, Same.{recordFirst,cheapCheck,firstterminal}; After: atMid_same; ChooseCall: reserve312.
+NEXT (in order):
+ 1. Loop.lean l.171: `Track4SpSweep.sweepOkFirst_next hS.n0 (..) hsw (ctxOf G) 100 (nodeFuel n (level + 1)) hd`
+    -> drop the `100`, pass `rfl`: `... hsw (ctxOf G) rfl (nodeFuel n (level + 1)) hd`. swR already uses
+    Generic.sweep (post fix). Then build BodyPure (hand-written, untested: pf_st3/sinv_st2 new signatures,
+    hexNode_int/emWords_int over vP/ctP/st6P), Tail1, TailProc (afterSweep -> Track4SpSweep.afterSweepP in the
+    tail's statement; rewrite memory with NautyStatics_afterSweepP, or convert in Body as for AtMid).
+ 2. Leaf chain (LeafView..LeafK ported, not built; LeafPure hand: hexNode_leaf from node_true_succ's
+    `v.1 = n` branch (firstterminal of ctP.2.2.2), emWords_leaf from emLawFirst; sinv_ft/lv_ft as dense;
+    memory firstterminal(ctOf..) -> policy's via loop_bridge.2.2.2.2.2 + NautyStatics_same).
+ 3. Body (hand): body_first: sinv_st2 hn0 hnl hsiSt hnok, pf_st3 hn0 hnl hnok, refproc ... hsi
+    ⟨sp_lab_perm hsiSt.labSize hsiSt.labSurj, hnok.2.1.1, hnok.2.1.2⟩ hA1 ..., choose_proc hDB ...;
+    int_proc: add hDB; use loop_bridge/sweep_start, loop_entry hDB, l1_proc with hne' (e3 ▸ hne), convert the
+    AtHead (rw e1..e4; unfold AtHead; simp only [← NautyStatics_same hsame] -- rw fails under the ∃ binders,
+    use simp only as in atMid_same), loop_proc at vP/ctP/st6P. LeafObl/LeafM: likewise.
+ 4. Re-run --mkfix on every hand-edited file; add Bridge/SpFacts to the lead's commit; axiom audit body_first_full.
+NOTE: Same.compareCodes (for othernode) failed with `split <;> split`; not in Bridge.
+
+===== spSearchC (2026-12-13): firstpathnode0 DONE =====
+Scratch: ~/track4-scratch/spSearchC (SEED=spSearchB). Logs b1..b4, c1..c3; t/ax.lean = audit (body_first_full,
+  body_first, int_proc, leaf_obl, Same.compareCodes, sp_targetOk_compare: propext/Classical.choice/Quot.sound).
+BUILT, no sorry (ready.log): Firstpath/{Loop,BodyPure,Tail1,TailProc,LeafView,LeafAddr,LeafLib,LeafA..LeafM,LeafPure,Body};
+  new hand-maintained Sp/Fn/Search/{Bridge2,PruneAvx}.lean. Post fixes recorded (--mkfix) for Loop, LeafPure, Body,
+  LeafM, LeafB..J; --diff empty. Details: PORT-NOTES.md section 7. Fn/Nauty ports need use_sp_prune_avx (PruneAvx).

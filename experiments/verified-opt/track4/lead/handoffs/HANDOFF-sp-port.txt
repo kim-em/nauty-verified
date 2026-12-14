@@ -1,0 +1,65 @@
+HANDOFF spPort (track 4, sparse port of shared dense proofs) -- 2026-12-13
+
+SCRIPT: experiments/verified-opt/track4/gen/port_sparse.py  (run from anywhere; paths relative to proof/)
+  port_sparse.py --deps Track4/Fn/X.lean ...      dense-specific transitive imports, in port order
+  port_sparse.py [--force] [--quiet] Track4/Fn/X.lean ...   write proof/Track4/Sp/Fn/X.lean
+  port_sparse.py --diff Track4/Fn/X.lean          fresh port vs the existing Sp file (shows hand edits)
+  port_sparse.py --stdout ...                     print instead of writing
+  --fn a=b,...   dense fn a plays the role of sparse fn b (entry addr, chunk, entry index map;
+                 all addresses/indices inside too if instruction shapes agree)
+  --rename a=b,...  substring renames in identifiers, whole-word in comments
+  default ON (disable with --no-dispatch): --fn for every dispatch_graph -> dispatch_sparse slot
+    (isautom->isautom_sg, ..., refine/refine1->refine_sg, naugraph_check->nausparse_check,
+    naugraph_freedyn->nausparse_freedyn) and renames naugraph_check/Freedyn, NaugraphF, naugraphR,
+    naugraphBase, naugraph_zero, NaugraphAt -> nausparse versions.
+  HAND_FIXES dict in the script: per-module literal or 're:' regex replacements applied after the
+    mechanical port (each must match, else WARNING). Currently: Fn/IOInit (bss tail 0x340),
+    Lib/NautyState (use Track4.Lib.SparseDispatch's NausparseF/nausparseR/nausparseBase/NausparseAt,
+    drop naugraph's; new marks_init, hits_emp, NausparseAt.init, statics_init with the two .data
+    vmark stamps; .bss statics 0x280).
+  Exit code 1 if any WARNING or a program mismatch. Program check: every `chunkNNN = P` whose
+    `def P : Program := [...]` is found is compared directive-by-directive with Sparse/CodeNN.lean's
+    chunkNNN_expected (movsx/movzx @-spelling normalised).
+
+WHAT IT REWRITES: imports/namespaces/opens (Track4.X -> Track4.Sp.X, plus `open Track4.<generic ns>`
+  after `namespace` so generic names keep resolving); dense names declared in Track4 (denseFoo,
+  dense_foo, foo_dense); module names and qualified names; addresses (hex/decimal in
+  [0x400000,0x440000), labels "Lxxxxxx") by nm symbol (+ objdump instruction alignment for duplicate
+  names like bit/workperm); rel32 / RIP displacements by value (from aligned disassembly); chunk
+  numbers, `_getElem? N`, global indices (`sparseProg.toExecutable.addrOf N`, `addrOf (N + k)`,
+  `sparseProg[N + k]?`); L0 pieces (densePiece_d000 -> sparsePiece_11000 by segment position;
+  `P.drop off` offsets re-based; `List.replicate <bss len>`; segment length); unmapped addresses
+  in code get a `/- port: unmapped dense address -/` prefix and a WARNING.
+  A module is dense-specific if it imports Track4.Dense.* transitively OR itself holds dense
+  addresses (that is why Lib/Heap (arena 0x410120), Fn/KStep, Lib/NautyStateRegion,
+  Fn/NextelementProg are ported).
+
+PITFALLS
+- Never `open Track4.Dense` wholesale in Sp files: once anything imports the dense L0 (e.g.
+  Track4.Lib.SparseDispatch imports dense Lib.Refine/Target), chunkNNN becomes ambiguous. The
+  script opens only the Dense.Basic/Layout helpers the file uses, by name.
+- Lean resolves an identifier against every prefix of the current namespace: inside Track4.Sp.*,
+  a dense Track4.foo and Track4.Sp.foo are BOTH candidates ("Ambiguous term"/"overloaded"). Sp
+  files that import dense modules (via SparseDispatch) may hit this; check b8 results below.
+- Lib/Heap's arena addresses: ported Heap fixed a whnf timeout in Malloc (kstep could not match
+  the rip address against the dense arenaAddr).
+
+NOT PORTED (design needed, not mechanical):
+- Fn/Maketargetcell: its contract calls naugraph's targetcell (targetcellA, NaugraphAt, Lib/Target,
+  chunk052). Needs the targetcell_sg contract / a parametrised targetcell slot.
+- Fn/Doref*: refproc is used through Lib/Refine's RefineContract (dense refine's state), and
+  Doref/Proc uses Isautom's bitTbl. Needs the refine_sg contract shape.
+- Lib/NautyStateSpec, Lib/Target, Lib/Refine: naugraph-specific (sparseTargetcell := chunk052).
+
+STATE at stop: every Sp file listed below builds in ~/track4-scratch/spPort with no sorry; 35 top
+specs audited (propext, Classical.choice, Quot.sound). ~/track4-scratch/spPort/ax5.lean is the audit.
+Sp/Lib: Heap Nauty Memset IO RomInv NautyStateRegion NautyState Canon
+Sp/Fn: NextelementProg Nextelement DenseNextelement KStep Memset Breakout Memcpy Malloc Calloc Free
+  Orbjoin Shortprune Longprune Fmptn Permset Fmperm Exit NvRead NvWrite IOInit
+  Nauty/Small (nautil_check + nausparse_check) Nauty/Freedyn (nautil_freedyn) Nauty/Common
+  Nauty/NautyFreedyn (nauty_freedyn)
+Hand fixes: 2 modules (IOInit: 1 literal; NautyState: SparseDispatch statics + init lemmas), both
+  recorded in HAND_FIXES, so a re-port is fully mechanical.
+NEXT (Search/Nauty/Harness): port with the script in --deps order; expect hand work only where the
+  naugraph-specific model appears (NautyStatics/WorkAt/ArraysAt/GraphAt -> SgAt, Lib/NautyStateSpec,
+  Lib/Target, Lib/Refine, DenseDispatch) -- that is the separate model-layer agent's job.

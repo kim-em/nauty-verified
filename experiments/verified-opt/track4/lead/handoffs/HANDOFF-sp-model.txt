@@ -1,0 +1,10 @@
+HANDOFF spModel (track 4 sparse model layer) -- 2026-12-13
+DONE (all build in ~/track4-scratch/spModel, no sorry, axioms clean; see ready.log):
+  Sp/Lib/NautyState (edited), Sp/Lib/NautyStateSpec, Sp/Lib/Link, Sp/Lib/Dispatch, Sp/Lib/Refine (shim),
+  Sp/Fn/Search/Spec, Sp/Fn/Doref/Frame + Sp/Fn/Search/Firstpath/Frame (mechanical), PORT-NOTES.md.
+  gen/port_sparse.py: MODEL_FIXES, HAND_MAINTAINED, --no-model, Dense-helper open fix.
+NOT DONE: Sp ports of Fn/Search/SInv.lean, Sweep.lean, Emit.lean: these are dense-model pure files
+  (NodeOk/SweepOk/tw/PartOk); they must be rewritten against SparseNodeOk/SparseSweep*/twG and the
+  policy-generic ...G lemmas (PORT-NOTES section 3). Lib/Target shim (maketargetcell agent).
+NEXT: port Firstpath/{Entry,Stack,...} in --deps order (skip Fn/Isautom/Testcanlab/Updatecan/Cheapautom,
+  Lib/Refine, Lib/Target); hand fixes per PORT-NOTES.
