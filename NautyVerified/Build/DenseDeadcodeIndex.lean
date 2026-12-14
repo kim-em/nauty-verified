@@ -2,6 +2,7 @@
 import NautyVerified.Build.DenseDeadcode.Addgenerator
 import NautyVerified.Build.DenseDeadcode.Addpermutation
 import NautyVerified.Build.DenseDeadcode.AllocError
+import NautyVerified.Build.DenseDeadcode.BestcellCore
 import NautyVerified.Build.DenseDeadcode.Breakout
 import NautyVerified.Build.DenseDeadcode.Cheapautom
 import NautyVerified.Build.DenseDeadcode.Condaddgenerator

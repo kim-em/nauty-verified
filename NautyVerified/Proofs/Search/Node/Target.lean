@@ -113,6 +113,8 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
   have iL : S.bl ∈ S.blocks := by simp [SLoc.blocks]
   have iP : S.bp ∈ S.blocks := by simp [SLoc.blocks]
   have iBit : Block.nautilBit ∈ S.blocks := by simp [SLoc.blocks]
+  have mem' : ∀ {z : block}, z ∈ S.blocks → ∀ {y : block}, y ∉ S.blocks → y ≠ z :=
+    fun hz _ hy e => hy (e ▸ hz)
   have hpre : Bestcell.Pre m S.bg S.gofs S.gw ctx.g S.bl S.lofs st.lab S.bp S.pofs st.ptn level S.M
       cW bW cS bS cB bB :=
     { graph := h.arrays.graph
@@ -147,6 +149,12 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
       sB := fun hc => ⟨Ne.symm (mem (by simp [SLoc.blocks]) (nB hc)),
         Ne.symm (mem (by simp [SLoc.blocks]) (nB hc)), Ne.symm (mem (by simp [SLoc.blocks]) (nB hc)),
         Ne.symm (mem (by simp [SLoc.blocks]) (nB hc)), Ne.symm (mem (by simp [SLoc.blocks]) (nB hc))⟩
+      cells := h.work.cells
+      cN := fun z hz => by rcases hz with rfl | rfl | rfl <;> sep_ne hd
+      dGL := by sep_ne hd, dGP := by sep_ne hd, dLP := by sep_ne hd
+      nP := fun hc => mem' (by simp [SLoc.blocks]) (nW hc)
+      nS := fun hc => mem' (by simp [SLoc.blocks]) (nS hc)
+      nB := fun hc => mem' (by simp [SLoc.blocks]) (nB hc)
       n0 := h.n0, nlt := h.nlt, M1 := h.M1, Mlt := h.Mlt, nM := h.nM }
   have hout : Maketargetcell.Out m cW bW cS bS cB bB S.bg S.bl S.bp bt bz bc :=
     { out := fun z hz => by
@@ -170,7 +178,12 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
         · exact ⟨Ne.symm (mem iG tS), Ne.symm (mem iL tS), Ne.symm (mem iP tS), Ne.symm (mem iBit tS)⟩
         · exact ⟨Ne.symm (mem iG zS), Ne.symm (mem iL zS), Ne.symm (mem iP zS), Ne.symm (mem iBit zS)⟩
         · exact ⟨Ne.symm (mem iG cSn), Ne.symm (mem iL cSn), Ne.symm (mem iP cSn), Ne.symm (mem iBit cSn)⟩
-      tz := hloc.1.1, tc := hloc.1.2, zc := hloc.2 }
+      tz := hloc.1.1, tc := hloc.1.2, zc := hloc.2
+      cells := fun z hz => by
+        rcases hz with rfl | rfl | rfl
+        · exact mem' (by simp [SLoc.blocks]) tS
+        · exact mem' (by simp [SLoc.blocks]) zS
+        · exact mem' (by simp [SLoc.blocks]) cSn }
   refine wp_call (vf := .Vptr Block.maketargetcellFn Ptrofs.zero)
     (targs := [tptr tulong, tptr tint, tptr tint, tint, tptr tulong, tptr tint, tptr tint, tint, tint,
       tint, tptr (tfun [tptr tulong, tptr tint, tptr tint, tint, tint, tint, tint, tint, tint] tint),
@@ -199,28 +212,32 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
     simp only [ite_true, cop]
     rfl
   · rintro t v m' ⟨⟨rfl, hT, hZ, hC, cW', bW', cS', bS', cB', bB', dW', dS', dB', fW, fS, fB, hU,
-      pWS', pWB', pSB', hKl⟩, hgrow⟩
-    have hX : ∀ z ∈ S.blocks, ¬ (z = bt ∨ z = bz ∨ z = bc) := by
-      rintro z hzm (e | e | e)
+      pWS', pWB', pSB', hKl, hC'⟩, hgrow⟩
+    have hX : ∀ z ∈ S.blocks, z ≠ Block.nvCellsArg →
+        ¬ (z = bt ∨ z = bz ∨ z = bc ∨ z = Block.nvCellsArg) := by
+      rintro z hzm hN (e | e | e | e)
       · exact tS (e ▸ hzm)
       · exact zS (e ▸ hzm)
       · exact cSn (e ▸ hzm)
-    have hXN : 0 < cN → ¬ (bN = bt ∨ bN = bz ∨ bN = bc) := by
+      · exact hN e
+    have hXN : 0 < cN → ¬ (bN = bt ∨ bN = bz ∨ bN = bc ∨ bN = Block.nvCellsArg) := by
       intro hc
       have hw : IsWork m bN := .inr (.inr (.inr ⟨cN, hc, dN⟩))
-      rintro (e | e | e)
+      rintro (e | e | e | e)
       · exact tW (e ▸ hw)
       · exact zW (e ▸ hw)
       · exact cWn (e ▸ hw)
-    have hS' := h.realloc hvU hvT dN nW nS nB nN pNW pNS pNB (X := fun z => z = bt ∨ z = bz ∨ z = bc) hU
-      hX hXN dW' dS' dB' fW fS fB pWS' pWB' pSB'
+      · exact nN hc (e ▸ (by simp [SLoc.blocks]))
+    have hS' := h.realloc hvU hvT dN nW nS nB nN pNW pNS pNB
+      (X := fun z => z = bt ∨ z = bz ∨ z = bc ∨ z = Block.nvCellsArg) hU
+      hX hXN dW' dS' dB' fW fS fB pWS' pWB' pSB' hC'
     have hpG : ∀ g, g = Block.nautilWorkperm ∨ g = Block.nautilWorkpermSz →
-        ¬ (dyn3Set m cW bW cS bS cB bB g ∨ g = bt ∨ g = bz ∨ g = bc) := by
+        ¬ (dyn3Set m cW bW cS bS cB bB g ∨ g = bt ∨ g = bz ∨ g = bc ∨ g = Block.nvCellsArg) := by
       intro g hg
       have hgS : g ∈ S.blocks := by rcases hg with rfl | rfl <;> simp [SLoc.blocks]
       have hgv := hv g hgS
       unfold dyn3Set
-      rintro ((e | e | e | e | e | e | ⟨hc, e⟩ | ⟨hc, e⟩ | ⟨hc, e⟩ | hnv) | e | e | e)
+      rintro ((e | e | e | e | e | e | ⟨hc, e⟩ | ⟨hc, e⟩ | ⟨hc, e⟩ | hnv) | e | e | e | e)
       all_goals first
         | exact hnv hgv
         | exact nW hc (e ▸ hgS)
@@ -230,6 +247,7 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
         | exact zS (e ▸ hgS)
         | exact cSn (e ▸ hgS)
         | (rcases hg with rfl | rfl <;> exact absurd e (by decide))
+        | (rcases hg with rfl | rfl <;> sep_ne hd)
     refine hQ m' hS' hT hZ hC (hU.mono fun z hz => ?_) hgrow
       (WorkMono.of_three dW dS dB dN dW' dS' dB' fW fS fB hU (hpG _ (.inl rfl)) (hpG _ (.inr rfl))) hKl
     rcases hz with h6 | hx
@@ -245,7 +263,11 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
       · exact .inr (.inr (.inl (e ▸ .inr (.inl ⟨cS, hc, dS⟩))))
       · exact .inr (.inr (.inl (e ▸ .inr (.inr (.inl ⟨cB, hc, dB⟩)))))
       · exact .inr (.inl hnv)
-    · exact .inr (.inr (.inr hx))
+    · rcases hx with hx | hx | hx | hx
+      · exact .inr (.inr (.inr (.inl hx)))
+      · exact .inr (.inr (.inr (.inr (.inl hx))))
+      · exact .inr (.inr (.inr (.inr (.inr hx))))
+      · exact .inl (by subst hx; exact ⟨by simp [SLoc.blocks], by sep_ne h.distinct, by sep_ne h.distinct⟩)
 
 /-! ### For any dispatch representation -/
 

@@ -18,13 +18,15 @@ abbrev ge : genv := globalenv dense.locals
 
 namespace Block
 def nextelement : Common.Values.block := PArith.BinPos.Pos.of_nat 13
-def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 292
+def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 293
 /-- naugraph.c's static `refine_trivial`, `refine`'s outlined trivial-splitter pass. -/
-def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 308
+def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 194
 /-- nautil.c's static `bit[64]`. -/
-def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 221
+def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 223
 /-- naugraph.c's `refine_cells`, `refine`'s outlined nontrivial-splitter cell loop. -/
-def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 162
+def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 16
+/-- naugraph.c's `bestcell_core`, `bestcell`'s outlined cell scan. -/
+def bestcellCore : Common.Values.block := PArith.BinPos.Pos.of_nat 151
 end Block
 
 kernel_rfl find_nextelement :
@@ -48,6 +50,12 @@ kernel_rfl find_refineCells :
 
 kernel_rfl funct_refineCells :
   Genv.find_funct_ptr ge.genv_genv Block.refineCells = some (.Internal dense.fn.refine_cells)
+
+kernel_rfl find_bestcellCore :
+  Genv.find_symbol ge.genv_genv dense.id.bestcell_core = some Block.bestcellCore
+
+kernel_rfl funct_bestcellCore :
+  Genv.find_funct_ptr ge.genv_genv Block.bestcellCore = some (.Internal dense.fn.bestcell_core)
 
 kernel_rfl funct_nextelement :
   Genv.find_funct_ptr ge.genv_genv Block.nextelement = some (.Internal dense.fn.nextelement)

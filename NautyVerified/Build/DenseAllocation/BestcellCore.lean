@@ -1,0 +1,8 @@
+import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.BestcellCore
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation bestcell_core
+
+end NautyVerified.Build.DenseAllocations

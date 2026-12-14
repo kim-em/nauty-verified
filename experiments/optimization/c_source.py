@@ -3177,3 +3177,103 @@ CANDIDATES["cellschexit"] = cells_list_chexit
 SPARSE_CANDIDATES["purechexit"] = sparse_pure_chexit_source
 candidate_source = cells_list_chexit
 sparse_candidate_source = sparse_pure_chexit_source
+
+
+# Track 2: bestcell's body is bestcell_core, which takes the struct nv_bc (the interface of
+# asm/bestcell_core.S) through the static nv_bc_arg, a third member of the union nv_arg.
+BC_STRUCT = """/* The state of bestcell's cell scan (bestcell_core). bestcell_core reaches every array it
+   reads or writes through the struct. */
+struct nv_bc
+{
+    graph *g;
+    int *lab,*ptn,*workperm;
+    set *workset;
+    int *bucket;
+    int level,m,n;
+};
+
+long bestcell_core(struct nv_bc *a);
+
+"""
+
+BC_FN_OLD_HEAD = """static int
+bestcell(const graph *g, const int *lab, const int *ptn, int level,
+         int tc_level, int m, int n)
+{
+    int i;
+    set *gp;
+    setword setword1,setword2;
+    int v1,v2,nnt,wlo,wn;
+
+#if !MAXN 
+    DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
+    DYNALLOC1(set,workset,workset_sz,m,"bestcell"); 
+    DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
+#endif
+
+"""
+
+BC_FN_NEW_HEAD = """static int
+bestcell(const graph *g, const int *lab, const int *ptn, int level,
+         int tc_level, int m, int n)
+{
+    int i;
+
+#if !MAXN 
+    DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
+    DYNALLOC1(set,workset,workset_sz,m,"bestcell"); 
+    DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
+#endif
+
+    for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }
+    nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
+    nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
+    nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
+    EMPTYSET(workset,m);
+    return (int)bestcell_core(&nv_bc_arg);
+}
+
+long
+bestcell_core(struct nv_bc *a)
+{
+    graph *g;
+    int *lab,*ptn,*workperm,*bucket;
+    set *workset;
+    int level,m,n;
+    int i;
+    set *gp;
+    setword setword1,setword2;
+    int v1,v2,nnt,wlo,wn;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; workperm = a->workperm; workset = a->workset;
+    bucket = a->bucket; level = a->level; m = a->m; n = a->n;
+
+"""
+
+
+def cells_list_bc(original):
+    """cellschexit with bestcell's body outlined into bestcell_core, which takes
+    `struct nv_bc *` (the interface of asm/bestcell_core.S) through the static nv_bc_arg, the
+    third member of the union nv_arg (whose block and 112 bytes are unchanged). bestcell keeps
+    its three DYNALLOC1s, zeroes workperm[0..n) and bucket[0..n), stores the fields, clears
+    workset (EMPTYSET), so that every region bestcell_core reads holds plain bytes whatever
+    the arrays held (a store-back `workset[i] = workset[i]` would need every word defined,
+    which no dense invariant records), and returns bestcell_core's result. bestcell_core loads the fields into locals, runs bestcell's former
+    body and sets bits by shifts (NV_ADD) instead of the bit table. This is c/opt/naugraph.c on
+    opt/track2."""
+    text = cells_list_chexit(original)
+    text = replace_once(text, "long refine_trivial(struct nv_triv *a);\n\n",
+                        "long refine_trivial(struct nv_triv *a);\n\n" + BC_STRUCT)
+    text = replace_once(text, "    struct nv_triv triv;\n};\n",
+                        "    struct nv_triv triv;\n    struct nv_bc bc;\n};\n")
+    text = replace_once(text, "#define nv_triv_arg (nv_arg.triv)\n",
+                        "#define nv_triv_arg (nv_arg.triv)\n#define nv_bc_arg (nv_arg.bc)\n")
+    a = text.index(BC_FN_OLD_HEAD)
+    b = text.index("    return (int)workperm[v1];\n}\n", a)
+    body = text[a + len(BC_FN_OLD_HEAD):b]
+    body = replace_once(body, "ADDELEMENT(workset,lab[i]);", "NV_ADD(workset,lab[i]);")
+    return text[:a] + BC_FN_NEW_HEAD + body + text[b:]
+
+
+CANDIDATES["cellsbc"] = cells_list_bc
+candidate_source = cells_list_bc

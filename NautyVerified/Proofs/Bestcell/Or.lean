@@ -50,18 +50,15 @@ theorem interIsEmpty_iff {n M : Nat} {ws wt : Nat → BitVec 64} {s t : VSet n} 
   rw [VSet.interIsEmpty_eq, VSet.isEmpty_iff]
   exact setRep_eq_empty (setRep_inter hs ht)
 
-/-- `workset[a]` through the static pointer. -/
+/-- `workset[a]` through the temporary `workset`. -/
 theorem eval_wsAt {le : temp_env} {m : mem} {bS : block} {ws : Nat → Lib.Integers.int64} {M : Nat}
-    (hp : Mem.load .Mint64 m WS (zOfInt 0) = some (.Vptr bS Ptrofs.zero))
+    (hp : PTree.get id.ws le = some (.Vptr bS Ptrofs.zero))
     (harr : ArrayAt m .Mint64 bS 0 (longs ws) M) (hM : M < 2147483648) (a : expr) (k : Nat)
     (hk : k < M) (ha : Exec.evalExpr ge empty_env le m a = some (.Vint (ir k)))
     (hty : typeof a = tint) :
     Exec.evalExpr ge empty_env le m (wsAt a) = some (.Vlong (ws k)) := by
-  simp only [Exec.evalExpr, Exec.lvalOfVar, show PTree.get id.ws (empty_env : env) = none from rfl,
-    find_naugraphWorkset, ha, hty]
-  simp only [typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Alloc.Mptr_eq,
-    show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hp]
-  show Mem.load _ _ _ (Ptrofs.unsigned _) = _
+  simp only [Exec.evalExpr, hp, ha, hty]
+  simp only [typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv]
   rw [Set.addr_word (ofs := Ptrofs.zero) harr hk hM]
   exact harr.load k hk
 
@@ -116,7 +113,7 @@ theorem OrInv.widen {ws rw : Nat → Lib.Integers.int64} {lo hi M : Nat} {b1 b2 
 /-- The word loop over the window `[lo, hi)` of `ws`, outside which every word is zero. -/
 theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : ptrofs}
     {ws rw : Nat → Lib.Integers.int64} {M lo hi : Nat} {b1 b2 : Lib.Integers.int64}
-    (hp : Mem.load .Mint64 m WS (zOfInt 0) = some (.Vptr bS Ptrofs.zero))
+    (hp : PTree.get id.ws le = some (.Vptr bS Ptrofs.zero))
     (hws : ArrayAt m .Mint64 bS 0 (longs ws) M)
     (hgp : PTree.get id.gp le = some (.Vptr bg gofs))
     (hrw : ArrayAt m .Mint64 bg (intOfZ (Ptrofs.unsigned gofs)) (longs rw) M)
@@ -130,7 +127,7 @@ theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : p
       PTree.get id.sw2 le' = some (.Vlong c2) → OrInv ws rw 0 M c1 c2 →
       (∀ x, x ≠ id.i → x ≠ id.t14 → x ≠ id.sw1 → x ≠ id.sw2 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m) :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» orLoop Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core orLoop Q empty_env le m := by
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hhi, E0_append]
@@ -174,7 +171,10 @@ theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : p
       have hgp2 : PTree.get id.gp le2 = some (.Vptr bg gofs) := by
         rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), ho _ (by decide) (by decide)
           (by decide) (by decide)]; exact hgp
-      have ews := eval_wsAt hp hws hM (tv id.i) (v - 1) (by omega) hiv rfl
+      have hwp2 : PTree.get id.ws le2 = some (.Vptr bS Ptrofs.zero) := by
+        rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), ho _ (by decide) (by decide)
+          (by decide) (by decide)]; exact hp
+      have ews := eval_wsAt hwp2 hws hM (tv id.i) (v - 1) (by omega) hiv rfl
       have egp := Set.eval_word (e := empty_env) hrw hM id.gp hgp2 (tv id.i) (v - 1) (by omega) hiv rfl
       have hc1' : PTree.get id.sw1 le2 = some (.Vlong c1) := by
         rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hc1
@@ -188,7 +188,7 @@ theorem wp_orLoop {Q : Post} {le : temp_env} {m : mem} {bS bg : block} {gofs : p
       wp_step; wp_step
       apply wp_set_eval
       have ews' := eval_wsAt (le := PTree.set id.sw1 (.Vlong (Int64.or c1 (Int64.and (ws (v - 1))
-        (rw (v - 1))))) le2) hp hws hM (tv id.i) (v - 1) (by omega)
+        (rw (v - 1))))) le2) (by rw [temps_gso _ _ (by decide)]; exact hwp2) hws hM (tv id.i) (v - 1) (by omega)
         (by show PTree.get _ _ = _; rw [temps_gso _ _ (by decide)]; exact hiv) rfl
       have egp' := Set.eval_word (e := empty_env) (le := PTree.set id.sw1 (.Vlong (Int64.or c1 (Int64.and (ws (v - 1))
         (rw (v - 1))))) le2) hrw hM id.gp (by rw [temps_gso _ _ (by decide)]; exact hgp2)
