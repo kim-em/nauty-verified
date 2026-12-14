@@ -600,7 +600,10 @@ def run (P : Par) (s : St) : Option St :=
 The regions, as byte lists (each byte a `Nat` below 256), in the order the external
 semantics lists them: `lab`, `ptn` (`4n`), `active` (`8m`), `v` (`8n`, read), `d` (`4n`,
 read), `e` (`4 elen`, read), `cst`, `act`, `hits`, `hcl` (`4n`), `vm1` (`2 vm1sz`), `vm2`
-(`2 vm2sz`) and the struct's `numcells`, `mv1`, `mv2`, `stk` (`12 + 320`). -/
+(`2 vm2sz`) and the struct's `numcells`, `mv1`, `mv2`, `stk`, `bm` (`12 + 320 + 512`).
+
+`bm` is scratch for the asm's bitmap sort, which the model does not use: `decode` fails
+unless its 512 bytes are zero, and `encode` gives them back unchanged. -/
 
 /-- Little-endian value of a byte list. -/
 def le : List Nat → Nat
@@ -630,7 +633,8 @@ def words (f : Nat → BitVec 64) (len : Nat) : List Nat :=
 /-- The model's inputs from the scalar fields and the region bytes. -/
 def decode (vm1sz vm2sz elen longcode level n m nactive init : Int) : List (List Nat) → Option (Par × St)
   | [lab, ptn, active, v, d, e, cst, act, hits, hcl, vm1, vm2, tail] =>
-    if 0 ≤ vm1sz ∧ 0 ≤ vm2sz ∧ 0 ≤ elen ∧ 0 ≤ longcode ∧ 0 ≤ n ∧ 0 ≤ m ∧ 0 ≤ nactive then
+    if 0 ≤ vm1sz ∧ 0 ≤ vm2sz ∧ 0 ≤ elen ∧ 0 ≤ longcode ∧ 0 ≤ n ∧ 0 ≤ m ∧ 0 ≤ nactive ∧
+        tail.drop 332 = List.replicate 512 0 then
       some ({ n := n.toNat, m := m.toNat, level, init := init ≠ 0, vm1sz := vm1sz.toNat,
               vm2sz := vm2sz.toNat, elen := elen.toNat, v := uAt 8 v, d := sAt 4 d, e := sAt 4 e },
             { lab := sAt 4 lab, ptn := sAt 4 ptn, active := wordAt active, cst := sAt 4 cst,
@@ -641,12 +645,12 @@ def decode (vm1sz vm2sz elen longcode level n m nactive init : Int) : List (List
     else none
   | _ => none
 
-/-- The new contents of every region (the read-only ones unchanged). -/
+/-- The new contents of every region (the read-only ones and the struct's `bm` unchanged). -/
 def encode (P : Par) (s : St) (ins : List (List Nat)) : List (List Nat) :=
   [arr 4 s.lab P.n, arr 4 s.ptn P.n, words s.active P.m, ins.getD 3 [], ins.getD 4 [], ins.getD 5 [],
    arr 4 s.cst P.n, arr 4 s.act P.n, arr 4 s.hits P.n, arr 4 s.hcl P.n, arr 2 s.vm1 P.vm1sz,
    arr 2 s.vm2 P.vm2sz,
-   sBytes 4 s.numcells ++ sBytes 4 s.mv1 ++ sBytes 4 s.mv2 ++ arr 4 s.stk 80]
+   sBytes 4 s.numcells ++ sBytes 4 s.mv1 ++ sBytes 4 s.mv2 ++ arr 4 s.stk 80 ++ (ins.getD 12 []).drop 332]
 
 /-- `refine_sg_pure` on bytes: the returned `longcode` and the new region contents. -/
 def onBytes (vm1sz vm2sz elen longcode level n m nactive init : Int) (ins : List (List Nat)) :

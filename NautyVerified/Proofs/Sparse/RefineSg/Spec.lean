@@ -25,7 +25,8 @@ def sg : signature := ⟨[.Xptr], .Xlong, cc_default⟩
 /-- `struct nv_sg`: `lab 0, ptn 8, active 16, v 24, d 32, e 40, cst 48, act 56, hits 64,
 hcl 72, vm1 80, vm2 88` (pointers), `vm1sz 96, vm2sz 104, elen 112` (`size_t`),
 `longcode 120` (`long`), `level 128, n 132, m 136, nactive 140, init 144` (`int`), and the
-written tail `numcells 148, mv1 152, mv2 156` (`int`) and `stk 160` (80 `int`s), a
+written tail `numcells 148, mv1 152, mv2 156` (`int`), `stk 160` (80 `int`s) and `bm 480` (64 `long`s,
+the asm's bitmap sort scratch, which must be zero on entry and is zero on exit), a
 region. The loaded values follow the argument: indices 1 to 12 are the pointers, 13 to
 16 the `size_t` and `long` fields, 17 to 21 the `int` fields. -/
 def fields : List (Nat × Nat × memory_chunk) :=
@@ -53,7 +54,7 @@ def regions (vs : List val) : List Region :=
    ⟨4, 8 * n, false, 0, true⟩, ⟨5, 4 * n, false, 0, false⟩, ⟨6, 4 * elen, false, 0, false⟩,
    ⟨7, 4 * n, true, 0, false⟩, ⟨8, 4 * n, true, 0, false⟩, ⟨9, 4 * n, true, 0, false⟩,
    ⟨10, 4 * n, true, 0, false⟩, ⟨11, 2 * vm1sz, true, 0, false⟩, ⟨12, 2 * vm2sz, true, 0, false⟩,
-   ⟨0, 12 + 4 * 80, true, 148, false⟩]
+   ⟨0, 12 + 4 * 80 + 8 * 64, true, 148, false⟩]
 
 /-- A CompCert byte as a `Nat` below 256. -/
 def byteNat (x : byte) : Nat := (intOfZ (Byte.unsigned x)).toNat

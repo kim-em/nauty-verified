@@ -28,7 +28,7 @@ open NautyVerified.Hybrid.Footprint NautyVerified.Logic
 
 /-- The element alignment of each region, in the order of `regions`: `lab ptn` (`int`),
 `active v` (8 bytes), `d e cst act hits hcl` (`int`), `vm1 vm2` (`short`) and the
-struct's tail (`int`). -/
+struct's tail (`int`s, then `bm`'s `long`s at offset 480). -/
 def aligns : List Nat := [4, 4, 8, 8, 4, 4, 4, 4, 4, 4, 2, 2, 4]
 
 /-- Each region is aligned, ends below `2^64`, and is writable if written. -/
