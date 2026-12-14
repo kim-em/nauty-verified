@@ -4691,7 +4691,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	%r11d, (%r12,%rax,4)
-	jle	.L963
+	jle	t3s_tp963
 	movl	36(%rsp), %edi
 	cmpl	$1, %edi
 	jle	.L888
@@ -4700,7 +4700,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$2, %edi
 	jle	.L888
 	movslq	8(%rbx), %rax
@@ -4708,7 +4708,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$3, %edi
 	jle	.L888
 	movslq	12(%rbx), %rax
@@ -4716,7 +4716,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$4, %edi
 	jle	.L888
 	movslq	16(%rbx), %rax
@@ -4724,7 +4724,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$5, %edi
 	jle	.L888
 	movslq	20(%rbx), %rax
@@ -4732,7 +4732,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$6, %edi
 	jle	.L888
 	movslq	24(%rbx), %rax
@@ -4740,7 +4740,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$7, %edi
 	jle	.L888
 	movslq	28(%rbx), %rax
@@ -4748,7 +4748,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$8, %edi
 	jle	.L888
 	movslq	32(%rbx), %rax
@@ -4756,7 +4756,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 	cmpl	$9, %edi
 	jle	.L888
 	movslq	36(%rbx), %rax
@@ -4764,7 +4764,7 @@ refine_sg:
 	movq	%rax, %rdx
 	leaq	0(,%rax,4), %rbp
 	cmpl	(%r12,%rax,4), %r11d
-	jge	.L887
+	jge	t3s_tp887
 .L888:
 	movq	64(%rsp), %rbx
 	subl	$1, 36(%rsp)
@@ -4789,7 +4789,7 @@ refine_sg:
 	movzwl	vmark1_val(%rip), %eax
 	leal	1(%rax), %r9d
 	cmpl	%r11d, %edx
-	jle	.L950
+	jle	t3s_tp950
 	movw	%r9w, vmark1_val(%rip)
 	cmpw	$31999, %ax
 	jg	.L1079
