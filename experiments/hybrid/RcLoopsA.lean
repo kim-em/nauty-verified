@@ -394,4 +394,36 @@ theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 
       fun d' r' z' m' f' => h30 d' (by rw [r', r]) (by rw [z', z, z1]) (by rw [m', m]; unfold oddMem; rw [if_neg hp])
         (by rw [f', f, f1])
 
+/-- Instructions 40-67: `count[0] = n`, then the cell scan from `cell1 = prev = 0`; it ends at 68
+    with the memory `scanMem` over the store. -/
+theorem phase_scan (s : MachineData) (A CNT BK PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat)
+    (hn0 : 0 < n) (hlv : NautyVerified.Word.InInt lv) (hptn : ∀ i, NautyVerified.Word.InInt (ptn i))
+    (hlast : ptn (n - 1) ≤ lv) (P : MachineState → Prop)
+    (hrbx : s.regs.rbx.toBitVec = A) (hrdi : s.regs.rdi.toBitVec = CNT) (hrdx : s.regs.rdx.toBitVec = BK)
+    (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n)
+    (h16 : Mem.loadInt (Mem.storeInt s.dmem CNT 4 (BitVec.ofNat 32 n).toInt) (A + 16#64) 8 = some (PT.toNat : Int))
+    (h72 : Mem.loadInt (Mem.storeInt s.dmem CNT 4 (BitVec.ofNat 32 n).toInt) (A + 72#64) 4 =
+      some ((BitVec.ofInt 32 lv).toNat : Int))
+    (ok : ScanOk s.dmem CNT (BK + BitVec.ofNat 64 (4 * (n + 2))) PT ptn n)
+    (hK : ∀ d : MachineData, (∃ a c p : UInt64, d.regs = { s.regs with
+        rsi := .ofBitVec (BK + BitVec.ofNat 64 (4 * (n + 2))), r8 := .ofBitVec PT,
+        r9 := .ofBitVec ((BitVec.ofInt 32 lv).setWidth 64), rax := a, rcx := c, r10 := p }) →
+      d.zmms = s.zmms →
+      d.dmem = scanMem CNT (BK + BitVec.ofNat 64 (4 * (n + 2))) ptn lv n n 0 0
+        (Mem.storeInt s.dmem CNT 4 (BitVec.ofNat 32 n).toInt) → d.df = s.df → At 68 d P) :
+    At 40 s P := by
+  have hn := ok.n_lt
+  have e0 : CNT + BitVec.ofNat 64 (4 * 0) = CNT := by simp
+  have hm : (Mem.loadInt s.dmem CNT 4).isSome := by have := ok.cnt 0 hn0; rwa [e0] at this
+  refine At.seq (blk_cs0 s A CNT BK PT (BitVec.ofInt 32 lv) n hn hrbx hrdi hrdx hr15 hm h16 h72)
+    fun d r z m f => ?_
+  have ok' := ok.storeC 0 hn0 (BitVec.ofNat 32 n).toInt
+  rw [e0] at ok'
+  refine loop_scan CNT _ PT ptn lv n hlv hptn hlast P n 0 0 d (by omega) (by omega) hn0
+    (by rw [r]; try rfl) (by rw [r]; try rfl) (by rw [r]; exact hr15) (by rw [r]; exact hrdi) (by rw [r])
+    (by rw [r]) (by rw [r])
+    (by rw [m]; exact ok') ?_
+  rintro d' ⟨a, c, p, r'⟩ z' m' f'
+  exact hK d' ⟨a, c, p, by rw [r', r]⟩ (by rw [z', z]) (by rw [m', m]) (by rw [f', f])
+
 end NautyVerified.Hybrid.RcAsm
