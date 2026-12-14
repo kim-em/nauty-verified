@@ -16,7 +16,7 @@ emit_generator:
 	movq	%rsi, %rbx
 	subq	$8, %rsp
 	.cfi_def_cfa_offset 32
-	call	nv_write
+	call	t3s_nv_write
 	testl	%ebp, %ebp
 	jle	.L1
 	leal	-1(%rbp), %eax
@@ -26,7 +26,7 @@ emit_generator:
 .L3:
 	movslq	(%rbx), %rdi
 	addq	$4, %rbx
-	call	nv_write
+	call	t3s_nv_write
 	cmpq	%rbp, %rbx
 	jne	.L3
 .L1:
@@ -67,7 +67,7 @@ main:
 	.cfi_offset 3, -56
 	subq	$328, %rsp
 	.cfi_def_cfa_offset 384
-	call	nv_read
+	call	t3s_nv_read
 	movq	%rax, 16(%rsp)
 	testl	%eax, %eax
 	jle	.L38
@@ -99,7 +99,7 @@ main:
 	.p2align 4,,10
 	.p2align 3
 .L10:
-	call	nv_read
+	call	t3s_nv_read
 	cmpl	%eax, %ebp
 	movl	%eax, (%r14)
 	cmovl	%eax, %ebp
@@ -135,7 +135,7 @@ main:
 	.p2align 3
 .L11:
 	movq	%rdx, 16(%rsp)
-	call	nv_read
+	call	t3s_nv_read
 	movq	88(%rsp), %rcx
 	movq	16(%rsp), %rdx
 	movl	%eax, (%rcx,%rdx)
@@ -157,7 +157,7 @@ main:
 	.p2align 3
 .L13:
 	movq	%rdx, 16(%rsp)
-	call	nv_read
+	call	t3s_nv_read
 	movq	16(%rsp), %rdx
 	movq	96(%rsp), %rcx
 	movl	%eax, (%rcx,%rdx,4)
@@ -228,7 +228,7 @@ main:
 	movq	$dummyfile.0, options.1+32(%rip)
 	call	sparsenauty
 	movl	$2, %edi
-	call	nv_write
+	call	t3s_nv_write
 	movq	24(%rsp), %rax
 	popq	%rcx
 	.cfi_def_cfa_offset 392
@@ -240,11 +240,11 @@ main:
 .L21:
 	movslq	(%rbx), %rdi
 	addq	$4, %rbx
-	call	nv_write
+	call	t3s_nv_write
 	cmpq	%rbx, %rbp
 	jne	.L21
 	movl	$3, %edi
-	call	nv_write
+	call	t3s_nv_write
 	movq	32(%rsp), %rbx
 	movq	8(%rsp), %rax
 	leaq	(%rbx,%rax), %rbp
@@ -253,18 +253,18 @@ main:
 .L22:
 	movslq	(%rbx), %rdi
 	addq	$4, %rbx
-	call	nv_write
+	call	t3s_nv_write
 	cmpq	%rbp, %rbx
 	jne	.L22
 	movl	$4, %edi
 	xorl	%ebp, %ebp
-	call	nv_write
+	call	t3s_nv_write
 	movq	168(%rsp), %rax
 	.p2align 4,,10
 	.p2align 3
 .L25:
 	movslq	(%rax,%rbp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	168(%rsp), %rax
 	movl	(%rax,%rbp), %edx
 	testl	%edx, %edx
@@ -280,7 +280,7 @@ main:
 	addq	%rbx, %rdx
 	addq	$1, %rbx
 	movslq	(%rax,%rdx,4), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	168(%rsp), %rax
 	cmpl	%ebx, (%rax,%rbp)
 	jg	.L24
@@ -289,23 +289,23 @@ main:
 	cmpq	%rbp, 8(%rsp)
 	jne	.L25
 	movl	$5, %edi
-	call	nv_write
+	call	t3s_nv_write
 	movslq	236(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movslq	240(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	248(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	256(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movslq	264(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	272(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movq	280(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 	movslq	244(%rsp), %rdi
-	call	nv_write
+	call	t3s_nv_write
 .L36:
 	addq	$328, %rsp
 	.cfi_remember_state
@@ -327,7 +327,7 @@ main:
 .L38:
 	.cfi_restore_state
 	orq	$-1, %rdi
-	call	nv_write
+	call	t3s_nv_write
 	jmp	.L36
 .L12:
 	movl	$4, %edi
