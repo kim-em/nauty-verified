@@ -3,9 +3,9 @@ import NautyVerified.Proofs.IsautomCore.Model
 /-!
 # Bit facts for `isautom_core`
 
-The asm's bit search against the model's: `bsr` gives `63 - clz x`, so `b = clz x`, which is the
-C's six-step search `clzOf x` (`clz_eq_clzOf`); clearing bit `63 - b` with `xor` is
-`setwd &= BITMASK(b)` (`clear_eq`); the sign bit of `pgp[p >> 6] << (p & 63)` is `ISELEMENT`
+The asm's bit search against the model's: `lzcnt` gives `b = clz x`, which is the C's six-step
+search `clzOf x` (`clz_eq_clzOf`); clearing bit `63 - b` with `xor` by `(1 << 63) >> b` is
+`setwd &= BITMASK(b)` (`clear_eq_top`, via `clear_eq`); the sign bit of `pgp[p >> 6] << (p & 63)` is `ISELEMENT`
 (`isElt_msb`). The bits loop terminates within the model's 64 rounds (`bits_*`).
 -/
 
@@ -80,6 +80,15 @@ theorem clear_eq {x : BitVec 64} (hx : x ≠ 0) :
     · subst h2; rw [hset]; simp; omega
     · simp only [show (j + (63 - clzOf x) = 63) = False by simp; omega, decide_false, Bool.xor_false,
         show clzOf x < j by omega, decide_true, Bool.and_true]
+
+theorem top_shr : ∀ c : Fin 64, 0x8000000000000000#64 >>> c.val = 1#64 <<< (63 - c.val) := by decide
+
+/-- Clearing the first element as the asm does: `x ^ ((1 << 63) >> b) = x & BITMASK(b)`. -/
+theorem clear_eq_top {x : BitVec 64} (hx : x ≠ 0) :
+    x ^^^ (0x8000000000000000#64 >>> clzOf x) = x &&& bitmask (clzOf x) := by
+  obtain ⟨hlt, -, -⟩ := clzOf_spec hx
+  rw [top_shr ⟨clzOf x, hlt⟩]
+  exact clear_eq hx
 
 /-- After clearing, no bit up to `b` is set. -/
 theorem clear_before {x : BitVec 64} (j : Nat) (hj : j ≤ clzOf x) :

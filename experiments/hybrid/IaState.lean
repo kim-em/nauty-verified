@@ -9,8 +9,8 @@ state; `Ctx.Ok` says the entry memory holds the graph's words and `perm`'s `int`
 model's domain holds. The routine writes no memory, so every load reads the entry memory.
 
 `Fr E i d`: the registers fixed through the routine (`rdi g`, `rsi perm`, `r8 n`, `r9 m`, `r13`
-the `digraph` bits, the parked callee-saved registers in `xmm0-3`, the entry `rsp`, `r14`, `r15`,
-memory and DF) and the row's (`r12 = i`, `rbp = pgend = g + m (i + 1)`). `Wd E i w d` adds the word
+the `digraph` bits, the parked callee-saved registers in `xmm0-4`, `r14 = 1 << 63`, the entry
+`rsp`, `r15`, memory and DF) and the row's (`r12 = i`, `rbp = pgend = g + m (i + 1)`). `Wd E i w d` adds the word
 loop's: `r10 = pgp = g + m perm[i]`, `r11 = pw = perm + 64 w`, `rbx = k = w - m`.
 -/
 
@@ -19,6 +19,9 @@ namespace NautyVerified.Hybrid.IaAsm
 open NautyVerified.Hybrid.CellsAsm NautyVerified.IsautomCore
 
 set_option linter.deprecated false
+
+/-- `bit(0)` in nauty's order: the constant `1 << 63` the routine keeps in `r14`. -/
+abbrev topBit : BitVec 64 := 0x8000000000000000#64
 
 structure Ctx where
   g : BitVec 64
@@ -31,7 +34,8 @@ structure Ctx where
 def Ctx.Z (E : Ctx) : RegZmms :=
   { E.s0.zmms with
       zmm0 := vx E.s0.regs.rbx.toBitVec, zmm1 := vx E.s0.regs.rbp.toBitVec,
-      zmm2 := vx E.s0.regs.r12.toBitVec, zmm3 := vx E.s0.regs.r13.toBitVec }
+      zmm2 := vx E.s0.regs.r12.toBitVec, zmm3 := vx E.s0.regs.r13.toBitVec,
+      zmm4 := vx E.s0.regs.r14.toBitVec }
 
 structure Ctx.Ok (E : Ctx) : Prop where
   dom : Dom E.P
@@ -50,7 +54,7 @@ structure Fr (E : Ctx) (i : Nat) (d : MachineData) : Prop where
   r13 : d.regs.r13.toBitVec = E.dg.setWidth 64
   rbp : d.regs.rbp.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.m * (i + 1)))
   rsp : d.regs.rsp = E.s0.regs.rsp
-  r14 : d.regs.r14 = E.s0.regs.r14
+  r14 : d.regs.r14.toBitVec = topBit
   r15 : d.regs.r15 = E.s0.regs.r15
   zmm : d.zmms = E.Z
   mem : d.dmem = E.s0.dmem

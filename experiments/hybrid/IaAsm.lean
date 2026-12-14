@@ -17,18 +17,18 @@ set_option linter.deprecated false
 
 variable [Kraken.WellFormedLayout ia]
 
-/-- Instructions 70-75 from a state with the fixed registers and the result in `rax`. -/
+/-- Instructions 71-77 from a state with the fixed registers and the result in `rax`. -/
 theorem finish {E : Ctx} (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int))
     (r : Int) (i : Nat) (d : MachineData) (hF : Fr E i d) (hrax : d.regs.rax.toBitVec = BitVec.ofInt 64 r) :
-    At 70 d (Final E ra r) := by
+    At 71 d (Final E ra r) := by
   unfold At
   have hz := hF.zmm
-  refine eventually_weaken _ _ _ _ ?_ (blk_ret d _ _ _ _ ra (by rw [hz]; rfl) (by rw [hz]; rfl) (by rw [hz]; rfl)
-    (by rw [hz]; rfl) (by rw [hF.mem, hF.rsp]; exact hret))
+  refine eventually_weaken _ _ _ _ ?_ (blk_ret d _ _ _ _ _ ra (by rw [hz]; rfl) (by rw [hz]; rfl) (by rw [hz]; rfl)
+    (by rw [hz]; rfl) (by rw [hz]; rfl) (by rw [hF.mem, hF.rsp]; exact hret))
   rintro u ⟨hpc, hr, hm, hdf⟩
   refine ⟨hpc, by rw [hr]; exact hrax, by rw [hr, hF.rsp], ⟨by rw [hr], by rw [hr], by rw [hr], by rw [hr],
-    by rw [hr]; exact hF.r14, by rw [hr]; exact hF.r15⟩, by rw [hdf, hF.df], by rw [hm, hF.mem]⟩
+    by rw [hr], by rw [hr]; exact hF.r15⟩, by rw [hdf, hF.df], by rw [hm, hF.mem]⟩
 
 /-- The routine's model-level contract. -/
 theorem ctx_spec : CtxSpec := by
