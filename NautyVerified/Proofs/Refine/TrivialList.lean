@@ -45,8 +45,9 @@ abbrev cellLoopTL : statement :=
           (.Ssequence pruneG
             (.Ssequence (sk (.Sset dense.id.«c1» (tv dense.id.«cell1»)))
               (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»)))
-                (.Ssequence (swapLoopG D0)
-                  (.Ssequence (trivSplitG D0 (idOf 704) (idOf 703)) relinkT))))))))
+                (.Ssequence (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
+                  (.Ssequence (swapLoopT (idOf 703) (idOf 704))
+                    (.Ssequence (trivSplitG D0 (idOf 706) (idOf 705)) relinkT)))))))))
     (sk (.Sset dense.id.«cell1» (tv dense.id.«next»)))
 
 /-- `refine_trivial`'s body. -/
@@ -200,7 +201,7 @@ theorem goT_passGo {n : Nat} (level : Nat) (gRow : VSet n) (ptn0 : Array Nat) (F
   CellList.trivialGo_eq level gRow ptn0 F c st
 
 theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scratch tB)
-    (hA : tA = idOf 704) (hB : tB = idOf 703)
+    (hA : tA = idOf 706) (hB : tB = idOf 705)
     {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
     (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
@@ -209,7 +210,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
     (hQ : ∀ le' m', PassInvL le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
     Wp xi ge f cellLoopTL Q empty_env le m := by
   subst hA hB
-  have hAB : idOf 704 ≠ idOf 703 := by decide
+  have hAB : idOf 706 ≠ idOf 705 := by decide
   have a0 := hsA.notArg; have a1 := hsA.longcode; have a2 := hsA.hint; have a3 := hsA.maxpos
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
   have a8 := hsA.gptr; have a9 := hsA.labc1
@@ -381,18 +382,18 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
           fun x h1 h2 => by rw [← hle2, temps_gso _ _ h2, temps_gso _ _ h1]
         have hok' := hP.ok
         have hlsz : stc.lab.size = n := hok'.labSize
-        wp_step
-        refine wp_swap D0_sem (v := v0) True.intro hm.graph hv0 hok.Mlt hok.nM hm.bit (hok.ne 0 1 (by omega))
-          (hok.ne 1 16 (by omega)).symm rfl hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
+        refine wp_swap ⟨scratch_of _ (by decide), by decide⟩ ⟨scratch_of _ (by decide), by decide⟩
+          (v := v0) hm.graph hv0 hok.Mlt hok.nM (hok.ne 0 1 (by omega)) hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
           (Nat.le_of_lt hlt) hen'
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr), ho0 _ (by decide)]; exact hP.gptr)
           (by rw [ho2 _ (by scr) (by scr)]; exact ht1.lab)
           (by rw [← hle2, temps_gso _ _ (by scr), temps_gss])
           (by rw [← hle2, temps_gss]) ?_
         intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hs hcc hc13 hc23 ho3
-        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 →
-            PTree.get x le3 = PTree.get x le1 := fun x h1 h2 h3 => by
-          rw [ho3 x h1 h2 h3, ho2 x h1 h2]
+        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i →
+            x ≠ idOf 703 → x ≠ idOf 704 →
+            PTree.get x le3 = PTree.get x le1 := fun x h1 h2 h3 h4 h5 h6 => by
+          rw [ho3 x h1 h2 h3 h4 h5 h6, ho2 x h1 h2]
         let stL : RefineSt n := { stc with lab := lab' }
         have hw3 : Unch m' m3 L.writes := hu3.mono fun _ h => .inl h
         have nl : ∀ k : Nat, (hk : 1 < k) → (hk' : k < L.blocks.length) → L.blocks[k] ≠ L.bl :=
@@ -409,16 +410,20 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         have hcv3 := hcv.unch hu3 (nl 4 (by omega) (by simp [Loc.blocks]))
         have hpa3 := hpa.unch hu3 (nl 9 (by omega) (by simp [Loc.blocks]))
         have hpt3 : PTree.get dense.id.posp le3 = some (.Vptr L.bB (pospOfs n)) := by
-          rw [ho13 _ (by decide) (by decide) (by decide)]; exact hpt1
+          rw [ho13 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hpt1
         have htL : Tmp le3 L stL := (ht1.temps fun x hx => ho13 x
+          (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))).congr
             rfl rfl rfl
         wp_step
         refine wp_trivSplit D0_sem hsA hsB hAB True.intro hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
-          (by rw [ho13 _ (by scr) (by scr) (by scr)]; exact hc1)
-          (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
+          (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr)]; exact hc1)
+          (by rw [ho3 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
+              exact hcell2)
           hc13 hc23 (pv := pv) (fun _ => ⟨hpt3, hpa3⟩) ?_
         intro le4 m4 aw4 hm4 ht4 hpp4 hu4 hk4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
@@ -455,21 +460,22 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
               · simp; omega
               · omega
         obtain ⟨hagr, hsm, hnum, hhint, hmax, hcd⟩ := hF
-        have g4 : ∀ x, x ≠ idOf 703 → x ≠ idOf 704 → x ≠ dense.id.longcode → x ≠ dense.id.hint →
-            x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 →
-            PTree.get x le4 = PTree.get x le1 := fun x h1 h2 h3 h4 h5 h6 h7 => by
-          rw [ho4 x h1 h2 h3 h4, ho13 x h5 h6 h7]
+        have g4 : ∀ x, x ≠ idOf 705 → x ≠ idOf 706 → x ≠ dense.id.longcode → x ≠ dense.id.hint →
+            x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i → x ≠ idOf 703 →
+            x ≠ idOf 704 →
+            PTree.get x le4 = PTree.get x le1 := fun x h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
+          rw [ho4 x h1 h2 h3 h4, ho13 x h5 h6 h7 h8 h9 h10]
         -- relink
         refine wp_relinkT (c1 := c1) (c2 := c2) (nx := nx) (cell1 := c) (cell2 := en) (by omega) hcv4
-          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
+          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
               exact ht1.count)
-          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
+          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
               exact hc1)
-          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
+          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
               exact hcell2)
           (by rw [ho4 _ (by scr) (by scr) (by scr) (by scr)]; exact hc13)
           (by rw [ho4 _ (by scr) (by scr) (by scr) (by scr)]; exact hc23)
-          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
+          (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)];
               exact hnext1)
           hcn hen' (by have := hs.le; have := hs.hi; have := hs.lo; omega)
           (by have := hs.le; have := hs.hi; have := hs.lo; omega) hnxn ?_
@@ -507,7 +513,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         have hpa5 := (hpp4 rfl).unch hu5 fun h => (hok.ne 4 9 (by omega)) h.symm
         have hpt5 : PTree.get dense.id.posp le5 = some (.Vptr L.bB (pospOfs n)) := by
           rw [ho5 _ (by decide), g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)
-            (by decide) (by decide)]
+            (by decide) (by decide) (by decide) (by decide) (by decide)]
           exact hpt1
         have hpo5 : PospOk (if (c : Int) ≤ c2 ∧ c1 ≤ en then
             upd (upd pv c (.Vint (ir c2))) c1 (.Vint (ir ((en : Nat) : Int))) else pv)
@@ -542,7 +548,8 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
             tmp := hT5
             gptr := by
               rw [ho5 _ (by decide), ho4 _ (by scr) (by scr) (by scr) (by scr),
-                ho13 _ (by scr) (by scr) (by scr), ho1 _ (by scr), ho0 _ (by decide)]
+                ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho1 _ (by scr),
+                ho0 _ (by decide)]
               exact hP.gptr
             pn := hnxn
             fuel := ⟨F', hF', by rw [goT_passGo]; exact hR⟩
@@ -554,7 +561,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
             maxpos := by rw [hmax]; exact hP.maxpos
             code := hcd }, ⟨p', v', hp5, hcv5, hlist⟩, _, hpt5, hpa5, hpo5⟩
         rw [ho5 _ (by decide), g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)
-          (by decide) (by decide)]
+          (by decide) (by decide) (by decide) (by decide) (by decide)]
         exact hnext1
     · rw [ite_eq_right (by simpa using hcn)]
       apply wp_break

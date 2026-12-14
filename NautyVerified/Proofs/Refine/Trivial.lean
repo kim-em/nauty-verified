@@ -42,29 +42,13 @@ variable {xi : ExternalCalls}
 
 /-! ## The pass, for either dialect
 
-`trivialG D tA tB` is the trivial-splitter pass in dialect `D`, with
-SimplExpr's two condition temporaries `tA`, `tB`; `refine`'s and `refine1`'s
+`trivialG D t1 t2 tA tB` is the trivial-splitter pass in dialect `D`, with
+SimplExpr's temporaries `t1`, `t2` for the partition loop's `++c1`, `--c2`, and
+its two condition temporaries `tA`, `tB`; `refine`'s and `refine1`'s
 `trivial` are its instances. -/
 
 section Generic
 open NautyVerified.Proofs.Set (sk pv)
-
-abbrev swapLoopG (D : Dialect) : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«c2») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
-        (sk
-          (.Sifthenelse
-            (D.isE dense.id.«gptr» (tv dense.id.«labc1»))
-            (sk (.Sset dense.id.«c1» (.Ebinop .Oadd (tv dense.id.«c1») (ci 1 tint) tint)))
-            (.Ssequence
-              (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c1»)) (ix dense.id.«lab» (tv dense.id.«c2»))))
-              (.Ssequence
-                (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c2»)) (tv dense.id.«labc1»)))
-                (sk (.Sset dense.id.«c2» (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint)))))))))
-    .Sskip)
 
 /-- `posp[cell1] = c2; posp[c1] = cell2;` after a split, in `refine_trivial` only. -/
 abbrev posT (D : Dialect) (r : statement) : statement :=
@@ -123,7 +107,7 @@ abbrev trivSplitG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
                       .Sskip)))))))))
       .Sskip))
 
-abbrev cellLoopTG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
+abbrev cellLoopTG (D : Dialect) (t1 t2 tA tB : Common.AST.ident) : statement :=
   (.Sloop
     (.Ssequence
       (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«cell1») (tv dense.id.«n») tint) .Sskip .Sbreak))
@@ -133,10 +117,12 @@ abbrev cellLoopTG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
           (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«cell1») (tv dense.id.«cell2») tint) .Scontinue .Sskip))
           (.Ssequence
             (sk (.Sset dense.id.«c1» (tv dense.id.«cell1»)))
-            (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»))) (.Ssequence (swapLoopG D) (trivSplitG D tA tB)))))))
+            (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»)))
+              (.Ssequence (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
+                (.Ssequence (swapLoopT t1 t2) (trivSplitG D tA tB))))))))
     (sk (.Sset dense.id.«cell1» (.Ebinop .Oadd (tv dense.id.«cell2») (ci 1 tint) tint))))
 
-abbrev trivialG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
+abbrev trivialG (D : Dialect) (t1 t2 tA tB : Common.AST.ident) : statement :=
   (.Ssequence
     (sk
       (.Sset dense.id.«gptr»
@@ -144,11 +130,11 @@ abbrev trivialG (D : Dialect) (tA tB : Common.AST.ident) : statement :=
           (.Ecast (pv dense.id.«g») (tptr tulong))
           (.Ebinop .Omul D.mE (.Ecast (ix dense.id.«lab» (tv dense.id.«split1»)) tulong) tulong)
           (tptr tulong))))
-    (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D tA tB)))
+    (.Ssequence (sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D t1 t2 tA tB)))
 
 end Generic
 
-theorem trivial_D1 : Refine1.trivial = trivialG D1 (idOf 714) (idOf 713) := rfl
+theorem trivial_D1 : Refine1.trivial = trivialG D1 (idOf 713) (idOf 714) (idOf 716) (idOf 715) := rfl
 
 /-- A temporary the trivial pass may clobber: none of those it reads. -/
 structure Scratch (x : Common.AST.ident) : Prop where
@@ -184,6 +170,14 @@ theorem Scratch.tmp {x : Common.AST.ident} (h : Scratch x) :
     x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧ x ≠ dense.id.maxpos :=
   ⟨h.notArg, h.longcode, h.hint, h.maxpos⟩
 
+theorem Scratch.not_tmp {x : Common.AST.ident} (h : Scratch x) :
+    ¬ (x ∈ args ∨ x = dense.id.longcode ∨ x = dense.id.hint ∨ x = dense.id.maxpos) := by
+  rintro (h' | h' | h' | h')
+  · exact h.notArg h'
+  · exact h.longcode h'
+  · exact h.hint h'
+  · exact h.maxpos h'
+
 theorem scratch_of (x : Common.AST.ident) (h : x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧
     x ≠ dense.id.maxpos ∧ x ≠ dense.id.cell1 ∧ x ≠ dense.id.cell2 ∧ x ≠ dense.id.c1 ∧
     x ≠ dense.id.c2 ∧ x ≠ dense.id.gptr ∧ x ≠ dense.id.labc1 ∧ x ≠ dense.id.split1 ∧
@@ -206,18 +200,81 @@ theorem splitCellLoop_step {n : Nat} (gRow : VSet n) (F : Nat) (lab : Array Nat)
         c1 (c2 - 1) := by
   rw [splitCellLoop, ite_eq_left h]
 
-/-- `ISELEMENT(gptr, a)` for `gptr` at row `v` of the graph. -/
-theorem eval_inRow {D : Dialect} (hD : D.Sem) {e : env} {le : temp_env} {m : mem} {n : Nat}
+/-- `bit v` of a row of `M` words, shifted to the sign: `(long)(s[SETWD(a)] << SETBT(a)) < 0`. -/
+theorem shl_msb (x : BitVec 64) {j : Nat} (_hj : j < 64) :
+    (x <<< j).toInt < 0 ↔ x.getMsbD j = true := by
+  have : (x <<< j).toInt < 0 ↔ (x <<< j).msb = true := by
+    rw [BitVec.toInt_neg_iff, BitVec.msb_eq_true_iff_two_mul_ge]
+  rw [this, BitVec.msb_eq_getMsbD_zero, BitVec.getMsbD_shiftLeft]
+  simp
+
+/-- `(long)(s[SETWD(a)] << SETBT(a)) < 0`, for `s` holding words `ws` and `a` holding `c`, is
+whether `c` is a member (`SetwordsMem`). -/
+theorem eval_inRowE {e : env} {le : temp_env} {m : mem} {s : Common.AST.ident} {a : expr}
+    {ba : block} {ofs : ptrofs} {ws : Nat → Lib.Integers.int64} {M c : Nat}
+    (harr : ArrayAt m .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs ws) M)
+    (hM : M < 2147483648) (hs : PTree.get s le = some (.Vptr ba ofs))
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (hc : c < 64 * M) (hc2 : c < 2147483648) :
+    Exec.evalExpr ge e le m (inRowE s a) =
+      some (Val.of_bool (SetwordsMem (fun w => bv64 (ws w)) c)) := by
+  have hw : c / 64 < M := by omega
+  have hb : c % 64 < 64 := Nat.mod_lt _ (by decide)
+  have h6 : Lib.Integers.Int.ltu (ir 6) Lib.Integers.Int.iwordsize = true := by decide
+  have hshr : Lib.Integers.Int.shr (ir c) (ir 6) = ir ((c / 64 : Nat) : Int) := by
+    rw [ir_shr6 ⟨by omega, by omega⟩]; congr 1
+  have hand : Lib.Integers.Int.and (ir c) (ir 63) = ir ((c % 64 : Nat) : Int) := by
+    rw [ir_and63 (by omega) (by omega)]; congr 1
+  have hl1 := load_array harr hw (Set.addr_word harr hw hM)
+  simp only [Set.setWord, Exec.evalExpr, hs, ha, hty]
+  simp only [typeof, cop, h6, hshr, hand, ite_true]
+  simp only [Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  rw [hl1]
+  simp only [longs]
+  have hk : Lib.Integers.Int.ltu (ir ((c % 64 : Nat) : Int)) Lib.Integers.Int64.iwordsize' = true := by
+    rw [bv32_ltu, bv32_ir]
+    exact decide_eq_true (by
+      show (BitVec.ofInt 32 ((c % 64 : Nat) : Int)).toNat < 64
+      rw [BitVec.toNat_ofInt]; omega)
+  have hshl : Cfrontend.Cop.sem_binary_operation ge.genv_cenv .Oshl (.Vlong (ws (c / 64))) tulong
+      (.Vint (ir ((c % 64 : Nat) : Int))) tint m =
+      some (.Vlong (Lib.Integers.Int64.shl (ws (c / 64))
+        (Lib.Integers.Int64.repr (Lib.Integers.Int.unsigned (ir ((c % 64 : Nat) : Int)))))) := by
+    show (if Lib.Integers.Int.ltu _ Lib.Integers.Int64.iwordsize' then _ else none) = _
+    rw [ite_eq_left hk]
+  rw [hshl]
+  show (Cfrontend.Cop.sem_binary_operation ge.genv_cenv .Olt _ tlong _ tint m) = _
+  show some (Val.of_bool (Lib.Integers.Int64.lt _ (Cfrontend.Cop.cast_int_long .Signed _))) = _
+  rw [cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]
+  apply congrArg some; apply congrArg Val.of_bool
+  have hu : (bv64 (Lib.Integers.Int64.repr (Lib.Integers.Int.unsigned (ir ((c % 64 : Nat) : Int))))).toNat
+      = c % 64 := by
+    rw [bv64_repr, intOfZ_Int_unsigned, bv32_ir, BitVec.toNat_ofInt]
+    simp only [BitVec.toNat_ofInt]
+    omega
+  have lt64 : ∀ x y : Lib.Integers.int64,
+      Lib.Integers.Int64.lt x y = decide ((bv64 x).toInt < (bv64 y).toInt) := fun x y => toBV_lt (by decide) x y
+  rw [lt64, bv64_shl, hu, show bv64 (lr 0) = 0 by simp [intOfZ_zOfInt]]
+  simp only [SetwordsMem]
+  rw [Bool.eq_iff_iff, decide_eq_true_iff]
+  exact shl_msb _ hb
+
+/-- The membership test, for `gptr` at row `v` of the graph. -/
+theorem eval_inRow {e : env} {le : temp_env} {m : mem} {n : Nat}
     {bg : block} {gofs : ptrofs} {gw : Nat → Lib.Integers.int64} {rows : Array (VSet n)} {M v c : Nat}
-    (hMok : D.okM M) (hg : GraphAt m bg gofs gw rows M) (hv : v < n) (hM : M < 33554432)
+    (hg : GraphAt m bg gofs gw rows M) (hv : v < n) (hM : M < 33554432)
     (hnM : n ≤ 64 * M)
     (hp : PTree.get dense.id.gptr le = some
       (.Vptr bg (ptrTo (intOfZ (Ptrofs.unsigned gofs)) 8 (M * v))))
     {a : expr} (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
-    (hc : c < n) (hbit : BitTable m Block.naugraphBit)
-    (he : PTree.get dense.id.«naugraph:bit» e = none) :
-    Exec.evalExpr ge e le m (D.isE dense.id.gptr a) = some (Val.of_bool (rows[v]!.mem c)) := by
-  rw [hD.isE hMok hM (hg.row hv) hp ha hty (by omega) hbit he, (hg.rep v hv).2 c (by omega)]
+    (hc : c < n) :
+    Exec.evalExpr ge e le m (inRowE dense.id.gptr a) = some (Val.of_bool (rows[v]!.mem c)) := by
+  rw [eval_inRowE (hg.row hv) (by omega) hp ha hty (by omega) (by omega), (hg.rep v hv).2 c (by omega)]
+
+/-- A temporary of the partition loop (`t1`, `t2`): not one it reads or keeps. -/
+structure LoopTmp (x : Common.AST.ident) : Prop where
+  scratch : Scratch x
+  i : x ≠ dense.id.i
 
 /-- What `swapLoop` leaves, for the loop started from `lab` on `[cell1, cell2]`. -/
 structure SwapOut {n : Nat} (lab lab' : Array Nat) (cell1 cell2 : Nat) (c1 : Nat) (c2 : Int) :
@@ -229,12 +286,13 @@ structure SwapOut {n : Nat} (lab lab' : Array Nat) (cell1 cell2 : Nat) (c1 : Nat
   le : (c1 : Int) ≤ c2 + 1
   hi : c2 ≤ cell2
 
-theorem wp_swap {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {e : env} {le : temp_env}
+/-- `labc1 = lab[c1];` and the partition loop, then `s`: the loop is `splitCellLoop`. -/
+theorem wp_swap {f : function} {Q : Post} {e : env} {le : temp_env}
     {m : mem} {n : Nat} {bg : block} {gofs : ptrofs} {gw : Nat → Lib.Integers.int64} {rows : Array (VSet n)}
     {M v : Nat} {bl : block} {lofs : ptrofs} {lab : Array Nat} {cell1 cell2 : Nat}
-    (hMok : D.okM M) (hg : GraphAt m bg gofs gw rows M) (hv : v < n) (hM : M < 33554432)
-    (hnM : n ≤ 64 * M) (hbit : BitTable m Block.naugraphBit) (hgl : bg ≠ bl) (hbitl : Block.naugraphBit ≠ bl)
-    (he : PTree.get dense.id.«naugraph:bit» e = none)
+    {t1 t2 : Common.AST.ident} {s : statement} (ht1 : LoopTmp t1) (ht2 : LoopTmp t2)
+    (hg : GraphAt m bg gofs gw rows M) (hv : v < n) (hM : M < 33554432)
+    (hnM : n ≤ 64 * M) (hgl : bg ≠ bl)
     (harr : ArrayAt m .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab) n)
     (hsz : lab.size = n) (hsmall : ∀ j < n, lab[j]! < n) (hc12 : cell1 ≤ cell2) (hc2n : cell2 < n)
     (hp : PTree.get dense.id.gptr le = some
@@ -248,132 +306,214 @@ theorem wp_swap {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {e : env} {
       Alloc.KeepA m m' → SwapOut (n := n) lab lab' cell1 cell2 c1 c2 → (c1 : Int) = c2 + 1 →
       PTree.get dense.id.c1 le' = some (.Vint (ir c1)) →
       PTree.get dense.id.c2 le' = some (.Vint (ir c2)) →
-      (∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 →
-        PTree.get x le' = PTree.get x le) → Q.normal E0 e le' m') :
-    Wp xi ge f (swapLoopG D) Q e le m := by
+      (∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i → x ≠ t1 →
+        x ≠ t2 → PTree.get x le' = PTree.get x le) → Wp xi ge f s Q e le' m') :
+    Wp xi ge f (.Ssequence (Set.sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
+      (.Ssequence (swapLoopT t1 t2) s)) Q e le m := by
   let R := splitCellLoop rows[v]! (cell2 - cell1 + 2) lab cell1 cell2
   have hn : n < 2147483648 := by omega
+  have t1c1 := ht1.scratch.c1; have t1c2 := ht1.scratch.c2; have t1l := ht1.scratch.labc1
+  have t1i := ht1.i; have t1g := ht1.scratch.gptr
+  have t1lab : t1 ≠ dense.id.lab := ht1.scratch.ne_arg (by decide)
+  have t2c1 := ht2.scratch.c1; have t2c2 := ht2.scratch.c2; have t2l := ht2.scratch.labc1
+  have t2i := ht2.i; have t2g := ht2.scratch.gptr
+  have t2lab : t2 ≠ dense.id.lab := ht2.scratch.ne_arg (by decide)
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = e ∧
     ∃ (lab' : Array Nat) (c1 : Nat) (c2 : Int) (F : Nat),
       ArrayAt m' .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab') n ∧ Unch m m' (· = bl) ∧
-      Alloc.KeepA m m' ∧ SwapOut (n := n) lab lab' cell1 cell2 c1 c2 ∧ k = (c2 - c1 + 1).toNat ∧ k < F ∧
+      Alloc.KeepA m m' ∧ SwapOut (n := n) lab lab' cell1 cell2 c1 c2 ∧ (c1 : Int) ≤ c2 ∧
+      k = (c2 - c1 + 1).toNat ∧ k < F ∧
       R = splitCellLoop rows[v]! F lab' c1 c2 ∧
       PTree.get dense.id.c1 le' = some (.Vint (ir c1)) ∧
       PTree.get dense.id.c2 le' = some (.Vint (ir c2)) ∧
-      ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → PTree.get x le' = PTree.get x le
+      PTree.get dense.id.labc1 le' = some (.Vint (ir (lab'[c1]! : Int))) ∧
+      ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i → x ≠ t1 →
+        x ≠ t2 → PTree.get x le' = PTree.get x le
+  have hl0 := eval_at (ge := ge) (e := e) harr hn dense.id.lab hlab (tv dense.id.c1) cell1
+    (by omega) hc1 rfl
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [hl0]
+  simp only [ints]
+  apply wp_seq
   refine wp_loop (I := I) (J := fun k t e' le' m' => ∃ k', k' < k ∧ I k' t e' le' m') ?_ ?_
     (n := cell2 + 1 - cell1)
     ⟨rfl, rfl, lab, cell1, cell2, cell2 - cell1 + 2, harr, Unch.refl _ _, Alloc.KeepA.refl _,
-      ⟨hsz, hsmall, fun _ _ => rfl, Nat.le_refl _, by omega, by omega⟩, by omega, by omega, rfl,
-      hc1, hc2, fun _ _ _ _ => rfl⟩
-  · rintro k t e' le' m' ⟨rfl, rfl, lab', c1, c2, F, harr', hu, hk, hs, rfl, hF, hR, hc1', hc2', ho⟩
-    wp_step; wp_step; wp_step
-    apply wp_if_eval
-    simp only [Exec.evalExpr, hc1', hc2', typeof, cop]
+      ⟨hsz, hsmall, fun _ _ => rfl, Nat.le_refl _, by omega, by omega⟩, by omega, by omega, by omega,
+      rfl, by rw [temps_gso _ _ (by decide)]; exact hc1, by rw [temps_gso _ _ (by decide)]; exact hc2,
+      temps_gss _ _ _, fun x h1 h2 h3 _ _ _ => temps_gso _ _ h3⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, lab', c1, c2, F, harr', hu, hk, hs, hcc, rfl, hF, hR, hc1', hc2',
+      hl1v, ho⟩
     have := hs.le; have := hs.hi; have := hs.lo
-    rw [ir_lt (a := c2) (b := (c1 : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
-    by_cases hlt : c2 < c1
-    · rw [ite_eq_right (by simpa using hlt)]
-      apply wp_break
-      have hRe : R = (lab', (c1 : Int), c2) := by rw [hR]; exact splitCellLoop_stop _ _ _ hlt
-      exact hQ le' m' lab' c1 c2 hRe harr' hu hk hs (by omega) hc1' hc2' ho
-    · rw [ite_eq_left (by simpa using hlt)]
-      apply wp_skip
-      have hc2nat : c2 = (c2.toNat : Int) := by omega
-      have hc1n : c1 < n := by omega
-      have hc2n' : c2.toNat < n := by omega
-      obtain ⟨F', rfl⟩ : ∃ F', F = F' + 1 := ⟨F - 1, by omega⟩
-      have hstep := splitCellLoop_step rows[v]! F' lab' (c1 := c1) (c2 := c2) (by omega)
-      rw [show (c1 : Int).toNat = c1 from rfl] at hstep
-      have hlab' : PTree.get dense.id.lab le' = some (.Vptr bl lofs) := by
-        rw [ho _ (by decide) (by decide) (by decide)]; exact hlab
-      have hc1e : Exec.evalExpr ge e' le' m' (tv dense.id.c1) = some (.Vint (ir c1)) := hc1'
-      have hl1 := eval_at (ge := ge) (e := e') harr' hn dense.id.lab hlab' (tv dense.id.c1) c1 hc1n
-        hc1e rfl
+    have hc2nat : c2 = (c2.toNat : Int) := by omega
+    have hc1n : c1 < n := by omega
+    have hc2n' : c2.toNat < n := by omega
+    obtain ⟨F', rfl⟩ : ∃ F', F = F' + 1 := ⟨F - 1, by omega⟩
+    have hstep := splitCellLoop_step rows[v]! F' lab' (c1 := c1) (c2 := c2) (by omega)
+    rw [show (c1 : Int).toNat = c1 from rfl] at hstep
+    have hlab' : PTree.get dense.id.lab le' = some (.Vptr bl lofs) := by
+      rw [ho _ (by decide) (by decide) (by decide) (by decide) t1lab.symm t2lab.symm]; exact hlab
+    have hgm : GraphAt m' bg gofs gw rows M := ⟨hg.arr.unch hu hgl, hg.rep⟩
+    have hp' : PTree.get dense.id.gptr le' = some
+        (.Vptr bg (ptrTo (intOfZ (Ptrofs.unsigned gofs)) 8 (M * v))) := by
+      rw [ho _ (by decide) (by decide) (by decide) (by decide) t1g.symm t2g.symm]; exact hp
+    wp_step; wp_step; wp_step; wp_step; wp_step; wp_step
+    apply wp_if_eval
+    rw [eval_inRow hgm hv hM hnM hp' (a := tv dense.id.labc1) hl1v rfl (hs.small c1 hc1n)]
+    simp only [typeof, cop]
+    by_cases hmem : rows[v]!.mem lab'[c1]! = true
+    · rw [ite_eq_left (by simp [hmem])]
+      wp_step; wp_step; wp_step; wp_step; wp_step
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hc1', typeof, cop, ir_add]
+      wp_step
+      simp only [temps_gss]
+      apply wp_if_eval
+      simp only [Exec.evalExpr, temps_gso _ _ t1c1, temps_gso _ _ t1c2.symm,
+        temps_gso _ _ (show dense.id.c2 ≠ dense.id.c1 by decide), temps_gss, hc2', typeof, cop]
+      rw [ir_lt (a := c2) (b := (c1 : Int) + 1) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+      generalize hle2 : PTree.set dense.id.c1 (.Vint (ir ((c1 : Int) + 1)))
+        (PTree.set t1 (.Vint (ir ((c1 : Int) + 1))) le') = le2
+      have hc1v : PTree.get dense.id.c1 le2 = some (.Vint (ir ((c1 + 1 : Nat) : Int))) := by
+        rw [← hle2, temps_gss]; push_cast; rfl
+      have hc2v : PTree.get dense.id.c2 le2 = some (.Vint (ir c2)) := by
+        rw [← hle2, temps_gso _ _ (by decide), temps_gso _ _ t1c2.symm]; exact hc2'
+      have ho2 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i →
+          x ≠ t1 → x ≠ t2 → PTree.get x le2 = PTree.get x le := fun x h1 h2 h3 h4 h5 h6 => by
+        rw [← hle2, temps_gso _ _ h1, temps_gso _ _ h5, ho x h1 h2 h3 h4 h5 h6]
+      have hR1 : R = splitCellLoop rows[v]! F' lab' ((c1 + 1 : Nat) : Int) c2 := by
+        rw [hR, hstep, ite_eq_left hmem]; push_cast; rfl
+      by_cases hbr : c2 < (c1 : Int) + 1
+      · rw [ite_eq_left (by simpa using hbr)]
+        apply wp_break
+        have hRe : R = (lab', ((c1 + 1 : Nat) : Int), c2) := by
+          rw [hR1]; exact splitCellLoop_stop _ _ _ (by omega)
+        exact wp_conseq (fun _ _ _ _ h => h) (fun _ _ _ _ h => h) (fun _ _ _ _ h => h)
+          (fun _ _ _ h => h) (hQ le2 m' lab' (c1 + 1) c2 hRe harr' hu hk
+            ⟨hs.size, hs.small, hs.outside, by omega, by omega, hs.hi⟩ (by omega) hc1v hc2v ho2)
+      · rw [ite_eq_right (by simpa using hbr)]
+        apply wp_skip
+        have hlab2 : PTree.get dense.id.lab le2 = some (.Vptr bl lofs) := by
+          rw [ho2 _ (by decide) (by decide) (by decide) (by decide) t1lab.symm t2lab.symm]; exact hlab
+        have hl2 := eval_at (ge := ge) (e := e') harr' hn dense.id.lab hlab2 (tv dense.id.c1) (c1 + 1)
+          (by omega) hc1v rfl
+        wp_step; wp_step
+        apply wp_set_eval
+        rw [hl2]
+        simp only [ints]
+        refine ⟨(c2 - (c1 + 1 : Nat) + 1).toNat, by omega, rfl, rfl, lab', c1 + 1, c2, F', harr', hu, hk,
+          ⟨hs.size, hs.small, hs.outside, by omega, by omega, hs.hi⟩, by omega, rfl, by omega, hR1,
+          ?_, ?_, temps_gss _ _ _, ?_⟩
+        · rw [temps_gso _ _ (by decide)]; exact hc1v
+        · rw [temps_gso _ _ (by decide)]; exact hc2v
+        · intro x h1 h2 h3 h4 h5 h6
+          rw [temps_gso _ _ h3, ho2 x h1 h2 h3 h4 h5 h6]
+    · rw [ite_eq_right (by simpa using hmem)]
+      have hc2e : Exec.evalExpr ge e' le' m' (tv dense.id.c2) = some (.Vint (ir (c2.toNat : Nat))) := by
+        show PTree.get _ _ = _
+        rw [hc2', ← hc2nat]
+      have hl2 := eval_at (ge := ge) (e := e') harr' hn dense.id.lab hlab' (tv dense.id.c2) c2.toNat
+        hc2n' hc2e rfl
+      have hsz' := hs.size
       wp_step; wp_step; wp_step
       apply wp_set_eval
-      rw [hl1]
+      rw [hl2]
       simp only [ints]
-      let le2 := PTree.set dense.id.labc1 (.Vint (ir (lab'[c1]! : Int))) le'
-      have ho2 : ∀ x, x ≠ dense.id.labc1 → PTree.get x le2 = PTree.get x le' :=
-        fun x hx => temps_gso _ _ hx
-      have hl1v : PTree.get dense.id.labc1 le2 = some (.Vint (ir (lab'[c1]! : Int))) := temps_gss _ _ _
-      have hgm : GraphAt m' bg gofs gw rows M := ⟨hg.arr.unch hu hgl, hg.rep⟩
-      have hbm : BitTable m' Block.naugraphBit := hbit.unch hu hbitl
-      have hp2 : PTree.get dense.id.gptr le2 = some
-          (.Vptr bg (ptrTo (intOfZ (Ptrofs.unsigned gofs)) 8 (M * v))) := by
-        rw [ho2 _ (by decide), ho _ (by decide) (by decide) (by decide)]; exact hp
-      wp_step; wp_step
+      generalize hle3 : PTree.set dense.id.i (.Vint (ir (lab'[c2.toNat]! : Int))) le' = le3
+      have ho3 : ∀ x, x ≠ dense.id.i → PTree.get x le3 = PTree.get x le' :=
+        fun x hx => by rw [← hle3, temps_gso _ _ hx]
+      have hlab3 : PTree.get dense.id.lab le3 = some (.Vptr bl lofs) := by
+        rw [ho3 _ (by decide)]; exact hlab'
+      have hc1e3 : Exec.evalExpr ge e' le3 m' (tv dense.id.c1) = some (.Vint (ir c1)) := by
+        show PTree.get _ _ = _
+        rw [ho3 _ (by decide), hc1']
+      have hc2e3 : Exec.evalExpr ge e' le3 m' (tv dense.id.c2) = some (.Vint (ir (c2.toNat : Nat))) := by
+        show PTree.get _ _ = _
+        rw [ho3 _ (by decide), hc2', ← hc2nat]
+      have hi3 : Exec.evalExpr ge e' le3 m' (tv dense.id.i) =
+          some (.Vint (ir ((lab'[c2.toNat]! : Nat) : Int))) := by
+        show PTree.get _ _ = _
+        rw [← hle3, temps_gss]
+      have hl1v3 : Exec.evalExpr ge e' le3 m' (tv dense.id.labc1) =
+          some (.Vint (ir ((lab'[c1]! : Nat) : Int))) := by
+        show PTree.get _ _ = _
+        rw [ho3 _ (by decide), hl1v]
+      wp_step; wp_step; wp_step
+      refine wp_storeV harr' hn dense.id.lab hlab3 (tv dense.id.c1) c1 hc1n hc1e3 rfl
+        (tv dense.id.i) (lab'[c2.toNat]! : Nat) hi3 rfl ?_
+      intro m2 harr2 hu2 hk2
+      rw [← ints_set (by omega)] at harr2
+      let lab1 := lab'.set! c1 lab'[c2.toNat]!
+      have hsz1 : lab1.size = n := by simp [lab1, hsz']
+      wp_step; wp_step; wp_step
+      refine wp_storeV harr2 hn dense.id.lab hlab3 (tv dense.id.c2) c2.toNat hc2n' hc2e3 rfl
+        (tv dense.id.labc1) (lab'[c1]! : Nat) hl1v3 rfl ?_
+      intro m3 harr3 hu3 hk3
+      rw [← ints_set (by simp [hsz']; omega)] at harr3
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      simp only [Exec.evalExpr]
+      rw [← hle3, temps_gss]
+      wp_step; wp_step; wp_step; wp_step
+      apply wp_set_eval
+      simp only [Exec.evalExpr, temps_gso _ _ (show dense.id.c2 ≠ dense.id.labc1 by decide),
+        temps_gso _ _ (show dense.id.c2 ≠ dense.id.i by decide), hc2', typeof, cop, ir_sub]
+      wp_step
+      simp only [temps_gss]
       apply wp_if_eval
-      rw [eval_inRow hD hMok hgm hv hM hnM hp2 (a := tv dense.id.labc1) hl1v rfl (hs.small c1 hc1n) hbm he,
-        hD.isTy]
-      simp only [cop]
-      by_cases hmem : rows[v]!.mem lab'[c1]! = true
-      · rw [ite_eq_left (by simp [hmem])]
-        wp_step; wp_step
-        apply wp_set_eval
-        simp only [Exec.evalExpr]
-        rw [temps_gso _ _ (by decide), hc1']
-        simp only [typeof, cop, ir_add]
-        refine ⟨(c2 - (c1 + 1 : Nat) + 1).toNat, by omega, rfl, rfl, lab', c1 + 1, c2, F', harr', hu, hk,
-          ⟨hs.size, hs.small, hs.outside, by omega, by omega, hs.hi⟩, rfl, by omega, ?_, ?_, ?_, ?_⟩
-        · rw [hR, hstep, ite_eq_left hmem]; push_cast; rfl
-        · rw [temps_gss]; push_cast; rfl
-        · rw [temps_gso _ _ (by decide), ho2 _ (by decide)]; exact hc2'
-        · intro x h1 h2 h3
-          rw [temps_gso _ _ h1, ho2 _ h3, ho x h1 h2 h3]
-      · rw [ite_eq_right (by simpa using hmem)]
-        have hc2e : Exec.evalExpr ge e' le2 m' (tv dense.id.c2) = some (.Vint (ir (c2.toNat : Nat))) := by
-          show PTree.get _ _ = _
-          rw [ho2 _ (by decide), hc2', ← hc2nat]
-        have hc1e2 : Exec.evalExpr ge e' le2 m' (tv dense.id.c1) = some (.Vint (ir c1)) := by
-          show PTree.get _ _ = _
-          rw [ho2 _ (by decide), hc1']
-        have hlab2 : PTree.get dense.id.lab le2 = some (.Vptr bl lofs) := by
-          rw [ho2 _ (by decide)]; exact hlab'
-        have hl2 := eval_at (ge := ge) (e := e') harr' hn dense.id.lab hlab2 (tv dense.id.c2) c2.toNat
-          hc2n' hc2e rfl
-        have hsz' := hs.size
-        wp_step; wp_step; wp_step
-        refine wp_storeV harr' hn dense.id.lab hlab2 (tv dense.id.c1) c1 hc1n hc1e2 rfl
-          (ix dense.id.lab (tv dense.id.c2)) (lab'[c2.toNat]! : Nat) hl2 rfl ?_
-        intro m2 harr2 hu2 hk2
-        rw [← ints_set (by omega)] at harr2
-        let lab1 := lab'.set! c1 lab'[c2.toNat]!
-        have hsz1 : lab1.size = n := by simp [lab1, hsz']
-        wp_step; wp_step; wp_step
-        refine wp_storeV harr2 hn dense.id.lab hlab2 (tv dense.id.c2) c2.toNat hc2n' hc2e rfl
-          (tv dense.id.labc1) (lab'[c1]! : Nat) hl1v rfl ?_
-        intro m3 harr3 hu3 hk3
-        rw [← ints_set (by simp [hsz']; omega)] at harr3
-        wp_step; wp_step
-        apply wp_set_eval
-        simp only [Exec.evalExpr]
-        rw [temps_gso _ _ (by decide), hc2']
-        simp only [typeof, cop, ir_sub]
-        have hsm := hs.small
-        have hsmall2 : ∀ j < n, (lab1.set! c2.toNat lab'[c1]!)[j]! < n := by
-          intro j hj
-          simp only [lab1]
-          by_cases h2 : j = c2.toNat
-          · subst h2; rw [Array.getElem!_set!_self _ _ _ (by simp; omega)]
-            exact hsm c1 hc1n
-          · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm h2)]
-            by_cases h1 : j = c1
-            · subst h1; rw [Array.getElem!_set!_self _ _ _ (by omega)]; exact hsm _ hc2n'
-            · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm h1)]; exact hsm j hj
+      simp only [Exec.evalExpr, temps_gso _ _ t2c2, temps_gso _ _ t2c1.symm,
+        temps_gso _ _ (show dense.id.c1 ≠ dense.id.c2 by decide),
+        temps_gso _ _ (show dense.id.c1 ≠ dense.id.labc1 by decide),
+        temps_gso _ _ (show dense.id.c1 ≠ dense.id.i by decide), temps_gss, hc1', typeof, cop]
+      rw [ir_lt (a := c2 - 1) (b := (c1 : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+      generalize hle5 : PTree.set dense.id.c2 (.Vint (ir (c2 - 1))) (PTree.set t2 (.Vint (ir (c2 - 1)))
+        (PTree.set dense.id.labc1 (.Vint (ir (lab'[c2.toNat]! : Int)))
+          (PTree.set dense.id.i (.Vint (ir (lab'[c2.toNat]! : Int))) le'))) = le5
+      have hc1v : PTree.get dense.id.c1 le5 = some (.Vint (ir c1)) := by
+        rw [← hle5, temps_gso _ _ (by decide), temps_gso _ _ t2c1.symm, temps_gso _ _ (by decide),
+          temps_gso _ _ (by decide)]; exact hc1'
+      have hc2v : PTree.get dense.id.c2 le5 = some (.Vint (ir (c2 - 1))) := by
+        rw [← hle5, temps_gss]
+      have ho5 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i →
+          x ≠ t1 → x ≠ t2 → PTree.get x le5 = PTree.get x le := fun x h1 h2 h3 h4 h5 h6 => by
+        rw [← hle5, temps_gso _ _ h2, temps_gso _ _ h6, temps_gso _ _ h3, temps_gso _ _ h4,
+          ho x h1 h2 h3 h4 h5 h6]
+      have hsm := hs.small
+      have hsmall2 : ∀ j < n, (lab1.set! c2.toNat lab'[c1]!)[j]! < n := by
+        intro j hj
+        simp only [lab1]
+        by_cases h2 : j = c2.toNat
+        · subst h2; rw [Array.getElem!_set!_self _ _ _ (by simp; omega)]
+          exact hsm c1 hc1n
+        · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm h2)]
+          by_cases h1 : j = c1
+          · subst h1; rw [Array.getElem!_set!_self _ _ _ (by omega)]; exact hsm _ hc2n'
+          · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm h1)]; exact hsm j hj
+      have hout : ∀ j, j < cell1 ∨ cell2 < j → (lab1.set! c2.toNat lab'[c1]!)[j]! = lab[j]! := by
+        intro j hj
+        simp only [lab1]
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega), Array.getElem!_set!_ne _ _ _ _ (by omega)]
+        exact hs.outside j hj
+      have hR2 : R = splitCellLoop rows[v]! F' (lab1.set! c2.toNat lab'[c1]!) c1 (c2 - 1) := by
+        rw [hR, hstep, ite_eq_right (by simpa using hmem)]
+      have hu' : Unch m m3 (· = bl) := (hu.trans (hu2.mono fun _ h => h)).trans hu3
+      have hk' : Alloc.KeepA m m3 := (hk.trans hk2).trans hk3
+      by_cases hbr : c2 - 1 < (c1 : Int)
+      · rw [ite_eq_left (by simpa using hbr)]
+        apply wp_break
+        have hRe : R = (lab1.set! c2.toNat lab'[c1]!, (c1 : Int), c2 - 1) := by
+          rw [hR2]; exact splitCellLoop_stop _ _ _ hbr
+        exact wp_conseq (fun _ _ _ _ h => h) (fun _ _ _ _ h => h) (fun _ _ _ _ h => h)
+          (fun _ _ _ h => h) (hQ le5 m3 _ c1 (c2 - 1) hRe harr3 hu' hk'
+            ⟨by simp [hsz1], hsmall2, hout, hs.lo, by omega, by omega⟩ (by omega) hc1v hc2v ho5)
+      · rw [ite_eq_right (by simpa using hbr)]
+        apply wp_skip
         refine ⟨(c2 - 1 - c1 + 1).toNat, by omega, rfl, rfl, lab1.set! c2.toNat lab'[c1]!, c1, c2 - 1,
-          F', harr3, (hu.trans (hu2.mono fun _ h => h)).trans hu3, (hk.trans hk2).trans hk3,
-          ⟨by simp [hsz1], hsmall2, fun j hj => ?_, hs.lo, by omega, by omega⟩,
-          rfl, by omega, ?_, ?_, ?_, ?_⟩
-        · simp only [lab1]
-          rw [Array.getElem!_set!_ne _ _ _ _ (by omega), Array.getElem!_set!_ne _ _ _ _ (by omega)]
-          exact hs.outside j hj
-        · rw [hR, hstep, ite_eq_right (by simpa using hmem)]
-        · rw [temps_gso _ _ (by decide), ho2 _ (by decide)]; exact hc1'
-        · rw [temps_gss]
-        · intro x h1 h2 h3
-          rw [temps_gso _ _ h2, ho2 _ h3, ho x h1 h2 h3]
+          F', harr3, hu', hk', ⟨by simp [hsz1], hsmall2, hout, hs.lo, by omega, by omega⟩, by omega,
+          rfl, by omega, hR2, hc1v, hc2v, ?_, ho5⟩
+        rw [← hle5, temps_gso _ _ (by decide), temps_gso _ _ t2l.symm, temps_gss]
+        simp only [lab1]
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega), Array.getElem!_set!_self _ _ _ (by omega)]
   · rintro k t e' le' m' ⟨k', hk', hI⟩
     apply wp_skip
     exact ⟨k', hk', by rw [show t ++ E0 = t from List.append_nil t]; exact hI⟩
@@ -914,15 +1054,23 @@ structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
   code : stc.longcode < 2 ^ 62
 
 
-theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
-    (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
+theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {t1 t2 tA tB : Common.AST.ident} (ht1 : LoopTmp t1)
+    (ht2 : LoopTmp t2) (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
     (hMok : D.okM L.M) (hDp : D.pos = false) (hok : Ok n L) (hv0 : v0 < n)
     (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
     (hI : PassInv le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
     (hQ : ∀ le' m', PassInv le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
-    Wp xi ge f (cellLoopTG D tA tB) Q empty_env le m := by
+    Wp xi ge f (cellLoopTG D t1 t2 tA tB) Q empty_env le m := by
+  have u0 := ht1.scratch.notArg; have u1 := ht1.scratch.longcode; have u2 := ht1.scratch.hint
+  have u3 := ht1.scratch.maxpos; have u4 := ht1.scratch.cell1; have u5 := ht1.scratch.cell2
+  have u6 := ht1.scratch.c1; have u7 := ht1.scratch.c2; have u8 := ht1.scratch.gptr
+  have u9 := ht1.scratch.labc1; have u10 := ht1.i
+  have w0 := ht2.scratch.notArg; have w1 := ht2.scratch.longcode; have w2 := ht2.scratch.hint
+  have w3 := ht2.scratch.maxpos; have w4 := ht2.scratch.cell1; have w5 := ht2.scratch.cell2
+  have w6 := ht2.scratch.c1; have w7 := ht2.scratch.c2; have w8 := ht2.scratch.gptr
+  have w9 := ht2.scratch.labc1; have w10 := ht2.i
   have a0 := hsA.notArg; have a1 := hsA.longcode; have a2 := hsA.hint; have a3 := hsA.maxpos
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
   have a8 := hsA.gptr; have a9 := hsA.labc1
@@ -1000,18 +1148,18 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           fun x h1 h2 => by rw [← hle2, temps_gso _ _ h2, temps_gso _ _ h1]
         have hok' := hP.ok
         have hlsz : stc.lab.size = n := hok'.labSize
-        wp_step
-        refine wp_swap hD (v := v0) hMok hm.graph hv0 hok.Mlt hok.nM hm.bit (hok.ne 0 1 (by omega))
-          (hok.ne 1 16 (by omega)).symm rfl hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
+        refine wp_swap ht1 ht2 (v := v0) hm.graph hv0 hok.Mlt hok.nM (hok.ne 0 1 (by omega))
+          hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
           (Nat.le_of_lt hlt) hen'
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr)]; exact hP.gptr)
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr)]; exact ht.lab)
           (by rw [← hle2, temps_gso _ _ (by scr), temps_gss])
           (by rw [← hle2, temps_gss]) ?_
         intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hs hcc hc13 hc23 ho3
-        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.cell2 →
-            PTree.get x le3 = PTree.get x le' := fun x h1 h2 h3 h4 => by
-          rw [ho3 x h1 h2 h3, ho2 x h1 h2, ho1 x h4]
+        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i →
+            x ≠ t1 → x ≠ t2 → x ≠ dense.id.cell2 →
+            PTree.get x le3 = PTree.get x le' := fun x h1 h2 h3 h4 h5 h6 h7 => by
+          rw [ho3 x h1 h2 h3 h4 h5 h6, ho2 x h1 h2, ho1 x h7]
         let stL : RefineSt n := { stc with lab := lab' }
         have hw3 : Unch m' m3 L.writes := hu3.mono fun _ h => .inl h
         have nl : ∀ k : Nat, (hk : 1 < k) → (hk' : k < L.blocks.length) → L.blocks[k] ≠ L.bl :=
@@ -1029,11 +1177,14 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (fun h => ht1.scratch.not_tmp (h ▸ hx)) (fun h => ht2.scratch.not_tmp (h ▸ hx))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))).congr
             rfl rfl rfl
         refine wp_trivSplit hD hsA hsB hAB hMok hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
-          (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr)]; exact hc)
-          (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
+          (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr) (by scr)]; exact hc)
+          (by rw [ho3 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
+              exact hcell2)
           hc13 hc23 (pv := fun _ => .Vundef) (fun h => absurd (hDp.symm.trans h) (by decide)) ?_
         intro le4 m4 aw4 hm4 ht4 _ hu4 hk4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
@@ -1076,7 +1227,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             tmp := ht4
             gptr := by
               rw [ho4 _ (by scr) (by scr) (by scr) (by scr),
-                ho13 _ (by scr) (by scr) (by scr) (by scr)]
+                ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr) (by scr)]
               exact hP.gptr
             pn := hen'
             fuel := ⟨F', by omega, hR⟩
@@ -1088,7 +1239,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             maxpos := by rw [hmax]; exact hP.maxpos
             code := hcd }⟩
         rw [ho4 _ (by scr) (by scr) (by scr) (by scr),
-          ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
+          ho3 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
         exact hcell2
     · rw [ite_eq_right (by simpa using hcn)]
       apply wp_break
@@ -1110,7 +1261,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
 
 
 /-- The trivial-splitter pass in dialect `D`, as `TrivialPass` states it for `refine`. -/
-def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (f : function) :
+def TrivialPassG (xi : ExternalCalls) (D : Dialect) (t1 t2 tA tB : Common.AST.ident) (f : function) :
     Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat},
@@ -1118,12 +1269,12 @@ def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st) →
       Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
-    Wp xi ge f (trivialG D tA tB) Q empty_env le m
+    Wp xi ge f (trivialG D t1 t2 tA tB) Q empty_env le m
 
 /-- The trivial-splitter pass is HexGraphIso's `refineTrivial`, in either dialect. -/
-theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Common.AST.ident}
-    (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) :
-    TrivialPassG xi D tA tB f := by
+theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {t1 t2 tA tB : Common.AST.ident}
+    (ht1 : LoopTmp t1) (ht2 : LoopTmp t2) (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB)
+    (f : function) : TrivialPassG xi D t1 t2 tA tB f := by
   intro n Q le m L ctx st aw split1 hMok hok hm ht hi hnc hs1 hsp hQ
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -1152,7 +1303,7 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Co
   have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
       Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
     rw [Hex.GraphIso.Nauty.refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
+  refine wp_cellLoopT hD ht1 ht2 hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _
@@ -1175,7 +1326,9 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Co
 
 
 /-- `refine1`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
-theorem wp_trivial1 : TrivialPassG xi D1 (idOf 714) (idOf 713) dense.fn.refine1 :=
-  wp_trivialG D1_sem rfl (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
+theorem wp_trivial1 :
+    TrivialPassG xi D1 (idOf 713) (idOf 714) (idOf 716) (idOf 715) dense.fn.refine1 :=
+  wp_trivialG D1_sem rfl ⟨scratch_of _ (by decide), by decide⟩ ⟨scratch_of _ (by decide), by decide⟩
+    (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
 
 end NautyVerified.Proofs.Refine
