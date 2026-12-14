@@ -5523,14 +5523,14 @@ refine_sg:
 	movq	48(%rsp), %rdi
 	movl	%ecx, %esi
 	movl	%r11d, 16(%rsp)
-	call	sortints
+	call	t3s_sortints
 	movl	16(%rsp), %r11d
 	jmp	.L899
 .L1081:
 	movq	24(%rsp), %rdi
 	movl	%r8d, %esi
 	movl	%r11d, 16(%rsp)
-	call	sortints
+	call	t3s_sortints
 	movl	16(%rsp), %r11d
 	jmp	.L921
 .L938:
