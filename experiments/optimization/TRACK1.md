@@ -2541,3 +2541,51 @@ removing them would mean editing shared statement files.
 The first such run, `.lake/g0/check-trust-optA.log`, passed: 36214 constants, every listed
 theorem on [propext, Classical.choice, Quot.sound], EXIT 0. Every accepted build also runs
 `scripts/build_gcc.py --check`.
+
+## Round after G0, under gcc
+
+The baseline is the G0 gcc build: `.lake/g0/gcc-g0b/{dense,sparse}`. Ratios are G0 / candidate
+cycles from `counters/counts.py`, total / paired geomean. Candidates are built with
+`scripts/build_gcc.py OUT --source UNIT=FILE --check` (explore mode: the overridden unit's
+Csyntax is not compared) through `.lake/g0/cand.sh NAME VARIANTS UNIT=FILE`, which runs
+3 rounds. `.lake/g0/cand5.sh` re-runs 5 rounds.
+
+### Profile at G0 (`counters/profile.py`, `.lake/g0/prof-*.log`; perf: `~/track1-scratch/perf`)
+
+- Dense: refine 71%, isautom 9%, targetcell 9%, nv_read 4%.
+- Sparse: refine_sg 54%, targetcell_sg 10%, nv_read_ints 9%, nv_put_ints 6%, sortints 4%.
+- Dynamic loader and libc startup take about 1% (perf: do_lookup_x, tunables, memset).
+- Against the other tracks' current leaders (3 rounds):
+  - track 3 iteration 6 dense (`opt-bench/.lake/verified-opt/track3-iter6/dense`) is 1.40× /
+    1.46× faster than G0 dense, and executes 1.46× fewer instructions. Its t3_refine takes
+    1542 Mcycles per round against G0 refine's 2346; targetcell and isautom are level.
+  - track 2 check27a sparse is level with G0 sparse: 1.005 / 0.994.
+- Inside G0 refine (perf annotate, `-g` build with identical text), the trivial-splitter
+  partition loop in refine_trivial (`if (ISELEMENT(gptr,labc1)) ++c1; else swap`) takes about
+  45% of refine. Track 3 spends 29% of its refine there. Most of the rest is the count loops
+  (the bit[] table load for ISELEMENT, and the popcount table).
+
+### Candidates
+
+| Name | Change | Rounds | Dense cycles | Sparse cycles |
+| --- | --- | --- | --- | --- |
+| pc1 | naugraph POPCOUNT as a `static` bit-clearing loop function (gcc emits `popcnt`) | 3 | 1.025 / 1.034 | |
+| pc2 | the same loop inlined at refine's and refine1's four sites | 5 | 1.038 / 1.046 | |
+| **pc3 = `popc`** | inlined at refine's two multiword sites only. refine1 keeps the table, so `bytecount` stays referenced and every id is kept | 3 | **1.033 / 1.043** | |
+| tp1 | pc3 + ISELEMENT in all of naugraph by `0x8000000000000000UL >> SETBT(pos)` instead of `bit[]` | 3 | 1.048 / 1.055 | |
+| tp3 | pc3 + the shift only at refine's and refine_trivial's 5 sites | 3 | 1.037 / 1.045 | |
+| tp2 | pc3 + branch-free partition (selects) | 3 | 1.020 / 1.027 (worse than pc3) | |
+| ia1 | isautom halving search as separate ifs | 5 | 1.039 / 1.036, instructions 1.000 | |
+| b1 | tp1 + ia1 | 3 | 1.047 / 1.055 (ia1 adds nothing) | |
+| rh1, hc3, hc5, hc6 | earlier sparse candidates | 3 | | 1.005, 0.993, 0.982, 0.946 |
+| p1, p2, p3 | earlier nv_put_ints candidates | 3 | 0.999, 1.000, 1.000 | 0.985, 1.004, 1.002 |
+
+- ia1's instruction count is identical to G0's. Its 1.039 alone is a branch-layout effect,
+  and it vanishes on top of tp1, so it is not taken.
+- **popc (pc3) is taken.** It changes only the Csyntax definition of `refine`: the C, the
+  JSON and `c_source.py`'s `popc` candidate are at opt/track1-popc 5750f079. Its proof is
+  in progress (a sub-agent): a bit-clearing loop lemma in place of `eval_popcount` inside
+  `wp_popLoopG`, then the users in `Proofs/Refine/Count{N,W,P}`.
+- tp1 adds about 1.5% on top of popc, which is under the bar on its own. It changes every
+  ISELEMENT in naugraph, so its proof cost depends on whether the proofs share one ISELEMENT
+  eval lemma.

@@ -1,9 +1,59 @@
 # Track 1 lead handoff
 
-Written by the track-1 lead at the coordinator's request (context budget), on branch
-`opt/track1` in `/local/home/kmorrsn/nauty-verified.worktrees/opt-track1`. Nothing pushed.
+Updated by the fourth track-1 lead (the G0 lead), 2026-12-14. Nothing pushed.
 
-## State
+## Track 1 now (the user's ruling of 2026-12-14)
+
+- Track 1 is C that is proved through CompCert4Lean's C semantics (Clight, after SimplExpr and
+  SimplLocals), run as **gcc-compiled C**. The CompCert backend is not part of the story.
+  TRACK1.md "gcc runtime (milestone G0)" has the theorems, flags, guard and trust note.
+- Top statement: `NautyVerified/Statement/Source.lean`, the six `*_source_*` theorems.
+  `scripts/check_trust.sh` checks them plus the `link_eq`/`clight_eq`/`locals_eq` equations.
+- The backend chain is frozen at local tag `track1-blk-backend` (5a02aae0), and its modules are
+  no longer imported by `NautyVerified.lean` (2070 jobs instead of 3104). Never regenerate
+  RTL snapshots or allocation certificates for track 1. TRACK1.md has the record.
+- Guard for every accepted build: `python3 -I scripts/build_gcc.py OUT --check`.
+  - It runs the frontend on all ten units and requires the Csyntax to equal the committed
+    JSON.
+  - It applies the `_Float` filter, the layout asserts (from `scripts/layout_dump.lean`, run
+    by `lake env lean`, or pass `--layout FILE`) and `scripts/lint_order.py`.
+  - It compiles with gcc 11.5 and `c/gcc_flags.sh`, then checks 149 corpus + 52 fixture
+    outputs.
+  - For outputs and status against the proved blk CompCert ELFs, use
+    `.lake/g0/cmp/cmp.sh` (214 inputs in `.lake/io-inputs`).
+- G0 ELFs (accepted by main, in frame 40): dense `.lake/g0/gcc-g0b/dense` `f39db43c…2def2c`,
+  sparse `.lake/g0/gcc-g0b/sparse` `c1938f06…90dd8`. The bar is 1.02× over the previous gcc
+  build (counts.py cycles).
+- Pipeline for a C change now:
+  1. Add a rewrite to `experiments/optimization/c_source.py` and write `c/opt/<unit>.c` from
+     `candidate_source`.
+  2. Regenerate the JSON: `build_gcc.py X --source unit=c/opt/unit.c`, then copy
+     `X/pre/unit.raw.json`, normalised (sort_keys, compact, trailing newline), to
+     `c/csyntax/`. Check that `names`/`fresh`/composites are unchanged and only the intended
+     definitions differ: keeping every global referenced keeps all ids and blocks.
+  3. Fix the proofs, then run `scripts/check_trust.sh`, then `build_gcc.py --check`.
+- Open with the coordinator:
+  - decision 10 (Clight vs Csem, the user's);
+  - frame 40's link-effect numbers. If static and freestanding linking is worth at least
+    1.02×, a G0' with track 4's start/allocator/shim may follow; wait for main.
+- In flight: the popc proof sub-agent, on branch `opt/track1-popc` in this worktree. The
+  worktree is checked out on that branch, and the sub-agent is its only Lean builder. When
+  it reports check_trust EXIT 0:
+  1. run the guard on that branch;
+  2. take counts vs gcc-g0b (5 rounds);
+  3. merge into opt/track1;
+  4. report to main.
+  `~/track1-scratch/wt-docs` is a docs-only worktree of opt/track1 (no .lake).
+- Next ideas, from the "Round after G0" table in TRACK1:
+  - tp1 (shift ISELEMENT) bundled with something else;
+  - the big gap is refine against track 3 (1.52×), mostly the partition loop and count
+    loops. Port t3 ideas as C: the shl-to-sign membership test, keeping lab[c1] in a
+    register, CT3's cell ends in count[c+1] (track 1 already has `cellend`), and t3's
+    targetcell pair cells.
+  - Sparse is level with track 2.
+
+## Earlier state (CompCert era, kept for reference)
+
 
 - Latest winners (guard tag `ce`):
   - dense: `cellend` (3511d22 source, proofs 5e26dc1..6c00f21). ELF `.lake/guard-ce-dense/dense`,
