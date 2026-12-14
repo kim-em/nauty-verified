@@ -125,16 +125,18 @@ theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : 
     (hs : StructOk bR Ptrofs.zero 52 m)
     (hQ : ∀ le' m', ScratchZ m' bR 41 → StructOk bR Ptrofs.zero 52 m' → Unch m m' (· = bR) →
       Alloc.KeepA m m' → (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) →
-      Q.normal E0 (rEnv bR) le' m') :
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 (rEnv bR) le' m') :
     Wp xi ge f zeroSave Q (rEnv bR) le m := by
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     k ≤ 41 ∧ PTree.get dense.id.«zi» le' = some (.Vint (ir k)) ∧
     (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) ∧
-    ScratchZ m' bR k ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m'
+    ScratchZ m' bR k ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m' ∧
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     k < 41 ∧ PTree.get dense.id.«zi» le' = some (.Vint (ir k)) ∧
     (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) ∧
-    ScratchZ m' bR (k + 1) ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m'
+    ScratchZ m' bR (k + 1) ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m' ∧
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
   refine wp_forLoopC (Inv := Inv) (Mid := Mid) dense.id.«zi» _ rfl _ 41 (by decide) ?_ ?_ ?_ ?_ ?_
   · rintro k le' m' ⟨hk, hi, -⟩
     refine ⟨hk, hi, ?_⟩
@@ -143,8 +145,8 @@ theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : 
       ir_lt (a := (k : Int)) (b := ((41 : Nat) : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
     simp only [Int.ofNat_lt]
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx,
-      fun i hi => absurd hi (Nat.not_lt_zero _), hs, Unch.refl _ _, Alloc.KeepA.refl _⟩
-  · rintro k le' m' hk ⟨-, hi, ho, hz, hs', hu, hka⟩
+      fun i hi => absurd hi (Nat.not_lt_zero _), hs, Unch.refl _ _, Alloc.KeepA.refl _, fun _ h => h⟩
+  · rintro k le' m' hk ⟨-, hi, ho, hz, hs', hu, hka, hvv⟩
     have hzp' : PTree.get dense.id.«zp» le' = some (.Vptr bR zpOfs) := by
       rw [ho _ (by decide)]; exact hzp
     have hacc : Mem.valid_access m' .Mint64 bR (zOfInt ((88 + 8 * k : Nat) : Int)) .Writable := by
@@ -165,7 +167,8 @@ theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : 
       Cfrontend.Ctypes.access_mode, Mem.storev, cast_zeroLong]
     rw [hadr, hst]
     refine ⟨True.intro, hk, hi, ho, fun i hi' => ?_, fun i hi' => Mem.store_valid_access_1 _ _ _ _ _ _ hst _ _ _ _ (hs' i hi'),
-      hu.trans (Unch.store hst rfl), hka.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega))⟩
+      hu.trans (Unch.store hst rfl), hka.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega)),
+      fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ (hvv z hz)⟩
     by_cases hik : i < k
     · rw [Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr (.inl ?_)))]
       · exact hz i hik
@@ -177,8 +180,8 @@ theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : 
       exact this
   · rintro k le' m' ⟨hk, hi, ho, rest⟩
     exact ⟨hi, hk, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
-  · rintro le' m' ⟨-, -, ho, hz, hs', hu, hka⟩
-    exact hQ le' m' hz hs' hu hka ho
+  · rintro le' m' ⟨-, -, ho, hz, hs', hu, hka, hvv⟩
+    exact hQ le' m' hz hs' hu hka ho hvv
 
 /-! ## The twelve field stores -/
 
@@ -197,7 +200,7 @@ theorem wp_setR {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
     (hal : (intOfZ (align_chunk c)) ∣ (k : Int)) (hd : fs.all (FieldApart k c) = true)
     (hQ : ∀ m', FieldsAtB bR Ptrofs.zero m' ((k, c, v) :: fs) → ScratchZ m' bR 41 →
       StructOk bR Ptrofs.zero 52 m' → Unch m m' (· = bR) → Alloc.KeepA m m' →
-      Wp xi ge f rest Q (rEnv bR) le m') :
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Wp xi ge f rest Q (rEnv bR) le m') :
     Wp xi ge f (.Ssequence (sk (.Sassign (.Efield refArg fld ty) rhs)) rest) Q (rEnv bR) le m := by
   have hacc := hS.access (i := i) (k := k) (c := c) (by omega) hlo hhi hal
   obtain ⟨m', hst⟩ := Mem.valid_access_store m c bR _ v hacc
@@ -215,6 +218,7 @@ theorem wp_setR {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : stat
   simp only [seqPost, Post.after, E0_append]
   exact hQ m' (hF.store hst hlr hd) (hZ.store hst0 (by omega)) (hS.store hst)
     (Unch.store hst rfl) (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; have := unsigned_zero'; omega))
+    (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
 
 theorem eval_rG {bR : block} {le : temp_env} {m : mem} {g : ident} {t : Cfrontend.Ctypes.type} {bg b : block}
     (hg : Genv.find_symbol ge.genv_genv g = some bg) (hgn : g ≠ dense.id.«nv_ref_arg»)
@@ -272,55 +276,57 @@ theorem wp_refArgs {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : s
       Mem.load .Mint64 m' Block.naugraphWorkperm (zOfInt 0) = some (.Vptr L.bW Ptrofs.zero))
     (hZ : ScratchZ m bR 41) (hS : StructOk bR Ptrofs.zero 52 m)
     (hQ : ∀ m', FieldsR m' bR L n → ScratchZ m' bR 41 → StructOk bR Ptrofs.zero 52 m' →
-      Unch m m' (· = bR) → Alloc.KeepA m m' → Wp xi ge f rest Q (rEnv bR) le m') :
+      Unch m m' (· = bR) → Alloc.KeepA m m' → (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
+      Wp xi ge f rest Q (rEnv bR) le m') :
     Wp xi ge f (refArgs rest) Q (rEnv bR) le m := by
   have hm0 : Unch m m (· = bR) := Unch.refl _ _
   have hk0 : Alloc.KeepA m m := Alloc.KeepA.refl _
   have hf0 : FieldsAtB bR Ptrofs.zero m [] := fun _ h => absurd h (List.not_mem_nil)
   refine wp_setR 0 hf0 hZ hS fieldR_g rfl (by simp only [Exec.evalExpr]; exact hg) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m1 hf1 hz1 hs1 hu1 hk1
+  intro m1 hf1 hz1 hs1 hu1 hk1 hv1
   refine wp_setR 1 hf1 hz1 hs1 fieldR_lab rfl (by simp only [Exec.evalExpr, pi]; exact hlab) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m2 hf2 hz2 hs2 hu2 hk2
+  intro m2 hf2 hz2 hs2 hu2 hk2 hv2
   refine wp_setR 2 hf2 hz2 hs2 fieldR_ptn rfl (by simp only [Exec.evalExpr, pi]; exact hptn) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m3 hf3 hz3 hs3 hu3 hk3
+  intro m3 hf3 hz3 hs3 hu3 hk3 hv3
   refine wp_setR 3 hf3 hz3 hs3 fieldR_numcells rfl (by simp only [Exec.evalExpr, pi]; exact hnc) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m4 hf4 hz4 hs4 hu4 hk4
+  intro m4 hf4 hz4 hs4 hu4 hk4 hv4
   refine wp_setR 4 hf4 hz4 hs4 fieldR_count rfl (by simp only [Exec.evalExpr, pi]; exact hcnt) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m5 hf5 hz5 hs5 hu5 hk5
+  intro m5 hf5 hz5 hs5 hu5 hk5 hv5
   refine wp_setR 5 hf5 hz5 hs5 fieldR_active rfl (by simp only [Exec.evalExpr, pv]; exact hact) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m6 hf6 hz6 hs6 hu6 hk6
+  intro m6 hf6 hz6 hs6 hu6 hk6 hv6
   have u6 : Unch m m6 (· = bR) := ((((hu1.trans hu2).trans hu3).trans hu4).trans hu5).trans hu6
   refine wp_setR 6 hf6 hz6 hs6 fieldR_workset rfl
     (eval_rG find_naugraphWorkset (by decide) rfl (hpS _ u6)) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m7 hf7 hz7 hs7 hu7 hk7
+  intro m7 hf7 hz7 hs7 hu7 hk7 hv7
   refine wp_setR 7 hf7 hz7 hs7 fieldR_bucket rfl
     (eval_rG find_naugraphBucket (by decide) rfl (hpB _ (u6.trans hu7))) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m8 hf8 hz8 hs8 hu8 hk8
+  intro m8 hf8 hz8 hs8 hu8 hk8 hv8
   refine wp_setR 8 hf8 hz8 hs8 fieldR_workperm rfl
     (eval_rG find_naugraphWorkperm (by decide) rfl (hpW _ ((u6.trans hu7).trans hu8))) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m9 hf9 hz9 hs9 hu9 hk9
+  intro m9 hf9 hz9 hs9 hu9 hk9 hv9
   refine wp_setR 9 hf9 hz9 hs9 fieldR_level rfl (by simp only [Exec.evalExpr, tv]; exact hlv) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m10 hf10 hz10 hs10 hu10 hk10
+  intro m10 hf10 hz10 hs10 hu10 hk10 hv10
   refine wp_setR 9 hf10 hz10 hs10 fieldR_m rfl (by simp only [Exec.evalExpr, tv]; exact hM) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m11 hf11 hz11 hs11 hu11 hk11
+  intro m11 hf11 hz11 hs11 hu11 hk11 hv11
   refine wp_setR 10 hf11 hz11 hs11 fieldR_n rfl (by simp only [Exec.evalExpr, tv]; exact hn) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_
-  intro m12 hf12 hz12 hs12 hu12 hk12
+  intro m12 hf12 hz12 hs12 hu12 hk12 hv12
   exact hQ m12 (fieldsR_of hf12) hz12 hs12
     ((((((u6.trans hu7).trans hu8).trans hu9).trans hu10).trans hu11).trans hu12)
     (((((((((((hk1.trans hk2).trans hk3).trans hk4).trans hk5).trans hk6).trans hk7).trans hk8).trans
       hk9).trans hk10).trans hk11).trans hk12)
+    (fun z hz => hv12 _ (hv11 _ (hv10 _ (hv9 _ (hv8 _ (hv7 _ (hv6 _ (hv5 _ (hv4 _ (hv3 _ (hv2 _ (hv1 _ hz))))))))))))
 
 /-! ## The call -/
 
