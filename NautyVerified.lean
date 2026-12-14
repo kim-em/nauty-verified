@@ -24,12 +24,9 @@ import NautyVerified.Statement.Dense
 import NautyVerified.Statement.Compiler
 import NautyVerified.Statement.Compose
 import NautyVerified.Statement.DenseOf
-import NautyVerified.Statement.Final
 import NautyVerified.Statement.Sparse
 import NautyVerified.Statement.SparseCorollaries
-import NautyVerified.Statement.SparseFinal
 import NautyVerified.Statement.Source
-import NautyVerified.Build.SparseAllocation
 import NautyVerified.Logic.Array
 import NautyVerified.Logic.Grow
 import NautyVerified.Logic.OfPre

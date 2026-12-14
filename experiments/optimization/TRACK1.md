@@ -2507,3 +2507,37 @@ CompCert4Lean's assembly printer, `align_functions.py` and `libcompcert.a`.
 >   one reviewed pattern.
 > - libc's `malloc`, `free`, `memcpy`, `memset`, `read` and `write`, and the process stack
 >   limit. A failed `malloc` ends the program with status 2, outside the theorem.
+
+### The CompCert backend chain, frozen at blk (Option A, approved by the coordinator)
+
+From here on, track 1's end-to-end claims are the six `*_source_*` theorems for the current
+C. The CompCert-backend theorems remain valid for blk's C and are frozen at the local git tag
+`track1-blk-backend`, which is 5a02aae0 and is never pushed. Their record at blk:
+
+- the proved CompCert ELFs: `.lake/guard-blk-dense/dense`
+  `8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140` and
+  `.lake/guard-blk-sparse/sparse`
+  `2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770`;
+- `check_trust`: `.lake/blk/check-trust-blk.log`, "trust check passed: 900481 constants";
+- the axioms of the 15 end-to-end theorems: `.lake/guard-blk-axioms.log`.
+
+The G0 check, `.lake/g0/check-trust.log` (900491 constants), also still covered them.
+
+On opt/track1, `NautyVerified.lean` no longer imports `Statement/Final`,
+`Statement/SparseFinal` or `Build/SparseAllocation`. This drops every backend certificate
+from the default build: the build goes from 3104 jobs to 2070, and no `NautyVerified.Build`
+module remains except `Build.Compile`, the compiler definition that `Statement/Harness`
+imports. The modules still exist in the tree and in history, but they are not built, and they
+will go stale as the C changes.
+
+`Statement/Compiler.lean` and the binary half of `Statement/Compose.lean` stay in the build
+unchanged. They are cheap, since they use only CompCert4Lean's library theorems, and
+removing them would mean editing shared statement files.
+
+`scripts/check_trust.lean` now:
+- prints a header saying that the binary theorems are frozen at `track1-blk-backend`;
+- checks the six source theorems plus `Source.{dense,sparse}.{link_eq,clight_eq,locals_eq}`.
+
+The first such run, `.lake/g0/check-trust-optA.log`, passed: 36214 constants, every listed
+theorem on [propext, Classical.choice, Quot.sound], EXIT 0. Every accepted build also runs
+`scripts/build_gcc.py --check`.

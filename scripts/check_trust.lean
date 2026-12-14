@@ -22,28 +22,25 @@ open Lean
 
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
+/-- Track 1 (opt/track1) states its end-to-end claim at the source level, for gcc-compiled
+C: the six theorems of `Statement/Source.lean`, and the kernel-checked equations that make
+their Clight the output of CompCert4Lean's SimplExpr and SimplLocals on the linked Csyntax.
+The CompCert-backend theorems (`*_binary_correct`, `*_compiled_binary_correct`,
+`*_compiles_and_is_correct`) are frozen at git tag `track1-blk-backend` (5a02aae0) and are
+not part of this build. -/
 def endToEndTheorems : List Name := [
-  `NautyVerified.Statement.densenauty_binary_correct,
-  `NautyVerified.Statement.densenauty_shim_calls_ok,
-  `NautyVerified.Statement.densenauty_reference_exists,
-  `NautyVerified.Build.denseLTL.allocation_eq,
-  `NautyVerified.Build.dense_compile_eq,
-  `NautyVerified.Statement.densenauty_compiled_binary_correct,
-  `NautyVerified.Statement.densenauty_compiles_and_is_correct,
-  `NautyVerified.Statement.sparsenauty_binary_correct,
-  `NautyVerified.Statement.sparsenauty_shim_calls_ok,
-  `NautyVerified.Statement.sparsenauty_reference_exists,
-  `NautyVerified.Statement.sparsenauty_compiles_and_is_correct_of_backend,
-  `NautyVerified.Build.sparseLTL.allocation_eq,
-  `NautyVerified.Build.sparse_compile_eq,
-  `NautyVerified.Statement.sparsenauty_compiled_binary_correct,
-  `NautyVerified.Statement.sparsenauty_compiles_and_is_correct,
   `NautyVerified.Statement.densenauty_source_correct,
   `NautyVerified.Statement.densenauty_source_shim_calls_ok,
   `NautyVerified.Statement.densenauty_source_reference_exists,
   `NautyVerified.Statement.sparsenauty_source_correct,
   `NautyVerified.Statement.sparsenauty_source_shim_calls_ok,
-  `NautyVerified.Statement.sparsenauty_source_reference_exists]
+  `NautyVerified.Statement.sparsenauty_source_reference_exists,
+  `NautyVerified.Source.dense.link_eq,
+  `NautyVerified.Source.dense.clight_eq,
+  `NautyVerified.Source.dense.locals_eq,
+  `NautyVerified.Source.sparse.link_eq,
+  `NautyVerified.Source.sparse.clight_eq,
+  `NautyVerified.Source.sparse.locals_eq]
 
 structure Walk where
   visited : NameHashSet := {}
@@ -75,6 +72,8 @@ def Walk.visit (env : Environment) (w : Walk) (root : Name) : Walk := Id.run do
 
 def main : IO UInt32 := do
   initSearchPath (← findSysroot)
+  IO.println "track 1: end-to-end claims are the source-level theorems (Statement/Source.lean); \
+    the CompCert-backend binary theorems are frozen at git tag track1-blk-backend (5a02aae0)"
   let env ← importModules #[{ module := `NautyVerified }] {} (trustLevel := 0)
   let mut failures : Array String := #[]
   let mut walk : Walk := {}

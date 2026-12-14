@@ -72,7 +72,12 @@ def shell_vars(script, names):
     return dict(zip(names, out))
 
 
+OVERRIDE = {}
+
+
 def source_of(u):
+    if u in OVERRIDE:
+        return OVERRIDE[u]
     if u in HARNESS:
         return Path("c/harness") / f"{u}.c"
     if (ROOT / "c/opt" / f"{u}.c").exists():
@@ -103,9 +108,11 @@ def preprocess(out, compcert, headers):
         d = json.loads((pre / f"{u}.raw.json").read_text())
         text = json.dumps(d, separators=(",", ":"), sort_keys=True) + "\n"
         pinned = ROOT / "c/csyntax" / f"{u}.json"
-        if text != pinned.read_text():
+        if u in OVERRIDE:
+            print(f"frontend {u}: {src} (explore: not compared with the pinned Csyntax)")
+        elif text != pinned.read_text():
             die(f"{u}: the frontend's Csyntax of {src} differs from {pinned.relative_to(ROOT)}")
-        rec[u] = dict(source=str(src), source_sha256=sha(ROOT / src), preprocessed_sha256=sha(pre / f"{u}.i"),
+        rec[u] = dict(source=str(src), source_sha256=sha(ROOT / src if not Path(src).is_absolute() else src), preprocessed_sha256=sha(pre / f"{u}.i"),
                       csyntax=f"c/csyntax/{u}.json", csyntax_sha256=sha(pinned))
         print(f"frontend {u}: {src} -> c/csyntax/{u}.json (identical)")
     return rec
@@ -305,7 +312,15 @@ def main():
     ap.add_argument("--gcc", default=None)
     ap.add_argument("--flags", default=None, help="override GCC_FLAGS (for measurements only)")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--source", action="append", default=[], metavar="UNIT=PATH",
+                    help="exploration only: compile PATH for UNIT (its Csyntax is not checked; "
+                         "the layout and lint use the pinned JSON)")
     a = ap.parse_args()
+    for o in a.source:
+        u, path = o.split("=", 1)
+        if u not in UNITS:
+            die(f"unknown unit {u}")
+        OVERRIDE[u] = Path(path).resolve()
     os.chdir(ROOT)
     out = a.out.resolve()
     if out.exists():
@@ -335,7 +350,8 @@ def main():
                   object_sha256=shim_sha),
         struct_FILE_h_sha256=FILE_H_SHA, layout=layout, lint_order=lints, elf_sha256=elfs,
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        tree_clean=subprocess.run(["git", "diff", "--quiet", "HEAD"]).returncode == 0)
+        tree_clean=subprocess.run(["git", "diff", "--quiet", "HEAD"]).returncode == 0,
+        explore={u: str(p) for u, p in OVERRIDE.items()})
     if a.check:
         receipt["check"] = run_check(out)
         if any(r["corpus_bad"] or r["fixtures_bad"] for r in receipt["check"].values()):
