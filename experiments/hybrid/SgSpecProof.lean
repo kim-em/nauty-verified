@@ -162,6 +162,34 @@ private theorem tail_bytes (s : St) :
   simp only [tailf, sBytes4, List.append_assoc]
   rfl
 
+private theorem zeros_flatMap : ∀ k : Nat,
+    (List.range k).flatMap (fun _ => RefineCells.intBytes 0) = List.replicate (4 * k) 0
+  | 0 => rfl
+  | k + 1 => by
+    rw [List.range_succ, List.flatMap_append, zeros_flatMap k, show 4 * (k + 1) = 4 * k + 4 by omega,
+      ← List.replicate_append_replicate]
+    rfl
+
+/-- The tail with `bm`'s 512 zero bytes is `tailf`'s 211 `int`s. -/
+private theorem tail_bm (s : St) :
+    RefineCells.ints (tailf s) 83 ++ List.replicate 512 0 = RefineCells.ints (tailf s) 211 := by
+  unfold RefineCells.ints
+  rw [show 211 = 83 + 128 from rfl, List.range_add, List.flatMap_append, List.flatMap_map]
+  congr 1
+  rw [show (fun i => RefineCells.intBytes (tailf s (83 + i))) = (fun _ => RefineCells.intBytes 0) from
+    funext fun i => by simp only [tailf]; rw [if_neg (by omega), if_neg (by omega),
+      if_neg (by omega), if_neg (by omega)], zeros_flatMap]
+
+/-- An `int` of `bm`'s zero bytes. -/
+private theorem intAt_bm (bs : List Nat) (hz : bs.drop 332 = List.replicate 512 0) (i : Nat) (hi : 83 ≤ i)
+    (hi' : i < 211) : RefineCells.intAt bs i = 0 := by
+  have : (bs.drop (4 * i)).take 4 = [0, 0, 0, 0] := by
+    rw [show 4 * i = 332 + (4 * i - 332) by omega, ← List.drop_drop, hz, List.drop_replicate,
+      List.take_replicate, show min 4 (512 - (4 * i - 332)) = 4 by omega]
+    rfl
+  simp only [RefineCells.intAt, this]
+  rfl
+
 /-! ## The bridge -/
 
 theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative sgProgram.toExecutable := by
@@ -192,6 +220,7 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
   rotate_left
   · cases hd
   rename_i hc
+  have hz : (regionBytes r12).drop 332 = List.replicate 512 0 := hc.2.2.2.2.2.2.2
   cases hd
   obtain ⟨data, pc⟩ := s
   simp only at hpc
@@ -389,7 +418,9 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
         · rename_i e; rw [e]
         · split
           · rename_i e; rw [e]
-          · congr 1; omega
+          · split
+            · congr 1; omega
+            · rw [sAt4, intAt_bm _ hz _ (by omega) (by omega)]
   have rng : Ranged E.P st := by
     have i32 : ∀ r : Region, ∀ i, I32 (sAt 4 (regionBytes r) i) := fun r i => by
       rw [sAt4]; exact intAt_range _ (regionBytes_lt r) i
@@ -410,7 +441,7 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
   have hlc : Mem.loadInt data.dmem (sa + 120) 8 = some (st.longcode : Int) := by
     rw [h120, ← hst, toNat_of_nonneg lc hc.2.2.2.1]
   have hna : Mem.loadInt data.dmem (sa + 140) 4 = some (st.nactive : Int) := by
-    rw [h140, ← hst, toNat_of_nonneg na hc.2.2.2.2.2.2]
+    rw [h140, ← hst, toNat_of_nonneg na hc.2.2.2.2.2.2.1]
   have key := h E st st' ra ok hrdi hret img rng wide hlc hna hrun
   refine eventually_weaken _ _ _ _ ?_ key
   rintro u ⟨hpc, hrax, hrsp, hregs, hdf, himg⟩
@@ -429,9 +460,9 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       (r9.1, r9.2.1, fun j => UInt8.ofNat ((RefineCells.ints st'.hcl P.n).getD j 0)),
       (r10.1, r10.2.1, fun j => UInt8.ofNat ((arr 2 st'.vm1 P.vm1sz).getD j 0)),
       (r11.1, r11.2.1, fun j => UInt8.ofNat ((arr 2 st'.vm2 P.vm2sz).getD j 0)),
-      (r12.1, r12.2.1, fun j => UInt8.ofNat ((RefineCells.ints (tailf st') 83).getD j 0))] := by
+      (r12.1, r12.2.1, fun j => UInt8.ofNat ((RefineCells.ints (tailf st') 211).getD j 0))] := by
     simp only [written, encode, List.map_cons, List.map_nil, List.zip_cons_cons, List.zip_nil_right,
-      List.getD_cons_succ, List.getD_cons_zero, arr4, words_eq, tail_bytes]
+      List.getD_cons_succ, List.getD_cons_zero, arr4, words_eq, tail_bytes, hz, tail_bm]
   rw [hW]
   intro a
   rw [himg a]
@@ -447,7 +478,7 @@ theorem sg_native_of_ctx [Kraken.WellFormedLayout sg] (h : CtxSpec) : SgNative s
       (r9.1, r9.2.1, fun j => UInt8.ofNat ((RefineCells.ints st'.hcl P.n).getD j 0)),
       (r10.1, r10.2.1, fun j => UInt8.ofNat ((arr 2 st'.vm1 P.vm1sz).getD j 0)),
       (r11.1, r11.2.1, fun j => UInt8.ofNat ((arr 2 st'.vm2 P.vm2sz).getD j 0)),
-      (r12.1, r12.2.1, fun j => UInt8.ofNat ((RefineCells.ints (tailf st') 83).getD j 0))]) (by simp [shape])
+      (r12.1, r12.2.1, fun j => UInt8.ofNat ((RefineCells.ints (tailf st') 211).getD j 0))]) (by simp [shape])
   have ro : ∀ (r : Region) (k : Nat) (hk : k < 13), r = [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12][k] →
       ∀ a, Inside r.1 r.2.1 a → data.dmem[a]? = some (UInt8.ofNat ((regionBytes r).getD (a - r.1).toNat 0)) := by
     intro r k hk e a ha
