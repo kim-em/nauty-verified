@@ -672,7 +672,11 @@ othernode0:
 	movl	m(%rip), %r8d
 	movq	gp(%rip), %rsi
 	movq	fixedpts(%rip), %rdi
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x40f9c0	# track 4's sparse pruneset (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40bb50	# track 4's pruneset (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	jmp	.L89
 	.p2align 4,,10
 	.p2align 3
@@ -957,7 +961,11 @@ othernode0:
 	movl	$gens, %esi
 	movl	$gp, %edi
 	movq	workperm(%rip), %rdx
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x40e510	# track 4's sparse addgenerator (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40a6a0	# track 4's addgenerator (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	jmp	.L63
 .L169:
 	leal	(%rcx,%rcx), %eax
@@ -1096,7 +1104,11 @@ othernode0:
 	movl	$gens, %esi
 	movl	$gp, %edi
 	movq	workperm(%rip), %rdx
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x40e510	# track 4's sparse addgenerator (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40a6a0	# track 4's addgenerator (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	jmp	.L69
 .L175:
 	movl	gca_canon(%rip), %eax
@@ -3002,10 +3014,18 @@ nauty:
 	je	.L365
 	movl	$gens, %esi
 	movl	$gp, %edi
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x40d7f0	# track 4's sparse freeschreier (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x409980	# track 4's freeschreier (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	cmpl	$319, n(%rip)
 	jle	.L365
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x410880	# track 4's sparse schreier_freedyn (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40ca10	# track 4's schreier_freedyn (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	jmp	.L365
 	.p2align 4,,10
 	.p2align 3
@@ -3057,7 +3077,11 @@ nauty:
 	movl	56(%rsp), %esi
 	movl	$29300, %ecx
 	movl	$64, %edi
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x410820	# track 4's sparse schreier_check (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40c9b0	# track 4's schreier_check (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	movl	digraph(%rip), %eax
 	movl	getcanon(%rip), %ecx
 	jmp	.L406
@@ -3188,7 +3212,11 @@ nauty:
 	movl	%r8d, %edx
 	movl	$gens, %esi
 	movl	$gp, %edi
+.ifdef .Lt3_sparse	# the sparse ELF (build.sh: as --defsym .Lt3_sparse=1)
+	call	0x40e640	# track 4's sparse newgroup (schreier.o; unreachable, track4/STATUS.md)
+.else
 	call	0x40a7d0	# track 4's newgroup (schreier.o; unreachable, track4/STATUS.md)
+.endif
 	movl	n(%rip), %r8d
 	jmp	.L448
 	.p2align 4,,10

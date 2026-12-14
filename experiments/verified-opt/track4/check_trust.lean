@@ -17,7 +17,9 @@ With the argument `sparse` (`lake env lean --run check_trust.lean sparse`), the 
 `Track4.Final.Sparse` (the sparse ELF). Until `Track4.Final.sparse_elf_correct` exists, the
 sparse theorems still to be proved (`sparsePending`) are reported as pending rather than
 missing; once it exists, every one of them is required. With `sparse-final`, they are required
-regardless. With no argument, the dense check, unchanged.
+regardless. With no argument, the dense check, unchanged. On branch opt/track3 the sparse check
+imports `Track4.Track3.Sparse` (track 4's `Track4.Final.Sparse` plus the `Track3.sparse_elf_correct`
+alias).
 -/
 import Lean
 
@@ -38,6 +40,7 @@ def endToEndTheorems : List Name := [
 
 /-- The sparse theorems that exist today: the reduction and everything already plugged into it. -/
 def sparseTheorems : List Name := [
+  `Track3.sparse_elf_correct,
   `Track4.Final.sparse_correct_of_components,
   `Track4.Final.nauty_all,
   `Track4.Final.sparse_bundle,
@@ -91,7 +94,7 @@ def main (args : List String) : IO UInt32 := do
   let sparse := args.contains "sparse" || args.contains "sparse-final"
   let requireAll := args.contains "sparse-final"
   initSearchPath (← findSysroot)
-  let root := if sparse then `Track4.Final.Sparse else `Track4.Final.Dense
+  let root := if sparse then `Track4.Track3.Sparse else `Track4.Final.Dense
   let env ← importModules #[{ module := root }] {} (trustLevel := 0)
   let finalDone := env.contains `Track4.Final.sparse_elf_correct
   let theorems := if sparse then sparseTheorems ++ sparsePending else endToEndTheorems

@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# Track 3's trust check (dense), from a clean checkout:
+# Track 3's trust check, from a clean checkout:
 #   1. set up Kraken at the pinned commit with track 4's patch series (unchanged);
-#   2. build the proof of the dense end-to-end theorem (`lake build Track4.Final.Dense`; on this
-#      branch Track4.Dense is generated from the track-3 ELF);
-#   3. run track 4's check_trust.lean (axiom closure of every Track4 constant, and each
-#      end-to-end theorem's axioms);
-#   4. check that the bytes the theorem is about (`Track4.Dense.denseElf`) hash to the ELF hash
-#      in track3/receipt.json, and to the built ELF if one is given or present.
-# Usage: experiments/verified-opt/track3/check_trust.sh [DENSE_ELF]
+#   2. build the proof of the end-to-end theorem: dense `lake build Track4.Final.Dense`, sparse
+#      `lake build Track4.Track3.Sparse` (track 4's `Track4.Final.Sparse` plus the
+#      `Track3.sparse_elf_correct` alias); on this branch Track4.Dense and Track4.Sparse are
+#      generated from the track-3 ELFs;
+#   3. run track 4's check_trust.lean (axiom closure of every constant, and each end-to-end
+#      theorem's axioms; `sparse-final` for sparse, so every sparse theorem is required);
+#   4. check that the bytes the theorem is about (`Track4.Dense.denseElf`,
+#      `Track4.Sparse.sparseElf`) hash to the ELF hash in track3/receipt.json
+#      (`elf_sha256.dense`, `elf_sha256.sparse`), and to the built ELF if one is given or present.
+# Usage: experiments/verified-opt/track3/check_trust.sh [--sparse | --all] [ELF]
+#   no flag: dense only (ELF default .lake/verified-opt/track3/dense);
+#   --sparse: sparse only (ELF default .lake/verified-opt/track3/sparse);
+#   --all: dense then sparse, with the default ELFs.
 set -euo pipefail
+mode=dense
+case "${1:-}" in --sparse) mode=sparse; shift ;; --all) mode=all; shift ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 t4=$here/../track4
@@ -27,17 +35,29 @@ else
   bash "$t4/kraken/setup.sh"
 fi
 cd "$t4/proof"
-lake build Track4.Final.Dense
-lake env lean --run "$t4/check_trust.lean"
-want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["elf_sha256"]["dense"])' "$here/receipt.json")
-got=$(python3 -I "$t4/scripts/elf_from_lean.py" "$t4/proof" | cut -d' ' -f1)
-echo "denseElf (from the proof sources): $got"
-echo "track3/receipt.json elf_sha256.dense: $want"
-[ "$got" = "$want" ] || { echo "error: the proved bytes are not the receipt's ELF" >&2; exit 1; }
-elf=${1:-$root/.lake/verified-opt/track3/dense}
-if [ -f "$elf" ]; then
-  built=$(sha256sum "$elf" | cut -d' ' -f1)
-  echo "built ELF $elf:     $built"
-  [ "$built" = "$want" ] || { echo "error: the built ELF differs from the proved bytes" >&2; exit 1; }
+# check KIND MODULE LEANARG ELFNAME FROMLEAN_FLAG ELF
+check() {
+  local kind=$1 module=$2 leanarg=$3 elfname=$4 flag=$5 elf=$6
+  lake build "$module"
+  lake env lean --run "$t4/check_trust.lean" $leanarg
+  local want got built
+  want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["elf_sha256"][sys.argv[2]])' "$here/receipt.json" "$kind")
+  got=$(python3 -I "$t4/scripts/elf_from_lean.py" $flag "$t4/proof" | cut -d' ' -f1)
+  echo "$elfname (from the proof sources): $got"
+  echo "track3/receipt.json elf_sha256.$kind: $want"
+  [ "$got" = "$want" ] || { echo "error: the proved $kind bytes are not the receipt's ELF" >&2; exit 1; }
+  if [ -f "$elf" ]; then
+    built=$(sha256sum "$elf" | cut -d' ' -f1)
+    echo "built ELF $elf:     $built"
+    [ "$built" = "$want" ] || { echo "error: the built $kind ELF differs from the proved bytes" >&2; exit 1; }
+  fi
+  echo "track 3 $kind trust check passed"
+}
+if [ "$mode" != sparse ]; then
+  delf=$root/.lake/verified-opt/track3/dense; [ "$mode" = dense ] && delf=${1:-$delf}
+  check dense Track4.Final.Dense "" denseElf "" "$delf"
 fi
-echo "track 3 dense trust check passed"
+if [ "$mode" != dense ]; then
+  self=$root/.lake/verified-opt/track3/sparse; [ "$mode" = sparse ] && self=${1:-$self}
+  check sparse Track4.Track3.Sparse sparse-final sparseElf --sparse "$self"
+fi
