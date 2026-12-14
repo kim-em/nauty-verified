@@ -6,6 +6,7 @@ import Track4.Sp.Fn.TargetcellSg
 import Track4.Sp.Fn.InitSg
 import Track4.Sp.Fn.NausparseFreedyn
 import Track4.Sp.Fn.NausparseCheck
+import Track4.Sp.Fn.T3Targetcell.Spec
 
 /-!
 # The sparse dispatch bundle
@@ -16,20 +17,18 @@ sparse callee contracts: `isautom_sg`, `testcanlab_sg`, `updatecan_sg`, `cheapau
 (the `refine` field, the same binders) and the user hook's contract `UA` are the parameters
 (dense `Fn/DenseDispatch.lean`'s `denseDispatchFull`, which has only `UA` left).
 
-The `targetcell` slot holds track 3's `t3s_targetcell` (`0x40d730`). Its contract comes from
-`ht3 : Track3.SpTargetcell.T3sTargetcellSpec` applied to gcc's `targetcell_sg`'s
-(`sparse_targetcell_sg_spec`, at `0x409610`, the guard's fallback). `ht3` is a hypothesis until
-`Track3.SpTargetcell.sparse_t3s_targetcell_spec : T3sTargetcellSpec` is proved.
+The `targetcell` slot holds track 3's `t3s_targetcell` (`0x40d730`). Its contract is
+`Track3.SpTargetcell.sparse_t3s_targetcell_spec : T3sTargetcellSpec` applied to gcc's
+`targetcell_sg`'s (`sparse_targetcell_sg_spec`, at `0x409610`, the guard's fallback).
 -/
 
 namespace Track4.Sp.Dispatch
 
 open Track4.SparseDispatch
 
-/-- The sparse dispatch bundle from the proved callee contracts, given `t3s_targetcell`'s
-obligation (`ht3`), `refine_sg`'s contract
+/-- The sparse dispatch bundle from the proved callee contracts, given `refine_sg`'s contract
 (at every argument, as `SparseDispatchBundle.refine` has it) and the user hook's. -/
-theorem sparseDispatchFull {UA : Prop} (ht3 : Track3.SpTargetcell.T3sTargetcellSpec)
+theorem sparseDispatchFull {UA : Prop}
     (hrefine : ∀ {n : Nat} (G : Hex.SparseGraph n) sg L M pl pp level pnc pcnt pact pcode lab ptn
       active numcells snSz sn R ra,
       RefineSgC (Int64.ofInt refineSgA) G sg L M pl pp level pnc pcnt pact pcode lab ptn active
@@ -41,7 +40,8 @@ theorem sparseDispatchFull {UA : Prop} (ht3 : Track3.SpTargetcell.T3sTargetcellS
   refine := hrefine
   cheapautom := Track4.Sp.Fn.sparse_cheapautom_sg_spec
   targetcell G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra :=
-    ht3 G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra
+    Track3.SpTargetcell.sparse_t3s_targetcell_spec G sg L lab ptn labv ptnv level tcLevel hint M
+      snSz sn R ra
       (Track4.Sp.Fn.sparse_targetcell_sg_spec G sg L lab ptn labv ptnv level tcLevel hint M snSz
         sn R ra)
   init := Track4.Sp.Fn.InitSg.sparse_init_sg_spec

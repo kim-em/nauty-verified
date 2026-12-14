@@ -40,6 +40,7 @@ byte list of the track-3 sparse ELF; its sha256 is `receipt.json`'s `elf_sha256.
 | Iteration | ELF sha256 | Change |
 |---|---|---|
 | 0 | `d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907` | track 4's sparse code (`gcc -O4 -mpopcnt -S` of its units reassembles to track 4's `867f7cd0…` byte for byte) with the unreachable `schreier.o`/`naurng.o` code removed (free region 0x40d730..0x410c85, `asm/t3s.s`); `nauty.s`'s seven unreachable calls into them name the sparse ELF's addresses under `.Lt3_sparse`. Same proof, no edits (`layout-sparse-iter0.txt`) |
+| 1 | `9adfdb0e7b767123f4373802a689c03a0eacf6899d907f21a2695a31644cb54f` | `t3s_targetcell` (track 2's bestcell_sg_core algorithm: hit-cell stack, run count in a register, early stop; first vertices cached in work4) at 0x40d730, `dispatch_sparse`'s targetcell slot repointed; falls back to gcc's targetcell_sg at 0x409610 when nausparse.c's work blocks are too small. `targetcellSgA` = 0x40d730, the old routine at `oldTargetcellSgA`. Proof: `Track3.SpTargetcell.sparse_t3s_targetcell_spec` (`Sp/Fn/T3Targetcell/Spec.lean`), used in `Sp/Fn/SparseDispatch.lean` |
 
 ## Build (not trusted)
 
