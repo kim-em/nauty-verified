@@ -236,6 +236,60 @@ theorem cell_body (hD : Dom E.P) (hz6 : z.zmm6 = vx E.A) (hnnt : 0 < nnt) (s : S
     exact tail d3 0 (by decide) (HInv.zero E.P nnt s.w3 hw0 0) (hC.keep _ (by rw [hd3]; rfl)) (by rw [hd3] <;> rfl)
       hz3 hdf3 himg3
 
+/-- The cell loop from `.Lcl` (79) at cell `i` with `r` cells left, following `cellLoop`, to the
+    result (183). -/
+theorem loop_cl (hD : Dom E.P) (hz6 : z.zmm6 = vx E.A) (hnnt : 0 < nnt) (res : (Nat × Int) × St)
+    (cont : ∀ (d' : MachineData) (i' : Nat), Cl E nnt i' res.1.2 res.1.1 d'.regs → d'.zmms = z → d'.df = df →
+      E.Img res.2 d'.dmem → At 183 d' Q) :
+    ∀ r i (mc : Int) j (s : St) (d : MachineData), i + r = nnt → Facts E.P nnt s → (∀ c < nnt, s.w3 c = 0) →
+      cellLoop E.P nnt r i (j, mc) s = res → Cl E nnt i mc j d.regs → d.zmms = z → d.df = df →
+      E.Img s d.dmem → At 79 d Q := by
+  have hn := h.n_lt
+  intro r
+  induction r with
+  | zero =>
+    intro i mc j s d hir hF hw0 hres hC hz hdf himg
+    have ht2 := hF.t2
+    refine At.seq (blk_cl1 d i nnt (by omega) (by omega) hC.r13 hC.r12) ?_
+    intro d1 hr1 hz1 hm1' hdf1
+    rw [if_neg (by omega)]
+    simp only [cellLoop] at hres
+    subst hres
+    exact cont d1 i (hC.keep _ (by rw [hr1])) (by rw [hz1, hz]) (by rw [hdf1, hdf]) (by rw [hm1']; exact himg)
+  | succ r ih =>
+    intro i mc j s d hir hF hw0 hres hC hz hdf himg
+    have hm1 := hC.mc1
+    have hm2 := hC.mc2
+    have ht2 := hF.t2
+    refine At.seq (blk_cl1 d i nnt (by omega) (by omega) hC.r13 hC.r12) ?_
+    intro d1 hr1 hz1 hm1' hdf1
+    rw [← hm1'] at himg
+    rw [if_pos (by omega)]
+    have hC1 := hC.keep d1.regs (by rw [hr1])
+    refine At.seq (blk_cl2 d1 mc nnt hm1 (by omega) (by omega) hC1.r14 hC1.r12) ?_
+    intro d2 hr2 hz2 hm2' hdf2
+    rw [← hm2'] at himg
+    have hC2 := hC1.keep d2.regs (by rw [hr2])
+    simp only [cellLoop] at hres
+    by_cases hge : (nnt : Int) ≤ mc
+    · rw [if_neg (by omega)]
+      rw [if_pos hge] at hres
+      subst hres
+      exact cont d2 i hC2 (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf]) himg
+    · rw [if_pos (by omega)]
+      rw [if_neg hge] at hres
+      obtain ⟨⟨⟨j', mc'⟩, s'⟩, hcs⟩ : ∃ x, cellStep E.P i (j, mc) s = x := ⟨_, rfl⟩
+      rw [hcs] at hres
+      dsimp only at hres
+      obtain ⟨w, hw⟩ := cellStep_snd E.P i (j, mc) s
+      rw [hcs] at hw
+      dsimp only at hw
+      refine cell_body h z df Q nnt hD hz6 hnnt s hF hw0 i mc j (by omega) (by omega) _ hcs d2 hC2
+        (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf]) himg ?_
+      intro d3 hC3 hz3 hdf3 himg3 hw3
+      exact ih (i + 1) mc' j' s' d3 (by omega) (by subst hw; exact ⟨hF.t2, hF.st, hF.sz, hF.gd⟩) hw3 hres hC3 hz3
+        hdf3 himg3
+
 end cl
 
 end NautyVerified.Hybrid.BsAsm
