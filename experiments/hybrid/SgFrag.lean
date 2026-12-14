@@ -1,7 +1,7 @@
 import SgSortS
 
 /-!
-# The extra fragments' `CELLSTART`s and pushes (instructions 838-885): `fragRun`, `frags`
+# The extra fragments' `CELLSTART`s and pushes (instructions 841-888): `fragRun`, `frags`
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -36,7 +36,7 @@ theorem Ctx.Ok.ld_labY {s : St} {m : DataMem} (hm : E.Img s m) (i : Nat) (hi : i
     Mem.loadInt m (E.lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 y).toNat : Int) := by
   have := h.load_lab hm i hi; rw [hy, nat_word y hy'] at this; exact this
 
-/-- `fragRun` from `k` (instruction 860) to the fragment's end (instruction 869). -/
+/-- `fragRun` from `k` (instruction 863) to the fragment's end (instruction 872). -/
 theorem loop_fr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (jm1 l : Nat)
     (w3 : Int) (hw3 : NautyVerified.Word.InInt w3) (hj : jm1 < E.P.n) (hl : l < E.P.n)
     (hr8 : r0.r8.toBitVec = E.lab) (hr10 : r0.r10.toBitVec = E.cst) (hr11 : r0.r11.toBitVec = E.hits)
@@ -45,11 +45,11 @@ theorem loop_fr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
     (hlab : ∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i))
     (R : Nat × (Nat → Int))
     (cont : ∀ d : MachineData, (∃ c, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 R.1), rcx := c }) →
-      d.zmms = z → d.df = df → E.Img { S with cst := R.2 } d.dmem → At 869 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with cst := R.2 } d.dmem → At 872 d Q) :
     ∀ f k (cst : Nat → Int) (d : MachineData), k ≤ jm1 → jm1 ≤ f + k →
       fragRun S.lab S.hits jm1 l w3 f k cst = R →
       (∃ c, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 k), rcx := c }) → d.zmms = z → d.df = df →
-      E.Img { S with cst } d.dmem → At 860 d Q := by
+      E.Img { S with cst } d.dmem → At 863 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -106,7 +106,7 @@ abbrev fRegs (r0 : Reg64s) (k L bs na : Nat) (bp : Int) (c e g : UInt64) : Reg64
     rbp := .ofBitVec (BitVec.ofNat 64 bs), r13 := .ofBitVec (BitVec.ofNat 64 na),
     r14 := .ofBitVec ((BitVec.ofInt 32 bp).setWidth 64), rcx := c, rdx := e, rsi := g }
 
-/-- `frags` from `k` (instruction 838) to the exchange (instruction 886). -/
+/-- `frags` from `k` (instruction 841) to the exchange (instruction 889). -/
 theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (jm1 : Nat)
     (hj : jm1 < E.P.n) (hA : r0.rdi.toBitVec = E.A) (hr8 : r0.r8.toBitVec = E.lab)
     (hr9 : r0.r9.toBitVec = E.ptn) (hr10 : r0.r10.toBitVec = E.cst) (hr11 : r0.r11.toBitVec = E.hits)
@@ -115,14 +115,14 @@ theorem loop_frags (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState →
     (cont : ∀ d : MachineData, (∃ c e g, d.regs = fRegs r0 R.2.1 R.1.longcode R.2.2.1.toNat R.1.nactive R.2.2.2 c e g) →
       d.zmms = z → d.df = df → E.Img R.1 d.dmem → (-1 ≤ R.2.2.2 ∧ R.2.2.2 < 2 ^ 31) →
       (0 ≤ R.2.2.2 → R.2.2.2 < R.1.nactive ∧ 0 ≤ R.1.act R.2.2.2.toNat ∧ R.1.act R.2.2.2.toNat < E.P.n) →
-      R.1.nactive ≤ E.P.n → At 886 d Q) :
+      R.1.nactive ≤ E.P.n → At 889 d Q) :
     ∀ f (s : St) (k : Nat) (bs bp : Int) (d : MachineData), (∀ i < E.P.n, 0 ≤ s.lab i ∧ s.lab i < E.P.n) →
       (∀ i, NautyVerified.Word.InInt (s.hits i)) → s.longcode < 32768 → s.nactive ≤ E.P.n →
       0 ≤ bs → bs < 2 ^ 31 → -1 ≤ bp → bp < 2 ^ 31 →
       (0 ≤ bp → bp < s.nactive ∧ 0 ≤ s.act bp.toNat ∧ s.act bp.toNat < E.P.n) → k ≤ jm1 → jm1 ≤ f + k →
       frags E.P jm1 f (s, k, bs, bp) = some R →
       (∃ c e g, d.regs = fRegs r0 k s.longcode bs.toNat s.nactive bp c e g) → d.zmms = z → d.df = df →
-      E.Img s d.dmem → At 838 d Q := by
+      E.Img s d.dmem → At 841 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro f

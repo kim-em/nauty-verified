@@ -1,7 +1,7 @@
 import SgFragT
 
 /-!
-# The extra fragments of a nontrivial split: `extra` (instructions 505-916)
+# The extra fragments of a nontrivial split: `extra` (instructions 508-919)
 
 `sortindirect` on the extra fragments, the push of the second fragment, the extra fragments'
 `CELLSTART`s and pushes, and the exchange of the largest fragment with `v1` in `active`.
@@ -32,7 +32,7 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `.Lnd`'s extra fragments, from instruction 505 back to `.Lnd`. -/
+/-- `.Lnd`'s extra fragments, from instruction 508 back to `.Lnd`. -/
 theorem extra_nd (_hD : Proofs.RefineSg.Dims E.P) {s t : St} {v1 v2 v3 j i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s)
     (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
@@ -42,7 +42,7 @@ theorem extra_nd (_hD : Proofs.RefineSg.Dims E.P) {s t : St} {v1 v2 v3 j i hc : 
     (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s.nactive))
     (himg : E.Img s d.dmem) (hv12 : v1 < v2) (hv23 : v2 ≤ v3) (hv3j : v3 < j) (hj : j ≤ E.P.n)
     (ht : extra E.P v1 v2 v3 j s = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 356 d' Q) : At 505 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 508 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   have hm64 : ∀ c, c < E.P.n → c / 64 < E.P.m := by intro c hc; have := h.n_le; omega
@@ -65,7 +65,7 @@ theorem extra_nd (_hD : Proofs.RefineSg.Dims E.P) {s t : St} {v1 v2 v3 j i hc : 
   have hL' := (Proofs.RefineSg.sortIndirect_ok hn s.hits ⟨hI.lab, hI.labI⟩ hI.stk (by omega) hsi).1
   refine At.seq (blk_x0 d s.longcode v3 j (BitVec.ofNat 64 v1) (BitVec.ofNat 64 v2) d.regs.r12.toBitVec (by omega)
     (by omega) (by omega) hrbx hrsi hrcx hrbp hrdx rfl) fun d1 r1 z1 m1 df1 => ?_
-  -- from the fragments loop (instruction 838) on
+  -- from the fragments loop (instruction 841) on
   have k838 : ∀ (s3 : St) (bs0 bp0 : Int) (d8 : MachineData) (R : St × Nat × Int × Int),
       frags E.P (j - 1) (j - v3) (s3, v3 - 1, bs0, bp0) = some R →
       (if R.2.2.2 ≥ 0 ∧ !isElt R.1.active v1 then
@@ -82,7 +82,7 @@ theorem extra_nd (_hD : Proofs.RefineSg.Dims E.P) {s t : St} {v1 v2 v3 j i hc : 
       (∃ a b, d8.zmms = { d1.zmms with zmm6 := a, zmm7 := b }) → d8.df = d.df → E.Img s3 d8.dmem →
       (∀ i < E.P.n, 0 ≤ s3.lab i ∧ s3.lab i < E.P.n) → (∀ i, NautyVerified.Word.InInt (s3.hits i)) →
       s3.longcode < 32768 → s3.nactive ≤ E.P.n → 0 ≤ bs0 → bs0 < 2 ^ 31 → -1 ≤ bp0 → bp0 < 2 ^ 31 →
-      (0 ≤ bp0 → bp0 < s3.nactive ∧ 0 ≤ s3.act bp0.toNat ∧ s3.act bp0.toNat < E.P.n) → At 838 d8 Q := by
+      (0 ≤ bp0 → bp0 < s3.nactive ∧ 0 ≤ s3.act bp0.toNat ∧ s3.act bp0.toNat < E.P.n) → At 841 d8 Q := by
     intro s3 bs0 bp0 d8 R hfr htR e1 e2 e3 e4 h9 h10 h15 h12' hax hbx hbp h13 h14 ⟨za, zb, hz8⟩ hdf8 himg8
       hlab3 hhits3 hlc3 hna3 hb0 hb1 hp0 hp1 hpa3
     refine loop_frags h d8.regs d8.zmms d8.df Q (j - 1) (by omega) (by rw [e1]; exact hF.rdi)
@@ -102,10 +102,10 @@ theorem extra_nd (_hD : Proofs.RefineSg.Dims E.P) {s t : St} {v1 v2 v3 j i hc : 
         (by rw [df10, df9, hdf8]), by rw [hd10]; exact h12, by rw [hd10, hd9, htl.1], by rw [z10, htl.2], m10⟩
     · unfold fRegs
       rw [← u64_eq hax, ← u64_eq hbx, ← u64_eq hbp, ← u64_eq h13, ← u64_eq h14]
-  -- from the fragments' setup (instruction 801) on
+  -- from the fragments' setup (instruction 804) on
   have k801 : ∀ d3 : MachineData, d3.regs.rdi = d.regs.rdi → d3.regs.rsp = d.regs.rsp → d3.regs.r8 = d.regs.r8 →
       d3.regs.r11 = d.regs.r11 → (∃ a b, d3.zmms = { d1.zmms with zmm6 := a, zmm7 := b }) → d3.df = d.df →
-      E.Img { s with longcode := mash s.longcode v3, lab := lab', stk := stk' } d3.dmem → At 801 d3 Q := by
+      E.Img { s with longcode := mash s.longcode v3, lab := lab', stk := stk' } d3.dmem → At 804 d3 Q := by
     intro d3 e1 e2 e3 e4 ⟨za, zb, hz3⟩ hdf3 himg3
     have hA3 : d3.regs.rdi.toBitVec = E.A := by rw [e1]; exact hF.rdi
     have h8 : Mem.loadInt d3.dmem (E.A + 8#64) 8 = some (E.ptn.toNat : Int) := by

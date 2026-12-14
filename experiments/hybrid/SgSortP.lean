@@ -1,7 +1,7 @@
 import SgSortL
 
 /-!
-# `sortindirect`'s partition step (instructions 550-800): `partStep`
+# `sortindirect`'s partition step (instructions 553-803): `partStep`
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -26,7 +26,7 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- One partition step (instruction 550, after the pop) back to the pop (instruction 523). -/
+/-- One partition step (instruction 553, after the pop) back to the pop (instruction 526). -/
 theorem part_step (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn t : Nat) (hnn : 11 ≤ nn)
     (hs : x0 + nn ≤ E.P.n)
     (hA : r0.rdi.toBitVec = E.A) (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0))
@@ -38,8 +38,8 @@ theorem part_step (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn t : 
     (cont : ∀ d' : MachineData, d'.regs.rdi = r0.rdi → d'.regs.rsp = r0.rsp → d'.regs.r8 = r0.r8 →
       d'.regs.r11 = r0.r11 → d'.regs.r13.toBitVec = BitVec.ofNat 64 R.2.2 →
       (∃ a b, d'.zmms = { d.zmms with zmm6 := a, zmm7 := b }) → d'.df = d.df →
-      E.Img { S with lab := R.1, stk := R.2.1 } d'.dmem → At 523 d' Q) :
-    At 550 d Q := by
+      E.Img { S with lab := R.1, stk := R.2.1 } d'.dmem → At 526 d' Q) :
+    At 553 d Q := by
   have hn := h.n_lt
   have hv := pivot_inInt S.lab hhits x0 nn
   unfold partStep at hR

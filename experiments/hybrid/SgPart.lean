@@ -3,7 +3,7 @@ import SgSortI
 /-!
 # `sortindirect`'s partition on the extra fragments: `scanL`, `scanR`, `partLoop`
 
-Instructions 680-719. The cursors `xa`, `xb` are in `eax`, `ebx` (nonnegative), `xc`, `xd` in
+Instructions 683-722. The cursors `xa`, `xb` are in `eax`, `ebx` (nonnegative), `xc`, `xd` in
 `ecx`, `edx` as `int`s (`xc` reaches `-1`), the pivot in `esi` (`pRegs`).
 -/
 
@@ -43,17 +43,17 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `scanL` from `p` (instruction 680) to the right scan (instruction 695). -/
+/-- `scanL` from `p` (instruction 683) to the right scan (instruction 698). -/
 theorem loop_scl (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (x0 nn : Nat)
     (v : Int) (hv : NautyVerified.Word.InInt v)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
     (hrsi : r0.rsi.toBitVec = (BitVec.ofInt 32 v).setWidth 64)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : Part)
     (cont : ∀ d : MachineData, (∃ a b c, d.regs = pRegs r0 a b c R) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.lab } d.dmem → At 695 d Q) :
+      E.Img { S with lab := R.lab } d.dmem → At 698 d Q) :
     ∀ (f : Nat) (p : Part) (d : MachineData), Proofs.RefineSg.PartOK E.P.n x0 nn p → p.xc + 1 - p.xb ≤ f →
       scanL S.hits x0 v f p = R → (∃ a b c, d.regs = pRegs r0 a b c p) → d.zmms = z → d.df = df →
-      E.Img { S with lab := p.lab } d.dmem → At 680 d Q := by
+      E.Img { S with lab := p.lab } d.dmem → At 683 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -134,17 +134,17 @@ theorem loop_scl (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
         ⟨_, _, _, by rw [r3, r2, r1, hd]; simp only [pRegs, show (p.xb + 1).toNat = p.xb.toNat + 1 by omega]; rfl⟩
         (by rw [z3, z2, z1, hz]) (by rw [df3, df2, df1, hdf]) (by rw [m3, m2, m1]; exact himg)
 
-/-- `scanR` from `p` (instruction 695) to the swap test (instruction 710). -/
+/-- `scanR` from `p` (instruction 698) to the swap test (instruction 713). -/
 theorem loop_scr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (x0 nn : Nat)
     (v : Int) (hv : NautyVerified.Word.InInt v)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
     (hrsi : r0.rsi.toBitVec = (BitVec.ofInt 32 v).setWidth 64)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : Part)
     (cont : ∀ d : MachineData, (∃ a b c, d.regs = pRegs r0 a b c R) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.lab } d.dmem → At 710 d Q) :
+      E.Img { S with lab := R.lab } d.dmem → At 713 d Q) :
     ∀ (f : Nat) (p : Part) (d : MachineData), Proofs.RefineSg.PartOK E.P.n x0 nn p → p.xc + 1 - p.xb ≤ f →
       scanR S.hits x0 v f p = R → (∃ a b c, d.regs = pRegs r0 a b c p) → d.zmms = z → d.df = df →
-      E.Img { S with lab := p.lab } d.dmem → At 695 d Q := by
+      E.Img { S with lab := p.lab } d.dmem → At 698 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -228,17 +228,17 @@ theorem loop_scr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
         ⟨_, _, _, by rw [r3, r2, r1, hd]; simp only [pRegs, ofInt_dec32]; rfl⟩
         (by rw [z3, z2, z1, hz]) (by rw [df3, df2, df1, hdf]) (by rw [m3, m2, m1]; exact himg)
 
-/-- `partLoop` from `p` (instruction 680) to its exit (instruction 720). -/
+/-- `partLoop` from `p` (instruction 683) to its exit (instruction 723). -/
 theorem loop_pl (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (x0 nn : Nat)
     (v : Int) (hv : NautyVerified.Word.InInt v)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
     (hrsi : r0.rsi.toBitVec = (BitVec.ofInt 32 v).setWidth 64)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : Part)
     (cont : ∀ d : MachineData, (∃ a b c, d.regs = pRegs r0 a b c R) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.lab } d.dmem → At 720 d Q) :
+      E.Img { S with lab := R.lab } d.dmem → At 723 d Q) :
     ∀ (f : Nat) (p : Part) (d : MachineData), Proofs.RefineSg.PartOK E.P.n x0 nn p → (nn : Int) + 1 - p.xb ≤ f →
       partLoop S.hits x0 nn v f p = R → (∃ a b c, d.regs = pRegs r0 a b c p) → d.zmms = z → d.df = df →
-      E.Img { S with lab := p.lab } d.dmem → At 680 d Q := by
+      E.Img { S with lab := p.lab } d.dmem → At 683 d Q := by
   have hn := h.n_lt
   intro f
   induction f with

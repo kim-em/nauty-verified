@@ -1,7 +1,7 @@
 import SgSortQ
 
 /-!
-# `sortindirect`'s stack pushes (instructions 770-800) and the partition step (550-800)
+# `sortindirect`'s stack pushes (instructions 773-803) and the partition step (553-803)
 
 The stack `stk[2t], stk[2t+1]` is at `A + 160 + 8t`, `A + 164 + 8t` (the struct's tail).
 -/
@@ -23,7 +23,7 @@ theorem Ctx.Ok.ld_stk0 {s : St} {m : DataMem} (hm : E.Img s m) (t : Nat) (ht : t
   have := h.load_tail hm (2 * t + 3) (by omega)
   rw [show 148 + 4 * (2 * t + 3) = 160 + 8 * t by omega,
     show tailf s (2 * t + 3) = s.stk (2 * t) by
-      simp only [tailf]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]; congr 1,
+      simp only [tailf]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; congr 1,
     hv, nat_word v hv'] at this
   exact this
 
@@ -34,7 +34,7 @@ theorem Ctx.Ok.ld_stk1 {s : St} {m : DataMem} (hm : E.Img s m) (t : Nat) (ht : t
   have := h.load_tail hm (2 * t + 4) (by omega)
   rw [show 148 + 4 * (2 * t + 4) = 164 + 8 * t by omega,
     show tailf s (2 * t + 4) = s.stk (2 * t + 1) by
-      simp only [tailf]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]; congr 1,
+      simp only [tailf]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; congr 1,
     hv, nat_word v hv'] at this
   exact this
 
@@ -66,7 +66,7 @@ theorem Ctx.Ok.st_stk1 {s : St} {m : DataMem} (hm : E.Img s m) (t : Nat) (ht : t
   have := h.store_stk hm (2 * t + 1) (by omega) (x : Int)
   rwa [show 148 + 4 * (2 * t + 1 + 3) = 164 + 8 * t by omega, BitVec.ofInt_natCast] at this
 
-/-- `pushIf (x0, ba)` from instruction 770 to 775 (`ba` in `ebp`, `x0` in `r14d`). -/
+/-- `pushIf (x0, ba)` from instruction 773 to 778 (`ba` in `ebp`, `x0` in `r14d`). -/
 theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat)
     (hx0 : x0 < 2 ^ 31) (hba : ba < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
@@ -74,8 +74,8 @@ theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     (he : pushIf (some (S.stk, t)) (x0 : Int) (ba : Int) = some (stk', t'))
     (cont : ∀ d' : MachineData, (∃ a b, d'.regs = { d.regs with r13 := a, rax := b }) →
       d'.regs.r13.toBitVec = BitVec.ofNat 64 t' → d'.zmms = d.zmms → d'.df = d.df →
-      E.Img { S with stk := stk' } d'.dmem → At 775 d' Q) :
-    At 770 d Q := by
+      E.Img { S with stk := stk' } d'.dmem → At 778 d' Q) :
+    At 773 d Q := by
   refine At.seq (blk_c1a d ba hba hrbp) fun d1 r1 z1 m1 df1 => ?_
   by_cases hb1 : ba ≤ 1
   · rw [if_pos hb1]
@@ -98,7 +98,7 @@ theorem push_a1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     exact cont d2 ⟨_, d.regs.rax, by rw [r2, r1]⟩ (by rw [r2]) (by rw [z2, z1]) (by rw [df2, df1])
       (by rw [m2, m1]; exact himg2)
 
-/-- `pushIf (x0, ba)` from instruction 794 to 523 (`ba` in `ebp`, `x0` in `r14d`). -/
+/-- `pushIf (x0, ba)` from instruction 797 to 526 (`ba` in `ebp`, `x0` in `r14d`). -/
 theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba : Nat)
     (hx0 : x0 < 2 ^ 31) (hba : ba < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
@@ -106,8 +106,8 @@ theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     (he : pushIf (some (S.stk, t)) (x0 : Int) (ba : Int) = some (stk', t'))
     (cont : ∀ d' : MachineData, (∃ a b, d'.regs = { d.regs with r13 := a, rax := b }) →
       d'.regs.r13.toBitVec = BitVec.ofNat 64 t' → d'.zmms = d.zmms → d'.df = d.df →
-      E.Img { S with stk := stk' } d'.dmem → At 523 d' Q) :
-    At 794 d Q := by
+      E.Img { S with stk := stk' } d'.dmem → At 526 d' Q) :
+    At 797 d Q := by
   refine At.seq (blk_c1d d ba hba hrbp) fun d1 r1 z1 m1 df1 => ?_
   by_cases hb1 : ba ≤ 1
   · rw [if_pos hb1]
@@ -130,7 +130,7 @@ theorem push_a2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 ba 
     exact cont d2 ⟨_, d.regs.rax, by rw [r2, r1]⟩ (by rw [r2]) (by rw [z2, z1]) (by rw [df2, df1])
       (by rw [m2, m1]; exact himg2)
 
-/-- `pushIf (x0 + (nn - dc), dc)` from instruction 775 to 523 (`dc` in `ecx`, `nn` in `r12d`). -/
+/-- `pushIf (x0 + (nn - dc), dc)` from instruction 778 to 526 (`dc` in `ecx`, `nn` in `r12d`). -/
 theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat)
     (hdc : dc ≤ nn) (hs : x0 + nn < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
@@ -139,8 +139,8 @@ theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
     (he : pushIf (some (S.stk, t)) ((x0 + (nn - dc) : Nat) : Int) (dc : Int) = some (stk', t'))
     (cont : ∀ d' : MachineData, (∃ a b, d'.regs = { d.regs with r13 := a, rax := b }) →
       d'.regs.r13.toBitVec = BitVec.ofNat 64 t' → d'.zmms = d.zmms → d'.df = d.df →
-      E.Img { S with stk := stk' } d'.dmem → At 523 d' Q) :
-    At 775 d Q := by
+      E.Img { S with stk := stk' } d'.dmem → At 526 d' Q) :
+    At 778 d Q := by
   refine At.seq (blk_c1b d dc (by omega) hrcx) fun d1 r1 z1 m1 df1 => ?_
   by_cases hb1 : dc ≤ 1
   · rw [if_pos hb1]
@@ -164,7 +164,7 @@ theorem push_b1 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
     exact cont d2 ⟨_, _, by rw [r2, r1]⟩ (by rw [r2]) (by rw [z2, z1]) (by rw [df2, df1])
       (by rw [m2, m1]; exact himg2)
 
-/-- `pushIf (x0 + (nn - dc), dc)` from instruction 785 to 794 (`dc` in `ecx`, `nn` in `r12d`). -/
+/-- `pushIf (x0 + (nn - dc), dc)` from instruction 788 to 797 (`dc` in `ecx`, `nn` in `r12d`). -/
 theorem push_b2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn dc : Nat)
     (hdc : dc ≤ nn) (hs : x0 + nn < 2 ^ 31) (hA : d.regs.rdi.toBitVec = E.A)
     (hr13 : d.regs.r13.toBitVec = BitVec.ofNat 64 t) (hr14 : d.regs.r14.toBitVec = BitVec.ofNat 64 x0)
@@ -173,8 +173,8 @@ theorem push_b2 (S : St) (Q : MachineState → Prop) (d : MachineData) (t x0 nn 
     (he : pushIf (some (S.stk, t)) ((x0 + (nn - dc) : Nat) : Int) (dc : Int) = some (stk', t'))
     (cont : ∀ d' : MachineData, (∃ a b, d'.regs = { d.regs with r13 := a, rax := b }) →
       d'.regs.r13.toBitVec = BitVec.ofNat 64 t' → d'.zmms = d.zmms → d'.df = d.df →
-      E.Img { S with stk := stk' } d'.dmem → At 794 d' Q) :
-    At 785 d Q := by
+      E.Img { S with stk := stk' } d'.dmem → At 797 d' Q) :
+    At 788 d Q := by
   refine At.seq (blk_c1c d dc (by omega) hrcx) fun d1 r1 z1 m1 df1 => ?_
   by_cases hb1 : dc ≤ 1
   · rw [if_pos hb1]

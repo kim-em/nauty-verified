@@ -2,7 +2,7 @@ import SgNCell
 import SgBlocksL
 
 /-!
-# `sortindirect`'s insertion sort on the extra fragments (instructions 532-549)
+# `sortindirect`'s insertion sort on the extra fragments (instructions 535-552)
 
 `loop_ish` is `insShift` (the inner loop `L75`), `loop_iss` is `insSort` (the outer loop `L76`),
 both on `lab[x0..]` with the keys `hits[lab[.]]`. The helpers address `lab` relative to the
@@ -49,18 +49,18 @@ theorem Ctx.Ok.ld_hitsW {s : St} {m : DataMem} (hm : E.Img s m) (x : Nat) (hx : 
     Mem.loadInt m (E.hits + BitVec.ofNat 64 (4 * x)) 4 = some ((BitVec.ofInt 32 (s.hits x)).toNat : Int) := by
   rw [toNat_ofInt32]; exact h.load_hits hm x hx
 
-/-- `insShift` from `j` (instruction 539) to its exit (instruction 546). -/
+/-- `insShift` from `j` (instruction 542) to its exit (instruction 549). -/
 theorem loop_ish (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (x0 : Nat) (T : Int)
     (hT : NautyVerified.Word.InInt T)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
     (hrbx : r0.rbx.toBitVec = (BitVec.ofInt 32 T).setWidth 64)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : Nat × (Nat → Int))
     (cont : ∀ d : MachineData, (∃ a, d.regs = { r0 with rdx := .ofBitVec (BitVec.ofNat 64 R.1), rsi := a }) →
-      d.zmms = z → d.df = df → E.Img { S with lab := R.2 } d.dmem → At 546 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with lab := R.2 } d.dmem → At 549 d Q) :
     ∀ f j (lab : Nat → Int) (d : MachineData), 1 ≤ j → j ≤ f → x0 + j < E.P.n →
       Proofs.RefineSg.LabOK E.P.n lab → insShift S.hits x0 T f j lab = R →
       (∃ a, d.regs = { r0 with rdx := .ofBitVec (BitVec.ofNat 64 j), rsi := a }) → d.zmms = z → d.df = df →
-      E.Img { S with lab } d.dmem → At 539 d Q := by
+      E.Img { S with lab } d.dmem → At 542 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -104,18 +104,18 @@ theorem loop_ish (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
       exact ih (j - 1) _ d2 (by omega) (by omega) (by omega) hL1 hR ⟨_, by rw [r2, r1, hd]⟩
         (by rw [z2, z1, hz]) (by rw [df2, df1, hdf]) (by rw [m2]; exact himg1)
 
-/-- `insSort` from `i` (instruction 533) back to the pop (instruction 523). -/
+/-- `insSort` from `i` (instruction 536) back to the pop (instruction 526). -/
 theorem loop_iss (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (x0 nn : Nat)
     (hs : x0 + nn ≤ E.P.n)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
     (hr12 : r0.r12.toBitVec = BitVec.ofNat 64 nn)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : Nat → Int)
     (cont : ∀ d : MachineData, (∃ a b c e g, d.regs = { r0 with rcx := g, rax := a, rbx := b, rdx := c, rsi := e }) →
-      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 523 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 526 d Q) :
     ∀ f i (lab : Nat → Int) (d : MachineData), 1 ≤ i → i ≤ nn → nn ≤ f + i →
       Proofs.RefineSg.LabOK E.P.n lab → insSort S.hits x0 nn f i lab = R →
       (∃ a b c e, d.regs = { r0 with rcx := .ofBitVec (BitVec.ofNat 64 i), rax := a, rbx := b, rdx := c, rsi := e }) →
-      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 533 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 536 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
