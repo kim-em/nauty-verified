@@ -5,7 +5,7 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
-## 00. Sixth lead (2026-12-14): dense iteration 7 in progress; sparse refine_sg shelved
+## 00. Sixth lead (2026-12-14): dense iteration 7 PROVED; sparse refine_sg shelved
 
 - **Dense iteration 7 (TL)** approved by the coordinator: track 2's count-loop shape in t3_refine
   (cmov bmin/bmax, separate pair/window loops, bucket zeroed and tallied only for cells that
@@ -14,7 +14,10 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   frozen on `t3/dn` bf427b5b, ELF a105feec (`~/track3-scratch/dn/build5/dense`): outcheck
   149/149, decoder 0, randtest 3x120 identical, counts vs ef354d36 cycles 1.047 / 1.050,
   instructions 1.027 / 1.026 (`dn/counts5.json`). Later routines move +0x40 (targetcell 0x40a080,
-  isautom 0x40a380, refa 0x40a440). Agents: D1 (`t3/d1`: L0, Progs, remap, move), D2 (seg_ncCount).
+  isautom 0x40a380, refa 0x40a440). Agents: D1 (L0, Progs, remap, move), D2 (`seg_ncCount` re-proved, `Fn/T3Refine/NcCountT{1,2,3}.lean`, NcCount/NcCountBlocks rewritten); NcCountWin/NcCountSplit deleted.
+  - **check_trust7 passed** at 43f0ec5b (`~/track3-scratch/logs/check_trust7.log`): dense_elf_correct axioms 125966-125967, "trust check passed: 39183 constants" 125975, shas 125976-125978, EXIT 0 125981. Final counts vs ef354d36 (`dn/counts-final.json`): cycles 1.047 / 1.049, instructions 1.027 / 1.026. Frame `.lake/verified-opt/track3/frames/a105feec`. Statement/Final diff vs 5b0a8f6b empty.
+  - Kraken pitfalls (D2): kstep's simp turns `Nat.cast` into `NatCast.natCast` in hypotheses (omega then fails; derive bounds before kstep); an inline `refine at_eq (fr_load ...) ?_` as a first step timed out in whnf (bind with `have` first).
+  - No agents running. Remaining dense candidates are small (targetcell `.Ltc_P`, trivial pass ~34% of t3_refine but lab order is observable).
 - **Sparse refine_sg shelved** (coordinator). SQ's findings (`t3/sq` cf1b5151, `~/track3-scratch/sq`):
   - a jcc cannot be retargeted into F: `gen_chunks.py` merges every chunk a jcc crosses (tried:
     refine_sg's chunk swallowed all of F); amendment 2a names only call/jmp and is **not** to be
