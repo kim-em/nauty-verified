@@ -5,6 +5,11 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 0000. Eighth lead (2026-12-14)
+
+- Coordinator ruling on 2b: approved in principle, measure first; route M if a stand-in clears 1.02 (route D only with explicit approval). Lead id a5de85c2ff2256989; scratch `~/track3-scratch/l8` (common brief `l8/common-brief.txt`).
+- Measurement agents (worktrees `~/track3-scratch/wt-{nt,ts,ow}`, branches t3/{nt,ts,ow} from 674cbd2e, reports `l8/<name>/REPORT.txt`): NT = nontrivial count + HITS-zero slice via jcc retargets (variant A back-edge `jg .L919`, variant B loop-head entry, as the coordinator asked); TS = trivial scan + split under 2b (and SQ's S1 split-only ported); OW = nv_write outlen register chain. Gate: counts vs 3a6f8182 >= 1.02 total or geomean.
+
 ## 000. Seventh lead (2026-12-14)
 
 - **No sub-agents running at handoff.** Sparse iterations 3 and 4 proved (below). Worktrees wt-io (t3/io, merged), wt-io1 (t3/io1, merged), wt-ch (t3/ch, merged), wt-ca (t3/ca, merged); Lean projects io-base, rd-lean, wr-lean, cl-lean, ch-lean (ch-lean is the newest built copy, srcDir wt-ch).
