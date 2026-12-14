@@ -201,4 +201,183 @@ theorem wp_cellsCallC {Q : Post} {le : temp_env}
     _ from lm]
   exact hQ m' hcert' hm' hi' hcl' hu hk hag hW' ⟨hB', hP'⟩
 
+theorem FieldsR.unch {m m' : mem} {bR : block} {L : Loc} {n : Nat} {S : block → Prop}
+    (h : FieldsR m bR L n) (hu : Unch m m' S) (hn : ¬ S bR) : FieldsR m' bR L n := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  exact ⟨(hu.load _ _ _ hn).trans h0, (hu.load _ _ _ hn).trans h1, (hu.load _ _ _ hn).trans h2,
+    (hu.load _ _ _ hn).trans h3, (hu.load _ _ _ hn).trans h4, (hu.load _ _ _ hn).trans h5,
+    (hu.load _ _ _ hn).trans h6, (hu.load _ _ _ hn).trans h7, (hu.load _ _ _ hn).trans h8,
+    (hu.load _ _ _ hn).trans h9, (hu.load _ _ _ hn).trans h10, (hu.load _ _ _ hn).trans h11⟩
+
+/-- `refine_cells`'s regions touch `bR` only at `hint`, `maxpos` (offset `308`). -/
+theorem cellsLocs_outR {n : Nat} {L : Loc} {bR : block} (hA : L.Apart bR) (z : Z) (hz : intOfZ z < 88) :
+    ¬ Hybrid.Footprint.InWritten (cellsLocsAt (hmLoc bR (oC Ptrofs.zero)) L n) bR z := by
+  rintro ⟨l, hl, -, hb, h1, -⟩
+  simp only [cellsLocsAt, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact hA 0 (by decide) hb
+  · exact hA 1 (by decide) hb
+  · exact hA 2 (by decide) hb
+  · exact hA 3 (by decide) hb
+  · exact hA 4 (by decide) hb
+  · exact hA 5 (by decide) hb
+  · exact hA 8 (by decide) hb
+  · exact hA 9 (by decide) hb
+  · exact hA 7 (by decide) hb
+  · have e : intOfZ (Ptrofs.unsigned (Ptrofs.add (oC Ptrofs.zero) (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92)))) = 308 := by
+      decide
+    simp only [hmLoc] at h1
+    rw [e] at h1; omega
+  · exact hA 9 (by decide) hb
+
+/-- `refine_core`'s nontrivial pass is HexGraphIso's `refineNontrivial`, keeps `XC` and `KR`,
+and writes only `refine`'s blocks and the struct. -/
+theorem wp_nontrivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok n L)
+    (hA : L.Apart bR) (hcS : L.M ≤ L.capS) :
+    NontrivialPassK xi dense.fn.refine_core nontrivialC L ctx (XC n L bR) (KR bR) (L.writesAt bR) := by
+  intro Q le m st aw split1 split2 hm ht hk hi hnc hs1 hs2 h12 hse h2n hx hQ
+  have d := hok.wd
+  have D := hok.distinct
+  have hn := hok.nlt
+  have hnM := hok.nM
+  have hMl := hok.Mlt
+  have hM1 := hok.M1
+  have hso := hi.ok
+  have hlabs : ∀ i < n, st.lab[i]! < n := fun i hi' => hso.labOk i (by rw [hso.labSize]; exact hi')
+  have nSR : L.bS ≠ bR := hA 8 (by decide)
+  -- EMPTYSET(workset, m)
+  obtain ⟨v0, hv0⟩ := malloced_array (hm.dS.mal (by omega)) .Mint64 8 rfl rfl L.M
+    (Nat.mul_le_mul_left 8 hcS)
+  have hwsp := hm.dS.ptr (by omega)
+  wp_step
+  refine NautyVerified.Proofs.Set.wp_emptySetG (g := dense.id.«naugraph:workset») (mv := dense.id.m) (es := dense.id.es_)
+    (tmp := idOf 710) (by decide) rfl find_naugraphWorkset hwsp (Ne.symm d.bS_g2) hv0 hM1 (by omega)
+    ht.m ?_
+  intro le1 m1 hw1 hu1 _ hk1 _ g1
+  have hm1 : Mem m1 L ctx st aw := by
+    obtain ⟨cv, hcv⟩ := hm.cnt
+    exact hm.frame hok (hu1.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))
+      (Keep.unch hu1 d.bW_bS) hk1 (Keep.unch hu1 (Ne.symm d.bS_bB)) (hm.lab.unch hu1 d.bl_bS)
+      (hm.ptn.unch hu1 d.bp_bS) (hm.nc.unch hu1 d.bn_bS) (hm.act.unch hu1 d.ba_bS) hm.actRep
+      ⟨cv, hcv.unch hu1 d.bc_bS⟩
+  have ht1 : TmpC le1 L st := ht.away [dense.id.es_, idOf 710] (by decide) fun z hz => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
+    exact g1 z hz.1 hz.2
+  have hwsp1 : Mem.load .Mint64 m1 Block.naugraphWorkset (zOfInt 0) =
+      some (.Vptr L.bS Ptrofs.zero) := by rw [hu1.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp
+  wp_step
+  refine wp_fillWS (lab := st.lab) hok (by rw [g1 _ (by decide) (by decide)]; exact hs1)
+    (by rw [g1 _ (by decide) (by decide)]; exact hs2) ht1.lab hm1.lab hlabs (by omega) h2n hw1
+    (NautyVerified.Proofs.Set.setRep_zero hnM) hwsp1 hm1.bit ?_
+  intro le2 m2 w2 hw2 hr2 hu2 hk2 g2
+  have hm2 : Mem m2 L ctx st aw := by
+    obtain ⟨cv, hcv⟩ := hm1.cnt
+    exact hm1.frame hok (hu2.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))
+      (Keep.unch hu2 d.bW_bS) (hk2 L.bS) (Keep.unch hu2 (Ne.symm d.bS_bB)) (hm1.lab.unch hu2 d.bl_bS)
+      (hm1.ptn.unch hu2 d.bp_bS) (hm1.nc.unch hu2 d.bn_bS) (hm1.act.unch hu2 d.ba_bS) hm1.actRep
+      ⟨cv, hcv.unch hu2 d.bc_bS⟩
+  have ht2 : TmpC le2 L st := ht1.temps fun x hx => g2 x (by
+    rcases hx with hx | rfl | rfl | rfl
+    · intro h; subst h; revert hx; decide
+    all_goals decide)
+  have hwsp2 : Mem.load .Mint64 m2 Block.naugraphWorkset (zOfInt 0) =
+      some (.Vptr L.bS Ptrofs.zero) := by rw [hu2.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp1
+  have hu12 : Unch m m2 (· = L.bS) := hu1.trans hu2
+  -- the splitter's word window
+  dsimp only
+  refine wp_windowThen hwsp2 hw2 (by omega) ht2.m
+    (worksetOf_words_ne (Nat.le_of_lt h12) (hlabs split1 (by omega)) hr2) ?_
+  intro lo w hwin hw0 hz le2' hlo hwn gw
+  have ht2' : TmpC le2' L st := ht2.temps fun x hx => gw x (by
+    rcases hx with hx | rfl | rfl | rfl
+    · intro h; subst h; revert hx; decide
+    all_goals decide) (by
+    rcases hx with hx | rfl | rfl | rfl
+    · intro h; subst h; revert hx; decide
+    all_goals decide)
+  have gs : ∀ z, z ≠ dense.id.i → z ≠ dense.id.es_ → z ≠ idOf 710 → z ≠ dense.id.wlo →
+      z ≠ dense.id.wn → PTree.get z le2' = PTree.get z le := fun z h1 h2 h3 h4 h5 => by
+    rw [gw z h4 h5, g2 z h1, g1 z h2 h3]
+  -- MASH(longcode, split2 - split1 + 1)
+  wp_step; wp_step; wp_step
+  refine wp_mash ht2'.longcode hi.code (i := split2 - split1 + 1) ?_ rfl (by omega) ?_
+  · simp only [Exec.evalExpr, typeof, cop]
+    rw [gs _ (by decide) (by decide) (by decide) (by decide) (by decide),
+      gs _ (by decide) (by decide) (by decide) (by decide) (by decide), hs1, hs2]
+    simp only [cop, ir_sub, ir_add]
+    congr 3; omega
+  have ht3 := ht2'.setCode (Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1))
+  have hr3 : PTree.get dense.id.«r» (PTree.set dense.id.longcode
+      (.Vlong (lr (Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1)))) le2') =
+      some (.Vptr bR Ptrofs.zero) := by
+    rw [temps_gso _ _ (by decide), gs _ (by decide) (by decide) (by decide) (by decide) (by decide)]
+    exact hk
+  simp only [seqPost, Post.after, E0_append]
+  -- the work arrays at the call
+  obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv0, hpv0, hpo0⟩, hcap⟩ := hx.cnt
+  obtain ⟨⟨bv, hbv⟩, ⟨pv, hpv⟩⟩ := hx.bk
+  obtain ⟨wv, hwv⟩ := hx.wp
+  let cvi : Nat → Lib.Integers.int := fun j => Classical.choose (hiv j)
+  have hcvi : ∀ j, v j = .Vint (cvi j) := fun j => Classical.choose_spec (hiv j)
+  have hcv : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cvi i)) n := hv.congr fun i _ => hcvi i
+  have hL : CellList.ListOk (cntOf cvi) st.ptn L.level n :=
+    CellList.Seg.congr hl (fun j _ _ => by
+      simp only [cntOf, hcvi j, dec]
+      split <;> omega) fun _ _ _ => rfl
+  have hPo : PospOk (fun i => .Vint (pv i)) st.ptn L.level n := by
+    intro c hc hs
+    show ∃ e : Nat, val.Vint (pv c) = _ ∧ _
+    rw [show val.Vint (pv c) = pv0 c from
+      Option.some.inj ((hpv.load c hc).symm.trans (hpv0.load c hc))]
+    exact hpo0 c hc hs
+  have hBS : L.bB ≠ L.bS := Ne.symm d.bS_bB
+  have hpa2 := PlainAt.unch hu12 (Ne.symm (Ne.symm d.ba_bS)) _ _ hx.act
+  refine wp_cellsArgsC ht3 hr3 (by rw [oC_zero]; decide) (by rw [temps_gso _ _ (by decide)]; exact hlo)
+    (by rw [temps_gso _ _ (by decide)]; exact hwn)
+    (fun m' hu => by rw [hu.load _ _ _ (show Block.naugraphWorkset ≠ bR from hA 12 (by decide))]; exact hwsp2)
+    (fun m' hu => (hm2.unchAt hok hA hu).dB.ptr (by have := hok.capB; omega))
+    (fun m' hu => (hm2.unchAt hok hA hu).dW.ptr (by have := hok.capW; omega))
+    (hx.sC.unch hu12 (Ne.symm nSR)) ?_
+  intro m4 hf4 hc4 hu4 hk4 hg4
+  have hpa4 : PlainAt m4 L.ba (Ptrofs.unsigned L.aofs) (8 * L.M) := hpa2.agrees hg4 <| by
+    rintro z ⟨l, hl, -, hb, -⟩
+    rw [List.mem_singleton] at hl
+    subst hl
+    exact hA 5 (by decide) hb.symm
+  have hcR : L.bc ≠ bR := hA 4 (by decide)
+  have hWR : L.bW ≠ bR := hA 7 (by decide)
+  have hBR : L.bB ≠ bR := hA 9 (by decide)
+  refine wp_cellsCallC hr3 hA hok (hm2.unchAt hok hA hu4) hi hnc h12 h2n hr2 hwin hw0 hz
+    ((hcv.unch hu12 d.bc_bS).unch hu4 hcR) ((hwv.unch hu12 d.bW_bS).unch hu4 hWR)
+    ((hbv.unch hu12 hBS).unch hu4 hBR) (hw2.unch hu4 nSR) hc4 hf4 hpa4 hL
+    ((hpv.unch hu12 hBS).unch hu4 hBR) hPo hcap ?_
+  intro m' _ hcert hm' hi' hcl' hu hkA hag hW' hBk'
+  obtain ⟨aw', hm'⟩ := hm'
+  have hout4 : ∀ z : Z, intOfZ z < 88 →
+      ¬ Hybrid.Footprint.InWritten [⟨bR, oC Ptrofs.zero, 112, true, false⟩] bR z := by
+    rintro z hz ⟨l, hl, -, -, h1, -⟩
+    rw [List.mem_singleton] at hl
+    subst hl
+    dsimp only at h1
+    rw [oC_zero] at h1; omega
+  refine hQ _ m' ⟨aw', hm', ?_, ?_, hi'⟩
+    ⟨hcl', hBk', hW',
+      (((hx.sT.unch hu12 (Ne.symm nSR)).agrees hg4).keep (hkA.keep bR)),
+      hc4.keep (hkA.keep bR),
+      hpa4.agreesB hag,
+      (((hx.fields.unch hu12 (Ne.symm nSR)).agrees hg4 hout4).agrees hag.1 (cellsLocs_outR hA))⟩
+    (((hu12.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))).trans
+      (hu4.mono fun _ h => .inr h)).trans hu)
+    ((((Alloc.KeepA.of_keep hu1 hk1).trans hk2).trans hk4).trans hkA)
+  · refine ht3.update (fun x hx => ?_) (by
+        rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
+      (by rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _)
+    simp only [args, List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (config := {decide := true}) only [temps_gso]
+  · show PTree.get dense.id.«r» _ = _
+    rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+      temps_gso _ _ (by decide)]
+    exact hr3
+
 end NautyVerified.Proofs.Refine
