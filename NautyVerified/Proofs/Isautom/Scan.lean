@@ -6,8 +6,8 @@ import NautyVerified.Proofs.Isautom.Bits
 `wp_scan`: for row `i` of the graph (at `pg`) and row `perm[i]` (at `pgp`),
 the walk over the setwords of row `i` from the word of `i` (masked above `i`)
 returns `FALSE` if a member above `i` is not mapped into row `perm[i]`, and
-otherwise ends normally. Within a word, `clz` finds the next member and
-`rest` clears it and checks it.
+otherwise ends normally. Within a word the members are visited from the
+last: `low` finds the last member still in `setwd` and `rest` clears it and checks it.
 -/
 
 namespace NautyVerified.Proofs.Isautom
@@ -119,7 +119,7 @@ theorem eval_pgw {e : env} {le : temp_env} {m : mem} {bo : block} {ofs : ptrofs}
   rw [ofs_word8 ofs _ rfl ⟨by omega, by omega⟩]
   exact hw i hi
 
-/-- `rest`: clear bit `B` of `setwd` and check `perm[64 W + B]`. -/
+/-- `rest`: clear the last element of `setwd` and check `perm[64 W + B]`. -/
 theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs}
     {gw : Nat → Lib.Integers.int64} {n : Nat} {rows : Array (VSet n)} {bpm : block} {pofs : ptrofs}
     {perm : Array Nat} {M v : Nat} (h : Frame m le bg gofs gw rows bpm pofs perm M) (hv : v < n)
@@ -129,7 +129,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
     (hw : PTree.get id.w le = some (.Vint (ir W))) (hb : PTree.get id.b le = some (.Vint (ir B)))
     (hB : B < 64) (hq : 64 * W + B < n)
     (hQn : rows[perm[v]!]!.mem perm[64 * W + B]! = true → ∀ S',
-      bv64 S' = bv64 S &&& (BitVec.ofInt 64 9223372036854775807 >>> B) → ∀ le',
+      bv64 S' = bv64 S &&& (bv64 S - 1#64) → ∀ le',
       PTree.get id.setwd le' = some (.Vlong S') → Keep [id.setwd, id.posp] le le' →
       Q.normal E0 empty_env le' m)
     (hQr : rows[perm[v]!]!.mem perm[64 * W + B]! = false → Q.ret E0 (.Vint (ir 0)) m) :
@@ -141,10 +141,8 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
   have hrepp := h.graph.rep _ hpv
   wp_step; wp_step; wp_step
   apply wp_set_eval
-  obtain ⟨xm, hxm, hbv⟩ := Nextelement.eval_bitmask (e := empty_env) (le := le) (m := m)
-    (tv id.b) B hB (by simp only [Exec.evalExpr, hb]) rfl
-  rw [Exec.evalExpr, show Exec.evalExpr ge empty_env le m (tul id.setwd) = _ from hS, hxm]
-  simp only [typeof, cop]
+  simp only [Exec.evalExpr, hS, typeof, sem_sub_l1, sem_and_ll]
+  let xm := Lib.Integers.Int64.sub S (lr 1)
   let le1 := PTree.set id.setwd (.Vlong (Lib.Integers.Int64.and S xm)) le
   have h6 : Lib.Integers.Int.ltu (ir 6) Lib.Integers.Int.iwordsize = true := by decide
   have hidx : Exec.evalExpr ge empty_env le1 m
@@ -177,7 +175,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
     simp only [Val.of_bool, ite_true, Vtrue, typeof, cop]
     simp (config := {decide := true}) only [ite_false, Vfalse, cop]
     apply wp_skip
-    refine hQn hok (Lib.Integers.Int64.and S xm) (by rw [bv64_and, hbv]) le2
+    refine hQn hok (Lib.Integers.Int64.and S xm) (by simp only [xm, bv64_and, bv64_sub, bv64_lr1]) le2
       (by simp only [le2, le1]; rw [temps_gso _ _ (by decide), temps_gss])
       (Keep.set (by decide) (Keep.set (by decide) (Keep.refl _ _)))
   · have hf' : rows[perm[v]!]!.mem perm[64 * W + B]! = false := by simpa using hok
@@ -190,11 +188,17 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
       Nextelement.free_empty]
     exact hQr hf'
 
-/-- The bits of `setwd`: bit `i` of word `W` of row `v`, from `c` on. -/
-def WordInv (S y : BitVec 64) (c : Nat) : Prop :=
-  ∀ i < 64, S.getMsbD i = (y.getMsbD i && decide (c ≤ i))
+/-- The bits of `setwd` in word `W` of row `v`: the members of the row word `y` above `v`
+and before `hi`. -/
+def WordInv (S y : BitVec 64) (W v hi : Nat) : Prop :=
+  ∀ i < 64, S.getMsbD i = (y.getMsbD i && decide (v < 64 * W + i) && decide (i < hi))
 
-/-- The loop over the members of one word. -/
+/-- The members of row `v` in word `W` from `hi` on (and above `v`) are checked. -/
+def DoneFrom {n : Nat} (rows : Array (VSet n)) (perm : Array Nat) (v W hi : Nat) : Prop :=
+  ∀ j, hi ≤ j → j < 64 → v < 64 * W + j → rows[v]!.mem (64 * W + j) = true →
+    rows[perm[v]!]!.mem perm[64 * W + j]! = true
+
+/-- The loop over the members of one word, from the last. -/
 theorem wp_bits {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs}
     {gw : Nat → Lib.Integers.int64} {n : Nat} {rows : Array (VSet n)} {bpm : block} {pofs : ptrofs}
     {perm : Array Nat} {M v : Nat} (h : Frame m le bg gofs gw rows bpm pofs perm M) (hv : v < n)
@@ -204,20 +208,20 @@ theorem wp_bits {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
     (hQn : Checked rows perm v (64 * W + 64) → ∀ le', PTree.get id.w le' = some (.Vint (ir W)) →
       Keep scanTemps le le' → Q.normal E0 empty_env le' m)
     (hQr : ¬ RowOK rows perm v → Q.ret E0 (.Vint (ir 0)) m)
-    {c : Nat} {S : Lib.Integers.int64} (hc : c ≤ 64) (hvc : v < 64 * W + c)
-    (hS : PTree.get id.setwd le = some (.Vlong S))
-    (hSinv : WordInv (bv64 S) (bv64 (gw (M * v + W))) c)
-    (hw : PTree.get id.w le = some (.Vint (ir W))) (hchk : Checked rows perm v (64 * W + c)) :
+    {S : Lib.Integers.int64} (hS : PTree.get id.setwd le = some (.Vlong S))
+    (hSinv : WordInv (bv64 S) (bv64 (gw (M * v + W))) W v 64)
+    (hw : PTree.get id.w le = some (.Vint (ir W))) (hchk : Checked rows perm v (64 * W)) :
     Wp xi ge Source.dense.fn.isautom bits Q empty_env le m := by
   have hrep : SetRep (fun w => bv64 (gw (M * v + w))) M rows[v]! := h.graph.rep v hv
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ m' = m ∧ ∃ (c : Nat) (S : Lib.Integers.int64), c ≤ 64 ∧ k = 64 - c ∧
-      v < 64 * W + c ∧ PTree.get id.setwd le' = some (.Vlong S) ∧
-      WordInv (bv64 S) (bv64 (gw (M * v + W))) c ∧ PTree.get id.w le' = some (.Vint (ir W)) ∧
-      Checked rows perm v (64 * W + c) ∧ Keep scanTemps le le'
+    e' = empty_env ∧ m' = m ∧ ∃ (hi : Nat) (S : Lib.Integers.int64), hi ≤ 64 ∧ k = hi ∧
+      PTree.get id.setwd le' = some (.Vlong S) ∧
+      WordInv (bv64 S) (bv64 (gw (M * v + W))) W v hi ∧ PTree.get id.w le' = some (.Vint (ir W)) ∧
+      DoneFrom rows perm v W hi ∧ Keep scanTemps le le'
   refine wp_loop (I := I) (J := fun k t e' le' m' => ∃ k', k' < k ∧ I k' t e' le' m') ?_ ?_
-    (n := 64 - c) ⟨rfl, rfl, rfl, c, S, hc, rfl, hvc, hS, hSinv, hw, hchk, Keep.refl _ _⟩
-  · rintro k t e' le' m' ⟨rfl, rfl, rfl, c, S, hc, rfl, hvc, hS, hSinv, hw, hchk, hk⟩
+    (n := 64) ⟨rfl, rfl, rfl, 64, S, by omega, rfl, hS, hSinv, hw,
+      fun j h1 h2 => absurd h2 (by omega), Keep.refl _ _⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, rfl, hi, S, hhi, hkh, hS, hSinv, hw, hdone, hk⟩
     have hf := h.temps (hk.mono scan_sub)
     wp_step; wp_step; wp_step
     apply wp_if_eval
@@ -226,57 +230,73 @@ theorem wp_bits {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
     · simp only [hS0, decide_true, Bool.not_true, ite_false]
       apply wp_break
       refine hQn (fun q h1 h2 hq => ?_) le' hw hk
-      rcases Nat.lt_or_ge q (64 * W + c) with h3 | h3
+      rcases Nat.lt_or_ge q (64 * W) with h3 | h3
       · exact hchk q h1 h3 hq
-      · exfalso
-        have hj : q - 64 * W < 64 := by omega
-        have hz : (bv64 S).getMsbD (q - 64 * W) = false := by rw [hS0]; simp
-        rw [hSinv _ hj, decide_eq_true (by omega : c ≤ q - 64 * W), Bool.and_true] at hz
-        rw [show q = 64 * W + (q - 64 * W) by omega, mem_word hrep hW hj, hz] at hq
-        exact absurd hq (by decide)
+      · have hj : q - 64 * W < 64 := by omega
+        have hq' : rows[v]!.mem (64 * W + (q - 64 * W)) = true := by
+          rw [show 64 * W + (q - 64 * W) = q by omega]; exact hq
+        rcases Nat.lt_or_ge (q - 64 * W) hi with h4 | h4
+        · exfalso
+          have hz : (bv64 S).getMsbD (q - 64 * W) = false := by rw [hS0]; simp
+          rw [hSinv _ hj, decide_eq_true (by omega : v < 64 * W + (q - 64 * W)),
+            decide_eq_true h4, Bool.and_true, Bool.and_true] at hz
+          rw [mem_word hrep hW hj, hz] at hq'
+          exact absurd hq' (by decide)
+        · have := hdone (q - 64 * W) h4 hj (by omega) hq'
+          rwa [show 64 * W + (q - 64 * W) = q by omega] at this
     · simp only [hS0, decide_false, Bool.not_false, ite_true]
       apply wp_skip
-      obtain ⟨hB, hbit, hbefore⟩ := clzOf_spec hS0
-      apply wp_clz hS
+      obtain ⟨c, hc⟩ := exists_last hS0
+      have hcS := hSinv c hc.1
+      rw [hc.2.1] at hcS
+      have hcv : v < 64 * W + c := by
+        cases hd : decide (v < 64 * W + c)
+        · rw [hd] at hcS; simp at hcS
+        · exact of_decide_eq_true hd
+      have hchi : c < hi := by
+        cases hd : decide (c < hi)
+        · rw [hd] at hcS; simp at hcS
+        · exact of_decide_eq_true hd
+      have hwc : (bv64 (gw (M * v + W))).getMsbD c = true := by
+        rw [decide_eq_true hcv, decide_eq_true hchi, Bool.and_true, Bool.and_true] at hcS
+        exact hcS.symm
+      have hmemq : rows[v]!.mem (64 * W + c) = true := by
+        rw [mem_word hrep hW hc.1]; exact hwc
+      have hq := VSet.mem_lt hmemq
+      apply wp_low hS hc
       intro le1 hb1 ho1
       have hk1 : Keep [id.x, id.b] le' le1 := fun y hy => ho1 y
         (fun e => hy (by rw [e]; decide)) (fun e => hy (by rw [e]; decide))
-      have hbB := hSinv _ hB
-      rw [hbit] at hbB
-      have hcB : c ≤ clzOf (bv64 S) := by
-        cases hd : decide (c ≤ clzOf (bv64 S))
-        · rw [hd, Bool.and_false] at hbB; exact absurd hbB (by decide)
-        · exact of_decide_eq_true hd
-      have hwB : (bv64 (gw (M * v + W))).getMsbD (clzOf (bv64 S)) = true := by
-        rw [decide_eq_true hcB, Bool.and_true] at hbB; exact hbB.symm
-      have hmemq : rows[v]!.mem (64 * W + clzOf (bv64 S)) = true := by
-        rw [mem_word hrep hW hB]; exact hwB
-      have hq := VSet.mem_lt hmemq
       refine wp_rest (hf.temps (Keep.mono (by decide) hk1)) hv
         (by rw [hk1 _ (by decide), hk _ (by decide)]; exact hpgp)
-        (by rw [hk1 _ (by decide)]; exact hS) (by rw [hk1 _ (by decide)]; exact hw) hb1 hB hq ?_ ?_
+        (by rw [hk1 _ (by decide)]; exact hS) (by rw [hk1 _ (by decide)]; exact hw) hb1 hc.1 hq ?_ ?_
       · intro hok S' hS' le2 hS2 hk2
-        refine ⟨64 - (clzOf (bv64 S) + 1), by omega, rfl, rfl, rfl, clzOf (bv64 S) + 1, S', by omega, rfl,
-          by omega, hS2, ?_, by rw [hk2 _ (by decide), hk1 _ (by decide)]; exact hw, ?_,
+        refine ⟨c, by omega, rfl, rfl, rfl, c, S', by omega, rfl, hS2, ?_,
+          by rw [hk2 _ (by decide), hk1 _ (by decide)]; exact hw, ?_,
           hk.trans ((hk1.mono (by decide)).trans (hk2.mono (by decide)))⟩
-        · intro i hi
-          rw [hS', Nextelement.bitmask_getMsbD _ _ _ hB hi, hSinv i hi]
-          by_cases h1 : c ≤ i <;> by_cases h2 : clzOf (bv64 S) < i <;>
-            simp only [h1, h2, decide_true, decide_false, Bool.and_true, Bool.and_false] <;>
-            first | rfl | (exfalso; omega) | (rw [decide_eq_true (by omega)]; simp) | (rw [decide_eq_false (by omega)]; simp)
-        · intro q h1 h2 hq'
-          rcases Nat.lt_or_ge q (64 * W + c) with h3 | h3
-          · exact hchk q h1 h3 hq'
-          · rcases Nat.lt_or_ge q (64 * W + clzOf (bv64 S)) with h4 | h4
+        · intro i hi'
+          rw [hS', and_sub_one_getMsbD hc hi', hSinv i hi']
+          rcases Nat.lt_trichotomy i c with h1 | h1 | h1
+          · rw [decide_eq_true (by omega : i < hi), decide_eq_true (by omega : i ≠ c),
+              decide_eq_true h1, Bool.and_true, Bool.and_true]
+          · subst h1; simp
+          · rw [decide_eq_false (by omega : ¬ i < c)]
+            have := hc.2.2 i h1 hi'
+            rw [hSinv i hi'] at this
+            rw [this]; simp
+        · intro j h1 h2 h3 hm
+          rcases Nat.lt_or_ge c j with h4 | h4
+          · rcases Nat.lt_or_ge j hi with h5 | h5
             · exfalso
-              have hj : q - 64 * W < 64 := by omega
-              have h5 := hbefore _ (by omega : q - 64 * W < clzOf (bv64 S))
-              rw [hSinv _ hj, decide_eq_true (by omega), Bool.and_true] at h5
-              rw [show q = 64 * W + (q - 64 * W) by omega, mem_word hrep hW hj, h5] at hq'
-              exact absurd hq' (by decide)
-            · rw [show q = 64 * W + clzOf (bv64 S) by omega]; exact hok
+              have := hc.2.2 j h4 h2
+              rw [hSinv j h2, decide_eq_true h3, decide_eq_true h5, Bool.and_true,
+                Bool.and_true] at this
+              rw [mem_word hrep hW h2, this] at hm
+              exact absurd hm (by decide)
+            · exact hdone j h5 h2 h3 hm
+          · rw [show j = c by omega]; exact hok
       · intro hbad
-        exact hQr fun hrow => absurd (hrow _ hmemq (by omega)) (by rw [hbad]; decide)
+        exact hQr fun hrow => absurd (hrow _ hmemq hcv) (by rw [hbad]; decide)
   · rintro k t e' le' m' hJ
     apply wp_skip
     simpa using hJ
@@ -329,20 +349,20 @@ theorem wp_scan {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
   let le1 := PTree.set id.setwd (.Vlong (Lib.Integers.Int64.and (ws (v / 64)) xm)) le0
   have hk1 : Keep scanTemps le le1 := Keep.set (by decide) (Keep.set (by decide) (Keep.refl _ _))
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ m' = m ∧ ∃ (W c : Nat) (S : Lib.Integers.int64), W < M ∧ k = M - W ∧ c ≤ 64 ∧
-      v < 64 * W + c ∧ PTree.get id.setwd le' = some (.Vlong S) ∧
-      WordInv (bv64 S) (bv64 (ws W)) c ∧ PTree.get id.w le' = some (.Vint (ir W)) ∧
-      Checked rows perm v (64 * W + c) ∧ Keep scanTemps le le'
+    e' = empty_env ∧ m' = m ∧ ∃ (W : Nat) (S : Lib.Integers.int64), W < M ∧ k = M - W ∧
+      v < 64 * W + 64 ∧ PTree.get id.setwd le' = some (.Vlong S) ∧
+      WordInv (bv64 S) (bv64 (ws W)) W v 64 ∧ PTree.get id.w le' = some (.Vint (ir W)) ∧
+      Checked rows perm v (64 * W) ∧ Keep scanTemps le le'
   refine wp_loop (I := I) (J := fun k t e' le' m' => ∃ k', k' < k ∧ I k' t e' le' m') ?_ ?_
     (n := M - v / 64)
-    ⟨rfl, rfl, rfl, v / 64, v % 64 + 1, _, by omega, rfl, by omega, by omega, temps_gss _ _ _, ?_,
+    ⟨rfl, rfl, rfl, v / 64, _, by omega, rfl, by omega, temps_gss _ _ _, ?_,
       by rw [temps_gso _ _ (by decide), temps_gss]; congr 3,
       fun q h1 h2 _ => absurd h2 (by omega), hk1⟩
-  · rintro k t e' le' m' ⟨rfl, rfl, rfl, W, c, S, hW, rfl, hc, hvc, hS, hSinv, hw, hchk, hk⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, rfl, W, S, hW, rfl, hvW, hS, hSinv, hw, hchk, hk⟩
     have hf := h.temps (hk.mono scan_sub)
     wp_step; wp_step; wp_step; wp_step
     apply wp_seq; try simp only [seqPost, Post.after, E0_append]
-    refine wp_bits hf hv (by rw [hk _ (by decide)]; exact hpgp) hW ?_ ?_ hc hvc hS hSinv hw hchk
+    refine wp_bits hf hv (by rw [hk _ (by decide)]; exact hpgp) hW ?_ ?_ hS hSinv hw hchk
     · intro hchk' le2 hw2 hk2
       have hk2' := hk.trans hk2
       wp_step; wp_step; wp_step; wp_step; wp_step
@@ -373,18 +393,22 @@ theorem wp_scan {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
             temps_gso _ _ (by decide), hk2' _ (by decide)]; exact hpg)
           hwords (W + 1) (by omega) (by omega) _
           (by simp only [le3, Exec.evalExpr, temps_gss]; push_cast; rfl) rfl]
-        refine ⟨M - (W + 1), by omega, rfl, rfl, rfl, W + 1, 0, _, by omega, rfl, by omega, by omega,
-          temps_gss _ _ _, fun i _ => by simp [ws], ?_,
-          by rw [show 64 * (W + 1) + 0 = 64 * W + 64 by omega]; exact hchk',
+        refine ⟨M - (W + 1), by omega, rfl, rfl, rfl, W + 1, _, by omega, rfl, by omega,
+          temps_gss _ _ _, fun i hi => ?_, ?_,
+          by rw [show 64 * (W + 1) = 64 * W + 64 by omega]; exact hchk',
           Keep.set (by decide) (Keep.set (by decide) (Keep.set (by decide) hk2'))⟩
-        rw [temps_gso _ _ (by decide), temps_gss]; push_cast; rfl
+        · rw [decide_eq_true (by omega : v < 64 * (W + 1) + i), decide_eq_true hi]; simp [ws]
+        · rw [temps_gso _ _ (by decide), temps_gss]; push_cast; rfl
     · intro hbad
       exact hQr hbad
   · rintro k t e' le' m' hJ
     apply wp_skip
     simpa using hJ
   · intro i hi
-    rw [bv64_and, hbv, Nextelement.bitmask_getMsbD _ _ _ (by omega) hi]
-    rfl
+    rw [bv64_and, hbv, Nextelement.bitmask_getMsbD _ _ _ (by omega) hi,
+      decide_eq_true hi, Bool.and_true]
+    congr 1
+    simp only [decide_eq_decide]
+    omega
 
 end NautyVerified.Proofs.Isautom

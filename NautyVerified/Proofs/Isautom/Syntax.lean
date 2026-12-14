@@ -3,8 +3,8 @@ import NautyVerified.Proofs.Set.Elem
 /-!
 # `isautom`, factored
 
-The Clight of `isautom` (c/opt/naugraph.c: each row's setwords walked directly, the
-first element of a word found by halving searches), in named pieces; `body_eq` pins
+The Clight of `isautom` (c/opt/naugraph.c: each row's setwords walked directly, a
+word's members visited from its least significant set bit), in named pieces; `body_eq` pins
 it to `dense.body.isautom`.
 -/
 
@@ -43,49 +43,40 @@ abbrev permAt (e : expr) : expr :=
 /-- `x` as a `setword`. -/
 abbrev tul (x : Common.AST.ident) : expr := .Etempvar x tulong
 
-/-- `(x & K) == 0`. -/
-abbrev hiZero (K : Int) : expr :=
-  .Ebinop .Oeq (.Ebinop .Oand (tul id.x) (cl K tulong) tulong) (ci 0 tint) tint
+/-- `x != 0`. -/
+abbrev xNonzero : expr := .Ebinop .One (tul id.x) (ci 0 tint) tint
 
-/-- `if ((x & K) == 0) { b += s; x <<= s; }` -/
-abbrev cstep (K : Int) (s : Int) : statement :=
-  sk (.Sifthenelse (hiZero K)
-    (.Ssequence (sk (.Sset id.b (.Ebinop .Oadd (tv id.b) (ci s tint) tint)))
-      (sk (.Sset id.x (.Ebinop .Oshl (tul id.x) (ci s tint) tulong))))
-    .Sskip)
+/-- `while (x != 0) { x &= x - 1; --b; }` -/
+abbrev tzLoop : statement :=
+  .Sloop
+    (.Ssequence (sk (.Sifthenelse xNonzero .Sskip .Sbreak))
+      (.Ssequence
+        (sk (.Sset id.x (.Ebinop .Oand (tul id.x) (.Ebinop .Osub (tul id.x) (ci 1 tint) tulong) tulong)))
+        (sk (.Sset id.b (.Ebinop .Osub (tv id.b) (ci 1 tint) tint)))))
+    .Sskip
 
-/-- Clear `b` from `setwd`, check `perm[64 w + b]`. -/
+/-- Clear the last element of `setwd`, check `perm[64 w + b]`. -/
 abbrev rest : statement :=
   .Ssequence
     (sk (.Sset id.setwd (.Ebinop .Oand (tul id.setwd)
-      (.Ebinop .Oshr (cl 9223372036854775807 tulong) (tv id.b) tulong) tulong)))
+      (.Ebinop .Osub (tul id.setwd) (ci 1 tint) tulong) tulong)))
     (.Ssequence
       (sk (.Sset id.posp (permAt (.Ebinop .Oadd (.Ebinop .Oshl (tv id.w) (ci 6 tint) tint)
         (tv id.b) tint))))
       (sk (.Sifthenelse (.Eunop .Onotbool (isElement id.pgp id.bit (tv id.posp)) tint)
         (sk (.Sreturn (some (ci 0 tint)))) .Sskip)))
 
-/-- The first element of `setwd` into `b`, by halving searches on `x`. -/
-abbrev clz : statement :=
-  .Ssequence (sk (.Sset id.x (tul id.setwd)))
-    (.Ssequence (sk (.Sset id.b (ci 0 tint)))
-      (.Ssequence
-        (sk (.Sifthenelse (hiZero 18446744069414584320)
-          (.Ssequence (sk (.Sset id.b (ci 32 tint)))
-            (sk (.Sset id.x (.Ebinop .Oshl (tul id.x) (ci 32 tint) tulong))))
-          .Sskip))
-        (.Ssequence (cstep 18446462598732840960 16)
-          (.Ssequence (cstep 18374686479671623680 8)
-            (.Ssequence (cstep 17293822569102704640 4)
-              (.Ssequence (cstep 13835058055282163712 2)
-                (.Ssequence
-                  (sk (.Sifthenelse (hiZero 9223372036854775808)
-                    (sk (.Sset id.b (.Ebinop .Oadd (tv id.b) (ci 1 tint) tint))) .Sskip))
-                  rest)))))))
+/-- The last element of `setwd` into `b`: `x = (setwd & (0 - setwd)) - 1; b = 63;`, the
+count loop, then `rest`. -/
+abbrev low : statement :=
+  .Ssequence
+    (sk (.Sset id.x (.Ebinop .Osub (.Ebinop .Oand (tul id.setwd)
+      (.Ebinop .Osub (ci 0 tint) (tul id.setwd) tulong) tulong) (ci 1 tint) tulong)))
+    (.Ssequence (sk (.Sset id.b (ci 63 tint))) (.Ssequence tzLoop rest))
 
-/-- `while (setwd) { clz; ... }` -/
+/-- `while (setwd) { low; ... }` -/
 abbrev bits : statement :=
-  .Sloop (.Ssequence (sk (.Sifthenelse (tul id.setwd) .Sskip .Sbreak)) clz) .Sskip
+  .Sloop (.Ssequence (sk (.Sifthenelse (tul id.setwd) .Sskip .Sbreak)) low) .Sskip
 
 /-- `if (++w == M) break; setwd = pg[w];` -/
 abbrev nextWord : statement :=

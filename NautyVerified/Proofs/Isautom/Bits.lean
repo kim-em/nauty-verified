@@ -1,14 +1,15 @@
 import NautyVerified.Proofs.Isautom.Syntax
-import NautyVerified.Proofs.Isautom.Clz
+import NautyVerified.Proofs.Isautom.Lowbit
 import NautyVerified.Proofs.Graph.Rows
 import NautyVerified.Logic.Ints
 import NautyVerified.Proofs.Nextelement.Body
 
 /-!
-# The halving search, in Clight
+# The last element of a setword, in Clight
 
-`wp_clz`: from `setwd` holding a nonzero word `Y`, `clz` sets `b` to `clzOf Y`
-and runs `rest`.
+`wp_low`: from `setwd` holding a nonzero word `Y` with last element `c`,
+`x = (setwd & (0 - setwd)) - 1; b = 63;` and the count loop `tzLoop` set `b`
+to `c`, then `rest` runs.
 -/
 
 namespace NautyVerified.Proofs.Isautom
@@ -22,147 +23,97 @@ open NautyVerified.Proofs.Set (sk pv isElement)
 
 variable {xi : ExternalCalls}
 
-theorem eval_hiZero {le : temp_env} {m : mem} {X : Lib.Integers.int64}
-    (hx : PTree.get id.x le = some (.Vlong X)) (K : Int) :
-    Exec.evalExpr ge empty_env le m (hiZero K) =
-      some (Val.of_bool (decide (bv64 X &&& BitVec.ofInt 64 K = 0))) := by
-  simp only [Exec.evalExpr, hx, typeof, cop, bv64_eq, bv64_and, bv64_repr, intOfZ_zOfInt]
-  rfl
+theorem sem_sub_l1 (ce : Cfrontend.Ctypes.composite_env) (m : mem) (u : Lib.Integers.int64) :
+    Cfrontend.Cop.sem_binary_operation ce .Osub (.Vlong u) tulong (.Vint (ir 1)) tint m =
+      some (.Vlong (Lib.Integers.Int64.sub u (lr 1))) := by
+  rw [← cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]; rfl
 
-/-- One halving step. -/
-theorem wp_cstep {f : function} {Q : Post} {le : temp_env} {m : mem} (K : Int) (s : Nat)
-    {X : Lib.Integers.int64} {B : Nat} (hx : PTree.get id.x le = some (.Vlong X))
-    (hb : PTree.get id.b le = some (.Vint (ir B))) (hs : s < 64)
-    (hQ : ∀ X' B' le', (bv64 X', B') = hstep (BitVec.ofInt 64 K) s (bv64 X, B) →
-      PTree.get id.x le' = some (.Vlong X') → PTree.get id.b le' = some (.Vint (ir B')) →
+theorem sem_sub_0l (ce : Cfrontend.Ctypes.composite_env) (m : mem) (u : Lib.Integers.int64) :
+    Cfrontend.Cop.sem_binary_operation ce .Osub (.Vint (ir 0)) tint (.Vlong u) tulong m =
+      some (.Vlong (Lib.Integers.Int64.sub (lr 0) u)) := by
+  rw [← cast_int_long_ir (a := 0) ⟨by decide, by decide⟩]; rfl
+
+theorem sem_and_ll (ce : Cfrontend.Ctypes.composite_env) (m : mem) (u v : Lib.Integers.int64) :
+    Cfrontend.Cop.sem_binary_operation ce .Oand (.Vlong u) tulong (.Vlong v) tulong m =
+      some (.Vlong (Int64.and u v)) := rfl
+
+theorem bv64_lr0 : bv64 (lr 0) = 0 := rfl
+theorem bv64_lr1 : bv64 (lr 1) = 1#64 := rfl
+
+/-- `while (x != 0) { x &= x - 1; --b; }` from the count word of `c` up to `B`. -/
+theorem wp_tzLoop {f : function} {Q : Post} {le : temp_env} {m : mem}
+    {X : Lib.Integers.int64} {c B : Nat} (hx : PTree.get id.x le = some (.Vlong X))
+    (hb : PTree.get id.b le = some (.Vint (ir (B : Int)))) (hinv : TzInv (bv64 X) c B)
+    (hQ : ∀ le', PTree.get id.b le' = some (.Vint (ir (c : Int))) →
       (∀ y, y ≠ id.x → y ≠ id.b → PTree.get y le' = PTree.get y le) →
       Q.normal E0 empty_env le' m) :
-    Wp xi ge f (cstep K s) Q empty_env le m := by
-  wp_step; wp_step
-  apply wp_if_eval
-  rw [eval_hiZero hx]
-  by_cases h0 : bv64 X &&& BitVec.ofInt 64 K = 0
-  · simp (config := {decide := true}) only [h0, decide_true, Val.of_bool, Vtrue, typeof, cop, ite_true]
+    Wp xi ge f tzLoop Q empty_env le m := by
+  have nxb : id.x ≠ id.b := by decide
+  let Oth := fun le' : temp_env => ∀ z, z ≠ id.x → z ≠ id.b → PTree.get z le' = PTree.get z le
+  let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ m' = m ∧ ∃ (X : Lib.Integers.int64) (B : Nat), k = B - c ∧
+      PTree.get id.x le' = some (.Vlong X) ∧ PTree.get id.b le' = some (.Vint (ir (B : Int))) ∧
+      TzInv (bv64 X) c B ∧ Oth le'
+  refine wp_loop (I := I) (J := fun k t e' le' m' => ∃ k', k' < k ∧ I k' t e' le' m') ?_ ?_
+    (n := B - c) ⟨rfl, rfl, rfl, X, B, rfl, hx, hb, hinv, fun _ _ _ => rfl⟩
+  · rintro k t e' le' m' ⟨rfl, rfl, rfl, X, B, rfl, hx, hb, hinv, ho⟩
     wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, hb, typeof, cop, ir_add]
-    wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, temps_gso _ _ (show id.x ≠ id.b by decide), hx, typeof, cop]
-    have hw' : (bv32 Lib.Integers.Int64.iwordsize').toNat = 64 := by decide
-    rw [if_pos (by simp only [bv32_ltu, hw', decide_eq_true_eq,
-      toNat_ir (a := (s : Int)) (by omega) (by omega)]; omega)]
-    refine hQ _ (B + s) _ ?_ (temps_gss _ _ _)
-      (by rw [temps_gso _ _ (by decide), temps_gss]; push_cast; rfl) fun y h1 h2 => by
-        rw [temps_gso _ _ h1, temps_gso _ _ h2]
-    rw [bv64_shl, Nextelement.shift_amount (s : Int) (by omega) (by omega)]
-    simp only [hstep, h0, ite_true]
-    rfl
-  · simp (config := {decide := true}) only [h0, decide_false, Val.of_bool, Vfalse, typeof, cop, ite_false]
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hx, typeof, cop, cast_int_long_ir (a := 0) ⟨by decide, by decide⟩,
+      bv64_eq]
+    by_cases hz : bv64 X = bv64 (lr 0)
+    · simp only [hz, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_break
+      rw [bv64_lr0] at hz
+      have hB := tz_done hinv hz
+      subst hB
+      exact hQ le' hb ho
+    · simp only [hz, decide_false, Bool.not_false, ite_true]
+      apply wp_skip
+      rw [bv64_lr0] at hz
+      obtain ⟨hcB, hinv'⟩ := tz_step hinv hz
+      wp_step; wp_step; wp_step
+      apply wp_set_eval
+      simp only [Exec.evalExpr, hx, typeof, sem_sub_l1, sem_and_ll]
+      wp_step; wp_step
+      apply wp_set_eval
+      simp only [Exec.evalExpr, temps_gso _ _ (Ne.symm nxb), hb, typeof, cop, ir_sub]
+      refine ⟨B - 1 - c, by omega, by simp, rfl, rfl,
+        Int64.and X (Lib.Integers.Int64.sub X (lr 1)), B - 1, rfl, ?_, ?_, ?_, ?_⟩
+      · rw [temps_gso _ _ nxb, temps_gss]
+      · rw [temps_gss]; congr 3; omega
+      · rw [bv64_and, bv64_sub, bv64_lr1]; exact hinv'
+      · intro z h1 h2
+        rw [temps_gso _ _ h2, temps_gso _ _ h1]; exact ho z h1 h2
+  · rintro k t e' le' m' hJ
     apply wp_skip
-    exact hQ X B le (by simp only [hstep, h0, ite_false]) hx hb fun _ _ _ => rfl
+    simpa using hJ
 
-/-- The first step, `if ((x & K32) == 0) { b = 32; x <<= 32; }`, from `b = 0`. -/
-theorem wp_cstep0 {f : function} {Q : Post} {le : temp_env} {m : mem}
-    {X : Lib.Integers.int64} (hx : PTree.get id.x le = some (.Vlong X))
-    (hb : PTree.get id.b le = some (.Vint (ir 0)))
-    (hQ : ∀ X' B' le', (bv64 X', B') = hstep K32 32 (bv64 X, 0) →
-      PTree.get id.x le' = some (.Vlong X') → PTree.get id.b le' = some (.Vint (ir B')) →
-      (∀ y, y ≠ id.x → y ≠ id.b → PTree.get y le' = PTree.get y le) →
-      Q.normal E0 empty_env le' m) :
-    Wp xi ge f (sk (.Sifthenelse (hiZero 18446744069414584320)
-      (.Ssequence (sk (.Sset id.b (ci 32 tint)))
-        (sk (.Sset id.x (.Ebinop .Oshl (tul id.x) (ci 32 tint) tulong))))
-      .Sskip)) Q empty_env le m := by
-  wp_step; wp_step
-  apply wp_if_eval
-  rw [eval_hiZero hx]
-  by_cases h0 : bv64 X &&& K32 = 0
-  · simp (config := {decide := true}) only [h0, decide_true, Val.of_bool, Vtrue, typeof, cop, ite_true]
-    wp_step; wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr]
-    wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, temps_gso _ _ (show id.x ≠ id.b by decide), hx, typeof, cop]
-    have hw' : (bv32 Lib.Integers.Int64.iwordsize').toNat = 64 := by decide
-    rw [if_pos (by simp only [bv32_ltu, hw', decide_eq_true_eq,
-      toNat_ir (a := (32 : Int)) (by omega) (by omega)]; omega)]
-    refine hQ _ 32 _ ?_ (temps_gss _ _ _)
-      (by rw [temps_gso _ _ (by decide), temps_gss]; rfl) fun y h1 h2 => by
-        rw [temps_gso _ _ h1, temps_gso _ _ h2]
-    rw [bv64_shl, Nextelement.shift_amount 32 (by omega) (by omega)]
-    simp only [hstep, h0, ite_true]
-    rfl
-  · simp (config := {decide := true}) only [h0, decide_false, Val.of_bool, Vfalse, typeof, cop, ite_false]
-    apply wp_skip
-    exact hQ X 0 le (by simp only [hstep, h0, ite_false]) hx hb fun _ _ _ => rfl
-
-/-- The last step, `if ((x & K1) == 0) b += 1;`. -/
-theorem wp_cstepLast {f : function} {Q : Post} {le : temp_env} {m : mem}
-    {X : Lib.Integers.int64} {B : Nat} (hx : PTree.get id.x le = some (.Vlong X))
-    (hb : PTree.get id.b le = some (.Vint (ir B)))
-    (hQ : ∀ le', PTree.get id.b le' = some (.Vint (ir (hstep K1 1 (bv64 X, B)).2)) →
-      (∀ y, y ≠ id.b → PTree.get y le' = PTree.get y le) →
-      Q.normal E0 empty_env le' m) :
-    Wp xi ge f (sk (.Sifthenelse (hiZero 9223372036854775808)
-      (sk (.Sset id.b (.Ebinop .Oadd (tv id.b) (ci 1 tint) tint))) .Sskip)) Q empty_env le m := by
-  wp_step; wp_step
-  apply wp_if_eval
-  rw [eval_hiZero hx]
-  by_cases h0 : bv64 X &&& K1 = 0
-  · simp (config := {decide := true}) only [h0, decide_true, Val.of_bool, Vtrue, typeof, cop, ite_true]
-    wp_step; wp_step
-    apply wp_set_eval
-    simp only [Exec.evalExpr, hb, typeof, cop, ir_add]
-    refine hQ _ (by rw [temps_gss]; simp only [hstep, h0, ite_true]; push_cast; rfl)
-      fun y h1 => by rw [temps_gso _ _ h1]
-  · simp (config := {decide := true}) only [h0, decide_false, Val.of_bool, Vfalse, typeof, cop, ite_false]
-    apply wp_skip
-    exact hQ le (by simp only [hstep, h0, ite_false]; exact hb) fun _ _ => rfl
-
-/-- `clz`: `b` becomes the first element of the nonzero word in `setwd`. -/
-theorem wp_clz {f : function} {Q : Post} {le : temp_env} {m : mem} {Y : Lib.Integers.int64}
-    (hY : PTree.get id.setwd le = some (.Vlong Y))
-    (hQ : ∀ le', PTree.get id.b le' = some (.Vint (ir (clzOf (bv64 Y)))) →
+/-- `low`: `b` becomes the last element `c` of the nonzero word in `setwd`, then `rest`. -/
+theorem wp_low {f : function} {Q : Post} {le : temp_env} {m : mem} {Y : Lib.Integers.int64}
+    {c : Nat} (hY : PTree.get id.setwd le = some (.Vlong Y)) (hc : IsLast (bv64 Y) c)
+    (hQ : ∀ le', PTree.get id.b le' = some (.Vint (ir (c : Int))) →
       (∀ y, y ≠ id.x → y ≠ id.b → PTree.get y le' = PTree.get y le) →
       Wp xi ge f rest Q empty_env le' m) :
-    Wp xi ge f clz Q empty_env le m := by
+    Wp xi ge f low Q empty_env le m := by
   wp_step; wp_step; wp_step
   apply wp_set_eval
-  simp only [Exec.evalExpr, hY]
+  simp only [Exec.evalExpr, hY, typeof, sem_sub_0l, sem_and_ll, sem_sub_l1]
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr]
-  let le0 := PTree.set id.b (.Vint (ir 0)) (PTree.set id.x (.Vlong Y) le)
+  let X0 := Lib.Integers.Int64.sub (Int64.and Y (Lib.Integers.Int64.sub (lr 0) Y)) (lr 1)
+  let le0 := PTree.set id.b (.Vint (ir 63)) (PTree.set id.x (.Vlong X0) le)
   have ho0 : ∀ y, y ≠ id.x → y ≠ id.b → PTree.get y le0 = PTree.get y le := fun y h1 h2 => by
     simp only [le0]; rw [temps_gso _ _ h2, temps_gso _ _ h1]
+  have hinv : TzInv (bv64 X0) c 63 := by
+    have := tz_start hc
+    simp only [X0, bv64_sub, bv64_and, bv64_lr0, bv64_lr1]
+    exact this
   apply wp_seq; simp only [seqPost, Post.after]
-  refine wp_cstep0 (le := le0) (X := Y) (by simp only [le0]; rw [temps_gso _ _ (by decide), temps_gss])
-    (temps_gss _ _ _) ?_
-  intro X1 B1 le1 h1 hx1 hb1 ho1
-  apply wp_seq; simp only [seqPost, Post.after, E0_append]
-  refine wp_cstep 18446462598732840960 16 hx1 hb1 (by decide) ?_
-  intro X2 B2 le2 h2 hx2 hb2 ho2
-  apply wp_seq; simp only [seqPost, Post.after, E0_append]
-  refine wp_cstep 18374686479671623680 8 hx2 hb2 (by decide) ?_
-  intro X3 B3 le3 h3 hx3 hb3 ho3
-  apply wp_seq; simp only [seqPost, Post.after, E0_append]
-  refine wp_cstep 17293822569102704640 4 hx3 hb3 (by decide) ?_
-  intro X4 B4 le4 h4 hx4 hb4 ho4
-  apply wp_seq; simp only [seqPost, Post.after, E0_append]
-  refine wp_cstep 13835058055282163712 2 hx4 hb4 (by decide) ?_
-  intro X5 B5 le5 h5 hx5 hb5 ho5
-  apply wp_seq; simp only [seqPost, Post.after, E0_append]
-  refine wp_cstepLast hx5 hb5 ?_
-  intro le6 hb6 ho6
-  apply hQ le6
-  · rw [hb6]
-    have : clzRun (bv64 Y) = hstep K1 1 (bv64 X5, B5) := by
-      simp only [clzRun, K16, K8, K4, K2]; rw [← h1, ← h2, ← h3, ← h4, ← h5]
-    rw [clzOf, this]
-  · intro y hy1 hy2
-    rw [ho6 y hy2, ho5 y hy1 hy2, ho4 y hy1 hy2, ho3 y hy1 hy2, ho2 y hy1 hy2, ho1 y hy1 hy2,
-      ho0 y hy1 hy2]
+  refine wp_tzLoop (le := le0) (X := X0) (B := 63)
+    (by simp only [le0]; rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) hinv ?_
+  intro le1 hb1 ho1
+  refine hQ le1 hb1 fun y h1 h2 => by rw [ho1 y h1 h2, ho0 y h1 h2]
 
 end NautyVerified.Proofs.Isautom

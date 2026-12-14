@@ -93,15 +93,10 @@ isautom(graph *g, int *perm, boolean digraph, int m, int n)
         {
             while (setwd)
             {
-                x = setwd;
-                b = 0;
-                if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
-                if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
-                if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
-                if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
-                if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
-                if ((x & 0x8000000000000000UL) == 0) b += 1;
-                setwd &= BITMASK(b);
+                x = (setwd & (0 - setwd)) - 1;
+                b = 63;
+                while (x != 0) { x &= x - 1; --b; }
+                setwd &= setwd - 1;
                 posp = perm[TIMESWORDSIZE(w) + b];
                 if (!ISELEMENT(pgp,posp)) return FALSE;
             }
