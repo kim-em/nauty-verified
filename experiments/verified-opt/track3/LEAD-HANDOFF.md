@@ -5,6 +5,10 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000. Seventh lead (2026-12-14)
+
+- Started from 3fd6eaad. Coordinator: work sparse first, from a fresh profile of s2 (350e707b); scratch `~/track3-scratch/l7`.
+
 ## 00. Sixth lead (2026-12-14): dense iteration 7 PROVED; sparse refine_sg shelved
 
 - **Dense iteration 7 (TL)** approved by the coordinator: track 2's count-loop shape in t3_refine
@@ -67,6 +71,7 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 | 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | t3_refa 0x40a3c0 (refine slot; grows naugraph's blocks on the first call, then jumps to t3_refine) | passed, 38398 (`check_trust4.log`) | 1.0064 / 1.0155 (`~/track3-scratch/ra/counts-1.json`) |
 | 5 | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | t3_refine T1 (bottom-tested partition and scans); targetcell 0x40a040, isautom 0x40a340, refa 0x40a400 | passed, 38474 (`check_trust5.log`) | 1.147 / 1.129 (`~/track3-scratch/r5/counts-1.json`) |
 | 6 | `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80` | t3_refine CT3 (cellend in count[c+1], start-tested split2, shl bit test) | passed, 39110 (`check_trust6.log`) | 1.133 / 1.120 (`~/track3-scratch/c3/counts-4.json`) |
+| 7 | `a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5` | t3_refine TL (track 2's count-loop shape); targetcell 0x40a080, isautom 0x40a380, refa 0x40a440 | passed, 39183 (`check_trust7.log` 125975, EXIT 125981) | 1.047 / 1.049 (`~/track3-scratch/dn/counts-final.json`) |
 
 - Iterations 2 and 3 were accepted by the coordinator, and iteration 2 is in the benchmark.
 - Iteration 4's check_trust passed (38398 constants, standard axioms) and was reported to the coordinator, who benchmarks 3 and 4 together. **First action now:** land iteration 5 (§4).
