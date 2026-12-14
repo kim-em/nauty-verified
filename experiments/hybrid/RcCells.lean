@@ -107,3 +107,29 @@ theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
       rw [← hI.pn, ints_cutI]; exact pp
 
 end NautyVerified.Hybrid.RcAsm
+
+namespace NautyVerified.Hybrid.RcAsm
+open NautyVerified.RefineCells (cellEnd mash)
+open NautyVerified.RefineCore (LabOk step trivial nontrivial)
+
+/-- The model's step for `split1 = c`, unfolded: `c` and `split2` are below `n`, the labels are
+    vertices, and the pass on `front2 P c s` gives the next state. -/
+theorem step_some (P : NautyVerified.RefineCore.Par) (c : Nat) (s s' : NautyVerified.RefineCore.St)
+    (h : step P c s = some s') :
+    c < P.n ∧ LabOk P.n s.lab ∧ cellEnd s.ptn P.level (P.n - c) c < P.n ∧
+      (if c = cellEnd s.ptn P.level (P.n - c) c then trivial P c (front2 P c s)
+       else nontrivial P c (cellEnd s.ptn P.level (P.n - c) c) (front2 P c s)) = some s' := by
+  unfold step at h
+  by_cases h1 : c < P.n
+  · rw [if_neg (by simpa using h1)] at h
+    by_cases h2 : LabOk P.n s.lab
+    · rw [if_neg (by simpa using h2)] at h
+      by_cases h3 : cellEnd s.ptn P.level (P.n - c) c < P.n
+      · rw [if_neg (by simpa using h3)] at h
+        dsimp only at h
+        exact ⟨h1, h2, h3, h⟩
+      · rw [if_pos (by simpa using h3)] at h; cases h
+    · rw [if_pos (by simpa using h2)] at h; cases h
+  · rw [if_pos (by simpa using h1)] at h; cases h
+
+end NautyVerified.Hybrid.RcAsm
