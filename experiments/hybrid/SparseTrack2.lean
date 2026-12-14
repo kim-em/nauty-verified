@@ -1,4 +1,5 @@
 import SgBridge
+import BsBridge
 import SparsePrograms
 
 /-!
@@ -9,12 +10,16 @@ This is the counterpart of `Track2.lean` for `sparse-external/sparse-hybrid`.
 `nextelement` symbol, proves those are exactly the dense leaf's instructions
 (`sparseLeafProgram_eq`), and checks the per-instruction addresses of
 `sparseLeafLayout` against the ELF. `SgPrograms.lean` decodes `refine_sg_pure`
-(`asm/refine_sg.S`) from the same ELF and checks `linkedSgLayout`.
+(`asm/refine_sg.S`) from the same ELF and checks `linkedSgLayout`, and `BsPrograms.lean`
+decodes `bestcell_sg_core` (`asm/bestcell_sg_core.S`) and checks `linkedBsLayout`.
 
 The theorem has no hypotheses. That the linked bytes of `asm/refine_sg.S` realize
 `RefineSg.spec` is `sg_realizes` (SgBridge, from the Kraken proof `SgRealize.sg_realize`
-and `SgAsm.sg_native`). That the sparse C proof records each call of `refine_sg_pure` with
-`RefineSg.Cert` is `sgRegistered` (its registry entry in `Logic.recordedFunctions`).
+and `SgAsm.sg_native`), and that those of `asm/bestcell_sg_core.S` realize
+`BestcellSgCore.spec` is `Abi.bs_realizes'` (BsBridge, from `BsRealize.bs_realize` and
+`BsAsm.bs_native`). That the sparse C proof records each call of `refine_sg_pure` with
+`RefineSg.Cert` and each call of `bestcell_sg_core` with `BestcellSgCore.Cert` is
+`sgRegistered` (their registry entries in `Logic.recordedFunctions`).
 -/
 
 namespace NautyVerified.Hybrid.Sparse
@@ -25,6 +30,7 @@ open NautyVerified.Statement Hex.GraphIso Foundation.Numbers.Rocq.Coq
 /-! The artifact: the leaf at its checked address in the sparse linked ELF. -/
 local instance : Kraken.WellFormedLayout KrakenPilot.leaf := sparseLeafLayout
 local instance : Kraken.WellFormedLayout sgProgram := linkedSgLayout
+local instance : Kraken.WellFormedLayout bsProgram := linkedBsLayout
 
 local instance sparseSentinelFree : SentinelFree where
   outside := by
@@ -96,11 +102,12 @@ theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
   intro se vs m t v m' h
   change (if leafName = leafName ∧ leafSignature = leafSignature then FrameExternal
     else if leafName = sgName ∧ leafSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if leafName = bcsgName ∧ leafSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 
 /-- The complete track-2 sparse statement: compilation, whole-program output, and the
-    native realization of every call to the two replaced routines. -/
+    native realization of every call to the three replaced routines. -/
 theorem sparsenauty_track2 :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
@@ -117,10 +124,16 @@ theorem sparsenauty_track2 :
       rs .PC = Genv.symbol_address targetEnv Source.sparse.id.refine_sg_pure Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = sgExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ Eventually (step1 sgExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
+        tr = E0 ∧ Eventually (step1 sgExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.sparse.id.bestcell_sg_core Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.bsExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.bsExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     sparsenauty_track2_correct G hn hmax hk hins runs input,
    fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call,
-   fun p _ _ _ _ _ pc step s entry call => sg_bridge sg_realizes p pc step s entry call⟩
+   fun p _ _ _ _ _ pc step s entry call => sg_bridge sg_realizes p pc step s entry call,
+   fun p _ _ _ _ _ pc step s entry call => Abi.bs_bridge p pc step s entry call⟩
 
 end NautyVerified.Hybrid.Sparse

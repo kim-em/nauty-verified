@@ -3,6 +3,7 @@ import NautyVerified.Proofs.RefineCells.Spec
 import NautyVerified.Source.Sparse
 import NautyVerified.Proofs.Sparse.RefineSg.Spec
 import NautyVerified.Proofs.RefineTrivial.Spec
+import NautyVerified.Proofs.Sparse.BestcellSgCore.Spec
 import NautyVerified.Proofs.BestcellCore.Spec
 
 /-!
@@ -21,7 +22,9 @@ produce the certificate from its specification. The registry holds naugraph.c's
 `refine_cells`, with `RefineCells.Cert` (its footprint semantics, up to the
 contents of memory) as the certificate, nausparse.c's `refine_sg_pure`, with
 `Sparse.RefineSg.Cert`, naugraph.c's `refine_trivial`, with
-`RefineTrivial.Cert`, and naugraph.c's `bestcell_core`, with `BestcellCore.Cert`. For every other function the obligation is discharged by
+`RefineTrivial.Cert`, naugraph.c's `bestcell_core`, with `BestcellCore.Cert`, and
+nausparse.c's `bestcell_sg_core`, with `Sparse.BestcellSgCore.Cert`. For every other
+function the obligation is discharged by
 default, from its parameter names.
 -/
 
@@ -37,7 +40,7 @@ structure RecordedFunction where
   cert : genv → List val → mem → val → mem → Prop
 
 /-- The recorded functions, besides `nextelement`: `refine_cells`, `refine_sg_pure`,
-`refine_trivial` and `bestcell_core`. -/
+`refine_trivial`, `bestcell_core` and `bestcell_sg_core`. -/
 def recordedFunctions : List RecordedFunction :=
   [{ fn := Source.dense.fn.refine_cells
      cert := fun ge args m v m' =>
@@ -50,7 +53,10 @@ def recordedFunctions : List RecordedFunction :=
        RefineTrivial.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
    { fn := Source.dense.fn.bestcell_core
      cert := fun ge args m v m' =>
-       BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
+       BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
+   { fn := Source.sparse.fn.bestcell_sg_core
+     cert := fun ge args m v m' =>
+       Sparse.BestcellSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
 
 /-- Not a recorded function. -/
 def Unrecorded (f : function) : Prop := ∀ R ∈ recordedFunctions, R.fn ≠ f

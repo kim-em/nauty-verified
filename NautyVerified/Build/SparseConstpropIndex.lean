@@ -4,6 +4,7 @@ import NautyVerified.Build.SparseConstprop.Addpermutation
 import NautyVerified.Build.SparseConstprop.AdjacenciesSg
 import NautyVerified.Build.SparseConstprop.AllocError
 import NautyVerified.Build.SparseConstprop.AresameSg
+import NautyVerified.Build.SparseConstprop.BestcellSgCore
 import NautyVerified.Build.SparseConstprop.Breakout
 import NautyVerified.Build.SparseConstprop.CheapautomSg
 import NautyVerified.Build.SparseConstprop.CleanupSg

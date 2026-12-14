@@ -23,9 +23,9 @@ def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 130
 /-- `nv_outbuf`'s block in the dense program. -/
 def denseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 39
 /-- `nv_syswrite`'s block in the sparse program. -/
-def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 357
+def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 31
 /-- `nv_outbuf`'s block in the sparse program. -/
-def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 283
+def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 156
 end OutBlock
 
 kernel_rfl dense_find_sw :

@@ -3179,6 +3179,108 @@ candidate_source = cells_list_chexit
 sparse_candidate_source = sparse_pure_chexit_source
 
 
+# Track 2: bestcell_sg's counting body is bestcell_sg_core, which takes the struct nv_bcsg (the
+# interface of asm/bestcell_sg_core.S) through the static nv_bcsg_arg.
+BCSG_OLD_HEAD = """static int
+bestcell_sg(graph *g, int *lab, int *ptn, int level,
+                                          int tc_level, int m, int n)
+{
+    int nnt;
+    int *d,*e;
+    int i,k,di;
+    int *work1b,*stack;
+    int hitcells,h;
+    int maxcnt;
+    size_t *v,vi,j;
+
+    SG_VDE(g,v,d,e);
+
+"""
+
+BCSG_OLD_ALLOC_END = """#endif
+    work1b = work1 + (n/2);
+"""
+
+BCSG_STRUCT = """/* The state of bestcell_sg's count (bestcell_sg_core). bestcell_sg_core reaches every
+   array it reads or writes through the struct; e has elen entries (nv_sg_e0 and 1 for a
+   graph without edges, so that every region is nonempty). */
+struct nv_bcsg {
+    size_t *v;                /* 0 */
+    int *d,*e,*lab,*ptn;      /* 8 16 24 32 */
+    int *w1,*w2,*w3,*w4;      /* 40 48 56 64: work1 to work4 */
+    size_t elen;              /* 72 */
+    int level,n;              /* 80 84 */
+};
+static struct nv_bcsg nv_bcsg_arg;
+long bestcell_sg_core(struct nv_bcsg *a);
+
+"""
+
+BCSG_NEW_HEAD = """static int
+bestcell_sg(graph *g, int *lab, int *ptn, int level,
+                                          int tc_level, int m, int n)
+{
+    int *d,*e;
+    size_t *v;
+
+    SG_VDE(g,v,d,e);
+
+"""
+
+BCSG_NEW_ALLOC_END = """#endif
+
+    nv_bcsg_arg.v = v; nv_bcsg_arg.d = d; nv_bcsg_arg.e = e;
+    nv_bcsg_arg.lab = lab; nv_bcsg_arg.ptn = ptn;
+    nv_bcsg_arg.w1 = work1; nv_bcsg_arg.w2 = work2; nv_bcsg_arg.w3 = work3; nv_bcsg_arg.w4 = work4;
+    nv_bcsg_arg.elen = ((sparsegraph*)g)->nde;
+    nv_bcsg_arg.level = level; nv_bcsg_arg.n = n;
+    if (nv_bcsg_arg.elen == 0) { nv_bcsg_arg.e = nv_sg_e0; nv_bcsg_arg.elen = 1; }
+    return (int)bestcell_sg_core(&nv_bcsg_arg);
+}
+
+long
+bestcell_sg_core(struct nv_bcsg *a)
+{
+    int nnt;
+    int *d,*e,*lab,*ptn,*work1,*work2,*work3,*work4;
+    int i,k,di,level,n;
+    int *work1b,*stack;
+    int maxcnt;
+    size_t *v,vi,j;
+
+    v = a->v; d = a->d; e = a->e; lab = a->lab; ptn = a->ptn;
+    work1 = a->w1; work2 = a->w2; work3 = a->w3; work4 = a->w4;
+    level = a->level; n = a->n;
+    work1b = work1 + (n/2);
+"""
+
+
+def sparse_bcsg_source(original):
+    """purechexit with bestcell_sg's body after its four DYNALLOC1s outlined into
+    bestcell_sg_core, which takes `struct nv_bcsg *` (the interface of asm/bestcell_sg_core.S)
+    through the static nv_bcsg_arg. bestcell_sg keeps SG_VDE and the DYNALLOC1s, stores the
+    fields (e = nv_sg_e0 and elen = 1 for a graph without edges, as for nv_sg_arg) and returns
+    bestcell_sg_core's result. bestcell_sg_core loads the fields into locals (work1 to work4
+    shadow the statics, so START, SIZE, NNTCELL, HITS and COUNT keep their meaning) and runs
+    the old body, still calling the static bestcell_sg_count. No array is cleared: the work
+    arrays hold ints up to their capacities (WorkInts, HitsOk). This is c/opt/nausparse.c on
+    opt/track2."""
+    text = sparse_pure_chexit_source(original)
+    a = text.index(BCSG_OLD_HEAD)
+    b = text.index(BCSG_OLD_ALLOC_END, a)
+    alloc = text[a + len(BCSG_OLD_HEAD):b]
+    fwd = "static int\nbestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stack, int *sz);\n\n"
+    text = replace_once(text, fwd, fwd + BCSG_STRUCT)
+    a = text.index(BCSG_OLD_HEAD)
+    b = text.index(BCSG_OLD_ALLOC_END, a)
+    text = text[:a] + BCSG_NEW_HEAD + alloc + BCSG_NEW_ALLOC_END + text[b + len(BCSG_OLD_ALLOC_END):]
+    return text
+
+
+SPARSE_CANDIDATES["bcsg"] = sparse_bcsg_source
+sparse_candidate_source = sparse_bcsg_source
+
+
 # Track 2: bestcell's body is bestcell_core, which takes the struct nv_bc (the interface of
 # asm/bestcell_core.S) through the static nv_bc_arg, a third member of the union nv_arg.
 BC_STRUCT = """/* The state of bestcell's cell scan (bestcell_core). bestcell_core reaches every array it
