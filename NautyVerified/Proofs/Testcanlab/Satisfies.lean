@@ -132,7 +132,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         PTree.get k le1 = PTree.get k (entryTemps bg gofs bc cofs bl lofs bs so M n) := ho1
     -- `DYNALLOC1(set, workset, workset_sz, m)`
     wp_step
-    refine Alloc.wp_dynalloc1L (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1 hLS1
+    refine Alloc.wp_dynalloc1LongsOk (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1 hLS1
       (fun _ _ => by
         simp only [Exec.evalExpr]
         rw [hT1 _ (by decide) (by decide)]

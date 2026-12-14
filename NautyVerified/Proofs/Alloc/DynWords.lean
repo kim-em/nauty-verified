@@ -86,7 +86,7 @@ theorem wp_dynalloc1I {e : env} {f : function} {Q : Post} {le : temp_env} {m : m
     (fun _ _ _ hz hm => IntsOk.zeros hz hm) hx hty hn hcn hQ hnil
 
 /-- `wp_dynalloc1P` for `LongsOk`. -/
-theorem wp_dynalloc1L {e : env} {f : function} {Q : Post} {le : temp_env} {m : mem}
+theorem wp_dynalloc1LongsOk {e : env} {f : function} {Q : Post} {le : temp_env} {m : mem}
     {gs gp t1 t2 msg : Common.AST.ident} {elt : Cfrontend.Ctypes.type} {msgLen : Int}
     {bs bp b : block} {cap n : Nat}
     (hgs : Genv.find_symbol ge.genv_genv gs = some bs)

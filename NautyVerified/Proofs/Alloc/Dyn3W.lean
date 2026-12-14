@@ -97,7 +97,7 @@ theorem wp_dyn3W {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : sta
     · rw [show capB = 0 by omega]; exact IntsOk.zero _ _
   -- workset
   wp_step
-  refine wp_dynalloc1L (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1 hLS1
+  refine wp_dynalloc1LongsOk (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1 hLS1
     (fun _ _ => by simp only [Exec.evalExpr]; rw [ho1 _ hm1.1 hm1.2]; exact hxm) rfl hM (by omega) ?_
   intro le2 m2 capS' bS' hDS2 hcS huS hbS' hLS2 hgS ho2
   have hP'v : 0 < capP' → Mem.valid_block m1 bP' := fun hc => Malloced.valid (hDP1.mal hc)
