@@ -1,5 +1,40 @@
 # Track 2 lead handoff
 
+## State (eighth lead): check29a (static link) and check29 (sparse bitmap sort) passed
+
+- **check29a** (opt/track2 15510c9e, log `.lake/t2-check29a.log`: axioms lines 341382/341388, trust 341393, EXIT 341415;
+  committed 314a9da2): both hybrid ELFs are static and freestanding with track 1 G1's `c/harness/start.S` (4a9d775e…)
+  and `nv_rt.c` (9ba84c3b…), byte-identical to opt/track1 38e4a8fd. Dense `34daf98b…`, sparse `124df858…`.
+  - Tooling (main-approved): link.py `static_link` (G1 flags, sha check of the runtime, `nm -u` empty, no
+    INTERP/TLS/DYNAMIC, runtime defines everything the program objects and linked libcompcert members need,
+    `{kind}-static.json` receipt); check.sh repeats the guards, runs dense and sparse fixtures (exit 0, empty stderr,
+    scratch `$out/fixtures-tmp`), gates zero.py/ZeroDecode behind HYBRID_ROUTE_A (it expects malloc@plt; route A is
+    dynamic-only); replay.py requires exit 0 and empty stderr. Only libcompcert member linked: i64_dtou.o (no refs).
+  - E6 negative test on the static ELF: `.lake/t2-cl/L8/neg/` (table in TRUST.md).
+  - Wall (P1 wallcmp.py, 7 rounds): sparse 1.031/1.126 vs check27a, dense 1.014/1.058 vs check28; cycles ~flat.
+- **check29** (opt/track2-bm 0eddecab, log `.lake/t2-check29.log` (copy of opt-track2-bm/.lake/t2-cl/B4/c29.log):
+  axioms 267759/267760, fixtures 267763, trust 342012 (982093 constants), EXIT 342034; TRUST/SHA256SUMS 517d788f;
+  opt/track2 fast-forwarded to 517d788f). Sparse `42a4ad84…`, dense unchanged.
+  - `struct nv_sg` gains `long bm[64]` at 480 (size 992; also in c_source.py SG_STRUCT). Spec cee50f27: struct region
+    `[148, 992)`, `decode` requires bm = 0, `encode` passes bm through. C: `SgZero` 4th conjunct of `SgArgOk`
+    (Proofs/Sparse/Refine/Wide.lean), SgPerm 992, MemOk.bm (B1, 323db45c..3e5f1691).
+  - asm a835c147: `.Lsort` dispatches `cmpl $8; jge .Lbm`; `.Lbm` (933-984) bitmap sort over a 64-word window, each word
+    zeroed as read, else `.Lshell` (207). Proof: SgBm*.lean (B3: `part_bm : BmPart`, `hits_facts` = distinct + range
+    from the vm1 marks), SgSort `part_sort` (B4), +3 renumbering of instructions >= 205.
+  - Gate (B0, `.lake/t2-cl/B0/r/`): zero discipline (i) (Dom requires bm = 0) fastest: vs (ii) C zeroing 1.002/1.006,
+    vs (iii) asm zeroing window 1.001/1.002.
+  - Counts of check29 sparse: vs check29a cycles 1.095/1.042, vs check27a cycles 1.100/1.086, wall 1.103/1.162.
+  - TRUST: bm zero at exit stated; BMI1/BMI2 required (tzcnt, shlx; host `bmi1 bmi2`); E5 names tzcnt/shlx (SDE tests
+    test_tzcnt.S/test_shlx.S at the pin; cmov and `or` to memory were already used).
+- Pitfalls: fixpins misses facts written `(globalenv sparse.locals)` (Proofs/IO/WriteLink.lean) and rewrites the dense
+  half of IOBlocks.lean wrongly; Kraken `leaq -1(...)` leaves `BitVec.ofInt 64 (Int64.toInt (-1))`, rewrite with
+  `add_m1` (SgBmBits) before the next ALU step or the kernel hits deep recursion; check.sh must not be edited while it
+  runs (bash reads it incrementally).
+- Worktrees: opt-track2-bm (merged; remove when main agrees). c28m and int removed. Lead notes `.lake/t2-cl/L8/notes.txt`.
+- Next candidates (from P1's profile, `.lake/t2-cl/P1/`): dense refine_core vs gcc (1365 vs 815 Mcycles, cause
+  unknown), refine_trivial 4273, isautom_core 2062; sparse bestcell_sg_core 743, nv_put_ints 584. Re-profile on the
+  static ELFs first.
+
 ## State (seventh lead): check28 passed (dense `refine_core` in asm, route B)
 
 - **check28 passed** on opt/track2-int 482d0501 (clean tree), merged into opt/track2 at 23686a9c;
