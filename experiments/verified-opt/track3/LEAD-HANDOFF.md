@@ -18,6 +18,8 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   - 3b: relaxed lemma by trap + shadow: refine_sg keeps its OLD literal with `.word 6 (.int64 0)` (a trap, never steppable) at each retargeted jcc; `eventually_chunk_shadow` (shadowWalk + labelsAgree, 250-350 lines) transfers runs; `sparse_step_jcc/jmp` step the jcc/exit in the whole program (~100 + ~30 per edge).
   - 4: keep F in order (slices before t3s_free); only refine_sg re-points, plus `sparseSparsenauty` index 13878 (SparsenautyDefs:107, emit from chunk069_off).
   - Work: G generator, A LayoutOpen lemmas (parallel), R refine_sg re-point after G (Prog trap literal, Addr sgA own layout, Base.xfer via sparse_shadow), then NT slice agents (cut NtCntF/NtCntL at index 509; exit L40b25b = sgA 510). Risks to measure: kernel time of the 13.3 KB region decode and of labelsAgree on refine_sg.
+- Coordinator: route M approved as designed; NT A2 (not A4); L0 shape change OK if Final/Statement, Decode.lean, check_trust unchanged; each report must confirm check_trust's sha lines match and list generated files whose shape changed.
+- Agents running (design brief for them `l8/rm-design.txt`): WR5 (it5 leaf, wt-s5, `l8/wr5-lean`); G (3a generator, t3/g + t3/g2 for the NT L0, wt-g, `l8/g-lean`); LA (3b shadow/step lemmas, t3/la, wt-la, `l8/la-lean`); NS (NT A2 slice body proof `Sp/Fn/T3NtCount/`, t3/ns, wt-ns, `l8/ns-lean` = built 3a6f8182 project). Still to do after G: agent R (refine_sg re-point) and the glue.
 
 ## 000. Seventh lead (2026-12-14)
 
