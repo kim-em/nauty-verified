@@ -124,10 +124,6 @@ theorem s_load (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
       exact K.out _ ⟨⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
         hfx.r15⟩, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, rfl, rfl⟩
 
-/-- The set loop's new bitmap after the value `v` (word `w`, bit `r` of `v - base`). -/
-abbrev setB (B : Nat → BitVec 64) (base v : Nat) : Nat → BitVec 64 :=
-  updW B ((v - base) / 64) (B ((v - base) / 64) ||| (1#64 <<< ((v - base) % 64)))
-
 set_option maxHeartbeats 2000000 in
 theorem s_test (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (i : Nat) (Bv : Nat → Int) (s : MachineData) (hs : ST P base W B i Bv s)

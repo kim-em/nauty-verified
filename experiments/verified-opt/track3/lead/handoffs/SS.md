@@ -154,3 +154,62 @@ Idioms found: after a load the next `kstep` names values as `v✝ status✝`: `r
 the `x` abbrev: `simp only [x] at *` first. Avoid `bv_decide` (axiom ofReduceBool).
 For `lo &&& -64`: plan was an ext proof of `x &&& -64#64 = (x >>> 6) <<< 6` (bits by `decide`
 over `Fin 64`), then toNat.
+
+
+## SS3 update (2026-12-14)
+
+Commits on t3/ss (after 9ced5a6d): 579a6eb7 Win, e80d2961 Zs, 4804929e Ss, 9264afe4 ExtPure+Ew,
+4e9b22fe/20583692/d061ec8d Eb, 6ea1af8c Ewn, f3a74f41 Loops, then this handoff (with Ss.lean
+minus `setB`). All files compile without sorry with `ss/lt/mk.sh` (import order: Prog Model Frame
+Small Small2 Inv Mm Win Zs Ss ExtPure Ew Eb Ewn Loops). No bv_decide anywhere: `andq $-64` is
+`and_m64` (an ext proof plus `decide` over `Fin 64`).
+
+Proved (all `[WellFormedLayout siProg]`, Eventually-continuation style, `Hid` continuations):
+- `Win.lean`: `win_spec` (25..31): `SM P P.len lo hi` → `SOld` at 72, or
+  `Win P base W` + `SZ P base W 0 Bv` at 32, with `base = lo - lo % 64` and
+  `W = (hi - base) / 64 + 1`. `old_spec` (72..73): `SOld` → `Old P (addrOf 74 + -23209)`.
+- `Zs.lean`: `z_step` (32..37): `SZ c` → `SZ (c+1) (upd Bv c 0)` at 32, or
+  `SS base W (fun _ => 0#64) 0 Bv'` at 38. `w_addr`: the bitmap address `rsp + 8c - 512`.
+- `Ss.lean`: structure `ST` (= SS + `rdx = w`, `r9 = 1 <<< r`); `s_load` (38..44): `SS` → `ST` at 45;
+  `s_test` (45..46): `ST` → `SOld` at 72 (bit set), or `ST` at 47 + `getLsbD = false`.
+  Also `xs_take_succ`, `xs_take_len`, `nodup_snoc`.
+- `ExtPure.lean`: `top_bit`, `offs_len_mono`, `xs_toArray`, `off_val`, `outL`, `final_arr`
+  (`arrInt (splice X start (outL base W B)) = xv` given Wr at i = 0), `final_extract` (= sortCells).
+- `Ew.lean`: `w_load` (52..58): `SX d i` with `i = |offs B (64 d)|` → `SX` at 68 (empty word) or
+  `SB … d i 64 (B (d-1))` at 59.
+- `Eb.lean`: structure `SC` (state at 65/66, the r10 value as a parameter); `bit_facts`;
+  `b_store` (59..64), `b_shl` (65), `b_next` (66..67: `SB … (i-1) b word'` at 59, or `SX` at 68
+  with `i - 1 = |offs B (64 (d-1))|`).
+- `Ewn.lean`: `wn_step` (68..71): `SX d i` with `i = |offs B (64(d-1))|` → `SX (d-1)` at 52, or
+  `ret` and **`Done P`**, with `Z = splice X start (outL base W B)`.
+- `Loops.lean`: `mm_loop`, `z_loop`, `b_loop` (strong induction on c), `w_loop` (induction on d;
+  from `SX d i` at 52, given `Final` and `i = |offs B (64 d)|`, gives `Done`).
+
+**Blocker: `s_or` (47..51, `orq %r9, -512(%rsp,%rdx,8)`)** WIP is in
+`~/track3-scratch/ss/wip/So-wip.lean`, a complete proof script with `setB`/`setBv`. It elaborates
+with no errors, but the kernel reports `(kernel) deep recursion detected` at the first `sym`. The
+error is in kstep's own term for that read-modify-write: it is still there when both `h_mem`
+proofs are `sorry`, and with `--tstack=262144`, `ulimit -s unlimited` or `maxRecDepth 2000000`.
+Without generalizing the or value (`generalize hnv`), even a `sorry` right after the step hits
+the elaborator's max recursion. The NcRelinkAct idiom (`kstep 1; kstep 0; kstep 0`) does not help.
+The same address in a plain load (`s_test`, `testq`) and in a plain store (`z_step`) is fine, and a
+base-only RMW (`orq %rax,(%rdx)`, T3Refine/NcRelinkAct) is fine. So the suspect is RMW + SIB + disp.
+The lead allows an asm change (message of 2026-12-14). For example, `leaq -512(%rsp,%rdx,8), %rcx`
+(rcx is dead after the shl), then `testq %r9,(%rcx); jne; orq %r9,(%rcx)`. That adds one
+directive, so every `addrOf k` with k ≥ 45 moves by +1, and the jmp displacement changes (lea 8 +
+3 + 3 bytes vs 8 + 8). Rebuild, decoder check, outcheck, randtest, counts vs 9adfdb0e, regenerate
+Prog.lean/L0, then renumber Ss/So/Ew/Eb/Ewn/Win/Loops. These are mechanical edits, but every
+file needs recompiling. Test first that a `(%rcx)` RMW goes through kstep (a 1-instruction probe).
+
+Remaining after s_or:
+1. `s_loop` (induction on len − i, chaining s_load, s_test, s_or; exits SOld / Final + `SX W len`).
+2. Top `t3s_body : P.Ok → Eventually … (Done P ∨ Old P (addrOf 74 + -23209)) ⟨P.t, addrOf 0⟩`:
+   cases len ≤ 1 (small1_spec), = 2 (small2_spec), ≥ 3: big_entry → mm_loop (i = 1 < len) →
+   win_spec → old_spec | z_loop (c = 0, W − 0) → s_loop → old_spec | w_loop (d = W,
+   i = len = |offs B (64W)| by `offs_length`). `Base P` comes from `P.Ok` (fields match).
+3. Spec.lean (plan unchanged, see above).
+Pitfalls: `omega` after `simp [toNat_sub, toNat_ofNat]` with `2^64 - 1 % 2^64` once gave kernel
+deep recursion (use explicit `Nat.mod_eq_of_lt`/`Nat.add_mod_right` rewrites or bv_omega). After
+`kstep` of a shift-by-imm, collapse `ofNat (ofNat x).toNat` with
+`simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]` before rewriting the value. The python
+`str.replace` I used for edits replaces every occurrence (it once duplicated a proof tail).
