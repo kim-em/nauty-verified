@@ -162,4 +162,150 @@ theorem scr_perm {m : mem} {bR : block} (h : ScratchZero m bR) :
     have hs : intOfZ (size_chunk .Mint64) = 8 := rfl
     rw [hs]; push_cast; omega
 
+/-! ## The bytes and their decoding -/
+
+theorem decode_rc {m : mem} {n : Nat} {L : Loc} {bR : block} {ctx : Ctx n}
+    {lab ptn : Array Nat} {active : VSet n} {numcells : Nat} {aw : Nat → Lib.Integers.int64}
+    (hpre : CorePre m L bR ctx lab ptn active numcells aw) :
+    ∃ (ins : List (List byte)) (sE : RefineCore.St) (wsv : Nat → Lib.Integers.int64),
+      Hybrid.Footprint.readAll m (rcLocs n L bR) = some ins ∧
+      RefineCore.decode (L.level : Int) (L.M : Int) (n : Int) (ins.map (·.map RefineCells.byteNat)) =
+        some (parOf n L, sE) ∧
+      ArrayAt m .Mint64 L.bS 0 (fun i => .Vlong (wsv i)) L.capS ∧
+      (∀ i < n, sE.lab i = (lab[i]! : Int)) ∧ (∀ i < n, sE.ptn i = (ptn[i]! : Int)) ∧
+      sE.numcells = numcells ∧
+      (∀ k < L.M, sE.active k = bv64 (aw k)) ∧ (∀ k < L.M, sE.workset k = bv64 (wsv k)) ∧
+      RefineCore.Dom (parOf n L) sE := by
+  have hok := hpre.ok
+  have hm := hpre.mem
+  have hn0 := hok.n0
+  have hnl := hok.nlt
+  have hM1 := hok.M1
+  have hMl := hok.Mlt
+  have hok0 := hpre.stOk
+  have hncl := hpre.ncLe
+  have u0 : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := unsigned_zero'
+  obtain ⟨⟨cv, hcv⟩, ⟨wv, hwv⟩, ⟨sv, hsv⟩, ⟨bv, hbv⟩⟩ := hpre.words
+  obtain ⟨xs, hxs⟩ := scr_read hpre.scratch
+  have r10 : Hybrid.Footprint.readAll m
+      [⟨bR, Ptrofs.repr (ZArith.BinInt.Z.of_nat 88), 328, true, false⟩] = some [xs] :=
+    readAll_cons (by simp) (fun h => by cases h) hxs
+      (by simp only [Hybrid.Footprint.readBytes, Bool.false_eq_true, ite_false]
+          exact Hybrid.Footprint.mapM_byteOf_bytes _) rfl
+  have hP : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+      (fun j => .Vint (bv (n + 2 + j))) n := by
+    rw [pospOfs_base hnl]; exact hbv.upper (k := n + 2) (n := n) (by have := hpre.capB; omega)
+  obtain ⟨i9, r9, e9⟩ := readAll_cons32 (l := ⟨L.bB, pospOfs n, 4 * n, true, false⟩)
+    (x := fun j => bv (n + 2 + j)) rfl rfl hP hn0 r10
+  have hW : ArrayAt m .Mint32 L.bW (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (fun i => .Vint (wv i)) n := by
+    rw [u0]; exact arr_prefix hwv hok.capW
+  obtain ⟨i8, r8, e8⟩ := readAll_cons32 (l := ⟨L.bW, Ptrofs.zero, 4 * n, true, false⟩) rfl rfl hW hn0 r9
+  have hB : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (fun i => .Vint (bv i))
+      (n + 2) := by
+    rw [u0]; exact arr_prefix hbv hok.capB
+  obtain ⟨i7, r7, e7⟩ := readAll_cons32 (l := ⟨L.bB, Ptrofs.zero, 4 * (n + 2), true, false⟩)
+    rfl rfl hB (by omega) r8
+  have hS : ArrayAt m .Mint64 L.bS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs sv) L.M := by
+    rw [u0]; exact arr_prefix hsv hpre.capS
+  obtain ⟨i6, r6, e6⟩ := readAll_cons64 (l := ⟨L.bS, Ptrofs.zero, 8 * L.M, true, true⟩) rfl rfl hS hM1 r7
+  obtain ⟨i5, r5, e5⟩ := readAll_cons64 (l := ⟨L.ba, L.aofs, 8 * L.M, true, true⟩) rfl rfl hm.act hM1 r6
+  obtain ⟨i4, r4, e4⟩ := readAll_cons32 (l := ⟨L.bc, L.cofs, 4 * n, true, false⟩) rfl rfl hcv hn0 r5
+  obtain ⟨i3, r3, e3⟩ := readAll_cons32 (l := ⟨L.bn, L.nofs, 4, true, false⟩) (k := 1)
+    rfl rfl hm.nc (by decide) r4
+  obtain ⟨i2, r2, e2⟩ := readAll_cons32 (l := ⟨L.bp, L.pofs, 4 * n, true, false⟩) rfl rfl hm.ptn hn0 r3
+  obtain ⟨i1, r1, e1⟩ := readAll_cons32 (l := ⟨L.bl, L.lofs, 4 * n, true, false⟩) rfl rfl hm.lab hn0 r2
+  obtain ⟨i0, r0, e0⟩ := readAll_cons64 (l := ⟨L.bg, L.gofs, 8 * L.M * n, false, true⟩) (k := L.M * n)
+    (Nat.mul_assoc _ _ _) rfl hm.graph.arr (Nat.mul_pos hM1 hn0) r1
+  have hps := hok0.ptnSize
+  have hls := hok0.labSize
+  have hlo := hok0.labOk
+  simp only [initSt] at hps hls hlo
+  have hlab : ∀ i < n, RefineCells.intAt (RefineCells.ints
+      (fun i => (bv32 (ir (lab[i]! : Int))).toInt) n) i = (lab[i]! : Int) := fun i hi => by
+    have := hlo i (by omega)
+    rw [Proofs.RefineCells.intAt_ints hi (by rw [toInt_ir ⟨by omega, by omega⟩]; omega),
+      toInt_ir ⟨by omega, by omega⟩]
+  have hptn : ∀ i < n, RefineCells.intAt (RefineCells.ints
+      (fun i => (bv32 (ir (ptn[i]! : Int))).toInt) n) i = (ptn[i]! : Int) := fun i hi => by
+    have := hpre.ptnSmall i hi
+    rw [Proofs.RefineCells.intAt_ints hi (by rw [toInt_ir ⟨by omega, by omega⟩]; omega),
+      toInt_ir ⟨by omega, by omega⟩]
+  have hlast : ptn[n - 1]! ≤ L.level := by
+    have := hok0.ptnEnd; simp only [initSt] at this; rwa [hps] at this
+  let sE : RefineCore.St :=
+    { lab := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (ir (lab[i]! : Int))).toInt) n)
+      ptn := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (ir (ptn[i]! : Int))).toInt) n)
+      count := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (cv i)).toInt) n)
+      active := RefineCells.wordAt (RefineCells.words (fun i => bv64 (aw i)) L.M)
+      workset := RefineCells.wordAt (RefineCells.words (fun i => bv64 (sv i)) L.M)
+      bucket := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (bv i)).toInt) (n + 2))
+      workperm := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (wv i)).toInt) n)
+      posp := RefineCells.intAt (RefineCells.ints (fun i => (bv32 (bv (n + 2 + i))).toInt) n)
+      numcells := RefineCells.intAt
+        (RefineCells.ints (fun _ => (bv32 (ir (numcells : Int))).toInt) 1) 0
+      hint := 0, maxpos := 0, longcode := 0 }
+  refine ⟨[i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, xs], sE, sv, r0, ?_, hsv, ?_⟩
+  · simp only [List.map_cons, List.map_nil, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, RefineCore.decode]
+    simp only [Int.natCast_nonneg, and_self, ↓reduceIte]
+    rfl
+  refine ⟨hlab, hptn, ?_, fun k hk => Proofs.RefineCells.wordAt_words hk,
+    fun k hk => Proofs.RefineCells.wordAt_words hk, ?_⟩
+  · show RefineCells.intAt (RefineCells.ints (fun _ => (bv32 (ir (numcells : Int))).toInt) 1) 0 = _
+    rw [Proofs.RefineCells.intAt_ints (by decide) (by rw [toInt_ir ⟨by omega, by omega⟩]; omega),
+      toInt_ir ⟨by omega, by omega⟩]
+  · refine ⟨hn0, by show n < 1073741824; omega, hok.nM, by show 64 * L.M < 2147483648; omega,
+      ?_, fun i hi => ?_, ?_⟩
+    · show RefineCells.intAt _ (n - 1) ≤ (L.level : Int)
+      rw [hptn (n - 1) (by omega)]; omega
+    · show 0 ≤ RefineCells.intAt _ i ∧ RefineCells.intAt _ i < (n : Int)
+      have hi' : i < n := hi
+      have := hlo i (by show i < lab.size; omega)
+      rw [hlab i hi']; omega
+    · show 0 ≤ RefineCells.intAt (RefineCells.ints (fun _ => (bv32 (ir (numcells : Int))).toInt) 1) 0 ∧
+        RefineCells.intAt (RefineCells.ints (fun _ => (bv32 (ir (numcells : Int))).toInt) 1) 0 + (n : Int)
+          < 2 ^ 31
+      rw [Proofs.RefineCells.intAt_ints (by decide) (by rw [toInt_ir ⟨by omega, by omega⟩]; omega),
+        toInt_ir ⟨by omega, by omega⟩]
+      omega
+
+/-! ## The written regions' permissions -/
+
+theorem writable_rc {m : mem} {n : Nat} {L : Loc} {bR : block} {ctx : Ctx n}
+    {lab ptn : Array Nat} {active : VSet n} {numcells : Nat} {aw : Nat → Lib.Integers.int64}
+    (hpre : CorePre m L bR ctx lab ptn active numcells aw) :
+    ∀ l ∈ rcLocs n L bR, l.writes = true →
+      Mem.range_perm m l.b (Ptrofs.unsigned l.ofs)
+        (ZArith.BinInt.Z.add (Ptrofs.unsigned l.ofs) (ZArith.BinInt.Z.of_nat l.len)) .Cur .Writable := by
+  have hok := hpre.ok
+  have hm := hpre.mem
+  have hn0 := hok.n0
+  have hnl := hok.nlt
+  have hM1 := hok.M1
+  have u0 : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := unsigned_zero'
+  obtain ⟨⟨cv, hcv⟩, ⟨wv, hwv⟩, ⟨sv, hsv⟩, ⟨bv, hbv⟩⟩ := hpre.words
+  have hP : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+      (fun j => .Vint (bv (n + 2 + j))) n := by
+    rw [pospOfs_base hnl]; exact hbv.upper (k := n + 2) (n := n) (by have := hpre.capB; omega)
+  have hW : ArrayAt m .Mint32 L.bW (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (fun i => .Vint (wv i)) n := by
+    rw [u0]; exact arr_prefix hwv hok.capW
+  have hB : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (fun i => .Vint (bv i))
+      (n + 2) := by
+    rw [u0]; exact arr_prefix hbv hok.capB
+  have hS : ArrayAt m .Mint64 L.bS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs sv) L.M := by
+    rw [u0]; exact arr_prefix hsv hpre.capS
+  intro l hl hw
+  simp only [rcLocs, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · cases hw
+  · exact (region32 hm.lab hn0).2.2 rfl
+  · exact (region32 hm.ptn hn0).2.2 rfl
+  · exact (region32 (k := 1) hm.nc (by decide)).2.2 rfl
+  · exact (region32 hcv hn0).2.2 rfl
+  · exact (region64 (wr := true) hm.act hM1).2.2 rfl
+  · exact (region64 (wr := true) hS hM1).2.2 rfl
+  · exact (region32 hB (by omega)).2.2 rfl
+  · exact (region32 hW hn0).2.2 rfl
+  · exact (region32 hP hn0).2.2 rfl
+  · exact scr_perm hpre.scratch
+
 end NautyVerified.Proofs.Refine
