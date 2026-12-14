@@ -1,3 +1,33 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x410c85 flags 5: 450 differing ranges in 0x401013..0x410c85
+   0x401013..0x401014 (1 bytes)
+   0x401092..0x401093 (1 bytes)
+   0x401147..0x401148 (1 bytes)
+   0x40119f..0x4011a0 (1 bytes)
+   0x40128d..0x40128f (2 bytes)
+   0x4012a8..0x4012aa (2 bytes)
+   0x4012b7..0x4012b9 (2 bytes)
+   0x4012d8..0x4012da (2 bytes)
+segment 0x411000..0x4135b0 flags 4: 86 differing ranges in 0x411ca0..0x4135a9
+   0x411ca0..0x411ca3 (3 bytes)
+   0x411ca8..0x411cab (3 bytes)
+   0x411cb0..0x411cb3 (3 bytes)
+   0x411cb8..0x411cbb (3 bytes)
+   0x411cc0..0x411cc3 (3 bytes)
+   0x411cc8..0x411ccb (3 bytes)
+   0x413108..0x413109 (1 bytes)
+   0x413170..0x413171 (1 bytes)
+segment 0x414000..0x4344c0 flags 6: 2 differing ranges in 0x4140c8..0x4140d2
+   0x4140c8..0x4140ca (2 bytes)
+   0x4140d0..0x4140d2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x410c85 flags 5
+new segment 0x411000..0x4135b0 flags 4
+new segment 0x414000..0x4344c0 flags 6
+
 
 Outside F (sparse iteration 2): refine_sg's two `call sortints` rel32s (nausparse.s), now `call t3s_sortints` (0x40d9c0); old bytes from 9adfdb0e, new from 350e707b
    0x40bbdc..0x40bbe0 (call at 0x40bbdb): 20 c4 ff ff -> e0 1d 00 00 (rel -15328 -> +7648, target 0x408000 -> 0x40d9c0)
