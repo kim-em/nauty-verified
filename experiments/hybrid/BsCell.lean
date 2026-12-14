@@ -128,4 +128,120 @@ theorem loop_nb0 (hz6 : z.zmm6 = vx E.A) (hw0 : ∀ c < nnt, s.w3 c = 0) (k : Na
 
 end nb0
 
+/-- The stack loop's registers. -/
+def stR (r2 : Reg64s) (ax dx : UInt64) (hh cnt : Nat) : Reg64s :=
+  { r2 with rax := ax, rdx := dx, rsi := .ofBitVec (BitVec.ofNat 64 hh), rbp := .ofBitVec (BitVec.ofNat 64 cnt) }
+
+section stk
+variable [Kraken.WellFormedLayout bs]
+variable {E : Ctx} (h : E.Ok) (r2 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
+  (s : St) (nnt hc : Nat) (hF : Facts E.P nnt s) (hhc : hc ≤ nnt)
+  (hr9 : r2.r9.toBitVec = E.w3) (hr10 : r2.r10.toBitVec = E.w3 + BitVec.ofNat 64 (4 * (E.P.n / 2)))
+  (hr11 : r2.r11.toBitVec = E.w1 + BitVec.ofNat 64 (4 * (E.P.n / 2)))
+  (hrbx : r2.rbx.toBitVec = BitVec.ofNat 64 hc)
+  (res : (Nat → Int) × Nat)
+  (cont : ∀ (d' : MachineData) (ax dx si : UInt64),
+    d'.regs = { r2 with rax := ax, rdx := dx, rsi := si, rbp := .ofBitVec (BitVec.ofNat 64 res.2) } →
+    d'.zmms = z → d'.df = df → E.Img { s with w3 := res.1 } d'.dmem → KInv E.P nnt hc res.1 hc res.2 →
+    At 175 d' Q)
+include h hF hhc hr9 hr10 hr11 hrbx cont
+
+/-- The stack loop `.Lstk` (164) at entry `hh` with `k` entries left, following `stackPass`. -/
+theorem loop_stk : ∀ k hh (M : Nat → Int) (cnt : Nat) (ax dx : UInt64) (d : MachineData), hh + k = hc → 1 ≤ k →
+    KInv E.P nnt hc M hh cnt → d.regs = stR r2 ax dx hh cnt → d.zmms = z → d.df = df →
+    E.Img { s with w3 := M } d.dmem → stackPass E.P s.w1 k hh (M, cnt) = res → At 164 d Q := by
+  have hn := h.n_lt
+  have ht2 := hF.t2
+  intro k
+  induction k with
+  | zero => intro hh M cnt ax dx d _ hk; omega
+  | succ k ih =>
+    intro hh M cnt ax dx d hk _ hK hd hz hdf himg hres
+    have hh' : hh < hc := by omega
+    have := hK.cnt_le
+    obtain ⟨s0, s1⟩ := hK.stk hh hh'
+    generalize hcd : M (E.P.n / 2 + hh) = c at s0 s1
+    obtain ⟨cn, rfl⟩ := Int.eq_ofNat_of_zero_le s0
+    have hcl : cn < nnt := by omega
+    have hks := h.load_w3 himg (E.P.n / 2 + hh) (by omega)
+    simp only [hcd] at hks
+    rw [ofInt_nat32, ← addr4, ← hr10] at hks
+    have hy := h.load_w3 himg cn (by omega)
+    have hzl := h.load_w1 himg (E.P.n / 2 + cn) (by omega)
+    simp only at hy hzl
+    rw [← addr4, ← hr11] at hzl
+    obtain ⟨b0, b1⟩ := hK.bnd cn hcl
+    obtain ⟨z0, z1⟩ := hF.sz cn hcl
+    refine At.seq (blk_stk d r2.r10.toBitVec E.w3 r2.r11.toBitVec _ _ hh cn (by omega) (by rw [hd] <;> rfl)
+      (by rw [hd]; exact hr9) (by rw [hd] <;> rfl) (by rw [hd] <;> rfl) hks hy hzl) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    rw [← hm1] at himg
+    rw [toInt_ofInt32 _ (by omega) (by omega), toInt_ofInt32 _ (by omega) (by omega)]
+    rw [sp_step, hcd] at hres
+    simp only [Int.toNat_natCast] at hres
+    -- after the count: clear `HITS[c]`, on to the next entry
+    have tail : ∀ (d2 : MachineData) (cnt' : Nat), cnt' ≤ hh + 1 →
+        d2.regs = { d1.regs with rbp := .ofBitVec (BitVec.ofNat 64 cnt') } → d2.zmms = d1.zmms → d2.df = d1.df →
+        d2.dmem = d1.dmem → stackPass E.P s.w1 k (hh + 1) (upd M cn 0, cnt') = res →
+        KInv E.P nnt hc (upd M cn 0) (hh + 1) cnt' → At 170 d2 Q := by
+      intro d2 cnt' hcnt hd2 hz2 hdf2 hm2 hres' hK'
+      rw [← hm2] at himg
+      have himg3 := h.store_w3 himg cn (by omega) 0
+      rw [show (BitVec.ofInt 32 (0 : Int)).toInt = (0#32).toInt by decide] at himg3
+      refine At.seq (blk_stkz d2 E.w3 cn hh hc (by omega) (by omega) (by rw [hd2, hr1, hd]; exact hr9)
+        (by rw [hd2, hr1] <;> rfl) (by rw [hd2, hr1, hd] <;> rfl) (by rw [hd2, hr1, hd]; exact hrbx)
+        (h.mapped_w3 himg cn (by omega))) ?_
+      intro d3 hr3 hz3 hm3 hdf3
+      rw [← hm3] at himg3
+      by_cases hlt : hh + 1 < hc
+      · rw [if_pos hlt]
+        exact ih (hh + 1) _ cnt' _ _ d3 (by omega) (by omega) hK' (by rw [hr3, hd2, hr1, hd] <;> rfl)
+          (by rw [hz3, hz2, hz1, hz]) (by rw [hdf3, hdf2, hdf1, hdf]) himg3 hres'
+      · rw [if_neg hlt]
+        have hk0 : k = 0 := by omega
+        subst hk0
+        simp only [stackPass] at hres'
+        subst hres'
+        exact cont d3 _ _ _ (by rw [hr3, hd2, hr1, hd] <;> rfl) (by rw [hz3, hz2, hz1, hz]) (by rw [hdf3, hdf2, hdf1, hdf])
+          himg3 (by rw [show hh + 1 = hc by omega] at hK'; exact hK')
+    have hK1 := hK.step ht2 hh' (M cn < s.w1 (E.P.n / 2 + cn))
+    simp only [hcd, Int.toNat_natCast] at hK1
+    by_cases hle : s.w1 (E.P.n / 2 + cn) ≤ M cn
+    · rw [if_pos hle]
+      have hnl : ¬ M cn < s.w1 (E.P.n / 2 + cn) := by omega
+      simp only [hnl, if_false, decide_false] at hres hK1
+      exact tail d1 cnt (by have := hK.cnt_le; omega) (by rw [hr1, hd] <;> rfl) rfl rfl rfl hres hK1
+    · rw [if_neg hle]
+      have hl : M cn < s.w1 (E.P.n / 2 + cn) := by omega
+      simp only [hl, if_true, decide_true] at hres hK1
+      refine At.seq (blk_cnt d1 cnt (by omega) (by rw [hr1, hd] <;> rfl)) ?_
+      intro d2 hr2 hz2 hm2 hdf2
+      exact tail d2 (cnt + 1) (by have := hK.cnt_le; omega) (by rw [hr2]) hz2 hdf2 hm2 hres hK1
+
+/-- The stack loop from `.Lstk0` (159). -/
+theorem stk_entry (q : Nat) (hq : q < 2 ^ 31) (M : Nat → Int) (hI : HInv E.P nnt q M hc)
+    (hres : stackPass E.P s.w1 hc 0 (M, 0) = res) (d : MachineData) (hd : d.regs = r2) (hz : d.zmms = z)
+    (hdf : d.df = df) (himg : E.Img { s with w3 := M } d.dmem) : At 159 d Q := by
+  have hn := h.n_lt
+  have ht2 := hF.t2
+  refine At.seq (blk_stk0 d hc (by omega) (by rw [hd]; exact hrbx)) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  rw [← hm1] at himg
+  by_cases h0 : hc = 0
+  · rw [if_pos h0]
+    subst h0
+    simp only [stackPass] at hres
+    subst hres
+    exact cont d1 r2.rax r2.rdx r2.rsi (by rw [hr1, hd]; rfl) (by rw [hz1, hz]) (by rw [hdf1, hdf]) himg
+      (KInv.of_hinv hI hq)
+  · rw [if_neg h0]
+    refine At.seq (blk_stkinit d1) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    rw [← hm2] at himg
+    exact loop_stk h r2 z df Q s nnt hc hF hhc hr9 hr10 hr11 hrbx res cont hc 0 M 0 r2.rax r2.rdx d2 (by omega)
+      (by omega) (KInv.of_hinv hI hq) (by rw [hr2, hr1, hd]; rfl) (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf])
+      himg hres
+
+end stk
+
 end NautyVerified.Hybrid.BsAsm
