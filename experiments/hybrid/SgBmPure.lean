@@ -166,6 +166,26 @@ theorem bmBits_eq (c : Nat) : ∀ f w o y, bmBits c f w o y = (o + (bitsOut c f 
 theorem lt64_of_getLsbD {w : BitVec 64} {j : Nat} (hj : w.getLsbD j) : j < 64 :=
   Nat.lt_of_not_le fun hc => by rw [BitVec.getLsbD_of_ge _ _ hc] at hj; exact absurd hj (by simp)
 
+/-- One step of `bmBits` keeps its fuel invariant: the set bits are at or above `64 - f`. -/
+theorem clear_fuel {w : BitVec 64} {f : Nat} (h0 : w ≠ 0) (hw : ∀ j, w.getLsbD j → 64 - (f + 1) ≤ j) :
+    ∀ j, (w &&& (w - 1)).getLsbD j → 64 - f ≤ j := fun j hj => by
+  have hc := BitVec.getLsbD_true_ctz_of_ne_zero h0
+  rw [getLsbD_clear _ h0] at hj
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hj
+  have h1 := hw j hj.1
+  have h2 := hw _ hc
+  by_cases hlt : j < w.ctz.toNat
+  · rw [BitVec.getLsbD_false_of_lt_ctz hlt] at hj; exact absurd hj.1 (by simp)
+  · omega
+
+/-- With no fuel left, the word is zero. -/
+theorem fuel_zero {w : BitVec 64} (hw : ∀ j, w.getLsbD j → 64 - 0 ≤ j) : w = 0 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  cases hb : w.getLsbD j
+  · simp
+  · have := hw j hb; omega
+
 /-- The set bits of `w` are at or above `64 - f`: `f` steps of `bmBits` suffice. -/
 theorem bitsOut_mem (c : Nat) : ∀ f (w : BitVec 64), (∀ j, w.getLsbD j → 64 - f ≤ j) →
     ∀ v, v ∈ bitsOut c f w ↔ ∃ j, w.getLsbD j ∧ v = ((c + j : Nat) : Int) := by
@@ -402,19 +422,16 @@ theorem length_vals (x : Nat → Int) (len : Nat) : (vals x len).length = len :=
 theorem getElem_vals (x : Nat → Int) (len i : Nat) (h : i < (vals x len).length) :
     (vals x len)[i] = x i := by simp [vals]
 
-/-- The bitmap sort of distinct values in `[base, base + 64 K)`, over `K` words that start
-    zero, writes `shellsort x len` with `len` outputs and leaves the words as they were. -/
-theorem bmSort_eq (x : Nat → Int) (len base K : Nat) (bm : Nat → BitVec 64) (hz : ∀ k < K, bm k = 0)
+/-- The values the words hold after the set phase: a sorted permutation of `x` on `[0, len)`. -/
+theorem wordsOut_perm (x : Nat → Int) (len base K : Nat) (bm : Nat → BitVec 64) (hz : ∀ k < K, bm k = 0)
     (hr : ∀ i < len, (base : Int) ≤ x i ∧ x i < base + 64 * K)
     (hd : ∀ a b, a < b → b < len → x a ≠ x b) :
-    bmSort x len base K bm = (bm, len, shellsort x len) := by
-  unfold bmSort
-  rw [bmWords_eq]
+    (wordsOut base (bmSet x base len 0 bm) K 0).Perm (vals x len) ∧
+      (wordsOut base (bmSet x base len 0 bm) K 0).Pairwise (· < ·) := by
   generalize hb1 : bmSet x base len 0 bm = bm1
   have hset := bmSet_bits x base len 0 bm
-  have hout := bmSet_out x base len 0 bm
-  rw [hb1] at hset hout
-  simp only [Nat.zero_add] at hset hout
+  rw [hb1] at hset
+  simp only [Nat.zero_add] at hset
   generalize hL : wordsOut base bm1 K 0 = L
   have hmem : ∀ v, v ∈ L ↔ v ∈ vals x len := by
     intro v
@@ -435,8 +452,21 @@ theorem bmSort_eq (x : Nat → Int) (len base K : Nat) (bm : Nat → BitVec 64) 
       · omega
   have hsort := wordsOut_sorted base bm1 K 0
   rw [hL] at hsort
-  have hperm : L.Perm (vals x len) :=
-    (List.perm_ext_iff_of_nodup (hsort.imp fun h => Int.ne_of_lt h) (vals_nodup x len hd)).mpr hmem
+  exact ⟨(List.perm_ext_iff_of_nodup (hsort.imp fun h => Int.ne_of_lt h) (vals_nodup x len hd)).mpr hmem, hsort⟩
+
+/-- The bitmap sort of distinct values in `[base, base + 64 K)`, over `K` words that start
+    zero, writes `shellsort x len` with `len` outputs and leaves the words as they were. -/
+theorem bmSort_eq (x : Nat → Int) (len base K : Nat) (bm : Nat → BitVec 64) (hz : ∀ k < K, bm k = 0)
+    (hr : ∀ i < len, (base : Int) ≤ x i ∧ x i < base + 64 * K)
+    (hd : ∀ a b, a < b → b < len → x a ≠ x b) :
+    bmSort x len base K bm = (bm, len, shellsort x len) := by
+  obtain ⟨hperm, hsort⟩ := wordsOut_perm x len base K bm hz hr hd
+  unfold bmSort
+  rw [bmWords_eq]
+  have hout := bmSet_out x base len 0 bm
+  simp only [Nat.zero_add] at hout
+  generalize bmSet x base len 0 bm = bm1 at hperm hsort hout
+  generalize wordsOut base bm1 K 0 = L at hperm hsort
   obtain ⟨sp, ss, so⟩ := shellsort_spec x len
   have heq : L = vals (shellsort x len) len :=
     List.Perm.eq_of_pairwise (fun a b _ _ h1 h2 => Int.le_antisymm h1 h2)
