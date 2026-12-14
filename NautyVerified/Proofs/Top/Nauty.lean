@@ -1,3 +1,4 @@
+import NautyVerified.Proofs.Refine.CoreOk
 import NautyVerified.Proofs.Top.NautyEntry
 import NautyVerified.Proofs.Top.Densenauty
 import NautyVerified.Proofs.Top.NautyFree
