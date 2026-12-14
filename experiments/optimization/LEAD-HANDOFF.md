@@ -24,6 +24,39 @@ Updated by the fifth track-1 lead (L5, second of the gcc era), 2026-12-14. Nothi
   spec counts `worksetOf` (a set), so a repeated member would be counted twice. Proving it would
   need a "lab is a permutation" invariant through the whole search. The pair-test shl part
   alone is about +0.6%. Other ideas measured this round and dropped are in TRACK1.
+- **Next task (approved by main): lab-permutation scoping is done; the measurement is not.**
+  - The fact already exists. HexGraphIso proves `lab` is a permutation of 0..n-1 for every
+    search state (`SearchOk.reach : CellsReach G st.lab`, Nauty/Invariant/Refine.lean:1059;
+    `isPerm_of_cellsReach` :63), and refine permutes within cells (`RefInv.perm`,
+    `refine_refInv`, Spec/Achieved.lean:183, 571-618). Track 1 carries it as `SInv.labSurj`
+    (Proofs/Search/State.lean:355, 577); dispatch `refineSpec` already requires
+    `lab.toList.Perm (List.range n)` (Dispatch/Spec.lean:350) and dispatch `targetcellSpec`
+    has `labSurj` (:386). It is **dropped at Dispatch/Dense.lean:423 (`dense_refineFn`, the
+    trailing `_`) and :381 (`dense_targetcell`)**, so `Refine.refineSpec`
+    (Refine/Satisfies.lean:51) sees only `LabOk`. Sparse already has it. Tracks 3/4's
+    `RefineContract` omits it, but their `SInv`/`PartOk` carry `labSurj` (could be added at
+    Docall.lean:89).
+  - Sites: Perm conjunct in `Refine.refineSpec` and refine1's spec, seeded in
+    `refine_satisfies_of`; pass the `_` at Dense.lean:423; `perm_range_of_surj` at
+    Search/Node/Doref.lean:271 (copy about 8 lines because of imports); carry it in refine's
+    main-loop invariant (Step/LinkLoop, `perm_refineStep`) and give it to `NontrivialPass`.
+    For bestcell: Dense.lean:381 and the targetcell/bestcell pre. Nothing in Statement/ changes.
+  - Estimate: threading 150-250 lines, 0.5-1 day (new Refine/Perm.lean with
+    `perm_refineStep`, `nodup_of_perm`, `cardInter_worksetOf_nodup` generalising
+    `cardInter_pair`). msc's member count proof 500-800 lines, 2-4 days, plus about 200 because
+    msc reads `lab[split1..split2]` mid-pass (needs `cellsPerm` vs the step-start lab,
+    `refInv_nontrivialCell`). Total for msc 3-5 days.
+  - Unlocks: msc (k5: 1.028 / 1.022 vs guard-unr, 5 rounds); dropping `v2 != v1` at refine's
+    pair test (k6); bestcell member-wise split test for cells of size >= 3 (`0 < count < k`).
+  - **Measurement plan** (explore only, `~/track1-scratch/l5/cand.sh NAME dense 3|5
+    opt-track1-trv/.lake/guard-unr UNIT=...`): sources already written in `~/track1-scratch/l5/`:
+    `k6.c` (k5 without the `v2 != v1` guard), `bc1.c`/`bc2.c`/`bc3.c` (bestcell member-wise
+    for non-pair cells of size < 8 / < 4 / any; built from base2.c). Their explore builds were
+    started by L5 at handoff (`opt-track1/.lake/l5/x-{bc1,bc2,bc3,k6}.log`; check EXIT 0 or
+    rebuild, `rm -rf` the x-dir first). Then combine the best bc with k6 and count 5 rounds.
+  - **Go/no-go:** go only if msc + bestcell-member reach about 1.05x dense cycles over
+    guard-unr; otherwise shelve and record. If go: **thread the invariant as its own proved
+    commit first** (check_trust EXIT 0, no C/JSON/ELF change), then the counting changes.
 - Lessons: store-to-load chains through memory (`++bucket[x]` on repeated x) were the biggest
   gcc-era wins (tly 1.13, bcr 1.03); look for more of those first. Branch-free variants and
   loop unswitching lost under gcc. Dense remaining profile: trivial partition 26%

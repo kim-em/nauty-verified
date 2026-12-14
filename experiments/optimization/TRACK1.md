@@ -2651,3 +2651,13 @@ Profile after this round (perf, `-g` build of i2 ≈ all): refine 72% (trivial p
 of the total, nontrivial counts 34%, splits 8%), targetcell 12%, isautom 7%. The
 partition is branch-mispredict bound; the branch-free forms lost. Sparse refine_sg (61%) is
 bound by random loads (`CELLSTART[j]`, `vmark1[k]`).
+
+### Lab is a permutation: already proved, dropped at the dense refine layer
+
+Scoping by L5 (read-only), useful to every track. HexGraphIso proves that `lab` is a permutation of
+0..n-1 in every search state (`SearchOk.reach`, `isPerm_of_cellsReach`), and track 1's search
+invariant carries it (`SInv.labSurj`). Dispatch `refineSpec` and `targetcellSpec` require it,
+but `Dispatch/Dense.lean:423` (`dense_refineFn`) and `:381` (`dense_targetcell`) drop it, so the
+dense `Refine.refineSpec` sees only `LabOk` (entries < n). Sparse already has it. Threading it is
+estimated at 150-250 lines; LEAD-HANDOFF has the sites, the estimate and the measurement plan
+for the changes it unlocks (msc, bestcell member-wise test, no `v2 != v1` guard).
