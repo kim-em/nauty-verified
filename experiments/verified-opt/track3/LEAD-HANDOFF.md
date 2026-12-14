@@ -5,6 +5,28 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 00. Sixth lead (2026-12-14): dense iteration 7 in progress; sparse refine_sg shelved
+
+- **Dense iteration 7 (TL)** approved by the coordinator: track 2's count-loop shape in t3_refine
+  (cmov bmin/bmax, separate pair/window loops, bucket zeroed and tallied only for cells that
+  split; the unsplit path stores bucket[bmin] = cell size so the result is exactly
+  `Model.members`'s and no model or statement changes). Design `lead/iter7-design.md`; asm
+  frozen on `t3/dn` bf427b5b, ELF a105feec (`~/track3-scratch/dn/build5/dense`): outcheck
+  149/149, decoder 0, randtest 3x120 identical, counts vs ef354d36 cycles 1.047 / 1.050,
+  instructions 1.027 / 1.026 (`dn/counts5.json`). Later routines move +0x40 (targetcell 0x40a080,
+  isautom 0x40a380, refa 0x40a440). Agents: D1 (`t3/d1`: L0, Progs, remap, move), D2 (seg_ncCount).
+- **Sparse refine_sg shelved** (coordinator). SQ's findings (`t3/sq` cf1b5151, `~/track3-scratch/sq`):
+  - a jcc cannot be retargeted into F: `gen_chunks.py` merges every chunk a jcc crosses (tried:
+    refine_sg's chunk swallowed all of F); amendment 2a names only call/jmp and is **not** to be
+    widened to jcc (bring any such case to the coordinator). The hot loops (CELLSTART init 5.0%,
+    nontrivial count + HITS zero 18.9%, trivial scan 8.4%) are entered only by jcc (or a jmp on the
+    mark-overflow path); `rel32.txt` lists all 107 rel32s of refine_sg.
+  - usable hot `jmp rel32`s: 0x40bbe5 (`jmp .L899`, trivial split) and 0x40bc01 (`jmp .L921`,
+    nontrivial divide). S1 (trivial split in F, ELF 468bb10a) measured cycles **1.012** / 1.009
+    vs 350e707b; S2 estimated 1.005-1.01. About 3k proof lines each plus new jmp-out/back glue.
+  - C2 re-ranked: its 1.10 was vs gcc and included the bitmap sort (banked in sparse it2); the
+    rest is about **1.04-1.05** whole program for a track-4-size proof.
+
 ## 0. SPARSE state (fifth lead, 2026-12-14; read first)
 
 - **S0 = sparse iteration 0, proved and accepted by the coordinator.** ELF `d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907` (frame `.lake/verified-opt/track3/frames/d00cf1f9/sparse`), check_trust at 42459cd7: `~/track3-scratch/logs/check_trust_s0.log` (alias axioms line 218087, "trust check passed: 65675 constants" 218105, EXIT 0 218111).
