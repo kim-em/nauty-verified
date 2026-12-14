@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.Alloc.Words
 import NautyVerified.Proofs.Refine.TrivFoot
 import NautyVerified.Proofs.Bestcell.Agree
+import NautyVerified.Proofs.Alloc.ByteW
 
 /-!
 # Work arrays across a footprint external
@@ -21,6 +22,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Word
 open NautyVerified.Hybrid.Footprint (Agrees AgreesB InWritten)
 open NautyVerified.RefineCells.CB
+open CompCert4Lean.Lib.Maps
 
 theorem valid_access_agrees {m m' : mem} {ls : List Hybrid.Footprint.Loc} (h : Agrees m ls m')
     {chunk : memory_chunk} {b : block} {o : Z} {p : Common.Memtype.permission}
