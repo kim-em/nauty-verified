@@ -1,0 +1,8 @@
+import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.IsautomCore
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation isautom_core
+
+end NautyVerified.Build.DenseAllocations

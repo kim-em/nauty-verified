@@ -1,18 +1,19 @@
-import NautyVerified.Proofs.Set.Elem
+import NautyVerified.Proofs.Refine.DialectT
 
 /-!
-# `isautom`, factored
+# `isautom_core` and `isautom`, factored
 
-The Clight of `isautom` (c/opt/naugraph.c: each row's setwords walked directly, the
-first element of a word found by halving searches), in named pieces; `body_eq` pins
-it to `dense.body.isautom`.
+The Clight of `isautom_core` (c/opt/naugraph.c: each row's setwords walked directly, the
+first element of a word found by halving searches, bits tested by shifts with `NV_IS`), in
+named pieces; `body_eq` pins it to `dense.body.isautom_core`. `isautom` is the wrapper
+`return (boolean)isautom_core(g,perm,digraph,m,n);` (`wrapper`, `wrapper_eq`).
 -/
 
 namespace NautyVerified.Proofs.Isautom
 
 open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
 open NautyVerified.Source
-open NautyVerified.Proofs.Set (sk pv isElement)
+open NautyVerified.Proofs.Set (sk pv)
 
 namespace id
 abbrev g : Common.AST.ident := dense.id.g
@@ -31,7 +32,9 @@ abbrev w : Common.AST.ident := dense.id.w
 abbrev b : Common.AST.ident := dense.id.b
 abbrev x : Common.AST.ident := dense.id.x
 abbrev setwd : Common.AST.ident := dense.id.setwd
-abbrev bit : Common.AST.ident := dense.id.«naugraph:bit»
+abbrev core : Common.AST.ident := dense.id.isautom_core
+/-- `isautom`'s temporary for `isautom_core`'s result. -/
+abbrev r : Common.AST.ident := idOf 703
 end id
 
 abbrev tv (x : Common.AST.ident) : expr := .Etempvar x tint
@@ -62,7 +65,7 @@ abbrev rest : statement :=
     (.Ssequence
       (sk (.Sset id.posp (permAt (.Ebinop .Oadd (.Ebinop .Oshl (tv id.w) (ci 6 tint) tint)
         (tv id.b) tint))))
-      (sk (.Sifthenelse (.Eunop .Onotbool (isElement id.pgp id.bit (tv id.posp)) tint)
+      (sk (.Sifthenelse (.Eunop .Onotbool (Refine.nvIs id.pgp (tv id.posp)) tint)
         (sk (.Sreturn (some (ci 0 tint)))) .Sskip)))
 
 /-- The first element of `setwd` into `b`, by halving searches on `x`. -/
@@ -132,6 +135,19 @@ abbrev body : statement :=
           (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))))
     (sk (.Sreturn (some (ci 1 tint))))
 
-kernel_rfl body_eq : dense.body.isautom = body
+kernel_rfl body_eq : dense.body.isautom_core = body
+
+/-- `isautom_core`'s type. -/
+abbrev coreTy : Cfrontend.Ctypes.type :=
+  Tfunction [tptr tulong, tptr tint, tint, tint, tint] tlong Common.AST.cc_default
+
+/-- `return (boolean)isautom_core(g,perm,digraph,m,n);` -/
+abbrev wrapper : statement :=
+  .Ssequence
+    (sk (.Scall (some id.r) (.Evar id.core coreTy)
+      [.Etempvar id.g (tptr tulong), .Etempvar id.perm (tptr tint), tv id.digraph, tv id.m, tv id.n]))
+    (.Sreturn (some (.Ecast (.Etempvar id.r tlong) tint)))
+
+kernel_rfl wrapper_eq : dense.body.isautom = wrapper
 
 end NautyVerified.Proofs.Isautom

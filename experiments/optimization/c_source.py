@@ -3259,8 +3259,8 @@ def cells_list_bc(original):
     workset (EMPTYSET), so that every region bestcell_core reads holds plain bytes whatever
     the arrays held (a store-back `workset[i] = workset[i]` would need every word defined,
     which no dense invariant records), and returns bestcell_core's result. bestcell_core loads the fields into locals, runs bestcell's former
-    body and sets bits by shifts (NV_ADD) instead of the bit table. This is c/opt/naugraph.c on
-    opt/track2."""
+    body and sets bits by shifts (NV_ADD) instead of the bit table. cells_list_ia builds on
+    it."""
     text = cells_list_chexit(original)
     text = replace_once(text, "long refine_trivial(struct nv_triv *a);\n\n",
                         "long refine_trivial(struct nv_triv *a);\n\n" + BC_STRUCT)
@@ -3277,3 +3277,68 @@ def cells_list_bc(original):
 
 CANDIDATES["cellsbc"] = cells_list_bc
 candidate_source = cells_list_bc
+
+
+# Track 2: isautom's body is isautom_core (the interface of asm/isautom_core.S), a leaf with
+# isautom's own arguments that tests bits by shifts (NV_IS) instead of reading the bit table.
+IA_NV_OLD = """/* refine_cells reads no global tables: set bits by shifts, POPCOUNT by SWAR
+   (or the popcnt instruction in the gcc stand-in, with -DNV_HWPOP). */
+#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
+#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
+#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
+#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+"""
+
+IA_NV_NEW = """/* refine_cells reads no global tables: set bits by shifts (NV_BIT, NV_ADD, NV_DEL, NV_IS,
+   above isautom_core), POPCOUNT by SWAR (or the popcnt instruction in the gcc stand-in, with
+   -DNV_HWPOP). */
+"""
+
+IA_NV_DEFS = """/* isautom_core, refine_cells, refine_trivial and bestcell_core read no global tables: they
+   set and test bits by shifts. */
+#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
+#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
+#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
+#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+
+"""
+
+IA_OLD_HEAD = """boolean
+isautom(graph *g, int *perm, boolean digraph, int m, int n)
+{
+"""
+
+IA_NEW_HEAD = """long
+isautom_core(graph *g, int *perm, int digraph, int m, int n)
+{
+"""
+
+IA_WRAPPER = """boolean
+isautom(graph *g, int *perm, boolean digraph, int m, int n)
+{
+    return (boolean)isautom_core(g,perm,digraph,m,n);
+}
+"""
+
+
+def cells_list_ia(original):
+    """cellsbc with isautom's body outlined into the non-static leaf
+    `long isautom_core(graph *g, int *perm, int digraph, int m, int n)` (the interface of
+    asm/isautom_core.S), which returns TRUE or FALSE and tests bits by shifts (NV_IS, whose
+    definitions move above it) instead of the bit table, so that it reads only g and perm.
+    isautom, in the dispatch table, returns (boolean)isautom_core(g,perm,digraph,m,n). This
+    is c/opt/naugraph.c on opt/track2."""
+    text = cells_list_bc(original)
+    text = replace_once(text, IA_NV_OLD, IA_NV_NEW)
+    a = text.index(IA_OLD_HEAD)
+    b = text.index("    return TRUE;\n}\n", a) + len("    return TRUE;\n}\n")
+    body = text[a + len(IA_OLD_HEAD):b]
+    body = replace_once(body, "if (!ISELEMENT(pgp,posp)) return FALSE;",
+                        "if (!NV_IS(pgp,posp)) return FALSE;")
+    c = text.rindex("/*****", 0, text.index("*  isautom(g,perm,digraph,m,n) = TRUE"))
+    return (text[:c] + IA_NV_DEFS + text[c:a] + IA_NEW_HEAD + body + "\n" + IA_WRAPPER
+            + text[b:])
+
+
+CANDIDATES["cellsia"] = cells_list_ia
+candidate_source = cells_list_ia

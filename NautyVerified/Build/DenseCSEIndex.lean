@@ -22,6 +22,7 @@ import NautyVerified.Build.DenseCSE.Getorbits
 import NautyVerified.Build.DenseCSE.Getorbitsmin
 import NautyVerified.Build.DenseCSE.Grouporder
 import NautyVerified.Build.DenseCSE.Isautom
+import NautyVerified.Build.DenseCSE.IsautomCore
 import NautyVerified.Build.DenseCSE.Itos
 import NautyVerified.Build.DenseCSE.Longprune
 import NautyVerified.Build.DenseCSE.Main

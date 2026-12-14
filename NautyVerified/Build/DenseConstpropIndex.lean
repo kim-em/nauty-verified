@@ -22,6 +22,7 @@ import NautyVerified.Build.DenseConstprop.Getorbits
 import NautyVerified.Build.DenseConstprop.Getorbitsmin
 import NautyVerified.Build.DenseConstprop.Grouporder
 import NautyVerified.Build.DenseConstprop.Isautom
+import NautyVerified.Build.DenseConstprop.IsautomCore
 import NautyVerified.Build.DenseConstprop.Itos
 import NautyVerified.Build.DenseConstprop.Longprune
 import NautyVerified.Build.DenseConstprop.Main

@@ -1,7 +1,7 @@
 import NautyVerified.Proofs.Isautom.Bits
 
 /-!
-# The row scan of `isautom`
+# The row scan of `isautom_core`
 
 `wp_scan`: for row `i` of the graph (at `pg`) and row `perm[i]` (at `pgp`),
 the walk over the setwords of row `i` from the word of `i` (masked above `i`)
@@ -17,7 +17,7 @@ open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lea
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
-open NautyVerified.Proofs.Set (longs BitTable sk pv isElement)
+open NautyVerified.Proofs.Set (longs sk pv)
 open NautyVerified.Proofs.Graph (GraphAt)
 open Hex.GraphIso.Nauty (VSet)
 
@@ -47,7 +47,7 @@ theorem Keep.trans {l : List Common.AST.ident} {a b c : temp_env} (h1 : Keep l a
 theorem Keep.mono {l l' : List Common.AST.ident} {a b : temp_env} (hs : ∀ y, y ∈ l → y ∈ l')
     (h : Keep l a b) : Keep l' a b := fun y hy => h y (fun hm => hy (hs y hm))
 
-/-- The temps `isautom` writes. -/
+/-- The temps `isautom_core` writes. -/
 abbrev isTemps : List Common.AST.ident :=
   [id.pg, id.pos, id.pgp, id.posp, id.i, id.t1, id.t2, id.w, id.b, id.x, id.setwd]
 
@@ -56,7 +56,7 @@ abbrev scanTemps : List Common.AST.ident := [id.posp, id.t2, id.w, id.b, id.x, i
 
 theorem scan_sub : ∀ y, y ∈ scanTemps → y ∈ isTemps := by decide
 
-/-- What `isautom` reads. -/
+/-- What `isautom_core` reads. -/
 structure Frame {n : Nat} (m : mem) (le : temp_env) (bg : block) (gofs : ptrofs)
     (gw : Nat → Lib.Integers.int64) (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs)
     (perm : Array Nat) (M : Nat) : Prop where
@@ -68,8 +68,6 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (bg : block) (gofs : ptrofs)
   graph : GraphAt m bg gofs gw rows M
   parr : ArrayAt m .Mint32 bpm (intOfZ (Ptrofs.unsigned pofs)) (ints perm) n
   psmall : ∀ x, x < n → perm[x]! < n
-  bit : BitTable m Block.naugraphBit
-  lb : Nextelement.LeftbitTable m
   M1 : 1 ≤ M
   M64 : 64 * M < 2147483648
   nM : n ≤ 64 * M
@@ -132,8 +130,8 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
       bv64 S' = bv64 S &&& (BitVec.ofInt 64 9223372036854775807 >>> B) → ∀ le',
       PTree.get id.setwd le' = some (.Vlong S') → Keep [id.setwd, id.posp] le le' →
       Q.normal E0 empty_env le' m)
-    (hQr : rows[perm[v]!]!.mem perm[64 * W + B]! = false → Q.ret E0 (.Vint (ir 0)) m) :
-    Wp xi ge Source.dense.fn.isautom rest Q empty_env le m := by
+    (hQr : rows[perm[v]!]!.mem perm[64 * W + B]! = false → Q.ret E0 (.Vlong (lr 0)) m) :
+    Wp xi ge Source.dense.fn.isautom_core rest Q empty_env le m := by
   have hM64 := h.M64
   have hnM := h.nM
   have hpv := h.psmall v hv
@@ -163,11 +161,10 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
   let le2 := PTree.set id.posp (.Vint (ir (perm[64 * W + B]! : Int))) le1
   have hmemp : SetwordsMem (fun x => bv64 (gw (M * perm[v]! + x))) perm[64 * W + B]! =
       rows[perm[v]!]!.mem perm[64 * W + B]! := hrepp.2 _ (by omega)
-  have hel := Set.eval_isElement (e := empty_env) (le := le2) (s := id.pgp) (bitId := id.bit)
+  have hel := Refine.eval_nvIs (e := empty_env) (le := le2) (s := id.pgp)
     (a := tv id.posp) hrowp (by omega)
     (by simp only [le2, le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hpgp)
-    (by simp only [Exec.evalExpr, le2]; rw [temps_gss]) rfl (by omega) (by omega) h.bit rfl
-    find_naugraphBit
+    (by simp only [Exec.evalExpr, le2]; rw [temps_gss]) rfl (by omega) (by omega)
   rw [hmemp] at hel
   wp_step; wp_step
   apply wp_if_eval
@@ -186,7 +183,7 @@ theorem wp_rest {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
       typeof, cop, ite_true]
     wp_step; wp_step
     apply wp_return_some_eval
-    simp only [Exec.evalExpr, typeof, cop, Source.dense.fn.isautom.fn_return_eq,
+    simp only [Exec.evalExpr, typeof, cop, Source.dense.fn.isautom_core.fn_return_eq,
       Nextelement.free_empty]
     exact hQr hf'
 
@@ -203,12 +200,12 @@ theorem wp_bits {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
     {W : Nat} (hW : W < M)
     (hQn : Checked rows perm v (64 * W + 64) → ∀ le', PTree.get id.w le' = some (.Vint (ir W)) →
       Keep scanTemps le le' → Q.normal E0 empty_env le' m)
-    (hQr : ¬ RowOK rows perm v → Q.ret E0 (.Vint (ir 0)) m)
+    (hQr : ¬ RowOK rows perm v → Q.ret E0 (.Vlong (lr 0)) m)
     {c : Nat} {S : Lib.Integers.int64} (hc : c ≤ 64) (hvc : v < 64 * W + c)
     (hS : PTree.get id.setwd le = some (.Vlong S))
     (hSinv : WordInv (bv64 S) (bv64 (gw (M * v + W))) c)
     (hw : PTree.get id.w le = some (.Vint (ir W))) (hchk : Checked rows perm v (64 * W + c)) :
-    Wp xi ge Source.dense.fn.isautom bits Q empty_env le m := by
+    Wp xi ge Source.dense.fn.isautom_core bits Q empty_env le m := by
   have hrep : SetRep (fun w => bv64 (gw (M * v + w))) M rows[v]! := h.graph.rep v hv
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ m' = m ∧ ∃ (c : Nat) (S : Lib.Integers.int64), c ≤ 64 ∧ k = 64 - c ∧
@@ -290,8 +287,8 @@ theorem wp_scan {Q : Post} {le : temp_env} {m : mem} {bg : block} {gofs : ptrofs
       some (.Vptr bg (ptrTo (intOfZ (Ptrofs.unsigned gofs)) 8 (M * perm[v]!))))
     (hpos : PTree.get id.pos le = some (.Vint (ir v)))
     (hQn : RowOK rows perm v → ∀ le', Keep scanTemps le le' → Q.normal E0 empty_env le' m)
-    (hQr : ¬ RowOK rows perm v → Q.ret E0 (.Vint (ir 0)) m) :
-    Wp xi ge Source.dense.fn.isautom scan Q empty_env le m := by
+    (hQr : ¬ RowOK rows perm v → Q.ret E0 (.Vlong (lr 0)) m) :
+    Wp xi ge Source.dense.fn.isautom_core scan Q empty_env le m := by
   have hM1 := h.M1
   have hM64 := h.M64
   have hnM := h.nM

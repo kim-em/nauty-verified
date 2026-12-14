@@ -1,13 +1,17 @@
-import NautyVerified.Proofs.Isautom.Scan
+import NautyVerified.Proofs.Isautom.CoreFoot
 import HexGraphIso.Nauty.Cert.Translator
 
 /-!
-# `isautom` meets its specification
+# `isautom_core` and `isautom` meet their specifications
 
-`isautomSpec`: called for an undirected graph (`digraph = FALSE`) on `n`
-vertices with `M` words per row and an array `perm` of vertices, nauty's
-`isautom` returns HexGraphIso's `isautom ⟨rows⟩ perm` (as 1 or 0), without
-changing memory or emitting events.
+`coreSpec`: called for an undirected graph (`digraph = FALSE`) on `n > 0`
+vertices with `M` words per row and an array `perm` of vertices in another block,
+`isautom_core` returns HexGraphIso's `isautom ⟨rows⟩ perm` (as the `long` 1 or 0), without
+changing memory or emitting events, and certifies the call (`IsautomCore.Cert`, the
+certificate `Logic.recordedFunctions` records for `isautom_core`).
+
+`isautomSpec`: nauty's `isautom`, the wrapper `return (boolean)isautom_core(...)`, returns
+the same as an `int` (`wp_coreCall`, the one use of `coreSpec`).
 -/
 
 namespace NautyVerified.Proofs.Isautom
@@ -30,36 +34,61 @@ theorem isautom_iff_rows {n : Nat} (rows : Array (VSet n)) (perm : Array Nat) :
   · intro h i hi pos hm hlt
     exact h i hi pos (VSet.mem_toList.1 hm) hlt
 
+/-- What `isautom_core` and `isautom` need. -/
+def CorePre {n : Nat} (m : mem) (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
+    (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs) (perm : Array Nat) (M : Nat) : Prop :=
+  GraphAt m bg gofs gw rows M ∧
+    ArrayAt m .Mint32 bpm (intOfZ (Ptrofs.unsigned pofs)) (ints perm) n ∧
+    (∀ x, x < n → perm[x]! < n) ∧ 1 ≤ M ∧ 64 * M < 2147483648 ∧ n ≤ 64 * M ∧ 0 < n ∧ bg ≠ bpm
+
+/-- `isautom_core`'s result. -/
+abbrev coreRes {n : Nat} (rows : Array (VSet n)) (perm : Array Nat) : val :=
+  .Vlong (lr (if Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm then 1 else 0))
+
+def coreSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
+    (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs) (perm : Array Nat) (M : Nat) : FunSpec where
+  pre args m := args = coreArgs bg gofs bpm pofs n M ∧ CorePre m bg gofs gw rows bpm pofs perm M
+  post args m t v m' := t = E0 ∧ m' = m ∧ v = coreRes rows perm ∧
+    IsautomCore.Cert (Genv.to_senv ge.genv_genv) args m v m'
+
 def isautomSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
     (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs) (perm : Array Nat) (M : Nat) : FunSpec where
   pre args m := args = [.Vptr bg gofs, .Vptr bpm pofs, .Vint (ir 0), .Vint (ir M), .Vint (ir n)] ∧
-    GraphAt m bg gofs gw rows M ∧
-    ArrayAt m .Mint32 bpm (intOfZ (Ptrofs.unsigned pofs)) (ints perm) n ∧
-    (∀ x, x < n → perm[x]! < n) ∧ BitTable m Block.naugraphBit ∧ Nextelement.LeftbitTable m ∧
-    1 ≤ M ∧ 64 * M < 2147483648 ∧ n ≤ 64 * M
+    CorePre m bg gofs gw rows bpm pofs perm M
   post _ m t v m' := t = E0 ∧ m' = m ∧
     v = .Vint (ir (if Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm then 1 else 0))
 
 def entryTemps (bg : block) (gofs : ptrofs) (bpm : block) (pofs : ptrofs) (n M : Nat) : temp_env :=
   PTree.set id.n (.Vint (ir n)) (PTree.set id.m (.Vint (ir M))
     (PTree.set id.digraph (.Vint (ir 0)) (PTree.set id.perm (.Vptr bpm pofs)
-      (PTree.set id.g (.Vptr bg gofs) (create_undef_temps Source.dense.fn.isautom.fn_temps)))))
+      (PTree.set id.g (.Vptr bg gofs) (create_undef_temps Source.dense.fn.isautom_core.fn_temps)))))
 
-theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : ptrofs)
+theorem isautomCore_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : ptrofs)
     (gw : Nat → Lib.Integers.int64) (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs)
     (perm : Array Nat) (M : Nat) :
-    Satisfies xi ge (.Internal Source.dense.fn.isautom) (isautomSpec bg gofs gw rows bpm pofs perm M) := by
+    Satisfies xi ge (.Internal Source.dense.fn.isautom_core) (coreSpec bg gofs gw rows bpm pofs perm M) := by
+  -- `isautom_core` is recorded: its post carries the certificate
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = entryTemps bg gofs bpm pofs n M ∧ m = m₀) ?_ ?_
+    e = empty_env ∧ le = entryTemps bg gofs bpm pofs n M ∧ m = m₀) ?_ ?_ (record := by
+      intro R hR eq
+      simp only [recordedFunctions, List.mem_cons, List.mem_nil_iff, or_false] at hR
+      rcases hR with rfl | rfl | rfl | rfl | rfl
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
+      · intro args m t v m' _ hpost
+        exact ⟨hpost.1, hpost.2.2.2⟩)
   · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, entryTemps bg gofs bpm pofs n M, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hg, hparr, hps, hbit, hlb, hM1, hM64, hnM⟩
+  · rintro args m₀ ⟨rfl, hg, hparr, hps, hM1, hM64, hnM, hn0, hd⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [Source.dense.fn.isautom.fn_body_eq, body_eq]
+    rw [Source.dense.fn.isautom_core.fn_body_eq, body_eq]
+    have hcert := cert_core (sg := Genv.to_senv ge.genv_genv) hg hparr hps hn0 hM1 hM64 hnM hd
     have hn : n < 2147483648 := by omega
     have hf : Frame m (entryTemps bg gofs bpm pofs n M) bg gofs gw rows bpm pofs perm M :=
       { hg := by simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
@@ -67,7 +96,7 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
         hm := by simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
         hn := by simp (config := {decide := true}) only [entryTemps, temps_gss]
         hdig := by simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
-        graph := hg, parr := hparr, psmall := hps, bit := hbit, lb := hlb, M1 := hM1, M64 := hM64,
+        graph := hg, parr := hparr, psmall := hps, M1 := hM1, M64 := hM64,
         nM := hnM }
     let base := intOfZ (Ptrofs.unsigned gofs)
     let le0 := entryTemps bg gofs bpm pofs n M
@@ -150,21 +179,22 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
             · exact hrows v h
             · rw [show v = c by omega]; exact hrow
         · intro hbad
-          refine ⟨by simp, rfl, ?_⟩
           have : Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm = false := by
             cases hh : Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm with
             | false => rfl
             | true => exact absurd ((isautom_iff_rows rows perm).1 hh c hcn) hbad
-          rw [this]; rfl
+          have hv : (.Vlong (lr 0) : val) = coreRes rows perm := by rw [coreRes, this]; rfl
+          exact ⟨by simp, rfl, hv, hv ▸ hcert⟩
       · rw [ite_eq_right (by simpa using hcn)]
         apply wp_break
         have hall : ∀ v < n, RowOK rows perm v := fun v hv => hrows v (by omega)
         wp_step; wp_step
         apply wp_return_some_eval
-        simp only [Exec.evalExpr, typeof, cop, Source.dense.fn.isautom.fn_return_eq,
+        simp only [Exec.evalExpr, typeof, cop, Source.dense.fn.isautom_core.fn_return_eq,
           Nextelement.free_empty]
-        refine ⟨by simp, rfl, ?_⟩
-        rw [(isautom_iff_rows rows perm).2 hall]; rfl
+        have hv : (.Vlong (lr 1) : val) = coreRes rows perm := by
+          rw [coreRes, (isautom_iff_rows rows perm).2 hall]; rfl
+        exact ⟨by simp, rfl, hv, hv ▸ hcert⟩
     · rintro k t e' le' m' ⟨rfl, rfl, rfl, c, hcn, rfl, hi, hpg, hrows, ho⟩
       have hf' := hf.temps ho
       wp_step; wp_step; wp_step
@@ -178,5 +208,53 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
       refine ⟨n - (c + 1), by omega, by simp, rfl, rfl, c + 1, by omega, rfl, by rw [temps_gss]; rfl,
         ?_, hrows, Keep.set (by decide) (Keep.set (by decide) ho)⟩
       rw [temps_gso _ _ (by decide), temps_gss, Nat.mul_succ]
+
+/-- `isautom`'s temporaries on entry. -/
+def wrapTemps (bg : block) (gofs : ptrofs) (bpm : block) (pofs : ptrofs) (n M : Nat) : temp_env :=
+  PTree.set id.n (.Vint (ir n)) (PTree.set id.m (.Vint (ir M))
+    (PTree.set id.digraph (.Vint (ir 0)) (PTree.set id.perm (.Vptr bpm pofs)
+      (PTree.set id.g (.Vptr bg gofs) (create_undef_temps Source.dense.fn.isautom.fn_temps)))))
+
+theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : ptrofs)
+    (gw : Nat → Lib.Integers.int64) (rows : Array (VSet n)) (bpm : block) (pofs : ptrofs)
+    (perm : Array Nat) (M : Nat) :
+    Satisfies xi ge (.Internal Source.dense.fn.isautom) (isautomSpec bg gofs gw rows bpm pofs perm M) := by
+  -- `isautom` has `isautom_core`'s parameters, but not its temporaries
+  refine satisfies_internal (Entry := fun _ m₀ e le m =>
+    e = empty_env ∧ le = wrapTemps bg gofs bpm pofs n M ∧ m = m₀) ?_ ?_ (record := by
+      intro R hR eq
+      simp only [recordedFunctions, List.mem_cons, List.mem_nil_iff, or_false] at hR
+      rcases hR with rfl | rfl | rfl | rfl | rfl <;>
+        exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel))
+  · rintro args m ⟨rfl, -⟩
+    refine ⟨empty_env, wrapTemps bg gofs bpm pofs n M, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
+    · exact .nil _
+    · exact Nextelement.norepet_of_nodup (by decide)
+    · exact Nextelement.disjoint_of (by decide)
+  · rintro args m₀ ⟨rfl, hpre⟩
+    rw [triple_iff_wp]
+    rintro e le m ⟨rfl, rfl, rfl⟩
+    rw [Source.dense.fn.isautom.fn_body_eq, wrapper_eq]
+    simp only [wrapper]
+    wp_step; wp_step; wp_step
+    refine wp_call (vf := .Vptr Block.isautomCore Ptrofs.zero)
+      (targs := [tptr tulong, tptr tint, tint, tint, tint]) (tres := tlong) (cc := cc_default) _
+      (coreSpec bg gofs gw rows bpm pofs perm M) (isautomCore_satisfies bg gofs gw rows bpm pofs perm M)
+      rfl ?_ ?_ ?_ rfl ⟨rfl, hpre⟩ ?_
+    · simp only [Exec.evalExpr, Exec.lvalOfVar,
+        show PTree.get id.core (empty_env : env) = none from rfl,
+        find_isautomCore, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+    · simp (config := {decide := true}) only [Exec.evalExprlist, Exec.evalExpr, wrapTemps, temps_gso,
+        temps_gss, typeof]
+      rfl
+    · simp [Genv.find_funct, funct_isautomCore]
+    rintro t v m' ⟨rfl, rfl, rfl, -⟩
+    simp only [set_opttemp, E0_append]
+    apply wp_return_some_eval
+    simp only [Exec.evalExpr, temps_gss, typeof, Source.dense.fn.isautom.fn_return_eq,
+      Nextelement.free_empty, coreRes]
+    by_cases h : Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm = true
+    · simp only [h, ite_true]; exact ⟨rfl, rfl, by rw [h]; rfl⟩
+    · simp only [h, ite_false, Bool.false_eq_true]; exact ⟨rfl, rfl, by rw [eq_false_of_ne_true h]; rfl⟩
 
 end NautyVerified.Proofs.Isautom

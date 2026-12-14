@@ -22,6 +22,7 @@ import NautyVerified.Build.DenseDeadcode.Getorbits
 import NautyVerified.Build.DenseDeadcode.Getorbitsmin
 import NautyVerified.Build.DenseDeadcode.Grouporder
 import NautyVerified.Build.DenseDeadcode.Isautom
+import NautyVerified.Build.DenseDeadcode.IsautomCore
 import NautyVerified.Build.DenseDeadcode.Itos
 import NautyVerified.Build.DenseDeadcode.Longprune
 import NautyVerified.Build.DenseDeadcode.Main

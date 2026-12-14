@@ -3,6 +3,7 @@ import NautyVerified.Build.DenseAllocation.BestcellCore
 import NautyVerified.Build.DenseAllocation.Densenauty
 import NautyVerified.Build.DenseAllocation.EmitGenerator
 import NautyVerified.Build.DenseAllocation.Isautom
+import NautyVerified.Build.DenseAllocation.IsautomCore
 import NautyVerified.Build.DenseAllocation.Main
 import NautyVerified.Build.DenseAllocation.NaugraphCheck
 import NautyVerified.Build.DenseAllocation.NaugraphFreedyn

@@ -57,6 +57,13 @@ static TLS_ATTR int bucket[2*MAXN+2];
 static TLS_ATTR set dnwork[2*500*MAXM];
 #endif
 
+/* isautom_core, refine_cells, refine_trivial and bestcell_core read no global tables: they
+   set and test bits by shifts. */
+#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
+#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
+#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
+#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+
 /*****************************************************************************
 *                                                                            *
 *  isautom(g,perm,digraph,m,n) = TRUE iff perm is an automorphism of g       *
@@ -64,8 +71,8 @@ static TLS_ATTR set dnwork[2*500*MAXM];
 *                                                                            *
 *****************************************************************************/
 
-boolean
-isautom(graph *g, int *perm, boolean digraph, int m, int n)
+long
+isautom_core(graph *g, int *perm, int digraph, int m, int n)
 {
     set *pg;
     int pos;
@@ -103,13 +110,19 @@ isautom(graph *g, int *perm, boolean digraph, int m, int n)
                 if ((x & 0x8000000000000000UL) == 0) b += 1;
                 setwd &= BITMASK(b);
                 posp = perm[TIMESWORDSIZE(w) + b];
-                if (!ISELEMENT(pgp,posp)) return FALSE;
+                if (!NV_IS(pgp,posp)) return FALSE;
             }
             if (++w == M) break;
             setwd = pg[w];
         }
     }
     return TRUE;
+}
+
+boolean
+isautom(graph *g, int *perm, boolean digraph, int m, int n)
+{
+    return (boolean)isautom_core(g,perm,digraph,m,n);
 }
 
 /*****************************************************************************
@@ -354,12 +367,9 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
 }
 #endif /* else case of MAXM==1 */
 
-/* refine_cells reads no global tables: set bits by shifts, POPCOUNT by SWAR
-   (or the popcnt instruction in the gcc stand-in, with -DNV_HWPOP). */
-#define NV_BIT(pos) (((setword)1 << (WORDSIZE-1)) >> SETBT(pos))
-#define NV_ADD(s,pos) ((s)[SETWD(pos)] |= NV_BIT(pos))
-#define NV_DEL(s,pos) ((s)[SETWD(pos)] &= ~NV_BIT(pos))
-#define NV_IS(s,pos) (((s)[SETWD(pos)] & NV_BIT(pos)) != 0)
+/* refine_cells reads no global tables: set bits by shifts (NV_BIT, NV_ADD, NV_DEL, NV_IS,
+   above isautom_core), POPCOUNT by SWAR (or the popcnt instruction in the gcc stand-in, with
+   -DNV_HWPOP). */
 #ifdef NV_HWPOP
 #define NV_POP(x) __builtin_popcountl(x)
 #else

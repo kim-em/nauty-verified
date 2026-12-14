@@ -75,9 +75,13 @@ kernel_rfl type_freedynD : type_of_fundef (.Internal dense.fn.naugraph_freedyn) 
 theorem dense_isautom (xi : ExternalCalls) : denseRep.IsautomFn xi denseRep.isautom := by
   refine ⟨_, by simp [Genv.find_funct, denseRep, Search.funct_isautomFn], type_isautomD,
     fun G _ bg gofs bpm pofs perm M => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨gw, hg⟩, _, hp, hps, _⟩ =>
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨gw, hg⟩, _, hp, hps, hsep⟩ =>
     ⟨_, Isautom.isautom_satisfies bg gofs gw G.g bpm pofs perm M,
-      ⟨hargs, hg, hp, hps, hc.tables.1, hc.etables.left, hc.M1, by have := hc.Mlt; omega, hc.nM⟩, ?_⟩
+      ⟨hargs, hg, hp, hps, hc.M1, by have := hc.Mlt; omega, hc.nM, hc.n0, by
+        have hd := hsep.distinct
+        simp only [denseRep_graphBlocks, List.singleton_append, List.pairwise_cons, List.mem_cons,
+          List.not_mem_nil, or_false, forall_eq] at hd
+        exact hd.1⟩, ?_⟩
   rintro t v m' ⟨rfl, rfl, rfl⟩
   exact ⟨rfl, rfl, DispatchRep.Step.refl _ hc.work _⟩
 
