@@ -27,7 +27,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source
 open Hex.GraphIso.Nauty
-open NautyVerified.Proofs.Set (sk)
+open NautyVerified.Proofs.Set (sk pv)
 
 set_option linter.unusedSimpArgs false
 
@@ -179,5 +179,147 @@ theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : 
     exact ⟨hi, hk, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
   · rintro le' m' ⟨-, -, ho, hz, hs', hu, hka⟩
     exact hQ le' m' hz hs' hu hka ho
+
+/-! ## The twelve field stores -/
+
+/-- `nv_ref_arg.fld = rhs;`, then `rest`: a store at offset `k < 88` keeps the zero scratch. -/
+theorem wp_setR {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement} {bR : block}
+    {fs : List (Nat × memory_chunk × val)} {fld : ident} {ty : Cfrontend.Ctypes.type} {rhs : expr}
+    {k : Nat} {c : memory_chunk} {v : val} (i : Nat)
+    (hF : FieldsAtB bR Ptrofs.zero m fs) (hZ : ScratchZ m bR 41) (hS : StructOk bR Ptrofs.zero 52 m)
+    (hl : ∀ b o, Exec.lvalOfField ge refTy fld (.Vptr b o) =
+      some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k)), .Full))
+    (hmode : Cfrontend.Ctypes.access_mode ty = .By_value c)
+    (hv : Exec.evalExpr ge (rEnv bR) le m rhs = some v)
+    (hcast : Cfrontend.Cop.sem_cast v (typeof rhs) ty m = some v)
+    (hlr : Val.load_result c v = v)
+    (hi : i < 11) (hlo : 8 * i ≤ k) (hhi : k + size_chunk_nat c ≤ 8 * i + 8)
+    (hal : (intOfZ (align_chunk c)) ∣ (k : Int)) (hd : fs.all (FieldApart k c) = true)
+    (hQ : ∀ m', FieldsAtB bR Ptrofs.zero m' ((k, c, v) :: fs) → ScratchZ m' bR 41 →
+      StructOk bR Ptrofs.zero 52 m' → Unch m m' (· = bR) → Alloc.KeepA m m' →
+      Wp xi ge f rest Q (rEnv bR) le m') :
+    Wp xi ge f (.Ssequence (sk (.Sassign (.Efield refArg fld ty) rhs)) rest) Q (rEnv bR) le m := by
+  have hacc := hS.access (i := i) (k := k) (c := c) (by omega) hlo hhi hal
+  obtain ⟨m', hst⟩ := Mem.valid_access_store m c bR _ v hacc
+  have e1 : intOfZ (size_chunk c) = (size_chunk_nat c : Int) := by cases c <;> rfl
+  have hko : intOfZ (Ptrofs.unsigned Ptrofs.zero) + k < 2 ^ 64 := by have := unsigned_zero'; omega
+  have hst0 : Mem.store c m bR (zOfInt (k : Int)) v = some m' := by
+    rw [unsigned_zero', Int.zero_add] at hst; exact hst
+  wp_step; wp_step; wp_step
+  apply wp_assign_eval
+  rw [Exec.evalLvalue, eval_refArg]
+  have e2 : typeof (expr.Efield refArg fld ty) = ty := rfl
+  simp only [show typeof refArg = refTy from rfl, hl, hv]
+  rw [e2, hcast]
+  simp only [Exec.assignLoc, hmode, Mem.storev, unsigned_addK hko, hst]
+  simp only [seqPost, Post.after, E0_append]
+  exact hQ m' (hF.store hst hlr hd) (hZ.store hst0 (by omega)) (hS.store hst)
+    (Unch.store hst rfl) (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; have := unsigned_zero'; omega))
+
+theorem eval_rG {bR : block} {le : temp_env} {m : mem} {g : ident} {t : Cfrontend.Ctypes.type} {bg b : block}
+    (hg : Genv.find_symbol ge.genv_genv g = some bg) (hgn : g ≠ dense.id.«nv_ref_arg»)
+    (ht : Cfrontend.Ctypes.access_mode t = .By_value .Mint64)
+    (hp : Mem.load .Mint64 m bg (zOfInt 0) = some (.Vptr b Ptrofs.zero)) :
+    Exec.evalExpr ge (rEnv bR) le m (.Evar g t) = some (.Vptr b Ptrofs.zero) := by
+  have : PTree.get g (rEnv bR) = none := (PTree.gso _ _ hgn).trans rfl
+  simp only [Exec.evalExpr, Exec.lvalOfVar, this, hg, Exec.derefLoc, ht,
+    Mem.loadv, show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hp]
+
+theorem FieldsAtB.at0 {m : mem} {bR : block} {fs : List (Nat × memory_chunk × val)}
+    (h : FieldsAtB bR Ptrofs.zero m fs) {k : Nat} {c : memory_chunk} {v : val} (hx : (k, c, v) ∈ fs) :
+    Mem.load c m bR (zOfInt (k : Int)) = some v := by
+  have := h _ hx
+  rwa [unsigned_zero', Int.zero_add] at this
+
+theorem fieldsR_of {m : mem} {bR : block} {n : Nat} {L : Loc}
+    (h : FieldsAtB bR Ptrofs.zero m
+      [(80, .Mint32, .Vint (ir n)), (76, .Mint32, .Vint (ir L.M)), (72, .Mint32, .Vint (ir L.level)),
+       (64, .Mint64, .Vptr L.bW Ptrofs.zero), (56, .Mint64, .Vptr L.bB Ptrofs.zero),
+       (48, .Mint64, .Vptr L.bS Ptrofs.zero), (40, .Mint64, .Vptr L.ba L.aofs),
+       (32, .Mint64, .Vptr L.bc L.cofs), (24, .Mint64, .Vptr L.bn L.nofs),
+       (16, .Mint64, .Vptr L.bp L.pofs), (8, .Mint64, .Vptr L.bl L.lofs),
+       (0, .Mint64, .Vptr L.bg L.gofs)]) : FieldsR m bR L n :=
+  ⟨h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true]),
+   h.at0 (by simp only [List.mem_cons, true_or, or_true])⟩
+
+/-- `refArgs`: the twelve stores into `nv_ref_arg`. -/
+theorem wp_refArgs {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : statement} {bR : block}
+    {n : Nat} {L : Loc}
+    (hg : PTree.get dense.id.«g» le = some (.Vptr L.bg L.gofs))
+    (hlab : PTree.get dense.id.«lab» le = some (.Vptr L.bl L.lofs))
+    (hptn : PTree.get dense.id.«ptn» le = some (.Vptr L.bp L.pofs))
+    (hnc : PTree.get dense.id.«numcells» le = some (.Vptr L.bn L.nofs))
+    (hcnt : PTree.get dense.id.«count» le = some (.Vptr L.bc L.cofs))
+    (hact : PTree.get dense.id.«active» le = some (.Vptr L.ba L.aofs))
+    (hlv : PTree.get dense.id.«level» le = some (.Vint (ir L.level)))
+    (hM : PTree.get dense.id.«m» le = some (.Vint (ir L.M)))
+    (hn : PTree.get dense.id.«n» le = some (.Vint (ir n)))
+    (hpS : ∀ m', Unch m m' (· = bR) →
+      Mem.load .Mint64 m' Block.naugraphWorkset (zOfInt 0) = some (.Vptr L.bS Ptrofs.zero))
+    (hpB : ∀ m', Unch m m' (· = bR) →
+      Mem.load .Mint64 m' Block.naugraphBucket (zOfInt 0) = some (.Vptr L.bB Ptrofs.zero))
+    (hpW : ∀ m', Unch m m' (· = bR) →
+      Mem.load .Mint64 m' Block.naugraphWorkperm (zOfInt 0) = some (.Vptr L.bW Ptrofs.zero))
+    (hZ : ScratchZ m bR 41) (hS : StructOk bR Ptrofs.zero 52 m)
+    (hQ : ∀ m', FieldsR m' bR L n → ScratchZ m' bR 41 → StructOk bR Ptrofs.zero 52 m' →
+      Unch m m' (· = bR) → Alloc.KeepA m m' → Wp xi ge f rest Q (rEnv bR) le m') :
+    Wp xi ge f (refArgs rest) Q (rEnv bR) le m := by
+  have hm0 : Unch m m (· = bR) := Unch.refl _ _
+  have hk0 : Alloc.KeepA m m := Alloc.KeepA.refl _
+  have hf0 : FieldsAtB bR Ptrofs.zero m [] := fun _ h => absurd h (List.not_mem_nil)
+  refine wp_setR 0 hf0 hZ hS fieldR_g rfl (by simp only [Exec.evalExpr]; exact hg) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m1 hf1 hz1 hs1 hu1 hk1
+  refine wp_setR 1 hf1 hz1 hs1 fieldR_lab rfl (by simp only [Exec.evalExpr, pi]; exact hlab) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m2 hf2 hz2 hs2 hu2 hk2
+  refine wp_setR 2 hf2 hz2 hs2 fieldR_ptn rfl (by simp only [Exec.evalExpr, pi]; exact hptn) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m3 hf3 hz3 hs3 hu3 hk3
+  refine wp_setR 3 hf3 hz3 hs3 fieldR_numcells rfl (by simp only [Exec.evalExpr, pi]; exact hnc) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m4 hf4 hz4 hs4 hu4 hk4
+  refine wp_setR 4 hf4 hz4 hs4 fieldR_count rfl (by simp only [Exec.evalExpr, pi]; exact hcnt) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m5 hf5 hz5 hs5 hu5 hk5
+  refine wp_setR 5 hf5 hz5 hs5 fieldR_active rfl (by simp only [Exec.evalExpr, pv]; exact hact) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m6 hf6 hz6 hs6 hu6 hk6
+  have u6 : Unch m m6 (· = bR) := ((((hu1.trans hu2).trans hu3).trans hu4).trans hu5).trans hu6
+  refine wp_setR 6 hf6 hz6 hs6 fieldR_workset rfl
+    (eval_rG find_naugraphWorkset (by decide) rfl (hpS _ u6)) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m7 hf7 hz7 hs7 hu7 hk7
+  refine wp_setR 7 hf7 hz7 hs7 fieldR_bucket rfl
+    (eval_rG find_naugraphBucket (by decide) rfl (hpB _ (u6.trans hu7))) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m8 hf8 hz8 hs8 hu8 hk8
+  refine wp_setR 8 hf8 hz8 hs8 fieldR_workperm rfl
+    (eval_rG find_naugraphWorkperm (by decide) rfl (hpW _ ((u6.trans hu7).trans hu8))) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m9 hf9 hz9 hs9 hu9 hk9
+  refine wp_setR 9 hf9 hz9 hs9 fieldR_level rfl (by simp only [Exec.evalExpr, tv]; exact hlv) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m10 hf10 hz10 hs10 hu10 hk10
+  refine wp_setR 9 hf10 hz10 hs10 fieldR_m rfl (by simp only [Exec.evalExpr, tv]; exact hM) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m11 hf11 hz11 hs11 hu11 hk11
+  refine wp_setR 10 hf11 hz11 hs11 fieldR_n rfl (by simp only [Exec.evalExpr, tv]; exact hn) rfl rfl
+    (by decide) (by decide) (by decide) (by decide) rfl ?_
+  intro m12 hf12 hz12 hs12 hu12 hk12
+  exact hQ m12 (fieldsR_of hf12) hz12 hs12
+    ((((((u6.trans hu7).trans hu8).trans hu9).trans hu10).trans hu11).trans hu12)
+    (((((((((((hk1.trans hk2).trans hk3).trans hk4).trans hk5).trans hk6).trans hk7).trans hk8).trans
+      hk9).trans hk10).trans hk11).trans hk12)
 
 end NautyVerified.Proofs.Refine
