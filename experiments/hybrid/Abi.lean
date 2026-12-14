@@ -285,6 +285,7 @@ theorem leaf_bridge (p : Placement) {rs m tr rs' m'}
     else if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else if leafName = trivName ∧ leafSignature = trivSignature then Footprint.Sem RefineTrivial.spec
     else if leafName = bcName ∧ leafSignature = bcSignature then Footprint.Sem BestcellCore.spec
+    else if leafName = iaName ∧ leafSignature = iaSignature then Footprint.Sem IsautomCore.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 

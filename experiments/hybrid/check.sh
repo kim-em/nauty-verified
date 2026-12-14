@@ -62,6 +62,7 @@ python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
 python3 "$here/extract.py" "$elf" cellsProgram refine_cells > "$work/modules/CellsDecode.lean"
 python3 "$here/extract.py" "$elf" trivProgram refine_trivial > "$work/modules/TrivDecode.lean"
 python3 "$here/extract.py" "$elf" bcProgram bestcell_core > "$work/modules/BcDecode.lean"
+python3 "$here/extract.py" "$elf" iaProgram isautom_core > "$work/modules/IaDecode.lean"
 python3 "$here/extract.py" "$sparse_elf" sgProgram refine_sg_pure > "$work/modules/SgDecode.lean"
 python3 "$here/extract.py" "$sparse_elf" bsProgram bestcell_sg_core > "$work/modules/BsDecode.lean"
 (
@@ -100,6 +101,14 @@ python3 "$here/extract.py" "$sparse_elf" bsProgram bestcell_sg_core > "$work/mod
         # As for refine_cells: every movsx in bestcell_core is movslq.
         sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" bc.ast
         { echo "import BcDecode"; echo "example : bcProgram ="; cat bc.ast; echo ":= rfl"; } | lean --stdin
+        lean -o IaDecode.olean IaDecode.lean
+        echo "import IaDecode
+#eval IO.println (reprStr iaProgram)" | lean --stdin > ia.ast
+        # As for bestcell_sg_core: every movsx in isautom_core is movslq, and Repr prints some
+        # on one line, as "(Operation.movsx (".
+        sed -i -e "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" \
+            -e "s/(Operation\.movsx (/(@Operation.movsx _ Width.W32 (/" ia.ast
+        { echo "import IaDecode"; echo "example : iaProgram ="; cat ia.ast; echo ":= rfl"; } | lean --stdin
         lean -o SgDecode.olean SgDecode.lean
         echo "import SgDecode
 #eval IO.println (reprStr sgProgram)" | lean --stdin > sg.ast
@@ -144,6 +153,13 @@ python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
     python3 "$here/layout.py" "$elf" linkedBcLayout bcProgram bestcell_core
 } > "$work/modules/BcPrograms.lean"
 {
+    echo "import Kraken.X64.OmniSemantics"
+    echo "/-- \`isautom_core\` decoded from the dense hybrid ELF. -/"
+    echo "def iaProgram : Program :="
+    cat "$work/modules/ia.ast"
+    python3 "$here/layout.py" "$elf" linkedIaLayout iaProgram isautom_core
+} > "$work/modules/IaPrograms.lean"
+{
     echo "import Programs"
     echo "/-- The leaf decoded from the sparse hybrid ELF. -/"
     echo "def sparseLeafProgram : Program :="
@@ -187,6 +203,11 @@ for mod in "${triv_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # instantiates Abi.external_bridge with it.
 bc_modules=(BcBits BcModel BcState BcStep BcNative BcSpec BcSpecProof BcBlocksA BcBlocksB BcBlocksC BcLoops BcRow BcPair BcOuter BcWindowA BcWindowB BcWindowC BcWindow BcAsm BcRealize BcBridge)
 for mod in "${bc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
+# The Kraken proof of isautom_core (asm/isautom_core.S), in dependency order. It builds on the
+# refine_cells modules (CellsStep, CellsNative, CellsImage). IaBridge instantiates
+# Abi.external_bridge with it.
+ia_modules=(IaBits IaNative IaStep IaBlocks IaState IaLoops IaSpec IaSpecProof IaAsm IaRealize IaBridge)
+for mod in "${ia_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of bestcell_sg_core (asm/bestcell_sg_core.S), in dependency order. It builds
 # on the refine_cells and refine_sg_pure modules (CellsStep, CellsNative, CellsBytes, SgBytes,
 # SgImage). BsBridge instantiates Abi.external_bridge with it.
@@ -215,7 +236,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms BcPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparseTrack2 DenseMixed Audit; do
+    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms BcPrograms IaPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -226,6 +247,8 @@ import SparseTrack2
 import NautyVerified.Logic.Footprint
 import NautyVerified.Proofs.RefineCells.Satisfies
 import NautyVerified.Proofs.Bestcell.CoreSat
+import NautyVerified.Proofs.Isautom.Satisfies
+import NautyVerified.Proofs.Isautom.CoreFoot
 import NautyVerified.Proofs.Sparse.Bestcell.CoreSat
 import SameClight
 import Audit
@@ -251,6 +274,12 @@ import Audit
 #audit NautyVerified.Hybrid.BcAsm.bc_native
 #audit NautyVerified.Hybrid.BcRealize.bc_realize
 #audit NautyVerified.Proofs.Bestcell.bestcellCore_satisfies
+#audit NautyVerified.Hybrid.Abi.ia_bridge
+#audit NautyVerified.Hybrid.Abi.ia_realizes
+#audit NautyVerified.Hybrid.IaAsm.ia_native
+#audit NautyVerified.Hybrid.IaRealize.ia_realize
+#audit NautyVerified.Proofs.Isautom.isautomCore_satisfies
+#audit NautyVerified.Proofs.Isautom.cert_core
 #audit NautyVerified.Hybrid.Sparse.compileExternal_eq
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_frame_asm_correct
 #audit NautyVerified.Hybrid.Sparse.sparsenauty_track2_correct
@@ -398,7 +427,7 @@ import Audit
 LEAN
 )
 fi
-cp "$work/modules"/{Programs,CellsPrograms,TrivPrograms,BcPrograms,SparsePrograms,SgPrograms,BsPrograms}.lean "$out/"
+cp "$work/modules"/{Programs,CellsPrograms,TrivPrograms,BcPrograms,IaPrograms,SparsePrograms,SgPrograms,BsPrograms}.lean "$out/"
 if [[ $route_a = 1 ]]; then
     cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 fi
@@ -412,10 +441,10 @@ done
 echo "sparse hybrid: all fixtures match"
 # Repository-wide trust check over every constant of the hybrid modules.
 "$root/scripts/check_trust.sh" --hybrid "$work"
-hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean TrivPrograms.lean BcPrograms.lean SparsePrograms.lean SgPrograms.lean BsPrograms.lean)
+hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean TrivPrograms.lean BcPrograms.lean IaPrograms.lean SparsePrograms.lean SgPrograms.lean BsPrograms.lean)
 if [[ $route_a = 1 ]]; then
     hashed+=(NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json)
     for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
 fi
 (cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
-echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells, refine_trivial and bestcell_core (dense) and refine_sg_pure and bestcell_sg_core (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."
+echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells, refine_trivial, bestcell_core and isautom_core (dense) and refine_sg_pure and bestcell_sg_core (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."

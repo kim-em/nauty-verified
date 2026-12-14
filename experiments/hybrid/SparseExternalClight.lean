@@ -11,13 +11,13 @@ becomes one step of the Kraken-defined external, each recorded `refine_sg_pure` 
 one step of its footprint semantics `Footprint.Sem RefineSg.spec`, to a memory with the
 contents of the C function's exit memory (`RefineSg.Cert`), and each recorded
 `bestcell_sg_core` call one step of `Footprint.Sem BestcellSgCore.spec` (`BestcellSgCore.Cert`). A recorded call of
-`refine_cells`, `refine_trivial` or `bestcell_core` is unreachable: they belong to
+`refine_cells`, `refine_trivial`, `bestcell_core` or `isautom_core` is unreachable: they belong to
 `naugraph.c`, which the sparse harness does not link.
 
 `SgRegistered` is what the sparse C proof provides through the registry: `refine_sg_pure`
 and `bestcell_sg_core` are recorded functions, with `RefineSg.Cert` and
 `BestcellSgCore.Cert` as their certificates, and every recorded function is one of them,
-`refine_cells`, `refine_trivial` or `bestcell_core`. `sgRegistered` proves it from
+`refine_cells`, `refine_trivial`, `bestcell_core` or `isautom_core`. `sgRegistered` proves it from
 `Logic.recordedFunctions`.
 -/
 
@@ -25,19 +25,20 @@ namespace NautyVerified.Hybrid.Sparse
 
 /-- `refine_sg_pure` and `bestcell_sg_core` are recorded by `Steps` with the certificates
     `RefineSg.Cert` and `BestcellSgCore.Cert`, and every recorded function is one of them or
-    dense's `refine_cells`, `refine_trivial` or `bestcell_core`. -/
+    dense's `refine_cells`, `refine_trivial`, `bestcell_core` or `isautom_core`. -/
 structure SgRegistered : Prop where
   recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.sparse.fn.refine_sg_pure
   recordedBcsg : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.sparse.fn.bestcell_sg_core
   cases : ∀ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.refine_cells ∨
     R.fn = Source.dense.fn.refine_trivial ∨ R.fn = Source.dense.fn.bestcell_core ∨
+    R.fn = Source.dense.fn.isautom_core ∨
     (R.fn = Source.sparse.fn.refine_sg_pure ∧ ∀ ge args m v m', R.cert ge args m v m' →
       Sparse.RefineSg.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
     (R.fn = Source.sparse.fn.bestcell_sg_core ∧ ∀ ge args m v m', R.cert ge args m v m' →
       Sparse.BestcellSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
 
 /-- `Logic.recordedFunctions` lists `refine_cells`, `refine_sg_pure`, `refine_trivial`,
-    `bestcell_core` and `bestcell_sg_core`, `refine_sg_pure` with `RefineSg.Cert` and
+    `bestcell_core`, `bestcell_sg_core` and `isautom_core`, `refine_sg_pure` with `RefineSg.Cert` and
     `bestcell_sg_core` with `BestcellSgCore.Cert` as their certificates. -/
 theorem sgRegistered : SgRegistered where
   recorded := by delta Logic.recordedFunctions; simp
@@ -46,12 +47,13 @@ theorem sgRegistered : SgRegistered where
     intro R hR
     delta Logic.recordedFunctions at hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl | rfl
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl
     · exact .inl rfl
-    · exact .inr (.inr (.inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)))
+    · exact .inr (.inr (.inr (.inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩))))
     · exact .inr (.inl rfl)
     · exact .inr (.inr (.inl rfl))
-    · exact .inr (.inr (.inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)))
+    · exact .inr (.inr (.inr (.inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩))))
+    · exact .inr (.inr (.inr (.inl rfl)))
 
 variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
@@ -564,6 +566,26 @@ private theorem bc_not_def {id} (mem : (id, Gfun (.Internal Source.dense.fn.best
   rw [bc_absent] at h
   exact List.not_mem_nil h
 
+-- So does `isautom_core`.
+private def identifiesIa : globdef Clight.fundef type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.dense.fn.isautom_core.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.dense.fn.isautom_core.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.dense.fn.isautom_core.fn_temps.map Prod.fst)
+  | _ => false
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem ia_absent : originalProgram.prog_defs.filter (identifiesIa ∘ Prod.snd) = [] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem ia_not_def {id} (mem : (id, Gfun (.Internal Source.dense.fn.isautom_core)) ∈ originalProgram.prog_defs) :
+    False := by
+  have h : (id, Gfun (.Internal Source.dense.fn.isautom_core)) ∈
+      originalProgram.prog_defs.filter (identifiesIa ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by simp [identifiesIa]⟩
+  rw [ia_absent] at h
+  exact List.not_mem_nil h
+
 /-- Every pending call is to a function of the sparse program. -/
 private def Found (s : state) : Prop :=
   ∀ fd args k m, s = .Callstate fd args k m → ∃ id, (id, Gfun fd) ∈ originalProgram.prog_defs
@@ -600,7 +622,7 @@ private theorem externalStar (oracle : MachineState → UInt64) (reg : SgRegiste
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    rcases reg.cases _ mem with hfn | hfn | hfn | ⟨hfn, hcert⟩ | ⟨hfn, hcert⟩
+    rcases reg.cases _ mem with hfn | hfn | hfn | hfn | ⟨hfn, hcert⟩ | ⟨hfn, hcert⟩
     · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
       rw [hfn] at def_
       exact (cells_not_def def_).elim
@@ -610,6 +632,9 @@ private theorem externalStar (oracle : MachineState → UInt64) (reg : SgRegiste
     · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
       rw [hfn] at def_
       exact (bc_not_def def_).elim
+    · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
+      rw [hfn] at def_
+      exact (ia_not_def def_).elim
     · obtain ⟨m'', call, same⟩ := external_sg_call oracle hfn hcert cert _
       obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
       obtain ⟨s₄, run, r₄⟩ := ih (fun _ _ _ _ e => by cases e) (SameState.trans (.ret _ _ same) r₃)

@@ -16,10 +16,12 @@ then transfers between such memories.
 
 `recorded_dense`: the only recorded functions a dense run can call are
 `refine_cells`, whose certificate is `RefineCells.Cert`, `refine_trivial`,
-whose certificate is `RefineTrivial.Cert`, and `bestcell_core`, whose certificate
-is `BestcellCore.Cert`. The registry's other entries,
-`refine_sg_pure` and `bestcell_sg_core`, are not defined in the dense program, and `Found` keeps every
-pending call to a defined function. `triv_recorded`, `bestcell_recorded`: `refine_trivial` and `bestcell_core` are recorded.
+whose certificate is `RefineTrivial.Cert`, `bestcell_core`, whose certificate
+is `BestcellCore.Cert`, and `isautom_core`, whose certificate is `IsautomCore.Cert`. The
+registry's other entries, `refine_sg_pure` and `bestcell_sg_core`, are not defined in the dense
+program, and `Found` keeps every pending call to a defined function. `triv_recorded`,
+`bestcell_recorded`, `isautom_recorded`: `refine_trivial`, `bestcell_core` and `isautom_core`
+are recorded.
 -/
 
 namespace NautyVerified.Hybrid
@@ -216,7 +218,8 @@ theorem bcsg_not_dense {id}
 
 /-- A recorded call in a dense run is of `refine_cells`, with `RefineCells.Cert` as
     its certificate, of `refine_trivial`, with `RefineTrivial.Cert`, or of
-    `bestcell_core`, with `BestcellCore.Cert`: the other recorded functions,
+    `bestcell_core`, with `BestcellCore.Cert`, or of `isautom_core`, with
+    `IsautomCore.Cert`: the other recorded functions,
     `refine_sg_pure` and `bestcell_sg_core`, are not defined in the dense program. -/
 theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedFunctions)
     {args k m} (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
@@ -228,17 +231,26 @@ theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedF
         RefineTrivial.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
     (R.fn = Source.dense.fn.bestcell_core ∧
       ∀ ge args m v m', R.cert ge args m v m' →
-        BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') := by
+        BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
+    (R.fn = Source.dense.fn.isautom_core ∧
+      ∀ ge args m v m', R.cert ge args m v m' →
+        IsautomCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') := by
   delta Logic.recordedFunctions at mem
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-  rcases mem with rfl | rfl | rfl | rfl | rfl
+  rcases mem with rfl | rfl | rfl | rfl | rfl | rfl
   · exact .inl ⟨rfl, fun _ _ _ _ _ h => h⟩
   · obtain ⟨id, d⟩ := found _ _ _ _ rfl
     exact (sg_not_dense d).elim
   · exact .inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)
-  · exact .inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)
+  · exact .inr (.inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩))
   · obtain ⟨id, d⟩ := found _ _ _ _ rfl
     exact (bcsg_not_dense d).elim
+  · exact .inr (.inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩))
+
+/-- `isautom_core` is a recorded function. -/
+theorem isautom_recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.isautom_core := by
+  delta Logic.recordedFunctions
+  simp
 
 /-- `bestcell_core` is a recorded function. -/
 theorem bestcell_recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.bestcell_core := by

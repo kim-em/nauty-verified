@@ -2,6 +2,7 @@ import External
 import NautyVerified.Proofs.RefineCells.Spec
 import NautyVerified.Proofs.RefineTrivial.Spec
 import NautyVerified.Proofs.BestcellCore.Spec
+import NautyVerified.Proofs.IsautomCore.Spec
 
 namespace NautyVerified.Hybrid
 
@@ -22,6 +23,8 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
                             Footprint.Sem RefineTrivial.spec
                           else if name = bcName ∧ sg = bcSignature then
                             Footprint.Sem BestcellCore.spec
+                          else if name = iaName ∧ sg = iaSignature then
+                            Footprint.Sem IsautomCore.spec
                           else Statement.extSem name sg
     properties := by
       intro name sg
@@ -41,7 +44,11 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
             · rename_i eq
               rw [eq.2]
               exact Footprint.properties BestcellCore.spec
-            · exact Statement.extSem_properties _ _ }
+            · split
+              · rename_i eq
+                rw [eq.2]
+                exact Footprint.properties IsautomCore.spec
+              · exact Statement.extSem_properties _ _ }
 
 abbrev targetEnv := Genv.globalenv externalTarget
 
@@ -85,6 +92,7 @@ theorem external_call_returns (oracle : MachineState → UInt64) {caller index}
         if leafName = cellsName ∧ leafSignature = cellsSignature then Footprint.Sem RefineCells.spec
         else if leafName = trivName ∧ leafSignature = trivSignature then Footprint.Sem RefineTrivial.spec
         else if leafName = bcName ∧ leafSignature = bcSignature then Footprint.Sem BestcellCore.spec
+        else if leafName = iaName ∧ leafSignature = iaSignature then Footprint.Sem IsautomCore.spec
         else Statement.extSem leafName leafSignature) _ _ _ _ _ _
       simpa using leaf
   exact ⟨final, .star_step _ _ _ _ _ _ (checked_call_steps _ checked rs m pc (hybridCalls oracle))
