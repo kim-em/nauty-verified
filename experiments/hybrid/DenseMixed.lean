@@ -26,6 +26,12 @@ private theorem notTriv {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate
   obtain ⟨R, mem, e⟩ := triv_recorded
   exact ok.2 R mem e
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem notBc {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate (.Internal Source.dense.fn.bestcell_core) args k m)) :
+    False := by
+  obtain ⟨R, mem, e⟩ := bestcell_recorded
+  exact ok.2 R mem e
+
 omit [SentinelFree] in
 private theorem determinate_mixed (choose : MachineState → UInt64) : determinate (mixed choose) := by
   let det := L_determinate Source.dense.locals
@@ -38,6 +44,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       | foreign => exact False.elim (ok.1 rfl)
       | cells => exact False.elim (notCells ok)
       | triv => exact False.elim (notTriv ok)
+      | bc => exact False.elim (notBc ok)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
       | ordinary ok => exact False.elim (ok.1 rfl)
@@ -56,18 +63,26 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       | triv _ _ _ _ _ sem' =>
         obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
+    | bc _ _ _ _ _ sem =>
+      cases h₂ with
+      | ordinary ok => exact False.elim (notBc ok)
+      | bc _ _ _ _ _ sem' =>
+        obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
+        exact ⟨.match_traces_E0, fun _ => rfl⟩
   · intro s t s' h
     cases h with
     | ordinary _ step => exact det.sd_traces _ _ _ step
     | foreign => exact Nat.zero_le _
     | cells => exact Nat.zero_le _
     | triv => exact Nat.zero_le _
+    | bc => exact Nat.zero_le _
   · intro s r final t s' h
     cases h with
     | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
     | foreign => cases final
     | cells => cases final
     | triv => cases final
+    | bc => cases final
 
 omit [SentinelFree] in
 private theorem mixed_norm (choose : MachineState → UInt64) : NormSteps (mixed choose) := by
@@ -79,6 +94,7 @@ private theorem mixed_norm (choose : MachineState → UInt64) : NormSteps (mixed
   | foreign _ _ _ _ _ _ _ readable run => exact .foreign _ _ _ _ _ _ _ readable run
   | cells _ _ _ _ _ sem => exact .cells _ _ _ _ _ sem
   | triv _ _ _ _ _ sem => exact .triv _ _ _ _ _ sem
+  | bc _ _ _ _ _ sem => exact .bc _ _ _ _ _ sem
 
 /-- For every graph in the dense harness domain, the search with the machine-code leaf
     terminates with exactly the reference output. This semantics marshals each row

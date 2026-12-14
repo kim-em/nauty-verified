@@ -1,14 +1,15 @@
 import CellsBridge
 import ExternalPipeline
 import TrivBridge
+import BcBridge
 
 /-!
 # Track 2, dense: the end-to-end theorem for the linked hybrid ELF
 
 The artifact is `external/dense-hybrid` from `check.sh`. Its SHA-256 is recorded
 in `SHA256SUMS` and in `TRUST.md`. It links the following objects (besides the
-replaced routines `refine_cells` and `refine_trivial`, from asm/, decoded from the ELF in
-`CellsPrograms.lean` and `TrivPrograms.lean`):
+replaced routines `refine_cells`, `refine_trivial` and `bestcell_core`, from asm/, decoded
+from the ELF in `CellsPrograms.lean`, `TrivPrograms.lean` and `BcPrograms.lean`):
 
 * the printed and assembled form of `externalTarget`, which is CompCert4Lean's
   output for the dense C sources with `nextelement` declared external;
@@ -32,6 +33,7 @@ namespace NautyVerified.Hybrid
 local instance : Kraken.WellFormedLayout KrakenPilot.leaf := linkedLeafLayout
 local instance : Kraken.WellFormedLayout cellsProgram := linkedCellsLayout
 local instance : Kraken.WellFormedLayout trivProgram := linkedTrivLayout
+local instance : Kraken.WellFormedLayout bcProgram := linkedBcLayout
 
 local instance denseSentinelFree : SentinelFree where
   outside := by
@@ -97,10 +99,21 @@ def TrivBridge : Prop :=
     ∀ s : MachineState, s.pc = trivProgram.toExecutable.addrOf 0 → Abi.AtCall p rs m s →
       tr = E0 ∧ Eventually (step1 trivProgram.toExecutable) (fun t => Abi.AtReturn p rs' m' t) s
 
-/-- The complete track-2 dense statement, given the `refine_trivial` bridge: compilation,
-    whole-program output, and the native realization of every call to the replaced
-    routines. `densenauty_track2` discharges `triv` with `Abi.triv_bridge`. -/
-theorem densenauty_track2_of (triv : TrivBridge) :
+/-- The bridge conjunct for `bestcell_core`, of the shape of `TrivBridge`, for the linked
+    bytes `bcProgram` (decoded from the ELF in `BcPrograms.lean`). `Abi.bc_bridge`
+    (BcBridge.lean, from the Kraken proof of asm/bestcell_core.S) proves it. -/
+def BcBridge : Prop :=
+  ∀ (p : Abi.Placement) rs m tr rs' m',
+    rs .PC = Genv.symbol_address targetEnv Source.dense.id.bestcell_core Lib.Integers.Ptrofs.zero →
+    X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+    ∀ s : MachineState, s.pc = bcProgram.toExecutable.addrOf 0 → Abi.AtCall p rs m s →
+      tr = E0 ∧ Eventually (step1 bcProgram.toExecutable) (fun t => Abi.AtReturn p rs' m' t) s
+
+/-- The complete track-2 dense statement, given the `refine_trivial` and `bestcell_core`
+    bridges: compilation, whole-program output, and the native realization of every call
+    to the replaced routines. `densenauty_track2` discharges `triv` with
+    `Abi.triv_bridge` and `bc` with `Abi.bc_bridge`. -/
+theorem densenauty_track2_of (triv : TrivBridge) (bc : BcBridge) :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, Encodes G ins → ∀ {beh : program_behavior},
@@ -117,14 +130,14 @@ theorem densenauty_track2_of (triv : TrivBridge) :
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.cellsExe.addrOf 0 → Abi.AtCall p rs m s →
         tr = E0 ∧ Eventually (step1 Abi.cellsExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
-    TrivBridge :=
+    TrivBridge ∧ BcBridge :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     densenauty_track2_correct G hn hmax hk hins runs input,
    fun p _ _ _ _ _ pc step s entry call => Abi.leaf_bridge p pc step s entry call,
-   fun p _ _ _ _ _ pc step s entry call => Abi.cells_bridge p pc step s entry call, triv⟩
+   fun p _ _ _ _ _ pc step s entry call => Abi.cells_bridge p pc step s entry call, triv, bc⟩
 
 /-- The complete track-2 dense statement: compilation, whole-program output, and the
-    native realization of every call to the three replaced routines. -/
+    native realization of every call to the four replaced routines. -/
 theorem densenauty_track2 :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
@@ -146,7 +159,13 @@ theorem densenauty_track2 :
       rs .PC = Genv.symbol_address targetEnv Source.dense.id.refine_trivial Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.trivExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ Eventually (step1 Abi.trivExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
-  densenauty_track2_of fun p _ _ _ _ _ pc step s entry call => Abi.triv_bridge p pc step s entry call
+        tr = E0 ∧ Eventually (step1 Abi.trivExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.dense.id.bestcell_core Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.bcExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.bcExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
+  densenauty_track2_of (fun p _ _ _ _ _ pc step s entry call => Abi.triv_bridge p pc step s entry call)
+    (fun p _ _ _ _ _ pc step s entry call => Abi.bc_bridge p pc step s entry call)
 
 end NautyVerified.Hybrid
