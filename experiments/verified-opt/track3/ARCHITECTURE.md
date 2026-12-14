@@ -127,6 +127,15 @@ still decodes. The proof changes are:
 4. Nothing else. The search, `nauty()`, harness and final composition are parametric in the
    bundle.
 
+**Amendment 2a (coordinator, 2026-12-14).** Retained code may change only in the rel32
+displacement fields of existing `call`/`jmp` instructions, to redirect a direct call into F (first
+use: refine_sg's two `call sortints`, sparse). No instruction length, offset or directive size may
+change, so the layout diff outside F is exactly those displacement bytes; each such edit is listed
+in the iteration's layout file with its old and new bytes. The callee is proved against the old
+callee's unchanged contract, and the callers' proofs are re-elaborated with the new target
+constant. Rule 2 is an engineering rule for proof stability, not part of the trust story: the
+theorem is about whatever bytes the ELF holds.
+
 **Rule 3 (new code is layout-generic).** New routines are proved the way track 2 proves
 `refine_cells` (`opt-track2:experiments/hybrid/Cells*.lean`): block and loop lemmas over
 `[WellFormedLayout chunk]` with labels, then a short wrapper to `denseImage` at the chunk's
