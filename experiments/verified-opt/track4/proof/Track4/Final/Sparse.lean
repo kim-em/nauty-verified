@@ -10,6 +10,7 @@ import Track4.Sp.Fn.Harness.MainZ
 import Track4.Sp.Fn.Harness.Sparsenauty
 import Track4.Sp.Fn.Sortints
 import Track4.Sp.Fn.Sortindirect
+import Track4.Sp.Fn.RefineSg
 
 /-!
 # The sparse end-to-end theorem, from the components still to be proved
@@ -95,7 +96,7 @@ theorem nauty_all (hrefine : RefineSgSpec) {n k : Nat}
     Track4.Sp.Search.nodes_all dispatchDepth (by decide)
       (Track4.Sp.Dispatch.DispatchBundle.of (sparse_bundle hrefine)) G S 1
 
-/-- **Sparse nauty, end to end, from the components still to be proved.** The hypotheses are
+/-- **Sparse nauty, end to end, from its components.** The hypotheses are
 exactly the statements of `sparse_main_spec`, `sparse_sparsenauty_spec`,
 `sparse_refine_sg_spec` (as a function of its callees' contracts), `sortints_spec` and
 `sortindirect_spec`. -/
@@ -128,9 +129,6 @@ theorem sparse_correct_of_refine
     Track4.Sp.Fn.Sortints.sortints_spec
     Track4.Sp.Fn.Sortindirect.sortindirect_spec
 
-/-
-Templates, for when the components land (names as their handoffs give them):
-
 /-- **Sparse nauty, end to end.** The gcc-compiled sparse ELF (`sparseImage`, loaded from the
 exact bytes recorded in `receipt.json`), started with any input encoding a valid coloured sparse
 graph `G` and a stack of at least `sparseStackNeed n` bytes, always exits 0 having written
@@ -138,7 +136,8 @@ exactly `expectedSparse G`. -/
 theorem sparse_correct : SparseCorrect sparseImage sparseStackNeed :=
   sparse_correct_of_components
     Track4.Sp.Fn.Harness.Main.sparse_main_spec
-    Track4.Sp.Fn.Harness.SN.sparse_sparsenauty_spec
+    (fun G sg L pl pp po sb pc outf O R ra h =>
+      Track4.Sp.Fn.Harness.SN.sparse_sparsenauty_spec G sg L pl pp po sb pc outf O R ra h)
     (fun _ _ _ => Track4.Sp.Fn.sparse_refine_sg_spec)
     Track4.Sp.Fn.Sortints.sortints_spec
     Track4.Sp.Fn.Sortindirect.sortindirect_spec
@@ -148,6 +147,5 @@ theorem sparse_correct : SparseCorrect sparseImage sparseStackNeed :=
 theorem sparse_elf_correct : ∃ img, load sparseElf sparseSplits = .ok img ∧
     SparseCorrect img sparseStackNeed :=
   ⟨sparseImage, sparse_load, sparse_correct⟩
--/
 
 end Track4.Final
