@@ -111,7 +111,7 @@ theorem denseProgs_lengths : denseProgs.map List.length = [
     253, 5, 173, 185, 83, 90, 54, 152, 3, 39, 10, 10, 10, 10, 10, 41,
     23, 3, 112, 852, 663, 34, 46, 73, 87, 1040, 771, 68, 85, 23, 285, 67,
     87, 88, 43, 50, 105, 23, 23, 10, 1073, 121, 295, 10, 75, 32, 123, 89,
-    709, 588, 47, 23, 367, 139, 552, 1, 239, 1, 61, 2, 82, 952] := by
+    709, 588, 47, 23, 367, 139, 563, 3, 239, 1, 61, 2, 82, 946] := by
   simp only [denseProgs, List.map_cons, List.map_nil,
     chunk000_length, chunk001_length, chunk002_length, chunk003_length, chunk004_length, chunk005_length, chunk006_length, chunk007_length, chunk008_length, chunk009_length, chunk010_length, chunk011_length, chunk012_length, chunk013_length, chunk014_length, chunk015_length, chunk016_length, chunk017_length, chunk018_length, chunk019_length, chunk020_length, chunk021_length, chunk022_length, chunk023_length, chunk024_length, chunk025_length, chunk026_length, chunk027_length, chunk028_length, chunk029_length, chunk030_length, chunk031_length, chunk032_length, chunk033_length, chunk034_length, chunk035_length, chunk036_length, chunk037_length, chunk038_length, chunk039_length, chunk040_length, chunk041_length, chunk042_length, chunk043_length, chunk044_length, chunk045_length, chunk046_length, chunk047_length, chunk048_length, chunk049_length, chunk050_length, chunk051_length, chunk052_length, chunk053_length, chunk054_length, chunk055_length, chunk056_length, chunk057_length, chunk058_length, chunk059_length, chunk060_length, chunk061_length]
 
@@ -119,7 +119,7 @@ theorem denseSizeLists_sums : denseSizeLists.map List.sum = [
     944, 16, 688, 656, 272, 320, 192, 528, 16, 128, 32, 32, 32, 32, 32, 144,
     64, 16, 464, 3504, 2608, 144, 160, 224, 432, 4352, 2640, 176, 256, 64, 880, 192,
     272, 288, 128, 144, 336, 80, 96, 48, 3568, 384, 1152, 48, 224, 176, 432, 304,
-    2768, 2288, 128, 96, 1312, 496, 1917, 3, 765, 3, 176, 16, 325, 10448] := by
+    2768, 2288, 128, 96, 1312, 496, 1960, 24, 765, 3, 176, 16, 325, 10384] := by
   simp only [denseSizeLists, List.map_cons, List.map_nil,
     chunk000_sizes_sum, chunk001_sizes_sum, chunk002_sizes_sum, chunk003_sizes_sum, chunk004_sizes_sum, chunk005_sizes_sum, chunk006_sizes_sum, chunk007_sizes_sum, chunk008_sizes_sum, chunk009_sizes_sum, chunk010_sizes_sum, chunk011_sizes_sum, chunk012_sizes_sum, chunk013_sizes_sum, chunk014_sizes_sum, chunk015_sizes_sum, chunk016_sizes_sum, chunk017_sizes_sum, chunk018_sizes_sum, chunk019_sizes_sum, chunk020_sizes_sum, chunk021_sizes_sum, chunk022_sizes_sum, chunk023_sizes_sum, chunk024_sizes_sum, chunk025_sizes_sum, chunk026_sizes_sum, chunk027_sizes_sum, chunk028_sizes_sum, chunk029_sizes_sum, chunk030_sizes_sum, chunk031_sizes_sum, chunk032_sizes_sum, chunk033_sizes_sum, chunk034_sizes_sum, chunk035_sizes_sum, chunk036_sizes_sum, chunk037_sizes_sum, chunk038_sizes_sum, chunk039_sizes_sum, chunk040_sizes_sum, chunk041_sizes_sum, chunk042_sizes_sum, chunk043_sizes_sum, chunk044_sizes_sum, chunk045_sizes_sum, chunk046_sizes_sum, chunk047_sizes_sum, chunk048_sizes_sum, chunk049_sizes_sum, chunk050_sizes_sum, chunk051_sizes_sum, chunk052_sizes_sum, chunk053_sizes_sum, chunk054_sizes_sum, chunk055_sizes_sum, chunk056_sizes_sum, chunk057_sizes_sum, chunk058_sizes_sum, chunk059_sizes_sum, chunk060_sizes_sum, chunk061_sizes_sum]
 

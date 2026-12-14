@@ -68,7 +68,7 @@ abbrev kA : Nat := 216          -- `.Ltc_A` (head: rcx i, rax v1, rdx best)
 abbrev kAdone : Nat := 225      -- `.Ltc_A_done`
 abbrev kRet : Nat := 228        -- `.Ltc_ret` (epilogue; eax the result)
 abbrev kOld : Nat := 237        -- `.Ltc_old` (label; `jmp 0x4091b0` at 238)
-abbrev kEnd : Nat := 239        -- the end of the chunk; the old entry is `tA kEnd + -4493`
+abbrev kEnd : Nat := 239        -- the end of the chunk; the old entry is `tA kEnd + -4557`
 
 section
 variable [WellFormedLayout t3tcProg]
@@ -76,8 +76,8 @@ variable [WellFormedLayout t3tcProg]
 /-- Directive `k`'s address. -/
 noncomputable abbrev tA (k : Nat) : Int64 := t3tcProg.toExecutable.addrOf k
 
-/-- The `jmp 0x4091b0`'s target (`tA kEnd + -4493`; the wrapper shows it is `0x4091b0`). -/
-noncomputable abbrev tOld : Int64 := tA kEnd + -4493
+/-- The `jmp 0x4091b0`'s target (`tA kEnd + -4557`; the wrapper shows it is `0x4091b0`). -/
+noncomputable abbrev tOld : Int64 := tA kEnd + -4557
 
 end
 

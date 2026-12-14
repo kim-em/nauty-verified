@@ -38,7 +38,7 @@ theorem g_bh (t : MachineData) (P : GP) (nb : NaugraphF → Int) (G : Mem 64 →
     Eventually (step1 refaProg.toExecutable)
       (fun m => ((m.pc = refaProg.toExecutable.addrOf 70 ∨ m.pc = refaProg.toExecutable.addrOf 61) ∧
           GB t P nb G m.data) ∨
-        (m.pc = refaProg.toExecutable.addrOf 61 + -34527 ∧
+        (m.pc = refaProg.toExecutable.addrOf 61 + -34591 ∧
           GK t P nb G (refaProg.toExecutable.addrOf 61) m.data))
       ⟨s, refaProg.toExecutable.addrOf 51⟩ := by
   obtain ⟨hrsp, hdf, hm, hsv⟩ := h
@@ -96,7 +96,7 @@ set_option maxHeartbeats 4000000 in
 theorem g_ba (t : MachineData) (P : GP) (hok : P.Ok) (nb : NaugraphF → Int) (G : Mem 64 → Prop)
     (s : MachineData) (h : GB t P nb G s) :
     Eventually (step1 refaProg.toExecutable)
-      (fun m => m.pc = refaProg.toExecutable.addrOf 67 + -34045 ∧
+      (fun m => m.pc = refaProg.toExecutable.addrOf 67 + -34109 ∧
         GK t P (setF nb .bucketSz ((P.n : Int) + 2)) G (refaProg.toExecutable.addrOf 67) m.data ∧
         m.data.regs.rdi.toBitVec = BitVec.ofNat 64 (4 * (P.n + 2)))
       ⟨s, refaProg.toExecutable.addrOf 61⟩ := by

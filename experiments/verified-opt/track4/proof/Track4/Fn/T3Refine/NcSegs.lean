@@ -7,8 +7,9 @@ import Track4.Fn.T3Refine.Segs
 * `SegNcHead`: the head `.Ln_cell` (`cmpq S_N, r8; jge .Ln_done`), the `ptn` scan for `cell2`,
   the singleton unlink (back at the head) or on to `.Ln_split`;
 * `SegNcCount`: `.Ln_split` (`S_CELL1 = cell1`, `S_NEXT = next`, `rdi = bucket`), the member
-  loop (`members`), up to the instruction after `cmpq %r11, %r10; jne .Ln_groups`: `kNMash`
-  (fall-through, `bmin = bmax`) or `kNGroups` (`bmin ≠ bmax`).
+  loop (`members`), up to `kNMash` (`bmin = bmax`, after the `bucket[bmin]` store) or `kNGroups` (`bmin ≠ bmax`, after
+  `.Ln_zero` and `.Ln_tally`). Iteration 7: the count loops (`.Ln_pelem`/`.Ln_welem`) keep
+  bmin/bmax by cmov and fill the bucket afterwards; the result is still `members`'s.
 
 Directive indices of `t3Prog` (a label directive has size 0, so a label's address is that of the
 instruction after it).
@@ -26,16 +27,15 @@ abbrev kNScan : Nat := 323      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; 
 abbrev kNScanned : Nat := 327   -- `.Ln_scanned`
 abbrev kNSingle : Nat := 331    -- `.Ln_single`
 abbrev kNSplit : Nat := 334     -- `.Ln_split`
-abbrev kNElem : Nat := 338      -- `.Ln_elem` (head: r8 i)
-abbrev kNWindow : Nat := 351    -- `.Ln_window`
-abbrev kNWord : Nat := 354      -- `.Ln_word` (head: rcx k, bottom-tested)
-abbrev kNCounted : Nat := 361   -- `.Ln_counted`
-abbrev kNBmin : Nat := 369      -- `.Ln_bmin` (head: r10 bmin)
-abbrev kNBmax : Nat := 375      -- `.Ln_bmax` (head: r11 bmax)
-abbrev kNBump : Nat := 381      -- `.Ln_bump`
-abbrev kNEnext : Nat := 384     -- `.Ln_enext`
-abbrev kNMash : Nat := 391      -- `leaq (%r10,%r8), %rcx` (bmin = bmax: MASH, the CT3 stores at 387, -> `.Ln_subdone`)
-abbrev kNGroups : Nat := 402    -- `.Ln_groups`
+abbrev kNPelem : Nat := 342     -- `.Ln_pelem` (pair-mode count loop head: r8 i, r10 bmin, r11 bmax; bottom-tested)
+abbrev kNWelem : Nat := 361     -- `.Ln_welem` (window-mode count loop head, bottom-tested)
+abbrev kNWord : Nat := 367      -- `.Ln_word` (head: rcx k, bottom-tested)
+abbrev kNCounted : Nat := 382   -- `.Ln_counted` (`r8 = S_CELL1`; `cmpq %r11, %r10; jne .Ln_fill`)
+abbrev kNMash : Nat := 389      -- `leaq (%r10,%r8), %rcx` (bmin = bmax, after `bucket[bmin] = cell2 + 1 - cell1`: MASH, -> `.Ln_subdone`)
+abbrev kNFill : Nat := 400      -- `.Ln_fill` (bmin ≠ bmax: `rax = bmin`)
+abbrev kNZero : Nat := 402      -- `.Ln_zero` (head: rax j; `bucket[bmin..bmax] = 0`, bottom-tested)
+abbrev kNTally : Nat := 408     -- `.Ln_tally` (head: rax i; `++bucket[count[i]]`, bottom-tested)
+abbrev kNGroups : Nat := 414    -- `.Ln_groups` (`movq $-1, S_MAXCELL`; no label directive since iteration 7)
 
 section Segs
 variable [WellFormedLayout t3Prog]
