@@ -81,3 +81,19 @@ theorem TPC.mv {t : MachineData} {P : RP} {st : RefineSt P.n} {L : Array Nat} {w
     by rw [h14]; exact h.r14, by rw [hbp]; exact h.rbp, h.mk2, h.w4⟩
 
 end Track4.Sp.Fn.T3Triv
+
+namespace Track4.Sp.Fn.T3Triv
+
+/-- `xorq $0x6b1d, %r10; addq %reg, %r10; andl $32767, %r10d` as `MASH`. -/
+theorem bb_mash (lc c : Nat) :
+    BitVec.setWidth 64 (BitVec.ofNat 32 (BitVec.ofNat 64 c +
+      BitVec.ofNat 64 (lc ^^^ 27421)).toNat &&& 32767#32) =
+      BitVec.ofNat 64 (Hex.GraphIso.Nauty.mash lc c) := by
+  apply BitVec.eq_of_toNat_eq
+  unfold Hex.GraphIso.Nauty.mash
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [show (32767 : Nat) = 2 ^ 15 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+    show (2 ^ 15 - 1 : Nat) % 2 ^ 32 = 2 ^ 15 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+end Track4.Sp.Fn.T3Triv
