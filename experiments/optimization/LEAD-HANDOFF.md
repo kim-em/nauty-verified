@@ -1,6 +1,34 @@
 # Track 1 lead handoff
 
-Updated by the fifth track-1 lead (L5, second of the gcc era), 2026-12-14. Nothing pushed.
+Updated by the sixth track-1 lead (third of the gcc era), 2026-12-14. Nothing pushed.
+
+## State after p2h (lead 6)
+
+- Accepted build: `opt-track1-tly/.lake/guard-p2h/{dense,sparse}`, dense `ba7a2a2c…7531`,
+  sparse `be981fec…0001` (sparse unchanged since unr). p2h is dense 1.051 / 1.041 cycles over
+  guard-unr (guarded ELF, 5 rounds, `opt-track1-tly/.lake/l6/c5-p2h-guard-dense.log`), so dense
+  is about 1.38x G0. Logs: `opt-track1-tly/.lake/l6/{trustA,trustA2,trustB,guard-p2h}.log`, all
+  EXIT 0, axioms [propext, Quot.sound, Classical.choice]. Reported to main.
+- opt/track1 (in `~/track1-scratch/wt-docs`) has merged opt/track1-perm (ecfd6aa7):
+  - 742c9c3a: `LabInj` (lab injective) reaches dense refine's nontrivial pass
+    (`Refine/Perm.lean`; Perm conjunct in `Refine.refineSpec`, carried in the main loop by
+    `labInj_refineStep`).
+  - e3d10eb6: dense `GraphOk` is now row symmetry (`Refine.GSymm`), seeded by `rowsOf_symm G`
+    in Top/Nauty.lean, carried in dense `SearchAt.symm`.
+  - bc606295: p2h, the pair test reads rows v1/v2 at bit `lab[i]` (symmetry), unconditionally
+    (injectivity). Rows are set inside the pair branch because the proof's head temporaries
+    always include `set1` (window branch); hoisting them (p2) would need per-mode temporaries.
+- Worktree `opt-track1-tly` is detached at opt/track1 and holds the accepted build: keep it
+  until a later accepted build supersedes it. `opt-track1-trv` holds guard-unr (the previous
+  base). opt/track1-msc (fb9ae23f) is shelved, unmerged.
+- Measured and not taken this round (TRACK1): bestcell member-wise bc1-3 and column bc4; msc
+  k6 (1.043 with the guard drop, but msc's own part is about 1.019 and costs 3-5 days of
+  proofs); column-wise small splitters p3/p4; triple splitter t4 (0.996). t3 shows that reading
+  `lab[split1+k]` mid-pass is wrong (the splitter cell can split during the pass).
+- Ideas not yet tried: with `GSymm`/`LabInj` now available, any dense change relying on
+  symmetric rows or distinct lab is provable; sparse remains random-load bound (refine_sg_hits,
+  the CELLSTART init loop ~9% of refine_sg, sortints 6%, nv_put_ints 7.5%). Foreground tool
+  calls are now limited to about 120 s: keep waits under 100 s.
 
 ## State after round 2 under gcc (L5)
 
