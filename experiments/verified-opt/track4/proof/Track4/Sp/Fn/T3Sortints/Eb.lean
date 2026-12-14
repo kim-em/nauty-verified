@@ -200,6 +200,57 @@ theorem b_shl (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (wo
       exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
         hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, by rw [hr10], hd1, hdw, hc64, hw, hi, hnz⟩
 
+set_option maxHeartbeats 2000000 in
+theorem b_next (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (word : BitVec 64)
+    (Bv xv : Nat → Int) (s : MachineData)
+    (hs : SC P base W B d i c word (1#64 <<< (63 - word.clz.toNat)) Bv xv s)
+    (Q : MachineState → Prop)
+    (K1 : Hid <| word ^^^ (1#64 <<< (63 - word.clz.toNat)) ≠ 0#64 → ∀ s',
+      SB P base W B d (i - 1) (63 - word.clz.toNat) (word ^^^ (1#64 <<< (63 - word.clz.toNat)))
+        Bv xv s' →
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 59⟩)
+    (K2 : Hid <| i - 1 = (offs B (64 * (d - 1))).length → ∀ s', SX P base W B d (i - 1) Bv xv s' →
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 68⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 66⟩ := by
+  obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, hr10, hd1, hdw, hc64, hw, hi,
+    hnz⟩ := hs
+  have hl := Track3.Isautom.clz_toNat_lt hnz
+  obtain ⟨hset, htop⟩ := top_bit hnz
+  obtain ⟨hbc, he⟩ := offs_bit B (d - 1) c _ word hc64 hw (by omega) hset htop
+  have hw' := word_clear B (d - 1) c _ word hw (by omega) hset htop
+  have hi' : i - 1 = (offs B (64 * (d - 1) + (63 - word.clz.toNat))).length := by
+    rw [hi, he, List.length_append]; simp
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i vx afx
+  have hvx : vx = word ^^^ (1#64 <<< (63 - word.clz.toNat)) := by
+    simp (config := { zetaDelta := true }) only [hr9, hr10, Track3.Isautom.shr0_bv]
+  clear_value vx; subst hvx
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hz : word ^^^ (1#64 <<< (63 - word.clz.toNat)) = 0#64
+  · have hzf : (word ^^^ (1#64 <<< (63 - word.clz.toNat)) == BitVec.zero 64) = true := by
+      rw [hz]; rfl
+    simp only [hzf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    refine K2.out ?_ _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+      hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hd1, hdw⟩
+    rw [hi', offs_gap]
+    intro o h1 h2
+    have := hw' (o % 64) (Nat.mod_lt _ (by omega))
+    rw [hz] at this
+    rw [show o / 64 = d - 1 by omega]
+    have hlt : o % 64 < 63 - word.clz.toNat := by omega
+    simpa [hlt] using this.symm
+  · have hzf : (word ^^^ (1#64 <<< (63 - word.clz.toNat)) == BitVec.zero 64) = false := by
+      simpa [BitVec.zero] using hz
+    simp only [hzf, Bool.not_false, ↓reduceIte]
+    sym => kstep 0; tactic =>
+    exact K1.out hz _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+      hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, rfl, hd1, hdw, by omega, hw', hi'⟩
+
 end
 
 end Track3.SpSortints
