@@ -87,7 +87,7 @@ theorem out_labS (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 →
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 170)
-    (target := chunk000.toExecutable.addrOf 170 + 356) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 170 + 51540) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
@@ -146,7 +146,7 @@ theorem out_orbS (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 →
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 182)
-    (target := chunk000.toExecutable.addrOf 182 + 308) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 182 + 51492) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
@@ -214,7 +214,7 @@ theorem out_lo {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (n
   have hal16 : (sp - 16).toNat % 16 = 0 := by bv_omega
   -- nv_write(2)
   refine wcall (S := sp - 16) (ret := chunk000.toExecutable.addrOf 161)
-    (target := chunk000.toExecutable.addrOf 161 + 383) 2 O
+    (target := chunk000.toExecutable.addrOf 161 + 51567) 2 O
     (Owned 8 (sp - 8) ⋆ (Owned 8 (sp - 16) ⋆ LoFr sp n pl po vl vo F))
     (fun d => d.regs.rbx = s.regs.rbx) hal16 htt c0_w161 (by decide) (by decide) ?_ ?_
   · rw [sparseImage_exe]
@@ -263,7 +263,7 @@ theorem out_lo {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (n
   intro os3 s3 hsp3 hdf3 hm3 htt3
   -- nv_write(3)
   refine wcall (ret := chunk000.toExecutable.addrOf 174)
-    (target := chunk000.toExecutable.addrOf 174 + 341) 3
+    (target := chunk000.toExecutable.addrOf 174 + 51525) 3
     (O ++ decimal 2 ++ [10] ++ decimalLines ((List.range n).map fun j => i32 (vl j)))
     (CellsAt 4 (BitVec.ofNat 64 pl) vl n ⋆ (Owned 16 (sp - 64) ⋆ (CellsAt 4 (BitVec.ofNat 64 po) vo n ⋆
       (cell 8 (sp + 8) ((4 * n : Nat) : Int) ⋆ (cell 8 (sp + 32) (po : Int) ⋆ F)))))
@@ -328,7 +328,7 @@ set_option maxHeartbeats 4000000 in
 /-- One statistics call: a step1 segment loading member `f` into `rdi`, then `nv_write`. -/
 theorem stcall {P : Proc → Prop} (K K2 : Nat) (D : Int64) (w : Nat) (off : BitVec 64)
     (cv : Int → Int) (hcv : ∀ v, -2 ^ 63 ≤ cv v ∧ cv v < 2 ^ 63)
-    (hD : chunk000.toExecutable.addrOf K2 + D = sparseNvWrite)
+    (hD : chunk000.toExecutable.addrOf K2 + D = Int64.ofInt 0x40dc00)
     (seg : ∀ (s : MachineData) (v : Int) (X : Mem 64 → Prop),
       (s.dmem =⋆ Eq ((Int.toBytes w v).At (s.regs.rsp.toBitVec + off)) ⋆
         (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) →
@@ -389,7 +389,7 @@ theorem out_tail {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) 
       Eventually (Proc.step sparseImage) P ⟨⟨s', ra⟩, os', none⟩) :
     Eventually (Proc.step sparseImage) P ⟨⟨s, chunk000.toExecutable.addrOf 214⟩, os, none⟩ := by
   refine wcall (ret := chunk000.toExecutable.addrOf 216)
-    (target := chunk000.toExecutable.addrOf 216 + 170) 5 O
+    (target := chunk000.toExecutable.addrOf 216 + 51354) 5 O
     ((statsR (sp + 224)).At b ⋆ (Saved (sp + 376) t0 ⋆ (RetCell ra (sp + 376) ⋆ F)))
     (fun _ => True) hal htt c0_w216 (by decide) (by decide) ?_ ?_
   · rw [sparseImage_exe]
@@ -404,35 +404,35 @@ theorem out_tail {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) 
     rw [hsp] at hsp1 hm1
     exact ⟨hpc1, hsp1, by rw [hdf1, hdf], trivial, hdi1, hm1⟩
   rintro - s0 os0 - - hsp0 hdf0 - hm0 htt0
-  refine stcall 216 218 157 4 236 i32 i32_bounds c0_w218 st216_seg .numorbits rfl
+  refine stcall 216 218 51341 4 236 i32 i32_bounds c0_w218 st216_seg .numorbits rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 12 = sp + 236; bv_omega) sp hal b _ _ os0 s0
     hsp0 hdf0 htt0 hm0 ?_
   intro os1 s1 hsp1 hdf1 hm1 htt1
-  refine stcall 218 220 144 4 240 i32 i32_bounds c0_w220 st218_seg .numgenerators rfl
+  refine stcall 218 220 51328 4 240 i32 i32_bounds c0_w220 st218_seg .numgenerators rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 16 = sp + 240; bv_omega) sp hal b _ _ os1 s1
     hsp1 hdf1 htt1 hm1 ?_
   intro os2 s2 hsp2 hdf2 hm2 htt2
-  refine stcall 220 222 131 8 248 i64 i64_bounds c0_w222 st220_seg .numnodes rfl
+  refine stcall 220 222 51315 8 248 i64 i64_bounds c0_w222 st220_seg .numnodes rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 24 = sp + 248; bv_omega) sp hal b _ _ os2 s2
     hsp2 hdf2 htt2 hm2 ?_
   intro os3 s3 hsp3 hdf3 hm3 htt3
-  refine stcall 222 224 118 8 256 i64 i64_bounds c0_w224 st222_seg .numbadleaves rfl
+  refine stcall 222 224 51302 8 256 i64 i64_bounds c0_w224 st222_seg .numbadleaves rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 32 = sp + 256; bv_omega) sp hal b _ _ os3 s3
     hsp3 hdf3 htt3 hm3 ?_
   intro os4 s4 hsp4 hdf4 hm4 htt4
-  refine stcall 224 226 105 4 264 i32 i32_bounds c0_w226 st224_seg .maxlevel rfl
+  refine stcall 224 226 51289 4 264 i32 i32_bounds c0_w226 st224_seg .maxlevel rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 40 = sp + 264; bv_omega) sp hal b _ _ os4 s4
     hsp4 hdf4 htt4 hm4 ?_
   intro os5 s5 hsp5 hdf5 hm5 htt5
-  refine stcall 226 228 92 8 272 i64 i64_bounds c0_w228 st226_seg .tctotal rfl
+  refine stcall 226 228 51276 8 272 i64 i64_bounds c0_w228 st226_seg .tctotal rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 48 = sp + 272; bv_omega) sp hal b _ _ os5 s5
     hsp5 hdf5 htt5 hm5 ?_
   intro os6 s6 hsp6 hdf6 hm6 htt6
-  refine stcall 228 230 79 8 280 i64 i64_bounds c0_w230 st228_seg .canupdates rfl
+  refine stcall 228 230 51263 8 280 i64 i64_bounds c0_w230 st228_seg .canupdates rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 56 = sp + 280; bv_omega) sp hal b _ _ os6 s6
     hsp6 hdf6 htt6 hm6 ?_
   intro os7 s7 hsp7 hdf7 hm7 htt7
-  refine stcall 230 232 66 4 244 i32 i32_bounds c0_w232 st230_seg .errstatus rfl
+  refine stcall 230 232 51250 4 244 i32 i32_bounds c0_w232 st230_seg .errstatus rfl
     (fun sp => by show sp + 224 + BitVec.ofNat 64 20 = sp + 244; bv_omega) sp hal b _ _ os7 s7
     hsp7 hdf7 htt7 hm7 ?_
   intro os8 s8 hsp8 hdf8 hm8 htt8

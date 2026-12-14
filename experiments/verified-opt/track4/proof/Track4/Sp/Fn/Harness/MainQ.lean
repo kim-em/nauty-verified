@@ -59,7 +59,7 @@ theorem res40' (r : BitVec 64) : Reserve 40 (r - 8) = Owned 40 (r - 48) := by
 theorem wcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target : Int64}
     {S : BitVec 64} (x : Int) (O : List UInt8) (F : Mem 64 → Prop)
     (Q : MachineData → Prop) (hS : S.toNat % 16 = 0) (ht : TT init.data)
-    (htgt : target = sparseNvWrite) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    (htgt : target = Int64.ofInt 0x40dc00) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
     (hseg : Eventually (step1 sparseImage.exe) (fun st => st.pc = target ∧
       st.data.regs.rsp.toBitVec = S - 8 ∧ st.data.df = false ∧ Q st.data ∧
       st.data.regs.rdi.toBitVec = BitVec.ofInt 64 x ∧
@@ -75,7 +75,7 @@ theorem wcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target : 
   simp only at hpc hrsp hdf hq hdi hm htt ⊢
   subst hpc
   rw [htgt]
-  refine ProcSpec.call (ProcSpec.tt (sparse_nv_write_spec x O F ret))
+  refine ProcSpec.call (ProcSpec.tt (Track3.SpNvWrite.t3s_nv_write_spec x O F ret))
     ⟨⟨⟨?_, hdf, ?_⟩, htt.1.romOk, hdi, hx1, hx2⟩, htt⟩ ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8
     rw [hrsp]; bv_omega
