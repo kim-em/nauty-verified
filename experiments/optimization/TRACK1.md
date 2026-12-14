@@ -2656,6 +2656,7 @@ moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: 
 | bc4 | p2 plus bestcell's pair cells tested through the two members' rows at bit rep (symmetry) | p2 | 0.994 / 0.998 |
 | t3 | p2h plus a triple-splitter case reading `lab[split1+1]`'s row per member | p2h | wrong output (11 dense corpus inputs): `lab[split1+1]` moves when the splitter cell itself splits mid-pass; only `v1`/`v2`, read at pass start, are stable |
 | t4 | t3 with the middle vertex kept in a new local `v3` read at pass start | p2h | 0.996 / 0.997 (`opt-track1/.lake/l5/c5-t4-dense.log`) |
+| s3 | refine_sg's CELLSTART set-up as one flat loop (`j` = current cell start, singleton when `j == i` at a cell end) | p2h sparse | 0.991 / 0.989 (`opt-track1/.lake/l5/c5-s3-sparse.log`) |
 | p2h (explore) | as accepted, explore build | unr | 1.052 / 1.042 (`c5-p2h-dense.log`); p2 (rows set once per splitting cell) was 1.040 but needs per-mode head temporaries in the proof |
 
 Go/no-go on the lab-permutation work (lead 3, 2026-12-14): the best msc variant plus the best
