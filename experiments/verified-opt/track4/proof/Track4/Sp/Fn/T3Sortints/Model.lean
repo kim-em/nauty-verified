@@ -204,4 +204,39 @@ theorem offs_length (xs : List Nat) (base W : Nat) (B : Nat → BitVec 64) (hnd 
   rw [List.length_map] at h
   rw [h, (Hex.GraphIso.Nauty.Sparse.sortCells_perm xs.toArray).length_eq, List.toList_toArray]
 
+/-! ## Splicing the result into the array -/
+
+/-- `X` with `ys` written from `start` on. -/
+def splice (X : Array Nat) (start : Nat) (ys : List Nat) : Array Nat :=
+  Array.ofFn fun q : Fin X.size =>
+    if start ≤ q.1 ∧ q.1 < start + ys.length then ys[q.1 - start]! else X[q.1]!
+
+theorem splice_size (X : Array Nat) (start : Nat) (ys : List Nat) :
+    (splice X start ys).size = X.size := by simp [splice]
+
+theorem splice_get (X : Array Nat) (start : Nat) (ys : List Nat) {q : Nat} (hq : q < X.size) :
+    (splice X start ys)[q]! =
+      if start ≤ q ∧ q < start + ys.length then ys[q - start]! else X[q]! := by
+  simp [splice, getElem!_pos, hq]
+
+theorem splice_out (X : Array Nat) (start : Nat) (ys : List Nat) (q : Nat)
+    (hq : q < start ∨ start + ys.length ≤ q) : (splice X start ys)[q]! = X[q]! := by
+  by_cases h : q < X.size
+  · rw [splice_get X start ys h, if_neg (by omega)]
+  · have h' : ¬ q < (splice X start ys).size := by rw [splice_size]; exact h
+    simp [getElem!_neg, h, h']
+
+theorem splice_extract (X : Array Nat) (start : Nat) (ys : List Nat)
+    (hb : start + ys.length ≤ X.size) :
+    (splice X start ys).extract start (start + ys.length) = ys.toArray := by
+  apply Array.ext
+  · simp [splice_size]; omega
+  · intro i h1 h2
+    simp only [List.size_toArray] at h2
+    rw [Array.getElem_extract]
+    have := splice_get X start ys (q := start + i) (by omega)
+    rw [getElem!_pos _ _ (by rw [splice_size]; omega), if_pos (by omega)] at this
+    rw [this]
+    simp [getElem!_pos, h2]
+
 end Track3.SpSortints
