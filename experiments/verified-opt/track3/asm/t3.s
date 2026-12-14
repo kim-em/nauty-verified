@@ -510,6 +510,9 @@ t3_refine:
 	movq	S_CELL1(%rsp), %r8
 	cmpq	%r11, %r10
 	jne	.Ln_fill
+	leaq	1(%r9), %rax
+	subq	%r8, %rax
+	movl	%eax, (%rdi,%r10,4)	/* bucket[bmin] = cell2 + 1 - cell1 (the old member loop's bucket) */
 	leaq	(%r10,%r8), %rcx
 	movq	S_LC(%rsp), %rax
 	xorq	$MASHX, %rax
@@ -701,7 +704,7 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
-	/* 35 bytes of padding 0x40a05d..0x40a080, its own symbol (and chunk) so that t3_refine's
+	/* 24 bytes of padding 0x40a068..0x40a080, its own symbol (and chunk) so that t3_refine's
 	   chunk (chunk054) stays exactly t3_refine. */
 	.globl t3_pad0
 	.type t3_pad0,@function
