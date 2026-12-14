@@ -2679,3 +2679,168 @@ but `Dispatch/Dense.lean:423` (`dense_refineFn`) and `:381` (`dense_targetcell`)
 dense `Refine.refineSpec` sees only `LabOk` (entries < n). Sparse already has it. Threading it is
 estimated at 150-250 lines; LEAD-HANDOFF has the sites, the estimate and the measurement plan
 for the changes it unlocks (msc, bestcell member-wise test, no `v2 != v1` guard).
+
+## Static freestanding link (milestone G1, seventh track-1 lead)
+
+Frame 40 showed track 1's gcc ELFs losing wall time to dynamic linking against glibc (ld.so
+and libc start-up on every process); tracks 2, 3 and 4 are static and freestanding. G1 links
+the same objects a second time, statically, against a small trusted runtime in place of glibc
+and `io_stdio.c`. The C the theorems cover, the Csyntax JSON, the flags for the program units
+and every Lean file are unchanged; so are the six `*_source_*` theorems and what they say. No
+proof changes.
+
+### The build
+
+`scripts/build_gcc.py OUT --check` now does everything it did (frontend and Csyntax identity,
+`_Float` filter, layout asserts, order lint, compile, dynamic link, checks) and in addition:
+
+- compiles `c/harness/start.S` and `c/harness/nv_rt.c` with `GCC_RT_FLAGS` (`-O2
+  -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -fno-strict-aliasing
+  -fno-stack-protector`, `c/gcc_flags.sh`);
+- links the *same* program objects (`OUT/obj/*.o`, compiled once) with `GCC_STATIC_LINK`
+  (`-static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack`, track 4's link line)
+  into `OUT/static/{dense,sparse}`. No libc, libgcc, crt files or dynamic loader is linked;
+- fails unless `nm -u` of each static ELF is empty, it has no `INTERP`, `TLS` or `DYNAMIC`
+  segment, and every symbol the program objects leave undefined is defined by the runtime;
+- runs the 149 corpus inputs and 52 fixtures on all four ELFs (exit 0, empty stderr, identical
+  stdout; the fixture check now also requires exit 0 and empty stderr);
+- records under `receipt.static`: the runtime's source and object shas, its flags, the link
+  line, `runtime_defined` (every global symbol the runtime defines), `needs` (what the program
+  objects take from it), `undefined` (the static ELFs' `nm -u`, empty) and the ELF shas.
+
+### Results (`.lake/g1/guard-g1.log`, EXIT 0; receipt `.lake/guard-g1/receipt.json`, at c709b863, clean tree)
+
+| ELF | sha256 |
+| --- | --- |
+| `.lake/guard-g1/dense` (dynamic) | `ba7a2a2cb6635c4ccc11c77ee802757eeefe34bae183586986e4af697f107531` (= guard-p2h) |
+| `.lake/guard-g1/sparse` (dynamic) | `be981fec0a13d35eccc38f4a323f6d503b7398fd77f53c753c104390c4a60001` (= guard-p2h) |
+| `.lake/guard-g1/static/dense` | `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2` |
+| `.lake/guard-g1/static/sparse` | `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1` |
+
+- Corpus 149/149 and fixtures 52/52 on each of the four ELFs. The program objects are
+  byte-identical to guard-p2h's, and the dynamic ELFs reproduce guard-p2h's shas.
+- The runtime defines `_start exit fprintf fputc free fwrite gettimeofday malloc memcpy memset
+  nv_fail nv_inbuf nv_outbuf nv_start nv_sysread nv_syswrite putc stderr stdin stdout`; the
+  program objects need all of these except `_start`, `nv_start` and `stdin`.
+- `.lake/g1/cmp/cmp-214.log`: on the 214 `io-inputs` per variant, static and dynamic agree on
+  stdout, stderr and exit status (0 differ); every one of the 428 runs exits 0
+  (`status-214.log`). So the exit-127 traps are not reached on the corpus, the fixtures or the
+  io-inputs (all three checks require exit 0, and a trap exits 127).
+- Error paths, `.lake/g1/cmp/errpaths.log`: 12 malformed or edge inputs per variant (empty,
+  non-numeric, truncated, `n <= 0`, negative colour, trailing text, an overflowing `n`). 23 of
+  24 agree exactly in stdout, stderr and status (8 exit 0, 15 exit 2 with `nv_read: malformed
+  input`).
+  The other is dense with `n = 99999999999999999999`: both exit 2, but the static ELF reports
+  `nv_rt: allocation failed` (its malloc fails at once) where glibc's malloc returns NULL and
+  the run reaches `nv_fail` at end of input first.
+- Allocation failure under `ulimit -v`: the static dense ELF on gnp3072 exits 2 with `nv_rt:
+  allocation failed` (3000 KiB). The dynamic ELF under the same kind of limit exits 139
+  (the harness dereferences a NULL `malloc` result) or 2 (`alloc_error`) depending on which
+  allocation fails, or prints nauty's `canong=NULL` message and crashes. With 300 KiB the
+  static ELF also gets SIGSEGV (stack growth fails; the stack-limit assumption below).
+
+### What replaces glibc in the trusted base
+
+The static ELF trusts, instead of glibc, `io_stdio.c`, the dynamic loader and the crt files,
+exactly `c/harness/start.S` and `c/harness/nv_rt.c`, plus the Linux system calls `read`,
+`write`, `mmap` (anonymous, private, no `MAP_FIXED`) and `exit_group`, and the kernel's ELF
+loader (static non-PIE: map the segments, zero `.bss`, set up the stack, jump to `_start`).
+
+1. **Start code** (`start.S`, track 4's): `_start` clears `%rbp`, aligns `%rsp` to 16 bytes and
+   calls `nv_start`, which calls `main()` and passes its result to `exit_group`. There are no
+   constructors, no TLS, no `argv`/`envp`/auxv use, and no stdio to flush (all output goes
+   through `nv_syswrite`).
+2. **The I/O shim** (`nv_rt.c` part 1): `nv_inbuf`/`nv_outbuf` (NV_CAP bytes each, in
+   `.bss`) and `nv_sysread`, `nv_syswrite`, `nv_fail` with `io_stdio.c`'s contract line for
+   line, with raw syscalls in place of libc's `read`, `write` and `_exit` (a raw syscall
+   returns `-errno`, so `r < 0 && errno == EINTR` becomes `r == -EINTR`):
+   - `nv_sysread(buf, cap)`: exit 4 unless `buf == nv_inbuf` and `0 <= cap <= NV_CAP`; then
+     `read(0, nv_inbuf, cap)`, retried on EINTR; any other error exits 3; else returns the
+     count (possibly short; 0 at end of input).
+   - `nv_syswrite(buf, len)`: exit 4 unless `buf == nv_outbuf` and `0 <= len <= NV_CAP`;
+     then `write(1, …)` until all `len` bytes are written, retrying EINTR and continuing after
+     short writes; an error or a 0-byte write exits 3.
+   - `nv_fail`: writes `nv_read: malformed input\n` to fd 2 (a write error exits 3) and exits 2.
+
+   The model is unchanged and still matches. `Statement/IOModel.lean`: `SysreadStep` records
+   `nv_sysread(buf, cap)` with "any `long`" as result, and `SyswriteStep` records
+   `nv_syswrite(buf, len)` with an ignored result; `extSem` gives every other external,
+   including `nv_fail`, `noSem` ("No behaviour: a call gets stuck"). `Statement/Harness.lean`
+   `inStep`: "`nv_sysread(buf, cap)` returns 0 if the input is exhausted or `cap` is 0;
+   otherwise it returns the length of the next chunk, which is at most `cap`, and that
+   chunk's bytes are now the bytes from `buf`". The theorems quantify over every chunking, so
+   short reads are covered. Exits 3 and 4 are not modelled: such a run is not `Terminates t
+   0`, outside the theorems, as with `io_stdio.c`. (`Source/Link.lean` models only name
+   resolution between units and says nothing about the shim.) The module docstring of
+   IOModel.lean still names `io_stdio.c` as the implementation; for the static ELF it is
+   `nv_rt.c`. That is a comment, left as is (no Lean change).
+3. **The allocator** (`nv_rt.c` part 2), justified against CompCert's `EF_malloc` (a new block
+   of exactly `sz` bytes; never fails; disjoint from every other block) and `EF_free`:
+   - *Fresh, non-overlapping.* A bump pointer over chunks from `mmap(NULL, len, RW,
+     MAP_PRIVATE|MAP_ANONYMOUS)`. Each result is `[p, p + sz')` and the pointer then advances
+     by `sz'`. Nothing is ever handed out twice. The kernel places a non-`MAP_FIXED` mapping
+     where it overlaps no existing mapping (ELF segments, stack, earlier chunks).
+   - *Requested size.* `sz' = round_up(sz, 16) >= sz`, and `sz' = 16` for `sz = 0`, so
+     `malloc(0)` is also a distinct pointer.
+   - *Alignment.* Chunks are page-aligned and every `sz'` is a multiple of 16, so every result
+     is 16-byte aligned (glibc's x86-64 alignment, at least what gcc assumes of `malloc`).
+   - *Zeroing.* Not done here. Every allocation of the program goes through `nauty_zalloc`
+     (zalloc.c, verified), which zero-fills.
+   - *Capacity and failure.* No fixed arena. A chunk is `max(4 MiB, round_up(sz', 4096))`; the
+     tail of a chunk that cannot satisfy a request is abandoned. Capacity is the kernel's
+     (address space, `RLIMIT_AS`, overcommit). If `mmap` fails, or `sz > 2^46` (also an
+     overflow guard for the rounding), malloc writes `nv_rt: allocation failed\n` to fd 2 and
+     exits 2. It never returns NULL. This is a deliberate difference from glibc. The harness
+     (`dense_main.c`, `sparse_main.c`) does not check its `malloc` results, because CompCert's
+     malloc cannot fail. With glibc, a NULL there crashes, or reaches nauty's error messages,
+     as the `ulimit` runs above show. So the G0 note's "a failed malloc reaches nauty's
+     `alloc_error`" was only true for nauty's own DYNALLOC allocations. In the static ELF every
+     allocation failure is exit 2, outside the theorems, whose model never fails an allocation.
+     `alloc_error` becomes unreachable.
+   - *free is a no-op.* Freed memory is never reused, so memory use grows over a run and is
+     never returned. This refines `EF_free`: a run the theorems cover never accesses a freed
+     block. nauty allocates its work arrays once per size (DYNALLOC), so the growth is small.
+4. **memset and memcpy** (`nv_rt.c` part 3, track 4's). They are called by gcc-emitted code:
+   zalloc's zero loop, and loop idioms in the program units. The source's own explicit
+   `memcpy`/`memset` calls are in code the theorems' runs never reach; the proofs have no
+   model of them.
+   - `memset`: byte stores up to an 8-byte boundary, then 8-byte stores of the byte repeated,
+     then byte stores.
+   - `memcpy`: 8-byte loads and stores, then bytes. It requires disjoint ranges (the C
+     contract, which holds wherever gcc emits a call; no `memmove` is referenced).
+   - Both are compiled with `-fno-builtin -fno-tree-loop-distribute-patterns` (no self-calls)
+     and `-fno-strict-aliasing` (the word accesses may alias the bytes).
+5. **exit and traps** (`nv_rt.c` part 4). `exit(s)` is `exit_group(s)`. `fprintf`, `fwrite`,
+   `putc`, `fputc` and `gettimeofday` exit 127 without writing. nauty references them only on
+   its error, diagnostic and random-number paths, which the theorems' runs never take; since
+   malloc never returns NULL, this includes `alloc_error`. `stdin`/`stdout`/`stderr` are
+   dummy pointers. Evidence that no trap is reached: corpus, fixtures and io-inputs all
+   require exit 0, and they pass.
+
+Still trusted as before: the stack limit (`ulimit -s`; the static ELF uses the same kernel
+stack), gcc 11.5 at these flags for the program units, and the assembler and linker. The
+linker now resolves the program's undefined symbols only to the runtime: `nm -u` is empty,
+and the receipt lists every symbol involved.
+
+### Proposed wording for docs/trust.md (for the coordinator)
+
+> ### The static gcc ELFs (track 1, G1)
+>
+> `scripts/build_gcc.py` also links the same gcc objects statically, without libc
+> (`-static -nostdlib -no-pie`), against `c/harness/start.S` and `c/harness/nv_rt.c`. For
+> these ELFs, the trusted base has those two files in place of glibc, the dynamic loader
+> and `c/harness/io_stdio.c`, plus the Linux system calls `read`, `write`, anonymous `mmap`
+> and `exit_group`.
+> - `nv_rt.c` implements the shim (`nv_sysread`, `nv_syswrite`, `nv_fail`) with
+>   `io_stdio.c`'s contract, using raw system calls.
+> - Its `malloc` is a bump allocator over fresh anonymous mappings. Every result is new,
+>   disjoint from all other memory, 16-byte aligned and at least the requested size, as
+>   CompCert's malloc requires. If it cannot allocate, the program exits with status 2
+>   (outside the theorems); it never returns NULL.
+> - `free` does nothing, so memory is never reused and only grows during a run.
+> - `memset` and `memcpy` are plain word-and-byte loops.
+> - nauty's stdio and timing entry points, which the verified runs never reach, are traps
+>   that exit with status 127.
+> - The build checks that the static ELF has no undefined symbols and no interpreter or TLS
+>   segment. It also checks that it gives the expected output on the 149 corpus inputs and
+>   the 52 fixtures.
