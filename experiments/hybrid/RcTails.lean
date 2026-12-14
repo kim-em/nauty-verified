@@ -173,4 +173,122 @@ theorem triv_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → P
     show s.regs.rsp.toBitVec + 8#64 - 8#64 = _
     bv_omega
 
+omit [Kraken.WellFormedLayout rc] in
+/-- Two adjacent `int` images. -/
+theorem Img.append4 {m : DataMem} {b : BitVec 64} {xs ys : List Nat} (h1 : Img m (b, 4) xs)
+    (h2 : Img m (b + 4#64, 4) ys) (hx : xs.length = 4) : Img m (b, 8) (xs ++ ys) := by
+  intro j hj
+  by_cases hj4 : j < 4
+  · rw [h1 j hj4]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left (show j < xs.length by omega)]
+  · have := h2 (j - 4) (by simp at hj ⊢; omega)
+    rw [show b + 4#64 + BitVec.ofNat 64 (j - 4) = b + BitVec.ofNat 64 j by
+      rw [BitVec.add_assoc, show (4#64 : BitVec 64) = BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add]
+      congr 2; omega] at this
+    rw [this]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (show xs.length ≤ j by omega), hx]
+
+set_option maxHeartbeats 1000000 in
+/-- Instructions 217-237 and the cells call: from the call set-up (217, `wlo = a`, `wn = k`,
+    `split1 = c`, `split2 = d`) back to `.Lloop` (106). The memory holds the images of
+    `refine_cells`'s encoding of `(Pc, st)` but for the `hint`/`maxpos` region, which the set-up
+    writes (`st.hint = hn`, `st.maxpos = mp`). -/
+theorem cells_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
+    (m1 : DataMem) (lv mm : BitVec 32) (hmm : mm = BitVec.ofNat 32 L.m)
+    (hmap : L.Mapd (proMem m1 L lv mm)) (hf : Frame L.LoopV (proMem m1 L lv mm) s.dmem)
+    (a k c d hn mp Lc : Nat) (hak : a ≤ k) (hk : k < 2 ^ 31) (hcd : c ≤ d) (hd : d < 2 ^ 31)
+    (hh : hn < 2 ^ 31) (hmp : mp < 2 ^ 31) (hL : Lc < 2 ^ 63)
+    (hrbx : s.regs.rbx.toBitVec = L.A) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 a)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 k)
+    (hr10 : s.regs.r10.toBitVec = BitVec.ofNat 64 c) (hr11 : s.regs.r11.toBitVec = BitVec.ofNat 64 d)
+    (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 hn) (hr13 : s.regs.r13.toBitVec = BitVec.ofNat 64 mp)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 Lc) (hrsp : s.regs.rsp.toBitVec = L.RSP)
+    (Pc : RefineCells.Par) (st st' : RefineCells.St) (hPm : Pc.m = L.m) (hPn : Pc.n = L.n)
+    (hlv : lv.toInt = Pc.level) (hPw : Pc.wlo = a) (hPn' : Pc.wn = k - a)
+    (hlc : st.longcode = NautyVerified.RefineCells.mash Lc (d - c + 1)) (hhint : st.hint = hn)
+    (hmax : st.maxpos = mp)
+    (himg : ∀ k (h1 : k < L.cellsSh.length) (h2 : k < (cellsIns Pc st).length), k ≠ 9 →
+      Img s.dmem L.cellsSh[k] (cellsIns Pc st)[k])
+    (hrun : RefineCells.run (cellsCutP Pc) (cellsNorm Pc st) = some st')
+    (h' mp' : Nat) (hh' : h' < 2 ^ 31) (hmp' : mp' < 2 ^ 31) (hhint' : st'.hint = h') (hmax' : st'.maxpos = mp')
+    (hK : ∀ d : MachineData, d.regs.rbx = s.regs.rbx → d.regs.rbp.toBitVec = BitVec.ofNat 64 st'.longcode →
+      d.regs.r12.toBitVec = BitVec.ofNat 64 h' → d.regs.r13.toBitVec = BitVec.ofNat 64 mp' →
+      d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
+      (∀ k (h1 : k < L.cellsSh.length) (h2 : k < (cellsIns Pc st').length),
+        Img d.dmem L.cellsSh[k] (cellsIns Pc st')[k]) →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 106 d P) :
+    At 217 s P := by
+  have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
+  have hml := mash_lt Lc (d - c + 1)
+  refine At.seq (blk_cells s L.A a k c d hn mp Lc hak hk hcd hd (by omega) (by omega) hL hrbx hrax hrdx hr10 hr11
+    hr12 hr13 hrbp (h.scr_load m1' 300 4 (by decide) (by decide)) (h.scr_load m1' 304 4 (by decide) (by decide))
+    (h.scr_load m1' 308 4 (by decide) (by decide)) (h.scr_load m1' 312 4 (by decide) (by decide))
+    (h.scr_load m1' 320 8 (by decide) (by decide))) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have ed : d1.dmem = cellsSet s.dmem L.A (BitVec.ofNat 32 a) (BitVec.ofNat 32 (k - a)) (BitVec.ofNat 32 hn)
+      (BitVec.ofNat 32 mp) (BitVec.ofNat 64 (NautyVerified.RefineCells.mash Lc (d - c + 1))) := by
+    rw [hm1]; rfl
+  refine call_cells_img L h d1 P m1 s.dmem lv mm (BitVec.ofNat 32 a) (BitVec.ofNat 32 (k - a)) (BitVec.ofNat 32 hn)
+    (BitVec.ofNat 32 mp) (BitVec.ofNat 64 (NautyVerified.RefineCells.mash Lc (d - c + 1)))
+    hmm hmap hf ed (by rw [hr1]; show s.regs.rsp.toBitVec + 8#64 = _; rw [hrsp])
+    (by rw [hr1]) Pc st st' hPm hPn hlv (by rw [toInt_ofNat32 _ (by omega), hPw])
+    (by rw [toInt_ofNat32 _ (by omega), hPn', Int.ofNat_sub hak])
+    (by rw [toInt_ofNat64 _ (by omega), hlc]) ?_ hrun ?_
+  · intro j h1 h2
+    rw [ed]
+    by_cases hj9 : j = 9
+    · subst hj9
+      show Img _ (L.A + 308#64, 8) (intBytes st.hint ++ intBytes st.maxpos)
+      rw [hhint, hmax, ofNat32_eq_ofInt hn, ofNat32_eq_ofInt mp]
+      unfold cellsSet
+      refine Img.append4 ?_ ?_ (by simp [intBytes, leBytes])
+      · refine (Img.frame (X := fun a => Inside (L.A + 312#64) 4 a) (img_store4 _ _ _)
+          (Frame.store' _ _ _ (by decide) fun j hj => inside_struct _ 312 4 312 j (by omega) (by omega) (by omega))
+          (fun a ha => sep_off L.A 308 4 312 4 (by omega) (by omega) (by omega) a ha)
+          (show (4 : Nat) ≤ 2 ^ 64 by decide)).frame (X := fun a => Inside (L.A + 320#64) 8 a)
+          (Frame.store' _ _ _ (by decide) fun j hj => inside_struct _ 320 8 320 j (by omega) (by omega) (by omega))
+          (fun a ha => sep_off L.A 308 4 320 8 (by omega) (by omega) (by omega) a ha)
+          (show (4 : Nat) ≤ 2 ^ 64 by decide)
+      · rw [show L.A + 308#64 + 4#64 = L.A + 312#64 by bv_omega]
+        exact (img_store4 _ _ _).frame (X := fun a => Inside (L.A + 320#64) 8 a)
+          (Frame.store' _ _ _ (by decide) fun j hj => inside_struct _ 320 8 320 j (by omega) (by omega) (by omega))
+          (fun a ha => sep_off L.A 312 4 320 8 (by omega) (by omega) (by omega) a ha)
+          (show (4 : Nat) ≤ 2 ^ 64 by decide)
+    · have fT := frame_cellsSet L s.dmem (BitVec.ofNat 32 a) (BitVec.ofNat 32 (k - a)) (BitVec.ofNat 32 hn)
+        (BitVec.ofNat 32 mp) (BitVec.ofNat 64 (NautyVerified.RefineCells.mash Lc (d - c + 1)))
+      have miss : ∀ i, i ≠ 1 → ∀ a, Inside (L.area i).1 (L.area i).2 a → ¬ Inside (L.A + 300#64) 28 a :=
+        fun i hi a ha hin => h.sep' hi a ha (within_scr L 300 28 (by omega) (by omega) a hin)
+      have lenA : ∀ i, (L.area i).2 ≤ 2 ^ 64 := fun i => by have := h.len_lt i; omega
+      have hj11 : j < 11 := by simpa [Lay.cellsSh, cellsIdx] using h1
+      rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 10) with
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact (himg 0 h1 h2 (by decide)).frame fT (miss 2 (by decide)) (lenA 2)
+      · exact (himg 1 h1 h2 (by decide)).frame fT (miss 3 (by decide)) (lenA 3)
+      · exact (himg 2 h1 h2 (by decide)).frame fT (miss 4 (by decide)) (lenA 4)
+      · exact (himg 3 h1 h2 (by decide)).frame fT (miss 5 (by decide)) (lenA 5)
+      · exact (himg 4 h1 h2 (by decide)).frame fT (miss 6 (by decide)) (lenA 6)
+      · exact (himg 5 h1 h2 (by decide)).frame fT (miss 7 (by decide)) (lenA 7)
+      · exact (himg 6 h1 h2 (by decide)).frame fT (miss 8 (by decide)) (lenA 8)
+      · exact (himg 7 h1 h2 (by decide)).frame fT (miss 9 (by decide)) (lenA 9)
+      · exact (himg 8 h1 h2 (by decide)).frame fT (miss 10 (by decide)) (lenA 10)
+      · exact (himg 10 h1 h2 (by decide)).frame fT (miss 11 (by decide)) (lenA 11)
+  · intro d' hrax' hrsp' hrbx' hrbp' hr12' hr13' hr14 hr15 hdf himg' _ hF
+    have i9 : Img d'.dmem (L.A + 308#64, 4 + 4) (intBytes st'.hint ++ intBytes st'.maxpos) :=
+      himg' 9 (by simp [Lay.cellsSh, cellsIdx]) (by simp [cellsIns])
+    have h308 := load_img_int (i9.take (by simp [intBytes, leBytes]))
+    have h312 := load_img_int (i9.drop (by simp [intBytes, leBytes]))
+    rw [hhint', ← ofNat32_eq_ofInt] at h308
+    rw [hmax', ← ofNat32_eq_ofInt, show L.A + 308#64 + BitVec.ofNat 64 4 = L.A + 312#64 by bv_omega] at h312
+    refine At.seq (blk_rc d' L.A h' mp' hh' hmp' (by rw [hrbx', hr1]; exact hrbx) h308 h312) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine hK d2 (by rw [hr2, hrbx', hr1]) (by rw [hr2]; exact hrax') (by rw [hr2]) (by rw [hr2])
+      (by rw [hr2, hr14, hr1]) (by rw [hr2, hr15, hr1]) ?_
+      (hdf2.trans (hdf.trans hdf1)) (by rw [hm2]; exact himg') (by rw [hm2]; exact hF)
+    rw [hr2]
+    apply uint64_ext
+    show d'.regs.rsp.toBitVec - 8#64 = _
+    rw [hrsp', hr1]
+    show s.regs.rsp.toBitVec + 8#64 - 8#64 = _
+    bv_omega
+
 end NautyVerified.Hybrid.RcAsm
