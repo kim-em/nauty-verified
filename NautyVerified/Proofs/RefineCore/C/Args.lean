@@ -63,7 +63,8 @@ theorem wp_setFieldAccAt {f : function} {Q : Post} {le : temp_env} {m₀ m : mem
     {k : Nat} {c : memory_chunk} {v : val} (i : Nat)
     (hfit : intOfZ (Ptrofs.unsigned o) + 8 * w < 2 ^ 64)
     (hf : FieldsAtB b o m fs) (hc : StructOk b o w m) (hu : Unch m₀ m (· = b))
-    (hk : Alloc.KeepA m₀ m)
+    (hk : Alloc.KeepA m₀ m) {ls : List Hybrid.Footprint.Loc} (hag : Hybrid.Footprint.Agrees m₀ ls m)
+    (hl8 : (⟨b, o, 8 * w, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
     (hl : Exec.lvalOfField ge sTy fld (.Vptr b o) =
       some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k)), .Full))
     (hmode : Cfrontend.Ctypes.access_mode ty = .By_value c)
@@ -73,7 +74,7 @@ theorem wp_setFieldAccAt {f : function} {Q : Post} {le : temp_env} {m₀ m : mem
     (hi : i < w) (hlo : 8 * i ≤ k) (hhi : k + size_chunk_nat c ≤ 8 * i + 8)
     (hal : (intOfZ (align_chunk c)) ∣ (k : Int)) (hd : fs.all (FieldApart k c) = true)
     (hQ : ∀ m', FieldsAtB b o m' ((k, c, v) :: fs) → StructOk b o w m' → Unch m₀ m' (· = b) →
-      Alloc.KeepA m₀ m' → Wp xi ge f rest Q empty_env le m')
+      Alloc.KeepA m₀ m' → Hybrid.Footprint.Agrees m₀ ls m' → Wp xi ge f rest Q empty_env le m')
     (hA : ∀ m, Exec.evalExpr ge empty_env le m A = some (.Vptr b o))
     (htA : typeof A = sTy := by rfl) :
     Wp xi ge f (.Ssequence (sk (.Sassign (.Efield A fld ty) rhs)) rest) Q empty_env le m := by
@@ -93,6 +94,9 @@ theorem wp_setFieldAccAt {f : function} {Q : Post} {le : temp_env} {m₀ m : mem
   exact hQ m' (hf.store hst hlr hd) (hc.store hst) (hu.trans (Unch.store hst rfl))
     (hk.trans (Alloc.KeepA.store hst (by
       rw [intOfZ_zOfInt]; have := unsigned_nonneg o; omega)))
+    (hag.store hst fun z h1 h2 => ⟨_, hl8, rfl, rfl,
+      by simp only [intOfZ_zOfInt] at h1 h2; dsimp only; omega,
+      by simp only [intOfZ_zOfInt] at h1 h2; dsimp only; push_cast; omega⟩)
 
 /-- `ofs + 328`, where `r->triv` is. -/
 abbrev oT (o : ptrofs) : ptrofs := Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 328))
@@ -110,53 +114,57 @@ theorem wp_trivArgsC {f : function} {Q : Post} {le : temp_env} {m : mem} {rest :
       Mem.load .Mint64 m' Block.naugraphBucket (zOfInt 0) = some (.Vptr L.bB Ptrofs.zero))
     (hc : StructOk bR (oT o) 11 m)
     (hQ : ∀ m', FieldsAtB bR (oT o) m' (trivFields L st split1) → StructOk bR (oT o) 11 m' →
-      Unch m m' (· = bR) → Alloc.KeepA m m' → Wp xi ge f rest Q empty_env le m') :
+      Unch m m' (· = bR) → Alloc.KeepA m m' →
+      Hybrid.Footprint.Agrees m [⟨bR, oT o, 88, true, false⟩] m' → Wp xi ge f rest Q empty_env le m') :
     Wp xi ge f (trivArgsC rest) Q empty_env le m := by
   have hm0 : Unch m m (· = bR) := Unch.refl _ _
   have hk0 : Alloc.KeepA m m := Alloc.KeepA.refl _
   have hf0 : FieldsAtB bR (oT o) m [] := fun _ h => absurd h (List.not_mem_nil)
+  have hg0 : Hybrid.Footprint.Agrees m [⟨bR, oT o, 8 * 11, true, false⟩] m := Hybrid.Footprint.Agrees.refl _ _
+  have hl8 : (⟨bR, oT o, 8 * 11, true, false⟩ : Hybrid.Footprint.Loc) ∈ [⟨bR, oT o, 8 * 11, true, false⟩] :=
+    List.mem_singleton_self _
   have hA : ∀ m, Exec.evalExpr ge empty_env le m trivArgC = some (.Vptr bR (oT o)) :=
     fun _ => eval_trivArgC hr
   have hfit' : intOfZ (Ptrofs.unsigned (oT o)) + 8 * 11 < 2 ^ 64 := by omega
-  refine wp_setFieldAccAt 0 hfit' hf0 hc hm0 hk0 (fieldT_gAt _ _) rfl (by simp only [Exec.evalExpr]; exact ht.g) rfl rfl
+  refine wp_setFieldAccAt 0 hfit' hf0 hc hm0 hk0 hg0 hl8 (fieldT_gAt _ _) rfl (by simp only [Exec.evalExpr]; exact ht.g) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m1 hf1 hc1 hu1 hk1
-  refine wp_setFieldAccAt 1 hfit' hf1 hc1 hu1 hk1 (fieldT_labAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.lab) rfl rfl
+  intro m1 hf1 hc1 hu1 hk1 hg1
+  refine wp_setFieldAccAt 1 hfit' hf1 hc1 hu1 hk1 hg1 hl8 (fieldT_labAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.lab) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m2 hf2 hc2 hu2 hk2
-  refine wp_setFieldAccAt 2 hfit' hf2 hc2 hu2 hk2 (fieldT_ptnAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.ptn) rfl rfl
+  intro m2 hf2 hc2 hu2 hk2 hg2
+  refine wp_setFieldAccAt 2 hfit' hf2 hc2 hu2 hk2 hg2 hl8 (fieldT_ptnAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.ptn) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m3 hf3 hc3 hu3 hk3
-  refine wp_setFieldAccAt 3 hfit' hf3 hc3 hu3 hk3 (fieldT_numcellsAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.numcells) rfl rfl
+  intro m3 hf3 hc3 hu3 hk3 hg3
+  refine wp_setFieldAccAt 3 hfit' hf3 hc3 hu3 hk3 hg3 hl8 (fieldT_numcellsAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.numcells) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m4 hf4 hc4 hu4 hk4
-  refine wp_setFieldAccAt 4 hfit' hf4 hc4 hu4 hk4 (fieldT_countAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.count) rfl rfl
+  intro m4 hf4 hc4 hu4 hk4 hg4
+  refine wp_setFieldAccAt 4 hfit' hf4 hc4 hu4 hk4 hg4 hl8 (fieldT_countAt _ _) rfl (by simp only [Exec.evalExpr, pi]; exact ht.count) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m5 hf5 hc5 hu5 hk5
-  refine wp_setFieldAccAt 5 hfit' hf5 hc5 hu5 hk5 (fieldT_activeAt _ _) rfl (by simp only [Exec.evalExpr, Set.pv]; exact ht.active) rfl rfl
+  intro m5 hf5 hc5 hu5 hk5 hg5
+  refine wp_setFieldAccAt 5 hfit' hf5 hc5 hu5 hk5 hg5 hl8 (fieldT_activeAt _ _) rfl (by simp only [Exec.evalExpr, Set.pv]; exact ht.active) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m6 hf6 hc6 hu6 hk6
-  refine wp_setFieldAccAt 6 hfit' hf6 hc6 hu6 hk6 (fieldT_bucketAt _ _) rfl (evalGi find_naugraphBucket (hpB m6 hu6)) rfl rfl
+  intro m6 hf6 hc6 hu6 hk6 hg6
+  refine wp_setFieldAccAt 6 hfit' hf6 hc6 hu6 hk6 hg6 hl8 (fieldT_bucketAt _ _) rfl (evalGi find_naugraphBucket (hpB m6 hu6)) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m7 hf7 hc7 hu7 hk7
-  refine wp_setFieldAccAt 7 hfit' hf7 hc7 hu7 hk7 (fieldT_levelAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.level) rfl rfl
+  intro m7 hf7 hc7 hu7 hk7 hg7
+  refine wp_setFieldAccAt 7 hfit' hf7 hc7 hu7 hk7 hg7 hl8 (fieldT_levelAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.level) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m8 hf8 hc8 hu8 hk8
-  refine wp_setFieldAccAt 7 hfit' hf8 hc8 hu8 hk8 (fieldT_mAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.m) rfl rfl
+  intro m8 hf8 hc8 hu8 hk8 hg8
+  refine wp_setFieldAccAt 7 hfit' hf8 hc8 hu8 hk8 hg8 hl8 (fieldT_mAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.m) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m9 hf9 hc9 hu9 hk9
-  refine wp_setFieldAccAt 8 hfit' hf9 hc9 hu9 hk9 (fieldT_nAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.n) rfl rfl
+  intro m9 hf9 hc9 hu9 hk9 hg9
+  refine wp_setFieldAccAt 8 hfit' hf9 hc9 hu9 hk9 hg9 hl8 (fieldT_nAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.n) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m10 hf10 hc10 hu10 hk10
-  refine wp_setFieldAccAt 8 hfit' hf10 hc10 hu10 hk10 (fieldT_split1At _ _) rfl (by simp only [Exec.evalExpr, tv]; exact hs1) rfl rfl
+  intro m10 hf10 hc10 hu10 hk10 hg10
+  refine wp_setFieldAccAt 8 hfit' hf10 hc10 hu10 hk10 hg10 hl8 (fieldT_split1At _ _) rfl (by simp only [Exec.evalExpr, tv]; exact hs1) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m11 hf11 hc11 hu11 hk11
-  refine wp_setFieldAccAt 9 hfit' hf11 hc11 hu11 hk11 (fieldT_hintAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.hint) rfl rfl
+  intro m11 hf11 hc11 hu11 hk11 hg11
+  refine wp_setFieldAccAt 9 hfit' hf11 hc11 hu11 hk11 hg11 hl8 (fieldT_hintAt _ _) rfl (by simp only [Exec.evalExpr, tv]; exact ht.hint) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m12 hf12 hc12 hu12 hk12
-  refine wp_setFieldAccAt 10 hfit' hf12 hc12 hu12 hk12 (fieldT_longcodeAt _ _) rfl (by simp only [Exec.evalExpr]; exact ht.longcode) rfl rfl
+  intro m12 hf12 hc12 hu12 hk12 hg12
+  refine wp_setFieldAccAt 10 hfit' hf12 hc12 hu12 hk12 hg12 hl8 (fieldT_longcodeAt _ _) rfl (by simp only [Exec.evalExpr]; exact ht.longcode) rfl rfl
     (by decide) (by decide) (by decide) (by decide) rfl ?_ hA
-  intro m13 hf13 hc13 hu13 hk13
-  exact hQ m13 hf13 hc13 hu13 hk13
+  intro m13 hf13 hc13 hu13 hk13 hg13
+  exact hQ m13 hf13 hc13 hu13 hk13 hg13
 
 end NautyVerified.Proofs.Refine

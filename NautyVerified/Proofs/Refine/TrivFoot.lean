@@ -499,7 +499,9 @@ def trivSpecCAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc) (ctx : Ctx n) (st
   pre args m := (trivSpecAt bN oN L ctx st aw split1).pre args m ∧ st.longcode < 32768 ∧
     PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)
   post args m t v m' := (trivSpecAt bN oN L ctx st aw split1).post args m t v m' ∧
-    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m'
+    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m' ∧
+    -- (refine_core, A3c3) outside the routine's written bytes memory is unchanged
+    Hybrid.Footprint.AgreesB m (trivLocsAt (hintLoc bN oN) L n) m'
 
 /-- `trivSpec`, with the code below `2^15` and `active` holding plain bytes on entry, and
 with the call certified (`RefineTrivial.Cert`, the certificate `Logic.recordedFunctions`
@@ -631,6 +633,7 @@ theorem refineTrivial_satisfiesAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc)
       exact this
     have hlc : (refineTrivial ctx L.level split1 st).longcode = sF.longcode := hcorrF.longcode.symm
     rw [hlc]
+    refine ⟨?_, hag''⟩
     exact cert_triv hfit hA hok hm hC hf hc hpvi hread hran hag''.1
       (hm''.lab.congr fun i hi => by rw [hcorrF.lab i hi]; rfl)
       (hm''.ptn.congr fun i hi => by rw [hcorrF.ptn i hi]; rfl)
@@ -643,7 +646,7 @@ theorem refineTrivial_satisfiesAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc)
     rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
-    · exact ⟨hpost.1.1, hpost.2⟩
+    · exact ⟨hpost.1.1, hpost.2.1⟩
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
@@ -653,7 +656,7 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
     Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpecC L ctx st aw split1) :=
   Satisfies.mono (S := trivSpecCAt N Ptrofs.zero L ctx st aw split1)
-    (fun _ _ h => ⟨trivSpec_pre_at h.1, h.2⟩) (fun _ _ _ _ _ _ h => ⟨trivSpec_post_at h.1, h.2⟩)
+    (fun _ _ h => ⟨trivSpec_pre_at h.1, h.2⟩) (fun _ _ _ _ _ _ h => ⟨trivSpec_post_at h.1, h.2.1⟩)
     (refineTrivial_satisfiesAt N Ptrofs.zero L ctx st aw split1)
 
 end NautyVerified.Proofs.Refine
