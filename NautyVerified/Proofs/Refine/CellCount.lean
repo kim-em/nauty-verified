@@ -263,7 +263,7 @@ theorem cntHead_ok {f : function} {a b c d : Common.AST.ident}
     {wsw : Nat → Lib.Integers.int64} :
     CountHead xi f (cntHead a b c d) [a, b, c, d] L ctx ws (SpWords L ws wsw) := by
   intro Q le m rest st i ⟨hA, hR, hp⟩ hf ht hi hin hQ
-  refine wp_cntHead hd hf.ok ht hf.graph hf.larr hA hR hp hi hin (hf.labs i hin) hf.bytes ?_
+  refine wp_cntHead hd hf.ok ht hf.graph hf.larr hA hR hp hi hin (hf.labs i hin) ?_
   intro le' hc ho
   refine hQ le' hc fun z hz => ?_
   have e : ∀ y ∈ hdTemps [a, b, c, d], z ≠ y := fun y hy h => hz (h ▸ hy)
@@ -278,7 +278,7 @@ theorem cntHeadW_ok {f : function} {a b c d : Common.AST.ident}
     CountHead xi f (cntHeadW a b c d) [a, b, c, d] L ctx ws (SpWin L ws wsw lo w) := by
   intro Q le m rest st i ⟨⟨hA, hR, hp⟩, hlo, hwn, hwin, hz⟩ hf ht hi hin hQ
   refine wp_cntHeadW hd hf.ok ht hf.graph hf.larr hA hR hp hlo hwn hwin hz hi hin (hf.labs i hin)
-    hf.bytes ?_
+    ?_
   intro le' hc ho
   refine hQ le' hc fun z hz => ?_
   have e : ∀ y ∈ hdTemps [a, b, c, d], z ≠ y := fun y hy h => hz (h ▸ hy)
