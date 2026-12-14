@@ -389,3 +389,21 @@ assembly `segNontrivial`. See HANDOFF-sp-refine.txt (spRefNt2) for the per-lemma
   (510-518), `sortints` (1147-1153), the process-level loops, and `nt_front` (443 → `NtMid` at 519 or
   `PassEnd` at 683). The splitter's cell needs `PassIn.start` (`split = 0 ∨ ptn[split-1] ≤ level`), which the
   lead approved adding. See HANDOFF-sp-refine.txt (spNtA) for the per-lemma plan.
+
+## Status (spRefTriv, 2026-12-13): SegTrivial
+
+- `segTrivial_of : CellLoopOk → SegTrivial SortintsSpec` (`TrivZ`) builds with no sorry; its axioms are
+  propext, Classical.choice and Quot.sound. It composes:
+  - `tr_a` / `tr_b` (`TrivA`): the stamps, 770-780.
+  - The `memset` overflows: `ov1_*` / `tr_ms1` (`TrivOv`, 1180-1194) and `ov2_*` / `tr_ms2` (`TrivOv2`, 1165-1179).
+  - `tb_a` (`TrivB`): the degree-0 exit, 781-791 → 686 `BotIn`.
+  - `tb_b` (`TrivB2`): 792-803.
+  - The scan: `ts_a` (`TrivC`), `ts_m` / `ts_q` (`TrivC2`) and `ts_loop` (`TrivD`), 804-821.
+  - `te_a` / `te_b` (`TrivE`): 822-829. No touched cell → 683 `PassEnd`.
+  - `te_sort` (`TrivF`): `sortints`, 1140-1146.
+- The model (`TrivPure`, `TrivE.te_ss`): the pass result is `cellFold level 1 (sortCells touched) (tInit …)`.
+- DONE: `CellLoopOk` is `cellLoopOk` (`TrivLZ`). Its pieces:
+  - `TrivLA`-`TrivLI`, by spRefCell: the head, the partition loop, its exits, the loop bottom.
+  - `TrivLR*`, by spTrivR: `tl_883`, the write-back and the bookkeeping (883-971).
+- `segTrivial : SegTrivial SortintsSpec` (`TrivSeg`) builds with no sorry; its axioms are propext,
+  Classical.choice and Quot.sound.

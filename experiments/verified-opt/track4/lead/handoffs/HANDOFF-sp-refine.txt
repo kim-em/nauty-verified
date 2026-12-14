@@ -835,3 +835,9 @@ Lessons: (1) after `sym =>` hypotheses show abbrevs (tlpz) unfolded, so omega se
   after later stores (0x24 before the queue entry): carry a point structure with At of the stored
   values and Rep of the old ones (TLU), close with a .fin lemma.
 Not committed (lead commits). No existing file edited.
+
+--- spRefTriv FINAL ---
+DONE: segTrivial : SegTrivial SortintsSpec in RS/TrivSeg.lean (= segTrivial_of cellLoopOk); lake build OK,
+  no sorry, axioms propext/Classical.choice/Quot.sound. Files: TrivPure, TrivA, TrivOv, TrivOv2, TrivB, TrivB2,
+  TrivCP, TrivC, TrivC2, TrivD, TrivE, TrivF, TrivZ, TrivSeg (spRefTriv); TrivLA-LI, TrivLZ (spRefCell);
+  TrivLR, TrivLRA-LRL (spTrivR). PassIn gained code15/start (approved). Nothing committed.
