@@ -307,7 +307,7 @@ theorem targetcell_sg_of_k190 {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64)
         Hex.GraphIso.Nauty.Sparse.bestcell (.ofGraph G) labv ptnv level →
       K190 t ra G sg L lab ptn labv ptnv level hint M R vs snSz sn os
         (TGoalS G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra os t)) :
-    Track4.SparseDispatch.TargetcellSgC (Int64.ofInt Track4.SparseDispatch.targetcellSgA) G sg L lab ptn labv ptnv level
+    Track4.SparseDispatch.TargetcellSgC (Int64.ofInt Track4.SparseDispatch.oldTargetcellSgA) G sg L lab ptn labv ptnv level
       tcLevel hint M snSz sn R ra :=
   targetcell_sg_of_k109 G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra
     fun os t vs hb hal heq => k109_of hb hal heq (k163_of (k175_of (hK os t vs hb hal heq)))

@@ -74,7 +74,8 @@ abbrev updatecanA : Int := 0x409200
 abbrev refineA : Int := 0x40aa40
 abbrev refine1A : Int := 0x40aa40
 abbrev cheapautomA : Int := 0x409530
-abbrev targetcellA : Int := 0x409610
+/-- `t3s_targetcell` (track 3, sparse iteration 1); gcc's `targetcell_sg` is at `0x409610`. -/
+abbrev targetcellA : Int := 0x40d730
 abbrev nausparseFreedynA : Int := 0x4090e0
 abbrev nausparseCheckA : Int := 0x4095b0
 abbrev emitGeneratorA : Int := 0x402030
