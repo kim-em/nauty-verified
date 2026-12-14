@@ -810,3 +810,28 @@ Lessons: kernel "deep recursion" came from omega over toNat of x + 1844674407370
 (rewrite to x - 1#64 first via bv_omega) and from sym blocks whose state carries lea -1 terms
 (split the lea into its own one-step lemma ia_1530 with an existential rax, as Distvals/Fill f31).
 Nothing left for spDistI. Not committed.
+
+=== spTrivR FINAL (tl_883: refine_sg trivial-pass cell 883 -> 954), 2026-12-14 ===
+DONE: tl_883 (statement as fixed by spRefCell, no extra hypotheses) in RefineSg/TrivLR.lean;
+#print axioms tl_883 = [propext, Classical.choice, Quot.sound]. Scratch ~/track4-scratch/spTrivR
+(chk.sh File log / bld.sh Module log; T/ax.lean). All lake-built, no sorry, logged in ready.log.
+Files (proof/Track4/Sp/Fn/RefineSg/), import chain TrivLG -> TrivLRA -> ... -> TrivLRL -> TrivLR:
+  TrivLRA tl_883s (883-891 -> TLRL 0 at 892), tl_pz_bounds (partition bounds in tlpz form), tl_pa_ge.
+  TrivLRB tl_892 (rev loop body, generic in v2/hit/lab0: TLRG k -> TLRG (k+1) | 900).
+  TrivLRC tl_rloop (induction), tl_883r (TLR0 -> TLQ (midSt 1 first u) at 900), TLQ (generic point).
+  TrivLRD tl_900/tl_901 (one lea each, continuation style), tl_902 (je's; v2 = first -> 954 TLH).
+  TrivLRE tl_906 (numcells RMW), tl_908 (CELLSTART[lab first] := n). TrivLRF tl_915 (CELLSTART[lab v2]).
+  TrivLRG tl_922 (ptn[v2-1], MASH v2). TrivLRH tl_932 (slot 0x24 bump, jg) + TLU (memory has s24
+  bumped, Rep of the old values) + TLU.fin (-> TLH of w.push x). TrivLRI tl_939 (bit test, ROM 945/968
+  lemmas). TrivLRJ tl_950, TrivLRK tl_961 (pushes). TrivLRL tl_fix_eq (fixRes in machine order),
+  tl_906g, tl_900g. TrivLR tl_883.
+Lessons: (1) after `sym =>` hypotheses show abbrevs (tlpz) unfolded, so omega sees two atoms: state
+  every bound before sym in tlpz form via a lemma (tl_pz_bounds), or make the step lemmas generic in
+  plain variables (v2 hit lab0 w) -- that made the rest painless. (2) Wrong orientation of an address
+  equation in `(by kaddr; ...; exact h)` gives "maximum recursion depth" (defeq unfolding), as does
+  trace_state on a big store goal. (3) kernel deep recursion came from omega over 18446744073709551612;
+  rewrite with BitVec.ofNat_add/add_assoc and a closed `rfl` sum instead. (4) te_mash2 needs its c
+  given explicitly when used under rw with a side goal. (5) A slot store whose Rep field only holds
+  after later stores (0x24 before the queue entry): carry a point structure with At of the stored
+  values and Rep of the old ones (TLU), close with a .fin lemma.
+Not committed (lead commits). No existing file edited.
