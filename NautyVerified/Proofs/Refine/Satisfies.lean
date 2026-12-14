@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Refine.Finish
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Alloc.Dyn3W
 import NautyVerified.Proofs.Refine.Zero
 import NautyVerified.Proofs.Refine.LinkLoop
 import NautyVerified.Proofs.Refine.Upd
@@ -58,7 +59,10 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧
     (∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Mem.valid_block m z) ∧
     StOk n L.level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
-    numcells ≤ n ∧ CellsOk m
+    numcells ≤ n ∧ CellsOk m ∧
+    -- the work arrays hold plain `int`s / `long`s up to their capacities, `count` `int`s
+    (Alloc.IntsOk m L.capW L.bW ∧ Alloc.LongsOk m L.capS L.bS ∧ Alloc.IntsOk m L.capB L.bB ∧
+      ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)
   post _ m t _ m' := t = E0 ∧ ∃ capW bW capS bS capB bB aw',
     Mem m' (L.withWork capW bW capS bS capB bB) ctx
       (refine ctx L.level lab ptn active numcells) aw' ∧
@@ -71,7 +75,26 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     bW ≠ bS ∧ bW ≠ bB ∧ bS ≠ bB ∧
     Unch m m' (fun z => (z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.bc ∨ z = L.ba) ∨ z = L.bk ∨
       dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z ∨ z = Block.nvCellsArg) ∧
-    ∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, Block.nvCellsArg], Keep m m' z
+    (∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, Block.nvCellsArg], Keep m m' z) ∧
+    -- the work arrays hold plain `int`s / `long`s up to their capacities, `count` `int`s
+    (Alloc.IntsOk m' capW bW ∧ Alloc.LongsOk m' capS bS ∧ Alloc.IntsOk m' capB bB ∧
+      ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)
+
+/-- The first `k` entries of an array. -/
+theorem _root_.NautyVerified.Logic.ArrayAt.take {m : mem} {chunk : memory_chunk} {b : block}
+    {base : Int} {vals : Nat → val} {N : Nat} (h : ArrayAt m chunk b base vals N) {k : Nat}
+    (hk : k ≤ N) : ArrayAt m chunk b base vals k := by
+  have hc := csize_pos chunk
+  have : csize chunk * (k : Int) ≤ csize chunk * N :=
+    Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
+  exact ⟨h.base_nonneg, by have := h.fits; omega, fun i hi => h.load i (by omega),
+    fun i hi => h.writable i (by omega)⟩
+
+theorem zeroW_ints {k : Nat} {v : Nat → Lib.Integers.int} :
+    IntArr (zeroW k fun i => .Vint (v i)) := fun j => by
+  unfold zeroW; split
+  · exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
 
 /-- The temporaries on entry. -/
 def entryTemps (L : Loc) (n : Nat) : temp_env :=
@@ -300,7 +323,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells, hIW, hLS, hIB, -⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine.fn_body_eq, body_eq]
@@ -317,8 +340,8 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     have hn0 := hp.n0
     have hnl := hp.nlt
     have hMl := hp.Mlt
-    refine Alloc.wp_dyn3G (xn := dense.id.n) (xm := dense.id.m) (n := n) (M := L.M)
-      (kB := 2 * n + 2) hm.dW hm.dS hm.dB
+    refine Alloc.wp_dyn3W (xn := dense.id.n) (xm := dense.id.m) (n := n) (M := L.M)
+      (kB := 2 * n + 2) hm.dW hm.dS hm.dB hIW hLS hIB
       (by simp (config := {decide := true}) only [entryTemps, temps_gss])
       (by simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss])
       (by omega) (by omega)
@@ -330,6 +353,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       (fun _ => ⟨dNG.2.1.1, dNG.2.1.2.1, dNG.2.1.2.2.2.2.1, dNG.2.1.2.2.2.2.2.1, fun _ => dN.2.1⟩)
       (fun _ => ⟨dNG.2.2.1, dNG.2.2.2.1, dNG.2.2.2.2.1, dNG.2.2.2.2.2.1⟩) ?_
     intro le3 m3 capW bW capS bS capB bB hW hS hB hcW hcS hcB hbW hbS hbB hg3 ho3 hu3 hWS hWB hSB
+      iW3 iS3 iB3
     have hvG : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
         [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
          Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
@@ -363,12 +387,11 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
       simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
     obtain ⟨cv, hcv⟩ := hm3.cnt
-    obtain ⟨wv, hwv⟩ := Alloc.malloced_array (hm3.dW.mal (show 0 < capW by omega)) .Mint32 4 rfl rfl n
-      (show 4 * n ≤ 4 * capW by omega)
-    obtain ⟨bv, hbv⟩ := Alloc.malloced_array (hm3.dB.mal (show 0 < capB by omega)) .Mint32 4 rfl rfl
-      (2 * n + 2) (show 4 * (2 * n + 2) ≤ 4 * capB by omega)
+    obtain ⟨wv, hwv⟩ := iW3
+    obtain ⟨bv, hbv⟩ := iB3
     have d4 := hok.wd
-    refine wp_zeroThen (by omega) hcp3 hn3 hcv hwv (hm3.dW.ptr (show 0 < capW by omega)) hbv
+    refine wp_zeroThenW (by omega) hcW hcB hm3.dW.capLt hm3.dB.capLt hcp3 hn3 hcv hwv
+      (hm3.dW.ptr (show 0 < capW by omega)) hbv
       (hm3.dB.ptr (show 0 < capB by omega)) d4.bc_bW d4.bc_bB d4.bW_bB (Ne.symm d4.bc_g0) (Ne.symm d4.bW_g0)
       (Ne.symm d4.bB_g0) (Ne.symm d4.bc_g4) (Ne.symm d4.bW_g4) (Ne.symm d4.bB_g4) ?_
     intro le4 m4 ho4 hc4 hw4 hb4 hu4 hk4
@@ -459,7 +482,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     refine wp_linkLoopG (x := dense.id.cell1) (y := dense.id.cell2) (c := 0) (e := n - 1)
       (W := (· = bB))
       (Xm := fun mm p => ArrayAt mm .Mint32 L.bp L.pb (ints ptn) n ∧
-        ∃ bv, ArrayAt mm .Mint32 bB 0 bv (2 * n + 2) ∧ IntArr bv ∧
+        ∃ bv, ArrayAt mm .Mint32 bB 0 bv capB ∧ IntArr bv ∧
           ∀ c', c' < p → CellList.Start ptn L.level c' →
             ∃ e : Nat, bv (n + 2 + c') = .Vint (ir (e : Int)) ∧ CellList.IsEnd ptn L.level c' e)
       ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
@@ -467,7 +490,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       (by rw [hoL _ (by decide) (by decide)]; exact hTc) (Nat.zero_le _) (by omega) hlast
       (Nat.le_refl _) (.inl rfl) hBc ?_
       (fun _ _ _ ⟨h1, bv, h2, h3, h4⟩ hu => ⟨h1.unch hu hcp, bv, h2.unch hu (Ne.symm hBc), h3, h4⟩)
-      ⟨hm4'.ptn, _, hb4', IntArr.ints (fun _ => ir 0), fun _ h => absurd h (Nat.not_lt_zero _)⟩
+      ⟨hm4'.ptn, _, hb4', zeroW_ints, fun _ h => absurd h (Nat.not_lt_zero _)⟩
       ?_ (fun _ _ _ => rfl) rfl ?_ rfl (by rw [← hleL, temps_gss]; rfl)
       (by rw [← hleL, temps_gso _ _ (by decide), temps_gss]; rfl) hcv4
       ((IntArr.ints (fun _ => ir 0)).upd _ _)
@@ -483,7 +506,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
         hok.levlt hps hxp hq1 hq2 hq3 hq4 ?_
       intro le1 hy1 ho1
       wp_step; wp_step; wp_step
-      refine wp_storeW (k := n + 2) hba (by omega) (pospOfs_base (n := n) (by omega)) dense.id.posp
+      refine wp_storeW (k := n + 2) hba hm4.dB.capLt (pospOfs_base (n := n) (by omega)) dense.id.posp
         (by rw [ho1 _ (by decide), ho _ (by decide) (by decide) (by decide)]; exact hptL)
         (tv dense.id.cell1) p (by omega) (by show PTree.get _ _ = _; rw [ho1 _ (by decide)]; exact hxp) rfl
         (tv dense.id.cell2) (cellEnd ptn L.level p : Nat) hy1 rfl ?_
@@ -543,7 +566,8 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       have hup : ArrayAt mB .Mint32 bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
           (fun j => .Vint (bcB (n + 2 + j))) n := by
         rw [pospOfs_base (by omega)]; exact hbcB.upper (by omega)
-      exact ⟨⟨cB, hcB'⟩, ⟨_, hw4.unch huL hcWB⟩, ⟨_, hpre⟩,
+      exact ⟨⟨cB, hcB'⟩, ⟨fun _ => ir 0, ((hw4.unch huL hcWB).take hcW).congr fun j hj => by
+          simp [zeroW, hj]⟩, ⟨_, hpre⟩,
         ((hcells.unch hu3 hN3).unch hu4 (n3 (Ne.symm dNc) (Ne.symm dNW) (Ne.symm dNB))).unch huL
           (by rintro (h | h); exact dNc h.symm; exact dNB h.symm), ⟨_, hup⟩⟩
     have hu4B : Unch m3 mB (fun z => z = L.bc ∨ z = bW ∨ z = bB) :=
@@ -592,8 +616,17 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
     have hi0 : StInv n (L.withWork capW bW capS bS capB bB) st₀ :=
       { ok := hok0, ptnSmall := hps, ncSmall := by simp [st₀, initSt]; omega
         hint := hn0, maxpos := hn0, code := by simp [st₀, initSt]; omega }
-    refine wp_mainLoop hT hN hok hcS ⟨aw, hmB, ht4, hi0⟩ ⟨hxB, hplain⟩ ?_
-    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5
+    have hwB : WorkT (L.withWork capW bW capS bS capB bB) mB := by
+      have nS : ¬ (bS = L.bc ∨ bS = bW ∨ bS = bB) := by
+        rintro (h | h | h)
+        · exact d4.bc_bS h.symm
+        · exact d4.bW_bS h.symm
+        · exact d4.bS_bB h
+      exact ⟨Alloc.IntsOk.of_vals (hw4.unch huL hcWB) fun i _ => zeroW_ints i,
+        (iS3.unch hu4 nS).unch huL (fun h => nS (h.elim .inl fun h => .inr (.inr h))),
+        Alloc.IntsOk.of_vals hbaB fun i _ => hbiB i⟩
+    refine wp_mainLoop hT hN hok hcS ⟨aw, hmB, ht4, hi0⟩ ⟨⟨hxB, hplain⟩, hwB⟩ ?_
+    intro le5 m5 ⟨aw5, hm5, ht5, hi5⟩ hu5 hkA5 hx5
     have hkn : ¬ dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB L.bk :=
       hp.notDyn (.inl (by simp)) (hv _ (by simp))
     have hkw : ¬ (L.withWork capW bW capS bS capB bB).writesN L.bk := by
@@ -638,7 +671,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       (Keep.unch hu3 hN3).trans (hk4B _)
     refine ⟨m6, Nextelement.free_empty m6, by simp, capW, bW, capS, bS, capB, bB, aw5,
       (hm5.unchCode hok hu6).congr rfl rfl rfl rfl, harr6, hcW, by omega, hbW, hbS, hbB,
-      hWS hpos.1 hpos.2.1, hWB hpos.1 hpos.2.2, hSB hpos.2.1 hpos.2.2, ?_, fun z hz => ?_⟩
+      hWS hpos.1 hpos.2.1, hWB hpos.1 hpos.2.2, hSB hpos.2.1 hpos.2.2, ?_, fun z hz => ?_, ?_⟩
     · refine ((hu3.mono fun z hz => .inr (.inr (.inl hz))).trans ((hu4B.mono fun z hz => ?_).trans
         (hu5.mono fun z hz => ?_))).trans (hu6.mono fun z hz => .inr (.inl hz))
       · rcases hz with h | h | h
@@ -664,5 +697,12 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
           (hv z (List.mem_cons_of_mem _ hz')))
         exact ((k3.trans (hk4B z)).trans (hkA5 z)).trans (hkA6 z)
       · exact (hkN.trans (hkA5 _)).trans (hkA6 _)
+    · -- the work arrays and `count` (`refine` writes `*code` last)
+      have D6 := hok.distinct
+      obtain ⟨cI, hcI⟩ := hx5.1.1.ints
+      exact ⟨hx5.2.1.unch hu6 (pw_ne D6 6 7 (by decide) (by simp [Loc.blocks])).symm,
+        hx5.2.2.1.unch hu6 (pw_ne D6 6 8 (by decide) (by simp [Loc.blocks])).symm,
+        hx5.2.2.2.unch hu6 (pw_ne D6 6 9 (by decide) (by simp [Loc.blocks])).symm,
+        cI, hcI.unch hu6 (pw_ne D6 4 6 (by decide) (by simp [Loc.blocks]))⟩
 
 end NautyVerified.Proofs.Refine
