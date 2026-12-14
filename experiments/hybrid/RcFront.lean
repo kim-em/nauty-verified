@@ -168,4 +168,47 @@ theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
   have := hK d' (by unfold front2; rw [hI.pn, he]; exact hI2) (by rw [hr']; exact hrcx) (by rw [hr'])
   exact this
 
+/-- Instructions 110-166: the splitter search (the model's `pick` of `active` from `hint`), then
+    `rc_split`; or `.Lend` (238) if `active` is empty, the invariant kept. -/
+theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+    (h0 : 0 ≤ s.hint) (hh : s.hint < P.n)
+    (hexit : pick P.m s.active s.hint.toNat = none → ∀ d', Inv L m1 lv mm P s d' → At 238 d' Q)
+    (hc : ∀ c, pick P.m s.active s.hint.toNat = some c → c < P.n ∧ cellEnd s.ptn P.level (P.n - c) c < P.n)
+    (hK : ∀ c, pick P.m s.active s.hint.toNat = some c →
+      ∀ d', Inv L m1 lv mm P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
+        d'.regs.rdx.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - c) c) →
+        At (if cellEnd s.ptn P.level (P.n - c) c = c then 167 else 177) d' Q) :
+    At 110 d Q := by
+  have ok := hI.ok
+  have hn := ok.n_lt
+  have hnm := ok.n_le
+  have hm := ok.m_lt
+  rw [hI.pm] at hexit hc hK
+  have eh : s.hint = (s.hint.toNat : Int) := by omega
+  have hhn : s.hint.toNat < L.n := by rw [← hI.pn]; omega
+  have hr12 : d.regs.r12.toBitVec = BitVec.ofNat 64 s.hint.toNat := by rw [hI.r12, ← BitVec.ofInt_natCast, Int.toNat_of_nonneg h0]
+  have ia : Img d.dmem (L.ACT, 8 * L.m) (words s.active L.m) := hI.active
+  have go : ∀ c, pick L.m s.active s.hint.toNat = some c → ∀ d' : MachineData,
+      d'.dmem = d.dmem → d'.regs.rbx = d.regs.rbx → d'.regs.rbp = d.regs.rbp → d'.regs.r12 = d.regs.r12 →
+      d'.regs.r13 = d.regs.r13 → d'.regs.r14 = d.regs.r14 → d'.regs.r15 = d.regs.r15 →
+      d'.regs.rsp = d.regs.rsp → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c → At 145 d' Q :=
+    fun c hp d' e1 e2 e3 e4 e5 e6 e7 e8 hrcx =>
+      rc_split (hI.congr e1 e2 e3 e4 e5 e6 e7 e8) Q c hrcx (hc c hp).1 (hc c hp).2 (hK c hp)
+  refine search d L.A L.ACT L.m s.hint.toNat (by omega) (by omega) (by omega) s.active Q hI.rbx hr12 hI.r14
+    (by rw [hI.ld 76 4 (by decide), ← hI.hmm]; exact hI.fields.m)
+    (fun k hk => load_words ia (Nat.le_refl _) hk) ?_ ?_ ?_ ?_
+  · intro hb d' hr' _ hm' _
+    exact go _ (pick_hit _ _ _ hb) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
+      (by rw [hr']) (by rw [hr']) (by rw [hr'])
+  · intro hb j h1 h2 hz hj d' hr' _ hm' _
+    exact go _ (pick_scan _ _ _ (by omega) hb j h1 h2 hz hj) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
+  · intro hb hz j h2 hz' hj d' hr' _ hm' _
+    exact go _ (pick_wrap _ _ _ hb hz j h2 hz' hj) d' hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr'])
+  · intro hb hz hz' d' hr' _ hm' _
+    exact hexit (pick_empty _ _ _ hb hz hz') d' (hI.congr hm' (by rw [hr']) (by rw [hr']) (by rw [hr'])
+      (by rw [hr']) (by rw [hr']) (by rw [hr']) (by rw [hr']))
+
 end NautyVerified.Hybrid.RcAsm
