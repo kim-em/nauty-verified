@@ -2646,6 +2646,16 @@ moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: 
 | bx1 | bestcell pair cells with v1 outer (row v1 kept hot) | unr | 0.965 |
 | k1..k5 = msc | small splitters (`split2 - split1 < wn`) counted member by member; k5 adds shl at the pair tests | unr | k5 1.028 / 1.022 (5 rounds); not provable: `lab` is not known to be injective, so repeated members would be double counted (see LEAD-HANDOFF) |
 | io1 (again) | as above, with `-funroll-loops` | unr sparse | 1.003 |
+| bc1, bc2, bc3 | bestcell: non-pair cells of size < 8 / < 4 / any tested member by member (`0 < hits < size`) instead of through `workset` (5 rounds) | unr | 0.993 / 0.988, 0.996 / 0.990, 0.960 / 0.961 (`opt-track1/.lake/l5/c5-bc{1,2,3}-dense.log`) |
+| k6 | k5 without the `v2 != v1` guard at refine's pair test (5 rounds) | unr | 1.043 / 1.039 (`c5-k6-dense.log`) |
+| g2 | only the `v2 != v1` guard dropped at refine's two pair tests (5 rounds); needs `lab[split1] != lab[split2]`, i.e. the lab-permutation threading | unr | 1.024 / 1.021 (`c5-g2-dense.log`) |
+| g1 | g2 plus shl-to-sign at the pair tests (5 rounds) | unr | 1.024 / 1.019 (`c5-g1-dense.log`) |
+
+Go/no-go on the lab-permutation work (lead 3, 2026-12-14): the best msc variant plus the best
+bestcell variant come to 1.043 / 1.039 (k6; every bestcell variant loses), short of the 1.05
+bar, so msc's counting proofs (estimated at 3-5 days for about 1.019 on top of g2) are shelved.
+g2 clears 1.02 by itself, and its proof needs only the threading plus distinctness of the two
+pair members. Plan: thread the invariant (no ELF change), then g2.
 
 Profile after this round (perf, `-g` build of i2 ≈ all): refine 72% (trivial partition 26%
 of the total, nontrivial counts 34%, splits 8%), targetcell 12%, isautom 7%. The
