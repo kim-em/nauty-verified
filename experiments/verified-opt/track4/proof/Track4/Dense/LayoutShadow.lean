@@ -13,8 +13,8 @@ and possibly different zero-size labels, placed at the same address under its ow
 * `shadowWalk qd pd`: the positive-size directives of `qd` and `pd` correspond in order with the
   same sizes and the same directive, except that `qd` may have a trap where `pd` has anything of
   that size. Zero-size directives are skipped on either side.
-* `labelsAgree a qd pd`: every label used by a non-trap directive of `qd` resolves, both placed at
-  `a`, in `qd` and to the same address in `pd`.
+* `labelsAgree qd pd`: every label used by a non-trap directive of `qd` is defined in `qd`, at the
+  same offset as in `pd` (so at the same address when both are placed at the same start).
 * `eventually_shadow`, `eventually_chunk_shadow`: a run of `q` is a run of the whole program.
 * `step_embedded`, `step_jcc_*`, `step_jmp`, `chunk_step_*`: one step of the whole program at a
   directive of a piece, a `jcc`/`jmp label` whose label is resolved in (another) piece.
@@ -175,22 +175,90 @@ theorem label?_placed {a : Int64} {ds : List (Directive × Nat)} {x : Kraken.Lab
   rw [← placedExe_addrOf]
   exact this
 
-/-- `labelsAgree a qd pd`: every label used by a non-trap directive of `qd` resolves in `qd`, and to
-the same address in `pd`, both placed at `a`. -/
-def labelsAgree (a : Int64) (qd pd : List (Directive × Nat)) : Bool :=
+/-- The labels of `ds` with their offsets (sizes before them, plus `acc`), in order. -/
+def labelOffs : Nat → List (Directive × Nat) → List (Kraken.Label × Nat)
+  | _, [] => []
+  | acc, (d, n) :: ds =>
+    match d with
+    | .label x => (x, acc) :: labelOffs (acc + n) ds
+    | _ => labelOffs (acc + n) ds
+
+theorem lookup_labelOffs (x : Kraken.Label) : ∀ (acc : Nat) (ds : List (Directive × Nat)),
+    (labelOffs acc ds).lookup x =
+      (ds.findIdx? fun c => c.1.isLabel x).map fun m => acc + ((ds.take m).map Prod.snd).sum
+  | _, [] => by simp [labelOffs]
+  | acc, (d, n) :: ds => by
+    have ih := lookup_labelOffs x (acc + n) ds
+    have hmap : ((ds.findIdx? fun c => c.1.isLabel x).map fun m => acc + n +
+        ((ds.take m).map Prod.snd).sum) =
+        (((ds.findIdx? fun c => c.1.isLabel x).map (· + 1)).map fun m =>
+          acc + ((((d, n) :: ds).take m).map Prod.snd).sum) := by
+      rw [Option.map_map]
+      congr 1
+      funext m
+      simp only [Function.comp, List.take_succ_cons, List.map_cons, List.sum_cons]
+      omega
+    cases d with
+    | label y =>
+      by_cases hxy : x = y
+      · subst hxy
+        simp [labelOffs, List.findIdx?_cons, Kraken.Directive.isLabel]
+      · have hb : (x == y) = false := by simpa using hxy
+        simp only [labelOffs, List.lookup, hb]
+        have hl : Kraken.Directive.isLabel x (Kraken.Directive.label (Instr := Instr)
+            (Const := ConstExpr) y) = false := by
+          cases h : Kraken.Directive.isLabel x (Kraken.Directive.label (Instr := Instr)
+            (Const := ConstExpr) y)
+          · rfl
+          · exact absurd (Kraken.Directive.isLabel_iff.mp h) (fun e => hxy (by cases e; rfl))
+        simp only [List.findIdx?_cons, hl, Bool.false_eq_true, ↓reduceIte]
+        exact ih.trans hmap
+    | instr i =>
+      simp only [List.findIdx?_cons, Kraken.Directive.isLabel, Bool.false_eq_true, ↓reduceIte]
+      exact ih.trans hmap
+    | byteArray arr =>
+      simp only [List.findIdx?_cons, Kraken.Directive.isLabel, Bool.false_eq_true, ↓reduceIte]
+      exact ih.trans hmap
+    | word w e =>
+      simp only [List.findIdx?_cons, Kraken.Directive.isLabel, Bool.false_eq_true, ↓reduceIte]
+      exact ih.trans hmap
+
+theorem labelAddr_eq (a : Int64) (ds : List (Directive × Nat)) (x : Kraken.Label) :
+    labelAddr a ds x = ((labelOffs 0 ds).lookup x).map fun o => a + Int64.ofNat o := by
+  rw [lookup_labelOffs, Option.map_map, labelAddr]
+  congr 1
+  funext m
+  simp
+
+/-- `labelsAgreeT tq tp qd`: every label used by a non-trap directive of `qd` is in the table `tq`,
+with the same offset as in `tp`. -/
+def labelsAgreeT (tq tp : List (Kraken.Label × Nat)) (qd : List (Directive × Nat)) : Bool :=
   qd.all fun c => isTrap c.1 || c.1.usedLabels.all fun x =>
-    (labelAddr a qd x).isSome && decide (labelAddr a qd x = labelAddr a pd x)
+    match tq.lookup x with
+    | some o => decide (tp.lookup x = some o)
+    | none => false
+
+/-- `labelsAgree qd pd`: every label used by a non-trap directive of `qd` is defined in `qd`, at
+the same offset as in `pd`. -/
+def labelsAgree (qd pd : List (Directive × Nat)) : Bool :=
+  labelsAgreeT (labelOffs 0 qd) (labelOffs 0 pd) qd
 
 theorem labelsAgree_spec {a : Int64} {qd pd : List (Directive × Nat)}
-    (h : labelsAgree a qd pd = true) {c : Directive × Nat} (hc : c ∈ qd) (ht : isTrap c.1 = false)
+    (h : labelsAgree qd pd = true) {c : Directive × Nat} (hc : c ∈ qd) (ht : isTrap c.1 = false)
     {x : Kraken.Label} (hx : x ∈ c.1.usedLabels) :
     ∃ b, (Kraken.Executable.labels (placedExe a qd)).label? x = some b ∧
       (Kraken.Executable.labels (placedExe a pd)).label? x = some b := by
   have h1 := List.all_eq_true.mp h c hc
-  simp only [ht, Bool.false_or, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h1
-  obtain ⟨hs, he⟩ := h1 x hx
-  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hs
-  exact ⟨b, label?_placed hb, label?_placed (he ▸ hb)⟩
+  simp only [ht, Bool.false_or, List.all_eq_true] at h1
+  have h2 := h1 x hx
+  cases ho : (labelOffs 0 qd).lookup x with
+  | none => rw [ho] at h2; cases h2
+  | some o =>
+    rw [ho] at h2
+    have he : (labelOffs 0 pd).lookup x = some o := of_decide_eq_true h2
+    refine ⟨a + Int64.ofNat o, label?_placed ?_, label?_placed ?_⟩
+    · rw [labelAddr_eq, ho]; rfl
+    · rw [labelAddr_eq, he]; rfl
 
 /-- An executable is `ds` placed at `a` when its start and its sized directives are (a form that
 `decide +kernel` checks). -/
@@ -235,7 +303,7 @@ same address correspond by `shadowWalk` and `labelsAgree`. -/
 theorem eventually_shadow {q p Q : Program} [Lq : WellFormedLayout q] [Lp : WellFormedLayout p]
     [LQ : Layout Q] (he : Embeds p Q) (a : Int64) (qd pd : List (Directive × Nat))
     (hq : q.toExecutable = placedExe a qd) (hp : p.toExecutable = placedExe a pd)
-    (hw : shadowWalk qd pd = true) (hl : labelsAgree a qd pd = true)
+    (hw : shadowWalk qd pd = true) (hl : labelsAgree qd pd = true)
     {post : MachineState → Prop} {init : MachineState}
     (hev : Eventually (step1 q.toExecutable) post init) :
     Eventually (step1 Q.toExecutable) post init := by
@@ -370,7 +438,7 @@ theorem eventually_chunk_shadow (cs : List Program) (l : WellFormedLayout (catAl
     (hp : (chunkWF cs l i h).toLayout.apply cs[i] = placedExe a pd)
     (hqok : qd.all SizeOk = true) (hqsz : (qd.map Prod.snd).sum < 2 ^ 64)
     (hqnd : (Kraken.Program.labels (qd.map Prod.fst)).Nodup)
-    (hw : shadowWalk qd pd = true) (hl : labelsAgree a qd pd = true)
+    (hw : shadowWalk qd pd = true) (hl : labelsAgree qd pd = true)
     {post : MachineState → Prop} {init : MachineState}
     (hev : Eventually (step1 (placedExe a qd)) post init) :
     Eventually (step1 (@Kraken.Program.toExecutable _ _ (catAll cs) l.toLayout)) post init :=

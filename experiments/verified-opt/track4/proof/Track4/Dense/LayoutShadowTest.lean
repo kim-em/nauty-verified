@@ -62,9 +62,9 @@ theorem qF_sz : (qF.map Prod.snd).sum < 2 ^ 64 := by decide +kernel
 theorem qF_nd : (Kraken.Program.labels (qF.map Prod.fst)).Nodup := by decide +kernel
 
 theorem wA : shadowWalk qA dA = true := by decide +kernel
-theorem lA : labelsAgree 0x1000 qA dA = true := by decide +kernel
+theorem lA : labelsAgree qA dA = true := by decide +kernel
 theorem wF : shadowWalk qF dF = true := by decide +kernel
-theorem lF : labelsAgree 0x1006 qF dF = true := by decide +kernel
+theorem lF : labelsAgree qF dF = true := by decide +kernel
 
 /-- Shadow transfer of `qA`'s runs. -/
 theorem xA {post : MachineState → Prop} {init : MachineState}
