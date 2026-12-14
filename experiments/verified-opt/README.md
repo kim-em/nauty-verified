@@ -1113,6 +1113,34 @@ The coordinator also reports that main checked the clean-clone run. On sparse, t
 - **First attempt:** kept as [runs/frame38-sparse-busy](runs/frame38-sparse-busy). After a wait for the load average to fall below 80, CPU 7 was 0% busy before and 10% after, and the load average went from 76 to 78. Every absolute time was about 10% up, and track 4's total was 3.01 s. The carried-over ratios came out 1.5–2.2% low: check25 0.970× and blk 0.886× against track 4, compared with 0.992× and 0.901× in frame 35. Check27a against check25 was 1.021× and 1.034× there.
 - **Second attempt:** I started it after the load average fell below 60, which took an hour (`.lake/verified-opt/wait-frame38-load2.log`). CPU 33 was 14% busy by the runner's before sample and 3% after, and the load average went from 53 to 54. Track 4's total is 2.79 s. The carried-over ratios are within 0.003 of frame 35: check25 0.989×, blk 0.899×, and check25 against blk 1.100× (1.101×).
 
+### Frame 39 (sparse): track 3 sparse iteration 0
+
+This is track 3's first sparse entrant. Dense frame 39 is identical to frame 37. Track 3's sparse iteration 0 is from opt/track3 @ 42459cd7. It is track 4's sparse ELF with the unreachable code freed (schreier, naurng, at 0x40d730), and `Track3.sparse_elf_correct` is proved for it. The next commit, 65f7f9a1, changes only `ARCHITECTURE.md` and `TRUST.md`. The start rule expected about 1.000× against track 4.
+- **ELF:** `d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907`. It matches `experiments/verified-opt/track3/receipt.json` at 42459cd7. I copied it from `.lake/verified-opt/track3/frames/d00cf1f9/sparse` to `.lake/verified-opt/track3-s0/sparse` and checked the hash of the copy.
+- **Audit:** in `~/track3-scratch/logs/check_trust_s0.log`:
+  - line 218087: `Track3.sparse_elf_correct` depends only on [propext, Classical.choice, Quot.sound];
+  - line 218105: the trust check passed on 65675 constants;
+  - lines 218106–218109: the ELF hash from the proof sources, the receipt and the built ELF (all `d00cf1f9…`), then "track 3 sparse trust check passed";
+  - line 218111: "EXIT 0".
+  Line 207 is the known `sorry` warning in Kraken's own `IncrementDMA.lean` example, outside the theorem.
+- **Worktree:** opt-track3 was clean, at 65f7f9a1.
+
+**Run.** [runs/frame39-sparse](runs/frame39-sparse) has 4 entrants and 8 rounds; it is the second attempt. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 s0 (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check27a (frame 38) | 2.32 s | 1.012×, 1.205× | 1.012×, 1.205× | 1.126×, 1.163× |
+| track 3 sparse iter 0 | 2.79 s | **1.000×, 1.000×** | 1 | 1.113×, 0.966× |
+| track 1 blk (frame 31) | 2.70 s | 0.898×, 1.036× | 0.898×, 1.036× | 1 |
+| track 4 (proved) | 2.79 s | 1 | 1.000×, 1.000× | 0.898×, 1.036× |
+
+Track 3's sparse iteration 0 matches track 4 exactly (1.000× by geomean and by total; 1.001× and 0.999× in the first attempt), as the start rule expected. Freeing the dead code costs nothing and gains nothing.
+In the figure, its curve lies under track 4's.
+
+**Host load.**
+- **First attempt:** kept as [runs/frame39-sparse-first](runs/frame39-sparse-first). CPU 0 was 0.5% busy before and 1% after, the load average went from 52 to 65, and track 4's total was 2.80 s. Track 3 against track 4 was 1.001× and 0.999×. The carried-over ratios came out 0.008–0.009 low: check27a 1.004× and blk 0.891× against track 4, compared with 1.013× and 0.899× in frame 38. Check27a against blk was 1.126×, as in frame 38. So I re-ran after the load fell below 60.
+- **Second attempt:** CPU 6 was 3% busy before and 5% after, the load average went from 68 to 72, and track 4's total was 2.79 s. The carried-over ratios are within 0.001 of frame 38: check27a 1.012× and blk 0.898×.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

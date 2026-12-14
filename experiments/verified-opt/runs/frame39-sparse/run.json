@@ -1,0 +1,79 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "sparse",
+  "rounds": 8,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 6,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "6": 0.0306
+    },
+    "host_mean": 0.3252,
+    "loadavg": [
+      67.82,
+      67.21,
+      137.37
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "6": 0.0498
+    },
+    "host_mean": 0.4416,
+    "loadavg": [
+      71.94,
+      68.39,
+      130.94
+    ]
+  },
+  "started": "2026-12-14T04:33:24Z",
+  "seconds": 92.8,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "c8e87ab383de2503e3d02f12cb98e785b8f7655a",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track3-s0",
+      "role": "track3",
+      "path": ".lake/verified-opt/track3-s0/sparse",
+      "build": "opt/track3 @ 42459cd7 (docs-only 65f7f9a1): sparse iteration 0, track 4's sparse ELF with unreachable code (schreier, naurng) freed; check_trust passed (65675 constants, ~/track3-scratch/logs/check_trust_s0.log); ELF copied from that worktree's .lake/verified-opt/track3/frames/d00cf1f9/sparse, sha256 checked against experiments/verified-opt/track3/receipt.json @ 42459cd7",
+      "sha256": "d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/sparse",
+      "build": "experiments/verified-opt/track4/build.sh; proved since frame 38 (Track4.Final.sparse_elf_correct)",
+      "sha256": "867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875"
+    },
+    {
+      "label": "track2-check27a",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check27a/sparse-external/sparse-hybrid",
+      "build": "frame 38 artifact (opt/track2-sg @ 0030fc9f)",
+      "sha256": "1297f23964f4f2b29992b8c37c61c1345d52da35f87a53d02254e7c44c59d7ba"
+    },
+    {
+      "label": "track1-blk",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+      "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)",
+      "sha256": "2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770"
+    }
+  ],
+  "failure": null
+}

@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–38 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–39 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -105,7 +105,7 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 - The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
 - The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
 
-## Current entrants (after frame 38)
+## Current entrants (after frame 39)
 
 | Side | Label | Path | sha256 | Source |
 |---|---|---|---|---|
@@ -130,6 +130,7 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | dense | `track3-iter0` | `.lake/verified-opt/track3-iter0/dense` | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | opt/track3 56feb86 (frame 23) |
 | dense | `track4-gcc-generic` | `.lake/verified-opt/track4/dense` | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `track4/build.sh` (reproducible) |
 | dense | `hexgraphiso` | `.lake/build/bin/nvDenseBench` | (see `runs/frame0-dense/run.json`) | samples reused from `runs/frame0-dense` |
+| sparse | `track3-s0` | `.lake/verified-opt/track3-s0/sparse` | `d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907` | opt/track3 42459cd7 (frame 39; track 4's ELF with dead code freed; 1.000× vs track 4) |
 | sparse | `track2-check27a` | `.lake/verified-opt/track2-check27a/sparse-external/sparse-hybrid` | `1297f23964f4f2b29992b8c37c61c1345d52da35f87a53d02254e7c44c59d7ba` | opt/track2-sg 0030fc9f, code 9a6980cd (frame 38; current sparse best; bestcell_sg_core in asm) |
 | sparse | `track2-check25` | `.lake/verified-opt/track2-check25/sparse-external/sparse-hybrid` | `a9fede90d41e068e2defd286c87c29696b0b1813f66115e1293a268c2a5b18a1` | opt/track2 e1564b9b, docs 76fcc21d (frame 35; blk block shim) |
 | sparse | `track2-check24` | `.lake/verified-opt/track2-check24/sparse-external/sparse-hybrid` | `ada9f53b8698b289c6dde12585fd2319debde12cd1f4aa768d3c6ef0b378d202` | opt/track2 fc24d820, docs ca1f0dc0 (frame 33; pre-blk byte shim) |
@@ -146,18 +147,19 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 
 The latest runs are:
 - dense: `runs/frame37-dense` (track 3 iter 6 and iter 5, check26, check25, blk, track 4; 12 rounds; re-run), `runs/frame37-dense-first` (the same, first attempt; agrees to within 0.006), `runs/frame36-dense` (track 3 iter 5 and iter 4, check25, track 4; 8 rounds; quiet), `runs/frame36-dense-first` (the same, first attempt), `runs/frame35-dense` (check25, check24, track 3 iter 4, blk, track 4; 10 rounds; re-run, original in `runs/frame35-dense-first`), `runs/frame34-dense` (track 3 iter 4 and iter 2, check24, blk, track 4; 10 rounds; quiet, track 4 13.94 s), `runs/frame33-dense` (check24, check23, track 3 iter 2, blk, track 4; 10 rounds; second attempt, about 0.5% low), `runs/frame33-dense-busy` (first attempt, 1–2% low), `runs/frame32-dense` (track 3 iter 2 and iter 1, check23, blk, track 4; 10 rounds; quiet host), `runs/frame31-dense` (blk, chexit, check23, track 3 iter 1, track 4; 10 rounds), `runs/frame30-dense` (check23, check21, chexit, track 3 iter 1, track 4; 10 rounds), `runs/frame29-dense` (track 3 iter 1 and iter 0, check21, chexit, track 4; 10 rounds; busy host, see the caveat below), `runs/frame28-dense` (chexit, cellend, check21, track 4), `runs/frame27-dense` (cellend, bcrep), `runs/frame25-dense` (check21, check20), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair);
-- sparse: `runs/frame38-sparse` (check27a, check25, blk, track 4; 8 rounds; re-run at load 53), `runs/frame38-sparse-busy` (first attempt, about 2% low against track 4), `runs/frame35-sparse` (check25, check24, blk, track 4; 8 rounds), `runs/frame33-sparse` (check24, check22, blk, track 4; 8 rounds), `runs/frame31-sparse` (blk, chexit, check22, track 4; 8 rounds), `runs/frame28-sparse` (chexit, bcprune, check22, track 4), `runs/frame27-sparse` (bcprune, sgscan) and `runs/frame26-sparse` (check22, check20).
+- sparse: `runs/frame39-sparse` (track 3 s0, check27a, blk, track 4; 8 rounds; re-run), `runs/frame39-sparse-first` (first attempt, carried-over ratios 0.008 low), `runs/frame38-sparse` (check27a, check25, blk, track 4; 8 rounds; re-run at load 53), `runs/frame38-sparse-busy` (first attempt, about 2% low against track 4), `runs/frame35-sparse` (check25, check24, blk, track 4; 8 rounds), `runs/frame33-sparse` (check24, check22, blk, track 4; 8 rounds), `runs/frame31-sparse` (blk, chexit, check22, track 4; 8 rounds), `runs/frame28-sparse` (chexit, bcprune, check22, track 4), `runs/frame27-sparse` (bcprune, sgscan) and `runs/frame26-sparse` (check22, check20).
 
-Latest standings against track 4 (geomean, total), dense from frame 37 and sparse from frame 38:
+Latest standings against track 4 (geomean, total), dense from frame 37 and sparse from frame 39 (check25 from frame 38):
 
 | Entrant | Dense | Sparse |
 |---|---:|---:|
 | track 3 iter 6 (frame 37) | 2.118×, 2.736× | — |
 | track 3 iter 5 (frame 36) | 1.918×, 2.415× | — |
 | track 2 check26 (frame 37) | 1.896×, 2.549× | — |
-| track 2 check27a (frame 38) | — | 1.013×, 1.204× |
+| track 2 check27a (frame 38) | — | 1.012×, 1.205× (frame 39) |
+| track 3 sparse iter 0 (frame 39) | — | 1.000×, 1.000× |
 | track 2 check25 (frame 35) | 1.845×, 2.458× | 0.989×, 1.156× |
-| track 1 blk (frame 31) | 1.391×, 1.828× | 0.899×, 1.036× |
+| track 1 blk (frame 31) | 1.391×, 1.828× | 0.898×, 1.036× (frame 39) |
 
 On dense, track 3 iteration 6 leads track 2 check26 by 1.117× by geomean and 1.073× by total, all in one run. On sparse, check27a leads check25 by 1.025× and blk by 1.127× by geomean. Tracks 1 and 2 now share the block shim.
 
