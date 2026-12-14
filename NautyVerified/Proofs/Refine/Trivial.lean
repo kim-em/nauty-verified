@@ -1080,7 +1080,10 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
     (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
     (hI : PassInv le0 le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
-    (hQ : ∀ le' m', PassInv le0 le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
+    (hBW0 : Hybrid.Footprint.ByteW m0 m ∧ m.mem_access = m0.mem_access)
+    (hQ : ∀ le' m', PassInv le0 le' m0 m' L ctx st0 v0 R n R →
+      -- frame: only plain bytes written, permissions kept
+      Hybrid.Footprint.ByteW m0 m' ∧ m'.mem_access = m0.mem_access → Q.normal E0 empty_env le' m') :
     Wp xi ge f (cellLoopTG D tA tB) Q empty_env le m := by
   have a0 := hsA.notArg; have a1 := hsA.longcode; have a2 := hsA.hint; have a3 := hsA.maxpos
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
@@ -1091,15 +1094,16 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
   have hn := hok.nlt
   have hsz0 : st0.ptn.size = n := hok0.ptnSize
   have hend0 : st0.ptn[n - 1]! ≤ L.level := by have := hok0.ptnEnd; rwa [hsz0] at this
+  let BW := fun (m' : mem) => Hybrid.Footprint.ByteW m0 m' ∧ m'.mem_access = m0.mem_access
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ ∃ c stc, v = n - c ∧ PTree.get dense.id.cell1 le' = some (.Vint (ir c)) ∧
+    e' = empty_env ∧ BW m' ∧ ∃ c stc, v = n - c ∧ PTree.get dense.id.cell1 le' = some (.Vint (ir c)) ∧
       PassInv le0 le' m0 m' L ctx st0 v0 R c stc
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
-    e' = empty_env ∧ ∃ c en stc, c ≤ en ∧ en < n ∧ v = n - c ∧
+    e' = empty_env ∧ BW m' ∧ ∃ c en stc, c ≤ en ∧ en < n ∧ v = n - c ∧
       PTree.get dense.id.cell2 le' = some (.Vint (ir en)) ∧
       PassInv le0 le' m0 m' L ctx st0 v0 R (en + 1) stc
-  refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, 0, stc, rfl, hc, hI⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, c, stc, rfl, hc, hP⟩
+  refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, hBW0, 0, stc, rfl, hc, hI⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, hBW, c, stc, rfl, hc, hP⟩
     have ht := hP.tmp
     wp_step; wp_step; wp_step
     apply wp_if_eval
@@ -1133,7 +1137,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
         apply wp_continue
         subst hce'
         rw [trivialCell_self] at hR
-        refine ⟨rfl, rfl, c, c, stc, Nat.le_refl _, hen', rfl, hcell2,
+        refine ⟨rfl, rfl, hBW, c, c, stc, Nat.le_refl _, hen', rfl, hcell2,
           { hP with
             mem := ⟨aw, hm⟩
             tmp := ht.temps fun x hx => ho1 x (by
@@ -1167,7 +1171,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr)]; exact ht.lab)
           (by rw [← hle2, temps_gso _ _ (by scr), temps_gss])
           (by rw [← hle2, temps_gss]) ?_
-        intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 _ hs hcc hc13 hc23 ho3
+        intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hag3 hs hcc hc13 hc23 ho3
         have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.cell2 →
             PTree.get x le3 = PTree.get x le' := fun x h1 h2 h3 h4 => by
           rw [ho3 x h1 h2 h3, ho2 x h1 h2, ho1 x h4]
@@ -1195,7 +1199,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
           hc13 hc23 (pv := fun _ => .Vundef) (lv := fun _ => .Vundef)
           (fun h => absurd (hDp.symm.trans h) (by decide)) ?_
-        intro le4 m4 aw4 hm4 ht4 _ hu4 hk4 _ ho4
+        intro le4 m4 aw4 hm4 ht4 _ hu4 hk4 hag4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
             trivialSplit L.level c en (c1 : Int) c2 stL := by
           rw [trivialCell_ne _ _ _ hce', hRs]
@@ -1224,7 +1228,8 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
               · simp; omega
               · omega
         obtain ⟨hagr, hsm, hnum, hhint, hmax, hcd⟩ := hF
-        refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
+        refine ⟨rfl, rfl, ⟨hBW.1.trans (hag3.2.trans hag4.2),
+          hag4.1.access.trans (hag3.1.access.trans hBW.2)⟩, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
           { mem := ⟨aw4, hm4⟩
             unch := hP.unch.trans ((hu3.mono fun _ h => .inl (.inl h)).trans (hu4.mono fun _ h => by
               rcases h with h | h | h | h
@@ -1257,12 +1262,12 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
       obtain ⟨F, -, hR⟩ := hP.fuel
       rw [goT_ge _ _ _ _ _ _ hcn] at hR
       subst hR
-      exact hQ le' m' hP
-  · rintro v t e' le' m' ⟨rfl, rfl, c, en, stc, hce, hen, rfl, hc2, hP⟩
+      exact hQ le' m' hP hBW
+  · rintro v t e' le' m' ⟨rfl, rfl, hBW, c, en, stc, hce, hen, rfl, hc2, hP⟩
     wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hc2, typeof, cop, ir_add]
-    refine ⟨n - (en + 1), by omega, by simp, rfl, en + 1, stc, rfl, ?_, ?_⟩
+    refine ⟨n - (en + 1), by omega, by simp, rfl, hBW, en + 1, stc, rfl, ?_, ?_⟩
     · rw [temps_gss]; push_cast; rfl
     · exact { hP with
         tmp := hP.tmp.set _ (by scr)
@@ -1318,7 +1323,10 @@ def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (
     D.okM L.M → Ok n L → Mem m L ctx st aw → Tmp le L st → StInv n L st → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st) →
-      Unch m m' L.writesC → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
+      Unch m m' L.writesC → Alloc.KeepA m m' →
+      -- frame: only plain bytes written, permissions kept
+      Hybrid.Footprint.ByteW m m' ∧ m'.mem_access = m.mem_access →
+      Q.normal E0 empty_env le' m') →
     Wp xi ge f (trivialG D tA tB) Q empty_env le m
 
 /-- The trivial-splitter pass is HexGraphIso's `refineTrivial`, in either dialect. -/
@@ -1367,12 +1375,12 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Co
       nc := Nat.le_add_right _ _
       hint := hi.hint
       maxpos := hi.maxpos
-      code := hi.code } (by rw [temps_gss]; rfl) ?_
-  intro le' m' hP
+      code := hi.code } (by rw [temps_gss]; rfl) ⟨Hybrid.Footprint.ByteW.refl _, rfl⟩ ?_
+  intro le' m' hP hBW
   obtain ⟨aw', hm'⟩ := hP.mem
   exact hQ le' m' ⟨aw', hm', hP.tmp.toTmp ht (refineTrivial_maxpos ctx L.level split1 st),
     { ok := hP.ok, ptnSmall := hP.small, ncSmall := by have := hP.nc; omega, hint := hP.hint,
-      maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep
+      maxpos := hP.maxpos, code := hP.code }⟩ hP.unch hP.keep hBW
 
 
 /-- `refine1`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/

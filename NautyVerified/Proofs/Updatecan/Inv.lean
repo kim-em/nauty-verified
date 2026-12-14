@@ -47,27 +47,27 @@ theorem written_succ (lab : Array Nat) (n : Nat) (vals : Nat → val) (k : Nat) 
     · rw [ite_eq_right (fun h => hex (this.1 h)), ite_eq_right hex]
 
 theorem wp_inv {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bl : block}
-    {lofs : ptrofs} {bW : block} {lab : Array Nat} {n : Nat} {vals : Nat → val}
+    {lofs : ptrofs} {bW : block} {lab : Array Nat} {n N : Nat} {vals : Nat → val}
     (hge : PTree.get id.wp e = none) (hl : PTree.get id.lab le = some (.Vptr bl lofs))
     (hlarr : ArrayAt m .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab) n)
     (hls : ∀ j < n, lab[j]! < n) (hnv : PTree.get id.n le = some (.Vint (ir n)))
-    (hn : n < 2147483648)
+    (hnN : n ≤ N) (hn : N < 2147483648)
     (hwp : 0 < n → Mem.load .Mint64 m Block.naugraphWorkperm (zOfInt 0) = some (.Vptr bW Ptrofs.zero))
-    (hwarr : ArrayAt m .Mint32 bW 0 vals n)
+    (hwarr : ArrayAt m .Mint32 bW 0 vals N)
     (hbl : 0 < n → bl ≠ bW) (hbw : 0 < n → Block.naugraphWorkperm ≠ bW)
-    (hQ : ∀ le' m', ArrayAt m' .Mint32 bW 0 (written lab n vals n) n →
+    (hQ : ∀ le' m', ArrayAt m' .Mint32 bW 0 (written lab n vals n) N →
       Unch m m' (fun z => 0 < n ∧ z = bW) → Keep m m' bW →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 e le' m') :
     Wp xi ge f inv Q e le m := by
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => k ≤ n ∧
     PTree.get id.i le' = some (.Vint (ir k)) ∧ PTree.get id.n le' = some (.Vint (ir n)) ∧
-    ArrayAt m' .Mint32 bW 0 (written lab n vals k) n ∧ Unch m m' (fun z => 0 < n ∧ z = bW) ∧
+    ArrayAt m' .Mint32 bW 0 (written lab n vals k) N ∧ Unch m m' (fun z => 0 < n ∧ z = bW) ∧
     Keep m m' bW ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     PTree.get id.i le' = some (.Vint (ir k)) ∧ k < n ∧ PTree.get id.n le' = some (.Vint (ir n)) ∧
-    ArrayAt m' .Mint32 bW 0 (written lab n vals (k + 1)) n ∧ Unch m m' (fun z => 0 < n ∧ z = bW) ∧
+    ArrayAt m' .Mint32 bW 0 (written lab n vals (k + 1)) N ∧ Unch m m' (fun z => 0 < n ∧ z = bW) ∧
     Keep m m' bW ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
-  refine wp_forLoop id.i id.n _ n hn Inv Mid ?_ ?_ ?_ ?_ ?_
+  refine wp_forLoop id.i id.n _ n (by omega) Inv Mid ?_ ?_ ?_ ?_ ?_
   · rintro k le' m' ⟨hk, hi, hn', -⟩
     exact ⟨hk, hi, hn'⟩
   · refine ⟨Nat.zero_le _, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hnv,
@@ -81,7 +81,7 @@ theorem wp_inv {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {bl
     wp_step; wp_step
     refine wp_gstore hge find_naugraphWorkperm
       (by rw [hu.load _ _ _ (fun ⟨_, h⟩ => hbw (by omega) h)]; exact hwp (by omega)) harr hn
-      (labAt (tv id.i)) lab[k]! hlk (eval_at (ge := ge) (e := e) hlarr' hn id.lab hl' (tv id.i) k hk hi rfl)
+      (labAt (tv id.i)) lab[k]! (by omega) (eval_at (ge := ge) (e := e) hlarr' (by omega) id.lab hl' (tv id.i) k hk hi rfl)
       rfl (tv id.i) k hi rfl ?_
     intro m'' harr' hu' hk'
     rw [written_succ lab n vals k hlk] at harr'
@@ -97,6 +97,15 @@ theorem written_full (lab : Array Nat) (n : Nat) (vals : Nat → val) (hsz : lab
     (hsurj : ∀ p < n, ∃ j < n, lab[j]! = p) {p : Nat} (hp : p < n) :
     written lab n vals n p = ints (invPerm lab) p := by
   simp only [written, ints, ite_eq_left (hsurj p hp), invPerm, hsz]
+
+/-- Entries the loop writes are `int`s, and the others are as before. -/
+theorem written_int (lab : Array Nat) (n : Nat) {vals : Nat → val} {N : Nat}
+    (hv : ∀ p < N, ∃ x, vals p = .Vint x) : ∀ p < N, ∃ x, written lab n vals n p = .Vint x := by
+  intro p hp
+  unfold written
+  split
+  · exact ⟨_, rfl⟩
+  · exact hv p hp
 
 theorem invPerm_small (lab : Array Nat) (n : Nat) (hsz : lab.size = n) :
     ∀ p < n, (invPerm lab)[p]! < n := by

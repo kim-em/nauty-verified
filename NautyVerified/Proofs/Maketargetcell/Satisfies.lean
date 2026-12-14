@@ -364,7 +364,8 @@ def maketargetcellSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.
         z = Block.nvCellsArg) ∧
       (0 < capP' → 0 < capS' → bP' ≠ bS') ∧ (0 < capP' → 0 < capB' → bP' ≠ bB') ∧
       (0 < capS' → 0 < capB' → bS' ≠ bB') ∧
-      (∀ z ∈ [bt, bz, bc], Keep m m' z) ∧ Refine.CellsOk m'
+      (∀ z ∈ [bt, bz, bc], Keep m m' z) ∧ Refine.CellsOk m' ∧
+      (Alloc.IntsOk m' capP' bP' ∧ Alloc.LongsOk m' capS' bS' ∧ Alloc.IntsOk m' capB' bB')
 
 theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : ptrofs)
     (gw : Nat → Lib.Integers.int64) (grows : Array (VSet n)) (bl : block) (lofs : ptrofs)
@@ -418,7 +419,7 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
         (hout.sep z hz).2.2.2⟩, hout.tz, hout.tc, hout.zc, hpre.n0, hpre.nlt, hpre.M1, hpre.Mlt,
       hpre.nM⟩, ?_⟩
   rintro t v m' ⟨rfl, hT, hZ, hC, ⟨m1, ⟨-, -, capP', bP', capS', bS', capB', bB', hDP, hDS, hDB, hfP,
-    hfS, hfB, hU, hPS', hPB', hSB', hC1⟩, hU15, -⟩, hK⟩
+    hfS, hfB, hU, hPS', hPB', hSB', hC1, iP1, iS1, iB1⟩, hU15, -⟩, hK⟩
   refine ⟨rfl, hT, hZ, hC, capP', bP', capS', bS', capB', bB', ?_⟩
   have nO : ∀ z, z ≠ bt → z ≠ bz → z ≠ bc → ¬ (z = bt ∨ z = bz ∨ z = bc) :=
     fun z h1 h2 h3 h => by rcases h with h | h | h <;> contradiction
@@ -430,6 +431,26 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
       ¬ (b' = bt ∨ b' = bz ∨ b' = bc) := fun b' b cap cap' hf hz hc => by
     refine nO b' (ne_new hf oT.1 (hz bt (.inl rfl)) hc).symm
       (ne_new hf oZ.1 (hz bz (.inr (.inl rfl))) hc).symm (ne_new hf oC.1 (hz bc (.inr (.inr rfl))) hc).symm
+  have hbP := fun hc => nb bP' bP capP capP' hfP (fun z hz => (hout.out z (by
+    rcases hz with h | h | h <;> simp [h])).2.2.2.2.2.2.2.1) hc
+  have hbS := fun hc => nb bS' bS capS capS' hfS (fun z hz => (hout.out z (by
+    rcases hz with h | h | h <;> simp [h])).2.2.2.2.2.2.2.2.1) hc
+  have hbB := fun hc => nb bB' bB capB capB' hfB (fun z hz => (hout.out z (by
+    rcases hz with h | h | h <;> simp [h])).2.2.2.2.2.2.2.2.2) hc
+  have iW : Alloc.IntsOk m' capP' bP' ∧ Alloc.LongsOk m' capS' bS' ∧ Alloc.IntsOk m' capB' bB' := by
+    refine ⟨?_, ?_, ?_⟩
+    · by_cases hc : 0 < capP'
+      · exact iP1.unch hU15 (hbP hc)
+      · obtain rfl : capP' = 0 := by omega
+        exact Alloc.IntsOk.zero _ _
+    · by_cases hc : 0 < capS'
+      · exact iS1.unch hU15 (hbS hc)
+      · obtain rfl : capS' = 0 := by omega
+        exact Alloc.LongsOk.zero _ _
+    · by_cases hc : 0 < capB'
+      · exact iB1.unch hU15 (hbB hc)
+      · obtain rfl : capB' = 0 := by omega
+        exact Alloc.IntsOk.zero _ _
   exact ⟨hDP.keep hU15 (nO _ (Ne.symm oT.2.1) (Ne.symm oZ.2.1) (Ne.symm oC.2.1))
         (nO _ (Ne.symm oT.2.2.1) (Ne.symm oZ.2.2.1) (Ne.symm oC.2.2.1))
         fun hc => Keep.unch hU15 (nb bP' bP capP capP' hfP (fun z hz => (hout.out z (by
@@ -451,6 +472,6 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
         rintro (h | h | h)
         · exact hout.cells _ (.inl rfl) h.symm
         · exact hout.cells _ (.inr (.inl rfl)) h.symm
-        · exact hout.cells _ (.inr (.inr rfl)) h.symm)⟩
+        · exact hout.cells _ (.inr (.inr rfl)) h.symm), iW⟩
 
 end NautyVerified.Proofs.Maketargetcell

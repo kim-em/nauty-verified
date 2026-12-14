@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Dispatch.DenseRep
+import NautyVerified.Proofs.Alloc.WordsPlain
 import NautyVerified.Proofs.Isautom.Satisfies
 import NautyVerified.Proofs.Testcanlab.Satisfies
 import NautyVerified.Proofs.Updatecan.Satisfies
@@ -212,7 +213,7 @@ theorem dense_testcanlab (xi : ExternalCalls) : denseRep.TestcanlabFn xi denseRe
   refine ⟨_, Satisfies.grow (Testcanlab.testcanlab_satisfies bg gofs gw G.g bc cofs cw c bl lofs lab
     bs so sv M cP bP cS bS), ⟨hargs, hg, hcr.graphAt, hl, hls, hlsm, hsurj, hs, dP, dS,
     hc.etables.left, hc.etables.nautilBit, ?_, hd.2.2.1.symm, hd.2.2.2.2.1.symm, hd.2.2.2.2.2.symm, ?_, ?_,
-    hc.M1, hc.Mlt, hc.nM⟩, ?_⟩
+    hc.M1, hc.Mlt, hc.nM, (dense_ints hw dP dS dB).1, (dense_ints hw dP dS dB).2.1⟩, ?_⟩
   · rintro z (rfl | rfl | rfl | rfl)
     all_goals first
       | exact ⟨zg.1, zg.2.1.1, zg.2.1.2.1, zg.2.1.2.2.1, zg.2.1.2.2.2.1, zg.2.2.1, zg.2.2.2.1,
@@ -225,7 +226,8 @@ theorem dense_testcanlab (xi : ExternalCalls) : denseRep.TestcanlabFn xi denseRe
           fun h => zs.2.2.2.2.2 (dense_inUseW dP h), fun h => zs.2.2.2.2.2 (dense_inUseS dS h)⟩
   · exact fun h => ⟨(wP h).2.1, (wP h).2.2.1, (wP h).1.2.2.1, (wP h).1.2.2.2.1, sPS h⟩
   · exact fun h => ⟨(wS h).2.1, (wS h).2.2.1, (wS h).1.1, (wS h).1.2.1⟩
-  rintro t v m' ⟨⟨rfl, hv, harr, hkeep, cP', bP', cS', bS', dP', dS', -, -, rP, rS, hne, hu⟩, hval⟩
+  rintro t v m' ⟨⟨rfl, hv, harr, hkeep, cP', bP', cS', bS', dP', dS', -, -, rP, rS, hne, hu, iP',
+    iS'⟩, hval⟩
   have nB : ∀ z, z = BK ∨ z = BKS ∨ (0 < cB ∧ z = bB) → ¬ (z = bs ∨ z = WPS ∨ z = WP ∨ z = WSS ∨
       z = WS ∨ (0 < cP ∧ z = bP) ∨ (0 < cS ∧ z = bS) ∨ (¬ Mem.valid_block m bP' ∧ z = bP') ∨
       (¬ Mem.valid_block m bS' ∧ z = bS')) := by
@@ -272,7 +274,11 @@ theorem dense_testcanlab (xi : ExternalCalls) : denseRep.TestcanlabFn xi denseRe
       | exact work_ne_cells hw (dense_inUseS dS h) e.symm
       | exact h (by rw [← e]; exact cells_valid hw)
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP rS (.inl ⟨rfl, rfl⟩)
-    (fun _ _ h1 h2 => hne h1) (fresh_r dB) (fresh_r dB) (hw.2.2.unch hu nC)
+    (fun _ _ h1 h2 => hne h1) (fresh_r dB) (fresh_r dB) (hw.2.2.1.unch hu nC) iP' iS'
+    (by
+      by_cases hcB : 0 < cB
+      · exact (dense_ints hw dP dS dB).2.2.unch hu (nB _ (.inr (.inr ⟨hcB, rfl⟩)))
+      · rw [show cB = 0 by omega]; exact Alloc.IntsOk.zero _ _)
   refine ⟨rfl, hv, harr, denseStep hw' hu ?_ hval fun z e _ => e ▸ hkeep⟩
   rintro z (e | e | e | e | e | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩)
   · exact .inl e
@@ -304,7 +310,7 @@ theorem dense_updatecan (xi : ExternalCalls) : denseRep.UpdatecanFn xi denseRep.
   have hd := pw3 hsep.distinct
   refine ⟨_, Satisfies.grow (Updatecan.updatecan_satisfies bg gofs gw G.g bc cofs cw c bl lofs lab
     sr M cP bP), ⟨hargs, hg, hcr, hok, hl, hls, hlsm, hsurj, dP, hc.etables.left,
-    hc.etables.nautilBit, zg.1, zc.1, zl.1, hd.1.symm, hd.2.2, ?_, ?_, hsr, hc.M1, hc.Mlt, hc.nM⟩, ?_⟩
+    hc.etables.nautilBit, zg.1, zc.1, zl.1, hd.1.symm, hd.2.2, ?_, ?_, hsr, hc.M1, hc.Mlt, hc.nM, (dense_ints hw dP dS dB).1⟩, ?_⟩
   · rintro z (rfl | rfl | rfl | rfl)
     · exact ⟨fun e => zc.2.1.1 e.symm, fun e => zl.2.1.1 e.symm, fun e => zg.2.1.1 e.symm⟩
     · exact ⟨fun e => zc.2.1.2.1 e.symm, fun e => zl.2.1.2.1 e.symm, fun e => zg.2.1.2.1 e.symm⟩
@@ -313,7 +319,7 @@ theorem dense_updatecan (xi : ExternalCalls) : denseRep.UpdatecanFn xi denseRep.
   · exact fun h => ⟨fun e => zc.2.2.2.2.2 (dense_inUseW dP h) e.symm,
       fun e => zl.2.2.2.2.2 (dense_inUseW dP h) e.symm, fun e => zg.2.2.2.2.2 (dense_inUseW dP h) e.symm,
       (wP h).2.1, (wP h).2.2.1⟩
-  rintro t v m' ⟨⟨rfl, cw', cP', bP', hg', dP', -, rP, hu, hkeep⟩, hval⟩
+  rintro t v m' ⟨⟨rfl, cw', cP', bP', hg', dP', -, rP, hu, hkeep, iP'⟩, hval⟩
   have vWS : Mem.valid_block m WS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
   have vWSS : Mem.valid_block m WSS := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
   have vBK : Mem.valid_block m BK := hw.2.1 _ (by simp [denseGlobs, denseWGlobs])
@@ -326,23 +332,33 @@ theorem dense_updatecan (xi : ExternalCalls) : denseRep.UpdatecanFn xi denseRep.
     · exact h3 e
     · exact h4 h e
     · exact h (e ▸ hz)
+  have nS := fun hs => nU _ (Alloc.Malloced.valid (dS.mal hs))
+      (fun e => zc.2.2.2.2.2 (dense_inUseS dS hs) e.symm) (wS hs).1.2.1 (wS hs).1.1
+      fun h e => sPS h hs e.symm
+  have nB := fun hs => nU _ (Alloc.Malloced.valid (dB.mal hs))
+      (fun e => zc.2.2.2.2.2 (dense_inUseB dB hs) e.symm) (wB hs).1.2.1 (wB hs).1.1
+      fun h e => sPB h hs e.symm
   have dS' := dS.keep hu (nU _ vWS (fun e => zc.2.1.2.2.1 e.symm) (by decide) (by decide)
       fun h e => (wP h).1.2.2.1 e.symm)
     (nU _ vWSS (fun e => zc.2.1.2.2.2.1 e.symm) (by decide) (by decide) fun h e => (wP h).1.2.2.2.1 e.symm)
-    fun hs => Keep.unch hu (nU _ (Alloc.Malloced.valid (dS.mal hs))
-      (fun e => zc.2.2.2.2.2 (dense_inUseS dS hs) e.symm) (wS hs).1.2.1 (wS hs).1.1
-      fun h e => sPS h hs e.symm)
+    fun hs => Keep.unch hu (nS hs)
   have dB' := dB.keep hu (nU _ vBK (fun e => zc.2.1.2.2.2.2.1 e.symm) (by decide) (by decide)
       fun h e => (wP h).1.2.2.2.2.1 e.symm)
     (nU _ vBKS (fun e => zc.2.1.2.2.2.2.2.1 e.symm) (by decide) (by decide)
       fun h e => (wP h).1.2.2.2.2.2.1 e.symm)
-    fun hs => Keep.unch hu (nU _ (Alloc.Malloced.valid (dB.mal hs))
-      (fun e => zc.2.2.2.2.2 (dense_inUseB dB hs) e.symm) (wB hs).1.2.1 (wB hs).1.1
-      fun h e => sPB h hs e.symm)
+    fun hs => Keep.unch hu (nB hs)
+  have iS' : Alloc.LongsOk m' cS bS := by
+    by_cases hs : 0 < cS
+    · exact (dense_ints hw dP dS dB).2.1.unch hu (nS hs)
+    · rw [show cS = 0 by omega]; exact Alloc.LongsOk.zero _ _
+  have iB' : Alloc.IntsOk m' cB bB := by
+    by_cases hs : 0 < cB
+    · exact (dense_ints hw dP dS dB).2.2.unch hu (nB hs)
+    · rw [show cB = 0 by omega]; exact Alloc.IntsOk.zero _ _
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP (.inl ⟨rfl, rfl⟩) (.inl ⟨rfl, rfl⟩)
-    (fresh_r dS) (fresh_r dB) (fresh_l dS) (hw.2.2.unch hu (nU _ (cells_valid hw)
+    (fresh_r dS) (fresh_r dB) (fresh_l dS) (hw.2.2.1.unch hu (nU _ (cells_valid hw)
       (sep_cells hsep (z := bc) (by simp)).symm (by decide) (by decide)
-      fun h e => work_ne_cells hw (dense_inUseW dP h) e.symm))
+      fun h e => work_ne_cells hw (dense_inUseW dP h) e.symm)) iP' iS' iB'
   refine ⟨rfl, ⟨cw', hg'.arr, hg'.rep⟩, (Spec.updatecan_size _ _ _ _).trans hok,
     denseStep hw' hu ?_ hval fun z e _ => (by simpa using e : z = bc) ▸ hkeep⟩
   rintro z (e | e | e | ⟨h, e⟩ | ⟨h, e⟩)
@@ -367,10 +383,12 @@ theorem dense_step3 {m m' : mem} {out : block → Prop} (hw : denseRep.Work m)
     (fSB : 0 < cS' → 0 < cB' → bS' ≠ bB')
     {W : block → Prop} (hu : Unch m m' W)
     (hW : ∀ z, W z → out z ∨ Alloc.dyn3Set m cP bP cS bS cB bB z ∨ z = Block.nvCellsArg)
-    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z) (hc' : Refine.CellsOk m') :
+    (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z)
+    (hc' : Refine.CellsOk m' ∧ Alloc.IntsOk m' cP' bP' ∧ Alloc.LongsOk m' cS' bS' ∧
+      Alloc.IntsOk m' cB' bB') :
     denseRep.Step m m' out := by
   have hw' := denseWork_next hw hval dP dS dB dP' dS' dB' rP rS rB (fun _ _ => fPS)
-    (fun _ _ => fPB) (fun _ _ => fSB) hc'
+    (fun _ _ => fPB) (fun _ _ => fSB) hc'.1 hc'.2.1 hc'.2.2.1 hc'.2.2.2
   refine denseStep hw' hu (fun z hz => ?_) hval hk
   rcases hW z hz with h | h | h
   · exact .inl h
@@ -439,11 +457,12 @@ theorem dense_targetcell (xi : ExternalCalls) : denseRep.TargetcellFn xi denseRe
   refine ⟨_, Satisfies.grow (Targetcell.targetcell_satisfies bg gofs gw G.g bl lofs lab bp pofs ptn
     level tcLevel dg hint M cP bP cS bS cB bB),
     ⟨hargs, ⟨hg, hl, hlsm, hp, hps, hpsm, hpl, hlev, dP, dS, dB, hc.tables.1,
-      fun z h => hz z (by rcases h with rfl | rfl | rfl <;> simp), sP, sS, sB, hw.2.2,
+      fun z h => hz z (by rcases h with rfl | rfl | rfl <;> simp), sP, sS, sB, hw.2.2.1,
       fun z h => sep_cells hsep (by rcases h with rfl | rfl | rfl <;> simp), d3.1, d3.2.1, d3.2.2,
       fun h => work_ne_cells hw (dense_inUseW dP h), fun h => work_ne_cells hw (dense_inUseS dS h),
       fun h => work_ne_cells hw (dense_inUseB dB h), hc.n0, hc.nlt, hc.M1,
-      hc.Mlt, hc.nM⟩, hh, hh0, htc⟩, ?_⟩
+      hc.Mlt, hc.nM, (dense_ints hw dP dS dB).1, (dense_ints hw dP dS dB).2.1,
+      (dense_ints hw dP dS dB).2.2⟩, hh, hh0, htc⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, hv, cP', bP', cS', bS', cB', bB', dP', dS', dB', rP, rS, rB, hu, fPS, fPB,
     fSB, hc'⟩, hval⟩
   exact ⟨rfl, hv, dense_step3 hw hval dP dS dB dP' dS' dB' rP rS rB fPS fPB fSB hu
@@ -487,6 +506,9 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
   obtain ⟨bS', dS', eS⟩ := slotBlk dS (dense_inUseS dS) Block.naugraphDnworkSz
   obtain ⟨bB', dB', eB⟩ := slotBlk dB (dense_inUseB dB) Block.nautyBit
   have G0 := of_decide_eq_true refineGlobs_dec
+  have iW : Alloc.IntsOk m cP bP' := (hw.2.2.2.1.at dP')
+  have iS : Alloc.LongsOk m cS bS' := (hw.2.2.2.2.1.at dS')
+  have iB : Alloc.IntsOk m cB bB' := (hw.2.2.2.2.2.at dB')
   -- the stand-ins and the blocks in use, against the arguments and the globals
   have argNe : ∀ z ∈ [bg, bl, bp, bn, bc, ba, bk], ∀ {c b b' d}, SlotBlk m c b b' d →
       (d = Block.naugraphDnwork ∨ d = Block.naugraphDnworkSz ∨ d = Block.nautyBit) → z ≠ b' := by
@@ -581,10 +603,11 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
   have hvA : ∀ z ∈ [bg, bl, bp, bn, bc, ba, bk], Mem.valid_block m z := hsep.valid
   refine ⟨_, Satisfies.grow (hsat L rfl G lab ptn active numcells aw),
     ⟨hargs, ⟨hd, hc.n0, hc.nM, hc.M1, hc.Mlt, hlev, hc.nlt'⟩,
-      ⟨hg, hl, hp, hnc, ha, har, hcnt, dP', dS', dB', hc.tables.1, hc.tables.2, hc.etables.left⟩,
-      hk, hvA, hok, hps, hncl, hw.2.2⟩, ?_⟩
+      ⟨hg, hl, hp, hnc, ha, har, let ⟨v, h⟩ := hcnt; ⟨_, h⟩, dP', dS', dB', hc.tables.1, hc.tables.2,
+        hc.etables.left⟩,
+      hk, hvA, hok, hps, hncl, hw.2.2.1, iW, iS, iB, hcnt⟩, ?_⟩
   rintro t v m' ⟨⟨rfl, cW₁, bW₁, cS₁, bS₁, cB₁, bB₁, aw', hm', hk', -, -, rW, rS, rB, nWS, nWB, nSB, hu,
-    hkeep⟩, hval⟩
+    hkeep, iW₁, iS₁, iB₁, hcnt'⟩, hval⟩
   -- the relations to the pairs before, through the stand-ins
   have rel : ∀ {bp bs : block} {k c c' : Nat} {b b' b'' d : block}, DynAt m bp bs k c b →
       SlotBlk m c b b' d → ((c' = c ∧ b'' = b') ∨ ¬ Mem.valid_block m b'') →
@@ -640,9 +663,9 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
       · rw [e2] at e; exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, e⟩))))))))
       · omega
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))
-  refine ⟨rfl, hm'.lab, hm'.ptn, hm'.nc, hm'.cnt, ⟨aw', hm'.act, hm'.actRep⟩, hk',
+  refine ⟨rfl, hm'.lab, hm'.ptn, hm'.nc, hcnt', ⟨aw', hm'.act, hm'.actRep⟩, hk',
     dense_step3 hw hval dP dS dB dW₃ dS₃ dB₃ rW₃ rS₃ rB₃ nPS nPB nSB' hu ?_ ?_
-      (hw.2.2.keep (hkeep _ (by simp)))⟩
+      ⟨hw.2.2.1.keep (hkeep _ (by simp)), iW₁.reblock eW₃, iS₁.reblock eS₃, iB₁.reblock eB₃⟩⟩
   · rintro z ((e | e | e | e | e) | e | h | e)
     · subst e; exact .inl (by simp)
     · subst e; exact .inl (by simp)

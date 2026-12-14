@@ -870,7 +870,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       orbits := horb9.unch F9 (by nb)
       active := let ⟨aw, ha, hr⟩ := hact7; ⟨aw, ha.unch F7 (by nb), hr⟩
       fixedpts := ⟨fun _ => lr 0, hfw10.unch F10 (by nb), Set.setRep_zero hnM⟩
-      workperm := ⟨_, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
+      workperm := ⟨fun _ => ir 0, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
       firstlab := ((arr_of_dyn d4 z4 c4p .Mint32 rfl rfl _ rfl n c4).unch F4 (by nb)).congr
         fun i hi => by simp only [ints, st0, SearchInf.initialC, initial]; rw [hrep hi]; rfl
       canonlab := ((arr_of_dyn d5 z5 c5p .Mint32 rfl rfl _ rfl n c5).unch F4 (by nb)).congr
@@ -923,7 +923,9 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0)⟩,
-      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb)⟩
+      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb),
+      ⟨⟨0, _, hw1, Alloc.IntsOk.zero _ _⟩, ⟨0, _, hw2, Alloc.LongsOk.zero _ _⟩,
+        ⟨0, _, hw3, Alloc.IntsOk.zero _ _⟩⟩⟩
   have htab : Tables m11 := by
     have h0 : Tables m₀ := ⟨hgl.nautyBit, hgl.naugraphBit, hgl.nautilBit, hgl.leftbit, hgl.bytecount⟩
     refine (h0.unch U01 ?_).unch B6 ?_

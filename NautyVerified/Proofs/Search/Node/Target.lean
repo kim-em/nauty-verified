@@ -128,6 +128,9 @@ theorem wp_nodeTarget {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_e
         · rw [hv']; decide
       plast := by have := hI.ptnLast; omega
       levlt := by omega
+      iP := h.work.ints.1.at dW
+      iS := h.work.ints.2.1.at dS
+      iB := h.work.ints.2.2.at dB
       dP := dW, dS := dS, dB := dB
       bit := h.tables.naugraphBit
       caller := fun z hz => by

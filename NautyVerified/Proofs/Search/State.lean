@@ -245,8 +245,9 @@ structure Arrays {n : Nat} (m : mem) (S : SLoc) (ctx : Ctx n) (st : Search n) : 
   fixedpts : ∃ fw, ArrayAt m .Mint64 S.bF 0 (longs fw) S.M ∧
     SetRep (fun w => bv64 (fw w)) S.M st.fixedpts
   /-- `workperm` is scratch: `doref` passes it to `refine` as the count array,
-  and every reader refills it first, so its contents are not related to `st`. -/
-  workperm : ∃ v, ArrayAt m .Mint32 S.bWP 0 v n
+  and every reader refills it first, so its contents are not related to `st`;
+  it holds `int`s. -/
+  workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 S.bWP 0 (fun i => .Vint (v i)) n
   firstlab : ArrayAt m .Mint32 S.bFL 0 (ints st.firstlab) n
   canonlab : ArrayAt m .Mint32 S.bCL 0 (ints st.canonlab) n
   firstcode : ArrayAt m .Mint16signed S.bFC 0 (shorts st.firstcode) (n + 2)
@@ -272,6 +273,9 @@ structure WorkAt (n : Nat) (m : mem) (S : SLoc) (fixedBlocks : List block) : Pro
     (0 < capN → 0 < capS → bN ≠ bS) ∧ (0 < capN → 0 < capB → bN ≠ bB)
   /-- `refine`'s argument struct `nv_cells_arg` is writable. -/
   cells : Refine.CellsOk m
+  /-- naugraph.c's `workperm` and `bucket` hold `int`s, `workset` `long`s, up to
+  their capacities. -/
+  ints : Dispatch.DenseInts m
 
 /-- The target-cell list from `tcnode0`: node `i` (a `tcnode`, `next` at 0 and
 `tcellptr` at 8) owns the `M`-word target cell of level `i + 1`. Both blocks
@@ -519,7 +523,7 @@ structure ArraysG {n : Nat} (m : mem) (S : SLoc) (gl : D.GLoc) (cl : D.CLoc) (G 
     SetRep (fun w => bv64 (aw w)) S.M st.active
   fixedpts : ∃ fw, ArrayAt m .Mint64 S.bF 0 (longs fw) S.M ∧
     SetRep (fun w => bv64 (fw w)) S.M st.fixedpts
-  workperm : ∃ v, ArrayAt m .Mint32 S.bWP 0 v n
+  workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 S.bWP 0 (fun i => .Vint (v i)) n
   firstlab : ArrayAt m .Mint32 S.bFL 0 (ints st.firstlab) n
   canonlab : ArrayAt m .Mint32 S.bCL 0 (ints st.canonlab) n
   firstcode : ArrayAt m .Mint16signed S.bFC 0 (shorts st.firstcode) (n + 2)
@@ -789,7 +793,7 @@ theorem WorkAt.toG {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkAt n
     · obtain ⟨rfl, h1⟩ := dyn_eq dW d hc; exact nW h1
     · obtain ⟨rfl, h1⟩ := dyn_eq dS d hc; exact nS h1
     · obtain ⟨rfl, h1⟩ := dyn_eq dB d hc; exact nB h1
-  refine ⟨⟨⟨fun p hp => ?_, fun z hz hzL => notL z hz (hL z hzL), ?_⟩, hv, h.cells⟩,
+  refine ⟨⟨⟨fun p hp => ?_, fun z hz hzL => notL z hz (hL z hzL), ?_⟩, hv, h.cells, h.ints⟩,
     ⟨cN, bN, dN, nN, fun hc hu => ?_⟩, fun z hz => notL z hz⟩
   · simp only [denseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl
@@ -814,7 +818,7 @@ theorem WorkAt.toG {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkAt n
 
 theorem WorkG.dense {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkG denseRep m L) :
     WorkAt n m S L := by
-  obtain ⟨⟨hs, -, hcells⟩, ⟨cN, bN, dN, nN, uN⟩, hn⟩ := h
+  obtain ⟨⟨hs, -, hcells, hints⟩, ⟨cN, bN, dN, nN, uN⟩, hn⟩ := h
   obtain ⟨cW, bW, dW⟩ := hs.dyn (Block.naugraphWorkperm, Block.naugraphWorkpermSz, 4)
     (by simp [denseSlots])
   obtain ⟨cS, bS, dS⟩ := hs.dyn (Block.naugraphWorkset, Block.naugraphWorksetSz, 8)
@@ -835,7 +839,7 @@ theorem WorkG.dense {n : Nat} {m : mem} {S : SLoc} {L : List block} (h : WorkG d
     fun h1 h2 => sep (by simp [denseSlots]) (by simp [denseSlots]) (by decide) h1 h2 dW dB,
     fun h1 h2 => sep (by simp [denseSlots]) (by simp [denseSlots]) (by decide) h1 h2 dS dB,
     fun h1 h2 e => uN h1 (e ▸ uW h2), fun h1 h2 e => uN h1 (e ▸ uS h2),
-    fun h1 h2 e => uN h1 (e ▸ uB h2)⟩, hcells⟩
+    fun h1 h2 e => uN h1 (e ▸ uB h2)⟩, hcells, hints⟩
 
 /-- `SInv` as `SInvG` for dense nauty's operations. -/
 theorem SInv.toG {n : Nat} {ctx : Ctx n} {st : Search n} (h : SInv st) : SInvG denseOps ctx st :=

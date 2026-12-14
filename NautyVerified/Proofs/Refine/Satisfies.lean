@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Refine.Finish
 import NautyVerified.Proofs.Alloc.Dyn3
+import NautyVerified.Proofs.Alloc.Dyn3W
 import NautyVerified.Proofs.Refine.Zero
 import NautyVerified.Proofs.Refine.LinkLoop
 import NautyVerified.Proofs.Refine.Upd
@@ -61,7 +62,10 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧
     (∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Mem.valid_block m z) ∧
     StOk n L.level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
-    numcells ≤ n ∧ CellsOk m
+    numcells ≤ n ∧ CellsOk m ∧
+    -- the work arrays hold plain `int`s / `long`s up to their capacities, `count` `int`s
+    (Alloc.IntsOk m L.capW L.bW ∧ Alloc.LongsOk m L.capS L.bS ∧ Alloc.IntsOk m L.capB L.bB ∧
+      ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)
   post _ m t _ m' := t = E0 ∧ ∃ capW bW capS bS capB bB aw',
     Mem m' (L.withWork capW bW capS bS capB bB) ctx
       (refine ctx L.level lab ptn active numcells) aw' ∧
@@ -74,7 +78,10 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     bW ≠ bS ∧ bW ≠ bB ∧ bS ≠ bB ∧
     Unch m m' (fun z => (z = L.bl ∨ z = L.bp ∨ z = L.bn ∨ z = L.bc ∨ z = L.ba) ∨ z = L.bk ∨
       dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z ∨ z = Block.nvCellsArg) ∧
-    ∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, Block.nvCellsArg], Keep m m' z
+    (∀ z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk, Block.nvCellsArg], Keep m m' z) ∧
+    -- the work arrays hold plain `int`s / `long`s up to their capacities, `count` `int`s
+    (Alloc.IntsOk m' capW bW ∧ Alloc.LongsOk m' capS bS ∧ Alloc.IntsOk m' capB bB ∧
+      ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)
 
 /-- The temporaries on entry. -/
 def entryTemps (L : Loc) (n : Nat) : temp_env :=

@@ -80,6 +80,11 @@ theorem nontrivialCell_ptn_out {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet 
     rw [this]
     exact windowScan_ptn_out level c e _ hj _ _ _ _
 
+/-- The work arrays up to their capacities (`WorkT`) and `count`'s first `n` entries hold
+`int`s: `refine1`'s passes keep this. -/
+def WorkC (n : Nat) (L : Loc) (m : mem) : Prop :=
+  WorkT L m ∧ ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n
+
 structure PassInvN {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (ws : VSet n) (Sp : temp_env → mem → Prop) (R : RefineSt n) (p : Nat)
     (stc : RefineSt n) : Prop where
@@ -97,6 +102,8 @@ structure PassInvN {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n
   hint : stc.hint < n
   maxpos : stc.maxpos < n
   code : stc.longcode < 2 ^ 62
+  -- frame: the work arrays and `count` hold `int`s / `long`s
+  work : WorkC n L m
 
 theorem notCellW_bS {L : Loc} (d : WDist L) : ¬ cellW L L.bS := by
   rintro (h | h | h | h | h | h | h)
@@ -123,7 +130,10 @@ def CellPass (xi : ExternalCalls) (f : function) (cn : statement) (T : List Comm
     (∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
       Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
-      (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
+      (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB ∧
+        ((∀ j, ∃ i, bv0 j = .Vint i) → ∀ j, ∃ i, bv j = .Vint i)) →
+      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW ∧
+        ((∀ j, ∃ i, wv0 j = .Vint i) → ∀ j, ∃ i, wv j = .Vint i)) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
       ArrayAt m' .Mint32 L.bc L.cb
         (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
@@ -219,15 +229,18 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
         have hlt : c < en := by omega
         have hf := CFrame.of hok hm hP.ok
         have hSp1 : Sp le1 m' := hSo.temps hP.sp fun z hz => ho1 z fun h => hz (h ▸ by simp)
-        obtain ⟨bv0, hbv0⟩ := malloced_array (hm.dB.mal (by have := hok.capB; omega)) .Mint32 4
-          rfl rfl L.capB (Nat.le_refl _)
-        obtain ⟨wv0, hwv0⟩ := malloced_array (hm.dW.mal (by have := hok.capW; have := hok.n0; omega))
-          .Mint32 4 rfl rfl L.capW (Nat.le_refl _)
+        obtain ⟨⟨⟨wv0, hwv0⟩, hS0, ⟨bv0, hbv0⟩⟩, cv0, hcv0⟩ := hP.work
         have hb0 : SBound n stc stc c c := ⟨rfl, hP.ok.ptnSize, hP.small, hP.code, hP.hint, hP.maxpos,
           by omega⟩
-        obtain ⟨cv0, hcv0⟩ := hm.cnt
         refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 hcv0 ?_
-        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 _ g2
+        intro le2 m2 aw2 hm2 ht2 hco2 ⟨bv2, hbv2, hbI2⟩ ⟨wv2, hwv2, hwI2⟩ hu2 hk2 hc2 g2
+        have hcI2 : IntArr (cntVals (countsOf ctx stc.lab ws c en) c (en - c)
+            fun i => .Vint (cv0 i)) := fun j => by
+          unfold cntVals
+          split
+          · exact ⟨_, rfl⟩
+          · exact ⟨_, rfl⟩
+        obtain ⟨cv2, hcv2, -⟩ := hcI2.arr hc2
         have hJ : J (n - c) E0 empty_env le2 m2 := by
           refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
             { mem := ⟨aw2, hm2⟩
@@ -246,7 +259,10 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
               nc := by have := hco2.nc; have := hP.nc; omega
               hint := hco2.hint
               maxpos := hco2.maxpos
-              code := hco2.code }⟩
+              code := hco2.code
+              work := ⟨⟨Alloc.IntsOk.of_vals hwv2 fun i _ => hwI2 (fun j => ⟨_, rfl⟩) i,
+                hS0.unch hu2 (notCellW_bS d),
+                Alloc.IntsOk.of_vals hbv2 fun i _ => hbI2 (fun j => ⟨_, rfl⟩) i⟩, cv2, hcv2⟩ }⟩
           rw [g2 _ hcT.1]; exact hcell2
         exact ⟨hJ, hJ⟩
     · rw [ite_eq_right (by simpa using hcn)]
@@ -281,7 +297,8 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
     (hQ : ∀ le' m' w', ArrayAt m' .Mint64 L.bS 0 (longs w') L.M →
       SetRep (fun w => bv64 (w' w)) L.M (worksetOf n lab split1 split2) →
       Unch m m' (· = L.bS) → Alloc.KeepA m m' →
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) → Q.normal E0 empty_env le' m') :
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) →
+      Outside m m' L.bS 0 (8 * L.M) → Q.normal E0 empty_env le' m') :
     Wp xi ge f fillWS Q empty_env le m := by
   have hn := hok.nlt
   have hnM := hok.nM
@@ -294,22 +311,22 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
       ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
       SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 k : VSet n) ∧
       Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) ∧ Outside m m' L.bS 0 (8 * L.M)
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ k w, k < len ∧ v = len - k ∧
       PTree.get dense.id.i le' = some (.Vint (ir (split1 + k : Nat))) ∧
       ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
       SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 (k + 1) : VSet n) ∧
       Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) ∧ Outside m m' L.bS 0 (8 * L.M)
   simp only [fillWS, Set.sk]
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hs1, E0_append]
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := len) ⟨rfl, rfl, 0, w0, Nat.zero_le _, rfl,
     by simp, hwsA, by simpa [wsPre] using hwsR, Unch.refl _ _, Alloc.KeepA.refl _,
-    fun z hz => temps_gso _ _ hz⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho⟩
+    fun z hz => temps_gso _ _ hz, Outside.refl _ _ _ _⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho, hO⟩
     have hs2' : PTree.get dense.id.split2 le' = some (.Vint (ir split2)) := by
       rw [ho _ (by decide)]; exact hs2
     wp_step; wp_step; wp_step
@@ -321,7 +338,7 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
     · rw [ite_eq_right (by simp; omega)]
       apply wp_break
       subst hkl
-      refine hQ le' m' w hwk ?_ hu hkp ho
+      refine hQ le' m' w hwk ?_ hu hkp ho hO
       have : (wsPre lab split1 (split2 + 1 - split1) : VSet n) = worksetOf n lab split1 split2 := rfl
       rw [← this]; exact hrk
     · rw [ite_eq_left (by simp; omega)]
@@ -336,17 +353,17 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
           some (.Vptr L.bS Ptrofs.zero) := by rw [hu.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp
       refine Set.wp_addElementG rfl find_naugraphWorkset hwsp' (by exact hwk) (by omega) hle rfl
         (by omega) (by omega) rfl find_naugraphBit (hbit.unch hu (Ne.symm d.bS_g6)) ?_
-      intro m1 hw1 hu1 _ hk1
+      intro m1 hw1 hu1 hO1 hk1
       refine ⟨by simp, rfl, k, Set.addW w lab[split1 + k]!, by omega, rfl, hik, hw1, ?_,
-        hu.trans hu1, hkp.trans (Alloc.KeepA.of_keep hu1 hk1), ho⟩
+        hu.trans hu1, hkp.trans (Alloc.KeepA.of_keep hu1 hk1), ho, hO.trans (by simpa using hO1)⟩
       rw [wsPre_succ]
       exact Set.setRep_add hrk hlk
-  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho, hO⟩
     wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hik, typeof, cop, ir_add]
     refine ⟨len - (k + 1), by omega, by simp, rfl, k + 1, w, by omega, rfl, ?_, hwk, hrk, hu, hkp,
-      fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
+      fun z hz => by rw [temps_gso _ _ hz, ho z hz], hO⟩
     rw [temps_gss]; push_cast; rw [Int.add_assoc]
 
 end NautyVerified.Proofs.Refine
