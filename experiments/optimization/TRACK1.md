@@ -2739,6 +2739,34 @@ proof changes.
   allocation fails, or prints nauty's `canong=NULL` message and crashes. With 300 KiB the
   static ELF also gets SIGSEGV (stack growth fails; the stack-limit assumption below).
 
+### Measurements (static G1 vs dynamic guard-p2h; ratios base/candidate, above 1 is faster)
+
+The host was loaded throughout (load average 100-640, against the bar of 80 dense / 60 sparse),
+so the under-load fallback was used: bench.py with 2x rounds (12), one CPU (`--cpu auto`),
+plus a counts.py cycles record (5 rounds). Logs are in `.lake/g1/`: `bench-{dense,sparse}/`,
+`bench-*.log`, `load-*.txt`, `counts-*.{json,log}`, all EXIT 0, with every output matched.
+`wall.py` there computes the totals and geomeans from `cases.csv` (median of 12) and
+`samples.csv` (min of 12).
+
+| | Dense | Sparse |
+| --- | --- | --- |
+| wall, median of 12: total / geomean | 1.013 / 1.058 (5.284 s -> 5.218 s) | **1.031 / 1.128** (2.331 s -> 2.260 s) |
+| wall, min of 12: total / geomean | 1.011 / 1.055 | 1.030 / 1.126 |
+| user cycles (counts.py, 5 rounds) | 0.998 / 1.010 | 1.001 / 1.037 |
+| user instructions | 0.996 / 0.997 | 0.995 / 1.001 |
+| user time | 0.973 / 0.996 | 1.028 / 1.084 |
+
+The bar was at least 1.02x in wall time on one side with no loss beyond noise on the other.
+It is met:
+- Sparse is 1.031 total and 1.128 geomean.
+- Dense is 1.013 total and 1.058 geomean.
+- Cycles are flat on both sides, as expected: the saving is in process start-up (ld.so
+  relocation and libc initialisation), which is mostly kernel and page-fault time. It shows
+  most on small instances, hence the geomeans.
+- About 0.5% more user instructions: the runtime's memset and memcpy are plain loops, where
+  glibc uses vector code.
+- Dense user time of 0.973 is not matched by its cycles (0.998), so it is load noise.
+
 ### What replaces glibc in the trusted base
 
 The static ELF trusts, instead of glibc, `io_stdio.c`, the dynamic loader and the crt files,
