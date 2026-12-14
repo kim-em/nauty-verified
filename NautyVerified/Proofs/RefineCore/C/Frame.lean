@@ -431,3 +431,104 @@ theorem wp_addElementGA {g bitId : Common.AST.ident} {a : expr} {f : function} {
       (hcv.mono (by omega) (by rw [show csize .Mint64 = 8 from rfl]; omega)))
 
 end NautyVerified.Proofs.Set
+
+namespace NautyVerified.Proofs.Refine
+
+open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Common.Globalenvs
+open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lean.Common.Events
+open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST CompCert4Lean.Common.Memdata
+open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
+open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
+open NautyVerified.Source NautyVerified.Proofs NautyVerified.Proofs.Alloc
+open NautyVerified.Proofs.Set (longs)
+open NautyVerified.Hybrid.Footprint (AgreesB InWritten PlainV)
+open Hex.GraphIso.Nauty
+
+variable {xi : ExternalCalls}
+
+/-- `wp_fillWS` with the byte-level frame. -/
+theorem wp_fillWSA {f : function} {Q : Post} {le : temp_env} {m m₀ : mem}
+    {ls : List Hybrid.Footprint.Loc} {n : Nat} {L : Loc} {lab : Array Nat}
+    {split1 split2 : Nat} {w0 : Nat → Lib.Integers.int64}
+    (hok : Ok n L) (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1)))
+    (hs2 : PTree.get dense.id.split2 le = some (.Vint (ir split2)))
+    (hlabp : PTree.get dense.id.lab le = some (.Vptr L.bl L.lofs))
+    (hlarr : ArrayAt m .Mint32 L.bl L.lb (ints lab) n) (hlabs : ∀ i < n, lab[i]! < n)
+    (h12 : split1 ≤ split2) (h2n : split2 < n)
+    (hwsA : ArrayAt m .Mint64 L.bS 0 (longs w0) L.M)
+    (hwsR : SetRep (fun w => bv64 (w0 w)) L.M (VSet.empty : VSet n))
+    (hwsp : Mem.load .Mint64 m Block.naugraphWorkset (zOfInt 0) = some (.Vptr L.bS Ptrofs.zero))
+    (hbit : Set.BitTable m Block.naugraphBit) (hag : AgreesB m₀ ls m)
+    (hcv : Covers ls L.bS 0 (8 * L.M))
+    (hQ : ∀ le' m' w', ArrayAt m' .Mint64 L.bS 0 (longs w') L.M →
+      SetRep (fun w => bv64 (w' w)) L.M (worksetOf n lab split1 split2) →
+      Unch m m' (· = L.bS) → Alloc.KeepA m m' → AgreesB m₀ ls m' →
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) → Q.normal E0 empty_env le' m') :
+    Wp xi ge f fillWS Q empty_env le m := by
+  have hn := hok.nlt
+  have hnM := hok.nM
+  have hMl := hok.Mlt
+  have d := hok.wd
+  let len := split2 + 1 - split1
+  let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ k w, k ≤ len ∧ v = len - k ∧
+      PTree.get dense.id.i le' = some (.Vint (ir (split1 + k : Nat))) ∧
+      ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
+      SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 k : VSet n) ∧
+      Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧ AgreesB m₀ ls m' ∧
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+  let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = empty_env ∧ ∃ k w, k < len ∧ v = len - k ∧
+      PTree.get dense.id.i le' = some (.Vint (ir (split1 + k : Nat))) ∧
+      ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
+      SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 (k + 1) : VSet n) ∧
+      Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧ AgreesB m₀ ls m' ∧
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+  simp only [fillWS, Set.sk]
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  simp only [Exec.evalExpr, hs1, E0_append]
+  refine wp_loop (I := I) (J := J) ?_ ?_ (n := len) ⟨rfl, rfl, 0, w0, Nat.zero_le _, rfl,
+    by simp, hwsA, by simpa [wsPre] using hwsR, Unch.refl _ _, Alloc.KeepA.refl _, hag,
+    fun z hz => temps_gso _ _ hz⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, hgA, ho⟩
+    have hs2' : PTree.get dense.id.split2 le' = some (.Vint (ir split2)) := by
+      rw [ho _ (by decide)]; exact hs2
+    wp_step; wp_step; wp_step
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hik, hs2', typeof, cop]
+    rw [ir_lt (a := (split2 : Int)) (b := ((split1 + k : Nat) : Int)) ⟨by omega, by omega⟩
+      ⟨by omega, by omega⟩]
+    by_cases hkl : k = len
+    · rw [ite_eq_right (by simp; omega)]
+      apply wp_break
+      subst hkl
+      refine hQ le' m' w hwk ?_ hu hkp hgA ho
+      have : (wsPre lab split1 (split2 + 1 - split1) : VSet n) = worksetOf n lab split1 split2 := rfl
+      rw [← this]; exact hrk
+    · rw [ite_eq_left (by simp; omega)]
+      apply wp_skip
+      have hlarr' := hlarr.unch hu d.bl_bS
+      have hlabp' : PTree.get dense.id.lab le' = some (.Vptr L.bl L.lofs) := by
+        rw [ho _ (by decide)]; exact hlabp
+      have hle := eval_at (ge := ge) (e := empty_env) hlarr' (by omega) dense.id.lab hlabp'
+        (tv dense.id.i) (split1 + k) (by omega) hik rfl
+      have hlk := hlabs (split1 + k) (by omega)
+      have hwsp' : Mem.load .Mint64 m' Block.naugraphWorkset (zOfInt 0) =
+          some (.Vptr L.bS Ptrofs.zero) := by rw [hu.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp
+      refine Set.wp_addElementGA rfl find_naugraphWorkset hwsp' (by exact hwk) (by omega) hle rfl
+        (by omega) (by omega) rfl find_naugraphBit (hbit.unch hu (Ne.symm d.bS_g6)) hgA (by simpa using hcv) ?_
+      intro m1 hw1 hu1 _ hk1 hg1
+      refine ⟨by simp, rfl, k, Set.addW w lab[split1 + k]!, by omega, rfl, hik, hw1, ?_,
+        hu.trans hu1, hkp.trans (Alloc.KeepA.of_keep hu1 hk1), hg1, ho⟩
+      rw [wsPre_succ]
+      exact Set.setRep_add hrk hlk
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, hgA, ho⟩
+    wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hik, typeof, cop, ir_add]
+    refine ⟨len - (k + 1), by omega, by simp, rfl, k + 1, w, by omega, rfl, ?_, hwk, hrk, hu, hkp, hgA,
+      fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
+    rw [temps_gss]; push_cast; rw [Int.add_assoc]
+
+end NautyVerified.Proofs.Refine
