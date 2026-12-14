@@ -1,0 +1,41 @@
+{
+ "dense": [
+  {
+   "label": "track3-iter6",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter6/dense",
+   "build": "opt/track3 @ f998ac27 (receipt 9db5228b): iteration 6 (CT3), t3_refine keeps each cell's end in count[c+1], guarded on cell starts; only t3.s changed from iteration 5; check_trust passed (39110 constants, ~/track3-scratch/logs/check_trust6.log); ELF copied from that worktree's .lake/verified-opt/track3/frames/ef354d36/dense, sha256 checked against experiments/verified-opt/track3/receipt.json @ f998ac27"
+  },
+  {
+   "label": "track3-iter5",
+   "role": "track3-previous",
+   "path": ".lake/verified-opt/track3-iter5/dense",
+   "build": "frame 36 artifact (opt/track3 @ 8456c588)"
+  },
+  {
+   "label": "track2-check26",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check26/external/dense-hybrid",
+   "build": "opt/track2 @ 18eeac48 (artifact commit 2bac2807 on opt/track2-bc): check26, dense bestcell_core in Kraken-proved asm (bc.S); trust check passed (967198 constants, opt-track2-bc .lake/t2-check26.log); copied from opt-track2-bc .lake/t2-check26/external, sha256 checked against experiments/hybrid/SHA256SUMS @ 2bac2807"
+  },
+  {
+   "label": "track2-check25",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check25/external/dense-hybrid",
+   "build": "frame 35 artifact (opt/track2 @ e1564b9b)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  }
+ ],
+ "sparse": []
+}

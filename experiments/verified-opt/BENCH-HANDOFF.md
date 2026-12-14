@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–36 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–37 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -105,11 +105,13 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 - The runner pins every process to one CPU and samples that CPU and the host before and after the run. A selected CPU can turn busy mid-run (59% after, in frame 20). Paired, interleaved rounds absorb most of this, which is why step 4 checks the carried-over ratios.
 - The host rebooted between frames 15 and 16, and the kernel went from 6.12.116 to 6.12.120. Nothing needed lives in /tmp: everything is under `.lake/verified-opt`, and stdout goes to `/dev/shm/nv-bench-*`, which the runner removes. After a reboot, re-hash the ELFs and check that `.lake/verified-opt/inputs` (298 files) and `plot-env` exist.
 
-## Current entrants (after frame 36)
+## Current entrants (after frame 37)
 
 | Side | Label | Path | sha256 | Source |
 |---|---|---|---|---|
-| dense | `track3-iter5` | `.lake/verified-opt/track3-iter5/dense` | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | opt/track3 8456c588 (frame 36; current dense best by geomean) |
+| dense | `track3-iter6` | `.lake/verified-opt/track3-iter6/dense` | `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80` | opt/track3 f998ac27, receipt 9db5228b (frame 37; current dense best by geomean and total) |
+| dense | `track2-check26` | `.lake/verified-opt/track2-check26/external/dense-hybrid` | `75808a14cef8274869313e5ad8b73ef7be225037570a98944a435dce70bcd362` | opt/track2 18eeac48, artifact 2bac2807 on opt/track2-bc (frame 37; bestcell_core in asm) |
+| dense | `track3-iter5` | `.lake/verified-opt/track3-iter5/dense` | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | opt/track3 8456c588 (frame 36) |
 | dense | `track2-check25` | `.lake/verified-opt/track2-check25/external/dense-hybrid` | `6ec76cbb50df5daa0b692114b8ff66d65282d5b60f7e2172e2f5a09a1e4af7ca` | opt/track2 e1564b9b, docs 76fcc21d (frame 35; blk block shim) |
 | dense | `track2-check24` | `.lake/verified-opt/track2-check24/external/dense-hybrid` | `9b09335ff3eb5cf59bba971b0eda0039c24cb9a0794cfd9530d94d7242fa61c2` | opt/track2 fc24d820, docs ca1f0dc0 (frame 33; pre-blk byte shim) |
 | dense | `track3-iter4` | `.lake/verified-opt/track3-iter4/dense` | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | opt/track3 256b5332, TRUST row 820686ed (frame 34; iterations 3 and 4) |
@@ -128,6 +130,7 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | dense | `track3-iter0` | `.lake/verified-opt/track3-iter0/dense` | `f4234e154aca18d2a721b85aa0accaafeb36f5bee3a81bb3e5ad1582cd94d105` | opt/track3 56feb86 (frame 23) |
 | dense | `track4-gcc-generic` | `.lake/verified-opt/track4/dense` | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `track4/build.sh` (reproducible) |
 | dense | `hexgraphiso` | `.lake/build/bin/nvDenseBench` | (see `runs/frame0-dense/run.json`) | samples reused from `runs/frame0-dense` |
+| sparse | `track2-check27a` | `.lake/verified-opt/track2-check27a/sparse-external/sparse-hybrid` | `1297f23964f4f2b29992b8c37c61c1345d52da35f87a53d02254e7c44c59d7ba` | from opt-track2-sg `.lake/t2-check27a/sparse-external/` (copied and hash checked; not yet run; audit not yet cited here) |
 | sparse | `track2-check25` | `.lake/verified-opt/track2-check25/sparse-external/sparse-hybrid` | `a9fede90d41e068e2defd286c87c29696b0b1813f66115e1293a268c2a5b18a1` | opt/track2 e1564b9b, docs 76fcc21d (frame 35; current sparse best; blk block shim) |
 | sparse | `track2-check24` | `.lake/verified-opt/track2-check24/sparse-external/sparse-hybrid` | `ada9f53b8698b289c6dde12585fd2319debde12cd1f4aa768d3c6ef0b378d202` | opt/track2 fc24d820, docs ca1f0dc0 (frame 33; pre-blk byte shim) |
 | sparse | `track1-blk` | `.lake/verified-opt/track1-blk-sparse/sparse` | `2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770` | opt/track1 5a02aae0, guard blk (frame 31; block-shim I/O) |
@@ -142,23 +145,25 @@ The PNGs, GIFs and MP4s are committed. `runs/` holds `run.json`, `samples.csv` a
 | sparse | `hexgraphiso` | `.lake/build/bin/nvSparseExpected` | (see `runs/frame0-sparse/run.json`) | samples reused from `runs/frame0-sparse` |
 
 The latest runs are:
-- dense: `runs/frame36-dense` (track 3 iter 5 and iter 4, check25, track 4; 8 rounds; quiet), `runs/frame36-dense-first` (the same, first attempt), `runs/frame35-dense` (check25, check24, track 3 iter 4, blk, track 4; 10 rounds; re-run, original in `runs/frame35-dense-first`), `runs/frame34-dense` (track 3 iter 4 and iter 2, check24, blk, track 4; 10 rounds; quiet, track 4 13.94 s), `runs/frame33-dense` (check24, check23, track 3 iter 2, blk, track 4; 10 rounds; second attempt, about 0.5% low), `runs/frame33-dense-busy` (first attempt, 1–2% low), `runs/frame32-dense` (track 3 iter 2 and iter 1, check23, blk, track 4; 10 rounds; quiet host), `runs/frame31-dense` (blk, chexit, check23, track 3 iter 1, track 4; 10 rounds), `runs/frame30-dense` (check23, check21, chexit, track 3 iter 1, track 4; 10 rounds), `runs/frame29-dense` (track 3 iter 1 and iter 0, check21, chexit, track 4; 10 rounds; busy host, see the caveat below), `runs/frame28-dense` (chexit, cellend, check21, track 4), `runs/frame27-dense` (cellend, bcrep), `runs/frame25-dense` (check21, check20), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair);
+- dense: `runs/frame37-dense` (track 3 iter 6 and iter 5, check26, check25, blk, track 4; 12 rounds; re-run), `runs/frame37-dense-first` (the same, first attempt; agrees to within 0.006), `runs/frame36-dense` (track 3 iter 5 and iter 4, check25, track 4; 8 rounds; quiet), `runs/frame36-dense-first` (the same, first attempt), `runs/frame35-dense` (check25, check24, track 3 iter 4, blk, track 4; 10 rounds; re-run, original in `runs/frame35-dense-first`), `runs/frame34-dense` (track 3 iter 4 and iter 2, check24, blk, track 4; 10 rounds; quiet, track 4 13.94 s), `runs/frame33-dense` (check24, check23, track 3 iter 2, blk, track 4; 10 rounds; second attempt, about 0.5% low), `runs/frame33-dense-busy` (first attempt, 1–2% low), `runs/frame32-dense` (track 3 iter 2 and iter 1, check23, blk, track 4; 10 rounds; quiet host), `runs/frame31-dense` (blk, chexit, check23, track 3 iter 1, track 4; 10 rounds), `runs/frame30-dense` (check23, check21, chexit, track 3 iter 1, track 4; 10 rounds), `runs/frame29-dense` (track 3 iter 1 and iter 0, check21, chexit, track 4; 10 rounds; busy host, see the caveat below), `runs/frame28-dense` (chexit, cellend, check21, track 4), `runs/frame27-dense` (cellend, bcrep), `runs/frame25-dense` (check21, check20), `runs/frame24-dense` (with check18 and track 3) and `runs/frame22-dense` (with clpair and bcpair);
 - sparse: `runs/frame35-sparse` (check25, check24, blk, track 4; 8 rounds), `runs/frame33-sparse` (check24, check22, blk, track 4; 8 rounds), `runs/frame31-sparse` (blk, chexit, check22, track 4; 8 rounds), `runs/frame28-sparse` (chexit, bcprune, check22, track 4), `runs/frame27-sparse` (bcprune, sgscan) and `runs/frame26-sparse` (check22, check20).
 
-Latest standings against track 4 (geomean, total), dense from frame 36 (blk from frame 35) and sparse from frame 35:
+Latest standings against track 4 (geomean, total), dense from frame 37 and sparse from frame 35:
 
 | Entrant | Dense | Sparse |
 |---|---:|---:|
-| track 3 iter 5 (frame 36) | 1.906×, 2.408× | — |
-| track 2 check25 (frame 35) | 1.808×, 2.449× (frame 36; 1.857× in the frame 35 re-run) | 0.992×, 1.159× |
-| track 3 iter 4 (frame 34) | 1.709×, 2.100× | — |
-| track 1 blk (frame 31) | 1.400×, 1.838× (frame 35 re-run) | 0.901×, 1.039× |
+| track 3 iter 6 (frame 37) | 2.118×, 2.736× | — |
+| track 3 iter 5 (frame 36) | 1.918×, 2.415× | — |
+| track 2 check26 (frame 37) | 1.896×, 2.549× | — |
+| track 2 check25 (frame 35) | 1.845×, 2.458× | 0.992×, 1.159× |
+| track 1 blk (frame 31) | 1.391×, 1.828× | 0.901×, 1.039× |
 
-On dense, track 3 iteration 5 leads track 2 check25 by geomean (1.054×) but not by total (0.983×). On sparse, check25 leads blk by 1.101× by geomean. Tracks 1 and 2 now share the block shim.
+On dense, track 3 iteration 6 leads track 2 check26 by 1.117× by geomean and 1.073× by total, all in one run. On sparse, check25 leads blk by 1.101× by geomean. Tracks 1 and 2 now share the block shim.
 
 Track 1 guard logs print only `candidateCertified`'s axioms. Since frame 27, track 1 guards also write `.lake/guard-TAG-axioms.log`, which holds `#print axioms` for the end-to-end theorems. Cite it for each track 1 frame and grep it for `depends on axioms` and `exit 0`. Frame 27 cites `.lake/axioms-ce.log`, a one-off made before that convention.
 
 Comparability caveats to carry forward:
+- **Frame 37 (lineup):** every dense leader was in one 6-entrant, 12-round run. The carried-over ratios moved 0.008–0.009 against earlier frames (iter 5 1.914–1.918× against 1.906×, blk 1.391× against 1.400×), and the re-run reproduced the shifts, so they are lineup effects. Check25 came out at 1.840–1.845×.
 - **Frames 35–36 (entrant-set dependence):** check25's ratio against track 4 depends on which entrants share the run. It is 1.848× and 1.857× in the original frame-35 run and its re-run (`runs/frame35-dense-first`, `runs/frame35-dense`; check24, track 3 iter 4, blk, 10 rounds). It is 1.800× and 1.808× in both frame-36 attempts (iter 5, iter 4, 8 rounds). Both settings reproduce, so neither is an outlier. Track 3 iter 4 is stable at 1.709–1.717× in both. The cause is unknown; one guess is an order or neighbour effect on the block-I/O binaries. When comparing check25 with another entrant, use ratios from a run that contains both.
 - **Frame 36 (sorry warning):** track 3's check_trust logs carry a `sorry` warning from Kraken's own `Examples/IncrementDMA.lean`, outside the theorem's closure. It is noted in the README.
 - **Frame 33 (I/O differs by track):** track 2 check24 links the pre-blk byte shim (`io_stdio.c` d5d96d88…, as chexit), while track 1 blk links the frame-31 block shim. The dense run's carried-over ratios are 0.3–0.6% low (check23 1.725× against 1.736× in frame 32). The first attempt, `runs/frame33-dense-busy`, was 0.6–1.7% low.
@@ -183,4 +188,6 @@ Comparability caveats to carry forward:
 - **Drafts:** README drafts go in `~/bench-scratch/fNN.md` and are spliced in before `### Corpus`.
 - **PID slip (frame 31):** I repeated the frame-22 mistake once, writing `quiet_cpu.py && nohup bench.py … &`. I found bench.py's PID with `ps -eo pid,ppid,args | grep '[b]ench.py …'`, which showed PPID 1 and no other copy. Keep the two commands separate.
 - **Load waits:** in frames 35–36 the load average reached about 430, and waiting for it to fall below 80 took about 30 minutes. Run the wait loop in the background with a `rc=` line, and poll it with short foreground waits that print only the last line.
+- **No bc:** `bc` is not installed. Compare load averages with `awk` or Python, or the wait loop never breaks (frame 37's first load wait ran to its timeout).
+- **Next (after frame 37):** a sparse frame with check27a, check25, blk, track 4 and the new track 4 sparse ELF if ready. The coordinator will say when track 4 sparse is ready; don't start before that. Cite check27a's audit log from opt-track2-sg.
 - **Context (frame 36 handoff):** the frame-36 agent stopped at about 225k tokens, as asked. The next agent should start fresh from this note. Expected next is track 3 iteration 6 (CT3) as frame 37, dense, against iter 5, check25 and track 4. The frame-37 entrants file has not been written.

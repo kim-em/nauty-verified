@@ -1029,6 +1029,49 @@ Track 3's iteration 5 (T1) is from opt/track3 @ 8456c588. It gives `t3_refine` a
 - **The two attempts agree:** iteration 5 over iteration 4 is 1.115× and 1.147× in both.
 - **The two frames disagree, and both reproduce.** Both attempts here put check25 at 1.800–1.808× against track 4, and at 1.057× against iteration 4. Frame 35 had 1.848× and 1.079×. The shift is broad across families, largest on bliss-ag and circulant-12, while iteration 4 moved only 0.5%. I re-ran frame 35 dense with the same entrants on a quiet host, and it reproduced frame 35: check25 1.857×, 1.081× against iteration 4. So neither run is an outlier. Check25's figure depends on which other entrants share the run: about 1.85× alongside check24, iteration 4 and blk (10 rounds), and about 1.80× alongside iterations 5 and 4 (8 rounds). Iteration 4 is stable at 1.709–1.717× in both sets. The cause is unknown. Within this frame, iteration 5 against check25 is 1.054× by geomean. With check25 at frame 35's level, the gap would be about 2.5% smaller.
 
+### Frame 37 (dense): track 3 iteration 6 and track 2 check26
+
+There are two new dense entrants, both proved. Sparse frame 37 is identical to frame 35. Because check25's ratio against track 4 depends on which entrants share a run (frames 35–36), every current dense leader is in this one run, and all comparisons below are taken within it.
+
+**Track 3 iteration 6 (CT3)** is from opt/track3 @ f998ac27, with the receipt at 9db5228b, an ancestor. `t3_refine` now keeps each cell's end in `count[c+1]`, guarded on cell starts. Of the receipt's sources, only `t3.s` changed from iteration 5 (`734d5aa7…` to `2ec324b6…`).
+- **ELF:** `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80`. It matches `experiments/verified-opt/track3/receipt.json` at f998ac27. I copied it from `.lake/verified-opt/track3/frames/ef354d36/dense` to `.lake/verified-opt/track3-iter6/dense` and checked the hash of the copy.
+- **Audit:** in `~/track3-scratch/logs/check_trust6.log`:
+  - line 125907: `Track3.dense_elf_correct` depends only on [propext, Classical.choice, Quot.sound];
+  - line 125916: the trust check passed on 39110 constants;
+  - lines 125917–125921: the ELF hash from the proof sources, the receipt and the built ELF (all `ef354d36…`), then "track 3 dense trust check passed" and "EXIT 0".
+- **The `sorry` warning outside the theorem:** line 207 is the same warning as in earlier track 3 logs, in Kraken's own `Kraken/X64/Examples/IncrementDMA.lean`. It is outside the theorem's closure, as the axiom line shows.
+- **Worktree:** opt-track3 was clean, at 40ff6cc7, a descendant of f998ac27.
+
+**Track 2 check26** is from opt/track2 @ 18eeac48, a merge of opt/track2-bc, where the artifact commit is 2bac2807. It replaces dense `bestcell_core` with Kraken-proved assembly (`bc.S`). It is the fourth replaced dense routine, and `densenauty_track2` gains a sixth conjunct. The C change since check25 is `c/opt/naugraph.c` (dispatch) and its `csyntax` JSON. The trusted harness is unchanged from check25 (the block shim: `io_stdio.c` `1df37ed2…`, `nv_sys.h` `84ad887f…`, `nv_io.c` `0601b013…`, `zalloc.c` `e7cb4571…` at both e1564b9b and 18eeac48).
+- **ELF:** `75808a14cef8274869313e5ad8b73ef7be225037570a98944a435dce70bcd362`, and `asm.json` `e31b0aaa…`. Both match `experiments/hybrid/SHA256SUMS` at 2bac2807, which still lists check25's sparse ELF (`a9fede90…`), so sparse is unchanged. I copied `.lake/t2-check26/external/` from opt-track2-bc to `.lake/verified-opt/track2-check26/external/` and checked the hashes of the copies.
+- **Objects:** `bc.o` (`2a63396b…`) and `bc.S` (`79376855…`) are new. `cells.o`, `triv.o` and `leaf.o` are byte-identical to check25's. `dense.o` changed (`e7f01f74…`).
+- **Audit:** in opt-track2-bc's `.lake/t2-check26.log`:
+  - lines 235705–235706: `sparsenauty_track2` and `densenauty_track2` depend only on [propext, Classical.choice, Quot.sound];
+  - lines 309590–309615: the audited list of 26 theorems, all [propext, Classical.choice, Quot.sound], including the hybrid `*_track2_shim_calls_ok` and `*_track2_reference_exists` (309607–309608, 309613–309614);
+  - line 309616: the trust check passed on 967198 constants, and the log ends "EXIT 0";
+  - line 202544: 77 dense functions are aligned to 64 bytes.
+  The log has no occurrence of `sorry`.
+- **Worktree:** opt-track2-bc (branch opt/track2-bc, HEAD 18eeac48) has 41 uncommitted modified Lean files, last touched 00:56–00:59. That is after the ELFs (23:54) and the log (00:34), so they do not affect this artifact.
+
+**Run.** [runs/frame37-dense](runs/frame37-dense) has 6 entrants and 12 rounds; it is the second attempt. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 3 iter 5 (geomean, total) | vs track 2 check26 (geomean, total) | vs track 2 check25 (geomean, total) |
+|---|---:|---:|---:|---:|---:|
+| track 3 iter 6 | 5.25 s | 2.118×, 2.736× | 1.104×, 1.133× | 1.117×, 1.073× | 1.148×, 1.113× |
+| track 3 iter 5 (frame 36) | 5.95 s | 1.918×, 2.415× | 1 | 1.012×, 0.947× | 1.040×, 0.983× |
+| track 2 check26 | 5.63 s | 1.896×, 2.549× | 0.988×, 1.056× | 1 | 1.028×, 1.037× |
+| track 2 check25 (frame 35) | 5.85 s | 1.845×, 2.458× | 0.962×, 1.018× | 0.973×, 0.964× | 1 |
+| track 1 blk (frame 31) | 7.86 s | 1.391×, 1.828× | 0.725×, 0.757× | 0.734×, 0.717× | 0.754×, 0.744× |
+| track 4 | 14.37 s | 1 | — | — | — |
+
+- **Against the leads' estimates:** from cycle counts, the track 3 lead had estimated 1.133 and 1.120 for iteration 6 over iteration 5. The measured values are 1.104× by geomean and 1.133× by total. The track 2 lead had estimated 1.039 and 1.030 for check26 over check25, and the measured values are 1.028× and 1.037×.
+- **Standings:** track 3 iteration 6 leads on dense by both measures. It beats check26 by 1.117× by geomean and 1.073× by total, the first time a track 3 entrant has led track 2 by total. Check26 and iteration 5 are level: iteration 5 leads by 1.012× by geomean, and check26 leads by 1.056× by total. Against track 1 blk, iteration 6 is 1.523× by geomean.
+
+**Host load, and the carried-over ratios.**
+- **First attempt:** kept as [runs/frame37-dense-first](runs/frame37-dense-first). Before it I waited about 45 minutes for the load average to fall from about 200 (`.lake/verified-opt/wait-frame37-load.log`). CPU 44 was 0.5% busy before and 17% after, the load average went from 75 to 80, and track 4's total was 14.27 s. The carried-over ratios moved by 0.008–0.009: iteration 5 was 1.914× against track 4 (1.906× in frame 36), and blk 1.391× (1.400× in frame 35). That is outside the usual 0.005 tolerance, so I re-ran with the same entrants.
+- **Second attempt:** CPU 128 was 6% busy before and 4% after, the load average stayed at 85, and track 4's total was 14.37 s. It reproduces the first attempt to within 0.006 on every ratio: iteration 6 against iteration 5 is 1.104× (1.108×), and check26 against check25 is 1.028× (1.027×). It also reproduces the shifts in the carried-over ratios (iteration 5 1.918×, blk 1.391×). So, as in frames 35–36, they look like an effect of the lineup, not of load.
+- **check25 against track 4** is 1.840× and 1.845× here, between its frame-36 setting (1.80×) and its frame-35 setting (1.85×). All comparisons in the table are within one run, so they don't depend on this.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

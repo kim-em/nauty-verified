@@ -1,0 +1,93 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 12,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 128,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "128": 0.0603
+    },
+    "host_mean": 0.4303,
+    "loadavg": [
+      84.67,
+      77.12,
+      117.28
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "128": 0.0398
+    },
+    "host_mean": 0.3295,
+    "loadavg": [
+      84.88,
+      84.17,
+      103.54
+    ]
+  },
+  "started": "2026-12-14T02:02:08Z",
+  "seconds": 551.2,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "a87805f492779c12747b824ffa918b12a7bdfc7f",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track3-iter6",
+      "role": "track3",
+      "path": ".lake/verified-opt/track3-iter6/dense",
+      "build": "opt/track3 @ f998ac27 (receipt 9db5228b): iteration 6 (CT3), t3_refine keeps each cell's end in count[c+1], guarded on cell starts; only t3.s changed from iteration 5; check_trust passed (39110 constants, ~/track3-scratch/logs/check_trust6.log); ELF copied from that worktree's .lake/verified-opt/track3/frames/ef354d36/dense, sha256 checked against experiments/verified-opt/track3/receipt.json @ f998ac27",
+      "sha256": "ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80"
+    },
+    {
+      "label": "track3-iter5",
+      "role": "track3-previous",
+      "path": ".lake/verified-opt/track3-iter5/dense",
+      "build": "frame 36 artifact (opt/track3 @ 8456c588)",
+      "sha256": "8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198"
+    },
+    {
+      "label": "track2-check26",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check26/external/dense-hybrid",
+      "build": "opt/track2 @ 18eeac48 (artifact commit 2bac2807 on opt/track2-bc): check26, dense bestcell_core in Kraken-proved asm (bc.S); trust check passed (967198 constants, opt-track2-bc .lake/t2-check26.log); copied from opt-track2-bc .lake/t2-check26/external, sha256 checked against experiments/hybrid/SHA256SUMS @ 2bac2807",
+      "sha256": "75808a14cef8274869313e5ad8b73ef7be225037570a98944a435dce70bcd362"
+    },
+    {
+      "label": "track2-check25",
+      "role": "track2-previous",
+      "path": ".lake/verified-opt/track2-check25/external/dense-hybrid",
+      "build": "frame 35 artifact (opt/track2 @ e1564b9b)",
+      "sha256": "6ec76cbb50df5daa0b692114b8ff66d65282d5b60f7e2172e2f5a09a1e4af7ca"
+    },
+    {
+      "label": "track1-blk",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-blk-dense/dense",
+      "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)",
+      "sha256": "8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140"
+    },
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    }
+  ],
+  "failure": null
+}

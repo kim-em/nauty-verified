@@ -240,6 +240,15 @@
       "track 3 iter 4: 149/149 solved; vs track 4 geomean speedup 1.709x, total-time ratio 2.100x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.00 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "37": [
+      "Track 3: iter 6, cell ends in count[c+1]: 149/149 solved; vs track 4 geomean speedup 2.118x, total-time ratio 2.736x; vs track 3 iter 5 1.104x, 1.133x; vs track 2 check26 1.117x, 1.073x",
+      "track 3 iter 5: 149/149 solved; vs track 4 geomean speedup 1.918x, total-time ratio 2.415x",
+      "Track 2: check26, + bestcell_core in asm: 149/149 solved; vs track 4 geomean speedup 1.896x, total-time ratio 2.549x; vs track 2 check25 1.028x, 1.037x",
+      "track 2 check25: 149/149 solved; vs track 4 geomean speedup 1.845x, total-time ratio 2.458x",
+      "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 1.391x, total-time ratio 1.828x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 14.37 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -461,6 +470,12 @@
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ],
     "36": [
+      "Track 2: check25, + blk verified block I/O: 149/149 solved; vs track 4 geomean speedup 0.992x, total-time ratio 1.159x; vs track 1 blk 1.101x, 1.116x",
+      "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 0.901x, total-time ratio 1.039x",
+      "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "37": [
       "Track 2: check25, + blk verified block I/O: 149/149 solved; vs track 4 geomean speedup 0.992x, total-time ratio 1.159x; vs track 1 blk 1.101x, 1.116x",
       "Track 1: blk, verified block I/O (incl. chexit): 149/149 solved; vs track 4 geomean speedup 0.901x, total-time ratio 1.039x",
       "Track 4: gcc, nauty configure --enable-generic: 149/149 solved, total 2.78 s",
