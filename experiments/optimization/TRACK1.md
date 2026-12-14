@@ -2643,6 +2643,9 @@ moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: 
 | u1, u2 | refine nontrivial: unswitched pair/window member loops | i2 | 0.951, 0.967 |
 | s2 | refine_sg trivial split, branch-free | s1 | 0.969 |
 | io1 | nv_put_ints two digits per step | G0 sparse | 1.002 |
+| bx1 | bestcell pair cells with v1 outer (row v1 kept hot) | unr | 0.965 |
+| k1..k5 = msc | small splitters (`split2 - split1 < wn`) counted member by member; k5 adds shl at the pair tests | unr | k5 1.028 / 1.022 (5 rounds); not provable: `lab` is not known to be injective, so repeated members would be double counted (see LEAD-HANDOFF) |
+| io1 (again) | as above, with `-funroll-loops` | unr sparse | 1.003 |
 
 Profile after this round (perf, `-g` build of i2 ≈ all): refine 72% (trivial partition 26%
 of the total, nontrivial counts 34%, splits 8%), targetcell 12%, isautom 7%. The

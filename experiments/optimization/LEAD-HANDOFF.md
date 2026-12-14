@@ -18,11 +18,12 @@ Updated by the fifth track-1 lead (L5, second of the gcc era), 2026-12-14. Nothi
 - Explore loop: `~/track1-scratch/l5/cand.sh NAME VARIANTS ROUNDS BASEDIR UNIT=PATH...`
   (builds with the current flags, then counts.py vs BASEDIR). Sources in `~/track1-scratch/l5/`;
   `base2.c`/`sbase2.c` are the accepted naugraph/nausparse.
-- In flight at this update: msc (opt/track1-msc fb9ae23f, proof sub-agent in
-  `opt-track1-tly`): refine counts a small splitter (`split2 - split1 < wn`) member by member
-  with the shl test, plus shl at the pair tests; dense 1.028 / 1.022 (5 rounds) vs guard-unr.
-  When it reports: merge into opt/track1 (expect conflicts only in c_source.py/JSON if
-  something else landed), guard, 5-round counts vs guard-unr, report to main.
+- msc (opt/track1-msc fb9ae23f, not taken): counting a small splitter member by member
+  (`split2 - split1 < wn`, shl test) measured dense 1.028 / 1.022 vs guard-unr, but it is not
+  provable as is: refine's precondition (`StOk`/`LabOk`) does not make `lab` injective, and the
+  spec counts `worksetOf` (a set), so a repeated member would be counted twice. Proving it would
+  need a "lab is a permutation" invariant through the whole search. The pair-test shl part
+  alone is about +0.6%. Other ideas measured this round and dropped are in TRACK1.
 - Lessons: store-to-load chains through memory (`++bucket[x]` on repeated x) were the biggest
   gcc-era wins (tly 1.13, bcr 1.03); look for more of those first. Branch-free variants and
   loop unswitching lost under gcc. Dense remaining profile: trivial partition 26%
