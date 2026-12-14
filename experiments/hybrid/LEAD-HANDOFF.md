@@ -12,7 +12,7 @@
     dynamic-only); replay.py requires exit 0 and empty stderr. Only libcompcert member linked: i64_dtou.o (no refs).
   - E6 negative test on the static ELF: `.lake/t2-cl/L8/neg/` (table in TRUST.md).
   - Wall (P1 wallcmp.py, 7 rounds): sparse 1.031/1.126 vs check27a, dense 1.014/1.058 vs check28; cycles ~flat.
-- **check29** (opt/track2-bm 0eddecab, log `.lake/t2-check29.log` (copy of opt-track2-bm/.lake/t2-cl/B4/c29.log):
+- **check29** (opt/track2-bm 0eddecab, log `.lake/t2-check29.log` (artifacts `.lake/t2-check29/`; agent notes in `.lake/t2-cl/bm-scratch/`):
   axioms 267759/267760, fixtures 267763, trust 342012 (982093 constants), EXIT 342034; TRUST/SHA256SUMS 517d788f;
   opt/track2 fast-forwarded to 517d788f). Sparse `42a4ad84…`, dense unchanged.
   - `struct nv_sg` gains `long bm[64]` at 480 (size 992; also in c_source.py SG_STRUCT). Spec cee50f27: struct region
@@ -30,7 +30,7 @@
   half of IOBlocks.lean wrongly; Kraken `leaq -1(...)` leaves `BitVec.ofInt 64 (Int64.toInt (-1))`, rewrite with
   `add_m1` (SgBmBits) before the next ALU step or the kernel hits deep recursion; check.sh must not be edited while it
   runs (bash reads it incrementally).
-- Worktrees: opt-track2-bm (merged; remove when main agrees). c28m and int removed. Lead notes `.lake/t2-cl/L8/notes.txt`.
+- Worktrees: opt-track2-bm, c28m and int removed (all merged); only opt-track2 remains. Lead notes `.lake/t2-cl/L8/notes.txt`.
 - Next candidates (from P1's profile, `.lake/t2-cl/P1/`): dense refine_core vs gcc (1365 vs 815 Mcycles, cause
   unknown), refine_trivial 4273, isautom_core 2062; sparse bestcell_sg_core 743, nv_put_ints 584. Re-profile on the
   static ELFs first.
