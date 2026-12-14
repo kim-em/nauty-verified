@@ -79,13 +79,25 @@ refine_cells:
     leaq (%r11,%rdx,8), %rdx
     movq %r14, %rcx
     xorl %eax, %eax
+    testq $1, %rcx
+    je .Lword
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rax
+    incq %rcx
+    je .Lwdone
 .Lword:
     movq (%r13,%rcx,8), %rdi
     andq (%rdx,%rcx,8), %rdi
     popcntq %rdi, %rdi
     addl %edi, %eax
-    incq %rcx
+    movq 8(%r13,%rcx,8), %rdi
+    andq 8(%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    addq $2, %rcx
     jne .Lword
+.Lwdone:
     movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
     cmpl %ebp, %eax
     cmovl %eax, %ebp

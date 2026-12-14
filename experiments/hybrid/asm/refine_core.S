@@ -58,9 +58,22 @@ refine_core:
     movq 56(%rbx), %rdx                 /* bucket */
     xorl %eax, %eax                     /* 0 */
     /* count[0 .. n), workperm[0 .. n) = 0: words k < n >> 1, then the last int if n is odd */
+    vmovq %rax, %xmm0                   /* xmm0 = 0 (VEX: the whole register) */
+    movq %r15, %r8
+    andq $-4, %r8
+    shlq $2, %r8                        /* bytes of the 4-int (16-byte) blocks */
+    xorl %ecx, %ecx
+    jmp .Ly1t
+.Ly1:
+    vmovdqu %xmm0, (%rdi,%rcx)
+    vmovdqu %xmm0, (%rsi,%rcx)
+    addq $16, %rcx
+.Ly1t:
+    cmpq %r8, %rcx
+    jl .Ly1
+    shrq $3, %rcx                       /* word index */
     movq %r15, %r8
     sarq $1, %r8
-    xorl %ecx, %ecx
     jmp .Lz1t
 .Lz1:
     movq %rax, (%rdi,%rcx,8)
@@ -76,7 +89,18 @@ refine_core:
 .Lz2s:
     /* bucket[0 .. 2n+2) = 0: n + 1 words */
     leaq 1(%r15), %r8
+    andq $-2, %r8
+    shlq $3, %r8                        /* bytes of the 2-word (16-byte) blocks */
     xorl %ecx, %ecx
+    jmp .Ly2t
+.Ly2:
+    vmovdqu %xmm0, (%rdx,%rcx)
+    addq $16, %rcx
+.Ly2t:
+    cmpq %r8, %rcx
+    jl .Ly2
+    shrq $3, %rcx
+    leaq 1(%r15), %r8
     jmp .Lz2t
 .Lz2:
     movq %rax, (%rdx,%rcx,8)
