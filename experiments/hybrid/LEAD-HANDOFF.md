@@ -1,5 +1,40 @@
 # Track 2 lead handoff
 
+## State (seventh lead): check28 passed (dense `refine_core` in asm, route B)
+
+- **check28 passed** on opt/track2-int 482d0501 (clean tree), merged into opt/track2 at 23686a9c;
+  artifact lines and SHA256SUMS at 4601aeef. Log `.lake/t2-check28.log` (copied from opt-track2-int):
+  line 267136 `densenauty_track2` axioms [propext, Classical.choice, Quot.sound], line 341388 "trust check
+  passed: 981622 constants", line 341408 `EXIT 0`. Artifacts `.lake/t2-check28/`. Dense
+  `0dafe4ff6dd99046869231076224c9c124415dfc3e782d30b65952987b49199d`, sparse unchanged `1297f239…`.
+- **Counts vs check27 dense** (`5cd45c57…`, 149 instances, 3 rounds, `.lake/t2-cl/L7/de28_vs_c27.json`):
+  cycles 1.034x total / 1.024x paired geomean, instructions 1.069x / 1.042x, utime 1.031x / 1.006x. Matches
+  the A1 gate (1.035 / 1.024).
+- `refine_core` is the sixth replaced dense routine; eighth Track2 conjunct `Abi.rc_bridge` (RcBridge.lean) from
+  `RcAsm.rc_native : RcNativeOf RefineCore.onBytes rc.toExecutable` (RcStart.lean; rc = core ++ gap ++ cells ++
+  gap ++ triv) and `Abi.rc_realizes` (RcRealize.lean). C side: `NautyVerified.Proofs.Refine.refineCore_satisfies`
+  (Proofs/RefineCore/C/CertSat.lean), the wrapper `refine_satisfies_of` (Refine/Wrapper.lean) and the instance
+  `RefineCoreOk` (Refine/CoreOk.lean, imported by Top/Nauty; Statement/Final unchanged).
+- **Model** RefineCore (Proofs/RefineCore/*): frozen 8be62bf3 plus one lead change bf5edf08: `run` returns none
+  when the final numcells is negative (the asm loads it signed with movslq; raw Dom inputs could wrap it).
+  Trace re-check of 8be62bf3: 134 inputs, 11023 records, 0 mismatches, 2 checker timeouts
+  (circulant896-1-2, cubic768).
+- **Statement fix** in RcNativeOf (80622e17): regions are apart from `[A, A+84)` (the fields), not `[A, A+88)`; the
+  padding 84..88 is not a spec field. The stack hypothesis stays at 88 (RcRealize proves it).
+- **Abi.lean**: one line inside `leaf_bridge`'s proof (1bc36fae, main-approved, as at 70e8822c);
+  `git diff 20c295d5 -- experiments/hybrid/Abi.lean` is only that line.
+- **E6 negative test** (A6, `.lake/t2-cl/A6/negtest.log`, table in TRUST.md): a flipped gap byte makes
+  `rc_programs.py --verify` fail; a moved `refine_cells` symbol makes extract.py, rc_programs.py and the Lean
+  symbol-start check fail.
+- Merge pitfall: wi's 2d96afc1 added an Outside hypothesis to `wp_fillWS`; c28's Nontrivial.lean needed one
+  extra `_` (fixed in int 482d0501).
+- **Helper worktrees still present** (all merged into opt/track2): opt-track2-int, -c28, -c28m, -rck, -rr, -rc,
+  -wi. Remove (`git worktree remove`, `git branch -d`) when the coordinator agrees.
+- Handoffs this round: `.lake/t2-cl/{A3c5,A3c6,A3c7,A3c8,A3c9,A4e,A4f,A4g,A6}/handoff.txt`, R1 in L7 notes;
+  lead notes `.lake/t2-cl/L7/notes.txt`.
+- Next candidates: from the check27 profile the refine family now runs entirely in asm; re-profile at check28
+  (`L5/bin` profile kit) before choosing.
+
 ## State (sixth lead): route B, asm `refine_core` (check28), in progress
 
 - **Gate passed** (A1): v2, the call form (`addq $8,%rsp; call refine_X; subq $8,%rsp`), is 1.035 / 1.024
