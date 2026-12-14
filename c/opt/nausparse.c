@@ -1344,6 +1344,8 @@ bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stac
 
     hitcells = 0;
     ep = e + vi;
+    cnt = n;
+    h = 0;
     if (di > 0)
         do
         {
@@ -1351,10 +1353,17 @@ bestcell_sg_count(int *e, size_t vi, int di, int n, int *nn, int *hts, int *stac
             ++ep;
             if (k != n)
             {
-                if (hts[k] == 0) stack[hitcells++] = k;
-                ++hts[k];
+                if (k == cnt) ++h;
+                else
+                {
+                    if (cnt != n) hts[cnt] += h;
+                    if (hts[k] == 0) stack[hitcells++] = k;
+                    cnt = k;
+                    h = 1;
+                }
             }
         } while (--di > 0);
+    if (cnt != n) hts[cnt] += h;
     cnt = 0;
     h = 0;
     if (hitcells > 0)
