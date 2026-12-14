@@ -3567,7 +3567,7 @@ def cells_list_rc(original):
     word once before the main loop (in place of active's copies before each inner call), zeroes the scratch save .. triv (41 words) and
     returns CLEANUP(longcode). refine keeps its allocations, zeroes the scratch of its local
     struct nv_ref, stores the fields and sets *code = refine_core(&nv_ref_arg). nv_arg keeps
-    its three members (bestcell uses nv_bc_arg). This is c/opt/naugraph.c on opt/track2."""
+    its three members (bestcell uses nv_bc_arg). cells_list_ps builds on it."""
     text = cells_list_ia(original)
     a = text.index(RC_OLD_HEAD)
     c = text.index(RC_OLD_ALLOC, a)
@@ -3593,3 +3593,71 @@ def cells_list_rc(original):
 
 CANDIDATES["cellsrc"] = cells_list_rc
 candidate_source = cells_list_rc
+
+
+# Track 2: testcanlab and updatecan call permset_core (the interface of asm/permset_core.S),
+# a leaf that is nautil's permset with perm's length n as an argument and bits set by shifts
+# (NV_ADD) instead of the bit tables. nautil's permset is unchanged.
+PS_CORE = """/*****************************************************************************
+*                                                                            *
+*  permset_core(set1,set2,m,n,perm) is nautil's permset(set1,set2,m,perm):   *
+*  set2 = {perm[i] | i in set1}, where set1 has no element >= n and perm     *
+*  has n entries.  It reads no global table.                                 *
+*                                                                            *
+*****************************************************************************/
+
+long
+permset_core(set *set1, set *set2, int m, int n, int *perm)
+{
+    int w,b,pos;
+    setword setw,x;
+
+    for (w = 0; w < m; ++w) set2[w] = 0;
+    for (w = 0; w < m; ++w)
+    {
+        setw = set1[w];
+        while (setw)
+        {
+            x = setw;
+            b = 0;
+            if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
+            if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
+            if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
+            if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
+            if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
+            if ((x & 0x8000000000000000UL) == 0) b += 1;
+            setw &= BITMASK(b);
+            pos = perm[TIMESWORDSIZE(w) + b];
+            NV_ADD(set2,pos);
+        }
+    }
+    return 0;
+}
+
+"""
+
+
+def cells_list_ps(original):
+    """cellsrc with the non-static leaf `long permset_core(set *set1, set *set2, int m, int n,
+    int *perm)` (the interface of asm/permset_core.S) before testcanlab: nautil's permset
+    with perm's length n as an argument (used only by the specification), the first bit of
+    each word found by isautom_core's six-step search and set2's bits set by NV_ADD, so that
+    it reads no global table; it returns 0. testcanlab and updatecan call
+    permset_core(GRAPHROW(g,lab[i],M),...,M,n,workperm) instead of permset; nautil's permset
+    is unchanged. This is c/opt/naugraph.c on opt/track2."""
+    text = cells_list_rc(original)
+    head = text.rindex("/*****", 0, text.index("*  testcanlab(g,canong,lab,samerows,m,n) compares"))
+    text = text[:head] + PS_CORE + text[head:]
+    text = replace_once(text, "*  GLOBALS ACCESSED: workset<rw>,permset(),workperm<rw>                      *",
+                        "*  GLOBALS ACCESSED: workset<rw>,permset_core(),workperm<rw>                 *")
+    text = replace_once(text, "        permset(GRAPHROW(g,lab[i],M),workset,M,workperm);",
+                        "        permset_core(GRAPHROW(g,lab[i],M),workset,M,n,workperm);")
+    text = replace_once(text, "*  GLOBALS ACCESSED: permset(),workperm<rw>                                  *",
+                        "*  GLOBALS ACCESSED: permset_core(),workperm<rw>                             *")
+    text = replace_once(text, "        permset(GRAPHROW(g,lab[i],M),ph,M,workperm);",
+                        "        permset_core(GRAPHROW(g,lab[i],M),ph,M,n,workperm);")
+    return text
+
+
+CANDIDATES["cellsps"] = cells_list_ps
+candidate_source = cells_list_ps
