@@ -43,8 +43,8 @@ theorem seg_split' (d : MachineData) (A ACT PTN u : BitVec 64) (lv : BitVec 32) 
           rdi := .ofBitVec (lv.setWidth 64) } →
         d'.zmms = d.zmms →
         d'.dmem = Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt →
-        d'.df = d.df → At (if e = c then 167 else 177) d' Q) :
-    At 145 d Q := by
+        d'.df = d.df → At (if e = c then 191 else 201) d' Q) :
+    At 169 d Q := by
   refine At.seq (blk_del1 d c (by omega) hrcx) ?_
   intro d1 hr1 hz1 hm1 hdf1
   refine At.seq (blk_shr149 d1 9223372036854775808#64 c (by rw [hr1]; exact hrcx) (by rw [hr1])) ?_
@@ -85,8 +85,8 @@ theorem triv_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
       (∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st').length),
         Img d.dmem L.trivSh[k] (trivIns Pc st')[k]) →
       (∀ j, (j = 8 ∨ j = 9 ∨ j = 10) → ∀ bs, Img s.dmem (L.area j) bs → Img d.dmem (L.area j) bs) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 106 d P) :
-    At 167 s P := by
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 130 d P) :
+    At 191 s P := by
   have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
   refine At.seq (blk_triv s L.A c hn Lc (by omega) (by omega) hrbx hrcx hr12 hrbp
     (h.scr_load m1' 396 4 (by decide) (by decide)) (h.scr_load m1' 400 4 (by decide) (by decide))
@@ -124,7 +124,7 @@ theorem triv_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
   · intro d hrax hrsp' hrbx' hrbp' hr12' hr13 hr14 hr15 hdf himg' hCF hF
     have ers : d1.regs.rsp.toBitVec - 8 = L.RSP := by
       rw [hr1]; show s.regs.rsp.toBitVec + 8#64 - 8 = _; rw [hrsp]; bv_omega
-    obtain ⟨v, epm⟩ : ∃ v, (pushed d1 172).dmem = Mem.storeInt d1.dmem L.RSP 8 v :=
+    obtain ⟨v, epm⟩ : ∃ v, (pushed d1 196).dmem = Mem.storeInt d1.dmem L.RSP 8 v :=
       ⟨_, by simp only [pushed]; rw [ers]⟩
     have keep : ∀ j, (j = 8 ∨ j = 9 ∨ j = 10) → ∀ bs, Img s.dmem (L.area j) bs → Img d.dmem (L.area j) bs := by
       intro j hj bs hi
@@ -133,7 +133,7 @@ theorem triv_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
         rw [hm1]
         exact hi.frame (frame_trivSet L s.dmem (BitVec.ofNat 32 c) (BitVec.ofNat 32 hn) (BitVec.ofNat 64 Lc))
           (fun a ha hin => h.sep' (i := j) (j := 1) (by omega) a ha (within_scr L 396 20 (by omega) (by omega) a hin)) len
-      have i2 : Img (pushed d1 172).dmem (L.area j) bs := by
+      have i2 : Img (pushed d1 196).dmem (L.area j) bs := by
         rw [epm]
         exact i1.frame (h.frame_slot (S := [12]) (by decide) d1.dmem v)
           (fun a ha => h.notIn (S := [12]) (by simp; omega) ha) len
@@ -166,7 +166,7 @@ theorem rc_exit' (L : Lay) (h : L.Ok) (s : MachineData) (m0 : DataMem) (ra : _ro
     (hrbx : s.regs.rbx.toBitVec = L.A) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 L')
     (h24 : Mem.loadInt m0 (L.A + 24#64) 8 = some (L.NC.toNat : Int))
     (hnc : Mem.loadInt s.dmem L.NC 4 = some ((BitVec.ofNat 32 c).toNat : Int)) :
-    At 238 s (fun u => u.pc = ra ∧
+    At 262 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.ofNat 64 (mash L' c % 32767)),
@@ -216,8 +216,8 @@ theorem cells_tail' (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState →
       d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
       (∀ k (h1 : k < L.cellsSh.length) (h2 : k < (cellsIns Pc st').length),
         Img d.dmem L.cellsSh[k] (cellsIns Pc st')[k]) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 106 d P) :
-    At 217 s P := by
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 130 d P) :
+    At 241 s P := by
   have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
   have hml := mash_lt Lc (d - c + 1)
   refine At.seq (blk_cells' s L.A (BitVec.ofInt 64 hn) (BitVec.ofInt 64 mp) a k c d Lc hak hk hcd hd hL hrbx hrax hrdx hr10 hr11

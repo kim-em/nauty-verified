@@ -3,7 +3,7 @@ import RcBlocksA
 /-!
 # Blocks of `refine_core`: the end
 
-Instructions 238-300 (`.Lend`): `longcode = MASH(longcode, *numcells)`, `CLEANUP`, the return
+Instructions 262-324 (`.Lend`): `longcode = MASH(longcode, *numcells)`, `CLEANUP`, the return
 address back in `[RSP]`, the callee-saved registers restored from the save area, the scratch
 `[A + 88, A + 416)` zeroed, and `ret`.
 -/
@@ -36,13 +36,13 @@ theorem mash_lt (L x : Nat) : mash L x < 32768 := by
   omega
 
 set_option maxRecDepth 20000 in
-/-- Instructions 239-246 (`.Lend`): `longcode = MASH(longcode, *numcells)` in `rbp` and `rax`;
+/-- Instructions 263-270 (`.Lend`): `longcode = MASH(longcode, *numcells)` in `rbp` and `rax`;
     `CLEANUP` if it is `32767`. -/
 theorem blk_end (s : MachineData) (A NC : BitVec 64) (L c : Nat) (hL : L < 2 ^ 63) (hc : c < 2 ^ 31)
     (hrbx : s.regs.rbx.toBitVec = A) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 L)
     (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (NC.toNat : Int))
     (hnc : Mem.loadInt s.dmem NC 4 = some ((BitVec.ofNat 32 c).toNat : Int)) :
-    At 238 s (Post (if mash L c = 32767 then 247 else 248)
+    At 262 s (Post (if mash L c = 32767 then 271 else 272)
       { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (mash L c)), rbp := .ofBitVec (BitVec.ofNat 64 (mash L c)) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -63,9 +63,9 @@ theorem blk_end (s : MachineData) (A NC : BitVec 64) (L c : Nat) (hL : L < 2 ^ 6
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instruction 247: `CLEANUP(32767) = 0`. -/
+/-- Instruction 271: `CLEANUP(32767) = 0`. -/
 theorem blk_cleanup (s : MachineData) :
-    At 247 s (Post 248 { s.regs with rax := .ofBitVec 0 } s.zmms s.dmem s.df) := by
+    At 271 s (Post 272 { s.regs with rax := .ofBitVec 0 } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -112,7 +112,7 @@ theorem scratch_miss (m : DataMem) (A x S : BitVec 64) (v : Int) (n : Nat)
   rw [e, BitVec.toNat_ofNat]
   omega
 
-/-- Instructions 259-272: scratch words `A + 88` .. `A + 192` zeroed. -/
+/-- Instructions 283-296: scratch words `A + 88` .. `A + 192` zeroed. -/
 def zAMem (m : DataMem) (A : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m (A + 88#64) 8 0) (A + 96#64) 8 0) (A + 104#64) 8 0) (A + 112#64) 8 0) (A + 120#64) 8 0) (A + 128#64) 8 0) (A + 136#64) 8 0) (A + 144#64) 8 0) (A + 152#64) 8 0) (A + 160#64) 8 0) (A + 168#64) 8 0) (A + 176#64) 8 0) (A + 184#64) 8 0) (A + 192#64) 8 0
 
@@ -120,7 +120,7 @@ set_option maxRecDepth 40000 in
 theorem blk_zA (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A)
     (hrcx : s.regs.rcx.toBitVec = 0)
     (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome) :
-    At 259 s (Post 273 s.regs s.zmms (zAMem s.dmem A) s.df) := by
+    At 283 s (Post 297 s.regs s.zmms (zAMem s.dmem A) s.df) := by
   unfold At zAMem
   sym =>
     kstep 1
@@ -156,7 +156,7 @@ theorem blk_zA (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A
       knorm [hrdi, hrcx]
       kfin
 
-/-- Instructions 273-286: scratch words `A + 200` .. `A + 304` zeroed. -/
+/-- Instructions 297-310: scratch words `A + 200` .. `A + 304` zeroed. -/
 def zBMem (m : DataMem) (A : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m (A + 200#64) 8 0) (A + 208#64) 8 0) (A + 216#64) 8 0) (A + 224#64) 8 0) (A + 232#64) 8 0) (A + 240#64) 8 0) (A + 248#64) 8 0) (A + 256#64) 8 0) (A + 264#64) 8 0) (A + 272#64) 8 0) (A + 280#64) 8 0) (A + 288#64) 8 0) (A + 296#64) 8 0) (A + 304#64) 8 0
 
@@ -164,7 +164,7 @@ set_option maxRecDepth 40000 in
 theorem blk_zB (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A)
     (hrcx : s.regs.rcx.toBitVec = 0)
     (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome) :
-    At 273 s (Post 287 s.regs s.zmms (zBMem s.dmem A) s.df) := by
+    At 297 s (Post 311 s.regs s.zmms (zBMem s.dmem A) s.df) := by
   unfold At zBMem
   sym =>
     kstep 1
@@ -200,7 +200,7 @@ theorem blk_zB (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A
       knorm [hrdi, hrcx]
       kfin
 
-/-- Instructions 287-299: scratch words `A + 312` .. `A + 408` zeroed. -/
+/-- Instructions 311-323: scratch words `A + 312` .. `A + 408` zeroed. -/
 def zCMem (m : DataMem) (A : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m (A + 312#64) 8 0) (A + 320#64) 8 0) (A + 328#64) 8 0) (A + 336#64) 8 0) (A + 344#64) 8 0) (A + 352#64) 8 0) (A + 360#64) 8 0) (A + 368#64) 8 0) (A + 376#64) 8 0) (A + 384#64) 8 0) (A + 392#64) 8 0) (A + 400#64) 8 0) (A + 408#64) 8 0
 
@@ -208,7 +208,7 @@ set_option maxRecDepth 40000 in
 theorem blk_zC (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A)
     (hrcx : s.regs.rcx.toBitVec = 0)
     (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome) :
-    At 287 s (Post 300 s.regs s.zmms (zCMem s.dmem A) s.df) := by
+    At 311 s (Post 324 s.regs s.zmms (zCMem s.dmem A) s.df) := by
   unfold At zCMem
   sym =>
     kstep 1
@@ -242,7 +242,7 @@ theorem blk_zC (s : MachineData) (A : BitVec 64) (hrdi : s.regs.rdi.toBitVec = A
       knorm [hrdi, hrcx]
       kfin
 
-/-- The scratch `[A + 88, A + 416)` zeroed by the 41 word stores of instructions 259-299. -/
+/-- The scratch `[A + 88, A + 416)` zeroed by the 41 word stores of instructions 283-323. -/
 def scratchZero (m : DataMem) (A : BitVec 64) : DataMem := zCMem (zBMem (zAMem m A) A) A
 
 omit [Kraken.WellFormedLayout rc] in
@@ -254,7 +254,7 @@ theorem ret_load (m : DataMem) (A S : BitVec 64) (ra : _root_.Int64)
   exact load_store_self _ _ _
 
 set_option maxRecDepth 40000 in
-/-- Instructions 249-258 (`.Lcode`): `rdi = A`, `[RSP] = save[0]`, the callee-saved registers
+/-- Instructions 273-282 (`.Lcode`): `rdi = A`, `[RSP] = save[0]`, the callee-saved registers
     back from the save area, `rcx = 0`. -/
 theorem blk_restore (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
     (hrbx : s.regs.rbx.toBitVec = A)
@@ -267,7 +267,7 @@ theorem blk_restore (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _r
     (h120 : Mem.loadInt s.dmem (A + 120#64) 8 = some (b3.toNat : Int))
     (h128 : Mem.loadInt s.dmem (A + 128#64) 8 = some (b4.toNat : Int))
     (h136 : Mem.loadInt s.dmem (A + 136#64) 8 = some (b5.toNat : Int)) :
-    At 248 s (Post 259
+    At 272 s (Post 283
       { s.regs with
           rdi := .ofBitVec A, rcx := .ofBitVec 0, rbx := .ofBitVec b0, rbp := .ofBitVec b1,
           r12 := .ofBitVec b2, r13 := .ofBitVec b3, r14 := .ofBitVec b4, r15 := .ofBitVec b5 }
@@ -295,10 +295,10 @@ theorem blk_restore (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _r
       kfin
 
 set_option maxRecDepth 20000 in
-/-- Instruction 300: `ret`. -/
+/-- Instruction 324: `ret`. -/
 theorem blk_ret (s : MachineData) (ra : _root_.Int64)
     (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 300 s (fun u => u.pc = ra ∧ u.data.regs = { s.regs with rsp := s.regs.rsp + 8 } ∧
+    At 324 s (fun u => u.pc = ra ∧ u.data.regs = { s.regs with rsp := s.regs.rsp + 8 } ∧
       u.data.dmem = s.dmem ∧ u.data.df = s.df) := by
   unfold At
   sym =>
@@ -307,7 +307,7 @@ theorem blk_ret (s : MachineData) (ra : _root_.Int64)
       knorm []
       exact Eventually.done _ ⟨rfl, rfl, rfl, rfl⟩
 
-/-- Instructions 248-300: restore, zero the scratch, `ret` to `save[0]`. -/
+/-- Instructions 272-324: restore, zero the scratch, `ret` to `save[0]`. -/
 theorem blk_exit (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
     (hrbx : s.regs.rbx.toBitVec = A)
     (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome)
@@ -320,7 +320,7 @@ theorem blk_exit (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root
     (h120 : Mem.loadInt s.dmem (A + 120#64) 8 = some (b3.toNat : Int))
     (h128 : Mem.loadInt s.dmem (A + 128#64) 8 = some (b4.toNat : Int))
     (h136 : Mem.loadInt s.dmem (A + 136#64) 8 = some (b5.toNat : Int)) :
-    At 248 s (fun u => u.pc = ra ∧
+    At 272 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rdi := .ofBitVec A, rcx := .ofBitVec 0, rbx := .ofBitVec b0, rbp := .ofBitVec b1,
@@ -350,7 +350,7 @@ theorem blk_exit (s : MachineData) (A b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root
   refine Eventually.done _ ⟨hpc, ?_, by rw [hm, e4], by rw [hdf, f4, f3, f2, f1]⟩
   rw [hr, hrsp, r4, r3, r2, r1]
 
-/-- Instructions 238-300: `longcode = MASH(longcode, *numcells)`, `CLEANUP`, restore, zero the
+/-- Instructions 262-324: `longcode = MASH(longcode, *numcells)`, `CLEANUP`, restore, zero the
     scratch and return `CLEANUP(longcode)` in `rax`. -/
 theorem rc_end (s : MachineData) (A NC b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64) (L c : Nat)
     (hL : L < 2 ^ 63) (hc : c < 2 ^ 31)
@@ -367,7 +367,7 @@ theorem rc_end (s : MachineData) (A NC b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _roo
     (h120 : Mem.loadInt s.dmem (A + 120#64) 8 = some (b3.toNat : Int))
     (h128 : Mem.loadInt s.dmem (A + 128#64) 8 = some (b4.toNat : Int))
     (h136 : Mem.loadInt s.dmem (A + 136#64) 8 = some (b5.toNat : Int)) :
-    At 238 s (fun u => u.pc = ra ∧
+    At 262 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)),
@@ -379,7 +379,7 @@ theorem rc_end (s : MachineData) (A NC b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _roo
   have hm := mash_lt L c
   have h1 := blk_end s A NC L c hL hc hrbx hrbp h24 hnc
   have tail : ∀ d : MachineData, d.regs = { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)), rbp := .ofBitVec (BitVec.ofNat 64 (mash L c)) } → d.zmms = s.zmms → d.dmem = s.dmem → d.df = s.df →
-      At 248 d (fun u => u.pc = ra ∧
+      At 272 d (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.ofNat 64 (mash L c % 32767)),

@@ -3,7 +3,7 @@ import RcEntry
 /-!
 # The inner calls inside the main loop
 
-`call_cells_loop` (instruction 232) and `call_triv_loop` (172) are `call_cells` and `call_triv`
+`call_cells_loop` (instruction 256) and `call_triv_loop` (196) are `call_cells` and `call_triv`
 with every hypothesis of the callee contract discharged inside the main loop: the memory at the
 call is the set-up's stores (`cellsSet`, `trivSet`, from `blk_cells`, `blk_triv`) on a memory `m`
 that is a fine loop frame of the memory at the first `.Lloop` (`proMem`, the prologue's
@@ -162,13 +162,13 @@ theorem triv_out0 {lv m n sp lc : Int} {ins : List (List Nat)} {lc' : Nat} {outs
 def proMem (m1 : DataMem) (L : Lay) (lv mm : BitVec 32) : DataMem :=
   innerMem m1 L.A L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP lv mm L.n
 
-/-- The cells call's set-up stores (instructions 217-231). -/
+/-- The cells call's set-up stores (instructions 241-255). -/
 def cellsSet (m : DataMem) (A : BitVec 64) (wlo wn hh mp : BitVec 32) (lc : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m
     (A + 300#64) 4 wlo.toInt) (A + 304#64) 4 wn.toInt) (A + 308#64) 4 hh.toInt) (A + 312#64) 4 mp.toInt)
     (A + 320#64) 8 lc.toInt
 
-/-- The trivial call's set-up stores (instructions 167-171). -/
+/-- The trivial call's set-up stores (instructions 191-195). -/
 def trivSet (m : DataMem) (A : BitVec 64) (sp hh : BitVec 32) (lc : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt m (A + 396#64) 4 sp.toInt) (A + 400#64) 4 hh.toInt) (A + 408#64) 8 lc.toInt
 
@@ -229,28 +229,28 @@ theorem call_cells_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState
     (hrsp : s.regs.rsp.toBitVec = L.RSP + 8#64) (hrdi : s.regs.rdi.toBitVec = L.A + 216#64)
     (lc' : Nat) (outs : List (List Nat))
     (hon : RefineCells.onBytes lv.toInt mm.toInt (BitVec.ofNat 32 L.n).toInt wlo.toInt wn.toInt lc.toInt
-      ((selfR (pushed s 232).dmem L.cellsSh).map regionBytes) = some (lc', outs))
+      ((selfR (pushed s 256).dmem L.cellsSh).map regionBytes) = some (lc', outs))
     (hk : ∀ d : MachineData, d.regs.rax.toBitVec = BitVec.ofNat 64 lc' → d.regs.rsp = s.regs.rsp →
       d.regs.rbx = s.regs.rbx → d.regs.rbp = s.regs.rbp → d.regs.r12 = s.regs.r12 →
       d.regs.r13 = s.regs.r13 → d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.df = s.df →
-      Holds d.dmem (view (written (selfR (pushed s 232).dmem L.cellsSh) outs) ((pushed s 232).dmem[·]?)) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 233 d P) :
-    At 232 s P := by
+      Holds d.dmem (view (written (selfR (pushed s 256).dmem L.cellsSh) outs) ((pushed s 256).dmem[·]?)) →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 257 d P) :
+    At 256 s P := by
   have hn := h.n_lt; have hm' := h.m_lt'
   have ers : s.regs.rsp.toBitVec - 8 = L.RSP := by rw [hrsp]; bv_omega
-  obtain ⟨v, epm⟩ : ∃ v, (pushed s 232).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
+  obtain ⟨v, epm⟩ : ∃ v, (pushed s 256).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
     ⟨_, by simp only [pushed]; rw [ers]⟩
   have fS : Frame L.LoopV (proMem m1 L lv mm) s.dmem := by
     rw [hdm]; exact hf.trans (frame_cells_vary L m _ _ _ _ _)
-  have fP : Frame L.LoopV (proMem m1 L lv mm) (pushed s 232).dmem := by
+  have fP : Frame L.LoopV (proMem m1 L lv mm) (pushed s 256).dmem := by
     rw [epm]
     exact fS.trans ((h.frame_slot (S := [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) (by decide) _ v).mono fun a ha => .inl ha)
   have mP := hmap.frame fP
-  have cst : ∀ o w, (216 ≤ o ∧ o + w ≤ 300) → Mem.loadInt (pushed s 232).dmem (L.A + BitVec.ofNat 64 o) w =
+  have cst : ∀ o w, (216 ≤ o ∧ o + w ≤ 300) → Mem.loadInt (pushed s 256).dmem (L.A + BitVec.ofNat 64 o) w =
       Mem.loadInt (proMem m1 L lv mm) (L.A + BitVec.ofNat 64 o) w := fun o w hw => h.loopV_const fP o w (.inl hw)
   obtain ⟨⟨c216, c224, c232, c240, c248, c256, c264, c272, c280, c288, c292, c296⟩, -⟩ :=
     inner_loads m1 L.A L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP lv mm L.n
-  have vld : ∀ o w, 88 ≤ o → o + w ≤ 416 → Mem.loadInt (pushed s 232).dmem (L.A + BitVec.ofNat 64 o) w =
+  have vld : ∀ o w, 88 ≤ o → o + w ≤ 416 → Mem.loadInt (pushed s 256).dmem (L.A + BitVec.ofNat 64 o) w =
       Mem.loadInt (cellsSet m L.A wlo wn hh mp lc) (L.A + BitVec.ofNat 64 o) w := by
     intro o w h1 h2; rw [epm, h.slot_load _ _ o w h1 h2, hdm]
   have v300 : Mem.loadInt (cellsSet m L.A wlo wn hh mp lc) (L.A + 300#64) 4 = some (wlo.toNat : Int) := by
@@ -260,13 +260,13 @@ theorem call_cells_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState
   have v320 : Mem.loadInt (cellsSet m L.A wlo wn hh mp lc) (L.A + 320#64) 8 = some (lc.toNat : Int) := by
     unfold cellsSet; simp (disch := decide) only [load_store_self]
   have hxw : Within (L.A + 308#64, 8) (L.area 1) := within_scr L 308 8 (by decide) (by decide)
-  have memI : ∀ r ∈ selfR (pushed s 232).dmem L.cellsSh, ∃ i ∈ cellsIdx,
+  have memI : ∀ r ∈ selfR (pushed s 256).dmem L.cellsSh, ∃ i ∈ cellsIdx,
       r.1 = (L.areaW (L.A + 308#64, 8) i).1 ∧ r.2.1 = (L.areaW (L.A + 308#64, 8) i).2 := by
     intro r hr
     obtain ⟨x, hx, e1, e2⟩ := mem_selfR hr
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
     exact ⟨i, hi, e1, e2⟩
-  refine call_cells s P (L.A + 216#64) (selfR (pushed s 232).dmem L.cellsSh) lv mm (BitVec.ofNat 32 L.n)
+  refine call_cells s P (L.A + 216#64) (selfR (pushed s 256).dmem L.cellsSh) lv mm (BitVec.ofNat 32 L.n)
     wlo wn lc lc' outs ?_ hrdi rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hon ?_
   · -- the slot
     rw [ers]
@@ -326,7 +326,7 @@ theorem call_cells_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState
   · intro d hrax hrsp' hrbx hrbp hr12 hr13 hr14 hr15 hdf hd
     refine hk d hrax hrsp' hrbx hrbp hr12 hr13 hr14 hr15 hdf hd ?_
     obtain ⟨os, rfl⟩ := cells_out0 hon
-    have f0 := frame_keep0 (pm := (pushed s 232).dmem) (x0 := L.areaW (L.A + 308#64, 8) 2)
+    have f0 := frame_keep0 (pm := (pushed s 256).dmem) (x0 := L.areaW (L.A + 308#64, 8) 2)
       (xs := [3, 4, 5, 6, 7, 8, 9, 10, 1, 11].map (L.areaW (L.A + 308#64, 8))) (os := os) hd
       (mP.areaW 308 8 (by decide) (by decide) (by decide) (by decide))
     refine fP.trans (f0.mono fun a ⟨x, hx, hin⟩ => ?_)
@@ -349,28 +349,28 @@ theorem call_triv_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
     (hrsp : s.regs.rsp.toBitVec = L.RSP + 8#64) (hrdi : s.regs.rdi.toBitVec = L.A + 328#64)
     (lc' : Nat) (outs : List (List Nat))
     (hon : RefineTrivial.onBytes lv.toInt mm.toInt (BitVec.ofNat 32 L.n).toInt sp.toInt lc.toInt
-      ((selfR (pushed s 172).dmem L.trivSh).map regionBytes) = some (lc', outs))
+      ((selfR (pushed s 196).dmem L.trivSh).map regionBytes) = some (lc', outs))
     (hk : ∀ d : MachineData, d.regs.rax.toBitVec = BitVec.ofNat 64 lc' → d.regs.rsp = s.regs.rsp →
       d.regs.rbx = s.regs.rbx → d.regs.rbp = s.regs.rbp → d.regs.r12 = s.regs.r12 →
       d.regs.r13 = s.regs.r13 → d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.df = s.df →
-      Holds d.dmem (view (written (selfR (pushed s 172).dmem L.trivSh) outs) ((pushed s 172).dmem[·]?)) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 173 d P) :
-    At 172 s P := by
+      Holds d.dmem (view (written (selfR (pushed s 196).dmem L.trivSh) outs) ((pushed s 196).dmem[·]?)) →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 197 d P) :
+    At 196 s P := by
   have hn := h.n_lt; have hm' := h.m_lt'
   have ers : s.regs.rsp.toBitVec - 8 = L.RSP := by rw [hrsp]; bv_omega
-  obtain ⟨v, epm⟩ : ∃ v, (pushed s 172).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
+  obtain ⟨v, epm⟩ : ∃ v, (pushed s 196).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
     ⟨_, by simp only [pushed]; rw [ers]⟩
   have fS : Frame L.LoopV (proMem m1 L lv mm) s.dmem := by
     rw [hdm]; exact hf.trans (frame_triv_vary L m _ _ _)
-  have fP : Frame L.LoopV (proMem m1 L lv mm) (pushed s 172).dmem := by
+  have fP : Frame L.LoopV (proMem m1 L lv mm) (pushed s 196).dmem := by
     rw [epm]
     exact fS.trans ((h.frame_slot (S := [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) (by decide) _ v).mono fun a ha => .inl ha)
   have mP := hmap.frame fP
-  have cst : ∀ o w, (328 ≤ o ∧ o + w ≤ 396) → Mem.loadInt (pushed s 172).dmem (L.A + BitVec.ofNat 64 o) w =
+  have cst : ∀ o w, (328 ≤ o ∧ o + w ≤ 396) → Mem.loadInt (pushed s 196).dmem (L.A + BitVec.ofNat 64 o) w =
       Mem.loadInt (proMem m1 L lv mm) (L.A + BitVec.ofNat 64 o) w := fun o w hw => h.loopV_const fP o w (.inr hw)
   obtain ⟨-, ⟨c328, c336, c344, c352, c360, c368, c376, c384, c388, c392⟩⟩ :=
     inner_loads m1 L.A L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP lv mm L.n
-  have vld : ∀ o w, 88 ≤ o → o + w ≤ 416 → Mem.loadInt (pushed s 172).dmem (L.A + BitVec.ofNat 64 o) w =
+  have vld : ∀ o w, 88 ≤ o → o + w ≤ 416 → Mem.loadInt (pushed s 196).dmem (L.A + BitVec.ofNat 64 o) w =
       Mem.loadInt (trivSet m L.A sp hh lc) (L.A + BitVec.ofNat 64 o) w := by
     intro o w h1 h2; rw [epm, h.slot_load _ _ o w h1 h2, hdm]
   have v396 : Mem.loadInt (trivSet m L.A sp hh lc) (L.A + 396#64) 4 = some (sp.toNat : Int) := by
@@ -378,13 +378,13 @@ theorem call_triv_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
   have v408 : Mem.loadInt (trivSet m L.A sp hh lc) (L.A + 408#64) 8 = some (lc.toNat : Int) := by
     unfold trivSet; simp (disch := decide) only [load_store_self]
   have hxw : Within (L.A + 400#64, 4) (L.area 1) := within_scr L 400 4 (by decide) (by decide)
-  have memI : ∀ r ∈ selfR (pushed s 172).dmem L.trivSh, ∃ i ∈ trivIdx,
+  have memI : ∀ r ∈ selfR (pushed s 196).dmem L.trivSh, ∃ i ∈ trivIdx,
       r.1 = (L.areaW (L.A + 400#64, 4) i).1 ∧ r.2.1 = (L.areaW (L.A + 400#64, 4) i).2 := by
     intro r hr
     obtain ⟨x, hx, e1, e2⟩ := mem_selfR hr
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
     exact ⟨i, hi, e1, e2⟩
-  refine call_triv s P (L.A + 328#64) (selfR (pushed s 172).dmem L.trivSh) lv mm (BitVec.ofNat 32 L.n)
+  refine call_triv s P (L.A + 328#64) (selfR (pushed s 196).dmem L.trivSh) lv mm (BitVec.ofNat 32 L.n)
     sp lc L.BK lc' outs ?_ hrdi rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hon ?_
   · -- the slot
     rw [ers]
@@ -440,7 +440,7 @@ theorem call_triv_loop (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
   · intro d hrax hrsp' hrbx hrbp hr12 hr13 hr14 hr15 hdf hd
     refine hk d hrax hrsp' hrbx hrbp hr12 hr13 hr14 hr15 hdf hd ?_
     obtain ⟨os, rfl⟩ := triv_out0 hon
-    have f0 := frame_keep0 (pm := (pushed s 172).dmem) (x0 := L.areaW (L.A + 400#64, 4) 2)
+    have f0 := frame_keep0 (pm := (pushed s 196).dmem) (x0 := L.areaW (L.A + 400#64, 4) 2)
       (xs := [3, 4, 5, 6, 7, 1, 11].map (L.areaW (L.A + 400#64, 4))) (os := os) hd
       (mP.areaW 400 4 (by decide) (by decide) (by decide) (by decide))
     refine fP.trans (f0.mono fun a ⟨x, hx, hin⟩ => ?_)
