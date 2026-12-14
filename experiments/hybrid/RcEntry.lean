@@ -104,14 +104,12 @@ theorem mapped_of_load {m : DataMem} {a : BitVec 64} {w : Nat} {v : Int} (h : Me
 
 /-! ## The native entry -/
 
-variable [Kraken.WellFormedLayout rc]
-
 section
 variable (A RSP : BitVec 64) (r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 : Region) (level m n : BitVec 32)
   (dm : DataMem)
 
 /-- The areas of a native entry are mapped. -/
-theorem entry_mapd (hn : n.toInt.toNat < 2 ^ 30)
+theorem entry_mapd
     (hlen : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].map (·.2.1) = rcLengths m.toInt.toNat n.toInt.toNat)
     (h9 : r9.1 = r7.1 + BitVec.ofNat 64 (4 * (n.toInt.toNat + 2))) (h10 : r10.1 = A + 88#64)
     (hm : Holds dm (view [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] (dm[·]?)))
@@ -162,6 +160,7 @@ theorem inInt_toInt (x : BitVec 32) : NautyVerified.Word.InInt x.toInt := by
   rw [BitVec.toInt_eq_toNat_cond]
   split <;> omega
 
+variable [Kraken.WellFormedLayout rc] in
 /-- `rc_entry` (instructions 0-105) under the hypotheses of `RcNativeOf` and the domain facts
     `0 < n < 2^30`, `n ≤ 64 m < 2^31`, `ptn[n-1] ≤ level`: `ptn` is the decoded `ptn` region and
     `*numcells` the decoded `numcells`. -/
@@ -202,7 +201,7 @@ theorem rc_entry_native (s : MachineData) (P : MachineState → Prop) (ra : _roo
     At 0 s P := by
   have ok := lay_ok A s.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m.toInt.toNat n.toInt.toNat hlen h9 h10
     hp hs hst hAs n_pos n_lt n_le m_lt
-  have mp := entry_mapd A s.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m n s.dmem n_lt hlen h9 h10 hm hp
+  have mp := entry_mapd A s.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m n s.dmem hlen h9 h10 hm hp
     hsz _ hra
   have hlen' := hlen
   simp only [rcLengths, List.map_cons, List.map_nil, List.cons.injEq] at hlen'
