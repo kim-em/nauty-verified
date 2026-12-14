@@ -25,13 +25,14 @@ instructions per element. SR's transplant measured 1.072 / 1.033 over iteration 
     alignment to 64, the linker then moves F's start from 0x40d730 to 0x40d740, and the code
     segment grows by 16 bytes (seen in the first build). The `.nops` expression is
     `(0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f`.
-  - `t3s_sortints` [0x40d9c0, 0x40daa9), 233 bytes, `.globl`, `@function` (its own chunk).
-  - `t3s_free` from 0x40daa9: the filler, still `.nops 0x410c85 - 0x40d730 - (. - t3s_targetcell), 11`,
+  - `t3s_sortints` [0x40d9c0, 0x40daa7), 231 bytes, 75 directives, `.globl`, `@function` (its own
+    chunk, chunk072 of the L0).
+  - `t3s_free` from 0x40daa7: the filler, still `.nops 0x410c85 - 0x40d730 - (. - t3s_targetcell), 11`,
     ending exactly at 0x410c85.
 - `T3/asm/nausparse.s` lines 5526 and 5533: `call sortints` → `call t3s_sortints`. Both stay
   `e8 rel32` (5 bytes), at the same addresses. sortlists_sg's `call sortints` (line 6027) is
   unchanged. gcc's `sortints` (0x408000, chunk045) stays in place: it is the fallback target.
-- **Layout diff vs iteration 1** (ELF `9adfdb0e` → `c661b410`, compared over the loaded file
+- **Layout diff vs iteration 1** (ELF `9adfdb0e` → `350e707b`; the same for the earlier `c661b410`, compared over the loaded file
   bytes 0..0x14120): F, plus exactly these 8 displacement bytes (amendment 2a), plus the ELF
   header's `e_shoff` low byte (file offset 0x28, `48 → 88`: the section table moves because
   `.symtab`/`.strtab` hold two more symbols; a section-table field, allowed by ARCHITECTURE §2).
@@ -50,10 +51,10 @@ Label addresses (from `as -L`):
 | label | addr | label | addr |
 |---|---|---|---|
 | entry `t3s_sortints` | 0x40d9c0 | `.Lsi_s` (set loop) | 0x40da32 |
-| `.Lsi_ret` | 0x40d9d6 | `.Lsi_w` (word loop) | 0x40da67 |
-| `.Lsi_big` | 0x40d9d7 | `.Lsi_b` (bit loop) | 0x40da7f |
-| `.Lsi_mm` (min/max loop) | 0x40d9e4 | `.Lsi_wn` | 0x40da9d |
-| `.Lsi_z` (zero loop) | 0x40da1a | `.Lsi_old` (`jmp 0x408000`) | 0x40daa4 |
+| `.Lsi_ret` | 0x40d9d6 | `.Lsi_w` (word loop) | 0x40da65 |
+| `.Lsi_big` | 0x40d9d7 | `.Lsi_b` (bit loop) | 0x40da7d |
+| `.Lsi_mm` (min/max loop) | 0x40d9e4 | `.Lsi_wn` | 0x40da9b |
+| `.Lsi_z` (zero loop) | 0x40da1a | `.Lsi_old` (`jmp 0x408000`) | 0x40daa2 |
 
 ## 2. Contract, scratch, stack
 
@@ -122,8 +123,9 @@ void t3s_sortints(int *x, int k)                 /* rdi x, esi k */
         uint64 off = (unsigned)x[i] - base;      /* rcx, < 64 W */
         uint64 w = off >> 6;                     /* rdx */
         uint64 bit = 1UL << (off & 63);          /* r9 (shl by cl: the count is masked) */
-        if (B[w] & bit) { sortints(x, k); return; }   /* tail jump, (b) */
-        B[w] |= bit;
+        uint64 *bw = &B[w];                      /* rcx = leaq -512(%rsp,%rdx,8) */
+        if (*bw & bit) { sortints(x, k); return; }    /* tail jump, (b) */
+        *bw |= bit;
         ++i;
     } while (i < n);
     /* i == n */
@@ -182,7 +184,7 @@ Write `xs` for the segment `X[start, start + len)` as a list and `S` for its set
 | `.Lsi_mm` | rdi x, rsi k (as entry), r8 n = k, rax lo, rdx hi, rcx i, r9 v |
 | window | rax base, rdx wm1, r10 W |
 | `.Lsi_z` | rcx c, r10 W, rax base |
-| `.Lsi_s` | r11 i, rcx off, rdx w, r9 bit; rax base, r8 n, r10 W; rsi, rdi as entry |
+| `.Lsi_s` | r11 i, rcx off then `&B[w]`, rdx w, r9 bit; rax base, r8 n, r10 W; rsi, rdi as entry |
 | `.Lsi_w` / `.Lsi_wn` | rdx d, r9 word, r11 i, rsi vb (rsi is first clobbered here) |
 | `.Lsi_b` | rcx b, r10 value then `1 << b` (r10's W is dead after `movq %r10, %rdx`) |
 | `.Lsi_old` | as at entry for rdi, rsi, rsp, rbx, rbp, r12-r15 |
@@ -220,9 +222,33 @@ Proof-shaping choices:
 - No `bts/btc/btr` with a register; no bsf/tzcnt/lzcnt/BMI; only encodings of `Decode.lean`
   (decoder check: 0 disagreements).
 - Every jcc stays inside the chunk; the only out-of-chunk branch is `jmp 0x408000`.
-- rsp is constant: the bitmap is addressed `-512(%rsp,%rcx,8)` / `-520(%rsp,%rdx,8)`.
+- rsp is constant: the bitmap is addressed `-512(%rsp,%rcx,8)` (zero loop) / `-520(%rsp,%rdx,8)`
+  (word loop). The set loop computes the word's address first,
+  `leaq -512(%rsp,%rdx,8), %rcx`, and then tests and ors through `(%rcx)`:
+  `testq %r9,(%rcx); jne .Lsi_old; orq %r9,(%rcx)`. The kernel hits "deep recursion" on
+  `orq %r9,-512(%rsp,%rdx,8)` (a SIB read-modify-write; SS4, `~/track3-scratch/ss4/probe*.lean`).
 
 ## 7. Measurements
+
+Current ELF `350e707b834fd5317ad80a0fb6069954f04c8d4c9a373eda919dd8055f6aaa50`
+(`~/track3-scratch/ss4/b2/sparse`, the set loop through `leaq` + `(%rcx)`; t3/ss). Dense unchanged
+(`ef354d36…fb80`).
+
+- Decoder check: 14198 instructions, 74 regions, 1251 labels, 0 disagreements.
+- `outcheck.py --sparse`: 149/149. `randtest_sp.py` seed 1: 400/400 identical.
+- Byte diff vs `c661b410`: nothing outside F.
+- `counts.py … sparse 9adfdb0e 350e707b --rounds 3` (`~/track3-scratch/ss4/counts2.json`;
+  base/candidate):
+
+  | | total | paired geomean |
+  |---|---|---|
+  | cycles | **1.088** | **1.038** |
+  | instructions | 1.040 | 1.016 |
+
+The first candidate below (`c661b410`, set loop `testq/orq %r9, -512(%rsp,%rdx,8)`) is kept
+for the record.
+
+### 7a. The first candidate (`c661b410`)
 
 ELF `c661b410353856f2ab58abb93c2b83ea66a3cdb8367c46f06ce31c4cb203d863`
 (`~/track3-scratch/ss/b1/sparse`, commit 38795ca4 on `t3/ss`). Dense unchanged
