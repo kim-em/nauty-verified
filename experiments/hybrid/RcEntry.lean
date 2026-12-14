@@ -177,7 +177,7 @@ theorem rc_entry_native (s : MachineData) (P : MachineState → Prop) (ra : _roo
     (hlen : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].map (·.2.1) = rcLengths m.toInt.toNat n.toInt.toNat)
     (hm : Holds s.dmem (view [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] (s.dmem[·]?)))
     (hp : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].Pairwise Apart)
-    (hs : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 88 a)
+    (hs : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 84 a)
     (hst : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a →
       8 ≤ (a - s.regs.rsp.toBitVec).toNat)
     (hAs : ∀ a, Inside A 88 a → 8 ≤ (a - s.regs.rsp.toBitVec).toNat)

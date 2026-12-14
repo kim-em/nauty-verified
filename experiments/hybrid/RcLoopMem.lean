@@ -100,7 +100,7 @@ variable {L : Lay} (h : L.Ok)
 include h
 
 /-- A load of the struct's fields after a loop frame. -/
-theorem Lay.Ok.loop_struct {m m' : DataMem} (hf : Frame L.Loop m m') (o w : Nat) (hw : o + w ≤ 88) :
+theorem Lay.Ok.loop_struct {m m' : DataMem} (hf : Frame L.Loop m m') (o w : Nat) (hw : o + w ≤ 84) :
     Mem.loadInt m' (L.A + BitVec.ofNat 64 o) w = Mem.loadInt m (L.A + BitVec.ofNat 64 o) w :=
   hf.load fun j hj => by
     rintro (hin | hin)

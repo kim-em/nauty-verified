@@ -116,7 +116,7 @@ theorem rc_entry (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Pr
     (BitVec.ofInt 32 lv) mm
   have mbk' := h.bk_mapped mbk mpp
   -- loads of the struct's fields after a frame of `[1, 6, 9, 10, 11]`
-  have ld : ∀ {m' : DataMem}, Frame (L.In [1, 6, 9, 10, 11]) s.dmem m' → ∀ o w, o + w ≤ 88 →
+  have ld : ∀ {m' : DataMem}, Frame (L.In [1, 6, 9, 10, 11]) s.dmem m' → ∀ o w, o + w ≤ 84 →
       Mem.loadInt m' (L.A + BitVec.ofNat 64 o) w = Mem.loadInt s.dmem (L.A + BitVec.ofNat 64 o) w :=
     fun hf o w hw => h.load (j := 0) (by decide) hf rfl (by simpa using hw)
   refine rc_prologue s P L.A ra L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP mm nc ptn lv L.n hn0 (by omega)

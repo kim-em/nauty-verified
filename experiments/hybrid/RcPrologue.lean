@@ -55,7 +55,7 @@ theorem rc_prologue (s : MachineData) (P : MachineState → Prop)
     -- the inner fields (`pMem3`)
     (hscr : (Mem.loadInt (pMem3 (pMem2 (saveMem s.dmem A ra s.regs) CNT WP BK n) CNT BK ptn lv n)
       (A + BitVec.ofNat 64 88) 328).isSome)
-    (hi : ∀ (o : BitVec 64) (k : Nat), o.toNat + k ≤ 88 →
+    (hi : ∀ (o : BitVec 64) (k : Nat), o.toNat + k ≤ 84 →
       Mem.loadInt (pMem3 (pMem2 (saveMem s.dmem A ra s.regs) CNT WP BK n) CNT BK ptn lv n) (A + o) k =
         Mem.loadInt s.dmem (A + o) k)
     (h0 : Mem.loadInt s.dmem A 8 = some (G.toNat : Int))
@@ -90,7 +90,7 @@ theorem rc_prologue (s : MachineData) (P : MachineState → Prop)
   rintro d3 ⟨a, c, p, r3⟩ z3 m3 f3
   have e3 : d3.dmem = pMem3 (pMem2 (saveMem s.dmem A ra s.regs) CNT WP BK n) CNT BK ptn lv n := by
     rw [m3, e2]; rfl
-  have l : ∀ (o : BitVec 64) (k : Nat), o.toNat + k ≤ 88 → Mem.loadInt d3.dmem (A + o) k = Mem.loadInt s.dmem (A + o) k :=
+  have l : ∀ (o : BitVec 64) (k : Nat), o.toNat + k ≤ 84 → Mem.loadInt d3.dmem (A + o) k = Mem.loadInt s.dmem (A + o) k :=
     fun o k hk => by rw [e3]; exact hi o k hk
   refine At.seq (blk_inner d3 A G LAB PT NC CNT ACT WS BK WP (BitVec.ofInt 32 lv) mm nc n hn
     (by rw [r3, r2, r1]) (by rw [r3, r2, r1]) (by rw [e3]; exact hscr)

@@ -11,7 +11,8 @@ From a native entry state, with `RDI` pointing to `struct nv_ref` and the eleven
 order of `RefineCore.encode` (the graph, `lab`, `ptn`, `*numcells`, `count`, `active`,
 `workset`, `bucket`, `workperm`, `posp` at `4(n+2)` bytes past `bucket`, and the scratch
 `[A + 88, A + 416)`) laid out as `CellsMem` views, pairwise apart, apart from the struct's
-read-only fields `[A, A + 88)`, and the regions and those fields at least 8 bytes above `RSP`
+read-only fields `[A, A + 84)` (a region may use the padding `[A + 84, A + 88)`, which the
+routine never touches), and the regions and the struct's first 88 bytes at least 8 bytes above `RSP`
 (apart from the return slot), every execution returns to the pushed address. It returns
 `CLEANUP(longcode)` in `RAX`, preserves `RSP + 8`, the callee-saved registers and DF, and
 writes the new contents of the regions given by `onB`, and nothing else.
@@ -48,7 +49,7 @@ def RcNativeOf (onB : Int → Int → Int → List (List Nat) → Option (Int ×
     R.map (·.2.1) = rcLengths m.toInt.toNat n.toInt.toNat →
     Holds s.data.dmem (view R (s.data.dmem[·]?)) →
     R.Pairwise Apart →
-    (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 88 a) →
+    (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 84 a) →
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → 8 ≤ (a - s.data.regs.rsp.toBitVec).toNat) →
     (∀ a, Inside A 88 a → 8 ≤ (a - s.data.regs.rsp.toBitVec).toNat) →
     (∀ r ∈ R, r.2.1 < 2 ^ 63) →
@@ -78,7 +79,7 @@ theorem lay_ok (A RSP : BitVec 64) (r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 : Region) 
     (hlen : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].map (·.2.1) = rcLengths m n)
     (h9 : r9.1 = r7.1 + BitVec.ofNat 64 (4 * (n + 2))) (h10 : r10.1 = A + 88#64)
     (hp : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].Pairwise Apart)
-    (hs : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 88 a)
+    (hs : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a → ¬ Inside A 84 a)
     (hst : ∀ r ∈ [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], ∀ a, Inside r.1 r.2.1 a → 8 ≤ (a - RSP).toNat)
     (hA : ∀ a, Inside A 88 a → 8 ≤ (a - RSP).toNat)
     (n_pos : 0 < n) (n_lt : n < 2 ^ 30) (n_le : n ≤ 64 * m) (m_lt : 64 * m < 2 ^ 31) :
@@ -92,7 +93,7 @@ theorem lay_ok (A RSP : BitVec 64) (r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 : Region) 
     have := (pm.symm.pairwise (R := Apart) hp (fun {x y} h a hy hx => h a hx hy))
     exact List.pairwise_map.mpr this
   have e : (layOf A RSP r0 r1 r2 r3 r4 r5 r6 r7 r8 m n).areas =
-      (A, 88) :: ([r10, r0, r1, r2, r3, r4, r5, r6, r7, r8, r9].map sh ++ [(RSP, 8)]) := by
+      (A, 84) :: ([r10, r0, r1, r2, r3, r4, r5, r6, r7, r8, r9].map sh ++ [(RSP, 8)]) := by
     simp only [Lay.areas, layOf, Lay.PP, List.map_cons, List.map_nil, sh, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9,
       e10, h9, h10, List.cons_append, List.nil_append]
   rw [e, List.pairwise_cons, List.pairwise_append]
@@ -108,7 +109,7 @@ theorem lay_ok (A RSP : BitVec 64) (r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 : Region) 
       exact hs r hr a hy' ha
     · simp only [List.mem_singleton] at hy
       subst hy
-      have := hA a ha
+      have := hA a (by simp only [Inside] at ha ⊢; omega)
       simp only [Inside] at hy' this
       omega
   · intro x hx y hy a hxa hya

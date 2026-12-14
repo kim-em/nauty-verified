@@ -11,7 +11,7 @@ import RcNorm
 mapped. A store inside `X` is a frame (`Frame.store`); frames compose (`Frame.trans`). A load
 outside `X` reads the same (`Frame.load`); a mapped load stays mapped (`Frame.mapped`).
 
-`Lay` fixes the thirteen areas of a run: the struct's fields `[A, A + 88)`, the scratch
+`Lay` fixes the thirteen areas of a run: the struct's fields `[A, A + 84)` (not its padding), the scratch
 `[A + 88, A + 416)`, the eleven model regions but the scratch (the graph, `lab`, `ptn`,
 `*numcells`, `count`, `active`, `workset`, `bucket`, `workperm`, `posp`) and the return slot
 `[RSP, RSP + 8)`. `Lay.Ok` says they are pairwise apart. `L.In S` is the union of the areas
@@ -97,7 +97,7 @@ def Lay.PP (L : Lay) : BitVec 64 := L.BK + BitVec.ofNat 64 (4 * (L.n + 2))
     4 `ptn`, 5 `*numcells`, 6 `count`, 7 `active`, 8 `workset`, 9 `bucket`, 10 `workperm`,
     11 `posp`, 12 the return slot. -/
 def Lay.areas (L : Lay) : List (BitVec 64 × Nat) :=
-  [(L.A, 88), (L.A + 88#64, 328), (L.G, 8 * L.m * L.n), (L.LAB, 4 * L.n), (L.PT, 4 * L.n), (L.NC, 4),
+  [(L.A, 84), (L.A + 88#64, 328), (L.G, 8 * L.m * L.n), (L.LAB, 4 * L.n), (L.PT, 4 * L.n), (L.NC, 4),
    (L.CNT, 4 * L.n), (L.ACT, 8 * L.m), (L.WS, 8 * L.m), (L.BK, 4 * (L.n + 2)), (L.WP, 4 * L.n),
    (L.PP, 4 * L.n), (L.RSP, 8)]
 
@@ -187,7 +187,7 @@ end
 
 /-! ## The areas, one by one -/
 
-@[simp] theorem Lay.area0 (L : Lay) : L.area 0 = (L.A, 88) := rfl
+@[simp] theorem Lay.area0 (L : Lay) : L.area 0 = (L.A, 84) := rfl
 @[simp] theorem Lay.area1 (L : Lay) : L.area 1 = (L.A + 88#64, 328) := rfl
 @[simp] theorem Lay.area2 (L : Lay) : L.area 2 = (L.G, 8 * L.m * L.n) := rfl
 @[simp] theorem Lay.area3 (L : Lay) : L.area 3 = (L.LAB, 4 * L.n) := rfl
