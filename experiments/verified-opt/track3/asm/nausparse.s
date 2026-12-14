@@ -7801,7 +7801,7 @@ dispatch_sparse:
 	.quad	refine_sg
 	.quad	refine_sg
 	.quad	cheapautom_sg
-	.quad	targetcell_sg
+	.quad	t3s_targetcell
 	.quad	nausparse_freedyn
 	.quad	nausparse_check
 	.quad	init_sg
