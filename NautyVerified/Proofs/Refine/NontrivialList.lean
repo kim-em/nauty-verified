@@ -485,7 +485,7 @@ theorem wp_cellLoopNL {T : List Common.AST.ident}
 
 /-- `refine`'s pass for a nontrivial splitting cell is HexGraphIso's `refineNontrivial`. -/
 theorem wp_nontrivial : NontrivialPass xi := by
-  intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi _hinj hnc hs1 hs2 h12 hse h2n hx hQ
+  intro n Q le m L ctx st aw split1 split2 hok hcS hm ht hi _hinj _hsym hnc hs1 hs2 h12 hse h2n hx hQ
   obtain ⟨⟨⟨cvx, hcvx, hLx⟩, pvx, hpax, hpox⟩, hptx, hcap2⟩ := hx
   have d := hok.wd
   have hn := hok.nlt

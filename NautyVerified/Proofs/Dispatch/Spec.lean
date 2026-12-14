@@ -90,7 +90,7 @@ structure Ops where
   Gr := Ctx
   Store n := Array (VSet n)
   StoreOk {n} _ c := c.size = n
-  GraphOk _ := True
+  GraphOk {n} G := ∀ u w, u < n → w < n → (G.g[u]!).mem w = (G.g[w]!).mem u
   blank {n} _ := Array.replicate n VSet.empty
   refine := refine
   targetcell := targetcell

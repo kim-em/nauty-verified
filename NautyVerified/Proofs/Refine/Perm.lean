@@ -12,6 +12,7 @@ nontrivial pass may use that its splitter's members are distinct.
 - `labInj_of_perm_range`: a permutation of `0 .. n-1` is injective;
 - `perm_range_of_surj`: a surjective labelling of size `n` is a permutation of `0 .. n-1`
   (a copy of `Dispatch.perm_range_of_surj`, which the refine proofs do not import);
+- `GSymm`: the graph's rows are symmetric, which the callers also pass;
 - `labInj_refineStep`: one `refineStep` keeps `LabInj` (a copy of HexGraphIso's private
   lemma in `Equitable/Fix.lean`).
 -/
@@ -19,6 +20,10 @@ nontrivial pass may use that its splitter's members are distinct.
 namespace NautyVerified.Proofs.Refine
 
 open Hex.GraphIso.Nauty
+
+/-- The graph's rows are symmetric: `w ∈ g[v]` iff `v ∈ g[w]`, for vertices below `n`. -/
+def GSymm {n : Nat} (ctx : Ctx n) : Prop :=
+  ∀ u w, u < n → w < n → (ctx.g[u]!).mem w = (ctx.g[w]!).mem u
 
 theorem labInj_of_perm_range {lab : Array Nat} {n : Nat} (hs : lab.size = n)
     (hp : lab.toList.Perm (List.range n)) : LabInj lab n := by

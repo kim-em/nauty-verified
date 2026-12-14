@@ -163,7 +163,7 @@ def NontrivialPass (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 split2 : Nat},
     Ok n L → L.M ≤ L.capS → Mem m L ctx st aw → Tmp le L st → StInv n L st → LabInj st.lab n →
-    st.numcells < n →
+    GSymm ctx → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) →
     PTree.get dense.id.split2 le = some (.Vint (ir split2)) →
     split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n →
@@ -342,8 +342,8 @@ theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Po
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {s : Nat} (hok : Ok n L) (hcS : L.M ≤ L.capS)
     (hm : Mem m L ctx st aw)
-    (ht : Tmp le L st) (hi : StInv n L st) (hinj : LabInj st.lab n) (hnc : st.numcells < n)
-    (hx : CntListT L le m st)
+    (ht : Tmp le L st) (hi : StInv n L st) (hinj : LabInj st.lab n) (hsym : GSymm ctx)
+    (hnc : st.numcells < n) (hx : CntListT L le m st)
     (hps : pickSplit st.active st.hint = some s)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir s)))
     (hQ : ∀ le' m', Done le' m' L ctx (refineStep ctx L.level s st) →
@@ -353,7 +353,7 @@ theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Po
   wp_iterG D0_sem True.intro hok (cntList_xok hok (us := []) (by decide))
     (fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx hQ)
     (fun hm ht hi hj hnc hs1 hs2 h12 he h2n hx hQ =>
-      hN hok hcS hm ht hi hj hnc hs1 hs2 h12 he h2n hx hQ)
+      hN hok hcS hm ht hi hj hsym hnc hs1 hs2 h12 he h2n hx hQ)
     hm ht hi hinj hnc hx hps hs1 hQ
 
 /-- The loop state with fuel `F`: memory and temporaries describe `st`, and the
@@ -409,14 +409,14 @@ theorem wp_mainLoopG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
 theorem wp_mainLoop (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st₀ : RefineSt n} (hok : Ok n L)
     (hcS : L.M ≤ L.capS) (hd : Done le m L ctx st₀) (hx : CntListT L le m st₀)
-    (hinj : LabInj st₀.lab n)
+    (hinj : LabInj st₀.lab n) (hsym : GSymm ctx)
     (hQ : ∀ le' m', Done le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
       Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine mainLoop Q empty_env le m :=
   wp_mainLoopG D0_sem (by decide) True.intro hok (cntList_xok hok (by decide))
     (fun hm ht hi hc hnc hs hsp hx hQ => hT hok hm ht hi hc hnc hs hsp hx hQ)
     (fun hm ht hi hj hnc hs1 hs2 h12 he h2n hx hQ =>
-      hN hok hcS hm ht hi hj hnc hs1 hs2 h12 he h2n hx hQ)
+      hN hok hcS hm ht hi hj hsym hnc hs1 hs2 h12 he h2n hx hQ)
     hd hx hinj hQ
 
 end NautyVerified.Proofs.Refine
