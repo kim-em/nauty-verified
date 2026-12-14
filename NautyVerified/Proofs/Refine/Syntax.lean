@@ -552,10 +552,10 @@ kernel_rfl body_eq : dense.body.refine = body
 
 /-! ## `refine_core`
 
-`int refine_core(struct nv_ref *r)` loads the twelve fields into temporaries (`coreLoads`;
-`workset`, `bucket` and `workperm` are the temporaries `workset__1`, `bucket__1`,
-`workperm__1`, which shadow the globals), then runs the old body after its allocations on
-those temporaries, with the inner structs `r->triv` and `r->cells` (`trivArgC`, `cellsArgC`)
+`int refine_core(struct nv_ref *r)` loads nine fields into temporaries (`coreLoads`; not
+`workset`, `bucket` and `workperm`: the body uses those globals, as the old body did, and
+the wrapper stores their values into the fields), then runs the old body after its
+allocations, with the inner structs `r->triv` and `r->cells` (`trivArgC`, `cellsArgC`)
 in place of the static `nv_arg`'s members, and copies `active` and `workset` to themselves
 word by word once before the main loop (`copyLoopC`) instead of `active` before each inner
 call. The guard's SimplExpr temporaries are
@@ -568,7 +568,7 @@ abbrev rDeref : expr := .Ederef (.Etempvar dense.id.«r» (tptr refTy)) refTy
 /-- `r->f`. -/
 abbrev rFld (f : Common.AST.ident) (ty : type) : expr := .Efield rDeref f ty
 
-/-- The twelve field loads, then `rest`. -/
+/-- The nine field loads (all but `workset`, `bucket` and `workperm`), then `rest`. -/
 abbrev coreLoads (rest : statement) : statement :=
   .Ssequence (sk (.Sset dense.id.«g» (rFld dense.id.«g» (tptr tulong))))
   (.Ssequence (sk (.Sset dense.id.«lab» (rFld dense.id.«lab» (tptr tint))))
@@ -576,12 +576,9 @@ abbrev coreLoads (rest : statement) : statement :=
   (.Ssequence (sk (.Sset dense.id.«numcells» (rFld dense.id.«numcells» (tptr tint))))
   (.Ssequence (sk (.Sset dense.id.«count» (rFld dense.id.«count» (tptr tint))))
   (.Ssequence (sk (.Sset dense.id.«active» (rFld dense.id.«active» (tptr tulong))))
-  (.Ssequence (sk (.Sset dense.id.workset__1 (rFld dense.id.«workset» (tptr tulong))))
-  (.Ssequence (sk (.Sset dense.id.bucket__1 (rFld dense.id.«bucket» (tptr tint))))
-  (.Ssequence (sk (.Sset dense.id.workperm__1 (rFld dense.id.«workperm» (tptr tint))))
   (.Ssequence (sk (.Sset dense.id.«level» (rFld dense.id.«level» tint)))
   (.Ssequence (sk (.Sset dense.id.«m» (rFld dense.id.«m» tint)))
-  (.Ssequence (sk (.Sset dense.id.«n» (rFld dense.id.«n» tint))) rest)))))))))))
+  (.Ssequence (sk (.Sset dense.id.«n» (rFld dense.id.«n» tint))) rest))))))))
 
 /-- `r->triv`. -/
 abbrev trivArgC : expr := .Efield rDeref dense.id.«triv» (Tstruct dense.id.«nv_triv» noattr)
@@ -640,32 +637,11 @@ abbrev guardC : statement :=
         (.Sset (idOf 703) (ci 0 tint))))
     (.Sifthenelse (tv (idOf 703)) .Sskip .Sbreak))
 
-/-- `zeroLoop` on the temporaries. -/
-abbrev zeroLoopC : statement :=
-  .Ssequence (sk (.Sset dense.id.«i» (ci 0 tint)))
-    (.Sloop
-      (.Ssequence
-        (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«n») tint) .Sskip .Sbreak))
-        (.Ssequence (sk (.Sassign (ix dense.id.«count» (tv dense.id.«i»)) (ci 0 tint)))
-          (.Ssequence (sk (.Sassign (ix dense.id.workperm__1 (tv dense.id.«i»)) (ci 0 tint)))
-            (.Ssequence (sk (.Sassign (ix dense.id.bucket__1 (tv dense.id.«i»)) (ci 0 tint)))
-              (sk (.Sassign (ix dense.id.bucket__1
-                (.Ebinop .Oadd (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint) (tv dense.id.«i») tint))
-                (ci 0 tint)))))))
-      (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
+/-- `refine_core`'s zeroing of the work arrays is the old one (`zeroThen`, on the globals). -/
+abbrev zeroThenC (rest : statement) : statement := zeroThen rest
 
-/-- `zeroThen` on the temporaries. -/
-abbrev zeroThenC (rest : statement) : statement :=
-  .Ssequence zeroLoopC
-    (.Ssequence (sk (.Sassign (ix dense.id.bucket__1 (tv dense.id.«n»)) (ci 0 tint)))
-      (.Ssequence
-        (sk (.Sassign (ix dense.id.bucket__1 (.Ebinop .Oadd (tv dense.id.«n») (ci 1 tint) tint))
-          (ci 0 tint)))
-        rest))
-
-/-- `bucket__1 + (n + 2)`. -/
-abbrev pospEC : expr :=
-  .Ebinop .Oadd (pi dense.id.bucket__1) (.Ebinop .Oadd (tv dense.id.«n») (ci 2 tint) tint) (tptr tint)
+/-- `bucket + (n + 2)`, as in the old body. -/
+abbrev pospEC : expr := pospE
 
 /-- `trivArgs` into `r->triv`. -/
 abbrev trivArgsC (rest : statement) : statement :=
@@ -675,7 +651,7 @@ abbrev trivArgsC (rest : statement) : statement :=
   (.Ssequence (setFieldTC dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
   (.Ssequence (setFieldTC dense.id.«count» (tptr tint) (pi dense.id.«count»))
   (.Ssequence (setFieldTC dense.id.«active» (tptr tulong) (pv dense.id.«active»))
-  (.Ssequence (setFieldTC dense.id.«bucket» (tptr tint) (pi dense.id.bucket__1))
+  (.Ssequence (setFieldTC dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
   (.Ssequence (setFieldTC dense.id.«level» tint (tv dense.id.«level»))
   (.Ssequence (setFieldTC dense.id.«m» tint (tv dense.id.«m»))
   (.Ssequence (setFieldTC dense.id.«n» tint (tv dense.id.«n»))
@@ -696,7 +672,7 @@ abbrev trivCallC : statement :=
 /-- The trivial-splitter pass of `refine_core`. -/
 abbrev trivialC : statement := trivArgsC trivCallC
 
-/-- `cellsArgs` into `r->cells`, from the temporaries. -/
+/-- `cellsArgs` into `r->cells`. -/
 abbrev cellsArgsC (rest : statement) : statement :=
   .Ssequence (setFieldC dense.id.«g» (tptr tulong) (.Etempvar dense.id.«g» (tptr tulong)))
   (.Ssequence (setFieldC dense.id.«lab» (tptr tint) (pi dense.id.«lab»))
@@ -704,9 +680,9 @@ abbrev cellsArgsC (rest : statement) : statement :=
   (.Ssequence (setFieldC dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
   (.Ssequence (setFieldC dense.id.«count» (tptr tint) (pi dense.id.«count»))
   (.Ssequence (setFieldC dense.id.«active» (tptr tulong) (pv dense.id.«active»))
-  (.Ssequence (setFieldC dense.id.«workset» (tptr tulong) (pv dense.id.workset__1))
-  (.Ssequence (setFieldC dense.id.«bucket» (tptr tint) (pi dense.id.bucket__1))
-  (.Ssequence (setFieldC dense.id.«workperm» (tptr tint) (pi dense.id.workperm__1))
+  (.Ssequence (setFieldC dense.id.«workset» (tptr tulong) (.Evar dense.id.«naugraph:workset» (tptr tulong)))
+  (.Ssequence (setFieldC dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
+  (.Ssequence (setFieldC dense.id.«workperm» (tptr tint) (.Evar dense.id.«naugraph:workperm» (tptr tint)))
   (.Ssequence (setFieldC dense.id.«level» tint (tv dense.id.«level»))
   (.Ssequence (setFieldC dense.id.«m» tint (tv dense.id.«m»))
   (.Ssequence (setFieldC dense.id.«n» tint (tv dense.id.«n»))
@@ -728,53 +704,15 @@ abbrev cellsCallC : statement :=
       (sk (.Sset dense.id.«hint» (.Efield cellsArgC dense.id.«hint» tint)))
       (sk (.Sset dense.id.«maxpos» (.Efield cellsArgC dense.id.«maxpos» tint))))
 
-/-- `workset__1[e] == 0`. -/
-abbrev wsZeroC (e : expr) : expr :=
-  .Ebinop .Oeq (.Ederef (.Ebinop .Oadd (pv dense.id.workset__1) e (tptr tulong)) tulong)
-    (ci 0 tint) tint
+abbrev wsZeroC (e : expr) : expr := wsZero e
 
-abbrev scanLoC : statement :=
-  .Ssequence (sk (.Sset dense.id.«wlo» (ci 0 tint)))
-    (.Sloop (.Ssequence (sk (.Sifthenelse (wsZeroC (tv dense.id.«wlo»)) .Sskip .Sbreak)) .Sskip)
-      (sk (.Sset dense.id.«wlo» (.Ebinop .Oadd (tv dense.id.«wlo») (ci 1 tint) tint))))
+abbrev scanLoC : statement := scanLo
 
-abbrev scanHiC : statement :=
-  .Ssequence (sk (.Sset dense.id.«wn» (tv dense.id.«m»)))
-    (.Sloop
-      (.Ssequence
-        (sk (.Sifthenelse (wsZeroC (.Ebinop .Osub (tv dense.id.«wn») (ci 1 tint) tint)) .Sskip .Sbreak))
-        .Sskip)
-      (sk (.Sset dense.id.«wn» (.Ebinop .Osub (tv dense.id.«wn») (ci 1 tint) tint))))
+abbrev scanHiC : statement := scanHi
 
-abbrev windowThenC (rest : statement) : statement :=
-  .Ssequence scanLoC
-    (.Ssequence scanHiC
-      (.Ssequence (sk (.Sset dense.id.«wn» (.Ebinop .Osub (tv dense.id.«wn») (tv dense.id.«wlo») tint))) rest))
+abbrev windowThenC (rest : statement) : statement := windowThen rest
 
-abbrev fillWSC : statement :=
-  (.Ssequence
-    (sk (.Sset dense.id.«i» (tv dense.id.«split1»)))
-    (.Sloop
-      (.Ssequence
-        (sk (.Sifthenelse (.Ebinop .Ole (tv dense.id.«i») (tv dense.id.«split2») tint) .Sskip .Sbreak))
-        (sk
-          (.Sassign
-            (.Ederef
-              (.Ebinop .Oadd
-                (pv dense.id.workset__1)
-                (.Ebinop .Oshr (ix dense.id.«lab» (tv dense.id.«i»)) (ci 6 tint) tint)
-                (tptr tulong))
-              tulong)
-            (.Ebinop .Oor
-              (.Ederef
-                (.Ebinop .Oadd
-                  (pv dense.id.workset__1)
-                  (.Ebinop .Oshr (ix dense.id.«lab» (tv dense.id.«i»)) (ci 6 tint) tint)
-                  (tptr tulong))
-                tulong)
-              (bitOf dense.id.«naugraph:bit» (ix dense.id.«lab» (tv dense.id.«i»)))
-              tulong))))
-      (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint)))))
+abbrev fillWSC : statement := fillWS
 
 /-- The nontrivial-splitter pass of `refine_core`. -/
 abbrev nontrivialC : statement :=
@@ -783,7 +721,7 @@ abbrev nontrivialC : statement :=
       (sk
         (.Sset dense.id.«es_»
           (.Ebinop .Oadd
-            (.Ecast (pv dense.id.workset__1) (tptr tulong))
+            (.Ecast (.Evar dense.id.«naugraph:workset» (tptr tulong)) (tptr tulong))
             (tv dense.id.«m»)
             (tptr tulong))))
       (.Sloop
@@ -792,7 +730,7 @@ abbrev nontrivialC : statement :=
             (.Sifthenelse
               (.Ebinop .Ogt
                 (pv dense.id.«es_»)
-                (.Ecast (pv dense.id.workset__1) (tptr tulong))
+                (.Ecast (.Evar dense.id.«naugraph:workset» (tptr tulong)) (tptr tulong))
                 tint)
               .Sskip
               .Sbreak))
@@ -822,9 +760,9 @@ abbrev stepC : statement :=
         (sk (mash (.Ebinop .Oadd (tv dense.id.«split1») (tv dense.id.«split2») tint)))
         (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«split1») (tv dense.id.«split2») tint) trivialC nontrivialC)))))
 
-/-- `ws[p]` for `refine_core`'s `workset__1`. -/
+/-- `workset[p]`. -/
 abbrev wix (a : expr) : expr :=
-  .Ederef (.Ebinop .Oadd (pv dense.id.workset__1) a (tptr tulong)) tulong
+  .Ederef (.Ebinop .Oadd (.Evar dense.id.«naugraph:workset» (tptr tulong)) a (tptr tulong)) tulong
 
 /-- `for (i = 0; i < M; ++i) { active[i] = active[i]; workset[i] = workset[i]; }`: both sets
 hold plain bytes from here on. -/

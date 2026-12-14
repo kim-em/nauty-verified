@@ -19,7 +19,7 @@ open NautyVerified.Proofs.IO.PutAux
 
 namespace OutBlock
 /-- `nv_syswrite`'s block in the dense program. -/
-def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 101
+def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 102
 /-- `nv_outbuf`'s block in the dense program. -/
 def denseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 14
 /-- `nv_syswrite`'s block in the sparse program. -/

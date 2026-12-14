@@ -3503,8 +3503,7 @@ refine_core(struct nv_ref *r)
 {
     graph *g;
     int *lab,*ptn,*numcells,*count;
-    set *active,*workset;
-    int *bucket,*workperm;
+    set *active;
     int level,m,n;
 """
 
@@ -3512,7 +3511,7 @@ RC_CORE_LOADS = """    long *zp;
     int zi;
 
     g = r->g; lab = r->lab; ptn = r->ptn; numcells = r->numcells; count = r->count;
-    active = r->active; workset = r->workset; bucket = r->bucket; workperm = r->workperm;
+    active = r->active;
     level = r->level; m = r->m; n = r->n;
 
 """
@@ -3560,8 +3559,9 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
 def cells_list_rc(original):
     """cellsia with refine's body after its three DYNALLOC1s outlined into the non-static
     `int refine_core(struct nv_ref *r)` (the interface of asm/refine_core.S). refine_core
-    loads the fields into locals of refine's names (workperm, workset and bucket shadow the
-    DYNALLSTAT globals), runs refine's former body with the callee structs r->triv and
+    loads the fields g .. n except workset, bucket and workperm into locals of refine's
+    names (the body uses the DYNALLSTAT globals workset, bucket and workperm, which the
+    wrapper stores into those fields, as refine's body did), runs refine's former body with the callee structs r->triv and
     r->cells in place of nv_arg's members, copies active and workset to themselves word by
     word once before the main loop (in place of active's copies before each inner call), zeroes the scratch save .. triv (41 words) and
     returns CLEANUP(longcode). refine keeps its allocations, zeroes the scratch of its local

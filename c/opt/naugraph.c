@@ -290,8 +290,7 @@ refine_core(struct nv_ref *r)
 {
     graph *g;
     int *lab,*ptn,*numcells,*count;
-    set *active,*workset;
-    int *bucket,*workperm;
+    set *active;
     int level,m,n;
     int i,c1,c2,labc1;
     setword x;
@@ -308,7 +307,7 @@ refine_core(struct nv_ref *r)
     int zi;
 
     g = r->g; lab = r->lab; ptn = r->ptn; numcells = r->numcells; count = r->count;
-    active = r->active; workset = r->workset; bucket = r->bucket; workperm = r->workperm;
+    active = r->active;
     level = r->level; m = r->m; n = r->n;
 
     for (i = 0; i < n; ++i)
