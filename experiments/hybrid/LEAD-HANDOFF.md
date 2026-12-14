@@ -30,8 +30,7 @@
     as a hypothesis. Afterwards merge c28m into c28 (A3c4's later c28 commits are in RefineCore/C/*), then
     `git worktree remove` + `git branch -d` for c28m and wi.
   - opt/track2-rck (Kraken `Rc*.lean`, extract.py/rc_programs.py/check.sh E6 tooling; A5's rck5 merged):
-    handoffs `.lake/t2-cl/{A4,A4b,A4c,A4d}/handoff.txt`; A4e running (loop front/middle, invariant, exit; then model link,
-    RcSpecProof/RcAsm). Agent ids (for SendMessage): A2 a652f9f21a281d709, A3c4 a5da744d109752149,
+    handoffs `.lake/t2-cl/{A4,A4b,A4c,A4d}/handoff.txt`; A4e FINISHED at e7337ae0 (handoff `.lake/t2-cl/A4e/handoff.txt`): Inv vs frozen model, rc_head, rc_front (RcPick = RefineCore.pick), rc_triv, rc_cells, padding fix 80622e17. Next: rc_mid 177->217, rc_iter + loop theorem, exit 238, entry + rc_native. Agent ids (for SendMessage): A2 a652f9f21a281d709, A3c4 a5da744d109752149,
     A4e aa03aa8ce55df6989, A3m a72a0117d68eb3486.
 - **Lead notes and kit:** `.lake/t2-cl/L6/notes.txt`, `L6/rules.txt` (sub-agent rules), `L6/kit` (Rc compile).
 - **Remaining after those:** hybrid registry cases (SameXi.recorded_dense 5th disjunct, ExternalClight, Mixed), RcRealize +
