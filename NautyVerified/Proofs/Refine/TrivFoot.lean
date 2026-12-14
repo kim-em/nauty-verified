@@ -473,7 +473,9 @@ def trivSpecC {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
   pre args m := (trivSpec L ctx st aw split1).pre args m ∧ st.longcode < 32768 ∧
     PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)
   post args m t v m' := (trivSpec L ctx st aw split1).post args m t v m' ∧
-    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m'
+    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m' ∧
+    -- frame (work arrays): the call writes plain bytes in its regions only
+    Hybrid.Footprint.AgreesB m (trivLocs L n) m'
 
 theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
@@ -593,6 +595,7 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       exact this
     have hlc : (refineTrivial ctx L.level split1 st).longcode = sF.longcode := hcorrF.longcode.symm
     rw [hlc]
+    refine ⟨?_, hag''⟩
     exact cert_triv hok hm hC hf hc hpvi hread hran hag''.1
       (hm''.lab.congr fun i hi => by rw [hcorrF.lab i hi]; rfl)
       (hm''.ptn.congr fun i hi => by rw [hcorrF.ptn i hi]; rfl)
@@ -605,7 +608,7 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     rcases hR with rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
-    · exact ⟨hpost.1.1, hpost.2⟩
+    · exact ⟨hpost.1.1, hpost.2.1⟩
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
