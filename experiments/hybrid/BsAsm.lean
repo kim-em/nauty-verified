@@ -1,5 +1,6 @@
 import BsCellLoop
 import BsSpec
+import BsSpecProof
 
 /-!
 # `bestcell_sg_core.S` implements the model
@@ -7,7 +8,8 @@ import BsSpec
 `ctx_spec` runs the routine from its entry: the register parking and the scan (`blk_entry`,
 `loop_scan`), the return of `n` when no cell is nonsingleton (`blk_retn`), else the clear
 (`loop_zero`), the cell loop (`blk_clinit`, `loop_cl`) and the result `START[j]` (`blk_res`),
-then the restores and the return (`blk_ret`).
+then the restores and the return (`blk_ret`). `bs_native` turns it into the byte-level
+contract `BsNative` of the linked routine (`bs_native_of_ctx`).
 -/
 
 namespace NautyVerified.Hybrid.BsAsm
@@ -175,5 +177,9 @@ theorem ctx_spec : CtxSpec := by
   exact finish h ra hret _ _ d7 z0 z1 z2 z3 z4 z5 (by rw [hr7]; exact hC6.rsp)
     (by rw [hdf7, hdf6]; exact hdf0)
     (by rw [hr7]; exact signExtend_ofInt32 _ (by omega) (by omega)) (by rw [hm7]; exact himg6)
+
+/-- `bestcell_sg_core.S`, linked anywhere, implements `BestcellSgCore.onBytes`. -/
+theorem bs_native : BsNative bs.toExecutable :=
+  bs_native_of_ctx ctx_spec
 
 end NautyVerified.Hybrid.BsAsm
