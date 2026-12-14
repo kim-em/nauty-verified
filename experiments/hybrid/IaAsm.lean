@@ -1,12 +1,12 @@
 import IaLoops
-import IaSpec
+import IaSpecProof
 
 /-!
 # `isautom_core.S` implements `IsautomCore.onBytes` (model level)
 
 `ctx_spec` runs the routine from its entry: the register parking and the arguments (`blk_entry`),
 the rows (`loop_rows`), the result `TRUE` (`blk_true`) or `FALSE` (`blk_false`), and the restores
-and the return (`blk_ret`).
+and the return (`blk_ret`). `ia_native`: the linked bytes meet the byte-level contract `IaNative`.
 -/
 
 namespace NautyVerified.Hybrid.IaAsm
@@ -68,5 +68,9 @@ theorem ctx_spec : CtxSpec := by
     intro d1 hr1 hz1 hm1 hdf1
     exact finish ra hret _ i d1 (hF.of_regs (a := .ofBitVec 0#64) (b := d.regs.rbx) (c := d.regs.rcx)
       (x := d.regs.rdx) (t := d.regs.r10) (u := d.regs.r11) hr1 hz1 hm1 hdf1) (by rw [hr1]; rfl)
+
+/-- `isautom_core.S`, linked anywhere, implements `IsautomCore.onBytes`. -/
+theorem ia_native : IaNative ia.toExecutable :=
+  ia_native_of_ctx ctx_spec
 
 end NautyVerified.Hybrid.IaAsm
