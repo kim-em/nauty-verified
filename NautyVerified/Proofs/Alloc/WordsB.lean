@@ -118,4 +118,28 @@ theorem LongsOk.agrees_out {m m' : mem} {ls : List Hybrid.Footprint.Loc} {c : Na
   rw [hA.load_eq fun z _ _ hw => absurd hw (hout z)]
   exact hv.load i hi
 
+/-- An array of `int`s (at any base) survives plain writes that keep the permissions. -/
+theorem ints_byteW {m m' : mem} {b : block} {base : Int} {k : Nat} {v : Nat → Lib.Integers.int}
+    (h : ArrayAt m .Mint32 b base (fun i => .Vint (v i)) k)
+    (hacc : m'.mem_access = m.mem_access) (hw : ByteW m m') :
+    ∃ v' : Nat → Lib.Integers.int, ArrayAt m' .Mint32 b base (fun i => .Vint (v' i)) k := by
+  have : ∀ i, ∃ x, i < k → Mem.load .Mint32 m' b (elemOfs .Mint32 base i) = some (.Vint x) := by
+    intro i
+    by_cases hi : i < k
+    · have hl := h.load i hi
+      have hb := bytes_of_load32 hl
+      have hb' : Mem.loadbytes m b (elemOfs .Mint32 base i) (size_chunk .Mint32) =
+          some (((RefineCells.leBytes 4 (bv32 (v i)).toNat).map RefineCells.natByte).map
+            memval.Byte) := by
+        rw [List.map_map]; exact hb
+      obtain ⟨ys, hys⟩ := plain_byteW hacc hw hb'
+      rw [← toMem_map_byteNat] at hys
+      exact ⟨_, fun _ => load32_of_bytes (fun x hx => by
+          obtain ⟨y, _, rfl⟩ := List.mem_map.1 hx; exact byteNat_lt y) hys
+        (Mem.load_valid_access _ _ _ _ _ hl).2⟩
+    · exact ⟨ir 0, fun h => absurd h hi⟩
+  exact ⟨fun i => Classical.choose (this i), ⟨h.base_nonneg, h.fits,
+    fun i hi => Classical.choose_spec (this i) hi,
+    fun i hi => valid_access_acc hacc (h.writable i hi)⟩⟩
+
 end NautyVerified.Proofs.Alloc

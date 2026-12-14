@@ -80,6 +80,11 @@ theorem nontrivialCell_ptn_out {n : Nat} (ctx : Ctx n) (level : Nat) (ws : VSet 
     rw [this]
     exact windowScan_ptn_out level c e _ hj _ _ _ _
 
+/-- The work arrays up to their capacities (`WorkT`) and `count`'s first `n` entries hold
+`int`s: `refine1`'s passes keep this. -/
+def WorkC (n : Nat) (L : Loc) (m : mem) : Prop :=
+  WorkT L m ∧ ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n
+
 structure PassInvN {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (ws : VSet n) (Sp : temp_env → mem → Prop) (R : RefineSt n) (p : Nat)
     (stc : RefineSt n) : Prop where
@@ -97,6 +102,8 @@ structure PassInvN {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n
   hint : stc.hint < n
   maxpos : stc.maxpos < n
   code : stc.longcode < 2 ^ 62
+  -- frame: the work arrays and `count` hold `int`s / `long`s
+  work : WorkC n L m
 
 theorem notCellW_bS {L : Loc} (d : WDist L) : ¬ cellW L L.bS := by
   rintro (h | h | h | h | h | h | h)
@@ -123,7 +130,10 @@ def CellPass (xi : ExternalCalls) (f : function) (cn : statement) (T : List Comm
     (∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
       Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
       CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
-      (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB) → (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
+      (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB ∧
+        ((∀ j, ∃ i, bv0 j = .Vint i) → ∀ j, ∃ i, bv j = .Vint i)) →
+      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW ∧
+        ((∀ j, ∃ i, wv0 j = .Vint i) → ∀ j, ∃ i, wv j = .Vint i)) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
       ArrayAt m' .Mint32 L.bc L.cb
         (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
@@ -219,15 +229,18 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
         have hlt : c < en := by omega
         have hf := CFrame.of hok hm hP.ok
         have hSp1 : Sp le1 m' := hSo.temps hP.sp fun z hz => ho1 z fun h => hz (h ▸ by simp)
-        obtain ⟨bv0, hbv0⟩ := malloced_array (hm.dB.mal (by have := hok.capB; omega)) .Mint32 4
-          rfl rfl L.capB (Nat.le_refl _)
-        obtain ⟨wv0, hwv0⟩ := malloced_array (hm.dW.mal (by have := hok.capW; have := hok.n0; omega))
-          .Mint32 4 rfl rfl L.capW (Nat.le_refl _)
+        obtain ⟨⟨⟨wv0, hwv0⟩, hS0, ⟨bv0, hbv0⟩⟩, cv0, hcv0⟩ := hP.work
         have hb0 : SBound n stc stc c c := ⟨rfl, hP.ok.ptnSize, hP.small, hP.code, hP.hint, hP.maxpos,
           by omega⟩
-        obtain ⟨cv0, hcv0⟩ := hm.cnt
         refine hCP hSp1 hf hm ht1 hP.ok hb0 hlt hen' hc1 hcell2 hbv0 hwv0 hcv0 ?_
-        intro le2 m2 aw2 hm2 ht2 hco2 _ _ hu2 hk2 _ g2
+        intro le2 m2 aw2 hm2 ht2 hco2 ⟨bv2, hbv2, hbI2⟩ ⟨wv2, hwv2, hwI2⟩ hu2 hk2 hc2 g2
+        have hcI2 : IntArr (cntVals (countsOf ctx stc.lab ws c en) c (en - c)
+            fun i => .Vint (cv0 i)) := fun j => by
+          unfold cntVals
+          split
+          · exact ⟨_, rfl⟩
+          · exact ⟨_, rfl⟩
+        obtain ⟨cv2, hcv2, -⟩ := hcI2.arr hc2
         have hJ : J (n - c) E0 empty_env le2 m2 := by
           refine ⟨rfl, rfl, c, en, _, Nat.le_of_lt hlt, hen', rfl, ?_,
             { mem := ⟨aw2, hm2⟩
@@ -246,7 +259,10 @@ theorem wp_cellLoopN {cn : statement} {T : List Common.AST.ident}
               nc := by have := hco2.nc; have := hP.nc; omega
               hint := hco2.hint
               maxpos := hco2.maxpos
-              code := hco2.code }⟩
+              code := hco2.code
+              work := ⟨⟨Alloc.IntsOk.of_vals hwv2 fun i _ => hwI2 (fun j => ⟨_, rfl⟩) i,
+                hS0.unch hu2 (notCellW_bS d),
+                Alloc.IntsOk.of_vals hbv2 fun i _ => hbI2 (fun j => ⟨_, rfl⟩) i⟩, cv2, hcv2⟩ }⟩
           rw [g2 _ hcT.1]; exact hcell2
         exact ⟨hJ, hJ⟩
     · rw [ite_eq_right (by simpa using hcn)]
