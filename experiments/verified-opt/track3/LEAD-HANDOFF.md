@@ -19,6 +19,35 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 - **Iteration 4 proof in progress** on t3/ch (worktree `~/track3-scratch/wt-ch`, L0 f7dfb836); agent CH does leaf `Sp/Fn/T3Cheapautom/` + switch (cheapautomSgA/cheapautomA -> 0x40dd00, SparseDispatch), Lean project `~/track3-scratch/ch-lean`.
 - **Iteration 4 merged** (opt/track3 1d95ff52): CH leaf 822 lines (`Sp/Fn/T3Cheapautom/`), switch (Lib/SparseDispatch cheapautomSgA 0x40dd00 + oldCheapautomSgA, Sp/Lib/NautyState cheapautomA, CheapautomSg at old address, SparseDispatch uses t3s_cheapautom_spec), receipt 3a6f8182, TRUST row 4. outcheck 149/149. Counts vs 699e780f (`l7/c4/counts-final.json`): cycles 1.044 / 1.034, instructions 1.043 / 1.030. **check_trust_s4 PASSED** at 1d95ff52 (`~/track3-scratch/logs/check_trust_s4.log`): axioms line 223811, "trust check passed: 69297 constants" 223829, shas 223830-223832 (all 3a6f8182), EXIT 0 223835, no sorryAx; Final/Track3/check_trust unchanged vs 0cdadc94. Frame copy `.lake/verified-opt/track3/frames/3a6f8182/sparse`. Reported to main.
 - Seventh-lead process notes: the measure-first loop worked well (one prototype agent, then leaf agents in parallel with a call-site agent; a scratch-only sorry stub let the call-site agent compile before the leaves landed, deleted before commit). Lean projects: copy an already-built project (`cp -a --reflink=always ~/track3-scratch/cl-lean NEW`, then sed its two srcDir lines to the new worktree) instead of the template: saves about an hour. `build.sh OUTDIR` writes an empty layout file unless `.lake/verified-opt/track4/sparse` exists in that worktree; run `tools/layout_check.py` against opt-track3's track-4 ELF by hand.
+- **Coordinator question: what would amendment 2b (in-place jcc rel32 retargets into F) cost?** These are the seventh lead's findings, from reading only; nothing was measured.
+  - **(a) Tooling.** The chunk merging is not just a gen_chunks convention.
+    - The trusted decoder itself requires every jcc target to be an instruction start inside the decoded region. See `Decode.lean` §Branches (lines 84-85 and the region check around line 816).
+    - The reason is that Kraken's `jcc` takes only a label, so each region must be a closed program. That is `Dense/Layout.lean`'s `Closed`, and `eventually_chunk` needs every chunk closed.
+    - gen_chunks merges chunks to keep that property. With a jcc from refine_sg (chunk 060, 0x40aa40) into F, everything from refine_sg up to the target becomes one region: sortlists_sg..sparsenauty and every F routine before the target.
+    - There are two routes, and both need the same new lemma. That lemma is a relaxed `eventually_chunk`: a run inside a chunk that is closed except for listed jccs transfers to the whole program, provided it stops before such a jcc. The whole program is still closed. The jcc itself is then stepped once in `sparseProg`.
+    - **Route M (merge), no trusted change.**
+      - gen_dense emits the merged region as `catAll` of the old per-function pieces, and each existing proof lifts through a two-level transfer.
+      - Cost: the relaxed lemma plus the two-level transfer, about 300-600 lines next to the 257-line `Layout.lean`; generator changes; mechanical re-pointing of the proved functions in the merged range (sortlists_sg, sparsenauty and the F routines t3s_targetcell, t3s_sortints, t3s_nv_*, t3s_cheapautom).
+      - Placing the new slice first in F (moving t3s_targetcell, which is only layout constants) keeps F's existing routines out of the merge. Then only chunks 061-069 merge.
+    - **Route D (decoder), simpler tooling but a TRUST change.**
+      - Decode.lean would accept a jcc whose target lies outside the region, still as `.jcc cc (addrLabel t)`. The whole image's closedness is then checked once, by `closedCheck`, on `catAll`.
+      - gen_chunks would stop merging on such jccs.
+      - Cost: about 50 lines in the decoder plus a decodercheck update, the relaxed lemma, and a TRUST.md paragraph. Chunks stay as they are.
+  - **(b) What 2b unlocks** (shares of whole-program cycles in 350e707b). The hot loops are entered only by jcc (SQ, `rel32.txt`).
+    - CELLSTART init, 5.0%. SR found it already a tight scatter, so at most about 1.01.
+    - Nontrivial count plus HITS zeroing, 18.9%. This is the largest phase and has no stand-in yet.
+      - In SR's native harness, track 2's register-allocated refine_sg asm retires 1.24x fewer instructions but is only 1.02-1.10 (about 1.05) faster in cycles in the slot.
+      - SR's "clear HITS during the divide" idea is about 2%.
+      - My guess for a count-loop slice is 1.02-1.03 whole program. That needs a stand-in before anything else.
+    - Trivial scan, 8.4%, plus trivial split, 8.7%.
+      - The split alone is already reachable without 2b, through the existing `jmp .L899` rel32 at 0x40bbe5. SQ's stand-in S1 (t3/sq cf1b5151) measured cycles 1.020 / 1.013 (`sq/counts1.json`) and 1.012 / 1.009 for the final build (`sq/counts2.json`) vs 350e707b.
+      - 2b would let the scan join the split in one F routine. Estimated 1.02-1.03 together; unmeasured.
+    - Everything SR measured suggests gcc's refine_sg is load-bound at IPC 3.2. Slices give about 1.01-1.03 each, not the 1.1x of the dense refine work.
+  - **(c) Proof size for the best slice** (nontrivial count plus HITS, assuming a stand-in confirms at least 1.02).
+    - The slice proof is against the existing segment statements of track 4's proof. The gcc version of those segments (`Sp/Fn/RefineSg/NtCnt*`, `NtCount`, `NtHit*`) is 2.5k lines, so a replacement is about 2-3k.
+    - Add splice glue at the jcc and the jmp back, a few hundred lines, and the one-time infrastructure of (a), 0.5-1k lines.
+    - Total about 3.5-4.5k lines, 2-4 days with 3 agents, comparable to sparse iterations 3 and 4 together. Every further slice then costs only its own segment proof.
+  - **Suggested order if 2b is approved:** first a measurement-only stand-in of the count slice (merge allowed, since it is not proved). Choose between routes M and D only if it clears 1.02.
 - Remaining sparse ideas after iteration 4 (none measured): refine_sg is 53% but blocked (jcc rule; C2 is track-4 size); nv_write's outlen round trip through memory (as nv_read's inpos was); isautom_sg and calloc have no cheap win (CA).
 
 ## 00. Sixth lead (2026-12-14): dense iteration 7 PROVED; sparse refine_sg shelved
