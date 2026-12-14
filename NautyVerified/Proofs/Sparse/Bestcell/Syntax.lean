@@ -133,22 +133,38 @@ abbrev zero : statement :=
 /-- `int *` temporary `p`. -/
 abbrev pi (p : Common.AST.ident) : expr := .Etempvar p (tptr tint)
 
-/-- `k = nn[*ep]; ++ep; if (k != n) { if (hts[k] == 0) stack[hitcells++] = k; ++hts[k]; }` -/
+/-- `hts[cnt] += h;` -/
+abbrev addRun : statement :=
+  .Sassign (iat id.hts (tv id.cnt)) (.Ebinop .Oadd (iat id.hts (tv id.cnt)) (tv id.h) tint)
+
+/-- `if (cnt != n) hts[cnt] += h;`: the run of hits on cell `cnt` so far, `h` of them, added
+to its count. -/
+abbrev flush : statement :=
+  sk (.Sifthenelse (.Ebinop .One (tv id.cnt) (tv id.n) tint) (sk addRun) .Sskip)
+
+/-- `if (hts[k] == 0) stack[hitcells++] = k;` -/
+abbrev push : statement :=
+  sk (.Sifthenelse (.Ebinop .Oeq (iat id.hts (tv id.k)) (ci 0 tint) tint)
+    (.Ssequence
+      (.Ssequence
+        (sk (.Sset id.ch (tv id.hitcells)))
+        (.Sset id.hitcells (.Ebinop .Oadd (tv id.ch) (ci 1 tint) tint)))
+      (.Sassign (iat id.stack (tv id.ch)) (tv id.k)))
+    .Sskip)
+
+/-- `k = nn[*ep]; ++ep; if (k != n) { if (k == cnt) ++h; else { flush; push; cnt = k; h = 1; } }`:
+`cnt` is the cell of the current run of hits (`n` for none) and `h` its length. -/
 abbrev hitBody : statement :=
   .Ssequence
     (sk (.Sset id.k (iat id.nn (.Ederef (pi id.ep) tint))))
     (.Ssequence
       (sk (.Sset id.ep (.Ebinop .Oadd (pi id.ep) (ci 1 tint) (tptr tint))))
       (sk (.Sifthenelse (.Ebinop .One (tv id.k) (tv id.n) tint)
-        (.Ssequence
-          (sk (.Sifthenelse (.Ebinop .Oeq (iat id.hts (tv id.k)) (ci 0 tint) tint)
-            (.Ssequence
-              (.Ssequence
-                (sk (.Sset id.ch (tv id.hitcells)))
-                (.Sset id.hitcells (.Ebinop .Oadd (tv id.ch) (ci 1 tint) tint)))
-              (.Sassign (iat id.stack (tv id.ch)) (tv id.k)))
-            .Sskip))
-          (sk (.Sassign (iat id.hts (tv id.k)) (.Ebinop .Oadd (iat id.hts (tv id.k)) (ci 1 tint) tint))))
+        (sk (.Sifthenelse (.Ebinop .Oeq (tv id.k) (tv id.cnt) tint)
+          (sk (.Sset id.h (.Ebinop .Oadd (tv id.h) (ci 1 tint) tint)))
+          (.Ssequence flush
+            (.Ssequence push
+              (.Ssequence (sk (.Sset id.cnt (tv id.k))) (sk (.Sset id.h (ci 1 tint))))))))
         .Sskip)))
 
 /-- `if (di > 0) do body while (--di > 0);` -/
@@ -167,15 +183,18 @@ abbrev listBody : statement :=
 /-- `if (hitcells > 0) do s while (++h < hitcells);` -/
 abbrev hloop (s : statement) : statement := DoWhile.doUp id.h id.th id.hitcells s
 
-/-- `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`:
-`hitcells = 0; ep = e + vi; downLoop hitBody; cnt = 0; h = 0; hloop listBody; return cnt;` -/
+/-- `bestcell_sg_count(e, vi, di, n, nn, hts, stack, sz)`: `hitcells = 0; ep = e + vi;
+cnt = n; h = 0; downLoop hitBody; flush; cnt = 0; h = 0; hloop listBody; return cnt;` -/
 abbrev countBody : statement :=
   .Ssequence (sk (.Sset id.hitcells (ci 0 tint)))
     (.Ssequence (sk (.Sset id.ep (.Ebinop .Oadd (pi id.e) (tl id.vi) (tptr tint))))
-      (.Ssequence (downLoop hitBody)
-        (.Ssequence (sk (.Sset id.cnt (ci 0 tint)))
-          (.Ssequence (sk (.Sset id.h (ci 0 tint)))
-            (.Ssequence (hloop listBody) (sk (.Sreturn (some (tv id.cnt)))))))))
+      (.Ssequence (sk (.Sset id.cnt (tv id.n)))
+        (.Ssequence (sk (.Sset id.h (ci 0 tint)))
+          (.Ssequence (downLoop hitBody)
+            (.Ssequence flush
+              (.Ssequence (sk (.Sset id.cnt (ci 0 tint)))
+                (.Ssequence (sk (.Sset id.h (ci 0 tint)))
+                  (.Ssequence (hloop listBody) (sk (.Sreturn (some (tv id.cnt))))))))))))
 
 /-- The call type of `bestcell_sg_count`. -/
 abbrev countTy : Cfrontend.Ctypes.type :=
