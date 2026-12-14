@@ -263,11 +263,11 @@ theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : Ma
 theorem Loaded.same {E : Ctx} {d d2 : MachineData} (L : Loaded E d) (hr : d2.regs = d.regs) : Loaded E d2 :=
   ⟨by rw [hr]; exact L.rcx, by rw [hr]; exact L.rsi⟩
 
-/-- Instructions 75-82 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
+/-- Instructions 87-94 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
 theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : L < 2 ^ 63)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hz12 : s.zmms.zmm12 = vx (BitVec.ofNat 64 L)) :
-    At 75 s (Post 24
+    At 87 s (Post 24
       { s.regs with
           rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.ofNat 32 (lo + c))),
           rax := .ofBitVec (BitVec.ofNat 64 (mash L (lo + c))) }
@@ -283,7 +283,7 @@ theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : 
         Nat.mod_eq_of_lt (show lo < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show c < 2 ^ 64 by omega),
         ← BitVec.ofNat_add, mash_sx32 L (lo + c) hL hc]
 
-/-- Instructions 41-82 (a cell that does not split) or 41-221: a nontrivial cell `[c, cell2]`,
+/-- Instructions 41-94 (a cell that does not split) or 41-233: a nontrivial cell `[c, cell2]`,
     `next` in `rax` and `cell2` in `r9`. -/
 theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d) (L : Loaded E d) (hwf : Wf E.P st) (cell2 : Nat) (hcc : c < cell2)
@@ -326,7 +326,7 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
         r9 := .ofBitVec (BitVec.ofNat 64 cell2), rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
       d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } → d6.df = d.df →
-      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 67 d6 Q by
+      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 79 d6 Q by
     by_cases hf : endsFlag E.P = 0
     · rw [if_pos hf]
       exact loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }

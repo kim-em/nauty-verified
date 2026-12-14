@@ -42,7 +42,7 @@ theorem blk_load (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
 /-- Instructions 28-29: leave if `cell1 ≥ n`. -/
 theorem blk_test (s : MachineData) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c) :
-    At 27 s (Post (if n ≤ c then 222 else 30) s.regs s.zmms s.dmem s.df) := by
+    At 27 s (Post (if n ≤ c then 234 else 30) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -108,10 +108,10 @@ theorem blk_posp (s : MachineData) (C PP : BitVec 64) (c : Nat) (p x : BitVec 32
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 43-45: `bmin = n + 1`, `bmax = 0`; jump to `.Lpick` (instruction 250). -/
+/-- Instructions 43-45: `bmin = n + 1`, `bmax = 0`; jump to `.Lpick` (instruction 262). -/
 theorem blk_mset (s : MachineData) (n : Nat) (hn : n + 1 < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) :
-    At 43 s (Post 250
+    At 43 s (Post 262
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (n + 1)), rsi := .ofBitVec 0#64 }
       s.zmms s.dmem s.df) := by
@@ -145,34 +145,5 @@ theorem blk_row (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 2 
         BitVec.setWidth_zero, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show m < 2 ^ 64 by omega),
         Nat.mod_eq_of_lt (show v < 2 ^ 64 by omega)]
       kfin
-
-/-- Instructions 53-58: one word of the row. -/
-theorem blk_word (s : MachineData) (W R x a b : BitVec 64) (acc : Nat) (hacc : acc < 2 ^ 32)
-    (hr13 : s.regs.r13.toBitVec = W) (hrcx : s.regs.rcx.toBitVec = x) (hrdx : s.regs.rdx.toBitVec = R)
-    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 acc)
-    (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (a.toNat : Int))
-    (hlg : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int)) :
-    At 52 s (Post (if x + 1 = 0#64 then 59 else 52)
-      { s.regs with
-          rdi := .ofBitVec (a &&& b).cpop,
-          rax := .ofBitVec (((a &&& b).cpop.setWidth 32 + BitVec.ofNat 32 acc).setWidth 64),
-          rcx := .ofBitVec (x + 1) }
-      s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    case hread => tactic => knorm [hr13, hrcx]; exact kread hlw
-    kstep 1
-    case hread => tactic => knorm [hrdx, hrcx]; exact kread hlg
-    kstep 4
-    tactic =>
-      knorm [hrax, hrcx, ofInt_toNat, setWidth_ofNat acc hacc]
-      by_cases h : x + 1 = 0#64
-      · rw [show (x + 1 == 0#64) = true from beq_iff_eq.mpr h]
-        simp only [h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
-        kfin
-      · rw [show (x + 1 == 0#64) = false from beq_eq_false_iff_ne.mpr h]
-        simp only [h, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
-        kfin
 
 end NautyVerified.Hybrid.CellsAsm
