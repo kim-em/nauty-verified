@@ -21,7 +21,7 @@ open NautyVerified.Hybrid.CellsAsm NautyVerified.Sparse
 /-- The region lengths, in the order of `RefineSg.encode`. -/
 def lengths (vm1sz vm2sz elen n m : Nat) : List Nat :=
   [4 * n, 4 * n, 8 * m, 8 * n, 4 * n, 4 * elen, 4 * n, 4 * n, 4 * n, 4 * n, 2 * vm1sz, 2 * vm2sz,
-   12 + 4 * 80]
+   12 + 4 * 80 + 8 * 64]
 
 /-- The native contract of the routine `exe`. -/
 def SgNative (exe : Executable) : Prop :=

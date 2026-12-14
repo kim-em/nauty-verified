@@ -9,7 +9,7 @@ import Kraken.X64.OmniSemantics
 `Ctx` fixes the struct address, the region bases, the read-only model inputs and the
 native entry state. `Ctx.Img E s m` says that native memory `m` holds the model contents
 `s` in the ten written regions (`lab`, `ptn`, `active`, `cst`, `act`, `hits`, `hcl`,
-`vm1`, `vm2` and the struct's tail `numcells`, `mv1`, `mv2`, `stk`) and the entry memory
+`vm1`, `vm2` and the struct's tail `numcells`, `mv1`, `mv2`, `stk`, `bm`) and the entry memory
 elsewhere.
 -/
 
@@ -38,15 +38,17 @@ structure Ctx where
   P : Par
   s0 : MachineData
 
-/-- The struct's tail `numcells, mv1, mv2, stk[80]` as one `int` array. -/
+/-- The struct's tail `numcells, mv1, mv2, stk[80], bm[64]` as one `int` array: `bm`, the
+    bitmap sort's scratch (`int`s 83 to 210), is zero at the phase boundaries. -/
 def tailf (s : St) (i : Nat) : Int :=
-  if i = 0 then s.numcells else if i = 1 then s.mv1 else if i = 2 then s.mv2 else s.stk (i - 3)
+  if i = 0 then s.numcells else if i = 1 then s.mv1 else if i = 2 then s.mv2 else
+    if i < 83 then s.stk (i - 3) else 0
 
 def Ctx.regions (E : Ctx) (s : St) : List Region :=
   [(E.lab, 4 * E.P.n, ib s.lab), (E.ptn, 4 * E.P.n, ib s.ptn), (E.active, 8 * E.P.m, wb s.active),
    (E.cst, 4 * E.P.n, ib s.cst), (E.act, 4 * E.P.n, ib s.act), (E.hits, 4 * E.P.n, ib s.hits),
    (E.hcl, 4 * E.P.n, ib s.hcl), (E.vm1, 2 * E.P.vm1sz, hb s.vm1), (E.vm2, 2 * E.P.vm2sz, hb s.vm2),
-   (E.A + 148, 12 + 4 * 80, ib (tailf s))]
+   (E.A + 148, 12 + 4 * 80 + 8 * 64, ib (tailf s))]
 
 def Ctx.Img (E : Ctx) (s : St) (m : DataMem) : Prop := Holds m (view (E.regions s) (E.s0.dmem[·]?))
 
