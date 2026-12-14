@@ -463,6 +463,9 @@ LEAN
 )
 fi
 cp "$work/modules"/{Programs,CellsPrograms,TrivPrograms,RcPrograms,BcPrograms,IaPrograms,SparsePrograms,SgPrograms,BsPrograms}.lean "$out/"
+# E6: the rcProgram checked above (gap bytes, routine sizes, every address, the three symbol
+# starts) is still exactly that of the shipped ELF.
+python3 "$here/rc_programs.py" "$elf" --verify "$out/RcPrograms.lean"
 if [[ $route_a = 1 ]]; then
     cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 fi

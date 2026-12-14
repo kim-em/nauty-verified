@@ -1,7 +1,7 @@
 """Emit `rcProgram`: refine_core, the bytes up to refine_cells, refine_cells, the padding and
 refine_trivial, contiguous as linked, with its layout and the address check against the ELF.
 
-Usage: rc_programs.py ELF. The output is appended to a module that already defines
+Usage: rc_programs.py ELF [--verify MODULE]. The output is appended to a module that already defines
 `coreProgram` (extract.py ... coreProgram refine_core R refine_cells refine_trivial) and imports
 CellsPrograms and TrivPrograms (refine_trivial decoded with the label prefix T).
 
@@ -9,6 +9,10 @@ The script fails unless the three routines are linked in the order refine_core <
 refine_trivial with nothing but the gaps between them, and unless the gap bytes it copies from
 `.text` agree with llvm-objdump's dump of the same addresses. Lean then checks every directive's
 address, including the three symbol starts, against the ELF (`decide +kernel`).
+
+With `--verify MODULE` it prints nothing and fails unless MODULE (a generated RcPrograms.lean)
+contains exactly this output for ELF: check.sh re-checks the module it checked in Lean against
+the shipped ELF, so a later change of a gap byte or a symbol start of that ELF is detected.
 """
 from pathlib import Path
 import re
@@ -36,7 +40,7 @@ def dump(binary, lo, hi):
     return bytes(data[a] for a in range(lo, hi))
 
 
-def main(binary):
+def emit(binary):
     base, code = section(binary, ".text")
     parts = []
     for name, prefix, externals in ROUTINES:
@@ -92,8 +96,17 @@ example : (rcProgram.findIdx? (·.isLabel "refine_trivial")).map (linkedRcLayout
     some {starts[2]} := by decide +kernel
 example : (linkedRcLayout.apply rcProgram).addrOf 0 = {starts[0]} := by decide +kernel
 """]
-    print("\n".join(lines))
+    return "\n".join(lines)
+
+
+def main(args):
+    text = emit(Path(args[0]))
+    if args[1:2] == ["--verify"]:
+        if text not in Path(args[2]).read_text():
+            raise ValueError(f"{args[2]} does not match the gaps, sizes and addresses of {args[0]}")
+    else:
+        print(text)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(sys.argv[1:])
