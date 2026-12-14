@@ -37,7 +37,14 @@ local notation "N" => Block.nvCellsArg
 
 set_option linter.unusedSimpArgs false
 
-/-! ## The footprint premises -/
+/-! ## The footprint premises
+
+The struct is at block `bN` and offset `oN` (`Block.nvCellsArg` and `Ptrofs.zero` for
+`refine`'s `nv_triv_arg`), its 88 bytes below `2^64`. -/
+
+/-- The struct's `hint` region. -/
+abbrev hintLoc (bN : block) (oN : ptrofs) : Hybrid.Footprint.Loc :=
+  ⟨bN, Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72)), 4, true, false⟩
 
 /-- The fields `refine_trivial` loads, in `RefineTrivial.fields`' order. -/
 def trivPtrs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=
@@ -46,25 +53,26 @@ def trivPtrs {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) : List val :=
    .Vlong (lr st.longcode), .Vptr L.bB Ptrofs.zero]
 
 theorem loadFields_triv {n : Nat} {m : mem} {L : Loc} {st : RefineSt n} {split1 : Nat}
-    (hf : FieldsAt m (trivFields L st split1)) :
-    Hybrid.Footprint.loadFields m [.Vptr N Ptrofs.zero] RefineTrivial.fields =
+    {bN : block} {oN : ptrofs} (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64)
+    (hf : FieldsAtB bN oN m (trivFields L st split1)) :
+    Hybrid.Footprint.loadFields m [.Vptr bN oN] RefineTrivial.fields =
       some (trivPtrs L st split1) := by
-  have g : ∀ o c v, (o, c, v) ∈ trivFields L st split1 → o < 2 ^ 64 →
-      Mem.loadv c m (.Vptr N (Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat o)))) =
+  have g : ∀ o c v, (o, c, v) ∈ trivFields L st split1 → intOfZ (Ptrofs.unsigned oN) + o < 2 ^ 64 →
+      Mem.loadv c m (.Vptr bN (Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat o)))) =
         some v := fun o c v h ho => by
-    simp only [Mem.loadv, unsigned_off ho]; exact hf _ h
+    simp only [Mem.loadv, unsigned_addK ho]; exact hf _ h
   simp only [RefineTrivial.fields, Hybrid.Footprint.loadFields, List.getElem?_cons_zero]
-  rw [g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide),
-    g _ _ _ (by simp [trivFields]; rfl) (by decide), g _ _ _ (by simp [trivFields]; rfl) (by decide)]
+  rw [g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega),
+    g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega),
+    g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega),
+    g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega),
+    g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega),
+    g _ _ _ (by simp [trivFields]; rfl) (by omega), g _ _ _ (by simp [trivFields]; rfl) (by omega)]
   rfl
 
 /-- The arguments as the computation sees them. -/
-theorem view_triv {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
-    (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1).map Hybrid.Footprint.view =
+theorem view_triv {n : Nat} (bN : block) (oN : ptrofs) (L : Loc) (st : RefineSt n) (split1 : Nat) :
+    (([.Vptr bN oN] : List val) ++ trivPtrs L st split1).map Hybrid.Footprint.view =
       [.Vundef, .Vundef, .Vundef, .Vundef, .Vundef, .Vundef, .Vundef,
        .Vint (ir L.level), .Vint (ir L.M), .Vint (ir n), .Vint (ir split1),
        .Vlong (lr st.longcode), .Vundef] := rfl
@@ -76,29 +84,29 @@ theorem padd_posp (n : Nat) :
   rw [bvp_add, bvp_zero, bvp_repr, intOfZ_of_nat, pospOfs, ptrTo, bvp_repr, intOfZ_zOfInt]
   simp
 
-theorem locate_triv {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) (hM : L.M < 2147483648)
-    (hn : n < 2147483648) :
-    Hybrid.Footprint.locate (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1)
+theorem locate_triv {n : Nat} (bN : block) (oN : ptrofs) (L : Loc) (st : RefineSt n) (split1 : Nat)
+    (hM : L.M < 2147483648) (hn : n < 2147483648) :
+    Hybrid.Footprint.locate (([.Vptr bN oN] : List val) ++ trivPtrs L st split1)
       (RefineTrivial.spec.regions
-        ((([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1).map Hybrid.Footprint.view)) =
-      some (trivLocs L n) := by
+        ((([.Vptr bN oN] : List val) ++ trivPtrs L st split1).map Hybrid.Footprint.view)) =
+      some (trivLocsAt (hintLoc bN oN) L n) := by
   rw [view_triv]
   simp only [RefineTrivial.spec, RefineTrivial.regions, RefineCells.len, List.getElem?_cons_succ,
     List.getElem?_cons_zero, signed_ir hM, signed_ir hn, Int.toNat_natCast]
   simp only [Hybrid.Footprint.locate, trivPtrs, List.cons_append, List.nil_append,
-    List.getElem?_cons_succ, List.getElem?_cons_zero, padd0, padd_posp, Option.map_some, trivLocs]
+    List.getElem?_cons_succ, List.getElem?_cons_zero, padd0, padd_posp, Option.map_some, trivLocsAt]
 
 /-- The struct's `hint`. -/
 theorem readAll_consH {m : mem} {ls : List Hybrid.Footprint.Loc} {rest : List (List byte)}
-    {x : Lib.Integers.int}
-    (hx : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint x))
+    {x : Lib.Integers.int} {bN : block} {oN : ptrofs} (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64)
+    (hx : Mem.load .Mint32 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 72)) = some (.Vint x))
     (hrest : Hybrid.Footprint.readAll m ls = some rest) :
-    ∃ xs, Hybrid.Footprint.readAll m (⟨N, ofs72, 4, true, false⟩ :: ls) = some (xs :: rest) ∧
+    ∃ xs, Hybrid.Footprint.readAll m (hintLoc bN oN :: ls) = some (xs :: rest) ∧
       xs.map byteNat = leBytes 4 (bv32 x).toNat := by
   have h1 := bytes_of_load32 hx
   obtain ⟨xs, hr, hxs⟩ := readBytes_toMem (leBytes 4 (bv32 x).toNat) (leBytes_lt _ _)
-  refine ⟨xs, readAll_cons (by decide) (fun h' => by cases h') ?_ hr hrest, hxs⟩
-  rw [unsigned_off (by decide)]
+  refine ⟨xs, readAll_cons (l := hintLoc bN oN) (by simp) (fun h' => by cases h') ?_ hr hrest, hxs⟩
+  rw [unsigned_addK (by omega)]
   exact h1
 
 /-- The bytes `refine_trivial` reads, decoded. -/
@@ -114,18 +122,19 @@ def trivIns {n : Nat} (L : Loc) (st : RefineSt n) (aw : Nat → Lib.Integers.int
    ints (fun i => (bv32 (pv i)).toInt) n]
 
 theorem readAll_triv {n : Nat} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
-    {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int}
+    {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int} {bN : block} {oN : ptrofs}
+    (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64)
     (hok : Ok n L) (hm : Mem m L ctx st aw)
     (hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cv i)) n)
-    (hx : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint (ir st.hint)))
+    (hx : Mem.load .Mint32 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 72)) = some (.Vint (ir st.hint)))
     (hp : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) (fun i => .Vint (pv i)) n) :
-    ∃ ins, Hybrid.Footprint.readAll m (trivLocs L n) = some ins ∧
+    ∃ ins, Hybrid.Footprint.readAll m (trivLocsAt (hintLoc bN oN) L n) = some ins ∧
       ins.map (·.map byteNat) = trivIns L st aw cv pv := by
   have hn0 := hok.n0
   have hM1 := hok.M1
   obtain ⟨i7, r7, e7⟩ := readAll_cons32 (l := ⟨L.bB, pospOfs n, 4 * n, true, false⟩) (ls := [])
     rfl rfl hp hn0 rfl
-  obtain ⟨i6, r6, e6⟩ := readAll_consH hx r7
+  obtain ⟨i6, r6, e6⟩ := readAll_consH hfit hx r7
   obtain ⟨i5, r5, e5⟩ := readAll_cons64 (l := ⟨L.ba, L.aofs, 8 * L.M, true, true⟩) rfl rfl hm.act hM1 r6
   obtain ⟨i4, r4, e4⟩ := readAll_cons32 (l := ⟨L.bc, L.cofs, 4 * n, true, false⟩) rfl rfl hc hn0 r5
   obtain ⟨i3, r3, e3⟩ := readAll_cons32 (l := ⟨L.bn, L.nofs, 4, true, false⟩) (k := 1) rfl rfl hm.nc
@@ -158,7 +167,7 @@ def trivSt {n : Nat} (L : Loc) (st : RefineSt n) (aw : Nat → Lib.Integers.int6
 theorem ir_toInt (c : Lib.Integers.int) : ir (bv32 c).toInt = c := by
   rw [← intOfZ_Int_signed]; exact NautyVerified.Proofs.RefineCells.ir_signed c
 
-theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+theorem run_triv (hR : RefineTrivial.RunHex) {bN : block} {oN : ptrofs} {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int} {split1 : Nat}
     {m : mem} {ins : List (List byte)}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
@@ -172,7 +181,7 @@ theorem run_triv (hR : RefineTrivial.RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {
       RefineTrivial.cells (trivPar n L split1)
         (RefineTrivial.row (trivPar n L split1) ((trivSt L st aw cv pv).lab split1).toNat) (n + 1) 0 0
         (trivSt L st aw cv pv) = some sF ∧
-      RefineTrivial.spec.run (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1 |>.map
+      RefineTrivial.spec.run (([.Vptr bN oN] : List val) ++ trivPtrs L st split1 |>.map
         Hybrid.Footprint.view) ins =
         some (.Vlong (lr sF.longcode),
           (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv pv)).map (·.map natByte)) := by
@@ -371,21 +380,39 @@ theorem setRep_words' {n M : Nat} {ws wt : Nat → BitVec 64} {s : VSet n} (hs :
 
 /-! ## The certificate -/
 
-theorem triv_distinct {n : Nat} {L : Loc} (hok : Ok n L) :
-    [N, L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bB].Pairwise (· ≠ ·) := by
-  have := pw_idx hok.distinct [19, 0, 1, 2, 3, 4, 5, 9] (by decide) (by simp [Loc.blocks]) N
-  simpa [Loc.blocks] using this
+theorem triv_distinct {n : Nat} {L : Loc} {bN : block} (hok : Ok n L) (hA : L.Apart bN) :
+    [bN, L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bB].Pairwise (· ≠ ·) := by
+  have := pw_idx hok.distinct [0, 1, 2, 3, 4, 5, 9] (by decide) (by simp [Loc.blocks]) bN
+  refine List.pairwise_cons.2 ⟨?_, by simpa [Loc.blocks] using this⟩
+  intro z hz
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
+  rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact (hA 0 (by decide)).symm
+  · exact (hA 1 (by decide)).symm
+  · exact (hA 2 (by decide)).symm
+  · exact (hA 3 (by decide)).symm
+  · exact (hA 4 (by decide)).symm
+  · exact (hA 5 (by decide)).symm
+  · exact (hA 9 (by decide)).symm
 
-theorem disjoint_triv {n : Nat} {L : Loc} (hok : Ok n L) :
-    Hybrid.Footprint.Disjoint (Hybrid.Footprint.fieldLocs [.Vptr N Ptrofs.zero] RefineTrivial.spec.fields ++
-      trivLocs L n) := by
-  have hd := triv_distinct hok
+theorem disjoint_triv {n : Nat} {L : Loc} {bN : block} {oN : ptrofs} (hok : Ok n L) (hA : L.Apart bN)
+    (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64) :
+    Hybrid.Footprint.Disjoint (Hybrid.Footprint.fieldLocs [.Vptr bN oN] RefineTrivial.spec.fields ++
+      trivLocsAt (hintLoc bN oN) L n) := by
+  have hd := triv_distinct hok hA
+  have hfo : ∀ k : Nat, k ≤ 88 → Ptrofs.unsigned (Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat k))) =
+      zOfInt (intOfZ (Ptrofs.unsigned oN) + k) := fun k hk => unsigned_addK (by omega)
+  have u0 := hfo 0 (by decide); have u8 := hfo 8 (by decide); have u16 := hfo 16 (by decide)
+  have u24 := hfo 24 (by decide); have u32 := hfo 32 (by decide); have u40 := hfo 40 (by decide)
+  have u48 := hfo 48 (by decide); have u56 := hfo 56 (by decide); have u60 := hfo 60 (by decide)
+  have u64 := hfo 64 (by decide); have u68 := hfo 68 (by decide); have u72 := hfo 72 (by decide)
+  have u80 := hfo 80 (by decide)
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true, ne_eq] at hd
   have s64 : size_chunk_nat .Mint64 = 8 := by decide
   have s32 : size_chunk_nat .Mint32 = 4 := by decide
   simp only [Hybrid.Footprint.Disjoint, RefineTrivial.spec, RefineTrivial.fields,
-    Hybrid.Footprint.fieldLocs, List.getElem?_cons_zero, trivLocs,
+    Hybrid.Footprint.fieldLocs, List.getElem?_cons_zero, trivLocsAt, hintLoc,
     List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, s64, s32]
   repeat' apply And.intro
@@ -393,44 +420,45 @@ theorem disjoint_triv {n : Nat} {L : Loc} (hok : Ok n L) :
     | (intro _ h; exact h.elim)
     | (left; dsimp only; intro h; simp [h] at hd; done)
     | (right; dsimp only
-       try simp (disch := decide) only [unsigned_off, intOfZ_zOfInt]
+       try simp only [u0, u8, u16, u24, u32, u40, u48, u56, u60, u64, u68, u72, u80, intOfZ_zOfInt]
        omega)
 
 theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {cv pv : Nat → Lib.Integers.int} {split1 : Nat}
-    {m m' : mem} {ins : List (List byte)} {sF : St} {sg : Senv.t}
-    (hok : Ok n L) (hm : Mem m L ctx st aw) (hC : CellsOk m)
-    (hf : FieldsAt m (trivFields L st split1))
+    {m m' : mem} {ins : List (List byte)} {sF : St} {sg : Senv.t} {bN : block} {oN : ptrofs}
+    (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64) (hA : L.Apart bN)
+    (hok : Ok n L) (hm : Mem m L ctx st aw) (hC : StructOk bN oN 11 m)
+    (hf : FieldsAtB bN oN m (trivFields L st split1))
     (hc : ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (cv i)) n)
     (hp : ArrayAt m .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) (fun i => .Vint (pv i)) n)
-    (hread : Hybrid.Footprint.readAll m (trivLocs L n) = some ins)
-    (hran : RefineTrivial.spec.run (([.Vptr N Ptrofs.zero] : List val) ++ trivPtrs L st split1 |>.map
+    (hread : Hybrid.Footprint.readAll m (trivLocsAt (hintLoc bN oN) L n) = some ins)
+    (hran : RefineTrivial.spec.run (([.Vptr bN oN] : List val) ++ trivPtrs L st split1 |>.map
         Hybrid.Footprint.view) ins =
         some (.Vlong (lr sF.longcode),
           (RefineTrivial.encode (trivPar n L split1) sF (trivIns L st aw cv pv)).map (·.map natByte)))
-    (hag : Hybrid.Footprint.Agrees m (trivLocs L n) m')
+    (hag : Hybrid.Footprint.Agrees m (trivLocsAt (hintLoc bN oN) L n) m')
     (hlab : ArrayAt m' .Mint32 L.bl L.lb (fun i => .Vint (ir (sF.lab i))) n)
     (hptn : ArrayAt m' .Mint32 L.bp L.pb (fun i => .Vint (ir (sF.ptn i))) n)
     (hnc : ArrayAt m' .Mint32 L.bn L.nb (fun _ => .Vint (ir sF.numcells)) 1)
     (hcnt : ArrayAt m' .Mint32 L.bc L.cb (fun i => .Vint (ir (sF.count i))) n)
     (hact : Mem.loadbytes m' L.ba (Ptrofs.unsigned L.aofs) (ZArith.BinInt.Z.of_nat (8 * L.M)) =
       some (((words sF.active L.M).map natByte).map memval.Byte))
-    (hhint : Mem.loadbytes m' N (Ptrofs.unsigned ofs72) (ZArith.BinInt.Z.of_nat 4) =
-      some (((intBytes sF.hint).map natByte).map memval.Byte))
+    (hhint : Mem.loadbytes m' bN (Ptrofs.unsigned (Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72))))
+      (ZArith.BinInt.Z.of_nat 4) = some (((intBytes sF.hint).map natByte).map memval.Byte))
     (hpos : ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
       (fun i => .Vint (ir (sF.posp i))) n) :
-    RefineTrivial.Cert sg [.Vptr N Ptrofs.zero] m (.Vlong (lr sF.longcode)) m' := by
+    RefineTrivial.Cert sg [.Vptr bN oN] m (.Vlong (lr sF.longcode)) m' := by
   have hn := hok.nlt
   have hMl := hok.Mlt
   have hn0 := hok.n0
   have hM1 := hok.M1
   refine Hybrid.Footprint.sem_of_agrees (S := RefineTrivial.spec)
-    (fun a ha => by simp at ha; subst ha; trivial) (loadFields_triv hf)
-    (locate_triv L st split1 (by omega) (by omega)) (disjoint_triv hok) hread hran ?len ?wr hag ?cont
-  case len => simp [RefineTrivial.encode, trivLocs]
+    (fun a ha => by simp at ha; subst ha; trivial) (loadFields_triv hfit hf)
+    (locate_triv bN oN L st split1 (by omega) (by omega)) (disjoint_triv hok hA hfit) hread hran ?len ?wr hag ?cont
+  case len => simp [RefineTrivial.encode, trivLocsAt]
   case wr =>
     intro p hp hw
-    simp only [RefineTrivial.encode, trivLocs, trivPar, List.map, List.zip_cons_cons,
+    simp only [RefineTrivial.encode, trivLocsAt, hintLoc, trivPar, List.map, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, List.getD] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals (try simp at hw)
@@ -441,13 +469,13 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     · exact (region32 hm.nc (by decide)).2.2 rfl
     · exact (region32 hc hn0).2.2 rfl
     · exact (region64 (wr := true) hm.act hM1).2.2 rfl
-    · have hv := hC.access (i := 9) (c := .Mint32) (o := 72) (by decide) (by decide) (by decide) (by decide)
-      rw [unsigned_off (by decide)]
+    · have hv := hC.access (i := 9) (c := .Mint32) (k := 72) (by decide) (by decide) (by decide) (by decide)
+      rw [unsigned_addK (by omega)]
       exact hv.1
     · exact (region32 hp hn0).2.2 rfl
   case cont =>
     intro p hp hw
-    simp only [RefineTrivial.encode, trivLocs, trivPar, List.map, List.zip_cons_cons,
+    simp only [RefineTrivial.encode, trivLocsAt, hintLoc, trivPar, List.map, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, List.getD] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals (try simp at hw)
@@ -465,6 +493,16 @@ theorem cert_triv {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
 
 variable {xi : ExternalCalls}
 
+/-- `trivSpecC` for the struct at any block `bN` and offset `oN` (`trivSpecAt`). -/
+def trivSpecCAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
+    (aw : Nat → Lib.Integers.int64) (split1 : Nat) : FunSpec where
+  pre args m := (trivSpecAt bN oN L ctx st aw split1).pre args m ∧ st.longcode < 32768 ∧
+    PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)
+  post args m t v m' := (trivSpecAt bN oN L ctx st aw split1).post args m t v m' ∧
+    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m' ∧
+    -- (refine_core, A3c3) outside the routine's written bytes memory is unchanged
+    Hybrid.Footprint.AgreesB m (trivLocsAt (hintLoc bN oN) L n) m'
+
 /-- `trivSpec`, with the code below `2^15` and `active` holding plain bytes on entry, and
 with the call certified (`RefineTrivial.Cert`, the certificate `Logic.recordedFunctions`
 records for `refine_trivial`). -/
@@ -475,22 +513,22 @@ def trivSpecC {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
   post args m t v m' := (trivSpec L ctx st aw split1).post args m t v m' ∧
     RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m'
 
-theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
+theorem refineTrivial_satisfiesAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
-    Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpecC L ctx st aw split1) := by
+    Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpecCAt bN oN L ctx st aw split1) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = trivEntry ∧ m = m₀) ?_ ?_ (record := ?_)
+    e = empty_env ∧ le = trivEntryAt bN oN ∧ m = m₀) ?_ ?_ (record := ?_)
   · rintro args m ⟨⟨rfl, -⟩, -⟩
-    refine ⟨empty_env, trivEntry, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
+    refine ⟨empty_env, trivEntryAt bN oN, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨⟨rfl, hf, hC, hok, hm, hi, hnc, hsp, hx, hbk⟩, hcode, hpa⟩
+  · rintro args m₀ ⟨⟨rfl, hfit, hA, hf, hC, hok, hm, hi, hnc, hsp, hx, hbk⟩, hcode, hpa⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     have hn := hok.nlt
     have D := hok.distinct
-    have hbcN : L.bc ≠ N := pw_ne D 4 19 (by decide) (by simp [Loc.blocks])
+    have hbcN : L.bc ≠ bN := hA 4 (by decide)
     -- The footprint call's premises.
     obtain ⟨⟨cv, hcv, hiv, hL⟩, ⟨pv, hpv, hpo⟩, hcap⟩ := hx
     obtain ⟨hlo, ⟨pvi, hpvi⟩⟩ := hbk
@@ -509,11 +547,11 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       CellList.Seg.congr hL (fun j _ _ => by
         simp only [cntOf, hcvi j, dec]
         split <;> omega) fun _ _ _ => rfl
-    have hx72 : Mem.load .Mint32 m N (zOfInt 72) = some (.Vint (ir st.hint)) :=
+    have hx72 : Mem.load .Mint32 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 72)) = some (.Vint (ir st.hint)) :=
       hf (72, .Mint32, .Vint (ir st.hint)) (by simp [trivFields])
-    obtain ⟨ins, hread, hins⟩ := readAll_triv hok hm hc hx72 hpvi
+    obtain ⟨ins, hread, hins⟩ := readAll_triv hfit hok hm hc hx72 hpvi
     obtain ⟨sF, hpI0, hgr, hcorr, hcells, hran⟩ :=
-      run_triv RefineTrivial.run_refineTrivial hok hm hi hnc hsp hcode hins hL' hP
+      run_triv RefineTrivial.run_refineTrivial (bN := bN) (oN := oN) hok hm hi hnc hsp hcode hins hL' hP
     have hcs0 : ∀ v, ArrayAt m .Mint32 L.bc L.cb v n → CntRel n v (trivSt L st aw cvi pvi) := by
       intro v hv j hj
       have e : v j = .Vint (cvi j) := by
@@ -539,39 +577,39 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       unfold InInt at hb
       rw [hs, e, ir_toInt]
       exact ⟨rfl, hb.1, hb.2⟩
-    have hB48 : Mem.load .Mint64 m N (zOfInt 48) = some (.Vptr L.bB Ptrofs.zero) :=
+    have hB48 : Mem.load .Mint64 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 48)) = some (.Vptr L.bB Ptrofs.zero) :=
       hf (48, .Mint64, .Vptr L.bB Ptrofs.zero) (by simp [trivFields])
     rw [dense.fn.refine_trivial.fn_body_eq, callee_bodyL]
-    refine wp_trivLoads hf ?_
-    refine wp_trivialBodyL _ hok hm (trivLoaded_tmp L st split1) hi hnc rfl hsp
+    refine wp_trivLoadsAt hfit hf ?_
+    refine wp_trivialBodyL _ (lh := hintLoc bN oN) hfit hok hm (trivLoadedAt_tmp bN oN L st split1) hi hnc rfl hsp
       ⟨⟨cv, hcv, hiv, hL⟩, ⟨pv, hpv, hpo⟩, hcap⟩ ⟨hlo, pvi, hpvi⟩ rfl hB48
       (P := trivPar n L split1) rfl rfl hgr hcorr hcs0 hps0 hpI0 hcells ?_
     intro le' m' ⟨aw', hm'⟩ ht' hi' hx' hbk' hu hk hag hcorrF ⟨cvF, hcvF, hcsF⟩ ⟨pvF, hpvF, hpsF⟩
-    have hBN : L.bB ≠ N := pw_ne D 9 19 (by decide) (by simp [Loc.blocks])
-    have hC' : CellsOk m' := hC.unch hu (by
+    have hBN : L.bB ≠ bN := hA 9 (by decide)
+    have hC' : StructOk bN oN 11 m' := hC.unch hu (by
       rintro ((h | h | h | h) | h | h)
-      · exact pw_ne D 1 19 (by decide) (by simp [Loc.blocks]) h.symm
-      · exact pw_ne D 2 19 (by decide) (by simp [Loc.blocks]) h.symm
-      · exact pw_ne D 3 19 (by decide) (by simp [Loc.blocks]) h.symm
-      · exact pw_ne D 5 19 (by decide) (by simp [Loc.blocks]) h.symm
-      · exact pw_ne D 4 19 (by decide) (by simp [Loc.blocks]) h.symm
+      · exact hA 1 (by decide) h.symm
+      · exact hA 2 (by decide) h.symm
+      · exact hA 3 (by decide) h.symm
+      · exact hA 5 (by decide) h.symm
+      · exact hA 4 (by decide) h.symm
       · exact hBN h.symm)
     have hh := hi'.hint
     have hhn := hok.nlt
     wp_step
-    refine wp_storeHint (h := (refineTrivial ctx L.level split1 st).hint) ht'.a ht'.hint hC' ?_
+    refine wp_storeHintAt (h := (refineTrivial ctx L.level split1 st).hint) hfit ht'.a ht'.hint hC' ?_
     intro m'' hst
     simp only [seqPost, Post.after, E0_append]
-    have hu2 : Unch m' m'' (· = N) := Unch.store hst rfl
+    have hu2 : Unch m' m'' (· = bN) := Unch.store hst rfl
     wp_step; wp_step
     apply wp_return_some (v := .Vlong (lr (refineTrivial ctx L.level split1 st).longcode))
     · simp only [Exec.evalExpr, ht'.longcode]
     · simp only [typeof, dense.fn.refine_trivial.fn_return_eq, cop]
       rfl
     · exact Nextelement.free_empty m''
-    have hm'' := hm'.unchN hok hu2
+    have hm'' := hm'.unchAt hok hA hu2
     refine ⟨⟨rfl, rfl, ⟨aw', hm''⟩, hi', ?_, ?_, ?_, ?_,
-      hk.trans (Alloc.KeepA.store hst (by decide))⟩, ?_⟩
+      hk.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt, intOfZ_Ptrofs_unsigned]; omega))⟩, ?_⟩
     · obtain ⟨⟨v, hv, hiv, hl⟩, ⟨pv', hpv', hpo'⟩, hcap'⟩ := hx'
       exact ⟨⟨v, hv.unch hu2 hbcN, hiv, hl⟩, ⟨pv', hpv'.unch hu2 hBN, hpo'⟩, hcap'⟩
     · obtain ⟨⟨lv, hlv⟩, ⟨pv', hpv'⟩⟩ := hbk'
@@ -579,13 +617,15 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     · rw [Mem.load_store_same _ _ _ _ _ _ hst]; rfl
     · exact (hu.mono fun _ h => .inl h).trans (hu2.mono fun _ h => .inr h)
     -- The certificate.
-    have h72 : Ptrofs.unsigned ofs72 = zOfInt 72 := unsigned_off (by decide)
-    have hag'' : Hybrid.Footprint.AgreesB m (trivLocs L n) m'' :=
-      ⟨hag.1.store hst fun z h1 h2 => ⟨⟨N, ofs72, 4, true, false⟩, by simp [trivLocs], rfl, rfl,
+    have h72 : Ptrofs.unsigned (Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72))) =
+        zOfInt (intOfZ (Ptrofs.unsigned oN) + 72) := unsigned_addK (by omega)
+    have hag'' : Hybrid.Footprint.AgreesB m (trivLocsAt (hintLoc bN oN) L n) m'' :=
+      ⟨hag.1.store hst fun z h1 h2 => ⟨hintLoc bN oN, by simp [trivLocsAt], rfl, rfl,
           by rw [h72]; exact h1, by rw [h72]; exact h2⟩,
         hag.2.trans (Hybrid.Footprint.byteW_store hst (Hybrid.Footprint.plainV_int _))⟩
     have hpa'' := hpa.agreesB hag''
-    have hhint : Mem.loadbytes m'' N (Ptrofs.unsigned ofs72) (ZArith.BinInt.Z.of_nat 4) =
+    have hhint : Mem.loadbytes m'' bN (Ptrofs.unsigned (Ptrofs.add oN (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72))))
+        (ZArith.BinInt.Z.of_nat 4) =
         some (((intBytes sF.hint).map natByte).map memval.Byte) := by
       have := Mem.loadbytes_store_same _ _ _ _ _ _ hst
       rw [NautyVerified.Proofs.RefineCells.encode_ir, NautyVerified.Proofs.RefineCells.toMem_eq] at this
@@ -593,7 +633,8 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       exact this
     have hlc : (refineTrivial ctx L.level split1 st).longcode = sF.longcode := hcorrF.longcode.symm
     rw [hlc]
-    exact cert_triv hok hm hC hf hc hpvi hread hran hag''.1
+    refine ⟨?_, hag''⟩
+    exact cert_triv hfit hA hok hm hC hf hc hpvi hread hran hag''.1
       (hm''.lab.congr fun i hi => by rw [hcorrF.lab i hi]; rfl)
       (hm''.ptn.congr fun i hi => by rw [hcorrF.ptn i hi]; rfl)
       (hm''.nc.congr fun i hi => by rw [hcorrF.numcells])
@@ -602,12 +643,20 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
       hhint ((hpvF.unch hu2 hBN).congr fun i hi => (hpsF i hi).1)
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
-    · exact ⟨hpost.1.1, hpost.2⟩
+    · exact ⟨hpost.1.1, hpost.2.1⟩
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
+
+theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
+    (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
+    Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpecC L ctx st aw split1) :=
+  Satisfies.mono (S := trivSpecCAt N Ptrofs.zero L ctx st aw split1)
+    (fun _ _ h => ⟨trivSpec_pre_at h.1, h.2⟩) (fun _ _ _ _ _ _ h => ⟨trivSpec_post_at h.1, h.2.1⟩)
+    (refineTrivial_satisfiesAt N Ptrofs.zero L ctx st aw split1)
 
 end NautyVerified.Proofs.Refine

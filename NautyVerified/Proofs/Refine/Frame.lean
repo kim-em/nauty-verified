@@ -309,6 +309,58 @@ theorem nN {L : Loc} {g : block} (hw : ¬ L.writes g) (hn : g ≠ N) : ¬ L.writ
   fun h => h.elim hw hn
 
 
+theorem nAt {L : Loc} {g b : block} (hw : ¬ L.writes g) (hn : g ≠ b) : ¬ L.writesAt b g :=
+  fun h => h.elim hw hn
+
+/-- `Mem` after `refine_cells`, with its struct in block `b`. -/
+theorem Mem.frameAt {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st st' : RefineSt n}
+    {aw aw' : Nat → Lib.Integers.int64} {b : block} (hok : Ok n L) (hA : L.Apart b) (hm : Mem m L ctx st aw)
+    (hu : Unch m m' (L.writesAt b)) (hkW : Keep m m' L.bW) (hkS : Keep m m' L.bS) (hkB : Keep m m' L.bB)
+    (hl : ArrayAt m' .Mint32 L.bl L.lb (ints st'.lab) n)
+    (hp : ArrayAt m' .Mint32 L.bp L.pb (ints st'.ptn) n)
+    (hn : ArrayAt m' .Mint32 L.bn L.nb (fun _ => .Vint (ir st'.numcells)) 1)
+    (ha : ArrayAt m' .Mint64 L.ba L.ab (longs aw') L.M)
+    (har : SetRep (fun w => bv64 (aw' w)) L.M st'.active)
+    (hc : ∃ v, ArrayAt m' .Mint32 L.bc L.cb v n) : Mem m' L ctx st' aw' :=
+  have d := hok.wd
+  have D := hok.distinct
+  { graph := ⟨hm.graph.arr.unch hu (nAt (notW_bg d) (hA 0 (by decide))), hm.graph.rep⟩
+    lab := hl
+    ptn := hp
+    nc := hn
+    act := ha
+    actRep := har
+    cnt := hc
+    dW := hm.dW.keep hu (nAt (notW_glob d.bl_g0 d.bp_g0 d.bn_g0 d.bc_g0 d.ba_g0 d.bW_g0 d.bS_g0 d.bB_g0) (hA 10 (by decide)))
+      (nAt (notW_glob d.bl_g1 d.bp_g1 d.bn_g1 d.bc_g1 d.ba_g1 d.bW_g1 d.bS_g1 d.bB_g1) (hA 11 (by decide))) fun _ => hkW
+    dS := hm.dS.keep hu (nAt (notW_glob d.bl_g2 d.bp_g2 d.bn_g2 d.bc_g2 d.ba_g2 d.bW_g2 d.bS_g2 d.bB_g2) (hA 12 (by decide)))
+      (nAt (notW_glob d.bl_g3 d.bp_g3 d.bn_g3 d.bc_g3 d.ba_g3 d.bW_g3 d.bS_g3 d.bB_g3) (hA 13 (by decide))) fun _ => hkS
+    dB := hm.dB.keep hu (nAt (notW_glob d.bl_g4 d.bp_g4 d.bn_g4 d.bc_g4 d.ba_g4 d.bW_g4 d.bS_g4 d.bB_g4) (hA 14 (by decide)))
+      (nAt (notW_glob d.bl_g5 d.bp_g5 d.bn_g5 d.bc_g5 d.ba_g5 d.bW_g5 d.bS_g5 d.bB_g5) (hA 15 (by decide))) fun _ => hkB
+    bit := hm.bit.unch hu
+      (nAt (notW_glob d.bl_g6 d.bp_g6 d.bn_g6 d.bc_g6 d.ba_g6 d.bW_g6 d.bS_g6 d.bB_g6) (hA 16 (by decide)))
+    bytes := BytecountTable.unch hm.bytes hu
+      (nAt (notW_glob d.bl_g7 d.bp_g7 d.bn_g7 d.bc_g7 d.ba_g7 d.bW_g7 d.bS_g7 d.bB_g7) (hA 17 (by decide)))
+    left := LeftbitTable.unch hm.left hu
+      (nAt (notW_glob d.bl_g8 d.bp_g8 d.bn_g8 d.bc_g8 d.ba_g8 d.bW_g8 d.bS_g8 d.bB_g8) (hA 18 (by decide))) }
+
+
+/-- `Mem` survives stores into a struct in block `b`. -/
+theorem Mem.unchAt {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {aw : Nat → Lib.Integers.int64} {b : block} (hok : Ok n L) (hA : L.Apart b) (hm : Mem m L ctx st aw)
+    (hu : Unch m m' (· = b)) : Mem m' L ctx st aw := by
+  have D := hok.distinct
+  obtain ⟨cv, hcv⟩ := hm.cnt
+  exact Mem.frameAt hok hA hm (hu.mono fun _ h => .inr h)
+    (Keep.unch hu (hA 7 (by decide)))
+    (Keep.unch hu (hA 8 (by decide)))
+    (Keep.unch hu (hA 9 (by decide)))
+    (hm.lab.unch hu (hA 1 (by decide)))
+    (hm.ptn.unch hu (hA 2 (by decide)))
+    (hm.nc.unch hu (hA 3 (by decide)))
+    (hm.act.unch hu (hA 5 (by decide))) hm.actRep
+    ⟨cv, hcv.unch hu (hA 4 (by decide))⟩
+
 /-- `Mem` after `refine_cells`. -/
 theorem Mem.frameN {n : Nat} {m m' : mem} {L : Loc} {ctx : Ctx n} {st st' : RefineSt n}
     {aw aw' : Nat → Lib.Integers.int64} (hok : Ok n L) (hm : Mem m L ctx st aw)

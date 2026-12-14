@@ -12,7 +12,7 @@ from pathlib import Path
 # into liveness, interference, worklist and assignment modules)
 STAGED = [
     ("dense", "DenseAllocation", "Refine1", "DenseAllocations.refine1", "refine1", [1, 1, 1, 1]),
-    ("dense", "DenseAllocation", "Refine", "DenseAllocations.refine", "refine", [1, 1]),
+    ("dense", "DenseAllocation", "RefineCore", "DenseAllocations.refine_core", "refine_core", [1, 1]),
     ("sparse", "SparseAllocation", "Nauty", "SparseAllocations.nauty", "nauty", [1, 1]),
     ("sparse", "SparseAllocation", "Sortweights", "SparseAllocations.sortweights",
      "nausparse:sortweights", [0, 0, 0, 0]),

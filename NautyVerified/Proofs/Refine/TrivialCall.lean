@@ -148,4 +148,132 @@ theorem wp_storeHint {f : function} {Q : Post} {le : temp_env} {m : mem} {h : Na
     Mem.storev, hu, hst]
   exact hQ m' hst
 
+/-! ## The struct at any block and offset -/
+
+kernel_rfl fieldT_gAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«g» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 0)), .Full)
+kernel_rfl fieldT_labAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«lab» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 8)), .Full)
+kernel_rfl fieldT_ptnAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«ptn» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 16)), .Full)
+kernel_rfl fieldT_numcellsAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«numcells» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 24)), .Full)
+kernel_rfl fieldT_countAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«count» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 32)), .Full)
+kernel_rfl fieldT_activeAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«active» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 40)), .Full)
+kernel_rfl fieldT_bucketAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«bucket» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 48)), .Full)
+kernel_rfl fieldT_levelAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«level» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 56)), .Full)
+kernel_rfl fieldT_mAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«m» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 60)), .Full)
+kernel_rfl fieldT_nAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«n» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 64)), .Full)
+kernel_rfl fieldT_split1At : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«split1» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 68)), .Full)
+kernel_rfl fieldT_hintAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«hint» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 72)), .Full)
+kernel_rfl fieldT_longcodeAt : ∀ b o, Exec.lvalOfField ge trivTy dense.id.«longcode» (.Vptr b o) =
+  some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat 80)), .Full)
+
+/-- `refine_trivial`'s temporaries on entry, its struct at `(b, o)`
+(`trivEntry` is `trivEntryAt Block.nvCellsArg Ptrofs.zero`). -/
+def trivEntryAt (b : block) (o : ptrofs) : temp_env :=
+  PTree.set dense.id.a (.Vptr b o) (create_undef_temps dense.fn.refine_trivial.fn_temps)
+
+theorem trivEntry_eq : trivEntry = trivEntryAt N Ptrofs.zero := rfl
+
+/-- `refine_trivial`'s temporaries after the loads, its struct at `(b, o)`. -/
+def trivLoadedAt (b : block) (o : ptrofs) {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
+    temp_env :=
+  PTree.set dense.id.longcode (.Vlong (lr st.longcode))
+  (PTree.set dense.id.hint (.Vint (ir st.hint))
+  (PTree.set dense.id.split1 (.Vint (ir split1))
+  (PTree.set dense.id.n (.Vint (ir n))
+  (PTree.set dense.id.m (.Vint (ir L.M))
+  (PTree.set dense.id.level (.Vint (ir L.level))
+  (PTree.set dense.id.active (.Vptr L.ba L.aofs)
+  (PTree.set dense.id.count (.Vptr L.bc L.cofs)
+  (PTree.set dense.id.numcells (.Vptr L.bn L.nofs)
+  (PTree.set dense.id.ptn (.Vptr L.bp L.pofs)
+  (PTree.set dense.id.lab (.Vptr L.bl L.lofs)
+  (PTree.set dense.id.g (.Vptr L.bg L.gofs) (trivEntryAt b o))))))))))))
+
+theorem trivLoaded_eq {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
+    trivLoaded L st split1 = trivLoadedAt N Ptrofs.zero L st split1 := rfl
+
+theorem trivLoadedAt_tmp (b : block) (o : ptrofs) {n : Nat} (L : Loc) (st : RefineSt n) (split1 : Nat) :
+    TmpB (trivLoadedAt b o L st split1) (trivLoadedAt b o L st split1) L st := by
+  constructor <;> rfl
+
+/-- `a->f`, for `a` pointing at a struct at `(b, o)`. -/
+theorem eval_afldAt {le : temp_env} {m : mem} {fld : ident} {t : type} {b : block} {o : ptrofs}
+    {k : Nat} {c : memory_chunk} {v : val}
+    (ha : PTree.get dense.id.a le = some (.Vptr b o))
+    (hl : Exec.lvalOfField ge trivTy fld (.Vptr b o) =
+      some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k)), .Full))
+    (hk : intOfZ (Ptrofs.unsigned o) + k < 2 ^ 64) (hmode : Cfrontend.Ctypes.access_mode t = .By_value c)
+    (hv : Mem.load c m b (zOfInt (intOfZ (Ptrofs.unsigned o) + k)) = some v) :
+    Exec.evalExpr ge empty_env le m (afld fld t) = some v := by
+  simp only [afld, Exec.evalExpr, ha, Exec.derefLoc]
+  simp only [show Cfrontend.Ctypes.access_mode trivTy = .By_copy from rfl, typeof, hl, Exec.derefLoc,
+    hmode, Mem.loadv, unsigned_addK hk, hv]
+
+theorem wp_load1At {f : function} {Q : Post} {le : temp_env} {m : mem} {x fld : ident} {t : type}
+    {b : block} {o : ptrofs} {k : Nat} {c : memory_chunk} {v : val} {rest : statement}
+    (ha : PTree.get dense.id.a le = some (.Vptr b o))
+    (hl : Exec.lvalOfField ge trivTy fld (.Vptr b o) =
+      some (b, Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k)), .Full))
+    (hk : intOfZ (Ptrofs.unsigned o) + k < 2 ^ 64) (hmode : Cfrontend.Ctypes.access_mode t = .By_value c)
+    (hv : Mem.load c m b (zOfInt (intOfZ (Ptrofs.unsigned o) + k)) = some v)
+    (hQ : Wp xi ge f rest Q empty_env (PTree.set x v le) m) :
+    Wp xi ge f (.Ssequence (sk (.Sset x (afld fld t))) rest) Q empty_env le m := by
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_afldAt ha hl hk hmode hv]
+  simp only [seqPost, Post.after, E0_append]
+  exact hQ
+
+/-- `wp_trivLoads` for the struct at `(b, o)`, whose 88 bytes do not wrap. -/
+theorem wp_trivLoadsAt {f : function} {Q : Post} {m : mem} {rest : statement} {n : Nat} {L : Loc}
+    {st : RefineSt n} {split1 : Nat} {b : block} {o : ptrofs}
+    (hfit : intOfZ (Ptrofs.unsigned o) + 88 < 2 ^ 64) (hf : FieldsAtB b o m (trivFields L st split1))
+    (hQ : Wp xi ge f rest Q empty_env (trivLoadedAt b o L st split1) m) :
+    Wp xi ge f (trivLoads rest) Q empty_env (trivEntryAt b o) m := by
+  have g : ∀ k c v, (k, c, v) ∈ trivFields L st split1 →
+      Mem.load c m b (zOfInt (intOfZ (Ptrofs.unsigned o) + k)) = some v :=
+    fun k c v h => hf _ h
+  refine wp_load1At rfl (fieldT_gAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_labAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_ptnAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_numcellsAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_countAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_activeAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_levelAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_mAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_nAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_split1At _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_hintAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  refine wp_load1At rfl (fieldT_longcodeAt _ _) (by omega) rfl (g _ _ _ (by simp [trivFields, Alloc.Mptr_eq] <;> rfl)) ?_
+  exact hQ
+
+/-- `a->hint = hint;` for the struct at `(b, o)`: the store at offset 72. -/
+theorem wp_storeHintAt {f : function} {Q : Post} {le : temp_env} {m : mem} {h : Nat} {b : block}
+    {o : ptrofs} (hfit : intOfZ (Ptrofs.unsigned o) + 88 < 2 ^ 64)
+    (ha : PTree.get dense.id.a le = some (.Vptr b o))
+    (hh : PTree.get dense.id.hint le = some (.Vint (ir h))) (hc : StructOk b o 11 m)
+    (hQ : ∀ m', Mem.store .Mint32 m b (zOfInt (intOfZ (Ptrofs.unsigned o) + 72)) (.Vint (ir h)) = some m' →
+      Q.normal E0 empty_env le m') :
+    Wp xi ge f (sk (.Sassign (afld dense.id.«hint» tint) (tv dense.id.«hint»))) Q empty_env le m := by
+  have hacc : Mem.valid_access m .Mint32 b (zOfInt (intOfZ (Ptrofs.unsigned o) + (72 : Nat))) .Writable :=
+    hc.access (i := 9) (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨m', hst⟩ := Mem.valid_access_store m .Mint32 b _ (.Vint (ir h)) hacc
+  wp_step; wp_step
+  apply wp_assign_eval
+  simp only [afld, Exec.evalLvalue, Exec.evalExpr, ha, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
+  simp only [typeof, fieldT_hintAt, hh, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode,
+    Mem.storev, unsigned_addK (o := o) (k := 72) (by omega), hst]
+  exact hQ m' hst
+
 end NautyVerified.Proofs.Refine

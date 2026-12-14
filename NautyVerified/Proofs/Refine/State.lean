@@ -140,6 +140,47 @@ theorem pw_ne {l : List block} (h : l.Pairwise (· ≠ ·)) (i j : Nat) (hij : i
       | zero => omega
       | succ j => exact ih h.2 i j (by omega) (by simpa using hj)
 
+/-! ## A struct argument at any block and offset
+
+`refine` passes its outlined routines a struct in `nv_arg` (`Block.nvCellsArg`, offset 0);
+the statements below take the struct at any block `b` and offset `o` instead. -/
+
+/-- Field `k` of a struct at offset `o` that does not wrap. -/
+theorem unsigned_addK {o : ptrofs} {k : Nat} (h : intOfZ (Ptrofs.unsigned o) + k < 2 ^ 64) :
+    Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr (ZArith.BinInt.Z.of_nat k))) =
+      zOfInt (intOfZ (Ptrofs.unsigned o) + k) := by
+  apply intOfZ_injective
+  rw [intOfZ_zOfInt]
+  rw [intOfZ_Ptrofs_unsigned] at h
+  rw [intOfZ_Ptrofs_unsigned, bvp_add, bvp_repr, intOfZ_of_nat, BitVec.toNat_add, BitVec.toNat_ofInt]
+  have e : ((k : Int) % ((2 ^ 64 : Nat) : Int)).toNat = k := by
+    rw [Int.emod_eq_of_lt (by omega) (by omega)]; simp
+  rw [e, Nat.mod_eq_of_lt (by omega), intOfZ_Ptrofs_unsigned]
+  push_cast; rfl
+
+/-- The blocks a nontrivial pass writes, with the struct in block `b`
+(`writesN` is `writesAt Block.nvCellsArg`). -/
+def Loc.writesAt (L : Loc) (b : block) (z : block) : Prop := L.writes z ∨ z = b
+
+/-- `b` is none of the first nineteen blocks of `L.blocks` (all but `nv_arg`'s). -/
+def Loc.Apart (L : Loc) (b : block) : Prop :=
+  ∀ i (h : i < 19), L.blocks[i]'(by simp [Loc.blocks]; omega) ≠ b
+
+/-- The first `w` aligned 8-byte words of the struct at `(b, o)` are writable. -/
+def StructOk (b : block) (o : ptrofs) (w : Nat) (m : mem) : Prop :=
+  ∀ i < w, Mem.valid_access m .Mint64 b (zOfInt (intOfZ (Ptrofs.unsigned o) + (8 * i : Nat))) .Writable
+
+theorem StructOk.unch {b : block} {o : ptrofs} {w : Nat} {m m' : mem} {S : block → Prop}
+    (h : StructOk b o w m) (hu : Unch m m' S) (hn : ¬ S b) : StructOk b o w m' :=
+  fun i hi => hu.access _ _ _ _ hn (h i hi)
+
+theorem StructOk.keep {b : block} {o : ptrofs} {w : Nat} {m m' : mem} (h : StructOk b o w m)
+    (hk : Alloc.Keep m m' b) : StructOk b o w m' :=
+  fun i hi => ⟨fun z hz => hk.perm _ _ ((h i hi).1 z hz), (h i hi).2⟩
+
+theorem StructOk.mono {b : block} {o : ptrofs} {w w' : Nat} {m : mem} (h : StructOk b o w m)
+    (hw : w' ≤ w) : StructOk b o w' m := fun i hi => h i (by omega)
+
 /-- The facts about `refine`'s locations that no step changes. -/
 structure Ok (n : Nat) (L : Loc) : Prop where
   distinct : L.blocks.Pairwise (· ≠ ·)
@@ -151,6 +192,14 @@ structure Ok (n : Nat) (L : Loc) : Prop where
   capW : n ≤ L.capW
   capB : n + 2 ≤ L.capB
   nlt : n < 1073741824
+
+theorem Ok.apartN {n : Nat} {L : Loc} (h : Ok n L) : L.Apart Block.nvCellsArg :=
+  fun i hi => pw_ne h.distinct i 19 hi (by simp [Loc.blocks])
+
+theorem CellsOk.structOk {m : mem} (h : CellsOk m) : StructOk Block.nvCellsArg Ptrofs.zero 14 m := by
+  intro i hi
+  have e : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := by decide
+  rw [e, Int.zero_add]; exact h i hi
 
 /-- Memory holds the refinement state `st`, with the `active` words `aw`. -/
 structure Mem {n : Nat} (m : mem) (L : Loc) (ctx : Ctx n) (st : RefineSt n)

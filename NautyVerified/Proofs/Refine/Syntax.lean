@@ -444,7 +444,9 @@ abbrev finish : statement :=
         (.Ederef (pi dense.id.«code») tint)
         (.Ecast (.Ebinop .Omod (.Etempvar dense.id.«longcode» tlong) (ci 32767 tint) tlong) tint))))
 
-abbrev body : statement :=
+/-- The old `refine` body (before `refine_core` was outlined): no longer in the program; the
+pieces above are the ones the body proofs are written against. -/
+abbrev oldBody : statement :=
   (.Ssequence
     (dynalloc1 dense.id.«naugraph:workperm_sz» dense.id.«naugraph:workperm» tint
       (tv dense.id.«n»)
@@ -475,6 +477,331 @@ abbrev body : statement :=
                 (sk (.Sset dense.id.«hint» (ci 0 tint)))
                 (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint))) (.Ssequence mainLoop finish)))))))))))
 
+
+
+
+/-! ## The wrapper `refine`
+
+`refine` keeps its three `DYNALLOC1`s, zeroes the scratch `nv_ref_arg.save`, `cells`, `triv`
+(the 41 words from `save`, `zeroSave`), stores the twelve fields of its local
+`struct nv_ref nv_ref_arg` (`refArgs`) and calls `refine_core` (`coreCall`). -/
+
+/-- `struct nv_ref`. -/
+abbrev refTy : type := Tstruct dense.id.«nv_ref» noattr
+
+/-- `refine`'s local `nv_ref_arg`. -/
+abbrev refArg : expr := .Evar dense.id.«nv_ref_arg» refTy
+
+/-- `nv_ref_arg.f = e;` -/
+abbrev setFieldR (f : Common.AST.ident) (ty : type) (e : expr) : statement :=
+  sk (.Sassign (.Efield refArg f ty) e)
+
+/-- `for (zi = 0; zi < 41; ++zi) zp[zi] = 0;` -/
+abbrev zeroSave : statement :=
+  .Ssequence (sk (.Sset dense.id.«zi» (ci 0 tint)))
+    (.Sloop
+      (.Ssequence
+        (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«zi») (ci 41 tint) tint) .Sskip .Sbreak))
+        (sk (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar dense.id.«zp» (tptr tlong)) (tv dense.id.«zi»)
+          (tptr tlong)) tlong) (ci 0 tint))))
+      (sk (.Sset dense.id.«zi» (.Ebinop .Oadd (tv dense.id.«zi») (ci 1 tint) tint))))
+
+/-- The twelve stores of `refine_core`'s fields into `nv_ref_arg`, then `rest`. -/
+abbrev refArgs (rest : statement) : statement :=
+  .Ssequence (setFieldR dense.id.«g» (tptr tulong) (.Etempvar dense.id.«g» (tptr tulong)))
+  (.Ssequence (setFieldR dense.id.«lab» (tptr tint) (pi dense.id.«lab»))
+  (.Ssequence (setFieldR dense.id.«ptn» (tptr tint) (pi dense.id.«ptn»))
+  (.Ssequence (setFieldR dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
+  (.Ssequence (setFieldR dense.id.«count» (tptr tint) (pi dense.id.«count»))
+  (.Ssequence (setFieldR dense.id.«active» (tptr tulong) (pv dense.id.«active»))
+  (.Ssequence (setFieldR dense.id.«workset» (tptr tulong) (.Evar dense.id.«naugraph:workset» (tptr tulong)))
+  (.Ssequence (setFieldR dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
+  (.Ssequence (setFieldR dense.id.«workperm» (tptr tint) (.Evar dense.id.«naugraph:workperm» (tptr tint)))
+  (.Ssequence (setFieldR dense.id.«level» tint (tv dense.id.«level»))
+  (.Ssequence (setFieldR dense.id.«m» tint (tv dense.id.«m»))
+  (.Ssequence (setFieldR dense.id.«n» tint (tv dense.id.«n»)) rest)))))))))))
+
+/-- `*code = refine_core(&nv_ref_arg);`, through SimplExpr's temporary `(idOf 709)`. -/
+abbrev coreCall : statement :=
+  .Ssequence
+    (sk (.Scall (some (idOf 709)) (.Evar dense.id.«refine_core» (tfun [tptr refTy] tint))
+      [.Eaddrof refArg (tptr refTy)]))
+    (.Sassign (.Ederef (pi dense.id.«code») tint) (.Etempvar (idOf 709) tint))
+
+/-- `refine`'s three allocations, then `rest`. -/
+abbrev allocs (rest : statement) : statement :=
+  (.Ssequence
+    (dynalloc1 dense.id.«naugraph:workperm_sz» dense.id.«naugraph:workperm» tint
+      (tv dense.id.«n») (idOf 703) (idOf 704) dense.id.«naugraph:__stringlit_3» 7)
+    (.Ssequence
+      (dynalloc1 dense.id.«naugraph:workset_sz» dense.id.«naugraph:workset» tulong
+        (tv dense.id.«m») (idOf 705) (idOf 706) dense.id.«naugraph:__stringlit_3» 7)
+      (.Ssequence
+        (dynalloc1 dense.id.«naugraph:bucket_sz» dense.id.«naugraph:bucket» tint
+          (.Ebinop .Oadd (.Ebinop .Omul (ci 2 tint) (tv dense.id.«n») tint) (ci 2 tint) tint)
+          (idOf 707) (idOf 708) dense.id.«naugraph:__stringlit_3» 7)
+        rest)))
+
+/-- `refine`, the wrapper. -/
+abbrev body : statement :=
+  allocs
+    (.Ssequence (sk (.Sset dense.id.«zp» (.Efield refArg dense.id.«save» (tarray tlong 16))))
+      (.Ssequence zeroSave (refArgs coreCall)))
+
 kernel_rfl body_eq : dense.body.refine = body
+
+/-! ## `refine_core`
+
+`int refine_core(struct nv_ref *r)` loads nine fields into temporaries (`coreLoads`; not
+`workset`, `bucket` and `workperm`: the body uses those globals, as the old body did, and
+the wrapper stores their values into the fields), then runs the old body after its
+allocations, with the inner structs `r->triv` and `r->cells` (`trivArgC`, `cellsArgC`)
+in place of the static `nv_arg`'s members, and copies `active` and `workset` to themselves
+word by word once before the main loop (`copyLoopC`) instead of `active` before each inner
+call. The guard's SimplExpr temporaries are
+`(idOf 703)` to `(idOf 708)` (`guardC`). At the end it zeroes the 41 scratch words from
+`r->save` and returns the code (`finishC`). -/
+
+/-- `*r`. -/
+abbrev rDeref : expr := .Ederef (.Etempvar dense.id.«r» (tptr refTy)) refTy
+
+/-- `r->f`. -/
+abbrev rFld (f : Common.AST.ident) (ty : type) : expr := .Efield rDeref f ty
+
+/-- The nine field loads (all but `workset`, `bucket` and `workperm`), then `rest`. -/
+abbrev coreLoads (rest : statement) : statement :=
+  .Ssequence (sk (.Sset dense.id.«g» (rFld dense.id.«g» (tptr tulong))))
+  (.Ssequence (sk (.Sset dense.id.«lab» (rFld dense.id.«lab» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«ptn» (rFld dense.id.«ptn» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«numcells» (rFld dense.id.«numcells» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«count» (rFld dense.id.«count» (tptr tint))))
+  (.Ssequence (sk (.Sset dense.id.«active» (rFld dense.id.«active» (tptr tulong))))
+  (.Ssequence (sk (.Sset dense.id.«level» (rFld dense.id.«level» tint)))
+  (.Ssequence (sk (.Sset dense.id.«m» (rFld dense.id.«m» tint)))
+  (.Ssequence (sk (.Sset dense.id.«n» (rFld dense.id.«n» tint))) rest))))))))
+
+/-- `r->triv`. -/
+abbrev trivArgC : expr := .Efield rDeref dense.id.«triv» (Tstruct dense.id.«nv_triv» noattr)
+
+/-- `r->cells`. -/
+abbrev cellsArgC : expr := .Efield rDeref dense.id.«cells» (Tstruct dense.id.«nv_cells» noattr)
+
+/-- `r->triv.f = e;` -/
+abbrev setFieldTC (f : Common.AST.ident) (ty : type) (e : expr) : statement :=
+  sk (.Sassign (.Efield trivArgC f ty) e)
+
+/-- `r->cells.f = e;` -/
+abbrev setFieldC (f : Common.AST.ident) (ty : type) (e : expr) : statement :=
+  sk (.Sassign (.Efield cellsArgC f ty) e)
+
+
+/-- `guard`, with the guard temporaries `(idOf 703)` to `(idOf 708)`. -/
+abbrev guardC : statement :=
+  (.Ssequence
+    (sk
+      (.Sifthenelse
+        (.Ebinop .Olt (.Ederef (pi dense.id.«numcells») tint) (tv dense.id.«n») tint)
+        (.Ssequence
+          (.Ssequence
+            (sk (.Sset dense.id.«split1» (tv dense.id.«hint»)))
+            (.Sifthenelse
+              (isElement dense.id.«active» dense.id.«naugraph:bit» (tv dense.id.«split1»))
+              (.Sset (idOf 704) (ci 1 tint))
+              (.Ssequence
+                (.Ssequence
+                  (.Ssequence
+                    (sk
+                      (.Scall
+                        (some (idOf 705))
+                        (.Evar dense.id.«nextelement» (tfun [(tptr tulong), tint, tint] tint))
+                        [(pv dense.id.«active»), (tv dense.id.«m»), (tv dense.id.«split1»)]))
+                    (.Sset (idOf 706) (.Ecast (tv (idOf 705)) tint)))
+                  (.Sset dense.id.«split1» (tv (idOf 706))))
+                (.Sset (idOf 704) (.Ecast (.Ebinop .Oge (tv (idOf 706)) (ci 0 tint) tint) tbool)))))
+          (.Sifthenelse
+            (tv (idOf 704))
+            (sk (.Sset (idOf 703) (.Ecast (ci 1 tint) tbool)))
+            (.Ssequence
+              (.Ssequence
+                (.Ssequence
+                  (.Ssequence
+                    (sk
+                      (.Scall
+                        (some (idOf 707))
+                        (.Evar dense.id.«nextelement» (tfun [(tptr tulong), tint, tint] tint))
+                        [(pv dense.id.«active»), (tv dense.id.«m»), (.Eunop .Oneg (ci 1 tint) tint)]))
+                    (.Sset (idOf 708) (.Ecast (tv (idOf 707)) tint)))
+                  (.Sset dense.id.«split1» (tv (idOf 708))))
+                (.Sset (idOf 703) (.Ecast (.Ebinop .Oge (tv (idOf 708)) (ci 0 tint) tint) tbool)))
+              (.Sset (idOf 703) (.Ecast (tv (idOf 703)) tbool)))))
+        (.Sset (idOf 703) (ci 0 tint))))
+    (.Sifthenelse (tv (idOf 703)) .Sskip .Sbreak))
+
+/-- `refine_core`'s zeroing of the work arrays is the old one (`zeroThen`, on the globals). -/
+abbrev zeroThenC (rest : statement) : statement := zeroThen rest
+
+/-- `bucket + (n + 2)`, as in the old body. -/
+abbrev pospEC : expr := pospE
+
+/-- `trivArgs` into `r->triv`. -/
+abbrev trivArgsC (rest : statement) : statement :=
+  .Ssequence (setFieldTC dense.id.«g» (tptr tulong) (.Etempvar dense.id.«g» (tptr tulong)))
+  (.Ssequence (setFieldTC dense.id.«lab» (tptr tint) (pi dense.id.«lab»))
+  (.Ssequence (setFieldTC dense.id.«ptn» (tptr tint) (pi dense.id.«ptn»))
+  (.Ssequence (setFieldTC dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
+  (.Ssequence (setFieldTC dense.id.«count» (tptr tint) (pi dense.id.«count»))
+  (.Ssequence (setFieldTC dense.id.«active» (tptr tulong) (pv dense.id.«active»))
+  (.Ssequence (setFieldTC dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
+  (.Ssequence (setFieldTC dense.id.«level» tint (tv dense.id.«level»))
+  (.Ssequence (setFieldTC dense.id.«m» tint (tv dense.id.«m»))
+  (.Ssequence (setFieldTC dense.id.«n» tint (tv dense.id.«n»))
+  (.Ssequence (setFieldTC dense.id.«split1» tint (tv dense.id.«split1»))
+  (.Ssequence (setFieldTC dense.id.«hint» tint (tv dense.id.«hint»))
+  (.Ssequence (setFieldTC dense.id.«longcode» tlong (.Etempvar dense.id.«longcode» tlong)) rest))))))))))))
+
+/-- `trivCall` on `r->triv`, through `(idOf 709)`. -/
+abbrev trivCallC : statement :=
+  .Ssequence
+    (.Ssequence
+      (sk (.Scall (some (idOf 709))
+        (.Evar dense.id.«refine_trivial» (tfun [tptr (Tstruct dense.id.«nv_triv» noattr)] tlong))
+        [.Eaddrof trivArgC (tptr (Tstruct dense.id.«nv_triv» noattr))]))
+      (.Sset dense.id.«longcode» (.Etempvar (idOf 709) tlong)))
+    (sk (.Sset dense.id.«hint» (.Efield trivArgC dense.id.«hint» tint)))
+
+/-- The trivial-splitter pass of `refine_core`. -/
+abbrev trivialC : statement := trivArgsC trivCallC
+
+/-- `cellsArgs` into `r->cells`. -/
+abbrev cellsArgsC (rest : statement) : statement :=
+  .Ssequence (setFieldC dense.id.«g» (tptr tulong) (.Etempvar dense.id.«g» (tptr tulong)))
+  (.Ssequence (setFieldC dense.id.«lab» (tptr tint) (pi dense.id.«lab»))
+  (.Ssequence (setFieldC dense.id.«ptn» (tptr tint) (pi dense.id.«ptn»))
+  (.Ssequence (setFieldC dense.id.«numcells» (tptr tint) (pi dense.id.«numcells»))
+  (.Ssequence (setFieldC dense.id.«count» (tptr tint) (pi dense.id.«count»))
+  (.Ssequence (setFieldC dense.id.«active» (tptr tulong) (pv dense.id.«active»))
+  (.Ssequence (setFieldC dense.id.«workset» (tptr tulong) (.Evar dense.id.«naugraph:workset» (tptr tulong)))
+  (.Ssequence (setFieldC dense.id.«bucket» (tptr tint) (.Evar dense.id.«naugraph:bucket» (tptr tint)))
+  (.Ssequence (setFieldC dense.id.«workperm» (tptr tint) (.Evar dense.id.«naugraph:workperm» (tptr tint)))
+  (.Ssequence (setFieldC dense.id.«level» tint (tv dense.id.«level»))
+  (.Ssequence (setFieldC dense.id.«m» tint (tv dense.id.«m»))
+  (.Ssequence (setFieldC dense.id.«n» tint (tv dense.id.«n»))
+  (.Ssequence (setFieldC dense.id.«wlo» tint (tv dense.id.«wlo»))
+  (.Ssequence (setFieldC dense.id.«wn» tint (tv dense.id.«wn»))
+  (.Ssequence (setFieldC dense.id.«hint» tint (tv dense.id.«hint»))
+  (.Ssequence (setFieldC dense.id.«maxpos» tint (tv dense.id.«maxpos»))
+  (.Ssequence (setFieldC dense.id.«longcode» tlong (.Etempvar dense.id.«longcode» tlong)) rest))))))))))))))))
+
+/-- `cellsCall` on `r->cells`, through `(idOf 711)`. -/
+abbrev cellsCallC : statement :=
+  .Ssequence
+    (.Ssequence
+      (sk (.Scall (some (idOf 711))
+        (.Evar dense.id.«refine_cells» (tfun [tptr (Tstruct dense.id.«nv_cells» noattr)] tlong))
+        [.Eaddrof cellsArgC (tptr (Tstruct dense.id.«nv_cells» noattr))]))
+      (.Sset dense.id.«longcode» (.Etempvar (idOf 711) tlong)))
+    (.Ssequence
+      (sk (.Sset dense.id.«hint» (.Efield cellsArgC dense.id.«hint» tint)))
+      (sk (.Sset dense.id.«maxpos» (.Efield cellsArgC dense.id.«maxpos» tint))))
+
+abbrev wsZeroC (e : expr) : expr := wsZero e
+
+abbrev scanLoC : statement := scanLo
+
+abbrev scanHiC : statement := scanHi
+
+abbrev windowThenC (rest : statement) : statement := windowThen rest
+
+abbrev fillWSC : statement := fillWS
+
+/-- The nontrivial-splitter pass of `refine_core`. -/
+abbrev nontrivialC : statement :=
+  (.Ssequence
+    (.Ssequence
+      (sk
+        (.Sset dense.id.«es_»
+          (.Ebinop .Oadd
+            (.Ecast (.Evar dense.id.«naugraph:workset» (tptr tulong)) (tptr tulong))
+            (tv dense.id.«m»)
+            (tptr tulong))))
+      (.Sloop
+        (.Ssequence
+          (sk
+            (.Sifthenelse
+              (.Ebinop .Ogt
+                (pv dense.id.«es_»)
+                (.Ecast (.Evar dense.id.«naugraph:workset» (tptr tulong)) (tptr tulong))
+                tint)
+              .Sskip
+              .Sbreak))
+          (.Ssequence
+            (.Ssequence
+              (sk
+                (.Sset
+                  (idOf 710)
+                  (.Ecast (.Ebinop .Osub (pv dense.id.«es_») (ci 1 tint) (tptr tulong)) (tptr tulong))))
+              (.Sset dense.id.«es_» (pv (idOf 710))))
+            (.Sassign (.Ederef (pv (idOf 710)) tulong) (ci 0 tint))))
+        .Sskip))
+    (.Ssequence fillWSC
+      (windowThenC
+        (.Ssequence
+          (sk
+            (mash
+              (.Ebinop .Oadd (.Ebinop .Osub (tv dense.id.«split2») (tv dense.id.«split1») tint) (ci 1 tint) tint)))
+          (cellsArgsC cellsCallC)))))
+
+abbrev stepC : statement :=
+  (.Ssequence
+    (delElementB dense.id.«active» dense.id.«naugraph:bit» (tv dense.id.«split1»))
+    (.Ssequence
+      (scanEnd dense.id.«split2» dense.id.«split1»)
+      (.Ssequence
+        (sk (mash (.Ebinop .Oadd (tv dense.id.«split1») (tv dense.id.«split2») tint)))
+        (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«split1») (tv dense.id.«split2») tint) trivialC nontrivialC)))))
+
+/-- `workset[p]`. -/
+abbrev wix (a : expr) : expr :=
+  .Ederef (.Ebinop .Oadd (.Evar dense.id.«naugraph:workset» (tptr tulong)) a (tptr tulong)) tulong
+
+/-- `for (i = 0; i < M; ++i) { active[i] = active[i]; workset[i] = workset[i]; }`: both sets
+hold plain bytes from here on. -/
+abbrev copyLoopC : statement :=
+  .Ssequence (sk (.Sset dense.id.«i» (ci 0 tint)))
+    (.Sloop
+      (.Ssequence
+        (sk (.Sifthenelse (.Ebinop .Olt (tv dense.id.«i») (tv dense.id.«m») tint) .Sskip .Sbreak))
+        (.Ssequence (sk (.Sassign (aix (tv dense.id.«i»)) (aix (tv dense.id.«i»))))
+          (sk (.Sassign (wix (tv dense.id.«i»)) (wix (tv dense.id.«i»))))))
+      (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
+
+abbrev mainLoopC : statement :=
+  (.Sloop (.Ssequence guardC stepC) .Sskip)
+
+/-- `longcode = MASH(longcode, *numcells);` the zeroing of the scratch and
+`return CLEANUP(longcode);`. -/
+abbrev finishC : statement :=
+  .Ssequence (sk (mash (.Ederef (pi dense.id.«numcells») tint)))
+    (.Ssequence (sk (.Sset dense.id.«zp» (rFld dense.id.«save» (tarray tlong 16))))
+      (.Ssequence zeroSave
+        (sk (.Sreturn (some (.Ecast (.Ebinop .Omod (.Etempvar dense.id.«longcode» tlong)
+          (ci 32767 tint) tlong) tint))))))
+
+/-- `refine_core`'s body after its field loads. -/
+abbrev coreRest : statement :=
+  zeroThenC (.Ssequence (sk (.Sset dense.id.«posp» pospEC)) (buildList
+    (.Ssequence
+      (sk (.Sset dense.id.«longcode» (.Ecast (.Ederef (pi dense.id.«numcells») tint) tlong)))
+      (.Ssequence
+        (sk (.Sset dense.id.«split1» (.Eunop .Oneg (ci 1 tint) tint)))
+        (.Ssequence
+          (sk (.Sset dense.id.«hint» (ci 0 tint)))
+          (.Ssequence (sk (.Sset dense.id.«maxpos» (ci 0 tint)))
+            (.Ssequence copyLoopC (.Ssequence mainLoopC finishC))))))))
+
+abbrev coreBody : statement := coreLoads coreRest
+
+kernel_rfl coreBody_eq : dense.body.refine_core = coreBody
+
 
 end NautyVerified.Proofs.Refine
