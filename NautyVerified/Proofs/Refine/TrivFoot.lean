@@ -511,7 +511,9 @@ def trivSpecC {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
   pre args m := (trivSpec L ctx st aw split1).pre args m ∧ st.longcode < 32768 ∧
     PlainAt m L.ba (Ptrofs.unsigned L.aofs) (8 * L.M)
   post args m t v m' := (trivSpec L ctx st aw split1).post args m t v m' ∧
-    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m'
+    RefineTrivial.Cert (Genv.to_senv ge.genv_genv) args m v m' ∧
+    -- frame (work arrays): the call writes plain bytes in its regions only
+    Hybrid.Footprint.AgreesB m (trivLocs L n) m'
 
 theorem refineTrivial_satisfiesAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
@@ -656,7 +658,7 @@ theorem refineTrivial_satisfies {n : Nat} (L : Loc) (ctx : Ctx n)
     (st : RefineSt n) (aw : Nat → Lib.Integers.int64) (split1 : Nat) :
     Satisfies xi ge (.Internal dense.fn.refine_trivial) (trivSpecC L ctx st aw split1) :=
   Satisfies.mono (S := trivSpecCAt N Ptrofs.zero L ctx st aw split1)
-    (fun _ _ h => ⟨trivSpec_pre_at h.1, h.2⟩) (fun _ _ _ _ _ _ h => ⟨trivSpec_post_at h.1, h.2.1⟩)
+    (fun _ _ h => ⟨trivSpec_pre_at h.1, h.2⟩) (fun _ _ _ _ _ _ h => ⟨trivSpec_post_at h.1, h.2.1, h.2.2⟩)
     (refineTrivial_satisfiesAt N Ptrofs.zero L ctx st aw split1)
 
 end NautyVerified.Proofs.Refine

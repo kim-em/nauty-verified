@@ -50,7 +50,7 @@ theorem Arrays.setRefine {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     {lab ptn : Array Nat} {active : VSet n}
     (hl : ArrayAt m' .Mint32 S.bl S.lb (ints lab) n) (hp : ArrayAt m' .Mint32 S.bp S.pb (ints ptn) n)
     (ha : ∃ aw, ArrayAt m' .Mint64 S.bA 0 (longs aw) S.M ∧ SetRep (fun w => bv64 (aw w)) S.M active)
-    (hw : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n) :
+    (hw : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n) :
     Arrays m' S ctx { st with lab := lab, ptn := ptn, active := active } := by
   simp only [List.forall_mem_cons] at hW
   obtain ⟨h3, h5, h7, h8, h9, h10, h11, h12, h13, h14, h15, -⟩ := hW
@@ -107,7 +107,7 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     hkofs hlevel hM dW dS dB dN iW iS iB iN t v m' hpost hgrow
   obtain ⟨rfl, m₁, m₂, cN', bN', hu1, hg1, hrp, hu3, hkA3, hqarr, dN', hcN', fN', hvN'⟩ := hpost
   obtain ⟨-, cW', bW', cS', bS', cB', bB', aw', hm2, hcode, hcW, hcB, fW, fS, fB, pWS, pWB, pSB,
-    hu2, hk2⟩ := hrp
+    hu2, hk2, jW, jS, jB, hcnt₂⟩ := hrp
   -- one frame for the whole call
   let X : block → Prop := fun z => z = S.bl ∨ z = S.bp ∨ z = bnc ∨ z = S.bWP ∨ z = S.bA ∨
     z = bk ∨ z = bq ∨ z = Block.nvCellsArg
@@ -217,9 +217,10 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
     rw [hba, haofs, hM] at h0
     rw [hM, hlevel] at h1
     exact ⟨aw', h0.unch hu3 (nq _ (by simp [SLoc.blocks])), h1⟩
-  have hw : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n := by
-    obtain ⟨v0, h0⟩ := hm2.cnt
-    have h0 : ArrayAt m₂ .Mint32 L.bc (intOfZ (Ptrofs.unsigned L.cofs)) v0 n := h0
+  have hw : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n := by
+    obtain ⟨v0, h0⟩ := hcnt₂
+    have h0 : ArrayAt m₂ .Mint32 L.bc (intOfZ (Ptrofs.unsigned L.cofs)) (fun i => .Vint (v0 i)) n :=
+      h0
     rw [hbc, hcofs] at h0
     exact ⟨v0, h0.unch hu3 (nq _ (by simp [SLoc.blocks]))⟩
   have hnc' : ArrayAt m' .Mint32 bnc 0
@@ -307,6 +308,14 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       (by revert z hz; sep_all hd) (by revert z hz; sep_all hd) (by revert z hz; sep_all hd)
       (by revert z hz; sep_all hd) (by revert z hz; sep_all hd) (by revert z hz; sep_all hd))
       hl hp ha hw
+  -- the new work blocks in use are not `qinvar`
+  have nqX : ∀ {cX cX' : Nat} {bX bX' : block},
+      ((cX' = cX ∧ bX' = bX) ∨ ¬ Mem.valid_block m₁ bX') → (0 < cX → IsWork m bX) →
+      0 < cX' → bX' ≠ bq := by
+    intro cX cX' bX bX' hf hw hc e
+    rcases hf with ⟨rfl, rfl⟩ | hnv
+    · exact hl2'.2.2 (e ▸ hw hc)
+    · exact hnv (e ▸ hg1 _ hl2'.2.1)
   have hSA : SearchAt m' S ctx (visitSt ctx level numcells st) pre false :=
     h.reallocW hvU hvT nW nS nB nN hU hX
       (((h.work.cells.keep (k1 _ (by simp [SLoc.blocks]) (by decide))).keep (hk2 _ (by simp))).keep
@@ -314,7 +323,9 @@ theorem wp_nodeVisit {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
       (fun _ _ => pWS) (fun _ _ => pWB) (fun _ _ => pSB)
       (pN fW oW fun hc => Alloc.Malloced.valid (dW.mal hc))
       (pN fS oS fun hc => Alloc.Malloced.valid (dS.mal hc))
-      (pN fB oB fun hc => Alloc.Malloced.valid (dB.mal hc)) hsc hst har hinv
+      (pN fB oB fun hc => Alloc.Malloced.valid (dB.mal hc))
+      ⟨jW.unchPos hu3 (nqX fW iW), jS.unchPos hu3 (nqX fS iS), jB.unchPos hu3 (nqX fB iB)⟩
+      hsc hst har hinv
   have hqarr' : ArrayAt m' .Mint32 bq 0 (fun _ => .Vint (ir 0)) 1 := hqarr
   have hKl : ∀ z ∈ [bnc, bq, bk], Keep m m' z := by
     have k1' : ∀ z, z ∉ S.blocks → Mem.valid_block m z → ¬ IsWork m z → Keep m m₁ z :=

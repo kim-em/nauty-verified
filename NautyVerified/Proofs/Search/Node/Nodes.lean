@@ -73,7 +73,7 @@ theorem nodes_satisfiesG (D : DispatchC ge O) (C : Classifier O) (L : PolicyLink
 
 end Generic
 
-theorem nodes_satisfies {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
+theorem nodes_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (S : SLoc)
     (hRef : Refine.RefineFn xi S.M (.Vptr S.refineBlock Ptrofs.zero))
     (hFpn : ∀ level,

@@ -362,7 +362,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
     Satisfies xi Program.ge (.Internal dense.fn.doref)
       (dorefSpec xi L ctx lab ptn active numcells aw bq qofs bf mi ma ia dg capN bN) := by
   refine Satisfies.of_pre fun args m ⟨hargs, hpre, hfn, hDN, hq, hvq, hsep, hqN, hqNS, hqbN⟩ => ?_
-  obtain ⟨-, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc⟩ := hpre
+  obtain ⟨-, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc0, hnc, hwk⟩ := hpre
   obtain ⟨fd, hfd, hfty, hsat⟩ := hfn
   have hvF := hm.valid_fixed hv
   have hfix : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
@@ -384,7 +384,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
   have hLS : L.bS ∈ L.blocks := by simp [Loc.blocks]
   have hLB : L.bB ∈ L.blocks := by simp [Loc.blocks]
   have hLN : Block.nvCellsArg ∈ L.blocks := by simp [Loc.blocks]
-  have hvN : Mem.valid_block m Block.nvCellsArg := Alloc.valid_of_access (hnc.2 0 (by decide))
+  have hvN : Mem.valid_block m Block.nvCellsArg := Alloc.valid_of_access (hnc 0 (by decide))
   refine ⟨dorefSpecR (n := n) xi (refineSpec L ctx lab ptn active numcells aw) L aw bq qofs bf mi ma
     ia dg capN bN, doref_satisfiesR _ _ _ _ _ _ _ _ _ _ _ _, ⟨hargs, ⟨fd, hfd, hfty,
       hsat L rfl ctx lab ptn active numcells aw⟩, ?_, ?_, hm.act, hm.left, ?_, hp.M1, hp.Mlt,
@@ -397,8 +397,19 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
       (fun hc => nS _ hLS (Alloc.Malloced.valid (hm.dS.mal hc)))
       (fun hc => nS _ hLB (Alloc.Malloced.valid (hm.dB.mal hc)))
     have hk1 := hk.unch hu (nS _ (by simp [Loc.blocks]) (hv _ (by simp)))
-    exact ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc.1,
-      hnc.2.unch hu (nS _ hLN hvN)⟩
+    obtain ⟨iW, iS, iB, cv, hcv⟩ := hwk
+    refine ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc0,
+      hnc.unch hu (nS _ hLN hvN), ?_, ?_, ?_, cv,
+      hcv.unch hu (nS _ (by simp [Loc.blocks]) (hv _ (by simp)))⟩
+    · by_cases hc : 0 < L.capW
+      · exact iW.unch hu (nS _ hLW (Alloc.Malloced.valid (hm.dW.mal hc)))
+      · rw [show L.capW = 0 by omega]; exact Alloc.IntsOk.zero _ _
+    · by_cases hc : 0 < L.capS
+      · exact iS.unch hu (nS _ hLS (Alloc.Malloced.valid (hm.dS.mal hc)))
+      · rw [show L.capS = 0 by omega]; exact Alloc.LongsOk.zero _ _
+    · by_cases hc : 0 < L.capB
+      · exact iB.unch hu (nS _ hLB (Alloc.Malloced.valid (hm.dB.mal hc)))
+      · rw [show L.capB = 0 by omega]; exact Alloc.IntsOk.zero _ _
   · intro m₁ c' b' hu hg hD1 hb' t v m₂ hpost
     obtain ⟨rfl, cW, bW', cS, bS', cB, bB', aw', -, -, -, -, -, -, -, -, -, -, hu2, -⟩ := hpost
     -- what `refine` may have changed

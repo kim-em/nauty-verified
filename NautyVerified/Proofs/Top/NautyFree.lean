@@ -704,7 +704,7 @@ theorem wp_tFreeG [T : TopEnv ge] (D : DispatchC ge O) {Q : Post} {le : temp_env
 end Generic
 
 /-- `nauty()`'s release stage (`tFree`). -/
-theorem wp_tFree {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n : Nat} {ctx : Ctx n}
+theorem wp_tFree [NautyVerified.Proofs.Refine.RefineCoreOk] {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n : Nat} {ctx : Ctx n}
     {st : Hex.GraphIso.Nauty.Search n} {pre nsp : Bool} {chain : List (block × block)} {cDW : Nat}
     {bDW : block}
     (hs : SearchAt m S ctx st pre nsp) (_hvm : ∀ z ∈ S.blocks, Mem.valid_block m z)
@@ -727,7 +727,7 @@ theorem wp_tFree {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n : Nat} {ctx 
       let ⟨a1, a2, a3, a4⟩ := hTo.apart p hp
       ⟨fun h => a1 (SLoc.mem_blocksG.1 h), fun h => a2 (SLoc.mem_blocksG.1 h),
         fun h => a3 (isWork_dense.1 h), fun h => a4 (isWork_dense.1 h)⟩⟩
-    hDW hpF ⟨by decide, by decide⟩ (fun z hz => hgW z (isWork_dense.1 hz))
+    hDW hpF ⟨by dsimp only [Dispatch.dense]; decide, by dsimp only [Dispatch.dense]; decide⟩ (fun z hz => hgW z (isWork_dense.1 hz))
     (fun hc => let ⟨a, b, c, d, e⟩ := hDWs hc
       ⟨fun h => a (SLoc.mem_blocksG.1 h), fun h => b (isWork_dense.1 h), c, d, e⟩)
     (fun z hz => hgS z (SLoc.mem_blocksG.1 hz)) hgC fun m' hu hg => hQ m' (hu.mono fun z hz => ?_) hg
@@ -738,7 +738,7 @@ theorem wp_tFree {Q : Post} {le : temp_env} {m : mem} {S : SLoc} {n : Nat} {ctx 
   · exact .inr (.inr (.inr (.inl (isWork_dense.1 h))))
   · exact .inr (.inr (.inr (.inr h)))
   · exact .inl (hWG z h)
-  · exact .inl (by decide)
-  · exact .inl (by decide)
+  · exact .inl (by dsimp only [Dispatch.dense]; decide)
+  · exact .inl (by dsimp only [Dispatch.dense]; decide)
 
 end NautyVerified.Proofs.Top

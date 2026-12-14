@@ -267,7 +267,8 @@ theorem WorkAt.next {n : Nat} {m m' : mem} {S : SLoc} {L : List block} (h : Work
     (fNW : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bW' → 0 < cN' → 0 < cW' → bN' ≠ bW')
     (fNS : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bS' → 0 < cN' → 0 < cS' → bN' ≠ bS')
     (fNB : ¬ Mem.valid_block m bN' → ¬ Mem.valid_block m bB' → 0 < cN' → 0 < cB' → bN' ≠ bB')
-    (hc' : Refine.CellsOk m') :
+    (hc' : Refine.CellsOk m') (iW : Alloc.IntsOk m' cW' bW') (iS : Alloc.LongsOk m' cS' bS')
+    (iB : Alloc.IntsOk m' cB' bB') :
     WorkAt n m' S L := by
   obtain ⟨cW, bW, cS, bS, cB, bB, cN, bN, dW, dS, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.arr
@@ -278,7 +279,8 @@ theorem WorkAt.next {n : Nat} {m m' : mem} {S : SLoc} {L : List block} (h : Work
   exact ⟨⟨cW', bW', cS', bS', cB', bB', cN', bN', dW', dS', dB', dN',
     slot_notin hL nW rW, slot_notin hL nS rS, slot_notin hL nB rB, slot_notin hL nN rN,
     slot_ne dW dS pWS rW rS fWS, slot_ne dW dB pWB rW rB fWB, slot_ne dS dB pSB rS rB fSB,
-    slot_ne dN dW pNW rN rW fNW, slot_ne dN dS pNS rN rS fNS, slot_ne dN dB pNB rN rB fNB⟩, hc'⟩
+    slot_ne dN dW pNW rN rW fNW, slot_ne dN dS pNS rN rS fNS, slot_ne dN dB pNB rN rB fNB⟩, hc',
+    ⟨_, _, dW', iW⟩, ⟨_, _, dS', iS⟩, ⟨_, _, dB', iB⟩⟩
 
 /-- An unchanged pair. -/
 theorem SlotRel.unch {m m' : mem} {W : block → Prop} {bp bs : block} {k c : Nat} {b : block}
@@ -402,7 +404,8 @@ theorem SearchAt.afterWP {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       (0 < cW ∧ z = bW) ∨ (z ∉ S.blocks ∧ ¬ IsWork m z))
     {cap' : Nat} {b' : block} (dW' : DynAt m' Block.naugraphWorkperm Block.naugraphWorkpermSz 4 cap' b')
     (hrel : (cap' = cW ∧ b' = bW) ∨ ¬ Mem.valid_block m b')
-    (hc' : Refine.CellsOk m') : WorkMono m m' ∧ WorkAt n m' S S.blocks := by
+    (hc' : Refine.CellsOk m' ∧ Alloc.IntsOk m' cap' b') :
+    WorkMono m m' ∧ WorkAt n m' S S.blocks := by
   obtain ⟨cW0, bW0, cS, bS, cB, bB, cN, bN, dW0, dS, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.work.arr
   have hcW : cW0 = cW := by
@@ -430,12 +433,14 @@ theorem SearchAt.afterWP {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     · exact hb h1
     · exact hne hc' (hbW hc').symm
     · exact h1 hwb
-  have dS' := dS.keep hu g1 g2 fun hc => Keep.unch hu (wb hc (nS hc) (.inr (.inl ⟨_, hc, dS⟩))
-    fun hc' e => pWS hc' hc e.symm)
-  have dB' := dB.keep hu g3 g4 fun hc => Keep.unch hu (wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩)))
-    fun hc' e => pWB hc' hc e.symm)
+  have wS := fun hc => wb hc (nS hc) (.inr (.inl ⟨_, hc, dS⟩)) fun hc' e => pWS hc' hc e.symm
+  have wB := fun hc => wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩))) fun hc' e => pWB hc' hc e.symm
+  have dS' := dS.keep hu g1 g2 fun hc => Keep.unch hu (wS hc)
+  have dB' := dB.keep hu g3 g4 fun hc => Keep.unch hu (wB hc)
   have dN' := dN.keep hu g5 g6 fun hc => Keep.unch hu (wb hc (nN hc) (.inr (.inr (.inr ⟨_, hc, dN⟩)))
     fun hc' e => pNW hc hc' e)
+  have iS := (h.work.ints.2.1.at dS).unchPos hu wS
+  have iB := (h.work.ints.2.2.at dB).unchPos hu wB
   have rW := SlotRel.of_old dW hrel
   have rS := SlotRel.unch dS hu g1 g2
   have rB := SlotRel.unch dB hu g3 g4
@@ -445,7 +450,7 @@ theorem SearchAt.afterWP {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fresh_old' dS) (fresh_old' dB) (fresh_old dS) (fresh_old dN) (fresh_old dN)
-      (fresh_old dN) hc'⟩
+      (fresh_old dN) hc'.1 hc'.2 iS iB⟩
 
 /-- After a call that reallocates naugraph.c's `workperm` and `workset`. -/
 theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}
@@ -463,7 +468,8 @@ theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st :
     (hrW : (cW' = cW ∧ bW' = bW) ∨ ¬ Mem.valid_block m bW')
     (hrS : (cS' = cS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS')
     (hne : 0 < cW' → 0 < cS' → bW' ≠ bS')
-    (hc' : Refine.CellsOk m') : WorkMono m m' ∧ WorkAt n m' S S.blocks := by
+    (hc' : Refine.CellsOk m' ∧ Alloc.IntsOk m' cW' bW' ∧ Alloc.LongsOk m' cS' bS') :
+    WorkMono m m' ∧ WorkAt n m' S S.blocks := by
   obtain ⟨cW0, bW0, cS0, bS0, cB, bB, cN, bN, dW0, dS0, dB, dN, nW, nS, nB, nN, pWS, pWB, pSB, pNW,
     pNS, pNB⟩ := h.work.arr
   have hcW : cW0 = cW := by
@@ -498,8 +504,10 @@ theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st :
     · exact hne1 hc' (hbW hc').symm
     · exact hne2 hc' (hbS hc').symm
     · exact h1 hwb
-  have dB' := dB.keep hu g3 g4 fun hc => Keep.unch hu (wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩)))
-    (fun hc' e => pWB hc' hc e.symm) fun hc' e => pSB hc' hc e.symm)
+  have wB := fun hc => wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩)))
+    (fun hc' e => pWB hc' hc e.symm) fun hc' e => pSB hc' hc e.symm
+  have dB' := dB.keep hu g3 g4 fun hc => Keep.unch hu (wB hc)
+  have iB := (h.work.ints.2.2.at dB).unchPos hu wB
   have dN' := dN.keep hu g5 g6 fun hc => Keep.unch hu (wb hc (nN hc) (.inr (.inr (.inr ⟨_, hc, dN⟩)))
     (fun hc' e => pNW hc hc' e) fun hc' e => pNS hc hc' e)
   have rW := SlotRel.of_old dW hrW
@@ -511,7 +519,7 @@ theorem SearchAt.afterWPWS {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st :
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fun _ _ => hne) (fresh_old' dB) (fresh_old' dB) (fresh_old dN) (fresh_old dN)
-      (fresh_old dN) hc'⟩
+      (fresh_old dN) hc'.1 hc'.2.1 hc'.2.2 iB⟩
 
 /-- After a call that reallocates only nautil.c's `workperm`. -/
 theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Search n}
@@ -552,12 +560,12 @@ theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Se
     · exact hb h1
     · exact hne hc' (hbN hc').symm
     · exact h1 hwb
-  have dW' := dW.keep hu g1 g2 fun hc => Keep.unch hu (wb hc (nW hc) (.inl ⟨_, hc, dW⟩)
-    fun hc' e => pNW hc' hc e.symm)
-  have dS' := dS.keep hu g3 g4 fun hc => Keep.unch hu (wb hc (nS hc) (.inr (.inl ⟨_, hc, dS⟩))
-    fun hc' e => pNS hc' hc e.symm)
-  have dB' := dB.keep hu g5 g6 fun hc => Keep.unch hu (wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩)))
-    fun hc' e => pNB hc' hc e.symm)
+  have wW := fun hc => wb hc (nW hc) (.inl ⟨_, hc, dW⟩) fun hc' e => pNW hc' hc e.symm
+  have wS := fun hc => wb hc (nS hc) (.inr (.inl ⟨_, hc, dS⟩)) fun hc' e => pNS hc' hc e.symm
+  have wB := fun hc => wb hc (nB hc) (.inr (.inr (.inl ⟨_, hc, dB⟩))) fun hc' e => pNB hc' hc e.symm
+  have dW' := dW.keep hu g1 g2 fun hc => Keep.unch hu (wW hc)
+  have dS' := dS.keep hu g3 g4 fun hc => Keep.unch hu (wS hc)
+  have dB' := dB.keep hu g5 g6 fun hc => Keep.unch hu (wB hc)
   have rW := SlotRel.unch dW hu g1 g2
   have rS := SlotRel.unch dS hu g3 g4
   have rB := SlotRel.unch dB hu g5 g6
@@ -567,7 +575,8 @@ theorem SearchAt.afterN {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : Se
         SlotRel.next dN' (rN _ _ d4)⟩,
     WorkAt.next h.work hval dW' dS' dB' dN' rW rS rB rN
       (fresh_old dW) (fresh_old dW) (fresh_old dS) (fresh_old' dW) (fresh_old' dS)
-      (fresh_old' dB) hc'⟩
+      (fresh_old' dB) hc' ((h.work.ints.1.at dW).unchPos hu wW)
+      ((h.work.ints.2.1.at dS).unchPos hu wS) ((h.work.ints.2.2.at dB).unchPos hu wB)⟩
 
 /-! ### For any dispatch representation
 

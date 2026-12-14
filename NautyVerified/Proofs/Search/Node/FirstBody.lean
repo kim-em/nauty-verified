@@ -771,7 +771,7 @@ open NautyVerified.Proofs.Dispatch
 
 /-- `firstpathnode0` on the dense graph `G`: `firstpathnode_bodyG` at `Dispatch.dense`,
 `denseLink` and `denseLaws`. -/
-theorem firstpathnode_body {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
+theorem firstpathnode_body [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
     (hLaw : EmLawFirst Em ⟨rowsOf G⟩) (S : SLoc) (level : Nat)
     (_hRef : Refine.RefineFn xi S.M (.Vptr S.refineBlock Ptrofs.zero))
     (hRecF : ∀ s nc' ch, Satisfies xi ge (.Internal dense.fn.«nauty:firstpathnode0»)

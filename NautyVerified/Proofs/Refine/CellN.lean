@@ -205,8 +205,10 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
         (D.pos = true → ∀ c, cell1 ≤ c → c ≤ cell2 →
           CellList.Start (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c →
           ∃ e : Nat, bv (n + 2 + c) = .Vint (ir (e : Int)) ∧
-            CellList.IsEnd (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c e)) →
-      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
+            CellList.IsEnd (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c e) ∧
+        (D.pos = false → (∀ j, ∃ i, bv0 j = .Vint i) → ∀ j, ∃ i, bv j = .Vint i)) →
+      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW ∧
+        ((∀ j, ∃ i, wv0 j = .Vint i) → ∀ j, ∃ i, wv j = .Vint i)) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
       ArrayAt m' .Mint32 L.bc L.cb
         (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
@@ -246,7 +248,10 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
     apply wp_continue
     simp only [E0_append]
     refine (hQ _ m aw ?_ ?_ ?_ ⟨_, hbkt, fun x _ hx2 => by rw [ite_eq_right (by omega)],
-      fun h c hc1 hc2 hst => ?_⟩ ⟨_, hwp⟩ (Unch.refl _ _) (Alloc.KeepA.refl _) hcnt
+      fun h c hc1 hc2 hst => ?_, fun _ hI j => by
+        split
+        · exact ⟨_, rfl⟩
+        · exact hI j⟩ ⟨_, hwp, id⟩ (Unch.refl _ _) (Alloc.KeepA.refl _) hcnt
       ?_).2
     · rw [heq]; exact hm.congr rfl rfl rfl rfl
     · rw [heq]; exact ht.setCode _
@@ -424,14 +429,19 @@ theorem wp_splitN {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemps
       · rw [f3]; exact hsb2.hint
       · rw [f4]; exact hsb2.maxpos
       · rw [f2]; exact hsb2.nc
-    · obtain ⟨bv, hbv, hbvB⟩ := hbk4
+    · obtain ⟨bv, hbv, hbvB, hbvI⟩ := hbk4
       refine ⟨bv, (hbv.unch hu6 d.bl_bB.symm).unch hu7 (Ne.symm d.ba_bB), fun x hx hx2 => ?_,
-        fun h c hc1 hc2 hst => ?_⟩
+        fun h c hc1 hc2 hst => ?_, fun hDp hI => hbvI fun j => by
+          rw [hbf1 j (.inl hDp)]; exact hI j⟩
       · rw [hbvB x (by omega), hbf1 x hx]
       · rw [← hfix, f1] at hst ⊢
         obtain ⟨e, hpe, hie⟩ := hbi1 h c hc1 hc2 hst
         exact ⟨e, by rw [hbvB _ (by omega)]; exact hpe, hie⟩
-    · exact ⟨_, (hwk4.unch hu6 d.bl_bW.symm).unch hu7 (Ne.symm d.ba_bW)⟩
+    · exact ⟨_, (hwk4.unch hu6 d.bl_bW.symm).unch hu7 (Ne.symm d.ba_bW), fun hI j => by
+        unfold wpVals
+        split
+        · exact ⟨_, rfl⟩
+        · exact hI j⟩
     · refine ((hu2.mono fun z hz => ?_).trans (hu4.mono fun z hz => ?_)).trans
         ((hu6.mono fun z hz => .inl hz).trans (hu7.mono fun z hz => .inr (.inr (.inr (.inr (.inl hz))))))
       · rcases hz with h | h | h | h
@@ -478,8 +488,10 @@ theorem wp_cellN {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AS
         (D.pos = true → ∀ c, cell1 ≤ c → c ≤ cell2 →
           CellList.Start (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c →
           ∃ e : Nat, bv (n + 2 + c) = .Vint (ir (e : Int)) ∧
-            CellList.IsEnd (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c e)) →
-      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
+            CellList.IsEnd (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c e) ∧
+        (D.pos = false → (∀ j, ∃ i, bv0 j = .Vint i) → ∀ j, ∃ i, bv j = .Vint i)) →
+      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW ∧
+        ((∀ j, ∃ i, wv0 j = .Vint i) → ∀ j, ∃ i, wv j = .Vint i)) →
       Unch m m' (cellW L) → Alloc.KeepA m m' →
       ArrayAt m' .Mint32 L.bc L.cb
         (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →

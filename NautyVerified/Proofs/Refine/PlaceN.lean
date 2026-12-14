@@ -158,7 +158,8 @@ theorem wp_placeLoop {t : Common.AST.ident} (hT : NTemps [t]) {f : function} {Q 
     (hQ : ∀ le' m',
       ArrayAt m' .Mint32 L.bW 0
         (wpVals cs A cell1 (members lab cell1 cs.length) n cs.length wv0) L.capW →
-      (∃ v, ArrayAt m' .Mint32 L.bB 0 v L.capB ∧ ∀ x, B < x → v x = bv0 x) →
+      (∃ v, ArrayAt m' .Mint32 L.bB 0 v L.capB ∧ (∀ x, B < x → v x = bv0 x) ∧
+        ((∀ j, ∃ i, bv0 j = .Vint i) → ∀ j, ∃ i, v j = .Vint i)) →
       Unch m m' (fun z => z = L.bB ∨ z = L.bW) → Alloc.KeepA m m' →
       (∀ z, z ≠ dense.id.i → z ≠ t → PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m') :
@@ -211,7 +212,13 @@ theorem wp_placeLoop {t : Common.AST.ident} (hT : NTemps [t]) {f : function} {Q 
       apply wp_break
       subst hoL
       exact hQ le' m' hwk ⟨_, hbk, fun x hx => by
-        simp only [curVals]; rw [ite_eq_right (by omega)]⟩ hu hkA hoth
+        simp only [curVals]; rw [ite_eq_right (by omega)], fun hI j => by
+        simp only [curVals]
+        split
+        · split
+          · exact ⟨_, rfl⟩
+          · exact ⟨_, rfl⟩
+        · exact hI j⟩ hu hkA hoth
     · rw [ite_eq_left (by simp; omega)]
       apply wp_skip
       have hol : o < len := by omega

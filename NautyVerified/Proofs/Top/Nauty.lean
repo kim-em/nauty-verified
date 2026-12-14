@@ -40,7 +40,7 @@ set_option linter.unusedSimpArgs false
 variable {xi : ExternalCalls} {n : Nat}
 
 /-- The root `firstpathnode0` call meets its specification. -/
-theorem root_satisfies {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
+theorem root_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩) (S : SLoc) :
     ∀ st nc ch, Satisfies xi ge (.Internal dense.fn.«nauty:firstpathnode0»)
       (firstpathnodeSpecG xi G Em S st 1 nc ch) := by
@@ -299,7 +299,7 @@ macro "nG " hm:term : tactic =>
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
-theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
+theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩)
     (hEm : Em true 1 (initialPartition G).2.length
@@ -870,7 +870,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       orbits := horb9.unch F9 (by nb)
       active := let ⟨aw, ha, hr⟩ := hact7; ⟨aw, ha.unch F7 (by nb), hr⟩
       fixedpts := ⟨fun _ => lr 0, hfw10.unch F10 (by nb), Set.setRep_zero hnM⟩
-      workperm := ⟨_, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
+      workperm := ⟨fun _ => ir 0, (arr_of_dyn d3 z3 c3p .Mint32 rfl rfl _ rfl n c3).unch F4 (by nb)⟩
       firstlab := ((arr_of_dyn d4 z4 c4p .Mint32 rfl rfl _ rfl n c4).unch F4 (by nb)).congr
         fun i hi => by simp only [ints, st0, SearchInf.initialC, initial]; rw [hrep hi]; rfl
       canonlab := ((arr_of_dyn d5 z5 c5p .Mint32 rfl rfl _ rfl n c5).unch F4 (by nb)).congr
@@ -923,7 +923,9 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0),
       fun h => absurd h (Nat.lt_irrefl 0), fun h => absurd h (Nat.lt_irrefl 0)⟩,
-      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb)⟩
+      ((show Refine.CellsOk m₀ from hgl.cells).unch U01 (by nG hm0)).unch B6 (by nb),
+      ⟨⟨0, _, hw1, Alloc.IntsOk.zero _ _⟩, ⟨0, _, hw2, Alloc.LongsOk.zero _ _⟩,
+        ⟨0, _, hw3, Alloc.IntsOk.zero _ _⟩⟩⟩
   have htab : Tables m11 := by
     have h0 : Tables m₀ := ⟨hgl.nautyBit, hgl.naugraphBit, hgl.nautilBit, hgl.leftbit, hgl.bytecount⟩
     refine (h0.unch U01 ?_).unch B6 ?_
@@ -1198,7 +1200,7 @@ theorem nauty_satisfies {k : Nat} (G : Colored n k) (gens : List (Array Nat))
           (fun h => h (hgrow0 _ (valid_init hm0 (by decide)))) hopt.digraph.writable)))))
 
 /-- `densenauty` meets the harness's specification, given the emission laws. -/
-theorem densenauty_ok {k : Nat} (G : Colored n k) (gens : List (Array Nat))
+theorem densenauty_ok [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (Em : Bool → Nat → Nat → Search n → List Int)
     (hOff : EmLawOff Em ⟨rowsOf G⟩) (hFirst : EmLawFirst Em ⟨rowsOf G⟩)
     (hEm : Em true 1 (initialPartition G).2.length
@@ -1259,7 +1261,7 @@ theorem gensWords_emitted {k : Nat} (G : Colored n k) :
 /-- `main` meets its specification: `Statement.mainSpecB` for every graph
 within the bounds, every encoding of it, every input text of the encoding and
 every chunking of the text. -/
-theorem main_ok : Statement.MainOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf := by
+theorem main_ok [NautyVerified.Proofs.Refine.RefineCoreOk] : Statement.MainOK Source.dense.id.nv_inbuf Source.dense.id.nv_outbuf := by
   intro n k G ins s cs hins hn0 hmax hkmax hs hc
   have hmax' : n + 2 < 2000000002 := by
     have : Statement.maxN = 65536 := rfl

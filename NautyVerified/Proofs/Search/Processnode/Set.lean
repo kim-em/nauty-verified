@@ -30,7 +30,7 @@ theorem Arrays.set {st' : Search n} (h : Arrays m S ctx st) {W : block → Prop}
       SetRep (fun w => bv64 (aw w)) S.M st'.active)
     (fixedpts : ∃ fw, ArrayAt m' .Mint64 S.bF 0 (longs fw) S.M ∧
       SetRep (fun w => bv64 (fw w)) S.M st'.fixedpts)
-    (workperm : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n)
+    (workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n)
     (firstlab : ArrayAt m' .Mint32 S.bFL 0 (ints st'.firstlab) n)
     (canonlab : ArrayAt m' .Mint32 S.bCL 0 (ints st'.canonlab) n)
     (firstcode : ArrayAt m' .Mint16signed S.bFC 0 (shorts st'.firstcode) (n + 2))
@@ -50,7 +50,7 @@ theorem Arrays.fixedpts' (h : Arrays m S ctx st) {W : block → Prop} (hu : Unch
   let ⟨fw, ha, hr⟩ := h.fixedpts; ⟨fw, ha.unch hu hb, hr⟩
 
 theorem Arrays.workperm' (h : Arrays m S ctx st) {W : block → Prop} (hu : Unch m m' W) (hb : ¬ W S.bWP) :
-    ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n :=
+    ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n :=
   let ⟨v, ha⟩ := h.workperm; ⟨v, ha.unch hu hb⟩
 
 /-- A store to one `statsblk` member leaves the others. -/
@@ -88,7 +88,8 @@ theorem Stats.cast {st' : Search n} (h : Stats m S st pre) (e : statView st' = s
 
 /-- `Arrays` after a change confined to `workperm`'s block. -/
 theorem Arrays.wp {st' : Search n} (h : Arrays m S ctx st) (hd : S.blocks.Pairwise (· ≠ ·))
-    (hu : Unch m m' (· = S.bWP)) (hw : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n)
+    (hu : Unch m m' (· = S.bWP))
+    (hw : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n)
     (e : st'.lab = st.lab ∧ st'.ptn = st.ptn ∧ st'.orbits = st.orbits ∧ st'.active = st.active ∧
       st'.fixedpts = st.fixedpts ∧ st'.firstlab = st.firstlab ∧ st'.canonlab = st.canonlab ∧
       st'.firstcode = st.firstcode ∧ st'.canoncode = st.canoncode ∧ st'.firsttc = st.firsttc ∧
@@ -155,7 +156,8 @@ theorem ArraysG.cast {st st' : SearchState n (O.Canon n)} (h : ArraysG D m S gl 
 /-- `ArraysG` after a change confined to `workperm`'s block. -/
 theorem ArraysG.wp {m₀ : mem} {st st' st₀ : SearchState n (O.Canon n)} {nsp₀ : Bool}
     (h : ArraysG D m S gl cl G st) (h₀ : SearchAtG D m₀ S gl cl G st₀ pre nsp₀)
-    (hu : Unch m m' (· = S.bWP)) (hw : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n)
+    (hu : Unch m m' (· = S.bWP))
+    (hw : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n)
     (e : arrView st' = arrView st) : ArraysG D m' S gl cl G st' := by
   have hd := h₀.lit
   simp only [arrView, Prod.mk.injEq] at e
@@ -219,7 +221,7 @@ theorem ArraysG.set {st st' : SearchState n (O.Canon n)} (h : ArraysG D m S gl c
       SetRep (fun w => bv64 (aw w)) S.M st'.active)
     (fixedpts : ∃ fw, ArrayAt m' .Mint64 S.bF 0 (longs fw) S.M ∧
       SetRep (fun w => bv64 (fw w)) S.M st'.fixedpts)
-    (workperm : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n)
+    (workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n)
     (firstlab : ArrayAt m' .Mint32 S.bFL 0 (ints st'.firstlab) n)
     (canonlab : ArrayAt m' .Mint32 S.bCL 0 (ints st'.canonlab) n)
     (firstcode : ArrayAt m' .Mint16signed S.bFC 0 (shorts st'.firstcode) (n + 2))
@@ -243,7 +245,8 @@ theorem ArraysG.fixedpts' {st : SearchState n (O.Canon n)} (h : ArraysG D m S gl
   let ⟨fw, ha, hr⟩ := h.fixedpts; ⟨fw, ha.unch hu hb, hr⟩
 
 theorem ArraysG.workperm' {st : SearchState n (O.Canon n)} (h : ArraysG D m S gl cl G st)
-    {W : block → Prop} (hu : Unch m m' W) (hb : ¬ W S.bWP) : ∃ v, ArrayAt m' .Mint32 S.bWP 0 v n :=
+    {W : block → Prop} (hu : Unch m m' W) (hb : ¬ W S.bWP) :
+    ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 S.bWP 0 (fun i => .Vint (v i)) n :=
   let ⟨v, ha⟩ := h.workperm; ⟨v, ha.unch hu hb⟩
 
 end Generic

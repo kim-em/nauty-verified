@@ -99,6 +99,7 @@ theorem SearchAt.reallocW {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st st
     (pWS : 0 < cW' → 0 < cS' → bW' ≠ bS') (pWB : 0 < cW' → 0 < cB' → bW' ≠ bB')
     (pSB : 0 < cS' → 0 < cB' → bS' ≠ bB') (pNW : 0 < cN' → 0 < cW' → bN' ≠ bW')
     (pNS : 0 < cN' → 0 < cS' → bN' ≠ bS') (pNB : 0 < cN' → 0 < cB' → bN' ≠ bB')
+    (hi' : Alloc.IntsOk m' cW' bW' ∧ Alloc.LongsOk m' cS' bS' ∧ Alloc.IntsOk m' cB' bB')
     (hsc : Scalars m' st' nsp') (hst : Stats m' S st' pre') (har : Arrays m' S ctx st')
     (hinv : SInv st') : SearchAt m' S ctx st' pre' nsp' := by
   have hv := h.valid_all hvU hvT
@@ -153,7 +154,7 @@ theorem SearchAt.reallocW {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st st
         (by revert z hz; decide) (by revert z hz; decide) (by revert z hz; decide)
       work := ⟨⟨cW', bW', cS', bS', cB', bB', cN', bN', dW', dS', dB', dN',
         notIn nW fW, notIn nS fS, notIn nB fB, notIn nN fN, pWS, pWB, pSB, pNW, pNS, pNB⟩,
-        hc'⟩
+        hc', ⟨_, _, dW', hi'.1⟩, ⟨_, _, dS', hi'.2.1⟩, ⟨_, _, dB', hi'.2.2⟩⟩
       inv := hinv }
 
 /-! ### For any dispatch representation -/

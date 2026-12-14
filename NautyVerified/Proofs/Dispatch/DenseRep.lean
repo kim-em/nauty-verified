@@ -72,6 +72,19 @@ def denseCanonRep {n : Nat} (m : mem) (bc : block) (cofs : ptrofs) (M : Nat) (c 
     (sr : Nat) : Prop :=
   ∃ cw, RowsAt m bc cofs cw c sr M
 
+/-- naugraph.c's scratch arrays hold `int`s (`workperm`, `bucket`) and `long`s
+(`workset`) up to their capacities. -/
+def DenseInts (m : mem) : Prop :=
+  Alloc.IntsAt m WP WPS ∧ Alloc.LongsAt m WS WSS ∧ Alloc.IntsAt m BK BKS
+
+theorem DenseInts.unch {m m' : mem} {W : block → Prop} (h : DenseInts m) (hu : Unch m m' W)
+    (hg : ¬ W WP ∧ ¬ W WPS ∧ ¬ W WS ∧ ¬ W WSS ∧ ¬ W BK ∧ ¬ W BKS)
+    (hW : ∀ c b, 0 < c → DynAt m WP WPS 4 c b → ¬ W b)
+    (hS : ∀ c b, 0 < c → DynAt m WS WSS 8 c b → ¬ W b)
+    (hB : ∀ c b, 0 < c → DynAt m BK BKS 4 c b → ¬ W b) : DenseInts m' :=
+  ⟨h.1.unch hu hg.1 hg.2.1 hW, h.2.1.unch hu hg.2.2.1 hg.2.2.2.1 hS,
+    h.2.2.unch hu hg.2.2.2.2.1 hg.2.2.2.2.2 hB⟩
+
 theorem arrayAt_valid {m : mem} {chunk : memory_chunk} {b : block} {base : Int} {vals : Nat → val}
     {k : Nat} (h : ArrayAt m chunk b base vals k) (hk : 0 < k) : Mem.valid_block m b :=
   Alloc.valid_of_access (h.writable 0 hk)
@@ -92,7 +105,8 @@ def denseRep : DispatchRep Program.ge denseOps where
   wsS := Block.naugraphDnworkSz
   globs := denseGlobs
   wglobs := denseWGlobs
-  Work m := SlotsOk m denseSlots denseL ∧ (∀ z ∈ denseL, Mem.valid_block m z) ∧ Refine.CellsOk m
+  Work m := SlotsOk m denseSlots denseL ∧ (∀ z ∈ denseL, Mem.valid_block m z) ∧ Refine.CellsOk m ∧
+    DenseInts m
   IsWork m z := InUse m denseSlots z
   Tables m := BitTable m Block.naugraphBit ∧ BytecountTable m
   GLoc := Unit
@@ -119,7 +133,13 @@ def denseRep : DispatchRep Program.ge denseOps where
     let h := hw.1.unch hu (fun p hp => by
       simp only [denseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
       rcases hp with rfl | rfl | rfl <;> exact ⟨hg _ (by simp [denseWGlobs]), hg _ (by simp [denseWGlobs])⟩) hk
-    ⟨⟨h.1, fun z hz => hv z (hw.2.1 z hz), hw.2.2.unch hu (hg _ (by simp [denseWGlobs]))⟩, h.2⟩
+    ⟨⟨h.1, fun z hz => hv z (hw.2.1 z hz), hw.2.2.1.unch hu (hg _ (by simp [denseWGlobs])),
+      hw.2.2.2.1.unch hu (hg _ (by simp [denseWGlobs])) (hg _ (by simp [denseWGlobs]))
+        (fun _ _ hc d => hk _ ⟨(WP, WPS, 4), by simp [denseSlots], _, hc, d⟩),
+      hw.2.2.2.2.1.unch hu (hg _ (by simp [denseWGlobs])) (hg _ (by simp [denseWGlobs]))
+        (fun _ _ hc d => hk _ ⟨(WS, WSS, 8), by simp [denseSlots], _, hc, d⟩),
+      hw.2.2.2.2.2.unch hu (hg _ (by simp [denseWGlobs])) (hg _ (by simp [denseWGlobs]))
+        (fun _ _ hc d => hk _ ⟨(BK, BKS, 4), by simp [denseSlots], _, hc, d⟩)⟩, h.2⟩
   tables_unch ht hu hg := by
     refine ⟨fun i hi => ?_, fun i hi => ?_⟩
     · rw [hu.load _ _ _ (hg _ (by simp [denseGlobs]) (by decide))]; exact ht.1 i hi
@@ -150,6 +170,11 @@ theorem dense_dyn {m : mem} (hw : denseRep.Work m) :
   ⟨hw.1.dyn (WP, WPS, 4) (by simp [denseSlots]), hw.1.dyn (WS, WSS, 8) (by simp [denseSlots]),
     hw.1.dyn (BK, BKS, 4) (by simp [denseSlots])⟩
 
+theorem dense_ints {m : mem} (hw : denseRep.Work m) {cP cS cB : Nat} {bP bS bB : block}
+    (dP : DynAt m WP WPS 4 cP bP) (dS : DynAt m WS WSS 8 cS bS) (dB : DynAt m BK BKS 4 cB bB) :
+    Alloc.IntsOk m cP bP ∧ Alloc.LongsOk m cS bS ∧ Alloc.IntsOk m cB bB :=
+  ⟨hw.2.2.2.1.at dP, hw.2.2.2.2.1.at dS, hw.2.2.2.2.2.at dB⟩
+
 theorem dense_inUseW {m : mem} {c : Nat} {b : block} (d : DynAt m WP WPS 4 c b) (hc : 0 < c) :
     InUse m denseSlots b := ⟨(WP, WPS, 4), by simp [denseSlots], c, hc, d⟩
 theorem dense_inUseS {m : mem} {c : Nat} {b : block} (d : DynAt m WS WSS 8 c b) (hc : 0 < c) :
@@ -171,7 +196,8 @@ theorem denseWork_next {m m' : mem} (hw : denseRep.Work m)
     (fWS : ¬ Mem.valid_block m bW' → ¬ Mem.valid_block m bS' → 0 < cW' → 0 < cS' → bW' ≠ bS')
     (fWB : ¬ Mem.valid_block m bW' → ¬ Mem.valid_block m bB' → 0 < cW' → 0 < cB' → bW' ≠ bB')
     (fSB : ¬ Mem.valid_block m bS' → ¬ Mem.valid_block m bB' → 0 < cS' → 0 < cB' → bS' ≠ bB')
-    (hc' : Refine.CellsOk m') :
+    (hc' : Refine.CellsOk m') (iW : Alloc.IntsOk m' cW' bW') (iS : Alloc.LongsOk m' cS' bS')
+    (iB : Alloc.IntsOk m' cB' bB') :
     denseRep.Work m' ∧ ∀ z, denseRep.IsWork m' z → denseRep.IsWork m z ∨ ¬ Mem.valid_block m z := by
   have hn : ∀ p ∈ denseSlots, Alloc.Slot.Next m m' p := by
     intro p hp
@@ -205,7 +231,8 @@ theorem denseWork_next {m m' : mem} (hw : denseRep.Work m)
     · obtain ⟨e1, h1⟩ := eB hc dp; obtain ⟨e2, h2⟩ := eS hc' dq
       subst e1; exact absurd e2.symm (fSB (e2 ▸ hnv) hnv h2 h1)
     · rfl)
-  exact ⟨⟨r.1, fun z hz => hv z (hw.2.1 z hz), hc'⟩, r.2⟩
+  exact ⟨⟨r.1, fun z hz => hv z (hw.2.1 z hz), hc', ⟨_, _, dW', iW⟩, ⟨_, _, dS', iS⟩,
+    ⟨_, _, dB', iB⟩⟩, r.2⟩
 
 /-- An unchanged pair's block is not new: the fresh-distinctness side condition. -/
 theorem fresh_l {m : mem} {bp bs : block} {k c c' : Nat} {b b' : block} (d : DynAt m bp bs k c b) :

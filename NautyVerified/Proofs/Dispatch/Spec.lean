@@ -327,8 +327,8 @@ abbrev initSt {n : Nat} (lab ptn : Array Nat) (active : VSet n) (numcells : Nat)
 
 /-- `refine(g, lab, ptn, level, &numcells, count, active, &code, m, n)`: refine
 the partition to the equitable one, writing `O.refine`'s `lab`, `ptn`,
-`active`, cell count and code (`count` is scratch). The active set is
-`ActiveOk` and `lab` is a permutation of `0 .. n-1`, which sparse `refine_sg`
+`active`, cell count and code (`count` is scratch, holding `int`s before and
+after). The active set is `ActiveOk` and `lab` is a permutation of `0 .. n-1`, which sparse `refine_sg`
 needs and dense `refine` ignores. -/
 def refineSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs) (bl : block)
     (lofs : ptrofs)
@@ -341,7 +341,8 @@ def refineSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs)
     ArrayAt m .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab) n ∧
     ArrayAt m .Mint32 bp (intOfZ (Ptrofs.unsigned pofs)) (ints ptn) n ∧
     ArrayAt m .Mint32 bn (intOfZ (Ptrofs.unsigned nofs)) (fun _ => .Vint (ir numcells)) 1 ∧
-    (∃ v, ArrayAt m .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) v n) ∧
+    (∃ v : Nat → Lib.Integers.int,
+      ArrayAt m .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) (fun i => .Vint (v i)) n) ∧
     (∃ aw, ArrayAt m .Mint64 ba (intOfZ (Ptrofs.unsigned aofs)) (longs aw) M ∧
       SetRep (fun w => bv64 (aw w)) M active) ∧
     (∃ kv, ArrayAt m .Mint32 bk (intOfZ (Ptrofs.unsigned kofs)) kv 1) ∧
@@ -355,7 +356,8 @@ def refineSpec {n : Nat} (G : O.Gr n) (gl : R.GLoc) (bg : block) (gofs : ptrofs)
       (ints (O.refine G level lab ptn active numcells).ptn) n ∧
     ArrayAt m' .Mint32 bn (intOfZ (Ptrofs.unsigned nofs))
       (fun _ => .Vint (ir (O.refine G level lab ptn active numcells).numcells)) 1 ∧
-    (∃ v, ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) v n) ∧
+    (∃ v : Nat → Lib.Integers.int,
+      ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) (fun i => .Vint (v i)) n) ∧
     (∃ aw, ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned aofs)) (longs aw) M ∧
       SetRep (fun w => bv64 (aw w)) M (O.refine G level lab ptn active numcells).active) ∧
     ArrayAt m' .Mint32 bk (intOfZ (Ptrofs.unsigned kofs))

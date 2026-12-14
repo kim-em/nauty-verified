@@ -50,7 +50,9 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     (fS : (cS' = cS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS')
     (fB : (cB' = cB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB')
     (pWS : 0 < cW' → 0 < cS' → bW' ≠ bS') (pWB : 0 < cW' → 0 < cB' → bW' ≠ bB')
-    (pSB : 0 < cS' → 0 < cB' → bS' ≠ bB') (hc' : Refine.CellsOk m') :
+    (pSB : 0 < cS' → 0 < cB' → bS' ≠ bB')
+    (hc' : Refine.CellsOk m' ∧ Alloc.IntsOk m' cW' bW' ∧ Alloc.LongsOk m' cS' bS' ∧
+      Alloc.IntsOk m' cB' bB') :
     SearchAt m' S ctx st pre nsp := by
   have hv := h.valid_all hvU hvT
   have hd := h.distinct
@@ -126,6 +128,7 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       work := ⟨⟨cW', bW', cS', bS', cB', bB', cN, bN, dW', dS', dB',
         dN.keep hu (gN _ (by simp)) (gN _ (by simp)) fun hc => Keep.unch hu (kN hc),
         notIn nW fW, notIn nS fS, notIn nB fB, nN, pWS, pWB, pSB,
-        neN pNW fW, neN pNS fS, neN pNB fB⟩, hc'⟩ }
+        neN pNW fW, neN pNS fS, neN pNB fB⟩, hc'.1, ⟨_, _, dW', hc'.2.1⟩, ⟨_, _, dS', hc'.2.2.1⟩,
+        ⟨_, _, dB', hc'.2.2.2⟩⟩ }
 
 end NautyVerified.Proofs.Search

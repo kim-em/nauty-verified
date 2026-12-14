@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Updatecan.Rows
 import NautyVerified.Proofs.Alloc.Keep
+import NautyVerified.Proofs.Alloc.DynWords
 
 /-!
 # `updatecan` meets its specification
@@ -42,12 +43,12 @@ def updatecanSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integ
     bc ≠ bg ∧ bc ≠ bl ∧
     (∀ z, z = WP ∨ z = WPS ∨ z = Block.nautilBit ∨ z = Block.leftbit → z ≠ bc ∧ z ≠ bl ∧ z ≠ bg) ∧
     (0 < cap → b0 ≠ bc ∧ b0 ≠ bl ∧ b0 ≠ bg ∧ b0 ≠ Block.nautilBit ∧ b0 ≠ Block.leftbit) ∧
-    samerows ≤ n ∧ 0 < M ∧ M < 33554432 ∧ n ≤ 64 * M
+    samerows ≤ n ∧ 0 < M ∧ M < 33554432 ∧ n ≤ 64 * M ∧ Alloc.IntsOk m cap b0
   post _ m t _ m' := t = E0 ∧ ∃ cw' cap' b',
     GraphAt m' bc cofs cw' (Hex.GraphIso.Nauty.updatecan ⟨grows⟩ canong lab samerows) M ∧
     DynAt m' WP WPS 4 cap' b' ∧ n ≤ cap' ∧ ((cap' = cap ∧ b' = b0) ∨ ¬ Mem.valid_block m b') ∧
     Unch m m' (fun z => z = bc ∨ z = WPS ∨ z = WP ∨ (0 < cap ∧ z = b0) ∨
-      (¬ Mem.valid_block m b' ∧ z = b')) ∧ Keep m m' bc
+      (¬ Mem.valid_block m b' ∧ z = b')) ∧ Keep m m' bc ∧ Alloc.IntsOk m' cap' b'
 
 def entryTemps (bg : block) (gofs : ptrofs) (bc : block) (cofs : ptrofs) (bl : block)
     (lofs : ptrofs) (samerows M n : Nat) : temp_env :=
@@ -71,7 +72,7 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
   · rintro args m₀ ⟨rfl, hg, hcg, hcsz, hlarr, hlsz, hls, hsurj, hD, hlb, hbit, hvg, hvc, hvl, hcgb, hclb,
-      hglob, hb0, hsr, hM1, hM2, hnM⟩
+      hglob, hb0, hsr, hM1, hM2, hnM, hI⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [Source.dense.fn.updatecan.fn_body_eq, body_eq]
@@ -83,9 +84,10 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
     have gBit := hglob Block.nautilBit (.inr (.inr (.inl rfl)))
     have gLb := hglob Block.leftbit (.inr (.inr (.inr rfl)))
     wp_step
-    refine Alloc.wp_dynalloc1 find_naugraphWorkpermSz find_naugraphWorkperm rfl hD
-      (by simp (config := {decide := true}) only [entryTemps, temps_gss]) hn hc4 ?_
-    intro le1 m1 cap' b' hD' hcap hu1 hb' _ ho1
+    refine Alloc.wp_dynalloc1I find_naugraphWorkpermSz find_naugraphWorkperm rfl hD hI
+      (fun _ _ => by simp (config := {decide := true}) only [Exec.evalExpr, entryTemps, temps_gss])
+      rfl hn hc4 ?_
+    intro le1 m1 cap' b' hD' hcap hu1 hb' hI1 _ ho1
     have hout : ∀ z, Mem.valid_block m z → z ≠ WPS → z ≠ WP → ¬ (0 < cap ∧ z = b0) →
         ¬ (z = WPS ∨ z = WP ∨ (0 < cap ∧ z = b0) ∨ (¬ Mem.valid_block m b' ∧ z = b')) := by
       rintro z hv h1 h2 h3 (h | h | h | ⟨hb, rfl⟩)
@@ -114,13 +116,7 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
     have hlarr1 := hlarr.unch hu1 ol
     have hbit1 := hbit.unch hu1 obit
     have hlb1 : LeftbitTable m1 := fun i hi => by erw [hu1.load _ _ _ olb]; exact hlb i hi
-    have hw1 : ∃ vals, ArrayAt m1 .Mint32 b' 0 vals n := by
-      by_cases hn0 : n = 0
-      · subst hn0
-        exact ⟨fun _ => .Vundef, ⟨Int.le_refl _, by decide, fun _ h => absurd h (by omega),
-          fun _ h => absurd h (by omega)⟩⟩
-      · exact Alloc.malloced_array (hD'.mal (by omega)) .Mint32 4 rfl rfl n (Nat.mul_le_mul_left 4 hcap)
-    obtain ⟨vals, hw1⟩ := hw1
+    obtain ⟨iv, hw1⟩ := hI1
     have hT1 : ∀ k, k ≠ Updatecan.id.t1 → k ≠ Updatecan.id.t2 →
         PTree.get k le1 = PTree.get k (entryTemps bg gofs bc cofs bl lofs samerows M n) := ho1
     wp_step
@@ -130,7 +126,7 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
       hlarr1 hls
       (by rw [hT1 _ (by decide) (by decide)]
           simp (config := {decide := true}) only [entryTemps, temps_gss])
-      hn (fun hn0 => hD'.ptr (by omega)) hw1 (fun hn0 => ((hbD (by omega)).2.1).symm)
+      hcap hD'.capLt (fun hn0 => hD'.ptr (by omega)) hw1 (fun hn0 => ((hbD (by omega)).2.1).symm)
       (fun hn0 => ((hD'.bne (by omega)).2).symm) ?_
     intro le2 m2 harr2 hu2 hk2 ho2
     have nb : ∀ z, (0 < cap' → b' ≠ z) → ¬ (0 < n ∧ z = b') := fun z hz ⟨h0, h⟩ =>
@@ -139,7 +135,10 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
         PTree.get k le2 = PTree.get k (entryTemps bg gofs bc cofs bl lofs samerows M n) :=
       fun k h1 h2 h3 => by rw [ho2 k h3, hT1 k h1 h2]
     have hwarr2 : ArrayAt m2 .Mint32 b' 0 (ints (invPerm lab)) n :=
-      harr2.congr fun p hp => written_full lab n vals hlsz hsurj hp
+      (by simpa using harr2.slice 0 n (by omega) : ArrayAt m2 .Mint32 b' 0 _ n).congr
+        fun p hp => written_full lab n _ hlsz hsurj hp
+    have hI2 : Alloc.IntsOk m2 cap' b' :=
+      Alloc.IntsOk.of_vals harr2 (written_int lab n fun p _ => ⟨iv p, rfl⟩)
     have hf : Frame m2 le2 bg gofs gw grows bc cofs bl lofs lab b' M :=
       { hg := by rw [hT2 _ (by decide) (by decide) (by decide)]
                  simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
@@ -180,7 +179,8 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
     refine wp_rows hf hcg2 hcsz hsr hsrv ?_
     intro le3 m3 cw' hcg3 hu3 hk3 ho3
     refine ⟨m3, Nextelement.free_empty m3, rfl, cw', cap', b', hcg3, ?_, hcap, hb', ?_,
-      ((Keep.unch hu1 oc).trans (Keep.unch hu2 (nb _ fun h => (hbD h).1))).trans (hk3 bc)⟩
+      ((Keep.unch hu1 oc).trans (Keep.unch hu2 (nb _ fun h => (hbD h).1))).trans (hk3 bc),
+      ?_⟩
     · refine (hD'.keep hu2 (nb _ fun h => (hD'.bne h).2) (nb _ fun h => (hD'.bne h).1)
         fun _ => hk2).keep hu3 gWP.1 gWPS.1 fun hc0 => Keep.unch hu3 (hbD hc0).1
     · have hbS : ∀ z, 0 < n ∧ z = b' → (z = bc ∨ z = WPS ∨ z = WP ∨ (0 < cap ∧ z = b0) ∨
@@ -191,5 +191,8 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
         · exact .inr (.inr (.inr (.inr ⟨hnv, rfl⟩)))
       exact ((hu1.mono fun z hz => .inr hz).trans (hu2.mono fun z hz => hbS z hz)).trans
         (hu3.mono fun z hz => .inl hz)
+    · by_cases hc0 : 0 < cap'
+      · exact hI2.unch hu3 fun h => (hbD hc0).1 h
+      · rw [show cap' = 0 by omega]; exact Alloc.IntsOk.zero _ _
 
 end NautyVerified.Proofs.Updatecan
