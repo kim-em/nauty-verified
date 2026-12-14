@@ -20,16 +20,25 @@
     Clight): handoffs `.lake/t2-cl/{A3,A3c,A3c2,A3c3}/…`; A3c4 running (Agrees frames, ghost, body, Cert).
     genv_next dense 327; Block.refineCore 40 (after the shadow-free C). Red only at `Refine.Cells` (waits for
     the wrapper proof `refine_satisfies_of`, which needs opt/track2-wi).
-  - opt/track2-wi (dense work-array invariant IntsOk/LongsOk, refineSpec count ints, plain-bytes lemma):
-    handoffs `.lake/t2-cl/A3w/handoff{,2}.txt`; A3w3 running (Dispatch, Search, item 6).
+  - opt/track2-wi (dense work-array invariant): DONE, green at 31026565 (handoffs
+    `.lake/t2-cl/A3w/handoff{,2,3}.txt`; `Alloc/WordsPlain.refine_footprint` is the call-site lemma). Open:
+    `capS ≥ M` and `2n+2 ≤ capB` at the refine_core call.
+  - opt/track2-c28m (worktree opt-track2-c28m, from c28 a33ba0a0): A3m running, merges wi, then the wrapper
+    proof `refine_satisfies_of (hC : RefineCoreSat xi) : RefineSat xi` (new Refine/Wrapper.lean), hC threaded
+    as a hypothesis. Afterwards merge c28m into c28 (A3c4's later c28 commits are in RefineCore/C/*), then
+    `git worktree remove` + `git branch -d` for c28m and wi.
   - opt/track2-rck (Kraken `Rc*.lean`, extract.py/rc_programs.py/check.sh E6 tooling; A5's rck5 merged):
-    handoffs `.lake/t2-cl/{A4,A4b,A4c,A4d}/handoff.txt`; A4e running (loop body/invariant, then model link,
-    RcSpecProof/RcAsm).
+    handoffs `.lake/t2-cl/{A4,A4b,A4c,A4d}/handoff.txt`; A4e running (loop front/middle, invariant, exit; then model link,
+    RcSpecProof/RcAsm). Agent ids (for SendMessage): A2 a652f9f21a281d709, A3c4 a5da744d109752149,
+    A4e aa03aa8ce55df6989, A3m a72a0117d68eb3486.
 - **Lead notes and kit:** `.lake/t2-cl/L6/notes.txt`, `L6/rules.txt` (sub-agent rules), `L6/kit` (Rc compile).
-- **Remaining after those:** merge wi into c28 (conflicts: Refine/Satisfies, TrivFoot, CellsCall), wrapper
-  proof, hybrid registry cases (SameXi.recorded_dense 5th disjunct, ExternalClight, Mixed), RcRealize +
+- **Remaining after those:** hybrid registry cases (SameXi.recorded_dense 5th disjunct, ExternalClight, Mixed), RcRealize +
   `Abi.rc_bridge` (eighth conjunct), merge rck + c28 into opt/track2 (A6), check.sh/link.py/TRUST.md, check28,
   counts.py vs check27 (3+ rounds).
+- **Lessons this round:** a recorded function's C should read the same globals as the code whose proofs it
+  reuses (shadowing locals forced a temp-based re-proof); a footprint callee contract decodes memory, so the
+  caller's model must hand it the decoded (cut, int32-wrapped) image; agents of different branches touching
+  the same proof file (Step, TrivFoot, CellsCall) merged fine when each kept its conjunct additive and separate.
 
 ## State (fifth lead)
 
