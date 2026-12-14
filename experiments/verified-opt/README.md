@@ -1141,6 +1141,51 @@ In the figure, its curve lies under track 4's.
 - **First attempt:** kept as [runs/frame39-sparse-first](runs/frame39-sparse-first). CPU 0 was 0.5% busy before and 1% after, the load average went from 52 to 65, and track 4's total was 2.80 s. Track 3 against track 4 was 1.001× and 0.999×. The carried-over ratios came out 0.008–0.009 low: check27a 1.004× and blk 0.891× against track 4, compared with 1.013× and 0.899× in frame 38. Check27a against blk was 1.126×, as in frame 38. So I re-ran after the load fell below 60.
 - **Second attempt:** CPU 6 was 3% busy before and 5% after, the load average went from 68 to 72, and track 4's total was 2.79 s. The carried-over ratios are within 0.001 of frame 38: check27a 1.012× and blk 0.898×.
 
+### Frame 40 (dense and sparse): track 1 under gcc, run under load
+
+**Run under load.** The load average stayed above 80 from about 05:00 to 11:00 UTC, peaking at about 500. Under the coordinator's fallback, I ran both sides at 11:00 on the quietest CPU with 28 rounds, twice the usual. Compare entrants only within this frame. I also recorded user-mode cycles, which the load affects much less.
+
+**Trust change for track 1.** By the user's ruling, track 1's C is proved via CompCert4Lean's C semantics, with the refinement and Lean proofs (`Statement.*_source_*`), and **gcc is trusted at runtime**. Track 1's entrant is therefore its gcc build, drawn solid in track 1's colour. The CompCert-compiled blk stays as a lighter secondary curve. The gcc flags belong to the track 1 lead: `-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off` (G0 has no `-funroll-loops`), with the shim at `-O2` and the link `-no-pie`. Note that track 1's gcc builds and blk are dynamically linked against glibc, while track 4, track 3 and track 2 are static.
+
+**Entrants.** The full provenance is in `entrants-frame40.json` and in BENCH-HANDOFF.md, "Frame 40". Every ELF's hash was checked against what the coordinator gave.
+- **Track 1:**
+  - p2h (dense, `ba7a2a2c…`): opt/track1 34476895, `trustB.log` 36436 constants, EXIT 0;
+  - unr (sparse, `be981fec…`): a0b7bc00, `trust-all.log` 36427 constants;
+  - G0 (`f39db43c…` / `c1938f06…`): 558da227, 900491 constants.
+- **Track 2:** check27 (dense, `5cd45c57…`, opt/track2 20c295d5, 973389 constants); check27a (sparse, frame 38).
+- **Track 3:** sparse iteration 2 (`350e707b…`, 0cdadc94, 68300 constants) and iteration 0 (frame 39); dense iteration 6 (frame 37).
+- **Interim gcc build:** an informational build by the bench agent, drawn dashed on dense. It is blk's C compiled with track 4's flags plus `-fwrapv -fno-strict-aliasing`, linked like track 4 (static, `-nostdlib`, through `track1-gcc/freestanding_blk.c`) by `experiments/verified-opt/track1-gcc/build.sh`. All 149 outputs per side matched the manifest.
+
+**Runs.** [runs/frame40-dense](runs/frame40-dense) and [runs/frame40-sparse](runs/frame40-sparse) each have 7 entrants and 28 rounds. Every output matched the expected output. The cycle columns are user-mode cycles from `ucount`, the minimum of 3 runs on CPU 10 at a load average of 110–210 (`runs/frame40-*/cycles.json`; driver `track1-gcc/cycles.py` with ucount.c from opt/track1 counters).
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) | Wall vs track 1 CompCert blk |
+|---|---:|---:|---:|---:|
+| track 3 iter 6 | 5.35 s | 2.110×, 2.730× | 2.271×, 2.813× | 1.520×, 1.486× |
+| track 2 check27 | 5.44 s | 1.969×, 2.686× | 2.206×, 2.806× | 1.419×, 1.462× |
+| **track 1 (gcc runtime) p2h** | 5.53 s | **1.890×, 2.642×** | 2.110×, 2.759× | **1.362×, 1.438×** |
+| interim gcc build, static link | 7.17 s | 1.588×, 2.039× | 1.651×, 2.076× | 1.144×, 1.110× |
+| track 1 (gcc runtime) G0 | 7.44 s | 1.454×, 1.964× | 1.554×, 2.017× | 1.047×, 1.069× |
+| track 1 (CompCert) blk | 7.95 s | 1.388×, 1.837× | 1.473×, 1.885× | 1 |
+| track 4 | 14.61 s | 1 | 1 | — |
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) | Wall vs track 1 CompCert blk |
+|---|---:|---:|---:|---:|
+| track 3 sparse iter 2 | 2.42 s | 1.142×, 1.261× | 1.177×, 1.297× | 1.284×, 1.233× |
+| **track 1 (gcc runtime) unr** | 2.45 s | **1.015×, 1.247×** | 1.174×, 1.361× | **1.142×, 1.220×** |
+| track 2 check27a | 2.53 s | 1.003×, 1.208× | 1.138×, 1.281× | 1.127×, 1.182× |
+| track 1 (gcc runtime) G0 | 2.55 s | 0.997×, 1.197× | 1.144×, 1.273× | 1.121×, 1.171× |
+| track 3 sparse iter 0 | 3.07 s | 1.001×, 0.994× | 1.001×, 1.001× | 1.126×, 0.973× |
+| track 1 (CompCert) blk | 2.99 s | 0.889×, 1.022× | 0.965×, 1.077× | 1 |
+| track 4 (proved) | 3.05 s | 1 | 1 | — |
+
+- **The question:** yes, track 1's C under gcc beats track 4, which is gcc on nauty's original C. Dense p2h is 1.890× faster by geomean and 2.642× by total. Sparse unr is 1.015× by geomean and 1.247× by total. Against the CompCert-compiled blk, gcc gains 1.362× (dense) and 1.142× (sparse) by geomean.
+- **Startup cost of dynamic linking:** the gap between wall time and cycles is widest for the dynamically linked builds. On sparse, unr is 1.015× by wall time but 1.174× by cycles. User-mode cycles leave out the kernel's share of process startup, which the glibc-linked builds pay more of on these short instances. The interim build, linked like track 4, is 1.092× faster than G0 by wall-time geomean on dense (1.588× against 1.454×), with similar flags. So a static, freestanding link is worth testing for track 1.
+- **Standings:** track 3 leads on both sides by geomean. On sparse, track 1 unr is level with track 3's iteration 2 by total (1.247× against 1.261×).
+
+**Host load.**
+- **Dense:** CPU 10 was 0% busy before and 22% after, and the load average went from 131 to 110. Track 4's total was 14.61 s, against about 13.96 s when quiet. The carried-over ratios held: blk 1.388× (1.391× in frame 37) and iteration 6 2.110× (2.118×).
+- **Sparse:** CPU 119 was 4% busy before and 56% after, and the load average went from 107 to 571. Track 4's total was 3.05 s, against 2.79 s. The carried-over ratios are about 1% low: blk 0.889× (0.898× in frame 39), check27a 1.003× (1.012×), and s0 1.001× (1.000×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

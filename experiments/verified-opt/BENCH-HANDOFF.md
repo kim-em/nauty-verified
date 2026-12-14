@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–39 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–40 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -181,6 +181,29 @@ Comparability caveats to carry forward:
 - Frames 0–14 used the unbuffered trusted I/O; frame 15 switched to io_fast, and frame 18 to verified I/O.
 - Since frame 19, track 1 functions are 64-byte aligned.
 - Track 3 iteration 0 matches track 4 in time, but its disassembly is not identical to track 4's. Its symbol tables differ, and identity was not established statically.
+
+## Frame 40 in progress (gcc runtime for track 1)
+
+The user's ruling: track 1's C is proved via CompCert4Lean's C semantics, and **gcc is trusted at runtime**. The track 1 lead owns the gcc flags. Frame 40 answers whether track 1's C under gcc beats track 4. The entrants are in `entrants-frame40.json`, 7 per side; check the labels there.
+- **Dense:** track4, track1-blk (CompCert, lighter secondary curve "track 1 (CompCert4Lean-compiled)"), **track1-p2h** (primary "track 1 (gcc runtime)", solid track 1 colour), track1-g0 (lighter starting point), track1-gcc-rt (interim, dashed, informational), track2-check27, track3-iter6.
+- **Sparse:** track4 (proved), track1-blk, **track1-unr** (primary; p2h's sparse ELF is identical, be981fec), track1-g0, track2-check27a, track3-s2 (leader), track3-s0.
+
+Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was checked against what the coordinator gave:
+
+| Label | Dense sha256 | Sparse sha256 | Source |
+|---|---|---|---|
+| track1-g0 | f39db43c… | c1938f06… | opt-track1 .lake/g0/gcc-g0b; opt/track1 558da227 (built 6cf96239); axioms-source.log, check-trust.log (900491, 71717), gcc-g0b.log |
+| track1-p2h | ba7a2a2c… | — | opt-track1-tly .lake/guard-p2h; opt/track1 34476895 (receipt bc606295, ancestor, no c/ diff); l6/trustB.log (36436, line 70991), l6/guard-p2h.log |
+| track1-unr | a3a1f779… | be981fec… | opt-track1-trv .lake/guard-unr; a0b7bc00 (receipt 07be0a1c; only gcc_flags.sh and docs after eadb67ff); trust-all.log (36427, 71057), guard-unr.log |
+| track1-gcc-rt | e3158bcd… | 5397499d… | interim build by the bench agent: `track1-gcc/build.sh` with EXTRA_CFLAGS="-fwrapv -fno-strict-aliasing", track 4's static -nostdlib link via `track1-gcc/freestanding_blk.c`; all 149 outputs per side checked |
+| track1-blk-gcc | cdd438e2… | 7a4c38de… | the same with track 4's flags only; built and checked but dropped from both lineups |
+| track2-check27 | 5cd45c57… | — | opt/track2 20c295d5 clean; t2-check27.log 240043-4, 313991 (973389), 314010 |
+| track3-s1 | — | 9adfdb0e… | opt/track3 42bc370b; check_trust_s1.log 221267/221285/221291 (replaced by s2) |
+| track3-s2 | — | 350e707b… | opt/track3 0cdadc94 (HEAD 5b0a8f6b handoff only); check_trust_s2.log 222296/222314/222315-7/222320 |
+
+- **Link mode:** G0, unr, p2h and the CompCert blk are dynamically linked against glibc (`-no-pie`, shim at -O2). Track 4 and the interim builds are `-static -nostdlib`. Comparing G0 or unr with the interim build shows the link and flag effects.
+- **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
+- **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
 
 ## Practical notes (frames 24–36)
 
