@@ -201,3 +201,69 @@ theorem img_zero {m : DataMem} {b : BitVec 64} {n : Nat} (f : Nat → Int) (hz :
   simp [intByte]
 
 end NautyVerified.Hybrid.RcAsm
+
+namespace NautyVerified.Hybrid.RcAsm
+open NautyVerified.Hybrid.CellsAsm
+open NautyVerified.RefineCells (intBytes ints words intAt wordAt le leBytes upd)
+set_option linter.deprecated false
+
+/-! ## The cell scan on images -/
+
+theorem ofNat32_eq (x : Nat) : BitVec.ofNat 32 x = BitVec.ofInt 32 (x : Int) := (BitVec.ofInt_natCast ..).symm
+
+/-- The cell scan writes the model's `count` and `posp` (`RefineCore.scan`). -/
+theorem img_scan {L : Lay} (ok : L.Ok) (P : NautyVerified.RefineCore.Par) (hPn : P.n = L.n) (ptn : Nat → Int) :
+    ∀ (k c1 pv : Nat) (m : DataMem) (count posp cnt' psp' : Nat → Int), pv < L.n →
+      Img m (L.area 6) (ints count L.n) → Img m (L.area 11) (ints posp L.n) →
+      NautyVerified.RefineCore.scan P ptn k c1 pv count posp = some (cnt', psp') →
+      Img (scanMem L.CNT L.PP ptn P.level L.n k c1 pv m) (L.area 6) (ints cnt' L.n) ∧
+      Img (scanMem L.CNT L.PP ptn P.level L.n k c1 pv m) (L.area 11) (ints psp' L.n) := by
+  have hn := ok.n_lt
+  have len : ∀ j, (L.area j).2 ≤ 2 ^ 64 := fun j => by have := ok.len_lt j; omega
+  have stC : ∀ (mm : DataMem) (f : Nat → Int) (i x : Nat), i < L.n → Img mm (L.area 6) (ints f L.n) →
+      Img (Mem.storeInt mm (L.CNT + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 x).toInt) (L.area 6)
+        (ints (upd f i (x : Int)) L.n) := fun mm f i x hi h => by
+    rw [ofNat32_eq x]; exact img_store_int h (by omega) hi _
+  have stP : ∀ (mm : DataMem) (f : Nat → Int) (i x : Nat), i < L.n → Img mm (L.area 11) (ints f L.n) →
+      Img (Mem.storeInt mm (L.PP + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 x).toInt) (L.area 11)
+        (ints (upd f i (x : Int)) L.n) := fun mm f i x hi h => by
+    rw [ofNat32_eq x]; exact img_store_int h (by omega) hi _
+  have kC : ∀ (mm : DataMem) (bs : List Nat) (i : Nat) (v : Int), i < L.n → Img mm (L.area 11) bs →
+      Img (Mem.storeInt mm (L.CNT + BitVec.ofNat 64 (4 * i)) 4 v) (L.area 11) bs := fun mm bs i v hi h =>
+    h.frame (ok.frame_area (S := [6]) (i := 6) (by decide) (b := L.CNT) rfl mm (4 * i) 4 v (by simp; omega))
+      (fun a ha => ok.notIn (S := [6]) (by decide) ha) (len 11)
+  have kP : ∀ (mm : DataMem) (bs : List Nat) (i : Nat) (v : Int), i < L.n → Img mm (L.area 6) bs →
+      Img (Mem.storeInt mm (L.PP + BitVec.ofNat 64 (4 * i)) 4 v) (L.area 6) bs := fun mm bs i v hi h =>
+    h.frame (ok.frame_area (S := [11]) (i := 11) (by decide) (b := L.PP) rfl mm (4 * i) 4 v (by simp; omega))
+      (fun a ha => ok.notIn (S := [11]) (by decide) ha) (len 6)
+  intro k
+  induction k with
+  | zero =>
+    intro c1 pv m count posp cnt' psp' _ hc hp hs
+    rw [NautyVerified.RefineCore.scan] at hs
+    split at hs
+    · cases hs
+    · cases hs; rw [scanMem]; exact ⟨hc, hp⟩
+  | succ k ih =>
+    intro c1 pv m count posp cnt' psp' hpv hc hp hs
+    rw [NautyVerified.RefineCore.scan] at hs
+    rw [scanMem]
+    by_cases h1 : c1 < L.n
+    · rw [if_pos (by rw [hPn]; exact h1)] at hs
+      rw [if_pos h1]
+      dsimp only at hs ⊢
+      rw [hPn] at hs
+      generalize NautyVerified.RefineCells.cellEnd ptn P.level (L.n - c1) c1 = c2 at hs ⊢
+      have hpS := stP m posp c1 c2 h1 hp
+      have hcS := kP m _ c1 (BitVec.ofNat 32 c2).toInt h1 hc
+      by_cases h2 : c2 = c1 ∨ c1 = 0
+      · rw [if_pos h2]
+        rw [if_neg (by omega)] at hs
+        exact ih _ pv _ _ _ _ _ hpv hcS hpS hs
+      · rw [if_neg h2]
+        rw [if_pos (by omega)] at hs
+        exact ih _ c1 _ _ _ _ _ h1 (stC _ _ pv c1 hpv (stC _ _ c1 L.n h1 hcS))
+          (kC _ _ pv _ hpv (kC _ _ c1 _ h1 hpS)) hs
+    · rw [if_neg (by rw [hPn]; exact h1)] at hs; cases hs; rw [if_neg h1]; exact ⟨hc, hp⟩
+
+end NautyVerified.Hybrid.RcAsm
