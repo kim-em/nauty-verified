@@ -44,7 +44,7 @@ theorem z_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (Q : M
     exact z_step P hB base W c hW Bv s hs Q
       ⟨fun h s' hs' => ih _ _ s' (by omega) hs'⟩ ⟨fun Bv' s' hs' => K Bv' s' hs'⟩
 
-/-- The bit loop of word `d - 1`, to `.Lsi_wn` (68). -/
+/-- The bit loop of word `d - 1`, to `.Lsi_wn` (69). -/
 theorem b_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (hF : Final P base W B) (d : Nat) (Bv : Nat → Int) (Q : MachineState → Prop)
     (K : ∀ i xv s, i = (offs B (64 * (d - 1))).length → SX P base W B d i Bv xv s →

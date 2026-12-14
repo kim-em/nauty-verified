@@ -1,12 +1,12 @@
 import Track4.Sp.Fn.T3Sortints.Mm
 
 /-!
-# `t3s_sortints`: the window block (25..31) and the fallback jump (72..73) (any layout)
+# `t3s_sortints`: the window block (25..31) and the fallback jump (73..74) (any layout)
 
 * `win_spec` (25..31): `andq $-64, %rax; subq %rax, %rdx; shrq $6, %rdx; cmpq $63, %rdx;
-  ja .Lsi_old; leaq 1(%rdx), %r10; xorl %ecx, %ecx`, from `SM n lo hi` to `SOld` at 72 or
+  ja .Lsi_old; leaq 1(%rdx), %r10; xorl %ecx, %ecx`, from `SM n lo hi` to `SOld` at 73 or
   `SZ base W 0` at 32, `base = lo - lo % 64`, `W = (hi - base) / 64 + 1`;
-* `old_spec` (72..73): `jmp` to `addrOf 75 + -23207`, `Old`.
+* `old_spec` (73..74): `jmp` to `addrOf 75 + -23207`, `Old`.
 -/
 
 namespace Track3.SpSortints

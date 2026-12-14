@@ -2,11 +2,11 @@ import Track4.Sp.Fn.T3Sortints.Zs
 import Track4.Sp.Fn.T3Sortints.ExtPure
 
 /-!
-# `t3s_sortints`: the word loop's head (52..58) (any layout)
+# `t3s_sortints`: the word loop's head (53..59) (any layout)
 
-* `w_load` (52..58): `movq -520(%rsp,%rdx,8), %r9; testq %r9, %r9; jz .Lsi_wn;
-  leaq -1(%rdx), %rsi; shlq $6, %rsi; addq %rax, %rsi`, to `SX` at 68 (an empty word) or `SB`
-  with `c = 64`, `word = B (d - 1)` at 59.
+* `w_load` (53..59): `movq -520(%rsp,%rdx,8), %r9; testq %r9, %r9; jz .Lsi_wn;
+  leaq -1(%rdx), %rsi; shlq $6, %rsi; addq %rax, %rsi`, to `SX` at 69 (an empty word) or `SB`
+  with `c = 64`, `word = B (d - 1)` at 60.
 -/
 
 namespace Track3.SpSortints

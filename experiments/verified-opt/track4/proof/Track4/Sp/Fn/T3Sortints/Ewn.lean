@@ -1,9 +1,9 @@
 import Track4.Sp.Fn.T3Sortints.Eb
 
 /-!
-# `t3s_sortints`: the word loop's tail and the exit (68..71) (any layout)
+# `t3s_sortints`: the word loop's tail and the exit (69..72) (any layout)
 
-* `wn_step` (68..71): `subq $1, %rdx; jnz .Lsi_w; ret`, to `SX (d - 1)` at 52, or `Done`.
+* `wn_step` (69..72): `subq $1, %rdx; jnz .Lsi_w; ret`, to `SX (d - 1)` at 53, or `Done`.
 -/
 
 namespace Track3.SpSortints

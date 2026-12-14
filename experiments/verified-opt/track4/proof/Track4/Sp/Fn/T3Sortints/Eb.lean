@@ -1,12 +1,12 @@
 import Track4.Sp.Fn.T3Sortints.Ew
 
 /-!
-# `t3s_sortints`: the bit loop (59..67) (any layout)
+# `t3s_sortints`: the bit loop (60..68) (any layout)
 
-* `b_store` (59..64): `bsrq %r9, %rcx; leaq (%rsi,%rcx), %r10; subq $1, %r11;
-  movl %r10d, (%rdi,%r11,4); movl $1, %r10d`, to `SC … 1` at 65;
-* `b_shl` (65): `shlq %cl, %r10`, to `SC … (1 << b)` at 66;
-* `b_next` (66..67): `xorq %r10, %r9; jnz .Lsi_b`, to `SB` at 59 or `SX` at 68.
+* `b_store` (60..65): `bsrq %r9, %rcx; leaq (%rsi,%rcx), %r10; subq $1, %r11;
+  movl %r10d, (%rdi,%r11,4); movl $1, %r10d`, to `SC … 1` at 66;
+* `b_shl` (66): `shlq %cl, %r10`, to `SC … (1 << b)` at 67;
+* `b_next` (67..68): `xorq %r10, %r9; jnz .Lsi_b`, to `SB` at 60 or `SX` at 69.
 -/
 
 namespace Track3.SpSortints
@@ -21,7 +21,7 @@ set_option linter.unusedSimpArgs false
 set_option maxRecDepth 100000
 open Track4.Fn (ofNat32_toNat ofNat_toNat_u64 ofInt_toInt_mul ofInt_zero64 ofNat_toNat_bv ofInt_disp_zero)
 
-/-- After the store (65, `t = 1`) and after the shift (66, `t = 1 << b`); `xv` is the array with
+/-- After the store (66, `t = 1`) and after the shift (67, `t = 1 << b`); `xv` is the array with
 the new value, at index `i - 1`. -/
 structure SC (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (word t : BitVec 64)
     (Bv xv : Nat → Int) (s : MachineData) : Prop where

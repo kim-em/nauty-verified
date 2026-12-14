@@ -1,13 +1,13 @@
 import Track4.Sp.Fn.T3Sortints.Zs
 
 /-!
-# `t3s_sortints`: the set loop (38..51) (any layout)
+# `t3s_sortints`: the set loop's load and test (38..47) (any layout)
 
 * `s_load` (38..44): `movl (%rdi,%r11,4), %ecx; subq %rax, %rcx; movq %rcx, %rdx; shrq $6, %rdx;
-  movl $1, %r9d; shlq %cl, %r9`, to `ST` at 45 (`rdx = w`, `r9 = 1 << r`, `v - base = 64 w + r`);
-* `s_test` (45..51): `testq %r9, -512(%rsp,%rdx,8); jne .Lsi_old; orq %r9, -512(%rsp,%rdx,8);
-  addq $1, %r11; cmpq %r8, %r11; jb .Lsi_s; movq %r10, %rdx`, to `SOld` at 72, `SS (i + 1)` at
-  38, or the extraction's `SX W n` at 52.
+  movl $1, %r9d; shlq %cl, %r9`, to `SL` at 45 (`rdx = w`, `r9 = 1 << r`, `v - base = 64 w + r`);
+* `s_lea` (45): `leaq -512(%rsp,%rdx,8), %rcx`, to `ST` at 46 (`rcx` = the word's address);
+* `s_test` (46..47): `testq %r9, (%rcx); jne .Lsi_old`, to `SOld` at 73, or `ST` at 48 with the
+  bit clear. The update (48..52) is `s_or` in `So.lean`.
 -/
 
 namespace Track3.SpSortints

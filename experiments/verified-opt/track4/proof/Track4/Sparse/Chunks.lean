@@ -3232,7 +3232,7 @@ theorem chunk071_presize : ((sparseSizeLists.take 71).map List.sum).sum = 51600 
 theorem chunk071_start : chunk071_WF.start = 0x40d990 :=
   (sparse_chunk_start 71 (by decide)).trans (by rw [chunk071_presize]; decide)
 
-theorem chunk071_addrOf (k : Nat) (hk : k ≤ 1188) :
+theorem chunk071_addrOf (k : Nat) (hk : k ≤ 6) :
     (letI := chunk071_WF; chunk071.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14206 + k) :=
   (sparse_addrOf_chunk 71 (by decide) k
     (chunk071_length ▸ hk)).trans
@@ -3254,7 +3254,7 @@ theorem chunk071_exe :
     (letI := chunk071_WF; chunk071.toExecutable) = (letI := chunk071_layout; chunk071.toExecutable) :=
   sparse_chunk_exe 71 (by decide) _ chunk071_start
 
-theorem chunk071_addrOf' (k : Nat) (hk : k ≤ 1188) :
+theorem chunk071_addrOf' (k : Nat) (hk : k ≤ 6) :
     (letI := chunk071_layout; chunk071.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14206 + k) := by
   rw [← chunk071_exe]; exact chunk071_addrOf k hk
 
@@ -3262,5 +3262,95 @@ theorem chunk071_eventually' {post : MachineState → Prop} {init : MachineState
     (h : letI := chunk071_layout; Eventually (step1 chunk071.toExecutable) post init) :
     Eventually (step1 sparseProg.toExecutable) post init :=
   chunk071_eventually (by rw [chunk071_exe]; exact h)
+
+/-- The layout of `chunk072` induced by `sparseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk072_WF : WellFormedLayout chunk072 :=
+  sparse_chunkWF 72 (by decide)
+
+theorem chunk072_off : ((sparseProgs.take 72).map List.length).sum = 14212 :=
+  (sum_map_take_eq sparseProgs_lengths 72).trans rfl
+
+theorem chunk072_presize : ((sparseSizeLists.take 72).map List.sum).sum = 51648 :=
+  (sum_map_take_eq sparseSizeLists_sums 72).trans rfl
+
+theorem chunk072_start : chunk072_WF.start = 0x40d9c0 :=
+  (sparse_chunk_start 72 (by decide)).trans (by rw [chunk072_presize]; decide)
+
+theorem chunk072_addrOf (k : Nat) (hk : k ≤ 75) :
+    (letI := chunk072_WF; chunk072.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14212 + k) :=
+  (sparse_addrOf_chunk 72 (by decide) k
+    (chunk072_length ▸ hk)).trans
+    (by rw [chunk072_off])
+
+theorem chunk072_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk072_WF; Eventually (step1 chunk072.toExecutable) post init) :
+    Eventually (step1 sparseProg.toExecutable) post init :=
+  sparse_eventually 72 (by decide) h
+
+/-- `chunk072` on its own: at 0x40d9c0, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk072_layout : WellFormedLayout chunk072 :=
+  @WellFormedLayout.mk _ _ chunk072 (sizedLayout 0x40d9c0 chunk072 chunk072_sizes)
+    (by rw [size_sizedLayout (p := chunk072) (sz := chunk072_sizes) rfl rfl chunk072_sizeOk, chunk072_sizes_sum]
+        decide) chunk072_between.nodup
+
+theorem chunk072_exe :
+    (letI := chunk072_WF; chunk072.toExecutable) = (letI := chunk072_layout; chunk072.toExecutable) :=
+  sparse_chunk_exe 72 (by decide) _ chunk072_start
+
+theorem chunk072_addrOf' (k : Nat) (hk : k ≤ 75) :
+    (letI := chunk072_layout; chunk072.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14212 + k) := by
+  rw [← chunk072_exe]; exact chunk072_addrOf k hk
+
+theorem chunk072_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk072_layout; Eventually (step1 chunk072.toExecutable) post init) :
+    Eventually (step1 sparseProg.toExecutable) post init :=
+  chunk072_eventually (by rw [chunk072_exe]; exact h)
+
+/-- The layout of `chunk073` induced by `sparseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk073_WF : WellFormedLayout chunk073 :=
+  sparse_chunkWF 73 (by decide)
+
+theorem chunk073_off : ((sparseProgs.take 73).map List.length).sum = 14287 :=
+  (sum_map_take_eq sparseProgs_lengths 73).trans rfl
+
+theorem chunk073_presize : ((sparseSizeLists.take 73).map List.sum).sum = 51879 :=
+  (sum_map_take_eq sparseSizeLists_sums 73).trans rfl
+
+theorem chunk073_start : chunk073_WF.start = 0x40daa7 :=
+  (sparse_chunk_start 73 (by decide)).trans (by rw [chunk073_presize]; decide)
+
+theorem chunk073_addrOf (k : Nat) (hk : k ≤ 1162) :
+    (letI := chunk073_WF; chunk073.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14287 + k) :=
+  (sparse_addrOf_chunk 73 (by decide) k
+    (chunk073_length ▸ hk)).trans
+    (by rw [chunk073_off])
+
+theorem chunk073_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk073_WF; Eventually (step1 chunk073.toExecutable) post init) :
+    Eventually (step1 sparseProg.toExecutable) post init :=
+  sparse_eventually 73 (by decide) h
+
+/-- `chunk073` on its own: at 0x40daa7, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk073_layout : WellFormedLayout chunk073 :=
+  @WellFormedLayout.mk _ _ chunk073 (sizedLayout 0x40daa7 chunk073 chunk073_sizes)
+    (by rw [size_sizedLayout (p := chunk073) (sz := chunk073_sizes) rfl rfl chunk073_sizeOk, chunk073_sizes_sum]
+        decide) chunk073_between.nodup
+
+theorem chunk073_exe :
+    (letI := chunk073_WF; chunk073.toExecutable) = (letI := chunk073_layout; chunk073.toExecutable) :=
+  sparse_chunk_exe 73 (by decide) _ chunk073_start
+
+theorem chunk073_addrOf' (k : Nat) (hk : k ≤ 1162) :
+    (letI := chunk073_layout; chunk073.toExecutable.addrOf k) = sparseProg.toExecutable.addrOf (14287 + k) := by
+  rw [← chunk073_exe]; exact chunk073_addrOf k hk
+
+theorem chunk073_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk073_layout; Eventually (step1 chunk073.toExecutable) post init) :
+    Eventually (step1 sparseProg.toExecutable) post init :=
+  chunk073_eventually (by rw [chunk073_exe]; exact h)
 
 end Track4.Sparse

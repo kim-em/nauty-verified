@@ -213,3 +213,47 @@ deep recursion (use explicit `Nat.mod_eq_of_lt`/`Nat.add_mod_right` rewrites or 
 `kstep` of a shift-by-imm, collapse `ofNat (ofNat x).toNat` with
 `simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]` before rewriting the value. The python
 `str.replace` I used for edits replaces every occurrence (it once duplicated a proof tail).
+
+
+## SS4 update (2026-12-14): proof complete
+
+**The SIB RMW blocker and the asm change.** I tested the RMW in a 2-instruction scratch program
+(`~/track3-scratch/ss4/probe*.lean`). `orq %r9,(%rcx)` passes the kernel.
+`orq %r9,-512(%rsp,%rdx,8)` reproduces the kernel's "deep recursion". Even a `sorry` placed right
+after the read step hits the elaborator's max recursion, so a `generalize` after the step cannot
+help. The set loop is now:
+`leaq -512(%rsp,%rdx,8), %rcx; testq %r9,(%rcx); jne .Lsi_old; orq %r9,(%rcx)`.
+- t3s_sortints is [0x40d9c0, 0x40daa7) (231 bytes), 75 directives. The fallback is at 74,
+  `jmp` rel -23207 = `addrOf 75 + -23207`.
+- New sparse ELF `350e707b834fd5317ad80a0fb6069954f04c8d4c9a373eda919dd8055f6aaa50`
+  (`~/track3-scratch/ss4/b2/sparse`); dense is unchanged (`ef354d36…`).
+- Decoder check: 0 disagreements (14198 instructions). outcheck 149/149. randtest_sp seed 1 400/400.
+- Byte diff:
+  - vs 9adfdb0e: only F, the 8 rel32 bytes and e_shoff;
+  - vs c661b410: nothing outside F;
+  - layout-sparse vs iteration 1 (ss/b0): only F and the two rel32 ranges.
+- Counts vs 9adfdb0e, 3 rounds (`ss4/counts2.json`): cycles 1.088 total / 1.038 geomean;
+  instructions 1.040 / 1.016.
+
+**L0.** `~/track3-scratch/ss4/L0` (gen_dense --name Sparse, 74 chunks, 10 groups) is copied
+into `P/Track4/Sparse/` on t3/ss. Only the generated files are replaced; `Transfer.lean` is unchanged.
+RefineSg's call-site edits (see above; `c1144`/`c1151` with +7648/+7620) are still the lead's.
+Nothing under RefineSg was built against the new L0.
+
+**Indices.** Every `addrOf k` with k ≥ 45 is now k + 1:
+- 45 `leaq`, 46/47 test/jne, 48..52 or/add/cmp/jb/mov;
+- 53 `.Lsi_w`, 60 `.Lsi_b`, 69 `.Lsi_wn`, 72 `ret`, 73 `.Lsi_old`.
+
+**Files (all without sorry).** Build with lake in the scratch project `~/track3-scratch/ss4p`:
+`lake build Track4.Sp.Fn.T3Sortints.Spec`. Its Track4 srcDir points at wt-ss.
+- `Ss.lean`: `SL` (at 45, the old `ST`); `ST extends SL` adds `rcx = cellAddr 8 (r-512) w`;
+  `s_lea` (45 → 46). `s_test` now covers 46..47.
+- `So.lean`: `s_or` (48..52), with `setB` and `setBv`.
+- `Top.lean`: `base_of_ok`, `xs_in`, `xs_length`, `s_loop`, and **`t3s_body`**.
+  The cases are len ≤ 1, = 2 and ≥ 3.
+- `Spec.lean`:
+  - `chunk072_eq` (decide), `t3s_entry`, `t3s_old`, `body_of_eq`, `t3s_image`, `old_pre`, `old_post`;
+  - **`t3s_sortints_spec : SortintsC (Int64.ofInt 0x40d9c0) p X start len R ra`**. The fallback
+    goes through `Track4.lift` + `ProcSpec.call` into `Track4.Sp.Fn.Sortints.sortints_spec`
+    at `sortintsA`.
+  - `#print axioms`: propext, Classical.choice, Quot.sound (also for `t3s_body`).
