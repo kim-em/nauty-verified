@@ -170,6 +170,14 @@ theorem Scratch.tmp {x : Common.AST.ident} (h : Scratch x) :
     x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧ x ≠ dense.id.maxpos :=
   ⟨h.notArg, h.longcode, h.hint, h.maxpos⟩
 
+theorem Scratch.not_tmp {x : Common.AST.ident} (h : Scratch x) :
+    ¬ (x ∈ args ∨ x = dense.id.longcode ∨ x = dense.id.hint ∨ x = dense.id.maxpos) := by
+  rintro (h' | h' | h' | h')
+  · exact h.notArg h'
+  · exact h.longcode h'
+  · exact h.hint h'
+  · exact h.maxpos h'
+
 theorem scratch_of (x : Common.AST.ident) (h : x ∉ args ∧ x ≠ dense.id.longcode ∧ x ≠ dense.id.hint ∧
     x ≠ dense.id.maxpos ∧ x ≠ dense.id.cell1 ∧ x ≠ dense.id.cell2 ∧ x ≠ dense.id.c1 ∧
     x ≠ dense.id.c2 ∧ x ≠ dense.id.gptr ∧ x ≠ dense.id.labc1 ∧ x ≠ dense.id.split1 ∧
@@ -1046,15 +1054,23 @@ structure PassInv {n : Nat} (le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
   code : stc.longcode < 2 ^ 62
 
 
-theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
-    (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
+theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {t1 t2 tA tB : Common.AST.ident} (ht1 : LoopTmp t1)
+    (ht2 : LoopTmp t2) (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
     (hMok : D.okM L.M) (hDp : D.pos = false) (hok : Ok n L) (hv0 : v0 < n)
     (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
     (hI : PassInv le m0 m L ctx st0 v0 R 0 stc)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
     (hQ : ∀ le' m', PassInv le' m0 m' L ctx st0 v0 R n R → Q.normal E0 empty_env le' m') :
-    Wp xi ge f (cellLoopTG D tA tB) Q empty_env le m := by
+    Wp xi ge f (cellLoopTG D t1 t2 tA tB) Q empty_env le m := by
+  have u0 := ht1.scratch.notArg; have u1 := ht1.scratch.longcode; have u2 := ht1.scratch.hint
+  have u3 := ht1.scratch.maxpos; have u4 := ht1.scratch.cell1; have u5 := ht1.scratch.cell2
+  have u6 := ht1.scratch.c1; have u7 := ht1.scratch.c2; have u8 := ht1.scratch.gptr
+  have u9 := ht1.scratch.labc1; have u10 := ht1.i
+  have w0 := ht2.scratch.notArg; have w1 := ht2.scratch.longcode; have w2 := ht2.scratch.hint
+  have w3 := ht2.scratch.maxpos; have w4 := ht2.scratch.cell1; have w5 := ht2.scratch.cell2
+  have w6 := ht2.scratch.c1; have w7 := ht2.scratch.c2; have w8 := ht2.scratch.gptr
+  have w9 := ht2.scratch.labc1; have w10 := ht2.i
   have a0 := hsA.notArg; have a1 := hsA.longcode; have a2 := hsA.hint; have a3 := hsA.maxpos
   have a4 := hsA.cell1; have a5 := hsA.cell2; have a6 := hsA.c1; have a7 := hsA.c2
   have a8 := hsA.gptr; have a9 := hsA.labc1
@@ -1132,18 +1148,18 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           fun x h1 h2 => by rw [← hle2, temps_gso _ _ h2, temps_gso _ _ h1]
         have hok' := hP.ok
         have hlsz : stc.lab.size = n := hok'.labSize
-        wp_step
-        refine wp_swap hD (v := v0) hMok hm.graph hv0 hok.Mlt hok.nM hm.bit (hok.ne 0 1 (by omega))
-          (hok.ne 1 16 (by omega)).symm rfl hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
+        refine wp_swap ht1 ht2 (v := v0) hm.graph hv0 hok.Mlt hok.nM (hok.ne 0 1 (by omega))
+          hm.lab hlsz (fun j hj => hok'.labOk j (by omega))
           (Nat.le_of_lt hlt) hen'
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr)]; exact hP.gptr)
           (by rw [ho2 _ (by scr) (by scr), ho1 _ (by scr)]; exact ht.lab)
           (by rw [← hle2, temps_gso _ _ (by scr), temps_gss])
           (by rw [← hle2, temps_gss]) ?_
         intro le3 m3 lab' c1 c2 hRs harr3 hu3 hk3 hs hcc hc13 hc23 ho3
-        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.cell2 →
-            PTree.get x le3 = PTree.get x le' := fun x h1 h2 h3 h4 => by
-          rw [ho3 x h1 h2 h3, ho2 x h1 h2, ho1 x h4]
+        have ho13 : ∀ x, x ≠ dense.id.c1 → x ≠ dense.id.c2 → x ≠ dense.id.labc1 → x ≠ dense.id.i →
+            x ≠ t1 → x ≠ t2 → x ≠ dense.id.cell2 →
+            PTree.get x le3 = PTree.get x le' := fun x h1 h2 h3 h4 h5 h6 h7 => by
+          rw [ho3 x h1 h2 h3 h4 h5 h6, ho2 x h1 h2, ho1 x h7]
         let stL : RefineSt n := { stc with lab := lab' }
         have hw3 : Unch m' m3 L.writes := hu3.mono fun _ h => .inl h
         have nl : ∀ k : Nat, (hk : 1 < k) → (hk' : k < L.blocks.length) → L.blocks[k] ≠ L.bl :=
@@ -1161,11 +1177,14 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))
+          (fun h => ht1.scratch.not_tmp (h ▸ hx)) (fun h => ht2.scratch.not_tmp (h ▸ hx))
           (by rintro rfl; rcases hx with hx | h | h | h <;> first | (revert hx; decide) | (revert h; decide))).congr
             rfl rfl rfl
         refine wp_trivSplit hD hsA hsB hAB hMok hok hmL htL hP.code hok'.ptnSize hs.lo hcc hs.hi hen'
-          (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr)]; exact hc)
-          (by rw [ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]; exact hcell2)
+          (by rw [ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr) (by scr)]; exact hc)
+          (by rw [ho3 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
+              exact hcell2)
           hc13 hc23 (pv := fun _ => .Vundef) (fun h => absurd (hDp.symm.trans h) (by decide)) ?_
         intro le4 m4 aw4 hm4 ht4 _ hu4 hk4 ho4
         have hTC : trivialCell L.level ctx.g[v0]! c en stc =
@@ -1208,7 +1227,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             tmp := ht4
             gptr := by
               rw [ho4 _ (by scr) (by scr) (by scr) (by scr),
-                ho13 _ (by scr) (by scr) (by scr) (by scr)]
+                ho13 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr) (by scr)]
               exact hP.gptr
             pn := hen'
             fuel := ⟨F', by omega, hR⟩
@@ -1220,7 +1239,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
             maxpos := by rw [hmax]; exact hP.maxpos
             code := hcd }⟩
         rw [ho4 _ (by scr) (by scr) (by scr) (by scr),
-          ho3 _ (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
+          ho3 _ (by scr) (by scr) (by scr) (by scr) (by scr) (by scr), ho2 _ (by scr) (by scr)]
         exact hcell2
     · rw [ite_eq_right (by simpa using hcn)]
       apply wp_break
@@ -1242,7 +1261,7 @@ theorem wp_cellLoopT {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA 
 
 
 /-- The trivial-splitter pass in dialect `D`, as `TrivialPass` states it for `refine`. -/
-def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (f : function) :
+def TrivialPassG (xi : ExternalCalls) (D : Dialect) (t1 t2 tA tB : Common.AST.ident) (f : function) :
     Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat},
@@ -1250,12 +1269,12 @@ def TrivialPassG (xi : ExternalCalls) (D : Dialect) (tA tB : Common.AST.ident) (
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
     (∀ le' m', Done le' m' L ctx (Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st) →
       Unch m m' L.writes → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
-    Wp xi ge f (trivialG D tA tB) Q empty_env le m
+    Wp xi ge f (trivialG D t1 t2 tA tB) Q empty_env le m
 
 /-- The trivial-splitter pass is HexGraphIso's `refineTrivial`, in either dialect. -/
-theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Common.AST.ident}
-    (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) :
-    TrivialPassG xi D tA tB f := by
+theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {t1 t2 tA tB : Common.AST.ident}
+    (ht1 : LoopTmp t1) (ht2 : LoopTmp t2) (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB)
+    (f : function) : TrivialPassG xi D t1 t2 tA tB f := by
   intro n Q le m L ctx st aw split1 hMok hok hm ht hi hnc hs1 hsp hQ
   have hn := hok.nlt
   have hok0 := hi.ok
@@ -1284,7 +1303,7 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Co
   have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
       Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
     rw [Hex.GraphIso.Nauty.refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
+  refine wp_cellLoopT hD ht1 ht2 hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _
@@ -1307,7 +1326,9 @@ theorem wp_trivialG {D : Dialect} (hD : D.Sem) (hDp : D.pos = false) {tA tB : Co
 
 
 /-- `refine1`'s pass for a trivial splitting cell is HexGraphIso's `refineTrivial`. -/
-theorem wp_trivial1 : TrivialPassG xi D1 (idOf 714) (idOf 713) dense.fn.refine1 :=
-  wp_trivialG D1_sem rfl (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
+theorem wp_trivial1 :
+    TrivialPassG xi D1 (idOf 713) (idOf 714) (idOf 716) (idOf 715) dense.fn.refine1 :=
+  wp_trivialG D1_sem rfl ⟨scratch_of _ (by decide), by decide⟩ ⟨scratch_of _ (by decide), by decide⟩
+    (scratch_of _ (by decide)) (scratch_of _ (by decide)) (by decide) _
 
 end NautyVerified.Proofs.Refine
