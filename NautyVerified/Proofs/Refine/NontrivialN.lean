@@ -281,7 +281,8 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
     (hQ : ∀ le' m' w', ArrayAt m' .Mint64 L.bS 0 (longs w') L.M →
       SetRep (fun w => bv64 (w' w)) L.M (worksetOf n lab split1 split2) →
       Unch m m' (· = L.bS) → Alloc.KeepA m m' →
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) → Q.normal E0 empty_env le' m') :
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) →
+      Outside m m' L.bS 0 (8 * L.M) → Q.normal E0 empty_env le' m') :
     Wp xi ge f fillWS Q empty_env le m := by
   have hn := hok.nlt
   have hnM := hok.nM
@@ -294,22 +295,22 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
       ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
       SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 k : VSet n) ∧
       Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) ∧ Outside m m' L.bS 0 (8 * L.M)
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ k w, k < len ∧ v = len - k ∧
       PTree.get dense.id.i le' = some (.Vint (ir (split1 + k : Nat))) ∧
       ArrayAt m' .Mint64 L.bS 0 (longs w) L.M ∧
       SetRep (fun x => bv64 (w x)) L.M (wsPre lab split1 (k + 1) : VSet n) ∧
       Unch m m' (· = L.bS) ∧ Alloc.KeepA m m' ∧
-      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le)
+      (∀ z, z ≠ dense.id.i → PTree.get z le' = PTree.get z le) ∧ Outside m m' L.bS 0 (8 * L.M)
   simp only [fillWS, Set.sk]
   wp_step; wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hs1, E0_append]
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := len) ⟨rfl, rfl, 0, w0, Nat.zero_le _, rfl,
     by simp, hwsA, by simpa [wsPre] using hwsR, Unch.refl _ _, Alloc.KeepA.refl _,
-    fun z hz => temps_gso _ _ hz⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho⟩
+    fun z hz => temps_gso _ _ hz, Outside.refl _ _ _ _⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho, hO⟩
     have hs2' : PTree.get dense.id.split2 le' = some (.Vint (ir split2)) := by
       rw [ho _ (by decide)]; exact hs2
     wp_step; wp_step; wp_step
@@ -321,7 +322,7 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
     · rw [ite_eq_right (by simp; omega)]
       apply wp_break
       subst hkl
-      refine hQ le' m' w hwk ?_ hu hkp ho
+      refine hQ le' m' w hwk ?_ hu hkp ho hO
       have : (wsPre lab split1 (split2 + 1 - split1) : VSet n) = worksetOf n lab split1 split2 := rfl
       rw [← this]; exact hrk
     · rw [ite_eq_left (by simp; omega)]
@@ -336,17 +337,17 @@ theorem wp_fillWS {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} 
           some (.Vptr L.bS Ptrofs.zero) := by rw [hu.load _ _ _ (Ne.symm d.bS_g2)]; exact hwsp
       refine Set.wp_addElementG rfl find_naugraphWorkset hwsp' (by exact hwk) (by omega) hle rfl
         (by omega) (by omega) rfl find_naugraphBit (hbit.unch hu (Ne.symm d.bS_g6)) ?_
-      intro m1 hw1 hu1 _ hk1
+      intro m1 hw1 hu1 hO1 hk1
       refine ⟨by simp, rfl, k, Set.addW w lab[split1 + k]!, by omega, rfl, hik, hw1, ?_,
-        hu.trans hu1, hkp.trans (Alloc.KeepA.of_keep hu1 hk1), ho⟩
+        hu.trans hu1, hkp.trans (Alloc.KeepA.of_keep hu1 hk1), ho, hO.trans (by simpa using hO1)⟩
       rw [wsPre_succ]
       exact Set.setRep_add hrk hlk
-  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, w, hk, rfl, hik, hwk, hrk, hu, hkp, ho, hO⟩
     wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hik, typeof, cop, ir_add]
     refine ⟨len - (k + 1), by omega, by simp, rfl, k + 1, w, by omega, rfl, ?_, hwk, hrk, hu, hkp,
-      fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
+      fun z hz => by rw [temps_gso _ _ hz, ho z hz], hO⟩
     rw [temps_gss]; push_cast; rw [Int.add_assoc]
 
 end NautyVerified.Proofs.Refine

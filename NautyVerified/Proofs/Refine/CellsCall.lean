@@ -918,7 +918,7 @@ theorem wp_nontrivial_of
   refine wp_fillWS (lab := st.lab) hok (by rw [g1 _ (by decide) (by decide)]; exact hs1)
     (by rw [g1 _ (by decide) (by decide)]; exact hs2) ht1.lab hm1.lab hlabs (by omega) h2n hw1
     (NautyVerified.Proofs.Set.setRep_zero hnM) hwsp1 hm1.bit ?_
-  intro le2 m2 w2 hw2 hr2 hu2 hk2 g2
+  intro le2 m2 w2 hw2 hr2 hu2 hk2 g2 hO2
   have hm2 : Mem m2 L ctx st aw := by
     obtain ⟨cv, hcv⟩ := hm1.cnt
     exact hm1.frame hok (hu2.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))
