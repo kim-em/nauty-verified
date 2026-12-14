@@ -5,7 +5,21 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
-## 1. State
+## 0. SPARSE state (fifth lead, 2026-12-14; read first)
+
+- **S0 = sparse iteration 0, proved and accepted by the coordinator.** ELF `d00cf1f9372d142445fcbd96f7259b5710913ff858d24d17fcd352b4cebb0907` (frame `.lake/verified-opt/track3/frames/d00cf1f9/sparse`), check_trust at 42459cd7: `~/track3-scratch/logs/check_trust_s0.log` (alias axioms line 218087, "trust check passed: 65675 constants" 218105, EXIT 0 218111).
+  - opt/track4 f48b9d9d merged (3eb55023); conflicts only lakefile.toml (globs unioned) and check_trust.lean (auto).
+  - Sparse sources: `asm/sparse_main.s`, `asm/nausparse.s` (gcc -S; reassembles to track 4's 867f7cd0 byte for byte), shared units, `asm/t3s.s` (sparse F = 0x40d730..0x410c85); `nauty.s`'s seven unreachable schreier calls use `.ifdef .Lt3_sparse` (as --defsym, no symbol emitted).
+  - `build.sh` builds both ELFs (build.json: `commands`, `commands_sparse`, `elf_sha256.{dense,sparse}`; `layout-{dense,sparse}.txt`). `check_trust.sh [--sparse|--all] [ELF]`. `tools/outcheck.py --sparse`.
+  - `Track3.sparse_elf_correct` in `track4/proof/Track4/Track3/Sparse.lean` (track 4's Final/Sparse.lean byte-identical); check_trust.lean sparse mode is rooted there.
+  - Sparse L0: `python3 -I track4/gen/gen_dense.py ELF track4/proof/Track4/Sparse --name Sparse --decodercheck track4/decoder-check/.lake/build/bin/decodercheck` (delete stale CodeNN files). Chunks 0..69 retained, 70+ are F.
+  - Template `~/track3-scratch/tmpl` now has the sparse globs and W's built oleans (old dense build in `.lake/build.old-dense`).
+- **Profile of d00cf1f9:** refine_sg 43.9, targetcell_sg 24.4, sortints 9.3 (from refine_sg), nv_write 6.1, cheapautom_sg 3.9, nv_read 3.1, isautom_sg 2.9 (`~/track3-scratch/sp/perf-s0.data`; SR's finer one `~/track3-scratch/sr/perf2.data`).
+- **Sparse iteration 1 = t3s_targetcell** (design `lead/sp-iter1-design.md`, asm merged 2e2a8f89, L0 6041b73e): ELF `9adfdb0e7b767123f4373802a689c03a0eacf6899d907f21a2695a31644cb54f`, 1.193 / 1.139 cycles vs d00cf1f9 (`~/track3-scratch/sa/counts-1.json`); outcheck, decoder, randtest OK. Proof running: SM (model+pure, `Sp/Fn/T3Targetcell/{Model,Pure*}`), SP (plumbing in wt-sp1/t3/sp1 + Prog/State/Segs). Then Seg agents and composition.
+- **Sparse iteration 2 = C1** (approved as ARCHITECTURE amendment 2a): bitmap `t3s_sortints` via refine_sg's two call rel32s; agent SS (wt-ss, t3/ss). Must clear 1.02x over iteration 1; own check_trust; refine_sg re-elaboration in a side worktree.
+- SR's refine survey: `t3/sr` 1d57a1cb, `lead/sp-refine-survey.md` there (track 2's asm only ~1.05x gcc; the gain is the sort).
+
+## 1. State (dense)
 
 | it | ELF sha (frame `.lake/verified-opt/track3/frames/<sha8>/dense`) | routine | check_trust | cycles vs previous (total / paired geomean) |
 |---|---|---|---|---|
