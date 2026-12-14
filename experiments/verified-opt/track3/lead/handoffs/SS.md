@@ -257,3 +257,22 @@ Nothing under RefineSg was built against the new L0.
     goes through `Track4.lift` + `ProcSpec.call` into `Track4.Sp.Fn.Sortints.sortints_spec`
     at `sortintsA`.
   - `#print axioms`: propext, Classical.choice, Quot.sound (also for `t3s_body`).
+
+## SS5 update (2026-12-14): call sites switched, full sparse build green
+
+- `8ea62e8b` merges opt/track3 (42bc370b); it had no conflicts, and the L0 stays 350e707b's. A fresh
+  `build.sh` (`~/track3-scratch/ss5/b`) gives sparse 350e707b and dense ef354d36. `gen_dense --name Sparse` of it
+  (`ss5/L0`) is identical to `P/Track4/Sparse` (apart from the hand-written `Transfer.lean`).
+- `e2426834`: the call-site edits listed above. The generated `RefineSg/Prog.lean` (the two
+  `call` rel32s, 7648/7620) also needed editing to match chunk060. `t3sSortintsA = 0x40d9c0` is
+  in `SortStmt.lean`. `RefineSg.lean` uses `Track3.SpSortints.t3s_sortints_spec`.
+  `Final/*`, `Statement.lean`, `SortintsC` and `RefineSgC` are unchanged (Final/Sparse's own
+  `SortintsSpec` at `sortintsA` is still discharged by `Sortints.sortints_spec`, and its
+  `hrefine` argument is `fun _ _ _ => sparse_refine_sg_spec`).
+- `abe66fd6`: `receipt.json` (= build.json of 350e707b), `layout-sparse-iter2.txt` (build.sh's
+  layout-sparse.txt plus the two rel32 edits, checked against the ELFs), TRUST.md sparse row 2,
+  and `lead/sp-iter2-design.md` updated.
+- `lake build Track4.Track3.Sparse` in ss4p: `~/track3-scratch/ss5/lake-sparse-1.log` ends with `EXIT 0`, with no sorry.
+  `#print axioms Track3.sparse_elf_correct`: propext, Classical.choice, Quot.sound
+  (`ss5/ax.log`). `lake build Track4.Final.Dense`: `ss5/lake-dense-1.log` ends with `EXIT 0`; it was a no-op (all Replayed).
+- Left for the lead: `check_trust.sh --sparse` on opt/track3 after the merge.
