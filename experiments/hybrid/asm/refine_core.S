@@ -9,10 +9,12 @@
 
    No stack memory except the routine's own return slot [RSP]. The entry return address and
    the caller's callee-saved registers go to the save area: save[0] = ra (88), rbx 96, rbp 104,
-   r12 112, r13 120, r14 128, r15 136. Inner calls: the continuation address is stored in
-   [RSP], rdi is set to the inner struct and the routine jumps to refine_trivial or
-   refine_cells; their ret returns to the continuation with RSP + 8, which subq $8 undoes.
-   Before the final ret, [RSP] = save[0] again. Both callees keep rbx, rbp, r12-r15 (they live
+   r12 112, r13 120, r14 128, r15 136. Inner calls: rdi is set to the inner struct, then
+   addq $8, %rsp; call refine_trivial (or refine_cells); subq $8, %rsp. The call pushes the
+   continuation into the routine's own return slot (the callee runs at the entry RSP with
+   [RSP] = continuation), writes no memory below it, and keeps call/ret paired for the return
+   predictor. The callee's ret returns with RSP + 8, which subq $8 undoes. Before the final
+   ret, [RSP] = save[0] again. Both callees keep rbx, rbp, r12-r15 (they live
    in their xmm0-xmm5) and clobber every xmm register, so no state lives in an xmm register.
 
    Registers in the main loop (callee-saved, live across the inner calls): rbx struct nv_ref,
@@ -217,9 +219,8 @@ refine_core:
     movl %r12d, 400(%rbx)               /* triv.hint */
     movq %rbp, 408(%rbx)                /* triv.longcode */
     leaq 328(%rbx), %rdi
-    leaq .Lrt(%rip), %rax
-    movq %rax, (%rsp)
-    jmp refine_trivial
+    addq $8, %rsp
+    call refine_trivial
 .Lrt:
     subq $8, %rsp
     movq %rax, %rbp                     /* longcode */
@@ -279,9 +280,8 @@ refine_core:
     movl %r13d, 312(%rbx)               /* cells.maxpos */
     movq %rbp, 320(%rbx)                /* cells.longcode */
     leaq 216(%rbx), %rdi
-    leaq .Lrc(%rip), %rax
-    movq %rax, (%rsp)
-    jmp refine_cells
+    addq $8, %rsp
+    call refine_cells
 .Lrc:
     subq $8, %rsp
     movq %rax, %rbp                     /* longcode */
