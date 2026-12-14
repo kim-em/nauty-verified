@@ -9,6 +9,9 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 
 - Coordinator ruling on 2b: approved in principle, measure first; route M if a stand-in clears 1.02 (route D only with explicit approval). Lead id a5de85c2ff2256989; scratch `~/track3-scratch/l8` (common brief `l8/common-brief.txt`).
 - Measurement agents (worktrees `~/track3-scratch/wt-{nt,ts,ow}`, branches t3/{nt,ts,ow} from 674cbd2e, reports `l8/<name>/REPORT.txt`): NT = nontrivial count + HITS-zero slice via jcc retargets (variant A back-edge `jg .L919`, variant B loop-head entry, as the coordinator asked); TS = trivial scan + split under 2b (and SQ's S1 split-only ported); OW = nv_write outlen register chain. Gate: counts vs 3a6f8182 >= 1.02 total or geomean.
+- **Results vs 3a6f8182** (counts, cycles total / geomean): OW A2 (t3/ow 184a023a, ELF ddb03f2d, same NvWrite contract, 0 bytes outside F) 1.036 / 1.057; OW C (batched row loop, new contract) 1.045 / 1.067; NT A2 (t3/nt d21222b4, ELF a6b05f3f, one jcc `jg .L919` 0x40b255) 1.037 / 1.024, A4 1.042 / 1.021; TS TPMC (t3/ts b41dead1, ELF 33473eda, 11 jccs) 1.034 / 1.024. Loop-head entry for NT impossible by jcc retarget. Reports `l8/{ow,nt,ts}/REPORT.txt`.
+- Coordinator: order OW A2 (sparse it5), then route M (scoping agent RM, `l8/rm/REPORT.md`), NT A2, TS TPMC; re-measure NT/TS on top of each new base; moving t3s_targetcell within F is allowed.
+- **Sparse iteration 5 in progress**: worktree `~/track3-scratch/wt-s5` (t3/s5: 245e26df asm, b8717cbc L0), ELF `l8/s5/b1/sparse` ddb03f2d, Lean project `l8/s5-lean` (base build log `l8/s5/base-build.log`); agent WR5 re-proves `Sp/Fn/T3NvWrite/` (copy `l8/wr5-lean`). NT/TS re-measuring on t3/nt2, t3/ts2.
 
 ## 000. Seventh lead (2026-12-14)
 
