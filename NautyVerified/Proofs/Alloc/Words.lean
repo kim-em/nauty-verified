@@ -190,4 +190,17 @@ theorem LongsOk.reblock {m : mem} {c : Nat} {b b' : block} (h : LongsOk m c b)
   · rw [e hc]; exact h
   · rw [show c = 0 by omega]; exact LongsOk.zero _ _
 
+/-- `IntsOk` across a step that leaves the block alone when it is in use. -/
+theorem IntsOk.unchPos {m m' : mem} {S : block → Prop} {c : Nat} {b : block} (h : IntsOk m c b)
+    (hu : Unch m m' S) (hb : 0 < c → ¬ S b) : IntsOk m' c b := by
+  by_cases hc : 0 < c
+  · exact h.unch hu (hb hc)
+  · rw [show c = 0 by omega]; exact IntsOk.zero _ _
+
+theorem LongsOk.unchPos {m m' : mem} {S : block → Prop} {c : Nat} {b : block} (h : LongsOk m c b)
+    (hu : Unch m m' S) (hb : 0 < c → ¬ S b) : LongsOk m' c b := by
+  by_cases hc : 0 < c
+  · exact h.unch hu (hb hc)
+  · rw [show c = 0 by omega]; exact LongsOk.zero _ _
+
 end NautyVerified.Proofs.Alloc

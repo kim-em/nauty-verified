@@ -77,6 +77,14 @@ def denseCanonRep {n : Nat} (m : mem) (bc : block) (cofs : ptrofs) (M : Nat) (c 
 def DenseInts (m : mem) : Prop :=
   Alloc.IntsAt m WP WPS ∧ Alloc.LongsAt m WS WSS ∧ Alloc.IntsAt m BK BKS
 
+theorem DenseInts.unch {m m' : mem} {W : block → Prop} (h : DenseInts m) (hu : Unch m m' W)
+    (hg : ¬ W WP ∧ ¬ W WPS ∧ ¬ W WS ∧ ¬ W WSS ∧ ¬ W BK ∧ ¬ W BKS)
+    (hW : ∀ c b, 0 < c → DynAt m WP WPS 4 c b → ¬ W b)
+    (hS : ∀ c b, 0 < c → DynAt m WS WSS 8 c b → ¬ W b)
+    (hB : ∀ c b, 0 < c → DynAt m BK BKS 4 c b → ¬ W b) : DenseInts m' :=
+  ⟨h.1.unch hu hg.1 hg.2.1 hW, h.2.1.unch hu hg.2.2.1 hg.2.2.2.1 hS,
+    h.2.2.unch hu hg.2.2.2.2.1 hg.2.2.2.2.2 hB⟩
+
 theorem arrayAt_valid {m : mem} {chunk : memory_chunk} {b : block} {base : Int} {vals : Nat → val}
     {k : Nat} (h : ArrayAt m chunk b base vals k) (hk : 0 < k) : Mem.valid_block m b :=
   Alloc.valid_of_access (h.writable 0 hk)

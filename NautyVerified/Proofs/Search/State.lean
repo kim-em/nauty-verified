@@ -245,8 +245,9 @@ structure Arrays {n : Nat} (m : mem) (S : SLoc) (ctx : Ctx n) (st : Search n) : 
   fixedpts : ∃ fw, ArrayAt m .Mint64 S.bF 0 (longs fw) S.M ∧
     SetRep (fun w => bv64 (fw w)) S.M st.fixedpts
   /-- `workperm` is scratch: `doref` passes it to `refine` as the count array,
-  and every reader refills it first, so its contents are not related to `st`. -/
-  workperm : ∃ v, ArrayAt m .Mint32 S.bWP 0 v n
+  and every reader refills it first, so its contents are not related to `st`;
+  it holds `int`s. -/
+  workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 S.bWP 0 (fun i => .Vint (v i)) n
   firstlab : ArrayAt m .Mint32 S.bFL 0 (ints st.firstlab) n
   canonlab : ArrayAt m .Mint32 S.bCL 0 (ints st.canonlab) n
   firstcode : ArrayAt m .Mint16signed S.bFC 0 (shorts st.firstcode) (n + 2)
@@ -522,7 +523,7 @@ structure ArraysG {n : Nat} (m : mem) (S : SLoc) (gl : D.GLoc) (cl : D.CLoc) (G 
     SetRep (fun w => bv64 (aw w)) S.M st.active
   fixedpts : ∃ fw, ArrayAt m .Mint64 S.bF 0 (longs fw) S.M ∧
     SetRep (fun w => bv64 (fw w)) S.M st.fixedpts
-  workperm : ∃ v, ArrayAt m .Mint32 S.bWP 0 v n
+  workperm : ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 S.bWP 0 (fun i => .Vint (v i)) n
   firstlab : ArrayAt m .Mint32 S.bFL 0 (ints st.firstlab) n
   canonlab : ArrayAt m .Mint32 S.bCL 0 (ints st.canonlab) n
   firstcode : ArrayAt m .Mint16signed S.bFC 0 (shorts st.firstcode) (n + 2)
