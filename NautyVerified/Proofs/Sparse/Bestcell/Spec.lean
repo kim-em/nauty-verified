@@ -96,6 +96,10 @@ structure Pre {n : Nat} (m : mem) (G : Hex.SparseGraph n) (bsg : block) (sofs : 
   caller : ∀ z ∈ [bsg, bv, bd, be, bl, bp], Apart m c b z
   n0 : 0 < n
   nlt : n < 1073741824
+  /-- The arrays `bestcell_sg_core` reads are in distinct blocks, none of them `nv_sg_e0`
+  (but `e`, which a graph without edges does not read). -/
+  rdist : [bv, bd, be, bl, bp].Pairwise (· ≠ ·)
+  re0 : ∀ z ∈ [bv, bd, bl, bp], z ≠ Refine.Block.nvSgE0
 
 /-- What they leave: the four pairs, each as before or a block not valid
 before, with room for `n` entries, only `worksSet` and `nv_bcsg_arg` changed, the struct

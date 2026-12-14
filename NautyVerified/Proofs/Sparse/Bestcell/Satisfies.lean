@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Bestcell.Core
+import NautyVerified.Proofs.Sparse.Bestcell.CoreSat
 import NautyVerified.Proofs.Sparse.Prep
 import NautyVerified.Spec.Processnode
 
@@ -237,7 +237,7 @@ theorem wp_coreCall {Q : Logic.Post} {le : temp_env} {m : mem} {n : Nat} {G : He
     have := hpre.nlt; omega
   simp only [Exec.evalExpr, temps_gss, typeof, cop, sparse.fn.«nausparse:bestcell_sg».fn_return_eq,
     Isautom.free_empty, cast_li, repr_unsigned_lr hr]
-  exact hQ m' hpost
+  exact hQ m' hpost.1
 
 theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs : ptrofs)
     (bv : block) (vo : ptrofs) (bd : block) (dofs : ptrofs) (be : block) (eo : ptrofs) (bl : block)
@@ -470,6 +470,28 @@ theorem bestcell_satisfies {n : Nat} (G : Hex.SparseGraph n) (bsg : block) (sofs
             · rw [e2]; exact fun h => hA.blk k (e1 ▸ hC0 k) h.symm
             · exact fun h => hnv (h ▸ hA.valid)
           · exact hBE k
+        rdist := by
+          have r := hpre.rdist
+          have e0 := hpre.re0
+          simp only [eB]
+          split
+          · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+              forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, ne_eq] at r e0 ⊢
+            exact ⟨⟨r.1.1, e0.1, r.1.2.2.1, r.1.2.2.2⟩, ⟨e0.2.1, r.2.1.2.1, r.2.1.2.2⟩,
+              ⟨fun h => e0.2.2.1 h.symm, fun h => e0.2.2.2 h.symm⟩, r.2.2.2⟩
+          · exact r
+        rnb := fun z hz => by
+          simp only [eB] at hz
+          split at hz
+          · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+            rcases hz with rfl | rfl | rfl | rfl | rfl
+            · exact nNB _ (by simp)
+            · exact nNB _ (by simp)
+            · decide
+            · exact nNB _ (by simp)
+            · exact nNB _ (by simp)
+          · exact nNB z hz
+        wnb := hBN
         n0 := hn0
         nlt := hnlt }
     refine wp_coreCall hfields hcore ?_
