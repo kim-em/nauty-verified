@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Sparse.Refine.Wide
 import NautyVerified.Proofs.Alloc.KeepV
+import NautyVerified.Proofs.IO.ReadArith
 
 /-!
 # `refine_sg`'s stores into `nv_sg_arg`
@@ -98,7 +99,7 @@ theorem SgArgOk.access {m : mem} (h : SgArgOk m) {o : Nat} {c : memory_chunk}
 /-- A store into `nv_sg_arg` keeps `nv_sg_e0`. -/
 theorem SgArgOk.e0store {m m' : mem} {c : memory_chunk} {o : Z} {v : val} (h : SgArgOk m)
     (hst : Mem.store c m N o v = some m') : SgE0 m' :=
-  let ⟨x, hx⟩ := h.2.2; ⟨x, hx.unch (Unch.store hst rfl) (by decide)⟩
+  let ⟨x, hx⟩ := h.2.2.1; ⟨x, hx.unch (Unch.store hst rfl) (by decide)⟩
 
 /-- A store below the tail keeps `SgArgOk`. -/
 theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Nat} {v : val} (h : SgArgOk m)
@@ -110,7 +111,11 @@ theorem SgArgOk.store {m m' : mem} {c : memory_chunk} {o : Nat} {v : val} (h : S
     · exact hx
     · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
       simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega,
-    h.e0store hst⟩
+    h.e0store hst, fun p h1 h2 => by
+    rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr ?_))]
+    · exact h.2.2.2 p h1 h2
+    · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]; omega⟩
 
 /-! ## Plain bytes
 
@@ -195,11 +200,115 @@ theorem load8_of_loadbytes {m : mem} {b : block} {o : Int} {k : Nat} {ys : List 
     exact ⟨_, rfl⟩
   · simp at hl
 
-/-- A `Mint32` store of an `int` keeps `SgArgOk`. -/
+/-- Zero bytes load as `0` one at a time. -/
+theorem load8z_of_loadbytes {m : mem} {b : block} {o : Int} {k : Nat}
+    (h : Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat k) =
+      some (List.replicate k (.Byte (NautyVerified.RefineCells.natByte 0)))) :
+    ∀ j < k, Mem.load .Mint8unsigned m b (zOfInt (o + j)) = some (.Vint Lib.Integers.Int.zero) := by
+  intro j hj
+  have e1 : ZArith.BinInt.Z.of_nat k = ZArith.BinInt.Z.add (ZArith.BinInt.Z.of_nat j)
+      (ZArith.BinInt.Z.of_nat (k - j)) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat]; omega
+  rw [e1] at h
+  obtain ⟨b1, b2, -, h2, e2⟩ := Mem.loadbytes_split _ _ _ _ _ _ h (zle_of_nat _) (zle_of_nat _)
+  have e3 : ZArith.BinInt.Z.of_nat (k - j) = ZArith.BinInt.Z.add (ZArith.BinInt.Z.of_nat 1)
+      (ZArith.BinInt.Z.of_nat (k - j - 1)) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat]; omega
+  rw [e3] at h2
+  obtain ⟨c1, c2, h3, -, e4⟩ := Mem.loadbytes_split _ _ _ _ _ _ h2 (zle_of_nat _) (zle_of_nat _)
+  have hl := Mem.loadbytes_length _ _ _ _ _ h3
+  have hz : ZArith.BinInt.Z.add (zOfInt o) (ZArith.BinInt.Z.of_nat j) = zOfInt (o + j) := by
+    apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat, intOfZ_zOfInt]
+  have h3' : Mem.loadbytes m b (zOfInt (o + j)) (ZArith.BinInt.Z.of_nat 1) = some c1 := by
+    rw [← hz]; exact h3
+  rcases c1 with _ | ⟨mv, _ | ⟨_, _⟩⟩
+  · simp at hl
+  · have hmem : mv ∈ List.replicate k (memval.Byte (NautyVerified.RefineCells.natByte 0)) := by
+      rw [e2, e4]; simp
+    obtain rfl := List.eq_of_mem_replicate hmem
+    have hs1 : size_chunk .Mint8unsigned = ZArith.BinInt.Z.of_nat 1 := by
+      apply intOfZ_injective; rw [intOfZ_of_nat]; rfl
+    have hal : ZArith.BinInt.Z.divide (align_chunk .Mint8unsigned) (zOfInt (o + j)) :=
+      ⟨zOfInt (o + j), by
+        apply intOfZ_injective; simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
+        rw [show intOfZ (align_chunk .Mint8unsigned) = 1 from rfl, Int.one_mul]⟩
+    have hld := Mem.loadbytes_load .Mint8unsigned m b (zOfInt (o + j)) _
+      (by rw [hs1]; exact h3') hal
+    rw [hld]
+    rfl
+  · simp at hl
+
+/-- A byte that loads as `0` is the plain byte `0`. -/
+theorem byteNat_of_zero {y : byte}
+    (d : decode_val .Mint8unsigned [.Byte y] = .Vint Lib.Integers.Int.zero) :
+    NautyVerified.RefineCells.byteNat y = 0 := by
+  have e := NautyVerified.Proofs.RefineCells.natByte_byteNat y
+  have hl := NautyVerified.Proofs.RefineCells.byteNat_lt y
+  rw [← e] at d
+  generalize NautyVerified.RefineCells.byteNat y = k at d hl ⊢
+  have h1 := NautyVerified.Proofs.RefineCells.decode_int_le (l := [k]) (by simpa using hl)
+  simp only [decode_val, proj_bytes, List.map] at d h1
+  rw [h1] at d
+  have hle : (NautyVerified.RefineCells.le [k] : Int) = (k : Int) := by
+    simp [NautyVerified.RefineCells.le]
+  rw [hle] at d
+  have d' : Lib.Integers.Int.zero_ext (zOfInt 8) (ir (k : Int)) = Lib.Integers.Int.zero :=
+    val.Vint.inj d
+  rw [NautyVerified.Proofs.IO.Rd.zext8_ir hl] at d'
+  have := congrArg (fun x => (bv32 x).toNat) d'
+  rw [toNat_ir (by omega) (by omega)] at this
+  have z : (bv32 Lib.Integers.Int.zero).toNat = 0 := by decide
+  omega
+
+/-- Bytes that load as `0` one at a time are plain zero bytes. -/
+theorem loadbytes_of_load8z {m : mem} {b : block} : ∀ (k : Nat) (o : Int),
+    (∀ j < k, Mem.load .Mint8unsigned m b (zOfInt (o + j)) = some (.Vint Lib.Integers.Int.zero)) →
+    ∃ ys : List byte, Mem.loadbytes m b (zOfInt o) (ZArith.BinInt.Z.of_nat k) = some (ys.map .Byte) ∧
+      ys.map NautyVerified.RefineCells.byteNat = List.replicate k 0
+  | 0, o, _ => ⟨[], Mem.loadbytes_empty _ _ _ _ (by
+      simp [ZArith.BinInt.Z.of_nat, intOfZ_zOfInt]), rfl⟩
+  | k + 1, o, h => by
+    have hx := h 0 (by omega)
+    rw [show o + ((0 : Nat) : Int) = o by simp] at hx
+    obtain ⟨bs, l1, d1⟩ := Mem.load_loadbytes _ _ _ _ _ hx
+    obtain ⟨ys, l2, z2⟩ := loadbytes_of_load8z k (o + 1) fun j hj => by
+      have := h (j + 1) (by omega)
+      rw [show o + ((j + 1 : Nat) : Int) = o + 1 + j by omega] at this
+      exact this
+    have len1 : bs.length = 1 := by rw [Mem.loadbytes_length _ _ _ _ _ l1]; rfl
+    obtain ⟨y, rfl⟩ : ∃ y, bs = [.Byte y] := by
+      rcases bs with _ | ⟨mv, _ | ⟨_, _⟩⟩
+      · simp at len1
+      · cases mv with
+        | Byte y => exact ⟨y, rfl⟩
+        | Undef => simp [decode_val, proj_bytes] at d1
+        | Fragment _ _ _ => simp [decode_val, proj_bytes] at d1
+      · simp at len1
+    have hs : intOfZ (size_chunk .Mint8unsigned) = 1 := rfl
+    have e1 : ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint8unsigned) = zOfInt (o + 1) := by
+      apply intOfZ_injective; simp only [intOfZ_add, intOfZ_zOfInt, hs]
+    have l2' : Mem.loadbytes m b (ZArith.BinInt.Z.add (zOfInt o) (size_chunk .Mint8unsigned))
+        (ZArith.BinInt.Z.of_nat k) = some (ys.map .Byte) := by rw [e1]; exact l2
+    have c := Mem.loadbytes_concat _ _ _ _ _ _ _ l1 l2'
+      (by show intOfZ _ ≤ intOfZ _; rw [hs]; decide) (zle_of_nat k)
+    refine ⟨y :: ys, ?_, ?_⟩
+    · rw [show ZArith.BinInt.Z.of_nat (k + 1) =
+          ZArith.BinInt.Z.add (size_chunk .Mint8unsigned) (ZArith.BinInt.Z.of_nat k) from ?_]
+      · exact c
+      · apply intOfZ_injective; simp only [intOfZ_add, intOfZ_of_nat, hs]; omega
+    · rw [List.map_cons, z2, byteNat_of_zero d1.symm, List.replicate_succ]
+
+/-- A `Mint32` store of an `int` below `bm` keeps `SgArgOk`. -/
 theorem SgArgOk.store32 {m m' : mem} {o : Nat} {x : Lib.Integers.int} (h : SgArgOk m)
-    (hst : Mem.store .Mint32 m N (zOfInt o) (.Vint x) = some m') : SgArgOk m' := by
+    (hst : Mem.store .Mint32 m N (zOfInt o) (.Vint x) = some m') (hhi : o + 4 ≤ 480) : SgArgOk m' := by
   refine ⟨fun z hz => Mem.perm_store_1 _ _ _ _ _ _ hst _ _ _ _ (h.1 z hz), fun p h1 h2 => ?_,
-    h.e0store hst⟩
+    h.e0store hst, fun p h1 h2 => ?_⟩
+  rotate_left
+  · rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr ?_))]
+    · exact h.2.2.2 p h1 h2
+    · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, size_chunk_eq]
+      show (o : Int) + 4 ≤ p; omega
   by_cases hin : o ≤ p ∧ p < o + 4
   · have hb : Mem.loadbytes m' N (zOfInt (o : Int)) (ZArith.BinInt.Z.of_nat 4) =
         some ((encode_int 4 (Lib.Integers.Int.unsigned x)).map .Byte) :=

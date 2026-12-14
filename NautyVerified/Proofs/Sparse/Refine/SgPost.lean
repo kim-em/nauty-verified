@@ -84,8 +84,8 @@ theorem eq_of_pairwise {α β : Type} (f : α → β) : ∀ {ls : List α}, (ls.
     · rw [ey] at he; exact absurd he.symm (h.1 _ (List.mem_map_of_mem hx))
     · exact eq_of_pairwise f h.2 hx hy he
 
-/-- `nv_sg_arg`'s tail after the call: `numcells`, the stamps, plain bytes. -/
-theorem tail_after {m : mem} {a b c : Int} {stk : Nat → Int}
+/-- `nv_sg_arg`'s tail up to `bm` after the call: `numcells`, the stamps, plain bytes. -/
+theorem tail_after332 {m : mem} {a b c : Int} {stk : Nat → Int}
     (hl : Mem.loadbytes m N (Ptrofs.unsigned ofs148) (ZArith.BinInt.Z.of_nat (12 + 4 * 80)) =
       some (((Sparse.RefineSg.sBytes 4 a ++ Sparse.RefineSg.sBytes 4 b ++ Sparse.RefineSg.sBytes 4 c ++
         Sparse.RefineSg.arr 4 stk 80).map Sparse.RefineSg.natByte).map memval.Byte)) :
@@ -126,6 +126,39 @@ theorem tail_after {m : mem} {a b c : Int} {stk : Nat → Int}
   · rw [load32_of_bytes (intBytes_lt c) h3 ⟨zOfInt 39, rfl⟩, e]
   · have := hp (o - 148) (by omega)
     rwa [show (148 : Int) + ((o - 148 : Nat) : Int) = (o : Int) by omega] at this
+
+/-- `nv_sg_arg`'s tail after the call: `numcells`, the stamps, plain bytes, and `bm`'s zeros. -/
+theorem tail_after {m : mem} {a b c : Int} {stk : Nat → Int}
+    (hl : Mem.loadbytes m N (Ptrofs.unsigned ofs148) (ZArith.BinInt.Z.of_nat (12 + 4 * 80 + 8 * 64)) =
+      some (((Sparse.RefineSg.sBytes 4 a ++ Sparse.RefineSg.sBytes 4 b ++ Sparse.RefineSg.sBytes 4 c ++
+        Sparse.RefineSg.arr 4 stk 80 ++ List.replicate 512 0).map Sparse.RefineSg.natByte).map memval.Byte)) :
+    Mem.load .Mint32 m N (zOfInt 148) = some (.Vint (ir a)) ∧
+      Mem.load .Mint32 m N (zOfInt 152) = some (.Vint (ir b)) ∧
+      Mem.load .Mint32 m N (zOfInt 156) = some (.Vint (ir c)) ∧
+      (∀ o : Nat, 148 ≤ o → o < 480 → ∃ x, Mem.load .Mint8unsigned m N (zOfInt o) = some (.Vint x)) ∧
+      SgZero m := by
+  have hXl : (Sparse.RefineSg.sBytes 4 a ++ Sparse.RefineSg.sBytes 4 b ++ Sparse.RefineSg.sBytes 4 c ++
+      Sparse.RefineSg.arr 4 stk 80).length = 332 := by
+    simp [Sparse.RefineSg.sBytes, Sparse.RefineSg.leBytes, Sparse.RefineSg.arr]
+    decide
+  have hl' := hl
+  rw [unsigned_off (by decide), zofNat] at hl'
+  have h332 := loadbytes_sub hl' (s := 0) (k := 332) (by decide)
+  rw [List.drop_zero, List.map_append, List.map_append,
+    List.take_left' (by rw [List.length_map, List.length_map, hXl])] at h332
+  have hz := loadbytes_sub hl' (s := 332) (k := 512) (by decide)
+  rw [List.map_append, List.map_append,
+    List.drop_left' (by rw [List.length_map, List.length_map, hXl]),
+    List.take_of_length_le (by rw [List.length_map, List.length_map, List.length_replicate]; exact Nat.le_refl _),
+    List.map_replicate, List.map_replicate] at hz
+  have hz' : Mem.loadbytes m N (zOfInt 480) (ZArith.BinInt.Z.of_nat 512) =
+      some (List.replicate 512 (.Byte (NautyVerified.RefineCells.natByte 0))) := by
+    rw [zofNat]; exact hz
+  obtain ⟨l148, l152, l156, l8⟩ := tail_after332 (a := a) (b := b) (c := c) (stk := stk)
+    (by rw [unsigned_off (by decide), zofNat]; exact h332)
+  refine ⟨l148, l152, l156, l8, fun o h1 h2 => ?_⟩
+  have := load8z_of_loadbytes hz' (o - 480) (by omega)
+  rwa [show (480 : Int) + ((o - 480 : Nat) : Int) = (o : Int) by omega] at this
 
 /-- What the call of `refine_sg_pure` leaves, from `m` to `m'`, with the main loop's
 result `fin`: its `lab`, `ptn` and active words, the model's scratch in the first `n`
@@ -198,7 +231,7 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
   have hq' := queue_size_le hv.queue.set
   have hc1 := hm.k1.dyn.capLt
   have hc2 := hm.k2.dyn.capLt
-  obtain ⟨stk, ins, hread, hins⟩ := readAll_sg (d := d) hok hm hf hsg he he0 hcv hav hkv
+  obtain ⟨stk, ins, hread, hins, hstkl⟩ := readAll_sg (d := d) hok hm hf hsg he he0 hcv hav hkv
   obtain ⟨s', hrun, hcorr, hscr, hval, hbud⟩ := run_sg (d := d) (ev := ev) (cv := cv) (av := av)
     (kv := kv) hR stk hok hm hr hv hb hc hsat hcst hq hev hel
   obtain ⟨m'', hsem, hsame⟩ := hcert
@@ -213,7 +246,7 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
   rw [callRun_sg L t E d ins (by omega) (by omega) (by omega) (by omega) hlev (by omega) (by omega)
     (by omega), NautyVerified.Sparse.RefineSg.SB.byteNat_eq, hins] at ran
   simp only [sgIns, Sparse.RefineSg.onBytes] at ran
-  rw [decode_sg] at ran
+  rw [decode_sg (h12 := tailB_drop t S hstkl)] at ran
   simp only [sgIns] at hrun
   simp only [hrun, Option.map_some, Option.some.injEq, Prod.mk.injEq] at ran
   obtain ⟨rfl, rfl⟩ := ran
@@ -259,11 +292,17 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
   have k2l := hlb (⟨L.mb2, Ptrofs.zero, 2 * L.mc2, true, false⟩,
       (Sparse.RefineSg.arr 2 s'.vm2 L.mc2).map Sparse.RefineSg.natByte)
       (by simp [sgLocs, Sparse.RefineSg.encode, sgPar]) rfl
-  have tl := hlb (⟨N, ofs148, 12 + 4 * 80, true, false⟩,
+  have tl := hlb (⟨N, ofs148, 12 + 4 * 80 + 8 * 64, true, false⟩,
       (Sparse.RefineSg.sBytes 4 s'.numcells ++ Sparse.RefineSg.sBytes 4 s'.mv1 ++
-        Sparse.RefineSg.sBytes 4 s'.mv2 ++ Sparse.RefineSg.arr 4 s'.stk 80).map Sparse.RefineSg.natByte)
-      (by simp [sgLocs, Sparse.RefineSg.encode, sgPar]) rfl
-  obtain ⟨l148, l152, l156, l8⟩ := tail_after tl
+        Sparse.RefineSg.sBytes 4 s'.mv2 ++ Sparse.RefineSg.arr 4 s'.stk 80 ++
+        List.replicate 512 0).map Sparse.RefineSg.natByte)
+      (by
+        simp only [sgLocs, Sparse.RefineSg.encode, List.map_cons, List.map_nil, List.zip_cons_cons,
+          List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false]
+        iterate 12 right
+        simp only [List.getD_cons_succ, List.getD_cons_zero]
+        rw [tailB_drop t S hstkl]) rfl
+  obtain ⟨l148, l152, l156, l8, lz⟩ := tail_after tl
   have c4 : csize .Mint32 = 4 := rfl
   have o1 := hout ⟨L.b1, Ptrofs.zero, 4 * n, true, false⟩ (by simp [sgLocs])
   have o2 := hout ⟨L.b2, Ptrofs.zero, 4 * n, true, false⟩ (by simp [sgLocs])
@@ -333,8 +372,8 @@ theorem post_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
       simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or]
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
       all_goals exact fun e => hok.e0w _ (by simp [Loc.wblocks]) e.symm
-    obtain ⟨x0, hx0⟩ := hsg.2.2
+    obtain ⟨x0, hx0⟩ := hsg.2.2.1
     exact ⟨fun o ho => hsame.perm.2 ((Hybrid.Footprint.writeAll_perm written _ _ _ _).1 (hsg.1 o ho)), l8,
-      x0, hx0.unch hu hnot⟩
+      ⟨x0, hx0.unch hu hnot⟩, lz⟩
 
 end NautyVerified.Proofs.Sparse.Refine

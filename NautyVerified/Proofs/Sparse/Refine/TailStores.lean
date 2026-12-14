@@ -120,7 +120,7 @@ theorem wp_setFieldSAcc32 {Q : Post} {le : temp_env} {m₀ m : mem} {rest : stat
   refine wp_setFieldS hl (by omega) rfl hv hcast (hc.access (by exact hhi) hal) ?_
   intro m' hst
   simp only [seqPost, Post.after, E0_append]
-  exact hQ m' (hf.store hst rfl hd) (hc.store32 hst) (hu.trans (Unch.store hst rfl))
+  exact hQ m' (hf.store hst rfl hd) (hc.store32 hst hhi) (hu.trans (Unch.store hst rfl))
     (hk.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega)))
     (fun z h => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ (hvd z h))
 

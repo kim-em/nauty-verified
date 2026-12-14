@@ -102,7 +102,7 @@ theorem wp_tail (hP : PureOk xi) (hR : NautyVerified.Sparse.RefineSg.RunHex) {Q 
   have hc3 : SgArgOk m3 := hc2.unch hu3 (fun e => hbaN e.symm) (fun e => hbaE e.symm)
   have ht3 : Tmp le3 L t := ht.frame (ws := [id.«i»]) (fun x hx => hle3 x (by simpa using hx))
     (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; decide)
-  obtain ⟨x0, hx0⟩ := hc3.2.2
+  obtain ⟨x0, hx0⟩ := hc3.2.2.1
   have hE : ∃ ev : Nat → Lib.Integers.int,
       ArrayAt m3 .Mint32 (eLoc L.be L.eo G.neighbors.size).b
         (intOfZ (Ptrofs.unsigned (eLoc L.be L.eo G.neighbors.size).ofs)) (fun j => .Vint (ev j))

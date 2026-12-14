@@ -211,7 +211,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
   refine ⟨_, Satisfies.grow (Sparse.Targetcell.targetcell_satisfies G bg gofs gl.bv gl.vo gl.bd
     gl.dofs gl.be gl.eo bl lofs lab bp pofs ptn level tcLevel dg hint M c b),
     ⟨hargs, ⟨hg, hl, hlsm, hlon, hp, hps, hpsm, hpl, hlev, hW4, hints, hw.2.2.2.2.2.2.2,
-      hw.2.2.2.2.2.2.1.2.2, hgsep, fun z hz => ?_, hc.n0, hc.nlt,
+      hw.2.2.2.2.2.2.1.2.2.1, hgsep, fun z hz => ?_, hc.n0, hc.nlt,
       (List.pairwise_cons.1 hsep.distinct).2, fun z hz => ?_⟩,
       hh, hh0, htc⟩, ?_⟩
   · have hz' : z ∈ sparseRep.graphBlocks gl bg ++ [bl, bp] := by

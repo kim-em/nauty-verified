@@ -38,9 +38,9 @@ def scrGlobals : List block :=
    Block.work3Sz, Block.work4, Block.work4Sz, Sparse.Block.vmark1, Sparse.Block.vmark1Sz,
    Block.vmark2, Block.vmark2Sz, Block.nvSgArg, Block.nvSgE0]
 
-/-- `nv_sg_arg`'s 480 bytes are writable. -/
+/-- `nv_sg_arg`'s 992 bytes are writable. -/
 def SgPerm (m : mem) : Prop :=
-  Mem.range_perm m Block.nvSgArg (zOfInt 0) (zOfInt 480) .Cur .Writable
+  Mem.range_perm m Block.nvSgArg (zOfInt 0) (zOfInt 992) .Cur .Writable
 
 /-- The tail of `nv_sg_arg` (bytes 148 to 480: `numcells`, the stamps and `stk`) holds
 plain bytes, which `refine_sg_pure`'s footprint reads: each loads as an `unsigned char`. -/
@@ -51,17 +51,24 @@ def SgPlain (m : mem) : Prop :=
 without edges. -/
 def SgE0 (m : mem) : Prop := ∃ x, ArrayAt m .Mint32 Block.nvSgE0 0 (fun _ => .Vint x) 1
 
-/-- `nv_sg_arg` is writable and its tail plain, and `nv_sg_e0` holds an `int`. -/
-def SgArgOk (m : mem) : Prop := SgPerm m ∧ SgPlain m ∧ SgE0 m
+/-- `nv_sg_arg.bm` (bytes 480 to 992), the scratch of `refine_sg_pure`'s bitmap sort, is
+zero: each byte loads as `0`. It is zero initially, nothing else in the program stores
+there, and the footprint call writes it back unchanged. -/
+def SgZero (m : mem) : Prop :=
+  ∀ o : Nat, 480 ≤ o → o < 992 → Mem.load .Mint8unsigned m Block.nvSgArg (zOfInt o) = some (.Vint Lib.Integers.Int.zero)
+
+/-- `nv_sg_arg` is writable, its tail plain and its `bm` zero, and `nv_sg_e0` holds an `int`. -/
+def SgArgOk (m : mem) : Prop := SgPerm m ∧ SgPlain m ∧ SgE0 m ∧ SgZero m
 
 theorem SgArgOk.unch {m m' : mem} {S : block → Prop} (h : SgArgOk m) (hu : Unch m m' S)
     (hn : ¬ S Block.nvSgArg) (hn0 : ¬ S Block.nvSgE0) : SgArgOk m' :=
   ⟨fun o ho => (Keep.unch hu hn).perm o _ (h.1 o ho),
     fun o h1 h2 => let ⟨x, hx⟩ := h.2.1 o h1 h2; ⟨x, (hu.load _ _ _ hn).trans hx⟩,
-    let ⟨x, hx⟩ := h.2.2; ⟨x, hx.unch hu hn0⟩⟩
+    let ⟨x, hx⟩ := h.2.2.1; ⟨x, hx.unch hu hn0⟩,
+    fun o h1 h2 => (hu.load _ _ _ hn).trans (h.2.2.2 o h1 h2)⟩
 
 theorem SgArgOk.e0valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgE0 :=
-  let ⟨_, hx⟩ := h.2.2; Alloc.valid_of_access (hx.writable 0 (by decide))
+  let ⟨_, hx⟩ := h.2.2.1; Alloc.valid_of_access (hx.writable 0 (by decide))
 
 theorem SgArgOk.valid {m : mem} (h : SgArgOk m) : Mem.valid_block m Block.nvSgArg :=
   Mem.perm_valid_block _ _ _ _ _ (h.1 (zOfInt 0) ⟨by change intOfZ _ ≤ intOfZ _; simp only [intOfZ_zOfInt]; omega,

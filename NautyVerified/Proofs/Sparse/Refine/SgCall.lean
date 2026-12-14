@@ -102,7 +102,7 @@ def sgLocs (n : Nat) (L : Loc) (E : ELoc) : List Hybrid.Footprint.Loc :=
    ⟨L.b1, Ptrofs.zero, 4 * n, true, false⟩, ⟨L.b2, Ptrofs.zero, 4 * n, true, false⟩,
    ⟨L.b3, Ptrofs.zero, 4 * n, true, false⟩, ⟨L.b4, Ptrofs.zero, 4 * n, true, false⟩,
    ⟨L.mb1, Ptrofs.zero, 2 * L.mc1, true, false⟩, ⟨L.mb2, Ptrofs.zero, 2 * L.mc2, true, false⟩,
-   ⟨N, ofs148, 12 + 4 * 80, true, false⟩]
+   ⟨N, ofs148, 12 + 4 * 80 + 8 * 64, true, false⟩]
 
 theorem signed_lr_nat {a : Nat} (h : a < 2 ^ 63) : intOfZ (Lib.Integers.Int64.signed (lr a)) = a :=
   signed_lr' (by omega) (by omega)
@@ -141,18 +141,25 @@ theorem readAll_cons16 {m : mem} {l : Hybrid.Footprint.Loc} {ls : List Hybrid.Fo
     (by rw [hw]; exact hr) hrest, hx⟩
   rw [hl, zofNat]; exact hb
 
-/-- The struct's tail: `numcells`, the two stamps and the plain bytes of `stk`. -/
+/-- The struct's tail: `numcells`, the two stamps, the plain bytes of `stk` and `bm`'s zeros. -/
 theorem tail_bytes {m : mem} {a b c : Lib.Integers.int}
     (ha : Mem.load .Mint32 m N (zOfInt 148) = some (.Vint a))
     (hb : Mem.load .Mint32 m N (zOfInt 152) = some (.Vint b))
     (hc : Mem.load .Mint32 m N (zOfInt 156) = some (.Vint c)) (hsg : SgArgOk m) :
-    ∃ stk : List Nat, (∀ x ∈ stk, x < 256) ∧
-      Mem.loadbytes m N (zOfInt 148) (zOfInt (12 + 4 * 80 : Nat)) =
+    ∃ stk : List Nat, (∀ x ∈ stk, x < 256) ∧ stk.length = 320 ∧
+      Mem.loadbytes m N (zOfInt 148) (zOfInt (12 + 4 * 80 + 8 * 64 : Nat)) =
         some (toMem (RefineCells.leBytes 4 (bv32 a).toNat ++ RefineCells.leBytes 4 (bv32 b).toNat ++
-          RefineCells.leBytes 4 (bv32 c).toNat ++ stk)) := by
+          RefineCells.leBytes 4 (bv32 c).toNat ++ stk ++ List.replicate 512 0)) := by
   obtain ⟨ys, hys⟩ := loadbytes_of_load8 (m := m) (b := N) 320 160 fun j hj =>
     hsg.2.1 (160 + j) (by omega) (by omega) |>.imp fun x hx => by
       rw [show ((160 + j : Nat) : Int) = 160 + (j : Int) by omega] at hx; exact hx
+  obtain ⟨zs, hzs, hz0⟩ := loadbytes_of_load8z (m := m) (b := N) 512 480 fun j hj => by
+    have := hsg.2.2.2 (480 + j) (by omega) (by omega)
+    rw [show ((480 + j : Nat) : Int) = 480 + (j : Int) by omega] at this; exact this
+  have hysl : ys.length = 320 := by
+    have := Mem.loadbytes_length _ _ _ _ _ hys
+    rw [List.length_map] at this
+    rw [this]; rfl
   have h1 := bytes_of_load32 ha
   have h2 := bytes_of_load32 hb
   have h3 := bytes_of_load32 hc
@@ -162,15 +169,24 @@ theorem tail_bytes {m : mem} {a b c : Lib.Integers.int}
   have j2 := loadbytes_join (o := 148) j1 (by exact h3)
   have j3 := loadbytes_join (o := 148) j2 (l := 320) (L2 := ys.map memval.Byte)
     (by rw [zofNat] at hys; exact hys)
+  have j4 := loadbytes_join (o := 148) j3 (l := 512) (L2 := zs.map memval.Byte)
+    (by rw [zofNat] at hzs; exact hzs)
   refine ⟨ys.map RefineCells.byteNat, fun x hx => by
-    obtain ⟨y, _, rfl⟩ := List.mem_map.1 hx; exact byteNat_lt y, ?_⟩
-  rw [toMem_append, toMem_append, toMem_append, toMem_map_byteNat]
-  exact j3
+    obtain ⟨y, _, rfl⟩ := List.mem_map.1 hx; exact byteNat_lt y, by rw [List.length_map, hysl], ?_⟩
+  rw [← hz0, toMem_append, toMem_append, toMem_append, toMem_append, toMem_map_byteNat, toMem_map_byteNat]
+  exact j4
 
-/-- The struct tail's bytes: `numcells`, the two stamps, then `stk`. -/
+/-- The struct tail's bytes: `numcells`, the two stamps, then `stk`, then `bm`'s zeros. -/
 def tailB {n : Nat} (t : RefineSt n) (S : Scr) (stk : List Nat) : List Nat :=
   RefineCells.leBytes 4 (bv32 (ir t.numcells)).toNat ++ RefineCells.leBytes 4 (bv32 (ir S.st1)).toNat ++
-    RefineCells.leBytes 4 (bv32 (ir S.st2)).toNat ++ stk
+    RefineCells.leBytes 4 (bv32 (ir S.st2)).toNat ++ stk ++ List.replicate 512 0
+
+/-- Beyond `stk`, the tail is `bm`'s zeros. -/
+theorem tailB_drop {n : Nat} (t : RefineSt n) (S : Scr) {stk : List Nat} (hl : stk.length = 320) :
+    (tailB t S stk).drop 332 = List.replicate 512 0 := by
+  unfold tailB
+  rw [List.drop_left']
+  simp [RefineCells.leBytes, hl]
 
 /-- The bytes `refine_sg_pure` reads, decoded. -/
 def sgIns {n : Nat} (L : Loc) (G : Hex.SparseGraph n) (t : RefineSt n) (S : Scr) (E : ELoc)
@@ -205,7 +221,7 @@ theorem readAll_sg {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : Re
     (hav : ArrayAt m .Mint32 L.b2 0 (fun i => .Vint (av i)) n)
     (hkv : ArrayAt m .Mint32 L.b4 0 (fun i => .Vint (kv i)) n) :
     ∃ stk ins, Hybrid.Footprint.readAll m (sgLocs n L E) = some ins ∧
-      ins.map (·.map RefineCells.byteNat) = sgIns L G t S E ev cv av kv stk := by
+      ins.map (·.map RefineCells.byteNat) = sgIns L G t S E ev cv av kv stk ∧ stk.length = 320 := by
   have hn0 := hok.n0
   have hM1 := hok.M1
   have z : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := by simp
@@ -215,18 +231,19 @@ theorem readAll_sg {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : Re
   have a1 := hk1.arr
   have a2 := hk2.arr
   rw [← z] at a1 a2
-  obtain ⟨stk, hstk, htb⟩ := tail_bytes (hf (148, .Mint32, _) (by simp [callFields]; rfl))
+  obtain ⟨stk, hstk, hstkl, htb⟩ := tail_bytes (hf (148, .Mint32, _) (by simp [callFields]; rfl))
     (hf (152, .Mint32, _) (by simp [callFields]; rfl)) (hf (156, .Mint32, _) (by simp [callFields]; rfl)) hsg
   obtain ⟨x12, r12, e12⟩ := readBytes_toMem (RefineCells.leBytes 4 (bv32 (ir t.numcells)).toNat ++
       RefineCells.leBytes 4 (bv32 (ir S.st1)).toNat ++ RefineCells.leBytes 4 (bv32 (ir S.st2)).toNat ++
-      stk) (fun x hx => by
+      stk ++ List.replicate 512 0) (fun x hx => by
     simp only [List.mem_append] at hx
-    rcases hx with ((hx | hx) | hx) | hx
+    rcases hx with (((hx | hx) | hx) | hx) | hx
     · exact leBytes_lt _ _ x hx
     · exact leBytes_lt _ _ x hx
     · exact leBytes_lt _ _ x hx
-    · exact hstk x hx)
-  have R12 : Hybrid.Footprint.readAll m [⟨N, ofs148, 12 + 4 * 80, true, false⟩] = some [x12] :=
+    · exact hstk x hx
+    · rw [List.eq_of_mem_replicate hx]; decide)
+  have R12 : Hybrid.Footprint.readAll m [⟨N, ofs148, 12 + 4 * 80 + 8 * 64, true, false⟩] = some [x12] :=
     readAll_cons (by decide) (fun h' => by cases h')
       (by rw [unsigned_off (by decide), zofNat]; exact htb) r12 rfl
   obtain ⟨x11, R11, e11⟩ := readAll_cons16 (l := ⟨L.mb2, Ptrofs.zero, 2 * L.mc2, true, false⟩) rfl rfl
@@ -255,7 +272,7 @@ theorem readAll_sg {n : Nat} {m : mem} {L : Loc} {G : Hex.SparseGraph n} {t : Re
     hm.ptn hn0 R2
   obtain ⟨x0, R0, e0⟩ := readAll_cons32 (l := ⟨L.bl, L.lofs, 4 * n, true, false⟩) rfl rfl
     hm.lab hn0 R1
-  refine ⟨stk, _, R0, ?_⟩
+  refine ⟨stk, _, R0, ?_, hstkl⟩
   simp only [List.map_cons, List.map_nil, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, sgIns, tailB]
 
 /-! ## The model's run -/
@@ -300,13 +317,13 @@ theorem callRun_sg {n : Nat} (L : Loc) (t : RefineSt n) (E : ELoc) (d : Bool)
     NautyVerified.Proofs.Refine.signed_ir hq, sig_init]
 
 theorem decode_sg {n : Nat} (L : Loc) (t : RefineSt n) (E : ELoc) (d : Bool)
-    (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 : List Nat) :
+    (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 : List Nat) (h12 : a12.drop 332 = List.replicate 512 0) :
     Sparse.RefineSg.decode L.mc1 L.mc2 E.len t.longcode L.level n L.M t.queue.size
         (if d then 0 else 1) [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12] =
       some (sgPar n L E d [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12],
         sgSt t [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12]) := by
   simp only [Sparse.RefineSg.decode]
-  rw [if_pos ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩]
+  rw [if_pos ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, h12⟩]
   cases d <;> rfl
 
 open NautyVerified.RefineCells.CB (intAt_ints wordAt_words le_leBytes)
@@ -553,7 +570,7 @@ theorem pre_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
   have hMl := hok.Mlt
   have hlev := hok.levlt
   have hq' := queue_size_le hv.queue.set
-  obtain ⟨stk, ins, hread, hins⟩ := readAll_sg (d := d) hok hm hf hsg he he0 hcv hav hkv
+  obtain ⟨stk, ins, hread, hins, hstkl⟩ := readAll_sg (d := d) hok hm hf hsg he he0 hcv hav hkv
   obtain ⟨s', hrun, -⟩ := run_sg (d := d) (ev := ev) (cv := cv) (av := av) (kv := kv) hR stk hok hm hr
     hv hb hc hsat hcst hq hev hel
   have hlc : t.longcode < 2 ^ 63 := by omega
@@ -563,7 +580,7 @@ theorem pre_sg (hR : NautyVerified.Sparse.RefineSg.RunHex) {n : Nat} {L : Loc}
     rw [callRun_sg L t E d ins (by have := hm.k1.dyn.capLt; omega)
       (by have := hm.k2.dyn.capLt; omega) (by omega) hlc hlev (by omega) (by omega) (by omega), NautyVerified.Sparse.RefineSg.SB.byteNat_eq, hins]
     simp only [sgIns, Sparse.RefineSg.onBytes]
-    rw [decode_sg]
+    rw [decode_sg (h12 := tailB_drop t S hstkl)]
     simp only [sgIns] at hrun
     simp only [hrun, Option.map_some]
     exact ⟨_, _, rfl⟩
