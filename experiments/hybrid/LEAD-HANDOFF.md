@@ -34,6 +34,17 @@
   nextelement inlined; agents A1 (asm + stand-in, go/no-go), A2 (model), A3 (C + Clight Cert of a
   recorded function making recorded calls), A4-A5 (Kraken, with composition of cells_native and
   triv_native inside one executable), A6 (integration, check28).
+- **Running at handoff (fifth lead, 2026-12-14):** both report to `main` by SendMessage.
+  - A1: asm draft `experiments/hybrid/asm/refine_core.S` (commits only that file on opt/track2),
+    stand-in ELF via agent RI's ccomp kit (`.lake/t2-cl/RI/`), scratch `.lake/t2-cl/A1/`. Gate:
+    >= 1.02x cycles vs check27 dense (total or geomean) before A3/A4/A5 start. A1 also checks against
+    Abi.lean (AtCall, AtReturn, SlotApart, Realizes) that rewriting the return slot [RSP] needs no new
+    trusted definition; if it does, stop and tell main.
+  - A2: model `NautyVerified/Proofs/RefineCore/*` in worktree opt-track2-rc (branch opt/track2-rc,
+    from ca2b9aa7), compiled privately against opt-track2's oleans (`.lake/t2-cl/A2/olean`), trace
+    check, then the Hex proof. Open design point: the save area's contents in the footprint.
+  - Coordinator conditions: no new trusted definitions; only additive statement changes (an eighth
+    Track2 conjunct of the same shape).
 
 ## State (fourth lead)
 
