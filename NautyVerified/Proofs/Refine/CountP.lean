@@ -101,8 +101,7 @@ abbrev cntHeadP (a b c d : Common.AST.ident) (rest : statement) : statement :=
       rest)
 
 theorem countRest_D0 : countRest =
-    countRestG (cntHeadP (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723) (idOf 728)
-      (idOf 729) := rfl
+    countRestTG (cntHeadP (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723) := rfl
 
 /-! ## The row pointer -/
 

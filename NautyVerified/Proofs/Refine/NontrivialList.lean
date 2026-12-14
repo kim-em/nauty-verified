@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine.LinkLoop
+import NautyVerified.Proofs.Refine.CellT
 
 /-!
 # The nontrivial pass walks the list of cells
@@ -589,7 +590,7 @@ theorem wp_nontrivial : NontrivialPass xi := by
       (worksetOf n st.lab split1 split2) (SpPair L (worksetOf n st.lab split1 split2) w2 lo w split1
         split2 st.lab[split1]! st.lab[split2]!) :=
     fun hSp hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv hp1 hp2 hp3 hp4 hQ =>
-      wp_cellN (by decide) D0_sem (cntHeadP_ok (by decide)) (cntHeadP_ok (by decide)) hSp
+      wp_cellNT (by decide) D0_sem (cntHeadP_ok (by decide)) (cntHeadP_ok (by decide)) hSp
         (SpPair.ok d _ (by decide)) True.intro hf hm ht hso hb0 h12 h2n hcl1 hcl2 hbkt hwp hcv
         (fun _ => ⟨hp1, hp2, hp3, hp4⟩)
         fun le' m' aw' h1 h2 h3 h4 => hQ le' m' aw' h1 h2 h3

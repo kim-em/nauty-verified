@@ -138,7 +138,7 @@ abbrev placeLoopG (t : Common.AST.ident) : statement :=
         (.Sassign (gix dense.id.«naugraph:workperm» (tv t)) (ix dense.id.«lab» (tv dense.id.«i»)))))
     (Set.sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
-theorem placeLoop_D0 : placeLoop = placeLoopG (idOf 730) := rfl
+theorem placeLoop_D0 : placeLoop = placeLoopG (idOf 728) := rfl
 
 theorem placeLoop_D1 : Refine1.placeLoop = placeLoopG (idOf 724) := rfl
 
