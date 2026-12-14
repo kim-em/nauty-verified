@@ -7800,7 +7800,7 @@ dispatch_sparse:
 	.quad	updatecan_sg
 	.quad	refine_sg
 	.quad	refine_sg
-	.quad	cheapautom_sg
+	.quad	t3s_cheapautom
 	.quad	t3s_targetcell
 	.quad	nausparse_freedyn
 	.quad	nausparse_check
