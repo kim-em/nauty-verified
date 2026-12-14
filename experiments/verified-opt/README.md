@@ -1354,6 +1354,40 @@ The coordinator verified it, and the bench agent checked the hashes of the sourc
 
 **Host load.** CPU 71 was 0% busy before and 6% after, and the load average went from 256 to 148. Track 4's total was 3.16 s, against about 2.79 s when quiet. Carried over against frame 43: s3 1.167× (1.168×), G1 1.146× (1.148×), check29a 1.132× (1.133×), unr 1.020× (1.020×), check27a 1.001× (1.002×), blk 0.892× (0.891×).
 
+### Frame 45 (sparse): track 2 check29 and track 3 sparse iteration 5
+
+**Sparse run under load.** The load average stayed at 137–146 through a 30-minute wait (target below 60), so under the fallback the run used 32 rounds (twice 16, for 8 entrants), and user-mode cycles were recorded too. Compare entrants only within this frame. Dense is unchanged: check29's dense ELF is byte-identical to check29a's (`34daf98b…`), and its curves use [runs/frame43-dense](runs/frame43-dense).
+
+**Entrants.** The provenance is in `entrants-frame45.json`. Sparse iteration 3 and check27a were dropped. Iteration 4 and check29a stay as lighter curves.
+- **Track 2 check29 (sparse):** `42a4ad8471756f8f5847a36318b16a9f39ca9cf47d9546a0021220a2dd4d904e`. `refine_sg` sorts the hit cells with a bitmap (`part_bm`), on the static runtime, and needs BMI1/BMI2 (`tzcnt`, `shlx`). It is commit 0eddecab, with TRUST.md and SHA256SUMS at opt/track2 517d788f, which lists this hash and the unchanged dense `34daf98b…`. The ELF was copied from opt-track2-bm `.lake/t2-cl/B4/c29/`. That worktree has since been removed, and the same bytes are at opt-track2 `.lake/t2-check29/sparse-external/sparse-hybrid`. Its log is opt-track2 `.lake/t2-check29.log`:
+  - line 267759: `'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 342012: "trust check passed: 982093 constants";
+  - line 342034: EXIT 0.
+- **Track 3 sparse iteration 5:** `ddb03f2dd498a6926478eeb8fbf7b60f7014ce0e7a974f79f572ef8455c156fa`, which adds a 4-digit fast path in `t3s_nv_write`, re-proved (opt/track3 1765e31b; receipt and TRUST row 5 at 3592daf8). Its log is `~/track3-scratch/logs/check_trust_s5.log`:
+  - line 223731: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 223749: "trust check passed: 69226 constants";
+  - line 223754: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Run.** [runs/frame45-sparse](runs/frame45-sparse) has 8 entrants and 32 rounds. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 74 at a load average of 113–132.
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 5** | 2.17 s | **1.229×, 1.383×** | 1.323×, 1.459× |
+| track 3 sparse iter 4 | 2.24 s | 1.195×, 1.339× | 1.250×, 1.406× |
+| **track 2 check29** | 2.26 s | **1.165×, 1.328×** | 1.235×, 1.409× |
+| track 1 (gcc runtime) G1, static | 2.32 s | 1.146×, 1.292× | 1.215×, 1.364× |
+| track 2 check29a | 2.43 s | 1.131×, 1.235× | 1.185×, 1.287× |
+| track 1 (gcc runtime) unr, dynamic | 2.41 s | 0.994×, 1.245× | 1.172×, 1.362× |
+| track 1 (CompCert) blk | 2.92 s | 0.873×, 1.026× | 0.964×, 1.077× |
+| track 4 (proved) | 3.00 s | 1 | 1 |
+
+- **Iteration 5:** 1.028× faster than iteration 4 by geomean and 1.033× by total. It leads sparse: 1.054× and 1.042× ahead of check29, and 1.072× and 1.070× ahead of G1.
+- **Check29:** 1.030× faster than check29a by geomean and 1.075× by total. That puts track 2 ahead of G1 on sparse (1.017×, 1.027×).
+
+**Host load.** The runner's 5-second sample found CPU 85 1% busy when it picked it, but recorded it as 28% busy just before the run and 3.5% after. The load average went from 139 to 110. Track 4's total was 3.00 s, against about 2.79 s when quiet. The static carried-over entrants reproduce frame 44 to within 0.001: G1 1.146×, s4 1.195× (1.196×), check29a 1.131× (1.132×). The two dynamically linked entrants are low: unr 0.994× against 1.020×, and blk 0.873× against 0.892×. Their cycle ratios are normal (unr 1.172×, blk 0.964×), so the drop is load on process startup, not a change in the code.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
