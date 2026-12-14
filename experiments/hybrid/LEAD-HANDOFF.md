@@ -14,15 +14,36 @@
   workperm/bucket[0..n) and workset (plain bytes for the footprint), costing ~1% of the 1.049x stand-in.
   - Files: model `Proofs/BestcellCore/*`; C `Proofs/Bestcell/{Core,CoreSat,CoreFoot,CoreModel,Agree}`;
     Kraken `experiments/hybrid/Bc*.lean`; trace `bench/bc_model_test.sh`; stand-in kit `bench/bc_asm*`.
-- **check27 in progress** (sparse `bestcell_sg_core` + dense `isautom_core`):
-  - sparse: asm `asm/bestcell_sg_core.S` (stand-in 1.055x cycles), model `Proofs/Sparse/BestcellSgCore/*`,
-    Kraken `Bs*.lean` (`bs_native`, `Abi.bs_realizes`), C + footprint on branch opt/track2-sg (93d33eb0).
-    Agent SI: merge opt/track2 into opt/track2-sg, integrate, run check27a.
-  - dense: asm `asm/isautom_core.S` (stand-in 1.052x; 5 register args, no struct, `Footprint` with
-    `fields = []`), model `Proofs/IsautomCore/*`, Kraken `Ia*.lean` (`ia_native`, `Abi.ia_realizes`).
-    Agent IC: C interface + Clight + footprint on opt/track2-bc. Then integration + check27.
-  - Helper branches opt/track2-bc / opt/track2-sg (worktrees with copied .lake): when fully merged into
-    opt/track2, `git worktree remove` and `git branch -d` (coordinator's instruction; never force).
+- **check27a passed** (sparse; log and artifacts copied to `.lake/t2-check27a{,.log}`, agent SI notes in
+  `.lake/t2-cl/SI/`): sparse `bestcell_sg_core` (asm/bestcell_sg_core.S, struct nv_bcsg) is the third
+  replaced sparse routine (`Abi.bs_bridge`, BsBridge.lean; Unusedglob drops `bestcell_sg_count`, handled by
+  `dropCount` in SparseExternalPipeline). Sparse `1297f239…d7ba`; dense unchanged (`75808a14…`). Trust check
+  971603 constants. Commits (former opt/track2-sg): merge 3b546505, five-entry registry 48c0389e,
+  integration 9a6980cd, docs 0030fc9f; merged into opt/track2 at 11e4314f.
+- **Dense isautom_core: C side done, hybrid integration NOT done (next step, then the final check27).**
+  - opt/track2 is fast-forwarded to 828b64bb (= opt/track2-bc: IC's d67da8b9 merged with 11e4314f).
+    Full `lake build` green there (IC logs copied to `.lake/t2-cl/bc-IC/`, `full3.log`, `merge1.log`).
+  - C: `long isautom_core(graph*, int*, int, int, int)` in c/opt/naugraph.c, `isautom` its wrapper.
+    Recorded footprint function, 6th registry entry; Clight `isautomCore_satisfies`, `isautom_satisfies`,
+    `cert_core` (Proofs/Isautom/Core*.lean). genv_next 325 -> 326, `Block.isautomCore` = 164, many dense
+    pins moved. fixpins pitfalls: it writes sparse values into the dense half of IOBlocks, and misses the
+    WriteLink pins (the `(globalenv dense.locals)` form); fix both by hand.
+  - asm `asm/isautom_core.S` (stand-in 1.052x cycles over check25), ABI rdi g, rsi perm, edx digraph,
+    ecx m, r8d n, result rax; no struct, no writes. Model `Proofs/IsautomCore/*` (frozen, `run_isautom`).
+    Kraken `Ia{Step,Blocks,Bits,State,Loops,Spec,Native,SpecProof,Asm,Realize}.lean`: `IaAsm.ia_native`,
+    `Abi.ia_realizes … [.DI, .SI, .DX, .CX, .R8]`. IaPrograms.lean is generated (copy in
+    `.lake/t2-cl/IK/mods/`); its movsx sed needs the extra single-line rewrite
+    `s/(Operation\.movsx (/(@Operation.movsx _ Width.W32 (/`.
+  - To do (pattern of 2bac2807 dense, 9a6980cd sparse): registry case analyses in ExternalClight,
+    SameXi, SparseExternalClight (`sgRegistered`) get an isautom_core case; `replaceLeaf` in the pipeline
+    and PassCongr; `compileExternal_eq` re-check against `Build/Snapshot/Dense/IsautomCore.lean`;
+    IaPrograms generation + layout in check.sh; `Abi.ia_bridge` via `external_bridge` (check
+    `loc_arguments IsautomCore.sg = [.DI,.SI,.DX,.CX,.R8]` by rfl); seventh Track2 conjunct; link.py;
+    check.sh #audit; TRUST.md. Then check27 on top, counts vs check26 dense and track 1 blk.
+  - Worktree opt-track2-bc (branch opt/track2-bc, at 828b64bb, fully merged, has a current full build)
+    is to be removed with `git worktree remove` + `git branch -d` (coordinator's rule); its check26
+    artifacts and agent logs are copied into this worktree (`.lake/t2-check26{,.log}`, `.lake/t2-cl/bc-*`).
+    The main worktree's .lake build is stale relative to 828b64bb: rebuild before integrating.
 - Pattern per routine (about 8 agents): asm draft + stand-in measurement (gcc wrapper + asm, an
   equivalence-check ELF); model + trace check (freeze); pure model = Hex; C interface in a separate
   worktree (c_source composite, regen JSON/pins/snapshots, callee spec); Clight footprint (recorded
