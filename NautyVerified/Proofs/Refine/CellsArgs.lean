@@ -137,6 +137,16 @@ theorem eval_trivArg {le : temp_env} {m : mem} :
 def FieldsAt (m : mem) (fs : List (Nat × memory_chunk × val)) : Prop :=
   ∀ x ∈ fs, Mem.load x.2.1 m N (zOfInt x.1) = some x.2.2
 
+/-- Each `(k, chunk, v)` of `fs` loads from the struct at `(b, o)` at offset `k`. -/
+def FieldsAtB (b : block) (o : ptrofs) (m : mem) (fs : List (Nat × memory_chunk × val)) : Prop :=
+  ∀ x ∈ fs, Mem.load x.2.1 m b (zOfInt (intOfZ (Ptrofs.unsigned o) + x.1)) = some x.2.2
+
+theorem FieldsAt.toB {m : mem} {fs : List (Nat × memory_chunk × val)} (h : FieldsAt m fs) :
+    FieldsAtB N Ptrofs.zero m fs := by
+  intro x hx
+  have e : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := by decide
+  rw [e, Int.zero_add]; exact h x hx
+
 /-- Two fields share no byte. -/
 def FieldApart (o : Nat) (c : memory_chunk) (x : Nat × memory_chunk × val) : Bool :=
   x.1 + size_chunk_nat x.2.1 ≤ o || o + size_chunk_nat c ≤ x.1
@@ -161,6 +171,68 @@ theorem FieldsAt.store {m m' : mem} {fs : List (Nat × memory_chunk × val)} {o 
     · right
       show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
       simp only [intOfZ_add, intOfZ_zOfInt, e1]; omega
+
+theorem FieldsAtB.store {b : block} {o : ptrofs} {m m' : mem} {fs : List (Nat × memory_chunk × val)}
+    {k : Nat} {c : memory_chunk} {v : val} (h : FieldsAtB b o m fs)
+    (hst : Mem.store c m b (zOfInt (intOfZ (Ptrofs.unsigned o) + k)) v = some m')
+    (hlr : Val.load_result c v = v) (hd : fs.all (FieldApart k c) = true) :
+    FieldsAtB b o m' ((k, c, v) :: fs) := by
+  intro x hx
+  rcases List.mem_cons.1 hx with rfl | hx
+  · rw [Mem.load_store_same _ _ _ _ _ _ hst]; exact congrArg some hlr
+  · rw [Mem.load_store_other _ _ _ _ _ _ hst _ _ _ (.inr ?_)]
+    · exact h x hx
+    have hx' := List.all_eq_true.1 hd x hx
+    simp only [FieldApart, Bool.or_eq_true, decide_eq_true_eq] at hx'
+    have e1 : ∀ k : memory_chunk, intOfZ (size_chunk k) = (size_chunk_nat k : Int) := by
+      intro k; cases k <;> rfl
+    rcases hx' with h1 | h1
+    · left
+      show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, e1]; omega
+    · right
+      show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+      simp only [intOfZ_add, intOfZ_zOfInt, e1]; omega
+
+/-- A field inside word `i` of the struct at `(b, o)`, aligned for its chunk, is writable. -/
+theorem StructOk.access {b : block} {o : ptrofs} {w : Nat} {m : mem} (h : StructOk b o w m)
+    {i k : Nat} {c : memory_chunk} (hi : i < w)
+    (hlo : 8 * i ≤ k) (hhi : k + size_chunk_nat c ≤ 8 * i + 8)
+    (hal : (intOfZ (align_chunk c)) ∣ (k : Int)) :
+    Mem.valid_access m c b (zOfInt (intOfZ (Ptrofs.unsigned o) + k)) .Writable := by
+  have e1 : intOfZ (size_chunk c) = (size_chunk_nat c : Int) := by cases c <;> rfl
+  have hw := h i hi
+  refine ⟨fun z hz => hw.1 z ⟨?_, ?_⟩, ?_⟩
+  · have := hz.1
+    show intOfZ _ ≤ intOfZ _
+    change intOfZ _ ≤ intOfZ _ at this
+    simp only [intOfZ_zOfInt] at this ⊢; omega
+  · have := hz.2
+    show intOfZ _ < intOfZ _
+    change intOfZ _ < intOfZ _ at this
+    simp only [intOfZ_add, intOfZ_zOfInt, e1] at this ⊢
+    have : intOfZ (size_chunk .Mint64) = 8 := rfl
+    omega
+  · obtain ⟨q, hq⟩ := hw.2
+    have hq' := congrArg intOfZ hq
+    have h8 : intOfZ (align_chunk .Mint64) = 8 := rfl
+    simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul, h8] at hq'
+    have d8 : (8 : Int) ∣ intOfZ (Ptrofs.unsigned o) + (8 * i : Nat) := ⟨intOfZ q, by rw [hq', Int.mul_comm]⟩
+    have ha : intOfZ (align_chunk c) ∣ 8 := by cases c <;> decide
+    have hd : intOfZ (align_chunk c) ∣ intOfZ (Ptrofs.unsigned o) + k := by
+      have e : intOfZ (Ptrofs.unsigned o) + k =
+          (intOfZ (Ptrofs.unsigned o) + (8 * i : Nat)) - 8 * (i : Int) + k := by push_cast; omega
+      rw [e]
+      exact Int.dvd_add (Int.dvd_sub (Int.dvd_trans ha d8) (Int.dvd_trans ha (Int.dvd_mul_right _ _))) hal
+    obtain ⟨k', hk⟩ := hd
+    exact ⟨zOfInt k', by
+      apply intOfZ_injective
+      simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
+      rw [hk, Int.mul_comm]⟩
+
+theorem StructOk.store {b b' : block} {o : ptrofs} {w : Nat} {m m' : mem} {c : memory_chunk} {z : Z}
+    {v : val} (h : StructOk b o w m) (hst : Mem.store c m b' z v = some m') : StructOk b o w m' :=
+  fun i hi => Mem.store_valid_access_1 _ _ _ _ _ _ hst _ _ _ _ (h i hi)
 
 /-- A field inside word `i` of `nv_cells_arg`, aligned for its chunk, is writable. -/
 theorem CellsOk.access {m : mem} (h : CellsOk m) {i o : Nat} {c : memory_chunk} (hi : i < 14)

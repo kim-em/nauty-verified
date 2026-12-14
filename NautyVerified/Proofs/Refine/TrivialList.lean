@@ -87,26 +87,37 @@ def trivLocs (L : Loc) (n : Nat) : List Hybrid.Footprint.Loc :=
    ⟨L.bc, L.cofs, 4 * n, true, false⟩, ⟨L.ba, L.aofs, 8 * L.M, true, true⟩,
    ⟨Block.nvCellsArg, ofs72, 4, true, false⟩, ⟨L.bB, pospOfs n, 4 * n, true, false⟩]
 
-theorem mem_labL {L : Loc} {n : Nat} : (⟨L.bl, L.lofs, 4 * n, true, false⟩ : Hybrid.Footprint.Loc) ∈ trivLocs L n :=
+/-- `trivLocs` with the struct's `hint` region `lh` (`trivLocs L n` is
+`trivLocsAt ⟨Block.nvCellsArg, ofs72, 4, true, false⟩ L n`). -/
+def trivLocsAt (lh : Hybrid.Footprint.Loc) (L : Loc) (n : Nat) : List Hybrid.Footprint.Loc :=
+  [⟨L.bg, L.gofs, 8 * L.M * n, false, true⟩, ⟨L.bl, L.lofs, 4 * n, true, false⟩,
+   ⟨L.bp, L.pofs, 4 * n, true, false⟩, ⟨L.bn, L.nofs, 4, true, false⟩,
+   ⟨L.bc, L.cofs, 4 * n, true, false⟩, ⟨L.ba, L.aofs, 8 * L.M, true, true⟩,
+   lh, ⟨L.bB, pospOfs n, 4 * n, true, false⟩]
+
+theorem trivLocs_eq (L : Loc) (n : Nat) :
+    trivLocs L n = trivLocsAt ⟨Block.nvCellsArg, ofs72, 4, true, false⟩ L n := rfl
+
+theorem mem_labL {lh : Hybrid.Footprint.Loc} {L : Loc} {n : Nat} : (⟨L.bl, L.lofs, 4 * n, true, false⟩ : Hybrid.Footprint.Loc) ∈ trivLocsAt lh L n :=
   .tail _ (.head _)
-theorem mem_cntL {L : Loc} {n : Nat} : (⟨L.bc, L.cofs, 4 * n, true, false⟩ : Hybrid.Footprint.Loc) ∈ trivLocs L n :=
+theorem mem_cntL {lh : Hybrid.Footprint.Loc} {L : Loc} {n : Nat} : (⟨L.bc, L.cofs, 4 * n, true, false⟩ : Hybrid.Footprint.Loc) ∈ trivLocsAt lh L n :=
   .tail _ (.tail _ (.tail _ (.tail _ (.head _))))
 
-theorem trivLocs_sub {L : Loc} {n : Nat} {b : block} {o : ptrofs} {len : Nat} {w : Bool}
-    (hl : (⟨b, o, len, true, w⟩ : Hybrid.Footprint.Loc) ∈ trivLocs L n) :
+theorem trivLocs_sub {lh : Hybrid.Footprint.Loc} {L : Loc} {n : Nat} {b : block} {o : ptrofs} {len : Nat} {w : Bool}
+    (hl : (⟨b, o, len, true, w⟩ : Hybrid.Footprint.Loc) ∈ trivLocsAt lh L n) :
     ∀ b' z, Hybrid.Footprint.InWritten [⟨b, o, len, true, w⟩] b' z →
-      Hybrid.Footprint.InWritten (trivLocs L n) b' z :=
+      Hybrid.Footprint.InWritten (trivLocsAt lh L n) b' z :=
   Hybrid.Footprint.inWritten_sub hl (Int.le_refl _) (Int.le_refl _)
 
-theorem splitLocs_sub {L : Loc} {n : Nat} : ∀ b z, Hybrid.Footprint.InWritten (splitLocs L n) b z →
-    Hybrid.Footprint.InWritten (trivLocs L n) b z := by
+theorem splitLocs_sub {lh : Hybrid.Footprint.Loc} {L : Loc} {n : Nat} : ∀ b z, Hybrid.Footprint.InWritten (splitLocs L n) b z →
+    Hybrid.Footprint.InWritten (trivLocsAt lh L n) b z := by
   rintro b z ⟨l, hl, hw, rfl, h1, h2⟩
   simp only [splitLocs, List.mem_cons, List.mem_nil_iff, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl
-  · exact ⟨_, by simp [trivLocs], rfl, rfl, h1, h2⟩
-  · exact ⟨⟨L.bn, L.nofs, 4, true, false⟩, by simp [trivLocs], rfl, rfl, h1, by simpa using h2⟩
-  · exact ⟨_, by simp [trivLocs], rfl, rfl, h1, h2⟩
-  · exact ⟨_, by simp [trivLocs], rfl, rfl, h1, h2⟩
+  · exact ⟨_, by simp [trivLocsAt], rfl, rfl, h1, h2⟩
+  · exact ⟨⟨L.bn, L.nofs, 4, true, false⟩, by simp [trivLocsAt], rfl, rfl, h1, by simpa using h2⟩
+  · exact ⟨_, by simp [trivLocsAt], rfl, rfl, h1, h2⟩
+  · exact ⟨_, by simp [trivLocsAt], rfl, rfl, h1, h2⟩
 
 /-- `count`'s values are the model's. -/
 def CntRel (n : Nat) (v : Nat → val) (s : RefineTrivial.St) : Prop :=
@@ -253,11 +264,11 @@ theorem wp_relinkT {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat}
 /-- The pass invariant with the list: `count` holds the list for the current partition,
 valid before `p` with `prev` the last listed start, and from `p` on; `posp` holds the
 model's ends, each cell's end (`RefineCells.PospI`); `bucket`'s count part holds `lv`. -/
-def PassInvL {n : Nat} (lb le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
+def PassInvL (lh : Hybrid.Footprint.Loc) {n : Nat} (lb le : temp_env) (m0 m : mem) (L : Loc) (ctx : Ctx n)
     (st0 : RefineSt n) (v0 : Nat) (R : RefineSt n) (p : Nat) (stc : RefineSt n)
     (P : RefineTrivial.Par) (gr : Nat → BitVec 64) (sF : RefineTrivial.St)
     (lv : Nat → Lib.Integers.int) : Prop :=
-  PassInv lb le m0 m L ctx st0 v0 R p stc ∧ Hybrid.Footprint.AgreesB m0 (trivLocs L n) m ∧
+  PassInv lb le m0 m L ctx st0 v0 R p stc ∧ Hybrid.Footprint.AgreesB m0 (trivLocsAt lh L n) m ∧
   ∃ (prev : Nat) (v : Nat → val), PTree.get dense.id.prev le = some (.Vint (ir prev)) ∧
     ArrayAt m .Mint32 L.bc L.cb v n ∧ IntArr v ∧
     CellList.PassL (fun j => dec (v j)) stc.ptn L.level n prev p ∧
@@ -276,16 +287,16 @@ theorem goT_passGo {n : Nat} (level : Nat) (gRow : VSet n) (ptn0 : Array Nat) (F
   CellList.trivialGo_eq level gRow ptn0 F c st
 
 theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scratch tB)
-    (hA : tA = idOf 704) (hB : tB = idOf 703)
+    (hA : tA = idOf 704) (hB : tB = idOf 703) {lh : Hybrid.Footprint.Loc}
     {f : function} {Q : Post} {le : temp_env} {m0 m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n} {st0 : RefineSt n} {v0 : Nat} {R stc : RefineSt n}
     {lb : temp_env} {P : RefineTrivial.Par} {gr : Nat → BitVec 64} {sF : RefineTrivial.St}
     (hPN : P.n = n) (hPL : P.level = (L.level : Int)) (hgr : SetRep gr L.M ctx.g[v0]!)
     (hok : Ok n L) (hv0 : v0 < n) (hok0 : Hex.GraphIso.Nauty.StOk n L.level st0)
     {lv : Nat → Lib.Integers.int}
-    (hI : PassInvL lb le m0 m L ctx st0 v0 R 0 stc P gr sF lv)
+    (hI : PassInvL lh lb le m0 m L ctx st0 v0 R 0 stc P gr sF lv)
     (hc : PTree.get dense.id.cell1 le = some (.Vint (ir (0 : Nat))))
-    (hQ : ∀ le' m', PassInvL lb le' m0 m' L ctx st0 v0 R n R P gr sF lv →
+    (hQ : ∀ le' m', PassInvL lh lb le' m0 m' L ctx st0 v0 R n R P gr sF lv →
       Q.normal E0 empty_env le' m') :
     Wp xi ge f cellLoopTL Q empty_env le m := by
   subst hA hB
@@ -301,11 +312,11 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
   have hend0 : st0.ptn[n - 1]! ≤ L.level := by have := hok0.ptnEnd; rwa [hsz0] at this
   let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c stc, v = n - c ∧ PTree.get dense.id.cell1 le' = some (.Vint (ir c)) ∧
-      PassInvL lb le' m0 m' L ctx st0 v0 R c stc P gr sF lv
+      PassInvL lh lb le' m0 m' L ctx st0 v0 R c stc P gr sF lv
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ c nx stc, c < nx ∧ nx ≤ n ∧ v = n - c ∧
       PTree.get dense.id.next le' = some (.Vint (ir nx)) ∧
-      PassInvL lb le' m0 m' L ctx st0 v0 R nx stc P gr sF lv
+      PassInvL lh lb le' m0 m' L ctx st0 v0 R nx stc P gr sF lv
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := n - 0) ⟨rfl, rfl, 0, stc, rfl, hc, hI⟩
   · rintro v t e' le' m' ⟨rfl, rfl, c, stc, rfl, hc, hP, hag, prev, cv, hprev, hcv, hiv, hL, s, K, hcr,
       hcs, hK, hpt, ⟨pv, hpa, hpr⟩, hpI, hlv⟩
@@ -390,7 +401,7 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
         rw [CellList.trivialCell_id] at hR
         -- the state at `nx`
         have hJ : ∀ le2 m2, PassInv lb le2 m0 m2 L ctx st0 v0 R nx stc →
-            Hybrid.Footprint.AgreesB m0 (trivLocs L n) m2 →
+            Hybrid.Footprint.AgreesB m0 (trivLocsAt lh L n) m2 →
             (∃ (prev : Nat) (v : Nat → val), PTree.get dense.id.prev le2 = some (.Vint (ir prev)) ∧
               ArrayAt m2 .Mint32 L.bc L.cb v n ∧ IntArr v ∧
               CellList.PassL (fun j => dec (v j)) stc.ptn L.level n prev nx ∧
@@ -696,27 +707,29 @@ theorem wp_cellLoopTL {tA tB : Common.AST.ident} (hsA : Scratch tA) (hsB : Scrat
 
 /-! ## `refine_trivial` with the list -/
 
-/-- `a->bucket + (n + 2)`, for `a` pointing at `nv_triv_arg`. -/
-theorem eval_pospT {le : temp_env} {m : mem} {n : Nat} {b : block}
-    (ha : PTree.get dense.id.a le = some (.Vptr Block.nvCellsArg Ptrofs.zero))
-    (hB : Mem.load .Mint64 m Block.nvCellsArg (zOfInt 48) = some (.Vptr b Ptrofs.zero))
+/-- `a->bucket + (n + 2)`, for `a` pointing at a struct at `(bN, oN)`. -/
+theorem eval_pospT {le : temp_env} {m : mem} {n : Nat} {b bN : block} {oN : ptrofs}
+    (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64)
+    (ha : PTree.get dense.id.a le = some (.Vptr bN oN))
+    (hB : Mem.load .Mint64 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 48)) = some (.Vptr b Ptrofs.zero))
     (hn : PTree.get dense.id.n le = some (.Vint (ir n))) (hnl : n < 1073741824) :
     Exec.evalExpr ge empty_env le m pospT = some (.Vptr b (pospOfs n)) := by
-  rw [pospT, Exec.evalExpr, eval_afld ha fieldT_bucket (by decide) rfl hB]
+  rw [pospT, Exec.evalExpr, eval_afldAt ha (fieldT_bucketAt _ _) (k := 48) (by omega) rfl hB]
   simp only [tv, Exec.evalExpr, hn, typeof, cop, ir_add]
   have := add_ptrTo Ptrofs.zero (Cfrontend.Ctypes.sizeof ge.genv_cenv tint) (n + 2) (by omega)
   rw [show ((n : Int) + 2) = ((n + 2 : Nat) : Int) by push_cast; rfl, this]
   rfl
 
-theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
+theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post} {lh : Hybrid.Footprint.Loc}
+    {bN : block} {oN : ptrofs} (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64)
     {le0 le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : TmpB le0 le L st)
     (hi : StInv n L st) (hnc : st.numcells < n)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hx : CntList L m st) (hbk : BucketInts n L m)
-    (ha : PTree.get dense.id.a le = some (.Vptr Block.nvCellsArg Ptrofs.zero))
-    (hB : Mem.load .Mint64 m Block.nvCellsArg (zOfInt 48) = some (.Vptr L.bB Ptrofs.zero))
+    (ha : PTree.get dense.id.a le = some (.Vptr bN oN))
+    (hB : Mem.load .Mint64 m bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 48)) = some (.Vptr L.bB Ptrofs.zero))
     {P : RefineTrivial.Par} {gr : Nat → BitVec 64} {s0 sF : RefineTrivial.St}
     (hPN : P.n = n) (hPL : P.level = (L.level : Int)) (hgr : SetRep gr L.M ctx.g[st.lab[split1]!]!)
     (hcr0 : RefineTrivial.Corr L.M s0 st)
@@ -730,7 +743,7 @@ theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
       StInv n L (refineTrivial ctx L.level split1 st) →
       CntList L m' (refineTrivial ctx L.level split1 st) → BucketInts n L m' →
       Unch m m' L.writesC → Alloc.KeepA m m' →
-      Hybrid.Footprint.AgreesB m (trivLocs L n) m' →
+      Hybrid.Footprint.AgreesB m (trivLocsAt lh L n) m' →
       RefineTrivial.Corr L.M sF (refineTrivial ctx L.level split1 st) →
       (∃ v, ArrayAt m' .Mint32 L.bc L.cb v n ∧ CntRel n v sF) →
       (∃ v, ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n))) v n ∧
@@ -761,7 +774,7 @@ theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
   -- posp = a->bucket + (n + 2)
   wp_step; wp_step; wp_step
   apply wp_set_eval
-  rw [eval_pospT (by rw [temps_gso _ _ (by decide)]; exact ha) hB
+  rw [eval_pospT hfit (by rw [temps_gso _ _ (by decide)]; exact ha) hB
     (by rw [temps_gso _ _ (by decide)]; exact ht.n) (by omega)]
   wp_step; wp_step; wp_step
   apply wp_set_eval
@@ -774,7 +787,7 @@ theorem wp_trivialBodyL (f : function) {n : Nat} {Q : Post}
     rw [refineTrivial_eq_fast]; rfl
   obtain ⟨⟨cv, hcv, hiv, hL⟩, ⟨pv, hpv, -⟩, hcap⟩ := hx
   obtain ⟨⟨lv, hlv⟩, -⟩ := hbk
-  refine wp_cellLoopTL (scratch_of _ (by decide)) (scratch_of _ (by decide)) rfl rfl
+  refine wp_cellLoopTL (scratch_of _ (by decide)) (scratch_of _ (by decide)) rfl rfl (lh := lh)
     (st0 := st) (v0 := st.lab[split1]!) hPN hPL hgr hok hv0 hok0
     ⟨{  mem := ⟨aw, hm⟩
         unch := Unch.refl _ _
@@ -829,5 +842,37 @@ def trivSpec {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
     CntList L m' (refineTrivial ctx L.level split1 st) ∧ BucketInts n L m' ∧
     Mem.load .Mint32 m' N (zOfInt 72) = some (.Vint (ir (refineTrivial ctx L.level split1 st).hint)) ∧
     Unch m m' (fun z => L.writesC z ∨ z = N) ∧ Alloc.KeepA m m'
+
+/-- `trivSpec` for the struct at any block `bN` and offset `oN` (88 bytes that do not wrap,
+the first eleven words writable, `bN` apart from `refine`'s blocks): `trivSpec` is the
+instance `Block.nvCellsArg`, `Ptrofs.zero` (`trivSpec_pre_at`). -/
+def trivSpecAt (bN : block) (oN : ptrofs) {n : Nat} (L : Loc) (ctx : Ctx n) (st : RefineSt n)
+    (aw : Nat → Lib.Integers.int64) (split1 : Nat) : FunSpec where
+  pre args m := args = [.Vptr bN oN] ∧ intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64 ∧ L.Apart bN ∧
+    FieldsAtB bN oN m (trivFields L st split1) ∧ StructOk bN oN 11 m ∧
+    Ok n L ∧ Mem m L ctx st aw ∧ StInv n L st ∧ st.numcells < n ∧ split1 < n ∧
+    CntList L m st ∧ BucketInts n L m
+  post _ m t v m' := t = E0 ∧
+    v = .Vlong (lr (refineTrivial ctx L.level split1 st).longcode) ∧
+    (∃ aw', Mem m' L ctx (refineTrivial ctx L.level split1 st) aw') ∧
+    StInv n L (refineTrivial ctx L.level split1 st) ∧
+    CntList L m' (refineTrivial ctx L.level split1 st) ∧ BucketInts n L m' ∧
+    Mem.load .Mint32 m' bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 72)) =
+      some (.Vint (ir (refineTrivial ctx L.level split1 st).hint)) ∧
+    Unch m m' (fun z => L.writesC z ∨ z = bN) ∧ Alloc.KeepA m m'
+
+theorem trivSpec_pre_at {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {aw : Nat → Lib.Integers.int64} {split1 : Nat} {args : List val} {m : mem}
+    (h : (trivSpec L ctx st aw split1).pre args m) : (trivSpecAt N Ptrofs.zero L ctx st aw split1).pre args m :=
+  ⟨h.1, by decide, h.2.2.2.1.apartN, h.2.1.toB, h.2.2.1.structOk.mono (by decide), h.2.2.2⟩
+
+theorem trivSpec_post_at {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {aw : Nat → Lib.Integers.int64} {split1 : Nat} {args : List val} {m : mem} {t : trace} {v : val}
+    {m' : mem} (h : (trivSpecAt N Ptrofs.zero L ctx st aw split1).post args m t v m') :
+    (trivSpec L ctx st aw split1).post args m t v m' := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  have e : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := by decide
+  rw [e, Int.zero_add] at h7
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 end NautyVerified.Proofs.Refine

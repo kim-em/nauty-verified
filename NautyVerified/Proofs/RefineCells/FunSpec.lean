@@ -44,9 +44,29 @@ def Pre (args : List val) (m : mem) : Prop :=
     spec.run ((args ++ ptrs).map view) ins = some (res, outs) ∧
     RegionsOk m locs
 
+/-- `Pre` for a struct at any offset `o` of its block whose 112 bytes do not wrap. -/
+def PreAt (args : List val) (m : mem) : Prop :=
+  ∃ b o ptrs locs ins res outs,
+    args = [.Vptr b o] ∧ intOfZ (Ptrofs.unsigned o) + 112 < 2 ^ 64 ∧
+    loadFields m args spec.fields = some ptrs ∧
+    locate (args ++ ptrs) (spec.regions ((args ++ ptrs).map view)) = some locs ∧
+    (b :: (locs.take 9).map Loc.b).Pairwise (· ≠ ·) ∧
+    readAll m locs = some ins ∧
+    spec.run ((args ++ ptrs).map view) ins = some (res, outs) ∧
+    RegionsOk m locs
+
+theorem pre_at {args : List val} {m : mem} (h : Pre args m) : PreAt args m := by
+  obtain ⟨b, ptrs, locs, ins, res, outs, h1, h2⟩ := h
+  exact ⟨b, Ptrofs.zero, ptrs, locs, ins, res, outs, h1, by decide, h2⟩
+
 /-- `refine_cells`'s specification in the global environment `ge`. -/
 def funSpec (ge : genv) : FunSpec where
   pre := Pre
   post args m t v m' := t = E0 ∧ Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m'
+
+/-- `funSpec` for a struct at any offset (`PreAt`). -/
+def funSpecAt (ge : genv) : FunSpec where
+  pre := PreAt
+  post := (funSpec ge).post
 
 end NautyVerified.RefineCells
