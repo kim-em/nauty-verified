@@ -209,9 +209,40 @@ theorem trivPar_eq (n : Nat) (L : Loc) (split1 : Nat) :
       RefineCore.cutW ((parOf n L).m * (parOf n L).n) (parOf n L).g⟩ := by
   simp only [trivPar, parOf, cutW_wordAt]
 
+/-- The decoded entry state of `refine_trivial` is the cut contents of a model state `s` held
+at the call. -/
+theorem trivSt_eq {n : Nat} {L : Loc} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
+    {s : RefineCore.St} (hc : RefineCore.Corr L.M s st)
+    (hact : ∀ k < L.M, s.active k = bv64 (aw k)) :
+    trivSt L st aw (fun i => ir (s.count i)) (fun i => ir (s.posp i)) =
+      ⟨RefineCore.cutI n s.lab, RefineCore.cutI n s.ptn, RefineCore.cutI n s.count,
+       RefineCore.cutW L.M s.active, RefineCore.wrap32 s.numcells, RefineCore.wrap32 s.hint,
+       s.longcode, RefineCore.cutI n s.posp⟩ := by
+  simp only [trivSt, intAt_ints_ir, intAt_ints1_ir, intAt_leBytes_ir]
+  rw [show wordAt (words (fun i => bv64 (aw i)) L.M) = RefineCore.cutW L.M (fun i => bv64 (aw i)) from
+    funext (RefineCore.wordAt_words _ _)]
+  rw [RefineTrivial.St.mk.injEq]
+  exact ⟨cutI_congr fun i hi => by rw [hc.lab i hi], cutI_congr fun i hi => by rw [hc.ptn i hi],
+    rfl, cutW_congr fun k hk => (hact k hk).symm, by rw [hc.numcells], by rw [hc.hint],
+    hc.longcode.symm, rfl⟩
+
 /-- `RefineCore.trivial` on a model state `s` held at the call (`refine`'s state `st` with its
 active words `aw`, `count` holding `s.count`, `posp` holding `s.posp`) is the callee's model run
-`t` on the decoded entry state, cut. -/
+on the decoded entry state, cut. -/
+theorem trivial_run {n : Nat} {L : Loc} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
+    {split1 : Nat} {s : RefineCore.St} (hc : RefineCore.Corr L.M s st)
+    (hact : ∀ k < L.M, s.active k = bv64 (aw k)) :
+    RefineCore.trivial (parOf n L) split1 s =
+      (RefineTrivial.run (trivPar n L split1)
+        (trivSt L st aw (fun i => ir (s.count i)) (fun i => ir (s.posp i)))).map fun t =>
+      { s with lab := RefineCore.cutI n t.lab, ptn := RefineCore.cutI n t.ptn,
+               count := RefineCore.cutI n t.count, active := RefineCore.cutW L.M t.active,
+               numcells := RefineCore.wrap32 t.numcells, hint := RefineCore.wrap32 t.hint,
+               longcode := t.longcode, posp := RefineCore.cutI n t.posp } := by
+  rw [trivPar_eq, trivSt_eq hc hact]
+  simp only [RefineCore.trivial, parOf]
+  cases RefineTrivial.run _ _ <;> rfl
+
 theorem trivial_eq {n : Nat} {L : Loc} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
     {split1 : Nat} {s : RefineCore.St} (hc : RefineCore.Corr L.M s st)
     (hact : ∀ k < L.M, s.active k = bv64 (aw k)) {t : St}
@@ -222,19 +253,6 @@ theorem trivial_eq {n : Nat} {L : Loc} {st : RefineSt n} {aw : Nat → Lib.Integ
                count := RefineCore.cutI n t.count, active := RefineCore.cutW L.M t.active,
                numcells := RefineCore.wrap32 t.numcells, hint := RefineCore.wrap32 t.hint,
                longcode := t.longcode, posp := RefineCore.cutI n t.posp } := by
-  have hS : trivSt L st aw (fun i => ir (s.count i)) (fun i => ir (s.posp i)) =
-      ⟨RefineCore.cutI n s.lab, RefineCore.cutI n s.ptn, RefineCore.cutI n s.count,
-       RefineCore.cutW L.M s.active, RefineCore.wrap32 s.numcells, RefineCore.wrap32 s.hint,
-       s.longcode, RefineCore.cutI n s.posp⟩ := by
-    simp only [trivSt, intAt_ints_ir, intAt_ints1_ir, intAt_leBytes_ir]
-    rw [show wordAt (words (fun i => bv64 (aw i)) L.M) = RefineCore.cutW L.M (fun i => bv64 (aw i)) from
-      funext (RefineCore.wordAt_words _ _)]
-    rw [RefineTrivial.St.mk.injEq]
-    refine ⟨cutI_congr fun i hi => by rw [hc.lab i hi], cutI_congr fun i hi => by rw [hc.ptn i hi],
-      rfl, cutW_congr fun k hk => (hact k hk).symm, by rw [hc.numcells], by rw [hc.hint],
-      hc.longcode.symm, rfl⟩
-  rw [trivPar_eq, hS] at hrun
-  simp only [RefineCore.trivial, parOf] at hrun ⊢
-  rw [hrun]
+  rw [trivial_run hc hact, hrun]; rfl
 
 end NautyVerified.Proofs.Refine

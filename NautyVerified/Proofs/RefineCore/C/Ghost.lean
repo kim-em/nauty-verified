@@ -103,4 +103,94 @@ theorem glob_of {n : Nat} {L : Loc} {ctx : Ctx n} {m : mem} {st : RefineSt n}
       rw [Nat.mul_add, Nat.mul_one] at h1
       rw [Nat.mul_comm v L.M, NautyVerified.Proofs.RefineCells.wordAt_words (by omega)]⟩
 
+/-! ## The trivial pass -/
+
+theorem blk_ne {n : Nat} {L : Loc} (hok : Ok n L) (i j : Nat) (hij : i < j) (hj : j < 20) :
+    L.blocks[i]'(by simp [Loc.blocks]; omega) ≠ L.blocks[j]'(by simp [Loc.blocks]; omega) :=
+  pw_ne hok.distinct i j hij (by simp [Loc.blocks]; omega)
+
+/-- `refine_trivial`'s regions miss `bucket`'s `int`s, `workperm` and `workset`. -/
+theorem trivLocs_outB {n : Nat} {L : Loc} {bN : block} {oN : ptrofs} (hok : Ok n L) (hA : L.Apart bN)
+    (z : Z) (hz : intOfZ z < 4 * ((n + 2 : Nat) : Int)) :
+    ¬ Hybrid.Footprint.InWritten (trivLocsAt (hintLoc bN oN) L n) L.bB z := by
+  rintro ⟨l, hl, -, hb, h1, -⟩
+  simp only [trivLocsAt, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact blk_ne hok 0 9 (by decide) (by decide) hb
+  · exact blk_ne hok 1 9 (by decide) (by decide) hb
+  · exact blk_ne hok 2 9 (by decide) (by decide) hb
+  · exact blk_ne hok 3 9 (by decide) (by decide) hb
+  · exact blk_ne hok 4 9 (by decide) (by decide) hb
+  · exact blk_ne hok 5 9 (by decide) (by decide) hb
+  · exact hA 9 (by decide) hb.symm
+  · simp only at h1
+    rw [pospOfs_base (by have := hok.nlt; omega)] at h1
+    omega
+
+theorem trivLocs_outW {n : Nat} {L : Loc} {bN : block} {oN : ptrofs} (hok : Ok n L) (hA : L.Apart bN)
+    (z : Z) : ¬ Hybrid.Footprint.InWritten (trivLocsAt (hintLoc bN oN) L n) L.bW z := by
+  rintro ⟨l, hl, -, hb, -, -⟩
+  simp only [trivLocsAt, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact blk_ne hok 0 7 (by decide) (by decide) hb
+  · exact blk_ne hok 1 7 (by decide) (by decide) hb
+  · exact blk_ne hok 2 7 (by decide) (by decide) hb
+  · exact blk_ne hok 3 7 (by decide) (by decide) hb
+  · exact blk_ne hok 4 7 (by decide) (by decide) hb
+  · exact blk_ne hok 5 7 (by decide) (by decide) hb
+  · exact hA 7 (by decide) hb.symm
+  · exact blk_ne hok 7 9 (by decide) (by decide) hb.symm
+
+theorem trivLocs_outS {n : Nat} {L : Loc} {bN : block} {oN : ptrofs} (hok : Ok n L) (hA : L.Apart bN)
+    (z : Z) : ¬ Hybrid.Footprint.InWritten (trivLocsAt (hintLoc bN oN) L n) L.bS z := by
+  rintro ⟨l, hl, -, hb, -, -⟩
+  simp only [trivLocsAt, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact blk_ne hok 0 8 (by decide) (by decide) hb
+  · exact blk_ne hok 1 8 (by decide) (by decide) hb
+  · exact blk_ne hok 2 8 (by decide) (by decide) hb
+  · exact blk_ne hok 3 8 (by decide) (by decide) hb
+  · exact blk_ne hok 4 8 (by decide) (by decide) hb
+  · exact blk_ne hok 5 8 (by decide) (by decide) hb
+  · exact hA 8 (by decide) hb.symm
+  · exact blk_ne hok 8 9 (by decide) (by decide) hb.symm
+
+/-- The trivial pass on the ghost: a certified call of `refine_trivial` on memory holding the
+model state `s` leaves memory holding the model's next state `RefineCore.trivial`, which holds
+HexGraphIso's `refineTrivial`. -/
+theorem ghost_trivial {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
+    {aw : Nat → Lib.Integers.int64} {split1 : Nat} {m m' : mem} {v : val} {sg : Senv.t}
+    {bN : block} {oN : ptrofs} {s : RefineCore.St}
+    (hfit : intOfZ (Ptrofs.unsigned oN) + 88 < 2 ^ 64) (hok : Ok n L) (hA : L.Apart bN)
+    (hm : Mem m L ctx st aw) (hsp : split1 < n) (hnc : st.numcells < n)
+    (hcode : st.longcode < 32768) (hC : StructOk bN oN 11 m)
+    (hf : FieldsAtB bN oN m (trivFields L st split1))
+    (hg : Ghost n L s st m) (hi : RefineCore.Inv (parOf n L) L.level s st)
+    (hcert : RefineTrivial.Cert sg [.Vptr bN oN] m v m')
+    (hag : Hybrid.Footprint.Agrees m (trivLocsAt (hintLoc bN oN) L n) m') :
+    ∃ s', RefineCore.trivial (parOf n L) split1 s = some s' ∧
+      RefineCore.Inv (parOf n L) L.level s' (refineTrivial ctx L.level split1 st) ∧
+      Ghost n L s' (refineTrivial ctx L.level split1 st) m' ∧
+      Mem.load .Mint32 m' bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 72)) = some (.Vint (ir s'.hint)) ∧
+      v = .Vlong (lr s'.longcode) := by
+  obtain ⟨s', hs', hi'⟩ := RefineCore.trivial_sim (glob_of hok hm) hi hnc hsp hcode
+  have hact := hg.act_eq hm
+  rw [trivial_run hg.corr hact] at hs'
+  cases hrun : RefineTrivial.run (trivPar n L split1)
+      (trivSt L st aw (fun i => ir (s.count i)) (fun i => ir (s.posp i))) with
+  | none => rw [hrun] at hs'; cases hs'
+  | some t =>
+  rw [hrun] at hs'
+  obtain rfl := (Option.some.inj hs').symm
+  obtain ⟨hv, -, -, -, cnt', act', posp', hh⟩ :=
+    triv_out hfit hok hm hsp hcode hC hf hg.cnt hg.posp hrun hcert
+  refine ⟨_, trivial_eq hg.corr hact hrun, hi', ⟨hi'.corr, ?_, ?_, ?_, ?_, ?_, ?_⟩, by rw [hh, ir_wrap32], hv⟩
+  · exact act'.congr fun k hk => by simp only [RefineCore.cutW, ite_eq_left hk]
+  · exact cnt'.congr fun i hi => by simp only [RefineCore.cutI, ite_eq_left hi, ir_wrap32]
+  · exact hg.bkt.agrees hag rfl fun z _ h2 => trivLocs_outB hok hA z (by
+      have : csize Mint32 = 4 := rfl; rw [this] at h2; omega)
+  · exact hg.wp.agrees hag rfl fun z _ _ => trivLocs_outW hok hA z
+  · exact posp'.congr fun i hi => by simp only [RefineCore.cutI, ite_eq_left hi, ir_wrap32]
+  · exact hg.ws.agrees hag rfl fun z _ _ => trivLocs_outS hok hA z
+
 end NautyVerified.Proofs.Refine
