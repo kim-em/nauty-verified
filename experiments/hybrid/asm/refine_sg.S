@@ -263,17 +263,21 @@ refine_sg_pure:
     vmovq %xmm7, %rcx
     {disp32} jmp .Lntinc
 
-    /* Knuth's shellsort of hcl[0..ebp-1]: eax h, ecx i, edx j, esi v */
+    /* Sort the hit cells hcl[0..ebp-1]: the bitmap sort .Lbm for 8 or more of them, else
+       Knuth's shellsort: eax h, ecx i, edx j, esi v */
 .Lsort:
     cmpl $1, %ebp
     {disp32} jle .Lsorted
+    cmpl $8, %ebp
+    jge .Lbm
+.Lshell:
     movl $1, %eax
 .Lhup:
-    {disp32} leaq 3(%rax,%rax,2), %rcx           /* h < hitcells/3  iff  3h + 3 <= hitcells (64-bit: no wrap) */
+    leaq 3(%rax,%rax,2), %rcx           /* h < hitcells/3  iff  3h + 3 <= hitcells (64-bit: no wrap) */
     cmpq %rbp, %rcx
     {disp32} jg .Lhpass
-    {disp32} leal 1(%rax,%rax,2), %eax
-    {disp32} jmp .Lhup
+    leal 1(%rax,%rax,2), %eax
+    jmp .Lhup
 .Lhpass:
     movl %eax, %ecx
     cmpl %ebp, %ecx
@@ -893,5 +897,66 @@ refine_sg_pure:
     vmovq %xmm4, %r14
     vmovq %xmm5, %r15
     ret
+
+    /* Bitmap sort of hcl[0..ebp-1], 8 <= ebp, distinct values (cell starts) in [0, n).
+       lo = min >> 6, hi = max >> 6; if hi - lo > 63, the shellsort. Otherwise value x is
+       bit (x - 64 lo) & 63 of word a->bm[(x - 64 lo) >> 6] (struct offset 480, words
+       0..hi-lo), and the words are read in order, each zeroed as it is read.
+       min and max: eax min, ecx max, edx i, esi hcl[i] */
+.Lbm:
+    {disp32} movl (%r12), %eax
+    movl %eax, %ecx
+    movl $1, %edx
+.Lbmm:
+    {disp32} movl (%r12,%rdx,4), %esi
+    cmpl %esi, %eax
+    cmovg %esi, %eax
+    cmpl %esi, %ecx
+    cmovl %esi, %ecx
+    incl %edx
+    cmpl %ebp, %edx
+    jl .Lbmm
+    shrl $6, %eax                       /* lo */
+    shrl $6, %ecx
+    subl %eax, %ecx                     /* hi - lo */
+    cmpl $63, %ecx
+    ja .Lshell
+    shll $6, %eax                       /* base = 64 lo */
+    /* set: edx i, esi x - base, ebx its word, r13 its bit */
+    xorl %edx, %edx
+.Lbset:
+    movl (%r12,%rdx,4), %esi
+    subl %eax, %esi
+    movl %esi, %ebx
+    shrl $6, %ebx
+    movl $1, %r13d
+    shlxq %rsi, %r13, %r13
+    orq %r13, 480(%rdi,%rbx,8)
+    incl %edx
+    cmpl %ebp, %edx
+    jl .Lbset
+    /* extract: edx word k, rax base + 64 k, esi output index, r13 the word, ebx a value */
+    xorl %edx, %edx
+    xorl %esi, %esi
+.Lbw:
+    movq 480(%rdi,%rdx,8), %r13
+    testq %r13, %r13
+    je .Lbwn
+    movq $0, 480(%rdi,%rdx,8)
+.Lbb:
+    tzcntq %r13, %rbx
+    addl %eax, %ebx
+    movl %ebx, (%r12,%rsi,4)
+    incl %esi
+    leaq -1(%r13), %rbx
+    andq %rbx, %r13
+    jne .Lbb
+.Lbwn:
+    addq $64, %rax
+    incl %edx
+    cmpl %ecx, %edx
+    jle .Lbw
+    jmp .Lsorted
+
 .size refine_sg_pure, .-refine_sg_pure
 .section .note.GNU-stack,"",@progbits
