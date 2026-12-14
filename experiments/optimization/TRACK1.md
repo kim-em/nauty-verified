@@ -2473,9 +2473,14 @@ coordinator ruled.
 - The shim `c/harness/io_stdio.c` and its volatile-buffer assumption, unchanged from the
   CompCert build.
 - CompCert's memory model:
-  - Allocation never fails. In the gcc build a failed `malloc` reaches nauty's
-    `alloc_error`, which prints a message and exits with status 2. That run is outside the
-    theorem, like the shim's other nonzero exits.
+  - Allocation never fails. In the dynamic (glibc) gcc build, what a failed `malloc` does
+    is unspecified. The harness does not check its `malloc` results, because CompCert's
+    malloc cannot fail, so a NULL there may crash. Only nauty's own DYNALLOC allocations
+    reach `alloc_error`, which exits 2. In the static build (G1, the primary entrant), every
+    allocation failure exits with status 2 in `nv_rt.c`'s malloc, which never returns NULL.
+    Either way that run is outside the theorem, which covers only runs that end with status
+    0. (Corrected at G1. The earlier text said that every failed `malloc` reaches
+    `alloc_error`.)
   - The stack is unbounded. The gcc binary runs under the process stack limit (`ulimit -s`;
     the default 8 MiB suffices for every benchmark input).
 
@@ -2511,7 +2516,10 @@ CompCert4Lean's assembly printer, `align_functions.py` and `libcompcert.a`.
 >   SimplExpr's. `scripts/lint_order.py` finds no expression where it could matter, apart from
 >   one reviewed pattern.
 > - libc's `malloc`, `free`, `memcpy`, `memset`, `read` and `write`, and the process stack
->   limit. A failed `malloc` ends the program with status 2, outside the theorem.
+>   limit. CompCert's malloc cannot fail, so the harness does not check for NULL, and a
+>   failed glibc `malloc` has unspecified effects (it may crash). In the static ELFs (the
+>   primary build, below), every allocation failure exits with status 2, outside the
+>   theorem.
 
 ### The CompCert backend chain, frozen at blk (Option A, approved by the coordinator)
 
@@ -2853,6 +2861,10 @@ and the receipt lists every symbol involved.
 ### Proposed wording for docs/trust.md (for the coordinator)
 
 > ### The static gcc ELFs (track 1, G1)
+>
+>
+> These static ELFs are track 1's primary build. The dynamic ones are still built and
+> checked.
 >
 > `scripts/build_gcc.py` also links the same gcc objects statically, without libc
 > (`-static -nostdlib -no-pie`), against `c/harness/start.S` and `c/harness/nv_rt.c`. For
