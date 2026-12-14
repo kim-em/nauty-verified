@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Refine.Satisfies
+import NautyVerified.Proofs.RefineCore.C.Spec
 
 /-!
 # `refine` as a function pointer
@@ -41,9 +41,17 @@ def RefineFn (xi : ExternalCalls) (M : Nat) (vf : val) : Prop :=
       (numcells : Nat) (aw : Nat → Lib.Integers.int64),
       Satisfies xi ge fd (refineSpec L ctx lab ptn active numcells aw)
 
-theorem refineFn_refine {xi : ExternalCalls} (hT : TrivialPass xi) (hN : NontrivialPass xi)
+/-- `refine` (now the wrapper around the recorded `refine_core`) meets `refineSpec` on every
+location: the statement of `refine_satisfies_of`, to be proved in `Refine/Wrapper.lean` from
+`RefineCoreSat xi` (`RefineCore/C/Spec.lean`). -/
+def RefineSat (xi : ExternalCalls) : Prop :=
+  ∀ {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active : VSet n) (numcells : Nat)
+    (aw : Nat → Lib.Integers.int64),
+    Satisfies xi ge (.Internal dense.fn.refine) (refineSpec L ctx lab ptn active numcells aw)
+
+theorem refineFn_refine {xi : ExternalCalls} (hR : RefineSat xi)
     (M : Nat) : RefineFn xi M (.Vptr Block.refine Ptrofs.zero) :=
   ⟨_, by simp [Genv.find_funct, funct_refine], rfl,
-    fun L _ ctx lab ptn active numcells aw => refine_satisfies_of hT hN L ctx lab ptn active numcells aw⟩
+    fun L _ ctx lab ptn active numcells aw => hR L ctx lab ptn active numcells aw⟩
 
 end NautyVerified.Proofs.Refine
