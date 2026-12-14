@@ -20,7 +20,7 @@ open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Cfrontend.Ctypes
 open NautyVerified.Source
 open NautyVerified.Proofs.Set (sk pv bit1 isElement1 addElement1 delElement1)
 open NautyVerified.Proofs.Alloc (dynalloc1)
-open NautyVerified.Proofs.Refine (tv pi ix gix mash scanEnd byteAt byte0 popcount)
+open NautyVerified.Proofs.Refine (tv pi ix gix mash scanEnd byteAt byte0 popcount swapLoopT)
 
 abbrev guard : statement :=
   (.Ssequence
@@ -63,32 +63,17 @@ abbrev guard : statement :=
         (.Sset (idOf 707) (ci 0 tint))))
     (.Sifthenelse (tv (idOf 707)) .Sskip .Sbreak))
 
-abbrev swapLoop : statement :=
-  (.Sloop
-    (.Ssequence
-      (sk (.Sifthenelse (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«c2») tint) .Sskip .Sbreak))
-      (.Ssequence
-        (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
-        (sk
-          (.Sifthenelse
-            (isElement1 dense.id.«gptr» dense.id.«naugraph:bit» (tv dense.id.«labc1»))
-            (sk (.Sset dense.id.«c1» (.Ebinop .Oadd (tv dense.id.«c1») (ci 1 tint) tint)))
-            (.Ssequence
-              (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c1»)) (ix dense.id.«lab» (tv dense.id.«c2»))))
-              (.Ssequence
-                (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c2»)) (tv dense.id.«labc1»)))
-                (sk (.Sset dense.id.«c2» (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint)))))))))
-    .Sskip)
+abbrev swapLoop : statement := swapLoopT (idOf 713) (idOf 714)
 
 abbrev trivSplit : statement :=
   (.Ssequence
     (sk
       (.Sifthenelse
         (.Ebinop .Oge (tv dense.id.«c2») (tv dense.id.«cell1») tint)
-        (sk (.Sset (idOf 714) (.Ecast (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«cell2») tint) tbool)))
-        (.Sset (idOf 714) (ci 0 tint))))
+        (sk (.Sset (idOf 716) (.Ecast (.Ebinop .Ole (tv dense.id.«c1») (tv dense.id.«cell2») tint) tbool)))
+        (.Sset (idOf 716) (ci 0 tint))))
     (.Sifthenelse
-      (tv (idOf 714))
+      (tv (idOf 716))
       (.Ssequence
         (sk (.Sassign (ix dense.id.«ptn» (tv dense.id.«c2»)) (tv dense.id.«level»)))
         (.Ssequence
@@ -102,10 +87,10 @@ abbrev trivSplit : statement :=
               (sk
                 (.Sifthenelse
                   (isElement1 dense.id.«active» dense.id.«naugraph:bit» (tv dense.id.«cell1»))
-                  (.Sset (idOf 713) (ci 1 tint))
+                  (.Sset (idOf 715) (ci 1 tint))
                   (sk
                     (.Sset
-                      (idOf 713)
+                      (idOf 715)
                       (.Ecast
                         (.Ebinop .Oge
                           (.Ebinop .Osub (tv dense.id.«c2») (tv dense.id.«cell1») tint)
@@ -113,7 +98,7 @@ abbrev trivSplit : statement :=
                           tint)
                         tbool)))))
               (.Sifthenelse
-                (tv (idOf 713))
+                (tv (idOf 715))
                 (.Ssequence
                   (addElement1 dense.id.«active» dense.id.«naugraph:bit» (tv dense.id.«c1»))
                   (sk
@@ -140,7 +125,9 @@ abbrev cellLoopT : statement :=
           (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«cell1») (tv dense.id.«cell2») tint) .Scontinue .Sskip))
           (.Ssequence
             (sk (.Sset dense.id.«c1» (tv dense.id.«cell1»)))
-            (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»))) (.Ssequence swapLoop trivSplit))))))
+            (.Ssequence (sk (.Sset dense.id.«c2» (tv dense.id.«cell2»)))
+              (.Ssequence (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»))))
+                (.Ssequence swapLoop trivSplit)))))))
     (sk (.Sset dense.id.«cell1» (.Ebinop .Oadd (tv dense.id.«cell2») (ci 1 tint) tint))))
 
 abbrev trivial : statement :=
@@ -158,15 +145,15 @@ abbrev countRest : statement :=
     (.Ssequence
       (.Ssequence
         (.Ssequence
-          (sk (.Sset (idOf 718) (.Ecast (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint) tint)))
-          (.Sset dense.id.«i» (tv (idOf 718))))
-        (.Sifthenelse (.Ebinop .Ole (tv (idOf 718)) (tv dense.id.«cell2») tint) .Sskip .Sbreak))
+          (sk (.Sset (idOf 720) (.Ecast (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint) tint)))
+          (.Sset dense.id.«i» (tv (idOf 720))))
+        (.Sifthenelse (.Ebinop .Ole (tv (idOf 720)) (tv dense.id.«cell2») tint) .Sskip .Sbreak))
       (.Ssequence
         (.Ssequence
           (.Ssequence
             (sk
               (.Sset
-                (idOf 719)
+                (idOf 721)
                 (.Ecast
                   (.Ebinop .Oand
                     (.Etempvar dense.id.«workset0» tulong)
@@ -175,9 +162,9 @@ abbrev countRest : statement :=
                       tulong)
                     tulong)
                   tulong)))
-            (.Sset dense.id.«x» (.Etempvar (idOf 719) tulong)))
+            (.Sset dense.id.«x» (.Etempvar (idOf 721) tulong)))
           (.Sifthenelse
-            (.Ebinop .One (.Etempvar (idOf 719) tulong) (ci 0 tint) tint)
+            (.Ebinop .One (.Etempvar (idOf 721) tulong) (ci 0 tint) tint)
             (sk (.Sset dense.id.«cnt» (popcount)))
             (sk (.Sset dense.id.«cnt» (ci 0 tint)))))
         (.Ssequence
@@ -187,9 +174,9 @@ abbrev countRest : statement :=
               (.Ssequence
                 (.Ssequence
                   (sk
-                    (.Sset (idOf 720) (.Ecast (.Ebinop .Osub (tv dense.id.«bmin») (ci 1 tint) tint) tint)))
-                  (.Sset dense.id.«bmin» (tv (idOf 720))))
-                (.Sassign (gix dense.id.«naugraph:bucket» (tv (idOf 720))) (ci 0 tint))))
+                    (.Sset (idOf 722) (.Ecast (.Ebinop .Osub (tv dense.id.«bmin») (ci 1 tint) tint) tint)))
+                  (.Sset dense.id.«bmin» (tv (idOf 722))))
+                (.Sassign (gix dense.id.«naugraph:bucket» (tv (idOf 722))) (ci 0 tint))))
             .Sskip)
           (.Ssequence
             (.Sloop
@@ -199,10 +186,10 @@ abbrev countRest : statement :=
                   (.Ssequence
                     (sk
                       (.Sset
-                        (idOf 721)
+                        (idOf 723)
                         (.Ecast (.Ebinop .Oadd (tv dense.id.«bmax») (ci 1 tint) tint) tint)))
-                    (.Sset dense.id.«bmax» (tv (idOf 721))))
-                  (.Sassign (gix dense.id.«naugraph:bucket» (tv (idOf 721))) (ci 0 tint))))
+                    (.Sset dense.id.«bmax» (tv (idOf 723))))
+                  (.Sassign (gix dense.id.«naugraph:bucket» (tv (idOf 723))) (ci 0 tint))))
               .Sskip)
             (.Ssequence
               (sk
@@ -277,11 +264,11 @@ abbrev placeLoop : statement :=
       (sk (.Sifthenelse (.Ebinop .Ole (tv dense.id.«i») (tv dense.id.«cell2») tint) .Sskip .Sbreak))
       (.Ssequence
         (.Ssequence
-          (sk (.Sset (idOf 722) (gix dense.id.«naugraph:bucket» (ix dense.id.«count» (tv dense.id.«i»)))))
+          (sk (.Sset (idOf 724) (gix dense.id.«naugraph:bucket» (ix dense.id.«count» (tv dense.id.«i»)))))
           (.Sassign
             (gix dense.id.«naugraph:bucket» (ix dense.id.«count» (tv dense.id.«i»)))
-            (.Ebinop .Oadd (tv (idOf 722)) (ci 1 tint) tint)))
-        (.Sassign (gix dense.id.«naugraph:workperm» (tv (idOf 722))) (ix dense.id.«lab» (tv dense.id.«i»)))))
+            (.Ebinop .Oadd (tv (idOf 724)) (ci 1 tint) tint)))
+        (.Sassign (gix dense.id.«naugraph:workperm» (tv (idOf 724))) (ix dense.id.«lab» (tv dense.id.«i»)))))
     (sk (.Sset dense.id.«i» (.Ebinop .Oadd (tv dense.id.«i») (ci 1 tint) tint))))
 
 abbrev copyLoop : statement :=
@@ -324,7 +311,7 @@ abbrev cellN : statement :=
         (.Ssequence
           (sk
             (.Sset
-              (idOf 715)
+              (idOf 717)
               (.Ecast
                 (.Ebinop .Oand
                   (.Etempvar dense.id.«workset0» tulong)
@@ -333,9 +320,9 @@ abbrev cellN : statement :=
                     tulong)
                   tulong)
                 tulong)))
-          (.Sset dense.id.«x» (.Etempvar (idOf 715) tulong)))
+          (.Sset dense.id.«x» (.Etempvar (idOf 717) tulong)))
         (.Sifthenelse
-          (.Ebinop .One (.Etempvar (idOf 715) tulong) (ci 0 tint) tint)
+          (.Ebinop .One (.Etempvar (idOf 717) tulong) (ci 0 tint) tint)
           (sk (.Sset dense.id.«cnt» (popcount)))
           (sk (.Sset dense.id.«cnt» (ci 0 tint)))))
       (.Ssequence
@@ -343,11 +330,11 @@ abbrev cellN : statement :=
           (.Ssequence
             (.Ssequence
               (.Ssequence
-                (sk (.Sset (idOf 716) (.Ecast (tv dense.id.«cnt») tint)))
-                (.Sset dense.id.«bmax» (tv (idOf 716))))
-              (.Sset (idOf 717) (.Ecast (tv (idOf 716)) tint)))
-            (.Sset dense.id.«bmin» (tv (idOf 717))))
-          (.Sassign (ix dense.id.«count» (tv dense.id.«i»)) (tv (idOf 717))))
+                (sk (.Sset (idOf 718) (.Ecast (tv dense.id.«cnt») tint)))
+                (.Sset dense.id.«bmax» (tv (idOf 718))))
+              (.Sset (idOf 719) (.Ecast (tv (idOf 718)) tint)))
+            (.Sset dense.id.«bmin» (tv (idOf 719))))
+          (.Sassign (ix dense.id.«count» (tv dense.id.«i»)) (tv (idOf 719))))
         (.Ssequence
           (sk (.Sassign (gix dense.id.«naugraph:bucket» (tv dense.id.«cnt»)) (ci 1 tint)))
           (.Ssequence countRest splitN)))))

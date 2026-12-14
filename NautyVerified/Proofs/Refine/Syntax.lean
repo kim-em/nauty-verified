@@ -35,6 +35,42 @@ abbrev pi (x : Common.AST.ident) : expr := .Etempvar x (tptr tint)
 abbrev ix (p : Common.AST.ident) (a : expr) : expr :=
   .Ederef (.Ebinop .Oadd (pi p) a (tptr tint)) tint
 
+/-- `(long)(s[SETWD(a)] << SETBT(a)) < 0`: `ISELEMENT(s, a)` with the bit shifted to the sign. -/
+abbrev inRowE (s : Common.AST.ident) (a : expr) : expr :=
+  .Ebinop .Olt (.Ecast (.Ebinop .Oshl (setWord s a) (.Ebinop .Oand a (ci 63 tint) tint) tulong) tlong)
+    (ci 0 tint) tint
+
+/-- The trivial-splitter partition loop
+`for (;;) { if (inRow(gptr, labc1)) { if (++c1 > c2) break; labc1 = lab[c1]; }
+else { i = lab[c2]; lab[c1] = i; lab[c2] = labc1; labc1 = i; if (--c2 < c1) break; } }`,
+with SimplExpr's temporaries `t1` (for `++c1`) and `t2` (for `--c2`). -/
+abbrev swapLoopT (t1 t2 : Common.AST.ident) : statement :=
+  .Sloop
+    (.Ssequence (sk .Sskip)
+      (sk
+        (.Sifthenelse (inRowE dense.id.«gptr» (tv dense.id.«labc1»))
+          (.Ssequence
+            (.Ssequence
+              (.Ssequence
+                (sk (.Sset t1 (.Ecast (.Ebinop .Oadd (tv dense.id.«c1») (ci 1 tint) tint) tint)))
+                (.Sset dense.id.«c1» (tv t1)))
+              (.Sifthenelse (.Ebinop .Ogt (tv t1) (tv dense.id.«c2») tint) .Sbreak .Sskip))
+            (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«c1»)))))
+          (.Ssequence
+            (sk (.Sset dense.id.«i» (ix dense.id.«lab» (tv dense.id.«c2»))))
+            (.Ssequence
+              (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c1»)) (tv dense.id.«i»)))
+              (.Ssequence
+                (sk (.Sassign (ix dense.id.«lab» (tv dense.id.«c2»)) (tv dense.id.«labc1»)))
+                (.Ssequence
+                  (sk (.Sset dense.id.«labc1» (tv dense.id.«i»)))
+                  (.Ssequence
+                    (.Ssequence
+                      (sk (.Sset t2 (.Ecast (.Ebinop .Osub (tv dense.id.«c2») (ci 1 tint) tint) tint)))
+                      (.Sset dense.id.«c2» (tv t2)))
+                    (.Sifthenelse (.Ebinop .Olt (tv t2) (tv dense.id.«c1») tint) .Sbreak .Sskip)))))))))
+    .Sskip
+
 /-- `p[a]` for an `int *` global `p`. -/
 abbrev gix (p : Common.AST.ident) (a : expr) : expr :=
   .Ederef (.Ebinop .Oadd (.Evar p (tptr tint)) a (tptr tint)) tint
