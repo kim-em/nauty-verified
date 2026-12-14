@@ -5,14 +5,20 @@ a concrete image.
 Usage: python3 -I gen_dense.py ELF OUTDIR [--regions FILE] [--decodercheck PATH] [--groups N]
                                 [--name NAME]
 
-The chunks are the regions of `--regions` (lines `lo hi` in hex, tiling .text; default: computed
-from `nm` and `objdump` as `decoder-check/gen_chunks.py` does). The expected directives of each
-chunk are the decoder's own output, printed by `decodercheck --print`. Everything here is
-untrusted: a wrong piece, chunk or expected term makes a theorem fail, never makes one false.
+The decode regions are those of `--regions` (lines `lo hi` in hex, tiling .text; default:
+computed from `nm` and `objdump` as `decoder-check/gen_chunks.py` does: one per symbol, except
+that the symbols a jcc crosses are merged). The expected directives of each region are the
+decoder's own output, printed by `decodercheck --print`. The chunks (proof pieces) are the regions
+cut at every symbol start: one chunk per symbol, numbered in address order, a label at a cut in
+the later chunk. A region of one chunk is that chunk; a merged region `regionNNN` (NNN its first
+chunk) has its own bytes and decoding theorem, its expected list being its chunks' lists appended.
+A chunk that uses a label of another chunk is open: it gets no `_closed` and no `_eventually`.
+Everything here is untrusted: a wrong piece, chunk or expected term makes a theorem fail, never
+makes one false.
 
 Output (all in namespace `Track4.Dense`, module prefix `Track4.Dense`):
   PiecesNN.lean  the file bytes outside the code segment, a few pieces per file
-  CodeNN.lean    the chunks of group NN: bytes, expected directives, decoding theorem, and the
+  CodeNN.lean    the regions of group NN: bytes, expected directives, decoding theorem, and the
                  per-chunk checks (lengths, `SizeOk`, closed, labels in range)
   File.lean      the other pieces of the file, `denseElf` and its length
   Program.lean   `denseSplits`, `denseDecoded`, `denseProg`, `denseSizes`, `denseImage`, and the
@@ -26,7 +32,9 @@ Output (all in namespace `Track4.Dense`, module prefix `Track4.Dense`):
 opens `Track4.Dense` for the generic lemmas of `Track4.Dense.Basic` and `Track4.Dense.Layout`
 (which it imports, not copies), and renames every identifier `dense…` to `sparse…` (`sparseElf`,
 `sparse_load`, …). The hand-written `Transfer.lean` must exist in the same namespace, with the
-same lemma names under the new prefix.
+same lemma names under the new prefix. When some chunk is open, `Whole.lean` has no
+`…Progs_closed` and `Chunks.lean` passes each closed chunk's `_closed` to `…_eventually`
+(`Sparse/Transfer.lean` takes it, defaulting to `sparseProgs_closed`).
 """
 import hashlib, os, re, struct, subprocess, sys, bisect
 
@@ -333,7 +341,7 @@ namespace Track4.Dense
 
 set_option maxRecDepth 100000
 """
-other = [p for p in pieces if not p[2].startswith("chunk")]
+other = [p for p in pieces if p[0] not in region_at]
 piece_files = []
 for fi in range(0, len(other), 3):
     po = f"""import Track4.Dense.Basic
