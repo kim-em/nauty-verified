@@ -15,6 +15,7 @@ import NautyVerified.Build.DenseAllocation.NvReadInts
 import NautyVerified.Build.DenseAllocation.Refine
 import NautyVerified.Build.DenseAllocation.Refine1
 import NautyVerified.Build.DenseAllocation.RefineCells
+import NautyVerified.Build.DenseAllocation.RefineCore
 import NautyVerified.Build.DenseAllocation.RefineTrivial
 import NautyVerified.Build.DenseAllocation.Shared
 import NautyVerified.Build.DenseAllocation.Targetcell
