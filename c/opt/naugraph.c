@@ -310,7 +310,6 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                 }
 
                 count[i] = bmin = bmax = cnt;
-                bucket[cnt] = 1;
                 while (++i <= cell2)
                 {
                     cnt = 0;
@@ -330,9 +329,8 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                                 do { x &= x - 1; ++cnt; } while (x != 0);
                     }
 
-                    while (bmin > cnt) bucket[--bmin] = 0;
-                    while (bmax < cnt) bucket[++bmax] = 0;
-                    ++bucket[cnt];
+                    if (cnt < bmin) bmin = cnt;
+                    if (cnt > bmax) bmax = cnt;
                     count[i] = cnt;
                 }
                 if (bmin == bmax)
@@ -340,6 +338,8 @@ refine(graph *g, int *lab, int *ptn, int level, int *numcells,
                     longcode = MASH(longcode,bmin+cell1);
                     continue;
                 }
+                for (i = bmin; i <= bmax; ++i) bucket[i] = 0;
+                for (i = cell1; i <= cell2; ++i) ++bucket[count[i]];
                 c1 = cell1;
                 maxcell = -1;
                 for (i = bmin; i <= bmax; ++i)

@@ -2181,3 +2181,43 @@ def popcount_loop_source(original, base=None):
 
 CANDIDATES["popc"] = popcount_loop_source
 candidate_source = popcount_loop_source
+
+
+def bucket_tally(text):
+    """refine's nontrivial pass: the per-member loop keeps only bmin and bmax (in registers)
+    and stores count[i]; the bucket tally (zero bucket[bmin..bmax], then ++bucket[count[i]])
+    runs after it, and only for a cell that splits (bmin != bmax). The old loop's
+    `++bucket[cnt]` was a store-to-load chain through memory on every member."""
+    i = text.index("\nrefine(graph *g")
+    j = text.index("\nrefine_trivial(graph *g", i)
+    body = text[i:j]
+    old1 = ("                count[i] = bmin = bmax = cnt;\n                bucket[cnt] = 1;\n"
+            "                while (++i <= cell2)")
+    new1 = "                count[i] = bmin = bmax = cnt;\n                while (++i <= cell2)"
+    old2 = ("                    while (bmin > cnt) bucket[--bmin] = 0;\n"
+            "                    while (bmax < cnt) bucket[++bmax] = 0;\n"
+            "                    ++bucket[cnt];\n                    count[i] = cnt;\n                }\n"
+            "                if (bmin == bmax)\n                {\n"
+            "                    longcode = MASH(longcode,bmin+cell1);\n                    continue;\n"
+            "                }\n")
+    new2 = ("                    if (cnt < bmin) bmin = cnt;\n"
+            "                    if (cnt > bmax) bmax = cnt;\n"
+            "                    count[i] = cnt;\n                }\n"
+            "                if (bmin == bmax)\n                {\n"
+            "                    longcode = MASH(longcode,bmin+cell1);\n                    continue;\n"
+            "                }\n"
+            "                for (i = bmin; i <= bmax; ++i) bucket[i] = 0;\n"
+            "                for (i = cell1; i <= cell2; ++i) ++bucket[count[i]];\n")
+    if body.count(old1) != 1 or body.count(old2) != 1:
+        raise ValueError("bucket_tally: unexpected refine cell loop")
+    body = body.replace(old1, new1).replace(old2, new2)
+    return text[:i] + body + text[j:]
+
+
+def bucket_tally_source(original, base=None):
+    """popc, with refine's bucket tally after the count loop (gcc runtime)."""
+    return bucket_tally((base or popcount_loop_source)(original))
+
+
+CANDIDATES["tly"] = bucket_tally_source
+candidate_source = bucket_tally_source
