@@ -322,4 +322,51 @@ theorem wp_refArgs {f : function} {Q : Post} {le : temp_env} {m : mem} {rest : s
     (((((((((((hk1.trans hk2).trans hk3).trans hk4).trans hk5).trans hk6).trans hk7).trans hk8).trans
       hk9).trans hk10).trans hk11).trans hk12)
 
+/-! ## The call -/
+
+/-- `*code = refine_core(&nv_ref_arg);`: the one use of `refineCoreSpec`. -/
+theorem wp_coreCallR (hC : RefineCoreSat xi) {Q : Post} {le : temp_env} {m : mem} {bR : block}
+    {n : Nat} {L : Loc} {ctx : Ctx n} {lab ptn : Array Nat} {active : VSet n} {numcells : Nat}
+    {aw : Nat → Lib.Integers.int64} {kv : Nat → val}
+    (hcode : PTree.get dense.id.«code» le = some (.Vptr L.bk L.kofs))
+    (hpre : CorePre m L bR ctx lab ptn active numcells aw)
+    (hk : ArrayAt m .Mint32 L.bk L.kb kv 1) (hkw : ¬ (L.writes L.bk ∨ L.bk = bR))
+    (hQ : ∀ m' m'', (refineCoreSpec L bR ctx lab ptn active numcells aw).post [.Vptr bR Ptrofs.zero] m
+        E0 (.Vint (ir (refine ctx L.level lab ptn active numcells).longcode)) m' →
+      ArrayAt m'' .Mint32 L.bk L.kb
+        (fun _ => .Vint (ir (refine ctx L.level lab ptn active numcells).longcode)) 1 →
+      Unch m' m'' (· = L.bk) → Alloc.KeepA m' m'' →
+      Q.normal E0 (rEnv bR)
+        (PTree.set (idOf 709) (.Vint (ir (refine ctx L.level lab ptn active numcells).longcode)) le) m'') :
+    Wp xi ge dense.fn.refine coreCall Q (rEnv bR) le m := by
+  wp_step; wp_step; wp_step
+  refine wp_call (vf := .Vptr Block.refineCore Ptrofs.zero) (targs := [tptr refTy])
+    (tres := tint) (cc := cc_default) _ (refineCoreSpec L bR ctx lab ptn active numcells aw)
+    (hC L bR ctx lab ptn active numcells aw) rfl ?_ ?_ ?_ rfl ⟨rfl, hpre⟩ ?_
+  · have : PTree.get dense.id.refine_core (rEnv bR) = none := (PTree.gso _ _ (by decide)).trans rfl
+    simp only [Exec.evalExpr, Exec.lvalOfVar, this, find_refineCore, Exec.derefLoc,
+      Cfrontend.Ctypes.access_mode]
+  · simp only [Exec.evalExprlist, Exec.evalExpr, lval_refArg, typeof]
+    rfl
+  · simp [Genv.find_funct, funct_refineCore]
+  rintro t v m' hpost
+  have hp2 := hpost
+  obtain ⟨rfl, rfl, -, hu, -⟩ := hp2
+  simp only [set_opttemp, seqPost, Post.after, E0_append]
+  have hk' := hk.unch hu hkw
+  obtain ⟨m'', hst, harr', -⟩ := store_array hk' (show 0 < 1 by decide)
+    (.Vint (ir (refine ctx L.level lab ptn active numcells).longcode)) rfl
+  have hcode' : PTree.get dense.id.code (PTree.set (idOf 709)
+      (.Vint (ir (refine ctx L.level lab ptn active numcells).longcode)) le) =
+      some (.Vptr L.bk L.kofs) := by rw [temps_gso _ _ (by decide)]; exact hcode
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hcode', temps_gss, typeof, cop, Exec.assignLoc,
+    Cfrontend.Ctypes.access_mode, Mem.storev]
+  rw [show Ptrofs.unsigned L.kofs = elemOfs .Mint32 L.kb 0 by
+    unfold elemOfs
+    rw [show csize .Mint32 * ((0 : Nat) : Int) = 0 by simp, Int.add_zero, Loc.kb, zOfInt_intOfZ]]
+  simp only [hst]
+  exact hQ m' m'' hpost (harr'.congr fun i hi => by simp [upd, show i = 0 by omega]) (Unch.store hst rfl)
+    (Alloc.KeepA.storeArr hk' hst)
+
 end NautyVerified.Proofs.Refine
