@@ -3,6 +3,7 @@ import NautyVerified.Proofs.Refine.NontrivialN
 import NautyVerified.Proofs.Refine.ActiveCopy
 import NautyVerified.Proofs.Set.Global
 import NautyVerified.Proofs.Bestcell.Agree
+import NautyVerified.Proofs.RefineCore.C.Plain
 
 /-!
 # Byte-level frames for `refine_core`'s own stores
@@ -530,5 +531,137 @@ theorem wp_fillWSA {f : function} {Q : Post} {le : temp_env} {m m₀ : mem}
     refine ⟨len - (k + 1), by omega, by simp, rfl, k + 1, w, by omega, rfl, ?_, hwk, hrk, hu, hkp, hgA,
       fun z hz => by rw [temps_gso _ _ hz, ho z hz]⟩
     rw [temps_gss]; push_cast; rw [Int.add_assoc]
+
+/-- A Mint64 store of a `long` just above plain bytes extends them. -/
+theorem plainAt_storeNext {m m' : mem} {b : block} {ofs : ptrofs} {k : Nat}
+    {x : Lib.Integers.int64} (hp : PlainAt m b (Ptrofs.unsigned ofs) (8 * k))
+    (hst : Mem.store .Mint64 m b (elemOfs .Mint64 (intOfZ (Ptrofs.unsigned ofs)) k) (.Vlong x) =
+      some m') :
+    PlainAt m' b (Ptrofs.unsigned ofs) (8 * (k + 1)) := by
+  obtain ⟨ys, hys⟩ := hp
+  have he : elemOfs .Mint64 (intOfZ (Ptrofs.unsigned ofs)) k =
+      ZArith.BinInt.Z.add (Ptrofs.unsigned ofs) (ZArith.BinInt.Z.of_nat (8 * k)) := by
+    apply intOfZ_injective
+    simp only [elemOfs, intOfZ_zOfInt, intOfZ_add, intOfZ_of_nat]
+    rw [show csize .Mint64 = 8 from rfl]; push_cast; omega
+  rw [he] at hst
+  have h1 : Mem.loadbytes m' b (Ptrofs.unsigned ofs) (ZArith.BinInt.Z.of_nat (8 * k)) =
+      some (ys.map memval.Byte) := by
+    rw [Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr (.inl ?_)))]
+    · exact hys
+    · show intOfZ _ ≤ intOfZ _
+      simp only [intOfZ_add]; exact Int.le_refl _
+  have h2 := Mem.loadbytes_store_same _ _ _ _ _ _ hst
+  rw [encode_long] at h2
+  refine ⟨ys ++ encode_int 8 (Int64.unsigned x), ?_⟩
+  rw [zofNat_8k, List.map_append]
+  exact Mem.loadbytes_concat _ _ _ _ _ _ _ h1 h2
+    (by show intOfZ _ ≤ intOfZ _; simp only [intOfZ_of_nat]; exact Int.natCast_nonneg _)
+    (by decide)
+
+/-- `workset[i] = workset[i];` through the pointer global, for a word holding a `long`. -/
+theorem wp_selfStoreW {f : function} {Q : Post} {le : temp_env} {m : mem} {b : block}
+    {ws : Nat → Lib.Integers.int64} {n c : Nat}
+    (harr : ArrayAt m .Mint64 b (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs ws) n)
+    (hn : n < 2147483648)
+    (hp : Mem.load .Mint64 m Block.naugraphWorkset (zOfInt 0) = some (.Vptr b Ptrofs.zero))
+    (hc : c < n) (hi : PTree.get dense.id.«i» le = some (.Vint (ir c)))
+    (hQ : ∀ m', Mem.store .Mint64 m b (elemOfs .Mint64 (intOfZ (Ptrofs.unsigned Ptrofs.zero)) c)
+      (.Vlong (ws c)) = some m' → Q.normal E0 empty_env le m') :
+    Wp xi ge f (.Sassign (wix (tv dense.id.«i»)) (wix (tv dense.id.«i»))) Q empty_env le m := by
+  obtain ⟨m', hst, -, -⟩ := store_array harr hc (.Vlong (ws c)) rfl
+  have hl := load_array harr hc (addr_long_at Ptrofs.zero harr hc hn)
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, Exec.lvalOfVar,
+    show PTree.get dense.id.«naugraph:workset» (empty_env : env) = none from rfl,
+    find_naugraphWorkset, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Mptr_eq,
+    show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hp, hi, typeof, cop, Exec.assignLoc]
+  rw [show Mem.load .Mint64 m b _ = _ from hl]
+  simp only [longs]
+  show match Mem.store .Mint64 m b (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 empty_env le m' | none => False
+  rw [addr_long_at Ptrofs.zero harr hc hn, hst]
+  exact hQ m' hst
+
+/-- `for (i = 0; i < M; ++i) { active[i] = active[i]; workset[i] = workset[i]; }` keeps both
+sets' values, leaves their `8 * M` bytes plain, and stays inside regions `ls` covers. -/
+theorem wp_copyLoopCA {f : function} {Q : Post} {le : temp_env} {m m₀ : mem}
+    {ls : List Hybrid.Footprint.Loc} {ba bS : block}
+    {ofs : ptrofs} {aw ws : Nat → Lib.Integers.int64} {M : Nat}
+    (harr : ArrayAt m .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs aw) M)
+    (hsarr : ArrayAt m .Mint64 bS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs ws) M)
+    (hM : M < 2147483648) (hp : PTree.get dense.id.«active» le = some (.Vptr ba ofs))
+    (hm : PTree.get dense.id.«m» le = some (.Vint (ir M)))
+    (hwsp : Mem.load .Mint64 m Block.naugraphWorkset (zOfInt 0) = some (.Vptr bS Ptrofs.zero))
+    (haS : ba ≠ bS) (hga : Block.naugraphWorkset ≠ ba) (hgS : Block.naugraphWorkset ≠ bS)
+    (hag : AgreesB m₀ ls m)
+    (hca : Covers ls ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * M))
+    (hcS : Covers ls bS 0 (8 * M))
+    (hQ : ∀ le' m', (∀ x, x ≠ dense.id.«i» → PTree.get x le' = PTree.get x le) →
+      ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs aw) M →
+      ArrayAt m' .Mint64 bS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs ws) M →
+      PlainAt m' ba (Ptrofs.unsigned ofs) (8 * M) →
+      PlainAt m' bS (Ptrofs.unsigned Ptrofs.zero) (8 * M) →
+      Unch m m' (fun z => z = ba ∨ z = bS) → Alloc.KeepA m m' → AgreesB m₀ ls m' →
+      Q.normal E0 empty_env le' m') :
+    Wp xi ge f copyLoopC Q empty_env le m := by
+  let A (k : Nat) (le' : temp_env) (m' : mem) : Prop :=
+    (∀ x, x ≠ dense.id.«i» → PTree.get x le' = PTree.get x le) ∧
+    ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs aw) M ∧
+    ArrayAt m' .Mint64 bS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs ws) M ∧
+    PlainAt m' ba (Ptrofs.unsigned ofs) (8 * k) ∧
+    PlainAt m' bS (Ptrofs.unsigned Ptrofs.zero) (8 * k) ∧
+    Unch m m' (fun z => z = ba ∨ z = bS) ∧ Alloc.KeepA m m' ∧ AgreesB m₀ ls m'
+  have hS0 : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := rfl
+  have keepArr : ∀ {mm mm' : mem} {b : block} {base : Int} {w : Nat → Lib.Integers.int64} {c : Nat},
+      ArrayAt mm .Mint64 b base (longs w) M → c < M →
+      Mem.store .Mint64 mm b (elemOfs .Mint64 base c) (.Vlong (w c)) = some mm' →
+      ArrayAt mm' .Mint64 b base (longs w) M := by
+    intro mm mm' b base w c ha hc hst
+    obtain ⟨m3, hst3, harr3, -⟩ := store_array ha hc (.Vlong (w c)) rfl
+    rw [hst] at hst3
+    cases hst3
+    refine ArrayAt.congr harr3 ?_
+    intro j _
+    by_cases e : j = c
+    · subst e; simp [upd_same, longs]
+    · simp [upd_ne _ _ e]
+  refine wp_forLoop dense.id.«i» dense.id.«m» _ M hM
+    (fun k le' m' => k ≤ M ∧ PTree.get dense.id.«i» le' = some (.Vint (ir k)) ∧ A k le' m')
+    (fun k le' m' => k < M ∧ PTree.get dense.id.«i» le' = some (.Vint (ir k)) ∧ A (k + 1) le' m')
+    ?_ ?_ ?_ ?_ ?_
+  · rintro k le' m' ⟨hk, hi, ho, -⟩
+    exact ⟨hk, hi, by rw [ho _ (by decide)]; exact hm⟩
+  · exact ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx, harr, hsarr,
+      ⟨[], Mem.loadbytes_empty _ _ _ _ (by decide)⟩, ⟨[], Mem.loadbytes_empty _ _ _ _ (by decide)⟩,
+      Unch.refl _ _, Alloc.KeepA.refl _, hag⟩
+  · rintro k le' m' hk ⟨-, hi, ho, ha, hs, hpa, hps, hu, hka, hg⟩
+    have hp' : PTree.get dense.id.«active» le' = some (.Vptr ba ofs) := by
+      rw [ho _ (by decide)]; exact hp
+    wp_step; wp_step; wp_step
+    refine wp_selfStore ha hM hp' hk hi ?_
+    intro m2 hst
+    have hu2 : Unch m' m2 (· = ba) := Unch.store hst rfl
+    have hwsp2 : Mem.load .Mint64 m2 Block.naugraphWorkset (zOfInt 0) =
+        some (.Vptr bS Ptrofs.zero) := by
+      rw [hu2.load _ _ _ hga, hu.load _ _ _ (by rintro (h | h) <;> contradiction)]; exact hwsp
+    have hs2 := hs.unch hu2 (Ne.symm haS)
+    simp only [seqPost, Post.after, E0_append]
+    wp_step; wp_step
+    refine wp_selfStoreW hs2 hM hwsp2 hk hi ?_
+    intro m3 hst3
+    have hu3 : Unch m2 m3 (· = bS) := Unch.store hst3 rfl
+    refine ⟨rfl, hk, hi, ho, (keepArr ha hk hst).unch hu3 haS, keepArr hs2 hk hst3,
+      PlainAt.unch hu3 haS _ _ (plainAt_storeNext hpa hst),
+      plainAt_storeNext (PlainAt.unch hu2 (Ne.symm haS) _ _ hps) hst3,
+      (hu.trans (hu2.mono fun _ h => .inl h)).trans (hu3.mono fun _ h => .inr h),
+      (hka.trans (Alloc.KeepA.storeArr ha hst)).trans (Alloc.KeepA.storeArr hs2 hst3), ?_⟩
+    exact agreesB_storeCov (agreesB_storeCov hg ha hk hst (Hybrid.Footprint.plainV_long _)
+        (by rw [show csize .Mint64 = 8 from rfl]; exact hca)) hs2 hk hst3
+      (Hybrid.Footprint.plainV_long _) (by rw [show csize .Mint64 = 8 from rfl, hS0]; simpa using hcS)
+  · rintro k le' m' ⟨hkn, hi, ho, rest⟩
+    exact ⟨hi, hkn, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
+  · rintro le' m' ⟨-, -, ho, ha, hs, hpa, hps, hu, hka, hg⟩
+    exact hQ le' m' ho ha hs hpa hps hu hka hg
 
 end NautyVerified.Proofs.Refine
