@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Testcanlab.Rows
 import NautyVerified.Proofs.Updatecan.Satisfies
+import NautyVerified.Proofs.Alloc.DynWords
 
 /-!
 # `testcanlab` meets its specification
@@ -47,7 +48,7 @@ def testcanlabSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Inte
     (0 < capP → bP ≠ Block.nautilBit ∧ bP ≠ Block.leftbit ∧ bP ≠ WS ∧ bP ≠ WSS ∧
       (0 < capS → bP ≠ bS)) ∧
     (0 < capS → bS ≠ Block.nautilBit ∧ bS ≠ Block.leftbit ∧ bS ≠ WP ∧ bS ≠ WPS) ∧
-    0 < M ∧ M < 33554432 ∧ n ≤ 64 * M
+    0 < M ∧ M < 33554432 ∧ n ≤ 64 * M ∧ Alloc.IntsOk m capP bP ∧ Alloc.LongsOk m capS bS
   post _ m t v m' := t = E0 ∧
     v = .Vint (ir (Hex.GraphIso.Nauty.testcanlab ⟨grows⟩ canong lab).1) ∧
     ArrayAt m' .Mint32 bs (intOfZ (Ptrofs.unsigned so))
@@ -57,7 +58,8 @@ def testcanlabSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Inte
       ((capP' = capP ∧ bP' = bP) ∨ ¬ Mem.valid_block m bP') ∧
       ((capS' = capS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS') ∧ (0 < capP' → bP' ≠ bS') ∧
       Unch m m' (fun z => z = bs ∨ z = WPS ∨ z = WP ∨ z = WSS ∨ z = WS ∨ (0 < capP ∧ z = bP) ∨
-        (0 < capS ∧ z = bS) ∨ (¬ Mem.valid_block m bP' ∧ z = bP') ∨ (¬ Mem.valid_block m bS' ∧ z = bS'))
+        (0 < capS ∧ z = bS) ∨ (¬ Mem.valid_block m bP' ∧ z = bP') ∨ (¬ Mem.valid_block m bS' ∧ z = bS')) ∧
+      Alloc.IntsOk m' capP' bP' ∧ Alloc.LongsOk m' capS' bS'
 
 def entryTemps (bg : block) (gofs : ptrofs) (bc : block) (cofs : ptrofs) (bl : block)
     (lofs : ptrofs) (bs : block) (so : ptrofs) (M n : Nat) : temp_env :=
@@ -86,7 +88,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
   · rintro args m₀ ⟨rfl, hg, hcg, hlarr, hlsz, hls, hsurj, hsarr, hDP, hDS, hlb, hbit, hcall, hsg, hsc,
-      hsl, hbP, hbS, hM1, hM2, hnM⟩
+      hsl, hbP, hbS, hM1, hM2, hnM, hIP, hLS⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [Source.dense.fn.testcanlab.fn_body_eq, body_eq]
@@ -101,9 +103,10 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
       fun _ _ _ _ _ _ => rfl
     -- `DYNALLOC1(int, workperm, workperm_sz, n)`
     wp_step
-    refine Alloc.wp_dynalloc1 (c := 4) find_naugraphWorkpermSz find_naugraphWorkperm rfl hDP
-      (by simp (config := {decide := true}) only [entryTemps, temps_gss]) hn (by omega) ?_
-    intro le1 m1 capP' bP' hDP' hcapP huP hbP' hgP ho1
+    refine Alloc.wp_dynalloc1I find_naugraphWorkpermSz find_naugraphWorkperm rfl hDP hIP
+      (fun _ _ => by simp (config := {decide := true}) only [Exec.evalExpr, entryTemps, temps_gss])
+      rfl hn (by omega) ?_
+    intro le1 m1 capP' bP' hDP' hcapP huP hbP' hIP1 hgP ho1
     have hvWS : Mem.valid_block m WS := Alloc.valid_of_access hDS.bpW
     have hvWSS : Mem.valid_block m WSS := Alloc.valid_of_access hDS.bsW
     have hvWP : Mem.valid_block m WP := Alloc.valid_of_access hDP.bpW
@@ -120,14 +123,22 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         (notSP _ hvWSS (by decide) (by decide) fun hc h => (hbP hc).2.2.2.1 h.symm)
         fun hc => Keep.unch huP (notSP _ (Malloced.valid (hDS.mal hc)) (hbS hc).2.2.2
           (hbS hc).2.2.1 fun hcP h => (hbP hcP).2.2.2.2 hc h.symm)
+    have hLS1 : Alloc.LongsOk m1 capS bS := by
+      by_cases hc : 0 < capS
+      · exact hLS.unch huP (notSP _ (Malloced.valid (hDS.mal hc)) (hbS hc).2.2.2
+          (hbS hc).2.2.1 fun hcP h => (hbP hcP).2.2.2.2 hc h.symm)
+      · rw [show capS = 0 by omega]; exact Alloc.LongsOk.zero _ _
     have hT1 : ∀ k, k ≠ id.t1 → k ≠ id.t2 →
         PTree.get k le1 = PTree.get k (entryTemps bg gofs bc cofs bl lofs bs so M n) := ho1
     -- `DYNALLOC1(set, workset, workset_sz, m)`
     wp_step
-    refine Alloc.wp_dynalloc1 (c := 8) (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1
-      (by rw [hT1 _ (by decide) (by decide)]
-          simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]) (by omega) (by omega) ?_
-    intro le2 m2 capS' bS' hDS' hcapS huS hbS' hgS ho2
+    refine Alloc.wp_dynalloc1L (n := M) find_naugraphWorksetSz find_naugraphWorkset rfl hDS1 hLS1
+      (fun _ _ => by
+        simp only [Exec.evalExpr]
+        rw [hT1 _ (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]) rfl (by omega)
+      (by omega) ?_
+    intro le2 m2 capS' bS' hDS' hcapS huS hbS' hLS2 hgS ho2
     have notSS : ∀ z, Mem.valid_block m1 z → z ≠ WSS → z ≠ WS → (0 < capS → z ≠ bS) →
         ¬ (z = WSS ∨ z = WS ∨ (0 < capS ∧ z = bS) ∨ (¬ Mem.valid_block m1 bS' ∧ z = bS')) := by
       rintro z hv h1 h2 h3 (h | h | ⟨hc, h⟩ | ⟨hb, rfl⟩)
@@ -176,13 +187,11 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
     have hlarr2 : ArrayAt m2 .Mint32 bl (intOfZ (Ptrofs.unsigned lofs)) (ints lab) n :=
       ⟨hlarr.base_nonneg, hlarr.fits, fun i hi => by rw [hu12 _ bL]; exact hlarr.load i hi,
        fun i hi => huS.access _ _ _ _ bL.2 (huP.access _ _ _ _ bL.1 (hlarr.writable i hi))⟩
-    have hw2 : ∃ vals, ArrayAt m2 .Mint32 bP' 0 vals n := by
-      by_cases hn0 : n = 0
-      · subst hn0
-        exact ⟨fun _ => .Vundef, ⟨Int.le_refl _, by decide, fun _ h => absurd h (by omega),
-          fun _ h => absurd h (by omega)⟩⟩
-      · exact Alloc.malloced_array (hDP2.mal (by omega)) .Mint32 4 rfl rfl n (Nat.mul_le_mul_left 4 hcapP)
-    obtain ⟨vals, hw2⟩ := hw2
+    have hIP2 : Alloc.IntsOk m2 capP' bP' := by
+      by_cases hc : 0 < capP'
+      · exact hIP1.unch huS (notSS _ (hP' hc).2 (hP' hc).1.2.1 (hP' hc).1.1 (hP' hc).1.2.2)
+      · rw [show capP' = 0 by omega]; exact Alloc.IntsOk.zero _ _
+    obtain ⟨iv, hw2⟩ := hIP2
     have hblP : 0 < n → bl ≠ bP' := fun hn0 => by
       rcases hbP' with ⟨hcc, rfl⟩ | hnv
       · exact cL.2.2.2.2.2.2.2.1 (by omega)
@@ -194,7 +203,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
       hlarr2 hls
       (by rw [hT2 _ (by decide) (by decide) (by decide) (by decide)]
           simp (config := {decide := true}) only [entryTemps, temps_gss])
-      hn (fun hn0 => hDP2.ptr (by omega)) hw2 hblP (fun hn0 => ((hDP2.bne (by omega)).2).symm) ?_
+      hcapP hDP2.capLt (fun hn0 => hDP2.ptr (by omega)) hw2 hblP (fun hn0 => ((hDP2.bne (by omega)).2).symm) ?_
     intro le3 m3 harr3 hu3 hk3 ho3
     have nb : ∀ z, (0 < capP' → bP' ≠ z) → ¬ (0 < n ∧ z = bP') := fun z hz ⟨h0, h⟩ =>
       hz (by omega) h.symm
@@ -238,10 +247,14 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
     have nWP : ¬ (0 < n ∧ WP = bP') := nb _ fun hc => (hDP2.bne hc).2
     have nWS : ¬ (0 < n ∧ WS = bP') := nb _ fun hc => (hP' hc).1.1
     have hwarr3 : ArrayAt m3 .Mint32 bP' 0 (ints (invPerm lab)) n :=
-      harr3.congr fun p hp => Updatecan.written_full lab n vals hlsz hsurj hp
+      (by simpa using harr3.slice 0 n (by omega) : ArrayAt m3 .Mint32 bP' 0 _ n).congr
+        fun p hp => Updatecan.written_full lab n _ hlsz hsurj hp
+    have hIP3 : Alloc.IntsOk m3 capP' bP' :=
+      Alloc.IntsOk.of_vals harr3 (Updatecan.written_int lab n fun p _ => ⟨iv p, rfl⟩)
     obtain ⟨wsv, hws2⟩ := Alloc.malloced_array (hDS'.mal hcS0) .Mint64 8 rfl rfl M
       (Nat.mul_le_mul_left 8 hcapS)
     have hws3 := hws2.unch hu3 (fun ⟨h0, h⟩ => hS.2.2.2.2.2.2.2 h0 h)
+    have hLS3 := hLS2.unch hu3 (fun ⟨h0, h⟩ => hS.2.2.2.2.2.2.2 h0 h)
     have hf : Frame m3 le3 bg gofs gw grows bc cofs cw canong bl lofs lab bP' bS' bs so M :=
       { hg := by rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]
                  simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
@@ -308,10 +321,11 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
     have post : ∀ m4 (r : Int) c, Hex.GraphIso.Nauty.testcanlab ⟨grows⟩ canong lab = (r, c) →
         ArrayAt m4 .Mint32 bs (intOfZ (Ptrofs.unsigned so)) (fun _ => .Vint (ir c)) 1 →
         Unch m3 m4 (fun z => z = bS' ∨ z = bs) → Keep m3 m4 bS' → Keep m3 m4 bs →
+        Alloc.LongsOk m4 capS' bS' →
         (testcanlabSpec bg gofs gw grows bc cofs cw canong bl lofs lab bs so svals M capP bP capS bS).post
           [.Vptr bg gofs, .Vptr bc cofs, .Vptr bl lofs, .Vptr bs so, .Vint (ir M), .Vint (ir n)] m E0
           (.Vint (ir r)) m4 := by
-      intro m4 r c hR harr4 hu4 hk4 hk4s
+      intro m4 r c hR harr4 hu4 hk4 hk4s hLS4
       show _ ∧ _
       simp only [hR]
       have hPS : 0 < capP' → bP' ≠ bS' := fun hc h => by
@@ -331,7 +345,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         capP', bP', capS', bS',
         hDP3.keep hu4 ?_ ?_ fun hc => Keep.unch hu4 ?_,
         hDS3.keep hu4 ?_ ?_ fun _ => hk4, hcapP, hcapS, hbP', ?_, hPS,
-        hU3.trans (hu4.mono fun z hz => ?_)⟩
+        hU3.trans (hu4.mono fun z hz => ?_), ?_, hLS4⟩
       · rintro (h | h)
         · exact hS.2.2.2.2.2.2.1 h.symm
         · exact cS.2.1 h.symm
@@ -353,9 +367,12 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
       · rcases hz with h | h
         · exact hmapS z h
         · exact .inl h
+      · by_cases hc : 0 < capP'
+        · exact hIP3.unch hu4 fun h => h.elim (hPS hc) (hPs hc)
+        · rw [show capP' = 0 by omega]; exact Alloc.IntsOk.zero _ _
     wp_step
-    refine wp_rows hf hws3 hsarr3 (Ne.symm hS.2.2.2.1) ?_ ?_
-    · intro hT le' m' ws' _ hu' hk' hle'
+    refine wp_rows hf hws3 hLS3 hsarr3 (Ne.symm hS.2.2.2.1) ?_ ?_
+    · intro hT le' m' ws' _ hu' hk' hle' hL'
       have hsarr' := hsarr3.unch hu' (Ne.symm hS.2.2.2.1)
       obtain ⟨m5, hst, harr5, -⟩ := store_array hsarr' (show 0 < 1 by decide) (.Vint (ir n)) rfl
       have harr5' : ArrayAt m5 .Mint32 bs (intOfZ (Ptrofs.unsigned so)) (fun _ => .Vint (ir n)) 1 :=
@@ -383,7 +400,8 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         ((Keep.unch hu' fun e => hS.2.2.2.1 e.symm).trans (Keep.store hst (by
           have := hsarr3.base_nonneg
           simp only [elemOfs, intOfZ_zOfInt]; omega)))
-    · intro m4 r c hT harr4 hu4 hk4 hk4s
-      exact post m4 r c (by rw [testcanlab_eq]; exact hT) harr4 hu4 hk4 hk4s
+        ((hL'.unch hu5 fun e => hS.2.2.2.1 e))
+    · intro m4 r c hT harr4 hu4 hk4 hk4s hL4
+      exact post m4 r c (by rw [testcanlab_eq]; exact hT) harr4 hu4 hk4 hk4s hL4
 
 end NautyVerified.Proofs.Testcanlab
