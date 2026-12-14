@@ -46,10 +46,10 @@ theorem w_load (P : Par) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 
     (d i : Nat) (Bv xv : Nat → Int) (s : MachineData) (hs : SX P base W B d i Bv xv s)
     (hi : i = (offs B (64 * d)).length) (Q : MachineState → Prop)
     (K0 : Hid <| B (d - 1) = 0#64 → ∀ s', SX P base W B d i Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 68⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 69⟩)
     (K1 : Hid <| B (d - 1) ≠ 0#64 → ∀ s', SB P base W B d i 64 (B (d - 1)) Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 59⟩) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 52⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 60⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 53⟩ := by
   obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hd1, hdw⟩ := hs
   have hd64 : d - 1 < 64 := by have := hW.w64; omega
   obtain ⟨F0, h0⟩ := ld_w hm hd64

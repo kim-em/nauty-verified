@@ -23,10 +23,15 @@ set_option maxRecDepth 100000
 open Track4.Fn (ofNat32_toNat ofNat_toNat_u64 ofInt_toInt_mul ofInt_zero64 ofNat_toNat_bv ofInt_disp_zero)
 
 /-- At 45, after the offset's split into word and bit. -/
-structure ST (P : Par) (base W : Nat) (B : Nat → BitVec 64) (i : Nat) (Bv : Nat → Int)
+structure SL (P : Par) (base W : Nat) (B : Nat → BitVec 64) (i : Nat) (Bv : Nat → Int)
     (s : MachineData) : Prop extends SS P base W B i Bv s where
   rdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 ((x P i - base) / 64)
   r9 : s.regs.r9.toBitVec = 1#64 <<< ((x P i - base) % 64)
+
+/-- At 46, after `leaq -512(%rsp,%rdx,8), %rcx`: `rcx` is the word's address. -/
+structure ST (P : Par) (base W : Nat) (B : Nat → BitVec 64) (i : Nat) (Bv : Nat → Int)
+    (s : MachineData) : Prop extends SL P base W B i Bv s where
+  rcx : s.regs.rcx.toBitVec = cellAddr 8 (P.r - 512#64) ((x P i - base) / 64)
 
 theorem xs_take_succ (P : Par) {i : Nat} (hi : i < P.len) :
     (xs P).take (i + 1) = (xs P).take i ++ [x P i] := by
@@ -50,7 +55,7 @@ set_option maxHeartbeats 2000000 in
 theorem s_load (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (i : Nat) (Bv : Nat → Int) (s : MachineData) (hs : SS P base W B i Bv s)
     (Q : MachineState → Prop)
-    (K : Hid <| ∀ s', ST P base W B i Bv s' →
+    (K : Hid <| ∀ s', SL P base W B i Bv s' →
       Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 45⟩) :
     Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 38⟩ := by
   obtain ⟨hfx, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩ := hs
@@ -125,16 +130,33 @@ theorem s_load (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
         hfx.r15⟩, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, rfl, rfl⟩
 
 set_option maxHeartbeats 2000000 in
+theorem s_lea (P : Par) (base W : Nat) (B : Nat → BitVec 64)
+    (i : Nat) (Bv : Nat → Int) (s : MachineData) (hs : SL P base W B i Bv s)
+    (Q : MachineState → Prop)
+    (K : Hid <| ∀ s', ST P base W B i Bv s' →
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 46⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 45⟩ := by
+  obtain ⟨⟨hfx, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩ := hs
+  sym =>
+  kstep 1
+  tactic =>
+  simp only [address_size, ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
+    ofInt_toInt_mul, ofInt_zero64, ofNat_toNat_bv, ofInt_disp_zero, BitVec.add_zero, hfx.rsp,
+    hrdx, w_addr]
+  exact K.out _ ⟨⟨⟨⟨rfl, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+    hfx.r15⟩, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩, rfl⟩
+
+set_option maxHeartbeats 2000000 in
 theorem s_test (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (i : Nat) (Bv : Nat → Int) (s : MachineData) (hs : ST P base W B i Bv s)
     (Q : MachineState → Prop)
     (K0 : Hid <| ∀ s', SOld P s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 72⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 73⟩)
     (K1 : Hid <| (B ((x P i - base) / 64)).getLsbD ((x P i - base) % 64) = false → ∀ s',
       ST P base W B i Bv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 47⟩) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 45⟩ := by
-  obtain ⟨⟨hfx, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩ := hs
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 48⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 46⟩ := by
+  obtain ⟨⟨⟨hfx, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩, hrcx⟩ := hs
   have hwin := hW.inw i hil
   have hwW : (x P i - base) / 64 < W := by
     have := Nat.div_add_mod (x P i - base) 64; omega
@@ -149,7 +171,7 @@ theorem s_test (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
   case h_mem => tactic =>
     refine Track4.sep_at_eq h0 ?_
     kaddr
-    rw [hfx.rsp, hrdx, w_addr]
+    rw [hrcx]
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
@@ -166,8 +188,8 @@ theorem s_test (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
     sym =>
     kstep 0
     tactic =>
-    exact K1.out hbit _ ⟨⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
-      hfx.r15⟩, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩
+    exact K1.out hbit _ ⟨⟨⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+      hfx.r15⟩, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩, hrcx⟩
   · have hzf : (bw == BitVec.zero 64) = false := by simpa [BitVec.zero] using hz
     sym =>
     kstep 1

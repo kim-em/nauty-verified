@@ -93,8 +93,8 @@ theorem b_store (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : 
     (hs : SB P base W B d i c word Bv xv s) (hnz : word ≠ 0#64) (Q : MachineState → Prop)
     (K : Hid <| ∀ s', SC P base W B d i c word 1#64 Bv
       (Track4.upd xv (P.start + (i - 1)) ((base + (64 * (d - 1) + (63 - word.clz.toNat)) : Nat) : Int)) s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 65⟩) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 59⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 66⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 60⟩ := by
   obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hd1, hdw, hc64, hw, hi⟩ := hs
   obtain ⟨hbc, he, hi1, hil, hget, hv31⟩ := bit_facts P hB hW hF hd1 hdw hc64 hw hi hnz
   have hl := Track3.Isautom.clz_toNat_lt hnz
@@ -171,8 +171,8 @@ theorem b_shl (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (wo
     (Bv xv : Nat → Int) (s : MachineData) (hs : SC P base W B d i c word 1#64 Bv xv s)
     (Q : MachineState → Prop)
     (K : Hid <| ∀ s', SC P base W B d i c word (1#64 <<< (63 - word.clz.toNat)) Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 66⟩) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 65⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 67⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 66⟩ := by
   obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, hr10, hd1, hdw, hc64, hw, hi,
     hnz⟩ := hs
   have hl := Track3.Isautom.clz_toNat_lt hnz
@@ -208,10 +208,10 @@ theorem b_next (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (w
     (K1 : Hid <| word ^^^ (1#64 <<< (63 - word.clz.toNat)) ≠ 0#64 → ∀ s',
       SB P base W B d (i - 1) (63 - word.clz.toNat) (word ^^^ (1#64 <<< (63 - word.clz.toNat)))
         Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 59⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 60⟩)
     (K2 : Hid <| i - 1 = (offs B (64 * (d - 1))).length → ∀ s', SX P base W B d (i - 1) Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 68⟩) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 66⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 69⟩) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 67⟩ := by
   obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hrsi, hr9, hrcx, hr10, hd1, hdw, hc64, hw, hi,
     hnz⟩ := hs
   have hl := Track3.Isautom.clz_toNat_lt hnz

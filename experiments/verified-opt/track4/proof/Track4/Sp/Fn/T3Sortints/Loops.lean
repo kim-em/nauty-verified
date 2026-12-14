@@ -48,9 +48,9 @@ theorem z_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (Q : M
 theorem b_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (hF : Final P base W B) (d : Nat) (Bv : Nat → Int) (Q : MachineState → Prop)
     (K : ∀ i xv s, i = (offs B (64 * (d - 1))).length → SX P base W B d i Bv xv s →
-      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 68⟩) :
+      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 69⟩) :
     ∀ c i word xv s, SB P base W B d i c word Bv xv s → word ≠ 0#64 →
-      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 59⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 60⟩ := by
   intro c
   induction c using Nat.strongRecOn with
   | ind c ih =>
@@ -68,7 +68,7 @@ theorem w_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
     (hF : Final P base W B) (Bv : Nat → Int) (Q : MachineState → Prop)
     (K : ∀ st, Done P st → Q st) :
     ∀ d i xv s, SX P base W B d i Bv xv s → i = (offs B (64 * d)).length →
-      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 52⟩ := by
+      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 53⟩ := by
   intro d
   induction d with
   | zero => intro i xv s hs _; have := hs.d1; omega
@@ -76,7 +76,7 @@ theorem w_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
     intro i xv s hs hi
     have h68 : ∀ i' xv' s', i' = (offs B (64 * (d + 1 - 1))).length →
         SX P base W B (d + 1) i' Bv xv' s' →
-        Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 68⟩ := by
+        Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 69⟩ := by
       intro i' xv' s' hi' hs'
       refine wn_step P hB base W hW B hF (d + 1) i' Bv xv' s' hs' hi' Q
         ⟨fun hd s'' hs'' => ih _ _ s'' hs'' (by simpa using hi')⟩ ⟨K⟩

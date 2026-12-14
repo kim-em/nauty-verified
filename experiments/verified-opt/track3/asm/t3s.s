@@ -309,9 +309,10 @@ t3s_sortints:
 	shrq	$6, %rdx		/* rdx = word */
 	movl	$1, %r9d
 	shlq	%cl, %r9		/* r9 = 1 << (x[i] mod 64) */
-	testq	%r9, -512(%rsp,%rdx,8)
+	leaq	-512(%rsp,%rdx,8), %rcx	/* rcx = &B[word] (rcx is dead after the shl) */
+	testq	%r9, (%rcx)
 	jne	.Lsi_old		/* a repeated value */
-	orq	%r9, -512(%rsp,%rdx,8)
+	orq	%r9, (%rcx)
 	addq	$1, %r11
 	cmpq	%r8, %r11
 	jb	.Lsi_s

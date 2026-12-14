@@ -11,10 +11,11 @@ import Kraken.SeparationTactics
 /-!
 # `t3s_sortints`: parameters, frame and exits (any layout)
 
-`siProg` is `chunk072` of the iteration-2 sparse image (74 directives). Indices:
+`siProg` is `chunk072` of the iteration-2 sparse image (75 directives). Indices:
 0..8 the small path (`ret` at 10, label 9), 11 `.Lsi_big`, 16 `.Lsi_mm`, 25..31 the window,
-32 `.Lsi_z`, 37 `xor r11d`, 38 `.Lsi_s`, 51 `mov r10, rdx`, 52 `.Lsi_w`, 59 `.Lsi_b`,
-68 `.Lsi_wn`, 71 `ret`, 72 `.Lsi_old`, 73 `jmp` (to `addrOf 74 + -23209`, the old sortints).
+32 `.Lsi_z`, 37 `xor r11d`, 38 `.Lsi_s`, 45 `leaq -512(%rsp,%rdx,8), %rcx`, 52 `mov r10, rdx`,
+53 `.Lsi_w`, 60 `.Lsi_b`, 69 `.Lsi_wn`, 72 `ret`, 73 `.Lsi_old`, 74 `jmp` (to
+`addrOf 75 + -23207`, the old sortints).
 
 The body's memory (`Body`): the 64 bitmap words at `r − 512` (`r` the entry `rsp`), the `int`
 array `X` at `p` (values `xv`), the return cell, the other 208 reserved bytes and `R`.

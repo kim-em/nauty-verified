@@ -27,9 +27,9 @@ theorem wn_step (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : 
     (hs : SX P base W B d i Bv xv s) (hi : i = (offs B (64 * (d - 1))).length)
     (Q : MachineState → Prop)
     (K1 : Hid <| 1 < d → ∀ s', SX P base W B (d - 1) i Bv xv s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 52⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 53⟩)
     (K2 : Hid <| ∀ st, Done P st → Q st) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 68⟩ := by
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 69⟩ := by
   obtain ⟨hfx, hm, hwords, hwr, hrax, hrdx, hr11, hd1, hdw⟩ := hs
   have hd64 : d < 2 ^ 64 := by have := hW.w64; omega
   sym =>
