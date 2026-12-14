@@ -693,4 +693,14 @@ theorem refine_satisfies_of (hC : RefineCoreSat xi) : RefineSat xi := by
       cI, (hcI.unch hu8 hkC).unch huf (hne _ (hv _ (by simp [Loc.withWork])))⟩
 
 
+/-- `refine_core` meets `refineCoreSpec` for every `xi` (the statement of `refineCore_satisfies`,
+to be proved): the one hypothesis the dense program's proofs take for `refine`. Once
+`refineCore_satisfies` is proved, an `instance : RefineCoreOk` discharges it everywhere. -/
+class RefineCoreOk : Prop where
+  sat : ∀ xi, RefineCoreSat xi
+
+/-- `refine` meets `refineSpec`, given `RefineCoreOk`. -/
+theorem refine_satisfies [RefineCoreOk] : RefineSat xi :=
+  refine_satisfies_of (RefineCoreOk.sat xi)
+
 end NautyVerified.Proofs.Refine

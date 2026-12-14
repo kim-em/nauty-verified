@@ -679,7 +679,7 @@ theorem dense_refineFn {xi : ExternalCalls} {M : Nat} {vf : val} (h : Refine.Ref
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
     exact hkeep z (by rcases hz with h | h | h | h | h | h <;> simp [h, L])
 
-theorem dense_refine (xi : ExternalCalls) (M : Nat) :
+theorem dense_refine [Refine.RefineCoreOk] (xi : ExternalCalls) (M : Nat) :
     denseRep.RefineFn xi M (.Vptr (denseRep.refineAt M) Ptrofs.zero) := by
   unfold DispatchRep.refineAt
   by_cases h : M = 1
@@ -765,7 +765,7 @@ theorem dense_freedyn (xi : ExternalCalls) : denseRep.FreedynFn xi denseRep.free
     · exact .inr (.inr (.inr (.inr ⟨hc, rfl⟩)))
 
 /-- naugraph.c's `dispatch_graph`, with its procedures' specifications. -/
-def dense : DispatchC Program.ge denseOps where
+def dense [Refine.RefineCoreOk] : DispatchC Program.ge denseOps where
   toDispatchRep := denseRep
   isautom_fn := dense_isautom
   testcanlab_fn := dense_testcanlab
