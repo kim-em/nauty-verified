@@ -53,13 +53,13 @@ def intsZ (o : Array Int) : Nat → Int := fun i => o[i]!
 
 /-! ## Function addresses (the dense image's symbol table) -/
 
-abbrev isautomA : Int := 0x40a340  -- track 3: t3_isautom (gcc's isautom at 0x4078a0 is unused)
+abbrev isautomA : Int := 0x40a380  -- track 3: t3_isautom (gcc's isautom at 0x4078a0 is unused)
 abbrev testcanlabA : Int := 0x407a30
 abbrev updatecanA : Int := 0x407be0
-abbrev refineA : Int := 0x40a400  -- track 3: t3_refa (grows naugraph.c's blocks, then t3_refine; the old refine at 0x407d10 is t3_refine's fallback)
+abbrev refineA : Int := 0x40a440  -- track 3: t3_refa (grows naugraph.c's blocks, then t3_refine; the old refine at 0x407d10 is t3_refine's fallback)
 abbrev refine1A : Int := 0x4087e0
 abbrev cheapautomA : Int := 0x4090d0
-abbrev targetcellA : Int := 0x40a040
+abbrev targetcellA : Int := 0x40a080
 abbrev naugraphFreedynA : Int := 0x407980
 abbrev naugraphCheckA : Int := 0x409150
 abbrev emitGeneratorA : Int := 0x401fe0

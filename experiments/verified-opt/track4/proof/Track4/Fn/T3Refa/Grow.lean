@@ -12,7 +12,7 @@ the precondition again: the same parameters, naugraph.c's statics and blocks reg
 `rsp`, callee-saved and argument registers, and the same OS. Read-only memory and the absence of
 `bit[]` from data memory are kept along the way (`eventually_romInv`).
 
-`dense_t3_refa_spec`: **`t3_refa`'s contract** at `0x40a400`, from `t3_refine`'s at `0x4098c0`.
+`dense_t3_refa_spec`: **`t3_refa`'s contract** at `0x40a440`, from `t3_refine`'s at `0x4098c0`.
 -/
 
 namespace Track3.Refa
@@ -202,7 +202,7 @@ theorem seg_grow (hd : 280 ≤ d) :
     refine g_st3 hok hB3 fun s4 nb4 hB4 hf4 => ?_
     have hm4 := hB4.mem
     rw [← g_inS] at hm4
-    refine g_run (F := fun A m => m.pc = A 79 + -3195 ∧
+    refine g_run (F := fun A m => m.pc = A 79 + -3259 ∧
         m.data.regs.rsp.toBitVec = t.regs.rsp.toBitVec ∧
         m.data.regs.rdi = t.regs.rdi ∧ m.data.regs.rsi = t.regs.rsi ∧
         m.data.regs.rdx = t.regs.rdx ∧ m.data.regs.rcx = t.regs.rcx ∧
@@ -245,7 +245,7 @@ theorem seg_grow (hd : 280 ≤ d) :
 end
 
 
-/-- **`t3_refa`'s contract** at `0x40a400` (`d ≥ 280` bytes of stack), from `t3_refine`'s at
+/-- **`t3_refa`'s contract** at `0x40a440` (`d ≥ 280` bytes of stack), from `t3_refine`'s at
 `0x4098c0`: the entry block (`dense_entry`), then `t3_refine` directly or after the grow path
 (`seg_grow`). -/
 theorem dense_t3_refa_spec (d : Nat) (hd : 280 ≤ d) {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n)
@@ -254,7 +254,7 @@ theorem dense_t3_refa_spec (d : Nat) (hd : 280 ≤ d) {n : Nat} (ctx : Hex.Graph
     (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64)
     (h3 : RefineContract (Int64.ofInt 0x4098c0) d ctx g gw M pl pp level pnc pcnt pact pcode
       lab ptn active numcells dnSz dn R ra) :
-    RefineContract (Int64.ofInt 0x40a400) d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
+    RefineContract (Int64.ofInt 0x40a440) d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
       active numcells dnSz dn R ra :=
   dense_t3_refa_spec_of d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz
     dn R ra (seg_grow d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn
