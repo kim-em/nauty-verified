@@ -296,7 +296,7 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : Sparse.RefineSg.Pre args m
   obtain ⟨hn0, hnm, hm31, hlast, hlab, hlabi, hrows, hcst, hvm1, hvm2, hmv1, hmv2, hna, hact, hcode⟩ := hdom
   subst hPe hse
   dsimp only at hn0 hnm hm31 hlast hlab hlabi hrows hcst hvm1 hvm2 hmv1 hmv2 hna hact hcode
-  obtain ⟨hp1, hp2, hp3, hp4, hp5, hp6, hp7⟩ := hpos
+  obtain ⟨hp1, hp2, hp3, hp4, hp5, hp6, hp7, -⟩ := hpos
   have k0 := hok 0 _ rfl
   have k1 := hok 1 _ rfl
   have k2 := hok 2 _ rfl
@@ -313,6 +313,11 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : Sparse.RefineSg.Pre args m
   simp only [Sparse.RefineSg.aligns, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
     Option.getD_some, forall_const] at k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12
   obtain ⟨tS, tL, tW⟩ := tail_entry hlb12 hrb12 k12.2.2
+  have hbm0 := bm_entry hlb12 hrb12
+  have hl12 : xs12.length = 844 := by
+    have := Mem.loadbytes_length _ _ _ _ _ hlb12
+    rw [RefineCells.mapM_byteOf_some hrb12, List.length_map] at this
+    rw [this]; rfl
   have hnI : (intOfZ (Int.signed nI)).toNat < 2147483648 := by omega
   refine { main := hmain', memOk := ?memOk, dims := ?dims, inv := ?inv, f_lab := ?f_lab, f_ptn := ?f_ptn,
              f_as := ?f_as, f_v := ?f_v, f_d := ?f_d, f_e := ?f_e, f_cst := ?f_cst, f_aq := ?f_aq,
@@ -328,7 +333,7 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : Sparse.RefineSg.Pre args m
       roi_entry hlb4 hrb4 k4.1 k4.2.1, roi_entry hlb5 hrb5 k5.1 k5.2.1,
       arr32_entry' hlb6 hrb6 k6.1 k6.2.1 k6.2.2, arr32_entry' hlb7 hrb7 k7.1 k7.2.1 k7.2.2,
       arr32_entry' hlb8 hrb8 k8.1 k8.2.1 k8.2.2, arr32_entry' hlb9 hrb9 k9.1 k9.2.1 k9.2.2,
-      arr16_entry hlb10 hrb10 k10.1 k10.2.1 k10.2.2, arr16_entry hlb11 hrb11 k11.1 k11.2.1 k11.2.2, tS, tW⟩
+      arr16_entry hlb10 hrb10 k10.1 k10.2.1 k10.2.2, arr16_entry hlb11 hrb11 k11.1 k11.2.1 k11.2.2, tS, tW, rfl⟩
   case dims =>
     have : 0 ≤ intOfZ (Ptrofs.unsigned Ovm1) := RefineCells.base_nonneg Ovm1
     have : 0 ≤ intOfZ (Ptrofs.unsigned Ovm2) := RefineCells.base_nonneg Ovm2
@@ -409,7 +414,8 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : Sparse.RefineSg.Pre args m
       all_goals (try simp at hw)
       all_goals dsimp only
       all_goals refine ⟨by simp [arr4_eq, words_eq, sBytes4_eq, RefineCells.length_ints,
-        RefineCells.length_words, RefineCells.length_intBytes, length_arr2, view, Sparse.RefineSg.len], ?_⟩
+        RefineCells.length_words, RefineCells.length_intBytes, length_arr2, view, Sparse.RefineSg.len,
+        List.length_drop, hl12], ?_⟩
       · exact k0.2.2
       · exact k1.2.2
       · exact k2.2.2
@@ -435,6 +441,6 @@ theorem pre_entry {args : List val} {m₀ : mem} (h : Sparse.RefineSg.Pre args m
       · exact RefineCells.cont_int hM'.hcl
       · exact cont_short hM'.vm1
       · exact cont_short hM'.vm2
-      · exact tail_cont hhm hM'.stk
+      · exact tail_cont hhm hM'.stk (hM'.bm.trans hbm0)
 
 end NautyVerified.Proofs.RefineSg

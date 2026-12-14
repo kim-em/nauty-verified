@@ -31,7 +31,7 @@ theorem MemOk.setStk {C : Ctx} {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat}
   have hu := RefineCells.unch_of hst
   have h4 : csize .Mint32 = 4 := by decide
   rw [base160] at hst harr
-  have hin := RefineCells.inW (ls := C.locs) (l := ⟨C.bs, otail, 12 + 4 * 80, true, false⟩)
+  have hin := RefineCells.inW (ls := C.locs) (l := ⟨C.bs, otail, 12 + 4 * 80 + 8 * 64, true, false⟩)
     (by simp [Ctx.locs]) rfl (o := 160 + csize .Mint32 * c) (sz := size_chunk_nat .Mint32)
     (by dsimp only; rw [fofs_unsigned (by decide), intOfZ_zOfInt, h4]; omega)
     (by dsimp only; rw [fofs_unsigned (by decide), intOfZ_zOfInt, h4,
@@ -40,7 +40,9 @@ theorem MemOk.setStk {C : Ctx} {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat}
     RefineCells.actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne),
     h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne),
     h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne),
-    upd_I32' s.stk c x ▸ harr, tail_store h.tail hst⟩
+    upd_I32' s.stk c x ▸ harr, tail_store h.tail hst,
+    bm_store h.bm hst (.inr (by
+      simp only [elemOfs, intOfZ_zOfInt, h4, show size_chunk_nat .Mint32 = 4 by decide]; omega))⟩
 
 /-- `stk[a] = rhs`. -/
 theorem wp_stkStore {f : function} {Q : Post} {le : temp_env} {m : mem} {C : Ctx} {s : St}

@@ -136,7 +136,7 @@ theorem disjoint_of' {A : Type} {l1 l2 : List A} (h : ∀ x ∈ l1, ∀ y ∈ l2
 theorem MemOk.setT {C : Ctx} {m m' : mem} {s : St} (h : MemOk C m s) {o : Int} (h1 : 148 ≤ o) (h2 : o + 4 ≤ 160)
     {v : val} (hst : Mem.store .Mint32 m C.bs (zOfInt o) v = some m') : MemOk C m' s := by
   have hu := RefineCells.unch_of hst
-  have hin := RefineCells.inW (ls := C.locs) (l := ⟨C.bs, otail, 12 + 4 * 80, true, false⟩)
+  have hin := RefineCells.inW (ls := C.locs) (l := ⟨C.bs, otail, 12 + 4 * 80 + 8 * 64, true, false⟩)
     (by simp [Ctx.locs]) rfl (o := o) (sz := size_chunk_nat .Mint32)
     (by dsimp only; rw [fofs_unsigned (by decide), intOfZ_zOfInt]; omega)
     (by dsimp only; rw [fofs_unsigned (by decide), intOfZ_zOfInt,
@@ -146,7 +146,8 @@ theorem MemOk.setT {C : Ctx} {m m' : mem} {s : St} (h : MemOk C m s) {o : Int} (
     h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne),
     h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne),
     h.stk.store_away hst (.inr (.inl (by rw [intOfZ_zOfInt]; show o + 4 ≤ 160; omega))),
-    tail_store h.tail hst⟩
+    tail_store h.tail hst,
+    bm_store h.bm hst (.inr (by rw [intOfZ_zOfInt, show size_chunk_nat .Mint32 = 4 by decide]; omega))⟩
 
 theorem encode_ir (x : Int) :
     encode_val .Mint32 (.Vint (ir x)) = toMem (Sparse.RefineSg.sBytes 4 x) := by

@@ -8,7 +8,7 @@ import NautyVerified.Proofs.RefineCells.Entry
 inputs `P` and the entry memory `m0`. `MemOk C m s` says memory `m` holds the model state
 `s`: each written `int`/`short` region as an `ArrayAt` of `s`'s values, `active` as an
 `ArrayAt` of words with its bytes, `v`, `d`, `e` as loads, the struct's `stk` as an
-`ArrayAt` and its `numcells`/`mv1`/`mv2` writable, and `m` agreeing with `m0` outside the
+`ArrayAt`, its `numcells`/`mv1`/`mv2` writable and its `bm` holding its entry bytes, and `m` agreeing with `m0` outside the
 written regions (`Footprint.Agrees`). The `set*` lemmas turn a store into one region into
 the model's update.
 -/
@@ -66,7 +66,7 @@ structure Ctx where
   m0 : mem
   distinct : [bs, blab, bptn, bas, bv, bd, be, bcst, bact, bhits, bhcl, bvm1, bvm2].Pairwise (· ≠ ·)
 
-/-- The struct's written tail (`numcells`, `mv1`, `mv2`, `stk`) at offset 148. -/
+/-- The struct's written tail (`numcells`, `mv1`, `mv2`, `stk`, `bm`) at offset 148. -/
 abbrev otail : ptrofs := fofs 148
 
 /-- The regions' locations, as `locate` lists them. -/
@@ -77,7 +77,7 @@ def Ctx.locs (C : Ctx) : List Loc :=
    ⟨C.bcst, C.ocst, 4 * C.P.n, true, false⟩, ⟨C.bact, C.oact, 4 * C.P.n, true, false⟩,
    ⟨C.bhits, C.ohits, 4 * C.P.n, true, false⟩, ⟨C.bhcl, C.ohcl, 4 * C.P.n, true, false⟩,
    ⟨C.bvm1, C.ovm1, 2 * C.P.vm1sz, true, false⟩, ⟨C.bvm2, C.ovm2, 2 * C.P.vm2sz, true, false⟩,
-   ⟨C.bs, otail, 12 + 4 * 80, true, false⟩]
+   ⟨C.bs, otail, 12 + 4 * 80 + 8 * 64, true, false⟩]
 
 /-- `v`'s entries as words. -/
 abbrev vWords (P : Par) : Nat → BitVec 64 := fun i => BitVec.ofNat 64 (P.v i)
@@ -101,6 +101,8 @@ structure MemOk (C : Ctx) (m : mem) (s : St) : Prop where
   vm2 : ArrayAt m .Mint16signed C.bvm2 (base C.ovm2) (I32 s.vm2) C.P.vm2sz
   stk : ArrayAt m .Mint32 C.bs 160 (I32 s.stk) 80
   tail : ∀ o ∈ [148, 152, 156], Mem.valid_access m .Mint32 C.bs (zOfInt o) .Writable
+  /-- The struct's `bm` (bytes 480 to 992), which the C does not touch, holds its entry bytes. -/
+  bm : Mem.loadbytes m C.bs (zOfInt 480) (zOfInt 512) = Mem.loadbytes C.m0 C.bs (zOfInt 480) (zOfInt 512)
 
 theorem ArrayAt.unch' {m m' : mem} {S : block → Prop} (hu : Unch m m' S) {chunk : memory_chunk}
     {b : block} {base : Int} {vals : Nat → val} {n : Nat} (h : ArrayAt m chunk b base vals n)
@@ -300,13 +302,29 @@ theorem tail_store {m m' : mem} (h : ∀ o ∈ [148, 152, 156], Mem.valid_access
     ∀ o ∈ [148, 152, 156], Mem.valid_access m' .Mint32 C.bs (zOfInt o) .Writable :=
   fun o ho => Mem.store_valid_access_1 _ _ _ _ _ _ hst _ _ _ _ (h o ho)
 
+/-- A store into another block, or below offset 480 of the struct's, keeps `bm`. -/
+theorem bm_store {m m' : mem}
+    (h : Mem.loadbytes m C.bs (zOfInt 480) (zOfInt 512) = Mem.loadbytes C.m0 C.bs (zOfInt 480) (zOfInt 512))
+    {chunk : memory_chunk} {b : block} {o : Z} {v : val} (hst : Mem.store chunk m b o v = some m')
+    (hb : C.bs ≠ b ∨ intOfZ o + size_chunk_nat chunk ≤ 480) :
+    Mem.loadbytes m' C.bs (zOfInt 480) (zOfInt 512) = Mem.loadbytes C.m0 C.bs (zOfInt 480) (zOfInt 512) := by
+  rw [Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ ?_]
+  · exact h
+  rcases hb with hb | hb
+  · exact .inl hb
+  · right; right; right
+    show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ _
+    have e : intOfZ (size_chunk chunk) = (size_chunk_nat chunk : Int) := by cases chunk <;> rfl
+    simp only [intOfZ_add, intOfZ_zOfInt, e]; omega
+
 theorem MemOk.setLab {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.blab (elemOfs .Mint32 (base C.olab) c) (.Vint (ir x)) = some m')
     (harr : ArrayAt m' .Mint32 C.blab (base C.olab) (Logic.upd (I32 s.lab) c (.Vint (ir x))) C.P.n) :
     MemOk C m' { s with lab := Sparse.RefineSg.upd s.lab c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.blab, C.olab, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    upd_I32' s.lab c x ▸ harr, h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    upd_I32' s.lab c x ▸ harr, h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setPtn {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bptn (elemOfs .Mint32 (base C.optn) c) (.Vint (ir x)) = some m')
@@ -314,7 +332,8 @@ theorem MemOk.setPtn {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
     MemOk C m' { s with ptn := Sparse.RefineSg.upd s.ptn c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bptn, C.optn, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), upd_I32' s.ptn c x ▸ harr, h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), upd_I32' s.ptn c x ▸ harr, h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setCst {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bcst (elemOfs .Mint32 (base C.ocst) c) (.Vint (ir x)) = some m')
@@ -322,7 +341,8 @@ theorem MemOk.setCst {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
     MemOk C m' { s with cst := Sparse.RefineSg.upd s.cst c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bcst, C.ocst, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), upd_I32' s.cst c x ▸ harr, h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), upd_I32' s.cst c x ▸ harr, h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setAq {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bact (elemOfs .Mint32 (base C.oact) c) (.Vint (ir x)) = some m')
@@ -330,7 +350,8 @@ theorem MemOk.setAq {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < 
     MemOk C m' { s with act := Sparse.RefineSg.upd s.act c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bact, C.oact, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), upd_I32' s.act c x ▸ harr, h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), upd_I32' s.act c x ▸ harr, h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setHits {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bhits (elemOfs .Mint32 (base C.ohits) c) (.Vint (ir x)) = some m')
@@ -338,7 +359,8 @@ theorem MemOk.setHits {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c 
     MemOk C m' { s with hits := Sparse.RefineSg.upd s.hits c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bhits, C.ohits, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), upd_I32' s.hits c x ▸ harr, h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), upd_I32' s.hits c x ▸ harr, h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setHcl {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.n) {x : Int}
     (hst : Mem.store .Mint32 m C.bhcl (elemOfs .Mint32 (base C.ohcl) c) (.Vint (ir x)) = some m')
@@ -346,7 +368,8 @@ theorem MemOk.setHcl {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
     MemOk C m' { s with hcl := Sparse.RefineSg.upd s.hcl c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bhcl, C.ohcl, 4 * C.P.n, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), upd_I32' s.hcl c x ▸ harr, h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), upd_I32' s.hcl c x ▸ harr, h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setVm1 {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.vm1sz) {x : Int}
     (hst : Mem.store .Mint16signed m C.bvm1 (elemOfs .Mint16signed (base C.ovm1) c) (.Vint (ir x)) = some m')
@@ -354,7 +377,8 @@ theorem MemOk.setVm1 {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
     MemOk C m' { s with vm1 := Sparse.RefineSg.upd s.vm1 c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bvm1, C.ovm1, 2 * C.P.vm1sz, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), upd_I32' s.vm1 c x ▸ harr, h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), upd_I32' s.vm1 c x ▸ harr, h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setVm2 {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c < C.P.vm2sz) {x : Int}
     (hst : Mem.store .Mint16signed m C.bvm2 (elemOfs .Mint16signed (base C.ovm2) c) (.Vint (ir x)) = some m')
@@ -362,7 +386,8 @@ theorem MemOk.setVm2 {m m' : mem} {s : St} (h : MemOk C m s) {c : Nat} (hc : c <
     MemOk C m' { s with vm2 := Sparse.RefineSg.upd s.vm2 c x } := by
   have hu := unch_of hst
   exact ⟨agrees_store (l := ⟨C.bvm2, C.ovm2, 2 * C.P.vm2sz, true, false⟩) (by simp [Ctx.locs]) rfl h.agrees hst rfl rfl hc,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), upd_I32' s.vm2 c x ▸ harr, h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), h.as.unch hu (by bne), actB_store h.asB hst (by bne), h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), upd_I32' s.vm2 c x ▸ harr, h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 theorem MemOk.setAs {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k < C.P.m) {x : BitVec 64}
     (hst : Mem.store .Mint64 m C.bas (elemOfs .Mint64 (base C.oas) k) (.Vlong (w2l x)) = some m')
@@ -396,13 +421,14 @@ theorem MemOk.setAs {m m' : mem} {s : St} (h : MemOk C m s) {k : Nat} (hk : k < 
           omega
   exact ⟨agrees_store (l := ⟨C.bas, C.oas, 8 * C.P.m, true, true⟩) (by simp [Ctx.locs]) rfl
       h.agrees hst rfl rfl hk,
-    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), harr, hB, h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst⟩
+    h.lab.unch hu (by bne), h.ptn.unch hu (by bne), harr, hB, h.v.store hst (by bne), h.d.unch hu (by bne), h.e.unch hu (by bne), h.cst.unch hu (by bne), h.aq.unch hu (by bne), h.hits.unch hu (by bne), h.hcl.unch hu (by bne), h.vm1.unch hu (by bne), h.vm2.unch hu (by bne), h.stk.unch hu (by bne), tail_store h.tail hst,
+    bm_store h.bm hst (.inl (by bne))⟩
 
 /-- `MemOk` does not see the scalars. -/
 theorem MemOk.scal {m : mem} {s : St} (h : MemOk C m s) (a b : Nat) (c d e : Int) :
     MemOk C m { s with nactive := a, longcode := b, numcells := c, mv1 := d, mv2 := e } :=
   ⟨h.agrees, h.lab, h.ptn, h.as, h.asB, h.v, h.d, h.e, h.cst, h.aq, h.hits, h.hcl, h.vm1, h.vm2,
-    h.stk, h.tail⟩
+    h.stk, h.tail, h.bm⟩
 
 end
 

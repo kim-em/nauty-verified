@@ -289,10 +289,10 @@ theorem length_arr2 (f : Nat → Int) (n : Nat) : (Sparse.RefineSg.arr 2 f n).le
 /-! ## The struct's written tail -/
 
 theorem tail_entry {m : mem} {b : block} {bs : List memval} {xs : List byte}
-    (hlb : Mem.loadbytes m b (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80)) = some bs)
+    (hlb : Mem.loadbytes m b (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80 + 8 * 64)) = some bs)
     (hrb : readBytes false bs = some xs)
     (hperm : Mem.range_perm m b (Ptrofs.unsigned (RefineCells.fofs 148))
-      (ZArith.BinInt.Z.add (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80))) Cur Writable) :
+      (ZArith.BinInt.Z.add (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80 + 8 * 64))) Cur Writable) :
     ArrayAt m .Mint32 b 160 (RefineCells.I32 fun i => Sparse.RefineSg.sAt 4 (xs.map Sparse.RefineSg.byteNat) (i + 3)) 80 ∧
     (∀ i < 3, Mem.loadv .Mint32 m (.Vptr b (RefineCells.fofs (148 + 4 * i))) =
       some (.Vint (ir (Sparse.RefineSg.sAt 4 (xs.map Sparse.RefineSg.byteNat) i)))) ∧
@@ -301,7 +301,7 @@ theorem tail_entry {m : mem} {b : block} {bs : List memval} {xs : List byte}
   subst hbs
   have hu : Ptrofs.unsigned (RefineCells.fofs 148) = zOfInt 148 := RefineCells.fofs_unsigned (by decide)
   rw [hu] at hlb hperm
-  have hl' : Mem.loadbytes m b (zOfInt 148) (zOfInt (4 * 83 : Nat)) = some (xs.map .Byte) := by
+  have hl' : Mem.loadbytes m b (zOfInt 148) (zOfInt (4 * 211 : Nat)) = some (xs.map .Byte) := by
     rw [← RefineCells.zofNat]; exact hlb
   have hi := RefineCells.int_loads hl' (by decide)
   have c4 : csize .Mint32 = 4 := rfl
@@ -327,19 +327,42 @@ theorem tail_entry {m : mem} {b : block} {bs : List memval} {xs : List byte}
     · exact hva _ (by decide) (by decide) (by decide)
     · exact hva _ (by decide) (by decide) (by decide)
 
-theorem tail_cont {m : mem} {b : block} {nc mv1 mv2 : Int} {stk : Nat → Int}
+/-- `bm`'s entry bytes: the tail region's bytes beyond `stk`. -/
+theorem bm_entry {m : mem} {b : block} {bs : List memval} {xs : List byte}
+    (hlb : Mem.loadbytes m b (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80 + 8 * 64)) = some bs)
+    (hrb : readBytes false bs = some xs) :
+    Mem.loadbytes m b (zOfInt 480) (zOfInt 512) =
+      some (toMem ((xs.map Sparse.RefineSg.byteNat).drop 332)) := by
+  have hbs := RefineCells.mapM_byteOf_some hrb
+  subst hbs
+  rw [RefineCells.fofs_unsigned (by decide), RefineCells.zofNat] at hlb
+  have hlen : xs.length = 844 := by
+    have := Mem.loadbytes_length _ _ _ _ _ hlb
+    rw [List.length_map] at this
+    rw [this]; rfl
+  have := RefineCells.loadbytes_sub (o := 148) hlb (s := 332) (k := 512) (by decide)
+  rw [show ((148 : Int) + ((332 : Nat) : Int)) = 480 by decide,
+    show ((512 : Nat) : Int) = (512 : Int) by rfl] at this
+  rw [this, ← List.map_drop, ← List.map_drop, byteNat_eq, RefineCells.toMem_map_byteNat,
+    List.take_of_length_le (by rw [List.length_map, List.length_drop, hlen]; decide)]
+
+theorem tail_cont {m : mem} {b : block} {nc mv1 mv2 : Int} {stk : Nat → Int} {rest : List Nat}
     (hhm : Mem.loadbytes m b (zOfInt 148) (zOfInt 12) =
       some (toMem (Sparse.RefineSg.sBytes 4 nc ++ Sparse.RefineSg.sBytes 4 mv1 ++ Sparse.RefineSg.sBytes 4 mv2)))
-    (hs : ArrayAt m .Mint32 b 160 (RefineCells.I32 stk) 80) :
-    Mem.loadbytes m b (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80)) =
+    (hs : ArrayAt m .Mint32 b 160 (RefineCells.I32 stk) 80)
+    (hbm : Mem.loadbytes m b (zOfInt 480) (zOfInt 512) = some (toMem rest)) :
+    Mem.loadbytes m b (Ptrofs.unsigned (RefineCells.fofs 148)) (ZArith.BinInt.Z.of_nat (12 + 4 * 80 + 8 * 64)) =
       some (((Sparse.RefineSg.sBytes 4 nc ++ Sparse.RefineSg.sBytes 4 mv1 ++ Sparse.RefineSg.sBytes 4 mv2 ++
-        Sparse.RefineSg.arr 4 stk 80).map Sparse.RefineSg.natByte).map .Byte) := by
+        Sparse.RefineSg.arr 4 stk 80 ++ rest).map Sparse.RefineSg.natByte).map .Byte) := by
   have h2 := RefineCells.bytes_of_ints hs
   rw [show (160 : Int) = 148 + ((12 : Nat) : Int) by decide] at h2
-  have := RefineCells.loadbytes_join (k := 12) hhm h2
+  have h3 := RefineCells.loadbytes_join (k := 12) hhm h2
+  rw [show (480 : Int) = 148 + ((12 + 4 * 80 : Nat) : Int) by decide,
+    show (512 : Int) = ((512 : Nat) : Int) by rfl] at hbm
+  have h4 := RefineCells.loadbytes_join h3 hbm
   rw [RefineCells.fofs_unsigned (by decide), RefineCells.zofNat, natByte_eq, ← RefineCells.toMem_eq,
-    RefineCells.toMem_append, arr4_eq]
-  exact this
+    RefineCells.toMem_append, RefineCells.toMem_append, arr4_eq]
+  exact h4
 
 /-! ## Lab is onto -/
 
