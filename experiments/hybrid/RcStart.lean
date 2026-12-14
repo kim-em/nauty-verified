@@ -9,6 +9,10 @@ loop start state `{init P s with count, posp, longcode := numcells, hint := 0, m
 (`RefineCore.run`) for the decoded inputs `P`, `s` and the cell scan's `count`, `posp`
 (`Inv` at 106). `pro_frames`: the prologue's memory is a frame of the entry memory
 (`rc_final`'s `hpro` and `hsave`).
+
+`rc_native`: the native contract `RcNativeOf RefineCore.onBytes rc.toExecutable`, by
+`rc_entry_native`, `inv_entry`, `rc_loop` and `rc_final` (whose `0 ≤ *numcells` is `run`'s
+guard).
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
