@@ -574,6 +574,7 @@ theorem wp_mainLoopK {D : Dialect} (hD : D.Sem) (hDP : D.DelP) {u0 u1 u2 u3 u4 u
     (hWa : W L.ba) (hT : TrivialPassK xi f tr L ctx X K W)
     (hN : NontrivialPassK xi f ntr L ctx X K W) (hd : DoneK K le m L ctx st₀) (hx : X m st₀)
     (hQ : ∀ le' m', DoneK K le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
+      X m' (refineLoop ctx L.level (4 * n + 8) st₀) →
       Unch m m' W → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge f (mainLoopG D u0 u1 u2 u3 u4 u5 tr ntr) Q empty_env le m := by
   have hKg : KStab K [u0, u1, u2, u3, u4, u5, dense.id.split1] := hK.mono fun x hx => by
@@ -592,9 +593,11 @@ theorem wp_mainLoopK {D : Dialect} (hD : D.Sem) (hDP : D.DelP) {u0 u1 u2 u3 u4 u
     refine wp_guardC hD hU hMok hok hm ht hi ?_ ?_
     · intro le'' hstop ht'' ho
       simp only [E0_append]
-      refine hQ le'' m' ?_ hu hkA
-      rw [hloop, refineLoop_stop ctx L.level st hstop]
-      exact ⟨aw, hm, ht'', hKg _ _ hk ho, hi⟩
+      refine hQ le'' m' ?_ ?_ hu hkA
+      · rw [hloop, refineLoop_stop ctx L.level st hstop]
+        exact ⟨aw, hm, ht'', hKg _ _ hk ho, hi⟩
+      · rw [hloop, refineLoop_stop ctx L.level st hstop]
+        exact hxs
     · intro le'' s hnc hps ht'' hs1 ho
       simp only [E0_append]
       obtain ⟨G, rfl, hG, hloop'⟩ := refineLoop_next ctx L.level hF hnc hps
