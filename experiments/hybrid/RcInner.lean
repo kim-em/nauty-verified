@@ -109,7 +109,7 @@ theorem cellsIns_lengths (P : RefineCells.Par) (s : RefineCells.St) :
 theorem cells_decode (P : RefineCells.Par) (s : RefineCells.St) (h : CellsInts P s) :
     RefineCells.decode P.level P.m P.n P.wlo P.wn s.longcode (cellsIns P s) =
       some (cellsCutP P, cellsCut P s) := by
-  simp only [cellsIns, RefineCells.decode, Int.ofNat_nonneg, and_self, ↓reduceIte, Int.toNat_natCast,
+  simp only [cellsIns, RefineCells.decode, Int.natCast_nonneg, and_self, ↓reduceIte, Int.toNat_natCast,
     intAt_ints_cut h.lab, intAt_ints_cut h.ptn, intAt_ints_cut h.count, intAt_ints_cut h.bucket,
     intAt_ints_cut h.workperm, intAt_ints_cut h.posp, wordAt_words_cut, intAt_intBytes h.numcells,
     intAt_pair0 h.hint, intAt_pair1 h.maxpos]
@@ -156,7 +156,7 @@ theorem trivIns_lengths (P : RefineTrivial.Par) (s : RefineTrivial.St) :
 theorem triv_decode (P : RefineTrivial.Par) (s : RefineTrivial.St) (h : TrivInts P s) :
     RefineTrivial.decode P.level P.m P.n P.split1 s.longcode (trivIns P s) =
       some (trivCutP P, trivCut P s) := by
-  simp only [trivIns, RefineTrivial.decode, Int.ofNat_nonneg, and_self, ↓reduceIte, Int.toNat_natCast,
+  simp only [trivIns, RefineTrivial.decode, Int.natCast_nonneg, and_self, ↓reduceIte, Int.toNat_natCast,
     intAt_ints_cut h.lab, intAt_ints_cut h.ptn, intAt_ints_cut h.count, intAt_ints_cut h.posp,
     wordAt_words_cut, intAt_intBytes h.numcells, intAt_intBytes h.hint]
   rfl
