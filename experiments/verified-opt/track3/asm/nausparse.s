@@ -4862,7 +4862,7 @@ refine_sg:
 	addq	$4, 16(%rsp)
 	movq	16(%rsp), %rax
 	cmpl	%r11d, -4(%r12,%rax)
-	jg	.L919
+	jg	t3s_ntcount
 	movq	40(%rsp), %rax
 	movl	%r8d, 116(%rsp)
 	xorq	$27421, %rax
