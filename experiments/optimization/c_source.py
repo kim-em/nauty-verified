@@ -3562,7 +3562,8 @@ def cells_list_rc(original):
     `int refine_core(struct nv_ref *r)` (the interface of asm/refine_core.S). refine_core
     loads the fields into locals of refine's names (workperm, workset and bucket shadow the
     DYNALLSTAT globals), runs refine's former body with the callee structs r->triv and
-    r->cells in place of nv_arg's members, zeroes the scratch save .. triv (41 words) and
+    r->cells in place of nv_arg's members, copies active and workset to themselves word by
+    word once before the main loop (in place of active's copies before each inner call), zeroes the scratch save .. triv (41 words) and
     returns CLEANUP(longcode). refine keeps its allocations, zeroes the scratch of its local
     struct nv_ref, stores the fields and sets *code = refine_core(&nv_ref_arg). nv_arg keeps
     its three members (bestcell uses nv_bc_arg). This is c/opt/naugraph.c on opt/track2."""
@@ -3575,6 +3576,14 @@ def cells_list_rc(original):
     body = text[d:e]
     body = body.replace("nv_triv_arg.", "r->triv.").replace("&nv_triv_arg", "&r->triv")
     body = body.replace("nv_cells_arg.", "r->cells.").replace("&nv_cells_arg", "&r->cells")
+    # active and workset are copied word by word to themselves once, before the main loop
+    # (so that both hold plain bytes from there on), instead of active before each inner call.
+    copy = "            for (i = 0; i < M; ++i) active[i] = active[i];\n"
+    assert body.count(copy) == 2
+    body = body.replace(copy, "")
+    body = replace_once(body, "    while (*numcells < n",
+                        "    for (i = 0; i < M; ++i) { active[i] = active[i]; workset[i] = workset[i]; }\n"
+                        "    while (*numcells < n")
     s = text.index("union nv_args\n")
     core = RC_CORE_HEAD + decls + RC_CORE_LOADS + body + RC_CORE_TAIL
     return (text[:s] + RC_STRUCT + text[s:a] + core + RC_WRAPPER

@@ -340,6 +340,7 @@ refine_core(struct nv_ref *r)
     split1 = -1;
     hint = 0;
     maxpos = 0;
+    for (i = 0; i < M; ++i) { active[i] = active[i]; workset[i] = workset[i]; }
     while (*numcells < n && ((split1 = hint, ISELEMENT(active,split1))
                          || (split1 = nextelement(active,M,split1)) >= 0
                          || (split1 = nextelement(active,M,-1)) >= 0))
@@ -353,7 +354,6 @@ refine_core(struct nv_ref *r)
             r->triv.count = count; r->triv.active = active; r->triv.bucket = bucket;
             r->triv.level = level; r->triv.m = M; r->triv.n = n; r->triv.split1 = split1;
             r->triv.hint = hint; r->triv.longcode = longcode;
-            for (i = 0; i < M; ++i) active[i] = active[i];
             longcode = refine_trivial(&r->triv);
             hint = r->triv.hint;
         }
@@ -373,7 +373,6 @@ refine_core(struct nv_ref *r)
             r->cells.bucket = bucket; r->cells.workperm = workperm; r->cells.level = level;
             r->cells.m = M; r->cells.n = n; r->cells.wlo = wlo; r->cells.wn = wn; r->cells.hint = hint;
             r->cells.maxpos = maxpos; r->cells.longcode = longcode;
-            for (i = 0; i < M; ++i) active[i] = active[i];
             longcode = refine_cells(&r->cells);
             hint = r->cells.hint; maxpos = r->cells.maxpos;
         }
