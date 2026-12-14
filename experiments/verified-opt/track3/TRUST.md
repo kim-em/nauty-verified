@@ -27,6 +27,7 @@ byte list of the track-3 ELF. Its sha256 is in `receipt.json` (`elf_sha256.dense
 | 3 | `fabe1075b92d15c8ba8b284a5ca428896e4f6292ab66c54927bb8c994d5141d9` | `t3_isautom` (bsr bit scan) at 0x40a300, `dispatch_graph`'s isautom slot repointed; no fallback. `denseDispatch` takes the isautom contract as a hypothesis. Proof: `Track3.Isautom.dense_t3_isautom_spec` (`Fn/T3Isautom/Contract.lean`) |
 | 4 | `f4c0817b002111a808e931e002f34a7bf325b858c1c345d6084ceff3119c0f3b` | `t3_refa` at 0x40a3c0, `dispatch_graph`'s refine slot repointed: it grows naugraph's DYNALLSTAT blocks on the first call, then jumps to `t3_refine`. Proof: `Track3.Refa.dense_t3_refa_spec` (`Fn/T3Refa/Grow.lean`), nested over `dense_t3_refine_spec` in `Fn/DenseDispatch.lean` |
 | 5 | `8f340347897e2d475ea5514425d4d66208d31df003d1c18c486de579cf83e198` | `t3_refine` with a bottom-tested partition loop and bottom-tested ptn scans (RP's T1); t3_refine grows by 0x40, so `t3_targetcell` 0x40a040, `t3_isautom` 0x40a340, `t3_refa` 0x40a400. Same contracts and proofs, repaired for the new code |
+| 6 | `ef354d36faaabc78967b85ee731303a1dc2f2975c1d4afeb551a7f31d695fb80` | `t3_refine` keeps each nonsingleton cell's end in `count[c+1]` (RP's CT3); the splitter's end is loaded only when `split1` is a cell start, else scanned (RefineContract does not constrain `active`); the trivial partition tests the row bit by `shl` to the sign. Same contract. Proof: new model `Fn/T3Refine/ModelCE.lean`, simulated to the old one (`run_refineE`, `Fn/T3Refine/PureEMain.lean`) |
 
 ## Build (not trusted)
 
