@@ -1,6 +1,7 @@
 import NautyVerified.Proofs.RefineCore.C.Loads
 import NautyVerified.Proofs.Refine.Fn
 import NautyVerified.Proofs.Alloc.Dyn3We
+import NautyVerified.Logic.ForC
 
 /-!
 # The wrapper `refine` from `refine_core`'s specification
@@ -113,5 +114,70 @@ theorem scratchZero_of {m : mem} {bR : block} (h : ScratchZ m bR 41)
 theorem cast_zeroLong {m : mem} :
     Cfrontend.Cop.sem_cast (.Vint (Lib.Integers.Int.repr (zOfInt 0))) tint tlong m =
       some (.Vlong Int64.zero) := rfl
+
+/-- `zp = nv_ref_arg.save`'s value. -/
+abbrev zpOfs : ptrofs := Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat 88))
+
+theorem unsigned_zpOfs : intOfZ (Ptrofs.unsigned zpOfs) = 88 := by decide
+
+theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : mem}
+    (hzp : PTree.get dense.id.«zp» le = some (.Vptr bR zpOfs))
+    (hs : StructOk bR Ptrofs.zero 52 m)
+    (hQ : ∀ le' m', ScratchZ m' bR 41 → StructOk bR Ptrofs.zero 52 m' → Unch m m' (· = bR) →
+      Alloc.KeepA m m' → (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) →
+      Q.normal E0 (rEnv bR) le' m') :
+    Wp xi ge f zeroSave Q (rEnv bR) le m := by
+  let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) =>
+    k ≤ 41 ∧ PTree.get dense.id.«zi» le' = some (.Vint (ir k)) ∧
+    (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) ∧
+    ScratchZ m' bR k ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m'
+  let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
+    k < 41 ∧ PTree.get dense.id.«zi» le' = some (.Vint (ir k)) ∧
+    (∀ x, x ≠ dense.id.«zi» → PTree.get x le' = PTree.get x le) ∧
+    ScratchZ m' bR (k + 1) ∧ StructOk bR Ptrofs.zero 52 m' ∧ Unch m m' (· = bR) ∧ Alloc.KeepA m m'
+  refine wp_forLoopC (Inv := Inv) (Mid := Mid) dense.id.«zi» _ rfl _ 41 (by decide) ?_ ?_ ?_ ?_ ?_
+  · rintro k le' m' ⟨hk, hi, -⟩
+    refine ⟨hk, hi, ?_⟩
+    simp only [Exec.evalExpr, tv, hi, typeof, cop]
+    rw [show Lib.Integers.Int.repr (zOfInt 41) = ir ((41 : Nat) : Int) from rfl,
+      ir_lt (a := (k : Int)) (b := ((41 : Nat) : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+    simp only [Int.ofNat_lt]
+  · exact ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx,
+      fun i hi => absurd hi (Nat.not_lt_zero _), hs, Unch.refl _ _, Alloc.KeepA.refl _⟩
+  · rintro k le' m' hk ⟨-, hi, ho, hz, hs', hu, hka⟩
+    have hzp' : PTree.get dense.id.«zp» le' = some (.Vptr bR zpOfs) := by
+      rw [ho _ (by decide)]; exact hzp
+    have hacc : Mem.valid_access m' .Mint64 bR (zOfInt ((88 + 8 * k : Nat) : Int)) .Writable := by
+      have := hs' (11 + k) (by omega)
+      rw [unsigned_zero', Int.zero_add] at this
+      rwa [show ((8 * (11 + k) : Nat) : Int) = ((88 + 8 * k : Nat) : Int) by push_cast; omega] at this
+    obtain ⟨m'', hst⟩ := Mem.valid_access_store m' .Mint64 bR _ (.Vlong Int64.zero) hacc
+    have hadr : Ptrofs.unsigned (Ptrofs.add zpOfs (Ptrofs.mul (Ptrofs.repr
+        (Cfrontend.Ctypes.sizeof ge.genv_cenv tlong)) (Ptrofs.of_ints (ir k)))) =
+        zOfInt ((88 + 8 * k : Nat) : Int) := by
+      rw [addr_elem zpOfs (Cfrontend.Ctypes.sizeof ge.genv_cenv tlong) .Mint64 rfl unsigned_zpOfs (i := k) (by omega)
+        (by have : csize .Mint64 = 8 := rfl; rw [this]; omega)]
+      simp only [elemOfs, show csize .Mint64 = 8 from rfl]
+      congr 1
+    wp_step; wp_step
+    apply wp_assign_eval
+    simp only [Exec.evalLvalue, Exec.evalExpr, hzp', tv, hi, typeof, cop, ci, Exec.assignLoc,
+      Cfrontend.Ctypes.access_mode, Mem.storev, cast_zeroLong]
+    rw [hadr, hst]
+    refine ⟨True.intro, hk, hi, ho, fun i hi' => ?_, fun i hi' => Mem.store_valid_access_1 _ _ _ _ _ _ hst _ _ _ _ (hs' i hi'),
+      hu.trans (Unch.store hst rfl), hka.trans (Alloc.KeepA.store hst (by rw [intOfZ_zOfInt]; omega))⟩
+    by_cases hik : i < k
+    · rw [Mem.loadbytes_store_other _ _ _ _ _ _ hst _ _ _ (.inr (.inr (.inl ?_)))]
+      · exact hz i hik
+      · change intOfZ _ ≤ intOfZ _
+        simp only [intOfZ_add, intOfZ_zOfInt]
+        omega
+    · obtain rfl : i = k := by omega
+      have := Mem.loadbytes_store_same _ _ _ _ _ _ hst
+      exact this
+  · rintro k le' m' ⟨hk, hi, ho, rest⟩
+    exact ⟨hi, hk, temps_gss _ _ _, fun x hx => by rw [temps_gso _ _ hx, ho x hx], rest⟩
+  · rintro le' m' ⟨-, -, ho, hz, hs', hu, hka⟩
+    exact hQ le' m' hz hs' hu hka ho
 
 end NautyVerified.Proofs.Refine
