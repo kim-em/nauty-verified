@@ -2181,3 +2181,42 @@ def popcount_loop_source(original, base=None):
 
 CANDIDATES["popc"] = popcount_loop_source
 candidate_source = popcount_loop_source
+
+
+_TRV_SHL = "((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0)"
+
+
+def _trv_loop(ind):
+    return (f"{ind}c1 = cell1;\n{ind}c2 = cell2;\n{ind}labc1 = lab[c1];\n{ind}for (;;)\n{ind}{{\n"
+            f"{ind}    if {_TRV_SHL}\n{ind}    {{\n{ind}        if (++c1 > c2) break;\n"
+            f"{ind}        labc1 = lab[c1];\n{ind}    }}\n{ind}    else\n{ind}    {{\n"
+            f"{ind}        i = lab[c2];\n{ind}        lab[c1] = i;\n{ind}        lab[c2] = labc1;\n"
+            f"{ind}        labc1 = i;\n{ind}        if (--c2 < c1) break;\n{ind}    }}\n{ind}}}\n")
+
+
+def trivial_partition(text):
+    """The trivial-splitter partition loop (refine_trivial and refine1) keeps lab[c1] in
+    `labc1` across a swap instead of reloading it, exits from inside the loop, and tests
+    membership by shifting the row word so that the vertex's bit is the sign bit (track 3's
+    test). `i`, already an identifier of the unit, is the swap temporary."""
+    old = ("{i}c1 = cell1;\n{i}c2 = cell2;\n{i}while (c1 <= c2)\n{i}{{\n{i}    labc1 = lab[c1];\n"
+           "{i}    if ({m}(gptr,labc1))\n{i}        ++c1;\n{i}    else\n{i}    {{\n"
+           "{i}        lab[c1] = lab[c2];\n{i}        lab[c2] = labc1;\n{i}        --c2;\n{i}    }}\n{i}}}\n")
+    for ind, mac in (("        ", "ISELEMENT"), ("                ", "ISELEMENT1")):
+        o = old.format(i=ind, m=mac)
+        if text.count(o) != 1:
+            raise ValueError("trivial_partition: unexpected partition loop")
+        text = text.replace(o, _trv_loop(ind))
+    d = "    int c1,c2,labc1,cell1,cell2;\n    set *gptr;\n    int prev,next;"
+    if text.count(d) != 1:
+        raise ValueError("trivial_partition: unexpected refine_trivial locals")
+    return text.replace(d, "    int i,c1,c2,labc1,cell1,cell2;\n    set *gptr;\n    int prev,next;")
+
+
+def trivial_partition_source(original, base=None):
+    """popc, with the trivial partition loop of `trivial_partition` (gcc runtime)."""
+    return trivial_partition((base or popcount_loop_source)(original))
+
+
+CANDIDATES["trv"] = trivial_partition_source
+candidate_source = trivial_partition_source

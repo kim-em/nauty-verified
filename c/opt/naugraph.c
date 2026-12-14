@@ -399,7 +399,7 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
        int *count, set *active, int *code, int m, int n, int split1,
        long longcode, int hint, int maxpos)
 {
-    int c1,c2,labc1,cell1,cell2;
+    int i,c1,c2,labc1,cell1,cell2;
     set *gptr;
     int prev,next;
     int *posp;
@@ -418,16 +418,21 @@ refine_trivial(graph *g, int *lab, int *ptn, int level, int *numcells,
         }
         c1 = cell1;
         c2 = cell2;
-        while (c1 <= c2)
+        labc1 = lab[c1];
+        for (;;)
         {
-            labc1 = lab[c1];
-            if (ISELEMENT(gptr,labc1))
-                ++c1;
+            if ((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0)
+            {
+                if (++c1 > c2) break;
+                labc1 = lab[c1];
+            }
             else
             {
-                lab[c1] = lab[c2];
+                i = lab[c2];
+                lab[c1] = i;
                 lab[c2] = labc1;
-                --c2;
+                labc1 = i;
+                if (--c2 < c1) break;
             }
         }
         if (c2 >= cell1 && c1 <= cell2)
@@ -507,16 +512,21 @@ refine1(graph *g, int *lab, int *ptn, int level, int *numcells,
                 if (cell1 == cell2) continue;
                 c1 = cell1;
                 c2 = cell2;
-                while (c1 <= c2)
+                labc1 = lab[c1];
+                for (;;)
                 {
-                    labc1 = lab[c1];
-                    if (ISELEMENT1(gptr,labc1))
-                        ++c1;
+                    if ((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0)
+                    {
+                        if (++c1 > c2) break;
+                        labc1 = lab[c1];
+                    }
                     else
                     {
-                        lab[c1] = lab[c2];
+                        i = lab[c2];
+                        lab[c1] = i;
                         lab[c2] = labc1;
-                        --c2;
+                        labc1 = i;
+                        if (--c2 < c1) break;
                     }
                 }
                 if (c2 >= cell1 && c1 <= cell2)
