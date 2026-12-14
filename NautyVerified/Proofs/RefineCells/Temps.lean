@@ -21,7 +21,7 @@ open NautyVerified.RefineCells (Par St)
 
 /-- The temporaries fixed by the prologue. -/
 structure Fix (C : Ctx) (le : temp_env) : Prop where
-  a : PTree.get dense.id.«a» le = some (.Vptr C.bs Ptrofs.zero)
+  a : PTree.get dense.id.«a» le = some (.Vptr C.bs C.os)
   g : PTree.get dense.id.«g» le = some (.Vptr C.bg C.og)
   lab : PTree.get dense.id.«lab» le = some (.Vptr C.blab C.olab)
   ptn : PTree.get dense.id.«ptn» le = some (.Vptr C.bptn C.optn)

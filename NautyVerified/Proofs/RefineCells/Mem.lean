@@ -77,9 +77,12 @@ structure Ctx where
   m0 : mem
   opp_eq : base opp = base obk + 4 * (P.n + 2)
   distinct : [bs, bg, blab, bptn, bnc, bcnt, bact, bws, bbk, bwp].Pairwise (· ≠ ·)
+  /-- The struct's offset in its block: the struct's 112 bytes do not wrap. -/
+  os : ptrofs
+  os_fit : base os + 112 < 2 ^ 64
 
 /-- The struct's `hint`/`maxpos` pair. -/
-abbrev ohm : ptrofs := Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92))
+abbrev Ctx.ohm (C : Ctx) : ptrofs := Ptrofs.add C.os (Ptrofs.repr (ZArith.BinInt.Z.of_nat 92))
 
 /-- The regions' locations. -/
 def Ctx.locs (C : Ctx) : List Loc :=
@@ -87,7 +90,7 @@ def Ctx.locs (C : Ctx) : List Loc :=
    ⟨C.bptn, C.optn, 4 * C.P.n, true, false⟩, ⟨C.bnc, C.onc, 4, true, false⟩,
    ⟨C.bcnt, C.ocnt, 4 * C.P.n, true, false⟩, ⟨C.bact, C.oact, 8 * C.P.m, true, true⟩,
    ⟨C.bws, C.ows, 8 * C.P.m, false, true⟩, ⟨C.bbk, C.obk, 4 * (C.P.n + 2), true, false⟩,
-   ⟨C.bwp, C.owp, 4 * C.P.n, true, false⟩, ⟨C.bs, ohm, 8, true, false⟩,
+   ⟨C.bwp, C.owp, 4 * C.P.n, true, false⟩, ⟨C.bs, C.ohm, 8, true, false⟩,
    ⟨C.bbk, C.opp, 4 * C.P.n, true, false⟩]
 
 /-- Memory `m` holds the model state `s`. -/
