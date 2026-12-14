@@ -1,4 +1,5 @@
 import RcCompose
+import RcMem
 
 /-!
 # The inner calls of `refine_core`
@@ -16,35 +17,6 @@ open NautyVerified.Hybrid.CellsAsm
 open Kraken (WellFormedLayout Layout)
 set_option linter.deprecated false
 set_option maxRecDepth 100000
-
-/-- An 8-byte store reads back as the stored word. -/
-theorem load_store_self (m : DataMem) (a x : BitVec 64) :
-    Mem.loadInt (Mem.storeInt m a 8 x.toInt) a 8 = some (x.toNat : Int) := by
-  rw [loadInt_of_bytes _ _ _ (fun j => (Int.toBytes 8 x.toInt)[j]!)]
-  · have hl : (List.range 8).map (fun j => (Int.toBytes 8 x.toInt)[j]!) = Int.toBytes 8 x.toInt := by
-      apply List.ext_getElem
-      · simp [Int.toBytes_length]
-      · intro i h1 h2
-        simp [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem h2]
-    rw [hl, ofBytes_toBytes]
-    simp only [Option.some.injEq]
-    show x.toInt % 2 ^ 64 = x.toNat
-    rw [BitVec.toInt_eq_toNat_cond]
-    have := x.isLt
-    split <;> omega
-  · intro j hj
-    rw [getElem?_storeInt _ _ _ _ _ (by decide)]
-    have : (a + BitVec.ofNat 64 j - a).toNat = j := by
-      rw [show a + BitVec.ofNat 64 j - a = BitVec.ofNat 64 j by bv_omega, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    rw [this, if_pos hj]
-
-/-- A load that misses an 8-byte store. -/
-theorem load_store_apart (m : DataMem) (a b : BitVec 64) (v : Int) (n : Nat)
-    (h : ∀ j < n, 8 ≤ (b + BitVec.ofNat 64 j - a).toNat) :
-    Mem.loadInt (Mem.storeInt m a 8 v) b n = Mem.loadInt m b n := by
-  apply loadInt_congr
-  intro j hj
-  rw [getElem?_storeInt _ _ _ _ _ (by decide), if_neg (by have := h j hj; omega)]
 
 variable [l : WellFormedLayout rc]
 
