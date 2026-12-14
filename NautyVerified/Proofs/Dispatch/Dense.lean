@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.Dispatch.DenseRep
+import NautyVerified.Proofs.Alloc.WordsPlain
 import NautyVerified.Proofs.Isautom.Satisfies
 import NautyVerified.Proofs.Testcanlab.Satisfies
 import NautyVerified.Proofs.Updatecan.Satisfies
