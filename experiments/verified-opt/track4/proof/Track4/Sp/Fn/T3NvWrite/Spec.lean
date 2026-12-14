@@ -3,8 +3,9 @@ import Track4.Sp.Fn.T3NvWrite.Body
 /-!
 # `t3s_nv_write` meets `nv_write`'s contract at 0x40dc00
 
-`chunk076` of the iteration-3 sparse image is `nwProg` (`chunk076_eq`). The body (`w_body`)
-either returns with the digits of `0 ≤ x < 10 ^ 8` and `'\n'` appended to `outbuf` (`Done`), or
+`chunk076` of the iteration-5 sparse image is `nwProg` (`chunk076_eq`), which is
+`nwProgK (-6553599) 983055 (-2559)` (`nwProg_eq`). The body (`w_body`) either returns with the
+digits of `0 ≤ x ≤ 9999` and `'\n'` appended to `outbuf` (`Done`), or
 tail-jumps to the old `nv_write` at `sparseNvWrite = 0x401410` with the entry state up to
 scratch registers (`Old`), where `Track4.Sp.Fn.sparse_nv_write_spec` gives the post.
 -/
@@ -15,15 +16,15 @@ open Kraken (WellFormedLayout)
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Track4 (cell ProcSpec decimal)
 open Track4.Sparse Track4.Sp.IO
-open Track4.Sp.Fn (sparseNvWrite sparse_nv_write_spec nvw_rot3 nvw_swap decimal_eq digitsOf)
+open Track4.Sp.Fn (sparseNvWrite sparse_nv_write_spec nvw_rot3 nvw_swap decimal_eq digitsOf lsd)
 
 theorem chunk076_eq : chunk076 = nwProg := by decide
 
 theorem nw_entry : (letI := chunk076_layout; chunk076.toExecutable.addrOf 0) = Int64.ofInt 0x40dc00 := by
   letI := chunk076_layout; decide
 
-theorem nw_old : (letI := chunk076_layout; chunk076.toExecutable.addrOf 49 + -51408) = sparseNvWrite := by
-  have h1 : (letI := chunk076_layout; chunk076.toExecutable.addrOf 49 + -51408) = Int64.ofInt 0x401410 := by
+theorem nw_old : (letI := chunk076_layout; chunk076.toExecutable.addrOf 36 + -51360) = sparseNvWrite := by
+  have h1 : (letI := chunk076_layout; chunk076.toExecutable.addrOf 36 + -51360) = Int64.ofInt 0x401410 := by
     letI := chunk076_layout; decide +kernel
   have h2 : sparseNvWrite = Int64.ofInt 0x401410 := by
     unfold sparseNvWrite
@@ -37,12 +38,13 @@ theorem body_of_eq : ∀ (q : Program), q = nwProg → ∀ [WellFormedLayout q] 
     L ≤ 65536 → buf.length = 65536 → s.regs.rdi.toBitVec = BitVec.ofInt 64 x → -2 ^ 63 ≤ x → x < 2 ^ 63 →
     (s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G))) →
     Eventually (step1 q.toExecutable)
-      (fun st => Done s x L buf ra G st ∨ Old s (q.toExecutable.addrOf 49 + -51408) st)
+      (fun st => Done s x L buf ra G st ∨ Old s (q.toExecutable.addrOf 36 + -51360) st)
       ⟨s, q.toExecutable.addrOf 0⟩ := by
   intro q hq
   subst hq
+  rw [nwProg_eq]
   intro _ s x L buf ra G hL hb hrdi hx1 hx2 hm
-  exact w_body s x L buf ra G hL hb hrdi hx1 hx2 hm
+  exact w_body s x L buf ra G hL hb hrdi hx1 hx2 hm rfl rfl rfl
 
 /-- The body in the sparse image, from 0x40dc00. -/
 theorem nw_image (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : Int64)
@@ -57,24 +59,25 @@ theorem nw_image (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : 
   exact chunk076_eventually' h
 
 /-- The new output: `decimal x ++ [10]` after the first `L` bytes. -/
-theorem nw_take (x : Int) (hx0 : 0 ≤ x) (hx8 : x < 10 ^ 8) (L : Nat) (hL : L ≤ 65512)
+theorem nw_take (x : Int) (hx0 : 0 ≤ x) (hx9 : x ≤ 9999) (L : Nat) (hL : L ≤ 65528)
     (buf : List UInt8) (hb : buf.length = 65536) :
-    (buf2 buf L (nd x) (aw x)).take (L + nd x + 1) = buf.take L ++ (decimal x ++ [10]) ∧
-      (buf2 buf L (nd x) (aw x)).length = 65536 ∧ nd x ≤ 8 := by
-  have hx' : x.natAbs < 10 ^ 8 := by omega
-  obtain ⟨hn1, hn8⟩ := lsd_len_le x.natAbs hx'
-  have hnd : nd x ≤ 8 := hn8
+    (buf2 buf L (aw x)).take (L + nd x + 1) = buf.take L ++ (decimal x ++ [10]) ∧
+      (buf2 buf L (aw x)).length = 65536 ∧ nd x ≤ 4 := by
+  have hx' : x.natAbs ≤ 9999 := by omega
+  have hz := len_zc x.natAbs hx'
+  have hnd : nd x ≤ 4 := by show (lsd x.natAbs).length ≤ 4; omega
   have hA : (Int.toBytes 8 (BitVec.ofNat 64 (aw x)).toInt).length = 8 := Int.toBytes_length _ _
   have haw : aw x < 2 ^ 64 := by
-    have := W8_lt (fun j => 48 + D x.natAbs j) (fun j _ => by have := D_lt x.natAbs j; omega)
+    have := WB_lt x.natAbs
     exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
   refine ⟨?_, ?_, hnd⟩
+  · unfold buf2 Track4.Sp.Fn.ovw
+    rw [List.append_assoc, List.take_append, List.take_of_length_le (by simp; omega), List.length_take,
+      Nat.min_eq_left (by omega), show L + nd x + 1 - L = nd x + 1 by omega, List.take_append_of_le_length
+      (by rw [hA]; omega), ascii_take x.natAbs hx' _ (bv_ofNat_toNat _ haw), decimal_eq,
+      ite_eq_right_iff.mpr (by omega), List.nil_append]
   · unfold buf2
-    rw [ovw2_take _ _ _ _ (by rw [hA]; exact hn8) (by rw [hA]; omega),
-      ascii_take x.natAbs hx' _ (bv_ofNat_toNat _ haw), decimal_eq, ite_eq_right_iff.mpr (by omega), List.nil_append,
-      List.append_assoc]
-  · unfold buf2
-    rw [ovw2_length _ _ _ _ (by rw [hA]; exact hn8) (by rw [hA]; omega) (by omega), hb]
+    rw [Track4.Sp.Fn.ovw_length _ _ _ (by rw [hA]; omega), hb]
 
 /-- **`t3s_nv_write` meets `nv_write`'s contract** at 0x40dc00. -/
 theorem t3s_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : Int64) :
@@ -96,10 +99,10 @@ theorem t3s_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra :
   rcases hm with ⟨hx0, hx8, hle, hpc, hrsp, hsv, hdf', hrom', hmem, hsk⟩ | ⟨hpc, hfx⟩
   · obtain ⟨e1, e2, e3⟩ := nw_take x hx0 hx8 len hle buf hb
     have hmem' : m.data.dmem =⋆ cell 8 outlenA ↑(len + nd x + 1) ⋆
-        Eq ((buf2 buf len (nd x) (aw x)).At outbufA) ⋆
+        Eq ((buf2 buf len (aw x)).At outbufA) ⋆
         (RetCell ra t.regs.rsp.toBitVec ⋆ (Reserve 40 t.regs.rsp.toBitVec ⋆ R)) := by ecancel
     have q1 := OutState.intro (out := os.out) (O := O ++ decimal x ++ [10]) (len + nd x + 1)
-      (buf2 buf len (nd x) (aw x)) e2 (by simp only [bufCap]; omega) hfd
+      (buf2 buf len (aw x)) e2 (by simp only [bufCap]; omega) hfd
       (by rw [e1, ← hO, List.append_assoc, List.append_assoc]) hmem'
     have q2 := Owned.intro (nvw_swap q1) (Int.toBytes_length _ _)
     refine .done _ ⟨rfl, hpc, rfl, ⟨hrsp, by rw [hdf', hdf], hsv, ?_⟩, hrom', hsk⟩
