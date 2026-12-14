@@ -9313,7 +9313,7 @@
      "evidence": "Track4.Final.dense_elf_correct: [propext, Classical.choice, Quot.sound] (~/track3-scratch/logs/check_trust7.log line 125967)"
     },
     "track2_check28": {
-     "commit": "482d0501 (opt/track2-int), merged into opt/track2 as 23686a9c",
+     "commit": "482d0501 (opt/track2-int), merged into opt/track2 as 23686a9c; SHA256SUMS and TRUST artifact lines at 4601aeef",
      "source": "opt-track2 .lake/t2-check28/external/dense-hybrid",
      "theorem": "NautyVerified.Hybrid.densenauty_track2",
      "audit_output": [
@@ -9322,7 +9322,7 @@
       "EXIT 0"
      ],
      "audit_output_source": "opt-track2-int .lake/t2-check28.log lines 267136, 341388, 341408",
-     "sha256sums": "opt-track2 .lake/t2-check28/SHA256SUMS lists 0dafe4ff… for external/dense-hybrid; the committed experiments/hybrid/SHA256SUMS at 482d0501 and 23686a9c still lists check27 (5cd45c57…)",
+     "sha256sums": "opt-track2 .lake/t2-check28/SHA256SUMS lists 0dafe4ff… for external/dense-hybrid; the committed experiments/hybrid/SHA256SUMS lists 0dafe4ff… from opt/track2 4601aeef (the commit after the merge 23686a9c; 482d0501 and 23686a9c still list check27)",
      "measured_copy": ".lake/verified-opt/track2-check28/external/dense-hybrid; hash checked",
      "sparse": "track 2 sparse stays check27a"
     },

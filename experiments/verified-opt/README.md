@@ -1241,7 +1241,7 @@ In the figure, its curve lies under track 4's.
   - line 341388: "trust check passed: 981622 constants";
   - line 341408: EXIT 0.
 
-  The build directory's SHA256SUMS lists `0dafe4ff…`, but the committed `experiments/hybrid/SHA256SUMS` at 482d0501 and 23686a9c still lists check27 (`5cd45c57…`). Track 2 sparse stays check27a.
+  The build directory's SHA256SUMS lists `0dafe4ff…`, and so does the committed `experiments/hybrid/SHA256SUMS` from opt/track2 4601aeef, the commit after the merge, which also adds the TRUST artifact lines. 482d0501 and 23686a9c still list check27 (`5cd45c57…`). Track 2 sparse stays check27a.
 - **Track 3 sparse iteration 3:** `699e780fda8f93d39642a90c90e36a7b4eac89d46ba15ccdfff247fa2b3ddcf9`, which replaces the I/O calls in `main`/`emit_generator` with verified `t3s_nv_read`/`t3s_nv_write` leaves (opt/track3 646b5169, merging t3/io; receipt 68886d03). Its log is `~/track3-scratch/logs/check_trust_s3.log`:
   - line 223516: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
   - line 223534: "trust check passed: 69032 constants";

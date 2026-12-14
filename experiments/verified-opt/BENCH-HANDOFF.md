@@ -207,7 +207,7 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 
 ## Frame 42 (done): track 2 check28 (dense) and track 3 sparse iteration 3
 
-- **New entrants:** `track2-check28` (`.lake/verified-opt/track2-check28/external/dense-hybrid`, 0dafe4ff…; 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; refine_core in asm). The committed `experiments/hybrid/SHA256SUMS` still lists check27, so check the build directory's SHA256SUMS. `track3-s3` (`.lake/verified-opt/track3-s3/sparse`, 699e780f…; opt/track3 646b5169; verified nv_read/nv_write).
+- **New entrants:** `track2-check28` (`.lake/verified-opt/track2-check28/external/dense-hybrid`, 0dafe4ff…; 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; refine_core in asm). The committed `experiments/hybrid/SHA256SUMS` lists it from 4601aeef, the commit after the merge. Expected next: check29a (track 2 static, both sides) and track 3 sparse iteration 4. `track3-s3` (`.lake/verified-opt/track3-s3/sparse`, 699e780f…; opt/track3 646b5169; verified nv_read/nv_write).
 - **Lineup (7 entrants per side, 14 rounds valid):** dense: track 4, blk, G1, p2h, iter 7, check27, check28. Sparse: track 4, blk, G1, unr, check27a, s2, s3. G0, the interim build, iter 6 and s0 were dropped.
 - **Runs:** `runs/frame42-dense` (14 rounds, started at load 76, track 4 14.28 s) and `runs/frame42-sparse` (28 rounds, under-load fallback, load 112–145, track 4 2.93 s), plus `cycles.json` in each (CPU 84).
 - **Standings (wall vs track 4, geomean / total):** dense: iter 7 2.211× / 2.851×, check28 2.007× / 2.755×, G1 1.997× / 2.656×. Sparse: s3 1.167× / 1.293×, G1 1.146× / 1.295×, s2 1.145× / 1.257×.

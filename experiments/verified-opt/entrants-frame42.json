@@ -40,7 +40,7 @@
    "label": "track2-check28",
    "role": "track2",
    "path": ".lake/verified-opt/track2-check28/external/dense-hybrid",
-   "build": "track 2 check28: commit 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; ELF from opt-track2 .lake/t2-check28/external/dense-hybrid (SHA256SUMS in that dir lists it; the committed experiments/hybrid/SHA256SUMS still lists check27); opt-track2-int .lake/t2-check28.log line 267136 densenauty_track2 [propext, Classical.choice, Quot.sound], line 341388 trust check passed 981622 constants, line 341408 EXIT 0; coordinator-verified; sha256 checked"
+   "build": "track 2 check28: commit 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; ELF from opt-track2 .lake/t2-check28/external/dense-hybrid (SHA256SUMS in that dir lists it; the committed experiments/hybrid/SHA256SUMS lists it from 4601aeef, the commit after the merge); opt-track2-int .lake/t2-check28.log line 267136 densenauty_track2 [propext, Classical.choice, Quot.sound], line 341388 trust check passed 981622 constants, line 341408 EXIT 0; coordinator-verified; sha256 checked"
   }
  ],
  "sparse": [
