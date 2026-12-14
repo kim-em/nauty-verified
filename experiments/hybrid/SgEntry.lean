@@ -67,11 +67,11 @@ include hlab hptn hlast hrcx hr8 hr9 hr10 hr15
 theorem loop_csl (c : Nat) (hc : c < E.P.n) (res : Nat × (Nat → Int))
     (cont : ∀ (d : MachineData) (a : UInt64),
       d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 res.1), rsi := .ofBitVec (BitVec.ofNat 64 c), rdx := a } →
-      d.zmms = z → d.df = df → E.Img { S with cst := res.2 } d.dmem → At 36 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with cst := res.2 } d.dmem → At 28 d Q) :
     ∀ k i (C : Nat → Int) (d : MachineData) (a : UInt64), i < E.P.n → E.P.n - i ≤ k →
       startRun E.P S.lab S.ptn c k i C = res →
       d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 i), rsi := .ofBitVec (BitVec.ofNat 64 c), rdx := a } →
-      d.zmms = z → d.df = df → E.Img { S with cst := C } d.dmem → At 30 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with cst := C } d.dmem → At 22 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro k
@@ -110,14 +110,14 @@ theorem loop_csl (c : Nat) (hc : c < E.P.n) (res : Nat × (Nat → Int))
       exact cont d1 (.ofBitVec (BitVec.ofNat 64 j)) (by rw [r1', hd]) (by rw [z1, hz]) (by rw [df1, hdf])
         (by rw [m1]; exact hs)
 
-/-- `.Lcs`: `CELLSTART` from `i`. -/
+/-- `.Lcst`: `CELLSTART` from `i`. -/
 theorem loop_cs (res : Nat → Int)
     (cont : ∀ (d : MachineData) (a0 a1 a2 : UInt64), d.regs = { r1 with rax := a0, rsi := a1, rdx := a2 } →
-      d.zmms = z → d.df = df → E.Img { S with cst := res } d.dmem → At 37 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with cst := res } d.dmem → At 38 d Q) :
     ∀ k i (C : Nat → Int) (d : MachineData) (a1 a2 : UInt64), i ≤ E.P.n → E.P.n - i ≤ k →
       starts E.P S.lab S.ptn k i C = res →
       d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 i), rsi := a1, rdx := a2 } →
-      d.zmms = z → d.df = df → E.Img { S with cst := C } d.dmem → At 19 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with cst := C } d.dmem → At 35 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro k
@@ -127,18 +127,18 @@ theorem loop_cs (res : Nat → Int)
     simp only [starts] at hres
     subst hres
     refine At.seq (blk_cs d E.P.n i hn (by omega) (by rw [hd]; exact hrcx) (by rw [hd])) fun d1 r1' z1 m1 df1 => ?_
-    rw [if_pos (by omega)]
+    rw [if_neg (by omega)]
     exact cont d1 _ _ _ (by rw [r1', hd]) (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
   | succ k ih =>
     intro i C d a1 a2 hi hk hres hd hz hdf himg
     refine At.seq (blk_cs d E.P.n i hn (by omega) (by rw [hd]; exact hrcx) (by rw [hd])) fun d1 r1' z1 m1 df1 => ?_
     simp only [starts] at hres
     by_cases hin : E.P.n ≤ i
-    · rw [if_pos hin]
+    · rw [if_neg (by omega)]
       rw [if_neg (by omega)] at hres
       subst hres
       exact cont d1 _ _ _ (by rw [r1', hd]) (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
-    rw [if_neg hin]
+    rw [if_pos (by omega)]
     rw [if_pos (by omega)] at hres
     have hi' : i < E.P.n := by omega
     obtain ⟨l0, l1⟩ := hlab i hi'
@@ -178,12 +178,12 @@ theorem loop_cs (res : Nat → Int)
 
 end loops
 
-/-- Instructions 0-37: park the callee-saved registers, load the table registers, and run
+/-- Instructions 0-38: park the callee-saved registers, load the table registers, and run
     `CELLSTART` if `init` is set. -/
 theorem part_entry {st : St} (hA : E.s0.regs.rdi.toBitVec = E.A) (himg : E.Img st E.s0.dmem)
     (hR : Ranged E.P st) (hlc : Mem.loadInt E.s0.dmem (E.A + 120) 8 = some (st.longcode : Int))
     (hna : Mem.loadInt E.s0.dmem (E.A + 140) 4 = some (st.nactive : Int)) (hD : Dom E.P st)
-    (Q : MachineState → Prop) (cont : ∀ d, Main E (initSt E.P st) d → At 37 d Q) : At 0 E.s0 Q := by
+    (Q : MachineState → Prop) (cont : ∀ d, Main E (initSt E.P st) d → At 38 d Q) : At 0 E.s0 Q := by
   have hn := h.n_lt
   have hL := hD.longcode
   have hN : st.nactive < 2 ^ 31 := by have := hD.nactive; omega
@@ -242,7 +242,9 @@ theorem part_entry {st : St} (hA : E.s0.regs.rdi.toBitVec = E.A) (himg : E.Img s
   · rw [if_neg hi]
     have hP : E.P.init = true := by rw [h.init]; simp only [decide_eq_true_eq]; exact hi
     refine At.seq (blk_csinit d1 E.A E.P.n hn (by rw [r1']; exact hA) (by rw [m1]; exact h132))
-      fun d2 r2 z2 m2 df2 => ?_
+      fun d2' r2' z2' m2' df2' => ?_
+    refine At.seq (blk_csjmp d2') fun d2 r2 z2 m2 df2 => ?_
+    rw [r2'] at r2; rw [z2'] at z2; rw [m2'] at m2; rw [df2'] at df2
     have ptn_ok : ∀ i < E.P.n, I32 (st.ptn i) := hR.ptn
     refine loop_cs h st { d1.regs with rcx := .ofBitVec (BitVec.ofNat 64 E.P.n) } d1.zmms d1.df Q hD.lab ptn_ok
       hD.last rfl (by rw [r1']) (by rw [r1']) (by rw [r1']) (by rw [r1']) _ ?_ E.P.n 0 st.cst d2 d1.regs.rsi

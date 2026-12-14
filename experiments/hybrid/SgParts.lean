@@ -7,13 +7,14 @@ The native states at the routine's phase boundaries and the part lemmas that run
 code between them. Instruction indices are those of `sgProgram` (labels count); the
 source labels of `asm/refine_sg.S` are
 
-* `0` the entry, `19` `.Lcs` (`CELLSTART`), `37` `.Lmain`, `94` `.Lm1ok`,
-* `115` `.Lm2ok`, `131` `.Lth` (trivial hits), `152` `.Lnthits`, `158` `.Lnto` (nontrivial
-  hits), `202` `.Lsort`, `207` `.Lshell` (shellsort), `245` `.Lsorted`,
-* `256` `.Ltd` (trivial division), `352` `.Ltddone`, `356` `.Lntdiv`, `359` `.Lnd`
-  (nontrivial division), `379` `.Lndpart`, `385` `.Lndl`, `434` `.Lndend`, `504`
-  `.Lnddone`, `508` `.Lndextra`, `526` `.Lqpop` (`sortindirect`), `804` `.Lqdone`,
-  `841` `.Lfr` (the extra fragments), `889` `.Lfrend`, `920` `.Lend`, `933` `.Lbm` (the bitmap
+* `0` the entry, `19` `CELLSTART` (`.Lcs` at `29`, the loop test `.Lcst` at `35`), `38` `.Lmain`,
+  `95` `.Lm1ok`, `116` `.Lm2ok`, `132` the trivial hits (unrolled by two: `.Lth` `137`, `.Lth1`
+  `148`), `169` `.Lnthits`, `175` `.Lnto` (nontrivial hits, unrolled by two: `.Lnti` `191`, `.Lnti1`
+  `200`), `246` `.Lsort`, `251` `.Lshell` (shellsort), `289` `.Lsorted`,
+* `300` `.Ltd` (trivial division), `396` `.Ltddone`, `400` `.Lntdiv`, `403` `.Lnd`
+  (nontrivial division; `.Lndrun` `417`), `425` `.Lndpart`, `431` `.Lndl`, `480` `.Lndend`, `550`
+  `.Lnddone`, `554` `.Lndextra`, `572` `.Lqpop` (`sortindirect`), `850` `.Lqdone`,
+  `887` `.Lfr` (the extra fragments), `935` `.Lfrend`, `966` `.Lend`, `979` `.Lbm` (the bitmap
   sort, after the epilogue).
 
 Every lemma holds for every well-formed layout of `sgProgram`. The part lemmas are
