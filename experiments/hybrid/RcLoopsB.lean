@@ -37,7 +37,7 @@ theorem regs_rsi (r : Reg64s) (a b : BitVec 64) (hb : r.rsi.toBitVec = b) :
 theorem regs_rdx (r : Reg64s) (a : BitVec 64) (ha : r.rdx.toBitVec = a) : { r with rdx := .ofBitVec a } = r := by
   cases r; simp only at ha; subst ha; rfl
 
-theorem regs_rax (r : Reg64s) (a : BitVec 64) (ha : r.rax.toBitVec = a) : { r with rax := .ofBitVec a } = r := by
+theorem regs_rax_b (r : Reg64s) (a : BitVec 64) (ha : r.rax.toBitVec = a) : { r with rax := .ofBitVec a } = r := by
   cases r; simp only at ha; subst ha; rfl
 
 theorem regs_r9 (r : Reg64s) (a : BitVec 64) (ha : r.r9.toBitVec = a) : { r with r9 := .ofBitVec a } = r := by
@@ -286,7 +286,7 @@ theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → 
     rw [Nat.add_zero] at hend
     refine At.seq (blk_wlo_hit d WS (y a) a hend hrsi hrax (hld a (Nat.le_refl _) (by omega))) ?_
     intro d1 hr1 hz1 hm1 hdf1
-    exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) hend d1 (by rw [hr1, regs_rax _ _ hrax])
+    exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) hend d1 (by rw [hr1, regs_rax_b _ _ hrax])
       hz1 hm1 hdf1
   | succ k ih =>
     intro a d hb hrsi hrax hld hend hT
@@ -305,7 +305,7 @@ theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → 
       · exact hz i (by omega) i2
     · refine At.seq (blk_wlo_hit d WS (y a) a h0 hrsi hrax (hld a (Nat.le_refl _) (by omega))) ?_
       intro d1 hr1 hz1 hm1 hdf1
-      exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1 (by rw [hr1, regs_rax _ _ hrax])
+      exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1 (by rw [hr1, regs_rax_b _ _ hrax])
         hz1 hm1 hdf1
 
 /-- The `wn` scan from `R33` (212) at `rdx = b + f + 1`, downwards: to `R32` (217) at the first
