@@ -151,9 +151,11 @@ callee's inputs and the core's state after the call are the contents cut through
 `int` wrapped to 32 bits, an `int` array zero from its length on, a word array zero from its
 length on (`Cut.lean`: `cutI n f = intAt (ints f n)`, `cutW m f = wordAt (words f m)`). -/
 
-open NautyVerified.RefineCells (intAt intBytes) in
-/-- An `int` as stored and loaded again: wrapped to 32 bits. -/
-def wrap32 (v : Int) : Int := intAt (intBytes v) 0
+/-- An `int` as stored and loaded again: wrapped to 32 bits (`Cut.wrap32_eq`:
+`intAt (intBytes v) 0 = wrap32 v`). -/
+def wrap32 (v : Int) : Int :=
+  let u := v % 2 ^ 32
+  if u < 2 ^ 31 then u else u - 2 ^ 32
 
 /-- An `int` array of length `n` as stored and loaded again. -/
 def cutI (n : Nat) (f : Nat → Int) : Nat → Int := fun i => if i < n then wrap32 (f i) else 0

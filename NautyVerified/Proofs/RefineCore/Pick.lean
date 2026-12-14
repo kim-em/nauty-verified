@@ -19,11 +19,9 @@ theorem le_leBytes : ∀ (k v : Nat), v < 256 ^ k → le (leBytes k v) = v :=
   wordAt_words.le_leBytes'
 
 theorem wrap32_of {v : Int} (h0 : 0 ≤ v) (h : v < 2 ^ 31) : wrap32 v = v := by
-  simp only [wrap32, intAt, intBytes, Nat.mul_zero, List.drop_zero]
   have hm : v % 2 ^ 32 = v := Int.emod_eq_of_lt h0 (by omega)
-  rw [hm, List.take_of_length_le (by rw [length_leBytes]; exact Nat.le_refl _),
-    le_leBytes 4 _ (by omega)]
-  rw [if_pos (by omega)]; omega
+  simp only [wrap32, hm]
+  rw [if_pos h]
 
 theorem setRep_cutW {n M : Nat} {a : Nat → BitVec 64} {s : VSet n} (h : SetRep a M s) :
     SetRep (cutW M a) M s := by
