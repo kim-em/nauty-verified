@@ -465,51 +465,38 @@ t3s_pad2:
 	.type t3s_nv_write,@function
 t3s_nv_write:
 	movq	0x424160, %r8		/* L = outlen */
-	cmpq	$65512, %r8
-	ja	.Lw_old			/* a flush -> old */
-	cmpq	$99999999, %rdi
-	ja	.Lw_old			/* x < 0 or x >= 10^8 -> old */
-	movl	$0xd1b71759, %eax
-	imulq	%rdi, %rax
-	shrq	$45, %rax		/* hi = x / 10000 */
-	imulq	$10000, %rax, %rdx
+	cmpq	$9999, %rdi
+	ja	.Lw_old			/* x < 0 or x >= 10^4 -> old */
+	cmpq	$65528, %r8
+	ja	.Lw_old			/* L + 8 > OUTCAP (maybe a flush) -> old */
+	xorl	%eax, %eax
+	cmpq	$1000, %rdi
+	adcq	$0, %rax
+	cmpq	$100, %rdi
+	adcq	$0, %rax
+	cmpq	$10, %rdi
+	adcq	$0, %rax		/* z = [x<1000]+[x<100]+[x<10], leading zero digits of 4 */
+	movl	$5, %edx
+	subq	%rax, %rdx		/* k = ndig + 1 */
+	addq	%r8, %rdx
+	movq	%rdx, 0x424160		/* outlen = L + ndig + 1, early */
+	imulq	$5243, %rdi, %rcx
 	movq	%rdi, %rsi
-	subq	%rdx, %rsi		/* lo = x - 10000 hi */
-	shlq	$32, %rsi
-	orq	%rax, %rsi		/* m = hi | lo << 32 */
-	imulq	$10486, %rsi, %rax
-	shrq	$20, %rax
-	movabsq	$0x0000007f0000007f, %rdx
-	andq	%rdx, %rax		/* h = m / 100 in each 32-bit lane */
-	imulq	$100, %rax, %rdx
-	subq	%rdx, %rsi
-	shlq	$16, %rsi
-	orq	%rax, %rsi		/* m2 = h | (m - 100 h) << 16: four 16-bit lanes < 100 */
-	imulq	$103, %rsi, %rax
-	shrq	$10, %rax
-	movabsq	$0x000f000f000f000f, %rdx
-	andq	%rdx, %rax		/* t = m2 / 10 in each 16-bit lane */
-	imulq	$10, %rax, %rdx
-	subq	%rdx, %rsi
+	shlq	$16, %rsi		/* x << 16 */
+	shrq	$19, %rcx		/* hi = x / 100 */
+	imulq	$-6553599, %rcx, %rcx	/* hi (1 - 100 * 2^16) */
+	addq	%rcx, %rsi		/* m = hi | (x - 100 hi) << 16: two 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rcx
+	shrq	$10, %rcx
+	andq	$0x000f000f, %rcx	/* t = m / 10 in each lane */
+	imulq	$-2559, %rcx, %rcx	/* t (1 - 10 * 2^8) */
 	shlq	$8, %rsi
-	orq	%rax, %rsi		/* d = t | (m2 - 10 t) << 8: eight digit bytes, most significant first */
-	movq	%rsi, %rax
-	btsq	$60, %rax		/* y = d | 2^60 (nonzero) */
-	movq	%rax, %rdx
-	negq	%rdx
-	andq	%rdx, %rax		/* y & -y */
-	bsrq	%rax, %rcx
-	andq	$56, %rcx		/* s = 8 z, z = the number of leading zero digits (<= 7) */
-	movabsq	$0x3030303030303030, %rdx
+	movabsq	$0x0a30303030, %rdx
 	addq	%rdx, %rsi
-	shrq	%cl, %rsi		/* the 8 - z digits, then z zero bytes */
+	addq	%rcx, %rsi		/* t | (m - 10 t) << 8, plus '0' per digit and '\n' in byte 4 */
+	leaq	0(,%rax,8), %rcx
+	shrq	%cl, %rsi		/* the ndig digits, '\n', zero bytes */
 	movq	%rsi, 0x424180(%r8)	/* outbuf[L .. L+8) */
-	shrq	$3, %rcx
-	leaq	8(%r8), %rax
-	subq	%rcx, %rax		/* L + ndig, ndig = 8 - z */
-	movb	$10, 0x424180(%rax)	/* '\n' */
-	addq	$1, %rax
-	movq	%rax, 0x424160		/* outlen = L + ndig + 1 */
 	ret
 .Lw_old:
 	jmp	0x401410
@@ -519,7 +506,7 @@ t3s_nv_write:
 	.globl t3s_pad3
 	.type t3s_pad3,@function
 t3s_pad3:
-	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.nops 0x40dd00 - (0x40d730 + (. - t3s_targetcell)), 11
 	.size t3s_pad3, .-t3s_pad3
 
 /* t3s_cheapautom(ptn = rdi, level = esi, digraph = edx, n = ecx): cheapautom_sg's contract
