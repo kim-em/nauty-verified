@@ -17,6 +17,7 @@ Each loop is stated in continuation form, with the exact machine data at each ex
 
 namespace NautyVerified.Hybrid.RcAsm
 open NautyVerified.Hybrid.CellsAsm
+open NautyVerified.RefineCells (bit)
 set_option linter.deprecated false
 set_option maxHeartbeats 400000
 
@@ -343,5 +344,62 @@ theorem loop_wn (WS : BitVec 64) (y : Nat → BitVec 64) (b : Nat) (hyb : y b �
       intro d1 hr1 hz1 hm1 hdf1
       exact hT (b + (f + 1) + 1) (by omega) (Nat.le_refl _) (fun i h1 h2 => by omega) h0 d1
         (by rw [hr1, regs_rdx _ _ hrdx]) hz1 hm1 hdf1
+
+/-- The `ADDELEMENT` loop from `R29` (194) at `i ≤ e` (`e = split2`), for the labels `v`:
+    to 204 with `Inv (e + 1)`. The invariant `Inv` on memory is the caller's: at each `i'` it gives
+    `lab[i']` and the word `workset[v i' / 64]`, and holds again after the `or`. -/
+theorem loop_add (WS LAB : BitVec 64) (e : Nat) (he : e + 1 < 2 ^ 31) (v : Nat → Nat) (hv : ∀ i, v i < 2 ^ 31)
+    (Inv : Nat → DataMem → Prop)
+    (hstep : ∀ i mem, i ≤ e → Inv i mem →
+      Mem.loadInt mem (LAB + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 (v i)).toNat : Int) ∧
+      ∃ u : BitVec 64, Mem.loadInt mem (WS + BitVec.ofNat 64 (8 * (v i / 64))) 8 = some (u.toNat : Int) ∧
+        Inv (i + 1) (Mem.storeInt mem (WS + BitVec.ofNat 64 (8 * (v i / 64))) 8 (u ||| bit (v i)).toInt))
+    (Q : MachineState → Prop) :
+    ∀ (k i : Nat) (d : MachineData), i + k = e →
+      d.regs.rsi.toBitVec = WS → d.regs.rdi.toBitVec = LAB → d.regs.r8.toBitVec = 9223372036854775808#64 →
+      d.regs.r9.toBitVec = BitVec.ofNat 64 i → d.regs.r11.toBitVec = BitVec.ofNat 64 e → Inv i d.dmem →
+      (∀ d' : MachineData,
+        d'.regs = { d.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (v e)), rax := .ofBitVec (BitVec.ofNat 64 (v e / 64)),
+          rdx := .ofBitVec (bit (v e)), r9 := .ofBitVec (BitVec.ofNat 64 (e + 1)) } →
+        d'.zmms = d.zmms → Inv (e + 1) d'.dmem → d'.df = d.df → At 204 d' Q) →
+      At 194 d Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro i d hi hrsi hrdi hr8 hr9 hr11 hinv hK
+    simp only [Nat.add_zero] at hi
+    subst hi
+    obtain ⟨hl, u, hu, hinv'⟩ := hstep i d.dmem (Nat.le_refl _) hinv
+    refine At.seq (blk_add1 d LAB i (v i) (hv i) hrdi hr9 hl) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    refine At.seq (blk_shr199 d1 9223372036854775808#64 (v i) (by rw [hr1]) (by rw [hr1]; exact hr8)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine At.seq (blk_add2 d2 WS (bit (v i)) u (v i / 64) i i (by omega) (by omega)
+      (by rw [hr2, hr1]; exact hrsi) (by rw [hr2, hr1]) (by rw [hr2]; try rfl) (by rw [hr2, hr1]; exact hr9)
+      (by rw [hr2, hr1]; exact hr11) (by rw [hm2, hm1]; exact hu)) ?_
+    intro d3 hr3 hz3 hm3 hdf3
+    rw [if_neg (by omega)]
+    refine hK d3 ?_ (hz3.trans (hz2.trans hz1)) (by rw [hm3, hm2, hm1]; exact hinv')
+      (hdf3.trans (hdf2.trans hdf1))
+    rw [hr3, hr2, hr1]; try rfl
+  | succ k ih =>
+    intro i d hi hrsi hrdi hr8 hr9 hr11 hinv hK
+    obtain ⟨hl, u, hu, hinv'⟩ := hstep i d.dmem (by omega) hinv
+    refine At.seq (blk_add1 d LAB i (v i) (hv i) hrdi hr9 hl) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    refine At.seq (blk_shr199 d1 9223372036854775808#64 (v i) (by rw [hr1]) (by rw [hr1]; exact hr8)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine At.seq (blk_add2 d2 WS (bit (v i)) u (v i / 64) i e (by omega) (by omega)
+      (by rw [hr2, hr1]; exact hrsi) (by rw [hr2, hr1]) (by rw [hr2]; try rfl) (by rw [hr2, hr1]; exact hr9)
+      (by rw [hr2, hr1]; exact hr11) (by rw [hm2, hm1]; exact hu)) ?_
+    intro d3 hr3 hz3 hm3 hdf3
+    rw [if_pos (by omega)]
+    refine ih (i + 1) d3 (by omega) (by rw [hr3, hr2, hr1]; exact hrsi) (by rw [hr3, hr2, hr1]; exact hrdi)
+      (by rw [hr3, hr2, hr1]; exact hr8) (by rw [hr3]) (by rw [hr3, hr2, hr1]; exact hr11)
+      (by rw [hm3, hm2, hm1]; exact hinv') ?_
+    intro d' hr' hz' hm' hdf'
+    exact hK d' (by rw [hr', hr3, hr2, hr1]) (hz'.trans (hz3.trans (hz2.trans hz1))) hm'
+      (hdf'.trans (hdf3.trans (hdf2.trans hdf1)))
 
 end NautyVerified.Hybrid.RcAsm
