@@ -47,7 +47,10 @@ abbrev isautomSgA : Int := 0x409a80
 abbrev testcanlabSgA : Int := 0x409ca0
 abbrev updatecanSgA : Int := 0x409200
 abbrev refineSgA : Int := 0x40aa40
-abbrev cheapautomSgA : Int := 0x409530
+/-- The `cheapautom` slot's value: track 3's `t3s_cheapautom` (sparse iteration 4). -/
+abbrev cheapautomSgA : Int := 0x40dd00
+/-- gcc's `cheapautom_sg` (dead code but for `t3s_cheapautom`'s guard, which falls back to it). -/
+abbrev oldCheapautomSgA : Int := 0x409530
 /-- The `targetcell` slot's value: track 3's `t3s_targetcell` (sparse iteration 1). -/
 abbrev targetcellSgA : Int := 0x40d730
 /-- gcc's `targetcell_sg` (dead code but for `t3s_targetcell`'s guard, which falls back to it). -/

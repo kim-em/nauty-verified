@@ -7,6 +7,7 @@ import Track4.Sp.Fn.InitSg
 import Track4.Sp.Fn.NausparseFreedyn
 import Track4.Sp.Fn.NausparseCheck
 import Track4.Sp.Fn.T3Targetcell.Spec
+import Track4.Sp.Fn.T3Cheapautom.Spec
 
 /-!
 # The sparse dispatch bundle
@@ -20,6 +21,10 @@ sparse callee contracts: `isautom_sg`, `testcanlab_sg`, `updatecan_sg`, `cheapau
 The `targetcell` slot holds track 3's `t3s_targetcell` (`0x40d730`). Its contract is
 `Track3.SpTargetcell.sparse_t3s_targetcell_spec : T3sTargetcellSpec` applied to gcc's
 `targetcell_sg`'s (`sparse_targetcell_sg_spec`, at `0x409610`, the guard's fallback).
+
+The `cheapautom` slot holds track 3's `t3s_cheapautom` (`0x40dd00`, sparse iteration 4):
+`Track3.SpCheapautom.t3s_cheapautom_spec`, which falls back to gcc's `cheapautom_sg` at
+`0x409530` through `sparse_cheapautom_sg_spec`.
 -/
 
 namespace Track4.Sp.Dispatch
@@ -38,7 +43,7 @@ theorem sparseDispatchFull {UA : Prop}
   testcanlab := Track4.Sp.Fn.TestcanlabSg.sparse_testcanlab_sg_spec
   updatecan := Track4.Sp.Fn.UpdatecanSg.sparse_updatecan_sg_spec
   refine := hrefine
-  cheapautom := Track4.Sp.Fn.sparse_cheapautom_sg_spec
+  cheapautom := Track3.SpCheapautom.t3s_cheapautom_spec
   targetcell G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra :=
     Track3.SpTargetcell.sparse_t3s_targetcell_spec G sg L lab ptn labv ptnv level tcLevel hint M
       snSz sn R ra

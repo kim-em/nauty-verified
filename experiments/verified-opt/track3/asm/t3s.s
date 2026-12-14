@@ -515,6 +515,66 @@ t3s_nv_write:
 	jmp	0x401410
 	.size t3s_nv_write, .-t3s_nv_write
 
+	.p2align 4
+	.globl t3s_pad3
+	.type t3s_pad3,@function
+t3s_pad3:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad3, .-t3s_pad3
+
+/* t3s_cheapautom(ptn = rdi, level = esi, digraph = edx, n = ecx): cheapautom_sg's contract
+   (dispatch_sparse's cheapautom slot). k = #{i : ptn[i] > level}, j = k - nnt (elements of a
+   nontrivial cell after its first); the result is j <= 1 || k <= 4. Both only grow, so once
+   j >= 2 and k >= 5 the result is FALSE. digraph != 0 or n <= 0 -> old cheapautom_sg. */
+	.globl t3s_cheapautom
+	.type t3s_cheapautom,@function
+t3s_cheapautom:
+	testl	%edx, %edx
+	jne	.Lc_old
+	testl	%ecx, %ecx
+	jle	.Lc_old
+	movslq	%ecx, %rcx		/* n */
+	xorl	%eax, %eax		/* i */
+	xorl	%r8d, %r8d		/* k */
+	xorl	%r9d, %r9d		/* j */
+.Lc_sing:
+	cmpl	(%rdi,%rax,4), %esi
+	jl	.Lc_nt			/* level < ptn[i]: a nontrivial cell starts at i */
+	addq	$1, %rax
+	cmpq	%rcx, %rax
+	jb	.Lc_sing
+	jmp	.Lc_fin
+.Lc_nt:
+	addl	$1, %r8d		/* k += 1 (cell start) */
+.Lc_in:
+	addq	$1, %rax
+	cmpl	(%rdi,%rax,4), %esi
+	jge	.Lc_end			/* ptn[i] <= level: i ends the cell */
+	addl	$1, %r8d
+	addl	$1, %r9d
+	cmpl	$2, %r9d
+	jb	.Lc_in
+	cmpl	$5, %r8d
+	jb	.Lc_in
+	xorl	%eax, %eax		/* j >= 2 and k >= 5: FALSE */
+	ret
+.Lc_end:
+	addq	$1, %rax
+	cmpq	%rcx, %rax
+	jb	.Lc_sing
+.Lc_fin:
+	movl	$1, %eax
+	cmpl	$1, %r9d
+	jbe	.Lc_ret
+	cmpl	$4, %r8d
+	jbe	.Lc_ret
+	xorl	%eax, %eax
+.Lc_ret:
+	ret
+.Lc_old:
+	jmp	0x409530
+	.size t3s_cheapautom, .-t3s_cheapautom
+
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:
