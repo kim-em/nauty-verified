@@ -210,6 +210,105 @@ theorem step_nb (K o Y K2 K3 K4 K5 : Nat)
       rw [i32_id _ (by omega) (by omega)]
       simp
 
+/-- The flush (156): `HITS[cur] += run`, the struct pointer back into `rdi`; memory now holds the
+    model's counts. -/
+theorem nb_flush (hz6 : z.zmm6 = vx E.A) (k : Nat) (W : Nat → Int) (hc cur run : Nat)
+    (hnb : NB E.P nnt (E.P.d k).toNat W hc cur run) (ax : UInt64) (si : BitVec 64) (d : MachineData)
+    (hd : d.regs = nbR r1 ax 0 si hc cur run) (hz : d.zmms = z) (hdf : d.df = df)
+    (himg : E.Img { s with w3 := W } d.dmem)
+    (cont : ∀ d' : MachineData, d'.regs = { nbR r1 ax 0 si hc cur run with rdi := .ofBitVec E.A } →
+      d'.zmms = z → d'.df = df → E.Img { s with w3 := upd W cur (W cur + run) } d'.dmem →
+      HInv E.P nnt (E.P.d k).toNat (upd W cur (W cur + run)) hc → At 159 d' Q) :
+    At 156 d Q := by
+  have hn := h.n_lt
+  have ht2 := hF.t2
+  have hcur := hnb.cur
+  have himgM := h.store_w3 himg cur (by omega) (W cur + run)
+  have hy := h.load_w3 himg cur (by omega)
+  simp only at hy himgM
+  rw [← add32] at himgM
+  refine At.seq (blk_flush d E.w3 E.A (BitVec.ofInt 32 (W cur)) cur run (by rw [hd]; exact hr9) (by rw [hd] <;> rfl)
+    (by rw [hd] <;> rfl) (by rw [hz]; exact hz6) hy) ?_
+  intro d1 hr1' hz1 hm1 hdf1
+  exact cont d1 (by rw [hr1', hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) (by rw [hm1]; exact himgM) hnb.inv
+
+/-- The run-length loop's heads (115, and 126 reading `ep[1]`) with `r` neighbours left. -/
+def NbHead [Kraken.WellFormedLayout bs] (E : Ctx) (r1 : Reg64s) (z : RegZmms) (df : Bool)
+    (Q : MachineState → Prop) (s : St) (nnt k : Nat) (res : (Nat → Int) × Nat) (r : Nat) : Prop :=
+  ∀ K o q (W : Nat → Int) (hc cur run : Nat) (si : BitVec 64) (ax : UInt64) (d : MachineData),
+    (K = 115 ∧ o = 0) ∨ (K = 126 ∧ o = 4) → q + r = (E.P.d k).toNat → 1 ≤ r →
+    NB E.P nnt q W hc cur run → si + BitVec.ofNat 64 o = E.e + BitVec.ofNat 64 (4 * (E.P.v k + q)) →
+    d.regs = nbR r1 ax r si hc cur run → d.zmms = z → d.df = df → E.Img { s with w3 := W } d.dmem →
+    hitPass E.P s.w2 r (E.P.v k + q) (upd W cur (W cur + run), hc) = res → At K d Q
+
+/-- The run-length loop from either head to the stack loop (159), following `hitPass`. -/
+theorem loop_nb (hz6 : z.zmm6 = vx E.A) (k : Nat) (hk : k < E.P.n) (res : (Nat → Int) × Nat)
+    (cont : ∀ (d' : MachineData) (ax : UInt64) (si : BitVec 64) (cur run : Nat),
+      d'.regs = { nbR r1 ax 0 si res.2 cur run with rdi := .ofBitVec E.A } →
+      d'.zmms = z → d'.df = df → E.Img { s with w3 := res.1 } d'.dmem →
+      HInv E.P nnt (E.P.d k).toNat res.1 res.2 → At 159 d' Q) :
+    ∀ r, NbHead E r1 z df Q s nnt k res r := by
+  have hdk := (h.dI k).2
+  intro r
+  induction r with
+  | zero => intro K o q W hc cur run si ax d _ _ hr; omega
+  | succ r ih =>
+    intro K o q W hc cur run si ax d hK hqr _ hnb hsi hd hz hdf himg hres
+    -- the flush once no neighbour is left
+    have fin : ∀ (d' : MachineData) (ax' : UInt64) (si' : BitVec 64) (W' : Nat → Int) (hc' cur' run' : Nat),
+        r = 0 → d'.regs = nbR r1 ax' 0 si' hc' cur' run' → d'.zmms = z → d'.df = df →
+        E.Img { s with w3 := W' } d'.dmem → NB E.P nnt (q + 1) W' hc' cur' run' →
+        hitPass E.P s.w2 r (E.P.v k + q + 1) (upd W' cur' (W' cur' + run'), hc') = res → At 156 d' Q := by
+      intro d' ax' si' W' hc' cur' run' hr0 hd' hz' hdf' himg' hnb' hres'
+      subst hr0
+      have hq : q + 1 = (E.P.d k).toNat := by omega
+      rw [hq] at hnb'
+      simp only [hitPass] at hres'
+      subst hres'
+      exact nb_flush h hD r1 z df Q s nnt hF hnnt hr8 hr9 hr10 hrcx hz6 k W' hc' cur' run' hnb' ax' si' d' hd' hz' hdf'
+        himg' (fun d'' h1 h2 h3 h4 h5 => cont d'' ax' si' cur' run' h1 h2 h3 h4 h5)
+    rcases hK with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · -- head 115
+      refine step_nb h hD r1 z df Q s nnt hF hnnt hr8 hr9 hr10 hrcx 115 0 123 120 122 138 144 (.inl ⟨rfl, rfl, rfl, rfl,
+        rfl, rfl, rfl⟩) k q (r + 1) hk hqr (by omega) W hc cur run hnb si hsi ax d hd hz hdf himg ?_
+      intro d1 ax1 W1 hc1 cur1 run1 hd1 hz1 hdf1 himg1 hnb1 hp1
+      rw [hres, Nat.add_sub_cancel] at hp1
+      refine At.seq (blk_dec 123 126 156 (.inr (.inr ⟨rfl, rfl, rfl⟩)) d1 (r + 1) (by omega) (by omega)
+        (by rw [hd1] <;> rfl)) ?_
+      intro d2 hr2 hz2 hm2 hdf2
+      rw [← hm2] at himg1
+      rw [Nat.add_sub_cancel]
+      by_cases hr0 : r = 0
+      · rw [if_pos hr0]
+        exact fin d2 ax1 si W1 hc1 cur1 run1 hr0 (by rw [hr2, hd1, hr0] <;> rfl) (by rw [hz2, hz1])
+          (by rw [hdf2, hdf1]) himg1 hnb1 hp1
+      · rw [if_neg hr0]
+        exact ih 126 4 (q + 1) W1 hc1 cur1 run1 si ax1 d2 (.inr ⟨rfl, rfl⟩) (by omega) (by omega) hnb1
+          (by rw [← BitVec.add_zero si, hsi, addr_off, show 4 * (E.P.v k + q) + 4 = 4 * (E.P.v k + (q + 1)) by omega]) (by rw [hr2, hd1] <;> rfl)
+          (by rw [hz2, hz1]) (by rw [hdf2, hdf1]) himg1 hp1
+    · -- head 126
+      refine step_nb h hD r1 z df Q s nnt hF hnnt hr8 hr9 hr10 hrcx 126 4 133 130 132 147 153 (.inr ⟨rfl, rfl, rfl, rfl,
+        rfl, rfl, rfl⟩) k q (r + 1) hk hqr (by omega) W hc cur run hnb si hsi ax d hd hz hdf himg ?_
+      intro d1 ax1 W1 hc1 cur1 run1 hd1 hz1 hdf1 himg1 hnb1 hp1
+      rw [hres, Nat.add_sub_cancel] at hp1
+      refine At.seq (blk_decB d1 (r + 1) (by omega) (by omega) (by rw [hd1] <;> rfl)) ?_
+      intro d2 hr2 hz2 hm2 hdf2
+      rw [← hm2] at himg1
+      rw [Nat.add_sub_cancel]
+      have hsi8 : d1.regs.rsi.toBitVec + 8#64 = si + 8#64 := by rw [hd1] <;> rfl
+      by_cases hr0 : r = 0
+      · rw [if_pos hr0]
+        refine At.seq (blk_jmp 137 156 (.inr (.inr (.inl ⟨rfl, rfl⟩))) d2) ?_
+        intro d3 hr3 hz3 hm3 hdf3
+        rw [← hm3] at himg1
+        exact fin d3 ax1 (si + 8#64) W1 hc1 cur1 run1 hr0 (by rw [hr3, hr2, hsi8, hd1, hr0] <;> rfl)
+          (by rw [hz3, hz2, hz1]) (by rw [hdf3, hdf2, hdf1]) himg1 hnb1 hp1
+      · rw [if_neg hr0]
+        refine ih 115 0 (q + 1) W1 hc1 cur1 run1 (si + 8#64) ax1 d2 (.inl ⟨rfl, rfl⟩) (by omega) (by omega) hnb1
+          ?_ (by rw [hr2, hsi8, hd1] <;> rfl) (by rw [hz2, hz1]) (by rw [hdf2, hdf1]) himg1 hp1
+        rw [BitVec.add_zero, show (8#64) = BitVec.ofNat 64 4 + BitVec.ofNat 64 4 by rfl, ← BitVec.add_assoc, hsi,
+          addr_off, show 4 * (E.P.v k + q) + 4 = 4 * (E.P.v k + (q + 1)) by omega]
+
 end nb
 
 end NautyVerified.Hybrid.BsAsm
