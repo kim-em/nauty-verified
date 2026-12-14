@@ -32,8 +32,19 @@
   -wi. Remove (`git worktree remove`, `git branch -d`) when the coordinator agrees.
 - Handoffs this round: `.lake/t2-cl/{A3c5,A3c6,A3c7,A3c8,A3c9,A4e,A4f,A4g,A6}/handoff.txt`, R1 in L7 notes;
   lead notes `.lake/t2-cl/L7/notes.txt`.
-- Next candidates: from the check27 profile the refine family now runs entirely in asm; re-profile at check28
-  (`L5/bin` profile kit) before choosing.
+- **After check28 (cleanup, profile):** helper worktrees -c28, -rck, -rr, -rc, -wi removed (rc merged at 8eb9bd1a for
+  its 4 trace-check bench files). Kept: -c28m (until A3m reports; already merged), -int (until the benchmark agent copies
+  the dense ELF `.lake/t2-check28/external/dense-hybrid`).
+- **Profile (agent P1, `.lake/t2-cl/P1/`):** this host caps perf at 1800 samples/s, so the L5 kit's period 200000 is
+  throttled about 5x: use `--period 2000000` (P1/bin/profile.py, fnpcs.py; L5/sr/pcs.py duplicates samples). Sparse
+  check27a 7137 Mcycles: refine_sg_pure 4415 (hit-cell shellsort 11.3% of all), bestcell_sg_core 743, nv_put_ints 584.
+  Dense check28 17359: refine_cells 5895, refine_trivial 4273, isautom_core 2062, bestcell_core 1882, refine_core 1365
+  (gcc's C 815, cause unknown). Sparse is 1.29x ahead of track 4 in user cycles but 0.997x by wall: dynamic linking costs
+  about 400 us per process.
+- **Candidates sent to main (awaiting ruling):** (A) static freestanding link with track 1 G1's start.S + nv_rt.c (trusted
+  base change; wall sparse 1.023-1.035x / 1.12x geomean, dense 1.020x / 1.057x; P1/bin/link_static.sh); (B) bitmap sort of
+  hit cells inside refine_sg_pure asm (cycles 1.082x / 1.034x; model and C unchanged, prove bitmap = shellsort on distinct
+  values; 512-byte scratch field in nv_sg; P1/sgbm/). A+B: 1.097x / 1.153x wall over check27a.
 
 ## State (sixth lead): route B, asm `refine_core` (check28), in progress
 
