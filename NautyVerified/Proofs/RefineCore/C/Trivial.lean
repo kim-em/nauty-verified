@@ -199,6 +199,29 @@ abbrev trivLe (le : temp_env) (c h : Nat) : temp_env :=
   PTree.set dense.id.hint (.Vint (ir h))
     (PTree.set dense.id.longcode (.Vlong (lr c)) (PTree.set (idOf 709) (.Vlong (lr c)) le))
 
+theorem FieldsR.unch {m m' : mem} {bR : block} {L : Loc} {n : Nat} {S : block → Prop}
+    (h : FieldsR m bR L n) (hu : Unch m m' S) (hn : ¬ S bR) : FieldsR m' bR L n := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  exact ⟨(hu.load _ _ _ hn).trans h0, (hu.load _ _ _ hn).trans h1, (hu.load _ _ _ hn).trans h2,
+    (hu.load _ _ _ hn).trans h3, (hu.load _ _ _ hn).trans h4, (hu.load _ _ _ hn).trans h5,
+    (hu.load _ _ _ hn).trans h6, (hu.load _ _ _ hn).trans h7, (hu.load _ _ _ hn).trans h8,
+    (hu.load _ _ _ hn).trans h9, (hu.load _ _ _ hn).trans h10, (hu.load _ _ _ hn).trans h11⟩
+
+/-- `DELELEMENT(active, …)` keeps `XC`. -/
+theorem xc_okP {n : Nat} {L : Loc} {bR : block} (hok : Ok n L) (hA : L.Apart bR) :
+    XOkP (n := n) L (XC n L bR) := by
+  refine ⟨fun {m m' st st'} hx hu hpl hp => ?_⟩
+  have d := hok.distinct
+  have aR : L.ba ≠ bR := hA 5 (by decide)
+  obtain ⟨⟨bv, hbv⟩, ⟨pv, hpv⟩⟩ := hx.bk
+  obtain ⟨wv, hwv⟩ := hx.wp
+  exact ⟨(cntList_xok hok).act hx.cnt hu hp,
+    ⟨⟨bv, hbv.unch hu (Ne.symm (pw_ne d 5 9 (by decide) (by simp [Loc.blocks])))⟩,
+      ⟨pv, hpv.unch hu (Ne.symm (pw_ne d 5 9 (by decide) (by simp [Loc.blocks])))⟩⟩,
+    ⟨wv, hwv.unch hu (Ne.symm (pw_ne d 5 7 (by decide) (by simp [Loc.blocks])))⟩,
+    hx.sT.unch hu (Ne.symm aR), hx.sC.unch hu (Ne.symm aR), hpl _ _ hx.act,
+    hx.fields.unch hu (Ne.symm aR)⟩
+
 /-- The trivial pass, with the callee's post-state for the continuation: `m₁` is the memory
 at the call (after the stores into `r->triv`). -/
 theorem wp_trivialCR {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n}
@@ -242,7 +265,8 @@ theorem wp_trivialCR {Q : Post} {le : temp_env} {n : Nat} {L : Loc} {ctx : Ctx n
 writes only `refine`'s blocks and the struct. -/
 theorem wp_trivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok n L) (hA : L.Apart bR) :
     TrivialPassK xi dense.fn.refine_core trivialC L ctx (XC n L bR) (KR bR) (L.writesAt bR) := by
-  intro Q le m st aw split1 hm ht hk hi hcode hnc hs1 hsp hx hQ
+  intro Q le m st aw split1 m₀ st₀ hm ht hk hi hcode hnc hs1 hsp hIS hQ
+  have hx := hIS.xok (xc_okP hok hA)
   refine wp_trivialCR hok hA hk hm ht hi hcode hnc hs1 hsp hx.cnt hx.bk hx.sT hx.act ?_
   intro m1 m' hu1 hk1 hg1 _ hpost
   obtain ⟨⟨-, -, ⟨aw', hm'⟩, hi', hx', hbk', -, hu, hkA⟩, -, hag⟩ := hpost

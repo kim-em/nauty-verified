@@ -201,14 +201,6 @@ theorem wp_cellsCallC {Q : Post} {le : temp_env}
     _ from lm]
   exact hQ m' hcert' hm' hi' hcl' hu hk hag hW' ⟨hB', hP'⟩
 
-theorem FieldsR.unch {m m' : mem} {bR : block} {L : Loc} {n : Nat} {S : block → Prop}
-    (h : FieldsR m bR L n) (hu : Unch m m' S) (hn : ¬ S bR) : FieldsR m' bR L n := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  exact ⟨(hu.load _ _ _ hn).trans h0, (hu.load _ _ _ hn).trans h1, (hu.load _ _ _ hn).trans h2,
-    (hu.load _ _ _ hn).trans h3, (hu.load _ _ _ hn).trans h4, (hu.load _ _ _ hn).trans h5,
-    (hu.load _ _ _ hn).trans h6, (hu.load _ _ _ hn).trans h7, (hu.load _ _ _ hn).trans h8,
-    (hu.load _ _ _ hn).trans h9, (hu.load _ _ _ hn).trans h10, (hu.load _ _ _ hn).trans h11⟩
-
 /-- `refine_cells`'s regions touch `bR` only at `hint`, `maxpos` (offset `308`). -/
 theorem cellsLocs_outR {n : Nat} {L : Loc} {bR : block} (hA : L.Apart bR) (z : Z) (hz : intOfZ z < 88) :
     ¬ Hybrid.Footprint.InWritten (cellsLocsAt (hmLoc bR (oC Ptrofs.zero)) L n) bR z := by
@@ -235,7 +227,8 @@ and writes only `refine`'s blocks and the struct. -/
 theorem wp_nontrivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok n L)
     (hA : L.Apart bR) (hcS : L.M ≤ L.capS) :
     NontrivialPassK xi dense.fn.refine_core nontrivialC L ctx (XC n L bR) (KR bR) (L.writesAt bR) := by
-  intro Q le m st aw split1 split2 hm ht hk hi hnc hs1 hs2 h12 hse h2n hx hQ
+  intro Q le m st aw split1 split2 m₀ st₀ hm ht hk hi hnc hs1 hs2 h12 hse h2n hIS hQ
+  have hx := hIS.xok (xc_okP hok hA)
   have d := hok.wd
   have D := hok.distinct
   have hn := hok.nlt

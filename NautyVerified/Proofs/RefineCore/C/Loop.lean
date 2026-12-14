@@ -350,7 +350,8 @@ theorem wp_guardC {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
               temps_gso _ _ h4, temps_gso _ _ h5, temps_gso _ _ h6])
 
 
-/-- `D.delE` as `Dialect.Sem.delE`, and it also keeps plain bytes of the set's block plain. -/
+/-- `D.delE` as `Dialect.Sem.delE`, and it also keeps plain bytes of the set's block plain and
+writes plain bytes inside the set's words only (`Footprint.AgreesB`). -/
 def Dialect.DelP (D : Dialect) : Prop :=
   ∀ {xi : ExternalCalls} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
     {s : Common.AST.ident} {a : expr} {ba : block} {ofs : ptrofs} {ws : Nat → Lib.Integers.int64}
@@ -361,7 +362,8 @@ def Dialect.DelP (D : Dialect) : Prop :=
     BitTable m Block.naugraphBit → PTree.get dense.id.«naugraph:bit» e = none →
     (∀ m', ArrayAt m' .Mint64 ba (intOfZ (Ptrofs.unsigned ofs)) (longs (Set.delW ws c)) M →
       Unch m m' (· = ba) → Alloc.KeepA m m' →
-      (∀ o len, PlainAt m ba o len → PlainAt m' ba o len) → Q.normal E0 e le m') →
+      (∀ o len, PlainAt m ba o len → PlainAt m' ba o len) →
+      Hybrid.Footprint.AgreesB m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') →
     Wp xi ge f (D.delE s a) Q e le m
 
 section DelP
@@ -396,7 +398,8 @@ theorem wp_delElementBP {s bitId : Common.AST.ident} {a : expr} {f : function} {
       Unch m m' (· = ba) →
       Outside m m' ba (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 8 * M) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
-      (∀ o len, PlainAt m ba o len → PlainAt m' ba o len) → Q.normal E0 e le m') :
+      (∀ o len, PlainAt m ba o len → PlainAt m' ba o len) →
+      Hybrid.Footprint.AgreesB m [⟨ba, ofs, 8 * M, true, true⟩] m' → Q.normal E0 e le m') :
     Wp xi ge f (delElementB s bitId a) Q e le m := by
   have hw : c / 64 < M := by omega
   have hb : c % 64 < 64 := Nat.mod_lt _ (by decide)
@@ -425,11 +428,12 @@ theorem wp_delElementBP {s bitId : Common.AST.ident} {a : expr} {f : function} {
     (fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst _ hz)
     (fun _ _ hp => hp.agreesB
       (Hybrid.Footprint.agreesB_storeArr harr hw hst true (Hybrid.Footprint.plainV_long _)))
+    (Hybrid.Footprint.agreesB_storeArr harr hw hst true (Hybrid.Footprint.plainV_long _))
 
 /-- `refine`'s dialect's `DELELEMENT` keeps plain bytes plain. -/
 theorem D0_delP : D0.DelP := fun _ hM harr hs ha hty hc hbit he hQ =>
   wp_delElementBP harr (by omega) hs ha hty hc (by omega) find_naugraphBit hbit he
-    fun m' h1 h2 h3 _ hp => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg) hp
+    fun m' h1 h2 h3 _ hp hg => hQ m' h1 h2 (Alloc.KeepA.of_outside h2 h3 harr.base_nonneg) hp hg
 end DelP
 
 /-- The loop invariant `X` survives `DELELEMENT(active, …)`: a change to `active`'s block that
@@ -438,28 +442,54 @@ structure XOkP {n : Nat} (L : Loc) (X : mem → RefineSt n → Prop) : Prop wher
   act : ∀ {m m' : mem} {st st' : RefineSt n}, X m st → Unch m m' (· = L.ba) →
     (∀ o len, PlainAt m L.ba o len → PlainAt m' L.ba o len) → st'.ptn = st.ptn → X m' st'
 
-/-- The trivial-splitter pass `tr` of `f`, keeping `K` and writing only `W`. -/
+/-- The start of an iteration and its `DELELEMENT`: the loop state `st₀` in memory `m₀`
+(with the loop invariant `X`), the splitter `split1` the guard chose, and the memory `m`
+after `DELELEMENT(active, split1)`, holding `st`: `st₀` with `split1` out of `active` and
+`MASH(longcode, split1 + split2)`. -/
+structure IterStart {n : Nat} (L : Loc) (X : mem → RefineSt n → Prop) (m₀ : mem)
+    (st₀ : RefineSt n) (split1 : Nat) (m : mem) (st : RefineSt n) : Prop where
+  x : X m₀ st₀
+  nc : st₀.numcells < n
+  pick : pickSplit st₀.active st₀.hint = some split1
+  st_eq : st = { st₀ with
+    active := st₀.active.erase split1
+    longcode := Hex.GraphIso.Nauty.mash st₀.longcode (split1 + cellEnd st₀.ptn L.level split1) }
+  unch : Unch m₀ m (· = L.ba)
+  keep : Alloc.KeepA m₀ m
+  plain : ∀ o len, PlainAt m₀ L.ba o len → PlainAt m L.ba o len
+  agrees : Hybrid.Footprint.AgreesB m₀ [⟨L.ba, L.aofs, 8 * L.M, true, true⟩] m
+
+theorem IterStart.xok {n : Nat} {L : Loc} {X : mem → RefineSt n → Prop} {m₀ m : mem}
+    {st₀ st : RefineSt n} {split1 : Nat} (h : IterStart L X m₀ st₀ split1 m st) (hX : XOkP L X) :
+    X m st :=
+  hX.act h.x h.unch h.plain (by rw [h.st_eq])
+
+/-- The trivial-splitter pass `tr` of `f`, keeping `K` and writing only `W`. It starts from
+the iteration's start (`IterStart`). -/
 def TrivialPassK (xi : ExternalCalls) (f : function) (tr : statement) {n : Nat} (L : Loc)
     (ctx : Ctx n) (X : mem → RefineSt n → Prop) (K : temp_env → Prop) (W : block → Prop) : Prop :=
   ∀ {Q : Post} {le : temp_env} {m : mem} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
-    {split1 : Nat},
+    {split1 : Nat}
+    {m₀ : mem} {st₀ : RefineSt n},
     Mem m L ctx st aw → TmpC le L st → K le → StInv n L st → st.longcode < 32768 →
     st.numcells < n → PTree.get dense.id.split1 le = some (.Vint (ir split1)) → split1 < n →
-    X m st →
+    IterStart L X m₀ st₀ split1 m st →
     (∀ le' m', DoneK K le' m' L ctx (refineTrivial ctx L.level split1 st) →
       X m' (refineTrivial ctx L.level split1 st) → Unch m m' W → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') →
     Wp xi ge f tr Q empty_env le m
 
-/-- The nontrivial-splitter pass `ntr` of `f`, keeping `K` and writing only `W`. -/
+/-- The nontrivial-splitter pass `ntr` of `f`, keeping `K` and writing only `W`. It starts
+from the iteration's start (`IterStart`). -/
 def NontrivialPassK (xi : ExternalCalls) (f : function) (ntr : statement) {n : Nat} (L : Loc)
     (ctx : Ctx n) (X : mem → RefineSt n → Prop) (K : temp_env → Prop) (W : block → Prop) : Prop :=
   ∀ {Q : Post} {le : temp_env} {m : mem} {st : RefineSt n} {aw : Nat → Lib.Integers.int64}
-    {split1 split2 : Nat},
+    {split1 split2 : Nat} {m₀ : mem} {st₀ : RefineSt n},
     Mem m L ctx st aw → TmpC le L st → K le → StInv n L st → st.numcells < n →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) →
     PTree.get dense.id.split2 le = some (.Vint (ir split2)) →
-    split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n → X m st →
+    split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n →
+    IterStart L X m₀ st₀ split1 m st →
     (∀ le' m', DoneK K le' m' L ctx (refineNontrivial ctx L.level split1 split2 st) →
       X m' (refineNontrivial ctx L.level split1 split2 st) →
       Unch m m' W → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') →
@@ -470,7 +500,7 @@ theorem wp_iterK {D : Dialect} (hDP : D.DelP) {f : function} {tr ntr : statement
     {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {s : Nat} {X : mem → RefineSt n → Prop}
     {K : temp_env → Prop} {W : block → Prop} (hMok : D.okM L.M)
-    (hok : Ok n L) (hX : XOkP L X) (hK : KStab K [dense.id.split2, dense.id.longcode])
+    (hok : Ok n L) (hK : KStab K [dense.id.split2, dense.id.longcode])
     (hWa : W L.ba)
     (hT : TrivialPassK xi f tr L ctx X K W) (hN : NontrivialPassK xi f ntr L ctx X K W)
     (hm : Mem m L ctx st aw)
@@ -489,7 +519,7 @@ theorem wp_iterK {D : Dialect} (hDP : D.DelP) {f : function} {tr ntr : statement
   wp_step
   refine hDP hMok hMl hm.act ht.active (c := s) (show Exec.evalExpr ge empty_env le m
     (tv dense.id.split1) = _ from hs1) rfl (by omega) hm.bit rfl ?_
-  intro m1 harr1 hu1 hk1 hp1
+  intro m1 harr1 hu1 hk1 hp1 hg1
   have hm1 := hm.setAct hok hu1 harr1 (Set.setRep_del hm.actRep (by omega))
   have hps' := hi.ok.ptnSize
   have hlast : st.ptn[n - 1]! ≤ L.level := by have := hi.ok.ptnEnd; rwa [hps'] at this
@@ -533,7 +563,8 @@ theorem wp_iterK {D : Dialect} (hDP : D.DelP) {f : function} {tr ntr : statement
   have hs2'' : PTree.get dense.id.split2 (PTree.set dense.id.longcode
       (.Vlong (lr (Hex.GraphIso.Nauty.mash st.longcode (s + en)))) le2) = some (.Vint (ir en)) := by
     rw [temps_gso _ _ (by decide)]; exact hs2
-  have hx2 : X m1 st2 := hX.act hx hu1 hp1 rfl
+  have hx2 : IterStart L X m st s m1 st2 :=
+    ⟨hx, hnc, hps, rfl, hu1, hk1, hp1, hg1⟩
   have hQ' : ∀ le' m', DoneK K le' m' L ctx (refineStep ctx L.level s st) →
       X m' (refineStep ctx L.level s st) → Unch m1 m' W →
       Alloc.KeepA m1 m' → Q.normal E0 empty_env le' m' := fun le' m' hd hx' hu hk =>
@@ -569,7 +600,7 @@ theorem wp_mainLoopK {D : Dialect} (hD : D.Sem) (hDP : D.DelP) {u0 u1 u2 u3 u4 u
     (hU : GuardOk [u0, u1, u2, u3, u4, u5]) {f : function} {tr ntr : statement} {n : Nat}
     {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st₀ : RefineSt n}
     {X : mem → RefineSt n → Prop} {K : temp_env → Prop} {W : block → Prop}
-    (hMok : D.okM L.M) (hok : Ok n L) (hX : XOkP L X)
+    (hMok : D.okM L.M) (hok : Ok n L)
     (hK : KStab K [u0, u1, u2, u3, u4, u5, dense.id.split1, dense.id.split2, dense.id.longcode])
     (hWa : W L.ba) (hT : TrivialPassK xi f tr L ctx X K W)
     (hN : NontrivialPassK xi f ntr L ctx X K W) (hd : DoneK K le m L ctx st₀) (hx : X m st₀)
@@ -601,7 +632,7 @@ theorem wp_mainLoopK {D : Dialect} (hD : D.Sem) (hDP : D.DelP) {u0 u1 u2 u3 u4 u
     · intro le'' s hnc hps ht'' hs1 ho
       simp only [E0_append]
       obtain ⟨G, rfl, hG, hloop'⟩ := refineLoop_next ctx L.level hF hnc hps
-      refine wp_iterK hDP hMok hok hX hKi hWa hT hN hm ht'' (hKg _ _ hk ho) hi hnc hxs hps hs1
+      refine wp_iterK hDP hMok hok hKi hWa hT hN hm ht'' (hKg _ _ hk ho) hi hnc hxs hps hs1
         fun le3 m3 hd3 hx3 hu3 hk3 => ?_
       simp only [E0_append]
       exact ⟨True.intro, True.intro, G, by omega, _, hd3, hx3, hG, hloop.trans hloop', hu.trans hu3,
