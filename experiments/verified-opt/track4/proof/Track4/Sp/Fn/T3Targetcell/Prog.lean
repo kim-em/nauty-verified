@@ -4,7 +4,9 @@ set_option maxRecDepth 10000
 
 namespace Track3.SpTargetcell
 
-/-- `chunk070` as a literal program. -/
+/-- `chunk070` of the sparse L0 of the iteration-1 ELF `9adfdb0e…` (`t3s_targetcell`,
+`[0x40d730, 0x40d990)`) as a literal program (`track3/tools/chunk2prog.py Sparse/Code09.lean chunk070
+t3sProg Track3.SpTargetcell`; the wrapper's bridge is `chunk070 = t3sProg := by decide`). -/
 def t3sProg : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (@Operation.movsx (Width.W64) (Width.W32) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.rsp)), idx := none, disp := ConstExpr.int64 24 })))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.mem { base := none, idx := none, disp := ConstExpr.int64 4408304 }))))),

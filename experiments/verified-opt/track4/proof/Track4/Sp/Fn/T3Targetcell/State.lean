@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.Prog
+import Track4.Sp.Fn.T3Targetcell.Model
 import Track4.Fn.T3Refine.StateLib
 import Track4.Fn.T3Refine.PlumbDefs
 
@@ -7,18 +8,17 @@ import Track4.Fn.T3Refine.PlumbDefs
 
 The memory and registers of `t3s_targetcell` (`track3/asm/t3s.s`, literal program `t3sProg`,
 chunk070 of the sparse L0 of the ELF `9adfdb0e…`, `[0x40d730, 0x40d990)`), against the
-**reference C** of `track3/lead/sp-iter1-design.md` §3, written here as Lean functions, one per
-loop (`cFirst`, `cFill`, `cScan`, `cZero`, `cN0`, `cNStep`/`cN`, `cK`, `cCount`, `cLoop`,
-`cRun`). These follow the asm exactly (the values it stores, in the order it stores them); the
-pure side (agent SM's `Model.lean`/`Pure*.lean`) relates `cRun` to `Sparse.targetcell`.
+model of agent SM (`Model.lean`: `Par`, `St`, `first`, `fill`, `scan`, `zero`, `n0Loop`,
+`nLoop`, `hitPhase`, `kLoop`, `cellStep`, `cellLoop`, `run`); `PureMain.run_targetcell` relates
+`run` to `Sparse.targetcell`.
 Imports only Kraken, `Fn.KStep` (through `T3Refine.StateLib`), `Lib.NautyStateRegion`,
-`T3Refine.PlumbDefs` and the literal program: nothing here rebuilds when L0 changes.
+`T3Refine.PlumbDefs`, the model and the literal program: nothing here rebuilds when L0 changes.
 
 * `TP`: the parameters of one call (entry `rsp` `r`, return address, pointers, the read-only
   contents of `lab`/`ptn`/the graph's `v`, `d`, `e`, the stack words of `hint`, `m`, `n`,
   nausparse.c's four block pointers and sizes, `Other`: everything else);
-* `St`: the contents of the four work blocks (`w1` START/SIZE, `w2` NNTCELL, `w3` HITS/STACK,
-  `w4` FIRST);
+* `TP.par`: the model's `Par`; `St` (the model's): the contents of the four work blocks (`w1`
+  START/SIZE, `w2` NNTCELL, `w3` HITS/STACK, `w4` FIRST);
 * `items`/`Body P s fr`: memory, `fr` the six saved-register slots below the return address;
   `*_load`/`*_store` focus one component in the form `kstep` consumes;
 * `AtE` (before the pushes: G, H, F) and `At` (after the six pushes);
@@ -35,7 +35,7 @@ namespace Track3.SpTargetcell
 open Kraken (WellFormedLayout)
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Std.ExtHashMap
-open Track4 (cell cellAddr CellsAt upd)
+open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (sepList)
 
 /-! ## Program points (directive indices of `t3sProg`) -/
@@ -106,7 +106,7 @@ structure TP where
   pd : BitVec 64
   pe : BitVec 64
   nde : Nat
-  vv : Nat → Int
+  vv : Nat → Nat
   dv : Nat → Int
   ev : Nat → Int
   pl : BitVec 64
@@ -161,154 +161,28 @@ structure Fx (P : TP) : Prop where
   bd : P.pd.toNat + 4 * P.n ≤ 2 ^ 47
   be : P.pe.toNat + 4 * P.nde ≤ 2 ^ 47
   nde : 4 * P.nde ≤ 2 ^ 40
-  vv : ∀ i < P.n, 0 ≤ P.vv i ∧ P.vv i + P.dv i ≤ P.nde
+  vv : ∀ i < P.n, (P.vv i : Int) + P.dv i ≤ P.nde
   dv : ∀ i < P.n, 0 ≤ P.dv i ∧ P.dv i ≤ P.nde ∧ P.dv i < 2147483648
   ev : ∀ j < P.nde, 0 ≤ P.ev j ∧ P.ev j < P.n
 
-/-! ## The work blocks -/
+/-! ## The model's parameters -/
 
-/-- The contents of nausparse.c's four work blocks: `w1` (START at `[0, n/2)`, SIZE from
-`n/2`), `w2` (NNTCELL), `w3` (HITS at `[0, n/2)`, STACK from `n/2`), `w4` (FIRST). -/
-structure St where
-  w1 : Nat → Int
-  w2 : Nat → Int
-  w3 : Nat → Int
-  w4 : Nat → Int
+/-- The model's read-only inputs (`Model.lean`'s `Par`). -/
+def TP.par (P : TP) : Par :=
+  ⟨P.n, (P.level : Int), (P.tcLevel : Int), P.hint, P.vv, P.dv, P.ev, P.lab, P.ptn⟩
 
-/-! ## The reference C (design §3), loop by loop -/
+@[simp] theorem TP.par_n (P : TP) : P.par.n = P.n := rfl
+@[simp] theorem TP.par_level (P : TP) : P.par.level = (P.level : Int) := rfl
+@[simp] theorem TP.par_tcLevel (P : TP) : P.par.tcLevel = (P.tcLevel : Int) := rfl
+@[simp] theorem TP.par_hint (P : TP) : P.par.hint = P.hint := rfl
+@[simp] theorem TP.par_v (P : TP) : P.par.v = P.vv := rfl
+@[simp] theorem TP.par_d (P : TP) : P.par.d = P.dv := rfl
+@[simp] theorem TP.par_e (P : TP) : P.par.e = P.ev := rfl
+@[simp] theorem TP.par_lab (P : TP) : P.par.lab = P.lab := rfl
+@[simp] theorem TP.par_ptn (P : TP) : P.par.ptn = P.ptn := rfl
 
-section C
-variable (P : TP)
-
-/-- F (`.Lsc_F`, fuel `k`): the first `i' ≥ i` with `i' = n` or `ptn[i'] > level`. -/
-def cFirst : Nat → Nat → Nat
-  | 0, i => i
-  | k + 1, i => if P.n ≤ i then i else if P.level < P.ptn i then i else cFirst k (i + 1)
-
-/-- The fill loop (`.Lsc_fill`, do-while, fuel `k`) of cell `nnt` from position `j`:
-`NNTCELL[lab[j]] = nnt; ++j` while `ptn[j-1] > level`; returns the end `j` and NNTCELL. -/
-def cFill (nnt : Nat) : Nat → Nat → (Nat → Int) → Option (Nat × (Nat → Int))
-  | 0, _, _ => none
-  | k + 1, j, w2 =>
-    let w2' := upd w2 (P.lab j).toNat (nnt : Int)
-    if P.level < P.ptn j then cFill nnt k (j + 1) w2' else some (j + 1, w2')
-
-/-- The scan (`.Lsc_S`, do-while, fuel `k` shared with the fill loops) from position `i` with
-`nnt` cells so far: returns the number of cells and the blocks. -/
-def cScan : Nat → Nat → Nat → St → Option (Nat × St)
-  | 0, _, _, _ => none
-  | k + 1, i, nnt, s =>
-    if P.level < P.ptn i then
-      let s1 : St := { s with w1 := upd s.w1 nnt (i : Int), w4 := upd s.w4 nnt (P.lab i) }
-      match cFill P nnt k i s1.w2 with
-      | none => none
-      | some (j, w2') =>
-        let s2 : St := { s1 with w2 := w2', w1 := upd s1.w1 (P.h + nnt) ((j : Int) - i) }
-        if j < P.n then cScan k j (nnt + 1) s2 else some (nnt + 1, s2)
-    else
-      let s1 : St := { s with w2 := upd s.w2 (P.lab i).toNat (P.n : Int) }
-      if i + 1 < P.n then cScan k (i + 1) nnt s1 else some (nnt, s1)
-
-/-- Z (`.Lsc_Z`, do-while, fuel `k`): `HITS[x] = 0` for `x` from `x` to `nnt - 1`. -/
-def cZero (nnt : Nat) : Nat → Nat → (Nat → Int) → (Nat → Int)
-  | 0, _, w3 => w3
-  | k + 1, x, w3 =>
-    let w3' := upd w3 x 0
-    if x + 1 < nnt then cZero nnt k (x + 1) w3' else w3'
-
-/-- N0 (`.Lsc_N0`, do-while on `t`, the neighbours left) from edge index `p`: the first
-neighbour `c = NNTCELL[e[p']] ≠ n`, as `some (p' + 1, t', c)` with `t'` the count left before
-it (the asm's `rsi`, `rdx`, `rax` at `.Lsc_first`), or `none` if all are singletons. -/
-def cN0 (w2 : Nat → Int) : Nat → Nat → Option (Nat × Nat × Int)
-  | _, 0 => none
-  | p, t + 1 =>
-    let c := w2 (P.ev p).toNat
-    if c ≠ (P.n : Int) then some (p + 1, t + 1, c) else cN0 w2 (p + 1) t
-
-/-- The state of N: `hc` (stack height), `cur`, `run`, and the block `work3` (HITS and STACK). -/
-structure NS where
-  hc : Nat
-  cur : Int
-  run : Nat
-  w3 : Nat → Int
-
-/-- One body of N (`.Lsc_N` to `.Lsc_Nnext`) on the neighbour `e[p]`. -/
-def cNStep (w2 : Nat → Int) (p : Nat) (q : NS) : NS :=
-  let c := w2 (P.ev p).toNat
-  if c = (P.n : Int) then q
-  else if c = q.cur then { q with run := q.run + 1 }
-  else
-    let w3a := upd q.w3 q.cur.toNat (q.w3 q.cur.toNat + q.run)
-    if w3a c.toNat = 0 then ⟨q.hc + 1, c, 1, upd w3a (P.h + q.hc) c⟩ else ⟨q.hc, c, 1, w3a⟩
-
-/-- N (`.Lsc_N`, do-while on `t ≥ 1`, the neighbours left) from edge index `p`, to
-`.Lsc_flush`. -/
-def cN (w2 : Nat → Int) : Nat → Nat → NS → NS
-  | _, 0, q => q
-  | p, t + 1, q => cN w2 (p + 1) t (cNStep P w2 p q)
-
-/-- K (`.Lsc_K`, do-while on `rem`, the stack entries left) from stack index `h`:
-`cnt += HITS[c] < SIZE[c]; HITS[c] = 0` for `c = STACK[h]`. -/
-def cK (w1 : Nat → Int) : Nat → Nat → Nat → (Nat → Int) → Nat × (Nat → Int)
-  | _, 0, cnt, w3 => (cnt, w3)
-  | h, rem + 1, cnt, w3 =>
-    let c := w3 (P.h + h)
-    let cnt' := if w3 c.toNat < w1 (P.h + c.toNat) then cnt + 1 else cnt
-    cK w1 (h + 1) rem cnt' (upd w3 c.toNat 0)
-
-/-- One count (`.Lsc_C`'s body from `ep = e + v[k]`, `di = d[k] > maxcnt`, to `.Lsc_cmp`) of
-the cell whose first vertex is `kv`: the count `cnt` and the blocks after N0, N, the flush and
-K. -/
-def cCount (s : St) (kv : Int) : Nat × St :=
-  let di := P.dv kv.toNat
-  if di ≤ 0 then (0, s) else
-  match cN0 P s.w2 (P.vv kv.toNat).toNat di.toNat with
-  | none => (0, s)
-  | some (p, t, c) =>
-    let q := cN P s.w2 p (t - 1) ⟨1, c, 1, upd s.w3 P.h c⟩
-    let w3f := upd q.w3 q.cur.toNat (q.w3 q.cur.toNat + q.run)
-    let r := cK P s.w1 0 q.hc 0 w3f
-    (r.1, { s with w3 := r.2 })
-
-/-- C (`.Lsc_C`, do-while, fuel `k`) from cell `i` with `(best, maxcnt)`: returns
-`(best, maxcnt, blocks)` at `.Lsc_best`. -/
-def cLoop (nnt : Nat) : Nat → Nat → Int → Nat → St → Nat × Int × St
-  | 0, _, mx, b, s => (b, mx, s)
-  | k + 1, i, mx, b, s =>
-    if (nnt : Int) ≤ mx then (b, mx, s) else
-    let kv := s.w4 i
-    let u : Nat × Int × St :=
-      if P.dv kv.toNat ≤ mx then (b, mx, s) else
-        let r := cCount P s kv
-        if mx < (r.1 : Int) then (i, (r.1 : Int), r.2) else (b, mx, r.2)
-    if i + 1 < nnt then cLoop nnt k (i + 1) u.2.1 u.1 u.2.2 else u
-
-/-- H's test: `hint >= 0 && ptn[hint] > level && (hint == 0 || ptn[hint-1] <= level)`. -/
-def hintOk : Prop :=
-  0 ≤ P.hint ∧ P.level < P.ptn P.hint.toNat ∧ (P.hint = 0 ∨ P.ptn (P.hint.toNat - 1) ≤ P.level)
-
-instance : Decidable (hintOk P) := by unfold hintOk; infer_instance
-
-/-- B after the prologue (`.Lsc_S` to `.Lsc_ret`): the scan (fuel `2 n`), then `n` if there is
-no nonsingleton cell, else Z, C and `START[best]`. -/
-def cBody (s : St) : Option (Nat × St) :=
-  match cScan P (2 * P.n) 0 0 s with
-  | none => none
-  | some (nnt, s1) =>
-    if nnt = 0 then some (P.n, s1) else
-    let s2 : St := { s1 with w3 := cZero nnt nnt 0 s1.w3 }
-    let r := cLoop P nnt nnt 0 (-1) 0 s2
-    some ((r.2.2.w1 r.1).toNat, r.2.2)
-
-/-- **The whole routine after the guard** (`.Lsc_H` on): the result and the final blocks. -/
-def cRun (s : St) : Option (Nat × St) :=
-  if hintOk P then some (P.hint.toNat, s)
-  else if P.tcLevel < P.level then
-    let i := cFirst P P.n 0
-    some (if i = P.n then 0 else i, s)
-  else cBody P s
-
-end C
+/-- `Model.upd` is track 4's `upd` (both `fun j => if j = i then v else f j`). -/
+theorem upd_eq4 (f : Nat → Int) (i : Nat) (v : Int) : upd f i v = Track4.upd f i v := rfl
 
 /-! ## The body's memory -/
 
@@ -346,7 +220,7 @@ def items (P : TP) (s : St) (fr : Nat → Int) : List (Mem 64 → Prop) :=
    CellsAt 4 P.w4 s.w4 P.c4,                   -- 8: `work4` (FIRST)
    SnPtrs P,                                   -- 9: the block statics
    SgFields P,                                 -- 10: the graph's fields (read-only)
-   CellsAt 8 P.pv P.vv P.n,                    -- 11: `v` (read-only)
+   CellsAt 8 P.pv (fun i => (P.vv i : Int)) P.n, -- 11: `v` (read-only)
    CellsAt 4 P.pd P.dv P.n,                    -- 12: `d` (read-only)
    CellsAt 4 P.pe P.ev P.nde,                  -- 13: `e` (read-only)
    P.Other]                                    -- 14: everything else
@@ -422,8 +296,8 @@ theorem w4_load (h : m =⋆ Body P s fr) {i : Nat} (hi : i < P.c4) :
   Track3.Refine.CellsAt.load (body_get h 8 (by decide)) hi
 
 theorem vv_load (h : m =⋆ Body P s fr) {i : Nat} (hi : i < P.n) :
-    ∃ F, m =⋆ Eq ((Int.toBytes 8 (P.vv i)).At (cellAddr 8 P.pv i)) ⋆ F :=
-  Track3.Refine.CellsAt.load (body_get h 11 (by decide)) hi
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (P.vv i : Int)).At (cellAddr 8 P.pv i)) ⋆ F :=
+  Track3.Refine.CellsAt.load (vs := fun i => (P.vv i : Int)) (body_get h 11 (by decide)) hi
 
 theorem dv_load (h : m =⋆ Body P s fr) {i : Nat} (hi : i < P.n) :
     ∃ F, m =⋆ Eq ((Int.toBytes 4 (P.dv i)).At (cellAddr 4 P.pd i)) ⋆ F :=
@@ -511,13 +385,13 @@ structure At (t : MachineData) (P : TP) (s : St) (fr : Nat → Int) (d : Machine
 /-- After the `ret` (H, F, or the epilogue): at the return address with `rsp` above it, the
 callee-saved registers restored, `eax = res`, the blocks holding `s` (the model's final
 blocks: `HitsAt` needs `work3`'s contents), any slot contents. -/
-structure Done (t : MachineData) (P : TP) (res : Nat) (s : St) (st : MachineState) : Prop where
+structure Done (t : MachineData) (P : TP) (res : Int) (s : St) (st : MachineState) : Prop where
   pc : st.pc = P.ra
   rsp : st.data.regs.rsp.toBitVec = P.r + 8#64
   df : st.data.df = false
   rom : st.data.rom = t.rom
   saved : SavedRegs t st.data
-  rax : st.data.regs.rax.toBitVec.setWidth 32 = BitVec.ofNat 32 res
+  rax : st.data.regs.rax.toBitVec.setWidth 32 = BitVec.ofInt 32 res
   mem : ∃ fr, st.data.dmem =⋆ Body P s fr
 
 /-! ## Register maps (design §5) -/
@@ -570,7 +444,8 @@ structure MapC (P : TP) (nnt i : Nat) (mx : Int) (best : Nat) (d : MachineData) 
   r14 : d.regs.r14.toBitVec = BitVec.ofInt 64 mx
   r15 : d.regs.r15.toBitVec = BitVec.ofNat 64 best
 
-/-- `.Lsc_N0` at edge index `p` with `t` neighbours left: `MapC`, `rsi` ep = e + 4 p, `rdx` t,
+/-- `.Lsc_N0` at edge index `p` (the model's `ep`) with `t` neighbours left: `MapC`, `rsi`
+e + 4 p, `rdx` t,
 `rbx` hc = 0. -/
 structure MapN0 (P : TP) (nnt i : Nat) (mx : Int) (best p t : Nat) (d : MachineData) : Prop where
   c : MapC P nnt i mx best d
@@ -578,16 +453,16 @@ structure MapN0 (P : TP) (nnt i : Nat) (mx : Int) (best p t : Nat) (d : MachineD
   rdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 t
   rbx : d.regs.rbx.toBitVec = 0#64
 
-/-- `.Lsc_N` (and `.Lsc_flush`) at edge index `p` with `t` neighbours left: `MapC`, `rsi` ep,
-`rdx` t, `rbx` hc, `rbp` cur, `r11` run (zero-extended: `movl`/`incl` on `r11d`). -/
-structure MapN (P : TP) (nnt i : Nat) (mx : Int) (best p t : Nat) (q : NS) (d : MachineData) :
-    Prop where
+/-- `.Lsc_N` (and `.Lsc_flush`) at edge index `ep` with `t` neighbours left: `MapC`, `rsi`
+e + 4 ep, `rdx` t, `rbx` hc, `rbp` cur, `r11` run (zero-extended: `movl`/`incl` on `r11d`). -/
+structure MapN (P : TP) (nnt i : Nat) (mx : Int) (best ep t hc : Nat) (cur : Int) (run : Nat)
+    (d : MachineData) : Prop where
   c : MapC P nnt i mx best d
-  rsi : d.regs.rsi.toBitVec = P.pe + BitVec.ofNat 64 (4 * p)
+  rsi : d.regs.rsi.toBitVec = P.pe + BitVec.ofNat 64 (4 * ep)
   rdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 t
-  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 q.hc
-  rbp : d.regs.rbp.toBitVec = BitVec.ofInt 64 q.cur
-  r11 : d.regs.r11.toBitVec = BitVec.ofNat 64 q.run
+  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 hc
+  rbp : d.regs.rbp.toBitVec = BitVec.ofInt 64 cur
+  r11 : d.regs.r11.toBitVec = BitVec.ofNat 64 run
 
 /-- `.Lsc_K` at stack index `h`: `MapC`, `r11` SIZE, `rsi` h, `rbx` hc, `rbp` cnt. -/
 structure MapK (P : TP) (nnt i : Nat) (mx : Int) (best h hc cnt : Nat) (d : MachineData) :
