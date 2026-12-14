@@ -24,11 +24,18 @@ are read from c/csyntax/<unit>.json. This script ties the gcc build to those fil
 4. Run scripts/lint_order.py on both linked programs.
 5. Compile each `gcc/<unit>.i` with the flags of c/gcc_flags.sh and the shim
    c/harness/io_stdio.c with GCC_SHIM_FLAGS. Link the units in `c_link`'s order
-   (Source/Dense.lean, Source/Sparse.lean) with -no-pie.
+   (Source/Dense.lean, Source/Sparse.lean) with -no-pie, against glibc (OUT/dense,
+   OUT/sparse).
+5b. The static variant (milestone G1): link the same objects a second time with
+   GCC_STATIC_LINK (-static -nostdlib -no-pie) and the freestanding runtime
+   c/harness/start.S and c/harness/nv_rt.c (compiled with GCC_RT_FLAGS) in place of
+   glibc and io_stdio.c (OUT/static/dense, OUT/static/sparse). Fail unless each static
+   ELF has no undefined symbol, no PT_INTERP and no PT_TLS, and unless every symbol the
+   program objects leave undefined is defined by the runtime or another program object.
 6. Write OUT/receipt.json: the gcc version, flags, and the sha256 of every source,
    preprocessed text, Csyntax file, object and ELF.
 
-With --check, compare each ELF with the opt-bench corpus's expected outputs (149
+With --check, compare each of the four ELFs with the opt-bench corpus's expected outputs (149
 instances per variant: exit 0, empty stderr, identical stdout), and with the
 tests/fixtures recordings.
 """
@@ -276,7 +283,51 @@ def compile_link(out, gcc, flags, shim_flags, rec):
     return elfs, sha(o / "io_stdio.o")
 
 
-def run_check(out):
+RUNTIME = ["c/harness/start.S", "c/harness/nv_rt.c"]
+
+
+def nm(*args):
+    out = subprocess.check_output(["nm", *args], text=True)
+    return sorted({l.split()[-1] for l in out.splitlines() if l.strip() and not l.endswith(":")})
+
+
+def link_static(out, gcc, rt_flags, link_flags):
+    o = out / "obj"
+    s = out / "static"
+    s.mkdir()
+    subprocess.run([gcc, "-c", RUNTIME[0], "-o", str(o / "start.o")], check=True)
+    subprocess.run([gcc, *rt_flags, "-Ic/harness", "-c", RUNTIME[1], "-o", str(o / "nv_rt.o")], check=True)
+    rt_objs = [o / "start.o", o / "nv_rt.o"]
+    rt_defined = nm("--defined-only", "-g", *map(str, rt_objs))
+    rt_undefined = nm("-u", *map(str, rt_objs))
+    res = dict(runtime={f: dict(source_sha256=sha(ROOT / f), object_sha256=sha(o / (Path(f).stem + ".o")))
+                        for f in RUNTIME},
+               rt_flags=rt_flags, link=link_flags, runtime_defined=rt_defined,
+               runtime_undefined=rt_undefined, elf_sha256={}, undefined={}, needs={})
+    for v, units in (("dense", DENSE), ("sparse", SPARSE)):
+        objs = [str(o / f"{u}.o") for u in units]
+        subprocess.run([gcc, *link_flags, "-o", str(s / v), *map(str, rt_objs), *objs], check=True)
+        undef = nm("-u", str(s / v))
+        if undef:
+            die(f"static {v}: undefined symbols {undef}")
+        phdrs = subprocess.check_output(["readelf", "-lW", str(s / v)], text=True)
+        if re.search(r"^\s*(INTERP|TLS|DYNAMIC)\b", phdrs, re.M):
+            die(f"static {v}: has an INTERP, TLS or DYNAMIC segment")
+        # What the program objects take from outside themselves, and so from the runtime.
+        needs = sorted(set(nm("-u", *objs)) - set(nm("--defined-only", "-g", *objs)))
+        missing = sorted(set(needs) - set(rt_defined))
+        if missing:
+            die(f"static {v}: {missing} not defined by the runtime")
+        res["undefined"][v] = undef
+        res["needs"][v] = needs
+        res["elf_sha256"][v] = sha(s / v)
+        print(f"elf static {v}: {s / v} {res['elf_sha256'][v]} (nm -u empty; no INTERP/TLS/DYNAMIC)")
+        print(f"  from the runtime: {' '.join(needs)}")
+    print(f"runtime defines: {' '.join(rt_defined)}")
+    return res
+
+
+def run_check(out, label=""):
     res = {}
     for v in ("dense", "sparse"):
         n = bad = 0
@@ -287,18 +338,18 @@ def run_check(out):
             n += 1
             if r.returncode or r.stderr or r.stdout != exp.read_bytes():
                 bad += 1
-                print(f"BAD {v} {f.name} rc={r.returncode}")
-        print(f"corpus {v}: {n} inputs, {bad} bad")
+                print(f"BAD {label}{v} {f.name} rc={r.returncode}")
+        print(f"corpus {label}{v}: {n} inputs, {bad} bad")
         m = mbad = 0
         for g in sorted((ROOT / "tests/fixtures").glob("*.json")):
             rec = g.with_suffix(".out") if v == "dense" else g.with_name(g.stem + ".sparse.out")
             inp = subprocess.check_output([sys.executable, str(ROOT / "scripts/graph_input.py"), f"--{v}", str(g)])
             r = subprocess.run([str(out / v)], input=inp, capture_output=True)
             m += 1
-            if r.stdout != rec.read_bytes():
+            if r.returncode or r.stderr or r.stdout != rec.read_bytes():
                 mbad += 1
-                print(f"FAIL {v} fixture {g.stem}")
-        print(f"fixtures {v}: {m} graphs, {mbad} differ")
+                print(f"FAIL {label}{v} fixture {g.stem} rc={r.returncode}")
+        print(f"fixtures {label}{v}: {m} graphs, {mbad} differ")
         res[v] = dict(corpus=n, corpus_bad=bad, fixtures=m, fixtures_bad=mbad)
     return res
 
@@ -328,7 +379,8 @@ def main():
     out.mkdir(parents=True)
     if sha(ROOT / a.headers / "bits/types/struct_FILE.h") != FILE_H_SHA:
         die("the pinned struct_FILE.h is missing or differs (see experiments/optimization/GUARDS.md)")
-    gf = shell_vars(ROOT / "c/gcc_flags.sh", ["GCC", "GCC_FLAGS", "GCC_SHIM_FLAGS"])
+    gf = shell_vars(ROOT / "c/gcc_flags.sh", ["GCC", "GCC_FLAGS", "GCC_SHIM_FLAGS", "GCC_RT_FLAGS",
+                                               "GCC_STATIC_LINK"])
     gcc = a.gcc or gf["GCC"]
     flags = (a.flags if a.flags is not None else gf["GCC_FLAGS"]).split()
     shim_flags = gf["GCC_SHIM_FLAGS"].split()
@@ -342,6 +394,7 @@ def main():
     layout = check_layout(out, layout_file, gcc)
     lints = lint()
     elfs, shim_sha = compile_link(out, gcc, flags, shim_flags, rec)
+    static = link_static(out, gcc, gf["GCC_RT_FLAGS"].split(), gf["GCC_STATIC_LINK"].split())
     receipt = dict(
         gcc=subprocess.check_output([gcc, "--version"], text=True).splitlines()[0],
         gcc_flags=flags, shim_flags=shim_flags, link=["-no-pie"],
@@ -349,12 +402,15 @@ def main():
         shim=dict(source="c/harness/io_stdio.c", source_sha256=sha(ROOT / "c/harness/io_stdio.c"),
                   object_sha256=shim_sha),
         struct_FILE_h_sha256=FILE_H_SHA, layout=layout, lint_order=lints, elf_sha256=elfs,
+        static=static,
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         tree_clean=subprocess.run(["git", "diff", "--quiet", "HEAD"]).returncode == 0,
         explore={u: str(p) for u, p in OVERRIDE.items()})
     if a.check:
         receipt["check"] = run_check(out)
-        if any(r["corpus_bad"] or r["fixtures_bad"] for r in receipt["check"].values()):
+        receipt["static"]["check"] = run_check(out / "static", "static ")
+        if any(r["corpus_bad"] or r["fixtures_bad"]
+               for c in (receipt["check"], receipt["static"]["check"]) for r in c.values()):
             (out / "receipt.json").write_text(json.dumps(receipt, indent=1) + "\n")
             die("output check failed")
     (out / "receipt.json").write_text(json.dumps(receipt, indent=1) + "\n")

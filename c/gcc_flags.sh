@@ -26,3 +26,10 @@ GCC_OPT_FLAGS="-O4 -mpopcnt -funroll-loops"
 GCC_FLAGS="$GCC_OPT_FLAGS $GCC_SEMANTIC_FLAGS"
 # The trusted shim is ordinary C, compiled from its source.
 GCC_SHIM_FLAGS="-O2"
+# The static variant (milestone G1). The same objects are linked a second time, with
+# the freestanding runtime (c/harness/start.S, c/harness/nv_rt.c) in place of glibc and
+# io_stdio.c: no libc, libgcc, dynamic loader or start files. The runtime is compiled
+# so that gcc does not turn its loops into calls to memset or memcpy (itself) and
+# emits no stack-protector reads of TLS (the static ELF has no TLS).
+GCC_RT_FLAGS="-O2 -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -fno-strict-aliasing -fno-stack-protector"
+GCC_STATIC_LINK="-static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack"
