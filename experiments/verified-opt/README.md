@@ -1231,6 +1231,53 @@ In the figure, its curve lies under track 4's.
 - **Dense:** CPU 70 was 4% busy before and 2% after, and the load average went from 121 to 114. Track 4's total was 15.13 s, against about 13.96 s when quiet. The carried-over ratios against frame 40 (also under load) moved by 0.012 at most: p2h 1.878× (1.890×), check27 1.956× (1.969×), iter 6 2.105× (2.110×), blk 1.383× (1.388×). In the first attempt (CPU 165, 0% before and 99% after, load 74 to 142, track 4 15.50 s), every ratio is within 0.007 of the final run's.
 - **Sparse:** CPU 19 was 1% busy before and 8% after, and the load average went from 102 to 108. Track 4's total was 2.92 s, against 2.79 s. Carried over: s2 1.142× (1.142× in frame 40), unr 1.007× (1.015×), check27a 0.993× (1.003×), blk 0.884× (0.889×), s0 1.000×.
 
+### Frame 42 (dense and sparse): track 2 check28 and track 3 sparse iteration 3
+
+**Load.** Dense ran at the asked-for 14 rounds, started at a load average of 76 (below 80). Sparse is **run under load**: the load stayed at 135–175 for 30 minutes against a target below 60, so under the coordinator's fallback it ran at 28 rounds, and user-mode cycles were recorded for both sides. Compare entrants only within this frame.
+
+**Entrants.** The provenance is in `entrants-frame42.json`. Since frame 41, G0, the interim gcc build, track 3 dense iteration 6 and sparse iteration 0 have been dropped (not drawn, or superseded), which leaves 7 entrants per side, so 14 rounds is a valid count.
+- **Track 2 check28 (dense):** `0dafe4ff6dd99046869231076224c9c124415dfc3e782d30b65952987b49199d`, which adds refine_core in asm (`RefineCoreOk` from `refineCore_satisfies`). It is commit 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c, and the ELF comes from opt-track2 `.lake/t2-check28/external/dense-hybrid`. Its log is opt-track2-int `.lake/t2-check28.log`:
+  - line 267136: `'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 341388: "trust check passed: 981622 constants";
+  - line 341408: EXIT 0.
+
+  The build directory's SHA256SUMS lists `0dafe4ff…`, but the committed `experiments/hybrid/SHA256SUMS` at 482d0501 and 23686a9c still lists check27 (`5cd45c57…`). Track 2 sparse stays check27a.
+- **Track 3 sparse iteration 3:** `699e780fda8f93d39642a90c90e36a7b4eac89d46ba15ccdfff247fa2b3ddcf9`, which replaces the I/O calls in `main`/`emit_generator` with verified `t3s_nv_read`/`t3s_nv_write` leaves (opt/track3 646b5169, merging t3/io; receipt 68886d03). Its log is `~/track3-scratch/logs/check_trust_s3.log`:
+  - line 223516: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 223534: "trust check passed: 69032 constants";
+  - line 223540: EXIT 0.
+
+The coordinator verified both artifacts. The bench agent checked the hashes of the source and the copy.
+
+**Runs.** [runs/frame42-dense](runs/frame42-dense) has 7 entrants and 14 rounds; [runs/frame42-sparse](runs/frame42-sparse) has 7 entrants and 28 rounds. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 84 at a load average of 84–108 (`runs/frame42-*/cycles.json`).
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| track 3 iter 7 | 5.01 s | 2.211×, 2.851× | 2.380×, 2.946× |
+| **track 2 check28** | 5.18 s | **2.007×, 2.755×** | 2.260×, 2.901× |
+| track 1 (gcc runtime) G1, static | 5.38 s | 1.997×, 2.656× | 2.126×, 2.752× |
+| track 2 check27 | 5.35 s | 1.969×, 2.672× | 2.206×, 2.808× |
+| track 1 (gcc runtime) p2h, dynamic | 5.45 s | 1.890×, 2.623× | 2.108×, 2.757× |
+| track 1 (CompCert) blk | 7.81 s | 1.388×, 1.828× | 1.471×, 1.884× |
+| track 4 (proved) | 14.28 s | 1 | 1 |
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 3** | 2.27 s | **1.167×, 1.293×** | 1.221×, 1.347× |
+| track 1 (gcc runtime) G1, static | 2.26 s | 1.146×, 1.295× | 1.213×, 1.362× |
+| track 3 sparse iter 2 | 2.33 s | 1.145×, 1.257× | 1.180×, 1.298× |
+| track 1 (gcc runtime) unr, dynamic | 2.34 s | 1.011×, 1.256× | 1.170×, 1.361× |
+| track 2 check27a | 2.45 s | 0.995×, 1.195× | 1.135×, 1.281× |
+| track 1 (CompCert) blk | 2.85 s | 0.886×, 1.030× | 0.962×, 1.077× |
+| track 4 (proved) | 2.93 s | 1 | 1 |
+
+- **Check28:** 1.019× faster than check27 by geomean and 1.031× by total. It moves track 2 past G1 by geomean (2.007× against 1.997×) and by total. Track 3 iteration 7 still leads dense; check28 is 0.908× and 0.967× against it.
+- **Sparse iteration 3:** 1.019× faster than iteration 2 by geomean and 1.029× by total. It takes the sparse lead by geomean, 1.018× ahead of G1, and is level with G1 by total (0.999×).
+
+**Host load.**
+- **Dense:** CPU 40 was 8% busy before and 64% after, and the load average went from 76 to 98. Track 4's total was 14.28 s, against about 13.96 s when quiet. The carried-over ratios against frame 41 (36 rounds, under load): p2h 1.890× (1.878×), check27 1.969× (1.956×), iter 7 2.211× (2.204×), G1 1.997× (1.991×), blk 1.388× (1.383×).
+- **Sparse:** CPU 92 was 6% busy before and 7% after, and the load average went from 145 to 112. Track 4's total was 2.93 s, against about 2.79 s when quiet. Carried over: G1 1.146× (1.145× in frame 41), s2 1.145× (1.142×), unr 1.011× (1.007×), check27a 0.995× (0.993×), blk 0.886× (0.884×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

@@ -1,0 +1,90 @@
+{
+ "dense": [
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)"
+  },
+  {
+   "label": "track1-g1",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-g1/dense",
+   "build": "track 1 G1 (primary; gcc runtime, static freestanding link like track 4's): branch opt/track1-g1 38e4a8fd, ELF in opt-track1-tly .lake/guard-g1/static/dense; verified by the coordinator; sha256 checked"
+  },
+  {
+   "label": "track1-p2h",
+   "role": "track1-secondary",
+   "path": ".lake/verified-opt/track1-p2h/dense",
+   "build": "track 1 gcc runtime p2h (primary dense): opt/track1 34476895 (Statement/ unchanged), ELF in opt-track1-tly .lake/guard-p2h; trust check 36436 constants EXIT 0, no sorryAx (.lake/l6/trustB.log); guard EXIT 0 (.lake/l6/guard-p2h.log); unr's flags and link; sparse unchanged (be981fec, unr); sha256 checked"
+  },
+  {
+   "label": "track3-iter7",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter7/dense",
+   "build": "track 3 dense iteration 7 (t3_refine count loop keeps only bmin/bmax; bucket tallied only for splitting cells): opt/track3 43f0ec5b (receipt a105feec, TRUST row 7), copied from opt-track3 .lake/verified-opt/track3/frames/a105feec/dense; Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], trust check passed 39183 constants, EXIT 0 (~/track3-scratch/logs/check_trust7.log 125966, 125975-125981); sha256 checked"
+  },
+  {
+   "label": "track2-check27",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check27/external/dense-hybrid",
+   "build": "opt/track2 @ 20c295d5 (clean tree): check27, adds asm isautom_core; .lake/t2-check27.log 240043-240044 standard axioms, 313991 trust check passed 973389 constants, 314010 EXIT 0, no sorryAx; copied from opt-track2 .lake/t2-check27/external; sha256 checked"
+  },
+  {
+   "label": "track2-check28",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check28/external/dense-hybrid",
+   "build": "track 2 check28: commit 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; ELF from opt-track2 .lake/t2-check28/external/dense-hybrid (SHA256SUMS in that dir lists it; the committed experiments/hybrid/SHA256SUMS still lists check27); opt-track2-int .lake/t2-check28.log line 267136 densenauty_track2 [propext, Classical.choice, Quot.sound], line 341388 trust check passed 981622 constants, line 341408 EXIT 0; coordinator-verified; sha256 checked"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh; proved (Track4.Final.sparse_elf_correct)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)"
+  },
+  {
+   "label": "track1-g1",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-g1/sparse",
+   "build": "track 1 G1 (primary; gcc runtime, static freestanding link like track 4's): branch opt/track1-g1 38e4a8fd, ELF in opt-track1-tly .lake/guard-g1/static/sparse; verified by the coordinator; sha256 checked"
+  },
+  {
+   "label": "track1-unr",
+   "role": "track1-secondary",
+   "path": ".lake/verified-opt/track1-unr/sparse",
+   "build": "track 1 gcc runtime 'unr' (the 'all' sources with -funroll-loops; primary): opt/track1 a0b7bc00 (eadb67ff..a0b7bc00 changes only c/gcc_flags.sh and docs, so trust-all.log, 36427 constants EXIT 0, covers the proof); ELFs in opt-track1-trv .lake/guard-unr, guard EXIT 0 (.lake/guard-unr.log); flags -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off, link -no-pie; sha256 checked"
+  },
+  {
+   "label": "track2-check27a",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check27a/sparse-external/sparse-hybrid",
+   "build": "frame 38 artifact (opt/track2-sg @ 0030fc9f)"
+  },
+  {
+   "label": "track3-s2",
+   "role": "track3-previous",
+   "path": ".lake/verified-opt/track3-s2/sparse",
+   "build": "opt/track3 @ 0cdadc94 (HEAD 5b0a8f6b differs only in LEAD-HANDOFF.md): sparse iteration 2 (C1, bitmap sortints); ~/track3-scratch/logs/check_trust_s2.log 222296 Track3.sparse_elf_correct standard axioms, 222314 trust check passed 68300 constants, 222315-222317 three hashes agree, 222320 EXIT 0, no sorryAx; ELF copied from frames/350e707b/sparse, sha256 checked against receipt.json @ 0cdadc94"
+  },
+  {
+   "label": "track3-s3",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-s3/sparse",
+   "build": "track 3 sparse iteration 3: opt/track3 646b5169, ELF from opt-track3 .lake/verified-opt/track3/sparse; ~/track3-scratch/logs/check_trust_s3.log line 223516 Track3.sparse_elf_correct [propext, Classical.choice, Quot.sound], line 223534 trust check passed 69032 constants, line 223540 EXIT 0; coordinator-verified; sha256 checked"
+  }
+ ]
+}

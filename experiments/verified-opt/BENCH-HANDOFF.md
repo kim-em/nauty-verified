@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–41 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–42 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -204,6 +204,13 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Link mode:** G0, unr, p2h and the CompCert blk are dynamically linked against glibc (`-no-pie`, shim at -O2). Track 4 and the interim builds are `-static -nostdlib`. Comparing G0 or unr with the interim build shows the link and flag effects.
 - **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
 - **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
+
+## Frame 42 (done): track 2 check28 (dense) and track 3 sparse iteration 3
+
+- **New entrants:** `track2-check28` (`.lake/verified-opt/track2-check28/external/dense-hybrid`, 0dafe4ff…; 482d0501 on opt/track2-int, merged into opt/track2 as 23686a9c; refine_core in asm). The committed `experiments/hybrid/SHA256SUMS` still lists check27, so check the build directory's SHA256SUMS. `track3-s3` (`.lake/verified-opt/track3-s3/sparse`, 699e780f…; opt/track3 646b5169; verified nv_read/nv_write).
+- **Lineup (7 entrants per side, 14 rounds valid):** dense: track 4, blk, G1, p2h, iter 7, check27, check28. Sparse: track 4, blk, G1, unr, check27a, s2, s3. G0, the interim build, iter 6 and s0 were dropped.
+- **Runs:** `runs/frame42-dense` (14 rounds, started at load 76, track 4 14.28 s) and `runs/frame42-sparse` (28 rounds, under-load fallback, load 112–145, track 4 2.93 s), plus `cycles.json` in each (CPU 84).
+- **Standings (wall vs track 4, geomean / total):** dense: iter 7 2.211× / 2.851×, check28 2.007× / 2.755×, G1 1.997× / 2.656×. Sparse: s3 1.167× / 1.293×, G1 1.146× / 1.295×, s2 1.145× / 1.257×.
 
 ## Frame 41 (done): track 1 G1 and track 3 dense iteration 7, run under load
 
