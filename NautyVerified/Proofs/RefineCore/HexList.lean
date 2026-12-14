@@ -140,7 +140,9 @@ theorem run_refineCore : RunHex := by
     dsimp only
     have hc := hi2.corr
     rw [hc.longcode, hc.numcells, Int.toNat_natCast]
-    rfl
+    split
+    · omega
+    · rfl
   · have hc := hi2.corr
     exact ⟨hc.lab, hc.ptn, hc.active, hc.numcells⟩
 
