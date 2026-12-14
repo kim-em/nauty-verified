@@ -82,6 +82,8 @@ structure XG (n : Nat) (L : Loc) (bR : block) (mE : mem) (sI : RefineCore.St) (m
     (st : RefineSt n) : Prop where
   xc : XC n L bR m st
   ag : Hybrid.Footprint.Agrees mE (rcLocs n L bR) m
+  /-- `workset` holds plain bytes (for the certificate's contents). -/
+  ws : PlainAt m L.bS (Ptrofs.unsigned Ptrofs.zero) (8 * L.M)
   ghost : ∃ s F, Ghost n L s st m ∧ RefineCore.Inv (parOf n L) L.level s st ∧ refineFuel st < F ∧
     RefineCore.loop (parOf n L) (4 * n + 8) sI = RefineCore.loop (parOf n L) F s
 
@@ -140,6 +142,7 @@ theorem wp_trivialCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {mE : mem} {
       subst hl
       exact hA 5 (by decide) hb.symm) |>.agreesB hag,
     (hx.fields.agrees hg1 hout1).agrees hag.1 (trivLocs_outR hA)⟩, hagE,
+    (PlainAt.unch hu1 (hA 8 (by decide)) _ _ (hIS.x.ws.agreesB hIS.agrees)).agreesB hag,
     s', F', hg', hi'', hF', hl0.trans hl'⟩
     ((hu1.mono fun _ h => .inr h).trans (hu.mono fun _ h => h.elim (fun h => .inl (L.writesC_writes h)) .inr))
     (hk1.trans hkA)
@@ -317,7 +320,8 @@ theorem wp_nontrivialCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {mE : mem
       hc4.keep (hkA.keep bR),
       hpa4.agreesB hag,
       (((hx.fields.unch hu12 (Ne.symm nSR)).agrees hg4 hout4).agrees hag.1 (cellsLocs_outR hA))⟩,
-      hagE, s', F', hg', hi'', hF', hl0.trans hl'⟩
+      hagE, (PlainAt.unch hu4 nSR _ _ (hIS.x.ws.agreesB hIS.agrees |>.agreesB hagA2)).agreesB hag,
+      s', F', hg', hi'', hF', hl0.trans hl'⟩
     (((hu12.mono fun z hz => .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl hz)))))))).trans
       (hu4.mono fun _ h => .inr h)).trans hu)
     ((((Alloc.KeepA.of_keep hu1 hk1).trans hk2).trans hk4).trans hkA)
@@ -341,22 +345,24 @@ theorem wp_mainLoopCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {Q : Post} 
     (hcS : L.M ≤ L.capS) (hd : DoneK (KR bR) le m L ctx st₀) (hx : XC n L bR m st₀)
     (hg : Ghost n L s₀ st₀ m) (hi : RefineCore.Inv (parOf n L) L.level s₀ st₀)
     (hag : Hybrid.Footprint.Agrees mE (rcLocs n L bR) m)
+    (hws : PlainAt m L.bS (Ptrofs.unsigned Ptrofs.zero) (8 * L.M))
     (hQ : ∀ le' m' s', DoneK (KR bR) le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
       XC n L bR m' (refineLoop ctx L.level (4 * n + 8) st₀) →
       Ghost n L s' (refineLoop ctx L.level (4 * n + 8) st₀) m' →
       RefineCore.Inv (parOf n L) L.level s' (refineLoop ctx L.level (4 * n + 8) st₀) →
       RefineCore.loop (parOf n L) (4 * n + 8) s₀ = some s' →
       Hybrid.Footprint.Agrees mE (rcLocs n L bR) m' →
+      PlainAt m' L.bS (Ptrofs.unsigned Ptrofs.zero) (8 * L.M) →
       Unch m m' (L.writesAt bR) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine_core mainLoopC Q empty_env le m := by
   rw [mainLoopC_eq]
   refine wp_mainLoopKE D0_sem D0_delP (by decide) True.intro hok
     (kR_stab _ (by decide)) (.inl (.inr (.inr (.inr (.inr (.inl rfl)))))) (wp_trivialCG hok hA)
-    (wp_nontrivialCG hok hA hcS) hd ⟨hx, hag, s₀, 4 * n + 8, hg, hi, refineFuel_lt_init st₀, rfl⟩ ?_
+    (wp_nontrivialCG hok hA hcS) hd ⟨hx, hag, hws, s₀, 4 * n + 8, hg, hi, refineFuel_lt_init st₀, rfl⟩ ?_
   intro le' m' hd' hX hstop hu hk
-  obtain ⟨hx', hag', s, F, hg', hi', hF, hl⟩ := hX
+  obtain ⟨hx', hag', hws', s, F, hg', hi', hF, hl⟩ := hX
   obtain ⟨aw, hm, -⟩ := id hd'
-  refine hQ le' m' s hd' hx' hg' hi' ?_ hag' hu hk
+  refine hQ le' m' s hd' hx' hg' hi' ?_ hag' hws' hu hk
   rw [hl]
   exact RefineCore.loop_stopped (glob_of hok hm) hi' hstop (by omega)
 
