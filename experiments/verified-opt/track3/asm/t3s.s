@@ -3,12 +3,245 @@
    track4/STATUS.md's sparse ledger). The region is filled up to 0x410c85 so that the code
    segment, and with it every file offset of the ELF, stays track 4's sparse layout.
 
-   Sparse iteration 0: no routines yet, only the decodable filler. */
+   Sparse iteration 1: t3s_targetcell (0x40d730), the targetcell slot of dispatch_sparse.
+   Design and reference C: track3/lead/sp-iter1-design.md. */
 	.text
+	.p2align 4
+/* t3s_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): nausparse.c's
+   targetcell_sg with bestcell_sg rewritten (track 2's bestcell_sg_core: a stack of the hit
+   cells instead of a second neighbour pass, the stop once maxcnt >= nnt, the skip of a cell
+   whose first vertex has degree <= maxcnt, and the run count of consecutive hits of one cell).
+   rdi g, rsi lab, rdx ptn, ecx level, r8d tc_level, r9d digraph (ignored), 8(%rsp) hint,
+   16(%rsp) m (unused), 24(%rsp) n. Statics (absolute): work4_sz 0x4343c0, work4 0x4343c8,
+   work3_sz 0x4343d0, work3 0x4343d8, work2_sz 0x4343e0, work2 0x4343e8, work1_sz 0x4343f0,
+   work1 0x4343f8. Stack: six pushes (48 bytes below the return address). */
+	.globl t3s_targetcell
+	.type t3s_targetcell,@function
+t3s_targetcell:
+	/* G: the guard: (size_t)n <= work1_sz .. work4_sz, else the old targetcell_sg, which
+	   allocates them (only rax and the flags are written before the jump). */
+	movslq	24(%rsp), %rax		/* n */
+	cmpq	0x4343f0, %rax		/* work1_sz */
+	ja	.Lsc_old
+	cmpq	0x4343e0, %rax		/* work2_sz */
+	ja	.Lsc_old
+	cmpq	0x4343d0, %rax		/* work3_sz */
+	ja	.Lsc_old
+	cmpq	0x4343c0, %rax		/* work4_sz */
+	ja	.Lsc_old
+	/* H: if (hint >= 0 && ptn[hint] > level && (hint == 0 || ptn[hint-1] <= level))
+	   return hint.  r9 hint (sign-extended). */
+	movslq	8(%rsp), %r9
+	testq	%r9, %r9
+	js	.Lsc_H_no
+	cmpl	%ecx, (%rdx,%r9,4)
+	jle	.Lsc_H_no
+	testq	%r9, %r9
+	je	.Lsc_H_yes
+	cmpl	%ecx, -4(%rdx,%r9,4)
+	jg	.Lsc_H_no
+.Lsc_H_yes:
+	movq	%r9, %rax
+	ret
+.Lsc_H_no:
+	cmpl	%r8d, %ecx		/* level <= tc_level: bestcell */
+	jle	.Lsc_B
+	/* F: for (i = 0; i < n && ptn[i] <= level; ++i) {} return i == n ? 0 : i; */
+	xorl	%r9d, %r9d		/* i = 0 */
+.Lsc_F:					/* loop head: r9 i <= n, ptn[0 .. i) <= level */
+	cmpq	%rax, %r9
+	jge	.Lsc_F_none		/* i == n */
+	cmpl	%ecx, (%rdx,%r9,4)
+	jg	.Lsc_F_found
+	incq	%r9
+	jmp	.Lsc_F
+.Lsc_F_none:
+	xorl	%eax, %eax
+	ret
+.Lsc_F_found:
+	movq	%r9, %rax
+	ret
+
+.Lsc_B:
+	/* B: bestcell_sg. Prologue: six pushes. */
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	pushq	%r13
+	pushq	%r14
+	pushq	%r15
+	movq	%rsi, %rbp		/* rbp lab */
+	movq	%rdx, %r9		/* r9 ptn */
+	movl	%ecx, %esi		/* esi level */
+	movq	%rax, %rcx		/* rcx n (> 0) */
+	movq	0x4343f8, %r10		/* r10 START = work1 */
+	movq	0x4343e8, %r8		/* r8 NNTCELL = work2 */
+	movq	0x4343c8, %r13		/* r13 FIRST = work4 */
+	movq	%rcx, %r11
+	shrq	$1, %r11
+	leaq	(%r10,%r11,4), %r11	/* r11 SIZE = work1 + n/2 */
+	/* S: the scan. i = nnt = 0; do { if (ptn[i] > level) { START[nnt] = i;
+	   FIRST[nnt] = lab[i]; j = i; do NNTCELL[lab[j]] = nnt; while (ptn[j++] > level);
+	   SIZE[nnt] = j - i; ++nnt; i = j; } else { NNTCELL[lab[i]] = n; ++i; } }
+	   while (i < n); */
+	xorl	%eax, %eax		/* rax i */
+	xorl	%r12d, %r12d		/* r12 nnt */
+.Lsc_S:					/* loop head: rax i < n, r12 nnt */
+	cmpl	%esi, (%r9,%rax,4)
+	jg	.Lsc_cell
+	movslq	(%rbp,%rax,4), %rdx
+	movl	%ecx, (%r8,%rdx,4)	/* NNTCELL[lab[i]] = n */
+	incq	%rax
+	cmpq	%rcx, %rax
+	jl	.Lsc_S
+	jmp	.Lsc_scanned
+.Lsc_cell:
+	movl	%eax, (%r10,%r12,4)	/* START[nnt] = i */
+	movq	%rax, %rbx		/* rbx i */
+	movl	(%rbp,%rax,4), %edx
+	movl	%edx, (%r13,%r12,4)	/* FIRST[nnt] = lab[i] */
+.Lsc_fill:				/* loop head: rax j, rbx i <= j, ptn[i .. j) > level */
+	movslq	(%rbp,%rax,4), %rdx
+	movl	%r12d, (%r8,%rdx,4)	/* NNTCELL[lab[j]] = nnt */
+	incq	%rax
+	cmpl	%esi, -4(%r9,%rax,4)
+	jg	.Lsc_fill
+	movl	%eax, %edx
+	subl	%ebx, %edx
+	movl	%edx, (%r11,%r12,4)	/* SIZE[nnt] = j - i */
+	incq	%r12
+	cmpq	%rcx, %rax
+	jl	.Lsc_S
+.Lsc_scanned:
+	testq	%r12, %r12
+	jne	.Lsc_cells
+	movq	%rcx, %rax		/* no nonsingleton cell: return n */
+	jmp	.Lsc_ret
+.Lsc_cells:
+	/* Z: HITS[i] = 0 for i < nnt. */
+	movq	0x4343d8, %r9		/* r9 HITS = work3 */
+	xorl	%eax, %eax
+.Lsc_Z:					/* loop head: rax i < nnt */
+	movl	$0, (%r9,%rax,4)
+	incq	%rax
+	cmpq	%r12, %rax
+	jl	.Lsc_Z
+	movq	%rcx, %r10
+	shrq	$1, %r10
+	leaq	(%r9,%r10,4), %r10	/* r10 STACK = work3 + n/2 */
+	xorl	%r13d, %r13d		/* r13 i = 0 */
+	movq	$-1, %r14		/* r14 maxcnt = -1 */
+	xorl	%r15d, %r15d		/* r15 best = 0 */
+	/* C: the cells. rdi g, rcx n, r8 NNTCELL, r9 HITS, r10 STACK, r12 nnt, r13 i,
+	   r14 maxcnt, r15 best (64-bit; maxcnt sign-extended). */
+.Lsc_C:					/* loop head: r13 i < nnt */
+	cmpq	%r12, %r14
+	jge	.Lsc_best		/* maxcnt >= nnt: no later count can be greater */
+	movq	0x4343c8, %rax
+	movslq	(%rax,%r13,4), %rax	/* k = FIRST[i] */
+	movq	24(%rdi), %rdx
+	movslq	(%rdx,%rax,4), %rdx	/* di = d[k] */
+	cmpq	%r14, %rdx
+	jle	.Lsc_Cnext		/* di <= maxcnt: count <= di cannot be greater */
+	movq	8(%rdi), %rsi
+	movq	(%rsi,%rax,8), %rsi	/* vi = v[k] */
+	movq	32(%rdi), %rax
+	leaq	(%rax,%rsi,4), %rsi	/* rsi ep = e + vi */
+	xorl	%ebx, %ebx		/* rbx hc = 0 */
+	testq	%rdx, %rdx
+	jle	.Lsc_K0
+	/* N0: until the first nonsingleton neighbour (HITS is 0 on the cells: it is pushed). */
+.Lsc_N0:				/* loop head: rsi ep, rdx di > 0, hc = 0 */
+	movslq	(%rsi), %rax
+	addq	$4, %rsi
+	movslq	(%r8,%rax,4), %rax	/* c = NNTCELL[*ep++] */
+	cmpq	%rcx, %rax
+	jne	.Lsc_first
+	decq	%rdx
+	jg	.Lsc_N0
+	jmp	.Lsc_K0
+.Lsc_first:
+	movl	%eax, (%r10)		/* STACK[0] = c */
+	movl	$1, %ebx		/* hc = 1 */
+	movq	%rax, %rbp		/* cur = c */
+	movl	$1, %r11d		/* run = 1 */
+	decq	%rdx
+	jle	.Lsc_flush
+	/* N: rsi ep, rdx di > 0, rbx hc, rbp cur, r11d run: the C's HITS[x] is
+	   HITS[x] + (x == cur ? run : 0). */
+.Lsc_N:					/* loop head */
+	movslq	(%rsi), %rax
+	addq	$4, %rsi
+	movslq	(%r8,%rax,4), %rax	/* c = NNTCELL[*ep++] */
+	cmpq	%rcx, %rax
+	je	.Lsc_Nnext		/* a singleton */
+	cmpq	%rbp, %rax
+	jne	.Lsc_new
+	incl	%r11d			/* ++run */
+.Lsc_Nnext:
+	decq	%rdx
+	jg	.Lsc_N
+	jmp	.Lsc_flush
+.Lsc_new:				/* a hit of a cell c != cur */
+	addl	%r11d, (%r9,%rbp,4)	/* HITS[cur] += run */
+	movq	%rax, %rbp		/* cur = c */
+	movl	$1, %r11d		/* run = 1 */
+	cmpl	$0, (%r9,%rax,4)
+	jne	.Lsc_Nnext
+	movl	%eax, (%r10,%rbx,4)	/* STACK[hc++] = c */
+	incq	%rbx
+	jmp	.Lsc_Nnext
+.Lsc_flush:
+	addl	%r11d, (%r9,%rbp,4)	/* HITS[cur] += run */
+.Lsc_K0:
+	/* K: cnt = #{h < hc : HITS[STACK[h]] < SIZE[STACK[h]]}, clearing HITS. */
+	xorl	%ebp, %ebp		/* rbp cnt = 0 */
+	testq	%rbx, %rbx
+	jle	.Lsc_cmp
+	movq	0x4343f8, %r11
+	movq	%rcx, %rax
+	shrq	$1, %rax
+	leaq	(%r11,%rax,4), %r11	/* r11 SIZE */
+	xorl	%esi, %esi		/* rsi h = 0 */
+.Lsc_K:					/* loop head: rsi h < hc, rbp cnt */
+	movslq	(%r10,%rsi,4), %rax	/* c = STACK[h] */
+	movl	(%r9,%rax,4), %edx
+	cmpl	(%r11,%rax,4), %edx
+	jge	.Lsc_full		/* HITS[c] >= SIZE[c] */
+	incq	%rbp
+.Lsc_full:
+	movl	$0, (%r9,%rax,4)	/* HITS[c] = 0 */
+	incq	%rsi
+	cmpq	%rbx, %rsi
+	jl	.Lsc_K
+.Lsc_cmp:
+	cmpq	%r14, %rbp
+	jle	.Lsc_Cnext
+	movq	%r13, %r15		/* best = i */
+	movq	%rbp, %r14		/* maxcnt = cnt */
+.Lsc_Cnext:
+	incq	%r13
+	cmpq	%r12, %r13
+	jl	.Lsc_C
+.Lsc_best:
+	movq	0x4343f8, %rax
+	movslq	(%rax,%r15,4), %rax	/* return START[best] */
+.Lsc_ret:
+	popq	%r15
+	popq	%r14
+	popq	%r13
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+.Lsc_old:				/* blocks too small: the old targetcell_sg allocates them */
+	jmp	0x409610
+	.size t3s_targetcell, .-t3s_targetcell
+
 	.p2align 4
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:
-	.nops 0x410c85 - 0x40d730 - (. - t3s_free), 11
+	.nops 0x410c85 - 0x40d730 - (. - t3s_targetcell), 11
 	.size t3s_free, .-t3s_free
 	.section	.note.GNU-stack,"",@progbits
