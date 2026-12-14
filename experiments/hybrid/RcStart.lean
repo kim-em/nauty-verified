@@ -227,4 +227,97 @@ theorem inv_entry (s0 : MachineData) (ra : _root_.Int64) (A : BitVec 64)
 
 end
 
+/-! ## The native contract -/
+
+variable [Kraken.WellFormedLayout rc] in
+/-- `refine_core.S`, linked with `refine_cells` and `refine_trivial` (`rcProgram`) anywhere,
+    implements the frozen byte-level model `RefineCore.onBytes`. -/
+theorem rc_native : RcNativeOf NautyVerified.RefineCore.onBytes rc.toExecutable := by
+  intro s ra A R level m n res outs hpc hrdi hret hlen hptr h9 h10 h72 h76 h80 hlens hholds hpair hstruct hslot
+    hA88 hsmall hon
+  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, rfl⟩ :
+      ∃ r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10, R = [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] := by
+    match R, hlen with
+    | [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10], _ => exact ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, rfl⟩
+  simp only [List.getElem!_cons_succ, List.getElem!_cons_zero] at h9 h10
+  unfold NautyVerified.RefineCore.onBytes at hon
+  split at hon
+  rotate_left
+  · cases hon
+  rename_i P st hdec
+  obtain ⟨⟨c, sf'⟩, hrun, he⟩ := Option.map_eq_some_iff.mp hon
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  unfold NautyVerified.RefineCore.run at hrun
+  split at hrun
+  rotate_left
+  · cases hrun
+  rename_i hD
+  dsimp only at hrun
+  split at hrun
+  · cases hrun
+  rename_i count posp hscan
+  split at hrun
+  · cases hrun
+  rename_i sf hloop
+  split at hrun
+  · cases hrun
+  rename_i hnc
+  simp only [Option.some.injEq, Prod.mk.injEq] at hrun
+  obtain ⟨rfl, rfl⟩ := hrun
+  -- the decoded parameters
+  have hdec' := hdec
+  simp only [List.map_cons, List.map_nil, NautyVerified.RefineCore.decode] at hdec'
+  split at hdec'
+  rotate_left
+  · cases hdec'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hdec'
+  obtain ⟨hP, hS⟩ := hdec'
+  have hPn : P.n = n.toInt.toNat := by rw [← hP]
+  have hPm : P.m = m.toInt.toNat := by rw [← hP]
+  have hPlv : P.level = level.toInt := by rw [← hP]
+  have hSptn : st.ptn = intAt (regionBytes r2) := by rw [← hS]
+  have Dn0 : 0 < n.toInt.toNat := hPn ▸ hD.n_pos
+  have Dnlt : n.toInt.toNat < 2 ^ 30 := hPn ▸ hD.n_lt
+  have Dnle : n.toInt.toNat ≤ 64 * m.toInt.toNat := hPn ▸ hPm ▸ hD.n_le
+  have Dmlt : 64 * m.toInt.toNat < 2 ^ 31 := hPm ▸ hD.m_lt
+  have hlast : intAt (regionBytes r2) (n.toInt.toNat - 1) ≤ level.toInt := by
+    have := hD.last; rw [hSptn, hPn, hPlv] at this; exact this
+  obtain ⟨data, pc⟩ := s
+  simp only at hpc
+  subst hpc
+  have ok := lay_ok A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m.toInt.toNat n.toInt.toNat hlens h9
+    h10 hpair hstruct hslot hA88 Dn0 Dnlt Dnle Dmlt
+  have mp := entry_mapd A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m n data.dmem hlens h9 h10 hholds
+    hpair hsmall _ hret
+  have hsh : [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10].map sh =
+      [(layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 2,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 3,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 4,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 5,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 6,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 7,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 8,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 9,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 10,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 11,
+       (layOf A data.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 m.toInt.toNat n.toInt.toNat).area 1] := by
+    have hl := hlens
+    simp only [rcLengths, List.map_cons, List.map_nil, List.cons.injEq] at hl
+    obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, -⟩ := hl
+    simp only [List.map_cons, List.map_nil, sh, Lay.area1, Lay.area2, Lay.area3, Lay.area4, Lay.area5, Lay.area6,
+      Lay.area7, Lay.area8, Lay.area9, Lay.area10, Lay.area11, layOf, Lay.PP, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9,
+      e10, h9, h10]
+  have p3 := hptr 3 (by decide)
+  simp only [Nat.reduceMul, List.getElem!_cons_succ, List.getElem!_cons_zero] at p3
+  have PF := pro_frames _ ok data.dmem ra.toBitVec data.regs (intAt (regionBytes r2)) level.toInt
+    (BitVec.ofInt 32 level.toInt) m
+  refine rc_entry_native data _ ra A r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 level m n hrdi hret hptr h9 h10 h72 h76 h80
+    hlens hholds hpair hstruct hslot hA88 hsmall Dn0 Dnlt Dnle Dmlt hlast ?_
+  intro L d hregs _ hdm hdf
+  have hI := inv_entry data ra A r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 level m n L rfl hret hptr h9 h10 h72 h76 hlens
+    hholds hpair hstruct hslot hA88 hsmall hdec hD hscan d hregs hdm hdf
+  exact rc_loop _ _ _ sf d hloop hI (fun d' hI' => rc_final data ra r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 hsh hholds
+    hpair hret rfl (mp 1 (by decide) (by decide)) p3 PF.1 PF.2 hI' (by omega))
+
 end NautyVerified.Hybrid.RcAsm
