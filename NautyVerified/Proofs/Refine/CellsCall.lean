@@ -665,7 +665,12 @@ theorem post_cellsAt (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : 
       Mem.load .Mint32 m' bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 96)) = some (.Vint (ir st'.maxpos)) ∧
       Unch m m' (L.writesAt bN) ∧ Alloc.KeepA m m' ∧
       -- frame (work arrays): only plain bytes, only in `refine_cells`'s written regions
-      Hybrid.Footprint.AgreesB m (cellsLocsAt (hmLoc bN oN) L n) m' := by
+      Hybrid.Footprint.AgreesB m (cellsLocsAt (hmLoc bN oN) L n) m' ∧
+      -- (refine_core, A3c3) `workperm`, `bucket` and `posp` hold `int`s, without `CellsOk`
+      (∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bW 0 (fun i => .Vint (v i)) n) ∧
+      (∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bB 0 (fun i => .Vint (v i)) (n + 2)) ∧
+      (∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
+        (fun i => .Vint (v i)) n) := by
   intro st'
   have hn := hok.nlt
   have hMl := hok.Mlt
@@ -737,7 +742,7 @@ theorem post_cellsAt (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : 
     ⟨⟨_, cnt', IntArr.ints _, hlist.congr_node fun j _ h1 h2 => ?_⟩, ⟨_, posp', pospOk_of_pospI hpos⟩,
       hcap⟩,
     by rw [lh, hcorr.hint], by rw [lm, hcorr.maxpos], hu, hk,
-    Alloc.agreesB_of_writeAll written hsame⟩
+    Alloc.agreesB_of_writeAll written hsame, ⟨_, wp'⟩, ⟨_, bkt'⟩, ⟨_, posp'⟩⟩
   exact Mem.frameAt hok hA hm hu (hk _) (hk _) (hk _)
     (lab'.congr fun i hi => by rw [hcorr.lab i hi]; rfl)
     (ptn'.congr fun i hi => by rw [hcorr.ptn i hi]; rfl)
@@ -774,7 +779,7 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
       Mem.load .Mint32 m' N (zOfInt 92) = some (.Vint (ir st'.hint)) ∧
       Mem.load .Mint32 m' N (zOfInt 96) = some (.Vint (ir st'.maxpos)) ∧
       Unch m m' L.writesN ∧ Alloc.KeepA m m' := by
-  obtain ⟨h1, h2, h3, h4, h5, lh, lm, hu, hk, -⟩ := post_cellsAt (oN := Ptrofs.zero) hR hBd (by decide)
+  obtain ⟨h1, h2, h3, h4, h5, lh, lm, hu, hk, -, -, -, -⟩ := post_cellsAt (oN := Ptrofs.zero) hR hBd (by decide)
     hok.apartN hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC.structOk hf.toB hcert hL hP hPo hcap
   rw [unsigned_zero_int, Int.zero_add] at lh lm
   exact ⟨h1, h2, h3, h4 hC, h5, lh, lm, hu, hk⟩
