@@ -170,7 +170,7 @@ abbrev calleeRet : statement :=
     (.Etempvar dense.id.longcode tlong) tlong)))
 
 /-- `trivialG D` followed by `tail`, as C's `gptr = …; for (…) …; tail` parses. -/
-abbrev trivialThenG (D : Dialect) (tA tB : Common.AST.ident) (tail : statement) : statement :=
+abbrev trivialThenG (D : Dialect) (t1 t2 tA tB : Common.AST.ident) (tail : statement) : statement :=
   (.Ssequence
     (Set.sk
       (.Sset dense.id.«gptr»
@@ -178,11 +178,11 @@ abbrev trivialThenG (D : Dialect) (tA tB : Common.AST.ident) (tail : statement) 
           (.Ecast (Set.pv dense.id.«g») (tptr tulong))
           (.Ebinop .Omul D.mE (.Ecast (ix dense.id.«lab» (tv dense.id.«split1»)) tulong) tulong)
           (tptr tulong))))
-    (.Ssequence (.Ssequence (Set.sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D tA tB))
+    (.Ssequence (.Ssequence (Set.sk (.Sset dense.id.«cell1» (ci 0 tint))) (cellLoopTG D t1 t2 tA tB))
       tail))
 
-theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (hsA : Scratch tA)
-    (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) (tail : statement) {n : Nat} {Q : Post}
+theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {t1 t2 tA tB : Common.AST.ident}
+    (ht1 : LoopTmp t1) (ht2 : LoopTmp t2) (hsA : Scratch tA) (hsB : Scratch tB) (hAB : tA ≠ tB) (f : function) (tail : statement) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 : Nat}
     (hMok : D.okM L.M) (hDp : D.pos = false) (hok : Ok n L) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
@@ -190,7 +190,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir split1))) (hsp : split1 < n)
     (hQ : ∀ le' m', Done le' m' L ctx (refineTrivial ctx L.level split1 st) →
       Unch m m' L.writes → Alloc.KeepA m m' → Wp xi ge f tail Q empty_env le' m') :
-    Wp xi ge f (trivialThenG D tA tB tail) Q empty_env le m := by
+    Wp xi ge f (trivialThenG D t1 t2 tA tB tail) Q empty_env le m := by
   have hn := hok.nlt
   have hok0 := hi.ok
   have hlsz : st.lab.size = n := hok0.labSize
@@ -218,7 +218,7 @@ theorem wp_trivialThenG {D : Dialect} (hD : D.Sem) {tA tB : Common.AST.ident} (h
   have hR : Hex.GraphIso.Nauty.refineTrivial ctx L.level split1 st =
       Hex.GraphIso.Nauty.refineTrivialFast.go L.level ctx.g[st.lab[split1]!]! st.ptn n 0 st := by
     rw [refineTrivial_eq_fast]; rfl
-  refine wp_cellLoopT hD hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
+  refine wp_cellLoopT hD ht1 ht2 hsA hsB hAB (st0 := st) (v0 := st.lab[split1]!) hMok hDp hok hv0 hok0
     { mem := ⟨aw, hm⟩
       unch := Unch.refl _ _
       keep := Alloc.KeepA.refl _

@@ -60,9 +60,9 @@ theorem cellN_D0 : cellN = cellNG (cntHeadP (idOf 717) (idOf 718) (idOf 719) (id
     (idOf 722) (countRestG (cntHeadP (idOf 724) (idOf 725) (idOf 726) (idOf 727)) (idOf 723)
       (idOf 728) (idOf 729)) (splitNG D0 (idOf 730)) := rfl
 
-theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 715)) rest)
-    (idOf 716) (idOf 717) (countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest)
-      (idOf 718) (idOf 720) (idOf 721)) (splitNG D1 (idOf 722)) := rfl
+theorem cellN_D1 : Refine1.cellN = cellNG (fun rest => .Ssequence (Refine1.cnt1 (idOf 717)) rest)
+    (idOf 718) (idOf 719) (countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 721)) rest)
+      (idOf 720) (idOf 722) (idOf 723)) (splitNG D1 (idOf 724)) := rfl
 
 theorem wp_fixN {D : Dialect} (hD : D.Sem) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {n : Nat} {L : Loc} {ctx : Ctx n}

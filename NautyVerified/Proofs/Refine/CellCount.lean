@@ -113,8 +113,8 @@ abbrev countRestG (hd : statement → statement) (t1 t2 t3 : Common.AST.ident) :
     .Sskip
 
 theorem countRest_D1 : Refine1.countRest =
-    countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 719)) rest) (idOf 718) (idOf 720)
-      (idOf 721) := rfl
+    countRestG (fun rest => .Ssequence (Refine1.cnt1 (idOf 721)) rest) (idOf 720) (idOf 722)
+      (idOf 723) := rfl
 
 /-- What the nontrivial pass reads while it counts and splits one cell: the
 graph, `lab`, the pointer globals and the tables. What it reads about the

@@ -140,7 +140,7 @@ abbrev placeLoopG (t : Common.AST.ident) : statement :=
 
 theorem placeLoop_D0 : placeLoop = placeLoopG (idOf 730) := rfl
 
-theorem placeLoop_D1 : Refine1.placeLoop = placeLoopG (idOf 722) := rfl
+theorem placeLoop_D1 : Refine1.placeLoop = placeLoopG (idOf 724) := rfl
 
 theorem wp_placeLoop {t : Common.AST.ident} (hT : NTemps [t]) {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc} {cs : List Nat}
     {lab : Array Nat} {cell1 cell2 A B : Nat} {cv0 bv0 wv0 : Nat → val}

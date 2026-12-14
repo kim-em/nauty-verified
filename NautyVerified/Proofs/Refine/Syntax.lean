@@ -247,7 +247,7 @@ abbrev trivialCall : statement :=
      tv dense.id.«hint», tv dense.id.«maxpos»]
 
 /-- The trivial-splitter pass, outlined: `packed = refine_trivial(…); hint = packed / 32768;
-longcode = packed % 32768;` The callee's body is `Trivial.trivialG D0 (idOf 704) (idOf 703)`. -/
+longcode = packed % 32768;` The callee's body is `TrivialList.trivialBodyL`. -/
 abbrev trivial : statement :=
   (.Ssequence
     (.Ssequence (sk trivialCall) (.Sset dense.id.«packed» (.Etempvar (idOf 715) tlong)))
