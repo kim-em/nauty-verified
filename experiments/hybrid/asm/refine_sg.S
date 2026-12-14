@@ -71,15 +71,7 @@ refine_sg_pure:
     /* CELLSTART */
     movl 132(%rdi), %ecx                /* n */
     xorl %eax, %eax                     /* i */
-.Lcs:
-    cmpl %ecx, %eax
-    jge .Lmain
-    movslq (%r8,%rax,4), %rdx
-    cmpl %r15d, (%r9,%rax,4)
-    jg .Lcsrun
-    movl %ecx, (%r10,%rdx,4)            /* singleton: cst[lab[i]] = n */
-    incl %eax
-    jmp .Lcs
+    jmp .Lcst
 .Lcsrun:
     movl %eax, %esi                     /* the cell start */
 .Lcsl:
@@ -88,7 +80,16 @@ refine_sg_pure:
     incl %eax
     cmpl %r15d, -4(%r9,%rax,4)
     jg .Lcsl
-    jmp .Lcs
+    jmp .Lcst
+.Lcs:
+    movslq (%r8,%rax,4), %rdx
+    cmpl %r15d, (%r9,%rax,4)
+    jg .Lcsrun
+    movl %ecx, (%r10,%rdx,4)            /* singleton: cst[lab[i]] = n */
+    incl %eax
+.Lcst:
+    cmpl %ecx, %eax
+    jl .Lcs
 
     /* while (nactive > 0 && numcells < n) */
 .Lmain:
@@ -188,9 +189,24 @@ refine_sg_pure:
     xorl %ebp, %ebp
     testl %ecx, %ecx
     jle .Lthdone
+    testq $1, %rcx
+    je .Lth
+    subq $4, %rsi
+    incl %ecx
+    jmp .Lth1
 .Lth:
-    movslq (%rsi), %rax
-    addq $4, %rsi
+    movslq 0(%rsi), %rax
+    movw %bx, (%r9,%rax,2)              /* vm2[j] = mv2 */
+    movslq (%r10,%rax,4), %rdx
+    cmpl %r14d, %edx
+    je .Lth1
+    cmpw %r11w, (%r8,%rdx,2)
+    je .Lth1
+    movw %r11w, (%r8,%rdx,2)
+    movl %edx, (%r12,%rbp,4)
+    incl %ebp
+.Lth1:
+    movslq 4(%rsi), %rax
     movw %bx, (%r9,%rax,2)              /* vm2[j] = mv2 */
     movslq (%r10,%rax,4), %rdx
     cmpl %r14d, %edx
@@ -201,7 +217,8 @@ refine_sg_pure:
     movl %edx, (%r12,%rbp,4)
     incl %ebp
 .Lthn:
-    decl %ecx
+    addq $8, %rsi
+    subl $2, %ecx
     jg .Lth
 .Lthdone:
     movq 0(%rdi), %r8
@@ -229,18 +246,32 @@ refine_sg_pure:
     movl (%rdx,%rax,4), %ecx
     testl %ecx, %ecx
     jle .Lntnext
+    testq $1, %rcx
+    je .Lnti
+    subq $4, %rsi
+    incl %ecx
+    jmp .Lnti1
 .Lnti:
     movslq (%rsi), %rax
-    addq $4, %rsi
+    movslq (%r10,%rax,4), %rdx
+    cmpl %r14d, %edx
+    je .Lnti1
+    cmpw %di, (%rbx,%rdx,2)
+    jne .Lntnew0
+.Lntinc0:
+    incl (%r11,%rax,4)
+.Lnti1:
+    movslq 4(%rsi), %rax
     movslq (%r10,%rax,4), %rdx
     cmpl %r14d, %edx
     je .Lntn
     cmpw %di, (%rbx,%rdx,2)
-    jne .Lntnew
-.Lntinc:
+    jne .Lntnew1
+.Lntinc1:
     incl (%r11,%rax,4)
 .Lntn:
-    decl %ecx
+    addq $8, %rsi
+    subl $2, %ecx
     jg .Lnti
 .Lntnext:
     cmpl %r15d, (%r9,%r13,4)
@@ -249,19 +280,32 @@ refine_sg_pure:
     vmovq %xmm6, %rdi
     xorl %r14d, %r14d
     jmp .Lsort
-.Lntnew:
+.Lntnew0:
     movw %di, (%rbx,%rdx,2)
     movl %edx, (%r12,%rbp,4)
     incl %ebp
     vmovq %rcx, %xmm7
-.Lntz:
+.Lntz0:
     movslq (%r8,%rdx,4), %rcx
     movl $0, (%r11,%rcx,4)
     incl %edx
     cmpl %r15d, -4(%r9,%rdx,4)
-    jg .Lntz
+    jg .Lntz0
     vmovq %xmm7, %rcx
-    {disp32} jmp .Lntinc
+    jmp .Lntinc0
+.Lntnew1:
+    movw %di, (%rbx,%rdx,2)
+    movl %edx, (%r12,%rbp,4)
+    incl %ebp
+    vmovq %rcx, %xmm7
+.Lntz1:
+    movslq (%r8,%rdx,4), %rcx
+    movl $0, (%r11,%rcx,4)
+    incl %edx
+    cmpl %r15d, -4(%r9,%rdx,4)
+    jg .Lntz1
+    vmovq %xmm7, %rcx
+    jmp .Lntinc1
 
     /* Sort the hit cells hcl[0..ebp-1]: the bitmap sort .Lbm for 8 or more of them, else
        Knuth's shellsort: eax h, ecx i, edx j, esi v */
@@ -429,14 +473,16 @@ refine_sg_pure:
     movl (%r11,%rax,4), %r13d           /* w1 */
     MASH %ebp
     leal 1(%rbp), %edx
-.Lndrun:
-    cmpl %r15d, -4(%r9,%rdx,4)
+    cmpl %r15d, (%r9,%rbp,4)
     jle .Lnd
+.Lndrun:
     movslq (%r8,%rdx,4), %rax
     cmpl %r13d, (%r11,%rax,4)
     jne .Lndpart
     incl %edx
-    jmp .Lndrun
+    cmpl %r15d, -4(%r9,%rdx,4)
+    jg .Lndrun
+    jmp .Lnd
 .Lndpart:
     vmovq %rbx, %xmm8
     vmovq %rdi, %xmm6
