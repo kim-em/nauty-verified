@@ -151,7 +151,7 @@ theorem head_seg {n k : Nat} (G : Hex.GraphIso.Sparse.Colored n k) (xs : List In
   rw [hr] at hrsp hm1
   rw [c0_read8]
   obtain ⟨hra, hll⟩ := readsAs_lines (x := (n : Int)) (xs := xs) (Or.inl rfl) (by omega) (by omega)
-  refine ProcSpec.call (ProcSpec.tt (sparse_nv_read_spec _ _ _ (Saved r t ⋆ (Owned 328 (r - 376) ⋆
+  refine ProcSpec.call (ProcSpec.tt (Track3.SpNvRead.t3s_nv_read_spec _ _ _ (Saved r t ⋆ (Owned 328 (r - 376) ⋆
     (Reserve (mainStackS n - 384) (r - 384) ⋆ (RetCell ra r ⋆ (Heap ⋆ (Stat ⋆ (OutState os.out [] ⋆ R)))))))
     (chunk000.toExecutable.addrOf 8))) ⟨⟨⟨?_, by rw [hdf1, hdf], ?_⟩, hra⟩, htt1⟩ ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8

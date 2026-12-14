@@ -96,7 +96,7 @@ theorem out_inner {P : Proc → Prop} (n nde pv pd pe i w dg : Nat) (vv dv ev : 
   intro j os s hkj hj hsp hdf hbx hbp h12 hm htt
   have hb := ri32_bounds (ev (w + j))
   refine wcall (ret := chunk000.toExecutable.addrOf 207)
-    (target := chunk000.toExecutable.addrOf 207 + 204) (i32 (ev (w + j)))
+    (target := chunk000.toExecutable.addrOf 207 + 51388) (i32 (ev (w + j)))
     (Ob ++ decimalLines ((List.range j).map fun j => i32 (ev (w + j))))
     (RowsM n nde pv pd pe sp vv dv ev X)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (j + 1) ∧ d.regs.rbp = s.regs.rbp ∧
@@ -212,7 +212,7 @@ theorem out_outer {P : Proc → Prop} (n nde pv pd pe : Nat) (vv dv ev : Nat →
   have hdgn : (dv i).toNat ≤ n := by omega
   have hb := ri32_bounds (dv i)
   refine wcall (ret := chunk000.toExecutable.addrOf 192)
-    (target := chunk000.toExecutable.addrOf 192 + 271) (i32 (dv i))
+    (target := chunk000.toExecutable.addrOf 192 + 51455) (i32 (dv i))
     (O ++ decimalLines (4 :: (List.range i).flatMap (rowOutS vv dv ev)))
     (RowsM n nde pv pd pe sp vv dv ev X)
     (fun d => d.regs.rbp = s.regs.rbp)
@@ -294,7 +294,7 @@ theorem out_rows {P : Proc → Prop} {n nde : Nat} (sp : BitVec 64) (hal : sp.to
     Eventually (Proc.step sparseImage) P ⟨⟨s, chunk000.toExecutable.addrOf 184⟩, os, none⟩ := by
   rw [rowsM_eq] at hm
   refine wcall (ret := chunk000.toExecutable.addrOf 187)
-    (target := chunk000.toExecutable.addrOf 187 + 291) 4 O
+    (target := chunk000.toExecutable.addrOf 187 + 51475) 4 O
     (RowsM n nde L.v.toNat L.d.toNat L.e.toNat sp vv dv ev X)
     (fun d => d.regs.rbp.toBitVec = 0#64) hal htt c0_w187 (by decide) (by decide) ?_ ?_
   · rw [sparseImage_exe]

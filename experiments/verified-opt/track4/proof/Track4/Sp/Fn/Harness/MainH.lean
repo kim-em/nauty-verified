@@ -98,7 +98,7 @@ theorem h71_seg (s : MachineData) (x : Nat) (X : Mem 64 → Prop) (hx : x < 2 ^ 
     (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 x)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec + 16) ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 74 + 1398 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 74 + 51574 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
         st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧
@@ -138,7 +138,7 @@ theorem i92_seg (s : MachineData) (x : Nat) (X : Mem 64 → Prop) (hx : x < 2 ^ 
     (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 x)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec + 16) ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 95 + 1310 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 95 + 51486 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
         st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧

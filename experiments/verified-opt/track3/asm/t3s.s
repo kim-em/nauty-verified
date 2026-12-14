@@ -6,7 +6,9 @@
    Sparse iteration 1: t3s_targetcell (0x40d730), the targetcell slot of dispatch_sparse.
    Design and reference C: track3/lead/sp-iter1-design.md.
    Sparse iteration 2: t3s_sortints, the callee of refine_sg's two `call sortints`.
-   Design and reference C: track3/lead/sp-iter2-design.md. */
+   Design and reference C: track3/lead/sp-iter2-design.md.
+   Sparse iteration 3: t3s_nv_read and t3s_nv_write, the callees of main's and emit_generator's
+   `call nv_read`/`call nv_write`. Design and reference C: track3/lead/sp-iter3-design.md. */
 	.text
 	.p2align 4
 /* t3s_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): nausparse.c's
@@ -340,6 +342,178 @@ t3s_sortints:
 .Lsi_old:
 	jmp	0x408000
 	.size t3s_sortints, .-t3s_sortints
+
+	.globl t3s_pad1
+	.type t3s_pad1,@function
+t3s_pad1:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad1, .-t3s_pad1
+
+/* t3s_nv_read(): NvRead's contract (freestanding.c's nv_read, called by main's four
+   `call nv_read`, redirected here by ARCHITECTURE amendment 2a). Iteration-3 candidate IO1
+   (unrolled, branchy, no loop): the fast path is one whitespace byte at p = inpos (the previous
+   number's terminator), then 1..6 digits at p+1.., then a non-digit at p+i, i in 2..7, all inside
+   the window [p, p+8) with p + 8 <= inlen (so every byte read is inside inbuf: inlen <= 65536).
+   On it, inpos = p + i (a constant offset per exit, so the inpos store -> next call's load
+   chain is one add) and rax = the digits' value (V = 10 V + d, at most 6 digits, no wrap).
+   Every other case (p + 8 > inlen, c0 not whitespace, c1 not a digit (more whitespace, a sign,
+   a bad byte), 7 or more digits) tail-jumps to the old nv_read (0x4016c0) before anything is
+   written, with rsp and memory as at entry. Statics (absolute): inlen 0x414150, inpos 0x414158,
+   inbuf 0x414160. No stack, no calls. rcx p, rax c0 / V, rdx c_i - 48. */
+	.globl t3s_nv_read
+	.type t3s_nv_read,@function
+t3s_nv_read:
+	movq	0x414158, %rcx		/* p = inpos */
+	leaq	8(%rcx), %rax
+	cmpq	0x414150, %rax
+	ja	.Lr_old			/* p + 8 > inlen -> old */
+	movzbl	0x414160(%rcx), %eax	/* c0 = inbuf[p] */
+	cmpq	$10, %rax
+	jne	.Lr_ws			/* not '\n': the other whitespace, else old */
+.Lr_go:
+	movzbl	0x414161(%rcx), %eax
+	subq	$48, %rax		/* V = c1 - 48 */
+	cmpq	$9, %rax
+	ja	.Lr_old			/* c1 not a digit -> old */
+	movzbl	0x414162(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e2			/* c2 not a digit: the terminator at p + 2 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414163(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e3			/* c3 not a digit: the terminator at p + 3 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414164(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e4			/* c4 not a digit: the terminator at p + 4 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414165(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e5			/* c5 not a digit: the terminator at p + 5 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414166(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e6			/* c6 not a digit: the terminator at p + 6 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x414167(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e7			/* c7 not a digit: the terminator at p + 7 */
+	jmp	.Lr_old			/* 7 digits: no terminator in the window -> old */
+.Lr_e2:
+	addq	$2, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e3:
+	addq	$3, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e4:
+	addq	$4, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e5:
+	addq	$5, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e6:
+	addq	$6, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_e7:
+	addq	$7, %rcx
+	movq	%rcx, 0x414158
+	ret
+.Lr_ws:
+	cmpq	$32, %rax
+	je	.Lr_go
+	subq	$9, %rax
+	cmpq	$4, %rax
+	jbe	.Lr_go
+.Lr_old:
+	jmp	0x4016c0
+	.size t3s_nv_read, .-t3s_nv_read
+
+	.globl t3s_pad2
+	.type t3s_pad2,@function
+t3s_pad2:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad2, .-t3s_pad2
+
+/* t3s_nv_write(x = rdi): NvWrite's contract (freestanding.c's nv_write, called by main's and
+   emit_generator's `call nv_write`, redirected here by ARCHITECTURE amendment 2a). Design and
+   reference C: track3/lead/sp-iter3-design.md.
+   The fast path for 0 <= x <= 99999999 and outlen <= OUTCAP - 24 (no flush): the 8 decimal
+   digits of x (with leading zeros) are formed in one register by multiplications (x = hi 10^4 +
+   lo, then each half = h 100 + r, then each of those = t 10 + u), most significant digit in
+   the low byte; the leading zeros are counted from the lowest set bit (bsr of y & -y); the
+   digits, shifted down, are stored as one 8-byte word at outbuf + outlen, then '\n' after the
+   last digit, and outlen is advanced. Every other x, or a full buffer, tail-jumps to the old
+   nv_write (0x401410) before anything is written. Statics (absolute): outlen 0x424160, outbuf
+   0x424180. No stack, no calls. rdi x, r8 L, rsi digits, rax rdx rcx temporaries. */
+	.globl t3s_nv_write
+	.type t3s_nv_write,@function
+t3s_nv_write:
+	movq	0x424160, %r8		/* L = outlen */
+	cmpq	$65512, %r8
+	ja	.Lw_old			/* a flush -> old */
+	cmpq	$99999999, %rdi
+	ja	.Lw_old			/* x < 0 or x >= 10^8 -> old */
+	movl	$0xd1b71759, %eax
+	imulq	%rdi, %rax
+	shrq	$45, %rax		/* hi = x / 10000 */
+	imulq	$10000, %rax, %rdx
+	movq	%rdi, %rsi
+	subq	%rdx, %rsi		/* lo = x - 10000 hi */
+	shlq	$32, %rsi
+	orq	%rax, %rsi		/* m = hi | lo << 32 */
+	imulq	$10486, %rsi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = m / 100 in each 32-bit lane */
+	imulq	$100, %rax, %rdx
+	subq	%rdx, %rsi
+	shlq	$16, %rsi
+	orq	%rax, %rsi		/* m2 = h | (m - 100 h) << 16: four 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = m2 / 10 in each 16-bit lane */
+	imulq	$10, %rax, %rdx
+	subq	%rdx, %rsi
+	shlq	$8, %rsi
+	orq	%rax, %rsi		/* d = t | (m2 - 10 t) << 8: eight digit bytes, most significant first */
+	movq	%rsi, %rax
+	btsq	$60, %rax		/* y = d | 2^60 (nonzero) */
+	movq	%rax, %rdx
+	negq	%rdx
+	andq	%rdx, %rax		/* y & -y */
+	bsrq	%rax, %rcx
+	andq	$56, %rcx		/* s = 8 z, z = the number of leading zero digits (<= 7) */
+	movabsq	$0x3030303030303030, %rdx
+	addq	%rdx, %rsi
+	shrq	%cl, %rsi		/* the 8 - z digits, then z zero bytes */
+	movq	%rsi, 0x424180(%r8)	/* outbuf[L .. L+8) */
+	shrq	$3, %rcx
+	leaq	8(%r8), %rax
+	subq	%rcx, %rax		/* L + ndig, ndig = 8 - z */
+	movb	$10, 0x424180(%rax)	/* '\n' */
+	addq	$1, %rax
+	movq	%rax, 0x424160		/* outlen = L + ndig + 1 */
+	ret
+.Lw_old:
+	jmp	0x401410
+	.size t3s_nv_write, .-t3s_nv_write
 
 	.globl t3s_free
 	.type t3s_free,@function

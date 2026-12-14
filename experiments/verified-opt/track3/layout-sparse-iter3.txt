@@ -1,0 +1,59 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x410c85 flags 5: 490 differing ranges in 0x401013..0x410c85
+   0x401013..0x401014 (1 bytes)
+   0x401092..0x401093 (1 bytes)
+   0x401147..0x401148 (1 bytes)
+   0x40119f..0x4011a0 (1 bytes)
+   0x40128d..0x40128f (2 bytes)
+   0x4012a8..0x4012aa (2 bytes)
+   0x4012b7..0x4012b9 (2 bytes)
+   0x4012d8..0x4012da (2 bytes)
+segment 0x411000..0x4135b0 flags 4: 86 differing ranges in 0x411ca0..0x4135a9
+   0x411ca0..0x411ca3 (3 bytes)
+   0x411ca8..0x411cab (3 bytes)
+   0x411cb0..0x411cb3 (3 bytes)
+   0x411cb8..0x411cbb (3 bytes)
+   0x411cc0..0x411cc3 (3 bytes)
+   0x411cc8..0x411ccb (3 bytes)
+   0x413108..0x413109 (1 bytes)
+   0x413170..0x413171 (1 bytes)
+segment 0x414000..0x4344c0 flags 6: 1 differing ranges in 0x4140d0..0x4140d2
+   0x4140d0..0x4140d2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x410c85 flags 5
+new segment 0x411000..0x4135b0 flags 4
+new segment 0x414000..0x4344c0 flags 6
+
+Outside F (sparse iteration 2): refine_sg's two `call sortints` rel32s (nausparse.s), now `call t3s_sortints` (0x40d9c0); old bytes from 9adfdb0e, new from 350e707b
+   0x40bbdc..0x40bbe0 (call at 0x40bbdb): 20 c4 ff ff -> e0 1d 00 00 (rel -15328 -> +7648, target 0x408000 -> 0x40d9c0)
+   0x40bbf8..0x40bbfc (call at 0x40bbf7): 04 c4 ff ff -> c4 1d 00 00 (rel -15356 -> +7620, target 0x408000 -> 0x40d9c0)
+
+Outside F (sparse iteration 3): main's 4 `call nv_read` and main's 17 / emit_generator's 2 `call nv_write` rel32s (sparse_main.s), now `call t3s_nv_read` (0x40dac0) / `call t3s_nv_write` (0x40dc00); old bytes from 350e707b, new from 699e780f
+   0x401012..0x401016 (call at 0x401011, main): aa 06 00 00 -> aa ca 00 00 (rel +1706 -> +51882, target 0x4016c0 nv_read -> 0x40dac0 t3s_nv_read)
+   0x401091..0x401095 (call at 0x401090, main): 2b 06 00 00 -> 2b ca 00 00 (rel +1579 -> +51755, target 0x4016c0 nv_read -> 0x40dac0 t3s_nv_read)
+   0x401146..0x40114a (call at 0x401145, main): 76 05 00 00 -> 76 c9 00 00 (rel +1398 -> +51574, target 0x4016c0 nv_read -> 0x40dac0 t3s_nv_read)
+   0x40119e..0x4011a2 (call at 0x40119d, main): 1e 05 00 00 -> 1e c9 00 00 (rel +1310 -> +51486, target 0x4016c0 nv_read -> 0x40dac0 t3s_nv_read)
+   0x40128d..0x401291 (call at 0x40128c, main): 7f 01 00 00 -> 6f c9 00 00 (rel +383 -> +51567, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4012a8..0x4012ac (call at 0x4012a7, main): 64 01 00 00 -> 54 c9 00 00 (rel +356 -> +51540, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4012b7..0x4012bb (call at 0x4012b6, main): 55 01 00 00 -> 45 c9 00 00 (rel +341 -> +51525, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4012d8..0x4012dc (call at 0x4012d7, main): 34 01 00 00 -> 24 c9 00 00 (rel +308 -> +51492, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4012e9..0x4012ed (call at 0x4012e8, main): 23 01 00 00 -> 13 c9 00 00 (rel +291 -> +51475, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4012fd..0x401301 (call at 0x4012fc, main): 0f 01 00 00 -> ff c8 00 00 (rel +271 -> +51455, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x401340..0x401344 (call at 0x40133f, main): cc 00 00 00 -> bc c8 00 00 (rel +204 -> +51388, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x401362..0x401366 (call at 0x401361, main): aa 00 00 00 -> 9a c8 00 00 (rel +170 -> +51354, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x40136f..0x401373 (call at 0x40136e, main): 9d 00 00 00 -> 8d c8 00 00 (rel +157 -> +51341, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x40137c..0x401380 (call at 0x40137b, main): 90 00 00 00 -> 80 c8 00 00 (rel +144 -> +51328, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x401389..0x40138d (call at 0x401388, main): 83 00 00 00 -> 73 c8 00 00 (rel +131 -> +51315, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x401396..0x40139a (call at 0x401395, main): 76 00 00 00 -> 66 c8 00 00 (rel +118 -> +51302, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4013a3..0x4013a7 (call at 0x4013a2, main): 69 00 00 00 -> 59 c8 00 00 (rel +105 -> +51289, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4013b0..0x4013b4 (call at 0x4013af, main): 5c 00 00 00 -> 4c c8 00 00 (rel +92 -> +51276, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4013bd..0x4013c1 (call at 0x4013bc, main): 4f 00 00 00 -> 3f c8 00 00 (rel +79 -> +51263, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4013ca..0x4013ce (call at 0x4013c9, main): 42 00 00 00 -> 32 c8 00 00 (rel +66 -> +51250, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x4013e7..0x4013eb (call at 0x4013e6, main): 25 00 00 00 -> 15 c8 00 00 (rel +37 -> +51221, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x402042..0x402046 (call at 0x402041, emit_generator): ca f3 ff ff -> ba bb 00 00 (rel -3126 -> +48058, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x402060..0x402064 (call at 0x40205f, emit_generator): ac f3 ff ff -> 9c bb 00 00 (rel -3156 -> +48028, target 0x401410 nv_write -> 0x40dc00 t3s_nv_write)
+   0x400028..0x40002a (ELF header e_shoff, mapped by the first PT_LOAD): 88 5d -> 00 5e (e_shoff 0x15d88 -> 0x15e00; the section headers move because the symbol table grows)
+   Nothing else outside F = [0x40d730, 0x410c85) differs in any PT_LOAD; the program headers are identical. (The non-loaded symbol/string tables and section headers also differ.)
