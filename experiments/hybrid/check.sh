@@ -477,7 +477,7 @@ if [[ $route_a = 1 ]]; then
 fi
 python3 "$here/replay.py" "$out/original/dense" "$elf" --sparse "$out/sparse-original/sparse" "$sparse_elf"
 # Both hybrids must reproduce every fixture byte for byte, exit 0 and write nothing to stderr.
-fixture_tmp=$(mktemp -d)
+fixture_tmp="$out/fixtures-tmp"; rm -rf "$fixture_tmp"; mkdir -p "$fixture_tmp"
 for g in "$root"/tests/fixtures/*.json; do
     name=$(basename "$g" .json)
     for kind in dense sparse; do
