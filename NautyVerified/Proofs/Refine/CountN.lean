@@ -18,7 +18,6 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Source NautyVerified.Proofs
-open NautyVerified.Proofs.Init (BytecountTable)
 open NautyVerified.Proofs.Set (longs)
 open NautyVerified.Proofs.Graph (GraphAt)
 open Hex.GraphIso.Nauty
@@ -52,7 +51,6 @@ theorem wp_cntHead {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
     (hwsR : SetRep (fun w => bv64 (wsw w)) L.M ws)
     (hwp : Mem.load .Mint64 m Block.naugraphWorkset (zOfInt 0) = some (.Vptr L.bS Ptrofs.zero))
     (hi : PTree.get dense.id.i le = some (.Vint (ir i))) (hin : i < n) (hli : st.lab[i]! < n)
-    (hbt : BytecountTable m)
     (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (ws.cardInter ctx.g[st.lab[i]!]! : Nat))) →
       (∀ z, z ≠ dense.id.c1 → z ≠ a → z ≠ b → z ≠ c → z ≠ d → z ≠ dense.id.x →
         z ≠ dense.id.set1 → z ≠ dense.id.set2 → z ≠ dense.id.cnt →
@@ -98,7 +96,7 @@ theorem wp_cntHead {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
   have hrow := hg.row hli
   refine wp_popLoop hd (bA := L.bS) (baseA := 0) (bB := L.bg)
     (baseB := intOfZ (Ptrofs.unsigned (ptrTo (intOfZ (Ptrofs.unsigned L.gofs)) 8 (L.M * st.lab[i]!))))
-    hwsA hrow ?_ ?_ ?_ (k := 0) (temps_gss _ _ _) (by show 0 + 64 * L.M < 2147483648; omega) hbt ?_
+    hwsA hrow ?_ ?_ ?_ (k := 0) (temps_gss _ _ _) (by show 0 + 64 * L.M < 2147483648; omega) ?_
   · rw [ptrTo_zero0]; simp (disch := decide) only [temps_gso, temps_gss]
   · rw [Graph.ptrTo_zero]; simp (disch := decide) only [temps_gso, temps_gss]
   · simp (disch := decide) only [temps_gso, temps_gss]; exact ht.m

@@ -5,9 +5,11 @@ import NautyVerified.Proofs.Nextelement.Leftbit
 # `POPCOUNT` and the neighbour-count loop
 
 `eval_popcount`: nauty's table `POPCOUNT(x)` (eight `bytecount` lookups)
-evaluates to `popCount` of the word. `wp_popLoop`: the loop
-`for (c1 = m; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);`
-adds the number of common bits of two `m`-word sets. `cardInter_words`: that
+evaluates to `popCount` of the word (used by `refine1`). `wp_clearLoop`:
+`do { x &= x - 1; ++cnt; } while (x != 0);` adds `popCount x` to `cnt` for `x ≠ 0`.
+`wp_popLoopG`: the loop
+`for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) do { ... } while (x != 0);`
+adds the number of common bits of two `w`-word sets. `cardInter_words`: that
 number is `VSet.cardInter` of the sets the words represent.
 -/
 
@@ -219,7 +221,119 @@ theorem pops_le (a b : Nat → Lib.Integers.int64) : ∀ j, pops a b j ≤ 64 * 
       exact Nat.le_trans (List.countP_le_length) (by simp)
     omega
 
-/-- `for (c1 = m; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);` -/
+theorem nat_and_div_two (a b : Nat) : (a &&& b) / 2 = a / 2 &&& b / 2 := by
+  apply Nat.eq_of_testBit_eq; intro i
+  simp [Nat.testBit_div_two, Nat.testBit_and]
+
+theorem nat_and_mod_two (a b : Nat) : (a &&& b) % 2 = a % 2 * (b % 2) := by
+  have h := Nat.testBit_and a b 0
+  simp only [Nat.testBit_zero] at h
+  rcases Nat.mod_two_eq_zero_or_one a with ha | ha <;>
+  rcases Nat.mod_two_eq_zero_or_one b with hb | hb <;>
+  rcases Nat.mod_two_eq_zero_or_one (a &&& b) with hc | hc <;> simp_all
+
+/-- `s &&& (s - 1)` clears the lowest set bit of `s ≠ 0`. -/
+theorem popCount_and_pred : ∀ s, s ≠ 0 → popCount (s &&& (s - 1)) + 1 = popCount s := by
+  intro s
+  induction s using Nat.strongRecOn with
+  | _ s ih =>
+  intro hs
+  rw [Hex.GraphIso.Nauty.popCount_eq s, Hex.GraphIso.Nauty.popCount_eq (s &&& (s - 1)),
+    nat_and_mod_two, nat_and_div_two]
+  rcases Nat.mod_two_eq_zero_or_one s with h | h
+  · have h2 : s / 2 ≠ 0 := by omega
+    have h3 : (s - 1) / 2 = s / 2 - 1 := by omega
+    rw [h3, h, Nat.zero_mul, Nat.zero_add, Nat.zero_add]
+    exact ih (s / 2) (by omega) h2
+  · have h3 : (s - 1) / 2 = s / 2 := by omega
+    have h4 : (s - 1) % 2 = 0 := by omega
+    rw [h3, h4, Nat.mul_zero, Nat.zero_add, Nat.and_self, h]
+    omega
+
+/-- The word `y &= y - 1` on a nonzero word has one bit fewer. -/
+theorem popCount_clear (y : Lib.Integers.int64) (hy : bv64 y ≠ bv64 (lr 0)) :
+    popCount (bv64 (Int64.and y (Lib.Integers.Int64.sub y (lr 1)))).toNat + 1 = popCount (bv64 y).toNat := by
+  have h0 : (bv64 y).toNat ≠ 0 := by
+    intro h; apply hy; apply BitVec.eq_of_toNat_eq; rw [h]; rfl
+  have h1 : (bv64 (Lib.Integers.Int64.sub y (lr 1))).toNat = (bv64 y).toNat - 1 := by
+    rw [bv64_sub, show bv64 (lr 1) = 1 from rfl, BitVec.toNat_sub_of_le]
+    · rfl
+    · rw [BitVec.le_def]; show 1 ≤ _; omega
+  rw [bv64_and, BitVec.toNat_and, h1]
+  exact popCount_and_pred _ h0
+
+theorem popCount_le64 (y : BitVec 64) : popCount y.toNat ≤ 64 := by
+  rw [Hex.GraphIso.Nauty.popCount_eq_bitCount 64 _ y.isLt, Hex.GraphIso.Nauty.bitCount]
+  exact Nat.le_trans List.countP_le_length (by simp)
+
+theorem sem_sub_l1 (ce : Cfrontend.Ctypes.composite_env) (m : mem) (u : Lib.Integers.int64) :
+    Cfrontend.Cop.sem_binary_operation ce .Osub (.Vlong u) tulong (.Vint (ir 1)) tint m =
+      some (.Vlong (Lib.Integers.Int64.sub u (lr 1))) := by
+  rw [← cast_int_long_ir (a := 1) ⟨by decide, by decide⟩]; rfl
+
+theorem sem_and_ll (ce : Cfrontend.Ctypes.composite_env) (m : mem) (u v : Lib.Integers.int64) :
+    Cfrontend.Cop.sem_binary_operation ce .Oand (.Vlong u) tulong (.Vlong v) tulong m =
+      some (.Vlong (Int64.and u v)) := rfl
+
+/-- `do { x &= x - 1; ++cnt; } while (x != 0);` from `x = w ≠ 0` adds `popCount w` to `cnt`. -/
+theorem wp_clearLoop {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
+    {w : Lib.Integers.int64} {k : Nat}
+    (hx : PTree.get dense.id.x le = some (.Vlong w)) (hw : bv64 w ≠ bv64 (lr 0))
+    (hc : PTree.get dense.id.cnt le = some (.Vint (ir k)))
+    (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (k + popCount (bv64 w).toNat : Nat))) →
+      (∀ z, z ≠ dense.id.x → z ≠ dense.id.cnt → PTree.get z le' = PTree.get z le) →
+      Q.normal E0 e le' m) :
+    Wp xi ge f clearLoop Q e le m := by
+  have nxc : dense.id.x ≠ dense.id.cnt := by decide
+  let Oth := fun le' : temp_env => ∀ z, z ≠ dense.id.x → z ≠ dense.id.cnt →
+    PTree.get z le' = PTree.get z le
+  let I := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = e ∧ m' = m ∧ ∃ (y : Lib.Integers.int64) (j : Nat), PTree.get dense.id.x le' = some (.Vlong y) ∧
+      bv64 y ≠ bv64 (lr 0) ∧ v = popCount (bv64 y).toNat ∧
+      popCount (bv64 y).toNat + j = popCount (bv64 w).toNat ∧
+      PTree.get dense.id.cnt le' = some (.Vint (ir (k + j : Nat))) ∧ Oth le'
+  let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
+    e' = e ∧ m' = m ∧ ∃ (y : Lib.Integers.int64) (j : Nat), PTree.get dense.id.x le' = some (.Vlong y) ∧
+      popCount (bv64 y).toNat < v ∧
+      popCount (bv64 y).toNat + j = popCount (bv64 w).toNat ∧
+      PTree.get dense.id.cnt le' = some (.Vint (ir (k + j : Nat))) ∧ Oth le'
+  simp only [clearLoop, Set.sk]
+  refine wp_loop (I := I) (J := J) ?_ ?_ (n := popCount (bv64 w).toNat)
+    ⟨rfl, rfl, rfl, w, 0, hx, hw, rfl, rfl, by simpa using hc, fun _ _ _ => rfl⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, rfl, y, j, hy, hy0, rfl, hj, hcn, ho⟩
+    have hcl := popCount_clear y hy0
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr, hy, typeof, sem_sub_l1, sem_and_ll]
+    wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr, temps_gso _ _ (Ne.symm nxc), hcn, typeof, cop, ir_add]
+    refine ⟨by simp, rfl, rfl, Int64.and y (Lib.Integers.Int64.sub y (lr 1)), j + 1, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [temps_gso _ _ nxc, temps_gss]
+    · omega
+    · omega
+    · rw [temps_gss]; push_cast; rw [Int.add_assoc]
+    · intro z h1 h2
+      rw [temps_gso _ _ h2, temps_gso _ _ h1]; exact ho z h1 h2
+  · rintro v t e' le' m' ⟨rfl, rfl, rfl, y, j, hy, hlt, hj, hcn, ho⟩
+    wp_step; wp_step
+    apply wp_if_eval
+    simp only [Exec.evalExpr, hy, typeof, cop, cast_int_long_ir (a := 0) ⟨by decide, by decide⟩,
+      bv64_eq]
+    by_cases hz : bv64 y = bv64 (lr 0)
+    · simp only [hz, decide_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      apply wp_break
+      have h0 : popCount (bv64 y).toNat = 0 := by
+        rw [hz, show (bv64 (lr 0)).toNat = 0 from rfl, Hex.GraphIso.Nauty.popCount_zero]
+      apply hQ
+      · rw [hcn]; congr 3; omega
+      · exact ho
+    · simp only [hz, decide_false, Bool.not_false, ite_true]
+      apply wp_skip
+      exact ⟨_, hlt, by simp, rfl, rfl, y, j, hy, hz, rfl, hj, hcn, ho⟩
+
+/-- `for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0)
+do { x &= x - 1; ++cnt; } while (x != 0);` -/
 theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b c d : Common.AST.ident}
     (hd : [dense.id.c1, a, b, c, d, dense.id.x, dense.id.set1, dense.id.set2, dense.id.cnt,
       mv].Pairwise (· ≠ ·))
@@ -229,7 +343,7 @@ theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b 
     (hs2 : PTree.get dense.id.set2 le = some (.Vptr bB (ptrTo baseB 8 0)))
     (hm : PTree.get mv le = some (.Vint (ir M)))
     (hc : PTree.get dense.id.cnt le = some (.Vint (ir k)))
-    (hk : k + 64 * M < 2147483648) (hbt : BytecountTable m)
+    (hk : k + 64 * M < 2147483648)
     (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (k + pops wa wb M : Nat))) →
       (∀ z, z ≠ dense.id.c1 → z ≠ a → z ≠ b → z ≠ c → z ≠ d → z ≠ dense.id.x →
         z ≠ dense.id.set1 → z ≠ dense.id.set2 → z ≠ dense.id.cnt →
@@ -271,6 +385,10 @@ theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b 
   have n29 := pwNe hd 2 9 (by decide) (by simp)
   have n39 := pwNe hd 3 9 (by decide) (by simp)
   have n49 := pwNe hd 4 9 (by decide) (by simp)
+  have n56 := pwNe hd 5 6 (by decide) (by simp)
+  have n57 := pwNe hd 5 7 (by decide) (by simp)
+  have n68 := pwNe hd 6 8 (by decide) (by simp)
+  have n78 := pwNe hd 7 8 (by decide) (by simp)
   simp only [List.getElem_cons_zero, List.getElem_cons_succ] at *
   have hM : M < 33554432 := by omega
   let Oth := fun le' : temp_env => ∀ z, z ≠ dense.id.c1 → z ≠ a → z ≠ b → z ≠ c → z ≠ d →
@@ -335,9 +453,6 @@ theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b 
         temps_gso, typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode, hl1, hl2]
       apply wp_set_eval
       simp only [Exec.evalExpr, temps_gss]
-      have hcnt' := hcn
-      have hpo : popCount (bv64 (Int64.and (wa j) (wb j))).toNat ≤ 64 := by
-        rw [popCount_msb]; exact Nat.le_trans List.countP_le_length (by simp)
       apply wp_if_eval
       simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [Exec.evalExpr,
         temps_gss, temps_gso, typeof, cop,
@@ -367,21 +482,20 @@ theorem wp_popLoopG {f : function} {Q : Post} {le : temp_env} {m : mem} {mv a b 
           simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso]
           exact ho z h0 h1 h2 h3 h4 h5 h6 h7 h8
       · simp only [hz, decide_false, Bool.not_false, ite_true]
-        wp_step
-        apply wp_skip
-        apply wp_set_eval
-        rw [eval_add_ii (x := ((k + pops wa wb j : Nat) : Int))
-          (y := (popCount (bv64 (Int64.and (wa j) (wb j))).toNat : Int))
-          (by simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [Exec.evalExpr,
-            temps_gso]; exact hcn) rfl
-          (eval_popcount _ (temps_gss _ _ _) hbt rfl) rfl]
+        refine wp_clearLoop (w := Int64.and (wa j) (wb j)) (k := k + pops wa wb j) (temps_gss _ _ _) hz
+          (by simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso]; exact hcn) ?_
+        intro le3 hc3 ho3
         simp only [E0_append]
         apply hnext
-        · simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss, hc1']
-        · simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss]
-        · simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss]
-        · rw [temps_gss, pops_succ]; push_cast; rw [Int.add_assoc]
+        · rw [ho3 _ n05 n08]
+          simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss, hc1']
+        · rw [ho3 _ (Ne.symm n56) n68]
+          simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss]
+        · rw [ho3 _ (Ne.symm n57) n78]
+          simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso, temps_gss]
+        · rw [hc3, pops_succ, Nat.add_assoc]
         · intro z h0 h1 h2 h3 h4 h5 h6 h7 h8
+          rw [ho3 z h5 h8]
           simp (disch := first | assumption | exact Ne.symm ‹_› | decide) only [temps_gso]
           exact ho z h0 h1 h2 h3 h4 h5 h6 h7 h8
   · rintro v t e' le' m' hJ
@@ -398,13 +512,13 @@ theorem wp_popLoop {f : function} {Q : Post} {le : temp_env} {m : mem} {a b c d 
     (hs2 : PTree.get dense.id.set2 le = some (.Vptr bB (ptrTo baseB 8 0)))
     (hm : PTree.get dense.id.m le = some (.Vint (ir M)))
     (hc : PTree.get dense.id.cnt le = some (.Vint (ir k)))
-    (hk : k + 64 * M < 2147483648) (hbt : BytecountTable m)
+    (hk : k + 64 * M < 2147483648)
     (hQ : ∀ le', PTree.get dense.id.cnt le' = some (.Vint (ir (k + pops wa wb M : Nat))) →
       (∀ z, z ≠ dense.id.c1 → z ≠ a → z ≠ b → z ≠ c → z ≠ d → z ≠ dense.id.x →
         z ≠ dense.id.set1 → z ≠ dense.id.set2 → z ≠ dense.id.cnt →
         PTree.get z le' = PTree.get z le) →
       Q.normal E0 empty_env le' m) :
     Wp xi ge f (popLoop a b c d) Q empty_env le m :=
-  wp_popLoopG hd ha hb hs1 hs2 hm hc hk hbt hQ
+  wp_popLoopG hd ha hb hs1 hs2 hm hc hk hQ
 
 end NautyVerified.Proofs.Refine

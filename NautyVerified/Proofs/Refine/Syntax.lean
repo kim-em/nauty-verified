@@ -82,8 +82,18 @@ abbrev popcount : expr :=
     (.Ebinop .Oadd (byteAt 56) (byteAt 48) tint) (byteAt 40) tint) (byteAt 32) tint)
     (byteAt 24) tint) (byteAt 16) tint) (byteAt 8) tint) byte0 tint
 
-/-- `for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);`
-over `w` words, with SimplExpr's temporaries `a b c d`. -/
+/-- `do { x &= x - 1; ++cnt; } while (x != 0);`: adds `popCount x` to `cnt` for `x ≠ 0`. -/
+abbrev clearLoop : statement :=
+  .Sloop
+    (.Ssequence
+      (sk (.Sset dense.id.«x» (.Ebinop .Oand (.Etempvar dense.id.«x» tulong)
+        (.Ebinop .Osub (.Etempvar dense.id.«x» tulong) (ci 1 tint) tulong) tulong)))
+      (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))))
+    (sk (.Sifthenelse (.Ebinop .One (.Etempvar dense.id.«x» tulong) (ci 0 tint) tint) .Sskip .Sbreak))
+
+/-- `for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0)
+do { x &= x - 1; ++cnt; } while (x != 0);` over `w` words, with SimplExpr's temporaries
+`a b c d`. -/
 abbrev popLoopG (w a b c d : Common.AST.ident) : statement :=
   .Ssequence (sk (.Sset dense.id.«c1» (tv w)))
     (.Sloop
@@ -106,7 +116,7 @@ abbrev popLoopG (w a b c d : Common.AST.ident) : statement :=
                 tulong)))
             (.Sset dense.id.«x» (.Etempvar d tulong)))
           (.Sifthenelse (.Ebinop .One (.Etempvar d tulong) (ci 0 tint) tint)
-            (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») popcount tint))) .Sskip)))
+            clearLoop .Sskip)))
       .Sskip)
 
 /-- The word loop over all `m` words of a set. -/
