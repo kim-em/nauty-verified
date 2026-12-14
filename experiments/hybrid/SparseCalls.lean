@@ -2,12 +2,14 @@ import ExternalFrame
 import SameCalls
 import SparseExternalProgram
 import NautyVerified.Proofs.Sparse.RefineSg.Spec
+import NautyVerified.Proofs.Sparse.BestcellSgCore.Spec
 
 /-!
 # The external calls of the sparse hybrid
 
-The sparse harness replaces `nextelement` (the Kraken leaf, as in dense) and
-`refine_sg_pure`, whose semantics is its footprint call `Footprint.Sem RefineSg.spec`.
+The sparse harness replaces `nextelement` (the Kraken leaf, as in dense),
+`refine_sg_pure`, whose semantics is its footprint call `Footprint.Sem RefineSg.spec`, and
+`bestcell_sg_core`, whose semantics is `Footprint.Sem BestcellSgCore.spec`.
 It does not link `naugraph.c`, so it has no `refine_cells`.
 
 * `hybridCalls oracle`: the leaf by a concrete Kraken run (`LeafExternal`);
@@ -28,6 +30,9 @@ open NautyVerified.Hybrid.SameContents
 omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 theorem sgSignature_eq : sgSignature = Sparse.RefineSg.spec.sg := rfl
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+theorem bcsgSignature_eq : bcsgSignature = Sparse.BestcellSgCore.spec.sg := rfl
+
 /-- The sparse external-call provider with the leaf run by `oracle`. -/
 def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
   inlineAssembly := Statement.xi.inlineAssembly
@@ -35,6 +40,8 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
     sem := fun name sg => if name = leafName ∧ sg = leafSignature then LeafExternal oracle
                           else if name = sgName ∧ sg = sgSignature then
                             Footprint.Sem Sparse.RefineSg.spec
+                          else if name = bcsgName ∧ sg = bcsgSignature then
+                            Footprint.Sem Sparse.BestcellSgCore.spec
                           else Statement.extSem name sg
     properties := by
       intro name sg
@@ -46,7 +53,11 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
         · rename_i eq
           rw [eq.2]
           exact Footprint.properties Sparse.RefineSg.spec
-        · exact Statement.extSem_properties _ _ }
+        · split
+          · rename_i eq
+            rw [eq.2]
+            exact Footprint.properties Sparse.BestcellSgCore.spec
+          · exact Statement.extSem_properties _ _ }
 
 /-- The sparse provider of the track-2 theorem: the leaf by its arbitrary-frame
     Kraken contract, `refine_sg_pure` by its footprint semantics. -/
@@ -56,6 +67,8 @@ def frameCalls : ExternalCalls where
     sem := fun name sg => if name = leafName ∧ sg = leafSignature then FrameExternal
                           else if name = sgName ∧ sg = sgSignature then
                             Footprint.Sem Sparse.RefineSg.spec
+                          else if name = bcsgName ∧ sg = bcsgSignature then
+                            Footprint.Sem Sparse.BestcellSgCore.spec
                           else Statement.extSem name sg
     properties := by
       intro name sg
@@ -67,7 +80,11 @@ def frameCalls : ExternalCalls where
         · rename_i eq
           rw [eq.2]
           exact Footprint.properties Sparse.RefineSg.spec
-        · exact Statement.extSem_properties _ _ }
+        · split
+          · rename_i eq
+            rw [eq.2]
+            exact Footprint.properties Sparse.BestcellSgCore.spec
+          · exact Statement.extSem_properties _ _ }
 
 theorem frameCalls_eq (oracle : MachineState → UInt64) : frameCalls = hybridCalls oracle := by
   apply congrArg (fun provider => ExternalCalls.mk provider Statement.xi.inlineAssembly)
@@ -81,16 +98,21 @@ theorem hybridExt_same (oracle : MachineState → UInt64) {name sg ge args m m' 
     ∃ m₁', external_functions_sem (hybridCalls oracle) name sg ge args m' t v m₁' ∧ Same m₁ m₁' := by
   change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
     else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if name = bcsgName ∧ sg = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else Statement.extSem name sg) _ _ _ _ _ _ at e
   show ∃ m₁', (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
     else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if name = bcsgName ∧ sg = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else Statement.extSem name sg) ge args m' t v m₁' ∧ Same m₁ m₁'
   split at e
   · rename_i c; simp only [if_pos c]; exact leaf_same h e
   · rename_i c; simp only [if_neg c]
     split at e
     · rename_i c'; simp only [if_pos c']; exact Footprint.Sem.same h e
-    · rename_i c'; simp only [if_neg c']; exact extSem_same h e
+    · rename_i c'; simp only [if_neg c']
+      split at e
+      · rename_i c''; simp only [if_pos c'']; exact Footprint.Sem.same h e
+      · rename_i c''; simp only [if_neg c'']; exact extSem_same h e
 
 omit [SentinelFree] in
 /-- Every external function of the sparse `hybridCalls` respects `Same`. -/

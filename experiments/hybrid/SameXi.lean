@@ -17,8 +17,8 @@ then transfers between such memories.
 `recorded_dense`: the only recorded functions a dense run can call are
 `refine_cells`, whose certificate is `RefineCells.Cert`, `refine_trivial`,
 whose certificate is `RefineTrivial.Cert`, and `bestcell_core`, whose certificate
-is `BestcellCore.Cert`. The registry's other entry,
-`refine_sg_pure`, is not defined in the dense program, and `Found` keeps every
+is `BestcellCore.Cert`. The registry's other entries,
+`refine_sg_pure` and `bestcell_sg_core`, are not defined in the dense program, and `Found` keeps every
 pending call to a defined function. `triv_recorded`, `bestcell_recorded`: `refine_trivial` and `bestcell_core` are recorded.
 -/
 
@@ -192,10 +192,32 @@ theorem sg_not_dense {id}
   rw [sg_absent] at h
   exact List.not_mem_nil h
 
+-- So does `bestcell_sg_core`.
+private def identifiesBcsg : globdef Clight.fundef Ctypes.type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_temps.map Prod.fst)
+  | _ => false
+
+set_option maxRecDepth 100000 in
+private theorem bcsg_absent :
+    (Ctypes.program_of_program Source.dense.locals).prog_defs.filter (identifiesBcsg ∘ Prod.snd) = [] := rfl
+
+/-- The dense program does not define `bestcell_sg_core`. -/
+theorem bcsg_not_dense {id}
+    (mem : (id, Gfun (.Internal Source.sparse.fn.bestcell_sg_core)) ∈
+      (Ctypes.program_of_program Source.dense.locals).prog_defs) : False := by
+  have h : (id, Gfun (.Internal Source.sparse.fn.bestcell_sg_core)) ∈
+      (Ctypes.program_of_program Source.dense.locals).prog_defs.filter (identifiesBcsg ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by simp [identifiesBcsg]⟩
+  rw [bcsg_absent] at h
+  exact List.not_mem_nil h
+
 /-- A recorded call in a dense run is of `refine_cells`, with `RefineCells.Cert` as
     its certificate, of `refine_trivial`, with `RefineTrivial.Cert`, or of
-    `bestcell_core`, with `BestcellCore.Cert`: the other recorded function,
-    `refine_sg_pure`, is not defined in the dense program. -/
+    `bestcell_core`, with `BestcellCore.Cert`: the other recorded functions,
+    `refine_sg_pure` and `bestcell_sg_core`, are not defined in the dense program. -/
 theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedFunctions)
     {args k m} (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
     (R.fn = Source.dense.fn.refine_cells ∧
@@ -209,13 +231,14 @@ theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedF
         BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') := by
   delta Logic.recordedFunctions at mem
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-  rcases mem with rfl | rfl | rfl | rfl <;>
-    first
-      | exact .inl ⟨rfl, fun _ _ _ _ _ h => h⟩
-      | exact .inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)
-      | exact .inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)
-      | (obtain ⟨id, d⟩ := found _ _ _ _ rfl
-         exact (sg_not_dense d).elim)
+  rcases mem with rfl | rfl | rfl | rfl | rfl
+  · exact .inl ⟨rfl, fun _ _ _ _ _ h => h⟩
+  · obtain ⟨id, d⟩ := found _ _ _ _ rfl
+    exact (sg_not_dense d).elim
+  · exact .inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)
+  · exact .inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)
+  · obtain ⟨id, d⟩ := found _ _ _ _ rfl
+    exact (bcsg_not_dense d).elim
 
 /-- `bestcell_core` is a recorded function. -/
 theorem bestcell_recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.bestcell_core := by

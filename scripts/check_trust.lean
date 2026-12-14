@@ -96,7 +96,7 @@ def main (args : List String) : IO UInt32 := do
       -- The *Decode modules are the parser's output under Kraken's nightly
       -- toolchain. Their content enters the checked modules only through the
       -- printed ASTs, which are compared with them by `rfl` in that toolchain.
-      let parserOnly := [`Decode, `SparseDecode, `ZeroDecode, `CellsDecode, `TrivDecode, `BcDecode, `SgDecode]
+      let parserOnly := [`Decode, `SparseDecode, `ZeroDecode, `CellsDecode, `TrivDecode, `BcDecode, `SgDecode, `BsDecode]
       pure <| ((files.filter (·.path.extension == some "olean")).toList.map fun f =>
         (f.path.fileStem.getD "").toName).filter (!parserOnly.contains ·)
     | _ => throw <| IO.userError "usage: check_trust [--hybrid MODULE_DIR]"
