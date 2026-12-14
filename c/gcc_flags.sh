@@ -16,11 +16,13 @@
 # behaviour of the program never reaches it. It cost 1.0% cycles on sparse (0.0% dense).
 # -ffp-contract=off       no fused multiply-add: CompCert rounds every operation.
 #
-# The remaining flags are track 4's (nauty's recommended) optimisation flags:
-# -O4 (same as -O3 in gcc) -mpopcnt.
+# The remaining flags are optimisation flags: track 4's (nauty's recommended)
+# -O4 (same as -O3 in gcc) -mpopcnt, plus -funroll-loops (track 1 only, approved by the
+# coordinator: 1.037x sparse cycles, dense even). Like -O4, it is covered by trusting gcc
+# at these flags; it does not change the semantic flags above.
 GCC=${GCC:-gcc}
 GCC_SEMANTIC_FLAGS="-fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off"
-GCC_OPT_FLAGS="-O4 -mpopcnt"
+GCC_OPT_FLAGS="-O4 -mpopcnt -funroll-loops"
 GCC_FLAGS="$GCC_OPT_FLAGS $GCC_SEMANTIC_FLAGS"
 # The trusted shim is ordinary C, compiled from its source.
 GCC_SHIM_FLAGS="-O2"

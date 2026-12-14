@@ -2403,6 +2403,11 @@ the same effect. `scripts/lint_order.py` (below) checks for this. This is the us
 `-O4 -mpopcnt -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off`, gcc 11.5.0
 (track 4's compiler). In gcc, `-O4` is the same as `-O3`.
 
+Since round 2 under gcc, `-funroll-loops` is added to the optimisation flags, for both
+variants (approved by the coordinator). This goes beyond track 4's flags, which stay at
+nauty's own `-O4 -mpopcnt`. It is an optimisation flag only, covered by the same assumption
+of trusting gcc at these flags; the semantic flags are unchanged. See "Round 2 under gcc".
+
 | Where ISO C is undefined | CompCert's semantics | gcc |
 | --- | --- | --- |
 | signed overflow | wraps (`Int.add`, `Int.mul`, …) | `-fwrapv` |
