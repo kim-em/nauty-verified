@@ -68,7 +68,7 @@ kernel_rfl info_szs :
 kernel_rfl info_vm1v : infoG sparseGe VM1V = some ([.Init_int16 (ir 32000)], false, false)
 kernel_rfl info_vm2v : infoG sparseGe VM2V = some ([.Init_int16 (ir 32000)], false, false)
 kernel_rfl info_nsg :
-  infoG sparseGe Sparse.Refine.Block.nvSgArg = some ([.Init_space (zOfInt 480)], false, false)
+  infoG sparseGe Sparse.Refine.Block.nvSgArg = some ([.Init_space (zOfInt 992)], false, false)
 kernel_rfl info_e0 :
   infoG sparseGe Sparse.Refine.Block.nvSgE0 = some ([.Init_space (zOfInt 4)], false, false)
 kernel_rfl info_nbc :

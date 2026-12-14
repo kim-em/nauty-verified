@@ -78,25 +78,25 @@ end IOBlock
 
 namespace SparseIOBlock
 /-- The sparse program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 362
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 364
 /-- The sparse program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 226
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 236
 /-- The sparse program's block of harness's `nv_put`. -/
-def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 128
+def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 142
 /-- The sparse program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 308
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 310
 /-- The sparse program's block of harness's `nv_flush`. -/
-def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 76
+def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 86
 /-- The sparse program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 332
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 35
 /-- The sparse program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 31
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 239
 /-- The sparse program's block of shim's `nv_fail`. -/
-def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 229
+def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 147
 /-- The sparse program's block of shim's `nv_inbuf`. -/
-def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 249
+def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 172
 /-- The sparse program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 156
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 335
 end SparseIOBlock
 
 namespace SparseIOBlock

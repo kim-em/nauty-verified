@@ -18,7 +18,7 @@ open NautyVerified NautyVerified.Program NautyVerified.Source
 
 namespace SparseBlock
 /-- `sparse_main.c`'s `emit_generator`. -/
-def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 175
+def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 196
 end SparseBlock
 
 /-- The sparse program's output functions. -/

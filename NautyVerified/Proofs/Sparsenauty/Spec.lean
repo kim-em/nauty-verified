@@ -52,12 +52,12 @@ attribute [local instance] NautyEnv.sparse
 
 namespace Block
 def options : block := PArith.BinPos.Pos.of_nat 348
-def emitGenerator : block := PArith.BinPos.Pos.of_nat 175
-def dummyfile : block := PArith.BinPos.Pos.of_nat 15
-def main : block := PArith.BinPos.Pos.of_nat 86
-def sparsenauty : block := PArith.BinPos.Pos.of_nat 26
+def emitGenerator : block := PArith.BinPos.Pos.of_nat 196
+def dummyfile : block := PArith.BinPos.Pos.of_nat 19
+def main : block := PArith.BinPos.Pos.of_nat 95
+def sparsenauty : block := PArith.BinPos.Pos.of_nat 30
 def nvRead : block := PArith.BinPos.Pos.of_nat 362
-def dispatchSparse : block := PArith.BinPos.Pos.of_nat 329
+def dispatchSparse : block := PArith.BinPos.Pos.of_nat 332
 end Block
 
 kernel_rfl find_options :
