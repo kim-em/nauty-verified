@@ -2841,6 +2841,11 @@ and the receipt lists every symbol involved.
 > - `memset` and `memcpy` are plain word-and-byte loops.
 > - nauty's stdio and timing entry points, which the verified runs never reach, are traps
 >   that exit with status 127.
+> - gcc trusted at run time (unchanged from the dynamic build): gcc is trusted to respect
+>   the Clight semantics of the theorems' program, including the evaluation order that
+>   SimplExpr chose for unsequenced operands; gcc `-Wall` (with `-Wsequence-point`) is
+>   clean on every unit, as informal evidence. (The user's ruling on decision 10: the
+>   Clight-level theorems are enough; no Csem work.)
 > - The build checks that the static ELF has no undefined symbols and no interpreter or TLS
 >   segment. It also checks that it gives the expected output on the 149 corpus inputs and
 >   the 52 fixtures.
