@@ -11,7 +11,8 @@ callee reads the arrays through its parameters (`CF`), walks the row with `ep`
 (`epOf eo i` is the address of `e[i]`) and counts `di` down.
 
 `wp_hits`: the first pass over the row, as `hitL` folds over it (the hits, and
-the cells hit listed in `stack`). `wp_list`: the second pass over the listed
+the cells hit listed in `stack`); `HITS` gets a run of hits on one cell at once,
+when the run ends, so it lags by the last run (`RunAt`), which `wp_flush` adds. `wp_list`: the second pass over the listed
 cells, as `listStep` folds over them, counting in `cnt`. `count_satisfies`: the
 callee meets `countSpec`. `wp_countCall`: the call, its result in `k`.
 `wp_prune`: the loop over the cells ends with `j` the first cell of greatest
@@ -172,9 +173,66 @@ theorem eval_epInc {i : Nat} (hp : PTree.get id.ep le = some (.Vptr be (epOf eo 
 
 /-! ## The first pass -/
 
-/-- The first pass over a row from all-zero hits:
-`if (di > 0) do { k = nn[*ep]; ++ep; if (k != n) { if (hts[k] == 0) stack[hitcells++] = k;
-++hts[k]; } } while (--di > 0);`, as `hitL` folds over it. -/
+/-- The first pass's state in `HITS`: `cnt` is `n` and `h = 0` (no run yet), or `cnt` is the
+cell of the current run and `h > 0` its length, hits that `HITS[cnt]` does not count yet; `H`
+is the hit counts so far. -/
+def RunAt (H : Array Nat) (cv hv K n : Nat) (W : Nat → val) : Prop :=
+  ((cv = n ∧ hv = 0) ∨ (cv < K ∧ 1 ≤ hv ∧ hv ≤ H[cv]!)) ∧
+  ∀ k < K, W k = .Vint (ir ((H[k]! - (if k = cv then hv else 0) : Nat) : Int))
+
+/-- `if (cnt != n) hts[cnt] += h;`: afterwards `HITS` holds the counts `H`, and is unchanged
+from entry `K` on. -/
+theorem wp_flush {Q : Logic.Post} {W3 : Nat → val} {H : Array Nat} {cv hv K : Nat}
+    (h : CF m le G be eo w o1b) (hw3 : ArrayAt m .Mint32 (w 2) 0 W3 n) (hKn : 2 * K ≤ n)
+    (hcnt : PTree.get id.cnt le = some (.Vint (ir (cv : Int))))
+    (hh : PTree.get id.h le = some (.Vint (ir (hv : Int))))
+    (hr : RunAt H cv hv K n W3) (hb : ∀ k < K, H[k]! < 2147483648)
+    (hQ : ∀ m' W3', ArrayAt m' .Mint32 (w 2) 0 W3' n →
+      (∀ k < K, W3' k = .Vint (ir (H[k]! : Int))) → (∀ t, K ≤ t → W3' t = W3 t) →
+      Kept W3 W3' n → Unch m m' (· = w 2) → HOut m m' (w 2) n → Keep m m' (w 2) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → Q.normal E0 empty_env le m') :
+    Wp xi sge FC flush Q empty_env le m := by
+  have hnlt := h.nlt
+  have hn0 := h.n0
+  obtain ⟨hc, hW⟩ := hr
+  have hcn : cv ≤ n := by rcases hc with ⟨rfl, -⟩ | ⟨h1, -⟩ <;> omega
+  wp_step; wp_step
+  apply wp_if_eval
+  simp only [Exec.evalExpr, hcnt, h.hn, typeof, cop]
+  rw [ir_eq (a := (cv : Int)) (b := (n : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+  by_cases hcv : cv = n
+  · rw [ite_eq_right (by simp [hcv])]
+    apply wp_skip
+    refine hQ m W3 hw3 (fun k hk => ?_) (fun _ _ => rfl) (Kept.refl _ _) (Unch.refl _ _)
+      (Outside.refl _ _ _ _) (Keep.refl _ _) fun _ h => h
+    rw [hW k hk, ite_eq_right (by omega), Nat.sub_zero]
+  · rw [ite_eq_left (by simp; omega)]
+    obtain ⟨hcK, h1, h2⟩ := hc.resolve_left (fun e => hcv e.1)
+    have hbc := hb cv hcK
+    have hev := eval_idx (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
+      (le := le) hw3 (by omega) (eval_ptmp h.hhts) rfl rfl rfl (tv id.cnt) cv (by omega) hcnt rfl
+    rw [hW cv hcK, ite_eq_left rfl] at hev
+    wp_step; wp_step
+    refine wp_idx_store_at (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) hw3 (by omega)
+      (eval_ptmp h.hhts) rfl rfl rfl (tv id.cnt) cv (by omega)
+      (zero_lo cv) (zero_hi (show cv < n by omega)) hcnt rfl _ tint rfl
+      (.Vint (ir (H[cv]! : Int))) (.Vint (ir (H[cv]! : Int)))
+      (by
+        rw [Exec.evalExpr, hev]
+        simp only [Exec.evalExpr, hh, typeof, cop, ir_add]
+        rw [show ((H[cv]! - hv : Nat) : Int) + (hv : Int) = (H[cv]! : Int) by omega])
+      rfl rfl ?_
+    intro m' hw3' hout hu hk hg
+    refine hQ m' _ hw3' (fun k hk' => ?_) (fun t ht => upd_ne _ _ (by omega))
+      ((Kept.refl _ _).upd cv _ hbc) hu hout hk hg
+    by_cases hkc : k = cv
+    · subst hkc; exact upd_same _ _ _
+    · rw [upd_ne _ _ hkc, hW k hk', ite_eq_right hkc, Nat.sub_zero]
+
+/-- The first pass over a row from all-zero hits, `cnt = n` and `h = 0`:
+`if (di > 0) do { k = nn[*ep]; ++ep; if (k != n) { if (k == cnt) ++h; else { flush;
+if (hts[k] == 0) stack[hitcells++] = k; cnt = k; h = 1; } } } while (--di > 0);`, as `hitL`
+folds over it, but for the last run (`RunAt`, which `wp_flush` adds). -/
 theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → val} {H : Array Nat}
     {VI D : Nat}
     (h : CF m le G be eo w o1b) (hgood : Good n lab c)
@@ -184,20 +242,25 @@ theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → 
     (hVD : VI + D ≤ G.neighbors.size) (hDn : D ≤ n)
     (hH : H.size = c.starts.size) (hHz : ∀ k : Nat, H[k]! = 0)
     (hhc : PTree.get id.hitcells le = some (.Vint (ir 0)))
+    (hcnt : PTree.get id.cnt le = some (.Vint (ir n)))
+    (hh : PTree.get id.h le = some (.Vint (ir 0)))
     (hw3 : ArrayAt m .Mint32 (w 2) 0 W3 n) (hW3 : ∀ k < c.starts.size, W3 k = .Vint (ir (H[k]! : Int)))
-    (hQ : ∀ le' m' W3', ArrayAt m' .Mint32 (w 2) 0 W3' n →
-      (∀ k < c.starts.size, W3' k = .Vint (ir
-        (((List.range' VI D).foldl (hitL (Graph.ofGraph G) c.nntcell) (H, [])).1[k]! : Int))) →
+    (hQ : ∀ le' m' W3' cv hv, ArrayAt m' .Mint32 (w 2) 0 W3' n →
+      RunAt ((List.range' VI D).foldl (hitL (Graph.ofGraph G) c.nntcell) (H, [])).1 cv hv
+        c.starts.size n W3' →
       (∀ t < ((List.range' VI D).foldl (hitL (Graph.ofGraph G) c.nntcell) (H, [])).2.length,
         W3' (n / 2 + t) = .Vint (ir
           (((List.range' VI D).foldl (hitL (Graph.ofGraph G) c.nntcell) (H, [])).2[t]! : Int))) →
       PTree.get id.hitcells le' = some (.Vint (ir
         (((List.range' VI D).foldl (hitL (Graph.ofGraph G) c.nntcell) (H, [])).2.length : Int))) →
+      PTree.get id.cnt le' = some (.Vint (ir (cv : Int))) →
+      PTree.get id.h le' = some (.Vint (ir (hv : Int))) →
       Kept W3 W3' n → Unch m m' (· = w 2) → HOut m m' (w 2) n → Keep m m' (w 2) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, ¬ CLocal x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
     Wp xi sge FC (downLoop hitBody) Q empty_env le m := by
   have hnlt := h.nlt
+  have hn0 := h.n0
   have hKn : 2 * c.starts.size ≤ n := by have := hgood.half; have := hgood.fle; omega
   let g := Graph.ofGraph G
   let K := c.starts.size
@@ -220,10 +283,12 @@ theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → 
         (fun k hk => by rw [hH]; exact rowCells_lt hgood hp k hk)
       rw [hH] at a b
       exact ⟨a, b⟩
-  let A := fun (p : Nat) (le' : temp_env) (m' : mem) => ∃ W3', ArrayAt m' .Mint32 (w 2) 0 W3' n ∧
-    (∀ k < K, W3' k = .Vint (ir ((S p).1[k]! : Int))) ∧
+  let A := fun (p : Nat) (le' : temp_env) (m' : mem) => ∃ W3' cv hv,
+    ArrayAt m' .Mint32 (w 2) 0 W3' n ∧ RunAt (S p).1 cv hv K n W3' ∧
     (∀ t < (S p).2.length, W3' (n / 2 + t) = .Vint (ir ((S p).2[t]! : Int))) ∧
     PTree.get id.hitcells le' = some (.Vint (ir ((S p).2.length : Int))) ∧
+    PTree.get id.cnt le' = some (.Vint (ir (cv : Int))) ∧
+    PTree.get id.h le' = some (.Vint (ir (hv : Int))) ∧
     Kept W3 W3' n ∧ Unch m m' (· = w 2) ∧ HOut m m' (w 2) n ∧ Keep m m' (w 2) ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     ∀ x, ¬ CLocal x → PTree.get x le' = PTree.get x le
@@ -235,11 +300,13 @@ theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → 
         PTree.get id.ep le'' = some (.Vptr be (epOf eo (VI + p + 1))) →
         PTree.get id.di le'' = some (.Vint (ir ((D - p : Nat) : Int))) → Q'.normal E0 empty_env le'' m'') →
       Wp xi sge FC hitBody Q' empty_env le' m' := by
-    rintro p le' m' Q' hp ⟨W3', hw3', hW3', hSt', hhc', hkp, hu, hout, hk, hg, ho⟩ hep' hdi' hQ'
+    rintro p le' m' Q' hp ⟨W3', cv, hv, hw3', ⟨hc, hW⟩, hSt', hhc', hcnt', hh', hkp, hu, hout, hk, hg, ho⟩
+      hep' hdi' hQ'
     have hf := (h.unch hu).temps (le' := le') fun x hx => ho x (cargs_not_local x hx)
     have hw2' := hw2.unch hu (hf.wdist 1 2 (by decide))
     have hpn : VI + p < G.neighbors.size := by omega
     have hnb := neighbor_lt G hpn
+    have hcn : cv ≤ n := by rcases hc with ⟨rfl, -⟩ | ⟨h1, -⟩ <;> omega
     obtain ⟨x, hx⟩ : ∃ x, x = c.nntcell[g.neighbor (VI + p)]! := ⟨_, rfl⟩
     have hxi := hgood.idx _ hnb
     rw [← hx] at hxi
@@ -262,6 +329,10 @@ theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → 
         temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
     have hhc1 : PTree.get id.hitcells le1 = some (.Vint (ir ((S p).2.length : Int))) := by
       simp only [le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hhc'
+    have hcnt1 : PTree.get id.cnt le1 = some (.Vint (ir (cv : Int))) := by
+      simp only [le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hcnt'
+    have hh1 : PTree.get id.h le1 = some (.Vint (ir (hv : Int))) := by
+      simp only [le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hh'
     have hep1 : PTree.get id.ep le1 = some (.Vptr be (epOf eo (VI + p + 1))) := temps_gss _ _ _
     have hdi1 : PTree.get id.di le1 = some (.Vint (ir ((D - p : Nat) : Int))) := by
       simp only [le1]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi'
@@ -280,120 +351,161 @@ theorem wp_hits {Q : Logic.Post} {c : Cells} {lab : Array Nat} {W2 W3 : Nat → 
       apply wp_skip
       have : S (p + 1) = S p := by
         rw [hS1']; unfold hitL; rw [← hx, ite_eq_right (by simp [hxn])]
-      exact hQ' le1 m' ⟨W3', hw3', by rw [this]; exact hW3', by rw [this]; exact hSt',
-        by rw [this]; exact hhc1, hkp, hu, hout, hk, hg, ho1⟩ hep1 hdi1
+      exact hQ' le1 m' ⟨W3', cv, hv, hw3', by rw [this]; exact ⟨hc, hW⟩, by rw [this]; exact hSt',
+        by rw [this]; exact hhc1, hcnt1, hh1, hkp, hu, hout, hk, hg, ho1⟩ hep1 hdi1
     · rw [ite_eq_left (by simp; omega)]
       have hxK : x < K := by omega
       have hb := hSb p x
       have hS' : S (p + 1) = ((S p).1.set! x ((S p).1[x]! + 1),
           if (S p).1[x]! = 0 then (S p).2 ++ [x] else (S p).2) := by
         rw [hS1']; unfold hitL; rw [← hx, ite_eq_left (by simp [hxn])]
-      -- the tail `++hts[k];`, from any stack
-      have tail : ∀ le2 m2 W3'', ArrayAt m2 .Mint32 (w 2) 0 W3'' n → (∀ k < K, W3'' k = W3' k) →
-          (∀ t < (S (p + 1)).2.length, W3'' (n / 2 + t) = .Vint (ir ((S (p + 1)).2[t]! : Int))) →
-          PTree.get id.hitcells le2 = some (.Vint (ir ((S (p + 1)).2.length : Int))) →
-          Kept W3 W3'' n → Unch m m2 (· = w 2) → HOut m m2 (w 2) n → Keep m m2 (w 2) →
-          (∀ z, Mem.valid_block m z → Mem.valid_block m2 z) →
-          (∀ z, ¬ CLocal z → PTree.get z le2 = PTree.get z le) →
-          PTree.get id.k le2 = some (.Vint (ir (x : Int))) →
-          PTree.get id.ep le2 = some (.Vptr be (epOf eo (VI + p + 1))) →
-          PTree.get id.di le2 = some (.Vint (ir ((D - p : Nat) : Int))) →
-          Wp xi sge FC (sk (.Sassign (iat id.hts (tv id.k))
-            (.Ebinop .Oadd (iat id.hts (tv id.k)) (ci 1 tint) tint))) Q' empty_env le2 m2 := by
-        intro le2 m2 W3'' hw3a hW3a hSta hhc2 hkp2 hu2 hout2 hk2 hg2 ho2 hk2' hep2 hdi2
-        have hf2 := (h.unch hu2).temps (le' := le2) fun x hx => ho2 x (cargs_not_local x hx)
-        have hv := eval_idx (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-          (le := le2) hw3a (by omega) (eval_ptmp hf2.hhts) rfl rfl rfl (tv id.k) x
-          (by omega) hk2' rfl
-        rw [hW3a x hxK, hW3' x hxK] at hv
-        wp_step; wp_step
-        refine wp_idx_store_at (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) hw3a (by omega)
-          (eval_ptmp hf2.hhts) rfl rfl rfl (tv id.k) x (by omega)
-          (zero_lo x) (zero_hi (show x < n by omega)) hk2' rfl _ tint rfl
-          (.Vint (ir (((S p).1[x]! + 1 : Nat) : Int))) (.Vint (ir (((S p).1[x]! + 1 : Nat) : Int)))
-          (by rw [Exec.evalExpr, hv]; simp only [Exec.evalExpr, typeof, cop, ir_add]; push_cast; rfl)
-          rfl rfl ?_
-        intro m3 hw3b hout3 hu3 hk3 hg3
-        refine hQ' le2 m3 ⟨_, hw3b, fun k hk' => ?_, fun t ht => ?_, hhc2,
-          hkp2.upd x _ (by omega), hu2.trans hu3, hout2.trans hout3, hk2.trans hk3,
-          fun z hz => hg3 _ (hg2 _ hz), ho2⟩ hep2 hdi2
-        · rw [hS', get_set]
-          by_cases hkx : k = x
-          · subst hkx; rw [upd_same, ite_eq_left ⟨rfl, by rw [hSz]; exact hxK⟩]
-          · rw [upd_ne _ _ hkx, ite_eq_right (fun e => hkx e.1.symm), hW3a k hk']; exact hW3' k hk'
-        · have : t < K := by omega
-          rw [upd_ne _ _ (by omega)]; exact hSta t ht
-      have hv := eval_idx (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
-        (le := le1) hw3' (by omega) (eval_ptmp hf1.hhts) rfl rfl rfl (tv id.k) x
-        (by omega) hk1 rfl
-      rw [hW3' x hxK] at hv
-      wp_step; wp_step; wp_step
+      wp_step; wp_step
       apply wp_if_eval
-      rw [Exec.evalExpr, hv]
-      simp only [Exec.evalExpr, typeof, cop]
-      rw [ir_eq (a := ((S p).1[x]! : Int)) (b := 0) ⟨by omega, by omega⟩ ⟨by decide, by decide⟩]
-      by_cases h0 : (S p).1[x]! = 0
-      · rw [ite_eq_left (by simp [h0])]
-        have hS2 : (S (p + 1)).2 = (S p).2 ++ [x] := by rw [hS', ite_eq_left h0]
-        have hlen : (S p).2.length < K := by
-          have := hL2; rw [hS2, List.length_append] at this; simp at this; omega
-        -- `ch = hitcells; hitcells = ch + 1;`
-        wp_step; wp_step; wp_step; wp_step
+      simp only [Exec.evalExpr, hk1, hcnt1, typeof, cop]
+      rw [ir_eq (a := (x : Int)) (b := (cv : Int)) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩]
+      by_cases hxc : x = cv
+      · -- `++h;`: the run goes on
+        subst hxc
+        rw [ite_eq_left (by simp)]
+        obtain ⟨-, h1, h2⟩ := hc.resolve_left (fun e => hxn e.1)
+        have hS2 : S (p + 1) = ((S p).1.set! x ((S p).1[x]! + 1), (S p).2) := by
+          rw [hS', ite_eq_right (by omega)]
+        wp_step; wp_step
         apply wp_set_eval
-        simp only [Exec.evalExpr, hhc1]
-        apply wp_set_eval
-        simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
-        let le3 := PTree.set id.hitcells (.Vint (ir (((S p).2.length + 1 : Nat) : Int)))
-          (PTree.set id.ch (.Vint (ir ((S p).2.length : Int))) le1)
-        show Wp xi sge FC _ _ empty_env le3 m'
-        have ho3 : ∀ z, ¬ CLocal z → PTree.get z le3 = PTree.get z le := fun z hz => by
-          simp only [le3]
-          rw [temps_gso _ _ (fun e => hz (by rw [e]; decide)), temps_gso _ _ (fun e => hz (by rw [e]; decide)),
-            ho1 z hz]
-        have hf3 := hf.temps (le' := le3) fun z hz => by
-          rw [ho3 z (cargs_not_local z hz), ho z (cargs_not_local z hz)]
-        -- `stack[ch] = k;`
-        refine wp_store_off_at (pe := .Etempvar id.stack (tptr tint)) (off := n / 2) hw3' (by omega)
-          (eval_ptmp hf3.hst) rfl hf3.o1b (tv id.ch) (S p).2.length (by omega)
-          (by simp only [Exec.evalExpr, le3]; rw [temps_gso _ _ (by decide), temps_gss]) rfl (tv id.k) tint rfl
-          (.Vint (ir (x : Int))) (.Vint (ir (x : Int)))
-          (by simp only [Exec.evalExpr, le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk1)
-          rfl rfl ?_
-        intro m1 hw3a hout1 hu1 hk1' hg1
-        refine tail le3 m1 _ hw3a (fun k hk' => upd_ne _ _ (by omega)) (fun t ht => ?_)
-          (by rw [hS2, List.length_append]; simp only [le3, List.length_singleton]; rw [temps_gss])
-          (hkp.upd _ x (by omega)) (hu.trans hu1) (hout.trans hout1) (hk.trans hk1')
-          (fun z hz => hg1 _ (hg _ hz)) ho3
-          (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk1)
-          (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep1)
-          (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi1)
-        rw [hS2, get_concat]
-        rw [hS2, List.length_append, List.length_singleton] at ht
-        by_cases htl : t < (S p).2.length
-        · rw [ite_eq_left htl, upd_ne _ _ (by omega)]; exact hSt' t htl
-        · rw [ite_eq_right htl, ite_eq_left (by omega), show t = (S p).2.length by omega, upd_same]
-      · rw [ite_eq_right (by simpa using h0)]
-        apply wp_skip
-        have hS2 : (S (p + 1)).2 = (S p).2 := by rw [hS', ite_eq_right h0]
-        exact tail le1 m' W3' hw3' (fun _ _ => rfl) (by rw [hS2]; exact hSt') (by rw [hS2]; exact hhc1)
-          hkp hu hout hk hg ho1 hk1 hep1 hdi1
+        simp only [Exec.evalExpr, hh1, typeof, cop, ir_add]
+        refine hQ' _ m' ⟨W3', x, hv + 1, hw3', ⟨.inr ⟨hxK, by omega, ?_⟩, fun k hk' => ?_⟩,
+          by rw [hS2]; exact hSt', by rw [temps_gso _ _ (by decide), hS2]; exact hhc1,
+          by rw [temps_gso _ _ (by decide)]; exact hcnt1, by rw [temps_gss]; rfl,
+          hkp, hu, hout, hk, hg, fun z hz => by rw [temps_gso _ _ (fun e => hz (by rw [e]; decide)), ho1 z hz]⟩
+          (by rw [temps_gso _ _ (by decide)]; exact hep1) (by rw [temps_gso _ _ (by decide)]; exact hdi1)
+        · rw [hS2, get_set, ite_eq_left ⟨rfl, by rw [hSz]; exact hxK⟩]; omega
+        · rw [hS2, get_set, hW k hk']
+          have hxs : x < (S p).1.size := by rw [hSz]; exact hxK
+          by_cases hkx : k = x
+          · subst hkx
+            simp only [true_and, hxs, ↓reduceIte, Nat.add_sub_add_right]
+          · have hxk : ¬ x = k := fun e => hkx e.symm
+            simp only [hkx, hxk, false_and, ↓reduceIte]
+      · -- a new run: `flush; if (hts[k] == 0) stack[hitcells++] = k; cnt = k; h = 1;`
+        rw [ite_eq_right (by simp; omega)]
+        apply wp_seq
+        refine wp_flush hf1 hw3' hKn hcnt1 hh1 ⟨hc, hW⟩ (fun k _ => by have := hSb p k; omega) ?_
+        intro m2 W3f hw3f hWf hWt hkpf huf houtf hkf hgf
+        show Wp xi sge FC _ _ empty_env le1 m2
+        -- `cnt = k; h = 1;`, from any stack
+        have tail : ∀ le2 m3 W3'', ArrayAt m3 .Mint32 (w 2) 0 W3'' n →
+            (∀ k < K, W3'' k = .Vint (ir ((S p).1[k]! : Int))) →
+            (∀ t < (S (p + 1)).2.length, W3'' (n / 2 + t) = .Vint (ir ((S (p + 1)).2[t]! : Int))) →
+            PTree.get id.hitcells le2 = some (.Vint (ir ((S (p + 1)).2.length : Int))) →
+            Kept W3 W3'' n → Unch m m3 (· = w 2) → HOut m m3 (w 2) n → Keep m m3 (w 2) →
+            (∀ z, Mem.valid_block m z → Mem.valid_block m3 z) →
+            (∀ z, ¬ CLocal z → PTree.get z le2 = PTree.get z le) →
+            PTree.get id.k le2 = some (.Vint (ir (x : Int))) →
+            PTree.get id.ep le2 = some (.Vptr be (epOf eo (VI + p + 1))) →
+            PTree.get id.di le2 = some (.Vint (ir ((D - p : Nat) : Int))) →
+            Wp xi sge FC (.Ssequence (sk (.Sset id.cnt (tv id.k))) (sk (.Sset id.h (ci 1 tint))))
+              Q' empty_env le2 m3 := by
+          intro le2 m3 W3'' hw3a hW3a hSta hhc2 hkp2 hu2 hout2 hk2 hg2 ho2 hk2' hep2 hdi2
+          wp_step; wp_step; wp_step
+          apply wp_set_eval
+          simp only [Exec.evalExpr, hk2']
+          wp_step; wp_step
+          apply wp_set_eval
+          simp only [Exec.evalExpr]
+          refine hQ' _ m3 ⟨W3'', x, 1, hw3a, ⟨.inr ⟨hxK, Nat.le_refl _, ?_⟩, fun k hk' => ?_⟩,
+            fun t ht => hSta t ht, by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hhc2,
+            by rw [temps_gso _ _ (by decide), temps_gss], by rw [temps_gss]; rfl,
+            hkp2, hu2, hout2, hk2, hg2, fun z hz => by
+              rw [temps_gso _ _ (fun e => hz (by rw [e]; decide)),
+                temps_gso _ _ (fun e => hz (by rw [e]; decide)), ho2 z hz]⟩
+            (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep2)
+            (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi2)
+          · rw [hS', get_set, ite_eq_left ⟨rfl, by rw [hSz]; exact hxK⟩]; omega
+          · rw [hS', get_set, hW3a k hk']
+            have hxs : x < (S p).1.size := by rw [hSz]; exact hxK
+            by_cases hkx : k = x
+            · subst hkx
+              simp only [true_and, hxs, ↓reduceIte, Nat.add_sub_cancel]
+            · have hxk : ¬ x = k := fun e => hkx e.symm
+              simp only [hkx, hxk, false_and, ↓reduceIte, Nat.sub_zero]
+        have hev := eval_idx (pe := .Etempvar id.hts (tptr tint)) (ofs := Ptrofs.zero) (e := empty_env)
+          (le := le1) hw3f (by omega) (eval_ptmp hf1.hhts) rfl rfl rfl (tv id.k) x
+          (by omega) hk1 rfl
+        rw [hWf x hxK] at hev
+        wp_step; wp_step; wp_step
+        apply wp_if_eval
+        rw [Exec.evalExpr, hev]
+        simp only [Exec.evalExpr, typeof, cop]
+        rw [ir_eq (a := ((S p).1[x]! : Int)) (b := 0) ⟨by omega, by omega⟩ ⟨by decide, by decide⟩]
+        by_cases h0 : (S p).1[x]! = 0
+        · rw [ite_eq_left (by simp [h0])]
+          have hS2 : (S (p + 1)).2 = (S p).2 ++ [x] := by rw [hS', ite_eq_left h0]
+          have hlen : (S p).2.length < K := by
+            have := hL2; rw [hS2, List.length_append] at this; simp at this; omega
+          -- `ch = hitcells; hitcells = ch + 1;`
+          wp_step; wp_step; wp_step; wp_step
+          apply wp_set_eval
+          simp only [Exec.evalExpr, hhc1]
+          apply wp_set_eval
+          simp only [Exec.evalExpr, temps_gss, typeof, cop, ir_add]
+          let le3 := PTree.set id.hitcells (.Vint (ir (((S p).2.length + 1 : Nat) : Int)))
+            (PTree.set id.ch (.Vint (ir ((S p).2.length : Int))) le1)
+          show Wp xi sge FC _ _ empty_env le3 m2
+          have ho3 : ∀ z, ¬ CLocal z → PTree.get z le3 = PTree.get z le := fun z hz => by
+            simp only [le3]
+            rw [temps_gso _ _ (fun e => hz (by rw [e]; decide)), temps_gso _ _ (fun e => hz (by rw [e]; decide)),
+              ho1 z hz]
+          have hf3 := hf.temps (le' := le3) fun z hz => by
+            rw [ho3 z (cargs_not_local z hz), ho z (cargs_not_local z hz)]
+          -- `stack[ch] = k;`
+          refine wp_store_off_at (pe := .Etempvar id.stack (tptr tint)) (off := n / 2) hw3f (by omega)
+            (eval_ptmp hf3.hst) rfl hf3.o1b (tv id.ch) (S p).2.length (by omega)
+            (by simp only [Exec.evalExpr, le3]; rw [temps_gso _ _ (by decide), temps_gss]) rfl (tv id.k) tint rfl
+            (.Vint (ir (x : Int))) (.Vint (ir (x : Int)))
+            (by simp only [Exec.evalExpr, le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk1)
+            rfl rfl ?_
+          intro m3 hw3a hout1 hu1 hk1' hg1
+          refine tail le3 m3 _ hw3a (fun k hk' => by rw [upd_ne _ _ (by omega)]; exact hWf k hk')
+            (fun t ht => ?_)
+            (by rw [hS2, List.length_append]; simp only [le3, List.length_singleton]; rw [temps_gss])
+            ((hkp.trans hkpf).upd _ x (by omega)) ((hu.trans huf).trans hu1)
+            ((hout.trans houtf).trans hout1) ((hk.trans hkf).trans hk1')
+            (fun z hz => hg1 _ (hgf _ (hg _ hz))) ho3
+            (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hk1)
+            (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep1)
+            (by simp only [le3]; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hdi1)
+          rw [hS2, get_concat]
+          rw [hS2, List.length_append, List.length_singleton] at ht
+          by_cases htl : t < (S p).2.length
+          · rw [ite_eq_left htl, upd_ne _ _ (by omega), hWt _ (by omega)]; exact hSt' t htl
+          · rw [ite_eq_right htl, ite_eq_left (by omega), show t = (S p).2.length by omega, upd_same]
+        · rw [ite_eq_right (by simpa using h0)]
+          apply wp_skip
+          have hS2 : (S (p + 1)).2 = (S p).2 := by rw [hS', ite_eq_right h0]
+          exact tail le1 m2 W3f hw3f hWf
+            (fun t ht => by rw [hWt _ (by omega)]; rw [hS2] at ht ⊢; exact hSt' t ht)
+            (by rw [hS2]; exact hhc1) (hkp.trans hkpf) (hu.trans huf) (hout.trans houtf) (hk.trans hkf)
+            (fun z hz => hgf _ (hg _ hz)) ho1 hk1 hep1 hdi1
   -- the loop
   refine DoWhile.wp_doDown (fun q le' m' => A q le' m' ∧
       PTree.get id.ep le' = some (.Vptr be (epOf eo (VI + q)))) (by omega) (by decide) ?_ ?_ ?_
-    ⟨⟨W3, hw3, hW3, fun t ht => absurd ht (by simp [S]), hhc, Kept.refl _ _, Unch.refl _ _,
+    ⟨⟨W3, n, 0, hw3, ⟨.inl ⟨rfl, rfl⟩, fun k hk => by rw [ite_self, Nat.sub_zero]; exact hW3 k hk⟩,
+      fun t ht => absurd ht (by simp [S]), hhc, hcnt, hh, Kept.refl _ _, Unch.refl _ _,
       Outside.refl _ _ _ _, Keep.refl _ _, fun _ h => h, fun _ _ => rfl⟩, by simpa using hep⟩ hdi
   · rintro q le' m' hq ⟨hA, hep'⟩ hdi'
     exact hstep q le' m' _ hq hA hep' hdi' fun le'' m'' hA' hep'' hdi'' =>
       ⟨rfl, rfl, ⟨hA', by rw [← Nat.add_assoc]; exact hep''⟩, hdi''⟩
-  · rintro q le' m' v1 v2 ⟨⟨W3', hw3', hW3', hSt', hhc', hkp, hu, hout, hk, hg, ho⟩, hep'⟩
-    exact ⟨⟨W3', hw3', hW3', hSt',
-      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hhc', hkp, hu, hout, hk, hg,
+  · rintro q le' m' v1 v2 ⟨⟨W3', cv, hv, hw3', hr, hSt', hhc', hcnt', hh', hkp, hu, hout, hk, hg, ho⟩, hep'⟩
+    exact ⟨⟨W3', cv, hv, hw3', hr, hSt',
+      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hhc',
+      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hcnt',
+      by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hh', hkp, hu, hout, hk, hg,
       fun x hx => by
         rw [temps_gso _ _ (fun e => hx (by rw [e]; decide)),
           temps_gso _ _ (fun e => hx (by rw [e]; decide)), ho x hx]⟩,
       by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hep'⟩
-  · rintro le' m' ⟨⟨W3', hw3', hW3', hSt', hhc', hkp, hu, hout, hk, hg, ho⟩, -⟩
-    exact hQ le' m' W3' hw3' hW3' hSt' hhc' hkp hu hout hk hg ho
+  · rintro le' m' ⟨⟨W3', cv, hv, hw3', hr, hSt', hhc', hcnt', hh', hkp, hu, hout, hk, hg, ho⟩, -⟩
+    exact hQ le' m' W3' cv hv hw3' hr hSt' hhc' hcnt' hh' hkp hu hout hk hg ho
 
 /-! ## The second pass -/
 
@@ -612,6 +724,19 @@ theorem count_satisfies {n : Nat} (G : Hex.SparseGraph n) (c : Cells) (lab : Arr
       simp only [le1]
       rw [temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
         temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
+    -- `cnt = n; h = 0;`
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    wp_step; wp_step; wp_step
+    apply wp_set_eval
+    simp only [Exec.evalExpr]
+    let le1' := PTree.set id.h (.Vint (ir 0)) (PTree.set id.cnt (.Vint (ir n)) le1)
+    show Wp xi sge FC _ _ empty_env le1' m
+    have hf1' := hf1.temps (le' := le1') fun z hz => by
+      simp only [le1']
+      rw [temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+        temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
     apply wp_seq; simp only [seqPost, Post.after]
     let g := Graph.ofGraph G
     let R := List.range' VI D
@@ -620,10 +745,25 @@ theorem count_satisfies {n : Nat} (G : Hex.SparseGraph n) (c : Cells) (lab : Arr
     obtain ⟨hLm, -, hLn⟩ := list_bound g c.nntcell hHz R hRb
     obtain ⟨hHs, hHb, -⟩ := hit_fold g c.nntcell R H
     rw [hH] at hLm hLn
-    refine wp_hits (lab := lab) hf1 hgood hw2 hW2 (temps_gss _ _ _) rfl hVD hDn hH hHz
-      (by rw [temps_gso _ _ (by decide), temps_gss]) hw3 hW3 ?_
-    intro le2 m2 W3a hw3a hW3a hSta hhc2 hkp2 hu2 hout2 hk2 hg2 ho2
-    have hf2 := (hf1.unch hu2).temps (le' := le2) fun x hx => ho2 x (cargs_not_local x hx)
+    refine wp_hits (lab := lab) hf1' hgood hw2 hW2
+      (by simp only [le1']; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact temps_gss _ _ _)
+      rfl hVD hDn hH hHz
+      (by simp only [le1']; rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
+        temps_gss])
+      (by simp only [le1']; rw [temps_gso _ _ (by decide), temps_gss]) (temps_gss _ _ _) hw3 hW3 ?_
+    intro le2 m2 W3a cv hv hw3a hrun hSta hhc2 hcnt2 hh2 hkp2 hu2 hout2 hk2 hg2 ho2
+    have hf2 := (hf1.unch hu2).temps (le' := le2) fun x hx => by
+      rw [ho2 x (cargs_not_local x hx)]; simp only [le1']
+      rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
+        temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
+    -- `if (cnt != n) hts[cnt] += h;`
+    apply wp_seq
+    refine wp_flush hf2 hw3a hKn hcnt2 hh2 hrun (fun k _ => by
+      have h1 := hHb k; rw [hHz k, List.length_range'] at h1
+      rw [hitL_fst]; exact Nat.lt_of_le_of_lt h1 (by omega)) ?_
+    intro m2' W3f hw3f hWf hWt hkpf huf houtf hkf hgf
+    simp only [seqPost, Post.after]
+    have hf2' := hf2.unch huf
     -- `cnt = 0;`
     wp_step; wp_step; wp_step
     apply wp_set_eval
@@ -634,23 +774,23 @@ theorem count_satisfies {n : Nat} (G : Hex.SparseGraph n) (c : Cells) (lab : Arr
     apply wp_set_eval
     simp only [Exec.evalExpr]
     apply wp_seq; simp only [seqPost, Post.after]
-    refine wp_list (lab := lab) (hf2.temps fun z hz => by
+    refine wp_list (lab := lab) (hf2'.temps fun z hz => by
         rw [temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
           temps_gso _ _ (by rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]) hgood
-      (hw1.unch hu2 (hwd 0 2 (by decide))) hW1 hLm hLn
+      (hw1.unch (hu2.trans huf) (hwd 0 2 (by decide))) hW1 hLm hLn
       (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hhc2)
       (by rw [temps_gso _ _ (by decide)]; exact temps_gss _ _ _) (temps_gss _ _ _)
       (by rw [hL1, hHs, hH])
       (fun k => by
         rw [hL1]; have h1 := hHb k; rw [hHz k, List.length_range'] at h1
         exact Nat.le_trans h1 (by omega))
-      hw3a hW3a hSta ?_
+      hw3f hWf (fun t ht => by rw [hWt _ (by omega)]; exact hSta t ht) ?_
     intro le3 m3 W3b hw3b hW3b hcnt3 hkp3 hu3 hout3 hk3 hg3 _
     wp_step; wp_step
     apply wp_return_some_eval
     simp only [Exec.evalExpr, hcnt3, typeof, cop, sparse.fn.«nausparse:bestcell_sg_count».fn_return_eq, Isautom.free_empty]
-    exact ⟨by simp, rfl, W3b, hw3b, hW3b, hkp2.trans hkp3, hu2.trans hu3, hout2.trans hout3,
-      hk2.trans hk3, fun z hz => hg3 _ (hg2 _ hz)⟩
+    exact ⟨by simp, rfl, W3b, hw3b, hW3b, (hkp2.trans hkpf).trans hkp3, (hu2.trans huf).trans hu3,
+      (hout2.trans houtf).trans hout3, (hk2.trans hkf).trans hk3, fun z hz => hg3 _ (hgf _ (hg2 _ hz))⟩
 
 /-! ## The call in `bestcell_sg` -/
 
