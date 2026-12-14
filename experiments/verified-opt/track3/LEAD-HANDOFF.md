@@ -8,6 +8,8 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
 ## 000. Seventh lead (2026-12-14)
 
 - Started from 3fd6eaad. Coordinator: work sparse first, from a fresh profile of s2 (350e707b); scratch `~/track3-scratch/l7`.
+- Fresh s2 profile (`l7/perf-s2.data`): refine_sg 50.9, nv_read 8.4, t3s_targetcell 7.7, nv_write 6.9, isautom_sg 4.5, cheapautom_sg 3.6, t3s_sortints 3.4, sortindirect 2.2.
+- Plan (approved, measure first, gate counts >= 1.02 vs 350e707b): branch-free `t3s_nv_read` (8-byte load, SWAR or unrolled cmov) and `t3s_nv_write` (multiply-shift digits, one 8-byte store) on SN's t3/sn plumbing (23 call rel32s). Coordinator: loads/stores in-buffer by construction for every contract state; no bv_decide/native_decide; fallback jmps are new code in F. Prototype agent IO1 (branch t3/io1, `~/track3-scratch/io1`, worktree wt-io1).
 
 ## 00. Sixth lead (2026-12-14): dense iteration 7 PROVED; sparse refine_sg shelved
 
