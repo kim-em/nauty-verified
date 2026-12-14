@@ -12,10 +12,20 @@ calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
 As in scripts/build_binary.sh, every function start is aligned to 64 bytes: the printed
 compiler output by scripts/align_functions.py, each routine by one `.align 64` inserted
 after its `.text`. scripts/check_align_diff.py checks both rewrites: only `.align` lines
-change or are inserted. The padding lies between functions and is never executed."""
+change or are inserted. The padding lies between functions and is never executed.
+
+Since check29a the ELF is static and freestanding, as track 1's G1 (opt/track1 38e4a8fd):
+it links `c/harness/start.S` and `c/harness/nv_rt.c` (checked against their G1 shas, compiled
+with G1's `GCC_RT_FLAGS`) in place of glibc and `c/harness/io_stdio.c`, with G1's
+`GCC_STATIC_LINK` line. It fails unless `nm -u` of the ELF is empty, the ELF has no
+`INTERP`, `TLS` or `DYNAMIC` segment, and every symbol the program objects and the linked
+`libcompcert.a` members leave undefined is defined by the runtime, the program objects or
+`libcompcert.a`; `{kind}-static.json` records the runtime, the flags and the symbols."""
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -67,9 +77,77 @@ def link(c4l, compcert, original, out, kind="dense"):
     for name, _ in routines:
         if name not in callers and not (name in ("refine_cells", "refine_trivial") and name in inner):
             raise ValueError(f"compiled callers have no external {name} reference")
-    subprocess.run([cc, "-no-pie", "-o", out / f"{kind}-hybrid", out / f"{kind}.o",
-                    *[obj for _, obj in routines],
-                    original / "io_stdio.o", compcert / "runtime/libcompcert.a"], check=True)
+    static_link(cc, root, out, kind, [out / f"{kind}.o", *[obj for _, obj in routines]],
+                compcert / "runtime/libcompcert.a")
+
+
+# Track 1 G1 (opt/track1 38e4a8fd, c/gcc_flags.sh): the runtime sources, their flags, the link line.
+RUNTIME = {"start.S": "4a9d775e2976299c549eac0c64a3edc467e6e33a63efaff3abbf546480e917b2",
+           "nv_rt.c": "9ba84c3bb93f96415756b9b17ba4ac1ccd107f1dedb40724ae746a0fc6a475bf"}
+GCC_RT_FLAGS = ["-O2", "-ffreestanding", "-fno-builtin", "-fno-tree-loop-distribute-patterns",
+                "-fno-strict-aliasing", "-fno-stack-protector"]
+GCC_STATIC_LINK = ["-static", "-nostdlib", "-no-pie", "-Wl,--build-id=none", "-Wl,-z,noexecstack"]
+
+
+def nm(*args):
+    return subprocess.check_output(["nm", *args], text=True)
+
+
+def undefined_names(obj):
+    """Symbols an object (or ELF) leaves undefined: the last column of `nm -u`."""
+    return {line.split()[-1] for line in nm("-u", obj).splitlines() if line.strip()}
+
+
+def defined(obj):
+    """Global symbols defined by an object or archive (nm types other than U, w, v)."""
+    rows = [line.split() for line in nm("-g", "--defined-only", obj).splitlines()]
+    return {row[2] for row in rows if len(row) == 3}
+
+
+def static_link(cc, root, out, kind, program, libcompcert):
+    harness = root / "c/harness"
+    runtime = []
+    for name, digest in RUNTIME.items():
+        src = harness / name
+        if hashlib.sha256(src.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"{src} differs from track 1 G1's")
+        obj = out / ("rt_" + name.replace(".", "_") + ".o")
+        subprocess.run([cc, *GCC_RT_FLAGS, "-I", harness, "-c", src, "-o", obj], check=True)
+        runtime.append(obj)
+    elf = out / f"{kind}-hybrid"
+    linkmap = out / f"{kind}-static.map"
+    subprocess.run([cc, *GCC_STATIC_LINK, "-Wl,-Map=" + str(linkmap), "-o", elf, *program, *runtime,
+                    libcompcert], check=True)
+    # The libcompcert.a members the linker took, from the map's "Archive member included" lines.
+    members = sorted(set(re.findall(r"(?m)^\S*libcompcert\.a\(([^)]+)\)", linkmap.read_text())))
+    member_objs = []
+    if members:
+        extract = out / f"{kind}-libcompcert"
+        extract.mkdir(exist_ok=True)
+        subprocess.run(["ar", "x", libcompcert.resolve(), *members], cwd=extract, check=True)
+        member_objs = [extract / m for m in members]
+    undefined = sorted(undefined_names(elf))
+    if undefined:
+        raise ValueError(f"{elf}: undefined symbols {undefined}")
+    segments = subprocess.check_output(["readelf", "-lW", elf], text=True)
+    bad = [seg for seg in ("INTERP", "TLS", "DYNAMIC") if re.search(rf"(?m)^\s*{seg}\s", segments)]
+    if bad:
+        raise ValueError(f"{elf}: segments {bad}")
+    runtime_defined = set().union(*map(defined, runtime))
+    linked = [*program, *member_objs]
+    linked_defined = set().union(*map(defined, linked))
+    if runtime_defined & linked_defined:
+        raise ValueError(f"runtime and program both define {sorted(runtime_defined & linked_defined)}")
+    needs = set().union(*map(undefined_names, linked)) - linked_defined
+    if not needs <= runtime_defined:
+        raise ValueError(f"the runtime does not define {sorted(needs - runtime_defined)}")
+    receipt = {"runtime": {name: RUNTIME[name] for name in RUNTIME},
+               "runtime_objects": {o.name: hashlib.sha256(o.read_bytes()).hexdigest() for o in runtime},
+               "flags": GCC_RT_FLAGS, "link": GCC_STATIC_LINK, "libcompcert_members": members,
+               "runtime_defined": sorted(runtime_defined), "needs": sorted(needs), "undefined": undefined,
+               "elf": hashlib.sha256(elf.read_bytes()).hexdigest()}
+    (out / f"{kind}-static.json").write_text(json.dumps(receipt, indent=1) + "\n")
+    print(f"{elf}: static, no undefined symbols; runtime provides {' '.join(sorted(needs))}")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,11 @@ python3 "$here/link.py" "$c4l" "$compcert" "$out/original" "$out/external"
 python3 "$here/link.py" "$c4l" "$compcert" "$out/sparse-original" "$out/sparse-external" sparse
 sparse_elf="$out/sparse-external/sparse-hybrid"
 elf="$out/external/dense-hybrid"
+# Static and freestanding (track 1 G1's guards; link.py also checks the runtime's symbols).
+for bin in "$elf" "$sparse_elf"; do
+    [[ -z $(nm -u "$bin") ]] || { echo "$bin: undefined symbols" >&2; exit 1; }
+    if readelf -lW "$bin" | grep -Eq '^\s*(INTERP|TLS|DYNAMIC)\s'; then echo "$bin: dynamic segment" >&2; exit 1; fi
+done
 pilot="$root/experiments/kraken"
 pin=7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21
 # HYBRID_WORK keeps the module build directory for incremental proof work.
@@ -58,7 +63,14 @@ cp lean-toolchain "$work/core/"
 mkdir "$work/modules"
 python3 "$here/extract.py" "$elf" > "$work/modules/Decode.lean"
 python3 "$here/extract.py" "$sparse_elf" sparseLeafProgram > "$work/modules/SparseDecode.lean"
+# Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
+# to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
+# checked only with HYBRID_ROUTE_A=1. Its scripts (zero.py's malloc@plt, ...) assume the
+# dynamically linked ELF of check28 and earlier; the ELFs are static since check29a.
+route_a=${HYBRID_ROUTE_A:-0}
+if [[ $route_a = 1 ]]; then
 python3 "$here/zero.py" "$elf" > "$work/modules/ZeroDecode.lean"
+fi
 python3 "$here/extract.py" "$elf" cellsProgram refine_cells > "$work/modules/CellsDecode.lean"
 # refine_trivial's labels are T..., so that they differ from refine_cells' L... in rcProgram.
 python3 "$here/extract.py" "$elf" trivProgram refine_trivial T > "$work/modules/TrivDecode.lean"
@@ -74,10 +86,12 @@ python3 "$here/extract.py" "$sparse_elf" bsProgram bestcell_sg_core > "$work/mod
     lake env bash -eu -c '
         cd "$1"
         export LEAN_PATH="$PWD:$LEAN_PATH"
+        if [ -e ZeroDecode.lean ]; then  # route (a) only
         lean -o ZeroDecode.olean ZeroDecode.lean
         echo "import ZeroDecode
 #eval IO.println (reprStr zeroProgram)" | lean --stdin > zero.ast
         { echo "import ZeroDecode"; echo "example : zeroProgram ="; cat zero.ast; echo ":= rfl"; } | lean --stdin
+        fi
         lean -o Decode.olean Decode.lean
         echo "import Decode
 #eval IO.println (reprStr leafProgram)" | lean --stdin > ast
@@ -241,10 +255,7 @@ for mod in "${rc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # SgImage). BsBridge instantiates Abi.external_bridge with it.
 bs_modules=(BsModel BsNative BsState BsStep BsSpec BsSpecProof BsBlocksA BsBlocksB BsLoops BsHits BsCount BsCell BsCellLoop BsAsm BsRealize BsBridge)
 for mod in "${bs_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
-# Route (a), the shelved native-main simulation (see ARCHITECTURE.md), is keyed
-# to one linked ELF's addresses. The end-to-end theorems do not use it, so it is
-# checked only with HYBRID_ROUTE_A=1.
-route_a=${HYBRID_ROUTE_A:-0}
+# Route (a) (see above), only with HYBRID_ROUTE_A=1.
 if [[ $route_a = 1 ]]; then
 python3 "$here/zero.py" "$elf" --ast "$work/modules/zero.ast" > "$work/modules/LinkedZero.lean"
 cp "$here"/{PcStdioRead,PcMainNative,PcMainSource,PcMainInput,SmallGlobal,MainFrame,PcReturnAddress,PcReturnSite,NativeGlobals,NativeStores,NativeFrame,PrologueSites,FrameImage,Dispatch,EntryPoint,Epilogue,RegisterMoves,FrameRegisters,ZeroFill,ZeroAlloc,WordSlots,Spills,PcAlignment,PcErasure,PcErasedDomain,PcScalar,PcScalarArithmetic,PcScalarRegisters,PcScalarDispatch,PcScalarRules,PcScalarBlock,PcScalarCoupled,PcScalarMemory,PcScalarAbstract,PcScalarNativeExit,PcScalarTargetExit,PcScalarFrame,PcScalarWhole}.lean "$work/modules/"
@@ -471,16 +482,24 @@ if [[ $route_a = 1 ]]; then
     cp "$work/modules"/{NativeSetup,Sites,LinkedPrologues,LinkedEpilogues,LinkedDataImage,LinkedGlobals,LinkedZero,LinkedPc,PcScalarImage,PcReturnImage,PcMainBytes,PcStdioImage}.lean "$work/modules"/LinkedDataVars*.lean "$out/"
 fi
 python3 "$here/replay.py" "$out/original/dense" "$elf" --sparse "$out/sparse-original/sparse" "$sparse_elf"
-# The sparse hybrid must reproduce every sparse fixture byte for byte.
+# Both hybrids must reproduce every fixture byte for byte, exit 0 and write nothing to stderr.
+fixture_tmp="$out/fixtures-tmp"; rm -rf "$fixture_tmp"; mkdir -p "$fixture_tmp"
 for g in "$root"/tests/fixtures/*.json; do
     name=$(basename "$g" .json)
-    python3 "$root/scripts/graph_input.py" --sparse "$g" | "$sparse_elf" | cmp -s - "$root/tests/fixtures/$name.sparse.out" ||
-        { echo "sparse hybrid FAIL $name" >&2; exit 1; }
+    for kind in dense sparse; do
+        if [[ $kind = dense ]]; then bin=$elf; rec=$name.out; else bin=$sparse_elf; rec=$name.sparse.out; fi
+        status=0
+        python3 "$root/scripts/graph_input.py" --$kind "$g" > "$fixture_tmp/in"
+        "$bin" < "$fixture_tmp/in" > "$fixture_tmp/out" 2> "$fixture_tmp/err" || status=$?
+        { [[ $status = 0 && ! -s $fixture_tmp/err ]] && cmp -s "$fixture_tmp/out" "$root/tests/fixtures/$rec"; } ||
+            { echo "$kind hybrid FAIL $name (exit $status)" >&2; exit 1; }
+    done
 done
-echo "sparse hybrid: all fixtures match"
+rm -rf "$fixture_tmp"
+echo "dense and sparse hybrids: all $(ls "$root"/tests/fixtures/*.json | wc -l) fixtures match (exit 0, empty stderr)"
 # Repository-wide trust check over every constant of the hybrid modules.
 "$root/scripts/check_trust.sh" --hybrid "$work"
-hashed=(original/dense external/dense-hybrid external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean TrivPrograms.lean RcPrograms.lean BcPrograms.lean IaPrograms.lean SparsePrograms.lean SgPrograms.lean BsPrograms.lean)
+hashed=(original/dense external/dense-hybrid external/dense-static.json sparse-external/sparse-static.json external/asm.json original/asm.json sparse-original/sparse sparse-external/sparse-hybrid sparse-external/asm.json sparse-original/asm.json Programs.lean CellsPrograms.lean TrivPrograms.lean RcPrograms.lean BcPrograms.lean IaPrograms.lean SparsePrograms.lean SgPrograms.lean BsPrograms.lean)
 if [[ $route_a = 1 ]]; then
     hashed+=(NativeSetup.lean Sites.lean LinkedPrologues.lean LinkedEpilogues.lean LinkedDataImage.lean LinkedGlobals.lean LinkedZero.lean LinkedPc.lean PcScalarImage.lean PcReturnImage.lean PcMainBytes.lean PcStdioImage.lean pc.json)
     for f in "$out"/LinkedDataVars*.lean; do hashed+=("$(basename "$f")"); done
