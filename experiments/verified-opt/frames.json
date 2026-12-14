@@ -9055,12 +9055,12 @@
     "sparse": "track 1 G1 c4cc123e… (gcc runtime, static; opt/track1-g1 @ 38e4a8fd)"
    },
    "theorem": {
-    "dense": "track 1: densenauty_source_* (gcc trusted); track 2: densenauty_track2; track 3: dense_elf_correct",
+    "dense": "track 1: densenauty_source_* (gcc trusted); track 2: densenauty_track2; track 3/4: dense_elf_correct",
     "sparse": "track 1: sparsenauty_source_* (gcc trusted); track 2/3/4: sparse ELF theorems"
    },
    "audit": {
-    "dense": "track 3 iter 7: 39183 constants [propext, Classical.choice, Quot.sound]; G1 coordinator-verified",
-    "sparse": "track 1 G1 coordinator-verified; track 3 s2 68300 constants; [propext, Classical.choice, Quot.sound]"
+    "dense": "track 3 iter 7: 39183 constants; track 1 G1: guard EXIT 0, Lean as p2h (36436); [propext, Classical.choice, Quot.sound]",
+    "sparse": "track 1 G1: guard EXIT 0, Lean as p2h (36436); track 3 s2 68300; [propext, Classical.choice, Quot.sound]"
    },
    "guard": {
     "note": "frame 41 entrant provenance: entrants-frame41.json build strings; frame 40 entrants as in frame 40",
@@ -9089,7 +9089,11 @@
      "link": "static freestanding (start.S, nv_rt.c; c709b863), like track 4",
      "gcc_flags": "-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off, shim -O2 (guard-g1/receipt.json)",
      "verified": "by the coordinator; sha256 of source and copy checked by the bench agent",
-     "measured_copy": ".lake/verified-opt/track1-g1/{dense,sparse}"
+     "measured_copy": ".lake/verified-opt/track1-g1/{dense,sparse}",
+     "built_at": "c709b863 (runtime and guard); branch head 38e4a8fd",
+     "guard_log": "opt-track1-tly .lake/g1/guard-g1.log, ends EXIT 0 (line 36)",
+     "receipt": "opt-track1-tly .lake/guard-g1/receipt.json sha256 6fdf7818bae2f306ed18fe90dba37e1e826d5c7ca4b7768d2a615decd82a2116",
+     "trust_check": "none of its own (Lean side unchanged from p2h); p2h's opt-track1-tly .lake/l6/trustB.log line 70991 'trust check passed: 36436 constants, axioms [propext, Quot.sound, Classical.choice]', line 70993 EXIT 0"
     },
     "track3_iter7": {
      "branch": "opt/track3",
@@ -9110,7 +9114,11 @@
      "sorry_warning": "line 7: Kraken's Examples/IncrementDMA.lean sorry warning, outside the theorem's closure (as before)",
      "measured_copy": "copied from opt-track3 .lake/verified-opt/track3/frames/a105feec/dense into .lake/verified-opt/track3-iter7/dense; hash checked"
     },
-    "cycles": "user-mode cycles (ucount, min of 3, CPU 85, load 120-126): .lake/verified-opt/counters/frame41-*-cycles.json, copied to runs/frame41-*/cycles.json"
+    "cycles": "user-mode cycles (ucount, min of 3, CPU 85, load 120-126): .lake/verified-opt/counters/frame41-*-cycles.json, copied to runs/frame41-*/cycles.json",
+    "track4_dense": {
+     "status": "proved end to end (coordinator, after frame 41)",
+     "evidence": "Track4.Final.dense_elf_correct: [propext, Classical.choice, Quot.sound] (~/track3-scratch/logs/check_trust7.log line 125967)"
+    }
    },
    "track4_entrant": "track4-gcc-generic",
    "curves": [
@@ -9208,20 +9216,9 @@
     },
     {
      "entrant": "track4-gcc-generic",
-     "label": "Track 4: gcc, nauty configure --enable-generic",
-     "proved": false,
-     "variants": [
-      "dense"
-     ]
-    },
-    {
-     "entrant": "track4-gcc-generic",
      "label": "Track 4: gcc, nauty configure --enable-generic (proved)",
      "proved": true,
-     "color": "#8c8c8c",
-     "variants": [
-      "sparse"
-     ]
+     "color": "#8c8c8c"
     },
     {
      "entrant": "hexgraphiso",

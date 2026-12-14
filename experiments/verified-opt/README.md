@@ -1190,10 +1190,12 @@ In the figure, its curve lies under track 4's.
 
 **Run under load.** The coordinator asked for a quiet 14-round re-run of frame 40 (load below 80 for dense, below 60 for sparse). The load average dipped to 74 at 12:21 UTC and a first dense attempt started then, but the load went back to 110–230 within minutes and stayed above 100 for the next hour. Under the fallback, both sides were run at twice the usual rounds, and user-mode cycles were recorded as well. Compare entrants only within this frame. Rounds must be a multiple of the entrant count, so the base was 18 dense (9 entrants) and 16 sparse (8 entrants), not 14; the runs used 36 and 32.
 
+**Track 4 is proved on both sides.** Dense track 4 is now proved end to end: `Track4.Final.dense_elf_correct: [propext, Classical.choice, Quot.sound]` (`~/track3-scratch/logs/check_trust7.log` line 125967). From this frame its curve is drawn as proved, not "proof pending". Sparse track 4 has been proved since frame 38.
+
 **Track 1 link change.** Track 1's primary entrant is now **G1** (branch opt/track1-g1 38e4a8fd): the same gcc-runtime C and flags as p2h/unr (`-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off`, shim `-O2`), but linked **static and freestanding, like track 4** (`start.S`, `nv_rt.c`, c709b863). The dynamically linked p2h (dense) and unr (sparse) stay as lighter secondary curves. The trust ruling is unchanged from frame 40: the C is proved via CompCert4Lean's C semantics, and gcc is trusted at runtime.
 
 **Entrants.** The provenance is in `entrants-frame41.json`. These are frame 40's entrants plus:
-- **Track 1 G1:** dense `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2`, sparse `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1`, from opt-track1-tly `.lake/guard-g1/static/`. The coordinator verified them, and the bench agent checked the hashes of the source and the copy (`.lake/verified-opt/track1-g1/`).
+- **Track 1 G1:** dense `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2`, sparse `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1`, from opt-track1-tly `.lake/guard-g1/static/`. They were built at c709b863 (runtime and guard; branch head 38e4a8fd). The guard log is opt-track1-tly `.lake/g1/guard-g1.log`, which ends EXIT 0 (line 36), and the receipt is `.lake/guard-g1/receipt.json` (`6fdf7818…`). G1 has no trust check of its own because its Lean side is unchanged from p2h; p2h's `.lake/l6/trustB.log` reads "trust check passed: 36436 constants, axioms [propext, Quot.sound, Classical.choice]" (line 70991), EXIT 0 (line 70993). The coordinator verified the ELFs, and the bench agent checked the hashes of the source and the copy (`.lake/verified-opt/track1-g1/`).
 - **Track 3 dense iteration 7:** `a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5`, opt/track3 43f0ec5b. In `t3_refine`, the count loop keeps only bmin/bmax (cmov), in separate pair and window loops. The bucket is zeroed and tallied only for a cell that splits; `seg_ncCount` is re-proved. Of the receipt's sources, only `t3.s` changed (`2ec324b6…` to `be05fd76…`). `Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]`, "trust check passed: 39183 constants", denseElf, receipt and built ELF all `a105feec…`, EXIT 0 (`~/track3-scratch/logs/check_trust7.log` lines 125966, 125975–125981; line 7 has the usual Kraken `IncrementDMA.lean` sorry warning, outside the theorem's closure). The copy is from opt-track3 `.lake/verified-opt/track3/frames/a105feec/dense`.
 
 **Runs.** [runs/frame41-dense](runs/frame41-dense) has 9 entrants and 36 rounds; [runs/frame41-sparse](runs/frame41-sparse) has 8 entrants and 32 rounds. [runs/frame41-dense-first](runs/frame41-dense-first) is the 18-round first attempt. Every output matched the expected output. The cycle columns are user-mode cycles from `ucount`, the minimum of 3 runs on CPU 85 at a load average of 120–126 (`runs/frame41-*/cycles.json`).
@@ -1208,7 +1210,7 @@ In the figure, its curve lies under track 4's.
 | interim gcc build, static link | 7.45 s | 1.587×, 2.030× | 1.653×, 2.079× | 1.148×, 1.113× |
 | track 1 (gcc runtime) G0 | 7.75 s | 1.450×, 1.951× | 1.553×, 2.018× | 1.048×, 1.070× |
 | track 1 (CompCert) blk | 8.30 s | 1.383×, 1.824× | 1.470×, 1.883× | 1 |
-| track 4 | 15.13 s | 1 | 1 | — |
+| track 4 (proved) | 15.13 s | 1 | 1 | — |
 
 | Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) | Wall vs track 1 CompCert blk |
 |---|---:|---:|---:|---:|
@@ -1359,7 +1361,7 @@ The gaps, by kind:
 
 - [cactus.py](cactus.py) renders one frame and variant. The x-axis is instances solved; the y-axis is the per-instance median wall time on a log scale. The caption names the artifact and theorem, plus each curve's solved count, paired geometric-mean speedup and total-time ratio against track 4.
 - [animate.py](animate.py) renders every frame of [frames.json](frames.json) to a PNG per variant, then assembles `<variant>.gif` and `<variant>.mp4`. The MP4 uses the ffmpeg shipped in `imageio-ffmpeg`.
-- Track 4 is grey and labelled "proof pending". HexGraphIso is dashed.
+- Track 4 is grey. Until frame 40 the dense track 4 curve is labelled "proof pending" (sparse is proved from frame 38); from frame 41 both sides are drawn as proved. HexGraphIso is dashed.
 - A frame's optional `plot_note` is printed as the first caption line. Frame 15 uses it to flag the change of trusted I/O.
 - Committed outputs are in [figures/](figures).
 

@@ -79,7 +79,7 @@ Deep-copy the last frame in Python and edit the copy. Write the file with `json.
 - `curves`: a list of `{entrant, label, proved, color, variants, versus, versus2, runs}`.
   - `versus`/`versus2` add an extra ratio to the caption.
   - `runs` overrides the run for that curve; HexGraphIso still points at `runs/frame0-*`.
-  - Colours: track 1 `#257de0`, track 1 extra or intermediate `#9ec5f0`, track 2 `#00b894`, track 3 `#8e5bd6`, HexGraphIso `#f47230` (dashed, `reference: true`). Track 4 is grey and labelled "proof pending".
+  - Colours: track 1 `#257de0`, track 1 extra or intermediate `#9ec5f0`, track 2 `#00b894`, track 3 `#8e5bd6`, HexGraphIso `#f47230` (dashed, `reference: true`). Track 4 is grey; it is proved on both sides from frame 41.
   - Every curve's `entrant` and `versus` entrant must exist in that frame's run.
 - `plot_note`: optional. It is printed as the first caption line and states anything that makes this frame not comparable with earlier ones: a trusted-I/O change, a trusted-base change, alignment, a widened theorem.
 - `regression`: when the new artifact is slower than its predecessor, record `{variant: {vs, geomean, total_ratio, cause}}`. Frames keep regressions.
@@ -211,7 +211,8 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Runs:** `runs/frame41-dense` (9 entrants, 36 rounds), `runs/frame41-dense-first` (18 rounds, agrees to within 0.007), `runs/frame41-sparse` (8 entrants, 32 rounds), plus `cycles.json` in each (ucount, min of 3, CPU 85). The host stayed above 100 except for a brief dip to 74, so the 2× fallback applied. With 9 and 8 entrants the base round counts are 18 and 16, not 14.
 - **Standings (wall vs track 4, geomean / total):** dense: iter 7 2.204× / 2.846×, iter 6 2.105× / 2.718×, G1 1.991× / 2.649×, check27 1.956× / 2.663×, p2h 1.878× / 2.618×. Sparse: G1 1.145× / 1.294×, s2 1.142× / 1.255×, unr 1.007× / 1.250×, check27a 0.993× / 1.191×.
 - **Wait-loop note:** at load 600 a shell `while … awk …` load wait logged only a few lines in 10 minutes because process spawning stalled. A Python loop that reads `/proc/loadavg` (`.lake/verified-opt/wait-frame41-load2.log`) is more reliable.
-- **Track 4 dense?** `check_trust7.log` line 125967 prints `Track4.Final.dense_elf_correct: [propext, Classical.choice, Quot.sound]`. Track 4 dense is still drawn as "proof pending" until the coordinator says otherwise.
+- **Track 4 dense proved:** the coordinator confirmed it (`check_trust7.log` line 125967, `Track4.Final.dense_elf_correct`). From frame 41, frames.json has a single track 4 curve with `proved: true` and colour `#8c8c8c` on both sides. Earlier frames keep "proof pending" for dense.
+- **G1 provenance:** built at c709b863, branch head 38e4a8fd; guard log opt-track1-tly `.lake/g1/guard-g1.log` (EXIT 0), receipt `.lake/guard-g1/receipt.json`. G1 has no trust check of its own because its Lean side is p2h's (`.lake/l6/trustB.log`, 36436 constants, EXIT 0).
 - **Expected next:** check28 from track 2 and further G1-based track 1 builds.
 
 ## Practical notes (frames 24–36)
@@ -224,6 +225,6 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **PID slip (frame 31):** I repeated the frame-22 mistake once, writing `quiet_cpu.py && nohup bench.py … &`. I found bench.py's PID with `ps -eo pid,ppid,args | grep '[b]ench.py …'`, which showed PPID 1 and no other copy. Keep the two commands separate.
 - **Load waits:** in frames 35–36 the load average reached about 430, and waiting for it to fall below 80 took about 30 minutes. Run the wait loop in the background with a `rc=` line, and poll it with short foreground waits that print only the last line.
 - **No bc:** `bc` is not installed. Compare load averages with `awk` or Python, or the wait loop never breaks (frame 37's first load wait ran to its timeout).
-- **Track 4 sparse proved (frame 38):** in frames.json the track 4 curve is split per variant; the sparse copy has `proved: true` and colour `#8c8c8c`. Dense track 4 is still proof pending.
+- **Track 4 sparse proved (frame 38):** in frames.json the track 4 curve is split per variant; the sparse copy has `proved: true` and colour `#8c8c8c`. Dense track 4 was proof pending until frame 41.
 - **Sparse load (frame 38):** at load 76–78 the sparse run was about 10% slow and its ratios against track 4 were about 2% low. Below 60 it reproduced frame 35. For sparse, wait for a load below 60.
 - **Context (frame 36 handoff):** the frame-36 agent stopped at about 225k tokens, as asked. The next agent should start fresh from this note. Expected next is track 3 iteration 6 (CT3) as frame 37, dense, against iter 5, check25 and track 4. The frame-37 entrants file has not been written.
