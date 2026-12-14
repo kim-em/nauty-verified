@@ -517,7 +517,9 @@ theorem sg_realize {exe : Executable} (native : SgAsm.SgNative exe) (place : blo
       · simp [RefineSg.encode, arr_length, hPn]
       · simp [RefineSg.encode, arr_length, hP1]
       · simp [RefineSg.encode, arr_length, hP2]
-      · simp [RefineSg.encode, arr_length, sBytes_length]
+      · have := il 12 (by simp) (by simp)
+        simp at this
+        simp [RefineSg.encode, arr_length, sBytes_length, this]
     have readOnly : ∀ k (hk : k < locs.length), locs[k].writes = false →
         (outsN.map (·.map RefineSg.natByte))[k]? = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12][k]? := by
       subst hL hout
