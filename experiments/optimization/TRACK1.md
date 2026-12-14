@@ -2862,7 +2862,6 @@ and the receipt lists every symbol involved.
 
 > ### The static gcc ELFs (track 1, G1)
 >
->
 > These static ELFs are track 1's primary build. The dynamic ones are still built and
 > checked.
 >
