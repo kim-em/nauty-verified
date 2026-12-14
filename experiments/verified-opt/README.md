@@ -1145,7 +1145,7 @@ In the figure, its curve lies under track 4's.
 
 **Run under load.** The load average stayed above 80 from about 05:00 to 11:00 UTC, peaking at about 500. Under the coordinator's fallback, I ran both sides at 11:00 on the quietest CPU with 28 rounds, twice the usual. Compare entrants only within this frame. I also recorded user-mode cycles, which the load affects much less.
 
-**Trust change for track 1.** By the user's ruling, track 1's C is proved via CompCert4Lean's C semantics, with the refinement and Lean proofs (`Statement.*_source_*`), and **gcc is trusted at runtime**. Track 1's entrant is therefore its gcc build, drawn solid in track 1's colour. The CompCert-compiled blk stays as a lighter secondary curve. The gcc flags belong to the track 1 lead: `-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off` (G0 has no `-funroll-loops`), with the shim at `-O2` and the link `-no-pie`. Note that track 1's gcc builds and blk are dynamically linked against glibc, while track 4, track 3 and track 2 are static.
+**Trust change for track 1.** By the user's ruling, track 1's C is proved via CompCert4Lean's C semantics, with the refinement and Lean proofs (`Statement.*_source_*`), and **gcc is trusted at runtime**. Track 1's entrant is therefore its gcc build, drawn solid in track 1's colour. The CompCert-compiled blk stays as a lighter secondary curve. The gcc flags belong to the track 1 lead: `-O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off` (G0 has no `-funroll-loops`), with the shim at `-O2` and the link `-no-pie`. Note that track 1's gcc builds and blk are dynamically linked against glibc, as are track 2's ELFs up to check28 (corrected in frame 43; this line first said track 2 was static). Track 4 and track 3 are static.
 
 **Entrants.** The full provenance is in `entrants-frame40.json` and in BENCH-HANDOFF.md, "Frame 40". Every ELF's hash was checked against what the coordinator gave.
 - **Track 1:**
@@ -1277,6 +1277,54 @@ The coordinator verified both artifacts. The bench agent checked the hashes of t
 **Host load.**
 - **Dense:** CPU 40 was 8% busy before and 64% after, and the load average went from 76 to 98. Track 4's total was 14.28 s, against about 13.96 s when quiet. The carried-over ratios against frame 41 (36 rounds, under load): p2h 1.890× (1.878×), check27 1.969× (1.956×), iter 7 2.211× (2.204×), G1 1.997× (1.991×), blk 1.388× (1.383×).
 - **Sparse:** CPU 92 was 6% busy before and 7% after, and the load average went from 145 to 112. Track 4's total was 2.93 s, against about 2.79 s when quiet. Carried over: G1 1.146× (1.145× in frame 41), s2 1.145× (1.142×), unr 1.011× (1.007×), check27a 0.995× (0.993×), blk 0.886× (0.884×).
+
+### Frame 43 (dense and sparse): track 2 check29a, static link
+
+**Both sides ran at 14 rounds, near quiet.** Track 4's totals were 13.95 s dense and 2.80 s sparse, which is quiet-host level. Neither side needed the under-load fallback.
+
+**Track 2 link change.** Check29a is check28's dense objects and check27a's sparse objects, relinked **static and freestanding on track 1's G1 runtime** (E4 in track 2's TRUST.md: `start.S`, `nv_rt.c`, `nv_sys.h` in place of glibc and `io_stdio.c`). Tracks 1 (G1), 2, 3 and 4 are now all static. **Correction:** track 2's ELFs up to check28 were dynamically linked over glibc. Frame 40's section said track 2 was static, and that line is now corrected.
+
+**Entrants.** The provenance is in `entrants-frame43.json`. Check27 (dense) and track 3 sparse iteration 2 were dropped, leaving 7 per side. Check28 and check27a stay as lighter secondary curves. Track 3 sparse iteration 4 was not yet verified when the sparse run started, so it is not here.
+- **Track 2 check29a:**
+  - dense `34daf98b20a8d32116a551491f2b1eae23c1a228620264d63029a2d8d7a6e8b9`;
+  - sparse `124df8584c4819f8ea94f6ebea6cf54df6e3a1860dba2167a1422583c47a5e02`;
+  - commit 15510c9e, with TRUST.md, SHA256SUMS (listing both hashes) and the E6 negative test on the static ELF at opt/track2 314a9da2;
+  - opt-track2 `.lake/t2-check29a.log`:
+    - line 341382: `NautyVerified.Hybrid.densenauty_track2: [propext, Classical.choice, Quot.sound]`;
+    - line 341388: `NautyVerified.Hybrid.Sparse.sparsenauty_track2: [propext, Classical.choice, Quot.sound]`;
+    - line 341393: "trust check passed: 981622 constants";
+    - line 341415: EXIT 0.
+
+  The coordinator verified it, and the bench agent checked the hashes of the source and the copy.
+
+**Runs.** [runs/frame43-dense](runs/frame43-dense) and [runs/frame43-sparse](runs/frame43-sparse) each have 7 entrants and 14 rounds. Every output matched the expected output.
+
+| Dense entrant | Total | vs track 4 (geomean, total) |
+|---|---:|---:|
+| track 3 iter 7 | 4.87 s | 2.214×, 2.862× |
+| **track 2 check29a, static** | 4.95 s | **2.139×, 2.819×** |
+| track 2 check28, dynamic | 5.03 s | 2.013×, 2.772× |
+| track 1 (gcc runtime) G1, static | 5.21 s | 2.003×, 2.676× |
+| track 1 (gcc runtime) p2h, dynamic | 5.27 s | 1.896×, 2.645× |
+| track 1 (CompCert) blk | 7.59 s | 1.391×, 1.838× |
+| track 4 (proved) | 13.95 s | 1 |
+
+| Sparse entrant | Total | vs track 4 (geomean, total) |
+|---|---:|---:|
+| track 3 sparse iter 3 | 2.16 s | 1.168×, 1.299× |
+| track 1 (gcc runtime) G1, static | 2.16 s | 1.148×, 1.299× |
+| **track 2 check29a, static** | 2.27 s | **1.133×, 1.236×** |
+| track 1 (gcc runtime) unr, dynamic | 2.23 s | 1.020×, 1.258× |
+| track 2 check27a, dynamic | 2.34 s | 1.002×, 1.198× |
+| track 1 (CompCert) blk | 2.71 s | 0.891×, 1.032× |
+| track 4 (proved) | 2.80 s | 1 |
+
+- **Static link:** check29a against the same objects linked dynamically is 1.062× by geomean and 1.017× by total on dense, and 1.130× and 1.032× on sparse. These match track 1's static-link gain (G1 against p2h 1.057×, 1.013× in frame 42; against unr 1.133×, 1.031×). The gain is largest on short instances.
+- **Standings:** dense: track 3 iteration 7 still leads, and check29a is 0.966×, 0.985× against it. Check29a now leads G1 by 1.068× and 1.054×. Sparse: iteration 3 and G1 lead, and check29a is 0.970×, 0.952× against s3 and 0.987×, 0.951× against G1.
+
+**Host load.**
+- **Dense:** CPU 38 was 3% busy before and 46% after, and the load average went from 76 to 99. Carried over against frame 42: iter 7 2.214× (2.211×), G1 2.003× (1.997×), p2h 1.896× (1.890×), check28 2.013× (2.007×), blk 1.391× (1.388×).
+- **Sparse:** the load wait reached 56 and the run started at 62. CPU 78 was 4% busy before and 3% after, and the load average went from 62 to 104. Carried over against frame 42 (28 rounds, under load): s3 1.168× (1.167×), G1 1.148× (1.146×), unr 1.020× (1.011×), check27a 1.002× (0.995×), blk 0.891× (0.886×).
 
 ### Corpus: 149 instances, the same graphs for dense and sparse
 

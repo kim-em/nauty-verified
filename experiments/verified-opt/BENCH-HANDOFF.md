@@ -1,6 +1,6 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–42 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–43 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -204,6 +204,15 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Link mode:** G0, unr, p2h and the CompCert blk are dynamically linked against glibc (`-no-pie`, shim at -O2). Track 4 and the interim builds are `-static -nostdlib`. Comparing G0 or unr with the interim build shows the link and flag effects.
 - **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
 - **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
+
+## Frame 43 (done): track 2 check29a, static on both sides
+
+- **New entrant:** `track2-check29a` (dense `.lake/verified-opt/track2-check29a/external/dense-hybrid` 34daf98b…, sparse `…/sparse-external/sparse-hybrid` 124df858…; 15510c9e, TRUST and SHA256SUMS at opt/track2 314a9da2; t2-check29a.log 341382/341388/341393/341415). These are check28's and check27a's objects relinked static on G1's runtime. Check28 and check27a stay as lighter "dynamic" curves.
+- **Link modes:** tracks 1 (G1), 2 (check29a), 3 and 4 are static. Track 2 was dynamic through check28, which frame 40's README had wrong (now corrected).
+- **Lineup (7 per side, 14 rounds):** dense: track 4, blk, G1, p2h, iter 7, check28, check29a. Sparse: track 4, blk, G1, unr, s3, check27a, check29a.
+- **Runs:** `runs/frame43-dense` (load 76–99, track 4 13.95 s) and `runs/frame43-sparse` (load 62–104, track 4 2.80 s), both 14 rounds and near quiet, with no cycles record.
+- **Standings (geomean / total vs track 4):** dense: iter 7 2.214× / 2.862×, check29a 2.139× / 2.819×, G1 2.003× / 2.676×. Sparse: s3 1.168× / 1.299×, G1 1.148× / 1.299×, check29a 1.133× / 1.236×.
+- **Expected next:** track 3 sparse iteration 4 (pair it against s3, G1 and check29a).
 
 ## Frame 42 (done): track 2 check28 (dense) and track 3 sparse iteration 3
 
