@@ -1,5 +1,36 @@
 # Track 2 lead handoff
 
+## State (sixth lead): route B, asm `refine_core` (check28), in progress
+
+- **Gate passed** (A1): v2, the call form (`addq $8,%rsp; call refine_X; subq $8,%rsp`), is 1.035 / 1.024
+  cycles (total / geomean) vs check27 dense; frozen as `asm/refine_core.S` at dfb5415c (bytes = ELF
+  `.lake/t2-cl/A1/v2/elf`, sha 9d4435df…). Abi.lean unchanged (SlotApart covers the slot). Zeroing the
+  footprint's work arrays in C loses (0.968 / 0.994), so plain bytes at entry come by proof (WorkInts style).
+- **Coordinator rulings:** E6 change approved (extract.py label prefix and call/jmp-to-symbol labels; one
+  contiguous `rcProgram` = core ++ gap ++ cells ++ gap ++ triv with literal gap bytes checked against the ELF;
+  triv relabelled `T…`). Before check28 counts: a negative test (corrupt one gap byte, then one symbol start,
+  in ELF copies; check.sh must fail on each), recorded in TRUST.md with A4's E3/E5/E6/E7 text
+  (`.lake/t2-cl/A4/handoff.txt`).
+- **Model** (A2, worktree opt-track2-rc, branch opt/track2-rc, `Proofs/RefineCore/*`): 11 regions (g, lab, ptn,
+  nc, count, active, ws, bucket, wp, posp, scratch 328 at A+88), `onBytes (level m n : Int) ins`. Freeze pending
+  with the decode-image change (callees run on cutI/cutW images, results stored back cut). Trace check 9573
+  records, 0 mismatches at last report.
+- **Branches** (each its own worktree, none pushed):
+  - opt/track2-c28 (C/JSON/pins/snapshots/registry, offsets merged from the removed opt/track2-off, refine_core
+    Clight): handoffs `.lake/t2-cl/{A3,A3c,A3c2,A3c3}/…`; A3c4 running (Agrees frames, ghost, body, Cert).
+    genv_next dense 327; Block.refineCore 40 (after the shadow-free C). Red only at `Refine.Cells` (waits for
+    the wrapper proof `refine_satisfies_of`, which needs opt/track2-wi).
+  - opt/track2-wi (dense work-array invariant IntsOk/LongsOk, refineSpec count ints, plain-bytes lemma):
+    handoffs `.lake/t2-cl/A3w/handoff{,2}.txt`; A3w3 running (Dispatch, Search, item 6).
+  - opt/track2-rck (Kraken `Rc*.lean`, extract.py/rc_programs.py/check.sh E6 tooling; A5's rck5 merged):
+    handoffs `.lake/t2-cl/{A4,A4b,A4c,A4d}/handoff.txt`; A4e running (loop body/invariant, then model link,
+    RcSpecProof/RcAsm).
+- **Lead notes and kit:** `.lake/t2-cl/L6/notes.txt`, `L6/rules.txt` (sub-agent rules), `L6/kit` (Rc compile).
+- **Remaining after those:** merge wi into c28 (conflicts: Refine/Satisfies, TrivFoot, CellsCall), wrapper
+  proof, hybrid registry cases (SameXi.recorded_dense 5th disjunct, ExternalClight, Mixed), RcRealize +
+  `Abi.rc_bridge` (eighth conjunct), merge rck + c28 into opt/track2 (A6), check.sh/link.py/TRUST.md, check28,
+  counts.py vs check27 (3+ rounds).
+
 ## State (fifth lead)
 
 - **check27 passed** (`.lake/t2-check27.log`, artifacts `.lake/t2-check27/`, integration 70e8822c):
