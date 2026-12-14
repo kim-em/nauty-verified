@@ -5,9 +5,11 @@ import NautyVerified.Proofs.Nextelement.Leftbit
 # `POPCOUNT` and the neighbour-count loop
 
 `eval_popcount`: nauty's table `POPCOUNT(x)` (eight `bytecount` lookups)
-evaluates to `popCount` of the word. `wp_popLoop`: the loop
-`for (c1 = m; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) cnt += POPCOUNT(x);`
-adds the number of common bits of two `m`-word sets. `cardInter_words`: that
+evaluates to `popCount` of the word (used by `refine1`). `wp_clearLoop`:
+`do { x &= x - 1; ++cnt; } while (x != 0);` adds `popCount x` to `cnt` for `x ≠ 0`.
+`wp_popLoopG`: the loop
+`for (c1 = w; --c1 >= 0;) if ((x = *set1++ & *set2++) != 0) do { ... } while (x != 0);`
+adds the number of common bits of two `w`-word sets. `cardInter_words`: that
 number is `VSet.cardInter` of the sets the words represent.
 -/
 
