@@ -12,9 +12,11 @@
   in ELF copies; check.sh must fail on each), recorded in TRUST.md with A4's E3/E5/E6/E7 text
   (`.lake/t2-cl/A4/handoff.txt`).
 - **Model** (A2, worktree opt-track2-rc, branch opt/track2-rc, `Proofs/RefineCore/*`): 11 regions (g, lab, ptn,
-  nc, count, active, ws, bucket, wp, posp, scratch 328 at A+88), `onBytes (level m n : Int) ins`. Freeze pending
-  with the decode-image change (callees run on cutI/cutW images, results stored back cut). Trace check 9573
-  records, 0 mismatches at last report.
+  nc, count, active, ws, bucket 4(n+2), wp, posp 4n at bucket+4(n+2), scratch 328 at A+88),
+  `onBytes (level m n : Int) ins`. **Frozen at 8be62bf3** with the decode-image change (Cut.lean: cutI/cutW/wrap32);
+  `run_refineCore : RunHex` at 169d045a. Dom: 0 < n < 2^30, n ≤ 64m < 2^31, ptn[n-1] ≤ level, lab[i] ∈ [0,n),
+  0 ≤ numcells, numcells + n < 2^31. Trace check 0 mismatches on 9573+ records (129/201 inputs, pre-cut model);
+  re-check of the frozen model was running. Freeze forwarded to A3c4 (cherry-pick into c28) and A4e.
 - **Branches** (each its own worktree, none pushed):
   - opt/track2-c28 (C/JSON/pins/snapshots/registry, offsets merged from the removed opt/track2-off, refine_core
     Clight): handoffs `.lake/t2-cl/{A3,A3c,A3c2,A3c3}/…`; A3c4 running (Agrees frames, ghost, body, Cert).
