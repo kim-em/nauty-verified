@@ -1,5 +1,5 @@
 import NautyVerified.Proofs.Isautom.Syntax
-import NautyVerified.Proofs.Isautom.Clz
+import NautyVerified.Proofs.Isautom.Lowbit
 import NautyVerified.Proofs.Graph.Rows
 import NautyVerified.Logic.Ints
 import NautyVerified.Proofs.Nextelement.Body
