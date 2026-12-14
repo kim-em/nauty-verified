@@ -117,7 +117,7 @@ theorem tallyVals_succ {cs : List Nat} {A B o : Nat} (bv0 : Nat → val) (ho : o
     by_cases h : A ≤ v ∧ v ≤ B
     · rw [ite_eq_left h, ite_eq_left h]
       have : (cs[o]! == v) = false := by simpa using Ne.symm hv
-      simp only [List.countP_cons, List.countP_nil, this, Bool.false_eq_true, if_false,
+      simp only [List.countP_cons, List.countP_nil, this, Bool.false_eq_true, ite_false,
         Nat.add_zero]
     · rw [ite_eq_right h, ite_eq_right h]
 
@@ -346,5 +346,183 @@ theorem wp_splitNT {D : Dialect} (hD : D.Sem) {t : Common.AST.ident} (hT : NTemp
     refine hQ le' m' aw' h1 h2 h3 h4 h5 ((hu13.mono fun z hz => ?_).trans hu') (hk13.trans hk') hc'
       fun z hz => by rw [g' z hz, g3' z fun h => hz (h ▸ by simp [splitTempsG])]
     exact .inr (.inr (.inr (.inr (.inr (.inr hz)))))
+
+/-- One nonsingleton cell of the optimized `refine`: the first member's count `hd1`, the
+window's start (SimplExpr's temporaries `tA`, `tB`), the other counts `cr`, then the split
+`sp`. -/
+abbrev cellNTG (hd1 : statement → statement) (tA tB : Common.AST.ident) (cr sp : statement) :
+    statement :=
+  .Ssequence (Set.sk (.Sset dense.id.i (tv dense.id.cell1)))
+    (hd1 (.Ssequence
+      (.Ssequence
+        (.Ssequence
+          (.Ssequence
+            (.Ssequence (Set.sk (.Sset tA (.Ecast (tv dense.id.cnt) tint))) (.Sset dense.id.bmax (tv tA)))
+            (.Sset tB (.Ecast (tv tA) tint)))
+          (.Sset dense.id.bmin (tv tB)))
+        (.Sassign (ix dense.id.count (tv dense.id.i)) (tv tB)))
+      (.Ssequence cr sp)))
+
+theorem cellN_D0 : cellN = cellNTG (cntHeadP (idOf 717) (idOf 718) (idOf 719) (idOf 720))
+    (idOf 721) (idOf 722) (countRestTG (cntHeadP (idOf 724) (idOf 725) (idOf 726) (idOf 727))
+      (idOf 723)) (splitNTG D0 (idOf 728)) := rfl
+
+/-- The temporaries one cell of the optimized pass assigns. -/
+abbrev cellTempsTG (t1 : Common.AST.ident) (hts2 : List Common.AST.ident)
+    (hts1 : List Common.AST.ident) (tA tB t : Common.AST.ident) : List Common.AST.ident :=
+  cntTempsTG t1 hts2 ++ (hdTemps hts1 ++ [tA, tB]) ++ splitTempsG t
+
+/-- `refine`'s temporaries of `splitN`. -/
+abbrev splitTemps : List Common.AST.ident := splitTempsG (idOf 728)
+
+/-- `refine`'s temporaries of one cell. -/
+abbrev cellTemps : List Common.AST.ident :=
+  cellTempsTG (idOf 723) [idOf 724, idOf 725, idOf 726, idOf 727]
+    [idOf 717, idOf 718, idOf 719, idOf 720] (idOf 721) (idOf 722) (idOf 728)
+
+theorem wp_cellNT {hd1 hd2 : statement → statement} {hts1 hts2 : List Common.AST.ident}
+    {tA tB t t1 : Common.AST.ident} (hT : NTemps ([tA, tB, t, t1] ++ hts2 ++ hts1))
+    {D : Dialect} (hD : D.Sem)
+    {f : function} {Q : Post} {le : temp_env} {m : mem} {n : Nat} {L : Loc} {ctx : Ctx n}
+    {st : RefineSt n} {aw : Nat → Lib.Integers.int64} {ws : VSet n}
+    {Sp : temp_env → mem → Prop} {cell1 cell2 : Nat} {bv0 wv0 cv0 : Nat → val}
+    (hH1 : CountHead xi f hd1 hts1 L ctx ws Sp) (hH2 : CountHead xi f hd2 hts2 L ctx ws Sp)
+    (hSp : Sp le m) (hSo : SpOk Sp L (cellTempsTG t1 hts2 hts1 tA tB t)) (hMok : D.okM L.M)
+    (hf : CFrame m L ctx st.lab) (hm : Mem m L ctx st aw) (ht : Tmp le L st)
+    (hso : StOk n L.level st) (hb0 : SBound n st st cell1 cell1) (h12 : cell1 < cell2)
+    (h2n : cell2 < n)
+    (hcl1 : PTree.get dense.id.cell1 le = some (.Vint (ir cell1)))
+    (hcl2 : PTree.get dense.id.cell2 le = some (.Vint (ir cell2)))
+    (hbkt : ArrayAt m .Mint32 L.bB 0 bv0 L.capB)
+    (hwp : ArrayAt m .Mint32 L.bW 0 wv0 L.capW) (hcv0 : ArrayAt m .Mint32 L.bc L.cb cv0 n)
+    (hpos : D.pos = true → PTree.get dense.id.posp le = some (.Vptr L.bB (pospOfs n)) ∧
+      2 * n + 2 ≤ L.capB ∧ CellList.IsEnd st.ptn L.level cell1 cell2 ∧
+      bv0 (n + 2 + cell1) = .Vint (ir (cell2 : Int)))
+    (hQ : ∀ le' m' aw', Mem m' L ctx (nontrivialCell ctx L.level ws cell1 cell2 st) aw' →
+      Tmp le' L (nontrivialCell ctx L.level ws cell1 cell2 st) →
+      CellOut n L.level st (nontrivialCell ctx L.level ws cell1 cell2 st) cell1 cell2 →
+      (∃ bv, ArrayAt m' .Mint32 L.bB 0 bv L.capB ∧
+        (∀ x, (D.pos = false ∨ x < n + 2 + cell1 ∨ n + 2 + cell2 < x) → n + 2 ≤ x → bv x = bv0 x) ∧
+        (D.pos = true → ∀ c, cell1 ≤ c → c ≤ cell2 →
+          CellList.Start (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c →
+          ∃ e : Nat, bv (n + 2 + c) = .Vint (ir (e : Int)) ∧
+            CellList.IsEnd (nontrivialCell ctx L.level ws cell1 cell2 st).ptn L.level c e)) →
+      (∃ wv, ArrayAt m' .Mint32 L.bW 0 wv L.capW) →
+      Unch m m' (cellW L) → Alloc.KeepA m m' →
+      ArrayAt m' .Mint32 L.bc L.cb
+        (cntVals (countsOf ctx st.lab ws cell1 cell2) cell1 (cell2 - cell1) cv0) n →
+      (∀ z, z ∉ cellTempsTG t1 hts2 hts1 tA tB t → PTree.get z le' = PTree.get z le) →
+      Q.normal E0 empty_env le' m' ∧ Q.cont E0 empty_env le' m') :
+    Wp xi ge f (cellNTG hd1 tA tB (countRestTG hd2 t1) (splitNTG D t)) Q empty_env le m := by
+  have hok := hf.ok
+  have d := hok.wd
+  have hnl := hok.nlt
+  have hli := hf.labs cell1 (by omega)
+  simp only [cellNTG, Set.sk]
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  simp only [Exec.evalExpr, hcl1]
+  have ht1 : Tmp (PTree.set dense.id.i (.Vint (ir cell1)) le) L st := ht.set _ (by nscr)
+  refine hH1 (hSo.temps hSp fun z hz => temps_gso _ _ fun h => hz (h ▸ by simp [cellTempsTG]))
+    hf ht1 (temps_gss _ _ _) (by omega) ?_
+  intro le2 hcnt2 g2
+  have hc0 : ws.cardInter ctx.g[st.lab[cell1]!]! = (countsOf ctx st.lab ws cell1 cell2)[0]! := by
+    rw [countsOf_get ctx st.lab ws (by omega), Nat.add_zero]
+  rw [hc0] at hcnt2
+  generalize hcs : countsOf ctx st.lab ws cell1 cell2 = cs at *
+  have hlen : cs.length = cell2 + 1 - cell1 := by rw [← hcs, countsOf_length]
+  have hc0n : cs[0]! ≤ n := by rw [← hcs]; exact countsOf_le ctx st.lab ws cell1 cell2 0
+  wp_step; wp_step; wp_step; wp_step; wp_step; wp_step; wp_step
+  apply wp_set_eval
+  simp only [Exec.evalExpr, hcnt2, typeof, cop]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gso _ _ (show tA ≠ dense.id.bmax by nscr), temps_gss,
+    typeof, cop]
+  apply wp_set_eval
+  simp only [Exec.evalExpr, temps_gss]
+  have hT2 : Tmp le2 L st := ht1.of (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr)) (g2 _ (by nscr))
+  let c0 := ((cs[0]! : Nat) : Int)
+  let le3 := PTree.set dense.id.bmin (.Vint (ir c0)) (PTree.set tB (.Vint (ir c0))
+    (PTree.set dense.id.bmax (.Vint (ir c0)) (PTree.set tA (.Vint (ir c0)) le2)))
+  have ht3 : Tmp le3 L st := (((hT2.set _ (by nscr)).set _ (by nscr)).set _ (by nscr)).set _
+    (by nscr)
+  have g3 : ∀ z, z ≠ dense.id.bmin → z ≠ tB → z ≠ dense.id.bmax → z ≠ tA →
+      PTree.get z le3 = PTree.get z le2 := fun z h1 h2 h3 h4 => by
+    simp only [le3]; rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3, temps_gso _ _ h4]
+  have hi3 : PTree.get dense.id.i le3 = some (.Vint (ir cell1)) := by
+    rw [g3 _ (by nscr) (by nscr) (by nscr) (by nscr),
+      g2 _ (by nscr), temps_gss]
+  refine wp_storeV hcv0 (by omega) dense.id.count ht3.count (tv dense.id.i) cell1 (by omega) hi3 rfl
+    (tv tB) c0 (by
+      show PTree.get _ _ = _
+      simp only [le3]; rw [temps_gso _ _ (show tB ≠ dense.id.bmin by nscr), temps_gss])
+    rfl ?_
+  intro m1 hca1 hu1 hk1
+  have hf1 := hf.unch (hu1.mono fun z hz => by simp [hz])
+  have hne0 : 0 < cs.length := by omega
+  wp_step
+  have hsub : ([t1] ++ hts2).Sublist ([tA, tB, t, t1] ++ hts2 ++ hts1) :=
+    List.Sublist.trans (List.sublist_append_right [tA, tB, t] _) (List.sublist_append_left _ _)
+  have hSp3 : Sp le3 m1 := by
+    refine hSo.temps (hSo.unch hSp hu1 fun z hz => .inr (.inr (.inr (.inl hz)))) fun z hz => ?_
+    have e : ∀ y ∈ cellTempsTG t1 hts2 hts1 tA tB t, z ≠ y := fun y hy h => hz (h ▸ hy)
+    rw [g3 z (e _ (by simp)) (e _ (by simp)) (e _ (by simp)) (e _ (by simp)),
+      g2 z (fun h => hz (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ h)))),
+      temps_gso _ _ (e _ (by simp))]
+  refine wp_countRestT (hT.sublist hsub) hH2 hSp3
+    (hSo.mono fun z hz => List.mem_append_left _ (List.mem_append_left _ hz))
+    (cv0 := cv0) hf1 ht3 h12 h2n hi3
+    (by rw [g3 _ (by nscr) (by nscr) (by nscr) (by nscr),
+      g2 _ (by nscr), temps_gso _ _ (by nscr)]; exact hcl2)
+    (by rw [hcs, pmin_zero hne0]; simp only [le3, temps_gss]; rfl)
+    (by
+      rw [hcs, pmax_zero hne0]; simp only [le3]
+      rw [temps_gso _ _ (show dense.id.bmax ≠ dense.id.bmin by nscr),
+        temps_gso _ _ (show dense.id.bmax ≠ tB by nscr), temps_gss])
+    (by
+      rw [hcs]
+      refine hca1.congr fun p _ => ?_
+      simp only [cntVals, upd]
+      by_cases hp : p = cell1
+      · subst hp; rw [ite_eq_left rfl, ite_eq_left (by omega), Nat.sub_self]
+      · rw [ite_eq_right hp, ite_eq_right (by omega)]) ?_
+  intro le4 m4 hmin4 hmax4 hca4 hu4 hk4 g4
+  rw [hcs] at hmin4 hmax4 hca4
+  have hk : cell2 - cell1 + 1 = cs.length := by omega
+  rw [pmin_last hk] at hmin4
+  rw [pmax_last hk] at hmax4
+  have hu14 : Unch m m4 (· = L.bc) := hu1.trans hu4
+  have hf4 := hf.unch (hu14.mono fun z hz => by simp [hz])
+  have hkA : Alloc.KeepA m m4 := hk1.trans hk4
+  have hm4 : Mem m4 L ctx st aw := hm.away hok (hu14.mono fun z hz => .inl hz)
+    (hkA L.bB) (hkA L.bW) ⟨_, hca4⟩
+  have hwp4 := hwp.unch hu14 (Ne.symm d.bc_bW)
+  have hbkt4 := hbkt.unch hu14 (Ne.symm d.bc_bB)
+  have g43 : ∀ z, z ∉ cntTempsTG t1 hts2 → z ∉ hdTemps hts1 → z ≠ tB → z ≠ tA →
+      PTree.get z le4 = PTree.get z le := fun z hz hz2 h1 h2 => by
+    have e : ∀ y ∈ cntTempsTG t1 hts2, z ≠ y := fun y hy h => hz (h ▸ hy)
+    rw [g4 z hz, g3 z (e _ (by simp)) h1 (e _ (by simp)) h2, g2 z hz2, temps_gso _ _ (e _ (by simp))]
+  have hcl14 : PTree.get dense.id.cell1 le4 = some (.Vint (ir cell1)) := by
+    rw [g43 _ (by nscr) (by nscr) (by nscr) (by nscr)]
+    exact hcl1
+  have hcl24 : PTree.get dense.id.cell2 le4 = some (.Vint (ir cell2)) := by
+    rw [g43 _ (by nscr) (by nscr) (by nscr) (by nscr)]
+    exact hcl2
+  have ht4 : Tmp le4 L st := ht.of (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr)) (g43 _ (by nscr) (by nscr) (by nscr) (by nscr))
+  have hcs0 := hcs
+  rw [← hcs] at hmin4 hmax4 hca4 hcs
+  refine wp_splitNT hD (hT.sublist (List.singleton_sublist.2 (by simp))) (wv0 := wv0) (bv0 := bv0)
+    hMok hf4 hm4 ht4 hso hb0 h12 h2n hmin4 hmax4 hcl14 hcl24 hca4 hbkt4 hwp4
+    (fun h => ⟨by rw [g43 _ (by nscr) (by nscr) (by nscr) (by nscr)]; exact (hpos h).1, (hpos h).2⟩) ?_
+  intro le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 hu5 hk5 hc5 g5
+  refine hQ le5 m5 aw5 hm5 ht5 hco5 hbk5 hwk5 ?_ (hkA.trans hk5) (hcs0 ▸ hc5) ?_
+  · exact (hu14.mono fun z hz => .inr (.inr (.inr (.inl hz)))).trans hu5
+  · intro z hz
+    rw [g5 z fun h => hz (List.mem_append_right _ h)]
+    exact g43 z (fun h => hz (List.mem_append_left _ (List.mem_append_left _ h)))
+      (fun h => hz (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ h))))
+      (fun h => hz (h ▸ by simp)) (fun h => hz (h ▸ by simp))
 
 end NautyVerified.Proofs.Refine
