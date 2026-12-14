@@ -10,15 +10,16 @@
 #                         checks bounds only when memory is accessed.
 # -fno-strict-aliasing    CompCert's memory is untyped bytes: an object may be read
 #                         through an lvalue of another type.
-# -fno-delete-null-pointer-checks
-#                         not needed for soundness (CompCert also makes a null dereference
-#                         undefined), kept as a margin.
+# Not used: -fno-delete-null-pointer-checks. gcc deletes a null check only after a
+# dereference that would be undefined if the pointer were null, and dereferencing a null
+# pointer is undefined in CompCert's semantics too (a load or store at Vint 0 is stuck), so a
+# behaviour of the program never reaches it. It cost 1.0% cycles on sparse (0.0% dense).
 # -ffp-contract=off       no fused multiply-add: CompCert rounds every operation.
 #
 # The remaining flags are track 4's (nauty's recommended) optimisation flags:
 # -O4 (same as -O3 in gcc) -mpopcnt.
 GCC=${GCC:-gcc}
-GCC_SEMANTIC_FLAGS="-fwrapv -fwrapv-pointer -fno-strict-aliasing -fno-delete-null-pointer-checks -ffp-contract=off"
+GCC_SEMANTIC_FLAGS="-fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off"
 GCC_OPT_FLAGS="-O4 -mpopcnt"
 GCC_FLAGS="$GCC_OPT_FLAGS $GCC_SEMANTIC_FLAGS"
 # The trusted shim is ordinary C, compiled from its source.
