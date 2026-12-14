@@ -459,64 +459,57 @@ t3_refine:
 	movq	%r8, S_CELL1(%rsp)
 	movq	%r10, S_NEXT(%rsp)
 	movq	S_BUCKET(%rsp), %rdi
-	/* Count loop (C 291-339): for i = cell1 .. cell2, cnt = |row(lab[i]) & workset|;
-	   i = cell1: count[i] = bmin = bmax = cnt; bucket[cnt] = 1;
-	   i > cell1: while (bmin > cnt) bucket[--bmin] = 0; while (bmax < cnt) bucket[++bmax] = 0;
-	              ++bucket[cnt]; count[i] = cnt.
-	   r8 i, rax cnt, rdx row offset, rcx k / bit, rsi word, r10 bmin, r11 bmax. */
-.Ln_elem:				/* loop head: i in [cell1, cell2] */
-	movslq	(%r12,%r8,4), %rdx
-	imulq	S_STRIDE(%rsp), %rdx	/* 8 * m * lab[i] */
-	xorl	%eax, %eax		/* cnt = 0 */
+	/* Count loop (track 2's refine_cells shape): for i = cell1 .. cell2,
+	   count[i] = cnt = |row(lab[i]) & workset|; bmin = min cnt, bmax = max cnt (cmov).
+	   The bucket is filled afterwards, only for a cell that splits. */
+	movl	$0x7fffffff, %r10d	/* bmin */
+	movq	$-1, %r11		/* bmax */
 	cmpq	$0, S_MODE(%rsp)
-	je	.Ln_window
+	je	.Ln_welem
+.Ln_pelem:				/* pair mode */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	S_STRIDE(%rsp), %rdx
+	xorl	%eax, %eax
 	xorl	%ecx, %ecx
-	testq	%r13, (%rbx,%rdx)	/* ISELEMENT(row, v1) */
+	testq	%r13, (%rbx,%rdx)
 	setne	%al
-	testq	%rbp, (%r15,%rdx)	/* v2 != v1 && ISELEMENT(row, v2) */
+	testq	%rbp, (%r15,%rdx)
 	setne	%cl
 	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Ln_pelem
 	jmp	.Ln_counted
-.Ln_window:
-	addq	%rbx, %rdx		/* row + 8 * (wlo + wn) */
-	movq	%r15, %rcx		/* k = -wn */
-.Ln_word:				/* cnt += POPCOUNT(workset[wlo+wn+k] & row[wlo+wn+k]) */
+.Ln_welem:				/* window mode */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	S_STRIDE(%rsp), %rdx
+	xorl	%eax, %eax
+	addq	%rbx, %rdx
+	movq	%r15, %rcx
+.Ln_word:
 	movq	(%r13,%rcx,8), %rsi
 	andq	(%rdx,%rcx,8), %rsi
 	popcntq	%rsi, %rsi
 	addq	%rsi, %rax
 	incq	%rcx
 	jne	.Ln_word
-.Ln_counted:
-	cmpq	S_CELL1(%rsp), %r8
-	jne	.Ln_bmin
-	movl	%eax, (%r14,%r8,4)	/* count[i] = cnt */
-	movq	%rax, %r10		/* bmin = cnt */
-	movq	%rax, %r11		/* bmax = cnt */
-	movl	$1, (%rdi,%rax,4)	/* bucket[cnt] = 1 */
-	jmp	.Ln_enext
-.Ln_bmin:				/* while (bmin > cnt) bucket[--bmin] = 0 */
+	movl	%eax, (%r14,%r8,4)
 	cmpq	%rax, %r10
-	jle	.Ln_bmax
-	decq	%r10
-	movl	$0, (%rdi,%r10,4)
-	jmp	.Ln_bmin
-.Ln_bmax:				/* while (bmax < cnt) bucket[++bmax] = 0 */
+	cmovg	%rax, %r10
 	cmpq	%rax, %r11
-	jge	.Ln_bump
-	incq	%r11
-	movl	$0, (%rdi,%r11,4)
-	jmp	.Ln_bmax
-.Ln_bump:
-	incl	(%rdi,%rax,4)		/* ++bucket[cnt] */
-	movl	%eax, (%r14,%r8,4)	/* count[i] = cnt */
-.Ln_enext:
+	cmovl	%rax, %r11
 	incq	%r8
 	cmpq	%r9, %r8
-	jle	.Ln_elem
+	jle	.Ln_welem
+.Ln_counted:
 	movq	S_CELL1(%rsp), %r8
 	cmpq	%r11, %r10
-	jne	.Ln_groups
+	jne	.Ln_fill
 	leaq	(%r10,%r8), %rcx
 	movq	S_LC(%rsp), %rax
 	xorq	$MASHX, %rax
@@ -528,6 +521,20 @@ t3_refine:
 	movl	%r9d, 4(%r14,%r8,4)	/* cellend: count[cell1+1] = cell2 */
 	movq	%r8, %r11		/* prev = cell1 */
 	jmp	.Ln_subdone
+.Ln_fill:
+	movq	%r10, %rax
+.Ln_zero:				/* bucket[bmin..bmax] = 0 */
+	movl	$0, (%rdi,%rax,4)
+	incq	%rax
+	cmpq	%r11, %rax
+	jle	.Ln_zero
+	movq	%r8, %rax
+.Ln_tally:				/* ++bucket[count[i]] */
+	movslq	(%r14,%rax,4), %rdx
+	incl	(%rdi,%rdx,4)
+	incq	%rax
+	cmpq	%r9, %rax
+	jle	.Ln_tally
 	/* Group loop (C 345-365): for (i = bmin; i <= bmax; ++i) if (bucket[i]) { ... }.
 	   r10 i, r11 bmax, r8 c1 (from cell1), rax bucket[i] = c2 - c1, rdx c2. */
 .Ln_groups:
