@@ -19,7 +19,7 @@
   re-check of the frozen model was running. Freeze forwarded to A3c4 (cherry-pick into c28) and A4e.
 - **Branches** (each its own worktree, none pushed):
   - opt/track2-c28 (C/JSON/pins/snapshots/registry, offsets merged from the removed opt/track2-off, refine_core
-    Clight): handoffs `.lake/t2-cl/{A3,A3c,A3c2,A3c3}/…`; A3c4 running (Agrees frames, ghost, body, Cert).
+    Clight): handoffs `.lake/t2-cl/{A3,A3c,A3c2,A3c3}/…`; A3c4 FINISHED at f16cfce3 (handoff `.lake/t2-cl/A3c4/handoff.txt`): byte-level frames (C/Frame.lean), IterStart ghost machinery, frozen model cherry-picked (6998940d). Next agent: body (item 1), ghost invariant, 41 save zero stores, Cert / refineCore_satisfies.
     genv_next dense 327; Block.refineCore 40 (after the shadow-free C). Red only at `Refine.Cells` (waits for
     the wrapper proof `refine_satisfies_of`, which needs opt/track2-wi).
   - opt/track2-wi (dense work-array invariant): DONE, green at 31026565 (handoffs
