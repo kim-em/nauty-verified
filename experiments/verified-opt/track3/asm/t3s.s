@@ -4,7 +4,9 @@
    segment, and with it every file offset of the ELF, stays track 4's sparse layout.
 
    Sparse iteration 1: t3s_targetcell (0x40d730), the targetcell slot of dispatch_sparse.
-   Design and reference C: track3/lead/sp-iter1-design.md. */
+   Design and reference C: track3/lead/sp-iter1-design.md.
+   Sparse iteration 2: t3s_sortints, the callee of refine_sg's two `call sortints`.
+   Design and reference C: track3/lead/sp-iter2-design.md. */
 	.text
 	.p2align 4
 /* t3s_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): nausparse.c's
@@ -239,6 +241,106 @@ t3s_targetcell:
 	.size t3s_targetcell, .-t3s_targetcell
 
 	.p2align 4
+	/* padding after t3s_targetcell up to a 64-byte boundary, its own symbol (and chunk) so that
+	   t3s_targetcell's chunk stays exactly as in iteration 1. Written as .nops, not .p2align 6:
+	   an alignment directive would raise t3s.o's section alignment to 64 and move F's start
+	   (0x40d730 is only 16-aligned). */
+	.globl t3s_pad0
+	.type t3s_pad0,@function
+t3s_pad0:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad0, .-t3s_pad0
+
+/* t3s_sortints(x = rdi, k = esi): SortintsC (nausparse.c's sortints, called by refine_sg's two
+   `call` sites, redirected here by ARCHITECTURE amendment 2a). Design and reference C:
+   track3/lead/sp-iter2-design.md.
+   k <= 1: return. k = 2: a compare-exchange. k >= 3: min/max scan; a bitmap of the window
+   [base, base + 64*W), base = min & -64, W = (max - base)/64 + 1 <= 64 words, kept in the
+   512 bytes below rsp (inside SortintsC's 720-byte reservation; no rsp change, no calls);
+   one bit set per element; then the words from the top down, each word's bits from the top
+   down (bsr), written to x[k-1], x[k-2], ..., x[0]. A window wider than 64 words or a repeated
+   value tail-jumps to the old sortints (0x408000) before x is written, with rdi, rsi and the
+   stack as at entry. All index and value arithmetic is 64-bit on zero-extended values. */
+	.globl t3s_sortints
+	.type t3s_sortints,@function
+t3s_sortints:
+	cmpl	$2, %esi
+	ja	.Lsi_big
+	jb	.Lsi_ret		/* k <= 1 */
+	movl	(%rdi), %eax		/* k = 2: a = x[0] */
+	movl	4(%rdi), %edx		/* b = x[1] */
+	cmpq	%rdx, %rax
+	jbe	.Lsi_ret
+	movl	%edx, (%rdi)
+	movl	%eax, 4(%rdi)
+.Lsi_ret:
+	ret
+.Lsi_big:
+	movl	%esi, %r8d		/* r8 = k */
+	movl	(%rdi), %eax		/* rax = lo = x[0] */
+	movq	%rax, %rdx		/* rdx = hi = x[0] */
+	movl	$1, %ecx		/* rcx = i */
+.Lsi_mm:
+	movl	(%rdi,%rcx,4), %r9d
+	cmpq	%r9, %rax
+	cmova	%r9, %rax
+	cmpq	%r9, %rdx
+	cmovb	%r9, %rdx
+	addq	$1, %rcx
+	cmpq	%r8, %rcx
+	jb	.Lsi_mm
+	andq	$-64, %rax		/* rax = base */
+	subq	%rax, %rdx
+	shrq	$6, %rdx		/* rdx = W - 1 */
+	cmpq	$63, %rdx
+	ja	.Lsi_old
+	leaq	1(%rdx), %r10		/* r10 = W */
+	xorl	%ecx, %ecx
+.Lsi_z:
+	movq	$0, -512(%rsp,%rcx,8)
+	addq	$1, %rcx
+	cmpq	%r10, %rcx
+	jb	.Lsi_z
+	xorl	%r11d, %r11d		/* r11 = i */
+.Lsi_s:
+	movl	(%rdi,%r11,4), %ecx
+	subq	%rax, %rcx		/* rcx = x[i] - base < 64 W */
+	movq	%rcx, %rdx
+	shrq	$6, %rdx		/* rdx = word */
+	movl	$1, %r9d
+	shlq	%cl, %r9		/* r9 = 1 << (x[i] mod 64) */
+	leaq	-512(%rsp,%rdx,8), %rcx	/* rcx = &B[word] (rcx is dead after the shl) */
+	testq	%r9, (%rcx)
+	jne	.Lsi_old		/* a repeated value */
+	orq	%r9, (%rcx)
+	addq	$1, %r11
+	cmpq	%r8, %r11
+	jb	.Lsi_s
+	movq	%r10, %rdx		/* r11 = k, rdx = w + 1 */
+.Lsi_w:
+	movq	-520(%rsp,%rdx,8), %r9	/* word w */
+	testq	%r9, %r9
+	je	.Lsi_wn
+	leaq	-1(%rdx), %rsi
+	shlq	$6, %rsi
+	addq	%rax, %rsi		/* rsi = base + 64 w */
+.Lsi_b:
+	bsrq	%r9, %rcx
+	leaq	(%rsi,%rcx), %r10
+	subq	$1, %r11
+	movl	%r10d, (%rdi,%r11,4)
+	movl	$1, %r10d
+	shlq	%cl, %r10
+	xorq	%r10, %r9
+	jne	.Lsi_b
+.Lsi_wn:
+	subq	$1, %rdx
+	jne	.Lsi_w
+	ret
+.Lsi_old:
+	jmp	0x408000
+	.size t3s_sortints, .-t3s_sortints
+
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:

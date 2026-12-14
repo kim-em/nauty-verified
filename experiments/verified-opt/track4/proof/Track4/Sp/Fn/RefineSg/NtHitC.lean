@@ -47,9 +47,9 @@ theorem hb_split (P : RP) (V : BV) (k : Nat) (X : Array Nat) (hX : X.size = k) (
   rw [HB, e1, e3, e5, e6, HR]
   ac_rfl
 
-theorem sortints_bv : (Int64.ofInt sortintsA).toBitVec = 0x408000#64 := by decide
+theorem sortints_bv : (Int64.ofInt t3sSortintsA).toBitVec = 0x40d9c0#64 := by decide
 
-theorem tS1151 : sA 1152 + -15356 = Int64.ofInt sortintsA :=
+theorem tS1151 : sA 1152 + 7620 = Int64.ofInt t3sSortintsA :=
   sA_tgt (by omega) (by rw [calls_sgA.c1151, sortints_bv])
 
 set_option maxHeartbeats 4000000 in
@@ -61,7 +61,7 @@ theorem nh_si (hSI : SortintsSpec) {t : MachineData} {P : RP} {st : RefineSt P.n
     (hrom : RomInv sparseImage.romMem sparseBit 512 s)
     (hk : ∀ V' s', SR t P st split V0 V' s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
-    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt sortintsA⟩, os, none⟩ := by
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt t3sSortintsA⟩, os, none⟩ := by
   have hal : P.r.toNat % 16 = 8 := by rw [hF.r]; exact hF.al
   have hn := hF.nm.nlt
   have hb4 := hF.b4
