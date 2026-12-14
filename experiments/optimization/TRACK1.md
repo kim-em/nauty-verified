@@ -2650,6 +2650,9 @@ moved from 730 to 728. Merging tly into trv left one conflict, in `CellN.lean`: 
 | k6 | k5 without the `v2 != v1` guard at refine's pair test (5 rounds) | unr | 1.043 / 1.039 (`c5-k6-dense.log`) |
 | g2 | only the `v2 != v1` guard dropped at refine's two pair tests (5 rounds); needs `lab[split1] != lab[split2]`, i.e. the lab-permutation threading | unr | 1.024 / 1.021 (`c5-g2-dense.log`) |
 | g1 | g2 plus shl-to-sign at the pair tests (5 rounds) | unr | 1.024 / 1.019 (`c5-g1-dense.log`) |
+| p1, p2 | g2, and the pair test reads the splitter rows (`gptr` = row v1, `set1` = row v2, set once per splitting cell) at bit `lab[i]` instead of row `lab[i]` at bits v1, v2; p2 with shl-to-sign. Needs graph symmetry as well as distinct lab (5 rounds) | unr | p1 1.036 / 1.030, p2 1.040 / 1.033; p2 vs g2 1.015 / 1.013 (`c5-p2-vs-g2.log`) |
+| p3, p4 | p2 plus small splitters counted through the splitter members' rows at bit `lab[i]` (`split2 - split1 < wn` / `< 2 * wn`) | unr | 1.029 / 1.024, 1.004 / 1.004 (both below p2) |
+| bc4 | p2 plus bestcell's pair cells tested through the two members' rows at bit rep (symmetry) | p2 | 0.994 / 0.998 |
 
 Go/no-go on the lab-permutation work (lead 3, 2026-12-14): the best msc variant plus the best
 bestcell variant come to 1.043 / 1.039 (k6; every bestcell variant loses), short of the 1.05
