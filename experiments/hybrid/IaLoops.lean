@@ -141,4 +141,106 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (i w : Nat) (hi : i < E.P.n) (hw : w < E.
         (by rw [hr4]) hz4 hm4 hdf4)
       exact hF rfl i d4 (k4.fr hW.fr)
 
+/-- A block's `Post` writing only registers outside `Fr`. -/
+theorem Fr.of_regs {E : Ctx} {i : Nat} {d d' : MachineData} {a b c x t u : UInt64} (h : Fr E i d)
+    (hr : d'.regs = { d.regs with rax := a, rbx := b, rcx := c, rdx := x, r10 := t, r11 := u })
+    (hz : d'.zmms = d.zmms) (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : Fr E i d' := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  constructor <;> simp only [hr, hz, hm, hdf] <;> assumption
+
+theorem words_eq (P : Par) (i : Nat) (gp : Nat → BitVec 64) (k w : Nat) (x : BitVec 64) :
+    words P i gp k w x = match bits P gp w 64 x with
+      | some true => (match k with | 0 => some true | k + 1 => words P i gp k (w + 1) (row P i (w + 1)))
+      | r => r := by
+  rw [words.eq_def]; rfl
+
+theorem k_zero' (v1 v2 : Nat) (h1 : v1 < 2 ^ 63) (h2 : v2 < 2 ^ 63) :
+    (BitVec.ofNat 64 v1 - BitVec.ofNat 64 v2 = 0) ↔ v1 = v2 := k_zero v1 v2 h1 h2
+
+/-- From `.L10` (52) after word `w` of row `i`: the remaining words. -/
+theorem loop_next {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineState → Prop) :
+    ∀ (k w : Nat) (r : Bool) (d : MachineData), w + k + 1 = E.P.m →
+      (match k with
+        | 0 => some true
+        | k + 1 => words E.P i (row E.P (E.P.perm i).toNat) k (w + 1) (row E.P i (w + 1))) = some r →
+      Wd E i w d →
+      (r = true → ∀ d', Fr E i d' → At 60 d' Q) →
+      (r = false → ∀ i' d', Fr E i' d' → At 68 d' Q) →
+      At 52 d Q := by
+  have hm := h.m_lt
+  intro k
+  induction k with
+  | zero =>
+    intro w r d hw hr hW hT _
+    cases hr
+    refine At.seq (blk_inc d _ hW.rbx) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    rw [k_succ, if_pos ((k_zero' (w + 1) E.P.m (by omega) (by omega)).mpr (by omega))]
+    exact hT rfl d1 (hW.fr.of_regs (a := d.regs.rax) (c := d.regs.rcx) (x := d.regs.rdx) (t := d.regs.r10)
+      (u := d.regs.r11) hr1 hz1 hm1 hdf1)
+  | succ k ih =>
+    intro w r d hw hr hW hT hF
+    refine At.seq (blk_inc d _ hW.rbx) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    rw [k_succ] at hr1
+    rw [k_succ, if_neg (fun e => by have := (k_zero' (w + 1) E.P.m (by omega) (by omega)).mp e; omega)]
+    have hld : Mem.loadInt d1.dmem (E.g + BitVec.ofNat 64 (8 * (E.P.m * (i + 1))) +
+        (BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 E.P.m) * 8#64) 8 = some ((row E.P i (w + 1)).toNat : Int) := by
+      rw [hm1, hW.fr.mem, addr_word]; exact h.load_row i (w + 1) hi (by omega)
+    refine At.seq (blk_nw d1 _ _ _ _ (by rw [hr1]; exact hW.fr.rbp) (by rw [hr1]) (by rw [hr1]) hld) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    have hW2 : Wd E i (w + 1) d2 := by
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · exact (hW.fr.of_regs (a := d.regs.rax) (c := d.regs.rcx) (x := d.regs.rdx) (t := d.regs.r10)
+          (u := d.regs.r11) hr1 hz1 hm1 hdf1).of_regs (b := d1.regs.rbx) (c := d1.regs.rcx) (x := d1.regs.rdx)
+          (t := d1.regs.r10) hr2 hz2 hm2 hdf2
+      · rw [hr2, hr1]; exact hW.r10
+      · rw [hr2, hr1]; show _ + 256#64 = _; rw [hW.r11, addr_pw]
+      · rw [hr2, hr1]
+    have hrax2 : d2.regs.rax.toBitVec = row E.P i (w + 1) := by rw [hr2]
+    dsimp only at hr
+    rw [words_eq] at hr
+    by_cases hy : row E.P i (w + 1) = 0
+    · rw [if_pos hy]
+      rw [hy, show bits E.P (row E.P (E.P.perm i).toNat) (w + 1) 64 0 = some true from
+        bits_zero _ _ _ _] at hr
+      exact ih (w + 1) r d2 (by omega) hr hW2 hT hF
+    · rw [if_neg hy]
+      generalize hb : bits E.P (row E.P (E.P.perm i).toNat) (w + 1) 64 (row E.P i (w + 1)) = o at hr
+      rcases o with _ | _ | _
+      · cases hr
+      · cases hr
+        exact loop_bits h i (w + 1) hi (by omega) Q 64 _ false d2 hy (fun j hj => by omega) (fun _ _ b => b) hb
+          hW2 hrax2 (fun e => by cases e) hF
+      · exact loop_bits h i (w + 1) hi (by omega) Q 64 _ true d2 hy (fun j hj => by omega) (fun _ _ b => b) hb
+          hW2 hrax2 (fun _ d' hd' => ih (w + 1) r d' (by omega) hr hd' hT hF) (fun e => by cases e)
+
+/-- From `.L9` (34) with the first word `x` of row `i` (word `w`): the row's words. -/
+theorem loop_word0 {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineState → Prop)
+    (k w : Nat) (x : BitVec 64) (r : Bool) (d : MachineData) (hw : w + k + 1 = E.P.m)
+    (hsub : ∀ j < 64, x.getMsbD j = true → (row E.P i w).getMsbD j = true)
+    (hr : words E.P i (row E.P (E.P.perm i).toNat) k w x = some r) (hW : Wd E i w d)
+    (hrax : d.regs.rax.toBitVec = x)
+    (hT : r = true → ∀ d', Fr E i d' → At 60 d' Q)
+    (hF : r = false → ∀ i' d', Fr E i' d' → At 68 d' Q) :
+    At 34 d Q := by
+  refine At.seq (blk_test d x hrax) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have k1 : Keep d d1 := keep_of (a := d.regs.rax) (c := d.regs.rcx) (x := d.regs.rdx) (by rw [hr1]) hz1 hm1 hdf1
+  rw [words_eq] at hr
+  by_cases hx : x = 0
+  · rw [if_pos hx]
+    rw [hx, show bits E.P (row E.P (E.P.perm i).toNat) w 64 0 = some true from bits_zero _ _ _ _] at hr
+    exact loop_next h i hi Q k w r d1 hw hr (k1.wd hW) hT hF
+  · rw [if_neg hx]
+    have hm := h.m_lt
+    generalize hb : bits E.P (row E.P (E.P.perm i).toNat) w 64 x = o at hr
+    rcases o with _ | _ | _
+    · cases hr
+    · cases hr
+      exact loop_bits h i w hi (by omega) Q 64 x false d1 hx (fun j hj => by omega) hsub hb (k1.wd hW)
+        (by rw [hr1]; exact hrax) (fun e => by cases e) hF
+    · exact loop_bits h i w hi (by omega) Q 64 x true d1 hx (fun j hj => by omega) hsub hb (k1.wd hW)
+        (by rw [hr1]; exact hrax) (fun _ d' hd' => loop_next h i hi Q k w r d' hw hr hd' hT hF) (fun e => by cases e)
+
 end NautyVerified.Hybrid.IaAsm
