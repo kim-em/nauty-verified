@@ -28,6 +28,11 @@
   worktree (c_source composite, regen JSON/pins/snapshots, callee spec); Clight footprint (recorded
   function, Cert); Kraken (blocks, loops, ctx_spec, native, realize; split at a clean seam across 2-3
   agents); integration + check (pattern of 65fc2ab6, 2bac2807).
+- **Track 1 changes after blk (coordinator, 2026-12-14):** track 1 is now C proved at source semantics and
+  compiled by trusted gcc; its CompCert backend chain is frozen at blk (tag `track1-blk-backend`, 5a02aae0).
+  Merging a later track 1 C change (first: `pc1`, popcount loop in naugraph) means regenerating RTL
+  snapshots, allocation certificates and the backend run ourselves: measure the gain in track 2's build
+  first, merge only if worth it.
 - Next candidates: refine's own outer loop (CompCert 233 vs gcc 90 Mcycles in the c25 profile).
 
 ## State (third lead)
