@@ -117,4 +117,12 @@ theorem shr_ofNat (n : Nat) (h : n < 2 ^ 64) :
   simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (by omega), Nat.pow_one]
 
+/-- A storeable naming of the memory after a store (as `T3Refine.State.gen_body`). -/
+theorem st1_gen_body {q : Program} [Kraken.WellFormedLayout q] {Q : MachineState → Prop}
+    {P : TP} {s : St} {fr : Nat → Int} (d : MachineData) (pc : Int64)
+    (hP : d.dmem =⋆ Body P s fr)
+    (h : ∀ m : Mem 64, (m =⋆ Body P s fr) →
+      Eventually (step1 q.toExecutable) Q ⟨{ d with dmem := m }, pc⟩) :
+    Eventually (step1 q.toExecutable) Q ⟨d, pc⟩ := h _ hP
+
 end Track3.SpTargetcell.ST1
