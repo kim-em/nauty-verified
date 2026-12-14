@@ -701,7 +701,7 @@ t3_refine:
 	jmp	0x407d10
 	.size t3_refine, .-t3_refine
 
-	/* 45 bytes of padding 0x40a013..0x40a040, its own symbol (and chunk) so that t3_refine's
+	/* 35 bytes of padding 0x40a05d..0x40a080, its own symbol (and chunk) so that t3_refine's
 	   chunk (chunk054) stays exactly t3_refine. */
 	.globl t3_pad0
 	.type t3_pad0,@function
