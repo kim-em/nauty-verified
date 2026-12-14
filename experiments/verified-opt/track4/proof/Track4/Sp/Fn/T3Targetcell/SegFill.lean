@@ -94,6 +94,28 @@ theorem ST2.addr4h (p : BitVec 64) (h c : Nat) (hc : c < 2 ^ 40) :
   rw [Track3.Refine.idx_addrK 4 _ (by omega), cellAddr, BitVec.add_assoc, ← BitVec.ofNat_add,
     Nat.mul_add]
 
+/-- A pointer read back from its 8-byte cell. -/
+theorem ST2.ptr_val (p : BitVec 64) :
+    BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 (p.toNat : Int))) = p := by
+  rw [ofInt_ofBytes_toBytes 64 8 rfl, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- The static `work3` (`0x4343d8`). -/
+theorem ST2.w3p_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w3)).At 0x4343d8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc] at this
+  rw [sep_comm_l (cell 8 0x4343d0#64 _), sep_comm_l (cell 8 0x4343c8#64 _),
+    sep_comm_l (cell 8 0x4343c0#64 _)] at this
+  exact ⟨_, this⟩
+
+/-- The static `work4` (`0x4343c8`). -/
+theorem ST2.w4p_load {P : TP} {s : St} {fr : Nat → Int} {m : Mem 64} (h : m =⋆ Body P s fr) :
+    ∃ F, m =⋆ Eq ((Int.toBytes 8 (ptrI P.w4)).At 0x4343c8#64) ⋆ F := by
+  have := sn_get h
+  simp only [SnPtrs, sep_assoc] at this
+  rw [sep_comm_l (cell 8 0x4343c0#64 _)] at this
+  exact ⟨_, this⟩
+
 section
 variable [WellFormedLayout t3sProg]
 
