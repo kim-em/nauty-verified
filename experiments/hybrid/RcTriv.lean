@@ -46,12 +46,12 @@ variable [Kraken.WellFormedLayout rc]
 set_option maxHeartbeats 1000000 in
 /-- A trivial cell `split1 = split2 = c` (167) back to `.Lloop` with the invariant for the
     model's `trivial P c s`. -/
-theorem rc_triv {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_triv {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hc : c < P.n)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n) (hL : s.longcode < 2 ^ 63)
     (s' : NautyVerified.RefineCore.St) (ht : NautyVerified.RefineCore.trivial P c s = some s')
-    (hK : ∀ d', Inv L m1 lv mm P s' d' → At 106 d' Q) : At 167 d Q := by
+    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 106 d' Q) : At 167 d Q := by
   have ok := hI.ok
   have hn := ok.n_lt
   unfold NautyVerified.RefineCore.trivial at ht
@@ -101,7 +101,7 @@ theorem rc_triv {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.
       by rw [hr14']; exact hI.r14, by rw [hr15']; exact hI.r15, by rw [hrsp']; exact hI.rsp,
       by rw [← hI.pm, ← hI.pn]; exact g, ?_, ?_, ?_, ?_, ?_,
       hkeep 8 (by decide) _ hI.ws, hkeep 9 (by decide) _ hI.bucket, hkeep 10 (by decide) _ hI.wp, ?_,
-      fun i _ => cutI_inInt _ _ i, wrap32_inInt _, wrap32_inInt _, hI.maxI⟩
+      fun i _ => cutI_inInt _ _ i, wrap32_inInt _, wrap32_inInt _, hI.maxI, by rw [hdf']; exact hI.dfe⟩
     · show Img d'.dmem (L.area 3) (ints (NautyVerified.RefineCore.cutI P.n t.lab) L.n)
       rw [← hI.pn, ints_cutI]; exact lab
     · show Img d'.dmem (L.area 4) (ints (NautyVerified.RefineCore.cutI P.n t.ptn) L.n)

@@ -28,8 +28,8 @@ variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
 /-- The cells call (217) back to `.Lloop` with the invariant for `cellsNext P s cc`. -/
-theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (a K c e : Nat) (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 a) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 K)
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 c) (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 e)
     (hak : a ≤ K) (hK : K < 2 ^ 31) (hce : c ≤ e) (he : e < 2 ^ 31) (hL : s.longcode < 2 ^ 63)
@@ -38,7 +38,7 @@ theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
       ⟨NautyVerified.RefineCore.cutI P.n s.lab, NautyVerified.RefineCore.cutI P.n s.ptn, NautyVerified.RefineCore.cutI P.n s.count, NautyVerified.RefineCore.cutI (P.n + 2) s.bucket, NautyVerified.RefineCore.cutI P.n s.workperm,
        NautyVerified.RefineCore.cutW P.m s.active, wrap32 s.numcells, wrap32 s.hint, wrap32 s.maxpos, mash s.longcode (e + 1 - c),
        NautyVerified.RefineCore.cutI P.n s.posp⟩ = some cc)
-    (hk : ∀ d', Inv L m1 lv mm P (cellsNext P s cc) d' → At 106 d' Q) : At 217 d Q := by
+    (hk : ∀ d', Inv L m1 lv mm DF P (cellsNext P s cc) d' → At 106 d' Q) : At 217 d Q := by
   have ok := hI.ok
   refine cells_tail' L ok d Q m1 lv mm hI.hmm hI.mapd hI.frame a K c e s.longcode s.hint s.maxpos hak hK hce he hL
     hI.rbx hrax hrdx hr10 hr11 hI.r12 hI.r13 hI.rbp hI.rsp
@@ -88,7 +88,7 @@ theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
       by rw [hrbx']; exact hI.rbx, hrbp', by rw [hr12', sext_wrap]; rfl, by rw [hr13', sext_wrap]; rfl,
       by rw [hr14']; exact hI.r14, by rw [hr15']; exact hI.r15, by rw [hrsp']; exact hI.rsp,
       by rw [← hI.pm, ← hI.pn]; exact g, ?_, ?_, ?_, ?_, ?_, by rw [← hI.pm]; exact ws, ?_, ?_, ?_,
-      fun i _ => cutI_inInt _ _ i, wrap32_inInt _, wrap32_inInt _, wrap32_inInt _⟩
+      fun i _ => cutI_inInt _ _ i, wrap32_inInt _, wrap32_inInt _, wrap32_inInt _, by rw [hdf']; exact hI.dfe⟩
     · show Img d'.dmem (L.area 3) (ints (NautyVerified.RefineCore.cutI P.n cc.lab) L.n)
       rw [← hI.pn, ints_cutI]; exact lab
     · show Img d'.dmem (L.area 4) (ints (NautyVerified.RefineCore.cutI P.n cc.ptn) L.n)

@@ -21,11 +21,11 @@ variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
 /-- One main-loop iteration from 110 (`*numcells < n`, `0 ≤ hint < n`) for the model's step. -/
-theorem rc_iter {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_iter {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n) (c : Nat) (hp : pick P.m s.active s.hint.toNat = some c)
     (s' : NautyVerified.RefineCore.St) (hs : step P c s = some s')
-    (hK : ∀ d', Inv L m1 lv mm P s' d' → At 106 d' Q) : At 110 d Q := by
+    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 106 d' Q) : At 110 d Q := by
   have ok := hI.ok
   have hm := ok.m_lt
   have hn := ok.n_lt
@@ -60,11 +60,11 @@ theorem rc_iter {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.
       (by show mash _ _ < 2 ^ 63; exact Nat.lt_trans (mash_lt _ _) (by decide)) cc hrun hK
 
 /-- The main loop from `.Lloop` (106) for the model's `loop` with fuel `k`. -/
-theorem rc_loop {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
+theorem rc_loop {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     (Q : MachineState → Prop) :
     ∀ (k : Nat) (s sf : NautyVerified.RefineCore.St) (d : MachineData),
-      NautyVerified.RefineCore.loop P k s = some sf → Inv L m1 lv mm P s d →
-      (∀ d', Inv L m1 lv mm P sf d' → At 238 d' Q) → At 106 d Q := by
+      NautyVerified.RefineCore.loop P k s = some sf → Inv L m1 lv mm DF P s d →
+      (∀ d', Inv L m1 lv mm DF P sf d' → At 238 d' Q) → At 106 d Q := by
   intro k
   induction k with
   | zero =>

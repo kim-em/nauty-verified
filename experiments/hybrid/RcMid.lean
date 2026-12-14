@@ -51,11 +51,11 @@ variable [Kraken.WellFormedLayout rc]
 set_option maxHeartbeats 1000000 in
 /-- Instructions 177-216: `EMPTYSET`, `ADDELEMENT` of `lab[c .. e]`, `wlo`, `wn`: from `R25` (177)
     to the cells call (217) with the invariant for the model's `workset`. -/
-theorem rc_mid {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.RefineCore.Par}
-    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm P s d) (Q : MachineState → Prop)
+theorem rc_mid {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
+    {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c e : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 e)
     (hce : c ≤ e) (he : e < P.n) (hlab : LabOk P.n s.lab)
-    (hK : ∀ d', Inv L m1 lv mm P { s with workset := midWs P c e s } d' →
+    (hK : ∀ d', Inv L m1 lv mm DF P { s with workset := midWs P c e s } d' →
       lowNZ (midWs P c e s) P.m 0 < highNZ (midWs P c e s) P.m P.m → highNZ (midWs P c e s) P.m P.m ≤ P.m →
       d'.regs.rax.toBitVec = BitVec.ofNat 64 (lowNZ (midWs P c e s) P.m 0) →
       d'.regs.rdx.toBitVec = BitVec.ofNat 64 (highNZ (midWs P c e s) P.m P.m) →
@@ -163,6 +163,7 @@ theorem rc_mid {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified.R
     (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]) (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1])
     (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]) (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1])
     (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]) (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1])
+    (by rw [hdf8, hdf7, hdf6, hdf5, hdf4, hdf3, hdf2, hdf1])
   refine hK d8 hI8 (by omega) (by omega) (by rw [hlo, hr8, hr7, hr6]) (by rw [hhi, hr8])
     (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]; exact hrcx) (by rw [hr8, hr7, hr6, hr5, hr4, hr3, hr2, hr1]; exact hrdx)
 
