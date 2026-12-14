@@ -81,7 +81,7 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
       ∃ v : Nat → Lib.Integers.int, ArrayAt m' .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)
 
 /-- The first `k` entries of an array. -/
-theorem _root_.NautyVerified.Logic.ArrayAt.take {m : mem} {chunk : memory_chunk} {b : block}
+theorem _root_.NautyVerified.Logic.ArrayAt.takeW {m : mem} {chunk : memory_chunk} {b : block}
     {base : Int} {vals : Nat → val} {N : Nat} (h : ArrayAt m chunk b base vals N) {k : Nat}
     (hk : k ≤ N) : ArrayAt m chunk b base vals k := by
   have hc := csize_pos chunk
@@ -566,7 +566,7 @@ theorem refine_satisfies_of {xi : ExternalCalls} (hT : TrivialPass xi) (hN : Non
       have hup : ArrayAt mB .Mint32 bB (intOfZ (Ptrofs.unsigned (pospOfs n)))
           (fun j => .Vint (bcB (n + 2 + j))) n := by
         rw [pospOfs_base (by omega)]; exact hbcB.upper (by omega)
-      exact ⟨⟨cB, hcB'⟩, ⟨fun _ => ir 0, ((hw4.unch huL hcWB).take hcW).congr fun j hj => by
+      exact ⟨⟨cB, hcB'⟩, ⟨fun _ => ir 0, ((hw4.unch huL hcWB).takeW hcW).congr fun j hj => by
           simp [zeroW, hj]⟩, ⟨_, hpre⟩,
         ((hcells.unch hu3 hN3).unch hu4 (n3 (Ne.symm dNc) (Ne.symm dNW) (Ne.symm dNB))).unch huL
           (by rintro (h | h); exact dNc h.symm; exact dNB h.symm), ⟨_, hup⟩⟩
