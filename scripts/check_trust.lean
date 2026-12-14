@@ -37,7 +37,13 @@ def endToEndTheorems : List Name := [
   `NautyVerified.Build.sparseLTL.allocation_eq,
   `NautyVerified.Build.sparse_compile_eq,
   `NautyVerified.Statement.sparsenauty_compiled_binary_correct,
-  `NautyVerified.Statement.sparsenauty_compiles_and_is_correct]
+  `NautyVerified.Statement.sparsenauty_compiles_and_is_correct,
+  `NautyVerified.Statement.densenauty_source_correct,
+  `NautyVerified.Statement.densenauty_source_shim_calls_ok,
+  `NautyVerified.Statement.densenauty_source_reference_exists,
+  `NautyVerified.Statement.sparsenauty_source_correct,
+  `NautyVerified.Statement.sparsenauty_source_shim_calls_ok,
+  `NautyVerified.Statement.sparsenauty_source_reference_exists]
 
 structure Walk where
   visited : NameHashSet := {}
