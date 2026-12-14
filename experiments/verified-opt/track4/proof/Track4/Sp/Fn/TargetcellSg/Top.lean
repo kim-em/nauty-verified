@@ -19,7 +19,7 @@ namespace Track4.Sp.Fn.TargetcellSg
 
 open Track4.Sparse Track4.NautyState
 open Track4.SparseDispatch (TArgsS SgAt SgLoc SgBounds NausparseAt HeapS targetcellSgD NausparseF
-  nausparseR MarksAt HitsAt vmark1ValA vmark2ValA TargetcellSgC targetcellSgA)
+  nausparseR MarksAt HitsAt vmark1ValA vmark2ValA TargetcellSgC oldTargetcellSgA)
 open Track4.Targetcell (sep_at_eq' slots_regs)
 
 section
@@ -149,7 +149,7 @@ theorem done35
   seg52 (exitv_spec t ra _ bs vs hbl hsl s hrsp hdf (close_sn hd1 hd2 hm))
     fun ⟨_, _⟩ ⟨hpc, hret, hrax'⟩ => .done _ ⟨rfl, hpc, rfl, hret, by rw [hrax', heq]; exact hrax⟩
 
-theorem entryS : Int64.ofInt targetcellSgA = A 0 := by decide
+theorem entryS : Int64.ofInt oldTargetcellSgA = A 0 := by decide
 
 /-- **`targetcell_sg`'s contract** from what follows the allocations. -/
 theorem targetcell_sg_of_k109 (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)
@@ -160,7 +160,7 @@ theorem targetcell_sg_of_k109 (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLo
         Hex.GraphIso.Nauty.Sparse.bestcell (.ofGraph G) labv ptnv level →
       K109 t ra G sg L lab ptn labv ptnv level hint M R vs snSz sn os
         (TGoalS G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra os t)) :
-    TargetcellSgC (Int64.ofInt targetcellSgA) G sg L lab ptn labv ptnv level tcLevel hint M snSz
+    TargetcellSgC (Int64.ofInt oldTargetcellSgA) G sg L lab ptn labv ptnv level tcLevel hint M snSz
       sn R ra := by
   rintro os t ⟨hcall, hrdi, hrsi, hrdx, hrcx, hr8, hb⟩
   have hal : t.regs.rsp.toBitVec.toNat % 16 = 8 := hcall.1

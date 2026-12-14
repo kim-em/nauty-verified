@@ -48,7 +48,10 @@ abbrev testcanlabSgA : Int := 0x409ca0
 abbrev updatecanSgA : Int := 0x409200
 abbrev refineSgA : Int := 0x40aa40
 abbrev cheapautomSgA : Int := 0x409530
-abbrev targetcellSgA : Int := 0x409610
+/-- The `targetcell` slot's value: track 3's `t3s_targetcell` (sparse iteration 1). -/
+abbrev targetcellSgA : Int := 0x40d730
+/-- gcc's `targetcell_sg` (dead code but for `t3s_targetcell`'s guard, which falls back to it). -/
+abbrev oldTargetcellSgA : Int := 0x409610
 abbrev nausparseFreedynA : Int := 0x4090e0
 abbrev nausparseCheckA : Int := 0x4095b0
 abbrev initSgA : Int := 0x409420
@@ -482,8 +485,9 @@ def NausparseCheckC (entry : Int64) (R : Mem 64 → Prop) (ra : Int64) : Prop :=
 
 /-- **The sparse dispatch bundle**: the contracts of the procedures the search calls through
 nauty.c's dispatch slots, at the entries `dispatch_sparse` holds (`0x4140a0`: isautom_sg,
-testcanlab_sg, updatecan_sg, refine_sg, refine_sg, cheapautom_sg, targetcell_sg,
-nausparse_freedyn, nausparse_check, init_sg, NULL), for every argument; `UA` is the user hook's
+testcanlab_sg, updatecan_sg, refine_sg, refine_sg, cheapautom_sg, t3s_targetcell (track 3;
+gcc's targetcell_sg at `0x409610` is its fallback), nausparse_freedyn, nausparse_check, init_sg,
+NULL), for every argument; `UA` is the user hook's
 contract (`emit_generator` at `0x402030`). Both refinement slots hold `refine_sg`, so there is
 one refinement contract (`dR = refineSgD`). `nauty()` itself calls `init`, `check`, `freedyn`
 and the final `updatecan`; they are in the bundle too (unlike the dense one, where

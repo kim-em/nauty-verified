@@ -6,6 +6,7 @@ import Track4.Sp.Fn.TargetcellSg
 import Track4.Sp.Fn.InitSg
 import Track4.Sp.Fn.NausparseFreedyn
 import Track4.Sp.Fn.NausparseCheck
+import Track4.Sp.Fn.T3Targetcell.Spec
 
 /-!
 # The sparse dispatch bundle
@@ -15,6 +16,10 @@ sparse callee contracts: `isautom_sg`, `testcanlab_sg`, `updatecan_sg`, `cheapau
 `targetcell_sg`, `init_sg`, `nausparse_freedyn` and `nausparse_check`. `refine_sg`'s contract
 (the `refine` field, the same binders) and the user hook's contract `UA` are the parameters
 (dense `Fn/DenseDispatch.lean`'s `denseDispatchFull`, which has only `UA` left).
+
+The `targetcell` slot holds track 3's `t3s_targetcell` (`0x40d730`). Its contract is
+`Track3.SpTargetcell.sparse_t3s_targetcell_spec : T3sTargetcellSpec` applied to gcc's
+`targetcell_sg`'s (`sparse_targetcell_sg_spec`, at `0x409610`, the guard's fallback).
 -/
 
 namespace Track4.Sp.Dispatch
@@ -34,7 +39,11 @@ theorem sparseDispatchFull {UA : Prop}
   updatecan := Track4.Sp.Fn.UpdatecanSg.sparse_updatecan_sg_spec
   refine := hrefine
   cheapautom := Track4.Sp.Fn.sparse_cheapautom_sg_spec
-  targetcell := Track4.Sp.Fn.sparse_targetcell_sg_spec
+  targetcell G sg L lab ptn labv ptnv level tcLevel hint M snSz sn R ra :=
+    Track3.SpTargetcell.sparse_t3s_targetcell_spec G sg L lab ptn labv ptnv level tcLevel hint M
+      snSz sn R ra
+      (Track4.Sp.Fn.sparse_targetcell_sg_spec G sg L lab ptn labv ptnv level tcLevel hint M snSz
+        sn R ra)
   init := Track4.Sp.Fn.InitSg.sparse_init_sg_spec
   freedyn := Track4.Sp.Fn.sparse_nausparse_freedyn_spec
   check := Track4.Sp.Fn.sparse_nausparse_check_disp_spec
