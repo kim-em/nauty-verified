@@ -1,0 +1,248 @@
+import NautyVerified.Proofs.Refine.Zero
+import NautyVerified.Proofs.Refine.NontrivialN
+import NautyVerified.Proofs.Refine.ActiveCopy
+import NautyVerified.Proofs.Set.Global
+import NautyVerified.Proofs.Bestcell.Agree
+
+/-!
+# Byte-level frames for `refine_core`'s own stores
+
+`refine_core`'s certificate (`Footprint.sem_of_agrees`) needs `Footprint.Agrees m₀ locs m` from
+the entry memory: outside its eleven regions every byte (not only every load) is the entry's.
+The lemmas here are the store loops of the body with that frame threaded through:
+`AgreesB m₀ ls m` before, `AgreesB m₀ ls m'` after, for any `ls` that covers the bytes each
+loop stores (`Covers ls b lo hi`). They are copies of the load-level lemmas
+(`wp_gstore`, `wp_zeroThen`, `wp_emptySetG`, `wp_addElementG`, `wp_fillWS`) with the frame
+added, and the combined self-copy loop of `active` and `workset` (`wp_copyLoopCA`).
+-/
+
+namespace NautyVerified.Proofs.Refine
+
+open CompCert4Lean CompCert4Lean.Cfrontend.Clight CompCert4Lean.Common.Globalenvs
+open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lean.Common.Events
+open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST CompCert4Lean.Common.Memdata
+open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
+open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word
+open NautyVerified.Source NautyVerified.Proofs NautyVerified.Proofs.Alloc
+open NautyVerified.Hybrid.Footprint (AgreesB InWritten PlainV)
+
+set_option linter.unusedSimpArgs false
+
+/-- The written regions `ls` cover the bytes `[lo, hi)` of block `b`. -/
+def Covers (ls : List Hybrid.Footprint.Loc) (b : block) (lo hi : Int) : Prop :=
+  ∀ z : Z, lo ≤ intOfZ z → intOfZ z < hi → InWritten ls b z
+
+theorem Covers.mono {ls : List Hybrid.Footprint.Loc} {b : block} {lo hi lo' hi' : Int}
+    (h : Covers ls b lo hi) (h1 : lo ≤ lo') (h2 : hi' ≤ hi) : Covers ls b lo' hi' :=
+  fun z a c => h z (by omega) (by omega)
+
+/-- A written region covers its bytes. -/
+theorem covers_mem {ls : List Hybrid.Footprint.Loc} {b : block} {ofs : ptrofs} {len : Nat}
+    {w : Bool} (hl : (⟨b, ofs, len, true, w⟩ : Hybrid.Footprint.Loc) ∈ ls) :
+    Covers ls b (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + len) :=
+  fun _ h1 h2 => ⟨_, hl, rfl, rfl, h1, h2⟩
+
+/-- A singleton region inside covered bytes. -/
+theorem Covers.single {ls : List Hybrid.Footprint.Loc} {b : block} {ofs : ptrofs} {len : Nat}
+    {w : Bool} (h : Covers ls b (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + len)) :
+    ∀ b' z, InWritten [⟨b, ofs, len, true, w⟩] b' z → InWritten ls b' z := by
+  rintro b' z ⟨l, hm, -, rfl, hlo, hhi⟩
+  rw [List.mem_singleton] at hm
+  subst hm
+  exact h z hlo hhi
+
+/-- A store of a plain value into element `i` of an array whose bytes `ls` covers. -/
+theorem agreesB_storeCov {m₀ m m' : mem} {ls : List Hybrid.Footprint.Loc} {chunk : memory_chunk}
+    {b : block} {base : Int} {vals : Nat → val} {n i : Nat} {v : val}
+    (h : AgreesB m₀ ls m) (harr : ArrayAt m chunk b base vals n) (hi : i < n)
+    (hst : Mem.store chunk m b (elemOfs chunk base i) v = some m') (hv : PlainV chunk v)
+    (hc : Covers ls b base (base + csize chunk * n)) : AgreesB m₀ ls m' := by
+  have hcs : csize chunk = (size_chunk_nat chunk : Int) := by cases chunk <;> rfl
+  have hcn : csize chunk * ((i : Int) + 1) ≤ csize chunk * n :=
+    Int.mul_le_mul_of_nonneg_left (by omega) (by have := csize_pos chunk; omega)
+  have hci : 0 ≤ csize chunk * (i : Int) :=
+    Int.mul_nonneg (by have := csize_pos chunk; omega) (by omega)
+  refine ⟨h.1.store hst fun z h1 h2 => hc z ?_ ?_, h.2.trans (Hybrid.Footprint.byteW_store hst hv)⟩
+  · simp only [elemOfs, intOfZ_zOfInt] at h1; omega
+  · simp only [elemOfs, intOfZ_zOfInt] at h2
+    rw [Int.mul_add, Int.mul_one] at hcn
+    omega
+
+variable {xi : ExternalCalls}
+
+/-- `wp_gstore` with the byte-level frame. -/
+theorem wp_gstoreA {f : function} {Q : Post} {e : env} {le : temp_env} {m m₀ : mem}
+    {ls : List Hybrid.Footprint.Loc}
+    {g : Common.AST.ident} {bg b : block} {vals : Nat → val} {n : Nat}
+    (hge : PTree.get g e = none) (hg : Genv.find_symbol ge.genv_genv g = some bg)
+    (hp : Mem.load .Mint64 m bg (zOfInt 0) = some (.Vptr b Ptrofs.zero))
+    (harr : ArrayAt m .Mint32 b 0 vals n) (hn : n < 2147483648)
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (x : Int) (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x)))
+    (hrty : typeof rhs = tint) (hag : AgreesB m₀ ls m) (hcv : Covers ls b 0 (4 * n))
+    (hQ : ∀ m', ArrayAt m' .Mint32 b 0 (upd vals c (.Vint (ir x))) n → Unch m m' (· = b) →
+      Keep m m' b → AgreesB m₀ ls m' → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (gat g a) rhs) Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) rfl
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, Exec.lvalOfVar, hge, hg, ha, hty, hrhs, hrty]
+  simp only [typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Mptr_eq,
+    show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hp, Exec.assignLoc, Mem.storev]
+  show match Mem.store .Mint32 m b (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 e le m' | none => False
+  rw [addr_int c (by omega), hst]
+  exact hQ m' harr' (Unch.store hst rfl) (Keep.store hst (by
+    simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl]; omega))
+    (agreesB_storeCov hag harr hc hst (Hybrid.Footprint.plainV_int _)
+      (hcv.mono (by omega) (by rw [show csize .Mint32 = 4 from rfl]; omega)))
+
+/-- `wp_storeV` with the byte-level frame. -/
+theorem wp_storeVF {f : function} {Q : Post} {e : env} {le : temp_env} {m m₀ : mem} {bo : block}
+    {ls : List Hybrid.Footprint.Loc}
+    {ofs : ptrofs} {vals : Nat → val} {n : Nat}
+    (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals n)
+    (hn : n < 2147483648) (p : Common.AST.ident) (hp : PTree.get p le = some (.Vptr bo ofs))
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (x : Int) (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x)))
+    (hrty : typeof rhs = tint) (hag : AgreesB m₀ ls m)
+    (hcv : Covers ls bo (intOfZ (Ptrofs.unsigned ofs)) (intOfZ (Ptrofs.unsigned ofs) + 4 * n))
+    (hQ : ∀ m', ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (upd vals c (.Vint (ir x))) n →
+      Unch m m' (· = bo) → Alloc.KeepA m m' → AgreesB m₀ ls m' → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (.Ederef (.Ebinop .Oadd (.Etempvar p (tptr tint)) a (tptr tint)) tint) rhs)
+      Q e le m :=
+  wp_storeVA harr hn p hp a c hc ha hty rhs x hrhs hrty fun m' h1 h2 h3 h4 =>
+    hQ m' h1 h2 h3 (hag.then h4 (Covers.single (by simpa using hcv)))
+
+/-- `wp_zeroThen` with the byte-level frame. -/
+theorem wp_zeroThenA {f : function} {Q : Post} {le : temp_env} {m m₀ : mem} {rest : statement}
+    {ls : List Hybrid.Footprint.Loc}
+    {n : Nat} {bc bW bB : block} {cofs : ptrofs} {vc vw vb : Nat → val}
+    (hnl : 2 * n + 2 < 2147483648)
+    (hcp : PTree.get dense.id.count le = some (.Vptr bc cofs))
+    (hn : PTree.get dense.id.n le = some (.Vint (ir n)))
+    (hc : ArrayAt m .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) vc n)
+    (hW : ArrayAt m .Mint32 bW 0 vw n)
+    (hWp : Mem.load .Mint64 m Block.naugraphWorkperm (zOfInt 0) = some (.Vptr bW Ptrofs.zero))
+    (hB : ArrayAt m .Mint32 bB 0 vb (2 * n + 2))
+    (hBp : Mem.load .Mint64 m Block.naugraphBucket (zOfInt 0) = some (.Vptr bB Ptrofs.zero))
+    (dcW : bc ≠ bW) (dcB : bc ≠ bB) (dWB : bW ≠ bB)
+    (dPc : Block.naugraphWorkperm ≠ bc) (dPW : Block.naugraphWorkperm ≠ bW)
+    (dPB : Block.naugraphWorkperm ≠ bB)
+    (dKc : Block.naugraphBucket ≠ bc) (dKW : Block.naugraphBucket ≠ bW)
+    (dKB : Block.naugraphBucket ≠ bB) (hag : AgreesB m₀ ls m)
+    (hcc : Covers ls bc (intOfZ (Ptrofs.unsigned cofs)) (intOfZ (Ptrofs.unsigned cofs) + 4 * n))
+    (hcW : Covers ls bW 0 (4 * n)) (hcB : Covers ls bB 0 (4 * (2 * n + 2)))
+    (hQ : ∀ le' m', (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) →
+      ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) (fun _ => .Vint (ir 0)) n →
+      ArrayAt m' .Mint32 bW 0 (fun _ => .Vint (ir 0)) n →
+      ArrayAt m' .Mint32 bB 0 (fun _ => .Vint (ir 0)) (2 * n + 2) →
+      Unch m m' (fun z => z = bc ∨ z = bW ∨ z = bB) → Alloc.KeepA m m' → AgreesB m₀ ls m' →
+      Wp xi ge f rest Q empty_env le' m') :
+    Wp xi ge f (zeroThen rest) Q empty_env le m := by
+  let S3 : block → Prop := fun z => z = bc ∨ z = bW ∨ z = bB
+  let A (k : Nat) (le' : temp_env) (m' : mem) : Prop :=
+    (∀ x, x ≠ dense.id.i → PTree.get x le' = PTree.get x le) ∧
+    (∃ v, ArrayAt m' .Mint32 bc (intOfZ (Ptrofs.unsigned cofs)) v n ∧ ∀ j < k, v j = .Vint (ir 0)) ∧
+    (∃ v, ArrayAt m' .Mint32 bW 0 v n ∧ ∀ j < k, v j = .Vint (ir 0)) ∧
+    (∃ v, ArrayAt m' .Mint32 bB 0 v (2 * n + 2) ∧ ∀ j < k, v j = .Vint (ir 0) ∧ v (n + 2 + j) = .Vint (ir 0)) ∧
+    Unch m m' S3 ∧ Alloc.KeepA m m' ∧ AgreesB m₀ ls m'
+  have nW : ¬ S3 Block.naugraphWorkperm := by rintro (h | h | h) <;> simp_all
+  have nK : ¬ S3 Block.naugraphBucket := by rintro (h | h | h) <;> simp_all
+  have hupd : ∀ {v : Nat → val} {k : Nat}, (∀ j < k, v j = .Vint (ir 0)) →
+      ∀ j < k + 1, upd v k (.Vint (ir 0)) j = .Vint (ir 0) := by
+    intro v k h j hj
+    by_cases e : j = k
+    · subst e; exact upd_same _ _ _
+    · rw [upd_ne _ _ e]; exact h j (by omega)
+  simp only [zeroThen]
+  wp_step
+  rw [zeroLoop_eq]
+  refine wp_forLoop dense.id.i dense.id.n _ n (by omega)
+    (fun k le' m' => k ≤ n ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ A k le' m')
+    (fun k le' m' => k < n ∧ PTree.get dense.id.i le' = some (.Vint (ir k)) ∧ A (k + 1) le' m')
+    ?_ ?_ ?_ ?_ ?_
+  · rintro k le' m' ⟨hk, hi, ho, -⟩
+    exact ⟨hk, hi, by rw [ho _ (by decide)]; exact hn⟩
+  · refine ⟨Nat.zero_le _, temps_gss _ _ _, fun x hx => temps_gso _ _ hx,
+      ⟨vc, hc, fun _ h => absurd h (Nat.not_lt_zero _)⟩, ⟨vw, hW, fun _ h => absurd h (Nat.not_lt_zero _)⟩,
+      ⟨vb, hB, fun _ h => absurd h (Nat.not_lt_zero _)⟩, Unch.refl _ _, Alloc.KeepA.refl _, hag⟩
+  · rintro k le' m' hk ⟨-, hi, ho, ⟨c1, hc1, ec1⟩, ⟨w1, hw1, ew1⟩, ⟨b1, hb1, eb1⟩, hu1, hk1, hg1⟩
+    have hcp' : PTree.get dense.id.count le' = some (.Vptr bc cofs) := by
+      rw [ho _ (by decide)]; exact hcp
+    have hik : Exec.evalExpr ge empty_env le' m' (tv dense.id.i) = some (.Vint (ir k)) := hi
+    wp_step; wp_step; wp_step
+    refine wp_storeVF hc1 (by omega) dense.id.count hcp' (tv dense.id.i) k hk hi rfl (ci 0 tint) 0
+      rfl rfl hg1 hcc ?_
+    intro m2 hc2 hu2 hk2 hg2
+    wp_step; wp_step; wp_step
+    have hWp2 : Mem.load .Mint64 m2 Block.naugraphWorkperm (zOfInt 0) =
+        some (.Vptr bW Ptrofs.zero) := by
+      rw [hu2.load _ _ _ dPc, hu1.load _ _ _ nW]; exact hWp
+    refine wp_gstoreA rfl find_naugraphWorkperm hWp2 (hw1.unch hu2 (Ne.symm dcW)) (by omega)
+      (tv dense.id.i) k hk hi rfl (ci 0 tint) 0 rfl rfl hg2 hcW ?_
+    intro m3 hw3 hu3 hk3 hg3
+    wp_step; wp_step; wp_step
+    have hBp3 : Mem.load .Mint64 m3 Block.naugraphBucket (zOfInt 0) =
+        some (.Vptr bB Ptrofs.zero) := by
+      rw [hu3.load _ _ _ dKW, hu2.load _ _ _ dKc, hu1.load _ _ _ nK]; exact hBp
+    refine wp_gstoreA rfl find_naugraphBucket hBp3
+      ((hb1.unch hu2 (Ne.symm dcB)).unch hu3 (Ne.symm dWB)) (by omega)
+      (tv dense.id.i) k (by omega) hi rfl (ci 0 tint) 0 rfl rfl hg3 hcB ?_
+    intro m4 hb4 hu4 hk4 hg4
+    wp_step; wp_step
+    have hn4 : PTree.get dense.id.n le' = some (.Vint (ir n)) := by rw [ho _ (by decide)]; exact hn
+    refine wp_gstoreA rfl find_naugraphBucket (by rw [hu4.load _ _ _ dKB]; exact hBp3) hb4 (by omega)
+      (.Ebinop .Oadd (.Ebinop .Oadd (tv dense.id.n) (ci 2 tint) tint) (tv dense.id.i) tint) (n + 2 + k)
+      (by omega) (by simp only [Exec.evalExpr, hn4, hi, typeof, cop, ir_add]; push_cast; rfl) rfl
+      (ci 0 tint) 0 rfl rfl hg4 hcB ?_
+    intro m5 hb5 hu5 hk5 hg5
+    refine ⟨rfl, hk, hi, ho, ⟨_, ((hc2.unch hu3 dcW).unch hu4 dcB).unch hu5 dcB, hupd ec1⟩,
+      ⟨_, (hw3.unch hu4 dWB).unch hu5 dWB, hupd ew1⟩, ⟨_, hb5, fun j hj => ⟨?_, ?_⟩⟩, ?_, ?_, hg5⟩
+    · rw [upd_ne _ _ (show j ≠ n + 2 + k by omega)]
+      by_cases e : j = k
+      · subst e; exact upd_same _ _ _
+      · rw [upd_ne _ _ e]; exact (eb1 j (by omega)).1
+    · by_cases e : j = k
+      · subst e; exact upd_same _ _ _
+      · rw [upd_ne _ _ (show n + 2 + j ≠ n + 2 + k by omega), upd_ne _ _ (show n + 2 + j ≠ k by omega)]
+        exact (eb1 j (by omega)).2
+    · exact hu1.trans ((((hu2.mono fun _ h => .inl h).trans (hu3.mono fun _ h => .inr (.inl h))).trans
+        (hu4.mono fun _ h => .inr (.inr h))).trans (hu5.mono fun _ h => .inr (.inr h)))
+    · exact hk1.trans (((hk2.trans (Alloc.KeepA.of_keep hu3 hk3)).trans (Alloc.KeepA.of_keep hu4 hk4)).trans
+        (Alloc.KeepA.of_keep hu5 hk5))
+  · rintro k le' m' ⟨hkn, hi, ho, hc', hw', hb', hu', hk', hg'⟩
+    exact ⟨hi, hkn, temps_gss _ _ _, fun x hx => by
+      rw [temps_gso _ _ hx, ho x hx], hc', hw', hb', hu', hk', hg'⟩
+  · rintro le' m' ⟨-, hi, ho, ⟨c1, hc1, ec1⟩, ⟨w1, hw1, ew1⟩, ⟨b1, hb1, eb1⟩, hu1, hk1, hg1⟩
+    have hn' : PTree.get dense.id.n le' = some (.Vint (ir n)) := by rw [ho _ (by decide)]; exact hn
+    have hBp1 : Mem.load .Mint64 m' Block.naugraphBucket (zOfInt 0) =
+        some (.Vptr bB Ptrofs.zero) := by rw [hu1.load _ _ _ nK]; exact hBp
+    simp only [seqPost, Post.after, E0_append]
+    wp_step; wp_step; wp_step
+    refine wp_gstoreA rfl find_naugraphBucket hBp1 hb1 (by omega) (tv dense.id.n) n (by omega)
+      hn' rfl (ci 0 tint) 0 rfl rfl hg1 hcB ?_
+    intro m2 hb2 hu2 hk2 hg2
+    wp_step; wp_step; wp_step
+    refine wp_gstoreA rfl find_naugraphBucket (by rw [hu2.load _ _ _ dKB]; exact hBp1) hb2 (by omega)
+      (.Ebinop .Oadd (tv dense.id.n) (ci 1 tint) tint) (n + 1) (by omega)
+      (by simp only [Exec.evalExpr, hn', typeof, cop, ir_add]; rfl) rfl (ci 0 tint) 0 rfl rfl hg2 hcB ?_
+    intro m3 hb3 hu3 hk3 hg3
+    simp only [E0_append]
+    refine hQ le' m3 ho ((hc1.unch hu2 dcB).unch hu3 dcB |>.congr fun j hj => ec1 j hj)
+      ((hw1.unch hu2 dWB).unch hu3 dWB |>.congr fun j hj => ew1 j hj)
+      (hb3.congr fun j hj => ?_)
+      (hu1.trans ((hu2.mono fun _ h => .inr (.inr h)).trans (hu3.mono fun _ h => .inr (.inr h))))
+      (hk1.trans ((Alloc.KeepA.of_keep hu2 hk2).trans (Alloc.KeepA.of_keep hu3 hk3))) hg3
+    simp only [upd]
+    split
+    · rfl
+    · split
+      · rfl
+      · by_cases hjn : j < n
+        · exact (eb1 j hjn).1
+        · have := (eb1 (j - (n + 2)) (by omega)).2
+          rwa [show n + 2 + (j - (n + 2)) = j by omega] at this
+
+end NautyVerified.Proofs.Refine
