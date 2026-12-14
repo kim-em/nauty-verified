@@ -2319,3 +2319,36 @@ def sparse_bestcell_run_source(original, base=None):
 
 SPARSE_CANDIDATES["bcr"] = sparse_bestcell_run_source
 sparse_candidate_source = sparse_bestcell_run_source
+
+def pair_rows(text):
+    """refine's nontrivial pass, two-position splitter: each member `labc1 = lab[i]` is
+    tested at bit labc1 of the splitter's rows `gptr = GRAPHROW(g,v1,m)` and
+    `set1 = GRAPHROW(g,v2,m)` by the shift-to-sign test, instead of testing row lab[i] at
+    bits v1 and v2. The rows are set in the pair branch itself (gcc hoists the invariant
+    address arithmetic), so the proof needs no fact about them across members. This reads
+    the same bits because the graph is undirected (the proof's `GSymm`), and both tests are
+    unconditional because v1 = lab[split1] and v2 = lab[split2] differ (`LabInj`: lab is a
+    permutation). `gptr`, `set1` and `labc1` are refine's existing locals."""
+    i = text.index("\nrefine(graph *g")
+    j = text.index("\nrefine_trivial(graph *g", i)
+    body = text[i:j]
+    for ind in ("                    ", "                        "):
+        old = (f"\n{ind}set2 = GRAPHROW(g,lab[i],m);\n{ind}if (ISELEMENT(set2,v1)) ++cnt;\n"
+               f"{ind}if (v2 != v1)\n{ind}    if (ISELEMENT(set2,v2)) ++cnt;\n")
+        new = (f"\n{ind}gptr = GRAPHROW(g,v1,m);\n{ind}set1 = GRAPHROW(g,v2,m);\n"
+               f"{ind}labc1 = lab[i];\n"
+               f"{ind}if ((long)(gptr[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;\n"
+               f"{ind}if ((long)(set1[SETWD(labc1)] << SETBT(labc1)) < 0) ++cnt;\n")
+        if body.count(old) != 1:
+            raise ValueError("pair_rows: unexpected pair test")
+        body = body.replace(old, new)
+    return text[:i] + body + text[j:]
+
+
+def pair_rows_source(original, base=None):
+    """iso, with refine's pair test reading the splitter's rows (gcc runtime)."""
+    return pair_rows((base or isautom_lowbit_source)(original))
+
+
+CANDIDATES["p2h"] = pair_rows_source
+candidate_source = pair_rows_source

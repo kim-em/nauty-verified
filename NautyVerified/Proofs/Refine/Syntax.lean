@@ -292,10 +292,11 @@ abbrev countRest : statement :=
         (.Sifthenelse (.Ebinop .Ole (tv (idOf 723)) (tv dense.id.«cell2») tint) .Sskip .Sbreak))
       (.Ssequence (sk (.Sset dense.id.«cnt» (ci 0 tint)))
 (.Ssequence (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«split2») (.Ebinop .Oadd (tv dense.id.«split1») (ci 1 tint) tint) tint)
-(.Ssequence (sk (.Sset dense.id.«set2» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (ix dense.id.«lab» (tv dense.id.«i»)) tulong) tulong) (tptr tulong))))
- (.Ssequence (sk (.Sifthenelse (isElement dense.id.«set2» dense.id.«naugraph:bit» (tv dense.id.«v1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))
- (sk (.Sifthenelse (.Ebinop .One (tv dense.id.«v2») (tv dense.id.«v1») tint)
-   (sk (.Sifthenelse (isElement dense.id.«set2» dense.id.«naugraph:bit» (tv dense.id.«v2»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip)) .Sskip))))
+(.Ssequence (sk (.Sset dense.id.«gptr» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«v1») tulong) tulong) (tptr tulong))))
+ (.Ssequence (sk (.Sset dense.id.«set1» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«v2») tulong) tulong) (tptr tulong))))
+ (.Ssequence (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«i»))))
+ (.Ssequence (sk (.Sifthenelse (inRowE dense.id.«gptr» (tv dense.id.«labc1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))
+ (sk (.Sifthenelse (inRowE dense.id.«set1» (tv dense.id.«labc1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))))))
 (.Ssequence (sk (.Sset dense.id.«set1» (winPtr (.Evar dense.id.«naugraph:workset» (tptr tulong))))) (.Ssequence (sk
             (.Sset dense.id.«set2»
               (winPtr (.Ebinop .Oadd
@@ -442,10 +443,11 @@ abbrev cellN : statement :=
     (sk (.Sset dense.id.«i» (tv dense.id.«cell1»)))
     (.Ssequence (sk (.Sset dense.id.«cnt» (ci 0 tint)))
 (.Ssequence (sk (.Sifthenelse (.Ebinop .Oeq (tv dense.id.«split2») (.Ebinop .Oadd (tv dense.id.«split1») (ci 1 tint) tint) tint)
-(.Ssequence (sk (.Sset dense.id.«set2» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (ix dense.id.«lab» (tv dense.id.«i»)) tulong) tulong) (tptr tulong))))
- (.Ssequence (sk (.Sifthenelse (isElement dense.id.«set2» dense.id.«naugraph:bit» (tv dense.id.«v1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))
- (sk (.Sifthenelse (.Ebinop .One (tv dense.id.«v2») (tv dense.id.«v1») tint)
-   (sk (.Sifthenelse (isElement dense.id.«set2» dense.id.«naugraph:bit» (tv dense.id.«v2»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip)) .Sskip))))
+(.Ssequence (sk (.Sset dense.id.«gptr» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«v1») tulong) tulong) (tptr tulong))))
+ (.Ssequence (sk (.Sset dense.id.«set1» (.Ebinop .Oadd (.Ecast (pv dense.id.«g») (tptr tulong)) (.Ebinop .Omul (tv dense.id.«m») (.Ecast (tv dense.id.«v2») tulong) tulong) (tptr tulong))))
+ (.Ssequence (sk (.Sset dense.id.«labc1» (ix dense.id.«lab» (tv dense.id.«i»))))
+ (.Ssequence (sk (.Sifthenelse (inRowE dense.id.«gptr» (tv dense.id.«labc1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))
+ (sk (.Sifthenelse (inRowE dense.id.«set1» (tv dense.id.«labc1»)) (sk (.Sset dense.id.«cnt» (.Ebinop .Oadd (tv dense.id.«cnt») (ci 1 tint) tint))) .Sskip))))))
 (.Ssequence (sk (.Sset dense.id.«set1» (winPtr (.Evar dense.id.«naugraph:workset» (tptr tulong))))) (.Ssequence (sk
           (.Sset dense.id.«set2»
             (winPtr (.Ebinop .Oadd
