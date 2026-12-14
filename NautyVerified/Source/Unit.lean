@@ -206,6 +206,25 @@ structure UnitFile where
   names : List (Nat × String)
   /-- Identifiers of globals with `static` storage. -/
   statics : List Nat
+  /-- The frontend's declaration facts for each identifier that has them, as
+  the bridge's `print_named` operation takes them. -/
+  declarations : List (Nat × Json)
+
+/-- A name in the frontend's interchange file: a JSON string, or an array of
+bytes when the name is not valid UTF-8. Lean names are strings, so a byte
+array is accepted only when its bytes are UTF-8. -/
+def nameOfJson (json : Json) : Except String String := do
+  match json with
+  | .str name => return name
+  | .arr bytes =>
+      let bytes ← bytes.mapM fun byte => do
+        let n ← byte.getNat?
+        unless n < 256 do throw "bad byte in name"
+        return n.toUInt8
+      match String.fromUTF8? (ByteArray.mk bytes) with
+      | some name => return name
+      | none => throw "name is not valid UTF-8"
+  | _ => throw "bad name"
 
 def readUnitFile (path : System.FilePath) : CommandElabM UnitFile := do
   let text ← IO.FS.readFile path
@@ -215,12 +234,12 @@ def readUnitFile (path : System.FilePath) : CommandElabM UnitFile := do
   let (program, ctx) ← match Prototype.decodeSource json with
     | .ok r => pure r
     | .error e => throwError "{path}: {e}"
-  let parsed : Except String (List (Nat × String) × List Nat) := do
+  let parsed : Except String (List (Nat × String) × List Nat × List (Nat × Json)) := do
     let names ← (← json.getObjVal? "names").getArr?
     let names ← names.toList.mapM fun entry => do
       let pair ← entry.getArr?
       unless pair.size == 2 do throw "bad name entry"
-      return (posToNat (← Prototype.dec_pos 0 pair[0]!), ← pair[1]!.getStr?)
+      return (posToNat (← Prototype.dec_pos 0 pair[0]!), ← nameOfJson pair[1]!)
     let symbols ← (← (← json.getObjVal? "configuration").getObjVal? "symbols").getArr?
     let statics ← symbols.toList.filterMapM fun entry => do
       let pair ← entry.getArr?
@@ -229,11 +248,17 @@ def readUnitFile (path : System.FilePath) : CommandElabM UnitFile := do
       if storage == "static" then
         return some (posToNat (← Prototype.dec_pos 0 pair[0]!))
       else return none
-    return (names, statics)
-  let (names, statics) ← match parsed with
+    let declarations ← (← json.getObjVal? "declarations").getArr?
+    let declarations ← declarations.toList.mapM fun entry => do
+      let pair ← entry.getArr?
+      unless pair.size == 2 do throw "bad declaration entry"
+      return (posToNat (← Prototype.dec_pos 0 pair[0]!), pair[1]!)
+    return (names, statics, declarations)
+  let (names, statics, declarations) ← match parsed with
     | .ok r => pure r
     | .error e => throwError "{path}: {e}"
-  return { program, fresh := Cfrontend.SimplExpr.first_unused_ident ctx (), names, statics }
+  return { program, fresh := Cfrontend.SimplExpr.first_unused_ident ctx (), names, statics,
+           declarations }
 
 /-- `kernel_rfl name : lhs = rhs` adds the theorem, proved by `Eq.refl` and checked
 by the kernel alone. -/

@@ -17,7 +17,6 @@ namespace NautyVerified.Proofs.Sparse
 
 open Std.Do
 open Hex.GraphIso.Nauty.Sparse
-set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
 
 /-- Where row `s + k` starts. -/

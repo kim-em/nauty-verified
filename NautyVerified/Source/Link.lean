@@ -20,7 +20,10 @@ import NautyVerified.Source.Rename
 The command adds `prog.sigma.<unit>` and `prog.sigmaG.<unit>` (the renaming
 of each unit, for identifiers in general and for global symbols),
 `prog.id.<key>`, `prog.keys` (the key of each shared identifier, in order),
-`prog.names` (each identifier with its key), `prog.program` with its parts,
+`prog.names` (each identifier with its key), `prog.declarations` (the
+frontend's declaration facts of each shared identifier, renamed like the
+global symbols, as compressed JSON for the bridge's `print_named`; where several
+units declare a symbol, the facts of a unit that defines it), `prog.program` with its parts,
 and `prog.link_eq`:
 `linkUnits [(prog.sigma.u₁, prog.sigmaG.u₁, u₁.program), …] = some prog.program`, checked by
 the kernel. It then adds `prog.clight` and `prog.locals` as `c_unit` does.
@@ -161,11 +164,14 @@ elab_rules : command
       if ext.isNone || j < baseKeys then j + 1 else baseKeys + 1 + linkGap + (j - baseKeys)
     let mut sigmas : Array (PTree.t positive × PTree.t positive) := #[]
     let mut renamed : Array Cfrontend.Csyntax.program := #[]
+    let mut declarations : Std.HashMap Nat Json := {}
+    let mut declarationOrder : Array Nat := #[]
     for u in units do
       let uname := u.getId.toString
       let f ← readUnitFile s!"c/csyntax/{uname}.json"
       let mut sigma : PTree.t positive := PTree.empty positive
       let mut sigmaG : PTree.t positive := PTree.empty positive
+      let mut globalOf : Std.HashMap Nat Nat := {}
       for (i, str) in f.names do
         let mut js : Array Nat := #[]
         for key in [str, if f.statics.contains i then s!"{uname}:{str}" else str] do
@@ -179,6 +185,18 @@ elab_rules : command
         let a := PArith.BinPos.Pos.of_nat i
         sigma := PTree.set a (PArith.BinPos.Pos.of_nat js[0]!) sigma
         sigmaG := PTree.set a (PArith.BinPos.Pos.of_nat js[1]!) sigmaG
+        globalOf := globalOf.insert i js[1]!
+      let defines (facts : Json) : Bool := (facts.getObjValAs? Bool "defined").toOption.getD false
+      for (i, facts) in f.declarations do
+        let some j := globalOf[i]?
+          | throwError "c_link: {uname} declares identifier {i}, which has no name"
+        match declarations[j]? with
+        | none =>
+            declarations := declarations.insert j facts
+            declarationOrder := declarationOrder.push j
+        | some earlier =>
+            if defines facts && !defines earlier then
+              declarations := declarations.insert j facts
       let some p := renameProgram (sigmaOf sigma) (sigmaOf sigmaG) f.program
         | throwError "c_link: renamed composites of {uname} do not build"
       sigmas := sigmas.push (sigma, sigmaG)
@@ -199,6 +217,8 @@ elab_rules : command
     if ext.isNone then
       addDef (base ++ `keys) (toTypeExpr (List String)) (toExpr keys.toList)
     addDef (base ++ `names) (toTypeExpr (List (Nat × String))) (toExpr names)
+    let declarationList := declarationOrder.toList.map fun j => (j, declarations[j]!.compress)
+    addDef (base ++ `declarations) (toTypeExpr (List (Nat × String))) (toExpr declarationList)
     emitProgram base nameOf acc fresh
     let entries ← units.mapM fun u =>
       `(($(rootIdent (base ++ `sigma ++ u.getId)), $(rootIdent (base ++ `sigmaG ++ u.getId)),

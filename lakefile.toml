@@ -4,12 +4,12 @@ defaultTargets = ["NautyVerified"]
 [[require]]
 name = "compcert4lean"
 git = "https://github.com/kim-em/compcert4lean.git"
-rev = "03d48470d58705ccfe876e3dc86e8fbda159df88"  # branch nauty-verified
+rev = "b2273b556c5ed09dd839879fd0f04e1240d4f17b"  # branch nauty-verified-v4.37.0-rc2
 
 [[require]]
 name = "hex-graph-iso"
 git = "https://github.com/leanprover/hex-graph-iso.git"
-rev = "v0.12.0"
+rev = "v0.15.0"
 
 [[lean_lib]]
 name = "NautyVerified"
@@ -30,7 +30,7 @@ root = "NautyVerified.Tools.SparseExpected"
 [[require]]
 name = "verso"
 git = "https://github.com/leanprover/verso.git"
-rev = "v4.35.0-rc3"
+rev = "v4.37.0-rc2"
 
 [[lean_lib]]
 name = "NautyVerifiedManual"

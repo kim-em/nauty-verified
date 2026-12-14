@@ -26,6 +26,7 @@ out, compcert, kind = sys.argv[1], sys.argv[2], sys.argv[3]
 json.dump({"operation": "print_named", "root": compcert,
            "configuration": {"pic": False, "pie": False, "common": False, "optimization": "O0"},
            "names": json.load(open(f"{out}/names.json")),
+           "declarations": json.load(open(f"{out}/declarations.json")),
            "input": f"{out}/asm.json", "output": f"{out}/{kind}.s"}, open(f"{out}/print.json", "w"))
 PY
 bridge="$c4l/.lake/prototype/bridge/bridge"

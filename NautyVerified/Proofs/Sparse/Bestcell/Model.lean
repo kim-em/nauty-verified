@@ -20,7 +20,6 @@ namespace NautyVerified.Proofs.Sparse.Bestcell
 open Std.Do
 open Hex.GraphIso.Nauty (cellEnd)
 open Hex.GraphIso.Nauty.Sparse
-set_option mvcgen.warning false
 set_option linter.deprecated.syntax false
 
 /-- The cell scan's state: the nontrivial cells' starts and sizes, the

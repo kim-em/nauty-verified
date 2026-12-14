@@ -30,7 +30,6 @@ namespace NautyVerified.Spec.SearchInf
 
 open Hex.GraphIso.Nauty
 open Std.Do
-set_option mvcgen.warning false
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false

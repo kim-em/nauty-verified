@@ -24,7 +24,6 @@ theorem cmplu_same (vp : block → Z → Bool) (c : Lib.Integers.comparison) (b 
   rcases hb : Common.Values.eq_block b b with h | h
   · show (if _ then _ else _) = _
     simp only [show X86_64.Archi.ptr64 = true from rfl, ite_true]
-    rw [hb]
     show (if true = true then _ else _) = _
     rw [ite_eq_left rfl]
     exact ite_eq_left (by rw [Bool.and_eq_true]; exact ⟨h1, h2⟩)
@@ -48,14 +47,13 @@ theorem ArrayAt.valid_pointer {m : mem} {chunk : memory_chunk} {b : block} {base
     have h2' : (d : Int) < c * n := by rw [hc] at h2; omega
     have : (c * n : Nat) ≤ c * (d / c) := this
     omega
-  have hc' : intOfZ (size_chunk chunk) = c := hc
   have hcast : ((c * (d / c) : Nat) : Int) = (c : Int) * ((d / c : Nat) : Int) := by push_cast; rfl
   have hw := (h.writable (d / c) hi).1 (zOfInt o) ⟨by
       change intOfZ (zOfInt _) ≤ intOfZ (zOfInt o)
       simp only [intOfZ_zOfInt, hc]
       omega, by
       change intOfZ (zOfInt o) < intOfZ (ZArith.BinInt.Z.add _ _)
-      simp only [elemOfs, intOfZ_zOfInt, intOfZ_add, hc, hc']
+      simp only [elemOfs, intOfZ_zOfInt, intOfZ_add, hc]
       omega⟩
   exact (Mem.valid_pointer_nonempty_perm m b _).2 (Mem.perm_implies _ _ _ _ _ _ hw (.perm_any_N _))
 
