@@ -55,4 +55,38 @@ theorem MapK.st3 {P : TP} {nnt i : Nat} {mx : Int} {best h hc cnt h' cnt' : Nat}
     (hb : d'.regs.rbp.toBitVec = BitVec.ofNat 64 cnt') : MapK P nnt i mx best h' hc cnt' d' :=
   ⟨hk.c.st3 h1 h2 h3 h4 h5 h6 h7 h8 h9, h10 ▸ hk.r11, hs, h11 ▸ hk.rbx, hb⟩
 
+/-- `decq` of `t + 1`. -/
+theorem st3_dec (t : Nat) : BitVec.ofNat 64 (t + 1) - 1 = BitVec.ofNat 64 t := by
+  rw [← ofNat64_add_one]; bv_omega
+
+/-- `decq; jle` on `t + 1`: taken iff `t = 0`. -/
+theorem st3_dec_le (t : Nat) (ht : t < 2 ^ 62) :
+    ((BitVec.ofNat 64 t).msb != ((BitVec.ofNat 64 t).toInt != (BitVec.ofNat 64 (t + 1)).toInt - 1) ||
+      BitVec.ofNat 64 t == BitVec.zero 64) = decide (t = 0) := by
+  have e1 : (BitVec.ofNat 64 (t + 1)).toInt = ((t + 1 : Nat) : Int) := toInt_ofNat64 (by omega)
+  have e2 : (BitVec.ofNat 64 t).toInt = (t : Int) := toInt_ofNat64 (by omega)
+  rw [e1, Track3.Refine.zero_iff64, BitVec.msb_eq_toInt]; simp only [e2]
+  rcases Nat.eq_zero_or_pos t with h | h
+  · subst h; rfl
+  · have h1 : ¬ ((t : Int) = 0) := by omega
+    have h2 : ¬ ((t : Int) < 0) := by omega
+    have h3 : ((t + 1 : Nat) : Int) - 1 = (t : Int) := by omega
+    rw [h3]
+    simp [h1, h2, h, Nat.pos_iff_ne_zero.mp h]
+
+/-- `decq; jg` on `t + 1`: taken iff `0 < t`. -/
+theorem st3_dec_g (t : Nat) (ht : t < 2 ^ 62) :
+    (!(BitVec.ofNat 64 t == BitVec.zero 64) && ((BitVec.ofNat 64 t).msb ==
+      ((BitVec.ofNat 64 t).toInt != (BitVec.ofNat 64 (t + 1)).toInt - 1))) = decide (0 < t) := by
+  have e1 : (BitVec.ofNat 64 (t + 1)).toInt = ((t + 1 : Nat) : Int) := toInt_ofNat64 (by omega)
+  have e2 : (BitVec.ofNat 64 t).toInt = (t : Int) := toInt_ofNat64 (by omega)
+  rw [e1, Track3.Refine.zero_iff64, BitVec.msb_eq_toInt]; simp only [e2]
+  rcases Nat.eq_zero_or_pos t with h | h
+  · subst h; rfl
+  · have h1 : ¬ ((t : Int) = 0) := by omega
+    have h2 : ¬ ((t : Int) < 0) := by omega
+    have h3 : ((t + 1 : Nat) : Int) - 1 = (t : Int) := by omega
+    rw [h3]
+    simp [h1, h2, h, Nat.pos_iff_ne_zero.mp h]
+
 end Track3.SpTargetcell
