@@ -1072,6 +1072,47 @@ There are two new dense entrants, both proved. Sparse frame 37 is identical to f
 - **Second attempt:** CPU 128 was 6% busy before and 4% after, the load average stayed at 85, and track 4's total was 14.37 s. It reproduces the first attempt to within 0.006 on every ratio: iteration 6 against iteration 5 is 1.104× (1.108×), and check26 against check25 is 1.028× (1.027×). It also reproduces the shifts in the carried-over ratios (iteration 5 1.918×, blk 1.391×). So, as in frames 35–36, they look like an effect of the lineup, not of load.
 - **check25 against track 4** is 1.840× and 1.845× here, between its frame-36 setting (1.80×) and its frame-35 setting (1.85×). All comparisons in the table are within one run, so they don't depend on this.
 
+### Frame 38 (sparse): track 2 check27a; track 4's sparse ELF is now proved
+
+There is one new sparse entrant, track 2 check27a, run in one lineup with every sparse leader. Dense frame 38 is identical to frame 37.
+
+**Track 4 sparse is now proved.** `Track4.Final.sparse_elf_correct` covers the sparse ELF `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875`. This is the same file, byte for byte (`cmp`), as the sparse track 4 baseline used since frame 0 (`.lake/verified-opt/track4/sparse`), so the earlier sparse track 4 curves already show the proved binary. The record is in opt-track4's `experiments/verified-opt/track4/TRUST.md` at f48b9d9d:
+- `TRACK4_SPARSE_FINAL=1 check_trust.sh` was run in a fresh clone of opt/track4 and exited 0. It was resumed at b9f6e8e3 after an external SIGTERM; that commit differs from 5e21c709 only in `kraken/setup.sh`.
+- Every end-to-end and component theorem uses [propext, Classical.choice, Quot.sound] (`sparse_load` uses propext and Quot.sound only).
+- The trust check passed on 58751 constants.
+- `sparseElf` equals receipt `elf_sha256.sparse`, which is `867f7cd0…`.
+
+The coordinator also reports that main checked the clean-clone run. On sparse, track 4's curve is now drawn as proved; dense track 4 stays "proof pending".
+
+**Track 2 check27a** is from opt/track2-sg @ 0030fc9f (docs), with the code at 9a6980cd. It replaces sparse `bestcell_sg_core` with Kraken-proved assembly (`bs.S`). It is the third replaced sparse routine, and `sparsenauty_track2` gains a fifth conjunct. The pipeline also drops the uncalled `bestcell_sg_count`. The branch merges check26 (3b546505). The C change since check25 is `c/opt/nausparse.c` and its `csyntax` JSON for sparse, plus check26's `c/opt/naugraph.c` on dense. The trusted harness is unchanged (`io_stdio.c` `1df37ed2…`, `nv_sys.h` `84ad887f…`, `nv_io.c` `0601b013…`, `zalloc.c` `e7cb4571…`).
+- **ELF:** `1297f23964f4f2b29992b8c37c61c1345d52da35f87a53d02254e7c44c59d7ba`, and `asm.json` `885df3a2…`. Both match `experiments/hybrid/SHA256SUMS` at 0030fc9f. I copied `.lake/t2-check27a/sparse-external/` to `.lake/verified-opt/track2-check27a/sparse-external/` and checked the hashes of the copies.
+- **Objects:** `bs.S` (`46b27c8b…`) and `bs.o` (`0abb9d4a…`) are new. `sg.S`, `sg.o`, `leaf.S` and `leaf.o` are byte-identical to check25's. `sparse.o` changed (`e03f753b…`).
+- **Audit:** in opt-track2-sg's `.lake/t2-check27a.log`:
+  - lines 239442–239443: `sparsenauty_track2` and `densenauty_track2` depend only on [propext, Classical.choice, Quot.sound];
+  - lines 313314–313339: the audited list of 26 theorems, all [propext, Classical.choice, Quot.sound]. The sparse hybrid theorems (`sparsenauty_track2`, `_correct`, `_shim_calls_ok`, `_reference_exists` and `leaf_bridge`) are at 313335–313339;
+  - line 313340: the trust check passed on 971603 constants;
+  - line 313346: the ELF hash `1297f239…`;
+  - line 313358: "EXIT 0";
+  - line 202539: 95 sparse functions are aligned to 64 bytes.
+  The log has no occurrence of `sorry`.
+- **Worktree:** opt-track2-sg was clean. The ELFs date from 01:03 and the log from 01:48.
+
+**Run.** [runs/frame38-sparse](runs/frame38-sparse) has 4 entrants and 8 rounds; it is the second attempt. Every output matched the expected output.
+
+| Entrant | Total of medians | vs track 4 (geomean, total) | vs track 2 check25 (geomean, total) | vs track 1 blk (geomean, total) |
+|---|---:|---:|---:|---:|
+| track 2 check27a | 2.31 s | 1.013×, 1.204× | 1.025×, 1.041× | 1.127×, 1.162× |
+| track 2 check25 (frame 35) | 2.41 s | 0.989×, 1.156× | 1 | 1.100×, 1.116× |
+| track 1 blk (frame 31) | 2.69 s | 0.899×, 1.036× | 0.909×, 0.896× | 1 |
+| track 4 (now proved) | 2.79 s | 1 | — | — |
+
+- **Standings:** check27a extends track 2's sparse lead, to 1.127× over track 1 blk by geomean. It is the first sparse entrant faster than track 4 by geomean (1.013×).
+- **Drawing:** from this frame, sparse track 4 is drawn as proved, in the same grey.
+
+**Host load.**
+- **First attempt:** kept as [runs/frame38-sparse-busy](runs/frame38-sparse-busy). After a wait for the load average to fall below 80, CPU 7 was 0% busy before and 10% after, and the load average went from 76 to 78. Every absolute time was about 10% up, and track 4's total was 3.01 s. The carried-over ratios came out 1.5–2.2% low: check25 0.970× and blk 0.886× against track 4, compared with 0.992× and 0.901× in frame 35. Check27a against check25 was 1.021× and 1.034× there.
+- **Second attempt:** I started it after the load average fell below 60, which took an hour (`.lake/verified-opt/wait-frame38-load2.log`). CPU 33 was 14% busy by the runner's before sample and 3% after, and the load average went from 53 to 54. Track 4's total is 2.79 s. The carried-over ratios are within 0.003 of frame 35: check25 0.989×, blk 0.899×, and check25 against blk 1.100× (1.101×).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

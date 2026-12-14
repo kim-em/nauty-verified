@@ -1,0 +1,29 @@
+{
+ "dense": [],
+ "sparse": [
+  {
+   "label": "track2-check27a",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check27a/sparse-external/sparse-hybrid",
+   "build": "opt/track2-sg @ 0030fc9f (code 9a6980cd): check27a, sparse bestcell_sg_core in Kraken-proved asm (bs.S), the third replaced sparse routine; trust check passed (971603 constants, opt-track2-sg .lake/t2-check27a.log); copied from opt-track2-sg .lake/t2-check27a/sparse-external, sha256 checked against experiments/hybrid/SHA256SUMS @ 0030fc9f"
+  },
+  {
+   "label": "track2-check25",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check25/sparse-external/sparse-hybrid",
+   "build": "frame 35 artifact (opt/track2 @ e1564b9b)"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-sparse/sparse",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)"
+  },
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh; byte-identical (cmp) to opt-track4 .lake/verified-opt/track4/sparse 867f7cd0..., now proved (Track4.Final.sparse_elf_correct, TRUST.md @ f48b9d9d)"
+  }
+ ]
+}
