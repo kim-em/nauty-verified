@@ -55,9 +55,9 @@ abbrev kT : Nat := 124           -- region T's first instruction (`movslq (%r12,
 abbrev kTCell : Nat := 129       -- `.Lt_cell` (head: r8 cell1, r11 prev)
 abbrev kNt : Nat := 236          -- `.Lnt`
 abbrev kNCell : Nat := 317       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 525       -- `.Ln_done`
-abbrev kFinish : Nat := 530      -- `.Lfinish`
-abbrev kOld : Nat := 550         -- `.Lold` (`jmp 0x407d10`)
+abbrev kNDone : Nat := 536       -- `.Ln_done`
+abbrev kFinish : Nat := 541      -- `.Lfinish`
+abbrev kOld : Nat := 561         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 
