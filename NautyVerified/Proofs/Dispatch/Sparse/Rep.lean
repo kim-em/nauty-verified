@@ -2,6 +2,7 @@ import NautyVerified.Proofs.Dispatch.DenseRep
 import NautyVerified.Proofs.Sparse.Init.Satisfies
 import NautyVerified.Proofs.Sparse.Refine.Marks2
 import NautyVerified.Proofs.Sparse.Refine.Wide
+import NautyVerified.Proofs.Sparse.Bestcell.Globals
 import NautyVerified.Proofs.Sparse.Freedyn
 import NautyVerified.Proofs.Sparse.Targetcell.Syntax
 import NautyVerified.Proofs.Sparse.Updatecan.Rows
@@ -59,6 +60,7 @@ local notation "W4S" => Sparse.Refine.Block.work4Sz
 local notation "BIT" => Sparse.Refine.Block.bit
 local notation "NSG" => Sparse.Refine.Block.nvSgArg
 local notation "NE0" => Sparse.Refine.Block.nvSgE0
+local notation "NBC" => Sparse.Refine.Block.nvBcsgArg
 local notation "SN" => Sparse.Block.snwork
 local notation "SNS" => Sparse.Block.snworkSz
 
@@ -96,7 +98,7 @@ def sparseSlots : List Slot :=
 
 /-- The globals nausparse.c's procedures write. -/
 def sparseWGlobs : List block :=
-  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S, NSG, NE0]
+  [VM1, VM1S, VM1V, VM2, VM2S, VM2V, W1, W1S, W2, W2S, W3, W3S, W4, W4S, NSG, NE0, NBC]
 
 /-- nausparse.c's globals. -/
 def sparseGlobs : List block := sparseWGlobs ++ [BIT, SN, SNS]
@@ -199,11 +201,12 @@ def WorkInts (m : mem) : Prop := IntsAt m W1 W1S ∧ IntsAt m W2 W2S ∧ IntsAt 
 
 /-- The scratch state: the six pairs, the globals valid, both mark invariants,
 `HITS` (`work3`) holding naturals below `2^31` up to its capacity, `work1`,
-`work2` and `work4` holding `int`s up to theirs, and `nv_sg_arg` writable. -/
+`work2` and `work4` holding `int`s up to theirs, and `nv_sg_arg` and `nv_bcsg_arg` writable. -/
 def sparseWork (m : mem) : Prop :=
   SlotsOk m sparseSlots sparseL ∧ (∀ z ∈ sparseL, Mem.valid_block m z) ∧
     (∃ c b s k, MarksAt m c b s k) ∧ (∃ c b s k, Sparse.Marks2.MarksAt m c b s k) ∧
-    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b) ∧ WorkInts m ∧ Sparse.Refine.SgArgOk m
+    (∃ c b, DynAt m W3 W3S 4 c b ∧ HitsOk m c b) ∧ WorkInts m ∧
+    (Sparse.Refine.SgArgOk m ∧ Sparse.Bestcell.BcPerm m)
 
 theorem IntsAt.unch {m m' : mem} {S : block → Prop} {W WS : block} (h : IntsAt m W WS)
     (hu : Unch m m' S) (hW : ¬ S W) (hWS : ¬ S WS)
@@ -240,10 +243,10 @@ def sparseRep : DispatchRep sparseGe sparseOps where
   updatecan := Sparse.Block.updatecan
   refine := Sparse.Refine.Block.refine
   refine1 := Sparse.Refine.Block.refine
-  cheapautom := PArith.BinPos.Pos.of_nat 200
+  cheapautom := PArith.BinPos.Pos.of_nat 301
   targetcell := Sparse.Block.targetcell
-  freedyn := PArith.BinPos.Pos.of_nat 92
-  check := PArith.BinPos.Pos.of_nat 314
+  freedyn := PArith.BinPos.Pos.of_nat 220
+  check := PArith.BinPos.Pos.of_nat 24
   init := .Vptr Sparse.Block.init Ptrofs.zero
   wsP := SN
   wsS := SNS
@@ -274,7 +277,7 @@ def sparseRep : DispatchRep sparseGe sparseOps where
   globs_valid hw z hz := hw.2.1 z (List.mem_append_left _ hz)
   work_unch hw hu hg hk hv := by
     obtain ⟨hs, hL, ⟨c1, b1, s1, k1, h1⟩, ⟨c2, b2, s2, k2, h2⟩, ⟨c3, b3, d3, h3⟩,
-      ⟨⟨e1, f1, g1, i1⟩, ⟨e2, f2, g2, i2⟩, ⟨e4, f4, g4, i4⟩⟩, hsg⟩ := hw
+      ⟨⟨e1, f1, g1, i1⟩, ⟨e2, f2, g2, i2⟩, ⟨e4, f4, g4, i4⟩⟩, hsg, hbc⟩ := hw
     have h := hs.unch hu (fun p hp => ⟨hg _ (slot_globs hp).1, hg _ (slot_globs hp).2⟩) hk
     have hk3 := fun (hc : 0 < c3) => hk b3 ⟨(W3, W3S, 4), by simp [sparseSlots], c3, hc, d3⟩
     refine ⟨⟨h.1, fun z hz => hv z (hL z hz), ⟨c1, b1, s1, k1, ?_⟩, ⟨c2, b2, s2, k2, ?_⟩,
@@ -285,7 +288,8 @@ def sparseRep : DispatchRep sparseGe sparseOps where
           fun c b hc d => hk b ⟨(W2, W2S, 4), by simp [sparseSlots], c, hc, d⟩,
         IntsAt.unch ⟨e4, f4, g4, i4⟩ hu (hg _ (by decide)) (hg _ (by decide))
           fun c b hc d => hk b ⟨(W4, W4S, 4), by simp [sparseSlots], c, hc, d⟩⟩,
-      hsg.unch hu (hg _ (by decide)) (hg _ (by decide))⟩, h.2⟩
+      ⟨hsg.unch hu (hg _ (by decide)) (hg _ (by decide)),
+        fun o ho => (Keep.unch hu (hg _ (by decide))).perm o _ (hbc o ho)⟩⟩, h.2⟩
     · exact h1.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
         fun hc => hk _ (vm1_inUse h1 hc)
     · exact h2.unch hu (hg _ (by decide)) (hg _ (by decide)) (hg _ (by decide))
@@ -435,11 +439,13 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
     (hm1 : ∃ c b s k, MarksAt m' c b s k) (hm2 : ∃ c b s k, Sparse.Marks2.MarksAt m' c b s k)
     (hm3 : ∃ c b, DynAt m' W3 W3S 4 c b ∧ HitsOk m' c b) (hm4 : WorkInts m')
     (hk : ∀ z, out z → Mem.valid_block m z → Keep m m' z)
-    (hsg : (NSG ∉ Gs ∧ NE0 ∉ Gs) ∨ Sparse.Refine.SgArgOk m') : sparseRep.Step m m' out := by
+    (hsg : (NSG ∉ Gs ∧ NE0 ∉ Gs) ∨ Sparse.Refine.SgArgOk m')
+    (hbc : NBC ∉ Gs ∨ Sparse.Bestcell.BcPerm m' := by exact .inl (by decide)) :
+    sparseRep.Step m m' out := by
   have h := slots_step hw hu hGs hPs hGq hW hout hch hfresh
   have hsg' : Sparse.Refine.SgArgOk m' := by
     rcases hsg with ⟨hg, hg0⟩ | hsg
-    · refine hw.2.2.2.2.2.2.unch hu (fun hwz => ?_) (fun hwz => ?_)
+    · refine hw.2.2.2.2.2.2.1.unch hu (fun hwz => ?_) (fun hwz => ?_)
       · have hG : NSG ∈ sparseWGlobs := by decide
         have hL := wglobs_L hG
         rcases hW _ hwz with h | h | h | h
@@ -455,7 +461,19 @@ theorem sparse_step {m m' : mem} {out : block → Prop} (hw : sparseWork m)
         · exact h (hw.2.1 _ hL)
         · exact (hout _ h (hw.2.1 _ hL)).1 hG
     · exact hsg
-  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hm4, hsg'⟩, h.2, hk⟩
+  have hbc' : Sparse.Bestcell.BcPerm m' := by
+    rcases hbc with hg | hbc
+    · refine fun o ho => (Keep.unch hu (fun hwz => ?_)).perm o _ (hw.2.2.2.2.2.2.2 o ho)
+      have hG : NBC ∈ sparseWGlobs := by decide
+      have hL := wglobs_L hG
+      rcases hW _ hwz with h | h | h | h
+      · exact hg h
+      · exact hw.1.notin _ (inUse_sub h hPs) hL
+      · exact h (hw.2.1 _ hL)
+      · exact (hout _ h (hw.2.1 _ hL)).1 hG
+    · exact hbc
+  refine ⟨hu.mono fun z hz => ?_, hv, ⟨h.1, fun z hz => hv z (hw.2.1 z hz), hm1, hm2, hm3, hm4, hsg', hbc'⟩,
+    h.2, hk⟩
   rcases hW z hz with h | h | h | h
   · exact .inr (.inl (hGs z h))
   · exact .inr (.inr (.inl (inUse_sub h hPs)))

@@ -2,49 +2,56 @@ import SparseCalls
 import NautyVerified.Statement.SparseFinal
 
 /-!
-# The sparse reference run with both replaced routines as externals
+# The sparse reference run with the replaced routines as externals
 
 The sparse counterpart of `ExternalClight.lean`. The verified sparse run (`Steps`)
 records every call of `nextelement` with its result and every call of a function of
 `Logic.recordedFunctions` with its certificate. Here each recorded `nextelement` call
-becomes one step of the Kraken-defined external, and each recorded `refine_sg_pure` call
+becomes one step of the Kraken-defined external, each recorded `refine_sg_pure` call
 one step of its footprint semantics `Footprint.Sem RefineSg.spec`, to a memory with the
-contents of the C function's exit memory (`RefineSg.Cert`). A recorded call of
+contents of the C function's exit memory (`RefineSg.Cert`), and each recorded
+`bestcell_sg_core` call one step of `Footprint.Sem BestcellSgCore.spec` (`BestcellSgCore.Cert`). A recorded call of
 `refine_cells`, `refine_trivial` or `bestcell_core` is unreachable: they belong to
 `naugraph.c`, which the sparse harness does not link.
 
 `SgRegistered` is what the sparse C proof provides through the registry: `refine_sg_pure`
-is a recorded function, with `RefineSg.Cert` as its certificate, and every recorded
-function is it, `refine_cells`, `refine_trivial` or `bestcell_core`. `sgRegistered` proves it from
+and `bestcell_sg_core` are recorded functions, with `RefineSg.Cert` and
+`BestcellSgCore.Cert` as their certificates, and every recorded function is one of them,
+`refine_cells`, `refine_trivial` or `bestcell_core`. `sgRegistered` proves it from
 `Logic.recordedFunctions`.
 -/
 
 namespace NautyVerified.Hybrid.Sparse
 
-/-- `refine_sg_pure` is recorded by `Steps` with the certificate `RefineSg.Cert`, and
-    every recorded function is it or dense's `refine_cells`, `refine_trivial` or
-    `bestcell_core`. -/
+/-- `refine_sg_pure` and `bestcell_sg_core` are recorded by `Steps` with the certificates
+    `RefineSg.Cert` and `BestcellSgCore.Cert`, and every recorded function is one of them or
+    dense's `refine_cells`, `refine_trivial` or `bestcell_core`. -/
 structure SgRegistered : Prop where
   recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.sparse.fn.refine_sg_pure
+  recordedBcsg : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.sparse.fn.bestcell_sg_core
   cases : ∀ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.refine_cells ∨
     R.fn = Source.dense.fn.refine_trivial ∨ R.fn = Source.dense.fn.bestcell_core ∨
     (R.fn = Source.sparse.fn.refine_sg_pure ∧ ∀ ge args m v m', R.cert ge args m v m' →
-      Sparse.RefineSg.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
+      Sparse.RefineSg.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
+    (R.fn = Source.sparse.fn.bestcell_sg_core ∧ ∀ ge args m v m', R.cert ge args m v m' →
+      Sparse.BestcellSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
 
-/-- `Logic.recordedFunctions` lists `refine_cells`, `refine_sg_pure`, `refine_trivial` and
-    `bestcell_core`, `refine_sg_pure` with `RefineSg.Cert` as its certificate. -/
+/-- `Logic.recordedFunctions` lists `refine_cells`, `refine_sg_pure`, `refine_trivial`,
+    `bestcell_core` and `bestcell_sg_core`, `refine_sg_pure` with `RefineSg.Cert` and
+    `bestcell_sg_core` with `BestcellSgCore.Cert` as their certificates. -/
 theorem sgRegistered : SgRegistered where
   recorded := by delta Logic.recordedFunctions; simp
+  recordedBcsg := by delta Logic.recordedFunctions; simp
   cases := by
     intro R hR
     delta Logic.recordedFunctions at hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl <;>
-      first
-        | exact .inl rfl
-        | exact .inr (.inl rfl)
-        | exact .inr (.inr (.inl rfl))
-        | exact .inr (.inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩))
+    rcases hR with rfl | rfl | rfl | rfl | rfl
+    · exact .inl rfl
+    · exact .inr (.inr (.inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)))
+    · exact .inr (.inl rfl)
+    · exact .inr (.inr (.inl rfl))
+    · exact .inr (.inr (.inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)))
 
 variable [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree]
 
@@ -59,13 +66,15 @@ private abbrev changedProgram := program_of_program externalSource
 
 private def leafDecl : Clight.fundef := externalDecl leafFunction Source.dense.fn.nextelement
 private def sgDecl : Clight.fundef := externalDecl sgFunction Source.sparse.fn.refine_sg_pure
+private def bcsgDecl : Clight.fundef := externalDecl bcsgFunction Source.sparse.fn.bestcell_sg_core
 
 private noncomputable def changedFun : Clight.fundef → Clight.fundef
   | .External ef ts ty cc => .External ef ts ty cc
   | .Internal fn => by
     classical
     exact if fn = Source.dense.fn.nextelement then leafDecl
-      else if fn = Source.sparse.fn.refine_sg_pure then sgDecl else .Internal fn
+      else if fn = Source.sparse.fn.refine_sg_pure then sgDecl
+      else if fn = Source.sparse.fn.bestcell_sg_core then bcsgDecl else .Internal fn
 
 -- The parameter identifiers distinguish this function among the fixed globals.
 -- The state translation itself compares the entire internal function.
@@ -102,9 +111,13 @@ private theorem selected_fun {id} {fn : function}
     List.mem_filter.mpr ⟨mem, by rfl⟩
   exact congrArg Prod.fst (List.mem_singleton.mp (leafShape_unique ▸ h))
 
+-- `refine_sg_pure` and `bestcell_sg_core` both take one parameter `a`; their locals
+-- distinguish them.
 private def identifiesSg : globdef Clight.fundef type → Bool
   | .Gfun (.Internal fn) =>
-    (fn.fn_params.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_params.map Prod.fst)
+    (fn.fn_params.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.sparse.fn.refine_sg_pure.fn_temps.map Prod.fst)
   | _ => false
 
 private abbrev originalSg : ident × globdef Clight.fundef type :=
@@ -142,6 +155,55 @@ private theorem sg_ne_leaf : Source.sparse.fn.refine_sg_pure ≠ Source.dense.fn
   revert this
   decide +kernel
 
+private def identifiesBcsg : globdef Clight.fundef type → Bool
+  | .Gfun (.Internal fn) =>
+    (fn.fn_params.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_params.map Prod.fst) &&
+    (fn.fn_vars.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_vars.map Prod.fst) &&
+    (fn.fn_temps.map Prod.fst) == (Source.sparse.fn.bestcell_sg_core.fn_temps.map Prod.fst)
+  | _ => false
+
+private abbrev originalBcsg : ident × globdef Clight.fundef type :=
+  (Source.sparse.id.bestcell_sg_core, .Gfun (.Internal Source.sparse.fn.bestcell_sg_core))
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem bcsgShape_unique :
+    originalProgram.prog_defs.filter (identifiesBcsg ∘ Prod.snd) = [originalBcsg] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem bcsgIdent_unique :
+    originalProgram.prog_defs.filter (fun g => g.1 == Source.sparse.id.bestcell_sg_core) = [originalBcsg] := rfl
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem selected_bcsg_def {g} (mem : g ∈ originalProgram.prog_defs)
+    (id : g.1 = Source.sparse.id.bestcell_sg_core) : g = originalBcsg := by
+  have h : g ∈ originalProgram.prog_defs.filter (fun g => g.1 == Source.sparse.id.bestcell_sg_core) :=
+    List.mem_filter.mpr ⟨mem, by simp [id]⟩
+  exact List.mem_singleton.mp (bcsgIdent_unique ▸ h)
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem selected_bcsg_fun {id} {fn : function}
+    (mem : (id, Gfun (.Internal fn)) ∈ originalProgram.prog_defs)
+    (same : fn = Source.sparse.fn.bestcell_sg_core) : id = Source.sparse.id.bestcell_sg_core := by
+  subst fn
+  have h : (id, Gfun (Ctypes.Internal Source.sparse.fn.bestcell_sg_core : Clight.fundef)) ∈
+      originalProgram.prog_defs.filter (identifiesBcsg ∘ Prod.snd) :=
+    List.mem_filter.mpr ⟨mem, by rfl⟩
+  exact congrArg Prod.fst (List.mem_singleton.mp (bcsgShape_unique ▸ h))
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem bcsg_ne_leaf : Source.sparse.fn.bestcell_sg_core ≠ Source.dense.fn.nextelement := by
+  intro h
+  have := congrArg (fun f : function => f.fn_params.map Prod.fst) h
+  revert this
+  decide +kernel
+
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem bcsg_ne_sg : Source.sparse.fn.bestcell_sg_core ≠ Source.sparse.fn.refine_sg_pure := by
+  intro h
+  have := congrArg (fun f : function => f.fn_temps.map Prod.fst) h
+  revert this
+  decide +kernel
+
 omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
 private theorem externalized_eq :
     transform_program changedFun originalProgram = changedProgram := by
@@ -150,7 +212,7 @@ private theorem externalized_eq :
     CompCert4Lean.Common.AST.program.mk _ originalProgram.prog_public originalProgram.prog_main
   congr 1
   change List.map (transform_program_globdef changedFun) originalProgram.prog_defs =
-    List.map (fun (id, gd) => (id, replaced id leafDecl sgDecl gd)) originalProgram.prog_defs
+    List.map (fun (id, gd) => (id, replaced id leafDecl sgDecl bcsgDecl gd)) originalProgram.prog_defs
   apply List.map_congr_left
   intro g mem
   by_cases key : g.1 = Source.sparse.id.nextelement
@@ -161,18 +223,24 @@ private theorem externalized_eq :
     · have selected := selected_sg_def mem key'
       subst g
       simp [transform_program_globdef, changedFun, replaced, sg_ne_leaf, key]
-    · obtain ⟨id, gd⟩ := g
-      cases gd with
-      | Gvar v => simp [transform_program_globdef, replaced, key, key']
-      | Gfun f =>
-        cases f with
-        | External => simp [transform_program_globdef, changedFun, replaced, key, key']
-        | Internal fn =>
-          have other : fn ≠ Source.dense.fn.nextelement :=
-            fun same => key (selected_fun mem same)
-          have other' : fn ≠ Source.sparse.fn.refine_sg_pure :=
-            fun same => key' (selected_sg_fun mem same)
-          simp [transform_program_globdef, changedFun, replaced, other, other', key, key']
+    · by_cases key3 : g.1 = Source.sparse.id.bestcell_sg_core
+      · have selected := selected_bcsg_def mem key3
+        subst g
+        simp [transform_program_globdef, changedFun, replaced, bcsg_ne_leaf, bcsg_ne_sg, key, key']
+      · obtain ⟨id, gd⟩ := g
+        cases gd with
+        | Gvar v => simp [transform_program_globdef, replaced, key, key', key3]
+        | Gfun f =>
+          cases f with
+          | External => simp [transform_program_globdef, changedFun, replaced, key, key', key3]
+          | Internal fn =>
+            have other : fn ≠ Source.dense.fn.nextelement :=
+              fun same => key (selected_fun mem same)
+            have other' : fn ≠ Source.sparse.fn.refine_sg_pure :=
+              fun same => key' (selected_sg_fun mem same)
+            have other3 : fn ≠ Source.sparse.fn.bestcell_sg_core :=
+              fun same => key3 (selected_bcsg_fun mem same)
+            simp [transform_program_globdef, changedFun, replaced, other, other', other3, key, key', key3]
 
 open Common.Linking
 
@@ -274,10 +342,17 @@ private theorem transfer_external (oracle : MachineState → UInt64) {ef args m 
           have nr : sgName ≠ Statement.nameSysread := by decide +kernel
           have nw : sgName ≠ Statement.nameSyswrite := by decide +kernel
           simp [Statement.extSem, Statement.noSem, nr, nw] at c)
-      · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
-          else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
-          else Statement.extSem name sg) _ _ _ _ _ _
-        simpa only [ite_eq_right leaf, ite_eq_right sgc] using c
+      · by_cases bcsgc : name = bcsgName ∧ sg = bcsgSignature
+        · obtain ⟨rfl, rfl⟩ := bcsgc
+          exact False.elim (by
+            have nr : bcsgName ≠ Statement.nameSysread := by decide +kernel
+            have nw : bcsgName ≠ Statement.nameSyswrite := by decide +kernel
+            simp [Statement.extSem, Statement.noSem, nr, nw] at c)
+        · change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
+            else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+            else if name = bcsgName ∧ sg = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
+            else Statement.extSem name sg) _ _ _ _ _ _
+          simpa only [ite_eq_right leaf, ite_eq_right sgc, ite_eq_right bcsgc] using c
   have builtin {name sg} (c : builtin_or_external_sem Statement.xi name sg
       (Genv.to_senv newEnv.genv_genv) args m t v m') :
       builtin_or_external_sem (hybridCalls oracle) name sg (Genv.to_senv newEnv.genv_genv) args m t v m' := by
@@ -308,7 +383,11 @@ private theorem same_type (f : Clight.fundef) : type_of_fundef (changedFun f) = 
     · by_cases key' : fn = Source.sparse.fn.refine_sg_pure
       · subst fn
         simp [changedFun, sgDecl, externalDecl, type_of_fundef, type_of_function, sg_ne_leaf]
-      · simp [changedFun, key, key']
+      · by_cases key3 : fn = Source.sparse.fn.bestcell_sg_core
+        · subst fn
+          simp [changedFun, bcsgDecl, externalDecl, type_of_fundef, type_of_function, bcsg_ne_leaf,
+            bcsg_ne_sg]
+        · simp [changedFun, key, key', key3]
 
 -- Only a pending call changes its function declaration. Ordinary executions
 -- retain the caller body and continuation, including at the leaf return.
@@ -342,7 +421,10 @@ private theorem transfer_step (oracle : MachineState → UInt64) (reg : SgRegist
     have notSg : f ≠ Source.sparse.fn.refine_sg_pure := fun e => by
       obtain ⟨R, mem, hR⟩ := reg.recorded
       exact ok.2 R mem (hR.trans e.symm)
-    simpa [changedState, changedFun, ok.1, notSg, step2] using
+    have notBcsg : f ≠ Source.sparse.fn.bestcell_sg_core := fun e => by
+      obtain ⟨R, mem, hR⟩ := reg.recordedBcsg
+      exact ok.2 R mem (hR.trans e.symm)
+    simpa [changedState, changedFun, ok.1, notSg, notBcsg, step2] using
       (step_internal_function f args k m e le m' (transfer_entry entry) :
       step2 (hybridCalls oracle) newEnv (.Callstate (.Internal f) args k m) E0 _)
   case step_external_function =>
@@ -360,6 +442,7 @@ private theorem external_leaf_call (oracle : MachineState → UInt64) {args m r}
   have leaf := external_of_leaf oracle cert (Genv.to_senv newEnv.genv_genv)
   change (if leafName = leafName ∧ leafSignature = leafSignature then LeafExternal oracle
     else if leafName = sgName ∧ leafSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if leafName = bcsgName ∧ leafSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else Statement.extSem leafName leafSignature) _ _ _ _ _ _
   simpa using leaf
 
@@ -381,10 +464,40 @@ private theorem external_sg_call (oracle : MachineState → UInt64) {R : Recorde
   apply step_external_function
   change (if sgName = leafName ∧ sgSignature = leafSignature then LeafExternal oracle
     else if sgName = sgName ∧ sgSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if sgName = bcsgName ∧ sgSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else Statement.extSem sgName sgSignature) _ _ _ _ _ _
   have ne : ¬ (sgName = leafName ∧ sgSignature = leafSignature) := fun h => by
     have := h.1; revert this; decide +kernel
   rw [ite_eq_right ne, ite_eq_left ⟨rfl, rfl⟩]
+  cases sem with
+  | exec _ _ _ ptrs locs ins _ outs _ c fe l d r ran w =>
+    exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
+
+omit [SentinelFree] in
+/-- A recorded call of `bestcell_sg_core` is one step of the external `bestcell_sg_core`, to
+a memory with the contents of the call's exit memory. -/
+private theorem external_bcsg_call (oracle : MachineState → UInt64) {R : RecordedFunction}
+    (hfn : R.fn = Source.sparse.fn.bestcell_sg_core)
+    (hcert : ∀ ge args m v m', R.cert ge args m v m' →
+      Sparse.BestcellSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m')
+    {args m v m'} (cert : R.cert oldEnv args m v m') (k : cont) :
+    ∃ m'', step2 (hybridCalls oracle) newEnv
+      (changedState (.Callstate (.Internal R.fn) args k m)) E0 (.Returnstate v k m'') ∧ Same m' m'' := by
+  classical
+  obtain ⟨m'', sem, same⟩ := hcert _ _ _ _ _ cert
+  rw [hfn]
+  refine ⟨m'', ?_, same⟩
+  simp only [changedState, changedFun, bcsg_ne_leaf, bcsg_ne_sg, ite_false, bcsgDecl, externalDecl]
+  apply step_external_function
+  change (if bcsgName = leafName ∧ bcsgSignature = leafSignature then LeafExternal oracle
+    else if bcsgName = sgName ∧ bcsgSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if bcsgName = bcsgName ∧ bcsgSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
+    else Statement.extSem bcsgName bcsgSignature) _ _ _ _ _ _
+  have ne : ¬ (bcsgName = leafName ∧ bcsgSignature = leafSignature) := fun h => by
+    have := h.1; revert this; decide +kernel
+  have ne' : ¬ (bcsgName = sgName ∧ bcsgSignature = sgSignature) := fun h => by
+    have := h.1; revert this; decide +kernel
+  rw [ite_eq_right ne, ite_eq_right ne', ite_eq_left ⟨rfl, rfl⟩]
   cases sem with
   | exec _ _ _ ptrs locs ins _ outs _ c fe l d r ran w =>
     exact .exec _ _ _ _ _ _ _ _ _ c fe l d r ran w
@@ -487,7 +600,7 @@ private theorem externalStar (oracle : MachineState → UInt64) (reg : SgRegiste
     exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
   | recorded mem cert _ _ ih =>
     intro s₂ r
-    rcases reg.cases _ mem with hfn | hfn | hfn | ⟨hfn, hcert⟩
+    rcases reg.cases _ mem with hfn | hfn | hfn | ⟨hfn, hcert⟩ | ⟨hfn, hcert⟩
     · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
       rw [hfn] at def_
       exact (cells_not_def def_).elim
@@ -497,10 +610,14 @@ private theorem externalStar (oracle : MachineState → UInt64) (reg : SgRegiste
     · obtain ⟨id, def_⟩ := found _ _ _ _ rfl
       rw [hfn] at def_
       exact (bc_not_def def_).elim
-    obtain ⟨m'', call, same⟩ := external_sg_call oracle hfn hcert cert _
-    obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
-    obtain ⟨s₄, run, r₄⟩ := ih (fun _ _ _ _ e => by cases e) (SameState.trans (.ret _ _ same) r₃)
-    exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+    · obtain ⟨m'', call, same⟩ := external_sg_call oracle hfn hcert cert _
+      obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
+      obtain ⟨s₄, run, r₄⟩ := ih (fun _ _ _ _ e => by cases e) (SameState.trans (.ret _ _ same) r₃)
+      exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
+    · obtain ⟨m'', call, same⟩ := external_bcsg_call oracle hfn hcert cert _
+      obtain ⟨s₃, st, r₃⟩ := r.step (hybrid_respects oracle) call
+      obtain ⟨s₄, run, r₄⟩ := ih (fun _ _ _ _ e => by cases e) (SameState.trans (.ret _ _ same) r₃)
+      exact ⟨s₄, .star_step _ _ _ _ _ _ st run rfl, r₄⟩
 
 
 open NautyVerified.Statement Hex.GraphIso Common.Behaviors
@@ -515,6 +632,7 @@ private theorem hybridExt_norm (oracle : MachineState → UInt64) {name sg ge ar
     external_functions_sem (hybridCalls oracle) name sg ge args m (norm t) v m' := by
   change (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
     else if name = sgName ∧ sg = sgSignature then Footprint.Sem Sparse.RefineSg.spec
+    else if name = bcsgName ∧ sg = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else extSem name sg) _ _ _ _ _ _ at h ⊢
   by_cases leaf : name = leafName ∧ sg = leafSignature
   · simp only [ite_eq_left leaf] at h ⊢
@@ -524,8 +642,12 @@ private theorem hybridExt_norm (oracle : MachineState → UInt64) {name sg ge ar
     · simp only [ite_eq_right leaf, ite_eq_left sgc] at h ⊢
       cases h
       constructor <;> assumption
-    · simp only [ite_eq_right leaf, ite_eq_right sgc] at h ⊢
-      exact extSem_norm h
+    · by_cases bcsgc : name = bcsgName ∧ sg = bcsgSignature
+      · simp only [ite_eq_right leaf, ite_eq_right sgc, ite_eq_left bcsgc] at h ⊢
+        cases h
+        constructor <;> assumption
+      · simp only [ite_eq_right leaf, ite_eq_right sgc, ite_eq_right bcsgc] at h ⊢
+        exact extSem_norm h
 
 omit [SentinelFree] in
 private theorem hybridCall_norm {oracle : MachineState → UInt64} {ef : Common.AST.external_function} {ge : Common.Globalenvs.Senv.t}

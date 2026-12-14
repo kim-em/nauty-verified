@@ -3,7 +3,8 @@
 Both programs call the leaf `nextelement`. The dense program also calls `refine_cells`,
 `refine_trivial` and `bestcell_core`, linked from `asm/refine_cells.S`, `asm/refine_trivial.S`
 and `asm/bestcell_core.S`; the sparse program (which does not link `naugraph`)
-calls `refine_sg_pure`, linked from `asm/refine_sg.S`.
+calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
+`asm/bestcell_sg_core.S`.
 
 As in scripts/build_binary.sh, every function start is aligned to 64 bytes: the printed
 compiler output by scripts/align_functions.py, each routine by one `.align 64` inserted
@@ -49,6 +50,7 @@ def link(c4l, compcert, original, out, kind="dense"):
         routines.append(("bestcell_core", routine(here / "asm/bestcell_core.S", "bc")))
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
+        routines.append(("bestcell_sg_core", routine(here / "asm/bestcell_sg_core.S", "bs")))
     # Require an actual reference resolved by the linker across these objects.
     undefined = subprocess.check_output(["nm", "-u", out / f"{kind}.o"], text=True).split()
     for name, _ in routines:

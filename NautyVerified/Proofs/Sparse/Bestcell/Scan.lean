@@ -1,4 +1,4 @@
-import NautyVerified.Proofs.Sparse.Bestcell.Frame
+import NautyVerified.Proofs.Sparse.Bestcell.Agree
 
 /-!
 # `bestcell_sg`'s cell scan
@@ -22,6 +22,7 @@ open NautyVerified.Proofs.Sparse NautyVerified.Program
 open NautyVerified.Proofs.Sparse.Isautom (sk tv tl iat lat cast_l_i)
 open NautyVerified.Proofs.Alloc (DynAt Keep)
 open Hex.GraphIso.Nauty (cellEnd)
+open NautyVerified.Hybrid.Footprint (AgreesB)
 
 attribute [local instance] NautyEnv.sparse
 
@@ -128,7 +129,7 @@ abbrev markLoop : statement :=
 
 theorem args_ne_j : ∀ x, Args x → x ≠ id.j ∧ x ≠ id.tj := by
   intro x hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
@@ -140,7 +141,7 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
       Unch m m' (· = w 1) → Keep m m' (w 1) → IKeep m m' (w 1) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, x ≠ id.j → x ≠ id.tj → PTree.get x le' = PTree.get x le) →
-      Q.normal E0 empty_env le' m') :
+      AgreesB m (wrs w n) m' → Q.normal E0 empty_env le' m') :
     Wp xi sge F markLoop Q empty_env le m := by
   have sp := Spec.cellEnd_spec h.psize hf h.plast
   have hnlt := h.nlt
@@ -150,7 +151,7 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
     PTree.get id.j le' = some (.Vlong (lr jv)) ∧
     ArrayAt m' .Mint32 (w 1) 0 (marked lab first idx W k) n ∧ Unch m m' (· = w 1) ∧
     Keep m m' (w 1) ∧ IKeep m m' (w 1) ∧ (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
-    ∀ x, x ≠ id.j → x ≠ id.tj → PTree.get x le' = PTree.get x le
+    (∀ x, x ≠ id.j → x ≠ id.tj → PTree.get x le' = PTree.get x le) ∧ AgreesB m (wrs w n) m'
   refine wp_loop (I := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ j', first ≤ j' ∧ j' ≤ ce ∧
       v = ce - j' ∧ A j' j' le' m')
     (J := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ j', first ≤ j' ∧ j' ≤ ce ∧
@@ -159,27 +160,27 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
       simp only [marked]
       rw [ite_eq_right]
       rintro ⟨p, h1, h2, -⟩
-      omega, Unch.refl _ _, Keep.refl _ _, IKeep.refl _ _, fun _ h => h, fun _ _ _ => rfl⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, j', hj1, hj2, rfl, hjv, harr', hu, hk, hik, hg, ho⟩
+      omega, Unch.refl _ _, Keep.refl _ _, IKeep.refl _ _, fun _ h => h, fun _ _ _ => rfl,
+      Hybrid.Footprint.AgreesB.refl _ _⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, j', hj1, hj2, rfl, hjv, harr', hu, hk, hik, hg, ho, hag⟩
     have hf' := (h.unch (hu.mono fun _ hz => ⟨1, hz⟩)).temps (le' := le')
       fun x hx => ho x (args_ne_j x hx).1 (args_ne_j x hx).2
     have hnnt' : PTree.get id.nnt le' = some (.Vint (ir idx)) := by
       rw [ho _ (by decide) (by decide)]; exact hnnt
     wp_step; wp_step
-    refine wp_idx_store_at (pe := .Evar id.work2 (tptr tint)) (ofs := Ptrofs.zero) harr' (by omega)
-      (eval_gvar (k := 1) find_work2 (hf'.wptr 1)) rfl rfl rfl _ lab[j']! (h.lsmall j' (by omega))
-      (Int.le_refl _) (Int.le_refl _)
+    refine wp_idx_storeA (pe := .Etempvar id.work2 (tptr tint)) harr' (by omega)
+      (eval_wt hf'.t2) rfl _ lab[j']! (h.lsmall j' (by omega))
       (eval_idx_l (pe := .Etempvar id.lab (tptr tint)) hf'.larr (by omega)
         (by simp only [Exec.evalExpr]; exact hf'.hlab) rfl rfl rfl (tl id.j) j' (by omega) hjv rfl)
-      rfl (tv id.nnt) tint rfl (.Vint (ir idx)) (.Vint (ir idx))
-      (by simp only [Exec.evalExpr]; exact hnnt') rfl rfl ?_
-    intro m'' harr'' hout' hu' hk' hg'
+      rfl (tv id.nnt) tint rfl (ir idx) (.Vint (ir idx))
+      (by simp only [Exec.evalExpr]; exact hnnt') rfl ?_
+    intro m'' harr'' hout' hu' hk' hg' hag'
     refine ⟨by simp, rfl, j', hj1, hj2, rfl, hjv, ?_, hu.trans hu', hk.trans hk',
       hik.trans (IKeep.store rfl harr'' (h.lsmall j' (by omega)) hout'),
-      fun z hz => hg' _ (hg _ hz), ho⟩
+      fun z hz => hg' _ (hg _ hz), ho, hag.trans hag'⟩
     rw [← marked_succ _ _ _ _ _ hj1]
     exact harr''
-  · rintro v t e' le' m' ⟨rfl, rfl, j', hj1, hj2, rfl, hjv, harr', hu, hk, hik, hg, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, j', hj1, hj2, rfl, hjv, harr', hu, hk, hik, hg, ho, hag⟩
     have hf' := (h.unch (hu.mono fun _ hz => ⟨1, hz⟩)).temps (le' := le')
       fun x hx => ho x (args_ne_j x hx).1 (args_ne_j x hx).2
     wp_step; wp_step; wp_step; wp_step
@@ -205,7 +206,7 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
       rw [ite_eq_left (by simpa using hlt)]
       apply wp_skip
       refine ⟨ce - (j' + 1), by omega, by simp, rfl, j' + 1, by omega, by omega, rfl, ?_, harr', hu, hk,
-        hik, hg, fun x a b => by rw [ho2 x a b, ho x a b]⟩
+        hik, hg, fun x a b => by rw [ho2 x a b, ho x a b], hag⟩
       simp only [le2, temps_gss]; push_cast; rfl
     · have hjc : j' = ce := by
         rcases Nat.lt_or_ge j' ce with h' | h'
@@ -215,7 +216,7 @@ theorem wp_markLoop {Q : Logic.Post} {W : Nat → val} {first idx : Nat}
       rw [ite_eq_right (by simpa using hlt)]
       apply wp_break
       simp only [E0_append]
-      refine hQ le2 m' ?_ htj harr' hu hk hik hg fun x a b => by rw [ho2 x a b, ho x a b]
+      refine hQ le2 m' ?_ htj harr' hu hk hik hg (fun x a b => by rw [ho2 x a b, ho x a b]) hag
       simp only [le2, temps_gss]; push_cast; rfl
 
 /-- The C state of the scan at `s`: `START`, `SIZE` and `NNTCELL` of the scanned positions. -/
@@ -226,14 +227,16 @@ def ScanAt (n : Nat) (lab : Array Nat) (s : Cells) (W1 W2 : Nat → val) : Prop 
 
 /-- The scan's state at `s`, from memory `m` and temporaries `le` at its start. -/
 def StAt (m m' : mem) (le le' : temp_env) (n : Nat) (lab ptn : Array Nat) (level : Nat)
-    (w : Fin 4 → block) (s : Cells) : Prop :=
+    (w : Fin 4 → block) (W10 : Nat → val) (s : Cells) : Prop :=
   ∃ W1 W2, PTree.get id.i le' = some (.Vint (ir (s.first : Int))) ∧
     PTree.get id.nnt le' = some (.Vint (ir (s.starts.size : Int))) ∧
     ArrayAt m' .Mint32 (w 0) 0 W1 n ∧ ArrayAt m' .Mint32 (w 1) 0 W2 n ∧ ScanAt n lab s W1 W2 ∧
     Mod m m' w ∧ Unch m m' (fun z => z = w 0 ∨ z = w 1) ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     (∀ x, ¬ ScanLocal x → PTree.get x le' = PTree.get x le) ∧ Good n lab s ∧
-    cellRun n lab ptn level (n - s.first) s = cells n lab ptn level ∧ IKeeps m m' w
+    cellRun n lab ptn level (n - s.first) s = cells n lab ptn level ∧ IKeeps m m' w ∧
+    AgreesB m (wrs w n) m' ∧
+    ∀ x < n, (∀ k < s.starts.size, x ≠ k ∧ x ≠ n / 2 + k) → W1 x = W10 x
 
 theorem run_step (hs : ptn.size = n) (hlast : ptn[n - 1]! ≤ level) {s : Cells} (hf : s.first < n)
     (hr : cellRun n lab ptn level (n - s.first) s = cells n lab ptn level) :
@@ -244,37 +247,36 @@ theorem run_step (hs : ptn.size = n) (hlast : ptn[n - 1]! ≤ level) {s : Cells}
   exact cellRun_fuel hs hlast _ _ _ (Nat.le_refl _) (by omega)
 
 theorem StAt.frame (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
-    {m' : mem} {le' : temp_env} {s : Cells} (hs : StAt m m' le le' n lab ptn level w s) :
+    {W10 : Nat → val} {m' : mem} {le' : temp_env} {s : Cells} (hs : StAt m m' le le' n lab ptn level w W10 s) :
     Frame m' le' G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b := by
   obtain ⟨-, -, -, -, -, -, -, hmod, -, -, ho, -, -⟩ := hs
   exact (h.unch hmod.1).temps fun x hx => ho x (args_not_scan x hx)
 
 /-- `NNTCELL[lab[i]] = n; ++i;` at a singleton. -/
-theorem wp_single {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
+theorem wp_single {Q : Logic.Post} {W10 : Nat → val} {m' : mem} {le' : temp_env} {s : Cells}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
-    (hs : StAt m m' le le' n lab ptn level w s) (hf : s.first < n) (hp : ptn[s.first]! ≤ level)
-    (hQ : ∀ le'' m'', StAt m m'' le le'' n lab ptn level w (cellStep lab ptn level s) →
+    (hs : StAt m m' le le' n lab ptn level w W10 s) (hf : s.first < n) (hp : ptn[s.first]! ≤ level)
+    (hQ : ∀ le'' m'', StAt m m'' le le'' n lab ptn level w W10 (cellStep lab ptn level s) →
       Q.normal E0 empty_env le'' m'') :
     Wp xi sge F single Q empty_env le' m' := by
   have hf' := hs.frame h
-  obtain ⟨W1, W2, hi, hnnt, hw1, hw2, ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik⟩ := hs
+  obtain ⟨W1, W2, hi, hnnt, hw1, hw2, ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik, hag, hfr⟩ := hs
   have hnlt := h.nlt
   have hlf := h.lsmall _ hf
   wp_step; wp_step; wp_step
-  refine wp_idx_store_at (pe := .Evar id.work2 (tptr tint)) (ofs := Ptrofs.zero) hw2 (by omega)
-    (eval_gvar (k := 1) find_work2 (hf'.wptr 1)) rfl rfl rfl _ lab[s.first]! hlf
-    (Int.le_refl _) (Int.le_refl _)
+  refine wp_idx_storeA (pe := .Etempvar id.work2 (tptr tint)) hw2 (by omega)
+    (eval_wt hf'.t2) rfl _ lab[s.first]! hlf
     (eval_tidx (ty := tint) hf'.larr (by omega) hf'.hlab rfl rfl (tv id.i) s.first hf hi rfl)
-    rfl (tv id.n) tint rfl (.Vint (ir n)) (.Vint (ir n)) (by simp only [Exec.evalExpr]; exact hf'.hn)
-    rfl rfl ?_
-  intro m'' hw2' hout' hu' hk' hg'
+    rfl (tv id.n) tint rfl (ir n) (.Vint (ir n)) (by simp only [Exec.evalExpr]; exact hf'.hn)
+    rfl ?_
+  intro m'' hw2' hout' hu' hk' hg' hag'
   wp_step; wp_step
   apply wp_set_eval
   simp only [Exec.evalExpr, hi, typeof, cop, ir_add]
   refine hQ _ m'' ⟨W1, _, ?_, ?_, hw1.unch hu' (hf'.wdist 0 1 (by decide)), hw2', ⟨?_, ?_⟩,
     hmod.trans (hf'.mod 1 hu' hk'), h01.trans (hu'.mono fun _ hz => .inr hz), fun z hz => hg' _ (hg _ hz), ?_,
     good_single hgood h.psize hf h.plast hp, run_step h.psize h.plast hf hrun,
-    hik.trans (hf'.ikeeps 1 hu' (IKeep.store rfl hw2' hlf hout'))⟩
+    hik.trans (hf'.ikeeps 1 hu' (IKeep.store rfl hw2' hlf hout')), hag.trans hag', ?_⟩
   · rw [cellStep_single h.psize hf h.plast hp, temps_gss]; push_cast; rfl
   · rw [cellStep_single h.psize hf h.plast hp, temps_gso _ _ (by decide)]; exact hnnt
   · rw [cellStep_single h.psize hf h.plast hp]; exact hS1
@@ -288,16 +290,17 @@ theorem wp_single {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
       exact hS2 p (by omega)
   · intro x hx
     rw [temps_gso _ _ (fun he => hx (.inl he)), ho x hx]
+  · rw [cellStep_single h.psize hf h.plast hp]; exact hfr
 
 /-- The nontrivial cell at `i`. -/
-theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
+theorem wp_nontriv {Q : Logic.Post} {W10 : Nat → val} {m' : mem} {le' : temp_env} {s : Cells}
     (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
-    (hs : StAt m m' le le' n lab ptn level w s) (hf : s.first < n) (hp : level < ptn[s.first]!)
-    (hQ : ∀ le'' m'', StAt m m'' le le'' n lab ptn level w (cellStep lab ptn level s) →
+    (hs : StAt m m' le le' n lab ptn level w W10 s) (hf : s.first < n) (hp : level < ptn[s.first]!)
+    (hQ : ∀ le'' m'', StAt m m'' le le'' n lab ptn level w W10 (cellStep lab ptn level s) →
       Q.normal E0 empty_env le'' m'') :
     Wp xi sge F nontriv Q empty_env le' m' := by
   have hf' := hs.frame h
-  obtain ⟨W1, W2, hi, hnnt, hw1, hw2, ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik⟩ := hs
+  obtain ⟨W1, W2, hi, hnnt, hw1, hw2, ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik, hag, hfr⟩ := hs
   have hnlt := h.nlt
   have sp := Spec.cellEnd_spec h.psize hf h.plast
   have hgt := cellEnd_gt h.psize hf h.plast hp
@@ -307,12 +310,11 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
   have hsz : s.starts.size + 1 ≤ n / 2 := by omega
   -- `START[nnt] = i;`
   wp_step; wp_step; wp_step
-  refine wp_idx_store_at (pe := .Evar id.work1 (tptr tint)) (ofs := Ptrofs.zero) hw1 (by omega)
-    (eval_gvar (k := 0) find_work1 (hf'.wptr 0)) rfl rfl rfl (tv id.nnt) s.starts.size (by omega)
-    (Int.le_refl _) (Int.le_refl _)
-    (by simp only [Exec.evalExpr]; exact hnnt) rfl (tv id.i) tint rfl (.Vint (ir s.first)) (.Vint (ir s.first))
-    (by simp only [Exec.evalExpr]; exact hi) rfl rfl ?_
-  intro m1 hw1a hout1 hu1 hk1 hg1
+  refine wp_idx_storeA (pe := .Etempvar id.work1 (tptr tint)) hw1 (by omega)
+    (eval_wt hf'.t1) rfl (tv id.nnt) s.starts.size (by omega)
+    (by simp only [Exec.evalExpr]; exact hnnt) rfl (tv id.i) tint rfl (ir s.first) (.Vint (ir s.first))
+    (by simp only [Exec.evalExpr]; exact hi) rfl ?_
+  intro m1 hw1a hout1 hu1 hk1 hg1 hag1
   -- `j = i;`
   wp_step; wp_step; wp_step
   apply wp_set_eval
@@ -324,7 +326,7 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
   refine wp_markLoop (idx := s.starts.size) hf1 (hw2.unch hu1 (hf'.wdist 1 0 (by decide))) hf
     (temps_gss _ _ _) (by rw [temps_gso _ _ (by decide)]; exact hnnt) ?_
   rw [← hce]
-  intro le2 m2 hj2 htj2 hw2a hu2 hk2 hik2 hg2 ho2
+  intro le2 m2 hj2 htj2 hw2a hu2 hk2 hik2 hg2 ho2 hag2
   have hf2 := (hf1.unch (hu2.mono fun _ hz => ⟨1, hz⟩)).temps (le' := le2)
     fun x hx => ho2 x (args_ne_j x hx).1 (args_ne_j x hx).2
   have hi2 : PTree.get id.i le2 = some (.Vint (ir s.first)) := by
@@ -334,16 +336,16 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
   -- `SIZE[nnt] = j - i;`
   simp only [E0_append]
   wp_step; wp_step; wp_step
-  refine wp_store_off_el (pe := .Etempvar id.work1b (tptr tint)) (off := n / 2)
+  refine wp_offA (pe := .Etempvar id.work1b (tptr tint)) (off := n / 2)
     (hw1a.unch hu2 (hf'.wdist 0 1 (by decide))) (by omega)
     (by simp only [Exec.evalExpr]; exact hf2.h1b) rfl h.o1b (tv id.nnt) s.starts.size (by omega)
     (by simp only [Exec.evalExpr]; exact hnnt2) rfl _ tulong rfl
-    (.Vlong (lr ((ce + 1 - s.first : Nat) : Int))) (.Vint (ir ((ce + 1 - s.first : Nat) : Int)))
+    (.Vlong (lr ((ce + 1 - s.first : Nat) : Int))) (ir ((ce + 1 - s.first : Nat) : Int))
     (by
       simp only [Exec.evalExpr, hj2, hi2, typeof]
       rw [sub_li, cast_int_long_ir (a := (s.first : Int)) ⟨by omega, by omega⟩, lr_sub (by omega) (by omega)])
-    (by simp only [cop]; rw [ir_lr (by omega)]) rfl ?_
-  intro m3 hw1b hout3 hu3 hk3 hg3
+    (by simp only [cop]; rw [ir_lr (by omega)]) ?_
+  intro m3 hw1b hout3 _ hu3 hk3 hg3 hag3
   -- `++nnt; i = j;`
   wp_step; wp_step; wp_step
   apply wp_set_eval
@@ -364,7 +366,8 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
     good_nontriv hgood h.psize hf h.plast hp h.lsmall h.linj, run_step h.psize h.plast hf hrun,
     ((hik.trans (hf'.ikeeps 0 hu1 (IKeep.store rfl hw1a (by omega) hout1))).trans
       (hf1.ikeeps 1 hu2 hik2)).trans
-      (hf2.ikeeps 0 hu3 (IKeep.store rfl hw1b (by omega) hout3))⟩
+      (hf2.ikeeps 0 hu3 (IKeep.store rfl hw1b (by omega) hout3)),
+    ((hag.trans hag1).trans hag2).trans hag3, ?_⟩
   · rw [hstep, temps_gss]
   · rw [hstep, temps_gso _ _ (by decide), temps_gss]; simp only [Array.size_push]; push_cast; rfl
   · rw [hstep]
@@ -401,6 +404,12 @@ theorem wp_nontriv {Q : Logic.Post} {m' : mem} {le' : temp_env} {s : Cells}
     rw [temps_gso _ _ (fun he => hx (.inl he)), temps_gso _ _ (fun he => hx (.inr (.inr (.inl he)))),
       ho2 x (fun he => hx (.inr (.inl he))) (fun he => hx (.inr (.inr (.inr he)))),
       temps_gso _ _ (fun he => hx (.inr (.inl he))), ho x hx]
+  · rw [hstep]
+    intro x hx hk
+    simp only [Array.size_push] at hk
+    obtain ⟨a1, a2⟩ := hk s.starts.size (by omega)
+    rw [upd_ne _ _ a2, upd_ne _ _ a1]
+    exact hfr x hx fun k hk' => hk k (by omega)
 
 /-- The cell scan from `i = nnt = 0`. -/
 theorem wp_cellLoop {Q : Logic.Post} {W1 W2 : Nat → val}
@@ -416,16 +425,19 @@ theorem wp_cellLoop {Q : Logic.Post} {W1 W2 : Nat → val}
       Good n lab (cells n lab ptn level) → Mod m m' w → Unch m m' (fun z => z = w 0 ∨ z = w 1) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ x, ¬ ScanLocal x → PTree.get x le' = PTree.get x le) → IKeeps m m' w →
+      AgreesB m (wrs w n) m' →
+      (∀ x < n, (∀ k < (cells n lab ptn level).starts.size, x ≠ k ∧ x ≠ n / 2 + k) → W1' x = W1 x) →
       Q.normal E0 empty_env le' m') :
     Wp xi sge F cellLoop Q empty_env le m := by
   have hnlt := h.nlt
   refine wp_loop (I := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ s, v = n - s.first ∧
-      StAt m m' le le' n lab ptn level w s)
+      StAt m m' le le' n lab ptn level w W1 s)
     (J := fun v t e' le' m' => t = E0 ∧ e' = empty_env ∧ ∃ s, n - s.first < v ∧
-      StAt m m' le le' n lab ptn level w s) ?_ ?_ (n := n - 0)
+      StAt m m' le le' n lab ptn level w W1 s) ?_ ?_ (n := n - 0)
     ⟨rfl, rfl, ⟨#[], #[], Array.replicate n n, 0⟩, rfl, W1, W2, hi, hnnt, hw1, hw2,
       ⟨fun k hk => by simp at hk, fun p hp => by simp at hp⟩, Mod.refl _ _, Unch.refl _ _, fun _ h => h,
-      fun _ _ => rfl, good_start h.lsmall, by rw [Nat.sub_zero]; rfl, IKeeps.refl _ _⟩
+      fun _ _ => rfl, good_start h.lsmall, by rw [Nat.sub_zero]; rfl, IKeeps.refl _ _,
+      Hybrid.Footprint.AgreesB.refl _ _, fun _ _ _ => rfl⟩
   · rintro v t e' le' m' ⟨rfl, rfl, s, rfl, hs⟩
     have hf' := hs.frame h
     have hi' : PTree.get id.i le' = some (.Vint (ir (s.first : Int))) := hs.choose_spec.choose_spec.1
@@ -450,12 +462,13 @@ theorem wp_cellLoop {Q : Logic.Post} {W1 W2 : Nat → val}
     · rw [ite_eq_right (by simpa using hfn)]
       apply wp_break
       simp only [E0_append]
-      obtain ⟨W1', W2', -, hnnt', hw1', hw2', ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik⟩ := hs
+      obtain ⟨W1', W2', -, hnnt', hw1', hw2', ⟨hS1, hS2⟩, hmod, h01, hg, ho, hgood, hrun, hik, hag,
+        hfr⟩ := hs
       have hsc : s = cells n lab ptn level := by rw [← hrun, show n - s.first = 0 by omega]; rfl
       subst hsc
       exact hQ le' m' W1' W2' hw1' hw2' hS1 (fun v hv => by
         obtain ⟨p, hp, rfl⟩ := h.lonto v hv
-        exact hS2 p (by omega)) hnnt' hgood hmod h01 hg ho hik
+        exact hS2 p (by omega)) hnnt' hgood hmod h01 hg ho hik hag hfr
   · rintro v t e' le' m' ⟨rfl, rfl, s, hlt, hs⟩
     apply wp_skip
     exact ⟨n - s.first, hlt, by simp, rfl, s, rfl, hs⟩

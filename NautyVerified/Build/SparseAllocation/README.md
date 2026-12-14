@@ -4,7 +4,7 @@ Compiling the sparse nauty program with the pinned CompCert4Lean compiler produc
 
 ## Why there are 91 proofs
 
-Lean has checked the earlier compiler passes, through the removal of unused globals. Their output is a particular program called `sparseRTL.live`. It contains **96 internal function bodies**. RTL is CompCert’s register transfer language. Each body can use as many virtual registers as it needs to name temporary values. The allocation pass visits every internal body in the retained program, including functions that a particular run on a graph might never call. If it returns an error on any body, the whole pass returns an error. [Checked RTL](../SparseRTL.lean) · [Backend passes](../SparseBackend.lean)
+Lean has checked the earlier compiler passes, through the removal of unused globals. Their output is a particular program called `sparseRTL.live`. It contains **97 internal function bodies**. RTL is CompCert’s register transfer language. Each body can use as many virtual registers as it needs to name temporary values. The allocation pass visits every internal body in the retained program, including functions that a particular run on a graph might never call. If it returns an error on any body, the whole pass returns an error. [Checked RTL](../SparseRTL.lean) · [Backend passes](../SparseBackend.lean)
 
 Consider the actual C function `ran_init(seed)`. Its body calls `ran_init_2(seed, 0)`. Its RTL has three instructions. It puts zero in a virtual register, calls the other function with two virtual-register arguments, and returns. In the allocator’s output, the seed is already in the first integer argument register, `RDI`. The instruction producing zero writes directly to `RSI`, the second argument register. That output is written in LTL, CompCert’s location transfer language. At this stage the locations are concrete and the instructions are still compiler data in Lean. You can inspect both bodies with `#print ran_init.rtl` and `#print ran_init.allocated` after opening `NautyVerified.Build.SparseAllocations`. [C function](../../../c/nauty-2.9.3/naurng.c#L48) · [Certificate](RanInit.lean)
 
@@ -34,12 +34,12 @@ The graph algorithm has its own semantic proof. These per-function equations dis
 
 ## Completed functions
 
-All **96 of 96** internal functions have certificates. The two sorting functions in the last row come from the same C template. Lean checks their RTL bodies are equal, so they share the four-round allocation proof. Each still has its own source-global equation. The aggregate imports all 96 modules. [Aggregate import](../SparseAllocation.lean)
+All **97 of 97** internal functions have certificates. The two sorting functions in the last row come from the same C template. Lean checks their RTL bodies are equal, so they share the four-round allocation proof. Each still has its own source-global equation. The aggregate imports all 97 modules. [Aggregate import](../SparseAllocation.lean)
 
 | Allocation rounds | Functions | Examples |
 | --- | ---: | --- |
 | 1 | 65 | [ran_init](RanInit.lean), [shortprune](Shortprune.lean), [cheapautom_sg](CheapautomSg.lean) |
-| 2 | 23 | [maketargetcell](Maketargetcell.lean), [aresame_sg](AresameSg.lean), [refine_sg](RefineSg.lean) |
+| 2 | 24 | [maketargetcell](Maketargetcell.lean), [aresame_sg](AresameSg.lean), [refine_sg](RefineSg.lean) |
 | 3 | 1 | [comparelab_tr](ComparelabTr.lean) |
 | 4 | 2 | [nausparse:sortweights](Sortweights.lean), [nautil:sortparallel](Sortparallel.lean) |
 
@@ -68,7 +68,7 @@ certify_sparse_allocation ran_init
 end NautyVerified.Build.SparseAllocations
 ```
 
-The 80 functions added after the first eleven needed 79 invocations of this command. The remaining function reused the four-round sort certificate. The command checks the stages of allocation and discovers how many spill retries to prove. It generates checkpoints for live-range initialization and XTL block emission from the RTL instructions. For each allocation round, the function and its interference graph determine the checked move, degree, and queue tables. A shared tactic uses `vcgen` and `grind` to prove how the stages fit together and which branch each allocation round takes. For a translation-unit-local function, use its qualified name and optionally give the output a shorter name, as in `certify_sparse_allocation «nausparse:preparemarks1» as preparemarks1`. Build your file with `lake build NautyVerified.Build.SparseAllocation.RanInit` (substituting its module name). Check `#print axioms NautyVerified.Build.SparseAllocations.ran_init.transf_eq` in a file importing the module. Add the new module to the [folder import](../SparseAllocation.lean) to include it in project coverage.
+The 81 functions added after the first eleven needed 80 invocations of this command. The remaining function reused the four-round sort certificate. The command checks the stages of allocation and discovers how many spill retries to prove. It generates checkpoints for live-range initialization and XTL block emission from the RTL instructions. For each allocation round, the function and its interference graph determine the checked move, degree, and queue tables. A shared tactic uses `vcgen` and `grind` to prove how the stages fit together and which branch each allocation round takes. For a translation-unit-local function, use its qualified name and optionally give the output a shorter name, as in `certify_sparse_allocation «nausparse:preparemarks1» as preparemarks1`. Build your file with `lake build NautyVerified.Build.SparseAllocation.RanInit` (substituting its module name). Check `#print axioms NautyVerified.Build.SparseAllocations.ran_init.transf_eq` in a file importing the module. Add the new module to the [folder import](../SparseAllocation.lean) to include it in project coverage.
 
 Import `NautyVerified.Build.SparseAllocation` to use all the certificates, or import one module. Every completed function exposes its four equations under `NautyVerified.Build.SparseAllocations.<name>`, including `refine_sg`. Its original names under `NautyVerified.Build.RefineAllocation` also work. The command registers the results in the `sparse_allocation` simp set. Here is a complete example.
 

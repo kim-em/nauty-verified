@@ -12,7 +12,7 @@ import NautyVerified.Proofs.Alloc.Dyn3
 old one or new. `Frame`: after the allocations, the arguments and `SG_VDE`'s
 pointers in temporaries, `work1b` pointing `n/2` entries into `work1` and
 `stack` as far into `work3`, the graph, `lab` and `ptn` in memory, and the
-four pointer globals holding blocks `w k`, distinct from each other and from
+four temporaries `work1` to `work4` holding blocks `w k`, distinct from each other and from
 everything read. `Mod m m' w`: only
 those blocks changed, each keeping its `malloc` header.
 -/
@@ -33,7 +33,15 @@ attribute [local instance] NautyEnv.sparse
 
 variable {xi : ExternalCalls}
 
-abbrev F := sparse.fn.«nausparse:bestcell_sg»
+/-- `bestcell_sg_core`, whose loops the frame describes. -/
+abbrev F := sparse.fn.bestcell_sg_core
+
+/-- `bestcell_sg`, which allocates the work arrays. -/
+abbrev FW := sparse.fn.«nausparse:bestcell_sg»
+
+/-- `bestcell_sg_core`'s temporaries `work1` to `work4`. -/
+def wid : Fin 4 → ident
+  | 0 => id.work1 | 1 => id.work2 | 2 => id.work3 | 3 => id.work4
 
 /-- `f` with entry `k` replaced by `x`. -/
 def fset {α : Type} (f : Fin 4 → α) (k : Fin 4) (x : α) : Fin 4 → α :=
@@ -137,7 +145,7 @@ theorem wp_dynW {Q : Logic.Post} {le : temp_env} {m : mem} {c : Fin 4 → Nat} {
       ((cap' = c k ∧ b' = b k ∧ m' = m) ∨ (¬ Mem.valid_block m b' ∧ Alloc.Zeros m' b' (4 * cap'))) →
       (∀ z, Mem.valid_block m z → Mem.valid_block m' z) →
       (∀ z, z ≠ t1 → z ≠ t2 → PTree.get z le' = PTree.get z le) → Q.normal E0 empty_env le' m') :
-    Wp xi sge F (dyn x y t1 t2) Q empty_env le m := by
+    Wp xi sge FW (dyn x y t1 t2) Q empty_env le m := by
   refine wp_dynZ hgs hgp (hW.dyn k) hx (by omega) (show 4 * n < 2 ^ 62 by omega) ?_
   intro le' m' cap' b' hD' hle hu horZ hg ho
   have hor : (cap' = c k ∧ b' = b k) ∨ ¬ Mem.valid_block m b' :=
@@ -321,16 +329,16 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (G : Hex.SparseGraph n) (bv 
   psmall : ∀ x < n, ptn[x]! < 2147483648
   plast : ptn[n - 1]! ≤ level
   levlt : level < 2147483648
-  wptr : ∀ k, Mem.load .Mint64 m (wp k) (zOfInt 0) = some (.Vptr (w k) Ptrofs.zero)
+  hw : ∀ k, PTree.get (wid k) le = some (.Vptr (w k) Ptrofs.zero)
   wdist : ∀ k k', k ≠ k' → w k ≠ w k'
-  wapart : ∀ k, ∀ z ∈ [bv, bd, be, bl, bp] ++ wglobs, w k ≠ z
+  wapart : ∀ k, ∀ z ∈ [bv, bd, be, bl, bp], w k ≠ z
   n0 : 0 < n
   nlt : n < 1073741824
 
 /-- The temporaries the loops read but never set. -/
 def Args (x : ident) : Prop :=
   x = id.lab ∨ x = id.ptn ∨ x = id.level ∨ x = id.n ∨ x = id.v ∨ x = id.d ∨ x = id.e ∨
-    x = id.work1b ∨ x = id.stack
+    x = id.work1b ∨ x = id.stack ∨ x = id.work1 ∨ x = id.work2 ∨ x = id.work3 ∨ x = id.work4
 
 instance (x : ident) : Decidable (Args x) := by unfold Args; infer_instance
 
@@ -363,11 +371,26 @@ theorem Frame.temps (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs pt
     hd := by rw [hle _ (by decide)]; exact h.hd
     he := by rw [hle _ (by decide)]; exact h.he
     h1b := by rw [hle _ (by decide)]; exact h.h1b
-    hst := by rw [hle _ (by decide)]; exact h.hst }
+    hst := by rw [hle _ (by decide)]; exact h.hst
+    hw := fun k => by
+      match k with
+      | 0 => rw [hle _ (by decide)]; exact h.hw 0
+      | 1 => rw [hle _ (by decide)]; exact h.hw 1
+      | 2 => rw [hle _ (by decide)]; exact h.hw 2
+      | 3 => rw [hle _ (by decide)]; exact h.hw 3 }
+
+theorem Frame.t1 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b) :
+    PTree.get id.work1 le = some (.Vptr (w 0) Ptrofs.zero) := h.hw 0
+theorem Frame.t2 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b) :
+    PTree.get id.work2 le = some (.Vptr (w 1) Ptrofs.zero) := h.hw 1
+theorem Frame.t3 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b) :
+    PTree.get id.work3 le = some (.Vptr (w 2) Ptrofs.zero) := h.hw 2
+theorem Frame.t4 (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b) :
+    PTree.get id.work4 le = some (.Vptr (w 3) Ptrofs.zero) := h.hw 3
 
 /-- A store to `w k` and a change of a block `w k` changes nothing else. -/
 theorem Frame.not_w (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
-    {z : block} (hz : z ∈ [bv, bd, be, bl, bp] ++ wglobs) : ¬ ∃ k, z = w k := by
+    {z : block} (hz : z ∈ [bv, bd, be, bl, bp]) : ¬ ∃ k, z = w k := by
   rintro ⟨k, rfl⟩
   exact h.wapart k _ hz rfl
 
@@ -379,9 +402,7 @@ theorem Frame.unch (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn
     darr := h.darr.unch hu (h.not_w (by simp))
     earr := h.earr.unch hu (h.not_w (by simp))
     larr := h.larr.unch hu (h.not_w (by simp))
-    parr := h.parr.unch hu (h.not_w (by simp))
-    wptr := fun k => by
-      rw [hu.load _ _ _ (h.not_w (List.mem_append_right _ (wp_mem k)))]; exact h.wptr k }
+    parr := h.parr.unch hu (h.not_w (by simp)) }
 
 /-- A change of block `w k` alone. -/
 theorem Frame.mod (h : Frame m le G bv vo bd dofs be eo bl lofs lab bp pofs ptn level w o1b)
@@ -440,6 +461,12 @@ theorem eval_gvar {le : temp_env} {m : mem} {x : ident} {k : Fin 4} {bw : block}
   simp only [Exec.evalExpr, Exec.lvalOfVar, show PTree.get x (empty_env : env) = none from rfl,
     hx, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Alloc.Mptr_eq]
   exact h
+
+/-- A pointer temporary of `bestcell_sg_core`, such as `work<k+1>`. -/
+theorem eval_wt {le : temp_env} {m : mem} {x : ident} {v : val}
+    (h : PTree.get x le = some v) :
+    Exec.evalExpr sge empty_env le m (.Etempvar x (tptr tint)) = some v := by
+  simp only [Exec.evalExpr, h]
 
 /-- Writing `p[a] = x` where `p` points `off` elements into an array of `N`. -/
 theorem wp_store_off {f : function} {Q : Logic.Post} {e : env} {le : temp_env} {m : mem} {pe : expr}

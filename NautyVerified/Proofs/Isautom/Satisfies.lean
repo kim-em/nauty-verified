@@ -72,7 +72,8 @@ theorem isautomCore_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs 
     e = empty_env ∧ le = entryTemps bg gofs bpm pofs n M ∧ m = m₀) ?_ ?_ (record := by
       intro R hR eq
       simp only [recordedFunctions, List.mem_cons, List.mem_nil_iff, or_false] at hR
-      rcases hR with rfl | rfl | rfl | rfl | rfl
+      rcases hR with rfl | rfl | rfl | rfl | rfl | rfl
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
@@ -224,7 +225,7 @@ theorem isautom_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : pt
     e = empty_env ∧ le = wrapTemps bg gofs bpm pofs n M ∧ m = m₀) ?_ ?_ (record := by
       intro R hR eq
       simp only [recordedFunctions, List.mem_cons, List.mem_nil_iff, or_false] at hR
-      rcases hR with rfl | rfl | rfl | rfl | rfl <;>
+      rcases hR with rfl | rfl | rfl | rfl | rfl | rfl <;>
         exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel))
   · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, wrapTemps bg gofs bpm pofs n M, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
