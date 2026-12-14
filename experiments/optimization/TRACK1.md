@@ -2613,6 +2613,7 @@ accepted build. Worktree W = `opt-track1-trv` (its `.lake`).
 | trv | trivial partition loop (refine_trivial and refine1): `lab[c1]` kept across a swap, exit from inside the loop, membership by `(long)(row[SETWD(v)] << SETBT(v)) < 0` | 09f7ea19 | W `trust-trv.log`, `guard-trv.log` | `c785bb92…0b67` | G0 | dense 1.051 / 1.045 vs popc |
 | tly (merged as tt) | refine's nontrivial pass keeps only bmin/bmax in the member loop; the bucket tally (zero `bucket[bmin..bmax]`, `++bucket[count[i]]`) runs after it, only for a cell that splits | 0518d69e, merge 2a8083f5 | W `trust-tt.log`, `guard-tt.log` | `ed9d78b6…6efa` | G0 | dense 1.134 / 1.126 vs trv |
 | iso + bcr (merged as all) | isautom walks a word's members from the lowest machine bit, `b = 63 - popcount((w & -w) - 1)`, `w &= w - 1`; bestcell_sg_count adds HITS once per run of neighbours in one cell | iso 44d3c13c, bcr ee63497c, merge eadb67ff | W `trust-all.log`, `guard-all.log` | `d452cc44…2d4d` | `e6a010b3…6e65` | dense 1.062 / 1.060 vs tt; sparse 1.032 / 1.004 vs G0 (bcr alone, `c5-bcr-sparse.log`; claimed on total) |
+| unr | `-funroll-loops` added to `c/gcc_flags.sh` (both variants; approved by the coordinator) | 07be0a1c | no Lean change (check_trust as at eadb67ff); W `guard-unr.log` | `a3a1f779…08fb` | `be981fec…0001` | sparse 1.038 / 1.024, dense 0.997 / 1.003 vs all (`c5-unr-*.log`) |
 
 Dense, gcc-g0b to all: about 1.032 × 1.051 × 1.134 × 1.062 ≈ 1.31. Before iso, the explore
 build with the same refine was 1.057 / 1.112 behind track 3 iteration 6 (`c3-i2-vs-t3.log`),
