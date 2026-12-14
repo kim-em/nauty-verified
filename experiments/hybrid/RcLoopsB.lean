@@ -29,6 +29,12 @@ theorem regs_rsi (r : Reg64s) (a b : BitVec 64) (hb : r.rsi.toBitVec = b) :
     { r with rdx := .ofBitVec a } = { r with rdx := .ofBitVec a, rsi := .ofBitVec b } := by
   cases r; simp only at hb; subst hb; rfl
 
+theorem regs_rdx (r : Reg64s) (a : BitVec 64) (ha : r.rdx.toBitVec = a) : { r with rdx := .ofBitVec a } = r := by
+  cases r; simp only at ha; subst ha; rfl
+
+theorem regs_rax (r : Reg64s) (a : BitVec 64) (ha : r.rax.toBitVec = a) : { r with rax := .ofBitVec a } = r := by
+  cases r; simp only at ha; subst ha; rfl
+
 theorem regs_r9 (r : Reg64s) (a : BitVec 64) (ha : r.r9.toBitVec = a) : { r with r9 := .ofBitVec a } = r := by
   cases r; simp only at ha; subst ha; rfl
 
@@ -215,5 +221,127 @@ theorem loop_ez (WS : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (Q : MachineState �
   · rw [if_neg h]
     obtain rfl : j = m := by omega
     exact hK d1 (by rw [hr1, regs_r9 _ _ hr9]) hz1 (by rw [hm1, Nat.sub_self, ezMem_zero]) hdf1
+
+/-- The `split2` scan from `R24` (155) at `j`: to `R23` (160) at the first `j' ≥ j` with
+    `ptn[j'] ≤ level`; `ptn[j + k] ≤ level` bounds it (the domain assumption `ptn[n-1] ≤ level`). -/
+theorem loop_sp (PTN : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32) (Q : MachineState → Prop) :
+    ∀ (k j : Nat) (d : MachineData), j + k < 2 ^ 63 →
+      d.regs.rsi.toBitVec = PTN → d.regs.rdx.toBitVec = BitVec.ofNat 64 j → d.regs.rdi.toBitVec = lv.setWidth 64 →
+      (∀ i, j ≤ i → i ≤ j + k → Mem.loadInt d.dmem (PTN + BitVec.ofNat 64 (4 * i)) 4 = some ((p i).toNat : Int)) →
+      (p (j + k)).toInt ≤ lv.toInt →
+      (∀ j', j ≤ j' → j' ≤ j + k → (∀ i, j ≤ i → i < j' → lv.toInt < (p i).toInt) → (p j').toInt ≤ lv.toInt →
+        ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 j') } →
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 160 d' Q) →
+      At 155 d Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro j d _ hrsi hrdx hrdi hld hend hT
+    rw [Nat.add_zero] at hend
+    refine At.seq (blk_spc d PTN j (p j) lv hrsi hrdx hrdi (hld j (Nat.le_refl _) (by omega))) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    rw [if_pos hend]
+    exact hT j (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) hend d1 (by rw [hr1, regs_rdx _ _ hrdx])
+      hz1 hm1 hdf1
+  | succ k ih =>
+    intro j d hb hrsi hrdx hrdi hld hend hT
+    refine At.seq (blk_spc d PTN j (p j) lv hrsi hrdx hrdi (hld j (Nat.le_refl _) (by omega))) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    by_cases hj : (p j).toInt ≤ lv.toInt
+    · rw [if_pos hj]
+      exact hT j (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) hj d1 (by rw [hr1, regs_rdx _ _ hrdx])
+        hz1 hm1 hdf1
+    · rw [if_neg hj]
+      refine At.seq (blk_spi d1 j (by omega) (by rw [hr1]; exact hrdx)) ?_
+      intro d2 hr2 hz2 hm2 hdf2
+      refine ih (j + 1) d2 (by omega) (by rw [hr2, hr1]; exact hrsi) (by rw [hr2]) (by rw [hr2, hr1]; exact hrdi)
+        (fun i h1 h2 => by rw [hm2, hm1]; exact hld i (by omega) (by omega)) (by rw [Nat.add_right_comm]; exact hend) ?_
+      intro j' h1 h2 hlt hj' d' hr' hz' hm' hdf'
+      refine hT j' (by omega) (by omega) (fun i i1 i2 => ?_) hj' d' (by rw [hr', hr2, hr1])
+        (hz'.trans (hz2.trans hz1)) (hm'.trans (hm2.trans hm1)) (hdf'.trans (hdf2.trans hdf1))
+      by_cases hi : i = j
+      · subst hi; omega
+      · exact hlt i (by omega) i2
+
+/-- The `wlo` scan from `R31` (205) at `a`: to `R30` (210) at the first `a' ≥ a` with
+    `workset[a'] ≠ 0`; `workset[a + k] ≠ 0` bounds it. -/
+theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → Prop) :
+    ∀ (k a : Nat) (d : MachineData), a + k < 2 ^ 63 →
+      d.regs.rsi.toBitVec = WS → d.regs.rax.toBitVec = BitVec.ofNat 64 a →
+      (∀ i, a ≤ i → i ≤ a + k → Mem.loadInt d.dmem (WS + BitVec.ofNat 64 (8 * i)) 8 = some ((y i).toNat : Int)) →
+      y (a + k) ≠ 0 →
+      (∀ a', a ≤ a' → a' ≤ a + k → (∀ i, a ≤ i → i < a' → y i = 0) → y a' ≠ 0 →
+        ∀ d' : MachineData, d'.regs = { d.regs with rax := .ofBitVec (BitVec.ofNat 64 a') } →
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 210 d' Q) →
+      At 205 d Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro a d _ hrsi hrax hld hend hT
+    rw [Nat.add_zero] at hend
+    refine At.seq (blk_wlo_hit d WS (y a) a hend hrsi hrax (hld a (Nat.le_refl _) (by omega))) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) hend d1 (by rw [hr1, regs_rax _ _ hrax])
+      hz1 hm1 hdf1
+  | succ k ih =>
+    intro a d hb hrsi hrax hld hend hT
+    by_cases h0 : y a = 0
+    · have hl := hld a (Nat.le_refl _) (by omega)
+      rw [h0] at hl
+      refine At.seq (blk_wlo_miss d WS a (by omega) hrsi hrax hl) ?_
+      intro d1 hr1 hz1 hm1 hdf1
+      refine ih (a + 1) d1 (by omega) (by rw [hr1]; exact hrsi) (by rw [hr1])
+        (fun i h1 h2 => by rw [hm1]; exact hld i (by omega) (by omega)) (by rw [Nat.add_right_comm]; exact hend) ?_
+      intro a' h1 h2 hz ha' d' hr' hz' hm' hdf'
+      refine hT a' (by omega) (by omega) (fun i i1 i2 => ?_) ha' d' (by rw [hr', hr1])
+        (hz'.trans hz1) (hm'.trans hm1) (hdf'.trans hdf1)
+      by_cases hi : i = a
+      · subst hi; exact h0
+      · exact hz i (by omega) i2
+    · refine At.seq (blk_wlo_hit d WS (y a) a h0 hrsi hrax (hld a (Nat.le_refl _) (by omega))) ?_
+      intro d1 hr1 hz1 hm1 hdf1
+      exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1 (by rw [hr1, regs_rax _ _ hrax])
+        hz1 hm1 hdf1
+
+/-- The `wn` scan from `R33` (212) at `rdx = b + f + 1`, downwards: to `R32` (217) at the first
+    (largest) `K' ≤ b + f + 1` with `workset[K' - 1] ≠ 0`; `workset[b] ≠ 0` bounds it. -/
+theorem loop_wn (WS : BitVec 64) (y : Nat → BitVec 64) (b : Nat) (hyb : y b ≠ 0) (Q : MachineState → Prop) :
+    ∀ (f : Nat) (d : MachineData),
+      d.regs.rsi.toBitVec = WS → d.regs.rdx.toBitVec = BitVec.ofNat 64 (b + f + 1) →
+      (∀ i, b ≤ i → i ≤ b + f → Mem.loadInt d.dmem (WS + BitVec.ofNat 64 (8 * i)) 8 = some ((y i).toNat : Int)) →
+      (∀ K, b + 1 ≤ K → K ≤ b + f + 1 → (∀ i, K ≤ i → i < b + f + 1 → y i = 0) → y (K - 1) ≠ 0 →
+        ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 K) } →
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 217 d' Q) →
+      At 212 d Q := by
+  intro f
+  induction f with
+  | zero =>
+    intro d hrsi hrdx hld hT
+    have hl := hld b (Nat.le_refl _) (by omega)
+    rw [show b = b + 0 + 1 - 1 by omega] at hl
+    refine At.seq (blk_wn_hit d WS (y b) (b + 0 + 1) (by omega) hyb hrsi hrdx hl) ?_
+    intro d1 hr1 hz1 hm1 hdf1
+    exact hT (b + 0 + 1) (by omega) (Nat.le_refl _) (fun i h1 h2 => by omega) (by simpa using hyb) d1
+      (by rw [hr1, regs_rdx _ _ hrdx]) hz1 hm1 hdf1
+  | succ f ih =>
+    intro d hrsi hrdx hld hT
+    have hl := hld (b + f + 1) (by omega) (by omega)
+    rw [show b + f + 1 = b + (f + 1) + 1 - 1 by omega] at hl
+    by_cases h0 : y (b + (f + 1) + 1 - 1) = 0
+    · rw [h0] at hl
+      refine At.seq (blk_wn_miss d WS (b + (f + 1) + 1) (by omega) hrsi hrdx hl) ?_
+      intro d1 hr1 hz1 hm1 hdf1
+      refine ih d1 (by rw [hr1]; exact hrsi) (by rw [hr1, show b + (f + 1) + 1 - 1 = b + f + 1 by omega])
+        (fun i h1 h2 => by rw [hm1]; exact hld i h1 (by omega)) ?_
+      intro K h1 h2 hz hK d' hr' hz' hm' hdf'
+      refine hT K h1 (by omega) (fun i i1 i2 => ?_) hK d' (by rw [hr', hr1]) (hz'.trans hz1) (hm'.trans hm1)
+        (hdf'.trans hdf1)
+      by_cases hi : i = b + f + 1
+      · subst hi; rw [show b + (f + 1) + 1 - 1 = b + f + 1 by omega] at h0; exact h0
+      · exact hz i i1 (by omega)
+    · refine At.seq (blk_wn_hit d WS _ (b + (f + 1) + 1) (by omega) h0 hrsi hrdx hl) ?_
+      intro d1 hr1 hz1 hm1 hdf1
+      exact hT (b + (f + 1) + 1) (by omega) (Nat.le_refl _) (fun i h1 h2 => by omega) h0 d1
+        (by rw [hr1, regs_rdx _ _ hrdx]) hz1 hm1 hdf1
 
 end NautyVerified.Hybrid.RcAsm
