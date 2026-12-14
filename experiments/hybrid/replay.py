@@ -1,7 +1,8 @@
 """Check both dense CompCert builds against each recorded full-output digest.
 With --sparse, also run the same graphs, in the sparse harness's encoding,
 through the stock sparse build (whose output is proved to be expectedSparse) and
-the sparse hybrid, and require byte-identical output."""
+the sparse hybrid, and require byte-identical output. Every run must exit 0 with
+empty standard error (the static hybrids' runtime traps exit 127 without output)."""
 import argparse
 import csv
 from pathlib import Path
@@ -11,6 +12,14 @@ import sys
 BENCH = Path(__file__).resolve().parents[1] / "threeway"
 sys.path.insert(0, str(BENCH))
 from run import BUILD, bliss, load_cases, sha
+
+
+def run(binary, data):
+    """Standard output of one run; fails unless it exits 0 with empty standard error."""
+    proc = subprocess.run([binary.resolve()], input=data, capture_output=True, timeout=60)
+    if proc.returncode != 0 or proc.stderr:
+        raise ValueError(f"{binary}: exit {proc.returncode}, stderr {proc.stderr[:200]!r}")
+    return proc.stdout
 
 
 def main():
@@ -30,7 +39,7 @@ def main():
         if sha(data) != row["input_sha256"]:
             raise ValueError(f"{case}: input differs")
         for binary in [args.baseline, args.mixed]:
-            output = subprocess.check_output([binary.resolve()], input=data, timeout=60)
+            output = run(binary, data)
             if sha(output) != row["output_sha256"]:
                 raise ValueError(f"{case}: {binary} output differs")
     if expected:
@@ -40,8 +49,8 @@ def main():
         baseline, mixed = args.sparse
         for case, data, _ in graphs:
             encoded = "".join(f"{x}\n" for x in sparse_encoding(data)).encode()
-            reference = subprocess.check_output([baseline.resolve()], input=encoded, timeout=60)
-            output = subprocess.check_output([mixed.resolve()], input=encoded, timeout=60)
+            reference = run(baseline, encoded)
+            output = run(mixed, encoded)
             if output != reference:
                 raise ValueError(f"{case}: sparse hybrid output differs from the stock sparse build")
         print(f"The sparse hybrid matched the stock sparse build on the same {len(graphs)} graphs.")
