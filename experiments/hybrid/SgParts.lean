@@ -9,11 +9,12 @@ source labels of `asm/refine_sg.S` are
 
 * `0` the entry, `19` `.Lcs` (`CELLSTART`), `37` `.Lmain`, `94` `.Lm1ok`,
 * `115` `.Lm2ok`, `131` `.Lth` (trivial hits), `152` `.Lnthits`, `158` `.Lnto` (nontrivial
-  hits), `202` `.Lsort` (shellsort), `242` `.Lsorted`,
-* `253` `.Ltd` (trivial division), `349` `.Ltddone`, `353` `.Lntdiv`, `356` `.Lnd`
-  (nontrivial division), `376` `.Lndpart`, `382` `.Lndl`, `431` `.Lndend`, `501`
-  `.Lnddone`, `505` `.Lndextra`, `523` `.Lqpop` (`sortindirect`), `801` `.Lqdone`,
-  `838` `.Lfr` (the extra fragments), `886` `.Lfrend`, `917` `.Lend`.
+  hits), `202` `.Lsort`, `207` `.Lshell` (shellsort), `245` `.Lsorted`,
+* `256` `.Ltd` (trivial division), `352` `.Ltddone`, `356` `.Lntdiv`, `359` `.Lnd`
+  (nontrivial division), `379` `.Lndpart`, `385` `.Lndl`, `434` `.Lndend`, `504`
+  `.Lnddone`, `508` `.Lndextra`, `526` `.Lqpop` (`sortindirect`), `804` `.Lqdone`,
+  `841` `.Lfr` (the extra fragments), `889` `.Lfrend`, `920` `.Lend`, `933` `.Lbm` (the bitmap
+  sort, after the epilogue).
 
 Every lemma holds for every well-formed layout of `sgProgram`. The part lemmas are
 continuation-passing: from their start, every execution reaches the continuation's state.
@@ -23,7 +24,8 @@ continuation-passing: from their start, every execution reaches the continuation
   epilogue;
 * `part_select` (in `SgSelect`): `.Lmain` to `.Lm1ok` (the splitter, `DELELEMENT`, `MASH`, `RESETMARKS1`);
 * `part_hits_triv`, `part_hits_nt`: `.Lm1ok` to `.Lsort`;
-* `part_shellsort`: `.Lsort` to `.Lsorted`;
+* `part_sort` (in `SgSort`): `.Lsort` to `.Lsorted`, by the shellsort (`part_shell`, from `.Lshell`)
+  or, for 8 or more hit cells, the bitmap sort (`BmPart`, proved as `part_bm` in `SgBm`);
 * `part_tdiv` (in `SgTCell`), `part_ndiv` (in `SgNDiv`): `.Lsorted` (the `MASH` of `hitcells`) through a division back
   to `.Lmain`.
 -/

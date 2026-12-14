@@ -66,10 +66,10 @@ theorem part_exit {s : St} {d : MachineData} {ra : _root_.Int64} (hM : Main E s 
   have z4 := congrArg (·.2.2.2.2.1) hM.z
   have z5 := congrArg (·.2.2.2.2.2) hM.z
   simp only at z0 z1 z2 z3 z4 z5
-  -- the epilogue, from any state at 917 agreeing with `d`
+  -- the epilogue, from any state at 920 agreeing with `d`
   have fin : ∀ d' : MachineData, d'.regs.rdi = d.regs.rdi → d'.regs.rbx = d.regs.rbx →
       d'.regs.rsp = d.regs.rsp → d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df →
-      At 917 d' (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
+      At 920 d' (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
     intro d' e1 e2 e3 e4 e5 e6
     have hfin := blk_end d' E.A (BitVec.ofInt 32 s.numcells) _ _ _ _ _ _ ra (by rw [e1]; exact hM.rdi)
       (by rw [e5]; exact l148 _ hM.img) (by rw [e4]; exact z0) (by rw [e4]; exact z1) (by rw [e4]; exact z2)

@@ -2,7 +2,7 @@ import SgHitsN
 import SgBlocksF
 
 /-!
-# `part_shellsort`: Knuth's shellsort of `hcl[0..hitcells-1]`
+# `part_sort`: the sort of `hcl[0..hitcells-1]` (Knuth's shellsort, or the bitmap sort `BmPart`)
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -45,14 +45,14 @@ theorem loop_sj (h' : Nat) (hh : 1 ≤ h') (hh' : h' < 2 ^ 31) (v : Int) (hv : I
         rax := .ofBitVec (BitVec.ofNat 64 h'), rcx := .ofBitVec (BitVec.ofNat 64 i),
         rdx := .ofBitVec (BitVec.ofNat 64 jf), rsi := .ofBitVec ((BitVec.ofInt 32 v).setWidth 64), rbx := b,
         r13 := r }) → d.zmms = z → d.df = df → E.Img { S0 with hcl := xf } d.dmem → (∀ k < E.P.n, I32 (xf k)) →
-      jf ≤ i → At 229 d Q) :
+      jf ≤ i → At 232 d Q) :
     ∀ f j (x : Nat → Int) (d : MachineData), shellShift h' v f j x = (jf, xf) → h' ≤ j → j ≤ i → j / h' + 1 ≤ f →
       (∀ k < E.P.n, I32 (x k)) →
       (∃ r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 h'), rcx := .ofBitVec (BitVec.ofNat 64 i),
         rdx := .ofBitVec (BitVec.ofNat 64 j), rsi := .ofBitVec ((BitVec.ofInt 32 v).setWidth 64),
         rbx := .ofBitVec (BitVec.ofNat 64 (j - h')), r13 := r }) →
-      d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 221 d Q := by
+      d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 224 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -103,12 +103,12 @@ theorem loop_sj (h' : Nat) (hh : 1 ≤ h') (hh' : h' < 2 ^ 31) (v : Int) (hv : I
 theorem loop_si (h' : Nat) (hh : 1 ≤ h') (hh' : h' < 2 ^ 31) (xf : Nat → Int)
     (cont : ∀ d : MachineData, (∃ c dd si b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 h'), rcx := c, rdx := dd, rsi := si, rbx := b, r13 := r }) →
-      d.zmms = z → d.df = df → E.Img { S0 with hcl := xf } d.dmem → (∀ k < E.P.n, I32 (xf k)) → At 234 d Q) :
+      d.zmms = z → d.df = df → E.Img { S0 with hcl := xf } d.dmem → (∀ k < E.P.n, I32 (xf k)) → At 237 d Q) :
     ∀ f i (x : Nat → Int) (d : MachineData), shellPass h' len f i x = xf → len ≤ f + i → h' ≤ i → i < len →
       (∀ k < E.P.n, I32 (x k)) →
       (∃ dd si b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 h'), rcx := .ofBitVec (BitVec.ofNat 64 i), rdx := dd, rsi := si, rbx := b,
-        r13 := r }) → d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 216 d Q := by
+        r13 := r }) → d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 219 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -155,12 +155,12 @@ theorem loop_si (h' : Nat) (hh : 1 ≤ h') (hh' : h' < 2 ^ 31) (xf : Nat → Int
 theorem loop_passes (xf : Nat → Int)
     (cont : ∀ d : MachineData, (∃ a c dd si b r : UInt64, d.regs = { r0 with
         rax := a, rcx := c, rdx := dd, rsi := si, rbx := b, r13 := r }) →
-      d.zmms = z → d.df = df → E.Img { S0 with hcl := xf } d.dmem → At 242 d Q) :
+      d.zmms = z → d.df = df → E.Img { S0 with hcl := xf } d.dmem → At 245 d Q) :
     ∀ F m (x : Nat → Int) (d : MachineData), shellPasses len F (knuth m) x = xf → 1 ≤ m → knuth m < F →
       knuth m ≤ len → (∀ k < E.P.n, I32 (x k)) →
       (∃ c dd si b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 (knuth m)), rcx := c, rdx := dd, rsi := si, rbx := b, r13 := r }) →
-      d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 212 d Q := by
+      d.zmms = z → d.df = df → E.Img { S0 with hcl := x } d.dmem → At 215 d Q := by
   have hn := h.n_lt
   intro F
   induction F with
@@ -174,7 +174,7 @@ theorem loop_passes (xf : Nat → Int)
     have after : ∀ d2 : MachineData, (∃ c dd si b r : UInt64, d2.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 (knuth m)), rcx := c, rdx := dd, rsi := si, rbx := b, r13 := r }) →
         d2.zmms = z → d2.df = df → E.Img { S0 with hcl := xp } d2.dmem → (∀ k < E.P.n, I32 (xp k)) →
-        At 234 d2 Q := by
+        At 237 d2 Q := by
       rintro d2 ⟨c2, dd2, si2, b2, r2', hd2⟩ hz2 hdf2 himg2 hx2
       refine At.seq (blk_hdown d2 (knuth m) (by omega) (by rw [hd2])) fun d3 r3 z3 m3 df3 => ?_
       obtain _ | m' := m
@@ -219,10 +219,10 @@ theorem loop_passes (xf : Nat → Int)
 theorem loop_hup (h0 : Nat)
     (cont : ∀ m0 (d : MachineData), knuth m0 = h0 → 1 ≤ m0 → h0 ≤ len →
       (∃ c : UInt64, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 h0), rcx := c }) →
-      d.zmms = z → d.df = df → E.Img S0 d.dmem → At 212 d Q) :
+      d.zmms = z → d.df = df → E.Img S0 d.dmem → At 215 d Q) :
     ∀ f m (d : MachineData), shellStart len f (knuth m) = h0 → 1 ≤ m → len / 3 < f + knuth m → knuth m ≤ len →
       (∃ c : UInt64, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 (knuth m)), rcx := c }) →
-      d.zmms = z → d.df = df → E.Img S0 d.dmem → At 206 d Q := by
+      d.zmms = z → d.df = df → E.Img S0 d.dmem → At 209 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -253,16 +253,16 @@ theorem loop_hup (h0 : Nat)
 
 end
 
-/-- `.Lsort` to `.Lsorted`: Knuth's shellsort of `hcl[0..hc-1]`. -/
-theorem part_shellsort [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok) {triv : Bool} {s : St} {hc : Nat}
-    {d : MachineData} (hhc : hc ≤ E.P.n)
+/-- `.Lshell` to `.Lsorted`: Knuth's shellsort of `hcl[0..hc-1]`, for `2 ≤ hc`. -/
+theorem part_shell [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok) {triv : Bool} {s : St} {hc : Nat}
+    {d : MachineData} (hhc : hc ≤ E.P.n) (h2 : 2 ≤ hc)
     (hR : ∀ i < E.P.n, I32 (s.hcl i)) (hS : Srt E triv s hc d) (Q : MachineState → Prop)
-    (cont : ∀ d', Srt E triv { s with hcl := shellsort s.hcl hc } hc d' → At 242 d' Q) :
-    At 202 d Q := by
+    (cont : ∀ d', Srt E triv { s with hcl := shellsort s.hcl hc } hc d' → At 245 d' Q) :
+    At 207 d Q := by
   have hn := h.n_lt
   have fin : ∀ d' : MachineData, (∃ a c dd si b r : UInt64, d'.regs = { d.regs with
         rax := a, rcx := c, rdx := dd, rsi := si, rbx := b, r13 := r }) →
-      d'.zmms = d.zmms → d'.df = d.df → E.Img { s with hcl := shellsort s.hcl hc } d'.dmem → At 242 d' Q := by
+      d'.zmms = d.zmms → d'.df = d.df → E.Img { s with hcl := shellsort s.hcl hc } d'.dmem → At 245 d' Q := by
     rintro d' ⟨a, c, dd, si, b, r, hd'⟩ hz' hdf' himg'
     exact cont d' {
       rdi := by rw [hd']; exact hS.rdi
@@ -280,19 +280,70 @@ theorem part_shellsort [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok) {triv :
       z8 := by rw [hz']; exact hS.z8
       z9 := by rw [hz']; exact hS.z9
       img := himg' }
-  refine At.seq (blk_srt0 d hc (by omega) hS.rbp) fun d1 r1 z1 m1 df1 => ?_
-  by_cases hle : hc ≤ 1
-  · rw [if_pos hle]
-    rw [shellsort_small _ _ hle] at fin
-    exact fin d1 ⟨_, _, _, _, _, _, by rw [r1]⟩ (by rw [z1]) (by rw [df1]) (by rw [m1]; exact hS.img)
-  rw [if_neg hle]
-  refine At.seq (blk_srt1 d1) fun d2 r2 z2 m2 df2 => ?_
-  have himg : E.Img { s with hcl := s.hcl } d2.dmem := by rw [m2, m1]; exact hS.img
+  refine At.seq (blk_srt1 d) fun d2 r2 z2 m2 df2 => ?_
+  have himg : E.Img { s with hcl := s.hcl } d2.dmem := by rw [m2]; exact hS.img
   refine loop_hup h { s with hcl := s.hcl } d.regs d.zmms d.df Q hc hhc hS.r12 hS.rbp (shellStart hc hc 1) ?_ hc 1 d2
-    rfl (Nat.le_refl _) (by simp only [knuth]; omega) (by simp only [knuth]; omega) ⟨_, by rw [r2, r1]; rfl⟩
-    (by rw [z2, z1]) (by rw [df2, df1]) himg
+    rfl (Nat.le_refl _) (by simp only [knuth]; omega) (by simp only [knuth]; omega) ⟨_, by rw [r2]; rfl⟩
+    (by rw [z2]) (by rw [df2]) himg
   intro m0 d3 hm0 hm1 hml ⟨c3, hd3⟩ hz3 hdf3 himg3
   refine loop_passes h s d.regs d.zmms d.df Q hc hhc hS.r12 hS.rbp (shellsort s.hcl hc) fin (hc + 1) m0 s.hcl d3
     (by rw [hm0]; rfl) hm1 (by omega) (by omega) hR ⟨c3, _, _, _, _, by rw [hd3, hm0]⟩ hz3 hdf3 himg3
+
+/-- `Srt` depends only on the registers, vectors, memory and direction flag. -/
+theorem Srt.of_eq {E : Ctx} {triv : Bool} {s : St} {hc : Nat} {d d' : MachineData} (hS : Srt E triv s hc d)
+    (hr : d'.regs = d.regs) (hz : d'.zmms = d.zmms) (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) :
+    Srt E triv s hc d' where
+  rdi := by rw [hr]; exact hS.rdi
+  rsp := by rw [hr]; exact hS.rsp
+  z := by rw [hz]; exact hS.z
+  df := by rw [hdf]; exact hS.df
+  r8 := by rw [hr]; exact hS.r8
+  r9 := by rw [hr]; exact hS.r9
+  r10 := by rw [hr]; exact hS.r10
+  r11 := by rw [hr]; exact hS.r11
+  r12 := by rw [hr]; exact hS.r12
+  r15 := by rw [hr]; exact hS.r15
+  rbp := by rw [hr]; exact hS.rbp
+  r14 := by rw [hr]; exact hS.r14
+  z8 := by rw [hz]; exact hS.z8
+  z9 := by rw [hz]; exact hS.z9
+  img := by rw [hm]; exact hS.img
+
+/-- The contract of the bitmap sort `.Lbm` (933), for 8 or more hit cells with distinct values in
+    `[0, n)`: it either goes to the shellsort at `.Lshell` (207) in a state with the same `Srt`
+    (its window is over 64 words), or reaches `.Lsorted` (245) with `hcl[0..hc-1]` in the order
+    the shellsort gives. It is proved as `part_bm` (`SgBm*`). -/
+def BmPart [Kraken.WellFormedLayout sg] : Prop :=
+  ∀ (E : Ctx), E.Ok → ∀ (triv : Bool) (s : St) (hc : Nat) (d : MachineData), hc ≤ E.P.n → 8 ≤ hc →
+    (∀ i < E.P.n, I32 (s.hcl i)) → (∀ k < hc, 0 ≤ s.hcl k ∧ s.hcl k < E.P.n) →
+    (∀ a b, a < b → b < hc → s.hcl a ≠ s.hcl b) → Srt E triv s hc d → ∀ Q : MachineState → Prop,
+    (∀ d', Srt E triv s hc d' → At 207 d' Q) →
+    (∀ d', Srt E triv { s with hcl := shellsort s.hcl hc } hc d' → At 245 d' Q) → At 933 d Q
+
+/-- `.Lsort` to `.Lsorted`: `hcl[0..hc-1]` sorted, by the bitmap sort for 8 or more hit cells
+    (`BmPart`), else by the shellsort. -/
+theorem part_sort [Kraken.WellFormedLayout sg] (hbm : BmPart) {E : Ctx} (h : E.Ok) {triv : Bool} {s : St}
+    {hc : Nat} {d : MachineData} (hhc : hc ≤ E.P.n)
+    (hR : ∀ i < E.P.n, I32 (s.hcl i)) (hrng : ∀ k < hc, 0 ≤ s.hcl k ∧ s.hcl k < E.P.n)
+    (hdist : ∀ a b, a < b → b < hc → s.hcl a ≠ s.hcl b) (hS : Srt E triv s hc d) (Q : MachineState → Prop)
+    (cont : ∀ d', Srt E triv { s with hcl := shellsort s.hcl hc } hc d' → At 245 d' Q) :
+    At 202 d Q := by
+  have hn := h.n_lt
+  refine At.seq (blk_srt0 d hc (by omega) hS.rbp) fun d1 r1 z1 m1 df1 => ?_
+  have hS1 : Srt E triv s hc d1 := hS.of_eq r1 z1 m1 df1
+  by_cases hle : hc ≤ 1
+  · rw [if_pos hle]
+    have := cont d1
+    rw [shellsort_small _ _ hle] at this
+    exact this hS1
+  rw [if_neg hle]
+  refine At.seq (blk_srt8 d1 hc (by omega) hS1.rbp) fun d2 r2 z2 m2 df2 => ?_
+  have hS2 : Srt E triv s hc d2 := hS1.of_eq r2 z2 m2 df2
+  by_cases h8 : 8 ≤ hc
+  · rw [if_pos h8]
+    exact hbm E h triv s hc d2 hhc h8 hR hrng hdist hS2 Q
+      (fun d' hS' => part_shell h hhc (by omega) hR hS' Q cont) cont
+  · rw [if_neg h8]
+    exact part_shell h hhc (by omega) hR hS2 Q cont
 
 end NautyVerified.Hybrid.SgAsm
