@@ -67,6 +67,19 @@ theorem lval_refArg {bR : block} {le : temp_env} {m : mem} :
     Exec.evalLvalue ge (rEnv bR) le m refArg = some (bR, Ptrofs.zero, .Full) := by
   simp [Exec.evalLvalue, Exec.lvalOfVar, rEnv, PTree.gss]
 
+/-- `zp = nv_ref_arg.save`'s value. -/
+abbrev zpOfs : ptrofs := Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat 88))
+
+theorem unsigned_zpOfs : intOfZ (Ptrofs.unsigned zpOfs) = 88 := by decide
+
+kernel_rfl eval_save' : ∀ (bR : block) (le : temp_env) (m : mem),
+    Exec.evalExpr ge (rEnv bR) le m (.Efield refArg dense.id.«save» (tarray tlong 16)) =
+      some (.Vptr bR zpOfs)
+
+theorem eval_save {bR : block} {le : temp_env} {m : mem} :
+    Exec.evalExpr ge (rEnv bR) le m (.Efield refArg dense.id.«save» (tarray tlong 16)) =
+      some (.Vptr bR zpOfs) := eval_save' bR le m
+
 /-- A fresh `nv_ref_arg`: all 52 words writable. -/
 theorem structOk_alloc {m m' : mem} {bR : block}
     (h : Mem.alloc m (zOfInt 0) (zOfInt 416) = (m', bR)) : StructOk bR Ptrofs.zero 52 m' := by
@@ -114,11 +127,6 @@ theorem scratchZero_of {m : mem} {bR : block} (h : ScratchZ m bR 41)
 theorem cast_zeroLong {m : mem} :
     Cfrontend.Cop.sem_cast (.Vint (Lib.Integers.Int.repr (zOfInt 0))) tint tlong m =
       some (.Vlong Int64.zero) := rfl
-
-/-- `zp = nv_ref_arg.save`'s value. -/
-abbrev zpOfs : ptrofs := Ptrofs.add Ptrofs.zero (Ptrofs.repr (ZArith.BinInt.Z.of_nat 88))
-
-theorem unsigned_zpOfs : intOfZ (Ptrofs.unsigned zpOfs) = 88 := by decide
 
 theorem wp_zeroSave {f : function} {Q : Post} {bR : block} {le : temp_env} {m : mem}
     (hzp : PTree.get dense.id.«zp» le = some (.Vptr bR zpOfs))
@@ -374,5 +382,315 @@ theorem wp_coreCallR (hC : RefineCoreSat xi) {Q : Post} {le : temp_env} {m : mem
   simp only [hst]
   exact hQ m' m'' hpost (harr'.congr fun i hi => by simp [upd, show i = 0 by omega]) (Unch.store hst rfl)
     (Alloc.KeepA.storeArr hk' hst)
+
+/-! ## The wrapper -/
+
+theorem dyn3Set_mono {m m' : mem} {cW cS cB : Nat} {bW bS bB z : block}
+    (hg : ∀ z, Mem.valid_block m z → Mem.valid_block m' z)
+    (h : Alloc.dyn3Set m' cW bW cS bS cB bB z) : Alloc.dyn3Set m cW bW cS bS cB bB z := by
+  rcases h with h | h | h | h | h | h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr fun hv => h (hg _ hv)))))))))
+
+theorem blocks_rEnv {bR : block} :
+    blocks_of_env ge (rEnv bR) = [(bR, zOfInt 0, Cfrontend.Ctypes.sizeof ge.genv_cenv refTy)] := rfl
+
+/-- `refine` meets `refineSpec` on every location, given `refine_core`'s specification. -/
+theorem refine_satisfies_of (hC : RefineCoreSat xi) : RefineSat xi := by
+  intro n L ctx lab ptn active numcells aw
+  refine satisfies_internal (Entry := fun _ m₀ e le m => ∃ bR, e = rEnv bR ∧ le = entryTemps L n ∧
+      Mem.alloc m₀ (zOfInt 0) (zOfInt 416) = (m, bR)) ?_ ?_
+  · rintro args m ⟨rfl, -⟩
+    have hal : Mem.alloc m (zOfInt 0) (zOfInt 416) = ((Mem.alloc m (zOfInt 0) (zOfInt 416)).1,
+        (Mem.alloc m (zOfInt 0) (zOfInt 416)).2) := rfl
+    refine ⟨rEnv (Mem.alloc m (zOfInt 0) (zOfInt 416)).2, entryTemps L n,
+      (Mem.alloc m (zOfInt 0) (zOfInt 416)).1, ⟨?_, ?_, ?_, ?_, rfl⟩, _, rfl, rfl, hal⟩
+    · rw [refine_vars]; exact Nextelement.norepet_of_nodup (by decide)
+    · exact Nextelement.norepet_of_nodup (by decide)
+    · exact Nextelement.disjoint_of (by decide)
+    · rw [refine_vars]
+      exact .cons _ _ _ _ _ _ _ _ _ (by rw [sizeof_refTy]; exact hal) (.nil _ _)
+  rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells, hIW, hLS, hIB, cv0, hcv0⟩
+  rw [triple_iff_wp]
+  rintro e le m ⟨bR, rfl, rfl, hal⟩
+  rw [dense.fn.refine.fn_body_eq, body_eq]
+  simp only [body]
+  have d := hp.distinct
+  rw [Loc.blocks_eq, List.pairwise_append, List.pairwise_append] at d
+  obtain ⟨⟨dA, dN, dAN⟩, dG, dANG⟩ := d
+  have dNG : ∀ b ∈ [L.bW, L.bS, L.bB], ∀ g ∈ [Block.naugraphWorkperm, Block.naugraphWorkpermSz,
+      Block.naugraphWorkset, Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
+      Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg], b ≠ g :=
+    fun b hb g hg => dANG b (List.mem_append.2 (.inr hb)) g hg
+  simp only [List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
+    forall_eq, List.Pairwise.nil, and_true] at dN dNG
+  have hn0 := hp.n0
+  have hnl := hp.nlt
+  have hMl := hp.Mlt
+  have hM1 := hp.M1
+  -- the allocation of `nv_ref_arg`
+  have hfresh : ¬ Mem.valid_block m₀ bR := Mem.fresh_block_alloc _ _ _ _ _ hal
+  have hu0 : Unch m₀ m (· = bR) := Alloc.Unch.alloc hal
+  have hg0 : ∀ z, Mem.valid_block m₀ z → Mem.valid_block m z :=
+    fun z hz => Mem.valid_block_alloc _ _ _ _ _ hal _ hz
+  have hvR : Mem.valid_block m bR := Mem.valid_new_block _ _ _ _ _ hal
+  have hne : ∀ z, Mem.valid_block m₀ z → z ≠ bR := fun z hz h => hfresh (h ▸ hz)
+  have hS0 : StructOk bR Ptrofs.zero 52 m := structOk_alloc hal
+  have hvG : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
+      [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
+       Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz,
+       Block.naugraphBit, Block.naugraphBytecount, Block.leftbit, Block.nvCellsArg],
+      Mem.valid_block m₀ z := by
+    intro z hz
+    rcases List.mem_append.1 hz with hz | hz
+    · exact hv z hz
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+      rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact Alloc.valid_of_access hm.dW.bpW
+      · exact Alloc.valid_of_access hm.dW.bsW
+      · exact Alloc.valid_of_access hm.dS.bpW
+      · exact Alloc.valid_of_access hm.dS.bsW
+      · exact Alloc.valid_of_access hm.dB.bpW
+      · exact Alloc.valid_of_access hm.dB.bsW
+      · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bit 0 (by decide)))
+      · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.bytes 0 (by decide)))
+      · exact Alloc.valid_of_access (Mem.load_valid_access _ _ _ _ _ (hm.left 0 (by decide)))
+      · exact Alloc.valid_of_access (hcells 0 (by decide))
+  have hvW0 : 0 < L.capW → Mem.valid_block m₀ L.bW := fun hc => Alloc.Malloced.valid (hm.dW.mal hc)
+  have hvS0 : 0 < L.capS → Mem.valid_block m₀ L.bS := fun hc => Alloc.Malloced.valid (hm.dS.mal hc)
+  have hvB0 : 0 < L.capB → Mem.valid_block m₀ L.bB := fun hc => Alloc.Malloced.valid (hm.dB.mal hc)
+  have hmA : Mem m L ctx (initSt lab ptn active numcells) aw :=
+    hm.unch hu0 (fun z hz => hne z (hm.valid_fixed hv z hz)) (fun hc => hne _ (hvW0 hc))
+      (fun hc => hne _ (hvS0 hc)) (fun hc => hne _ (hvB0 hc))
+  refine Alloc.wp_dyn3We (xn := dense.id.n) (xm := dense.id.m) (n := n) (M := L.M)
+    (kB := 2 * n + 2) hmA.dW hmA.dS hmA.dB (hIW.unchPos hu0 fun hc => hne _ (hvW0 hc))
+    (hLS.unchPos hu0 fun hc => hne _ (hvS0 hc)) (hIB.unchPos hu0 fun hc => hne _ (hvB0 hc))
+    (by simp (config := {decide := true}) only [entryTemps, temps_gss])
+    (by simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by omega) (by omega)
+    (fun le' _ h => by
+      simp only [Exec.evalExpr, h, typeof, cop, ir_mul, ir_add]; push_cast; rfl)
+    rfl (show 2 * n + 2 < 2147483648 by omega) (by decide) (by decide)
+    (fun _ => ⟨dNG.1.2.2.1, dNG.1.2.2.2.1, dNG.1.2.2.2.2.1, dNG.1.2.2.2.2.2.1, fun _ => dN.1.1,
+      fun _ => dN.1.2⟩)
+    (fun _ => ⟨dNG.2.1.1, dNG.2.1.2.1, dNG.2.1.2.2.2.2.1, dNG.2.1.2.2.2.2.2.1, fun _ => dN.2.1⟩)
+    (fun _ => ⟨dNG.2.2.1, dNG.2.2.2.1, dNG.2.2.2.2.1, dNG.2.2.2.2.2.1⟩) ?_ noShadow_rEnv
+  intro le3 m3 capW bW capS bS capB bB hW hS hB hcW hcS hcB hbW hbS hbB hg3 ho3 hu3 hWS hWB hSB
+    iW3 iS3 iB3
+  have hbW0 : (capW = L.capW ∧ bW = L.bW) ∨ ¬ Mem.valid_block m₀ bW :=
+    hbW.imp_right fun h h0 => h (hg0 _ h0)
+  have hbS0 : (capS = L.capS ∧ bS = L.bS) ∨ ¬ Mem.valid_block m₀ bS :=
+    hbS.imp_right fun h h0 => h (hg0 _ h0)
+  have hbB0 : (capB = L.capB ∧ bB = L.bB) ∨ ¬ Mem.valid_block m₀ bB :=
+    hbB.imp_right fun h h0 => h (hg0 _ h0)
+  -- the new work blocks are not `nv_ref_arg`
+  have hnewR : ∀ {cap cap' : Nat} {b b' : block}, ((cap' = cap ∧ b' = b) ∨ ¬ Mem.valid_block m b') →
+      (0 < cap → Mem.valid_block m₀ b) → 0 < cap' → b' ≠ bR := by
+    rintro cap cap' b b' (⟨rfl, rfl⟩ | hnv) hv' hc
+    · exact hne _ (hv' hc)
+    · exact fun h => hnv (h ▸ hvR)
+  have hWR : bW ≠ bR := hnewR hbW hvW0 (by omega)
+  have hSR : bS ≠ bR := hnewR hbS hvS0 (by omega)
+  have hBR : bB ≠ bR := hnewR hbB hvB0 (by omega)
+  have hRn : ¬ Alloc.dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB bR := by
+    rintro (h | h | h | h | h | h | ⟨hc, h⟩ | ⟨hc, h⟩ | ⟨hc, h⟩ | h)
+    · exact hne Block.naugraphWorkpermSz (hvG _ (by simp)) h.symm
+    · exact hne Block.naugraphWorkperm (hvG _ (by simp)) h.symm
+    · exact hne Block.naugraphWorksetSz (hvG _ (by simp)) h.symm
+    · exact hne Block.naugraphWorkset (hvG _ (by simp)) h.symm
+    · exact hne Block.naugraphBucketSz (hvG _ (by simp)) h.symm
+    · exact hne Block.naugraphBucket (hvG _ (by simp)) h.symm
+    · exact hne _ (hvW0 hc) h.symm
+    · exact hne _ (hvS0 hc) h.symm
+    · exact hne _ (hvB0 hc) h.symm
+    · exact h hvR
+  have hu03 : Unch m₀ m3 (Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB) :=
+    (hu0.mono fun z hz => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
+      (hz ▸ hfresh)))))))))).trans (hu3.mono fun z hz => dyn3Set_mono hg0 hz)
+  have hok : Ok n (L.withWork capW bW capS bS capB bB) :=
+    hp.withWork hvG hcW (by omega) (by omega) hbW0 hbS0 hbB0 (hWS (by omega) (by omega))
+      (hWB (by omega) (by omega)) (hSB (by omega) (by omega))
+  have hm3 := hm.withWork hp hv hu03 hW hS hB
+  have hT3 : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
+      k ≠ idOf 708 → PTree.get k le3 = PTree.get k (entryTemps L n) := ho3
+  have hS3 : StructOk bR Ptrofs.zero 52 m3 := hS0.unch hu3 hRn
+  have hGR : ∀ g ∈ [Block.naugraphWorkperm, Block.naugraphWorkpermSz, Block.naugraphWorkset,
+       Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz], g ≠ bR :=
+    fun g hg => hne g (hvG g (List.mem_append.2 (.inr (by
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hg ⊢
+      rcases hg with h | h | h | h | h | h <;> simp [h]))))
+  -- `zp = nv_ref_arg.save`
+  wp_step; wp_step; wp_step
+  apply wp_set_eval
+  rw [eval_save]
+  simp only [seqPost, Post.after, E0_append]
+  wp_step
+  refine wp_zeroSave (temps_gss _ _ _) hS3 ?_
+  intro le5 m5 hz5 hs5 hu5 hk5 ho5 hv5
+  have hT5 : ∀ k, k ≠ idOf 703 → k ≠ idOf 704 → k ≠ idOf 705 → k ≠ idOf 706 → k ≠ idOf 707 →
+      k ≠ idOf 708 → k ≠ dense.id.«zp» → k ≠ dense.id.«zi» →
+      PTree.get k le5 = PTree.get k (entryTemps L n) :=
+    fun k h1 h2 h3 h4 h5 h6 h7 h8 => ((ho5 k h8).trans (temps_gso _ _ h7)).trans
+      (hT3 k h1 h2 h3 h4 h5 h6)
+  simp only [seqPost, Post.after, E0_append]
+  refine wp_refArgs (n := n) (L := L.withWork capW bW capS bS capB bB)
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (by rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+        simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    (fun m' h' => by
+      rw [(hu5.trans h').load _ _ _ (hGR _ (by simp))]; exact hS.ptr (by omega))
+    (fun m' h' => by
+      rw [(hu5.trans h').load _ _ _ (hGR _ (by simp))]; exact hB.ptr (by omega))
+    (fun m' h' => by
+      rw [(hu5.trans h').load _ _ _ (hGR _ (by simp))]; exact hW.ptr (by omega))
+    hz5 hs5 ?_
+  intro m6 hF6 hz6 hs6 hu6 hk6 hv6
+  have hu56 : Unch m3 m6 (· = bR) := hu5.trans hu6
+  -- the blocks of the post-allocation locations
+  have hblk : ∀ z ∈ (L.withWork capW bW capS bS capB bB).blocks,
+      z ≠ bR ∧ Mem.valid_block m3 z := by
+    intro z hz
+    simp only [Loc.blocks, Loc.withWork, List.mem_cons, List.mem_nil_iff, or_false] at hz
+    rcases hz with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+      rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | exact ⟨hWR, Alloc.Malloced.valid (hW.mal (by omega))⟩
+      | exact ⟨hSR, Alloc.Malloced.valid (hS.mal (by omega))⟩
+      | exact ⟨hBR, Alloc.Malloced.valid (hB.mal (by omega))⟩
+      | exact ⟨hne _ (hvG _ (by simp)), hg3 _ (hg0 _ (hvG _ (by simp)))⟩
+  have hA : (L.withWork capW bW capS bS capB bB).Apart bR :=
+    fun i h => (hblk _ (List.getElem_mem _)).1
+  have hnd : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk],
+      ¬ Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB z :=
+    fun z hz => hp.notDyn (.inl hz) (hv z hz)
+  have hcv6 : ArrayAt m6 .Mint32 L.bc L.cb (fun i => .Vint (cv0 i)) n :=
+    (hcv0.unch hu03 (hnd _ (by simp))).unch hu56 (hne _ (hv _ (by simp)))
+  have hk6' : ArrayAt m6 .Mint32 L.bk L.kb kv 1 :=
+    (hk.unch hu03 (hnd _ (by simp))).unch hu56 (hne _ (hv _ (by simp)))
+  have hkw : ¬ ((L.withWork capW bW capS bS capB bB).writes L.bk ∨ L.bk = bR) := by
+    have := hok.distinct
+    rintro ((h | h | h | h | h | h | h | h) | h)
+    · exact pw_ne this 1 6 (by decide) (by simp [Loc.blocks]) h.symm
+    · exact pw_ne this 2 6 (by decide) (by simp [Loc.blocks]) h.symm
+    · exact pw_ne this 3 6 (by decide) (by simp [Loc.blocks]) h.symm
+    · exact pw_ne this 4 6 (by decide) (by simp [Loc.blocks]) h.symm
+    · exact pw_ne this 5 6 (by decide) (by simp [Loc.blocks]) h.symm
+    · exact pw_ne this 6 7 (by decide) (by simp [Loc.blocks]) h
+    · exact pw_ne this 6 8 (by decide) (by simp [Loc.blocks]) h
+    · exact pw_ne this 6 9 (by decide) (by simp [Loc.blocks]) h
+    · exact hne _ (hv _ (by simp)) h
+  have hpre : CorePre m6 (L.withWork capW bW capS bS capB bB) bR ctx lab ptn active numcells aw :=
+    { ok := hok, capS := hcS, capB := hcB
+      mem := Mem.unchAt hok hA hm3 hu56
+      valid := fun z hz => hv6 _ (hv5 _ (hblk z hz).2)
+      apart := fun z hz => (hblk z hz).1
+      stOk := hok0, ptnSmall := hps, ncLe := hnc, fields := hF6
+      scratch := scratchZero_of hz6 hs6
+      words := ⟨⟨cv0, hcv6⟩, iW3.unch hu56 hWR, iS3.unch hu56 hSR, iB3.unch hu56 hBR⟩ }
+  refine wp_coreCallR hC (by
+      rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+      simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])
+    hpre hk6' hkw ?_
+  intro m7 m8 hpost harr8 hu8 hk8
+  obtain ⟨-, -, ⟨aw7, hm7⟩, hu7, hkA7, -, -, hww7, -⟩ := hpost
+  -- free `nv_ref_arg`
+  have hkR : Alloc.Keep m m8 bR :=
+    (((Alloc.Keep.unch hu3 hRn).trans (hk5 bR)).trans (hk6 bR)).trans ((hkA7 bR).trans (hk8 bR))
+  have hfr : Mem.range_perm m8 bR (zOfInt 0) (zOfInt 416) .Cur .Freeable := fun o ho =>
+    hkR.perm _ _ (Mem.perm_alloc_2 _ _ _ _ _ hal _ _ ho)
+  obtain ⟨mf, hfree⟩ := Mem.range_perm_free _ _ _ _ hfr
+  have huf : Unch m8 mf (· = bR) := Alloc.Unch.free hfree
+  refine ⟨mf, by rw [blocks_rEnv, sizeof_refTy]; simp only [Mem.free_list, hfree], rfl,
+    capW, bW, capS, bS, capB, bB, aw7, ?_, ?_, hcW, by omega, hbW0, hbS0, hbB0,
+    hWS (by omega) (by omega), hWB (by omega) (by omega), hSB (by omega) (by omega), ?_, ?_, ?_⟩
+  · exact Mem.unchAt hok hA (hm7.unchCode hok hu8) huf
+  · exact harr8.unch huf (hne _ (hv _ (by simp [Loc.withWork])))
+  · have hR' : ∀ z, z = bR → Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB z := fun z hz =>
+      .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (hz ▸ hfresh)))))))))
+    have hnew : ∀ {cap cap' : Nat} {b b' : block}, 0 < cap' →
+        ((cap' = cap ∧ b' = b) ∨ ¬ Mem.valid_block m₀ b') → ∀ z, z = b' →
+        (0 < cap ∧ z = b) ∨ ¬ Mem.valid_block m₀ z := by
+      rintro cap cap' b b' hc (⟨rfl, rfl⟩ | hnv) z rfl
+      · exact .inl ⟨hc, rfl⟩
+      · exact .inr hnv
+    have dW' : ∀ z, z = bW → Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew (show 0 < capW by omega) hbW0 z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    have dS' : ∀ z, z = bS → Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew (show 0 < capS by omega) hbS0 z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h')))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    have dB' : ∀ z, z = bB → Alloc.dyn3Set m₀ L.capW L.bW L.capS L.bS L.capB L.bB z := fun z h => by
+      rcases hnew (show 0 < capB by omega) hbB0 z h with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))))
+    refine ((((hu03.mono fun z hz => .inr (.inr (.inl hz))).trans
+      (hu56.mono fun z hz => .inr (.inr (.inl (hR' z hz))))).trans
+      (hu7.mono fun z hz => ?_)).trans (hu8.mono fun z hz => .inr (.inl hz))).trans
+      (huf.mono fun z hz => .inr (.inr (.inl (hR' z hz))))
+    rcases hz with (h | h | h | h | h | h | h | h) | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inl (.inr (.inr (.inl h)))
+    · exact .inl (.inr (.inr (.inr (.inl h))))
+    · exact .inl (.inr (.inr (.inr (.inr h))))
+    · exact .inr (.inr (.inl (dW' z h)))
+    · exact .inr (.inr (.inl (dS' z h)))
+    · exact .inr (.inr (.inl (dB' z h)))
+    · exact .inr (.inr (.inl (hR' z h)))
+  · have hKz : ∀ z, Mem.valid_block m₀ z →
+        ¬ Alloc.dyn3Set m L.capW L.bW L.capS L.bS L.capB L.bB z → Alloc.Keep m₀ mf z :=
+      fun z hzv hzd => ((((((Alloc.KeepV.alloc hal z hzv).1.trans (Alloc.Keep.unch hu3 hzd)).trans
+        (hk5 z)).trans (hk6 z)).trans (hkA7 z)).trans (hk8 z)).trans
+        (Alloc.Keep.unch huf (hne z hzv))
+    intro z hz
+    have hz' : z ∈ [L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ∨ z = Block.nvCellsArg := by
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz ⊢
+      rcases hz with h | h | h | h | h | h | h
+      all_goals first | exact .inr h | exact .inl (by simp [h])
+    rcases hz' with hz' | rfl
+    · have hzv := hv z (List.mem_cons_of_mem _ hz')
+      exact hKz z hzv (hp.notDyn (.inl (List.mem_cons_of_mem _ hz')) (hg0 _ hzv))
+    · have vN : Mem.valid_block m₀ Block.nvCellsArg := Alloc.valid_of_access (hcells 0 (by decide))
+      refine hKz _ vN ?_
+      rintro (h | h | h | h | h | h | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | h)
+      all_goals first | exact absurd h (by decide) | exact h (hg0 _ vN) | skip
+      · exact dNG.1.2.2.2.2.2.2.2.2.2 h.symm
+      · exact dNG.2.1.2.2.2.2.2.2.2.2.2 h.symm
+      · exact dNG.2.2.2.2.2.2.2.2.2.2.2 h.symm
+  · have D := hok.distinct
+    obtain ⟨⟨cI, hcI⟩, ⟨wI, hwI⟩, ⟨sI, hsI⟩, ⟨bI, hbI⟩⟩ := hww7
+    have hkW : ¬ (bW = L.bk) := (pw_ne D 6 7 (by decide) (by simp [Loc.blocks])).symm
+    have hkS : ¬ (bS = L.bk) := (pw_ne D 6 8 (by decide) (by simp [Loc.blocks])).symm
+    have hkB : ¬ (bB = L.bk) := (pw_ne D 6 9 (by decide) (by simp [Loc.blocks])).symm
+    have hkC : ¬ (L.bc = L.bk) := pw_ne D 4 6 (by decide) (by simp [Loc.blocks])
+    exact ⟨⟨wI, (hwI.unch hu8 hkW).unch huf hWR⟩, ⟨sI, (hsI.unch hu8 hkS).unch huf hSR⟩,
+      ⟨bI, (hbI.unch hu8 hkB).unch huf hBR⟩,
+      cI, (hcI.unch hu8 hkC).unch huf (hne _ (hv _ (by simp [Loc.withWork])))⟩
+
 
 end NautyVerified.Proofs.Refine
