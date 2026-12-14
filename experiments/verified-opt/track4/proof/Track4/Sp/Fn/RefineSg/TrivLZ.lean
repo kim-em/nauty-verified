@@ -109,7 +109,7 @@ end
 /-- **The touched-cell loop** (830 -> 683). -/
 theorem cellLoopOk : CellLoopOk := by
   intro t P st split W V s os Q hF hSti hsp _ _ hpos hT hrom hPE
-  letI : WellFormedLayout refineSgProg := chunk060_eq ▸ Track4.Sparse.chunk060_WF
+  letI : WellFormedLayout refineSgProg := sgLayout
   have hv := hSti.valid
   have hLn : (tlL P st split).size ≤ P.n := by
     rw [tlL, sortCells_size]; exact hT.sp.size_le

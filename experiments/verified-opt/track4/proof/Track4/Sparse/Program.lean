@@ -12,7 +12,7 @@ open Track4.Dense
 
 set_option maxRecDepth 100000
 
-/-- The split addresses: the start of every chunk after the first. -/
+/-- The split addresses: the start of every decode region after the first. -/
 def sparseSplits : List Nat :=
   [
     0x401401, 0x401410, 0x4016c0, 0x401950, 0x401a60, 0x401ba0, 0x401c60, 0x401e70,
@@ -22,9 +22,7 @@ def sparseSplits : List Nat :=
     0x406070, 0x406190, 0x406210, 0x4062a0, 0x4063f0, 0x406440, 0x4064a0, 0x4064d0,
     0x4072c0, 0x407440, 0x4078c0, 0x4078f0, 0x408000, 0x408690, 0x4090e0, 0x409200,
     0x409420, 0x409530, 0x4095b0, 0x409610, 0x409a80, 0x409ca0, 0x409fb0, 0x40a1e0,
-    0x40a410, 0x40a6a0, 0x40a870, 0x40aa40, 0x40c1f0, 0x40c2a0, 0x40c2d0, 0x40c5a0,
-    0x40c750, 0x40ccc0, 0x40cf50, 0x40d3e0, 0x40d580, 0x40d730, 0x40d990, 0x40d9c0,
-    0x40daa7, 0x40dac0, 0x40dbfb, 0x40dc00, 0x40dcb0, 0x40dd00, 0x40dd69]
+    0x40a410, 0x40a6a0, 0x40a870, 0x40aa40, 0x40de5c]
 
 /-- The code bytes, as pieces. -/
 noncomputable def sparseTextPieces : List (List UInt8) :=
@@ -44,11 +42,7 @@ noncomputable def sparseTextPieces : List (List UInt8) :=
     chunk048_bytes, chunk049_bytes, chunk050_bytes, chunk051_bytes,
     chunk052_bytes, chunk053_bytes, chunk054_bytes, chunk055_bytes,
     chunk056_bytes, chunk057_bytes, chunk058_bytes, chunk059_bytes,
-    chunk060_bytes, chunk061_bytes, chunk062_bytes, chunk063_bytes,
-    chunk064_bytes, chunk065_bytes, chunk066_bytes, chunk067_bytes,
-    chunk068_bytes, chunk069_bytes, chunk070_bytes, chunk071_bytes,
-    chunk072_bytes, chunk073_bytes, chunk074_bytes, chunk075_bytes,
-    chunk076_bytes, chunk077_bytes, chunk078_bytes, chunk079_bytes]
+    region060_bytes, chunk081_bytes]
 
 /-- The decoded chunks. -/
 noncomputable def sparseDss : List (List (Directive × Nat)) :=
@@ -72,7 +66,8 @@ noncomputable def sparseDss : List (List (Directive × Nat)) :=
     chunk064_expected, chunk065_expected, chunk066_expected, chunk067_expected,
     chunk068_expected, chunk069_expected, chunk070_expected, chunk071_expected,
     chunk072_expected, chunk073_expected, chunk074_expected, chunk075_expected,
-    chunk076_expected, chunk077_expected, chunk078_expected, chunk079_expected]
+    chunk076_expected, chunk077_expected, chunk078_expected, chunk079_expected,
+    chunk080_expected, chunk081_expected]
 
 /-- The chunks' programs. -/
 noncomputable def sparseProgs : List Program :=
@@ -86,7 +81,8 @@ noncomputable def sparseProgs : List Program :=
     chunk048, chunk049, chunk050, chunk051, chunk052, chunk053, chunk054, chunk055,
     chunk056, chunk057, chunk058, chunk059, chunk060, chunk061, chunk062, chunk063,
     chunk064, chunk065, chunk066, chunk067, chunk068, chunk069, chunk070, chunk071,
-    chunk072, chunk073, chunk074, chunk075, chunk076, chunk077, chunk078, chunk079]
+    chunk072, chunk073, chunk074, chunk075, chunk076, chunk077, chunk078, chunk079,
+    chunk080, chunk081]
 
 /-- The chunks' size lists. -/
 noncomputable def sparseSizeLists : List (List Nat) :=
@@ -110,7 +106,8 @@ noncomputable def sparseSizeLists : List (List Nat) :=
     chunk064_sizes, chunk065_sizes, chunk066_sizes, chunk067_sizes,
     chunk068_sizes, chunk069_sizes, chunk070_sizes, chunk071_sizes,
     chunk072_sizes, chunk073_sizes, chunk074_sizes, chunk075_sizes,
-    chunk076_sizes, chunk077_sizes, chunk078_sizes, chunk079_sizes]
+    chunk076_sizes, chunk077_sizes, chunk078_sizes, chunk079_sizes,
+    chunk080_sizes, chunk081_sizes]
 
 /-- The decoded code: directives with their sizes. -/
 noncomputable def sparseDecoded : List (Directive × Nat) :=
@@ -192,8 +189,10 @@ noncomputable def sparseDecoded : List (Directive × Nat) :=
   chunk075_expected ++ (
   chunk076_expected ++ (
   chunk077_expected ++ (
-  chunk078_expected ++
-  chunk079_expected))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk078_expected ++ (
+  chunk079_expected ++ (
+  chunk080_expected ++
+  chunk081_expected))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 /-- The program. -/
 noncomputable def sparseProg : Program :=
@@ -275,8 +274,10 @@ noncomputable def sparseProg : Program :=
   chunk075 ++ (
   chunk076 ++ (
   chunk077 ++ (
-  chunk078 ++
-  chunk079))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk078 ++ (
+  chunk079 ++ (
+  chunk080 ++
+  chunk081))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 /-- The sizes of the program's directives. -/
 noncomputable def sparseSizes : List Nat :=
@@ -358,8 +359,10 @@ noncomputable def sparseSizes : List Nat :=
   chunk075_sizes ++ (
   chunk076_sizes ++ (
   chunk077_sizes ++ (
-  chunk078_sizes ++
-  chunk079_sizes))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  chunk078_sizes ++ (
+  chunk079_sizes ++ (
+  chunk080_sizes ++
+  chunk081_sizes))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 theorem sparseDecoded_eq : sparseDecoded = catAll sparseDss := by
   simp only [sparseDecoded, sparseDss, catAll_cons_cons, catAll_singleton]
@@ -378,6 +381,25 @@ theorem sparseSizeLists_eq : sparseSizeLists = sparseDss.map (List.map Prod.snd)
 theorem sparseText_decode :
     decodePieces (catAll sparseTextPieces) 0x401000 sparseSplits = .ok sparseDecoded := by
   rw [sparseDecoded_eq]
+  rw [show catAll sparseDss = catAll
+      [
+        chunk000_expected, chunk001_expected, chunk002_expected, chunk003_expected,
+        chunk004_expected, chunk005_expected, chunk006_expected, chunk007_expected,
+        chunk008_expected, chunk009_expected, chunk010_expected, chunk011_expected,
+        chunk012_expected, chunk013_expected, chunk014_expected, chunk015_expected,
+        chunk016_expected, chunk017_expected, chunk018_expected, chunk019_expected,
+        chunk020_expected, chunk021_expected, chunk022_expected, chunk023_expected,
+        chunk024_expected, chunk025_expected, chunk026_expected, chunk027_expected,
+        chunk028_expected, chunk029_expected, chunk030_expected, chunk031_expected,
+        chunk032_expected, chunk033_expected, chunk034_expected, chunk035_expected,
+        chunk036_expected, chunk037_expected, chunk038_expected, chunk039_expected,
+        chunk040_expected, chunk041_expected, chunk042_expected, chunk043_expected,
+        chunk044_expected, chunk045_expected, chunk046_expected, chunk047_expected,
+        chunk048_expected, chunk049_expected, chunk050_expected, chunk051_expected,
+        chunk052_expected, chunk053_expected, chunk054_expected, chunk055_expected,
+        chunk056_expected, chunk057_expected, chunk058_expected, chunk059_expected,
+        region060_expected, chunk081_expected] by
+    simp only [sparseDss, catAll_cons_cons, catAll_singleton, region060_expected, List.append_assoc]]
   exact
   decodePieces_catAll_cons chunk000_decode (by rw [chunk000_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
   decodePieces_catAll_cons chunk001_decode (by rw [chunk001_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
@@ -439,26 +461,8 @@ theorem sparseText_decode :
   decodePieces_catAll_cons chunk057_decode (by rw [chunk057_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
   decodePieces_catAll_cons chunk058_decode (by rw [chunk058_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
   decodePieces_catAll_cons chunk059_decode (by rw [chunk059_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk060_decode (by rw [chunk060_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk061_decode (by rw [chunk061_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk062_decode (by rw [chunk062_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk063_decode (by rw [chunk063_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk064_decode (by rw [chunk064_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk065_decode (by rw [chunk065_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk066_decode (by rw [chunk066_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk067_decode (by rw [chunk067_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk068_decode (by rw [chunk068_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk069_decode (by rw [chunk069_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk070_decode (by rw [chunk070_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk071_decode (by rw [chunk071_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk072_decode (by rw [chunk072_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk073_decode (by rw [chunk073_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk074_decode (by rw [chunk074_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk075_decode (by rw [chunk075_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk076_decode (by rw [chunk076_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk077_decode (by rw [chunk077_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_cons chunk078_decode (by rw [chunk078_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
-  decodePieces_catAll_one chunk079_decode
+  decodePieces_catAll_cons region060_decode (by rw [region060_bytes_length]) (by decide) (List.cons_ne_nil _ _) <|
+  decodePieces_catAll_one chunk081_decode
 
 /-- The image `load` produces. -/
 noncomputable def sparseImage : Image where

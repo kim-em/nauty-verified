@@ -34,7 +34,7 @@ set_option maxHeartbeats 4000000 in
 theorem segTrivial_of (hCL : CellLoopOk) : SegTrivial SortintsSpec := by
   intro hSI t P st split V s os Q hF hP hle
   intro r hPE hBI
-  letI : WellFormedLayout refineSgProg := chunk060_eq ▸ Track4.Sparse.chunk060_WF
+  letI : WellFormedLayout refineSgProg := sgLayout
   have hv := hP.sti.valid
   have hq := hP.lt
   -- after the stamps (775 -> 781): the scan and what follows

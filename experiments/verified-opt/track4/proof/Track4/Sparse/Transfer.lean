@@ -1,4 +1,5 @@
 import Track4.Sparse.Whole
+import Track4.Dense.LayoutOpen
 
 /-!
 # From a chunk to the whole sparse program
@@ -27,11 +28,16 @@ noncomputable def sparse_chunkWF (i : Nat) (h : i < sparseProgs.length) :
     WellFormedLayout sparseProgs[i] :=
   chunkWF sparseProgs sparseLayoutCat i h
 
+/-- Only the chunk itself must be closed (`eventually_chunk_own`). `hc` defaults to
+`sparseProgs_closed`, which `Whole.lean` has when every chunk is closed; the default is
+elaborated where `sparse_eventually` is used, so this file does not need it. When some chunk is
+open, `Chunks.lean` passes `hc` (`chunkNNN_closed`) for each closed chunk. -/
 theorem sparse_eventually (i : Nat) (h : i < sparseProgs.length) {post : MachineState → Prop}
     {init : MachineState}
-    (hev : letI := sparse_chunkWF i h; Eventually (step1 sparseProgs[i].toExecutable) post init) :
+    (hev : letI := sparse_chunkWF i h; Eventually (step1 sparseProgs[i].toExecutable) post init)
+    (hc : Closed sparseProgs[i] := by exact sparseProgs_closed _ (List.getElem_mem _)) :
     Eventually (step1 sparseProg.toExecutable) post init :=
-  eventually_chunk sparseProgs sparseLayoutCat sparseProgs_closed i h post init hev
+  eventually_chunk_own sparseProgs sparseLayoutCat i h hc post init hev
 
 theorem sparse_addrOf_chunk (i : Nat) (h : i < sparseProgs.length) (k : Nat)
     (hk : k ≤ sparseProgs[i].length) :

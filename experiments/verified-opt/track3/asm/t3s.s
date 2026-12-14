@@ -562,6 +562,91 @@ t3s_cheapautom:
 	jmp	0x409530
 	.size t3s_cheapautom, .-t3s_cheapautom
 
+	.globl t3s_pad4
+	.type t3s_pad4,@function
+t3s_pad4:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad4, .-t3s_pad4
+
+/* NT stand-in (measurement only): the rest of refine_sg's nontrivial count scan (nausparse.c
+   960-982), entered from the retargeted `jg .L919` (0x40b255) at the outer head OH(q) (slot 0x10
+   = 4q, r8 = hitcells), leaving at 0x40b25b in OX. Live in/out: r15 lab, r12 ptn, r11d level,
+   r14 CELLSTART, r13d n, r10 vmark1, r9w stamp, rbx HITS, slot 0x18 HITCELL, r8 hitcells;
+   slots 0x50/0x58/0x68 g->v, g->d, g->e. Clobbers rax rcx rdx rsi rdi rbp and flags. */
+	.globl t3s_ntcount
+	.type t3s_ntcount,@function
+t3s_ntcount:
+	movq	16(%rsp), %rdi		/* 4q */
+.Ln_out:
+	movslq	(%r15,%rdi), %rax	/* lab[q] */
+	movq	80(%rsp), %rcx
+	movq	(%rcx,%rax,8), %rdx	/* vi */
+	movq	88(%rsp), %rcx
+	movslq	(%rcx,%rax,4), %rbp	/* di */
+	testq	%rbp, %rbp
+	je	.Ln_next
+	movq	104(%rsp), %rcx
+	testb	$1, %bpl		/* parity of di */
+	leaq	(%rdx,%rbp), %rbp
+	leaq	(%rcx,%rdx,4), %rdx	/* &e[vi] */
+	leaq	(%rcx,%rbp,4), %rbp	/* &e[vi+di] */
+	je	.Ln_in
+	subq	$4, %rdx		/* odd count: start in the second half */
+	jmp	.Ln_s1
+	.p2align 4
+.Ln_in:
+	movslq	(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s1
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t0
+.Ln_h0:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s1:
+	movslq	4(%rdx), %rax
+	movslq	(%r14,%rax,4), %rcx
+	cmpl	%ecx, %r13d
+	je	.Ln_s2
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t1
+.Ln_h1:
+	addl	$1, (%rbx,%rax,4)
+.Ln_s2:
+	addq	$8, %rdx
+	cmpq	%rdx, %rbp
+	jne	.Ln_in
+.Ln_next:
+	addq	$4, %rdi
+	cmpl	%r11d, -4(%r12,%rdi)
+	jg	.Ln_out
+	jmp	0x40b25b
+.Ln_t0:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z0:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z0
+	jmp	.Ln_h0
+.Ln_t1:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z1:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z1
+	jmp	.Ln_h1
+	.size t3s_ntcount, .-t3s_ntcount
+
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:
