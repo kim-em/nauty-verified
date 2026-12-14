@@ -229,15 +229,30 @@ struct nv_triv
 
 long refine_trivial(struct nv_triv *a);
 
+/* The state of bestcell's cell scan (bestcell_core). bestcell_core reaches every array it
+   reads or writes through the struct. */
+struct nv_bc
+{
+    graph *g;
+    int *lab,*ptn,*workperm;
+    set *workset;
+    int *bucket;
+    int level,m,n;
+};
+
+long bestcell_core(struct nv_bc *a);
+
 union nv_args
 {
     struct nv_cells cells;
     struct nv_triv triv;
+    struct nv_bc bc;
 };
 
 static union nv_args nv_arg;
 #define nv_cells_arg (nv_arg.cells)
 #define nv_triv_arg (nv_arg.triv)
+#define nv_bc_arg (nv_arg.bc)
 
 void
 refine(graph *g, int *lab, int *ptn, int level, int *numcells,
@@ -735,15 +750,35 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
          int tc_level, int m, int n)
 {
     int i;
-    set *gp;
-    setword setword1,setword2;
-    int v1,v2,nnt,wlo,wn;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
     DYNALLOC1(set,workset,workset_sz,m,"bestcell"); 
     DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
 #endif
+
+    for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }
+    nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
+    nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
+    nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
+    EMPTYSET(workset,m);
+    return (int)bestcell_core(&nv_bc_arg);
+}
+
+long
+bestcell_core(struct nv_bc *a)
+{
+    graph *g;
+    int *lab,*ptn,*workperm,*bucket;
+    set *workset;
+    int level,m,n;
+    int i;
+    set *gp;
+    setword setword1,setword2;
+    int v1,v2,nnt,wlo,wn;
+
+    g = a->g; lab = a->lab; ptn = a->ptn; workperm = a->workperm; workset = a->workset;
+    bucket = a->bucket; level = a->level; m = a->m; n = a->n;
 
    /* find non-singleton cells: put starts in workperm[0..nnt-1] */
 
@@ -794,7 +829,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
         do
         {
             ++i;
-            ADDELEMENT(workset,lab[i]);
+            NV_ADD(workset,lab[i]);
         }
         while (ptn[i] > level);
         for (wlo = 0; workset[wlo] == 0; ++wlo) {}

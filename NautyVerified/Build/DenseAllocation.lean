@@ -1,4 +1,5 @@
 import NautyVerified.Build.DenseAllocation.Bestcell
+import NautyVerified.Build.DenseAllocation.BestcellCore
 import NautyVerified.Build.DenseAllocation.Densenauty
 import NautyVerified.Build.DenseAllocation.EmitGenerator
 import NautyVerified.Build.DenseAllocation.Isautom

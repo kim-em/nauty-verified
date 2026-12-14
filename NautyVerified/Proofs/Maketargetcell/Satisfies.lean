@@ -330,6 +330,7 @@ structure Out (m : mem) (capP : Nat) (bP : block) (capS : Nat) (bS : block) (cap
   tz : bt ≠ bz
   tc : bt ≠ bc
   zc : bz ≠ bc
+  cells : ∀ z, z = bt ∨ z = bz ∨ z = bc → z ≠ Block.nvCellsArg
 
 def maketargetcellSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.Integers.int64)
     (grows : Array (VSet n)) (bl : block) (lofs : ptrofs) (lab : Array Nat) (bp : block)
@@ -359,10 +360,11 @@ def maketargetcellSpec {n : Nat} (bg : block) (gofs : ptrofs) (gw : Nat → Lib.
       ((capP' = capP ∧ bP' = bP) ∨ ¬ Mem.valid_block m bP') ∧
       ((capS' = capS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS') ∧
       ((capB' = capB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB') ∧
-      Unch m m' (fun z => dyn3Set m capP bP capS bS capB bB z ∨ z = bt ∨ z = bz ∨ z = bc) ∧
+      Unch m m' (fun z => dyn3Set m capP bP capS bS capB bB z ∨ z = bt ∨ z = bz ∨ z = bc ∨
+        z = Block.nvCellsArg) ∧
       (0 < capP' → 0 < capS' → bP' ≠ bS') ∧ (0 < capP' → 0 < capB' → bP' ≠ bB') ∧
       (0 < capS' → 0 < capB' → bS' ≠ bB') ∧
-      ∀ z ∈ [bt, bz, bc], Keep m m' z
+      (∀ z ∈ [bt, bz, bc], Keep m m' z) ∧ Refine.CellsOk m'
 
 theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : ptrofs)
     (gw : Nat → Lib.Integers.int64) (grows : Array (VSet n)) (bl : block) (lofs : ptrofs)
@@ -384,6 +386,23 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
     have c := hpre.caller z hz
     not_dyn3 c.1 c.2.2.1 c.2.1 c.2.2.2.2.1 c.2.2.2.1 c.2.2.2.2.2.2.1 c.2.2.2.2.2.1
       c.2.2.2.2.2.2.2.2.1 c.2.2.2.2.2.2.2.2.2.1 c.2.2.2.2.2.2.2.2.2.2
+  have oNN : ∀ z, z = bt ∨ z = bz ∨ z = bc ∨ z = Block.nautilBit →
+      ¬ (dyn3Set m capP bP capS bS capB bB z ∨ z = Block.nvCellsArg) := by
+    intro z hz h
+    rcases h with h | h
+    · exact oND z hz h
+    · subst h
+      rcases hz with hz | hz | hz | hz
+      · exact hout.cells _ (.inl hz) rfl
+      · exact hout.cells _ (.inr (.inl hz)) rfl
+      · exact hout.cells _ (.inr (.inr hz)) rfl
+      · exact absurd hz (by decide)
+  have cNN : ∀ z, z = bl ∨ z = bp →
+      ¬ (dyn3Set m capP bP capS bS capB bB z ∨ z = Block.nvCellsArg) := by
+    intro z hz h
+    rcases h with h | h
+    · exact cND z (.inr hz) h
+    · exact hpre.cN z (.inr hz) h
   have hr := targetcell_mem ⟨grows⟩ lab ptn level tcLevel hint hpre.psize hpre.plast hhn hx hxg
   refine ⟨_, maketargetcell_satisfiesT (n := n)
     (targetcellSpec bg gofs gw grows bl lofs lab bp pofs ptn level tcLevel dg hint M capP bP capS bS
@@ -392,14 +411,14 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
     ⟨hargs, ⟨_, by simp [Common.Globalenvs.Genv.find_funct, funct_targetcell], rfl,
       targetcell_satisfies _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _⟩, ⟨rfl, hpre, hhn, hh0, htc⟩,
       fun t v m₁ ⟨e1, e2, _, _, _, _, _, _, _, _, _, _, _, _, hU, _⟩ =>
-        ⟨e1, e2, _, hU, cND bl (.inr (.inl rfl)), cND bp (.inr (.inr rfl)), oND bt (.inl rfl),
-          oND bz (.inr (.inl rfl)), oND bc (.inr (.inr (.inl rfl))), oND _ (.inr (.inr (.inr rfl)))⟩,
+        ⟨e1, e2, _, hU, cNN bl (.inl rfl), cNN bp (.inr rfl), oNN bt (.inl rfl),
+          oNN bz (.inr (.inl rfl)), oNN bc (.inr (.inr (.inl rfl))), oNN _ (.inr (.inr (.inr rfl)))⟩,
       hr.1, hr.2, hpre.larr, hpre.lsmall, hpre.parr, hpre.psize, hpre.psmall, hpre.plast, hpre.levlt,
       htarr, hzarr, hcarr, hnbit, fun z hz => ⟨(hout.sep z hz).2.1, (hout.sep z hz).2.2.1,
         (hout.sep z hz).2.2.2⟩, hout.tz, hout.tc, hout.zc, hpre.n0, hpre.nlt, hpre.M1, hpre.Mlt,
       hpre.nM⟩, ?_⟩
   rintro t v m' ⟨rfl, hT, hZ, hC, ⟨m1, ⟨-, -, capP', bP', capS', bS', capB', bB', hDP, hDS, hDB, hfP,
-    hfS, hfB, hU, hPS', hPB', hSB'⟩, hU15, -⟩, hK⟩
+    hfS, hfB, hU, hPS', hPB', hSB', hC1⟩, hU15, -⟩, hK⟩
   refine ⟨rfl, hT, hZ, hC, capP', bP', capS', bS', capB', bB', ?_⟩
   have nO : ∀ z, z ≠ bt → z ≠ bz → z ≠ bc → ¬ (z = bt ∨ z = bz ∨ z = bc) :=
     fun z h1 h2 h3 h => by rcases h with h | h | h <;> contradiction
@@ -423,7 +442,15 @@ theorem maketargetcell_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (go
         (nO _ (Ne.symm oT.2.2.2.2.2.2.1) (Ne.symm oZ.2.2.2.2.2.2.1) (Ne.symm oC.2.2.2.2.2.2.1))
         fun hc => Keep.unch hU15 (nb bB' bB capB capB' hfB (fun z hz => (hout.out z (by
           rcases hz with h | h | h <;> simp [h])).2.2.2.2.2.2.2.2.2) hc),
-      hfP, hfS, hfB, (hU.mono fun _ h => .inl h).trans (hU15.mono fun _ h => .inr h), hPS', hPB',
-      hSB', hK⟩
+      hfP, hfS, hfB, (hU.mono fun _ h => by
+        rcases h with h | h; exact .inl h; exact .inr (.inr (.inr (.inr h)))).trans
+        (hU15.mono fun _ h => by
+          rcases h with h | h | h; exact .inr (.inl h); exact .inr (.inr (.inl h));
+          exact .inr (.inr (.inr (.inl h)))), hPS', hPB',
+      hSB', hK, hC1.unch hU15 (by
+        rintro (h | h | h)
+        · exact hout.cells _ (.inl rfl) h.symm
+        · exact hout.cells _ (.inr (.inl rfl)) h.symm
+        · exact hout.cells _ (.inr (.inr rfl)) h.symm)⟩
 
 end NautyVerified.Proofs.Maketargetcell

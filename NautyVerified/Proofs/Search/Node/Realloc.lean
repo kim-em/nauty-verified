@@ -41,7 +41,7 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     (pNW : 0 < cN → 0 < cW → bN ≠ bW) (pNS : 0 < cN → 0 < cS → bN ≠ bS)
     (pNB : 0 < cN → 0 < cB → bN ≠ bB)
     {X : block → Prop} (hu : Unch m m' (fun z => dyn3Set m cW bW cS bS cB bB z ∨ X z))
-    (hX : ∀ z ∈ S.blocks, ¬ X z) (hXN : 0 < cN → ¬ X bN)
+    (hX : ∀ z ∈ S.blocks, z ≠ Block.nvCellsArg → ¬ X z) (hXN : 0 < cN → ¬ X bN)
     {cW' cS' cB' : Nat} {bW' bS' bB' : block}
     (dW' : DynAt m' Block.naugraphWorkperm Block.naugraphWorkpermSz 4 cW' bW')
     (dS' : DynAt m' Block.naugraphWorkset Block.naugraphWorksetSz 8 cS' bS')
@@ -50,27 +50,28 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
     (fS : (cS' = cS ∧ bS' = bS) ∨ ¬ Mem.valid_block m bS')
     (fB : (cB' = cB ∧ bB' = bB) ∨ ¬ Mem.valid_block m bB')
     (pWS : 0 < cW' → 0 < cS' → bW' ≠ bS') (pWB : 0 < cW' → 0 < cB' → bW' ≠ bB')
-    (pSB : 0 < cS' → 0 < cB' → bS' ≠ bB') :
+    (pSB : 0 < cS' → 0 < cB' → bS' ≠ bB') (hc' : Refine.CellsOk m') :
     SearchAt m' S ctx st pre nsp := by
   have hv := h.valid_all hvU hvT
   have hd := h.distinct
   -- blocks of `S` other than the six globals are untouched
-  have key : ∀ z ∈ S.blocks, ¬ G6 z → ¬ (dyn3Set m cW bW cS bS cB bB z ∨ X z) := by
+  have key : ∀ z ∈ S.blocks, ¬ (G6 z ∨ z = Block.nvCellsArg) →
+      ¬ (dyn3Set m cW bW cS bS cB bB z ∨ X z) := by
     intro z hz hg
     rintro (h6 | hx)
     · unfold dyn3Set at h6
       rcases h6 with e | e | e | e | e | e | ⟨hc, e⟩ | ⟨hc, e⟩ | ⟨hc, e⟩ | hnv
-      · exact hg (.inl e)
-      · exact hg (.inr (.inl e))
-      · exact hg (.inr (.inr (.inl e)))
-      · exact hg (.inr (.inr (.inr (.inl e))))
-      · exact hg (.inr (.inr (.inr (.inr (.inl e)))))
-      · exact hg (.inr (.inr (.inr (.inr (.inr e)))))
+      · exact hg (.inl (.inl e))
+      · exact hg (.inl (.inr (.inl e)))
+      · exact hg (.inl (.inr (.inr (.inl e))))
+      · exact hg (.inl (.inr (.inr (.inr (.inl e)))))
+      · exact hg (.inl (.inr (.inr (.inr (.inr (.inl e))))))
+      · exact hg (.inl (.inr (.inr (.inr (.inr (.inr e))))))
       · exact nW hc (e ▸ hz)
       · exact nS hc (e ▸ hz)
       · exact nB hc (e ▸ hz)
       · exact hnv (hv z hz)
-    · exact hX z hz hx
+    · exact hX z hz (fun e => hg (.inr e)) hx
   have notIn : ∀ {b : block} {c c' : Nat} {b₀ : block}, (0 < c → b₀ ∉ S.blocks) →
       ((c' = c ∧ b = b₀) ∨ ¬ Mem.valid_block m b) → 0 < c' → b ∉ S.blocks := by
     intro b c c' b₀ hn hf hc hb
@@ -114,8 +115,8 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       scalars := h.scalars.unch hu fun z hz => key z (by revert z hz; simp [SLoc.blocks])
         (by revert z hz; sep_all hd)
       stats := h.stats.unch hu (key _ (by simp [SLoc.blocks]) (by
-        show ¬ G6 S.bst
-        simp only [not_or]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> sep_ne hd))
+        show ¬ (G6 S.bst ∨ S.bst = Block.nvCellsArg)
+        simp only [not_or]; refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩ <;> sep_ne hd))
       arrays := h.arrays.unch hu fun z hz => key z (by revert z hz; simp [SLoc.blocks])
         (by revert z hz; sep_all hd)
       dyns := h.dyns.unch hu fun z hz => key z (by revert z hz; simp [SLoc.blocks])
@@ -125,7 +126,6 @@ theorem SearchAt.realloc {n : Nat} {m m' : mem} {S : SLoc} {ctx : Ctx n} {st : S
       work := ⟨⟨cW', bW', cS', bS', cB', bB', cN, bN, dW', dS', dB',
         dN.keep hu (gN _ (by simp)) (gN _ (by simp)) fun hc => Keep.unch hu (kN hc),
         notIn nW fW, notIn nS fS, notIn nB fB, nN, pWS, pWB, pSB,
-        neN pNW fW, neN pNS fS, neN pNB fB⟩,
-        h.work.cells.unch hu (key _ (by simp [SLoc.blocks]) (by decide))⟩ }
+        neN pNW fW, neN pNS fS, neN pNB fB⟩, hc'⟩ }
 
 end NautyVerified.Proofs.Search

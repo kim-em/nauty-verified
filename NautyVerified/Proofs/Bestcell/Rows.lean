@@ -1,6 +1,6 @@
 import NautyVerified.Proofs.Bestcell.PairB
 import NautyVerified.Proofs.Bestcell.Starts
-import NautyVerified.Proofs.Refine.WindowScan
+import NautyVerified.Proofs.Bestcell.Window
 
 /-!
 # The row loop of `bestcell`
@@ -20,7 +20,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
 open NautyVerified.Proofs.Set (longs addW)
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt row)
 open Hex.GraphIso.Nauty (VSet Ctx cellEnd worksetOf)
 
@@ -45,11 +45,13 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
     {ws : Nat → Lib.Integers.int64} (hws : ArrayAt m .Mint64 bS 0 (longs ws) M)
     (hW : SetRep (fun w => bv64 (ws w)) M (VSet.empty : VSet n))
     {s : Nat} (hs : s < n) (hi : PTree.get id.i le = some (.Vint (ir ((s : Int) - 1))))
+    {ls : List Hybrid.Footprint.Loc}
+    (hlS : (⟨bS, Ptrofs.zero, 8 * M, true, true⟩ : Hybrid.Footprint.Loc) ∈ ls)
     (hQ : ∀ le' m' ws', ArrayAt m' .Mint64 bS 0 (longs ws') M →
       SetRep (fun w => bv64 (ws' w)) M (worksetOf n lab s (cellEnd ptn level s)) →
-      Unch m m' (· = bS) → Keep m m' bS →
+      Unch m m' (· = bS) → Keep m m' bS → Hybrid.Footprint.AgreesB m ls m' →
       (∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» addCell Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core addCell Q empty_env le m := by
   have hnlt := h.nlt
   have hnM := h.nM
   have hMlt := h.Mlt
@@ -61,19 +63,21 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
     e' = empty_env ∧ ∃ k ws', s + k ≤ e ∧ v = e - s - k ∧
       PTree.get id.i le' = some (.Vint (ir ((s : Int) + k - 1))) ∧
       ArrayAt m' .Mint64 bS 0 (longs ws') M ∧ SetRep (fun w => bv64 (ws' w)) M (part n lab s k) ∧
-      Unch m m' (· = bS) ∧ Keep m m' bS ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
+      Unch m m' (· = bS) ∧ Keep m m' bS ∧ Hybrid.Footprint.AgreesB m ls m' ∧
+      ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   let J := fun (v : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧
     e' = empty_env ∧ ∃ k ws', s + k ≤ e ∧ v = e - s - k ∧
       PTree.get id.i le' = some (.Vint (ir ((s + k : Nat) : Int))) ∧
       ArrayAt m' .Mint64 bS 0 (longs ws') M ∧
       SetRep (fun w => bv64 (ws' w)) M (part n lab s (k + 1)) ∧
-      Unch m m' (· = bS) ∧ Keep m m' bS ∧ ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
+      Unch m m' (· = bS) ∧ Keep m m' bS ∧ Hybrid.Footprint.AgreesB m ls m' ∧
+      ∀ x, x ≠ id.i → PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := J) ?_ ?_ (n := e - s - 0)
     ⟨rfl, rfl, 0, ws, by omega, rfl, by simpa using hi, hws, by simpa [part] using hW,
-      Unch.refl _ _, Keep.refl _ _, fun _ _ => rfl⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, k, ws', hk, rfl, hik, hws', hW', hu, hkp, ho⟩
+      Unch.refl _ _, Keep.refl _ _, Hybrid.Footprint.AgreesB.refl _ _, fun _ _ => rfl⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, ws', hk, rfl, hik, hws', hW', hu, hkp, hag, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inl hz))).temps (le' := le')
-      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     wp_step; wp_step; wp_step
     apply wp_set_eval
     simp only [Exec.evalExpr, hik, typeof, cop, ir_add]
@@ -84,18 +88,19 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
       show PTree.get _ _ = _
       rw [temps_gss]; congr 3; push_cast; omega
     have hf2 := hf.temps (le' := le2) fun x hx => temps_gso _ _ (by
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have hl := eval_lab hf2 (tv id.i) (s + k) hsk hi2 rfl
     have hlk := h.lsmall (s + k) hsk
-    refine Set.wp_addElementG rfl find_naugraphWorkset hf2.wsP hws' (by omega) hl rfl (by omega)
-      (by omega) rfl find_naugraphBit hf2.bit ?_
-    intro m2 hws2 hu2 _ hk2
+    refine Refine.wp_nvAdd hws' (by omega) hf2.wsP hl rfl (by omega) (by omega) ?_
+    intro m2 hws2 hu2 hk2A hag2
+    have hk2 := hk2A bS
     refine ⟨rfl, rfl, k, addW ws' lab[s + k]!, hk, rfl, by rw [temps_gss]; congr 3; push_cast; omega,
       hws2, by rw [part_succ]; exact Set.setRep_add hW' hlk, hu.trans hu2, hkp.trans hk2,
+      hag.trans (hag2.widen (Hybrid.Footprint.inWritten_mem hlS)),
       fun x hx => by rw [temps_gso _ _ hx, ho x hx]⟩
-  · rintro v t e' le' m' ⟨rfl, rfl, k, ws', hk, rfl, hik, hws', hW', hu, hkp, ho⟩
+  · rintro v t e' le' m' ⟨rfl, rfl, k, ws', hk, rfl, hik, hws', hW', hu, hkp, hag, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inl hz))).temps (le' := le')
-      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have hsk : s + k < n := by have := sp.2.1; omega
     wp_step; wp_step
     apply wp_if_eval
@@ -104,7 +109,7 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
     by_cases hend : s + k = e
     · rw [ite_eq_right (by simp; have := sp.2.2.1; rw [← hend] at this; omega)]
       apply wp_break
-      refine hQ le' m' ws' hws' ?_ hu hkp ho
+      refine hQ le' m' ws' hws' ?_ hu hkp hag ho
       rw [show worksetOf n lab s e = part n lab s (k + 1) by
         simp only [worksetOf, part]; rw [show e + 1 - s = k + 1 by omega]]
       exact hW'
@@ -112,7 +117,7 @@ theorem wp_addCell {Q : Post} {le : temp_env} {m : mem}
       rw [ite_eq_left (by simpa using hgt)]
       apply wp_skip
       refine ⟨e - s - (k + 1), by omega, by simp, rfl, k + 1, ws', by omega, rfl, ?_, hws', hW', hu,
-        hkp, ho⟩
+        hkp, hag, ho⟩
       rw [hik]; congr 3; push_cast; omega
 
 /-- The temporaries one row sets. -/
@@ -130,23 +135,28 @@ theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {k : Nat} (hk : k < S.length)
     (hv2v : PTree.get id.v2 le = some (.Vint (ir k)))
+    {ls : List Hybrid.Footprint.Loc}
+    (hlS : (⟨bS, Ptrofs.zero, 8 * M, true, true⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    {KB : Nat} (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    (hKB : S.length ≤ KB)
     (hQ : ∀ le' m' ws' bv', ArrayAt m' .Mint64 bS 0 (longs ws') M → ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x =
         .Vint (ir ((rowsStep ⟨grows⟩ lab ptn level S.toArray B k)[x]! : Int))) →
       Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB →
-      (∀ x, RowT x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» rowWin Q empty_env le m := by
+      SetRep (fun w => bv64 (ws' w)) M (worksetOf n lab S[k]! (cellEnd ptn level S[k]!)) →
+      Hybrid.Footprint.AgreesB m ls m' → (∀ x, RowT x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
+    Wp xi ge Source.dense.fn.bestcell_core rowWin Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hown := h.owned bS (.inr (.inl rfl))
   simp only [rowWin]
   wp_step
-  refine Set.wp_emptySetG (by decide) rfl find_naugraphWorkset h.wsP (Ne.symm hown.2.2.2.2.1) hws
-    h.M1 (by omega) h.hm ?_
-  intro le1 m1 hws1 hu1 _ hk1 ho1
+  refine Set.wp_emptySetA (by decide) (by decide) (by decide) hws h.M1 (by omega) h.wsP h.hm ?_
+  intro le1 m1 hws1 hu1 hout1 hag1 ho1
+  have hk1 : Keep m m1 bS := Keep.of_outside' hout1 (by decide)
   have hf1 := (h.unch (m' := m1) (hu1.mono fun _ hz => .inr (.inl hz))).temps (le' := le1)
-    fun x hx => ho1 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    fun x hx => ho1 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   have hw1 := hw.unch hu1 h.dPS
   have hb1 := hb.unch hu1 h.dSB.symm
   have hv2' : PTree.get id.v2 le1 = some (.Vint (ir k)) := by
@@ -158,27 +168,27 @@ theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
   simp only [Exec.evalExpr, typeof, cop, ir_sub, E0_append]
   let le2 := PTree.set id.i (.Vint (ir ((S[k]! : Int) - 1))) le1
   have hf2 := hf1.temps (le' := le2) fun x hx => temps_gso _ _ (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   wp_step
-  refine wp_addCell hf2 hws1 (Set.setRep_zero h.nM) hsk (temps_gss _ _ _) ?_
-  intro le3 m3 ws3 hws3 hW3 hu3 hk3 ho3
+  refine wp_addCell hf2 hws1 (Set.setRep_zero h.nM) hsk (temps_gss _ _ _) hlS ?_
+  intro le3 m3 ws3 hws3 hW3 hu3 hk3 hag3 ho3
   have hf3 := (hf2.unch (m' := m3) (hu3.mono fun _ hz => .inr (.inl hz))).temps (le' := le3)
-    fun x hx => ho3 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    fun x hx => ho3 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   -- The cell's set is nonempty, so it has a word window; the two scans find it.
   have hz0 : bv64 (lr 0) = 0 := rfl
   obtain ⟨lo, hi, hlh, hhM, hslo, shi, glo, ghi⟩ := Refine.window_exists
     (Refine.worksetOf_words_ne (cellEnd_spec h.psize hsk h.plast).1 (h.lsmall _ hsk) hW3)
   have nlw : Source.dense.id.wlo ≠ Source.dense.id.wn := by decide
   wp_step
-  refine Refine.wp_scanLo hf3.wsP hws3 (by omega) (by omega) hslo glo ?_
+  refine wp_scanLo hf3.wsP hws3 (by omega) (by omega) hslo glo ?_
   intro le4 h4 o4
   have hf4 := hf3.temps (le' := le4) fun x hx => o4 x (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   wp_step
-  refine Refine.wp_scanHi hf4.wsP hws3 (by omega) (by decide) hf4.hm (by omega) hhM shi ghi ?_
+  refine wp_scanHi hf4.wsP hws3 (by omega) (by decide) hf4.hm (by omega) hhM shi ghi ?_
   intro le5 h5 o5
   have hf5 := hf4.temps (le' := le5) fun x hx => o5 x (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   refine wp_pairs hf5 (hw1.unch hu3 h.dPS) hwR hS2
     (by rw [o5 _ (by decide), o4 _ (by decide), ho3 _ (by decide), temps_gso _ _ (by decide),
       ho1 _ (by decide) (by decide)]; exact hnnt) hSn hws3 hW3 (by rw [o5 _ nlw]; exact h4) h5
@@ -189,13 +199,14 @@ theorem wp_rowWin {Q : Post} {le : temp_env} {m : mem}
     (hb1.unch hu3 h.dSB.symm) hbv hBs hSlen
     hk (by
       rw [o5 _ (by decide), o4 _ (by decide), ho3 _ (by decide), temps_gso _ _ (by decide)]
-      exact hv2') ?_
-  intro le6 m6 bv6 hb6 hbv6 hu6 hk6 ho6
+      exact hv2') hlB hKB ?_
+  intro le6 m6 bv6 hb6 hbv6 hu6 hk6 hag6 ho6
   refine hQ le6 m6 ws3 bv6 (hws3.unch hu6 h.dSB) hb6 (fun x hx => ?_)
     (((hu1.mono fun _ hz => .inl hz).trans (hu3.mono fun _ hz => .inl hz)).trans
       (hu6.mono fun _ hz => .inr hz))
     ((hk1.trans hk3).trans (Keep.unch hu6 h.dSB))
-    ((Keep.unch hu1 h.dSB.symm).trans ((Keep.unch hu3 h.dSB.symm).trans hk6)) fun x hx => ?_
+    ((Keep.unch hu1 h.dSB.symm).trans ((Keep.unch hu3 h.dSB.symm).trans hk6)) hW3
+    ((hag1.widen (Hybrid.Footprint.inWritten_mem hlS)).trans (hag3.trans hag6)) fun x hx => ?_
   · rw [hbv6 x hx]; simp only [rowsStep, List.getElem!_toArray]
   · rw [ho6 x hx.1, o5 x hx.2.2.2.2, o4 x hx.2.2.2.1, ho3 x hx.1.2.2.2.2.2.1,
       temps_gso _ _ hx.1.2.2.2.2.2.1, ho1 x hx.2.1 hx.2.2.1]
@@ -235,6 +246,49 @@ theorem eval_wd {le : temp_env} {m : mem} {x : Common.AST.ident} {c : Nat} (hc :
     rw [ir_shr6 ⟨by omega, by omega⟩]; congr 1
   simp only [Exec.evalExpr, hx, typeof, cop, h6, hshr, ite_true]
 
+/-- `workset` after round `k` whose cell starts at `s`: unchanged on the pair path, the cell's
+set on the window path. -/
+def WsAfter (n M : Nat) (lab ptn : Array Nat) (level s : Nat) (vals vals' : Nat → val) : Prop :=
+  if ptn[s + 1]! ≤ level then ∀ w < M, vals' w = vals w
+  else ∃ ws', (∀ w < M, vals' w = longs ws' w) ∧
+    SetRep (fun w => bv64 (ws' w)) M (worksetOf n lab s (cellEnd ptn level s))
+
+/-- The last round `v2 ∈ [1, k)` that took the window path. -/
+def lastWin (ptn : Array Nat) (level : Nat) (S : List Nat) : Nat → Option Nat
+  | 0 => none
+  | k + 1 => if 1 ≤ k ∧ ¬ ptn[S[k]! + 1]! ≤ level then some k else lastWin ptn level S k
+
+theorem lastWin_one (ptn : Array Nat) (level : Nat) (S : List Nat) : lastWin ptn level S 1 = none := by
+  simp [lastWin]
+
+/-- `workset` after the rounds before `k`: as on entry (`vals0`) if no round took the window
+path, else the set of the last one's cell. -/
+def WsIs (n M : Nat) (lab ptn : Array Nat) (level : Nat) (S : List Nat) (vals0 : Nat → val) :
+    Option Nat → (Nat → val) → Prop
+  | none, vals => ∀ w < M, vals w = vals0 w
+  | some v, vals => ∃ ws, (∀ w < M, vals w = longs ws w) ∧
+    SetRep (fun w => bv64 (ws w)) M (worksetOf n lab S[v]! (cellEnd ptn level S[v]!))
+
+theorem wsIs_step {n M : Nat} {lab ptn : Array Nat} {level : Nat} {S : List Nat}
+    {vals0 vals vals' : Nat → val} {k : Nat} (hk : 1 ≤ k)
+    (h : WsIs n M lab ptn level S vals0 (lastWin ptn level S k) vals)
+    (ha : WsAfter n M lab ptn level S[k]! vals vals') :
+    WsIs n M lab ptn level S vals0 (lastWin ptn level S (k + 1)) vals' := by
+  unfold WsAfter at ha
+  simp only [lastWin]
+  by_cases hp : ptn[S[k]! + 1]! ≤ level
+  · rw [if_pos hp] at ha
+    rw [if_neg (fun h' => h'.2 hp)]
+    generalize lastWin ptn level S k = o at h
+    cases o with
+    | none => exact fun w hw => (ha w hw).trans (h w hw)
+    | some v =>
+      obtain ⟨ws, h1, h2⟩ := h
+      exact ⟨ws, fun w hw => (ha w hw).trans (h1 w hw), h2⟩
+  · rw [if_neg hp] at ha
+    rw [if_pos ⟨hk, hp⟩]
+    exact ha
+
 theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) {S : List Nat}
@@ -247,12 +301,17 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {k : Nat} (hk : k < S.length)
     (hv2v : PTree.get id.v2 le = some (.Vint (ir k)))
+    {ls : List Hybrid.Footprint.Loc}
+    (hlS : (⟨bS, Ptrofs.zero, 8 * M, true, true⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    {KB : Nat} (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    (hKB : S.length ≤ KB)
     (hQ : ∀ le' m' vals' bv', ArrayAt m' .Mint64 bS 0 vals' M → ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x =
         .Vint (ir ((rowsStep ⟨grows⟩ lab ptn level S.toArray B k)[x]! : Int))) →
       Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB →
+      WsAfter n M lab ptn level S[k]! vals vals' → Hybrid.Footprint.AgreesB m ls m' →
       (∀ x, RowT x → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» rowBody Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core rowBody Q empty_env le m := by
   have hnlt := h.nlt
   have hsk := hSn k hk
   have hsp := hSp k hk
@@ -268,7 +327,7 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
   simp only [E0_append]
   let le1 := PTree.set id.i (.Vint (ir (S[k]! : Int))) le
   have hf1 := h.temps (le' := le1) fun x hx => temps_gso _ _ (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   have hi1 : PTree.get id.i le1 = some (.Vint (ir (S[k]! : Int))) := temps_gss _ _ _
   have hv21 : PTree.get id.v2 le1 = some (.Vint (ir k)) := by
     rw [temps_gso _ _ (by decide)]; exact hv2v
@@ -297,7 +356,7 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
     simp only [E0_append]
     let le2 := PTree.set Source.dense.id.wlo (.Vint (ir (lab[S[k]!]! : Int))) le1
     have hf2 := hf1.temps (le' := le2) fun x hx => temps_gso _ _ (by
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     have hi1e2 : Exec.evalExpr ge empty_env le2 m (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint) =
         some (.Vint (ir ((S[k]! + 1 : Nat) : Int))) := by
       simp only [Exec.evalExpr, le2]; rw [temps_gso _ _ (by decide)]
@@ -342,11 +401,11 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
       rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h4, temps_gso _ _ h3, temps_gso _ _ h1,
         temps_gso _ _ h2, temps_gso _ _ h5]
     have hf7 := h.temps (le' := le7) fun x hx => ho7 x
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     refine wp_pairsB hf7 hw hwR hS2
       (by rw [ho7 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hnnt) hSn ha hb'
       (W := worksetOf n lab S[k]! (cellEnd ptn level S[k]!))
@@ -357,19 +416,21 @@ theorem wp_rowBody {Q : Post} {le : temp_env} {m : mem}
         temps_gss])
       (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss])
       hb hbv hBs hSlen hk
-      (by rw [ho7 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hv2v) ?_
-    intro le8 m8 bv8 hb8 hbv8 hu8 hk8 ho8
+      (by rw [ho7 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hv2v) hlB hKB ?_
+    intro le8 m8 bv8 hb8 hbv8 hu8 hk8 hag8 ho8
     refine hQ le8 m8 vals bv8 (hws.unch hu8 h.dSB) hb8 (fun x hx => ?_) (hu8.mono fun _ hz => .inr hz)
-      (Keep.unch hu8 h.dSB) hk8 fun x hx => ?_
+      (Keep.unch hu8 h.dSB) hk8 (by unfold WsAfter; rw [if_pos hp]; exact fun _ _ => rfl) hag8
+      fun x hx => ?_
     · rw [hbv8 x hx]; simp only [rowsStep, List.getElem!_toArray]
     · rw [ho8 x ⟨hx.1.1, hx.1.2.1⟩, ho7 x hx.2.2.2.2 hx.2.2.2.1 hx.1.2.2.2.1 hx.1.2.2.2.2.1
         hx.1.2.2.2.2.2.1]
   · rw [show decide ((level : Int) < (ptn[S[k]! + 1]! : Int)) = true from decide_eq_true (by omega)]
     simp only [Bool.not_true, Bool.false_eq_true, ite_false, cop]
     refine wp_rowWin hf1 hw hwS hSn hwR hS2 (by rw [temps_gso _ _ (by decide)]; exact hnnt) hws hb
-      hbv hBs hSlen hk hv21 ?_
-    intro le' m' ws' bv' hws' hb' hbv' hu hkS hkB ho
-    refine hQ le' m' (longs ws') bv' hws' hb' hbv' hu hkS hkB fun x hx => ?_
+      hbv hBs hSlen hk hv21 hlS hlB hKB ?_
+    intro le' m' ws' bv' hws' hb' hbv' hu hkS hkB hW' hag ho
+    refine hQ le' m' (longs ws') bv' hws' hb' hbv' hu hkS hkB
+      (by unfold WsAfter; rw [if_neg hp]; exact ⟨ws', fun _ _ => rfl, hW'⟩) hag fun x hx => ?_
     rw [ho x hx, temps_gso _ _ hx.1.2.2.2.2.2.1]
 
 theorem size_rows (ctx : Ctx n) (startArr : Array Nat) :
@@ -390,56 +451,66 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem}
     (hbv : ∀ x < S.length, bv x = .Vint (ir 0)) (hSlen : S.length ≤ n) (hS1 : 1 ≤ S.length)
     (hSp : ∀ k < S.length, level < ptn[S[k]!]!)
     (hnnt : PTree.get id.nnt le = some (.Vint (ir (S.length : Int))))
-    (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
+    {ls : List Hybrid.Footprint.Loc}
+    (hlS : (⟨bS, Ptrofs.zero, 8 * M, true, true⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    {KB : Nat} (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls)
+    (hKB : S.length ≤ KB)
+    (hQ : ∀ le' m' vals' bv', ArrayAt m' .Mint64 bS 0 vals' M →
+      WsIs n M lab ptn level S vals (lastWin ptn level S S.length) vals' →
+      ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < S.length, bv' x = .Vint (ir (((List.range' 1 (S.length - 1)).foldl
         (rowsStep ⟨grows⟩ lab ptn level S.toArray) (Array.replicate S.length 0))[x]! : Int))) →
-      Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB →
+      Unch m m' (fun z => z = bS ∨ z = bB) → Keep m m' bS → Keep m m' bB → Hybrid.Footprint.AgreesB m ls m' →
       (∀ x, RowT x → x ≠ id.v2 → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» rows Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core rows Q empty_env le m := by
   have hnlt := h.nlt
   let K := S.length
   let Bk := fun k => (List.range' 1 (k - 1)).foldl (rowsStep ⟨grows⟩ lab ptn level S.toArray)
     (Array.replicate K 0)
   have hBk : ∀ k, (Bk k).size = K := fun k => by simp only [Bk]; rw [size_rows]; simp
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => 1 ≤ k ∧ k ≤ K ∧
-    PTree.get id.v2 le' = some (.Vint (ir k)) ∧ (∃ vals', ArrayAt m' .Mint64 bS 0 vals' M) ∧
+    PTree.get id.v2 le' = some (.Vint (ir k)) ∧ (∃ vals', ArrayAt m' .Mint64 bS 0 vals' M ∧
+      WsIs n M lab ptn level S vals (lastWin ptn level S k) vals') ∧
     ∃ bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) ∧ (∀ x < K, bv' x = .Vint (ir ((Bk k)[x]! : Int))) ∧
-      Unch m m' (fun z => z = bS ∨ z = bB) ∧ Keep m m' bS ∧ Keep m m' bB ∧
+      Unch m m' (fun z => z = bS ∨ z = bB) ∧ Keep m m' bS ∧ Keep m m' bB ∧ Hybrid.Footprint.AgreesB m ls m' ∧
       ∀ x, RowT x → x ≠ id.v2 → PTree.get x le' = PTree.get x le
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     PTree.get id.v2 le' = some (.Vint (ir k)) ∧ 1 ≤ k ∧ k < K ∧
-    (∃ vals', ArrayAt m' .Mint64 bS 0 vals' M) ∧
+    (∃ vals', ArrayAt m' .Mint64 bS 0 vals' M ∧
+      WsIs n M lab ptn level S vals (lastWin ptn level S (k + 1)) vals') ∧
     ∃ bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) ∧
       (∀ x < K, bv' x = .Vint (ir ((Bk (k + 1))[x]! : Int))) ∧
-      Unch m m' (fun z => z = bS ∨ z = bB) ∧ Keep m m' bS ∧ Keep m m' bB ∧
+      Unch m m' (fun z => z = bS ∨ z = bB) ∧ Keep m m' bS ∧ Keep m m' bB ∧ Hybrid.Footprint.AgreesB m ls m' ∧
       ∀ x, RowT x → x ≠ id.v2 → PTree.get x le' = PTree.get x le
   have hR : RowT id.nnt := by unfold RowT PairT; decide
   refine wp_forLoopFrom id.v2 id.nnt rowBody 1 K hS1 (by omega) Inv Mid ?_ ?_ ?_ ?_ ?_
-  · rintro k le' m' ⟨hk1, hk, hv2, -, -, -, -, -, -, -, ho⟩
+  · rintro k le' m' ⟨hk1, hk, hv2, -, -, -, -, -, -, -, -, ho⟩
     exact ⟨hk1, hk, hv2, by rw [ho _ hR (by decide)]; exact hnnt⟩
-  · refine ⟨Nat.le_refl _, hS1, temps_gss _ _ _, ⟨vals, hws⟩, bv, hb, fun x hx => ?_, Unch.refl _ _,
-      Keep.refl _ _, Keep.refl _ _, fun x _ hx => temps_gso _ _ hx⟩
+  · refine ⟨Nat.le_refl _, hS1, temps_gss _ _ _,
+      ⟨vals, hws, by rw [lastWin_one]; exact fun _ _ => rfl⟩, bv, hb, fun x hx => ?_, Unch.refl _ _,
+      Keep.refl _ _, Keep.refl _ _, Hybrid.Footprint.AgreesB.refl _ _, fun x _ hx => temps_gso _ _ hx⟩
     rw [hbv x hx]; simp only [Bk, Nat.sub_self, List.range'_zero, List.foldl_nil, get_rep]; rfl
-  · rintro k le' m' hk1 hk ⟨-, -, hv2, ⟨vals', hws'⟩, bv', hb', hbv', hu, hk2, hk3, ho⟩
+  · rintro k le' m' hk1 hk ⟨-, -, hv2, ⟨vals', hws', hWs'⟩, bv', hb', hbv', hu, hk2, hk3, hag, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr hz)).temps (le' := le')
       fun x hx => ho x (by
-        unfold RowT PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-        (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        unfold RowT PairT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     refine wp_rowBody hf (hw.unch hu (by rintro (h1 | h1); exact h.dPS h1; exact h.dPB h1)) hwS hSn
-      hwR hS2 (by rw [ho _ hR (by decide)]; exact hnnt) hSp hws' hb' (B := Bk k) (fun x hx => by rw [hBk] at hx; exact hbv' x hx) (hBk k) hSlen hk hv2 ?_
-    intro le2 m2 ws2 bv2 hws2 hb2 hbv2 hu2 hk2' hk3' ho2
-    refine ⟨rfl, by rw [ho2 _ (by unfold RowT PairT; decide)]; exact hv2, hk1, hk, ⟨_, hws2⟩, bv2, hb2,
-      fun x hx => ?_, hu.trans hu2, hk2.trans hk2', hk3.trans hk3', fun x hx hx2 => by
+      hwR hS2 (by rw [ho _ hR (by decide)]; exact hnnt) hSp hws' hb' (B := Bk k) (fun x hx => by rw [hBk] at hx; exact hbv' x hx) (hBk k) hSlen hk hv2 hlS hlB hKB ?_
+    intro le2 m2 ws2 bv2 hws2 hb2 hbv2 hu2 hk2' hk3' hWa hag2 ho2
+    refine ⟨rfl, by rw [ho2 _ (by unfold RowT PairT; decide)]; exact hv2, hk1, hk,
+      ⟨_, hws2, wsIs_step hk1 hWs' hWa⟩, bv2, hb2,
+      fun x hx => ?_, hu.trans hu2, hk2.trans hk2', hk3.trans hk3', hag.trans hag2, fun x hx hx2 => by
         rw [ho2 x hx, ho x hx hx2]⟩
     rw [hbv2 x (by rw [hBk]; exact hx)]
     simp only [Bk]
     rw [show k + 1 - 1 = (k - 1) + 1 by omega, List.range'_concat, List.foldl_append,
       List.foldl_cons, List.foldl_nil, show 1 + 1 * (k - 1) = k by omega]
-  · rintro k le' m' ⟨hv2, hk1, hk, hws', bv', hb', hbv', hu, hk2, hk3, ho⟩
-    exact ⟨hv2, by omega, by omega, temps_gss _ _ _, hws', bv', hb', hbv', hu, hk2, hk3,
+  · rintro k le' m' ⟨hv2, hk1, hk, hws', bv', hb', hbv', hu, hk2, hk3, hag, ho⟩
+    exact ⟨hv2, by omega, by omega, temps_gss _ _ _, hws', bv', hb', hbv', hu, hk2, hk3, hag,
       fun x hx hx2 => by rw [temps_gso _ _ hx2, ho x hx hx2]⟩
-  · rintro le' m' ⟨-, -, -, -, bv', hb', hbv', hu, hk2, hk3, ho⟩
-    exact hQ le' m' bv' hb' hbv' hu hk2 hk3 ho
+  · rintro le' m' ⟨-, -, -, ⟨vals', hws', hWs'⟩, bv', hb', hbv', hu, hk2, hk3, hag, ho⟩
+    exact hQ le' m' vals' bv' hws' hWs' hb' hbv' hu hk2 hk3 hag ho
 
 end
 

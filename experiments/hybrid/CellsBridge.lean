@@ -73,6 +73,7 @@ theorem cells_bridge (p : Placement) {rs m tr rs' m'}
   change (if cellsName = leafName ∧ cellsSignature = leafSignature then FrameExternal
     else if cellsName = cellsName ∧ cellsSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else if cellsName = trivName ∧ cellsSignature = trivSignature then Footprint.Sem RefineTrivial.spec
+    else if cellsName = bcName ∧ cellsSignature = bcSignature then Footprint.Sem BestcellCore.spec
     else Statement.extSem cellsName cellsSignature) se vs m t v m' at h
   have ne : ¬ (cellsName = leafName ∧ cellsSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

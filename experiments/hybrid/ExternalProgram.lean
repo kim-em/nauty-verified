@@ -25,19 +25,28 @@ def trivSignature : Common.AST.signature :=
 def trivName := Prototype.rocqString "refine_trivial"
 def trivFunction := Common.AST.EF_external trivName trivSignature
 
-/-- The replaced definitions: `nextelement`, `refine_cells` and `refine_trivial` become
-    externals. -/
-def replaced {F V : Type} (id : Common.AST.ident) (leaf cells triv : F) (gd : globdef F V) :
+/-- `long bestcell_core(struct nv_bc *)` (`BestcellCore.sg`). -/
+def bcSignature : Common.AST.signature :=
+  ⟨[.Xptr], .Xlong, Common.AST.cc_default⟩
+
+def bcName := Prototype.rocqString "bestcell_core"
+def bcFunction := Common.AST.EF_external bcName bcSignature
+
+/-- The replaced definitions: `nextelement`, `refine_cells`, `refine_trivial` and
+    `bestcell_core` become externals. -/
+def replaced {F V : Type} (id : Common.AST.ident) (leaf cells triv bc : F) (gd : globdef F V) :
     globdef F V :=
   if id = Source.dense.id.nextelement then .Gfun leaf
   else if id = Source.dense.id.refine_cells then .Gfun cells
   else if id = Source.dense.id.refine_trivial then .Gfun triv
+  else if id = Source.dense.id.bestcell_core then .Gfun bc
   else gd
 
 /-- The compiled callers with the replaced definitions delegated to the linked routines. -/
 def externalTarget : X86.Asm.program :=
   { Build.denseAsm.program with prog_defs := Build.denseAsm.program.prog_defs.map fun (id, gd) =>
-      (id, replaced id (.External leafFunction) (.External cellsFunction) (.External trivFunction) gd) }
+      (id, replaced id (.External leafFunction) (.External cellsFunction) (.External trivFunction)
+        (.External bcFunction) gd) }
 
 /-- The C declaration of an external with an original function's type. -/
 def externalDecl (ef : Common.AST.external_function) (f : Clight.function) : Clight.fundef :=
@@ -47,7 +56,8 @@ def externalSource : Clight.program :=
   { Source.dense.locals with prog_defs := Source.dense.locals.prog_defs.map fun (id, gd) =>
       (id, replaced id (externalDecl leafFunction Source.dense.fn.nextelement)
         (externalDecl cellsFunction Source.dense.fn.refine_cells)
-        (externalDecl trivFunction Source.dense.fn.refine_trivial) gd) }
+        (externalDecl trivFunction Source.dense.fn.refine_trivial)
+        (externalDecl bcFunction Source.dense.fn.bestcell_core) gd) }
 
 def compileExternal := Driver.Compiler.transf_clight2_program Build.config (Prototype.selectionFor Build.config)
   Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration externalSource

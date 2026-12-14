@@ -23,7 +23,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
 open NautyVerified.Spec.Bestcell
 open NautyVerified.Proofs.Set (longs)
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt row)
 open Hex.GraphIso.Nauty (VSet Ctx worksetOf worksetOf_split worksetOf_singleton)
 
@@ -133,11 +133,13 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
     (hbvv : PTree.get Source.dense.id.wn le = some (.Vint (ir ((b / 64 : Nat) : Int))))
     (hs1 : PTree.get id.sw1 le = some (.Vlong (lr ((63 - a % 64 : Nat) : Int))))
     (hs2 : PTree.get id.sw2 le = some (.Vlong (lr ((63 - b % 64 : Nat) : Int))))
+    {ls : List Hybrid.Footprint.Loc} {KB : Nat}
+    (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls) (hKB : B.size ≤ KB)
     (hQ : ∀ m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x = .Vint (ir ((if grows[u]!.mem a ≠ grows[u]!.mem b then bumped B j v2
         else B)[x]! : Int))) →
-      Unch m m' (· = bB) → Keep m m' bB → Q.normal E0 empty_env le m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» testB Q empty_env le m := by
+      Unch m m' (· = bB) → Keep m m' bB → Hybrid.Footprint.AgreesB m ls m' → Q.normal E0 empty_env le m') :
+    Wp xi ge Source.dense.fn.bestcell_core testB Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hnM := h.nM
@@ -189,20 +191,20 @@ theorem wp_testB {Q : Post} {le : temp_env} {m : mem}
   · rw [decide_eq_true hc]
     simp only [↓reduceIte]
     wp_step
-    refine wp_bump h hb id.v1 j B[j]! (by omega) hv1v (hbv j (by omega)) ?_
-    intro m1 hb1 hu1 hk1
+    refine wp_bump h hb id.v1 j B[j]! (by omega) hv1v (hbv j (by omega)) hlB (by omega) ?_
+    intro m1 hb1 hu1 hk1 hag1
     simp only [E0_append]
     have hf3 := h.unch (m' := m1) (hu1.mono fun _ hz => .inr (.inr hz))
     refine wp_bump hf3 hb1 id.v2 v2 B[v2]! (by omega) hv2v
-      (by simp only [upd]; rw [ite_eq_right (by omega)]; exact hbv v2 hv2) ?_
-    intro m2 hb2 hu2 hk2
-    refine hQ m2 _ hb2 (fun x hx => ?_) (hu1.trans hu2) (hk1.trans hk2)
+      (by simp only [upd]; rw [ite_eq_right (by omega)]; exact hbv v2 hv2) hlB (by omega) ?_
+    intro m2 hb2 hu2 hk2 hag2
+    refine hQ m2 _ hb2 (fun x hx => ?_) (hu1.trans hu2) (hk1.trans hk2) (hag1.trans hag2)
     rw [ite_eq_left hc]
     exact bumped_get B hbv (by omega) (by omega) hv2 hx
   · rw [decide_eq_false hc]
     simp only [Bool.false_eq_true, ↓reduceIte]
     apply wp_skip
-    refine hQ m bv hb (fun x hx => ?_) (Unch.refl _ _) (Keep.refl _ _)
+    refine hQ m bv hb (fun x hx => ?_) (Unch.refl _ _) (Keep.refl _ _) (Hybrid.Footprint.AgreesB.refl _ _)
     rw [ite_eq_right hc]; exact hbv x hx
 
 theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
@@ -222,12 +224,14 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
     (hSlen : S.length ≤ n) {j v2 : Nat} (hj : j < v2) (hv2 : v2 < S.length)
     (hv1v : PTree.get id.v1 le = some (.Vint (ir j)))
     (hv2v : PTree.get id.v2 le = some (.Vint (ir v2)))
+    {ls : List Hybrid.Footprint.Loc} {KB : Nat}
+    (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls) (hKB : S.length ≤ KB)
     (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x = .Vint (ir ((rowStep ⟨grows⟩ lab S.toArray W v2 B j)[x]! : Int))) →
-      Unch m m' (· = bB) → Keep m m' bB →
+      Unch m m' (· = bB) → Keep m m' bB → Hybrid.Footprint.AgreesB m ls m' →
       (∀ x, x ≠ id.gp → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pairB Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pairB Q empty_env le m := by
   have hnlt := h.nlt
   have hMlt := h.Mlt
   have hjS : S[j]! < n := hSn j (by omega)
@@ -255,14 +259,14 @@ theorem wp_pairB {Q : Post} {le : temp_env} {m : mem}
   simp only [E0_append]
   let le1 := PTree.set id.gp (.Vptr bg (ptrTo baseg 8 (M * u))) le
   have hf1 := h.temps (le' := le1) fun x hx => temps_gso _ _ (by
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
   refine wp_testB hf1 hb hbv (by omega) hj (by omega)
     (by rw [temps_gso _ _ (by decide)]; exact hv1v) (by rw [temps_gso _ _ (by decide)]; exact hv2v)
     hu ha hb' (temps_gss _ _ _) (by rw [temps_gso _ _ (by decide)]; exact hav)
     (by rw [temps_gso _ _ (by decide)]; exact hbvv) (by rw [temps_gso _ _ (by decide)]; exact hs1)
-    (by rw [temps_gso _ _ (by decide)]; exact hs2) ?_
-  intro m2 bv2 hb2 hbv2 hu2 hk2
-  refine hQ le1 m2 bv2 hb2 (fun x hx => ?_) hu2 hk2 fun x hx => temps_gso _ _ hx
+    (by rw [temps_gso _ _ (by decide)]; exact hs2) hlB (by omega) ?_
+  intro m2 bv2 hb2 hbv2 hu2 hk2 hag2
+  refine hQ le1 m2 bv2 hb2 (fun x hx => ?_) hu2 hk2 hag2 fun x hx => temps_gso _ _ hx
   rw [hbv2 x hx, rowStep_eqB hcond]
 
 /-- The temporaries the two-member `v1` loop sets. -/
@@ -284,34 +288,36 @@ theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
     (hbv : ∀ x < B.size, bv x = .Vint (ir (B[x]! : Int))) (hBs : B.size = S.length)
     (hSlen : S.length ≤ n) {v2 : Nat} (hv2 : v2 < S.length)
     (hv2v : PTree.get id.v2 le = some (.Vint (ir v2)))
+    {ls : List Hybrid.Footprint.Loc} {KB : Nat}
+    (hlB : (⟨bB, Ptrofs.zero, 4 * KB, true, false⟩ : Hybrid.Footprint.Loc) ∈ ls) (hKB : S.length ≤ KB)
     (hQ : ∀ le' m' bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) →
       (∀ x < B.size, bv' x =
         .Vint (ir (((List.range v2).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B)[x]! : Int))) →
-      Unch m m' (· = bB) → Keep m m' bB → (∀ x, PairBT x → PTree.get x le' = PTree.get x le) →
+      Unch m m' (· = bB) → Keep m m' bB → Hybrid.Footprint.AgreesB m ls m' → (∀ x, PairBT x → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m') :
-    Wp xi ge Source.dense.fn.«naugraph:bestcell» pairsB Q empty_env le m := by
+    Wp xi ge Source.dense.fn.bestcell_core pairsB Q empty_env le m := by
   have hnlt := h.nlt
   let R := fun k => (List.range k).foldl (rowStep ⟨grows⟩ lab S.toArray W v2) B
   have hRs : ∀ k, (R k).size = B.size := fun k => size_row _ _ _ _ _ _ _
   let Inv := fun (k : Nat) (le' : temp_env) (m' : mem) => k ≤ v2 ∧
     PTree.get id.v1 le' = some (.Vint (ir k)) ∧ ∃ bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) ∧
       (∀ x < B.size, bv' x = .Vint (ir ((R k)[x]! : Int))) ∧ Unch m m' (· = bB) ∧
-      Keep m m' bB ∧ ∀ x, PairBT x → PTree.get x le' = PTree.get x le
+      Keep m m' bB ∧ Hybrid.Footprint.AgreesB m ls m' ∧ ∀ x, PairBT x → PTree.get x le' = PTree.get x le
   let Mid := fun (k : Nat) (le' : temp_env) (m' : mem) =>
     PTree.get id.v1 le' = some (.Vint (ir k)) ∧ k < v2 ∧ ∃ bv', ArrayAt m' .Mint32 bB 0 bv' (n + 2) ∧
       (∀ x < B.size, bv' x = .Vint (ir ((R (k + 1))[x]! : Int))) ∧ Unch m m' (· = bB) ∧
-      Keep m m' bB ∧ ∀ x, PairBT x → PTree.get x le' = PTree.get x le
+      Keep m m' bB ∧ Hybrid.Footprint.AgreesB m ls m' ∧ ∀ x, PairBT x → PTree.get x le' = PTree.get x le
   have hv2' : ∀ le', (∀ x, PairBT x → PTree.get x le' = PTree.get x le) →
       PTree.get id.v2 le' = some (.Vint (ir v2)) := fun le' ho => by
     rw [ho _ (by unfold PairBT; decide)]; exact hv2v
   refine wp_forLoop id.v1 id.v2 pairB v2 (by omega) Inv Mid ?_ ?_ ?_ ?_ ?_
-  · rintro k le' m' ⟨hk, hv1, -, -, -, -, -, ho⟩
+  · rintro k le' m' ⟨hk, hv1, -, -, -, -, -, -, ho⟩
     exact ⟨hk, hv1, hv2' le' ho⟩
   · exact ⟨Nat.zero_le _, temps_gss _ _ _, bv, hb, hbv, Unch.refl _ _, Keep.refl _ _,
-      fun x hx => temps_gso _ _ hx.1⟩
-  · rintro k le' m' hk ⟨-, hv1, bv', hbA, hbv', hu, hkp, ho⟩
+      Hybrid.Footprint.AgreesB.refl _ _, fun x hx => temps_gso _ _ hx.1⟩
+  · rintro k le' m' hk ⟨-, hv1, bv', hbA, hbv', hu, hkp, hag, ho⟩
     have hf := (h.unch (m' := m') (hu.mono fun _ hz => .inr (.inr hz))).temps (le' := le')
-      fun x hx => ho x (by unfold PairBT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      fun x hx => ho x (by unfold PairBT; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
     refine wp_pairB hf (hw.unch hu h.dPB) hwR hS2
       (by rw [ho _ (by unfold PairBT; decide)]; exact hnnt) hSn ha hb' hcond
       (by rw [ho _ (by unfold PairBT; decide)]; exact hav)
@@ -319,18 +325,18 @@ theorem wp_pairsB {Q : Post} {le : temp_env} {m : mem}
       (by rw [ho _ (by unfold PairBT; decide)]; exact hs1)
       (by rw [ho _ (by unfold PairBT; decide)]; exact hs2) hbA
       (fun x hx => by rw [hRs] at hx; exact hbv' x hx) (by rw [hRs]; exact hBs) hSlen hk hv2 hv1
-      (hv2' le' ho) ?_
-    intro le2 m2 bv2 hb2 hbv2 hu2 hk2 ho2
+      (hv2' le' ho) hlB hKB ?_
+    intro le2 m2 bv2 hb2 hbv2 hu2 hk2 hag2 ho2
     refine ⟨rfl, by rw [ho2 _ (by decide)]; exact hv1, hk, bv2, hb2, fun x hx => ?_,
-      hu.trans hu2, hkp.trans hk2, fun x hx => by rw [ho2 x hx.2, ho x hx]⟩
+      hu.trans hu2, hkp.trans hk2, hag.trans hag2, fun x hx => by rw [ho2 x hx.2, ho x hx]⟩
     rw [hbv2 x (by rw [hRs]; exact hx)]
     simp only [R]
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-  · rintro k le' m' ⟨hv1, hk, bv', hb', hbv', hu, hkp, ho⟩
-    exact ⟨hv1, by omega, temps_gss _ _ _, bv', hb', hbv', hu, hkp,
+  · rintro k le' m' ⟨hv1, hk, bv', hb', hbv', hu, hkp, hag, ho⟩
+    exact ⟨hv1, by omega, temps_gss _ _ _, bv', hb', hbv', hu, hkp, hag,
       fun x hx => by rw [temps_gso _ _ hx.1, ho x hx]⟩
-  · rintro le' m' ⟨-, -, bv', hb', hbv', hu, hkp, ho⟩
-    exact hQ le' m' bv' hb' hbv' hu hkp ho
+  · rintro le' m' ⟨-, -, bv', hb', hbv', hu, hkp, hag, ho⟩
+    exact hQ le' m' bv' hb' hbv' hu hkp hag ho
 
 end
 

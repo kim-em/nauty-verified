@@ -1,7 +1,8 @@
 """Print the compiler's externalized assembly, assemble the replaced routines, and link the objects.
 
-Both programs call the leaf `nextelement`. The dense program also calls `refine_cells` and
-`refine_trivial`, linked from `asm/refine_cells.S` and `asm/refine_trivial.S`; the sparse program (which does not link `naugraph`)
+Both programs call the leaf `nextelement`. The dense program also calls `refine_cells`,
+`refine_trivial` and `bestcell_core`, linked from `asm/refine_cells.S`, `asm/refine_trivial.S`
+and `asm/bestcell_core.S`; the sparse program (which does not link `naugraph`)
 calls `refine_sg_pure`, linked from `asm/refine_sg.S`.
 
 As in scripts/build_binary.sh, every function start is aligned to 64 bytes: the printed
@@ -45,6 +46,7 @@ def link(c4l, compcert, original, out, kind="dense"):
     if kind == "dense":
         routines.append(("refine_cells", routine(here / "asm/refine_cells.S", "cells")))
         routines.append(("refine_trivial", routine(here / "asm/refine_trivial.S", "triv")))
+        routines.append(("bestcell_core", routine(here / "asm/bestcell_core.S", "bc")))
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
     # Require an actual reference resolved by the linker across these objects.

@@ -1,14 +1,15 @@
 import BcOuter
+import BcWindow
 import BcSpecProof
 
 /-!
-# `bestcell_core.S` implements `BestcellCore.onBytes`, given the window path
+# `bestcell_core.S` implements `BestcellCore.onBytes`
 
 `ctx_spec` runs the routine from its entry: the register parking and the starts scan
 (`blk_entry`, `loop_scan`), the return of `n` when no cell is nonsingleton (`blk_retn`), else
 the clear (`loop_zero`), the label cache (`loop_cache`), the `v2` loop (`loop_v2`), the argmax
 (`loop_max`) and the result (`blk_found`), then the restores and the return (`blk_ret`). The
-window path is the hypothesis `WinPath`; `bc_native_of_ctx` turns `CtxSpec` into the
+window path is `win_path` (`BcWindow`); `bc_native_of_ctx` turns `CtxSpec` into the
 byte-level contract `BcNative` of the linked routine.
 -/
 
@@ -47,8 +48,8 @@ theorem finish {E : Ctx} (h : E.Ok) (ra : _root_.Int64)
   refine ⟨hpc, by rw [hr]; exact hrax, by rw [hr, hsp], ⟨by rw [hr], by rw [hr], by rw [hr], by rw [hr],
     by rw [hr], by rw [hr]⟩, by rw [hdf', hdf], by rw [hm]; exact himg⟩
 
-/-- The routine's model-level contract, given the window path. -/
-theorem ctx_spec (hW : ∀ E : Ctx, WinPath E) : CtxSpec := by
+/-- The routine's model-level contract. -/
+theorem ctx_spec : CtxSpec := by
   intro E st st' r ra h hA hret himg hrun
   unfold run at hrun
   split at hrun
@@ -168,7 +169,7 @@ theorem ctx_spec (hW : ∀ E : Ctx, WinPath E) : CtxSpec := by
   have hbnd : Bnd nnt 1 (cache E.P nnt nnt 0 (zeroDown nnt s1)).bucket := by
     rw [cs4, zeroDown_eq]; exact bnd_init _ _
   obtain ⟨rw2, rb2⟩ := rows_spec _ _ _ _ _ _ hrows (by omega) hbnd
-  refine loop_v2 h hD (hW E) nnt hnnt s2 _ ?_ (nnt - 1) 1 _ d7 (by omega) (Nat.le_refl _) cs1 cs2 hbnd hrows hR
+  refine loop_v2 h hD (win_path E) nnt hnnt s2 _ ?_ (nnt - 1) 1 _ d7 (by omega) (Nat.le_refl _) cs1 cs2 hbnd hrows hR
     himg6
   intro d8 hR8 himg8
   -- the argmax
@@ -199,8 +200,8 @@ theorem ctx_spec (hW : ∀ E : Ctx, WinPath E) : CtxSpec := by
     (by rw [hr11, hd10, hsp10, hr9]; exact hR8.rsp) (by rw [hdf11, hdf10, hdf9]; exact hR8.df)
     (by rw [hr11]; exact signExtend_ofInt32 _ (by omega) (by omega)) (by rw [hm11]; exact himg10)
 
-/-- `bestcell_core.S`, linked anywhere, implements `BestcellCore.onBytes`, given the window path. -/
-theorem bc_native (hW : ∀ E : Ctx, WinPath E) : BcNative bc.toExecutable :=
-  bc_native_of_ctx (ctx_spec hW)
+/-- `bestcell_core.S`, linked anywhere, implements `BestcellCore.onBytes`. -/
+theorem bc_native : BcNative bc.toExecutable :=
+  bc_native_of_ctx ctx_spec
 
 end NautyVerified.Hybrid.BcAsm

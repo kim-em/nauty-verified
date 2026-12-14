@@ -6,11 +6,10 @@ import NautyVerified.Spec.Bestcell
 /-!
 # What `bestcell`'s loops read
 
-`Frame`: after the three `DYNALLOC1`s, the arguments in temporaries, the
-graph, `lab`, `ptn` and the `bit` table in memory, and the static pointers
-`workperm`, `workset` and `bucket` holding blocks `bP`, `bS`, `bB`, distinct
-from each other and from everything read. `Mod m m'`: only those three blocks
-changed, each keeping its `malloc` header.
+`Frame`: after `bestcell_core`'s loads, the arguments in temporaries, the graph, `lab` and
+`ptn` in memory, and the temporaries `workperm`, `workset` and `bucket` holding blocks `bP`,
+`bS`, `bB` (at offset 0), distinct from each other and from everything read. `Mod m m'`: only
+those three blocks changed, each keeping its permissions.
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -20,9 +19,9 @@ open CompCert4Lean.Common.Values CompCert4Lean.Common.ExternalCalls CompCert4Lea
 open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Spec
-open NautyVerified.Proofs.Set (BitTable longs)
+open NautyVerified.Proofs.Set (longs)
 open NautyVerified.Proofs.Graph (GraphAt)
-open NautyVerified.Proofs.Alloc (Keep gat)
+open NautyVerified.Proofs.Alloc (Keep)
 open NautyVerified.Proofs.Updatecan (tv labAt)
 open Hex.GraphIso.Nauty (VSet)
 
@@ -52,15 +51,13 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (bg : block) (gofs : ptrofs)
   psmall : ∀ x < n, ptn[x]! < 2147483648
   plast : ptn[n - 1]! ≤ level
   levlt : level < 2147483648
-  wpP : Mem.load .Mint64 m WP (zOfInt 0) = some (.Vptr bP Ptrofs.zero)
-  wsP : Mem.load .Mint64 m WS (zOfInt 0) = some (.Vptr bS Ptrofs.zero)
-  bkP : Mem.load .Mint64 m BK (zOfInt 0) = some (.Vptr bB Ptrofs.zero)
-  bit : BitTable m BIT
+  wpP : PTree.get id.wp le = some (.Vptr bP Ptrofs.zero)
+  wsP : PTree.get id.ws le = some (.Vptr bS Ptrofs.zero)
+  bkP : PTree.get id.bk le = some (.Vptr bB Ptrofs.zero)
   dPS : bP ≠ bS
   dPB : bP ≠ bB
   dSB : bS ≠ bB
-  owned : ∀ z, z = bP ∨ z = bS ∨ z = bB → z ≠ bg ∧ z ≠ bl ∧ z ≠ bp ∧ z ≠ WP ∧ z ≠ WS ∧ z ≠ BK ∧
-    z ≠ BIT
+  owned : ∀ z, z = bP ∨ z = bS ∨ z = bB → z ≠ bg ∧ z ≠ bl ∧ z ≠ bp
   n0 : 0 < n
   nlt : n < 1073741824
   M1 : 0 < M
@@ -73,9 +70,10 @@ variable {n : Nat} {m : mem} {le : temp_env} {bg : block} {gofs : ptrofs}
   {lab : Array Nat} {bp : block} {pofs : ptrofs} {ptn : Array Nat} {level M : Nat}
   {bP bS bB : block}
 
-/-- The temporaries `bestcell` reads but never sets. -/
+/-- The temporaries `bestcell_core` reads but never sets after its loads. -/
 abbrev Args (x : Common.AST.ident) : Prop :=
-  x = id.g ∨ x = id.lab ∨ x = id.ptn ∨ x = id.level ∨ x = id.m ∨ x = id.n
+  x = id.g ∨ x = id.lab ∨ x = id.ptn ∨ x = id.level ∨ x = id.m ∨ x = id.n ∨ x = id.wp ∨
+    x = id.ws ∨ x = id.bk
 
 theorem Frame.temps (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {le' : temp_env} (hle : ∀ x, Args x → PTree.get x le' = PTree.get x le) :
@@ -86,7 +84,10 @@ theorem Frame.temps (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn lev
     hptn := by rw [hle _ (.inr (.inr (.inl rfl)))]; exact h.hptn
     hlev := by rw [hle _ (.inr (.inr (.inr (.inl rfl))))]; exact h.hlev
     hm := by rw [hle _ (.inr (.inr (.inr (.inr (.inl rfl)))))]; exact h.hm
-    hn := by rw [hle _ (.inr (.inr (.inr (.inr (.inr rfl)))))]; exact h.hn }
+    hn := by rw [hle _ (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))]; exact h.hn
+    wpP := by rw [hle _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))]; exact h.wpP
+    wsP := by rw [hle _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))]; exact h.wsP
+    bkP := by rw [hle _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl))))))))]; exact h.bkP }
 
 /-- Only the three arrays changed, each keeping its header. -/
 def Mod (m m' : mem) (bP bS bB : block) : Prop :=
@@ -107,19 +108,11 @@ theorem Frame.unch (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn leve
     fun z hz hc => hz z hc rfl
   have nG := nb bg fun y hy => (own y hy).1
   have nL := nb bl fun y hy => (own y hy).2.1
-  have nP := nb bp fun y hy => (own y hy).2.2.1
-  have nWP := nb WP fun y hy => (own y hy).2.2.2.1
-  have nWS := nb WS fun y hy => (own y hy).2.2.2.2.1
-  have nBK := nb BK fun y hy => (own y hy).2.2.2.2.2.1
-  have nBit := nb BIT fun y hy => (own y hy).2.2.2.2.2.2
+  have nP := nb bp fun y hy => (own y hy).2.2
   exact { h with
     graph := ⟨h.graph.arr.unch hu nG, h.graph.rep⟩
     larr := h.larr.unch hu nL
-    parr := h.parr.unch hu nP
-    wpP := by rw [hu.load _ _ _ nWP]; exact h.wpP
-    wsP := by rw [hu.load _ _ _ nWS]; exact h.wsP
-    bkP := by rw [hu.load _ _ _ nBK]; exact h.bkP
-    bit := h.bit.unch hu nBit }
+    parr := h.parr.unch hu nP }
 
 theorem Frame.modP (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {m' : mem} (hu : Unch m m' (· = bP)) (hk : Keep m m' bP) : Mod m m' bP bS bB :=
@@ -134,6 +127,40 @@ theorem Frame.modB (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn leve
   ⟨hu.mono fun _ hz => .inr (.inr hz), Keep.unch hu h.dPB, Keep.unch hu h.dSB, hk⟩
 
 /-! ## Reading -/
+
+/-- `p[a]` for an `int *` temporary `p` pointing at the start of an array. -/
+theorem eval_tat {e : env} {le : temp_env} {m : mem} {p : Common.AST.ident} {b : block}
+    {vals : Nat → val} {n : Nat} (hp : PTree.get p le = some (.Vptr b Ptrofs.zero))
+    (harr : ArrayAt m .Mint32 b 0 vals n) (hn : n < 2147483648)
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint) :
+    Exec.evalExpr ge e le m (tat p a) = some (vals c) := by
+  simp only [Exec.evalExpr, hp, ha, hty]
+  simp only [typeof, cop, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv]
+  rw [Alloc.addr_int c (by omega)]
+  exact harr.load c hc
+
+/-- `p[a] = rhs;` for an `int *` temporary `p` pointing at the start of an array. -/
+theorem wp_tstore {xi : ExternalCalls} {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem}
+    {p : Common.AST.ident} {b : block} {vals : Nat → val} {n : Nat}
+    (hp : PTree.get p le = some (.Vptr b Ptrofs.zero))
+    (harr : ArrayAt m .Mint32 b 0 vals n) (hn : n < 2147483648)
+    (a : expr) (c : Nat) (hc : c < n)
+    (ha : Exec.evalExpr ge e le m a = some (.Vint (ir c))) (hty : typeof a = tint)
+    (rhs : expr) (x : Int) (hrhs : Exec.evalExpr ge e le m rhs = some (.Vint (ir x)))
+    (hrty : typeof rhs = tint)
+    (hQ : ∀ m', ArrayAt m' .Mint32 b 0 (upd vals c (.Vint (ir x))) n → Unch m m' (· = b) →
+      Keep m m' b → Q.normal E0 e le m') :
+    Wp xi ge f (.Sassign (tat p a) rhs) Q e le m := by
+  obtain ⟨m', hst, harr', -⟩ := store_array harr hc (.Vint (ir x)) rfl
+  apply wp_assign_eval
+  simp only [Exec.evalLvalue, Exec.evalExpr, hp, ha, hty, hrhs, hrty]
+  simp only [typeof, cop, Exec.assignLoc, Cfrontend.Ctypes.access_mode, Mem.storev]
+  show match Mem.store .Mint32 m b (Ptrofs.unsigned _) _ with
+    | some m' => Q.normal E0 e le m' | none => False
+  rw [Alloc.addr_int c (by omega), hst]
+  exact hQ m' harr' (Unch.store hst rfl) (Keep.store hst (by
+    simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl]; omega))
 
 theorem eval_lab (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     (a : expr) (c : Nat) (hc : c < n)
@@ -162,8 +189,8 @@ theorem eval_ptnGt (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn leve
 theorem eval_wp (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {wv : Nat → val} (hw : ArrayAt m .Mint32 bP 0 wv n) (a : expr) (c : Nat) (hc : c < n)
     (ha : Exec.evalExpr ge empty_env le m a = some (.Vint (ir c))) (hty : typeof a = tint) :
-    Exec.evalExpr ge empty_env le m (gat id.wp a) = some (wv c) :=
-  Alloc.eval_gat rfl find_naugraphWorkperm h.wpP hw (by have := h.nlt; omega) a c hc ha hty
+    Exec.evalExpr ge empty_env le m (wat a) = some (wv c) :=
+  eval_tat h.wpP hw (by have := h.nlt; omega) a c hc ha hty
 
 /-- `workperm[nnt + x]`, with the representatives stored above the starts. -/
 theorem eval_rep (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
@@ -182,8 +209,8 @@ theorem eval_rep (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level 
 theorem eval_bk (h : Frame m le bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB)
     {bv : Nat → val} (hb : ArrayAt m .Mint32 bB 0 bv (n + 2)) (a : expr) (c : Nat) (hc : c < n + 2)
     (ha : Exec.evalExpr ge empty_env le m a = some (.Vint (ir c))) (hty : typeof a = tint) :
-    Exec.evalExpr ge empty_env le m (gat id.bk a) = some (bv c) :=
-  Alloc.eval_gat rfl find_naugraphBucket h.bkP hb (by have := h.nlt; omega) a c hc ha hty
+    Exec.evalExpr ge empty_env le m (bat a) = some (bv c) :=
+  eval_tat h.bkP hb (by have := h.nlt; omega) a c hc ha hty
 
 end
 

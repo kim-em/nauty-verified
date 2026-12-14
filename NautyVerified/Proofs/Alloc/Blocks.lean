@@ -16,12 +16,12 @@ open NautyVerified.Source NautyVerified.Proofs
 
 namespace Block
 def malloc : Common.Values.block := PArith.BinPos.Pos.of_nat 250
-def free : Common.Values.block := PArith.BinPos.Pos.of_nat 227
-def zalloc : Common.Values.block := PArith.BinPos.Pos.of_nat 135
+def free : Common.Values.block := PArith.BinPos.Pos.of_nat 229
+def zalloc : Common.Values.block := PArith.BinPos.Pos.of_nat 136
 /-- nautil.c's `static int *workperm`. -/
-def nautilWorkperm : Common.Values.block := PArith.BinPos.Pos.of_nat 29
+def nautilWorkperm : Common.Values.block := PArith.BinPos.Pos.of_nat 30
 /-- nautil.c's `static size_t workperm_sz`. -/
-def nautilWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 205
+def nautilWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 206
 /-- naugraph.c's `static int *workperm`. -/
 def naugraphWorkperm : Common.Values.block := PArith.BinPos.Pos.of_nat 1
 /-- naugraph.c's `static size_t workperm_sz`. -/
@@ -29,14 +29,14 @@ def naugraphWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 181
 /-- naugraph.c's `static set *workset`. -/
 def naugraphWorkset : Common.Values.block := PArith.BinPos.Pos.of_nat 253
 /-- naugraph.c's `static size_t workset_sz`. -/
-def naugraphWorksetSz : Common.Values.block := PArith.BinPos.Pos.of_nat 323
+def naugraphWorksetSz : Common.Values.block := PArith.BinPos.Pos.of_nat 324
 /-- `permset`'s block. -/
-def permset : Common.Values.block := PArith.BinPos.Pos.of_nat 310
+def permset : Common.Values.block := PArith.BinPos.Pos.of_nat 311
 /-- naugraph.c's static `bit[64]`. -/
-def naugraphBit : Common.Values.block := PArith.BinPos.Pos.of_nat 304
-/-- naugraph.c's `static union nv_args nv_arg`: its members `nv_cells_arg` and `nv_triv_arg`
-are `refine_cells`'s and `refine_trivial`'s arguments. -/
-def nvCellsArg : Common.Values.block := PArith.BinPos.Pos.of_nat 238
+def naugraphBit : Common.Values.block := PArith.BinPos.Pos.of_nat 305
+/-- naugraph.c's `static union nv_args nv_arg`: its members `nv_cells_arg`, `nv_triv_arg` and
+`nv_bc_arg` are `refine_cells`'s, `refine_trivial`'s and `bestcell_core`'s arguments. -/
+def nvCellsArg : Common.Values.block := PArith.BinPos.Pos.of_nat 309
 end Block
 
 kernel_rfl find_malloc : Genv.find_symbol ge.genv_genv dense.id.malloc = some Block.malloc
@@ -77,15 +77,15 @@ namespace Block
 /-- naugraph.c's `static int *bucket`. -/
 def naugraphBucket : Common.Values.block := PArith.BinPos.Pos.of_nat 254
 /-- naugraph.c's `static size_t bucket_sz`. -/
-def naugraphBucketSz : Common.Values.block := PArith.BinPos.Pos.of_nat 217
+def naugraphBucketSz : Common.Values.block := PArith.BinPos.Pos.of_nat 219
 /-- naugraph.c's `static set *dnwork`. -/
-def naugraphDnwork : Common.Values.block := PArith.BinPos.Pos.of_nat 286
+def naugraphDnwork : Common.Values.block := PArith.BinPos.Pos.of_nat 287
 /-- naugraph.c's `static size_t dnwork_sz`. -/
-def naugraphDnworkSz : Common.Values.block := PArith.BinPos.Pos.of_nat 199
+def naugraphDnworkSz : Common.Values.block := PArith.BinPos.Pos.of_nat 200
 /-- naugraph.c's static `bytecount[256]`. -/
-def naugraphBytecount : Common.Values.block := PArith.BinPos.Pos.of_nat 216
+def naugraphBytecount : Common.Values.block := PArith.BinPos.Pos.of_nat 218
 /-- nauty.c's static `bit[64]`. -/
-def nautyBit : Common.Values.block := PArith.BinPos.Pos.of_nat 297
+def nautyBit : Common.Values.block := PArith.BinPos.Pos.of_nat 298
 /-- dense_main.c's static `bit[64]`. -/
 def denseMainBit : Common.Values.block := PArith.BinPos.Pos.of_nat 89
 /-- nauty.c's `canonlab` (DYNALLSTAT pointer). -/
@@ -97,25 +97,25 @@ def nautyDefltwork : Common.Values.block := PArith.BinPos.Pos.of_nat 14
 /-- nauty.c's `defltwork_sz` (static size_t). -/
 def nautyDefltworkSz : Common.Values.block := PArith.BinPos.Pos.of_nat 101
 /-- nauty.c's `active` (DYNALLSTAT pointer). -/
-def nautyActive : Common.Values.block := PArith.BinPos.Pos.of_nat 17
+def nautyActive : Common.Values.block := PArith.BinPos.Pos.of_nat 18
 /-- nauty.c's `active_sz` (static size_t). -/
 def nautyActiveSz : Common.Values.block := PArith.BinPos.Pos.of_nat 107
 /-- nauty.c's `canoncode` (DYNALLSTAT pointer). -/
-def nautyCanoncode : Common.Values.block := PArith.BinPos.Pos.of_nat 26
+def nautyCanoncode : Common.Values.block := PArith.BinPos.Pos.of_nat 27
 /-- nauty.c's `canoncode_sz` (static size_t). -/
 def nautyCanoncodeSz : Common.Values.block := PArith.BinPos.Pos.of_nat 118
 /-- nauty.c's `fixedpts` (DYNALLSTAT pointer). -/
-def nautyFixedpts : Common.Values.block := PArith.BinPos.Pos.of_nat 33
+def nautyFixedpts : Common.Values.block := PArith.BinPos.Pos.of_nat 34
 /-- nauty.c's `fixedpts_sz` (static size_t). -/
 def nautyFixedptsSz : Common.Values.block := PArith.BinPos.Pos.of_nat 124
 /-- nauty.c's `firstcode` (DYNALLSTAT pointer). -/
-def nautyFirstcode : Common.Values.block := PArith.BinPos.Pos.of_nat 47
+def nautyFirstcode : Common.Values.block := PArith.BinPos.Pos.of_nat 48
 /-- nauty.c's `firstcode_sz` (static size_t). -/
-def nautyFirstcodeSz : Common.Values.block := PArith.BinPos.Pos.of_nat 140
+def nautyFirstcodeSz : Common.Values.block := PArith.BinPos.Pos.of_nat 141
 /-- nauty.c's `workperm` (DYNALLSTAT pointer). -/
-def nautyWorkperm : Common.Values.block := PArith.BinPos.Pos.of_nat 54
+def nautyWorkperm : Common.Values.block := PArith.BinPos.Pos.of_nat 55
 /-- nauty.c's `workperm_sz` (static size_t). -/
-def nautyWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 145
+def nautyWorkpermSz : Common.Values.block := PArith.BinPos.Pos.of_nat 146
 /-- nauty.c's `firsttc` (DYNALLSTAT pointer). -/
 def nautyFirsttc : Common.Values.block := PArith.BinPos.Pos.of_nat 73
 /-- nauty.c's `firsttc_sz` (static size_t). -/

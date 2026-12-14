@@ -73,6 +73,7 @@ theorem triv_bridge (p : Placement) {rs m tr rs' m'}
   change (if trivName = leafName ∧ trivSignature = leafSignature then FrameExternal
     else if trivName = cellsName ∧ trivSignature = cellsSignature then Footprint.Sem RefineCells.spec
     else if trivName = trivName ∧ trivSignature = trivSignature then Footprint.Sem RefineTrivial.spec
+    else if trivName = bcName ∧ trivSignature = bcSignature then Footprint.Sem BestcellCore.spec
     else Statement.extSem trivName trivSignature) se vs m t v m' at h
   have ne : ¬ (trivName = leafName ∧ trivSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

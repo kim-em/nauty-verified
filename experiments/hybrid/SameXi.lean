@@ -15,10 +15,11 @@ instantiates it for the stock I/O models. With `SameState.step`, a Clight run
 then transfers between such memories.
 
 `recorded_dense`: the only recorded functions a dense run can call are
-`refine_cells`, whose certificate is `RefineCells.Cert`, and `refine_trivial`,
-whose certificate is `RefineTrivial.Cert`. The registry's other entry,
+`refine_cells`, whose certificate is `RefineCells.Cert`, `refine_trivial`,
+whose certificate is `RefineTrivial.Cert`, and `bestcell_core`, whose certificate
+is `BestcellCore.Cert`. The registry's other entry,
 `refine_sg_pure`, is not defined in the dense program, and `Found` keeps every
-pending call to a defined function. `triv_recorded`: `refine_trivial` is recorded.
+pending call to a defined function. `triv_recorded`, `bestcell_recorded`: `refine_trivial` and `bestcell_core` are recorded.
 -/
 
 namespace NautyVerified.Hybrid
@@ -192,8 +193,9 @@ theorem sg_not_dense {id}
   exact List.not_mem_nil h
 
 /-- A recorded call in a dense run is of `refine_cells`, with `RefineCells.Cert` as
-    its certificate, or of `refine_trivial`, with `RefineTrivial.Cert`: the other
-    recorded function, `refine_sg_pure`, is not defined in the dense program. -/
+    its certificate, of `refine_trivial`, with `RefineTrivial.Cert`, or of
+    `bestcell_core`, with `BestcellCore.Cert`: the other recorded function,
+    `refine_sg_pure`, is not defined in the dense program. -/
 theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedFunctions)
     {args k m} (found : Found Source.dense.locals (.Callstate (.Internal R.fn) args k m)) :
     (R.fn = Source.dense.fn.refine_cells ∧
@@ -201,15 +203,24 @@ theorem recorded_dense {R : Logic.RecordedFunction} (mem : R ∈ Logic.recordedF
         RefineCells.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
     (R.fn = Source.dense.fn.refine_trivial ∧
       ∀ ge args m v m', R.cert ge args m v m' →
-        RefineTrivial.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') := by
+        RefineTrivial.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') ∨
+    (R.fn = Source.dense.fn.bestcell_core ∧
+      ∀ ge args m v m', R.cert ge args m v m' →
+        BestcellCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m') := by
   delta Logic.recordedFunctions at mem
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-  rcases mem with rfl | rfl | rfl <;>
+  rcases mem with rfl | rfl | rfl | rfl <;>
     first
       | exact .inl ⟨rfl, fun _ _ _ _ _ h => h⟩
-      | exact .inr ⟨rfl, fun _ _ _ _ _ h => h⟩
+      | exact .inr (.inl ⟨rfl, fun _ _ _ _ _ h => h⟩)
+      | exact .inr (.inr ⟨rfl, fun _ _ _ _ _ h => h⟩)
       | (obtain ⟨id, d⟩ := found _ _ _ _ rfl
          exact (sg_not_dense d).elim)
+
+/-- `bestcell_core` is a recorded function. -/
+theorem bestcell_recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.bestcell_core := by
+  delta Logic.recordedFunctions
+  simp
 
 /-- `refine_trivial` is a recorded function. -/
 theorem triv_recorded : ∃ R ∈ Logic.recordedFunctions, R.fn = Source.dense.fn.refine_trivial := by
