@@ -20,6 +20,7 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   - Work: G generator, A LayoutOpen lemmas (parallel), R refine_sg re-point after G (Prog trap literal, Addr sgA own layout, Base.xfer via sparse_shadow), then NT slice agents (cut NtCntF/NtCntL at index 509; exit L40b25b = sgA 510). Risks to measure: kernel time of the 13.3 KB region decode and of labelsAgree on refine_sg.
 - Coordinator: route M approved as designed; NT A2 (not A4); L0 shape change OK if Final/Statement, Decode.lean, check_trust unchanged; each report must confirm check_trust's sha lines match and list generated files whose shape changed.
 - Agents running (design brief for them `l8/rm-design.txt`): WR5 (it5 leaf, wt-s5, `l8/wr5-lean`); G (3a generator, t3/g + t3/g2 for the NT L0, wt-g, `l8/g-lean`); LA (3b shadow/step lemmas, t3/la, wt-la, `l8/la-lean`); NS (NT A2 slice body proof `Sp/Fn/T3NtCount/`, t3/ns, wt-ns, `l8/ns-lean` = built 3a6f8182 project). Still to do after G: agent R (refine_sg re-point) and the glue.
+- **NS done**: t3/ns ac6b625a, `Sp/Fn/T3NtCount/` 2181 lines (Prog `ntProg` = 70 directives, trap at 45 for the exit jmp; `nt_body` [WellFormedLayout ntProg], OH(q) at addrOf 0 -> addrOf 45 with OX; `nt_body_own` under ntLayout 0x40dd80 -> 0x40de03; standard axioms). Glue needed: ot_step's taken branch via jg 509 into 0x40dd80 in OH(q+1) (oh_loop's kT first branch; hcell/hce from split_cell, CInv from cinv_next), lift nt_body_own by the shadow lemma, step jmp 0x40de03 -> 0x40b25b (refine_sg 510) with OX.
 
 ## 000. Seventh lead (2026-12-14)
 
