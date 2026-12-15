@@ -2,6 +2,7 @@ import Track4.Fn.Isautom
 import Track4.Fn.Testcanlab
 import Track4.Fn.Updatecan
 import Track4.Fn.Cheapautom
+import Track4.Fn.T3Cheapautom.Spec
 import Track4.Lib.Refine
 import Track4.Lib.Target
 
@@ -158,7 +159,8 @@ theorem entry_updatecan : denseUpdatecan = Int64.ofInt updatecanA := by
   rw [denseUpdatecan, ← chunk047_addrOf' 0 (by decide)]
   letI := chunk047_layout; decide
 
-theorem entry_cheapautom : denseCheapautom = Int64.ofInt cheapautomA := by
+/-- gcc's `cheapautom` is at `oldCheapautomA`, the fallback of `t3_cheapautom` (the slot's value). -/
+theorem entry_cheapautom : denseCheapautom = Int64.ofInt oldCheapautomA := by
   rw [denseCheapautom, ← chunk050_addrOf' 0 (by decide)]
   letI := chunk050_layout; decide
 
@@ -199,8 +201,7 @@ theorem denseDispatch {UA : Prop} {dR dR1 : Nat}
     exact dense_updatecan_spec rows g gw canong c lab pl samerows M dnSz dn R ra
   refine := hrefine
   refine1 := hrefine1
-  cheapautom ptn level n p R ra := by
-    rw [← entry_cheapautom]; exact dense_cheapautom_spec ptn level n p R ra
+  cheapautom ptn level n p R ra := Track3.Cheapautom.t3_cheapautom_spec ptn level n p R ra
   targetcell := htarget
   userautom := hua
 

@@ -29,7 +29,7 @@ set_option maxRecDepth 100000 in
 theorem w208_seg (s : MachineData) (X : Mem 64 → Prop)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 210 + 181 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 210 + 38069 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rdi.toBitVec = BitVec.ofInt 64 4 ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
@@ -56,7 +56,7 @@ set_option maxRecDepth 100000 in
 theorem w221_seg (s : MachineData) (X : Mem 64 → Prop)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 223 + 133 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 223 + 38021 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rdi.toBitVec = BitVec.ofInt 64 5 ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
@@ -86,7 +86,7 @@ theorem w202_seg (s : MachineData) (a n i : Nat) (vs : Nat → Int) (X : Mem 64 
     (hm : s.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆
       (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 206 + 196 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 206 + 38084 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rdi.toBitVec = BitVec.ofInt 64 (i32 (vs i)) ∧
         st.data.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧
@@ -175,7 +175,7 @@ theorem w215_seg (s : MachineData) (a n i : Nat) (vs : Nat → Int) (X : Mem 64 
     (hm : s.dmem =⋆ CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆
       (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 219 + 148 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 219 + 38036 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rdi.toBitVec = BitVec.ofInt 64 (i64 (vs i)) ∧
         st.data.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 8 * (i + 1)) ∧

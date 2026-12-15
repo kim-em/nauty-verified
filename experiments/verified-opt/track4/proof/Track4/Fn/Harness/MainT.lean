@@ -66,11 +66,11 @@ theorem out_lab (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 194)
-    (target := chunk000.toExecutable.addrOf 194 + 244) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 194 + 38132) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w194]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w194 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
@@ -125,11 +125,11 @@ theorem out_orb (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 206)
-    (target := chunk000.toExecutable.addrOf 206 + 196) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 206 + 38084) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w206]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w206 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
@@ -184,11 +184,11 @@ theorem out_cg (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → P
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i64_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 219)
-    (target := chunk000.toExecutable.addrOf 219 + 148) (i64 (vs i))
+    (target := chunk000.toExecutable.addrOf 219 + 38036) (i64 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i64 (vs j)))
     (CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 8 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w219]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w219 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
