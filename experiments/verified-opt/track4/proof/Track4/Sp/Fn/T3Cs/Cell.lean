@@ -33,6 +33,10 @@ open Track4.Sp.Fn.RefineSg
 set_option maxRecDepth 100000
 set_option linter.unusedSimpArgs false
 
+/-- Close a `BitVec 64` equation of sums of literals and `ofNat`s by `toNat` arithmetic. -/
+macro "bvn" : tactic => `(tactic| first | rfl |
+  (apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
+
 section
 variable [WellFormedLayout csProg]
 
@@ -105,10 +109,10 @@ theorem sl0 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     sym =>
     kstep 0
     tactic =>
-    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
       hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hH.k.rdi⟩,
       ?_, by omega, hH.w1, hH.ix, hH.ssz⟩, rfl, hi, hgt⟩⟩)
-    cnorm [hrdx] <;> first | rfl | (congr 1; omega)
+    cnorm [hrdx] <;> bvn
   · simp only [hcnd, hgt, decide_false, Bool.false_eq_true, ↓reduceIte]
     have hle : ptn[i + 0]! ≤ P.level := by omega
     have hl1 : lab[i + 0]! < P.c1 := by have := hF.c1; omega
@@ -134,7 +138,7 @@ theorem sl0 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     rw [hdi] at hm1
     have hw1 := w1_step hH.w1 hH.ssz hli P.n
     have hix := ix_single hH.ix hi hR.ptnSize hle
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hrdx, by omega,
       by rw [show i + (0 + 1) = i + 0 + 1 by omega]; exact hw1,
@@ -209,10 +213,10 @@ theorem sl1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     sym =>
     kstep 1
     tactic =>
-    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
       hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hH.k.rdi⟩,
       ?_, by omega, hH.w1, hH.ix, hH.ssz⟩, rfl, hi, hgt⟩⟩)
-    cnorm [hrdx] <;> first | rfl | (congr 1; omega)
+    cnorm [hrdx] <;> bvn
   · simp only [hcnd, hgt, decide_false, Bool.false_eq_true, ↓reduceIte]
     have hle : ptn[i + 1]! ≤ P.level := by omega
     have hl1 : lab[i + 1]! < P.c1 := by have := hF.c1; omega
@@ -238,7 +242,7 @@ theorem sl1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     rw [hdi] at hm1
     have hw1 := w1_step hH.w1 hH.ssz hli P.n
     have hix := ix_single hH.ix hi hR.ptnSize hle
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hrdx, by omega,
       by rw [show i + (1 + 1) = i + 1 + 1 by omega]; exact hw1,
@@ -313,10 +317,10 @@ theorem sl2 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     sym =>
     kstep 2
     tactic =>
-    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
       hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hH.k.rdi⟩,
       ?_, by omega, hH.w1, hH.ix, hH.ssz⟩, rfl, hi, hgt⟩⟩)
-    cnorm [hrdx] <;> first | rfl | (congr 1; omega)
+    cnorm [hrdx] <;> bvn
   · simp only [hcnd, hgt, decide_false, Bool.false_eq_true, ↓reduceIte]
     have hle : ptn[i + 2]! ≤ P.level := by omega
     have hl1 : lab[i + 2]! < P.c1 := by have := hF.c1; omega
@@ -342,7 +346,7 @@ theorem sl2 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     rw [hdi] at hm1
     have hw1 := w1_step hH.w1 hH.ssz hli P.n
     have hix := ix_single hH.ix hi hR.ptnSize hle
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hrdx, by omega,
       by rw [show i + (2 + 1) = i + 2 + 1 by omega]; exact hw1,
@@ -417,10 +421,10 @@ theorem sl3 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     sym =>
     kstep 3
     tactic =>
-    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
       hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hH.k.rdi⟩,
       ?_, by omega, hH.w1, hH.ix, hH.ssz⟩, rfl, hi, hgt⟩⟩)
-    cnorm [hrdx] <;> first | rfl | (congr 1; omega)
+    cnorm [hrdx] <;> bvn
   · simp only [hcnd, hgt, decide_false, Bool.false_eq_true, ↓reduceIte]
     have hle : ptn[i + 3]! ≤ P.level := by omega
     have hl1 : lab[i + 3]! < P.c1 := by have := hF.c1; omega
@@ -446,7 +450,7 @@ theorem sl3 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     rw [hdi] at hm1
     have hw1 := w1_step hH.w1 hH.ssz hli P.n
     have hix := ix_single hH.ix hi hR.ptnSize hle
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hrdx, by omega,
       by rw [show i + (3 + 1) = i + 3 + 1 by omega]; exact hw1,
@@ -472,6 +476,7 @@ theorem pl0 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hn1 := hF.nm.nlt
   have hlev := hF.levlt
   have hp4 := hH.p4
+  have hip := hH.ip
   have hj : p + 1 < P.n := by omega
   have hlj := hR.labSmall _ hj
   have hpj := hR.ptnSmall _ hj
@@ -512,8 +517,8 @@ theorem pl0 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (i : Int) := by
     show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
     rw [BitVec.ofNat_toNat, hH.rdx]
-    rw [show BitVec.ofNat 32 (BitVec.ofNat 64 i).toNat = BitVec.ofNat 32 i by
-      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+    rw [show BitVec.setWidth 32 (BitVec.ofNat 64 i) = BitVec.ofNat 32 i by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
     rw [toInt_ofNat32 (by omega)]
   rw [hdi] at hm1
   have hsz : (cellFold lab starts i (p + 0 + 1 - i)).size = P.n := by
@@ -561,13 +566,14 @@ theorem pl0 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     refine .done _ (Or.inl ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, ?_, by omega, by omega,
-      by rw [hcf]; exact hw1, hix, by rw [cellFold_size, hH.ssz]⟩⟩)
-    cnorm [hrcx] <;> first | rfl | (congr 1; omega)
+      by first | exact hw1 | (rw [hcf]; exact hw1), hix, by rw [cellFold_size, hH.ssz]⟩⟩)
+    cnorm [hrcx] <;> first | rfl |
+      (apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   · simp only [hcnd, hle, decide_false, Bool.false_eq_true, ↓reduceIte]
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hH.rdx, hrcx, hH.ip,
-      hp4, fun x h1 h2 => ?_, by rw [hcf]; exact hw1,
+      hp4, fun x h1 h2 => ?_, by first | exact hw1 | (rw [hcf]; exact hw1),
       hH.ix, hH.ssz⟩⟩)
     rcases Nat.lt_or_ge x (p + 1) with h | h
     · exact hH.hlt x h1 (by omega)
@@ -593,6 +599,7 @@ theorem pl1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hn1 := hF.nm.nlt
   have hlev := hF.levlt
   have hp4 := hH.p4
+  have hip := hH.ip
   have hj : p + 2 < P.n := by omega
   have hlj := hR.labSmall _ hj
   have hpj := hR.ptnSmall _ hj
@@ -633,8 +640,8 @@ theorem pl1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (i : Int) := by
     show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
     rw [BitVec.ofNat_toNat, hH.rdx]
-    rw [show BitVec.ofNat 32 (BitVec.ofNat 64 i).toNat = BitVec.ofNat 32 i by
-      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+    rw [show BitVec.setWidth 32 (BitVec.ofNat 64 i) = BitVec.ofNat 32 i by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
     rw [toInt_ofNat32 (by omega)]
   rw [hdi] at hm1
   have hsz : (cellFold lab starts i (p + 1 + 1 - i)).size = P.n := by
@@ -682,13 +689,14 @@ theorem pl1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     refine .done _ (Or.inl ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, ?_, by omega, by omega,
-      by rw [hcf]; exact hw1, hix, by rw [cellFold_size, hH.ssz]⟩⟩)
-    cnorm [hrcx] <;> first | rfl | (congr 1; omega)
+      by first | exact hw1 | (rw [hcf]; exact hw1), hix, by rw [cellFold_size, hH.ssz]⟩⟩)
+    cnorm [hrcx] <;> first | rfl |
+      (apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   · simp only [hcnd, hle, decide_false, Bool.false_eq_true, ↓reduceIte]
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hH.rdx, hrcx, hH.ip,
-      hp4, fun x h1 h2 => ?_, by rw [hcf]; exact hw1,
+      hp4, fun x h1 h2 => ?_, by first | exact hw1 | (rw [hcf]; exact hw1),
       hH.ix, hH.ssz⟩⟩)
     rcases Nat.lt_or_ge x (p + 2) with h | h
     · exact hH.hlt x h1 (by omega)
@@ -714,6 +722,7 @@ theorem pl2 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hn1 := hF.nm.nlt
   have hlev := hF.levlt
   have hp4 := hH.p4
+  have hip := hH.ip
   have hj : p + 3 < P.n := by omega
   have hlj := hR.labSmall _ hj
   have hpj := hR.ptnSmall _ hj
@@ -754,8 +763,8 @@ theorem pl2 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (i : Int) := by
     show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
     rw [BitVec.ofNat_toNat, hH.rdx]
-    rw [show BitVec.ofNat 32 (BitVec.ofNat 64 i).toNat = BitVec.ofNat 32 i by
-      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+    rw [show BitVec.setWidth 32 (BitVec.ofNat 64 i) = BitVec.ofNat 32 i by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
     rw [toInt_ofNat32 (by omega)]
   rw [hdi] at hm1
   have hsz : (cellFold lab starts i (p + 2 + 1 - i)).size = P.n := by
@@ -803,13 +812,14 @@ theorem pl2 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     refine .done _ (Or.inl ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, ?_, by omega, by omega,
-      by rw [hcf]; exact hw1, hix, by rw [cellFold_size, hH.ssz]⟩⟩)
-    cnorm [hrcx] <;> first | rfl | (congr 1; omega)
+      by first | exact hw1 | (rw [hcf]; exact hw1), hix, by rw [cellFold_size, hH.ssz]⟩⟩)
+    cnorm [hrcx] <;> first | rfl |
+      (apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   · simp only [hcnd, hle, decide_false, Bool.false_eq_true, ↓reduceIte]
-    exact .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
+    refine .done _ (Or.inr ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
       by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
       by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hH.rdx, hrcx, hH.ip,
-      hp4, fun x h1 h2 => ?_, by rw [hcf]; exact hw1,
+      hp4, fun x h1 h2 => ?_, by first | exact hw1 | (rw [hcf]; exact hw1),
       hH.ix, hH.ssz⟩⟩)
     rcases Nat.lt_or_ge x (p + 3) with h | h
     · exact hH.hlt x h1 (by omega)
@@ -832,6 +842,7 @@ theorem sl_tail (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet 
   have hrdx := hH.rdx
   have hrdi := hH.k.rdi
   have hle := hH.le
+  have hi64 : (BitVec.ofNat 64 i).toNat = i := by simp only [BitVec.toNat_ofNat]; omega
   sym =>
   kstep 3
   tactic =>
@@ -839,9 +850,10 @@ theorem sl_tail (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet 
   simp only at hsf ⊢
   have hcnd : ((sf.sf != sf.of) || sf.zf) = decide (i + 4 + 4 ≤ P.n) := by
     rw [← hsf]
-    cnorm [hrdx, hrdi]
+    cnorm [hrdx, hrdi, hi64]
     rw [cond_le64, toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)]
-    simp only [Int.ofNat_le]
+    simp only [Int.ofNat_le, decide_eq_decide]
+    all_goals omega
   have hB : ∀ (s' : MachineData), s'.regs.rdx.toBitVec = BitVec.ofNat 64 (i + 4) →
       s'.regs.rdi = s.regs.rdi → s'.regs.r11 = s.regs.r11 → s'.regs.r14 = s.regs.r14 →
       s'.regs.r15 = s.regs.r15 → s'.regs.rsi = s.regs.rsi → s'.regs.r12 = s.regs.r12 →
@@ -857,7 +869,7 @@ theorem sl_tail (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet 
   tactic =>
   by_cases h8 : i + 4 + 4 ≤ P.n
   · simp only [hcnd, h8, decide_true, ↓reduceIte]
-    exact .done _ (Or.inl ⟨rfl, h8, hB _ (by cnorm [hrdx]) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩)
+    refine .done _ (Or.inl ⟨rfl, by first | exact h8 | trivial, hB _ (by cnorm [hrdx, hi64] <;> bvn) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩)
   · simp only [hcnd, h8, decide_false, Bool.false_eq_true, ↓reduceIte]
     sym =>
     kstep 1
@@ -866,19 +878,20 @@ theorem sl_tail (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet 
     simp only at hsf2 ⊢
     have hcnd2 : (sf2.sf == sf2.of) = decide (P.n ≤ i + 4) := by
       rw [← hsf2]
-      cnorm [hrdx, hrdi]
+      cnorm [hrdx, hrdi, hi64]
       rw [cond_ge64, toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)]
-      simp only [Int.ofNat_le]
+      simp only [Int.ofNat_le, decide_eq_decide]
+      all_goals omega
     sym =>
     kstep 1
     tactic =>
     by_cases hend : P.n ≤ i + 4
     · simp only [hcnd2, hend, decide_true, ↓reduceIte]
       have e : i + 4 = P.n := by omega
-      exact .done _ (Or.inr (Or.inr ⟨rfl, s175_of hC (e ▸ hH.w1) (e ▸ hH.ix)⟩))
+      refine .done _ (Or.inr (Or.inr ⟨rfl, s175_of (hC.of_eq rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) (e ▸ hH.w1) (e ▸ hH.ix)⟩))
     · simp only [hcnd2, hend, decide_false, Bool.false_eq_true, ↓reduceIte]
-      exact .done _ (Or.inr (Or.inl ⟨rfl, by omega,
-        hB _ (by cnorm [hrdx]) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩))
+      refine .done _ (Or.inr (Or.inl ⟨rfl, by first | omega | trivial,
+        hB _ (by cnorm [hrdx, hi64] <;> bvn) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩))
 
 set_option maxHeartbeats 4000000 in
 /-- 52-59 (`.Lcs_s1`): the scalar singleton step at `i < n`: `ptn[i] > level` to 69, else
@@ -903,6 +916,7 @@ theorem ss1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hpi := hR.ptnSmall i hi
   have hrdx := hH.rdx
   have hrdi := hH.k.rdi
+  have hi64 : (BitVec.ofNat 64 i).toNat = i := by simp only [BitVec.toNat_ofNat]; omega
   obtain ⟨F1, hF1⟩ := lab_load hm hi
   obtain ⟨F2, hF2⟩ := ptn_load hm hi
   sym =>
@@ -947,7 +961,7 @@ theorem ss1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   tactic =>
   by_cases hgt : P.level < ptn[i]!
   · simp only [hcnd, hgt, decide_true, ↓reduceIte]
-    exact .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hm⟩,
       hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩, hrdi⟩,
       hrdx, by omega, hH.w1, hH.ix, hH.ssz⟩, rfl, hi, hgt⟩⟩)
   · simp only [hcnd, hgt, decide_false, Bool.false_eq_true, ↓reduceIte]
@@ -982,21 +996,22 @@ theorem ss1 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     simp only at hsf2 ⊢
     have hcnd2 : (sf2.sf != sf2.of) = decide (i + 1 < P.n) := by
       rw [← hsf2]
-      cnorm [hrdx, hrdi]
+      cnorm [hrdx, hrdi, hi64]
       rw [cond_l64, toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)]
-      simp only [Int.ofNat_lt]
+      simp only [Int.ofNat_lt, decide_eq_decide]
+      all_goals omega
     sym =>
     kstep 1
     tactic =>
     by_cases hend : i + 1 < P.n
     · simp only [hcnd2, hend, decide_true, ↓reduceIte]
-      exact .done _ (Or.inr (Or.inl ⟨rfl, hend, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1,
+      refine .done _ (Or.inr (Or.inl ⟨rfl, by first | exact hend | trivial, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1,
         hab1⟩, by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi,
-        hC.rdi, by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdi⟩, by cnorm [hrdx],
+        hC.rdi, by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdi⟩, by cnorm [hrdx, hi64] <;> bvn,
         by omega, hw1, hix, by simp [hH.ssz]⟩⟩))
     · simp only [hcnd2, hend, decide_false, Bool.false_eq_true, ↓reduceIte]
       have e : i + 1 = P.n := by omega
-      exact .done _ (Or.inr (Or.inr ⟨rfl, _, s175_of ⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1,
+      refine .done _ (Or.inr (Or.inr ⟨rfl, _, s175_of ⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1,
         hab1⟩, by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi,
         hC.rdi, by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩ (e ▸ hw1) (e ▸ hix)⟩))
 
@@ -1037,8 +1052,8 @@ theorem snt (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (j : Int) := by
     show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
     rw [BitVec.ofNat_toNat, hrdx]
-    rw [show BitVec.ofNat 32 (BitVec.ofNat 64 j).toNat = BitVec.ofNat 32 j by
-      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+    rw [show BitVec.setWidth 32 (BitVec.ofNat 64 j) = BitVec.ofNat 32 j by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
     rw [toInt_ofNat32 (by omega)]
   rw [hdi] at hm1
   have hw1 := w1_step hH.b.w1 hH.b.ssz hlj j
@@ -1114,7 +1129,7 @@ theorem sph (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
       · exact h
       · have := hH.pi; rw [show i = p by omega] at this; omega
     have hix := ix_cell hH.ix hip' hpn hR.ptnSize hH.hlt hle
-    exact .done _ (Or.inl ⟨rfl, V, hH.k, by rw [hrcx]; rfl, by omega, by omega, hH.w1, hix,
+    refine .done _ (Or.inl ⟨rfl, V, ⟨hH.k.c.of_eq rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hH.k.rdi⟩, by rw [hrcx]; rfl, by omega, by omega, hH.w1, hix,
       by rw [cellFold_size, hH.ssz]⟩)
   · simp only [hcnd, hle, decide_false, Bool.false_eq_true, ↓reduceIte]
     have hgt : P.level < ptn[p]! := by omega
@@ -1173,8 +1188,8 @@ theorem sph (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
       have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (i : Int) := by
         show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
         rw [BitVec.ofNat_toNat, hH.rdx]
-        rw [show BitVec.ofNat 32 (BitVec.ofNat 64 i).toNat = BitVec.ofNat 32 i by
-          apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+        rw [show BitVec.setWidth 32 (BitVec.ofNat 64 i) = BitVec.ofNat 32 i by
+          apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
         rw [toInt_ofNat32 (by omega)]
       rw [hdi] at hm1
       have hsz : (cellFold lab starts i (p + 1 - i)).size = P.n := by
@@ -1186,13 +1201,13 @@ theorem sph (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
       tactic =>
       refine .done _ (Or.inr (Or.inl ⟨rfl, _, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hab1⟩,
         by exact hC.at_.fr, hm1⟩, by exact hC.sv.setw1 _, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdi⟩, hH.rdx, by cnorm [hrcx],
+        by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hrdi⟩, hH.rdx, by cnorm [hrcx] <;> bvn,
         by omega, hp1, hH.pi, fun x h1 h2 => ?_, hw1, hH.ix, hH.ssz⟩⟩))
       rcases Nat.lt_or_ge x p with h | h
       · exact hH.hlt x h1 h
       · rw [show x = p by omega]; exact hgt
     · simp only [hcnd2, h4, decide_false, Bool.false_eq_true, ↓reduceIte]
-      exact .done _ (Or.inr (Or.inr ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩,
+      refine .done _ (Or.inr (Or.inr ⟨rfl, V, ⟨⟨⟨⟨⟨hrsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩,
         hC.at_.fr, hm⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q,
         hC.r12⟩, hrdi⟩, hH.rdx, hrcx, hip, by omega, fun x h1 h2 => ?_, hH.w1, hH.ix, hH.ssz⟩⟩))
       rcases Nat.lt_or_ge x p with h | h
@@ -1210,6 +1225,7 @@ theorem pl3 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
           ∃ V', PH t P lab ptn active numcells V' q starts i (p + 4) m.data)
       ⟨s, csProg.toExecutable.addrOf 90⟩ := by
   have hC := hH.k.c
+  have hip0 := hH.ip
   have hm := hC.at_.mem
   have hrsp := hC.at_.mach.rsp
   have hab := hC.at_.mach.rom.2
@@ -1254,8 +1270,8 @@ theorem pl3 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   have hdi : (BitVec.ofNat 32 s.regs.rdx.toNat).toInt = (i : Int) := by
     show (BitVec.ofNat 32 s.regs.rdx.toBitVec.toNat).toInt = _
     rw [BitVec.ofNat_toNat, hH.rdx]
-    rw [show BitVec.ofNat 32 (BitVec.ofNat 64 i).toNat = BitVec.ofNat 32 i by
-      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega]
+    rw [show BitVec.setWidth 32 (BitVec.ofNat 64 i) = BitVec.ofNat 32 i by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega]
     rw [toInt_ofNat32 (by omega)]
   rw [hdi] at hm1
   have hsz : (cellFold lab starts i (p + 3 + 1 - i)).size = P.n := by
@@ -1270,7 +1286,19 @@ theorem pl3 (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     by exact hC.s08, by exact hC.s24, by exact hC.q, hC.r12⟩, hH.k.rdi⟩, hH.rdx, ?_, by have := hH.ip; omega,
     hj, hH.hlt i (Nat.le_refl _) (by have := hH.ip; omega), fun x h1 h2 => hH.hlt x h1 (by omega),
     hw1, hH.ix, hH.ssz⟩⟩
-  cnorm [hrcx]
+  cnorm [hrcx] <;> bvn
+
+set_option maxHeartbeats 4000000 in
+/-- 109 alone: `ecx = edi` (`rcx` is not constrained after it; the continuation takes any value,
+so the kernel never sees the `mov` value in the final state; see `ce_61`). -/
+theorem ce_109 {Q : MachineState → Prop} (s : MachineData)
+    (hK : ∀ c : UInt64, Eventually (step1 csProg.toExecutable) Q
+        ⟨{ s with regs := { s.regs with rcx := c } }, csProg.toExecutable.addrOf 110⟩) :
+    Eventually (step1 csProg.toExecutable) Q ⟨s, csProg.toExecutable.addrOf 109⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  exact hK _
 
 set_option maxHeartbeats 4000000 in
 /-- 105-110 (`.Lcs_pe`): `j < n` back to `.Lcs_top` (25), else `ecx = n`, `jmp 0x40ad0b`. -/
@@ -1303,19 +1331,15 @@ theorem spe (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   tactic =>
   by_cases hend : j < P.n
   · simp only [hcnd, hend, decide_true, ↓reduceIte]
-    exact .done _ (Or.inl ⟨rfl, hend, ⟨⟨⟨⟨⟨hC.at_.mach.rsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩,
+    refine .done _ (Or.inl ⟨rfl, by first | exact hend | trivial, ⟨⟨⟨⟨⟨hC.at_.mach.rsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩,
       hC.at_.fr, hC.at_.mem⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q,
-      hC.r12⟩, hrdi⟩, by cnorm [hrcx] <;> first | rfl | (congr 1; omega), by omega, hH.w1, hH.ix,
+      hC.r12⟩, hrdi⟩, by cnorm [hrcx] <;> bvn, by omega, hH.w1, hH.ix,
       hH.ssz⟩⟩)
   · simp only [hcnd, hend, decide_false, Bool.false_eq_true, ↓reduceIte]
     have e : j = P.n := by omega
+    refine ce_109 _ fun c => ?_
     sym =>
-    kstep 2
+    kstep 1
     tactic =>
-    exact .done _ (Or.inr ⟨Or.inr rfl, V, s175_of ⟨⟨⟨hC.at_.mach.rsp, hC.at_.mach.df,
-      hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr, hC.at_.mem⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi,
-      hC.s08, hC.s24, hC.q, hC.r12⟩ (e ▸ hH.w1) (e ▸ hH.ix)⟩)
-
-end
-
-end Track4.Sp.Fn.T3Cs
+    refine .done _ (Or.inr ⟨Or.inr rfl, V,
+      s175_of (hC.of_eq rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) (e ▸ hH.w1) (e ▸ hH.ix)⟩)
