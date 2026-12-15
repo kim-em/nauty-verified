@@ -1,5 +1,5 @@
-import NautyVerified.Proofs.IO.Write
-import NautyVerified.Source.Sparse
+import NautyVerified.Proofs.IO.WriteInts
+import NautyVerified.Program.IOBlocks
 
 /-!
 # The output functions in the dense and the sparse program
@@ -19,13 +19,13 @@ open NautyVerified.Proofs.IO.PutAux
 
 namespace OutBlock
 /-- `nv_syswrite`'s block in the dense program. -/
-def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 263
+def denseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 264
 /-- `nv_outbuf`'s block in the dense program. -/
 def denseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 192
 /-- `nv_syswrite`'s block in the sparse program. -/
-def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 239
+def sparseSw : Common.Values.block := PArith.BinPos.Pos.of_nat 240
 /-- `nv_outbuf`'s block in the sparse program. -/
-def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 335
+def sparseOb : Common.Values.block := PArith.BinPos.Pos.of_nat 336
 end OutBlock
 
 kernel_rfl dense_find_sw :
@@ -64,11 +64,7 @@ def OutEnv.sparse : OutEnv (globalenv sparse.locals) sparse.id.nv_syswrite spars
 
 theorem sparse_put_body :
     sparse.fn.nv_put.fn_body = putBody sparse.id.nv_syswrite sparse.id.nv_outbuf := by
-  unfold putBody putCore putFlush putSign putCount putNl putDigits; rfl
-
-theorem sparse_put_ints_body :
-    sparse.fn.nv_put_ints.fn_body = putIntsBody sparse.id.nv_syswrite sparse.id.nv_outbuf := by
-  unfold putIntsBody putIntsStep putCore putFlush putSign putCount putNl putDigits; rfl
+  unfold putBody putCore putFlush putSign putCount putCountT putNl putDigits; rfl
 
 theorem sparse_flush_body :
     sparse.fn.nv_flush.fn_body = flushBody sparse.id.nv_syswrite sparse.id.nv_outbuf := rfl
@@ -90,9 +86,12 @@ theorem dense_put_satisfies (P : List Nat) (x : Int) :
 theorem dense_put_ints_satisfies (P : List Nat) (b : Common.Values.block) (ofs : Lib.Integers.ptrofs)
     (xs : List Int) :
     Satisfies Statement.xi (globalenv dense.locals) (.Internal dense.fn.nv_put_ints)
-      (putIntsSpecB dense.id.nv_outbuf P b ofs xs) :=
-  put_ints_satisfies OutEnv.dense dense_put_ints_body rfl rfl rfl (disj_of (by decide +kernel))
-    (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel)) P b ofs xs
+      (putIntsSpecB dense.id.nv_outbuf Program.IOBlock.nvPis P b ofs xs) :=
+  put_ints_satisfies PutCore.denseIds (.inl rfl) OutEnv.dense
+    (dense.fn.nv_put_ints.fn_body_eq.trans PutCore.dense_ints_body) rfl rfl rfl (disj_of (by decide +kernel))
+    (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel))
+    Program.IOBlock.find_nvPis Program.IOBlock.find_nvPutCore Program.IOBlock.funct_nvPutCore
+    (fun ba oa xs j pos => PutCore.denseCall_satisfies ba oa xs _ j pos) rfl P b ofs xs
 
 theorem dense_flush_satisfies (P : List Nat) :
     Satisfies Statement.xi (globalenv dense.locals) (.Internal dense.fn.nv_flush)
@@ -109,14 +108,20 @@ theorem sparse_put_satisfies (P : List Nat) (x : Int) :
 theorem sparse_put_ints_satisfies (P : List Nat) (b : Common.Values.block) (ofs : Lib.Integers.ptrofs)
     (xs : List Int) :
     Satisfies Statement.xi (globalenv sparse.locals) (.Internal sparse.fn.nv_put_ints)
-      (putIntsSpecB sparse.id.nv_outbuf P b ofs xs) :=
-  put_ints_satisfies OutEnv.sparse sparse_put_ints_body rfl rfl rfl (disj_of (by decide +kernel))
-    (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel)) P b ofs xs
+      (putIntsSpecB sparse.id.nv_outbuf Program.SparseIOBlock.nvPis P b ofs xs) :=
+  put_ints_satisfies PutCore.sparseIds (.inr rfl) OutEnv.sparse
+    (sparse.fn.nv_put_ints.fn_body_eq.trans PutCore.sparse_ints_body) rfl rfl rfl (disj_of (by decide +kernel))
+    (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel))
+    Program.SparseIOBlock.find_nvPis Program.SparseIOBlock.find_nvPutCore Program.SparseIOBlock.funct_nvPutCore
+    (fun ba oa xs j pos => PutCore.sparseCall_satisfies ba oa xs _ j pos) rfl P b ofs xs
 
 theorem sparse_flush_satisfies (P : List Nat) :
     Satisfies Statement.xi (globalenv sparse.locals) (.Internal sparse.fn.nv_flush)
       (flushSpecB sparse.id.nv_outbuf P) :=
   flush_satisfies OutEnv.sparse sparse_flush_body rfl rfl (disj_of (by decide +kernel))
     (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel)) P
+
+#print axioms dense_put_ints_satisfies
+#print axioms sparse_put_ints_satisfies
 
 end NautyVerified.Proofs.IO
