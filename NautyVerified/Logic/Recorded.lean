@@ -10,6 +10,7 @@ import NautyVerified.Proofs.RefineCore.Spec
 import NautyVerified.Proofs.PermsetCore.Spec
 import NautyVerified.Proofs.PutCore.Spec
 import NautyVerified.Proofs.Sparse.IsautomSgCore.Spec
+import NautyVerified.Proofs.CheapautomLeaf.Spec
 
 /-!
 # C functions whose calls are recorded whole
@@ -32,7 +33,9 @@ nausparse.c's `bestcell_sg_core`, with `Sparse.BestcellSgCore.Cert`, naugraph.c'
 `isautom_core`, with `IsautomCore.Cert`, naugraph.c's `refine_core`, with
 `RefineCore.Cert`, naugraph.c's `permset_core`, with `PermsetCore.Cert`, and nv_io.c's `nv_put_core` in the dense
 and in the sparse link (their locals are numbered differently), with `PutCore.Cert`, and
-nausparse.c's `isautom_sg_core`, with `Sparse.IsautomSgCore.Cert`. For every other function the obligation is discharged by
+nausparse.c's `isautom_sg_core`, with `Sparse.IsautomSgCore.Cert`, and naugraph.c's
+`cheapautom`, with `CheapautomLeaf.Cert` (nausparse.c's `cheapautom_sg` is the same function,
+`Source.sparse.fn.cheapautom_sg_eq`, so the one entry records both). For every other function the obligation is discharged by
 default, from its parameter names.
 -/
 
@@ -49,7 +52,8 @@ structure RecordedFunction where
 
 /-- The recorded functions, besides `nextelement`: `refine_cells`, `refine_sg_pure`,
 `refine_trivial`, `bestcell_core`, `bestcell_sg_core`, `isautom_core`, `refine_core` and
-`permset_core`, the two `nv_put_core`s and `isautom_sg_core`. -/
+`permset_core`, the two `nv_put_core`s, `isautom_sg_core` and `cheapautom` (also
+`cheapautom_sg`). -/
 def recordedFunctions : List RecordedFunction :=
   [{ fn := Source.dense.fn.refine_cells
      cert := fun ge args m v m' =>
@@ -83,7 +87,10 @@ def recordedFunctions : List RecordedFunction :=
        PutCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
    { fn := Source.sparse.fn.isautom_sg_core
      cert := fun ge args m v m' =>
-       Sparse.IsautomSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
+       Sparse.IsautomSgCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
+   { fn := Source.dense.fn.cheapautom
+     cert := fun ge args m v m' =>
+       CheapautomLeaf.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
 
 /-- Not a recorded function. -/
 def Unrecorded (f : function) : Prop := ∀ R ∈ recordedFunctions, R.fn ≠ f

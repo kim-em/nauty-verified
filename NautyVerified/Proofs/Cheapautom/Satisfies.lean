@@ -1,6 +1,7 @@
 import NautyVerified.Program.Env
 import NautyVerified.Proofs.Cheapautom.Loop
 import NautyVerified.Proofs.Nextelement.Satisfies
+import NautyVerified.Proofs.CheapautomLeaf.Cert
 
 /-!
 # `cheapautom` meets its specification
@@ -38,7 +39,14 @@ theorem cheapautom_satisfies {xi : ExternalCalls} (bp : block) (pofs : ptrofs) (
     (level n : Nat) :
     Satisfies xi ge (.Internal Source.dense.fn.cheapautom) (cheapautomSpec bp pofs ptn level n) := by
   refine satisfies_internal (Entry := fun _ m₀ e le m =>
-    e = empty_env ∧ le = entryTemps bp pofs level n ∧ m = m₀) ?_ ?_
+    e = empty_env ∧ le = entryTemps bp pofs level n ∧ m = m₀) ?_ ?_ (record := ?_)
+  rotate_left 2
+  · intro R hR heq args m t v m' hpre hpost
+    simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | exact CheapautomLeaf.record bp pofs ptn level n hpre hpost
+      | exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
   · rintro args m ⟨rfl, -⟩
     refine ⟨empty_env, entryTemps bp pofs level n, m, ⟨?_, ?_, ?_, .nil _ _, rfl⟩, rfl, rfl, rfl⟩
     · exact .nil _
