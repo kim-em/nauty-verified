@@ -61,3 +61,19 @@ LINE ESTIMATES (lines written; current x2 NtCount ~2.2k, T3Triv scan files ~1.9k
  (state indexed by c, one copy lemma, chain, iterations, dispatch).
 RISKS: the dispatch tree (not prototyped); kernel time of findIdx? over the real ~500-directive program
  (linear, expected seconds); the frozen-statement change for the scan.
+DE-RISK (commit 500cf3b6; Real.lean, RealTp.lean, mkprog.py, genblk.py; ELF 7c23b3b8, sha checked)
+ L0 regenerated (gen_dense, into the scratch dir l10/ur/l0n16): ntc4 = chunk086 (435 directives),
+   TPMC = chunks 082-084 (486). genblk.py finds the families: nt copy 9 directives at 90+9c, nt touch
+   12 at 243+12c, scan copy 8 at 131+8c, new-cell 5 at 406+5c. Every label index is linear in c.
+ (1) disp_tree PROVED on the real ntP: from 16 with eax = 4m (0<m<16), rdx -= 4(16-m), pc to copy
+   16-m, for every m. 15 concrete kstep runs; ground cmp flags are closed by simp (zetaDelta,
+   decide). The kstep loop only works nested; try/iterate loses the sym state. So the script is
+   generated: ~30 lines per m, ~460 in all (could be compressed). kstep total 3.4 s. Not yet done:
+   9-15 (lea/and; eax = 4(di mod 16)), ~30 lines.
+ (2) decide +kernel CPU (wall ~15 s per file, parallel):
+   nt fetch lemmas: 1.3 s (9x16) and 1.7 s (12x16). nt label lemmas: 2.2-10.3 s each, 8 lemmas, ~50 s.
+   TPMC: 2 fetch + 5 label + labels Nodup: 1.7-10.2 s each, ~44 s. Elaboration is negligible.
+   No blow-up. Optional cut: derive label resolution from the block fetch (labels sit inside the
+   blocks) plus the program's labels Nodup (~40-line generic lemma). genblk should also dedupe its
+   tables (ntT has two equal ones).
+ (3) #print axioms on every Proto/Real lemma: propext, Classical.choice, Quot.sound only.
