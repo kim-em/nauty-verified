@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BPartA
 
 /-!
-# TPMC half B: the split, the reverse write-back's body (145-151)
+# TPMC half B: the split, the reverse write-back's body (327-333)
 
-`TPR k` (at `.Ltp_r` 145 / `.Ltp_rr` 217): `k` touched vertices written back (gcc's `tlrg`),
-`rcx = v2`, `rax = v2 + k`, `r8 = |hits| - k`. `bq_145`: one step of the loop at 145
+`TPR k` (at `.Ltp_r` 327 / `.Ltp_rr` 399): `k` touched vertices written back (gcc's `tlrg`),
+`rcx = v2`, `rax = v2 + k`, `r8 = |hits| - k`. `bq_145`: one step of the loop at 327
 (`CELLSTART[x] := v2`, `lab[v2 + k] := x`, `x = HITS[|hits| - 1 - k]`).
 -/
 
@@ -19,7 +19,7 @@ open NautyVerified.Proofs.Sparse.Refine.Trivial (revStep)
 
 set_option maxRecDepth 100000
 
-/-- **145 / 217** (generic): `k` touched vertices written back. -/
+/-- **327 / 399** (generic): `k` touched vertices written back. -/
 structure TPR (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (u : RefineSt P.n)
     (v2 : Nat) (hit lab0 : Array Nat) (k : Nat) (V : BV) (s : MachineData) : Prop where
   c : TPC t P st L (tlrg u v2 hit lab0 k) V s
@@ -78,7 +78,7 @@ open Track4.Sp.Fn.RefineSg
 set_option maxRecDepth 100000
 
 set_option maxHeartbeats 8000000 in
-/-- **145-151**: one touched vertex written back (`CELLSTART` and `lab`). -/
+/-- **327-333**: one touched vertex written back (`CELLSTART` and `lab`). -/
 theorem bq_145 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (v2 : Nat) (hit lab0 : Array Nat) (k : Nat) (V : BV)
     (s : MachineData) (hF : Fixed t P) (hp : TLRP P u v2 hit lab0)
@@ -86,12 +86,12 @@ theorem bq_145 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     Eventually (step1 tpProg.toExecutable) (fun m => ∃ V', V'.fr = V.fr ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.rdi = s.regs.rdi ∧
       m.data.regs.r10 = s.regs.r10 ∧
-      ((m.pc = tA 145 ∧ k + 1 < hit.size ∧ TPR t P st L u v2 hit lab0 (k + 1) V' m.data) ∨
-        (m.pc = tA 152 ∧ k + 1 = hit.size ∧
+      ((m.pc = tA 327 ∧ k + 1 < hit.size ∧ TPR t P st L u v2 hit lab0 (k + 1) V' m.data) ∨
+        (m.pc = tA 334 ∧ k + 1 = hit.size ∧
           TPC t P st L (tlrg u v2 hit lab0 (k + 1)) V' m.data ∧
           m.data.regs.rcx.toBitVec = BitVec.ofNat 64 v2 ∧
           m.data.regs.rax.toBitVec = BitVec.ofNat 64 (v2 + hit.size))))
-      ⟨s, tA 145⟩ := by
+      ⟨s, tA 327⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2

@@ -3,7 +3,7 @@ import Track4.Sp.Fn.T3Triv.BPart
 import Track4.Sp.Fn.T3Triv.BNext
 
 /-!
-# TPMC half B: the cell loop composed (99 -> 213)
+# TPMC half B: the cell loop composed (280 -> 395)
 
 `seg_cells_of`: `SegSplit → SegCells` (the set-up, then per cell the partition, the split and
 the bottom, by induction on the cells left).
@@ -21,9 +21,9 @@ theorem bc_loop (hsp : SegSplit) [WellFormedLayout tpProg] (t : MachineData) (P 
     ∀ (q : Nat) (V : BV) (s : MachineData), q + d = (tlL P st split).size →
       TPH t P st split W q V s →
       Eventually (step1 tpProg.toExecutable) (fun m =>
-        m.pc = tA 213 ∧
+        m.pc = tA 395 ∧
           ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data)
-        ⟨s, tA 105⟩ := by
+        ⟨s, tA 286⟩ := by
   induction d with
   | zero => intro q V s hd hH; exact absurd hH.hq (by omega)
   | succ d ih =>

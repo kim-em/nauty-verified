@@ -1,9 +1,12 @@
 import Track4.Sp.Fn.Harness.MainB
+import Track4.Sp.Fn.T3NvReadE.Spec
 
 /-!
 # The sparse `main` (chunk 0): the colour loop's blocks (`L401090`, idx 37..44)
 
 * `rdcall`: a call of `nv_read()` at the end of a step1 segment, in the process.
+* `rdcall_e`: the edge loop's call of `t3s_nv_read_e` (0x40eb80), in the process: `m + 1`
+  readings of the numbers `xs`, `e[k..k+m)` filled, the loop counter slot at `k + m`.
 * `rd37_seg` (37..38): the loop's `call nv_read`, return address `addrOf 39`.
 * `col_body` (39..44): `cmp %eax,%ebp; mov %eax,(%r14); cmovl %eax,%ebp; add $4,%r14;
   cmp %r14,0x8(%rsp); jne L401090`: colour `x` stored, `ebp = max ebp x`, `r14 += 4`; to
@@ -47,6 +50,48 @@ theorem rdcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target :
   rintro os' s ⟨⟨hout, ⟨hrsp', hdf', hsav, hm'⟩, hrax, -, -⟩, htt'⟩
   rw [hrsp, reserve0, emp_sep] at hm'
   exact hk d s os' _ hq hsav (by rw [hrsp', hrsp]; bv_omega) hdf' hrax hout hll' hm' htt'
+
+open Track3.SpNvReadE (EFr fillE ReadsN linesLeft_readsN) in
+/-- The edge loop's call of `t3s_nv_read_e` (0x40eb80) at the end of a step1 segment, in the
+process, at iteration `k` of `nde` with the numbers `xs` (the loop's `nde - k` remaining ones)
+then `zs` left in the input: for some `m` with `k + (m + 1) ≤ nde`, it read `xs[0..m]`, stored
+`xs[0..m)` in `e[k..k+m)`, set the slot to `k + m` and returned `xs[m]`. -/
+theorem rdcall_e {P : Proc → Prop} {os : OS} {init : MachineState} {ret : Int64}
+    {S : BitVec 64} (xs zs : List Int) (I : List UInt8) (pe nde k : Nat) (ev : Nat → Int)
+    (F : Mem 64 → Prop) (Q : MachineData → Prop) (hS : S.toNat % 16 = 0) (ht : TT init.data)
+    (hb : ∀ y ∈ xs, -2 ^ 63 ≤ y ∧ y < 2 ^ 63) (hll : LinesLeft (xs ++ zs) I)
+    (hxs : xs.length = nde - k) (hk : k < nde) (hnde : nde ≤ 2 ^ 32) (hpe : pe + 4 * nde ≤ 2 ^ 47)
+    (hseg : Eventually (step1 sparseImage.exe) (fun st => st.pc = Int64.ofInt 0x40eb80 ∧
+      st.data.regs.rsp.toBitVec = S - 8 ∧ st.data.df = false ∧
+      st.data.regs.r14.toBitVec = BitVec.ofNat 64 nde ∧ Q st.data ∧
+      (st.data.dmem =⋆ RetCell ret (S - 8) ⋆ (InState os.stdin I ⋆ (EFr S pe nde k ev ⋆ F)))) init)
+    (hK : ∀ d s (os' : OS) (I' : List UInt8) (m : Nat), Q d → SavedRegs d s →
+      s.regs.rsp.toBitVec = S → s.df = false → k + (m + 1) ≤ nde →
+      s.regs.rax.toBitVec = BitVec.ofInt 64 (xs.getD m 0) → os'.out = os.out →
+      LinesLeft (xs.drop (m + 1) ++ zs) I' →
+      (s.dmem =⋆ Owned 8 (S - 8) ⋆ (InState os'.stdin I' ⋆
+        (EFr S pe nde (k + m) (fillE ev k (xs.take m)) ⋆ F))) → TT s →
+      Eventually (Proc.step sparseImage) P ⟨⟨s, ret⟩, os', none⟩) :
+    Eventually (Proc.step sparseImage) P ⟨init, os, none⟩ := by
+  refine lift_tt hseg ht ?_
+  rintro ⟨d, pc⟩ ⟨hpc, hrsp, hdf, h14, hq, hm⟩ htt
+  simp only at hpc hrsp hdf h14 hq hm htt ⊢
+  subst hpc
+  obtain ⟨J, hJ, -⟩ := linesLeft_readsN xs hll hb
+  have hS8 : d.regs.rsp.toBitVec + 8 = S := by rw [hrsp]; exact BitVec.sub_add_cancel _ _
+  refine ProcSpec.call (ProcSpec.tt (Track3.SpNvReadE.t3s_nv_read_e_spec I J xs pe nde k ev F ret))
+    ⟨⟨⟨?_, hdf, ?_⟩, hJ, hxs, hk, hnde, hpe, h14⟩, htt⟩ ?_
+  · show d.regs.rsp.toBitVec.toNat % 16 = 8
+    rw [hrsp]; bv_omega
+  · rw [hS8, hrsp, reserve0, emp_sep]; exact hm
+  rintro os' s ⟨⟨m, I', hkm, hrd, hout, ⟨hrsp', hdf', hsav, hm'⟩, hrax, -, -⟩, htt'⟩
+  rw [hS8, hrsp, reserve0, emp_sep] at hm'
+  have hll' : LinesLeft (xs.drop (m + 1) ++ zs) I' := by
+    rw [← List.take_append_drop (m + 1) xs, List.append_assoc] at hll
+    obtain ⟨L, hL, hLz⟩ := linesLeft_readsN (xs.take (m + 1)) hll
+      (fun y hy => hb y (List.mem_of_mem_take hy))
+    rw [hrd.det hL]; exact hLz
+  exact hK d s os' I' m hq hsav (by rw [hrsp', hrsp]; bv_omega) hdf' hkm hrax hout hll' hm' htt'
 
 /-- Storing into cell `i` of an array, the address and value up to equality. -/
 theorem store_cells {m : Mem 64} {k : Nat} {a a' : BitVec 64} {vs : Nat → Int} {n i : Nat}

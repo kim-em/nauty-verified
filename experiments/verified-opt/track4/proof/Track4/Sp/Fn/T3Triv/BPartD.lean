@@ -1,9 +1,9 @@
 import Track4.Sp.Fn.T3Triv.BPartC
 
 /-!
-# TPMC half B: a touched position (126-130)
+# TPMC half B: a touched position (299-303)
 
-`bpa_h`: `HITS[k++] := lab[j]`; `ptn[j] <= level` -> `.Ltp_pd` (136, `TPD`), else 131
+`bpa_h`: `HITS[k++] := lab[j]`; `ptn[j] <= level` -> `.Ltp_pd` (318, `TPD`), else 304
 (`TPL (k + 1)`).
 -/
 
@@ -23,9 +23,9 @@ theorem bpa_h [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineS
     (hPF : PF t P st split) (hS : TPP t P st split W q k V s)
     (hh : tlhit (tlu P st split W q) (tlL P st split)[q]! k) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 136 ∧ ∃ V', TPD t P st split W q V' m.data) ∨
-      (m.pc = tA 131 ∧ ∃ V', TPL t P st split W q (k + 1) V' m.data))
-      ⟨s, tA 126⟩ := by
+      (m.pc = tA 318 ∧ ∃ V', TPD t P st split W q V' m.data) ∨
+      (m.pc = tA 304 ∧ ∃ V', TPL t P st split W q (k + 1) V' m.data))
+      ⟨s, tA 299⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2

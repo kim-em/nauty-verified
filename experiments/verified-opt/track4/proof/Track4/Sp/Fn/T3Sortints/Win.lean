@@ -1,12 +1,12 @@
 import Track4.Sp.Fn.T3Sortints.Mm
 
 /-!
-# `t3s_sortints`: the window block (25..31) and the fallback jump (73..74) (any layout)
+# `t3s_sortints`: the window block (25..31) and the fallback jump (76..77) (any layout)
 
 * `win_spec` (25..31): `andq $-64, %rax; subq %rax, %rdx; shrq $6, %rdx; cmpq $63, %rdx;
-  ja .Lsi_old; leaq 1(%rdx), %r10; xorl %ecx, %ecx`, from `SM n lo hi` to `SOld` at 73 or
+  ja .Lsi_old; leaq 1(%rdx), %r10; xorl %ecx, %ecx`, from `SM n lo hi` to `SOld` at 76 or
   `SZ base W 0` at 32, `base = lo - lo % 64`, `W = (hi - base) / 64 + 1`;
-* `old_spec` (73..74): `jmp` to `addrOf 75 + -23207`, `Old`.
+* `old_spec` (76..77): `jmp` to `addrOf 78 + -23213`, `Old`.
 -/
 
 namespace Track3.SpSortints
@@ -51,7 +51,7 @@ set_option maxHeartbeats 2000000 in
 theorem win_spec (P : Par) (hB : Base P) (hl3 : 3 ≤ P.len) (lo hi : Nat) (s : MachineData)
     (hs : SM P P.len lo hi s) (Q : MachineState → Prop)
     (K1 : Hid <| ∀ s', SOld P s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 73⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 76⟩)
     (K2 : Hid <| Win P (lo - lo % 64) ((hi - (lo - lo % 64)) / 64 + 1) → ∀ Bv s',
       SZ P (lo - lo % 64) ((hi - (lo - lo % 64)) / 64 + 1) 0 Bv s' →
       Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 32⟩) :
@@ -145,8 +145,8 @@ theorem win_spec (P : Par) (hB : Base P) (hl3 : 3 ≤ P.len) (lo hi : Nat) (s : 
       rw [show Int64.toInt 1 = ((1 : Nat) : Int) from rfl, BitVec.ofInt_natCast, BitVec.ofNat_add]
 
 theorem old_spec (P : Par) (s : MachineData) (hs : SOld P s) (Q : MachineState → Prop)
-    (K : Hid <| ∀ st, Old P (siProg.toExecutable.addrOf 75 + -23207) st → Q st) :
-    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 73⟩ := by
+    (K : Hid <| ∀ st, Old P (siProg.toExecutable.addrOf 78 + -23213) st → Q st) :
+    Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 76⟩ := by
   obtain ⟨hfx, hrsi, hm⟩ := hs
   sym =>
   kstep 0

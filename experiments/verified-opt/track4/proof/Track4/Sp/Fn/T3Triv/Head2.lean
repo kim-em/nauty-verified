@@ -1,11 +1,13 @@
 import Track4.Sp.Fn.T3Triv.Head
+import Track4.Sp.Fn.T3Triv.HeadD
 
 /-!
-# TPMC: the scan's set-up, part 2 (directives 41-61)
+# TPMC: the scan's set-up, part 2 (directives 41-131)
 
 `th_b`: from `TH41`, the scan's registers (`r9 = HITCELL`, `r14 = vmark2`, `rbp = CELLSTART`,
-`rdi = vmark1`, `rax = &e[vi]`, `rsi = &e[vi + di]`, `r8d = n`, `rcx = 0`), and by the parity of
-`di` the first half `.Ltp_s` (62, `TSA 0`) or, with `rax -= 4`, the second `.Ltp_s2` (70, `TSB 0`).
+`rdi = vmark1`, `rax = &e[vi]`, `rsi = &e[vi + di]`, `r8d = n`, `rcx = 0`), and by `di mod 16`
+scan copy `c` with `(di + c) % 16 = 0` (`131 + 8 c`, `TSQ c 0`, `rax = &e[vi] - 4 c`): copy 0
+through the `je` at 54 and the padding (127-130), else the tree `th_tree` (`HeadD.lean`).
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -62,23 +64,30 @@ theorem tp_lea4b (a y : BitVec 64) (x : Nat) (hy : y = BitVec.ofNat 64 x) (hx : 
 
 set_option maxRecDepth 100000
 
-/-- `4 d` has bit 2 set exactly for odd `d`. -/
-theorem tp_and4 (d : Nat) : (4 * d) &&& 4 = 4 * (d % 2) := by
+/-- `4 d & 60 = 4 (d mod 16)`. -/
+theorem tp_and60 (d : Nat) : (4 * d) &&& 60 = 4 * (d % 16) := by
   have h1 : 4 * d = d <<< 2 := by rw [Nat.shiftLeft_eq]; omega
-  rw [h1, show (4 : Nat) = 1 <<< 2 from rfl, ← Nat.shiftLeft_and_distrib, Nat.and_one_is_mod,
-    Nat.shiftLeft_eq]
+  rw [h1, show (60 : Nat) = 15 <<< 2 from rfl, ← Nat.shiftLeft_and_distrib,
+    show (15 : Nat) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.shiftLeft_eq]
   omega
 
-theorem tp_par32 (d : Nat) (hd : 4 * d < 2 ^ 32) :
-    BitVec.ofNat 32 (4 * d) &&& 4#32 = BitVec.ofNat 32 (4 * (d % 2)) := by
+theorem tp_m32 (d : Nat) (hd : 4 * d < 2 ^ 32) :
+    BitVec.ofNat 32 (4 * d) &&& 60#32 = BitVec.ofNat 32 (4 * (d % 16)) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_and, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt (show 4 * (d % 2) < 2 ^ 32 by omega), Nat.mod_eq_of_lt hd,
-    show (4 : Nat) % 2 ^ 32 = 4 from rfl, tp_and4]
+  rw [Nat.mod_eq_of_lt (show 4 * (d % 16) < 2 ^ 32 by omega), Nat.mod_eq_of_lt hd,
+    show (60 : Nat) % 2 ^ 32 = 60 from rfl, tp_and60]
 
-theorem tp_par0 (d : Nat) :
-    (BitVec.ofNat 32 (4 * (d % 2)) == BitVec.zero 32) = decide (d % 2 = 0) := by
-  rcases Nat.mod_two_eq_zero_or_one d with h | h <;> rw [h] <;> decide
+theorem tp_m0 (d : Nat) :
+    (BitVec.ofNat 32 (4 * (d % 16)) == BitVec.zero 32) = decide (d % 16 = 0) := by
+  by_cases h : d % 16 = 0
+  · rw [h, decide_eq_true rfl]; rfl
+  · rw [decide_eq_false h, beq_eq_false_iff_ne]
+    intro h0
+    have h1 := congrArg BitVec.toNat h0
+    have hz : (BitVec.zero 32).toNat = 0 := rfl
+    rw [hz, BitVec.toNat_ofNat] at h1
+    omega
 
 /-- Everything of `s` but `rax`, `rdx` and the flags. -/
 structure Keep (s' s : MachineData) : Prop where
@@ -100,19 +109,19 @@ structure Keep (s' s : MachineData) : Prop where
   rom : s'.rom = s.rom
 
 set_option maxHeartbeats 4000000 in
-/-- 51-61: `rdx = (rsi - rax) & 4`, by the parity of `d` to 62 or (`rax -= 4`) to 70. -/
-theorem th_par [WellFormedLayout tpProg] (s : MachineData) (a : BitVec 64) (d : Nat)
+/-- 51-131: `rdx = (rsi - rax) & 60 = 4 (d mod 16)`; to copy 0 (`d mod 16 = 0`) or by the tree to
+copy `16 - d mod 16` with `rax -= 4 c`. -/
+theorem th_disp [WellFormedLayout tpProg] (s : MachineData) (a : BitVec 64) (d : Nat)
     (hrax : s.regs.rax.toBitVec = a) (hrsi : s.regs.rsi.toBitVec = a + BitVec.ofNat 64 (4 * d))
     (hd : 4 * d < 2 ^ 32) {Q : MachineState → Prop}
-    (hE : d % 2 = 0 → ∀ s' : MachineData, Keep s' s → s'.regs.rax = s.regs.rax → Q ⟨s', tA 62⟩)
-    (hO : d % 2 = 1 → ∀ s' : MachineData, Keep s' s → s'.regs.rax.toBitVec + 4#64 = a →
-      Q ⟨s', tA 70⟩) :
+    (hQ : ∀ c, c < 16 → (d + c) % 16 = 0 → ∀ s' : MachineData, Keep s' s →
+      s'.regs.rax.toBitVec + BitVec.ofNat 64 (4 * c) = a → Q ⟨s', tA (131 + 8 * c)⟩) :
     Eventually (step1 tpProg.toExecutable) Q ⟨s, tA 51⟩ := by
   sym =>
   kstep 3
   tactic =>
   rename_i va _
-  have hva : va = BitVec.ofNat 32 (4 * (d % 2)) := by
+  have hva : va = BitVec.ofNat 32 (4 * (d % 16)) := by
     simp (config := { zetaDelta := true }) only [va, Nat.shiftRight_zero, BitVec.ofNat_toNat,
       BitVec.setWidth_eq, hrax, hrsi]
     rw [BitVec.add_comm, BitVec.add_sub_cancel]
@@ -120,42 +129,46 @@ theorem th_par [WellFormedLayout tpProg] (s : MachineData) (a : BitVec 64) (d : 
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
       omega
-    rw [e, tp_par32 d hd]
+    rw [e, tp_m32 d hd]
   clear_value va
   subst hva
-  rw [tp_par0]
-  rcases Nat.mod_two_eq_zero_or_one d with h | h
+  rw [tp_m0]
+  by_cases h : d % 16 = 0
   · rw [decide_eq_true h]
     sym =>
     kstep 1
     tactic =>
     simp only [↓reduceIte]
     sym =>
-    kstep 4
+    kstep 3
     tactic =>
-    exact .done _ (hE h _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl⟩ rfl)
-  · rw [decide_eq_false (by omega)]
+    exact .done _ (hQ 0 (by omega) (by omega) _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+      rfl, rfl, rfl, rfl, rfl, rfl⟩ (by rw [hrax]; exact BitVec.add_zero a))
+  · rw [decide_eq_false h]
     sym =>
     kstep 1
     tactic =>
     simp only [Bool.false_eq_true, ↓reduceIte]
-    sym =>
-    kstep 2
-    tactic =>
-    exact .done _ (hO h _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl⟩ (by
-      simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, BitVec.ofNat_toNat,
-        BitVec.setWidth_eq, hrax]
-      bv_omega))
+    refine ev_bind (th_tree (d % 16) (by omega) (Nat.mod_lt _ (by decide)) _ ?_) ?_
+    · simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, BitVec.ofNat_toNat,
+        BitVec.setWidth_eq, th_u64]
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+      omega
+    · rintro ⟨md, mpc⟩ ⟨hpc, hra, f, hf⟩
+      simp only at hpc hra hf
+      subst hpc
+      refine .done _ (hQ (16 - d % 16) (by omega) (by omega) md ?_ ?_)
+      · rw [hf]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+          rfl, rfl⟩
+      · rw [hra, BitVec.sub_add_cancel]; exact hrax
 
 set_option maxHeartbeats 8000000 in
 theorem th_b [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (V : BV) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level)
     (hB : TH41 t P st split V s) (h40 : BitVec.ofInt 64 (V.fr .s40) = P.p2) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 62 ∧ TSA t P st split V 0 m.data) ∨
-      (m.pc = tA 70 ∧ TSB t P st split V 0 m.data))
+      ∃ c, m.pc = tA (131 + 8 * c) ∧ TSQ t P st split V c 0 m.data)
       ⟨s, tA 41⟩ := by
   have hC := hB.c
   have hm := hC.at_.mem
@@ -242,8 +255,8 @@ theorem th_b [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt
       BitVec.ofNat 32 P.n := by
     rw [hn32]
     apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
-  refine th_par _ (P.L.e + BitVec.ofNat 64 (4 * tvi P st split)) (tdi P st split) rfl ?_ (by simp only [tdi]; omega)
-    ?_ ?_
+  refine th_disp _ (P.L.e + BitVec.ofNat 64 (4 * tvi P st split)) (tdi P st split) rfl ?_ (by simp only [tdi]; omega)
+    ?_
   · show P.L.e + BitVec.ofNat 64 (4 * (P.G.offsets[st.lab[split]!]! +
       (Graph.ofGraph P.G).degree st.lab[split]!)) = _
     rw [BitVec.add_assoc]
@@ -252,8 +265,8 @@ theorem th_b [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat, tvi, tdi]
     have hgg : P.g.degree st.lab[split]! = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
     omega
-  · intro h s' hK hax
-    refine Or.inl ⟨rfl, ⟨⟨⟨⟨⟨by rw [hK.rsp]; exact hrsp, by rw [hK.df]; exact hC.at_.mach.df,
+  · intro c hc hmd s' hK hax
+    refine ⟨c, rfl, ⟨⟨⟨⟨⟨by rw [hK.rsp]; exact hrsp, by rw [hK.df]; exact hC.at_.mach.df,
         ⟨by rw [hK.rom]; exact hC.at_.mach.rom.1, by rw [hK.dmem]; exact hC.at_.mach.rom.2⟩⟩, hC.at_.fr, by rw [hK.dmem]; exact hm⟩,
       hC.rep, ⟨by rw [hK.r15]; exact hregs.lab, by rw [hK.r12]; exact hregs.ptn,
         by rw [hK.r11]; exact hregs.level⟩, hC.lc, hC.code, h40, by rw [hK.rbx]; exact hB.rbx,
@@ -261,19 +274,9 @@ theorem th_b [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt
       by rw [hK.rbp], by rw [hK.rdi], by rw [hK.r8]; exact hr8⟩,
       scanP_zero, mkRel_init hB.fresh1, mkRelNT_init _ hB.fresh2, w4Rel_init _,
       by rw [hK.rcx]; rfl, Nat.zero_le _⟩,
-      by rw [hax, Nat.add_zero], by rw [Nat.sub_zero]; exact h, hB.d0⟩⟩
-  · intro h s' hK hax
-    refine Or.inr ⟨rfl, ⟨⟨⟨⟨⟨by rw [hK.rsp]; exact hrsp, by rw [hK.df]; exact hC.at_.mach.df,
-        ⟨by rw [hK.rom]; exact hC.at_.mach.rom.1, by rw [hK.dmem]; exact hC.at_.mach.rom.2⟩⟩, hC.at_.fr, by rw [hK.dmem]; exact hm⟩,
-      hC.rep, ⟨by rw [hK.r15]; exact hregs.lab, by rw [hK.r12]; exact hregs.ptn,
-        by rw [hK.r11]; exact hregs.level⟩, hC.lc, hC.code, h40, by rw [hK.rbx]; exact hB.rbx,
-      by rw [hK.r13]; exact hB.r13, by rw [hK.rsi], by rw [hK.r9], by rw [hK.r14],
-      by rw [hK.rbp], by rw [hK.rdi], by rw [hK.r8]; exact hr8⟩,
-      scanP_zero, mkRel_init hB.fresh1, mkRelNT_init _ hB.fresh2, w4Rel_init _,
-      by rw [hK.rcx]; rfl, Nat.zero_le _⟩,
-      by rw [hax, Nat.add_zero], by rw [Nat.sub_zero]; exact h⟩⟩
+      by rw [hax, Nat.add_zero], by rw [Nat.sub_zero]; exact hmd, hB.d0, hc⟩⟩
 
-/-- **The scan's set-up** (32-61). -/
+/-- **The scan's set-up** (32-131). -/
 theorem seg_scan_head : SegScanHead := by
   intro _ t P st split V W s hPF hT h40
   refine ev_bind (th_a t P st split V W s hPF.fixed hPF.sti.valid hT) ?_
@@ -282,8 +285,7 @@ theorem seg_scan_head : SegScanHead := by
   · simp only at hpc
     subst hpc
     refine ev_post (th_b t P st split V md hPF.fixed hPF.sti.valid hB h40) ?_
-    rintro m (⟨h1, h2⟩ | ⟨h1, h2⟩)
-    · exact Or.inr (Or.inl ⟨h1, V, h2⟩)
-    · exact Or.inr (Or.inr ⟨h1, V, h2⟩)
+    rintro m ⟨c, h1, h2⟩
+    exact Or.inr ⟨c, h1, V, h2⟩
 
 end Track4.Sp.Fn.T3Triv

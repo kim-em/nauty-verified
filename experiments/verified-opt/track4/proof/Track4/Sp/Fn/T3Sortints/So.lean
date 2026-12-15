@@ -1,10 +1,11 @@
 import Track4.Sp.Fn.T3Sortints.Ss
 
 /-!
-# `t3s_sortints`: the set loop's update (48..52) (any layout)
+# `t3s_sortints`: the set loop's update (48..55) (any layout)
 
-* `s_or` (48..52): `orq %r9, (%rcx); addq $1, %r11; cmpq %r8, %r11; jb .Lsi_s;
-  movq %r10, %rdx`, to `SS (i + 1)` at 38, or the extraction's `SX W n` at 53.
+* `s_or` (48..55): `orq %r9, (%rcx); addq $1, %r11; cmpq %r8, %r11; jb .Lsi_s;
+  movq %r10, %r8; xorl %r11d, %r11d; xorl %edx, %edx; leaq -1(%rax), %rsi`, to `SS (i + 1)` at 38,
+  or the extraction's `SX 0 0` at 56.
 -/
 
 namespace Track3.SpSortints
@@ -39,8 +40,8 @@ theorem s_or (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat
       (setBv Bv B base (x P i)) s' →
       Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 38⟩)
     (K2 : Hid <| P.len ≤ i + 1 → Final P base W (setB B base (x P i)) → ∀ s',
-      SX P base W (setB B base (x P i)) W P.len (setBv Bv B base (x P i)) (arrInt P.X) s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 53⟩) :
+      SX P base W (setB B base (x P i)) 0 0 (setBv Bv B base (x P i)) (arrInt P.X) s' →
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 56⟩) :
     Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 48⟩ := by
   obtain ⟨⟨⟨hfx, hrsi, hm, hwords, hrep, hnd, hr8, hr11, hrax, hr10, hil⟩, hrdx, hr9⟩, hrcx⟩ := hs
   have hwin := hW.inw i hil
@@ -126,12 +127,22 @@ theorem s_or (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat
     sym =>
     kstep 0
     kstep 1
+    kstep 1
+    kstep 1
+    kstep 1
     tactic =>
     refine K2.out (by omega) ⟨?_, ?_⟩ _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12,
-      hfx.r13, hfx.r14, hfx.r15⟩, hm1, hwords', ⟨fun _ _ => rfl, fun q h1 h2 => by omega⟩, hrax,
-      hr10, by rw [hle], hW.w1, Nat.le_refl _⟩
+      hfx.r13, hfx.r14, hfx.r15⟩, hm1, hwords', ⟨fun _ _ => rfl, fun q h => absurd h (Nat.not_lt_zero _)⟩,
+      hrax, ?_, ?_, hr10, ?_, hW.w1⟩
     · rw [← xs_take_len P, hle]; exact hrep'
     · rw [← xs_take_len P, hle]; exact hnd'
+    · simp (config := { zetaDelta := true })
+    · simp (config := { zetaDelta := true })
+    · simp (config := { zetaDelta := true }) only [address_size, Track4.Fn.ofNat_toNat_u64,
+        BitVec.ofInt_toInt, BitVec.setWidth_eq, Track4.Fn.ofInt_toInt_mul, Track4.Fn.ofInt_zero64,
+        Track4.Fn.ofNat_toNat_bv, Track4.Fn.ofInt_disp_zero, BitVec.add_zero, hrax]
+      rw [show BitVec.ofInt 64 (Int64.toInt (-1)) = 0#64 - 1#64 by decide, Nat.mul_zero, Nat.add_zero]
+      bv_omega
 
 end
 end Track3.SpSortints

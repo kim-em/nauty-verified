@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BSplB
 
 /-!
-# TPMC half B: the split's head (136-144)
+# TPMC half B: the split's head (318-326)
 
-`bq_136`: `r10 = MASH(r10, |hits|)`; no hits -> `.Ltp_n` (206); `v2 = first` (every vertex
-hit) -> `.Ltp_rr` (217); else -> `.Ltp_r` (145), both in `TPR 0`.
+`bq_136`: `r10 = MASH(r10, |hits|)`; no hits -> `.Ltp_n` (388); `v2 = first` (every vertex
+hit) -> `.Ltp_rr` (399); else -> `.Ltp_r` (327), both in `TPR 0`.
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -44,7 +44,7 @@ theorem bq_tlrg0 {n : Nat} (u : RefineSt n) (v2 : Nat) (hit lab0 : Array Nat) :
     tlrg u v2 hit lab0 0 = { u with lab := lab0 } := rfl
 
 set_option maxHeartbeats 8000000 in
-/-- **136-144**: the code, then the two tests. -/
+/-- **318-326**: the code, then the two tests. -/
 theorem bq_136 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (v2 : Nat) (hit lab0 : Array Nat) (first c0 : Nat)
     (V : BV) (s : MachineData) (hF : Fixed t P) (hC : TPC t P st L { u with lab := lab0 } V s)
@@ -56,10 +56,10 @@ theorem bq_136 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     Eventually (step1 tpProg.toExecutable) (fun m =>
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.rdi = s.regs.rdi ∧
       m.data.regs.r10.toBitVec = BitVec.ofNat 64 (Hex.GraphIso.Nauty.mash c0 hit.size) ∧
-      ((m.pc = tA 206 ∧ hit.size = 0 ∧ TPC t P st L { u with lab := lab0 } V m.data) ∨
-       (m.pc = tA 217 ∧ 0 < hit.size ∧ v2 = first ∧ TPR t P st L u v2 hit lab0 0 V m.data) ∨
-       (m.pc = tA 145 ∧ 0 < hit.size ∧ v2 ≠ first ∧ TPR t P st L u v2 hit lab0 0 V m.data)))
-      ⟨s, tA 136⟩ := by
+      ((m.pc = tA 388 ∧ hit.size = 0 ∧ TPC t P st L { u with lab := lab0 } V m.data) ∨
+       (m.pc = tA 399 ∧ 0 < hit.size ∧ v2 = first ∧ TPR t P st L u v2 hit lab0 0 V m.data) ∨
+       (m.pc = tA 327 ∧ 0 < hit.size ∧ v2 ≠ first ∧ TPR t P st L u v2 hit lab0 0 V m.data)))
+      ⟨s, tA 318⟩ := by
   have hn1 := hF.nm.nlt
   sym =>
   kstep 1

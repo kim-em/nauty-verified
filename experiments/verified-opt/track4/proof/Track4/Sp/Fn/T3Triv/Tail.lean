@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.Loop
 
 /-!
-# TPMC: after the scan (directives 82-94, 210-213)
+# TPMC: after the scan (directives 263-275, 392-395)
 
 `r10 = MASH(code, hitcells)`; no touched cell: slot `0x8 = rax = r10`, `PassEnd` at the trap of
-`jmp 0x40b4fa` (213); one: the cell loop's set-up (99); more: slots `0x8`, `0x38`, `0x10`, then
+`jmp 0x40b4fa` (395); one: the cell loop's set-up (280); more: slots `0x8`, `0x38`, `0x10`, then
 `call t3s_sortints` with `rdi = HITCELL`, `esi = hitcells`.
 -/
 
@@ -65,13 +65,13 @@ set_option maxHeartbeats 8000000 in
 theorem tt_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (W : Nat → Int)
     (s : MachineData) (hF : Fixed t P) (hT : TS3 t P st split V (tdi P st split) s) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 213 ∧ (tT P st split).size = 0 ∧
+      (m.pc = tA 395 ∧ (tT P st split).size = 0 ∧
         ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-      (m.pc = tA 99 ∧ (tT P st split).size = 1 ∧
+      (m.pc = tA 280 ∧ (tT P st split).size = 1 ∧
         ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data) ∨
-      (m.pc = tA 95 + -1631 ∧ 1 < (tT P st split).size ∧
-        ∃ V', TK3 t P st split V' (tA 95) m.data))
-      ⟨s, tA 82⟩ := by
+      (m.pc = tA 276 + -2247 ∧ 1 < (tT P st split).size ∧
+        ∃ V', TK3 t P st split V' (tA 276) m.data))
+      ⟨s, tA 263⟩ := by
   have hC := hT.c
   have hm := hC.at_.mem
   have hrsp := hC.at_.mach.rsp
@@ -248,7 +248,7 @@ theorem tt_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
 
 end
 
-/-- **After the scan** (82-94, 210-213). -/
+/-- **After the scan** (263-275, 392-395). -/
 theorem seg_scan_tail : SegScanTail := by
   intro _ t P st split V W s hPF hT
   exact tt_a t P st split V W s hPF.fixed hT
