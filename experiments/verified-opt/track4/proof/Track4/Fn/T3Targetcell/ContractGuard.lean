@@ -5,11 +5,11 @@ import Track4.Dense.All
 /-!
 # `t3_targetcell`'s entry guard in the dense image (Tier C)
 
-Needs the L0 of the ELF `8f340347…` (chunk056 = `t3_targetcell` at `0x40a080`).
+Needs the L0 of the ELF `a61af7e2…` (chunk056 = `t3_targetcell` at `0x40a140`).
 `chunk056_eq`: the generated chunk is the literal program `t3tcProg`. `dense_tguard`: from the
-contract's precondition at `0x40a080`, the guard (`seg_guard`) reaches the old `targetcell` at
-`0x4091b0` or the fast path at `0x40a0b8` with `GuardMem` and `FastRegs`.
-`t3tc_contract_of_fast`: `targetcellContractAt` at `0x40a080` from the old contract and the fast
+contract's precondition at `0x40a140`, the guard (`seg_guard`) reaches the old `targetcell` at
+`0x4091b0` or the fast path at `0x40a178` with `GuardMem` and `FastRegs`.
+`t3tc_contract_of_fast`: `targetcellContractAt` at `0x40a140` from the old contract and the fast
 path's `FastContract` (`contract_of_guard`; both branches of the size checks).
 -/
 
@@ -30,14 +30,14 @@ theorem chunk056_eq : chunk056 = t3tcProg := by decide
 /-! ## Addresses -/
 
 theorem t3tc_entry : (letI := chunk056_layout; chunk056.toExecutable.addrOf 0) =
-    Int64.ofInt 0x40a080 := by
+    Int64.ofInt 0x40a140 := by
   letI := chunk056_layout; decide
 set_option maxHeartbeats 0 in
-theorem t3tc_old : (letI := chunk056_layout; chunk056.toExecutable.addrOf 239 + -4557) =
+theorem t3tc_old : (letI := chunk056_layout; chunk056.toExecutable.addrOf 239 + -4749) =
     Int64.ofInt oldTargetcellA := by
   letI := chunk056_layout; decide +kernel
 theorem t3tc_fast : (letI := chunk056_layout; chunk056.toExecutable.addrOf 9) =
-    Int64.ofInt 0x40a0b8 := by
+    Int64.ofInt 0x40a178 := by
   letI := chunk056_layout; decide
 
 theorem sx_ofNat (n : Nat) (hn : n < 2 ^ 31) (v : BitVec 64)
@@ -53,15 +53,15 @@ variable {n : Nat} (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 
   (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)
   (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64)
 
-/-- **The guard at `0x40a080`**: from the contract's precondition it reaches the old
-`targetcell` or the fast path (`0x40a0b8`) with `GuardMem` and `FastRegs`, changing only `rax`,
+/-- **The guard at `0x40a140`**: from the contract's precondition it reaches the old
+`targetcell` or the fast path (`0x40a178`) with `GuardMem` and `FastRegs`, changing only `rax`,
 `r10`, `r11` and the flags. -/
 theorem dense_tguard (t : MachineData)
     (hpre : TPre rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra t) :
     Eventually (step1 denseImage.exe)
       (fun st => Agree t st.data ∧ (st.pc = Int64.ofInt oldTargetcellA ∨
-        (st.pc = Int64.ofInt 0x40a0b8 ∧ GuardMem n M st.data.dmem ∧ FastRegs n M st.data)))
-      ⟨t, Int64.ofInt 0x40a080⟩ := by
+        (st.pc = Int64.ofInt 0x40a178 ∧ GuardMem n M st.data.dmem ∧ FastRegs n M st.data)))
+      ⟨t, Int64.ofInt 0x40a140⟩ := by
   obtain ⟨⟨-, -, hm⟩, -, -, -, -, -, -, -, hP⟩ := hpre
   obtain ⟨vn, vM, nb, hvn, hvM, -, -, bw, bb, bs, ⟨F1, h1⟩, ⟨F2, h2⟩, ⟨F3, h3⟩⟩ :=
     tguard_cells rows g gw lab ptn labv ptnv level hint M dnSz dn R ra t.regs.rsp.toBitVec t.dmem hm
@@ -78,7 +78,7 @@ theorem dense_tguard (t : MachineData)
   have hM : M < 2 ^ 25 := by have := hP.Mlt; omega
   have key : ∀ q : Program, q = t3tcProg → ∀ [WellFormedLayout q],
       Eventually (step1 q.toExecutable) (fun st => Agree t st.data ∧
-        (st.pc = q.toExecutable.addrOf 239 + -4557 ∨
+        (st.pc = q.toExecutable.addrOf 239 + -4749 ∨
          (st.pc = q.toExecutable.addrOf 9 ∧
           st.data.regs.rax.toBitVec = BitVec.signExtend 64 (vn.setWidth 32) ∧
           st.data.regs.r10.toBitVec = BitVec.signExtend 64 (vM.setWidth 32) ∧
@@ -110,16 +110,16 @@ theorem dense_tguard (t : MachineData)
       omega
     · exact ⟨hrax.trans (sx_ofNat n (by omega) vn hvn), hr10.trans (sx_ofNat M (by omega) vM hvM)⟩
 
-/-- **`t3_targetcell` meets `targetcellContractAt` at its entry `0x40a080`**, given the old
-`targetcell`'s contract at `0x4091b0` and the fast path's contract at `0x40a0b8`. -/
+/-- **`t3_targetcell` meets `targetcellContractAt` at its entry `0x40a140`**, given the old
+`targetcell`'s contract at `0x4091b0` and the fast path's contract at `0x40a178`. -/
 theorem t3tc_contract_of_fast
     (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
       tcLevel hint M dnSz dn R ra)
     (hfast : FastContract rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra
-      (Int64.ofInt 0x40a0b8)) :
-    targetcellContractAt (Int64.ofInt 0x40a080) rows g gw lab ptn labv ptnv level tcLevel hint M
+      (Int64.ofInt 0x40a178)) :
+    targetcellContractAt (Int64.ofInt 0x40a140) rows g gw lab ptn labv ptnv level tcLevel hint M
       dnSz dn R ra :=
-  contract_of_guard _ (Int64.ofInt 0x40a0b8)
+  contract_of_guard _ (Int64.ofInt 0x40a178)
     (dense_tguard rows g gw lab ptn labv ptnv level tcLevel hint M dnSz dn R ra)
     hold hfast
 

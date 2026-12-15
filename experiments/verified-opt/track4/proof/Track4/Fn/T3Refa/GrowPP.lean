@@ -206,7 +206,7 @@ theorem g_pop [WellFormedLayout refaProg] (t s : MachineData) {F : Mem 64 → Pr
     (hrsp : s.regs.rsp.toBitVec = t.regs.rsp.toBitVec - 56#64)
     (h : s.dmem =⋆ SavedF t.regs.rsp.toBitVec t ⋆ F) :
     Eventually (step1 refaProg.toExecutable)
-      (fun st => st.pc = refaProg.toExecutable.addrOf 79 + -3259 ∧
+      (fun st => st.pc = refaProg.toExecutable.addrOf 79 + -3451 ∧
         st.data.regs.rsp.toBitVec = t.regs.rsp.toBitVec ∧
         st.data.regs.rdi = t.regs.rdi ∧ st.data.regs.rsi = t.regs.rsi ∧
         st.data.regs.rdx = t.regs.rdx ∧ st.data.regs.rcx = t.regs.rcx ∧
