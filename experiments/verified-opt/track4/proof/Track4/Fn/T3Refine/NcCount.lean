@@ -39,24 +39,34 @@ variable [WellFormedLayout t3Prog]
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 1000000 in
-theorem seg_ncCount : SegNcCount := by
-  intro t P sp s fr d cell1 cell2 next r hF ha hN hS hlab hcI hbI hnx h12 h2 h8 h9 h10 hr
+/-- `SegNcCount`'s post (since iteration 12 the count loop may run in `t3_rsel`; the composition
+is `seg_ncCountD`, over the dense image). -/
+def NcCountPost (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat) (st : MachineState) : Prop :=
+  At t P { s with count := r.1, bucket := r.2.1 } (ncFr fr cell1 next) st.data ∧
+  MapN P sp s.ws (ncFr fr cell1 next) st.data ∧
+  st.data.regs.r8.toBitVec = BitVec.ofNat 64 cell1 ∧
+  st.data.regs.r9.toBitVec = BitVec.ofNat 64 cell2 ∧
+  st.data.regs.r10.toBitVec = BitVec.ofNat 64 r.2.2.1 ∧
+  st.data.regs.r11.toBitVec = BitVec.ofNat 64 r.2.2.2 ∧
+  st.data.regs.rdi.toBitVec = P.pB ∧
+  (∀ i < P.n, I32 (r.1 i)) ∧ (∀ i < P.n + 2, I32 (r.2.1 i)) ∧
+  r.2.2.1 ≤ r.2.2.2 ∧ r.2.2.2 ≤ P.n + 1 ∧
+  ((st.pc = tA kNMash ∧ r.2.2.1 = r.2.2.2) ∨ (st.pc = tA kNGroups ∧ r.2.2.1 ≠ r.2.2.2))
+
+/-- **After the count loop** (`.Ln_counted`, any mode): `t7_counted`, then the bucket. -/
+theorem nc_countTail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat)
+    (hF : Fx P) (hbI : ∀ i < P.n + 2, I32 (s.bucket i)) (h12 : cell1 < cell2) (h2 : cell2 < P.n)
+    (st : MachineState)
+    (hE : NcLEnd t P sp s (ncFr fr cell1 next) cell1 cell2 r st) :
+    Eventually (step1 t3Prog.toExecutable) (NcCountPost t P sp s fr cell1 cell2 next r) st := by
   have hnl : P.n < 1073741824 := hF.nlt
-  refine eventually_trans _ _ _ _ (t7_split t P sp s fr d cell1 next ha hN (by omega) hnx h8 h10) ?_
-  rintro ⟨d1, pc1⟩ ⟨hpc, ha1, hdi, e10, e11, e8, e9, e12, e13, e14, e15, ebx, ebp⟩
-  simp only at hpc ha1 hdi e10 e11 e8 e9 e12 e13 e14 e15 ebx ebp
-  obtain rfl : pc1 = tA (ncHead sp) := hpc
   have hfc : ncFr fr cell1 next .cell1 = cell1 := by simp [ncFr, setF]
-  have hN1 : MapN P sp s.ws (ncFr fr cell1 next) d1 :=
-    (hN.ncCongr e12 e14 ebx e13 e15 ebp).ncFr (by simp [ncFr, setF])
-  have hCI0 : NcCI P s.ws sp s.lab s.bucket cell1 cell2 r cell1 s.count 2147483647 (-1) :=
-    ⟨hcI, Or.inl ⟨rfl, rfl, rfl, hr⟩⟩
-  refine eventually_trans _ _ _ _ (t7_loop t P sp s (ncFr fr cell1 next) cell1 cell2 r hF hS hlab h2 h12
-    (cell2 + 1 - cell1) cell1 s.count 2147483647 (-1) d1 rfl (by omega) hCI0 ha1 hN1
-    (by rw [e8]; exact h8) (by rw [e9]; exact h9) hdi e10 e11) ?_
-  rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, hN2, h92, hdi2, h102, h112, hcnt, hH⟩
+  obtain ⟨d2, pc2⟩ := st
+  obtain ⟨hpc2, ha2, hN2, h92, hdi2, h102, h112, hcnt, hH⟩ := hE
   simp only at hpc2 ha2 hN2 h92 hdi2 h102 h112
-  obtain rfl : pc2 = tA kNCounted2 := hpc2
+  subst hpc2
   have hbI' := hH.i32 h2 hnl hbI
   have hle := hH.le
   have hhi := hH.hi

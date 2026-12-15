@@ -168,9 +168,27 @@ theorem nw_at {Q : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc 
 
 /-! ## The segment -/
 
-/-- **`SegNtW`**: `.Lnt` to `.Ln_cell`. -/
-theorem seg_ntW : SegNtW := by
-  intro t P s fr d split1 split2 hx ha hl hT hg hsc h12 h2n hrdx hrsi
+/-- After the mode setup (`ntw_mode`, iteration 12): the pair setup's `jmp .Lrs_p`, the window
+mode at `.Ln_cell`, or the one-word window's `jmp .Lrs_w` (`seg_ntWD` goes on in `t3_rsel`). -/
+def NtWMid [WellFormedLayout t3Prog] (t : MachineData) (P : TP) (s : St) (split1 split2 : Nat)
+    (st : MachineState) : Prop :=
+  SpOk P (ntSp P s split1 split2) ∧ ∃ fr,
+    (split2 = split1 + 1 ∧ st.pc = tA 297 + 3777 ∧
+      PairJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).v1 (ntSp P s split1 split2).v2 st.data) ∨
+    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn ≠ 1 ∧ st.pc = tA 312 ∧
+      NtWB t P (ntS P s split1 split2) fr st.data ∧
+      ModeRegs P (ntSp P s split1 split2) (ntS P s split1 split2).ws fr st.data ∧
+      st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64) ∨
+    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn = 1 ∧ st.pc = tA 309 + 3761 ∧
+      WinJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).wlo st.data)
+
+/-- **`.Lnt` to the mode setup's end** (`SegNtW`'s hypotheses; `NtWMid`). -/
+theorem seg_ntW_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (split1 split2 : Nat) (hx : Fx P) (ha : At t P s fr d) (hl : Loc s fr) (hT : MapT P d)
+    (hg : Glob P s) (hsc : Scr P s) (h12 : split1 < split2) (h2n : split2 < P.n)
+    (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 split1)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 split2) :
+    Eventually (step1 t3Prog.toExecutable) (NtWMid t P s split1 split2) ⟨d, tA kNt⟩ := by
   have hM := hx.Mlt
   have hn := hx.nlt
   have hnM := hx.nM
@@ -216,8 +234,13 @@ theorem seg_ntW : SegNtW := by
       (wsHi (ntWs P s split1 split2) P.M P.M - wsLo (ntWs P s split1 split2) P.M 0)
       (s.lab split1).toNat (s.lab split2).toNat h12 (by omega) (by omega) hM (by omega) (by omega)
       _ hN9 hr89 hr99 hr109 hr119))
-  rintro st ⟨hpc, fr', hB, hmode, h8, h11⟩
-  refine ⟨hpc, fr', hB.ha, hB.loc, ⟨hB.r12, hB.r14, hmode⟩, ⟨hv1, hv2, ?_, fun _ => ?_⟩, h8, h11⟩
+  intro st h
+  refine ⟨⟨hv1, hv2, ?_, fun _ => ?_⟩, ?_⟩
+  rotate_left 2
+  · rcases h with h | h | h
+    · exact ⟨_, Or.inl h⟩
+    · exact ⟨_, Or.inr (Or.inl h)⟩
+    · exact ⟨_, Or.inr (Or.inr h)⟩
   · show wsLo _ P.M 0 + (wsHi _ P.M P.M - wsLo _ P.M 0) ≤ P.M
     omega
   · show 0 < wsHi _ P.M P.M - wsLo _ P.M 0
