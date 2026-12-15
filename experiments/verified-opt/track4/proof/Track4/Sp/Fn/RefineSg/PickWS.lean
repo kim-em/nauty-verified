@@ -118,17 +118,21 @@ theorem pk_cc_le {a b : Nat} {s : StatusFlags} (hsf : s.sf = decide (a < b)) (ho
     (hzf : s.zf = decide (a = b)) : CondCode.le.interp s = decide (a ≤ b) := by
   simp only [CondCode.interp, hsf, hof, hzf]
   by_cases h : a < b
-  · simp [h, Nat.le_of_lt h]
+  · have h2 : a ≤ b := Nat.le_of_lt h
+    simp [h, h2]
   · by_cases h' : a = b
-    · simp [h']
-    · simp [h, h']; omega
+    · subst h'; simp
+    · have h2 : ¬ a ≤ b := by omega
+      simp [h, h', h2]
 
 theorem pk_cc_ge {a b : Nat} {s : StatusFlags} (hsf : s.sf = decide (a < b)) (hof : s.of = false) :
     CondCode.ge.interp s = decide (b ≤ a) := by
   simp only [CondCode.interp, hsf, hof]
   by_cases h : a < b
-  · simp [h, Nat.not_le_of_gt h]
-  · simp [h]; omega
+  · have h2 : ¬ b ≤ a := by omega
+    simp [h, h2]
+  · have h2 : b ≤ a := by omega
+    simp [h, h2]
 
 /-- `PassIn` after the choice of `pos` (`pk_out`'s body). -/
 theorem pk_passIn {t : MachineData} {P : RP} {st : RefineSt P.n} {d : MachineData} {V : BV}

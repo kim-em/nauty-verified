@@ -208,12 +208,13 @@ theorem pk_lastB (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
   rw [hfl.1, hfl.2.1, hfl.2.2]
   have hp1 : st.queue.size - 1 < st.queue.size := by omega
   subst hqq
-  have hPI := pk_passIn hpos hp1 hsti hrep (setF (setF V.fr .s24 Y) .s28 Z) V.w2
+  have hPI := fun f => pk_passIn hpos hp1 hsti hrep (setF (setF V.fr .s24 Y) .s28 Z) V.w2
     (fun i hi => by rw [if_neg (by omega)])
     (by rw [setF_ne _ _ (by decide), setF_self]; exact hY) (by rw [setF_self]; exact hZ')
     (by rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact h40)
-    (pk_at_status hat3 _) ⟨hregs3.lab, hregs3.ptn, hregs3.level⟩ hrbp3 hrax2
-  refine .done _ (pkStop_442 rfl ⟨hlt, _, hPI, fun hg => ?_, fun hg => ?_⟩)
+    (pk_at_status hat3 f) (d := { s2 with status := f })
+    ⟨hregs3.lab, hregs3.ptn, hregs3.level⟩ hrbp3 hrax2
+  refine .done _ (pkStop_442 rfl ⟨hlt, _, hPI _, fun hg => ?_, fun hg => ?_⟩)
   · have h := (pk_cc_le (a := st.ptn[st.queue[st.queue.size - 1]!]!) (b := P.level)
       rfl rfl rfl).symm.trans hg
     rw [hpos]; exact of_decide_eq_true h

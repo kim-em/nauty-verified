@@ -96,7 +96,7 @@ theorem pk_probe9 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[9]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[9]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -190,7 +190,7 @@ theorem pk_probe8 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[8]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[8]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -284,7 +284,7 @@ theorem pk_probe7 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[7]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[7]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -378,7 +378,7 @@ theorem pk_probe6 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[6]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[6]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -472,7 +472,7 @@ theorem pk_probe5 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[5]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[5]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -566,7 +566,7 @@ theorem pk_probe4 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[4]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[4]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -660,7 +660,7 @@ theorem pk_probe3 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[3]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[3]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -754,7 +754,7 @@ theorem pk_probe2 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[2]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[2]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
@@ -848,7 +848,7 @@ theorem pk_probe1 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
       ⟨fun hg => ?_, fun hg => ?_⟩)
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[1]!]!) rfl rfl).symm.trans hg
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
-        hrcx, rfl, rfl, rfl⟩
+        (by kaddr; exact hrcx), rfl, rfl, rfl⟩
     · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[1]!]!) rfl rfl).symm.trans hg
       have hle := of_decide_eq_false h
       exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
