@@ -129,7 +129,7 @@ def SegNtE : Prop :=
 def SegNCellE : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (k cell1 prev : Nat) (s' : St),
-    Fx P → At t P s fr d → Loc s fr → MapN P sp fr d → SpOk P sp → HInv P cell1 s →
+    Fx P → At t P s fr d → Loc s fr → MapN P sp s.ws fr d → SpOk P sp → HInv P cell1 s →
     prev < P.n → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
     d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
     ntCellsE P.par sp k cell1 prev s = some s' → s'.numcells < 2 * P.n →
@@ -145,21 +145,21 @@ nonsingleton cell's end is the loaded `count[cell1+1]` (`r9`, sign-extended), no
 def SegNcHeadE : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 prev : Nat),
-    Fx P → At t P s fr d → MapN P sp fr d →
+    Fx P → At t P s fr d → MapN P sp s.ws fr d →
     (∀ i < P.n, I32 (s.ptn i)) → s.ptn (P.n - 1) ≤ P.level → (∀ i < P.n, I32 (s.count i)) →
     cell1 < 2147483648 → prev < P.n →
     d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 → d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
     Eventually (step1 t3Prog.toExecutable)
       (fun st =>
-        (¬ cell1 < P.n ∧ st.pc = tA kNDone ∧ At t P s fr st.data ∧ MapN P sp fr st.data) ∨
+        (¬ cell1 < P.n ∧ st.pc = tA kNDone ∧ At t P s fr st.data ∧ MapN P sp s.ws fr st.data) ∨
         (cell1 < P.n ∧ s.ptn cell1 ≤ P.level ∧ st.pc = tA kNCell ∧
           At t P (if cell1 = 0 then s else { s with count := upd s.count prev (s.count cell1) })
             fr st.data ∧
-          MapN P sp fr st.data ∧
+          MapN P sp s.ws fr st.data ∧
           st.data.regs.r8.toBitVec = BitVec.ofInt 64 (s.count cell1) ∧
           st.data.regs.r11.toBitVec = BitVec.ofNat 64 prev) ∨
         (cell1 < P.n ∧ (P.level : Int) < s.ptn cell1 ∧ cell1 + 1 < P.n ∧
-          st.pc = tA kNSplit ∧ At t P s fr st.data ∧ MapN P sp fr st.data ∧
+          st.pc = tA kNSplit ∧ At t P s fr st.data ∧ MapN P sp s.ws fr st.data ∧
           st.data.regs.r8.toBitVec = BitVec.ofNat 64 cell1 ∧
           st.data.regs.r9.toBitVec = BitVec.ofInt 64 (s.count (cell1 + 1)) ∧
           st.data.regs.r10.toBitVec = BitVec.ofInt 64 (s.count cell1) ∧

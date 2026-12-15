@@ -264,14 +264,13 @@ t3_refine:
 	cmpq	%rdx, %rsi
 	jle	.Lt_part
 	jmp	.Lt_parted
+	/* DM-T1: the run of out-steps at a fixed c1. Each step of the C swaps lab[c1] and lab[c2]
+	   and tests the new lab[c1]; here lab[c1]'s store is deferred to the end of the run
+	   (.Lt_oin / .Lt_oend): inside the run lab[c1] is held in rcx (labc1), lab[c2] is
+	   never c1 (c1 < c2 there), so every other load and store is the C's.
+	   At .Lt_out: rcx = labc1 = lab[c1] (just loaded at .Lt_part), not in gptr; c1 <= c2. */
 .Lt_out:
-	movslq	(%r12,%rdx,4), %rax
-	movl	%eax, (%r12,%rsi,4)	/* lab[c1] = lab[c2] */
-	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
-	decq	%rdx			/* --c2 */
-	movq	%rax, %rcx		/* the new lab[c1], kept (no reload) */
-	cmpq	%rdx, %rsi
-	jle	.Lt_test
+	jmp	t3_rout			/* DM-T2: the out-step run, out of line */
 .Lt_parted:				/* here c1 = c2 + 1 */
 	movq	%r8, %r11		/* prev = cell1 */
 	cmpq	%r8, %rdx
@@ -422,10 +421,7 @@ t3_refine:
 	movq	%r11, %rcx
 	movabsq	$MIN, %rbp
 	shrq	%cl, %rbp		/* bit(v2) */
-	cmpq	%r10, %r11
-	jne	.Lnt_go
-	xorl	%ebp, %ebp		/* v2 == v1: no second test */
-	jmp	.Lnt_go
+	jmp	.Lrs_p		/* DM-S1: same word -> mode 2 (v2 == v1 is a same-word case) */
 .Lnt_window:
 	movq	$0, S_MODE(%rsp)
 	leaq	(%r8,%r9), %rax		/* wlo + wn */
@@ -435,6 +431,9 @@ t3_refine:
 	movq	%r9, %r15
 	negq	%r15			/* -wn */
 	movq	S_STRIDE(%rsp), %rbp	/* window mode: rbp = stride */
+	cmpq	$1, %r9
+	jne	.Lnt_go
+	jmp	.Lrs_w			/* DM-S1: wn == 1 -> mode 2 */
 .Lnt_go:
 	xorl	%r8d, %r8d		/* cell1 = 0 */
 	xorl	%r11d, %r11d		/* prev = 0 */
@@ -458,8 +457,9 @@ t3_refine:
 	   The bucket is filled afterwards, only for a cell that splits. */
 	movl	$0x7fffffff, %r10d	/* bmin */
 	movq	$-1, %r11		/* bmax */
-	cmpq	$0, S_MODE(%rsp)
-	je	.Ln_welem
+	cmpq	$1, S_MODE(%rsp)
+	jb	.Ln_welem
+	ja	.Ln_s2			/* DM-S1: mode 2, one word */
 	movq	S_STRIDE(%rsp), %rdi	/* pair mode: rdi = stride */
 .Ln_pelem:				/* pair mode */
 	movslq	(%r12,%r8,4), %rdx
@@ -480,6 +480,8 @@ t3_refine:
 	cmpq	%r9, %r8
 	jle	.Ln_pelem
 	jmp	.Ln_counted
+.Ln_s2:
+	jmp	.Lrs_loop		/* DM-S1 (a jmp: no jcc leaves t3_refine) */
 .Ln_welem:				/* window mode; rbp = stride */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
@@ -745,7 +747,7 @@ t3_refine:
 	.globl t3_pad0
 	.type t3_pad0,@function
 t3_pad0:
-	.p2align 6
+	.nops 0x40a140 - (0x4098c0 + (. - t3_refine)), 11	/* DM-T2: t3_targetcell stays at 0x40a140 */
 	.size t3_pad0, .-t3_pad0
 
 /* t3_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): naugraph.c's targetcell
@@ -1783,6 +1785,161 @@ t3_tcR:
 	jl	.Ltr_W4
 	jmp	.Ltc_R_store
 	.size t3_tcR, .-t3_tcR
+
+	.globl t3_pad8
+	.type t3_pad8,@function
+t3_pad8:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad8, .-t3_pad8
+
+/* t3_rsel (DM-S1): t3_refine's single-word count mode (S_MODE = 2), out of line.
+   .Lrs_p: from the pair setup (rbx = g + 8 (v1 >> 6), r13 = bit(v1), r15 = g + 8 (v2 >> 6),
+     rbp = bit(v2), S_MODE = 1): if both tests read the same word (rbx == r15; always so when
+     v2 == v1), S_MODE = 2, r13 = bit(v1) | bit(v2), rbp = stride; else unchanged (then v2 != v1,
+     rbp = bit(v2) as the old code left it). Back to .Lnt_go.
+   .Lrs_w: from the window setup when wn == 1 (rbx = g + 8 (wlo + 1), r13 = workset + 8 (wlo + 1),
+     rbp = stride): rbx = g + 8 wlo, r13 = workset[wlo], S_MODE = 2. Back to .Lnt_go.
+   .Lrs_loop: from .Ln_split in mode 2 (r8 cell1, r9 cell2, r10 bmin, r11 bmax as there):
+     count[i] = popcount(row(lab[i])[w] & r13) (= the two bit tests in pair mode, since bit(v1)
+     and bit(v2) are distinct bits of one word or equal; = the one-word window count), bmin/bmax
+     by cmov; back to .Ln_counted. Clobbers rax, rdx (the pair loop clobbers rax, rcx, rdx). */
+	.globl t3_rsel
+	.type t3_rsel,@function
+t3_rsel:
+.Lrs_p:
+	cmpq	%rbx, %r15
+	je	.Lrs_same
+	jmp	.Lnt_go			/* different words: mode 1 (then v2 != v1) */
+.Lrs_same:
+	orq	%rbp, %r13		/* bit(v1) | bit(v2) */
+	movq	$2, S_MODE(%rsp)
+	movq	S_STRIDE(%rsp), %rbp
+	jmp	.Lnt_go
+.Lrs_w:
+	movq	-8(%r13), %r13		/* workset[wlo] */
+	subq	$8, %rbx		/* g + 8 wlo */
+	movq	$2, S_MODE(%rsp)
+	jmp	.Lnt_go
+.Lrs_loop:				/* DM-M1: the first element sets bmin = bmax = its count */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10		/* bmin */
+	movq	%rax, %r11		/* bmax */
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrs_done
+.Lrs_eq:				/* loop head: every count so far = bmin = bmax */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrs_mm1		/* a different count: min/max from here on */
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrs_eq
+.Lrs_done:
+	jmp	.Ln_counted
+.Lrs_mm:				/* loop head: general bmin/bmax (cmov) */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrs_mm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrs_mm
+	jmp	.Ln_counted
+	.size t3_rsel, .-t3_rsel
+
+	.globl t3_pad9
+	.type t3_pad9,@function
+t3_pad9:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad9, .-t3_pad9
+
+/* t3_rout (DM-T2): t3_refine's trivial-pass run of out-steps at a fixed c1, out of line.
+   Entered by .Lt_out's jmp with Map T and rsi c1, rdx c2 (c1 <= c2), r8 cell1, r9 cell2,
+   r10 next, rdi gptr, rcx = labc1 = lab[c1] (just loaded), not in gptr.
+   Each step of the C swaps lab[c1] and lab[c2] and tests the new lab[c1]; here lab[c1]'s store
+   is deferred to the end of the run: inside the run lab[c1] is held in rcx, lab[c2] (c2 > c1)
+   is loaded and stored as in the C. Two steps per pass while c2 >= c1 + 2.
+   Exits (jmp only): .Lt_part / .Lt_parted as the C's loop would continue (rsi, rdx as there),
+   or, when no vertex of the cell is in gptr (c1 == cell1 at the end), straight to .Lt_cell with
+   prev = cell1, cell1 = next (what .Lt_parted/.Lt_next do for c2 = cell1 - 1 < cell1).
+   Clobbers rax, rbx, r11 (prev: dead until .Lt_parted writes it; set on the shortcut). */
+	.globl t3_rout
+	.type t3_rout,@function
+t3_rout:
+	cmpq	%rdx, %rsi
+	je	.Lro_end		/* c1 == c2: the C's last swap is lab[c1] with itself */
+	leaq	1(%rsi), %r11		/* c1 + 1 */
+	cmpq	%r11, %rdx
+	je	.Lro_1
+.Lro_2:					/* loop head: c2 >= c1 + 2, rcx = labc1 (not in gptr) */
+	movslq	(%r12,%rdx,4), %rax	/* lab[c2] */
+	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
+	movq	%rax, %rcx		/* labc1 = old lab[c2] */
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_inA
+	movslq	-4(%r12,%rdx,4), %rax	/* lab[c2 - 1] */
+	movl	%ecx, -4(%r12,%rdx,4)	/* lab[c2 - 1] = labc1 */
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	subq	$2, %rdx		/* c2 -= 2 */
+	testq	%rbx, %rbx
+	js	.Lro_in
+	cmpq	%r11, %rdx
+	jg	.Lro_2			/* c2 >= c1 + 2 */
+	jne	.Lro_end		/* c2 == c1 */
+.Lro_1:					/* c2 == c1 + 1: one step */
+	movslq	(%r12,%rdx,4), %rax
+	movl	%ecx, (%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	decq	%rdx			/* c2 = c1 */
+	testq	%rbx, %rbx
+	js	.Lro_in
+.Lro_end:				/* c1 == c2, labc1 not in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	cmpq	%r8, %rsi
+	jne	.Lro_end2
+	movq	%r8, %r11		/* no split: prev = cell1 */
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lt_cell
+.Lro_end2:
+	decq	%rdx			/* c2 = c1 - 1 */
+	jmp	.Lt_parted
+.Lro_inA:
+	decq	%rdx			/* --c2 */
+.Lro_in:				/* c1 <= c2, labc1 in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	incq	%rsi			/* ++c1 */
+	cmpq	%rdx, %rsi
+	jg	.Lro_parted
+	jmp	.Lt_part
+.Lro_parted:
+	jmp	.Lt_parted
+	.size t3_rout, .-t3_rout
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */

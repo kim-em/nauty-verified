@@ -54,11 +54,11 @@ abbrev kSplit2 : Nat := 105      -- the `ptn[split1]` test (rsi = rdx = split1; 
 abbrev kSplit2Done : Nat := 118  -- `.Lsplit2_done`
 abbrev kT : Nat := 127           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
 abbrev kTCell : Nat := 132       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 237          -- `.Lnt`
-abbrev kNCell : Nat := 319       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 570       -- `.Ln_done`
-abbrev kFinish : Nat := 575      -- `.Lfinish`
-abbrev kOld : Nat := 595         -- `.Lold` (`jmp 0x407d10`)
+abbrev kNt : Nat := 230          -- `.Lnt`
+abbrev kNCell : Nat := 312       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 566       -- `.Ln_done`
+abbrev kFinish : Nat := 571      -- `.Lfinish`
+abbrev kOld : Nat := 591         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 
@@ -549,16 +549,28 @@ structure MapT (P : TP) (d : MachineData) : Prop where
   r15 : d.regs.r15.toBitVec = BitVec.ofNat 64 P.level
   rbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 P.n
 
-/-- A1's counting-mode registers and `S_MODE` for the splitter `sp`: pair mode
-`rbx = g + 8 (v1 >> 6)`, `r13 = bit v1`, `r15 = g + 8 (v2 >> 6)`, `rbp = bit v2` (`0` if
-`v2 = v1`), `S_MODE = 1`; window mode `rbx = g + 8 (wlo + wn)`, `r13 = workset + 8 (wlo + wn)`,
-`r15 = -wn`, `rbp = 8 M` (the stride; A4L), `S_MODE = 0`. -/
-def ModeRegs (P : TP) (sp : Spl) (fr : SF → Int) (d : MachineData) : Prop :=
+/-- A1's counting-mode registers and `S_MODE` for the splitter `sp` (`ws` the workset):
+pair mode, `v1`, `v2` in different words: `rbx = g + 8 (v1 >> 6)`, `r13 = bit v1`,
+`r15 = g + 8 (v2 >> 6)`, `rbp = bit v2`, `S_MODE = 1`; window mode, `wn ≠ 1`:
+`rbx = g + 8 (wlo + wn)`, `r13 = workset + 8 (wlo + wn)`, `r15 = -wn`, `rbp = 8 M` (the stride;
+A4L), `S_MODE = 0`; single-word mode (iteration 12, `t3_rsel`), pair mode with `v1`, `v2` in
+one word or window mode with `wn = 1`: `rbx = g + 8 w` (`w` that word), `r13` the mask
+(`bit v1 ||| bit v2`, resp. `workset[wlo]`), `rbp = 8 M`, `S_MODE = 2`. -/
+def ModeRegs (P : TP) (sp : Spl) (ws : Nat → BitVec 64) (fr : SF → Int) (d : MachineData) : Prop :=
   if sp.pair then
-    fr .mode = 1 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v1 / 64)) ∧
-      d.regs.r13.toBitVec = bit sp.v1 ∧
-      d.regs.r15.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v2 / 64)) ∧
-      d.regs.rbp.toBitVec = (if sp.v2 = sp.v1 then 0#64 else bit sp.v2)
+    if sp.v1 / 64 = sp.v2 / 64 then
+      fr .mode = 2 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v1 / 64)) ∧
+        d.regs.r13.toBitVec = bit sp.v1 ||| bit sp.v2 ∧
+        d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
+    else
+      fr .mode = 1 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v1 / 64)) ∧
+        d.regs.r13.toBitVec = bit sp.v1 ∧
+        d.regs.r15.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v2 / 64)) ∧
+        d.regs.rbp.toBitVec = bit sp.v2
+  else if sp.wn = 1 then
+    fr .mode = 2 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * sp.wlo) ∧
+      d.regs.r13.toBitVec = ws sp.wlo ∧
+      d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
   else
     fr .mode = 0 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
@@ -567,10 +579,10 @@ def ModeRegs (P : TP) (sp : Spl) (fr : SF → Int) (d : MachineData) : Prop :=
 
 /-- A1's Map N (the nontrivial pass, `.Lnt_go` to `.Ln_done`): `r12` lab, `r14` count, the
 mode registers. -/
-structure MapN (P : TP) (sp : Spl) (fr : SF → Int) (d : MachineData) : Prop where
+structure MapN (P : TP) (sp : Spl) (ws : Nat → BitVec 64) (fr : SF → Int) (d : MachineData) : Prop where
   r12 : d.regs.r12.toBitVec = P.pl
   r14 : d.regs.r14.toBitVec = P.pcnt
-  mode : ModeRegs P sp fr d
+  mode : ModeRegs P sp ws fr d
 
 /-- The splitter's facts the count loop needs: `v1`, `v2` vertices, the window inside the
 `m` words and nonempty in window mode. -/

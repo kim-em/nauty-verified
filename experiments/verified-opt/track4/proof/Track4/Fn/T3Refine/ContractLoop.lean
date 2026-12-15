@@ -1,13 +1,16 @@
 import Track4.Fn.T3Refine.ContractNext
 import Track4.Fn.T3Refine.PureEMain
 import Track4.Fn.T3Refine.SegsE
+import Track4.Fn.T3Refine.TrivD
+import Track4.Fn.T3Refine.NtPass
 
 /-!
 # `t3_refine`'s main loop in the dense program (Tier C)
 
 By induction on the CT3 model's `loopE` fuel with the invariant `InvE`: each turn is `SegHead`,
 the `nextelement` calls (`t3_callret`) with `SegRet1`/`SegRet2`, then `SegSplit2E` and one of the
-passes `SegTrivE`/`SegNtE`, back at `.Lmain`. `SegSplit2E`, `SegTrivE`, `SegNtE` are hypotheses
+passes `SegTrivD`/`SegNtD` (over the dense image, since iteration 12), back at `.Lmain`.
+`SegSplit2E`, `SegTrivD`, `SegNtD` are hypotheses
 (proved in their own files); `SegHead`, `SegRet1`, `SegRet2` are `seg_head`, `seg_ret1`,
 `seg_ret2`.
 -/
@@ -109,7 +112,7 @@ theorem nextSpec_range {a : Nat → BitVec 64} {M : Nat} {pos r : Int} (h : Next
 
 section
 variable (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2E)
-  (hTriv : ∀ [WellFormedLayout t3Prog], SegTrivE) (hNt : ∀ [WellFormedLayout t3Prog], SegNtE)
+  (hTriv : SegTrivD) (hNt : SegNtD)
   {t : MachineData} {P : TP} {ctx : Ctx P.n} (hx : Fx P)
   (hrows : ∀ v < P.n, SetRep (fun w => P.gw (P.M * v + w)) P.M ctx.g[v]!)
 include hSplit hTriv hNt hx hrows
@@ -154,8 +157,7 @@ theorem t3_picked {k : Nat} {s' : St}
         (delSE s split1 split1) = some s1 := by
       rw [← passE_triv P (delSE s split1 split1) split1]
       exact hpass
-    refine eventually_trans _ _ _ _ (xfer3 (fun A => PassPostA A t P s1) kT (by decide) d2
-      fun {_} => hTriv t P (delSE s split1 split1) fr2 d2 split1 s1 hx ha2 hl2 hT2
+    refine eventually_trans _ _ _ _ (hTriv t P (delSE s split1 split1) fr2 d2 split1 s1 hx ha2 hl2 hT2
         (glob_delSE hg _ _) (scr_delSE hs _ _) hs1 hdx2 htr hg1.nc.2) ?_
     rintro ⟨d3, pc3⟩ ⟨hpc3, hat3, hs3⟩
     obtain rfl : pc3 = dA3 kMain := hpc3
@@ -166,8 +168,7 @@ theorem t3_picked {k : Nat} {s' : St}
         (ntS P (delSE s split1 split2) split1 split2) = some s1 := by
       rw [← passE_nt P (delSE s split1 split2) hne]
       exact hpass
-    refine eventually_trans _ _ _ _ (xfer3 (fun A => PassPostA A t P s1) kNt (by decide) d2
-      fun {_} => hNt t P (delSE s split1 split2) fr2 d2 split1 split2 s1 hx ha2 hl2 hT2
+    refine eventually_trans _ _ _ _ (hNt t P (delSE s split1 split2) fr2 d2 split1 split2 s1 hx ha2 hl2 hT2
         (glob_delSE hg _ _) (scr_delSE hs _ _) hlt hb2.2 hdx2 hsi2 hnt hg1.nc.2) ?_
     rintro ⟨d3, pc3⟩ ⟨hpc3, hat3, hs3⟩
     obtain rfl : pc3 = dA3 kMain := hpc3

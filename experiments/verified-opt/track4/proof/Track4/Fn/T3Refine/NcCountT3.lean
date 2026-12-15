@@ -46,7 +46,7 @@ theorem t7_lea1 (x : UInt64) :
   have h2 : BitVec.ofInt 64 (Int64.toInt 1) = 1#64 := by decide
   rw [h1, h2, BitVec.add_zero]; rfl
 
-abbrev kNCounted2 : Nat := 410  -- after `.Ln_counted`'s `movq S_BUCKET, %rdi`: `movq S_CELL1, %r8`
+abbrev kNCounted2 : Nat := 406  -- after `.Ln_counted`'s `movq S_BUCKET, %rdi`: `movq S_CELL1, %r8`
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in

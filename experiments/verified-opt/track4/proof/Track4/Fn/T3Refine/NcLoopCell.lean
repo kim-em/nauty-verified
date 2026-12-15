@@ -32,8 +32,8 @@ def mS (s : St) (C B : Nat → Int) (bmin cell1 : Nat) : St :=
 /-- The registers a cell's blocks may write. -/
 abbrev cellRegs : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11]
 
-theorem RegK.mapN {l : List Reg64} {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
-    (h : RegK l d d') (hl : ∀ r ∈ l, r ∈ cellRegs) (hN : MapN P sp fr d) : MapN P sp fr d' := by
+theorem RegK.mapN {l : List Reg64} {P : TP} {sp : Spl} {ws : Nat → BitVec 64} {fr : SF → Int} {d d' : MachineData}
+    (h : RegK l d d') (hl : ∀ r ∈ l, r ∈ cellRegs) (hN : MapN P sp ws fr d) : MapN P sp ws fr d' := by
   have g : ∀ r : Reg64, r ∉ cellRegs → d'.regs.get64 r = d.regs.get64 r :=
     fun r hr => h r fun h' => hr (hl r h')
   refine hN.ncCongr ?_ ?_ ?_ ?_ ?_ ?_ <;>
@@ -63,7 +63,7 @@ variable [WellFormedLayout t3Prog]
 /-- After one nonsingleton cell, at `.Ln_cell` (CT3): the model state `s1` and the new `prev`. -/
 def CellPostE (t : MachineData) (P : TP) (sp : Spl) (s1 : St) (prev : Nat) (nx : Int)
     (st : MachineState) : Prop :=
-  st.pc = tA kNCell ∧ ∃ fr', At t P s1 fr' st.data ∧ Loc s1 fr' ∧ MapN P sp fr' st.data ∧
+  st.pc = tA kNCell ∧ ∃ fr', At t P s1 fr' st.data ∧ Loc s1 fr' ∧ MapN P sp s1.ws fr' st.data ∧
     st.data.regs.r8.toBitVec = BitVec.ofInt 64 nx ∧
     st.data.regs.r11.toBitVec = BitVec.ofNat 64 prev ∧ NcInv P s1 ∧ prev < P.n
 
@@ -81,8 +81,8 @@ theorem nc_mash_end (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.r10, .r11] d d' →
       (d'.dmem =⋆ Body P { S with count := upd (upd S.count cell1 nx) (cell1 + 1) cell2 } fr) →
       d'.regs.r10.toBitVec = BitVec.ofInt 64 nx → d'.regs.r11.toBitVec = BitVec.ofNat 64 cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 560⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 422⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 556⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 418⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   have hc1 : cell1 < P.n := by omega
@@ -140,7 +140,7 @@ theorem nc_mash_end (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1
 theorem nc_cell_mashE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
     (d : MachineData) (cell1 cell2 : Nat) (nx : Int) (C B : Nat → Int) (bmin : Nat)
     (hF : Fx P) (ha : At t P { s with count := C, bucket := B } (ncFr fr cell1 nx) d)
-    (hl : Loc s fr) (hN : MapN P sp (ncFr fr cell1 nx) d) (hI : NcInv P s)
+    (hl : Loc s fr) (hN : MapN P sp s.ws (ncFr fr cell1 nx) d) (hI : NcInv P s)
     (hc12 : cell1 < cell2) (hc2 : cell2 < P.n) (hnx : I32 nx)
     (hC : ∀ i < P.n, I32 (C i)) (hB : ∀ i < P.n + 2, I32 (B i)) (hbn : bmin ≤ P.n + 1)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)

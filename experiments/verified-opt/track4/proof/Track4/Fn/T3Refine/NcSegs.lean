@@ -23,19 +23,32 @@ open Std.ExtHashMap
 open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
-abbrev kNScan : Nat := 325      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
-abbrev kNScanned : Nat := 563   -- `.Ln_scanned`
-abbrev kNSingle : Nat := 567    -- `.Ln_single`
-abbrev kNSplit : Nat := 328     -- `.Ln_split`
-abbrev kNPelem : Nat := 335     -- `.Ln_pelem` (pair-mode count loop head: r8 i, r10 bmin, r11 bmax; bottom-tested)
-abbrev kNWelem : Nat := 354     -- `.Ln_welem` (window-mode count loop head, bottom-tested)
-abbrev kNWord : Nat := 380      -- `.Ln_word` (A4L: four words per pass, head: rcx k, bottom-tested)
-abbrev kNCounted : Nat := 408   -- `.Ln_counted` (`r8 = S_CELL1`; `cmpq %r11, %r10; jne .Ln_fill`)
-abbrev kNMash : Nat := 416      -- `leaq (%r10,%r8), %rcx` (bmin = bmax, after `bucket[bmin] = cell2 + 1 - cell1`: MASH, -> `.Ln_subdone`)
-abbrev kNFill : Nat := 427      -- `.Ln_fill` (bmin ≠ bmax: `rax = bmin`)
-abbrev kNZero : Nat := 429      -- `.Ln_zero` (head: rax j; `bucket[bmin..bmax] = 0`, bottom-tested)
-abbrev kNTally : Nat := 435     -- `.Ln_tally` (head: rax i; `++bucket[count[i]]`, bottom-tested)
-abbrev kNGroups : Nat := 441    -- `.Ln_groups` (`movq $-1, S_MAXCELL`; no label directive since iteration 7)
+abbrev kNScan : Nat := 318      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
+abbrev kNScanned : Nat := 559   -- `.Ln_scanned`
+abbrev kNSingle : Nat := 563    -- `.Ln_single`
+abbrev kNSplit : Nat := 321     -- `.Ln_split`
+abbrev kNPelem : Nat := 329     -- `.Ln_pelem` (pair-mode count loop head: r8 i, r10 bmin, r11 bmax; bottom-tested)
+abbrev kNWelem : Nat := 350     -- `.Ln_welem` (window-mode count loop head, bottom-tested)
+abbrev kNWord : Nat := 376      -- `.Ln_word` (A4L: four words per pass, head: rcx k, bottom-tested)
+abbrev kNCounted : Nat := 404   -- `.Ln_counted` (`r8 = S_CELL1`; `cmpq %r11, %r10; jne .Ln_fill`)
+abbrev kNMash : Nat := 412      -- `leaq (%r10,%r8), %rcx` (bmin = bmax, after `bucket[bmin] = cell2 + 1 - cell1`: MASH, -> `.Ln_subdone`)
+abbrev kNFill : Nat := 423      -- `.Ln_fill` (bmin ≠ bmax: `rax = bmin`)
+abbrev kNZero : Nat := 425      -- `.Ln_zero` (head: rax j; `bucket[bmin..bmax] = 0`, bottom-tested)
+abbrev kNTally : Nat := 431     -- `.Ln_tally` (head: rax i; `++bucket[count[i]]`, bottom-tested)
+abbrev kNGroups : Nat := 437    -- `.Ln_groups` (`movq $-1, S_MAXCELL`; no label directive since iteration 7)
+
+/-- The counting mode `S_MODE` of the splitter `sp` (iteration 12): `1` pair mode with `v1`, `v2`
+in different words, `0` window mode with `wn ≠ 1`, `2` the single-word mode (`t3_rsel`). -/
+def ncMode (sp : Spl) : Nat :=
+  if sp.pair then (if sp.v1 / 64 = sp.v2 / 64 then 2 else 1) else (if sp.wn = 1 then 2 else 0)
+
+theorem ModeRegs.mode_eq {P : TP} {sp : Spl} {ws : Nat → BitVec 64} {fr : SF → Int} {d : MachineData}
+    (h : ModeRegs P sp ws fr d) : fr .mode = (ncMode sp : Int) := by
+  unfold ModeRegs at h; unfold ncMode
+  split <;> split <;> simp_all
+
+theorem ncMode_cases (sp : Spl) : ncMode sp = 0 ∨ ncMode sp = 1 ∨ ncMode sp = 2 := by
+  unfold ncMode; split <;> split <;> simp
 
 section Segs
 variable [WellFormedLayout t3Prog]
@@ -50,21 +63,21 @@ The frame and the Map N registers are unchanged throughout. -/
 def SegNcHead : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 prev : Nat),
-    Fx P → At t P s fr d → MapN P sp fr d →
+    Fx P → At t P s fr d → MapN P sp s.ws fr d →
     (∀ i < P.n, I32 (s.ptn i)) → s.ptn (P.n - 1) ≤ P.level → (∀ i < P.n, I32 (s.count i)) →
     cell1 < 2147483648 → prev < P.n →
     d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 → d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
     Eventually (step1 t3Prog.toExecutable)
       (fun st =>
-        (¬ cell1 < P.n ∧ st.pc = tA kNDone ∧ At t P s fr st.data ∧ MapN P sp fr st.data) ∨
+        (¬ cell1 < P.n ∧ st.pc = tA kNDone ∧ At t P s fr st.data ∧ MapN P sp s.ws fr st.data) ∨
         (cell1 < P.n ∧ cell1 = cellEnd s.ptn P.level (P.n - cell1) cell1 ∧ st.pc = tA kNCell ∧
           At t P (if cell1 = 0 then s else { s with count := upd s.count prev (s.count cell1) })
             fr st.data ∧
-          MapN P sp fr st.data ∧
+          MapN P sp s.ws fr st.data ∧
           st.data.regs.r8.toBitVec = BitVec.ofInt 64 (s.count cell1) ∧
           st.data.regs.r11.toBitVec = BitVec.ofNat 64 prev) ∨
         (cell1 < P.n ∧ cell1 ≠ cellEnd s.ptn P.level (P.n - cell1) cell1 ∧
-          st.pc = tA kNSplit ∧ At t P s fr st.data ∧ MapN P sp fr st.data ∧
+          st.pc = tA kNSplit ∧ At t P s fr st.data ∧ MapN P sp s.ws fr st.data ∧
           st.data.regs.r8.toBitVec = BitVec.ofNat 64 cell1 ∧
           st.data.regs.r9.toBitVec =
             BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - cell1) cell1) ∧
@@ -85,7 +98,7 @@ the new `count`/`bucket` and `bmin ≤ bmax ≤ n + 1`. -/
 def SegNcCount : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat),
-    Fx P → At t P s fr d → MapN P sp fr d → SpOk P sp →
+    Fx P → At t P s fr d → MapN P sp s.ws fr d → SpOk P sp →
     (∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n) →
     (∀ i < P.n, I32 (s.count i)) → (∀ i < P.n + 2, I32 (s.bucket i)) → I32 next →
     cell1 < cell2 → cell2 < P.n →
@@ -95,7 +108,7 @@ def SegNcCount : Prop :=
     Eventually (step1 t3Prog.toExecutable)
       (fun st =>
         At t P { s with count := r.1, bucket := r.2.1 } (ncFr fr cell1 next) st.data ∧
-        MapN P sp (ncFr fr cell1 next) st.data ∧
+        MapN P sp s.ws (ncFr fr cell1 next) st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 cell1 ∧
         st.data.regs.r9.toBitVec = BitVec.ofNat 64 cell2 ∧
         st.data.regs.r10.toBitVec = BitVec.ofNat 64 r.2.2.1 ∧
