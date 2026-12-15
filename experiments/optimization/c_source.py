@@ -3282,6 +3282,123 @@ SPARSE_CANDIDATES["bcsg"] = sparse_bcsg_source
 sparse_candidate_source = sparse_bcsg_source
 
 
+# Track 2: isautom_sg's loop is isautom_sg_core, which takes the struct nv_iasg (the interface
+# of asm/isautom_sg_core.S) through the static nv_iasg_arg.
+IASG_OLD = """boolean
+isautom_sg(graph *g, int *p, boolean digraph, int m, int n)
+{
+    int *d,*e;
+    size_t *v;
+    int i,pi,di;
+    size_t vi,vpi;
+    int *wp;
+    short *mark,tv;
+
+    SG_VDE(g,v,d,e);
+
+    PREPAREMARKS1(n);
+
+    for (i = 0; i < n; ++i)
+    if (p[i] != i || digraph)
+    {
+        pi = p[i];
+        di = d[i];
+        if (d[pi] != di) return FALSE;
+
+        vi = v[i];
+        vpi = v[pi];
+        RESETMARKS1;
+        if (di > 0)
+        {
+            mark = vmark1; tv = vmark1_val;
+            wp = e + vi;
+            do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
+            wp = e + vpi; di = d[pi];
+            do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);
+        }
+    }
+
+    return TRUE;
+}
+"""
+
+IASG_E0 = "static int nv_sg_e0[1];      /* e when the graph has no edges: regions are nonempty */\n"
+
+IASG_NEW = """/* The state of isautom_sg's loop (isautom_sg_core). isautom_sg_core reaches every array it
+   reads or writes through the struct; mark and val are vmark1 and vmark1_val, and e has elen
+   entries (nv_sg_e0 and 1 for a graph without edges, so that every region is nonempty). */
+struct nv_iasg {
+    size_t *v;                /* 0 */
+    int *d,*e,*p;             /* 8 16 24 */
+    short *mark;              /* 32: vmark1 */
+    size_t marksz;            /* 40: vmark1_sz */
+    int digraph,n;            /* 48 52 */
+    int val;                  /* 56: vmark1_val */
+    size_t elen;              /* 64; size 72 */
+};
+static struct nv_iasg nv_iasg_arg;
+""" + IASG_E0 + """long isautom_sg_core(struct nv_iasg *a);
+
+boolean
+isautom_sg(graph *g, int *p, boolean digraph, int m, int n)
+{
+    long r;
+    preparemarks1(n);
+    SG_VDE(g,nv_iasg_arg.v,nv_iasg_arg.d,nv_iasg_arg.e);
+    nv_iasg_arg.elen = ((sparsegraph*)g)->nde;
+    if (nv_iasg_arg.elen == 0) { nv_iasg_arg.e = nv_sg_e0; nv_iasg_arg.elen = 1; }
+    nv_iasg_arg.p = p; nv_iasg_arg.mark = vmark1; nv_iasg_arg.marksz = vmark1_sz;
+    nv_iasg_arg.digraph = digraph; nv_iasg_arg.n = n; nv_iasg_arg.val = vmark1_val;
+    r = isautom_sg_core(&nv_iasg_arg);
+    vmark1_val = (short)nv_iasg_arg.val;
+    return (boolean)r;
+}
+
+long
+isautom_sg_core(struct nv_iasg *a)
+{
+    size_t *v; int *d,*e,*p; short *mark; size_t marksz,ij,vi,vpi;
+    int digraph,n,val,i,pi,di; int *wp; short tv;
+    v = a->v; d = a->d; e = a->e; p = a->p; mark = a->mark; marksz = a->marksz;
+    digraph = a->digraph; n = a->n; val = a->val;
+    for (i = 0; i < n; ++i)
+    if (p[i] != i || digraph)
+    {
+        pi = p[i]; di = d[i];
+        if (d[pi] != di) { a->val = val; return 0; }
+        vi = v[i]; vpi = v[pi];
+        if (val >= 32000) { for (ij = 0; ij < marksz; ++ij) mark[ij] = 0; val = 1; } else ++val;
+        if (di > 0)
+        {
+            tv = (short)val; wp = e + vi;
+            do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
+            wp = e + vpi; di = d[pi];
+            do { if (mark[*wp] != tv) { a->val = val; return 0; } ++wp; } while (--di > 0);
+        }
+    }
+    a->val = val; return 1;
+}
+"""
+
+
+def sparse_iasg_source(original):
+    """bcsg with isautom_sg's loop outlined into isautom_sg_core, which takes
+    `struct nv_iasg *` (the interface of asm/isautom_sg_core.S) through the static
+    nv_iasg_arg. isautom_sg keeps preparemarks1 (PREPAREMARKS1), stores the fields (e =
+    nv_sg_e0 and elen = 1 for a graph without edges, as for nv_sg_arg; mark, marksz and val
+    are vmark1, vmark1_sz and vmark1_val), calls isautom_sg_core and stores val back into
+    vmark1_val. isautom_sg_core runs the old loop on the fields, with RESETMARKS1 on its local
+    val and every exit storing val into the struct. The definition of nv_sg_e0 moves up to
+    the struct, before isautom_sg. This is c/opt/nausparse.c on opt/track2."""
+    text = sparse_bcsg_source(original)
+    text = replace_once(text, IASG_E0, "")
+    return replace_once(text, IASG_OLD, IASG_NEW)
+
+
+SPARSE_CANDIDATES["iasg"] = sparse_iasg_source
+sparse_candidate_source = sparse_iasg_source
+
+
 # Track 2: bestcell's body is bestcell_core, which takes the struct nv_bc (the interface of
 # asm/bestcell_core.S) through the static nv_bc_arg, a third member of the union nv_arg.
 BC_STRUCT = """/* The state of bestcell's cell scan (bestcell_core). bestcell_core reaches every array it
