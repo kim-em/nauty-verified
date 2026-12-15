@@ -4,7 +4,7 @@ import Track4.Fn.T3Refine.NcCountT3
 # The iteration-7 count part: the loops (K4)
 
 * `t7_loop`: the count loop (`.Ln_pelem` or `.Ln_welem`, by `sp.pair`) from member `i` to
-  `.Ln_counted`, by induction (`NcCI.step`; at the end `NcCI.last`: the result of `members`);
+  `.Ln_counted` and its bucket load (`kNCounted2`), by induction (`NcCI.step`; at the end `NcCI.last`: the result of `members`);
 * `t7_zero`: `.Ln_zero` (`bucket[j..bmax] = 0`) to `.Ln_tally`;
 * `t7_tally`: `.Ln_tally` from member `i` to `kNGroups`, the bucket the histogram `ncTB`.
 -/
@@ -154,6 +154,12 @@ theorem t7_tally (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (cell1
       exact .done _ ⟨rfl, ha1', hk1, h81⟩
 
 
+/-- `NcKeepC` without `rdi` (the window count clobbers it). -/
+def NcKeepD (d d' : MachineData) : Prop :=
+  d'.regs.rsp = d.regs.rsp ∧ d'.regs.r9 = d.regs.r9 ∧ d'.regs.r12 = d.regs.r12 ∧
+    d'.regs.r13 = d.regs.r13 ∧ d'.regs.r14 = d.regs.r14 ∧ d'.regs.r15 = d.regs.r15 ∧
+    d'.regs.rbx = d.regs.rbx ∧ d'.regs.rbp = d.regs.rbp ∧ d'.rom = d.rom ∧ d'.df = d.df
+
 /-- The count loop's head: `.Ln_pelem` in pair mode, `.Ln_welem` in window mode. -/
 def ncHead (sp : Spl) : Nat := if sp.pair then kNPelem else kNWelem
 
@@ -161,7 +167,7 @@ def ncHead (sp : Spl) : Nat := if sp.pair then kNPelem else kNWelem
 of `members`' result `r`, and `NcH` (the bucket `r.2.1` is the histogram inside `[bmin, bmax]`). -/
 def NcLEnd (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
     (r : (Nat → Int) × (Nat → Int) × Nat × Nat) (st : MachineState) : Prop :=
-  st.pc = tA kNCounted ∧ At t P { s0 with count := r.1 } fr st.data ∧ MapN P sp fr st.data ∧
+  st.pc = tA kNCounted2 ∧ At t P { s0 with count := r.1 } fr st.data ∧ MapN P sp fr st.data ∧
   st.data.regs.r9.toBitVec = BitVec.ofNat 64 cell2 ∧ st.data.regs.rdi.toBitVec = P.pB ∧
   st.data.regs.r10.toBitVec = BitVec.ofNat 64 r.2.2.1 ∧
   st.data.regs.r11.toBitVec = BitVec.ofNat 64 r.2.2.2 ∧
@@ -177,7 +183,8 @@ theorem t7_loop (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int
       NcCI P s0.ws sp s0.lab s0.bucket cell1 cell2 r i cnt bminI bmaxI →
       At t P { s0 with count := cnt } fr d → MapN P sp fr d →
       d.regs.r8.toBitVec = BitVec.ofNat 64 i → d.regs.r9.toBitVec = BitVec.ofNat 64 cell2 →
-      d.regs.rdi.toBitVec = P.pB → d.regs.r10.toBitVec = BitVec.ofInt 64 bminI →
+      (sp.pair = true → d.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) →
+      d.regs.r10.toBitVec = BitVec.ofInt 64 bminI →
       d.regs.r11.toBitVec = BitVec.ofInt 64 bmaxI →
       Eventually (step1 t3Prog.toExecutable) (NcLEnd t P sp s0 fr cell1 cell2 r)
         ⟨d, tA (ncHead sp)⟩ := by
@@ -201,19 +208,26 @@ theorem t7_loop (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int
         At t P { s0 with count := upd cnt i (c : Int) } fr d2 →
         d2.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1) →
         d2.regs.r10.toBitVec = BitVec.ofInt 64 (min bminI (c : Int)) →
-        d2.regs.r11.toBitVec = BitVec.ofInt 64 (max bmaxI (c : Int)) → NcKeepC d d2 →
+        d2.regs.r11.toBitVec = BitVec.ofInt 64 (max bmaxI (c : Int)) → NcKeepD d d2 →
+        (sp.pair = true → d2.regs.rdi = d.regs.rdi) →
         Eventually (step1 t3Prog.toExecutable) (NcLEnd t P sp s0 fr cell1 cell2 r) ⟨d2, pc2⟩ := by
-      intro d2 pc2 hpc ha2 h82 h102 h112 hk2
-      obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
+      intro d2 pc2 hpc ha2 h82 h102 h112 hk2 hrd
+      obtain ⟨k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
       have hN2 : MapN P sp fr d2 := hN.ncCongr k4 k6 k8 k5 k7 k9
       rcases hpc with ⟨hlt, rfl⟩ | ⟨hgt, rfl⟩
       · exact ih (i + 1) _ _ _ d2 (by omega) hlt hCI' ha2 hN2 h82 (by rw [k3]; exact h9)
-          (by rw [k1]; exact hdi) h102 h112
+          (fun hp => by rw [hrd hp]; exact hdi hp) h102 h112
       · have hie : i + 1 = cell2 + 1 := by omega
         rw [hie] at hCI'
         obtain ⟨e1, e2, e3, hH⟩ := hCI'.last h12
-        refine .done _ ⟨rfl, by rw [e1]; exact ha2, hN2, by rw [k3]; exact h9, by rw [k1]; exact hdi,
-          by rw [h102, e2, BitVec.ofInt_natCast], by rw [h112, e3, BitVec.ofInt_natCast],
+        refine eventually_trans _ _ _ _ (t9_bload t P _ fr d2 ha2) ?_
+        rintro ⟨d3, pc3⟩ ⟨hpc3, hdi3, hk3⟩
+        simp only at hpc3 hdi3 hk3
+        obtain rfl : pc3 = tA kNCounted2 := hpc3
+        refine .done _ ⟨rfl, by rw [e1]; exact hk3.at ha2, hk3.mapN hN2,
+          by rw [hk3.2.2.1, k3]; exact h9, hdi3,
+          by rw [hk3.2.2.2.1, h102, e2, BitVec.ofInt_natCast],
+          by rw [hk3.2.2.2.2.1, h112, e3, BitVec.ofInt_natCast],
           by rw [e1]; exact hCI'.hcnt, by rw [e1]; exact hH⟩
     cases hp : sp.pair
     · rw [show ncHead sp = kNWelem by simp [ncHead, hp]]
@@ -224,19 +238,19 @@ theorem t7_loop (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int
       rw [hcv] at hax1
       have hN1 := hk1.mapN hN
       refine eventually_trans _ _ _ _ (t7_wtail t P _ fr d1 i c cell2 bminI bmaxI (hk1.at ha) hF hi hc2 hc
-        ⟨hb1, hb1'⟩ ⟨hb2, hb2'⟩ (by rw [hk1.2.2.1]; exact h8) (by rw [hk1.2.2.2.1]; exact h9) hax1
-        hN1.r14 (by rw [hk1.2.2.2.2.1]; exact h10) (by rw [hk1.2.2.2.2.2.1]; exact h11)) ?_
+        ⟨hb1, hb1'⟩ ⟨hb2, hb2'⟩ (by rw [hk1.2.1]; exact h8) (by rw [hk1.2.2.1]; exact h9) hax1
+        hN1.r14 (by rw [hk1.2.2.2.1]; exact h10) (by rw [hk1.2.2.2.2.1]; exact h11)) ?_
       rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, h82, h102, h112, hk2⟩
       simp only at hpc2 ha2 h82 h102 h112 hk2
-      have hkc : NcKeepC d d2 := by
+      have hkc : NcKeepD d d2 := by
         obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
-        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := hk1
-        exact ⟨k1.trans a1, k2.trans a2, k3.trans a4, k4.trans a7, k5.trans a8, k6.trans a9,
-          k7.trans a10, k8.trans a11, k9.trans a12, k10.trans a14, k11.trans a15⟩
-      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc
+        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14⟩ := hk1
+        exact ⟨k2.trans a1, k3.trans a3, k4.trans a6, k5.trans a7, k6.trans a8, k7.trans a9,
+          k8.trans a10, k9.trans a11, k10.trans a13, k11.trans a14⟩
+      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc (fun h => by revert h; simp [hp])
       simpa [ncHead, hp] using hpc2
     · rw [show ncHead sp = kNPelem by simp [ncHead, hp]]
-      refine eventually_trans _ _ _ _ (t7_pcount t P sp _ fr d i v ha hN hF hS hp hin hvn hlv h8) ?_
+      refine eventually_trans _ _ _ _ (t7_pcount t P sp _ fr d i v ha hN hF hS hp hin hvn hlv h8 (hdi hp)) ?_
       rintro ⟨d1, pc1⟩ ⟨hpc1, hax1, hk1⟩
       simp only at hpc1 hax1 hk1
       obtain rfl : pc1 = tA kNPst := hpc1
@@ -247,12 +261,12 @@ theorem t7_loop (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int
         hN1.r14 (by rw [hk1.2.2.2.2.1]; exact h10) (by rw [hk1.2.2.2.2.2.1]; exact h11)) ?_
       rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, h82, h102, h112, hk2⟩
       simp only at hpc2 ha2 h82 h102 h112 hk2
-      have hkc : NcKeepC d d2 := by
+      have hkc : NcKeepD d d2 := by
         obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
         obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := hk1
-        exact ⟨k1.trans a1, k2.trans a2, k3.trans a4, k4.trans a7, k5.trans a8, k6.trans a9,
+        exact ⟨k2.trans a2, k3.trans a4, k4.trans a7, k5.trans a8, k6.trans a9,
           k7.trans a10, k8.trans a11, k9.trans a12, k10.trans a14, k11.trans a15⟩
-      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc
+      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc (fun _ => hk2.1.trans hk1.1)
       simpa [ncHead, hp] using hpc2
 
 end Track3.Refine

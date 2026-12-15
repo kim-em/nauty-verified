@@ -446,4 +446,153 @@ theorem t9_wlead (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
       exact .done _ ⟨Or.inl ⟨1, by omega, by omega, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+omit [WellFormedLayout t3Prog] in
+theorem t9_negadd (a k : Nat) (h : k ≤ a) (h' : a < 2^63) :
+    BitVec.ofNat 64 k + -BitVec.ofNat 64 a = -BitVec.ofNat 64 (a - k) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_neg, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (show a < 2^64 by omega), Nat.mod_eq_of_lt (show k < 2^64 by omega),
+    Nat.mod_eq_of_lt (show a - k < 2^64 by omega)]
+  omega
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 100000 in
+theorem t9_w2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (v j wlo wn : Nat)
+    (ha : At t P s fr d) (hF : Fx P) (hv : v < P.n) (hj : j < wn) (he : (wn - j) % 2 = 0)
+    (hwin : wlo + wn ≤ P.M)
+    (hrcx : d.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j))
+    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v j))
+    (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
+    (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
+    Eventually (step1 t3Prog.toExecutable) (fun st =>
+      ((∃ j', j' < wn ∧ (wn - j') % 4 = 0 ∧ st.pc = tA kNWord ∧
+          st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v j') ∧
+          st.data.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j')) ∨
+        (st.pc = tA kNWst ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v wn))) ∧
+      st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
+      ⟨d, tA 367⟩ := by
+  have hMl := hF.Mlt
+  have hw64 : wn - j < 2 ^ 64 := by omega
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w _
+  have hz : (w == BitVec.zero 8) = decide ((wn - j) % 4 = 0 ∨ (wn - j) % 4 = 3) := by
+    simp (config := {zetaDelta := true}) only [w, hrcx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv]
+    exact (t9_tb (wn - j) hw64).2
+  clear_value w
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases h4 : (wn - j) % 4 = 0
+  · simp only [hz, decide_eq_true (Or.inl h4), ↓reduceIte]
+    exact .done _ ⟨Or.inl ⟨j, hj, h4, rfl, hrax, hrcx⟩, rfl, NcKeepW.refl d⟩
+  · simp only [hz, decide_eq_false (show ¬((wn - j) % 4 = 0 ∨ (wn - j) % 4 = 3) by omega),
+      Bool.false_eq_true, ↓reduceIte]
+    refine eventually_trans _ _ _ _ (t9_blkA t P s fr _ v j wlo wn (ha.ncCongr rfl rfl rfl rfl) hF hv
+      (by omega) hwin hrcx hrax hrdx h13) ?_
+    rintro ⟨d1, pc1⟩ ⟨hpc, hax, hcx, hdx, hk⟩
+    simp only at hpc hax hcx hdx hk
+    obtain rfl : pc1 = tA 378 := hpc
+    have hcx1 : d1.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx]; exact hrcx
+    sym =>
+    kstep 1
+    tactic =>
+    rename_i w st
+    have hw : w = -BitVec.ofNat 64 (wn - (j + 2)) := by
+      simp (config := {zetaDelta := true}) only [w, hcx1, Nat.shiftRight_zero,
+        Track4.Fn.ofNat_toNat_bv]
+      rw [t9_negadd _ _ (by omega) (by omega), Nat.sub_sub]
+    have hz : st.zf = decide (wn - (j + 2) = 0) := by
+      simp (config := {zetaDelta := true}) only [st, hw]; exact nc_neg_zero (by omega)
+    clear_value w st; subst hw
+    sym =>
+    kstep 1
+    tactic =>
+    by_cases h0 : wn - (j + 2) = 0
+    · simp only [hz, decide_eq_true h0, ↓reduceIte]
+      have e : j + 2 = wn := by omega
+      subst e
+      exact .done _ ⟨Or.inr ⟨t9_wdone, hax⟩, hdx, hk.trans (NcKeepW.refl _)⟩
+    · simp only [hz, decide_eq_false h0, Bool.false_eq_true, ↓reduceIte]
+      exact .done _ ⟨Or.inl ⟨j + 2, by omega, by omega, rfl, hax, rfl⟩, hdx, hk.trans (NcKeepW.refl _)⟩
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 100000 in
+theorem t9_w4 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (v j wlo wn : Nat)
+    (ha : At t P s fr d) (hF : Fx P) (hv : v < P.n) (hj : j < wn) (h4 : (wn - j) % 4 = 0)
+    (hwin : wlo + wn ≤ P.M)
+    (hrcx : d.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j))
+    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v j))
+    (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
+    (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
+    Eventually (step1 t3Prog.toExecutable) (fun st =>
+      ((j + 4 < wn ∧ st.pc = tA kNWord) ∨ (j + 4 = wn ∧ st.pc = tA kNWst)) ∧
+      st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v (j + 4)) ∧
+      st.data.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - (j + 4)) ∧
+      st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
+      ⟨d, tA kNWord⟩ := by
+  have hMl := hF.Mlt
+  refine eventually_trans _ _ _ _ (t9_blkB t P s fr d v j wlo wn ha hF hv (by omega) hwin hrcx hrax
+    hrdx h13) ?_
+  rintro ⟨d1, pc1⟩ ⟨hpc, hax, hcx, hdx, hk⟩
+  simp only at hpc hax hcx hdx hk
+  obtain rfl : pc1 = tA 389 := hpc
+  have hcx1 : d1.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx]; exact hrcx
+  refine eventually_trans _ _ _ _ (t9_blkC t P s fr d1 v j wlo wn (hk.at ha) hF hv (by omega) hwin hcx1
+    hax (by rw [hdx]; exact hrdx) (by rw [hk.2.2.2.2.2.2.1]; exact h13)) ?_
+  rintro ⟨d2, pc2⟩ ⟨hpc2, hax2, hcx2, hdx2, hk2⟩
+  simp only at hpc2 hax2 hcx2 hdx2 hk2
+  obtain rfl : pc2 = tA 397 := hpc2
+  have hcx3 : d2.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx2]; exact hcx1
+  have hk3 := hk.trans hk2
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w st
+  have hw : w = -BitVec.ofNat 64 (wn - (j + 4)) := by
+    simp (config := {zetaDelta := true}) only [w, hcx3, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv]
+    rw [t9_negadd _ _ (by omega) (by omega), Nat.sub_sub]
+  have hz : st.zf = decide (wn - (j + 4) = 0) := by
+    simp (config := {zetaDelta := true}) only [st, hw]; exact nc_neg_zero (by omega)
+  clear_value w st; subst hw
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases h0 : wn - (j + 4) = 0
+  · simp only [hz, decide_eq_true h0, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ ⟨Or.inr ⟨by omega, t9_wdone⟩, hax2, rfl, hdx2.trans hdx, hk3.trans (NcKeepW.refl _)⟩
+  · simp only [hz, decide_eq_false h0, Bool.not_false, ↓reduceIte]
+    exact .done _ ⟨Or.inl ⟨by omega, rfl⟩, hax2, rfl, hdx2.trans hdx, hk3.trans (NcKeepW.refl _)⟩
+
+theorem t9_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hF : Fx P) (v wlo wn : Nat)
+    (hv : v < P.n) (hwin : wlo + wn ≤ P.M) :
+    ∀ (k j : Nat) (d : MachineData), wn - j = k → j < wn → (wn - j) % 4 = 0 → At t P s fr d →
+      d.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) →
+      d.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v j) →
+      d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)) →
+      d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn)) →
+      Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNWst ∧
+        st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v wn) ∧
+        st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
+      ⟨d, tA kNWord⟩ := by
+  intro k
+  induction k using Nat.strongRecOn with
+  | _ k ih =>
+    intro j d hk hj h4 ha hrcx hrax hrdx h13
+    refine eventually_trans _ _ _ _ (t9_w4 t P s fr d v j wlo wn ha hF hv hj h4 hwin hrcx
+      hrax hrdx h13) ?_
+    rintro ⟨d1, pc1⟩ ⟨hpc, hax, hcx, hdx, hk1⟩
+    simp only at hax hcx hdx
+    rcases hpc with ⟨hlt, hpc⟩ | ⟨heq, hpc⟩
+    · obtain rfl : pc1 = tA kNWord := hpc
+      refine eventually_weaken _ _ _ _ ?_ (ih (wn - (j + 4)) (by omega) (j + 4) d1 rfl hlt (by omega)
+        (hk1.at ha) hcx hax (by rw [hdx]; exact hrdx) (by rw [hk1.2.2.2.2.2.2.1]; exact h13))
+      rintro st ⟨h1, h2, h3, h4⟩
+      exact ⟨h1, h2, h3.trans hdx, hk1.trans h4⟩
+    · obtain rfl : pc1 = tA kNWst := hpc
+      subst heq
+      exact .done _ ⟨rfl, hax, hdx, hk1⟩
+
 end Track3.Refine
