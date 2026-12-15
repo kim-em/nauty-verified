@@ -171,7 +171,6 @@ theorem bb_leam1 (a : UInt64) (y : Nat) (h : a.toBitVec = BitVec.ofNat 64 (y + 1
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.ofInt_toInt, h]
   exact bb_dec y
 
-set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 4000000 in
 /-- The `lea` (298) at the first hit. -/
 theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
@@ -185,17 +184,18 @@ theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Re
         TPP t P st split W q k V m.data)) ⟨s, tA 298⟩ := by
   have hrax := hS.rax
   generalize hy : (tlL P st split)[q]! + k = y at hrax
-  have hrcx : ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
-      s'.regs.rcx.toBitVec = BitVec.ofNat 64 ((tlL P st split)[q]! + k) := by
-    intro s' h; rw [hy]; exact h
   sym =>
   kstep 1
   tactic =>
-  refine .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl (hrcx _ ?_)⟩)
-  simp only [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
-    Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
-  exact bb_dec y
+  generalize hA : BitVec.setWidth 64 _ = A
+  have eA : A = BitVec.ofNat 64 ((tlL P st split)[q]! + k) := by
+    rw [← hA, hy]
+    simp only [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
+      Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
+    exact bb_dec y
+  clear hA
+  exact .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl eA⟩)
 
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 4000000 in

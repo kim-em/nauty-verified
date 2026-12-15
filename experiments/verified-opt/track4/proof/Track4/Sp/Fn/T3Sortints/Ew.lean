@@ -20,18 +20,6 @@ set_option linter.unusedSimpArgs false
 set_option maxRecDepth 100000
 open Track4.Fn (ofNat32_toNat ofNat_toNat_u64 ofInt_toInt_mul ofInt_zero64 ofNat_toNat_bv ofInt_disp_zero)
 
-theorem m512 : BitVec.ofInt 64 (Int64.toInt (-512)) = 0#64 - 512#64 := by decide
-
-theorem w_addr (r : BitVec 64) (d : Nat) (hd : d < 64) :
-    r + BitVec.ofNat 64 d * BitVec.ofInt 64 ((8 : Nat) : Int) + BitVec.ofInt 64 (Int64.toInt (-512)) =
-      cellAddr 8 (r - 512#64) d := by
-  rw [m512, BitVec.ofInt_natCast]
-  have h8 : BitVec.ofNat 64 d * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * d) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
-    omega
-  rw [h8]; simp only [cellAddr]; bv_omega
-
 section
 variable [WellFormedLayout siProg]
 
@@ -55,7 +43,7 @@ theorem w_load (P : Par) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 
   case h_mem => tactic =>
     refine Track4.sep_at_eq h0 ?_
     kaddr
-    rw [hfx.rsp, hrdx, w_addr _ _ hd64]
+    rw [hfx.rsp, hrdx, w_addr]
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [hBw]
