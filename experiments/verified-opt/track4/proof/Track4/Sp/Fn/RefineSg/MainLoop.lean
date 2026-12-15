@@ -1,12 +1,13 @@
 import Track4.Sp.Fn.RefineSg.MainPure
 import Track4.Sp.Fn.RefineSg.Pro0
+import Track4.Sp.Fn.RefineSg.IfaceAt
 
 /-!
 # `refine_sg`'s assembly: the main loop in the process
 
 `rm_loop`: from the head (335) with a state `st` from which HexGraphIso's main loop with `F` more
 turns reaches a state `Same` as `fin` (Clight `MainLoop.LoopInv`), by induction on `F`. Each turn
-is `SegPick`, then the trivial (770) or nontrivial (443) pass on the scratch the C finds, then
+is `SegPickAt e`, then the trivial (at `e`; gcc: 770) or nontrivial (443) pass on the scratch the C finds, then
 `SegBottom` (`rm_after`) back to the head or to the finish. `rm_turn_t`/`rm_turn_n` relate the
 pass back to HexGraphIso's `selected`, `loop_same` carries `Same` through the remaining turns.
 `fin` is saturated (`entry_saturated`), so with no turn left the loop stops by its own test.
@@ -65,7 +66,8 @@ theorem rm_after (hB : SegBottom) {t : MachineData} {P : RP} {fin : RefineSt P.n
     exact kF r V' s' (rm_same_stop hsame (by simp [Array.isEmpty, hq])) hE
 
 /-- **The main loop** from its head, by induction on the turns left. -/
-theorem rm_loop {SI SD : Prop} (hPick : SegPick) (hB : SegBottom) (hT : SegTrivial SI)
+theorem rm_loop {SI SD : Prop} {e : Int64} (hPick : SegPickAt e) (hB : SegBottom)
+    (hT : SegTrivialAt SI e)
     (hN : SegNontrivial SI SD) (hsi : SI) (hsd : SD) {t : MachineData} {P : RP}
     {fin : RefineSt P.n} {os : OS} {Q : Proc → Prop} (hF : Fixed t P)
     (hsat : fin.queue.isEmpty = true ∨ P.n ≤ fin.numcells) (kF : FinK t P fin os Q) :

@@ -1,4 +1,4 @@
-import Track4.Sp.Fn.RefineSg.PickC
+import Track4.Sp.Fn.RefineSg.PickWS
 import Track4.Sp.Fn.Search.Spec
 import Track4.Lib.IO
 
@@ -43,7 +43,7 @@ theorem pk_lastB (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
     (hrdx : s.regs.rdx.toBitVec.setWidth 32 = BitVec.ofNat 32 st.ptn[st.queue[st.queue.size - 1]!]!)
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 (4 * st.queue[st.queue.size - 1]!)) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 10)
       ⟨s, refineSgProg.toExecutable.addrOf 431⟩ := by
   have hm := hat.mem
   have hrsp := hat.mach.rsp
@@ -207,51 +207,19 @@ theorem pk_lastB (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Ma
   have hfl := pk_sub_flags st.ptn[q]! P.level hps hlv
   rw [hfl.1, hfl.2.1, hfl.2.2]
   have hp1 : st.queue.size - 1 < st.queue.size := by omega
-  have hout : ∀ (f : StatusFlags) (s' : MachineState), s'.data = { s2 with status := f } →
-      ((s'.pc = refineSgProg.toExecutable.addrOf (min 770 1555) ∧ st.ptn[q]! ≤ P.level) ∨
-        (s'.pc = refineSgProg.toExecutable.addrOf (min 443 1555) ∧ P.level < st.ptn[q]! ∧
-          s'.data.regs.r9.toBitVec.setWidth 16 = BitVec.ofInt 16 (V.st1 + 1))) →
-      PickOut t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) s' := by
-    intro f s' hd hex
-    obtain ⟨d', pc'⟩ := s'
-    simp only at hd hex
-    subst hd
-    subst hqq
-    exact pk_out hpos hp1 hlt hsti hrep (setF (setF V.fr .s24 Y) .s28 Z) V.w2
-      (fun i hi => by rw [if_neg (by omega)])
-      (by rw [setF_ne _ _ (by decide), setF_self]; exact hY) (by rw [setF_self]; exact hZ')
-      (by rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact h40)
-      (pk_at_status hat3 f) ⟨hregs3.lab, hregs3.ptn, hregs3.level⟩ hrbp3 hrax2 hex
-  by_cases hle : st.ptn[q]! ≤ P.level
-  · rcases Nat.lt_or_ge st.ptn[q]! P.level with h3 | h3
-    · simp only [decide_eq_true h3, decide_eq_false (Nat.ne_of_lt h3)]
-      sym =>
-      kstep 1
-      tactic =>
-      simp only [if_true]
-      sym =>
-      kstep 0
-      tactic =>
-      exact .done _ (hout _ _ rfl (Or.inl ⟨rfl, hle⟩))
-    · simp only [decide_eq_false (Nat.not_lt_of_ge h3), decide_eq_true (show st.ptn[q]! = P.level by omega)]
-      sym =>
-      kstep 1
-      tactic =>
-      simp only [if_true]
-      sym =>
-      kstep 0
-      tactic =>
-      exact .done _ (hout _ _ rfl (Or.inl ⟨rfl, hle⟩))
-  · simp only [decide_eq_false (show ¬ st.ptn[q]! < P.level by omega),
-      decide_eq_false (show ¬ st.ptn[q]! = P.level by omega)]
-    sym =>
-    kstep 1
-    tactic =>
-    simp only [if_false]
-    sym =>
-    kstep 0
-    tactic =>
-    exact .done _ (hout _ _ rfl (Or.inr ⟨rfl, by omega, hr9⟩))
+  subst hqq
+  have hPI := pk_passIn hpos hp1 hsti hrep (setF (setF V.fr .s24 Y) .s28 Z) V.w2
+    (fun i hi => by rw [if_neg (by omega)])
+    (by rw [setF_ne _ _ (by decide), setF_self]; exact hY) (by rw [setF_self]; exact hZ')
+    (by rw [setF_ne _ _ (by decide), setF_ne _ _ (by decide)]; exact h40)
+    (pk_at_status hat3 _) ⟨hregs3.lab, hregs3.ptn, hregs3.level⟩ hrbp3 hrax2
+  refine .done _ (pkStop_442 rfl ⟨hlt, _, hPI, fun hg => ?_, fun hg => ?_⟩)
+  · have h := (pk_cc_le (a := st.ptn[st.queue[st.queue.size - 1]!]!) (b := P.level)
+      rfl rfl rfl).symm.trans hg
+    rw [hpos]; exact of_decide_eq_true h
+  · have h := (pk_cc_le (a := st.ptn[st.queue[st.queue.size - 1]!]!) (b := P.level)
+      rfl rfl rfl).symm.trans hg
+    rw [hpos]; exact ⟨Nat.lt_of_not_le (of_decide_eq_false h), hr9⟩
 
 section Rom
 use_load_rom
@@ -288,7 +256,7 @@ theorem pk_last (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mac
     (hF : Fixed t P) (hS : PkScan t P st V s)
     (hb : ∀ j < min st.queue.size 10, ¬ st.ptn[st.queue[j]!]! ≤ P.level) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 10)
       ⟨s, refineSgProg.toExecutable.addrOf 418⟩ := by
   have hm := hS.at_.mem
   have hrsp := hS.at_.mach.rsp

@@ -1,4 +1,3 @@
-import Track4.Sp.Fn.RefineSg.PickC
 import Track4.Sp.Fn.RefineSg.PickD
 
 /-!
@@ -29,7 +28,7 @@ theorem pk_probe9 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 9)
       ⟨s, refineSgProg.toExecutable.addrOf 410⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -93,31 +92,26 @@ theorem pk_probe9 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 36) = cellAddr 4 P.p2 9 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 36) = 36#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[9]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 9
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_last t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl)
+    refine .done _ (pkStop_tp 9 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[9]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[9]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 9 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 9 := by omega
-            exact hle)
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 9) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 9 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 8 (directive 402). -/
@@ -128,7 +122,7 @@ theorem pk_probe8 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 8)
       ⟨s, refineSgProg.toExecutable.addrOf 402⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -192,31 +186,26 @@ theorem pk_probe8 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 32) = cellAddr 4 P.p2 8 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 32) = 32#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[8]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 8
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe9 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 8 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[8]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[8]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 8 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 8 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 8) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 8 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 7 (directive 394). -/
@@ -227,7 +216,7 @@ theorem pk_probe7 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 7)
       ⟨s, refineSgProg.toExecutable.addrOf 394⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -291,31 +280,26 @@ theorem pk_probe7 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 28) = cellAddr 4 P.p2 7 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 28) = 28#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[7]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 7
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe8 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 7 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[7]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[7]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 7 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 7 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 7) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 7 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 6 (directive 386). -/
@@ -326,7 +310,7 @@ theorem pk_probe6 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 6)
       ⟨s, refineSgProg.toExecutable.addrOf 386⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -390,31 +374,26 @@ theorem pk_probe6 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 24) = cellAddr 4 P.p2 6 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 24) = 24#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[6]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 6
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe7 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 6 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[6]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[6]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 6 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 6 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 6) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 6 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 5 (directive 378). -/
@@ -425,7 +404,7 @@ theorem pk_probe5 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 5)
       ⟨s, refineSgProg.toExecutable.addrOf 378⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -489,31 +468,26 @@ theorem pk_probe5 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 20) = cellAddr 4 P.p2 5 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 20) = 20#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[5]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 5
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe6 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 5 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[5]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[5]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 5 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 5 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 5) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 5 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 4 (directive 370). -/
@@ -524,7 +498,7 @@ theorem pk_probe4 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 4)
       ⟨s, refineSgProg.toExecutable.addrOf 370⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -588,31 +562,26 @@ theorem pk_probe4 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 16) = cellAddr 4 P.p2 4 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 16) = 16#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[4]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 4
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe5 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 4 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[4]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[4]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 4 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 4 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 4) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 4 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 3 (directive 362). -/
@@ -623,7 +592,7 @@ theorem pk_probe3 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 3)
       ⟨s, refineSgProg.toExecutable.addrOf 362⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -687,31 +656,26 @@ theorem pk_probe3 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 12) = cellAddr 4 P.p2 3 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 12) = 12#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[3]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 3
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe4 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 3 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[3]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[3]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 3 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 3 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 3) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 3 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 2 (directive 354). -/
@@ -722,7 +686,7 @@ theorem pk_probe2 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 2)
       ⟨s, refineSgProg.toExecutable.addrOf 354⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -786,31 +750,26 @@ theorem pk_probe2 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 8) = cellAddr 4 P.p2 2 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 8) = 8#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[2]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 2
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe3 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 2 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[2]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[2]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 2 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 2 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 2) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 2 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 set_option maxHeartbeats 4000000 in
 /-- Probe 1 (directive 346). -/
@@ -821,7 +780,7 @@ theorem pk_probe1 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     (hrbx : s.regs.rbx.toBitVec = P.p2)
     (hrdi : s.regs.rdi.toBitVec.setWidth 32 = BitVec.ofNat 32 st.queue.size) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 1)
       ⟨s, refineSgProg.toExecutable.addrOf 346⟩ := by
   have hm := hS.at_.mem
   have hnl := hF.nm.nlt
@@ -885,31 +844,26 @@ theorem pk_probe1 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : M
     rw [hfl2.1, hfl2.2.1]
     have hrcx : s.regs.rbx.toBitVec + BitVec.ofInt 64 (Int64.toInt 4) = cellAddr 4 P.p2 1 := by
       rw [hrbx, show BitVec.ofInt 64 (Int64.toInt 4) = 4#64 from rfl]; rfl
-    by_cases hle : st.ptn[st.queue[1]!]! ≤ P.level
-    · simp only [decide_eq_false (Nat.not_lt_of_ge hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      exact pk_hit t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) 1
-        (by omega) hle hb hrcx rfl rfl rfl
-    · simp only [decide_eq_true (Nat.lt_of_not_le hle)]
-      sym =>
-      kstep 1
-      tactic =>
-      first | simp only [if_false] | skip
-      exact pk_probe2 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega)
+    refine .done _ (pkStop_tp 1 (Nat.le_refl _) (by decide) (by decide) rfl
+      ⟨fun hg => ?_, fun hg => ?_⟩)
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[1]!]!) rfl rfl).symm.trans hg
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega, of_decide_eq_true h, hb,
+        hrcx, rfl, rfl, rfl⟩
+    · have h := (pk_cc_ge (a := P.level) (b := st.ptn[st.queue[1]!]!) rfl rfl).symm.trans hg
+      have hle := of_decide_eq_false h
+      exact ⟨_, pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl, by omega,
         (fun j hj => by
           rcases Nat.lt_or_ge j 1 with h4 | h4
           · exact hb j h4
           · obtain rfl : j = 1 := by omega
-            exact hle) hrbx hrdi
+            exact hle), hrbx, hrdi⟩
   · have e1 : decide (st.queue.size < 1) = false := decide_eq_false (by omega)
     simp only [e1, decide_eq_true (show st.queue.size = 1 by omega)]
     sym =>
     kstep 1
     tactic =>
-    exact pk_last t P st _ _ hAd hF (pk_scan_status hS _)
-      (fun j hj => hb j (by omega))
+    exact pk_evPost (pk_last t P st _ _ hAd hF (pk_scan_status hS _)
+      (fun j hj => hb j (by omega))) fun _ h => pkStop_mono (by decide) h
 
 end
 

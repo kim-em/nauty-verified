@@ -67,8 +67,8 @@ theorem rm_stop_of_size {a : Array Nat} {x : Bool} (h : a.size = 0) : (a.isEmpty
   unfold Array.isEmpty; simp [h]
 
 /-- **`refine_sg`'s contract** from the segments and the callees' contracts. -/
-theorem refine_of {DV SI SD : Prop} (hPro : SegPrologue) (hStart : SegStart)
-    (hDist : SegDist DV SD) (hPick : SegPick) (hT : SegTrivial SI) (hN : SegNontrivial SI SD)
+theorem refine_of {DV SI SD : Prop} {e : Int64} (hPro : SegPrologue) (hStart : SegStart)
+    (hDist : SegDist DV SD) (hPick : SegPickAt e) (hT : SegTrivialAt SI e) (hN : SegNontrivial SI SD)
     (hB : SegBottom) (hFin : SegFinish) (hEpi : SegEpi) (hdv : DV) (hsi : SI) (hsd : SD) :
     ∀ {n : Nat} (G : Hex.SparseGraph n) sg L M pl pp level pnc pcnt pact pcode lab ptn active
       numcells snSz sn R ra,
