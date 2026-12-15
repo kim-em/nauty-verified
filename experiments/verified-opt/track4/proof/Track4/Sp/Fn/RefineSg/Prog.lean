@@ -3,7 +3,9 @@ import Track4.Sparse.All
 /-! `refine_sg` (nausparse.c): piece 60 of the sparse ELF, `0x40aa40 .. 0x40c1f0`,
 as a literal program. Comments give each directive's index and address. Generated from
 `Track4.Sparse.chunk060_expected` of the sparse ELF before the NT A2 slice (spRefA), with a trap
-(`Track4.Dense.trap 6`) at directive 509, the `jg` the slice retargets to `L40dd80`: the literal
+(`Track4.Dense.trap 6`) at directive 509, the `jg` the slice retargets to `L40dd80`, and (sparse iteration 7, TPMC) at the 11 pick jccs retargeted into
+F: 344 (`jle` to `t3s_tp963`), 353, 361, ..., 417 (9x `jge` to `t3s_tp887`) and 442 (`jle` to
+`t3s_tp950`). The literal
 is a *shadow* of today's piece 60 (`Addr.lean`: `sg_walk`, `sg_labels`), and its segment proofs
 move to the whole program by `eventually_chunk_shadow` (`Base.lean`). -/
 
@@ -702,8 +704,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 343 0x40af87
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32)))))),
-  -- 344 0x40af8b
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.le) "L40b5e3")),
+  -- 344 0x40af8b (trap: the ELF's `jle L40de80 (t3s_tp963)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 345 0x40af91
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.rsp)), idx := none, disp := ConstExpr.int64 36 })))),
   -- 346 0x40af95
@@ -720,8 +722,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 352 0x40afb1
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 353 0x40afb5
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 353 0x40afb5 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 354 0x40afbb
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 2)))),
   -- 355 0x40afbe
@@ -736,8 +738,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 360 0x40afd7
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 361 0x40afdb
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 361 0x40afdb (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 362 0x40afe1
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 3)))),
   -- 363 0x40afe4
@@ -752,8 +754,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 368 0x40affd
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 369 0x40b001
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 369 0x40b001 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 370 0x40b007
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 4)))),
   -- 371 0x40b00a
@@ -768,8 +770,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 376 0x40b023
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 377 0x40b027
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 377 0x40b027 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 378 0x40b02d
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 5)))),
   -- 379 0x40b030
@@ -784,8 +786,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 384 0x40b049
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 385 0x40b04d
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 385 0x40b04d (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 386 0x40b053
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 6)))),
   -- 387 0x40b056
@@ -800,8 +802,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 392 0x40b06f
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 393 0x40b073
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 393 0x40b073 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 394 0x40b079
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 7)))),
   -- 395 0x40b07c
@@ -816,8 +818,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 400 0x40b091
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 401 0x40b095
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 401 0x40b095 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 402 0x40b09b
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 8)))),
   -- 403 0x40b09e
@@ -832,8 +834,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 408 0x40b0b3
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 409 0x40b0b7
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 409 0x40b0b7 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 410 0x40b0bd
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W32))) (Operand.imm (ConstExpr.int64 9)))),
   -- 411 0x40b0c0
@@ -848,8 +850,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rbp) (Width.W64)) { base := none, idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })),
   -- 416 0x40b0d5
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r12)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
-  -- 417 0x40b0d9
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.ge) "L40b5e6")),
+  -- 417 0x40b0d9 (trap: the ELF's `jge L40de83 (t3s_tp887)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 418 0x40b0df
   Kraken.Directive.label "L40b0df",
   -- 419 0x40b0df
@@ -898,8 +900,8 @@ def refineSgProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.lea (Reg.low (Reg64.r9) (Width.W32)) { base := some (RegOrRip.reg (Reg64.rax)), idx := none, disp := ConstExpr.int64 1 })),
   -- 441 0x40b146
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W32))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32)))))),
-  -- 442 0x40b149
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.le) "L40b63c")),
+  -- 442 0x40b149 (trap: the ELF's `jle L40deda (t3s_tp950)`, 6 bytes; stepped in the whole program)
+  Kraken.Directive.word 6 (ConstExpr.int64 0),
   -- 443 0x40b14f
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W16) (Operation.mov (RegOrMem.mem { base := some (RegOrRip.rip), idx := none, disp := ConstExpr.int64 36651 }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r9) (Width.W16)))))),
   -- 444 0x40b157
