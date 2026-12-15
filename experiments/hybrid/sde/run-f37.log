@@ -1,0 +1,8 @@
+t37f_cmp_test_jcc.S                               [[92mPASS[0m] (native, SDE)
+t37f_lea_rexx.S                                   [[92mPASS[0m] (native, SDE)
+t37f_movl_store_sib8.S                            [[92mPASS[0m] (native, SDE)
+t37f_shift_movslq_vmovq.S                         [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 4/4 passed
+[1m============================================================[0m

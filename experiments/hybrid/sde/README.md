@@ -19,6 +19,16 @@ byte-identical: `.inc` (line 506), `.sub` (530), `.cmovcc` (469), `Reg64s.set` w
 | `t37_incl_misc.S` | `incl %eax`, `incl %ebp`, `incl (%rax)`, `incl (%r15,%rdx,4)` | `refine_cells` |
 | `t37_incq_reg.S` | `incq r64` | several routines |
 | `t37_incl_mem_idx.S`, `t37_incl_r15d.S` | `incl (%r14,%rcx,4)`, `incl 4(%r14,%rcx,4)`, `incl (%r14,%r11,4)`, `incl %r15d` | `bestcell_core` (check37) |
+| `t37f_movl_store_sib8.S` | `movl r32,d(b,i,4)` for d = 4, 8, 12, positive and negative indices, sources with nonzero upper halves; neighbouring bytes and flags unchanged | `refine_core` (check37) |
+| `t37f_lea_rexx.S` | `leaq (%rdx,%r9,4),%rsi` (REX.X index): positive and negative indices, 64-bit wraparound, index with upper bits set; flags unchanged | `bestcell_core` (check37) |
+| `t37f_cmp_test_jcc.S` | the production instances of `cmpl`/`cmpq`/`testq`/`addq`/`decq` with `jg`/`jl`/`jge`/`jne`/`je`/`jb`/`js`/`jns` | `refine_core`, `bestcell_core` (check37) |
+| `t37f_shift_movslq_vmovq.S` | `shlq`/`shrq` by `%cl` (masked, zero and one counts) and by immediate, `movslq` with scaled index, `vmovq` xmm8/xmm9 <-> r64 | `refine_core`, `bestcell_core` (check37) |
 
 The `inc` tests check that CF is unchanged (preset to 0 and to 1), OF on `0x7fffffff`, ZF on `0xffffffff`,
 SF, PF and AF, and that only the target 32-bit word changes. The pinned suite has no `inc` test of any kind.
+
+The four `t37f_*` tests (check37, from the F37 census of check37's `refine_core` and `bestcell_core` against every
+routine at e902fed8) were run the same way; `run-f37.log` records 4/4 PASS on native and SDE (sha256
+`8b09bd469d29a0a5f89b3f94def5ae0c52cd059cc0a3db3dc4f9b6a74d98e3fc`). The clauses they rely on, `.lea` (474),
+`.mov` (439), `MachineData.set`/`store`, `AddrExpr.interp` (310) and `Reg64s.set` (96), are among those byte-identical
+between the pin and `3ed6ee76`.
