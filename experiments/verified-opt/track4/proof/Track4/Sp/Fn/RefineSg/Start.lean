@@ -1,11 +1,12 @@
 import Track4.Sp.Fn.RefineSg.StartC
-import Track4.Sp.Fn.RefineSg.StartP
+import Track4.Sp.Fn.T3Cs.Glue
 
 /-!
 # `refine_sg`'s start (directives 116-195, 1210-1238): `SegStart`
 
-The active scan (`StartP.sc_run`), then either the empty-queue exit (`StartA.sc_clean`, to the
-epilogue at 705) or `CELLSTART` (`StartB.cs_run`) and the distance guard (`StartC.g_175`).
+The active scan and `CELLSTART` (since sparse iteration 9's filler CS, in `t3s_cs`:
+`T3Cs.Glue.cs_run`, entered by the retargeted `call` at 136), then either the empty-queue exit
+(`StartA.sc_clean`, to the epilogue at 705) or the distance guard (`StartC.g_175`).
 -/
 
 namespace Track4.Sp.Fn.RefineSg
@@ -18,7 +19,7 @@ open Hex.GraphIso.Nauty (VSet)
 theorem segStart : SegStart := by
   intro t P lab ptn active numcells V s os Q hF hO hR hS st kE kH kD
   have hnc : numcells < 2 ^ 31 := by have := hR.ncle; have := hR.nlt; omega
-  refine sc_run hF hO hnc ?_ ?_
+  refine Track4.Sp.Fn.T3Cs.cs_run hF hO hnc hR ?_ ?_
   · intro V1 s1 hCl hrom hq
     refine pro_lift (xfer (fun A m => m.pc = A 705 ∧
         EpiIn t P V1 (Hex.GraphIso.Nauty.cleanup numcells) m.data) 1210 (by omega) s1
@@ -30,12 +31,9 @@ theorem segStart : SegStart := by
       by simp only [st]; rw [sti_ptn]; exact hCl.sv.ptn,
       by simp only [st]; rw [sti_numcells]; exact hCl.sv.nc,
       by simp only [st]; rw [sti_active]; exact hCl.sv.act, hCl.sv.marks⟩
-  · intro V1 s1 q hS145 hrom hq hq0 hqn
-    refine pro_lift (xfer (GOut t P ptn numcells st) 145 (by omega) s1
-      fun {_} hA => eventually_trans _ _ _ _ (cs_run t P lab ptn active numcells V1 q s1 hA hF hR
-        hS145) fun ⟨d, pc⟩ ⟨hpc, V2, h175⟩ => by
-          simp only at hpc; subst hpc
-          exact g_175 t P lab ptn active numcells V2 q d hA hF hR hS hq hq0 hqn h175)
+  · intro V2 s1 q h175 hrom hq hq0 hqn
+    refine pro_lift (xfer (GOut t P ptn numcells st) 175 (by omega) s1
+      fun {_} hA => g_175 t P lab ptn active numcells V2 q s1 hA hF hR hS hq hq0 hqn h175)
       hrom ?_
     rintro ⟨s2, pc⟩ hG _
     rcases hG with ⟨hpc, hg, V2, hH⟩ | ⟨hpc, hg, V2, hD⟩
