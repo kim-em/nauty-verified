@@ -584,6 +584,10 @@ then measure with `experiments/optimization/counters/counts.py OUT.json {dense|s
   failures in files under edit, and read `git status` before blaming a commit.
 - Removing Clight proof files can leave pure definitions orphaned. `Trivial/Pure.lean`
   rescued `partAt`/`revAt` for `CellModel`. Grep for importers before deleting.
+- The proof catches real bugs (check31): S1's unrolled sparse hit loops counted an odd degree up with
+  `incl %ecx` and closed with `subl $2; jg`. For d = 2^31-1 the count is 0x80000000, so the signed `jg`
+  exits after one neighbour. The frozen spec allows such d, so PSG could not finish; jg -> ja fixed it (same
+  layout). Use unsigned back-edge tests for counts, and do not weaken a spec to fit an asm edit.
 
 ## Candidates for the next iterations
 
