@@ -39,12 +39,12 @@
     "schreier_data.s": "5bf6e6b6ea27218f409f51b01d2bc93173a014ba1be3200b392bb6abc319f9d7",
     "sparse_main.s": "80ca2917dbbbf12c44403b2d846b4d166295bf511de3b2d3b2d4d0ea6663f3de",
     "start.S": "6fbb328cf4cda65440528e5abe4efdc57230c806d381b6fa5894f5e5766ad6a6",
-    "t3.s": "be05fd76a39e3aee721eab7160dd8850e65445c437ddc7f6240e2e94de57670d",
+    "t3.s": "2098d7ce4b7e240236348d64ac2b5c908a2aa4d0f72492d70bb9a605020fbaa3",
     "t3s.s": "e3c148e3fbd852098a8a94406125edefd550e3fdc8102a3da23dd8e34a1393fe",
     "zalloc.s": "de27ee9643000f0ace6fb52aa3b9caf74398a9a957243b89580767c73acc8142"
   },
   "elf_sha256": {
-    "dense": "a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5",
+    "dense": "bac6ab7be07c6ffc0ed83f49188513b0b7f3750e177406239bb1a7e970a809ee",
     "sparse": "73ddc63f1cbac8edbb285b694bf60fd2f4547c6e9be6fd9fde4fcddf54836f07"
   }
 }
