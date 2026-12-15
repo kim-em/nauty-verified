@@ -1470,6 +1470,40 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 
 **Host load and the first attempt.** The first attempt, [runs/frame47-sparse-first](runs/frame47-sparse-first), ran on CPU 48. That CPU was 100% busy afterwards, and track 4 took 3.67 s. Its static entrants' geomeans were within 0.005 of frame 46, but their totals were about 0.02 high. It agrees on the pairwise ratios (iteration 7 vs iteration 6 1.011× and 1.026×; check31 vs check29 1.018× and 1.045×), and it is kept but not used. In the primary run, the static carried-over entrants are 0.001–0.010 below frame 46: G1 1.142× against 1.148×, check29 1.166× against 1.167×, and iteration 6 1.241× against 1.251×. Their cycle ratios match frame 46 to within 0.004.
 
+### Frame 48 (dense): track 2 check32 and track 3 dense iteration 8
+
+**Dense run under load.** The load average stayed at 97–327 through a 30-minute wait (target below 80), then reached 568. Under the fallback the run used 32 rounds (twice 16, for 8 entrants), and user-mode cycles were recorded too. Compare entrants only within this frame. Sparse is unchanged, and its curves use [runs/frame47-sparse](runs/frame47-sparse).
+
+**Entrants.** The provenance is in `entrants-frame48.json`. Check29a was dropped. Check30 and iteration 7 stay as lighter curves.
+- **Track 2 check32 (dense):** `be314ffa9099495f5f04d63824f9788aabe9dbd6c87314cfbdfced7cc1acb0b0`. The `permset_core` leaf is now in assembly (at 0x40b040) and is re-proved. It is opt/track2 1ed7f47e, whose TRUST.md and SHA256SUMS list this hash. The ELF was copied from opt-track2 `.lake/t2-check32/external/dense-hybrid`, and its log and SHA256SUMS were copied to `.lake/verified-opt/track2-check32/`. The `asm.json` sidecar is `ade5afd8…`. Its log is `.lake/t2-check32.log`:
+  - lines 270094–270095: `sparsenauty_track2` and `'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 344426: "trust check passed: 985429 constants";
+  - line 344449: EXIT 0.
+- **Track 3 dense iteration 8:** `bac6ab7be07c6ffc0ed83f49188513b0b7f3750e177406239bb1a7e970a809ee`. `t3_isautom` uses `popcnt` (IApc), re-proved (opt/track3 59ddab68, the merge of t3/d8; ELF from `~/track3-scratch/l11/rb/b-f24eaaee/dense`). Its log is `~/track3-scratch/logs/check_trust_d8.log`:
+  - line 126032: `Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 126041: "trust check passed: 39291 constants";
+  - line 126046: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Run.** [runs/frame48-dense](runs/frame48-dense) has 8 entrants and 32 rounds, on CPU 75 (13% busy before the run, 62% after), at a load average of 149 rising to 204, with track 4 at 15.58 s. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 82 at a load average of 136–237.
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 2 check32** | 4.89 s | **2.380×, 3.184×** | 2.608×, 3.306× |
+| **track 3 iter 8** | 5.03 s | **2.346×, 3.096×** | 2.543×, 3.187× |
+| track 2 check30 | 5.01 s | 2.290×, 3.108× | 2.481×, 3.231× |
+| track 3 iter 7 | 5.45 s | 2.215×, 2.860× | 2.382×, 2.943× |
+| track 1 (gcc runtime) G1, static | 5.86 s | 2.000×, 2.659× | 2.127×, 2.750× |
+| track 1 (gcc runtime) p2h, dynamic | 5.91 s | 1.876×, 2.636× | 2.107×, 2.757× |
+| track 1 (CompCert) blk | 8.53 s | 1.377×, 1.826× | 1.471×, 1.885× |
+| track 4 (proved) | 15.58 s | 1 | 1 |
+
+- **Check32:** 1.039× faster than check30 by geomean and 1.024× by total (cycles 1.051× and 1.023×). Track 2 keeps the dense lead: 1.014× and 1.028× ahead of iteration 8 (cycles 1.025× and 1.037×), and 1.190× and 1.197× ahead of G1.
+- **Iteration 8:** 1.059× faster than iteration 7 by geomean and 1.083× by total (cycles 1.068× and 1.083×). It is ahead of check30 by geomean (1.024×) but slightly behind it by total (0.997×).
+
+**Host load, first attempt and lineup.** The first attempt, [runs/frame48-dense-first](runs/frame48-dense-first), ran on CPU 181. The runner found it 98% busy just before the run and 38% after. The load average went from 177 to 158, and track 4 took 14.71 s. It agrees with the primary run to within 0.007 on every ratio (check32 vs check30 1.039× and 1.024×, iteration 8 vs iteration 7 1.060× and 1.080×), and it is kept. In both runs, the carried-over entrants are 0.010–0.015 above frame 46: iteration 7 2.215× against 2.193×, check30 2.290× against 2.276×, and G1 2.000× against 1.990×. Their cycle ratios match frame 46 to within 0.011. As in frames 37 and 46, this is a lineup effect (check29a dropped, two entrants added).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
