@@ -105,22 +105,21 @@ theorem moved_false {P : Par} {v : Nat} (h : moved P v = false) : P.perm v = (v 
 theorem maps_fixed (P : Par) {v q : Nat} (hv : moved P v = false) (hq : moved P q = false) :
     maps P v q = R P v q := by
   unfold maps R
-  rw [moved_false hv, moved_false hq, Int.toNat_natCast, Int.toNat_natCast, and_bit_ne]
+  rw [moved_false hv, moved_false hq, Int.toNat_natCast, Int.toNat_natCast]
+  exact and_bit_ne _ _
 
 /-- **The pair cover**: every row `v < n` passes (`RowW`) iff (1) every moved row passes and
 (2) every pair `v < q < n` with `q` moved and `q ∈ row v` maps (`maps v q`). `hR`: the rows
 are sets of vertices `< n`. -/
-theorem pair_cover (P : Par) (hR : ∀ v < P.n, ∀ q < 64 * P.m, R P v q = true → q < P.n) :
+theorem pair_cover (P : Par) (hnm : P.n ≤ 64 * P.m)
+    (hR : ∀ v < P.n, ∀ q < 64 * P.m, R P v q = true → q < P.n) :
     (∀ v < P.n, RowW P v) ↔
       (∀ v < P.n, moved P v = true → RowW P v) ∧
       (∀ v < P.n, ∀ q, v < q → q < P.n → moved P q = true → R P v q = true →
         maps P v q = true) := by
   constructor
   · intro h
-    refine ⟨fun v hv _ => h v hv, fun v hv q hq1 hq2 _ hRq => ?_⟩
-    exact h v hv q hq1 (by have := hR v hv; by_contra hc; exact absurd hRq (by
-      unfold R; rw [BitVec.getMsbD_of_ge]; · simp
-      · sorry)) hRq
+    exact ⟨fun v hv _ => h v hv, fun v hv q hq1 hq2 _ hRq => h v hv q hq1 (by omega) hRq⟩
   · rintro ⟨h1, h2⟩ v hv q hq1 hq2 hRq
     have hqn := hR v hv q hq2 hRq
     cases hmv : moved P v
