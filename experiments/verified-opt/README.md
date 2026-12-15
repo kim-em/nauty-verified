@@ -1540,6 +1540,39 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 
 **Host load.** The carried-over entrants reproduce frame 48 to within 0.005: G1 2.000× (2.000×), iteration 8 2.342× (2.346×), check32 2.375× (2.380×), p2h 1.880× (1.876×), and blk 1.384× (1.377×, within 0.007).
 
+### Frame 50 (sparse): track 2 check34 and track 3 sparse iteration 8
+
+**Sparse run under load.** The load average stayed at 100–176 through a 30-minute wait (the target is below 60). Under the fallback, the run used 28 rounds (twice 14, for 7 entrants) and also recorded user-mode cycles. Compare entrants only within this frame. Dense is unchanged, and its curves use [runs/frame49-dense](runs/frame49-dense).
+
+**Entrants.** The provenance is in `entrants-frame50.json`. Sparse iteration 6, check29 and track 1 blk were dropped from the sparse side as superseded (blk stays on dense). Check31 and sparse iteration 7 stay as lighter curves. Both new ELFs are statically linked.
+- **Track 2 check34 (sparse):** `1dbf7173940a152edc7666ece061aeee0785760926176f3b03adc9135966bd52`. It moves `nv_put_core` into assembly, re-proved. It is opt/track2 ca478454, whose TRUST.md and SHA256SUMS list this hash. The commit also adds an E6 negative test: a moved start and a corrupted loop back-edge are both rejected. The ELF was copied from opt-track2 `.lake/t2-check34/sparse-external/sparse-hybrid`. Copies of its log, SHA256SUMS and sidecars (asm.json `325249e2…`) are kept in `.lake/verified-opt/track2-check34/`. Its log is `.lake/t2-check34.log`:
+  - line 274128: `'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 348552: "trust check passed: 992657 constants";
+  - line 348576: EXIT 0.
+- **Track 3 sparse iteration 8:** `781872eb9503d97c4d35024948bc38a0b0e8c5d7da7029f4a9ec00ba24d804d7`. It adds n16 and XA2 (`t3s_nv_read_e`; `rdcall_e`, `l13_dead` and `edge_loop` re-proved). It is opt/track3 844a43e5 (merge of t3/s8i, receipt ae91f19e). The ELF was copied from `~/track3-scratch/l11/rb/b-ae91f19e/sparse`. Its log is `~/track3-scratch/logs/check_trust_s8.log`:
+  - line 239459: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 239477: "trust check passed: 73846 constants";
+  - line 239482: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Run.** [runs/frame50-sparse](runs/frame50-sparse) has 7 entrants and 28 rounds. It ran on CPU 39 (0% busy before the run, 0.5% after) at a load average of 115 rising to 119, with track 4 at 2.95 s. Every output matched the expected output. The cycles come from `ucount`, taking the minimum of 3 runs on CPU 70 at a load average of 114–117, measured while the wall-time run was going.
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 8** | 1.94 s | **1.286×, 1.522×** | 1.421×, 1.631× |
+| track 3 sparse iter 7 | 2.01 s | 1.258×, 1.467× | 1.371×, 1.555× |
+| **track 2 check34** | 2.07 s | **1.207×, 1.427×** | 1.306×, 1.531× |
+| track 2 check31 | 2.14 s | 1.184×, 1.381× | 1.259×, 1.470× |
+| track 1 (gcc runtime) G1, static | 2.29 s | 1.141×, 1.289× | 1.214×, 1.358× |
+| track 1 (gcc runtime) unr, dynamic | 2.39 s | 0.974×, 1.236× | 1.172×, 1.361× |
+| track 4 (proved) | 2.95 s | 1 | 1 |
+
+- **Iteration 8:** 1.022× faster than iteration 7 by geomean and 1.038× by total (cycles 1.036× and 1.049×). It leads sparse: 1.065× and 1.066× ahead of check34 (cycles 1.088× and 1.066×), and 1.127× and 1.181× ahead of G1.
+- **Check34:** 1.019× faster than check31 by geomean and 1.034× by total (cycles 1.037× and 1.041×), and 1.058× and 1.107× ahead of G1.
+
+**Host load.** The carried-over entrants reproduce frame 47 to within 0.002 by geomean: iteration 7 1.258× against 1.259×, check31 1.184× against 1.186×, G1 1.141× against 1.142×, and unr 0.974× against 0.975×. Their cycle ratios are within 0.006 of frame 47. Track 4's total (2.95 s) is lower than in frame 47 (3.34 s) because the load was lower.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
