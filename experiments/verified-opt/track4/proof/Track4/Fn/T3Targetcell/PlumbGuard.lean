@@ -11,7 +11,7 @@ leaq 2(%rax), %r11;     cmpq 0x4303a0, %r11;  ja .Ltc_old     # n + 2 > bucket_s
 .Ltc_old: jmp 0x4091b0                                          # label 237, jmp 238
 ```
 `seg_guard : SegG`: from the stack words of `n` (`rsp + 24`) and `m` (`rsp + 16`) and the three
-size statics, the guard ends at the old `targetcell` (`tOld = addrOf 239 - 4557`) or at
+size statics, the guard ends at the old `targetcell` (`tOld = addrOf 237 - 4557`) or at
 `kFast = 9` with the sizes large enough and `rax`, `r10` the sign-extended `n`, `m`, having
 changed only `rax`, `r10`, `r11` and the flags (`Agree`). The proof is `T3Refine/Guard.lean`'s
 with the offsets of `targetcell`'s stack arguments; its helpers (`ja_cond`, `low4`, `low4_sx`,
@@ -36,7 +36,7 @@ set_option maxHeartbeats 4000000 in
 /-- `.Ltc_old: jmp 0x4091b0`. -/
 private theorem g_old (s : MachineData) (ha : Agree t s) :
     Eventually (step1 t3tcProg.toExecutable) (GuardPost t vn vM wp bk ws)
-      ⟨s, t3tcProg.toExecutable.addrOf 237⟩ := by
+      ⟨s, t3tcProg.toExecutable.addrOf 235⟩ := by
   sym => kstep 1; tactic =>
   exact .done _ ⟨ha, Or.inl rfl⟩
 

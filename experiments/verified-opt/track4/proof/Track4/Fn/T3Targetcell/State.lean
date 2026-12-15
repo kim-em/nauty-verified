@@ -51,24 +51,24 @@ abbrev kIinit : Nat := 82       -- `.Ltc_Iinit`
 abbrev kI : Nat := 87           -- `.Ltc_I` (head: rax i)
 abbrev kIdone : Nat := 96       -- `.Ltc_I_done`
 abbrev kR : Nat := 98           -- `.Ltc_R` (head: rbx v2)
-abbrev kP : Nat := 123          -- `.Ltc_P` (head, bottom-tested: rcx v1, rdx c2)
-abbrev kW : Nat := 139          -- `.Ltc_W`
-abbrev kW1 : Nat := 144         -- `.Ltc_W1` (head, do-while: rsi j)
-abbrev kW1x : Nat := 154        -- after W1's `jg` (`movq T_WS(%rsp), %r10`)
-abbrev kW2 : Nat := 156         -- `.Ltc_W2` (head: r9 w)
-abbrev kW2done : Nat := 162     -- `.Ltc_W2_done`
-abbrev kW3 : Nat := 164         -- `.Ltc_W3` (head, do-while: rsi j)
-abbrev kW3x : Nat := 173        -- after W3's `jg` (`movq %r10, %r12`)
-abbrev kW4 : Nat := 177         -- `.Ltc_W4` (head, bottom-tested: rcx v1, rdx c2)
-abbrev kW5 : Nat := 185         -- `.Ltc_W5` (head, bottom-tested: rsi w, r9 s1, r10 s2)
-abbrev kW5x : Nat := 195        -- after W5's `jle` (W4's tail)
-abbrev kRstore : Nat := 207     -- `.Ltc_R_store`
-abbrev kA0 : Nat := 211         -- `.Ltc_A0`
-abbrev kA : Nat := 216          -- `.Ltc_A` (head: rcx i, rax v1, rdx best)
-abbrev kAdone : Nat := 225      -- `.Ltc_A_done`
-abbrev kRet : Nat := 228        -- `.Ltc_ret` (epilogue; eax the result)
-abbrev kOld : Nat := 237        -- `.Ltc_old` (label; `jmp 0x4091b0` at 238)
-abbrev kEnd : Nat := 239        -- the end of the chunk; the old entry is `tA kEnd + -4557`
+abbrev kP : Nat := 122          -- `.Ltc_P` (head, bottom-tested: rcx v1, rdx c2)
+abbrev kW : Nat := 138          -- dead: the old `.Ltc_W` (its label is gone; W1 runs in `t3_tcR`)
+abbrev kW1 : Nat := 142         -- `.Ltc_W1` (head, do-while: rsi j)
+abbrev kW1x : Nat := 152        -- after W1's `jg` (`movq T_WS(%rsp), %r10`)
+abbrev kW2 : Nat := 154         -- `.Ltc_W2` (head: r9 w)
+abbrev kW2done : Nat := 160     -- `.Ltc_W2_done`
+abbrev kW3 : Nat := 162         -- `.Ltc_W3` (head, do-while: rsi j)
+abbrev kW3x : Nat := 171        -- after W3's `jg` (`movq %r10, %r12`)
+abbrev kW4 : Nat := 175         -- `.Ltc_W4` (head, bottom-tested: rcx v1, rdx c2)
+abbrev kW5 : Nat := 183         -- `.Ltc_W5` (head, bottom-tested: rsi w, r9 s1, r10 s2)
+abbrev kW5x : Nat := 193        -- after W5's `jle` (W4's tail)
+abbrev kRstore : Nat := 205     -- `.Ltc_R_store`
+abbrev kA0 : Nat := 209         -- `.Ltc_A0`
+abbrev kA : Nat := 214          -- `.Ltc_A` (head: rcx i, rax v1, rdx best)
+abbrev kAdone : Nat := 223      -- `.Ltc_A_done`
+abbrev kRet : Nat := 226        -- `.Ltc_ret` (epilogue; eax the result)
+abbrev kOld : Nat := 235        -- `.Ltc_old` (label; `jmp 0x4091b0` at 236)
+abbrev kEnd : Nat := 237        -- the end of the chunk; the old entry is `tA kEnd + -4749`
 
 section
 variable [WellFormedLayout t3tcProg]
@@ -76,8 +76,8 @@ variable [WellFormedLayout t3tcProg]
 /-- Directive `k`'s address. -/
 noncomputable abbrev tA (k : Nat) : Int64 := t3tcProg.toExecutable.addrOf k
 
-/-- The `jmp 0x4091b0`'s target (`tA kEnd + -4557`; the wrapper shows it is `0x4091b0`). -/
-noncomputable abbrev tOld : Int64 := tA kEnd + -4557
+/-- The `jmp 0x4091b0`'s target (`tA kEnd + -4749`; the wrapper shows it is `0x4091b0`). -/
+noncomputable abbrev tOld : Int64 := tA kEnd + -4749
 
 end
 
