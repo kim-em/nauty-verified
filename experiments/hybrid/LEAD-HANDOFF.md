@@ -1,5 +1,56 @@
 # Track 2 lead handoff
 
+## State (eleventh lead): check32, check33 and check34 passed and merged
+
+Lead notes: `.lake/t2-cl/L11/notes.txt` (opt-track2), with a line per event. Briefs: `L11/brief_common.txt` (measurement),
+`L11/brief_proof_c33.txt` (proof agents' rules). Profiles of check32/31: `L11/prof/prof32.dense.txt`, `prof31.sparse.txt`.
+
+- **opt/track2 head: ca478454** (fast-forward to opt/track2-io; this handoff commit follows it). Nothing is running. No sub-agents are live.
+- **Artifacts for the next frame**:
+  - dense check34 `opt-track2/.lake/t2-check34/external/dense-hybrid` (copied from opt-track2-io) (`b039721a…`);
+  - sparse check34 `opt-track2/.lake/t2-check34/sparse-external/sparse-hybrid` (`1dbf7173…`);
+  - log `opt-track2/.lake/t2-check34.log`.
+  - check33 (`44668f13…`, sparse unchanged `740105ab…`) is copied to `opt-track2/.lake/t2-check33{,.log}`.
+- **check32** (dense permset_core leaf in asm, `be314ffa…`): accepted, commit 1ed7f47e.
+  - E6 rerun: `L11/neg32`.
+  - Counts: c32 vs check31 dense 1.0238/1.0537; c31 sparse rerun 1.0479/1.0212 (`L11/cnt`).
+- **check33** (dense, commit 2ce9b93a, merged e3f1b946).
+  - `refine_trivial` vTn (Y2): the `shlx`-to-sign membership test, a rotated loop, a 4-element chunk, r<4 tails, a pair fast path; proved by T1.
+  - `refine_cells` ow2nm (Y1): longcode in r15; a one-word mode; a pair mode for 2-member splitters (`popcnt` = 1 on both end words, `lzcnt`/`tzcnt` name v1/v2, `jae` on v2 >= n); proved by CP, with a new module `CellsPair`.
+  - The pair mode needs graph symmetry. G1 added `RefineCells.Dom.symm`, derived from the input graph by `rowsOf_symm` through `Refine.GSymm`, new file `NautyVerified/Proofs/Refine/GSymm.lean`. Statement and trusted files are unchanged.
+  - Quiet counts (`L11/cntQ`, `Y1/q`):
+    - vs be314ffa: 1.0768/1.0645 cycles;
+    - ow2nm's increment over vTn alone: 1.0293/1.0322;
+    - padded ow2nm variants: at least 1.0237/1.0259.
+  - CPU: dense now POPCNT, LZCNT, AVX, BMI1, BMI2.
+  - E5 adds `jae`. Main approved it; its coverage comes through the `setnc` SDE test, the same CondCode.nc.
+  - E6 (`L11/neg33`) adds a corrupted instruction inside a proved routine: `jae`->`jb` makes `CellsEnds.blk_pairv` fail.
+- **check34** (both programs, commit ca478454 on opt/track2-io, fast-forwarded into opt/track2).
+  - `nv_put_core`: the decimal conversion of `nv_put_ints` (c/opt/nv_io.c) in asm (Y4 spF1, re-frozen 9e2e4e5e with wrap-free exits).
+  - Proofs:
+    - IK: Kraken side, PuAsm/PuRealize;
+    - IC/IC2/IC3: the C and the nv_put_ints wrapper; `putIntsSpecB` was relaxed, with a `PisOk` invariant;
+    - IC4: design F, nv_pis as a search fixed global (`NautyEnv.pis`, `FixedG.pis`);
+    - PU: the hybrid integration, 10 trusted diffs approved by main.
+  - Counts vs check33 (`L11/cnt34`, quiet dense `L11/cnt34q`):
+    - sparse: 1.0422/1.0413 (target flavour, passes);
+    - dense: quiet rerun at load ~76-82 1.0024/1.0010 (instructions 1.0039/1.0049) (neutral; the rule is >= 0.995 for the non-target flavour).
+  - E6 (`L11/neg34`) on both ELFs: a moved start; the loop back-edge `jne`->`je` makes `PuBlocks.blk_more` fail (dense) and `sparsePuProgram_eq` fail (sparse).
+- **Worktrees left**:
+  - `opt-track2-c33b` (opt/track2-c33b, merged; its `.lake/t2-check33b-work` modules are used by `L11/neg33/lp.txt`);
+  - `opt-track2-io` (opt/track2-io, merged; check34 outputs live there).
+  - Both can be removed (`git worktree remove`, then `branch -d`) once the next lead has copied what it needs. check34 outputs are already copied to `opt-track2/.lake/t2-check34{,.log}`.
+  - Removed: c31, sg, ps, c32, c33.
+- **Loose ends**:
+  - `scripts/env/genenv.py` does not know the new `NautyEnv.pis` field (Env.lean had already drifted from it).
+  - The freeze commit message 1bd1fc2a wrongly says longcode is in xmm12; it is in r15. TRUST says r15.
+  - No jae-specific differential test: the host has no Intel SDE, and Kraken's runner exe is not built.
+- **Next candidates** (unmeasured on the check34 base; measure first with `L11/brief_common.txt`):
+  - the dense `bestcell` body beyond `bestcell_core`;
+  - the sparse `distances_sg`/`bestcell_sg` remainder;
+  - the track 1 rebase (candidates section below).
+  - Re-profile check34 first: `L11/prof` has the method.
+
 ## State (ninth lead): check30 running; check31 (sparse) and check32 (permset) proved off-tree
 
 Lead notes: `.lake/t2-cl/L9/notes.txt` (opt-track2); sub-agent briefs `L9/brief_{common,proof,ps,sg}.txt`.
