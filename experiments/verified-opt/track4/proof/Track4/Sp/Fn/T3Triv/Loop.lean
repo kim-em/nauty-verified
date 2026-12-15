@@ -106,6 +106,11 @@ section
 variable [WellFormedLayout tpProg]
 set_option maxRecDepth 100000
 
+theorem tl_m4 (x : Nat) : 4#64 * BitVec.ofNat 64 x = BitVec.ofNat 64 (4 * x) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
 /-- Copy `c`'s address: `rax + 4 c = &e[vi + k]`. -/
 theorem tq_ea (a e : BitVec 64) (c x : Nat) (h : a + BitVec.ofNat 64 (4 * c) = e + BitVec.ofNat 64 (4 * x)) :
     a + BitVec.ofNat 64 (4 * c) = e + 4#64 * BitVec.ofNat 64 x := by
@@ -159,7 +164,7 @@ theorem tq_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
   kstep 0
   case h_mem => tactic =>
     refine at_eq he ?_
-    kaddr; simp only [cellAddr, Track4.Unroll.disp_ofNat, hra]
+    kaddr; simp only [cellAddr, Track4.Unroll.disp_ofNat, hra, tl_m4]
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ee]
@@ -451,13 +456,13 @@ theorem tq_end (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V :
   have htvi : tvi P st split = P.G.offsets[st.lab[split]!]! := rfl
   have htdi : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
   sym =>
-  kstep 3
+  kstep 2
   tactic =>
   rename_i va fa vb fb
   have hva : va = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k)) := by
     simp (config := { zetaDelta := true }) only [va, Nat.shiftRight_zero, ofNat_toNat_bv,
       BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rw [← hrax]; rfl
+    rw [← hrax, BitVec.add_comm]
   clear_value va
   subst hva
   have hvb : vb = (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) -
@@ -466,6 +471,9 @@ theorem tq_end (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V :
   clear_value vb
   subst hvb
   simp (config := { zetaDelta := true }) only [fb]
+  have htvi' : tvi P st split = P.G.offsets[st.lab[split]!]! := rfl
+  have htdi' : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
+  have hrow2 : tvi P st split + tdi P st split ≤ P.G.neighbors.size := hrow
   by_cases hkd : k = tdi P st split
   · have hz : ((P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) -
         (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + tdi P st split))) ==
@@ -484,16 +492,19 @@ theorem tq_end (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V :
         BitVec.zero 64) = false := by
       rw [beq_eq_false_iff_ne]
       intro h0
-      have := congrArg BitVec.toNat h0
-      rw [BitVec.toNat_sub] at this
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this
-      have hz0 : (BitVec.zero 64).toNat = 0 := rfl
-      have := P.L.e.isLt
+      have h1 := (BitVec.add_right_inj P.L.e).mp
+        ((BitVec.sub_eq_iff_eq_add.mp h0).trans (BitVec.zero_add _))
+      have h3 := congrArg BitVec.toNat h1
+      simp only [BitVec.toNat_ofNat] at h3
+      rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h3
       omega
     sym =>
     kstep 1
     tactic =>
     simp only [hz, Bool.not_false, ↓reduceIte]
+    have htdi2 : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
+    have hk2 : k ≤ tdi P st split := hI.le
+    have hkd2 : k ≠ tdi P st split := hkd
     exact .done _ (Or.inl ⟨rfl, ⟨score_of hC hC.rep rfl rfl rfl hC.at_.mem hC.at_.mach.rom.2 rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hT.sp, hT.mk1, hT.mk2, hT.w4, hT.rcx, hT.hk⟩,
       by simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
