@@ -54,11 +54,11 @@ abbrev kSplit2 : Nat := 105      -- the `ptn[split1]` test (rsi = rdx = split1; 
 abbrev kSplit2Done : Nat := 118  -- `.Lsplit2_done`
 abbrev kT : Nat := 127           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
 abbrev kTCell : Nat := 132       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 237          -- `.Lnt`
-abbrev kNCell : Nat := 319       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 570       -- `.Ln_done`
-abbrev kFinish : Nat := 575      -- `.Lfinish`
-abbrev kOld : Nat := 595         -- `.Lold` (`jmp 0x407d10`)
+abbrev kNt : Nat := 230          -- `.Lnt`
+abbrev kNCell : Nat := 312       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 566       -- `.Ln_done`
+abbrev kFinish : Nat := 571      -- `.Lfinish`
+abbrev kOld : Nat := 591         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 

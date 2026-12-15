@@ -90,7 +90,7 @@ theorem tc_ptn (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1)
     (hX : THide (s.ptn cell1 ≤ P.level → ∀ d' : MachineData, TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r10 = d.regs.r10 → d'.regs.r11 = d.regs.r11 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 230⟩))
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 223⟩))
     (hK : THide ((P.level : Int) < s.ptn cell1 → cell1 + 1 < P.n → ∀ d' : MachineData,
       TvB t P v s fr d' →
       d'.regs.r8 = d.regs.r8 → d'.regs.r10 = d.regs.r10 → d'.regs.r11 = d.regs.r11 →
@@ -158,7 +158,7 @@ theorem ts_single (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int
       TvB t P v (if cell1 = 0 then s else { s with count := upd s.count prev next }) fr d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 230⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 223⟩ := by
   have f2 : (BitVec.ofNat 64 cell1 = 0#64) ↔ cell1 = 0 := by
     constructor
     · intro h; have := congrArg BitVec.toNat h; simp at this; omega

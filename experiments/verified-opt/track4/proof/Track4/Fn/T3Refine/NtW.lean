@@ -84,9 +84,9 @@ theorem ntw_start (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 split1)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 split2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 240 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 233 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.rax.toBitVec = BitVec.ofNat 64 P.M)
-      ⟨d, tA 237⟩ := by
+      ⟨d, tA 230⟩ := by
   have h1 := fr_load ha.mem .ws
   have h2 := fr_load ha.mem .m
   sym =>
@@ -117,9 +117,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_cleared (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 248 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 241 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, tA 246⟩ := by
+      ⟨d, tA 239⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -130,9 +130,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_added (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 262 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 255 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 0)
-      ⟨d, tA 260⟩ := by
+      ⟨d, tA 253⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -145,9 +145,9 @@ theorem ntw_wlo_done (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (spli
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) (r8 : BitVec 64)
     (hr8 : d.regs.r8.toBitVec = r8) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 269 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 262 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = r8 ∧ st.data.regs.r9.toBitVec = BitVec.ofNat 64 P.M)
-      ⟨d, tA 267⟩ := by
+      ⟨d, tA 260⟩ := by
   have h2 := fr_load h.ha.mem .m
   sym =>
   kstep 1

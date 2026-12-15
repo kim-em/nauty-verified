@@ -31,7 +31,7 @@ theorem t3_entry : (letI := chunk054_layout; chunk054.toExecutable.addrOf 0) =
     Int64.ofInt 0x4098c0 := by
   letI := chunk054_layout; decide
 set_option maxHeartbeats 0 in
-theorem t3_old : (letI := chunk054_layout; chunk054.toExecutable.addrOf 597 + -9201) =
+theorem t3_old : (letI := chunk054_layout; chunk054.toExecutable.addrOf 593 + -9197) =
     Int64.ofInt oldRefineA := by
   letI := chunk054_layout; decide +kernel
 theorem t3_fast : (letI := chunk054_layout; chunk054.toExecutable.addrOf 9) =
@@ -72,7 +72,7 @@ theorem dense_guard (t : MachineData)
   have hM : M < 2 ^ 25 := by have := hP.Mlt; omega
   have key : ∀ q : Program, q = t3Prog → ∀ [WellFormedLayout q],
       Eventually (step1 q.toExecutable) (fun st => Agree t st.data ∧
-        (st.pc = q.toExecutable.addrOf 597 + -9201 ∨
+        (st.pc = q.toExecutable.addrOf 593 + -9197 ∨
          (st.pc = q.toExecutable.addrOf 9 ∧
           (BitVec.signExtend 64 (vn.setWidth 32)).toNat ≤
             (BitVec.ofInt 64 (nb .workpermSz)).toNat ∧

@@ -23,7 +23,7 @@ variable [WellFormedLayout t3Prog]
 set_option linter.unusedSimpArgs false
 set_option linter.deprecated false
 
-abbrev kNWst : Nat := 400       -- window mode: `movl %eax, (%r14,%r8,4)` (after `.Ln_wdone`)
+abbrev kNWst : Nat := 396       -- window mode: `movl %eax, (%r14,%r8,4)` (after `.Ln_wdone`)
 
 /-- The partial window sum over the first `j` words. -/
 def ncPS7 (P : TP) (ws : Nat → BitVec 64) (wlo v j : Nat) : Nat :=
@@ -98,10 +98,10 @@ theorem t9_blkA (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
     (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      st.pc = tA 378 ∧
+      st.pc = tA 374 ∧
       st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v (j + 2)) ∧
       st.data.regs.rcx = d.regs.rcx ∧ st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
-      ⟨d, tA 370⟩ := by
+      ⟨d, tA 366⟩ := by
   have hMl := hF.Mlt; have hnl := hF.nlt
   have hMv : P.M * v + P.M ≤ P.M * P.n := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hv
@@ -176,10 +176,10 @@ theorem t9_blkB (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
     (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      st.pc = tA 389 ∧
+      st.pc = tA 385 ∧
       st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v (j + 2)) ∧
       st.data.regs.rcx = d.regs.rcx ∧ st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
-      ⟨d, tA 380⟩ := by
+      ⟨d, tA 376⟩ := by
   have hMl := hF.Mlt; have hnl := hF.nlt
   have hMv : P.M * v + P.M ≤ P.M * P.n := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hv
@@ -254,10 +254,10 @@ theorem t9_blkC (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
     (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      st.pc = tA 397 ∧
+      st.pc = tA 393 ∧
       st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v (j + 2 + 2)) ∧
       st.data.regs.rcx = d.regs.rcx ∧ st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
-      ⟨d, tA 389⟩ := by
+      ⟨d, tA 385⟩ := by
   have hMl := hF.Mlt; have hnl := hF.nlt
   have hMv : P.M * v + P.M ≤ P.M * P.n := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hv
@@ -351,7 +351,7 @@ theorem t9_label (k : Nat) (l : String) (h : t3Prog[k]? = some (.label l)) : tA 
   rw [Kraken.Executable.addrOf_succ _ hc]
   simp
 
-theorem t9_wdone : tA 399 = tA kNWst := t9_label 399 "L409e70" (by decide)
+theorem t9_wdone : tA 395 = tA kNWst := t9_label 395 "L409e6c" (by decide)
 
 theorem t9_cpop1 (x : BitVec 64) : x.cpop = BitVec.ofNat 64 (0 + x.cpop.toNat) := by
   have := BitVec.toNat_cpop_le x
@@ -367,12 +367,12 @@ theorem t9_wlead (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     (hrdx : d.regs.rdx.toBitVec = P.g + BitVec.ofNat 64 (8 * (P.M * v + wlo + wn)))
     (h13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (wlo + wn))) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      ((∃ j, j < wn ∧ (wn - j) % 2 = 0 ∧ st.pc = tA 367 ∧
+      ((∃ j, j < wn ∧ (wn - j) % 2 = 0 ∧ st.pc = tA 363 ∧
           st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v j) ∧
           st.data.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j)) ∨
         (st.pc = tA kNWst ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v wn))) ∧
       st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
-      ⟨d, tA 360⟩ := by
+      ⟨d, tA 356⟩ := by
   have hMl := hF.Mlt; have hnl := hF.nlt
   have hw64 : wn < 2 ^ 64 := by omega
   have hMv : P.M * v + P.M ≤ P.M * P.n := by
@@ -470,7 +470,7 @@ theorem t9_w2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machine
           st.data.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j')) ∨
         (st.pc = tA kNWst ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 (ncPS7 P s.ws wlo v wn))) ∧
       st.data.regs.rdx = d.regs.rdx ∧ NcKeepW d st.data)
-      ⟨d, tA 367⟩ := by
+      ⟨d, tA 363⟩ := by
   have hMl := hF.Mlt
   have hw64 : wn - j < 2 ^ 64 := by omega
   sym =>
@@ -493,7 +493,7 @@ theorem t9_w2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machine
       (by omega) hwin hrcx hrax hrdx h13) ?_
     rintro ⟨d1, pc1⟩ ⟨hpc, hax, hcx, hdx, hk⟩
     simp only at hpc hax hcx hdx hk
-    obtain rfl : pc1 = tA 378 := hpc
+    obtain rfl : pc1 = tA 374 := hpc
     have hcx1 : d1.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx]; exact hrcx
     sym =>
     kstep 1
@@ -537,13 +537,13 @@ theorem t9_w4 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machine
     hrdx h13) ?_
   rintro ⟨d1, pc1⟩ ⟨hpc, hax, hcx, hdx, hk⟩
   simp only at hpc hax hcx hdx hk
-  obtain rfl : pc1 = tA 389 := hpc
+  obtain rfl : pc1 = tA 385 := hpc
   have hcx1 : d1.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx]; exact hrcx
   refine eventually_trans _ _ _ _ (t9_blkC t P s fr d1 v j wlo wn (hk.at ha) hF hv (by omega) hwin hcx1
     hax (by rw [hdx]; exact hrdx) (by rw [hk.2.2.2.2.2.2.1]; exact h13)) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, hax2, hcx2, hdx2, hk2⟩
   simp only at hpc2 hax2 hcx2 hdx2 hk2
-  obtain rfl : pc2 = tA 397 := hpc2
+  obtain rfl : pc2 = tA 393 := hpc2
   have hcx3 : d2.regs.rcx.toBitVec = -BitVec.ofNat 64 (wn - j) := by rw [hcx2]; exact hcx1
   have hk3 := hk.trans hk2
   sym =>
