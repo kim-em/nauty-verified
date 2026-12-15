@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.IsautomSgCore
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation isautom_sg_core
+
+end NautyVerified.Build.SparseAllocations

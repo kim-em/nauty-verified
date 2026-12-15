@@ -28,6 +28,7 @@ import NautyVerified.Build.SparseDeadcode.Getorbitsmin
 import NautyVerified.Build.SparseDeadcode.Grouporder
 import NautyVerified.Build.SparseDeadcode.InitSg
 import NautyVerified.Build.SparseDeadcode.IsautomSg
+import NautyVerified.Build.SparseDeadcode.IsautomSgCore
 import NautyVerified.Build.SparseDeadcode.Itos
 import NautyVerified.Build.SparseDeadcode.Longprune
 import NautyVerified.Build.SparseDeadcode.Main

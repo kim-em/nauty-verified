@@ -28,6 +28,7 @@ import NautyVerified.Build.SparseConstprop.Getorbitsmin
 import NautyVerified.Build.SparseConstprop.Grouporder
 import NautyVerified.Build.SparseConstprop.InitSg
 import NautyVerified.Build.SparseConstprop.IsautomSg
+import NautyVerified.Build.SparseConstprop.IsautomSgCore
 import NautyVerified.Build.SparseConstprop.Itos
 import NautyVerified.Build.SparseConstprop.Longprune
 import NautyVerified.Build.SparseConstprop.Main
