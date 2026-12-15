@@ -312,12 +312,12 @@ theorem wp_fetch (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
 white-space byte, `Q.brk` at any other. -/
 theorem wp_wsTest {f : function} {Q : Post} {le : temp_env} {m : mem} {b : Nat} (hb : b < 256)
     (hc : PTree.get R.c le = some (.Vint (ir b)))
-    (hsp : Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t705 → PTree.get x le' = PTree.get x le) →
+    (hsp : Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t716 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 empty_env le' m)
-    (hns : ¬ Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t705 → PTree.get x le' = PTree.get x le) →
+    (hns : ¬ Statement.IsSpace b → ∀ le', (∀ x, x ≠ R.t716 → PTree.get x le' = PTree.get x le) →
       Q.brk E0 empty_env le' m) :
     Wp Statement.xi ge f (.Ssequence wsTest
-      (.Sifthenelse (.Eunop .Onotbool (.Etempvar R.t705 tint) tint) .Sbreak .Sskip)) Q empty_env le m := by
+      (.Sifthenelse (.Eunop .Onotbool (.Etempvar R.t716 tint) tint) .Sbreak .Sskip)) Q empty_env le m := by
   unfold wsTest
   rdx [hc]
   by_cases h32 : (b : Int) = 32
@@ -381,14 +381,14 @@ theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
     (hA : At ib σ0 t0 pos len (sp ++ b :: more)) (hPL : PL le pos len)
     (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' more → PL le' pos' len' →
       PTree.get R.c le' = some (.Vint (ir b)) → b < 256 →
-      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t703 → x ≠ R.t704 → x ≠ R.t705 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t714 → x ≠ R.t715 → x ≠ R.t716 →
         PTree.get x le' = PTree.get x le) →
       Q.normal tr empty_env le' m) :
     Wp Statement.xi ge f (wsLoop sr fl ib) Q empty_env le m := by
   unfold wsLoop
   let I := fun (n : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧ m' = m ∧
     ∃ pre rest p l, sp = pre ++ rest ∧ n = rest.length ∧ At ib σ0 (t0 ++ t) p l (rest ++ b :: more) ∧
-      PL le' p l ∧ ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t703 → x ≠ R.t704 → x ≠ R.t705 →
+      PL le' p l ∧ ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.t714 → x ≠ R.t715 → x ≠ R.t716 →
         PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := sp.length) ?_ ?_
     ⟨rfl, rfl, [], sp, pos, len, rfl, rfl, hA.congr (by treq), hPL, fun _ _ _ _ _ _ _ => rfl⟩
@@ -396,7 +396,7 @@ theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
     apply wp_sk_skip
     cases rest with
     | nil =>
-      refine wp_fetch E (t1 := R.t703) (t2 := R.t704) (by decide) (by decide) (by decide) (by decide)
+      refine wp_fetch E (t1 := R.t714) (t2 := R.t715) (by decide) (by decide) (by decide) (by decide)
         (by decide) hA' hPL' ?_
       intro tr le2 p2 l2 hA2 hPL2 hc2 hb2 hfr2
       apply wp_seq
@@ -413,7 +413,7 @@ theorem wp_ws (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
         rw [hfr3 x hx6, temps_gso _ _ hx1, hfr2 x hx1 hx2 hx3 hx4 hx5, hfr x hx1 hx2 hx3 hx4 hx5 hx6]
     | cons s rest =>
       have hs : Statement.IsSpace s := hsp s (by rw [hsplit]; simp)
-      refine wp_fetch E (t1 := R.t703) (t2 := R.t704) (by decide) (by decide) (by decide) (by decide)
+      refine wp_fetch E (t1 := R.t714) (t2 := R.t715) (by decide) (by decide) (by decide) (by decide)
         (by decide) hA' hPL' ?_
       intro tr le2 p2 l2 hA2 hPL2 hc2 hb2 hfr2
       apply wp_seq
@@ -449,7 +449,7 @@ theorem wp_sign (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {
     (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem → PL le' pos' len' →
       PTree.get R.c le' = some (.Vint (ir d)) → d < 256 →
       PTree.get R.k le' = some (Val.of_bool (decide ((b : Int) = 45))) →
-      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.k → x ≠ R.t706 → x ≠ R.t707 → x ≠ R.t708 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.k → x ≠ R.t717 → x ≠ R.t718 → x ≠ R.t719 →
         PTree.get x le' = PTree.get x le) →
       Q.normal tr empty_env le' m) :
     Wp Statement.xi ge f (signS sr fl ib) Q empty_env le m := by
@@ -458,11 +458,11 @@ theorem wp_sign (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {
   have hnv : nvCap = 32768 := rfl
   rdx [hc]
   have tail : ∀ v8 : Common.Values.val,
-      Wp Statement.xi ge f (refill sr fl ib R.t706)
-        (seqPost Statement.xi ge f (.Ssequence (load ib R.t707) incr) (Q.after E0)) empty_env
-        (PTree.set R.k (Val.of_bool (decide ((b : Int) = 45))) (PTree.set R.t708 v8 le)) m := by
+      Wp Statement.xi ge f (refill sr fl ib R.t717)
+        (seqPost Statement.xi ge f (.Ssequence (load ib R.t718) incr) (Q.after E0)) empty_env
+        (PTree.set R.k (Val.of_bool (decide ((b : Int) = 45))) (PTree.set R.t719 v8 le)) m := by
     intro v8
-    refine wp_refill E (t := R.t706) (by decide) (by decide) hA (List.cons_ne_nil _ _) ⟨?_, ?_⟩ ?_
+    refine wp_refill E (t := R.t717) (by decide) (by decide) hA (List.cons_ne_nil _ _) ⟨?_, ?_⟩ ?_
     · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hPL.1
     · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hPL.2
     intro tr1 le1 p1 l1 hA1 hlt1 hPL1 hfr1
@@ -494,7 +494,7 @@ theorem wp_sign (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {
 /-- The sign, at a digit: nothing. -/
 theorem wp_sign_digit {f : function} {Q : Post} {le : temp_env} {m : mem} {sr fl : ident} {b : Nat}
     (hb : Statement.IsDigit b) (hc : PTree.get R.c le = some (.Vint (ir b)))
-    (hQ : ∀ le', (∀ x, x ≠ R.t708 → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
+    (hQ : ∀ le', (∀ x, x ≠ R.t719 → PTree.get x le' = PTree.get x le) → Q.normal E0 empty_env le' m) :
     Wp Statement.xi ge f (signS sr fl ib) Q empty_env le m := by
   unfold signS
   unfold Statement.IsDigit at hb
@@ -551,7 +551,7 @@ theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
     (hc : PTree.get R.c le = some (.Vint (ir d0))) (hv : PTree.get R.v le = some (.Vlong (lr V)))
     (hQ : ∀ tr le' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem' → PL le' pos' len' →
       PTree.get R.v le' = some (.Vlong (lr (dval V (d0 :: ds)))) →
-      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+      (∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t720 → x ≠ R.t721 →
         PTree.get x le' = PTree.get x le) →
       Q.normal tr empty_env le' m) :
     Wp Statement.xi ge f (dlLoop sr ib) Q empty_env le m := by
@@ -562,7 +562,7 @@ theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
       n = rest.length ∧
       At ib σ0 (t0 ++ t) p l (rest ++ after) ∧ PL le' p l ∧
       PTree.get R.c le' = some (.Vint (ir d)) ∧ PTree.get R.v le' = some (.Vlong (lr (dval V pre))) ∧
-      ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+      ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t720 → x ≠ R.t721 →
         PTree.get x le' = PTree.get x le
   refine wp_loop (I := I) (J := fun n t e' le' m' => 0 < n ∧ I (n - 1) t e' le' m') (n := ds.length) ?_ ?_
     ⟨rfl, rfl, [], d0, ds, pos, len, rfl, rfl, hA.congr (by treq), hPL, hc, hv,
@@ -580,7 +580,7 @@ theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
     have hP2 : PTree.get R.len (PTree.set R.v (.Vlong (lr (dval V (pre ++ [d])))) le') = some (.Vlong (lr l)) := by
       rw [temps_gso _ _ (by decide)]; exact hPL'.2
     apply wp_seq
-    refine wp_refillEof E (t := R.t709) (by decide) (by decide) hA' ⟨hP1, hP2⟩ ?_ ?_
+    refine wp_refillEof E (t := R.t720) (by decide) (by decide) hA' ⟨hP1, hP2⟩ ?_ ?_
     · intro tr1 le1 p1 l1 hne hA1 hlt1 hPL1 hfr1
       simp only [seqPost]
       obtain ⟨b, more, hbm⟩ : ∃ b more, rest ++ after = b :: more := by
@@ -591,7 +591,7 @@ theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
       obtain ⟨hA2, hb⟩ := hA1.load hlt1
       have hl1 := hA1.le
       apply wp_seq
-      refine wp_load E (t := R.t710) (by decide) (pos := p1) (by omega) hb hPL1.1 ?_
+      refine wp_load E (t := R.t721) (by decide) (pos := p1) (by omega) hb hPL1.1 ?_
       intro le2 hc2 hfr2
       simp only [seqPost, Post.after_after]
       apply wp_seq
@@ -599,7 +599,7 @@ theorem wp_dl (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m 
       simp only [seqPost, Post.after_after]
       have hc3 : PTree.get R.c (PTree.set R.pos (.Vlong (lr (p1 + 1 : Nat))) le2) = some (.Vint (ir b)) := by
         rw [temps_gso _ _ (by decide)]; exact hc2
-      have hfr3 : ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t709 → x ≠ R.t710 →
+      have hfr3 : ∀ x, x ≠ R.pos → x ≠ R.len → x ≠ R.c → x ≠ R.v → x ≠ R.t720 → x ≠ R.t721 →
           PTree.get x (PTree.set R.pos (.Vlong (lr (p1 + 1 : Nat))) le2) = PTree.get x le := by
         intro x hx1 hx2 hx3 hx4 hx5 hx6
         rw [temps_gso _ _ hx1, hfr2 x hx3 hx6, hfr1 x hx1 hx2 hx5, temps_gso _ _ hx4,

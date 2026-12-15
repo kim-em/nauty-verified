@@ -68,6 +68,8 @@ theorem bs_bridge (p : Placement) {rs m tr rs' m'}
     else if Sparse.bcsgName = Sparse.bcsgName ∧ Sparse.bcsgSignature = Sparse.bcsgSignature then
       Footprint.Sem Sparse.BestcellSgCore.spec
     else if Sparse.bcsgName = puName ∧ Sparse.bcsgSignature = puSignature then Footprint.Sem PutCore.spec
+    else if Sparse.bcsgName = Sparse.igName ∧ Sparse.bcsgSignature = Sparse.igSignature then Footprint.Sem Sparse.IsautomSgCore.spec
+    else if Sparse.bcsgName = Sparse.caSgName ∧ Sparse.bcsgSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
     else Statement.extSem Sparse.bcsgName Sparse.bcsgSignature) se vs m t v m' at h
   have ne : ¬ (Sparse.bcsgName = leafName ∧ Sparse.bcsgSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

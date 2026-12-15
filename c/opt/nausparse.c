@@ -149,41 +149,60 @@ preparemarks2(size_t nn)
 *                                                                            *
 *****************************************************************************/
 
+/* The state of isautom_sg's loop (isautom_sg_core). isautom_sg_core reaches every array it
+   reads or writes through the struct; mark and val are vmark1 and vmark1_val, and e has elen
+   entries (nv_sg_e0 and 1 for a graph without edges, so that every region is nonempty). */
+struct nv_iasg {
+    size_t *v;                /* 0 */
+    int *d,*e,*p;             /* 8 16 24 */
+    short *mark;              /* 32: vmark1 */
+    size_t marksz;            /* 40: vmark1_sz */
+    int digraph,n;            /* 48 52 */
+    int val;                  /* 56: vmark1_val */
+    size_t elen;              /* 64; size 72 */
+};
+static struct nv_iasg nv_iasg_arg;
+static int nv_sg_e0[1];      /* e when the graph has no edges: regions are nonempty */
+long isautom_sg_core(struct nv_iasg *a);
+
 boolean
 isautom_sg(graph *g, int *p, boolean digraph, int m, int n)
 {
-    int *d,*e;
-    size_t *v;
-    int i,pi,di;
-    size_t vi,vpi;
-    int *wp;
-    short *mark,tv;
+    long r;
+    preparemarks1(n);
+    SG_VDE(g,nv_iasg_arg.v,nv_iasg_arg.d,nv_iasg_arg.e);
+    nv_iasg_arg.elen = ((sparsegraph*)g)->nde;
+    if (nv_iasg_arg.elen == 0) { nv_iasg_arg.e = nv_sg_e0; nv_iasg_arg.elen = 1; }
+    nv_iasg_arg.p = p; nv_iasg_arg.mark = vmark1; nv_iasg_arg.marksz = vmark1_sz;
+    nv_iasg_arg.digraph = digraph; nv_iasg_arg.n = n; nv_iasg_arg.val = vmark1_val;
+    r = isautom_sg_core(&nv_iasg_arg);
+    vmark1_val = (short)nv_iasg_arg.val;
+    return (boolean)r;
+}
 
-    SG_VDE(g,v,d,e);
-
-    PREPAREMARKS1(n);
-
+long
+isautom_sg_core(struct nv_iasg *a)
+{
+    size_t *v; int *d,*e,*p; short *mark; size_t marksz,ij,vi,vpi;
+    int digraph,n,val,i,pi,di; int *wp; short tv;
+    v = a->v; d = a->d; e = a->e; p = a->p; mark = a->mark; marksz = a->marksz;
+    digraph = a->digraph; n = a->n; val = a->val;
     for (i = 0; i < n; ++i)
     if (p[i] != i || digraph)
     {
-        pi = p[i];
-        di = d[i];
-        if (d[pi] != di) return FALSE;
-
-        vi = v[i];
-        vpi = v[pi];
-        RESETMARKS1;
+        pi = p[i]; di = d[i];
+        if (d[pi] != di) { a->val = val; return 0; }
+        vi = v[i]; vpi = v[pi];
+        if (val >= 32000) { for (ij = 0; ij < marksz; ++ij) mark[ij] = 0; val = 1; } else ++val;
         if (di > 0)
         {
-            mark = vmark1; tv = vmark1_val;
-            wp = e + vi;
+            tv = (short)val; wp = e + vi;
             do { mark[p[*wp]] = tv; ++wp; } while (--di > 0);
             wp = e + vpi; di = d[pi];
-            do { if (mark[*wp] != tv) return FALSE; ++wp; } while (--di > 0);
+            do { if (mark[*wp] != tv) { a->val = val; return 0; } ++wp; } while (--di > 0);
         }
     }
-
-    return TRUE;
+    a->val = val; return 1;
 }
 
 /*****************************************************************************
@@ -672,7 +691,6 @@ struct nv_sg {
     long bm[64];              /* 480: the asm's bitmap sort scratch; size 992 */
 };
 static struct nv_sg nv_sg_arg;
-static int nv_sg_e0[1];      /* e when the graph has no edges: regions are nonempty */
 long refine_sg_pure(struct nv_sg *a);
 
 #define NV_SGBIT(x) (((setword)1 << (WORDSIZE-1)) >> SETBT(x))

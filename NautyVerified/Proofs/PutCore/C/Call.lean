@@ -262,7 +262,7 @@ theorem denseCall_satisfies (ba : block) (oa : ptrofs) (xs : List Int) (bp : blo
     · intro _ _ _ h; exact h
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
@@ -272,6 +272,8 @@ theorem denseCall_satisfies (ba : block) (oa : ptrofs) (xs : List Int) (bp : blo
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact ⟨hpost.1, hpost.2.1⟩
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
 
 /-- The sparse link's `nv_put_core` satisfies `callSpec`. -/
@@ -300,7 +302,7 @@ theorem sparseCall_satisfies (ba : block) (oa : ptrofs) (xs : List Int) (bp : bl
     · intro _ _ _ h; exact h
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
@@ -311,5 +313,7 @@ theorem sparseCall_satisfies (ba : block) (oa : ptrofs) (xs : List Int) (bp : bl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact ⟨hpost.1, hpost.2.1⟩
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
 
 end NautyVerified.Proofs.PutCore

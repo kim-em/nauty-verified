@@ -1,8 +1,8 @@
 import ExternalProgram
 import NautyVerified.Build.SparsePostAllocationTailData
 
-/-! The sparse harness with `nextelement`, `refine_sg_pure` and `bestcell_sg_core` declared
-external, as in `ExternalProgram.lean` for dense. With `bestcell_sg_core` external, its static
+/-! The sparse harness with `nextelement`, `refine_sg_pure`, `bestcell_sg_core`, `nv_put_core`,
+`isautom_sg_core` and `cheapautom_sg` declared external, as in `ExternalProgram.lean` for dense. With `bestcell_sg_core` external, its static
 callee `bestcell_sg_count` has no caller left, so CompCert's Unusedglob pass drops it:
 `externalTarget` is the compiled program without it. The JSON export lives in
 `SparseExternalJson.lean`, so this module can be imported next to the dense one. -/
@@ -25,14 +25,29 @@ def bcsgSignature : Common.AST.signature :=
 def bcsgName := Prototype.rocqString "bestcell_sg_core"
 def bcsgFunction := Common.AST.EF_external bcsgName bcsgSignature
 
-/-- The replaced definitions: `nextelement`, `refine_sg_pure`, `bestcell_sg_core` and
-    `nv_put_core` (`puFunction`, as in dense) become externals. -/
-def replaced {F V : Type} (id : Common.AST.ident) (leaf sg bcsg pu : F) (gd : globdef F V) :
+/-- `long isautom_sg_core(struct nv_iasg *)` (`Sparse.IsautomSgCore.sg`). -/
+def igSignature : Common.AST.signature :=
+  ⟨[.Xptr], .Xlong, Common.AST.cc_default⟩
+
+def igName := Prototype.rocqString "isautom_sg_core"
+def igFunction := Common.AST.EF_external igName igSignature
+
+/-- `int cheapautom_sg(int *, int, int, int)`: dense `cheapautom`'s signature (`caSignature`)
+    and bytes, under nausparse.c's name. It is reached only through `dispatch_sparse`. -/
+def caSgName := Prototype.rocqString "cheapautom_sg"
+def caSgFunction := Common.AST.EF_external caSgName caSignature
+
+/-- The replaced definitions: `nextelement`, `refine_sg_pure`, `bestcell_sg_core`,
+    `nv_put_core` (`puFunction`, as in dense), `isautom_sg_core` and `cheapautom_sg` become
+    externals. -/
+def replaced {F V : Type} (id : Common.AST.ident) (leaf sg bcsg pu ig ca : F) (gd : globdef F V) :
     globdef F V :=
   if id = Source.sparse.id.nextelement then .Gfun leaf
   else if id = Source.sparse.id.refine_sg_pure then .Gfun sg
   else if id = Source.sparse.id.bestcell_sg_core then .Gfun bcsg
   else if id = Source.sparse.id.nv_put_core then .Gfun pu
+  else if id = Source.sparse.id.isautom_sg_core then .Gfun ig
+  else if id = Source.sparse.id.cheapautom_sg then .Gfun ca
   else gd
 
 /-- Every global but `bestcell_sg_count`, which only `bestcell_sg_core` calls. -/
@@ -44,14 +59,16 @@ def kept {G : Type} (g : Common.AST.ident × G) : Bool :=
 def externalTarget : X86.Asm.program :=
   { Build.sparseAsm.program with prog_defs := (Build.sparseAsm.program.prog_defs.filter kept).map (
       fun (id, gd) => (id, replaced id (.External leafFunction) (.External sgFunction)
-        (.External bcsgFunction) (.External puFunction) gd)) }
+        (.External bcsgFunction) (.External puFunction) (.External igFunction) (.External caSgFunction) gd)) }
 
 def externalSource : Clight.program :=
   { Source.sparse.locals with prog_defs := Source.sparse.locals.prog_defs.map fun (id, gd) =>
       (id, replaced id (externalDecl leafFunction Source.sparse.fn.nextelement)
         (externalDecl sgFunction Source.sparse.fn.refine_sg_pure)
         (externalDecl bcsgFunction Source.sparse.fn.bestcell_sg_core)
-        (externalDecl puFunction Source.sparse.fn.nv_put_core) gd) }
+        (externalDecl puFunction Source.sparse.fn.nv_put_core)
+        (externalDecl igFunction Source.sparse.fn.isautom_sg_core)
+        (externalDecl caSgFunction Source.sparse.fn.cheapautom_sg) gd) }
 
 def compileExternal := Driver.Compiler.transf_clight2_program Build.config (Prototype.selectionFor Build.config)
   Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration externalSource

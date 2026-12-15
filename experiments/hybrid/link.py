@@ -4,7 +4,12 @@ Both programs call the leaf `nextelement`. The dense program also calls `refine_
 `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core` and `permset_core`, linked from
 `asm/refine_core.S`, `asm/refine_cells.S`, `asm/refine_trivial.S`, `asm/bestcell_core.S`,
 `asm/isautom_core.S` and `asm/permset_core.S`; both programs call `nv_put_core` (nv_io's
-nv_put_ints), linked from `asm/nv_put_core.S` after the other routines; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
+nv_put_ints), linked from `asm/nv_put_core.S` after the other routines; the dense program links
+`cheapautom` from `asm/cheapautom.S` after it, and the sparse program `isautom_sg_core` from
+`asm/isautom_sg_core.S` and then the same `cheapautom` object with its one symbol renamed
+`cheapautom_sg` (objcopy --redefine-sym). The callers reach `cheapautom` and `cheapautom_sg` only
+through nauty's dispatch tables, whose `.quad` entries are the references the check below finds
+(check.sh's dispatch_entries.py then checks the linked table words); `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
 linked in this order, next to each other, so that check.sh decodes them as one contiguous
 `rcProgram` (rc_programs.py checks the order and the gaps); the sparse program (which does not link `naugraph`)
 calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
@@ -67,10 +72,16 @@ def link(c4l, compcert, original, out, kind="dense"):
         routines.append(("isautom_core", routine(here / "asm/isautom_core.S", "ia")))
         routines.append(("permset_core", routine(here / "asm/permset_core.S", "ps")))
         routines.append(("nv_put_core", routine(here / "asm/nv_put_core.S", "pu")))
+        routines.append(("cheapautom", routine(here / "asm/cheapautom.S", "ca")))
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
         routines.append(("bestcell_sg_core", routine(here / "asm/bestcell_sg_core.S", "bs")))
         routines.append(("nv_put_core", routine(here / "asm/nv_put_core.S", "pu")))
+        routines.append(("isautom_sg_core", routine(here / "asm/isautom_sg_core.S", "ig")))
+        # The same bytes as dense cheapautom, under nausparse.c's name: only the symbol is renamed.
+        ca = routine(here / "asm/cheapautom.S", "ca")
+        subprocess.run(["objcopy", "--redefine-sym", "cheapautom=cheapautom_sg", ca], check=True)
+        routines.append(("cheapautom_sg", ca))
     # Require an actual reference resolved by the linker across these objects. With refine_core
     # external, the compiled callers need not call refine_cells and refine_trivial themselves:
     # refine_core's object references them.

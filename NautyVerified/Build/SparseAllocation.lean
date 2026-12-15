@@ -39,6 +39,7 @@ import NautyVerified.Build.SparseAllocation.Grouporder
 import NautyVerified.Build.SparseAllocation.InitSg
 import NautyVerified.Build.SparseAllocation.Initschreier
 import NautyVerified.Build.SparseAllocation.IsautomSg
+import NautyVerified.Build.SparseAllocation.IsautomSgCore
 import NautyVerified.Build.SparseAllocation.Itos
 import NautyVerified.Build.SparseAllocation.Longprune
 import NautyVerified.Build.SparseAllocation.Main

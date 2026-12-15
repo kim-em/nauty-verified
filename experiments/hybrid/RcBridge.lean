@@ -82,6 +82,7 @@ theorem rc_bridge_of (native : RcAsm.RcNative rcExe) (p : Placement) {rs m tr rs
     else if rcName = rcName ∧ rcSignature = rcSignature then Footprint.Sem RefineCore.spec
     else if rcName = psName ∧ rcSignature = psSignature then Footprint.Sem PermsetCore.spec
     else if rcName = puName ∧ rcSignature = puSignature then Footprint.Sem PutCore.spec
+    else if rcName = caName ∧ rcSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
     else Statement.extSem rcName rcSignature) se vs m t v m' at h
   have ne : ¬ (rcName = leafName ∧ rcSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

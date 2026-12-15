@@ -8,13 +8,89 @@
 #include "nv_io.h"
 #include "nv_sys.h"
 
+/* Fast path, in nv_read and for each number of nv_read_ints. It applies when
+   len - pos >= 12 and nv_inbuf[pos] is a digit. It reads nv_inbuf[pos + k] for k = 0, 1, ...
+   up to the first non-digit at pos + i, accumulating v = 10 v + d as the original does.
+   If 1 <= i <= 10, the number is taken: its value is v and the new position is pos + i + 1,
+   so the terminator byte (any non-digit) is consumed, as in the original. Otherwise the
+   original code runs from the unchanged entry state (pos, len, v = 0): when the first byte
+   is not a digit (white space, a sign or a bad byte), or when pos..pos+10 are all digits
+   (11 or more digits). It may re-read bytes the fast path loaded. Every byte read is in
+   [pos, pos + 11), inside [pos, len).
+   I/O ASSERTION (constraint (c)): the fast path never calls nv_sysread. So these functions
+   make exactly the nv_sysread calls the original makes, with the same arguments, at the
+   same points. An eager refill would make the result depend on input after the last
+   number, which Tokens leaves arbitrary. Every access to nv_inbuf is a volatile byte load
+   at an offset in [pos, len) of the current chunk; there are no stores to nv_inbuf. */
 long nv_read(long st) {
   unsigned long u, v;
-  long pos, len;
-  int c, k;
+  long pos, len, i;
+  int c, k, d;
+  volatile unsigned char *q;
   u = (unsigned long)st;
   pos = (long)((u >> 32) & 65535UL);
   len = (long)(u >> 48);
+  /* fast path (see above) */
+  if (len - pos >= 12) {
+    q = nv_inbuf + pos;
+    d = q[0] - 48;
+    if ((unsigned int)d <= 9U) {
+      v = (unsigned long)d;
+      d = q[1] - 48;
+      if ((unsigned int)d > 9U) i = 1;
+      else {
+        v = v * 10 + (unsigned long)d;
+          d = q[2] - 48;
+          if ((unsigned int)d > 9U) i = 2;
+          else {
+            v = v * 10 + (unsigned long)d;
+              d = q[3] - 48;
+              if ((unsigned int)d > 9U) i = 3;
+              else {
+                v = v * 10 + (unsigned long)d;
+                  d = q[4] - 48;
+                  if ((unsigned int)d > 9U) i = 4;
+                  else {
+                    v = v * 10 + (unsigned long)d;
+                      d = q[5] - 48;
+                      if ((unsigned int)d > 9U) i = 5;
+                      else {
+                        v = v * 10 + (unsigned long)d;
+                          d = q[6] - 48;
+                          if ((unsigned int)d > 9U) i = 6;
+                          else {
+                            v = v * 10 + (unsigned long)d;
+                              d = q[7] - 48;
+                              if ((unsigned int)d > 9U) i = 7;
+                              else {
+                                v = v * 10 + (unsigned long)d;
+                                  d = q[8] - 48;
+                                  if ((unsigned int)d > 9U) i = 8;
+                                  else {
+                                    v = v * 10 + (unsigned long)d;
+                                      d = q[9] - 48;
+                                      if ((unsigned int)d > 9U) i = 9;
+                                      else {
+                                        v = v * 10 + (unsigned long)d;
+                                          d = q[10] - 48;
+                                          if ((unsigned int)d > 9U) i = 10;
+                                          else {
+                                            v = v * 10 + (unsigned long)d;
+                          i = 0;
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+      }
+      if (i > 0)
+        return (long)(((unsigned long)len << 48) | ((unsigned long)(pos + i + 1) << 32) | (v & 4294967295UL));
+    }
+  }
   k = 0;
   v = 0;
   for (;;) {
@@ -56,12 +132,80 @@ long nv_read(long st) {
 /* nv_read's loop over n numbers, storing each (as an int) in a[j]. */
 long nv_read_ints(long st, int *a, long n) {
   unsigned long u, v;
-  long pos, len, j;
-  int c, k;
+  long pos, len, j, i;
+  volatile unsigned char *q;
+  int c, k, d;
   u = (unsigned long)st;
   pos = (long)((u >> 32) & 65535UL);
   len = (long)(u >> 48);
-  for (j = 0; j < n; j++) {
+  j = 0;
+  while (j < n) {
+    /* fast path (see above) */
+    if (len - pos >= 12) {
+      q = nv_inbuf + pos;
+      d = q[0] - 48;
+      if ((unsigned int)d <= 9U) {
+        v = (unsigned long)d;
+        d = q[1] - 48;
+        if ((unsigned int)d > 9U) i = 1;
+        else {
+          v = v * 10 + (unsigned long)d;
+            d = q[2] - 48;
+            if ((unsigned int)d > 9U) i = 2;
+            else {
+              v = v * 10 + (unsigned long)d;
+                d = q[3] - 48;
+                if ((unsigned int)d > 9U) i = 3;
+                else {
+                  v = v * 10 + (unsigned long)d;
+                    d = q[4] - 48;
+                    if ((unsigned int)d > 9U) i = 4;
+                    else {
+                      v = v * 10 + (unsigned long)d;
+                        d = q[5] - 48;
+                        if ((unsigned int)d > 9U) i = 5;
+                        else {
+                          v = v * 10 + (unsigned long)d;
+                            d = q[6] - 48;
+                            if ((unsigned int)d > 9U) i = 6;
+                            else {
+                              v = v * 10 + (unsigned long)d;
+                                d = q[7] - 48;
+                                if ((unsigned int)d > 9U) i = 7;
+                                else {
+                                  v = v * 10 + (unsigned long)d;
+                                    d = q[8] - 48;
+                                    if ((unsigned int)d > 9U) i = 8;
+                                    else {
+                                      v = v * 10 + (unsigned long)d;
+                                        d = q[9] - 48;
+                                        if ((unsigned int)d > 9U) i = 9;
+                                        else {
+                                          v = v * 10 + (unsigned long)d;
+                                            d = q[10] - 48;
+                                            if ((unsigned int)d > 9U) i = 10;
+                                            else {
+                                              v = v * 10 + (unsigned long)d;
+                            i = 0;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (i > 0) {
+          a[j] = (int)v;
+          j++;
+          pos = pos + i + 1;
+          continue;
+        }
+      }
+    }
+    /* slow path: one number, the original code verbatim */
     k = 0;
     v = 0;
     for (;;) {
@@ -98,6 +242,7 @@ long nv_read_ints(long st, int *a, long n) {
     }
     if (k) v = 0UL - v;
     a[j] = (int)v;
+    j++;
   }
   return (long)(((unsigned long)len << 48) | ((unsigned long)pos << 32));
 }

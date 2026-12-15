@@ -426,6 +426,7 @@ import NautyVerified.Proofs.Sparse.RefineSg.HexStack
 import NautyVerified.Proofs.Sparse.RefineSg.HexSelect
 import NautyVerified.Proofs.Sparse.RefineSg.HexCommon
 import NautyVerified.Proofs.Sparse.RefineSg.HexPick
+import NautyVerified.Proofs.Sparse.IsautomSgCore.C.Satisfies
 import NautyVerified.Proofs.Sparse.RefineSg.HexTriv
 import NautyVerified.Proofs.Sparse.RefineSg.HexTrivPass
 import NautyVerified.Proofs.Sparse.RefineSg.HexTrivStep
