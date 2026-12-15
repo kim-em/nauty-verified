@@ -83,7 +83,10 @@ theorem Start.cert {args : List val} {m : mem} (S : Start args m) (g : Senv.t) {
 
 set_option maxHeartbeats 1000000 in
 theorem permsetCore_body {args : List val} {m : mem} (S : Start args m) {Q : Post}
-    (hQ : ∀ m', (∀ g, PermsetCore.Cert g args m (.Vlong (lr 0)) m') → Q.ret E0 (.Vlong (lr 0)) m') :
+    (hQ : ∀ m' (ws' : Nat → Lib.Integers.int64), (∀ g, PermsetCore.Cert g args m (.Vlong (lr 0)) m') →
+      ArrayAt m' .Mint64 S.b2 (base S.o2) (longs ws') S.P.m → Unch m m' (· = S.b2) →
+      Agrees m [loc2 S.b2 S.o2 S.P.m] m' → (fun j => bv64 (ws' j)) = S.sF →
+      Q.ret E0 (.Vlong (lr 0)) m') :
     Wp xi ge Source.dense.fn.permset_core body Q empty_env (entryTemps S) m := by
   have hdom := S.dom
   have hM : S.P.m < 2147483648 := by have := hdom.m_lt; omega
@@ -111,9 +114,15 @@ theorem permsetCore_body {args : List val} {m : mem} (S : Start args m) {Q : Pos
   apply wp_return_some_eval
   simp only [Exec.evalExpr, typeof, Source.dense.fn.permset_core.fn_return_eq,
     show blocks_of_env ge empty_env = [] from rfl, Mem.free_list, E0_append]
-  refine hQ m2 fun g => S.cert g (hAg1.trans hAg2.1) ?_
+  refine hQ m2 ws' (fun g => S.cert g (hAg1.trans hAg2.1) ?_) hA2 (hU1.trans hU2)
+    (hAg1.trans hAg2.1) hws
   exact Proofs.Refine.act_after hA2 (Proofs.Refine.PlainAt.agreesB hP1 hAg2)
     (fun k _ => congrFun hws k)
+
+theorem bind_entry {args : List val} {m : mem} (S : Start args m) :
+    bind_parameter_temps Source.dense.fn.permset_core.fn_params args
+      (create_undef_temps Source.dense.fn.permset_core.fn_temps) = some (entryTemps S) := by
+  cases S; subst_vars; rfl
 
 open CompCert4Lean.Lib.Coqlib in
 theorem norepet_of_nodup {A : Type} : ∀ {l : List A}, l.Nodup → list_norepet l
@@ -135,12 +144,12 @@ theorem permsetCore_satisfies :
     · exact .nil _
     · exact norepet_of_nodup (by decide)
     · exact disjoint_of (by decide)
-    · cases S; subst_vars; rfl
+    · exact bind_entry S
   · rintro args m₀ -
     rw [triple_iff_wp]
     rintro e le m ⟨S, rfl, rfl, rfl⟩
     rw [Source.dense.fn.permset_core.fn_body_eq, body_eq]
-    exact permsetCore_body S fun m' hc => ⟨rfl, hc _⟩
+    exact permsetCore_body S fun m' _ hc _ _ _ _ => ⟨rfl, hc _⟩
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
