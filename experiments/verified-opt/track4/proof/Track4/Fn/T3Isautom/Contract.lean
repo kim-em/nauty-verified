@@ -4,9 +4,9 @@ import Track4.Lib.Dispatch
 /-!
 # `t3_isautom` in the dense image: the contract of `isautom`'s dispatch slot (Tier C)
 
-`chunk058` (`[0x40a380, 0x40a430)`, `t3_isautom`) is the literal `iaProg`; `ia_spec` (any layout)
+`chunk058` (`[0x40a440, 0x40a4fa)`, `t3_isautom`) is the literal `iaProg`; `ia_spec` (any layout)
 transfers to the dense program; IA's `run_isautom` turns the model's answer into HexGraphIso's
-`isautom`. The statement is `Dispatch.IsautomC` at `isautomA = 0x40a380`, unchanged.
+`isautom`. The statement is `Dispatch.IsautomC` at `isautomA = 0x40a440`, unchanged.
 -/
 
 namespace Track3.Isautom

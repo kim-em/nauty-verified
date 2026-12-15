@@ -198,7 +198,7 @@ def SegHead : Prop :=
         (st.pc = tA kPicked ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = true ∧
           At t P s fr st.data ∧ MapT P st.data ∧
           st.data.regs.rdx.toBitVec = BitVec.ofNat 64 s.hint.toNat) ∨
-        (st.pc = tA kRet1 + (-16667) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
+        (st.pc = tA kRet1 + (-16672) ∧ s.numcells < P.n ∧ isElt s.active s.hint.toNat = false ∧
           CallSt t P s fr (tA kRet1) s.hint st.data))
       ⟨d, tA kMain⟩
 
@@ -212,7 +212,7 @@ def SegRet1 : Prop :=
       (fun st =>
         (0 ≤ v ∧ st.pc = tA kPicked ∧ At t P s fr st.data ∧ MapT P st.data ∧
           st.data.regs.rdx.toBitVec = BitVec.ofInt 64 v) ∨
-        (v < 0 ∧ st.pc = tA kRet2 + (-16693) ∧ CallSt t P s fr (tA kRet2) (-1) st.data))
+        (v < 0 ∧ st.pc = tA kRet2 + (-16698) ∧ CallSt t P s fr (tA kRet2) (-1) st.data))
       ⟨d, tA kRet1⟩
 
 /-- **After the second call**: `v ≥ 0` to `.Lpicked` (`rdx = v`), otherwise `.Lfinish`. -/

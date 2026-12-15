@@ -3,7 +3,7 @@ import Track4.Fn.T3Refine.NcCountBlocks
 /-!
 # `SegNcCount` (K4, iteration 7)
 
-`.Ln_split` (`t7_split`), the count loop (`t7_loop`: `count`, `bmin`, `bmax` as `members`'),
+`.Ln_split` (`t7_split`), the count loop (`t7_loop`: `count`, `bmin`, `bmax` as `members`'; then `rdi = bucket`),
 `.Ln_counted` (`t7_counted`). If `bmin = bmax` the store `bucket[bmin] = cell2 + 1 - cell1` is
 `members`' bucket (all counts are `bmin`, `ncHist_all`); otherwise `.Ln_fill`, `.Ln_zero`
 (`t7_zero`) and `.Ln_tally` (`t7_tally`) write the histogram into `[bmin, bmax]`, which is
@@ -56,7 +56,7 @@ theorem seg_ncCount : SegNcCount := by
     (by rw [e8]; exact h8) (by rw [e9]; exact h9) hdi e10 e11) ?_
   rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, hN2, h92, hdi2, h102, h112, hcnt, hH⟩
   simp only at hpc2 ha2 hN2 h92 hdi2 h102 h112
-  obtain rfl : pc2 = tA kNCounted := hpc2
+  obtain rfl : pc2 = tA kNCounted2 := hpc2
   have hbI' := hH.i32 h2 hnl hbI
   have hle := hH.le
   have hhi := hH.hi

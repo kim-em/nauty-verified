@@ -154,9 +154,6 @@ theorem nc_ptn (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
     nc_sx _ (hcI (cell1 + 1) hc1)]
-  sym =>
-  kstep 1
-  tactic =>
   exact .done _ (Or.inr ⟨by omega, hc1, rfl, rfl, rfl, rfl, rfl⟩)
 
 set_option maxHeartbeats 1000000 in

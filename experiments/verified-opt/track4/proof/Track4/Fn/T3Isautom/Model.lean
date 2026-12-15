@@ -1,7 +1,7 @@
 /-!
 # The model of `t3_isautom`
 
-Track 3's `t3_isautom` (`track3/asm/t3.s`, at `0x40a380` in the iteration-8 ELF `bac6ab7b`) is
+Track 3's `t3_isautom` (`track3/asm/t3.s`, at `0x40a440` in the iteration-9 ELF `a61af7e2`) is
 naugraph.c's `isautom` for undirected graphs (`digraph = 0`): for every vertex `i < n` and every
 member `q > i` of row `i`, it tests `perm[q] ∈ row perm[i]`, returning `0` at the first failure
 and `1` at the end. Within a word the members are taken from the *lowest* set bit (the largest
