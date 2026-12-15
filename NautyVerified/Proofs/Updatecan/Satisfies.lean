@@ -170,6 +170,7 @@ theorem updatecan_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs : 
             · exact hnv (hh ▸ hvbit))
         cg := hcgb, cl := hclb
         cW := fun hn0 => ((hbD (by omega)).1).symm
+        gW := fun hn0 => ((hbD (by omega)).2.2).symm
         cbit := gBit.1.symm, clb := gLb.1.symm, cwp := gWP.1.symm
         M1 := hM1, Mlt := hM2, nM := hnM }
     have hcg2 : Graph.RowsAt m2 bc cofs cw canong samerows M := ⟨hcg1.arr.unch hu2 (nb _ fun h => (hbD h).1), hcg1.rep⟩

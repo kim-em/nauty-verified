@@ -7,7 +7,7 @@ import NautyVerified.Spec.Testcanlab
 /-!
 # The row loop of `testcanlab`
 
-`wp_rows`: row by row, `permset` writes row `lab[i]` of `g` renamed into
+`wp_rows`: row by row, `permset_core` writes row `lab[i]` of `g` renamed into
 `workset`, and the word comparison with row `i` of `canong` either returns
 (as HexGraphIso's `tclGo` stops) or moves on.
 -/
@@ -53,6 +53,7 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (bg : block) (gofs : ptrofs)
   sc : bWS ≠ bc
   sl : bWS ≠ bl
   sW : 0 < n → bWS ≠ bW
+  gW : 0 < n → bg ≠ bW
   sbit : bWS ≠ Block.nautilBit
   slb : bWS ≠ Block.leftbit
   swp : bWS ≠ Block.naugraphWorkperm
@@ -112,7 +113,7 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
     {lab : Array Nat} {bW bWS bs : block} {so : ptrofs} {M : Nat} {ws0 : Nat → val}
     {vals : Nat → val} {capS : Nat}
     (h : Frame m le bg gofs gw grows bc cofs cw canong bl lofs lab bW bWS bs so M)
-    (hws0 : ArrayAt m .Mint64 bWS 0 ws0 M) (hL0 : Alloc.LongsOk m capS bWS)
+    (hws0 : ArrayAt m .Mint64 bWS 0 ws0 M) (hL0 : Alloc.LongsOk m capS bWS) (hMc : M ≤ capS)
     (hsarr : ArrayAt m .Mint32 bs (intOfZ (Ptrofs.unsigned so)) vals 1) (hsW : bs ≠ bWS)
     (hQn : tclGo ⟨grows⟩ canong lab (List.range n) = (0, n) → ∀ le' m' (ws' : Nat → val),
       ArrayAt m' .Mint64 bWS 0 ws' M → Unch m m' (· = bWS) → Keep m m' bWS →
@@ -181,26 +182,31 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
         rw [show ((M : Int) * (lab[c]! : Int)) = ((M * lab[c]! : Nat) : Int) by push_cast; rfl,
           Graph.add_ptrTo_long]
       wp_step; wp_step; wp_step
-      refine wp_call (vf := .Vptr Block.permset Ptrofs.zero)
-        (targs := [tptr tulong, tptr tulong, tint, tptr tint]) (tres := .Tvoid)
+      -- `workset`'s first `M` words hold `long`s (`Alloc.LongsOk`)
+      obtain ⟨w2, hw2⟩ := hL.slice 0 M (by omega)
+      have hw2' : ArrayAt m' .Mint64 bWS (intOfZ (Ptrofs.unsigned Ptrofs.zero)) (longs w2) M := by
+        show ArrayAt m' .Mint64 bWS 0 (fun i => .Vlong (w2 i)) M
+        simpa using hw2
+      refine wp_call (vf := .Vptr Block.permsetCore Ptrofs.zero)
+        (targs := [tptr tulong, tptr tulong, tint, tint, tptr tint]) (tres := tlong)
         (cc := Common.AST.cc_default) _
-        (Permset.permsetSpec bg (ptrTo baseg 8 (M * lab[c]!)) (fun j => gw (M * lab[c]! + j)) grows[lab[c]!]!
-          bWS Ptrofs.zero ws' bW Ptrofs.zero (invPerm lab) M)
-        (Permset.permset_satisfies _ _ _ _ _ _ _ _ _ _ _) rfl
+        (PermsetCore.callSpec ge bg (ptrTo baseg 8 (M * lab[c]!)) (fun j => gw (M * lab[c]! + j))
+          grows[lab[c]!]! bWS Ptrofs.zero w2 bW Ptrofs.zero (invPerm lab) M)
+        (PermsetCore.callSpec_satisfies _ _ _ _ _ _ _ _ _ _ _) rfl
         (by simp only [Exec.evalExpr, Exec.lvalOfVar,
-          show PTree.get Source.dense.id.permset (empty_env : env) = none from rfl,
-          find_permset, Exec.derefLoc, Cfrontend.Ctypes.access_mode])
+          show PTree.get Source.dense.id.permset_core (empty_env : env) = none from rfl,
+          find_permsetCore, Exec.derefLoc, Cfrontend.Ctypes.access_mode])
         (by simp only [Exec.evalExprlist]
             rw [hrowg]
-            simp only [Exec.evalExpr, hf.hm, Exec.lvalOfVar,
+            simp only [Exec.evalExpr, hf.hm, hf.hn, Exec.lvalOfVar,
               show PTree.get id.wp (empty_env : env) = none from rfl,
               show PTree.get id.ws (empty_env : env) = none from rfl, find_naugraphWorkperm,
               find_naugraphWorkset, Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Alloc.Mptr_eq,
               show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hf.wptr (by omega), hf.wsptr, typeof, cop])
-        (by simp [Common.Globalenvs.Genv.find_funct, funct_permset]) Updatecan.type_permset
-        ⟨rfl, hf.graph.row hlc, hf.graph.rep _ hlc, harr', hf.warr, hf.wsmall, hf.lb, hf.bit, hf.sg,
-          hf.sW (by omega), hf.sbit, hf.slb, hM1, hMlt⟩ ?_
-      rintro t r m2 ⟨rfl, ws'', harr2, hrep2, hu2, hout2⟩
+        (by simp [Common.Globalenvs.Genv.find_funct, funct_permsetCore]) Updatecan.type_permsetCore
+        ⟨rfl, hf.graph.row hlc, hf.graph.rep _ hlc, hw2', hf.warr, hf.wsmall, Ne.symm hf.sg,
+          hf.gW (by omega), hf.sW (by omega), by omega, hM1, hMlt⟩ ?_
+      rintro t r m2 ⟨rfl, -, ws'', harr2, hrep2, hu2, hout2⟩
       have hk2 : Keep m' m2 bWS := Keep.of_outside (hi := 0 + 8 * M) hout2
       have hL2 : Alloc.LongsOk m2 capS bWS :=
         hL.after 0 M (w := longs ws'') (by simpa using harr2) (fun i _ => ⟨_, rfl⟩) (by simpa using hout2)
