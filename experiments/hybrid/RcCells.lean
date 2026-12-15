@@ -3,10 +3,10 @@ import RcTriv
 /-!
 # A nontrivial splitting cell: 217 back to `.Lloop` through `refine_cells`
 
-`rc_cells`: from the invariant at 217 for `s` (the model's state with the splitter's `workset`)
+`rc_cells`: from the invariant at 249 for `s` (the model's state with the splitter's `workset`)
 with `wlo = a`, `wn = K - a`, `split1 = c`, `split2 = e` in registers, when `refine_cells`'s model
 returns `cc` on the cut contents (as `RefineCore.nontrivial` calls it), the routine returns to
-`.Lloop` (130) with the invariant for `cellsNext P s cc` (the results stored back cut).
+`.Lloop` (162) with the invariant for `cellsNext P s cc` (the results stored back cut).
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
@@ -27,7 +27,7 @@ def cellsNext (P : NautyVerified.RefineCore.Par) (s : NautyVerified.RefineCore.S
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- The cells call (241) back to `.Lloop` with the invariant for `cellsNext P s cc`. -/
+/-- The cells call (273) back to `.Lloop` with the invariant for `cellsNext P s cc`. -/
 theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (a K c e : Nat) (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 a) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 K)
@@ -38,7 +38,7 @@ theorem rc_cells {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : N
       ⟨NautyVerified.RefineCore.cutI P.n s.lab, NautyVerified.RefineCore.cutI P.n s.ptn, NautyVerified.RefineCore.cutI P.n s.count, NautyVerified.RefineCore.cutI (P.n + 2) s.bucket, NautyVerified.RefineCore.cutI P.n s.workperm,
        NautyVerified.RefineCore.cutW P.m s.active, wrap32 s.numcells, wrap32 s.hint, wrap32 s.maxpos, mash s.longcode (e + 1 - c),
        NautyVerified.RefineCore.cutI P.n s.posp⟩ = some cc)
-    (hk : ∀ d', Inv L m1 lv mm DF P (cellsNext P s cc) d' → At 130 d' Q) : At 241 d Q := by
+    (hk : ∀ d', Inv L m1 lv mm DF P (cellsNext P s cc) d' → At 162 d' Q) : At 273 d Q := by
   have ok := hI.ok
   refine cells_tail' L ok d Q m1 lv mm hI.hmm hI.mapd hI.frame a K c e s.longcode s.hint s.maxpos hak hK hce he hL
     hI.rbx hrax hrdx hr10 hr11 hI.r12 hI.r13 hI.rbp hI.rsp

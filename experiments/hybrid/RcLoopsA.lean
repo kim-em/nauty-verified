@@ -276,130 +276,377 @@ omit [Kraken.WellFormedLayout rc] in
 theorem toInt_ofInt32' (c : Int) (h : NautyVerified.Word.InInt c) : (BitVec.ofInt 32 c).toInt = c :=
   toInt_ofInt32 c (by unfold NautyVerified.Word.InInt at h; omega) (by unfold NautyVerified.Word.InInt at h; omega)
 
-omit [Kraken.WellFormedLayout rc] in
-theorem regs_rax (r : Reg64s) (k : Nat) (h : r.rax.toBitVec = BitVec.ofNat 64 k) :
-    { r with rax := .ofBitVec (BitVec.ofNat 64 k) } = r := by
-  cases r; simp only at h ⊢; rw [← h]
-
-/-- The inner loop `.Lc2` from `cell2 = c` to the cell end `c + j`. -/
+/-- The inner loop `.Lc2` (instructions 110-113) from `cell2 = c` with `ptn[c] > level`: it stops
+    at the cell end `c + j + 1`. -/
 theorem loop_c2 (PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (hlv : NautyVerified.Word.InInt lv)
     (hptn : ∀ i, NautyVerified.Word.InInt (ptn i)) :
-    ∀ (j c : Nat) (s : MachineData), c + j < 2 ^ 31 →
+    ∀ (j c : Nat) (s : MachineData), c + j + 1 < 2 ^ 31 →
     s.regs.r8.toBitVec = PT → s.regs.rax.toBitVec = BitVec.ofNat 64 c →
     s.regs.r9.toBitVec = (BitVec.ofInt 32 lv).setWidth 64 →
-    (∀ i, c ≤ i → i ≤ c + j →
+    (∀ i, c < i → i ≤ c + j + 1 →
       Mem.loadInt s.dmem (PT + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofInt 32 (ptn i)).toNat : Int)) →
-    (∀ i, c ≤ i → i < c + j → lv < ptn i) → ptn (c + j) ≤ lv →
-    At 73 s (Post 78 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (c + j)) } s.zmms s.dmem s.df)
+    (∀ i, c < i → i ≤ c + j → lv < ptn i) → ptn (c + j + 1) ≤ lv →
+    At 110 s (Post 114 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (c + j + 1)) } s.zmms s.dmem s.df)
   | 0, c, s, hb, hr8, hrax, hr9, hld, hgt, hle => by
-    rw [Nat.add_zero, regs_rax _ _ hrax]
-    exact blk_c2_le s PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn c)) c (by omega) hr8 hrax hr9
-      (hld c (Nat.le_refl _) (by omega))
-      (by rw [toInt_ofInt32' _ (hptn c), toInt_ofInt32' _ hlv]; simpa using hle)
+    have h1 := blk_n2 s PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn (c + 1))) c (by omega) hr8 hrax hr9
+      (hld (c + 1) (by omega) (by omega))
+    rw [toInt_ofInt32' _ (hptn _), toInt_ofInt32' _ hlv, if_neg (by simpa using hle)] at h1
+    exact h1
   | j + 1, c, s, hb, hr8, hrax, hr9, hld, hgt, hle => by
-    have h1 := blk_c2_gt s PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn c)) c (by omega) hr8 hrax hr9
-      (hld c (Nat.le_refl _) (by omega))
-      (by rw [toInt_ofInt32' _ (hptn c), toInt_ofInt32' _ hlv]; exact hgt c (Nat.le_refl _) (by omega))
+    have h1 := blk_n2 s PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn (c + 1))) c (by omega) hr8 hrax hr9
+      (hld (c + 1) (by omega) (by omega))
+    rw [toInt_ofInt32' _ (hptn _), toInt_ofInt32' _ hlv, if_pos (hgt (c + 1) (by omega) (by omega))] at h1
     refine At.seq h1 fun d hr hz hm hdf => ?_
     have h2 := loop_c2 PT ptn lv hlv hptn j (c + 1) d (by omega) (by rw [hr]; exact hr8) (by rw [hr])
       (by rw [hr]; exact hr9) (fun i hi1 hi2 => by rw [hm]; exact hld i (by omega) (by omega))
-      (fun i hi1 hi2 => hgt i (by omega) (by omega)) (by rw [show c + 1 + j = c + (j + 1) by omega]; exact hle)
-    rw [hr, hz, hm, hdf, show c + 1 + j = c + (j + 1) by omega] at h2
+      (fun i hi1 hi2 => hgt i (by omega) (by omega)) (by rw [show c + 1 + j + 1 = c + (j + 1) + 1 by omega]; exact hle)
+    rw [hr, hz, hm, hdf, show c + 1 + j + 1 = c + (j + 1) + 1 by omega] at h2
     exact h2
 
-omit [Kraken.WellFormedLayout rc] in
-theorem regs_tail (r : Reg64s) (e pv : Nat) (h : r.r10.toBitVec = BitVec.ofNat 64 pv) (x : UInt64) :
-    { { r with rax := x } with rax := .ofBitVec (BitVec.ofNat 64 e) } =
-      { r with rax := .ofBitVec (BitVec.ofNat 64 e), r10 := .ofBitVec (BitVec.ofNat 64 pv) } := by
-  cases r; simp only at h ⊢; rw [← h]
+/-- The scan's registers: `cell1` (`rcx`), `prev` (`r10`), `n`, `count`, `posp`, `ptn`, `level`, `n - 3`. -/
+structure SR (s : MachineData) (CNT PP PT : BitVec 64) (lv : Int) (n c1 pv : Nat) : Prop where
+  rcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c1
+  r10 : s.regs.r10.toBitVec = BitVec.ofNat 64 pv
+  r15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n
+  rdi : s.regs.rdi.toBitVec = CNT
+  rsi : s.regs.rsi.toBitVec = PP
+  r8 : s.regs.r8.toBitVec = PT
+  r9 : s.regs.r9.toBitVec = (BitVec.ofInt 32 lv).setWidth 64
+  r11 : s.regs.r11.toBitVec = BitVec.ofInt 64 ((n : Int) - 3)
 
-/-- The cell scan `.Lct` .. `.Lcn` (instructions 71-91) from `cell1 = c1`, `prev = pv`, with at
-    most `k` cells left: it ends at 68 with the memory `scanMem`; `rax`, `rcx`, `r10` are
-    left as scratch. -/
+section
+variable {CNT PP PT : BitVec 64} {lv : Int} {n c1 pv : Nat} {s d : MachineData}
+omit [Kraken.WellFormedLayout rc]
+
+theorem SR.ofEq (h : SR s CNT PP PT lv n c1 pv) (hd : d.regs = s.regs) : SR d CNT PP PT lv n c1 pv :=
+  ⟨by rw [hd]; exact h.rcx, by rw [hd]; exact h.r10, by rw [hd]; exact h.r15, by rw [hd]; exact h.rdi,
+    by rw [hd]; exact h.rsi, by rw [hd]; exact h.r8, by rw [hd]; exact h.r9, by rw [hd]; exact h.r11⟩
+
+theorem SR.setRax (h : SR s CNT PP PT lv n c1 pv) (a : UInt64) (hd : d.regs = { s.regs with rax := a }) :
+    SR d CNT PP PT lv n c1 pv :=
+  ⟨by rw [hd]; exact h.rcx, by rw [hd]; exact h.r10, by rw [hd]; exact h.r15, by rw [hd]; exact h.rdi,
+    by rw [hd]; exact h.rsi, by rw [hd]; exact h.r8, by rw [hd]; exact h.r9, by rw [hd]; exact h.r11⟩
+
+theorem SR.setRcx (h : SR s CNT PP PT lv n c1 pv) (c : Nat)
+    (hd : d.regs = { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 c) }) : SR d CNT PP PT lv n c pv :=
+  ⟨by rw [hd], by rw [hd]; exact h.r10, by rw [hd]; exact h.r15, by rw [hd]; exact h.rdi,
+    by rw [hd]; exact h.rsi, by rw [hd]; exact h.r8, by rw [hd]; exact h.r9, by rw [hd]; exact h.r11⟩
+
+theorem SR.setNon (h : SR s CNT PP PT lv n c1 pv) (e : Nat)
+    (hd : d.regs = { s.regs with
+      rax := .ofBitVec (BitVec.ofNat 64 e), rcx := .ofBitVec (BitVec.ofNat 64 (e + 1)),
+      r10 := (if c1 = 0 then s.regs.r10 else .ofBitVec (BitVec.ofNat 64 c1)) }) :
+    SR d CNT PP PT lv n (e + 1) (if c1 = 0 then pv else c1) :=
+  ⟨by rw [hd],
+   by
+    rw [hd]
+    by_cases h0 : c1 = 0
+    · simp only [h0, ↓reduceIte]; exact h.r10
+    · simp only [h0, ↓reduceIte],
+   by rw [hd]; exact h.r15, by rw [hd]; exact h.rdi,
+    by rw [hd]; exact h.rsi, by rw [hd]; exact h.r8, by rw [hd]; exact h.r9, by rw [hd]; exact h.r11⟩
+
+end
+
+/-- What the scan's caller expects from the scan from `cell1 = c1`, `prev = pv` with at most `k`
+    cells left in `s`: on at `.Lcdone` (123) with the memory `scanMem` and `rax`, `rcx`, `r10`
+    as scratch. -/
+def Kont (CNT PP : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat) (P : MachineState → Prop)
+    (k c1 pv : Nat) (s : MachineData) : Prop :=
+  ∀ d : MachineData, (∃ a c p : UInt64, d.regs = { s.regs with rax := a, rcx := c, r10 := p }) →
+    d.zmms = s.zmms → d.dmem = scanMem CNT PP ptn lv n k c1 pv s.dmem → d.df = s.df → At 123 d P
+
+theorem Kont.mono {CNT PP : BitVec 64} {ptn : Nat → Int} {lv : Int} {n : Nat} {P : MachineState → Prop}
+    {k c1 pv : Nat} {s : MachineData} (h : Kont CNT PP ptn lv n P k c1 pv s) {d : MachineData} {k' c' pv' : Nat}
+    (hd : ∃ a c p : UInt64, d.regs = { s.regs with rax := a, rcx := c, r10 := p }) (hz : d.zmms = s.zmms)
+    (hf : d.df = s.df)
+    (hm : scanMem CNT PP ptn lv n k' c' pv' d.dmem = scanMem CNT PP ptn lv n k c1 pv s.dmem) :
+    Kont CNT PP ptn lv n P k' c' pv' d := by
+  obtain ⟨a, c, p, hd⟩ := hd
+  rintro d' ⟨a', c'', p', r'⟩ z' m' f'
+  exact h d' ⟨a', c'', p', by rw [r', hd]⟩ (by rw [z', hz]) (by rw [m', hm]) (by rw [f', hf])
+
+omit [Kraken.WellFormedLayout rc] in
+theorem cellEnd_self (ptn : Nat → Int) (lv : Int) (n c : Nat) (hc : c < n) (hle : ptn c ≤ lv) :
+    cellEnd ptn lv (n - c) c = c := by
+  obtain ⟨j, hj⟩ : ∃ j, n - c = j + 1 := ⟨n - c - 1, by omega⟩
+  rw [hj]; simp only [cellEnd]; rw [if_neg (by omega)]
+
+omit [Kraken.WellFormedLayout rc] in
+theorem scanMem_done (CNT PP : BitVec 64) (ptn : Nat → Int) (lv : Int) (n k c pv : Nat) (m : DataMem)
+    (hc : n ≤ c) : scanMem CNT PP ptn lv n k c pv m = m := by
+  cases k <;> simp only [scanMem, if_neg (show ¬ c < n by omega)]
+
+omit [Kraken.WellFormedLayout rc] in
+/-- A singleton cell: `posp[c] = c`. -/
+theorem scanMem_single (CNT PP : BitVec 64) (ptn : Nat → Int) (lv : Int) (n k c pv : Nat) (m : DataMem)
+    (hc : c < n) (hle : ptn c ≤ lv) :
+    scanMem CNT PP ptn lv n (k + 1) c pv m =
+      scanMem CNT PP ptn lv n k (c + 1) pv (Mem.storeInt m (PP + BitVec.ofNat 64 (4 * c)) 4 (BitVec.ofNat 32 c).toInt) := by
+  simp only [scanMem, if_pos hc, cellEnd_self ptn lv n c hc hle, true_or, ↓reduceIte]
+
+/-- The stores for a nonsingleton cell `[c, e]`: `posp[c] = e`, and after cell 0 `count[c] = n`,
+    `count[prev] = c`. -/
+def nonMem (CNT PP : BitVec 64) (n c pv e : Nat) (m : DataMem) : DataMem :=
+  if c = 0 then Mem.storeInt m (PP + BitVec.ofNat 64 (4 * c)) 4 (BitVec.ofNat 32 e).toInt
+  else Mem.storeInt (Mem.storeInt (Mem.storeInt m (PP + BitVec.ofNat 64 (4 * c)) 4 (BitVec.ofNat 32 e).toInt)
+    (CNT + BitVec.ofNat 64 (4 * c)) 4 (BitVec.ofNat 32 n).toInt) (CNT + BitVec.ofNat 64 (4 * pv)) 4 (BitVec.ofNat 32 c).toInt
+
+omit [Kraken.WellFormedLayout rc] in
+theorem scanMem_non (CNT PP : BitVec 64) (ptn : Nat → Int) (lv : Int) (n k c pv : Nat) (m : DataMem)
+    (hlast : ptn (n - 1) ≤ lv) (hc : c < n) (hgt : lv < ptn c) :
+    scanMem CNT PP ptn lv n (k + 1) c pv m =
+      scanMem CNT PP ptn lv n k (cellEnd ptn lv (n - c) c + 1) (if c = 0 then pv else c)
+        (nonMem CNT PP n c pv (cellEnd ptn lv (n - c) c) m) := by
+  obtain ⟨ea, eb, ec, ed⟩ := cellEnd_spec ptn lv n hlast (n - c) c hc rfl
+  rw [scanMem, if_pos hc]
+  simp only []
+  generalize cellEnd ptn lv (n - c) c = e at ea eb ec ed ⊢
+  have hne : e ≠ c := fun h => by rw [h] at ec; omega
+  by_cases h0 : c = 0
+  · rw [if_pos (Or.inr h0), if_pos h0]; simp only [nonMem, if_pos h0]
+  · rw [if_neg (by omega), if_neg h0]; simp only [nonMem, if_neg h0]
+
+omit [Kraken.WellFormedLayout rc] in
+theorem ScanOk.nonM {m : DataMem} {CNT PP PT : BitVec 64} {ptn : Nat → Int} {n : Nat}
+    (h : ScanOk m CNT PP PT ptn n) (c pv e : Nat) (hc : c < n) (hpv : pv < n) :
+    ScanOk (nonMem CNT PP n c pv e m) CNT PP PT ptn n := by
+  unfold nonMem
+  split
+  · exact h.storeP c hc _
+  · exact ((h.storeP c hc _).storeC c hc _).storeC pv hpv _
+
+/-- A nonsingleton cell `[c, e]` (instructions 108-122, `.Lcnon` .. `.Lcn`): on to `.Lct` (89) with
+    `cell1 = e + 1`, `prev = c` after cell 0, and the stores `nonMem`. -/
+theorem scan_non (CNT PP PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat)
+    (hlv : NautyVerified.Word.InInt lv) (hptn : ∀ i, NautyVerified.Word.InInt (ptn i))
+    (hlast : ptn (n - 1) ≤ lv) (P : MachineState → Prop) (c pv : Nat) (s : MachineData)
+    (hc : c < n) (hpv : pv < n) (hgt : lv < ptn c)
+    (sr : SR s CNT PP PT lv n c pv) (ok : ScanOk s.dmem CNT PP PT ptn n)
+    (hK : ∀ d : MachineData, d.regs = { s.regs with
+        rax := .ofBitVec (BitVec.ofNat 64 (cellEnd ptn lv (n - c) c)),
+        rcx := .ofBitVec (BitVec.ofNat 64 (cellEnd ptn lv (n - c) c + 1)),
+        r10 := (if c = 0 then s.regs.r10 else .ofBitVec (BitVec.ofNat 64 c)) } →
+      d.zmms = s.zmms → d.dmem = nonMem CNT PP n c pv (cellEnd ptn lv (n - c) c) s.dmem → d.df = s.df →
+      At 89 d P) :
+    At 108 s P := by
+  have hn := ok.n_lt
+  obtain ⟨ea, eb, ec, ed⟩ := cellEnd_spec ptn lv n hlast (n - c) c hc rfl
+  generalize cellEnd ptn lv (n - c) c = e at ea eb ec ed hK
+  have hne : e ≠ c := fun h => by rw [h] at ec; omega
+  refine At.seq (blk_n0 s) fun d1 r1 z1 m1 f1 => ?_
+  have h2 := loop_c2 PT ptn lv hlv hptn (e - c - 1) c d1 (by omega) (by rw [r1]; exact sr.r8)
+    (by rw [r1]; exact sr.rcx) (by rw [r1]; exact sr.r9)
+    (fun i _ hi => by rw [m1]; exact ok.ptn i (by omega)) (fun i h1 h2 => ed i (by omega) (by omega))
+    (by rw [show c + (e - c - 1) + 1 = e by omega]; exact ec)
+  rw [show c + (e - c - 1) + 1 = e by omega] at h2
+  refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
+  have h3 := blk_n3 d2 PP c e (by omega) (by omega) (by rw [r2, r1]; exact sr.rsi) (by rw [r2, r1]; exact sr.rcx)
+    (by rw [r2]) (by rw [m2, m1]; exact ok.posp c hc)
+  have okP := ok.storeP c hc (BitVec.ofNat 32 e).toInt
+  by_cases h0 : c = 0
+  · rw [if_pos h0] at h3
+    refine At.seq h3 fun d3 r3 z3 m3 f3 => ?_
+    refine At.seq (blk_cn d3 e (by omega) (by rw [r3, r2])) fun d4 r4 z4 m4 f4 => ?_
+    exact hK d4 (by rw [r4, r3, r2, r1, if_pos h0]) (by rw [z4, z3, z2, z1])
+      (by rw [m4, m3, m2, m1, nonMem, if_pos h0]) (by rw [f4, f3, f2, f1])
+  · rw [if_neg h0] at h3
+    refine At.seq h3 fun d3 r3 z3 m3 f3 => ?_
+    have h4 := blk_c5 d3 CNT c pv n (by omega) (by omega) (by omega) (by rw [r3, r2, r1]; exact sr.rdi)
+      (by rw [r3, r2, r1]; exact sr.rcx) (by rw [r3, r2, r1]; exact sr.r10) (by rw [r3, r2, r1]; exact sr.r15)
+      (by rw [m3, m2, m1]; exact okP.cnt c hc) (by rw [m3, m2, m1]; exact okP.cnt pv hpv)
+    refine At.seq h4 fun d4 r4 z4 m4 f4 => ?_
+    refine At.seq (blk_cn d4 e (by omega) (by rw [r4, r3, r2])) fun d5 r5 z5 m5 f5 => ?_
+    exact hK d5 (by rw [r5, r4, r3, r2, r1, if_neg h0]) (by rw [z5, z4, z3, z2, z1])
+      (by rw [m5, m4, m3, m2, m1, nonMem, if_neg h0]) (by rw [f5, f4, f3, f2, f1])
+
+/-- The cell scan `.Lct` .. `.Lcn` (instructions 72-122) from `cell1 = c1`, `prev = pv`, with at
+    most `k` cells left: it ends at `.Lcdone` (123) with the memory `scanMem`; `rax`, `rcx`, `r10`
+    are left as scratch. -/
 theorem loop_scan (CNT PP PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat)
     (hlv : NautyVerified.Word.InInt lv) (hptn : ∀ i, NautyVerified.Word.InInt (ptn i))
     (hlast : ptn (n - 1) ≤ lv) (P : MachineState → Prop) :
     ∀ (k c1 pv : Nat) (s : MachineData), n - c1 ≤ k → c1 ≤ n → pv < n →
-    s.regs.rcx.toBitVec = BitVec.ofNat 64 c1 → s.regs.r10.toBitVec = BitVec.ofNat 64 pv →
-    s.regs.r15.toBitVec = BitVec.ofNat 64 n → s.regs.rdi.toBitVec = CNT → s.regs.rsi.toBitVec = PP →
-    s.regs.r8.toBitVec = PT → s.regs.r9.toBitVec = (BitVec.ofInt 32 lv).setWidth 64 →
-    ScanOk s.dmem CNT PP PT ptn n →
-    (∀ d : MachineData, (∃ a c p : UInt64, d.regs = { s.regs with rax := a, rcx := c, r10 := p }) →
-      d.zmms = s.zmms → d.dmem = scanMem CNT PP ptn lv n k c1 pv s.dmem → d.df = s.df → At 92 d P) →
-    At 89 s P
-  | k, c1, pv, s, hk, hc1, hpv, hrcx, hr10, hr15, hrdi, hrsi, hr8, hr9, ok, hK => by
-    have hn := ok.n_lt
-    have h1 := blk_ct s c1 n (by omega) (by omega) hrcx hr15
-    by_cases hc : c1 < n
-    · rw [if_pos hc] at h1
-      obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-      obtain ⟨ea, eb, ec, ed⟩ := cellEnd_spec ptn lv n hlast (n - c1) c1 hc rfl
-      generalize he : cellEnd ptn lv (n - c1) c1 = e at ea eb ec ed
-      refine At.seq h1 fun d hr hz hm hdf => ?_
-      refine At.seq (blk_c d) fun d2 hr2 hz2 hm2 hdf2 => ?_
-      have h3 := loop_c2 PT ptn lv hlv hptn (e - c1) c1 d2 (by omega) (by rw [hr2, hr]; exact hr8)
-        (by rw [hr2, hr]; exact hrcx) (by rw [hr2, hr]; exact hr9)
-        (fun i _ hi2 => by rw [hm2, hm]; exact ok.ptn i (by omega))
-        (fun i hi1 hi2 => ed i hi1 (by omega)) (by rw [show c1 + (e - c1) = e by omega]; exact ec)
-      rw [show c1 + (e - c1) = e by omega] at h3
-      refine At.seq h3 fun d3 hr3 hz3 hm3 hdf3 => ?_
-      have h4 := blk_c3 d3 PP c1 e (by omega) (by omega) (by rw [hr3, hr2, hr]; exact hrsi)
-        (by rw [hr3, hr2, hr]; exact hrcx) (by rw [hr3])
-        (by rw [hm3, hm2, hm]; exact ok.posp c1 hc)
-      have okP := ok.storeP c1 hc (BitVec.ofNat 32 e).toInt
-      -- the tail: `.Lcn` and the rest of the scan
-      have tail : ∀ (d5 : MachineData) (pv' : Nat) (m' : DataMem), pv' < n →
-          d5.regs = { s.regs with rax := .ofBitVec (BitVec.ofNat 64 e), r10 := .ofBitVec (BitVec.ofNat 64 pv') } →
-          d5.zmms = s.zmms → d5.dmem = m' → d5.df = s.df → ScanOk m' CNT PP PT ptn n →
-          scanMem CNT PP ptn lv n k' (e + 1) pv' m' = scanMem CNT PP ptn lv n (k' + 1) c1 pv s.dmem →
-          At 87 d5 P := by
-        intro d5 pv' m' hpv' r5 z5 m5 df5 ok' hsm
-        have h5 := blk_cn d5 e (by omega) (by rw [r5])
-        refine At.seq h5 fun d6 r6 z6 m6 df6 => ?_
-        refine loop_scan CNT PP PT ptn lv n hlv hptn hlast P k' (e + 1) pv' d6 (by omega) (by omega) hpv'
-          (by rw [r6]) (by rw [r6, r5]) (by rw [r6, r5]; exact hr15) (by rw [r6, r5]; exact hrdi)
-          (by rw [r6, r5]; exact hrsi) (by rw [r6, r5]; exact hr8) (by rw [r6, r5]; exact hr9)
-          (by rw [m6, m5]; exact ok') ?_
-        rintro d7 ⟨a, c, p, r7⟩ z7 m7 df7
-        refine hK d7 ⟨a, c, p, ?_⟩ (by rw [z7, z6, z5]) (by rw [m7, m6, m5, hsm]) (by rw [df7, df6, df5])
-        rw [r7, r6, r5]
-      by_cases hec : e = c1
-      · rw [if_pos hec] at h4
-        refine At.seq h4 fun d4 hr4 hz4 hm4 hdf4 => ?_
-        refine tail d4 pv _ hpv ?_ (by rw [hz4, hz3, hz2, hz]) (by rw [hm4, hm3, hm2, hm]) (by rw [hdf4, hdf3, hdf2, hdf]) okP ?_
-        · rw [hr4, hr3, hr2, hr]
-          exact regs_tail _ e pv hr10 _
-        · simp only [scanMem, if_pos hc, he]
-          rw [if_pos (Or.inl hec)]
-      · rw [if_neg hec] at h4
-        refine At.seq h4 fun d4 hr4 hz4 hm4 hdf4 => ?_
-        have h5 := blk_c4 d4 c1 (by omega) (by rw [hr4, hr3, hr2, hr]; exact hrcx)
-        by_cases hz0 : c1 = 0
-        · rw [if_pos hz0] at h5
-          refine At.seq h5 fun d5 hr5 hz5 hm5 hdf5 => ?_
-          refine tail d5 pv _ hpv ?_ (by rw [hz5, hz4, hz3, hz2, hz]) (by rw [hm5, hm4, hm3, hm2, hm])
-            (by rw [hdf5, hdf4, hdf3, hdf2, hdf]) okP ?_
-          · rw [hr5, hr4, hr3, hr2, hr]
-            exact regs_tail _ e pv hr10 _
-          · simp only [scanMem, if_pos hc, he]
-            rw [if_pos (Or.inr hz0)]
-        · rw [if_neg hz0] at h5
-          refine At.seq h5 fun d5 hr5 hz5 hm5 hdf5 => ?_
-          have h6 := blk_c5 d5 CNT c1 pv n (by omega) (by omega) (by omega)
-            (by rw [hr5, hr4, hr3, hr2, hr]; exact hrdi) (by rw [hr5, hr4, hr3, hr2, hr]; exact hrcx)
-            (by rw [hr5, hr4, hr3, hr2, hr]; exact hr10) (by rw [hr5, hr4, hr3, hr2, hr]; exact hr15)
-            (by rw [hm5, hm4, hm3, hm2, hm]; exact okP.cnt c1 hc)
-            (by rw [hm5, hm4, hm3, hm2, hm]; exact okP.cnt pv hpv)
-          refine At.seq h6 fun d6 hr6 hz6 hm6 hdf6 => ?_
-          refine tail d6 c1 _ hc ?_ (by rw [hz6, hz5, hz4, hz3, hz2, hz]) (by rw [hm6, hm5, hm4, hm3, hm2, hm])
-            (by rw [hdf6, hdf5, hdf4, hdf3, hdf2, hdf]) ((okP.storeC c1 hc _).storeC pv hpv _) ?_
-          · rw [hr6, hr5, hr4, hr3, hr2, hr]
-          · simp only [scanMem, if_pos hc, he]
-            rw [if_neg (by omega)]
-    · rw [if_neg hc] at h1
-      refine At.seq h1 fun d hr hz hm hdf => hK d ⟨s.regs.rax, s.regs.rcx, s.regs.r10, by rw [hr]⟩ hz ?_ hdf
-      rw [hm]
-      cases k <;> simp [scanMem, hc]
+    SR s CNT PP PT lv n c1 pv → ScanOk s.dmem CNT PP PT ptn n → Kont CNT PP ptn lv n P k c1 pv s →
+    At 89 s P := by
+  intro k
+  induction k using Nat.strongRecOn with
+  | _ k IH => ?_
+  intro c1 pv s hk hc1 hpv sr ok hK
+  have hn := ok.n_lt
+  have lv' : (BitVec.ofInt 32 lv).toInt = lv := toInt_ofInt32' _ hlv
+  have pt' : ∀ i, (BitVec.ofInt 32 (ptn i)).toInt = ptn i := fun i => toInt_ofInt32' _ (hptn i)
+  -- a nonsingleton cell `c` at `.Lcnon` (108), then the rest of the scan by `IH`
+  have non : ∀ (c kk : Nat) (d : MachineData), kk ≤ k → c < n → n - c ≤ kk → lv < ptn c →
+      SR d CNT PP PT lv n c pv → ScanOk d.dmem CNT PP PT ptn n → Kont CNT PP ptn lv n P kk c pv d → At 108 d P := by
+    intro c kk d hkk hc hck hgt srd okd hKd
+    obtain ⟨kk', rfl⟩ : ∃ kk', kk = kk' + 1 := ⟨kk - 1, by omega⟩
+    obtain ⟨ea, eb, ec, ed⟩ := cellEnd_spec ptn lv n hlast (n - c) c hc rfl
+    refine scan_non CNT PP PT ptn lv n hlv hptn hlast P c pv d hc hpv hgt srd okd ?_
+    intro d' r' z' m' f'
+    refine IH kk' (by omega) _ _ d' (by omega) (by omega) ?_ (srd.setNon _ r') (by rw [m']; exact okd.nonM c pv _ hc hpv) ?_
+    · split <;> omega
+    · refine hKd.mono ⟨_, _, _, r'⟩ z' f' ?_
+      rw [m', scanMem_non CNT PP ptn lv n kk' c pv d.dmem hlast hc hgt]
+  -- a singleton cell `c`: the memory after `posp[c] = c` with one cell less
+  have single : ∀ (c kk : Nat) (d d' : MachineData), c < n → n - c ≤ kk → ptn c ≤ lv →
+      Kont CNT PP ptn lv n P kk c pv d → (∃ x y p : UInt64, d'.regs = { d.regs with rax := x, rcx := y, r10 := p }) →
+      d'.zmms = d.zmms → d'.df = d.df →
+      d'.dmem = Mem.storeInt d.dmem (PP + BitVec.ofNat 64 (4 * c)) 4 (BitVec.ofNat 32 c).toInt →
+      Kont CNT PP ptn lv n P (kk - 1) (c + 1) pv d' := by
+    intro c kk d d' hc hck hle hKd hr hz hf hm
+    refine hKd.mono hr hz hf ?_
+    obtain ⟨kk', rfl⟩ : ∃ kk', kk = kk' + 1 := ⟨kk - 1, by omega⟩
+    rw [hm, scanMem_single CNT PP ptn lv n kk' c pv d.dmem hc hle, Nat.add_sub_cancel]
+  -- the tail loop `.Lc` (94) for the last cells
+  have tail : ∀ (t c kk : Nat) (d : MachineData), n - c = t → kk ≤ k → c < n → n - c ≤ kk →
+      SR d CNT PP PT lv n c pv → ScanOk d.dmem CNT PP PT ptn n → Kont CNT PP ptn lv n P kk c pv d → At 94 d P := by
+    intro t
+    induction t with
+    | zero => intro c kk d ht; omega
+    | succ t iht =>
+      intro c kk d ht hkk hc hck srd okd hKd
+      have h1 := blk_l d PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn c)) c (by omega) srd.r8 srd.rcx srd.r9
+        (okd.ptn c hc)
+      rw [lv', pt'] at h1
+      by_cases g : lv < ptn c
+      · rw [if_pos g] at h1
+        refine At.seq h1 fun d1 r1 z1 m1 f1 => ?_
+        exact non c kk d1 hkk hc hck g (srd.ofEq r1) (by rw [m1]; exact okd)
+          (hKd.mono ⟨_, _, _, r1⟩ z1 f1 (by rw [m1]))
+      · rw [if_neg g] at h1
+        refine At.seq h1 fun d1 r1 z1 m1 f1 => ?_
+        have h2 := blk_l2 d1 PP c n (by omega) (by omega) (by rw [r1]; exact srd.rsi) (by rw [r1]; exact srd.rcx)
+          (by rw [r1]; exact srd.r15) (by rw [m1]; exact okd.posp c hc)
+        have okP := okd.storeP c hc (BitVec.ofNat 32 c).toInt
+        by_cases hc' : c + 1 < n
+        · rw [if_pos hc'] at h2
+          refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
+          exact iht (c + 1) (kk - 1) d2 (by omega) (by omega) hc' (by omega) (srd.setRcx (c + 1) (by rw [r2, r1]))
+            (by rw [m2, m1]; exact okP)
+            (single c kk d d2 hc hck (by omega) hKd ⟨_, _, _, by rw [r2, r1]⟩ (by rw [z2, z1]) (by rw [f2, f1])
+              (by rw [m2, m1]))
+        · rw [if_neg hc'] at h2
+          refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
+          refine At.seq (blk_lj d2) fun d3 r3 z3 m3 f3 => ?_
+          have hK2 := single c kk d d2 hc hck (by omega) hKd ⟨_, _, _, by rw [r2, r1]⟩ (by rw [z2, z1])
+            (by rw [f2, f1]) (by rw [m2, m1])
+          exact hK2 d3 ⟨_, _, _, by rw [r3]⟩ z3 (by rw [m3, scanMem_done _ _ _ _ _ _ _ _ _ (by omega)]) f3
+  have h1 := blk_ct s c1 n (by omega) (by omega) sr.rcx sr.r11
+  by_cases hc4 : c1 + 3 < n
+  · rw [if_pos hc4] at h1
+    refine At.seq h1 fun d r z m f => ?_
+    have sr0 := sr.ofEq r
+    have ok0 : ScanOk d.dmem CNT PP PT ptn n := by rw [m]; exact ok
+    have hK0 : Kont CNT PP ptn lv n P k c1 pv d := hK.mono ⟨_, _, _, r⟩ z f (by rw [m])
+    -- cell `c1`
+    have t0 := blk_t0 d PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn c1)) c1 (by omega) sr0.r8 sr0.rcx sr0.r9
+      (ok0.ptn c1 (by omega))
+    rw [lv', pt'] at t0
+    by_cases g0 : lv < ptn c1
+    · rw [if_pos g0] at t0
+      refine At.seq t0 fun d1 r1 z1 m1 f1 => ?_
+      exact non c1 k d1 (Nat.le_refl _) (by omega) hk g0 (sr0.ofEq r1) (by rw [m1]; exact ok0)
+        (hK0.mono ⟨_, _, _, r1⟩ z1 f1 (by rw [m1]))
+    rw [if_neg g0] at t0
+    refine At.seq t0 fun d1 r1 z1 m1 f1 => ?_
+    have sr1 := sr0.ofEq r1
+    have ok1 : ScanOk d1.dmem CNT PP PT ptn n := by rw [m1]; exact ok0
+    have hK1 : Kont CNT PP ptn lv n P k c1 pv d1 := hK0.mono ⟨_, _, _, r1⟩ z1 f1 (by rw [m1])
+    -- cell `c1 + 1`
+    have okA := ok1.storeP c1 (by omega) (BitVec.ofNat 32 c1).toInt
+    have w0 := blk_w0 d1 PP PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn (c1 + 1))) c1 (by omega) sr1.rsi sr1.r8
+      sr1.rcx sr1.r9 (ok1.posp c1 (by omega)) (okA.ptn (c1 + 1) (by omega))
+    rw [lv', pt'] at w0
+    have K2 : ∀ d2 : MachineData, d2.regs = { d1.regs with rax := .ofBitVec (BitVec.ofNat 64 (c1 + 1)) } →
+        d2.zmms = d1.zmms → d2.dmem = Mem.storeInt d1.dmem (PP + BitVec.ofNat 64 (4 * c1)) 4 (BitVec.ofNat 32 c1).toInt →
+        d2.df = d1.df → SR d2 CNT PP PT lv n c1 pv ∧ ScanOk d2.dmem CNT PP PT ptn n ∧
+          Kont CNT PP ptn lv n P (k - 1) (c1 + 1) pv d2 := fun d2 r2 z2 m2 f2 =>
+      ⟨sr1.setRax _ r2, by rw [m2]; exact okA,
+        single c1 k d1 d2 (by omega) hk (by omega) hK1 ⟨_, _, _, by rw [r2]⟩ z2 f2 m2⟩
+    by_cases g1 : lv < ptn (c1 + 1)
+    · rw [if_pos g1] at w0
+      refine At.seq w0 fun d2 r2 z2 m2 f2 => ?_
+      obtain ⟨sr2, ok2, hK2⟩ := K2 d2 r2 z2 m2 f2
+      refine At.seq (blk_i1 d2 c1 (by omega) sr2.rcx) fun d3 r3 z3 m3 f3 => ?_
+      exact non (c1 + 1) (k - 1) d3 (by omega) (by omega) (by omega) g1 (sr2.setRcx _ r3) (by rw [m3]; exact ok2)
+        (hK2.mono ⟨_, _, _, by rw [r3]⟩ z3 f3 (by rw [m3]))
+    rw [if_neg g1] at w0
+    refine At.seq w0 fun d2 r2 z2 m2 f2 => ?_
+    obtain ⟨sr2, ok2, hK2⟩ := K2 d2 r2 z2 m2 f2
+    -- cell `c1 + 2`
+    have okB := ok2.storeP (c1 + 1) (by omega) (BitVec.ofNat 32 (c1 + 1)).toInt
+    have w1 := blk_w1 d2 PP PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn (c1 + 2))) c1 (by omega) sr2.rsi sr2.r8
+      sr2.rcx sr2.r9 (by rw [r2]) (ok2.posp (c1 + 1) (by omega)) (okB.ptn (c1 + 2) (by omega))
+    rw [lv', pt'] at w1
+    have K3 : ∀ d3 : MachineData, d3.regs = { d2.regs with rax := .ofBitVec (BitVec.ofNat 64 (c1 + 2)) } →
+        d3.zmms = d2.zmms →
+        d3.dmem = Mem.storeInt d2.dmem (PP + BitVec.ofNat 64 (4 * (c1 + 1))) 4 (BitVec.ofNat 32 (c1 + 1)).toInt →
+        d3.df = d2.df → SR d3 CNT PP PT lv n c1 pv ∧ ScanOk d3.dmem CNT PP PT ptn n ∧
+          Kont CNT PP ptn lv n P (k - 1 - 1) (c1 + 2) pv d3 := fun d3 r3 z3 m3 f3 =>
+      ⟨sr2.setRax _ r3, by rw [m3]; exact okB,
+        single (c1 + 1) (k - 1) d2 d3 (by omega) (by omega) (by omega) hK2 ⟨_, _, _, by rw [r3]⟩ z3 f3 m3⟩
+    by_cases g2 : lv < ptn (c1 + 2)
+    · rw [if_pos g2] at w1
+      refine At.seq w1 fun d3 r3 z3 m3 f3 => ?_
+      obtain ⟨sr3, ok3, hK3⟩ := K3 d3 r3 z3 m3 f3
+      refine At.seq (blk_i2 d3 c1 (by omega) sr3.rcx) fun d4 r4 z4 m4 f4 => ?_
+      have sr4 := sr3.setRcx _ r4
+      refine At.seq (blk_i1 d4 (c1 + 1) (by omega) sr4.rcx) fun d5 r5 z5 m5 f5 => ?_
+      exact non (c1 + 2) (k - 1 - 1) d5 (by omega) (by omega) (by omega) g2 (sr4.setRcx _ r5)
+        (by rw [m5, m4]; exact ok3)
+        (hK3.mono ⟨_, _, _, by rw [r5, r4]⟩ (by rw [z5, z4]) (by rw [f5, f4]) (by rw [m5, m4]))
+    rw [if_neg g2] at w1
+    refine At.seq w1 fun d3 r3 z3 m3 f3 => ?_
+    obtain ⟨sr3, ok3, hK3⟩ := K3 d3 r3 z3 m3 f3
+    -- cell `c1 + 3`
+    have okC := ok3.storeP (c1 + 2) (by omega) (BitVec.ofNat 32 (c1 + 2)).toInt
+    have w2 := blk_w2 d3 PP PT (BitVec.ofInt 32 lv) (BitVec.ofInt 32 (ptn (c1 + 3))) c1 (by omega) sr3.rsi sr3.r8
+      sr3.rcx sr3.r9 (by rw [r3]) (ok3.posp (c1 + 2) (by omega)) (okC.ptn (c1 + 3) (by omega))
+    rw [lv', pt'] at w2
+    have K4 : ∀ d4 : MachineData, d4.regs = { d3.regs with rax := .ofBitVec (BitVec.ofNat 64 (c1 + 3)) } →
+        d4.zmms = d3.zmms →
+        d4.dmem = Mem.storeInt d3.dmem (PP + BitVec.ofNat 64 (4 * (c1 + 2))) 4 (BitVec.ofNat 32 (c1 + 2)).toInt →
+        d4.df = d3.df → SR d4 CNT PP PT lv n c1 pv ∧ ScanOk d4.dmem CNT PP PT ptn n ∧
+          Kont CNT PP ptn lv n P (k - 1 - 1 - 1) (c1 + 3) pv d4 := fun d4 r4 z4 m4 f4 =>
+      ⟨sr3.setRax _ r4, by rw [m4]; exact okC,
+        single (c1 + 2) (k - 1 - 1) d3 d4 (by omega) (by omega) (by omega) hK3 ⟨_, _, _, by rw [r4]⟩ z4 f4 m4⟩
+    by_cases g3 : lv < ptn (c1 + 3)
+    · rw [if_pos g3] at w2
+      refine At.seq w2 fun d4 r4 z4 m4 f4 => ?_
+      obtain ⟨sr4, ok4, hK4⟩ := K4 d4 r4 z4 m4 f4
+      refine At.seq (blk_i3 d4 c1 (by omega) sr4.rcx) fun d5 r5 z5 m5 f5 => ?_
+      have sr5 := sr4.setRcx _ r5
+      refine At.seq (blk_i2 d5 (c1 + 1) (by omega) sr5.rcx) fun d6 r6 z6 m6 f6 => ?_
+      have sr6 := sr5.setRcx _ r6
+      refine At.seq (blk_i1 d6 (c1 + 1 + 1) (by omega) sr6.rcx) fun d7 r7 z7 m7 f7 => ?_
+      exact non (c1 + 3) (k - 1 - 1 - 1) d7 (by omega) (by omega) (by omega) g3 (sr6.setRcx _ r7)
+        (by rw [m7, m6, m5]; exact ok4)
+        (hK4.mono ⟨_, _, _, by rw [r7, r6, r5]⟩ (by rw [z7, z6, z5]) (by rw [f7, f6, f5]) (by rw [m7, m6, m5]))
+    rw [if_neg g3] at w2
+    refine At.seq w2 fun d4 r4 z4 m4 f4 => ?_
+    obtain ⟨sr4, ok4, hK4⟩ := K4 d4 r4 z4 m4 f4
+    -- the fourth singleton, `cell1 += 4`
+    have okD := ok4.storeP (c1 + 3) (by omega) (BitVec.ofNat 32 (c1 + 3)).toInt
+    refine At.seq (blk_w3 d4 PP c1 (by omega) sr4.rsi sr4.rcx (by rw [r4]) (ok4.posp (c1 + 3) (by omega)))
+      fun d5 r5 z5 m5 f5 => ?_
+    refine IH (k - 1 - 1 - 1 - 1) (by omega) (c1 + 4) pv d5 (by omega) (by omega) hpv (sr4.setRcx _ r5)
+      (by rw [m5]; exact okD) ?_
+    have := single (c1 + 3) (k - 1 - 1 - 1) d4 d5 (by omega) (by omega) (by omega) hK4
+      ⟨_, _, _, by rw [r5]⟩ z5 f5 m5
+    exact this
+  · rw [if_neg hc4] at h1
+    refine At.seq h1 fun d r z m f => ?_
+    have h2 := blk_ct2 d c1 n (by omega) (by omega) (by rw [r]; exact sr.rcx) (by rw [r]; exact sr.r15)
+    by_cases hcn : n ≤ c1
+    · rw [if_pos hcn] at h2
+      refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
+      exact hK d2 ⟨_, _, _, by rw [r2, r]⟩ (by rw [z2, z]) (by rw [m2, m, scanMem_done _ _ _ _ _ _ _ _ _ hcn])
+        (by rw [f2, f])
+    · rw [if_neg hcn] at h2
+      refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
+      exact tail (n - c1) c1 k d2 rfl (Nat.le_refl _) (by omega) hk (sr.ofEq (by rw [r2, r]))
+        (by rw [m2, m]; exact ok) (hK.mono ⟨_, _, _, by rw [r2, r]⟩ (by rw [z2, z]) (by rw [f2, f]) (by rw [m2, m]))
 
 /-! ## The init phase: instructions 23-39 -/
 
@@ -642,8 +889,8 @@ theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 
       fun d' r' z' m' f' => h43 d' (by rw [r', r]) (by rw [z', z, z3, z2, z1]) (by rw [m', m]; unfold oddMem; rw [if_neg hp])
         (by rw [f', f, f3, f2, f1])
 
-/-- Instructions 64-91: `count[0] = n`, then the cell scan from `cell1 = prev = 0`; it ends at 68
-    with the memory `scanMem` over the store. -/
+/-- Instructions 64-122: `count[0] = n`, then the cell scan from `cell1 = prev = 0`; it ends at
+    `.Lcdone` (123) with the memory `scanMem` over the store. -/
 theorem phase_scan (s : MachineData) (A CNT BK PT : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat)
     (hn0 : 0 < n) (hlv : NautyVerified.Word.InInt lv) (hptn : ∀ i, NautyVerified.Word.InInt (ptn i))
     (hlast : ptn (n - 1) ≤ lv) (P : MachineState → Prop)
@@ -655,10 +902,11 @@ theorem phase_scan (s : MachineData) (A CNT BK PT : BitVec 64) (ptn : Nat → In
     (ok : ScanOk s.dmem CNT (BK + BitVec.ofNat 64 (4 * (n + 2))) PT ptn n)
     (hK : ∀ d : MachineData, (∃ a c p : UInt64, d.regs = { s.regs with
         rsi := .ofBitVec (BK + BitVec.ofNat 64 (4 * (n + 2))), r8 := .ofBitVec PT,
-        r9 := .ofBitVec ((BitVec.ofInt 32 lv).setWidth 64), rax := a, rcx := c, r10 := p }) →
+        r9 := .ofBitVec ((BitVec.ofInt 32 lv).setWidth 64), r11 := .ofBitVec (BitVec.ofInt 64 ((n : Int) - 3)),
+        rax := a, rcx := c, r10 := p }) →
       d.zmms = s.zmms →
       d.dmem = scanMem CNT (BK + BitVec.ofNat 64 (4 * (n + 2))) ptn lv n n 0 0
-        (Mem.storeInt s.dmem CNT 4 (BitVec.ofNat 32 n).toInt) → d.df = s.df → At 92 d P) :
+        (Mem.storeInt s.dmem CNT 4 (BitVec.ofNat 32 n).toInt) → d.df = s.df → At 123 d P) :
     At 64 s P := by
   have hn := ok.n_lt
   have e0 : CNT + BitVec.ofNat 64 (4 * 0) = CNT := by simp
@@ -668,8 +916,8 @@ theorem phase_scan (s : MachineData) (A CNT BK PT : BitVec 64) (ptn : Nat → In
   have ok' := ok.storeC 0 hn0 (BitVec.ofNat 32 n).toInt
   rw [e0] at ok'
   refine loop_scan CNT _ PT ptn lv n hlv hptn hlast P n 0 0 d (by omega) (by omega) hn0
-    (by rw [r]; try rfl) (by rw [r]; try rfl) (by rw [r]; exact hr15) (by rw [r]; exact hrdi) (by rw [r])
-    (by rw [r]) (by rw [r])
+    ⟨by rw [r]; try rfl, by rw [r]; try rfl, by rw [r]; exact hr15, by rw [r]; exact hrdi, by rw [r],
+      by rw [r], by rw [r], by rw [r]⟩
     (by rw [m]; exact ok') ?_
   rintro d' ⟨a, c, p, r'⟩ z' m' f'
   exact hK d' ⟨a, c, p, by rw [r', r]⟩ (by rw [z', z]) (by rw [m', m]) (by rw [f', f])

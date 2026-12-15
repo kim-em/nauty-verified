@@ -128,7 +128,7 @@ end
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- `rc_end` (238 to `ret`) in a memory that is a loop frame of the saved memory. -/
+/-- `rc_end` (270 to `ret`) in a memory that is a loop frame of the saved memory. -/
 theorem rc_exit (L : Lay) (h : L.Ok) (s : MachineData) (m0 : DataMem) (ra : _root_.Int64) (r : Reg64s)
     (L' c : Nat) (hL : L' < 2 ^ 63) (hc : c < 2 ^ 31)
     (msc : Mapped m0 (L.A + 88#64) 328) (mslot : (Mem.loadInt m0 L.RSP 8).isSome)
@@ -137,7 +137,7 @@ theorem rc_exit (L : Lay) (h : L.Ok) (s : MachineData) (m0 : DataMem) (ra : _roo
     (hrbx : s.regs.rbx.toBitVec = L.A) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 L')
     (h24 : Mem.loadInt m0 (L.A + 24#64) 8 = some (L.NC.toNat : Int))
     (hnc : Mem.loadInt s.dmem L.NC 4 = some ((BitVec.ofNat 32 c).toNat : Int)) :
-    At 262 s (fun u => u.pc = ra ∧
+    At 294 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.ofNat 64 (mash L' c % 32767)),

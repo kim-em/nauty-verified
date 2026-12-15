@@ -5,7 +5,7 @@ import RcNative
 
 `Mapped m b len`: the `len` bytes from `b` are mapped. On a native entry every area but the
 return slot's neighbourhood is mapped (the regions by `Holds`, the struct's fields by their
-loads). `frame_prologue`: instructions 0-129 write only the scratch (1), `count` (6), `bucket`
+loads). `frame_prologue`: instructions 0-161 write only the scratch (1), `count` (6), `bucket`
 (9), `workperm` (10) and `posp` (11). `rc_entry` is `rc_prologue` with every hypothesis on an
 intermediate memory discharged from facts on the entry memory.
 -/
@@ -56,7 +56,7 @@ theorem Lay.Ok.bk_mapped {m : DataMem} (h9 : Mapped m L.BK (4 * (L.n + 2))) (h11
   · have := h11 (t - 4 * (L.n + 2)) (by omega)
     rwa [Lay.PP, add_ofNat_ofNat, show 4 * (L.n + 2) + (t - 4 * (L.n + 2)) = t by omega] at this
 
-/-- Instructions 0-129 write only the scratch, `count`, `bucket`, `workperm` and `posp`. -/
+/-- Instructions 0-161 write only the scratch, `count`, `bucket`, `workperm` and `posp`. -/
 theorem Lay.Ok.frame_prologue (m : DataMem) (ra : BitVec 64) (r : Reg64s) (ptn : Nat → Int) (lv : Int)
     (G LAB PT NC CNT ACT WS BK WP : BitVec 64) (lv' mm : BitVec 32) :
     Frame (L.In [1, 6, 9, 10, 11]) m (innerMem (pMem3 (pMem2 (saveMem m L.A ra r) L.CNT L.WP L.BK L.n)
@@ -98,12 +98,13 @@ theorem rc_entry (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Pr
         rbx := .ofBitVec L.A, rdx := .ofBitVec L.BK, rdi := .ofBitVec L.CNT, r15 := .ofBitVec (BitVec.ofNat 64 L.n),
         rsi := .ofBitVec L.PP, r8 := .ofBitVec L.PT,
         r9 := .ofBitVec ((BitVec.ofInt 32 lv).setWidth 64), rcx := c, r10 := p,
+        r11 := .ofBitVec (BitVec.ofInt 64 ((L.n : Int) - 3)),
         rax := .ofBitVec L.NC, rbp := .ofBitVec (nc.signExtend 64), r12 := .ofBitVec 0, r13 := .ofBitVec 0,
         r14 := .ofBitVec L.ACT }) →
       d.zmms = { s.zmms with zmm0 := 0#512 } →
       d.dmem = innerMem (pMem3 (pMem2 (saveMem s.dmem L.A ra s.regs) L.CNT L.WP L.BK L.n) L.CNT L.BK ptn lv L.n)
         L.A L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP (BitVec.ofInt 32 lv) mm L.n →
-      d.df = s.df → At 130 d P) :
+      d.df = s.df → At 162 d P) :
     At 0 s P := by
   have hn := h.n_lt
   have hn0 := h.n_pos

@@ -55,14 +55,14 @@ theorem Lay.Ok.frame_zero (hS : 1 ∈ S) (m : DataMem) : Frame (L.In S) m (scrat
   kframe
   all_goals exact fun j hj => h.inScr hS _ j (by omega) (by omega)
 
-/-- The stores of the trivial call's set-up (instructions 191-195). -/
+/-- The stores of the trivial call's set-up (instructions 223-227). -/
 theorem Lay.Ok.frame_triv (hS : 1 ∈ S) (m : DataMem) (x y z : Int) :
     Frame (L.In S) m (Mem.storeInt (Mem.storeInt (Mem.storeInt m (L.A + 396#64) 4 x) (L.A + 400#64) 4 y)
       (L.A + 408#64) 8 z) := by
   kframe
   all_goals exact fun j hj => h.inScr hS _ j (by omega) (by omega)
 
-/-- The stores of the nontrivial call's set-up (instructions 241-255). -/
+/-- The stores of the nontrivial call's set-up (instructions 273-287). -/
 theorem Lay.Ok.frame_cells (hS : 1 ∈ S) (m : DataMem) (a b c d e : Int) :
     Frame (L.In S) m (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt m
       (L.A + 300#64) 4 a) (L.A + 304#64) 4 b) (L.A + 308#64) 4 c) (L.A + 312#64) 4 d) (L.A + 320#64) 8 e) := by

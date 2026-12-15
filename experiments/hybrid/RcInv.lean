@@ -12,7 +12,7 @@ registers hold `A` (`rbx`), `longcode` (`rbp`), `hint` (`r12`), `maxpos` (`r13`)
 (`r14`), `n` (`r15`) and the stack (`rsp`). `ptn`, `*numcells`, `hint` and `maxpos` are
 `int`s (the model's states are cut: `wrap32`).
 
-`rc_head`: from `.Lloop` (130) to `.Lend` (262) if `*numcells ≥ n`, else to 110.
+`rc_head`: from `.Lloop` (162) to `.Lend` (294) if `*numcells ≥ n`, else to 142.
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
@@ -96,11 +96,11 @@ theorem toInt_ofInt32 {x : Int} (h : InInt x) : (BitVec.ofInt 32 x).toInt = x :=
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- `.Lloop`: to `.Lend` (262) if `*numcells ≥ n`, else to 110, the invariant kept. -/
+/-- `.Lloop`: to `.Lend` (294) if `*numcells ≥ n`, else to 142, the invariant kept. -/
 theorem rc_head {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
-    (h238 : (P.n : Int) ≤ s.numcells → ∀ d', Inv L m1 lv mm DF P s d' → At 262 d' Q)
-    (h110 : s.numcells < P.n → ∀ d', Inv L m1 lv mm DF P s d' → At 134 d' Q) : At 130 d Q := by
+    (h238 : (P.n : Int) ≤ s.numcells → ∀ d', Inv L m1 lv mm DF P s d' → At 294 d' Q)
+    (h110 : s.numcells < P.n → ∀ d', Inv L m1 lv mm DF P s d' → At 166 d' Q) : At 162 d Q := by
   have hn := hI.ok.n_lt
   refine At.seq (blk_head' d L.A L.NC (BitVec.ofInt 32 s.numcells) L.n (by omega) hI.rbx hI.r15
     (by rw [hI.ld 24 8 (by decide)]; exact hI.fields.nc) (load_img_int hI.nc)) ?_
