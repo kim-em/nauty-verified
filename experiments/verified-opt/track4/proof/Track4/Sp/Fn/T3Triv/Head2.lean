@@ -140,7 +140,7 @@ theorem th_disp [WellFormedLayout tpProg] (s : MachineData) (a : BitVec 64) (d :
     tactic =>
     simp only [↓reduceIte]
     sym =>
-    kstep 4
+    kstep 3
     tactic =>
     exact .done _ (hQ 0 (by omega) (by omega) _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl⟩ (by rw [hrax]; exact BitVec.add_zero a))
@@ -158,7 +158,7 @@ theorem th_disp [WellFormedLayout tpProg] (s : MachineData) (a : BitVec 64) (d :
     · rintro ⟨md, mpc⟩ ⟨hpc, hra, f, hf⟩
       simp only at hpc hra hf
       subst hpc
-      refine hQ (16 - d % 16) (by omega) (by omega) md ?_ ?_
+      refine .done _ (hQ (16 - d % 16) (by omega) (by omega) md ?_ ?_)
       · rw [hf]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
           rfl, rfl⟩
       · rw [hra, BitVec.sub_add_cancel]; exact hrax
