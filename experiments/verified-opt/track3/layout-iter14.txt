@@ -56,3 +56,10 @@ new segment 0x410000..0x430480 flags 6
    0x40b4c0 t3_iaex 573 differing bytes 557
    0x40b6fd t3_free 5912 differing bytes 5373
    header: 1 byte at file offset 0x28 (e_shoff low byte; section headers follow the longer symtab)
+
+## Reproduced by build.sh
+build.sh's own layout step now reads track 4's ELFs from $TRACK4_ELF_DIR (default .lake/verified-opt/track4) and fails if
+either is missing or differs from track4/receipt.json (dense 99bb6608, sparse 867f7cd0); before, a missing reference was
+skipped silently behind `|| true`. `TRACK4_ELF_DIR=<opt-track3>/.lake/verified-opt/track4 build.sh OUT` on this commit's
+sources: dense 46259eae, sparse 781872eb, and OUT/layout-dense.txt is line-for-line identical to the first section above
+(the track 4 comparison). Without TRACK4_ELF_DIR in a worktree that lacks the track 4 ELFs it now exits 1.
