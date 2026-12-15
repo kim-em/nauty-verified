@@ -171,7 +171,41 @@ theorem bb_leam1 (a : UInt64) (y : Nat) (h : a.toBitVec = BitVec.ofNat 64 (y + 1
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.ofInt_toInt, h]
   exact bb_dec y
 
+theorem ckR {R : MachineData → Prop} {d : MachineData} (h : ∀ s', s' = d → R s') : R d := h d rfl
+
+/-- A hypothesis `kstep` does not look into. -/
+structure HidP (p : Prop) : Prop where
+  out : p
+
 set_option maxHeartbeats 4000000 in
+/-- `lea -1(%rax), %rcx` (298), continuation style (the postcondition stays opaque). -/
+theorem bpa_lea_k [WellFormedLayout tpProg] (s : MachineData) (y : Nat)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 (y + 1)) (R : MachineData → Prop)
+    (K : HidP <| ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
+      s'.dmem = s.dmem → BS s' s → s'.regs.rbx = s.regs.rbx → s'.regs.rdi = s.regs.rdi →
+      s'.regs.r10 = s.regs.r10 → s'.regs.rax = s.regs.rax → s'.regs.r8 = s.regs.r8 →
+      s'.regs.rdx = s.regs.rdx → R s') :
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 299 ∧ R m.data) ⟨s, tA 298⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  generalize hA : BitVec.setWidth 64 _ = A
+  have eA : A = BitVec.ofNat 64 y := by
+    rw [← hA]
+    simp only [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
+      Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
+    exact bb_dec y
+  clear hA
+  refine .done _ ⟨rfl, ckR fun s2 hs2 => ?_⟩
+  have f1 : s2.regs.rcx.toBitVec = BitVec.ofNat 64 y := by subst hs2; exact eA
+  have f2 : s2.dmem = s.dmem := by subst hs2; rfl
+  have f3 : BS s2 s := by subst hs2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have f4 : s2.regs.rbx = s.regs.rbx ∧ s2.regs.rdi = s.regs.rdi ∧ s2.regs.r10 = s.regs.r10 ∧
+      s2.regs.rax = s.regs.rax ∧ s2.regs.r8 = s.regs.r8 ∧ s2.regs.rdx = s.regs.rdx := by
+    subst hs2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  clear hs2
+  exact K.out s2 f1 f2 f3 f4.1 f4.2.1 f4.2.2.1 f4.2.2.2.1 f4.2.2.2.2.1 f4.2.2.2.2.2
+
 /-- The `lea` (298) at the first hit. -/
 theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (W : Nat → Int) (q k : Nat) (V : BV) (s : MachineData)
@@ -181,21 +215,10 @@ theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Re
       (m.pc = tA 293 ∧ ¬ tlhit (tlu P st split W q) (tlL P st split)[q]! k ∧
         TPL0 t P st split W q (k + 1) V m.data) ∨
       (m.pc = tA 299 ∧ tlhit (tlu P st split W q) (tlL P st split)[q]! k ∧
-        TPP t P st split W q k V m.data)) ⟨s, tA 298⟩ := by
-  have hrax := hS.rax
-  generalize hy : (tlL P st split)[q]! + k = y at hrax
-  sym =>
-  kstep 1
-  tactic =>
-  generalize hA : BitVec.setWidth 64 _ = A
-  have eA : A = BitVec.ofNat 64 ((tlL P st split)[q]! + k) := by
-    rw [← hA, hy]
-    simp only [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
-      Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
-    exact bb_dec y
-  clear hA
-  exact .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl eA⟩)
+        TPP t P st split W q k V m.data)) ⟨s, tA 298⟩ :=
+  eventually_trans _ _ _ _ (bpa_lea_k s _ hS.rax (TPP t P st split W q k V)
+    ⟨fun _ hrcx hmem e h1 h2 h3 h4 h5 h6 => tpp_of_pre hS hmem e h1 h2 h3 h4 h5 h6 hrcx⟩)
+    (fun m hm => .done _ (Or.inr ⟨hm.1, hh, hm.2⟩))
 
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 4000000 in
