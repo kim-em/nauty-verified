@@ -24,15 +24,15 @@ namespace Block
 def vmark1 : Common.Values.block := PArith.BinPos.Pos.of_nat 164
 def vmark1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 108
 def vmark1Val : Common.Values.block := PArith.BinPos.Pos.of_nat 177
-def preparemarks1 : Common.Values.block := PArith.BinPos.Pos.of_nat 279
+def preparemarks1 : Common.Values.block := PArith.BinPos.Pos.of_nat 280
 def work1 : Common.Values.block := PArith.BinPos.Pos.of_nat 109
 def work1Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 52
-def free : Common.Values.block := PArith.BinPos.Pos.of_nat 261
+def free : Common.Values.block := PArith.BinPos.Pos.of_nat 262
 def zalloc : Common.Values.block := PArith.BinPos.Pos.of_nat 163
-def malloc : Common.Values.block := PArith.BinPos.Pos.of_nat 287
+def malloc : Common.Values.block := PArith.BinPos.Pos.of_nat 288
 def allocError : Common.Values.block := PArith.BinPos.Pos.of_nat 45
 def isautom : Common.Values.block := PArith.BinPos.Pos.of_nat 51
-def testcanlab : Common.Values.block := PArith.BinPos.Pos.of_nat 345
+def testcanlab : Common.Values.block := PArith.BinPos.Pos.of_nat 346
 def updatecan : Common.Values.block := PArith.BinPos.Pos.of_nat 188
 def init : Common.Values.block := PArith.BinPos.Pos.of_nat 27
 end Block

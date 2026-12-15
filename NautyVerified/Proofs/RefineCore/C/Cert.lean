@@ -381,7 +381,7 @@ theorem refineCore_satisfies_of
       (cont_rc hm3 hg3 hpa3 hpw3 hz3 _)
   · intro R hR heq args m t v m' _ hpost
     simp only [recordedFunctions, List.mem_cons, List.not_mem_nil, or_false] at hR
-    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
@@ -389,6 +389,8 @@ theorem refineCore_satisfies_of
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact ⟨hpost.1, hpost.2.2.2.2.2.2.2.2⟩
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
+    · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
     · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) heq) (by decide +kernel)
 
 end NautyVerified.Proofs.Refine

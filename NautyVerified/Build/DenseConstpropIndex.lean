@@ -47,6 +47,7 @@ import NautyVerified.Build.DenseConstprop.Newgroup
 import NautyVerified.Build.DenseConstprop.Nextelement
 import NautyVerified.Build.DenseConstprop.NvFlush
 import NautyVerified.Build.DenseConstprop.NvPut
+import NautyVerified.Build.DenseConstprop.NvPutCore
 import NautyVerified.Build.DenseConstprop.NvPutInts
 import NautyVerified.Build.DenseConstprop.NvRead
 import NautyVerified.Build.DenseConstprop.NvReadInts

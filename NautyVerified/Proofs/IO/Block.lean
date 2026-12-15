@@ -143,15 +143,26 @@ def putSpecB (ob : ident) (P : List Nat) (x : Int) : FunSpec where
   post _ m t v m' := m' = m ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
     Appends ob t P (lineD x) P'
 
+/-- `nv_pis` (block `bp`, `NV_CAP` bytes) holds plain bytes and is writable. -/
+def PisOk (m : Common.Memory.mem) (bp : block) : Prop :=
+  (∃ bs : List CompCert4Lean.Lib.Integers.byte, Common.Memory.Mem.loadbytes m bp (zOfInt 0) (zOfInt 32768) =
+    some (bs.map Common.Memdata.memval.Byte)) ∧
+  Common.Memory.Mem.range_perm m bp (zOfInt 0) (zOfInt 32768) .Cur .Writable
+
 /-- `nv_put_ints(pos, a, n)` with `P` pending: appends the lines of the `n`
-`int`s of the array at `a`. -/
-def putIntsSpecB (ob : ident) (P : List Nat) (b : block) (ofs : ptrofs) (xs : List Int) :
+`int`s of the array at `a`. It uses `nv_pis` (block `bp`, apart from `a`) as
+scratch: on return only `nv_pis` has changed, and it still holds plain bytes. -/
+def putIntsSpecB (ob : ident) (bp : block) (P : List Nat) (b : block) (ofs : ptrofs) (xs : List Int) :
     FunSpec where
   pre args m := args = [.Vint (ir P.length), .Vptr b ofs, .Vlong (lr xs.length)] ∧
     P.length ≤ putMax ∧ xs.length < 2 ^ 31 ∧ (∀ c ∈ P, c < 256) ∧
     (∀ x ∈ xs, -2 ^ 31 ≤ x ∧ x < 2 ^ 31) ∧
-    ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir xs[i]!)) xs.length
-  post _ m t v m' := m' = m ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
+    ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir xs[i]!)) xs.length ∧
+    PisOk m bp ∧ b ≠ bp
+  post _ m t v m' := Unch m m' (· = bp) ∧ (∀ z, Common.Memory.Mem.valid_block m z ↔
+      Common.Memory.Mem.valid_block m' z) ∧
+    (∀ z o k p, Common.Memory.Mem.perm m z o k p ↔ Common.Memory.Mem.perm m' z o k p) ∧
+    PisOk m' bp ∧ ∃ P', P'.length ≤ putMax ∧ v = .Vint (ir P'.length) ∧
     Appends ob t P (xs.flatMap lineD) P'
 
 /-- `nv_put_ints(pos, p, 0)` with `P` pending, for any pointer value `p` (the

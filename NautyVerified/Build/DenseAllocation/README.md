@@ -1,8 +1,8 @@
 # Register allocation for dense nauty
 
-The dense compiler run reaches register allocation with 80 internal functions among 320 retained globals. For each internal function, Lean checks that the production allocator and validator return its named LTL body. The program-level theorem joins those results in source order, including all external functions and variables, to produce `Build.denseLTL.program`. [Retained RTL](../DenseRTL.lean) · [Allocation theorem](../DenseAllocationProgram.lean)
+The dense compiler run reaches register allocation with 81 internal functions among 322 retained globals. For each internal function, Lean checks that the production allocator and validator return its named LTL body. The program-level theorem joins those results in source order, including all external functions and variables, to produce `Build.denseLTL.program`. [Retained RTL](../DenseRTL.lean) · [Allocation theorem](../DenseAllocationProgram.lean)
 
-## The 62 shared bodies
+## The 63 shared bodies
 
 The dense and sparse harnesses link several of the same C files. Some functions declared under different names also produce identical RTL. For example, the dense `cheapautom` can use the certificate for `cheapautom_sg`. The shared module imports the sparse certificates it needs and finds candidates by comparing complete RTL bodies. For every match, Lean’s kernel proves that the named dense global contains the exact input of the reused certificate. The original allocator and validator equations then apply directly. This gives each dense function its own `rtl_eq` and exposes `regalloc_eq`, `validator_accepts`, and `transf_eq` in the same namespace. [Shared certificates](Shared.lean)
 

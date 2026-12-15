@@ -59,6 +59,7 @@ import NautyVerified.Build.SparseCSE.Newgroup
 import NautyVerified.Build.SparseCSE.Nextelement
 import NautyVerified.Build.SparseCSE.NvFlush
 import NautyVerified.Build.SparseCSE.NvPut
+import NautyVerified.Build.SparseCSE.NvPutCore
 import NautyVerified.Build.SparseCSE.NvPutInts
 import NautyVerified.Build.SparseCSE.NvRead
 import NautyVerified.Build.SparseCSE.NvReadInts

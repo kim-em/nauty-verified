@@ -19,9 +19,9 @@ open NautyVerified.Source NautyVerified.Proofs
 
 namespace IOBlock
 /-- The dense program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 324
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 326
 /-- The dense program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 323
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 325
 /-- The dense program's block of harness's `nv_put`. -/
 def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 5
 /-- The dense program's block of harness's `nv_put_ints`. -/
@@ -31,7 +31,7 @@ def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 96
 /-- The dense program's block of shim's `nv_sysread`. -/
 def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 103
 /-- The dense program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 263
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 264
 /-- The dense program's block of shim's `nv_fail`. -/
 def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 56
 /-- The dense program's block of shim's `nv_inbuf`. -/
@@ -78,25 +78,25 @@ end IOBlock
 
 namespace SparseIOBlock
 /-- The sparse program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 364
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 366
 /-- The sparse program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 236
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 237
 /-- The sparse program's block of harness's `nv_put`. -/
 def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 142
 /-- The sparse program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 310
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 311
 /-- The sparse program's block of harness's `nv_flush`. -/
 def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 86
 /-- The sparse program's block of shim's `nv_sysread`. -/
 def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 35
 /-- The sparse program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 239
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 240
 /-- The sparse program's block of shim's `nv_fail`. -/
 def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 147
 /-- The sparse program's block of shim's `nv_inbuf`. -/
 def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 172
 /-- The sparse program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 335
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 336
 end SparseIOBlock
 
 namespace SparseIOBlock
@@ -133,6 +133,36 @@ kernel_rfl funct_nvSysread : Genv.find_funct_ptr sparseGe.genv_genv nvSysread =
 kernel_rfl funct_nvSyswrite : Genv.find_funct_ptr sparseGe.genv_genv nvSyswrite =
   some (.External (.EF_external Statement.nameSyswrite Statement.sigSyswrite)
     [tptr (.Tint .I8 .Unsigned vattr), tlong] .Tvoid Common.AST.cc_default)
+end SparseIOBlock
+
+namespace IOBlock
+/-- The dense program's block of c/opt/nv_io.c's `nv_put_core`. -/
+def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 211
+/-- The dense program's block of c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 280
+kernel_rfl find_nvPutCore : Genv.find_symbol ge.genv_genv dense.id.nv_put_core = some nvPutCore
+kernel_rfl funct_nvPutCore :
+  Genv.find_funct_ptr ge.genv_genv nvPutCore = some (.Internal dense.fn.nv_put_core)
+kernel_rfl find_nvPis : Genv.find_symbol ge.genv_genv dense.id.«nv_io:nv_pis» = some nvPis
+-- `static unsigned char nv_pis[NV_CAP]`: zero-initialised, writable, not volatile.
+kernel_rfl var_nvPis : Genv.find_var_info ge.genv_genv nvPis =
+  some { gvar_info := tarray tuchar 32768, gvar_init := [.Init_space (zOfInt 32768)],
+         gvar_readonly := false, gvar_volatile := false }
+end IOBlock
+
+namespace SparseIOBlock
+/-- The sparse program's block of c/opt/nv_io.c's `nv_put_core`. -/
+def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 352
+/-- The sparse program's block of c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 228
+kernel_rfl find_nvPutCore : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_put_core = some nvPutCore
+kernel_rfl funct_nvPutCore :
+  Genv.find_funct_ptr sparseGe.genv_genv nvPutCore = some (.Internal sparse.fn.nv_put_core)
+kernel_rfl find_nvPis : Genv.find_symbol sparseGe.genv_genv sparse.id.«nv_io:nv_pis» = some nvPis
+-- `static unsigned char nv_pis[NV_CAP]`: zero-initialised, writable, not volatile.
+kernel_rfl var_nvPis : Genv.find_var_info sparseGe.genv_genv nvPis =
+  some { gvar_info := tarray tuchar 32768, gvar_init := [.Init_space (zOfInt 32768)],
+         gvar_readonly := false, gvar_volatile := false }
 end SparseIOBlock
 
 end NautyVerified.Program

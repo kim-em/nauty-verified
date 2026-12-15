@@ -47,6 +47,7 @@ import NautyVerified.Build.DenseCSE.Newgroup
 import NautyVerified.Build.DenseCSE.Nextelement
 import NautyVerified.Build.DenseCSE.NvFlush
 import NautyVerified.Build.DenseCSE.NvPut
+import NautyVerified.Build.DenseCSE.NvPutCore
 import NautyVerified.Build.DenseCSE.NvPutInts
 import NautyVerified.Build.DenseCSE.NvRead
 import NautyVerified.Build.DenseCSE.NvReadInts

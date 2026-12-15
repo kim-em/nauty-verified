@@ -6,12 +6,12 @@ import NautyVerified.Proofs.Syntax
 import NautyVerified.Source.Dense
 
 /-!
-# `nv_put`, `nv_put_ints` and `nv_flush` meet their specifications
+# `nv_put` and `nv_flush` meet their specifications
 
 The output functions of `c/harness/nv_io.c` over the shim's buffer
-`nv_outbuf` and its block write `nv_syswrite`: `nv_put` meets `putSpecB`,
-`nv_put_ints` meets `putIntsSpecB` and `nv_flush` meets `flushSpecB`
-(`Block.lean`). The bodies are stated over the identifiers of the two shim
+`nv_outbuf` and its block write `nv_syswrite`: `nv_put` meets `putSpecB`
+and `nv_flush` meets `flushSpecB` (`Block.lean`). `nv_put_ints` (which
+c/opt/nv_io.c changes) is in `WriteInts.lean`; it reuses the pieces here. The bodies are stated over the identifiers of the two shim
 globals (`OutEnv`), which the dense and the sparse program may number
 differently; their locals and temporaries are the same in both.
 -/
@@ -109,6 +109,8 @@ abbrev j : ident := Source.dense.id.j
 abbrev n : ident := Source.dense.id.n
 abbrev a : ident := Source.dense.id.a
 abbrev tmp : ident := Proofs.idOf 703
+/-- The count loop's temporary: `nv_put`'s, or the one of `nv_put_ints`'s slow path. -/
+def Tmp (k : ident) : Prop := k = Proofs.idOf 703 ∨ k = Proofs.idOf 704
 end PI
 
 /-- `nv_outbuf`. -/
@@ -168,7 +170,7 @@ abbrev putT : statement :=
     .Sskip
     (.Sset PI.t (.Ecast (ci 10 tint) tulong)))
 
-@[irreducible] def putCount : statement :=
+@[irreducible] def putCountT (tmp : ident) : statement :=
   (.Sloop
     (.Ssequence
       (.Ssequence
@@ -177,9 +179,9 @@ abbrev putT : statement :=
           (.Sifthenelse (.Ebinop .Olt (.Etempvar PI.len tint) (ci 19 tint) tint)
             (.Ssequence
               .Sskip
-              (.Sset PI.tmp (.Ecast (.Ebinop .Oge (.Etempvar PI.w tulong) (.Etempvar PI.t tulong) tint) tbool)))
-            (.Sset PI.tmp (ci 0 tint))))
-        (.Sifthenelse (.Etempvar PI.tmp tint)
+              (.Sset tmp (.Ecast (.Ebinop .Oge (.Etempvar PI.w tulong) (.Etempvar PI.t tulong) tint) tbool)))
+            (.Sset tmp (ci 0 tint))))
+        (.Sifthenelse (.Etempvar tmp tint)
           .Sskip
           .Sbreak))
       (.Ssequence
@@ -190,6 +192,9 @@ abbrev putT : statement :=
           .Sskip
           (.Sset PI.len (.Ebinop .Oadd (.Etempvar PI.len tint) (ci 1 tint) tint)))))
     .Sskip)
+
+/-- The count loop with `nv_put`'s temporary. -/
+abbrev putCount : statement := putCountT PI.tmp
 
 abbrev putI : statement :=
   (.Ssequence
@@ -224,7 +229,7 @@ abbrev digitE : expr :=
         .Sskip
         .Sbreak)))
 
-/-- The body of `nv_put` and of `nv_put_ints`'s loop, up to `tail`. -/
+/-- The body of `nv_put`, up to `tail`. -/
 def putCore (sw ob : ident) (tail : statement) : statement :=
   .Ssequence (putFlush sw ob) (.Ssequence (putSign ob) (.Ssequence putLen (.Ssequence putT
     (.Ssequence putCount (.Ssequence putI (.Ssequence (putNl ob) (.Ssequence (putDigits ob) tail)))))))
@@ -236,36 +241,6 @@ abbrev nextPos : expr :=
 /-- `nv_put`'s Clight. -/
 def putBody (sw ob : ident) : statement :=
   putCore sw ob (.Ssequence .Sskip (.Sreturn (some nextPos)))
-
-/-- `nv_put_ints`'s loop body. -/
-def putIntsStep (sw ob : ident) : statement :=
-  (.Ssequence
-    (.Ssequence
-      .Sskip
-      (.Sifthenelse (.Ebinop .Olt (.Etempvar PI.j tlong) (.Etempvar PI.n tlong) tint)
-        .Sskip
-        .Sbreak))
-    (.Ssequence
-      (.Ssequence
-        .Sskip
-        (.Sset PI.x (.Ecast (.Ederef (.Ebinop .Oadd (.Etempvar PI.a (tptr tint)) (.Etempvar PI.j tlong) (tptr tint)) tint) tlong)))
-      (putCore sw ob (.Ssequence .Sskip (.Sset PI.pos nextPos)))))
-
-/-- `nv_put_ints`'s Clight. -/
-def putIntsBody (sw ob : ident) : statement :=
-  (.Ssequence
-    (.Ssequence
-      (.Ssequence
-        .Sskip
-        (.Sset PI.j (.Ecast (ci 0 tint) tlong)))
-      (.Sloop
-        (putIntsStep sw ob)
-        (.Ssequence
-          .Sskip
-          (.Sset PI.j (.Ebinop .Oadd (.Etempvar PI.j tlong) (ci 1 tint) tlong)))))
-    (.Ssequence
-      .Sskip
-      (.Sreturn (some (.Etempvar PI.pos tint)))))
 
 /-- `nv_flush`'s Clight. -/
 def flushBody (sw ob : ident) : statement :=
@@ -279,12 +254,7 @@ def flushBody (sw ob : ident) : statement :=
 
 theorem dense_put_body :
     Source.dense.fn.nv_put.fn_body = putBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf := by
-  unfold putBody putCore putFlush putSign putCount putNl putDigits; rfl
-
-theorem dense_put_ints_body :
-    Source.dense.fn.nv_put_ints.fn_body =
-      putIntsBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf := by
-  unfold putIntsBody putIntsStep putCore putFlush putSign putCount putNl putDigits; rfl
+  unfold putBody putCore putFlush putSign putCount putCountT putNl putDigits; rfl
 
 theorem dense_flush_body :
     Source.dense.fn.nv_flush.fn_body = flushBody Source.dense.id.nv_syswrite Source.dense.id.nv_outbuf :=
@@ -571,15 +541,16 @@ theorem ge_pow_iff {N j : Nat} (hj : 0 < j) : 10 ^ j ≤ N ↔ j < (lsb N).lengt
     · exact h3
 
 /-- The count loop: `len` becomes the number of digits of `w`. -/
-theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : mem} (N : Nat)
+theorem wp_putCountT {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : mem} {tmp : ident}
+    (htmp : PI.Tmp tmp) (N : Nat)
     (hN : N ≤ 2 ^ 63)
     (hw : PTree.get PI.w le = some (.Vlong (lr N))) (hl : PTree.get PI.len le = some (.Vint (ir 1)))
     (ht : PTree.get PI.t le = some (.Vlong (lr 10)))
     (hQ : ∀ le', PTree.get PI.len le' = some (.Vint (ir (lsb N).length)) →
-      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ PI.tmp → PTree.get k le' = PTree.get k le) →
+      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ tmp → PTree.get k le' = PTree.get k le) →
       Q.normal E0 empty_env le' m) :
-    Wp Statement.xi ge f putCount Q empty_env le m := by
-  unfold putCount
+    Wp Statement.xi ge f (putCountT tmp) Q empty_env le m := by
+  unfold putCountT
   let L := (lsb N).length
   have hL : 0 < L := length_lsb_pos N
   have hL19 : L ≤ 19 := lsb_length_le hN
@@ -588,11 +559,11 @@ theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : m
   let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => t = E0 ∧ e' = empty_env ∧
     m' = m ∧ ∃ j, 1 ≤ j ∧ j ≤ L ∧ r = L - j ∧ PTree.get PI.len le' = some (.Vint (ir j)) ∧
       PTree.get PI.t le' = some (.Vlong (lr (10 ^ j : Nat))) ∧
-      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ PI.tmp → PTree.get k le' = PTree.get k le)
+      (∀ k, k ≠ PI.len → k ≠ PI.t → k ≠ tmp → PTree.get k le' = PTree.get k le)
   refine wp_loop (I := I) (J := fun r t e' le' m' => ∃ r', r' < r ∧ I r' t e' le' m') (n := L - 1) ?_ ?_
     ⟨rfl, rfl, rfl, 1, Nat.le_refl _, hL, rfl, hl, by simpa using ht, fun _ _ _ _ => rfl⟩
   · rintro r t e' le' m' ⟨rfl, rfl, rfl, j, hj1, hjL, rfl, hl', ht', ho⟩
-    have hw' : PTree.get PI.w le' = some (.Vlong (lr N)) := by rw [ho _ (by decide) (by decide) (by decide), hw]
+    have hw' : PTree.get PI.w le' = some (.Vlong (lr N)) := by rw [ho _ (by rcases htmp with rfl | rfl <;> decide) (by rcases htmp with rfl | rfl <;> decide) (by rcases htmp with rfl | rfl <;> decide), hw]
     apply wp_seq; simp only [seqPost]
     apply wp_seq; simp only [seqPost]
     apply wp_seq; simp only [seqPost]
@@ -616,17 +587,17 @@ theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : m
       apply wp_seq; simp only [seqPost]
       apply wp_skip
       apply wp_set_eval
-      simp only [Exec.evalExpr, temps_gso _ _ (show PI.t ≠ PI.tmp by decide), ht', typeof, mul_ul_i, c10,
+      simp only [Exec.evalExpr, temps_gso _ _ (show PI.t ≠ tmp by rcases htmp with rfl | rfl <;> decide), ht', typeof, mul_ul_i, c10,
         lrI_mul, Post.after, E0_append]
       apply wp_seq; simp only [seqPost]
       apply wp_skip
       apply wp_set_eval
       simp only [Exec.evalExpr, temps_gso _ _ (show PI.len ≠ PI.t by decide),
-        temps_gso _ _ (show PI.len ≠ PI.tmp by decide), hl', typeof, Exec.add_ii, ir_add, Post.after,
+        temps_gso _ _ (show PI.len ≠ tmp by rcases htmp with rfl | rfl <;> decide), hl', typeof, Exec.add_ii, ir_add, Post.after,
         E0_append]
       refine ⟨L - (j + 1), by omega, rfl, rfl, rfl, j + 1, by omega, by omega, rfl, ?_, ?_, ?_⟩
       · rw [temps_gss]; congr 3
-      · rw [temps_gso _ _ (by decide), temps_gss]; congr 3
+      · rw [temps_gso _ _ (by rcases htmp with rfl | rfl <;> decide), temps_gss]; congr 3
       · intro k h1 h2 h3
         rw [temps_gso _ _ h1, temps_gso _ _ h2, temps_gso _ _ h3]
         exact ho k h1 h2 h3
@@ -644,7 +615,7 @@ theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : m
         apply wp_break
         simp only [Post.after, E0_append]
         refine hQ _ ?_ ?_
-        · rw [temps_gso _ _ (by decide), hl', hjL']
+        · rw [temps_gso _ _ (by rcases htmp with rfl | rfl <;> decide), hl', hjL']
         · intro k h1 h2 h3
           rw [temps_gso _ _ h3]
           exact ho k h1 h2 h3
@@ -656,7 +627,7 @@ theorem wp_putCount {ge : genv} {f : function} {Q : Post} {le : temp_env} {m : m
         apply wp_break
         simp only [Post.after, E0_append]
         refine hQ _ ?_ ?_
-        · rw [temps_gso _ _ (by decide), hl', hjL']
+        · rw [temps_gso _ _ (by rcases htmp with rfl | rfl <;> decide), hl', hjL']
         · intro k h1 h2 h3
           rw [temps_gso _ _ h3]
           exact ho k h1 h2 h3
@@ -913,7 +884,7 @@ theorem wp_core {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function}
   have hBl : B.length ≤ 32745 := by
     simp only [B, List.length_append, sgn]; split <;> simp <;> omega
   apply wp_seq
-  refine wp_putCount N hN (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hw2])
+  refine wp_putCountT (Or.inl rfl) N hN (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hw2])
     (by rw [temps_gso _ _ (by decide), temps_gss]) (by rw [temps_gss]; rfl) fun le3 hl3 ho3 => ?_
   simp only [seqPost, after_after, after_E0, append_E0]
   have hpos3 : PTree.get PI.pos le3 = some (.Vint (ir B.length)) := by
@@ -1116,125 +1087,5 @@ theorem flatMap_take_succ {xs : List Int} {k : Nat} (hk : k < xs.length) :
   rw [List.take_succ_eq_append_getElem hk, List.flatMap_append, List.getElem!_eq_getElem?_getD,
     List.getElem?_eq_getElem hk]
   simp
-
-/-- `nv_put_ints` meets `putIntsSpecB`, in a program where its Clight is
-`putIntsBody` over the shim's identifiers. -/
-theorem put_ints_satisfies {ge : genv} {sw ob : ident} (E : OutEnv ge sw ob) {f : function}
-    (hbody : f.fn_body = putIntsBody sw ob)
-    (hparams : f.fn_params = [(PI.pos, tint), (PI.a, tptr tint), (PI.n, tlong)])
-    (hvars : f.fn_vars = []) (hret : f.fn_return = tint)
-    (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [PI.pos, PI.a, PI.n] (var_names f.fn_temps))
-    (hne : f ≠ Source.dense.fn.nextelement) (hrec : Unrecorded f) (P : List Nat) (b : block) (ofs : ptrofs)
-    (xs : List Int) :
-    Satisfies Statement.xi ge (.Internal f) (putIntsSpecB ob P b ofs xs) := by
-  refine satisfies_internal (Entry := fun _ m₀ e le m => e = empty_env ∧
-    le = PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
-      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps))) ∧ m = m₀) ?_ ?_
-    (fun h => absurd h hne) (record := fun R mem eq => absurd eq (hrec R mem))
-  · rintro args m ⟨rfl, -⟩
-    refine ⟨empty_env, _, m, ⟨?_, ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl⟩
-    · rw [hvars]; exact .nil _
-    · rw [hparams]
-      exact .cons _ (fun h => by simp at h; rcases h with h | h <;> exact absurd h (by decide))
-        (.cons _ (fun h => by simp at h; exact absurd h (by decide)) (.cons _ (fun h => by cases h) (.nil _)))
-    · rw [hparams]; exact hdis
-    · rw [hvars]; exact .nil _ _
-    · rw [hparams]; rfl
-  · rintro args m₀ ⟨rfl, hP, hxs, -, hxb, harr⟩
-    rw [triple_iff_wp]
-    rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [hbody, putIntsBody]
-    let L := xs.length
-    have hn : PTree.get PI.n (PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
-      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps)))) =
-        some (.Vlong (lr xs.length)) := temps_gss _ _ _
-    generalize hle : PTree.set PI.n (.Vlong (lr xs.length)) (PTree.set PI.a (.Vptr b ofs)
-      (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps))) = le0 at hn ⊢
-    have ha0 : PTree.get PI.a le0 = some (.Vptr b ofs) := by
-      rw [← hle, temps_gso _ _ (by decide), temps_gss]
-    have hpos0 : PTree.get PI.pos le0 = some (.Vint (ir P.length)) := by
-      rw [← hle, temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
-    -- `j = 0;` and the loop
-    apply wp_seq; simp only [seqPost]
-    apply wp_seq; simp only [seqPost]
-    apply wp_seq; simp only [seqPost]
-    apply wp_skip
-    apply wp_set_eval
-    simp only [Exec.evalExpr, typeof, cast_i_l, cast_int_long_ir (show InInt 0 by unfold InInt; omega),
-      after_E0]
-    let I := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
-      m' = m ∧ ∃ k, k ≤ L ∧ r = L - k ∧ PTree.get PI.j le' = some (.Vlong (lr k)) ∧
-        PTree.get PI.n le' = some (.Vlong (lr L)) ∧ PTree.get PI.a le' = some (.Vptr b ofs) ∧
-        ∃ Pk : List Nat, Pk.length ≤ putMax ∧ PTree.get PI.pos le' = some (.Vint (ir Pk.length)) ∧
-          Appends ob t P ((xs.take k).flatMap lineD) Pk
-    let J := fun (r : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
-      m' = m ∧ ∃ k, k < L ∧ r = L - k ∧ PTree.get PI.j le' = some (.Vlong (lr k)) ∧
-        PTree.get PI.n le' = some (.Vlong (lr L)) ∧ PTree.get PI.a le' = some (.Vptr b ofs) ∧
-        ∃ Pk : List Nat, Pk.length ≤ putMax ∧ PTree.get PI.pos le' = some (.Vint (ir Pk.length)) ∧
-          Appends ob t P ((xs.take (k + 1)).flatMap lineD) Pk
-    refine wp_loop (I := I) (J := J) (n := L) ?_ ?_
-      ⟨rfl, rfl, 0, Nat.zero_le _, rfl, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn,
-        by rw [temps_gso _ _ (by decide)]; exact ha0, P, hP,
-        by rw [temps_gso _ _ (by decide)]; exact hpos0, by rw [List.take_zero, List.flatMap_nil]; exact Appends.nil ob P⟩
-    · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hj, hn', ha', Pk, hPk, hpos', hA⟩
-      unfold putIntsStep
-      apply wp_seq; simp only [seqPost]
-      apply wp_seq; simp only [seqPost]
-      apply wp_skip
-      apply wp_if_eval
-      simp only [Exec.evalExpr, hj, hn', typeof, lt_ll',
-        lt_lr (a := (k : Int)) (b := (L : Int)) (by omega) (by omega) (by omega) (by omega),
-        Exec.bool_of_bool]
-      by_cases hkL : k < L
-      · simp only [show (k : Int) < L by omega, decide_true, ↓reduceIte]
-        apply wp_skip
-        simp only [after_E0]
-        apply wp_seq; simp only [seqPost]
-        apply wp_seq; simp only [seqPost]
-        apply wp_skip
-        apply wp_set_eval
-        have hxk := hxb xs[k]! (by
-          rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hkL]; exact List.getElem_mem _)
-        rw [eval_xk harr hxs ha' hkL hj (by unfold InInt; omega)]
-        simp only [after_E0, after_after, append_E0]
-        refine wp_core E Pk xs[k]! hPk (by omega) (by omega) (by rw [temps_gso _ _ (by decide)]; exact hpos')
-          (temps_gss _ _ _) fun t2 le2 P' hP' hA2 hnext ho2 => ?_
-        apply wp_seq; simp only [seqPost]
-        apply wp_skip
-        apply wp_set_eval
-        simp only [hnext, after_after, Post.after, append_E0, E0_append]
-        refine ⟨rfl, rfl, k, hkL, rfl, ?_, ?_, ?_, P', hP', temps_gss _ _ _, ?_⟩
-        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
-            (by decide), temps_gso _ _ (by decide), hj]
-        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
-            (by decide), temps_gso _ _ (by decide), hn']
-        · rw [temps_gso _ _ (by decide), ho2 _ (by decide) (by decide) (by decide) (by decide) (by decide)
-            (by decide), temps_gso _ _ (by decide), ha']
-        · rw [flatMap_take_succ hkL]
-          exact hA.append hA2
-      · have hkL' : k = L := by omega
-        simp only [show ¬ (k : Int) < L by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
-        apply wp_break
-        simp only [Post.after, append_E0]
-        apply wp_seq; simp only [seqPost]
-        apply wp_skip
-        apply wp_return_some_eval
-        simp only [Exec.evalExpr, hpos', typeof, hret, cast_ii', after_after, after_E0]
-        show match Mem.free_list _ [] with | some m' => _ | none => False
-        simp only [Mem.free_list, Post.after, append_E0]
-        refine ⟨rfl, Pk, hPk, rfl, ?_⟩
-        rw [hkL', List.take_of_length_le (Nat.le_refl _)] at hA
-        exact hA
-    · rintro r t e' le' m' ⟨rfl, rfl, k, hk, rfl, hj, hn', ha', Pk, hPk, hpos', hA⟩
-      apply wp_seq; simp only [seqPost]
-      apply wp_skip
-      apply wp_set_eval
-      simp only [Exec.evalExpr, hj, typeof, add_l_i, cast_int_long_ir (show InInt 1 by unfold InInt; omega),
-        lrI_add, Post.after, E0_append, append_E0]
-      refine ⟨L - (k + 1), by omega, rfl, rfl, k + 1, hk, rfl, ?_, ?_, ?_, Pk, hPk, ?_, hA⟩
-      · rw [temps_gss]; push_cast; rfl
-      · rw [temps_gso _ _ (by decide), hn']
-      · rw [temps_gso _ _ (by decide), ha']
-      · rw [temps_gso _ _ (by decide), hpos']
 
 end NautyVerified.Proofs.IO

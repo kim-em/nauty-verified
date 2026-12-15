@@ -28,20 +28,20 @@ def work4Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 17
 def vmark2 : Common.Values.block := PArith.BinPos.Pos.of_nat 214
 def vmark2Sz : Common.Values.block := PArith.BinPos.Pos.of_nat 1
 def vmark2Val : Common.Values.block := PArith.BinPos.Pos.of_nat 40
-def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 354
+def preparemarks2 : Common.Values.block := PArith.BinPos.Pos.of_nat 356
 def bit : Common.Values.block := PArith.BinPos.Pos.of_nat 151
 def distvals : Common.Values.block := PArith.BinPos.Pos.of_nat 70
 def sortints : Common.Values.block := PArith.BinPos.Pos.of_nat 55
 def sortindirect : Common.Values.block := PArith.BinPos.Pos.of_nat 112
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 268
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 269
 def nvSgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 181
 def pure : Common.Values.block := PArith.BinPos.Pos.of_nat 92
 /-- `nv_sg_e0`, the one-int `e` passed when the graph has no edges. -/
 def nvSgE0 : Common.Values.block := PArith.BinPos.Pos.of_nat 44
 /-- `nv_bcsg_arg`, the argument struct of `bestcell_sg_core`. -/
-def nvBcsgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 230
+def nvBcsgArg : Common.Values.block := PArith.BinPos.Pos.of_nat 231
 /-- `bestcell_sg_core`. -/
-def bcsgCore : Common.Values.block := PArith.BinPos.Pos.of_nat 304
+def bcsgCore : Common.Values.block := PArith.BinPos.Pos.of_nat 305
 end Block
 
 kernel_rfl find_work2 :

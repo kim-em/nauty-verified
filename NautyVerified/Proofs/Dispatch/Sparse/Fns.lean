@@ -60,7 +60,7 @@ kernel_rfl type_refineS : type_of_fundef (.Internal sparse.fn.refine_sg) = refin
 
 kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 78) =
   some (.Internal sparse.fn.cheapautom_sg)
-kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 231) =
+kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 232) =
   some (.Internal sparse.fn.nausparse_check)
 kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 136) =
   some (.Internal sparse.fn.nausparse_freedyn)

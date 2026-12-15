@@ -8,6 +8,7 @@ import NautyVerified.Proofs.BestcellCore.Spec
 import NautyVerified.Proofs.IsautomCore.Spec
 import NautyVerified.Proofs.RefineCore.Spec
 import NautyVerified.Proofs.PermsetCore.Spec
+import NautyVerified.Proofs.PutCore.Spec
 
 /-!
 # C functions whose calls are recorded whole
@@ -28,7 +29,8 @@ contents of memory) as the certificate, nausparse.c's `refine_sg_pure`, with
 `RefineTrivial.Cert`, naugraph.c's `bestcell_core`, with `BestcellCore.Cert`,
 nausparse.c's `bestcell_sg_core`, with `Sparse.BestcellSgCore.Cert`, naugraph.c's
 `isautom_core`, with `IsautomCore.Cert`, naugraph.c's `refine_core`, with
-`RefineCore.Cert`, and naugraph.c's `permset_core`, with `PermsetCore.Cert`. For every other function the obligation is discharged by
+`RefineCore.Cert`, naugraph.c's `permset_core`, with `PermsetCore.Cert`, and nv_io.c's `nv_put_core` in the dense
+and in the sparse link (their locals are numbered differently), with `PutCore.Cert`. For every other function the obligation is discharged by
 default, from its parameter names.
 -/
 
@@ -45,7 +47,7 @@ structure RecordedFunction where
 
 /-- The recorded functions, besides `nextelement`: `refine_cells`, `refine_sg_pure`,
 `refine_trivial`, `bestcell_core`, `bestcell_sg_core`, `isautom_core`, `refine_core` and
-`permset_core`. -/
+`permset_core` and the two `nv_put_core`s. -/
 def recordedFunctions : List RecordedFunction :=
   [{ fn := Source.dense.fn.refine_cells
      cert := fun ge args m v m' =>
@@ -70,7 +72,13 @@ def recordedFunctions : List RecordedFunction :=
        RefineCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
    { fn := Source.dense.fn.permset_core
      cert := fun ge args m v m' =>
-       PermsetCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
+       PermsetCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
+   { fn := Source.dense.fn.nv_put_core
+     cert := fun ge args m v m' =>
+       PutCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' },
+   { fn := Source.sparse.fn.nv_put_core
+     cert := fun ge args m v m' =>
+       PutCore.Cert (CompCert4Lean.Common.Globalenvs.Genv.to_senv ge.genv_genv) args m v m' }]
 
 /-- Not a recorded function. -/
 def Unrecorded (f : function) : Prop := ∀ R ∈ recordedFunctions, R.fn ≠ f

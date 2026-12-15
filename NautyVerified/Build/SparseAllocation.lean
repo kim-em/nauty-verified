@@ -58,6 +58,7 @@ import NautyVerified.Build.SparseAllocation.Newschreier
 import NautyVerified.Build.SparseAllocation.Nextelement
 import NautyVerified.Build.SparseAllocation.NvFlush
 import NautyVerified.Build.SparseAllocation.NvPut
+import NautyVerified.Build.SparseAllocation.NvPutCore
 import NautyVerified.Build.SparseAllocation.NvPutInts
 import NautyVerified.Build.SparseAllocation.NvRead
 import NautyVerified.Build.SparseAllocation.NvReadInts

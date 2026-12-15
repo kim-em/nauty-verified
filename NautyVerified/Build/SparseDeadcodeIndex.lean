@@ -59,6 +59,7 @@ import NautyVerified.Build.SparseDeadcode.Newgroup
 import NautyVerified.Build.SparseDeadcode.Nextelement
 import NautyVerified.Build.SparseDeadcode.NvFlush
 import NautyVerified.Build.SparseDeadcode.NvPut
+import NautyVerified.Build.SparseDeadcode.NvPutCore
 import NautyVerified.Build.SparseDeadcode.NvPutInts
 import NautyVerified.Build.SparseDeadcode.NvRead
 import NautyVerified.Build.SparseDeadcode.NvReadInts

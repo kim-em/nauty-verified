@@ -1,0 +1,8 @@
+import NautyVerified.Build.SparseAllocationCertificate
+import NautyVerified.Build.Snapshot.Sparse.NvPutCore
+
+namespace NautyVerified.Build.SparseAllocations
+
+certify_sparse_allocation nv_put_core
+
+end NautyVerified.Build.SparseAllocations
