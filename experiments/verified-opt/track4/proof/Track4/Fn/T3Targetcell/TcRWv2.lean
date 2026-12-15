@@ -378,6 +378,275 @@ theorem wvout_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Ma
       ha.kbCongr rfl rfl rfl rfl,
       ⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩⟩))
 
+set_option maxHeartbeats 1000000 in
+theorem wvin_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int) (r i : Nat)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWs P nnt st e v2 v1 c2 r i d)
+    (hp : WvPairs P st s.ws (e + 1 - st)) (hen : e < P.n) (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hrn : r < P.n) (hi : i < e + 1 - st) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (adj P.par r (P.lab (st + i)).toNat = false ∧ q.pc = rA rWvd ∧
+          At t P s fr q.data ∧ MapWv4 P nnt st e v2 v1 c2 q.data) ∨
+        (adj P.par r (P.lab (st + i)).toNat = true ∧ i + 1 < e + 1 - st ∧ q.pc = rA rWvin ∧
+          At t P s fr q.data ∧ MapWs P nnt st e v2 v1 c2 r (i + 1) q.data) ∨
+        (adj P.par r (P.lab (st + i)).toNat = true ∧ i + 1 = e + 1 - st ∧ q.pc = rA rWvn ∧
+          At t P s fr q.data ∧ MapWv4 P nnt st e v2 v1 c2 q.data))
+      ⟨d, rA rWvin⟩ := by
+  have hnl := hF.nlt
+  have hMl := hF.Mlt
+  have hbS := hF.bS
+  have hb1 : P.pS.toNat + 16 * (i + 1) < 2 ^ 64 := by omega
+  have hb2 : P.pS.toNat + 16 * (e + 1 - st) < 2 ^ 64 := by omega
+  have hMn : P.M * P.n < 2 ^ 55 := by
+    calc P.M * P.n < 33554432 * 1073741824 := Nat.mul_lt_mul'' hMl hnl
+      _ = 2 ^ 55 := by decide
+  have hrow : P.M * r + P.M ≤ P.M * P.n := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hrn
+  have hrM : r * P.M < 2 ^ 60 := by
+    have := Nat.mul_le_mul_left P.M (Nat.le_of_lt hrn); rw [Nat.mul_comm]; omega
+  have hst := hF.lab (st + i) (by omega)
+  have hlt : (P.lab (st + i)).toNat < P.n := (Int.toNat_lt hst.1).mpr hst.2
+  have hlw : (P.lab (st + i)).toNat / 64 < P.M := by
+    have := hF.nM; omega
+  have hp0 := (hp i hi).1
+  have hp1 := (hp i hi).2
+  obtain ⟨F0, h0⟩ := ws_load ha.mem (i := 2 * i) (by omega)
+  obtain ⟨F1, h1'⟩ := ws_load ha.mem (i := 2 * i + 1) (by omega)
+  obtain ⟨F2, hg⟩ := g_load ha.mem (i := P.M * r + (P.lab (st + i)).toNat / 64) (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h0 ?_
+    tsimp; rw [hm.rsi, cellAddr, show 8 * (2 * i) = 16 * i by omega]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1' ?_
+    tsimp
+    rw [hm.rsi, cellAddr, show 8 * (2 * i + 1) = 16 * i + 8 by omega, ← rb_add, BitVec.add_assoc]
+    rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt, hp0, hp1]
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg ?_
+    tsimp
+    rw [hm.rax]
+    exact (rb_gw _ _ _ _ hrM (by omega)).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt]
+  sym =>
+  kstep 1
+  tactic =>
+  have hz : (!(P.gw (P.M * r + (P.lab (st + i)).toNat / 64) &&&
+      bit (P.lab (st + i)).toNat == BitVec.zero 64)) = adj P.par r (P.lab (st + i)).toNat := rfl
+  have hB : (P.gw (P.M * r + (P.lab (st + i)).toNat / 64) &&&
+      bit (P.lab (st + i)).toNat == BitVec.zero 64) = !adj P.par r (P.lab (st + i)).toNat := by
+    rw [← hz, Bool.not_not]
+  by_cases h : adj P.par r (P.lab (st + i)).toNat = false
+  · simp only [hB, h, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inl ⟨trivial, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩⟩)
+  have h' : adj P.par r (P.lab (st + i)).toNat = true := by
+    simpa only [Bool.not_eq_false] using h
+  simp only [hB, h', Bool.not_true, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vs _ vc sf
+  have hvs : vs = P.pS + BitVec.ofNat 64 (16 * (i + 1)) := by
+    simp (config := {zetaDelta := true}) only [vs, hm.rsi, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv]
+    first
+      | (rw [BitVec.add_comm, BitVec.add_assoc, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
+          rb_add, show 16 * i + 16 = 16 * (i + 1) by omega])
+      | (rw [BitVec.add_assoc, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
+          rb_add, show 16 * i + 16 = 16 * (i + 1) by omega])
+  have hcf : sf.cf = decide (i + 1 < e + 1 - st) := by
+    simp (config := {zetaDelta := true}) only [sf, vc, hvs, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv, hm.m.r14, jb_cond]
+    exact decide_eq_decide.mpr ((rb_ptr_lt _ _ _ hb1 hb2).trans (by omega))
+  clear_value sf vc vs
+  subst hvs
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hc : i + 1 < e + 1 - st
+  · simp only [hcf, decide_eq_true hc, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inr (Or.inl ⟨trivial, by first | trivial | exact hc, rfl,
+      ha.kbCongr rfl rfl rfl rfl, ⟨⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩, hm.rax, rfl⟩⟩))
+  · simp only [hcf, decide_eq_false hc, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ (Or.inr (Or.inr ⟨trivial, by omega, rfl,
+      ha.kbCongr rfl rfl rfl rfl,
+      ⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩⟩))
+
+/-- A do-while early-exit scan over `i = 1 .. K - 1` (generic: `iter` is one pass). -/
+theorem scan_loop (K : Nat) (f : Nat → Bool) (b : Bool) (pcL pcD pcN : Int64)
+    (Inv : Nat → MachineData → Prop) (Post : MachineData → Prop)
+    (iter : ∀ i d, Inv i d → 1 ≤ i → i < K →
+      Eventually (step1 t3tcRProg.toExecutable)
+        (fun q => (f i ≠ b ∧ q.pc = pcD ∧ Post q.data) ∨
+          (f i = b ∧ i + 1 < K ∧ q.pc = pcL ∧ Inv (i + 1) q.data) ∨
+          (f i = b ∧ i + 1 = K ∧ q.pc = pcN ∧ Post q.data)) ⟨d, pcL⟩) :
+    ∀ (k i : Nat) (d : MachineData), Inv i d → 1 ≤ i → i < K → K - i ≤ k →
+      (∀ j, 1 ≤ j → j < i → f j = b) →
+      Eventually (step1 t3tcRProg.toExecutable)
+        (fun q => ((q.pc = pcD ∧ ∃ j, 1 ≤ j ∧ j < K ∧ f j ≠ b) ∨
+          (q.pc = pcN ∧ ∀ j, 1 ≤ j → j < K → f j = b)) ∧ Post q.data) ⟨d, pcL⟩ := by
+  intro k
+  induction k with
+  | zero => intro i d _ h1 h2 h3; omega
+  | succ k ih =>
+    intro i d hI h1 h2 h3 hb
+    refine eventually_trans _ _ _ _ (iter i d hI h1 h2) ?_
+    rintro ⟨qd, qpc⟩ (⟨hf, hpc, hP⟩ | ⟨hf, hc, hpc, hI'⟩ | ⟨hf, hc, hpc, hP⟩)
+    · exact .done _ ⟨Or.inl ⟨hpc, i, h1, h2, hf⟩, hP⟩
+    · simp only at hpc
+      subst hpc
+      refine ih (i + 1) qd hI' (by omega) hc (by omega) ?_
+      intro j hj1 hj2
+      rcases Nat.lt_or_ge j i with h | h
+      · exact hb j hj1 h
+      · rw [show j = i by omega]; exact hf
+    · refine .done _ ⟨Or.inr ⟨hpc, ?_⟩, hP⟩
+      intro j hj1 hj2
+      rcases Nat.lt_or_ge j i with h | h
+      · exact hb j hj1 h
+      · rw [show j = i by omega]; exact hf
+
+/-- Some cell vertex's `adj` differs from `lab[st]`'s. -/
+def WvD (P : TP) (st e r : Nat) : Prop :=
+  ∃ i, st ≤ i ∧ i ≤ e ∧ adj P.par r (P.lab i).toNat ≠ adj P.par r (P.lab st).toNat
+
+theorem wvD_of (P : TP) (st e r : Nat) (b : Bool) (hb : adj P.par r (P.lab st).toNat = b)
+    (h : ∃ j, 1 ≤ j ∧ j < e + 1 - st ∧ adj P.par r (P.lab (st + j)).toNat ≠ b) : WvD P st e r := by
+  obtain ⟨j, h1, h2, h3⟩ := h
+  exact ⟨st + j, by omega, by omega, hb ▸ h3⟩
+
+theorem not_wvD_of (P : TP) (st e r : Nat) (b : Bool) (hb : adj P.par r (P.lab st).toNat = b)
+    (h : ∀ j, 1 ≤ j → j < e + 1 - st → adj P.par r (P.lab (st + j)).toNat = b) : ¬ WvD P st e r := by
+  rintro ⟨i, h1, h2, h3⟩
+  rcases Nat.eq_or_lt_of_le h1 with h4 | h4
+  · subst h4; exact h3 rfl
+  · have := h (i - st) (by omega) (by omega)
+    rw [show st + (i - st) = i by omega] at this
+    exact h3 (this.trans hb.symm)
+
+theorem wv4_body (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWv4 P nnt st e v2 v1 c2 d)
+    (hp : WvPairs P st s.ws (e + 1 - st)) (hse : st < e) (hen : e < P.n)
+    (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => ((q.pc = rA rWvd ∧ WvD P st e (s.workperm (nnt + v1)).toNat) ∨
+          (q.pc = rA rWvn ∧ ¬ WvD P st e (s.workperm (nnt + v1)).toNat)) ∧
+        At t P s fr q.data ∧ MapWv4 P nnt st e v2 v1 c2 q.data)
+      ⟨d, rA rWv4⟩ := by
+  have hrn : (s.workperm (nnt + v1)).toNat < P.n := (Int.toNat_lt hw.1).mpr hw.2
+  refine eventually_trans _ _ _ _
+    (wv4_a t P s fr d nnt st e v2 v1 c2 hF ha hm hp hse hen hM hv1 hv2 hnn hw) ?_
+  rintro ⟨qd, qpc⟩ (⟨hb, hpc, hA, hM'⟩ | ⟨hb, hpc, hA, hM'⟩)
+  · simp only at hpc
+    subst hpc
+    have h := scan_loop (e + 1 - st) (fun j => adj P.par (s.workperm (nnt + v1)).toNat (P.lab (st + j)).toNat)
+      true (rA rWvin) (rA rWvd) (rA rWvn)
+      (fun i q => At t P s fr q ∧ MapWs P nnt st e v2 v1 c2 (s.workperm (nnt + v1)).toNat i q)
+      (fun q => At t P s fr q ∧ MapWv4 P nnt st e v2 v1 c2 q)
+      (fun i q hI _ hi => by
+        refine eventually_weaken _ _ _ _ ?_
+          (wvin_iter t P s fr q nnt st e v2 v1 c2 _ i hF hI.1 hI.2 hp hen hM hrn hi)
+        rintro q' (⟨h1, h2, h3, h4⟩ | ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5⟩)
+        · exact Or.inl ⟨by simp [h1], h2, h3, h4⟩
+        · exact Or.inr (Or.inl ⟨h1, h2, h3, h4, h5⟩)
+        · exact Or.inr (Or.inr ⟨h1, h2, h3, h4, h5⟩))
+      (e + 1 - st) 1 qd ⟨hA, hM'⟩ (Nat.le_refl _) (by omega) (by omega) (fun j h1 h2 => by omega)
+    refine eventually_weaken _ _ _ _ ?_ h
+    rintro q ⟨(⟨h1, h2⟩ | ⟨h1, h2⟩), h3, h4⟩
+    · exact ⟨Or.inl ⟨h1, wvD_of P st e _ true hb h2⟩, h3, h4⟩
+    · exact ⟨Or.inr ⟨h1, not_wvD_of P st e _ true hb h2⟩, h3, h4⟩
+  · simp only at hpc
+    subst hpc
+    have h := scan_loop (e + 1 - st) (fun j => adj P.par (s.workperm (nnt + v1)).toNat (P.lab (st + j)).toNat)
+      false (rA rWvout) (rA rWvd) (rA rWvn)
+      (fun i q => At t P s fr q ∧ MapWs P nnt st e v2 v1 c2 (s.workperm (nnt + v1)).toNat i q)
+      (fun q => At t P s fr q ∧ MapWv4 P nnt st e v2 v1 c2 q)
+      (fun i q hI _ hi => by
+        refine eventually_weaken _ _ _ _ ?_
+          (wvout_iter t P s fr q nnt st e v2 v1 c2 _ i hF hI.1 hI.2 hp hen hM hrn hi)
+        rintro q' (⟨h1, h2, h3, h4⟩ | ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5⟩)
+        · exact Or.inl ⟨by simp [h1], h2, h3, h4⟩
+        · exact Or.inr (Or.inl ⟨h1, h2, h3, h4, h5⟩)
+        · exact Or.inr (Or.inr ⟨h1, h2, h3, h4, h5⟩))
+      (e + 1 - st) 1 qd ⟨hA, hM'⟩ (Nat.le_refl _) (by omega) (by omega) (fun j h1 h2 => by omega)
+    refine eventually_weaken _ _ _ _ ?_ h
+    rintro q ⟨(⟨h1, h2⟩ | ⟨h1, h2⟩), h3, h4⟩
+    · exact ⟨Or.inl ⟨h1, wvD_of P st e _ false hb h2⟩, h3, h4⟩
+    · exact ⟨Or.inr ⟨h1, not_wvD_of P st e _ false hb h2⟩, h3, h4⟩
+
+set_option maxHeartbeats 1000000 in
+theorem rb_inc32 (x : Int) (h0 : 0 ≤ x) (h1 : x < 1073741824) :
+    (1#32 + BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 x))).toInt = x + 1 := by
+  have := rb_add32 x 1 h0 h1 (Nat.le_refl _)
+  rw [show BitVec.setWidth 32 (BitVec.ofNat 64 1) = 1#32 by decide] at this
+  omega
+
+set_option maxHeartbeats 1000000 in
+theorem wvd_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWv4 P nnt st e v2 v1 c2 d)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA rWvn ∧ At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + 1) } fr q.data ∧
+        MapWv4 P nnt st e v2 v1 (c2 + 1) q.data)
+      ⟨d, rA rWvd⟩ := by
+  have hnl := hF.nlt
+  have hb : v1 < P.n + 2 := by omega
+  have hbk2 : s.bucket v1 < 1073741824 := by
+    have : ((v2 : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr (by omega)
+    omega
+  obtain ⟨F, h1⟩ := bucket_load ha.mem hb
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+  sym =>
+  kstep 0
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+  tsimp
+  rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), ← cellAddr, rb_inc32 _ hbk.1 hbk2]
+  have hm1 := bucket_store ha.mem hb (s.bucket v1 + 1)
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i vdx _
+  have hvdx : vdx = BitVec.ofInt 64 (c2 + 1) := by
+    simp (config := {zetaDelta := true}) only [vdx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      hm.rdx, BitVec.ofInt_add]
+    first | rfl | bv_omega
+  clear_value vdx; subst hvdx
+  exact .done _ ⟨rfl, ⟨ha.rsp, ha.df, ha.rom, hm1, ha.fix⟩,
+    ⟨hm.rcx, rfl, hm.r12, hm.r11, hm.rbp, hm.r13, hm.r14, hm.rbx, hm.r15⟩⟩
+
 end
 
 end Track3.Targetcell
