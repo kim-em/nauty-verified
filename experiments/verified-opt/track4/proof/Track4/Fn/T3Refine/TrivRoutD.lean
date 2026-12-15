@@ -101,4 +101,60 @@ theorem jmp_ro_cell : @oA L74 43 + -4677 = dA3 kTCell := by
   letI := chunk054_layout; letI := chunk074_layout
   decide +kernel
 
+/-! ## The run in the dense program -/
+
+/-- **The exits of `t3_rout` in the dense program.** At each one the memory's array is the
+model's (`TvC`/`TvB` at the model's array), so the deferred store of `lab[c1]` is committed:
+* `.Lt_part` (`dA3 141`): a row vertex was found at `c1`, `++c1 ≤ c2`; the model's state is
+  `(lab1, c1n, c2n)` with `split`'s fuel `j < K` left;
+* `.Lt_parted` (`dA3 155`): `split` finished with `res` (`c1 = c2 + 1`);
+* `.Lt_cell` (`dA3 kTCell`): no vertex of the cell `[cell1, cell2]` is in the row (`res`'s
+  `c1 = cell1`), with `prev = cell1` (`r11`) and `cell1 = next` (`r8`). -/
+def RoutXD (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
+    (next : Int) (K : Nat) (res : (Nat → Int) × Int × Int) (q : MachineState) : Prop :=
+  (q.pc = dA3 141 ∧ ∃ (lab1 : Nat → Int) (c1n : Nat) (c2n : Int) (j : Nat), j < K ∧
+      split P.par v j lab1 c1n c2n = some res ∧
+      TvC t P v { s0 with lab := lab1 } fr cell1 cell2 next q.data ∧
+      q.data.regs.rsi.toBitVec = BitVec.ofNat 64 c1n ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2n ∧
+      cell1 ≤ c1n ∧ (c1n : Int) ≤ c2n ∧ c2n ≤ cell2 ∧ TvLabOk P lab1) ∨
+  (q.pc = dA3 155 ∧
+      TvC t P v { s0 with lab := res.1 } fr cell1 cell2 next q.data ∧
+      q.data.regs.rsi.toBitVec = BitVec.ofInt 64 res.2.1 ∧
+      q.data.regs.rdx.toBitVec = BitVec.ofInt 64 res.2.2 ∧
+      res.2.1 = res.2.2 + 1 ∧ (cell1 : Int) ≤ res.2.1 ∧ res.2.2 ≤ cell2 ∧ TvLabOk P res.1) ∨
+  (q.pc = dA3 kTCell ∧ res.2.1 = cell1 ∧ res.2.2 = (cell1 : Int) - 1 ∧
+      TvB t P v { s0 with lab := res.1 } fr q.data ∧
+      q.data.regs.r8.toBitVec = BitVec.ofInt 64 next ∧
+      q.data.regs.r11.toBitVec = BitVec.ofNat 64 cell1 ∧ TvLabOk P res.1)
+
+/-- **`rout_store_committed`: `t3_rout`'s run commits the deferred `lab[c1]` store.**
+From `.Lt_out`'s `jmp t3_rout` (`tRout`) with the model's array `lab` in memory, `rcx = lab[c1]`
+not in the row, `c1 ≤ c2` inside the cell, and `split`'s run from `(lab, c1, c2)` ending in
+`res`: every exit (`RoutXD`) has the model's array in memory, `lab[c1]` included (1). Inside
+the run (2), `lab[c1]` is held in `rcx` and every array load is at `c2` or `c2 - 1 > c1`
+(`rout_step_pending`). -/
+theorem rout_store_committed (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (K k : Nat) (res : (Nat → Int) × Int × Int)
+    (lab : Nat → Int) (c1 c2 : Nat) (d : MachineData) (hF : Fx P) (hv : v < P.n)
+    (hmem : TvC t P v { s0 with lab := lab } fr cell1 cell2 next d)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
+    (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 (lab c1).toNat)
+    (hout : adj P.par v (lab c1).toNat = false) (hlab : TvLabOk P lab)
+    (h1 : cell1 ≤ c1) (h2 : c1 ≤ c2) (h3 : c2 ≤ cell2) (hcell : cell2 < P.n)
+    (hk : k ≤ K) (hsp : split P.par v k lab c1 c2 = some res) :
+    Eventually (step1 denseProg.toExecutable) (RoutXD t P v s0 fr cell1 cell2 next K res)
+      ⟨d, tRout⟩ := by
+  rw [jmp_rout]
+  refine eventually_weaken _ _ _ _ ?_ (lift74 (@ro_run L74 t P v s0 fr cell1 cell2 next K k res
+    lab c1 c2 d hF hv ⟨hmem, held_refl lab c1, hrsi, hrdx, hrcx, hlab, h1, h2, h3, hcell, hout⟩
+    hk hsp))
+  rintro q (⟨hpc, hx⟩ | ⟨hpc, hx⟩ | ⟨hpc, hx⟩)
+  · exact Or.inl ⟨hpc.trans jmp_ro_part, hx⟩
+  · refine Or.inr (Or.inl ⟨?_, hx⟩)
+    rcases hpc with h | h
+    · exact h.trans jmp_ro_parted1
+    · exact h.trans jmp_ro_parted2
+  · exact Or.inr (Or.inr ⟨hpc.trans jmp_ro_cell, hx⟩)
+
 end Track3.Refine
