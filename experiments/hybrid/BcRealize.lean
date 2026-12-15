@@ -114,10 +114,10 @@ private theorem u8_natByte (v : Nat) : u8 (RefineCells.natByte v) = UInt8.ofNat 
 /-! ## The model -/
 
 private theorem onBytes_some {level m n : _root_.Int} {ins : List (List Nat)} {res : _root_.Int}
-    {outs : List (List Nat)} (h : BestcellCore.onBytes level m n ins = some (res, outs)) :
+    {outs : List (List Nat)} (h : BestcellCore.onBytesZ level m n ins = some (res, outs)) :
     ∃ (P : BestcellCore.Par) (st' : BestcellCore.St), P.n = n.toNat ∧ P.m = m.toNat ∧ BestcellCore.Dom P ∧
       outs = BestcellCore.encode P st' ins ∧ ins.length = 6 := by
-  unfold BestcellCore.onBytes at h
+  unfold BestcellCore.onBytesZ at h
   split at h
   · rename_i P st hd
     obtain ⟨⟨r, st'⟩, hr, e⟩ := Option.map_eq_some_iff.mp h
@@ -299,7 +299,7 @@ theorem bc_realize {exe : Executable} (native : BcAsm.BcNative exe) (place : blo
   obtain rfl := view_int h8
   obtain rfl := view_int h9
   clear h7 h8 h9 f0 f1 f2 f3 f4 f5 f6 f7
-  obtain ⟨res', outsN, run, rfl, rfl⟩ : ∃ res' outsN, BestcellCore.onBytes _ _ _ _ = some (res', outsN) ∧
+  obtain ⟨res', outsN, run, rfl, rfl⟩ : ∃ res' outsN, BestcellCore.onBytesZ _ _ _ _ = some (res', outsN) ∧
       v = .Vlong (lr res') ∧ outs = outsN.map (·.map RefineCells.natByte) := by
     obtain ⟨⟨res', outsN⟩, h, e⟩ := Option.map_eq_some_iff.mp ran
     simp only [Prod.mk.injEq] at e

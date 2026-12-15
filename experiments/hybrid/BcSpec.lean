@@ -8,7 +8,8 @@ import BcStep
 instruction 0, with the model state `st` laid out by `Ctx.Img` and the struct and read-only
 inputs described by `Ctx.Ok`, the routine returns to the pushed address with the model's
 result in `rax`, the callee-saved registers, `rsp + 8` and DF, and memory holding the state
-that `BestcellCore.run` computes.
+that `BestcellCore.run` computes from `st` with `workperm[0..n)` and `bucket[0..n)` zeroed
+(`zeroWB`, the prelude).
 -/
 
 namespace NautyVerified.Hybrid.BcAsm
@@ -31,7 +32,7 @@ def CtxSpec [Kraken.WellFormedLayout bc] : Prop :=
     E.s0.regs.rdi.toBitVec = E.A →
     Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int) →
     E.Img st E.s0.dmem →
-    run E.P st = some (r, st') →
+    run E.P (zeroWB E.P.n st) = some (r, st') →
     Eventually (step1 bc.toExecutable) (Final E ra r st') ⟨E.s0, bc.toExecutable.addrOf 0⟩
 
 end NautyVerified.Hybrid.BcAsm

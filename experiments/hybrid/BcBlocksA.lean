@@ -51,7 +51,7 @@ theorem beq0_64 (t : Nat) (ht : t < 2 ^ 64) : (BitVec.ofNat 64 t == 0#64) = deci
 variable [Kraken.WellFormedLayout bc]
 
 set_option maxRecDepth 20000 in
-/-- Instructions 1-15: park the callee-saved registers and the struct pointer, load `ptn`,
+/-- Instructions 27-41: park the callee-saved registers and the struct pointer, load `ptn`,
     `workperm`, `level`, `n`; `i = nnt = 0`; `0 < n`. -/
 theorem blk_entry (s : MachineData) (A pt wp : BitVec 64) (lv : BitVec 32) (n : Nat)
     (hn : n < 2 ^ 31) (hn0 : 0 < n) (hA : s.regs.rdi.toBitVec = A)
@@ -59,7 +59,7 @@ theorem blk_entry (s : MachineData) (A pt wp : BitVec 64) (lv : BitVec 32) (n : 
     (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (wp.toNat : Int))
     (h48 : Mem.loadInt s.dmem (A + 48#64) 4 = some (lv.toNat : Int))
     (h56 : Mem.loadInt s.dmem (A + 56#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
-    At 0 s (Post 16
+    At 27 s (Post 42
       { s.regs with
           rax := .ofBitVec 0, rcx := .ofBitVec (BitVec.ofNat 64 n), rdx := .ofBitVec (lv.setWidth 64),
           rsi := .ofBitVec pt, r9 := .ofBitVec 0, r11 := .ofBitVec wp }
@@ -88,12 +88,12 @@ theorem blk_entry (s : MachineData) (A pt wp : BitVec 64) (lv : BitVec 32) (n : 
       kfin
 
 
-/-- Instructions 17-18: `ptn[i] > level`? -/
+/-- Instructions 43-44: `ptn[i] > level`? -/
 theorem blk_scan (s : MachineData) (PT : BitVec 64) (lv x : BitVec 32) (i : Nat)
     (hrsi : s.regs.rsi.toBitVec = PT) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
     (hrdx : s.regs.rdx.toBitVec = lv.setWidth 64)
     (hld : Mem.loadInt s.dmem (PT + BitVec.ofNat 64 (4 * i)) 4 = some (x.toNat : Int)) :
-    At 16 s (Post (if lv.toInt < x.toInt then 24 else 19) s.regs s.zmms s.dmem s.df) := by
+    At 42 s (Post (if lv.toInt < x.toInt then 50 else 45) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -114,10 +114,10 @@ theorem blk_scan (s : MachineData) (PT : BitVec 64) (lv x : BitVec 32) (i : Nat)
             kfin
 
 
-/-- Instructions 20-22: `++i`; continue the scan if `i < n`. -/
+/-- Instructions 46-48: `++i`; continue the scan if `i < n`. -/
 theorem blk_snext (s : MachineData) (i n : Nat) (hi : i + 1 < 2 ^ 62) (hn : n < 2 ^ 62)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) :
-    At 19 s (Post (if i + 1 < n then 16 else 23) { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 45 s (Post (if i + 1 < n then 42 else 49) { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   have e : BitVec.ofNat 64 i + 1#64 = BitVec.ofNat 64 (i + 1) := by rw [BitVec.ofNat_add]
@@ -133,19 +133,19 @@ theorem blk_snext (s : MachineData) (i n : Nat) (hi : i + 1 < 2 ^ 62) (hn : n < 
       · simp only [h, decide_false, Int.ofNat_lt, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instruction 23: `jmp .Lscanned`. -/
-theorem blk_j23 (s : MachineData) : At 23 s (Post 32 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 49: `jmp .Lscanned`. -/
+theorem blk_j23 (s : MachineData) : At 49 s (Post 58 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic => kfin
 
-/-- Instructions 25-26: `workperm[nnt++] = i`. -/
+/-- Instructions 51-52: `workperm[nnt++] = i`. -/
 theorem blk_start (s : MachineData) (WP : BitVec 64) (i t : Nat) (ht : t + 1 < 2 ^ 64)
     (hr11 : s.regs.r11.toBitVec = WP) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 t)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (4 * t)) 4).isSome) :
-    At 24 s (Post 27 { s.regs with r9 := .ofBitVec (BitVec.ofNat 64 (t + 1)) } s.zmms
+    At 50 s (Post 53 { s.regs with r9 := .ofBitVec (BitVec.ofNat 64 (t + 1)) } s.zmms
       (Mem.storeInt s.dmem (WP + BitVec.ofNat 64 (4 * t)) 4 (BitVec.ofNat 32 i).toInt) s.df) := by
   unfold At
   have e : BitVec.ofNat 64 t + 1#64 = BitVec.ofNat 64 (t + 1) := by rw [BitVec.ofNat_add]
@@ -158,12 +158,12 @@ theorem blk_start (s : MachineData) (WP : BitVec 64) (i t : Nat) (ht : t + 1 < 2
       knorm [hr11, hr9, hrax, e, e', sw_ofNat]
       kfin
 
-/-- Instructions 28-30: `++i`; skip on while `ptn[i] > level`. -/
+/-- Instructions 54-56: `++i`; skip on while `ptn[i] > level`. -/
 theorem blk_skip (s : MachineData) (PT : BitVec 64) (lv x : BitVec 32) (i : Nat) (hi : i + 1 < 2 ^ 62)
     (hrsi : s.regs.rsi.toBitVec = PT) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
     (hrdx : s.regs.rdx.toBitVec = lv.setWidth 64)
     (hld : Mem.loadInt s.dmem (PT + BitVec.ofNat 64 (4 * (i + 1))) 4 = some (x.toNat : Int)) :
-    At 27 s (Post (if lv.toInt < x.toInt then 27 else 31) { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 53 s (Post (if lv.toInt < x.toInt then 53 else 57) { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   have e : BitVec.ofNat 64 i + 1#64 = BitVec.ofNat 64 (i + 1) := by rw [BitVec.ofNat_add]
@@ -187,17 +187,17 @@ theorem blk_skip (s : MachineData) (PT : BitVec 64) (lv x : BitVec 32) (i : Nat)
           · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
             kfin
 
-/-- Instruction 31: `jmp .Lsnext`. -/
-theorem blk_j31 (s : MachineData) : At 31 s (Post 19 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 57: `jmp .Lsnext`. -/
+theorem blk_j31 (s : MachineData) : At 57 s (Post 45 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic => kfin
 
-/-- Instructions 33-34: no nonsingleton cell if `nnt = 0`. -/
+/-- Instructions 59-60: no nonsingleton cell if `nnt = 0`. -/
 theorem blk_scanned (s : MachineData) (t : Nat) (ht : t < 2 ^ 64)
     (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 t) :
-    At 32 s (Post (if t = 0 then 35 else 37) s.regs s.zmms s.dmem s.df) := by
+    At 58 s (Post (if t = 0 then 61 else 63) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -209,8 +209,8 @@ theorem blk_scanned (s : MachineData) (t : Nat) (ht : t < 2 ^ 64)
       · simp only [h, decide_false, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
         kfin
 
-/-- Instructions 35-36: return `n`. -/
-theorem blk_retn (s : MachineData) : At 35 s (Post 436 { s.regs with rax := s.regs.rcx } s.zmms s.dmem s.df) := by
+/-- Instructions 61-62: return `n`. -/
+theorem blk_retn (s : MachineData) : At 61 s (Post 462 { s.regs with rax := s.regs.rcx } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -218,13 +218,13 @@ theorem blk_retn (s : MachineData) : At 35 s (Post 436 { s.regs with rax := s.re
       knorm []
       kfin
 
-/-- Instructions 437-443: restore the callee-saved registers and return. -/
+/-- Instructions 463-469: restore the callee-saved registers and return. -/
 theorem blk_ret (s : MachineData) (b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
     (hz0 : s.zmms.zmm0 = vx b0) (hz1 : s.zmms.zmm1 = vx b1)
     (hz2 : s.zmms.zmm2 = vx b2) (hz3 : s.zmms.zmm3 = vx b3) (hz4 : s.zmms.zmm4 = vx b4)
     (hz5 : s.zmms.zmm5 = vx b5)
     (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 436 s (fun u => u.pc = ra ∧
+    At 462 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rbx := .ofBitVec b0, rbp := .ofBitVec b1, r12 := .ofBitVec b2,

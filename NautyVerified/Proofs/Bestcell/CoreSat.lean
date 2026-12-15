@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Bestcell.CoreFoot
 import NautyVerified.Proofs.Refine.TrivFoot
+import NautyVerified.Proofs.Bestcell.ZeroLong
 
 /-!
 # `bestcell_core` meets its specification, certificate included
@@ -80,6 +81,17 @@ theorem coreWr_out {n M K : Nat} {bP bS bB : block} (hK : 2 * K ≤ n) :
   · exact ⟨⟨bB, Ptrofs.zero, 4 * n, true, false⟩, by simp [coreOut], rfl, hb, h1,
       by simp only [unsigned_zero'] at h2 ⊢; omega⟩
 
+theorem coreOut_sub {n M : Nat} {bg : block} {gofs : ptrofs} {bl : block} {lofs : ptrofs}
+    {bp : block} {pofs : ptrofs} {bP bS bB : block} :
+    ∀ b z, Hybrid.Footprint.InWritten (coreOut n M bP bS bB) b z →
+      Hybrid.Footprint.InWritten (coreLocs n M bg gofs bl lofs bp pofs bP bS bB) b z := by
+  rintro b z ⟨l, hl, hw, hb, h1, h2⟩
+  simp only [coreOut, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl
+  · exact ⟨_, by simp [coreLocs], rfl, hb, h1, h2⟩
+  · exact ⟨_, by simp [coreLocs], rfl, hb, h1, h2⟩
+  · exact ⟨_, by simp [coreLocs], rfl, hb, h1, h2⟩
+
 /-- No byte of `b` from `lo` on is written, if every region of `b` ends by `lo`. -/
 theorem not_written {ls : List Hybrid.Footprint.Loc} {b : block} {lo : Int}
     (h : ∀ l ∈ ls, l.writes = true → l.b = b → intOfZ (Ptrofs.unsigned l.ofs) + l.len ≤ lo) :
@@ -134,7 +146,11 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
     {wsw : Nat → Lib.Integers.int64} (hs : ArrayAt m .Mint64 bS 0 (longs wsw) M)
     {bv0 : Nat → val} {bi : Nat → Lib.Integers.int} (hb0 : ArrayAt m .Mint32 bB 0 bv0 (n + 2))
     (hbi : ∀ i < n, bv0 i = .Vint (bi i))
-    (hag : Hybrid.Footprint.AgreesB m (coreWr (starts' ptn level n).length M bP bS bB) mF)
+    {m1 : mem} (hz : Hybrid.Footprint.AgreesB m (coreOut n M bP bS bB) m1)
+    (hw1 : ArrayAt m1 .Mint32 bP 0 (fun _ => .Vint (ir 0)) n)
+    {bv1 : Nat → val} (hb1 : ArrayAt m1 .Mint32 bB 0 bv1 (n + 2))
+    (hbz : ∀ i < n, bv1 i = .Vint (ir 0))
+    (hag : Hybrid.Footprint.AgreesB m1 (coreWr (starts' ptn level n).length M bP bS bB) mF)
     {wvF : Nat → val} (hwF : ArrayAt mF .Mint32 bP 0 wvF n)
     (hwF1 : ∀ k < (starts' ptn level n).length,
       wvF k = .Vint (ir ((starts' ptn level n)[k]! : Int)))
@@ -164,7 +180,8 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
     (bp := bp) (pofs := pofs) hn0 hM1 hpre.graph hpre.larr hpre.parr hw hs hb
   have hinp := inputs_core (level := level) (lab := lab) (ptn := ptn) hpre.graph hn0 hnlt hMlt
     hpre.nM hpre.lsmall hpre.psize hpre.psmall hpre.plast
-  obtain ⟨sF, hrun, hwp, hbk1, hbk2, hmw⟩ := BestcellCore.run_final hinp (coreSt n M wpi wsw bi)
+  obtain ⟨sF, hrun, hwp, hbk1, hbk2, hmw⟩ :=
+    BestcellCore.run_final hinp (BestcellCore.zeroWB n (coreSt n M wpi wsw bi))
   have eS : startsOf (cells.go ptn level n (n - 0) 0) = S := hSd
   rw [eS] at hwp hbk1 hbk2 hmw
   have hran := run_core (bg := bg) (gofs := gofs) (bl := bl) (lofs := lofs) (bp := bp)
@@ -172,9 +189,10 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
   have dPS := hpre.dPS
   have dPB := hpre.dPB
   have dSB := hpre.dSB
-  have hB : ∀ z, z = bP ∨ z = bS ∨ z = bB → True := fun _ _ => trivial
+  have hagT : Hybrid.Footprint.AgreesB m (coreOut n M bP bS bB) mF :=
+    hz.trans (hag.widen (coreWr_out hS2))
   refine cert_core hn0 hnlt hM1 hMlt hd hf hw hs hb hread hran
-    (hag.1.widen (coreWr_sub hS2)) ?_ ?_ ?_
+    (hagT.1.widen coreOut_sub) ?_ ?_ ?_
   · -- `workperm`
     refine hwF.congr fun j hj => ?_
     rw [hwp j]
@@ -186,7 +204,7 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
       have := hwF2 (j - S.length) (by omega)
       rwa [show S.length + (j - S.length) = j by omega] at this
     rw [if_neg h2]
-    have e := agrees_arr_eq hag.1 hw hwF hj fun z hz => not_written (lo := 4 * j) (fun l hl _ hb => by
+    have e := agrees_arr_eq hag.1 hw1 hwF hj fun z hz => not_written (lo := 4 * j) (fun l hl _ hb => by
       simp only [coreWr, List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl | rfl
       · simp only [unsigned_zero']; push_cast; omega
@@ -194,10 +212,9 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
       · exact absurd hb (Ne.symm dPB)) z (by
         simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl] at hz; omega)
     rw [e]
-    show _ = Vint (ir (intAt _ j))
-    rw [intAt_ints hj (inInt_bv32 _), ir_toInt']
+    simp only [BestcellCore.zeroWB, ite_eq_left hj]
   · -- `workset`
-    have hpl : PlainAt mF bS (Ptrofs.unsigned Ptrofs.zero) (8 * M) := PlainAt.agreesB hpre.wsP hag
+    have hpl : PlainAt mF bS (Ptrofs.unsigned Ptrofs.zero) (8 * M) := PlainAt.agreesB hpre.wsP hagT
     generalize hlw : lastWin ptn level S S.length = o at hsW hmw
     cases o with
     | none =>
@@ -213,16 +230,15 @@ theorem cert_fin {m mF : mem} {n : Nat} {bg : block} {gofs : ptrofs}
     by_cases h1 : j < S.length
     · rw [hbF1 j h1, hbk1 j h1]
     rw [hbk2 j (by omega)]
-    have e := agrees_arr_eq hag.1 hb0 hbF (by omega : j < n + 2) fun z hz => not_written (lo := 4 * j) (fun l hl _ hb => by
+    have e := agrees_arr_eq hag.1 hb1 hbF (by omega : j < n + 2) fun z hz => not_written (lo := 4 * j) (fun l hl _ hb => by
       simp only [coreWr, List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl | rfl
       · exact absurd hb dPB
       · exact absurd hb dSB
       · simp only [unsigned_zero']; push_cast; omega) z (by
         simp only [elemOfs, intOfZ_zOfInt, show csize .Mint32 = 4 from rfl] at hz; omega)
-    rw [e, hbi j hj]
-    show _ = Vint (ir (intAt _ j))
-    rw [intAt_ints hj (inInt_bv32 _), ir_toInt']
+    rw [e, hbz j hj]
+    simp only [BestcellCore.zeroWB, ite_eq_left hj]
 
 /-! ## The function -/
 
@@ -273,25 +289,42 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     have hMlt := hpre.Mlt
     have hM1 := hpre.M1
     have hnM := hpre.nM
-    let le1 := coreLoaded n bg gofs bl lofs bp pofs level M bP bS bB
-    have hf : Frame m le1 bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB :=
-      { hg := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        hlab := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        hptn := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        hlev := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        hm := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        hn := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gss]
-        wpP := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        wsP := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
-        bkP := by simp (config := {decide := true}) only [le1, coreLoaded, temps_gso, temps_gss]
+    let le0 := coreLoaded n bg gofs bl lofs bp pofs level M bP bS bB
+    have hf0 : Frame m le0 bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB :=
+      { hg := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        hlab := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        hptn := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        hlev := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        hm := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        hn := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gss]
+        wpP := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        wsP := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
+        bkP := by simp (config := {decide := true}) only [le0, coreLoaded, temps_gso, temps_gss]
         graph := hpre.graph, larr := hpre.larr, lsmall := hpre.lsmall, parr := hpre.parr
         psize := hpre.psize, psmall := hpre.psmall, plast := hpre.plast, levlt := hpre.levlt
         dPS := hpre.dPS, dPB := hpre.dPB, dSB := hpre.dSB, owned := hpre.owned
         n0 := hn0, nlt := hnlt, M1 := hM1, Mlt := hMlt, nM := hnM }
-    obtain ⟨wpi, hw⟩ := hpre.wpA
-    obtain ⟨wsw, hws⟩ := hpre.wsA
-    obtain ⟨bv, bi, hb, hbi⟩ := hpre.bkA
-    show Wp xi ge _ coreScan _ empty_env le1 m
+    obtain ⟨wpi0, hw0⟩ := hpre.wpA
+    obtain ⟨wsw, hws0⟩ := hpre.wsA
+    obtain ⟨bv0, bi0, hb0, hbi0⟩ := hpre.bkA
+    -- zero `workperm[0..n)` and `bucket[0..n)`
+    show Wp xi ge _ (zeroLoop coreScan) _ empty_env le0 m
+    refine wp_zeroLoop (ls := coreOut n M bP bS bB) (KP := n) (KB := n) (by simp [coreOut])
+      (Nat.le_refl _) (by simp [coreOut]) (Nat.le_refl _) hf0.hn (Nat.le_refl _) (by omega)
+      (by omega) (by omega) hf0.wpP hf0.bkP hw0 hb0 hf0.dPB ?_
+    intro le1 m1 wv1 bv hw1 hwz1 hb hbz1 hu1 kP1 kB1 hag1 ho1
+    have nS : ¬ (bS = bP ∨ bS = bB) := by
+      rintro (h | h); exact hf0.dPS h.symm; exact hf0.dSB h
+    have hmod1 : Mod m m1 bP bS bB :=
+      ⟨hu1.mono fun _ h => h.elim .inl fun h => .inr (.inr h), kP1, Keep.unch hu1 nS, kB1⟩
+    have hf : Frame m1 le1 bg gofs gw grows bl lofs lab bp pofs ptn level M bP bS bB :=
+      (hf0.unch (hu1.mono fun _ h => h.elim .inl fun h => .inr (.inr h))).temps fun x hx =>
+        ho1 x (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+          (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+          (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    have hw : ArrayAt m1 .Mint32 bP 0 (fun _ => .Vint (ir 0)) n := hw1.congr hwz1
+    have hws := hws0.unch hu1 nS
+    show Wp xi ge _ coreScan _ empty_env le1 m1
     simp only [coreScan]
     -- `i = nnt = 0;`
     wp_step; wp_step; wp_step; wp_step; wp_step
@@ -303,7 +336,7 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     simp only [Exec.evalExpr, temps_gso _ _ (show id.t9 ≠ id.nnt by decide), temps_gss, E0_append]
     let le2 := PTree.set id.i (.Vint (ir 0)) (PTree.set id.nnt (.Vint (ir 0))
       (PTree.set id.t9 (.Vint (ir 0)) le1))
-    show Wp xi ge _ _ _ empty_env le2 m
+    show Wp xi ge _ _ _ empty_env le2 m1
     have hf2 := hf.temps (le' := le2) fun x hx => by
       simp only [le2]
       rw [temps_gso _ _ (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide),
@@ -325,7 +358,7 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
       rw [getElem!_pos _ k hk]
       exact (mem_starts hpre.psize hpre.plast _ _ _ (List.getElem_mem hk)).2.2
     have hf3 := (hf2.unch (m' := m3) (hu3.mono fun _ hz => .inl hz)).temps ho3
-    have hmod3 : Mod m m3 bP bS bB := hf.modP hu3 hk3
+    have hmod3 : Mod m m3 bP bS bB := hmod1.trans (hf.modP hu3 hk3)
     -- `if (nnt == 0) return n;`
     simp only [E0_append]
     wp_step; wp_step; wp_step
@@ -342,12 +375,12 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
           .Vlong (lr (Hex.GraphIso.Nauty.bestcell ⟨grows⟩ lab ptn level : Int)) := by
         rw [bestcell_nil _ _ _ _ (by rw [← hSd] at hS0; exact hS0),
           cast_int_long_ir ⟨by omega, by omega⟩]
-      refine ⟨rfl, hv, ⟨hmod3, hag3.widen (coreWr_out (by omega))⟩, ?_⟩
+      refine ⟨rfl, hv, ⟨hmod3, hag1.trans (hag3.widen (coreWr_out (by omega)))⟩, ?_⟩
       rw [hv]
       have hws3 := hws.unch hu3 hf.dPS.symm
       have hb3 := hb.unch hu3 hf.dPB.symm
       subst hSd
-      exact cert_fin hfl hpre hw hws hb hbi hag3 hw3 hwS (fun k hk => absurd hk (by omega)) hws3
+      exact cert_fin hfl hpre hw0 hws0 hb0 hbi0 hag1 hw hb hbz1 hag3 hw3 hwS (fun k hk => absurd hk (by omega)) hws3
         (by rw [hS0]; intro w _; rfl) hb3 (fun k hk => absurd hk (by omega))
     · rw [ite_eq_right (by simp only [decide_eq_true_eq]; omega)]
       apply wp_skip
@@ -410,7 +443,8 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
       have hw5 := hw4.unch hu5 (by rintro (h | h); exact hf.dPS h; exact hf.dPB h)
       subst hSd
       refine ⟨rfl, eq_and_cert (D := fun v => BestcellCore.Cert _ [.Vptr N Ptrofs.zero] m v m5) ?_
-        ⟨hmod5, hag.widen (coreWr_out hS2)⟩ (cert_fin hfl hpre hw hws hb hbi hag hw5 hwS4 hwR4 hws5 hW5 hb5 hbv5)⟩
+        ⟨hmod5, hag1.trans (hag.widen (coreWr_out hS2))⟩
+        (cert_fin hfl hpre hw0 hws0 hb0 hbi0 hag1 hw hb hbz1 hag hw5 hwS4 hwR4 hws5 hW5 hb5 hbv5)⟩
       generalize hSd : starts' ptn level n = S at *
       have hS0' : (startsOf (cells.go ptn level n (n - 0) 0)).length ≠ 0 := by
         rw [← hSd] at hS0; exact hS0

@@ -220,4 +220,17 @@ def onBytes (level m n : Int) (ins : List (List Nat)) : Option (Int × List (Lis
   | some (P, s) => (run P s).map fun (r, s') => (r, encode P s' ins)
   | none => none
 
+/-- `workperm[0..n)` and `bucket[0..n)` zeroed: what `bestcell_core` does first (check39 BZ,
+moved from `bestcell`). -/
+def zeroWB (n : Nat) (s : St) : St :=
+  { s with workperm := fun i => if i < n then 0 else s.workperm i,
+           bucket := fun i => if i < n then 0 else s.bucket i }
+
+/-- `bestcell_core` on bytes, zeroing `workperm[0..n)` and `bucket[0..n)` first: the result and
+the new region contents. -/
+def onBytesZ (level m n : Int) (ins : List (List Nat)) : Option (Int × List (List Nat)) :=
+  match decode level m n ins with
+  | some (P, s) => (run P (zeroWB P.n s)).map fun (r, s') => (r, encode P s' ins)
+  | none => none
+
 end NautyVerified.BestcellCore

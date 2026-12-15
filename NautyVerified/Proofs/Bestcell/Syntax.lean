@@ -11,10 +11,10 @@ import NautyVerified.Proofs.Refine.DialectT
 The Clight of naugraph.c's `bestcell_core` (`long bestcell_core(struct nv_bc *a)`), in named
 pieces; `coreBody_eq` pins it to `dense.body.bestcell_core`. It loads its arguments from the
 struct into temporaries (`coreLoads`), so `workperm`, `workset` and `bucket` are the
-temporaries `id.wp`, `id.ws`, `id.bk`, and sets bits by shifts (`NV_ADD`). The static
-`bestcell` (`body_eq`) keeps its three `DYNALLOC1`s, zeroes `workperm[0..n)` and
-`bucket[0..n)` (`zeroLoop`: four `int`s of each by two 8-byte stores per pass, `zeroQuad`,
-then one of each, `zeroTail`), stores the struct `nv_bc_arg`'s fields (`bcArgs`), clears
+temporaries `id.wp`, `id.ws`, `id.bk`, zeroes `workperm[0..n)` and `bucket[0..n)` (`zeroLoop`:
+four `int`s of each by two 8-byte stores per pass, `zeroQuad`, then one of each, `zeroTail`;
+check39 BZ, moved from `bestcell`), and sets bits by shifts (`NV_ADD`). The static
+`bestcell` (`body_eq`) keeps its three `DYNALLOC1`s, stores the struct `nv_bc_arg`'s fields (`bcArgs`), clears
 `workset` (`wsClear`), so the regions `bestcell_core` reads hold plain bytes, and calls
 `bestcell_core` (`coreCall`).
 -/
@@ -318,10 +318,6 @@ abbrev coreScan : statement :=
       (.Ssequence ret0
         (.Ssequence clear (.Ssequence reps (.Ssequence rows argmax)))))
 
-abbrev coreBody : statement := coreLoads coreScan
-
-kernel_rfl coreBody_eq : dense.body.bestcell_core = coreBody
-
 /-- The union `nv_arg`. -/
 abbrev bcU : expr := .Evar dense.id.«naugraph:nv_arg» (Tunion dense.id.«nv_args» noattr)
 
@@ -394,19 +390,23 @@ abbrev zeroTail : statement :=
         (sk (.Sassign (tat id.zb (tv id.i)) (ci 0 tint)))))
     (.Ssequence .Sskip (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))
 
-/-- `wp = workperm; b = bucket;`, the two loops zeroing `workperm[0..n)` and `bucket[0..n)`,
-    then `rest`. -/
+/-- `wp = workperm; b = bucket;` (the temporaries `bestcell_core` loaded), the two loops
+    zeroing `workperm[0..n)` and `bucket[0..n)`, then `rest`. -/
 abbrev zeroLoop (rest : statement) : statement :=
-  .Ssequence (sk (.Sset id.zwp (.Evar id.gwp (tptr tint))))
-    (.Ssequence (sk (.Sset id.zb (.Evar id.gbk (tptr tint))))
+  .Ssequence (sk (.Sset id.zwp (.Etempvar id.wp (tptr tint))))
+    (.Ssequence (sk (.Sset id.zb (.Etempvar id.bk (tptr tint))))
       (.Ssequence zeroQuad (.Ssequence zeroTail rest)))
+
+abbrev coreBody : statement := coreLoads (zeroLoop coreScan)
+
+kernel_rfl coreBody_eq : dense.body.bestcell_core = coreBody
 
 abbrev body : statement :=
   .Ssequence (Alloc.dynalloc1 id.wsz id.gwp tint (tv id.n) id.t3 id.t4 id.msg 9)
     (.Ssequence (Alloc.dynalloc1 id.wssz id.gws tulong (tv id.m) id.t5 id.t6 id.msg 9)
       (.Ssequence
         (Alloc.dynalloc1 id.bksz id.gbk tint (.Ebinop .Oadd (tv id.n) (ci 2 tint) tint) id.t7 id.t8 id.msg 9)
-        (zeroLoop (bcArgs (.Ssequence wsClear coreCall)))))
+        (bcArgs (.Ssequence wsClear coreCall))))
 
 kernel_rfl body_eq : dense.body.«naugraph:bestcell» = body
 

@@ -6,7 +6,7 @@ import BcQ
 # The vertex scan of `bestcell_core`
 
 For a multiword window the routine may test each row `v1 < v2` against the cell `lab[s .. e]`
-directly (`.Lvv1`, 301): `d = 1` iff some `lab[j]`, `s < j ≤ e`, has a membership in the row
+directly (`.Lvv1`, 327): `d = 1` iff some `lab[j]`, `s < j ≤ e`, has a membership in the row
 different from `lab[s]`'s. `loop_vout`/`loop_vin` are the scans of `lab[s + 1 .. e]` for an
 element in/out of the row (when `lab[s]` is out/in), `step_vv1` one row, `loop_vv1` the row loop
 to `.Lwdone`'s jump (336). The test is any `T` with `T j ↔ ∃ t ∈ (s, e], memb ≠ memb s` (the
@@ -61,21 +61,21 @@ theorem ea_rbp (G : BitVec 64) (a b : Nat) :
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- The scan `.Lvout` (308) of `lab[jj .. e]` for an element in the row `rr` (`lab[s]` is not). -/
+/-- The scan `.Lvout` (334) of `lab[jj .. e]` for an element in the row `rr` (`lab[s]` is not). -/
 theorem loop_vout {E : Ctx} (h : E.Ok) (hD : Dom E.P) (s e : Nat) (hen : e < E.P.n)
     (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (r2 : Reg64s) (rr : Nat) (hrr : rr < E.P.n)
     (hrax : r2.rax.toBitVec = E.g + BitVec.ofNat 64 (8 * (rr * E.P.m)))
     (hrsi : r2.rsi.toBitVec = E.lab + BitVec.ofNat 64 (4 * (e + 1)))
     (mem : DataMem) (stI : St) (himg : E.Img stI mem)
     (cF : ∀ (d : MachineData) (y u w : UInt64), d.regs = { r2 with rdx := y, rcx := u, r9 := w } → d.zmms = z →
-      d.df = df → d.dmem = mem → (∃ t, s < t ∧ t ≤ e ∧ memb (row E.P rr) (E.P.lab t).toNat = true) → At 330 d Q)
+      d.df = df → d.dmem = mem → (∃ t, s < t ∧ t ≤ e ∧ memb (row E.P rr) (E.P.lab t).toNat = true) → At 356 d Q)
     (cN : ∀ (d : MachineData) (y u w : UInt64), d.regs = { r2 with rdx := y, rcx := u, r9 := w } → d.zmms = z →
       d.df = df → d.dmem = mem → (∀ t, s < t → t ≤ e → memb (row E.P rr) (E.P.lab t).toNat = false) →
-      At 333 d Q) :
+      At 359 d Q) :
     ∀ k jj (d : MachineData) (y u : UInt64), jj + k = e → s < jj →
       (∀ t, s < t → t < jj → memb (row E.P rr) (E.P.lab t).toNat = false) →
       d.regs = { r2 with rdx := y, rcx := u, r9 := .ofBitVec (BitVec.ofNat 64 jj - BitVec.ofNat 64 (e + 1)) } →
-      d.zmms = z → d.df = df → d.dmem = mem → At 308 d Q := by
+      d.zmms = z → d.df = df → d.dmem = mem → At 334 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   intro k
@@ -128,21 +128,21 @@ theorem loop_vout {E : Ctx} (h : E.Ok) (hD : Dom E.P) (s e : Nat) (hen : e < E.P
       exact cF d2 _ _ _ (by rw [hr2, hr1, hd]) (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf])
         (by rw [hm2, hm1, hmem]) ⟨jj, hs, by omega, by rw [hx]; exact hb⟩
 
-/-- The scan `.Lvin` (319) of `lab[jj .. e]` for an element out of the row `rr` (`lab[s]` is in). -/
+/-- The scan `.Lvin` (345) of `lab[jj .. e]` for an element out of the row `rr` (`lab[s]` is in). -/
 theorem loop_vin {E : Ctx} (h : E.Ok) (hD : Dom E.P) (s e : Nat) (hen : e < E.P.n)
     (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (r2 : Reg64s) (rr : Nat) (hrr : rr < E.P.n)
     (hrax : r2.rax.toBitVec = E.g + BitVec.ofNat 64 (8 * (rr * E.P.m)))
     (hrsi : r2.rsi.toBitVec = E.lab + BitVec.ofNat 64 (4 * (e + 1)))
     (mem : DataMem) (stI : St) (himg : E.Img stI mem)
     (cF : ∀ (d : MachineData) (y u w : UInt64), d.regs = { r2 with rdx := y, rcx := u, r9 := w } → d.zmms = z →
-      d.df = df → d.dmem = mem → (∃ t, s < t ∧ t ≤ e ∧ memb (row E.P rr) (E.P.lab t).toNat = false) → At 330 d Q)
+      d.df = df → d.dmem = mem → (∃ t, s < t ∧ t ≤ e ∧ memb (row E.P rr) (E.P.lab t).toNat = false) → At 356 d Q)
     (cN : ∀ (d : MachineData) (y u w : UInt64), d.regs = { r2 with rdx := y, rcx := u, r9 := w } → d.zmms = z →
       d.df = df → d.dmem = mem → (∀ t, s < t → t ≤ e → memb (row E.P rr) (E.P.lab t).toNat = true) →
-      At 333 d Q) :
+      At 359 d Q) :
     ∀ k jj (d : MachineData) (y u : UInt64), jj + k = e → s < jj →
       (∀ t, s < t → t < jj → memb (row E.P rr) (E.P.lab t).toNat = true) →
       d.regs = { r2 with rdx := y, rcx := u, r9 := .ofBitVec (BitVec.ofNat 64 jj - BitVec.ofNat 64 (e + 1)) } →
-      d.zmms = z → d.df = df → d.dmem = mem → At 319 d Q := by
+      d.zmms = z → d.df = df → d.dmem = mem → At 345 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   intro k
@@ -218,7 +218,7 @@ theorem step_vv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
     (cont : ∀ (d' : MachineData) (x' y' u' w' : UInt64),
       d'.regs = vR r1 (v1 + 1) v2 (cntT T 0 (v1 + 1)) x' y' u' w' → d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT T st.bucket 0 (v1 + 1) } d'.dmem →
-      At (if v1 + 1 = v2 then 336 else 301) d' Q) : At 301 d Q := by
+      At (if v1 + 1 = v2 then 362 else 327) d' Q) : At 327 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -249,7 +249,7 @@ theorem step_vv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
   have tail : ∀ (d2 : MachineData) (y2 u2 w2 : UInt64),
       d2.regs = { r2 (cntT T 0 (v1 + 1)) with rdx := y2, rcx := u2, r9 := w2 } →
       d2.zmms = z → d2.df = df → E.Img { st with bucket := addT T st.bucket 0 (v1 + 1) } d2.dmem →
-      At 333 d2 Q := by
+      At 359 d2 Q := by
     intro d2 y2 u2 w2 hd2 hz2 hdf2 himg2
     refine At.seq (blk_vn d2 (BitVec.ofNat 64 v1 - BitVec.ofNat 64 v2) (by rw [hd2]; rfl)) ?_
     intro d3 hr3 hz3 hm3 hdf3
@@ -260,7 +260,7 @@ theorem step_vv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
   -- the bump `.Lvd`
   have bump : T v1 = true → ∀ (d2 : MachineData) (y2 u2 w2 : UInt64),
       d2.regs = { r2 (cntT T 0 v1) with rdx := y2, rcx := u2, r9 := w2 } → d2.zmms = z → d2.df = df →
-      d2.dmem = d1.dmem → At 330 d2 Q := by
+      d2.dmem = d1.dmem → At 356 d2 Q := by
     intro hTt d2 y2 u2 w2 hd2 hz2 hdf2 hm2
     have himg2 : E.Img { st with bucket := addT T st.bucket 0 v1 } d2.dmem := by rw [hm2]; exact himg1
     have hy := h.load_bk himg2 v1 (by omega)
@@ -280,7 +280,7 @@ theorem step_vv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
   -- a row without a bump
   have skip : T v1 = false → ∀ (d2 : MachineData) (y2 u2 w2 : UInt64),
       d2.regs = { r2 (cntT T 0 v1) with rdx := y2, rcx := u2, r9 := w2 } → d2.zmms = z → d2.df = df →
-      d2.dmem = d1.dmem → At 333 d2 Q := by
+      d2.dmem = d1.dmem → At 359 d2 Q := by
     intro hTf d2 y2 u2 w2 hd2 hz2 hdf2 hm2
     have hcn : cntT T 0 (v1 + 1) = cntT T 0 v1 := by simp [cntT, hTf]
     have ha := addT_succ_false T st.bucket 0 v1 (by simpa using hTf)
@@ -313,14 +313,14 @@ theorem step_vv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
       · obtain ⟨t, t1, t2, t3⟩ := hTv.mp hq
         exact absurd (by rw [H t t1 t2, hb']) t3
 
-/-- `.Lvv1` (301) from `v1`, to `.Lwdone`'s jump (336). -/
+/-- `.Lvv1` (327) from `v1`, to `.Lwdone`'s jump (336). -/
 theorem loop_vv1
     (cont : ∀ (d : MachineData) (x y u w : UInt64),
       d.regs = vR r1 v2 v2 (cntT T 0 v2) x y u w → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT T st.bucket 0 v2 } d.dmem → At 336 d Q) :
+      E.Img { st with bucket := addT T st.bucket 0 v2 } d.dmem → At 362 d Q) :
     ∀ k v1 (d : MachineData) (x y u w : UInt64), v1 + k + 1 = v2 →
       d.regs = vR r1 v1 v2 (cntT T 0 v1) x y u w → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT T st.bucket 0 v1 } d.dmem → At 301 d Q := by
+      E.Img { st with bucket := addT T st.bucket 0 v1 } d.dmem → At 327 d Q := by
   intro k
   induction k with
   | zero =>

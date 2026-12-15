@@ -9,11 +9,11 @@ Loop lemmas in continuation-passing style, as `TrivLoops`: from the loop head ev
 reaches the continuation's state, given what the continuation needs of the exit state.
 Registers are tracked against a base record `r0`.
 
-- `loop_scan`: the starts scan from `.Lscan` (instruction 16), following `BestcellCore.starts`
+- `loop_scan`: the starts scan from `.Lscan` (instruction 42), following `BestcellCore.starts`
   (the skip loop `.Lskip` is `loop_skip`);
-- `loop_zero`: `bucket[0 .. nnt) = 0` (`.Lzero`, 40), the closed form `zeroDown_eq`;
-- `loop_cache`: `workperm[nnt + i] = lab[workperm[i]]` (`.Lcache`, 48), following `cache`;
-- `loop_max`: the argmax (`.Lmax`, 230), following `argmax`.
+- `loop_zero`: `bucket[0 .. nnt) = 0` (`.Lzero`, 66), the closed form `zeroDown_eq`;
+- `loop_cache`: `workperm[nnt + i] = lab[workperm[i]]` (`.Lcache`, 74), following `cache`;
+- `loop_max`: the argmax (`.Lmax`, 256), following `argmax`.
 -/
 
 namespace NautyVerified.Hybrid.BcAsm
@@ -36,17 +36,17 @@ variable [Kraken.WellFormedLayout bc]
 
 /-! ## The starts scan -/
 
-/-- `.Lsnext` (19) after the start or the skip, with `i = j`. -/
+/-- `.Lsnext` (45) after the start or the skip, with `i = j`. -/
 def C19 [Kraken.WellFormedLayout bc] (E : Ctx) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (res : Nat × St) (k : Nat) : Prop :=
   ∀ j t (st : St) (d : MachineData), j < E.P.n → 2 * t ≤ j + 1 → starts E.P k (j + 1) t st = some res →
-    d.regs = scanR r0 j t → d.zmms = z → d.df = df → E.Img st d.dmem → At 19 d Q
+    d.regs = scanR r0 j t → d.zmms = z → d.df = df → E.Img st d.dmem → At 45 d Q
 
-/-- `.Lscan` (16) at `i`. -/
+/-- `.Lscan` (42) at `i`. -/
 def C16 [Kraken.WellFormedLayout bc] (E : Ctx) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (res : Nat × St) (k : Nat) : Prop :=
   ∀ i t (st : St) (d : MachineData), i < E.P.n → 2 * t ≤ i → starts E.P (k + 1) i t st = some res →
-    d.regs = scanR r0 i t → d.zmms = z → d.df = df → E.Img st d.dmem → At 16 d Q
+    d.regs = scanR r0 i t → d.zmms = z → d.df = df → E.Img st d.dmem → At 42 d Q
 
 
 section scan
@@ -61,12 +61,12 @@ theorem ptn_gt (q : Nat) (hq : q < E.P.n) :
     ((BitVec.ofInt 32 E.P.level).toInt < (BitVec.ofInt 32 (E.P.ptn q)).toInt) ↔ (E.P.level < E.P.ptn q) := by
   rw [toInt_ofInt32' _ h.level.1 h.level.2, toInt_ofInt32' _ (h.ptn_rng q hq).1 (h.ptn_rng q hq).2]
 
-/-- The skip loop from `.Lskip` (27) with `ptn[i] > level`, to `.Lsnext` (19) with `rax` the
+/-- The skip loop from `.Lskip` (53) with `ptn[i] > level`, to `.Lsnext` (45) with `rax` the
     first `j > i` with `ptn[j] ≤ level`. -/
 theorem loop_skip (st : St) (t : Nat) (j : Nat)
-    (cont : ∀ d : MachineData, d.regs = scanR r0 j t → d.zmms = z → d.df = df → E.Img st d.dmem → At 19 d Q) :
+    (cont : ∀ d : MachineData, d.regs = scanR r0 j t → d.zmms = z → d.df = df → E.Img st d.dmem → At 45 d Q) :
     ∀ k i (d : MachineData), skip E.P k (i + 1) = some j → E.P.level < E.P.ptn i → i < E.P.n →
-      d.regs = scanR r0 i t → d.zmms = z → d.df = df → E.Img st d.dmem → At 27 d Q := by
+      d.regs = scanR r0 i t → d.zmms = z → d.df = df → E.Img st d.dmem → At 53 d Q := by
   have hn := h.n_lt
   have hlast := hD.last
   intro k
@@ -97,7 +97,7 @@ theorem loop_skip (st : St) (t : Nat) (j : Nat)
 
 variable (res : Nat × St)
   (cont : ∀ (d : MachineData) (a : Nat), d.regs = scanR r0 a res.1 → d.zmms = z → d.df = df →
-    E.Img res.2 d.dmem → At 32 d Q)
+    E.Img res.2 d.dmem → At 58 d Q)
 include cont
 
 omit cont in
@@ -170,9 +170,9 @@ theorem c19 : ∀ k, C19 E r0 z df Q res k := by
       exact cont d2 (j + 1) (by rw [hr2, hr1, hd]; rfl) (by rw [hz2, hz1, hz]) (by rw [hdf2, hdf1, hdf])
         (by rw [hm2, hm1]; exact himg)
 
-/-- The starts scan from `.Lscan` (16) at `i = 0`, following `starts`. -/
+/-- The starts scan from `.Lscan` (42) at `i = 0`, following `starts`. -/
 theorem loop_scan (st : St) (d : MachineData) (hs : starts E.P (E.P.n + 1) 0 0 st = some res)
-    (hd : d.regs = scanR r0 0 0) (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img st d.dmem) : At 16 d Q :=
+    (hd : d.regs = scanR r0 0 0) (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img st d.dmem) : At 42 d Q :=
   c16_of_c19 h hD r0 z df Q hrsi hr11 hrdx hrcx res _ (c19 h hD r0 z df Q hrsi hr11 hrdx hrcx res cont _)
     0 0 st d h.n_pos (Nat.le_refl _) hs hd hz hdf himg
 
@@ -189,15 +189,15 @@ theorem zero_upd (b : Nat → Int) (i : Nat) :
     · simp [e, l, show j < i + 1 by omega]
     · simp [e, l, show ¬ j < i + 1 by omega]
 
-/-- `.Lzero` (43): `bucket[i .. nnt) = 0`. -/
+/-- `.Lzero` (69): `bucket[i .. nnt) = 0`. -/
 theorem loop_zero {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (st : St) (nnt : Nat) (hnnt : nnt ≤ E.P.n)
     (hr14 : r0.r14.toBitVec = E.bk) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (cont : ∀ d : MachineData, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 nnt) } → d.zmms = z →
-      d.df = df → E.Img { st with bucket := fun j => if j < nnt then 0 else st.bucket j } d.dmem → At 48 d Q) :
+      d.df = df → E.Img { st with bucket := fun j => if j < nnt then 0 else st.bucket j } d.dmem → At 74 d Q) :
     ∀ k i (d : MachineData), i + k + 1 = nnt → d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i) } →
       d.zmms = z → d.df = df → E.Img { st with bucket := fun j => if j < i then 0 else st.bucket j } d.dmem →
-      At 43 d Q := by
+      At 69 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -231,18 +231,18 @@ theorem addr4 (W : BitVec 64) (a b : Nat) :
     W + BitVec.ofNat 64 (4 * a) + BitVec.ofNat 64 (4 * b) = W + BitVec.ofNat 64 (4 * (a + b)) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
 
-/-- `.Lcache` (51): `workperm[nnt + i] = lab[workperm[i]]` for `i < nnt`, following `cache`. -/
+/-- `.Lcache` (77): `workperm[nnt + i] = lab[workperm[i]]` for `i < nnt`, following `cache`. -/
 theorem loop_cache {E : Ctx} (h : E.Ok) (hD : Dom E.P) (r0 : Reg64s) (z : RegZmms) (df : Bool)
     (Q : MachineState → Prop) (nnt : Nat) (hnnt : 2 * nnt ≤ E.P.n)
     (hr11 : r0.r11.toBitVec = E.wp) (hr15 : r0.r15.toBitVec = E.lab)
     (hr10 : r0.r10.toBitVec = E.wp + BitVec.ofNat 64 (4 * nnt)) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (res : St)
     (cont : ∀ (d : MachineData) (c : UInt64), d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 nnt), rcx := c } →
-      d.zmms = z → d.df = df → E.Img res d.dmem → At 58 d Q) :
+      d.zmms = z → d.df = df → E.Img res d.dmem → At 84 d Q) :
     ∀ k i (st : St) (d : MachineData) (c : UInt64), i + k + 1 = nnt → Starts E.P nnt st.workperm →
       cache E.P nnt (k + 1) i st = res →
       d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), rcx := c } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 51 d Q := by
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 77 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -288,17 +288,17 @@ def maxR (r0 : Reg64s) (i v1 : Nat) (best : Int) (c : UInt64) : Reg64s :=
       rax := .ofBitVec (BitVec.ofNat 64 i), rcx := .ofBitVec (BitVec.ofNat 64 v1),
       rdx := .ofBitVec ((BitVec.ofInt 32 best).setWidth 64), rsi := c }
 
-/-- `.Lmax` (424), following `argmax`, with the counts in `[0, 2^31)`. -/
+/-- `.Lmax` (450), following `argmax`, with the counts in `[0, 2^31)`. -/
 theorem loop_max {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (st : St) (nnt : Nat) (hnnt : nnt ≤ E.P.n)
     (hr14 : r0.r14.toBitVec = E.bk) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (hb : ∀ i < nnt, 0 ≤ st.bucket i ∧ st.bucket i < 2 ^ 31)
     (cont : ∀ (d : MachineData) (r : Reg64s), d.regs = r → r.rcx.toBitVec = BitVec.ofNat 64 (argmax st.bucket (nnt - 1) 1 0 (st.bucket 0)) →
-      r.rdi = r0.rdi → r.rsp = r0.rsp → d.zmms = z → d.df = df → E.Img st d.dmem → At 433 d Q) :
+      r.rdi = r0.rdi → r.rsp = r0.rsp → d.zmms = z → d.df = df → E.Img st d.dmem → At 459 d Q) :
     ∀ k i v1 (best : Int) (c : UInt64) (d : MachineData), i + k = nnt → 1 ≤ i → v1 < i →
       -2 ^ 31 ≤ best → best < 2 ^ 31 →
       argmax st.bucket k i v1 best = argmax st.bucket (nnt - 1) 1 0 (st.bucket 0) →
-      d.regs = maxR r0 i v1 best c → d.zmms = z → d.df = df → E.Img st d.dmem → At 424 d Q := by
+      d.regs = maxR r0 i v1 best c → d.zmms = z → d.df = df → E.Img st d.dmem → At 450 d Q := by
   have hn := h.n_lt
   intro k
   induction k with

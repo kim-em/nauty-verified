@@ -3,12 +3,12 @@ import BcLoops
 /-!
 # The `v2` loop head of `bestcell_core`
 
-`Row E nnt v2 d`: the machine data `d` at `.Lv2` (instruction 60) for round `v2`: the struct in
+`Row E nnt v2 d`: the machine data `d` at `.Lv2` (instruction 86) for round `v2`: the struct in
 `rdi`, `v2` in `r8`, `nnt` in `r9`, `r10 = workperm + nnt + v2`, `m` in `r12`, `g` in `r13`,
 `r14 = bucket + v2`, the entry `rsp` and DF, the callee-saved registers parked in `xmm0-5`,
 the struct in `xmm6`. `Model E nnt v2 st` is what the model state keeps at the head (starts,
-cached rows, counts). `WinPath E` is the window path's contract, from `.Lwin` (234) after the
-path choice (`blk_round`) to the next head; the pair path (`pair_path`) is `PathFrom 72`.
+cached rows, counts). `WinPath E` is the window path's contract, from `.Lwin` (260) after the
+path choice (`blk_round`) to the next head; the pair path (`pair_path`) is `PathFrom 98`.
 -/
 
 namespace NautyVerified.Hybrid.BcAsm
@@ -56,11 +56,11 @@ def PathFrom [Kraken.WellFormedLayout bc] (pc : Nat) (E : Ctx) (side : Int → P
     d.regs.rax.toBitVec = BitVec.ofNat 64 (st.workperm v2).toNat →
     d.regs.rdx.toBitVec = E.ptn → d.regs.rcx.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64 →
     E.Img st d.dmem →
-    (∀ d' : MachineData, Row E nnt (v2 + 1) d' → E.Img st' d'.dmem → At 63 d' Q) →
+    (∀ d' : MachineData, Row E nnt (v2 + 1) d' → E.Img st' d'.dmem → At 89 d' Q) →
     At pc d Q
 
-/-- The window path (`.Lwin`, 124), taken when `ptn[i + 1] > level`. -/
-def WinPath [Kraken.WellFormedLayout bc] (E : Ctx) : Prop := PathFrom 234 E (fun p => E.P.level < p)
+/-- The window path (`.Lwin`, 150), taken when `ptn[i + 1] > level`. -/
+def WinPath [Kraken.WellFormedLayout bc] (E : Ctx) : Prop := PathFrom 260 E (fun p => E.P.level < p)
 
 /-! ## Arithmetic of the row loops -/
 

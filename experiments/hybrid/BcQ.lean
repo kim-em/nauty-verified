@@ -299,24 +299,24 @@ theorem qstep1 (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit b
       d1 _ _ hd1 (by rw [hz1, hz]) (by rw [hdf1, hdf]) (by rw [hm1]; exact himg)
       (fun d' e1 e2 e3 e4 => cont d' _ _ e1 e2 e3 e4)
 
-/-- `.Lq2e` (151) with `v1 = j` and an even count `v2 - j > 0` left, to `.Lpdone` (125). -/
+/-- `.Lq2e` (177) with `v1 = j` and an even count `v2 - j > 0` left, to `.Lpdone` (151). -/
 theorem loop_q2e (hb : b < E.P.n) (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (b / 64)))
     (hrbx : r1.rbx.toBitVec = bit a) (hrbp : r1.rbp.toBitVec = bit b)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 125 d Q) :
+      At 151 d Q) :
     ∀ k j (d : MachineData) (x y : UInt64), j + 2 * k + 2 = v2 →
       d.regs = loopR r1 j v2 (cntT (pairT E.P nnt a b st.workperm) 0 j) x y → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 j } d.dmem → At 151 d Q := by
+      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 j } d.dmem → At 177 d Q := by
   intro k
   induction k with
   | zero | succ k ih =>
     intro j d x y hk hd hz hdf himg
-    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 151 181 162 0
+    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 177 207 188 0
       (fun R K => R + K * 4#64) (fun R K => by simp) (fun s R10 PA PB MA MB K wa wb r m => blk_q2b1 s R10 PA PB MA MB K wa wb r m)
       (fun s R14 K y => blk_q2h1 s R14 K y) j (by omega) (by omega) d x y (by rw [loopR_sub0]; exact hd) hz hdf himg ?_
     intro d1 x1 y1 hd1 hz1 hdf1 himg1
-    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 162 185 173 1
+    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 188 211 199 1
       (fun R K => R + K * 4#64 + 4#64) (fun R K => rfl)
       (fun s R10 PA PB MA MB K wa wb r m => blk_q2b2 s R10 PA PB MA MB K wa wb r m)
       (fun s R14 K y => blk_q2h2 s R14 K y) (j + 1) (by omega) (by omega) d1 x1 y1
@@ -339,15 +339,15 @@ theorem loop_q2e (hb : b < E.P.n) (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 6
        exact ih (j + 2) d3 x2 y2 (by omega) (by rw [hr3]; rfl) (by rw [hz3, hz2]) (by rw [hdf3, hdf2])
          (by rw [hm3]; exact himg2))
 
-/-- `.Lq2` (135) from `v1 = 0`, to `.Lpdone` (125). -/
+/-- `.Lq2` (161) from `v1 = 0`, to `.Lpdone` (151). -/
 theorem loop_q2 (hb : b < E.P.n) (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (b / 64)))
     (hrbx : r1.rbx.toBitVec = bit a) (hrbp : r1.rbp.toBitVec = bit b) (hv1 : 1 ≤ v2)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 125 d Q)
+      At 151 d Q)
     (d : MachineData) (x y : UInt64)
     (hd : d.regs = loopR r1 0 v2 (cntT (pairT E.P nnt a b st.workperm) 0 0) x y) (hz : d.zmms = z) (hdf : d.df = df)
-    (himg : E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 0 } d.dmem) : At 135 d Q := by
+    (himg : E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 0 } d.dmem) : At 161 d Q := by
   refine At.seq (blk_q2t d (BitVec.ofNat 64 0 - BitVec.ofNat 64 v2) (by simp only [hd, loopR])) ?_
   intro d1 hr1 hz1 hm1 hdf1
   rw [← hm1] at himg
@@ -356,7 +356,7 @@ theorem loop_q2 (hb : b < E.P.n) (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64
     exact loop_q2e h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp cont
       ((v2 - 2) / 2) 0 d1 x y (by omega) (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) himg
   · rw [if_neg (fun e => hp ((par_neg v2 (by omega)).mp e))]
-    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 138 177 148 0
+    refine qstep2 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hb hr11 hrbx hrbp 164 203 174 0
       (fun R K => R + K * 4#64) (fun R K => by simp) (fun s R10 PA PB MA MB K wa wb r m => blk_q2b0 s R10 PA PB MA MB K wa wb r m)
       (fun s R14 K y => blk_q2h0 s R14 K y) 0 (by omega) (by omega) d1 x y (by rw [hr1, hd]) (by rw [hz1, hz])
       (by rw [hdf1, hdf]) himg ?_
@@ -374,23 +374,23 @@ theorem loop_q2 (hb : b < E.P.n) (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64
         ((v2 - 3) / 2) 1 d3 x2 y2 (by omega) (by rw [hr3]; rfl) (by rw [hz3, hz2]) (by rw [hdf3, hdf2])
         (by rw [hm3]; exact himg2)
 
-/-- `.Lq1e` (202) with `v1 = j` and an even count `v2 - j > 0` left, to `.Lpdone` (125). -/
+/-- `.Lq1e` (228) with `v1 = j` and an even count `v2 - j > 0` left, to `.Lpdone` (151). -/
 theorem loop_q1e (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit b)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 125 d Q) :
+      At 151 d Q) :
     ∀ k j (d : MachineData) (x y : UInt64), j + 2 * k + 2 = v2 →
       d.regs = loopR r1 j v2 (cntT (pairT E.P nnt a b st.workperm) 0 j) x y → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 j } d.dmem → At 202 d Q := by
+      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 j } d.dmem → At 228 d Q := by
   intro k
   induction k with
   | zero | succ k ih =>
     intro j d x y hk hd hz hdf himg
-    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 202 226 210 0
+    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 228 252 236 0
       (fun R K => R + K * 4#64) (fun R K => by simp) (fun s R10 PA MM K wa r m => blk_q1b1 s R10 PA MM K wa r m)
       (fun s R14 K y => blk_q1h1 s R14 K y) j (by omega) (by omega) d x y (by rw [loopR_sub0]; exact hd) hz hdf himg ?_
     intro d1 x1 y1 hd1 hz1 hdf1 himg1
-    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 210 230 218 1
+    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 236 256 244 1
       (fun R K => R + K * 4#64 + 4#64) (fun R K => rfl)
       (fun s R10 PA MM K wa r m => blk_q1b2 s R10 PA MM K wa r m)
       (fun s R14 K y => blk_q1h2 s R14 K y) (j + 1) (by omega) (by omega) d1 x1 y1
@@ -413,14 +413,14 @@ theorem loop_q1e (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit
        exact ih (j + 2) d3 x2 y2 (by omega) (by rw [hr3]; rfl) (by rw [hz3, hz2]) (by rw [hdf3, hdf2])
          (by rw [hm3]; exact himg2))
 
-/-- `.Lq1` (189) from `v1 = 0`, to `.Lpdone` (125). -/
+/-- `.Lq1` (215) from `v1 = 0`, to `.Lpdone` (151). -/
 theorem loop_q1 (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit b) (hv1 : 1 ≤ v2)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 125 d Q)
+      At 151 d Q)
     (d : MachineData) (x y : UInt64)
     (hd : d.regs = loopR r1 0 v2 (cntT (pairT E.P nnt a b st.workperm) 0 0) x y) (hz : d.zmms = z) (hdf : d.df = df)
-    (himg : E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 0 } d.dmem) : At 189 d Q := by
+    (himg : E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 0 } d.dmem) : At 215 d Q := by
   refine At.seq (blk_q1t d (BitVec.ofNat 64 0 - BitVec.ofNat 64 v2) (by simp only [hd, loopR])) ?_
   intro d1 hr1 hz1 hm1 hdf1
   rw [← hm1] at himg
@@ -429,7 +429,7 @@ theorem loop_q1 (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit 
     exact loop_q1e h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx cont
       ((v2 - 2) / 2) 0 d1 x y (by omega) (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) himg
   · rw [if_neg (fun e => hp ((par_neg v2 (by omega)).mp e))]
-    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 192 222 199 0
+    refine qstep1 h nnt v2 a b st r1 z df Q hv2 hnnt hv2n hc ha hr10 hr14 hr12 hrsi hab hrbx 218 248 225 0
       (fun R K => R + K * 4#64) (fun R K => by simp) (fun s R10 PA MM K wa r m => blk_q1b0 s R10 PA MM K wa r m)
       (fun s R14 K y => blk_q1h0 s R14 K y) 0 (by omega) (by omega) d1 x y (by rw [hr1, hd]) (by rw [hz1, hz])
       (by rw [hdf1, hdf]) himg ?_
@@ -449,7 +449,7 @@ theorem loop_q1 (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit 
 
 end loops
 
-/-- `.Lpdone` (125): `bucket[v2] += c2`, to the next head. -/
+/-- `.Lpdone` (151): `bucket[v2] += c2`, to the next head. -/
 theorem pdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (r1 : Reg64s) (z : RegZmms)
     (d : MachineData) (x y : UInt64) (Q : MachineState → Prop) (hv2 : v2 < nnt) (hnnt : 2 * nnt ≤ E.P.n)
     (hrdi : r1.rdi.toBitVec = E.A) (hr8 : r1.r8.toBitVec = BitVec.ofNat 64 v2)
@@ -463,7 +463,7 @@ theorem pdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (
     (hd : d.regs = loopR r1 v2 v2 (cntT T 0 v2) x y) (hz : d.zmms = z) (hdf : d.df = E.s0.df)
     (himg : E.Img { st with bucket := addT T st.bucket 0 v2 } d.dmem)
     (cont : ∀ d' : MachineData, Row E nnt (v2 + 1) d' →
-      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 63 d' Q) : At 125 d Q := by
+      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 89 d' Q) : At 151 d Q := by
   have hn := h.n_lt
   have hy := h.load_bk himg v2 (by omega)
   dsimp only at hy
@@ -485,7 +485,7 @@ theorem pdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2
 
 /-- The pair path, from `blk_round`'s pair exit (72) when `ptn[i + 1] ≤ level`. -/
-theorem pair_path : PathFrom 72 E (fun p => p ≤ E.P.level) := by
+theorem pair_path : PathFrom 98 E (fun p => p ≤ E.P.level) := by
   intro nnt v2 st st' d Q h hD hM hround hside hR hrax hrdx hrcx himg cont
   have hn := h.n_lt
   have hm := h.m_lt'
@@ -554,7 +554,7 @@ theorem pair_path : PathFrom 72 E (fun p => p ≤ E.P.level) := by
     have cont' : ∀ (d6 : MachineData) (x y : UInt64),
         d6.regs = loopR d5.regs v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y → d6.zmms = d.zmms →
         d6.df = E.s0.df →
-        E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d6.dmem → At 125 d6 Q :=
+        E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d6.dmem → At 151 d6 Q :=
       fun d6 x y hd6 hz6 hdf6 himg6 =>
         pdone h nnt v2 st _ d5.regs d.zmms d6 x y Q hv2 hnnt (by rw [hr5]; exact qdi) (by rw [hr5]; exact q8)
           (by rw [hr5]; exact q9) (by rw [hr5]; exact q10) (by rw [hr5]; exact q12) (by rw [hr5]; exact q13)
@@ -580,7 +580,7 @@ theorem pair_path : PathFrom 72 E (fun p => p ≤ E.P.level) := by
     have cont' : ∀ (d6 : MachineData) (x y : UInt64),
         d6.regs = loopR d4.regs v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y → d6.zmms = d.zmms →
         d6.df = E.s0.df →
-        E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d6.dmem → At 125 d6 Q :=
+        E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d6.dmem → At 151 d6 Q :=
       fun d6 x y hd6 hz6 hdf6 himg6 =>
         pdone h nnt v2 st _ d4.regs d.zmms d6 x y Q hv2 hnnt qdi q8 q9 q10 q12 q13 q14 qsp hzz hd6 hz6 hdf6 himg6 cont
     cases hx : d4.regs.rax.toBitVec.msb
