@@ -1,0 +1,100 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 28,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 52,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "52": 0.0202
+    },
+    "host_mean": 0.3705,
+    "loadavg": [
+      100.94,
+      112.18,
+      128.18
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "52": 0.1209
+    },
+    "host_mean": 0.5144,
+    "loadavg": [
+      245.91,
+      194.5,
+      160.01
+    ]
+  },
+  "started": "2026-12-15T20:05:37Z",
+  "seconds": 1233.5,
+  "platform": "Linux-6.12.120-145.219.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "3befe5c31116fd167d526c4cda4d7d2d58c6f91c",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    },
+    {
+      "label": "track1-g1",
+      "role": "track1",
+      "path": ".lake/verified-opt/track1-g1/dense",
+      "build": "track 1 G1 (primary; gcc runtime, static freestanding link like track 4's): branch opt/track1-g1 38e4a8fd, ELF in opt-track1-tly .lake/guard-g1/static/dense; verified by the coordinator; sha256 checked",
+      "sha256": "9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2"
+    },
+    {
+      "label": "track1-p2h",
+      "role": "track1-secondary",
+      "path": ".lake/verified-opt/track1-p2h/dense",
+      "build": "track 1 gcc runtime p2h (primary dense): opt/track1 34476895 (Statement/ unchanged), ELF in opt-track1-tly .lake/guard-p2h; trust check 36436 constants EXIT 0, no sorryAx (.lake/l6/trustB.log); guard EXIT 0 (.lake/l6/guard-p2h.log); unr's flags and link; sparse unchanged (be981fec, unr); sha256 checked",
+      "sha256": "ba7a2a2cb6635c4ccc11c77ee802757eeefe34bae183586986e4af697f107531"
+    },
+    {
+      "label": "track2-check33",
+      "role": "track2-previous",
+      "path": ".lake/verified-opt/track2-check33/external/dense-hybrid",
+      "build": "track 2 check33 dense (refine_cells ow2nm with one-word and pair modes, refine_trivial vTn; needs POPCNT/LZCNT/AVX/BMI1/BMI2): opt/track2 e3f1b946 (merge of opt/track2-c33b), TRUST and SHA256SUMS at 2ce9b93a (list this hash); ELF from opt-track2 .lake/t2-check33/external/dense-hybrid (log and SHA256SUMS copied to .lake/verified-opt/track2-check33/); t2-check33.log lines 273268-273269 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 347600 trust check passed 986101 constants, line 347622 EXIT 0; coordinator-verified; sha256 checked",
+      "sha256": "44668f13b83a82419ba069bbce19e76a1ab5ab37fefe2f6e2b33ea13a7eef823"
+    },
+    {
+      "label": "track2-check36",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check36/external/dense-hybrid",
+      "build": "track 2 check36 dense (cheapautom replaced by its Kraken-proved routine; static): ELF from opt-track2 .lake/t2-check36/external/dense-hybrid; opt/track2 970e96d0 (merge of opt/track2-c36; check36 commit 5dfae722, TRUST and SHA256SUMS list this hash); t2-check36.log lines 276857-276858 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 351518 trust check passed 1010698 constants, line 351545 EXIT 0 (log, SHA256SUMS and asm.json copied to .lake/verified-opt/track2-check36/); coordinator-verified; sha256 checked",
+      "sha256": "5879bf8953373c7d532e0555d62c65b7baf3179c57c6e5411d05e6b946353b3a"
+    },
+    {
+      "label": "track3-iter11",
+      "role": "track3-previous",
+      "path": ".lake/verified-opt/track3-iter11/dense",
+      "build": "track 3 dense iteration 11 (TC2b: t3_targetcell + t3_tcR; includes iterations 9 and 10): opt/track3 999fb5b9 (merge of t3/i11); ELF from ~/track3-scratch/l11/rb/b-c2ef8852/dense; ~/track3-scratch/logs/check_trust_d11.log line 130648 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 130657 trust check passed 41225 constants, line 130662 EXIT 0; coordinator-verified; sha256 checked",
+      "sha256": "e34b4a48a20ad825490fcdaa3077077eea36294106914e11fdb93a26a3f6bfdb"
+    },
+    {
+      "label": "track3-iter12",
+      "role": "track3",
+      "path": ".lake/verified-opt/track3-iter12/dense",
+      "build": "track 3 dense iteration 12 (M1: t3_rout, t3_rsel; static): opt/track3 d14ddbcc (merge of t3/i12); ELF from ~/track3-scratch/l11/rb/b-a57ba8be/dense; ~/track3-scratch/logs/check_trust_d12.log line 131680 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 131689 trust check passed 41811 constants, line 131694 EXIT 0; coordinator-verified; sha256 checked",
+      "sha256": "fa61e9f920de6b06d83752cb91d2972eeaf45819a1d3b079055b716fd2843014"
+    }
+  ],
+  "failure": null
+}
