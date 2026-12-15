@@ -1581,7 +1581,7 @@ t3s_pad7:
    the call). Bounds: k, r14 are in [0, 2^31) (r14 = sum of degrees, each an int), signed compares. */
 	.globl t3s_nv_read_e
 	.type t3s_nv_read_e,@function
-.macro PARSE v, d, fail, ok
+.macro PARSE v, d, vq, dq, fail, ok
 	movzbl	0x414160(%rcx), \v
 	cmpl	$10, \v
 	je	1f
@@ -1599,8 +1599,8 @@ t3s_pad7:
 	subl	$48, \d
 	cmpl	$9, \d
 	ja	.Lp\@_\i
-	leal	(\v,\v,4), \v
-	leal	(\d,\v,2), \v
+	leal	(\vq,\vq,4), \v
+	leal	(\dq,\vq,2), \v
 	.endr
 	jmp	\fail
 	.irp i,2,3,4,5,6,7
@@ -1614,7 +1614,7 @@ t3s_nv_read_e:
 	leaq	8(%rcx), %rax
 	cmpq	%r11, %rax
 	ja	.Lre_old
-	PARSE	%eax, %edx, .Lre_old, .Lre_1
+	PARSE	%eax, %edx, %rax, %rdx, .Lre_old, .Lre_1
 .Lre_1:
 	movq	24(%rsp), %r8		/* k */
 	movq	104(%rsp), %r9		/* e */
@@ -1625,7 +1625,7 @@ t3s_nv_read_e:
 	leaq	8(%rcx), %rdx
 	cmpq	%r11, %rdx
 	ja	.Lre_done
-	PARSE	%esi, %edx, .Lre_back, .Lre_2
+	PARSE	%esi, %edx, %rsi, %rdx, .Lre_back, .Lre_2
 .Lre_2:
 	movl	%eax, (%r9,%r8,4)	/* e[k] = V_k */
 	addq	$1, %r8
