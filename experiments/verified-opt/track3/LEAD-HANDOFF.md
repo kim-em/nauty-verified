@@ -38,6 +38,10 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   - dense it13: P13a (t3/i13; EQ+WS proved 05b7b2fb) and P13b (t3/i13b; B2 run built baf9543b, NcLoop next).
   - dense it14 EW4: P14 handed off to P14b, which handed off to **P14c a8421d3c3d08da88a** (wt-p14, t3/p14 cb72a5dc: pure + phase 1 + half of phase 2; handoffs in `l12/p14/`, `l12/p14b/`).
   - sparse it9: S9a handed off to **S9c a93fa960fd2f7dbfc** (wt-s9a, t3/s9a: base 381b96b0, IA 9458c10e t3s_isautom_spec; does CA, then the integration). **S9b a7bb3680d7d51a0b6** (t3/s9b f77f37c4: t3s_distvals_spec; call glue building).
+- **Sparse it9 asm is now t3/sq-dv4 d08e2a2b** (ELF b85764d804cf8c1619a16979d6e4f567ffe9bb183147baade5542824a1f7b5d0). Main approved it, conditional on the 10-round alignment gate (`l12/dv4/run.sh`). f6ed5fe2 is unprovable.
+- **Write-up example, bug #4 (found by S9c):** t3s_cheapautom2's 8-lane block skip `addq $8,%rax; jmp .Lc2_v` can land on i = n when ptn[n-8..n) are all <= level (e.g. n = 8 with a discrete partition). `jg .Lc2_sing` then reads ptn[n], outside CellsAt 4 p ptn n. If ptn[n] > level it reads further and can return a wrong result. Fix: `cmpq %rcx,%rax; jae .Lc2_fin` after the stride. The routine grows by 9 bytes inside pad10, so t3s_distvals stays at 0x40f080.
+- New brief rule (main): every block skip or unrolled loop re-checks the bound after each stride, before any read (`meas-brief13.txt` STRIDE BOUNDS).
+- Main: Callees.lean's DistvalsSpec at t3sDistvalsA is proof-internal (SortintsSpec precedent); Final/Sparse.lean and the trusted list are untouched.
 - DQ a814eba10c8615548 (wt-dq, t3/dq from b700f3e1, brief `l12/meas-brief13.txt`, 3 h box): dense it14 candidates vs 6639844e, starting with a profile at THROTTLE = 0 (`l12/prof/d13-bysym.txt`). New baseline copy: `l12/base/dense-6639844e`.
 
 ## 00000000000. Next lead: start here (twelfth lead's final update, ad36431d8cc4d96ca)
