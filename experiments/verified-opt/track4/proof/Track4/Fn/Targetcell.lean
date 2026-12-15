@@ -3,7 +3,7 @@ import Track4.Fn.TargetcellCore
 import Track4.Fn.Maketargetcell
 import Track4.Lib.RomInv
 import Track4.Fn.Isautom
-import Track4.Fn.T3Targetcell.Contract
+import Track4.Fn.T3Targetcell.TcROk
 import Kraken.Tactics
 import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
