@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Distvals.Body
+import Track4.Sp.Fn.T3Distvals.Addr
 import Track4.Sparse.All
 
 /-!
@@ -18,7 +19,6 @@ open Track4.Sparse Track4.NautyState Track4.SparseDispatch Track4.Fn
 set_option maxRecDepth 100000
 
 /-- `t3s_distvals` in the sparse image. -/
-abbrev t3sDistvalsA : Int := 0x40f080
 
 theorem chunk094_eq : chunk094 = dvProg := by decide
 
