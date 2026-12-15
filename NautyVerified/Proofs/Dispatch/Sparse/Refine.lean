@@ -194,12 +194,25 @@ theorem sparse_refine (xi : ExternalCalls) (M : Nat) :
     · exact absurd h (by decide)
     · exact hw.1.notin _ (hU _ h) hL
     · exact h (hw.2.1 _ hL)
+  have hniW : ¬ (Sparse.Isautom.Block.nvIasgArg ∈ L.cblocks ∨ proSet L m Sparse.Isautom.Block.nvIasgArg) := by
+    have hL := wglobs_L (z := Sparse.Isautom.Block.nvIasgArg) (by decide)
+    rintro (h | h | h | h | h | h)
+    · simp only [Loc.cblocks, L, List.mem_cons, List.mem_nil_iff, or_false] at h
+      have hz : Sparse.Isautom.Block.nvIasgArg ∈ [bl, bp, bn, bc, ba, bk] := by
+        rcases h with h | h | h | h | h <;> simp [h]
+      exact (hout _ hz (hw.2.1 _ hL)).1 (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact hw.1.notin _ (hU _ h) hL
+    · exact h (hw.2.1 _ hL)
   have cp : ∀ {c : Nat}, n ≤ c → 0 < c := fun h => by have := hc.n0; omega
   refine ⟨rfl, hlab', hptn', hnc', ⟨cv, hcnt.unch hu hbcW⟩, hact', hk', sparse_step hw hv hu
     sparseWGlobs sparseSlots (fun _ h => h) (fun _ h => h) (fun q hq hn => absurd hq hn) hW hout
     ?_ ?_ ⟨_, _, _, _, hM1'⟩ ⟨_, _, _, _, hM2'⟩ ⟨c3', b3', hscr'.d3, hscr'.w3⟩
     ⟨⟨c1', b1', hscr'.d1, hscr'.i1⟩, ⟨c2', b2', hscr'.d2, hscr'.i2⟩, ⟨c4', b4', hscr'.d4, hscr'.i4⟩⟩
-    ?_ (.inr hsg') (.inr fun o ho => (Keep.unch hu hnbW).perm o _ (hw.2.2.2.2.2.2.2 o ho))⟩
+    ?_ (.inr hsg') (.inr fun o ho => (Keep.unch hu hnbW).perm o _ (hw.2.2.2.2.2.2.2.1 o ho))
+    (.inr fun o ho => (Keep.unch hu hniW).perm o _ (hw.2.2.2.2.2.2.2.2 o ho))⟩
   · intro p hp
     simp only [sparseSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
