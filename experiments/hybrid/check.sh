@@ -127,7 +127,7 @@ python3 "$here/extract.py" "$sparse_elf" sparseCaProgram cheapautom_sg > "$work/
 #eval IO.println (reprStr bcProgram)" | lean --stdin > bc.ast
         # As for refine_cells: every movsx in bestcell_core is movslq.
         sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" bc.ast
-        { echo "import BcDecode"; echo "example : bcProgram ="; cat bc.ast; echo ":= rfl"; } | lean --stdin
+        { echo "import BcDecode"; echo "set_option maxRecDepth 100000 in"; echo "example : bcProgram ="; cat bc.ast; echo ":= rfl"; } | lean --stdin
         lean -o IaDecode.olean IaDecode.lean
         echo "import IaDecode
 #eval IO.println (reprStr iaProgram)" | lean --stdin > ia.ast
