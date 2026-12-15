@@ -1269,6 +1269,166 @@ t3_refa:
 	call	alloc_error
 	.size t3_refa, .-t3_refa
 
+	.globl t3_pad3
+	.type t3_pad3,@function
+t3_pad3:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad3, .-t3_pad3
+
+/* t3_nv_read(): NvRead's contract (freestanding.c's nv_read, called by main's four
+   `call nv_read`, redirected here by ARCHITECTURE amendment 2a). Iteration-3 candidate IO1
+   (unrolled, branchy, no loop): the fast path is one whitespace byte at p = inpos (the previous
+   number's terminator), then 1..6 digits at p+1.., then a non-digit at p+i, i in 2..7, all inside
+   the window [p, p+8) with p + 8 <= inlen (so every byte read is inside inbuf: inlen <= 65536).
+   On it, inpos = p + i (a constant offset per exit, so the inpos store -> next call's load
+   chain is one add) and rax = the digits' value (V = 10 V + d, at most 6 digits, no wrap).
+   Every other case (p + 8 > inlen, c0 not whitespace, c1 not a digit (more whitespace, a sign,
+   a bad byte), 7 or more digits) tail-jumps to the old nv_read (0x401670) before anything is
+   written, with rsp and memory as at entry. Statics (absolute): inlen 0x410130, inpos 0x410138,
+   inbuf 0x410140. No stack, no calls. rcx p, rax c0 / V, rdx c_i - 48. */
+	.globl t3_nv_read
+	.type t3_nv_read,@function
+t3_nv_read:
+	movq	0x410138, %rcx		/* p = inpos */
+	leaq	8(%rcx), %rax
+	cmpq	0x410130, %rax
+	ja	.Lr_old			/* p + 8 > inlen -> old */
+	movzbl	0x410140(%rcx), %eax	/* c0 = inbuf[p] */
+	cmpq	$10, %rax
+	jne	.Lr_ws			/* not '\n': the other whitespace, else old */
+.Lr_go:
+	movzbl	0x410141(%rcx), %eax
+	subq	$48, %rax		/* V = c1 - 48 */
+	cmpq	$9, %rax
+	ja	.Lr_old			/* c1 not a digit -> old */
+	movzbl	0x410142(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e2			/* c2 not a digit: the terminator at p + 2 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x410143(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e3			/* c3 not a digit: the terminator at p + 3 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x410144(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e4			/* c4 not a digit: the terminator at p + 4 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x410145(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e5			/* c5 not a digit: the terminator at p + 5 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x410146(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e6			/* c6 not a digit: the terminator at p + 6 */
+	leaq	(%rax,%rax,4), %rax
+	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
+	movzbl	0x410147(%rcx), %edx
+	subq	$48, %rdx
+	cmpq	$9, %rdx
+	ja	.Lr_e7			/* c7 not a digit: the terminator at p + 7 */
+	jmp	.Lr_old			/* 7 digits: no terminator in the window -> old */
+.Lr_e2:
+	addq	$2, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_e3:
+	addq	$3, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_e4:
+	addq	$4, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_e5:
+	addq	$5, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_e6:
+	addq	$6, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_e7:
+	addq	$7, %rcx
+	movq	%rcx, 0x410138
+	ret
+.Lr_ws:
+	cmpq	$32, %rax
+	je	.Lr_go
+	subq	$9, %rax
+	cmpq	$4, %rax
+	jbe	.Lr_go
+.Lr_old:
+	jmp	0x401670
+	.size t3_nv_read, .-t3_nv_read
+
+	.globl t3_pad4
+	.type t3_pad4,@function
+t3_pad4:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad4, .-t3_pad4
+
+/* t3_nv_write(x = rdi): NvWrite's contract (freestanding.c's nv_write, called by main's and
+   emit_generator's `call nv_write`, redirected here by ARCHITECTURE amendment 2a). Design and
+   reference C: track3/lead/sp-iter3-design.md.
+   The fast path for 0 <= x <= 99999999 and outlen <= OUTCAP - 24 (no flush): the 8 decimal
+   digits of x (with leading zeros) are formed in one register by multiplications (x = hi 10^4 +
+   lo, then each half = h 100 + r, then each of those = t 10 + u), most significant digit in
+   the low byte; the leading zeros are counted from the lowest set bit (bsr of y & -y); the
+   digits, shifted down, are stored as one 8-byte word at outbuf + outlen, then '\n' after the
+   last digit, and outlen is advanced. Every other x, or a full buffer, tail-jumps to the old
+   nv_write (0x4013c0) before anything is written. Statics (absolute): outlen 0x420140, outbuf
+   0x420160. No stack, no calls. rdi x, r8 L, rsi digits, rax rdx rcx temporaries. */
+	.globl t3_nv_write
+	.type t3_nv_write,@function
+t3_nv_write:
+	movq	0x420140, %r8		/* L = outlen */
+	cmpq	$9999, %rdi
+	ja	.Lw_old			/* x < 0 or x >= 10^4 -> old */
+	cmpq	$65528, %r8
+	ja	.Lw_old			/* L + 8 > OUTCAP (maybe a flush) -> old */
+	xorl	%eax, %eax
+	cmpq	$1000, %rdi
+	adcq	$0, %rax
+	cmpq	$100, %rdi
+	adcq	$0, %rax
+	cmpq	$10, %rdi
+	adcq	$0, %rax		/* z = [x<1000]+[x<100]+[x<10], leading zero digits of 4 */
+	movl	$5, %edx
+	subq	%rax, %rdx		/* k = ndig + 1 */
+	addq	%r8, %rdx
+	movq	%rdx, 0x420140		/* outlen = L + ndig + 1, early */
+	imulq	$5243, %rdi, %rcx
+	movq	%rdi, %rsi
+	shlq	$16, %rsi		/* x << 16 */
+	shrq	$19, %rcx		/* hi = x / 100 */
+	imulq	$-6553599, %rcx, %rcx	/* hi (1 - 100 * 2^16) */
+	addq	%rcx, %rsi		/* m = hi | (x - 100 hi) << 16: two 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rcx
+	shrq	$10, %rcx
+	andq	$0x000f000f, %rcx	/* t = m / 10 in each lane */
+	imulq	$-2559, %rcx, %rcx	/* t (1 - 10 * 2^8) */
+	shlq	$8, %rsi
+	movabsq	$0x0a30303030, %rdx
+	addq	%rdx, %rsi
+	addq	%rcx, %rsi		/* t | (m - 10 t) << 8, plus '0' per digit and '\n' in byte 4 */
+	leaq	0(,%rax,8), %rcx
+	shrq	%cl, %rsi		/* the ndig digits, '\n', zero bytes */
+	movq	%rsi, 0x420160(%r8)	/* outbuf[L .. L+8) */
+	ret
+.Lw_old:
+	jmp	0x4013c0
+	.size t3_nv_write, .-t3_nv_write
+
+
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
 	.globl t3_free
