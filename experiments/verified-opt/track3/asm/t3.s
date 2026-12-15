@@ -1049,36 +1049,39 @@ t3_pad1:
 
 /* t3_isautom(g, perm, digraph, m, n): naugraph.c's isautom for undirected graphs (contract
    Dispatch.IsautomC: rdi g, rsi perm, edx digraph = 0 (ignored), ecx m, r8d n; SysV.Call 96;
-   no calls, no statics, no memory writes except the three pushes). The C
-   (iter2-design.md §3, track 1's isautom with bsr for the bit search):
+   no calls, no statics, no memory writes except the three pushes). Dense iteration-8
+   candidate IApc (t3/db): the result is
+
+     TRUE iff for every i < n and every j in row i with j > i, perm[j] is in row perm[i],
+
+   computed as below. Within a word the bits are taken lowest bit first (the largest element
+   first; the C takes the least first). That is the same conjunction, and every read is
+   inside g and perm whatever the order, so only the order of the reads and the exit point on
+   FALSE differ from the C. No bsr: on the measured host (AMD Zen 4) bsr is slow and popcnt is
+   not.
 
      for (i = 0; i < n; ++i) {                                          .Lia_row
-         pg = g + m*i; pgp = g + m*perm[i];
-         w = SETWD(i); x = pg[w] & (0x7fffffffffffffff >> SETBT(i));
-         for (;;) {                                                     .Lia_bits
-             while (x != 0) {
-                 b = 63 - bsr(x); x ^= 1 << bsr(x);
-                 pj = perm[64*w + b];
-                 if (!ISELEMENT(pgp, pj)) return FALSE;                 .Lia_false
+         pgp = g + m*perm[i]; pgend = g + m*(i+1);
+         k = SETWD(i) - m; pw = perm + 64*SETWD(i);
+         x = pgend[k] & (0x7fffffffffffffff >> SETBT(i));
+         for (;;) {
+             while (x != 0) {                                           .Lia_bits
+                 b = popcount(x ^ -x);      (63 - index of the lowest set bit)
+                 x &= x - 1;
+                 pj = pw[b];
+                 if (!((pgp[pj >> 6] << (pj & 63)) & MIN)) return FALSE; .Lia_false
              }
-             if (++w == m) break;                                       .Lia_word
-             x = pg[w];
+             if (++k == 0) break;                                       .Lia_word
+             pw += 64; x = pgend[k];
          }
      }                                                                  .Lia_next
      return TRUE;                                                       .Lia_true
 
    Stack: 3 pushes (rbx, rbp, r12) = 24 bytes below the return address, of the 96 allowed.
-   Register maps (all 64-bit, every index non-negative and < 2^37):
-     Map R (.Lia_row head): rdi g, rsi perm, r8 n, r9 m (zero-extended), r10 i,
-                            r11 pg = g + 8*m*i.
-     Map B (.Lia_bits head): Map R plus rbx pgp = g + 8*m*perm[i], rbp w, r12 x;
-                            rax, rcx, rdx scratch.
-   bsr(x) (x != 0) is 63 - clz(x), so b = clz(x) = 63 - bsr(x) and the index 64*w + b is
-   computed as 64*w + 63 - bsr(x). ISELEMENT(pgp, pj) is `test mask, pgp[pj >> 6]` with
-   mask = 0x8000000000000000 >> (pj & 63) (shrq %cl uses cl & 63). Flags are never read after
-   a shift by cl. perm entries are read with movslq (they are < n < 2^31).
-   Deviations from the C: none in the loop structure; inside .Lia_bits the bit is cleared
-   (xor with 1 << bsr(x)) before perm is read, as in the C. */
+   Registers: rdi g, rsi perm, r8 n, r9 m (zero-extended), r12 i, rbp pgend, r10 pgp,
+   rbx k = w - m (in [-m, 0)), r11 pw, rax x; rcx, rdx scratch. All indices non-negative and
+   < 2^37. perm entries are read with movslq (they are < n < 2^31). Flags are never read
+   after a shift by cl (shlq %cl is followed by testq). */
 	.p2align 6
 	.globl t3_isautom
 	.type t3_isautom,@function
@@ -1088,49 +1091,53 @@ t3_isautom:
 	pushq	%r12
 	movl	%ecx, %r9d		/* m */
 	movl	%r8d, %r8d		/* n */
-	xorl	%r10d, %r10d		/* i = 0 */
-	movq	%rdi, %r11		/* pg = g */
-.Lia_row:				/* head, Map R */
-	cmpq	%r8, %r10
+	xorl	%r12d, %r12d		/* i = 0 */
+	leaq	(%rdi,%r9,8), %rbp	/* pgend = g + m (row i + 1) */
+.Lia_row:				/* head: r12 i, rbp pgend = g + m (i + 1) */
+	cmpq	%r8, %r12
 	jae	.Lia_true		/* i >= n */
-	movslq	(%rsi,%r10,4), %rbx	/* perm[i] */
-	imulq	%r9, %rbx		/* m * perm[i] */
-	leaq	(%rdi,%rbx,8), %rbx	/* pgp */
-	movq	%r10, %rbp
-	shrq	$6, %rbp		/* w = SETWD(i) */
-	movq	%r10, %rcx		/* cl & 63 = SETBT(i) */
-	movabsq	$0x7fffffffffffffff, %r12
-	shrq	%cl, %r12
-	andq	(%r11,%rbp,8), %r12	/* x = pg[w] & bits after i */
-.Lia_bits:				/* head, Map B */
-	testq	%r12, %r12
-	je	.Lia_word		/* x == 0 */
-	bsrq	%r12, %rcx		/* rcx = bsr(x) = 63 - b */
-	movl	$1, %eax
-	shlq	%cl, %rax
-	xorq	%rax, %r12		/* x ^= 1 << bsr(x) */
-	movq	%rbp, %rax
-	shlq	$6, %rax
-	addq	$63, %rax
-	subq	%rcx, %rax		/* 64*w + b */
-	movslq	(%rsi,%rax,4), %rcx	/* pj = perm[64*w + b] */
-	movq	%rcx, %rdx
+	movslq	(%rsi,%r12,4), %rax	/* perm[i] */
+	imulq	%r9, %rax		/* m * perm[i] */
+	leaq	(%rdi,%rax,8), %r10	/* pgp */
+	movq	%r12, %rbx
+	shrq	$6, %rbx		/* w = SETWD(i) */
+	movq	%rbx, %r11
+	shlq	$8, %r11
+	addq	%rsi, %r11		/* pw = perm + 64 w */
+	subq	%r9, %rbx		/* k = w - m < 0 */
+	movl	%r12d, %ecx		/* cl & 63 = SETBT(i) */
+	movabsq	$0x7fffffffffffffff, %rax
+	shrq	%cl, %rax
+	andq	(%rbp,%rbx,8), %rax	/* x = pg[w] & bits after i */
+	testq	%rax, %rax
+	je	.Lia_word
+.Lia_bits:				/* x != 0; rbx k = w - m, r10 pgp, r11 pw */
+	movq	%rax, %rdx
+	negq	%rdx
+	xorq	%rax, %rdx		/* x ^ -x: the bits above the lowest set bit of x */
+	popcntq	%rdx, %rcx		/* b = 63 - (index of x's lowest set bit): the largest element */
+	leaq	-1(%rax), %rdx
+	andq	%rdx, %rax		/* x &= x - 1: that element removed */
+	movslq	(%r11,%rcx,4), %rdx	/* pj = perm[64 w + b] */
+	movl	%edx, %ecx
 	shrq	$6, %rdx		/* SETWD(pj) */
-	movq	(%rbx,%rdx,8), %rdx	/* pgp[SETWD(pj)] */
-	movabsq	$MIN, %rax
-	shrq	%cl, %rax		/* bit(pj) */
-	testq	%rax, %rdx
-	je	.Lia_false		/* !ISELEMENT(pgp, pj) */
-	jmp	.Lia_bits
+	movq	(%r10,%rdx,8), %rdx	/* pgp[SETWD(pj)] */
+	shlq	%cl, %rdx		/* bit SETBT(pj) to the sign */
+	testq	%rdx, %rdx
+	jns	.Lia_false		/* !ISELEMENT(pgp, pj) */
+	testq	%rax, %rax
+	jne	.Lia_bits
 .Lia_word:
-	incq	%rbp			/* ++w */
-	cmpq	%r9, %rbp
+	incq	%rbx			/* ++w */
 	je	.Lia_next		/* w == m */
-	movq	(%r11,%rbp,8), %r12	/* x = pg[w] */
+	addq	$256, %r11		/* pw += 64 */
+	movq	(%rbp,%rbx,8), %rax	/* x = pg[w] */
+	testq	%rax, %rax
+	je	.Lia_word
 	jmp	.Lia_bits
 .Lia_next:
-	incq	%r10			/* ++i */
-	leaq	(%r11,%r9,8), %r11	/* pg += m */
+	incq	%r12			/* ++i */
+	leaq	(%rbp,%r9,8), %rbp	/* pgend += m */
 	jmp	.Lia_row
 .Lia_true:
 	movl	$1, %eax
@@ -1268,166 +1275,6 @@ t3_refa:
 	movl	$0x40d327, %edi		/* "refine" */
 	call	alloc_error
 	.size t3_refa, .-t3_refa
-
-	.globl t3_pad3
-	.type t3_pad3,@function
-t3_pad3:
-	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
-	.size t3_pad3, .-t3_pad3
-
-/* t3_nv_read(): NvRead's contract (freestanding.c's nv_read, called by main's four
-   `call nv_read`, redirected here by ARCHITECTURE amendment 2a). Iteration-3 candidate IO1
-   (unrolled, branchy, no loop): the fast path is one whitespace byte at p = inpos (the previous
-   number's terminator), then 1..6 digits at p+1.., then a non-digit at p+i, i in 2..7, all inside
-   the window [p, p+8) with p + 8 <= inlen (so every byte read is inside inbuf: inlen <= 65536).
-   On it, inpos = p + i (a constant offset per exit, so the inpos store -> next call's load
-   chain is one add) and rax = the digits' value (V = 10 V + d, at most 6 digits, no wrap).
-   Every other case (p + 8 > inlen, c0 not whitespace, c1 not a digit (more whitespace, a sign,
-   a bad byte), 7 or more digits) tail-jumps to the old nv_read (0x401670) before anything is
-   written, with rsp and memory as at entry. Statics (absolute): inlen 0x410130, inpos 0x410138,
-   inbuf 0x410140. No stack, no calls. rcx p, rax c0 / V, rdx c_i - 48. */
-	.globl t3_nv_read
-	.type t3_nv_read,@function
-t3_nv_read:
-	movq	0x410138, %rcx		/* p = inpos */
-	leaq	8(%rcx), %rax
-	cmpq	0x410130, %rax
-	ja	.Lr_old			/* p + 8 > inlen -> old */
-	movzbl	0x410140(%rcx), %eax	/* c0 = inbuf[p] */
-	cmpq	$10, %rax
-	jne	.Lr_ws			/* not '\n': the other whitespace, else old */
-.Lr_go:
-	movzbl	0x410141(%rcx), %eax
-	subq	$48, %rax		/* V = c1 - 48 */
-	cmpq	$9, %rax
-	ja	.Lr_old			/* c1 not a digit -> old */
-	movzbl	0x410142(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e2			/* c2 not a digit: the terminator at p + 2 */
-	leaq	(%rax,%rax,4), %rax
-	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-	movzbl	0x410143(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e3			/* c3 not a digit: the terminator at p + 3 */
-	leaq	(%rax,%rax,4), %rax
-	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-	movzbl	0x410144(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e4			/* c4 not a digit: the terminator at p + 4 */
-	leaq	(%rax,%rax,4), %rax
-	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-	movzbl	0x410145(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e5			/* c5 not a digit: the terminator at p + 5 */
-	leaq	(%rax,%rax,4), %rax
-	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-	movzbl	0x410146(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e6			/* c6 not a digit: the terminator at p + 6 */
-	leaq	(%rax,%rax,4), %rax
-	leaq	(%rdx,%rax,2), %rax	/* V = 10 V + d */
-	movzbl	0x410147(%rcx), %edx
-	subq	$48, %rdx
-	cmpq	$9, %rdx
-	ja	.Lr_e7			/* c7 not a digit: the terminator at p + 7 */
-	jmp	.Lr_old			/* 7 digits: no terminator in the window -> old */
-.Lr_e2:
-	addq	$2, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_e3:
-	addq	$3, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_e4:
-	addq	$4, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_e5:
-	addq	$5, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_e6:
-	addq	$6, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_e7:
-	addq	$7, %rcx
-	movq	%rcx, 0x410138
-	ret
-.Lr_ws:
-	cmpq	$32, %rax
-	je	.Lr_go
-	subq	$9, %rax
-	cmpq	$4, %rax
-	jbe	.Lr_go
-.Lr_old:
-	jmp	0x401670
-	.size t3_nv_read, .-t3_nv_read
-
-	.globl t3_pad4
-	.type t3_pad4,@function
-t3_pad4:
-	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
-	.size t3_pad4, .-t3_pad4
-
-/* t3_nv_write(x = rdi): NvWrite's contract (freestanding.c's nv_write, called by main's and
-   emit_generator's `call nv_write`, redirected here by ARCHITECTURE amendment 2a). Design and
-   reference C: track3/lead/sp-iter3-design.md.
-   The fast path for 0 <= x <= 99999999 and outlen <= OUTCAP - 24 (no flush): the 8 decimal
-   digits of x (with leading zeros) are formed in one register by multiplications (x = hi 10^4 +
-   lo, then each half = h 100 + r, then each of those = t 10 + u), most significant digit in
-   the low byte; the leading zeros are counted from the lowest set bit (bsr of y & -y); the
-   digits, shifted down, are stored as one 8-byte word at outbuf + outlen, then '\n' after the
-   last digit, and outlen is advanced. Every other x, or a full buffer, tail-jumps to the old
-   nv_write (0x4013c0) before anything is written. Statics (absolute): outlen 0x420140, outbuf
-   0x420160. No stack, no calls. rdi x, r8 L, rsi digits, rax rdx rcx temporaries. */
-	.globl t3_nv_write
-	.type t3_nv_write,@function
-t3_nv_write:
-	movq	0x420140, %r8		/* L = outlen */
-	cmpq	$9999, %rdi
-	ja	.Lw_old			/* x < 0 or x >= 10^4 -> old */
-	cmpq	$65528, %r8
-	ja	.Lw_old			/* L + 8 > OUTCAP (maybe a flush) -> old */
-	xorl	%eax, %eax
-	cmpq	$1000, %rdi
-	adcq	$0, %rax
-	cmpq	$100, %rdi
-	adcq	$0, %rax
-	cmpq	$10, %rdi
-	adcq	$0, %rax		/* z = [x<1000]+[x<100]+[x<10], leading zero digits of 4 */
-	movl	$5, %edx
-	subq	%rax, %rdx		/* k = ndig + 1 */
-	addq	%r8, %rdx
-	movq	%rdx, 0x420140		/* outlen = L + ndig + 1, early */
-	imulq	$5243, %rdi, %rcx
-	movq	%rdi, %rsi
-	shlq	$16, %rsi		/* x << 16 */
-	shrq	$19, %rcx		/* hi = x / 100 */
-	imulq	$-6553599, %rcx, %rcx	/* hi (1 - 100 * 2^16) */
-	addq	%rcx, %rsi		/* m = hi | (x - 100 hi) << 16: two 16-bit lanes < 100 */
-	imulq	$103, %rsi, %rcx
-	shrq	$10, %rcx
-	andq	$0x000f000f, %rcx	/* t = m / 10 in each lane */
-	imulq	$-2559, %rcx, %rcx	/* t (1 - 10 * 2^8) */
-	shlq	$8, %rsi
-	movabsq	$0x0a30303030, %rdx
-	addq	%rdx, %rsi
-	addq	%rcx, %rsi		/* t | (m - 10 t) << 8, plus '0' per digit and '\n' in byte 4 */
-	leaq	0(,%rax,8), %rcx
-	shrq	%cl, %rsi		/* the ndig digits, '\n', zero bytes */
-	movq	%rsi, 0x420160(%r8)	/* outbuf[L .. L+8) */
-	ret
-.Lw_old:
-	jmp	0x4013c0
-	.size t3_nv_write, .-t3_nv_write
-
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
