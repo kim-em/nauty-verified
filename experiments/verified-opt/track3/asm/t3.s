@@ -161,6 +161,7 @@ t3_refine:
 	movq	%rax, S_LC(%rsp)
 	movq	$0, S_HINT(%rsp)
 	movq	$0, S_MAXPOS(%rsp)
+	jmp	t3_tmz			/* DN-MK: workperm[0, n) = 0 */
 
 	/* Region M (C 247-254): the main loop head, Map T.
 	   while (*numcells < n && ((split1 = hint, ISELEMENT(active, split1))
@@ -236,9 +237,8 @@ t3_refine:
 	     partition [cell1, cell2] by gptr (c1, c2); prev = cell1;
 	     if (c2 >= cell1 && c1 <= cell2) { split the cell; link c1 } }
 	   rdi gptr, r8 cell1, r9 cell2, r10 next, r11 prev, rsi c1, rdx c2. */
-	movslq	(%r12,%rdx,4), %rdi
-	imulq	S_STRIDE(%rsp), %rdi
-	addq	S_G(%rsp), %rdi		/* gptr */
+	jmp	t3_tmk			/* DN-MK: gptr, marks or back to .Lt_go */
+.Lt_go:					/* rdi = gptr */
 	xorl	%r11d, %r11d		/* prev = 0 */
 	xorl	%r8d, %r8d		/* cell1 = 0 */
 .Lt_cell:				/* loop head: cell1, prev */
@@ -1940,6 +1940,272 @@ t3_rout:
 .Lro_parted:
 	jmp	.Lt_parted
 	.size t3_rout, .-t3_rout
+
+	.globl t3_pad10
+	.type t3_pad10,@function
+t3_pad10:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad10, .-t3_pad10
+
+/* t3_tmk (DN-MK): the trivial pass with marks: workperm[v] = -1 iff v in gptr (v < n), else >= 0. */
+	.globl t3_tmk
+	.type t3_tmk,@function
+t3_tmk:
+	movslq	(%r12,%rdx,4), %rdi
+	imulq	S_STRIDE(%rsp), %rdi
+	addq	S_G(%rsp), %rdi		/* gptr */
+	movq	S_M(%rsp), %r9
+	xorl	%eax, %eax
+	xorl	%ebx, %ebx
+.Ltk_pop:
+	popcntq	(%rdi,%rbx,8), %rcx
+	addq	%rcx, %rax
+	incq	%rbx
+	cmpq	%r9, %rbx
+	jl	.Ltk_pop
+	movq	S_PNC(%rsp), %rcx
+	movslq	(%rcx), %rcx
+	movq	%rbp, %rbx
+	subq	%rcx, %rbx		/* n - numcells */
+	shlq	$2, %rax
+	cmpq	%rbx, %rax
+	jl	.Ltk_mk
+	jmp	.Lt_go
+.Ltk_mk:
+	movq	%rdi, S_CELL1(%rsp)	/* gptr (S_CELL1 is dead in the trivial pass) */
+	movq	S_WP(%rsp), %r8	/* marks of word 0 */
+	movq	S_M(%rsp), %r9
+	xorl	%ebx, %ebx		/* word index */
+.Ltk_sw:
+	movq	(%rdi,%rbx,8), %rax
+	leaq	1(%rbx), %rcx
+	cmpq	%r9, %rcx
+	jne	.Ltk_s1
+	movq	%r9, %rcx
+	shlq	$6, %rcx
+	subq	%rbp, %rcx		/* 64 m - n */
+	shrq	%cl, %rax
+	shlq	%cl, %rax		/* last word: vertices < n only */
+.Ltk_s1:
+	testq	%rax, %rax
+	je	.Ltk_s3
+.Ltk_s2:
+	movq	%rax, %rcx
+	negq	%rcx
+	andq	%rax, %rcx		/* lowest bit */
+	xorq	%rcx, %rax
+	negq	%rcx
+	popcntq	%rcx, %rcx		/* 64 - pos = 1 + vertex offset (MSB first) */
+	movl	$-1, -4(%r8,%rcx,4)
+	testq	%rax, %rax
+	jne	.Ltk_s2
+.Ltk_s3:
+	addq	$256, %r8
+	incq	%rbx
+	cmpq	%r9, %rbx
+	jl	.Ltk_sw
+	movq	S_WP(%rsp), %rdi	/* marks */
+	xorl	%r11d, %r11d
+	xorl	%r8d, %r8d
+.Ltk_cell:
+	cmpq	%rbp, %r8
+	jge	.Ltk_clear
+	movslq	(%r14,%r8,4), %r10
+	cmpl	%r15d, (%r13,%r8,4)
+	jle	.Ltk_scanned
+	movslq	4(%r14,%r8,4), %r9
+	movq	%r8, %rsi
+	movq	%r9, %rdx
+.Ltk_part:
+	movslq	(%r12,%rsi,4), %rcx
+	cmpl	$-1, (%rdi,%rcx,4)
+	jne	.Ltk_out
+	incq	%rsi
+	cmpq	%rdx, %rsi
+	jle	.Ltk_part
+	jmp	.Ltk_parted
+.Ltk_out:
+	cmpq	%rdx, %rsi
+	je	.Ltk_end
+.Ltk_o2:
+	movslq	(%r12,%rdx,4), %rax
+	movl	%ecx, (%r12,%rdx,4)
+	decq	%rdx
+	cmpl	$-1, (%rdi,%rax,4)
+	je	.Ltk_inA
+	cmpq	%rdx, %rsi
+	je	.Ltk_endA
+	movslq	(%r12,%rdx,4), %rcx
+	movl	%eax, (%r12,%rdx,4)
+	decq	%rdx
+	cmpl	$-1, (%rdi,%rcx,4)
+	je	.Ltk_in
+	cmpq	%rdx, %rsi
+	jne	.Ltk_o2
+.Ltk_end:
+	movl	%ecx, (%r12,%rsi,4)
+	cmpq	%r8, %rsi
+	jne	.Ltk_end2
+	movq	%r8, %r11
+	movq	%r10, %r8
+	jmp	.Ltk_cell
+.Ltk_endA:
+	movq	%rax, %rcx
+	jmp	.Ltk_end
+.Ltk_end2:
+	decq	%rdx
+	jmp	.Ltk_parted
+.Ltk_inA:
+	movq	%rax, %rcx
+.Ltk_in:
+	movl	%ecx, (%r12,%rsi,4)
+	incq	%rsi
+	cmpq	%rdx, %rsi
+	jle	.Ltk_part
+.Ltk_parted:				/* here c1 = c2 + 1 */
+	movq	%r8, %r11		/* prev = cell1 */
+	cmpq	%r8, %rdx
+	jl	.Ltk_next		/* c2 < cell1 */
+	cmpq	%r9, %rsi
+	jg	.Ltk_next		/* c1 > cell2 */
+	movl	%r15d, (%r13,%rdx,4)	/* ptn[c2] = level */
+	movq	S_LC(%rsp), %rax
+	xorq	$MASHX, %rax
+	addq	%rdx, %rax
+	andl	$32767, %eax
+	movq	%rax, S_LC(%rsp)	/* longcode = MASH(longcode, c2) */
+	movq	S_PNC(%rsp), %rax
+	incl	(%rax)			/* ++*numcells */
+	movq	A_ACT(%rsp), %rbx
+	movq	%r8, %rax
+	shrq	$6, %rax
+	leaq	(%rbx,%rax,8), %rbx	/* &active[cell1 >> 6] */
+	movq	%r8, %rcx
+	movabsq	$MIN, %rax
+	shrq	%cl, %rax		/* bit(cell1) */
+	testq	%rax, (%rbx)		/* ISELEMENT(active, cell1) */
+	jne	.Ltk_addc1
+	movq	%rdx, %rcx
+	subq	%r8, %rcx		/* c2 - cell1 */
+	movq	%r9, %rbx
+	subq	%rsi, %rbx		/* cell2 - c1 */
+	cmpq	%rbx, %rcx
+	jge	.Ltk_addc1
+	movq	A_ACT(%rsp), %rbx
+	movq	%r8, %rax
+	shrq	$6, %rax
+	leaq	(%rbx,%rax,8), %rbx
+	movq	%r8, %rcx
+	movabsq	$MIN, %rax
+	shrq	%cl, %rax
+	orq	%rax, (%rbx)		/* ADDELEMENT(active, cell1) */
+	cmpq	%r8, %rdx
+	jne	.Ltk_link
+	movq	%r8, S_HINT(%rsp)	/* if (c2 == cell1) hint = cell1 */
+	jmp	.Ltk_link
+.Ltk_addc1:
+	movq	A_ACT(%rsp), %rbx
+	movq	%rsi, %rax
+	shrq	$6, %rax
+	leaq	(%rbx,%rax,8), %rbx
+	movq	%rsi, %rcx
+	movabsq	$MIN, %rax
+	shrq	%cl, %rax
+	orq	%rax, (%rbx)		/* ADDELEMENT(active, c1) */
+	cmpq	%r9, %rsi
+	jne	.Ltk_link
+	movq	%rsi, S_HINT(%rsp)	/* if (c1 == cell2) hint = c1 */
+.Ltk_link:
+	cmpq	%r8, %rdx
+	je	.Ltk_e1
+	movl	%edx, 4(%r14,%r8,4)	/* cellend: count[cell1+1] = c2 */
+.Ltk_e1:
+	cmpq	%r9, %rsi
+	je	.Ltk_e2
+	movl	%r9d, 4(%r14,%rsi,4)	/* cellend: count[c1+1] = cell2 */
+.Ltk_e2:
+	movl	%r10d, (%r14,%rsi,4)	/* count[c1] = next */
+	movl	%esi, (%r14,%r8,4)	/* count[cell1] = c1 */
+	movq	%rsi, %r11		/* prev = c1 */
+.Ltk_next:
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Ltk_cell
+.Ltk_scanned:
+	testq	%r8, %r8
+	je	.Ltk_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Ltk_single:
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Ltk_cell
+
+.Ltk_clear:
+	movq	S_CELL1(%rsp), %rdi	/* gptr */
+	movq	S_WP(%rsp), %r8	/* marks of word 0 */
+	movq	S_M(%rsp), %r9
+	xorl	%ebx, %ebx		/* word index */
+.Ltk_cw:
+	movq	(%rdi,%rbx,8), %rax
+	leaq	1(%rbx), %rcx
+	cmpq	%r9, %rcx
+	jne	.Ltk_c1
+	movq	%r9, %rcx
+	shlq	$6, %rcx
+	subq	%rbp, %rcx		/* 64 m - n */
+	shrq	%cl, %rax
+	shlq	%cl, %rax		/* last word: vertices < n only */
+.Ltk_c1:
+	testq	%rax, %rax
+	je	.Ltk_c3
+.Ltk_c2:
+	movq	%rax, %rcx
+	negq	%rcx
+	andq	%rax, %rcx		/* lowest bit */
+	xorq	%rcx, %rax
+	negq	%rcx
+	popcntq	%rcx, %rcx		/* 64 - pos = 1 + vertex offset (MSB first) */
+	movl	$0, -4(%r8,%rcx,4)
+	testq	%rax, %rax
+	jne	.Ltk_c2
+.Ltk_c3:
+	addq	$256, %r8
+	incq	%rbx
+	cmpq	%r9, %rbx
+	jl	.Ltk_cw
+	jmp	.Lmain
+	.size t3_tmk, .-t3_tmk
+
+	.globl t3_pad11
+	.type t3_pad11,@function
+t3_pad11:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad11, .-t3_pad11
+
+/* t3_tmz (DN-MK): workperm[0, n) = 0 at refine entry, then .Lmain. */
+	.globl t3_tmz
+	.type t3_tmz,@function
+t3_tmz:
+	movq	S_WP(%rsp), %rax
+	movq	%rbp, %rcx
+	pxor	%xmm0, %xmm0
+	subq	$8, %rcx
+	jl	.Ltz_4
+.Ltz_8:
+	movdqu	%xmm0, (%rax)
+	movdqu	%xmm0, 16(%rax)
+	addq	$32, %rax
+	subq	$8, %rcx
+	jge	.Ltz_8
+.Ltz_4:
+	addq	$8, %rcx
+	je	.Ltz_d
+.Ltz_1:
+	movl	$0, (%rax)
+	addq	$4, %rax
+	decq	%rcx
+	jne	.Ltz_1
+.Ltz_d:
+	jmp	.Lmain
+	.size t3_tmz, .-t3_tmz
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
