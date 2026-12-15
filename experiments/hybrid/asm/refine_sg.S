@@ -219,7 +219,7 @@ refine_sg_pure:
 .Lthn:
     addq $8, %rsi
     subl $2, %ecx
-    jg .Lth
+    ja .Lth                            /* unsigned: the count k <= 2^31 is even, so k - 2 > 0 */
 .Lthdone:
     movq 0(%rdi), %r8
     movq 8(%rdi), %r9
@@ -272,7 +272,7 @@ refine_sg_pure:
 .Lntn:
     addq $8, %rsi
     subl $2, %ecx
-    jg .Lnti
+    ja .Lnti                            /* unsigned: the count k <= 2^31 is even, so k - 2 > 0 */
 .Lntnext:
     cmpl %r15d, (%r9,%r13,4)
     leaq 1(%r13), %r13
