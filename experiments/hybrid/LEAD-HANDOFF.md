@@ -589,6 +589,11 @@ then measure with `experiments/optimization/counters/counts.py OUT.json {dense|s
   exits after one neighbour. The frozen spec allows such d, so PSG could not finish; jg -> ja fixed it (same
   layout). Use unsigned back-edge tests for counts, and do not weaken a spec to fit an asm edit.
 
+- Never compare native pointers with ordered or unsigned conditions in a Kraken leaf (check34, found by IK in
+  nv_put_core): Abi placements are arbitrary 64-bit addresses and a block may wrap at 2^64, so `cmpq %rsi,%r9; jb`
+  with rsi = &a[n] = 0 exits early. Compare indices, or test pointer equality (`jne`) with j < n guaranteed on
+  entry, or use the sign of a bounded difference (`js`). The fix cost nothing (two condition codes).
+
 ## Candidates for the next iterations
 
 1. **Rebase onto opt/track1 52f342c (clpair, sgscan, scanf token grammar).** This is not
