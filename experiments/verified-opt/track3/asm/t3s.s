@@ -1977,6 +1977,147 @@ t3s_distvals:
 .Ldv_old:
 	jmp	0x40a870		/* distvals */
 	.size t3s_distvals, .-t3s_distvals
+	.globl t3s_pad11
+	.type t3s_pad11,@function
+t3s_pad11:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad11, .-t3s_pad11
+/* CS stand-in (measurement only): refine_sg's ACTIVE queue loop (.L843/.L844) and CELLSTART
+   init (.L854/.L1072/.L853), entered by refine_sg's `call nextelement` at 0x40ac8f, retargeted
+   (2a). Its first instruction drops the return address, so this is a jump into F that leaves a
+   dead word at -8(%rsp) (gcc's calls left 0x40ac94 there; here nextelement's calls leave
+   another F address). The ACTIVE loop and the code up to .L854 are gcc's, instruction for
+   instruction. The CELLSTART loop makes the same stores in the same order and reads the same
+   lab[]/ptn[] entries, except that the singleton scan is unrolled x4 when i+4 <= n and the
+   nontrivial-cell scan x4 when p+4 < n (no read at an index >= n that gcc does not make).
+   Exit: jmp 0x40ad0b (.L855) with gcc's registers: rdx = rdi = r10 = n (zero-extended),
+   rsi = work1, rcx = n-1 if the last cell is a singleton, else n; rax and flags are dead
+   (written at 0x40ad0b/0x40ad12). r8, r9 untouched. n <= 0: jmp 0x40ad0b as gcc's
+   `jmp .L855`, rdx = 0, rcx unchanged. Bounds: n < 2^31 (as gcc, i and n are ints). */
+	.globl t3s_cs
+	.type t3s_cs,@function
+t3s_cs:
+	addq	$8, %rsp		/* drop the return address 0x40ac94 */
+	jmp	.Lcs_a1
+.Lcs_a0:
+	movq	0x4343e8, %rax		/* ACTIVE = work2 */
+	movl	%edx, (%rax,%r12,4)
+	addq	$1, %r12
+.Lcs_a1:
+	movl	%ebx, %esi
+	movq	%r13, %rdi
+	movl	%r12d, %ebp
+	call	0x405940		/* nextelement */
+	movl	%eax, %edx
+	testl	%eax, %eax
+	jns	.Lcs_a0
+	movl	%r12d, 36(%rsp)
+	movq	24(%rsp), %r11
+	movq	16(%rsp), %r12
+	testl	%ebp, %ebp
+	je	.Lcs_x845
+	movq	0x4343f8, %rsi		/* CELLSTART = work1 */
+	movl	216(%rsp), %r10d
+	xorl	%edx, %edx
+	movl	216(%rsp), %edi
+	testl	%r10d, %r10d
+	jle	.Lcs_x855
+/* rdx = i, a cell start, 0 <= i < n */
+.Lcs_top:
+	leaq	4(%rdx), %rax
+	cmpq	%rdi, %rax
+	jg	.Lcs_s1
+.Lcs_s4:				/* i + 4 <= n */
+	movslq	(%r11,%rdx,4), %rax
+	cmpl	%r15d, (%r14,%rdx,4)
+	jg	.Lcs_nt
+	movl	%edi, (%rsi,%rax,4)
+	movslq	4(%r11,%rdx,4), %rax
+	cmpl	%r15d, 4(%r14,%rdx,4)
+	jg	.Lcs_n1
+	movl	%edi, (%rsi,%rax,4)
+	movslq	8(%r11,%rdx,4), %rax
+	cmpl	%r15d, 8(%r14,%rdx,4)
+	jg	.Lcs_n2
+	movl	%edi, (%rsi,%rax,4)
+	movslq	12(%r11,%rdx,4), %rax
+	cmpl	%r15d, 12(%r14,%rdx,4)
+	jg	.Lcs_n3
+	movl	%edi, (%rsi,%rax,4)
+	addq	$4, %rdx
+	leaq	4(%rdx), %rax
+	cmpq	%rdi, %rax
+	jle	.Lcs_s4
+	cmpq	%rdi, %rdx		/* stride bound: i < n before any read */
+	jge	.Lcs_es
+.Lcs_s1:				/* i < n */
+	movslq	(%r11,%rdx,4), %rax
+	cmpl	%r15d, (%r14,%rdx,4)
+	jg	.Lcs_nt
+	movl	%edi, (%rsi,%rax,4)
+	addq	$1, %rdx
+	cmpq	%rdi, %rdx
+	jl	.Lcs_s1
+.Lcs_es:				/* the last cell was a singleton at n-1 */
+	leal	-1(%rdi), %ecx
+	jmp	0x40ad0b		/* .L855 */
+.Lcs_n3:
+	addq	$1, %rdx
+.Lcs_n2:
+	addq	$1, %rdx
+.Lcs_n1:
+	addq	$1, %rdx
+/* rdx = j, start of a nontrivial cell (ptn[j] > level), rax = lab[j] */
+.Lcs_nt:
+	movl	%edx, (%rsi,%rax,4)
+	movq	%rdx, %rcx
+/* rcx = p in the cell, CELLSTART[lab[p]] stored */
+.Lcs_p:
+	cmpl	%r15d, (%r14,%rcx,4)
+	jle	.Lcs_pe
+	leaq	4(%rcx), %rax		/* p+1 is in the cell (gcc's do-while) */
+	cmpq	%rdi, %rax
+	jge	.Lcs_p1
+	movslq	4(%r11,%rcx,4), %rax	/* p + 4 < n: lab/ptn[p+1..p+4] are in range */
+	movl	%edx, (%rsi,%rax,4)
+	cmpl	%r15d, 4(%r14,%rcx,4)
+	jle	.Lcs_q1
+	movslq	8(%r11,%rcx,4), %rax
+	movl	%edx, (%rsi,%rax,4)
+	cmpl	%r15d, 8(%r14,%rcx,4)
+	jle	.Lcs_q2
+	movslq	12(%r11,%rcx,4), %rax
+	movl	%edx, (%rsi,%rax,4)
+	cmpl	%r15d, 12(%r14,%rcx,4)
+	jle	.Lcs_q3
+	movslq	16(%r11,%rcx,4), %rax
+	movl	%edx, (%rsi,%rax,4)
+	addq	$4, %rcx
+	jmp	.Lcs_p
+.Lcs_p1:				/* scalar: as gcc, p+1 in the cell */
+	addq	$1, %rcx
+	movslq	(%r11,%rcx,4), %rax
+	movl	%edx, (%rsi,%rax,4)
+	jmp	.Lcs_p
+.Lcs_q3:
+	addq	$1, %rcx
+.Lcs_q2:
+	addq	$1, %rcx
+.Lcs_q1:
+	addq	$1, %rcx
+/* rcx = p, the cell's last position (ptn[p] <= level) */
+.Lcs_pe:
+	leaq	1(%rcx), %rdx
+	cmpq	%rdi, %rdx
+	jl	.Lcs_top
+	movl	%edi, %ecx		/* gcc: rcx = n */
+	jmp	0x40ad0b		/* .L855 */
+/* jcc stay inside F (a jcc into refine_sg would merge decoder chunks) */
+.Lcs_x845:
+	jmp	0x40bcef		/* .L845 */
+.Lcs_x855:
+	jmp	0x40ad0b		/* .L855 */
+	.size t3s_cs, .-t3s_cs
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:

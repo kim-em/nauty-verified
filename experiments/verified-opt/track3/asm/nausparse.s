@@ -4479,7 +4479,7 @@ refine_sg:
 	movl	%ebx, %esi
 	movq	%r13, %rdi
 	movl	%r12d, %ebp
-	call	nextelement
+	call	t3s_cs	/* SF CS (2a): was nextelement */
 	movl	%eax, %edx
 	testl	%eax, %eax
 	jns	.L844
