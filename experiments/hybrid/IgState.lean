@@ -227,6 +227,16 @@ theorem Ctx.Ok.store_val (hm : E.Img s m) (y : Int) :
   rw [if_pos ⟨Nat.zero_le _, by simpa using hj⟩, Nat.sub_zero, store4_byte _ _ (by simpa using hj), ib,
     Nat.mod_eq_of_lt (by simpa using hj)]
 
+/-- The counter, loaded natively. -/
+theorem Ctx.Ok.load_val (hm : E.Img s m) :
+    Mem.loadInt m (E.A + 56#64) 4 = some ((BitVec.ofInt 32 s.val).toNat : Int) := by
+  have := load_region hm (h.apart s) (k := 1) (by simp [Ctx.regions]) (o := 0) (n := 4)
+    (by simp [Ctx.regions]) (h.regions_len 1 (by simp [Ctx.regions]))
+  simp only [Ctx.regions, List.getElem_cons_succ, List.getElem_cons_zero, BitVec.ofNat_eq_ofNat,
+    BitVec.add_zero] at this
+  rw [this, toNat_ofInt32]
+  exact congrArg some (ofBytes_ib (fun _ => s.val) 0)
+
 theorem Ctx.Ok.mapped_val (hm : E.Img s m) : (Mem.loadInt m (E.A + 56) 4).isSome := by
   have := load_region hm (h.apart s) (k := 1) (by simp [Ctx.regions]) (o := 0) (n := 4)
     (by simp [Ctx.regions]) (h.regions_len 1 (by simp [Ctx.regions]))
