@@ -33,14 +33,15 @@ set_option maxRecDepth 100000
 noncomputable abbrev tpPieces : List (Directive × Nat) :=
   chunk082_expected ++ (chunk083_expected ++ chunk084_expected)
 
-/-- The pieces after the window: 085 (`t3s_pad6`), 086 (`t3s_ntc4`), 087 (`t3s_free`). -/
+/-- The pieces after the window: 085 (`t3s_pad6`), 086 (`t3s_ntc4`), 087 (`t3s_pad7`), 088
+(`t3s_nv_read_e`), 089 (`t3s_free`). -/
 noncomputable abbrev tpAfter : List (Directive × Nat) :=
-  chunk085_expected ++ (chunk086_expected ++ chunk087_expected)
+  chunk085_expected ++ (chunk086_expected ++ (chunk087_expected ++ (chunk088_expected ++ chunk089_expected)))
 
 theorem sparseDss_split :
     sparseDss = sparseDss.take 82 ++
       [chunk082_expected, chunk083_expected, chunk084_expected, chunk085_expected,
-        chunk086_expected, chunk087_expected] :=
+        chunk086_expected, chunk087_expected, chunk088_expected, chunk089_expected] :=
   (List.take_append_drop 82 sparseDss).symm.trans (congrArg _ rfl)
 
 theorem sparseDecoded_split :
@@ -49,7 +50,7 @@ theorem sparseDecoded_split :
   simp only [tpPieces, tpAfter, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil,
     List.append_assoc]
 
-/-- The sparse program is the window `tpPieces` between the pieces before and pieces 085-087 (`tpAfter`). -/
+/-- The sparse program is the window `tpPieces` between the pieces before and pieces 085-089 (`tpAfter`). -/
 theorem sparse_window_tp :
     sparseProg.toExecutable = placedExe (Int64.ofNat 0x401000)
       ((sparseDss.take 82).flatten ++ (tpPieces ++ tpAfter)) := by
