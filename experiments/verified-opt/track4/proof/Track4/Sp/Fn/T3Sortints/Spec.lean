@@ -23,13 +23,13 @@ theorem t3s_entry : (letI := chunk072_layout; chunk072.toExecutable.addrOf 0) =
     Int64.ofInt 0x40d9c0 := by
   letI := chunk072_layout; decide
 
-theorem t3s_old : (letI := chunk072_layout; chunk072.toExecutable.addrOf 75 + -23207) =
+theorem t3s_old : (letI := chunk072_layout; chunk072.toExecutable.addrOf 78 + -23213) =
     Int64.ofInt sortintsA := by
   letI := chunk072_layout; decide +kernel
 
 theorem body_of_eq : ∀ (q : Program), q = siProg → ∀ [WellFormedLayout q] (P : Par), P.Ok →
     Eventually (step1 q.toExecutable)
-      (fun st => Done P st ∨ Old P (q.toExecutable.addrOf 75 + -23207) st)
+      (fun st => Done P st ∨ Old P (q.toExecutable.addrOf 78 + -23213) st)
       ⟨P.t, q.toExecutable.addrOf 0⟩ := by
   intro q hq
   subst hq

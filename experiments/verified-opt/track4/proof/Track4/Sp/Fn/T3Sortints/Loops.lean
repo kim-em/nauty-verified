@@ -44,46 +44,46 @@ theorem z_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (Q : M
     exact z_step P hB base W c hW Bv s hs Q
       ⟨fun h s' hs' => ih _ _ s' (by omega) hs'⟩ ⟨fun Bv' s' hs' => K Bv' s' hs'⟩
 
-/-- The bit loop of word `d - 1`, to `.Lsi_wn` (69). -/
+/-- The bit loop of word `d`, to `.Lsi_wn` (70). -/
 theorem b_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (hF : Final P base W B) (d : Nat) (Bv : Nat → Int) (Q : MachineState → Prop)
-    (K : ∀ i xv s, i = (offs B (64 * (d - 1))).length → SX P base W B d i Bv xv s →
-      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 69⟩) :
-    ∀ c i word xv s, SB P base W B d i c word Bv xv s → word ≠ 0#64 →
+    (K : ∀ i xv s, i = (offs B (64 * (d + 1))).length → SX P base W B d i Bv xv s →
+      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 70⟩) :
+    ∀ k c i word xv s, 64 - c = k → SB P base W B d i c word Bv xv s → word ≠ 0#64 →
       Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 60⟩ := by
-  intro c
-  induction c using Nat.strongRecOn with
-  | ind c ih =>
-    intro i word xv s hs hnz
-    have hl := Track3.Isautom.clz_toNat_lt hnz
-    obtain ⟨hbc, -⟩ := bit_facts P hB hW hF hs.d1 hs.dw hs.c64 hs.hw hs.hi hnz
-    refine b_store P hB base W hW B hF d i c word Bv xv s hs hnz Q ⟨fun s1 hs1 => ?_⟩
-    refine b_shl P base W B d i c word Bv _ s1 hs1 Q ⟨fun s2 hs2 => ?_⟩
-    refine b_next P base W B d i c word Bv _ s2 hs2 Q ⟨fun hz s3 hs3 => ?_⟩
-      ⟨fun hi s3 hs3 => K _ _ s3 hi hs3⟩
-    exact ih _ hbc _ _ _ s3 hs3 hz
+  intro k
+  induction k using Nat.strongRecOn with
+  | ind k ih =>
+    intro c i word xv s hk hs hnz
+    obtain ⟨b, hL⟩ := lb_of_ne hnz
+    obtain ⟨hcb, -⟩ := bit_step B d c b word hs.hw hL.b64 hL.set hL.low
+    have hb := hL.b64
+    refine b_pre P base W B d i c word b hL Bv xv s hs Q ⟨fun s1 hs1 => ?_⟩
+    refine b_post P hB base W hW B hF d i c word b Bv xv s1 hs1 Q ⟨fun hz s2 hs2 => ?_⟩
+      ⟨fun hi s2 hs2 => K _ _ s2 hi hs2⟩
+    exact ih (64 - (b + 1)) (by omega) (b + 1) _ _ _ s2 rfl hs2 hz
 
 /-- The word loop, from `.Lsi_w` with `d` to the return. -/
 theorem w_loop (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
     (hF : Final P base W B) (Bv : Nat → Int) (Q : MachineState → Prop)
     (K : ∀ st, Done P st → Q st) :
-    ∀ d i xv s, SX P base W B d i Bv xv s → i = (offs B (64 * d)).length →
-      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 53⟩ := by
-  intro d
-  induction d with
-  | zero => intro i xv s hs _; have := hs.d1; omega
-  | succ d ih =>
-    intro i xv s hs hi
-    have h68 : ∀ i' xv' s', i' = (offs B (64 * (d + 1 - 1))).length →
-        SX P base W B (d + 1) i' Bv xv' s' →
-        Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 69⟩ := by
+    ∀ k d i xv s, W - d = k → SX P base W B d i Bv xv s → i = (offs B (64 * d)).length →
+      Eventually (step1 siProg.toExecutable) Q ⟨s, siProg.toExecutable.addrOf 56⟩ := by
+  intro k
+  induction k with
+  | zero => intro d i xv s hk hs _; have := hs.dw; omega
+  | succ k ih =>
+    intro d i xv s hk hs hi
+    have h70 : ∀ i' xv' s', i' = (offs B (64 * (d + 1))).length →
+        SX P base W B d i' Bv xv' s' →
+        Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 70⟩ := by
       intro i' xv' s' hi' hs'
-      refine wn_step P hB base W hW B hF (d + 1) i' Bv xv' s' hs' hi' Q
-        ⟨fun hd s'' hs'' => ih _ _ s'' hs'' (by simpa using hi')⟩ ⟨K⟩
-    refine w_load P base W hW B (d + 1) i Bv xv s hs hi Q ⟨fun hz s' hs' => ?_⟩
-      ⟨fun hz s' hs' => b_loop P hB base W hW B hF (d + 1) Bv Q h68 64 i _ xv s' hs' hz⟩
-    refine h68 i xv s' ?_ hs'
-    rw [hi, show d + 1 - 1 = d by omega, offs_zero_word B d (by simpa using hz)]
+      exact wn_step P hB base W hW B hF d i' Bv xv' s' hs' hi' Q
+        ⟨fun _ s'' hs'' => ih (d + 1) i' xv' s'' (by omega) hs'' hi'⟩ ⟨K⟩
+    refine w_load P base W hW B d i Bv xv s hs hi Q ⟨fun hz s' hs' => ?_⟩
+      ⟨fun hz s' hs' => b_loop P hB base W hW B hF d Bv Q h70 _ 0 i _ xv s' rfl hs' hz⟩
+    refine h70 i xv s' ?_ hs'
+    rw [hi, offs_zero_word B d hz]
 
 end
 end Track3.SpSortints

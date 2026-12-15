@@ -173,6 +173,32 @@ theorem bb_leam1 (a : UInt64) (y : Nat) (h : a.toBitVec = BitVec.ofNat 64 (y + 1
 
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 4000000 in
+/-- The `lea` (298) at the first hit. -/
+theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
+    (split : Nat) (W : Nat → Int) (q k : Nat) (V : BV) (s : MachineData)
+    (hS : TPP0 t P st split W q k V s)
+    (hh : tlhit (tlu P st split W q) (tlL P st split)[q]! k) :
+    Eventually (step1 tpProg.toExecutable) (fun m =>
+      (m.pc = tA 293 ∧ ¬ tlhit (tlu P st split W q) (tlL P st split)[q]! k ∧
+        TPL0 t P st split W q (k + 1) V m.data) ∨
+      (m.pc = tA 299 ∧ tlhit (tlu P st split W q) (tlL P st split)[q]! k ∧
+        TPP t P st split W q k V m.data)) ⟨s, tA 298⟩ := by
+  have hrax := hS.rax
+  generalize hy : (tlL P st split)[q]! + k = y at hrax
+  have hrcx : ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
+      s'.regs.rcx.toBitVec = BitVec.ofNat 64 ((tlL P st split)[q]! + k) := by
+    intro s' h; rw [hy]; exact h
+  sym =>
+  kstep 1
+  tactic =>
+  refine .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl (hrcx _ ?_)⟩)
+  simp only [address_size, Track4.Fn.ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
+    Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
+  exact bb_dec y
+
+set_option maxRecDepth 1000000 in
+set_option maxHeartbeats 4000000 in
 /-- The prefix's `jne` (297) and, at the first hit, the `lea` (298). -/
 theorem bpa_j297 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (W : Nat → Int) (q k : Nat) (V : BV) (s : MachineData)
@@ -192,12 +218,8 @@ theorem bpa_j297 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
   simp only [Kraken.Effects.All, hz]
   by_cases hh : tlhit (tlu P st split W q) (tlL P st split)[q]! k
   · simp only [decide_eq_true hh, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    sym =>
-    kstep 1
-    tactic =>
-    refine .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
-      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl ?_⟩)
-    exact bb_leam1 _ _ hrax
+    sym => kstep 0; tactic =>
+    exact bpa_lea298 t P st split W q k V s hS hh
   · simp only [decide_eq_false hh, Bool.not_false, ↓reduceIte]
     refine .done _ (Or.inl ⟨rfl, hh, hS.c, hS.pk, ?_, hS.r8, hS.hq, hk1 hh, fun k' hk' => ?_⟩)
     · rw [hrax, Nat.add_assoc]
