@@ -158,6 +158,125 @@ theorem ro_end (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) 
     · tsimp; rw [hrs, BitVec.ofInt_natCast]
     · tsimp; rw [hs.rdx]; exact tv_ofNat_sub_one c1
 
+set_option maxHeartbeats 4000000 in
+/-- **`.Lro_in`** (48): the last swap put a row vertex at `c1` (`lab[c1]`, the model's, in
+`rcx`). The deferred store `lab[c1] = rcx` (49) commits the model's array, `++c1`; on to
+`.Lt_part` (`c1 ≤ c2`) or `.Lt_parted`. -/
+theorem ro_in (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
+    (next : Int) (K k : Nat) (res : (Nat → Int) × Int × Int) (m lab : Nat → Int) (c1 c2 : Nat)
+    (d : MachineData) (hF : Fx P)
+    (htvc : TvC t P v { s0 with lab := m } fr cell1 cell2 next d) (hheld : Held m lab c1)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 c2)
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 (lab c1).toNat) (hlok : TvLabOk P lab)
+    (h1 : cell1 ≤ c1) (h2 : c1 ≤ c2) (h3 : c2 ≤ cell2) (hc2 : cell2 < P.n)
+    (hin : adj P.par v (lab c1).toNat = true)
+    (hk : k ≤ K) (hsp : split P.par v k lab c1 c2 = some res) :
+    Eventually (step1 t3routProg.toExecutable) (RoutX t P v s0 fr cell1 cell2 next K res)
+      ⟨d, oA 48⟩ := by
+  have hn := hF.nlt
+  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := by
+    cases k with
+    | zero => rw [split_zero _ _ _ _ _ (by omega)] at hsp; exact absurd hsp (by simp)
+    | succ k' => exact ⟨k', rfl⟩
+  rw [split_in _ _ _ _ _ _ (by omega) hin] at hsp
+  have hc1 : c1 < P.n := by omega
+  have hl := hlok c1 hc1
+  obtain ⟨-, hcm⟩ := trivial_deferred_store_committed hheld
+  have hst := lab_store htvc.b.at_.mem hc1 (lab c1)
+  rw [show ({ ({ s0 with lab := m } : St) with lab := upd m c1 (lab c1) } : St) =
+    { s0 with lab := lab } by simp only [hcm]] at hst
+  obtain ⟨Fl, hm1⟩ := lab_load htvc.b.at_.mem hc1
+  have ea := ro_c1_addr P c1 (by omega)
+  -- the exits' facts, stated before `kstep` touches the casts
+  have hX : THide (if c2 < c1 + 1 then
+      (((c1 : Int) + 1 = (c2 : Int) + 1 ∧ (cell1 : Int) ≤ (c1 : Int) + 1 ∧ (c2 : Int) ≤ cell2) ∧
+        split P.par v k' lab ((c1 : Int) + 1) c2 = some (lab, (c1 : Int) + 1, (c2 : Int)))
+    else (k' < K ∧ cell1 ≤ c1 + 1 ∧ (((c1 + 1 : Nat) : Int) ≤ c2) ∧ (c2 : Int) ≤ cell2 ∧
+        split P.par v k' lab ((c1 + 1 : Nat) : Int) c2 = some res)) := by
+    split
+    · exact ⟨⟨by omega, by omega, by omega⟩, split_gt' _ _ _ _ _ _ (by omega)⟩
+    · exact ⟨by omega, by omega, by omega, by omega,
+        by rw [show ((c1 + 1 : Nat) : Int) = (c1 : Int) + 1 by omega]; exact hsp⟩
+  have hs1 : BitVec.ofNat 64 c1 + 1 = BitVec.ofNat 64 (c1 + 1) := ofNat64_add_one c1
+  have hgt : decide ((BitVec.ofNat 64 c2).toInt < (BitVec.ofNat 64 (c1 + 1)).toInt) =
+      decide (c2 < c1 + 1) := by
+    rw [toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)]
+    exact decide_eq_decide.mpr (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hm1 ?_
+    tsimp
+    rw [htvc.b.mapT.r12, hrsi, ea]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+  tsimp
+  rw [htvc.b.mapT.r12, hrsi, ← ea, hrcx, ro_lo32 hl.1 hl.2 hn]
+  have hTv : TvC t P v { s0 with lab := lab } fr cell1 cell2 next
+      { d with dmem := Mem.storeInt d.dmem (cellAddr 4 P.pl c1) 4 (lab c1) } :=
+    ⟨htvc.b.mem hst htvc.b.at_.fix ⟨htvc.b.loc.lc, htvc.b.loc.hint, htvc.b.loc.maxpos⟩
+      rfl rfl rfl rfl rfl rfl rfl rfl rfl, htvc.r8, htvc.r9, htvc.r10⟩
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i x st
+  have hcnd : (!st.zf && (st.sf == st.of)) = decide (c2 < c1 + 1) := by
+    simp only [st, x]
+    rw [cond_g64]
+    tsimp
+    rw [hrsi, hrdx, hs1, hgt]
+  clear_value x st
+  sym => kstep 1; tactic =>
+  simp only [hcnd]
+  by_cases hlt : c2 < c1 + 1
+  · simp only [hlt, decide_true, ↓reduceIte]
+    have hX' := hX.out
+    rw [if_pos hlt] at hX'
+    obtain ⟨⟨q1, q2, q3⟩, hsp'⟩ := hX'
+    rw [hsp', Option.some.injEq] at hsp
+    subst hsp
+    sym => kstep 1; tactic =>
+    refine .done _ (Or.inr (Or.inl ⟨Or.inr rfl,
+      hTv.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, ?_, ?_, q1, q2, q3, hlok⟩))
+    · tsimp; rw [hrsi]; show _ = BitVec.ofInt 64 ((c1 : Int) + 1)
+      rw [show ((c1 : Int) + 1) = ((c1 + 1 : Nat) : Int) by omega, BitVec.ofInt_natCast]
+      exact hs1
+    · tsimp; rw [hrdx, BitVec.ofInt_natCast]
+  · simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte]
+    have hX' := hX.out
+    rw [if_neg hlt] at hX'
+    obtain ⟨q1, q2, q3, q4, hsp'⟩ := hX'
+    sym => kstep 1; tactic =>
+    refine .done _ (Or.inl ⟨rfl, lab, c1 + 1, c2, k', q1, hsp',
+      hTv.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, ?_, ?_, q2, q3, q4, hlok⟩)
+    · tsimp; rw [hrsi]; exact hs1
+    · tsimp; rw [hrdx, BitVec.ofInt_natCast]
+
+set_option maxHeartbeats 4000000 in
+/-- **`.Lro_inA`** (46): the first copy's swap put a row vertex at `c1`; `--c2`, then `.Lro_in`. -/
+theorem ro_inA (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
+    (next : Int) (K k : Nat) (res : (Nat → Int) × Int × Int) (m lab : Nat → Int) (c1 c2 : Nat)
+    (d : MachineData) (hF : Fx P)
+    (htvc : TvC t P v { s0 with lab := m } fr cell1 cell2 next d) (hheld : Held m lab c1)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1)
+    (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 (c2 + 1))
+    (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 (lab c1).toNat) (hlok : TvLabOk P lab)
+    (h1 : cell1 ≤ c1) (h2 : c1 ≤ c2) (h3 : c2 ≤ cell2) (hc2 : cell2 < P.n)
+    (hin : adj P.par v (lab c1).toNat = true)
+    (hk : k ≤ K) (hsp : split P.par v k lab c1 c2 = some res) :
+    Eventually (step1 t3routProg.toExecutable) (RoutX t P v s0 fr cell1 cell2 next K res)
+      ⟨d, oA 46⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  refine ro_in t P v s0 fr cell1 cell2 next K k res m lab c1 c2 _ hF
+    (htvc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) hheld hrsi ?_ hrcx hlok
+    h1 h2 h3 hc2 hin hk hsp
+  have := ro_dec (c2 + 1) (by omega)
+  rw [Nat.add_sub_cancel] at this
+  tsimp; rw [hrdx]; exact this
+
 end
 
 end Track3.Refine
