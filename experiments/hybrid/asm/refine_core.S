@@ -115,18 +115,51 @@ refine_core:
     movl 72(%rbx), %r9d                 /* level */
     xorl %r10d, %r10d                   /* prev = 0 */
     xorl %ecx, %ecx                     /* cell1 = 0 */
+    leaq -3(%r15), %r11                 /* n - 3 */
     jmp .Lct
-.Lc:
+.Lc4:                                   /* rcx = cell1 < n - 3: four singletons at a time */
+    cmpl %r9d, (%r8,%rcx,4)
+    jg .Lcnon                           /* ptn[cell1] > level: cell2 > cell1 */
+    movl %ecx, (%rsi,%rcx,4)            /* a singleton: posp[cell1] = cell1 */
+    leal 1(%rcx), %eax
+    cmpl %r9d, 4(%r8,%rcx,4)
+    jg .Lcnon1
+    movl %eax, 4(%rsi,%rcx,4)
+    leal 2(%rcx), %eax
+    cmpl %r9d, 8(%r8,%rcx,4)
+    jg .Lcnon2
+    movl %eax, 8(%rsi,%rcx,4)
+    leal 3(%rcx), %eax
+    cmpl %r9d, 12(%r8,%rcx,4)
+    jg .Lcnon3
+    movl %eax, 12(%rsi,%rcx,4)
+    addq $4, %rcx
+.Lct:
+    cmpq %r11, %rcx
+    jl .Lc4
+    cmpq %r15, %rcx
+    jge .Lcdone
+.Lc:                                    /* rcx = cell1 < n, near the end */
+    cmpl %r9d, (%r8,%rcx,4)
+    jg .Lcnon
+    movl %ecx, (%rsi,%rcx,4)
+    incq %rcx
+    cmpq %r15, %rcx
+    jl .Lc
+    jmp .Lcdone
+.Lcnon3:
+    incq %rcx
+.Lcnon2:
+    incq %rcx
+.Lcnon1:
+    incq %rcx
+.Lcnon:
     movq %rcx, %rax                     /* cell2 = cell1 */
 .Lc2:
-    cmpl %r9d, (%r8,%rax,4)
-    jle .Lc3                            /* ptn[cell2] <= level */
     incq %rax
-    jmp .Lc2
-.Lc3:
+    cmpl %r9d, (%r8,%rax,4)
+    jg .Lc2                             /* ptn[cell2] > level */
     movl %eax, (%rsi,%rcx,4)            /* posp[cell1] = cell2 */
-    cmpq %rcx, %rax
-    je .Lcn
     testq %rcx, %rcx
     je .Lcn
     movl %r15d, (%rdi,%rcx,4)           /* count[cell1] = n */
@@ -134,9 +167,8 @@ refine_core:
     movq %rcx, %r10                     /* prev = cell1 */
 .Lcn:
     leaq 1(%rax), %rcx                  /* cell1 = cell2 + 1 */
-.Lct:
-    cmpq %r15, %rcx
-    jl .Lc
+    jmp .Lct
+.Lcdone:
     /* the inner structs' constant fields */
     movq (%rbx), %rax
     movq %rax, 216(%rbx)                /* cells.g */

@@ -69,6 +69,9 @@ bestcell_core:
     movq %rcx, %rax                     /* return n */
     jmp .Lret
 .Lcells:
+    movq $-1, %rax
+    vmovq %rax, %xmm8
+    vmovq %rax, %xmm9
     movq 40(%rdi), %r14                 /* bucket */
     xorl %eax, %eax
 .Lzero:                                 /* bucket[i] = 0, i < nnt */
@@ -120,7 +123,10 @@ bestcell_core:
     movq %r8, %rcx
     negq %rcx                           /* k = v1 - v2 = -v2 */
     cmpq %rax, %rdx
+    vmovq %xmm8, %rax                   /* 2^sh c2 - v2 of the last pair row: < 0 for the branch form */
     je .Lpair1m
+    testq %rax, %rax
+    js .Lq2
     /* rcx k = v1 - v2 < 0, r10 wpc + v2, r12 m, r14 bucket + v2, r15 c2, rsi pa, r11 pb,
        rbx ma, rbp mb */
 .Lpair2:
@@ -140,6 +146,8 @@ bestcell_core:
     jmp .Lpdone
 .Lpair1m:
     xorq %rbp, %rbx                     /* M = ma ^ mb (0 if a = b) */
+    testq %rax, %rax
+    js .Lq1
     /* SETWD(a) = SETWD(b): rcx k, r10, r12, r14, r15 as .Lpair2, rsi pa, rbx M */
 .Lpair1:
     movslq (%r10,%rcx,4), %rax
@@ -154,11 +162,113 @@ bestcell_core:
     jne .Lpair1
 .Lpdone:
     addl %r15d, (%r14)                  /* bucket[v2] += c2 */
+    shlq $3, %r15
+    subq %r8, %r15
+    vmovq %r15, %xmm8
 .Lnext:
     incq %r8
     addq $4, %r10
     addq $4, %r14
     jmp .Lv2
+.Lq2:
+    testq $1, %rcx
+    je .Lq2e
+    movslq 0(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    movq (%r11,%rax,8), %rax
+    andq %rbp, %rax
+    popcntq %rax, %rax
+    cmpl %eax, %edx
+    jne .Lq2h0
+.Lq2n0:
+    incq %rcx
+    je .Lpdone
+.Lq2e:                                 /* an even number of v1 left */
+    movslq 0(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    movq (%r11,%rax,8), %rax
+    andq %rbp, %rax
+    popcntq %rax, %rax
+    cmpl %eax, %edx
+    jne .Lq2h1
+.Lq2n1:
+    movslq 4(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    movq (%r11,%rax,8), %rax
+    andq %rbp, %rax
+    popcntq %rax, %rax
+    cmpl %eax, %edx
+    jne .Lq2h2
+.Lq2n2:
+    addq $2, %rcx
+    jne .Lq2e
+    jmp .Lpdone
+.Lq2h0:
+    incl (%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq2n0
+.Lq2h1:
+    incl (%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq2n1
+.Lq2h2:
+    incl 4(%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq2n2
+.Lq1:
+    testq $1, %rcx
+    je .Lq1e
+    movslq 0(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    testq $1, %rdx
+    jne .Lq1h0
+.Lq1n0:
+    incq %rcx
+    je .Lpdone
+.Lq1e:                                 /* an even number of v1 left */
+    movslq 0(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    testq $1, %rdx
+    jne .Lq1h1
+.Lq1n1:
+    movslq 4(%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%rsi,%rax,8), %rdx
+    andq %rbx, %rdx
+    popcntq %rdx, %rdx
+    testq $1, %rdx
+    jne .Lq1h2
+.Lq1n2:
+    addq $2, %rcx
+    jne .Lq1e
+    jmp .Lpdone
+.Lq1h0:
+    incl (%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq1n0
+.Lq1h1:
+    incl (%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq1n1
+.Lq1h2:
+    incl 4(%r14,%rcx,4)
+    incl %r15d
+    jmp .Lq1n2
 .Lwin:                                  /* rax s, rdx ptn, ecx level */
     vmovq %r9, %xmm7                    /* nnt */
     movl %ecx, %r9d                     /* level */
@@ -182,6 +292,7 @@ bestcell_core:
     incq %rax
     cmpl %r9d, -4(%rdx,%rax,4)
     jg .Lfill
+    movq %rax, %r9                      /* e + 1, the cell is lab[s .. e] */
     xorl %ebx, %ebx                     /* wlo = 0 */
 .Llo:
     movq (%rsi,%rbx,8), %rax
@@ -207,6 +318,66 @@ bestcell_core:
     xorl %r13d, %r13d                   /* 0 */
     cmpq $-1, %rbx
     je .Lw1
+    vmovq %xmm6, %rdi
+    movq 24(%rdi), %rax
+    movslq (%rax,%r8,4), %rax           /* s */
+    movq %r9, %rdx
+    subq %rax, %rdx                     /* k */
+    addq %rdx, %rdx
+    addq %rbx, %rdx                     /* 2 k - nw */
+    jg .Lwords
+    /* vertex scan: d = 1 iff some lab[j], s < j <= e, has ISELEMENT(row, lab[j]) differing from
+       ISELEMENT(row, lab[s]) */
+    movq %rcx, %r11                     /* k = v1 - v2 = -v2 */
+    movq (%rdi), %r13                   /* g */
+    movq 8(%rdi), %rdx                  /* lab */
+    leaq (%rdx,%r9,4), %rsi             /* lab + e + 1 */
+    movslq (%rdx,%rax,4), %rcx          /* x0 = lab[s] */
+    leaq 1(%rax), %rbx
+    subq %r9, %rbx                      /* s + 1 - (e + 1) < 0 */
+    movq %rcx, %rbp
+    shrq $6, %rbp                       /* SETWD(x0) */
+    movabsq $-9223372036854775808, %rdi
+    shrq %cl, %rdi                      /* NV_BIT(x0) */
+    /* r11 k, r10 wpc + v2, r12 m, r13 g, r14 bucket + v2, r15 c2, rsi lab + e + 1,
+       rbx s + 1 - (e + 1), rbp SETWD(x0), rdi NV_BIT(x0) */
+.Lvv1:
+    movslq (%r10,%r11,4), %rax
+    imulq %r12, %rax
+    leaq (%r13,%rax,8), %rax            /* row */
+    movq %rbx, %r9                      /* j - (e + 1) */
+    testq %rdi, (%rax,%rbp,8)
+    jne .Lvin
+.Lvout:                                 /* x0 not in row: look for lab[j] in row */
+    movslq (%rsi,%r9,4), %rdx
+    movl %edx, %ecx
+    shrq $6, %rdx
+    movq (%rax,%rdx,8), %rdx
+    shlq %cl, %rdx                      /* ISELEMENT(row, lab[j]) is the sign bit */
+    testq %rdx, %rdx
+    js .Lvd
+    incq %r9
+    jne .Lvout
+    jmp .Lvn
+.Lvin:                                  /* x0 in row: look for lab[j] not in row */
+    movslq (%rsi,%r9,4), %rdx
+    movl %edx, %ecx
+    shrq $6, %rdx
+    movq (%rax,%rdx,8), %rdx
+    shlq %cl, %rdx
+    testq %rdx, %rdx
+    jns .Lvd
+    incq %r9
+    jne .Lvin
+    jmp .Lvn
+.Lvd:
+    incl (%r14,%r11,4)              /* bucket[v1] += 1 */
+    incl %r15d                      /* c2 += 1 */
+.Lvn:
+    incq %r11
+    jne .Lvv1
+    jmp .Lwdone
+.Lwords:
     movq %rbx, %r9
     xorl %ebp, %ebp
 .Lsize:                                 /* size = popcount of workset[wlo .. wn) */
@@ -244,6 +415,9 @@ bestcell_core:
 .Lw1:                                   /* wn = wlo + 1 */
     movq -8(%rsi), %rsi                 /* w = workset[wlo] */
     leaq -8(%r11), %r11                 /* g + wlo */
+    vmovq %xmm9, %rax
+    testq %rax, %rax
+    js .Lx1
     /* rcx k = v1 - v2 < 0, r10 wpc + v2, r12 m, r14 bucket + v2, r15 c2, rsi w, r11 g + wlo,
        r13 0 */
 .Lw1v1:
@@ -260,6 +434,30 @@ bestcell_core:
     addl %edx, %r15d                    /* c2 += d */
     incq %rcx
     jne .Lw1v1
+    jmp .Lw1end
+.Lx1:
+    leaq -1(%rsi), %r13                 /* w - 1 (w != 0) */
+.Lx1v1:
+    movslq (%r10,%rcx,4), %rax
+    imulq %r12, %rax
+    movq (%r11,%rax,8), %rax
+    andq %rsi, %rax                     /* s1 = w & row[wlo] */
+    decq %rax
+    cmpq %r13, %rax                     /* s1 - 1 <u w - 1 iff s1 != 0 and s1 != w */
+    jb .Lx1h
+.Lx1n:
+    incq %rcx
+    jne .Lx1v1
+.Lw1end:
+    movq %r15, %rax
+    shlq $3, %rax
+    subq %r8, %rax
+    vmovq %rax, %xmm9
+    jmp .Lwdone
+.Lx1h:
+    incl (%r14,%rcx,4)
+    incl %r15d
+    jmp .Lx1n
 .Lwdone:
     addl %r15d, (%r14)                  /* bucket[v2] += c2 */
     vmovq %xmm6, %rdi
