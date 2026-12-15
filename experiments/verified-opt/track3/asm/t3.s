@@ -878,12 +878,11 @@ t3_targetcell:
 	movq	%rax, %r9		/* n */
 	/* S: i = nnt = 0; while (i < n) { if (ptn[i] > level) { workperm[nnt++] = i;
 	   while (ptn[i] > level) ++i; } ++i; } */
-	/* DC: S runs in t3_tcS (branch-free, out of line): the 7 bytes xorl/xorl/cmpq here are a
-	   jmp + 2 bytes of nops; the old S loop below is unreachable. */
-	jmp	t3_tcS
-	.nops	2, 2
+	xorl	%eax, %eax		/* i */
+	xorl	%ebp, %ebp		/* nnt */
 .Ltc_S:					/* loop head */
-	.byte	0x7d, 0x1f		/* was: jge .Ltc_S_done (unreachable; same bytes) */
+	cmpq	%r9, %rax
+	jge	.Ltc_S_done
 	cmpl	%ecx, (%r13,%rax,4)
 	jle	.Ltc_S_next
 	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
@@ -1784,46 +1783,6 @@ t3_tcR:
 	jl	.Ltr_W4
 	jmp	.Ltc_R_store
 	.size t3_tcR, .-t3_tcR
-
-	.globl t3_pad8
-	.type t3_pad8,@function
-t3_pad8:
-	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
-	.size t3_pad8, .-t3_pad8
-
-/* t3_tcS: t3_targetcell's S (the nontrivial cells' first positions into workperm[0 .. nnt)),
-   branch-free (dense candidate DC-TC3). Entered by t3_targetcell's `jmp t3_tcS` with
-   .Ltc_S's map before i = nnt = 0: r9 n, r13 ptn, ecx level, r14 workperm. For each i < n:
-   cur = ptn[i] > level; workperm[nnt] = i; nnt += (cur > prev); prev = cur (prev = 0 before
-   i = 0). i is the first position of a nontrivial cell iff cur_i and not cur_{i-1}, exactly the
-   i the C records (the cells are the maximal runs of ptn > level, each closed by one
-   ptn <= level). The store at workperm[nnt] when i is not a start is overwritten by the next
-   start or lies at index nnt <= n / 2 < n <= workperm_sz, beyond the result (a work array).
-   Leaves by `jmp .Ltc_S_done` with rbp nnt, r9 n (rax, r8, r10, r11, flags: dead there). */
-	.globl t3_tcS
-	.type t3_tcS,@function
-t3_tcS:
-	xorl	%eax, %eax		/* i */
-	xorl	%ebp, %ebp		/* nnt */
-	xorl	%r8d, %r8d		/* prev */
-	xorl	%r10d, %r10d		/* cur (bits 8..63 stay 0) */
-	xorl	%r11d, %r11d		/* start (bits 8..63 stay 0) */
-	cmpq	%r9, %rax
-	jge	.Lts_done
-.Lts_S:					/* loop head (bottom-tested) */
-	cmpl	%ecx, (%r13,%rax,4)
-	setg	%r10b			/* cur */
-	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
-	cmpb	%r8b, %r10b
-	seta	%r11b			/* start = cur > prev */
-	addq	%r11, %rbp
-	movl	%r10d, %r8d		/* prev = cur */
-	incq	%rax
-	cmpq	%r9, %rax
-	jl	.Lts_S
-.Lts_done:
-	jmp	.Ltc_S_done
-	.size t3_tcS, .-t3_tcS
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
