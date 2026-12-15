@@ -3,9 +3,9 @@ import RcBlocksA
 /-!
 # Blocks of `refine_core`: the inner structs' constant fields
 
-Instructions 68-105, in four pieces (`blk_in1` .. `blk_in4`): each field of `nv_ref` is
+Instructions 92-129, in four pieces (`blk_in1` .. `blk_in4`): each field of `nv_ref` is
 copied to `struct nv_cells` (`A + 216`) and `struct nv_triv` (`A + 328`); then
-`longcode = *numcells`, `hint = maxpos = 0`, `r14 = active`, on to `.Lloop` (106).
+`longcode = *numcells`, `hint = maxpos = 0`, `r14 = active`, on to `.Lloop` (130).
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
@@ -16,7 +16,7 @@ set_option linter.unusedSimpArgs false
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- Instructions 68-79: `g, lab, ptn, numcells` to both structs. -/
+/-- Instructions 92-103: `g, lab, ptn, numcells` to both structs. -/
 def in1Mem (m : DataMem) (A G LAB PT NC : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt
     (Mem.storeInt m (A + 216#64) 8 G.toInt) (A + 328#64) 8 G.toInt) (A + 224#64) 8 LAB.toInt)
@@ -31,7 +31,7 @@ theorem blk_in1 (s : MachineData) (A G LAB PT NC : BitVec 64)
     (h8 : Mem.loadInt s.dmem (A + 8#64) 8 = some (LAB.toNat : Int))
     (h16 : Mem.loadInt s.dmem (A + 16#64) 8 = some (PT.toNat : Int))
     (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (NC.toNat : Int)) :
-    At 68 s (Post 80 { s.regs with rax := .ofBitVec NC } s.zmms (in1Mem s.dmem A G LAB PT NC) s.df) := by
+    At 92 s (Post 104 { s.regs with rax := .ofBitVec NC } s.zmms (in1Mem s.dmem A G LAB PT NC) s.df) := by
   unfold At in1Mem
   sym =>
     kstep 1
@@ -63,7 +63,7 @@ theorem blk_in1 (s : MachineData) (A G LAB PT NC : BitVec 64)
       knorm [hrbx, ofInt_toNat]
       kfin
 
-/-- Instructions 80-92: `count, active` to both structs, `workset` to `cells`, `bucket` to both,
+/-- Instructions 104-116: `count, active` to both structs, `workset` to `cells`, `bucket` to both,
     `workperm` to `cells`. -/
 def in2Mem (m : DataMem) (A CNT ACT WS BK WP : BitVec 64) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt
@@ -80,7 +80,7 @@ theorem blk_in2 (s : MachineData) (A CNT ACT WS BK WP : BitVec 64)
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (WS.toNat : Int))
     (h56 : Mem.loadInt s.dmem (A + 56#64) 8 = some (BK.toNat : Int))
     (h64 : Mem.loadInt s.dmem (A + 64#64) 8 = some (WP.toNat : Int)) :
-    At 80 s (Post 93 { s.regs with rax := .ofBitVec WP } s.zmms (in2Mem s.dmem A CNT ACT WS BK WP) s.df) := by
+    At 104 s (Post 117 { s.regs with rax := .ofBitVec WP } s.zmms (in2Mem s.dmem A CNT ACT WS BK WP) s.df) := by
   unfold At in2Mem
   sym =>
     kstep 1
@@ -114,7 +114,7 @@ theorem blk_in2 (s : MachineData) (A CNT ACT WS BK WP : BitVec 64)
       knorm [hrbx, ofInt_toNat]
       kfin
 
-/-- Instructions 93-100: `level, m, n` to both structs. -/
+/-- Instructions 117-124: `level, m, n` to both structs. -/
 def in3Mem (m : DataMem) (A : BitVec 64) (lv mm : BitVec 32) (n : Nat) : DataMem :=
   Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt (Mem.storeInt
     (Mem.storeInt m (A + 288#64) 4 lv.toInt) (A + 384#64) 4 lv.toInt) (A + 292#64) 4 mm.toInt)
@@ -126,7 +126,7 @@ theorem blk_in3 (s : MachineData) (A : BitVec 64) (lv mm : BitVec 32) (n : Nat) 
     (hscr : (Mem.loadInt s.dmem (A + BitVec.ofNat 64 88) 328).isSome)
     (h72 : Mem.loadInt s.dmem (A + 72#64) 4 = some (lv.toNat : Int))
     (h76 : Mem.loadInt s.dmem (A + 76#64) 4 = some (mm.toNat : Int)) :
-    At 93 s (Post 101 { s.regs with rax := .ofBitVec (mm.setWidth 64) } s.zmms (in3Mem s.dmem A lv mm n) s.df) := by
+    At 117 s (Post 125 { s.regs with rax := .ofBitVec (mm.setWidth 64) } s.zmms (in3Mem s.dmem A lv mm n) s.df) := by
   unfold At in3Mem
   sym =>
     kstep 1
@@ -151,14 +151,14 @@ theorem blk_in3 (s : MachineData) (A : BitVec 64) (lv mm : BitVec 32) (n : Nat) 
       kfin
 
 set_option maxRecDepth 40000 in
-/-- Instructions 101-105: `longcode = *numcells` (sign-extended), `hint = maxpos = 0`,
+/-- Instructions 125-129: `longcode = *numcells` (sign-extended), `hint = maxpos = 0`,
     `r14 = active`. -/
 theorem blk_in4 (s : MachineData) (A NC ACT : BitVec 64) (nc : BitVec 32)
     (hrbx : s.regs.rbx.toBitVec = A)
     (h24 : Mem.loadInt s.dmem (A + 24#64) 8 = some (NC.toNat : Int))
     (hnc : Mem.loadInt s.dmem NC 4 = some (nc.toNat : Int))
     (h40 : Mem.loadInt s.dmem (A + 40#64) 8 = some (ACT.toNat : Int)) :
-    At 101 s (Post 106
+    At 125 s (Post 130
       { s.regs with
           rax := .ofBitVec NC, rbp := .ofBitVec (nc.signExtend 64), r12 := .ofBitVec 0, r13 := .ofBitVec 0,
           r14 := .ofBitVec ACT }
@@ -176,7 +176,7 @@ theorem blk_in4 (s : MachineData) (A NC ACT : BitVec 64) (nc : BitVec 32)
       knorm [hrbx, ofInt_toNat, ofInt_toNat32, BitVec.xor_self, BitVec.setWidth_zero]
       kfin
 
-/-- The scratch after instructions 68-100. -/
+/-- The scratch after instructions 92-124. -/
 def innerMem (m : DataMem) (A G LAB PT NC CNT ACT WS BK WP : BitVec 64) (lv mm : BitVec 32) (n : Nat) : DataMem :=
   in3Mem (in2Mem (in1Mem m A G LAB PT NC) A CNT ACT WS BK WP) A lv mm n
 
@@ -190,8 +190,8 @@ theorem mapped_in2 {m : DataMem} {a : BitVec 64} {k : Nat} (h : (Mem.loadInt m a
   unfold in2Mem; repeat apply mapped_store
   exact h
 
-/-- Instructions 68-105: the inner structs' constant fields (`innerMem`), `longcode = *numcells`
-    (sign-extended), `hint = maxpos = 0`, `r14 = active`; on to `.Lloop` (106). -/
+/-- Instructions 92-129: the inner structs' constant fields (`innerMem`), `longcode = *numcells`
+    (sign-extended), `hint = maxpos = 0`, `r14 = active`; on to `.Lloop` (130). -/
 theorem blk_inner (s : MachineData) (A G LAB PT NC CNT ACT WS BK WP : BitVec 64) (lv mm nc : BitVec 32) (n : Nat)
     (hn : n < 2 ^ 31)
     (hrbx : s.regs.rbx.toBitVec = A) (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n)
@@ -208,7 +208,7 @@ theorem blk_inner (s : MachineData) (A G LAB PT NC CNT ACT WS BK WP : BitVec 64)
     (h72 : Mem.loadInt s.dmem (A + 72#64) 4 = some (lv.toNat : Int))
     (h76 : Mem.loadInt s.dmem (A + 76#64) 4 = some (mm.toNat : Int))
     (hnc : Mem.loadInt (innerMem s.dmem A G LAB PT NC CNT ACT WS BK WP lv mm n) NC 4 = some (nc.toNat : Int)) :
-    At 68 s (Post 106
+    At 92 s (Post 130
       { s.regs with
           rax := .ofBitVec NC, rbp := .ofBitVec (nc.signExtend 64), r12 := .ofBitVec 0, r13 := .ofBitVec 0,
           r14 := .ofBitVec ACT }

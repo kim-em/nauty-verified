@@ -27,6 +27,18 @@ def Post [Kraken.WellFormedLayout rc] (K : Nat) (r : Reg64s) (z : RegZmms) (m : 
   st.pc = rc.toExecutable.addrOf K ∧ st.data.regs = r ∧ st.data.zmms = z ∧ st.data.dmem = m ∧
     st.data.df = df
 
+/-! The 16-byte zeroing stores `vmovdqu %xmm0, (base,index)`: the operand reads and the
+store (`storeAvxMapped`, the counterpart of `CellsAsm.storeMapped`). -/
+
+attribute [kstep] AvxRegOrMem.interp MachineData.setAvx
+
+@[kspec] theorem storeAvxMapped (s : MachineData) (addr : BitVec 64) (w : AvxWidth)
+    (v : w.type) (ret : MachineData → Effects) (mapped : (Mem.loadInt s.dmem addr w.bytes).isSome) :
+    s.storeAvx addr v ret false = Kraken.require_access .require_write_access addr (UInt64.ofNat w.bytes)
+      (fun _ => ret {s with dmem := Mem.storeInt s.dmem addr w.bytes v.toInt}) := by
+  obtain ⟨old, read⟩ := Option.isSome_iff_exists.mp mapped
+  simp only [MachineData.storeAvx, read, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+
 variable [Kraken.WellFormedLayout rc]
 
 /-- Sequencing a block with what follows it. -/

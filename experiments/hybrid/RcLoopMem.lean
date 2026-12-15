@@ -137,7 +137,7 @@ theorem rc_exit (L : Lay) (h : L.Ok) (s : MachineData) (m0 : DataMem) (ra : _roo
     (hrbx : s.regs.rbx.toBitVec = L.A) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 L')
     (h24 : Mem.loadInt m0 (L.A + 24#64) 8 = some (L.NC.toNat : Int))
     (hnc : Mem.loadInt s.dmem L.NC 4 = some ((BitVec.ofNat 32 c).toNat : Int)) :
-    At 238 s (fun u => u.pc = ra ∧
+    At 262 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.ofNat 64 (mash L' c % 32767)),

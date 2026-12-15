@@ -161,7 +161,7 @@ theorem inInt_toInt (x : BitVec 32) : NautyVerified.Word.InInt x.toInt := by
   split <;> omega
 
 variable [Kraken.WellFormedLayout rc] in
-/-- `rc_entry` (instructions 0-105) under the hypotheses of `RcNativeOf` and the domain facts
+/-- `rc_entry` (instructions 0-129) under the hypotheses of `RcNativeOf` and the domain facts
     `0 < n < 2^30`, `n ≤ 64 m < 2^31`, `ptn[n-1] ≤ level`: `ptn` is the decoded `ptn` region and
     `*numcells` the decoded `numcells`. -/
 theorem rc_entry_native (s : MachineData) (P : MachineState → Prop) (ra : _root_.Int64) (A : BitVec 64)
@@ -193,11 +193,11 @@ theorem rc_entry_native (s : MachineData) (P : MachineState → Prop) (ra : _roo
         rax := .ofBitVec L.NC,
         rbp := .ofBitVec ((BitVec.ofInt 32 (intAt (regionBytes r3) 0)).signExtend 64), r12 := .ofBitVec 0,
         r13 := .ofBitVec 0, r14 := .ofBitVec L.ACT }) →
-      d.zmms = s.zmms →
+      d.zmms = { s.zmms with zmm0 := 0#512 } →
       d.dmem = innerMem (pMem3 (pMem2 (saveMem s.dmem L.A ra.toBitVec s.regs) L.CNT L.WP L.BK L.n) L.CNT L.BK
         (intAt (regionBytes r2)) level.toInt L.n)
         L.A L.G L.LAB L.PT L.NC L.CNT L.ACT L.WS L.BK L.WP (BitVec.ofInt 32 level.toInt) m L.n →
-      d.df = s.df → At 106 d P) :
+      d.df = s.df → At 130 d P) :
     At 0 s P := by
   have ok := lay_ok A s.regs.rsp.toBitVec r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 m.toInt.toNat n.toInt.toNat hlen h9 h10
     hp hs hst hAs n_pos n_lt n_le m_lt

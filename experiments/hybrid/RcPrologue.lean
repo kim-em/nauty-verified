@@ -4,9 +4,9 @@ import RcBlocksA2
 /-!
 # `refine_core` from its entry to the main loop
 
-Instructions 0-105 composed (`rc_prologue`): the save area (`saveMem`), the zeroing
+Instructions 0-129 composed (`rc_prologue`): the save area (`saveMem`), the zeroing
 (`phase_zero`), `count[0] = n` and the cell scan (`phase_scan`), the inner structs' constant
-fields (`blk_inner`); the run continues at `.Lloop` (106). Each phase's hypotheses are stated
+fields (`blk_inner`); the run continues at `.Lloop` (130). Each phase's hypotheses are stated
 on the memory it starts from (`pMem1` .. `pMem4`).
 -/
 
@@ -14,17 +14,17 @@ namespace NautyVerified.Hybrid.RcAsm
 open NautyVerified.Hybrid.CellsAsm
 set_option linter.deprecated false
 
-/-- The memory after the zeroing (instructions 23-39). -/
+/-- The memory after the zeroing (instructions 15-63; `zero_blocks`). -/
 def pMem2 (m1 : DataMem) (CNT WP BK : BitVec 64) (n : Nat) : DataMem :=
   zw1 BK (oddMem (zw2 CNT WP m1 0 (n / 2)) CNT WP n) 0 (n + 1)
 
-/-- The memory after the cell scan (instructions 40-67). -/
+/-- The memory after the cell scan (instructions 64-91). -/
 def pMem3 (m2 : DataMem) (CNT BK : BitVec 64) (ptn : Nat → Int) (lv : Int) (n : Nat) : DataMem :=
   scanMem CNT (BK + BitVec.ofNat 64 (4 * (n + 2))) ptn lv n n 0 0 (Mem.storeInt m2 CNT 4 (BitVec.ofNat 32 n).toInt)
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- Instructions 0-105, from the entry to `.Lloop`. -/
+/-- Instructions 0-129, from the entry to `.Lloop`. -/
 theorem rc_prologue (s : MachineData) (P : MachineState → Prop)
     (A ra G LAB PT NC CNT ACT WS BK WP : BitVec 64) (mm nc : BitVec 32) (ptn : Nat → Int) (lv : Int) (n : Nat)
     (hn0 : 0 < n) (hn : n < 2 ^ 31) (hlv : NautyVerified.Word.InInt lv)
@@ -74,15 +74,15 @@ theorem rc_prologue (s : MachineData) (P : MachineState → Prop)
         r9 := .ofBitVec ((BitVec.ofInt 32 lv).setWidth 64), rcx := c, r10 := p,
         rax := .ofBitVec NC, rbp := .ofBitVec (nc.signExtend 64), r12 := .ofBitVec 0, r13 := .ofBitVec 0,
         r14 := .ofBitVec ACT }) →
-      d.zmms = s.zmms →
+      d.zmms = { s.zmms with zmm0 := 0#512 } →
       d.dmem = innerMem (pMem3 (pMem2 (saveMem s.dmem A ra s.regs) CNT WP BK n) CNT BK ptn lv n)
         A G LAB PT NC CNT ACT WS BK WP (BitVec.ofInt 32 lv) mm n →
-      d.df = s.df → At 106 d P) :
+      d.df = s.df → At 130 d P) :
     At 0 s P := by
   refine At.seq (blk_entry s A ra CNT WP BK n hn hA hra h88 h96 h104 h112 h120 h128 h136 h80 h32 h64 h56)
     fun d1 r1 z1 m1 f1 => ?_
   refine At.seq (phase_zero d1 CNT WP BK n hn0 hn (by rw [r1]) (by rw [r1]) (by rw [r1]) (by rw [r1]) (by rw [r1])
-    (by rw [r1]) (by rw [r1]) (by rw [m1]; exact hmc) (by rw [m1]; exact hml) (by rw [m1]; exact hmb))
+    (by rw [r1]) (by rw [r1]) (by rw [z1]) (by rw [m1]; exact hmc) (by rw [m1]; exact hml) (by rw [m1]; exact hmb))
     fun d2 r2 z2 m2 f2 => ?_
   have e2 : d2.dmem = pMem2 (saveMem s.dmem A ra s.regs) CNT WP BK n := by rw [m2, m1]; rfl
   refine phase_scan d2 A CNT BK PT ptn lv n hn0 hlv hptn hlast P (by rw [r2, r1]) (by rw [r2, r1])

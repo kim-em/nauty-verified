@@ -4,7 +4,7 @@ import RcEntry
 /-!
 # The main loop's invariant at its first `.Lloop`
 
-`inv_entry`: after `rc_entry_native` (instructions 0-105), the machine data holds the model's
+`inv_entry`: after `rc_entry_native` (instructions 0-129), the machine data holds the model's
 loop start state `{init P s with count, posp, longcode := numcells, hint := 0, maxpos := 0}`
 (`RefineCore.run`) for the decoded inputs `P`, `s` and the cell scan's `count`, `posp`
 (`Inv` at 106). `pro_frames`: the prologue's memory is a frame of the entry memory
