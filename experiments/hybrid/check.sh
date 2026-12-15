@@ -115,7 +115,7 @@ python3 "$here/extract.py" "$sparse_elf" sparseCaProgram cheapautom_sg > "$work/
 #eval IO.println (reprStr cellsProgram)" | lean --stdin > cells.ast
         # Kraken'"'"'s Repr omits movsx'"'"'s source width; every movsx in refine_cells is movslq.
         sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" cells.ast
-        { echo "import CellsDecode"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
+        { echo "import CellsDecode"; echo "set_option maxRecDepth 100000 in"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
         lean -o TrivDecode.olean TrivDecode.lean
         echo "import TrivDecode
 #eval IO.println (reprStr trivProgram)" | lean --stdin > triv.ast
