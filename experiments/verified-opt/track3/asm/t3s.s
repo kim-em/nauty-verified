@@ -647,6 +647,258 @@ t3s_ntcount:
 	jmp	.Ln_h1
 	.size t3s_ntcount, .-t3s_ntcount
 
+/* TS stand-in TPMC (measurement only; = TPMB with the scan unrolled x2, new-cell path out of line; = TP but MARK2 only for neighbours in nontrivial cells, and no CELLSTART rewrite for a cell that does not split): refine_sg's whole trivial pass (nausparse.c 862-950: RESETMARKS,
+   the neighbour scan, sortints, the cell split) in F, under amendment 2b. Entries (in-place rel32
+   retargets of refine_sg's jccs): t3s_tp963 <- jle .L963 (0x40af8b), t3s_tp887 <- the nine
+   jge .L887 (0x40afb5..0x40b0d9), t3s_tp950 <- jle .L950 (0x40b149). tp963/tp887 are verbatim
+   copies of gcc's .L963/.L887 (SegPick's 749-769); tp950 is SegTrivial's entry (directive 770,
+   PassIn: rbp = 4 split, eax = vmark1_val, 0x28 = longcode, 0x40 = ACTIVE, r15 lab, r12 ptn,
+   r11d level). Exits: PassEnd 0x40b4fa (rax = 0x8 = longcode), BotIn 0x40b505 (no neighbours:
+   0x8 = MASH(lc,0), 0x28 unchanged), and the two RESETMARKS overflows to gcc's memset blocks
+   0x40bc72 / 0x40bc33 with gcc's register state there (they continue in gcc's own pass).
+   Loop state in registers: scan rax/rsi edge ptrs, rcx hitcells, r9 HITCELL, rdi vmark1, bx stamp1,
+   r14 vmark2, r13w stamp2, rbp CELLSTART, r8d n; split rbx/rsi HITCELL cursor/end, r9 HITS,
+   r10 longcode, rdi v1, rcx v2, rax j/v3, r8 k. */
+	.globl t3s_pad5
+	.type t3s_pad5,@function
+t3s_pad5:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad5, .-t3s_pad5
+	.globl t3s_tp963
+	.type t3s_tp963,@function
+t3s_tp963:
+	movq	%rbx, %rcx		/* .L963: rcx = &ACTIVE[0] */
+	.globl t3s_tp887
+t3s_tp887:
+	movq	64(%rsp), %rbx		/* .L887: ACTIVE[i] = ACTIVE[--nactive] */
+	subl	$1, 36(%rsp)
+	movslq	36(%rsp), %rsi
+	movl	(%rbx,%rsi,4), %esi
+	movq	192(%rsp), %rbx
+	movl	%esi, (%rcx)
+	movl	%edx, %ecx		/* DELELEMENT(active, isplit) */
+	andl	$63, %edx
+	movq	0x411aa0(,%rdx,8), %rdx
+	sarl	$6, %ecx
+	movslq	%ecx, %rcx
+	notq	%rdx
+	andq	%rdx, (%rbx,%rcx,8)
+	movq	8(%rsp), %rdx		/* 0x28 = MASH(longcode, isplit) */
+	xorq	$27421, %rdx
+	addq	%rdx, %rax
+	andl	$32767, %eax
+	movq	%rax, 40(%rsp)
+	movzwl	0x414082, %eax		/* vmark1_val */
+	.globl t3s_tp950
+t3s_tp950:
+	leal	1(%rax), %ebx		/* RESETMARKS1 */
+	movw	%bx, 0x414082
+	cmpw	$31999, %ax
+	jg	0x40bc72
+	movzwl	0x414080, %eax		/* RESETMARKS2 */
+	leal	1(%rax), %r13d
+	movw	%r13w, 0x414080
+	cmpw	$31999, %ax
+	jg	0x40bc33
+	movslq	(%r15,%rbp), %rax	/* splitv = lab[isplit] */
+	movq	80(%rsp), %rsi
+	movq	88(%rsp), %rdi
+	movq	(%rsi,%rax,8), %rcx	/* vi = v[splitv] */
+	movslq	(%rdi,%rax,4), %rdx	/* di = d[splitv] */
+	movq	40(%rsp), %r10
+	xorq	$27421, %r10		/* first half of MASH(longcode, hitcells) */
+	testq	%rdx, %rdx
+	je	.Ltp_d0
+	movq	0x4343c8, %r9		/* HITCELL = work4 */
+	movq	104(%rsp), %rsi		/* e */
+	addq	%rcx, %rdx
+	movq	0x434408, %r14		/* vmark2 */
+	movq	0x4343f8, %rbp		/* CELLSTART = work1 */
+	movq	0x434418, %rdi		/* vmark1 */
+	leaq	(%rsi,%rcx,4), %rax
+	leaq	(%rsi,%rdx,4), %rsi
+	movl	216(%rsp), %r8d		/* n */
+	xorl	%ecx, %ecx		/* hitcells = 0 */
+	movq	%rsi, %rdx
+	subq	%rax, %rdx
+	andl	$4, %edx		/* di odd: start in the loop's second half */
+	je	.Ltp_s0
+	subq	$4, %rax
+	jmp	.Ltp_s2
+.Ltp_s0:
+	.nops (0x20 - ((0x40d730 + (. - t3s_targetcell)) & 0x1f)) & 0x1f, 11
+.Ltp_s:					/* two edges per iteration, at rax and rax+4 */
+	movslq	(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_s2			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new1
+.Ltp_s2:
+	movslq	4(%rax), %rdx
+	movslq	(%rbp,%rdx,4), %r10
+	cmpl	%r10d, %r8d
+	je	.Ltp_sn
+	movw	%r13w, (%r14,%rdx,2)
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new2
+.Ltp_sn:
+	addq	$8, %rax
+	cmpq	%rsi, %rax
+	jne	.Ltp_s
+	movq	40(%rsp), %r10
+	xorq	$27421, %r10
+	addq	%rcx, %r10
+	andl	$32767, %r10d		/* longcode = MASH(longcode, hitcells) */
+	cmpq	$1, %rcx
+	jb	.Ltp_out		/* no hit cell */
+	je	.Ltp_sp
+	movq	%r10, 8(%rsp)
+	movq	%rcx, 56(%rsp)
+	movl	%r11d, 16(%rsp)
+	movq	%r9, %rdi
+	movl	%ecx, %esi
+	call	t3s_sortints		/* sortints(HITCELL, hitcells) */
+	movl	16(%rsp), %r11d
+	movq	8(%rsp), %r10
+	movq	56(%rsp), %rcx
+	movq	0x4343c8, %r9
+.Ltp_sp:
+	movq	%r9, %rbx		/* rbx = &HITCELL[i] */
+	leaq	(%r9,%rcx,4), %rsi	/* rsi = &HITCELL[hitcells] */
+	movq	0x4343d8, %r9		/* HITS = work3 */
+	.nops (0x10 - ((0x40d730 + (. - t3s_targetcell)) & 0xf)) & 0xf, 11
+.Ltp_c:
+	movslq	(%rbx), %rdi		/* v1 = HITCELL[i] */
+	xorq	$27421, %r10
+	addq	%rdi, %r10
+	andl	$32767, %r10d		/* longcode = MASH(longcode, v1) */
+	movq	%rdi, %rcx		/* v2 = v1 */
+	movq	%rdi, %rax		/* j = v1 */
+	xorl	%r8d, %r8d		/* k = 0 */
+	movslq	(%r15,%rax,4), %rdx
+	addq	$1, %rax
+	cmpw	%r13w, (%r14,%rdx,2)
+	je	.Ltp_hb
+.Ltp_ub:
+	movl	%edx, (%r15,%rcx,4)	/* lab[v2++] = lj */
+	addq	$1, %rcx
+	cmpl	%r11d, -4(%r12,%rax,4)
+	jle	.Ltp_pd
+	movslq	(%r15,%rax,4), %rdx
+	addq	$1, %rax
+	cmpw	%r13w, (%r14,%rdx,2)
+	jne	.Ltp_ub
+.Ltp_hb:
+	movl	%edx, (%r9,%r8,4)	/* HITS[k++] = lj */
+	addq	$1, %r8
+	cmpl	%r11d, -4(%r12,%rax,4)
+	jle	.Ltp_pd
+	movslq	(%r15,%rax,4), %rdx
+	addq	$1, %rax
+	cmpw	%r13w, (%r14,%rdx,2)
+	jne	.Ltp_ub
+	jmp	.Ltp_hb
+.Ltp_pd:
+	xorq	$27421, %r10
+	addq	%r8, %r10
+	andl	$32767, %r10d		/* longcode = MASH(longcode, k) */
+	testq	%r8, %r8
+	je	.Ltp_n
+	movq	%rcx, %rax		/* v3 = v2 */
+	cmpq	%rdi, %rcx
+	je	.Ltp_rr			/* v2 == v1: all hit, no split */
+.Ltp_r:
+	movslq	-4(%r9,%r8,4), %rdx	/* j = HITS[--k] */
+	movl	%ecx, (%rbp,%rdx,4)	/* CELLSTART[j] = v2 */
+	movl	%edx, (%r15,%rax,4)	/* lab[v3++] = j */
+	addq	$1, %rax
+	subq	$1, %r8
+	jne	.Ltp_r
+	movq	96(%rsp), %rdx
+	addl	$1, (%rdx)		/* ++*numcells */
+	leaq	1(%rdi), %rdx
+	cmpq	%rdx, %rcx
+	jne	.Ltp_1
+	movslq	(%r15,%rdi,4), %rdx
+	movl	216(%rsp), %r8d
+	movl	%r8d, (%rbp,%rdx,4)	/* CELLSTART[lab[v1]] = n */
+.Ltp_1:
+	leaq	1(%rcx), %rdx
+	cmpq	%rdx, %rax
+	jne	.Ltp_2
+	movslq	(%r15,%rcx,4), %rdx
+	movl	216(%rsp), %r8d
+	movl	%r8d, (%rbp,%rdx,4)	/* CELLSTART[lab[v2]] = n */
+.Ltp_2:
+	movl	%r11d, -4(%r12,%rcx,4)	/* ptn[v2-1] = level */
+	xorq	$27421, %r10
+	addq	%rcx, %r10
+	andl	$32767, %r10d		/* longcode = MASH(longcode, v2) */
+	movslq	36(%rsp), %rdx
+	movq	64(%rsp), %r8
+	leaq	(%r8,%rdx,4), %r8	/* &ACTIVE[nactive] */
+	addl	$1, %edx
+	movl	%edx, 36(%rsp)		/* nactive++ */
+	subq	%rcx, %rax		/* v3 - v2 */
+	movq	%rcx, %rdx
+	subq	%rdi, %rdx		/* v2 - v1 */
+	cmpq	%rax, %rdx
+	jg	.Ltp_a2
+	movl	%edi, %edx
+	sarl	$6, %edx
+	movslq	%edx, %rdx
+	movq	192(%rsp), %rax
+	leaq	(%rax,%rdx,8), %rax
+	movl	%edi, %edx
+	andl	$63, %edx
+	movq	0x411aa0(,%rdx,8), %rdx
+	testq	%rdx, (%rax)
+	jne	.Ltp_a2
+	orq	%rdx, (%rax)		/* ADDELEMENT(active, v1) */
+	movl	%edi, (%r8)		/* ACTIVE[..] = v1 */
+	jmp	.Ltp_n
+.Ltp_a2:
+	movl	%ecx, %edx
+	sarl	$6, %edx
+	movslq	%edx, %rdx
+	movq	192(%rsp), %rax
+	leaq	(%rax,%rdx,8), %rax
+	movl	%ecx, %edx
+	andl	$63, %edx
+	movq	0x411aa0(,%rdx,8), %rdx
+	orq	%rdx, (%rax)		/* ADDELEMENT(active, v2) */
+	movl	%ecx, (%r8)		/* ACTIVE[..] = v2 */
+.Ltp_n:
+	addq	$4, %rbx
+	cmpq	%rsi, %rbx
+	jne	.Ltp_c
+.Ltp_out:
+	movq	%r10, 8(%rsp)
+	movq	%r10, %rax
+	jmp	0x40b4fa		/* PassEnd: rax = 0x8 = longcode */
+.Ltp_d0:
+	movq	%r10, 8(%rsp)		/* MASH(longcode, 0); 0x28 stays longcode xor 0x6b1d of it */
+	jmp	0x40b505		/* BotIn */
+.Ltp_rr:
+	movslq	-4(%r9,%r8,4), %rdx	/* j = HITS[--k]; CELLSTART[j] is already v1 = v2 */
+	movl	%edx, (%r15,%rax,4)	/* lab[v3++] = j */
+	addq	$1, %rax
+	subq	$1, %r8
+	jne	.Ltp_rr
+	jmp	.Ltp_n
+.Ltp_new1:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_s2
+.Ltp_new2:
+	movw	%bx, (%rdi,%r10,2)
+	movl	%r10d, (%r9,%rcx,4)
+	addq	$1, %rcx
+	jmp	.Ltp_sn
+	.size t3s_tp963, .-t3s_tp963
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:

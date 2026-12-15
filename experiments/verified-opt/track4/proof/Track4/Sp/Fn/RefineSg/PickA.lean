@@ -27,7 +27,7 @@ theorem pk_fin (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mach
     (hrax : s.regs.rax.toBitVec.setWidth 32 = BitVec.ofNat 32 st.numcells)
     (hle : P.n ≤ st.numcells) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 0)
       ⟨s, refineSgProg.toExecutable.addrOf 1227⟩ := by
   have hm := hA.mem
   have hrsp := hA.mach.rsp
@@ -86,7 +86,7 @@ theorem pk_338 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mach
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j)
     (hF : Fixed t P) (hH : Head t P st V s) (hlt : st.numcells < P.n) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 0)
       ⟨s, refineSgProg.toExecutable.addrOf 338⟩ := by
   have hm := hH.at_.mem
   have hrsp := hH.at_.mach.rsp
@@ -150,41 +150,39 @@ theorem pk_338 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mach
   have hfl := pk_sub_flags st.ptn[st.queue[0]!]! P.level hps hlv
   rw [hfl.1, hfl.2.1, hfl.2.2]
   have hS := pk_scan40 hH hlt X hX'
-  rcases Nat.lt_trichotomy st.ptn[st.queue[0]!]! P.level with h3 | h3 | h3
-  · simp only [decide_eq_true h3, decide_eq_false (Nat.ne_of_lt h3)]
-    sym =>
-    kstep 1
-    tactic =>
-    exact pk_748 t P st _ _ hAd hF (hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega) rfl rfl rfl rfl
-  · have e1 : decide (st.ptn[st.queue[0]!]! < P.level) = false := decide_eq_false (by omega)
-    simp only [e1, decide_eq_true h3]
-    sym =>
-    kstep 1
-    tactic =>
-    exact pk_748 t P st _ _ hAd hF (hS _ rfl rfl rfl rfl rfl rfl rfl) (by omega) rfl rfl rfl rfl
-  · simp only [decide_eq_false (Nat.not_lt_of_gt h3), decide_eq_false (Nat.ne_of_gt h3)]
-    sym =>
-    kstep 1
-    tactic =>
-    simp only [if_false]
-    obtain ⟨F24, h24⟩ := fr_load hm1 .s24
-    sym =>
-    kstep 0
-    kstep 1
-    case h_mem => tactic =>
-      refine at_eq h24 ?_
-      kaddr; rw [hrsp, show BitVec.ofInt 64 (Int64.toInt 36) = 36#64 from rfl]; rfl
-    case h_len => exact Int.toBytes_length _ _
-    tactic =>
-    simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-    have h24v : setF V.fr RSF.s40 X RSF.s24 = V.fr .s24 := setF_ne _ _ (by decide)
-    refine pk_probe1 t P st _ _ hAd hF (hS _ rfl rfl rfl rfl rfl rfl rfl) hH.ne
-      (fun j hj => by obtain rfl : j = 0 := by omega
-                      exact Nat.not_le_of_gt h3) rfl ?_
-    show BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4
-      (setF V.fr RSF.s40 X RSF.s24))))) = _
-    rw [h24v, ofInt_ofBytes_toBytes 32 4 rfl, hH.rep.nactive]
-    apply BitVec.eq_of_toNat_eq; simp
+  refine .done _ (Or.inr (Or.inl ⟨rfl, rfl, fun hg => ?_, fun hg => ?_⟩))
+  · have h := (pk_cc_le (a := st.ptn[st.queue[0]!]!) (b := P.level) rfl rfl rfl).symm.trans hg
+    exact ⟨_, hS _ rfl rfl rfl rfl rfl rfl rfl, of_decide_eq_true h, rfl, rfl, rfl, rfl⟩
+  · have h := (pk_cc_le (a := st.ptn[st.queue[0]!]!) (b := P.level) rfl rfl rfl).symm.trans hg
+    exact ⟨_, hS _ rfl rfl rfl rfl rfl rfl rfl, of_decide_eq_false h, rfl⟩
+
+set_option maxHeartbeats 4000000 in
+/-- `345` (the fall-through of the `jle` 344): `edi = nactive`, on to probe 1. -/
+theorem pk_345 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : MachineData)
+    (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j)
+    (hF : Fixed t P) (hS : PkScan t P st V s) (hc : ¬ st.ptn[st.queue[0]!]! ≤ P.level)
+    (hrbx : s.regs.rbx.toBitVec = P.p2) :
+    Eventually (step1 refineSgProg.toExecutable)
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 1)
+      ⟨s, refineSgProg.toExecutable.addrOf 345⟩ := by
+  have hm := hS.at_.mem
+  have hrsp := hS.at_.mach.rsp
+  obtain ⟨F24, h24⟩ := fr_load hm .s24
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h24 ?_
+    kaddr; rw [hrsp, show BitVec.ofInt 64 (Int64.toInt 36) = 36#64 from rfl]; rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+  refine pk_probe1 t P st _ _ hAd hF (pk_scan_regs hS _ rfl rfl rfl rfl rfl rfl rfl) hS.ne
+    (fun j hj => by obtain rfl : j = 0 := by omega
+                    exact hc) hrbx ?_
+  show BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4
+    (V.fr RSF.s24))))) = _
+  rw [ofInt_ofBytes_toBytes 32 4 rfl, hS.rep.nactive]
+  apply BitVec.eq_of_toNat_eq; simp
 
 set_option maxHeartbeats 4000000 in
 /-- **The loop head `L40af60` (335)**: `*numcells` against `n`. -/
@@ -192,7 +190,7 @@ theorem pk_head (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mac
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j)
     (hF : Fixed t P) (hH : Head t P st V s) :
     Eventually (step1 refineSgProg.toExecutable)
-      (PickOut t P st fun j => refineSgProg.toExecutable.addrOf (min j 1555))
+      (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) 0)
       ⟨s, refineSgProg.toExecutable.addrOf 335⟩ := by
   have hm := hH.at_.mem
   have hrsp := hH.at_.mach.rsp

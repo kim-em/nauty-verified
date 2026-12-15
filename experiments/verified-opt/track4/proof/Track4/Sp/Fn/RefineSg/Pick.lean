@@ -1,19 +1,10 @@
 import Track4.Sp.Fn.RefineSg.PickA
 
 /-!
-# `refine_sg`'s splitter choice in the sparse program (`SegPick`)
+# `refine_sg`'s splitter choice in `refineSgProg`
 
-Directives 335 to the finish (692), the trivial pass (770) or the nontrivial pass (443):
-`pk_head` on `refineSgProg`, moved to `sparseProg` by `xfer`.
+Sparse iteration 7: the pick's eleven jccs go to sparse F, so gcc's `SegPick` (trivial exit at
+770) no longer holds. The `refineSgProg` runs (`pk_head` …, to the traps, `PickWS.PkStop`) are
+here; the whole-program pick `segPickTP : SegPickAt 0x40deda` is in `PickW.lean` (which imports
+`T3Triv`, so it must not be imported by this file: `TrivA` and `NtReset` import it).
 -/
-
-namespace Track4.Sp.Fn.RefineSg
-
-open Track4.Sparse
-
-/-- **`SegPick`**: the loop head's splitter choice in the sparse program. -/
-theorem segPick : SegPick := by
-  intro t P st V s hF hH
-  exact xfer (PickOut t P st) 335 (by omega) s fun {_} hA => pk_head t P st V s hA hF hH
-
-end Track4.Sp.Fn.RefineSg
