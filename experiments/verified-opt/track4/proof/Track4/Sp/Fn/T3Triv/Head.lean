@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.Stamp
 
 /-!
-# TPMC: the scan's set-up, part 1 (directives 32-40, 214-216)
+# TPMC: the scan's set-up, part 1 (directives 32-40, 396-398)
 
 `th_a`: from `T781` at 32, `vi = v[lab split]`, `di = d[lab split]`, `r10 = longcode xor 0x6b1d`;
-`di = 0`: slot `0x08 := r10` (214, `MASH(longcode, 0)`) and the trap of `jmp 0x40b505` (216) in
+`di = 0`: slot `0x08 := r10` (396, `MASH(longcode, 0)`) and the trap of `jmp 0x40b505` (398) in
 `BotIn`; else on to 41 (`TH41`).
 -/
 
@@ -37,7 +37,7 @@ theorem th_a [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt
     (split : Nat) (V : BV) (W : Nat → Int)
     (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hT : T781 t P st split V s) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 216 ∧ tdi P st split = 0 ∧
+      (m.pc = tA 398 ∧ tdi P st split = 0 ∧
         ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
       (m.pc = tA 41 ∧ TH41 t P st split V m.data))
       ⟨s, tA 32⟩ := by
