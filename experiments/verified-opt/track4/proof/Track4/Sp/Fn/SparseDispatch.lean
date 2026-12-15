@@ -8,6 +8,7 @@ import Track4.Sp.Fn.NausparseFreedyn
 import Track4.Sp.Fn.NausparseCheck
 import Track4.Sp.Fn.T3Targetcell.Spec
 import Track4.Sp.Fn.T3Cheapautom.Spec
+import Track4.Sp.Fn.T3Isautom.Spec
 
 /-!
 # The sparse dispatch bundle
@@ -39,7 +40,7 @@ theorem sparseDispatchFull {UA : Prop}
       RefineSgC (Int64.ofInt refineSgA) G sg L M pl pp level pnc pcnt pact pcode lab ptn active
         numcells snSz sn R ra)
     (hua : UA) : SparseDispatchBundle UA where
-  isautom := Track4.Sp.Fn.IsautomSg.sparse_isautom_sg_spec
+  isautom := Track3.SpIsautom.t3s_isautom_spec
   testcanlab := Track4.Sp.Fn.TestcanlabSg.sparse_testcanlab_sg_spec
   updatecan := Track4.Sp.Fn.UpdatecanSg.sparse_updatecan_sg_spec
   refine := hrefine
