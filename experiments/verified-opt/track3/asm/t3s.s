@@ -1639,6 +1639,229 @@ t3s_nv_read_e:
 .Lre_old:
 	jmp	0x4016c0
 	.size t3s_nv_read_e, .-t3s_nv_read_e
+	.globl t3s_pad8
+	.type t3s_pad8,@function
+t3s_pad8:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad8, .-t3s_pad8
+/* IA stand-in (measurement only): isautom_sg(g = rdi, p = rsi, digraph = edx, m = ecx, n = r8d),
+   dispatch_sparse's isautom slot. Fast path only when no PREPAREMARKS1 reallocation and no
+   RESETMARKS1 wrap can happen (n <= vmark1_sz and vmark1_val + n <= 0x7d00); otherwise the old
+   isautom_sg from its entry. Same loops as gcc's, unrolled x4: the same MARK1 stores in the same
+   order and the same first failing check, so vmark1[], vmark1_val and the result are gcc's.
+   vmark1_val is stored at every exit (gcc stores it iff some vertex was processed; otherwise the
+   value is unchanged, so the bytes agree). Clobbers rax rcx rdx rsi rdi r8-r11, flags. */
+	.globl t3s_isautom
+	.type t3s_isautom,@function
+t3s_isautom:
+	movslq	%r8d, %r8		/* n */
+	cmpq	0x434410, %r8		/* vmark1_sz */
+	ja	.Lia_old
+	movzwl	0x414082, %eax		/* vmark1_val */
+	leaq	(%rax,%r8), %r9
+	cmpq	$0x7d00, %r9
+	ja	.Lia_old
+	testq	%r8, %r8
+	jle	.Lia_true0
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	pushq	%r14
+	pushq	%r15
+	movq	%r8, %r14		/* n */
+	movq	8(%rdi), %r9		/* v */
+	movq	24(%rdi), %r10		/* d */
+	movq	32(%rdi), %r11		/* e */
+	movq	0x434418, %rdi		/* vmark1 */
+	movl	%edx, %r15d		/* digraph */
+	movl	%eax, %edx		/* stamp */
+	xorl	%r12d, %r12d		/* i */
+.Lia_i:
+	movslq	(%rsi,%r12,4), %rax	/* pi */
+	cmpl	%r12d, %eax
+	jne	.Lia_do
+	testl	%r15d, %r15d
+	je	.Lia_next
+.Lia_do:
+	movslq	(%r10,%r12,4), %rbx	/* di */
+	cmpl	%ebx, (%r10,%rax,4)
+	jne	.Lia_false
+	addl	$1, %edx		/* RESETMARKS1 (no wrap) */
+	testq	%rbx, %rbx
+	je	.Lia_next
+	movq	(%r9,%r12,8), %rcx	/* vi */
+	movq	(%r9,%rax,8), %rax	/* vpi */
+	leaq	(%r11,%rcx,4), %rcx	/* &e[vi] */
+	leaq	(%rcx,%rbx,4), %rbp	/* &e[vi+di] */
+	movl	%ebx, %r8d
+	andl	$3, %r8d
+	je	.Liam_s0
+	cmpl	$2, %r8d
+	jb	.Liam_r1
+	je	.Liam_r2
+	subq	$4, %rcx		/* r = 3: slots 1..3 first */
+	jmp	.Liam_s1
+.Liam_r2:
+	subq	$8, %rcx
+	jmp	.Liam_s2
+.Liam_r1:
+	subq	$12, %rcx
+	jmp	.Liam_s3
+.Liam_s0:
+	movslq	0(%rcx), %r8
+	movslq	(%rsi,%r8,4), %r8
+	movw	%dx, (%rdi,%r8,2)	/* MARK1(p[e[vi+j]]) */
+.Liam_s1:
+	movslq	4(%rcx), %r8
+	movslq	(%rsi,%r8,4), %r8
+	movw	%dx, (%rdi,%r8,2)	/* MARK1(p[e[vi+j]]) */
+.Liam_s2:
+	movslq	8(%rcx), %r8
+	movslq	(%rsi,%r8,4), %r8
+	movw	%dx, (%rdi,%r8,2)	/* MARK1(p[e[vi+j]]) */
+.Liam_s3:
+	movslq	12(%rcx), %r8
+	movslq	(%rsi,%r8,4), %r8
+	movw	%dx, (%rdi,%r8,2)	/* MARK1(p[e[vi+j]]) */
+	addq	$16, %rcx
+	cmpq	%rbp, %rcx
+	jne	.Liam_s0
+	leaq	(%r11,%rax,4), %rcx	/* &e[vpi] */
+	leaq	(%rcx,%rbx,4), %rbp
+	movl	%ebx, %r8d
+	andl	$3, %r8d
+	je	.Liac_s0
+	cmpl	$2, %r8d
+	jb	.Liac_r1
+	je	.Liac_r2
+	subq	$4, %rcx		/* r = 3: slots 1..3 first */
+	jmp	.Liac_s1
+.Liac_r2:
+	subq	$8, %rcx
+	jmp	.Liac_s2
+.Liac_r1:
+	subq	$12, %rcx
+	jmp	.Liac_s3
+.Liac_s0:
+	movslq	0(%rcx), %r8
+	cmpw	%dx, (%rdi,%r8,2)
+	jne	.Lia_false
+.Liac_s1:
+	movslq	4(%rcx), %r8
+	cmpw	%dx, (%rdi,%r8,2)
+	jne	.Lia_false
+.Liac_s2:
+	movslq	8(%rcx), %r8
+	cmpw	%dx, (%rdi,%r8,2)
+	jne	.Lia_false
+.Liac_s3:
+	movslq	12(%rcx), %r8
+	cmpw	%dx, (%rdi,%r8,2)
+	jne	.Lia_false
+	addq	$16, %rcx
+	cmpq	%rbp, %rcx
+	jne	.Liac_s0
+.Lia_next:
+	addq	$1, %r12
+	cmpq	%r14, %r12
+	jne	.Lia_i
+	movl	$1, %eax
+	jmp	.Lia_ret
+.Lia_false:
+	xorl	%eax, %eax
+.Lia_ret:
+	movw	%dx, 0x414082
+	popq	%r15
+	popq	%r14
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+.Lia_true0:
+	movl	$1, %eax
+	ret
+.Lia_old:
+	jmp	0x409a80
+	.size t3s_isautom, .-t3s_isautom
+	.globl t3s_pad9
+	.type t3s_pad9,@function
+t3s_pad9:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad9, .-t3s_pad9
+/* CA stand-in (measurement only): t3s_cheapautom with the singleton scan done 8 ptn entries at a
+   time (pminsd/pcmpeqd against level+1: a lane is all-ones iff ptn[i] > level). A block with a
+   nontrivial entry, and the last < 8 entries, go through the old scalar loop, which returns to
+   the block scan after each nontrivial cell. Same k, j and result; no memory writes.
+   Assumes level < 2^31 - 1. Clobbers rax rcx rdx r8-r11, xmm0-xmm2, flags. */
+	.globl t3s_cheapautom2
+	.type t3s_cheapautom2,@function
+t3s_cheapautom2:
+	testl	%edx, %edx
+	jne	.Lc2_old
+	testl	%ecx, %ecx
+	jle	.Lc2_old
+	movslq	%ecx, %rcx		/* n */
+	xorl	%eax, %eax		/* i */
+	xorl	%r8d, %r8d		/* k */
+	xorl	%r9d, %r9d		/* j */
+	leal	1(%rsi), %edx
+	movd	%edx, %xmm0
+	pshufd	$0, %xmm0, %xmm0	/* level + 1, 4 lanes */
+	leaq	-8(%rcx), %r10		/* last block start */
+.Lc2_v:
+	cmpq	%r10, %rax
+	jg	.Lc2_sing
+	movdqu	(%rdi,%rax,4), %xmm1
+	movdqu	16(%rdi,%rax,4), %xmm2
+	pminsd	%xmm0, %xmm1
+	pminsd	%xmm0, %xmm2
+	pcmpeqd	%xmm0, %xmm1
+	pcmpeqd	%xmm0, %xmm2
+	por	%xmm2, %xmm1
+	movq	%xmm1, %rdx
+	psrldq	$8, %xmm1
+	movq	%xmm1, %r11
+	orq	%r11, %rdx
+	jne	.Lc2_sing		/* some ptn[i..i+8) > level */
+	addq	$8, %rax
+	jmp	.Lc2_v
+.Lc2_sing:
+	cmpl	(%rdi,%rax,4), %esi
+	jl	.Lc2_nt
+	addq	$1, %rax
+	cmpq	%rcx, %rax
+	jb	.Lc2_sing
+	jmp	.Lc2_fin
+.Lc2_nt:
+	addl	$1, %r8d
+.Lc2_in:
+	addq	$1, %rax
+	cmpl	(%rdi,%rax,4), %esi
+	jge	.Lc2_end
+	addl	$1, %r8d
+	addl	$1, %r9d
+	cmpl	$2, %r9d
+	jb	.Lc2_in
+	cmpl	$5, %r8d
+	jb	.Lc2_in
+	xorl	%eax, %eax
+	ret
+.Lc2_end:
+	addq	$1, %rax
+	cmpq	%rcx, %rax
+	jb	.Lc2_v
+.Lc2_fin:
+	movl	$1, %eax
+	cmpl	$1, %r9d
+	jbe	.Lc2_ret
+	cmpl	$4, %r8d
+	jbe	.Lc2_ret
+	xorl	%eax, %eax
+.Lc2_ret:
+	ret
+.Lc2_old:
+	jmp	0x409530
+	.size t3s_cheapautom2, .-t3s_cheapautom2
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:

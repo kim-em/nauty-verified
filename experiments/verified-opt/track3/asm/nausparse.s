@@ -7795,12 +7795,12 @@ vmark1_val:
 	.type	dispatch_sparse, @object
 	.size	dispatch_sparse, 88
 dispatch_sparse:
-	.quad	isautom_sg
+	.quad	t3s_isautom
 	.quad	testcanlab_sg
 	.quad	updatecan_sg
 	.quad	refine_sg
 	.quad	refine_sg
-	.quad	t3s_cheapautom
+	.quad	t3s_cheapautom2
 	.quad	t3s_targetcell
 	.quad	nausparse_freedyn
 	.quad	nausparse_check
