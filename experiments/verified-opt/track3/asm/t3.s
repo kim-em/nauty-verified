@@ -443,10 +443,7 @@ t3_refine:
 	movq	%r11, %rcx
 	movabsq	$MIN, %rbp
 	shrq	%cl, %rbp		/* bit(v2) */
-	cmpq	%r10, %r11
-	jne	.Lnt_go
-	xorl	%ebp, %ebp		/* v2 == v1: no second test */
-	jmp	.Lnt_go
+	jmp	.Lrs_p		/* DM-S1: same word -> mode 2 (v2 == v1 is a same-word case) */
 .Lnt_window:
 	movq	$0, S_MODE(%rsp)
 	leaq	(%r8,%r9), %rax		/* wlo + wn */
@@ -456,6 +453,9 @@ t3_refine:
 	movq	%r9, %r15
 	negq	%r15			/* -wn */
 	movq	S_STRIDE(%rsp), %rbp	/* window mode: rbp = stride */
+	cmpq	$1, %r9
+	jne	.Lnt_go
+	jmp	.Lrs_w			/* DM-S1: wn == 1 -> mode 2 */
 .Lnt_go:
 	xorl	%r8d, %r8d		/* cell1 = 0 */
 	xorl	%r11d, %r11d		/* prev = 0 */
@@ -479,8 +479,9 @@ t3_refine:
 	   The bucket is filled afterwards, only for a cell that splits. */
 	movl	$0x7fffffff, %r10d	/* bmin */
 	movq	$-1, %r11		/* bmax */
-	cmpq	$0, S_MODE(%rsp)
-	je	.Ln_welem
+	cmpq	$1, S_MODE(%rsp)
+	jb	.Ln_welem
+	ja	.Ln_s2			/* DM-S1: mode 2, one word */
 	movq	S_STRIDE(%rsp), %rdi	/* pair mode: rdi = stride */
 .Ln_pelem:				/* pair mode */
 	movslq	(%r12,%r8,4), %rdx
@@ -501,6 +502,8 @@ t3_refine:
 	cmpq	%r9, %r8
 	jle	.Ln_pelem
 	jmp	.Ln_counted
+.Ln_s2:
+	jmp	.Lrs_loop		/* DM-S1 (a jmp: no jcc leaves t3_refine) */
 .Ln_welem:				/* window mode; rbp = stride */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
@@ -1804,6 +1807,57 @@ t3_tcR:
 	jl	.Ltr_W4
 	jmp	.Ltc_R_store
 	.size t3_tcR, .-t3_tcR
+
+	.globl t3_pad8
+	.type t3_pad8,@function
+t3_pad8:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad8, .-t3_pad8
+
+/* t3_rsel (DM-S1): t3_refine's single-word count mode (S_MODE = 2), out of line.
+   .Lrs_p: from the pair setup (rbx = g + 8 (v1 >> 6), r13 = bit(v1), r15 = g + 8 (v2 >> 6),
+     rbp = bit(v2), S_MODE = 1): if both tests read the same word (rbx == r15; always so when
+     v2 == v1), S_MODE = 2, r13 = bit(v1) | bit(v2), rbp = stride; else unchanged (then v2 != v1,
+     rbp = bit(v2) as the old code left it). Back to .Lnt_go.
+   .Lrs_w: from the window setup when wn == 1 (rbx = g + 8 (wlo + 1), r13 = workset + 8 (wlo + 1),
+     rbp = stride): rbx = g + 8 wlo, r13 = workset[wlo], S_MODE = 2. Back to .Lnt_go.
+   .Lrs_loop: from .Ln_split in mode 2 (r8 cell1, r9 cell2, r10 bmin, r11 bmax as there):
+     count[i] = popcount(row(lab[i])[w] & r13) (= the two bit tests in pair mode, since bit(v1)
+     and bit(v2) are distinct bits of one word or equal; = the one-word window count), bmin/bmax
+     by cmov; back to .Ln_counted. Clobbers rax, rdx (the pair loop clobbers rax, rcx, rdx). */
+	.globl t3_rsel
+	.type t3_rsel,@function
+t3_rsel:
+.Lrs_p:
+	cmpq	%rbx, %r15
+	je	.Lrs_same
+	jmp	.Lnt_go			/* different words: mode 1 (then v2 != v1) */
+.Lrs_same:
+	orq	%rbp, %r13		/* bit(v1) | bit(v2) */
+	movq	$2, S_MODE(%rsp)
+	movq	S_STRIDE(%rsp), %rbp
+	jmp	.Lnt_go
+.Lrs_w:
+	movq	-8(%r13), %r13		/* workset[wlo] */
+	subq	$8, %rbx		/* g + 8 wlo */
+	movq	$2, S_MODE(%rsp)
+	jmp	.Lnt_go
+.Lrs_loop:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrs_loop
+	jmp	.Ln_counted
+	.size t3_rsel, .-t3_rsel
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
