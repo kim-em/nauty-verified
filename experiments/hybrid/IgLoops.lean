@@ -19,6 +19,7 @@ open NautyVerified.Sparse.RefineSg (upd)
 
 set_option linter.deprecated false
 set_option maxRecDepth 100000
+set_option maxHeartbeats 1000000
 
 /-! ## Values -/
 
@@ -175,5 +176,112 @@ theorem clr_loop {E : Ctx} (h : E.Ok) (v0 : Int) (f : Nat → Nat) (Q : MachineS
       refine ih d1 (by omega) (by omega) (by rw [hr1]; exact hbx) (by rw [hr1]) (by rw [hr1]; exact hsi) hI1 ?_
       intro d' hr' hz' hdf' hI'
       exact hK d' (by rw [hr', hr1]) (by rw [hz', hz1]) (by rw [hdf', hdf1]) hI'
+
+/-! ## The mark loop -/
+
+/-- The entries `e[q .. q+c)` are neighbours in `[0, n)` within `e`. -/
+def EdgesOk (E : Ctx) (q c : Nat) : Prop := ∀ j < c, q + j < E.P.elen ∧ 0 ≤ E.P.e (q + j) ∧ E.P.e (q + j) < E.P.n
+
+theorem EdgesOk.tail {E : Ctx} {q c k : Nat} (h : EdgesOk E q (c + k)) : EdgesOk E (q + k) c := fun j hj => by
+  have := h (k + j) (by omega); rwa [← Nat.add_assoc] at this
+
+theorem EdgesOk.head {E : Ctx} {q c : Nat} (h : EdgesOk E q c) (j : Nat) (hj : j < c) :
+    q + j < E.P.elen ∧ 0 ≤ E.P.e (q + j) ∧ E.P.e (q + j) < E.P.n := h j hj
+
+/-- An edge entry, loaded natively as a natural. -/
+theorem Ctx.Ok.load_en {E : Ctx} (h : E.Ok) {s : St} {m : DataMem} (hm : E.Img s m) (q : Nat)
+    (hq : q < E.P.elen ∧ 0 ≤ E.P.e q ∧ E.P.e q < E.P.n) :
+    Mem.loadInt m (E.e + BitVec.ofNat 64 (4 * q)) 4 = some ((BitVec.ofNat 32 (E.P.e q).toNat).toNat : Int) := by
+  rw [h.load_e hm q hq.1, ofInt_nat32 _ hq.2.1 (by have := h.n_lt; omega)]
+
+/-- `p[x]`, loaded natively as a natural. -/
+theorem Ctx.Ok.load_pn {E : Ctx} (h : E.Ok) {s : St} {m : DataMem} (hm : E.Img s m) (x : Nat) (hx : x < E.P.n) :
+    Mem.loadInt m (E.p + BitVec.ofNat 64 (4 * x)) 4 = some ((BitVec.ofNat 32 (E.P.p x).toNat).toNat : Int) := by
+  have := h.dom.p x hx
+  rw [h.load_p hm x hx, ofInt_nat32 _ this.1 (by have := h.n_lt; omega)]
+
+theorem markLoop_two (P : Par) (t c q : Nat) (mk : Nat → Nat) :
+    markLoop P t (c + 2) q mk =
+      markLoop P t c (q + 2) (upd (upd mk (P.p (P.e q).toNat).toNat t) (P.p (P.e (q + 1)).toNat).toNat t) := rfl
+
+theorem MarksOk.set {E : Ctx} {mk : Nat → Nat} (h : MarksOk E mk) (x : Nat) (y : Int) :
+    MarksOk E (upd mk x (lo y)) := fun j hj => by
+  unfold NautyVerified.Sparse.RefineSg.upd; split
+  · exact lo_lt y
+  · exact h j hj
+
+/-- The marks after one pair. -/
+abbrev mk2 (P : Par) (t q : Nat) (mk : Nat → Nat) : Nat → Nat :=
+  upd (upd mk (P.p (P.e q).toNat).toNat t) (P.p (P.e (q + 1)).toNat).toNat t
+
+/-- One round of the pair loop (49). -/
+theorem mark_one {E : Ctx} (h : E.Ok) (v0 : Int) (val : Int) (Q : MachineState → Prop)
+    (c q : Nat) (mk : Nat → Nat) (d : MachineData) (hE : EdgesOk E q 2) (hc2 : 2 ≤ c) (hc : c < 2 ^ 31)
+    (hdx : d.regs.rdx.toBitVec = E.e + BitVec.ofNat 64 (4 * q)) (h11 : d.regs.r11.toBitVec = E.p)
+    (hbx : d.regs.rbx.toBitVec = E.M) (hcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c)
+    (h13 : d.regs.r13.toBitVec = (BitVec.ofInt 32 val).setWidth 64)
+    (hI : E.Img ⟨mk, v0⟩ d.dmem)
+    (hK : ∀ d', SameFix d'.regs d.regs → d'.regs.r13 = d.regs.r13 → d'.regs.rsi = d.regs.rsi →
+        d'.regs.r14 = d.regs.r14 → d'.zmms = d.zmms → d'.df = d.df →
+        d'.regs.rdx.toBitVec = E.e + BitVec.ofNat 64 (4 * (q + 2)) →
+        d'.regs.rcx.toBitVec = BitVec.ofNat 64 (c - 2) →
+        E.Img ⟨mk2 E.P (lo val) q mk, v0⟩ d'.dmem → At (if c - 2 = 0 then 59 else 49) d' Q) :
+    At 49 d Q := by
+  have hn := h.n_lt
+  have hnm := h.dom.n_le
+  obtain ⟨hq0, he0, he0'⟩ := hE 0 (by omega)
+  obtain ⟨hq1, he1, he1'⟩ := hE 1 (by omega)
+  simp only [Nat.add_zero] at hq0 he0 he0'
+  have hp0 := h.dom.p _ (show (E.P.e q).toNat < E.P.n by omega)
+  have hp1 := h.dom.p _ (show (E.P.e (q + 1)).toNat < E.P.n by omega)
+  have hI1 := h.store_mark hI (E.P.p (E.P.e q).toNat).toNat (by omega) val
+  refine At.seq (blk_m2 d (E.e + BitVec.ofNat 64 (4 * q)) E.p E.M (BitVec.ofInt 16 val)
+    (E.P.e q).toNat (E.P.e (q + 1)).toNat (E.P.p (E.P.e q).toNat).toNat (E.P.p (E.P.e (q + 1)).toNat).toNat c
+    (by omega) (by omega) (by omega) (by omega) hc2 hc hdx h11 hbx hcx (by rw [h13, lo16])
+    (h.load_en hI q ⟨hq0, he0, he0'⟩) (by rw [addr4']; exact h.load_en hI (q + 1) ⟨hq1, he1, he1'⟩)
+    (h.load_pn hI _ (by omega)) (h.load_pn hI _ (by omega))
+    (h.mapped_mark hI _ (by omega)) (h.mapped_mark hI1 _ (by omega))) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have hI2 := h.store_mark hI1 (E.P.p (E.P.e (q + 1)).toNat).toNat (by omega) val
+  refine hK d1 (by rw [hr1]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) (by rw [hr1]) (by rw [hr1])
+    (by rw [hr1]) hz1 hdf1 (by rw [hr1]; show E.e + BitVec.ofNat 64 (4 * q) + 8 = _; exact addr8 _ _)
+    (by rw [hr1]) (by rw [hm1]; exact hI2)
+
+theorem mark_pairs {E : Ctx} (h : E.Ok) (v0 : Int) (val : Int) (Q : MachineState → Prop) :
+    ∀ (k q : Nat) (mk : Nat → Nat) (d : MachineData), EdgesOk E q (2 * (k + 1)) → 2 * (k + 1) < 2 ^ 31 →
+      d.regs.rdx.toBitVec = E.e + BitVec.ofNat 64 (4 * q) → d.regs.r11.toBitVec = E.p →
+      d.regs.rbx.toBitVec = E.M → d.regs.rcx.toBitVec = BitVec.ofNat 64 (2 * (k + 1)) →
+      d.regs.r13.toBitVec = (BitVec.ofInt 32 val).setWidth 64 →
+      E.Img ⟨mk, v0⟩ d.dmem → MarksOk E mk →
+      (∀ d', SameFix d'.regs d.regs → d'.regs.r13 = d.regs.r13 → d'.regs.rsi = d.regs.rsi →
+        d'.regs.r14 = d.regs.r14 → d'.zmms = d.zmms → d'.df = d.df →
+        E.Img ⟨markLoop E.P (lo val) (2 * (k + 1)) q mk, v0⟩ d'.dmem →
+        MarksOk E (markLoop E.P (lo val) (2 * (k + 1)) q mk) → At 59 d' Q) →
+      At 49 d Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro q mk d hE hc hdx h11 hbx hcx h13 hI hM hK
+    refine mark_one h v0 val Q 2 q mk d (fun j hj => hE j (by omega)) (by omega) (by omega) hdx h11 hbx hcx h13 hI ?_
+    intro d' hs h13' hsi h14 hz hdf _ _ hI'
+    exact hK d' hs h13' hsi h14 hz hdf hI' ((hM.set _ _).set _ _)
+  | succ k ih =>
+    intro q mk d hE hc hdx h11 hbx hcx h13 hI hM hK
+    refine mark_one h v0 val Q (2 * (k + 1 + 1)) q mk d (fun j hj => hE j (by omega)) (by omega) (by omega)
+      hdx h11 hbx hcx h13 hI ?_
+    intro d' hs h13' hsi h14 hz hdf hdx' hcx' hI'
+    rw [if_neg (by omega)]
+    have hE' : EdgesOk E (q + 2) (2 * (k + 1)) := by
+      have := hE.tail (c := 2 * (k + 1)) (k := 2); exact this
+    refine ih (q + 2) _ d' hE' (by omega) hdx' (by rw [hs.2.2.2.1]; exact h11) (by rw [hs.2.2.2.2.1]; exact hbx)
+      (by rw [hcx']; congr 1) (by rw [h13']; exact h13) hI' ((hM.set _ _).set _ _) ?_
+    intro d2 hs2 h132 hsi2 h142 hz2 hdf2 hI2 hM2
+    rw [show 2 * (k + 1 + 1) = 2 * (k + 1) + 2 by omega, markLoop_two] at hK
+    refine hK d2 ?_ (by rw [h132, h13']) (by rw [hsi2, hsi]) (by rw [h142, h14]) (by rw [hz2, hz])
+      (by rw [hdf2, hdf]) hI2 hM2
+    obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := hs
+    obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ := hs2
+    exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6, b7.trans a7,
+      b8.trans a8, b9.trans a9⟩
 
 end NautyVerified.Hybrid.IgAsm
