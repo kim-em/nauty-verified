@@ -318,26 +318,29 @@ t3s_sortints:
 	addq	$1, %r11
 	cmpq	%r8, %r11
 	jb	.Lsi_s
-	movq	%r10, %rdx		/* r11 = k, rdx = w + 1 */
-.Lsi_w:
-	movq	-520(%rsp,%rdx,8), %r9	/* word w */
+	movq	%r10, %r8		/* r8 = W */
+	xorl	%r11d, %r11d		/* r11 = output index */
+	xorl	%edx, %edx		/* rdx = w */
+	leaq	-1(%rax), %rsi		/* rsi = base + 64 w - 1 */
+.Lsi_w:					/* XA: words bottom up, bits bottom up (popcnt), x[0] first */
+	movq	-512(%rsp,%rdx,8), %r9	/* word w */
 	testq	%r9, %r9
 	je	.Lsi_wn
-	leaq	-1(%rdx), %rsi
-	shlq	$6, %rsi
-	addq	%rax, %rsi		/* rsi = base + 64 w */
 .Lsi_b:
-	bsrq	%r9, %rcx
-	leaq	(%rsi,%rcx), %r10
-	subq	$1, %r11
+	leaq	-1(%r9), %rcx
+	movq	%r9, %r10
+	xorq	%rcx, %r10		/* the bits up to the lowest set one */
+	popcntq	%r10, %r10		/* its index + 1 */
+	addq	%rsi, %r10
 	movl	%r10d, (%rdi,%r11,4)
-	movl	$1, %r10d
-	shlq	%cl, %r10
-	xorq	%r10, %r9
+	addq	$1, %r11
+	andq	%rcx, %r9		/* clear the lowest bit */
 	jne	.Lsi_b
 .Lsi_wn:
-	subq	$1, %rdx
-	jne	.Lsi_w
+	addq	$64, %rsi
+	addq	$1, %rdx
+	cmpq	%r8, %rdx
+	jb	.Lsi_w
 	ret
 .Lsi_old:
 	jmp	0x408000
@@ -576,75 +579,7 @@ t3s_pad4:
 	.globl t3s_ntcount
 	.type t3s_ntcount,@function
 t3s_ntcount:
-	movq	16(%rsp), %rdi		/* 4q */
-.Ln_out:
-	movslq	(%r15,%rdi), %rax	/* lab[q] */
-	movq	80(%rsp), %rcx
-	movq	(%rcx,%rax,8), %rdx	/* vi */
-	movq	88(%rsp), %rcx
-	movslq	(%rcx,%rax,4), %rbp	/* di */
-	testq	%rbp, %rbp
-	je	.Ln_next
-	movq	104(%rsp), %rcx
-	testb	$1, %bpl		/* parity of di */
-	leaq	(%rdx,%rbp), %rbp
-	leaq	(%rcx,%rdx,4), %rdx	/* &e[vi] */
-	leaq	(%rcx,%rbp,4), %rbp	/* &e[vi+di] */
-	je	.Ln_in
-	subq	$4, %rdx		/* odd count: start in the second half */
-	jmp	.Ln_s1
-	.p2align 4
-.Ln_in:
-	movslq	(%rdx), %rax		/* j */
-	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
-	cmpl	%ecx, %r13d
-	je	.Ln_s1
-	cmpw	%r9w, (%r10,%rcx,2)
-	jne	.Ln_t0
-.Ln_h0:
-	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
-.Ln_s1:
-	movslq	4(%rdx), %rax
-	movslq	(%r14,%rax,4), %rcx
-	cmpl	%ecx, %r13d
-	je	.Ln_s2
-	cmpw	%r9w, (%r10,%rcx,2)
-	jne	.Ln_t1
-.Ln_h1:
-	addl	$1, (%rbx,%rax,4)
-.Ln_s2:
-	addq	$8, %rdx
-	cmpq	%rdx, %rbp
-	jne	.Ln_in
-.Ln_next:
-	addq	$4, %rdi
-	cmpl	%r11d, -4(%r12,%rdi)
-	jg	.Ln_out
-	jmp	0x40b25b
-.Ln_t0:
-	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
-	movq	24(%rsp), %rsi
-	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
-	addq	$1, %r8
-.Ln_z0:
-	movslq	(%r15,%rcx,4), %rsi
-	addq	$1, %rcx
-	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
-	cmpl	%r11d, -4(%r12,%rcx,4)
-	jg	.Ln_z0
-	jmp	.Ln_h0
-.Ln_t1:
-	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
-	movq	24(%rsp), %rsi
-	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
-	addq	$1, %r8
-.Ln_z1:
-	movslq	(%r15,%rcx,4), %rsi
-	addq	$1, %rcx
-	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
-	cmpl	%r11d, -4(%r12,%rcx,4)
-	jg	.Ln_z1
-	jmp	.Ln_h1
+	jmp	t3s_ntc4		/* XA: the unrolled count lives before t3s_free */
 	.size t3s_ntcount, .-t3s_ntcount
 
 /* TS stand-in TPMC (measurement only; = TPMB with the scan unrolled x2, new-cell path out of line; = TP but MARK2 only for neighbours in nontrivial cells, and no CELLSTART rewrite for a cell that does not split): refine_sg's whole trivial pass (nausparse.c 862-950: RESETMARKS,
@@ -662,7 +597,7 @@ t3s_ntcount:
 	.globl t3s_pad5
 	.type t3s_pad5,@function
 t3s_pad5:
-	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.nops 0x40de80 - 0x40d730 - (. - t3s_targetcell), 11
 	.size t3s_pad5, .-t3s_pad5
 	.globl t3s_tp963
 	.type t3s_tp963,@function
@@ -721,30 +656,228 @@ t3s_tp950:
 	xorl	%ecx, %ecx		/* hitcells = 0 */
 	movq	%rsi, %rdx
 	subq	%rax, %rdx
-	andl	$4, %edx		/* di odd: start in the loop's second half */
+	andl	$60, %edx		/* 4 (di mod 16) */
 	je	.Ltp_s0
+.Ltp_dX:
+	cmpl	$32, %edx
+	jb	.Ltp_dXL
+.Ltp_dXH:
+	cmpl	$48, %edx
+	jb	.Ltp_dXHL
+.Ltp_dXHH:
+	cmpl	$56, %edx
+	jb	.Ltp_dXHHL
+.Ltp_dXHHH:
+	cmpl	$60, %edx
+	jb	.Ltp_dXHHHL
+.Ltp_dXHHHH:
 	subq	$4, %rax
-	jmp	.Ltp_s2
+	jmp	.Ltp_q1
+.Ltp_dXHHHL:
+	subq	$8, %rax
+	jmp	.Ltp_q2
+.Ltp_dXHHL:
+	cmpl	$52, %edx
+	jb	.Ltp_dXHHLL
+.Ltp_dXHHLH:
+	subq	$12, %rax
+	jmp	.Ltp_q3
+.Ltp_dXHHLL:
+	subq	$16, %rax
+	jmp	.Ltp_q4
+.Ltp_dXHL:
+	cmpl	$40, %edx
+	jb	.Ltp_dXHLL
+.Ltp_dXHLH:
+	cmpl	$44, %edx
+	jb	.Ltp_dXHLHL
+.Ltp_dXHLHH:
+	subq	$20, %rax
+	jmp	.Ltp_q5
+.Ltp_dXHLHL:
+	subq	$24, %rax
+	jmp	.Ltp_q6
+.Ltp_dXHLL:
+	cmpl	$36, %edx
+	jb	.Ltp_dXHLLL
+.Ltp_dXHLLH:
+	subq	$28, %rax
+	jmp	.Ltp_q7
+.Ltp_dXHLLL:
+	subq	$32, %rax
+	jmp	.Ltp_q8
+.Ltp_dXL:
+	cmpl	$16, %edx
+	jb	.Ltp_dXLL
+.Ltp_dXLH:
+	cmpl	$24, %edx
+	jb	.Ltp_dXLHL
+.Ltp_dXLHH:
+	cmpl	$28, %edx
+	jb	.Ltp_dXLHHL
+.Ltp_dXLHHH:
+	subq	$36, %rax
+	jmp	.Ltp_q9
+.Ltp_dXLHHL:
+	subq	$40, %rax
+	jmp	.Ltp_q10
+.Ltp_dXLHL:
+	cmpl	$20, %edx
+	jb	.Ltp_dXLHLL
+.Ltp_dXLHLH:
+	subq	$44, %rax
+	jmp	.Ltp_q11
+.Ltp_dXLHLL:
+	subq	$48, %rax
+	jmp	.Ltp_q12
+.Ltp_dXLL:
+	cmpl	$8, %edx
+	jb	.Ltp_dXLLL
+.Ltp_dXLLH:
+	cmpl	$12, %edx
+	jb	.Ltp_dXLLHL
+.Ltp_dXLLHH:
+	subq	$52, %rax
+	jmp	.Ltp_q13
+.Ltp_dXLLHL:
+	subq	$56, %rax
+	jmp	.Ltp_q14
+.Ltp_dXLLL:
+	subq	$60, %rax
+	jmp	.Ltp_q15
 .Ltp_s0:
 	.nops (0x20 - ((0x40d730 + (. - t3s_targetcell)) & 0x1f)) & 0x1f, 11
-.Ltp_s:					/* two edges per iteration, at rax and rax+4 */
-	movslq	(%rax), %rdx		/* j = e[vi+ii] */
+.Ltp_s:
+.Ltp_q0:
+	movslq	0(%rax), %rdx		/* j = e[vi+ii] */
 	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
 	cmpl	%r10d, %r8d
-	je	.Ltp_s2			/* singleton: no MARK2 (never read) */
+	je	.Ltp_q1			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new0
+.Ltp_q1:
+	movslq	4(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q2			/* singleton: no MARK2 (never read) */
 	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
 	cmpw	%bx, (%rdi,%r10,2)
 	jne	.Ltp_new1
-.Ltp_s2:
-	movslq	4(%rax), %rdx
-	movslq	(%rbp,%rdx,4), %r10
+.Ltp_q2:
+	movslq	8(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
 	cmpl	%r10d, %r8d
-	je	.Ltp_sn
-	movw	%r13w, (%r14,%rdx,2)
+	je	.Ltp_q3			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
 	cmpw	%bx, (%rdi,%r10,2)
 	jne	.Ltp_new2
-.Ltp_sn:
-	addq	$8, %rax
+.Ltp_q3:
+	movslq	12(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q4			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new3
+.Ltp_q4:
+	movslq	16(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q5			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new4
+.Ltp_q5:
+	movslq	20(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q6			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new5
+.Ltp_q6:
+	movslq	24(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q7			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new6
+.Ltp_q7:
+	movslq	28(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q8			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new7
+.Ltp_q8:
+	movslq	32(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q9			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new8
+.Ltp_q9:
+	movslq	36(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q10			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new9
+.Ltp_q10:
+	movslq	40(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q11			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new10
+.Ltp_q11:
+	movslq	44(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q12			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new11
+.Ltp_q12:
+	movslq	48(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q13			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new12
+.Ltp_q13:
+	movslq	52(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q14			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new13
+.Ltp_q14:
+	movslq	56(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q15			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new14
+.Ltp_q15:
+	movslq	60(%rax), %rdx		/* j = e[vi+ii] */
+	movslq	(%rbp,%rdx,4), %r10	/* k = CELLSTART[j] */
+	cmpl	%r10d, %r8d
+	je	.Ltp_q16			/* singleton: no MARK2 (never read) */
+	movw	%r13w, (%r14,%rdx,2)	/* MARK2(j) */
+	cmpw	%bx, (%rdi,%r10,2)
+	jne	.Ltp_new15
+.Ltp_q16:
+	addq	$64, %rax
 	cmpq	%rsi, %rax
 	jne	.Ltp_s
 	movq	40(%rsp), %r10
@@ -774,9 +907,20 @@ t3s_tp950:
 	xorq	$27421, %r10
 	addq	%rdi, %r10
 	andl	$32767, %r10d		/* longcode = MASH(longcode, v1) */
-	movq	%rdi, %rcx		/* v2 = v1 */
 	movq	%rdi, %rax		/* j = v1 */
 	xorl	%r8d, %r8d		/* k = 0 */
+.Ltp_pre:				/* unhit prefix (lab unchanged); the cell has a hit (a MARK2'd
+					   neighbour whose CELLSTART is v1), so no end test */
+	movslq	(%r15,%rax,4), %rdx
+	addq	$1, %rax
+	cmpw	%r13w, (%r14,%rdx,2)
+	jne	.Ltp_pre
+	leaq	-1(%rax), %rcx		/* v2 = the first hit's position */
+.Ltp_hb:
+	movl	%edx, (%r9,%r8,4)	/* HITS[k++] = lj */
+	addq	$1, %r8
+	cmpl	%r11d, -4(%r12,%rax,4)
+	jle	.Ltp_pd
 	movslq	(%r15,%rax,4), %rdx
 	addq	$1, %rax
 	cmpw	%r13w, (%r14,%rdx,2)
@@ -784,15 +928,6 @@ t3s_tp950:
 .Ltp_ub:
 	movl	%edx, (%r15,%rcx,4)	/* lab[v2++] = lj */
 	addq	$1, %rcx
-	cmpl	%r11d, -4(%r12,%rax,4)
-	jle	.Ltp_pd
-	movslq	(%r15,%rax,4), %rdx
-	addq	$1, %rax
-	cmpw	%r13w, (%r14,%rdx,2)
-	jne	.Ltp_ub
-.Ltp_hb:
-	movl	%edx, (%r9,%r8,4)	/* HITS[k++] = lj */
-	addq	$1, %r8
 	cmpl	%r11d, -4(%r12,%rax,4)
 	jle	.Ltp_pd
 	movslq	(%r15,%rax,4), %rdx
@@ -888,17 +1023,545 @@ t3s_tp950:
 	subq	$1, %r8
 	jne	.Ltp_rr
 	jmp	.Ltp_n
+.Ltp_new0:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q1
 .Ltp_new1:
 	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
 	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
 	addq	$1, %rcx
-	jmp	.Ltp_s2
+	jmp	.Ltp_q2
 .Ltp_new2:
-	movw	%bx, (%rdi,%r10,2)
-	movl	%r10d, (%r9,%rcx,4)
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
 	addq	$1, %rcx
-	jmp	.Ltp_sn
+	jmp	.Ltp_q3
+.Ltp_new3:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q4
+.Ltp_new4:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q5
+.Ltp_new5:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q6
+.Ltp_new6:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q7
+.Ltp_new7:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q8
+.Ltp_new8:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q9
+.Ltp_new9:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q10
+.Ltp_new10:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q11
+.Ltp_new11:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q12
+.Ltp_new12:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q13
+.Ltp_new13:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q14
+.Ltp_new14:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q15
+.Ltp_new15:
+	movw	%bx, (%rdi,%r10,2)	/* MARK1(k) */
+	movl	%r10d, (%r9,%rcx,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %rcx
+	jmp	.Ltp_q16
 	.size t3s_tp963, .-t3s_tp963
+	.globl t3s_pad6
+	.type t3s_pad6,@function
+t3s_pad6:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad6, .-t3s_pad6
+	.globl t3s_ntc4
+	.type t3s_ntc4,@function
+t3s_ntc4:
+	movq	16(%rsp), %rdi		/* 4q */
+.Ln_out:
+	movslq	(%r15,%rdi), %rax	/* lab[q] */
+	movq	80(%rsp), %rcx
+	movq	(%rcx,%rax,8), %rdx	/* vi */
+	movq	88(%rsp), %rcx
+	movslq	(%rcx,%rax,4), %rbp	/* di */
+	testq	%rbp, %rbp
+	je	.Ln_next
+	movq	104(%rsp), %rcx
+	leal	0(,%rbp,4), %eax
+	leaq	(%rdx,%rbp), %rbp
+	leaq	(%rcx,%rdx,4), %rdx	/* &e[vi] */
+	leaq	(%rcx,%rbp,4), %rbp	/* &e[vi+di] */
+	andl	$60, %eax		/* 4 (di mod 16) */
+	je	.Ln_s0
+.Ln_dX:
+	cmpl	$32, %eax
+	jb	.Ln_dXL
+.Ln_dXH:
+	cmpl	$48, %eax
+	jb	.Ln_dXHL
+.Ln_dXHH:
+	cmpl	$56, %eax
+	jb	.Ln_dXHHL
+.Ln_dXHHH:
+	cmpl	$60, %eax
+	jb	.Ln_dXHHHL
+.Ln_dXHHHH:
+	subq	$4, %rdx
+	jmp	.Ln_s1
+.Ln_dXHHHL:
+	subq	$8, %rdx
+	jmp	.Ln_s2
+.Ln_dXHHL:
+	cmpl	$52, %eax
+	jb	.Ln_dXHHLL
+.Ln_dXHHLH:
+	subq	$12, %rdx
+	jmp	.Ln_s3
+.Ln_dXHHLL:
+	subq	$16, %rdx
+	jmp	.Ln_s4
+.Ln_dXHL:
+	cmpl	$40, %eax
+	jb	.Ln_dXHLL
+.Ln_dXHLH:
+	cmpl	$44, %eax
+	jb	.Ln_dXHLHL
+.Ln_dXHLHH:
+	subq	$20, %rdx
+	jmp	.Ln_s5
+.Ln_dXHLHL:
+	subq	$24, %rdx
+	jmp	.Ln_s6
+.Ln_dXHLL:
+	cmpl	$36, %eax
+	jb	.Ln_dXHLLL
+.Ln_dXHLLH:
+	subq	$28, %rdx
+	jmp	.Ln_s7
+.Ln_dXHLLL:
+	subq	$32, %rdx
+	jmp	.Ln_s8
+.Ln_dXL:
+	cmpl	$16, %eax
+	jb	.Ln_dXLL
+.Ln_dXLH:
+	cmpl	$24, %eax
+	jb	.Ln_dXLHL
+.Ln_dXLHH:
+	cmpl	$28, %eax
+	jb	.Ln_dXLHHL
+.Ln_dXLHHH:
+	subq	$36, %rdx
+	jmp	.Ln_s9
+.Ln_dXLHHL:
+	subq	$40, %rdx
+	jmp	.Ln_s10
+.Ln_dXLHL:
+	cmpl	$20, %eax
+	jb	.Ln_dXLHLL
+.Ln_dXLHLH:
+	subq	$44, %rdx
+	jmp	.Ln_s11
+.Ln_dXLHLL:
+	subq	$48, %rdx
+	jmp	.Ln_s12
+.Ln_dXLL:
+	cmpl	$8, %eax
+	jb	.Ln_dXLLL
+.Ln_dXLLH:
+	cmpl	$12, %eax
+	jb	.Ln_dXLLHL
+.Ln_dXLLHH:
+	subq	$52, %rdx
+	jmp	.Ln_s13
+.Ln_dXLLHL:
+	subq	$56, %rdx
+	jmp	.Ln_s14
+.Ln_dXLLL:
+	subq	$60, %rdx
+	jmp	.Ln_s15
+	.p2align 4
+.Ln_s0:
+	movslq	0(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s1
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t0
+.Ln_h0:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s1:
+	movslq	4(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s2
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t1
+.Ln_h1:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s2:
+	movslq	8(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s3
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t2
+.Ln_h2:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s3:
+	movslq	12(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s4
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t3
+.Ln_h3:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s4:
+	movslq	16(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s5
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t4
+.Ln_h4:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s5:
+	movslq	20(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s6
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t5
+.Ln_h5:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s6:
+	movslq	24(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s7
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t6
+.Ln_h6:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s7:
+	movslq	28(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s8
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t7
+.Ln_h7:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s8:
+	movslq	32(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s9
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t8
+.Ln_h8:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s9:
+	movslq	36(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s10
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t9
+.Ln_h9:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s10:
+	movslq	40(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s11
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t10
+.Ln_h10:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s11:
+	movslq	44(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s12
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t11
+.Ln_h11:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s12:
+	movslq	48(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s13
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t12
+.Ln_h12:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s13:
+	movslq	52(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s14
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t13
+.Ln_h13:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s14:
+	movslq	56(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s15
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t14
+.Ln_h14:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s15:
+	movslq	60(%rdx), %rax		/* j */
+	movslq	(%r14,%rax,4), %rcx	/* k = CELLSTART[j] */
+	cmpl	%ecx, %r13d
+	je	.Ln_s16
+	cmpw	%r9w, (%r10,%rcx,2)
+	jne	.Ln_t15
+.Ln_h15:
+	addl	$1, (%rbx,%rax,4)	/* ++HITS[j] */
+.Ln_s16:
+	addq	$64, %rdx
+	cmpq	%rdx, %rbp
+	jne	.Ln_s0
+.Ln_next:
+	addq	$4, %rdi
+	cmpl	%r11d, -4(%r12,%rdi)
+	jg	.Ln_out
+	jmp	0x40b25b
+.Ln_t0:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z0:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z0
+	jmp	.Ln_h0
+.Ln_t1:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z1:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z1
+	jmp	.Ln_h1
+.Ln_t2:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z2:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z2
+	jmp	.Ln_h2
+.Ln_t3:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z3:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z3
+	jmp	.Ln_h3
+.Ln_t4:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z4:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z4
+	jmp	.Ln_h4
+.Ln_t5:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z5:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z5
+	jmp	.Ln_h5
+.Ln_t6:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z6:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z6
+	jmp	.Ln_h6
+.Ln_t7:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z7:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z7
+	jmp	.Ln_h7
+.Ln_t8:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z8:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z8
+	jmp	.Ln_h8
+.Ln_t9:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z9:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z9
+	jmp	.Ln_h9
+.Ln_t10:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z10:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z10
+	jmp	.Ln_h10
+.Ln_t11:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z11:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z11
+	jmp	.Ln_h11
+.Ln_t12:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z12:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z12
+	jmp	.Ln_h12
+.Ln_t13:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z13:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z13
+	jmp	.Ln_h13
+.Ln_t14:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z14:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z14
+	jmp	.Ln_h14
+.Ln_t15:
+	movw	%r9w, (%r10,%rcx,2)	/* MARK1(k) */
+	movq	24(%rsp), %rsi
+	movl	%ecx, (%rsi,%r8,4)	/* HITCELL[hitcells++] = k */
+	addq	$1, %r8
+.Ln_z15:
+	movslq	(%r15,%rcx,4), %rsi
+	addq	$1, %rcx
+	movl	$0, (%rbx,%rsi,4)	/* HITS[lab[k]] = 0 */
+	cmpl	%r11d, -4(%r12,%rcx,4)
+	jg	.Ln_z15
+	jmp	.Ln_h15
+	.size t3s_ntc4, .-t3s_ntc4
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:
