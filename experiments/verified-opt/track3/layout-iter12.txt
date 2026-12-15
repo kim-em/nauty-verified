@@ -1,0 +1,50 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 467 differing ranges in 0x401012..0x40ce15
+   0x401012..0x401014 (2 bytes)
+   0x4010d1..0x4010d3 (2 bytes)
+   0x4010f5..0x4010f7 (2 bytes)
+   0x401159..0x40115b (2 bytes)
+   0x401164..0x401166 (2 bytes)
+   0x4012b1..0x4012b2 (1 bytes)
+   0x4012c9..0x4012ca (1 bytes)
+   0x4012d8..0x4012d9 (1 bytes)
+segment 0x40d000..0x40f168 flags 4: 85 differing ranges in 0x40dda0..0x40f161
+   0x40dda0..0x40dda3 (3 bytes)
+   0x40dda8..0x40ddab (3 bytes)
+   0x40ddb0..0x40ddb3 (3 bytes)
+   0x40ddb8..0x40ddbb (3 bytes)
+   0x40ddc0..0x40ddc3 (3 bytes)
+   0x40ddc8..0x40ddcb (3 bytes)
+   0x40ed28..0x40ed29 (1 bytes)
+   0x40ed2c..0x40ed2e (2 bytes)
+segment 0x410000..0x430480 flags 6: 4 differing ranges in 0x410080..0x4100b2
+   0x410080..0x410082 (2 bytes)
+   0x410098..0x41009a (2 bytes)
+   0x4100a8..0x4100aa (2 bytes)
+   0x4100b0..0x4100b2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it12 vs it11 (e34b4a48), layout_check.py: only bytes inside F differ (t3_refine rewritten in place at 0x4098c0, t3_pad0 a fixed .nops to 0x40a140; new t3_pad8, t3_rsel 0x40abc0, t3_pad9, t3_rout 0x40ac80 before t3_free, which moves to 0x40ad24; t3_targetcell..t3_tcR unchanged) plus the ELF header byte 0x400028 (e_shoff)
+segment 0x400000..0x4001f8 flags 4: 1 differing ranges in 0x400028..0x400029
+   0x400028..0x400029 (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 845 differing ranges in 0x4098cf..0x40ce15
+   0x4098cf..0x4098d0 (1 bytes)
+   0x4098e2..0x4098e3 (1 bytes)
+   0x4098f4..0x4098f5 (1 bytes)
+   0x4099d9..0x4099da (1 bytes)
+   0x409a2e..0x409a2f (1 bytes)
+   0x409aa5..0x409aa6 (1 bytes)
+   0x409ad2..0x409ad3 (1 bytes)
+   0x409b01..0x409b2b (42 bytes)
+segment 0x40d000..0x40f168 flags 4: 0 differing ranges
+segment 0x410000..0x430480 flags 6: 0 differing ranges
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
