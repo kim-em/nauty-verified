@@ -8,6 +8,8 @@ import NautyVerified.Proofs.Search.Node.Nodes
 import NautyVerified.Spec.SearchInfRun
 import NautyVerified.Proofs.Search.Emit
 import NautyVerified.Proofs.Harness.Main
+import NautyVerified.Proofs.Harness.EdgesConditions
+import NautyVerified.Proofs.BestcellCore.ZeroInv
 import NautyVerified.Proofs.Search.Node.Emitted
 import HexGraphIso.Nauty.Policy.Generated.Root
 
