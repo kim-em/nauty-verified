@@ -9,7 +9,8 @@ import sys
 import tempfile
 import time
 
-from c_source import CANDIDATES, SPARSE_CANDIDATES, candidate_source, sparse_candidate_source, nv_io_candidate_source
+from c_source import CANDIDATES, SPARSE_CANDIDATES, candidate_source, sparse_candidate_source, nv_io_candidate_source, \
+    dense_main_candidate_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -29,7 +30,8 @@ def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_
     rewrite of its text (by default `rewrite` for naugraph and nv_io_candidate_source for nv_io
     unless `stock`)."""
     if rewrites is None:
-        rewrites = {} if stock else {"naugraph": rewrite, "nv_io": nv_io_candidate_source}
+        rewrites = {} if stock else {"naugraph": rewrite, "nv_io": nv_io_candidate_source,
+                                     "dense_main": dense_main_candidate_source}
     src = ROOT/"c/nauty-2.9.3"
     tags = subprocess.check_output(["bash", "-c",
         '. "$1"; printf "%s\\n" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG', "_", ROOT/"c/flags.sh"], text=True).splitlines()
@@ -65,6 +67,13 @@ def check_nv_io():
     must be c_source.nv_io_candidate_source of c/harness/nv_io.c."""
     if (ROOT/"c/opt/nv_io.c").read_text() != nv_io_candidate_source(ROOT/"c/harness/nv_io.c"):
         raise SystemExit("c/opt/nv_io.c is not c_source.nv_io_candidate_source of c/harness/nv_io.c")
+
+
+def check_dense_main():
+    """The dense program's main unit: c/opt/dense_main.c (the one scripts/export_csyntax.sh exports)
+    must be c_source.dense_main_candidate_source of c/harness/dense_main.c. sparse_main is unchanged."""
+    if (ROOT/"c/opt/dense_main.c").read_text() != dense_main_candidate_source(ROOT/"c/harness/dense_main.c"):
+        raise SystemExit("c/opt/dense_main.c is not c_source.dense_main_candidate_source of c/harness/dense_main.c")
 
 
 def lean_env(work):
@@ -140,6 +149,7 @@ def main():
     if (ROOT/"c/opt/naugraph.c").read_text() != candidate_source(ROOT/"c/nauty-2.9.3/naugraph.c"):
         raise SystemExit("c/opt/naugraph.c is not c_source.candidate_source of the pinned naugraph.c")
     check_nv_io()
+    check_dense_main()
     subprocess.run(["lake", "build", "NautyVerified.Statement.Final"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
     with tempfile.TemporaryDirectory() as tmp:

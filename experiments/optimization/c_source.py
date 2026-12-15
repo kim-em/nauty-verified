@@ -4048,3 +4048,91 @@ def nv_io_fast_read(original):
 
 NV_IO_CANDIDATES["fastread"] = nv_io_fast_read
 nv_io_candidate_source = nv_io_fast_read
+
+
+# Track 2, check39 (CE3): dense_main's edge loop as one call of nv_read_edges, a static function
+# of c/opt/dense_main.c. For each of the ne edges it reads the two endpoints, each by the check36
+# fast path (NV_IO_FAST_COMMENT, the same ladder text as nv_read's) or, when the fast path does
+# not apply, by a call of nv_read on the cursor (pos, len) with the number bits 0 (nv_read reads
+# only bits 32..63), and then makes the same ADDONEEDGE(g, a, b, m) as the original loop. It
+# makes exactly the nv_sysread calls of the original (only through nv_read), never stores to
+# nv_inbuf, and every byte it loads itself is a volatile byte load in [pos, len) of the current
+# chunk. The cursor it returns has the original's pos and len (bits 32..63); its bits 0..31,
+# which main never reads after the loop, are 0. Sparse is untouched (sparse_main.c keeps
+# nv_read_ints).
+DENSE_MAIN_EDGES_COMMENT = """/* nv_read_edges(st, g, m, ne): the edge loop of main, for (i = 0; i < ne; ++i)
+   { a = nv_read; b = nv_read; ADDONEEDGE(g, a, b, m); }, with each number read by nv_read's
+   fast path (see c/opt/nv_io.c) inline and otherwise by nv_read itself, called on the cursor
+   (pos, len). The fast path loads only nv_inbuf[pos .. pos + 11) inside [pos, len), by volatile
+   byte loads, never calls nv_sysread and never stores to nv_inbuf; so the nv_sysread calls are
+   exactly the original's. Returns the cursor (pos, len) with bits 0..31 zero. */
+"""
+
+
+def _edges_number(var):
+    """One endpoint: the fast path (ladder of nv_io_fast_read), else nv_read on the cursor."""
+    return ("    i = 0;\n"
+            + _nv_fast_head(4)
+            + "      }\n"
+            + "    }\n"
+            + "    if (i > 0) {\n"
+            + f"      {var} = (int)v;\n"
+            + "      pos = pos + i + 1;\n"
+            + "    } else {\n"
+            + "      st = nv_read((long)(((unsigned long)len << 48) | ((unsigned long)pos << 32)));\n"
+            + f"      {var} = (int)st;\n"
+            + "      u = (unsigned long)st;\n"
+            + "      pos = (long)((u >> 32) & 65535UL);\n"
+            + "      len = (long)(u >> 48);\n"
+            + "    }\n")
+
+
+DENSE_MAIN_EDGES_FN = (DENSE_MAIN_EDGES_COMMENT
+    + "static long nv_read_edges(long st, graph *g, int m, int ne) {\n"
+    + "  unsigned long u, v;\n"
+    + "  long pos, len, i;\n"
+    + "  int d, j, a, b;\n"
+    + "  volatile unsigned char *q;\n"
+    + "  u = (unsigned long)st;\n"
+    + "  pos = (long)((u >> 32) & 65535UL);\n"
+    + "  len = (long)(u >> 48);\n"
+    + "  for (j = 0; j < ne; ++j) {\n"
+    + _edges_number("a")
+    + _edges_number("b")
+    + "    ADDONEEDGE(g, a, b, m);\n"
+    + "  }\n"
+    + "  return (long)(((unsigned long)len << 48) | ((unsigned long)pos << 32));\n"
+    + "}\n\n")
+
+DENSE_MAIN_OLD_INCLUDES = """#include "nauty.h"
+#include "nv_io.h"
+"""
+DENSE_MAIN_NEW_INCLUDES = """#include "nauty.h"
+#include "nv_io.h"
+#include "nv_sys.h"
+"""
+DENSE_MAIN_OLD_MAIN = "int main(void) {\n"
+DENSE_MAIN_OLD_LOOP = """  for (i = 0; i < ne; ++i) {
+    int a, b;
+    st = nv_read(st);
+    a = (int)st;
+    st = nv_read(st);
+    b = (int)st;
+    ADDONEEDGE(g, a, b, m);
+  }
+"""
+DENSE_MAIN_NEW_LOOP = "  st = nv_read_edges(st, g, m, ne);\n"
+
+
+def dense_main_read_edges(original):
+    """c/harness/dense_main.c with main's edge loop replaced by nv_read_edges (see
+    DENSE_MAIN_EDGES_COMMENT), defined just before main. This is c/opt/dense_main.c for
+    check39."""
+    text = _text(original)
+    text = replace_once(text, DENSE_MAIN_OLD_INCLUDES, DENSE_MAIN_NEW_INCLUDES)
+    text = replace_once(text, DENSE_MAIN_OLD_MAIN, DENSE_MAIN_EDGES_FN + DENSE_MAIN_OLD_MAIN)
+    return replace_once(text, DENSE_MAIN_OLD_LOOP, DENSE_MAIN_NEW_LOOP)
+
+
+DENSE_MAIN_CANDIDATES = {"stock": _text, "edges": dense_main_read_edges}
+dense_main_candidate_source = dense_main_read_edges
