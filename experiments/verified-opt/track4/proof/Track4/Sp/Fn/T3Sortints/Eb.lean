@@ -77,6 +77,18 @@ theorem bit_facts (P : Par) (hB : Base P) {base W : Nat} (hW : Win P base W) {B 
   · simp [h, show c ≤ r by omega, show b + 1 ≤ r by omega]
   · simp [h, show ¬ b + 1 ≤ r by omega]
 
+/-- **Every access of the readout is in bounds**: the bitmap word read (`d`) is one of the 64
+words of the frame, the array write (`start + i`) is inside `X` (indeed inside the segment), and
+the written value fits the `int` store. -/
+theorem readout_in_bounds (P : Par) (hB : Base P) {base W : Nat} (hW : Win P base W)
+    {B : Nat → BitVec 64} (hF : Final P base W B) {d i c b : Nat} {word : BitVec 64} (hdw : d < W)
+    (hw : ∀ r < 64, word.getLsbD r = (decide (c ≤ r) && (B d).getLsbD r))
+    (hi : i = (offs B (64 * d + c)).length) (hL : LB word b) :
+    d < 64 ∧ i < P.len ∧ P.start + i < P.X.size ∧ base + (64 * d + b) < 2 ^ 31 := by
+  obtain ⟨-, hil, -, hv, -⟩ := bit_facts P hB hW hF hdw hw hi hL
+  have := hW.w64; have := hB.hb
+  exact ⟨by omega, hil, by omega, hv⟩
+
 theorem addm1 (w : BitVec 64) : w + BitVec.ofInt 64 (Int64.toInt (-1)) = w - 1#64 := by
   rw [show BitVec.ofInt 64 (Int64.toInt (-1)) = -1#64 from rfl, BitVec.sub_eq_add_neg]
 
@@ -99,20 +111,40 @@ theorem b_pre (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (wo
   sym =>
   kstep 0
   kstep 1
-  kstep 1
-  kstep 1
+  tactic =>
+  generalize hA : BitVec.setWidth 64 _ = A
+  have eA : A = word - 1#64 := by
+    rw [← hA]
+    simp only [address_size, ofNat_toNat_u64, BitVec.ofInt_toInt, BitVec.setWidth_eq,
+      ofInt_toInt_mul, ofInt_zero64, ofNat_toNat_bv, ofInt_disp_zero, BitVec.add_zero, hr9, addm1]
+  clear hA
+  sym =>
   kstep 1
   kstep 1
   tactic =>
-  refine K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
-    hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hr8, hrsi, hr9, ?_, ?_, hdw, hc64, hw, hi, hL⟩
-  · simp (config := { zetaDelta := true }) only [address_size, ofNat_toNat_u64, BitVec.ofInt_toInt,
-      BitVec.setWidth_eq, ofInt_toInt_mul, ofInt_zero64, ofNat_toNat_bv, ofInt_disp_zero,
-      BitVec.add_zero, hr9, addm1]
-  · simp (config := { zetaDelta := true }) only [address_size, ofNat_toNat_u64, BitVec.ofInt_toInt,
-      BitVec.setWidth_eq, ofInt_toInt_mul, ofInt_zero64, ofNat_toNat_bv, ofInt_disp_zero,
-      BitVec.add_zero, hr9, addm1, Nat.shiftRight_zero, BitVec.ofNat_toNat, hL.pc]
-    rw [add_rsi b hrsi, Nat.add_assoc]
+  rename_i vx afx
+  have hvx : vx = word ^^^ A := by
+    simp (config := { zetaDelta := true }) only [hr9, Track3.Isautom.shr0_bv]
+  clear_value vx; try clear_value afx
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i vp zp
+  have hvp : vp = BitVec.ofNat 64 (b + 1) := by
+    simp (config := { zetaDelta := true }) only [hvx, eA, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, hL.pc]
+  clear_value vp; try clear_value zp
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i va sa
+  have hva : va = BitVec.ofNat 64 (base + (64 * d + b)) := by
+    simp (config := { zetaDelta := true }) only [hvp, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, ofNat_toNat_bv, ofNat_toNat_u64]
+    rw [BitVec.add_comm, add_rsi b hrsi, Nat.add_assoc]
+  clear_value va; try clear_value sa
+  exact K.out _ ⟨⟨hfx.rsp, hfx.df, hfx.rdi, hfx.rbx, hfx.rbp, hfx.r12, hfx.r13, hfx.r14,
+    hfx.r15⟩, hm, hwords, hwr, hrax, hrdx, hr11, hr8, hrsi, hr9, eA, hva, hdw, hc64, hw, hi, hL⟩
 
 set_option maxHeartbeats 4000000 in
 theorem b_post (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : Nat → BitVec 64)
@@ -144,7 +176,14 @@ theorem b_post (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
   simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
   generalize hdm : Mem.storeInt _ _ _ _ = dm1
   have hm1 : dm1 =⋆ Body P Bv (Track4.upd xv (P.start + i) ((base + (64 * d + b) : Nat) : Int)) := by
-    rw [← hdm, hr10, val32 hv31]
+    have hr10n : s.regs.r10.toNat = base + (64 * d + b) := by
+      rw [show s.regs.r10.toNat = s.regs.r10.toBitVec.toNat from rfl, hr10, BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (by omega)
+    have hv : (BitVec.ofNat 32 (base + (64 * d + b))).toInt = ((base + (64 * d + b) : Nat) : Int) := by
+      rw [BitVec.toInt_eq_toNat_cond]
+      simp only [BitVec.toNat_ofNat]
+      rw [if_pos (by omega)]; omega
+    rw [← hdm, hr10n, hv]
     refine store_eq' (st_x hm (by omega) _) ?_
     kaddr
     rw [hrdi, hr11, idx_addr]; exact x_addr _ _ _
