@@ -177,17 +177,30 @@ theorem ckR {R : MachineData → Prop} {d : MachineData} (h : ∀ s', s' = d →
 structure HidP (p : Prop) : Prop where
   out : p
 
+/-- The directive `lea -1(%rax), %rcx`. -/
+def leaRcxRaxM1 : Directive :=
+  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.rcx) (Width.W64)) { base := some (RegOrRip.reg (Reg64.rax)), idx := none, disp := ConstExpr.int64 (-1) }))
+
+/-- The fetch of the `lea` at 298, decided once by the kernel. -/
+theorem tp_lea298 : tpProg[298]? = some leaRcxRaxM1 := by decide +kernel
+
 set_option maxHeartbeats 4000000 in
-/-- `lea -1(%rax), %rcx` (298), continuation style (the postcondition stays opaque). -/
-theorem bpa_lea_k [WellFormedLayout tpProg] (s : MachineData) (y : Nat)
+/-- **`lea -1(%rax), %rcx` at any index `k` of any program**: generic in the program, so neither
+the elaborator nor the kernel ever unfolds `tpProg` (continuation style, the postcondition `R`
+stays opaque). -/
+theorem lea_rcx_rax_m1 {p : Program} [WellFormedLayout p] {k : Nat} (hd : p[k]? = some leaRcxRaxM1)
+    (s : MachineData) (y : Nat)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 (y + 1)) (R : MachineData → Prop)
-    (K : HidP <| ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
+    (K : ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
       s'.dmem = s.dmem → BS s' s → s'.regs.rbx = s.regs.rbx → s'.regs.rdi = s.regs.rdi →
       s'.regs.r10 = s.regs.r10 → s'.regs.rax = s.regs.rax → s'.regs.r8 = s.regs.r8 →
       s'.regs.rdx = s.regs.rdx → R s') :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 299 ∧ R m.data) ⟨s, tA 298⟩ := by
+    Eventually (step1 p.toExecutable) (fun m => m.pc = p.toExecutable.addrOf (k + 1) ∧ R m.data)
+      ⟨s, p.toExecutable.addrOf k⟩ := by
+  refine step_at hd ?_
+  simp only [leaRcxRaxM1]
   sym =>
-  kstep 1
+  kstep 0
   tactic =>
   generalize hA : BitVec.setWidth 64 _ = A
   have eA : A = BitVec.ofNat 64 y := by
@@ -196,15 +209,19 @@ theorem bpa_lea_k [WellFormedLayout tpProg] (s : MachineData) (y : Nat)
       Track4.Fn.ofInt_zero64, BitVec.add_zero, hrax]
     exact bb_dec y
   clear hA
-  refine .done _ ⟨rfl, ckR fun s2 hs2 => ?_⟩
-  have f1 : s2.regs.rcx.toBitVec = BitVec.ofNat 64 y := by subst hs2; exact eA
-  have f2 : s2.dmem = s.dmem := by subst hs2; rfl
-  have f3 : BS s2 s := by subst hs2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  have f4 : s2.regs.rbx = s.regs.rbx ∧ s2.regs.rdi = s.regs.rdi ∧ s2.regs.r10 = s.regs.r10 ∧
-      s2.regs.rax = s.regs.rax ∧ s2.regs.r8 = s.regs.r8 ∧ s2.regs.rdx = s.regs.rdx := by
-    subst hs2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  clear hs2
-  exact K.out s2 f1 f2 f3 f4.1 f4.2.1 f4.2.2.1 f4.2.2.2.1 f4.2.2.2.2.1 f4.2.2.2.2.2
+  subst eA
+  refine .done _ ⟨rfl, K _ rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rfl rfl rfl rfl rfl rfl⟩
+
+/-- `lea -1(%rax), %rcx` (298). -/
+theorem bpa_lea_k [WellFormedLayout tpProg] (s : MachineData) (y : Nat)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 (y + 1)) (R : MachineData → Prop)
+    (K : HidP <| ∀ s' : MachineData, s'.regs.rcx.toBitVec = BitVec.ofNat 64 y →
+      s'.dmem = s.dmem → BS s' s → s'.regs.rbx = s.regs.rbx → s'.regs.rdi = s.regs.rdi →
+      s'.regs.r10 = s.regs.r10 → s'.regs.rax = s.regs.rax → s'.regs.r8 = s.regs.r8 →
+      s'.regs.rdx = s.regs.rdx → R s') :
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 299 ∧ R m.data) ⟨s, tA 298⟩ :=
+  lea_rcx_rax_m1 (k := 298) tp_lea298 s y hrax R K.out
 
 /-- The `lea` (298) at the first hit. -/
 theorem bpa_lea298 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
