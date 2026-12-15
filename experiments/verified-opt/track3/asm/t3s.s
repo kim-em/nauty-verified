@@ -1824,6 +1824,8 @@ t3s_cheapautom2:
 	orq	%r11, %rdx
 	jne	.Lc2_sing		/* some ptn[i..i+8) > level */
 	addq	$8, %rax
+	cmpq	%rcx, %rax		/* a skip can land on i = n: stop before .Lc2_sing reads ptn[n] */
+	jae	.Lc2_fin
 	jmp	.Lc2_v
 .Lc2_sing:
 	cmpl	(%rdi,%rax,4), %esi
