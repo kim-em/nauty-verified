@@ -19,6 +19,10 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   - (b) The same with a byte in t3_rb2's place loop (chunk078).
   - (c) A tampered ELF (one byte in t3_rb2) with the real proof must fail at check_trust's sha step.
   - Main's refinement for (a) and (b): the flipped bytes must still decode to a valid, different instruction (a jcc condition nibble, an imm/disp byte, or a ModRM reg field), so that the failure is semantic. Record the original and flipped instruction text with each first error.
+- **Dense it14 candidates from DQ:**
+  - SY (t3/dq f7e49da8, t3_iasym: only rows with perm[i] != i) gives 1.0628/1.0533 but is correct only for symmetric g. Main accepts it in principle as a proof-internal contract change if three conditions hold. (1) Symmetry becomes a hypothesis of Dispatch.IsautomC and its callers, discharged to the root from the reader's g (precedent: track 2's GSymm.lean, rowsOf_symm); the trusted diff stays empty. (2) A cited invariant that g is unchanged from the reader to every isautom call. (3) A cost estimate before staffing.
+  - Gate the exact variant (no symmetry) first and prefer it if it is close.
+  - B4 (1.0047/1.0072) is dropped; it is a possible bundle filler only.
 - DQ a814eba10c8615548 (wt-dq, t3/dq from b700f3e1, brief `l12/meas-brief13.txt`, 3 h box): dense it14 candidates vs 6639844e, starting with a profile at THROTTLE = 0 (`l12/prof/d13-bysym.txt`). New baseline copy: `l12/base/dense-6639844e`.
 
 ## 00000000000. Next lead: start here (twelfth lead's final update, ad36431d8cc4d96ca)
