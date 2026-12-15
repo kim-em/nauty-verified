@@ -2624,11 +2624,9 @@ t3_iaex:
 	xorl	%ebx, %ebx		/* i */
 	movq	%r12, %rax
 	shlq	$6, %rax		/* 64 w (<= n - 1 here: M != 0) */
-	imulq	%r11, %rax
-	addq	%rbp, %rax
-	movq	%rax, (%rsp)		/* &g[64 w][w] */
+	movq	%rax, (%rsp)		/* 64 w: iA compares the index i, not the pointer (no-wrap not in IsautomC) */
 .Lex_iA:				/* i < 64 w: every j of word w is > i */
-	cmpq	(%rsp), %rbp
+	cmpq	(%rsp), %rbx
 	jae	.Lex_iBs
 	movq	(%rbp), %rax
 	andq	%r13, %rax
