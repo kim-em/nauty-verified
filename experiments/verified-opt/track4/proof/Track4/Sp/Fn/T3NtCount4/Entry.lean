@@ -182,11 +182,15 @@ theorem fh_body (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     have hdpos : 0 < dg P st V0.w3 q := by show 0 < (Graph.ofGraph P.G).degree st.lab[q]!; omega
     refine ev_bind (ntc_dispatch ((Graph.ofGraph P.G).degree st.lab[q]!) _ ?hax) ?_
     case hax =>
-      trace_state
+      have hdg' : deg (Graph.ofGraph P.G) (withScrX st V0.w3) q = (Graph.ofGraph P.G).degree st.lab[q]! := rfl
       simp (config := { zetaDelta := true }) only [address_size, ofNat_toNat_u64,
         BitVec.ofInt_toInt, BitVec.setWidth_eq, ofNat_toNat_bv, ofNat_toNat_shr0']
       apply BitVec.eq_of_toNat_eq
       simp
+      simp only [hdg'] at *
+      have hD : (Graph.ofGraph P.G).degree st.lab[q]! < 2 ^ 40 := by omega
+      rw [BitVec.toInt_eq_toNat_of_lt (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (show (Graph.ofGraph P.G).degree st.lab[q]! < 2 ^ 64 by omega)]
       omega
     rintro ⟨md, mpc⟩ ⟨hpc, hrdx, a, f, hmd⟩
     simp only at hpc hrdx hmd
