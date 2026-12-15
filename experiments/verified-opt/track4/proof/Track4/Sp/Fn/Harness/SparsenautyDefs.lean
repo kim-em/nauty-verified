@@ -105,7 +105,7 @@ section Contract
 
 /-- `sparsenauty`'s entry in the sparse image (piece 69, `0x40d580`; its whole-program index is
 `chunk069_off`, checked by `sparseSparsenauty_eq`). -/
-noncomputable def sparseSparsenauty : Int64 := sparseProg.toExecutable.addrOf 13876
+noncomputable def sparseSparsenauty : Int64 := sparseProg.toExecutable.addrOf 13875
 
 /-- `sparseSparsenauty` is piece 69's entry. -/
 theorem sparseSparsenauty_eq :

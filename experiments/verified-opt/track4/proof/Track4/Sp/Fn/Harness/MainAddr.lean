@@ -60,6 +60,10 @@ theorem c0_z89 : chunk000.toExecutable.addrOf 89 + 3813 = sparseNautyZalloc := b
 theorem c0_read95 : chunk000.toExecutable.addrOf 95 + 51486 = Int64.ofInt 0x40dac0 := by
   decide
 
+/-- The edge loop's call (`L401198`, idx 94) targets `t3s_nv_read_e` (0x40eb80). -/
+theorem c0_reade95 : chunk000.toExecutable.addrOf 95 + 55774 = Int64.ofInt 0x40eb80 := by
+  decide
+
 theorem c0_sn159 : chunk000.toExecutable.addrOf 159 + 49913 = sparseSparsenauty := by
   rw [sparseSparsenauty, ← chunk069_addrOf' 0 (by decide)]; decide
 

@@ -7,7 +7,7 @@ import Track4.Sp.Fn.T3Triv.GlueGcc
 `seg_trivial_tp_of`: `SegTrivialTP SortintsSpec tpA` from `TPGlue` and gcc's cell loop
 (`CellLoopOk`). From `PassIn` at 22: `RESETMARKS1` and the `jg` at 26 (taken: gcc's 1180,
 `triv1180`); `RESETMARKS2` and the `jg` at 31 (taken: gcc's 1165, `triv1165`); else `tail_run`
-from 32 to 683 / 686 / `t3s_sortints` (`seg_sort3`, back at 95, `ret_run` to 683). The result's
+from 32 to 683 / 686 / `t3s_sortints` (`seg_sort3`, back at 276, `ret_run` to 683). The result's
 scratch is `W = V.w3` (the pass input's `HITS`).
 -/
 
@@ -19,7 +19,7 @@ open Hex.GraphIso.Nauty.Sparse (RefineSt Graph sortCells splitSingleton)
 open Track4.Sp.Fn.RefineSg
 open Track4.Dense (placedExe)
 
-theorem tpA_call : tpA 95 + -1631 = Int64.ofInt Track4.Sp.Fn.SortStmt.t3sSortintsA := by
+theorem tpA_call : tpA 276 + -2247 = Int64.ofInt Track4.Sp.Fn.SortStmt.t3sSortintsA := by
   decide +kernel
 
 theorem tpA_22 : tpA 22 = 0x40deda := by decide +kernel
@@ -42,7 +42,7 @@ theorem seg_trivial_tp_of (G : TPGlue) (hCL : CellLoopOk) : SegTrivialTP Sortint
       exact hBI V' d hB
     · obtain rfl : pc = _ := hpc
       rw [tpA_call]
-      refine seg_sort3 hSI t P st split V' (tpA 95) d os Q hF hK hrom2 fun V3 s3 hR => ?_
+      refine seg_sort3 hSI t P st split V' (tpA 276) d os Q hF hK hrom2 fun V3 s3 hR => ?_
       refine pro_lift (ret_run G V.w3 hPF hR) hR.at_.mach.rom ?_
       rintro ⟨d', pc'⟩ ⟨hpc', V4, hE⟩ -
       obtain rfl : pc' = _ := hpc'

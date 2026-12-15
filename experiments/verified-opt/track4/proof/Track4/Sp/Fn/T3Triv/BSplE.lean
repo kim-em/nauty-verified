@@ -2,11 +2,11 @@ import Track4.Sp.Fn.T3Triv.BSplD
 
 /-!
 # TPMC half B: the split's bookkeeping, the second singleton test, `ptn`, the code and the
-queue slot (160-181)
+queue slot (342-363)
 
-`bq_160`: `v3 = v2 + 1`? (to 164 or 167). `TPU`: slot `0x24` bumped (memory only), `r8 =
+`bq_160`: `v3 = v2 + 1`? (to 346 or 349). `TPU`: slot `0x24` bumped (memory only), `r8 =
 &ACTIVE[nactive]`. `bq_167`: `ptn[v2 - 1] := level`, `r10 = MASH(r10, v2)`, the slot, then
-`v2 - first > h`? (to 195, else 182).
+`v2 - first > h`? (to 377, else 364).
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -20,15 +20,15 @@ open Track4.Sp.Fn.RefineSg
 set_option maxRecDepth 100000
 
 set_option maxHeartbeats 8000000 in
-/-- **160-163**: `v3 = v2 + 1`? -/
+/-- **342-345**: `v3 = v2 + 1`? -/
 theorem bq_160 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s) (hvn : v2 + h ≤ P.n) :
     Eventually (step1 tpProg.toExecutable) (fun m => ∃ V',
       TPQ t P st L w first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10 ∧
-      ((m.pc = tA 164 ∧ v2 + h = v2 + 1) ∨ (m.pc = tA 167 ∧ v2 + h ≠ v2 + 1)))
-      ⟨s, tA 160⟩ := by
+      ((m.pc = tA 346 ∧ v2 + h = v2 + 1) ∨ (m.pc = tA 349 ∧ v2 + h ≠ v2 + 1)))
+      ⟨s, tA 342⟩ := by
   have hn1 := hF.nm.nlt
   have hS2 := hS
   sym =>
@@ -74,7 +74,7 @@ theorem bq_160 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     exact .done _ ⟨_, hS4, g4.1.trans g3.1, g4.2.1.trans g3.2,
       Or.inr ⟨rfl, e⟩⟩
 
-/-- **182 / 195**: slot `0x24` bumped to `nactive + 1` (memory of `tlV24`), the rest as `TPC`
+/-- **364 / 377**: slot `0x24` bumped to `nactive + 1` (memory of `tlV24`), the rest as `TPC`
 of the values `V`; `r8 = &ACTIVE[nactive]`. -/
 structure TPU (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w : RefineSt P.n)
     (first v2 : Nat) (V : BV) (s : MachineData) : Prop where
@@ -129,7 +129,7 @@ theorem bq_sub64 (a b : Nat) (hab : b ≤ a) (ha : a < 2 ^ 64) :
   omega
 
 set_option maxHeartbeats 12000000 in
-/-- **167-181**: `ptn[v2 - 1] := level`, the code, slot `0x24 := nactive + 1`,
+/-- **349-363**: `ptn[v2 - 1] := level`, the code, slot `0x24 := nactive + 1`,
 `r8 = &ACTIVE[nactive]`; `v2 - first > h`? -/
 theorem bq_167 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
@@ -140,11 +140,11 @@ theorem bq_167 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     Eventually (step1 tpProg.toExecutable) (fun m =>
       m.data.regs.rbx = s.regs.rbx ∧
       m.data.regs.r10.toBitVec = BitVec.ofNat 64 (tlw5 P.level first v2 h w).longcode ∧
-      ((m.pc = tA 182 ∧ v2 - first ≤ h ∧
+      ((m.pc = tA 364 ∧ v2 - first ≤ h ∧
         TPU t P st L (tlw5 P.level first v2 h w) first v2 { V with ptn := upd V.ptn (v2 - 1) (P.level : Int) } m.data) ∨
-      (m.pc = tA 195 ∧ ¬ v2 - first ≤ h ∧
+      (m.pc = tA 377 ∧ ¬ v2 - first ≤ h ∧
         TPU t P st L (tlw5 P.level first v2 h w) first v2 { V with ptn := upd V.ptn (v2 - 1) (P.level : Int) } m.data)))
-      ⟨s, tA 167⟩ := by
+      ⟨s, tA 349⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hrsp := hC.at_.mach.rsp

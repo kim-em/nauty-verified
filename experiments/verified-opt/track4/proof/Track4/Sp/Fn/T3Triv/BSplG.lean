@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BSplF
 
 /-!
-# TPMC half B: the split's bookkeeping composed (152-206)
+# TPMC half B: the split's bookkeeping composed (334-388)
 
 `bq_152g` / `bq_160g`: the two singleton starts (gcc's `tlst1` / `tlst2`). `bq_install`: `TPQ`
-at 152 -> `TPC` of `fixRes level first v2 (v2 + h) w` at `.Ltp_n` (206), in gcc's order
+at 334 -> `TPC` of `fixRes level first v2 (v2 + h) w` at `.Ltp_n` (388), in gcc's order
 (`tl_fix_eq`).
 -/
 
@@ -22,11 +22,11 @@ theorem bq_152g [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refin
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s) (hvn : v2 + h ≤ P.n)
     (hfv : first < v2) (hlb : ∀ i < P.n, w.lab[i]! < P.n) (hcs : w.cellstart.size = P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 160 ∧ ∃ V',
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 342 ∧ ∃ V',
       TPQ t P st L { ({ w with numcells := w.numcells + 1 } : RefineSt P.n) with
         cellstart := tlst1 { w with numcells := w.numcells + 1 } first v2 } first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10)
-      ⟨s, tA 152⟩ := by
+      ⟨s, tA 334⟩ := by
   have hn1 := hF.nm.nlt
   refine eventually_trans _ _ _ _ (bq_152 t P st L w first v2 h V s hF hS hvn (by omega)) ?_
   rintro ⟨s1, pc1⟩ ⟨V1, hS1, e1, e2, (⟨hpc, e⟩ | ⟨hpc, e⟩)⟩
@@ -47,10 +47,10 @@ theorem bq_160g [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refin
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s) (hvn : v2 + h ≤ P.n)
     (hh : 0 < h) (hlb : ∀ i < P.n, w.lab[i]! < P.n) (hcs : w.cellstart.size = P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 167 ∧ ∃ V',
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 349 ∧ ∃ V',
       TPQ t P st L { w with cellstart := tlst2 w v2 h } first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10)
-      ⟨s, tA 160⟩ := by
+      ⟨s, tA 342⟩ := by
   have hn1 := hF.nm.nlt
   refine eventually_trans _ _ _ _ (bq_160 t P st L w first v2 h V s hF hS hvn) ?_
   rintro ⟨s1, pc1⟩ ⟨V1, hS1, e1, e2, (⟨hpc, e⟩ | ⟨hpc, e⟩)⟩
@@ -65,18 +65,18 @@ theorem bq_160g [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refin
     rw [ec]
     exact .done _ ⟨hpc, V1, hS1, e1, e2⟩
 
-/-- **152-206**: `TPQ` -> `TPC` of the bookkeeping at `.Ltp_n`. -/
+/-- **334-388**: `TPQ` -> `TPC` of the bookkeeping at `.Ltp_n`. -/
 theorem bq_install [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s)
     (h10 : s.regs.r10.toBitVec = BitVec.ofNat 64 w.longcode) (hlc : w.longcode < 32768)
     (hlb : ∀ i < P.n, w.lab[i]! < P.n) (hcs : w.cellstart.size = P.n) (hps : w.ptn.size = P.n)
     (hfv : first < v2) (hvh : v2 + h ≤ P.n) (hh : 0 < h) (hq : w.queue.size < P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 206 ∧ ∃ V',
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 388 ∧ ∃ V',
       TPC t P st L (fixRes P.level first v2 (v2 + h) w) V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧
       m.data.regs.r10.toBitVec = BitVec.ofNat 64 (fixRes P.level first v2 (v2 + h) w).longcode)
-      ⟨s, tA 152⟩ := by
+      ⟨s, tA 334⟩ := by
   have hn1 := hF.nm.nlt
   rw [tl_fix_eq P.level first v2 h w hfv hh]
   refine eventually_trans _ _ _ _ (bq_152g t P st L w first v2 h V s hF hS hvh hfv hlb hcs) ?_

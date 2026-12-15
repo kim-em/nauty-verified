@@ -1,0 +1,79 @@
+UR (track 3): proof infrastructure for N-way unrolled Kraken loops, per-copy proofs parametric in c
+Branch t3/ur, commit 2de4e435 (on b3a0a848). Files: experiments/verified-opt/track4/proof/Track4/Sp/Fn/T3Unroll/
+  Proto.lean (319 lines, no sorry/native_decide/bv_decide/axioms), genproto.py (makes the xU variant).
+
+PROTOTYPE (works). It is a synthetic x4 loop shaped like ntc4's copies. Copy c at directive 1+5c is
+  .S{c}: movslq 4c(%rdx),%rax; cmpl %eax,%r13d; jne .S{c+1}; addq $1,%r8
+  plus a loop end (addq $16,%rdx; cmpq %rdx,%rbp; jne .S0) and a trap. Memory is CellsAt plus a frame,
+  as in the real proofs. Proved under an arbitrary WellFormedLayout:
+  - copy_step (c < 4): CS b cnt at sI c reaches sI (c+1) with cnt + [w(b+c)=key]. Proved ONCE for all c.
+  - copies_from: copy c to the loop end, by induction on the copy index (cntR over cells b+c..b+3).
+  - end_step: concrete kstep, out or back to S0.
+  - loop_from: entry at ANY copy c0 (the dispatch target, rdx = cell b, so copy c reads b+c),
+    by induction on the iterations. The count of cells b+c0..E-1 at the trap.
+  Timings (host load ~170): whole file 5 s wall at x4 and at x16 (genproto.py 16; 92 directives).
+  copy_step's kstep is 1.1 s; each decide +kernel fetch/label lemma is 0.2-0.3 s at x16.
+HOW IT WORKS (answers Q1/Q2)
+ Q1: copies in the decoded program differ only in (i) displacements (4c(%rdx) is ConstExpr.int64 4c, and
+   copy 0's "0(%rdx)" gives the same directive as Int64.ofNat 0; encoding size differences live only in the
+   layout) and (ii) label names (hex "L40ddd7"-style strings). No .p2align/nops inside the copies of ntc4
+   or of the scan (only before copy 0). So the program fetch is one kernel decision:
+     synProg_blk_all : ∀ c : Fin U, ∀ i : Fin len, prog[sI c + i]? = (blk c)[i]?   (decide +kernel)
+   with blk c a template (disp Int64.ofNat (4*c), labels from a literal table sL c). The labels use
+     ∀ c : Fin (U+1), prog.findIdx? (·.isLabel (sL c)) = some (sI c)   (decide +kernel),
+   which gives label! (sL c) = addrOf (sI c) via Kraken.label?_eq_some_addrOf.
+ Q2: kstep cannot fetch at a symbolic pc. Its stepAt? needs addrOf <literal>. But Kraken's step_at takes
+   any hd : p[k]? = some d. So each instruction is
+     refine step_at (k := sI c + i) (synProg_blk c i hc (by omega)) ?_
+     simp only [blk, List.getElem_cons_succ, List.getElem_cons_zero]; sym => kstep 0
+   kstep then does all the semantics (loads with the at_eq/kaddr pattern, flags, the gen_status pattern)
+   exactly as in the concrete proofs. A jump to a symbolic label stays as label! (sL (c+1)), and one
+   rw [synProg_lbl (c+1) _] fixes it. Concrete labels are still resolved by kstep. About 3 extra lines
+   per instruction (a pstep macro makes it 1). Address side lemma: disp_c (decide +kernel over Fin U).
+ Q3: a state family indexed by the copy (FI ... q r c, already parametric in c in the x2 proof). Then:
+   copy c to c+1 (one lemma), a chain by induction on U-c to the loop end, then induction on iterations.
+   Mid entry: rdx is biased (rdx = &e[vi] - 4 c0 with c0 = (16 - di mod 16) mod 16, as ntc4/scan do), so
+   copy c reads cell vi + (iteration*16 + c - c0). The prototype's loop_from is that pattern.
+ Q4: no trusted change is needed. Keep the literal generated Prog (kstep on the concrete parts needs a
+   literal list). Extend the UNTRUSTED proof-side generator (mkprog.py analogue) to also emit Blk.lean:
+   the templates, label/index tables and the two decide +kernel lemmas. Emitting Prog as a flatMap of
+   blocks is possible, but it slows kstep's whnf fetch/label scan on the concrete parts: not recommended.
+DESIGN / FILE PLAN (ntc4 x16; names as in T3NtCount)
+ Blk.lean (generated, ~150): blkS c (test+hit, 8 dirs), blkT c (touch t_c/z_c, 12 dirs), tables
+   sL/hL/tL/zL, indices sI/hI/tI/zI, fetch lemmas, label lemmas, disp lemma.
+ State: FI/FJ/FM/FL with c < 16, and rdxA with c (rdx = e + 4(off+r) - 4c). Body/Tail reused.
+ Test (fi_a c), Hit (fj_step c), Touch (fm_step c, fl_step c): ONE parametric copy each.
+ Loop: nb_one c, a chain lemma over copies, induction over 16-groups. Entry: dispatch tree.
+   Suggestion: generalise m = di mod 16, case-split m (16 cases), and let kstep run each concrete tree
+   path. The leaves (subq $4(16-k),%rdx; jmp s_k) form a template too. NOT prototyped: largest risk.
+ Reusable library (Track4/Lib/Unroll.lean, ~80 lines): pstep macro, generic fetch-from-table and label
+   lemmas, a generic chain lemma (∀ c < U, I c → Eventually (I (c+1)) gives I c0 → Eventually (I U)).
+LINE ESTIMATES (lines written; current x2 NtCount ~2.2k, T3Triv scan files ~1.9k)
+ (a) ntc4 x16: Blk ~150 (generated) + Layout/Labels/Whole ~200 + State ~+60 + Test ~210 + Hit ~75 +
+     Touch ~300 + Loop ~200 + Entry ~300 + Tail ~+20 = ~1.5k (the result is about as big as today's x2).
+     x8: ~1.4k (smaller dispatch tree). XA's non-parametric estimate: x16 +7k, x8 +3.2k.
+ (b) scan x16: Segs TSA/TSB -> TSQ c (frozen statement: needs the coordinator) ~60; Prog/Layout/WLabels
+     regenerated + tables ~200; Head/Head2 dispatch ~+250; Loop.lean (704) becomes tl_a c ~100,
+     tl_m c ~140, tl_q ~75, chain/iteration ~100 = ~420; renumbering in ScanTail/later files ~50-100.
+     Total ~1.0k; x8 ~0.9k. XA's non-parametric estimate: x16 +4.3k, x8 +1.9k.
+ So x16 costs about the same as x8 (or x4). Once the library exists, the per-copy cost is a single copy.
+ Reusable for dense and future unrolls: the library, the generator extension, and the proof pattern
+ (state indexed by c, one copy lemma, chain, iterations, dispatch).
+RISKS: the dispatch tree (not prototyped); kernel time of findIdx? over the real ~500-directive program
+ (linear, expected seconds); the frozen-statement change for the scan.
+DE-RISK (commit 500cf3b6; Real.lean, RealTp.lean, mkprog.py, genblk.py; ELF 7c23b3b8, sha checked)
+ L0 regenerated (gen_dense, into the scratch dir l10/ur/l0n16): ntc4 = chunk086 (435 directives),
+   TPMC = chunks 082-084 (486). genblk.py finds the families: nt copy 9 directives at 90+9c, nt touch
+   12 at 243+12c, scan copy 8 at 131+8c, new-cell 5 at 406+5c. Every label index is linear in c.
+ (1) disp_tree PROVED on the real ntP: from 16 with eax = 4m (0<m<16), rdx -= 4(16-m), pc to copy
+   16-m, for every m. 15 concrete kstep runs; ground cmp flags are closed by simp (zetaDelta,
+   decide). The kstep loop only works nested; try/iterate loses the sym state. So the script is
+   generated: ~30 lines per m, ~460 in all (could be compressed). kstep total 3.4 s. Not yet done:
+   9-15 (lea/and; eax = 4(di mod 16)), ~30 lines.
+ (2) decide +kernel CPU (wall ~15 s per file, parallel):
+   nt fetch lemmas: 1.3 s (9x16) and 1.7 s (12x16). nt label lemmas: 2.2-10.3 s each, 8 lemmas, ~50 s.
+   TPMC: 2 fetch + 5 label + labels Nodup: 1.7-10.2 s each, ~44 s. Elaboration is negligible.
+   No blow-up. Optional cut: derive label resolution from the block fetch (labels sit inside the
+   blocks) plus the program's labels Nodup (~40-line generic lemma). genblk should also dedupe its
+   tables (ntT has two equal ones).
+ (3) #print axioms on every Proto/Real lemma: propext, Classical.choice, Quot.sound only.

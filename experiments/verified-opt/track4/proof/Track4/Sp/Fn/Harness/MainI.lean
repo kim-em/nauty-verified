@@ -69,6 +69,34 @@ def EL {n : Nat} (G : Hex.SparseGraph n) (pe : Nat) (R : BitVec 64) (j : Nat) : 
   Owned 8 (R + 16) ⋆ (CellsAt 4 (BitVec.ofNat 64 pe) (ePre G j) G.neighbors.size ⋆
     cell 8 (R + 96) (pe : Int))
 
+theorem nbrInts_drop_getD {n : Nat} (G : Hex.SparseGraph n) {i m : Nat}
+    (h : i + m < G.neighbors.size) :
+    ((MainDefs.nbrInts G).drop i).getD m 0 =
+      ((Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G).neighbor (i + m) : Int) := by
+  have h' : m < ((MainDefs.nbrInts G).drop i).length := by
+    rw [List.length_drop, MainDefs.nbrInts_length]; omega
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h', Option.getD_some, List.getElem_drop]
+  exact MainDefs.nbrInts_get G h
+
+/-- The values `t3s_nv_read_e` stores at iteration `i` (`m` of them) are `ePre`'s. -/
+theorem fillE_ePre {n : Nat} (G : Hex.SparseGraph n) (i m : Nat) (h : i + m < G.neighbors.size) :
+    Track3.SpNvReadE.fillE (ePre G i) i (((MainDefs.nbrInts G).drop i).take m) = ePre G (i + m) := by
+  funext x
+  have hl : (((MainDefs.nbrInts G).drop i).take m).length = m := by
+    rw [List.length_take, List.length_drop, MainDefs.nbrInts_length]; omega
+  unfold Track3.SpNvReadE.fillE ePre
+  rw [hl]
+  by_cases h1 : i ≤ x ∧ x < i + m
+  · rw [if_pos h1, if_pos (by omega)]
+    have hx : x - i < (((MainDefs.nbrInts G).drop i).take m).length := by omega
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, Option.getD_some,
+      List.getElem_take, List.getElem_drop,
+      MainDefs.nbrInts_get G (j := i + (x - i)) (by omega), show i + (x - i) = x by omega]
+  · rw [if_neg h1]
+    by_cases h2 : x < i
+    · rw [if_pos h2, if_pos (by omega)]
+    · rw [if_neg h2, if_neg (by omega)]
+
 section I
 attribute [local instance] chunk000_layout
 
@@ -355,6 +383,41 @@ theorem i95_body (s : MachineData) (nde j pe u : Nat) (ev : Nat → Int) (X : Me
     sym => kstep 0; tactic =>
     exact .done _ ⟨by simp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hm2⟩
 
+/-- **Requirement (c): what `t3s_nv_read_e` clobbers is dead at `.L13`.** Beyond `nv_read`'s
+`Fix` (`rax`, `rcx`, `rdx`, the flags) it clobbers `rsi`, `r8`, `r9`, `r10` and `r11`. From the
+call's return point `addrOf 95`, the loop body (`i95_body`: `rdx` and `rcx` reloaded from the
+stack before any use, `e[j] = eax`, `rdx = j + 1`, then back to `L401198`, whose
+`mov %rdx, 16(%rsp)` reads that new `rdx`, or on to `addrOf 101`, from where `edge_loop`'s
+continuation `hk` assumes only `rsp`, `df`, the callee-saved registers and memory) runs the same
+whatever `rcx`, `rdx`, `rsi`, `rdi`, `r8`..`r11` and the flags hold: any `s'` that agrees with `s`
+on `rax`, `rsp`, `df`, the callee-saved registers and memory reaches the post `i95_body` gives
+for `s`. -/
+theorem l13_dead (s s' : MachineData) (nde j pe u : Nat) (ev : Nat → Int) (X : Mem 64 → Prop)
+    (hj : j < nde) (hnde : nde ≤ 2 ^ 32) (hpe : pe + 4 * nde ≤ 2 ^ 47) (hu : u < 2 ^ 31)
+    (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 u)
+    (hr14 : s.regs.r14.toBitVec = BitVec.ofNat 64 nde)
+    (hm : s.dmem =⋆ cell 8 (s.regs.rsp.toBitVec + 16) (j : Int) ⋆
+      (cell 8 (s.regs.rsp.toBitVec + 96) (pe : Int) ⋆ (CellsAt 4 (BitVec.ofNat 64 pe) ev nde ⋆ X)))
+    (h1 : s'.regs.rax = s.regs.rax) (h2 : s'.regs.rsp = s.regs.rsp) (h3 : s'.df = s.df)
+    (h4 : SavedRegs s s') (h5 : s'.dmem = s.dmem) :
+    Eventually (step1 chunk000.toExecutable)
+      (fun st => (if j + 1 = nde then st.pc = chunk000.toExecutable.addrOf 101
+          else st.pc = chunk000.toExecutable.addrOf 92) ∧
+        st.data.regs.rsp = s.regs.rsp ∧ st.data.df = s.df ∧
+        st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
+        st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧
+        st.data.regs.r14 = s.regs.r14 ∧ st.data.regs.r15 = s.regs.r15 ∧
+        st.data.regs.rdx.toBitVec = BitVec.ofNat 64 (j + 1) ∧
+        (st.data.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 pe) (upd ev j (u : Int)) nde ⋆
+          (cell 8 (s.regs.rsp.toBitVec + 16) (j : Int) ⋆
+          (cell 8 (s.regs.rsp.toBitVec + 96) (pe : Int) ⋆ X))))
+      ⟨s', chunk000.toExecutable.addrOf 95⟩ := by
+  obtain ⟨g1, g2, g3, g4, g5, g6⟩ := h4
+  have h := i95_body s' nde j pe u ev X hj hnde hpe hu (by rw [h1]; exact hrax)
+    (by rw [g5]; exact hr14) (by rw [h5, h2]; exact hm)
+  rw [h2, h3, g1, g2, g3, g4, g5, g6] at h
+  exact h
+
 set_option maxHeartbeats 16000000 in
 /-- The edge loop (`L401198`), from `i` neighbours read to all `nde`, in the process: per entry
 `nv_read()` gives `e[i]`. -/
@@ -379,49 +442,65 @@ theorem edge_loop {n : Nat} (G : Hex.SparseGraph n) (rest : List Int) (R : BitVe
       (s.dmem =⋆ Owned 8 (R - 8) ⋆ (InState os.stdin I ⋆ (EL G pe R i ⋆ W))) → TT s →
       Eventually (Proc.step sparseImage) P ⟨⟨s, chunk000.toExecutable.addrOf 92⟩, os, none⟩ := by
   intro j
-  induction j with
-  | zero => intro i _ _ _ hj hi; omega
-  | succ j ih =>
+  induction j using Nat.strongRecOn with
+  | ind j ih =>
   intro i os s I hj hi hout hsp hdf hbx hbp h12 h13 h14 h15 hdx hll hm htt
-  rw [nbrInts_drop G hi, List.cons_append] at hll
-  have hu := neighbor_lt G hi
   unfold EL at hm
   have hm0 : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec + 16) ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
       (InState os.stdin I ⋆ (CellsAt 4 (BitVec.ofNat 64 pe) (ePre G i) G.neighbors.size ⋆
       (cell 8 (R + 96) (pe : Int) ⋆ W)))) := by
     rw [hsp]; exact sep_eqv (by ac_rfl) hm
-  refine rdcall (ret := chunk000.toExecutable.addrOf 95)
-    ((Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G).neighbor i : Int) _ I
-    (cell 8 (R + 16) (i : Int) ⋆ (CellsAt 4 (BitVec.ofNat 64 pe) (ePre G i) G.neighbors.size ⋆
-      (cell 8 (R + 96) (pe : Int) ⋆ W)))
+  have hb : ∀ y ∈ (MainDefs.nbrInts G).drop i, -2 ^ 63 ≤ y ∧ y < 2 ^ 63 := by
+    intro y hy
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
+    rw [List.getElem_drop]
+    have hk' : i + k < G.neighbors.size := by
+      rw [List.length_drop, MainDefs.nbrInts_length] at hk; omega
+    rw [MainDefs.nbrInts_get G hk']
+    have := neighbor_lt G hk'
+    omega
+  refine rdcall_e (ret := chunk000.toExecutable.addrOf 95) ((MainDefs.nbrInts G).drop i) rest I pe
+    G.neighbors.size i (ePre G i) W
     (fun d => d.regs.rbx = s.regs.rbx ∧ d.regs.rbp = s.regs.rbp ∧ d.regs.r12 = s.regs.r12 ∧
       d.regs.r13 = s.regs.r13 ∧ d.regs.r14 = s.regs.r14 ∧ d.regs.r15 = s.regs.r15)
-    hal htt c0_read95 (by omega) (by omega) hll ?_ ?_
+    hal htt hb hll (by rw [List.length_drop, MainDefs.nbrInts_length]) hi hnde hpe ?_ ?_
   · rw [sparseImage_exe]
     exact eventually_weaken _ _ _ _ (fun st ⟨hpc, hrsp, hdf', h1, h2, h3, h4, h5, h6, hm'⟩ =>
-      ⟨hpc, by rw [hrsp, hsp], by rw [hdf', hdf], ⟨h1, h2, h3, h4, h5, h6⟩,
-        by rw [hsp] at hm'; exact swap23 hm'⟩)
+      ⟨hpc.trans c0_reade95, by rw [hrsp, hsp], by rw [hdf', hdf], by rw [h5, h14]; exact hv14,
+        ⟨h1, h2, h3, h4, h5, h6⟩,
+        by rw [hsp] at hm'; unfold Track3.SpNvReadE.EFr; exact sep_eqv (by ac_rfl) hm'⟩)
       (chunk000_eventually' (i92_seg s i _ (by omega) hdx hm0))
-  rintro d s1 os1 I1 ⟨q1, q2, q3, q4, q5, q6⟩ ⟨sbx, sbp, s12, s13, s14, s15⟩ hsp1 hdf1 hrax1 hout1
-    hll1 hm1 htt1
-  have hm1' : s1.dmem =⋆ cell 8 (s1.regs.rsp.toBitVec + 16) (i : Int) ⋆
+  rintro d s1 os1 I1 m ⟨q1, q2, q3, q4, q5, q6⟩ ⟨sbx, sbp, s12, s13, s14, s15⟩ hsp1 hdf1 hkm
+    hrax1 hout1 hll1 hm1 htt1
+  have hlt : i + m < G.neighbors.size := by omega
+  have hu := neighbor_lt G hlt
+  have hgetD : ((MainDefs.nbrInts G).drop i).getD m 0 =
+      ((Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G).neighbor (i + m) : Int) := by
+    rw [nbrInts_drop_getD G hlt]
+  have hfill : Track3.SpNvReadE.fillE (ePre G i) i (((MainDefs.nbrInts G).drop i).take m) =
+      ePre G (i + m) := fillE_ePre G i m hlt
+  have hm1' : s1.dmem =⋆ cell 8 (s1.regs.rsp.toBitVec + 16) ((i + m : Nat) : Int) ⋆
       (cell 8 (s1.regs.rsp.toBitVec + 96) (pe : Int) ⋆
-      (CellsAt 4 (BitVec.ofNat 64 pe) (ePre G i) G.neighbors.size ⋆
+      (CellsAt 4 (BitVec.ofNat 64 pe) (ePre G (i + m)) G.neighbors.size ⋆
       (Owned 8 (R - 8) ⋆ (InState os1.stdin I1 ⋆ W)))) := by
-    rw [hsp1]; exact sep_eqv (by ac_rfl) hm1
+    rw [hsp1, ← hfill]; unfold Track3.SpNvReadE.EFr at hm1; exact sep_eqv (by ac_rfl) hm1
   refine lift_tt (by
     rw [sparseImage_exe]
-    exact chunk000_eventually' (i95_body s1 G.neighbors.size i pe
-      ((Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G).neighbor i) (ePre G i) _ hi hnde hpe
-      (by omega) (by rw [hrax1, BitVec.ofInt_natCast]) (by rw [s14, q5, h14, hv14]) hm1')) htt1 ?_
+    exact chunk000_eventually' (i95_body s1 G.neighbors.size (i + m) pe
+      ((Hex.GraphIso.Nauty.Sparse.Graph.ofGraph G).neighbor (i + m)) (ePre G (i + m)) _ hlt hnde
+      hpe (by omega) (by rw [hrax1, hgetD, BitVec.ofInt_natCast]) (by rw [s14, q5, h14, hv14])
+      hm1')) htt1 ?_
   rintro ⟨s2, pc2⟩ ⟨hpc2, hsp2, hdf2, hbx2, hbp2, h122, h132, h142, h152, hdx2, hm2⟩ htt2
   simp only at hpc2 hsp2 hdf2 hbx2 hbp2 h122 h132 h142 h152 hdx2 hm2 htt2
   rw [hsp1] at hm2
   rw [ePre_succ] at hm2
-  have hm2' : s2.dmem =⋆ Owned 8 (R - 8) ⋆ (InState os1.stdin I1 ⋆ (EL G pe R (i + 1) ⋆ W)) := by
+  have hm2' : s2.dmem =⋆ Owned 8 (R - 8) ⋆ (InState os1.stdin I1 ⋆ (EL G pe R (i + m + 1) ⋆ W)) := by
     have := cell_owned (sep_swap hm2)
     unfold EL; exact sep_eqv (by ac_rfl) this
-  by_cases hl : i + 1 = G.neighbors.size
+  have hdrop : ((MainDefs.nbrInts G).drop i).drop (m + 1) = (MainDefs.nbrInts G).drop (i + m + 1) := by
+    rw [List.drop_drop, Nat.add_assoc]
+  rw [hdrop] at hll1
+  by_cases hl : i + m + 1 = G.neighbors.size
   · rw [if_pos hl] at hpc2
     subst hpc2
     rw [hl, nbrInts_drop_full, List.nil_append] at hll1
@@ -431,7 +510,8 @@ theorem edge_loop {n : Nat} (G : Hex.SparseGraph n) (rest : List Int) (R : BitVe
       (by rw [h142, s14, q5, h14]) (by rw [h152, s15, q6, h15]) (hout1.trans hout) hll1 hm2' htt2
   · rw [if_neg hl] at hpc2
     subst hpc2
-    exact ih (i + 1) os1 s2 I1 (by omega) (by omega) (hout1.trans hout) (by rw [hsp2, hsp1])
+    exact ih (G.neighbors.size - (i + m + 1)) (by omega) (i + m + 1) os1 s2 I1 rfl (by omega)
+      (hout1.trans hout) (by rw [hsp2, hsp1])
       (by rw [hdf2, hdf1]) (by rw [hbx2, sbx, q1, hbx]) (by rw [hbp2, sbp, q2, hbp])
       (by rw [h122, s12, q3, h12]) (by rw [h132, s13, q4, h13]) (by rw [h142, s14, q5, h14])
       (by rw [h152, s15, q6, h15]) hdx2 hll1 hm2' htt2
