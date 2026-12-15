@@ -54,7 +54,10 @@ theorem tsegPs_ok : TSegPs := by
         Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · simp (config := {zetaDelta := true}) only [Track4.Fn.ofNat_toNat_bv, hm.rsi, hm.r8,
         Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      bv_omega
+      simp only [BitVec.ofInt_toInt]
+      have e : ∀ y : BitVec 64, y + BitVec.ofInt 64 0 + BitVec.ofInt 64 (-1) = y - 1#64 := by
+        intro y; bv_omega
+      exact e _
   · simp only [hz, decide_eq_false he, Bool.false_eq_true, ↓reduceIte]
     exact .done _ (Or.inl ⟨he, rfl, ha.kbCongr rfl rfl rfl rfl,
       ⟨hm.rcx, hm.rdx, hm.rsi, hm.rdi, hm.r8, hm.r9, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩)
