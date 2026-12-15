@@ -32,3 +32,13 @@ routine at e902fed8) were run the same way; `run-f37.log` records 4/4 PASS on na
 `8b09bd469d29a0a5f89b3f94def5ae0c52cd059cc0a3db3dc4f9b6a74d98e3fc`). The clauses they rely on, `.lea` (474),
 `.mov` (439), `MachineData.set`/`store`, `AddrExpr.interp` (310) and `Reg64s.set` (96), are among those byte-identical
 between the pin and `3ed6ee76`.
+
+All eleven tests were re-run on a runner built from the pinned tree itself. `check.sh` compiles the proofs
+against `git archive 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21` (git tree `6c720dbb4e25c41bd7837e5f43601e2ac04abb61`)
+with no patches; only the project's `lean-toolchain` is copied in. The runner was built from a `git archive` of
+that commit with `lake build krakenrunner_x64 att2intel` (`leanprover/lean4:nightly-2026-09-21`). The pinned
+`Kraken/X64/Test/asm_tests.py` is byte-identical to `3ed6ee76`'s. It was run natively and under Intel SDE 10.13.1
+(external, 2026-07-28). `run-pin.log` records 11/11 PASS on native and SDE (sha256
+`813dc945d8bb40cd99a99290f2d1114c2161e0733955ad05f75fef41b0bcd2bc`). The clause-identity argument above is
+therefore no longer needed: the tests check the pinned semantics directly. The `3ed6ee76` runs (`run.log`,
+`run-f37.log`) are kept.
