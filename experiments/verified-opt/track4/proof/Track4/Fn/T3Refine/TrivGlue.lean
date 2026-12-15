@@ -29,7 +29,7 @@ theorem t_add_c1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
       TvB t P v (tvLinkSE (tvAddS s c1 (c1 : Int) (cell2 : Int)) cell1 cell2 c1 c2 next) fr' d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 209⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 203⟩ := by
   refine tq_act3 t P v s fr cell1 cell2 next d hF.nlt c1 hc1' hc hrsi
     (THide.mk fun d1 hcx e1 e2 hrbx hrax => ?_)
   refine tq_or2 t P v s fr cell1 cell2 next d1 hF hc2 c1 hc1' hcx (by rw [e1]; exact hrsi) hrbx
@@ -51,7 +51,7 @@ theorem t_add_cell1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
       TvB t P v (tvLinkSE (tvAddS s cell1 (c2 : Int) (cell1 : Int)) cell1 cell2 c1 c2 next) fr' d' →
       d'.regs.r8.toBitVec = BitVec.ofInt 64 next → d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 197⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 191⟩ := by
   refine tq_act2 t P v s fr cell1 cell2 next d hF.nlt cell1 hc1 hc hc.r8
     (THide.mk fun d1 hcx e1 e2 hrbx hrax => ?_)
   refine tq_or1 t P v s fr cell1 cell2 next d1 hF hc1 c2 hc2' hcx (by rw [e2]; exact hrdx) hrbx
@@ -132,7 +132,7 @@ theorem t_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → I
       d'.regs.r11.toBitVec =
         BitVec.ofNat 64 (trivSplitE P.par cell1 cell2 next c1 c2 { s with lab := lab }).2 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 147⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 141⟩ := by
   have hn := hF.nlt
   have hc1n : cell1 < P.n := by omega
   refine t_part t P v fr cell1 cell2 next hF hv hc2 lab c1 c2 s

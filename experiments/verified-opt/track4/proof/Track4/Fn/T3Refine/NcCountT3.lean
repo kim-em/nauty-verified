@@ -3,7 +3,8 @@ import Track4.Fn.T3Refine.NcCountT2
 /-!
 # The iteration-7 bucket blocks (K4)
 
-* `t7_counted` (`.Ln_counted`): `r8 = S_CELL1`; `bmin = bmax`: `bucket[bmin] = cell2 + 1 - cell1`,
+* `t9_bload` (`.Ln_counted`): `rdi = S_BUCKET` (A4L: loaded here, after the count loops);
+* `t7_counted` (after it, `kNCounted2`): `r8 = S_CELL1`; `bmin = bmax`: `bucket[bmin] = cell2 + 1 - cell1`,
   to `kNMash`; else to `.Ln_fill`;
 * `t7_zero_step` (`.Ln_zero`): `bucket[j] = 0`, `++j`, back or `rax = r8` and on to `.Ln_tally`;
 * `t7_tally_step` (`.Ln_tally`): `++bucket[count[i]]`, `++i`, back or on to `kNGroups`.
@@ -45,6 +46,28 @@ theorem t7_lea1 (x : UInt64) :
   have h2 : BitVec.ofInt 64 (Int64.toInt 1) = 1#64 := by decide
   rw [h1, h2, BitVec.add_zero]; rfl
 
+abbrev kNCounted2 : Nat := 410  -- after `.Ln_counted`'s `movq S_BUCKET, %rdi`: `movq S_CELL1, %r8`
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 100000 in
+/-- `.Ln_counted`: `rdi = bucket`. -/
+theorem t9_bload (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (ha : At t P s fr d) :
+    Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNCounted2 ∧
+      st.data.regs.rdi.toBitVec = P.pB ∧ NcKeepW d st.data)
+      ⟨d, tA kNCounted⟩ := by
+  have h1 := fr_load ha.mem SF.bucket
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; exact slot_eq ha.rsp .bucket rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+  exact .done _ ⟨rfl, by simp [nc_ofInt8, ha.fix.bucket], rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, rfl, rfl, rfl⟩
+
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
 theorem t7_counted (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
@@ -58,7 +81,7 @@ theorem t7_counted (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Ma
       ((bmin = bmax ∧ st.pc = tA kNMash ∧
         At t P { s with bucket := upd s.bucket bmin ((cell2 + 1 - cell1 : Nat) : Int) } fr st.data) ∨
        (bmin ≠ bmax ∧ st.pc = tA kNFill ∧ At t P s fr st.data)))
-      ⟨d, tA kNCounted⟩ := by
+      ⟨d, tA kNCounted2⟩ := by
   have hnl := hF.nlt
   have h1 := fr_load ha.mem SF.cell1
   sym =>

@@ -13,7 +13,7 @@ leaq 2(%rax), %r11;     cmpq 0x4303a0, %r11;  ja .Lold     # n + 2 > bucket_sz
 ```
 (unsigned 64-bit compares of the sign-extended `int`s). `guard_spec`: from the stack words of
 `n` (`rsp + 32`) and `m` (`rsp + 24`) and the three size statics, the guard ends at the old
-`refine` (the `jmp`'s target, `addrOf 563 - 9048`) or at the first `push` (`kPush = 9`) with
+`refine` (the `jmp`'s target, `addrOf 597 - 9048`) or at the first `push` (`kPush = 9`) with
 the sizes large enough, having changed only `rax`, `r10`, `r11` and the flags (`Agree`).
 -/
 
@@ -30,7 +30,7 @@ set_option maxRecDepth 100000
 def GuardPost [WellFormedLayout t3Prog] (t : MachineData) (vn vM wp bk ws : BitVec 64)
     (st : MachineState) : Prop :=
   Agree t st.data ∧
-    (st.pc = t3Prog.toExecutable.addrOf 563 + -9048 ∨
+    (st.pc = t3Prog.toExecutable.addrOf 597 + -9201 ∨
      (st.pc = t3Prog.toExecutable.addrOf 9 ∧
       (BitVec.signExtend 64 (vn.setWidth 32)).toNat ≤ wp.toNat ∧
       (BitVec.signExtend 64 (vn.setWidth 32) + 2#64).toNat ≤ bk.toNat ∧
@@ -75,7 +75,7 @@ set_option maxHeartbeats 4000000 in
 /-- `.Lold: jmp refine`. -/
 theorem g_old (s : MachineData) (ha : Agree t s) :
     Eventually (step1 t3Prog.toExecutable) (GuardPost t vn vM wp bk ws)
-      ⟨s, t3Prog.toExecutable.addrOf 561⟩ := by
+      ⟨s, t3Prog.toExecutable.addrOf 595⟩ := by
   sym => kstep 1; tactic =>
   exact .done _ ⟨ha, Or.inl rfl⟩
 

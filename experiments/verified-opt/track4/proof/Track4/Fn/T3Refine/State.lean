@@ -38,26 +38,27 @@ open Track4.NautyState (Region setF sepList)
 /-- The directive indices of A1's labels and of the other segment boundaries. -/
 abbrev kPush : Nat := 9          -- first `pushq` (after the guard)
 abbrev kInit : Nat := 39         -- `.Linit` (head: rax cell1, rdx prev)
-abbrev kInitScan : Nat := 43     -- the scan's entry test (`.Linit_scan` is the bottom-tested loop at 45)
-abbrev kInitCell : Nat := 49     -- `.Linit_cell`
-abbrev kInitNext : Nat := 58     -- `.Linit_next`
-abbrev kInitDone : Nat := 61     -- `.Linit_done`
-abbrev kMain : Nat := 66         -- `.Lmain` (head)
-abbrev kCall1 : Nat := 80        -- `call nextelement(active, m, hint)`
-abbrev kRet1 : Nat := 81         -- return address of the first call
-abbrev kCall2 : Nat := 86        -- `call nextelement(active, m, -1)`
-abbrev kRet2 : Nat := 87         -- return address of the second call
-abbrev kFound : Nat := 89        -- `.Lfound`
-abbrev kPicked : Nat := 91       -- `.Lpicked`
-abbrev kSplit2 : Nat := 102      -- the `ptn[split1]` test (rsi = rdx = split1; CT3: no `.Lsplit2` loop)
-abbrev kSplit2Done : Nat := 115  -- `.Lsplit2_done`
-abbrev kT : Nat := 124           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
-abbrev kTCell : Nat := 129       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 236          -- `.Lnt`
-abbrev kNCell : Nat := 317       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 536       -- `.Ln_done`
-abbrev kFinish : Nat := 541      -- `.Lfinish`
-abbrev kOld : Nat := 561         -- `.Lold` (`jmp 0x407d10`)
+abbrev kInitS : Nat := 42       -- `.Linit_s` (A4L: singleton run, head: rax cell1 < n)
+abbrev kInitScan : Nat := 49     -- `.Linit_ns` (A4L: `rcx = cell1`, then the bottom-tested `.Linit_scan` at 51)
+abbrev kInitCell : Nat := 55     -- the cellend store after the scan (A4L: `.Linit_cell` gone; singletons skipped by `.Linit_s`)
+abbrev kInitNext : Nat := 61     -- `.Linit_next`
+abbrev kInitDone : Nat := 64     -- `.Linit_done`
+abbrev kMain : Nat := 69         -- `.Lmain` (head)
+abbrev kCall1 : Nat := 83        -- `call nextelement(active, m, hint)`
+abbrev kRet1 : Nat := 84         -- return address of the first call
+abbrev kCall2 : Nat := 89        -- `call nextelement(active, m, -1)`
+abbrev kRet2 : Nat := 90         -- return address of the second call
+abbrev kFound : Nat := 92        -- `.Lfound`
+abbrev kPicked : Nat := 94       -- `.Lpicked`
+abbrev kSplit2 : Nat := 105      -- the `ptn[split1]` test (rsi = rdx = split1; CT3: no `.Lsplit2` loop)
+abbrev kSplit2Done : Nat := 118  -- `.Lsplit2_done`
+abbrev kT : Nat := 127           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
+abbrev kTCell : Nat := 132       -- `.Lt_cell` (head: r8 cell1, r11 prev)
+abbrev kNt : Nat := 237          -- `.Lnt`
+abbrev kNCell : Nat := 319       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 570       -- `.Ln_done`
+abbrev kFinish : Nat := 575      -- `.Lfinish`
+abbrev kOld : Nat := 595         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 
@@ -551,7 +552,7 @@ structure MapT (P : TP) (d : MachineData) : Prop where
 /-- A1's counting-mode registers and `S_MODE` for the splitter `sp`: pair mode
 `rbx = g + 8 (v1 >> 6)`, `r13 = bit v1`, `r15 = g + 8 (v2 >> 6)`, `rbp = bit v2` (`0` if
 `v2 = v1`), `S_MODE = 1`; window mode `rbx = g + 8 (wlo + wn)`, `r13 = workset + 8 (wlo + wn)`,
-`r15 = -wn`, `S_MODE = 0`. -/
+`r15 = -wn`, `rbp = 8 M` (the stride; A4L), `S_MODE = 0`. -/
 def ModeRegs (P : TP) (sp : Spl) (fr : SF → Int) (d : MachineData) : Prop :=
   if sp.pair then
     fr .mode = 1 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.v1 / 64)) ∧
@@ -561,7 +562,8 @@ def ModeRegs (P : TP) (sp : Spl) (fr : SF → Int) (d : MachineData) : Prop :=
   else
     fr .mode = 0 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
-      d.regs.r15.toBitVec = -BitVec.ofNat 64 sp.wn
+      d.regs.r15.toBitVec = -BitVec.ofNat 64 sp.wn ∧
+      d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
 
 /-- A1's Map N (the nontrivial pass, `.Lnt_go` to `.Ln_done`): `r12` lab, `r14` count, the
 mode registers. -/
