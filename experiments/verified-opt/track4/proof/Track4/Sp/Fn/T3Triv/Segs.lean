@@ -13,7 +13,8 @@ is a `Prop`-valued `def` (no proofs); the proofs live in their own files and are
 * 0 `t3s_tp963` (= gcc 748), 2 `t3s_tp887` (= gcc 750), 22 `t3s_tp950` (= gcc 770, `PassIn`);
 * 26 / 31: traps in the slots of `jg 0x40bc72` / `jg 0x40bc33` (stamp overflows: gcc's own
   `memset` blocks 1180 / 1165 finish the pass, `TrOv1` / `TrOv2`);
-* 62 `.Ltp_s` / 70 `.Ltp_s2`: the scan's entry points (the scan's own agent renumbers these); 263 after the scan;
+* 51-126 the `di mod 16` dispatch; `131 + 8 c` (`c < 16`) scan copy `c`, 259 the loop end,
+  `406 + 5 c` copy `c`'s out-of-line new-cell block; 263 after the scan;
 * 275 `call t3s_sortints` (`call rel -2247`, no label: the body steps it and ends at the callee,
   `addrOf 276 + -2247`); 276 the return point;
 * 280 `.Ltp_sp`: the cell loop's set-up (**the half boundary**);
@@ -84,20 +85,17 @@ structure TS3 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   rcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 (tsc P st split k).2.1.size
   hk : k ≤ tdi P st split
 
-/-- **`.Ltp_s` (62)**: `k` edges done, an even number left (at least two), `rax = &e[vi + k]`. -/
-structure TSA (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
+/-- **Scan copy `c` (`131 + 8 c`)** of the x16 scan: `k` edges done, at least one left,
+`rax + 4 c = &e[vi + k]` (copy `c` reads `4 c(%rax)`), and the edges left fill the copies
+`c .. 15` of this round and whole rounds after it: `(di - k + c) % 16 = 0`. -/
+structure TSQ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (c k : Nat)
     (s : MachineData) : Prop where
   ts : TS3 t P st split V k s
-  rax : s.regs.rax.toBitVec = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))
-  even : (tdi P st split - k) % 2 = 0
+  rax : s.regs.rax.toBitVec + BitVec.ofNat 64 (4 * c) =
+    P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))
+  md : (tdi P st split - k + c) % 16 = 0
   lt : k < tdi P st split
-
-/-- **`.Ltp_s2` (70)**: `k` edges done, an odd number left, `rax + 4 = &e[vi + k]`. -/
-structure TSB (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
-    (s : MachineData) : Prop where
-  ts : TS3 t P st split V k s
-  rax : s.regs.rax.toBitVec + 4#64 = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))
-  odd : (tdi P st split - k) % 2 = 1
+  hc : c < 16
 
 /-- The facts about the pass input every segment of the pass takes. -/
 structure PF (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) : Prop where
@@ -321,8 +319,8 @@ def SegStamp2 : Prop :=
       ⟨s, tA 27⟩
 
 /-- The scan's set-up (32-56): from `T781` (gcc's 781 state, slot `0x40` = `ACTIVE`) either the
-degree-0 exit (`BotIn`, trap 398) or the scan's first half (62, even degree) or second half (70,
-odd degree: `rax = &e[vi] - 4`), no edge done. -/
+degree-0 exit (`BotIn`, trap 398) or, by `di mod 16`, scan copy `c` with `(di + c) % 16 = 0`
+(`rax = &e[vi] - 4 c`), no edge done. -/
 def SegScanHead : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (s : MachineData),
@@ -330,19 +328,17 @@ def SegScanHead : Prop :=
     Eventually (step1 tpProg.toExecutable) (fun m =>
       (m.pc = tA 398 ∧ tdi P st split = 0 ∧
         ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-      (m.pc = tA 62 ∧ ∃ V', TSA t P st split V' 0 m.data) ∨
-      (m.pc = tA 70 ∧ ∃ V', TSB t P st split V' 0 m.data))
+      (∃ c, m.pc = tA (131 + 8 * c) ∧ ∃ V', TSQ t P st split V' c 0 m.data))
       ⟨s, tA 32⟩
 
-/-- The scan loop, from either half to its end (263). -/
+/-- The scan loop, from any copy to its end (263). -/
 def SegScanLoop : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
-    (V : BV) (k : Nat) (s : MachineData) (i : Nat),
-    PF t P st split →
-    (i = 62 ∧ TSA t P st split V k s ∨ i = 70 ∧ TSB t P st split V k s) →
+    (V : BV) (c k : Nat) (s : MachineData),
+    PF t P st split → TSQ t P st split V c k s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
       m.pc = tA 263 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data)
-      ⟨s, tA i⟩
+      ⟨s, tA (131 + 8 * c)⟩
 
 /-- After the scan (263-275, 392-395): no touched cell (`PassEnd`, trap 395), one (to the cell
 loop's set-up 280), or more (`call t3s_sortints`, ending at the callee with `TK3`). -/

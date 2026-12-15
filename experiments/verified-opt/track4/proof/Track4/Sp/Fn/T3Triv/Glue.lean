@@ -135,24 +135,16 @@ theorem tail_run {V : BV} {s : MachineData} (hT : T781 t P st split V s)
   refine tg_bind (tp_run G (fun A m =>
       (m.pc = A 398 ∧ tdi P st split = 0 ∧
         ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-      (m.pc = A 62 ∧ ∃ V', TSA t P st split V' 0 m.data) ∨
-      (m.pc = A 70 ∧ ∃ V', TSB t P st split V' 0 m.data)) 32 s
+      (∃ c, m.pc = A (131 + 8 * c) ∧ ∃ V', TSQ t P st split V' c 0 m.data)) 32 s
     fun {_} => seg_scan_head t P st split V W s hPF hT hs40) ?_
-  rintro ⟨d, pc⟩ (⟨hpc, -, V', hB⟩ | ⟨hpc, V', hA⟩ | ⟨hpc, V', hB⟩)
+  rintro ⟨d, pc⟩ (⟨hpc, -, V', hB⟩ | ⟨c, hpc, V', hQ⟩)
   · obtain rfl : pc = _ := hpc
     exact G.j216 (R := fun d => ∃ V', BotIn t P (splitSingleton P.g P.level split
       (withScrX st W)) V' d) (.done _ ⟨rfl, V', hB⟩) fun _ h => .done _ (Or.inr (Or.inl ⟨rfl, h⟩))
   · obtain rfl : pc = _ := hpc
     refine tg_bind (tp_run G (fun A m => m.pc = A 263 ∧
-        ∃ V', TS3 t P st split V' (tdi P st split) m.data) 62 d
-      fun {_} => seg_scan_loop t P st split V' 0 d 62 hPF (Or.inl ⟨rfl, hA⟩)) ?_
-    rintro ⟨d', pc'⟩ ⟨hpc', V'', hS⟩
-    obtain rfl : pc' = _ := hpc'
-    exact scan_tail_run G W hPF hS
-  · obtain rfl : pc = _ := hpc
-    refine tg_bind (tp_run G (fun A m => m.pc = A 263 ∧
-        ∃ V', TS3 t P st split V' (tdi P st split) m.data) 70 d
-      fun {_} => seg_scan_loop t P st split V' 0 d 70 hPF (Or.inr ⟨rfl, hB⟩)) ?_
+        ∃ V', TS3 t P st split V' (tdi P st split) m.data) (131 + 8 * c) d
+      fun {_} => seg_scan_loop t P st split V' c 0 d hPF hQ) ?_
     rintro ⟨d', pc'⟩ ⟨hpc', V'', hS⟩
     obtain rfl : pc' = _ := hpc'
     exact scan_tail_run G W hPF hS
