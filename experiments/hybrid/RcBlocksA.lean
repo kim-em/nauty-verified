@@ -24,31 +24,40 @@ def saveMem (m : DataMem) (A ra : BitVec 64) (r : Reg64s) : DataMem :=
 variable [Kraken.WellFormedLayout rc]
 
 omit [Kraken.WellFormedLayout rc] in
+/-- The bits of `n < 2^64` from `k` up. -/
+theorem nat_and_low (n k : Nat) (hk : k ≤ 64) (hn : n < 2 ^ 64) :
+    n &&& ((2 ^ (64 - k) - 1) * 2 ^ k) = n / 2 ^ k * 2 ^ k := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_mul_two_pow, Nat.testBit_mul_two_pow, Nat.testBit_two_pow_sub_one,
+    Nat.testBit_div_two_pow]
+  by_cases h1 : k ≤ i
+  · by_cases h2 : i < 64
+    · simp [h1, show i - k < 64 - k by omega, Nat.sub_add_cancel h1]
+    · have : n.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hn (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [h1, show ¬ i - k < 64 - k by omega, Nat.sub_add_cancel h1, this]
+  · simp [h1]
+
+omit [Kraken.WellFormedLayout rc] in
 /-- `(n & -4) << 2`: the bytes of the 4-int blocks. -/
 theorem and_shl4 (n : Nat) (hn : n < 2 ^ 62) :
     (BitVec.ofNat 64 n &&& 18446744073709551612#64) <<< 2 = BitVec.ofNat 64 (16 * (n / 4)) := by
-  have h1 : ∀ x : BitVec 64, (x &&& 18446744073709551612#64) <<< 2 = (x - (x &&& 3#64)) <<< 2 := by
-    intro x; bv_decide
-  have h3 : (BitVec.ofNat 64 n &&& 3#64).toNat = n % 4 := by
-    rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
-      show 3 % 2 ^ 64 = 2 ^ 2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  rw [h1]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_sub, h3, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+    show 18446744073709551612 % 2 ^ 64 = (2 ^ (64 - 2) - 1) * 2 ^ 2 from rfl,
+    nat_and_low n 2 (by decide) (by omega), Nat.shiftLeft_eq]
   omega
 
 omit [Kraken.WellFormedLayout rc] in
 /-- `(m & -2) << 3`: the bytes of the 2-word blocks. -/
 theorem and_shl3 (n : Nat) (hn : n < 2 ^ 62) :
     (BitVec.ofNat 64 n &&& 18446744073709551614#64) <<< 3 = BitVec.ofNat 64 (16 * (n / 2)) := by
-  have h1 : ∀ x : BitVec 64, (x &&& 18446744073709551614#64) <<< 3 = (x - (x &&& 1#64)) <<< 3 := by
-    intro x; bv_decide
-  have h3 : (BitVec.ofNat 64 n &&& 1#64).toNat = n % 2 := by
-    rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
-      show 1 % 2 ^ 64 = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  rw [h1]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_sub, h3, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+    show 18446744073709551614 % 2 ^ 64 = (2 ^ (64 - 1) - 1) * 2 ^ 1 from rfl,
+    nat_and_low n 1 (by decide) (by omega), Nat.shiftLeft_eq]
   omega
 
 omit [Kraken.WellFormedLayout rc] in
