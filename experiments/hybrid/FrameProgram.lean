@@ -28,6 +28,8 @@ def frameCalls : ExternalCalls where
                             Footprint.Sem PermsetCore.spec
                           else if name = puName ∧ sg = puSignature then
                             Footprint.Sem PutCore.spec
+                          else if name = caName ∧ sg = caSignature then
+                            Footprint.Sem CheapautomLeaf.spec
                           else extSem name sg
     properties := by
       intro name sg
@@ -63,7 +65,11 @@ def frameCalls : ExternalCalls where
                     · rename_i eq
                       rw [eq.2]
                       exact Footprint.properties PutCore.spec
-                    · exact extSem_properties _ _ }
+                    · split
+                      · rename_i eq
+                        rw [eq.2]
+                        exact Footprint.properties CheapautomLeaf.spec
+                      · exact extSem_properties _ _ }
 
 theorem frameCalls_eq (oracle : MachineState → UInt64) : frameCalls = hybridCalls oracle := by
   apply congrArg (fun provider => ExternalCalls.mk provider xi.inlineAssembly)

@@ -6,6 +6,7 @@ import NautyVerified.Proofs.IsautomCore.Spec
 import NautyVerified.Proofs.RefineCore.Spec
 import NautyVerified.Proofs.PermsetCore.Spec
 import NautyVerified.Proofs.PutCore.Spec
+import NautyVerified.Proofs.CheapautomLeaf.Spec
 
 namespace NautyVerified.Hybrid
 
@@ -34,6 +35,8 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
                             Footprint.Sem PermsetCore.spec
                           else if name = puName ∧ sg = puSignature then
                             Footprint.Sem PutCore.spec
+                          else if name = caName ∧ sg = caSignature then
+                            Footprint.Sem CheapautomLeaf.spec
                           else Statement.extSem name sg
     properties := by
       intro name sg
@@ -69,7 +72,11 @@ def hybridCalls (oracle : MachineState → UInt64) : ExternalCalls where
                     · rename_i eq
                       rw [eq.2]
                       exact Footprint.properties PutCore.spec
-                    · exact Statement.extSem_properties _ _ }
+                    · split
+                      · rename_i eq
+                        rw [eq.2]
+                        exact Footprint.properties CheapautomLeaf.spec
+                      · exact Statement.extSem_properties _ _ }
 
 abbrev targetEnv := Genv.globalenv externalTarget
 
@@ -117,6 +124,7 @@ theorem external_call_returns (oracle : MachineState → UInt64) {caller index}
         else if leafName = rcName ∧ leafSignature = rcSignature then Footprint.Sem RefineCore.spec
         else if leafName = psName ∧ leafSignature = psSignature then Footprint.Sem PermsetCore.spec
         else if leafName = puName ∧ leafSignature = puSignature then Footprint.Sem PutCore.spec
+        else if leafName = caName ∧ leafSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
         else Statement.extSem leafName leafSignature) _ _ _ _ _ _
       simpa using leaf
   exact ⟨final, .star_step _ _ _ _ _ _ (checked_call_steps _ checked rs m pc (hybridCalls oracle))

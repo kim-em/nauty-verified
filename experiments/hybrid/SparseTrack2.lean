@@ -3,6 +3,8 @@ import BsBridge
 import SparsePuBridge
 import SparsePrograms
 import SparsePuPrograms
+import SparseIgBridge
+import SparseCaBridge
 
 /-!
 # Track 2, sparse: the end-to-end theorem for the linked sparse hybrid ELF
@@ -17,6 +19,10 @@ decodes `bestcell_sg_core` (`asm/bestcell_sg_core.S`) and checks `linkedBsLayout
 `SparsePuPrograms.lean` decodes `nv_put_core` (`asm/nv_put_core.S`) from the same ELF, proves
 those are exactly the instructions `puProgram` decoded from the dense ELF
 (`sparsePuProgram_eq`), and checks `sparsePuLayout`, their addresses in the sparse ELF.
+`IgPrograms.lean` decodes `isautom_sg_core` (`asm/isautom_sg_core.S`) and checks
+`linkedIgLayout`. `SparseCaPrograms.lean` decodes `cheapautom_sg` (`asm/cheapautom.S` with its
+symbol renamed), proves it is `caBody` behind the label `cheapautom_sg` (`sparseCaProgram_eq`,
+the same instructions as the dense `caProgram`) and checks `sparseCaLayout`.
 
 The theorem has no hypotheses. That the linked bytes of `asm/refine_sg.S` realize
 `RefineSg.spec` is `sg_realizes` (SgBridge, from the Kraken proof `SgRealize.sg_realize`
@@ -40,6 +46,8 @@ local instance : Kraken.WellFormedLayout KrakenPilot.leaf := sparseLeafLayout
 local instance : Kraken.WellFormedLayout sgProgram := linkedSgLayout
 local instance : Kraken.WellFormedLayout bsProgram := linkedBsLayout
 local instance : Kraken.WellFormedLayout puProgram := sparsePuLayout
+local instance : Kraken.WellFormedLayout igProgram := linkedIgLayout
+local instance : Kraken.WellFormedLayout sparseCaProgram := sparseCaLayout
 
 local instance sparseSentinelFree : SentinelFree where
   outside := by
@@ -113,11 +121,13 @@ theorem leaf_bridge (p : Abi.Placement) {rs m tr rs' m'}
     else if leafName = sgName ∧ leafSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
     else if leafName = bcsgName ∧ leafSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else if leafName = puName ∧ leafSignature = puSignature then Footprint.Sem PutCore.spec
+    else if leafName = igName ∧ leafSignature = igSignature then Footprint.Sem Sparse.IsautomSgCore.spec
+    else if leafName = caSgName ∧ leafSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 
 /-- The complete track-2 sparse statement: compilation, whole-program output, and the
-    native realization of every call to the four replaced routines. -/
+    native realization of every call to the six replaced routines. -/
 theorem sparsenauty_track2 :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Sparse.Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
@@ -144,12 +154,24 @@ theorem sparsenauty_track2 :
       rs .PC = Genv.symbol_address targetEnv Source.sparse.id.nv_put_core Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.puExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ Eventually (step1 Abi.puExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
+        tr = E0 ∧ Eventually (step1 Abi.puExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.sparse.id.isautom_sg_core Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.igExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.igExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.sparse.id.cheapautom_sg Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.sparseCaExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.sparseCaExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     sparsenauty_track2_correct G hn hmax hk hins runs input,
    fun p _ _ _ _ _ pc step s entry call => leaf_bridge p pc step s entry call,
    fun p _ _ _ _ _ pc step s entry call => sg_bridge sg_realizes p pc step s entry call,
    fun p _ _ _ _ _ pc step s entry call => Abi.bs_bridge p pc step s entry call,
-   fun p _ _ _ _ _ pc step s entry call => pu_bridge p pc step s entry call⟩
+   fun p _ _ _ _ _ pc step s entry call => pu_bridge p pc step s entry call,
+   fun p _ _ _ _ _ pc step s entry call => ig_bridge p pc step s entry call,
+   fun p _ _ _ _ _ pc step s entry call => ca_bridge p pc step s entry call⟩
 
 end NautyVerified.Hybrid.Sparse
