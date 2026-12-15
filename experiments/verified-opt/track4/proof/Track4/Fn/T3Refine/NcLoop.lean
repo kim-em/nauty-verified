@@ -1,7 +1,8 @@
 import Track4.Fn.T3Refine.NcLoopSplit
 import Track4.Fn.T3Refine.NcCount
 import Track4.Fn.T3Refine.NcCountHead
-import Track4.Fn.T3Refine.RselLoop
+import Track4.Fn.T3Refine.NcCountD
+import Track4.Fn.T3Refine.B2Run
 
 /-!
 # The nontrivial cell loop `.Ln_cell` to `.Ln_done` (K8)
@@ -31,7 +32,7 @@ open Track4.Dense (denseProg)
 /-! Since iteration 12 the count loop of a one-word splitter (`ncMode sp = 2`) runs in `t3_rsel`,
 so the cell loop is stated over the dense image: `t3Prog` placed as chunk054 (`L54`), `t3_rsel`
 as chunk072 (`L72`). -/
-attribute [local instance] L54 L72
+attribute [local instance] L54 L72 L78
 
 set_option linter.deprecated false
 
@@ -45,10 +46,20 @@ def ncNext (P : TP) (s1 : St) (b : Bool) (cell1 cell2 : Nat) (nx : Int) : St × 
     ({ s1 with count := r.1 }, r.2)
   else ({ s1 with count := upd (upd s1.count cell1 nx) (cell1 + 1) cell2 }, cell1)
 
-set_option maxRecDepth 100000 in
+theorem ev_at {Q : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc : st.pc = pc)
+    (h : Eventually (step1 denseProg.toExecutable) Q ⟨st.data, pc⟩) :
+    Eventually (step1 denseProg.toExecutable) Q st := by
+  cases st; subst hpc; exact h
+
+/-- At `t3_rb2`'s `.Lb2_go` (iteration 13, DN-B2): `bmax = bmin + 1`, and `NcFillPre`. -/
+def NcB2Pre (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat) (st : MachineState) : Prop :=
+  st.pc = bA 5 ∧ r.2.2.2 = r.2.2.1 + 1 ∧ NcFillPre t P sp s fr cell1 cell2 next r st.data
+
 /-- **`.Ln_split` to after the `bmin == bmax` branch** (the former `SegNcCount`, over the dense
-image): `t7_split`; modes 0 and 1: `t7_loop`; mode 2: `.Ln_s2` to `t3_rsel`'s `rs_loop` and back
-to `.Ln_counted` (`t7_end`); then `nc_tail`. -/
+image): `seg_ncCountL` (`.Ln_split` to `NcLEnd`, the count loops in `t3_rcnt` / `t3_rsel`), then
+`nc_countTail`; if `bmin ≠ bmax`, `.Ln_fill`'s `jmp t3_rb2` and `t3_rb2`'s dispatch (`b2_disp`):
+`bmax = bmin + 1` stays in `t3_rb2` (`NcB2Pre`), else back to `.Ln_zero` (`nc_zeroTally`). -/
 theorem seg_ncCountD (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat)
     (hF : Fx P) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hS : SpOk P sp)
@@ -58,36 +69,36 @@ theorem seg_ncCountD (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF →
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 next)
     (hr : members P.par s.ws sp s.lab cell1 (cell2 + 1 - cell1) cell1 s.count s.bucket 0 0 = some r) :
-    Eventually (step1 denseProg.toExecutable) (NcCountPost t P sp s fr cell1 cell2 next r)
+    Eventually (step1 denseProg.toExecutable) (fun st => NcCountPost t P sp s fr cell1 cell2 next r st ∨
+      NcB2Pre t P sp s fr cell1 cell2 next r st)
       ⟨d, tA kNSplit⟩ := by
-  have hnl : P.n < 1073741824 := hF.nlt
-  refine eventually_trans _ _ _ _ (lift54 (t7_split t P sp s fr d cell1 next ha hN (by omega) hnx h8 h10)) ?_
-  rintro ⟨d1, pc1⟩ ⟨hpc, ha1, hdi, e10, e11, e8, e9, e12, e13, e14, e15, ebx, ebp⟩
-  simp only at hpc ha1 hdi e10 e11 e8 e9 e12 e13 e14 e15 ebx ebp
-  have hN1 : MapN P sp s.ws (ncFr fr cell1 next) d1 :=
-    (hN.ncCongr e12 e14 ebx e13 e15 ebp).ncFr (by simp [ncFr, setF])
-  have hCI0 : NcCI P s.ws sp s.lab s.bucket cell1 cell2 r cell1 s.count 2147483647 (-1) :=
-    ⟨hcI, Or.inl ⟨rfl, rfl, rfl, hr⟩⟩
-  have hend : ∀ st, NcLEnd t P sp s (ncFr fr cell1 next) cell1 cell2 r st →
-      Eventually (step1 denseProg.toExecutable) (NcCountPost t P sp s fr cell1 cell2 next r) st :=
-    fun st h => lift54 (nc_countTail t P sp s fr cell1 cell2 next r hF hbI h12 h2 st h)
-  rcases hpc with ⟨hm2, hpc⟩ | ⟨hm2, hpc⟩
-  · obtain rfl : pc1 = tA (ncHead sp) := hpc
-    have hdi' : sp.pair = true → d1.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M) := fun hp => hdi (by
-      unfold ncMode at hm2 ⊢; rw [if_pos hp] at hm2 ⊢; split <;> simp_all)
-    exact eventually_trans _ _ _ _ (lift54 (t7_loop t P sp s (ncFr fr cell1 next) cell1 cell2 r hF hS hlab h2
-      h12 hm2 (cell2 + 1 - cell1) cell1 s.count 2147483647 (-1) d1 rfl (by omega) hCI0 ha1 hN1
-      (by rw [e8]; exact h8) (by rw [e9]; exact h9) hdi' e10 e11)) hend
-  · have hpc' : pc1 = sA 12 := by rw [hpc]; exact jmp_rsl
-    subst hpc'
-    refine eventually_trans _ _ _ _ (lift72 (rs_loop t P sp s (ncFr fr cell1 next) cell1 cell2 r hF hS hlab
-      h2 h12 hm2 s.count _ _ d1 hCI0 ⟨rfl, rfl⟩ ha1 hN1 (by rw [e8]; exact h8) (by rw [e9]; exact h9))) ?_
-    rintro ⟨d2, pc2⟩ ⟨hpc2, cnt, bminI, bmaxI, hCI', ha2, hN2, h92, h102, h112⟩
-    have hpc2' : pc2 = tA kNCounted := by
-      rcases hpc2 with h | h <;> (simp only at h; rw [h]) <;> first | exact jmp_cnt1 | exact jmp_cnt2
-    subst hpc2'
-    exact eventually_trans _ _ _ _ (lift54 (t7_end t P sp s (ncFr fr cell1 next) cell1 cell2 r cnt bminI bmaxI
-      d2 h12 hCI' ha2 hN2 h92 h102 h112)) hend
+  refine eventually_trans _ _ _ _ (seg_ncCountL t P sp s fr d cell1 cell2 next r hF ha hN hS hlab hcI hnx
+    h12 h2 h8 h9 h10 hr) fun st h => ?_
+  refine eventually_trans _ _ _ _ (lift54 (nc_countTail t P sp s fr cell1 cell2 next r hF hbI h12 h2 st h)) ?_
+  rintro ⟨d3, pc3⟩ (hp | ⟨hpc3, hpre⟩)
+  · exact .done _ (Or.inl hp)
+  simp only at hpc3 hpre
+  subst hpc3
+  have hpre' := hpre
+  obtain ⟨ha3, hN3, h83, h93, h103, h113, hdi3, hcnt, hbI', hbe, hH⟩ := hpre'
+  have hb2 := hH.hi
+  have hb1 := hH.le
+  have hnl := hF.nlt
+  refine eventually_trans _ _ _ _ (lift54 (nc_fillJ d3)) ?_
+  rintro ⟨d4, pc4⟩ ⟨hpc4, hd4⟩
+  simp only at hpc4 hd4
+  subst d4
+  refine ev_at (pc := bA 0) (by rw [hpc4]; exact jmp_rb2) ?_
+  refine eventually_trans _ _ _ _ (lift78 (b2_disp d3 r.2.2.1 r.2.2.2 (by omega) (by omega) h103 h113)) ?_
+  rintro ⟨d5, pc5⟩ (⟨hne, hpc5, hax5, hk5, h85, hm5⟩ | ⟨heq, hpc5, hk5, hm5, hro5, hdf5⟩)
+  · simp only at hne hpc5 hax5 hk5 h85 hm5
+    refine ev_at (pc := tA kNZero) (by rw [hpc5]; exact jmp_b2zero) ?_
+    exact eventually_weaken _ _ _ _ (fun _ h => Or.inl h)
+      (lift54 (nc_zeroTally t P sp s fr cell1 cell2 next r hF h12 h2 d3 d5 hpre hax5 hk5 h85 hm5))
+  · simp only at heq hpc5 hk5 hm5 hro5 hdf5
+    refine .done _ (Or.inr ⟨hpc5, heq, ha3.ncCongr (UInt64.toBitVec_inj.mp (by have := hk5 .rsp (by simp); simpa [Reg64s.get64] using this)) hdf5 hro5 hm5,
+      RegK.mapN hk5 (by simp) hN3, hk5.v .r8 (by simp) h83, hk5.v .r9 (by simp) h93,
+      hk5.v .r10 (by simp) h103, hk5.v .r11 (by simp) h113, hk5.v .rdi (by simp) hdi3, hcnt, hbI', hbe, hH⟩)
 
 /-- **One nonsingleton cell** (CT3), `.Ln_split` (324) to `.Ln_cell` (307). -/
 theorem nc_cellE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
@@ -106,7 +117,27 @@ theorem nc_cellE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
   rename_i C B bmin bmax hmem
   refine eventually_trans _ _ _ _ (seg_ncCountD t P sp s fr d cell1 cell2 nx (C, B, bmin, bmax) hF ha
     hN hsp hI.lab hI.scr.count hI.scr.bucket hnx hc12 hc2 h8 h9 h10 hmem) ?_
-  rintro ⟨d1, pc1⟩ ⟨ha1, hN1, h81, h91, h101, h111, hdi1, hC, hB, hbb, hbn, hpc⟩
+  rintro ⟨d1, pc1⟩ (⟨ha1, hN1, h81, h91, h101, h111, hdi1, hC, hB, hbb, hbn, hpc⟩ |
+    ⟨hpc1, hbe1, ha1, hN1, h81, h91, h101, h111, hdi1, hC, hB, hne, hH⟩)
+  rotate_left
+  · -- DN-B2: `bmax = bmin + 1`, in `t3_rb2`
+    simp only at hpc1 hbe1 ha1 hN1 h81 h91 h101 h111 hdi1 hC hB hne hH
+    subst hpc1
+    rw [if_neg hne] at hcell
+    have e : s1 = sS P s C B bmin bmax cell1 cell2 ∧ b = true := by
+      simp only [Option.some.injEq, Prod.mk.injEq] at hcell
+      exact ⟨by rw [← hcell.1]; rfl, hcell.2.symm⟩
+    obtain ⟨rfl, rfl⟩ := e
+    subst hbe1
+    have hM := members_ok P.par s.ws sp s.lab s.count s.bucket cell1 cell2 hc12 _ hmem
+    have hBe : B = ncTB C s.bucket cell1 bmin (bmin + 1) (cell2 + 1 - cell1) := by
+      funext j; rw [hH.bk j]; rfl
+    refine eventually_trans _ _ _ _ (lift78 (b2_run t P s fr d1 cell1 cell2 nx C B bmin hF ha1 hl hI hc12 hc2
+      hnx hM hH.hi hBe hnc h81 h91 h101 h111 hdi1 hN1.r12 hN1.r14)) ?_
+    rintro st ⟨hpc, fr3, hm5, k5, hro5, hdf5, hsi5, hfix3, hK3, hcl3, hlc3, hhint3, hmp3⟩
+    refine ev_at (pc := tA 501) (by rw [hpc]; exact jmp_b2placed) ?_
+    exact lift54 (b2_tail t P sp s fr d1 cell1 cell2 nx C B bmin (bmin + 1) _ _ fr3 st.data hF ha1 hN1 hI hc12
+      hc2 hnx hM hC hB (by omega) hH.hi h91 hm5 k5 hro5 hdf5 hsi5 hfix3 hK3 hcl3 hlc3 hhint3 hmp3)
   rcases hpc with ⟨hpc, he⟩ | ⟨hpc, hne⟩
   · obtain rfl : pc1 = tA kNMash := hpc
     simp only at he
@@ -130,11 +161,6 @@ theorem ofInt_toNat64 {x : Int} (h : 0 ≤ x) : BitVec.ofInt 64 x = BitVec.ofNat
   have e := BitVec.ofInt_natCast 64 x.toNat
   rw [Int.toNat_of_nonneg h] at e
   exact e
-
-theorem ev_at {Q : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc : st.pc = pc)
-    (h : Eventually (step1 denseProg.toExecutable) Q ⟨st.data, pc⟩) :
-    Eventually (step1 denseProg.toExecutable) Q st := by
-  cases st; subst hpc; exact h
 
 /-- **`.Ln_cell` to `.Ln_done`** (CT3, `ntCellsE`): the corrected `SegNCellE` (`cell1 < 2^31`,
 `NcInv` instead of `HInv`; see the module doc). -/

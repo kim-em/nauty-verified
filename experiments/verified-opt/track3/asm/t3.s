@@ -461,6 +461,7 @@ t3_refine:
 	jb	.Ln_welem
 	ja	.Ln_s2			/* DM-S1: mode 2, one word */
 	movq	S_STRIDE(%rsp), %rdi	/* pair mode: rdi = stride */
+	jmp	.Lrc_p			/* DN-EQ */
 .Ln_pelem:				/* pair mode */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rdi, %rdx
@@ -483,6 +484,7 @@ t3_refine:
 .Ln_s2:
 	jmp	.Lrs_loop		/* DM-S1 (a jmp: no jcc leaves t3_refine) */
 .Ln_welem:				/* window mode; rbp = stride */
+	jmp	.Lrc_w			/* DN-EQ */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
 	xorl	%eax, %eax
@@ -556,6 +558,8 @@ t3_refine:
 	movq	%r8, %r11		/* prev = cell1 */
 	jmp	.Ln_subdone
 .Ln_fill:
+	jmp	t3_rb2			/* DN-B2 */
+.Ln_fill1:
 	movq	%r10, %rax
 .Ln_zero:				/* bucket[bmin..bmax] = 0 */
 	movl	$0, (%rdi,%rax,4)
@@ -1940,6 +1944,553 @@ t3_rout:
 .Lro_parted:
 	jmp	.Lt_parted
 	.size t3_rout, .-t3_rout
+
+	.globl t3_pad11
+	.type t3_pad11,@function
+t3_pad11:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad11, .-t3_pad11
+
+/* t3_rcnt (DN-EQ): the pair (S_MODE 1) and window (S_MODE 0) count loops of .Ln_split, out of
+   line, equality-first: the first count sets bmin = bmax; later counts are compared with it and
+   switch to the cmov loop at the first difference. Same count[], bmin, bmax as the old loops. */
+	.globl t3_rcnt
+	.type t3_rcnt,@function
+t3_rcnt:
+.Lrc_p:				/* first element: bmin = bmax = its count */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rdi, %rdx
+	xorl	%eax, %eax
+	xorl	%ecx, %ecx
+	testq	%r13, (%rbx,%rdx)
+	setne	%al
+	testq	%rbp, (%r15,%rdx)
+	setne	%cl
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10
+	movq	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrc_pd
+.Lrc_peq:				/* every count so far = bmin = bmax */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rdi, %rdx
+	xorl	%eax, %eax
+	xorl	%ecx, %ecx
+	testq	%r13, (%rbx,%rdx)
+	setne	%al
+	testq	%rbp, (%r15,%rdx)
+	setne	%cl
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrc_pmm1
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_peq
+.Lrc_pd:
+	jmp	.Ln_counted
+.Lrc_pmm:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rdi, %rdx
+	xorl	%eax, %eax
+	xorl	%ecx, %ecx
+	testq	%r13, (%rbx,%rdx)
+	setne	%al
+	testq	%rbp, (%r15,%rdx)
+	setne	%cl
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrc_pmm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_pmm
+	jmp	.Ln_counted
+	/* DN-WS: wn = 2, 3, 4 (r15 = -wn): straight-line bodies, rows at rbx + rdx - 8 wn .. */
+.Lrc_w:
+	cmpq	$-4, %r15
+	jl	.Lrc_wg
+	cmpq	$-3, %r15
+	jl	.Lrc_k4
+	je	.Lrc_k3
+	jmp	.Lrc_k2
+.Lrc_k2:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-16(%rbx,%rdx), %rax
+	andq	-16(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rbx,%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10
+	movq	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrc_k2d
+.Lrc_k2eq:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-16(%rbx,%rdx), %rax
+	andq	-16(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rbx,%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrc_k2mm1
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k2eq
+.Lrc_k2d:
+	jmp	.Ln_counted
+.Lrc_k2mm:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-16(%rbx,%rdx), %rax
+	andq	-16(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rbx,%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrc_k2mm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k2mm
+	jmp	.Ln_counted
+.Lrc_k3:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-24(%rbx,%rdx), %rax
+	andq	-24(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-16(%rbx,%rdx), %rcx
+	andq	-16(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-8(%rbx,%rdx), %rsi
+	andq	-8(%r13), %rsi
+	popcntq	%rsi, %rsi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10
+	movq	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrc_k3d
+.Lrc_k3eq:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-24(%rbx,%rdx), %rax
+	andq	-24(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-16(%rbx,%rdx), %rcx
+	andq	-16(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-8(%rbx,%rdx), %rsi
+	andq	-8(%r13), %rsi
+	popcntq	%rsi, %rsi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrc_k3mm1
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k3eq
+.Lrc_k3d:
+	jmp	.Ln_counted
+.Lrc_k3mm:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-24(%rbx,%rdx), %rax
+	andq	-24(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-16(%rbx,%rdx), %rcx
+	andq	-16(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-8(%rbx,%rdx), %rsi
+	andq	-8(%r13), %rsi
+	popcntq	%rsi, %rsi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrc_k3mm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k3mm
+	jmp	.Ln_counted
+.Lrc_k4:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-32(%rbx,%rdx), %rax
+	andq	-32(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-24(%rbx,%rdx), %rcx
+	andq	-24(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-16(%rbx,%rdx), %rsi
+	andq	-16(%r13), %rsi
+	popcntq	%rsi, %rsi
+	movq	-8(%rbx,%rdx), %rdi
+	andq	-8(%r13), %rdi
+	popcntq	%rdi, %rdi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10
+	movq	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrc_k4d
+.Lrc_k4eq:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-32(%rbx,%rdx), %rax
+	andq	-32(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-24(%rbx,%rdx), %rcx
+	andq	-24(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-16(%rbx,%rdx), %rsi
+	andq	-16(%r13), %rsi
+	popcntq	%rsi, %rsi
+	movq	-8(%rbx,%rdx), %rdi
+	andq	-8(%r13), %rdi
+	popcntq	%rdi, %rdi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrc_k4mm1
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k4eq
+.Lrc_k4d:
+	jmp	.Ln_counted
+.Lrc_k4mm:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	-32(%rbx,%rdx), %rax
+	andq	-32(%r13), %rax
+	popcntq	%rax, %rax
+	movq	-24(%rbx,%rdx), %rcx
+	andq	-24(%r13), %rcx
+	popcntq	%rcx, %rcx
+	movq	-16(%rbx,%rdx), %rsi
+	andq	-16(%r13), %rsi
+	popcntq	%rsi, %rsi
+	movq	-8(%rbx,%rdx), %rdi
+	andq	-8(%r13), %rdi
+	popcntq	%rdi, %rdi
+	addq	%rcx, %rax
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrc_k4mm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_k4mm
+	jmp	.Ln_counted
+.Lrc_wg:				/* first element: bmin = bmax = its count */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	xorl	%eax, %eax
+	addq	%rbx, %rdx
+	movq	%r15, %rcx
+	testb	$1, %cl
+	je	.Lrc_w2a			/* wn even */
+	movq	(%r13,%rcx,8), %rax
+	andq	(%rdx,%rcx,8), %rax
+	popcntq	%rax, %rax
+	incq	%rcx
+	je	.Lrc_wdonea
+.Lrc_w2a:
+	testb	$2, %cl
+	je	.Lrc_worda		/* -rcx = 0 mod 4 */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$2, %rcx
+	je	.Lrc_wdonea
+.Lrc_worda:				/* four words per pass */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movq	16(%r13,%rcx,8), %rsi
+	andq	16(%rdx,%rcx,8), %rsi
+	movq	24(%r13,%rcx,8), %rdi
+	andq	24(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$4, %rcx
+	jne	.Lrc_worda
+.Lrc_wdonea:
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10
+	movq	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrc_wd
+.Lrc_weq:				/* every count so far = bmin = bmax */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	xorl	%eax, %eax
+	addq	%rbx, %rdx
+	movq	%r15, %rcx
+	testb	$1, %cl
+	je	.Lrc_w2b			/* wn even */
+	movq	(%r13,%rcx,8), %rax
+	andq	(%rdx,%rcx,8), %rax
+	popcntq	%rax, %rax
+	incq	%rcx
+	je	.Lrc_wdoneb
+.Lrc_w2b:
+	testb	$2, %cl
+	je	.Lrc_wordb		/* -rcx = 0 mod 4 */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$2, %rcx
+	je	.Lrc_wdoneb
+.Lrc_wordb:				/* four words per pass */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movq	16(%r13,%rcx,8), %rsi
+	andq	16(%rdx,%rcx,8), %rsi
+	movq	24(%r13,%rcx,8), %rdi
+	andq	24(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$4, %rcx
+	jne	.Lrc_wordb
+.Lrc_wdoneb:
+	movl	%eax, (%r14,%r8,4)
+	cmpq	%rax, %r10
+	jne	.Lrc_wmm1
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_weq
+.Lrc_wd:
+	jmp	.Ln_counted
+.Lrc_wmm:
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	xorl	%eax, %eax
+	addq	%rbx, %rdx
+	movq	%r15, %rcx
+	testb	$1, %cl
+	je	.Lrc_w2c			/* wn even */
+	movq	(%r13,%rcx,8), %rax
+	andq	(%rdx,%rcx,8), %rax
+	popcntq	%rax, %rax
+	incq	%rcx
+	je	.Lrc_wdonec
+.Lrc_w2c:
+	testb	$2, %cl
+	je	.Lrc_wordc		/* -rcx = 0 mod 4 */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$2, %rcx
+	je	.Lrc_wdonec
+.Lrc_wordc:				/* four words per pass */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movq	16(%r13,%rcx,8), %rsi
+	andq	16(%rdx,%rcx,8), %rsi
+	movq	24(%r13,%rcx,8), %rdi
+	andq	24(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$4, %rcx
+	jne	.Lrc_wordc
+.Lrc_wdonec:
+	movl	%eax, (%r14,%r8,4)
+.Lrc_wmm1:
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrc_wmm
+	jmp	.Ln_counted
+	.size t3_rcnt, .-t3_rcnt
+
+	.globl t3_pad12
+	.type t3_pad12,@function
+t3_pad12:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad12, .-t3_pad12
+
+/* t3_rb2 (DN-B2): from .Ln_fill (r8 cell1, r9 cell2, r10 bmin < r11 bmax, rdi bucket, count[cell1..cell2]
+   in [bmin, bmax]). If bmax != bmin + 1: back to the old zero/tally loops. Else every count is bmin
+   or bmax: bucket[bmax] = nb = sum(count) - bmin * size, bucket[bmin] = size - nb (what the zero
+   and tally loops leave); then a copy of the group loop; then the place loop with the two
+   positions pa = bucket[bmin], pb = bucket[bmax] in registers (the C's workperm stores in the same
+   order of values, and bucket[bmin] = pa, bucket[bmax] = pb at the end); then .Ln_placed with rsi = workperm. */
+	.globl t3_rb2
+	.type t3_rb2,@function
+t3_rb2:
+	leaq	1(%r10), %rax
+	cmpq	%rax, %r11
+	je	.Lb2_go
+	movq	%r10, %rax
+	jmp	.Ln_zero
+.Lb2_go:
+	xorl	%eax, %eax		/* sum */
+	movq	%r8, %rcx
+.Lb2_sum:
+	movslq	(%r14,%rcx,4), %rdx
+	addq	%rdx, %rax
+	incq	%rcx
+	cmpq	%r9, %rcx
+	jle	.Lb2_sum
+	movq	%r9, %rcx
+	subq	%r8, %rcx
+	incq	%rcx			/* size */
+	movq	%rcx, %rdx
+	imulq	%r10, %rdx
+	subq	%rdx, %rax		/* nb */
+	movl	%eax, (%rdi,%r11,4)	/* bucket[bmax] = nb */
+	subq	%rax, %rcx
+	movl	%ecx, (%rdi,%r10,4)	/* bucket[bmin] = size - nb */
+.Lb2_groups:
+	movq	$-1, S_MAXCELL(%rsp)	/* maxcell = -1 */
+.Lb2_grp:				/* loop head: i, c1 */
+	cmpq	%r11, %r10
+	jg	.Lb2_grouped
+	movl	(%rdi,%r10,4), %eax	/* bucket[i] */
+	testl	%eax, %eax
+	je	.Lb2_gnext
+	movl	%r8d, (%rdi,%r10,4)	/* c2 = c1 + bucket[i]; bucket[i] = c1 */
+	leaq	(%r10,%r8), %rcx
+	movq	S_LC(%rsp), %rdx
+	xorq	$MASHX, %rdx
+	addq	%rcx, %rdx
+	andl	$32767, %edx
+	movq	%rdx, S_LC(%rsp)	/* longcode = MASH(longcode, i + c1) */
+	cmpq	S_MAXCELL(%rsp), %rax
+	jle	.Lb2_g1
+	movq	%rax, S_MAXCELL(%rsp)	/* maxcell = c2 - c1 */
+	movq	%r8, S_MAXPOS(%rsp)	/* maxpos = c1 */
+.Lb2_g1:
+	cmpq	S_CELL1(%rsp), %r8
+	je	.Lb2_g2
+	movq	A_ACT(%rsp), %rsi
+	movq	%r8, %rdx
+	shrq	$6, %rdx
+	leaq	(%rsi,%rdx,8), %rsi
+	movq	%r8, %rcx
+	movabsq	$MIN, %rdx
+	shrq	%cl, %rdx
+	orq	%rdx, (%rsi)		/* ADDELEMENT(active, c1) */
+	cmpq	$1, %rax
+	jne	.Lb2_g3
+	movq	%r8, S_HINT(%rsp)	/* if (c2 - c1 == 1) hint = c1 */
+.Lb2_g3:
+	movq	S_PNC(%rsp), %rsi
+	incl	(%rsi)			/* ++*numcells */
+.Lb2_g2:
+	leaq	(%r8,%rax), %rdx	/* c2 */
+	cmpq	%r9, %rdx
+	jg	.Lb2_g4
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %ecx
+	movl	%ecx, -4(%rsi,%rdx,4)	/* if (c2 <= cell2) ptn[c2-1] = level */
+.Lb2_g4:
+	movq	%rdx, %r8		/* c1 = c2 */
+.Lb2_gnext:
+	incq	%r10
+	jmp	.Lb2_grp
+.Lb2_grouped:			/* r11 bmax, bmin = bmax - 1, rdi bucket */
+	movq	S_CELL1(%rsp), %r10	/* i */
+	movq	S_WP(%rsp), %rsi
+	leaq	-1(%r11), %r8		/* bmin */
+	movslq	4(%rdi,%r8,4), %r11	/* pb = bucket[bmax] */
+	movslq	(%rdi,%r8,4), %rdi	/* pa = bucket[bmin] */
+.Lb2_place:
+	movslq	(%r14,%r10,4), %rax
+	subq	%r8, %rax		/* 0: bmin, 1: bmax */
+	movq	%rdi, %rcx
+	cmovne	%r11, %rcx
+	movl	(%r12,%r10,4), %edx
+	movl	%edx, (%rsi,%rcx,4)	/* workperm[bucket[count[i]]++] = lab[i] */
+	addq	%rax, %r11
+	incq	%rdi
+	subq	%rax, %rdi
+	incq	%r10
+	cmpq	%r9, %r10
+	jle	.Lb2_place
+	movq	S_BUCKET(%rsp), %rax
+	movl	%edi, (%rax,%r8,4)	/* bucket[bmin] = pa */
+	movl	%r11d, 4(%rax,%r8,4)	/* bucket[bmax] = pb */
+	jmp	.Ln_placed
+	.size t3_rb2, .-t3_rb2
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */

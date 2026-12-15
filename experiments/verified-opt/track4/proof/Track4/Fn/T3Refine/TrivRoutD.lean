@@ -67,7 +67,7 @@ theorem tv_a54 (k : Nat) :
   show (letI := tvL54; t3Prog.toExecutable).addrOf k = _; rw [tv_exe54]
 
 /-- `@tA tvL54 k` is `dA3 k`. -/
-theorem tv_a54d (k : Nat) (hk : k ≤ 593) : (@tA tvL54 k) = dA3 k := by
+theorem tv_a54d (k : Nat) (hk : k ≤ 596) : (@tA tvL54 k) = dA3 k := by
   rw [tv_a54, chunk054_addrOf' k hk]
 
 /-! ## The jumps between `t3_refine` and `t3_rout` -/
