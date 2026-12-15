@@ -61,7 +61,7 @@ theorem b2_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c
     (Q : MachineState → Prop)
     (hm : d.dmem =⋆ Body P s fr) (hnlt : P.n < 1073741824) (hi : i ≤ cell2) (hc2 : cell2 < P.n)
     (he : e ≤ 1) (hc : s.count i = (c : Int)) (hce : c = bmin + e) (hbm : bmin ≤ P.n)
-    (hpa : pa < P.n) (hpb : pb < P.n) (hl : I32 (s.lab i))
+    (hp : (if e = 0 then pa else pb) < P.n) (hpa : pa < 2 ^ 62) (hpb : pb < 2 ^ 62) (hl : I32 (s.lab i))
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 i) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 bmin)
     (hrdi : d.regs.rdi.toBitVec = BitVec.ofNat 64 pa) (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 pb)
@@ -117,7 +117,6 @@ theorem b2_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c
     by_cases h0 : e = 0 <;> simp [h0]
   clear_value v2
   subst hv2
-  have hp : (if e = 0 then pa else pb) < P.n := by split <;> omega
   generalize hpd : (if e = 0 then pa else pb) = p at hp
   -- `movl (%r12,%r10,4), %edx`
   obtain ⟨Fl, hFl⟩ := lab_load hm hin
