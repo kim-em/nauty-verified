@@ -137,6 +137,68 @@ theorem wvb_body2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
     exact .done _ (Or.inr ⟨by omega, rfl, ⟨ha.rsp, ha.df, ha.rom, hm2, ha.fix⟩,
       ⟨hm.rax, hm.rsi, rfl, hm.r13, rfl, hm.r12, hm.rdx, hm.rbx, hm.r15⟩⟩)
 
+set_option maxHeartbeats 1000000 in
+theorem wvb_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (hF : Fx P) (st v2 e j : Nat) (ha : At t P s fr d) (hm : MapWvb P st v2 e j d)
+    (hj : j < P.n) (hsj : st ≤ j) (hje : j ≤ e) (hen : e < P.n) (hM : 2 * (j - st) + 1 < P.M) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (j < e ∧ q.pc = rA rWvb ∧
+          At t P { s with ws := wvW P st j s.ws } fr q.data ∧ MapWvb P st v2 e (j + 1) q.data) ∨
+        (j = e ∧ q.pc = rA 90 ∧
+          At t P { s with ws := wvW P st j s.ws } fr q.data ∧ MapWvb P st v2 e (j + 1) q.data))
+      ⟨d, rA rWvb⟩ := by
+  have hnl := hF.nlt
+  have hl := hF.lab j hj
+  have hnI : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
+  have hl2 : P.lab j < 2147483648 := by omega
+  obtain ⟨F, h3⟩ := lab_load ha.mem (i := j) hj
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h3 ?_
+    tsimp; rw [hm.r12, hm.r9, idx_addrK 4 j (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_sxN _ hl.1 hl2]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i cnt
+  have hcn : cnt = (P.lab j).toNat % 64 := by
+    simp only [cnt, Nat.shiftRight_zero, BitVec.toNat_ofNat]
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  clear_value cnt; subst hcn
+  have key : ∀ q : MachineData, q.regs.rsp = d.regs.rsp → q.df = d.df → q.rom = d.rom →
+      q.dmem = d.dmem → MapWvb P st v2 e j q →
+      q.regs.rcx.toBitVec = BitVec.ofNat 64 (P.lab j).toNat →
+      q.regs.rdi.toBitVec = bit (P.lab j).toNat →
+      Eventually (step1 t3tcRProg.toExecutable) (fun q => (j < e ∧ q.pc = rA rWvb ∧
+          At t P { s with ws := wvW P st j s.ws } fr q.data ∧ MapWvb P st v2 e (j + 1) q.data) ∨
+        (j = e ∧ q.pc = rA 90 ∧
+          At t P { s with ws := wvW P st j s.ws } fr q.data ∧ MapWvb P st v2 e (j + 1) q.data)) ⟨q, rA 83⟩ :=
+    fun q h1 h2 h3 h4 hq hc hd =>
+      wvb_body2 t P s fr q hF st v2 e j (ha.kbCongr h1 h2 h3 h4) hq hc hd hj hsj hje hen hM
+  have hm' : ∀ q : MachineData, q.regs.rax = d.regs.rax → q.regs.rsi = d.regs.rsi →
+      q.regs.r9 = d.regs.r9 → q.regs.r13 = d.regs.r13 → q.regs.r14 = d.regs.r14 →
+      q.regs.r12 = d.regs.r12 → q.regs.rdx = d.regs.rdx → q.regs.rbx = d.regs.rbx →
+      q.regs.r15 = d.regs.r15 → MapWvb P st v2 e j q :=
+    fun q e1 e2 e3 e4 e5 e6 e7 e8 e9 => ⟨e1 ▸ hm.rax, e2 ▸ hm.rsi, e3 ▸ hm.r9, e4 ▸ hm.r13,
+      e5 ▸ hm.r14, e6 ▸ hm.r12, e7 ▸ hm.rdx, e8 ▸ hm.rbx, e9 ▸ hm.r15⟩
+  split
+  · rename_i hz
+    simp only [beq_iff_eq] at hz
+    refine key _ rfl rfl rfl rfl (hm' _ rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl ?_
+    show _ = (1#64 <<< 63) >>> ((P.lab j).toNat % 64)
+    rw [hz]; rfl
+  simp only [Kraken.Effects.All]; intro af2
+  split
+  · split
+    · exact key _ rfl rfl rfl rfl (hm' _ rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl
+    · simp only [Kraken.Effects.All]; intro of
+      exact key _ rfl rfl rfl rfl (hm' _ rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl
+  · exfalso; omega
+
 end
 
 end Track3.Targetcell
