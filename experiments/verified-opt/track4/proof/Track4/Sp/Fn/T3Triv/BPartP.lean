@@ -141,13 +141,39 @@ theorem bpa_lt0 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refin
 
 theorem bb_dec (y : Nat) : BitVec.ofNat 64 (y + 1) + BitVec.ofInt 64 (Int64.toInt (-1)) =
     BitVec.ofNat 64 y := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt,
-    show Int64.toInt (-1) = -1 from rfl]
-  omega
+  have e1 : BitVec.ofInt 64 (Int64.toInt (-1)) = -1#64 := rfl
+  rw [e1, BitVec.ofNat_add, BitVec.add_assoc, show (BitVec.ofNat 64 1) + -1#64 = 0#64 from rfl,
+    BitVec.add_zero]
 
-/-- The prefix's `jne` (297) and, at the first hit, the `lea` (298). -/
+/-- At the first hit: `TPP0 k` with `rcx = first + k` is `TPP k` (the prefix left the partition
+state at its start). -/
+theorem tpp_of_pre {t : MachineData} {P : RP} {st : RefineSt P.n} {split : Nat} {W : Nat → Int}
+    {q k : Nat} {V : BV} {s s' : MachineData} (hS : TPP0 t P st split W q k V s)
+    (hmem : s'.dmem = s.dmem) (e : BS s' s) (hbx : s'.regs.rbx = s.regs.rbx)
+    (hdi : s'.regs.rdi = s.regs.rdi) (h10 : s'.regs.r10 = s.regs.r10)
+    (hax : s'.regs.rax = s.regs.rax) (h8 : s'.regs.r8 = s.regs.r8)
+    (hdx : s'.regs.rdx = s.regs.rdx)
+    (hrcx : s'.regs.rcx.toBitVec = BitVec.ofNat 64 ((tlL P st split)[q]! + k)) :
+    TPP t P st split W q k V s' := by
+  have hpa := bh_tlpa_pre (tlu P st split W q) (tlL P st split)[q]! k hS.pre
+  refine ⟨?_, ?_, hS.pk.mv hbx hdi h10, by rw [hax]; exact hS.rax, ?_, ?_,
+    by rw [hdx]; exact hS.rdx, hS.hq, hS.hk⟩
+  · rw [hpa]; exact hS.c.cs hmem e
+  · rw [hpa]; exact tl_w3_nil V.w3
+  · rw [hpa]; exact hrcx
+  · rw [hpa, h8]; exact hS.r8
+
+/-- `lea -1(%rax), %rcx`. -/
+theorem bb_leam1 (a : UInt64) (y : Nat) (h : a.toBitVec = BitVec.ofNat 64 (y + 1)) :
+    BitVec.setWidth 64 (BitVec.ofInt 64 (BitVec.ofNat 64 a.toNat).toInt +
+      BitVec.ofInt 64 (Int64.toInt (-1))) = BitVec.ofNat 64 y := by
+  show BitVec.setWidth 64 (BitVec.ofInt 64 (BitVec.ofNat 64 a.toBitVec.toNat).toInt + _) = _
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.ofInt_toInt, h]
+  exact bb_dec y
+
+set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 4000000 in
+/-- The prefix's `jne` (297) and, at the first hit, the `lea` (298). -/
 theorem bpa_j297 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (W : Nat → Int) (q k : Nat) (V : BV) (s : MachineData)
     (hS : TPP0 t P st split W q k V s)
@@ -159,7 +185,6 @@ theorem bpa_j297 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
         TPL0 t P st split W q (k + 1) V m.data) ∨
       (m.pc = tA 299 ∧ tlhit (tlu P st split W q) (tlL P st split)[q]! k ∧
         TPP t P st split W q k V m.data)) ⟨s, tA 297⟩ := by
-  have hpa := bh_tlpa_pre (tlu P st split W q) (tlL P st split)[q]! k hS.pre
   have hrax := hS.rax
   sym =>
   kstep 1
@@ -170,21 +195,12 @@ theorem bpa_j297 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
     sym =>
     kstep 1
     tactic =>
-    refine .done _ (Or.inr ⟨rfl, hh, ?_⟩)
-    have hc : TPC t P st (tlL P st split)
-        { tlu P st split W q with lab := (tlpa (tlu P st split W q) (tlL P st split)[q]! k).1 }
-        V _ := by
-      rw [hpa]; exact hS.c.cs rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-    refine ⟨hc, by rw [hpa]; exact tl_w3_nil V.w3, hS.pk.mv rfl rfl rfl, hrax, ?_, ?_,
-      hS.rdx, hS.hq, hS.hk⟩
-    · rw [hpa]
-      simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
-        ofNat_toNat_u64, hrax]
-      exact bb_dec _
-    · rw [hpa]; exact hS.r8
+    refine .done _ (Or.inr ⟨rfl, hh, tpp_of_pre hS rfl
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl ?_⟩)
+    exact bb_leam1 _ _ hrax
   · simp only [decide_eq_false hh, Bool.not_false, ↓reduceIte]
     refine .done _ (Or.inl ⟨rfl, hh, hS.c, hS.pk, ?_, hS.r8, hS.hq, hk1 hh, fun k' hk' => ?_⟩)
-    · rw [hrax]
+    · rw [hrax, Nat.add_assoc]
     · rcases Nat.lt_succ_iff_lt_or_eq.mp hk' with h | h
       · exact hS.pre k' h
       · exact h ▸ hh
