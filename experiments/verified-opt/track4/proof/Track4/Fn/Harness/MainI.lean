@@ -107,7 +107,7 @@ theorem rdcall_ri {P : Proc → Prop} {os : OS} {init : MachineState} {ret targe
     {S : BitVec 64} (x : Int) (xs : List Int) (I : List UInt8) (F : Mem 64 → Prop)
     (Q : MachineData → Prop) (hS : S.toNat % 16 = 0) (ht : TT init.data)
     (hri : RomInv denseImage.romMem mainBitA 512 init.data)
-    (htgt : target = denseNvRead) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    (htgt : target = Int64.ofInt 0x40a680) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
     (hll : LinesLeft (x :: xs) I)
     (hseg : Eventually (step1 denseImage.exe) (fun st => st.pc = target ∧
       st.data.regs.rsp.toBitVec = S - 8 ∧ st.data.df = false ∧ Q st.data ∧

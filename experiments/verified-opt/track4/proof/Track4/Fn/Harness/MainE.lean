@@ -1,5 +1,6 @@
 import Track4.Fn.Harness.MainD
 import Track4.Fn.Harness.MainPure
+import Track4.Fn.T3NvRead.Spec
 
 /-!
 # `main` (chunk 0): the colour loop (`0x4010d0`)
@@ -22,7 +23,7 @@ open Track4.Fn.Harness.MainDefs Track4.Fn.Harness.MainPure
 theorem rdcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target : Int64}
     {S : BitVec 64} (x : Int) (xs : List Int) (I : List UInt8) (F : Mem 64 → Prop)
     (Q : MachineData → Prop) (hS : S.toNat % 16 = 0) (ht : TT init.data)
-    (htgt : target = denseNvRead) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    (htgt : target = Int64.ofInt 0x40a680) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
     (hll : LinesLeft (x :: xs) I)
     (hseg : Eventually (step1 denseImage.exe) (fun st => st.pc = target ∧
       st.data.regs.rsp.toBitVec = S - 8 ∧ st.data.df = false ∧ Q st.data ∧
@@ -38,7 +39,7 @@ theorem rdcall {P : Proc → Prop} {os : OS} {init : MachineState} {ret target :
   subst hpc
   rw [htgt]
   obtain ⟨hra, hll'⟩ := readsAs_lines hll hx1 hx2
-  refine ProcSpec.call (ProcSpec.tt (dense_nv_read_spec I _ x F ret))
+  refine ProcSpec.call (ProcSpec.tt (Track3.NvRead.t3_nv_read_spec I _ x F ret))
     ⟨⟨⟨?_, hdf, ?_⟩, hra⟩, htt⟩ ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8
     rw [hrsp]; bv_omega
@@ -94,7 +95,7 @@ set_option maxRecDepth 100000 in
 theorem rd53_seg (s : MachineData) (X : Mem 64 → Prop)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 55 + 1435 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 55 + 38315 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
         st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧

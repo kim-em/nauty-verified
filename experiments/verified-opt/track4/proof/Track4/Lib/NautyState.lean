@@ -58,11 +58,13 @@ abbrev testcanlabA : Int := 0x407a30
 abbrev updatecanA : Int := 0x407be0
 abbrev refineA : Int := 0x40a500  -- track 3: t3_refa (grows naugraph.c's blocks, then t3_refine; the old refine at 0x407d10 is t3_refine's fallback)
 abbrev refine1A : Int := 0x4087e0
-abbrev cheapautomA : Int := 0x4090d0
+abbrev cheapautomA : Int := 0x40a880  -- track 3: t3_cheapautom (dense iteration 10)
 abbrev targetcellA : Int := 0x40a140
 abbrev naugraphFreedynA : Int := 0x407980
 abbrev naugraphCheckA : Int := 0x409150
 abbrev emitGeneratorA : Int := 0x401fe0
+/-- gcc's `cheapautom` (dead code but for `t3_cheapautom`'s guard, which falls back to it). -/
+abbrev oldCheapautomA : Int := 0x4090d0
 
 /-! ## The regions of statics -/
 

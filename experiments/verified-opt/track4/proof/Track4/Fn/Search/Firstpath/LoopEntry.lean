@@ -1,9 +1,10 @@
 import Track4.Fn.Search.Firstpath.Cheap
+import Track4.Fn.T3Cheapautom.Spec
 
 /-!
 # `firstpathnode0`: to the child loop (index 295 or 120 to 120)
 
-`loop_entry`: off the leaf path, the `cheapautom` call through `dense_cheapautom_spec` when
+`loop_entry`: off the leaf path, the `cheapautom` call through `Track3.Cheapautom.t3_cheapautom_spec` when
 `level ≤ noncheaplevel` (`seg_ch1`, `seg_ch2`), so that at `L4031a3` (index 120, `AtLoop`) the
 statics hold `cheapCheck true level` of `chooseTarget true`'s state.
 -/
@@ -42,9 +43,9 @@ def AtLoop (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st :
 section T
 set_option maxRecDepth 100000
 
+/-- The `cheapautom` slot's value is `t3_cheapautom` (track 3, dense iteration 10). -/
 theorem cheap_target :
-    Int64.ofBitVec (BitVec.ofInt 64 cheapautomA) = Fn.denseCheapautom := by
-  rw [Dispatch.entry_cheapautom]; rfl
+    Int64.ofBitVec (BitVec.ofInt 64 cheapautomA) = Int64.ofInt 0x40a880 := rfl
 
 end T
 
@@ -100,7 +101,7 @@ theorem loop_entry (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx 
                 ((frameR E.a).At b ⋆ (Low E 0 0 ⋆ (Heap ⋆ Z))))))) := by
       rw [hrsp1, Reserve, Owned.zero, emp_sep]
       exact fp_conv (by unfold RefV; ac_rfl) h'
-    refine ProcSpec.call (ProcSpec.tabs (Fn.dense_cheapautom_spec (ctOf ctx level nc st).2.2.2.ptn
+    refine ProcSpec.call (ProcSpec.tabs (Track3.Cheapautom.t3_cheapautom_spec (ctOf ctx level nc st).2.2.2.ptn
       level n S.ptn _ _)) ⟨⟨⟨?_, by rw [hdf1, hdf], hF⟩, by rw [hrdi1, hr14]; exact hrsi,
         by rw [rcx_level hrsi1, hrbx, hrdx], hrdx1, by rw [hrcx1]; exact hrcx, hp.ptnSize,
         hp.ptnSmall, hp.ptnLast, by omega, by omega⟩, hT1⟩ ?_

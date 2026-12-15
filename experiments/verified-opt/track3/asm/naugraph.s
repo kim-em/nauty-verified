@@ -242,7 +242,7 @@ testcanlab:
 	movl	%r13d, 16(%rsp)
 	imulq	(%rsp), %rdi
 	addq	8(%rsp), %rdi
-	call	permset
+	call	t3_permset
 	testl	%r14d, %r14d
 	jle	.L41
 	movq	workset(%rip), %rcx
@@ -407,7 +407,7 @@ updatecan:
 	addq	%r15, %r14
 	imulq	%r15, %rdi
 	addq	%rbp, %rdi
-	call	permset
+	call	t3_permset
 	cmpq	%r12, %r13
 	jne	.L73
 .L63:
@@ -2589,7 +2589,7 @@ dispatch_graph:
 	.quad	updatecan
 	.quad	t3_refa
 	.quad	refine1
-	.quad	cheapautom
+	.quad	t3_cheapautom
 	.quad	t3_targetcell
 	.quad	naugraph_freedyn
 	.quad	naugraph_check

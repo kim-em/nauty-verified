@@ -8,6 +8,7 @@ import Kraken.Tactics
 import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
+import Track4.Fn.T3Permset.Contract
 import Kraken.SeparationTactics
 
 /-!
@@ -1349,7 +1350,7 @@ structure CRegs (n M i : Nat) (g c pl : BitVec 64) (lab : Array Nat) (ng : Naugr
 def PCall (t : MachineData) (ra : Int64) (n M : Nat) (g c pl psr : BitVec 64)
     (gw cw : Nat → BitVec 64) (lab : Array Nat) (ng : NaugraphF → Int) (vals : Nat → Int)
     (J : Mem 64 → Prop) (sv : Int) (i : Nat) (st : MachineState) : Prop :=
-  st.pc = chunk046.toExecutable.addrOf 64 + -8585 ∧ ∃ a b w, a 0 = ((8 * M : Nat) : Int) ∧
+  st.pc = chunk046.toExecutable.addrOf 64 + 11735 ∧ ∃ a b w, a 0 = ((8 * M : Nat) : Int) ∧
     SlotsOk t g psr n a n b ∧ CRegs n M i g c pl lab ng st.data ∧
     st.data.regs.rsp.toBitVec = t.regs.rsp.toBitVec - 96 ∧
     st.data.dmem =⋆ CallMem t.regs.rsp.toBitVec (chunk046.toExecutable.addrOf 64) a i n b ra
@@ -2174,8 +2175,9 @@ theorem free2_target : chunk046.toExecutable.addrOf 113 + -23972 = denseFree := 
   rw [denseFree, ← chunk008_addrOf' 0 (by decide)]; decide
 
 set_option maxRecDepth 100000 in
-theorem permset_target : chunk046.toExecutable.addrOf 64 + -8585 = densePermset := by
-  rw [densePermset, ← chunk028_addrOf' 0 (by decide)]; decide
+/-- The `permset` call lands on `t3_permset` (track 3, dense iteration 10). -/
+theorem permset_target : chunk046.toExecutable.addrOf 64 + 11735 = Track3.Permset.denseT3Permset := by
+  rw [Track3.Permset.denseT3Permset, ← chunk068_addrOf' 0 (by decide)]; decide
 
 /-- A segment of the chunk, in the process, keeping `RomInv`. -/
 theorem run046 {P : Proc → Prop} {os : OS} {s : MachineData} {k : Nat} {Q : MachineState → Prop}
@@ -2399,7 +2401,7 @@ theorem loop_proc {gw cw : Nat → BitVec 64} {lab : Array Nat} {ng : NaugraphF 
   obtain ⟨Fg, hFg⟩ := CellsAt.row (M := M) g (words gw) (hlab i hi)
   have hcm := pcall_mem hmem hFg
   rw [← hrsp] at hcm
-  refine ProcSpec.call (ProcSpec.romInv (dense_permset_spec (n := n) rows[lab[i]!]!
+  refine ProcSpec.call (ProcSpec.romInv (Track3.Permset.dense_t3_permset_spec (n := n) rows[lab[i]!]!
     (cellAddr 8 g (M * lab[i]!)) (BitVec.ofInt 64 (ng .workset)) (BitVec.ofInt 64 (ng .workperm))
     (fun x => gw (M * lab[i]! + x)) w (invPerm lab) M
     (PRest t.regs.rsp.toBitVec a i n b ra psr sv ng Fg n M c pl cw lab J)

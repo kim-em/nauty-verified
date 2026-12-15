@@ -7,6 +7,7 @@ import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
 import Kraken.SeparationTactics
+import Track4.Fn.T3Permset.Contract
 
 /-!
 # Functional correctness of gcc's `updatecan`
@@ -602,7 +603,7 @@ theorem body_seg (t s : MachineData) (vs : Nat → Int) (c8 c12 : Int)
     (hm : s.dmem =⋆ BodyM t.regs.rsp.toBitVec (Owned 8 (t.regs.rsp.toBitVec - 80)) vs c8 c12 ra
       g c pl gw cw lab M n B W X) :
     Eventually (step1 chunk047.toExecutable)
-      (fun st => st.pc = A 65 + -8995 ∧
+      (fun st => st.pc = A 65 + 11325 ∧
         AtP t.regs.rsp.toBitVec vs c8 c12 ra g c pl gw cw lab M n B W X i st.data) ⟨s, A 55⟩ := by
   obtain ⟨F1, hF1⟩ := lab_load hm hi
   sym =>
@@ -1453,8 +1454,9 @@ theorem free_target : A 82 + -24277 = denseFree := by
   rw [denseFree, ← chunk008_addrOf' 0 (by decide)]; decide
 
 set_option maxRecDepth 100000 in
-theorem permset_target : A 65 + -8995 = densePermset := by
-  rw [densePermset, ← chunk028_addrOf' 0 (by decide)]; decide
+/-- The `permset` call lands on `t3_permset` (track 3, dense iteration 10). -/
+theorem permset_target : A 65 + 11325 = Track3.Permset.denseT3Permset := by
+  rw [Track3.Permset.denseT3Permset, ← chunk068_addrOf' 0 (by decide)]; decide
 
 /-- The frame of a `permset` call for row `i`. -/
 def PF (r : BitVec 64) (vs : Nat → Int) (c8 c12 : Int) (ra : Int64) (g c pl : BitVec 64)
@@ -1548,7 +1550,7 @@ theorem perm_step {n : Nat} (t : MachineData) (ra : Int64) (rows : Array (VSet n
     simp only [cellAddr, BitVec.toNat_add, BitVec.toNat_ofNat]
     generalize M * i = k at h1 ⊢; generalize M * n = K at h1 hc
     rw [Nat.mod_eq_of_lt (a := 8 * k) (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-  refine ProcSpec.call (ProcSpec.romInv (dense_permset_spec rows[lab[i]!]!
+  refine ProcSpec.call (ProcSpec.romInv (Track3.Permset.dense_t3_permset_spec rows[lab[i]!]!
     (cellAddr 8 g (M * lab[i]!)) (cellAddr 8 c (M * i)) (BitVec.ofInt 64 (B .workperm))
     (fun x => gw (M * lab[i]! + x)) (fun x => cw (M * i + x)) (invPerm lab) M
     (PF t.regs.rsp.toBitVec vs c8 c12 ra g c pl gw cw lab M n B (BitVec.ofInt 64 (B .workperm)) cap
