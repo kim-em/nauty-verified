@@ -155,6 +155,18 @@ theorem ce_top (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P
     exact .done _ (Or.inl ⟨rfl, by omega, hH' _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩)
 
 set_option maxHeartbeats 4000000 in
+/-- 60-61 alone: `ecx = n - 1` (`rcx` is not constrained after it; the continuation takes any
+value, so the kernel never sees the `lea` value in the final state). -/
+theorem ce_61 {Q : MachineState → Prop} (s : MachineData)
+    (hK : ∀ c : UInt64, Eventually (step1 csProg.toExecutable) Q
+        ⟨{ s with regs := { s.regs with rcx := c } }, csProg.toExecutable.addrOf 62⟩) :
+    Eventually (step1 csProg.toExecutable) Q ⟨s, csProg.toExecutable.addrOf 60⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  exact hK _
+
+set_option maxHeartbeats 4000000 in
 /-- 60-62 (`.Lcs_es`): `ecx = n - 1`, `jmp 0x40ad0b`. -/
 theorem ce_es (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
     (numcells : Nat) (V : BV) (q : Array Nat) (s : MachineData)
@@ -162,9 +174,9 @@ theorem ce_es (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.
     Eventually (step1 csProg.toExecutable)
       (CsT t P lab ptn active numcells q fun j => csProg.toExecutable.addrOf j)
       ⟨s, csProg.toExecutable.addrOf 60⟩ := by
-  have hC := hS.c
+  refine ce_61 s fun c => ?_
   sym =>
-  kstep 2
+  kstep 1
   tactic =>
   exact .done _ ⟨Or.inl rfl, V, hS.c.of_eq rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hS.w1⟩
 
