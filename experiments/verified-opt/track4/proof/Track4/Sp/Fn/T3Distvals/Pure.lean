@@ -16,7 +16,7 @@ The model is gcc's (`NautyVerified.Proofs.Sparse.Distvals`: `edge`, `scan`, `out
   apart); `run_stop` covers that.
 -/
 
-namespace Track3.SpDistvals
+namespace Track4.Sp.Fn.Distvals.T3
 
 open Track4 (upd)
 open Track4.Sp.Fn.Distvals (distF QOk distF_get distF_set edge_t edge_f)
@@ -89,4 +89,4 @@ theorem stop_full {n : Nat} (st : St) (fin : Array Nat × Array Nat × Nat) (hf 
 theorem upd_same {f : Nat → Int} {w : Nat} {v : Int} (h : f w = v) : upd f w v = f := by
   rw [← h, Track4.upd_self]
 
-end Track3.SpDistvals
+end Track4.Sp.Fn.Distvals.T3

@@ -14,7 +14,7 @@ open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Std.ExtHashMap
 set_option maxRecDepth 10000
 
-namespace Track3.SpDistvals
+namespace Track4.Sp.Fn.Distvals.T3
 open Track4 (CellsAt cellAddr upd)
 open Track4.Sparse Track4.NautyState Track4.SparseDispatch Track4.Fn Track4.Sp.Fn.Distvals
 
@@ -64,4 +64,4 @@ structure IL (r pd : BitVec 64) (L : SgLoc) (n : Nat) (q : Int) (r15 : UInt64)
   r8 : s.regs.r8.toBitVec = L.e + BitVec.ofNat 64 (4 * E)
   r11 : s.regs.r11.toBitVec.setWidth 32 = BitVec.ofNat 32 next
 
-end Track3.SpDistvals
+end Track4.Sp.Fn.Distvals.T3

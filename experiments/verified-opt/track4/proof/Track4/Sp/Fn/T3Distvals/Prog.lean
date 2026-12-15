@@ -2,7 +2,7 @@ import Kraken.X64.Syntax
 
 set_option maxRecDepth 10000
 
-namespace Track3.SpDistvals
+namespace Track4.Sp.Fn.Distvals.T3
 
 /-- `chunk070` (t3s_distvals) as a literal program. Directive indices in comments. -/
 def dvProg : Program := [
@@ -105,4 +105,4 @@ def dvProg : Program := [
   /- 96 -/ (Kraken.Directive.label "L40f19a"),
   /- 97 -/ (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-18735))))))]
 
-end Track3.SpDistvals
+end Track4.Sp.Fn.Distvals.T3
