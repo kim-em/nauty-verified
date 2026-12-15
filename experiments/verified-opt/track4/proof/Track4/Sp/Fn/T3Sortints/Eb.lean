@@ -119,7 +119,8 @@ theorem b_pre (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (wo
   tactic =>
   rename_i vp zp
   have hvp : vp = BitVec.ofNat 64 (b + 1) := by
-    simp (config := { zetaDelta := true }) only [hvx, eA, hL.pc]
+    simp (config := { zetaDelta := true }) only [hvx, eA, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, hL.pc]
   clear_value vp; try clear_value zp
   sym =>
   kstep 1
