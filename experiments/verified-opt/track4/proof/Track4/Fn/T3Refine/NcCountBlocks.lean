@@ -41,19 +41,6 @@ theorem NcKeepB.trans {d1 d2 d3 : MachineData} (h1 : NcKeepB d1 d2) (h2 : NcKeep
 
 variable [WellFormedLayout t3Prog]
 
-set_option maxHeartbeats 400000 in
-theorem t7_fill (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (bmin : Nat)
-    (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin) :
-    Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNZero ∧
-      st.data.regs.rax.toBitVec = BitVec.ofNat 64 bmin ∧ NcKeepB d st.data ∧
-      st.data.regs.r8 = d.regs.r8 ∧ st.data.dmem = d.dmem)
-      ⟨d, tA kNFill⟩ := by
-  sym =>
-  kstep 1
-  tactic =>
-  refine .done _ ⟨rfl, ?_, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
-  simp only [Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h10]
-
 theorem t7_zero (t : MachineData) (P : TP) (fr : SF → Int) (hF : Fx P) (bmax : Nat)
     (hb2 : bmax ≤ P.n + 1) :
     ∀ (m j : Nat) (s : St) (d : MachineData), bmax + 1 - j = m → j ≤ bmax → At t P s fr d →
