@@ -39,7 +39,7 @@ theorem zalloc_entry : chunk053.toExecutable.addrOf 26 + (-31340 : Int64) = spar
   decide
 
 set_option maxRecDepth 100000 in
-theorem entry53 : Int64.ofInt isautomSgA = chunk053.toExecutable.addrOf 0 := by decide
+theorem entry53 : Int64.ofInt oldIsautomSgA = chunk053.toExecutable.addrOf 0 := by decide
 
 theorem res24 (r : BitVec 64) : Reserve 24 (r - 128) = Owned 24 (r - 152) := by
   unfold Reserve; rw [show r - 128 - BitVec.ofNat 64 24 = r - 152 by bv_omega]
@@ -164,7 +164,7 @@ set_option maxHeartbeats 4000000 in
 theorem sparse_isautom_sg_spec {n : Nat} (G : Hex.SparseGraph n) (sg : BitVec 64) (L : SgLoc)
     (pp : BitVec 64) (perm : Array Nat) (M : Nat) (snSz sn : Int) (R : Mem 64 → Prop)
     (ra : Int64) :
-    IsautomSgC (Int64.ofInt isautomSgA) G sg L pp perm M snSz sn R ra := by
+    IsautomSgC (Int64.ofInt oldIsautomSgA) G sg L pp perm M snSz sn R ra := by
   rintro os t ⟨⟨hal, hdf, hm⟩, hrdi, hrsi, hrdx, -, hr8, -, hperm, hnm⟩
   have hn0 := hnm.n0
   have hn30 : n < 2 ^ 30 := hnm.nlt

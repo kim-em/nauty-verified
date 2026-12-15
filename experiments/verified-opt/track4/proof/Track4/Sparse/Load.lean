@@ -21,18 +21,18 @@ def sparseDataPhdrs : List Phdr := [⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩, ⟨
 theorem sparseCode_bytes : sparseCodePhdr.bytes sparseElf = catAll sparseTextPieces := by
   show (sparseElf.drop 0x1000).take 0xfc85 = _
   rw [sparseElf_eq]
-  exact drop_take_catAll sparseFilePieces 2 66 _ _
+  exact drop_take_catAll sparseFilePieces 2 72 _ _
     ((sum_map_take_eq sparseFilePieces_lengths 2).trans rfl)
-    ((sum_map_drop_take_eq sparseFilePieces_lengths 2 66).trans rfl)
+    ((sum_map_drop_take_eq sparseFilePieces_lengths 2 72).trans rfl)
 
 theorem sparseSegments :
     (sparseDataPhdrs.filter (fun h => h.flags / 2 % 2 = 1)).map (contents sparseElf) =
       sparseImage.segments := by
   rw [show sparseDataPhdrs.filter (fun h => h.flags / 2 % 2 = 1) =
     [⟨1, 6, 0x14000, 0x414000, 0x120, 0x204c0⟩] by decide, sparseElf_eq]
-  simp only [List.map_cons, List.map_nil, (contents_catAll (L := sparseFilePieces) (h := ⟨1, 6, 0x14000, 0x414000, 0x120, 0x204c0⟩) 73 1
-      ((sum_map_take_eq sparseFilePieces_lengths 73).trans rfl)
-      ((sum_map_drop_take_eq sparseFilePieces_lengths 73 1).trans rfl))]
+  simp only [List.map_cons, List.map_nil, (contents_catAll (L := sparseFilePieces) (h := ⟨1, 6, 0x14000, 0x414000, 0x120, 0x204c0⟩) 79 1
+      ((sum_map_take_eq sparseFilePieces_lengths 79).trans rfl)
+      ((sum_map_drop_take_eq sparseFilePieces_lengths 79 1).trans rfl))]
   rfl
 
 theorem sparseRomSegments :
@@ -42,9 +42,9 @@ theorem sparseRomSegments :
     [⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩, ⟨1, 4, 0x11000, 0x411000, 0x25b0, 0x25b0⟩] by decide, sparseElf_eq]
   simp only [List.map_cons, List.map_nil, (contents_catAll_of_eq (L := sparseFilePieces) (h := ⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩) 0 1
       ((sum_map_take_eq sparseFilePieces_lengths 0).trans rfl)
-      ((sum_map_drop_take_eq sparseFilePieces_lengths 0 1).trans rfl) rfl), (contents_catAll_of_eq (L := sparseFilePieces) (h := ⟨1, 4, 0x11000, 0x411000, 0x25b0, 0x25b0⟩) 69 3
-      ((sum_map_take_eq sparseFilePieces_lengths 69).trans rfl)
-      ((sum_map_drop_take_eq sparseFilePieces_lengths 69 3).trans rfl) rfl)]
+      ((sum_map_drop_take_eq sparseFilePieces_lengths 0 1).trans rfl) rfl), (contents_catAll_of_eq (L := sparseFilePieces) (h := ⟨1, 4, 0x11000, 0x411000, 0x25b0, 0x25b0⟩) 75 3
+      ((sum_map_take_eq sparseFilePieces_lengths 75).trans rfl)
+      ((sum_map_drop_take_eq sparseFilePieces_lengths 75 3).trans rfl) rfl)]
   rfl
 
 /-- **The loader loads the ELF's bytes to `sparseImage`.** -/
