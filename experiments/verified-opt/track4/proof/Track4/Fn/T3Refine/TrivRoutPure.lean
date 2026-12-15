@@ -52,6 +52,17 @@ theorem TvLabOk.held {P : TP} {m lab : Nat → Int} {c1 : Nat} (hl : TvLabOk P l
     (h : Held m lab c1) {i : Nat} (hi : i < P.n) (hne : i ≠ c1) : 0 ≤ m i ∧ m i < P.n := by
   rw [h i hne]; exact hl i hi
 
+/-- `TvLabOk.swap` without the layout. -/
+theorem TvLabOk.swap' {P : TP} {lab : Nat → Int} (h : TvLabOk P lab) {a b : Nat} (ha : a < P.n)
+    (hb : b < P.n) : TvLabOk P (upd (upd lab a (lab b)) b (lab a)) := by
+  intro i hi
+  simp only [upd]
+  split
+  · exact h a ha
+  · split
+    · exact h b hb
+    · exact h i hi
+
 /-! ## `split`'s steps -/
 
 /-- `split` with `c1 > c2` returns at once (`split_gt` without the layout). -/

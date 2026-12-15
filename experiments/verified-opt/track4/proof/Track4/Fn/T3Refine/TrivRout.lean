@@ -277,6 +277,107 @@ theorem ro_inA (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) 
   rw [Nat.add_sub_cancel] at this
   tsimp; rw [hrdx]; exact this
 
+/-- **An out-step while the store is pending** (copy `c` of the body, `rdx = c2`): the memory
+is read at `j = c2 - rQ c` with `c1 < j` (property (2): `lab[c1]` itself is never loaded while
+its store is pending; the read value is the model's by `trivial_deferred_store_committed`), and
+`rcx` (the model's `lab[c1]`) is stored there. The model's swap `lab[c1] ↔ lab[j]` is then
+pending at `c1` again, with the new `lab[c1]` (the old `lab[j]`) in `rcx`. -/
+theorem rout_step_pending (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int)
+    (cell1 cell2 : Nat) (next : Int) (m lab : Nat → Int) (c1 c2 : Nat) (d : MachineData)
+    (hF : Fx P) (hv : v < P.n) (hs : RS t P v s0 fr cell1 cell2 next m lab c1 c2 d)
+    (c : Nat) (hc : c < 3) (j : Nat) (hj : j + rQ c = c2) (hlt : c1 < j) :
+    Eventually (step1 t3routProg.toExecutable)
+      (fun q => q.pc = oA (rI c + 6) ∧
+        TvC t P v { s0 with lab := upd m j (lab c1) } fr cell1 cell2 next q.data ∧
+        Held (upd m j (lab c1)) (upd (upd lab c1 (lab j)) j (lab c1)) c1 ∧
+        q.data.regs.rsi = d.regs.rsi ∧ q.data.regs.rdx = d.regs.rdx ∧
+        q.data.regs.r11 = d.regs.r11 ∧
+        q.data.regs.rcx.toBitVec =
+          BitVec.ofNat 64 ((upd (upd lab c1 (lab j)) j (lab c1)) c1).toNat ∧
+        q.data.regs.rbx.toBitVec.msb =
+          adj P.par v ((upd (upd lab c1 (lab j)) j (lab c1)) c1).toNat)
+      ⟨d, oA (rI c)⟩ := by
+  have hn := hF.nlt
+  have hjn : j < P.n := by have := hs.h3; have := hs.hc2; simp only [rQ] at hj; split at hj <;> omega
+  have hne : j ≠ c1 := by omega
+  have hread : m j = lab j := (trivial_deferred_store_committed hs.held).1 j hne
+  have hc1 : c1 < P.n := by omega
+  have hl1 := hs.lok c1 hc1
+  have hlj := hs.lok j hjn
+  have hc2n : c2 < P.n := by have := hs.h3; have := hs.hc2; omega
+  refine eventually_weaken _ _ _ _ ?_ (rout_blk_step t P v s0 fr cell1 cell2 next d hF hv c hc m
+    c2 j hj hc2n (by rw [hread]; exact hlj) (lab c1) ⟨by omega, by omega⟩ hs.tvc
+    hs.rdx (by rw [hs.rcx, ro_ofInt_toNat hl1.1]))
+  rintro q ⟨hpc, htv, e1, e2, e3, hrcx, hrbx⟩
+  refine ⟨hpc, htv, held_swap hs.held hne, e1, e2, e3, ?_, ?_⟩ <;> rw [swap_c1 lab hne, ← hread]
+  · exact hrcx
+  · exact hrbx
+
+/-- Over a label directive. -/
+theorem ro_label {Q : MachineState → Prop} (k : Nat) (l : String)
+    (h : t3routProg[k]? = some (Kraken.Directive.label l)) (d : MachineData)
+    (hQ : Eventually (step1 t3routProg.toExecutable) Q ⟨d, oA (k + 1)⟩) :
+    Eventually (step1 t3routProg.toExecutable) Q ⟨d, oA k⟩ := by
+  refine step_at h ?_
+  exact hQ
+
+set_option maxHeartbeats 4000000 in
+/-- **`.Lro_1`** (26): `c2 = c1 + 1`, one out-step (copy 2), `--c2`; the new `lab[c1]` in the
+row: `.Lro_in`; else `c1 = c2`: `.Lro_end`. -/
+theorem ro_1 (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
+    (next : Int) (K k : Nat) (res : (Nat → Int) × Int × Int) (m lab : Nat → Int) (c1 : Nat)
+    (d : MachineData) (hF : Fx P) (hv : v < P.n)
+    (hs : RS t P v s0 fr cell1 cell2 next m lab c1 (c1 + 1) d)
+    (hk : k ≤ K) (hsp : split P.par v k lab c1 (c1 + 1 : Nat) = some res) :
+    Eventually (step1 t3routProg.toExecutable) (RoutX t P v s0 fr cell1 cell2 next K res)
+      ⟨d, oA 26⟩ := by
+  have hn := hF.nlt
+  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := by
+    cases k with
+    | zero => rw [split_zero _ _ _ _ _ (by omega)] at hsp; exact absurd hsp (by simp)
+    | succ k' => exact ⟨k', rfl⟩
+  rw [split_out _ _ _ _ _ _ (by omega) hs.out,
+    show (((c1 + 1 : Nat) : Int) - 1) = ((c1 : Nat) : Int) by omega] at hsp
+  have hc1 : c1 < P.n := by have := hs.h3; have := hs.hc2; omega
+  have hc2 : c1 + 1 < P.n := by have := hs.h3; have := hs.hc2; omega
+  have hlok' := hs.lok.swap' hc1 hc2
+  refine ro_label 26 "L40acd1" (by decide) d ?_
+  refine eventually_trans _ _ _ _
+    (rout_step_pending t P v s0 fr cell1 cell2 next m lab c1 (c1 + 1) d hF hv hs 2 (by decide)
+      (c1 + 1) (by simp [rQ]) (by omega)) ?_
+  rintro ⟨d1, pc1⟩ ⟨hpc, htv, hheld, e1, e2, e3, hrcx, hrbx⟩
+  obtain rfl : pc1 = oA 33 := hpc
+  generalize upd (upd lab c1 (lab (c1 + 1))) (c1 + 1) (lab c1) = lab' at hheld hrcx hrbx hsp hlok'
+  generalize upd m (c1 + 1) (lab c1) = m' at htv hheld
+  have hrdx : d1.regs.rdx.toBitVec = BitVec.ofNat 64 (c1 + 1) := by rw [e2]; exact hs.rdx
+  have hrsi : d1.regs.rsi.toBitVec = BitVec.ofNat 64 c1 := by rw [e1]; exact hs.rsi
+  have hdec : BitVec.ofNat 64 (c1 + 1) - 1#64 = BitVec.ofNat 64 c1 := ro_dec (c1 + 1) (by omega)
+  have h1 := hs.h1
+  have h3 : c1 ≤ cell2 := by have := hs.h3; omega
+  have hcl := hs.hc2
+  sym =>
+  kstep 2
+  tactic =>
+  refine gen_status _ _ fun st hst => ?_
+  have hsf : st.sf = adj P.par v (lab' c1).toNat := by
+    rw [← hst]
+    simp (config := {zetaDelta := true}) only [Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      BitVec.and_self]
+    exact hrbx
+  sym => kstep 1; tactic =>
+  simp only [hsf]
+  cases hadj : adj P.par v (lab' c1).toNat
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    refine ro_end t P v s0 fr cell1 cell2 next K k' res m' lab' c1 _ hF
+      ⟨htv.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hheld, hrsi, ?_, hrcx, hlok',
+        h1, Nat.le_refl _, h3, hcl, hadj⟩ (by omega) hsp
+    tsimp; rw [hrdx]; exact hdec
+  · simp only [↓reduceIte]
+    refine ro_in t P v s0 fr cell1 cell2 next K k' res m' lab' c1 c1 _ hF
+      (htv.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) hheld hrsi ?_ hrcx hlok'
+      h1 (Nat.le_refl _) h3 hcl hadj (by omega) hsp
+    tsimp; rw [hrdx]; exact hdec
+
 end
 
 end Track3.Refine
