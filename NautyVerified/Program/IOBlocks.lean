@@ -19,25 +19,25 @@ open NautyVerified.Source NautyVerified.Proofs
 
 namespace IOBlock
 /-- The dense program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 326
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 327
 /-- The dense program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 325
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 326
 /-- The dense program's block of harness's `nv_put`. -/
 def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 5
 /-- The dense program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 187
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 189
 /-- The dense program's block of harness's `nv_flush`. -/
 def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 97
 /-- The dense program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 104
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 148
 /-- The dense program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 265
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 303
 /-- The dense program's block of shim's `nv_fail`. -/
-def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 56
+def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 33
 /-- The dense program's block of shim's `nv_inbuf`. -/
-def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 14
+def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 264
 /-- The dense program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 194
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 230
 end IOBlock
 
 namespace IOBlock
@@ -137,9 +137,9 @@ end SparseIOBlock
 
 namespace IOBlock
 /-- The dense program's block of c/opt/nv_io.c's `nv_put_core`. -/
-def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 128
+def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 79
 /-- The dense program's block of c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
-def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 80
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 173
 kernel_rfl find_nvPutCore : Genv.find_symbol ge.genv_genv dense.id.nv_put_core = some nvPutCore
 kernel_rfl funct_nvPutCore :
   Genv.find_funct_ptr ge.genv_genv nvPutCore = some (.Internal dense.fn.nv_put_core)

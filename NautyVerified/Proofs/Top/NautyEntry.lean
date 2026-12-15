@@ -11,7 +11,7 @@ import NautyVerified.Proofs.Nextelement.Satisfies
 its one addressable local `initstatus` (a fresh block `bI`) and binds the
 twelve parameters (`nTempsG`, the options block at `bopt`); the dense
 `nauty_entry` (`nTemps`) is its instance.
-`valid_init`: in the initial memory every block below 330 is valid (the
+`valid_init`: in the initial memory every block below 331 is valid (the
 program has 329 globals), so `valid_init hm (by decide)` gives the validity
 of a global's block.
 -/
@@ -24,10 +24,10 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Word NautyVerified.Proofs
 open NautyVerified.Source
 
-kernel_rfl genv_next_eq : (Genv.globalenv Init.prog).genv_next = PArith.BinPos.Pos.of_nat 330
+kernel_rfl genv_next_eq : (Genv.globalenv Init.prog).genv_next = PArith.BinPos.Pos.of_nat 331
 
 theorem valid_init {m : mem} (hm : Genv.init_mem Init.prog = some m) {b : block}
-    (hb : posToNat b < 330) : Mem.valid_block m b := by
+    (hb : posToNat b < 331) : Mem.valid_block m b := by
   show PArith.BinPos.Pos.lt b m.nextblock
   rw [← Genv.init_mem_genv_next _ _ _ _ hm, genv_next_eq]
   exact hb
