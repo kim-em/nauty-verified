@@ -1691,7 +1691,7 @@ t3_tcR:
 	subq	%rdi, %r10
 	incq	%r10			/* nw */
 	cmpq	%r10, %r9
-	jg	.Ltc_W2init
+	jg	.Ltr_W2j		/* (a jcc may not leave the chunk: via a jmp) */
 	/* Wv: workset[2 i], workset[2 i + 1] = SETWD(lab[s + i]), bit(lab[s + i]) for i < k
 	   (2 k <= nw <= M words: inside workset); then for each v1: d = 1 iff some vertex of
 	   the cell has a different ISELEMENT(gp, .) than lab[s] (= s1 != 0 && s2 != 0). */
@@ -1749,6 +1749,8 @@ t3_tcR:
 	cmpq	%rbx, %rcx
 	jl	.Ltr_Wv4
 	jmp	.Ltc_R_store
+.Ltr_W2j:
+	jmp	.Ltc_W2init		/* the old W2..W5 */
 .Ltr_W1w:				/* W1w: one word wlo */
 	movq	%rax, %rsi		/* j = s */
 	xorl	%r10d, %r10d		/* ws */
