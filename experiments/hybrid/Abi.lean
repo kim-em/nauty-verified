@@ -288,6 +288,7 @@ theorem leaf_bridge (p : Placement) {rs m tr rs' m'}
     else if leafName = iaName ∧ leafSignature = iaSignature then Footprint.Sem IsautomCore.spec
     else if leafName = rcName ∧ leafSignature = rcSignature then Footprint.Sem RefineCore.spec
     else if leafName = psName ∧ leafSignature = psSignature then Footprint.Sem PermsetCore.spec
+    else if leafName = puName ∧ leafSignature = puSignature then Footprint.Sem PutCore.spec
     else Statement.extSem leafName leafSignature) se vs m t v m' at h
   rwa [ite_eq_left (show leafName = leafName ∧ leafSignature = leafSignature from ⟨rfl, rfl⟩)] at h
 

@@ -25,13 +25,14 @@ def bcsgSignature : Common.AST.signature :=
 def bcsgName := Prototype.rocqString "bestcell_sg_core"
 def bcsgFunction := Common.AST.EF_external bcsgName bcsgSignature
 
-/-- The replaced definitions: `nextelement`, `refine_sg_pure` and `bestcell_sg_core` become
-    externals. -/
-def replaced {F V : Type} (id : Common.AST.ident) (leaf sg bcsg : F) (gd : globdef F V) :
+/-- The replaced definitions: `nextelement`, `refine_sg_pure`, `bestcell_sg_core` and
+    `nv_put_core` (`puFunction`, as in dense) become externals. -/
+def replaced {F V : Type} (id : Common.AST.ident) (leaf sg bcsg pu : F) (gd : globdef F V) :
     globdef F V :=
   if id = Source.sparse.id.nextelement then .Gfun leaf
   else if id = Source.sparse.id.refine_sg_pure then .Gfun sg
   else if id = Source.sparse.id.bestcell_sg_core then .Gfun bcsg
+  else if id = Source.sparse.id.nv_put_core then .Gfun pu
   else gd
 
 /-- Every global but `bestcell_sg_count`, which only `bestcell_sg_core` calls. -/
@@ -43,13 +44,14 @@ def kept {G : Type} (g : Common.AST.ident × G) : Bool :=
 def externalTarget : X86.Asm.program :=
   { Build.sparseAsm.program with prog_defs := (Build.sparseAsm.program.prog_defs.filter kept).map (
       fun (id, gd) => (id, replaced id (.External leafFunction) (.External sgFunction)
-        (.External bcsgFunction) gd)) }
+        (.External bcsgFunction) (.External puFunction) gd)) }
 
 def externalSource : Clight.program :=
   { Source.sparse.locals with prog_defs := Source.sparse.locals.prog_defs.map fun (id, gd) =>
       (id, replaced id (externalDecl leafFunction Source.sparse.fn.nextelement)
         (externalDecl sgFunction Source.sparse.fn.refine_sg_pure)
-        (externalDecl bcsgFunction Source.sparse.fn.bestcell_sg_core) gd) }
+        (externalDecl bcsgFunction Source.sparse.fn.bestcell_sg_core)
+        (externalDecl puFunction Source.sparse.fn.nv_put_core) gd) }
 
 def compileExternal := Driver.Compiler.transf_clight2_program Build.config (Prototype.selectionFor Build.config)
   Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration externalSource

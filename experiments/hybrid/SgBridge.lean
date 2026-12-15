@@ -80,6 +80,7 @@ theorem sg_bridge (real : SgRealizes) (p : Abi.Placement) {rs m tr rs' m'}
   change (if sgName = leafName ∧ sgSignature = leafSignature then FrameExternal
     else if sgName = sgName ∧ sgSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
     else if sgName = bcsgName ∧ sgSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
+    else if sgName = puName ∧ sgSignature = puSignature then Footprint.Sem PutCore.spec
     else Statement.extSem sgName sgSignature) se vs m t v m' at h
   have ne : ¬ (sgName = leafName ∧ sgSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

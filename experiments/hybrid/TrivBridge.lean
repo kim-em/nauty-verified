@@ -77,6 +77,7 @@ theorem triv_bridge (p : Placement) {rs m tr rs' m'}
     else if trivName = iaName ∧ trivSignature = iaSignature then Footprint.Sem IsautomCore.spec
     else if trivName = rcName ∧ trivSignature = rcSignature then Footprint.Sem RefineCore.spec
     else if trivName = psName ∧ trivSignature = psSignature then Footprint.Sem PermsetCore.spec
+    else if trivName = puName ∧ trivSignature = puSignature then Footprint.Sem PutCore.spec
     else Statement.extSem trivName trivSignature) se vs m t v m' at h
   have ne : ¬ (trivName = leafName ∧ trivSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel
