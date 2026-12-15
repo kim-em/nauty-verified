@@ -1,0 +1,11 @@
+t37_cmov32_rex.S                                  [[92mPASS[0m] (native, SDE)
+t37_incl_mem_idx.S                                [[92mPASS[0m] (native, SDE)
+t37_incl_misc.S                                   [[92mPASS[0m] (native, SDE)
+t37_incl_r15d.S                                   [[92mPASS[0m] (native, SDE)
+t37_incq_reg.S                                    [[92mPASS[0m] (native, SDE)
+t37_subl_rex_a.S                                  [[92mPASS[0m] (native, SDE)
+t37_subl_rex_b.S                                  [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 7/7 passed
+[1m============================================================[0m
