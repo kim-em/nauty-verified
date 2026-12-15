@@ -4,7 +4,7 @@ import Track4.Sp.Fn.RefineSg.NtLT
 import Track4.Sp.Fn.RefineSg.DistCIZ
 import Track4.Sp.Fn.RefineSg.DistCTZ
 import Track4.Sp.Fn.RefineSg.DistE
-import Track4.Sp.Fn.Distvals
+import Track4.Sp.Fn.T3Distvals.Spec
 import Track4.Sp.Fn.Sortints
 import Track4.Sp.Fn.T3Sortints.Spec
 import Track4.Sp.Fn.Sortindirect
@@ -28,7 +28,8 @@ theorem sparse_refine_sg_spec_of (hTriv : SegTrivialAt SortintsSpec 0x40deda)
       RefineSgC (Int64.ofInt refineSgA) G sg L M pl pp level pnc pcnt pact pcode lab ptn active
         numcells snSz sn R ra :=
   refine_of_segs hTriv h963 h887 ntInsSeg ntTailSeg entrySeg instSeg tailSeg_of
-    (fun G sg L v0 pd D dcap qSz q R ra => sparse_distvals_spec G sg L v0 pd D dcap qSz q R ra)
+    (fun G sg L v0 pd D dcap qSz q R ra =>
+      Distvals.T3.t3s_distvals_spec G sg L v0 pd D dcap qSz q R ra)
     (fun p X s l R ra => Track3.SpSortints.t3s_sortints_spec p X s l R ra)
     (fun p X s l q Y R ra => Sortindirect.sortindirect_spec p X s l q Y R ra)
 
