@@ -29,8 +29,6 @@ theorem ctx_spec [Kraken.WellFormedLayout triv] : CtxSpec := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := h.lc_lt; omega)]
   have h80 : Mem.loadInt E.s0.dmem (E.A + 80#64) 8 = some ((BitVec.ofNat 64 lc).toNat : Int) := by
     rw [hlc']; exact h.f_lc
-  have h56 : Mem.loadInt E.s0.dmem (E.A + 56#64) 4 = some ((BitVec.ofInt 32 E.P.level).toNat : Int) := by
-    rw [toNat_ofInt32']; exact h.f_level
   have h60 : Mem.loadInt E.s0.dmem (E.A + 60#64) 4 = some ((BitVec.ofNat 32 E.P.m).toNat : Int) := by
     rw [toNat_ofNat32' _ (by omega)]; exact h.f_m
   have h68 : Mem.loadInt E.s0.dmem (E.A + 68#64) 4 = some ((BitVec.ofNat 32 E.P.split1).toNat : Int) := by
@@ -43,12 +41,12 @@ theorem ctx_spec [Kraken.WellFormedLayout triv] : CtxSpec := by
   have hl : Mem.loadInt E.s0.dmem (E.lab + BitVec.ofNat 64 (4 * E.P.split1)) 4 =
       some ((BitVec.ofNat 32 (st.lab E.P.split1).toNat).toNat : Int) := by
     rw [load_lab h himg _ hsp, toNat_ofInt32', toNat_ofNat32' _ (by omega)]; congr 1; omega
-  refine At.seq (blk_entry E.s0 E.A E.g E.lab E.bucket E.count (BitVec.ofNat 64 lc) (BitVec.ofInt 32 E.P.level)
+  refine At.seq (blk_entry E.s0 E.A E.g E.lab E.bucket E.count (BitVec.ofNat 64 lc)
     E.P.m E.P.n E.P.split1 (st.lab E.P.split1).toNat (by omega) (by omega) (by omega) (by omega) hA h80 h.p_lab
-    h.p_bucket h64 h.p_count h56 h68 hl h60 h0) ?_
+    h.p_bucket h64 h.p_count h68 hl h60 h0) ?_
   intro d0 hr0 hz0 hmd0 hdf0
   have O : Outer E (st.lab E.P.split1).toNat st 0 0 d0 :=
-    ⟨by rw [hr0]; exact hA, by rw [hr0], by rw [hr0]; rfl, by rw [hr0], by rw [hr0], by rw [hr0], by rw [hr0],
+    ⟨by rw [hr0]; exact hA, by rw [hr0], by rw [hr0]; rfl, by rw [hr0], by rw [hr0],
      by rw [hr0], by rw [hz0]; rfl, by rw [hr0]; rfl, by rw [hr0]; rfl, by rw [hz0, hlc],
      by rw [hdf0], by rw [hmd0]; exact himg⟩
   have hwf : Wf E.P st := ⟨hD.lab, hcnt, hD.longcode⟩
