@@ -13,7 +13,8 @@ pieces; `coreBody_eq` pins it to `dense.body.bestcell_core`. It loads its argume
 struct into temporaries (`coreLoads`), so `workperm`, `workset` and `bucket` are the
 temporaries `id.wp`, `id.ws`, `id.bk`, and sets bits by shifts (`NV_ADD`). The static
 `bestcell` (`body_eq`) keeps its three `DYNALLOC1`s, zeroes `workperm[0..n)` and
-`bucket[0..n)` (`zeroLoop`), stores the struct `nv_bc_arg`'s fields (`bcArgs`), clears
+`bucket[0..n)` (`zeroLoop`: four `int`s of each by two 8-byte stores per pass, `zeroQuad`,
+then one of each, `zeroTail`), stores the struct `nv_bc_arg`'s fields (`bcArgs`), clears
 `workset` (`wsClear`), so the regions `bestcell_core` reads hold plain bytes, and calls
 `bestcell_core` (`coreCall`).
 -/
@@ -55,6 +56,9 @@ abbrev gws : Common.AST.ident := dense.id.«naugraph:workset»
 abbrev wssz : Common.AST.ident := dense.id.«naugraph:workset_sz»
 abbrev gbk : Common.AST.ident := dense.id.«naugraph:bucket»
 abbrev bksz : Common.AST.ident := dense.id.«naugraph:bucket_sz»
+/-- `bestcell`'s local copies `wp` and `b` of `workperm` and `bucket`. -/
+abbrev zwp : Common.AST.ident := dense.id.wp
+abbrev zb : Common.AST.ident := dense.id.b
 abbrev msg : Common.AST.ident := dense.id.«naugraph:__stringlit_5»
 /-- `bestcell`'s temporaries. -/
 abbrev t3 : Common.AST.ident := idOf 703
@@ -353,17 +357,56 @@ abbrev coreCall : statement :=
       [.Eaddrof bcArg (tptr bcTy)]))
     (.Sreturn (some (.Ecast (.Etempvar id.res tlong) tint)))
 
-/-- `for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }` for the globals. -/
-abbrev zeroLoop : statement := NautyVerified.Logic.forLoop id.i id.n
-  (.Ssequence (sk (.Sassign (Alloc.gat id.gwp (tv id.i)) (ci 0 tint)))
-    (sk (.Sassign (Alloc.gat id.gbk (tv id.i)) (ci 0 tint))))
+/-- `*(long *)(e) = 0;` -/
+abbrev lzero (e : expr) : statement :=
+  sk (.Sassign (.Ederef (.Ecast e (tptr tlong)) tlong) (ci 0 tint))
+
+/-- `p + e` for an `int *` temporary `p`. -/
+abbrev padd (p : Common.AST.ident) (e : expr) : expr :=
+  .Ebinop .Oadd (.Etempvar p (tptr tint)) e (tptr tint)
+
+/-- `p + i + 2` for an `int *` temporary `p`. -/
+abbrev padd2 (p : Common.AST.ident) : expr :=
+  .Ebinop .Oadd (padd p (tv id.i)) (ci 2 tint) (tptr tint)
+
+/-- `for (i = 0; i < n - 3; i += 4) { *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
+    *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0; }` -/
+abbrev zeroQuad : statement :=
+  .Ssequence
+    (.Ssequence .Sskip (.Sset id.i (ci 0 tint)))
+    (.Sloop
+      (.Ssequence
+        (.Ssequence .Sskip
+          (.Sifthenelse (.Ebinop .Olt (tv id.i) (.Ebinop .Osub (tv id.n) (ci 3 tint) tint) tint)
+            .Sskip .Sbreak))
+        (.Ssequence (lzero (padd id.zwp (tv id.i)))
+          (.Ssequence (lzero (padd2 id.zwp))
+            (.Ssequence (lzero (padd id.zb (tv id.i))) (lzero (padd2 id.zb))))))
+      (.Ssequence .Sskip (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 4 tint) tint))))
+
+/-- `for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }` -/
+abbrev zeroTail : statement :=
+  .Sloop
+    (.Ssequence
+      (.Ssequence .Sskip
+        (.Sifthenelse (.Ebinop .Olt (tv id.i) (tv id.n) tint) .Sskip .Sbreak))
+      (.Ssequence (sk (.Sassign (tat id.zwp (tv id.i)) (ci 0 tint)))
+        (sk (.Sassign (tat id.zb (tv id.i)) (ci 0 tint)))))
+    (.Ssequence .Sskip (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))
+
+/-- `wp = workperm; b = bucket;`, the two loops zeroing `workperm[0..n)` and `bucket[0..n)`,
+    then `rest`. -/
+abbrev zeroLoop (rest : statement) : statement :=
+  .Ssequence (sk (.Sset id.zwp (.Evar id.gwp (tptr tint))))
+    (.Ssequence (sk (.Sset id.zb (.Evar id.gbk (tptr tint))))
+      (.Ssequence zeroQuad (.Ssequence zeroTail rest)))
 
 abbrev body : statement :=
   .Ssequence (Alloc.dynalloc1 id.wsz id.gwp tint (tv id.n) id.t3 id.t4 id.msg 9)
     (.Ssequence (Alloc.dynalloc1 id.wssz id.gws tulong (tv id.m) id.t5 id.t6 id.msg 9)
       (.Ssequence
         (Alloc.dynalloc1 id.bksz id.gbk tint (.Ebinop .Oadd (tv id.n) (ci 2 tint) tint) id.t7 id.t8 id.msg 9)
-        (.Ssequence zeroLoop (bcArgs (.Ssequence wsClear coreCall)))))
+        (zeroLoop (bcArgs (.Ssequence wsClear coreCall)))))
 
 kernel_rfl body_eq : dense.body.«naugraph:bestcell» = body
 
