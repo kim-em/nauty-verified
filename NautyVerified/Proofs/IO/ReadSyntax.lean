@@ -13,7 +13,7 @@ return, or `nv_read_ints`'s store and `j++`.
 
 Since check36 both functions first run a fast path (`fastP`, c/opt/nv_io.c,
 c_source.nv_io_fast_read): its loads of `q[0..10]` take the temporaries 703..713
-(`R.tq k`), so the parse's temporaries are 714..721. The pointer `q` is a parameter:
+(`R.tq 703 k`), so the parse's temporaries are 714..721. The pointer `q` is a parameter:
 the dense and the sparse link number it differently. The parse itself (`parse`) is
 the original code, unchanged.
 -/
@@ -43,8 +43,10 @@ abbrev t720 : ident := idOf 720
 abbrev t721 : ident := idOf 721
 abbrev i : ident := Source.dense.id.i
 abbrev d : ident := Source.dense.id.d
-/-- The temporary of the fast path's load of `q[k]`, `k ≤ 10`. -/
-abbrev tq (k : Nat) : ident := idOf (703 + k)
+/-- The temporary of the fast path's load of `q[k]`, `k ≤ 10`, numbered from `tb`
+(703 in `nv_read` and `nv_read_ints`; 703 and 715 for the two numbers of each edge in
+dense_main.c's `nv_read_edges`). -/
+abbrev tq (tb k : Nat) : ident := idOf (tb + k)
 end R
 
 /-- A statement after a skip, as SimplExpr emits them. -/
@@ -184,12 +186,12 @@ abbrev packE : expr :=
  rungs; tail } }`, where the rungs load `q[1]`, ..., `q[10]` (`loadQ 1` then `rungIf 9 1`) and set `i`. -/
 
 /-- `d = q[k] - 48;`: a volatile byte load through `q` into the temporary `tq k`. -/
-@[irreducible] def loadQ (q : ident) (k : Nat) : statement :=
+@[irreducible] def loadQ (q : ident) (tb k : Nat) : statement :=
   .Ssequence
-    (sk (.Sbuiltin (some (R.tq k)) (.EF_vload .Mint8unsigned) [tptr tvuchar]
+    (sk (.Sbuiltin (some (R.tq tb k)) (.EF_vload .Mint8unsigned) [tptr tvuchar]
       [.Eaddrof (.Ederef (.Ebinop .Oadd (.Etempvar q (tptr tvuchar)) (ci k tint) (tptr tvuchar)) tvuchar)
         (tptr tvuchar)]))
-    (.Sset R.d (.Ebinop .Osub (.Etempvar (R.tq k) tvuchar) (ci 48 tint) tint))
+    (.Sset R.d (.Ebinop .Osub (.Etempvar (R.tq tb k) tvuchar) (ci 48 tint) tint))
 
 /-- `(unsigned int)d > 9U` -/
 abbrev gtD : expr := .Ebinop .Ogt (.Ecast (.Etempvar R.d tint) tuint) (ci 9 tuint) tint
@@ -207,22 +209,34 @@ abbrev vstep : statement :=
 /-- The test of `d = q[k] - 48` and what follows, `n` more rungs to go:
 `if ((unsigned)d > 9) i = k; else { v = 10 v + d; d = q[k+1] - 48; ... }`, the innermost `else`
 (at `k = 10`) ending with `i = 0`. -/
-def rungIf (q : ident) : Nat → Nat → statement
+def rungIf (q : ident) (tb : Nat) : Nat → Nat → statement
   | 0, k => sk (.Sifthenelse gtD (setI k) (.Ssequence vstep (setI 0)))
-  | n + 1, k => sk (.Sifthenelse gtD (setI k) (.Ssequence vstep (.Ssequence (loadQ q (k + 1)) (rungIf q n (k + 1)))))
+  | n + 1, k => sk (.Sifthenelse gtD (setI k) (.Ssequence vstep (.Ssequence (loadQ q tb (k + 1)) (rungIf q tb n (k + 1)))))
 
 /-- `len - pos >= 12` -/
 abbrev ge12 : expr :=
   .Ebinop .Oge (.Ebinop .Osub (.Etempvar R.len tlong) (.Etempvar R.pos tlong) tlong) (ci 12 tint) tint
 
 /-- The fast path, with `tl` after the rungs (`if (i > 0) ...`). -/
-def fastP (q ib : ident) (tl : statement) : statement :=
+def fastP (q : ident) (tb : Nat) (ib : ident) (tl : statement) : statement :=
   sk (.Sifthenelse ge12
     (.Ssequence (sk (.Sset q (.Ebinop .Oadd (.Evar ib tyIb) (.Etempvar R.pos tlong) (tptr tvuchar))))
-      (.Ssequence (loadQ q 0)
+      (.Ssequence (loadQ q tb 0)
         (sk (.Sifthenelse leD
           (.Ssequence (sk (.Sset R.v (.Ecast (.Etempvar R.d tint) tulong)))
-            (.Ssequence (loadQ q 1) (.Ssequence (rungIf q 9 1) tl)))
+            (.Ssequence (loadQ q tb 1) (.Ssequence (rungIf q tb 9 1) tl)))
+          .Sskip))))
+    .Sskip)
+
+/-- The fast path without a tail (dense_main.c's `nv_read_edges`, check39): the test
+`if (i > 0)` comes after it. -/
+def fastP0 (q : ident) (tb : Nat) (ib : ident) : statement :=
+  sk (.Sifthenelse ge12
+    (.Ssequence (sk (.Sset q (.Ebinop .Oadd (.Evar ib tyIb) (.Etempvar R.pos tlong) (tptr tvuchar))))
+      (.Ssequence (loadQ q tb 0)
+        (sk (.Sifthenelse leD
+          (.Ssequence (sk (.Sset R.v (.Ecast (.Etempvar R.d tint) tulong)))
+            (.Ssequence (loadQ q tb 1) (rungIf q tb 9 1)))
           .Sskip))))
     .Sskip)
 
@@ -243,7 +257,7 @@ abbrev readTail : statement := sk (.Sifthenelse gtI readFastRet .Sskip)
 
 /-- `nv_read`'s Clight: the fast path, then the original parse. -/
 def readBody (st u q sr fl ib : ident) : statement :=
-  unpack st u (.Ssequence (fastP q ib readTail) (parse sr fl ib readRet))
+  unpack st u (.Ssequence (fastP q 703 ib readTail) (parse sr fl ib readRet))
 
 /-- `a[j] = (int)v;` -/
 @[irreducible] def storeS : statement :=
@@ -266,7 +280,7 @@ abbrev intsTail : statement :=
   .Sloop
     (.Ssequence (sk (.Sifthenelse (.Ebinop .Olt (.Etempvar R.j tlong) (.Etempvar R.n tlong) tint)
         .Sskip .Sbreak))
-      (.Ssequence (fastP q ib intsTail) (parse sr fl ib (.Ssequence storeS jinc))))
+      (.Ssequence (fastP q 703 ib intsTail) (parse sr fl ib (.Ssequence storeS jinc))))
     .Sskip
 
 /-- `nv_read_ints`'s Clight. -/

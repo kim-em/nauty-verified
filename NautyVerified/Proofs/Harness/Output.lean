@@ -128,7 +128,7 @@ end
 
 /-- The body of `cgOut`. -/
 abbrev cgBody : statement :=
-  putop (idOf 722)
+  putop (idOf 721)
     (.Ecast (.Ederef (.Ebinop .Oadd (pl dense.id.canong) (tv dense.id.i) (tptr tulong)) tulong) tlong)
 
 theorem cgOut_eq :
@@ -146,7 +146,7 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
     (hQ : ∀ t le' P', OutAt dense.id.nv_outbuf (t₀ ++ t)
         (bs ++ ((List.range (Mw * N)).map fun j => (bv64 (cw j)).toInt).flatMap lineD) P' →
       PTree.get dense.id.op le' = some (.Vint (ir P'.length)) →
-      (∀ x, x ≠ dense.id.i → x ≠ dense.id.op → x ≠ idOf 722 → PTree.get x le' = PTree.get x le) →
+      (∀ x, x ≠ dense.id.i → x ≠ dense.id.op → x ≠ idOf 721 → PTree.get x le' = PTree.get x le) →
       Q.normal t e le' m) :
     Wp Statement.xi ge dense.fn.main
       (forT dense.id.i (.Ebinop .Omul (tv dense.id.m) (tv dense.id.n) tint) cgBody) Q e le m := by
@@ -155,7 +155,7 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
     (∃ P', OutAt dense.id.nv_outbuf (t₀ ++ t)
       (bs ++ ((List.range k).map fun j => (bv64 (cw j)).toInt).flatMap lineD) P' ∧
       PTree.get dense.id.op le' = some (.Vint (ir P'.length))) ∧
-    ∀ x, x ≠ dense.id.i → x ≠ dense.id.op → x ≠ idOf 722 → PTree.get x le' = PTree.get x le
+    ∀ x, x ≠ dense.id.i → x ≠ dense.id.op → x ≠ idOf 721 → PTree.get x le' = PTree.get x le
   refine wp_forT (Inv := Inv) dense.id.i _ _ (Mw * N) hT ?_ ?_ ?_ ?_
   · rintro k t le' m' ⟨hk, hi, -, -, ho⟩
     refine ⟨hk, hi, ?_, rfl⟩
@@ -170,7 +170,7 @@ theorem wp_wordsOut {Q : Post} {e : env} {le : temp_env} {m : mem} {b : block} {
   · rintro k t le' m' hk ⟨-, hi, rfl, ⟨P1, hO1, hop1⟩, ho⟩
     have hpk := Set.eval_word (e := e) harr (by omega) dense.id.canong
       (by rw [ho _ (by decide) (by decide) (by decide)]; exact hp) (tv dense.id.i) k hk hi rfl
-    refine wp_putopW putDense (idOf 722) dense.id.op (w := cw k) hw ?_ hO1 fun t' P' hO' => ?_
+    refine wp_putopW putDense (idOf 721) dense.id.op (w := cw k) hw ?_ hO1 fun t' P' hO' => ?_
     · simp only [Exec.evalExprlist]
       rw [show Exec.evalExpr ge e le' m'
         (.Ecast (.Ederef (.Ebinop .Oadd (pl dense.id.canong) (tv dense.id.i) (tptr tulong)) tulong) tlong) =
@@ -324,22 +324,22 @@ theorem wp_statsG {ge : genv} (io : PutEnv ge) (L : StatsLay ge) {f : function}
       Statement.asLong nn, Statement.asLong nb, Statement.asInt ml, Statement.asLong tc,
       Statement.asLong cu, 0].flatMap lineD) [] → Q.ret t (.Vint (ir 0)) m') :
     Wp Statement.xi ge f
-      (.Ssequence (putop' io (idOf 723) (ci 5 tint))
-      (.Ssequence (putop' io (idOf 724)
+      (.Ssequence (putop' io (idOf 722) (ci 5 tint))
+      (.Ssequence (putop' io (idOf 723)
         (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numorbits tint))
-      (.Ssequence (putop' io (idOf 725)
+      (.Ssequence (putop' io (idOf 724)
         (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numgenerators tint))
-      (.Ssequence (putop' io (idOf 726)
+      (.Ssequence (putop' io (idOf 725)
         (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numnodes tulong) tlong))
-      (.Ssequence (putop' io (idOf 727)
+      (.Ssequence (putop' io (idOf 726)
         (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.numbadleaves tulong) tlong))
-      (.Ssequence (putop' io (idOf 728)
+      (.Ssequence (putop' io (idOf 727)
         (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.maxlevel tint))
-      (.Ssequence (putop' io (idOf 729)
+      (.Ssequence (putop' io (idOf 728)
         (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.tctotal tulong) tlong))
-      (.Ssequence (putop' io (idOf 730)
+      (.Ssequence (putop' io (idOf 729)
         (.Ecast (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.canupdates tulong) tlong))
-      (.Ssequence (putop' io (idOf 731)
+      (.Ssequence (putop' io (idOf 730)
         (.Efield (.Evar dense.id.stats (Tstruct dense.id.«_1024» noattr)) dense.id.errstatus tint))
       (.Ssequence (sk (.Scall none (.Evar io.idFlush (tfun [tint] .Tvoid)) [tv dense.id.op]))
         (sk (.Sreturn (some (ci 0 tint)))))))))))))) Q e le m := by
@@ -355,55 +355,55 @@ theorem wp_statsG {ge : genv} (io : PutEnv ge) (L : StatsLay ge) {f : function}
         (PTree.set tmp (.Vint (ir P'.length)) le')) m (.Etempvar dense.id.op tint) =
         some (.Vint (ir P'.length)) := fun _ _ _ => by simp only [Exec.evalExpr, temps_gss]
   apply wp_seq
-  refine wp_putopW io (idOf 723) dense.id.op hw (hc le P hop) hO fun t1 P1 h1 => ?_
+  refine wp_putopW io (idOf 722) dense.id.op hw (hc le P hop) hO fun t1 P1 h1 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 724) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir no)) hw ?_ h1
+  refine wp_putopW io (idOf 723) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir no)) hw ?_ h1
     fun t2 P2 h2 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.numorbits bst) ofs_numorbits rfl hno.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 725) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ng)) hw ?_ h2
+  refine wp_putopW io (idOf 724) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ng)) hw ?_ h2
     fun t3 P3 h3 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.numgenerators bst) ofs_numgenerators rfl hng.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 726) dense.id.op (w := lr nn) hw ?_ h3 fun t4 P4 h4 => ?_
+  refine wp_putopW io (idOf 725) dense.id.op (w := lr nn) hw ?_ h3 fun t4 P4 h4 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [Exec.evalExpr, eval_stats he (L.numnodes bst) ofs_numnodes rfl hnn.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 727) dense.id.op (w := lr nb) hw ?_ h4 fun t5 P5 h5 => ?_
+  refine wp_putopW io (idOf 726) dense.id.op (w := lr nb) hw ?_ h4 fun t5 P5 h5 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [Exec.evalExpr, eval_stats he (L.numbadleaves bst) ofs_numbadleaves rfl hnb.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 728) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ml)) hw ?_ h5
+  refine wp_putopW io (idOf 727) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir ml)) hw ?_ h5
     fun t6 P6 h6 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.maxlevel bst) ofs_maxlevel rfl hml.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 729) dense.id.op (w := lr tc) hw ?_ h6 fun t7 P7 h7 => ?_
+  refine wp_putopW io (idOf 728) dense.id.op (w := lr tc) hw ?_ h6 fun t7 P7 h7 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [Exec.evalExpr, eval_stats he (L.tctotal bst) ofs_tctotal rfl htc.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 730) dense.id.op (w := lr cu) hw ?_ h7 fun t8 P8 h8 => ?_
+  refine wp_putopW io (idOf 729) dense.id.op (w := lr cu) hw ?_ h7 fun t8 P8 h8 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [Exec.evalExpr, eval_stats he (L.canupdates bst) ofs_canupdates rfl hcu.load]
     rfl
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW io (idOf 731) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir 0)) hw ?_ h8
+  refine wp_putopW io (idOf 730) dense.id.op (w := Cfrontend.Cop.cast_int_long .Signed (ir 0)) hw ?_ h8
     fun t9 P9 h9 => ?_
   · simp only [Exec.evalExprlist, hopE]
     rw [eval_stats he (L.errstatus bst) ofs_errstatus rfl her.load]

@@ -1,5 +1,6 @@
 import NautyVerified.Proofs.Harness.PartMain
 import NautyVerified.Proofs.Harness.Graph
+import NautyVerified.Proofs.Harness.Edges
 
 /-!
 # The input phase of `main`
@@ -41,6 +42,7 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
     (hMw : Mw < 2147483648)
     (her : PTree.get dense.id.nv_read e = none) (heri : PTree.get dense.id.nv_read_ints e = none)
     (heb : PTree.get dense.id.«dense_main:bit» e = none) (heg : PTree.get dense.id.g e = none)
+    (hef : PTree.get dense.id.«dense_main:nv_read_edges» e = none)
     (hcol : PTree.get dense.id.colour le = some (.Vptr bcol Ptrofs.zero))
     (hg : PTree.get dense.id.g le = some (.Vptr bg Ptrofs.zero))
     (hn : PTree.get dense.id.n le = some (.Vint (ir N)))
@@ -140,37 +142,31 @@ theorem wp_tInput {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bg : bloc
   have hbit4 : Set.BitTable m4 Block.denseMainBit :=
     ((hbit.unch hu1 hb2.symm).unch hu4 hb1.symm)
   apply wp_seq
-  rw [edgeLoop_eq]
-  refine wp_edges (σ₀ := σ₀) (t₀ := t₀ ++ (t1 ++ t3)) es hne hMN hNM ha4
+  refine wp_edgesCall es hne hMN hNM ha4
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)]; exact hg)
     (by rw [ho4 _ (by decide) (by decide), hle3 _ (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)]; exact hm)
     (by rw [ho4 _ (by decide) (by decide)]; exact temps_gss _ _ _)
-    hbit4 heb heg her hb1
-    ⟨pos3, len3, lo32 (es.length : Int), r1,
-      by rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide), temps_gss],
-      lo32_lt _, show RdAt _ _ ((t₀ ++ (t1 ++ t3)) ++ E0) _ _ _ from by
-        rw [append_E0, ← trace_append_assoc]; exact hR3,
-      by rw [edgeRest_zero]; exact hC2⟩
-    fun t5 le5 m5 hR5 ha5 hu5 hg5 ho5 => ?_
+    hbit4 hb1 hef
+    (by rw [ho4 _ (by decide) (by decide), temps_gso _ _ (by decide), temps_gss]) (lo32_lt _)
+    (show RdAt _ _ (t₀ ++ (t1 ++ t3)) _ _ _ from by rw [← trace_append_assoc]; exact hR3)
+    hC2 ?_
+  intro t5 pos5 len5 m5 hR5 ha5 hu5 hg5
   simp only [seqPost, Post.after]
-  have h := hQ (t1 ++ (t3 ++ t5)) le5 m5
-    (by
-      obtain ⟨p5, l5, lo5, h1, h2, h3⟩ := hR5
-      refine ⟨p5, l5, lo5, h1, h2, ?_⟩
-      simpa only [List.append_nil, append_E0, trace_append_assoc] using h3)
+  have h := hQ (t1 ++ (t3 ++ t5)) (PTree.set dense.id.st (.Vlong (packSt pos5 len5 0))
+      (PTree.set (idOf 714) (.Vlong (packSt pos5 len5 0)) le4)) m5
+    ⟨pos5, len5, 0, temps_gss _ _ _, by decide, by simpa only [trace_append_assoc] using hR5⟩
     (ha1'.unch (hu4.trans hu5) hb3)
     ha5
     (hu1.mono (fun z hz => .inl hz) |>.trans ((hu4.trans hu5).mono fun z hz => .inr hz))
     (fun z hz => hg5 _ (hg4 _ ((hv1 z).1 hz)))
-    (by rw [ho5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      ho4 _ (by decide) (by decide)]
+    (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), ho4 _ (by decide) (by decide)]
         try simp only [le3]
         rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]
         exact hmx2)
     (fun x ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ => by
-      rw [ho5 x h1 h9 h10 h11 h12 h4, ho4 x h7 h8, hle3 x h1 h2 h3 h4 h5 h6])
+      rw [temps_gso _ _ h4, temps_gso _ _ h11, ho4 x h7 h8, hle3 x h1 h2 h3 h4 h5 h6])
   simp only [Post.after, trace_append_assoc, append_E0] at h ⊢
   exact h
 

@@ -215,7 +215,7 @@ abbrev endBodyT (tmp : ident) : statement :=
     (.Sifthenelse (tv tmp) (sk (.Sassign (ix dense.id.ptn (tv dense.id.i)) (ci 0 tint))) .Sskip)
 
 /-- The body of `endLoop`. -/
-abbrev endBody : statement := endBodyT (idOf 716)
+abbrev endBody : statement := endBodyT (idOf 715)
 
 theorem endLoop_eq :
     .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) endLoop = forT dense.id.i (tv dense.id.n) endBody :=
@@ -410,10 +410,10 @@ theorem wp_ends {Q : Post} {e : env} {le : temp_env} {m : mem} {bcol bl bp : blo
     (hparr : ArrayAt m .Mint32 bp 0 (ints (endPtn key L N 0)) N)
     (hb1 : bp ≠ bcol) (hb2 : bp ≠ bl)
     (hQ : ∀ le' m', ArrayAt m' .Mint32 bp 0 (ints (endPtn key L N N)) N → Unch m m' (· = bp) →
-      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → (∀ x, x ≠ dense.id.i → x ≠ idOf 716 → PTree.get x le' = PTree.get x le) →
+      (∀ z, Mem.valid_block m z → Mem.valid_block m' z) → (∀ x, x ≠ dense.id.i → x ≠ idOf 715 → PTree.get x le' = PTree.get x le) →
       Q.normal E0 e le' m') :
     Wp Statement.xi ge dense.fn.main (forT dense.id.i (tv dense.id.n) endBody) Q e le m :=
-  wp_endsG (idOf 716) (by decide) (by decide) (by decide) (by decide) (by decide) key cs hcs hkey hN0 hN L
+  wp_endsG (idOf 715) (by decide) (by decide) (by decide) (by decide) (by decide) key cs hcs hkey hN0 hN L
     hLs hLlen hcol hlab hptn hn hcarr hlarr hparr hb1 hb2 hQ
 
 end NautyVerified.Proofs.Harness

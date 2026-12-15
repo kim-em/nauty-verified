@@ -128,7 +128,8 @@ abbrev dmBit (y : ident) : expr :=
 abbrev addEdgeS (x y : ident) : statement :=
   sk (.Sassign (gword x y) (.Ebinop .Oor (gword x y) (dmBit y) tulong))
 
-/-- The edge loop's body. -/
+/-- The body of the original edge loop (c/harness/dense_main.c; since check39 main calls
+`nv_read_edges` instead, `Edges.lean`, whose contract `wp_edges` also meets). -/
 abbrev edgeBody : statement :=
   .Ssequence (rdst (idOf 714))
     (.Ssequence (sk (.Sset dense.id.a (.Ecast (.Etempvar dense.id.st tlong) tint)))
@@ -136,8 +137,6 @@ abbrev edgeBody : statement :=
         (.Ssequence (sk (.Sset dense.id.b (.Ecast (.Etempvar dense.id.st tlong) tint)))
           (.Ssequence (addEdgeS dense.id.a dense.id.b) (addEdgeS dense.id.b dense.id.a)))))
 
-theorem edgeLoop_eq :
-    .Ssequence (sk (.Sset dense.id.i (ci 0 tint))) edgeLoop = forT dense.id.i (tv dense.id.ne) edgeBody := rfl
 
 /-- The words after setting bit `y` of row `x`. -/
 abbrev setEdge (Mw : Nat) (W : Nat → Lib.Integers.int64) (x y : Nat) : Nat → Lib.Integers.int64 :=

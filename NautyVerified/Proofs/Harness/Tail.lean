@@ -123,21 +123,21 @@ theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : me
   have hle0 : ∀ x, x ≠ dense.id.op → PTree.get x le0 = PTree.get x le := fun x h => temps_gso _ _ h
   show Wp _ _ _ _ _ _ le0 _
   apply wp_seq
-  refine wp_putopW putDense (idOf 717) dense.id.op hw (eval_ci bst m 2 hop0) (OutAt.start _)
+  refine wp_putopW putDense (idOf 716) dense.id.op hw (eval_ci bst m 2 hop0) (OutAt.start _)
     fun t1 P1 w1 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putintsG putDense (idOf 718) dense.id.op dense.id.lab dense.id.n hwi (temps_gss _ _ _)
+  refine wp_putintsG putDense (idOf 717) dense.id.op dense.id.lab dense.id.n hwi (temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hl)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hn)
     hN hs2 hlab w1 hpis nl fun t2 P2 m2 w2 hu2 _ hp2 hpis2 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW putDense (idOf 719) dense.id.op hw (eval_ci bst m2 3 (temps_gss _ _ _)) w2
+  refine wp_putopW putDense (idOf 718) dense.id.op hw (eval_ci bst m2 3 (temps_gss _ _ _)) w2
     fun t3 P3 w3 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putintsG putDense (idOf 720) dense.id.op dense.id.orbits dense.id.n hwi (temps_gss _ _ _)
+  refine wp_putintsG putDense (idOf 719) dense.id.op dense.id.orbits dense.id.n hwi (temps_gss _ _ _)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact ho)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
     hN hs4 (horb.unch hu2 no) w3 hpis2 no fun t4 P4 m4 w4 hu4 _ hp4 _ => ?_
@@ -146,7 +146,7 @@ theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : me
     (hp4 z o k p).1 ((hp2 z o k p).1 h)
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW putDense (idOf 721) dense.id.op hw (eval_ci bst m4 4 (temps_gss _ _ _)) w4
+  refine wp_putopW putDense (idOf 720) dense.id.op hw (eval_ci bst m4 4 (temps_gss _ _ _)) w4
     fun t5 P5 w5 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq

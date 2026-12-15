@@ -38,10 +38,12 @@ def InEnv.sparse : InEnv (globalenv sparse.locals) sparse.id.nv_sysread sparse.i
 
 /-- The fast path's pointer `q` (dense and sparse number it differently) is none of the
 other temporaries the proofs track. -/
-theorem qok_dense : QOk dense.id.q :=
-  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem qok_sparse : QOk sparse.id.q :=
-  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem qok_dense : QOk dense.id.q 703 :=
+  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
+    by decide, by decide, by decide, by decide, by decide⟩
+theorem qok_sparse : QOk sparse.id.q 703 :=
+  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
+    by decide, by decide, by decide, by decide, by decide⟩
 
 theorem sparse_read_body :
     sparse.fn.nv_read.fn_body =
