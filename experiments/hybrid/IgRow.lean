@@ -195,4 +195,104 @@ theorem reset_run {E : Ctx} (h : E.Ok) (v0 : Int) (i : Nat) (st : St) (d : Machi
       (by rw [hr1]; simp only [inc32]) hz1 hdf1 (by rw [hm1]; exact hI0.mem) hI0.mok
       (by have := hI.vr; show -2 ^ 31 ≤ st.val + 1 ∧ st.val + 1 < 2 ^ 31; omega)
 
+
+/-- The marks and the tests of a row (33 to 78 or 97). -/
+theorem body_run {E : Ctx} (h : E.Ok) (v0 : Int) (i : Nat) (hi : i < E.P.n) (st : St) (d : MachineData)
+    (Q : MachineState → Prop) (hI : Inv E v0 i st d)
+    (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 (E.P.p i).toNat)
+    (hrcx : d.regs.rcx.toBitVec = (BitVec.ofInt 32 (E.P.d i)).setWidth 64)
+    (hdeg : E.P.d (E.P.p i).toNat = E.P.d i)
+    (hK : ∀ d', Inv E v0 i ⟨markLoop E.P (lo st.val) (E.P.d i).toNat (E.P.v i) st.mark, st.val⟩ d' →
+      At (if check E.P (lo st.val) (markLoop E.P (lo st.val) (E.P.d i).toNat (E.P.v i) st.mark)
+        (E.P.d i).toNat (E.P.v (E.P.p i).toNat) then 78 else 97) d' Q) :
+    At 33 d Q := by
+  have hn := h.n_lt
+  obtain ⟨hd0, hdl⟩ := h.dom.deg i hi
+  have hdI := h.dI i hi
+  obtain ⟨hp0, hpn⟩ := h.dom.p i hi
+  have hpi : (E.P.p i).toNat < E.P.n := by omega
+  obtain ⟨_, hdl'⟩ := h.dom.deg _ hpi
+  rw [hdeg] at hdl'
+  refine At.seq (blk_di d (BitVec.ofInt 32 (E.P.d i)) hrcx) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have hI1 : Inv E v0 i st d1 := hI.fix (by rw [hr1]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+    (by rw [hr1]) hz1 hdf1 hm1
+  rw [toInt_ofInt32 _ (by omega) hdI]
+  by_cases h0 : E.P.d i ≤ 0
+  · rw [if_pos h0]
+    have e0 : (E.P.d i).toNat = 0 := by omega
+    rw [e0] at hK
+    exact hK d1 hI1
+  rw [if_neg h0]
+  have hc : (E.P.d i).toNat < 2 ^ 31 := by omega
+  refine At.seq (blk_ptrs d1 E.v E.e i (E.P.p i).toNat (E.P.v i) (E.P.v (E.P.p i).toNat) (E.P.d i).toNat hc
+    hI1.r8 hI1.r10 hI1.r15 (by rw [hr1]; exact hrax) (by rw [hr1, hrcx, ofInt_nat64 _ hd0 hdI])
+    (h.load_v hI1.mem i hi) (h.load_v hI1.mem _ hpi)) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  have hs2 : SameFix d2.regs d.regs := by rw [hr2, hr1]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have hI2 : E.Img ⟨st.mark, v0⟩ d2.dmem := by rw [hm2]; exact hI1.mem
+  refine marks_run h v0 st.val Q (E.P.d i).toNat (E.P.v i) st.mark d2
+    (fun j hj => ⟨by omega, h.dom.e i hi j hj⟩) (by omega) hc (by rw [hr2]) (by rw [hs2.2.2.2.1]; exact hI.r11)
+    (by rw [hs2.2.2.2.2.1]; exact hI.rbx)
+    (by rw [hr2]; show d1.regs.rcx.toBitVec = _; rw [hr1, hrcx, ofInt_nat64 _ hd0 hdI])
+    (by rw [hr2]; exact hI1.r13) hI2 hI.mok ?_
+  intro d3 hs3 h133 hsi3 h143 hz3 hdf3 hI3 hM3
+  refine tests_run h v0 st.val Q _ (E.P.d i).toNat (E.P.v (E.P.p i).toNat) d3
+    (fun j hj => ⟨by omega, by have := h.dom.e _ hpi j (by rw [hdeg]; exact hj); exact this⟩) (by omega) hc
+    (by rw [hsi3, hr2]) (by rw [hs3.2.2.2.2.1, hs2.2.2.2.2.1]; exact hI.rbx) (by rw [h143, hr2])
+    (by rw [h133, hr2]; exact hI1.r13) hI3 hM3 ?_
+  intro d4 k4
+  refine hK d4 (hI.set ((hs2.trans hs3).trans k4.fix) (by rw [k4.r13, h133, hr2]; exact hI1.r13)
+    (by rw [k4.zmm, hz3, hz2, hz1]) (by rw [k4.df, hdf3, hdf2, hdf1]) (by rw [k4.mem]; exact hI3) hM3 hI.vr)
+
+/-- One row (20 to 78 or 97). -/
+theorem row_run {E : Ctx} (h : E.Ok) (v0 : Int) (i : Nat) (hi : i < E.P.n) (st : St) (d : MachineData)
+    (Q : MachineState → Prop) (hI : Inv E v0 i st d)
+    (hK : ∀ d', Inv E v0 i (row E.P i st).2 d' → At (if (row E.P i st).1 then 78 else 97) d' Q) :
+    At 20 d Q := by
+  have hn := h.n_lt
+  obtain ⟨hp0, hpn⟩ := h.dom.p i hi
+  have hpi : (E.P.p i).toNat < E.P.n := by omega
+  have hdI := h.dI i hi
+  have hdI' := h.dI _ hpi
+  have hd0 := (h.dom.deg i hi).1
+  have hd0' := (h.dom.deg _ hpi).1
+  refine At.seq (blk_row d E.p (BitVec.ofInt 32 E.P.digraph) i (E.P.p i).toNat (by omega) (by omega)
+    hI.r11 hI.r15 hI.r12 (by rw [h.load_p hI.mem i hi, ofInt_nat32 _ hp0 (by omega)])) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have hI1 : Inv E v0 i st d1 := hI.fix (by rw [hr1]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+    (by rw [hr1]) hz1 hdf1 hm1
+  have hcond : ((E.P.p i).toNat = i ∧ BitVec.ofInt 32 E.P.digraph = 0) ↔ (E.P.p i = i ∧ E.P.digraph = 0) := by
+    rw [show (0 : BitVec 32) = BitVec.ofInt 32 0 from rfl, int_eq32 _ _ h.dg (by omega)]
+    constructor <;> rintro ⟨a, b⟩ <;> exact ⟨by omega, b⟩
+  by_cases hc : E.P.p i = i ∧ E.P.digraph = 0
+  · rw [if_pos (hcond.mpr hc)]
+    have er : row E.P i st = (true, st) := by simp only [row, if_pos hc]
+    rw [er] at hK
+    exact hK d1 hI1
+  rw [if_neg (fun e => hc (hcond.mp e))]
+  refine At.seq (blk_deg d1 E.d i (E.P.p i).toNat (BitVec.ofInt 32 (E.P.d i)) (BitVec.ofInt 32 (E.P.d (E.P.p i).toNat))
+    hI1.r9 hI1.r15 (by rw [hr1]) (h.load_d hI1.mem i hi) (h.load_d hI1.mem _ hpi)) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  have hI2 : Inv E v0 i st d2 := hI1.fix (by rw [hr2]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+    (by rw [hr2]) hz2 hdf2 hm2
+  have hcd := int_eq32 _ _ ⟨by omega, hdI'⟩ ⟨by omega, hdI⟩
+  by_cases hdeg : E.P.d (E.P.p i).toNat = E.P.d i
+  rotate_left
+  · rw [if_neg (fun e => hdeg (hcd.mp e))]
+    have er : row E.P i st = (false, st) := by simp only [row, if_neg hc, ne_eq, hdeg, not_false_eq_true, if_true]
+    rw [er] at hK
+    exact hK d2 hI2
+  rw [if_pos (hcd.mpr hdeg)]
+  refine reset_run h v0 i st d2 Q hI2 ?_
+  intro d3 hI3 hax3 hcx3
+  refine body_run h v0 i hi (reset st) d3 Q hI3 (by rw [hax3, hr2, hr1]) (by rw [hcx3, hr2]) hdeg ?_
+  have er : row E.P i st = (check E.P (lo (reset st).val)
+      (markLoop E.P (lo (reset st).val) (E.P.d i).toNat (E.P.v i) (reset st).mark) (E.P.d i).toNat
+      (E.P.v (E.P.p i).toNat), ⟨markLoop E.P (lo (reset st).val) (E.P.d i).toNat (E.P.v i) (reset st).mark,
+      (reset st).val⟩) := by
+    simp only [row, if_neg hc, ne_eq, hdeg, not_true_eq_false, if_false]
+  rw [er] at hK
+  exact hK
+
 end NautyVerified.Hybrid.IgAsm
