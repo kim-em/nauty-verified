@@ -88,6 +88,64 @@ theorem wv_head (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
       Nat.sub_self, Nat.mul_zero]
     rw [hp]; exact (BitVec.add_zero _).symm
 
+/-- `.Ltr_Wv4`: `rcx` v1, `rdx` c2, `r12` g, `r11` wpc, `rbp` m, `r13` workset + 16 (pair 1),
+`r14` workset + 16 k (the end of the pairs), `rbx` v2, `r15` bucket. -/
+structure MapWv4 (P : TP) (nnt st e v2 v1 : Nat) (c2 : Int) (d : MachineData) : Prop where
+  rcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 v1
+  rdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 c2
+  r12 : d.regs.r12.toBitVec = P.g
+  r11 : d.regs.r11.toBitVec = P.pW + BitVec.ofNat 64 (4 * nnt)
+  rbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 P.M
+  r13 : d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 16
+  r14 : d.regs.r14.toBitVec = P.pS + BitVec.ofNat 64 (16 * (e + 1 - st))
+  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 v2
+  r15 : d.regs.r15.toBitVec = P.pB
+
+set_option maxHeartbeats 1000000 in
+theorem wv_mid (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st v2 e : Nat) (ha : At t P s fr d) (hN : FrNnt P fr nnt)
+    (hm : MapWvb P st v2 e (e + 1) d) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA rWv4 ∧ At t P s fr q.data ∧ MapWv4 P nnt st e v2 0 0 q.data)
+      ⟨d, rA 90⟩ := by
+  have hg := fr_load ha.mem SF.g
+  have hw := fr_load ha.mem SF.wpc
+  have hmm := fr_load ha.mem SF.m
+  sym =>
+  kstep 1
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg ?_
+    tsimp
+    exact slot_eq0 ha.rsp
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hw ?_
+    tsimp; exact slot_eq ha.rsp .wpc rfl
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hmm ?_
+    tsimp; exact slot_eq ha.rsp .m rfl
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, hN.wpc,
+    ha.fix.m, ha.fix.g, BitVec.ofInt_toInt, BitVec.ofInt_natCast, Track4.Fn.ofNat_toNat_u64,
+    Track4.Fn.ofNat_toNat_bv, Track4.Fn.ofInt_disp_zero, BitVec.add_zero, BitVec.setWidth_eq]
+  rename_i v13 _ x _
+  have hx : x = 0#32 := by simp (config := {zetaDelta := true}) only [x, BitVec.xor_self]
+  have h13 : v13 = P.pS + BitVec.ofNat 64 16 := by
+    simp (config := {zetaDelta := true}) only [v13, Track4.Fn.ofNat_toNat_bv, Nat.shiftRight_zero,
+      hm.r13]
+    first | rfl | exact BitVec.add_comm _ _
+  clear_value x v13; subst hx h13
+  refine .done _ ⟨rfl, ha.kbCongr rfl rfl rfl rfl,
+    ⟨rfl, ?_, rfl, rfl, rfl, rfl, ?_, hm.rbx, hm.r15⟩⟩
+  · rw [hm.rdx]; rfl
+  · exact hm.r14
+
 end
 
 end Track3.Targetcell
