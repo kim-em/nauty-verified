@@ -102,7 +102,7 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     simp [nc_ofInt8, setF, ha.fix.stride]
     rw [← BitVec.ofInt_natCast]; congr 1
 
-abbrev kNPst : Nat := 345       -- pair mode: `movl %eax, (%r14,%r8,4)` (after the count)
+abbrev kNPst : Nat := 339       -- pair mode: `movl %eax, (%r14,%r8,4)` (after the count)
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
@@ -364,7 +364,7 @@ theorem t7_wcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → In
   have hk1 : NcKeepW d d1 := hk1
   have ha1 : At t P s fr d1 := hk1.at ha
   rcases hor with ⟨j, hj, he, hpc, hax, hcx⟩ | ⟨hpc, hax⟩
-  · obtain rfl : pc1 = tA 367 := hpc
+  · obtain rfl : pc1 = tA 363 := hpc
     refine eventually_trans _ _ _ _ (t9_w2 t P s fr d1 v j sp.wlo sp.wn ha1 hF hvn hj he hS.win hcx hax
       (by rw [hdx1]) (by rw [hk1.2.2.2.2.2.2.1]; exact hm.2.2.1)) ?_
     rintro ⟨d2, pc2⟩ ⟨hor2, hdx2, hk2⟩
