@@ -647,6 +647,167 @@ theorem wvd_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
   exact .done _ ⟨rfl, ⟨ha.rsp, ha.df, ha.rom, hm1, ha.fix⟩,
     ⟨hm.rcx, rfl, hm.r12, hm.r11, hm.rbp, hm.r13, hm.r14, hm.rbx, hm.r15⟩⟩
 
+set_option maxHeartbeats 1000000 in
+theorem wvn_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWv4 P nnt st e v2 v1 c2 d)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = rA rWv4 ∧ At t P s fr q.data ∧
+          MapWv4 P nnt st e v2 (v1 + 1) c2 q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = rXWv ∧ At t P s fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2))
+      ⟨d, rA rWvn⟩ := by
+  have hnl := hF.nlt
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vcx _ vc st
+  have hvcx : vcx = BitVec.ofNat 64 (v1 + 1) := by
+    simp only [vcx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hm.rcx]; exact rb_succ v1
+  clear_value vcx; subst hvcx
+  have hl : (st.sf != st.of) = decide (v1 + 1 < v2) := by
+    have := Track3.Refine.cond_l64 (BitVec.ofNat 64 (v1 + 1)) (BitVec.ofNat 64 v2)
+    rw [toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)] at this
+    rw [show decide (v1 + 1 < v2) = decide (((v1 + 1 : Nat) : Int) < ((v2 : Nat) : Int)) from
+      decide_eq_decide.mpr Int.ofNat_lt.symm, ← this]
+    simp (config := {zetaDelta := true}) only [st, vc, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      hm.rbx, toInt_ofNat64 (show v1 + 1 < 2^63 by omega), toInt_ofNat64 (show v2 < 2^63 by omega)]
+  clear_value st vc
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hc : v1 + 1 < v2
+  · simp only [hl, decide_eq_true hc, ↓reduceIte]
+    exact .done _ (Or.inl ⟨hc, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨rfl, hm.rdx, hm.r12, hm.r11, hm.rbp, hm.r13, hm.r14, hm.rbx, hm.r15⟩⟩)
+  · simp only [hl, decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ (Or.inr ⟨by omega, rfl, ha.kbCongr rfl rfl rfl rfl, ⟨hm.rbx, hm.r15⟩, hm.rdx⟩)
+
+theorem upd_add_zero (f : Nat → Int) (i : Nat) : upd f i (f i + 0) = f := by
+  funext j; unfold upd; split
+  · rename_i h; subst h; exact Int.add_zero _
+  · rfl
+
+theorem wv4_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 dd : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWv4 P nnt st e v2 v1 c2 d)
+    (hp : WvPairs P st s.ws (e + 1 - st)) (hse : st < e) (hen : e < P.n)
+    (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n)
+    (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2)
+    (hd1 : WvD P st e (s.workperm (nnt + v1)).toNat → dd = 1)
+    (hd0 : ¬ WvD P st e (s.workperm (nnt + v1)).toNat → dd = 0) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = rA rWv4 ∧
+          At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
+          MapWv4 P nnt st e v2 (v1 + 1) (c2 + dd) q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = rXWv ∧
+          At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 (c2 + dd)))
+      ⟨d, rA rWv4⟩ := by
+  refine eventually_trans _ _ _ _
+    (wv4_body t P s fr d nnt st e v2 v1 c2 hF ha hm hp hse hen hM hv1 hv2 hnn hw) ?_
+  rintro ⟨qd, qpc⟩ ⟨(⟨hpc, hD⟩ | ⟨hpc, hD⟩), hA, hM'⟩
+  · simp only at hpc
+    subst hpc
+    rw [hd1 hD]
+    refine eventually_trans _ _ _ _
+      (wvd_step t P s fr qd nnt st e v2 v1 c2 hF hA hM' hv1 hv2 hnn hbk) ?_
+    rintro ⟨qd2, qpc2⟩ ⟨hpc2, hA2, hM2⟩
+    simp only at hpc2
+    subst hpc2
+    exact wvn_step t P _ fr qd2 nnt st e v2 v1 (c2 + 1) hF hA2 hM2 hv1 hv2 hnn
+  · simp only at hpc
+    subst hpc
+    rw [hd0 hD, upd_add_zero, Int.add_zero]
+    exact wvn_step t P s fr qd nnt st e v2 v1 c2 hF hA hM' hv1 hv2 hnn
+
+theorem wv4_loop (t : MachineData) (P : TP) (fr : SF → Int) (nnt st e lo hi v2 : Nat)
+    (ws' : Nat → BitVec 64)
+    (hF : Fx P) (hse : st < e) (hen : e < P.n) (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) :
+    ∀ (k v1 : Nat) (s : St) (c2 : Int) (d : MachineData),
+      At t P s fr d → MapWv4 P nnt st e v2 v1 c2 d → v1 < v2 → v2 - v1 ≤ k →
+      WvPairs P st s.ws (e + 1 - st) →
+      (∀ v, v1 ≤ v → v < v2 → 0 ≤ s.bucket v ∧ s.bucket v ≤ v2) →
+      (∀ v < v2, 0 ≤ s.workperm (nnt + v) ∧ s.workperm (nnt + v) < P.n) →
+      (∀ v < v2, ((winWords P.par ws' (s.workperm (nnt + v)).toNat hi (hi + 1 - lo) lo 0 0).1 ≠ 0 ∧
+          (winWords P.par ws' (s.workperm (nnt + v)).toNat hi (hi + 1 - lo) lo 0 0).2 ≠ 0) ↔
+        WvD P st e (s.workperm (nnt + v)).toNat) →
+      Eventually (step1 t3tcRProg.toExecutable)
+        (fun q => q.pc = rXWv ∧
+          At t P { s with bucket := (winRow P.par s.workperm ws' nnt lo hi v2 k v1 s.bucket c2).1 } fr
+            q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
+            BitVec.ofInt 64 (winRow P.par s.workperm ws' nnt lo hi v2 k v1 s.bucket c2).2)
+        ⟨d, rA rWv4⟩ := by
+  intro k
+  induction k with
+  | zero => intro v1 s c2 d _ _ h1 h2; omega
+  | succ k ih =>
+    intro v1 s c2 d ha hm hv1 hk hp hbk hw hmod
+    have e1 : winRow P.par s.workperm ws' nnt lo hi v2 (k + 1) v1 s.bucket c2 =
+        winRow P.par s.workperm ws' nnt lo hi v2 k (v1 + 1)
+          (upd s.bucket v1 (s.bucket v1 +
+            (if (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).1 ≠ 0 ∧
+              (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).2 ≠ 0
+              then 1 else 0)))
+          (c2 + (if (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).1 ≠ 0 ∧
+              (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).2 ≠ 0
+              then 1 else 0)) := by
+      simp only [winRow, hv1, ↓reduceIte]
+    rw [e1]
+    refine eventually_trans _ _ _ _ (wv4_iter t P s fr d nnt st e v2 v1 c2
+      (if (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).1 ≠ 0 ∧
+        (winWords P.par ws' (s.workperm (nnt + v1)).toNat hi (hi + 1 - lo) lo 0 0).2 ≠ 0
+        then (1 : Int) else 0) hF ha hm hp hse hen hM
+      hv1 hv2 hnn (hw v1 hv1) (hbk v1 (Nat.le_refl _) hv1)
+      (fun hD => if_pos ((hmod v1 hv1).mpr hD))
+      (fun hD => if_neg (fun h => hD ((hmod v1 hv1).mp h)))) ?_
+    rintro ⟨qd, qpc⟩ (⟨hc, hpc, hA, hM'⟩ | ⟨hc, hpc, hA, hR, hdx⟩)
+    · simp only at hpc
+      subst hpc
+      exact ih (v1 + 1) _ _ qd hA hM' hc (by omega) hp
+        (fun v h1 h2 => by
+          simp only [upd, if_neg (show v ≠ v1 by omega)]; exact hbk v (by omega) h2)
+        hw hmod
+    · rw [kb_winRow_stop _ _ _ _ _ _ _ k (v1 + 1) _ _ (by omega)]
+      exact .done _ ⟨hpc, hA, hR, hdx⟩
+
+/-- **Wv** (`TSegWv`). -/
+theorem tsegWv_ok : TSegWv := by
+  intro t P s fr d nnt v2 st e lo hi ws' hF ha hN hm hI hv2 hlo hhi hk hW
+  have hse := hW.wend.1
+  have hen := hW.wend.2.1
+  have hM : 2 * (e + 1 - st) ≤ P.M := by omega
+  have hpst : P.ptn st > P.level := by
+    have := (hI.wpS v2 hv2).2.2; rw [hW.hst]; exact this
+  refine eventually_trans _ _ _ _ (wv_head t P s fr d st v2 e lo hi ha hm) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM1⟩
+  simp only at hpc
+  subst hpc
+  refine eventually_trans _ _ _ _ (wvb_loop t P s fr hF st v2 e hen hM (e + 1 - st) st s.ws qd hA hM1
+    (Nat.le_refl _) (Nat.le_of_lt hse) (by omega) (fun i h => by omega)) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, w, hp, hA, hM1⟩
+  simp only at hpc
+  subst hpc
+  refine eventually_trans _ _ _ _ (wv_mid t P _ fr qd nnt st v2 e hA hN hM1) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM2⟩
+  simp only at hpc
+  subst hpc
+  have h := wv4_loop t P fr nnt st e lo hi v2 ws' hF hse hen hM hv2 hI.nnt2 v2 0 _ 0 qd hA hM2
+    (by have := hI.v21; omega) (by omega) hp (fun v _ h2 => hI.bk v (by omega))
+    (fun v hv => kb_rinv_wp2 hF hI v (by omega))
+    (fun v _ => wv_model P s hF hW hpst _)
+  refine eventually_weaken _ _ _ _ ?_ h
+  rintro q ⟨h1, h2, h3, h4⟩
+  exact ⟨h1, w, h2, h3, h4⟩
+
 end
 
 end Track3.Targetcell
