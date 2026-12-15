@@ -5,6 +5,17 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 0000000000000. Next lead: start here (thirteenth lead's final update, a24dba6a4e94c26a7)
+
+- **Dense it13 PROVED:** t3/i13 864b09ec (P13a + P13b), Final.Dense EXIT 0, 16/16 standard axioms, trusted diff empty vs d14ddbcc. Contract* has only the forced index remaps. Reports are in `l12/p13a/` and `l12/p13b/`.
+  - **I13 a215f2541aae8b8bc** is integrating on t3/i13 (wt-i13): merge opt/track3, receipt, TRUST row 13 (from `l12/trust-row13.txt`, plus the stray row-12 fix and `sde-it13/`), layout-iter13.txt, and E6 (a)/(b)/(c) per `l12/e6/plan.txt`.
+  - Then: run the re-gate of the integration commit's clean rebuild vs fa61e9f9 (>= 6 rounds, both measures; main may also want the 3 x 10 alignment gate). Run `~/track3-scratch/l11/ct.sh COMMIT d13` under a Monitor (re-arm on expiry). Send main the log lines (axioms, constant count, shas, EXIT 0, 0 sorryAx). After main checks them, `git merge --no-ff COMMIT` into opt/track3.
+- **Dense it14 = EW4** (t3/ew4 695a38c2, ELF 46259eae; alignment gate passed). **P14c a8421d3c3d08da88a** (wt-p14, t3/p14) has phase 2 built and is doing ExSpec and the Contract glue. It rebases onto the merged it13 at integration (only Fn/T3Isautom, Dense/*, t3.s and the T3Permset remap differ).
+- **Sparse it9 = d08e2a2b** (ELF b85764d8) MISSED +16 (1.0193). **SF a75097b2a1f53ade3** (wt-sf) is looking for a filler of >= 0.5%. Accept the bundle only if every placement of the 3 x 10 alignment gate vs 781872eb reaches >= 1.02 on both measures. **S9c a93fa960fd2f7dbfc** (wt-s9a, t3/s9a) does CA on d08e2a2b and then the sparse integration (IA, DV3 and the glue are done). If SF finds a filler, the proof needs one more routine.
+- B4 (t3/dq 283121de) is parked as a dense bundle filler.
+- Write-up items: EW3's pointer-compare counterexample (bug #3), cheapautom2's ptn[n] OOB (bug #4), and upstreaming sde-it13 / sde-s9 to Kraken.
+- Brief `l12/meas-brief13.txt` now has the POINTER COMPARES and STRIDE BOUNDS rules. Proof brief: `l12/proof-brief13.txt` (change the lead id when you take over). Agent log: `l12/agents.txt`.
+
 ## 000000000000. State (thirteenth lead, a24dba6a4e94c26a7)
 
 - Operand forms for it13 are done, and main accepted keeping the asm. The note is `~/track3-scratch/l12/forms/COVERAGE.txt`. No pinned Kraken asm test has the exact form of any of the three. Each form uses the same clause as forms proved in fa61e9f9. The clauses are identical in the pin, in pin+patches and in Kraken 3ed6ee76. Three exact-form SDE tests (`l12/forms/sde/*.S`) pass 3/3 natively and under SDE 10.13.1. `run.log` sha256 54329137fd0f1b2446c907bfd6e184a5a38b7b33813219e6c18d590681d55cec.
