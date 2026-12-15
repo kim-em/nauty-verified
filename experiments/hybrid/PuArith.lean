@@ -33,11 +33,6 @@ def ascii : Nat := 0x0A30303030
 /-- `v`: the stored word, `(d + "0000\n") >> 8z`. -/
 def vN (x : Nat) : Nat := (dN x + ascii) / 2 ^ (8 * zN x)
 
-/-- The immediate `1 - 100 * 2^16`, modulo `2^64`. -/
-def K1 : BitVec 64 := BitVec.ofNat 64 (2 ^ 64 - 6553599)
-
-/-- The immediate `1 - 10 * 2^8`, modulo `2^64`. -/
-def K2 : BitVec 64 := BitVec.ofNat 64 (2 ^ 64 - 2559)
 
 theorem toNat_ofNat_lt (a : Nat) (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
@@ -84,12 +79,12 @@ theorem hi_eq (x : Nat) (hx : x ≤ 9999) :
   rw [dg_div100 h0 h1 h2 h3]
   omega
 
-/-- `m = (x << 16) + hi * (1 - 100 * 2^16)` modulo `2^64`. -/
+/-- `m = (x << 16) + hi * (1 - 100 * 2^16)` modulo `2^64` (the immediate is `2^64 - 6553599`). -/
 theorem m_eq (x : Nat) (hx : x ≤ 9999) :
-    BitVec.ofNat 64 (x / 100) * K1 + BitVec.ofNat 64 x <<< 16 = BitVec.ofNat 64 (mN x) := by
+    BitVec.ofNat 64 (x / 100) * 18446744073702998017#64 + BitVec.ofNat 64 x <<< 16 = BitVec.ofNat 64 (mN x) := by
   apply BitVec.eq_of_toNat_eq
   obtain ⟨d0, d1, d2, d3, h0, h1, h2, h3, rfl⟩ := digits x hx
-  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, K1, mN_dg h0 h1 h2 h3,
+  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, mN_dg h0 h1 h2 h3,
     dg_div100 h0 h1 h2 h3, toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega),
     toNat_ofNat_lt _ (by omega)]
   omega
@@ -115,12 +110,12 @@ theorem t_eq (x : Nat) (hx : x ≤ 9999) :
     show (983055#32).toNat = 983055 from rfl, lanes_and _ h2 _ h3 _ h0, toNat_ofNat_lt _ (by omega)]
   rw [Nat.mod_eq_of_lt (by omega)]
 
-/-- `d = (m << 8) + t * (1 - 10 * 2^8)` modulo `2^64`. -/
+/-- `d = (m << 8) + t * (1 - 10 * 2^8)` modulo `2^64` (the immediate is `2^64 - 2559`). -/
 theorem d_eq (x : Nat) (hx : x ≤ 9999) :
-    BitVec.ofNat 64 (tN x) * K2 + BitVec.ofNat 64 (mN x) <<< 8 = BitVec.ofNat 64 (dN x) := by
+    BitVec.ofNat 64 (tN x) * 18446744073709549057#64 + BitVec.ofNat 64 (mN x) <<< 8 = BitVec.ofNat 64 (dN x) := by
   apply BitVec.eq_of_toNat_eq
   obtain ⟨d0, d1, d2, d3, h0, h1, h2, h3, rfl⟩ := digits x hx
-  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, K2, tN_dg h0 h1 h2 h3,
+  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, tN_dg h0 h1 h2 h3,
     mN_dg h0 h1 h2 h3, dN_dg h0 h1 h2 h3, toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega),
     toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega)]
   simp only [Nat.reducePow, Nat.reduceSub]
@@ -207,5 +202,81 @@ theorem vN_byte (x : Nat) (hx : x ≤ 9999) (k : Nat) (hk : k < 8) :
     rcases hk' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   · simp only [a, b, c, ite_false]
     rcases hk' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+
+/-! ## `tzcnt` -/
+
+/-- `ctz x` lies in `[b, b + 8)` when the bits below `b` are clear and some bit below `b + 8`
+is set. -/
+theorem ctz_range (x : BitVec 64) (b : Nat) (h0 : x.toNat % 2 ^ b = 0) (h1 : x.toNat % 2 ^ (b + 8) ≠ 0) :
+    b ≤ x.ctz.toNat ∧ x.ctz.toNat < b + 8 := by
+  have hx : x ≠ 0#64 := by
+    rintro rfl; simp at h1
+  have ht := BitVec.getLsbD_true_ctz_of_ne_zero hx
+  constructor
+  · apply Nat.le_of_not_lt
+    intro hlt
+    have := Nat.testBit_mod_two_pow x.toNat b x.ctz.toNat
+    rw [h0, Nat.zero_testBit, decide_eq_true hlt, Bool.true_and] at this
+    rw [BitVec.getLsbD, ← this] at ht
+    cases ht
+  · apply Nat.lt_of_not_le
+    intro hle
+    apply h1
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_mod_two_pow, Nat.zero_testBit]
+    by_cases hi : i < b + 8
+    · rw [decide_eq_true hi, Bool.true_and]
+      exact BitVec.getLsbD_false_of_lt_ctz (by omega)
+    · rw [decide_eq_false hi, Bool.false_and]
+
+theorem and56 : ∀ t < 32, t &&& 56 = t / 8 * 8 := by decide +kernel
+
+/-- The bytes of `d + 2^24` below the first nonzero digit are zero. -/
+theorem lead_bytes (x : Nat) (hx : x ≤ 9999) :
+    (dN x + 16777216) % 2 ^ (8 * zN x) = 0 ∧ (dN x + 16777216) % 2 ^ (8 * zN x + 8) ≠ 0 := by
+  obtain ⟨d0, d1, d2, d3, h0, h1, h2, h3, rfl⟩ := digits x hx
+  rw [dN_dg h0 h1 h2 h3]
+  unfold zN
+  by_cases a : 1000 * d0 + 100 * d1 + 10 * d2 + d3 < 10
+  · rw [if_pos a]
+    obtain rfl : d0 = 0 := by omega
+    obtain rfl : d1 = 0 := by omega
+    obtain rfl : d2 = 0 := by omega
+    constructor <;> omega
+  by_cases b : 1000 * d0 + 100 * d1 + 10 * d2 + d3 < 100
+  · rw [if_neg a, if_pos b]
+    obtain rfl : d0 = 0 := by omega
+    obtain rfl : d1 = 0 := by omega
+    have : d2 ≠ 0 := by omega
+    constructor <;> omega
+  by_cases c : 1000 * d0 + 100 * d1 + 10 * d2 + d3 < 1000
+  · rw [if_neg a, if_neg b, if_pos c]
+    obtain rfl : d0 = 0 := by omega
+    have : d1 ≠ 0 := by omega
+    constructor <;> omega
+  · rw [if_neg a, if_neg b, if_neg c]
+    have : d0 ≠ 0 := by omega
+    constructor <;> omega
+
+/-- `z8 = tzcnt(d + 2^24) & 56 = 8 z`, as `andl` (32 bits, zero-extended). -/
+theorem z8_eq (x : Nat) (hx : x ≤ 9999) :
+    BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 (dN x) + 16777216#64).ctz &&& 56#32) =
+      BitVec.ofNat 64 (8 * zN x) := by
+  have hd : dN x < 2 ^ 32 := by
+    obtain ⟨d0, d1, d2, d3, h0, h1, h2, h3, rfl⟩ := digits x hx
+    rw [dN_dg h0 h1 h2 h3]; omega
+  have hc : (BitVec.ofNat 64 (dN x) + 16777216#64).toNat = dN x + 16777216 := by
+    rw [BitVec.toNat_add, toNat_ofNat_lt _ (by omega), show (16777216#64).toNat = 16777216 from rfl,
+      Nat.mod_eq_of_lt (by omega)]
+  obtain ⟨l0, l1⟩ := lead_bytes x hx
+  rw [← hc] at l0 l1
+  obtain ⟨r0, r1⟩ := ctz_range _ _ l0 l1
+  have hz := zN_le x
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_setWidth, show (56#32).toNat = 56 from rfl,
+    Nat.mod_eq_of_lt (show (BitVec.ofNat 64 (dN x) + 16777216#64).ctz.toNat < 2 ^ 32 by omega),
+    and56 _ (by omega), toNat_ofNat_lt _ (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega
 
 end NautyVerified.Hybrid.PuAsm
