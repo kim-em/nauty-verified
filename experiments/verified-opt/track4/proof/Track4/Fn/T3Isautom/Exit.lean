@@ -18,9 +18,9 @@ section
 variable [WellFormedLayout iaProg]
 
 set_option maxHeartbeats 2000000 in
-/-- `pop r12; pop rbp; pop rbx; ret` (indices 51..54 or 57..60) with `eax` already set. -/
+/-- `pop r12; pop rbp; pop rbx; ret` (indices 55..58 or 61..64) with `eax` already set. -/
 theorem pops_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (b : Bool) (k : Nat)
-    (hk : k = 51 ∨ k = 57) (s : MachineData) (hfx : Fix t ra Rest s)
+    (hk : k = 55 ∨ k = 61) (s : MachineData) (hfx : Fix t ra Rest s)
     (hrax : s.regs.rax.toBitVec.setWidth 32 = (if b then 1#32 else 0#32)) :
     Eventually (step1 iaProg.toExecutable) (Done t Rest ra b)
       ⟨s, iaProg.toExecutable.addrOf k⟩ := by
@@ -70,9 +70,9 @@ set_option maxHeartbeats 1000000 in
 theorem true_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (s : MachineData)
     (hfx : Fix t ra Rest s) :
     Eventually (step1 iaProg.toExecutable) (Done t Rest ra true)
-      ⟨s, iaProg.toExecutable.addrOf 49⟩ := by
+      ⟨s, iaProg.toExecutable.addrOf 53⟩ := by
   sym => kstep 1; tactic =>
-  exact pops_spec t ra Rest true 51 (Or.inl rfl) _ ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14,
+  exact pops_spec t ra Rest true 55 (Or.inl rfl) _ ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14,
     hfx.r15⟩ rfl
 
 set_option maxHeartbeats 1000000 in
@@ -80,9 +80,9 @@ set_option maxHeartbeats 1000000 in
 theorem false_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (s : MachineData)
     (hfx : Fix t ra Rest s) :
     Eventually (step1 iaProg.toExecutable) (Done t Rest ra false)
-      ⟨s, iaProg.toExecutable.addrOf 55⟩ := by
+      ⟨s, iaProg.toExecutable.addrOf 59⟩ := by
   sym => kstep 1; tactic =>
-  exact pops_spec t ra Rest false 57 (Or.inr rfl) _ ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14,
+  exact pops_spec t ra Rest false 61 (Or.inr rfl) _ ⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14,
     hfx.r15⟩ (by simp (config := { zetaDelta := true }))
 
 end

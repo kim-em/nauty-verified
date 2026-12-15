@@ -9,7 +9,7 @@ namespace Track3.Isautom
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Track4 (CellsAt cell cellAddr)
 
-/-- Map R (`.Lia_row`, index 7), row `i`. -/
+/-- Map R (`.Lia_row`, index 7), row `i`: `r12 = i`, `rbp = pgend = g + 8 M (i + 1)`. -/
 structure MapR (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Nat)
     (g pp : BitVec 64) (i : Nat) (s : MachineData) : Prop where
   fx : Fix t ra Rest s
@@ -17,10 +17,12 @@ structure MapR (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Na
   rsi : s.regs.rsi.toBitVec = pp
   r8 : s.regs.r8.toBitVec = BitVec.ofNat 64 n
   r9 : s.regs.r9.toBitVec = BitVec.ofNat 64 M
-  r10 : s.regs.r10.toBitVec = BitVec.ofNat 64 i
-  r11 : s.regs.r11.toBitVec = cellAddr 8 g (M * i)
+  r12 : s.regs.r12.toBitVec = BitVec.ofNat 64 i
+  rbp : s.regs.rbp.toBitVec = cellAddr 8 g (M * (i + 1))
 
-/-- Map B (`.Lia_bits`, index 19): Map R plus `rbx = g + 8 M pi`, `rbp = w`, `r12 = x`. -/
+/-- Map B (`.Lia_bits`, index 25, with `x ≠ 0`; and `.Lia_word`, index 41, with `x = 0`):
+Map R plus `r10 = pgp = g + 8 M pi`, `rbx = k = w - M` (negative), `r11 = pw = perm + 256 w`,
+`rax = x`. -/
 structure MapB (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Nat)
     (g pp : BitVec 64) (i pi w : Nat) (x : BitVec 64) (s : MachineData) : Prop where
   fx : Fix t ra Rest s
@@ -28,11 +30,12 @@ structure MapB (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Na
   rsi : s.regs.rsi.toBitVec = pp
   r8 : s.regs.r8.toBitVec = BitVec.ofNat 64 n
   r9 : s.regs.r9.toBitVec = BitVec.ofNat 64 M
-  r10 : s.regs.r10.toBitVec = BitVec.ofNat 64 i
-  r11 : s.regs.r11.toBitVec = cellAddr 8 g (M * i)
-  rbx : s.regs.rbx.toBitVec = cellAddr 8 g (M * pi)
-  rbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 w
-  r12 : s.regs.r12.toBitVec = x
+  r12 : s.regs.r12.toBitVec = BitVec.ofNat 64 i
+  rbp : s.regs.rbp.toBitVec = cellAddr 8 g (M * (i + 1))
+  r10 : s.regs.r10.toBitVec = cellAddr 8 g (M * pi)
+  rbx : s.regs.rbx.toBitVec = BitVec.ofNat 64 w - BitVec.ofNat 64 M
+  r11 : s.regs.r11.toBitVec = cellAddr 4 pp (64 * w)
+  rax : s.regs.rax.toBitVec = x
 
 /-- A hypothesis `kstep` does not look into (continuations: an `Eventually` hypothesis in the
 context makes `kstep` fail). -/
@@ -102,5 +105,57 @@ theorem inc_ofNat (w : Nat) :
 theorem addr_val (a y : BitVec 64) (i k : Nat) (h : y = BitVec.ofNat 64 i) :
     a + y * BitVec.ofInt 64 (k : Int) = cellAddr k a i := by
   subst h; exact addr_mul a i k
+
+/-- The row word `w` through `pgend` and the negative index `k = w - M`. -/
+theorem addr_k (g : BitVec 64) (M i w : Nat) :
+    cellAddr 8 g (M * (i + 1)) + (BitVec.ofNat 64 w - BitVec.ofNat 64 M) * BitVec.ofInt 64 ((8 : Nat) : Int) =
+      cellAddr 8 g (M * i + w) := by
+  unfold cellAddr
+  rw [Nat.mul_succ]
+  generalize M * i = A
+  rw [show BitVec.ofInt 64 ((8 : Nat) : Int) = 8#64 from rfl]
+  bv_omega
+
+theorem k_succ (w M : Nat) :
+    BitVec.ofNat 64 w - BitVec.ofNat 64 M + 1 = BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M := by
+  bv_omega
+
+theorem k_zero {w M : Nat} (hw : w < M) (hM : M < 2 ^ 63) :
+    (BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M = 0#64) ↔ w + 1 = M := by
+  constructor
+  · intro h; bv_omega
+  · intro h; subst h; simp
+
+theorem k_beq {w M : Nat} (hw : w < M) (hM : M < 2 ^ 63) :
+    ((BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M) == BitVec.zero 64) = decide (w + 1 = M) := by
+  have h := k_zero hw hM
+  by_cases hwm : w + 1 = M
+  · simp only [hwm, decide_true]; simp [BitVec.zero]
+  · simp only [hwm, decide_false]
+    have : BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M ≠ 0#64 := fun h' => hwm (h.1 h')
+    simpa [BitVec.zero] using this
+
+/-- `pw += 256`. -/
+theorem pw_succ (pp : BitVec 64) (w : Nat) :
+    cellAddr 4 pp (64 * w) + 256#64 = cellAddr 4 pp (64 * (w + 1)) := by
+  unfold cellAddr
+  rw [BitVec.add_assoc]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- `lea -1(%rax), %rdx`. -/
+theorem lea_m1 (x : BitVec 64) : x + BitVec.ofInt 64 (Int64.toInt (-1)) = x - 1#64 := by
+  rw [show BitVec.ofInt 64 (Int64.toInt (-1)) = -1#64 from rfl, ← BitVec.sub_eq_add_neg]
+
+/-- `shl %cl` then the sign: bit `c` (nauty's order) of the word. -/
+theorem msb_shl (d : BitVec 64) {c : Nat} (hc : c < 64) : (d <<< c).msb = d.getMsbD c := by
+  rw [BitVec.msb_eq_getMsbD_zero, BitVec.getMsbD_shiftLeft]
+  simp only [Nat.zero_add]
+
+theorem ofBytes_zero : BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 0)) = 0#64 := by
+  have h := BitVec.ofInt_ofBytes_toBytes 64 8 rfl (0#64)
+  rwa [BitVec.toInt_zero] at h
 
 end Track3.Isautom

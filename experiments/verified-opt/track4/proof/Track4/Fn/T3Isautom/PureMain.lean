@@ -9,7 +9,7 @@ import HexGraphIso.Nauty.Cert.Translator
 `VSet`, `perm` into `[0, n)`, `n ≤ 64 m`), the model `run` returns `some` of
 `Hex.GraphIso.Nauty.isautom ⟨rows⟩ perm`. The bit loop's invariant is `Pending` (what is still
 to check: the set bits of `x` in word `w`, then all members in the later words); its fuel
-measure is `64 - clz x` plus `65` per later word. `Sub` and the `*_lt` lemmas are the bound
+measure is `mu x` (`lo x + 1`, or `0` for `x = 0`) plus `65` per later word. `Sub` and the `*_lt` lemmas are the bound
 facts the Kraken proof needs at the loads (`perm[64 w + b]`, `pgp[pj / 64]`).
 -/
 
@@ -37,7 +37,7 @@ private theorem R_word (P : Par) (v w j : Nat) (hj : j < 64) :
   rw [show (64 * w + j) / 64 = w by omega, show (64 * w + j) % 64 = j by omega]
 
 theorem bits_spec (P : Par) (i : Nat) : ∀ fuel w x, w < P.m →
-    (64 - x.clz.toNat) + 65 * (P.m - w - 1) < fuel →
+    mu x + 65 * (P.m - w - 1) < fuel →
     ∃ b, bits P i w x fuel = some b ∧ (b = true ↔ Pending P i w x) := by
   intro fuel
   induction fuel with
@@ -48,14 +48,14 @@ theorem bits_spec (P : Par) (i : Nat) : ∀ fuel w x, w < P.m →
     by_cases hx : x = 0#64
     · subst hx
       rw [ite_eq_left rfl]
-      rw [clz_zero] at hf
+      rw [show mu 0#64 = 0 by simp [mu]] at hf
       by_cases hwm : w + 1 = P.m
       · rw [ite_eq_left hwm]
         refine ⟨true, rfl, ?_⟩
         simp only [true_iff]
         refine ⟨fun j _ h => by simp at h, fun q h1 h2 _ => by omega⟩
       · rw [ite_eq_right hwm]
-        have hle := clz_toNat_le (P.g (P.m * i + (w + 1)))
+        have hle := mu_le (P.g (P.m * i + (w + 1)))
         obtain ⟨b, hb, hiff⟩ := ih (w + 1) (P.g (P.m * i + (w + 1))) (by omega) (by omega)
         refine ⟨b, hb, hiff.trans ?_⟩
         constructor
@@ -73,24 +73,24 @@ theorem bits_spec (P : Par) (i : Nat) : ∀ fuel w x, w < P.m →
           rw [← R_word P i (w + 1) _ hj] at h
           exact h2 _ (by omega) (by omega) h
     · rw [ite_eq_right hx]
-      have hb := clz_toNat_lt hx
-      have hset := getMsbD_clz hx
-      by_cases hm : maps P i (64 * w + x.clz.toNat) = true
+      have hb := lo_lt hx
+      have hset := getMsbD_lo hx
+      by_cases hm : maps P i (64 * w + lo x) = true
       · simp only [hm, ite_true]
-        have hlt := clz_lt_clz_clear hx
-        have hle := clz_toNat_le (x ^^^ (1#64 <<< (63 - x.clz.toNat)))
-        obtain ⟨b, hb', hiff⟩ := ih w (x ^^^ (1#64 <<< (63 - x.clz.toNat))) hw (by omega)
+        have hlt := mu_clear_lt hx
+        have hle := mu_le (x &&& (x - 1#64))
+        obtain ⟨b, hb', hiff⟩ := ih w (x &&& (x - 1#64)) hw (by omega)
         refine ⟨b, hb', hiff.trans ?_⟩
         constructor
         · rintro ⟨h1, h2⟩
           refine ⟨fun j hj h => ?_, h2⟩
-          by_cases hjb : j = x.clz.toNat
+          by_cases hjb : j = lo x
           · rw [hjb]; exact hm
           · apply h1 j hj
-            rw [getMsbD_clear x hb hset hj, h]; simp [hjb]
+            rw [getMsbD_clear_lo hx hj, h]; simp [hjb]
         · rintro ⟨h1, h2⟩
           refine ⟨fun j hj h => h1 j hj ?_, h2⟩
-          rw [getMsbD_clear x hb hset hj] at h
+          rw [getMsbD_clear_lo hx hj] at h
           simp only [Bool.and_eq_true] at h
           exact h.1
       · simp only [hm]
@@ -133,7 +133,7 @@ theorem rows_spec (P : Par) (hnm : P.n ≤ 64 * P.m) : ∀ fuel i, P.n - i < fue
     · rw [ite_eq_left hi]
       exact ⟨true, rfl, by simp only [true_iff]; intro v h1 h2; omega⟩
     · rw [ite_eq_right hi]
-      have hle := clz_toNat_le (first P i)
+      have hle := mu_le (first P i)
       obtain ⟨b0, hb0, hiff0⟩ := bits_spec P i (65 * P.m) (i / 64) (first P i) (by omega)
         (by omega)
       rw [hb0]
@@ -205,20 +205,25 @@ theorem sub_word (P : Par) (v w : Nat) : Sub P v w (P.g (P.m * v + w)) := by
   intro j hj h; rw [R_word P v _ _ hj]; exact h
 
 theorem sub_clear {P : Par} {v w : Nat} {x : BitVec 64} (hs : Sub P v w x) (hx : x ≠ 0#64) :
-    Sub P v w (x ^^^ (1#64 <<< (63 - x.clz.toNat))) := by
+    Sub P v w (x &&& (x - 1#64)) := by
   intro j hj h
-  rw [getMsbD_clear x (clz_toNat_lt hx) (getMsbD_clz hx) hj, Bool.and_eq_true] at h
+  rw [getMsbD_clear_lo hx hj, Bool.and_eq_true] at h
   exact hs j hj h.1
 
-/-- At a bit step, the vertex `64 w + clz x` is `< n`. -/
+/-- Any pending bit `j` of word `w` (whichever the loop visits) is a vertex `64 w + j < n`. -/
+theorem bit_lt {n : Nat} {rows : Array (VSet n)} {P : Par} {v w : Nat} {x : BitVec 64}
+    (hrep : SetRep (fun k => P.g (P.m * v + k)) P.m rows[v]!) (hw : w < P.m)
+    (hs : Sub P v w x) {j : Nat} (hj : j < 64) (hxj : x.getMsbD j = true) : 64 * w + j < n := by
+  have h := hs _ hj hxj
+  have := hrep.2 (64 * w + j) (by omega)
+  have h' : rows[v]!.mem (64 * w + j) = true := by rw [← this]; exact h
+  exact VSet.mem_lt h'
+
+/-- At a bit step, the vertex `64 w + lo x` is `< n`. -/
 theorem idx_lt {n : Nat} {rows : Array (VSet n)} {P : Par} {v w : Nat} {x : BitVec 64}
     (hrep : SetRep (fun k => P.g (P.m * v + k)) P.m rows[v]!) (hw : w < P.m)
-    (hs : Sub P v w x) (hx : x ≠ 0#64) : 64 * w + x.clz.toNat < n := by
-  have hb := clz_toNat_lt hx
-  have h := hs _ hb (getMsbD_clz hx)
-  have := hrep.2 (64 * w + x.clz.toNat) (by omega)
-  have h' : rows[v]!.mem (64 * w + x.clz.toNat) = true := by rw [← this]; exact h
-  exact VSet.mem_lt h'
+    (hs : Sub P v w x) (hx : x ≠ 0#64) : 64 * w + lo x < n :=
+  bit_lt hrep hw hs (lo_lt hx) (getMsbD_lo hx)
 
 /-- The words the routine loads are inside the graph block (`m * n` words). -/
 theorem load_lt {n M a b : Nat} (ha : a < n) (hb : b < M) : M * a + b < M * n := by

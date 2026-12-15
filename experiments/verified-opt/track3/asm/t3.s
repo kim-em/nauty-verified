@@ -1049,36 +1049,39 @@ t3_pad1:
 
 /* t3_isautom(g, perm, digraph, m, n): naugraph.c's isautom for undirected graphs (contract
    Dispatch.IsautomC: rdi g, rsi perm, edx digraph = 0 (ignored), ecx m, r8d n; SysV.Call 96;
-   no calls, no statics, no memory writes except the three pushes). The C
-   (iter2-design.md §3, track 1's isautom with bsr for the bit search):
+   no calls, no statics, no memory writes except the three pushes). Dense iteration-8
+   candidate IApc (t3/db): the result is
+
+     TRUE iff for every i < n and every j in row i with j > i, perm[j] is in row perm[i],
+
+   computed as below. Within a word the bits are taken lowest bit first (the largest element
+   first; the C takes the least first). That is the same conjunction, and every read is
+   inside g and perm whatever the order, so only the order of the reads and the exit point on
+   FALSE differ from the C. No bsr: on the measured host (AMD Zen 4) bsr is slow and popcnt is
+   not.
 
      for (i = 0; i < n; ++i) {                                          .Lia_row
-         pg = g + m*i; pgp = g + m*perm[i];
-         w = SETWD(i); x = pg[w] & (0x7fffffffffffffff >> SETBT(i));
-         for (;;) {                                                     .Lia_bits
-             while (x != 0) {
-                 b = 63 - bsr(x); x ^= 1 << bsr(x);
-                 pj = perm[64*w + b];
-                 if (!ISELEMENT(pgp, pj)) return FALSE;                 .Lia_false
+         pgp = g + m*perm[i]; pgend = g + m*(i+1);
+         k = SETWD(i) - m; pw = perm + 64*SETWD(i);
+         x = pgend[k] & (0x7fffffffffffffff >> SETBT(i));
+         for (;;) {
+             while (x != 0) {                                           .Lia_bits
+                 b = popcount(x ^ -x);      (63 - index of the lowest set bit)
+                 x &= x - 1;
+                 pj = pw[b];
+                 if (!((pgp[pj >> 6] << (pj & 63)) & MIN)) return FALSE; .Lia_false
              }
-             if (++w == m) break;                                       .Lia_word
-             x = pg[w];
+             if (++k == 0) break;                                       .Lia_word
+             pw += 64; x = pgend[k];
          }
      }                                                                  .Lia_next
      return TRUE;                                                       .Lia_true
 
    Stack: 3 pushes (rbx, rbp, r12) = 24 bytes below the return address, of the 96 allowed.
-   Register maps (all 64-bit, every index non-negative and < 2^37):
-     Map R (.Lia_row head): rdi g, rsi perm, r8 n, r9 m (zero-extended), r10 i,
-                            r11 pg = g + 8*m*i.
-     Map B (.Lia_bits head): Map R plus rbx pgp = g + 8*m*perm[i], rbp w, r12 x;
-                            rax, rcx, rdx scratch.
-   bsr(x) (x != 0) is 63 - clz(x), so b = clz(x) = 63 - bsr(x) and the index 64*w + b is
-   computed as 64*w + 63 - bsr(x). ISELEMENT(pgp, pj) is `test mask, pgp[pj >> 6]` with
-   mask = 0x8000000000000000 >> (pj & 63) (shrq %cl uses cl & 63). Flags are never read after
-   a shift by cl. perm entries are read with movslq (they are < n < 2^31).
-   Deviations from the C: none in the loop structure; inside .Lia_bits the bit is cleared
-   (xor with 1 << bsr(x)) before perm is read, as in the C. */
+   Registers: rdi g, rsi perm, r8 n, r9 m (zero-extended), r12 i, rbp pgend, r10 pgp,
+   rbx k = w - m (in [-m, 0)), r11 pw, rax x; rcx, rdx scratch. All indices non-negative and
+   < 2^37. perm entries are read with movslq (they are < n < 2^31). Flags are never read
+   after a shift by cl (shlq %cl is followed by testq). */
 	.p2align 6
 	.globl t3_isautom
 	.type t3_isautom,@function
@@ -1088,49 +1091,53 @@ t3_isautom:
 	pushq	%r12
 	movl	%ecx, %r9d		/* m */
 	movl	%r8d, %r8d		/* n */
-	xorl	%r10d, %r10d		/* i = 0 */
-	movq	%rdi, %r11		/* pg = g */
-.Lia_row:				/* head, Map R */
-	cmpq	%r8, %r10
+	xorl	%r12d, %r12d		/* i = 0 */
+	leaq	(%rdi,%r9,8), %rbp	/* pgend = g + m (row i + 1) */
+.Lia_row:				/* head: r12 i, rbp pgend = g + m (i + 1) */
+	cmpq	%r8, %r12
 	jae	.Lia_true		/* i >= n */
-	movslq	(%rsi,%r10,4), %rbx	/* perm[i] */
-	imulq	%r9, %rbx		/* m * perm[i] */
-	leaq	(%rdi,%rbx,8), %rbx	/* pgp */
-	movq	%r10, %rbp
-	shrq	$6, %rbp		/* w = SETWD(i) */
-	movq	%r10, %rcx		/* cl & 63 = SETBT(i) */
-	movabsq	$0x7fffffffffffffff, %r12
-	shrq	%cl, %r12
-	andq	(%r11,%rbp,8), %r12	/* x = pg[w] & bits after i */
-.Lia_bits:				/* head, Map B */
-	testq	%r12, %r12
-	je	.Lia_word		/* x == 0 */
-	bsrq	%r12, %rcx		/* rcx = bsr(x) = 63 - b */
-	movl	$1, %eax
-	shlq	%cl, %rax
-	xorq	%rax, %r12		/* x ^= 1 << bsr(x) */
-	movq	%rbp, %rax
-	shlq	$6, %rax
-	addq	$63, %rax
-	subq	%rcx, %rax		/* 64*w + b */
-	movslq	(%rsi,%rax,4), %rcx	/* pj = perm[64*w + b] */
-	movq	%rcx, %rdx
+	movslq	(%rsi,%r12,4), %rax	/* perm[i] */
+	imulq	%r9, %rax		/* m * perm[i] */
+	leaq	(%rdi,%rax,8), %r10	/* pgp */
+	movq	%r12, %rbx
+	shrq	$6, %rbx		/* w = SETWD(i) */
+	movq	%rbx, %r11
+	shlq	$8, %r11
+	addq	%rsi, %r11		/* pw = perm + 64 w */
+	subq	%r9, %rbx		/* k = w - m < 0 */
+	movl	%r12d, %ecx		/* cl & 63 = SETBT(i) */
+	movabsq	$0x7fffffffffffffff, %rax
+	shrq	%cl, %rax
+	andq	(%rbp,%rbx,8), %rax	/* x = pg[w] & bits after i */
+	testq	%rax, %rax
+	je	.Lia_word
+.Lia_bits:				/* x != 0; rbx k = w - m, r10 pgp, r11 pw */
+	movq	%rax, %rdx
+	negq	%rdx
+	xorq	%rax, %rdx		/* x ^ -x: the bits above the lowest set bit of x */
+	popcntq	%rdx, %rcx		/* b = 63 - (index of x's lowest set bit): the largest element */
+	leaq	-1(%rax), %rdx
+	andq	%rdx, %rax		/* x &= x - 1: that element removed */
+	movslq	(%r11,%rcx,4), %rdx	/* pj = perm[64 w + b] */
+	movl	%edx, %ecx
 	shrq	$6, %rdx		/* SETWD(pj) */
-	movq	(%rbx,%rdx,8), %rdx	/* pgp[SETWD(pj)] */
-	movabsq	$MIN, %rax
-	shrq	%cl, %rax		/* bit(pj) */
-	testq	%rax, %rdx
-	je	.Lia_false		/* !ISELEMENT(pgp, pj) */
-	jmp	.Lia_bits
+	movq	(%r10,%rdx,8), %rdx	/* pgp[SETWD(pj)] */
+	shlq	%cl, %rdx		/* bit SETBT(pj) to the sign */
+	testq	%rdx, %rdx
+	jns	.Lia_false		/* !ISELEMENT(pgp, pj) */
+	testq	%rax, %rax
+	jne	.Lia_bits
 .Lia_word:
-	incq	%rbp			/* ++w */
-	cmpq	%r9, %rbp
+	incq	%rbx			/* ++w */
 	je	.Lia_next		/* w == m */
-	movq	(%r11,%rbp,8), %r12	/* x = pg[w] */
+	addq	$256, %r11		/* pw += 64 */
+	movq	(%rbp,%rbx,8), %rax	/* x = pg[w] */
+	testq	%rax, %rax
+	je	.Lia_word
 	jmp	.Lia_bits
 .Lia_next:
-	incq	%r10			/* ++i */
-	leaq	(%r11,%r9,8), %r11	/* pg += m */
+	incq	%r12			/* ++i */
+	leaq	(%rbp,%r9,8), %rbp	/* pgend += m */
 	jmp	.Lia_row
 .Lia_true:
 	movl	$1, %eax

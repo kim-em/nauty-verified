@@ -1,10 +1,13 @@
 /-!
 # The model of `t3_isautom`
 
-Track 3's `t3_isautom` (`track3/asm/t3.s`, at `0x40a000` in the iteration-3 ELF) is naugraph.c's
-`isautom` for undirected graphs (`digraph = 0`): for every vertex `i < n` and every member `q > i`
-of row `i`, it tests `perm[q] ∈ row perm[i]`, returning `0` at the first failure and `1` at the
-end. Members are found word by word from the most significant set bit (`bsr`).
+Track 3's `t3_isautom` (`track3/asm/t3.s`, at `0x40a380` in the iteration-8 ELF `bac6ab7b`) is
+naugraph.c's `isautom` for undirected graphs (`digraph = 0`): for every vertex `i < n` and every
+member `q > i` of row `i`, it tests `perm[q] ∈ row perm[i]`, returning `0` at the first failure
+and `1` at the end. Within a word the members are taken from the *lowest* set bit (the largest
+element first; `b = popcnt(x ^ -x)`, then `x &= x - 1`); the C, and the iteration-3 asm, take the
+least element first. `Order.lean` proves that the two orders give the same answer
+(`run_order_indep`) and that every read is in bounds whatever the order (`reads_in_bounds`).
 
 This model mirrors the assembly loop by loop, on decoded memory contents: the graph words as
 `Nat → BitVec 64` (row `v` is the words `g (m * v) .. g (m * v + m - 1)`; nauty's bit order,
@@ -14,12 +17,14 @@ HexGraphIso's `Hex.GraphIso.Nauty.isautom` (`Pure*.lean`).
 
 Loops (labels of `t3.s`; one register map per head, see the asm header and
 `track3/lead/handoffs/IA-isautom.md`):
-* `bits`  `.Lia_bits` (the bit loop and the word step `.Lia_word` jump to the same head);
+* `bits`  `.Lia_bits` (`x ≠ 0`) and `.Lia_word` (`x = 0`): the model's `x = 0` test is the
+  asm's `test %rax, %rax` at each of the three places that set `x`;
 * `rows`  `.Lia_row` (the row loop; `.Lia_next` is its latch).
 
-In the bit step, `b = clz x` is the asm's `63 - bsr x` (for `x ≠ 0`, Kraken's `bsr` writes
-`63 - clz x`), the cleared bit is `1 <<< (63 - b)` (the asm's `1 << bsr x`), the vertex is
-`64 * w + b` and the membership test is `pgp[pj / 64] &&& bit pj`. Both loops are fuelled and
+In the bit step, `b = lo x = popcnt(x ^ -x)` (for `x ≠ 0`, `63 - ctz x`: nauty's index of the
+lowest set bit), the new pending word is `x &&& (x - 1)` (that bit cleared), the vertex is
+`64 * w + b` and the membership test is `pgp[pj / 64] &&& bit pj` (the asm shifts the word left by
+`pj & 63` and tests the sign: the same bit, `and_bit_ne`/`Bit.lean`). Both loops are fuelled and
 return `none` on running out of fuel; the pure proof shows that the fuel `run` gives suffices.
 -/
 
@@ -38,6 +43,10 @@ def bit (c : Nat) : BitVec 64 := (1#64 <<< 63) >>> (c % 64)
 /-- `0x7fffffffffffffff >> SETBT(i)`: the bits of `i`'s word after position `i`. -/
 def after (i : Nat) : BitVec 64 := 0x7fffffffffffffff#64 >>> (i % 64)
 
+/-- `popcnt(x ^ -x)`: for `x ≠ 0`, nauty's (MSB-first) index of the lowest set bit of `x`,
+i.e. the largest pending element of the word (`PureBits.lo_eq`: `63 - ctz x`). -/
+def lo (x : BitVec 64) : Nat := (x ^^^ -x).cpop.toNat
+
 /-- The membership test `ISELEMENT(pgp, pj)`, `pgp = g + m * perm[i]`, `pj = perm[q]`. -/
 def maps (P : Par) (i q : Nat) : Bool :=
   P.g (P.m * (P.perm i).toNat + (P.perm q).toNat / 64) &&& bit (P.perm q).toNat != 0
@@ -51,8 +60,8 @@ def bits (P : Par) (i w : Nat) (x : BitVec 64) : Nat → Option Bool
       if w + 1 = P.m then some true
       else bits P i (w + 1) (P.g (P.m * i + (w + 1))) fuel
     else
-      let b := x.clz.toNat
-      if maps P i (64 * w + b) then bits P i w (x ^^^ (1#64 <<< (63 - b))) fuel
+      let b := lo x
+      if maps P i (64 * w + b) then bits P i w (x &&& (x - 1#64)) fuel
       else some false
 
 /-- The first pending word of row `i`: `pg[SETWD(i)] & (0x7fff... >> SETBT(i))`. -/
