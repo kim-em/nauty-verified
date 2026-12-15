@@ -13,6 +13,7 @@ namespace Track4.Sp.Fn.RefineSg
 
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Track4.Sparse Track4.NautyState Track4.RefineC Track4.SparseDispatch
+open Hex.GraphIso.Nauty.Sparse (RefineSt)
 
 /-- `SegPick` with the trivial exit at `e`. -/
 def SegPickAt (e : Int64) : Prop :=
