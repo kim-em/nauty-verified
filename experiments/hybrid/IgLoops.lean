@@ -284,4 +284,117 @@ theorem mark_pairs {E : Ctx} (h : E.Ok) (v0 : Int) (val : Int) (Q : MachineState
     exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6, b7.trans a7,
       b8.trans a8, b9.trans a9⟩
 
+/-! ## The test loop -/
+
+/-- The registers and memory a test keeps. -/
+structure Keep (d d' : MachineData) : Prop where
+  fix : SameFix d'.regs d.regs
+  r13 : d'.regs.r13 = d.regs.r13
+  zmm : d'.zmms = d.zmms
+  df : d'.df = d.df
+  mem : d'.dmem = d.dmem
+
+theorem Keep.trans {d d' d'' : MachineData} (h : Keep d d') (h' : Keep d' d'') : Keep d d'' := by
+  obtain ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩, b, c, e, f⟩ := h
+  obtain ⟨⟨a1', a2', a3', a4', a5', a6', a7', a8', a9'⟩, b', c', e', f'⟩ := h'
+  exact ⟨⟨a1'.trans a1, a2'.trans a2, a3'.trans a3, a4'.trans a4, a5'.trans a5, a6'.trans a6, a7'.trans a7,
+    a8'.trans a8, a9'.trans a9⟩, b'.trans b, c'.trans c, e'.trans e, f'.trans f⟩
+
+theorem check_two (P : Par) (t : Nat) (mk : Nat → Nat) (c q : Nat) :
+    check P t mk (c + 2) q = (mk (P.e q).toNat == t && (mk (P.e (q + 1)).toNat == t && check P t mk c (q + 2))) := rfl
+
+/-- A mark, loaded natively, compared with the stamp. -/
+theorem Ctx.Ok.load_mk {E : Ctx} (h : E.Ok) {mk : Nat → Nat} {v0 : Int} {m : DataMem} (hm : E.Img ⟨mk, v0⟩ m)
+    (hM : MarksOk E mk) (x : Nat) (hx : x < E.P.n) :
+    Mem.loadInt m (E.M + BitVec.ofNat 64 (2 * x)) 2 = some ((BitVec.ofNat 16 (mk x)).toNat : Int) := by
+  have := h.dom.n_le
+  exact h.load_mark hm x (by omega) (hM x (by omega))
+
+/-- One round of the test pair loop (68). -/
+theorem test_one {E : Ctx} (h : E.Ok) (v0 : Int) (val : Int) (Q : MachineState → Prop)
+    (c q : Nat) (mk : Nat → Nat) (d : MachineData) (hE : EdgesOk E q 2) (hc2 : 2 ≤ c) (hc : c < 2 ^ 31)
+    (hsi : d.regs.rsi.toBitVec = E.e + BitVec.ofNat 64 (4 * q))
+    (hbx : d.regs.rbx.toBitVec = E.M) (h14 : d.regs.r14.toBitVec = BitVec.ofNat 64 c)
+    (h13 : d.regs.r13.toBitVec = (BitVec.ofInt 32 val).setWidth 64)
+    (hI : E.Img ⟨mk, v0⟩ d.dmem) (hM : MarksOk E mk)
+    (hF : ¬ (mk (E.P.e q).toNat = lo val ∧ mk (E.P.e (q + 1)).toNat = lo val) → ∀ d', Keep d d' → At 97 d' Q)
+    (hK : mk (E.P.e q).toNat = lo val → mk (E.P.e (q + 1)).toNat = lo val → ∀ d', Keep d d' →
+        d'.regs.rsi.toBitVec = E.e + BitVec.ofNat 64 (4 * (q + 2)) →
+        d'.regs.r14.toBitVec = BitVec.ofNat 64 (c - 2) → At (if c - 2 = 0 then 78 else 68) d' Q) :
+    At 68 d Q := by
+  have hn := h.n_lt
+  obtain ⟨hq0, he0, he0'⟩ := hE 0 (by omega)
+  obtain ⟨hq1, he1, he1'⟩ := hE 1 (by omega)
+  simp only [Nat.add_zero] at hq0 he0 he0'
+  have hm0 := hM (E.P.e q).toNat (by have := h.dom.n_le; omega)
+  have hm1 := hM (E.P.e (q + 1)).toNat (by have := h.dom.n_le; omega)
+  refine At.seq (blk_t2a d (E.e + BitVec.ofNat 64 (4 * q)) E.M (BitVec.ofInt 16 val)
+    (BitVec.ofNat 16 (mk (E.P.e q).toNat)) (E.P.e q).toNat (E.P.e (q + 1)).toNat (by omega) (by omega)
+    hsi hbx (by rw [h13, lo16]) (h.load_en hI q ⟨hq0, he0, he0'⟩)
+    (by rw [addr4']; exact h.load_en hI (q + 1) ⟨hq1, he1, he1'⟩) (h.load_mk hI hM _ (by omega))) ?_
+  intro d1 hr1 hz1 hm1' hdf1
+  have k1 : Keep d d1 := ⟨by rw [hr1]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by rw [hr1], hz1, hdf1, hm1'⟩
+  by_cases e0 : mk (E.P.e q).toNat = lo val
+  rotate_left
+  · rw [if_neg (fun e => e0 ((eq16 _ _ hm0).mp e))]
+    exact hF (fun e => e0 e.1) d1 k1
+  rw [if_pos ((eq16 _ _ hm0).mpr e0)]
+  refine At.seq (blk_t2b d1 E.M (BitVec.ofInt 16 val) (BitVec.ofNat 16 (mk (E.P.e (q + 1)).toNat))
+    (E.P.e (q + 1)).toNat (by rw [hr1]) (by rw [k1.fix.2.2.2.2.1]; exact hbx) (by rw [k1.r13, h13, lo16])
+    (by rw [k1.mem]; exact h.load_mk hI hM _ (by omega))) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  have k2 : Keep d d2 := k1.trans ⟨by rw [hr2]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by rw [hr2],
+    hz2, hdf2, hm2⟩
+  by_cases e1 : mk (E.P.e (q + 1)).toNat = lo val
+  rotate_left
+  · rw [if_neg (fun e => e1 ((eq16 _ _ hm1).mp e))]
+    exact hF (fun e => e1 e.2) d2 k2
+  rw [if_pos ((eq16 _ _ hm1).mpr e1)]
+  refine At.seq (blk_t2c d2 (E.e + BitVec.ofNat 64 (4 * q)) c hc2 hc (by rw [hr2, hr1]; exact hsi)
+    (by rw [hr2, hr1]; exact h14)) ?_
+  intro d3 hr3 hz3 hm3 hdf3
+  have k3 : Keep d d3 := k2.trans ⟨by rw [hr3]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by rw [hr3],
+    hz3, hdf3, hm3⟩
+  exact hK e0 e1 d3 k3 (by rw [hr3]; exact addr8 _ _) (by rw [hr3])
+
+theorem test_pairs {E : Ctx} (h : E.Ok) (v0 : Int) (val : Int) (Q : MachineState → Prop) (mk : Nat → Nat) :
+    ∀ (k q : Nat) (d : MachineData), EdgesOk E q (2 * (k + 1)) → 2 * (k + 1) < 2 ^ 31 →
+      d.regs.rsi.toBitVec = E.e + BitVec.ofNat 64 (4 * q) → d.regs.rbx.toBitVec = E.M →
+      d.regs.r14.toBitVec = BitVec.ofNat 64 (2 * (k + 1)) →
+      d.regs.r13.toBitVec = (BitVec.ofInt 32 val).setWidth 64 →
+      E.Img ⟨mk, v0⟩ d.dmem → MarksOk E mk →
+      (∀ d', Keep d d' → At (if check E.P (lo val) mk (2 * (k + 1)) q then 78 else 97) d' Q) →
+      At 68 d Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro q d hE hc hsi hbx h14 h13 hI hM hK
+    refine test_one h v0 val Q 2 q mk d (fun j hj => hE j (by omega)) (by omega) (by omega) hsi hbx h14 h13 hI hM
+      (fun hne d' k' => ?_) (fun e0 e1 d' k' _ _ => ?_)
+    · have := hK d' k'
+      rw [show 2 * (0 + 1) = 0 + 2 from rfl, check_two] at this
+      rw [if_neg (by simp only [check, Bool.and_true, Bool.and_eq_true, beq_iff_eq]; exact hne)] at this
+      exact this
+    · have := hK d' k'
+      rw [show 2 * (0 + 1) = 0 + 2 from rfl, check_two, e0, e1] at this
+      simpa [check] using this
+  | succ k ih =>
+    intro q d hE hc hsi hbx h14 h13 hI hM hK
+    refine test_one h v0 val Q (2 * (k + 1 + 1)) q mk d (fun j hj => hE j (by omega)) (by omega) (by omega)
+      hsi hbx h14 h13 hI hM (fun hne d' k' => ?_) (fun e0 e1 d' k' hsi' h14' => ?_)
+    · have := hK d' k'
+      rw [show 2 * (k + 1 + 1) = 2 * (k + 1) + 2 by omega, check_two] at this
+      rw [if_neg (by
+        simp only [Bool.and_eq_true, beq_iff_eq]
+        exact fun e => hne ⟨e.1, e.2.1⟩)] at this
+      exact this
+    · rw [if_neg (by omega)]
+      have hE' : EdgesOk E (q + 2) (2 * (k + 1)) := hE.tail (c := 2 * (k + 1)) (k := 2)
+      refine ih (q + 2) d' hE' (by omega) hsi' (by rw [k'.fix.2.2.2.2.1]; exact hbx)
+        (by rw [h14']; congr 1) (by rw [k'.r13]; exact h13) (by rw [k'.mem]; exact hI) hM ?_
+      intro d2 k2
+      have := hK d2 (k'.trans k2)
+      rwa [show 2 * (k + 1 + 1) = 2 * (k + 1) + 2 by omega, check_two, e0, e1, beq_self_eq_true,
+        Bool.true_and, Bool.true_and] at this
+
 end NautyVerified.Hybrid.IgAsm
