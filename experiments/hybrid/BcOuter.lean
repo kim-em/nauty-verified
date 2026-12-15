@@ -1,11 +1,11 @@
-import BcPair
+import BcQ
 
 /-!
 # The `v2` loop of `bestcell_core`
 
 From `.Lv2` (instruction 60) at round `v2`, following the model's `rows`: the loop test
 (`blk_v2`), the path choice (`blk_round`), then the pair path (`pair_path`) or the window path
-(the hypothesis `WinPath E`), back to the head; at `v2 = nnt`, on to `.Lbest` (225).
+(the hypothesis `WinPath E`), back to the head; at `v2 = nnt`, on to `.Lbest` (419).
 -/
 
 namespace NautyVerified.Hybrid.BcAsm
@@ -27,13 +27,13 @@ theorem Row.same {E : Ctx} {nnt v : Nat} {d d' : MachineData} (hR : Row E nnt v 
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- The `v2` loop (60) from round `v2` to `.Lbest` (225), following `rows`. -/
+/-- The `v2` loop (63) from round `v2` to `.Lbest` (419), following `rows`. -/
 theorem loop_v2 {E : Ctx} (h : E.Ok) (hD : Dom E.P) (hW : WinPath E) (nnt : Nat) (hnnt : 2 * nnt ≤ E.P.n)
     (res : St) (Q : MachineState → Prop)
-    (cont : ∀ d : MachineData, Row E nnt nnt d → E.Img res d.dmem → At 225 d Q) :
+    (cont : ∀ d : MachineData, Row E nnt nnt d → E.Img res d.dmem → At 419 d Q) :
     ∀ k v2 (st : St) (d : MachineData), v2 + k = nnt → 1 ≤ v2 → Starts E.P nnt st.workperm →
       Cached E.P nnt st.workperm → Bnd nnt v2 st.bucket → rows E.P nnt k v2 st = some res →
-      Row E nnt v2 d → E.Img st d.dmem → At 60 d Q := by
+      Row E nnt v2 d → E.Img st d.dmem → At 63 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -74,7 +74,7 @@ theorem loop_v2 {E : Ctx} (h : E.Ok) (hD : Dom E.P) (hW : WinPath E) (nnt : Nat)
       have hpr := h.ptn_rng ((st.workperm v2).toNat + 1) (by omega)
       rw [toInt_ofInt32' _ hl.1 hl.2, toInt_ofInt32' _ hpr.1 hpr.2]
       have hM : Model E nnt v2 st := ⟨hnnt, hv, by omega, hs, hc, hb⟩
-      have cont' : ∀ d' : MachineData, Row E nnt (v2 + 1) d' → E.Img s1 d'.dmem → At 60 d' Q :=
+      have cont' : ∀ d' : MachineData, Row E nnt (v2 + 1) d' → E.Img s1 d'.dmem → At 63 d' Q :=
         fun d' hR' himg' => ih (v2 + 1) s1 d' (by omega) (by omega) (by rw [hw1]; exact hs)
           (by rw [hw1]; exact hc) (by rw [hb1]; exact bnd_rowB hb (by omega) T) hr hR' himg'
       have hrax : d2.regs.rax.toBitVec = BitVec.ofNat 64 (st.workperm v2).toNat := by rw [hr2]

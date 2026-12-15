@@ -3,9 +3,9 @@ import RcFront
 /-!
 # A trivial splitting cell: 167 back to `.Lloop` with the model's `trivial`
 
-`rc_triv`: from the invariant at 167 for `s` (the model's state after `DELELEMENT`, `split2`
+`rc_triv`: from the invariant at 199 for `s` (the model's state after `DELELEMENT`, `split2`
 and `MASH`) with `split1 = c`, when the model's `RefineCore.trivial P c s = some s'`, the
-routine returns to `.Lloop` (130) with the invariant for `s'`. The callee runs on the cut
+routine returns to `.Lloop` (162) with the invariant for `s'`. The callee runs on the cut
 contents (`trivNorm` is the model's `cutI`/`cutW`/`wrap32`), and the new contents are stored
 back cut (`ints_cutI`, `words_cutW`, `intBytes_wrap32`).
 -/
@@ -44,14 +44,14 @@ theorem cutI_inInt (n : Nat) (f : Nat → Int) (i : Nat) : InInt (NautyVerified.
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- A trivial cell `split1 = split2 = c` (191) back to `.Lloop` with the invariant for the
+/-- A trivial cell `split1 = split2 = c` (223) back to `.Lloop` with the invariant for the
     model's `trivial P c s`. -/
 theorem rc_triv {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hc : c < P.n)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n) (hL : s.longcode < 2 ^ 63)
     (s' : NautyVerified.RefineCore.St) (ht : NautyVerified.RefineCore.trivial P c s = some s')
-    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 130 d' Q) : At 191 d Q := by
+    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 162 d' Q) : At 223 d Q := by
   have ok := hI.ok
   have hn := ok.n_lt
   unfold NautyVerified.RefineCore.trivial at ht

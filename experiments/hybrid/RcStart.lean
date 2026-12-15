@@ -4,10 +4,10 @@ import RcEntry
 /-!
 # The main loop's invariant at its first `.Lloop`
 
-`inv_entry`: after `rc_entry_native` (instructions 0-129), the machine data holds the model's
+`inv_entry`: after `rc_entry_native` (instructions 0-161), the machine data holds the model's
 loop start state `{init P s with count, posp, longcode := numcells, hint := 0, maxpos := 0}`
 (`RefineCore.run`) for the decoded inputs `P`, `s` and the cell scan's `count`, `posp`
-(`Inv` at 106). `pro_frames`: the prologue's memory is a frame of the entry memory
+(`Inv` at 162). `pro_frames`: the prologue's memory is a frame of the entry memory
 (`rc_final`'s `hpro` and `hsave`).
 
 `rc_native`: the native contract `RcNativeOf RefineCore.onBytes rc.toExecutable`, by
@@ -75,6 +75,7 @@ theorem inv_entry (s0 : MachineData) (ra : _root_.Int64) (A : BitVec 64)
         rbx := .ofBitVec L.A, rdx := .ofBitVec L.BK, rdi := .ofBitVec L.CNT, r15 := .ofBitVec (BitVec.ofNat 64 L.n),
         rsi := .ofBitVec L.PP, r8 := .ofBitVec L.PT,
         r9 := .ofBitVec ((BitVec.ofInt 32 level.toInt).setWidth 64), rcx := c, r10 := p,
+        r11 := .ofBitVec (BitVec.ofInt 64 ((L.n : Int) - 3)),
         rax := .ofBitVec L.NC,
         rbp := .ofBitVec ((BitVec.ofInt 32 (intAt (regionBytes r3) 0)).signExtend 64), r12 := .ofBitVec 0,
         r13 := .ofBitVec 0, r14 := .ofBitVec L.ACT })

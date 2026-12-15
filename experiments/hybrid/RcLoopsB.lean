@@ -6,14 +6,14 @@ import RcBlocksC
 The model (`NautyVerified/Proofs/RefineCore`, A2) is not frozen yet, so the loops are stated at
 the asm level, over words, bits and indices:
 
-- `loop_s1`: the first word scan (`R25`, 121; `nextelement(active, m, hint)`): over the words
+- `loop_s1`: the first word scan (`R25`, 153; `nextelement(active, m, hint)`): over the words
   `wd w, wd (w+1), ..., wd (m-1)` (`wd w` the masked first word, in `rsi`; the others loaded from
-  `active`), to `R23` (164) with the first nonzero one, or to `R24` (153) if all are zero.
-- `loop_s2`: the second scan (`R26`, 132; `nextelement(active, m, -1)`), to 140 or to `R21` (262).
-- `loop_ez`: `EMPTYSET(workset, m)` from `R31` (212), to 191 with `ezMem`.
-- `loop_sp` (`split2`, 155 → 160), `loop_wlo` (205 → 210), `loop_wn` (212 → 217, downwards),
-  `loop_add` (`ADDELEMENT`, 194 → 204, over a caller-supplied memory invariant).
-- `search` (110 → 145 or 238): the whole splitter search; `seg_split` (145 → 167 or 177):
+  `active`), to `R23` (196) with the first nonzero one, or to `R24` (185) if all are zero.
+- `loop_s2`: the second scan (`R26`, 164; `nextelement(active, m, -1)`), to 172 or to `R21` (294).
+- `loop_ez`: `EMPTYSET(workset, m)` from `R31` (244), to 223 with `ezMem`.
+- `loop_sp` (`split2`, 187 → 160), `loop_wlo` (237 → 210), `loop_wn` (244 → 217, downwards),
+  `loop_add` (`ADDELEMENT`, 226 → 204, over a caller-supplied memory invariant).
+- `search` (142 → 145 or 238): the whole splitter search; `seg_split` (177 → 167 or 177):
   `DELELEMENT`, the `split2` scan and `MASH`.
 
 Each loop is stated in continuation form, with the exact machine data at each exit.
@@ -57,8 +57,8 @@ theorem ezMem_succ (mem : DataMem) (WS : BitVec 64) (j k : Nat) :
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- The first word scan, from `R25` (145) at word `w`: to `R23` (164) at the first nonzero word
-    `j ≥ w`, or to `R24` (153) with `rdx = m` if `wd w = ... = wd (m-1) = 0`. Only `rdx`, `rsi` change. -/
+/-- The first word scan, from `R25` (177) at word `w`: to `R23` (196) at the first nonzero word
+    `j ≥ w`, or to `R24` (185) with `rdx = m` if `wd w = ... = wd (m-1) = 0`. Only `rdx`, `rsi` change. -/
 theorem loop_s1 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitVec 64) (Q : MachineState → Prop) :
     ∀ (k w : Nat) (d : MachineData), w + k + 1 = m →
       d.regs.rdx.toBitVec = BitVec.ofNat 64 w → d.regs.rsi.toBitVec = wd w →
@@ -66,11 +66,11 @@ theorem loop_s1 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitV
       (∀ j, w < j → j < m → Mem.loadInt d.dmem (ACT + BitVec.ofNat 64 (8 * j)) 8 = some ((wd j).toNat : Int)) →
       (∀ j, w ≤ j → j < m → (∀ i, w ≤ i → i < j → wd i = 0) → wd j ≠ 0 →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 j), rsi := .ofBitVec (wd j) } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 164 d' Q) →
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 196 d' Q) →
       ((∀ i, w ≤ i → i < m → wd i = 0) →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 m), rsi := .ofBitVec 0#64 } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 153 d' Q) →
-      At 145 d Q := by
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 185 d' Q) →
+      At 177 d Q := by
   intro k
   induction k with
   | zero =>
@@ -117,8 +117,8 @@ theorem loop_s1 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitV
       exact hT w (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1
         (by rw [hr1, regs_rdx_rsi _ _ _ hrdx hrsi]) hz1 hm1 hdf1
 
-/-- The second word scan, from `R26` (156) at word `w`: to `R23` (164) at the first nonzero word
-    `j ≥ w`, or to `R21` (262) with `rdx = m` if `wd w = ... = wd (m-1) = 0`. Only `rdx`, `rsi` change. -/
+/-- The second word scan, from `R26` (188) at word `w`: to `R23` (196) at the first nonzero word
+    `j ≥ w`, or to `R21` (294) with `rdx = m` if `wd w = ... = wd (m-1) = 0`. Only `rdx`, `rsi` change. -/
 theorem loop_s2 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitVec 64) (Q : MachineState → Prop) :
     ∀ (k w : Nat) (d : MachineData), w + k + 1 = m →
       d.regs.rdx.toBitVec = BitVec.ofNat 64 w → d.regs.rsi.toBitVec = wd w →
@@ -126,11 +126,11 @@ theorem loop_s2 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitV
       (∀ j, w < j → j < m → Mem.loadInt d.dmem (ACT + BitVec.ofNat 64 (8 * j)) 8 = some ((wd j).toNat : Int)) →
       (∀ j, w ≤ j → j < m → (∀ i, w ≤ i → i < j → wd i = 0) → wd j ≠ 0 →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 j), rsi := .ofBitVec (wd j) } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 164 d' Q) →
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 196 d' Q) →
       ((∀ i, w ≤ i → i < m → wd i = 0) →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 m), rsi := .ofBitVec 0#64 } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 262 d' Q) →
-      At 156 d Q := by
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 294 d' Q) →
+      At 188 d Q := by
   intro k
   induction k with
   | zero =>
@@ -177,15 +177,15 @@ theorem loop_s2 (ACT : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (wd : Nat → BitV
       exact hT w (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1
         (by rw [hr1, regs_rdx_rsi _ _ _ hrdx hrsi]) hz1 hm1 hdf1
 
-/-- The `EMPTYSET` loop body from `R32` (209) at `j < m`: to 191 with `workset[j .. m) = 0`. -/
+/-- The `EMPTYSET` loop body from `R32` (241) at `j < m`: to 223 with `workset[j .. m) = 0`. -/
 theorem loop_ez185 (WS : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (Q : MachineState → Prop) :
     ∀ (k j : Nat) (d : MachineData), j + k + 1 = m →
       d.regs.rsi.toBitVec = WS → d.regs.rax.toBitVec = 0#64 → d.regs.r9.toBitVec = BitVec.ofNat 64 j →
       d.regs.r8.toBitVec = BitVec.ofNat 64 m →
       (∀ i, j ≤ i → i < m → (Mem.loadInt d.dmem (WS + BitVec.ofNat 64 (8 * i)) 8).isSome) →
       (∀ d' : MachineData, d'.regs = { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 m) } →
-        d'.zmms = d.zmms → d'.dmem = ezMem d.dmem WS j (k + 1) → d'.df = d.df → At 215 d' Q) →
-      At 209 d Q := by
+        d'.zmms = d.zmms → d'.dmem = ezMem d.dmem WS j (k + 1) → d'.df = d.df → At 247 d' Q) →
+      At 241 d Q := by
   intro k
   induction k with
   | zero =>
@@ -205,15 +205,15 @@ theorem loop_ez185 (WS : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (Q : MachineStat
     intro d' hr' hz' hm' hdf'
     exact hK d' (by rw [hr', hr1]) (hz'.trans hz1) (by rw [hm', hm1, ezMem_succ _ _ j]) (hdf'.trans hdf1)
 
-/-- `EMPTYSET(workset, m)` from `R31` (212) with `j = 0` (or any `j ≤ m`): to 191 with `workset[j .. m) = 0`. -/
+/-- `EMPTYSET(workset, m)` from `R31` (244) with `j = 0` (or any `j ≤ m`): to 223 with `workset[j .. m) = 0`. -/
 theorem loop_ez (WS : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (Q : MachineState → Prop) (j : Nat) (hjm : j ≤ m)
     (d : MachineData)
     (hrsi : d.regs.rsi.toBitVec = WS) (hrax : d.regs.rax.toBitVec = 0#64) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 j)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 m)
     (hmap : ∀ i, j ≤ i → i < m → (Mem.loadInt d.dmem (WS + BitVec.ofNat 64 (8 * i)) 8).isSome)
     (hK : ∀ d' : MachineData, d'.regs = { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 m) } →
-        d'.zmms = d.zmms → d'.dmem = ezMem d.dmem WS j (m - j) → d'.df = d.df → At 215 d' Q) :
-    At 212 d Q := by
+        d'.zmms = d.zmms → d'.dmem = ezMem d.dmem WS j (m - j) → d'.df = d.df → At 247 d' Q) :
+    At 244 d Q := by
   refine At.seq (blk_ezt d j m (by omega) hm hr9 hr8) ?_
   intro d1 hr1 hz1 hm1 hdf1
   by_cases h : j < m
@@ -227,7 +227,7 @@ theorem loop_ez (WS : BitVec 64) (m : Nat) (hm : m < 2 ^ 31) (Q : MachineState �
     obtain rfl : j = m := by omega
     exact hK d1 (by rw [hr1, regs_r9 _ _ hr9]) hz1 (by rw [hm1, Nat.sub_self, ezMem_zero]) hdf1
 
-/-- The `split2` scan from `R28` (179) at `j`: to `R27` (184) at the first `j' ≥ j` with
+/-- The `split2` scan from `R28` (211) at `j`: to `R27` (216) at the first `j' ≥ j` with
     `ptn[j'] ≤ level`; `ptn[j + k] ≤ level` bounds it (the domain assumption `ptn[n-1] ≤ level`). -/
 theorem loop_sp (PTN : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32) (Q : MachineState → Prop) :
     ∀ (k j : Nat) (d : MachineData), j + k < 2 ^ 63 →
@@ -236,8 +236,8 @@ theorem loop_sp (PTN : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32) (Q : 
       (p (j + k)).toInt ≤ lv.toInt →
       (∀ j', j ≤ j' → j' ≤ j + k → (∀ i, j ≤ i → i < j' → lv.toInt < (p i).toInt) → (p j').toInt ≤ lv.toInt →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 j') } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 184 d' Q) →
-      At 179 d Q := by
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 216 d' Q) →
+      At 211 d Q := by
   intro k
   induction k with
   | zero =>
@@ -268,7 +268,7 @@ theorem loop_sp (PTN : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32) (Q : 
       · subst hi; omega
       · exact hlt i (by omega) i2
 
-/-- The `wlo` scan from `R35` (229) at `a`: to `R34` (234) at the first `a' ≥ a` with
+/-- The `wlo` scan from `R35` (261) at `a`: to `R34` (266) at the first `a' ≥ a` with
     `workset[a'] ≠ 0`; `workset[a + k] ≠ 0` bounds it. -/
 theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → Prop) :
     ∀ (k a : Nat) (d : MachineData), a + k < 2 ^ 63 →
@@ -277,8 +277,8 @@ theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → 
       y (a + k) ≠ 0 →
       (∀ a', a ≤ a' → a' ≤ a + k → (∀ i, a ≤ i → i < a' → y i = 0) → y a' ≠ 0 →
         ∀ d' : MachineData, d'.regs = { d.regs with rax := .ofBitVec (BitVec.ofNat 64 a') } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 234 d' Q) →
-      At 229 d Q := by
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 266 d' Q) →
+      At 261 d Q := by
   intro k
   induction k with
   | zero =>
@@ -308,7 +308,7 @@ theorem loop_wlo (WS : BitVec 64) (y : Nat → BitVec 64) (Q : MachineState → 
       exact hT a (Nat.le_refl _) (by omega) (fun i h1 h2 => by omega) h0 d1 (by rw [hr1, regs_rax_b _ _ hrax])
         hz1 hm1 hdf1
 
-/-- The `wn` scan from `R37` (236) at `rdx = b + f + 1`, downwards: to `R36` (241) at the first
+/-- The `wn` scan from `R37` (268) at `rdx = b + f + 1`, downwards: to `R36` (273) at the first
     (largest) `K' ≤ b + f + 1` with `workset[K' - 1] ≠ 0`; `workset[b] ≠ 0` bounds it. -/
 theorem loop_wn (WS : BitVec 64) (y : Nat → BitVec 64) (b : Nat) (hyb : y b ≠ 0) (Q : MachineState → Prop) :
     ∀ (f : Nat) (d : MachineData),
@@ -316,8 +316,8 @@ theorem loop_wn (WS : BitVec 64) (y : Nat → BitVec 64) (b : Nat) (hyb : y b �
       (∀ i, b ≤ i → i ≤ b + f → Mem.loadInt d.dmem (WS + BitVec.ofNat 64 (8 * i)) 8 = some ((y i).toNat : Int)) →
       (∀ K, b + 1 ≤ K → K ≤ b + f + 1 → (∀ i, K ≤ i → i < b + f + 1 → y i = 0) → y (K - 1) ≠ 0 →
         ∀ d' : MachineData, d'.regs = { d.regs with rdx := .ofBitVec (BitVec.ofNat 64 K) } →
-          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 241 d' Q) →
-      At 236 d Q := by
+          d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 273 d' Q) →
+      At 268 d Q := by
   intro f
   induction f with
   | zero =>
@@ -349,8 +349,8 @@ theorem loop_wn (WS : BitVec 64) (y : Nat → BitVec 64) (b : Nat) (hyb : y b �
       exact hT (b + (f + 1) + 1) (by omega) (Nat.le_refl _) (fun i h1 h2 => by omega) h0 d1
         (by rw [hr1, regs_rdx _ _ hrdx]) hz1 hm1 hdf1
 
-/-- The `ADDELEMENT` loop from `R33` (218) at `i ≤ e` (`e = split2`), for the labels `v`:
-    to 204 with `Inv (e + 1)`. The invariant `Inv` on memory is the caller's: at each `i'` it gives
+/-- The `ADDELEMENT` loop from `R33` (250) at `i ≤ e` (`e = split2`), for the labels `v`:
+    to 236 with `Inv (e + 1)`. The invariant `Inv` on memory is the caller's: at each `i'` it gives
     `lab[i']` and the word `workset[v i' / 64]`, and holds again after the `or`. -/
 theorem loop_add (WS LAB : BitVec 64) (e : Nat) (he : e + 1 < 2 ^ 31) (v : Nat → Nat) (hv : ∀ i, v i < 2 ^ 31)
     (Inv : Nat → DataMem → Prop)
@@ -366,8 +366,8 @@ theorem loop_add (WS LAB : BitVec 64) (e : Nat) (he : e + 1 < 2 ^ 31) (v : Nat �
         d'.regs = { d.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 (v e)), rax := .ofBitVec (BitVec.ofNat 64 (v e / 64)),
           rdx := .ofBitVec (bit (v e)), r9 := .ofBitVec (BitVec.ofNat 64 (e + 1)) } →
-        d'.zmms = d.zmms → Inv (e + 1) d'.dmem → d'.df = d.df → At 228 d' Q) →
-      At 218 d Q := by
+        d'.zmms = d.zmms → Inv (e + 1) d'.dmem → d'.df = d.df → At 260 d' Q) →
+      At 250 d Q := by
   intro k
   induction k with
   | zero =>
@@ -410,9 +410,9 @@ theorem loop_add (WS LAB : BitVec 64) (e : Nat) (he : e + 1 < 2 ^ 31) (v : Nat �
 def scanWords (act : Nat → BitVec 64) (h : Nat) (k : Nat) : BitVec 64 :=
   if k = h / 64 then act k &&& (bit h - 1) else act k
 
-/-- The splitter search, instructions 134-168: from 110 with `hint = h` to `R22` (169) with
+/-- The splitter search, instructions 166-200: from 142 with `hint = h` to `R22` (201) with
     `rcx = split1`, in three ways (the hint is in `active`; the first scan finds word `j`;
-    the second scan finds word `j`), or to `R21` (262) if `active` is empty. -/
+    the second scan finds word `j`), or to `R21` (294) if `active` is empty. -/
 theorem search (d : MachineData) (A ACT : BitVec 64) (m h : Nat) (hm : m < 2 ^ 31) (hh : h < 2 ^ 31)
     (hhm : h < 64 * m)
     (act : Nat → BitVec 64) (Q : MachineState → Prop)
@@ -424,28 +424,28 @@ theorem search (d : MachineData) (A ACT : BitVec 64) (m h : Nat) (hm : m < 2 ^ 3
       ∀ d' : MachineData, d'.regs = { d.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 h), rdx := .ofBitVec (BitVec.ofNat 64 (h / 64)),
           rsi := .ofBitVec (act (h / 64)), rax := .ofBitVec (bit h) } →
-        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 169 d' Q)
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 201 d' Q)
     (hScan : act (h / 64) &&& bit h = 0 → ∀ j, h / 64 ≤ j → j < m →
       (∀ i, h / 64 ≤ i → i < j → scanWords act h i = 0) → scanWords act h j ≠ 0 →
       ∀ d' : MachineData, d'.regs = { d.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 (64 * j + (scanWords act h j).clz.toNat)),
           rdx := .ofBitVec (BitVec.ofNat 64 (64 * j)), rsi := .ofBitVec (scanWords act h j),
           rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
-        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 169 d' Q)
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 201 d' Q)
     (hWrap : act (h / 64) &&& bit h = 0 → (∀ i, h / 64 ≤ i → i < m → scanWords act h i = 0) →
       ∀ j, j < m → (∀ i, i < j → act i = 0) → act j ≠ 0 →
       ∀ d' : MachineData, d'.regs = { d.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 (64 * j + (act j).clz.toNat)),
           rdx := .ofBitVec (BitVec.ofNat 64 (64 * j)), rsi := .ofBitVec (act j),
           rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
-        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 169 d' Q)
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 201 d' Q)
     (hEmpty : act (h / 64) &&& bit h = 0 → (∀ i, h / 64 ≤ i → i < m → scanWords act h i = 0) →
       (∀ i, i < m → act i = 0) →
       ∀ d' : MachineData, d'.regs = { d.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 h), rdx := .ofBitVec (BitVec.ofNat 64 m), rsi := .ofBitVec 0#64,
           rax := .ofBitVec (bit h - 1), r8 := .ofBitVec (BitVec.ofNat 64 m) } →
-        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 262 d' Q) :
-    At 134 d Q := by
+        d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df → At 294 d' Q) :
+    At 166 d Q := by
   have hw : h / 64 < m := by omega
   refine At.seq (blk_hint d ACT (act (h / 64)) h (by omega) hr12 hr14 (hld _ hw)) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -496,8 +496,8 @@ theorem search (d : MachineData) (A ACT : BitVec 64) (m h : Nat) (hm : m < 2 ^ 3
 theorem ofNat_mul8 (n : Nat) : BitVec.ofNat 64 n * 8#64 = BitVec.ofNat 64 (8 * n) := by
   rw [show (8#64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
 
-/-- Instructions 169-190: `DELELEMENT(active, split1)`, the `split2` scan, `MASH`: from `R22` (169)
-    with `rcx = split1 = c` to 167 (`split2 = c`, a trivial cell) or `R29` (201). `ptn[c + k] ≤ level`
+/-- Instructions 201-222: `DELELEMENT(active, split1)`, the `split2` scan, `MASH`: from `R22` (201)
+    with `rcx = split1 = c` to 199 (`split2 = c`, a trivial cell) or `R29` (233). `ptn[c + k] ≤ level`
     bounds the scan. -/
 theorem seg_split (d : MachineData) (A ACT PTN u : BitVec 64) (lv : BitVec 32) (p : Nat → BitVec 32)
     (c k L : Nat) (hck : 2 * c + k < 2 ^ 31) (hL : L < 2 ^ 63) (Q : MachineState → Prop)
@@ -519,8 +519,8 @@ theorem seg_split (d : MachineData) (A ACT PTN u : BitVec 64) (lv : BitVec 32) (
           rdi := .ofBitVec (lv.setWidth 64) } →
         d'.zmms = d.zmms →
         d'.dmem = Mem.storeInt d.dmem (ACT + BitVec.ofNat 64 (8 * (c / 64))) 8 (u &&& ~~~bit c).toInt →
-        d'.df = d.df → At (if e = c then 191 else 201) d' Q) :
-    At 169 d Q := by
+        d'.df = d.df → At (if e = c then 223 else 233) d' Q) :
+    At 201 d Q := by
   refine At.seq (blk_del1 d c (by omega) hrcx) ?_
   intro d1 hr1 hz1 hm1 hdf1
   refine At.seq (blk_shr149 d1 9223372036854775808#64 c (by rw [hr1]; exact hrcx) (by rw [hr1])) ?_

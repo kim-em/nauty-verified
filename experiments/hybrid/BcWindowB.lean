@@ -211,14 +211,14 @@ theorem rowm_lt {E : Ctx} (h : E.Ok) {r w : Nat} (hr : r < E.P.n) (hw : w < E.P.
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- `.Lclr` (129): `workset[i .. m) = 0`, following `clear`. -/
+/-- `.Lclr` (239): `workset[i .. m) = 0`, following `clear`. -/
 theorem loop_clr {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (res : St) (hrsi : r0.rsi.toBitVec = E.ws) (hr12 : r0.r12.toBitVec = BitVec.ofNat 64 E.P.m)
     (cont : ∀ d : MachineData, d.regs = { r0 with r11 := .ofBitVec (BitVec.ofNat 64 E.P.m) } → d.zmms = z →
-      d.df = df → E.Img res d.dmem → At 134 d Q) :
+      d.df = df → E.Img res d.dmem → At 244 d Q) :
     ∀ k i (st : St) (d : MachineData), i + k + 1 = E.P.m → clear (k + 1) i st = res →
       d.regs = { r0 with r11 := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df → E.Img st d.dmem →
-      At 129 d Q := by
+      At 239 d Q := by
   have hm := h.m_lt'
   intro k
   induction k with
@@ -244,23 +244,27 @@ theorem loop_clr {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q
     exact ih (i + 1) _ d1 (by omega) hres (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf])
       (by rw [hm1]; exact this)
 
-/-- `.Lfill` (136): `ADDELEMENT(workset, lab[j])` while `ptn[j] > level`, following `addCell`. -/
+/-- `.Lfill` (246): `ADDELEMENT(workset, lab[j])` while `ptn[j] > level`, following `addCell`. It ends
+    with `rax = e + 1` for the end `e` of the cell `lab[j0 .. e]`. -/
 theorem loop_fill {E : Ctx} (h : E.Ok) (hD : Dom E.P) (r0 : Reg64s) (z : RegZmms) (df : Bool)
     (Q : MachineState → Prop) (res : St) (hrsi : r0.rsi.toBitVec = E.ws) (hrdx : r0.rdx.toBitVec = E.ptn)
     (hr9 : r0.r9.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64) (hr15 : r0.r15.toBitVec = E.lab)
-    (hr11 : r0.r11.toBitVec = 9223372036854775808#64)
-    (cont : ∀ (d : MachineData) (x y c v : UInt64), d.regs = { r0 with rax := x, rbx := y, rcx := c, rbp := v } →
-      d.zmms = z → d.df = df → E.Img res d.dmem → At 146 d Q) :
+    (hr11 : r0.r11.toBitVec = 9223372036854775808#64) (j0 : Nat)
+    (cont : ∀ (d : MachineData) (e : Nat) (y c v : UInt64), j0 ≤ e → e < E.P.n →
+      (∀ t, j0 ≤ t → t < e → E.P.level < E.P.ptn t) → E.P.ptn e ≤ E.P.level →
+      d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 (e + 1)), rbx := y, rcx := c, rbp := v } →
+      d.zmms = z → d.df = df → E.Img res d.dmem → At 256 d Q) :
     ∀ k j (st : St) (d : MachineData) (y c v : UInt64), j < E.P.n → addCell E.P k j st = some res →
+      j0 ≤ j → (∀ t, j0 ≤ t → t < j → E.P.level < E.P.ptn t) →
       d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 j), rbx := y, rcx := c, rbp := v } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 136 d Q := by
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 246 d Q := by
   have hn := h.n_lt
   have hlast := hD.last
   intro k
   induction k with
   | zero => intro j st d y c v hj hs; cases hs
   | succ k ih =>
-    intro j st d y c v hj hs hd hz hdf himg
+    intro j st d y c v hj hs hj0 hpt hd hz hdf himg
     obtain ⟨la0, la1⟩ := hD.lab j hj
     have hla := h.load_lab himg j hj
     rw [ofInt_eq_ofNat32 _ la0] at hla
@@ -293,12 +297,15 @@ theorem loop_fill {E : Ctx} (h : E.Ok) (hD : Dom E.P) (r0 : Reg64s) (z : RegZmms
         · exact e
         · have : j = E.P.n - 1 := by omega
           subst this; omega
-      exact ih (j + 1) _ d3 _ _ _ hj1 hs (by rw [hr3, hr2, hr1, hd]) (by rw [hz3, hz2, hz1, hz])
+      exact ih (j + 1) _ d3 _ _ _ hj1 hs (by omega)
+        (fun t t1 t2 => by by_cases et : t = j; · subst et; exact hq
+                           · exact hpt t t1 (by omega))
+        (by rw [hr3, hr2, hr1, hd]) (by rw [hz3, hz2, hz1, hz])
         (by rw [hdf3, hdf2, hdf1, hdf]) hst
     · rw [if_neg (fun e => hq ((ptn_gt h j hj).mp e))]
       rw [if_neg hq] at hs
       cases hs
-      exact cont d3 _ _ _ _ (by rw [hr3, hr2, hr1, hd]) (by rw [hz3, hz2, hz1, hz])
+      exact cont d3 j _ _ _ hj0 hj hpt (by omega) (by rw [hr3, hr2, hr1, hd]) (by rw [hz3, hz2, hz1, hz])
         (by rw [hdf3, hdf2, hdf1, hdf]) hst
 
 section scans
@@ -306,13 +313,13 @@ variable {E : Ctx} (h : E.Ok) (st : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) 
   (hrsi : r0.rsi.toBitVec = E.ws)
 include h hrsi
 
-/-- `.Llo` (147): the first nonzero word from `wlo = i`, following `firstNz`. -/
+/-- `.Llo` (258): the first nonzero word from `wlo = i`, following `firstNz`. -/
 theorem loop_lo (wlo : Nat)
     (cont : ∀ (d : MachineData) (x : UInt64), d.regs = { r0 with rax := x, rbx := .ofBitVec (BitVec.ofNat 64 wlo) } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 153 d Q) :
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 264 d Q) :
     ∀ k i (d : MachineData) (x : UInt64), i + k = E.P.m → firstNz st.workset k i = some wlo →
       d.regs = { r0 with rax := x, rbx := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
-      E.Img st d.dmem → At 147 d Q := by
+      E.Img st d.dmem → At 258 d Q := by
   have hm := h.m_lt'
   intro k
   induction k with
@@ -335,13 +342,13 @@ theorem loop_lo (wlo : Nat)
       cases hs
       exact cont d1 _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) (by rw [hm1]; exact himg)
 
-/-- `.Lhi` (155): the last nonzero word below `wn = j`, following `lastNz`. -/
+/-- `.Lhi` (266): the last nonzero word below `wn = j`, following `lastNz`. -/
 theorem loop_hi (wn : Nat)
     (cont : ∀ (d : MachineData) (x : UInt64), d.regs = { r0 with rax := x, rbp := .ofBitVec (BitVec.ofNat 64 wn) } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 161 d Q) :
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 272 d Q) :
     ∀ k j (d : MachineData) (x : UInt64), j ≤ E.P.m → lastNz st.workset k j = some wn →
       d.regs = { r0 with rax := x, rbp := .ofBitVec (BitVec.ofNat 64 j) } → d.zmms = z → d.df = df →
-      E.Img st d.dmem → At 155 d Q := by
+      E.Img st d.dmem → At 266 d Q := by
   have hm := h.m_lt'
   intro k
   induction k with
@@ -371,18 +378,18 @@ theorem loop_hi (wn : Nat)
       exact cont d1 _ (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hdf1, hdf]) (by rw [hm1]; exact himg)
 
 omit hrsi in
-/-- `.Lsize` (173): `size = popcount(workset[wlo .. wn))`, `j = w - wn` from `w` up to `wn`. -/
+/-- `.Lsize` (340): `size = popcount(workset[wlo .. wn))`, `j = w - wn` from `w` up to `wn`. -/
 theorem loop_size (wlo wn : Nat) (hwn : wn ≤ E.P.m)
     (hr : r0.rsi.toBitVec = E.ws + BitVec.ofNat 64 (8 * wn))
     (cont : ∀ (d : MachineData) (x y : UInt64),
       d.regs = { r0 with rax := x, r9 := y, rbp := .ofBitVec (BitVec.ofNat 64 (wsize st.workset wlo wn)) } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 179 d Q) :
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 346 d Q) :
     ∀ k w (d : MachineData) (x : UInt64), wlo ≤ w → w + k + 1 = wn →
       d.regs =
         { r0 with
             rax := x, r9 := .ofBitVec (BitVec.ofNat 64 w - BitVec.ofNat 64 wn),
             rbp := .ofBitVec (BitVec.ofNat 64 (csum (fun t => (st.workset t).cpop.toNat) wlo (w - wlo))) } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 173 d Q := by
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 340 d Q := by
   have hm := h.m_lt'
   intro k
   induction k with

@@ -19,6 +19,26 @@ byte-identical: `.inc` (line 506), `.sub` (530), `.cmovcc` (469), `Reg64s.set` w
 | `t37_incl_misc.S` | `incl %eax`, `incl %ebp`, `incl (%rax)`, `incl (%r15,%rdx,4)` | `refine_cells` |
 | `t37_incq_reg.S` | `incq r64` | several routines |
 | `t37_incl_mem_idx.S`, `t37_incl_r15d.S` | `incl (%r14,%rcx,4)`, `incl 4(%r14,%rcx,4)`, `incl (%r14,%r11,4)`, `incl %r15d` | `bestcell_core` (check37) |
+| `t37f_movl_store_sib8.S` | `movl r32,d(b,i,4)` for d = 4, 8, 12, positive and negative indices, sources with nonzero upper halves; neighbouring bytes and flags unchanged | `refine_core` (check37) |
+| `t37f_lea_rexx.S` | `leaq (%rdx,%r9,4),%rsi` (REX.X index): positive and negative indices, 64-bit wraparound, index with upper bits set; flags unchanged | `bestcell_core` (check37) |
+| `t37f_cmp_test_jcc.S` | the production instances of `cmpl`/`cmpq`/`testq`/`addq`/`decq` with `jg`/`jl`/`jge`/`jne`/`je`/`jb`/`js`/`jns` | `refine_core`, `bestcell_core` (check37) |
+| `t37f_shift_movslq_vmovq.S` | `shlq`/`shrq` by `%cl` (masked, zero and one counts) and by immediate, `movslq` with scaled index, `vmovq` xmm8/xmm9 <-> r64 | `refine_core`, `bestcell_core` (check37) |
 
 The `inc` tests check that CF is unchanged (preset to 0 and to 1), OF on `0x7fffffff`, ZF on `0xffffffff`,
 SF, PF and AF, and that only the target 32-bit word changes. The pinned suite has no `inc` test of any kind.
+
+The four `t37f_*` tests (check37, from the F37 census of check37's `refine_core` and `bestcell_core` against every
+routine at e902fed8) were run the same way; `run-f37.log` records 4/4 PASS on native and SDE (sha256
+`8b09bd469d29a0a5f89b3f94def5ae0c52cd059cc0a3db3dc4f9b6a74d98e3fc`). The clauses they rely on, `.lea` (474),
+`.mov` (439), `MachineData.set`/`store`, `AddrExpr.interp` (310) and `Reg64s.set` (96), are among those byte-identical
+between the pin and `3ed6ee76`.
+
+All eleven tests were re-run on a runner built from the pinned tree itself. `check.sh` compiles the proofs
+against `git archive 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21` (git tree `6c720dbb4e25c41bd7837e5f43601e2ac04abb61`)
+with no patches; only the project's `lean-toolchain` is copied in. The runner was built from a `git archive` of
+that commit with `lake build krakenrunner_x64 att2intel` (`leanprover/lean4:nightly-2026-09-21`). The pinned
+`Kraken/X64/Test/asm_tests.py` is byte-identical to `3ed6ee76`'s. It was run natively and under Intel SDE 10.13.1
+(external, 2026-07-28). `run-pin.log` records 11/11 PASS on native and SDE (sha256
+`813dc945d8bb40cd99a99290f2d1114c2161e0733955ad05f75fef41b0bcd2bc`). The clause-identity argument above is
+therefore no longer needed: the tests check the pinned semantics directly. The `3ed6ee76` runs (`run.log`,
+`run-f37.log`) are kept.

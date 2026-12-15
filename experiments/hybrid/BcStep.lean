@@ -41,4 +41,12 @@ theorem At.seq {pc K : Nat} {s : MachineData} {r : Reg64s} {z : RegZmms} {m : Da
   subst hpc
   exact h2 d hr hz hm hdf
 
+/-- Hide the status flags behind a variable, so that `kstep` does not evaluate them. -/
+theorem hide_flags {P : MachineState → Prop} {r : Reg64s} {z : RegZmms}
+    {st : StatusFlags} {df : Bool} {m : DataMem} {pc : _root_.Int64}
+    (h : ∀ S : StatusFlags, S = st → Eventually (step1 bc.toExecutable) P
+      ⟨{regs := r, zmms := z, status := S, df := df, dmem := m}, pc⟩) :
+    Eventually (step1 bc.toExecutable) P ⟨{regs := r, zmms := z, status := st, df := df, dmem := m}, pc⟩ :=
+  h st rfl
+
 end NautyVerified.Hybrid.BcAsm

@@ -1,12 +1,12 @@
 import RcInv
 
 /-!
-# The front of a main-loop iteration: 110 to 167, 177 or 238
+# The front of a main-loop iteration: 110 to 199, 209 or 238
 
-`rc_front`: from 110 (`*numcells < n`, `0 ≤ hint < n`) the splitter search finds the model's
-`pick` (`RcPick`), or, if `active` is empty, goes to `.Lend` (262); then `DELELEMENT`, the
+`rc_front`: from 142 (`*numcells < n`, `0 ≤ hint < n`) the splitter search finds the model's
+`pick` (`RcPick`), or, if `active` is empty, goes to `.Lend` (294); then `DELELEMENT`, the
 `split2` scan (the model's `cellEnd`) and `MASH` leave the invariant for the model's state
-`front2 P c s` (`active` without `split1 = c`, `longcode` mashed) at 167 (a trivial cell) or 177.
+`front2 P c s` (`active` without `split1 = c`, `longcode` mashed) at 199 (a trivial cell) or 177.
 
 `Inv.mem7` / `Inv.mem8`: the invariant after a change of `active` / `workset` only.
 -/
@@ -119,16 +119,16 @@ end
 
 variable [Kraken.WellFormedLayout rc]
 
-/-- From the found splitter `c` at `R22` (169): `DELELEMENT`, `split2`, `MASH`, with the invariant
-    for `front2 P c s` at 167 or 177. -/
+/-- From the found splitter `c` at `R22` (201): `DELELEMENT`, `split2`, `MASH`, with the invariant
+    for `front2 P c s` at 199 or 177. -/
 theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hc : c < P.n)
     (hsp : cellEnd s.ptn P.level (P.n - c) c < P.n)
     (hK : ∀ d', Inv L m1 lv mm DF P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
       d'.regs.rdx.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - c) c) →
-      At (if cellEnd s.ptn P.level (P.n - c) c = c then 191 else 201) d' Q) :
-    At 169 d Q := by
+      At (if cellEnd s.ptn P.level (P.n - c) c = c then 223 else 233) d' Q) :
+    At 201 d Q := by
   have ok := hI.ok
   have hn := ok.n_lt
   have hnm := ok.n_le
@@ -170,18 +170,18 @@ theorem rc_split {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : N
   have := hK d' (by unfold front2; rw [hI.pn, he]; exact hI2) (by rw [hr']; exact hrcx) (by rw [hr'])
   exact this
 
-/-- Instructions 134-190: the splitter search (the model's `pick` of `active` from `hint`), then
-    `rc_split`; or `.Lend` (262) if `active` is empty, the invariant kept. -/
+/-- Instructions 166-222: the splitter search (the model's `pick` of `active` from `hint`), then
+    `rc_split`; or `.Lend` (294) if `active` is empty, the invariant kept. -/
 theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n)
-    (hexit : pick P.m s.active s.hint.toNat = none → ∀ d', Inv L m1 lv mm DF P s d' → At 262 d' Q)
+    (hexit : pick P.m s.active s.hint.toNat = none → ∀ d', Inv L m1 lv mm DF P s d' → At 294 d' Q)
     (hc : ∀ c, pick P.m s.active s.hint.toNat = some c → c < P.n ∧ cellEnd s.ptn P.level (P.n - c) c < P.n)
     (hK : ∀ c, pick P.m s.active s.hint.toNat = some c →
       ∀ d', Inv L m1 lv mm DF P (front2 P c s) d' → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c →
         d'.regs.rdx.toBitVec = BitVec.ofNat 64 (cellEnd s.ptn P.level (P.n - c) c) →
-        At (if cellEnd s.ptn P.level (P.n - c) c = c then 191 else 201) d' Q) :
-    At 134 d Q := by
+        At (if cellEnd s.ptn P.level (P.n - c) c = c then 223 else 233) d' Q) :
+    At 166 d Q := by
   have ok := hI.ok
   have hn := ok.n_lt
   have hnm := ok.n_le
@@ -194,7 +194,7 @@ theorem rc_front {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : N
   have go : ∀ c, pick L.m s.active s.hint.toNat = some c → ∀ d' : MachineData,
       d'.dmem = d.dmem → d'.regs.rbx = d.regs.rbx → d'.regs.rbp = d.regs.rbp → d'.regs.r12 = d.regs.r12 →
       d'.regs.r13 = d.regs.r13 → d'.regs.r14 = d.regs.r14 → d'.regs.r15 = d.regs.r15 →
-      d'.regs.rsp = d.regs.rsp → d'.df = d.df → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c → At 169 d' Q :=
+      d'.regs.rsp = d.regs.rsp → d'.df = d.df → d'.regs.rcx.toBitVec = BitVec.ofNat 64 c → At 201 d' Q :=
     fun c hp d' e1 e2 e3 e4 e5 e6 e7 e8 e9 hrcx =>
       rc_split (hI.congr e1 e2 e3 e4 e5 e6 e7 e8 e9) Q c hrcx (hc c hp).1 (hc c hp).2 (hK c hp)
   refine search d L.A L.ACT L.m s.hint.toNat (by omega) (by omega) (by omega) s.active Q hI.rbx hr12 hI.r14

@@ -30,7 +30,7 @@ theorem signExtend_ofInt32 (w : Int) (h1 : -2 ^ 31 ≤ w) (h2 : w < 2 ^ 31) :
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- Instructions 243-249 from any state with the parked registers, the entry `rsp` and DF,
+/-- Instructions 437-443 from any state with the parked registers, the entry `rsp` and DF,
     the result in `rax` and the final contents. -/
 theorem finish {E : Ctx} (h : E.Ok) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int))
@@ -40,7 +40,7 @@ theorem finish {E : Ctx} (h : E.Ok) (ra : _root_.Int64)
     (z4 : d.zmms.zmm4 = vx E.s0.regs.r14.toBitVec) (z5 : d.zmms.zmm5 = vx E.s0.regs.r15.toBitVec)
     (hsp : d.regs.rsp = E.s0.regs.rsp) (hdf : d.df = E.s0.df)
     (hrax : d.regs.rax.toBitVec = BitVec.ofInt 64 r) (himg : E.Img st' d.dmem) :
-    At 242 d (Final E ra r st') := by
+    At 436 d (Final E ra r st') := by
   unfold At
   refine eventually_weaken _ _ _ _ ?_ (blk_ret d _ _ _ _ _ _ ra z0 z1 z2 z3 z4 z5
     (by rw [hsp, h.load_ret himg]; exact hret))
@@ -144,7 +144,9 @@ theorem ctx_spec : CtxSpec := by
   refine At.seq (blk_v2init d6 E.A E.g E.P.m (by omega) hdi6 h52 hg0) ?_
   intro d7 hr7 hz7 hm7 hdf7
   rw [← hm7] at himg6
-  have hzz : d7.zmms = d0.zmms := by rw [hz7, hz6, hz5, hz4, hz3, hz2']; try rfl
+  have hzz : d7.zmms =
+      { d0.zmms with zmm8 := vx 18446744073709551615#64, zmm9 := vx 18446744073709551615#64 } := by
+    rw [hz7, hz6, hz5, hz4, hz3, hz2']
   have hR : Row E nnt 1 d7 := by
     constructor
     · rw [hr7]; exact hdi6

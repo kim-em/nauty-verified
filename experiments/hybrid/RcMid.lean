@@ -1,11 +1,11 @@
 import RcCells
 
 /-!
-# A nontrivial splitting cell: 177 to the `refine_cells` call (217)
+# A nontrivial splitting cell: 177 to the `refine_cells` call (249)
 
-`rc_mid`: from the invariant at `R29` (201) with `split1 = c ≤ split2 = e` in `rcx`, `rdx`,
+`rc_mid`: from the invariant at `R29` (233) with `split1 = c ≤ split2 = e` in `rcx`, `rdx`,
 `EMPTYSET(workset, m)`, the splitter's labels added (`ADDELEMENT`), and the window scans leave
-the invariant for the model's `workset` (`midWs`, as `RefineCore.nontrivial` builds it) at 217,
+the invariant for the model's `workset` (`midWs`, as `RefineCore.nontrivial` builds it) at 249,
 with `wlo = lowNZ`, `wn = highNZ` in `rax`, `rdx` and `split1`, `split2` in `r10`, `r11`.
 -/
 
@@ -49,8 +49,8 @@ theorem addLabs_ne (lab : Nat → Int) :
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- Instructions 201-240: `EMPTYSET`, `ADDELEMENT` of `lab[c .. e]`, `wlo`, `wn`: from `R29` (201)
-    to the cells call (217) with the invariant for the model's `workset`. -/
+/-- Instructions 233-272: `EMPTYSET`, `ADDELEMENT` of `lab[c .. e]`, `wlo`, `wn`: from `R29` (233)
+    to the cells call (249) with the invariant for the model's `workset`. -/
 theorem rc_mid {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (c e : Nat) (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 e)
@@ -59,8 +59,8 @@ theorem rc_mid {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : Nau
       lowNZ (midWs P c e s) P.m 0 < highNZ (midWs P c e s) P.m P.m → highNZ (midWs P c e s) P.m P.m ≤ P.m →
       d'.regs.rax.toBitVec = BitVec.ofNat 64 (lowNZ (midWs P c e s) P.m 0) →
       d'.regs.rdx.toBitVec = BitVec.ofNat 64 (highNZ (midWs P c e s) P.m P.m) →
-      d'.regs.r10.toBitVec = BitVec.ofNat 64 c → d'.regs.r11.toBitVec = BitVec.ofNat 64 e → At 241 d' Q) :
-    At 201 d Q := by
+      d'.regs.r10.toBitVec = BitVec.ofNat 64 c → d'.regs.r11.toBitVec = BitVec.ofNat 64 e → At 273 d' Q) :
+    At 233 d Q := by
   have ok := hI.ok
   have hn := ok.n_lt
   have hnm := ok.n_le

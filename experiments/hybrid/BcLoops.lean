@@ -189,15 +189,15 @@ theorem zero_upd (b : Nat → Int) (i : Nat) :
     · simp [e, l, show j < i + 1 by omega]
     · simp [e, l, show ¬ j < i + 1 by omega]
 
-/-- `.Lzero` (40): `bucket[i .. nnt) = 0`. -/
+/-- `.Lzero` (43): `bucket[i .. nnt) = 0`. -/
 theorem loop_zero {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (st : St) (nnt : Nat) (hnnt : nnt ≤ E.P.n)
     (hr14 : r0.r14.toBitVec = E.bk) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (cont : ∀ d : MachineData, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 nnt) } → d.zmms = z →
-      d.df = df → E.Img { st with bucket := fun j => if j < nnt then 0 else st.bucket j } d.dmem → At 45 d Q) :
+      d.df = df → E.Img { st with bucket := fun j => if j < nnt then 0 else st.bucket j } d.dmem → At 48 d Q) :
     ∀ k i (d : MachineData), i + k + 1 = nnt → d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i) } →
       d.zmms = z → d.df = df → E.Img { st with bucket := fun j => if j < i then 0 else st.bucket j } d.dmem →
-      At 40 d Q := by
+      At 43 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -231,18 +231,18 @@ theorem addr4 (W : BitVec 64) (a b : Nat) :
     W + BitVec.ofNat 64 (4 * a) + BitVec.ofNat 64 (4 * b) = W + BitVec.ofNat 64 (4 * (a + b)) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
 
-/-- `.Lcache` (48): `workperm[nnt + i] = lab[workperm[i]]` for `i < nnt`, following `cache`. -/
+/-- `.Lcache` (51): `workperm[nnt + i] = lab[workperm[i]]` for `i < nnt`, following `cache`. -/
 theorem loop_cache {E : Ctx} (h : E.Ok) (hD : Dom E.P) (r0 : Reg64s) (z : RegZmms) (df : Bool)
     (Q : MachineState → Prop) (nnt : Nat) (hnnt : 2 * nnt ≤ E.P.n)
     (hr11 : r0.r11.toBitVec = E.wp) (hr15 : r0.r15.toBitVec = E.lab)
     (hr10 : r0.r10.toBitVec = E.wp + BitVec.ofNat 64 (4 * nnt)) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (res : St)
     (cont : ∀ (d : MachineData) (c : UInt64), d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 nnt), rcx := c } →
-      d.zmms = z → d.df = df → E.Img res d.dmem → At 55 d Q) :
+      d.zmms = z → d.df = df → E.Img res d.dmem → At 58 d Q) :
     ∀ k i (st : St) (d : MachineData) (c : UInt64), i + k + 1 = nnt → Starts E.P nnt st.workperm →
       cache E.P nnt (k + 1) i st = res →
       d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), rcx := c } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 48 d Q := by
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 51 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -288,17 +288,17 @@ def maxR (r0 : Reg64s) (i v1 : Nat) (best : Int) (c : UInt64) : Reg64s :=
       rax := .ofBitVec (BitVec.ofNat 64 i), rcx := .ofBitVec (BitVec.ofNat 64 v1),
       rdx := .ofBitVec ((BitVec.ofInt 32 best).setWidth 64), rsi := c }
 
-/-- `.Lmax` (230), following `argmax`, with the counts in `[0, 2^31)`. -/
+/-- `.Lmax` (424), following `argmax`, with the counts in `[0, 2^31)`. -/
 theorem loop_max {E : Ctx} (h : E.Ok) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (st : St) (nnt : Nat) (hnnt : nnt ≤ E.P.n)
     (hr14 : r0.r14.toBitVec = E.bk) (hr9 : r0.r9.toBitVec = BitVec.ofNat 64 nnt)
     (hb : ∀ i < nnt, 0 ≤ st.bucket i ∧ st.bucket i < 2 ^ 31)
     (cont : ∀ (d : MachineData) (r : Reg64s), d.regs = r → r.rcx.toBitVec = BitVec.ofNat 64 (argmax st.bucket (nnt - 1) 1 0 (st.bucket 0)) →
-      r.rdi = r0.rdi → r.rsp = r0.rsp → d.zmms = z → d.df = df → E.Img st d.dmem → At 239 d Q) :
+      r.rdi = r0.rdi → r.rsp = r0.rsp → d.zmms = z → d.df = df → E.Img st d.dmem → At 433 d Q) :
     ∀ k i v1 (best : Int) (c : UInt64) (d : MachineData), i + k = nnt → 1 ≤ i → v1 < i →
       -2 ^ 31 ≤ best → best < 2 ^ 31 →
       argmax st.bucket k i v1 best = argmax st.bucket (nnt - 1) 1 0 (st.bucket 0) →
-      d.regs = maxR r0 i v1 best c → d.zmms = z → d.df = df → E.Img st d.dmem → At 230 d Q := by
+      d.regs = maxR r0 i v1 best c → d.zmms = z → d.df = df → E.Img st d.dmem → At 424 d Q := by
   have hn := h.n_lt
   intro k
   induction k with

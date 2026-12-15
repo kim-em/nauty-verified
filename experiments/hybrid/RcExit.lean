@@ -1,7 +1,7 @@
 import RcLoop
 
 /-!
-# The exit: `.Lend` (262) to `ret` with the model's final contents
+# The exit: `.Lend` (294) to `ret` with the model's final contents
 
 `rc_final`: from the main loop's invariant for the model's final loop state `sf` (with
 `0 ≤ *numcells`), the routine returns with `CLEANUP(MASH(longcode, *numcells))` and a memory
@@ -175,7 +175,7 @@ theorem Lay.in_mono (L : Lay) {S T : List Nat} (hST : ∀ i ∈ S, i ∈ T) {a :
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 4000000 in
-/-- `.Lend` (262) to the return, from the invariant for the model's final loop state `sf`
+/-- `.Lend` (294) to the return, from the invariant for the model's final loop state `sf`
     with `0 ≤ *numcells`: the code `CLEANUP(MASH(longcode, *numcells))`, the entry's stack and
     callee-saved registers and flag, and the memory holding the regions written with the
     model's encoding of the final state. -/
@@ -194,7 +194,7 @@ theorem rc_final {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {P : NautyVerified
     (hpro : Frame (L.In [1, 6, 9, 10, 11]) s0.dmem (proMem m1 L lv mm))
     (hsave : Frame L.Loop (saveMem s0.dmem L.A ra.toBitVec s0.regs) (proMem m1 L lv mm))
     (hI : Inv L m1 lv mm s0.df P sf d) (hnc : 0 ≤ sf.numcells) :
-    At 262 d (fun u => u.pc = ra ∧
+    At 294 d (fun u => u.pc = ra ∧
       u.data.regs.rax.toBitVec =
         BitVec.ofInt 64 ((mash sf.longcode sf.numcells.toNat % 32767 : Nat) : Int) ∧
       u.data.regs.rsp = s0.regs.rsp + 8 ∧

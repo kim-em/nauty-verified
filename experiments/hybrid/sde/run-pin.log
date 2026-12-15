@@ -1,0 +1,16 @@
+# asm_tests.py (Kraken/X64/Test/asm_tests.py) on Kraken built at track 2's trusted tree: pin 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21 (tree 6c720dbb4e25c41bd7837e5f43601e2ac04abb61), no patches, git-archive copy at .lake/t2-cl/S39/kt (the same tree check.sh archives into $work/core), lake build krakenrunner_x64 att2intel (nightly-2026-09-21); SDE 10.13.1 external (2026-07-28); native x86_64; 2026-12-15
+t37_cmov32_rex.S                                  [[92mPASS[0m] (native, SDE)
+t37_incl_mem_idx.S                                [[92mPASS[0m] (native, SDE)
+t37_incl_misc.S                                   [[92mPASS[0m] (native, SDE)
+t37_incl_r15d.S                                   [[92mPASS[0m] (native, SDE)
+t37_incq_reg.S                                    [[92mPASS[0m] (native, SDE)
+t37_subl_rex_a.S                                  [[92mPASS[0m] (native, SDE)
+t37_subl_rex_b.S                                  [[92mPASS[0m] (native, SDE)
+t37f_cmp_test_jcc.S                               [[92mPASS[0m] (native, SDE)
+t37f_lea_rexx.S                                   [[92mPASS[0m] (native, SDE)
+t37f_movl_store_sib8.S                            [[92mPASS[0m] (native, SDE)
+t37f_shift_movslq_vmovq.S                         [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 11/11 passed
+[1m============================================================[0m

@@ -3,12 +3,12 @@ import RcMid
 /-!
 # The main loop
 
-`rc_iter`: one iteration from 110, for the model's `pick = some c` and `step P c s = some s'`:
-`rc_front`, then `rc_triv` (a trivial cell) or `rc_mid` and `rc_cells`, back to `.Lloop` (130)
+`rc_iter`: one iteration from 142, for the model's `pick = some c` and `step P c s = some s'`:
+`rc_front`, then `rc_triv` (a trivial cell) or `rc_mid` and `rc_cells`, back to `.Lloop` (162)
 with the invariant for `s'`.
 
 `rc_loop`: by induction on the fuel, when the model's `loop P k s = some sf`, from `.Lloop`
-(130) with the invariant for `s` the routine reaches `.Lend` (262) with the invariant for `sf`.
+(162) with the invariant for `s` the routine reaches `.Lend` (294) with the invariant for `sf`.
 -/
 
 namespace NautyVerified.Hybrid.RcAsm
@@ -20,12 +20,12 @@ set_option linter.deprecated false
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- One main-loop iteration from 110 (`*numcells < n`, `0 ≤ hint < n`) for the model's step. -/
+/-- One main-loop iteration from 142 (`*numcells < n`, `0 ≤ hint < n`) for the model's step. -/
 theorem rc_iter {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     {s : NautyVerified.RefineCore.St} {d : MachineData} (hI : Inv L m1 lv mm DF P s d) (Q : MachineState → Prop)
     (h0 : 0 ≤ s.hint) (hh : s.hint < P.n) (c : Nat) (hp : pick P.m s.active s.hint.toNat = some c)
     (s' : NautyVerified.RefineCore.St) (hs : step P c s = some s')
-    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 130 d' Q) : At 134 d Q := by
+    (hK : ∀ d', Inv L m1 lv mm DF P s' d' → At 162 d' Q) : At 166 d Q := by
   have ok := hI.ok
   have hm := ok.m_lt
   have hn := ok.n_lt
@@ -59,12 +59,12 @@ theorem rc_iter {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : Na
     exact rc_cells hI'' Q _ _ c e hrax hrdx' hr10 hr11 (by omega) (by omega) hce (by omega)
       (by show mash _ _ < 2 ^ 63; exact Nat.lt_trans (mash_lt _ _) (by decide)) cc hrun hK
 
-/-- The main loop from `.Lloop` (130) for the model's `loop` with fuel `k`. -/
+/-- The main loop from `.Lloop` (162) for the model's `loop` with fuel `k`. -/
 theorem rc_loop {L : Lay} {m1 : DataMem} {lv mm : BitVec 32} {DF : Bool} {P : NautyVerified.RefineCore.Par}
     (Q : MachineState → Prop) :
     ∀ (k : Nat) (s sf : NautyVerified.RefineCore.St) (d : MachineData),
       NautyVerified.RefineCore.loop P k s = some sf → Inv L m1 lv mm DF P s d →
-      (∀ d', Inv L m1 lv mm DF P sf d' → At 262 d' Q) → At 130 d Q := by
+      (∀ d', Inv L m1 lv mm DF P sf d' → At 294 d' Q) → At 162 d Q := by
   intro k
   induction k with
   | zero =>

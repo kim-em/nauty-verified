@@ -4,8 +4,8 @@ import CellsBytes
 /-!
 # The ends of a main-loop iteration: set-up, call, return to `.Lloop`
 
-`triv_tail`: instructions 191 (a trivial splitting cell) to 106: `blk_triv`, `call refine_trivial`
-on region images (`call_triv_img`), `blk_rt`. `cells_tail`: 217 to 106: `blk_cells`,
+`triv_tail`: instructions 223 (a trivial splitting cell) to 138: `blk_triv`, `call refine_trivial`
+on region images (`call_triv_img`), `blk_rt`. `cells_tail`: 217 to 138: `blk_cells`,
 `call refine_cells` (`call_cells_img`), `blk_rc`. The callee's `hint` region (and `maxpos`) is
 written by the set-up, so its image is computed (`img_store4`); the other regions' images are
 the caller's. The new `hint` (`maxpos`) is read back from the callee's image (`load_img`).
@@ -100,8 +100,8 @@ theorem frame_cellsSet (L : Lay) (m : DataMem) (wlo wn hh mp : BitVec 32) (lc : 
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- Instructions 191-200 and the trivial call: from a trivial splitting cell `split1 = c` (167)
-    back to `.Lloop` (130). The memory holds the images of `refine_trivial`'s encoding of
+/-- Instructions 223-232 and the trivial call: from a trivial splitting cell `split1 = c` (199)
+    back to `.Lloop` (162). The memory holds the images of `refine_trivial`'s encoding of
     `(Pc, st)` but for the `hint` region, which the set-up writes (`st.hint = hint`). -/
 theorem triv_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
     (m1 : DataMem) (lv mm : BitVec 32) (hmm : mm = BitVec.ofNat 32 L.m)
@@ -121,8 +121,8 @@ theorem triv_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → P
       d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
       (∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st').length),
         Img d.dmem L.trivSh[k] (trivIns Pc st')[k]) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 130 d P) :
-    At 191 s P := by
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 162 d P) :
+    At 223 s P := by
   have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
   refine At.seq (blk_triv s L.A c hn Lc (by omega) (by omega) hrbx hrcx hr12 hrbp
     (h.scr_load m1' 396 4 (by decide) (by decide)) (h.scr_load m1' 400 4 (by decide) (by decide))
@@ -189,8 +189,8 @@ theorem Img.append4 {m : DataMem} {b : BitVec 64} {xs ys : List Nat} (h1 : Img m
     simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (show xs.length ≤ j by omega), hx]
 
 set_option maxHeartbeats 1000000 in
-/-- Instructions 241-261 and the cells call: from the call set-up (217, `wlo = a`, `wn = k`,
-    `split1 = c`, `split2 = d`) back to `.Lloop` (130). The memory holds the images of
+/-- Instructions 273-293 and the cells call: from the call set-up (249, `wlo = a`, `wn = k`,
+    `split1 = c`, `split2 = d`) back to `.Lloop` (162). The memory holds the images of
     `refine_cells`'s encoding of `(Pc, st)` but for the `hint`/`maxpos` region, which the set-up
     writes (`st.hint = hn`, `st.maxpos = mp`). -/
 theorem cells_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
@@ -216,8 +216,8 @@ theorem cells_tail (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → 
       d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.regs.rsp = s.regs.rsp → d.df = s.df →
       (∀ k (h1 : k < L.cellsSh.length) (h2 : k < (cellsIns Pc st').length),
         Img d.dmem L.cellsSh[k] (cellsIns Pc st')[k]) →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 130 d P) :
-    At 241 s P := by
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 162 d P) :
+    At 273 s P := by
   have m1' : Mapped s.dmem (L.A + 88#64) 328 := (hmap.frame hf) 1 (by decide) (by decide)
   have hml := mash_lt Lc (d - c + 1)
   refine At.seq (blk_cells s L.A a k c d hn mp Lc hak hk hcd hd (by omega) (by omega) hL hrbx hrax hrdx hr10 hr11

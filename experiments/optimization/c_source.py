@@ -3438,6 +3438,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
          int tc_level, int m, int n)
 {
     int i;
+    int *wp,*b;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
@@ -3445,7 +3446,13 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
 #endif
 
-    for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }
+    wp = workperm; b = bucket;
+    for (i = 0; i < n - 3; i += 4)
+    {
+        *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
+        *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0;
+    }
+    for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }
     nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
     nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
     nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
@@ -3475,7 +3482,9 @@ def cells_list_bc(original):
     """cellschexit with bestcell's body outlined into bestcell_core, which takes
     `struct nv_bc *` (the interface of asm/bestcell_core.S) through the static nv_bc_arg, the
     third member of the union nv_arg (whose block and 112 bytes are unchanged). bestcell keeps
-    its three DYNALLOC1s, zeroes workperm[0..n) and bucket[0..n), stores the fields, clears
+    its three DYNALLOC1s, zeroes workperm[0..n) and bucket[0..n) (four ints of each per pass
+    by two 8-byte stores through `long *`, whose bytes CompCert encodes as plain zeros, then
+    one int of each), stores the fields, clears
     workset (EMPTYSET), so that every region bestcell_core reads holds plain bytes whatever
     the arrays held (a store-back `workset[i] = workset[i]` would need every word defined,
     which no dense invariant records), and returns bestcell_core's result. bestcell_core loads the fields into locals, runs bestcell's former

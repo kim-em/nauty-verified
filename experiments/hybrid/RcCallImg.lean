@@ -6,8 +6,8 @@ import RcCallLoop
 `Img m x bs`: the bytes of memory `m` at shape `x` are `bs`. When the memory at a call holds
 the images of the callee's encoding of a state (`cellsIns P st`, `trivIns P st`), the callee's
 regions read as that encoding (`selfR_bytes`), so its `onBytes` is the model's `run` on the
-normalized state (`RcNorm`). `call_cells_img` / `call_triv_img`: from the call (232 / 172) to the
-continuation (233 / 173), which gets the images of the new state's encoding (`img_written`),
+normalized state (`RcNorm`). `call_cells_img` / `call_triv_img`: from the call (264 / 172) to the
+continuation (265 / 173), which gets the images of the new state's encoding (`img_written`),
 the callee's frame (only its regions change) and the fine loop frame.
 -/
 
@@ -104,7 +104,7 @@ section
 variable [Kraken.WellFormedLayout rc]
 
 set_option maxHeartbeats 1000000 in
-/-- `call refine_cells` (232) inside the main loop on region images: the memory at the call holds
+/-- `call refine_cells` (264) inside the main loop on region images: the memory at the call holds
     the encoding of `(Pc, st)`; the continuation holds that of `st'`, the model's run on the
     normalized state. -/
 theorem call_cells_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
@@ -123,12 +123,12 @@ theorem call_cells_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
       d.regs.r13 = s.regs.r13 → d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.df = s.df →
       (∀ k (h1 : k < L.cellsSh.length) (h2 : k < (cellsIns Pc st').length),
         Img d.dmem L.cellsSh[k] (cellsIns Pc st')[k]) →
-      Frame (fun a => ∃ x ∈ L.cellsSh, Inside x.1 x.2 a) (pushed s 256).dmem d.dmem →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 257 d P) :
-    At 256 s P := by
+      Frame (fun a => ∃ x ∈ L.cellsSh, Inside x.1 x.2 a) (pushed s 288).dmem d.dmem →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 289 d P) :
+    At 288 s P := by
   have hn := h.n_lt; have hm' := h.m_lt'
   have ers : s.regs.rsp.toBitVec - 8 = L.RSP := by rw [hrsp]; bv_omega
-  obtain ⟨v, epm⟩ : ∃ v, (pushed s 256).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
+  obtain ⟨v, epm⟩ : ∃ v, (pushed s 288).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
     ⟨_, by simp only [pushed]; rw [ers]⟩
   have hxw : Within (L.A + 308#64, 8) (L.area 1) := within_scr L 308 8 (by decide) (by decide)
   have memI : ∀ x ∈ L.cellsSh, ∃ i ∈ cellsIdx, x = L.areaW (L.A + 308#64, 8) i := by
@@ -141,7 +141,7 @@ theorem call_cells_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
     have := h.lenW (show (8 : Nat) < 2 ^ 63 by decide) (x := (L.A + 308#64, 8)) i
     omega
   have hp : L.cellsSh.Pairwise Sep := h.pairwiseW hxw (by decide)
-  have hb : (selfR (pushed s 256).dmem L.cellsSh).map regionBytes = cellsIns Pc st := by
+  have hb : (selfR (pushed s 288).dmem L.cellsSh).map regionBytes = cellsIns Pc st := by
     apply selfR_bytes _ _ _ (by rw [cellsIns_lengths, hPm, hPn]; rfl) (cellsIns_lt _ _)
     intro k h1 h2
     rw [epm]
@@ -168,7 +168,7 @@ theorem call_cells_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState 
 
 
 set_option maxHeartbeats 1000000 in
-/-- `call refine_trivial` (172) inside the main loop on region images: the memory at the call holds
+/-- `call refine_trivial` (204) inside the main loop on region images: the memory at the call holds
     the encoding of `(Pc, st)`; the continuation holds that of `st'`, the model's run on the
     normalized state. -/
 theorem call_triv_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState → Prop)
@@ -187,12 +187,12 @@ theorem call_triv_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState �
       d.regs.r13 = s.regs.r13 → d.regs.r14 = s.regs.r14 → d.regs.r15 = s.regs.r15 → d.df = s.df →
       (∀ k (h1 : k < L.trivSh.length) (h2 : k < (trivIns Pc st').length),
         Img d.dmem L.trivSh[k] (trivIns Pc st')[k]) →
-      Frame (fun a => ∃ x ∈ L.trivSh, Inside x.1 x.2 a) (pushed s 196).dmem d.dmem →
-      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 197 d P) :
-    At 196 s P := by
+      Frame (fun a => ∃ x ∈ L.trivSh, Inside x.1 x.2 a) (pushed s 228).dmem d.dmem →
+      Frame L.LoopV (proMem m1 L lv mm) d.dmem → At 229 d P) :
+    At 228 s P := by
   have hn := h.n_lt; have hm' := h.m_lt'
   have ers : s.regs.rsp.toBitVec - 8 = L.RSP := by rw [hrsp]; bv_omega
-  obtain ⟨v, epm⟩ : ∃ v, (pushed s 196).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
+  obtain ⟨v, epm⟩ : ∃ v, (pushed s 228).dmem = Mem.storeInt s.dmem L.RSP 8 v :=
     ⟨_, by simp only [pushed]; rw [ers]⟩
   have hxw : Within (L.A + 400#64, 4) (L.area 1) := within_scr L 400 4 (by decide) (by decide)
   have memI : ∀ x ∈ L.trivSh, ∃ i ∈ trivIdx, x = L.areaW (L.A + 400#64, 4) i := by
@@ -205,7 +205,7 @@ theorem call_triv_img (L : Lay) (h : L.Ok) (s : MachineData) (P : MachineState �
     have := h.lenW (show (4 : Nat) < 2 ^ 63 by decide) (x := (L.A + 400#64, 4)) i
     omega
   have hp : L.trivSh.Pairwise Sep := h.pairwiseW hxw (by decide)
-  have hb : (selfR (pushed s 196).dmem L.trivSh).map regionBytes = trivIns Pc st := by
+  have hb : (selfR (pushed s 228).dmem L.trivSh).map regionBytes = trivIns Pc st := by
     apply selfR_bytes _ _ _ (by rw [trivIns_lengths, hPm, hPn]; rfl) (trivIns_lt _ _)
     intro k h1 h2
     rw [epm]
