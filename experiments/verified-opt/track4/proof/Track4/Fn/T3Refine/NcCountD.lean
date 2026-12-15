@@ -27,8 +27,12 @@ set_option linter.deprecated false
 theorem rcX_eq {v : Nat} (hv : v < 5) : rcXE v = tA kNCounted ∧ rcXM v = tA kNCounted := by
   obtain ⟨j1, j2, j3, j4, j5, j6, j7, j8, j9, j10⟩ := jmp_rcx
   rcases rc_cases hv with rfl | rfl | rfl | rfl | rfl <;>
-    simp only [rcXE, rcXM, rcdE, rcdM, rcM1, rcM, rcD, rcE, rcF, rcB, Nat.reduceAdd] <;>
-    exact ⟨by assumption, by assumption⟩
+    simp only [rcXE, rcXM, rcdE, rcdM, rcM1, rcM, rcD, rcE, rcF, rcB, Nat.reduceAdd, kNCounted]
+  · exact ⟨j1, j2⟩
+  · exact ⟨j3, j4⟩
+  · exact ⟨j5, j6⟩
+  · exact ⟨j7, j8⟩
+  · exact ⟨j9, j10⟩
 
 set_option maxRecDepth 100000 in
 /-- **`.Ln_split` to `NcLEnd`** (at `.Ln_counted` after `rdi = bucket`), every mode. -/
@@ -72,11 +76,11 @@ theorem seg_ncCountL (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF →
       subst hpc'
       have hw1 : sp.wn ≠ 1 := fun e => hm2 (by simp [ncMode, hp, e])
       have hv : rcVar sp.wn < 5 := rc_var_lt sp.wn
-      refine lift76 (eventually_trans _ _ _ _ (rc_wdisp t P sp s (ncFr fr cell1 next) d1 hN1 hp hw1) ?_)
+      refine eventually_trans _ _ _ _ (lift76 (rc_wdisp t P sp s (ncFr fr cell1 next) d1 hN1 hS hF hp hw1)) ?_
       rintro ⟨d2, pc2⟩ ⟨hpc2, hk2⟩
       simp only at hpc2 hk2
       subst hpc2
-      refine eventually_trans _ _ _ _ (rc_loop _ hv t P sp s (ncFr fr cell1 next) cell1 cell2 r hF h2 h12
+      refine eventually_trans _ _ _ _ (lift76 <| rc_loop _ hv t P sp s (ncFr fr cell1 next) cell1 cell2 r hF h2 h12
         (fun _ => True) (fun _ _ _ _ => trivial)
         (rc_member _ hv t P sp s (ncFr fr cell1 next) cell1 cell2 r hF hlab h2 _ (fun _ _ _ _ => trivial)
           (rc_cntW t P sp hF hS hp hw1))
@@ -90,12 +94,12 @@ theorem seg_ncCountL (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF →
       subst hpc'
       have hm1 : ncMode sp = 1 := by
         unfold ncMode at hm2 ⊢; rw [if_pos hp] at hm2 ⊢; split <;> simp_all
-      refine lift76 (eventually_trans _ _ _ _ (rc_loop 0 (by decide) t P sp s (ncFr fr cell1 next) cell1
+      refine eventually_trans _ _ _ _ (lift76 <| rc_loop 0 (by decide) t P sp s (ncFr fr cell1 next) cell1
         cell2 r hF h2 h12 (fun d => d.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M))
         (fun _ _ h e => by rw [e]; exact h)
         (rc_member 0 (by decide) t P sp s (ncFr fr cell1 next) cell1 cell2 r hF hlab h2 _
           (fun _ _ h e => by rw [e]; exact h) (rc_cntP t P sp hF hS hp hm2))
-        s.count _ _ d1 hCI0 ⟨rfl, rfl⟩ ha1 hN1 (hdi hm1) h81 h91) ?_)
+        s.count _ _ d1 hCI0 ⟨rfl, rfl⟩ ha1 hN1 (hdi hm1) h81 h91) ?_
       intro st hst
       exact hend 0 (by decide) st hst
   · -- mode 2: `.Ln_s2` to `t3_rsel`

@@ -712,7 +712,7 @@ theorem rc_wdisp (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     simp (config := {zetaDelta := true}) only [st, w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h15]
     have e := cond_l64 (-BitVec.ofNat 64 sp.wn) 18446744073709551612#64
     rw [show (18446744073709551612#64 : BitVec 64).toInt = -4 by decide] at e
-    rw [e, hr]; simp only [decide_eq_decide]; omega
+    rw [e, rc_negInt hwM]; simp only [decide_eq_decide]; omega
   clear_value w st
   sym =>
   kstep 1
@@ -732,14 +732,14 @@ theorem rc_wdisp (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
       simp (config := {zetaDelta := true}) only [st, w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h15]
       have e := cond_l64 (-BitVec.ofNat 64 sp.wn) 18446744073709551613#64
       rw [show (18446744073709551613#64 : BitVec 64).toInt = -3 by decide] at e
-      rw [e, hr]; simp only [decide_eq_decide]; omega
+      rw [e, rc_negInt hwM]; simp only [decide_eq_decide]; omega
     have hz : st.zf = decide (sp.wn = 3) := by
       simp (config := {zetaDelta := true}) only [st, w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h15]
       rw [cond_z64]; simp only [decide_eq_decide]
       constructor
       · intro h
         have := congrArg BitVec.toInt h
-        rw [hr, show (18446744073709551613#64 : BitVec 64).toInt = -3 by decide] at this; omega
+        rw [rc_negInt hwM, show (18446744073709551613#64 : BitVec 64).toInt = -3 by decide] at this; omega
       · intro h; rw [h]; decide
     clear_value w st
     sym =>
