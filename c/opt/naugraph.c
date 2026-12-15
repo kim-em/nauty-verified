@@ -842,6 +842,7 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
          int tc_level, int m, int n)
 {
     int i;
+    int *zp,*zb;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
@@ -849,7 +850,13 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
 #endif
 
-    for (i = 0; i < n; ++i) { workperm[i] = 0; bucket[i] = 0; }
+    zp = workperm; zb = bucket;
+    for (i = 0; i < n - 3; i += 4)
+    {
+        *(long *)(zp + i) = 0; *(long *)(zp + i + 2) = 0;
+        *(long *)(zb + i) = 0; *(long *)(zb + i + 2) = 0;
+    }
+    for (; i < n; ++i) { zp[i] = 0; zb[i] = 0; }
     nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
     nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
     nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
