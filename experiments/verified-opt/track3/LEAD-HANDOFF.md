@@ -5,6 +5,15 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000. Ninth lead (2026-12-15): sparse it7 (TPMC) proved
+
+- Lead id ab65c88a751347305, scratch `~/track3-scratch/l9` (brief `l9/s7-brief.txt`). Integration on t3/s7 (`~/track3-scratch/wt-s7`): merges of t3/tb + t3/tb2, TS asm (a4917b3a), L0 for ELF **73ddc63f** (51976dd9), refineSgProg traps at 344, 353..417 (step 8), 442; sparseSparsenauty 13879 -> 13876 (piece 060 lost the unused labels L40b5e3/L40b5e6/L40b63c: chunk060 indices after them are 3 below refineSgProg's, e.g. L40bc72/L40bc33 at 1177/1162). Merged into opt/track3 as 0d42a955 (coordinator: in future merge only after check_trust passes).
+- Proof: S7S `Dense/LayoutShadow2.lean` (eventually_window_shadow: shadow over several consecutive pieces), `T3Triv/{WLabels,WSegs,Shadow,Whole0}.lean`; S7T `T3Triv/{GlueGcc,Glue,GlueW,Body,Top}.lean` (`seg_trivial_tp : SegTrivialTP SortintsSpec tpA`, `tpA_22`); S7P pick runs stop at the traps (`RefineSg/PickWS.lean` PkStop), whole-program chain `RefineSg/PickW.lean` (`segPickTP`), `IfaceAt.lean` (SegPickAt/SegTrivialAt), MainLoop/MainTop over e, `RefineSg/Top.lean` (`sparse_refine_sg_spec_of`); RefineSg.lean applies it. TrivA/NtReset import PickC (no cycle T3Triv -> TrivZ -> Pick). Final/Track3/Decode/gen_*/check_trust unchanged.
+- Checks: outcheck 149/149, decoder 0 (14460 instructions), counts vs e9c5befa cycles 1.032 / 1.020 (rerun 1.032 / 1.022), instructions 1.072 / 1.051 (`l9/s7/counts-{1,2}.json`). receipt 73ddc63f, TRUST row 7, layout-sparse-iter7.txt.
+- check_trust_s7: `~/track3-scratch/logs/check_trust_s7.log` (see below for line numbers).
+- Profile of 73ddc63f (`l9/s7s/PROFILE.txt`): refine_sg 23.2 (NT count gcc part 7.2, NT divide 6.7, CELLSTART init 6.6, pick 1.4), t3s_tp950 19.3, t3s_ntcount 11.6, t3s_targetcell 10.1, t3s_nv_read 8.0, t3s_sortints 3.9, isautom_sg 3.8, t3s_nv_write 3.7, calloc 2.1. Measurement agent CS: CELLSTART init stand-in (`l9/cs/REPORT.txt`).
+- Lesson: zsh does not word-split `$T`; pass lake targets literally. Agents editing in the shared worktree while a base build runs can break it (PickWS race): build the base first, edit after.
+
 ## 00000. Next lead: start here (written by the eighth lead at handoff)
 
 - **Proved:** sparse it5 (ddb03f2d, check_trust_s5 passed, accepted by the coordinator). **Sparse it6** (NT count slice, route M) merged at opt/track3 8716b492, ELF e9c5befa; **check_trust_s6 PASSED** (`~/track3-scratch/logs/check_trust_s6.log`): Track3.sparse_elf_correct axioms line 225649, "trust check passed: 69798 constants" 225667, shas 225668-225670 (all e9c5befa), EXIT 0 225672, no sorryAx. Reported to main. Frame `.lake/verified-opt/track3/frames/e9c5befa/sparse`. Counts vs ddb03f2d: 1.039 / 1.027 (`l8/n6/counts-e9c5.json`). TRUST row 6, receipt, layout-sparse-iter6.txt are in.
