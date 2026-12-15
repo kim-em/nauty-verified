@@ -100,5 +100,14 @@ theorem ne_done {t : MachineData} {ra : Int64} {G : Mem 64 → Prop} {q len eof 
   · exact imem_back (Owned.intro hret (Int.toBytes_length _ _))
   · exact sameKeys_trans hk (sameKeys_trans hsk1 hsk2)
 
+set_option maxHeartbeats 4000000 in
+/-- 160..161 (`.Lre_old: jmp 0x4016c0`). -/
+theorem ne_old {t : MachineData} (s : MachineData) (hfx : Fix t s) (tgt : Int64)
+    (htgt : neProg.toExecutable.addrOf 162 + -54990 = tgt) :
+    Eventually (step1 neProg.toExecutable) (Old t tgt) ⟨s, neProg.toExecutable.addrOf 160⟩ := by
+  sym => kstep 0; kstep 1; tactic =>
+  rw [htgt]
+  exact .done _ ⟨rfl, hfx⟩
+
 end
 end Track3.SpNvReadE
