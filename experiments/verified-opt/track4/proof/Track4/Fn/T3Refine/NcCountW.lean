@@ -76,8 +76,8 @@ theorem NcKeepW.at {t : MachineData} {P : TP} {s : St} {fr : SF → Int} {d d' :
     (h : NcKeepW d d') (ha : At t P s fr d) : At t P s fr d' :=
   ha.ncCongr h.1 h.2.2.2.2.2.2.2.2.2.2.2.2.2 h.2.2.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem NcKeepW.mapN {P : TP} {sp : Spl} {fr : SF → Int} {d d' : MachineData}
-    (h : NcKeepW d d') (hN : MapN P sp fr d) : MapN P sp fr d' :=
+theorem NcKeepW.mapN {P : TP} {sp : Spl} {ws : Nat → BitVec 64} {fr : SF → Int} {d d' : MachineData}
+    (h : NcKeepW d d') (hN : MapN P sp ws fr d) : MapN P sp ws fr d' :=
   hN.ncCongr h.2.2.2.2.2.1 h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.1
     h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.1
 

@@ -27,7 +27,7 @@ set_option maxHeartbeats 4000000 in
 theorem nc_cell_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
     (d : MachineData) (cell1 cell2 : Nat) (nx : Int) (C B : Nat → Int) (bmin bmax : Nat)
     (hF : Fx P) (ha : At t P { s with count := C, bucket := B } (ncFr fr cell1 nx) d)
-    (hl : Loc s fr) (hN : MapN P sp (ncFr fr cell1 nx) d) (hI : NcInv P s)
+    (hl : Loc s fr) (hN : MapN P sp s.ws (ncFr fr cell1 nx) d) (hI : NcInv P s)
     (hc12 : cell1 < cell2) (hc2 : cell2 < P.n) (hnx : I32 nx)
     (hM : MemOK P.n s.count cell1 cell2 C B bmin bmax)
     (hC : ∀ i < P.n, I32 (C i)) (hB : ∀ i < P.n + 2, I32 (B i)) (hbb : bmin ≤ bmax)

@@ -224,7 +224,7 @@ theorem seg_ncHeadE : SegNcHeadE := by
   obtain rfl : pc1 = tA kNScan := hpc
   simp only at h10' hsi hdx e8 e11 e12 e13 e14 e15 ebx ebp esp hm hro hdf
   have ha1 : At t P s fr d1 := ha.ncCongr esp hdf hro hm
-  have hN1 : MapN P sp fr d1 := hN.ncCongr (by rw [e12]) (by rw [e14]) (by rw [ebx])
+  have hN1 : MapN P sp s.ws fr d1 := hN.ncCongr (by rw [e12]) (by rw [e14]) (by rw [ebx])
     (by rw [e13]) (by rw [e15]) (by rw [ebp])
   have h81 : d1.regs.r8.toBitVec = BitVec.ofNat 64 cell1 := by rw [e8]; exact h8
   have h111 : d1.regs.r11.toBitVec = BitVec.ofNat 64 prev := by rw [e11]; exact h11

@@ -47,7 +47,7 @@ theorem seg_ncCount : SegNcCount := by
   simp only at hpc ha1 hdi e10 e11 e8 e9 e12 e13 e14 e15 ebx ebp
   obtain rfl : pc1 = tA (ncHead sp) := hpc
   have hfc : ncFr fr cell1 next .cell1 = cell1 := by simp [ncFr, setF]
-  have hN1 : MapN P sp (ncFr fr cell1 next) d1 :=
+  have hN1 : MapN P sp s.ws (ncFr fr cell1 next) d1 :=
     (hN.ncCongr e12 e14 ebx e13 e15 ebp).ncFr (by simp [ncFr, setF])
   have hCI0 : NcCI P s.ws sp s.lab s.bucket cell1 cell2 r cell1 s.count 2147483647 (-1) :=
     ⟨hcI, Or.inl ⟨rfl, rfl, rfl, hr⟩⟩
@@ -65,7 +65,7 @@ theorem seg_ncCount : SegNcCount := by
   rintro ⟨d3, pc3⟩ ⟨h83, hk3, hor⟩
   simp only at h83 hk3 hor
   obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, k13⟩ := hk3
-  have hN3 : MapN P sp (ncFr fr cell1 next) d3 := hN2.ncCongr k6 k8 k10 k7 k9 k11
+  have hN3 : MapN P sp s.ws (ncFr fr cell1 next) d3 := hN2.ncCongr k6 k8 k10 k7 k9 k11
   rcases hor with ⟨hbe, hpc3, ha3⟩ | ⟨hbe, hpc3, ha3⟩
   · -- `bmin = bmax`: the store is `members`' bucket
     obtain rfl : pc3 = tA kNMash := hpc3

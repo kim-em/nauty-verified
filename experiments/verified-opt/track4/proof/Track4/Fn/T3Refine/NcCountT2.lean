@@ -26,13 +26,16 @@ set_option linter.deprecated false
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
+/-- **`.Ln_split`** (iteration 12): the `S_MODE` dispatch `cmpq $1; jb .Ln_welem; ja .Ln_s2`:
+modes 0 and 1 to their loop heads, mode 2 by `.Ln_s2`'s `jmp .Lrs_loop` to `t3_rsel`. -/
 theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
-    (cell1 : Nat) (nx : Int) (ha : At t P s fr d) (hN : MapN P sp fr d) (hc1 : cell1 < 2147483648) (hnx : I32 nx)
+    (cell1 : Nat) (nx : Int) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hc1 : cell1 < 2147483648) (hnx : I32 nx)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 nx) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      st.pc = tA (if sp.pair then kNPelem else kNWelem) ∧
+      ((ncMode sp ≠ 2 ∧ st.pc = tA (if sp.pair then kNPelem else kNWelem)) ∨
+        (ncMode sp = 2 ∧ st.pc = tA 350 + 3635)) ∧
       At t P s (ncFr fr cell1 nx) st.data ∧
-      (sp.pair = true → st.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) ∧
+      (ncMode sp = 1 → st.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) ∧
       st.data.regs.r10.toBitVec = BitVec.ofInt 64 2147483647 ∧
       st.data.regs.r11.toBitVec = BitVec.ofInt 64 (-1) ∧
       st.data.regs.r8 = d.regs.r8 ∧ st.data.regs.r9 = d.regs.r9 ∧
@@ -74,21 +77,42 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
   kstep 0
   tactic =>
   rename_i w st
-  have hz : st.zf = decide (sp.pair = false) := by
-    have hm := hN.mode
-    unfold ModeRegs at hm
-    cases hp : sp.pair <;> simp only [hp, ↓reduceIte] at hm <;>
-      simp (config := {zetaDelta := true}) only [st, w, nc_ofInt8, setF, reduceCtorEq, ↓reduceIte, hm.1] <;> decide
-  clear_value st w
-  sym =>
-  kstep 1
-  tactic =>
+  have hmo := hN.mode.mode_eq
   have hfx := (ha.fix.set .cell1 rfl (cell1 : Int)).set .next rfl nx
-  cases hp : sp.pair
-  · simp only [hz, hp, decide_true, ↓reduceIte, Bool.false_eq_true]
-    exact .done _ ⟨rfl, ⟨ha.rsp, ha.df, ha.rom, hm, hfx⟩, nofun, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl⟩
-  · simp only [hz, hp, decide_false, Bool.true_eq_false, ↓reduceIte, Bool.not_false, Bool.false_eq_true]
+  have hcz : st.cf = decide (ncMode sp = 0) ∧ st.zf = decide (ncMode sp = 1) := by
+    rcases ncMode_cases sp with h0 | h0 | h0 <;>
+      simp (config := {zetaDelta := true}) only [st, w, nc_ofInt8, setF, reduceCtorEq, ↓reduceIte, hmo, h0] <;>
+      decide
+  clear_value st w
+  rcases ncMode_cases sp with h0 | h0 | h0
+  · -- mode 0: window
+    have hp : sp.pair = false := by
+      cases hq : sp.pair
+      · rfl
+      · simp only [ncMode, hq, ↓reduceIte] at h0; split at h0 <;> simp at h0
+    have hcf : st.cf = true := by rw [hcz.1, h0]; decide
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hcf, ↓reduceIte]
+    exact .done _ ⟨Or.inl ⟨by omega, by simp [hp]⟩, ⟨ha.rsp, ha.df, ha.rom, hm, hfx⟩,
+      fun h => by omega, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · -- mode 1: pair, two words
+    have hp : sp.pair = true := by
+      cases hq : sp.pair
+      · simp only [ncMode, hq, Bool.false_eq_true, ↓reduceIte] at h0; split at h0 <;> simp at h0
+      · rfl
+    have hcf : st.cf = false := by rw [hcz.1, h0]; decide
+    have hzf : st.zf = true := by rw [hcz.2, h0]; decide
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hcf, Bool.false_eq_true, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hcf, hzf, Bool.false_eq_true, ↓reduceIte, Bool.not_true, Bool.not_false,
+      Bool.and_false, Bool.false_and]
     sym =>
     kstep 1
     case h_mem => tactic =>
@@ -97,18 +121,35 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     case h_len => exact Int.toBytes_length _ _
     tactic =>
     simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-    refine .done _ ⟨rfl, ⟨ha.rsp, ha.df, ha.rom, hm, hfx⟩, fun _ => ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl, rfl⟩
+    refine .done _ ⟨Or.inl ⟨by omega, by simp [hp]⟩, ⟨ha.rsp, ha.df, ha.rom, hm, hfx⟩, fun _ => ?_, rfl, rfl,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     simp [nc_ofInt8, setF, ha.fix.stride]
     rw [← BitVec.ofInt_natCast]; congr 1
+  · -- mode 2: `.Ln_s2`, `jmp .Lrs_loop`
+    have hcf : st.cf = false := by rw [hcz.1, h0]; decide
+    have hzf : st.zf = false := by rw [hcz.2, h0]; decide
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hcf, Bool.false_eq_true, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hcf, hzf, Bool.false_eq_true, ↓reduceIte, Bool.not_false,
+      Bool.and_self, Bool.and_true, Bool.true_and]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ ⟨Or.inr ⟨h0, rfl⟩, ⟨ha.rsp, ha.df, ha.rom, hm, hfx⟩, fun h => by omega, rfl, rfl,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 abbrev kNPst : Nat := 339       -- pair mode: `movl %eax, (%r14,%r8,4)` (after the count)
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
 theorem t7_pcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
-    (i v : Nat) (ha : At t P s fr d) (hN : MapN P sp fr d) (hF : Fx P) (hS : SpOk P sp)
-    (hp : sp.pair = true) (hi : i < P.n)
+    (i v : Nat) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hF : Fx P) (hS : SpOk P sp)
+    (hp : sp.pair = true) (hm2 : ncMode sp ≠ 2) (hi : i < P.n)
     (hvn : v < P.n) (hlv : s.lab i = v)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hdi : d.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) :
@@ -122,8 +163,10 @@ theorem t7_pcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → In
     have h2 : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
     omega
   have hm := hN.mode
+  have hw : ¬ sp.v1 / 64 = sp.v2 / 64 := fun e => hm2 (by simp [ncMode, hp, e])
   unfold ModeRegs at hm
   simp only [hp, ↓reduceIte] at hm
+  rw [if_neg hw] at hm
   obtain ⟨F, hF1⟩ := lab_load ha.mem hi
   sym =>
   kstep 1
@@ -192,8 +235,7 @@ theorem t7_pcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → In
     simp only [vcount, hp, ↓reduceIte, adj, TP.par_m, TP.par_g]
     congr 1
     by_cases h12 : sp.v2 = sp.v1
-    · simp [h12]
-      by_cases e1 : P.gw (P.M * v + sp.v1 / 64) &&& bit sp.v1 = 0#64 <;> simp [e1, beq_false_of_ne]
+    · exact absurd (by rw [h12]) hw
     · simp [h12]
       by_cases e1 : P.gw (P.M * v + sp.v1 / 64) &&& bit sp.v1 = 0#64 <;>
         by_cases e2 : P.gw (P.M * v + sp.v2 / 64) &&& bit sp.v2 = 0#64 <;>
@@ -310,8 +352,8 @@ theorem t7_ptail (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
 theorem t7_wcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
-    (i v : Nat) (ha : At t P s fr d) (hN : MapN P sp fr d) (hF : Fx P) (hS : SpOk P sp)
-    (hp : sp.pair = false) (hi : i < P.n)
+    (i v : Nat) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hF : Fx P) (hS : SpOk P sp)
+    (hp : sp.pair = false) (hm2 : ncMode sp ≠ 2) (hi : i < P.n)
     (hvn : v < P.n) (hlv : s.lab i = v)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i) :
     Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNWst ∧
@@ -324,8 +366,10 @@ theorem t7_wcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → In
     have h2 : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
     omega
   have hm := hN.mode
+  have hw1 : ¬ sp.wn = 1 := fun e => hm2 (by simp [ncMode, hp, e])
   unfold ModeRegs at hm
   simp only [hp, ↓reduceIte, Bool.false_eq_true] at hm
+  rw [if_neg hw1] at hm
   obtain ⟨F, hF1⟩ := lab_load ha.mem hi
   sym =>
   kstep 1

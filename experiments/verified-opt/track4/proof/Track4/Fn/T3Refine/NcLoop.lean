@@ -42,7 +42,7 @@ def ncNext (P : TP) (s1 : St) (b : Bool) (cell1 cell2 : Nat) (nx : Int) : St × 
 /-- **One nonsingleton cell** (CT3), `.Ln_split` (324) to `.Ln_cell` (307). -/
 theorem nc_cellE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 : Nat) (nx : Int) (s1 : St) (b : Bool)
-    (hF : Fx P) (ha : At t P s fr d) (hl : Loc s fr) (hN : MapN P sp fr d) (hsp : SpOk P sp)
+    (hF : Fx P) (ha : At t P s fr d) (hl : Loc s fr) (hN : MapN P sp s.ws fr d) (hsp : SpOk P sp)
     (hI : NcInv P s) (hc12 : cell1 < cell2) (hc2 : cell2 < P.n) (hnx : I32 nx)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 nx)
@@ -91,7 +91,7 @@ theorem ev_at {Q : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc 
 def SegNCellKE : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (k cell1 prev : Nat) (s' : St),
-    Fx P → At t P s fr d → Loc s fr → MapN P sp fr d → SpOk P sp → NcInv P s →
+    Fx P → At t P s fr d → Loc s fr → MapN P sp s.ws fr d → SpOk P sp → NcInv P s →
     prev < P.n → cell1 < 2147483648 → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
     d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
     ntCellsE P.par sp k cell1 prev s = some s' → s'.numcells < 2 * P.n →

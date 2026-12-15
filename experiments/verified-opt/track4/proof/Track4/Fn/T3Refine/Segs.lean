@@ -292,7 +292,7 @@ def SegNtW : Prop :=
     Eventually (step1 t3Prog.toExecutable)
       (fun st => st.pc = tA kNCell ∧
         ∃ fr', At t P (ntS P s split1 split2) fr' st.data ∧ Loc (ntS P s split1 split2) fr' ∧
-          MapN P (ntSp P s split1 split2) fr' st.data ∧ SpOk P (ntSp P s split1 split2) ∧
+          MapN P (ntSp P s split1 split2) (ntS P s split1 split2).ws fr' st.data ∧ SpOk P (ntSp P s split1 split2) ∧
           st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
       ⟨d, tA kNt⟩
 
@@ -301,7 +301,7 @@ def SegNtW : Prop :=
 def SegNCell : Prop :=
   ∀ (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (k cell1 prev : Nat) (s' : St),
-    Fx P → At t P s fr d → Loc s fr → MapN P sp fr d → SpOk P sp → HInv P cell1 s →
+    Fx P → At t P s fr d → Loc s fr → MapN P sp s.ws fr d → SpOk P sp → HInv P cell1 s →
     prev < P.n → d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 →
     d.regs.r11.toBitVec = BitVec.ofNat 64 prev →
     ntCells P.par sp k cell1 prev s = some s' → s'.numcells < 2 * P.n →
