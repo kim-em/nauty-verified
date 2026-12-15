@@ -30,7 +30,7 @@ theorem kR_stab {bR : block} (xs : List Common.AST.ident) (hx : dense.id.«r» �
 /-- `refine_core`'s main loop is HexGraphIso's `refineLoop` with fuel `4n + 8`. -/
 theorem wp_mainLoopC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {Q : Post} {le : temp_env}
     {m : mem} {st₀ : RefineSt n} (hok : Ok n L) (hA : L.Apart bR) (hcS : L.M ≤ L.capS)
-    (hd : DoneK (KR bR) le m L ctx st₀) (hx : XC n L bR m st₀)
+    (hsym : GSymm ctx) (hd : DoneK (KR bR) le m L ctx st₀) (hx : XC n L bR m st₀)
     (hQ : ∀ le' m', DoneK (KR bR) le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
       XC n L bR m' (refineLoop ctx L.level (4 * n + 8) st₀) →
       Unch m m' (L.writesAt bR) → Alloc.KeepA m m' → Q.normal E0 empty_env le' m') :
@@ -38,6 +38,6 @@ theorem wp_mainLoopC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {Q : Post} {
   rw [mainLoopC_eq]
   exact wp_mainLoopK D0_sem D0_delP (by decide) True.intro hok
     (kR_stab _ (by decide)) (.inl (.inr (.inr (.inr (.inr (.inl rfl)))))) (wp_trivialC hok hA)
-    (wp_nontrivialC hok hA hcS) hd hx hQ
+    (wp_nontrivialC hok hA hcS hsym) hd hx hQ
 
 end NautyVerified.Proofs.Refine

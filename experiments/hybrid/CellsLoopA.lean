@@ -58,7 +58,7 @@ theorem add32_cpop (c : BitVec 64) (acc : Nat) (h : acc + 64 < 2 ^ 32) :
 
 /-- Instructions 52-53: an even word count goes straight to the two-word loop. -/
 theorem blk_wtest (s : MachineData) (x : BitVec 64) (hrcx : s.regs.rcx.toBitVec = x) :
-    At 52 s (Post (if x &&& 1#64 = 0#64 then 59 else 54) s.regs s.zmms s.dmem s.df) := by
+    At 51 s (Post (if x &&& 1#64 = 0#64 then 58 else 53) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -76,7 +76,7 @@ theorem blk_wpeel (s : MachineData) (W R x a b : BitVec 64)
     (hr13 : s.regs.r13.toBitVec = W) (hrcx : s.regs.rcx.toBitVec = x) (hrdx : s.regs.rdx.toBitVec = R)
     (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (a.toNat : Int))
     (hlg : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int)) :
-    At 54 s (Post (if x + 1 = 0#64 then 70 else 59)
+    At 53 s (Post (if x + 1 = 0#64 then 69 else 58)
       { s.regs with
           rdi := .ofBitVec (a &&& b), rax := .ofBitVec (a &&& b).cpop, rcx := .ofBitVec (x + 1) }
       s.zmms s.dmem s.df) := by
@@ -120,7 +120,7 @@ theorem blk_word2 (s : MachineData) (W R x a b c e : BitVec 64) (acc : Nat) (hac
     (hlb : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int))
     (hlc : Mem.loadInt s.dmem (W + (x + 1) * 8#64) 8 = some (c.toNat : Int))
     (hle : Mem.loadInt s.dmem (R + (x + 1) * 8#64) 8 = some (e.toNat : Int)) :
-    At 59 s (Post (if x + 2#64 = 0#64 then 70 else 59)
+    At 58 s (Post (if x + 2#64 = 0#64 then 69 else 58)
       { s.regs with
           rdi := .ofBitVec (c &&& e).cpop,
           rax := .ofBitVec (BitVec.ofNat 64 (acc + (a &&& b).cpop.toNat + (c &&& e).cpop.toNat)),
@@ -197,7 +197,7 @@ variable (P : Par) (v : Nat) (W R : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : 
   (cont : ∀ (d : MachineData) (w : UInt64),
     d.regs = { r0 with
       rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowCount P v)), rcx := .ofBitVec 0#64 } →
-    d.zmms = z → d.dmem = m → d.df = df → At 70 d Q)
+    d.zmms = z → d.dmem = m → d.df = df → At 69 d Q)
 include hwn hwn' hlw hlg hr13 hrdx cont
 
 /-- The two-word loop `.Lword`, with `2 t` words left. -/
@@ -206,7 +206,7 @@ theorem loop_word2 :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v k)),
         rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 59 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 58 d Q := by
   intro t
   induction t with
   | zero => intro k d w _ ht; omega
@@ -239,7 +239,7 @@ theorem loop_word (hwn0 : 0 < P.wn) :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v 0)),
         rcx := .ofBitVec (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 52 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 51 d Q := by
   intro d w hd hz hm hdf
   refine At.seq (blk_wtest d (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) (by rw [hd])) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -320,14 +320,14 @@ theorem loop_member (res : (Nat → Int) × Nat × Nat)
       d.regs = { r1 with
         rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 res.2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 res.2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 79 d Q) :
+      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 78 d Q) :
     ∀ (k i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → mn ≤ E.P.n + 1 → mx ≤ 64 * E.P.wn →
       members E.P st.lab k i cnt mn mx = res →
       d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 mn),
         rsi := .ofBitVec (BitVec.ofNat 64 mx), r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 46 d Q := by
+      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 45 d Q := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window

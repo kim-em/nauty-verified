@@ -268,7 +268,7 @@ theorem wp_nodeDoref {n : Nat} {f : function} {Q : Post} {e : env} {le : temp_en
   · simp [Exec.evalExpr, Exec.lvalOfVar, hgn dense.id.«doref» (by simp), find_dorefFn,
       Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   · simp [Genv.find_funct, funct_dorefFn]
-  · refine ⟨rfl, ⟨rfl, hp, hmem, ⟨kv, hkv⟩, hvalid, ?_, ?_, hncn, h.work.cells,
+  · refine ⟨rfl, ⟨rfl, hp, hmem, ⟨kv, hkv⟩, hvalid, ?_, ?_, hncn, h.symm, h.work.cells,
       h.work.ints.1.at dW', h.work.ints.2.1.at dS', h.work.ints.2.2.at dB', h.arrays.workperm⟩, hRef, dN, ⟨qv, hqv⟩, hl2.2.1,
       ?_, ?_⟩
     · have hi := h.inv

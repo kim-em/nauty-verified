@@ -75,6 +75,8 @@ structure CorePre {n : Nat} (m : mem) (L : Loc) (bR : block) (ctx : Ctx n) (lab 
   fields : FieldsR m bR L n
   scratch : ScratchZero m bR
   words : WorkWords n L m
+  /-- The graph's rows are symmetric (`refine_cells`' model takes it). -/
+  symm : GSymm ctx
 
 /-- `refine_core` on the struct at `bR`. -/
 def refineCoreSpec {n : Nat} (L : Loc) (bR : block) (ctx : Ctx n) (lab ptn : Array Nat)

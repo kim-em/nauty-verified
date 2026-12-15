@@ -341,7 +341,7 @@ theorem refineCore_satisfies_of
       hact hws rc_cnt rc_wp rc_bkt rc_posp rc_act rc_ws ?_
     intro le1 m1 cnt hentry hd1 hx1 hg1 hi1 hagB1 hpw1 hu1 hk1
     apply wp_seq
-    refine wp_mainLoopCG hok hA hcS hd1 hx1 hg1 hi1 hagB1.1 hpw1 ?_
+    refine wp_mainLoopCG hok hA hcS hpre.symm hd1 hx1 hg1 hi1 hagB1.1 hpw1 ?_
     intro le2 m2 s' hd2 hx2 hg2 hi2 hloop hag2 hpw2 hu2 hk2
     simp only [seqPost]
     refine wp_finishC hok hd2 (hpre.scratch.w.keep (hk1.trans hk2)) hx2.fields hag2 ?_

@@ -116,7 +116,8 @@ theorem trivial_sim {n : Nat} {ctx : Ctx n} {level split1 : Nat} {P : Par} (G : 
 /-! ## The nontrivial pass -/
 
 theorem nontrivial_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {P : Par}
-    (G : Glob ctx level P) {s : St} {st : RefineSt n} (hi : Inv P level s st)
+    (G : Glob ctx level P) (hsym : NautyVerified.Proofs.Refine.GSymm ctx) {s : St}
+    {st : RefineSt n} (hi : Inv P level s st)
     (hnc : st.numcells < n) (h12 : split1 < split2) (h2n : split2 < n) :
     ∃ s', nontrivial P split1 split2 s = some s' ∧
       Inv P level s' (refineNontrivial ctx level split1 split2 st) := by
@@ -141,7 +142,7 @@ theorem nontrivial_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {P : 
             longcode := by simp only; rw [hc.longcode, show split2 + 1 - split1 = split2 - split1 + 1 by omega]; rfl }
   obtain ⟨c, hcr, hcc, hcl, hcp⟩ := RefineCells.run_refineNontrivial
     (P := ⟨P.n, P.m, lowNZ _ P.m 0, highNZ _ P.m P.m - lowNZ _ P.m 0, P.level,
-      cutW (P.m * P.n) P.g, cutW P.m _⟩) G.hn G.hl G.lv G.m31 G.n30 (rows_cut G) hws hwin hwn hwm
+      cutW (P.m * P.n) P.g, cutW P.m _⟩) G.hn G.hl G.lv G.m31 G.n30 (rows_cut G) hsym hws hwin hwn hwm
     hi.ok hnc h12 h2n hr
     (by rw [G.hn]; exact cut_list hn31 hi.list) (by rw [G.hn]; exact cut_posp hi.ok.ptnSize hn31 hi.posp)
   obtain ⟨b0, b1, b2, b3, b4, -⟩ := RefineCells.refineNontrivial_bounds (ctx := ctx) hi.ok hi.small G.lv

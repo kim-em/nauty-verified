@@ -129,6 +129,7 @@ theorem wp_cellsCallC {Q : Post} {le : temp_env}
     {m : mem} {bR : block}
     (hr : PTree.get dense.id.«r» le = some (.Vptr bR Ptrofs.zero)) (hA : L.Apart bR)
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -154,7 +155,7 @@ theorem wp_cellsCallC {Q : Post} {le : temp_env}
       Q.normal E0 empty_env (cellsLe le st'.longcode st'.hint st'.maxpos) m') :
     Wp xi ge dense.fn.refine_core cellsCallC Q empty_env le m := by
   have hfit : intOfZ (Ptrofs.unsigned (oC Ptrofs.zero)) + 112 < 2 ^ 64 := by rw [oC_zero]; decide
-  have hpre := pre_cellsAt RefineCells.run_refineNontrivial hfit hA hok hm hi hnc h12 h2n hwsR hwin hw0 hz
+  have hpre := pre_cellsAt RefineCells.run_refineNontrivial hfit hA hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz
     hc hW hB hS hC hf hL hP hPo
   obtain ⟨ins, hread, -⟩ := readAll_cellsAt (st := st) hfit hok hm hc hW hB hS
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
@@ -174,7 +175,7 @@ theorem wp_cellsCallC {Q : Post} {le : temp_env}
   have hcert' := hcert
   obtain ⟨rfl, hm', hi', -, hcl', lh, lm, hu, hk, hag, hW', hB', hP'⟩ :=
     post_cellsAt RefineCells.run_refineNontrivial RefineCells.refineNontrivial_bounds hfit hA hok hm hi
-      hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL hP hPo hcap
+      hnc hsym h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL hP hPo hcap
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
   simp only [temps_gss]
@@ -225,7 +226,7 @@ theorem cellsLocs_outR {n : Nat} {L : Loc} {bR : block} (hA : L.Apart bR) (z : Z
 /-- `refine_core`'s nontrivial pass is HexGraphIso's `refineNontrivial`, keeps `XC` and `KR`,
 and writes only `refine`'s blocks and the struct. -/
 theorem wp_nontrivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok n L)
-    (hA : L.Apart bR) (hcS : L.M ≤ L.capS) :
+    (hA : L.Apart bR) (hcS : L.M ≤ L.capS) (hsym : GSymm ctx) :
     NontrivialPassK xi dense.fn.refine_core nontrivialC L ctx (XC n L bR) (KR bR) (L.writesAt bR) := by
   intro Q le m st aw split1 split2 m₀ st₀ hm ht hk hi hnc hs1 hs2 h12 hse h2n hIS hQ
   have hx := hIS.xok (xc_okP hok hA)
@@ -340,7 +341,7 @@ theorem wp_nontrivialC {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} (hok : Ok 
   have hcR : L.bc ≠ bR := hA 4 (by decide)
   have hWR : L.bW ≠ bR := hA 7 (by decide)
   have hBR : L.bB ≠ bR := hA 9 (by decide)
-  refine wp_cellsCallC hr3 hA hok (hm2.unchAt hok hA hu4) hi hnc h12 h2n hr2 hwin hw0 hz
+  refine wp_cellsCallC hr3 hA hok (hm2.unchAt hok hA hu4) hi hnc hsym h12 h2n hr2 hwin hw0 hz
     ((hcv.unch hu12 d.bc_bS).unch hu4 hcR) ((hwv.unch hu12 d.bW_bS).unch hu4 hWR)
     ((hbv.unch hu12 hBS).unch hu4 hBR) (hw2.unch hu4 nSR) hc4 hf4 hpa4 hL
     ((hpv.unch hu12 hBS).unch hu4 hBR) hPo hcap ?_

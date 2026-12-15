@@ -6,6 +6,7 @@ import NautyVerified.Proofs.Set.Bit
 import NautyVerified.Proofs.Refine.CellList
 import NautyVerified.Proofs.Refine.Posp
 import NautyVerified.Proofs.Alloc.Words
+import NautyVerified.Proofs.Refine.GSymm
 
 /-!
 # One iteration of `refine`'s loop
@@ -206,7 +207,7 @@ def NontrivialPass (xi : ExternalCalls) : Prop :=
   ∀ {n : Nat} {Q : Post} {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {split1 split2 : Nat},
     Ok n L → L.M ≤ L.capS → Mem m L ctx st aw → Plain n L m → Tmp le L st → StInv n L st →
-    st.numcells < n →
+    st.numcells < n → GSymm ctx →
     PTree.get dense.id.split1 le = some (.Vint (ir split1)) →
     PTree.get dense.id.split2 le = some (.Vint (ir split2)) →
     split1 < split2 → split2 = cellEnd st.ptn L.level split1 → split2 < n →
@@ -428,16 +429,17 @@ theorem trivialAt (hT : TrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok :
     fun le' m' hd hp hc' hu hk hw => hQ le' m' hd ⟨⟨hc', hp⟩, hw⟩ hu hk
 
 theorem nontrivialAt (hN : NontrivialPass xi) {n : Nat} {L : Loc} {ctx : Ctx n} (hok : Ok n L)
-    (hcS : L.M ≤ L.capS) : NontrivialPassAt xi dense.fn.refine nontrivial L ctx (RXW L) :=
+    (hcS : L.M ≤ L.capS) (hsym : GSymm ctx) :
+    NontrivialPassAt xi dense.fn.refine nontrivial L ctx (RXW L) :=
   fun hm ht hi hnc hs1 hs2 h12 he h2n hx hQ =>
-    hN hok hcS hm hx.1.2 ht hi hnc hs1 hs2 h12 he h2n hx.1.1 hx.2 fun le' m' hd hp hc hu hk hw =>
+    hN hok hcS hm hx.1.2 ht hi hnc hsym hs1 hs2 h12 he h2n hx.1.1 hx.2 fun le' m' hd hp hc hu hk hw =>
       hQ le' m' hd ⟨⟨hc, hp⟩, hw⟩ hu hk
 
 /-- One iteration: HexGraphIso's `refineStep` for the chosen `split1`. -/
 theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {aw : Nat → Lib.Integers.int64} {s : Nat} (hok : Ok n L) (hcS : L.M ≤ L.capS)
-    (hm : Mem m L ctx st aw)
+    (hsym : GSymm ctx) (hm : Mem m L ctx st aw)
     (ht : Tmp le L st) (hi : StInv n L st) (hnc : st.numcells < n) (hx : RXW L m st)
     (hps : pickSplit st.active st.hint = some s)
     (hs1 : PTree.get dense.id.split1 le = some (.Vint (ir s)))
@@ -445,7 +447,7 @@ theorem wp_iter (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Po
       RXW L m' (refineStep ctx L.level s st) → Unch m m' L.writesN → Alloc.KeepA m m' →
       Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine step Q empty_env le m :=
-  wp_iterG D0_sem True.intro hok (rxw_xok hok) (trivialAt hT hok) (nontrivialAt hN hok hcS)
+  wp_iterG D0_sem True.intro hok (rxw_xok hok) (trivialAt hT hok) (nontrivialAt hN hok hcS hsym)
     hm ht hi hnc hx hps hs1 hQ
 
 /-- The loop state with fuel `F`: memory and temporaries describe `st`, and the
@@ -496,12 +498,12 @@ theorem wp_mainLoopG {D : Dialect} (hD : D.Sem) {u0 u1 u2 u3 u4 u5 : ident}
 /-- `refine`'s main loop is HexGraphIso's `refineLoop` with fuel `4n + 8`. -/
 theorem wp_mainLoop (hT : TrivialPass xi) (hN : NontrivialPass xi) {n : Nat} {Q : Post}
     {le : temp_env} {m : mem} {L : Loc} {ctx : Ctx n} {st₀ : RefineSt n} (hok : Ok n L)
-    (hcS : L.M ≤ L.capS) (hd : Done le m L ctx st₀) (hx : RXW L m st₀)
+    (hcS : L.M ≤ L.capS) (hsym : GSymm ctx) (hd : Done le m L ctx st₀) (hx : RXW L m st₀)
     (hQ : ∀ le' m', Done le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
       Unch m m' L.writesN → Alloc.KeepA m m' → RXW L m' (refineLoop ctx L.level (4 * n + 8) st₀) →
       Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine mainLoop Q empty_env le m :=
   wp_mainLoopG D0_sem (by decide) True.intro hok (rxw_xok hok) (trivialAt hT hok)
-    (nontrivialAt hN hok hcS) hd hx hQ
+    (nontrivialAt hN hok hcS hsym) hd hx hQ
 
 end NautyVerified.Proofs.Refine

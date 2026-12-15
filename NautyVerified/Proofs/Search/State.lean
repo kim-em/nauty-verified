@@ -405,6 +405,8 @@ structure SearchAt {n : Nat} (m : mem) (S : SLoc) (ctx : Ctx n) (st : Search n) 
   nM : n ≤ 64 * S.M
   M1 : 0 < S.M
   Mlt : S.M < 33554432
+  /-- The graph's rows are symmetric (it is undirected). -/
+  symm : Refine.GSymm ctx
 
 theorem SearchAt.nlt {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Search n} {pre nsp : Bool}
     (h : SearchAt m S ctx st pre nsp) : n < 1073741824 := by
@@ -892,7 +894,7 @@ theorem SearchAt.toG {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Search n
       tables := ⟨⟨hB.nautyBit, hB.nautilBit, hB.left⟩, hB.naugraphBit, hB.bytes⟩
       distinct := SLoc.distinctG h.distinct
       inv := { h.inv with canong := h.inv.canongSize }
-      graphOk := trivial
+      graphOk := h.symm
       n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
 
 /-- The generic search state at `denseRep` as the dense one, given the graph's
@@ -916,7 +918,7 @@ theorem SearchAtG.dense {n : Nat} {m : mem} {S : SLoc} {ctx : Ctx n} {st : Searc
         h.tables.disp.2⟩
       distinct := SLoc.distinct_ofG h.distinct
       inv := { h.inv with canongSize := h.inv.canong }
-      n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt }
+      n0 := h.n0, nlt' := h.nlt', nM := h.nM, M1 := h.M1, Mlt := h.Mlt, symm := h.graphOk }
 
 end Dense
 

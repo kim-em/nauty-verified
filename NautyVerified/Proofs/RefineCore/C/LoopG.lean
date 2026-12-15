@@ -160,7 +160,8 @@ theorem wp_trivialCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {mE : mem} {
 
 /-- `refine_core`'s nontrivial pass on the ghost, with the byte-level frames. -/
 theorem wp_nontrivialCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {mE : mem}
-    {sI : RefineCore.St} (hok : Ok n L) (hA : L.Apart bR) (hcS : L.M ≤ L.capS) :
+    {sI : RefineCore.St} (hok : Ok n L) (hA : L.Apart bR) (hcS : L.M ≤ L.capS)
+    (hsym : GSymm ctx) :
     NontrivialPassK xi dense.fn.refine_core nontrivialC L ctx (XG n L bR mE sI) (KR bR)
       (L.writesAt bR) := by
   intro Q le m st aw split1 split2 m₀ st₀ hm ht hk hi hnc hs1 hs2 h12 hse h2n hIS hQ
@@ -293,13 +294,13 @@ theorem wp_nontrivialCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {mE : mem
   have hm4 := hm2.unchAt hok hA hu4
   have hgm4 := hgm2.unch hu4 (hA 5 (by decide)) hcR hBR hWR
   have hS4 := hw2.unch hu4 nSR
-  refine wp_cellsCallC hr3 hA hok hm4 hi hnc h12 h2n hr2 hwin hw0 hz
+  refine wp_cellsCallC hr3 hA hok hm4 hi hnc hsym h12 h2n hr2 hwin hw0 hz
     ((hcv.unch hu12 d.bc_bS).unch hu4 hcR) ((hwv.unch hu12 d.bW_bS).unch hu4 hWR)
     ((hbv.unch hu12 hBS).unch hu4 hBR) hS4 hc4 hf4 hpa4 hL
     ((hpv.unch hu12 hBS).unch hu4 hBR) hPo hcap ?_
   intro m' _ hcert hm' hi' hcl' hu hkA hag hW' hBk'
   obtain ⟨aw', hm'⟩ := hm'
-  obtain ⟨s', hs', hi'', hg', -, -, -⟩ := ghost_nontrivial (by rw [oC_zero]; decide) hok hA hm4 h12 h2n hnc
+  obtain ⟨s', hs', hi'', hg', -, -, -⟩ := ghost_nontrivial (by rw [oC_zero]; decide) hok hA hm4 h12 h2n hnc hsym
     hc4 hf4 hgm4 him hS4 hr2 hwin hw0 hz hlo0 hhi0 hcert hag.1
   obtain ⟨F', hF', hl'⟩ := RefineCore.loop_fuel_next G hi0 hIS.nc hIS.pick hF0 (hstep.trans hs')
   rw [hrs] at hF'
@@ -342,8 +343,8 @@ which holds HexGraphIso's `refineLoop`, and writes only inside `refine_core`'s r
 since `mE`. -/
 theorem wp_mainLoopCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {Q : Post} {le : temp_env}
     {m mE : mem} {st₀ : RefineSt n} {s₀ : RefineCore.St} (hok : Ok n L) (hA : L.Apart bR)
-    (hcS : L.M ≤ L.capS) (hd : DoneK (KR bR) le m L ctx st₀) (hx : XC n L bR m st₀)
-    (hg : Ghost n L s₀ st₀ m) (hi : RefineCore.Inv (parOf n L) L.level s₀ st₀)
+    (hcS : L.M ≤ L.capS) (hsym : GSymm ctx) (hd : DoneK (KR bR) le m L ctx st₀)
+    (hx : XC n L bR m st₀) (hg : Ghost n L s₀ st₀ m) (hi : RefineCore.Inv (parOf n L) L.level s₀ st₀)
     (hag : Hybrid.Footprint.Agrees mE (rcLocs n L bR) m)
     (hws : PlainAt m L.bS (Ptrofs.unsigned Ptrofs.zero) (8 * L.M))
     (hQ : ∀ le' m' s', DoneK (KR bR) le' m' L ctx (refineLoop ctx L.level (4 * n + 8) st₀) →
@@ -358,7 +359,7 @@ theorem wp_mainLoopCG {n : Nat} {L : Loc} {ctx : Ctx n} {bR : block} {Q : Post} 
   rw [mainLoopC_eq]
   refine wp_mainLoopKE D0_sem D0_delP (by decide) True.intro hok
     (kR_stab _ (by decide)) (.inl (.inr (.inr (.inr (.inr (.inl rfl)))))) (wp_trivialCG hok hA)
-    (wp_nontrivialCG hok hA hcS) hd ⟨hx, hag, hws, s₀, 4 * n + 8, hg, hi, refineFuel_lt_init st₀, rfl⟩ ?_
+    (wp_nontrivialCG hok hA hcS hsym) hd ⟨hx, hag, hws, s₀, 4 * n + 8, hg, hi, refineFuel_lt_init st₀, rfl⟩ ?_
   intro le' m' hd' hX hstop hu hk
   obtain ⟨hx', hag', hws', s, F, hg', hi', hF, hl⟩ := hX
   obtain ⟨aw, hm, -⟩ := id hd'

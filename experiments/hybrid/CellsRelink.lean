@@ -40,13 +40,13 @@ include h hc2 hcl hX hrax hrsi hr9 hr14 hrbx
 theorem loop_relink (res : (Nat → Int) × Nat)
     (cont : ∀ (d : MachineData) (y w : UInt64),
       d.regs = { r0 with rcx := y, r8 := w, r12 := .ofBitVec (BitVec.ofNat 64 res.2) } →
-      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 227 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with count := res.1 } d.dmem → At 224 d Q) :
     ∀ (k c1 pv : Nat) (cnt : Nat → Int) (d : MachineData) (y : UInt64),
       c1 ≤ cell2 → cell2 + 1 - c1 ≤ k → pv < E.P.n →
       relink E.P S.posp cell1 cell2 next k c1 pv cnt = some res →
       d.regs = { r0 with
         rcx := y, r8 := .ofBitVec (BitVec.ofNat 64 c1), r12 := .ofBitVec (BitVec.ofNat 64 pv) } →
-      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 214 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with count := cnt } d.dmem → At 211 d Q := by
   have hn31 := h.n_lt
   intro k
   induction k with
@@ -83,7 +83,7 @@ theorem loop_relink (res : (Nat → Int) × Nat)
         d3.regs = { r0 with
           rcx := .ofBitVec (BitVec.ofNat 64 c2), r8 := .ofBitVec (BitVec.ofNat 64 c1),
           r12 := .ofBitVec (BitVec.ofNat 64 pv') } →
-        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 223 d3 Q := by
+        d3.zmms = z → d3.df = df → E.Img { S with count := cnt' } d3.dmem → At 220 d3 Q := by
       intro d3 pv' cnt' hpv' hr3 e3 hz3 hdf3 himg3
       refine At.seq (blk_subnext d3 c2 cell2 (by omega) (by omega) (by rw [e3]) (by rw [e3]; exact hr9)) ?_
       intro d4 hr4 hz4 hm4 hdf4

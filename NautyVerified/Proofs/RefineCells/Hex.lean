@@ -992,8 +992,20 @@ theorem pass_sim {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : Refin
     ⟨⟨hok.labSize, hok.labOk, hok.ptnSize, hok.ptnEnd⟩, fun _ _ => .inl rfl, id, id,
       Nat.le_add_right _ _, mash_lt' _ _⟩
 
+/-- The rows' symmetry in the model's form, from the graph's (`GSymm`) through the rows. -/
+theorem symm_of_gsymm {n : Nat} {ctx : Ctx n} {P : Par} (hn : P.n = n)
+    (hg : ∀ v < n, SetRep (fun k => P.g (v * P.m + k)) P.m ctx.g[v]!)
+    (hsym : NautyVerified.Proofs.Refine.GSymm ctx) :
+    ∀ u < P.n, ∀ v < P.n,
+      isElt (fun k => P.g (u * P.m + k)) v = isElt (fun k => P.g (v * P.m + k)) u := by
+  intro u hu v hv
+  rw [hn] at hu hv
+  have hnM := (hg u hu).1
+  rw [isElt_eq (hg u hu) (by omega), isElt_eq (hg v hv) (by omega)]
+  exact hsym u v hu hv
+
 theorem plain_refineNontrivial : RunPlainHex := by
-  intro n ctx level split1 split2 st P s hn hl _ hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr
+  intro n ctx level split1 split2 st P s hn hl _ hm31 hn30 hg hsym hws hwin hwn hwm hok hnc h12 h2n hr
   have H : Hyp ctx (worksetOf n st.lab split1 split2) level P := ⟨hn, hl, hg, hws, hwin, hwm⟩
   obtain ⟨s', hs', hr', -⟩ := pass_sim H hok hr
   have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
@@ -1010,7 +1022,8 @@ theorem plain_refineNontrivial : RunPlainHex := by
         have := hok.labOk i (by rw [hok.labSize]; exact hi)
         exact ⟨by omega, by exact_mod_cast this⟩
       numcells := by rw [hr.numcells, hn]; simp only; omega
-      longcode := by rw [hr.longcode]; exact mash_lt' _ _ }
+      longcode := by rw [hr.longcode]; exact mash_lt' _ _
+      symm := symm_of_gsymm hn hg hsym }
   exact ⟨hdom, s', by rw [hn]; exact hs', hr'⟩
 
 /-! ## The bounds, through a model of the state -/
