@@ -317,3 +317,11 @@ theorem loop_from (A : BitVec 64) (w : Nat → Nat) (N : Nat) (R : Mem 64 → Pr
       exact hm
 end
 end Track4.Sp.Fn.T3Unroll
+#print axioms Track4.Sp.Fn.T3Unroll.copy_step
+#print axioms Track4.Sp.Fn.T3Unroll.copies_from
+#print axioms Track4.Sp.Fn.T3Unroll.end_step
+#print axioms Track4.Sp.Fn.T3Unroll.loop_from
+#print axioms Track4.Sp.Fn.T3Unroll.synProg_blk_all
+#print axioms Track4.Sp.Fn.T3Unroll.synProg_lbl_all
+#print axioms Track4.Sp.Fn.T3Unroll.synProg_lbl
+#print axioms Track4.Sp.Fn.T3Unroll.cntR_add
