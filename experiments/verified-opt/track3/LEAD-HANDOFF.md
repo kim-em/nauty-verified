@@ -5,6 +5,25 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 00000000. Next lead: start here (written by the tenth lead, a4348090a2674d8f9)
+
+**Approved and frozen by main (all rebuild-checked from the cited commit):**
+
+| it | flavour | asm commit | ELF | gate vs previous | proof state |
+|---|---|---|---|---|---|
+| dense 8 | IApc popcnt t3_isautom | t3/db f4bf56a1 | bac6ab7b | 1.0834 / 1.0715 vs a105feec | P8 on t3/d8 (wt-d8, Lean l10/d8-lean): Fn/T3Isautom.Contract builds; Final.Dense build + axioms running (`l10/p8/b-final.log`) |
+| dense 9 | A4L t3_refine | t3/d9 **d1a4908f** | a61af7e2 | 1.0458 / 1.0321 vs bac6ab7b | DONE through T3Refine/Contract: t3/d9b a54ce14c (P9a+P9b) |
+| dense 10 | nv port + t3_cheapautom + popcnt t3_permset | t3/dc 9045f7f8 | 71b9b266 | 1.0412 / 1.0794 vs a61af7e2 | P10a on t3/p10a (merged t3/p10b permset leaf 06191217): leaves + all switches built, call-site modules building |
+| dense 11 | TC2b t3_targetcell + t3_tcR | t3/dc f22d070c | e34b4a48 | 1.0386 / 1.0229, 1.0392 / 1.0235 vs 71b9b266 | P11c on t3/p11 (wt-p11, l10/p11-lean): only TSegWv left (TcRWv2.lean); then tcROk, dense_t3_targetcell_spec', NautyState targetcellA := 0x40a140 |
+| sparse 8 | n16 (ntc4 x16, scan x16, unhit prefix, sortints popcnt) | t3/xa b3a0a848 | 7c23b3b8 | 1.0351 / 1.0201 vs 73ddc63f (thin: 5 runs 1.0201-1.0233) | ntc4 body+glue DONE (t3/s8 18b84531: T3NtCount4/, Lib/Unroll.lean, JmpRaw, Whole; NtCntW/NtFront build); S8D now on T3Triv WLabels/WSegs/Shadow/Whole0 (t3/s8); S8B scan TSQ c (t3/s8b); S8E partition BPartP/BPart + sortints readout (t3/s8c e2f9ce81) |
+
+**Main's conditions:** re-gate dense 11 vs 71b9b266 and sparse 8 vs 73ddc63f at integration (>= 6 rounds, idle host if possible; a miss on either measure = does not ship). TRUST rows must list CPU features (POPCNT for every new row; nothing needs lzcnt/BMI/AVX). Order/bounds lemmas required for every changed bit-visit order (done for isautom: Order.lean; permset: inv_step_any, taken_lt, zero_step, or2_spec; sortints: S8E to state). Recheck every ELF sha by a clean detached-checkout rebuild before freeze and check_trust (`l10/rb` pattern). Route D: only with a proposal to main showing the gain over the bsr/popcnt/SSE version (none needed so far: lzcnt +0.001, tzcnt +0.3%).
+
+**Running agents (they report to a4348090a2674d8f9; SendMessage each the new lead's id first):** P8 a18b9ebc4b880aba0, P10a a52a670fb7c6c33f6, P11c a9dc8b5dca14a91ce, S8B acdfe8369639d75be, S8D a3b1b9926e2679ab0, S8E aebc47a015658082b. Finished: DA, DB, XA, XB, XC, DC, UR, P9a, P9b, P10b, P11, P11b, S8A, S8C (reports `l10/<name>/REPORT.txt`, handoffs `HANDOFF.txt`).
+
+**Integration (lead's job, not yet started):** (1) when P8 reports Final.Dense + axioms: receipt (build.json), TRUST row 8 (+ CPU line), layout-iter8.txt, rebuild check, check_trust on t3/d8 (new log name check_trust_d8), report lines to main, merge into opt/track3. (2) d9: merge t3/d9b onto the merged d8; re-point isautom/targetcell/refa +0xc0 (NautyState isautomA/targetcellA/refineA, Fn/T3Isautom addresses; P8's proof is at 0x40a380, must move to 0x40a440), regenerate L0 for a61af7e2, build Final.Dense, receipt/TRUST 9/layout, check_trust. (3) d10: merge t3/p10a (NautyState conflict near targetcellA), L0 for 71b9b266, same. (4) d11: merge t3/p11, L0 for e34b4a48, re-gate, same. (5) sparse 8: merge t3/s8, t3/s8b, t3/s8c (identical regenerated Sparse/ files; check), finish T3Triv Glue/GlueW/Body/Top composition, RefineSg, Final.Sparse, re-gate, check_trust_s8. Main merged-only-after-check_trust rule applies.
+**Parked:** dense nothing; sparse: XC's sparse-mode targetcell (geomean bound ~1.028, ~1.5k lines), XB's AP+A4 (~1.2%), XC's G (rejected).
+
 ## 0000000. Tenth lead (2026-12-15)
 
 - Lead id a4348090a2674d8f9, scratch `~/track3-scratch/l10` (common brief `l10/common-brief.txt`). Baselines: dense a105feec, sparse 73ddc63f. Track 2 check30 leads dense by ~1.04 geomean / 1.09 total (frame 46), so dense candidates are weighed again.
