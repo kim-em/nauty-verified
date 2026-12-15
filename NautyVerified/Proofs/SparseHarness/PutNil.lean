@@ -18,8 +18,8 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4L
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Source
 open NautyVerified.Proofs.IO.PutAux
 
-theorem put_ints_nil_satisfies {ge : genv} {sw ob : ident} {f : function}
-    (hbody : f.fn_body = putIntsBody sw ob)
+theorem put_ints_nil_satisfies {ge : genv} {ob : ident} (I : PutCore.Ids) {f : function}
+    (hbody : f.fn_body = PutCore.intsBody I)
     (hparams : f.fn_params = [(PI.pos, tint), (PI.a, tptr tint), (PI.n, tlong)])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tint)
     (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [PI.pos, PI.a, PI.n] (var_names f.fn_temps))
@@ -41,7 +41,7 @@ theorem put_ints_nil_satisfies {ge : genv} {sw ob : ident} {f : function}
   · rintro args m₀ ⟨rfl, hP, -⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
-    rw [hbody, putIntsBody]
+    rw [hbody]
     have hn : PTree.get PI.n (PTree.set PI.n (.Vlong (lr 0)) (PTree.set PI.a p
       (PTree.set PI.pos (.Vint (ir P.length)) (create_undef_temps f.fn_temps)))) =
         some (.Vlong (lr 0)) := temps_gss _ _ _
@@ -51,11 +51,11 @@ theorem put_ints_nil_satisfies {ge : genv} {sw ob : ident} {f : function}
       rw [← hle, temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
     apply wp_seq; simp only [seqPost]
     apply wp_seq; simp only [seqPost]
-    apply wp_seq; simp only [seqPost]
     apply wp_skip
     apply wp_set_eval
     simp only [Exec.evalExpr, typeof, cast_i_l, cast_int_long_ir (show InInt 0 by unfold InInt; omega),
       after_E0]
+    apply wp_seq; simp only [seqPost]
     let I := fun (_ : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
       m' = m ∧ t = E0 ∧ PTree.get PI.j le' = some (.Vlong (lr 0)) ∧
         PTree.get PI.n le' = some (.Vlong (lr 0)) ∧
@@ -65,7 +65,7 @@ theorem put_ints_nil_satisfies {ge : genv} {sw ob : ident} {f : function}
       ⟨rfl, rfl, rfl, temps_gss _ _ _, by rw [temps_gso _ _ (by decide)]; exact hn,
         by rw [temps_gso _ _ (by decide)]; exact hpos0⟩
     · rintro r t e' le' m' ⟨rfl, rfl, rfl, hj, hn', hpos'⟩
-      unfold putIntsStep
+      unfold PutCore.step
       apply wp_seq; simp only [seqPost]
       apply wp_seq; simp only [seqPost]
       apply wp_skip
@@ -89,7 +89,8 @@ theorem put_ints_nil_satisfies {ge : genv} {sw ob : ident} {f : function}
 theorem sparse_put_ints_nil_satisfies (P : List Nat) (p : Common.Values.val) :
     Satisfies Statement.xi (globalenv sparse.locals) (.Internal sparse.fn.nv_put_ints)
       (putIntsNilSpecB sparse.id.nv_outbuf P p) :=
-  put_ints_nil_satisfies sparse_put_ints_body rfl rfl rfl (disj_of (by decide +kernel))
+  put_ints_nil_satisfies (ob := sparse.id.nv_outbuf) PutCore.sparseIds
+    (sparse.fn.nv_put_ints.fn_body_eq.trans PutCore.sparse_ints_body) rfl rfl rfl (disj_of (by decide +kernel))
     (params_ne (by decide +kernel)) (Logic.unrecorded_of_params (by decide +kernel)) P p
 
 end NautyVerified.Proofs.IO

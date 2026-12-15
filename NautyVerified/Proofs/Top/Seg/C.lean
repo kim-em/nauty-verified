@@ -270,7 +270,8 @@ theorem BndC.rootAt (I : TopIn ge O n) (hH : TopHyps xi I) {m₀ mE m1 : mem} {b
       maxinv := ⟨ir 1, hF (v := .Vint (ir 1)) (by simp [optFactsG, topS]) (by tgn)⟩
       invarg := ⟨ir 0, hF (v := .Vint (ir 0)) (by simp [optFactsG, topS]) (by tgn)⟩
       dFreedyn := d7
-      dCleanup := d10 }
+      dCleanup := d10
+      pis := hI.nauty.pis.unch U0R (by tgn) }
   -- the statics of the search and the statistics
   case scalars => exact
     { gcaFirst := (hI.nauty.ints0 E.gcaFirst (by simp [ints0G])).unch U0R (by tgn)

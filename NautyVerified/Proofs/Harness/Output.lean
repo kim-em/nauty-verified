@@ -80,8 +80,11 @@ theorem wp_putintsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
     (hn : PTree.get n le = some (.Vint (ir N))) (hN : N < 2147483648)
     (hos : ∀ j < N, o[j]! < 2147483648)
     (harr : ArrayAt m .Mint32 b 0 (ints o) N) (hO : OutAt io.ob t₀ bs P)
-    (hQ : ∀ t P', OutAt io.ob (t₀ ++ t) (bs ++ ((List.range N).map fun j => ((o[j]! : Nat) : Int)).flatMap lineD) P' →
-      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m) :
+    (hpis : IO.PisOk m io.bPis) (hne : b ≠ io.bPis)
+    (hQ : ∀ t P' m', OutAt io.ob (t₀ ++ t) (bs ++ ((List.range N).map fun j => ((o[j]! : Nat) : Int)).flatMap lineD) P' →
+      Unch m m' (· = io.bPis) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → IO.PisOk m' io.bPis →
+      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m') :
     Wp Statement.xi ge f (.Ssequence (sk (.Scall (some tmp)
       (.Evar io.idPutInts (tfun [tint, tptr tint, tlong] tint))
       [.Etempvar op tint, .Etempvar p (tptr tint), .Etempvar n tint])) (.Sset op (.Etempvar tmp tint)))
@@ -103,10 +106,11 @@ theorem wp_putintsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
     (by
       rw [hxs]
       refine harr.congr fun j hj => ?_
-      simp [ints, List.getElem!_eq_getElem?_getD, hj]) fun t P' hP' hap => ?_
+      simp [ints, List.getElem!_eq_getElem?_getD, hj]) hpis hne
+    fun t P' m' hP' hap hu hv hp hpis' => ?_
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss, append_E0]
-  exact hQ t P' (hO.step hap hP' (IO.flatMap_lineD_lt _))
+  exact hQ t P' m' (hO.step hap hP' (IO.flatMap_lineD_lt _)) hu hv hp hpis'
 
 /-- `nv_flush(op)`: the output so far becomes a flushed segment. -/
 theorem wp_flushOutG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} (op : ident)

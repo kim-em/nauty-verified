@@ -58,9 +58,10 @@ def gensWords (gs : List (Array Nat)) (n : Nat) : List Int :=
 
 /-- Block `b` holds the harness's automorphism callback: called as
 `(*userautomproc)(count, perm, orbits, numorbits, stabvertex, n)` with `perm`
-holding `p` (entries below `2^31`), it writes `genWords p n` and changes no memory.
+holding `p` (entries below `2^31`), it writes `genWords p n` and changes only
+`nv_pis` (`E.pis`, `nv_put_ints`'s scratch, apart from `perm`), which stays `PisOk`.
 The environment `ge` is the one `NautyEnv` fixes. -/
-def AutomCb {ge : genv} [NautyEnv ge] (xi : ExternalCalls) (b : block) : Prop :=
+def AutomCb {ge : genv} [E : NautyEnv ge] (xi : ExternalCalls) (b : block) : Prop :=
   ∃ fd, Genv.find_funct ge.genv_genv (.Vptr b Ptrofs.zero) = some fd ∧
     type_of_fundef fd = tfun [tint, tptr tint, tptr tint, tint, tint, tint] .Tvoid ∧
     ∀ (count : Lib.Integers.int) (bp : block) (pofs : ptrofs) (p : Array Nat) (n : Nat)
@@ -68,8 +69,10 @@ def AutomCb {ge : genv} [NautyEnv ge] (xi : ExternalCalls) (b : block) : Prop :=
       Satisfies xi ge fd
         { pre := fun args m => args = [.Vint count, .Vptr bp pofs, .Vptr bo oofs, .Vint no, .Vint sv,
               .Vint (ir n)] ∧ ArrayAt m .Mint32 bp (intOfZ (Ptrofs.unsigned pofs)) (ints p) n ∧
-              n < 2147483648 ∧ ∀ i < n, p[i]! < 2147483648
-          post := fun _ m t _ m' => Writes t (genWords p n) ∧ m' = m }
+              n < 2147483648 ∧ (∀ i < n, p[i]! < 2147483648) ∧ IO.PisOk m E.pis ∧ bp ≠ E.pis
+          post := fun _ m t _ m' => Writes t (genWords p n) ∧ Unch m m' (· = E.pis) ∧
+            (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) ∧
+            (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) ∧ IO.PisOk m' E.pis }
 
 /-- `z` is one of the naugraph.c or nautil.c work blocks in use in `m`. -/
 def IsWork (m : mem) (z : block) : Prop :=

@@ -114,6 +114,8 @@ def dorefFn : block := PArith.BinPos.Pos.of_nat 158
 def nautilCheck : block := PArith.BinPos.Pos.of_nat 258
 def nautilFreedyn : block := PArith.BinPos.Pos.of_nat 175
 def nautyFreedyn : block := PArith.BinPos.Pos.of_nat 221
+/-- c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
+def nvPis : block := PArith.BinPos.Pos.of_nat 228
 end SparseBlock
 
 namespace SparseEnv
@@ -478,8 +480,10 @@ kernel_rfl var_invarsuclevel : Genv.find_var_info sparseGe.genv_genv SparseBlock
   Genv.find_var_info ge.genv_genv Search.Block.invarsuclevel
 kernel_rfl var_killRequest : Genv.find_var_info sparseGe.genv_genv SparseBlock.killRequest =
   Genv.find_var_info ge.genv_genv Search.Block.killRequest
+kernel_rfl var_pis : Genv.find_var_info sparseGe.genv_genv SparseBlock.nvPis =
+  Genv.find_var_info ge.genv_genv Search.Block.nvPis
 kernel_rfl distinct : decide (List.Pairwise (· ≠ ·)
-    [SparseBlock.nextelement, SparseBlock.leftbit, SparseBlock.nautilBit, SparseBlock.malloc, SparseBlock.free, SparseBlock.zalloc, SparseBlock.nautilWorkperm, SparseBlock.nautilWorkpermSz, SparseBlock.permset, SparseBlock.nautyBit, SparseBlock.nautyCanonlab, SparseBlock.nautyCanonlabSz, SparseBlock.nautyDefltwork, SparseBlock.nautyDefltworkSz, SparseBlock.nautyActive, SparseBlock.nautyActiveSz, SparseBlock.nautyCanoncode, SparseBlock.nautyCanoncodeSz, SparseBlock.nautyFixedpts, SparseBlock.nautyFixedptsSz, SparseBlock.nautyFirstcode, SparseBlock.nautyFirstcodeSz, SparseBlock.nautyWorkperm, SparseBlock.nautyWorkpermSz, SparseBlock.nautyFirsttc, SparseBlock.nautyFirsttcSz, SparseBlock.nautyFirstlab, SparseBlock.nautyFirstlabSz, SparseBlock.getcanon, SparseBlock.digraph, SparseBlock.writeautoms, SparseBlock.cartesian, SparseBlock.linelength, SparseBlock.outfile, SparseBlock.userautomproc, SparseBlock.userlevelproc, SparseBlock.usernodeproc, SparseBlock.usercanonproc, SparseBlock.invarproc, SparseBlock.tcLevel, SparseBlock.mininvarlevel, SparseBlock.maxinvarlevel, SparseBlock.invararg, SparseBlock.dispatch, SparseBlock.orbits, SparseBlock.domarkers, SparseBlock.doschreier, SparseBlock.m, SparseBlock.n, SparseBlock.g, SparseBlock.canong, SparseBlock.stats, SparseBlock.gcaFirst, SparseBlock.gcaCanon, SparseBlock.noncheaplevel, SparseBlock.allsamelevel, SparseBlock.eqlevFirst, SparseBlock.eqlevCanon, SparseBlock.compCanon, SparseBlock.samerows, SparseBlock.canonlevel, SparseBlock.stabvertex, SparseBlock.cosetindex, SparseBlock.needshortprune, SparseBlock.tcnode0, SparseBlock.allocM, SparseBlock.workspace, SparseBlock.worktop, SparseBlock.fmptr, SparseBlock.invapplics, SparseBlock.invsuccesses, SparseBlock.invarsuclevel, SparseBlock.killRequest, SparseBlock.firstpathnodeFn, SparseBlock.othernodeFn, SparseBlock.firstterminalFn, SparseBlock.processnodeFn, SparseBlock.recoverFn, SparseBlock.nautyFn, SparseBlock.maketargetcellFn, SparseBlock.breakoutFn, SparseBlock.fmpermFn, SparseBlock.fmptnFn, SparseBlock.orbjoinFn, SparseBlock.shortpruneFn, SparseBlock.longpruneFn, SparseBlock.dorefFn, SparseBlock.nautilCheck, SparseBlock.nautilFreedyn, SparseBlock.nautyFreedyn]) = true
+    [SparseBlock.nextelement, SparseBlock.leftbit, SparseBlock.nautilBit, SparseBlock.malloc, SparseBlock.free, SparseBlock.zalloc, SparseBlock.nautilWorkperm, SparseBlock.nautilWorkpermSz, SparseBlock.permset, SparseBlock.nautyBit, SparseBlock.nautyCanonlab, SparseBlock.nautyCanonlabSz, SparseBlock.nautyDefltwork, SparseBlock.nautyDefltworkSz, SparseBlock.nautyActive, SparseBlock.nautyActiveSz, SparseBlock.nautyCanoncode, SparseBlock.nautyCanoncodeSz, SparseBlock.nautyFixedpts, SparseBlock.nautyFixedptsSz, SparseBlock.nautyFirstcode, SparseBlock.nautyFirstcodeSz, SparseBlock.nautyWorkperm, SparseBlock.nautyWorkpermSz, SparseBlock.nautyFirsttc, SparseBlock.nautyFirsttcSz, SparseBlock.nautyFirstlab, SparseBlock.nautyFirstlabSz, SparseBlock.getcanon, SparseBlock.digraph, SparseBlock.writeautoms, SparseBlock.cartesian, SparseBlock.linelength, SparseBlock.outfile, SparseBlock.userautomproc, SparseBlock.userlevelproc, SparseBlock.usernodeproc, SparseBlock.usercanonproc, SparseBlock.invarproc, SparseBlock.tcLevel, SparseBlock.mininvarlevel, SparseBlock.maxinvarlevel, SparseBlock.invararg, SparseBlock.dispatch, SparseBlock.orbits, SparseBlock.domarkers, SparseBlock.doschreier, SparseBlock.m, SparseBlock.n, SparseBlock.g, SparseBlock.canong, SparseBlock.stats, SparseBlock.gcaFirst, SparseBlock.gcaCanon, SparseBlock.noncheaplevel, SparseBlock.allsamelevel, SparseBlock.eqlevFirst, SparseBlock.eqlevCanon, SparseBlock.compCanon, SparseBlock.samerows, SparseBlock.canonlevel, SparseBlock.stabvertex, SparseBlock.cosetindex, SparseBlock.needshortprune, SparseBlock.tcnode0, SparseBlock.allocM, SparseBlock.workspace, SparseBlock.worktop, SparseBlock.fmptr, SparseBlock.invapplics, SparseBlock.invsuccesses, SparseBlock.invarsuclevel, SparseBlock.killRequest, SparseBlock.firstpathnodeFn, SparseBlock.othernodeFn, SparseBlock.firstterminalFn, SparseBlock.processnodeFn, SparseBlock.recoverFn, SparseBlock.nautyFn, SparseBlock.maketargetcellFn, SparseBlock.breakoutFn, SparseBlock.fmpermFn, SparseBlock.fmptnFn, SparseBlock.orbjoinFn, SparseBlock.shortpruneFn, SparseBlock.longpruneFn, SparseBlock.dorefFn, SparseBlock.nautilCheck, SparseBlock.nautilFreedyn, SparseBlock.nautyFreedyn, SparseBlock.nvPis]) = true
 
 kernel_rfl field_tcnodeNext : ∀ (b : block) (ofs : Lib.Integers.ptrofs),
     Exec.lvalOfField sparseGe (Cfrontend.Ctypes.Tstruct dense.id.«tcnode_struct» Cfrontend.Ctypes.noattr) dense.id.«next» (.Vptr b ofs) =
@@ -656,6 +660,7 @@ end SparseEnv
   nautilCheck := SparseBlock.nautilCheck
   nautilFreedyn := SparseBlock.nautilFreedyn
   nautyFreedyn := SparseBlock.nautyFreedyn
+  pis := SparseBlock.nvPis
   find_nextelement := SparseEnv.find_nextelement
   find_leftbit := SparseEnv.find_leftbit
   find_nautilBit := SparseEnv.find_nautilBit
@@ -836,6 +841,7 @@ end SparseEnv
   var_invsuccesses := SparseEnv.var_invsuccesses
   var_invarsuclevel := SparseEnv.var_invarsuclevel
   var_killRequest := SparseEnv.var_killRequest
+  var_pis := SparseEnv.var_pis
   distinct := of_decide_eq_true SparseEnv.distinct
   field_tcnodeNext := SparseEnv.field_tcnodeNext
   field_tcnodeTcell := SparseEnv.field_tcnodeTcell

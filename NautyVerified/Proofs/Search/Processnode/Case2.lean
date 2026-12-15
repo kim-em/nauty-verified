@@ -180,10 +180,10 @@ theorem wp_case2 {f : function} {Q : Post} {le : temp_env} {level : Nat}
     have hd := h4.search.lit
     wp_step
     refine wp_callback c h4 hcb (hw3.unch hu4 (by sep_ne hd)) hws ?_
-    intro t hW
+    intro t m4c hW h4c _
     simp only [seqPost, Post.after, E0_append]
     wp_step
-    refine wp_ifG0 (c.eg _ (by decide)) E.find_doschreier h4.search.fixed.doschreier ?_
+    refine wp_ifG0 (c.eg _ (by decide)) E.find_doschreier h4c.search.fixed.doschreier ?_
     simp only [seqPost, Post.after, E0_append, E0_left, E0_right]
     have hWt : Writes t (leafWords st { st with
         autos := pushA st.autos (fmperm st.workperm n), genTrace := st.genTrace.push st.workperm,
@@ -191,14 +191,14 @@ theorem wp_case2 {f : function} {Q : Post} {le : temp_env} {level : Nat}
         numgenerators := st.numgenerators + 1, emitted := st.emitted.push st.workperm }) := by
       simp only [leafWords, ite_true]; exact hW
     wp_step; wp_step; wp_step
-    refine wp_ifB (eval_coset c h4 hci) rfl ?_
+    refine wp_ifB (eval_coset c h4c hci) rfl ?_
     by_cases hlt : (orbjoin st.orbits st.workperm n).1[st.cosetindex]! < st.cosetindex
     · rw [decide_eq_true hlt, ite_eq_left rfl]
       simp only [hlt, ite_true] at hR
       wp_step; wp_step
-      obtain ⟨mf, hfree, hret⟩ := hR m4 t h4 hWt
+      obtain ⟨mf, hfree, hret⟩ := hR m4c t h4c hWt
       refine wp_return_some (v' := .Vint (ir st.gcaFirst))
-        (eval_gint (c.eg _ (by decide)) E.find_gcaFirst h4.search.scalars.gcaFirst) (by rw [hfr]; rfl)
+        (eval_gint (c.eg _ (by decide)) E.find_gcaFirst h4c.search.scalars.gcaFirst) (by rw [hfr]; rfl)
         hfree ?_
       simpa using hret
     · rw [decide_eq_false hlt, ite_eq_right (by decide)]
@@ -206,7 +206,7 @@ theorem wp_case2 {f : function} {Q : Post} {le : temp_env} {level : Nat}
       apply wp_skip
       simp only [seqPost, Post.after, E0_append, E0_left, E0_right]
       wp_step
-      refine wp_nspIf c h4 ?_
+      refine wp_nspIf c h4c ?_
       intro m5 h5 hsr5
       simp only [seqPost, Post.after, E0_append, E0_left, E0_right]
       wp_step; wp_step

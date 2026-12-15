@@ -3,6 +3,7 @@ import NautyVerified.Proofs.Refine.Fn
 import NautyVerified.Proofs.Alloc.Dyn3
 import NautyVerified.Proofs.Dispatch.DenseRep
 import NautyVerified.Logic.PermLit
+import NautyVerified.Proofs.IO.Pis
 
 /-!
 # The state nauty.c's search works in
@@ -170,6 +171,8 @@ structure Fixed (n : Nat) (m : mem) (S : SLoc) : Prop where
   `nauty()` after the search. -/
   dFreedyn : FieldAt m .Mint64 Block.dispatch 56 (.Vptr Block.naugraphFreedyn Ptrofs.zero)
   dCleanup : FieldAt m .Mint64 Block.dispatch 80 Vnullptr
+  /-- `nv_pis`, the scratch of the callback's `nv_put_ints`, holds plain bytes and is writable. -/
+  pis : IO.PisOk m Block.nvPis
 
 /-- nauty.c's static `int`s hold `st`'s fields. -/
 structure Scalars {n : Nat} (m : mem) (st : Search n) (nsp : Bool) : Prop where
@@ -311,7 +314,7 @@ def SLoc.blocks (S : SLoc) : List block :=
    Block.nautilWorkperm, Block.nautilWorkpermSz,
    Program.Block.nautyBit, Block.naugraphBit, Block.nautilBit, Block.naugraphBytecount,
    Block.leftbit, Block.mininvarlevel, Block.maxinvarlevel, Block.invararg,
-   Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg]
+   Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg, Block.nvPis]
 
 /-- The blocks of `S` a search function may change: all but the harness
 callback's block and the target-cell list's head `tcnode0`, which no callee writes
@@ -466,6 +469,8 @@ structure FixedG (n : Nat) (m : mem) (S : SLoc) : Prop where
   invarg : ∃ v, FieldAt m .Mint32 E.invararg 0 (.Vint v)
   dFreedyn : FieldAt m .Mint64 E.dispatch 56 (.Vptr D.freedyn Ptrofs.zero)
   dCleanup : FieldAt m .Mint64 E.dispatch 80 Vnullptr
+  /-- `nv_pis`, the scratch of the callback's `nv_put_ints`, holds plain bytes and is writable. -/
+  pis : IO.PisOk m E.pis
 
 /-- `Scalars` for any canonical store. -/
 structure ScalarsG {n : Nat} {κ : Type} (m : mem) (st : SearchState n κ) (nsp : Bool) : Prop where
@@ -621,7 +626,7 @@ abbrev envSearch : List block :=
    E.nautyWorkpermSz, E.nautyFirstlab, E.nautyFirstlabSz, E.nautyCanonlab, E.nautyCanonlabSz,
    E.nautyFirstcode, E.nautyFirstcodeSz, E.nautyCanoncode, E.nautyCanoncodeSz, E.nautyFirsttc,
    E.nautyFirsttcSz, E.nautilWorkperm, E.nautilWorkpermSz, E.nautyBit, E.nautilBit, E.leftbit,
-   E.mininvarlevel, E.maxinvarlevel, E.invararg]
+   E.mininvarlevel, E.maxinvarlevel, E.invararg, E.pis]
 
 /-- The blocks the search may not confuse: the caller's (the graph's and the
 canonical store's through `D`), nauty.c's arrays, the shared globals and tables

@@ -65,7 +65,7 @@ def globs : List block :=
    Block.naugraphWorksetSz, Block.naugraphBucket, Block.naugraphBucketSz, Block.nautilWorkperm,
    Block.nautilWorkpermSz, Program.Block.nautyBit, Block.naugraphBit, Block.nautilBit,
    Block.naugraphBytecount, Block.leftbit, Block.mininvarlevel, Block.maxinvarlevel,
-   Block.invararg, Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg]
+   Block.invararg, Block.naugraphDnwork, Block.naugraphDnworkSz, Block.nvCellsArg, Block.nvPis]
 
 theorem SLoc.blocks_split (S : SLoc) : S.blocks = S.vars ++ globs := rfl
 
@@ -299,7 +299,7 @@ abbrev restScal : List block :=
    E.userautomproc, E.dispatch, E.orbits, E.m, E.n, E.g, E.canong, E.stats, E.tcnode0, E.allocM,
    E.workspace, E.worktop, E.killRequest] ++ dynPairs ++
   [E.nautilWorkperm, E.nautilWorkpermSz, E.nautyBit, E.nautilBit, E.leftbit,
-   E.mininvarlevel, E.maxinvarlevel, E.invararg]
+   E.mininvarlevel, E.maxinvarlevel, E.invararg, E.pis]
 
 theorem SLoc.scal_perm (S : SLoc) :
     ((scalarBlocks : List block) ++ S.varsF ++ restScal).Perm S.litG := by perm_lit

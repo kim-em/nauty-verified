@@ -1,6 +1,8 @@
 import NautyVerified.Proofs.Harness.Output
 import NautyVerified.Proofs.Harness.Words
 import NautyVerified.Proofs.Harness.Spec
+import NautyVerified.Proofs.Search.Frame
+import NautyVerified.Proofs.Top.Globals
 
 /-!
 # After `densenauty`
@@ -99,11 +101,15 @@ theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : me
       FieldAt m .Mint64 bst 48 (.Vlong (lr r.result.tctotal)) ∧
       FieldAt m .Mint64 bst 56 (.Vlong (lr r.result.canupdates)) ∧
       Mem.range_perm m bst (zOfInt 0) (zOfInt 88) .Cur .Freeable)
+    (hpis : IO.PisOk m Search.Block.nvPis)
+    (hne : ∀ z ∈ [bl, bo, bc, bst], z ≠ Search.Block.nvPis)
     (hQ : ∀ t m', Writes t (outWords G) → Q.ret t (.Vint (ir 0)) m') :
     Wp Statement.xi ge dense.fn.main tOut Q (envOf bst) le m := by
   obtain ⟨hs1, hs2, hs3, hs4, hs5⟩ := hfacts
   obtain ⟨cw, hcw, hrep⟩ := hcg
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, hfree⟩ := hst
+  simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hne
+  obtain ⟨nl, no, nc, ns⟩ := hne
   have hw := envOf_put bst
   have hwi := envOf_putInts bst
   apply wp_seq; apply wp_seq; apply wp_skip
@@ -124,20 +130,23 @@ theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : me
   refine wp_putintsG putDense (idOf 718) dense.id.op dense.id.lab dense.id.n hwi (temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hl)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hn)
-    hN hs2 hlab w1 fun t2 P2 w2 => ?_
+    hN hs2 hlab w1 hpis nl fun t2 P2 m2 w2 hu2 _ hp2 hpis2 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW putDense (idOf 719) dense.id.op hw (eval_ci bst m 3 (temps_gss _ _ _)) w2
+  refine wp_putopW putDense (idOf 719) dense.id.op hw (eval_ci bst m2 3 (temps_gss _ _ _)) w2
     fun t3 P3 w3 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
   refine wp_putintsG putDense (idOf 720) dense.id.op dense.id.orbits dense.id.n hwi (temps_gss _ _ _)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact ho)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
-    hN hs4 horb w3 fun t4 P4 w4 => ?_
+    hN hs4 (horb.unch hu2 no) w3 hpis2 no fun t4 P4 m4 w4 hu4 _ hp4 _ => ?_
+  have hu : Unch m m4 (· = Search.Block.nvPis) := hu2.trans hu4
+  have hp : ∀ z o k p, Mem.perm m z o k p → Mem.perm m4 z o k p := fun z o k p h =>
+    (hp4 z o k p).1 ((hp2 z o k p).1 h)
   simp only [seqPost, Post.after]
   apply wp_seq
-  refine wp_putopW putDense (idOf 721) dense.id.op hw (eval_ci bst m 4 (temps_gss _ _ _)) w4
+  refine wp_putopW putDense (idOf 721) dense.id.op hw (eval_ci bst m4 4 (temps_gss _ _ _)) w4
     fun t5 P5 w5 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
@@ -146,9 +155,11 @@ theorem wp_tOut {n k : Nat} (G : Colored n k) {Q : Post} {le : temp_env} {m : me
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hc)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hm)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
-    hcw hw (temps_gss _ _ _) w5 fun t6 le6 P6 w6 hop6 _ => ?_
+    (hcw.unch hu nc) hw (temps_gss _ _ _) w5 fun t6 le6 P6 w6 hop6 _ => ?_
   simp only [seqPost, Post.after]
-  refine wp_stats h1 h2 h3 h4 h5 h6 h7 h8 hfree hop6 w6 fun t7 m7 w7 => ?_
+  refine wp_stats (h1.unch hu ns) (h2.unch hu ns) (h3.unch hu ns) (h4.unch hu ns) (h5.unch hu ns)
+    (h6.unch hu ns) (h7.unch hu ns) (h8.unch hu ns) (fun o ho => hp _ _ _ _ (hfree o ho)) hop6 w6
+    fun t7 m7 w7 => ?_
   refine hQ _ m7 ?_
   rw [write_ci 2 (by decide), write_ci 3 (by decide), write_ci 4 (by decide),
     range_map_get hs1, range_map_get hs3,
@@ -207,8 +218,16 @@ theorem wp_tCall {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) {Q : Po
       hm, hn, h1, h2, find_options]
     rfl
   · rfl
-  rintro t v m' ⟨hw, hlab, horb, hcg, h1, h2, h3, h4, h5, h6, h7, h8, hfree, -⟩
+  obtain ⟨-, ⟨m₀, hm0, -, -, hfr⟩, -⟩ := hpre
+  have hv0 := (Top.nautyInit_dense hm0).pis.valid
+  have hne : ∀ z ∈ [bl, bo, bc, bst], z ≠ Search.Block.nvPis := by
+    intro z hz e
+    refine (hfr z ?_).1 (e ▸ hv0)
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz ⊢
+    rcases hz with h | h | h | h <;> simp [h]
+  rintro t v m' ⟨hw, hlab, horb, hcg, h1, h2, h3, h4, h5, h6, h7, h8, hfree, -, hpis⟩
   exact wp_tOut G hfacts hN hMN hn hm hl ho hc hlab horb hcg
-    ⟨h1, h2, h3, h4, h5, h6, h7, h8, hfree⟩ fun t' m'' hw' => hQ _ m'' (hw.append hw'.emits)
+    ⟨h1, h2, h3, h4, h5, h6, h7, h8, hfree⟩ hpis hne
+    fun t' m'' hw' => hQ _ m'' (hw.append hw'.emits)
 
 end NautyVerified.Proofs.Harness

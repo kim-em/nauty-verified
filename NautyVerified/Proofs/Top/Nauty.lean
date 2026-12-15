@@ -233,7 +233,8 @@ def consts : List block :=
    Search.Block.invararg,
    Program.Block.naugraphDnwork,
    Program.Block.naugraphDnworkSz,
-   Program.Block.nvCellsArg]
+   Program.Block.nvCellsArg,
+   Search.Block.nvPis]
 
 theorem blocks_eq (S : SLoc) : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF,
     S.bWP, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bUA] ++ consts := rfl
@@ -822,7 +823,8 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
       maxinv := ⟨ir 1, hopt11 (v := .Vint (ir 1)) (by simp [optFacts]) (by nb)⟩
       invarg := ⟨ir 0, hopt11 (v := .Vint (ir 0)) (by simp [optFacts]) (by nb)⟩
       dFreedyn := d7'
-      dCleanup := d10' }
+      dCleanup := d10'
+      pis := (((nautyInit_dense hm0).pis.unch U01 (by nG hm0)).unch B6 (by nb)) }
   have hsc : Scalars m11 st0 false :=
     { gcaFirst := ((int0_init hm0 (by decide)).unch U01 (by nG hm0)).unch B6 (by nb)
       gcaCanon := ((int0_init hm0 (by decide)).unch U01 (by nG hm0)).unch B6 (by nb)
@@ -1162,7 +1164,8 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
   have hSt := hS13.stats
   have hvO : Mem.valid_block m11 Harness.Block.options := hvG _ (by decide)
   have hOS : Harness.Block.options ∉ S.blocks := hout _ (by decide) (by decide) (by decide)
-  refine ⟨m15, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  have hvP : Mem.valid_block m11 Search.Block.nvPis := hvG _ (by decide)
+  refine ⟨m15, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · show Mem.free_list m14 [(bI, zOfInt 0, Cfrontend.Ctypes.sizeof ge.genv_cenv tint)] = some m15
     simp only [Mem.free_list]
     rw [show Cfrontend.Ctypes.sizeof ge.genv_cenv tint =
@@ -1194,6 +1197,8 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
     have h := hg14 _ (hFr13.2 _ (hF12.2 _ (hv111 _ (hg1 _ hz))))
     unfold Mem.valid_block at h ⊢
     rw [Mem.nextblock_free _ _ _ _ _ hfree]; exact h
+  · exact (hS13.fixed.pis.unch hU14 (hFS _ (by simp only [freeGlobals]; nb) (by nb) (by nb) hvP)).unch
+      hu15 (by nb)
   · exact hu15.access _ _ _ _ (by nb) (hU14.access _ _ _ _
       (hFS _ (by simp only [freeGlobals]; nb) (by nb) (by nb) hvO)
       (hFr13.1.access _ _ _ _ (hSF _ hOS hvO) (hF12.1.access _ _ _ _ (hNF _ hOS hvO (by decide))

@@ -119,6 +119,9 @@ class NautyEnv (ge : outParam genv) where
   nautilCheck : block
   nautilFreedyn : block
   nautyFreedyn : block
+  /-- c/opt/nv_io.c's static `nv_pis[NV_CAP]`, which the harness's
+  `userautomproc` uses through `nv_put_ints`. -/
+  pis : block
   /-- The identifier of the shim's output buffer `nv_outbuf`, which the
   harness's `userautomproc` writes through (`Search.Writes`). -/
   outbuf : Common.AST.ident
@@ -392,9 +395,11 @@ class NautyEnv (ge : outParam genv) where
     Genv.find_var_info Program.ge.genv_genv Search.Block.invarsuclevel
   var_killRequest : Genv.find_var_info ge.genv_genv killRequest =
     Genv.find_var_info Program.ge.genv_genv Search.Block.killRequest
+  var_pis : Genv.find_var_info ge.genv_genv pis =
+    Genv.find_var_info Program.ge.genv_genv Search.Block.nvPis
   /-- The blocks are pairwise distinct. -/
   distinct : List.Pairwise (· ≠ ·)
-    [nextelement, leftbit, nautilBit, malloc, free, zalloc, nautilWorkperm, nautilWorkpermSz, permset, nautyBit, nautyCanonlab, nautyCanonlabSz, nautyDefltwork, nautyDefltworkSz, nautyActive, nautyActiveSz, nautyCanoncode, nautyCanoncodeSz, nautyFixedpts, nautyFixedptsSz, nautyFirstcode, nautyFirstcodeSz, nautyWorkperm, nautyWorkpermSz, nautyFirsttc, nautyFirsttcSz, nautyFirstlab, nautyFirstlabSz, getcanon, digraph, writeautoms, cartesian, linelength, outfile, userautomproc, userlevelproc, usernodeproc, usercanonproc, invarproc, tcLevel, mininvarlevel, maxinvarlevel, invararg, dispatch, orbits, domarkers, doschreier, m, n, g, canong, stats, gcaFirst, gcaCanon, noncheaplevel, allsamelevel, eqlevFirst, eqlevCanon, compCanon, samerows, canonlevel, stabvertex, cosetindex, needshortprune, tcnode0, allocM, workspace, worktop, fmptr, invapplics, invsuccesses, invarsuclevel, killRequest, firstpathnodeFn, othernodeFn, firstterminalFn, processnodeFn, recoverFn, nautyFn, maketargetcellFn, breakoutFn, fmpermFn, fmptnFn, orbjoinFn, shortpruneFn, longpruneFn, dorefFn, nautilCheck, nautilFreedyn, nautyFreedyn]
+    [nextelement, leftbit, nautilBit, malloc, free, zalloc, nautilWorkperm, nautilWorkpermSz, permset, nautyBit, nautyCanonlab, nautyCanonlabSz, nautyDefltwork, nautyDefltworkSz, nautyActive, nautyActiveSz, nautyCanoncode, nautyCanoncodeSz, nautyFixedpts, nautyFixedptsSz, nautyFirstcode, nautyFirstcodeSz, nautyWorkperm, nautyWorkpermSz, nautyFirsttc, nautyFirsttcSz, nautyFirstlab, nautyFirstlabSz, getcanon, digraph, writeautoms, cartesian, linelength, outfile, userautomproc, userlevelproc, usernodeproc, usercanonproc, invarproc, tcLevel, mininvarlevel, maxinvarlevel, invararg, dispatch, orbits, domarkers, doschreier, m, n, g, canong, stats, gcaFirst, gcaCanon, noncheaplevel, allsamelevel, eqlevFirst, eqlevCanon, compCanon, samerows, canonlevel, stabvertex, cosetindex, needshortprune, tcnode0, allocM, workspace, worktop, fmptr, invapplics, invsuccesses, invarsuclevel, killRequest, firstpathnodeFn, othernodeFn, firstterminalFn, processnodeFn, recoverFn, nautyFn, maketargetcellFn, breakoutFn, fmpermFn, fmptnFn, orbjoinFn, shortpruneFn, longpruneFn, dorefFn, nautilCheck, nautilFreedyn, nautyFreedyn, pis]
   /-- The member offsets of `tcnode`, `statsblk` (`_1024`) and `dispatchvec`
   (`_1027`) in the program's composite environment. -/
   field_tcnodeNext : ∀ (b : block) (ofs : Lib.Integers.ptrofs),
@@ -491,7 +496,7 @@ theorem ne_of_pairwise {l : List block} (h : l.Pairwise (· ≠ ·)) (i j : Nat)
 
 /-- Every block of `E`, in the order of `distinct`. -/
 def blocks : List block :=
-  [E.nextelement, E.leftbit, E.nautilBit, E.malloc, E.free, E.zalloc, E.nautilWorkperm, E.nautilWorkpermSz, E.permset, E.nautyBit, E.nautyCanonlab, E.nautyCanonlabSz, E.nautyDefltwork, E.nautyDefltworkSz, E.nautyActive, E.nautyActiveSz, E.nautyCanoncode, E.nautyCanoncodeSz, E.nautyFixedpts, E.nautyFixedptsSz, E.nautyFirstcode, E.nautyFirstcodeSz, E.nautyWorkperm, E.nautyWorkpermSz, E.nautyFirsttc, E.nautyFirsttcSz, E.nautyFirstlab, E.nautyFirstlabSz, E.getcanon, E.digraph, E.writeautoms, E.cartesian, E.linelength, E.outfile, E.userautomproc, E.userlevelproc, E.usernodeproc, E.usercanonproc, E.invarproc, E.tcLevel, E.mininvarlevel, E.maxinvarlevel, E.invararg, E.dispatch, E.orbits, E.domarkers, E.doschreier, E.m, E.n, E.g, E.canong, E.stats, E.gcaFirst, E.gcaCanon, E.noncheaplevel, E.allsamelevel, E.eqlevFirst, E.eqlevCanon, E.compCanon, E.samerows, E.canonlevel, E.stabvertex, E.cosetindex, E.needshortprune, E.tcnode0, E.allocM, E.workspace, E.worktop, E.fmptr, E.invapplics, E.invsuccesses, E.invarsuclevel, E.killRequest, E.firstpathnodeFn, E.othernodeFn, E.firstterminalFn, E.processnodeFn, E.recoverFn, E.nautyFn, E.maketargetcellFn, E.breakoutFn, E.fmpermFn, E.fmptnFn, E.orbjoinFn, E.shortpruneFn, E.longpruneFn, E.dorefFn, E.nautilCheck, E.nautilFreedyn, E.nautyFreedyn]
+  [E.nextelement, E.leftbit, E.nautilBit, E.malloc, E.free, E.zalloc, E.nautilWorkperm, E.nautilWorkpermSz, E.permset, E.nautyBit, E.nautyCanonlab, E.nautyCanonlabSz, E.nautyDefltwork, E.nautyDefltworkSz, E.nautyActive, E.nautyActiveSz, E.nautyCanoncode, E.nautyCanoncodeSz, E.nautyFixedpts, E.nautyFixedptsSz, E.nautyFirstcode, E.nautyFirstcodeSz, E.nautyWorkperm, E.nautyWorkpermSz, E.nautyFirsttc, E.nautyFirsttcSz, E.nautyFirstlab, E.nautyFirstlabSz, E.getcanon, E.digraph, E.writeautoms, E.cartesian, E.linelength, E.outfile, E.userautomproc, E.userlevelproc, E.usernodeproc, E.usercanonproc, E.invarproc, E.tcLevel, E.mininvarlevel, E.maxinvarlevel, E.invararg, E.dispatch, E.orbits, E.domarkers, E.doschreier, E.m, E.n, E.g, E.canong, E.stats, E.gcaFirst, E.gcaCanon, E.noncheaplevel, E.allsamelevel, E.eqlevFirst, E.eqlevCanon, E.compCanon, E.samerows, E.canonlevel, E.stabvertex, E.cosetindex, E.needshortprune, E.tcnode0, E.allocM, E.workspace, E.worktop, E.fmptr, E.invapplics, E.invsuccesses, E.invarsuclevel, E.killRequest, E.firstpathnodeFn, E.othernodeFn, E.firstterminalFn, E.processnodeFn, E.recoverFn, E.nautyFn, E.maketargetcellFn, E.breakoutFn, E.fmpermFn, E.fmptnFn, E.orbjoinFn, E.shortpruneFn, E.longpruneFn, E.dorefFn, E.nautilCheck, E.nautilFreedyn, E.nautyFreedyn, E.pis]
 
 end NautyEnv
 
@@ -542,7 +547,7 @@ elab "env_ne" : tactic => withMainContext do
   else throwError "env_ne: both sides are the same block"
 
 kernel_rfl dense_distinct : decide (List.Pairwise (· ≠ ·)
-    [Block.nextelement, Block.leftbit, Block.nautilBit, Block.malloc, Block.free, Block.zalloc, Block.nautilWorkperm, Block.nautilWorkpermSz, Block.permset, Block.nautyBit, Block.nautyCanonlab, Block.nautyCanonlabSz, Block.nautyDefltwork, Block.nautyDefltworkSz, Block.nautyActive, Block.nautyActiveSz, Block.nautyCanoncode, Block.nautyCanoncodeSz, Block.nautyFixedpts, Block.nautyFixedptsSz, Block.nautyFirstcode, Block.nautyFirstcodeSz, Block.nautyWorkperm, Block.nautyWorkpermSz, Block.nautyFirsttc, Block.nautyFirsttcSz, Block.nautyFirstlab, Block.nautyFirstlabSz, Search.Block.getcanon, Search.Block.digraph, Search.Block.writeautoms, Search.Block.cartesian, Search.Block.linelength, Search.Block.outfile, Search.Block.userautomproc, Search.Block.userlevelproc, Search.Block.usernodeproc, Search.Block.usercanonproc, Search.Block.invarproc, Search.Block.tcLevel, Search.Block.mininvarlevel, Search.Block.maxinvarlevel, Search.Block.invararg, Search.Block.dispatch, Search.Block.orbits, Search.Block.domarkers, Search.Block.doschreier, Search.Block.m, Search.Block.n, Search.Block.g, Search.Block.canong, Search.Block.stats, Search.Block.gcaFirst, Search.Block.gcaCanon, Search.Block.noncheaplevel, Search.Block.allsamelevel, Search.Block.eqlevFirst, Search.Block.eqlevCanon, Search.Block.compCanon, Search.Block.samerows, Search.Block.canonlevel, Search.Block.stabvertex, Search.Block.cosetindex, Search.Block.needshortprune, Search.Block.tcnode0, Search.Block.allocM, Search.Block.workspace, Search.Block.worktop, Search.Block.fmptr, Search.Block.invapplics, Search.Block.invsuccesses, Search.Block.invarsuclevel, Search.Block.killRequest, Search.Block.firstpathnodeFn, Search.Block.othernodeFn, Search.Block.firstterminalFn, Search.Block.processnodeFn, Search.Block.recoverFn, Search.Block.nautyFn, Search.Block.maketargetcellFn, Search.Block.breakoutFn, Search.Block.fmpermFn, Search.Block.fmptnFn, Search.Block.orbjoinFn, Search.Block.shortpruneFn, Search.Block.longpruneFn, Search.Block.dorefFn, Top.Block.nautilCheck, Top.Block.nautilFreedyn, Top.Block.nautyFreedyn]) = true
+    [Block.nextelement, Block.leftbit, Block.nautilBit, Block.malloc, Block.free, Block.zalloc, Block.nautilWorkperm, Block.nautilWorkpermSz, Block.permset, Block.nautyBit, Block.nautyCanonlab, Block.nautyCanonlabSz, Block.nautyDefltwork, Block.nautyDefltworkSz, Block.nautyActive, Block.nautyActiveSz, Block.nautyCanoncode, Block.nautyCanoncodeSz, Block.nautyFixedpts, Block.nautyFixedptsSz, Block.nautyFirstcode, Block.nautyFirstcodeSz, Block.nautyWorkperm, Block.nautyWorkpermSz, Block.nautyFirsttc, Block.nautyFirsttcSz, Block.nautyFirstlab, Block.nautyFirstlabSz, Search.Block.getcanon, Search.Block.digraph, Search.Block.writeautoms, Search.Block.cartesian, Search.Block.linelength, Search.Block.outfile, Search.Block.userautomproc, Search.Block.userlevelproc, Search.Block.usernodeproc, Search.Block.usercanonproc, Search.Block.invarproc, Search.Block.tcLevel, Search.Block.mininvarlevel, Search.Block.maxinvarlevel, Search.Block.invararg, Search.Block.dispatch, Search.Block.orbits, Search.Block.domarkers, Search.Block.doschreier, Search.Block.m, Search.Block.n, Search.Block.g, Search.Block.canong, Search.Block.stats, Search.Block.gcaFirst, Search.Block.gcaCanon, Search.Block.noncheaplevel, Search.Block.allsamelevel, Search.Block.eqlevFirst, Search.Block.eqlevCanon, Search.Block.compCanon, Search.Block.samerows, Search.Block.canonlevel, Search.Block.stabvertex, Search.Block.cosetindex, Search.Block.needshortprune, Search.Block.tcnode0, Search.Block.allocM, Search.Block.workspace, Search.Block.worktop, Search.Block.fmptr, Search.Block.invapplics, Search.Block.invsuccesses, Search.Block.invarsuclevel, Search.Block.killRequest, Search.Block.firstpathnodeFn, Search.Block.othernodeFn, Search.Block.firstterminalFn, Search.Block.processnodeFn, Search.Block.recoverFn, Search.Block.nautyFn, Search.Block.maketargetcellFn, Search.Block.breakoutFn, Search.Block.fmpermFn, Search.Block.fmptnFn, Search.Block.orbjoinFn, Search.Block.shortpruneFn, Search.Block.longpruneFn, Search.Block.dorefFn, Top.Block.nautilCheck, Top.Block.nautilFreedyn, Top.Block.nautyFreedyn, Search.Block.nvPis]) = true
 
 namespace DenseLayout
 
@@ -722,6 +727,7 @@ reducible transparency). -/
   nautilCheck := Top.Block.nautilCheck
   nautilFreedyn := Top.Block.nautilFreedyn
   nautyFreedyn := Top.Block.nautyFreedyn
+  pis := Search.Block.nvPis
   find_nextelement := Program.find_nextelement
   find_leftbit := Program.find_leftbit
   find_nautilBit := Program.find_nautilBit
@@ -902,6 +908,7 @@ reducible transparency). -/
   var_invsuccesses := rfl
   var_invarsuclevel := rfl
   var_killRequest := rfl
+  var_pis := rfl
   distinct := of_decide_eq_true dense_distinct
   field_tcnodeNext := DenseLayout.field_tcnodeNext
   field_tcnodeTcell := DenseLayout.field_tcnodeTcell
@@ -1016,5 +1023,6 @@ reducible transparency). -/
 @[simp] theorem NautyEnv.dense_nautilCheck : (NautyEnv.nautilCheck : block) = Top.Block.nautilCheck := rfl
 @[simp] theorem NautyEnv.dense_nautilFreedyn : (NautyEnv.nautilFreedyn : block) = Top.Block.nautilFreedyn := rfl
 @[simp] theorem NautyEnv.dense_nautyFreedyn : (NautyEnv.nautyFreedyn : block) = Top.Block.nautyFreedyn := rfl
+@[simp] theorem NautyEnv.dense_pis : (NautyEnv.pis : block) = Search.Block.nvPis := rfl
 
 end NautyVerified.Program

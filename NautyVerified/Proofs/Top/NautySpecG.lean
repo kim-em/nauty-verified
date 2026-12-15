@@ -130,7 +130,7 @@ def nautySpecG (D : DispatchRep ge O) (G : O.Gr n) (gl : D.GLoc) (lab0 : Array N
     ArrayAt m' .Mint32 bo 0 (ints r.2.orbits) n ∧
     (∃ cl, D.CanonRep m' cl bc Ptrofs.zero M
       (O.updatecan G (O.rows r.2.canong) r.2.canonlab r.2.samerows) n ∧
-      ∀ z ∈ D.canonBlocks cl bc, z ≠ bopt) ∧
+      (∀ z ∈ D.canonBlocks cl bc, z ≠ bopt) ∧ ∀ z ∈ D.canonBlocks cl bc, z ≠ E.pis) ∧
     FieldAt m' .Mint32 bst 12 (.Vint (ir r.2.numorbits)) ∧
     FieldAt m' .Mint32 bst 16 (.Vint (ir r.2.numgenerators)) ∧
     FieldAt m' .Mint32 bst 20 (.Vint (ir 0)) ∧
@@ -142,7 +142,7 @@ def nautySpecG (D : DispatchRep ge O) (G : O.Gr n) (gl : D.GLoc) (lab0 : Array N
     Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable ∧
     (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
     Mem.valid_access m' .Mint32 bopt (zOfInt 4) .Writable ∧
-    D.GraphRep m' gl bg Ptrofs.zero G M
+    D.GraphRep m' gl bg Ptrofs.zero G M ∧ IO.PisOk m' E.pis
 
 end Generic
 

@@ -397,8 +397,8 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         perm0_unch hbcp hu2 (hH _ (by simp [callerBlocks])),
         Top.range_perm_unch hst hu2 (hH _ (by simp [callerBlocks])), hpw, hn0, hnmax, hM0,
         by simp only [Harness.wordsOf, Statement.setwordsNeeded]; omega, hws⟩
-    · rintro t v m3 ⟨hw, hlab3, hob3, ⟨cl, hcg3, hcgB⟩, f12, f16, f20, f24, f32, f40, f48, f56, hst3,
-        hg3, hwr, ⟨-, -, -, -, hfr3⟩⟩
+    · rintro t v m3 ⟨hw, hlab3, hob3, ⟨cl, hcg3, hcgB, hcgP⟩, f12, f16, f20, f24, f32, f40, f48, f56,
+        hst3, hg3, hwr, ⟨-, -, -, -, hfr3⟩, hpis3⟩
       simp only [set_opttemp, seqPost, Post.after]
       have hopt5 : PTree.get sparse.id.options le5 = some (.Vptr Block.options Ptrofs.zero) := by
         rw [eT _ (by simp)]; exact hopts
@@ -423,10 +423,10 @@ theorem sparsenauty_satisfies {n k : Nat} (G : Sparse.Colored n k)
         ?_, Top.range_perm_unch hst3 hu4 (nO _ (by simp [callerBlocks])),
         fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (hg3 _ (hg2 _ hz)),
         Dispatch.Free80.unch hfr3 hu4
-          (nO _ (List.mem_append_left _ List.mem_cons_self))⟩
+          (nO _ (List.mem_append_left _ List.mem_cons_self)), hpis3.unch hu4 (by decide)⟩
       · rw [← hrs.canonlab]; exact hlab3.unch hu4 (nO _ (by simp [callerBlocks]))
       · rw [← hrs.orbits]; exact hob3.unch hu4 (nO _ (by simp [callerBlocks]))
-      · refine ⟨cl, ?_⟩
+      · refine ⟨cl, ?_, hcgP⟩
         rw [← hrs.rows]
         exact sparseRep.canon_unch hcg3 hu4 hcgB
       · rw [← hrs.numorbits]; exact f12.unch hu4 (nO _ (by simp [callerBlocks]))

@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.IO.Block
+import NautyVerified.Proofs.IO.Pis
 import NautyVerified.Program.IOBlocks
 import NautyVerified.Logic.Wp
 import NautyVerified.Proofs.IO.WriteLink
@@ -34,6 +35,8 @@ open NautyVerified.Statement (InState)
 abbrev ibS : ident := sparse.id.nv_inbuf
 /-- The sparse program's `nv_outbuf`. -/
 abbrev obS : ident := sparse.id.nv_outbuf
+/-- The sparse program's `nv_pis`. -/
+abbrev pisS : Common.Values.block := SparseIOBlock.nvPis
 
 /-- The functions of `nv_io.c` in the sparse program meet their contracts. -/
 structure IOFacts : Prop where
@@ -57,7 +60,7 @@ theorem IOFacts.put (_ : IOFacts) (P : List Nat) (x : Int) :
     Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put) (putSpecB obS P x) :=
   IO.sparse_put_satisfies P x
 theorem IOFacts.putInts (_ : IOFacts) (P : List Nat) (b : block) (ofs : ptrofs) (xs : List Int) :
-    Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put_ints) (putIntsSpecB obS P b ofs xs) :=
+    Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_put_ints) (putIntsSpecB obS pisS P b ofs xs) :=
   IO.sparse_put_ints_satisfies P b ofs xs
 theorem IOFacts.flush (_ : IOFacts) (P : List Nat) :
     Satisfies Statement.xi sparseGe (.Internal sparse.fn.nv_flush) (flushSpecB obS P) :=
@@ -124,8 +127,8 @@ theorem wp_putIntsS (io : IOFacts) (t : ident) {al : List expr} {vargs : List va
     {b : block} {ofs : ptrofs} {xs : List Int}
     (he : PTree.get sparse.id.nv_put_ints e = none)
     (ha : Exec.evalExprlist sparseGe e le m al [tint, tptr tint, tlong] = some vargs)
-    (hpre : (putIntsSpecB obS P b ofs xs).pre vargs m)
-    (hQ : ∀ t' v m', (putIntsSpecB obS P b ofs xs).post vargs m t' v m' →
+    (hpre : (putIntsSpecB obS pisS P b ofs xs).pre vargs m)
+    (hQ : ∀ t' v m', (putIntsSpecB obS pisS P b ofs xs).post vargs m t' v m' →
       Q.normal t' e (PTree.set t v le) m') :
     Wp Statement.xi sparseGe f
       (.Scall (some t) (.Evar sparse.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint)) al)
@@ -215,8 +218,11 @@ theorem wp_putIntsOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat}
     (hP : P.length ≤ putMax) (hlen : xs.length < 2 ^ 31) (hb : ∀ c ∈ P, c < 256)
     (hxs : ∀ x ∈ xs, -2 ^ 31 ≤ x ∧ x < 2 ^ 31)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir xs[i]!)) xs.length)
-    (hQ : ∀ t P', P'.length ≤ putMax → Appends obS t P (xs.flatMap IO.lineD) P' →
-      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m) :
+    (hpis : IO.PisOk m pisS) (hne : b ≠ pisS)
+    (hQ : ∀ t P' m', P'.length ≤ putMax → Appends obS t P (xs.flatMap IO.lineD) P' →
+      Unch m m' (· = pisS) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → IO.PisOk m' pisS →
+      Q.normal t e (PTree.set op (.Vint (ir P'.length)) (PTree.set tmp (.Vint (ir P'.length)) le)) m') :
     Wp Statement.xi sparseGe f
       (.Ssequence
         (sk (.Scall (some tmp) (.Evar sparse.id.nv_put_ints (tfun [tint, tptr tint, tlong] tint))
@@ -225,12 +231,12 @@ theorem wp_putIntsOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat}
   apply wp_seq; apply wp_seq; apply wp_skip
   simp only [seqPost, Post.after, E0_append]
   refine wp_putIntsS io tmp (P := P) (b := b) (ofs := ofs) (xs := xs) he ha
-    ⟨rfl, hP, hlen, hb, hxs, harr⟩ ?_
-  rintro t' v m' ⟨rfl, P', hP', rfl, hap⟩
+    ⟨rfl, hP, hlen, hb, hxs, harr, hpis, hne⟩ ?_
+  rintro t' v m' ⟨hu, hv, hp, hpis', P', hP', rfl, hap⟩
   simp only [seqPost, Post.after]
   apply wp_set_eval
   simp only [Exec.evalExpr, temps_gss, append_E0]
-  exact hQ t' P' hP' hap
+  exact hQ t' P' m' hP' hap hu hv hp hpis'
 
 /-- `tmp = nv_put_ints(op, p, c); op = tmp;` with `c = 0`, at any pointer. -/
 theorem wp_putIntsNilOp (io : IOFacts) (tmp op : ident) {p c : expr} {P : List Nat} {vp : val}

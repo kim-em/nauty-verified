@@ -30,6 +30,7 @@ def putSparse : Harness.PutEnv sparseGe where
   bPut := SparseIOBlock.nvPut
   bPutInts := SparseIOBlock.nvPutInts
   bFlush := SparseIOBlock.nvFlush
+  bPis := SparseIOBlock.nvPis
   fPut := sparse.fn.nv_put
   fPutInts := sparse.fn.nv_put_ints
   fFlush := sparse.fn.nv_flush
@@ -55,6 +56,6 @@ kernel_rfl sparse_funct_emitGenerator :
 
 attribute [local instance] NautyEnv.sparse in
 theorem automCb_emit_sparse : AutomCb Statement.xi SparseBlock.emitGenerator :=
-  automCb_emitAt putSparse rfl (op := idOf 66253) (by decide) sparse_funct_emitGenerator
+  automCb_emitAt putSparse rfl rfl (op := idOf 66253) (by decide) sparse_funct_emitGenerator
 
 end NautyVerified.Proofs.Search

@@ -84,7 +84,7 @@ theorem SearchAtG.valid_blocks {n : Nat} {m : mem} {S : SLoc} {gl : D.GLoc} {cl 
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl
+      rfl | rfl | rfl
     · exact hF.getcanon.valid
     · exact hF.digraph.valid
     · exact hF.writeautoms.valid
@@ -145,6 +145,7 @@ theorem SearchAtG.valid_blocks {n : Nat} {m : mem} {S : SLoc} {gl : D.GLoc} {cl 
     · obtain ⟨_, hv⟩ := hF.mininv; exact hv.valid
     · obtain ⟨_, hv⟩ := hF.maxinv; exact hv.valid
     · obtain ⟨_, hv⟩ := hF.invarg; exact hv.valid
+    · exact hF.pis.valid
   · exact D.globs_valid h.work.disp z hz
 
 /-- Every block of `S.blocksG`, given `bUA` and `tcnode0`. -/

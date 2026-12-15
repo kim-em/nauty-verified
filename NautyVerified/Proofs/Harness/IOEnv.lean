@@ -1,4 +1,5 @@
 import NautyVerified.Proofs.IO.BlockOut
+import NautyVerified.Proofs.IO.Pis
 import NautyVerified.Proofs.IO.WriteLink
 import NautyVerified.Proofs.IO.ReadLink
 import NautyVerified.Proofs.Syntax
@@ -53,6 +54,8 @@ structure PutEnv (ge : genv) where
   bPut : block
   bPutInts : block
   bFlush : block
+  /-- `nv_pis`'s block, `nv_put_ints`'s scratch. -/
+  bPis : block
   fPut : function
   fPutInts : function
   fFlush : function
@@ -67,7 +70,7 @@ structure PutEnv (ge : genv) where
     .Tfunction [tint, tptr tint, tlong] tint cc_default
   ty_flush : type_of_fundef (.Internal fFlush) = .Tfunction [tint] .Tvoid cc_default
   sat_put : ∀ P x, Satisfies Statement.xi ge (.Internal fPut) (putSpecB ob P x)
-  sat_putInts : ∀ P b ofs xs, Satisfies Statement.xi ge (.Internal fPutInts) (putIntsSpecB ob P b ofs xs)
+  sat_putInts : ∀ P b ofs xs, Satisfies Statement.xi ge (.Internal fPutInts) (putIntsSpecB ob bPis P b ofs xs)
   sat_flush : ∀ P, Satisfies Statement.xi ge (.Internal fFlush) (flushSpecB ob P)
 
 /-- `nv_io.c`'s functions in `ge`: the output functions and `nv_read`,
@@ -98,6 +101,7 @@ def putDense : PutEnv ge where
   bPut := IOBlock.nvPut
   bPutInts := IOBlock.nvPutInts
   bFlush := IOBlock.nvFlush
+  bPis := IOBlock.nvPis
   fPut := dense.fn.nv_put
   fPutInts := dense.fn.nv_put_ints
   fFlush := dense.fn.nv_flush
@@ -163,17 +167,20 @@ theorem wp_putIntsG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
     (hP : P.length ≤ putMax) (hxs : xs.length < 2 ^ 31) (hb : ∀ c ∈ P, c < 256)
     (hr : ∀ x ∈ xs, -2 ^ 31 ≤ x ∧ x < 2 ^ 31)
     (harr : ArrayAt m .Mint32 b (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir xs[i]!)) xs.length)
-    (hQ : ∀ t P', P'.length ≤ putMax → Appends io.ob t P (xs.flatMap IO.lineD) P' →
-      Q.normal t e (PTree.set tmp (.Vint (ir P'.length)) le) m) :
+    (hpis : IO.PisOk m io.bPis) (hne : b ≠ io.bPis)
+    (hQ : ∀ t P' m', P'.length ≤ putMax → Appends io.ob t P (xs.flatMap IO.lineD) P' →
+      Unch m m' (· = io.bPis) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → IO.PisOk m' io.bPis →
+      Q.normal t e (PTree.set tmp (.Vint (ir P'.length)) le) m') :
     Wp Statement.xi ge f (.Scall (some tmp)
       (.Evar io.idPutInts (tfun [tint, tptr tint, tlong] tint)) [a1, a2, a3]) Q e le m := by
   refine wp_call (vf := .Vptr io.bPutInts Ptrofs.zero) (targs := [tint, tptr tint, tlong])
-    (tres := tint) (cc := cc_default) _ (putIntsSpecB io.ob P b ofs xs) (io.sat_putInts P b ofs xs) rfl
+    (tres := tint) (cc := cc_default) _ (putIntsSpecB io.ob io.bPis P b ofs xs) (io.sat_putInts P b ofs xs) rfl
     (by simp only [Exec.evalExpr, Exec.lvalOfVar, he, io.find_putInts, Exec.derefLoc,
       Cfrontend.Ctypes.access_mode])
-    ha (by simp [Genv.find_funct, io.funct_putInts]) io.ty_putInts ⟨rfl, hP, hxs, hb, hr, harr⟩ ?_
-  rintro t v m' ⟨rfl, P', hP', rfl, hap⟩
-  exact hQ t P' hP' hap
+    ha (by simp [Genv.find_funct, io.funct_putInts]) io.ty_putInts ⟨rfl, hP, hxs, hb, hr, harr, hpis, hne⟩ ?_
+  rintro t v m' ⟨hu, hv, hp, hpis', P', hP', rfl, hap⟩
+  exact hQ t P' m' hP' hap hu hv hp hpis'
 
 /-- `nv_flush(a)` with `P` pending. -/
 theorem wp_flushG {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem} {a : expr}

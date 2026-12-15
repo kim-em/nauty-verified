@@ -60,6 +60,8 @@ def invapplics : Common.Values.block := PArith.BinPos.Pos.of_nat 20
 def invsuccesses : Common.Values.block := PArith.BinPos.Pos.of_nat 198
 def invarsuclevel : Common.Values.block := PArith.BinPos.Pos.of_nat 111
 def killRequest : Common.Values.block := PArith.BinPos.Pos.of_nat 34
+/-- c/opt/nv_io.c's static `nv_pis[NV_CAP]`, `nv_put_ints`'s scratch. -/
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 280
 def firstpathnodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 12
 def othernodeFn : Common.Values.block := PArith.BinPos.Pos.of_nat 237
 def firstterminalFn : Common.Values.block := PArith.BinPos.Pos.of_nat 271

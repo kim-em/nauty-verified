@@ -129,46 +129,56 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
     (hn : PTree.get sparse.id.n le = some (.Vint (ir n)))
     {t₀ : trace} {bs P : List Nat} (hop : PTree.get sparse.id.op le = some (.Vint (ir P.length)))
     (hO : OutAt obS t₀ bs P)
-    (hQ : ∀ t le' P', OutAt obS (t₀ ++ t) (bs ++ rowsBytes R n) P' →
+    (hpis : IO.PisOk m pisS) (hnc : bc ≠ pisS) (hnv : bv ≠ pisS) (hnd : bd ≠ pisS)
+    (hne : 0 < R.neighbors.size → be ≠ pisS)
+    (hQ : ∀ t le' P' m', OutAt obS (t₀ ++ t) (bs ++ rowsBytes R n) P' →
       PTree.get sparse.id.op le' = some (.Vint (ir P'.length)) →
       (∀ x, x ≠ sparse.id.i → x ≠ sparse.id.op → x ≠ idOf 732 → x ≠ idOf 733 →
-        PTree.get x le' = PTree.get x le) → Q.normal t e le' m) :
+        PTree.get x le' = PTree.get x le) →
+      Unch m m' (· = pisS) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
+      (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → IO.PisOk m' pisS →
+      Q.normal t e le' m') :
     Wp Statement.xi sparseGe f (forT sparse.id.i (tv sparse.id.n) rowBody) Q e le m := by
-  obtain ⟨vv, dv, ev, hva, hda, hea, hR⟩ := hC.rows
+  obtain ⟨_, _, _, -, -, -, hR⟩ := hC.rows
   have hbase : base R n = R.offsets[n]! := by unfold base; rw [ite_eq_right (by omega)]
   have hsz := hR.base_le
   have hoff : ∀ i ≤ n, R.offsets[i]! ≤ R.neighbors.size := fun i hi =>
     Nat.le_trans (offs_mono hR hi (Nat.le_refl n)) (hbase ▸ hsz)
-  have hD : ∀ le', Exec.evalExpr sparseGe e le' m cgD = some (.Vptr bd dofs) :=
-    fun le' => eval_memF hcg (Sparse.lval_d bc _) rfl hC.d
-  have hV : ∀ le', Exec.evalExpr sparseGe e le' m cgV = some (.Vptr bv vo) :=
-    fun le' => eval_memF hcg (Sparse.lval_v bc _) rfl hC.v
-  have hE : ∀ le', Exec.evalExpr sparseGe e le' m cgE = some (cePtr R.neighbors.size be eo) :=
-    fun le' => eval_memF hcg (Sparse.lval_e bc _) rfl hC.e
   let Inv := fun (k : Nat) (t : trace) (le' : temp_env) (m' : mem) =>
-    k ≤ n ∧ PTree.get sparse.id.i le' = some (.Vint (ir k)) ∧ m = m' ∧
+    k ≤ n ∧ PTree.get sparse.id.i le' = some (.Vint (ir k)) ∧ Unch m m' (· = pisS) ∧
+    (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) ∧
+    (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) ∧ IO.PisOk m' pisS ∧
     ∃ Pk : List Nat, PTree.get sparse.id.op le' = some (.Vint (ir Pk.length)) ∧
       OutAt obS (t₀ ++ t) (bs ++ rowsBytes R k) Pk ∧
       ∀ x, x ≠ sparse.id.i → x ≠ sparse.id.op → x ≠ idOf 732 → x ≠ idOf 733 →
         PTree.get x le' = PTree.get x le
   refine wp_forT (Inv := Inv) sparse.id.i (tv sparse.id.n) rowBody n hN ?_ ?_ ?_ ?_
-  · rintro k t le' m' ⟨hk, hi, -, Pk, -, -, ho⟩
+  · rintro k t le' m' ⟨hk, hi, -, -, -, -, Pk, -, -, ho⟩
     refine ⟨hk, hi, ?_, rfl⟩
     show PTree.get _ _ = _
     rw [ho _ (by decide) (by decide) (by decide) (by decide)]; exact hn
-  · refine ⟨Nat.zero_le _, temps_gss _ _ _, rfl, P, by rw [temps_gso _ _ (by decide)]; exact hop, ?_,
+  · refine ⟨Nat.zero_le _, temps_gss _ _ _, Unch.refl _ _, fun _ => Iff.rfl,
+      fun _ _ _ _ => Iff.rfl, hpis, P, by rw [temps_gso _ _ (by decide)]; exact hop, ?_,
       fun x h1 _ _ _ => temps_gso _ _ h1⟩
     simpa [rowsBytes] using hO
-  · rintro k t le' m' hk ⟨-, hi, rfl, Pk, hopk, hOk, ho⟩
+  · rintro k t le' mk hk ⟨-, hi, hu, hvk, hpk, hpisk, Pk, hopk, hOk, ho⟩
+    have hCk := hC.unch hu hnc hnv hnd hne
+    obtain ⟨vv, dv, ev, hva, hda, hea, hR⟩ := hCk.rows
+    have hD : ∀ le', Exec.evalExpr sparseGe e le' mk cgD = some (.Vptr bd dofs) :=
+      fun le' => eval_memF hcg (Sparse.lval_d bc _) rfl hCk.d
+    have hV : ∀ le', Exec.evalExpr sparseGe e le' mk cgV = some (.Vptr bv vo) :=
+      fun le' => eval_memF hcg (Sparse.lval_v bc _) rfl hCk.v
+    have hE : ∀ le', Exec.evalExpr sparseGe e le' mk cgE = some (cePtr R.neighbors.size be eo) :=
+      fun le' => eval_memF hcg (Sparse.lval_e bc _) rfl hCk.e
     have hdk := hR.deg k hk
     have hmk := hR.mono k hk
     have hk1 := hoff (k + 1) (by omega)
     have hdeg : R.degree k = R.offsets[k + 1]! - R.offsets[k]! := rfl
     have hdI : ∀ le'', PTree.get sparse.id.i le'' = some (.Vint (ir k)) →
-        Exec.evalExpr sparseGe e le'' m degI = some (.Vint (ir (R.degree k : Int))) := fun le'' hi'' => by
+        Exec.evalExpr sparseGe e le'' mk degI = some (.Vint (ir (R.degree k : Int))) := fun le'' hi'' => by
       rw [eval_idx hda hN (hD le'') rfl rfl rfl (tv sparse.id.i) k hk hi'' rfl, hR.d k hk]
     have hvI : ∀ le'', PTree.get sparse.id.i le'' = some (.Vint (ir k)) →
-        Exec.evalExpr sparseGe e le'' m (.Ederef (.Ebinop .Oadd cgV (tv sparse.id.i) (tptr tulong)) tulong) =
+        Exec.evalExpr sparseGe e le'' mk (.Ederef (.Ebinop .Oadd cgV (tv sparse.id.i) (tptr tulong)) tulong) =
           some (.Vlong (lr (R.offsets[k]! : Int))) := fun le'' hi'' => by
       rw [eval_idx hva hN (hV le'') rfl rfl rfl (tv sparse.id.i) k hk hi'' rfl, hR.v k hk]
     apply wp_seq
@@ -182,17 +192,20 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
     have hi1 : PTree.get sparse.id.i (PTree.set sparse.id.op (.Vint (ir P1.length))
         (PTree.set (idOf 732) (.Vint (ir P1.length)) le')) = some (.Vint (ir k)) := by
       rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi
-    have hfin : ∀ (t2 : trace) (P2 : List Nat), P2.length ≤ putMax →
+    have hfin : ∀ (t2 : trace) (P2 : List Nat) (m2 : mem), P2.length ≤ putMax →
         Appends obS t2 P1 ((rowNbrs R k).flatMap lineD) P2 →
+        Unch mk m2 (· = pisS) → (∀ z, Mem.valid_block mk z ↔ Mem.valid_block m2 z) →
+        (∀ z o k p, Mem.perm mk z o k p ↔ Mem.perm m2 z o k p) → IO.PisOk m2 pisS →
         PTree.get sparse.id.i (PTree.set sparse.id.op (.Vint (ir P2.length))
           (PTree.set (idOf 733) (.Vint (ir P2.length)) (PTree.set sparse.id.op (.Vint (ir P1.length))
             (PTree.set (idOf 732) (.Vint (ir P1.length)) le')))) = some (.Vint (ir k)) ∧
         Inv (k + 1) (t ++ (t1 ++ t2)) (PTree.set sparse.id.i (.Vint (ir (k + 1 : Nat)))
           (PTree.set sparse.id.op (.Vint (ir P2.length))
           (PTree.set (idOf 733) (.Vint (ir P2.length)) (PTree.set sparse.id.op (.Vint (ir P1.length))
-            (PTree.set (idOf 732) (.Vint (ir P1.length)) le'))))) m := by
-      intro t2 P2 hP2 hap
-      refine ⟨?_, by omega, temps_gss _ _ _, rfl, P2, ?_, ?_, ?_⟩
+            (PTree.set (idOf 732) (.Vint (ir P1.length)) le'))))) m2 := by
+      intro t2 P2 m2 hP2 hap hu2 hv2 hp2 hpis2
+      refine ⟨?_, by omega, temps_gss _ _ _, hu.trans hu2, fun z => (hvk z).trans (hv2 z),
+        fun z o k p => (hpk z o k p).trans (hp2 z o k p), hpis2, P2, ?_, ?_, ?_⟩
       · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hi1
       · rw [temps_gso _ _ (by decide), temps_gss]
       · have h := hO1.step hap hP2 (IO.flatMap_lineD_lt _)
@@ -206,15 +219,16 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
     by_cases hd0 : R.degree k = 0
     · -- no neighbours: any pointer
       obtain ⟨vp, hvp, hcast⟩ : ∃ vp, Exec.evalExpr sparseGe e (PTree.set sparse.id.op (.Vint (ir P1.length))
-          (PTree.set (idOf 732) (.Vint (ir P1.length)) le')) m rowP = some vp ∧
-          Cfrontend.Cop.sem_cast vp (tptr tint) (tptr tint) m = some vp := by
+          (PTree.set (idOf 732) (.Vint (ir P1.length)) le')) mk rowP = some vp ∧
+          Cfrontend.Cop.sem_cast vp (tptr tint) (tptr tint) mk = some vp := by
         rw [eval_binop (hE _) (hvI _ hi1)]
         unfold cePtr
         split
         · exact ⟨_, rfl, rfl⟩
         · exact ⟨_, rfl, rfl⟩
       refine wp_putIntsNilOp io (idOf 733) sparse.id.op (P := P1) (vp := vp) hwi ?_ hO1.2.1 hO1.2.2
-        fun t2 P2 hP2 hap => hfin t2 P2 hP2 ?_
+        fun t2 P2 hP2 hap => hfin t2 P2 mk hP2 ?_ (Unch.refl _ _) (fun _ => Iff.rfl)
+          (fun _ _ _ _ => Iff.rfl) hpisk
       · simp only [Exec.evalExprlist]
         rw [hvp, hdI _ hi1, hd0]
         simp only [Exec.evalExpr, temps_gss, typeof, hcast]
@@ -229,7 +243,7 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
       have hfit := hea.fits
       have hb0 := hea.base_nonneg
       have hptr : Exec.evalExpr sparseGe e (PTree.set sparse.id.op (.Vint (ir P1.length))
-          (PTree.set (idOf 732) (.Vint (ir P1.length)) le')) m rowP =
+          (PTree.set (idOf 732) (.Vint (ir P1.length)) le')) mk rowP =
           some (.Vptr be (Ptrofs.add eo (Ptrofs.mul (Ptrofs.repr (zOfInt 4))
             (Ptrofs.of_int64 (lr (R.offsets[k]! : Int)))))) := by
         rw [eval_binop (hE _) (hvI _ hi1), Sparse.cePtr_pos hpos]
@@ -244,7 +258,7 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
       rw [← haddr] at hwin
       refine wp_putIntsOp io (idOf 733) sparse.id.op (P := P1) (xs := rowNbrs R k) (b := be)
         (ofs := Ptrofs.add eo (Ptrofs.mul (Ptrofs.repr (zOfInt 4)) (Ptrofs.of_int64 (lr (R.offsets[k]! : Int))))) hwi ?_ hO1.2.1
-        (by rw [hlen]; omega) hO1.2.2 ?_ ?_ hfin
+        (by rw [hlen]; omega) hO1.2.2 ?_ ?_ hpisk (hne hpos) hfin
       · simp only [Exec.evalExprlist]
         rw [hptr, hdI _ hi1, hlen]
         simp only [Exec.evalExpr, temps_gss, typeof, cop]
@@ -257,7 +271,7 @@ theorem wp_rowsOut (io : IOFacts) {f : function} {Q : Post} {e : env} {le : temp
         refine hwin.congr fun j hj => ?_
         rw [hR.e _ (by omega)]
         simp [rowNbrs, List.getElem!_eq_getElem?_getD, hj]
-  · rintro t le' m' ⟨-, -, rfl, Pk, hopk, hOk, ho⟩
-    exact hQ t le' Pk hOk hopk ho
+  · rintro t le' m' ⟨-, -, hu, hv, hp, hpis', Pk, hopk, hOk, ho⟩
+    exact hQ t le' Pk m' hOk hopk ho hu hv hp hpis'
 
 end NautyVerified.Proofs.SparseHarness

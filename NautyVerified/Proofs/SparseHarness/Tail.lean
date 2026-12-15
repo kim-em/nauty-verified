@@ -29,7 +29,7 @@ open NautyVerified.Proofs.Search (Writes FieldAt Emits gensWords putSparse)
 open NautyVerified.Proofs.Harness (OutAt wp_putopG wp_putintsG StatsLay range_map_get)
 open NautyVerified.Proofs.IO (Appends lineD)
 open NautyVerified.Proofs.Sparse (sgTy)
-open NautyVerified.Proofs.Dispatch (Arrs sparseCanonRep)
+open NautyVerified.Proofs.Dispatch (Arrs sparseCanonRep sparseRep)
 open Hex.GraphIso
 
 attribute [local instance] NautyEnv.sparse
@@ -122,10 +122,22 @@ theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : functi
       FieldAt m .Mint32 bst 40 (.Vint (ir r.maxlevel)) ∧
       FieldAt m .Mint64 bst 48 (.Vlong (lr r.tctotal)) ∧
       FieldAt m .Mint64 bst 56 (.Vlong (lr r.canupdates)))
-    (hfl : ∃ m', Mem.free_list m (blocks_of_env sparseGe e) = some m')
+    (hfl : ∀ m', (∀ z o k p, Mem.perm m z o k p → Mem.perm m' z o k p) →
+      ∃ m'', Mem.free_list m' (blocks_of_env sparseGe e) = some m'')
+    (hpis : IO.PisOk m pisS) (hne : ∀ z ∈ [bl, bo, bst], z ≠ pisS)
+    (hcne : ∀ z ∈ sparseRep.canonBlocks cl bc, z ≠ pisS)
     (hQ : ∀ t m', Writes t (outWordsS G) → Q.ret t (.Vint (ir 0)) m') :
     Wp Statement.xi sparseGe f tailS Q e le m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfields
+  simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hne
+  obtain ⟨nl, no, ns⟩ := hne
+  have hcb : sparseRep.canonBlocks cl bc = bc :: cl.bv :: cl.bd :: cl.es := rfl
+  rw [hcb] at hcne
+  have nc : bc ≠ pisS := hcne _ (by simp)
+  have nv : cl.bv ≠ pisS := hcne _ (by simp)
+  have nd : cl.bd ≠ pisS := hcne _ (by simp)
+  have ne : 0 < (Nauty.Sparse.runColored G).canong.toRows.neighbors.size → cl.be ≠ pisS :=
+    fun h => hcne _ (by rw [hC.2.2.1]; simp [Dispatch.esOf_mem _ h])
   have hs1 := Nauty.Sparse.canonlab_size G
   have hs2 : ∀ i < n, (Nauty.Sparse.runColored G).canonlab[i]! < 2147483648 := fun i hi => by
     have := Hex.GraphIso.Nauty.cellsReach_lt (Nauty.Sparse.canonlab_cellsReach G) i hi; omega
@@ -152,7 +164,7 @@ theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : functi
   refine wp_putintsG putSparse (idOf 728) sparse.id.op sparse.id.lab sparse.id.n hwi (temps_gss _ _ _)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hl)
     (by rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), hle0 _ (by decide)]; exact hn)
-    hN hs2 hlab w1 fun t2 P2 w2 => ?_
+    hN hs2 hlab w1 hpis nl fun t2 P2 m2 w2 hu2 _ hp2 hpis2 => ?_
   simp only [seqPost, Post.after]
   apply wp_seq
   refine wp_putopG putSparse (idOf 729) sparse.id.op hw (eval_putC 3 (by decide) (temps_gss _ _ _))
@@ -162,7 +174,8 @@ theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : functi
   refine wp_putintsG putSparse (idOf 730) sparse.id.op sparse.id.orbits sparse.id.n hwi (temps_gss _ _ _)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact ho)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
-    hN hs4 horb w3 fun t4 P4 w4 => ?_
+    hN hs4 (horb.unch hu2 no) w3 hpis2 no fun t4 P4 m4 w4 hu4 _ hp4 hpis4 => ?_
+  have hu : Unch m m4 (· = pisS) := hu2.trans hu4
   simp only [seqPost, Post.after]
   apply wp_seq
   refine wp_putopG putSparse (idOf 731) sparse.id.op hw (eval_putC 4 (by decide) (temps_gss _ _ _))
@@ -170,12 +183,16 @@ theorem wp_tailS {n k : Nat} (G : Sparse.Colored n k) (io : IOFacts) {f : functi
   simp only [seqPost, Post.after]
   apply wp_seq
   rw [rowOut_eq]
-  refine wp_rowsOut io hn0 hN hcg hw hwi hC.1
+  refine wp_rowsOut io hn0 hN hcg hw hwi (hC.1.unch hu nc nv nd ne)
     (by simp (config := {decide := true}) only [temps_gso]; rw [hle0 _ (by decide)]; exact hn)
-    (temps_gss _ _ _) w5 fun t6 le6 P6 w6 hop6 _ => ?_
+    (temps_gss _ _ _) w5 hpis4 nc nv nd ne fun t6 le6 P6 m6 w6 hop6 _ hu6 _ hp6 _ => ?_
   simp only [seqPost, Post.after]
-  obtain ⟨m', hfm⟩ := hfl
-  refine wp_statsS putSparse statsLay_sparse hret hst hw hwf h1 h2 h3 h4 h5 h6 h7 h8 ⟨m', hfm⟩ hop6 w6
+  have hu' : Unch m m6 (· = pisS) := hu.trans hu6
+  have hp : ∀ z o k p, Mem.perm m z o k p → Mem.perm m6 z o k p := fun z o k p h =>
+    (hp6 z o k p).1 ((hp4 z o k p).1 ((hp2 z o k p).1 h))
+  refine wp_statsS putSparse statsLay_sparse hret hst hw hwf (h1.unch hu' ns) (h2.unch hu' ns)
+    (h3.unch hu' ns) (h4.unch hu' ns) (h5.unch hu' ns) (h6.unch hu' ns) (h7.unch hu' ns)
+    (h8.unch hu' ns) (hfl m6 hp) hop6 w6
     fun t7 m7 w7 => ?_
   refine hQ _ m7 ?_
   rw [range_map_get hs1, range_map_get hs3] at w7
@@ -242,8 +259,17 @@ theorem wp_callS {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat)) 
       hsg, hcg, hst', hEo, Sparsenauty.find_options]
     rfl
   · rfl
-  rintro t v m' ⟨hem, hlab, horb, ⟨cl, hC⟩, h1, h2, h3, h4, h5, h6, h7, h8, hfst, -, hfg⟩
+  obtain ⟨-, ⟨m₀, hm0, -, -, hfr⟩, -⟩ := hpre
+  have hv0 : Mem.valid_block m₀ pisS := (Top.nautyInit_sparse hm0).pis.valid
+  have hne : ∀ z ∈ [bl, bo, bst], z ≠ pisS := by
+    intro z hz e
+    refine (hfr z ?_).1 (e ▸ hv0)
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz
+    rcases hz with h | h | h <;> simp [h, Sparsenauty.callerBlocks]
+  rintro t v m' ⟨hem, hlab, horb, ⟨cl, hC, hcP⟩, h1, h2, h3, h4, h5, h6, h7, h8, hfst, -, hfg, hpis⟩
   exact wp_tailS G io hret hn0 hN hst hcg hw hwi hwf hn hl ho hlab horb hC ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
-    (hfree m' hfg hC.2.2.2 hfst) fun t' m'' hw' => hQ _ m'' (hem.append hw'.emits)
+    (fun m2 hp => hfree m2 (fun o ho => hp _ _ _ _ (hfg o ho)) (fun o ho => hp _ _ _ _ (hC.2.2.2 o ho))
+      (fun o ho => hp _ _ _ _ (hfst o ho))) hpis hne hcP
+    fun t' m'' hw' => hQ _ m'' (hem.append hw'.emits)
 
 end NautyVerified.Proofs.SparseHarness

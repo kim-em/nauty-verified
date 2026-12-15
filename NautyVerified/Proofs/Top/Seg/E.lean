@@ -308,7 +308,8 @@ theorem segE (I : TopIn ge O n) : SegE xi I := by
     rw [show Cfrontend.Ctypes.sizeof ge.genv_cenv tint =
       ZArith.BinInt.Z.add (zOfInt 0) (Common.Memdata.size_chunk .Mint32) from rfl, hfree]
   dsimp only [TopIn.spec, nautySpecG]
-  refine ⟨?_, ?_, ?_, ⟨cl, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hvP7 : Mem.valid_block m7 E.pis := g07 _ (hC.init.envValid _ (by simp [NautyEnv.blocks]))
+  refine ⟨?_, ?_, ?_, ⟨cl, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [show t ++ E0 = t from List.append_nil t]; exact hd.emits
   · exact (hs.arrays.lab.unch hu (kL I.a.bl (by simp)).1).unch hu15 (kL I.a.bl (by simp)).2
   · exact (hs.arrays.orbits.unch hu (kL I.a.bo (by simp)).1).unch hu15 (kL I.a.bo (by simp)).2
@@ -318,6 +319,10 @@ theorem segE (I : TopIn ge O n) : SegE xi I := by
     rcases hcan z hz with rfl | hnv
     · tgn
     · exact fun h => hnv (h ▸ hvO7)
+  · intro z hz
+    rcases hcan z hz with rfl | hnv
+    · tgn
+    · exact fun h => hnv (h ▸ hvP7)
   · exact (hs.stats.numorbits.unch hu hkB.1).unch hu15 hkB.2
   · exact (hs.stats.numgenerators.unch hu hkB.1).unch hu15 hkB.2
   · exact (hs.stats.errstatus.unch hu hkB.1).unch hu15 hkB.2
@@ -337,6 +342,8 @@ theorem segE (I : TopIn ge O n) : SegE xi I := by
         hb.options.digraph.writable)))
   · exact I.D.graph_unch (I.D.graph_unch hs.arrays.graph hu fun z hz => (kG z hz).1) hu15
       fun z hz => (kG z hz).2
+  · exact (hs.fixed.pis.unch hu (nF0 _ hvP7 (by simp only [freeGlobalsG]; tgn) (by tgn) (by tgn)
+      (by tgn) (by tgn) (by tgn))).unch hu15 (by tgn)
 
 end Generic
 

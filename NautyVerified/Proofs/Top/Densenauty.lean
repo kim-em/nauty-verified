@@ -447,7 +447,7 @@ theorem densenauty_satisfies {xi : ExternalCalls} {n k : Nat} (G : Colored n k)
         · exact .inr (.inl h)
         · exact absurd h (Nat.lt_irrefl 0)
         · exact .inr (.inr (.inr fun h => hv (hgrow _ h)))
-    · rintro t v m3 ⟨⟨hw, hlab3, hob3, hcg3, f12, f16, f20, f24, f32, f40, f48, f56, hst3, hg3⟩, hwr⟩
+    · rintro t v m3 ⟨⟨hw, hlab3, hob3, hcg3, f12, f16, f20, f24, f32, f40, f48, f56, hst3, hg3, hpis3⟩, hwr⟩
       simp only [set_opttemp, seqPost, Post.after]
       have hdg : PTree.get dense.id.digraph le2 = some (.Vint (ir 0)) := by
         rw [ho2 _ (by decide) (by decide), ho1 _ (by decide) (by decide)]
@@ -471,7 +471,8 @@ theorem densenauty_satisfies {xi : ExternalCalls} {n k : Nat} (G : Colored n k)
         f16.unch hu4 (nO _ (by simp)), f20.unch hu4 (nO _ (by simp)), f24.unch hu4 (nO _ (by simp)),
         f32.unch hu4 (nO _ (by simp)), f40.unch hu4 (nO _ (by simp)), f48.unch hu4 (nO _ (by simp)),
         f56.unch hu4 (nO _ (by simp)), range_perm_unch hst3 hu4 (nO _ (by simp)),
-        fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (hg3 _ (hg2 _ hz))⟩
+        fun z hz => Mem.store_valid_block_1 _ _ _ _ _ _ hst4 _ (hg3 _ (hg2 _ hz)),
+        hpis3.unch hu4 (by decide)⟩
       obtain ⟨cw, hcw, hrep⟩ := hcg3
       exact ⟨cw, hcw.unch hu4 (nO _ (by simp)), hrep⟩
 

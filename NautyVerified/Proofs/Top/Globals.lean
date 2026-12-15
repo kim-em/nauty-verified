@@ -59,6 +59,9 @@ kernel_rfl info_ptrs0 :
 kernel_rfl info_dispatch :
   info Search.Block.dispatch = some ([.Init_space (zOfInt 88)], false, false)
 
+kernel_rfl info_pis :
+  info Search.Block.nvPis = some ([.Init_space (zOfInt 32768)], false, false)
+
 kernel_rfl info_kill :
   (info Search.Block.killRequest).map (fun x => (init_data_list_size x.1, x.2)) =
     some (zOfInt 4, false, true)
@@ -147,6 +150,8 @@ structure NautyInitG (m : mem) : Prop where
   nautyFirsttc : ∀ c b, DynAt m E.nautyFirsttc E.nautyFirsttcSz c 0 b
   nautyFirstlab : ∀ c b, DynAt m E.nautyFirstlab E.nautyFirstlabSz c 0 b
   tables : Dispatch.ETables m
+  /-- `nv_pis` (`static unsigned char nv_pis[NV_CAP]`): zero bytes, writable. -/
+  pis : IO.PisOk m E.pis
 
 section Prog
 
@@ -332,7 +337,7 @@ theorem nautyInit_of {m : mem} (hm : Genv.init_mem p = some m) : NautyInitG m :=
     dyn E.var_nautyFirsttc E.var_nautyFirsttcSz (by env_ne) Init.info_nautyFirsttcSz
       Init.info_nautyFirsttc,
     dyn E.var_nautyFirstlab E.var_nautyFirstlabSz (by env_ne) Init.info_nautyFirstlabSz
-      Init.info_nautyFirstlab, ⟨?_, ?_, ?_⟩⟩
+      Init.info_nautyFirstlab, ⟨?_, ?_, ?_⟩, ?_⟩
   · refine space32G hge hm ?_
     simp only [ints0G, List.mem_cons, List.mem_nil_iff, or_false] at hb
     rcases hb with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|
@@ -404,6 +409,21 @@ theorem nautyInit_of {m : mem} (hm : Genv.init_mem p = some m) : NautyInitG m :=
     have := table32G hge hm ((infoG_eq E.var_leftbit).trans Init.info_leftbit) i
       (by simpa [Init.leftbitWords] using hi)
     simpa [Init.leftbitWords] using this
+  · have hi := (infoG_eq E.var_pis).trans info_pis
+    obtain ⟨v, hv, hin, -, hvol⟩ := var_of_mapG hi
+    have h := (var_initG hge hm hv hvol).2
+    rw [hin] at h
+    refine IO.PisOk.of_load8 (fun j hj => ⟨_, h.1 .Mint8unsigned (zOfInt j) ?_ ?_ ⟨zOfInt j, ?_⟩⟩)
+      (globWritableG hge hm hi)
+    · show intOfZ _ ≤ intOfZ _
+      simp only [intOfZ_zOfInt, intOfZ_Z0]; omega
+    · show intOfZ (ZArith.BinInt.Z.add _ _) ≤ intOfZ (ZArith.BinInt.Z.add _ _)
+      have e1 : intOfZ (size_chunk .Mint8unsigned) = 1 := rfl
+      simp only [intOfZ_add, intOfZ_zOfInt, intOfZ_Z0, e1]; omega
+    · apply intOfZ_injective
+      simp only [intOfZ_zOfInt, ZArith.BinInt.Z.mul, intOfZ_mul]
+      have e1 : intOfZ (align_chunk .Mint8unsigned) = 1 := rfl
+      rw [e1, Int.one_mul]
 
 end Prog
 

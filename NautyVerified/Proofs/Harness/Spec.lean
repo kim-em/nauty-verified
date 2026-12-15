@@ -136,6 +136,7 @@ def densenautySpec {n k : Nat} (G : Colored n k) (gens : List (Array Nat)) (bg b
     FieldAt m' .Mint64 bst 48 (.Vlong (lr r.result.tctotal)) ∧
     FieldAt m' .Mint64 bst 56 (.Vlong (lr r.result.canupdates)) ∧
     Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable ∧
-    (∀ z, Mem.valid_block m z → Mem.valid_block m' z)
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧
+    IO.PisOk m' Search.Block.nvPis
 
 end NautyVerified.Proofs.Harness

@@ -108,11 +108,11 @@ theorem Fixed.unch {n : Nat} {m m' : mem} {S : SLoc} {W : block → Prop} (h : F
       Block.m, Block.n, Block.getcanon, Block.digraph, Block.writeautoms, Block.domarkers,
       Block.doschreier, Block.tcLevel, Block.invarproc, Block.usernodeproc, Block.userlevelproc,
       Block.usercanonproc, Block.userautomproc, Block.dispatch, Block.killRequest, Block.allocM,
-      Block.mininvarlevel, Block.maxinvarlevel, Block.invararg],
+      Block.mininvarlevel, Block.maxinvarlevel, Block.invararg, Block.nvPis],
       ¬ W z) : Fixed n m' S := by
   simp only [List.forall_mem_cons] at hW
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-    h20, h21, h22, h23, h24, h25, -⟩ := hW
+    h20, h21, h22, h23, h24, h25, h26, -⟩ := hW
   obtain ⟨v1, f1⟩ := h.mininv
   obtain ⟨v2, f2⟩ := h.maxinv
   obtain ⟨v3, f3⟩ := h.invarg
@@ -125,7 +125,7 @@ theorem Fixed.unch {n : Nat} {m m' : mem} {S : SLoc} {W : block → Prop} (h : F
     h.dTestcanlab.unch hu h20, h.dUpdatecan.unch hu h20, h.dRefine.unch hu h20,
     h.dRefine1.unch hu h20, h.dCheapautom.unch hu h20, h.dTargetcell.unch hu h20,
     hu.access _ _ _ _ h21 h.kill, h.allocM.unch hu h22, ⟨v1, f1.unch hu h23⟩, ⟨v2, f2.unch hu h24⟩,
-    ⟨v3, f3.unch hu h25⟩, h.dFreedyn.unch hu h20, h.dCleanup.unch hu h20⟩
+    ⟨v3, f3.unch hu h25⟩, h.dFreedyn.unch hu h20, h.dCleanup.unch hu h20, h.pis.unch hu h26⟩
 
 theorem Tables.unch {m m' : mem} {W : block → Prop} (h : Tables m) (hu : Unch m m' W)
     (hW : ∀ z ∈ [Program.Block.nautyBit, Block.naugraphBit, Block.nautilBit,
@@ -260,13 +260,13 @@ abbrev fixedBlocks : List block :=
   [E.g, E.canong, E.orbits, E.stats, E.workspace, E.worktop, E.m, E.n, E.getcanon, E.digraph,
    E.writeautoms, E.domarkers, E.doschreier, E.tcLevel, E.invarproc, E.usernodeproc,
    E.userlevelproc, E.usercanonproc, E.userautomproc, E.dispatch, E.killRequest, E.allocM,
-   E.mininvarlevel, E.maxinvarlevel, E.invararg]
+   E.mininvarlevel, E.maxinvarlevel, E.invararg, E.pis]
 
 theorem FixedG.unch {D : DispatchRep ge O} {n : Nat} {m m' : mem} {S : SLoc} {W : block → Prop}
     (h : FixedG D n m S) (hu : Unch m m' W) (hW : ∀ z ∈ fixedBlocks, ¬ W z) : FixedG D n m' S := by
   simp only [List.forall_mem_cons] at hW
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-    h20, h21, h22, h23, h24, h25, -⟩ := hW
+    h20, h21, h22, h23, h24, h25, h26, -⟩ := hW
   obtain ⟨v1, f1⟩ := h.mininv
   obtain ⟨v2, f2⟩ := h.maxinv
   obtain ⟨v3, f3⟩ := h.invarg
@@ -279,7 +279,7 @@ theorem FixedG.unch {D : DispatchRep ge O} {n : Nat} {m m' : mem} {S : SLoc} {W 
     h.dTestcanlab.unch hu h20, h.dUpdatecan.unch hu h20, h.dRefine.unch hu h20,
     h.dRefine1.unch hu h20, h.dCheapautom.unch hu h20, h.dTargetcell.unch hu h20,
     hu.access _ _ _ _ h21 h.kill, h.allocM.unch hu h22, ⟨v1, f1.unch hu h23⟩, ⟨v2, f2.unch hu h24⟩,
-    ⟨v3, f3.unch hu h25⟩, h.dFreedyn.unch hu h20, h.dCleanup.unch hu h20⟩
+    ⟨v3, f3.unch hu h25⟩, h.dFreedyn.unch hu h20, h.dCleanup.unch hu h20, h.pis.unch hu h26⟩
 
 /-- nauty.c's static scalars. -/
 abbrev scalarBlocks : List block :=

@@ -87,7 +87,7 @@ section
 variable {ge : genv} [E : NautyEnv ge] (io : PutEnv ge)
 
 include io in
-theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitIds) {bE : block}
+theorem automCb_emitAt (hob : io.ob = E.outbuf) (hpis : io.bPis = E.pis) {op : ident} (hop : op ∉ emitIds) {bE : block}
     (hfE : Genv.find_funct_ptr ge.genv_genv bE =
       some (.Internal (emitFnOf op io.idPut io.idPutInts io.idFlush))) :
     AutomCb Statement.xi bE := by
@@ -113,7 +113,7 @@ theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitI
       simp only [emitFnOf, var_names, List.map, List.mem_cons, List.not_mem_nil, or_false] at hx hy
       rcases hy with rfl | rfl | rfl <;>
         rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> first | decide | (intro h; simp_all)
-  · rintro args m₀ ⟨rfl, harr, hn, hps⟩
+  · rintro args m₀ ⟨rfl, harr, hn, hps, hpi, hne⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     show Wp _ _ _ (emitBodyOf op io.idPut io.idPutInts io.idFlush) _ _ _ _
@@ -158,8 +158,8 @@ theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitI
       (by
         rw [hxs]
         refine harr.congr fun i hi => ?_
-        simp only [ints, permVals_get hi]) ?_
-    intro t2 P2 hP2 ha2
+        simp only [ints, permVals_get hi]) (hpis ▸ hpi) (hpis ▸ hne) ?_
+    intro t2 P2 m2 hP2 ha2 hu2 hv2 hp2 hpi2
     simp only [seqPost, Post.after]
     apply wp_set_eval
     simp only [Exec.evalExpr, temps_gss]
@@ -170,7 +170,7 @@ theorem automCb_emitAt (hob : io.ob = E.outbuf) {op : ident} (hop : op ∉ emitI
     refine wp_flushG io (P := P2) rfl
       (by simp only [Exec.evalExprlist, Exec.evalExpr, typeof, cop, temps_gss]) hP2 hb2 ?_
     intro t3 ha3
-    refine ⟨_, Nextelement.free_empty _, ?_, rfl⟩
+    refine ⟨_, Nextelement.free_empty _, ?_, hpis ▸ hu2, hv2, hp2, hpis ▸ hpi2⟩
     have hall := (ha1.append ha2).append ha3
     rw [hob] at hall
     show Writes (E := E) _ _
@@ -185,7 +185,7 @@ end
 
 /-- The dense program's callback. -/
 theorem automCb_emit : AutomCb Statement.xi Harness.Block.emitGenerator :=
-  automCb_emitAt putDense rfl (op := idOf 66243) (by decide)
+  automCb_emitAt putDense rfl rfl (op := idOf 66243) (by decide)
     (by rw [funct_emitGenerator, emit_fn_eq]; rfl)
 
 end NautyVerified.Proofs.Search

@@ -1,12 +1,13 @@
 import NautyVerified.Proofs.Search.Processnode.Orb
 import NautyVerified.Proofs.Top.NautyMain
+import NautyVerified.Proofs.Search.Pis
 
 /-!
 # Reporting a generator
 
 `wp_callback`: `if (userautomproc != NULL) (*userautomproc)(stats->numgenerators,
 workperm, orbits, stats->numorbits, stabvertex, n);` with `workperm` holding `w`
-writes `genWords w n` and changes nothing.
+writes `genWords w n` and changes only `nv_pis` (`PAt.unch_pis`).
 -/
 
 namespace NautyVerified.Proofs.Search.Processnode
@@ -51,12 +52,31 @@ theorem perm_of_va {m : mem} {b : block}
     have : intOfZ (Common.Memdata.size_chunk .Mint8unsigned) = 1 := rfl
     omega⟩
 
+/-- `PAt` across a change of `nv_pis` alone, which leaves it `PisOk`. -/
+theorem PAt.unch_pis {m' : mem} (c : PCtx D m₀ m₁ S gl cl e bsr)
+    (h : PAt D m₀ m₁ m S gl cl G bsr st nsp) (hu : Unch m m' (· = E.pis))
+    (hv : ∀ z, Mem.valid_block m z → Mem.valid_block m' z) (hp : IO.PisOk m' E.pis) :
+    PAt D m₀ m₁ m' S gl cl G bsr st nsp := by
+  have hs := h.search
+  have hd := hs.lit
+  have hW : ∀ z, (· = E.pis) z → S.ChgG D.toDispatchRep gl cl z ∨
+      ¬ Mem.valid_block m z := fun z hz => by
+    (try dsimp only at hz); subst hz; exact .inl hs.chg_pis
+  have hg : ∀ z ∈ D.wglobs, ¬ (· = E.pis) z := fun z hz e =>
+    hs.globs_ne (D.wglobs_sub z hz) (.inr (.inr (.inr (.inr pis_mem_env)))) e
+  have hstep := SStepG.of_unch hs hu hv hW hg ⟨by pis_ne, by pis_ne⟩
+  exact h.of_step c (hs.unch_pis hu hv hp) hu hv (fun z hz => by (try dsimp only at hz); subst hz; exact .inl hs.chg_pis)
+    hstep.2 (hu.access _ _ _ _ (fun e => c.ne_blocks pis_mem_blocksG e.symm) h.srW)
+    (by (try dsimp only); sep_ne hd)
+
 theorem wp_callback {f : function} {Q : Post} {le : temp_env} {w : Array Nat}
     (c : PCtx D m₀ m₁ S gl cl e bsr) (h : PAt D m₀ m₁ m S gl cl G bsr st nsp) (hcb : AutomCb xi S.bUA)
     (hw : ArrayAt m .Mint32 S.bWP 0 (ints w) n) (hws : ∀ i < n, w[i]! < n)
-    (hQ : ∀ t, Writes t (genWords w n) → Q.normal t e le m) :
+    (hQ : ∀ t m', Writes t (genWords w n) → PAt D m₀ m₁ m' S gl cl G bsr st nsp →
+      Unch m m' (· = E.pis) → Q.normal t e le m') :
     Wp xi ge f callbackC Q e le m := by
   have hs := h.search
+  have hd := hs.lit
   have hfit := hs.stats.fits
   have hnl := hs.nlt
   have hcWP : 0 < S.capWP := by have := hs.dyns.capWP; have := hs.n0; omega
@@ -73,7 +93,8 @@ theorem wp_callback {f : function} {Q : Post} {le : temp_env} {w : Array Nat}
     (vargs := [.Vint (ir st.numgenerators), .Vptr S.bWP Ptrofs.zero, .Vptr S.bo S.oofs,
       .Vint (ir st.numorbits), .Vint (ir st.stabvertex), .Vint (ir n)]) fd _
     (hsat (ir st.numgenerators) S.bWP Ptrofs.zero w n S.bo S.oofs (ir st.numorbits)
-      (ir st.stabvertex)) rfl ?_ ?_ hfd hty ⟨rfl, hw, by omega, fun i hi => by have := hws i hi; omega⟩ ?_
+      (ir st.stabvertex)) rfl ?_ ?_ hfd hty ⟨rfl, hw, by omega, fun i hi => by have := hws i hi; omega, hs.fixed.pis,
+      by sep_ne hd⟩ ?_
   · simp only [Exec.evalExpr, Exec.lvalOfVar, c.eg _ (by decide : dense.id.«nauty:userautomproc» ≠ dense.id.sr),
       E.find_userautomproc, Exec.derefLoc, access_mode, Mem.loadv, Alloc.Mptr_eq,
       show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hua.load]
@@ -87,8 +108,8 @@ theorem wp_callback {f : function} {Q : Post} {le : temp_env} {w : Array Nat}
         (by omega) hs.stats.numorbits,
       eval_gint (c.eg _ (by decide)) E.find_stabvertex hs.scalars.stabvertex,
       eval_gint (c.eg _ (by decide)) E.find_n hs.fixed.nn, typeof, cop]
-  · rintro t r m' ⟨hW, rfl⟩
+  · rintro t r m' ⟨hW, hu, hv, -, hp⟩
     simp only [set_opttemp]
-    exact hQ t hW
+    exact hQ t m' hW (h.unch_pis c hu (fun z => (hv z).1) hp) hu
 
 end NautyVerified.Proofs.Search.Processnode

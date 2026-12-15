@@ -117,7 +117,8 @@ def sparsenautySpec {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat
     Emits t (gensWords gens n) ∧
     ArrayAt m' .Mint32 bl 0 (ints r.canonlab) n ∧
     ArrayAt m' .Mint32 bo 0 (ints r.orbits) n ∧
-    (∃ cl, sparseCanonRep m' cl bc Ptrofs.zero r.canong.toRows n) ∧
+    (∃ cl, sparseCanonRep m' cl bc Ptrofs.zero r.canong.toRows n ∧
+      ∀ z ∈ sparseRep.canonBlocks cl bc, z ≠ SparseBlock.nvPis) ∧
     FieldAt m' .Mint32 bst 12 (.Vint (ir r.numorbits)) ∧
     FieldAt m' .Mint32 bst 16 (.Vint (ir r.numgenerators)) ∧
     FieldAt m' .Mint32 bst 20 (.Vint (ir 0)) ∧
@@ -127,7 +128,8 @@ def sparsenautySpec {n k : Nat} (G : Sparse.Colored n k) (gens : List (Array Nat
     FieldAt m' .Mint64 bst 48 (.Vlong (lr r.tctotal)) ∧
     FieldAt m' .Mint64 bst 56 (.Vlong (lr r.canupdates)) ∧
     Mem.range_perm m' bst (zOfInt 0) (zOfInt 88) .Cur .Freeable ∧
-    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ Dispatch.Free80 m' bg
+    (∀ z, Mem.valid_block m z → Mem.valid_block m' z) ∧ Dispatch.Free80 m' bg ∧
+    IO.PisOk m' SparseBlock.nvPis
 
 /-- The fields of a final search state that `sparse_main` writes agree with
 `runColored`'s, after the last `updatecan`. -/

@@ -98,14 +98,14 @@ theorem wp_case1 {f : function} {Q : Post} {le : temp_env} {level : Nat}
   have hd := h4.search.lit
   wp_step
   refine wp_callback c h4 hcb (hw3.unch hu4 (by sep_ne hd)) hws ?_
-  intro t hW
+  intro t m4c hW h4c _
   simp only [seqPost, Post.after, E0_append]
   wp_step
-  refine wp_ifG0 (c.eg _ (by decide)) E.find_doschreier h4.search.fixed.doschreier ?_
+  refine wp_ifG0 (c.eg _ (by decide)) E.find_doschreier h4c.search.fixed.doschreier ?_
   simp only [seqPost, Post.after, E0_append, E0_left, E0_right]
   wp_step; wp_step
-  obtain ⟨mf, hfree, hret⟩ := hR m4 t h4 hW
-  refine wp_return_some (v' := .Vint (ir st.gcaFirst)) (eval_gint (c.eg _ (by decide)) E.find_gcaFirst h4.search.scalars.gcaFirst)
+  obtain ⟨mf, hfree, hret⟩ := hR m4c t h4c hW
+  refine wp_return_some (v' := .Vint (ir st.gcaFirst)) (eval_gint (c.eg _ (by decide)) E.find_gcaFirst h4c.search.scalars.gcaFirst)
     (by rw [hfr]; rfl) hfree ?_
   simpa using hret
 
