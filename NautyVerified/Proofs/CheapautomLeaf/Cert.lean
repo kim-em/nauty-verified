@@ -1,5 +1,4 @@
 import NautyVerified.Proofs.Isautom.CoreFoot
-import NautyVerified.Proofs.Cheapautom.Satisfies
 import NautyVerified.Proofs.CheapautomLeaf.Spec
 import NautyVerified.Proofs.CheapautomLeaf.Hex
 
@@ -7,7 +6,8 @@ import NautyVerified.Proofs.CheapautomLeaf.Hex
 # The footprint certificate of `cheapautom`
 
 From the premises of the C function's specification (`Cheapautom.cheapautomSpec`, the one
-`Cheapautom.cheapautom_satisfies` proves and the dispatch uses, dense and sparse), the
+`Cheapautom.cheapautom_satisfies` proves and the dispatch uses, dense and sparse; restated here
+so that `Cheapautom/Satisfies.lean` can import this module), the
 premises of `Footprint.Sem CheapautomLeaf.spec`: the region (none for `n = 0`), its bytes,
 the model's run (`result_hex`), and the certificate (`cert_call`, by
 `Footprint.sem_of_agrees`). The function writes nothing, so the exit memory is the entry
@@ -140,12 +140,17 @@ theorem cert_call {m : mem} {n level : Nat} {bp : block} {pofs : ptrofs} {ptn : 
 variable {ge : CompCert4Lean.Cfrontend.Clight.genv}
 
 /-- **The record obligation** of `Cheapautom.cheapautom_satisfies` for a recorded
-`cheapautom` with certificate `CheapautomLeaf.Cert`: its specification's pre and post give the
+`cheapautom` with certificate `CheapautomLeaf.Cert`: its specification's pre and post (here
+unfolded: `Cheapautom.cheapautomSpec`'s `pre` is `hpre`, its `post` is `hpost`) give the
 certificate. -/
 theorem record (bp : block) (pofs : ptrofs) (ptn : Array Nat) (level n : Nat)
     {args : List val} {m : mem} {t : trace} {v : val} {m' : mem}
-    (hpre : (Cheapautom.cheapautomSpec bp pofs ptn level n).pre args m)
-    (hpost : (Cheapautom.cheapautomSpec bp pofs ptn level n).post args m t v m') :
+    (hpre : args = [.Vptr bp pofs, .Vint (ir level), .Vint (ir 0), .Vint (ir n)] ∧
+      ArrayAt m .Mint32 bp (intOfZ (Ptrofs.unsigned pofs)) (ints ptn) n ∧
+      ptn.size = n ∧ (∀ x < n, ptn[x]! < 2147483648) ∧ ptn[n - 1]! ≤ level ∧
+      n < 1073741824 ∧ level < 2147483648)
+    (hpost : t = E0 ∧ m' = m ∧
+      v = .Vint (ir (if Hex.GraphIso.Nauty.cheapautom ptn level n then 1 else 0))) :
     t = E0 ∧ CheapautomLeaf.Cert (Genv.to_senv ge.genv_genv) args m v m' := by
   obtain ⟨rfl, harr, hsz, hsm, hlast, hn, hlev⟩ := hpre
   obtain ⟨rfl, rfl, rfl⟩ := hpost
