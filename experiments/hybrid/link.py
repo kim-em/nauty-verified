@@ -1,9 +1,9 @@
 """Print the compiler's externalized assembly, assemble the replaced routines, and link the objects.
 
 Both programs call the leaf `nextelement`. The dense program also calls `refine_core`,
-`refine_cells`, `refine_trivial`, `bestcell_core` and `isautom_core`, linked from
-`asm/refine_core.S`, `asm/refine_cells.S`, `asm/refine_trivial.S`, `asm/bestcell_core.S` and
-`asm/isautom_core.S`; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
+`refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core` and `permset_core`, linked from
+`asm/refine_core.S`, `asm/refine_cells.S`, `asm/refine_trivial.S`, `asm/bestcell_core.S`,
+`asm/isautom_core.S` and `asm/permset_core.S`; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
 linked in this order, next to each other, so that check.sh decodes them as one contiguous
 `rcProgram` (rc_programs.py checks the order and the gaps); the sparse program (which does not link `naugraph`)
 calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
@@ -64,6 +64,7 @@ def link(c4l, compcert, original, out, kind="dense"):
         routines.append(("refine_trivial", routine(here / "asm/refine_trivial.S", "triv")))
         routines.append(("bestcell_core", routine(here / "asm/bestcell_core.S", "bc")))
         routines.append(("isautom_core", routine(here / "asm/isautom_core.S", "ia")))
+        routines.append(("permset_core", routine(here / "asm/permset_core.S", "ps")))
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
         routines.append(("bestcell_sg_core", routine(here / "asm/bestcell_sg_core.S", "bs")))

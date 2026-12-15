@@ -4,15 +4,17 @@ import TrivBridge
 import BcBridge
 import IaBridge
 import RcBridge
+import PsBridge
 
 /-!
 # Track 2, dense: the end-to-end theorem for the linked hybrid ELF
 
 The artifact is `external/dense-hybrid` from `check.sh`. Its SHA-256 is recorded
 in `SHA256SUMS` and in `TRUST.md`. It links the following objects (besides the
-replaced routines `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core` and
-`refine_core`, from asm/, decoded from the ELF in `CellsPrograms.lean`, `TrivPrograms.lean`,
-`BcPrograms.lean`, `IaPrograms.lean` and `RcPrograms.lean`; `refine_core` calls the linked
+replaced routines `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core`,
+`refine_core` and `permset_core`, from asm/, decoded from the ELF in `CellsPrograms.lean`,
+`TrivPrograms.lean`, `BcPrograms.lean`, `IaPrograms.lean`, `RcPrograms.lean` and
+`PsPrograms.lean`; `refine_core` calls the linked
 `refine_cells` and `refine_trivial`, and `RcPrograms.lean` decodes the three, with the bytes between
 them, as one contiguous `rcProgram`):
 
@@ -41,6 +43,7 @@ local instance : Kraken.WellFormedLayout trivProgram := linkedTrivLayout
 local instance : Kraken.WellFormedLayout bcProgram := linkedBcLayout
 local instance : Kraken.WellFormedLayout iaProgram := linkedIaLayout
 local instance : Kraken.WellFormedLayout rcProgram := linkedRcLayout
+local instance : Kraken.WellFormedLayout psProgram := linkedPsLayout
 
 local instance denseSentinelFree : SentinelFree where
   outside := by
@@ -137,12 +140,23 @@ def RcBridge : Prop :=
     ∀ s : MachineState, s.pc = rcProgram.toExecutable.addrOf 0 → Abi.AtCall p rs m s →
       tr = E0 ∧ Eventually (step1 rcProgram.toExecutable) (fun t => Abi.AtReturn p rs' m' t) s
 
+/-- The bridge conjunct for `permset_core`, of the shape of `TrivBridge`, for the linked
+    bytes `psProgram` (decoded from the ELF in `PsPrograms.lean`). `Abi.ps_bridge`
+    (PsBridge.lean, from the Kraken proof of asm/permset_core.S) proves it. -/
+def PsBridge : Prop :=
+  ∀ (p : Abi.Placement) rs m tr rs' m',
+    rs .PC = Genv.symbol_address targetEnv Source.dense.id.permset_core Lib.Integers.Ptrofs.zero →
+    X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+    ∀ s : MachineState, s.pc = psProgram.toExecutable.addrOf 0 → Abi.AtCall p rs m s →
+      tr = E0 ∧ Eventually (step1 psProgram.toExecutable) (fun t => Abi.AtReturn p rs' m' t) s
+
 /-- The complete track-2 dense statement, given the `refine_trivial`, `bestcell_core`,
-    `isautom_core` and `refine_core` bridges: compilation, whole-program output, and the native
-    realization of every call to the replaced routines. `densenauty_track2` discharges `triv`
-    with `Abi.triv_bridge`, `bc` with `Abi.bc_bridge`, `ia` with `Abi.ia_bridge` and `rc` with
-    `Abi.rc_bridge`. -/
-theorem densenauty_track2_of (triv : TrivBridge) (bc : BcBridge) (ia : IaBridge) (rc : RcBridge) :
+    `isautom_core`, `refine_core` and `permset_core` bridges: compilation, whole-program
+    output, and the native realization of every call to the replaced routines.
+    `densenauty_track2` discharges `triv` with `Abi.triv_bridge`, `bc` with `Abi.bc_bridge`,
+    `ia` with `Abi.ia_bridge`, `rc` with `Abi.rc_bridge` and `ps` with `Abi.ps_bridge`. -/
+theorem densenauty_track2_of (triv : TrivBridge) (bc : BcBridge) (ia : IaBridge) (rc : RcBridge)
+    (ps : PsBridge) :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
       ∀ {ins : List _root_.Int}, Encodes G ins → ∀ {beh : program_behavior},
@@ -159,15 +173,16 @@ theorem densenauty_track2_of (triv : TrivBridge) (bc : BcBridge) (ia : IaBridge)
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.cellsExe.addrOf 0 → Abi.AtCall p rs m s →
         tr = E0 ∧ Eventually (step1 Abi.cellsExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
-    TrivBridge ∧ BcBridge ∧ IaBridge ∧ RcBridge :=
+    TrivBridge ∧ BcBridge ∧ IaBridge ∧ RcBridge ∧ PsBridge :=
   ⟨compileExternal_eq, fun G hn hmax hk _ hins _ runs input =>
     densenauty_track2_correct G hn hmax hk hins runs input,
    fun p _ _ _ _ _ pc step s entry call => Abi.leaf_bridge p pc step s entry call,
-   fun p _ _ _ _ _ pc step s entry call => Abi.cells_bridge p pc step s entry call, triv, bc, ia, rc⟩
+   fun p _ _ _ _ _ pc step s entry call => Abi.cells_bridge p pc step s entry call, triv, bc, ia, rc,
+   ps⟩
 
 /-- The complete track-2 dense statement from the Kraken contract of the linked bytes of
     `refine_core`: compilation, whole-program output, and the native realization of every call
-    to the six replaced routines. `densenauty_track2` discharges `native` with
+    to the seven replaced routines. `densenauty_track2` discharges `native` with
     `RcAsm.rc_native`. -/
 theorem densenauty_track2_of_native (native : RcAsm.RcNative Abi.rcExe) :
     compileExternal = .OK externalTarget ∧
@@ -205,14 +220,20 @@ theorem densenauty_track2_of_native (native : RcAsm.RcNative Abi.rcExe) :
       rs .PC = Genv.symbol_address targetEnv Source.dense.id.refine_core Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.rcExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ Eventually (step1 Abi.rcExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
+        tr = E0 ∧ Eventually (step1 Abi.rcExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.dense.id.permset_core Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.psExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.psExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   densenauty_track2_of (fun p _ _ _ _ _ pc step s entry call => Abi.triv_bridge p pc step s entry call)
     (fun p _ _ _ _ _ pc step s entry call => Abi.bc_bridge p pc step s entry call)
     (fun p _ _ _ _ _ pc step s entry call => Abi.ia_bridge p pc step s entry call)
     (fun p _ _ _ _ _ pc step s entry call => Abi.rc_bridge_of native p pc step s entry call)
+    (fun p _ _ _ _ _ pc step s entry call => Abi.ps_bridge p pc step s entry call)
 
 /-- The complete track-2 dense statement: compilation, whole-program output, and the
-    native realization of every call to the six replaced routines. -/
+    native realization of every call to the seven replaced routines. -/
 theorem densenauty_track2 :
     compileExternal = .OK externalTarget ∧
     (∀ {n k : Nat} (G : Colored n k), 0 < n → n ≤ maxN → k ≤ maxN →
@@ -249,7 +270,12 @@ theorem densenauty_track2 :
       rs .PC = Genv.symbol_address targetEnv Source.dense.id.refine_core Lib.Integers.Ptrofs.zero →
       X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
       ∀ s : MachineState, s.pc = Abi.rcExe.addrOf 0 → Abi.AtCall p rs m s →
-        tr = E0 ∧ Eventually (step1 Abi.rcExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
+        tr = E0 ∧ Eventually (step1 Abi.rcExe) (fun t => Abi.AtReturn p rs' m' t) s) ∧
+    (∀ (p : Abi.Placement) rs m tr rs' m',
+      rs .PC = Genv.symbol_address targetEnv Source.dense.id.permset_core Lib.Integers.Ptrofs.zero →
+      X86.Asm.step Build.config frameCalls targetEnv (.State rs m) tr (.State rs' m') →
+      ∀ s : MachineState, s.pc = Abi.psExe.addrOf 0 → Abi.AtCall p rs m s →
+        tr = E0 ∧ Eventually (step1 Abi.psExe) (fun t => Abi.AtReturn p rs' m' t) s) :=
   densenauty_track2_of_native RcAsm.rc_native
 
 end NautyVerified.Hybrid
