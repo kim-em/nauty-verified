@@ -1,0 +1,40 @@
+import Track4.Fn.T3Targetcell.Contract
+import Track4.Fn.T3Targetcell.TcRPs
+import Track4.Fn.T3Targetcell.TcRP1
+import Track4.Fn.T3Targetcell.TcRWs
+import Track4.Fn.T3Targetcell.TcRW1w
+import Track4.Fn.T3Targetcell.TcRWvPure
+
+/-!
+# `TcROk` from its proved segments (iteration 11)
+
+`TSegPs`, `TSegP1`, `TSegWs`, `TSegW1w` are proved (`TcRPs`, `TcRP1`, `TcRWs`, `TcRW1w`); `TSegWv`
+is the one segment left (its model fact `wv_model` is in `TcRWvPure`). Once `tsegWv_ok` exists:
+`theorem tcROk : TcROk := tcROk_of tsegWv_ok` and
+`dense_t3_targetcell_spec' hfx := dense_t3_targetcell_spec_Wv hfx tsegWv_ok`.
+-/
+
+namespace Track3.Targetcell
+
+open Kraken (WellFormedLayout)
+open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
+open Track4.NautyState (targetcellContractAt)
+open Hex.GraphIso.Nauty (VSet)
+
+theorem tcROk_of (hWv : ∀ [WellFormedLayout t3tcRProg], TSegWv) : TcROk :=
+  ⟨tsegPs_ok, tsegP1_ok, tsegWs_ok, tsegW1w_ok, hWv⟩
+
+/-- The closed form modulo `TSegWv` only. -/
+theorem dense_t3_targetcell_spec_Wv (hfx : ∀ P, FxW P → Fx P)
+    (hWv : ∀ [WellFormedLayout t3tcRProg], TSegWv) {n : Nat}
+    (rows : Array (VSet n)) (g : BitVec 64) (gw : Nat → BitVec 64)
+    (lab ptn : BitVec 64) (labv ptnv : Array Nat) (level tcLevel : Nat) (hint : Int) (M : Nat)
+    (dnSz dn : Int) (R : Mem 64 → Prop) (ra : Int64)
+    (hold : targetcellContractAt (Int64.ofInt oldTargetcellA) rows g gw lab ptn labv ptnv level
+      tcLevel hint M dnSz dn R ra) :
+    targetcellContractAt (Int64.ofInt 0x40a140) rows g gw lab ptn labv ptnv level tcLevel hint M
+      dnSz dn R ra :=
+  dense_t3_targetcell_spec_tcR hfx (tcROk_of hWv) rows g gw lab ptn labv ptnv level tcLevel hint M
+    dnSz dn R ra hold
+
+end Track3.Targetcell
