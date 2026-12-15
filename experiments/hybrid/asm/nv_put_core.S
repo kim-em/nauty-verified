@@ -30,6 +30,16 @@
          d  = (m << 8) + t * (1 - 10 * 2^8)      (mod 2^64)    bytes 0..3: the digits of x, most significant first
          z8 = tzcnt(d + 2^24) & 56                             = 8 * (leading zero digits, 0..3)
          v  = (d + 0x0A30303030) >> z8                         text(x), then zero bytes
+   Wrap-freedom (the Abi may place a, buf anywhere mod 2^64): no exit compares pointers by
+         order. The limit exit tests the sign of limit - dst, whose true value
+         NV_CAP - 24 - pos - len lies in [-5, NV_CAP - 24] (len <= NV_CAP - 24 - pos before each
+         number, L <= 5), so the 64-bit difference has the true sign. The loop exit tests
+         p != &a[n]: p = &a[j + k] steps by 4 from &a[j] (j < n) and is compared after each
+         step, so it meets &a[n] exactly when j + k = n (4n < 2^64) and is never compared past it.
+         k = (p - &a[j]) / 4 is exact since 4k < 2^64.
+         There is no entry guard: a[j] is loaded and converted unconditionally, and the first
+         loop test is at p = &a[j+1]. So j < n is required (Pre); with j >= n, p would never
+         equal &a[n] and the loop would run past the array.
    Instruction forms: only those already in track 2's asm. */
 .text
 .globl nv_put_core
@@ -78,10 +88,10 @@ nv_put_core:
     subq %rcx, %r8
     addq $5, %r8                        /* dst += L(x) */
     addq $4, %r9
-    cmpq %r10, %r8
-    ja .Ldone                           /* pos + len > NV_CAP - 24 */
+    cmpq %r8, %r10
+    js .Ldone                           /* limit - dst = NV_CAP - 24 - pos - len < 0 */
     cmpq %rsi, %r9
-    jb .Lnum                            /* j + k < n */
+    jne .Lnum                           /* p != &a[n], i.e. j + k < n */
 .Ldone:
     movq %r9, %rax
     subq %rdi, %rax
