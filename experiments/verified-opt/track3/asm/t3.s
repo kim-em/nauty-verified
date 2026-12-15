@@ -432,6 +432,7 @@ t3_refine:
 	leaq	(%rdi,%rax,8), %r13	/* workset + 8 * (wlo + wn) */
 	movq	%r9, %r15
 	negq	%r15			/* -wn */
+	movq	S_STRIDE(%rsp), %rbp	/* window mode: rbp = stride */
 .Lnt_go:
 	xorl	%r8d, %r8d		/* cell1 = 0 */
 	xorl	%r11d, %r11d		/* prev = 0 */
@@ -458,7 +459,6 @@ t3_refine:
 .Ln_split:
 	movq	%r8, S_CELL1(%rsp)
 	movq	%r10, S_NEXT(%rsp)
-	movq	S_BUCKET(%rsp), %rdi
 	/* Count loop (track 2's refine_cells shape): for i = cell1 .. cell2,
 	   count[i] = cnt = |row(lab[i]) & workset|; bmin = min cnt, bmax = max cnt (cmov).
 	   The bucket is filled afterwards, only for a cell that splits. */
@@ -466,9 +466,10 @@ t3_refine:
 	movq	$-1, %r11		/* bmax */
 	cmpq	$0, S_MODE(%rsp)
 	je	.Ln_welem
+	movq	S_STRIDE(%rsp), %rdi	/* pair mode: rdi = stride */
 .Ln_pelem:				/* pair mode */
 	movslq	(%r12,%r8,4), %rdx
-	imulq	S_STRIDE(%rsp), %rdx
+	imulq	%rdi, %rdx
 	xorl	%eax, %eax
 	xorl	%ecx, %ecx
 	testq	%r13, (%rbx,%rdx)
@@ -485,19 +486,52 @@ t3_refine:
 	cmpq	%r9, %r8
 	jle	.Ln_pelem
 	jmp	.Ln_counted
-.Ln_welem:				/* window mode */
+.Ln_welem:				/* window mode; rbp = stride */
 	movslq	(%r12,%r8,4), %rdx
-	imulq	S_STRIDE(%rsp), %rdx
+	imulq	%rbp, %rdx
 	xorl	%eax, %eax
 	addq	%rbx, %rdx
 	movq	%r15, %rcx
-.Ln_word:
+	testb	$1, %cl
+	je	.Ln_w2			/* wn even */
+	movq	(%r13,%rcx,8), %rax
+	andq	(%rdx,%rcx,8), %rax
+	popcntq	%rax, %rax
+	incq	%rcx
+	je	.Ln_wdone
+.Ln_w2:
+	testb	$2, %cl
+	je	.Ln_word		/* -rcx = 0 mod 4 */
 	movq	(%r13,%rcx,8), %rsi
 	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
 	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
 	addq	%rsi, %rax
-	incq	%rcx
+	addq	%rdi, %rax
+	addq	$2, %rcx
+	je	.Ln_wdone
+.Ln_word:				/* four words per pass */
+	movq	(%r13,%rcx,8), %rsi
+	andq	(%rdx,%rcx,8), %rsi
+	movq	8(%r13,%rcx,8), %rdi
+	andq	8(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	movq	16(%r13,%rcx,8), %rsi
+	andq	16(%rdx,%rcx,8), %rsi
+	movq	24(%r13,%rcx,8), %rdi
+	andq	24(%rdx,%rcx,8), %rdi
+	popcntq	%rsi, %rsi
+	popcntq	%rdi, %rdi
+	addq	%rsi, %rax
+	addq	%rdi, %rax
+	addq	$4, %rcx
 	jne	.Ln_word
+.Ln_wdone:
 	movl	%eax, (%r14,%r8,4)
 	cmpq	%rax, %r10
 	cmovg	%rax, %r10
@@ -507,6 +541,7 @@ t3_refine:
 	cmpq	%r9, %r8
 	jle	.Ln_welem
 .Ln_counted:
+	movq	S_BUCKET(%rsp), %rdi
 	movq	S_CELL1(%rsp), %r8
 	cmpq	%r11, %r10
 	jne	.Ln_fill
