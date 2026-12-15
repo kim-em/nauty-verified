@@ -1,0 +1,7 @@
+t3_and_mem_r13.S                                  [[92mPASS[0m] (native, SDE)
+t3_cmovne_r11.S                                   [[92mPASS[0m] (native, SDE)
+t3_movslq_idx.S                                   [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 3/3 passed
+[1m============================================================[0m
