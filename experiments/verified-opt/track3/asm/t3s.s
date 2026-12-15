@@ -1562,6 +1562,83 @@ t3s_ntc4:
 	jg	.Ln_z15
 	jmp	.Ln_h15
 	.size t3s_ntc4, .-t3s_ntc4
+	.globl t3s_pad7
+	.type t3s_pad7,@function
+t3s_pad7:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad7, .-t3s_pad7
+/* t3s_nv_read_e(): the callee of main's edge loop .L13 (`call nv_read` at 0x40119d, redirected
+   by amendment 2a). .L13 is: movq %rdx,16(%rsp); call nv_read; movq 16(%rsp),%rdx;
+   movq 96(%rsp),%rcx; movl %eax,(%rcx,%rdx,4); addq $1,%rdx; cmpq %r14,%rdx; jne .L13.
+   A loop fast-forward: with k = 16(caller rsp) = 24(%rsp), e = 96(caller rsp) = 104(%rsp) and
+   r14 = the edge count (k < r14), it parses numbers with t3s_nv_read's fast path (same window
+   guard p + 8 <= inlen, same whitespace / 1..6-digit test). Each value V_k whose successor
+   V_{k+1} also parses, and with k + 1 < r14, is stored e[k] = V_k and k advanced, exactly as
+   the caller's loop body would. It returns the last parsed value with 24(%rsp) = k, inpos past
+   it: the state of the original at the return of the call of iteration k. If the first number
+   does not parse, it tail-jumps to the old nv_read (0x4016c0) with nothing written.
+   Clobbers rax rcx rdx rsi rdi r8 r9 r10 r11 (caller-saved; .L13 keeps nothing in them across
+   the call). Bounds: k, r14 are in [0, 2^31) (r14 = sum of degrees, each an int), signed compares. */
+	.globl t3s_nv_read_e
+	.type t3s_nv_read_e,@function
+.macro PARSE v, d, fail, ok
+	movzbl	0x414160(%rcx), \v
+	cmpl	$10, \v
+	je	1f
+	cmpl	$32, \v
+	je	1f
+	subl	$9, \v
+	cmpl	$4, \v
+	ja	\fail
+1:	movzbl	0x414161(%rcx), \v
+	subl	$48, \v
+	cmpl	$9, \v
+	ja	\fail
+	.irp i,2,3,4,5,6,7
+	movzbl	0x41416\i(%rcx), \d
+	subl	$48, \d
+	cmpl	$9, \d
+	ja	.Lp\@_\i
+	leal	(\v,\v,4), \v
+	leal	(\d,\v,2), \v
+	.endr
+	jmp	\fail
+	.irp i,2,3,4,5,6,7
+.Lp\@_\i:	addq	$\i, %rcx
+	jmp	\ok
+	.endr
+.endm
+t3s_nv_read_e:
+	movq	0x414158, %rcx		/* p = inpos */
+	movq	0x414150, %r11		/* inlen */
+	leaq	8(%rcx), %rax
+	cmpq	%r11, %rax
+	ja	.Lre_old
+	PARSE	%eax, %edx, .Lre_old, .Lre_1
+.Lre_1:
+	movq	24(%rsp), %r8		/* k */
+	movq	104(%rsp), %r9		/* e */
+	leaq	-1(%r14), %r10		/* last index */
+.Lre_loop:				/* rax V_k, rcx p after V_k, r8 k < r14 */
+	cmpq	%r10, %r8
+	jge	.Lre_done
+	leaq	8(%rcx), %rdx
+	cmpq	%r11, %rdx
+	ja	.Lre_done
+	PARSE	%esi, %edx, .Lre_back, .Lre_2
+.Lre_2:
+	movl	%eax, (%r9,%r8,4)	/* e[k] = V_k */
+	addq	$1, %r8
+	movl	%esi, %eax
+	jmp	.Lre_loop
+.Lre_back:
+.Lre_done:
+	movq	%r8, 24(%rsp)
+	movq	%rcx, 0x414158
+	ret
+.Lre_old:
+	jmp	0x4016c0
+	.size t3s_nv_read_e, .-t3s_nv_read_e
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:
