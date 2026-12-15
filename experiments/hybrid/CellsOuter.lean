@@ -221,10 +221,10 @@ variable [Kraken.WellFormedLayout cells]
 
 /-! ## Entry and exit -/
 
-/-- Instructions 23-25 from the cell-loop head. -/
+/-- Instructions 23-26 (`.Lreload`), to the cell-loop head `.Louter`. -/
 theorem reload {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d)
-    (Q : MachineState → Prop) (cont : ∀ d', Outer E st c pv d' → Loaded E d' → At 26 d' Q) : At 22 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', Outer E st c pv d' → Loaded E d' → At 39 d' Q) : At 22 d Q := by
   have hn := h.n_lt
   have h80 : Mem.loadInt d.dmem (E.A + 80#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int) := by
     rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct O.img 80 4 (by omega)).trans h.f_n
@@ -235,12 +235,12 @@ theorem reload {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : Ma
     (by rw [hr]; exact O.r8) (by rw [hr]; exact O.r15) (by rw [hz]; exact O.z13) (by rw [hdf])
     (by rw [hm]; exact O.img)) ⟨by rw [hr], by rw [hr]; rfl⟩
 
-/-- Leaving when `cell1 ≥ n`: instructions 27-28 and 233-240. -/
+/-- Leaving when `cell1 ≥ n`: instructions 40-41 and 474-481. -/
 theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d)
     (L : Loaded E d) (hc : E.P.n ≤ c) (hc' : c < 2 ^ 31) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 26 d (Final E ra st) := by
+    At 39 d (Final E ra st) := by
   have hn := h.n_lt
   refine At.seq (blk_test d E.P.n c hn hc' L.rcx O.r8) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -268,20 +268,21 @@ private theorem mash_sx32' (L x : Nat) (hL : L < 2 ^ 63) (hx : x < 2 ^ 32) :
       BitVec.signExtend 64 (BitVec.ofNat 32 x)) &&& 32767#32) = BitVec.ofNat 64 (mash L x) := by
   rw [BitVec.add_comm]; exact mash_sx32 L x hL hx
 
-/-- Instructions 87-91 (`blk_mash` with `bmin + cell1` up to `2 ^ 32`). -/
+/-- Instructions 34-38 (`.Lsame0`): `longcode = MASH(longcode, bmin + cell1)`, with `bmin + cell1` up
+    to `2 ^ 32`; to the cell-loop head. -/
 theorem blk_mash2 (s : MachineData) (c lo L : Nat) (hc : lo + c < 2 ^ 32) (hL : L < 2 ^ 63)
-    (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
+    (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 c) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 L) :
-    At 86 s (Post 22
+    At 34 s (Post 39
       { s.regs with
-          rcx := .ofBitVec (BitVec.signExtend 64 (BitVec.ofNat 32 (lo + c))),
+          rdx := .ofBitVec (BitVec.signExtend 64 (BitVec.ofNat 32 (lo + c))),
           r15 := .ofBitVec (BitVec.ofNat 64 (mash L (lo + c))) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
-    kstep 6
+    kstep 5
     tactic =>
-      knorm [hrcx, hrbp, hr15, mash_sx32' L (lo + c) hL hc, setWidth_ofNat lo (by omega), setWidth_ofNat c (by omega),
+      knorm [hrdx, hrbp, hr15, mash_sx32' L (lo + c) hL hc, setWidth_ofNat lo (by omega), setWidth_ofNat c (by omega),
         sw32_64, ← BitVec.ofNat_add, mash_sx32 L (lo + c) hL hc]
       kfin
       all_goals simp only [ofNat_toNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.toNat_ofNat,
@@ -328,15 +329,71 @@ theorem r13v_ne {E : Ctx} (h2 : modeOf E.P ≠ 2) (h3 : modeOf E.P ≠ 3) :
     E.r13v = E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) := by
   unfold Ctx.r13v; rw [if_neg h3, if_neg h2]
 
-/-- Instructions 40-91 (a cell that does not split) or 40-231: a nontrivial cell `[c, cell2]`,
-    `next` in `rax` and `cell2` in `r9`. -/
+omit [Kraken.WellFormedLayout cells] in
+/-- A cell that `cell` processes has `bmax ≤ n + 1`. -/
+theorem cell_bmax (P : Par) (c1 c2 : Nat) (s s' : St) (h : cell P c1 c2 s = some s') :
+    (members P s.lab (c2 + 1 - c1) c1 s.count (P.n + 1) 0).2.2 ≤ P.n + 1 := by
+  obtain ⟨⟨cnt, bmin, bmax⟩, hmem⟩ :
+    ∃ r, members P s.lab (c2 + 1 - c1) c1 s.count (P.n + 1) 0 = r := ⟨_, rfl⟩
+  have h2 := members_two P s.lab (c2 + 1 - c1) c1 s.count (P.n + 1) 0
+  rw [hmem] at h2 ⊢
+  simp only at h2 ⊢
+  simp only [cell, hmem] at h
+  split at h
+  · omega
+  · split at h
+    · cases h
+    · omega
+
+/-- The no-split path from `.Lsame0` (instruction 29): `count[cell1] = next`, `prev = cell1`,
+    `longcode = MASH(longcode, bmin + cell1)`, to the cell-loop head with `n` and `posp` loaded. -/
+theorem same_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
+    (O : Outer E st c pv d) (hwf : Wf E.P st) (cell2 : Nat) (hc2 : cell2 < E.P.n) (hcc : c < cell2)
+    (next : Int) (hn1 : (c : Int) < next) (hn2 : next < 2 ^ 31) (X : BitVec 64)
+    (hX : BitVec.ofNat 64 next.toNat = X) (hXs : X.setWidth 32 = BitVec.ofInt 32 next)
+    (cnt : Nat → Int) (bmin : Nat) (hbmin : bmin ≤ E.P.n + 1)
+    (st3 : St) (pv3 : Nat)
+    (ha : st3 = { st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) } ∧ pv3 = c)
+    (Q : MachineState → Prop) (cont : ∀ d', Outer E st3 next.toNat pv3 d' → Loaded E d' → At 39 d' Q)
+    (d6 : MachineData) (hfix : fixRegs d6.regs = fixRegs d.regs) (hrdi : d6.regs.rdi.toBitVec = E.A)
+    (hrcx : d6.regs.rcx.toBitVec = BitVec.ofNat 64 E.P.n) (hrsi : d6.regs.rsi.toBitVec = E.posp)
+    (hrbp : d6.regs.rbp.toBitVec = BitVec.ofNat 64 bmin) (hr15 : d6.regs.r15 = d.regs.r15)
+    (hz : d6.zmms = { d.zmms with zmm14 := vx X, zmm7 := vx (BitVec.ofNat 64 c) }) (hdf : d6.df = d.df)
+    (himg : E.Img { st with count := cnt } d6.dmem) : At 29 d6 Q := by
+  have hn := h.n_lt
+  obtain ⟨h1, h2⟩ := ha
+  subst h1
+  subst pv3
+  have hc : c < E.P.n := by omega
+  have hcode := hwf.code
+  simp only [fixRegs, Prod.mk.injEq] at hfix
+  obtain ⟨e10, ebx, e12, e13, e11, e14, esp⟩ := hfix
+  have hl : Mem.loadInt d6.dmem (E.count + BitVec.ofNat 64 (4 * c)) 4 = some (cnt c % 2 ^ 32) :=
+    h.load_int himg 3 (by simp [Ctx.regions]) cnt rfl c (by simp [Ctx.regions]; omega)
+  refine At.seq (blk_same0a d6 E.count X c (by rw [ebx]; exact O.rbx) (by rw [hz]) (by rw [hz])
+    (by rw [hl]; rfl)) ?_
+  intro d8 hr8 hz8 hm8 hdf8
+  have himg8 : E.Img { st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) } d8.dmem := by
+    rw [hm8, hXs]
+    exact h.store_int himg 3 (by simp [Ctx.regions]) cnt rfl c (by simp [Ctx.regions]; omega) next _ rfl
+  refine At.seq (blk_mash2 d8 c bmin st.longcode (by omega) (by omega) (by rw [hr8])
+    (by rw [hr8]; exact hrbp) (by rw [hr8, hr15]; exact O.r15)) ?_
+  intro d9 hr9 hz9 hm9 hdf9
+  refine cont d9 (O.next _ _ _ d9 ?_ (by rw [hr9, hr8]; exact hrdi)
+    (by simp only [hz9, hz8, hz, fixZ]) (by rw [hr9, hr8, ← hX]) (by rw [hr9])
+    (by rw [hz9, hz8]) (by rw [hdf9, hdf8, hdf]) (by rw [hm9]; exact himg8))
+    ⟨by rw [hr9, hr8]; exact hrcx, by rw [hr9, hr8]; exact hrsi⟩
+  simp only [hr9, hr8, fixRegs, e10, ebx, e12, e13, e11, e14, esp]
+
+/-- Instructions 53-472: a nontrivial cell `[c, cell2]`, `next` in `rax` and `cell2` in `r9`; to the
+    cell-loop head (directly from `.Lsame0`, or through `.Lreload` after the split path). -/
 theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E st c pv d) (hsym : Sym E.P) (L : Loaded E d) (hwf : Wf E.P st) (cell2 : Nat) (hcc : c < cell2)
     (hc2 : cell2 < E.P.n) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2) (st2 : St)
     (hcell : cell E.P c cell2 st = some st2) (next : Int) (hn1 : (c : Int) < next) (hn2 : next < 2 ^ 31)
     (hrax : d.regs.rax.toBitVec = BitVec.ofNat 64 next.toNat) (st3 : St) (pv3 : Nat)
     (ha : after E.P c cell2 next st st2 = some (st3, pv3)) (Q : MachineState → Prop)
-    (cont : ∀ d', Outer E st3 next.toNat pv3 d' → At 22 d' Q) : At 40 d Q := by
+    (cont : ∀ d', Outer E st3 next.toNat pv3 d' → Loaded E d' → At 39 d' Q) : At 53 d Q := by
   have hn := h.n_lt
   have := h.n_le
   have := h.m_lt
@@ -352,8 +409,10 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   obtain ⟨⟨cnt, bmin, bmax⟩, hmem⟩ :
     ∃ r, members E.P st.lab (cell2 + 1 - c) c st.count (E.P.n + 1) 0 = r := ⟨_, rfl⟩
   have hml := members_le E.P st.lab (cell2 + 1 - c) c st.count (E.P.n + 1) 0 (Nat.zero_le _)
-  rw [hmem] at hml
-  simp only at hml
+  have hmax := cell_bmax E.P c cell2 st st2 hcell
+  have hm2 := members_two E.P st.lab (cell2 + 1 - c) c st.count (E.P.n + 1) 0
+  rw [hmem] at hml hmax hm2
+  simp only at hml hmax hm2
   have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
   have hsplits : splits E.P c cell2 st = (bmin != bmax) := by simp only [splits, hmem]
   have hcc' := cell_count E.P c cell2 st st2 hcell
@@ -361,106 +420,46 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
   simp only at hcc'
   refine At.seq (blk_cell d) ?_
   intro d4 hr4 hz4 hm4 hdf4
-  replace hr4 : d4.regs = { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) } := by rw [hr4, ← e9]
-  refine At.seq (blk_mset d4 E.P.n (by omega) (by rw [hr4]; exact L.rcx)) ?_
+  refine At.seq (blk_pick d4 (modeOf E.P) (modeOf_lt _) (by rw [hz4]; exact hz15)) ?_
   intro d5 hr5 hz5 hm5 hdf5
-  refine At.seq (blk_pick d5 (modeOf E.P) (modeOf_lt _) (by rw [hz5, hz4]; exact hz15)) ?_
-  intro d5' hr5' hz5' hm5' hdf5'
-  suffices mcont : ∀ (d6 : MachineData) (b1 b2 b3 b4 : UInt64),
-      d6.regs = { d.regs with
-        r9 := .ofBitVec (BitVec.ofNat 64 cell2), rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.1),
-        rsi := .ofBitVec (BitVec.ofNat 64 (cnt, bmin, bmax).2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } → d6.df = d.df →
-      E.Img { st with count := (cnt, bmin, bmax).1 } d6.dmem → At 78 d6 Q by
-    have hrw : d5'.regs = { { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) } with
-        rdx := d5'.regs.rdx, rcx := d5'.regs.rcx, rax := d5'.regs.rax, rdi := d5'.regs.rdi,
-        rbp := .ofBitVec (BitVec.ofNat 64 (E.P.n + 1)), rsi := .ofBitVec (BitVec.ofNat 64 0),
-        r8 := .ofBitVec (BitVec.ofNat 64 c) } := by
-      rw [hr5', hr5, hr4, ← e8] <;> rfl
-    have hzw : d5'.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } := by
-      rw [hz5', hz5, hz4, hr5, hr4, e8] <;> rfl
-    have hdfw : d5'.df = d.df := by rw [hdf5', hdf5, hdf4]
-    have himgw : E.Img st d5'.dmem := by rw [hm5', hm5, hm4]; exact O.img
-    have hr11 := O.r11
-    have hr13 := O.r13
-    by_cases h0 : modeOf E.P = 0
-    · rw [if_pos h0]
-      rw [r11v_ne (by omega)] at hr11
-      rw [r13v_ne (by omega) (by omega)] at hr13
-      exact loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
-        { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 hr11
-        hr13 O.r14 O.rbx rfl hb.2
-        hwf.lab (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _ (by omega) (by omega)
-        (by omega) (by omega) hmem hrw hzw hdfw himgw
-    rw [if_neg h0]
-    by_cases h3 : modeOf E.P = 3
-    · rw [if_pos h3]
-      rw [r11v_ne (by omega)] at hr11
-      unfold Ctx.r13v at hr13
-      rw [if_pos h3] at hr13
-      have hw1 : E.P.wn = 1 := wn1_of_mode h3 h.wn_pos
-      exact loop_one h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
-        { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12
-        O.rbx rfl hb.2 hwf.lab hw1 hr11 hr13
-        (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _ (by omega) (by omega)
-        (by omega) (by omega) hmem hrw hzw hdfw himgw
-    rw [if_neg h3]
-    by_cases h2 : modeOf E.P = 2
-    · rw [if_pos h2]
-      unfold Ctx.r11v at hr11
-      rw [if_pos h2] at hr11
-      unfold Ctx.r13v at hr13
-      rw [if_neg h3, if_pos h2] at hr13
-      exact loop_pair h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
-        { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10
-        O.rbx rfl hb.2 hwf.lab (pair_of_mode h2) hsym hr11 hr13
-        (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _ (by omega) (by omega)
-        (by omega) (by omega) hmem hrw hzw hdfw himgw
-    rw [if_neg h2]
-    have h1 : modeOf E.P = 1 := by have := modeOf_lt E.P; omega
-    rw [r11v_ne (by omega)] at hr11
-    rw [r13v_ne (by omega) (by omega)] at hr13
-    exact loop_fast h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
-      { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 hr11
-      hr13 O.r14 O.rbx rfl hb.2
-      hwf.lab (ends_of_mode h1) (cnt, bmin, bmax) mcont (cell2 + 1 - c) c st.count (E.P.n + 1) 0 d5' _ _ _ _
-      (by omega) (by omega) (by omega) (by omega) hmem hrw hzw hdfw himgw
-  intro d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6
-  simp only at hr6
-  refine At.seq (blk_mdone d6 E.A c bmin bmax (by omega) (by omega) (by rw [hz6']; exact hz6) (by rw [hz6'])
-    (by rw [hr6]) (by rw [hr6])) ?_
-  intro d7 hr7 hz7 hm7 hdf7
-  have h7bx : d7.regs.rbx.toBitVec = E.count := by rw [hr7, hr6]; exact O.rbx
-  have h7cx : d7.regs.rcx.toBitVec = BitVec.ofNat 64 c := by rw [hr7]
-  have h7z14 : d7.zmms.zmm14 = vx X := by rw [hz7, hz6', ← hrax]
-  have hl7 : Mem.loadInt d7.dmem (E.count + BitVec.ofNat 64 (4 * c)) 4 = some (st2.count c % 2 ^ 32) := by
-    rw [hm7, hcc']
-    exact h.load_int himg6 3 (by simp [Ctx.regions]) cnt rfl c (by simp [Ctx.regions]; omega)
-  by_cases heq : bmin = bmax
-  · rw [if_pos heq]
-    have hcode := hwf.code
+  -- the base record of the count loops
+  have hr1 : d5.regs = { { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) } with
+      rdx := d.regs.rdx, rcx := d.regs.rcx, rax := .ofBitVec (BitVec.ofNat 64 (modeOf E.P)), rdi := d.regs.rdi,
+      rbp := d.regs.rbp, rsi := d.regs.rsi, r8 := .ofBitVec (BitVec.ofNat 64 c) } := by
+    rw [hr5, hr4, ← e8, ← e9]
+  have hzw : d5.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } := by
+    rw [hz5, hz4, hr4, e8]
+  have hdfw : d5.df = d.df := by rw [hdf5, hdf4]
+  have himgw : E.Img { st with count := st.count } d5.dmem := by rw [hm5, hm4]; exact O.img
+  have hr11 := O.r11
+  have hr13 := O.r13
+  -- the no-split path, from `.Lsame0`
+  have same : ∀ (d6 : MachineData), fixRegs d6.regs = fixRegs d.regs → d6.regs.rdi.toBitVec = E.A →
+      d6.regs.rcx.toBitVec = BitVec.ofNat 64 E.P.n → d6.regs.rsi.toBitVec = E.posp →
+      d6.regs.rbp.toBitVec = BitVec.ofNat 64 bmin → d6.regs.r15 = d.regs.r15 →
+      d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } →
+      d6.df = d.df → E.Img { st with count := cnt } d6.dmem → bmin = bmax → At 29 d6 Q := by
+    intro d6 hfix hrdi hrcx hrsi hrbp hr15 hz hdf himg heq
     have hcell' : cell E.P c cell2 st = some { st with count := cnt, longcode := mash st.longcode (bmin + c) } := by
       simp only [cell, hmem]; rw [if_pos heq]
     rw [hcell'] at hcell
     cases hcell
-    refine At.seq (blk_unsplit d7 E.count X c h7bx h7cx h7z14 (by rw [hl7]; rfl)) ?_
-    intro d8 hr8 hz8 hm8 hdf8
-    have himg8 : E.Img { st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) } d8.dmem := by
-      rw [hm8, hm7, hXs]
-      exact h.store_int himg6 3 (by simp [Ctx.regions]) cnt rfl c (by simp [Ctx.regions]; omega) next _ rfl
-    refine At.seq (blk_mash2 d8 c bmin st.longcode (by omega) (by omega) (by rw [hr8]; exact h7cx)
-      (by rw [hr8, hr7, hr6]) (by rw [hr8, hr7, hr6]; exact O.r15)) ?_
-    intro d9 hr9 hz9 hm9 hdf9
     have hafter : after E.P c cell2 next st { st with count := cnt, longcode := mash st.longcode (bmin + c) } =
         some ({ st with count := upd cnt c next, longcode := mash st.longcode (bmin + c) }, c) := by
       unfold after; rw [hsplits, heq]; simp
     rw [hafter, Option.some.injEq, Prod.mk.injEq] at ha
-    obtain ⟨rfl, rfl⟩ := ha
-    exact cont d9 (O.next _ _ _ d9 (by simp only [hr9, hr8, hr7, hr6, fixRegs]) (by rw [hr9, hr8, hr7] <;> rfl)
-      (by simp only [hz9, hz8, hz7, hz6', fixZ]) (by rw [hr9, hr8, hX] <;> rfl) (by rw [hr9] <;> rfl)
-      (by rw [hz9, hz8] <;> rfl)
-      (by rw [hdf9, hdf8, hdf7, hdf6]) (by rw [hm9]; exact himg8))
-  · rw [if_neg heq]
+    exact same_path h O hwf cell2 hc2 hcc next hn1 hn2 X hX hXs cnt bmin (by omega) st3 pv3
+      ⟨ha.1.symm, ha.2.symm⟩ Q cont d6 hfix hrdi hrcx hrsi hrbp hr15 (by rw [hz, hrax]) hdf himg
+  -- the split path, from `.Lsplit0`
+  have split : ∀ (d6 : MachineData) (b1 b2 b3 b4 : UInt64),
+      d6.regs = { { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) } with
+        rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 bmin),
+        rsi := .ofBitVec (BitVec.ofNat 64 bmax), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
+      d6.zmms = { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } →
+      d6.df = d.df → E.Img { st with count := cnt } d6.dmem → bmin ≠ bmax → At 321 d6 Q := by
+    intro d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6 heq
+    refine At.seq (blk_lsplit0 d6 E.A c (by rw [hz6']; exact hz6) (by rw [hz6'])) ?_
+    intro d7 hr7 hz7 hm7 hdf7
     refine cell_split h st st2 c cell2 bmin bmax cnt (by omega) hb.2 hwf hmem heq hcell d7 Q
       (by rw [hr7]) (by rw [hr7]) (by rw [hr7, hr6]) (by rw [hr7, hr6]) (by rw [hr7, hr6] <;> rfl)
       (by rw [hr7, hr6]; exact O.r10) (by rw [hr7, hr6]; exact O.rbx) (by rw [hr7, hr6]; exact O.r15)
@@ -497,18 +496,94 @@ theorem step_cell {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {c pv : Nat} {d :
       (by rw [hz2, hz1, hz', hr7, hr6]) (by rw [hz2, hz1, hz', hr7, hr6]) (by rw [hz2, hz1, hz', hr7, hr6])
       (by rw [hz2, hz1, hz', hr7, hr6])) ?_
     intro d3 hr3' hz3' hm3' hdf3'
-    exact cont d3 (O.next _ _ _ d3 (by simp only [hr3', hr2, hr', hr7, hr6, fixRegs])
+    refine reload h (O.next { st2 with count := res.1 } next.toNat res.2 d3 (by simp only [hr3', hr2, hr', hr7, hr6, fixRegs])
       (by rw [hr3', hr2, hr', hr7] <;> rfl)
       (by simp only [hz3', hz2, hz1, hz', hz7, hz6', fixZ]) (by rw [hr3', hr2, hX] <;> rfl)
       (by rw [hr3', hr2, hr'] <;> rfl) (by rw [hz3', hr2] <;> rfl)
-      (by rw [hdf3', hdf2, hdf1, hdf', hdf7, hdf6]) (by rw [hm3']; exact Ctx.img_congr rfl himg2))
+      (by rw [hdf3', hdf2, hdf1, hdf', hdf7, hdf6]) (by rw [hm3']; exact Ctx.img_congr rfl himg2)) Q ?_
+    intro d4 O4 L4
+    exact cont d4 O4 L4
+  by_cases h0 : modeOf E.P = 3
+  · rw [if_pos h0]
+    rw [r11v_ne (by omega)] at hr11
+    unfold Ctx.r13v at hr13
+    rw [if_pos h0] at hr13
+    have hw1 : E.P.wn = 1 := wn1_of_mode h0 h.wn_pos
+    refine loop_one h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+      { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12
+      O.rbx rfl hb.2 hwf.lab hw1 hr11 hr13 c (cnt, bmin, bmax) d.regs.rsi ?_ ?_ st.count d5 _ _ _ hcc hmem hmax
+      hr1 hzw hdfw himgw
+    · intro d6 b1 b2 b3 b4 hK heq hr6 hz6' hdf6 himg6
+      obtain ⟨e2, e4⟩ := hK
+      exact same d6 (by rw [hr6]; try rfl) (by rw [hr6, e4]; exact O.rdi) (by rw [hr6, e2]; exact L.rcx)
+        (by rw [hr6]; exact L.rsi) (by rw [hr6]) (by rw [hr6]) hz6' hdf6 himg6 heq
+    · intro hne d6 b1 b2 b3 b4 _ hr6 hz6' hdf6 himg6
+      exact split d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6 hne
+  rw [if_neg h0]
+  by_cases h2 : modeOf E.P = 2
+  · rw [if_pos h2]
+    unfold Ctx.r11v at hr11
+    rw [if_pos h2] at hr11
+    unfold Ctx.r13v at hr13
+    rw [if_neg h0, if_pos h2] at hr13
+    refine loop_pair h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+      { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10
+      O.rbx rfl hb.2 hwf.lab (pair_of_mode h2) hsym hr11 hr13 c (cnt, bmin, bmax) d.regs.rsi ?_ ?_ st.count d5
+      _ _ _ _ hcc hmem hmax hr1 hzw hdfw himgw
+    · intro d6 b1 b2 b3 b4 hK heq hr6 hz6' hdf6 himg6
+      have hrdi : d6.regs.rdi.toBitVec = E.A := by rw [hr6, hK]; exact O.rdi
+      refine At.seq (blk_same d6 E.A E.P.n hn hrdi
+        (by rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct himg6 80 4 (by omega)).trans h.f_n)) ?_
+      intro d7 hr7 hz7 hm7 hdf7
+      exact same d7 (by rw [hr7, hr6]; try rfl) (by rw [hr7]; exact hrdi) (by rw [hr7])
+        (by rw [hr7, hr6]; exact L.rsi) (by rw [hr7, hr6]) (by rw [hr7, hr6]) (by rw [hz7, hz6'])
+        (by rw [hdf7, hdf6]) (by rw [hm7]; exact himg6) heq
+    · intro hne d6 b1 b2 b3 b4 _ hr6 hz6' hdf6 himg6
+      exact split d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6 hne
+  rw [if_neg h2]
+  by_cases h1 : modeOf E.P = 1
+  · rw [if_pos h1]
+    rw [r11v_ne (by omega)] at hr11
+    rw [r13v_ne (by omega) (by omega)] at hr13
+    refine loop_fast h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+      { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 hr11
+      hr13 O.r14 O.rbx rfl hb.2 hwf.lab (ends_of_mode h1) c (cnt, bmin, bmax) d.regs.rsi ?_ ?_ st.count d5
+      _ _ _ _ hcc hmem hmax hr1 hzw hdfw himgw
+    · intro d6 b1 b2 b3 b4 hK heq hr6 hz6' hdf6 himg6
+      have hrdi : d6.regs.rdi.toBitVec = E.A := by rw [hr6, hK]; exact O.rdi
+      refine At.seq (blk_same d6 E.A E.P.n hn hrdi
+        (by rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct himg6 80 4 (by omega)).trans h.f_n)) ?_
+      intro d7 hr7 hz7 hm7 hdf7
+      exact same d7 (by rw [hr7, hr6]; try rfl) (by rw [hr7]; exact hrdi) (by rw [hr7])
+        (by rw [hr7, hr6]; exact L.rsi) (by rw [hr7, hr6]) (by rw [hr7, hr6]) (by rw [hz7, hz6'])
+        (by rw [hdf7, hdf6]) (by rw [hm7]; exact himg6) heq
+    · intro hne d6 b1 b2 b3 b4 _ hr6 hz6' hdf6 himg6
+      exact split d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6 hne
+  rw [if_neg h1]
+  have h0' : modeOf E.P = 0 := by have := modeOf_lt E.P; omega
+  rw [r11v_ne (by omega)] at hr11
+  rw [r13v_ne (by omega) (by omega)] at hr13
+  refine loop_member h st cell2 { d.regs with r9 := .ofBitVec (BitVec.ofNat 64 cell2) }
+    { d.zmms with zmm14 := vx d.regs.rax.toBitVec, zmm7 := vx (BitVec.ofNat 64 c) } d.df Q O.r10 O.r12 hr11
+    hr13 O.r14 O.rbx rfl hb.2 hwf.lab c (cnt, bmin, bmax) d.regs.rsi ?_ ?_ st.count d5 _ _ _ _ _ hcc hmem hmax
+    hr1 hzw hdfw himgw
+  · intro d6 b1 b2 b3 b4 _ heq hr6 hz6' hdf6 himg6
+    have hsix : d6.zmms.zmm6 = vx E.A := by rw [hz6']; exact hz6
+    refine At.seq (blk_sameR d6 E.A E.bucket E.P.n hn hsix
+      (by rw [toNat_ofNat32 _ (by omega)]; exact (h.load_struct himg6 80 4 (by omega)).trans h.f_n)
+      ((h.load_struct himg6 56 8 (by omega)).trans h.p_bucket)) ?_
+    intro d7 hr7 hz7 hm7 hdf7
+    exact same d7 (by rw [hr7, hr6]; try rfl) (by rw [hr7]) (by rw [hr7]) (by rw [hr7]; try rfl)
+      (by rw [hr7, hr6]) (by rw [hr7, hr6]) (by rw [hz7, hz6']) (by rw [hdf7, hdf6]) (by rw [hm7]; exact himg6) heq
+  · intro hne d6 b1 b2 b3 b4 _ hr6 hz6' hdf6 himg6
+    exact split d6 b1 b2 b3 b4 hr6 hz6' hdf6 himg6 hne
 
-/-- The cell loop, from its head at instruction 26, with at most `k` listed cells left. -/
+/-- The cell loop, from its head `.Louter` at instruction 39, with at most `k` listed cells left. -/
 theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (hsym : Sym E.P) (st' : St) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
     ∀ (k c pv : Nat) (st : St) (d : MachineData), Outer E st c pv d → Loaded E d → Wf E.P st →
       CntOk E.P st → pv < E.P.n → c < 2 ^ 31 →
-      RefineCells.cells E.P k c pv st = some st' → At 26 d (Final E ra st') := by
+      RefineCells.cells E.P k c pv st = some st' → At 39 d (Final E ra st') := by
   have hn := h.n_lt
   have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   intro k
@@ -564,7 +639,7 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (hsym : Sym E.P) (st' : St) (ra
         -- `cell1 = next`, back to the loop head
         have head : ∀ (st3 : St) (d4 : MachineData), Outer E st3 c pv d4 → Loaded E d4 → CntOk E.P st3 →
             Wf E.P st3 → d4.regs.rax.toBitVec = BitVec.ofNat 64 (st.count c).toNat →
-            RefineCells.cells E.P k (st.count c).toNat pv st3 = some st' → At 37 d4 (Final E ra st') := by
+            RefineCells.cells E.P k (st.count c).toNat pv st3 = some st' → At 50 d4 (Final E ra st') := by
           intro st3 d4 O4 L4 hc4 hw4 hax hcl
           refine At.seq (blk_head d4) ?_
           intro d5 hr5 hz5 hm5 hdf5
@@ -622,9 +697,8 @@ theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) (hsym : Sym E.P) (st' : St) (ra
             hcnt2 st3 pv3 ha
           refine step_cell h O2 hsym L2 hwf cell2 (by omega) hcb.2 (by rw [hr2]) st2 hcl (st.count c) hn1 hnb.2 h2ax
             st3 pv3 ha _ ?_
-          intro d3 O3
-          exact reload h O3 _ fun d4 O4 L4 => ih _ _ _ d4 O4 L4 (after_wf E.P c cell2 _ st st2 hwf2 st3 pv3 ha)
-            hcA hpA (by omega) hcells'
+          intro d4 O4 L4
+          exact ih _ _ _ d4 O4 L4 (after_wf E.P c cell2 _ st st2 hwf2 st3 pv3 ha) hcA hpA (by omega) hcells'
     · rw [RefineCells.cells, if_neg hcn] at hcells
       cases hcells
       exact finish h O L (by omega) hc31 ra hret
