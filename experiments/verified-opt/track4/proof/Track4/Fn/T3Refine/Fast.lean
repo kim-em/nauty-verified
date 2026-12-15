@@ -35,7 +35,7 @@ theorem t3_kpush : dA3 kPush = Int64.ofInt 0x4098f8 :=
 section
 variable (hStart : ∀ [WellFormedLayout t3Prog], SegStartE)
   (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2E)
-  (hTriv : ∀ [WellFormedLayout t3Prog], SegTrivE) (hNt : ∀ [WellFormedLayout t3Prog], SegNtE)
+  (hTriv : SegTrivD) (hNt : SegNtD)
   (hFin : ∀ [WellFormedLayout t3Prog], SegFinish)
 include hStart hSplit hTriv hNt hFin
 

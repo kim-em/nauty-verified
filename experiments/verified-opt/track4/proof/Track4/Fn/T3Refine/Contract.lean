@@ -1,7 +1,7 @@
 import Track4.Fn.T3Refine.Fast
 import Track4.Fn.T3Refine.Init
 import Track4.Fn.T3Refine.Finish
-import Track4.Fn.T3Refine.TrivCell
+import Track4.Fn.T3Refine.TrivD
 import Track4.Fn.T3Refine.NtPass
 import Track4.Fn.T3Refine.Split2
 
@@ -11,7 +11,7 @@ import Track4.Fn.T3Refine.Split2
 `dense_t3_refine_spec_of`: at `0x4098c0` (`t3_refine`'s entry) `RefineContract` holds, given the
 old `refine`'s contract at `0x407d10` (`hold`, the guard's fallback) and the splitter-end segment
 `SegSplit2E`. The guard is `dense_guard`, the fast path `fast_spec` with the proved segments
-`seg_startE`, `seg_trivE`, `seg_ntE`, `seg_finish`. `dense_t3_refine_spec` closes `SegSplit2E`
+`seg_startE`, `seg_trivD`, `seg_ntD`, `seg_finish`. `dense_t3_refine_spec` closes `SegSplit2E`
 with `seg_split2E` (Split2.lean).
 -/
 
@@ -33,7 +33,7 @@ theorem dense_t3_refine_spec_of (hSplit : ∀ [WellFormedLayout t3Prog], SegSpli
       active numcells dnSz dn R ra :=
   t3_contract_of_fast d ctx g gw M pl pp level pnc pcnt pact pcode lab ptn active numcells dnSz dn
     R ra hold
-    (fast_spec (fun {_} => seg_startE) hSplit (fun {_} => seg_trivE) (fun {_} => seg_ntE)
+    (fast_spec (fun {_} => seg_startE) hSplit seg_trivD seg_ntD
       (fun {_} => seg_finish) d (by omega) ctx g gw M pl pp level pnc pcnt pact pcode lab ptn
       active numcells dnSz dn R ra)
 
