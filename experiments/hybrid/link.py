@@ -3,7 +3,8 @@
 Both programs call the leaf `nextelement`. The dense program also calls `refine_core`,
 `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core` and `permset_core`, linked from
 `asm/refine_core.S`, `asm/refine_cells.S`, `asm/refine_trivial.S`, `asm/bestcell_core.S`,
-`asm/isautom_core.S` and `asm/permset_core.S`; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
+`asm/isautom_core.S` and `asm/permset_core.S`; both programs call `nv_put_core` (nv_io's
+nv_put_ints), linked from `asm/nv_put_core.S` after the other routines; `refine_core` calls `refine_cells` and `refine_trivial`, and the three are
 linked in this order, next to each other, so that check.sh decodes them as one contiguous
 `rcProgram` (rc_programs.py checks the order and the gaps); the sparse program (which does not link `naugraph`)
 calls `refine_sg_pure` and `bestcell_sg_core`, linked from `asm/refine_sg.S` and
@@ -65,9 +66,11 @@ def link(c4l, compcert, original, out, kind="dense"):
         routines.append(("bestcell_core", routine(here / "asm/bestcell_core.S", "bc")))
         routines.append(("isautom_core", routine(here / "asm/isautom_core.S", "ia")))
         routines.append(("permset_core", routine(here / "asm/permset_core.S", "ps")))
+        routines.append(("nv_put_core", routine(here / "asm/nv_put_core.S", "pu")))
     else:
         routines.append(("refine_sg_pure", routine(here / "asm/refine_sg.S", "sg")))
         routines.append(("bestcell_sg_core", routine(here / "asm/bestcell_sg_core.S", "bs")))
+        routines.append(("nv_put_core", routine(here / "asm/nv_put_core.S", "pu")))
     # Require an actual reference resolved by the linker across these objects. With refine_core
     # external, the compiled callers need not call refine_cells and refine_trivial themselves:
     # refine_core's object references them.

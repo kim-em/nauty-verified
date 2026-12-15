@@ -38,4 +38,7 @@ for f in dense_main sparse_main; do
   export_unit "$f" "$here/c/harness/$f.c" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
 done
 export_unit zalloc "$here/c/harness/zalloc.c"
-export_unit nv_io "$here/c/harness/nv_io.c"
+# c/opt/nv_io.c is nv_io.c with nv_put_ints calling nv_put_core (c_source.nv_io_put_core).
+nv_io_src="$here/c/harness/nv_io.c"
+[ -f "$here/c/opt/nv_io.c" ] && nv_io_src="$here/c/opt/nv_io.c"
+export_unit nv_io "$nv_io_src"

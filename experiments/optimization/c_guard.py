@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from c_source import CANDIDATES, SPARSE_CANDIDATES, candidate_source, sparse_candidate_source
+from c_source import CANDIDATES, SPARSE_CANDIDATES, candidate_source, sparse_candidate_source, nv_io_candidate_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -26,9 +26,10 @@ SPARSE_UNITS = ["sparse_main", "nauty", "nautil", "nausparse", "schreier", "naur
 def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_list=UNITS, rewrites=None):
     """Run the CompCert frontend on the C units (by default the dense program's seven) into
     work/c/csyntax. Units are read from the pinned sources; `rewrites` maps a unit name to a
-    rewrite of its text (by default `rewrite` for naugraph unless `stock`)."""
+    rewrite of its text (by default `rewrite` for naugraph and nv_io_candidate_source for nv_io
+    unless `stock`)."""
     if rewrites is None:
-        rewrites = {} if stock else {"naugraph": rewrite}
+        rewrites = {} if stock else {"naugraph": rewrite, "nv_io": nv_io_candidate_source}
     src = ROOT/"c/nauty-2.9.3"
     tags = subprocess.check_output(["bash", "-c",
         '. "$1"; printf "%s\\n" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG', "_", ROOT/"c/flags.sh"], text=True).splitlines()
@@ -57,6 +58,13 @@ def regenerate(work, compcert, includes, stock, rewrite=candidate_source, units_
                                 preprocessed=str(work/"input.i"), csyntax=str(dest)))
         finally:
             bridge.close()
+
+
+def check_nv_io():
+    """Both programs share the nv_io unit: c/opt/nv_io.c (the one scripts/export_csyntax.sh exports)
+    must be c_source.nv_io_candidate_source of c/harness/nv_io.c."""
+    if (ROOT/"c/opt/nv_io.c").read_text() != nv_io_candidate_source(ROOT/"c/harness/nv_io.c"):
+        raise SystemExit("c/opt/nv_io.c is not c_source.nv_io_candidate_source of c/harness/nv_io.c")
 
 
 def lean_env(work):
@@ -131,6 +139,7 @@ def main():
     # The repository's own optimized unit must be the default candidate's text.
     if (ROOT/"c/opt/naugraph.c").read_text() != candidate_source(ROOT/"c/nauty-2.9.3/naugraph.c"):
         raise SystemExit("c/opt/naugraph.c is not c_source.candidate_source of the pinned naugraph.c")
+    check_nv_io()
     subprocess.run(["lake", "build", "NautyVerified.Statement.Final"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
     with tempfile.TemporaryDirectory() as tmp:
@@ -196,12 +205,13 @@ def main_sparse(args):
     rewrite = SPARSE_CANDIDATES[args.sparse]
     if (ROOT/"c/opt/nausparse.c").read_text() != sparse_candidate_source(ROOT/"c/nauty-2.9.3/nausparse.c"):
         raise SystemExit("c/opt/nausparse.c is not c_source.sparse_candidate_source of the pinned nausparse.c")
+    check_nv_io()
     subprocess.run(["lake", "build", "NautyVerified.Statement.SparseFinal"], cwd=ROOT, check=True)
     compcert = args.compcert.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         regenerate(work, compcert, args.includes, False, units_list=SPARSE_UNITS,
-                   rewrites={"nausparse": rewrite})
+                   rewrites={"nausparse": rewrite, "nv_io": nv_io_candidate_source})
         lean, env = lean_env(work)
         def module(source, name):
             shutil.copy(source, work / (name + ".lean"))

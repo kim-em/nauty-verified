@@ -3661,3 +3661,129 @@ def cells_list_ps(original):
 
 CANDIDATES["cellsps"] = cells_list_ps
 candidate_source = cells_list_ps
+
+
+# Track 2: nv_io.c's nv_put_ints converts runs of numbers in [0, 9999] with nv_put_core (the
+# interface of asm/nv_put_core.S) into the private buffer nv_pis and copies them into nv_outbuf
+# with volatile byte stores. The flush check and the conversion of any other number are
+# nv_put_ints's original code. nv_put, nv_read, nv_read_ints and nv_flush are unchanged.
+NV_PUT_INTS_OLD = """/* nv_put's body for each of a[0..n). */
+int nv_put_ints(int pos, int *a, long n) {
+  unsigned long w, t;
+  int len, i;
+  long x, j;
+  for (j = 0; j < n; j++) {
+    x = a[j];
+    if (pos > NV_CAP - 24) {
+      nv_syswrite(nv_outbuf, pos);
+      pos = 0;
+    }
+    if (x < 0) {
+"""
+
+NV_PUT_INTS_OLD_TAIL = """    pos = pos + len + 1;
+  }
+  return pos;
+}
+"""
+
+NV_PUT_CORE = """/* The decimal text of a[j], a[j+1], ... (each number's digits without leading zeros, then
+   '\\n') into buf, for numbers in [0, 9999]: it stops before the first a[j+k] outside [0, 9999],
+   at j + k = n, or once pos plus the text's length exceeds NV_CAP - 24. Each number is the
+   word v, whose low bytes are its text and the rest zero, stored as 8 bytes. Requires
+   0 <= j < n, 0 <= a[j] <= 9999, 0 <= pos <= NV_CAP - 24 and buf of NV_CAP bytes; returns
+   (k << 32) | len (the count and the text's length). */
+long nv_put_core(int *a, long n, long j, long pos, unsigned char *buf) {
+  unsigned long w, hi, m, t, v;
+  long k, len, z8, b;
+  k = 0;
+  len = 0;
+  for (;;) {
+    w = (unsigned long)(long)a[j + k];
+    if (w > 9999UL) break;
+    hi = (w * 5243UL) >> 19;
+    m = (w << 16) + hi - hi * 6553600UL;
+    t = ((m * 103UL) >> 10) & 0x000F000FUL;
+    v = (m << 8) + t - t * 2560UL;
+    z8 = 8 * ((w < 1000UL) + (w < 100UL) + (w < 10UL));
+    v = (v + 0x0A30303030UL) >> z8;
+    for (b = 0; b < 8; b++)
+      buf[len + b] = (unsigned char)(v >> (8 * b));
+    len = len + 5 - z8 / 8;
+    k++;
+    if (pos + len > NV_CAP - 24) break;
+    if (j + k >= n) break;
+  }
+  return (k << 32) | len;
+}
+
+static unsigned char nv_pis[NV_CAP];
+
+/* nv_put's body for each of a[0..n); runs of numbers in [0, 9999] go through nv_put_core
+   and are copied from nv_pis into nv_outbuf, one volatile byte store per byte. */
+int nv_put_ints(int pos, int *a, long n) {
+  unsigned long w, t;
+  int len, i;
+  long x, j, r, m;
+  volatile unsigned char *o;
+  unsigned char *p, *e;
+  j = 0;
+  while (j < n) {
+    x = a[j];
+    if (pos > NV_CAP - 24) {
+      nv_syswrite(nv_outbuf, pos);
+      pos = 0;
+    }
+    if ((unsigned long)x <= 9999UL) {
+      r = nv_put_core(a, n, j, (long)pos, nv_pis);
+      m = r & 4294967295L;
+      j = j + (r >> 32);
+      o = nv_outbuf + pos;
+      p = nv_pis;
+      e = nv_pis + (m & ~3L);
+      while (p < e) {
+        o[0] = p[0];
+        o[1] = p[1];
+        o[2] = p[2];
+        o[3] = p[3];
+        o = o + 4;
+        p = p + 4;
+      }
+      e = nv_pis + m;
+      while (p < e) {
+        *o = *p;
+        o++;
+        p++;
+      }
+      pos = (int)(pos + m);
+      continue;
+    }
+    if (x < 0) {
+"""
+
+NV_PUT_INTS_NEW_TAIL = """    pos = pos + len + 1;
+    j++;
+  }
+  return pos;
+}
+"""
+
+
+def nv_io_put_core(original):
+    """c/harness/nv_io.c with nv_put_ints's loop calling nv_put_core (the interface of
+    asm/nv_put_core.S, defined before it) for each run of numbers in [0, 9999], then copying
+    the run's text from the static nv_pis into nv_outbuf four volatile bytes at a time and the
+    rest one at a time (every byte of nv_outbuf[pos .. pos + len) is stored once, in order).
+    The loop is a while loop over j; the flush check and the code for a number outside
+    [0, 9999] are the original's (that code now ends with j++). This is c/opt/nv_io.c on
+    opt/track2."""
+    text = _text(original)
+    a = text.index(NV_PUT_INTS_OLD)
+    b = text.index(NV_PUT_INTS_OLD_TAIL, a)
+    body = text[a + len(NV_PUT_INTS_OLD):b]
+    return (text[:a] + NV_PUT_CORE + body + NV_PUT_INTS_NEW_TAIL
+            + text[b + len(NV_PUT_INTS_OLD_TAIL):])
+
+
+NV_IO_CANDIDATES = {"stock": _text, "putcore": nv_io_put_core}
+nv_io_candidate_source = nv_io_put_core
