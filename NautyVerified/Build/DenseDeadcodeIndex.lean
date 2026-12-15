@@ -8,6 +8,7 @@ import NautyVerified.Build.DenseDeadcode.Cheapautom
 import NautyVerified.Build.DenseDeadcode.Condaddgenerator
 import NautyVerified.Build.DenseDeadcode.Deleteunmarked
 import NautyVerified.Build.DenseDeadcode.DenseMainEmitGenerator
+import NautyVerified.Build.DenseDeadcode.DenseMainNvReadEdges
 import NautyVerified.Build.DenseDeadcode.Densenauty
 import NautyVerified.Build.DenseDeadcode.Doref
 import NautyVerified.Build.DenseDeadcode.Dumpschreier

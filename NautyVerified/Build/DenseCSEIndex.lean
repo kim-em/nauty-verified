@@ -8,6 +8,7 @@ import NautyVerified.Build.DenseCSE.Cheapautom
 import NautyVerified.Build.DenseCSE.Condaddgenerator
 import NautyVerified.Build.DenseCSE.Deleteunmarked
 import NautyVerified.Build.DenseCSE.DenseMainEmitGenerator
+import NautyVerified.Build.DenseCSE.DenseMainNvReadEdges
 import NautyVerified.Build.DenseCSE.Densenauty
 import NautyVerified.Build.DenseCSE.Doref
 import NautyVerified.Build.DenseCSE.Dumpschreier
