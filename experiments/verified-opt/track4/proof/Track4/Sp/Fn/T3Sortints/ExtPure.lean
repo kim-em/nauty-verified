@@ -216,6 +216,21 @@ theorem final_arr (P : Par) (hB : Base P) {base W : Nat} {B : Nat → BitVec 64}
   · rw [splice_out _ _ _ q (by rw [hlen]; omega), hwr.out q (by omega)]
     rfl
 
+/-- **The readout order does not affect the result.** Whatever order the extraction visits the
+set bits in (ascending via `popcnt` here, descending via `bsr` before), once it has written
+`base + (offs B (64 W))[q]` at `start + q` for every `q < n` (`Wr … n`), the array is `X` with the
+segment replaced by `sortCells` of the segment. -/
+theorem readout_sorted (P : Par) (hB : Base P) {base W : Nat} {B : Nat → BitVec 64}
+    {xv : Nat → Int} (hF : Final P base W B) (hW : Win P base W) (hwr : Wr P base W B P.len xv) :
+    xv = arrInt (splice P.X P.start
+      (sortCells (P.X.extract P.start (P.start + P.len))).toList) := by
+  have hin : ∀ v ∈ xs P, base ≤ v ∧ v < base + 64 * W := by
+    intro v hv
+    simp only [xs, List.mem_map, List.mem_range] at hv
+    obtain ⟨q, hq, rfl⟩ := hv; exact hW.inw q hq
+  rw [← final_arr P hB hF hW hwr, outL, bitmap_sorted (xs P) base W B hF.nd hin hF.rep,
+    xs_toArray P hB.hb]
+
 theorem final_extract (P : Par) (hB : Base P) {base W : Nat} {B : Nat → BitVec 64}
     (hF : Final P base W B) (hW : Win P base W) :
     (splice P.X P.start (outL base W B)).extract P.start (P.start + P.len) =

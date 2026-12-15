@@ -77,6 +77,18 @@ theorem bit_facts (P : Par) (hB : Base P) {base W : Nat} (hW : Win P base W) {B 
   · simp [h, show c ≤ r by omega, show b + 1 ≤ r by omega]
   · simp [h, show ¬ b + 1 ≤ r by omega]
 
+/-- **Every access of the readout is in bounds**: the bitmap word read (`d`) is one of the 64
+words of the frame, the array write (`start + i`) is inside `X` (indeed inside the segment), and
+the written value fits the `int` store. -/
+theorem readout_in_bounds (P : Par) (hB : Base P) {base W : Nat} (hW : Win P base W)
+    {B : Nat → BitVec 64} (hF : Final P base W B) {d i c b : Nat} {word : BitVec 64} (hdw : d < W)
+    (hw : ∀ r < 64, word.getLsbD r = (decide (c ≤ r) && (B d).getLsbD r))
+    (hi : i = (offs B (64 * d + c)).length) (hL : LB word b) :
+    d < 64 ∧ i < P.len ∧ P.start + i < P.X.size ∧ base + (64 * d + b) < 2 ^ 31 := by
+  obtain ⟨-, hil, -, hv, -⟩ := bit_facts P hB hW hF hdw hw hi hL
+  have := hW.w64; have := hB.hb
+  exact ⟨by omega, hil, by omega, hv⟩
+
 theorem addm1 (w : BitVec 64) : w + BitVec.ofInt 64 (Int64.toInt (-1)) = w - 1#64 := by
   rw [show BitVec.ofInt 64 (Int64.toInt (-1)) = -1#64 from rfl, BitVec.sub_eq_add_neg]
 
