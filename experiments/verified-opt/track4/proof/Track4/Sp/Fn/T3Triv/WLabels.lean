@@ -12,7 +12,7 @@ import Track4.Dense.LayoutShadow2
 * `sparse_label_L40de80` / `_L40de83` / `_L40deda` (the TPMC entries, pieces 082 / 083 / 084),
   `_L40bc72` / `_L40bc33` (gcc's `memset` blocks, piece 060's 1177 / 1162; `refineSgProg`'s 1180 / 1165), `_L40b4fa` /
   `_L40b505` (`refine_sg`'s `PassEnd` 683 / `BotIn` 686).
-* The four exits of piece 084 (its indices 4, 9, 191, 194 = `tpProg`'s 26, 31, 213, 216):
+* The four exits of piece 084 (its indices 4, 9, 373, 376 = `tpProg`'s 26, 31, 395, 398):
   `tp_jg26`, `tp_jg31` (`jcc` steps), `tp_jmp213`, `tp_jmp216` (`jmp` steps), at their
   whole-program addresses.
 * `sA_1180` etc.: those targets as `refineSgProg` addresses.
@@ -155,7 +155,7 @@ theorem sA_1165 : sgA 1165 = 0x40bc33 := by simp only [sgA_eq]; decide
 theorem sA_683 : sgA 683 = 0x40b4fa := by simp only [sgA_eq]; decide
 theorem sA_686 : sgA 686 = 0x40b505 := by simp only [sgA_eq]; decide
 
-/-! ## The four exits of piece 084 (`tpProg`'s 26, 31, 213, 216 = piece 084's 4, 9, 191, 194) -/
+/-! ## The four exits of piece 084 (`tpProg`'s 26, 31, 395, 398 = piece 084's 4, 9, 373, 376) -/
 
 theorem chunk084_d4 : (sparseProgs[84]'(by decide))[4]? =
     some (.instr (.regular .W64 .W64 (.jcc .g "L40bc72"))) := by decide +kernel
@@ -206,24 +206,24 @@ theorem tp_jg31 {R : MachineData → Prop} {post : MachineState → Prop} {init 
   · rw [a84, h9]; exact hseg
   · rw [a84, h10]; exact hnot
 
-/-- The `PassEnd` exit `jmp` (`tpProg`'s 213, `0x40e1d6`) to `0x40b4fa`. -/
+/-- The `PassEnd` exit `jmp` (`tpProg`'s 395, `0x40e437`) to `0x40b4fa`. -/
 theorem tp_jmp213 {R : MachineData → Prop} {post : MachineState → Prop} {init : MachineState}
     (hrun : Eventually (step1 sparseProg.toExecutable)
-      (fun s => s.pc = 0x40e1d6 ∧ R s.data) init)
+      (fun s => s.pc = 0x40e437 ∧ R s.data) init)
     (hk : ∀ s, R s → Eventually (step1 sparseProg.toExecutable) post ⟨s, 0x40b4fa⟩) :
     Eventually (step1 sparseProg.toExecutable) post init := by
-  have h : (placedExe 0x40deda chunk084_expected).addrOf 191 = 0x40e1d6 := by decide +kernel
+  have h : (placedExe 0x40deda chunk084_expected).addrOf 373 = 0x40e437 := by decide +kernel
   refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 191) chunk084_d191
     sparse_label_L40b4fa (R := R) ?_ hk
   rw [a84, h]; exact hrun
 
-/-- The `BotIn` exit `jmp` (`tpProg`'s 216, `0x40e1e0`) to `0x40b505`. -/
+/-- The `BotIn` exit `jmp` (`tpProg`'s 398, `0x40e441`) to `0x40b505`. -/
 theorem tp_jmp216 {R : MachineData → Prop} {post : MachineState → Prop} {init : MachineState}
     (hrun : Eventually (step1 sparseProg.toExecutable)
-      (fun s => s.pc = 0x40e1e0 ∧ R s.data) init)
+      (fun s => s.pc = 0x40e441 ∧ R s.data) init)
     (hk : ∀ s, R s → Eventually (step1 sparseProg.toExecutable) post ⟨s, 0x40b505⟩) :
     Eventually (step1 sparseProg.toExecutable) post init := by
-  have h : (placedExe 0x40deda chunk084_expected).addrOf 194 = 0x40e1e0 := by decide +kernel
+  have h : (placedExe 0x40deda chunk084_expected).addrOf 376 = 0x40e441 := by decide +kernel
   refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 194) chunk084_d194
     sparse_label_L40b505 (R := R) ?_ hk
   rw [a84, h]; exact hrun

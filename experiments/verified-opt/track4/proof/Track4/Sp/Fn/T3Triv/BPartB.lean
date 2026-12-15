@@ -1,9 +1,9 @@
 import Track4.Sp.Fn.T3Triv.BPartA
 
 /-!
-# TPMC half B: the partition's load-test blocks (113-115, 122-124, 131-133)
+# TPMC half B: the partition's load-test blocks (304-306, 313-315)
 
-`bpa_lt i` (`i` = 113, 122, 131): from `TPL k`, `rdx = lab[first + k]`, `rax += 1`, `cmpw` of
+`bpa_lt i` (`i` = 313, 304): from `TPL k`, `rdx = lab[first + k]`, `rax += 1`, `cmpw` of
 `MARK2[rdx]` with `r13w`; to the `jcc` (`i + 3`) in `TPP k` with `zf` = the model's hit test.
 -/
 
@@ -39,7 +39,7 @@ theorem bb_one (y : Nat) : 1#64 + BitVec.ofNat 64 y = BitVec.ofNat 64 (y + 1) :=
 set_option maxHeartbeats 8000000 in
 theorem bpa_lt [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (W : Nat → Int) (q k : Nat) (V : BV) (s : MachineData) (i : Nat)
-    (hi : i = 113 ∨ i = 122 ∨ i = 131) (hPF : PF t P st split) (hS : TPL t P st split W q k V s) :
+    (hi : i = 313 ∨ i = 304) (hPF : PF t P st split) (hS : TPL t P st split W q k V s) :
     Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA (i + 3) ∧
       TPP t P st split W q k V m.data ∧
       m.data.status.zf = decide (tlhit (tlu P st split W q) (tlL P st split)[q]! k))
@@ -73,7 +73,7 @@ theorem bpa_lt [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
   have hzf : decide (V.mk2 x = V.st2) =
       decide (tlhit (tlu P st split W q) (tlL P st split)[q]! k) := by
     simp only [tlhit]; rw [hx]; exact decide_eq_decide.mpr hmk
-  rcases hi with rfl | rfl | rfl
+  rcases hi with rfl | rfl
   all_goals
     sym =>
     kstep 1

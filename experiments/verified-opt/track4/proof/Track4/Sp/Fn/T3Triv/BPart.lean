@@ -1,10 +1,11 @@
-import Track4.Sp.Fn.T3Triv.BPartE
+import Track4.Sp.Fn.T3Triv.BPartP
 
 /-!
-# TPMC half B: one cell's partition (105-135)
+# TPMC half B: one cell's partition (286-317)
 
-`bpa_head` (105-112): `v1 = HITCELL[q]`, `r10 = MASH(code, v1)`, `v2 = j = v1`, `k = 0`.
-`bpa_loop`: the partition loop by induction. `seg_partition : SegPartition`.
+`bpa_head` (286-292): `v1 = HITCELL[q]`, `r10 = MASH(code, v1)`, `j = v1`, `k = 0`; to the
+unhit prefix (293, `TPL0 0`). `bpa_pre` (`BPartP`) runs to the first hit (`.Ltp_hb`, 299).
+`bpa_loop`: the rest of the partition loop by induction. `seg_partition : SegPartition`.
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -22,7 +23,7 @@ theorem bpa_head [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
     (split : Nat) (W : Nat → Int) (q : Nat) (V : BV) (s : MachineData)
     (hPF : PF t P st split) (hH : TPH t P st split W q V s) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 113 ∧ TPL t P st split W q 0 V m.data) ⟨s, tA 105⟩ := by
+      m.pc = tA 293 ∧ TPL0 t P st split W q 0 V m.data) ⟨s, tA 286⟩ := by
   have hC := hH.c
   have hm := hC.at_.mem
   have hF := hPF.fixed
@@ -54,10 +55,11 @@ theorem bpa_head [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
   clear_value vx
   subst hvx
   sym =>
-  kstep 5
+  kstep 4
   tactic =>
-  refine .done _ ⟨rfl, ⟨hC.mv rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, tl_w3_nil V.w3,
-    ⟨hrbx, ?_, ?_⟩, ?_, ?_, ?_, hq, Nat.sub_pos_of_lt (Nat.lt_succ_of_lt hCF.fe)⟩⟩
+  refine .done _ ⟨rfl, ⟨hC.mv rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
+    ⟨hrbx, ?_, ?_⟩, ?_, ?_, hq, Nat.sub_pos_of_lt (Nat.lt_succ_of_lt hCF.fe),
+    fun _ h => absurd h (Nat.not_lt_zero _)⟩⟩
   · simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
       ofNat_toNat_u64]
   · simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
@@ -67,19 +69,16 @@ theorem bpa_head [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
       ofNat_toNat_u64]
     rfl
   · simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
-      ofNat_toNat_u64]
-    rfl
-  · simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
       ofNat_toNat_u64, BitVec.xor_self]
     rfl
 
-/-- **The partition loop**: from either loaded point to `.Ltp_pd` (136). -/
+/-- **The partition loop**: from either loaded point to `.Ltp_pd` (318). -/
 theorem bpa_loop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (split : Nat) (W : Nat → Int) (q : Nat) (hPF : PF t P st split) (d : Nat) :
     ∀ (k : Nat) (m : MachineState), k + d + 1 = tlln (tlu P st split W q) (tlL P st split)[q]! →
       TPX t P st split W q k m →
       Eventually (step1 tpProg.toExecutable) (fun m =>
-        m.pc = tA 136 ∧ ∃ V', TPD t P st split W q V' m.data) m := by
+        m.pc = tA 318 ∧ ∃ V', TPD t P st split W q V' m.data) m := by
   induction d with
   | zero =>
     rintro k ⟨s, pc⟩ hd (⟨hpc, hh, V, hS⟩ | ⟨hpc, hh, V, hS⟩)
@@ -101,10 +100,10 @@ theorem bpa_loop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
       · exact .done _ ⟨hpc, V1, hE⟩
       · simp only at hpc; subst hpc
         refine eventually_trans _ _ _ _
-          (bpa_lt t P st split W q (k + 1) V1 s1 122 (Or.inr (Or.inl rfl)) hPF hP) ?_
+          (bpa_lt t P st split W q (k + 1) V1 s1 313 (Or.inl rfl) hPF hP) ?_
         rintro ⟨s2, pc2⟩ ⟨hpc2, hP2, hz2⟩
         simp only at hpc2; subst hpc2
-        exact eventually_trans _ _ _ _ (bpa_j125 t P st split W q (k + 1) V1 s2 hP2 hz2)
+        exact eventually_trans _ _ _ _ (bpa_j316 t P st split W q (k + 1) V1 s2 hP2 hz2)
           (fun m hm => ih (k + 1) m (by omega) hm)
     · simp only at hpc; subst hpc
       refine eventually_trans _ _ _ _ (bpa_h t P st split W q k V s hPF hS hh) ?_
@@ -112,27 +111,26 @@ theorem bpa_loop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
       · exact .done _ ⟨hpc, V1, hE⟩
       · simp only at hpc; subst hpc
         refine eventually_trans _ _ _ _
-          (bpa_lt t P st split W q (k + 1) V1 s1 131 (Or.inr (Or.inr rfl)) hPF hP) ?_
+          (bpa_lt t P st split W q (k + 1) V1 s1 304 (Or.inr rfl) hPF hP) ?_
         rintro ⟨s2, pc2⟩ ⟨hpc2, hP2, hz2⟩
         simp only at hpc2; subst hpc2
-        exact eventually_trans _ _ _ _ (bpa_j134 t P st split W q (k + 1) V1 s2 hP2 hz2)
+        exact eventually_trans _ _ _ _ (bpa_j307 t P st split W q (k + 1) V1 s2 hP2 hz2)
           (fun m hm => ih (k + 1) m (by omega) hm)
 
-/-- **`SegPartition`**: one cell's partition, 105 -> 136. -/
+/-- **`SegPartition`**: one cell's partition, 286 -> 318: the unhit prefix to the first hit
+(there is one, `bh_has_hit`), then the loop. -/
 theorem seg_partition : SegPartition := by
   intro _ t P st split V W q s hPF hH
   have hq := hH.hq
-  have hCF := tl_facts P st split W hPF.sti.valid hPF.lt hq
-  have hpos : 0 < tlln (tlu P st split W q) (tlL P st split)[q]! :=
-    Nat.sub_pos_of_lt (Nat.lt_succ_of_lt hCF.fe)
+  obtain ⟨kh, hkh, hh⟩ := bh_has_hit P st split W hPF.sti.valid hPF.lt hq
   refine eventually_trans _ _ _ _ (bpa_head t P st split W q V s hPF hH) ?_
   rintro ⟨s1, pc1⟩ ⟨hpc1, hL⟩
   simp only at hpc1; subst hpc1
-  refine eventually_trans _ _ _ _ (bpa_lt t P st split W q 0 V s1 113 (Or.inl rfl) hPF hL) ?_
-  rintro ⟨s2, pc2⟩ ⟨hpc2, hP2, hz2⟩
+  refine eventually_trans _ _ _ _ (bpa_pre t P st split W q hPF kh hkh hh kh 0 V s1 (by omega) hL) ?_
+  rintro ⟨s2, pc2⟩ ⟨hpc2, k, V2, hy, hP2⟩
   simp only at hpc2; subst hpc2
-  exact eventually_trans _ _ _ _ (bpa_j116 t P st split W q 0 V s2 hP2 hz2)
-    (fun m hm => bpa_loop t P st split W q hPF
-      (tlln (tlu P st split W q) (tlL P st split)[q]! - 1) 0 m (by omega) hm)
+  exact bpa_loop t P st split W q hPF
+    (tlln (tlu P st split W q) (tlL P st split)[q]! - 1 - k) k ⟨s2, tA 299⟩
+    (by have := hP2.hk; omega) (Or.inr ⟨rfl, hy, V2, hP2⟩)
 
 end Track4.Sp.Fn.T3Triv

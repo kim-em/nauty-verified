@@ -20,8 +20,8 @@ theorem tpA_26 : tpA 26 = 0x40dee9 := by decide +kernel
 theorem tpA_27 : tpA 27 = 0x40deef := by decide +kernel
 theorem tpA_31 : tpA 31 = 0x40df08 := by decide +kernel
 theorem tpA_32 : tpA 32 = 0x40df0e := by decide +kernel
-theorem tpA_213 : tpA 213 = 0x40e1d6 := by decide +kernel
-theorem tpA_216 : tpA 216 = 0x40e1e0 := by decide +kernel
+theorem tpA_213 : tpA 395 = 0x40e437 := by decide +kernel
+theorem tpA_216 : tpA 398 = 0x40e441 := by decide +kernel
 
 theorem tpGlue_of
     (hsh : ∀ {post : MachineState → Prop} {init : MachineState},

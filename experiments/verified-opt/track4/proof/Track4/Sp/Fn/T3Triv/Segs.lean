@@ -13,13 +13,14 @@ is a `Prop`-valued `def` (no proofs); the proofs live in their own files and are
 * 0 `t3s_tp963` (= gcc 748), 2 `t3s_tp887` (= gcc 750), 22 `t3s_tp950` (= gcc 770, `PassIn`);
 * 26 / 31: traps in the slots of `jg 0x40bc72` / `jg 0x40bc33` (stamp overflows: gcc's own
   `memset` blocks 1180 / 1165 finish the pass, `TrOv1` / `TrOv2`);
-* 62 `.Ltp_s` / 70 `.Ltp_s2`: the x2-unrolled scan's two halves; 82 after the scan;
-* 94 `call t3s_sortints` (`call rel -1631`, no label: the body steps it and ends at the callee,
-  `addrOf 95 + -1631`); 95 the return point;
-* 99 `.Ltp_sp`: the cell loop's set-up (**the half boundary**);
-* 105 `.Ltp_c` cell head, 117 `.Ltp_ub` / 126 `.Ltp_hb` partition, 136 `.Ltp_pd`,
-  145 `.Ltp_r` / 217 `.Ltp_rr` the two reverse loops, 160-206 the install, 206 `.Ltp_n`;
-* 213 trap of `jmp 0x40b4fa` (`PassEnd`), 216 trap of `jmp 0x40b505` (`BotIn`).
+* 62 `.Ltp_s` / 70 `.Ltp_s2`: the scan's entry points (the scan's own agent renumbers these); 263 after the scan;
+* 275 `call t3s_sortints` (`call rel -2247`, no label: the body steps it and ends at the callee,
+  `addrOf 276 + -2247`); 276 the return point;
+* 280 `.Ltp_sp`: the cell loop's set-up (**the half boundary**);
+* 286 `.Ltp_c` cell head, 293 `.Ltp_pre` the unhit prefix, 299 `.Ltp_hb` / 308 `.Ltp_ub`
+  the partition, 318 `.Ltp_pd`,
+  327 `.Ltp_r` / 399 `.Ltp_rr` the two reverse loops, 342-388 the install, 388 `.Ltp_n`;
+* 395 trap of `jmp 0x40b4fa` (`PassEnd`), 398 trap of `jmp 0x40b505` (`BotIn`).
 
 Half A (stamps, scan, the call, the pick prefix): `SegPick963`, `SegPick887`, `SegStamp1`,
 `SegStamp2`, `SegScanHead`, `SegScanLoop`, `SegScanTail`, `SegSortRet`, `SegSort3`.
@@ -122,7 +123,7 @@ def J2 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (s 
   (V.st2 < 32000 ∧ CondCode.g.interp s.status = false ∧
     T781 t P st split { V with st2 := V.st2 + 1 } s)
 
-/-- **At `sortints`' entry** (from 94, back to `ret`): `rdi = HITCELL`, `esi = hitcells`;
+/-- **At `sortints`' entry** (from 275, back to `ret`): `rdi = HITCELL`, `esi = hitcells`;
 slot `0x08` = `MASH(code, hitcells)`, `0x38` = `hitcells` (8 bytes), `0x10` = `level` (4 bytes). -/
 structure TK3 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (ret : Int64)
     (s : MachineData) : Prop where
@@ -149,7 +150,7 @@ structure TK3 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   rdi : s.regs.rdi.toBitVec = P.p4
   rsi : s.regs.rsi.toBitVec.setWidth 32 = BitVec.ofNat 32 (tT P st split).size
 
-/-- **Back from `sortints`** (95): `HITCELL[0, hitcells)` sorted; the callee-saved registers kept. -/
+/-- **Back from `sortints`** (276): `HITCELL[0, hitcells)` sorted; the callee-saved registers kept. -/
 structure TR3 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV)
     (s : MachineData) : Prop where
   at_ : At t P V s
@@ -170,9 +171,9 @@ structure TR3 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   r14 : s.regs.r14.toBitVec = P.pm2
   rbp : s.regs.rbp.toBitVec = P.p1
 
-/-! ## The half boundary: `.Ltp_sp` (99) -/
+/-! ## The half boundary: `.Ltp_sp` (280) -/
 
-/-- **`.Ltp_sp` (99)**, the cell loop's set-up: `HITCELL[0, hitcells)` holds `X` (sorted when the
+/-- **`.Ltp_sp` (280)**, the cell loop's set-up: `HITCELL[0, hitcells)` holds `X` (sorted when the
 cell loop starts), `rcx = hitcells`, `r10 = MASH(code, hitcells)`, `r9 = HITCELL`. -/
 structure TSP (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV)
     (X : Array Nat) (s : MachineData) : Prop where
@@ -211,7 +212,7 @@ structure TPC (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w 
   mk2 : MkRelNT P.mc2 P.n V.mk2 V.st2 w.vmarks st.cellstart
   w4 : W4Rel V.w4 L
 
-/-- **The cell head `.Ltp_c` (105)**: `q` cells done (`q < |L|`), `rbx = &HITCELL[q]`,
+/-- **The cell head `.Ltp_c` (286)**: `q` cells done (`q < |L|`), `rbx = &HITCELL[q]`,
 `r10` = the code. -/
 structure TPH (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
     (q : Nat) (V : BV) (s : MachineData) : Prop where
@@ -226,9 +227,9 @@ structure TPK (P : RP) (u : RefineSt P.n) (q first : Nat) (s : MachineData) : Pr
   rdi : s.regs.rdi.toBitVec = BitVec.ofNat 64 first
   r10 : s.regs.r10.toBitVec = BitVec.ofNat 64 (Hex.GraphIso.Nauty.mash u.longcode first)
 
-/-- **The partition at `.Ltp_ub` (117) / `.Ltp_hb` (126)**: positions `first .. first + k`
-done, `lab[first + k]` loaded in `rdx` (`rax = first + k + 1`); `rcx = v2`, `r8 = |HITS|`. At 117
-the vertex is not hit (`¬ tlhit`), at 126 it is. -/
+/-- **The partition at `.Ltp_ub` (308) / `.Ltp_hb` (299)**: positions `first .. first + k`
+done, `lab[first + k]` loaded in `rdx` (`rax = first + k + 1`); `rcx = v2`, `r8 = |HITS|`. At 308
+the vertex is not hit (`¬ tlhit`), at 299 it is. -/
 structure TPP (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
     (q : Nat) (k : Nat) (V : BV) (s : MachineData) : Prop where
   c : TPC t P st (tlL P st split)
@@ -245,7 +246,7 @@ structure TPP (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : 
   hq : q < (tlL P st split).size
   hk : k < tlln (tlu P st split W q) (tlL P st split)[q]!
 
-/-- **After the partition, `.Ltp_pd` (136)**: the whole cell (`tlln` positions) done. -/
+/-- **After the partition, `.Ltp_pd` (318)**: the whole cell (`tlln` positions) done. -/
 structure TPD (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
     (q : Nat) (V : BV) (s : MachineData) : Prop where
   c : TPC t P st (tlL P st split)
@@ -263,7 +264,7 @@ structure TPD (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : 
     (tlln (tlu P st split W q) (tlL P st split)[q]!)).2.2.size
   hq : q < (tlL P st split).size
 
-/-- **`.Ltp_n` (206)**: `q` cells done (`0 < q`), `rbx + 4 = &HITCELL[q]`, `r10` = the code. -/
+/-- **`.Ltp_n` (388)**: `q` cells done (`0 < q`), `rbx + 4 = &HITCELL[q]`, `r10` = the code. -/
 structure TPN (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
     (q : Nat) (V : BV) (s : MachineData) : Prop where
   c : TPC t P st (tlL P st split) (tlu P st split W q) V s
@@ -320,52 +321,52 @@ def SegStamp2 : Prop :=
       ⟨s, tA 27⟩
 
 /-- The scan's set-up (32-56): from `T781` (gcc's 781 state, slot `0x40` = `ACTIVE`) either the
-degree-0 exit (`BotIn`, trap 216) or the scan's first half (62, even degree) or second half (70,
+degree-0 exit (`BotIn`, trap 398) or the scan's first half (62, even degree) or second half (70,
 odd degree: `rax = &e[vi] - 4`), no edge done. -/
 def SegScanHead : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (s : MachineData),
     PF t P st split → T781 t P st split V s → BitVec.ofInt 64 (V.fr .s40) = P.p2 →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 216 ∧ tdi P st split = 0 ∧
+      (m.pc = tA 398 ∧ tdi P st split = 0 ∧
         ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
       (m.pc = tA 62 ∧ ∃ V', TSA t P st split V' 0 m.data) ∨
       (m.pc = tA 70 ∧ ∃ V', TSB t P st split V' 0 m.data))
       ⟨s, tA 32⟩
 
-/-- The x2-unrolled scan loop (62-81, out of line 224-233), from either half to its end (82). -/
+/-- The scan loop, from either half to its end (263). -/
 def SegScanLoop : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (k : Nat) (s : MachineData) (i : Nat),
     PF t P st split →
     (i = 62 ∧ TSA t P st split V k s ∨ i = 70 ∧ TSB t P st split V k s) →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 82 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data)
+      m.pc = tA 263 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data)
       ⟨s, tA i⟩
 
-/-- After the scan (82-94, 210-213): no touched cell (`PassEnd`, trap 213), one (to the cell
-loop's set-up 99), or more (`call t3s_sortints`, ending at the callee with `TK3`). -/
+/-- After the scan (263-275, 392-395): no touched cell (`PassEnd`, trap 395), one (to the cell
+loop's set-up 280), or more (`call t3s_sortints`, ending at the callee with `TK3`). -/
 def SegScanTail : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (s : MachineData),
     PF t P st split → TS3 t P st split V (tdi P st split) s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 213 ∧ (tT P st split).size = 0 ∧
+      (m.pc = tA 395 ∧ (tT P st split).size = 0 ∧
         ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-      (m.pc = tA 99 ∧ (tT P st split).size = 1 ∧
+      (m.pc = tA 280 ∧ (tT P st split).size = 1 ∧
         ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data) ∨
-      (m.pc = tA 95 + -1631 ∧ 1 < (tT P st split).size ∧
-        ∃ V', TK3 t P st split V' (tA 95) m.data))
-      ⟨s, tA 82⟩
+      (m.pc = tA 276 + -2247 ∧ 1 < (tT P st split).size ∧
+        ∃ V', TK3 t P st split V' (tA 276) m.data))
+      ⟨s, tA 263⟩
 
-/-- Back from `sortints` (95-98): to the cell loop's set-up (99). -/
+/-- Back from `sortints` (276-279): to the cell loop's set-up (280). -/
 def SegSortRet : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (s : MachineData),
     TR3 t P st split V s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 99 ∧ ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data)
-      ⟨s, tA 95⟩
+      m.pc = tA 280 ∧ ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data)
+      ⟨s, tA 276⟩
 
 /-- **`sortints(HITCELL, hitcells)` in the process** (as `te_si`): from `TK3` at `t3s_sortints`
 back at `ret` with `TR3`. -/
@@ -380,54 +381,54 @@ def SegSort3 (SortintsSpec : Prop) : Prop :=
 
 /-! ## The segment statements: half B -/
 
-/-- The cell loop's set-up (99-104): from `TSP` (sorted) to the first cell head (105). -/
+/-- The cell loop's set-up (280-285): from `TSP` (sorted) to the first cell head (286). -/
 def SegCellSetup : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (s : MachineData),
     PF t P st split → TSP t P st split V (sortCells (tT P st split)) s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 105 ∧ ∃ V', TPH t P st split W 0 V' m.data)
-      ⟨s, tA 99⟩
+      m.pc = tA 286 ∧ ∃ V', TPH t P st split W 0 V' m.data)
+      ⟨s, tA 280⟩
 
-/-- One cell's partition (105-135): from the cell head to `.Ltp_pd` (136). -/
+/-- One cell's partition (286-317): from the cell head to `.Ltp_pd` (318). -/
 def SegPartition : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (q : Nat) (s : MachineData),
     PF t P st split → TPH t P st split W q V s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 136 ∧ ∃ V', TPD t P st split W q V' m.data)
-      ⟨s, tA 105⟩
+      m.pc = tA 318 ∧ ∃ V', TPD t P st split W q V' m.data)
+      ⟨s, tA 286⟩
 
-/-- One cell's split (136-205, 217-223): the hash of the hit count, the reverse loop (145, or
-217 when every vertex is hit), the install; to `.Ltp_n` (206) with `q + 1` cells done. -/
+/-- One cell's split (318-387, 399-405): the hash of the hit count, the reverse loop (327, or
+399 when every vertex is hit), the install; to `.Ltp_n` (388) with `q + 1` cells done. -/
 def SegSplit : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (q : Nat) (s : MachineData),
     PF t P st split → TPD t P st split W q V s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 206 ∧ ∃ V', TPN t P st split W (q + 1) V' m.data)
-      ⟨s, tA 136⟩
+      m.pc = tA 388 ∧ ∃ V', TPN t P st split W (q + 1) V' m.data)
+      ⟨s, tA 318⟩
 
-/-- The cell loop's bottom (206-213): the next cell head, or `PassEnd` (trap 213). -/
+/-- The cell loop's bottom (388-395): the next cell head, or `PassEnd` (trap 395). -/
 def SegCellNext : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (q : Nat) (s : MachineData),
     PF t P st split → TPN t P st split W q V s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 105 ∧ ∃ V', TPH t P st split W q V' m.data) ∨
-      (m.pc = tA 213 ∧ q = (tlL P st split).size ∧
+      (m.pc = tA 286 ∧ ∃ V', TPH t P st split W q V' m.data) ∨
+      (m.pc = tA 395 ∧ q = (tlL P st split).size ∧
         ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data))
-      ⟨s, tA 206⟩
+      ⟨s, tA 388⟩
 
-/-- **Half B, composed**: from the set-up (99) to `PassEnd` (trap 213). -/
+/-- **Half B, composed**: from the set-up (280) to `PassEnd` (trap 395). -/
 def SegCells : Prop :=
   ∀ [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat)
     (V : BV) (W : Nat → Int) (s : MachineData),
     PF t P st split → TSP t P st split V (sortCells (tT P st split)) s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 213 ∧
+      m.pc = tA 395 ∧
         ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data)
-      ⟨s, tA 99⟩
+      ⟨s, tA 280⟩
 
 /-! ## The top statement (proved by the glue) -/
 

@@ -6,7 +6,7 @@ import Track4.Sp.Fn.T3Sortints.Zs
 * `s_load` (38..44): `movl (%rdi,%r11,4), %ecx; subq %rax, %rcx; movq %rcx, %rdx; shrq $6, %rdx;
   movl $1, %r9d; shlq %cl, %r9`, to `SL` at 45 (`rdx = w`, `r9 = 1 << r`, `v - base = 64 w + r`);
 * `s_lea` (45): `leaq -512(%rsp,%rdx,8), %rcx`, to `ST` at 46 (`rcx` = the word's address);
-* `s_test` (46..47): `testq %r9, (%rcx); jne .Lsi_old`, to `SOld` at 73, or `ST` at 48 with the
+* `s_test` (46..47): `testq %r9, (%rcx); jne .Lsi_old`, to `SOld` at 76, or `ST` at 48 with the
   bit clear. The update (48..52) is `s_or` in `So.lean`.
 -/
 
@@ -151,7 +151,7 @@ theorem s_test (P : Par) (hB : Base P) (base W : Nat) (hW : Win P base W) (B : N
     (i : Nat) (Bv : Nat → Int) (s : MachineData) (hs : ST P base W B i Bv s)
     (Q : MachineState → Prop)
     (K0 : Hid <| ∀ s', SOld P s' →
-      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 73⟩)
+      Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 76⟩)
     (K1 : Hid <| (B ((x P i - base) / 64)).getLsbD ((x P i - base) % 64) = false → ∀ s',
       ST P base W B i Bv s' →
       Eventually (step1 siProg.toExecutable) Q ⟨s', siProg.toExecutable.addrOf 48⟩) :

@@ -15,9 +15,9 @@ import Track4.Sp.Fn.T3Triv.BSpl
 is its address in the whole program. `TPGlue` collects the whole-program facts the composition
 needs (the shadow transfer of a `tpProg` run, `tpLayout`'s executable, and the four exits of
 piece 084 stepped in the whole program: the two stamp `jg`s at 26 / 31 to gcc's overflow blocks
-1180 / 1165, the two `jmp`s at 213 / 216 to `refine_sg`'s 683 / 686); `GlueW.lean` proves it.
+1180 / 1165, the two `jmp`s at 395 / 398 to `refine_sg`'s 683 / 686); `GlueW.lean` proves it.
 `tp_run` moves a segment (any layout) to `sparseProg`; `tail_run` (781's state at 32 to 683 /
-686 / `t3s_sortints`) and `ret_run` (95 to 683) compose the segments of both halves.
+686 / `t3s_sortints`) and `ret_run` (276 to 683) compose the segments of both halves.
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -49,10 +49,10 @@ structure TPGlue : Prop where
     (∀ s, R s → CondCode.g.interp s.status = false → Eventually SP post ⟨s, tpA 32⟩) →
     Eventually SP post init
   j213 : ∀ {R : MachineData → Prop} {post : MachineState → Prop} {init : MachineState},
-    Eventually SP (fun m => m.pc = tpA 213 ∧ R m.data) init →
+    Eventually SP (fun m => m.pc = tpA 395 ∧ R m.data) init →
     (∀ s, R s → Eventually SP post ⟨s, sA 683⟩) → Eventually SP post init
   j216 : ∀ {R : MachineData → Prop} {post : MachineState → Prop} {init : MachineState},
-    Eventually SP (fun m => m.pc = tpA 216 ∧ R m.data) init →
+    Eventually SP (fun m => m.pc = tpA 398 ∧ R m.data) init →
     (∀ s, R s → Eventually SP post ⟨s, sA 686⟩) → Eventually SP post init
 
 theorem tg_bind {e : Executable} {P Q : MachineState → Prop} {s : MachineState}
@@ -78,46 +78,46 @@ abbrev TailPost (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (W 
     (m : MachineState) : Prop :=
   (m.pc = sA 683 ∧ ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
   (m.pc = sA 686 ∧ ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-  (m.pc = tpA 95 + -1631 ∧ 1 < (tT P st split).size ∧ ∃ V', TK3 t P st split V' (tpA 95) m.data)
+  (m.pc = tpA 276 + -2247 ∧ 1 < (tT P st split).size ∧ ∃ V', TK3 t P st split V' (tpA 276) m.data)
 
 section
 variable (G : TPGlue) {t : MachineData} {P : RP} {st : RefineSt P.n} {split : Nat}
   (W : Nat → Int) (hPF : PF t P st split)
 include G hPF
 
-/-- The cell loop (99) and its exit `jmp` (213) to 683. -/
+/-- The cell loop (280) and its exit `jmp` (395) to 683. -/
 theorem cells_run {V : BV} {s : MachineData} (hS : TSP t P st split V (sortCells (tT P st split)) s) :
     Eventually SP (fun m => m.pc = sA 683 ∧
       ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data)
-      ⟨s, tpA 99⟩ :=
+      ⟨s, tpA 280⟩ :=
   G.j213 (R := fun d => ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' d)
-    (tp_run G (fun A m => m.pc = A 213 ∧
-        ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) 99 s
+    (tp_run G (fun A m => m.pc = A 395 ∧
+        ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) 280 s
       fun {_} => seg_cells t P st split V W s hPF hS)
     fun _ h => .done _ ⟨rfl, h⟩
 
-/-- Back from `sortints` (95): the return, the cell loop, the exit to 683. -/
+/-- Back from `sortints` (276): the return, the cell loop, the exit to 683. -/
 theorem ret_run {V : BV} {s : MachineData} (hR : TR3 t P st split V s) :
     Eventually SP (fun m => m.pc = sA 683 ∧
       ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data)
-      ⟨s, tpA 95⟩ := by
-  refine tg_bind (tp_run G (fun A m => m.pc = A 99 ∧
-      ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data) 95 s
+      ⟨s, tpA 276⟩ := by
+  refine tg_bind (tp_run G (fun A m => m.pc = A 280 ∧
+      ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data) 276 s
     fun {_} => seg_sort_ret t P st split V s hR) ?_
   rintro ⟨d, pc⟩ ⟨hpc, V', hS⟩
   obtain rfl : pc = _ := hpc
   exact cells_run G W hPF hS
 
-/-- After the scan (82): no touched cell, one, or the call. -/
+/-- After the scan (263): no touched cell, one, or the call. -/
 theorem scan_tail_run {V : BV} {s : MachineData} (hS : TS3 t P st split V (tdi P st split) s) :
-    Eventually SP (TailPost t P st split W) ⟨s, tpA 82⟩ := by
+    Eventually SP (TailPost t P st split W) ⟨s, tpA 263⟩ := by
   refine tg_bind (tp_run G (fun A m =>
-      (m.pc = A 213 ∧ (tT P st split).size = 0 ∧
+      (m.pc = A 395 ∧ (tT P st split).size = 0 ∧
         ∃ V', PassEnd t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
-      (m.pc = A 99 ∧ (tT P st split).size = 1 ∧
+      (m.pc = A 280 ∧ (tT P st split).size = 1 ∧
         ∃ V', TSP t P st split V' (sortCells (tT P st split)) m.data) ∨
-      (m.pc = A 95 + -1631 ∧ 1 < (tT P st split).size ∧
-        ∃ V', TK3 t P st split V' (A 95) m.data)) 82 s
+      (m.pc = A 276 + -2247 ∧ 1 < (tT P st split).size ∧
+        ∃ V', TK3 t P st split V' (A 276) m.data)) 263 s
     fun {_} => seg_scan_tail t P st split V W s hPF hS) ?_
   rintro ⟨d, pc⟩ (⟨hpc, -, V', hE⟩ | ⟨hpc, -, V', hT⟩ | ⟨hpc, h1, V', hK⟩)
   · obtain rfl : pc = _ := hpc
@@ -133,7 +133,7 @@ theorem tail_run {V : BV} {s : MachineData} (hT : T781 t P st split V s)
     (hs40 : BitVec.ofInt 64 (V.fr .s40) = P.p2) :
     Eventually SP (TailPost t P st split W) ⟨s, tpA 32⟩ := by
   refine tg_bind (tp_run G (fun A m =>
-      (m.pc = A 216 ∧ tdi P st split = 0 ∧
+      (m.pc = A 398 ∧ tdi P st split = 0 ∧
         ∃ V', BotIn t P (splitSingleton P.g P.level split (withScrX st W)) V' m.data) ∨
       (m.pc = A 62 ∧ ∃ V', TSA t P st split V' 0 m.data) ∨
       (m.pc = A 70 ∧ ∃ V', TSB t P st split V' 0 m.data)) 32 s
@@ -143,14 +143,14 @@ theorem tail_run {V : BV} {s : MachineData} (hT : T781 t P st split V s)
     exact G.j216 (R := fun d => ∃ V', BotIn t P (splitSingleton P.g P.level split
       (withScrX st W)) V' d) (.done _ ⟨rfl, V', hB⟩) fun _ h => .done _ (Or.inr (Or.inl ⟨rfl, h⟩))
   · obtain rfl : pc = _ := hpc
-    refine tg_bind (tp_run G (fun A m => m.pc = A 82 ∧
+    refine tg_bind (tp_run G (fun A m => m.pc = A 263 ∧
         ∃ V', TS3 t P st split V' (tdi P st split) m.data) 62 d
       fun {_} => seg_scan_loop t P st split V' 0 d 62 hPF (Or.inl ⟨rfl, hA⟩)) ?_
     rintro ⟨d', pc'⟩ ⟨hpc', V'', hS⟩
     obtain rfl : pc' = _ := hpc'
     exact scan_tail_run G W hPF hS
   · obtain rfl : pc = _ := hpc
-    refine tg_bind (tp_run G (fun A m => m.pc = A 82 ∧
+    refine tg_bind (tp_run G (fun A m => m.pc = A 263 ∧
         ∃ V', TS3 t P st split V' (tdi P st split) m.data) 70 d
       fun {_} => seg_scan_loop t P st split V' 0 d 70 hPF (Or.inr ⟨rfl, hB⟩)) ?_
     rintro ⟨d', pc'⟩ ⟨hpc', V'', hS⟩

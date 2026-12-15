@@ -1,11 +1,11 @@
 import Track4.Sp.Fn.T3Triv.BSplE
 
 /-!
-# TPMC half B: the split's queue entry (182-205)
+# TPMC half B: the split's queue entry (364-387)
 
-`bq_182`: `ISELEMENT(active, first)`? (member -> 195), else `ADDELEMENT(active, first)`,
-`ACTIVE[nactive] := first`, `jmp .Ltp_n` (206). `bq_195`: `ADDELEMENT(active, v2)`,
-`ACTIVE[nactive] := v2`, falling into 206. The bit table at `0x411aa0` is ROM (`bq_rom189`,
+`bq_182`: `ISELEMENT(active, first)`? (member -> 377), else `ADDELEMENT(active, first)`,
+`ACTIVE[nactive] := first`, `jmp .Ltp_n` (388). `bq_195`: `ADDELEMENT(active, v2)`,
+`ACTIVE[nactive] := v2`, falling into 388. The bit table at `0x411aa0` is ROM (`bq_rom189`,
 `bq_rom203`, as gcc's `tl_rom945`).
 -/
 
@@ -39,13 +39,13 @@ section Rom
 use_load_rom
 
 set_option maxHeartbeats 1000000 in
-/-- `mov bit(,%rdx,8), %rdx` (189). -/
+/-- `mov bit(,%rdx,8), %rdx` (371). -/
 theorem bq_rom189 {Q : MachineState → Prop} (s : MachineData) (j : Nat)
     (hj : j < 64) (hrom : s.rom = sparseImage.romMem)
     (habs : Absent sparseBit 512 s.dmem) (hr : s.regs.rdx.toBitVec = BitVec.ofNat 64 j)
     (hK : Eventually (step1 tpProg.toExecutable) Q
-        ⟨{ s with regs := { s.regs with rdx := ⟨bitAt j⟩ } }, tA 190⟩) :
-    Eventually (step1 tpProg.toExecutable) Q ⟨s, tA 189⟩ := by
+        ⟨{ s with regs := { s.regs with rdx := ⟨bitAt j⟩ } }, tA 372⟩) :
+    Eventually (step1 tpProg.toExecutable) Q ⟨s, tA 371⟩ := by
   sym =>
   kstep 1
   case h_none => tactic =>
@@ -62,13 +62,13 @@ theorem bq_rom189 {Q : MachineState → Prop} (s : MachineData) (j : Nat)
   exact hK
 
 set_option maxHeartbeats 1000000 in
-/-- `mov bit(,%rdx,8), %rdx` (203). -/
+/-- `mov bit(,%rdx,8), %rdx` (385). -/
 theorem bq_rom203 {Q : MachineState → Prop} (s : MachineData) (j : Nat)
     (hj : j < 64) (hrom : s.rom = sparseImage.romMem)
     (habs : Absent sparseBit 512 s.dmem) (hr : s.regs.rdx.toBitVec = BitVec.ofNat 64 j)
     (hK : Eventually (step1 tpProg.toExecutable) Q
-        ⟨{ s with regs := { s.regs with rdx := ⟨bitAt j⟩ } }, tA 204⟩) :
-    Eventually (step1 tpProg.toExecutable) Q ⟨s, tA 203⟩ := by
+        ⟨{ s with regs := { s.regs with rdx := ⟨bitAt j⟩ } }, tA 386⟩) :
+    Eventually (step1 tpProg.toExecutable) Q ⟨s, tA 385⟩ := by
   sym =>
   kstep 1
   case h_none => tactic =>
@@ -87,15 +87,15 @@ theorem bq_rom203 {Q : MachineState → Prop} (s : MachineData) (j : Nat)
 end Rom
 
 set_option maxHeartbeats 12000000 in
-/-- **182-194**: `ISELEMENT(active, first)`? If not, `ADDELEMENT` and `ACTIVE[nactive] := first`. -/
+/-- **364-376**: `ISELEMENT(active, first)`? If not, `ADDELEMENT` and `ACTIVE[nactive] := first`. -/
 theorem bq_182 (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w : RefineSt P.n)
     (first v2 : Nat) (V : BV) (s : MachineData) (hF : Fixed t P)
     (hU : TPU t P st L w first v2 V s) (hfn : first < P.n) (hq : w.queue.size < P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => (m.pc = tA 206 ∧ w.active.mem first = false ∧ ∃ V', TPC t P st L (w.push first) V' m.data ∧
+    Eventually (step1 tpProg.toExecutable) (fun m => (m.pc = tA 388 ∧ w.active.mem first = false ∧ ∃ V', TPC t P st L (w.push first) V' m.data ∧
         m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10) ∨
-      (m.pc = tA 195 ∧ w.active.mem first = true ∧ TPU t P st L w first v2 V m.data ∧
+      (m.pc = tA 377 ∧ w.active.mem first = true ∧ TPU t P st L w first v2 V m.data ∧
         m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10))
-      ⟨s, tA 182⟩ := by
+      ⟨s, tA 364⟩ := by
   have hm := hU.mem
   have hrsp := hU.mach.rsp
   have hab := hU.mach.rom.2
@@ -229,13 +229,13 @@ theorem bq_182 (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w
   exact .done _ (Or.inl ⟨rfl, by rw [hmem, hb], _, hH, k3.2.1.trans g1.1, k3.2.2.trans g1.2⟩)
 
 set_option maxHeartbeats 12000000 in
-/-- **195-205**: `ADDELEMENT(active, v2)`, `ACTIVE[nactive] := v2`. -/
+/-- **377-387**: `ADDELEMENT(active, v2)`, `ACTIVE[nactive] := v2`. -/
 theorem bq_195 (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w : RefineSt P.n)
     (first v2 : Nat) (V : BV) (s : MachineData) (hF : Fixed t P)
     (hU : TPU t P st L w first v2 V s) (hfn : v2 < P.n) (hq : w.queue.size < P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 206 ∧ ∃ V', TPC t P st L (w.push v2) V' m.data ∧
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 388 ∧ ∃ V', TPC t P st L (w.push v2) V' m.data ∧
         m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10)
-      ⟨s, tA 195⟩ := by
+      ⟨s, tA 377⟩ := by
   have hm := hU.mem
   have hrsp := hU.mach.rsp
   have hab := hU.mach.rom.2

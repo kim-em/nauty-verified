@@ -1,9 +1,9 @@
 import Track4.Sp.Fn.T3Triv.BPartB
 
 /-!
-# TPMC half B: an untouched position (117-121)
+# TPMC half B: an untouched position (308-312)
 
-`bpa_u`: `lab[v2++] := lab[j]`; `ptn[j] <= level` -> `.Ltp_pd` (136, `TPD`), else 122
+`bpa_u`: `lab[v2++] := lab[j]`; `ptn[j] <= level` -> `.Ltp_pd` (318, `TPD`), else 313
 (`TPL (k + 1)`).
 -/
 
@@ -27,9 +27,9 @@ theorem bpa_u [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineS
     (hPF : PF t P st split) (hS : TPP t P st split W q k V s)
     (hh : ¬ tlhit (tlu P st split W q) (tlL P st split)[q]! k) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 136 ∧ ∃ V', TPD t P st split W q V' m.data) ∨
-      (m.pc = tA 122 ∧ ∃ V', TPL t P st split W q (k + 1) V' m.data))
-      ⟨s, tA 117⟩ := by
+      (m.pc = tA 318 ∧ ∃ V', TPD t P st split W q V' m.data) ∨
+      (m.pc = tA 313 ∧ ∃ V', TPL t P st split W q (k + 1) V' m.data))
+      ⟨s, tA 308⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2
