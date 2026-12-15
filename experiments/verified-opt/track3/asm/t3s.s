@@ -1886,6 +1886,7 @@ t3s_distvals:
 	pushq	%r12
 	pushq	%r13
 	pushq	%r14
+	subq	$8, %rsp		/* DV2: (%rsp) is a dummy store target */
 	movq	%rdx, %rbx		/* dist */
 	movl	%ecx, %ebp		/* n */
 	movq	8(%rdi), %r13		/* v */
@@ -1934,13 +1935,13 @@ t3s_distvals:
 .Ldv_i:
 	movslq	(%rax), %rcx		/* k */
 	addq	$4, %rax
-	movl	(%rbx,%rcx,4), %edx
+	leaq	(%rbx,%rcx,4), %rdx	/* &dist[k] */
 	movl	%ecx, (%r9,%rdi,4)	/* QUEUE[tail] = k */
 	xorl	%esi, %esi
-	cmpl	%ebp, %edx
-	cmove	%r11d, %edx
+	cmpl	%ebp, (%rdx)
 	sete	%sil
-	movl	%edx, (%rbx,%rcx,4)	/* dist[k] */
+	cmovne	%rsp, %rdx		/* DV2: not new -> dummy slot */
+	movl	%r11d, (%rdx)		/* dist[k] = dist[i] + 1 (or the dummy) */
 	addq	%rsi, %rdi		/* tail += found */
 	cmpl	%ebp, %edi
 	jge	.Ldv_ret
@@ -1948,6 +1949,7 @@ t3s_distvals:
 	jne	.Ldv_i
 	jmp	.Ldv_o
 .Ldv_ret:
+	addq	$8, %rsp
 	popq	%r14
 	popq	%r13
 	popq	%r12
