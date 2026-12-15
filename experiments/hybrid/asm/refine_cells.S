@@ -34,11 +34,9 @@ refine_cells:
     vmovq %r14, %xmm4
     vmovq %r15, %xmm5
     vmovq %rdi, %xmm6
-    movq 104(%rdi), %rax
-    vmovq %rax, %xmm12                  /* longcode */
     movq 8(%rdi), %r10
     movq 32(%rdi), %rbx
-    movq 56(%rdi), %r15
+    movq 104(%rdi), %r15                /* longcode */
     movslq 76(%rdi), %r12
     movslq 84(%rdi), %rax
     movslq 88(%rdi), %r14
@@ -52,7 +50,8 @@ refine_cells:
     jmp .Lscan                          /* prev = 0, decide the ends flag */
 .Lreload:
     movl 80(%rdi), %ecx                 /* n */
-    leaq 8(%r15,%rcx,4), %rsi           /* posp = bucket + (n+2) */
+    movq 56(%rdi), %rsi
+    leaq 8(%rsi,%rcx,4), %rsi           /* posp = bucket + (n+2) */
 .Louter:
     cmpl %ecx, %r8d
     jge .Ldone
@@ -116,17 +115,17 @@ refine_cells:
     vmovq %rcx, %xmm13                  /* prev = cell1 */
     addl %ebp, %ecx                     /* longcode = MASH(longcode, bmin + cell1) */
     movslq %ecx, %rcx
-    vmovq %xmm12, %rax
-    xorq $27421, %rax
-    addq %rcx, %rax
-    andl $32767, %eax
-    vmovq %rax, %xmm12
+    xorq $27421, %r15
+    addq %rcx, %r15
+    andl $32767, %r15d
     jmp .Lreload
 .Lsplit:
     vmovq %r11, %xmm8
     vmovq %r12, %xmm9
     vmovq %r13, %xmm10
     vmovq %r14, %xmm11
+    movq %r15, %r13                     /* longcode */
+    movq 56(%rdi), %r15                 /* bucket */
     movq %rcx, %r14                     /* cell1 */
     movl %ebp, %eax
 .Lzero:
@@ -143,7 +142,6 @@ refine_cells:
     jle .Lfill
     movl %r14d, %r8d                    /* c1 = cell1 */
     movl $-1, %r12d                     /* maxcell = -1 */
-    vmovq %xmm12, %r13                  /* longcode */
 .Lgroup:                                /* i = rbp */
     movl (%r15,%rbp,4), %eax
     testl %eax, %eax
@@ -194,7 +192,6 @@ refine_cells:
     incl %ebp
     cmpl %esi, %ebp
     jle .Lgroup
-    vmovq %r13, %xmm12
     movq 64(%rdi), %r11                 /* workperm */
     movq %r14, %rax
 .Lplace:
@@ -257,12 +254,13 @@ refine_cells:
     vmovq %r12, %xmm13
     vmovq %xmm8, %r11
     vmovq %xmm9, %r12
+    movq %r13, %r15                     /* longcode */
     vmovq %xmm10, %r13
     vmovq %xmm11, %r14
     movq %rax, %r8                      /* cell1 = next */
     jmp .Lreload
 .Ldone:
-    vmovq %xmm12, %rax                  /* return longcode */
+    movq %r15, %rax                     /* return longcode */
     vmovq %xmm0, %rbx
     vmovq %xmm1, %rbp
     vmovq %xmm2, %r12
@@ -276,7 +274,7 @@ refine_cells:
     vmovq %r8, %xmm13                   /* prev = 0 */
     xorl %eax, %eax                     /* flag = 0 */
     cmpq $-2, %r14
-    jg .Lflag                           /* wn < 2 */
+    jg .Lone                            /* wn < 2 */
     leaq 1(%r14), %rcx                  /* k = 1 - wn: word wlo + 1 */
 .Linner:
     cmpq $-1, %rcx
@@ -288,6 +286,40 @@ refine_cells:
     jmp .Linner
 .Lset:
     movl $1, %eax
+    movq (%r13,%r14,8), %rcx            /* lo = workset[wlo] */
+    popcntq %rcx, %rdx
+    cmpl $1, %edx
+    jne .Lflag
+    movq -8(%r13), %rsi                 /* hi = workset[wlo+wn-1] */
+    popcntq %rsi, %rdx
+    cmpl $1, %edx
+    jne .Lflag
+    jmp .Lpairv
+.Lone:
+    movq -8(%r13), %r13                 /* wn = 1: the window word */
+    movl $3, %eax
+    jmp .Lflag
+.Lpairv:                                /* the two members: v1 first bit of lo, v2 last bit of hi */
+    lzcntq %rcx, %rcx
+    tzcntq %rsi, %rsi
+    xorl $63, %esi
+    movslq 84(%rdi), %rdx               /* wlo */
+    shlq $6, %rdx
+    addq %rdx, %rcx                     /* v1 */
+    movq %r14, %r9
+    notq %r9                            /* wn - 1 */
+    shlq $6, %r9
+    addq %rdx, %r9
+    addq %rsi, %r9                      /* v2 */
+    movslq 80(%rdi), %rdx
+    cmpq %rdx, %r9
+    jae .Lflag                          /* v2 >= n */
+    imulq %r12, %rcx
+    imulq %r12, %r9
+    movq (%rdi), %rdx
+    leaq (%rdx,%rcx,8), %r11            /* row v1 */
+    leaq (%rdx,%r9,8), %r13             /* row v2 */
+    movl $2, %eax
 .Lflag:
     vmovq %rax, %xmm15
     jmp .Lreload
@@ -296,6 +328,10 @@ refine_cells:
     vmovq %xmm15, %rax
     testq %rax, %rax
     je .Lmember
+    cmpl $3, %eax
+    je .Lone1
+    cmpl $2, %eax
+    je .Lpair
 .Lfast:                                 /* the member loop on the two end words */
     movslq (%r10,%r8,4), %rdx
     imulq %r12, %rdx
@@ -315,6 +351,41 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .Lfast
+    jmp .Lcounted
+.Lpair:                                 /* two members: bit lab[i] of rows v1 and v2 (GSymm) */
+    movl (%r10,%r8,4), %ecx
+    movl %ecx, %edx
+    shrl $6, %edx
+    movq (%r11,%rdx,8), %rax
+    movq (%r13,%rdx,8), %rdi
+    shlq %cl, %rax
+    shlq %cl, %rdi
+    shrq $63, %rax
+    shrq $63, %rdi
+    addl %edi, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .Lpair
+    jmp .Lcounted
+.Lone1:                                 /* wn = 1: the window word in r13 */
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    movq -8(%r11,%rdx,8), %rax
+    andq %r13, %rax
+    popcntq %rax, %rax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .Lone1
     jmp .Lcounted
 .size refine_cells, .-refine_cells
 .section .note.GNU-stack,"",@progbits
