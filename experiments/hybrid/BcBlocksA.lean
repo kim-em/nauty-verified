@@ -210,7 +210,7 @@ theorem blk_scanned (s : MachineData) (t : Nat) (ht : t < 2 ^ 64)
         kfin
 
 /-- Instructions 35-36: return `n`. -/
-theorem blk_retn (s : MachineData) : At 35 s (Post 242 { s.regs with rax := s.regs.rcx } s.zmms s.dmem s.df) := by
+theorem blk_retn (s : MachineData) : At 35 s (Post 436 { s.regs with rax := s.regs.rcx } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -218,13 +218,13 @@ theorem blk_retn (s : MachineData) : At 35 s (Post 242 { s.regs with rax := s.re
       knorm []
       kfin
 
-/-- Instructions 243-249: restore the callee-saved registers and return. -/
+/-- Instructions 437-443: restore the callee-saved registers and return. -/
 theorem blk_ret (s : MachineData) (b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root_.Int64)
     (hz0 : s.zmms.zmm0 = vx b0) (hz1 : s.zmms.zmm1 = vx b1)
     (hz2 : s.zmms.zmm2 = vx b2) (hz3 : s.zmms.zmm3 = vx b3) (hz4 : s.zmms.zmm4 = vx b4)
     (hz5 : s.zmms.zmm5 = vx b5)
     (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 242 s (fun u => u.pc = ra ∧
+    At 436 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rbx := .ofBitVec b0, rbp := .ofBitVec b1, r12 := .ofBitVec b2,
