@@ -5,6 +5,12 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 0000000. Tenth lead (2026-12-15)
+
+- Lead id a4348090a2674d8f9, scratch `~/track3-scratch/l10` (common brief `l10/common-brief.txt`). Baselines: dense a105feec, sparse 73ddc63f. Track 2 check30 leads dense by ~1.04 geomean / 1.09 total (frame 46), so dense candidates are weighed again.
+- Dense profile of a105feec (`l10/dprof/perf-d7.data`; total / per-process-normalised): t3_refine 60.6/59.4, t3_targetcell 12.6/10.0, t3_isautom 11.7/9.3, nv_read 5.1/8.7, main 1.9/3.3, permset 1.7/2.4, cheapautom 1.5/1.0, nv_write 1.0/1.5.
+- Measurement agents (worktrees `~/track3-scratch/wt-<x>`, branches t3/<x> from 5630db70, reports `l10/<x>/REPORT.txt`): DA dense t3_refine; DB dense nv_read/nv_write port of the sparse leaves, isautom, permset, targetcell; XA sparse tp950/ntcount own-code tuning; XB sparse NT first position / divide; XC sparse leaves.
+
 ## 000000. Ninth lead (2026-12-15): sparse it7 (TPMC) proved
 
 - Lead id ab65c88a751347305, scratch `~/track3-scratch/l9` (brief `l9/s7-brief.txt`). Integration on t3/s7 (`~/track3-scratch/wt-s7`): merges of t3/tb + t3/tb2, TS asm (a4917b3a), L0 for ELF **73ddc63f** (51976dd9), refineSgProg traps at 344, 353..417 (step 8), 442; sparseSparsenauty 13879 -> 13876 (piece 060 lost the unused labels L40b5e3/L40b5e6/L40b63c: chunk060 indices after them are 3 below refineSgProg's, e.g. L40bc72/L40bc33 at 1177/1162). Merged into opt/track3 as 0d42a955 (coordinator: in future merge only after check_trust passes).
