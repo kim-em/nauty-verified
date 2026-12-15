@@ -1681,8 +1681,75 @@ t3_tcR:
 	cmpl	%r11d, (%r13,%rsi,4)
 	jg	.Ltr_W1
 	cmpq	%rdi, %r8
-	jne	.Ltc_W2init		/* several words: the old W2..W5 */
-	/* W1w: one word wlo. */
+	je	.Ltr_W1w
+	/* several words: k = e - s + 1 vertices (rsi = e), nw = whi - wlo + 1 words; if 2 k > nw
+	   the old W2..W5 (word scan), else the vertex scan Wv. */
+	movq	%rsi, %r9
+	subq	%rax, %r9
+	leaq	2(%r9,%r9), %r9		/* 2 k */
+	movq	%r8, %r10
+	subq	%rdi, %r10
+	incq	%r10			/* nw */
+	cmpq	%r10, %r9
+	jg	.Ltc_W2init
+	/* Wv: workset[2 i], workset[2 i + 1] = SETWD(lab[s + i]), bit(lab[s + i]) for i < k
+	   (2 k <= nw <= M words: inside workset); then for each v1: d = 1 iff some vertex of
+	   the cell has a different ISELEMENT(gp, .) than lab[s] (= s1 != 0 && s2 != 0). */
+	movq	T_WS(%rsp), %r13	/* pairs */
+	movq	%r13, %r14		/* write pointer, then end */
+	movq	%rax, %r9		/* j = s */
+.Ltr_Wvb:				/* loop head (do-while, j <= e) */
+	movslq	(%r12,%r9,4), %rcx
+	movabsq	$MIN, %rdi
+	shrq	%cl, %rdi
+	shrq	$6, %rcx
+	movq	%rcx, (%r14)
+	movq	%rdi, 8(%r14)
+	addq	$16, %r14
+	incq	%r9
+	cmpq	%rsi, %r9
+	jle	.Ltr_Wvb
+	addq	$16, %r13		/* the pairs from i = 1 (k >= 2: at least one) */
+	movq	T_G(%rsp), %r12
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 */
+.Ltr_Wv4:				/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	leaq	(%r12,%rax,8), %rax	/* gp */
+	movq	%r13, %rsi
+	movq	-16(%r13), %r10
+	movq	-8(%r13), %r9
+	testq	%r9, (%rax,%r10,8)	/* ISELEMENT(gp, lab[s]) */
+	jne	.Ltr_Wvin
+.Ltr_Wvout:				/* loop head: lab[s] not in gp; look for one in gp */
+	movq	(%rsi), %r10
+	movq	8(%rsi), %r9
+	testq	%r9, (%rax,%r10,8)
+	jne	.Ltr_Wvd
+	addq	$16, %rsi
+	cmpq	%r14, %rsi
+	jb	.Ltr_Wvout
+	jmp	.Ltr_Wvnext
+.Ltr_Wvin:				/* loop head: lab[s] in gp; look for one not in gp */
+	movq	(%rsi), %r10
+	movq	8(%rsi), %r9
+	testq	%r9, (%rax,%r10,8)
+	je	.Ltr_Wvd
+	addq	$16, %rsi
+	cmpq	%r14, %rsi
+	jb	.Ltr_Wvin
+	jmp	.Ltr_Wvnext
+.Ltr_Wvd:				/* d = 1 */
+	addl	$1, (%r15,%rcx,4)
+	incq	%rdx
+.Ltr_Wvnext:
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltr_Wv4
+	jmp	.Ltc_R_store
+.Ltr_W1w:				/* W1w: one word wlo */
 	movq	%rax, %rsi		/* j = s */
 	xorl	%r10d, %r10d		/* ws */
 .Ltr_W3:				/* loop head (do-while) */
