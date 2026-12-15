@@ -1,0 +1,84 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 471 differing ranges in 0x401012..0x40ce15
+   0x401012..0x401014 (2 bytes)
+   0x4010d1..0x4010d3 (2 bytes)
+   0x4010f5..0x4010f7 (2 bytes)
+   0x401159..0x40115b (2 bytes)
+   0x401164..0x401166 (2 bytes)
+   0x4012b1..0x4012b2 (1 bytes)
+   0x4012c9..0x4012ca (1 bytes)
+   0x4012d8..0x4012d9 (1 bytes)
+segment 0x40d000..0x40f168 flags 4: 85 differing ranges in 0x40dda0..0x40f161
+   0x40dda0..0x40dda3 (3 bytes)
+   0x40dda8..0x40ddab (3 bytes)
+   0x40ddb0..0x40ddb3 (3 bytes)
+   0x40ddb8..0x40ddbb (3 bytes)
+   0x40ddc0..0x40ddc3 (3 bytes)
+   0x40ddc8..0x40ddcb (3 bytes)
+   0x40ed28..0x40ed29 (1 bytes)
+   0x40ed2c..0x40ed2e (2 bytes)
+segment 0x410000..0x430480 flags 6: 4 differing ranges in 0x410080..0x4100b2
+   0x410080..0x410082 (2 bytes)
+   0x410098..0x41009a (2 bytes)
+   0x4100a8..0x4100aa (2 bytes)
+   0x4100b0..0x4100b2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it10 edits outside F vs it9 (a61af7e2), from l10/dc/layout.txt
+layout of F (71b9b266) vs it9 d9 a61af7e2: loaded segments compared byte by byte (segdiff.py).
+t3_refine..t3_refa (0x4098c0..0x40a645) identical. Outside F (0x4098c0..0x40ce15) 44 bytes differ, all of:
+ - 23 call rel32 to nv_read/nv_write retargeted to t3_nv_read 0x40a680 (5) / t3_nv_write 0x40a7c0 (18) (amendment 2a)
+ - 2 call rel32 permset 0x4059a0 -> t3_permset 0x40a900 at 0x407b24, 0x407cbe
+ - data slot 0x4100a8: cheapautom 0x4090d0 -> t3_cheapautom 0x40a880 (byte d0 -> 80)
+byte list:
+outside-F differing bytes: 44
+0x400028 48 38
+0x400029 1e 1f
+0x401012 5a 6a
+0x401013 06 96
+0x4010d1 9b ab
+0x4010d2 05 95
+0x4010f5 77 87
+0x4010f6 05 95
+0x401159 13 23
+0x40115a 05 95
+0x401164 08 18
+0x401165 05 95
+0x4012b1 01 95
+0x4012c9 00 94
+0x4012d8 00 94
+0x4012f9 00 94
+0x401308 00 94
+0x401329 00 94
+0x401338 00 94
+0x401342 00 94
+0x40134c 00 94
+0x401356 00 94
+0x401360 00 94
+0x40136a 00 94
+0x401377 00 94
+0x401384 00 94
+0x40138e 00 94
+0x4013ab 00 94
+0x401ff3 f3 87
+0x401ff4 ff 00
+0x401ff5 ff 00
+0x402011 f3 87
+0x402012 ff 00
+0x402013 ff 00
+0x407b25 77 d7
+0x407b26 de 2d
+0x407b27 ff 00
+0x407b28 ff 00
+0x407cbf dd 3d
+0x407cc0 dc 2c
+0x407cc1 ff 00
+0x407cc2 ff 00
+0x4100a8 d0 80
+0x4100a9 90 a8
