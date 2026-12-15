@@ -32,7 +32,7 @@
     "freestanding.s": "3e28885de953600dd58c9753cfd9bcf7fd4284d642e8dd9399d99a306bc28170",
     "naugraph.s": "670ff8edc6f231c8faee89f059507a030742cd5f26eeba8809862c8b727dda72",
     "naurng_data.s": "ad315fccf18c6d333a3c0240c50b1fa40510f194d6a1eed8f32b51cdca92c249",
-    "nausparse.s": "7970529bfc3cdf6a59a88705b06dd7c992ca64bc632dec3e97d81fb5d3eaef8a",
+    "nausparse.s": "0eae7c3a5761fc77318e52645da19eae45cd5eccc99f4279816465f45d8eef3f",
     "nautil.s": "0d5c37d3c39097b021e6269d791352057e47dbd27a344d296cac2af6597b831a",
     "nauty.s": "be1be25628e83047a772e6f311f67bbc70a8165816ca9890758a7af637737509",
     "pad.ld.in": "63311b94cd9d50241a950e97d6048a1f7072b27a0bae9a3dfe1b85896cecc6f8",
@@ -40,11 +40,11 @@
     "sparse_main.s": "80ca2917dbbbf12c44403b2d846b4d166295bf511de3b2d3b2d4d0ea6663f3de",
     "start.S": "6fbb328cf4cda65440528e5abe4efdc57230c806d381b6fa5894f5e5766ad6a6",
     "t3.s": "be05fd76a39e3aee721eab7160dd8850e65445c437ddc7f6240e2e94de57670d",
-    "t3s.s": "5cc4bb02f69121700d764b821e27e43bf7ad278cdfd62ad9151a084c63b260f6",
+    "t3s.s": "e3c148e3fbd852098a8a94406125edefd550e3fdc8102a3da23dd8e34a1393fe",
     "zalloc.s": "de27ee9643000f0ace6fb52aa3b9caf74398a9a957243b89580767c73acc8142"
   },
   "elf_sha256": {
     "dense": "a105feec006a362f615ce7f33c05ae81a2a5d7993942e189efb0a62e3ee72db5",
-    "sparse": "e9c5befa08f04c2209b322ecfea271a3ac35c985646bab06999f99d1b049b764"
+    "sparse": "73ddc63f1cbac8edbb285b694bf60fd2f4547c6e9be6fd9fde4fcddf54836f07"
   }
 }
