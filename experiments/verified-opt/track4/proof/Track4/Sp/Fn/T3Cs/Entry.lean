@@ -166,11 +166,7 @@ theorem ce_es (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.
   sym =>
   kstep 2
   tactic =>
-  refine .done _ ⟨Or.inl rfl, V, ?_⟩
-  dsimp only
-  exact ⟨⟨⟨⟨hC.at_.mach.rsp, hC.at_.mach.df, hC.at_.mach.rom.1, hC.at_.mach.rom.2⟩, hC.at_.fr,
-    hC.at_.mem⟩, hC.sv, hC.r11, hC.r14, hC.r15, hC.rsi, hC.rdi, hC.s08, hC.s24, hC.q, hC.r12⟩,
-    hS.w1⟩
+  exact .done _ ⟨Or.inl rfl, V, hS.c.of_eq rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hS.w1⟩
 
 end
 

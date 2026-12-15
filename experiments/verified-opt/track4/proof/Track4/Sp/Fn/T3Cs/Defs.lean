@@ -114,6 +114,20 @@ def CsT (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet P.n)
   (m.pc = A 63 + -17802 ∨ m.pc = A 111 + -17939) ∧
     ∃ V', S175 t P lab ptn active numcells V' q m.data
 
+/-- `CsC` moves to a state with the same memory and the same registers it constrains. -/
+theorem _root_.Track4.Sp.Fn.RefineSg.CsC.of_eq {t : MachineData} {P : RP} {lab ptn : Array Nat} {active : VSet P.n}
+    {numcells : Nat} {V : BV} {q : Array Nat} {s s' : MachineData}
+    (h : CsC t P lab ptn active numcells V q s) (e1 : s'.regs.rsp = s.regs.rsp)
+    (e2 : s'.df = s.df) (e3 : s'.rom = s.rom) (e4 : s'.dmem = s.dmem)
+    (e5 : s'.regs.r11 = s.regs.r11) (e6 : s'.regs.r14 = s.regs.r14) (e7 : s'.regs.r15 = s.regs.r15)
+    (e8 : s'.regs.rsi = s.regs.rsi) (e9 : s'.regs.rdi = s.regs.rdi) (e10 : s'.regs.r12 = s.regs.r12) :
+    CsC t P lab ptn active numcells V q s' :=
+  ⟨⟨⟨by rw [e1]; exact h.at_.mach.rsp, by rw [e2]; exact h.at_.mach.df,
+    ⟨by rw [e3]; exact h.at_.mach.rom.1, by rw [e4]; exact h.at_.mach.rom.2⟩⟩, h.at_.fr,
+    by rw [e4]; exact h.at_.mem⟩, h.sv, by rw [e5]; exact h.r11, by rw [e6]; exact h.r14,
+    by rw [e7]; exact h.r15, by rw [e8]; exact h.rsi, by rw [e9]; exact h.rdi, h.s08, h.s24, h.q,
+    by rw [e10]; exact h.r12⟩
+
 theorem cellFold_size (lab starts : Array Nat) (i c : Nat) :
     (cellFold lab starts i c).size = starts.size := foldl_size lab starts _ i
 
