@@ -1504,6 +1504,8 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 
 **Host load, first attempt and lineup.** The first attempt, [runs/frame48-dense-first](runs/frame48-dense-first), ran on CPU 181. The runner found it 98% busy just before the run and 38% after. The load average went from 177 to 158, and track 4 took 14.71 s. It agrees with the primary run to within 0.007 on every ratio (check32 vs check30 1.039× and 1.024×, iteration 8 vs iteration 7 1.060× and 1.080×), and it is kept. In both runs, the carried-over entrants are 0.010–0.015 above frame 46: iteration 7 2.215× against 2.193×, check30 2.290× against 2.276×, and G1 2.000× against 1.990×. Their cycle ratios match frame 46 to within 0.011. As in frames 37 and 46, this is a lineup effect (check29a dropped, two entrants added).
 
+**Supporting run (frame48q-dense).** After a host restart, the load average fell to about 15, and the frame-48 lineup was re-run at 16 rounds as a quiet reference: [runs/frame48q-dense](runs/frame48q-dense), on CPU 18, which was 0% busy before the run. The load rose from 31 to 147 during the run, CPU 18 was 46% busy afterwards, and track 4 took 15.80 s, so it is not a clean quiet reference. Its ratios agree with the primary run to within 0.013: check32 2.367× and 3.149×, iteration 8 2.334× and 3.070×, check30 2.282× and 3.077×, iteration 7 2.209× and 2.848×, G1 1.991× and 2.644×. Check32 vs check30 is 1.037× and 1.023×, iteration 8 vs iteration 7 1.056× and 1.078×, and check32 vs iteration 8 1.014× and 1.026×. It is not drawn in frames.json.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |

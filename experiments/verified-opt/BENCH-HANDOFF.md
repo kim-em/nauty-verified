@@ -261,6 +261,7 @@ The latest runs are `runs/frame48-dense` (8 entrants, 32 rounds, under load) and
 
 - **Runs:** `runs/frame48-dense` (32 rounds, CPU 75, 13% busy before and 62% after, load 149–204, track 4 15.58 s; primary) and `runs/frame48-dense-first` (CPU 181 98% busy before, track 4 14.71 s; agrees to within 0.007 on every ratio; kept). `cycles.json` (CPU 82) in the primary. The load reached 568 during the wait.
 - **New:** `track2-check32` (be314ffa…; opt/track2 1ed7f47e; t2-check32.log 270094-5/344426/344449, copied with SHA256SUMS to `.lake/verified-opt/track2-check32/`) and `track3-iter8` (bac6ab7b…; opt/track3 59ddab68; check_trust_d8.log 126032/126041/126046). Dropped: check29a.
+- **Supporting run:** `runs/frame48q-dense` (16 rounds after the restart, load 31 rising to 147, track 4 15.80 s; agrees to within 0.013; not drawn). A quiet sparse reference was skipped (no window).
 - **Key ratios:** check32 vs check30 1.039× / 1.024× wall, 1.051× / 1.023× cycles; iter 8 vs iter 7 1.059× / 1.083× wall, 1.068× / 1.083× cycles; check32 vs iter 8 1.014× / 1.028× wall, 1.025× / 1.037× cycles.
 
 ## Frame 47 (done): track 2 check31 and track 3 sparse iteration 7 (sparse only)
