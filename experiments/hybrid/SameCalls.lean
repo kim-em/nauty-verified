@@ -5,7 +5,7 @@ import SameXi
 # The hybrid external calls respect memories with the same contents
 
 `hybrid_respects`: every external function of `hybridCalls` (the stock I/O
-models, the Kraken leaf, the `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core` and `refine_core` footprint calls and CompCert's
+models, the Kraken leaf, the `refine_cells`, `refine_trivial`, `bestcell_core`, `isautom_core`, `refine_core` and `permset_core` footprint calls and CompCert's
 builtins) gives the same trace and result, and memories with the same contents,
 from two memories with the same contents. With `SameState.step`, a Clight run of
 the externalized program then transfers between such memories.
@@ -37,6 +37,7 @@ theorem hybridExt_same (oracle : MachineState → UInt64) {name sg ge args m m' 
     else if name = bcName ∧ sg = bcSignature then Footprint.Sem BestcellCore.spec
     else if name = iaName ∧ sg = iaSignature then Footprint.Sem IsautomCore.spec
     else if name = rcName ∧ sg = rcSignature then Footprint.Sem RefineCore.spec
+    else if name = psName ∧ sg = psSignature then Footprint.Sem PermsetCore.spec
     else Statement.extSem name sg) _ _ _ _ _ _ at e
   show ∃ m₁', (if name = leafName ∧ sg = leafSignature then LeafExternal oracle
     else if name = cellsName ∧ sg = cellsSignature then Footprint.Sem RefineCells.spec
@@ -44,6 +45,7 @@ theorem hybridExt_same (oracle : MachineState → UInt64) {name sg ge args m m' 
     else if name = bcName ∧ sg = bcSignature then Footprint.Sem BestcellCore.spec
     else if name = iaName ∧ sg = iaSignature then Footprint.Sem IsautomCore.spec
     else if name = rcName ∧ sg = rcSignature then Footprint.Sem RefineCore.spec
+    else if name = psName ∧ sg = psSignature then Footprint.Sem PermsetCore.spec
     else Statement.extSem name sg) ge args m' t v m₁' ∧ Same m₁ m₁'
   split at e
   · rename_i c; simp only [if_pos c]; exact leaf_same h e
@@ -62,7 +64,10 @@ theorem hybridExt_same (oracle : MachineState → UInt64) {name sg ge args m m' 
           · rename_i c4; simp only [if_neg c4]
             split at e
             · rename_i c5; simp only [if_pos c5]; exact Footprint.Sem.same h e
-            · rename_i c5; simp only [if_neg c5]; exact extSem_same h e
+            · rename_i c5; simp only [if_neg c5]
+              split at e
+              · rename_i c6; simp only [if_pos c6]; exact Footprint.Sem.same h e
+              · rename_i c6; simp only [if_neg c6]; exact extSem_same h e
 
 omit [SentinelFree] in
 /-- Every external function of `hybridCalls` respects `Same`. -/

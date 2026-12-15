@@ -44,6 +44,12 @@ private theorem notRc {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate (
   obtain ⟨R, mem, e⟩ := refine_core_recorded
   exact ok.2 R mem e
 
+omit [Kraken.WellFormedLayout KrakenPilot.leaf] [SentinelFree] in
+private theorem notPs {args k m} (ok : Proofs.Nextelement.Ordinary (.Callstate (.Internal Source.dense.fn.permset_core) args k m)) :
+    False := by
+  obtain ⟨R, mem, e⟩ := ps_recorded
+  exact ok.2 R mem e
+
 omit [SentinelFree] in
 private theorem determinate_mixed (choose : MachineState → UInt64) : determinate (mixed choose) := by
   let det := L_determinate Source.dense.locals
@@ -59,6 +65,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       | bc => exact False.elim (notBc ok)
       | ia => exact False.elim (notIa ok)
       | rc => exact False.elim (notRc ok)
+      | ps => exact False.elim (notPs ok)
     | foreign _ _ _ _ _ _ _ _ run =>
       cases h₂ with
       | ordinary ok => exact False.elim (ok.1 rfl)
@@ -95,6 +102,12 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
       | rc _ _ _ _ _ sem' =>
         obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
         exact ⟨.match_traces_E0, fun _ => rfl⟩
+    | ps _ _ _ _ _ sem =>
+      cases h₂ with
+      | ordinary ok => exact False.elim (notPs ok)
+      | ps _ _ _ _ _ sem' =>
+        obtain ⟨-, rfl, rfl⟩ := sem_det sem sem'
+        exact ⟨.match_traces_E0, fun _ => rfl⟩
   · intro s t s' h
     cases h with
     | ordinary _ step => exact det.sd_traces _ _ _ step
@@ -104,6 +117,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | bc => exact Nat.zero_le _
     | ia => exact Nat.zero_le _
     | rc => exact Nat.zero_le _
+    | ps => exact Nat.zero_le _
   · intro s r final t s' h
     cases h with
     | ordinary _ step => exact det.sd_final_nostep _ _ final _ _ step
@@ -113,6 +127,7 @@ private theorem determinate_mixed (choose : MachineState → UInt64) : determina
     | bc => cases final
     | ia => cases final
     | rc => cases final
+    | ps => cases final
 
 omit [SentinelFree] in
 private theorem mixed_norm (choose : MachineState → UInt64) : NormSteps (mixed choose) := by
@@ -127,6 +142,7 @@ private theorem mixed_norm (choose : MachineState → UInt64) : NormSteps (mixed
   | bc _ _ _ _ _ sem => exact .bc _ _ _ _ _ sem
   | ia _ _ _ _ _ sem => exact .ia _ _ _ _ _ sem
   | rc _ _ _ _ _ sem => exact .rc _ _ _ _ _ sem
+  | ps _ _ _ _ _ sem => exact .ps _ _ _ _ _ sem
 
 /-- For every graph in the dense harness domain, the search with the machine-code leaf
     terminates with exactly the reference output. This semantics marshals each row

@@ -69,6 +69,7 @@ theorem ia_bridge (p : Placement) {rs m tr rs' m'}
     else if iaName = bcName ∧ iaSignature = bcSignature then Footprint.Sem BestcellCore.spec
     else if iaName = iaName ∧ iaSignature = iaSignature then Footprint.Sem IsautomCore.spec
     else if iaName = rcName ∧ iaSignature = rcSignature then Footprint.Sem RefineCore.spec
+    else if iaName = psName ∧ iaSignature = psSignature then Footprint.Sem PermsetCore.spec
     else Statement.extSem iaName iaSignature) se vs m t v m' at h
   have ne : ¬ (iaName = leafName ∧ iaSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel
