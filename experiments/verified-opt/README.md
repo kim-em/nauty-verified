@@ -1393,7 +1393,7 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 **The dense run is near quiet; the sparse run is under load.** Dense ran at 14 rounds on a near-quiet host (load average 65 falling to 53). On sparse, the load average stayed at 122–136 through a 30-minute wait (target below 60), so under the fallback the run used 28 rounds (twice 14, for 7 entrants), and user-mode cycles were recorded for both sides. Compare entrants only within each run.
 
 **Entrants.** The provenance is in `entrants-frame46.json`. Dropped: check28 (dense), and sparse iteration 4 and check29a (sparse). Check29a (dense) and sparse iteration 5 stay as lighter curves.
-- **Track 2 check30 (dense):** `f912bc8daaa4b111c18321ad1dc2f6216a9f00ed05aa77f8cca2ceb2869fe43c`. `refine_core` zeroes memory with 16-byte `vmovdqu` blocks before the word loops, and the code is re-proved. It is static on the G1 runtime and needs LZCNT and AVX. It is commit fd5ead36 in opt-track2-c30. That build directory's `SHA256SUMS` lists this hash. The committed `experiments/hybrid/SHA256SUMS` at fd5ead36 still lists check29a's `34daf98b…`. The sidecar hashes are `asm.json` `d1453a6c…` and `dense.s` `8742c99c…`. Its log is opt-track2-c30 `.lake/t2-check30.log`:
+- **Track 2 check30 (dense):** `f912bc8daaa4b111c18321ad1dc2f6216a9f00ed05aa77f8cca2ceb2869fe43c`. `refine_core` zeroes memory with 16-byte `vmovdqu` blocks before the word loops, and the code is re-proved. It is static on the G1 runtime and needs LZCNT and AVX. The code is commit fd5ead36 in opt-track2-c30, and TRUST.md and `experiments/hybrid/SHA256SUMS` listing this hash are at opt/track2 1cb63e11. The sidecar hashes are `asm.json` `d1453a6c…` and `dense.s` `8742c99c…`. Its log is opt-track2-c30 `.lake/t2-check30.log`:
   - line 269209: `'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
   - line 343464: "trust check passed: 982301 constants";
   - line 343486: EXIT 0.
@@ -1435,6 +1435,40 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 - **Iteration 6:** 1.016× faster than iteration 5 by geomean and 1.033× by total. By cycles it is 1.023× and 1.039×. It leads sparse: 1.071× and 1.076× ahead of check29, and 1.089× and 1.108× ahead of G1.
 
 **Sparse load.** The static carried-over entrants reproduce frame 45 to within 0.002: G1 1.148× (1.146×), check29 1.167× (1.165×), and iteration 5 1.231× (1.229×). Their cycle ratios also match frame 45 to within 0.001.
+
+### Frame 47 (sparse): track 2 check31 and track 3 sparse iteration 7
+
+**Sparse run under load.** The load average stayed at 80–176 through a 30-minute wait (target below 60), so under the fallback the run used 32 rounds (twice 16, for 8 entrants), and user-mode cycles were recorded too. Compare entrants only within this frame. Dense waits for check32, and its curves use [runs/frame46-dense](runs/frame46-dense).
+
+**Entrants.** The provenance is in `entrants-frame47.json`. Sparse iteration 5 was dropped. Check29 and sparse iteration 6 stay as lighter curves.
+- **Track 2 check31 (sparse):** `740105abe3f91ce01fd33110777109874a9c5b5124de189f374fdfd1c31a385c`. In `refine_sg` it adds rotations and unrolls with the `ja` back-edges, re-proved. It is opt/track2 d947290d, whose TRUST.md and SHA256SUMS list this hash. The ELF was copied from opt-track2-c31 `.lake/t2-check31/sparse-external/sparse-hybrid`. That worktree is being removed, so copies of its log and SHA256SUMS are kept in `.lake/verified-opt/track2-check31/`. Its log is `.lake/t2-check31.log`:
+  - line 269617: `'NautyVerified.Hybrid.Sparse.sparsenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 343870: "trust check passed: 982432 constants";
+  - line 343892: EXIT 0.
+- **Track 3 sparse iteration 7:** `73ddc63f1cbac8edbb285b694bf60fd2f4547c6e9be6fd9fde4fcddf54836f07`. The trivial-pass segment of `refine_sg` is re-proved against gcc's code (opt/track3 5630db70, after the t3/s7 merges 0d42a955 and 2c6bddd8). Its log is `~/track3-scratch/logs/check_trust_s7.log`:
+  - line 233203: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 233221: "trust check passed: 71208 constants";
+  - line 233226: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Run.** [runs/frame47-sparse](runs/frame47-sparse) has 8 entrants and 32 rounds, on CPU 13 (0.5% busy before the run, 13% after), at a load average of 205 falling to 182, with track 4 at 3.34 s. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 105 at a load average of 150–177.
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 7** | 2.28 s | **1.259×, 1.464×** | 1.377×, 1.563× |
+| track 3 sparse iter 6 | 2.34 s | 1.241×, 1.425× | 1.350×, 1.516× |
+| **track 2 check31** | 2.42 s | **1.186×, 1.381×** | 1.261×, 1.473× |
+| track 2 check29 | 2.51 s | 1.166×, 1.332× | 1.238×, 1.409× |
+| track 1 (gcc runtime) G1, static | 2.58 s | 1.142×, 1.293× | 1.216×, 1.363× |
+| track 1 (gcc runtime) unr, dynamic | 2.70 s | 0.975×, 1.236× | 1.167×, 1.362× |
+| track 1 (CompCert) blk | 3.26 s | 0.862×, 1.024× | 0.961×, 1.076× |
+| track 4 (proved) | 3.34 s | 1 | 1 |
+
+- **Iteration 7:** 1.014× faster than iteration 6 by geomean and 1.027× by total (cycles 1.020× and 1.031×). It leads sparse: 1.062× and 1.060× ahead of check31, and 1.102× and 1.132× ahead of G1.
+- **Check31:** 1.017× faster than check29 by geomean and 1.037× by total (cycles 1.019× and 1.045×), and 1.038× and 1.068× ahead of G1.
+
+**Host load and the first attempt.** The first attempt, [runs/frame47-sparse-first](runs/frame47-sparse-first), ran on CPU 48. That CPU was 100% busy afterwards, and track 4 took 3.67 s. Its static entrants' geomeans were within 0.005 of frame 46, but their totals were about 0.02 high. It agrees on the pairwise ratios (iteration 7 vs iteration 6 1.011× and 1.026×; check31 vs check29 1.018× and 1.045×), and it is kept but not used. In the primary run, the static carried-over entrants are 0.001–0.010 below frame 46: G1 1.142× against 1.148×, check29 1.166× against 1.167×, and iteration 6 1.241× against 1.251×. Their cycle ratios match frame 46 to within 0.004.
 
 ### Corpus: 149 instances, the same graphs for dense and sparse
 

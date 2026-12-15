@@ -337,6 +337,16 @@
       "track 1 (CompCert4Lean-compiled) blk: 149/149 solved; vs track 4 geomean speedup 1.367x, total-time ratio 1.826x",
       "Track 4: gcc, nauty configure --enable-generic (proved): 149/149 solved, total 13.97 s",
       "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
+    ],
+    "47": [
+      "Track 3: iter 7, bmin/bmax count loop: 149/149 solved; vs track 4 geomean speedup 2.193x, total-time ratio 2.847x",
+      "Track 2: check30, vmovdqu zeroing: 149/149 solved; vs track 4 geomean speedup 2.276x, total-time ratio 3.099x; vs check29a 1.072x, 1.105x",
+      "track 2 check29a: 149/149 solved; vs track 4 geomean speedup 2.123x, total-time ratio 2.805x",
+      "Track 1 (gcc runtime): G1, static link: 149/149 solved; vs track 4 geomean speedup 1.990x, total-time ratio 2.664x",
+      "track 1 (gcc runtime) p2h, dynamic: 149/149 solved; vs track 4 geomean speedup 1.846x, total-time ratio 2.618x",
+      "track 1 (CompCert4Lean-compiled) blk: 149/149 solved; vs track 4 geomean speedup 1.367x, total-time ratio 1.826x",
+      "Track 4: gcc, nauty configure --enable-generic (proved): 149/149 solved, total 13.97 s",
+      "HexGraphIso (native Lean): 148/149 solved; vs track 4 geomean speedup 0.057x, total-time ratio 0.057x (samples reused from an earlier frame's run)"
     ]
   },
   "sparse": {
@@ -653,6 +663,17 @@
       "track 1 (gcc runtime) unr, dynamic: 149/149 solved; vs track 4 geomean speedup 1.005x, total-time ratio 1.254x",
       "track 1 (CompCert4Lean-compiled) blk: 149/149 solved; vs track 4 geomean speedup 0.882x, total-time ratio 1.031x",
       "Track 4: gcc, nauty configure --enable-generic (proved): 149/149 solved, total 3.29 s",
+      "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
+    ],
+    "47": [
+      "Track 3: sparse iter 7, trivial pass: 149/149 solved; vs track 4 geomean speedup 1.259x, total-time ratio 1.464x; vs s6 1.014x, 1.027x",
+      "track 3 sparse iter 6: 149/149 solved; vs track 4 geomean speedup 1.241x, total-time ratio 1.425x",
+      "Track 2: check31, sg unrolls: 149/149 solved; vs track 4 geomean speedup 1.186x, total-time ratio 1.381x; vs check29 1.017x, 1.037x",
+      "track 2 check29: 149/149 solved; vs track 4 geomean speedup 1.166x, total-time ratio 1.332x",
+      "Track 1 (gcc runtime): G1, static link: 149/149 solved; vs track 4 geomean speedup 1.142x, total-time ratio 1.293x",
+      "track 1 (gcc runtime) unr, dynamic: 149/149 solved; vs track 4 geomean speedup 0.975x, total-time ratio 1.236x",
+      "track 1 (CompCert4Lean-compiled) blk: 149/149 solved; vs track 4 geomean speedup 0.862x, total-time ratio 1.024x",
+      "Track 4: gcc, nauty configure --enable-generic (proved): 149/149 solved, total 3.34 s",
       "HexGraphIso (native Lean): 149/149 solved; vs track 4 geomean speedup 0.059x, total-time ratio 0.086x (samples reused from an earlier frame's run)"
     ]
   }

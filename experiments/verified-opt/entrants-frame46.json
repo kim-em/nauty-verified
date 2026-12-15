@@ -40,7 +40,7 @@
    "label": "track2-check30",
    "role": "track2",
    "path": ".lake/verified-opt/track2-check30/external/dense-hybrid",
-   "build": "track 2 check30 dense (refine_core proof with 16-byte vmovdqu zeroing; needs LZCNT and AVX): opt-track2-c30 commit fd5ead36; ELF from opt-track2-c30 .lake/t2-check30/external/dense-hybrid (that dir's SHA256SUMS lists it; the committed experiments/hybrid/SHA256SUMS at fd5ead36 still lists check29a's 34daf98b); .lake/t2-check30.log line 269209 densenauty_track2 [propext, Classical.choice, Quot.sound], line 343464 trust check passed 982301 constants, line 343486 EXIT 0; coordinator-verified; sha256 checked"
+   "build": "track 2 check30 dense (refine_core zeroing with 16-byte vmovdqu, isautom_core lzcnt, refine_cells unrolled word loop; needs LZCNT and AVX): code at fd5ead36 (opt-track2-c30), TRUST and SHA256SUMS at opt/track2 1cb63e11 (lists this hash); ELF from opt-track2-c30 .lake/t2-check30/external/dense-hybrid; .lake/t2-check30.log line 269209 densenauty_track2 [propext, Classical.choice, Quot.sound], line 343464 trust check passed 982301 constants, line 343486 EXIT 0; coordinator-verified; sha256 checked"
   }
  ],
  "sparse": [
