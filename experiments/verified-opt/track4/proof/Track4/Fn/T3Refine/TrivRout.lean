@@ -552,6 +552,73 @@ theorem ro_2 (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (c
           (by tsimp; rw [grdx, ← he]; first | exact hsub | exact hsub') hrcx2 hadj2
       · rw [he] at hsp; exact hsp
 
+set_option maxHeartbeats 4000000 in
+/-- **`t3_rout`'s entry** (0): from `.Lt_out` with the model's array in memory and `rcx`
+`= lab[c1]` (not in the row), `c1 ≤ c2`: dispatch on `c2 - c1` (0: `.Lro_end`, 1: `.Lro_1`,
+`≥ 2`: `.Lro_2` with `r11 = c1 + 1`), to the exits `RoutX`. -/
+theorem ro_run (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
+    (next : Int) (K k : Nat) (res : (Nat → Int) × Int × Int) (lab : Nat → Int) (c1 c2 : Nat)
+    (d : MachineData) (hF : Fx P) (hv : v < P.n)
+    (hs : RS t P v s0 fr cell1 cell2 next lab lab c1 c2 d)
+    (hk : k ≤ K) (hsp : split P.par v k lab c1 c2 = some res) :
+    Eventually (step1 t3routProg.toExecutable) (RoutX t P v s0 fr cell1 cell2 next K res)
+      ⟨d, oA 0⟩ := by
+  have hn := hF.nlt
+  have hc2 : c2 < P.n := by have := hs.h3; have := hs.hc2; omega
+  have h2 := hs.h2
+  have hrsi := hs.rsi
+  have hrdx := hs.rdx
+  have hz1 : decide (BitVec.ofNat 64 c1 = BitVec.ofNat 64 c2) = decide (c1 = c2) :=
+    decide_eq_decide.mpr (ro_ofNat_inj (by omega) (by omega))
+  have hz2 : decide (BitVec.ofNat 64 c2 = BitVec.ofNat 64 (c1 + 1)) = decide (c2 = c1 + 1) :=
+    decide_eq_decide.mpr (ro_ofNat_inj (by omega) (by omega))
+  have hs1 : BitVec.ofNat 64 c1 + BitVec.ofInt 64 (Int64.toInt 1) = BitVec.ofNat 64 (c1 + 1) := by
+    rw [← ofNat64_add_one c1]; rfl
+  have hspH : THide (split P.par v k lab c1 c2 = some res) := hsp
+  clear hsp
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i x st
+  have hcz : st.zf = decide (c1 = c2) := by
+    simp only [st, x]
+    rw [cond_z64]
+    tsimp
+    rw [hrsi, hrdx, hz1]
+  clear_value x st
+  sym => kstep 1; tactic =>
+  simp only [hcz]
+  by_cases he : c1 = c2
+  · subst he
+    simp only [decide_true, ↓reduceIte]
+    exact ro_end t P v s0 fr cell1 cell2 next K k res lab lab c1 _ hF
+      ⟨hs.tvc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hs.held, hs.rsi, hs.rdx,
+        hs.rcx, hs.lok, hs.h1, hs.h2, hs.h3, hs.hc2, hs.out⟩ hk hspH.out
+  simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i x2 st2
+  have hcz2 : st2.zf = decide (c2 = c1 + 1) := by
+    simp only [st2, x2]
+    rw [cond_z64]
+    tsimp
+    rw [hrsi, hrdx, hs1, hz2]
+  clear_value x2 st2
+  sym => kstep 1; tactic =>
+  simp only [hcz2]
+  by_cases he2 : c2 = c1 + 1
+  · subst he2
+    simp only [decide_true, ↓reduceIte]
+    exact ro_1 t P v s0 fr cell1 cell2 next K k res lab lab c1 _ hF hv
+      ⟨hs.tvc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hs.held, hs.rsi, hs.rdx,
+        hs.rcx, hs.lok, hs.h1, hs.h2, hs.h3, hs.hc2, hs.out⟩ hk hspH.out
+  simp only [he2, decide_false, Bool.false_eq_true, ↓reduceIte]
+  exact ro_2 t P v s0 fr cell1 cell2 next K res c1 hF hv k lab lab c2 _
+    ⟨hs.tvc.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hs.held, hs.rsi, hs.rdx,
+      hs.rcx, hs.lok, hs.h1, hs.h2, hs.h3, hs.hc2, hs.out⟩ (by omega) (by tsimp; rw [hrsi]; exact hs1)
+    hk hspH.out
+
 end
 
 end Track3.Refine
