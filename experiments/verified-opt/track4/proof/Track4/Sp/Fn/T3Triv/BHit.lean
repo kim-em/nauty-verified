@@ -40,8 +40,9 @@ theorem bh_hit_vertex (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → In
   obtain ⟨e, he, hva⟩ := List.mem_map.mp ha'.2
   simp only [List.mem_range'_1] at he
   have hlo := P.G.offset_mono (i := (withScrX st W).lab[split]!)
-    (j := (withScrX st W).lab[split]! + 1) (by omega) (by omega)
-  have hj := Hex.GraphIso.Nauty.Sparse.Graph.neighbor_lt P.G ⟨_, hlq⟩ (e := e) (by omega)
+    (j := (withScrX st W).lab[split]! + 1) (Nat.le_succ _) (Nat.succ_le_of_lt hlq)
+  have hhi : e < P.G.offsets[(withScrX st W).lab[split]! + 1]! := by omega
+  have hj := Hex.GraphIso.Nauty.Sparse.Graph.neighbor_lt P.G ⟨_, hlq⟩ hhi
   refine ⟨_, hj, ?_, hva⟩
   have hadj := (Hex.GraphIso.Nauty.Sparse.Graph.neighbor_mem P.G ⟨_, hlq⟩ ⟨_, hj⟩).mp
     (List.mem_map.mpr ⟨e, by simp only [List.mem_range'_1]; omega, rfl⟩)
@@ -113,8 +114,11 @@ theorem bh_lab_keep (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
         (fun v => u.vmarks[v]! == 1) u (cellT P.level 1 b u) := by
       rw [← NautyVerified.Proofs.Sparse.Refine.Trivial.cellT_eq]; exact hbody
     have hout : i < b ∨ u.cellend[b]! + 1 ≤ i := by
-      by_contra hin
-      have hin1 : b ≤ i := by omega
+      rcases Nat.lt_or_ge i b with h | hin1
+      · exact Or.inl h
+      rcases Nat.lt_or_ge u.cellend[b]! i with h | hin2'
+      · exact Or.inr h
+      exfalso
       have hin2 : i ≤ (tInit P st split W).cellend[b]! := by omega
       -- `lab[i]` of the pass input lies in cell `b` and in cell `a = L[q]`.
       have hsb := hvs.index.starts_eq b ((tInit P st split W).cellend[b]! + 1 - b) hci.1
@@ -131,7 +135,7 @@ theorem bh_lab_keep (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
       rw [if_neg (by have := hca.2.1; omega)] at hsa
       have hab : (tlL P st split).toList[q'] = (tlL P st split).toList[q] := by
         rw [hb]; exact hsb.symm.trans hsa
-      have := (List.Nodup.getElem_inj_iff hsc'.1).mp hab
+      have := (List.Nodup.getElem_inj hsc'.1).mp hab
       omega
     rw [hbody'.window.outside i hout]
     exact ih
@@ -160,7 +164,10 @@ theorem bh_has_hit (P : RP) (st : RefineSt P.n) (split : Nat) (W : Nat → Int)
   obtain ⟨-, -, -, hai, hie⟩ := hnt
   have hend := bh_end_eq P st split W hv hsp hq
   refine ⟨i - (tlL P st split)[q]!, ?_, ?_⟩
-  · unfold tlln; rw [hend]; exact (by omega : _)
+  · have hie' : i ≤ (tInit P st split W).cellend[(tlL P st split)[q]!]! := hie
+    show i - (tlL P st split)[q]! <
+      (tlu P st split W q).cellend[(tlL P st split)[q]!]! + 1 - (tlL P st split)[q]!
+    rw [hend]; omega
   · unfold tlhit tlpa
     rw [(bp_pa_keep _ 1 _ _ _).1 _ (Nat.le_refl _),
       show (tlL P st split)[q]! + (i - (tlL P st split)[q]!) = i by omega,

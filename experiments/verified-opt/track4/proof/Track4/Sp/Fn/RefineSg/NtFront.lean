@@ -1,13 +1,13 @@
 import Track4.Sp.Fn.RefineSg.NtHitC
 import Track4.Sp.Fn.RefineSg.NtCntW
-import Track4.Sp.Fn.T3NtCount.Whole
+import Track4.Sp.Fn.T3NtCount4.Whole
 import Track4.Sp.Fn.RefineSg.NtRstP
 
 /-!
 # `refine_sg`'s nontrivial pass, part 3: the count phase in the process (443 → 519 | 683)
 
 `nt_front`: `RESETMARKS1` (`nt_reset`), the count scan (`count_whole` with the NT A2 slice
-`T3NtCount.nt_whole`, 446 → 510), the hit count
+`T3NtCount4.nt_whole`, 446 → 510), the hit count
 (`nh_510`), and when more than one cell is touched `sortints` (`nh_1147`, `nh_si`, `nh_1152`):
 to `NtMid` at `L40b288` (519), or to `PassEnd` at `L40b4fa` (683) when no cell is touched.
 -/
@@ -47,7 +47,7 @@ theorem nt_front (hSI : SortintsSpec) {t : MachineData} {P : RP} {st : RefineSt 
   obtain ⟨hTn, -, -⟩ := nt_end (W := V0.w3) hsti.valid hn hlt hstart hW
   have hcode := hR.code
   have h40 := hR.s40
-  refine pro_lift (count_whole (fun t P st split V0 V q s => Track4.Sp.Fn.T3NtCount.nt_whole
+  refine pro_lift (count_whole (fun t P st split V0 V q s => Track4.Sp.Fn.T3NtCount4.nt_whole
     t P st split V0 V q s) t P st split V0 s0 hF hsti.valid hstart hR) hrom0 ?_
   rintro ⟨s1, pc1⟩ ⟨hpc1, V1, hX⟩ hrom1
   obtain rfl : pc1 = _ := hpc1

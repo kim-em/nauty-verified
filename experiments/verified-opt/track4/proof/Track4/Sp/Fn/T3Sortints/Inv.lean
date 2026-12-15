@@ -4,15 +4,15 @@ import Track4.Sp.Fn.T3Sortints.Small2
 # `t3s_sortints`: the states at the block boundaries of the `k ≥ 3` path (any layout)
 
 `x P q = X[start + q]` is the segment. The states (all with `Fix`):
-* `SOld`: at `.Lsi_old` (72): `rsi` and the memory as at entry, up to the bitmap words;
+* `SOld`: at `.Lsi_old` (76): `rsi` and the memory as at entry, up to the bitmap words;
 * `SM i lo hi`: at `.Lsi_mm` (16) and after it (25): `r8 = n`, `rcx = i`, `rax = lo`, `rdx = hi`,
   every `x q` for `q < i` in `[lo, hi]`;
 * `SZ base W c`: at `.Lsi_z` (32): `rax = base`, `r10 = W`, `rcx = c`, words `< c` zero;
 * `SS base W B i`: at `.Lsi_s` (38): `r11 = i`, words `< W` are `B`, `Rep base W B (xs.take i)`;
-* `SX base W B d i xv`: the extraction (`.Lsi_w`, `.Lsi_wn`): `rdx = d`, `r11 = i`, the array
-  `xv` holds `base + (offs B (64 W))[q]` at `start + q` for `i ≤ q < n`;
-* `SB … c word`: at `.Lsi_b` (59): also `rsi = base + 64 (d − 1)`, `r9 = word` (the bits of
-  `B (d − 1)` below `c`).
+* `SX base W B d i xv`: the extraction (`.Lsi_w` 56, `.Lsi_wn` 70), ascending: `rdx = d`,
+  `r11 = i`, `r8 = W`, `rsi = base + 64 d - 1`, the array `xv` holds `base + (offs B (64 W))[q]` at
+  `start + q` for `q < i`;
+* `SB … c word`: at `.Lsi_b` (60): also `r9 = word` (the bits of `B d` from `c` on).
 -/
 
 namespace Track3.SpSortints
@@ -105,18 +105,18 @@ structure SS (P : Par) (base W : Nat) (B : Nat → BitVec 64) (i : Nat) (Bv : Na
   il : i < P.len
 
 /-- What the extraction has written: `xv` is `X` outside the segment, and `base + O[q]` at
-`start + q` for `i ≤ q < n`, `O = offs B (64 W)`. -/
+`start + q` for `q < i`, `O = offs B (64 W)`. -/
 structure Wr (P : Par) (base W : Nat) (B : Nat → BitVec 64) (i : Nat) (xv : Nat → Int) : Prop where
   out : ∀ q, q < P.start ∨ P.start + P.len ≤ q → xv q = arrInt P.X q
-  seg : ∀ q, i ≤ q → q < P.len → xv (P.start + q) = ((base + (offs B (64 * W))[q]! : Nat) : Int)
+  seg : ∀ q, q < i → xv (P.start + q) = ((base + (offs B (64 * W))[q]! : Nat) : Int)
 
 /-- The bitmap is final: `B` represents the whole segment, which is duplicate-free. -/
 structure Final (P : Par) (base W : Nat) (B : Nat → BitVec 64) : Prop where
   rep : Rep base W B (xs P)
   nd : (xs P).Nodup
 
-/-- The word loop (`.Lsi_w` with `d`, and `.Lsi_wn` with `d` before the decrement, then
-`i = |offs B (64 (d - 1))|`). -/
+/-- The word loop (`.Lsi_w` (56) with `i = |offs B (64 d)|`, and `.Lsi_wn` (70) with
+`i = |offs B (64 (d + 1))|`; `i` is given separately): `rsi = base + 64 d - 1`. -/
 structure SX (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i : Nat) (Bv xv : Nat → Int)
     (s : MachineData) : Prop where
   fix : Fix P s
@@ -126,10 +126,11 @@ structure SX (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i : Nat) (Bv xv
   rax : s.regs.rax.toBitVec = BitVec.ofNat 64 base
   rdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 d
   r11 : s.regs.r11.toBitVec = BitVec.ofNat 64 i
-  d1 : 1 ≤ d
-  dw : d ≤ W
+  r8 : s.regs.r8.toBitVec = BitVec.ofNat 64 W
+  rsi : s.regs.rsi.toBitVec + 1#64 = BitVec.ofNat 64 (base + 64 * d)
+  dw : d < W
 
-/-- The bit loop. -/
+/-- The bit loop (`.Lsi_b`, 60): `r9 = word`, the bits of `B d` from `c` on. -/
 structure SB (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (word : BitVec 64)
     (Bv xv : Nat → Int) (s : MachineData) : Prop where
   fix : Fix P s
@@ -139,13 +140,13 @@ structure SB (P : Par) (base W : Nat) (B : Nat → BitVec 64) (d i c : Nat) (wor
   rax : s.regs.rax.toBitVec = BitVec.ofNat 64 base
   rdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 d
   r11 : s.regs.r11.toBitVec = BitVec.ofNat 64 i
-  rsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 (base + 64 * (d - 1))
+  r8 : s.regs.r8.toBitVec = BitVec.ofNat 64 W
+  rsi : s.regs.rsi.toBitVec + 1#64 = BitVec.ofNat 64 (base + 64 * d)
   r9 : s.regs.r9.toBitVec = word
-  d1 : 1 ≤ d
-  dw : d ≤ W
+  dw : d < W
   c64 : c ≤ 64
-  hw : ∀ r < 64, word.getLsbD r = (decide (r < c) && (B (d - 1)).getLsbD r)
-  hi : i = (offs B (64 * (d - 1) + c)).length
+  hw : ∀ r < 64, word.getLsbD r = (decide (c ≤ r) && (B d).getLsbD r)
+  hi : i = (offs B (64 * d + c)).length
 
 /-! ## Memory helpers -/
 

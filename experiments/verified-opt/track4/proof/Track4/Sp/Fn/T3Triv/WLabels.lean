@@ -5,13 +5,13 @@ import Track4.Dense.LayoutShadow2
 /-!
 # TPMC: pieces 082-084 and the labels around them in the whole sparse program
 
-* `sparse_window_tp`, `tp_window_shadow`: the sparse program is `DX ++ (tpPieces ++ chunk085)`
+* `sparse_window_tp`, `tp_window_shadow`: the sparse program is `DX ++ (tpPieces ++ tpAfter)`
   placed at `0x401000`, with `tpPieces = chunk082 ++ chunk083 ++ chunk084` at `0x40de80`; a run
   of a shadow of `tpPieces` placed at `0x40de80` is a run of `sparseProg`
   (`eventually_window_shadow`).
 * `sparse_label_L40de80` / `_L40de83` / `_L40deda` (the TPMC entries, pieces 082 / 083 / 084),
-  `_L40bc72` / `_L40bc33` (gcc's `memset` blocks, piece 060's 1177 / 1162; `refineSgProg`'s 1180 / 1165), `_L40b4fa` /
-  `_L40b505` (`refine_sg`'s `PassEnd` 683 / `BotIn` 686).
+  `_L40bc72` / `_L40bc33` (gcc's `memset` blocks, piece 060's 1176 / 1161; `refineSgProg`'s 1180 / 1165), `_L40b4fa` /
+  `_L40b505` (`refine_sg`'s `PassEnd` 682 / `BotIn` 685 (piece 060)).
 * The four exits of piece 084 (its indices 4, 9, 373, 376 = `tpProg`'s 26, 31, 395, 398):
   `tp_jg26`, `tp_jg31` (`jcc` steps), `tp_jmp213`, `tp_jmp216` (`jmp` steps), at their
   whole-program addresses.
@@ -33,21 +33,26 @@ set_option maxRecDepth 100000
 noncomputable abbrev tpPieces : List (Directive × Nat) :=
   chunk082_expected ++ (chunk083_expected ++ chunk084_expected)
 
+/-- The pieces after the window: 085 (`t3s_pad6`), 086 (`t3s_ntc4`), 087 (`t3s_free`). -/
+noncomputable abbrev tpAfter : List (Directive × Nat) :=
+  chunk085_expected ++ (chunk086_expected ++ chunk087_expected)
+
 theorem sparseDss_split :
     sparseDss = sparseDss.take 82 ++
-      [chunk082_expected, chunk083_expected, chunk084_expected, chunk085_expected] :=
+      [chunk082_expected, chunk083_expected, chunk084_expected, chunk085_expected,
+        chunk086_expected, chunk087_expected] :=
   (List.take_append_drop 82 sparseDss).symm.trans (congrArg _ rfl)
 
 theorem sparseDecoded_split :
-    sparseDecoded = (sparseDss.take 82).flatten ++ (tpPieces ++ chunk085_expected) := by
+    sparseDecoded = (sparseDss.take 82).flatten ++ (tpPieces ++ tpAfter) := by
   rw [sparseDecoded_eq, catAll_eq_flatten, congrArg List.flatten sparseDss_split]
-  simp only [List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil,
+  simp only [tpPieces, tpAfter, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil,
     List.append_assoc]
 
-/-- The sparse program is the window `tpPieces` between the pieces before and piece 085. -/
+/-- The sparse program is the window `tpPieces` between the pieces before and pieces 085-087 (`tpAfter`). -/
 theorem sparse_window_tp :
     sparseProg.toExecutable = placedExe (Int64.ofNat 0x401000)
-      ((sparseDss.take 82).flatten ++ (tpPieces ++ chunk085_expected)) := by
+      ((sparseDss.take 82).flatten ++ (tpPieces ++ tpAfter)) := by
   rw [← sparseImage_exe, ← sparseDecoded_split]
   rfl
 
@@ -116,35 +121,35 @@ theorem sparse_label_L40deda :
   rw [chunk084_placed'] at h
   exact h.trans (by decide +kernel)
 
-/-- gcc's first `memset` block (piece 060's 1177, `refineSgProg`'s 1180). -/
+/-- gcc's first `memset` block (piece 060's 1176, `refineSgProg`'s 1180). -/
 theorem sparse_label_L40bc72 :
     (Kraken.Executable.labels sparseProg.toExecutable).label? "L40bc72" = some 0x40bc72 := by
   have h := chunk_label_addrOf sparseProgs sparseLayoutCat 60 (by decide) (lbl := "L40bc72")
-    (m := 1177) (by decide +kernel)
+    (m := 1176) (by decide +kernel)
   rw [chunk060_placed'] at h
   exact h.trans (by decide +kernel)
 
-/-- gcc's second `memset` block (piece 060's 1162, `refineSgProg`'s 1165). -/
+/-- gcc's second `memset` block (piece 060's 1161, `refineSgProg`'s 1165). -/
 theorem sparse_label_L40bc33 :
     (Kraken.Executable.labels sparseProg.toExecutable).label? "L40bc33" = some 0x40bc33 := by
   have h := chunk_label_addrOf sparseProgs sparseLayoutCat 60 (by decide) (lbl := "L40bc33")
-    (m := 1162) (by decide +kernel)
+    (m := 1161) (by decide +kernel)
   rw [chunk060_placed'] at h
   exact h.trans (by decide +kernel)
 
-/-- `refine_sg`'s `PassEnd` (piece 060's 683). -/
+/-- `refine_sg`'s `PassEnd` (piece 060's 682). -/
 theorem sparse_label_L40b4fa :
     (Kraken.Executable.labels sparseProg.toExecutable).label? "L40b4fa" = some 0x40b4fa := by
   have h := chunk_label_addrOf sparseProgs sparseLayoutCat 60 (by decide) (lbl := "L40b4fa")
-    (m := 683) (by decide +kernel)
+    (m := 682) (by decide +kernel)
   rw [chunk060_placed'] at h
   exact h.trans (by decide +kernel)
 
-/-- `refine_sg`'s `BotIn` (piece 060's 686). -/
+/-- `refine_sg`'s `BotIn` (piece 060's 685). -/
 theorem sparse_label_L40b505 :
     (Kraken.Executable.labels sparseProg.toExecutable).label? "L40b505" = some 0x40b505 := by
   have h := chunk_label_addrOf sparseProgs sparseLayoutCat 60 (by decide) (lbl := "L40b505")
-    (m := 686) (by decide +kernel)
+    (m := 685) (by decide +kernel)
   rw [chunk060_placed'] at h
   exact h.trans (by decide +kernel)
 
@@ -161,10 +166,10 @@ theorem chunk084_d4 : (sparseProgs[84]'(by decide))[4]? =
     some (.instr (.regular .W64 .W64 (.jcc .g "L40bc72"))) := by decide +kernel
 theorem chunk084_d9 : (sparseProgs[84]'(by decide))[9]? =
     some (.instr (.regular .W64 .W64 (.jcc .g "L40bc33"))) := by decide +kernel
-theorem chunk084_d191 : (sparseProgs[84]'(by decide))[191]? =
+theorem chunk084_d373 : (sparseProgs[84]'(by decide))[373]? =
     some (.instr (.regular .W64 .W64
       (.jmp (.rel (.sub (.label "L40b4fa") .after_current_instruction))))) := by decide +kernel
-theorem chunk084_d194 : (sparseProgs[84]'(by decide))[194]? =
+theorem chunk084_d376 : (sparseProgs[84]'(by decide))[376]? =
     some (.instr (.regular .W64 .W64
       (.jmp (.rel (.sub (.label "L40b505") .after_current_instruction))))) := by decide +kernel
 
@@ -213,7 +218,7 @@ theorem tp_jmp213 {R : MachineData → Prop} {post : MachineState → Prop} {ini
     (hk : ∀ s, R s → Eventually (step1 sparseProg.toExecutable) post ⟨s, 0x40b4fa⟩) :
     Eventually (step1 sparseProg.toExecutable) post init := by
   have h : (placedExe 0x40deda chunk084_expected).addrOf 373 = 0x40e437 := by decide +kernel
-  refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 191) chunk084_d191
+  refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 373) chunk084_d373
     sparse_label_L40b4fa (R := R) ?_ hk
   rw [a84, h]; exact hrun
 
@@ -224,7 +229,7 @@ theorem tp_jmp216 {R : MachineData → Prop} {post : MachineState → Prop} {ini
     (hk : ∀ s, R s → Eventually (step1 sparseProg.toExecutable) post ⟨s, 0x40b505⟩) :
     Eventually (step1 sparseProg.toExecutable) post init := by
   have h : (placedExe 0x40deda chunk084_expected).addrOf 376 = 0x40e441 := by decide +kernel
-  refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 194) chunk084_d194
+  refine chunk_jmp_back sparseProgs sparseLayoutCat 84 (by decide) (k := 376) chunk084_d376
     sparse_label_L40b505 (R := R) ?_ hk
   rw [a84, h]; exact hrun
 
