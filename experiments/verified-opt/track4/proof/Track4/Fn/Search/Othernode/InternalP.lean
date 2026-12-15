@@ -8,7 +8,7 @@ import Track4.Fn.Search.Firstpath.Loop1
   cell's words `tw` in the target-cell node `nd`), `needshortprune = 0`; `r8`, `r15`, `rax` free.
 * `oint_cheap`: `OChosen` at `L402690` (292) to `OAtI` at 307 with the statics at
   `cheapCheck false level` (the `needshortprune` test is not taken since `nsp = false`;
-  `cheapautom` through `dense_cheapautom_spec`).
+  `cheapautom` through `Track3.Cheapautom.t3_cheapautom_spec`).
 * `OAtN`, `oint_next`: `OAtI` at 307 to index 311, after `nextelement(tcell, m, -1)` through
   `dense_nextelement_spec` (`eax` is the cell's first element, `NextSpec`).
 -/
@@ -121,7 +121,7 @@ theorem oint_cheap (E : Env) {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx 
               ((oframeR E.a).At b ⋆ (Low E 0 0 ⋆ (Heap ⋆ Z))))))) := by
     rw [hrsp1, Reserve, Owned.zero, emp_sep]
     exact fp_conv (by unfold RefV; ac_rfl) h'
-  refine ProcSpec.call (ProcSpec.tabs (Fn.dense_cheapautom_spec ct.2.2.2.ptn
+  refine ProcSpec.call (ProcSpec.tabs (Track3.Cheapautom.t3_cheapautom_spec ct.2.2.2.ptn
     level n S.ptn _ _)) ⟨⟨⟨?_, by rw [hdf1, hdf], hF⟩, by rw [hrdi1, hrbp]; exact hrsi,
       by rw [rcx_level hrsi1, hrbx, hrdx], hrdx1, hrcx1, hp.ptnSize,
       hp.ptnSmall, hp.ptnLast, by omega, by omega⟩, hT1⟩ ?_

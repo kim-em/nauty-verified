@@ -42,7 +42,7 @@ set_option maxHeartbeats 4000000 in
 /-- One statistics call: a step1 segment loading member `f` into `rdi`, then `nv_write`. -/
 theorem stcall {P : Proc → Prop} (K K2 : Nat) (D : Int64) (w : Nat) (off : BitVec 64)
     (cv : Int → Int) (hcv : ∀ v, -2 ^ 63 ≤ cv v ∧ cv v < 2 ^ 63)
-    (hD : chunk000.toExecutable.addrOf K2 + D = denseProg.toExecutable.addrOf 258)
+    (hD : chunk000.toExecutable.addrOf K2 + D = Int64.ofInt 0x40a7c0)
     (seg : ∀ (s : MachineData) (v : Int) (X : Mem 64 → Prop),
       (s.dmem =⋆ Eq ((Int.toBytes w v).At (s.regs.rsp.toBitVec + off)) ⋆
         (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X)) →
@@ -70,7 +70,7 @@ theorem stcall {P : Proc → Prop} (K K2 : Nat) (D : Int64) (w : Nat) (off : Bit
   refine wcall (ret := chunk000.toExecutable.addrOf K2)
     (target := chunk000.toExecutable.addrOf K2 + D) (cv (b f)) O
     (Eq ((Int.toBytes w (b f)).At (sp + off)) ⋆ ((statsR (sp + 80)).rest b f ⋆ F))
-    (fun _ => True) hal htt (by rw [hD]; rfl) (hcv _).1 (hcv _).2 ?_ ?_
+    (fun _ => True) hal htt hD (hcv _).1 (hcv _).2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ Eq ((Int.toBytes w (b f)).At (s.regs.rsp.toBitVec + off)) ⋆
@@ -105,7 +105,7 @@ theorem out_tail {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) 
   refine wcall (ret := chunk000.toExecutable.addrOf 223)
     (target := chunk000.toExecutable.addrOf 223 + 133) 5 O
     ((statsR (sp + 80)).At b ⋆ (Saved (sp + 232) t0 ⋆ (RetCell ra (sp + 232) ⋆ F)))
-    (fun _ => True) hal htt (by rw [c0_w223]; rfl) (by decide) (by decide) ?_ ?_
+    (fun _ => True) hal htt c0_w223 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ (Owned 40 (sp - 48) ⋆
@@ -227,7 +227,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
   -- nv_write(2)
   refine wcall (ret := chunk000.toExecutable.addrOf 187)
     (target := chunk000.toExecutable.addrOf 187 + 268) 2 O (MidFr sp n M pl po pc vl vo vc F)
-    (fun d => d.regs.rbx = s.regs.rbx) hal htt (by rw [c0_w187]; rfl) (by decide) (by decide) ?_ ?_
+    (fun d => d.regs.rbx = s.regs.rbx) hal htt c0_w187 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec + 24) ⋆ (Owned 40 (sp - 48) ⋆
@@ -271,7 +271,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
       (CellsAt 8 (BitVec.ofNat 64 pc) vc (M * n) ⋆ (cell 8 (sp + 8) (po : Int) ⋆
       (cell 8 (sp + 24) ((4 * n : Nat) : Int) ⋆ (cell 4 (sp + 40) (M : Int) ⋆
       (cell 4 sp (n : Int) ⋆ (cell 8 (sp + 16) (pc : Int) ⋆ F))))))))
-    (fun _ => True) hal htt3 (by rw [c0_w198]; rfl) (by decide) (by decide) ?_ ?_
+    (fun _ => True) hal htt3 c0_w198 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s3.dmem =⋆ Owned 8 (s3.regs.rsp.toBitVec - 8) ⋆ (Owned 40 (sp - 48) ⋆
@@ -322,7 +322,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
       (CellsAt 8 (BitVec.ofNat 64 pc) vc (M * n) ⋆ (cell 8 (sp + 8) (po : Int) ⋆
       (cell 8 (sp + 24) ((4 * n : Nat) : Int) ⋆ (cell 4 (sp + 40) (M : Int) ⋆
       (cell 4 sp (n : Int) ⋆ (cell 8 (sp + 16) (pc : Int) ⋆ F))))))))
-    (fun _ => True) hal htt6 (by rw [c0_w210]; rfl) (by decide) (by decide) ?_ ?_
+    (fun _ => True) hal htt6 c0_w210 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s6.dmem =⋆ Owned 8 (s6.regs.rsp.toBitVec - 8) ⋆ (Owned 40 (sp - 48) ⋆

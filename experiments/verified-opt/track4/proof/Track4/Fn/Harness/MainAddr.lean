@@ -1,10 +1,14 @@
 import Track4.Fn.Harness.MainA
 import Track4.Fn.NvRead
+import Track4.Fn.T3NvRead.Spec
+import Track4.Fn.T3NvWrite.Spec
 
 /-!
 # `main` (chunk 0): callee addresses, the nauty hypothesis, and short call glue
 
-* `c0_*`: each `call` of chunk 0 lands on its callee's entry in `denseProg`.
+* `c0_*`: each `call` of chunk 0 lands on its callee's entry in `denseProg`; since track 3's dense
+  iteration 10 the `nv_read`/`nv_write` calls land on `t3_nv_read` (0x40a680) / `t3_nv_write`
+  (0x40a7c0), whose fallbacks are gcc's `nv_read`/`nv_write`.
 * `NautyHyp`: `nautyContract` for every argument (`densenauty`'s `hnauty`).
 -/
 
@@ -28,16 +32,16 @@ attribute [local instance] chunk000_layout
 
 set_option maxRecDepth 100000
 
-theorem c0_read8 : chunk000.toExecutable.addrOf 8 + 1626 = denseNvRead := by
-  rw [denseNvRead, ← chunk003_addrOf' 0 (by decide)]; decide
-theorem c0_read55 : chunk000.toExecutable.addrOf 55 + 1435 = denseNvRead := by
-  rw [denseNvRead, ← chunk003_addrOf' 0 (by decide)]; decide
-theorem c0_read65 : chunk000.toExecutable.addrOf 65 + 1399 = denseNvRead := by
-  rw [denseNvRead, ← chunk003_addrOf' 0 (by decide)]; decide
-theorem c0_read92 : chunk000.toExecutable.addrOf 92 + 1299 = denseNvRead := by
-  rw [denseNvRead, ← chunk003_addrOf' 0 (by decide)]; decide
-theorem c0_read95 : chunk000.toExecutable.addrOf 95 + 1288 = denseNvRead := by
-  rw [denseNvRead, ← chunk003_addrOf' 0 (by decide)]; decide
+theorem c0_read8 : chunk000.toExecutable.addrOf 8 + 38506 = Int64.ofInt 0x40a680 := by
+  decide
+theorem c0_read55 : chunk000.toExecutable.addrOf 55 + 38315 = Int64.ofInt 0x40a680 := by
+  decide
+theorem c0_read65 : chunk000.toExecutable.addrOf 65 + 38279 = Int64.ofInt 0x40a680 := by
+  decide
+theorem c0_read92 : chunk000.toExecutable.addrOf 92 + 38179 = Int64.ofInt 0x40a680 := by
+  decide
+theorem c0_read95 : chunk000.toExecutable.addrOf 95 + 38168 = Int64.ofInt 0x40a680 := by
+  decide
 
 theorem c0_z22 : chunk000.toExecutable.addrOf 22 + 4050 = denseNautyZalloc := by
   rw [denseNautyZalloc, ← chunk017_addrOf' 0 (by decide)]; decide
@@ -58,39 +62,36 @@ theorem c0_memset76 : chunk000.toExecutable.addrOf 76 + 2013 = denseMemset := by
 theorem c0_dn184 : chunk000.toExecutable.addrOf 184 + 33834 = denseDensenauty := by
   rw [denseDensenauty, ← chunk053_addrOf' 0 (by decide)]; decide
 
-theorem w258 : (letI := chunk002_layout; chunk002.toExecutable.addrOf 0) =
-    denseProg.toExecutable.addrOf 258 := chunk002_addrOf' 0 (by decide)
-
-theorem c0_w187 : chunk000.toExecutable.addrOf 187 + 268 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w194 : chunk000.toExecutable.addrOf 194 + 244 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w198 : chunk000.toExecutable.addrOf 198 + 229 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w206 : chunk000.toExecutable.addrOf 206 + 196 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w210 : chunk000.toExecutable.addrOf 210 + 181 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w219 : chunk000.toExecutable.addrOf 219 + 148 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w223 : chunk000.toExecutable.addrOf 223 + 133 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w225 : chunk000.toExecutable.addrOf 225 + 123 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w227 : chunk000.toExecutable.addrOf 227 + 113 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w229 : chunk000.toExecutable.addrOf 229 + 103 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w231 : chunk000.toExecutable.addrOf 231 + 93 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w233 : chunk000.toExecutable.addrOf 233 + 83 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w235 : chunk000.toExecutable.addrOf 235 + 70 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w237 : chunk000.toExecutable.addrOf 237 + 57 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
-theorem c0_w239 : chunk000.toExecutable.addrOf 239 + 47 = denseProg.toExecutable.addrOf 258 := by
-  rw [← w258]; decide
+theorem c0_w187 : chunk000.toExecutable.addrOf 187 + 38156 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w194 : chunk000.toExecutable.addrOf 194 + 38132 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w198 : chunk000.toExecutable.addrOf 198 + 38117 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w206 : chunk000.toExecutable.addrOf 206 + 38084 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w210 : chunk000.toExecutable.addrOf 210 + 38069 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w219 : chunk000.toExecutable.addrOf 219 + 38036 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w223 : chunk000.toExecutable.addrOf 223 + 38021 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w225 : chunk000.toExecutable.addrOf 225 + 38011 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w227 : chunk000.toExecutable.addrOf 227 + 38001 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w229 : chunk000.toExecutable.addrOf 229 + 37991 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w231 : chunk000.toExecutable.addrOf 231 + 37981 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w233 : chunk000.toExecutable.addrOf 233 + 37971 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w235 : chunk000.toExecutable.addrOf 235 + 37958 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w237 : chunk000.toExecutable.addrOf 237 + 37945 = Int64.ofInt 0x40a7c0 := by
+  decide
+theorem c0_w239 : chunk000.toExecutable.addrOf 239 + 37935 = Int64.ofInt 0x40a7c0 := by
+  decide
 
 theorem c0_main : chunk000.toExecutable.addrOf 0 = denseMain := by
   rw [denseMain]; exact chunk000_addrOf' 0 (by decide)

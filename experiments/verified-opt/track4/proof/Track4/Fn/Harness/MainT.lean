@@ -70,7 +70,7 @@ theorem out_lab (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w194]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w194 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
@@ -129,7 +129,7 @@ theorem out_orb (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w206]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w206 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆
@@ -188,7 +188,7 @@ theorem out_cg (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → P
     (O0 ++ decimalLines ((List.range i).map fun j => i64 (vs j)))
     (CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 8 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
-    hal htt (by rw [c0_w219]; rfl) hb.1 hb.2 ?_ ?_
+    hal htt c0_w219 hb.1 hb.2 ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
     have hm' : s.dmem =⋆ CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆ (Owned 8 (s.regs.rsp.toBitVec - 8) ⋆

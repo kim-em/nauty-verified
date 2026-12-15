@@ -1,4 +1,5 @@
 import Track4.Fn.NvWrite
+import Track4.Fn.T3NvWrite.Spec
 import Track4.Fn.Search.Spec
 
 open Kraken (Layout WellFormedLayout)
@@ -11,7 +12,8 @@ open Std.ExtHashMap
 `Emit.dense_userautom : Search.UserautomC`. `emit_generator` saves `rbx`/`rbp`, writes `1` with
 `nv_write`, then `nv_write(perm[i])` for `i < n` (`n = r9d`), and returns. It is proved by blocks
 of chunk016: `segA` (entry to the first call), `segB` (`n = 0` test), `segC` (load `perm[i]`, call),
-`segD` (loop test), `segF` (epilogue); `nv_call` composes a call with `dense_nv_write_spec`; `loop`
+`segD` (loop test), `segF` (epilogue); `nv_call` composes a call with `Track3.NvWrite.t3_nv_write_spec` (the calls land on
+`t3_nv_write` at 0x40a7c0 since track 3's dense iteration 10); `loop`
 is the loop by induction on `n - i`; `fin` is the epilogue in the process. `EFr` is the saved-slot
 frame. No branch of `emit_generator` is unreached.
 -/
@@ -50,11 +52,11 @@ theorem sx_ofInt (v : Int) (h1 : -2 ^ 31 ≤ v) (h2 : v < 2 ^ 31) :
 section seg
 attribute [local instance] chunk016_layout
 
-theorem nvw_target0 : chunk016.toExecutable.addrOf 7 + -3126 = denseNvWrite := by
-  rw [denseNvWrite, ← chunk002_addrOf' 0 (by decide)]; decide
+theorem nvw_target0 : chunk016.toExecutable.addrOf 7 + 34762 = Int64.ofInt 0x40a7c0 := by
+  decide
 
-theorem nvw_target1 : chunk016.toExecutable.addrOf 16 + -3156 = denseNvWrite := by
-  rw [denseNvWrite, ← chunk002_addrOf' 0 (by decide)]; decide
+theorem nvw_target1 : chunk016.toExecutable.addrOf 16 + 34732 = Int64.ofInt 0x40a7c0 := by
+  decide
 
 set_option maxRecDepth 100000 in
 theorem segA (t : MachineData) (ra : Int64) (P : Mem 64 → Prop) (hdf : t.df = false)
@@ -308,14 +310,14 @@ theorem nv_call {P : Proc → Prop} {os : OS} {init : MachineState} (x : Int) (h
     (hx2 : x < 2 ^ 63) (r : BitVec 64) (hr : r.toNat % 16 = 8) (retA : Int64) (O' : List UInt8)
     (R' : Mem 64 → Prop) (t0 : MachineData) (hrom : RomOk t0) (Q : MachineData → Prop)
     (hseg : Eventually (step1 denseImage.exe)
-      (fun st => st.pc = denseNvWrite ∧ CallOk r retA x O' R' t0 os st.data ∧ Q st.data) init)
+      (fun st => st.pc = Int64.ofInt 0x40a7c0 ∧ CallOk r retA x O' R' t0 os st.data ∧ Q st.data) init)
     (hk : ∀ d os' s, Q d → SavedRegs d s → s.regs.rsp.toBitVec = r - 24 → s.df = false →
       s.rom = t0.rom → SameKeys t0.dmem s.dmem → os'.stdin = os.stdin →
       (s.dmem =⋆ Owned 8 (r - 32) ⋆ (Owned 40 (r - 72) ⋆ (OutState os'.out (O' ++ decimal x ++ [10]) ⋆ R'))) →
       Eventually (Proc.step denseImage) P ⟨⟨s, retA⟩, os', none⟩) :
     Eventually (Proc.step denseImage) P ⟨init, os, none⟩ := by
   refine call_proc (Q := fun d => CallOk r retA x O' R' t0 os d ∧ Q d) hseg
-    (dense_nv_write_spec x O' R' retA) (fun d ⟨hc, _⟩ => ⟨⟨?_, hc.df, ?_⟩, romOk_of hrom hc.rom hc.keys,
+    (Track3.NvWrite.t3_nv_write_spec x O' R' retA) (fun d ⟨hc, _⟩ => ⟨⟨?_, hc.df, ?_⟩, romOk_of hrom hc.rom hc.keys,
       hc.rdi, hx1, hx2⟩) ?_
   · show d.regs.rsp.toBitVec.toNat % 16 = 8
     rw [hc.rsp, BitVec.toNat_sub, show (32 : BitVec 64).toNat = 32 from rfl]; have := r.isLt; omega
