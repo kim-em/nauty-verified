@@ -926,13 +926,11 @@ t3_targetcell:
 	movq	T_LAB(%rsp), %r12
 	movq	T_PTN(%rsp), %r13
 	movq	T_LEV(%rsp), %r11
-	cmpl	%r11d, 4(%r13,%rax,4)	/* ptn[s + 1] > level: the window */
-	jg	.Ltc_W
-	/* P: a = lab[s], b = lab[s+1]; for (v1 = 0; v1 < v2; ++v1) {
-	   gp = g + m * workperm[nnt+v1]; d = ISELEMENT(gp,a) != ISELEMENT(gp,b);
-	   bucket[v1] += d; c2 += d; } */
-	movq	T_G(%rsp), %r10
-	movslq	(%r12,%rax,4), %rcx	/* a */
+	/* DC: the P/W choice, P and W1 are in t3_tcR (out of line, before t3_free); the 15 bytes
+	   cmpl/jg/movq/movslq that were here are a jmp + 10 bytes of nops, so that every later
+	   address of t3_targetcell is unchanged. The old P loop and W1 below are unreachable. */
+	jmp	t3_tcR
+	.nops	10, 10
 	movabsq	$MIN, %rsi
 	shrq	%cl, %rsi		/* maskA */
 	shrq	$6, %rcx
@@ -980,6 +978,7 @@ t3_targetcell:
 	cmpl	%r11d, (%r13,%rsi,4)
 	jg	.Ltc_W1
 	/* W2: for (w = wlo; w <= whi; ++w) workset[w] = 0; */
+.Ltc_W2init:				/* t3_tcR's re-entry (several words) */
 	movq	T_WS(%rsp), %r10
 	movq	%rdi, %r9		/* w = wlo */
 .Ltc_W2:				/* loop head */
@@ -1588,6 +1587,202 @@ t3_permset:
 .Lpm_old:
 	jmp	0x4059a0
 	.size t3_permset, .-t3_permset
+
+	.globl t3_pad7
+	.type t3_pad7,@function
+t3_pad7:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad7, .-t3_pad7
+
+/* t3_tcR: the body of t3_targetcell's row v2 (.Ltc_R) from the P/W choice on, out of line
+   (dense candidate DC-TC). Entered by t3_targetcell's `jmp t3_tcR` with .Ltc_R's map after the
+   reloads: rax s = workperm[v2], rdx c2 = 0, r12 lab, r13 ptn, r11 level (zero-extended),
+   rbx v2, r15 bucket, the frame as in t3_targetcell (rsp unchanged). Leaves by
+   `jmp .Ltc_R_store` (rdx c2, rbx, r15, frame as the old P / W4 left them) or, for a window
+   spanning several words, `jmp .Ltc_W2init` with W1's map (rax s, rdi wlo, r8 whi, r11d, r12, r13,
+   rdx = 0, rbx, r15): from there the old W2..W5 run unchanged.
+   P is the old P (same setup) except when a and b are in the same word (ga == gb): then
+   P1: t = gp[wa] & (maskA | maskB); d = (t - 1 <u mAB - 1), i.e. 0 < t < mAB, which is
+   ISELEMENT(gp,a) != ISELEMENT(gp,b) (t is a submask of mAB; if a == b, mAB is one bit and
+   d = 0 as in the C).
+   W1 is the old W1; if wlo == whi (one word), W1w: ws = OR over the cell of bit(lab[j]) in a
+   register (the C's workset[wlo] after W2/W3; workset is not written on this path: a work
+   array), then for each v1: s1 = gp[wlo] & ws; d = (s1 - 1 <u ws - 1) i.e. s1 != 0 and
+   s1 != ws (s2 = ws & ~gp[wlo] = ws ^ s1 != 0); ws != 0 (it holds lab[s]).
+   sbb gives -d: bucket[v1] -= -d, c2 -= -d. Clobbers rax rcx rsi rdi r8 r9 r10 r11 r12 r13
+   rbp (all reloaded from the frame at .Ltc_R or saved by the prologue). */
+	.globl t3_tcR
+	.type t3_tcR,@function
+t3_tcR:
+	cmpl	%r11d, 4(%r13,%rax,4)	/* ptn[s + 1] > level: the window */
+	jg	.Ltr_W
+	movq	T_G(%rsp), %r10
+	movslq	(%r12,%rax,4), %rcx	/* a */
+	movabsq	$MIN, %rsi
+	shrq	%cl, %rsi		/* maskA */
+	shrq	$6, %rcx
+	leaq	(%r10,%rcx,8), %rdi	/* ga */
+	movslq	4(%r12,%rax,4), %rcx	/* b */
+	movabsq	$MIN, %r8
+	shrq	%cl, %r8		/* maskB */
+	shrq	$6, %rcx
+	leaq	(%r10,%rcx,8), %r9	/* gb */
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 */
+	cmpq	%rdi, %r9
+	je	.Ltr_P1s
+.Ltr_P:					/* loop head (bottom-tested): the old P */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	xorl	%r10d, %r10d
+	testq	%rsi, (%rdi,%rax,8)
+	setne	%r10b
+	testq	%r8, (%r9,%rax,8)
+	setne	%al
+	movzbl	%al, %eax
+	xorl	%r10d, %eax
+	addl	%eax, (%r15,%rcx,4)
+	addq	%rax, %rdx
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltr_P
+	jmp	.Ltc_R_store
+.Ltr_P1s:
+	orq	%r8, %rsi		/* mAB */
+	leaq	-1(%rsi), %r8		/* mAB - 1 */
+.Ltr_P1:				/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	movq	(%rdi,%rax,8), %r10
+	andq	%rsi, %r10		/* t */
+	decq	%r10
+	cmpq	%r8, %r10		/* CF = d */
+	sbbq	%rax, %rax		/* -d */
+	subl	%eax, (%r15,%rcx,4)	/* bucket[v1] += d */
+	subq	%rax, %rdx		/* c2 += d */
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltr_P1
+	jmp	.Ltc_R_store
+.Ltr_W:
+	movslq	(%r12,%rax,4), %rdi
+	shrq	$6, %rdi		/* wlo */
+	movq	%rdi, %r8		/* whi */
+	movq	%rax, %rsi		/* j = s */
+.Ltr_W1:				/* loop head (do-while): the old W1 */
+	incq	%rsi
+	movslq	(%r12,%rsi,4), %r9
+	shrq	$6, %r9
+	cmpq	%rdi, %r9
+	cmovlq	%r9, %rdi
+	cmpq	%r8, %r9
+	cmovgq	%r9, %r8
+	cmpl	%r11d, (%r13,%rsi,4)
+	jg	.Ltr_W1
+	cmpq	%rdi, %r8
+	je	.Ltr_W1w
+	/* several words: k = e - s + 1 vertices (rsi = e), nw = whi - wlo + 1 words; if 2 k > nw
+	   the old W2..W5 (word scan), else the vertex scan Wv. */
+	movq	%rsi, %r9
+	subq	%rax, %r9
+	leaq	2(%r9,%r9), %r9		/* 2 k */
+	movq	%r8, %r10
+	subq	%rdi, %r10
+	incq	%r10			/* nw */
+	cmpq	%r10, %r9
+	jg	.Ltr_W2j		/* (a jcc may not leave the chunk: via a jmp) */
+	/* Wv: workset[2 i], workset[2 i + 1] = SETWD(lab[s + i]), bit(lab[s + i]) for i < k
+	   (2 k <= nw <= M words: inside workset); then for each v1: d = 1 iff some vertex of
+	   the cell has a different ISELEMENT(gp, .) than lab[s] (= s1 != 0 && s2 != 0). */
+	movq	T_WS(%rsp), %r13	/* pairs */
+	movq	%r13, %r14		/* write pointer, then end */
+	movq	%rax, %r9		/* j = s */
+.Ltr_Wvb:				/* loop head (do-while, j <= e) */
+	movslq	(%r12,%r9,4), %rcx
+	movabsq	$MIN, %rdi
+	shrq	%cl, %rdi
+	shrq	$6, %rcx
+	movq	%rcx, (%r14)
+	movq	%rdi, 8(%r14)
+	addq	$16, %r14
+	incq	%r9
+	cmpq	%rsi, %r9
+	jle	.Ltr_Wvb
+	addq	$16, %r13		/* the pairs from i = 1 (k >= 2: at least one) */
+	movq	T_G(%rsp), %r12
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 */
+.Ltr_Wv4:				/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	leaq	(%r12,%rax,8), %rax	/* gp */
+	movq	%r13, %rsi
+	movq	-16(%r13), %r10
+	movq	-8(%r13), %r9
+	testq	%r9, (%rax,%r10,8)	/* ISELEMENT(gp, lab[s]) */
+	jne	.Ltr_Wvin
+.Ltr_Wvout:				/* loop head: lab[s] not in gp; look for one in gp */
+	movq	(%rsi), %r10
+	movq	8(%rsi), %r9
+	testq	%r9, (%rax,%r10,8)
+	jne	.Ltr_Wvd
+	addq	$16, %rsi
+	cmpq	%r14, %rsi
+	jb	.Ltr_Wvout
+	jmp	.Ltr_Wvnext
+.Ltr_Wvin:				/* loop head: lab[s] in gp; look for one not in gp */
+	movq	(%rsi), %r10
+	movq	8(%rsi), %r9
+	testq	%r9, (%rax,%r10,8)
+	je	.Ltr_Wvd
+	addq	$16, %rsi
+	cmpq	%r14, %rsi
+	jb	.Ltr_Wvin
+	jmp	.Ltr_Wvnext
+.Ltr_Wvd:				/* d = 1 */
+	addl	$1, (%r15,%rcx,4)
+	incq	%rdx
+.Ltr_Wvnext:
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltr_Wv4
+	jmp	.Ltc_R_store
+.Ltr_W2j:
+	jmp	.Ltc_W2init		/* the old W2..W5 */
+.Ltr_W1w:				/* W1w: one word wlo */
+	movq	%rax, %rsi		/* j = s */
+	xorl	%r10d, %r10d		/* ws */
+.Ltr_W3:				/* loop head (do-while) */
+	movslq	(%r12,%rsi,4), %rcx
+	movabsq	$MIN, %r9
+	shrq	%cl, %r9
+	orq	%r9, %r10		/* ws |= bit(lab[j]) */
+	cmpl	%r11d, (%r13,%rsi,4)
+	leaq	1(%rsi), %rsi
+	jg	.Ltr_W3
+	movq	T_G(%rsp), %rsi
+	leaq	(%rsi,%rdi,8), %rsi	/* gw = g + 8 wlo */
+	leaq	-1(%r10), %r13		/* ws - 1 */
+	movq	T_WPC(%rsp), %r11
+	movq	T_M(%rsp), %rbp
+	xorl	%ecx, %ecx		/* v1 = 0 */
+.Ltr_W4:				/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	movq	(%rsi,%rax,8), %r9
+	andq	%r10, %r9		/* s1 */
+	decq	%r9
+	cmpq	%r13, %r9		/* CF = d */
+	sbbq	%rax, %rax
+	subl	%eax, (%r15,%rcx,4)
+	subq	%rax, %rdx
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltr_W4
+	jmp	.Ltc_R_store
+	.size t3_tcR, .-t3_tcR
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */

@@ -1,12 +1,12 @@
-import Track4.Fn.T3Targetcell.SegRheadA
+import Track4.Fn.T3Targetcell.TcRHead
 
 /-!
-# The P loop (two-position rows), pieces (KB)
+# `t3_tcR`'s P loop (two-position rows in two words), pieces (KB; ported from the it10 `SegPA`)
 
 * `kbPd`: the row's `d` (`ISELEMENT(gp, a) != ISELEMENT(gp, b)`) as a natural;
-* `kbp_body1` (`.Ltc_P` to directive 133: `rax = d`);
-* `kbp_body2` (directive 133: `bucket[v1] += d; c2 += d; ++v1`, back to `.Ltc_P` or on to
-  `.Ltc_R_store`).
+* `kbp_body1` (`.Ltr_P` to directive 28: `rax = d`);
+* `kbp_body2` (directive 28: `bucket[v1] += d; c2 += d; ++v1`, back to `.Ltr_P` or by
+  `jmp .Ltc_R_store` to `rXP`).
 -/
 
 namespace Track3.Targetcell
@@ -17,7 +17,7 @@ open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 open Track3.Refine (at_eq store_eq idx_addrK cond_ge64 cond_g32 toInt_ofNat64 ofInt_ofBytes_toBytes)
 
-variable [WellFormedLayout t3tcProg]
+variable [WellFormedLayout t3tcRProg]
 set_option linter.unusedSimpArgs false
 
 theorem rb_addrS (p : BitVec 64) (i j : Nat) (hj : j < 2 ^ 61) :
@@ -51,10 +51,10 @@ theorem kbp_body1 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
     (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) (han : a < P.n) (hbn : b < P.n)
     (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n)
     (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
-    Eventually (step1 t3tcProg.toExecutable)
-      (fun q => q.pc = tA 133 ∧ At t P s fr q.data ∧ MapP P nnt a b v2 v1 c2 q.data ∧
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA 28 ∧ At t P s fr q.data ∧ MapP P nnt a b v2 v1 c2 q.data ∧
         q.data.regs.rax.toBitVec = BitVec.ofNat 64 (kbPd P (s.workperm (nnt + v1)).toNat a b))
-      ⟨d, tA kP⟩ := by
+      ⟨d, rA rP⟩ := by
   have hnl := hF.nlt
   have hnI : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
   have hw2 : s.workperm (nnt + v1) < 2147483648 := by omega
@@ -146,14 +146,14 @@ theorem kbp_body2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
     (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 dd) (hdd : dd ≤ 1)
     (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
     (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
-    Eventually (step1 t3tcProg.toExecutable)
-      (fun q => (v1 + 1 < v2 ∧ q.pc = tA kP ∧
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = rA rP ∧
           At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
           MapP P nnt a b v2 (v1 + 1) (c2 + dd) q.data) ∨
-        (v2 = v1 + 1 ∧ q.pc = tA kRstore ∧
+        (v2 = v1 + 1 ∧ q.pc = rXP ∧
           At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
           MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 (c2 + dd)))
-      ⟨d, tA 133⟩ := by
+      ⟨d, rA 28⟩ := by
   have hnl := hF.nlt
   have hb : v1 < P.n + 2 := by omega
   have hbk2 : s.bucket v1 < 1073741824 := by
