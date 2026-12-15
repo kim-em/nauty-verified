@@ -1,11 +1,14 @@
 import Track4.Sp.Fn.T3Triv.Head2
+import Track4.Sp.Fn.T3Triv.Blk
 
 /-!
-# TPMC: the x2-unrolled scan loop (directives 62-81, 224-233)
+# TPMC: the x16-unrolled scan loop (copies `131 + 8 c`, loop end 259, new-cell blocks `406 + 5 c`)
 
-Each half handles one edge `j = e[vi + k]`: `r10 = CELLSTART[j]`; `= n` (a singleton cell) skips;
-else `vmark2[j] = st2` and, unless `vmark1[r10]` is the stamp, out of line `vmark1[r10] = st1`,
-`HITCELL[rcx++] = r10`.
+Copy `c` handles one edge `j = e[vi + k]` (`4 c(%rax)`): `r10 = CELLSTART[j]`; `= n` (a
+singleton cell) skips; else `vmark2[j] = st2` and, unless `vmark1[r10]` is the stamp, out of line
+(`.N{c}`) `vmark1[r10] = st1`, `HITCELL[rcx++] = r10`. Every copy lemma is proved once for all
+`c < 16` (fetch by `tp_qBlk` / `tp_nBlk`); the copies chain by induction on `c`, the rounds by
+induction on the edges left.
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -103,16 +106,31 @@ section
 variable [WellFormedLayout tpProg]
 set_option maxRecDepth 100000
 
+theorem tl_m4 (x : Nat) : 4#64 * BitVec.ofNat 64 x = BitVec.ofNat 64 (4 * x) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
+/-- Copy `c`'s address: `rax + 4 c = &e[vi + k]`. -/
+theorem tq_ea (a e : BitVec 64) (c x : Nat) (h : a + BitVec.ofNat 64 (4 * c) = e + BitVec.ofNat 64 (4 * x)) :
+    a + BitVec.ofNat 64 (4 * c) = e + 4#64 * BitVec.ofNat 64 x := by
+  rw [h]; congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
 set_option maxHeartbeats 8000000 in
-/-- 62-66: the first half's edge load and singleton test. -/
-theorem tl_a1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
-    (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
+/-- **Copy `c`, the edge load and the singleton test** (`qI c` .. `qI c + 4`): a singleton
+skips to copy `c + 1`; else to `qI c + 5` with `TM3`. -/
+theorem tq_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (c k : Nat)
+    (hc : c < 16) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
     (hT : TS3 t P st split V k s) (hk : k < tdi P st split)
-    (hrax : s.regs.rax.toBitVec = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) :
+    (hrax : s.regs.rax.toBitVec + BitVec.ofNat 64 (4 * c) =
+      P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 70 ∧ TS3 t P st split V (k + 1) m.data ∧ m.data.regs.rax = s.regs.rax) ∨
-      (m.pc = tA 67 ∧ TM3 t P st split V k s.regs.rax m.data))
-      ⟨s, tA 62⟩ := by
+      (m.pc = tA (qI (c + 1)) ∧ TS3 t P st split V (k + 1) m.data ∧ m.data.regs.rax = s.regs.rax) ∨
+      (m.pc = tA (qI c + 5) ∧ TM3 t P st split V k s.regs.rax m.data))
+      ⟨s, tA (qI c)⟩ := by
   have hC := hT.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2
@@ -136,25 +154,32 @@ theorem tl_a1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   have ew : BitVec.signExtend 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4
       (V.w1 (tnb P st split k))))) = BitVec.ofNat 64 st.cellstart[tnb P st split k]! := by
     rw [hC.rep.starts _ hnb]; exact tl_sx _ hcs30
+  have hra := tq_ea _ _ c _ hrax
+  qS 0
   sym =>
-  kstep 1
+  kstep 0
+  tactic =>
+  qS 1
+  sym =>
+  kstep 0
   case h_mem => tactic =>
     refine at_eq he ?_
-    kaddr; simp only [cellAddr, hrax]
-    try bv_omega
+    kaddr; simp only [cellAddr, Track4.Unroll.disp_ofNat, hra, tl_m4]
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ee]
+  qS 2
   sym =>
-  kstep 1
+  kstep 0
   case h_mem => tactic =>
     refine at_eq h1 ?_
     kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, ee, hC.rbp, RP.p1, tl_mulc]
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ew]
+  qS 3
   sym =>
-  kstep 1
+  kstep 0
   tactic =>
   rename_i vt fl
   have hvt : vt = BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! := by
@@ -166,14 +191,16 @@ theorem tl_a1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   subst hvt
   simp (config := { zetaDelta := true }) only [fl]
   have hsp := tsc_sp hv hT.sp hnb
+  qS 4
   by_cases hcs : st.cellstart[tnb P st split k]! = P.n
   · have hz : (BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! ==
         BitVec.zero 32) = true := by
       rw [hcs, BitVec.sub_self]; rfl
     sym =>
-    kstep 1
+    kstep 0
     tactic =>
     simp only [hz, ↓reduceIte]
+    rw [tp_lblQ (c + 1) (by omega)]
     have e := tsc_skip P st split k (fun h => h.1 hcs)
     refine .done _ (Or.inl ⟨rfl, ⟨score_of hC hC.rep rfl rfl rfl hm hab rfl rfl rfl rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl, hsp, ?_, ?_, ?_, ?_, hk⟩, rfl⟩)
@@ -184,22 +211,25 @@ theorem tl_a1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   · have hz : (BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! ==
         BitVec.zero 32) = false := tc_sub_ne _ _ (by omega) (Nat.lt_of_le_of_lt hcsle (by omega)) hcs
     sym =>
-    kstep 1
+    kstep 0
     tactic =>
     simp only [hz, Bool.false_eq_true, ↓reduceIte]
     exact .done _ (Or.inr ⟨rfl, score_of hC hC.rep rfl rfl rfl hm hab rfl rfl rfl rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl, hT.sp, hT.mk1, hT.mk2, hT.w4, hT.rcx, hk, rfl, rfl, rfl,
       Nat.lt_of_le_of_ne hcsle hcs⟩)
 
+theorem tA_eq {i j : Nat} (h : i = j) : tA i = tA j := h ▸ rfl
+
 set_option maxHeartbeats 20000000 in
-/-- 67-69 (and 224-228): `vmark2[j] = st2`; unless `vmark1[r10]` is the stamp, mark the cell
-and push it; to 70. -/
-theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
-    (ra : UInt64) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
-    (hT : TM3 t P st split V k ra s) :
+/-- **Copy `c`, the marks** (`qI c + 5` .. `qI c + 7`, and `.N{c}`, `nI c` .. `nI c + 4`):
+`vmark2[j] = st2`; unless `vmark1[r10]` is the stamp, out of line mark the cell and push it; to
+copy `c + 1`. -/
+theorem tq_m (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (c k : Nat)
+    (hc : c < 16) (ra : UInt64) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level)
+    (hq : split < P.n) (hT : TM3 t P st split V k ra s) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 70 ∧ ∃ V', TS3 t P st split V' (k + 1) m.data ∧ m.data.regs.rax = ra)
-      ⟨s, tA 67⟩ := by
+      m.pc = tA (qI (c + 1)) ∧ ∃ V', TS3 t P st split V' (k + 1) m.data ∧ m.data.regs.rax = ra)
+      ⟨s, tA (qI c + 5)⟩ := by
   have hC := hT.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2
@@ -214,8 +244,9 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   obtain ⟨F2, h2⟩ := mk2_load hm (Nat.lt_of_lt_of_le hnb hF.mc2)
   have hmc2 := hF.mc2
   have hbm2 := hF.bm2
+  qS 5
   sym =>
-  kstep 1
+  kstep 0
   case h_mem => tactic =>
     refine at_eq h2 ?_
     kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r14, hT.rdx, RP.pm2, tl_mulc]
@@ -233,8 +264,9 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   obtain ⟨F1, h1⟩ := mk1_load hm1 (Nat.lt_of_lt_of_le hkn hF.mc1)
   have hmc1 := hF.mc1
   have hbm1 := hF.bm1
+  qS 6
   sym =>
-  kstep 1
+  kstep 0
   case h_mem => tactic =>
     refine at_eq h1 ?_
     kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.rdi, hT.r10, RP.pm1, tl_mulc]
@@ -248,24 +280,31 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ofInt_ofBytes_toBytes 16 2 rfl,
     hb16, tc_eq16 _ _ ⟨hmk.1, Int.le_trans hmk.2 hst1.2⟩ ⟨by omega, hst1.2⟩]
   have hrel := mkRel_get hT.mk1 hF.mc1 hkn
+  qS 7
   by_cases hmd : V.mk1 st.cellstart[tnb P st split k]! = V.st1
   · sym =>
-    kstep 1
+    kstep 0
     tactic =>
     simp only [decide_eq_true hmd, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     have e := tsc_skip P st split k (fun h => h.2 (hrel.1 hmd))
-    refine .done _ ⟨rfl, _, ⟨score_of hC (rep_mk2 hC.rep _) rfl rfl rfl hm1 hab1 rfl rfl rfl rfl rfl
+    refine .done _ ⟨tA_eq (by omega), _, ⟨score_of hC (rep_mk2 hC.rep _) rfl rfl rfl hm1 hab1 rfl rfl rfl rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl, hsp1, ?_, ?_, ?_, ?_, hk⟩, hT.rax⟩
     · rw [e]; exact hT.mk1
     · rw [e]; exact hmk2
     · rw [e]; exact hT.w4
     · rw [e]; exact hT.rcx
   · sym =>
-    kstep 1
+    kstep 0
     tactic =>
     simp only [decide_eq_false hmd, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+    rw [tp_lblN c hc]
+    nS 0
     sym =>
-    kstep 1
+    kstep 0
+    tactic =>
+    nS 1
+    sym =>
+    kstep 0
     case h_mem => tactic =>
       refine at_eq h1 ?_
       kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.rdi, hT.r10, RP.pm1, tl_mulc]
@@ -291,8 +330,9 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
     obtain ⟨F4, h4⟩ := w4_load hm2 (Nat.lt_of_lt_of_le (Nat.lt_of_succ_le hsz) hF.c4)
     have hb4 := hF.b4
     have hc4 := hF.c4
+    nS 2
     sym =>
-    kstep 1
+    kstep 0
     case h_mem => tactic =>
       refine at_eq h4 ?_
       kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r9, hT.rcx, RP.p4, tl_mulc]
@@ -306,10 +346,16 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
       (by kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r9, hT.rcx, RP.p4, tl_mulc])
     clear hX
     rw [tl_st32 _ _ hT.r10 (Nat.lt_trans hcs30 (by decide))] at hm3
+    nS 3
     sym =>
-    kstep 2
+    kstep 0
+    tactic =>
+    nS 4
+    sym =>
+    kstep 0
     tactic =>
     rename_i vr fr'
+    rw [tp_lblQ (c + 1) (by omega)]
     have hvr : vr = BitVec.ofNat 64 ((tsc P st split k).2.1.size + 1) := by
       simp (config := { zetaDelta := true }) only [vr, Nat.shiftRight_zero, ofNat_toNat_bv,
         BitVec.ofNat_toNat, BitVec.setWidth_eq, tl_u, hT.rcx]
@@ -324,248 +370,88 @@ theorem tl_m1 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : 
     · dsimp only [tsc]; rw [e]; exact hmk2
     · dsimp only [tsc]; rw [e]; exact w4Rel_push hT.w4 _
     · dsimp only [tsc]; rw [e, Array.size_push]
-
-set_option maxHeartbeats 8000000 in
-/-- 70-74: the second half's edge load and singleton test. -/
-theorem tl_a2 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
-    (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
+/-- **One copy** (`qI c` to `qI (c + 1)`), every `c < 16`. -/
+theorem tq_copy (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (c k : Nat)
+    (hc : c < 16) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
     (hT : TS3 t P st split V k s) (hk : k < tdi P st split)
-    (hrax : s.regs.rax.toBitVec + 4#64 = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) :
+    (hrax : s.regs.rax.toBitVec + BitVec.ofNat 64 (4 * c) =
+      P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 78 ∧ TS3 t P st split V (k + 1) m.data ∧ m.data.regs.rax = s.regs.rax) ∨
-      (m.pc = tA 75 ∧ TM3 t P st split V k s.regs.rax m.data))
-      ⟨s, tA 70⟩ := by
-  have hC := hT.c
-  have hm := hC.at_.mem
-  have hab := hC.at_.mach.rom.2
-  have hn1 := hF.nm.nlt
-  have hsb := sg_bounds hm
-  have heb := hsb.eLt
-  have hnd := hsb.ndeLt
-  obtain ⟨hl, hrow⟩ := tb_row_bounds hv hq
-  have hj : P.G.offsets[st.lab[split]!]! + k < P.G.neighbors.size := by
-    simp only [tdi, RP.g] at hk; omega
-  have hnb : tnb P st split k < P.n := tc_nb_lt P.G hj
-  have hnbA : tnb P st split k < 2 ^ 30 := Nat.lt_trans hnb hn1
-  have hcsle : st.cellstart[tnb P st split k]! ≤ P.n :=
-    hv.index.vertex_le hv.size hv.closed hv.lab hnb
-  have hcs30 : st.cellstart[tnb P st split k]! < 2 ^ 31 := by omega
-  obtain ⟨Fe, he⟩ := sge_ld hm hj
-  obtain ⟨F1, h1⟩ := w1_load hm (Nat.lt_of_lt_of_le hnb hF.c1)
-  have ee : BitVec.signExtend 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4
-      ((Graph.ofGraph P.G).neighbor (P.G.offsets[st.lab[split]!]! + k) : Int)))) =
-      BitVec.ofNat 64 (tnb P st split k) := tl_sx _ (Nat.lt_trans hnbA (by decide))
-  have ew : BitVec.signExtend 64 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4
-      (V.w1 (tnb P st split k))))) = BitVec.ofNat 64 st.cellstart[tnb P st split k]! := by
-    rw [hC.rep.starts _ hnb]; exact tl_sx _ hcs30
-  sym =>
-  kstep 1
-  case h_mem => tactic =>
-    refine at_eq he ?_
-    kaddr; simp only [cellAddr, ← hrax]
-    try rfl
-    try bv_omega
-  case h_len => exact Int.toBytes_length _ _
-  tactic =>
-  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ee]
-  sym =>
-  kstep 1
-  case h_mem => tactic =>
-    refine at_eq h1 ?_
-    kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, ee, hC.rbp, RP.p1, tl_mulc]
-  case h_len => exact Int.toBytes_length _ _
-  tactic =>
-  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ew]
-  sym =>
-  kstep 1
-  tactic =>
-  rename_i vt fl
-  have hvt : vt = BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! := by
-    simp (config := { zetaDelta := true }) only [vt, Nat.shiftRight_zero, ofNat_toNat_bv,
-      BitVec.ofNat_toNat, hC.r8]
-    congr 1
-    exact tl_sw _ (by omega)
-  clear_value vt
-  subst hvt
-  simp (config := { zetaDelta := true }) only [fl]
-  have hsp := tsc_sp hv hT.sp hnb
-  by_cases hcs : st.cellstart[tnb P st split k]! = P.n
-  · have hz : (BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! ==
-        BitVec.zero 32) = true := by
-      rw [hcs, BitVec.sub_self]; rfl
-    sym =>
-    kstep 1
-    tactic =>
-    simp only [hz, ↓reduceIte]
-    have e := tsc_skip P st split k (fun h => h.1 hcs)
-    refine .done _ (Or.inl ⟨rfl, ⟨score_of hC hC.rep rfl rfl rfl hm hab rfl rfl rfl rfl rfl
-      rfl rfl rfl rfl rfl rfl rfl rfl rfl, hsp, ?_, ?_, ?_, ?_, hk⟩, rfl⟩)
-    · rw [e]; exact hT.mk1
-    · rw [e]; exact mkRelNT_skip hT.mk2 hT.sp.s3 hnb hcs
-    · rw [e]; exact hT.w4
-    · rw [e]; exact hT.rcx
-  · have hz : (BitVec.ofNat 32 P.n - BitVec.ofNat 32 st.cellstart[tnb P st split k]! ==
-        BitVec.zero 32) = false := tc_sub_ne _ _ (by omega) (Nat.lt_of_le_of_lt hcsle (by omega)) hcs
-    sym =>
-    kstep 1
-    tactic =>
-    simp only [hz, Bool.false_eq_true, ↓reduceIte]
-    exact .done _ (Or.inr ⟨rfl, score_of hC hC.rep rfl rfl rfl hm hab rfl rfl rfl rfl rfl
-      rfl rfl rfl rfl rfl rfl rfl rfl rfl, hT.sp, hT.mk1, hT.mk2, hT.w4, hT.rcx, hk, rfl, rfl, rfl,
-      Nat.lt_of_le_of_ne hcsle hcs⟩)
+      m.pc = tA (qI (c + 1)) ∧ ∃ V', TS3 t P st split V' (k + 1) m.data ∧
+        m.data.regs.rax = s.regs.rax)
+      ⟨s, tA (qI c)⟩ := by
+  refine ev_bind (tq_a t P st split V c k hc s hF hv hq hT hk hrax) ?_
+  rintro ⟨md, mpc⟩ (⟨hpc, hT', hra⟩ | ⟨hpc, hM⟩)
+  · exact .done _ ⟨hpc, V, hT', hra⟩
+  · simp only at hpc
+    subst hpc
+    exact tq_m t P st split V c k hc _ md hF hv hq hM
 
-set_option maxHeartbeats 20000000 in
-/-- 75-77 (and 229-233): `vmark2[j] = st2`; unless `vmark1[r10]` is the stamp, mark the cell
-and push it; to 78. -/
-theorem tl_m2 (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
-    (ra : UInt64) (s : MachineData) (hF : Fixed t P) (hv : st.Valid P.level) (hq : split < P.n)
-    (hT : TM3 t P st split V k ra s) :
+/-- The loop state at copy boundary `c ≤ 16` (`16`: the loop end, 259). -/
+structure QI (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (c k : Nat)
+    (s : MachineData) : Prop where
+  ts : TS3 t P st split V k s
+  rax : s.regs.rax.toBitVec + BitVec.ofNat 64 (4 * c) =
+    P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))
+  md : (tdi P st split - k + c) % 16 = 0
+  le : k ≤ tdi P st split
+  lt : c < 16 → k < tdi P st split
+  hc : c ≤ 16
+
+theorem tq_r4 (a b : BitVec 64) (c x : Nat)
+    (h : a + BitVec.ofNat 64 (4 * c) = b + BitVec.ofNat 64 (4 * x)) :
+    a + BitVec.ofNat 64 (4 * (c + 1)) = b + BitVec.ofNat 64 (4 * (x + 1)) := by
+  have h1 := congrArg BitVec.toNat h
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at h1 ⊢
+  omega
+
+/-- **One round from copy `c`** to the loop end, by induction on the copies left. -/
+theorem tq_round (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (hF : Fixed t P)
+    (hv : st.Valid P.level) (hq : split < P.n) :
+    ∀ n c, c + n = 16 → ∀ k (V : BV) (s : MachineData), QI t P st split V c k s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 78 ∧ ∃ V', TS3 t P st split V' (k + 1) m.data ∧ m.data.regs.rax = ra)
-      ⟨s, tA 75⟩ := by
-  have hC := hT.c
-  have hm := hC.at_.mem
-  have hab := hC.at_.mach.rom.2
-  have hn1 := hF.nm.nlt
-  have hkn := hT.kn
-  have hk := hT.hk
-  obtain ⟨hl, hrow⟩ := tb_row_bounds hv hq
-  have hj : P.G.offsets[st.lab[split]!]! + k < P.G.neighbors.size := by
-    simp only [tdi, RP.g] at hk; omega
-  have hnb : tnb P st split k < P.n := tc_nb_lt P.G hj
-  have hcs30 : st.cellstart[tnb P st split k]! < 2 ^ 30 := Nat.lt_trans hkn hn1
-  obtain ⟨F2, h2⟩ := mk2_load hm (Nat.lt_of_lt_of_le hnb hF.mc2)
-  have hmc2 := hF.mc2
-  have hbm2 := hF.bm2
-  sym =>
-  kstep 1
-  case h_mem => tactic =>
-    refine at_eq h2 ?_
-    kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r14, hT.rdx, RP.pm2, tl_mulc]
-  case h_len => exact Int.toBytes_length _ _
-  tactic =>
-  simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
-  generalize hX : Mem.storeInt _ _ 2 _ = dm1
-  have hst2 := hC.rep.marks.st2
-  obtain ⟨hm1, hab1⟩ := bm2_st hm hab (i := tnb P st split k) (Nat.lt_of_lt_of_le hnb hF.mc2) hX
-    (by kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r14, hT.rdx, RP.pm2, tl_mulc])
-  clear hX
-  rw [tc_st16 hC.r13 hst2.1 hst2.2] at hm1
-  have hmk2 := mkRelNT_set hT.mk2 hT.sp.s3 hnb (stv := V.st2)
-  have hsp1 := tsc_sp hv hT.sp hnb
-  obtain ⟨F1, h1⟩ := mk1_load hm1 (Nat.lt_of_lt_of_le hkn hF.mc1)
-  have hmc1 := hF.mc1
-  have hbm1 := hF.bm1
-  sym =>
-  kstep 1
-  case h_mem => tactic =>
-    refine at_eq h1 ?_
-    kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.rdi, hT.r10, RP.pm1, tl_mulc]
-  case h_len => exact Int.toBytes_length _ _
-  tactic =>
-  have hb16 : BitVec.ofNat 16 s.regs.rbx.toNat = BitVec.ofInt 16 V.st1 := by
-    show BitVec.ofNat 16 s.regs.rbx.toBitVec.toNat = _
-    rw [BitVec.ofNat_toNat]; exact hC.rbx
-  have hst1 := hC.rep.marks.st1
-  have hmk := hC.rep.marks.mk1 _ (Nat.lt_of_lt_of_le hkn hF.mc1)
-  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ofInt_ofBytes_toBytes 16 2 rfl,
-    hb16, tc_eq16 _ _ ⟨hmk.1, Int.le_trans hmk.2 hst1.2⟩ ⟨by omega, hst1.2⟩]
-  have hrel := mkRel_get hT.mk1 hF.mc1 hkn
-  by_cases hmd : V.mk1 st.cellstart[tnb P st split k]! = V.st1
-  · sym =>
-    kstep 1
-    tactic =>
-    simp only [decide_eq_true hmd, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    have e := tsc_skip P st split k (fun h => h.2 (hrel.1 hmd))
-    refine .done _ ⟨rfl, _, ⟨score_of hC (rep_mk2 hC.rep _) rfl rfl rfl hm1 hab1 rfl rfl rfl rfl rfl
-      rfl rfl rfl rfl rfl rfl rfl rfl rfl, hsp1, ?_, ?_, ?_, ?_, hk⟩, hT.rax⟩
-    · rw [e]; exact hT.mk1
-    · rw [e]; exact hmk2
-    · rw [e]; exact hT.w4
-    · rw [e]; exact hT.rcx
-  · sym =>
-    kstep 1
-    tactic =>
-    simp only [decide_eq_false hmd, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
-    sym =>
-    kstep 1
-    case h_mem => tactic =>
-      refine at_eq h1 ?_
-      kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.rdi, hT.r10, RP.pm1, tl_mulc]
-    case h_len => exact Int.toBytes_length _ _
-    tactic =>
-    simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
-    generalize hX : Mem.storeInt _ _ 2 _ = dm2
-    obtain ⟨hm2, hab2⟩ := bm1_st hm1 hab1 (i := st.cellstart[tnb P st split k]!)
-      (Nat.lt_of_lt_of_le hkn hF.mc1) hX
-      (by kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.rdi, hT.r10, RP.pm1, tl_mulc])
-    clear hX
-    rw [tc_st16 hC.rbx hst1.1 hst1.2] at hm2
-    have hc_mark : st.cellstart[tnb P st split k]! ≠ P.n ∧
-        (tsc P st split k).1[st.cellstart[tnb P st split k]!]! ≠ 1 :=
-      ⟨Nat.ne_of_lt hkn, fun h => hmd (hrel.2 h)⟩
-    have e := tsc_mark P st split k hc_mark
-    have hsz : (tsc P st split k).2.1.size + 1 ≤ P.n := by
-      have := hsp1.size_le; have e' := e; dsimp only [tsc] at e' this
-      rw [e', Array.size_push] at this; exact this
-    have hsz31 : (tsc P st split k).2.1.size < 2 ^ 31 := by omega
-    have hszS : (scanAt (Graph.ofGraph P.G) st.cellstart P.G.offsets[st.lab[split]!]! k).2.1.size + 1
-        ≤ P.n := hsz
-    obtain ⟨F4, h4⟩ := w4_load hm2 (Nat.lt_of_lt_of_le (Nat.lt_of_succ_le hsz) hF.c4)
-    have hb4 := hF.b4
-    have hc4 := hF.c4
-    sym =>
-    kstep 1
-    case h_mem => tactic =>
-      refine at_eq h4 ?_
-      kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r9, hT.rcx, RP.p4, tl_mulc]
-    case h_len => exact Int.toBytes_length _ _
-    tactic =>
-    simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
-    generalize hX : Mem.storeInt _ _ 4 _ = dm3
-    obtain ⟨hm3, hab3⟩ := bw4_st hm2 hab2
-      (i := (scanAt (Graph.ofGraph P.G) st.cellstart P.G.offsets[st.lab[split]!]! k).2.1.size)
-      (Nat.lt_of_lt_of_le (Nat.lt_of_succ_le hsz) hF.c4) hX
-      (by kaddr; simp only [cellAddr, tl_u, tl_u2, ofNat_toNat_bv, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, BitVec.setWidth_eq, hC.r9, hT.rcx, RP.p4, tl_mulc])
-    clear hX
-    rw [tl_st32 _ _ hT.r10 (Nat.lt_trans hcs30 (by decide))] at hm3
-    sym =>
-    kstep 2
-    tactic =>
-    rename_i vr fr'
-    have hvr : vr = BitVec.ofNat 64 ((tsc P st split k).2.1.size + 1) := by
-      simp (config := { zetaDelta := true }) only [vr, Nat.shiftRight_zero, ofNat_toNat_bv,
-        BitVec.ofNat_toNat, BitVec.setWidth_eq, tl_u, hT.rcx]
-      apply BitVec.eq_of_toNat_eq
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-      omega
-    clear_value vr
-    subst hvr
-    refine .done _ ⟨rfl, _, ⟨score_of hC (rep_w4 (rep_mk1 (rep_mk2 hC.rep _) _) _) rfl rfl rfl hm3 hab3
-      rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hsp1, ?_, ?_, ?_, ?_, hk⟩, hT.rax⟩
-    · dsimp only [tsc]; rw [e]; exact mkRel_set hT.mk1 hT.sp.s1 hkn
-    · dsimp only [tsc]; rw [e]; exact hmk2
-    · dsimp only [tsc]; rw [e]; exact w4Rel_push hT.w4 _
-    · dsimp only [tsc]; rw [e, Array.size_push]
-
+      m.pc = tA 259 ∧ ∃ V', QI t P st split V' 16 (k + n) m.data)
+      ⟨s, tA (qI c)⟩ := by
+  intro n
+  induction n with
+  | zero =>
+    intro c hc k V s hI
+    obtain rfl : c = 16 := by omega
+    exact .done _ ⟨rfl, V, hI⟩
+  | succ n ih =>
+    intro c hcn k V s hI
+    have hc : c < 16 := by omega
+    have hk := hI.lt hc
+    have hmd := hI.md
+    refine ev_bind (tq_copy t P st split V c k hc s hF hv hq hI.ts hk hI.rax) ?_
+    rintro ⟨md, mpc⟩ ⟨hpc, V', hT, hra⟩
+    simp only at hpc hra
+    subst hpc
+    rw [show k + (n + 1) = (k + 1) + n by omega]
+    refine ih (c + 1) (by omega) (k + 1) V' md ⟨hT, ?_, by omega, by omega, fun h => by omega,
+      by omega⟩
+    rw [hra]; exact tq_r4 _ _ c _ hI.rax
 
 set_option maxHeartbeats 8000000 in
-/-- 78-81: `rax += 8`; back to 62 (`TSA (k + 1)`) or out to 82 when the row is done. -/
-theorem tl_q (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
+/-- **The loop end** (259-262): `rax += 64`; back to copy 0 (131) or out to 263 when the row is
+done. -/
+theorem tq_end (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : BV) (k : Nat)
     (s : MachineData) (hv : st.Valid P.level) (hq : split < P.n)
-    (hT : TS3 t P st split V (k + 1) s)
-    (hrax : s.regs.rax.toBitVec + 4#64 = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k)))
-    (hodd : (tdi P st split - k) % 2 = 1) :
+    (hI : QI t P st split V 16 k s) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      (m.pc = tA 62 ∧ TSA t P st split V (k + 1) m.data) ∨
-      (m.pc = tA 82 ∧ TS3 t P st split V (tdi P st split) m.data))
-      ⟨s, tA 78⟩ := by
+      (m.pc = tA 131 ∧ QI t P st split V 0 k m.data) ∨
+      (m.pc = tA 263 ∧ TS3 t P st split V (tdi P st split) m.data))
+      ⟨s, tA 259⟩ := by
+  have hT := hI.ts
   have hC := hT.c
   obtain ⟨hl, hrow⟩ := tb_row_bounds hv hq
   have hsb := sg_bounds hC.at_.mem
   have heb := hsb.eLt
   have hnd := hsb.ndeLt
-  have hk := hT.hk
+  have hk := hI.le
+  have hmd := hI.md
+  have hrax := hI.rax
   have hrow' : tvi P st split + tdi P st split ≤ P.G.neighbors.size := hrow
   have htvi : tvi P st split = P.G.offsets[st.lab[split]!]! := rfl
   have htdi : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
@@ -573,25 +459,23 @@ theorem tl_q (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
   kstep 2
   tactic =>
   rename_i va fa vb fb
-  have htvi : tvi P st split = P.G.offsets[st.lab[split]!]! := rfl
-  have htdi : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
-  have hva : va = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + (k + 1))) := by
+  have hva : va = P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k)) := by
     simp (config := { zetaDelta := true }) only [va, Nat.shiftRight_zero, ofNat_toNat_bv,
       BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have h1 := congrArg BitVec.toNat hrax
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at h1 ⊢
-    omega
+    rw [← hrax, BitVec.add_comm]
   clear_value va
   subst hva
-  have hvb : vb = (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + (k + 1)))) -
+  have hvb : vb = (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) -
       (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + tdi P st split))) := by
     simp (config := { zetaDelta := true }) only [vb, Nat.shiftRight_zero, ofNat_toNat_bv, hC.rsi]
   clear_value vb
   subst hvb
   simp (config := { zetaDelta := true }) only [fb]
-  by_cases hkd : k + 1 = tdi P st split
-  · have hz : ((P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + (k + 1)))) -
+  have htvi' : tvi P st split = P.G.offsets[st.lab[split]!]! := rfl
+  have htdi' : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
+  have hrow2 : tvi P st split + tdi P st split ≤ P.G.neighbors.size := hrow
+  by_cases hkd : k = tdi P st split
+  · have hz : ((P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) -
         (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + tdi P st split))) ==
         BitVec.zero 64) = true := by
       rw [hkd, BitVec.sub_self]; rfl
@@ -603,102 +487,63 @@ theorem tl_q (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V : B
     rw [← hkd]
     exact ⟨score_of hC hC.rep rfl rfl rfl hC.at_.mem hC.at_.mach.rom.2 rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hT.sp, hT.mk1, hT.mk2, hT.w4, hT.rcx, hT.hk⟩
-  · have hz : ((P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + (k + 1)))) -
+  · have hz : ((P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + k))) -
         (P.L.e + BitVec.ofNat 64 (4 * (tvi P st split + tdi P st split))) ==
         BitVec.zero 64) = false := by
       rw [beq_eq_false_iff_ne]
       intro h0
-      have := congrArg BitVec.toNat h0
-      rw [BitVec.toNat_sub] at this
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this
-      have hz0 : (BitVec.zero 64).toNat = 0 := rfl
-      have := P.L.e.isLt
+      have h1 := (BitVec.add_right_inj P.L.e).mp
+        ((BitVec.sub_eq_iff_eq_add.mp h0).trans (BitVec.zero_add _))
+      have h3 := congrArg BitVec.toNat h1
+      simp only [BitVec.toNat_ofNat] at h3
+      rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h3
       omega
     sym =>
     kstep 1
     tactic =>
     simp only [hz, Bool.not_false, ↓reduceIte]
+    have htdi2 : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl
+    have hk2 : k ≤ tdi P st split := hI.le
+    have hkd2 : k ≠ tdi P st split := hkd
     exact .done _ (Or.inl ⟨rfl, ⟨score_of hC hC.rep rfl rfl rfl hC.at_.mem hC.at_.mach.rom.2 rfl rfl
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hT.sp, hT.mk1, hT.mk2, hT.w4, hT.rcx, hT.hk⟩,
-      rfl, by have h1 : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl; omega,
-      by have h1 : tdi P st split = (Graph.ofGraph P.G).degree st.lab[split]! := rfl; omega⟩)
+      by simp (config := { zetaDelta := true }) only [Nat.shiftRight_zero, ofNat_toNat_bv,
+          BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact BitVec.add_zero _,
+      by omega, hk, fun _ => by omega, by omega⟩)
 
-theorem tl_r4 (a : BitVec 64) (x : Nat) :
-    a + BitVec.ofNat 64 (4 * x) + 4#64 = a + BitVec.ofNat 64 (4 * (x + 1)) := by
-  rw [BitVec.add_assoc]
-  congr 1
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
-
-/-- The loop, by induction on the edges left. -/
-theorem tl_loop (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (hPF : PF t P st split) :
-    ∀ d k (V : BV) (s : MachineData) (i : Nat), tdi P st split - k = d →
-    (i = 62 ∧ TSA t P st split V k s ∨ i = 70 ∧ TSB t P st split V k s) →
+/-- The loop from any copy, by induction on the edges left. -/
+theorem tq_loop (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (hPF : PF t P st split) :
+    ∀ d k (V : BV) (s : MachineData) (c : Nat), tdi P st split - k = d → c < 16 →
+    QI t P st split V c k s →
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 82 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data)
-      ⟨s, tA i⟩ := by
+      m.pc = tA 263 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data)
+      ⟨s, tA (qI c)⟩ := by
   have hF := hPF.fixed
   have hv := hPF.sti.valid
   have hq := hPF.lt
   intro d
   refine Nat.strongRecOn d ?_
-  intro d IH k V s i hd hi
-  rcases hi with ⟨rfl, hA⟩ | ⟨rfl, hB⟩
-  · have hA70 : ∀ (V' : BV) (m : MachineData), TS3 t P st split V' (k + 1) m →
-        m.regs.rax = s.regs.rax →
-        Eventually (step1 tpProg.toExecutable) (fun m =>
-          m.pc = tA 82 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data) ⟨m, tA 70⟩ := by
-      intro V' m hT hra
-      have hlt := hA.lt
-      have hev := hA.even
-      refine IH (tdi P st split - (k + 1)) (by omega) (k + 1) V' m 70 rfl (Or.inr ⟨rfl, hT, ?_, ?_⟩)
-      · rw [hra, hA.rax, tl_r4, Nat.add_assoc]
-      · omega
-    refine ev_bind (tl_a1 t P st split V k s hF hv hq hA.ts hA.lt hA.rax) ?_
-    rintro ⟨md, mpc⟩ (⟨hpc, hT, hra⟩ | ⟨hpc, hM⟩)
-    · simp only at hpc
-      subst hpc
-      exact hA70 V md hT hra
-    · simp only at hpc
-      subst hpc
-      refine ev_bind (tl_m1 t P st split V k _ md hF hv hq hM) ?_
-      rintro ⟨md2, mpc2⟩ ⟨hpc2, V', hT, hra⟩
-      simp only at hpc2
-      subst hpc2
-      exact hA70 V' md2 hT hra
-  · have hodd := hB.odd
-    have hlt : k < tdi P st split := by omega
-    have hB78 : ∀ (V' : BV) (m : MachineData), TS3 t P st split V' (k + 1) m →
-        m.regs.rax = s.regs.rax →
-        Eventually (step1 tpProg.toExecutable) (fun m =>
-          m.pc = tA 82 ∧ ∃ V', TS3 t P st split V' (tdi P st split) m.data) ⟨m, tA 78⟩ := by
-      intro V' m hT hra
-      refine ev_bind (tl_q t P st split V' k m hv hq hT (by rw [hra]; exact hB.rax) hodd) ?_
-      rintro ⟨md, mpc⟩ (⟨hpc, hA⟩ | ⟨hpc, hT'⟩)
-      · simp only at hpc
-        subst hpc
-        exact IH (tdi P st split - (k + 1)) (by omega) (k + 1) V' md 62 rfl (Or.inl ⟨rfl, hA⟩)
-      · exact .done _ ⟨hpc, V', hT'⟩
-    refine ev_bind (tl_a2 t P st split V k s hF hv hq hB.ts hlt hB.rax) ?_
-    rintro ⟨md, mpc⟩ (⟨hpc, hT, hra⟩ | ⟨hpc, hM⟩)
-    · simp only at hpc
-      subst hpc
-      exact hB78 V md hT hra
-    · simp only at hpc
-      subst hpc
-      refine ev_bind (tl_m2 t P st split V k _ md hF hv hq hM) ?_
-      rintro ⟨md2, mpc2⟩ ⟨hpc2, V', hT, hra⟩
-      simp only at hpc2
-      subst hpc2
-      exact hB78 V' md2 hT hra
-
+  intro d IH k V s c hd hc hI
+  have hk := hI.lt hc
+  refine ev_bind (tq_round t P st split hF hv hq (16 - c) c (by omega) k V s hI) ?_
+  rintro ⟨md, mpc⟩ ⟨hpc, V', hI'⟩
+  simp only at hpc
+  subst hpc
+  refine ev_bind (tq_end t P st split V' _ md hv hq hI') ?_
+  rintro ⟨md2, mpc2⟩ (⟨hpc2, hI2⟩ | ⟨hpc2, hT⟩)
+  · simp only at hpc2
+    subst hpc2
+    have hle := hI'.le
+    exact IH (tdi P st split - (k + (16 - c))) (by omega) _ V' md2 0 rfl (by omega) hI2
+  · exact .done _ ⟨hpc2, V', hT⟩
 
 end
 
-/-- **The scan loop** (62-81, 224-233). -/
+/-- **The scan loop** (131-262, 406-485). -/
 theorem seg_scan_loop : SegScanLoop := by
-  intro _ t P st split V k s i hPF hi
-  exact tl_loop t P st split hPF _ k V s i rfl hi
+  intro _ t P st split V c k s hPF hQ
+  exact tq_loop t P st split hPF _ k V s c rfl hQ.hc
+    ⟨hQ.ts, hQ.rax, hQ.md, Nat.le_of_lt hQ.lt, fun _ => hQ.lt, Nat.le_of_lt hQ.hc⟩
 
 end Track4.Sp.Fn.T3Triv
+

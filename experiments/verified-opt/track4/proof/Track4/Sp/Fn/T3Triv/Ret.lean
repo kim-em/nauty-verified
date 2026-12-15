@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.Head2
 
 /-!
-# TPMC: back from `sortints` (directives 95-98)
+# TPMC: back from `sortints` (directives 276-279)
 
 Reload `r11d = level` (slot `0x10`), `r10 = MASH` (slot `0x8`), `rcx = hitcells` (slot `0x38`) and
-`r9 = HITCELL` (the static at `0x4343c8`): the cell loop's set-up `TSP` at 99.
+`r9 = HITCELL` (the static at `0x4343c8`): the cell loop's set-up `TSP` at 280.
 -/
 
 namespace Track4.Sp.Fn.T3Triv

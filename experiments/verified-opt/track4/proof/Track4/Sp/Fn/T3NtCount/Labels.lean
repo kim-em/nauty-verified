@@ -6,10 +6,10 @@ import Track4.Dense.LayoutShadow
 
 `chunk060_placed`, `chunk080_placed`: the open pieces 060 (`refine_sg`) and 080
 (`t3s_ntcount`), placed by the whole layout, are their decoded directives at their starts
-(`sparse_chunk_exe`, which holds for open pieces too). `sparse_label_L40dd80`,
-`sparse_label_L40b25b`: the whole program's labels for the jumps between them (`refine_sg`'s
-`jg` at piece-060 index 508 to piece 080's entry, and piece 080's exit `jmp` at index 45 back to
-piece 060's index 509). This module does not import the slice's proofs.
+(`sparse_chunk_exe`, which holds for open pieces too). `sparse_label_L40dd80`:
+the whole program's label for `refine_sg`'s `jg` at piece-060 index 508 to piece 080's entry.
+(Since the n16 L0, piece 080 is a stub `jmp` to `t3s_ntc4`, whose exit is a raw-displacement
+`jmp` to `0x40b25b`; the label `L40b25b` is no longer generated.) This module does not import the slice's proofs.
 -/
 
 namespace Track4.Sp.Fn.T3NtCount
@@ -49,14 +49,6 @@ theorem sparse_label_L40dd80 :
   have h := chunk_label_addrOf sparseProgs sparseLayoutCat 80 (by decide) (lbl := "L40dd80")
     (m := 0) (by decide +kernel)
   rw [chunk080_placed'] at h
-  exact h.trans (by decide +kernel)
-
-/-- The whole program resolves `L40b25b` (piece 060's index 509) to `0x40b25b`. -/
-theorem sparse_label_L40b25b :
-    (Kraken.Executable.labels sparseProg.toExecutable).label? "L40b25b" = some 0x40b25b := by
-  have h := chunk_label_addrOf sparseProgs sparseLayoutCat 60 (by decide) (lbl := "L40b25b")
-    (m := 509) (by decide +kernel)
-  rw [chunk060_placed'] at h
   exact h.trans (by decide +kernel)
 
 end Track4.Sp.Fn.T3NtCount

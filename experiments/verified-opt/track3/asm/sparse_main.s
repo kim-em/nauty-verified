@@ -157,7 +157,7 @@ main:
 	.p2align 3
 .L13:
 	movq	%rdx, 16(%rsp)
-	call	t3s_nv_read
+	call	t3s_nv_read_e
 	movq	16(%rsp), %rdx
 	movq	96(%rsp), %rcx
 	movl	%eax, (%rcx,%rdx,4)

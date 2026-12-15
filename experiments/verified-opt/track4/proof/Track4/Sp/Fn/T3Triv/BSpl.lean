@@ -2,7 +2,7 @@ import Track4.Sp.Fn.T3Triv.BSplG
 import Track4.Sp.Fn.T3Triv.BCells
 
 /-!
-# TPMC half B: `SegSplit` (136 -> 206) and `SegCells`
+# TPMC half B: `SegSplit` (318 -> 388) and `SegCells`
 
 `bq_cell`: one touched cell after its partition, for any `u`, `first` (the head `bq_136`, then
 no hits / the all-hit loop `bq_rrloop` / the loop `bq_rloop` and the bookkeeping `bq_install`),
@@ -45,7 +45,7 @@ theorem bq_rbx (p : BitVec 64) (q : Nat) :
   omega
 
 set_option maxHeartbeats 4000000 in
-/-- **136 -> 206** for one touched cell `first` of `u`. -/
+/-- **318 -> 388** for one touched cell `first` of `u`. -/
 theorem bq_cell [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (first : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hCF : TLF P u first)
@@ -58,10 +58,10 @@ theorem bq_cell [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refin
     (h8 : s.regs.r8.toBitVec = BitVec.ofNat 64 (tlpz u first).2.2.size)
     (h10 : s.regs.r10.toBitVec = BitVec.ofNat 64 (Hex.GraphIso.Nauty.mash u.longcode first)) :
     Eventually (step1 tpProg.toExecutable) (fun m =>
-      m.pc = tA 206 ∧ m.data.regs.rbx = s.regs.rbx ∧ ∃ V',
+      m.pc = tA 388 ∧ m.data.regs.rbx = s.regs.rbx ∧ ∃ V',
         TPC t P st L (cellT P.level 1 first u) V' m.data ∧
         m.data.regs.r10.toBitVec = BitVec.ofNat 64 (cellT P.level 1 first u).longcode)
-      ⟨s, tA 136⟩ := by
+      ⟨s, tA 318⟩ := by
   have hn1 := hF.nm.nlt
   have hkeep : ∀ x ∈ (tlpz u first).2.2.toList, ∃ i, first ≤ i ∧
       i < first + (u.cellend[first]! + 1 - first) ∧ x = u.lab[i]! :=

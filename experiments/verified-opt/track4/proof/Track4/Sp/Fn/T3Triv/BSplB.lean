@@ -1,11 +1,11 @@
 import Track4.Sp.Fn.T3Triv.BSplA
 
 /-!
-# TPMC half B: the split, the all-hit write-back's body (217-223) and both loops
+# TPMC half B: the split, the all-hit write-back's body (399-405) and both loops
 
-`bq_217`: one step of the loop at `.Ltp_rr` (217, `v2 = first`: only `lab[v2 + k] := x`; the
+`bq_217`: one step of the loop at `.Ltp_rr` (399, `v2 = first`: only `lab[v2 + k] := x`; the
 model's `CELLSTART[x] := v2` is the identity since every hit already starts at `v2`), the last
-one through the `jmp` (223) to `.Ltp_n` (206). `bq_rloop` / `bq_rrloop`: the loops by induction.
+one through the `jmp` (405) to `.Ltp_n` (388). `bq_rloop` / `bq_rrloop`: the loops by induction.
 -/
 
 namespace Track4.Sp.Fn.T3Triv
@@ -19,7 +19,7 @@ open Track4.Sp.Fn.RefineSg
 set_option maxRecDepth 100000
 
 set_option maxHeartbeats 8000000 in
-/-- **217-223**: one touched vertex written back (`lab` only). -/
+/-- **399-405**: one touched vertex written back (`lab` only). -/
 theorem bq_217 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (v2 : Nat) (hit lab0 : Array Nat) (k : Nat) (V : BV)
     (s : MachineData) (hF : Fixed t P) (hp : TLRP P u v2 hit lab0)
@@ -28,12 +28,12 @@ theorem bq_217 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     Eventually (step1 tpProg.toExecutable) (fun m => ∃ V', V'.fr = V.fr ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.rdi = s.regs.rdi ∧
       m.data.regs.r10 = s.regs.r10 ∧
-      ((m.pc = tA 217 ∧ k + 1 < hit.size ∧ TPR t P st L u v2 hit lab0 (k + 1) V' m.data) ∨
-        (m.pc = tA 206 ∧ k + 1 = hit.size ∧
+      ((m.pc = tA 399 ∧ k + 1 < hit.size ∧ TPR t P st L u v2 hit lab0 (k + 1) V' m.data) ∨
+        (m.pc = tA 388 ∧ k + 1 = hit.size ∧
           TPC t P st L (tlrg u v2 hit lab0 (k + 1)) V' m.data ∧
           m.data.regs.rcx.toBitVec = BitVec.ofNat 64 v2 ∧
           m.data.regs.rax.toBitVec = BitVec.ofNat 64 (v2 + hit.size))))
-      ⟨s, tA 217⟩ := by
+      ⟨s, tA 399⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2
@@ -159,20 +159,20 @@ theorem bq_217 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
         by omega⟩⟩⟩
 
 
-/-- **The write-back loop at 145** by induction. -/
+/-- **The write-back loop at 327** by induction. -/
 theorem bq_rloop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (v2 : Nat) (hit lab0 : Array Nat) (hF : Fixed t P)
     (hp : TLRP P u v2 hit lab0) (d : Nat) :
     ∀ (k : Nat) (V : BV) (s : MachineData), k + d + 1 = hit.size →
       TPR t P st L u v2 hit lab0 k V s →
       Eventually (step1 tpProg.toExecutable) (fun m =>
-        m.pc = tA 152 ∧ ∃ V', V'.fr = V.fr ∧
+        m.pc = tA 334 ∧ ∃ V', V'.fr = V.fr ∧
           m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.rdi = s.regs.rdi ∧
           m.data.regs.r10 = s.regs.r10 ∧
           TPC t P st L (tlrg u v2 hit lab0 hit.size) V' m.data ∧
           m.data.regs.rcx.toBitVec = BitVec.ofNat 64 v2 ∧
           m.data.regs.rax.toBitVec = BitVec.ofNat 64 (v2 + hit.size))
-        ⟨s, tA 145⟩ := by
+        ⟨s, tA 327⟩ := by
   induction d with
   | zero =>
     intro k V s hd hS
@@ -192,7 +192,7 @@ theorem bq_rloop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refi
       exact .done _ ⟨hpc2, V2, f1.trans e1, f2.trans e2, f3.trans e3, f4.trans e4, hC, hcx, hax⟩
     · exact absurd hk (by omega)
 
-/-- **The write-back loop at 217** by induction. -/
+/-- **The write-back loop at 399** by induction. -/
 theorem bq_rrloop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (u : RefineSt P.n) (v2 : Nat) (hit lab0 : Array Nat) (hF : Fixed t P)
     (hp : TLRP P u v2 hit lab0) 
@@ -200,13 +200,13 @@ theorem bq_rrloop [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Ref
     ∀ (k : Nat) (V : BV) (s : MachineData), k + d + 1 = hit.size →
       TPR t P st L u v2 hit lab0 k V s →
       Eventually (step1 tpProg.toExecutable) (fun m =>
-        m.pc = tA 206 ∧ ∃ V', V'.fr = V.fr ∧
+        m.pc = tA 388 ∧ ∃ V', V'.fr = V.fr ∧
           m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.rdi = s.regs.rdi ∧
           m.data.regs.r10 = s.regs.r10 ∧
           TPC t P st L (tlrg u v2 hit lab0 hit.size) V' m.data ∧
           m.data.regs.rcx.toBitVec = BitVec.ofNat 64 v2 ∧
           m.data.regs.rax.toBitVec = BitVec.ofNat 64 (v2 + hit.size))
-        ⟨s, tA 217⟩ := by
+        ⟨s, tA 399⟩ := by
   induction d with
   | zero =>
     intro k V s hd hS

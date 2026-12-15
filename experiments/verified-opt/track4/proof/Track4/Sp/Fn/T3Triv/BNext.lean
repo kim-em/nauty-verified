@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BPure
 
 /-!
-# TPMC half B: the cell loop's bottom (directives 206-213)
+# TPMC half B: the cell loop's bottom (directives 388-395)
 
-`seg_cell_next` (`SegCellNext`): `rbx += 4`; `rbx != rsi` -> the next cell head (105), else
-`.Ltp_out` (210-212: slot `0x08 := r10`, `rax = r10`) and the trap of `jmp 0x40b4fa` (213) in
+`seg_cell_next` (`SegCellNext`): `rbx += 4`; `rbx != rsi` -> the next cell head (286), else
+`.Ltp_out` (392-394: slot `0x08 := r10`, `rax = r10`) and the trap of `jmp 0x40b4fa` (395) in
 `PassEnd` of `tlu |L| = splitSingleton …`.
 -/
 
