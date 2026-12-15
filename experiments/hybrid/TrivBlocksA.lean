@@ -21,10 +21,10 @@ variable [Kraken.WellFormedLayout triv]
 abbrev top : BitVec 64 := 0x8000000000000000#64
 
 set_option maxRecDepth 20000 in
-/-- Instructions 1-23: park the callee-saved registers and `longcode`, load the loop
+/-- Instructions 1-21: park the callee-saved registers and `longcode`, load the loop
     constants, `posp = bucket + 4 (n + 2)`, `gptr = g + 8 (lab[split1] m)`,
     `cell1 = prev = 0`. -/
-theorem blk_entry (s : MachineData) (A g lab bk cnt : BitVec 64) (lc : BitVec 64) (lv : BitVec 32)
+theorem blk_entry (s : MachineData) (A g lab bk cnt : BitVec 64) (lc : BitVec 64)
     (m n sp v : Nat) (hm : m < 2 ^ 31) (hn : n < 2 ^ 31) (hsp : sp < 2 ^ 31) (hv : v < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
     (h80 : Mem.loadInt s.dmem (A + 80#64) 8 = some (lc.toNat : Int))
@@ -32,17 +32,16 @@ theorem blk_entry (s : MachineData) (A g lab bk cnt : BitVec 64) (lc : BitVec 64
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (bk.toNat : Int))
     (h64 : Mem.loadInt s.dmem (A + 64#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
     (h32 : Mem.loadInt s.dmem (A + 32#64) 8 = some (cnt.toNat : Int))
-    (h56 : Mem.loadInt s.dmem (A + 56#64) 4 = some (lv.toNat : Int))
     (h68 : Mem.loadInt s.dmem (A + 68#64) 4 = some ((BitVec.ofNat 32 sp).toNat : Int))
     (hl : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * sp)) 4 = some ((BitVec.ofNat 32 v).toNat : Int))
     (h60 : Mem.loadInt s.dmem (A + 60#64) 4 = some ((BitVec.ofNat 32 m).toNat : Int))
     (h0 : Mem.loadInt s.dmem A 8 = some (g.toNat : Int)) :
-    At 0 s (Post 24
+    At 0 s (Post 22
       { s.regs with
-          rax := .ofBitVec g, rbx := .ofBitVec cnt, rdx := .ofBitVec (lv.setWidth 64),
+          rax := .ofBitVec g, rbx := .ofBitVec cnt,
           rsi := .ofBitVec 0, r8 := .ofBitVec 0, r10 := .ofBitVec lab,
           r11 := .ofBitVec (bk + BitVec.ofNat 64 (4 * (n + 2))),
-          r12 := .ofBitVec (g + BitVec.ofNat 64 (8 * (m * v))), r13 := .ofBitVec top }
+          r12 := .ofBitVec (g + BitVec.ofNat 64 (8 * (m * v))) }
       { s.zmms with
           zmm0 := vx s.regs.rbx.toBitVec, zmm1 := vx s.regs.rbp.toBitVec,
           zmm2 := vx s.regs.r12.toBitVec, zmm3 := vx s.regs.r13.toBitVec,
@@ -62,8 +61,6 @@ theorem blk_entry (s : MachineData) (A g lab bk cnt : BitVec 64) (lc : BitVec 64
     kstep 2
     case hread => tactic => knorm [hA]; exact kread h32
     kstep 1
-    case hread => tactic => knorm [hA]; exact kread h56
-    kstep 2
     case hread => tactic => knorm [hA]; exact kread h68
     kstep 1
     case hread => tactic =>

@@ -4,8 +4,8 @@ import TrivSplit
 # The walk over the cell list
 
 `outer` follows the model's list walk `RefineTrivial.cells` from the loop head
-(`.Louter`, instruction 24) to the return: the cell end is read from `posp` (`blk_posp`),
-a singleton cell is unlinked, a nonsingleton cell is partitioned (`loop_part`) and, if it
+(`.Louter`, instruction 22) to the return: the cell end is read from `posp` (`blk_posp`),
+a singleton cell is unlinked, a pair is tested directly, a larger cell is partitioned (`loop_have`) and, if it
 splits, split and relinked (`split_path`).
 -/
 
@@ -126,11 +126,11 @@ theorem load_n {E : Ctx} {lc : Nat} (h : E.Ok lc) {st : St} {m : DataMem} (hm : 
   have := h.n_lt
   rw [toNat_ofNat32' _ (by omega)]; exact (h.load_struct hm 64 4 (by omega)).trans h.f_n
 
-/-- Leaving when `cell1 ≥ n`: instructions 25-26 and 121-128. -/
+/-- Leaving when `cell1 ≥ n`: instructions 22-24 and 217-225. -/
 theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} {st : St} {c pv : Nat} {d : MachineData}
     (O : Outer E v0 st c pv d) (hc : E.P.n ≤ c) (hc' : c < 2 ^ 31) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 24 d (Final E ra st) := by
+    At 22 d (Final E ra st) := by
   have hn := h.n_lt
   refine At.seq (blk_test d E.A E.P.n c hn hc' O.rdi O.r8 (load_n h O.img)) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -155,8 +155,45 @@ theorem finish {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} {st : St} {c pv : N
 theorem ofInt_toNat_eq (x : Int) (h : 0 ≤ x) : BitVec.ofInt 64 x = BitVec.ofNat 64 x.toNat := by
   rw [← BitVec.ofInt_natCast, Int.toNat_of_nonneg h]
 
-/-- Instructions 38-119 for a nonsingleton cell `[c, cell2]` (`cell2 = posp[c]` in `r14`):
-    the partition and the split or the step to the next cell. -/
+omit [Kraken.WellFormedLayout triv] in
+/-- A pair `[c, c + 1]`, both in. -/
+theorem part_pTT (gr : Nat → BitVec 64) (lab : Nat → Int) (c : Nat)
+    (h0 : isElt gr (lab c).toNat = true) (h1 : isElt gr (lab (c + 1)).toNat = true) :
+    part gr 3 lab c ((c + 1 : Nat) : Int) = (lab, (c : Int) + 2, (c : Int) + 1) := by
+  rw [part_in gr 2 lab c (c + 1) (by omega) h0, show (c : Int) + 1 = ((c + 1 : Nat) : Int) by omega,
+    part_in gr 1 lab (c + 1) (c + 1) (Nat.le_refl _) h1, part_stop _ _ _ _ _ (by omega)]
+  refine Prod.ext rfl (Prod.ext ?_ rfl); dsimp only; omega
+
+omit [Kraken.WellFormedLayout triv] in
+/-- A pair `[c, c + 1]`, `c` in and `c + 1` out. -/
+theorem part_pTF (gr : Nat → BitVec 64) (lab : Nat → Int) (c : Nat)
+    (h0 : isElt gr (lab c).toNat = true) (h1 : isElt gr (lab (c + 1)).toNat = false) :
+    part gr 3 lab c ((c + 1 : Nat) : Int) = (lab, (c : Int) + 1, (c : Int)) := by
+  rw [part_in gr 2 lab c (c + 1) (by omega) h0, show (c : Int) + 1 = ((c + 1 : Nat) : Int) by omega,
+    part_out gr 1 lab (c + 1) (c + 1) (Nat.le_refl _) h1, upd_same, part_stop _ _ _ _ _ (by omega)]
+  refine Prod.ext rfl (Prod.ext rfl ?_); dsimp only; omega
+
+omit [Kraken.WellFormedLayout triv] in
+/-- A pair `[c, c + 1]`, `c` out and `c + 1` in: one swap. -/
+theorem part_pFT (gr : Nat → BitVec 64) (lab : Nat → Int) (c : Nat)
+    (h0 : isElt gr (lab c).toNat = false) (h1 : isElt gr (lab (c + 1)).toNat = true) :
+    part gr 3 lab c ((c + 1 : Nat) : Int) =
+      (upd (upd lab c (lab (c + 1))) (c + 1) (lab c), (c : Int) + 1, (c : Int)) := by
+  rw [part_out gr 2 lab c (c + 1) (by omega) h0, show ((c + 1 : Nat) : Int) - 1 = (c : Int) by omega,
+    part_in gr 1 _ c c (Nat.le_refl _) (by updtac), part_stop _ _ _ _ _ (by omega)]
+
+omit [Kraken.WellFormedLayout triv] in
+/-- A pair `[c, c + 1]`, both out: one swap. -/
+theorem part_pFF (gr : Nat → BitVec 64) (lab : Nat → Int) (c : Nat)
+    (h0 : isElt gr (lab c).toNat = false) (h1 : isElt gr (lab (c + 1)).toNat = false) :
+    part gr 3 lab c ((c + 1 : Nat) : Int) =
+      (upd (upd lab c (lab (c + 1))) (c + 1) (lab c), (c : Int), (c : Int) - 1) := by
+  rw [part_out gr 2 lab c (c + 1) (by omega) h0, show ((c + 1 : Nat) : Int) - 1 = (c : Int) by omega,
+    part_out gr 1 _ c c (Nat.le_refl _) (by updtac), upd_same, part_stop _ _ _ _ _ (by omega)]
+
+/-- Instructions 28-152 for a nonsingleton cell `[c, cell2]` (`cell2 = posp[c]` in `r14`):
+    the size test, the pair path or the partition loop, and the split or the step to the next
+    cell. -/
 theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.n) {st : St} {c pv : Nat}
     {d : MachineData} (O : Outer E v0 st c pv d) (hw : Wf E.P st) (hc : c < E.P.n) (cell2 : Nat)
     (hcc : c < cell2) (hcell2 : cell2 < E.P.n) (h14 : d.regs.r14.toBitVec = BitVec.ofNat 64 cell2)
@@ -165,52 +202,163 @@ theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.
     (kS : let r := part (row E.P v0) (cell2 - c + 2) st.lab c cell2
       Splits c cell2 r.2.1 r.2.2 → ∀ d', Outer E v0
         (linked (split E.P.level c cell2 r.2.1.toNat r.2.2.toNat { st with lab := r.1 }) c r.2.1.toNat)
-        (st.count c).toNat r.2.1.toNat d' → At 24 d' Q)
+        (st.count c).toNat r.2.1.toNat d' → At 22 d' Q)
     (kN : let r := part (row E.P v0) (cell2 - c + 2) st.lab c cell2
-      ¬ Splits c cell2 r.2.1 r.2.2 → ∀ d', Outer E v0 { st with lab := r.1 } (st.count c).toNat c d' → At 24 d' Q) :
-    At 37 d Q := by
+      ¬ Splits c cell2 r.2.1 r.2.2 → ∀ d', Outer E v0 { st with lab := r.1 } (st.count c).toNat c d' → At 22 d' Q) :
+    At 28 d Q := by
   have hn := h.n_lt
-  have e8 : d.regs.r8 = .ofBitVec (BitVec.ofNat 64 c) := uint64_ext (by rw [UInt64.toBitVec_ofBitVec]; exact O.r8)
   have e14 : d.regs.r14 = .ofBitVec (BitVec.ofNat 64 cell2) :=
     uint64_ext (by rw [UInt64.toBitVec_ofBitVec]; exact h14)
-  refine At.seq (blk_cset d) ?_
-  intro d5 hr5 hz5 hm5 hdf5
-  have hl := load_lab h O.img c hc
   obtain ⟨hl0, hl1⟩ := hw.lab c hc
-  refine At.seq (blk_lload d5 E.lab c (BitVec.ofInt 32 (st.lab c)) (by rw [hr5]; exact O.r10)
-    (by rw [hr5]; exact O.r8) (by rw [hm5]; exact hl)) ?_
-  intro d6 hr6 hz6 hm6 hdf6
   dsimp only at kS kN
-  generalize hres : part (row E.P v0) (cell2 - c + 2) st.lab c cell2 = res at kS kN
   have hps := part_spec (row E.P v0) E.P.n (cell2 - c + 2) st.lab c cell2 (by omega) (by omega) (by omega)
     (by omega) hw.lab
-  rw [hres] at hps
+  generalize hres : part (row E.P v0) (cell2 - c + 2) st.lab c cell2 = res at kS kN hps
   obtain ⟨hp1, hp2, hp3, hp4⟩ := hps
-  have himg : E.Img { st with lab := st.lab } d6.dmem := by rw [hm6, hm5]; exact O.img
-  refine loop_part h st v0 c cell2 d.regs d.zmms d.df Q
-    O.r10 O.r12 O.r13 hv0 hcell2 res ?_ (cell2 - c + 2) st.lab
-    c cell2 d6 d.regs.rax d.regs.r15 (by omega) (Nat.le_refl _) (by omega) (Int.le_refl _) hw.lab hres
-    (by rw [hr6, hr5]; simp only [e8, e14, sw_ofInt32 _ hl0 (by omega), ofInt_natCast64])
-    (by rw [hz6, hz5]) (by rw [hdf6, hdf5]) himg
-  intro d7 b1 b2 b3 hr7 hz7 hdf7 himg7
-  have F7 : Fix E v0 d7 := O.fix.of_eq (by rw [hr7]; rfl) (by rw [hz7]) (by rw [hdf7])
-  have h8 : d7.regs.r8.toBitVec = BitVec.ofNat 64 c := by rw [hr7]; exact O.r8
-  have h14 : d7.regs.r14.toBitVec = BitVec.ofNat 64 cell2 := by rw [hr7]; exact h14
-  have h9 : d7.regs.r9.toBitVec = BitVec.ofInt 64 res.2.2 := by rw [hr7]
-  have hbp : d7.regs.rbp.toBitVec = BitVec.ofNat 64 res.2.1.toNat := by rw [hr7]
-  have h12 : d7.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode) := by rw [hz7]; exact O.z12
   -- no split: step to the next cell
   have nos : ∀ d8 : MachineData, Fix E v0 d8 → d8.regs.r8.toBitVec = BitVec.ofNat 64 c →
       d8.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode) → E.Img { st with lab := res.1 } d8.dmem →
-      ¬ Splits c cell2 res.2.1 res.2.2 → At 116 d8 Q := by
+      ¬ Splits c cell2 res.2.1 res.2.2 → At 205 d8 Q := by
     intro d8 F8 e88 e12 hi8 hns
     refine At.seq (blk_nosplit d8 E.count c _ F8.rbx e88 (load_count h hi8 c hc)) ?_
     intro d9 hr9 hz9 hm9 hdf9
-    refine kN hns d9 ((F8.of_eq (by rw [hr9]; rfl) (by rw [hz9]) (by rw [hdf9])).outer _ _ _ ?_ ?_ ?_ ?_)
+    refine kN hns d9 ((F8.of_eq (by rw [hr9]; try rfl) (by rw [hz9]) (by rw [hdf9])).outer _ _ _ ?_ ?_ ?_ ?_)
     · rw [hr9]; exact sext_ofInt32 _ (by dsimp only; omega) hn2
     · rw [hr9]
     · rw [hz9]; exact e12
     · rw [hm9]; exact hi8
+  -- a split
+  have spl : ∀ c1 c2 : Nat, res.2.1 = c1 → res.2.2 = c2 → ∀ d9 : MachineData, Fix E v0 d9 →
+      d9.regs.r8.toBitVec = BitVec.ofNat 64 c → d9.regs.rbp.toBitVec = BitVec.ofNat 64 c1 →
+      d9.regs.r9.toBitVec = BitVec.ofNat 64 c2 → d9.regs.r14.toBitVec = BitVec.ofNat 64 cell2 →
+      d9.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode) → E.Img { st with lab := res.1 } d9.dmem →
+      Splits c cell2 res.2.1 res.2.2 → At 153 d9 Q := by
+    intro c1 c2 e1 e2 d9 F9 h8 hbp h9 h14' h12 hi9 hs
+    obtain ⟨hs1, hs2⟩ := hs
+    refine split_path h { st with lab := res.1 } c cell2 c1 c2 d9 F9 (by omega) (by omega) (by omega)
+      hcell2 hn1 hn2 hw.code h8 hbp h9 h14' h12 hi9 Q ?_
+    intro d' hd'
+    have := kS ⟨hs1, hs2⟩ d'
+    rw [e1, e2, Int.toNat_natCast, Int.toNat_natCast] at this
+    exact this hd'
+  refine At.seq (blk_size d c cell2 hcc (by omega) O.r8 h14) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have F1 : Fix E v0 d1 := O.fix.of_eq (by rw [hr1]; try rfl) (by rw [hz1]) (by rw [hdf1])
+  by_cases hp : cell2 - c = 1
+  · -- the pair path
+    rw [if_pos hp]
+    obtain rfl : cell2 = c + 1 := by omega
+    rw [show c + 1 - c + 2 = 3 by omega] at hres
+    obtain ⟨hm0, hm1'⟩ := hw.lab (c + 1) hcell2
+    have hx := load_lab h O.img c hc
+    have hy := load_lab h O.img (c + 1) hcell2
+    refine At.seq (blk_pload d1 E.lab c (c + 1) (BitVec.ofInt 32 (st.lab c)) (BitVec.ofInt 32 (st.lab (c + 1))) (by rw [hr1]; exact O.r10) (by rw [hr1]; exact O.r8)
+      (by rw [hr1]; exact h14) (by rw [hm1]; exact hx) (by rw [hm1]; exact hy)) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine At.seq (blk_pbit0 d2 (E.g + BitVec.ofNat 64 (8 * (E.P.m * v0))) (row E.P v0 ((st.lab c).toNat / 64)) (st.lab c).toNat (by omega)
+      (by rw [hr2]; exact sw_ofInt32 _ hl0 (by omega)) (by rw [hr2, hr1]; exact O.r12)
+      (by rw [hm2, hm1]; exact h.load_row O.img v0 (st.lab c).toNat hv0 (by omega))) ?_
+    intro d3 hr3 hz3 hm3 hdf3
+    refine At.seq (blk_pbit1 d3 (E.g + BitVec.ofNat 64 (8 * (E.P.m * v0))) (row E.P v0 ((st.lab (c + 1)).toNat / 64)) (st.lab (c + 1)).toNat (by omega)
+      (by rw [hr3, hr2]; exact sw_ofInt32 _ hm0 (by omega)) (by rw [hr3, hr2, hr1]; exact O.r12)
+      (by rw [hm3, hm2, hm1]; exact h.load_row O.img v0 (st.lab (c + 1)).toNat hv0 (by omega))) ?_
+    intro d4 hr4 hz4 hm4 hdf4
+    refine At.seq (blk_pxor d4 _ _ (by rw [hr4, hr3]; try rfl) (by rw [hr4]; try rfl)) ?_
+    intro d5 hr5 hz5 hm5 hdf5
+    refine At.seq (blk_psgn0 d5 _ (by rw [hr5, hr4, hr3]; try rfl)) ?_
+    intro d6 hr6 hz6 hm6 hdf6
+    have F6 : Fix E v0 d6 := F1.of_eq (by rw [hr6, hr5, hr4, hr3, hr2]; try rfl) (by rw [hz6, hz5, hz4, hz3, hz2])
+      (by rw [hdf6, hdf5, hdf4, hdf3, hdf2])
+    have h8 : d6.regs.r8.toBitVec = BitVec.ofNat 64 c := by rw [hr6, hr5, hr4, hr3, hr2, hr1]; exact O.r8
+    have h14' : d6.regs.r14.toBitVec = BitVec.ofNat 64 (c + 1) := by
+      rw [hr6, hr5, hr4, hr3, hr2, hr1]; exact h14
+    have h12 : d6.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode) := by
+      rw [hz6, hz5, hz4, hz3, hz2, hz1]; exact O.z12
+    have hmm : d6.dmem = d.dmem := by rw [hm6, hm5, hm4, hm3, hm2, hm1]
+    rw [← isElt_msb']
+    cases hb0 : isElt (row E.P v0) (st.lab c).toNat
+    case true =>
+      simp only [↓reduceIte]
+      refine At.seq (blk_psgn1 d6 _ (by rw [hr6, hr5]; try rfl)) ?_
+      intro d7 hr7 hz7 hm7 hdf7
+      rw [BitVec.msb_xor, ← isElt_msb', ← isElt_msb', hb0]
+      have F7 : Fix E v0 d7 := F6.of_eq (by rw [hr7]) (by rw [hz7]) (by rw [hdf7])
+      cases hb1 : isElt (row E.P v0) (st.lab (c + 1)).toNat
+      case true =>
+        rw [if_neg (by decide)]
+        rw [part_pTT _ _ _ hb0 hb1] at hres
+        subst hres
+        exact nos d7 F7 (by rw [hr7]; exact h8) (by rw [hz7]; exact h12) (by rw [hm7, hmm]; exact O.img)
+          (fun hs => by obtain ⟨_, _⟩ := hs; dsimp only at *; omega)
+      case false =>
+        rw [if_pos (by decide)]
+        rw [part_pTF _ _ _ hb0 hb1] at hres
+        subst hres
+        refine At.seq (blk_pset d7) ?_
+        intro d8 hr8 hz8 hm8 hdf8
+        exact spl (c + 1) c (by dsimp only; omega) rfl d8 (F7.of_eq (by rw [hr8]; try rfl) (by rw [hz8]) (by rw [hdf8]))
+          (by rw [hr8, hr7]; exact h8) (by rw [hr8, hr7]; exact h14') (by rw [hr8, hr7]; exact h8)
+          (by rw [hr8, hr7]; exact h14') (by rw [hz8, hz7]; exact h12) (by rw [hm8, hm7, hmm]; exact O.img)
+          ⟨by dsimp only; omega, by dsimp only; omega⟩
+    case false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      have himg1 := lab_img h O.img c hc (st.lab (c + 1))
+      have hmap1 : (Mem.loadInt d6.dmem (E.lab + BitVec.ofNat 64 (4 * c)) 4).isSome := by
+        rw [hmm, hx]; rfl
+      have hmap2 : (Mem.loadInt (Mem.storeInt d6.dmem (E.lab + BitVec.ofNat 64 (4 * c)) 4
+          (BitVec.ofInt 32 (st.lab (c + 1))).toInt) (E.lab + BitVec.ofNat 64 (4 * (c + 1))) 4).isSome := by
+        rw [hmm, load_lab h himg1 (c + 1) hcell2]; rfl
+      refine At.seq (blk_pswap d6 E.lab c (c + 1) (BitVec.ofInt 32 (st.lab c)) (BitVec.ofInt 32 (st.lab (c + 1))) F6.r10 h8 h14' (by rw [hr6, hr5, hr4, hr3, hr2]; try rfl)
+        (by rw [hr6, hr5, hr4, hr3, hr2]; try rfl) hmap1 hmap2) ?_
+      intro d7 hr7 hz7 hm7 hdf7
+      have himg2 := lab_img h himg1 (c + 1) hcell2 (st.lab c)
+      rw [← hmm, ← hm7] at himg2
+      have F7 : Fix E v0 d7 := F6.of_eq (by rw [hr7]) (by rw [hz7]) (by rw [hdf7])
+      refine At.seq (blk_psgn1 d7 _ (by rw [hr7, hr6, hr5]; try rfl)) ?_
+      intro d8 hr8 hz8 hm8 hdf8
+      rw [BitVec.msb_xor, ← isElt_msb', ← isElt_msb', hb0]
+      have F8 : Fix E v0 d8 := F7.of_eq (by rw [hr8]) (by rw [hz8]) (by rw [hdf8])
+      cases hb1 : isElt (row E.P v0) (st.lab (c + 1)).toNat
+      case true =>
+        rw [if_pos (by decide)]
+        rw [part_pFT _ _ _ hb0 hb1] at hres
+        subst hres
+        refine At.seq (blk_pset d8) ?_
+        intro d9 hr9 hz9 hm9 hdf9
+        exact spl (c + 1) c (by dsimp only; omega) rfl d9 (F8.of_eq (by rw [hr9]; try rfl) (by rw [hz9]) (by rw [hdf9]))
+          (by rw [hr9, hr8, hr7]; exact h8) (by rw [hr9, hr8, hr7]; exact h14') (by rw [hr9, hr8, hr7]; exact h8)
+          (by rw [hr9, hr8, hr7]; exact h14') (by rw [hz9, hz8, hz7]; exact h12) (by rw [hm9, hm8]; exact himg2)
+          ⟨by dsimp only; omega, by dsimp only; omega⟩
+      case false =>
+        rw [if_neg (by decide)]
+        rw [part_pFF _ _ _ hb0 hb1] at hres
+        subst hres
+        exact nos d8 F8 (by rw [hr8, hr7]; exact h8) (by rw [hz8, hz7]; exact h12) (by rw [hm8]; exact himg2)
+          (fun hs => by obtain ⟨_, _⟩ := hs; dsimp only at *; omega)
+  -- the general path
+  rw [if_neg hp]
+  refine At.seq (blk_gen d1 (BitVec.ofNat 64 c) (by rw [hr1]; exact O.r8)) ?_
+  intro d2 hr2 hz2 hm2 hdf2
+  refine At.seq (blk_in d2 c (cell2 : Int) (by omega) (by omega) (by omega) (by rw [hr2]; rfl)
+    (by rw [hr2, hr1, ofInt_natCast64]; exact h14)) ?_
+  intro d3 hr3 hz3 hm3 hdf3
+  rw [if_neg (by omega)]
+  refine At.seq (blk_lload d3 E.lab c (BitVec.ofInt 32 (st.lab c)) (by rw [hr3, hr2, hr1]; exact O.r10)
+    (by rw [hr3]) (by rw [hm3, hm2, hm1]; exact load_lab h O.img c hc)) ?_
+  intro d4 hr4 hz4 hm4 hdf4
+  have himg : E.Img { st with lab := st.lab } d4.dmem := by rw [hm4, hm3, hm2, hm1]; exact O.img
+  refine loop_have h st v0 c cell2 d.regs d.zmms d.df Q res O.r10 O.r12 hv0 hcell2 ?_ (cell2 - c + 2) st.lab
+    c cell2 d4 (.ofBitVec (BitVec.ofNat 64 (cell2 - c))) d.regs.r15 d.regs.rdx d.regs.rsi d.regs.r13
+    (by omega) (Nat.le_refl _) (by omega) (Nat.le_refl _) hw.lab hres
+    (by rw [hr4, hr3, hr2, hr1]; simp only [e14, sw_ofInt32 _ hl0 (by omega)])
+    (by rw [hz4, hz3, hz2, hz1]) (by rw [hdf4, hdf3, hdf2, hdf1]) himg
+  intro d7 b1 b2 b3 b4 b5 b6 hr7 hz7 hdf7 himg7
+  have F7 : Fix E v0 d7 := O.fix.of_eq (by rw [hr7]; try rfl) (by rw [hz7]) (by rw [hdf7])
+  have h8 : d7.regs.r8.toBitVec = BitVec.ofNat 64 c := by rw [hr7]; exact O.r8
+  have h14' : d7.regs.r14.toBitVec = BitVec.ofNat 64 cell2 := by rw [hr7]; exact h14
+  have h9 : d7.regs.r9.toBitVec = BitVec.ofInt 64 res.2.2 := by rw [hr7]
+  have hbp : d7.regs.rbp.toBitVec = BitVec.ofNat 64 res.2.1.toNat := by rw [hr7]
+  have h12 : d7.zmms.zmm12 = vx (BitVec.ofNat 64 st.longcode) := by rw [hz7]; exact O.z12
   refine At.seq (blk_parted d7 c res.2.2 (by omega) (by omega) (by omega) h8 h9) ?_
   intro d8 hr8 hz8 hm8 hdf8
   have F8 : Fix E v0 d8 := F7.of_eq (by rw [hr8]) (by rw [hz8]) (by rw [hdf8])
@@ -220,7 +368,7 @@ theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.
       (fun hs => by obtain ⟨_, _⟩ := hs; omega)
   rw [if_neg hq]
   refine At.seq (blk_parted2 d8 res.2.1.toNat cell2 (by omega) (by omega) (by rw [hr8]; exact hbp)
-    (by rw [hr8]; exact h14)) ?_
+    (by rw [hr8]; exact h14')) ?_
   intro d9 hr9 hz9 hm9 hdf9
   have F9 : Fix E v0 d9 := F8.of_eq (by rw [hr9]) (by rw [hz9]) (by rw [hdf9])
   by_cases hq2 : cell2 < res.2.1.toNat
@@ -228,15 +376,10 @@ theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.
     exact nos d9 F9 (by rw [hr9, hr8]; exact h8) (by rw [hz9, hz8]; exact h12)
       (by rw [hm9, hm8]; exact himg7) (fun hs => by obtain ⟨_, _⟩ := hs; omega)
   rw [if_neg hq2]
-  have hs : Splits c cell2 res.2.1 res.2.2 := ⟨by omega, by omega⟩
-  have e1 : ((res.2.1.toNat : Nat) : Int) = res.2.1 := by omega
-  have e2 : ((res.2.2.toNat : Nat) : Int) = res.2.2 := by omega
-  refine split_path h { st with lab := res.1 } c cell2 res.2.1.toNat res.2.2.toNat d9 F9 (by omega) (by omega)
-    (by omega) hcell2 hn1 hn2 hw.code (by rw [hr9, hr8]; exact h8) (by rw [hr9, hr8]; exact hbp)
-    (by rw [hr9, hr8, h9, ofInt_toNat_eq _ (by omega)]) (by rw [hr9, hr8]; exact h14)
-    (by rw [hz9, hz8]; exact h12) (by rw [hm9, hm8]; exact himg7) Q ?_
-  intro d' hd'
-  exact kS hs d' hd'
+  exact spl res.2.1.toNat res.2.2.toNat (by omega) (by omega) d9 F9 (by rw [hr9, hr8]; exact h8)
+    (by rw [hr9, hr8]; exact hbp) (by rw [hr9, hr8, h9, ofInt_toNat_eq _ (by omega)])
+    (by rw [hr9, hr8]; exact h14') (by rw [hz9, hz8]; exact h12) (by rw [hm9, hm8]; exact himg7)
+    ⟨by omega, by omega⟩
 
 /-! ## The walk -/
 
@@ -245,7 +388,7 @@ theorem cell_path {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.
 theorem outer {E : Ctx} {lc : Nat} (h : E.Ok lc) {v0 : Nat} (hv0 : v0 < E.P.n) (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
     ∀ (k : Nat) (st : St) (c pv : Nat) (d : MachineData) (st' : St), Outer E v0 st c pv d → Wf E.P st →
-      c < 2 ^ 31 → pv < E.P.n → RefineTrivial.cells E.P (row E.P v0) k c pv st = some st' → At 24 d (Final E ra st') := by
+      c < 2 ^ 31 → pv < E.P.n → RefineTrivial.cells E.P (row E.P v0) k c pv st = some st' → At 22 d (Final E ra st') := by
   have hn := h.n_lt
   have hlv := toInt_ofInt32 E.P.level h.level.1 h.level.2
   intro k

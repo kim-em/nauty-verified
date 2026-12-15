@@ -21,11 +21,12 @@ theorem lea_posp (B : BitVec 64) (n : Nat) :
   rw [show BitVec.ofInt 64 (Int64.toInt 8) = BitVec.ofNat 64 8 by decide,
     show 4 * (n + 2) = 4 * n + 8 by omega, BitVec.ofNat_add, BitVec.add_assoc]
 
-/-- Instructions 25-26: reload `n`; `rsi = posp = bucket + (n + 2)`. -/
+/-- Instructions 23-25: reload `n` and `bucket`; `rsi = posp = bucket + (n + 2)`. -/
 theorem blk_load (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
-    (hA : s.regs.rdi.toBitVec = A) (hr15 : s.regs.r15.toBitVec = B)
-    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
-    At 24 s (Post 27
+    (hA : s.regs.rdi.toBitVec = A)
+    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
+    (h56 : Mem.loadInt s.dmem (A + 56#64) 8 = some (B.toNat : Int)) :
+    At 22 s (Post 26
       { s.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 n), rsi := .ofBitVec (B + BitVec.ofNat 64 (4 * (n + 2))) }
       s.zmms s.dmem s.df) := by
@@ -34,15 +35,17 @@ theorem blk_load (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
     kstep 1
     case hread => tactic => knorm [hA]; exact kread h80
     kstep 1
+    case hread => tactic => knorm [hA]; exact kread h56
+    kstep 1
     kstep 0
     tactic =>
-      knorm [hr15, ofInt_toNat, ofInt_toNat32, BitVec.ofInt_natCast, setWidth_ofNat' n (by omega), lea_posp]
+      knorm [ofInt_toNat, ofInt_toNat32, BitVec.ofInt_natCast, setWidth_ofNat' n (by omega), lea_posp]
       kfin
 
 /-- Instructions 28-29: leave if `cell1 ≥ n`. -/
 theorem blk_test (s : MachineData) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c) :
-    At 27 s (Post (if n ≤ c then 234 else 30) s.regs s.zmms s.dmem s.df) := by
+    At 26 s (Post (if n ≤ c then 232 else 29) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -88,7 +91,7 @@ theorem blk_posp (s : MachineData) (C PP : BitVec 64) (c : Nat) (p x : BitVec 32
     (hrsi : s.regs.rsi.toBitVec = PP) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
     (hlc : Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * c)) 4 = some (x.toNat : Int))
     (hld : Mem.loadInt s.dmem (PP + BitVec.ofNat 64 (4 * c)) 4 = some (p.toNat : Int)) :
-    At 30 s (Post (if p.signExtend 64 = BitVec.ofNat 64 c then 34 else 41)
+    At 29 s (Post (if p.signExtend 64 = BitVec.ofNat 64 c then 33 else 40)
       { s.regs with rax := .ofBitVec (x.signExtend 64), r9 := .ofBitVec (p.signExtend 64) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -111,7 +114,7 @@ set_option maxRecDepth 20000 in
 /-- Instructions 43-45: `bmin = n + 1`, `bmax = 0`; jump to `.Lpick` (instruction 262). -/
 theorem blk_mset (s : MachineData) (n : Nat) (hn : n + 1 < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) :
-    At 43 s (Post 262
+    At 42 s (Post 294
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (n + 1)), rsi := .ofBitVec 0#64 }
       s.zmms s.dmem s.df) := by
@@ -130,7 +133,7 @@ theorem blk_row (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 2 
     (hr10 : s.regs.r10.toBitVec = lab) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int)) :
-    At 46 s (Post 52
+    At 45 s (Post 51
       { s.regs with
           rdx := .ofBitVec (G + BitVec.ofNat 64 (8 * (m * v))), rcx := s.regs.r14,
           rax := .ofBitVec 0#64 }

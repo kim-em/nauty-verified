@@ -317,6 +317,7 @@ theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m : mem} {ins : List (List byte)} {bN : block} {oN : ptrofs}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -386,6 +387,7 @@ theorem run_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
       have h1 := Nat.mul_le_mul_left L.M (show v + 1 ≤ n by omega)
       rw [Nat.mul_add, Nat.mul_one] at h1
       rw [Nat.mul_comm v L.M, wordAt_words (by omega)])
+    hsym
     (Graph.setRep_congr hwsR fun k hk => (wordAt_words (n := L.M) (f := fun i => bv64 (w2 i)) hk).symm)
     (fun k hk hk' => by
       show wordAt _ _ = _
@@ -645,6 +647,7 @@ theorem post_cellsAt (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : 
     {m m' : mem} {v : val} {sg : Senv.t} {bN : block} {oN : ptrofs}
     (hfit : intOfZ (Ptrofs.unsigned oN) + 112 < 2 ^ 64) (hA : L.Apart bN)
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -680,7 +683,7 @@ theorem post_cellsAt (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : 
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields])) hP
   obtain ⟨s', hcorr, hlist, hpos, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv)
-    (bN := bN) (oN := oN) hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hins hL hPo
+    (bN := bN) (oN := oN) hR hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hins hL hPo
   obtain ⟨m'', hsem, hsame⟩ := hcert
   cases hsem with
   | exec _ _ _ ptrs locs ins' res outs _ _ fetched located disjoint read ran written =>
@@ -760,6 +763,7 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m m' : mem} {v : val} {sg : Senv.t}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -783,7 +787,7 @@ theorem post_cells (hR : RunHex) (hBd : BoundsHex) {n : Nat} {L : Loc} {ctx : Ct
       -- frame (work arrays): only plain bytes, only in `refine_cells`'s written regions
       Hybrid.Footprint.AgreesB m (cellsLocs L n) m' := by
   obtain ⟨h1, h2, h3, h4, h5, lh, lm, hu, hk, hag, -, -, -⟩ := post_cellsAt (oN := Ptrofs.zero) hR hBd (by decide)
-    hok.apartN hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC.structOk hf.toB hcert hL hP hPo hcap
+    hok.apartN hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hc hW hB hS hC.structOk hf.toB hcert hL hP hPo hcap
   rw [unsigned_zero_int, Int.zero_add] at lh lm
   exact ⟨h1, h2, h3, h4 hC, h5, lh, lm, hu, hk, hag⟩
 
@@ -793,6 +797,7 @@ theorem pre_cellsAt (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : Refine
     {m : mem} {bN : block} {oN : ptrofs}
     (hfit : intOfZ (Ptrofs.unsigned oN) + 112 < 2 ^ 64) (hA : L.Apart bN)
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -813,7 +818,7 @@ theorem pre_cellsAt (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : Refine
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields])) hP
   obtain ⟨s', _, _, _, hrun⟩ := run_cells (lo := lo) (w := w) (cv := cv) (bv := bv) (wv := wv)
-    (bN := bN) (oN := oN) hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hins hL hPo
+    (bN := bN) (oN := oN) hR hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hins hL hPo
   exact ⟨bN, oN, _, _, ins, _, _, rfl, hfit, loadFields_cells hfit hf,
     locate_cells _ _ _ _ _ _ (by omega) (by omega), cells_distinct hok hA, hread, hrun,
     regionsOk_cells hok hm hc hW hB hS hfit hC hP⟩
@@ -823,6 +828,7 @@ theorem pre_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -838,7 +844,7 @@ theorem pre_cells (hR : RunHex) {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt
     (hPo : PospOk (fun i => .Vint (pv i)) st.ptn L.level n) :
     RefineCells.Pre [.Vptr N Ptrofs.zero] m := by
   obtain ⟨b, o, ptrs, locs, ins, res, outs, he, -, h⟩ := pre_cellsAt (oN := Ptrofs.zero) hR (by decide)
-    hok.apartN hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC.structOk hf.toB hL hP hPo
+    hok.apartN hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hc hW hB hS hC.structOk hf.toB hL hP hPo
   simp only [List.cons.injEq, val.Vptr.injEq, and_true] at he
   obtain ⟨rfl, rfl⟩ := he
   exact ⟨_, ptrs, locs, ins, res, outs, rfl, h⟩
@@ -927,6 +933,7 @@ theorem wp_cellsCall
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -948,7 +955,7 @@ theorem wp_cellsCall
       -- frame (work arrays)
       Hybrid.Footprint.AgreesB m (cellsLocs L n) m' → Q.normal E0 empty_env le' m') :
     Wp xi ge dense.fn.refine cellsCall Q empty_env le m := by
-  have hpre := pre_cells hR hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hL hP hPo
+  have hpre := pre_cells hR hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hL hP hPo
   obtain ⟨ins, hread, -⟩ := readAll_cells (st := st) hok hm hc hW hB hS
     (hf (92, .Mint32, .Vint (ir st.hint)) (by simp [cellsFields]))
     (hf (96, .Mint32, .Vint (ir st.maxpos)) (by simp [cellsFields])) hP
@@ -965,7 +972,7 @@ theorem wp_cellsCall
   · simp [Genv.find_funct, funct_refineCells]
   rintro t v m' ⟨rfl, hcert⟩
   obtain ⟨rfl, ⟨aw', hm'⟩, hi', hpl', hcl', lh, lm, hu, hk, hag⟩ :=
-    post_cells hR hBd hok hm hi hnc h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL hP hPo hcap
+    post_cells hR hBd hok hm hi hnc hsym h12 h2n hwsR hwin hw0 hz hc hW hB hS hC hf hcert hL hP hPo hcap
   simp only [set_opttemp, seqPost, Post.after, E0_append]
   wp_step
   simp only [temps_gss]
@@ -1008,6 +1015,7 @@ theorem wp_activeCall
     {aw w2 : Nat → Lib.Integers.int64} {cv bv wv : Nat → Lib.Integers.int} {lo w split1 split2 : Nat}
     {m : mem}
     (hok : Ok n L) (hm : Mem m L ctx st aw) (hi : StInv n L st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (h12 : split1 < split2) (h2n : split2 < n)
     (hwsR : SetRep (fun k => bv64 (w2 k)) L.M (worksetOf n st.lab split1 split2))
     (hwin : lo + w ≤ L.M) (hw0 : 0 < w)
@@ -1043,7 +1051,7 @@ theorem wp_activeCall
       (hm.ptn.unch hu5 (pw_ne D 2 5 (by decide) (by simp [Loc.blocks])))
       (hm.nc.unch hu5 (pw_ne D 3 5 (by decide) (by simp [Loc.blocks]))) ha5 hm.actRep
       ⟨cv0, hcv0.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))⟩
-  refine wp_cellsCall hsat hR hBd hok hm5 hi hnc h12 h2n hwsR hwin hw0 hz
+  refine wp_cellsCall hsat hR hBd hok hm5 hi hnc hsym h12 h2n hwsR hwin hw0 hz
     (hc.unch hu5 (pw_ne D 4 5 (by decide) (by simp [Loc.blocks]))) (hW.unch hu5 aW) (hB.unch hu5 aB)
     (hS.unch hu5 aS) (hC.unch hu5 aN) (fun x hx => by rw [hu5.load _ _ _ aN]; exact hf x hx) hpa5 hL
     (hP.unch hu5 aB) hPo hcap (ht.away [dense.id.i] (by decide) fun z hz => ho5 z (by simpa using hz)) ?_
@@ -1061,7 +1069,7 @@ given `refine_cells`'s specification and the model's two facts. -/
 theorem wp_nontrivial_of
     (hsat : Satisfies xi ge (.Internal dense.fn.refine_cells) (NautyVerified.Proofs.RefineCells.funSpecB ge))
     (hR : RunHex) (hBd : BoundsHex) : NontrivialPass xi := by
-  intro n Q le m L ctx st aw split1 split2 hok hcS hm hpl ht hi hnc hs1 hs2 h12 hse h2n hx hwk hQ
+  intro n Q le m L ctx st aw split1 split2 hok hcS hm hpl ht hi hnc hsym hs1 hs2 h12 hse h2n hx hwk hQ
   have d := hok.wd
   have D := hok.distinct
   have hn := hok.nlt
@@ -1158,7 +1166,7 @@ theorem wp_nontrivial_of
   refine wp_cellsArgs ht3 (by rw [temps_gso _ _ (by decide)]; exact hlo)
     (by rw [temps_gso _ _ (by decide)]; exact hwn) hwsp2 hBp hWp hC2 ?_
   intro m4 hf4 hc4 hu4 hk4
-  refine wp_activeCall hsat hR hBd hok (hm2.unchN hok hu4) hi hnc h12 h2n hr2 hwin hw0 hz
+  refine wp_activeCall hsat hR hBd hok (hm2.unchN hok hu4) hi hnc hsym h12 h2n hr2 hwin hw0 hz
     (hcv.unch hu4 (pw_ne D 4 19 (by decide) (by simp [Loc.blocks])))
     (hwv.unch hu4 (pw_ne D 7 19 (by decide) (by simp [Loc.blocks])))
     (hbv.unch hu4 (pw_ne D 9 19 (by decide) (by simp [Loc.blocks])))

@@ -34,8 +34,6 @@ refine_trivial:
     movslq 64(%rdi), %rax               /* n */
     leaq 8(%r11,%rax,4), %r11           /* posp = bucket + (n+2) */
     movq 32(%rdi), %rbx                 /* count */
-    movl 56(%rdi), %edx                 /* level */
-    movabsq $-9223372036854775808, %r13 /* bit 0 */
     movslq 68(%rdi), %rax               /* split1 */
     movslq (%r10,%rax,4), %r12          /* lab[split1] */
     movslq 60(%rdi), %rax               /* m */
@@ -49,45 +47,137 @@ refine_trivial:
     jge .Ldone
     movslq (%r11,%r8,4), %r14           /* cell2 = posp[cell1] */
     cmpq %r8, %r14
-    jne .Lcell
-    movslq (%rbx,%r8,4), %rax           /* a singleton cell: next = count[cell1] */
-    testl %r8d, %r8d
-    je .Lhead
-    movl %eax, (%rbx,%rsi,4)            /* count[prev] = next */
-.Lhead:
-    movq %rax, %r8                      /* cell1 = next */
-    jmp .Louter
+    je .Lsingle
 .Lcell:
-    /* cell1 = r8 < cell2 = r14 */
-    movq %r8, %rbp                      /* c1 = cell1 */
-    movq %r14, %r9                      /* c2 = cell2 */
-.Ltest:                                 /* c1 <= c2 */
-    movl (%r10,%rbp,4), %ecx            /* labc1 = lab[c1] */
-.Lhave:                                 /* ecx = lab[c1], c1 <= c2 */
+    movq %r14, %rax
+    subq %r8, %rax
+    cmpq $1, %rax
+    jne .Lgen                           /* cell2 - cell1 != 1 */
+    movl (%r10,%r8,4), %ecx             /* a pair: a0 = lab[cell1] */
+    movl (%r10,%r14,4), %edx            /* a1 = lab[cell2] */
     movl %ecx, %eax
-    shrl $6, %eax                       /* SETWD(labc1), as 0 <= labc1 */
-    movq %r13, %r15
-    shrq %cl, %r15
-    testq %r15, (%r12,%rax,8)
-    jne .Lin
-    movl (%r10,%r9,4), %eax
-    movl %eax, (%r10,%rbp,4)            /* lab[c1] = lab[c2] */
-    movl %ecx, (%r10,%r9,4)             /* lab[c2] = labc1 */
-    decq %r9                            /* --c2 */
-    movl %eax, %ecx                     /* labc1 = lab[c1], as just stored */
-    cmpq %r9, %rbp
-    jle .Lhave
-    jmp .Lparted
+    shrl $6, %eax
+    movq (%r12,%rax,8), %r15
+    shlxq %rcx, %r15, %r15     /* sign: a0 in the row */
+    movl %edx, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %rax
+    shlxq %rdx, %rax, %rax     /* sign: a1 in the row */
+    xorq %r15, %rax                     /* sign: exactly one in */
+    testq %r15, %r15
+    js .Lpkeep
+    movl %edx, (%r10,%r8,4)             /* a0 out: lab[cell1] = a1, lab[cell2] = a0 */
+    movl %ecx, (%r10,%r14,4)
+.Lpkeep:
+    testq %rax, %rax
+    jns .Lnosplit                       /* both in or both out */
+    movq %r14, %rbp                     /* c1 = cell2 */
+    movq %r8, %r9                       /* c2 = cell1 */
+    jmp .Lsplit
+.Lgen:
+    /* cell1 = r8 < cell2 = r14 */
+    leaq -1(%r8), %rbp                  /* c1 = cell1 - 1, incremented at .Lin */
+    movq %r14, %r9                      /* c2 = cell2 */
 .Lin:
     incq %rbp                           /* ++c1 */
     cmpq %r9, %rbp
-    jle .Ltest
+    jg .Lparted
+    movl (%r10,%rbp,4), %ecx            /* labc1 = lab[c1] */
+.Lhave:                                 /* ecx = lab[c1], c1 <= c2 */
+    movl %ecx, %eax
+    shrl $6, %eax                       /* SETWD(labc1) */
+    movq (%r12,%rax,8), %r15
+    shlxq %rcx, %r15, %r15     /* bit labc1 of the row to the sign */
+    testq %r15, %r15
+    js .Lin
+    movq %r9, %rax
+    subq %rbp, %rax                     /* r = c2 - c1 */
+    cmpq $3, %rax
+    jb .Ltail                           /* r < 3 */
+    movl (%r10,%r9,4), %edx             /* y1 = lab[c2] */
+    movl -4(%r10,%r9,4), %esi           /* y2 = lab[c2-1] */
+    movl -8(%r10,%r9,4), %r13d          /* y3 = lab[c2-2] */
+    movl %edx, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %r15
+    shlxq %rdx, %r15, %r15
+    movl %esi, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %rax
+    shlxq %rsi, %rax, %rax
+    orq %rax, %r15
+    movl %r13d, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %rax
+    shlxq %r13, %rax, %rax
+    orq %rax, %r15
+    js .Lone1                           /* y1, y2 or y3 in the row: one step, y1 in edx */
+    movl %ecx, (%r10,%r9,4)             /* four steps: lab[c2] = labc1 */
+    movl %edx, -4(%r10,%r9,4)           /* lab[c2-1] = y1 */
+    movl %esi, -8(%r10,%r9,4)           /* lab[c2-2] = y2 */
+    leaq 3(%rbp), %rax
+    cmpq %rax, %r9
+    je .Lt3                             /* r = 3 */
+    movl -12(%r10,%r9,4), %ecx          /* y4 = lab[c2-3] */
+    movl %r13d, -12(%r10,%r9,4)         /* lab[c2-3] = y3 */
+    movl %ecx, (%r10,%rbp,4)            /* lab[c1] = y4 */
+    subq $4, %r9                        /* c2 -= 4 */
+    jmp .Lhave
+.Lt3:                                   /* c2 - 3 = c1: lab[c1] = y3 and the cell is parted */
+    movl %r13d, (%r10,%rbp,4)
+    subq $4, %r9
+    jmp .Lparted
+.Ltail:                                 /* r = c2 - c1 < 3 */
+    testq %rax, %rax
+    je .Lt0
+    movl (%r10,%r9,4), %edx             /* y1 = lab[c2] */
+    cmpq $1, %rax
+    je .Lt1
+    movl -4(%r10,%r9,4), %esi           /* r = 2: y2 = lab[c2-1] */
+    movl %edx, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %r15
+    shlxq %rdx, %r15, %r15
+    movl %esi, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %rax
+    shlxq %rsi, %rax, %rax
+    orq %rax, %r15
+    js .Lone1
+    movl %ecx, (%r10,%r9,4)             /* three steps: lab[c2] = labc1 */
+    movl %edx, -4(%r10,%r9,4)           /* lab[c2-1] = y1 */
+    movl %esi, (%r10,%rbp,4)            /* lab[c1] = y2 */
+    subq $3, %r9
+    jmp .Lparted
+.Lt1:                                   /* r = 1 */
+    movl %edx, %eax
+    shrl $6, %eax
+    movq (%r12,%rax,8), %r15
+    shlxq %rdx, %r15, %r15
+    testq %r15, %r15
+    js .Lone1
+    movl %ecx, (%r10,%r9,4)             /* two steps: lab[c2] = labc1 */
+    movl %edx, (%r10,%rbp,4)            /* lab[c1] = y1 */
+    subq $2, %r9
+    jmp .Lparted
+.Lt0:                                   /* c1 = c2: one step, lab unchanged */
+    decq %r9
+    jmp .Lparted
+.Lone1:                                 /* edx = lab[c2] */
+    movl %edx, (%r10,%rbp,4)            /* lab[c1] = lab[c2] */
+    movl %ecx, (%r10,%r9,4)             /* lab[c2] = labc1 */
+    decq %r9                            /* --c2 */
+    movl %edx, %ecx                     /* labc1 = lab[c1], as just stored */
+    cmpq %r9, %rbp
+    jle .Lhave
 .Lparted:
     cmpq %r8, %r9
     jl .Lnosplit                        /* c2 < cell1 */
     cmpq %r14, %rbp
     jg .Lnosplit                        /* c1 > cell2 */
+.Lsplit:
     movq 16(%rdi), %rax
+    movl 56(%rdi), %edx                 /* level */
     movl %edx, (%rax,%r9,4)             /* ptn[c2] = level */
     movl %r9d, (%r11,%r8,4)             /* posp[cell1] = c2 */
     movl %r14d, (%r11,%rbp,4)           /* posp[c1] = cell2 */
@@ -140,6 +230,14 @@ refine_trivial:
 .Lnosplit:
     movq %r8, %rsi                      /* prev = cell1 */
     movslq (%rbx,%r8,4), %r8            /* cell1 = next = count[cell1] */
+    jmp .Louter
+.Lsingle:
+    movslq (%rbx,%r8,4), %rax           /* a singleton cell: next = count[cell1] */
+    testl %r8d, %r8d
+    je .Lhead
+    movl %eax, (%rbx,%rsi,4)            /* count[prev] = next */
+.Lhead:
+    movq %rax, %r8                      /* cell1 = next */
     jmp .Louter
 .Ldone:
     vmovq %xmm12, %rax                  /* return longcode */

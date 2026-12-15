@@ -62,7 +62,7 @@ def refineSpec {n : Nat} (L : Loc) (ctx : Ctx n) (lab ptn : Array Nat) (active :
     (∃ kv, ArrayAt m .Mint32 L.bk L.kb kv 1) ∧
     (∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk], Mem.valid_block m z) ∧
     StOk n L.level (initSt lab ptn active numcells) ∧ (∀ i < n, ptn[i]! < 2147483648) ∧
-    numcells ≤ n ∧ CellsOk m ∧
+    numcells ≤ n ∧ GSymm ctx ∧ CellsOk m ∧
     -- the work arrays hold plain `int`s / `long`s up to their capacities, `count` `int`s
     (Alloc.IntsOk m L.capW L.bW ∧ Alloc.LongsOk m L.capS L.bS ∧ Alloc.IntsOk m L.capB L.bB ∧
       ∃ v : Nat → Lib.Integers.int, ArrayAt m .Mint32 L.bc L.cb (fun i => .Vint (v i)) n)

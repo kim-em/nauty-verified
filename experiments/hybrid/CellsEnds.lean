@@ -1,14 +1,15 @@
 import CellsLoopA
 
 /-!
-# The ends fast path of the member loop
+# The member-loop mode and the ends fast path
 
-At entry (`.Lscan`, instructions 243-261) the routine decides the ends flag once: it
-is 1 if the window has at least two words and its interior words are zero
-(`Ends`), else 0, and it is kept in `xmm15`. With the flag set, each count is the
-sum over the two end words of the window (`.Lfast`, instructions 267-286). That is
-the model's `rowCount` by `rowCount_ends`. `.Lpick` (256-260) selects the member
-loop per cell; `members_any` runs either one to the end of the member loop.
+At entry (`.Lscan`, instructions 242-294) the routine picks the member-loop mode once and
+keeps it in `xmm15` (`modeOf`): 3 if the window is one word, else 2 if the window holds two
+vertices only (`Pair`, the loop of `CellsPair`), else 1 if its interior words are zero
+(`Ends`), else 0 (the general member loop). It also sets `r11` and `r13` for the mode
+(`Ctx.r11v`, `Ctx.r13v`). In mode 1 each count is the sum over the two end words of the
+window (`.Lfast`, instructions 304-323). That is the model's `rowCount` by
+`rowCount_ends`. `.Lpick` (295-303) selects the member loop per cell.
 -/
 
 namespace NautyVerified.Hybrid.CellsAsm
@@ -25,9 +26,6 @@ set_option maxHeartbeats 1000000
 def Ends (P : Par) : Prop := 2 ≤ P.wn ∧ ∀ k < P.wn, 0 < k → k + 1 < P.wn → P.ws (P.wlo + k) = 0
 
 instance (P : Par) : Decidable (Ends P) := by unfold Ends; infer_instance
-
-/-- The value the routine keeps in `xmm15`. -/
-def endsFlag (P : Par) : Nat := if Ends P then 1 else 0
 
 theorem rowPart_ends (P : Par) (v : Nat) (h : Ends P) :
     ∀ k, 1 ≤ k → k < P.wn →
@@ -53,7 +51,217 @@ theorem rowCount_ends (P : Par) (v : Nat) (h : Ends P) :
   rw [show P.wn = (P.wn - 1) + 1 by omega, rowPart_succ, rowPart_ends P v h _ (by omega) (by omega)]
   simp only [Nat.add_sub_cancel]
 
-theorem endsFlag_lt (P : Par) : endsFlag P < 2 := by unfold endsFlag; split <;> omega
+/-- The population count as a sum of the low `n` bits. -/
+theorem cpopRec_eq (x : BitVec 64) : ∀ n, x.cpopNatRec n 0 = ((List.range n).map fun i => (x.getLsbD i).toNat).sum := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [BitVec.cpopNatRec_succ, BitVec.cpopNatRec_eq, ih, List.range_succ, List.map_append, List.sum_append]
+    simp
+
+theorem cpopRec_one (x : BitVec 64) : ∀ n p, p < n → x.getLsbD p = true → 1 ≤ x.cpopNatRec n 0 := by
+  intro n
+  induction n with
+  | zero => intro p hp; omega
+  | succ n ih =>
+    intro p hp h1
+    rw [BitVec.cpopNatRec_succ, BitVec.cpopNatRec_eq]
+    by_cases hpn : p = n
+    · subst hpn; rw [h1]; simp
+    · have := ih p (by omega) h1; omega
+
+
+theorem cpopRec_two (x : BitVec 64) : ∀ n p q, p < n → q < n → p ≠ q → x.getLsbD p = true →
+    x.getLsbD q = true → 2 ≤ x.cpopNatRec n 0 := by
+  intro n
+  induction n with
+  | zero => intro p q hp; omega
+  | succ n ih =>
+    intro p q hp hq hpq h1 h2
+    rw [BitVec.cpopNatRec_succ, BitVec.cpopNatRec_eq]
+    by_cases hpn : p = n
+    · subst hpn
+      rw [h1]
+      have : 1 ≤ x.cpopNatRec p 0 := by
+        have := cpopRec_one x p q (by omega) h2
+        exact this
+      simp; omega
+    · by_cases hqn : q = n
+      · subst hqn
+        rw [h2]
+        have := cpopRec_one x q p (by omega) h1
+        simp; omega
+      · have := ih p q (by omega) (by omega) hpq h1 h2
+        omega
+
+theorem cpopRec_single (z : BitVec 64) (p : Nat) (h : ∀ i, i ≠ p → z.getLsbD i = false) :
+    ∀ n, z.cpopNatRec n 0 = if p < n then (z.getLsbD p).toNat else 0 := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [BitVec.cpopNatRec_succ, BitVec.cpopNatRec_eq, ih]
+    by_cases hpn : p = n
+    · subst hpn; simp
+    · rw [h n (Ne.symm hpn)]
+      by_cases hp : p < n
+      · simp [hp, show p < n + 1 by omega]
+      · simp [hp, show ¬ p < n + 1 by omega]
+
+/-- A word of one bit: every other bit is clear. -/
+theorem one_bit (x : BitVec 64) (hx : x.cpop.toNat = 1) (p : Nat) (hp : x.getLsbD p = true) :
+    ∀ i, i ≠ p → x.getLsbD i = false := by
+  intro i hi
+  have hp64 : p < 64 := by
+    by_cases hc : p < 64
+    · exact hc
+    · rw [BitVec.getLsbD_of_ge x p (by omega)] at hp; cases hp
+  cases hi' : x.getLsbD i
+  · rfl
+  exfalso
+  have hi64 : i < 64 := by
+    by_cases hc2 : i < 64
+    · exact hc2
+    · rw [BitVec.getLsbD_of_ge x i (by omega)] at hi'; cases hi'
+  have := cpopRec_two x 64 p i hp64 hi64 (Ne.symm hi) hp hi'
+  rw [BitVec.toNat_cpop] at hx
+  omega
+
+/-- `x &&& y` for a one-bit `x` (bit `p`) has one bit at most: its population count is bit `p` of `y`. -/
+theorem cpop_and_one (x y : BitVec 64) (hx : x.cpop.toNat = 1) (p : Nat) (hp64 : p < 64)
+    (hp : x.getLsbD p = true) : (x &&& y).cpop.toNat = (y.getLsbD p).toNat := by
+  have hz : ∀ i, i ≠ p → (x &&& y).getLsbD i = false := by
+    intro i hi; rw [BitVec.getLsbD_and, one_bit x hx p hp i hi]; rfl
+  rw [BitVec.toNat_cpop, cpopRec_single _ p hz 64, if_pos hp64, BitVec.getLsbD_and, hp, Bool.true_and]
+
+theorem bit_lsb : ∀ c : Fin 64, bit c.val = 1#64 <<< (63 - c.val) := by decide
+
+/-- `ISELEMENT`'s mask test is bit `63 - c % 64` of the word. -/
+theorem and_bit_lsb (y : BitVec 64) (c : Nat) : (y &&& bit c != 0) = y.getLsbD (63 - c % 64) := by
+  have hc : c % 64 < 64 := Nat.mod_lt _ (by decide)
+  have hb : bit c = bit (c % 64) := by simp [bit]
+  rw [hb, bit_lsb ⟨c % 64, hc⟩]
+  generalize 63 - c % 64 = k
+  by_cases hk : k < 64
+  · cases hy : y.getLsbD k
+    · have : y &&& 1#64 <<< k = 0 := by
+        apply BitVec.eq_of_getLsbD_eq; intro i hi
+        rw [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft]
+        by_cases hik : i = k
+        · subst hik; simp [hy]
+        · simp [BitVec.getLsbD_one]; intro _ _; omega
+      rw [this]; rfl
+    · have : y &&& 1#64 <<< k ≠ 0 := by
+        intro e
+        have := congrArg (fun z => z.getLsbD k) e
+        rw [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, hy] at this
+        simp [hk] at this
+      simpa using this
+  · have : (1#64 <<< k) = 0 := by
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_one]; intro _ _; omega
+    rw [this, BitVec.getLsbD_of_ge y k (by omega)]; simp
+
+/-- `ISELEMENT(a, c)` is the sign bit of `a[SETWD(c)] << SETBT(c)` (as `IaBits.isElt_msb`). -/
+theorem isElt_msb' (a : Nat → BitVec 64) (c : Nat) : isElt a c = (a (c / 64) <<< (c % 64)).msb := by
+  have hk : c % 64 < 64 := Nat.mod_lt _ (by decide)
+  unfold isElt
+  rw [and_bit_lsb, BitVec.msb_eq_getMsbD_zero, BitVec.getMsbD_shiftLeft, Nat.zero_add,
+    BitVec.getMsbD_eq_getLsbD]
+  simp [hk]
+
+/-- `shrq $63`: the sign bit. -/
+theorem shr63 (x : BitVec 64) : x.ushiftRight 63 = BitVec.ofNat 64 x.msb.toNat := by
+  apply BitVec.eq_of_toNat_eq
+  show (x >>> 63).toNat = _
+  rw [BitVec.toNat_ushiftRight, BitVec.msb_eq_decide]
+  have := x.isLt
+  by_cases h : 2 ^ 63 ≤ x.toNat
+  · simp [h, Nat.shiftRight_eq_div_pow]; omega
+  · simp [h, Nat.shiftRight_eq_div_pow]; omega
+
+
+/-! ## The mode -/
+
+/-- The first and the last word of the window. -/
+def loW (P : Par) : BitVec 64 := P.ws P.wlo
+def hiW (P : Par) : BitVec 64 := P.ws (P.wlo + (P.wn - 1))
+
+/-- The two members of a two-element window with zero interior: the first bit of `loW` and the
+    last bit of `hiW`. -/
+def pv1 (P : Par) : Nat := 64 * P.wlo + (loW P).clz.toNat
+def pv2 (P : Par) : Nat := 64 * (P.wlo + (P.wn - 1)) + (63 - (hiW P).ctz.toNat)
+
+/-- The pair mode: the window's ends each hold one bit and the interior is zero; the second
+    member is a vertex. -/
+def Pair (P : Par) : Prop := Ends P ∧ (loW P).cpop.toNat = 1 ∧ (hiW P).cpop.toNat = 1 ∧ pv2 P < P.n
+
+instance (P : Par) : Decidable (Pair P) := by unfold Pair; infer_instance
+
+/-- The member-loop mode the routine keeps in `xmm15`: 0 general, 1 the two end words, 2 the pair,
+    3 one word. -/
+def modeOf (P : Par) : Nat := if P.wn < 2 then 3 else if Ends P then (if Pair P then 2 else 1) else 0
+
+/-- The graph is symmetric below `n` (`RefineCells.Dom.symm`). -/
+def Sym (P : Par) : Prop := ∀ u < P.n, ∀ v < P.n,
+  isElt (fun k => P.g (u * P.m + k)) v = isElt (fun k => P.g (v * P.m + k)) u
+
+theorem modeOf_lt (P : Par) : modeOf P < 4 := by
+  unfold modeOf; split
+  · omega
+  · split
+    · split <;> omega
+    · omega
+
+theorem ne_zero_of_cpop (x : BitVec 64) (h : x.cpop.toNat = 1) : x ≠ 0 := by
+  rintro rfl; simp [BitVec.cpop_zero] at h
+
+theorem rowCount_one (P : Par) (v : Nat) (h : P.wn = 1) :
+    rowCount P v = (P.g (v * P.m + P.wlo) &&& P.ws P.wlo).cpop.toNat := by
+  simp [rowCount, h, BitVec.and_comm]
+
+theorem clz_lt (x : BitVec 64) (hx : x ≠ 0) : x.clz.toNat < 64 := by
+  simpa [BitVec.lt_def] using BitVec.clz_lt_iff_ne_zero.mpr hx
+
+theorem ctz_lt (x : BitVec 64) (hx : x ≠ 0) : x.ctz.toNat < 64 := by
+  simpa [BitVec.lt_def] using BitVec.ctz_lt_iff_ne_zero.mpr hx
+
+theorem pv1_lt_pv2 (P : Par) (hp : Pair P) : pv1 P < pv2 P := by
+  have := clz_lt _ (ne_zero_of_cpop _ hp.2.1)
+  have := hp.1.1
+  unfold pv1 pv2; omega
+
+/-- In the pair mode a row's count is its bits at the two members. -/
+theorem rowCount_pair (P : Par) (hp : Pair P) (u : Nat) :
+    rowCount P u = (isElt (fun k => P.g (u * P.m + k)) (pv1 P)).toNat +
+      (isElt (fun k => P.g (u * P.m + k)) (pv2 P)).toNat := by
+  obtain ⟨hE, h1, h2, -⟩ := hp
+  have hl := ne_zero_of_cpop _ h1
+  have hh := ne_zero_of_cpop _ h2
+  have hcl := clz_lt _ hl
+  have hct := ctz_lt _ hh
+  rw [rowCount_ends P u hE]
+  unfold isElt
+  rw [and_bit_lsb, and_bit_lsb]
+  have e1 : pv1 P / 64 = P.wlo := by unfold pv1; omega
+  have e2 : pv1 P % 64 = (loW P).clz.toNat := by unfold pv1; omega
+  have e3 : pv2 P / 64 = P.wlo + (P.wn - 1) := by unfold pv2; omega
+  have e4 : pv2 P % 64 = 63 - (hiW P).ctz.toNat := by unfold pv2; omega
+  rw [e1, e2, e3, e4, show 63 - (63 - (hiW P).ctz.toNat) = (hiW P).ctz.toNat by omega]
+  have b1 := BitVec.getLsbD_true_clz_of_ne_zero (w := 64) (by decide) hl
+  have b2 := BitVec.getLsbD_true_ctz_of_ne_zero hh
+  rw [show 64 - 1 - (loW P).clz.toNat = 63 - (loW P).clz.toNat by omega] at b1
+  rw [show P.ws P.wlo = loW P from rfl, show P.ws (P.wlo + (P.wn - 1)) = hiW P from rfl,
+    cpop_and_one _ _ h1 _ (by omega) b1, cpop_and_one _ _ h2 _ hct b2, Nat.add_assoc]
+
+/-- With the graph symmetric, the pair mode reads bit `u` of the members' rows. -/
+theorem rowCount_pair_sym (P : Par) (hp : Pair P) (hs : Sym P) (u : Nat) (hu : u < P.n) :
+    rowCount P u = (P.g (pv1 P * P.m + u / 64) <<< (u % 64)).msb.toNat +
+      (P.g (pv2 P * P.m + u / 64) <<< (u % 64)).msb.toNat := by
+  have h12 := pv1_lt_pv2 P hp
+  have h2 := hp.2.2.2
+  rw [rowCount_pair P hp u, hs u hu _ (by omega), hs u hu _ h2, isElt_msb', isElt_msb']
 
 variable [Kraken.WellFormedLayout cells]
 
@@ -86,10 +294,10 @@ theorem toInt_sub_ofNat (k wn : Nat) (hk : k < 2 ^ 62) (hwn : wn < 2 ^ 62) :
   rw [BitVec.toInt_sub, toInt_ofNat64 k (by omega), toInt_ofNat64 wn (by omega), bmod64]; split <;> omega
 
 set_option maxRecDepth 20000 in
-/-- Instructions 244-247: `prev = 0`, `flag = 0`; is `wn < 2`? -/
+/-- Instructions 242-245: `prev = 0`, `flag = 0`; is `wn < 2`? -/
 theorem blk_scan (s : MachineData) (wn : Nat) (hwn : wn < 2 ^ 31)
     (hr14 : s.regs.r14.toBitVec = -BitVec.ofNat 64 wn) :
-    At 243 s (Post (if wn < 2 then 259 else 248) { s.regs with rax := .ofBitVec 0#64 }
+    At 241 s (Post (if wn < 2 then 266 else 246) { s.regs with rax := .ofBitVec 0#64 }
       { s.zmms with zmm13 := vx s.regs.r8.toBitVec } s.dmem s.df) := by
   unfold At
   sym =>
@@ -105,9 +313,9 @@ theorem blk_scan (s : MachineData) (wn : Nat) (hwn : wn < 2 ^ 31)
         simp only [h, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instruction 248: `k = 1 - wn`, the offset of word `wlo + 1` from the end of the window. -/
+/-- Instruction 247: `k = 1 - wn`, the offset of word `wlo + 1` from the end of the window. -/
 theorem blk_k (s : MachineData) :
-    At 248 s (Post 249 { s.regs with rcx := .ofBitVec (s.regs.r14.toBitVec + 1#64) } s.zmms s.dmem s.df) := by
+    At 246 s (Post 247 { s.regs with rcx := .ofBitVec (s.regs.r14.toBitVec + 1#64) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -115,10 +323,10 @@ theorem blk_k (s : MachineData) :
       knorm [i64_1]
       kfin
 
-/-- Instructions 250-251: is word `k` the last one? -/
+/-- Instructions 248-249: is word `k` the last one? -/
 theorem blk_icmp (s : MachineData) (k wn : Nat) (hk : k < wn) (hwn : wn < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 k - BitVec.ofNat 64 wn) :
-    At 249 s (Post (if wn ≤ k + 1 then 257 else 252) s.regs s.zmms s.dmem s.df) := by
+    At 247 s (Post (if wn ≤ k + 1 then 255 else 250) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -133,10 +341,10 @@ theorem blk_icmp (s : MachineData) (k wn : Nat) (hk : k < wn) (hwn : wn < 2 ^ 31
         simp only [h, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instructions 252-254: load word `k`; leave if it is not zero. -/
+/-- Instructions 251-253: load word `k`; leave if it is not zero. -/
 theorem blk_iload (s : MachineData) (W x w : BitVec 64) (hr13 : s.regs.r13.toBitVec = W)
     (hrcx : s.regs.rcx.toBitVec = x) (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (w.toNat : Int)) :
-    At 252 s (Post (if w = 0#64 then 255 else 259) { s.regs with rdx := .ofBitVec w } s.zmms s.dmem s.df) := by
+    At 250 s (Post (if w = 0#64 then 253 else 291) { s.regs with rdx := .ofBitVec w } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -151,9 +359,9 @@ theorem blk_iload (s : MachineData) (W x w : BitVec 64) (hr13 : s.regs.r13.toBit
           ↓reduceIte, Kraken.Effects.All, Bool.not_false]
         kfin
 
-/-- Instructions 255-256: next word. -/
+/-- Instructions 254-255: next word. -/
 theorem blk_inc (s : MachineData) :
-    At 255 s (Post 249 { s.regs with rcx := .ofBitVec (s.regs.rcx.toBitVec + 1#64) } s.zmms s.dmem s.df) := by
+    At 253 s (Post 247 { s.regs with rcx := .ofBitVec (s.regs.rcx.toBitVec + 1#64) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -161,49 +369,13 @@ theorem blk_inc (s : MachineData) :
       knorm []
       kfin
 
-/-- Instruction 258: `flag = 1`. -/
-theorem blk_set (s : MachineData) :
-    At 257 s (Post 259 { s.regs with rax := .ofBitVec 1#64 } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    tactic =>
-      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- Instructions 260-261: keep the flag in `xmm15`; to the cell loop. -/
-theorem blk_flag (s : MachineData) :
-    At 259 s (Post 24 s.regs { s.zmms with zmm15 := vx s.regs.rax.toBitVec } s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 2
-    tactic =>
-      knorm []
-      kfin
-
-set_option maxRecDepth 20000 in
-/-- Instructions 263-266: park `cell1`; select the member loop by the flag. -/
-theorem blk_pick (s : MachineData) (f : Nat) (hf : f < 2) (hz15 : s.zmms.zmm15 = vx (BitVec.ofNat 64 f)) :
-    At 262 s (Post (if f = 0 then 46 else 267) { s.regs with rax := .ofBitVec (BitVec.ofNat 64 f) }
-      { s.zmms with zmm7 := vx s.regs.r8.toBitVec } s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 4
-    tactic =>
-      knorm [hz15, vx_low, BitVec.and_self]
-      obtain rfl | rfl : f = 0 ∨ f = 1 := by omega
-      · simp only [show (BitVec.ofNat 64 0 == 0#64) = true by decide, ↓reduceIte, Kraken.Effects.All]
-        kfin
-      · simp only [show (BitVec.ofNat 64 1 == 0#64) = false by decide, Bool.false_eq_true, ↓reduceIte,
-          Kraken.Effects.All, show (1 = 0) = False by decide]
-        kfin
-
-/-- Instructions 268-270: the row of member `i`. -/
+/-- Instructions 305-307: the row of member `i`. -/
 theorem blk_frow (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 2 ^ 31) (hm : m < 2 ^ 32)
     (hmv : 8 * (m * v) < 2 ^ 64)
     (hr10 : s.regs.r10.toBitVec = lab) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int)) :
-    At 267 s (Post 271
+    At 303 s (Post 307
       { s.regs with rdx := .ofBitVec (G + BitVec.ofNat 64 (8 * (m * v))) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -230,14 +402,14 @@ theorem add32_cpop2 (x y : BitVec 64) :
   simp [BitVec.toNat_add, BitVec.toNat_setWidth]
   omega
 
-/-- Instructions 271-277: the count of the row over the two end words. -/
+/-- Instructions 308-314: the count of the row over the two end words. -/
 theorem blk_fends (s : MachineData) (W R N a b c e : BitVec 64)
     (hr13 : s.regs.r13.toBitVec = W) (hr14 : s.regs.r14.toBitVec = N) (hrdx : s.regs.rdx.toBitVec = R)
     (hla : Mem.loadInt s.dmem (W + N * 8#64) 8 = some (a.toNat : Int))
     (hlb : Mem.loadInt s.dmem (R + N * 8#64) 8 = some (b.toNat : Int))
     (hlc : Mem.loadInt s.dmem (W - 8#64) 8 = some (c.toNat : Int))
     (hle : Mem.loadInt s.dmem (R - 8#64) 8 = some (e.toNat : Int)) :
-    At 271 s (Post 278
+    At 307 s (Post 314
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 ((a &&& b).cpop.toNat + (c &&& e).cpop.toNat)),
           rdi := .ofBitVec (c &&& e).cpop }
@@ -284,14 +456,14 @@ private theorem max_sel (hi cn : Nat) (hhi : hi < 2 ^ 32) (hcn : cn < 2 ^ 32) :
   · simp only [h, decide_false, ↓reduceIte, Bool.false_eq_true, setWidth_ofNat' hi hhi,
       Nat.max_eq_left (Nat.le_of_not_lt h)]
 
-/-- Instructions 278-285: store `count[i]`, update `bmin`/`bmax`, next member (as `blk_cnt`). -/
+/-- Instructions 315-322: store `count[i]`, update `bmin`/`bmax`, next member (as `blk_cnt`). -/
 theorem blk_fcnt (s : MachineData) (C : BitVec 64) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
     (hlo : lo < 2 ^ 31) (hhi : hi < 2 ^ 31) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 278 s (Post (if i + 1 ≤ j then 267 else 286)
+    At 314 s (Post (if i + 1 ≤ j then 303 else 322)
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
@@ -314,29 +486,325 @@ theorem blk_fcnt (s : MachineData) (C : BitVec 64) (cn i lo hi j : Nat) (hcn : c
       · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Instruction 286: back to the end of the member loop (`.Lcounted`, instruction 79). -/
-theorem blk_fexit (s : MachineData) : At 286 s (Post 79 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 323: back to the end of the member loop (`.Lcounted`, instruction 78). -/
+theorem blk_fexit (s : MachineData) : At 322 s (Post 78 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic =>
       exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-! ## The scan for the flag -/
+
+
+omit [Kraken.WellFormedLayout cells] in
+theorem cpop_ofNat (x : BitVec 64) : x.cpop = BitVec.ofNat 64 x.cpop.toNat := by simp
+
+omit [Kraken.WellFormedLayout cells] in
+theorem cpop_le64 (x : BitVec 64) : x.cpop.toNat ≤ 64 := BitVec.toNat_cpop_le x
+
+omit [Kraken.WellFormedLayout cells] in
+theorem cpop_cmp1 (x : BitVec 64) : (BitVec.setWidth 32 x.cpop - 1#32 == 0#32) = decide (x.cpop.toNat = 1) := by
+  rw [cpop_ofNat, setWidth_ofNat _ (by have := cpop_le64 x; omega), show (1#32) = BitVec.ofNat 32 1 from rfl,
+    beq_ofNat32 _ _ (by have := cpop_le64 x; omega) (by decide)]
+  simp
+
+set_option maxRecDepth 20000 in
+/-- Instructions 256-260: `flag = 1`; `lo = workset[wlo]`; is `popcount(lo) = 1`? -/
+theorem blk_set (s : MachineData) (W N x : BitVec 64) (hr13 : s.regs.r13.toBitVec = W)
+    (hr14 : s.regs.r14.toBitVec = N) (hl : Mem.loadInt s.dmem (W + N * 8#64) 8 = some (x.toNat : Int)) :
+    At 255 s (Post (if x.cpop.toNat = 1 then 261 else 291)
+      { s.regs with rax := .ofBitVec 1#64, rcx := .ofBitVec x, rdx := .ofBitVec x.cpop } s.zmms s.dmem s.df) := by
+  unfold At
+  have hc := cpop_le64 x
+  sym =>
+    kstep 2
+    case hread => tactic => knorm [hr13, hr14]; exact kread hl
+    kstep 3
+    tactic =>
+      knorm [cpop_cmp1]
+      by_cases h : x.cpop.toNat = 1
+      · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+        kfin
+      · simp only [h, decide_false, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
+        kfin
+
+set_option maxRecDepth 20000 in
+/-- Instructions 262-266: `hi = workset[wlo + wn - 1]`; is `popcount(hi) = 1`? -/
+theorem blk_set2 (s : MachineData) (W y : BitVec 64) (hr13 : s.regs.r13.toBitVec = W)
+    (hl : Mem.loadInt s.dmem (W - 8#64) 8 = some (y.toNat : Int)) :
+    At 261 s (Post (if y.cpop.toNat = 1 then 270 else 291)
+      { s.regs with rsi := .ofBitVec y, rdx := .ofBitVec y.cpop } s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hr13, addr_m8]; exact kread hl
+    kstep 3
+    tactic =>
+      knorm [cpop_cmp1]
+      by_cases h : y.cpop.toNat = 1
+      · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+        sym =>
+          kstep 1
+          tactic => kfin
+      · simp only [h, decide_false, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
+        kfin
+
+/-- Instructions 268-270: one word: keep it in `r13`; mode 3. -/
+theorem blk_one (s : MachineData) (W y : BitVec 64) (hr13 : s.regs.r13.toBitVec = W)
+    (hl : Mem.loadInt s.dmem (W - 8#64) 8 = some (y.toNat : Int)) :
+    At 266 s (Post 291 { s.regs with r13 := .ofBitVec y, rax := .ofBitVec 3#64 } s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    case hread => tactic => knorm [hr13, addr_m8]; exact kread hl
+    kstep 2
+    tactic =>
+      knorm []
+      kfin
+
+omit [Kraken.WellFormedLayout cells] in
+theorem xor63 : ∀ t : Fin 64, BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 t.val) ^^^ 63#32) =
+    BitVec.ofNat 64 (63 - t.val) := by decide
+
+omit [Kraken.WellFormedLayout cells] in
+theorem shl6c (a : Nat) : BitVec.ofNat 64 a <<< 6 = BitVec.ofNat 64 (64 * a) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  rw [Nat.mod_mul_mod, Nat.mul_comm]
+
+omit [Kraken.WellFormedLayout cells] in
+theorem not_neg_ofNat (wn : Nat) (h : 1 ≤ wn) (h2 : wn < 2 ^ 63) :
+    ~~~(-BitVec.ofNat 64 wn) = BitVec.ofNat 64 (wn - 1) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_not, BitVec.toNat_neg, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show wn < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show wn - 1 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show 2 ^ 64 - wn < 2 ^ 64 by omega)]
+  omega
+
+omit [Kraken.WellFormedLayout cells] in
+theorem cf64c (a b : BitVec 64) :
+    ((a - b).unsigned != a.unsigned - b.unsigned) = decide (a.toNat < b.toNat) := by
+  simp only [BitVec.unsigned, BitVec.toNat_sub]
+  have := a.isLt; have := b.isLt
+  by_cases h : a.toNat < b.toNat
+  · have : ((2 ^ 64 - b.toNat + a.toNat) % 2 ^ 64 : Nat) = 2 ^ 64 - b.toNat + a.toNat := Nat.mod_eq_of_lt (by omega)
+    simp only [h, decide_true, bne_iff_ne, ne_eq]
+    omega
+  · have : ((2 ^ 64 - b.toNat + a.toNat) % 2 ^ 64 : Nat) = a.toNat - b.toNat := by
+      rw [show 2 ^ 64 - b.toNat + a.toNat = (a.toNat - b.toNat) + 2 ^ 64 by omega, Nat.add_mod_right,
+        Nat.mod_eq_of_lt (by omega)]
+    simp only [h, decide_false, bne_eq_false_iff_eq]
+    omega
+
+set_option maxRecDepth 20000 in
+/-- Instructions 271-285: the members `v1`, `v2` of the pair; leave unless `v2 < n`. -/
+theorem blk_pairv (s : MachineData) (A x y : BitVec 64) (wlo wn n : Nat) (hx : x ≠ 0) (hy : y ≠ 0)
+    (hwlo : wlo < 2 ^ 31) (hwn1 : 1 ≤ wn) (hwn : wn < 2 ^ 31) (hn : n < 2 ^ 31)
+    (hrcx : s.regs.rcx.toBitVec = x) (hrsi : s.regs.rsi.toBitVec = y) (hrdi : s.regs.rdi.toBitVec = A)
+    (hr14 : s.regs.r14.toBitVec = -BitVec.ofNat 64 wn)
+    (h84 : Mem.loadInt s.dmem (A + 84#64) 4 = some ((BitVec.ofNat 32 wlo).toNat : Int))
+    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
+    At 270 s (Post (if 64 * (wlo + (wn - 1)) + (63 - y.ctz.toNat) < n then 285 else 291)
+      { s.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (64 * wlo + x.clz.toNat)),
+          rsi := .ofBitVec (BitVec.ofNat 64 (63 - y.ctz.toNat)), rdx := .ofBitVec (BitVec.ofNat 64 n),
+          r9 := .ofBitVec (BitVec.ofNat 64 (64 * (wlo + (wn - 1)) + (63 - y.ctz.toNat))) }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  obtain ⟨c1, hc1, hcl⟩ : ∃ c, c < 64 ∧ x.clz = BitVec.ofNat 64 c := ⟨x.clz.toNat, clz_lt x hx, by simp⟩
+  obtain ⟨t, ht, hct⟩ : ∃ c, c < 64 ∧ y.ctz = BitVec.ofNat 64 c := ⟨y.ctz.toNat, ctz_lt y hy, by simp⟩
+  have e1 : x.clz.toNat = c1 := by rw [hcl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have e2 : y.ctz.toNat = t := by rw [hct, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rw [e1, e2]
+  have ex := xor63 ⟨t, ht⟩
+  simp only at ex
+  have ev2 : BitVec.ofNat 64 (63 - t) + (BitVec.ofNat 64 (64 * wlo) + BitVec.ofNat 64 (64 * (wn - 1))) =
+      BitVec.ofNat 64 (64 * (wlo + (wn - 1)) + (63 - t)) := by
+    rw [← BitVec.ofNat_add, ← BitVec.ofNat_add]; congr 1; omega
+  have ev1 : BitVec.ofNat 64 (64 * wlo) + BitVec.ofNat 64 c1 = BitVec.ofNat 64 (64 * wlo + c1) := by
+    rw [← BitVec.ofNat_add]
+  sym =>
+    kstep 3
+    kstep 1
+    case hread => tactic => knorm [hrdi]; exact kread h84
+    kstep 1
+    tactic =>
+      simp (config := { decide := true, zetaDelta := true }) only [↓reduceIte, Bool.false_eq_true, Kraken.Effects.All]
+      intro f1 f2
+      sym =>
+        kstep 4
+        tactic =>
+          simp (config := { decide := true, zetaDelta := true }) only [↓reduceIte, Bool.false_eq_true,
+            Kraken.Effects.All]
+          intro f3 f4
+          sym =>
+            kstep 2
+            kstep 1
+            case hread => tactic => knorm [hrdi]; exact kread h80
+            kstep 2
+            tactic =>
+              knorm [hrcx, hrsi, hcl, hct, hr14, ex, signExtend_ofNat wlo hwlo, signExtend_ofNat n hn,
+                BitVec.ofInt_natCast, not_neg_ofNat wn hwn1 (by omega), shl6c, ev1, ev2, cf64c]
+              rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+              by_cases h : 64 * (wlo + (wn - 1)) + (63 - t) < n
+              · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+                kfin
+              · simp only [h, decide_false, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
+                kfin
+
+omit [Kraken.WellFormedLayout cells] in
+theorem ofNat_toNat_mul (X Y : BitVec 64) : BitVec.ofNat 64 (X.toNat * Y.toNat) = X * Y := by
+  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_mul]
+
+set_option maxRecDepth 20000 in
+/-- Instructions 286-291: the rows of `v1` and `v2` in `r11` and `r13`; mode 2. -/
+theorem blk_rows (s : MachineData) (A G : BitVec 64) (v1 v2 m : Nat)
+    (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 v1) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 v2)
+    (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hrdi : s.regs.rdi.toBitVec = A)
+    (h0 : Mem.loadInt s.dmem A 8 = some (G.toNat : Int)) :
+    At 285 s (Post 291
+      { s.regs with
+          rcx := .ofBitVec (BitVec.ofNat 64 (v1 * m)), r9 := .ofBitVec (BitVec.ofNat 64 (v2 * m)),
+          rdx := .ofBitVec G, r11 := .ofBitVec (G + BitVec.ofNat 64 (8 * (v1 * m))),
+          r13 := .ofBitVec (G + BitVec.ofNat 64 (8 * (v2 * m))), rax := .ofBitVec 2#64 }
+      s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 2
+    tactic =>
+      knorm [hrcx, hr9, hr12, ofNat_toNat_mul]
+      sym =>
+        kstep 1
+        case hread => tactic => knorm [hrdi]; exact kread h0
+        kstep 3
+        tactic =>
+          knorm [ofInt_toNat]
+          kfin
+
+/-- Instructions 293-294: keep the mode in `xmm15`; to the cell loop. -/
+theorem blk_flag (s : MachineData) :
+    At 291 s (Post 22 s.regs { s.zmms with zmm15 := vx s.regs.rax.toBitVec } s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 2
+    tactic =>
+      knorm []
+      kfin
+
+omit [Kraken.WellFormedLayout cells] in
+theorem cmp_mode (f k : Nat) (hf : f < 4) (hk : k < 4) :
+    (BitVec.setWidth 32 (BitVec.ofNat 64 f) - BitVec.ofNat 32 k == 0#32) = decide (f = k) := by
+  rw [setWidth_ofNat f (by omega), beq_ofNat32 f k (by omega) (by omega)]
+
+set_option maxRecDepth 20000 in
+/-- Instructions 296-303: park `cell1`; select the member loop by the mode. -/
+theorem blk_pick (s : MachineData) (f : Nat) (hf : f < 4) (hz15 : s.zmms.zmm15 = vx (BitVec.ofNat 64 f)) :
+    At 294 s (Post (if f = 0 then 45 else if f = 3 then 343 else if f = 2 then 323 else 303)
+      { s.regs with rax := .ofBitVec (BitVec.ofNat 64 f) }
+      { s.zmms with zmm7 := vx s.regs.r8.toBitVec } s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 4
+    tactic =>
+      knorm [hz15, vx_low, BitVec.and_self]
+      by_cases h0 : f = 0
+      · subst h0
+        simp only [show (BitVec.ofNat 64 0 == 0#64) = true by decide, ↓reduceIte, Kraken.Effects.All]
+        kfin
+      · simp only [show (BitVec.ofNat 64 f == 0#64) = false by
+          rw [beq_eq_false_iff_ne]; intro e; apply h0
+          have := congrArg BitVec.toNat e; simp at this; omega,
+          Bool.not_false, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All, h0]
+        sym =>
+          kstep 2
+          tactic =>
+            knorm [cmp_mode f 3 hf (by decide)]
+            by_cases h3 : f = 3
+            · simp only [h3, decide_true, ↓reduceIte, Kraken.Effects.All]
+              kfin
+            · simp only [h3, decide_false, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+              sym =>
+                kstep 2
+                tactic =>
+                  knorm [cmp_mode f 2 hf (by decide)]
+                  by_cases h2 : f = 2
+                  · simp only [h2, decide_true, ↓reduceIte, Kraken.Effects.All]
+                    kfin
+                  · simp only [h2, decide_false, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+                    kfin
+
+
+
+omit [Kraken.WellFormedLayout cells] in
+theorem sub8 (X : BitVec 64) (wn : Nat) (h1 : 1 ≤ wn) (h2 : wn < 2 ^ 63) :
+    X - 8#64 = X + (BitVec.ofNat 64 (wn - 1) - BitVec.ofNat 64 wn) * 8#64 := by
+  obtain ⟨k, rfl⟩ : ∃ k, wn = k + 1 := ⟨wn - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  rw [BitVec.ofNat_add]; bv_omega
+
+omit [Kraken.WellFormedLayout cells] in
+theorem negN8 (X : BitVec 64) (wn : Nat) :
+    X + -BitVec.ofNat 64 wn * 8#64 = X + (BitVec.ofNat 64 0 - BitVec.ofNat 64 wn) * 8#64 := by
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_sub]
+
+/-! ## The scan for the mode -/
+
+/-- `r11` in the cell loop: row `v1` in the pair mode, else the end of the window in `g`. -/
+def Ctx.r11v (E : Ctx) : BitVec 64 :=
+  if modeOf E.P = 2 then E.g + BitVec.ofNat 64 (8 * (pv1 E.P * E.P.m))
+  else E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))
+
+/-- `r13` in the cell loop: the window word in the one-word mode, row `v2` in the pair mode,
+    else the end of the window in `workset`. -/
+def Ctx.r13v (E : Ctx) : BitVec 64 :=
+  if modeOf E.P = 3 then E.P.ws E.P.wlo
+  else if modeOf E.P = 2 then E.g + BitVec.ofNat 64 (8 * (pv2 E.P * E.P.m))
+  else E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))
+
+omit [Kraken.WellFormedLayout cells] in
+theorem regs_fix (r : Reg64s) (a b c e f X Y : UInt64) (h1 : r.r11 = X) (h2 : r.r13 = Y) :
+    { r with rax := a, rcx := b, rdx := c, rsi := e, r9 := f } =
+      { r with rax := a, rcx := b, rdx := c, rsi := e, r9 := f, r11 := X, r13 := Y } := by
+  cases r; cases h1; cases h2; rfl
+
+omit [Kraken.WellFormedLayout cells] in
+theorem regs_fix11 (r : Reg64s) (a b c e f X Y : UInt64) (h1 : r.r11 = X) :
+    { r with rax := a, rcx := b, rdx := c, rsi := e, r9 := f, r13 := Y } =
+      { r with rax := a, rcx := b, rdx := c, rsi := e, r9 := f, r11 := X, r13 := Y } := by
+  cases r; cases h1; rfl
+
+omit [Kraken.WellFormedLayout cells] in
+theorem mode_one (P : Par) (hE : Ends P) (hp : ¬ Pair P) : modeOf P = 1 := by
+  unfold modeOf; rw [if_neg (by have := hE.1; omega), if_pos hE, if_neg hp]
+
+omit [Kraken.WellFormedLayout cells] in
+theorem mode_two (P : Par) (hp : Pair P) : modeOf P = 2 := by
+  unfold modeOf; rw [if_neg (by have := hp.1.1; omega), if_pos hp.1, if_pos hp]
+
+omit [Kraken.WellFormedLayout cells] in
+theorem mode_zero (P : Par) (hwn : 2 ≤ P.wn) (hE : ¬ Ends P) : modeOf P = 0 := by
+  unfold modeOf; rw [if_neg (by omega), if_neg hE]
+
+omit [Kraken.WellFormedLayout cells] in
+theorem mode_three (P : Par) (hwn : P.wn < 2) : modeOf P = 3 := by
+  unfold modeOf; rw [if_pos hwn]
 
 theorem loop_scan (P : Par) (W : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : DataMem) (df : Bool)
     (Q : MachineState → Prop) (hwn2 : 2 ≤ P.wn) (hwn : P.wn < 2 ^ 31)
     (hlw : ∀ k < P.wn, Mem.loadInt m (W + (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) * 8#64) 8 =
       some ((P.ws (P.wlo + k)).toNat : Int))
     (hr13 : r0.r13.toBitVec = W)
-    (cont : ∀ (d : MachineData) (a b : UInt64),
-      d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 (endsFlag P)), rcx := a, rdx := b } →
-      d.zmms = z → d.dmem = m → d.df = df → At 259 d Q) :
+    (zero : ∀ (d : MachineData) (a b : UInt64), Ends P →
+      d.regs = { r0 with rax := .ofBitVec 0#64, rcx := a, rdx := b } →
+      d.zmms = z → d.dmem = m → d.df = df → At 255 d Q)
+    (nz : ∀ (d : MachineData) (a b : UInt64), ¬ Ends P →
+      d.regs = { r0 with rax := .ofBitVec 0#64, rcx := a, rdx := b } →
+      d.zmms = z → d.dmem = m → d.df = df → At 291 d Q) :
     ∀ (t k : Nat) (d : MachineData) (b : UInt64), k + t = P.wn - 1 → 1 ≤ k →
       (∀ j, 0 < j → j < k → P.ws (P.wlo + j) = 0) →
       d.regs = { r0 with
         rax := .ofBitVec 0#64, rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn), rdx := b } →
-      d.zmms = z → d.dmem = m → d.df = df → At 249 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 247 d Q := by
   intro t
   induction t with
   | zero =>
@@ -344,13 +812,8 @@ theorem loop_scan (P : Par) (W : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : Dat
     refine At.seq (blk_icmp d k P.wn (by omega) hwn (by rw [hd])) ?_
     intro d1 hr1 hz1 hm1 hdf1
     rw [if_pos (by omega)]
-    refine At.seq (blk_set d1) ?_
-    intro d2 hr2 hz2 hm2 hdf2
     have hE : Ends P := ⟨hwn2, fun j _ h0 h1 => hz0 j h0 (by omega)⟩
-    refine cont d2 (.ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn)) b ?_ (by rw [hz2, hz1, hz])
-      (by rw [hm2, hm1, hm]) (by rw [hdf2, hdf1, hdf])
-    rw [hr2, hr1, hd]
-    simp only [endsFlag, if_pos hE]
+    exact zero d1 _ b hE (by rw [hr1, hd]) (by rw [hz1, hz]) (by rw [hm1, hm]) (by rw [hdf1, hdf])
   | succ t ih =>
     intro k d b hk hk1 hz0 hd hz hm hdf
     refine At.seq (blk_icmp d k P.wn (by omega) hwn (by rw [hd])) ?_
@@ -375,64 +838,160 @@ theorem loop_scan (P : Par) (W : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : Dat
         rw [BitVec.ofNat_add]; bv_omega
     · rw [if_neg hw]
       have hE : ¬ Ends P := fun hE => hw (hE.2 k (by omega) (by omega) (by omega))
-      refine cont d2 (.ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn)) (.ofBitVec (P.ws (P.wlo + k))) ?_
-        (by rw [hz2, hz1, hz]) (by rw [hm2, hm1, hm]) (by rw [hdf2, hdf1, hdf])
-      rw [hr2, hr1, hd]
-      simp only [endsFlag, if_neg hE]
+      exact nz d2 _ _ hE (by rw [hr2, hr1, hd]) (by rw [hz2, hz1, hz]) (by rw [hm2, hm1, hm])
+        (by rw [hdf2, hdf1, hdf])
 
-/-- Instructions 243-261, from the jump at entry: decide the flag, keep it in `xmm15`
-    with `prev = cell1` in `xmm13`, and continue at the cell-loop head. -/
-theorem scan_entry (P : Par) (W : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : DataMem) (df : Bool)
-    (Q : MachineState → Prop) (hwn0 : 0 < P.wn) (hwn : P.wn < 2 ^ 31)
-    (hlw : ∀ k < P.wn, Mem.loadInt m (W + (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) * 8#64) 8 =
-      some ((P.ws (P.wlo + k)).toNat : Int))
-    (hr13 : r0.r13.toBitVec = W) (hr14 : r0.r14.toBitVec = -BitVec.ofNat 64 P.wn)
-    (cont : ∀ (d : MachineData) (a b c : UInt64),
-      d.regs = { r0 with rax := a, rcx := b, rdx := c } →
-      d.zmms = { z with zmm13 := vx r0.r8.toBitVec, zmm15 := vx (BitVec.ofNat 64 (endsFlag P)) } →
-      d.dmem = m → d.df = df → At 24 d Q)
-    (d : MachineData) (hd : d.regs = r0) (hz : d.zmms = z) (hm : d.dmem = m) (hdf : d.df = df) :
-    At 243 d Q := by
-  refine At.seq (blk_scan d P.wn hwn (by rw [hd]; exact hr14)) ?_
+/-- The exit of the scan: the mode in `rax`, `r11` and `r13` as the mode needs them. -/
+abbrev ScanFin (E : Ctx) (r0 : Reg64s) (z : RegZmms) (m : DataMem) (df : Bool) (Q : MachineState → Prop) :=
+  ∀ (d : MachineData) (a b c e : UInt64),
+    d.regs = { r0 with
+      rax := .ofBitVec (BitVec.ofNat 64 (modeOf E.P)), rcx := a, rdx := b, rsi := c, r9 := e,
+      r11 := .ofBitVec E.r11v, r13 := .ofBitVec E.r13v } →
+    d.zmms = z → d.dmem = m → d.df = df → At 291 d Q
+
+/-- Instructions 256-292 with the interior of the window zero: the pair test. -/
+theorem pair_tail (E : Ctx) (r0 : Reg64s) (z : RegZmms) (m : DataMem) (df : Bool) (Q : MachineState → Prop)
+    (hE : Ends E.P) (hwn : E.P.wn < 2 ^ 31) (hwlo : E.P.wlo < 2 ^ 31) (hn : E.P.n < 2 ^ 31)
+    (hlw : ∀ k < E.P.wn, Mem.loadInt m (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) +
+      (BitVec.ofNat 64 k - BitVec.ofNat 64 E.P.wn) * 8#64) 8 = some ((E.P.ws (E.P.wlo + k)).toNat : Int))
+    (hr13 : r0.r13.toBitVec = E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
+    (hr11 : r0.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
+    (hr14 : r0.r14.toBitVec = -BitVec.ofNat 64 E.P.wn) (hr12 : r0.r12.toBitVec = BitVec.ofNat 64 E.P.m)
+    (hrdi : r0.rdi.toBitVec = E.A)
+    (h84 : Mem.loadInt m (E.A + 84#64) 4 = some ((BitVec.ofNat 32 E.P.wlo).toNat : Int))
+    (h80 : Mem.loadInt m (E.A + 80#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int))
+    (h0 : Mem.loadInt m E.A 8 = some (E.g.toNat : Int))
+    (fin : ScanFin E r0 z m df Q) (d : MachineData) (a b : UInt64)
+    (hd : d.regs = { r0 with rax := .ofBitVec 0#64, rcx := a, rdx := b }) (hz : d.zmms = z) (hm : d.dmem = m)
+    (hdf : d.df = df) : At 255 d Q := by
+  have hwn2 := hE.1
+  have e11 : r0.r11 = .ofBitVec (E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))) := uint64_ext (by simpa using hr11)
+  have e13 : r0.r13 = .ofBitVec (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))) := uint64_ext (by simpa using hr13)
+  have one : ∀ (d1 : MachineData) (c e f g : UInt64), ¬ Pair E.P →
+      d1.regs = { r0 with rax := .ofBitVec 1#64, rcx := c, rdx := e, rsi := f, r9 := g } →
+      d1.zmms = z → d1.dmem = m → d1.df = df → At 291 d1 Q := by
+    intro d1 c e f g hp hd1 hz1 hm1 hdf1
+    have hmo := mode_one E.P hE hp
+    refine fin d1 c e f g ?_ hz1 hm1 hdf1
+    rw [hd1, hmo, regs_fix r0 _ _ _ _ _ _ _ e11 e13]
+    simp only [Ctx.r11v, Ctx.r13v, hmo]
+    rfl
+  have hlo : Mem.loadInt d.dmem (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) + -BitVec.ofNat 64 E.P.wn * 8#64) 8 =
+      some ((loW E.P).toNat : Int) := by
+    rw [hm, negN8]; have := hlw 0 (by omega); simpa [loW] using this
+  refine At.seq (blk_set d _ _ (loW E.P) (by rw [hd]; exact hr13) (by rw [hd]; exact hr14) hlo) ?_
   intro d1 hr1 hz1 hm1 hdf1
-  have fin : ∀ (d2 : MachineData) (a b : UInt64),
-      d2.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 (endsFlag P)), rcx := a, rdx := b } →
-      d2.zmms = { z with zmm13 := vx r0.r8.toBitVec } → d2.dmem = m → d2.df = df → At 259 d2 Q := by
-    intro d2 a b hr2 hz2 hm2 hdf2
+  by_cases hc1 : (loW E.P).cpop.toNat = 1
+  · rw [if_pos hc1]
+    have hhi : Mem.loadInt d1.dmem (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) - 8#64) 8 =
+        some ((hiW E.P).toNat : Int) := by
+      rw [hm1, hm, sub8 _ E.P.wn (by omega) (by omega)]; exact hlw (E.P.wn - 1) (by omega)
+    refine At.seq (blk_set2 d1 _ (hiW E.P) (by rw [hr1, hd]; exact hr13) hhi) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    by_cases hc2 : (hiW E.P).cpop.toNat = 1
+    · rw [if_pos hc2]
+      have hx := ne_zero_of_cpop _ hc1
+      have hy := ne_zero_of_cpop _ hc2
+      refine At.seq (blk_pairv d2 E.A (loW E.P) (hiW E.P) E.P.wlo E.P.wn E.P.n hx hy hwlo (by omega) hwn hn
+        (by rw [hr2, hr1]) (by rw [hr2]) (by rw [hr2, hr1, hd]; exact hrdi) (by rw [hr2, hr1, hd]; exact hr14)
+        (by rw [hm2, hm1, hm]; exact h84) (by rw [hm2, hm1, hm]; exact h80)) ?_
+      intro d3 hr3 hz3 hm3 hdf3
+      by_cases hv : 64 * (E.P.wlo + (E.P.wn - 1)) + (63 - (hiW E.P).ctz.toNat) < E.P.n
+      · rw [if_pos hv]
+        have hp : Pair E.P := ⟨hE, hc1, hc2, hv⟩
+        have hmo := mode_two E.P hp
+        refine At.seq (blk_rows d3 E.A E.g (pv1 E.P) (pv2 E.P) E.P.m (by rw [hr3]; rfl) (by rw [hr3]; rfl)
+          (by rw [hr3, hr2, hr1, hd]; exact hr12) (by rw [hr3, hr2, hr1, hd]; exact hrdi)
+          (by rw [hm3, hm2, hm1, hm]; exact h0)) ?_
+        intro d4 hr4 hz4 hm4 hdf4
+        refine fin d4 (.ofBitVec (BitVec.ofNat 64 (pv1 E.P * E.P.m))) (.ofBitVec E.g)
+          (.ofBitVec (BitVec.ofNat 64 (63 - (hiW E.P).ctz.toNat))) (.ofBitVec (BitVec.ofNat 64 (pv2 E.P * E.P.m)))
+          ?_ (by rw [hz4, hz3, hz2, hz1, hz]) (by rw [hm4, hm3, hm2, hm1, hm])
+          (by rw [hdf4, hdf3, hdf2, hdf1, hdf])
+        rw [hr4, hr3, hr2, hr1, hd]
+        simp only [Ctx.r11v, Ctx.r13v, hmo]
+        rfl
+      · rw [if_neg hv]
+        exact one d3 _ _ _ _ (fun hp => hv hp.2.2.2) (by rw [hr3, hr2, hr1, hd]) (by rw [hz3, hz2, hz1, hz])
+          (by rw [hm3, hm2, hm1, hm]) (by rw [hdf3, hdf2, hdf1, hdf])
+    · rw [if_neg hc2]
+      exact one d2 _ _ _ d.regs.r9 (fun hp => hc2 hp.2.2.1) (by rw [hr2, hr1, hd]) (by rw [hz2, hz1, hz])
+        (by rw [hm2, hm1, hm]) (by rw [hdf2, hdf1, hdf])
+  · rw [if_neg hc1]
+    exact one d1 _ _ d.regs.rsi d.regs.r9 (fun hp => hc1 hp.2.1) (by rw [hr1, hd]) (by rw [hz1, hz])
+      (by rw [hm1, hm]) (by rw [hdf1, hdf])
+
+/-- Instructions 242-294, from the jump at entry: decide the mode, keep it in `xmm15` with
+    `prev = cell1` in `xmm13`, set `r11` and `r13` for it, and continue at the cell-loop head. -/
+theorem scan_entry (E : Ctx) (r0 : Reg64s) (z : RegZmms) (m : DataMem) (df : Bool)
+    (Q : MachineState → Prop) (hwn0 : 0 < E.P.wn) (hwn : E.P.wn < 2 ^ 31) (hwlo : E.P.wlo < 2 ^ 31)
+    (hn : E.P.n < 2 ^ 31)
+    (hlw : ∀ k < E.P.wn, Mem.loadInt m (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) +
+      (BitVec.ofNat 64 k - BitVec.ofNat 64 E.P.wn) * 8#64) 8 = some ((E.P.ws (E.P.wlo + k)).toNat : Int))
+    (hr13 : r0.r13.toBitVec = E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
+    (hr11 : r0.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
+    (hr14 : r0.r14.toBitVec = -BitVec.ofNat 64 E.P.wn) (hr12 : r0.r12.toBitVec = BitVec.ofNat 64 E.P.m)
+    (hrdi : r0.rdi.toBitVec = E.A)
+    (h84 : Mem.loadInt m (E.A + 84#64) 4 = some ((BitVec.ofNat 32 E.P.wlo).toNat : Int))
+    (h80 : Mem.loadInt m (E.A + 80#64) 4 = some ((BitVec.ofNat 32 E.P.n).toNat : Int))
+    (h0 : Mem.loadInt m E.A 8 = some (E.g.toNat : Int))
+    (cont : ∀ (d : MachineData) (a b c e f : UInt64),
+      d.regs = { r0 with
+        rax := a, rcx := b, rdx := c, rsi := e, r9 := f, r11 := .ofBitVec E.r11v, r13 := .ofBitVec E.r13v } →
+      d.zmms = { z with zmm13 := vx r0.r8.toBitVec, zmm15 := vx (BitVec.ofNat 64 (modeOf E.P)) } →
+      d.dmem = m → d.df = df → At 22 d Q)
+    (d : MachineData) (hd : d.regs = r0) (hz : d.zmms = z) (hm : d.dmem = m) (hdf : d.df = df) :
+    At 241 d Q := by
+  refine At.seq (blk_scan d E.P.wn hwn (by rw [hd]; exact hr14)) ?_
+  intro d1 hr1 hz1 hm1 hdf1
+  have e11 : r0.r11 = .ofBitVec (E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))) := uint64_ext (by simpa using hr11)
+  have e13 : r0.r13 = .ofBitVec (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn))) := uint64_ext (by simpa using hr13)
+  have fin : ScanFin E r0 { z with zmm13 := vx r0.r8.toBitVec } m df Q := by
+    intro d2 a b c e hr2 hz2 hm2 hdf2
     refine At.seq (blk_flag d2) ?_
     intro d3 hr3 hz3 hm3 hdf3
-    refine cont d3 _ a b (by rw [hr3, hr2]) ?_ (by rw [hm3, hm2]) (by rw [hdf3, hdf2])
+    refine cont d3 _ a b c e (by rw [hr3, hr2]) ?_ (by rw [hm3, hm2]) (by rw [hdf3, hdf2])
     rw [hz3, hz2, hr2]
-  by_cases h2 : P.wn < 2
+  by_cases h2 : E.P.wn < 2
   · rw [if_pos h2]
-    have hE : ¬ Ends P := fun hE => by have := hE.1; omega
-    refine fin d1 r0.rcx r0.rdx ?_ (by rw [hz1, hz, hd]) (by rw [hm1, hm]) (by rw [hdf1, hdf])
-    rw [hr1, hd]
-    simp only [endsFlag, if_neg hE]
+    have hmo := mode_three E.P h2
+    have hl : Mem.loadInt d1.dmem (E.ws + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)) - 8#64) 8 =
+        some ((E.P.ws E.P.wlo).toNat : Int) := by
+      rw [hm1, hm, sub8 _ E.P.wn (by omega) (by omega)]
+      have := hlw (E.P.wn - 1) (by omega)
+      rwa [show E.P.wlo + (E.P.wn - 1) = E.P.wlo by omega] at this
+    refine At.seq (blk_one d1 _ (E.P.ws E.P.wlo) (by rw [hr1, hd]; exact hr13) hl) ?_
+    intro d2 hr2 hz2 hm2 hdf2
+    refine fin d2 r0.rcx r0.rdx r0.rsi r0.r9 ?_ (by rw [hz2, hz1, hz, hd]) (by rw [hm2, hm1, hm])
+      (by rw [hdf2, hdf1, hdf])
+    rw [hr2, hr1, hd, hmo]
+    rw [show ({ ({ r0 with rax := .ofBitVec 0#64 } : Reg64s) with
+          r13 := .ofBitVec (E.P.ws E.P.wlo), rax := .ofBitVec 3#64 } : Reg64s) = { r0 with
+          rax := .ofBitVec 3#64, rcx := r0.rcx, rdx := r0.rdx, rsi := r0.rsi, r9 := r0.r9,
+          r13 := .ofBitVec (E.P.ws E.P.wlo) } from rfl,
+      regs_fix11 r0 _ _ _ _ _ _ _ e11]
+    simp only [Ctx.r11v, Ctx.r13v, hmo]
+    rfl
   · rw [if_neg h2]
     refine At.seq (blk_k d1) ?_
     intro d2 hr2 hz2 hm2 hdf2
-    refine loop_scan P W r0 { z with zmm13 := vx r0.r8.toBitVec } m df Q (by omega) hwn hlw hr13 fin
-      (P.wn - 2) 1 d2 r0.rdx (by omega) (Nat.le_refl _) (fun j h0 h1 => by omega) ?_
+    refine loop_scan E.P _ r0 { z with zmm13 := vx r0.r8.toBitVec } m df Q (by omega) hwn hlw hr13
+      (fun d3 a b hE hr3 hz3 hm3 hdf3 => pair_tail E r0 _ m df Q hE hwn hwlo hn hlw hr13 hr11 hr14 hr12 hrdi
+        h84 h80 h0 fin d3 a b hr3 hz3 hm3 hdf3) ?_
+      (E.P.wn - 2) 1 d2 r0.rdx (by omega) (Nat.le_refl _) (fun j h0 h1 => by omega) ?_
       (by rw [hz2, hz1, hz, hd]) (by rw [hm2, hm1, hm]) (by rw [hdf2, hdf1, hdf])
-    rw [hr2, hr1, hd]
-    simp only [UInt64.toBitVec_ofBitVec]
-    congr 2
-    rw [hr14]; bv_omega
-
-/-! ## The member loop on the two end words -/
-
-omit [Kraken.WellFormedLayout cells] in
-theorem sub8 (X : BitVec 64) (wn : Nat) (h1 : 1 ≤ wn) (h2 : wn < 2 ^ 63) :
-    X - 8#64 = X + (BitVec.ofNat 64 (wn - 1) - BitVec.ofNat 64 wn) * 8#64 := by
-  obtain ⟨k, rfl⟩ : ∃ k, wn = k + 1 := ⟨wn - 1, by omega⟩
-  simp only [Nat.add_sub_cancel]
-  rw [BitVec.ofNat_add]; bv_omega
-
-omit [Kraken.WellFormedLayout cells] in
-theorem negN8 (X : BitVec 64) (wn : Nat) :
-    X + -BitVec.ofNat 64 wn * 8#64 = X + (BitVec.ofNat 64 0 - BitVec.ofNat 64 wn) * 8#64 := by
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_sub]
+    · intro d3 a b hE hr3 hz3 hm3 hdf3
+      have hmo := mode_zero E.P (by omega) hE
+      refine fin d3 a b r0.rsi r0.r9 ?_ hz3 hm3 hdf3
+      rw [hr3, hmo, show ({ r0 with rax := .ofBitVec 0#64, rcx := a, rdx := b } : Reg64s) =
+        { r0 with rax := .ofBitVec (BitVec.ofNat 64 0), rcx := a, rdx := b, rsi := r0.rsi, r9 := r0.r9 } from rfl,
+        regs_fix r0 _ _ _ _ _ _ _ e11 e13]
+      simp only [Ctx.r11v, Ctx.r13v, hmo]
+      rfl
+    · rw [hr2, hr1, hd]
+      simp only [UInt64.toBitVec_ofBitVec]
+      congr 2
+      rw [hr14]; bv_omega
 
 section fast
 variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s) (z : RegZmms)
@@ -445,20 +1004,20 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
   (hlab : ∀ j < E.P.n, 0 ≤ st.lab j ∧ st.lab j < E.P.n)
 include h hr10 hr12 hr11 hr13 hr14 hrbx hr9 hcell2 hlab
 
-/-- Instructions 267-286, as `loop_member` when the flag is set. -/
+/-- Instructions 304-323, as `loop_member` in mode 1. -/
 theorem loop_fast (hE : Ends E.P) (res : (Nat → Int) × Nat × Nat)
     (cont : ∀ (d : MachineData) (b1 b2 b3 b4 : UInt64),
       d.regs = { r1 with
         rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 res.2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 res.2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 79 d Q) :
+      d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 78 d Q) :
     ∀ (k i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → mn ≤ E.P.n + 1 → mx ≤ 64 * E.P.wn →
       members E.P st.lab k i cnt mn mx = res →
       d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 mn),
         rsi := .ofBitVec (BitVec.ofNat 64 mx), r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 267 d Q := by
+      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At 303 d Q := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window

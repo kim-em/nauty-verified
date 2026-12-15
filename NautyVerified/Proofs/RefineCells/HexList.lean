@@ -301,9 +301,9 @@ theorem list_sim {n : Nat} {ctx : Ctx n} {ws : VSet n} {level : Nat} {P : Par}
 /-! ## The pass -/
 
 theorem run_refineNontrivial : RunHex := by
-  intro n ctx level split1 split2 st P s hn hl hlv hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr
-    hlist hP
-  have hdom := (plain_refineNontrivial hn hl hlv hm31 hn30 hg hws hwin hwn hwm hok hnc h12 h2n hr).1
+  intro n ctx level split1 split2 st P s hn hl hlv hm31 hn30 hg hsym hws hwin hwn hwm hok hnc h12
+    h2n hr hlist hP
+  have hdom := (plain_refineNontrivial hn hl hlv hm31 hn30 hg hsym hws hwin hwn hwm hok hnc h12 h2n hr).1
   have H : Hyp ctx (worksetOf n st.lab split1 split2) level P := ⟨hn, hl, hg, hws, hwin, hwm⟩
   have hend : st.ptn[n - 1]! ≤ level := by have := hok.ptnEnd; rwa [hok.ptnSize] at this
   have hR : refineNontrivial ctx level split1 split2 st =

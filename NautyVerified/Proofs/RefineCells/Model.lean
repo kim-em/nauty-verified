@@ -78,16 +78,22 @@ structure Dom (P : Par) (s : St) : Prop where
   lab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n
   numcells : 0 ≤ s.numcells ∧ s.numcells + P.n < 2 ^ 31
   longcode : s.longcode < 32768
+  /-- The graph's rows are symmetric below `n` (undirected): the assembly may count a member
+  `u` into a splitter `v` from bit `u` of row `v` instead of bit `v` of row `u`. -/
+  symm : ∀ u < P.n, ∀ v < P.n,
+    isElt (fun k => P.g (u * P.m + k)) v = isElt (fun k => P.g (v * P.m + k)) u
 
 instance (P : Par) (s : St) : Decidable (Dom P s) :=
   if h : 0 < P.n ∧ P.n ≤ 64 * P.m ∧ 64 * P.m < 2 ^ 31 ∧ 0 < P.wn ∧ P.wlo + P.wn ≤ P.m ∧
       s.ptn (P.n - 1) ≤ P.level ∧ (∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n) ∧
-      (0 ≤ s.numcells ∧ s.numcells + P.n < 2 ^ 31) ∧ s.longcode < 32768 then
+      (0 ≤ s.numcells ∧ s.numcells + P.n < 2 ^ 31) ∧ s.longcode < 32768 ∧
+      (∀ u < P.n, ∀ v < P.n,
+        isElt (fun k => P.g (u * P.m + k)) v = isElt (fun k => P.g (v * P.m + k)) u) then
     isTrue ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
-      h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2⟩
+      h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
   else
     isFalse fun d => h ⟨d.n_pos, d.n_le, d.m_lt, d.wn_pos, d.window, d.last, d.lab, d.numcells,
-      d.longcode⟩
+      d.longcode, d.symm⟩
 
 /-- `for (cell2 = j; ptn[cell2] > level; ++cell2) {}`, with at most `k` steps. -/
 def cellEnd (ptn : Nat → Int) (level : Int) : Nat → Nat → Nat
