@@ -337,7 +337,7 @@ for mod in "${triv_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of bestcell_core (asm/bestcell_core.S), in dependency order. It builds on
 # the refine_cells modules (CellsStep, CellsNative, CellsBytes, CellsImage). BcBridge
 # instantiates Abi.external_bridge with it.
-bc_modules=(BcBits BcModel BcState BcStep BcNative BcSpec BcSpecProof BcBlocksA BcBlocksB BcBlocksC BcLoops BcRow BcPair BcOuter BcWindowA BcWindowB BcWindowC BcWindow BcAsm BcRealize BcBridge)
+bc_modules=(BcBits BcModel BcState BcStep BcNative BcSpec BcSpecProof BcBlocksA BcBlocksB BcBlocksC BcBlocksQ BcLoops BcRow BcPair BcQ BcOuter BcWindowA BcWindowB BcVModel BcWindowC BcBlocksV BcVertex BcWindow BcAsm BcRealize BcBridge)
 for mod in "${bc_modules[@]}"; do cp "$here/$mod.lean" "$work/modules/"; done
 # The Kraken proof of isautom_core (asm/isautom_core.S), in dependency order. It builds on the
 # refine_cells modules (CellsStep, CellsNative, CellsImage). IaBridge instantiates
