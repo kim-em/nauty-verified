@@ -126,4 +126,36 @@ theorem k_zero {w M : Nat} (hw : w < M) (hM : M < 2 ^ 63) :
   · intro h; bv_omega
   · intro h; subst h; simp
 
+theorem k_beq {w M : Nat} (hw : w < M) (hM : M < 2 ^ 63) :
+    ((BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M) == BitVec.zero 64) = decide (w + 1 = M) := by
+  have h := k_zero hw hM
+  by_cases hwm : w + 1 = M
+  · simp only [hwm, decide_true]; simp [BitVec.zero]
+  · simp only [hwm, decide_false]
+    have : BitVec.ofNat 64 (w + 1) - BitVec.ofNat 64 M ≠ 0#64 := fun h' => hwm (h.1 h')
+    simpa [BitVec.zero] using this
+
+/-- `pw += 256`. -/
+theorem pw_succ (pp : BitVec 64) (w : Nat) :
+    cellAddr 4 pp (64 * w) + 256#64 = cellAddr 4 pp (64 * (w + 1)) := by
+  unfold cellAddr
+  rw [BitVec.add_assoc]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- `lea -1(%rax), %rdx`. -/
+theorem lea_m1 (x : BitVec 64) : x + BitVec.ofInt 64 (Int64.toInt (-1)) = x - 1#64 := by
+  rw [show BitVec.ofInt 64 (Int64.toInt (-1)) = -1#64 from rfl, ← BitVec.sub_eq_add_neg]
+
+/-- `shl %cl` then the sign: bit `c` (nauty's order) of the word. -/
+theorem msb_shl (d : BitVec 64) {c : Nat} (hc : c < 64) : (d <<< c).msb = d.getMsbD c := by
+  rw [BitVec.msb_eq_getMsbD_zero, BitVec.getMsbD_shiftLeft]
+  simp only [Nat.zero_add]
+
+theorem ofBytes_zero : BitVec.ofInt 64 (Int.ofBytes (Int.toBytes 8 0)) = 0#64 := by
+  have h := BitVec.ofInt_ofBytes_toBytes 64 8 rfl (0#64)
+  rwa [BitVec.toInt_zero] at h
+
 end Track3.Isautom
