@@ -25,19 +25,19 @@ def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 325
 /-- The dense program's block of harness's `nv_put`. -/
 def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 5
 /-- The dense program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 185
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 187
 /-- The dense program's block of harness's `nv_flush`. -/
-def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 96
+def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 97
 /-- The dense program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 103
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 104
 /-- The dense program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 264
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 265
 /-- The dense program's block of shim's `nv_fail`. -/
 def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 56
 /-- The dense program's block of shim's `nv_inbuf`. -/
 def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 14
 /-- The dense program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 192
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 194
 end IOBlock
 
 namespace IOBlock
@@ -78,25 +78,25 @@ end IOBlock
 
 namespace SparseIOBlock
 /-- The sparse program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 366
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 367
 /-- The sparse program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 237
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 226
 /-- The sparse program's block of harness's `nv_put`. -/
-def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 142
+def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 129
 /-- The sparse program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 311
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 309
 /-- The sparse program's block of harness's `nv_flush`. -/
-def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 86
+def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 79
 /-- The sparse program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 35
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 357
 /-- The sparse program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 240
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 20
 /-- The sparse program's block of shim's `nv_fail`. -/
-def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 147
+def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 216
 /-- The sparse program's block of shim's `nv_inbuf`. -/
-def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 172
+def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 273
 /-- The sparse program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 336
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 185
 end SparseIOBlock
 
 namespace SparseIOBlock
@@ -137,9 +137,9 @@ end SparseIOBlock
 
 namespace IOBlock
 /-- The dense program's block of c/opt/nv_io.c's `nv_put_core`. -/
-def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 211
+def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 128
 /-- The dense program's block of c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
-def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 280
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 80
 kernel_rfl find_nvPutCore : Genv.find_symbol ge.genv_genv dense.id.nv_put_core = some nvPutCore
 kernel_rfl funct_nvPutCore :
   Genv.find_funct_ptr ge.genv_genv nvPutCore = some (.Internal dense.fn.nv_put_core)
@@ -152,9 +152,9 @@ end IOBlock
 
 namespace SparseIOBlock
 /-- The sparse program's block of c/opt/nv_io.c's `nv_put_core`. -/
-def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 352
+def nvPutCore : Common.Values.block := PArith.BinPos.Pos.of_nat 345
 /-- The sparse program's block of c/opt/nv_io.c's static `nv_pis[NV_CAP]`. -/
-def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 228
+def nvPis : Common.Values.block := PArith.BinPos.Pos.of_nat 238
 kernel_rfl find_nvPutCore : Genv.find_symbol sparseGe.genv_genv sparse.id.nv_put_core = some nvPutCore
 kernel_rfl funct_nvPutCore :
   Genv.find_funct_ptr sparseGe.genv_genv nvPutCore = some (.Internal sparse.fn.nv_put_core)

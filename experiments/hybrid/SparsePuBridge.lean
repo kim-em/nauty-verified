@@ -51,6 +51,8 @@ theorem pu_bridge (p : Abi.Placement) {rs m tr rs' m'}
     else if puName = sgName ∧ puSignature = sgSignature then Footprint.Sem Sparse.RefineSg.spec
     else if puName = bcsgName ∧ puSignature = bcsgSignature then Footprint.Sem Sparse.BestcellSgCore.spec
     else if puName = puName ∧ puSignature = puSignature then Footprint.Sem PutCore.spec
+    else if puName = igName ∧ puSignature = igSignature then Footprint.Sem Sparse.IsautomSgCore.spec
+    else if puName = caSgName ∧ puSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
     else Statement.extSem puName puSignature) se vs m t v m' at h
   have ne : ¬ (puName = leafName ∧ puSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

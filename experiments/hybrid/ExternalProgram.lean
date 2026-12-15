@@ -61,10 +61,18 @@ def puSignature : Common.AST.signature :=
 def puName := Prototype.rocqString "nv_put_core"
 def puFunction := Common.AST.EF_external puName puSignature
 
+/-- `int cheapautom(int *, int, int, int)` (`CheapautomLeaf.sg`), dense; the sparse
+    `cheapautom_sg` has the same signature (`caSgName`, SparseExternalProgram.lean). -/
+def caSignature : Common.AST.signature :=
+  ⟨[.Xptr, .Xint, .Xint, .Xint], .Xint, Common.AST.cc_default⟩
+
+def caName := Prototype.rocqString "cheapautom"
+def caFunction := Common.AST.EF_external caName caSignature
+
 /-- The replaced definitions: `nextelement`, `refine_cells`, `refine_trivial`,
-    `bestcell_core`, `isautom_core`, `refine_core`, `permset_core` and `nv_put_core` become
+    `bestcell_core`, `isautom_core`, `refine_core`, `permset_core`, `nv_put_core` and `cheapautom` become
     externals. -/
-def replaced {F V : Type} (id : Common.AST.ident) (leaf cells triv bc ia rc ps pu : F) (gd : globdef F V) :
+def replaced {F V : Type} (id : Common.AST.ident) (leaf cells triv bc ia rc ps pu ca : F) (gd : globdef F V) :
     globdef F V :=
   if id = Source.dense.id.nextelement then .Gfun leaf
   else if id = Source.dense.id.refine_cells then .Gfun cells
@@ -74,13 +82,14 @@ def replaced {F V : Type} (id : Common.AST.ident) (leaf cells triv bc ia rc ps p
   else if id = Source.dense.id.refine_core then .Gfun rc
   else if id = Source.dense.id.permset_core then .Gfun ps
   else if id = Source.dense.id.nv_put_core then .Gfun pu
+  else if id = Source.dense.id.cheapautom then .Gfun ca
   else gd
 
 /-- The compiled callers with the replaced definitions delegated to the linked routines. -/
 def externalTarget : X86.Asm.program :=
   { Build.denseAsm.program with prog_defs := Build.denseAsm.program.prog_defs.map fun (id, gd) =>
       (id, replaced id (.External leafFunction) (.External cellsFunction) (.External trivFunction)
-        (.External bcFunction) (.External iaFunction) (.External rcFunction) (.External psFunction) (.External puFunction) gd) }
+        (.External bcFunction) (.External iaFunction) (.External rcFunction) (.External psFunction) (.External puFunction) (.External caFunction) gd) }
 
 /-- The C declaration of an external with an original function's type. -/
 def externalDecl (ef : Common.AST.external_function) (f : Clight.function) : Clight.fundef :=
@@ -95,7 +104,8 @@ def externalSource : Clight.program :=
         (externalDecl iaFunction Source.dense.fn.isautom_core)
         (externalDecl rcFunction Source.dense.fn.refine_core)
         (externalDecl psFunction Source.dense.fn.permset_core)
-        (externalDecl puFunction Source.dense.fn.nv_put_core) gd) }
+        (externalDecl puFunction Source.dense.fn.nv_put_core)
+        (externalDecl caFunction Source.dense.fn.cheapautom) gd) }
 
 def compileExternal := Driver.Compiler.transf_clight2_program Build.config (Prototype.selectionFor Build.config)
   Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration externalSource

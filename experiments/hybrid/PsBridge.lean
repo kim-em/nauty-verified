@@ -71,6 +71,7 @@ theorem ps_bridge (p : Placement) {rs m tr rs' m'}
     else if psName = rcName ∧ psSignature = rcSignature then Footprint.Sem RefineCore.spec
     else if psName = psName ∧ psSignature = psSignature then Footprint.Sem PermsetCore.spec
     else if psName = puName ∧ psSignature = puSignature then Footprint.Sem PutCore.spec
+    else if psName = caName ∧ psSignature = caSignature then Footprint.Sem CheapautomLeaf.spec
     else Statement.extSem psName psSignature) se vs m t v m' at h
   have ne : ¬ (psName = leafName ∧ psSignature = leafSignature) := fun e => by
     have := e.1; revert this; decide +kernel

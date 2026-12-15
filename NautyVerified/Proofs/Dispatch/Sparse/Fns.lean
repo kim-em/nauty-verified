@@ -58,11 +58,11 @@ kernel_rfl type_freedynS : type_of_fundef (.Internal sparse.fn.nausparse_freedyn
 kernel_rfl type_initS : type_of_fundef (.Internal sparse.fn.init_sg) = initType
 kernel_rfl type_refineS : type_of_fundef (.Internal sparse.fn.refine_sg) = refineType
 
-kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 78) =
+kernel_rfl funct_cheapautomS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 349) =
   some (.Internal sparse.fn.cheapautom_sg)
-kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 232) =
+kernel_rfl funct_checkS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 73) =
   some (.Internal sparse.fn.nausparse_check)
-kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 136) =
+kernel_rfl funct_freedynS : Genv.find_funct_ptr sparseGe.genv_genv (PArith.BinPos.Pos.of_nat 264) =
   some (.Internal sparse.fn.nausparse_freedyn)
 
 theorem ng {z x : block} (h : z ∉ sparseGlobs) (hx : x ∈ sparseGlobs := by decide) : z ≠ x :=
@@ -83,27 +83,39 @@ theorem inUse_L {m : mem} (hw : sparseWork m) {b z : block} (hb : InUse m sparse
 theorem sparse_isautom (xi : ExternalCalls) : sparseRep.IsautomFn xi sparseRep.isautom := by
   refine ⟨_, by simp [Genv.find_funct, sparseRep, Sparse.funct_isautom], type_isautomS,
     fun g gl bg gofs bpm pofs perm M => ?_⟩
-  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, _, hp, hps, hsep⟩ => ?_
+  refine Satisfies.of_pre fun args m ⟨hargs, hc, ⟨G, hG, hg, _⟩, hgo, hp, hps, hsep⟩ => ?_
   subst hG
   have hw := hc.work
   obtain ⟨cap, b, st, mk, hM⟩ := hw.2.2.1
+  have hz' : ∀ z, Sparse.Isautom.GraphZ bg gl.bv gl.bd gl.be bpm z →
+      z ∈ sparseRep.graphBlocks gl bg ++ [bpm] := by
+    intro z hz
+    rcases hz with rfl | rfl | rfl | rfl | rfl <;> simp
   refine ⟨_, Satisfies.grow (Sparse.Isautom.isautom_satisfies G bg gofs gl.bv gl.vo gl.bd gl.dofs
     gl.be gl.eo bpm pofs perm M cap b st mk),
-    ⟨hargs, hg, hp, hps, hM, hc.n0, by have := hc.nlt; omega, ?_⟩, ?_⟩
+    ⟨hargs, hg, hp, hps, hM, hc.n0, by have := hc.nlt; omega, ?_, hgo, hw.2.2.2.2.2.2.2.2,
+      hw.2.2.2.2.2.2.1.2.2.1, hsep.distinct, ?_, ?_⟩, ?_⟩
   · intro z hz
-    obtain ⟨hv, hgl, -, hne⟩ := sep_z hsep (z := z)
-      (by rcases hz with rfl | rfl | rfl | rfl | rfl <;> simp)
+    obtain ⟨hv, hgl, -, hne⟩ := sep_z hsep (hz' z hz)
     exact ⟨hv, ng hgl, ng hgl, ng hgl, fun h0 => hne (vm1_inUse hM h0)⟩
-  · rintro t v m' ⟨⟨rfl, hv, cap', b', st', mk', hM', -, hr, hu, -⟩, hval⟩
-    have hW : ∀ z, Sparse.MarksS m cap b b' z → z ∈ [VM1, VM1S, VM1V] ∨
+  · intro z hz
+    obtain ⟨-, hgl, -, -⟩ := sep_z hsep (hz' z hz)
+    exact ⟨ng hgl, ng hgl⟩
+  · intro h0
+    exact ⟨inUse_L hw (vm1_inUse hM h0), inUse_L hw (vm1_inUse hM h0)⟩
+  · rintro t v m' ⟨⟨rfl, hv, cap', b', st', mk', hM', -, hr, hu, -, hia'⟩, hval⟩
+    have hW : ∀ z, (Sparse.MarksS m cap b b' z ∨ z = Sparse.Isautom.Block.nvIasgArg) →
+        z ∈ [VM1, VM1S, VM1V, Sparse.Isautom.Block.nvIasgArg] ∨
         InUse m [(VM1, VM1S, 2)] z ∨ ¬ Mem.valid_block m z ∨ False := by
-      rintro z (rfl | rfl | rfl | ⟨h0, rfl⟩ | ⟨h0, rfl⟩)
+      rintro z ((rfl | rfl | rfl | ⟨h0, rfl⟩ | ⟨h0, rfl⟩) | rfl)
       · exact .inl (by simp)
       · exact .inl (by simp)
       · exact .inl (by simp)
       · exact .inr (.inl ⟨_, List.mem_singleton_self _, cap, h0, hM.dyn⟩)
       · exact .inr (.inr (.inl h0))
-    refine ⟨rfl, hv, sparse_step hw hval hu [VM1, VM1S, VM1V] [(VM1, VM1S, 2)] (by decide)
+      · exact .inl (by simp)
+    refine ⟨rfl, hv, sparse_step hw hval hu [VM1, VM1S, VM1V, Sparse.Isautom.Block.nvIasgArg]
+      [(VM1, VM1S, 2)] (by decide)
       (by simp [sparseSlots]) (by decide) hW (fun _ h => h.elim) ?_ ?_ ⟨_, _, _, _, hM'⟩
       (marks2_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
         (by decide) (by decide) (by decide))
@@ -111,7 +123,7 @@ theorem sparse_isautom (xi : ExternalCalls) : sparseRep.IsautomFn xi sparseRep.i
         (by decide) (by decide))
       (wints_keep hw hu (by decide) (by simp [sparseSlots]) hW (fun _ h => h.elim) (by decide)
         (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-      (fun _ h => h.elim) (.inl (by decide))⟩
+      (fun _ h => h.elim) (.inl (by decide)) (.inl (by decide)) (.inr hia')⟩
     · intro p hp
       rw [List.mem_singleton] at hp; subst hp
       exact ⟨cap, b, cap', b', hM.dyn, hM'.dyn, hr⟩
@@ -210,7 +222,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
       fun e => hw.1.notin _ (hu4 k hk) (e ▸ wglobs_L (by decide))⟩
   refine ⟨_, Satisfies.grow (Sparse.Targetcell.targetcell_satisfies G bg gofs gl.bv gl.vo gl.bd
     gl.dofs gl.be gl.eo bl lofs lab bp pofs ptn level tcLevel dg hint M c b),
-    ⟨hargs, ⟨hg, hl, hlsm, hlon, hp, hps, hpsm, hpl, hlev, hW4, hints, hw.2.2.2.2.2.2.2,
+    ⟨hargs, ⟨hg, hl, hlsm, hlon, hp, hps, hpsm, hpl, hlev, hW4, hints, hw.2.2.2.2.2.2.2.1,
       hw.2.2.2.2.2.2.1.2.2.1, hgsep, fun z hz => ?_, hc.n0, hc.nlt,
       (List.pairwise_cons.1 hsep.distinct).2, fun z hz => ?_⟩,
       hh, hh0, htc⟩, ?_⟩
@@ -245,7 +257,7 @@ theorem sparse_targetcell (xi : ExternalCalls) : sparseRep.TargetcellFn xi spars
         ⟨⟨c' 0, b' 0, hW4'.dyn 0, hI 0 (by decide) (hw.2.2.2.2.2.1.1.at (hW4.dyn 0))⟩,
           ⟨c' 1, b' 1, hW4'.dyn 1, hI 1 (by decide) (hw.2.2.2.2.2.1.2.1.at (hW4.dyn 1))⟩,
           ⟨c' 3, b' 3, hW4'.dyn 3, hI 3 (by decide) (hw.2.2.2.2.2.1.2.2.at (hW4.dyn 3))⟩⟩
-        (fun _ h => h.elim) (.inl (by decide)) (.inr (hbcI hw.2.2.2.2.2.2.2))⟩
+        (fun _ h => h.elim) (.inl (by decide)) (.inr (hbcI hw.2.2.2.2.2.2.2.1))⟩
     · intro p hp
       obtain ⟨k, rfl⟩ := workSlot_inv hp
       exact ⟨c k, b k, c' k, b' k, hW4.dyn k, hW4'.dyn k, hr k⟩
