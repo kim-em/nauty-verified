@@ -141,7 +141,6 @@ theorem tc_ptn (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int) (
     case h_len => exact Int.toBytes_length _ _
     tactic =>
     simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-    sym => kstep 1; tactic =>
     refine hK.out (f1 hle) hc1' _ (hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl rfl ?_
     tsimp; exact tv_sx_int hcc.1 hcc.2
 
