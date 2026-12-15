@@ -3,8 +3,8 @@ import Track4.Fn.T3Refine.NcCountT3
 /-!
 # The iteration-7 count part: the loops (K4)
 
-* `t7_loop`: the count loop (`.Ln_pelem` or `.Ln_welem`, by `sp.pair`) from member `i` to
-  `.Ln_counted` and its bucket load (`kNCounted2`), by induction (`NcCI.step`; at the end `NcCI.last`: the result of `members`);
+* `t7_end`: `.Ln_counted`'s bucket load (`kNCounted2`) after the last member (the count loops
+  themselves run in `t3_rcnt` and `t3_rsel` since iteration 13);
 * `t7_zero`: `.Ln_zero` (`bucket[j..bmax] = 0`) to `.Ln_tally`;
 * `t7_tally`: `.Ln_tally` from member `i` to `kNGroups`, the bucket the histogram `ncTB`.
 -/
@@ -160,9 +160,6 @@ def NcKeepD (d d' : MachineData) : Prop :=
     d'.regs.r13 = d.regs.r13 ∧ d'.regs.r14 = d.regs.r14 ∧ d'.regs.r15 = d.regs.r15 ∧
     d'.regs.rbx = d.regs.rbx ∧ d'.regs.rbp = d.regs.rbp ∧ d'.rom = d.rom ∧ d'.df = d.df
 
-/-- The count loop's head: `.Ln_pelem` in pair mode, `.Ln_welem` in window mode. -/
-def ncHead (sp : Spl) : Nat := if sp.pair then kNPelem else kNWelem
-
 /-- The end of the count loop (at `.Ln_counted`): the counts `r.1`, `r10 = bmin`, `r11 = bmax`
 of `members`' result `r`, and `NcH` (the bucket `r.2.1` is the histogram inside `[bmin, bmax]`). -/
 def NcLEnd (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
@@ -194,93 +191,5 @@ theorem t7_end (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int)
     by rw [hk3.2.2.2.1, h102, e2, BitVec.ofInt_natCast],
     by rw [hk3.2.2.2.2.1, h112, e3, BitVec.ofInt_natCast],
     by rw [e1]; exact hCI'.hcnt, by rw [e1]; exact hH⟩
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 1000000 in
-theorem t7_loop (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int)
-    (cell1 cell2 : Nat) (r : (Nat → Int) × (Nat → Int) × Nat × Nat) (hF : Fx P) (hS : SpOk P sp)
-    (hlab : ∀ i < P.n, 0 ≤ s0.lab i ∧ s0.lab i < P.n) (hc2 : cell2 < P.n) (h12 : cell1 < cell2)
-    (hm2 : ncMode sp ≠ 2) :
-    ∀ (m i : Nat) (cnt : Nat → Int) (bminI bmaxI : Int) (d : MachineData),
-      cell2 + 1 - i = m → i ≤ cell2 →
-      NcCI P s0.ws sp s0.lab s0.bucket cell1 cell2 r i cnt bminI bmaxI →
-      At t P { s0 with count := cnt } fr d → MapN P sp s0.ws fr d →
-      d.regs.r8.toBitVec = BitVec.ofNat 64 i → d.regs.r9.toBitVec = BitVec.ofNat 64 cell2 →
-      (sp.pair = true → d.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) →
-      d.regs.r10.toBitVec = BitVec.ofInt 64 bminI →
-      d.regs.r11.toBitVec = BitVec.ofInt 64 bmaxI →
-      Eventually (step1 t3Prog.toExecutable) (NcLEnd t P sp s0 fr cell1 cell2 r)
-        ⟨d, tA (ncHead sp)⟩ := by
-  have hnl : P.n < 1073741824 := hF.nlt
-  intro m
-  induction m with
-  | zero => intro i _ _ _ _ hm hi; omega
-  | succ m ih =>
-    intro i cnt bminI bmaxI d hm hi hCI ha hN h8 h9 hdi h10 h11
-    have hin : i < P.n := by omega
-    obtain ⟨hl0, hl1⟩ := hlab i hin
-    have hlv : s0.lab i = (((s0.lab i).toNat : Nat) : Int) := by omega
-    have hvn : (s0.lab i).toNat < P.n := by omega
-    obtain ⟨hc, hCI'⟩ := hCI.step hi hnl
-    obtain ⟨hb1, hb1', hb2, hb2'⟩ := hCI.ranges hnl
-    generalize (s0.lab i).toNat = v at hlv hvn hc hCI'
-    generalize hcv : vcount P.par s0.ws sp v = c at hc hCI'
-    -- after the tail (either mode): on to the next member or the end
-    have hafter : ∀ (d2 : MachineData) (pc2 : Int64),
-        ((i + 1 ≤ cell2 ∧ pc2 = tA (ncHead sp)) ∨ (cell2 < i + 1 ∧ pc2 = tA kNCounted)) →
-        At t P { s0 with count := upd cnt i (c : Int) } fr d2 →
-        d2.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1) →
-        d2.regs.r10.toBitVec = BitVec.ofInt 64 (min bminI (c : Int)) →
-        d2.regs.r11.toBitVec = BitVec.ofInt 64 (max bmaxI (c : Int)) → NcKeepD d d2 →
-        (sp.pair = true → d2.regs.rdi = d.regs.rdi) →
-        Eventually (step1 t3Prog.toExecutable) (NcLEnd t P sp s0 fr cell1 cell2 r) ⟨d2, pc2⟩ := by
-      intro d2 pc2 hpc ha2 h82 h102 h112 hk2 hrd
-      obtain ⟨k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
-      have hN2 : MapN P sp s0.ws fr d2 := hN.ncCongr k4 k6 k8 k5 k7 k9
-      rcases hpc with ⟨hlt, rfl⟩ | ⟨hgt, rfl⟩
-      · exact ih (i + 1) _ _ _ d2 (by omega) hlt hCI' ha2 hN2 h82 (by rw [k3]; exact h9)
-          (fun hp => by rw [hrd hp]; exact hdi hp) h102 h112
-      · have hie : i + 1 = cell2 + 1 := by omega
-        rw [hie] at hCI'
-        exact t7_end t P sp s0 fr cell1 cell2 r _ _ _ d2 h12 hCI' ha2 hN2 (by rw [k3]; exact h9) h102 h112
-    cases hp : sp.pair
-    · rw [show ncHead sp = kNWelem by simp [ncHead, hp]]
-      refine eventually_trans _ _ _ _ (t7_wcount t P sp _ fr d i v ha hN hF hS hp hm2 hin hvn hlv h8) ?_
-      rintro ⟨d1, pc1⟩ ⟨hpc1, hax1, hk1⟩
-      simp only at hpc1 hax1 hk1
-      obtain rfl : pc1 = tA kNWst := hpc1
-      rw [hcv] at hax1
-      have hN1 := hk1.mapN hN
-      refine eventually_trans _ _ _ _ (t7_wtail t P _ fr d1 i c cell2 bminI bmaxI (hk1.at ha) hF hi hc2 hc
-        ⟨hb1, hb1'⟩ ⟨hb2, hb2'⟩ (by rw [hk1.2.1]; exact h8) (by rw [hk1.2.2.1]; exact h9) hax1
-        hN1.r14 (by rw [hk1.2.2.2.1]; exact h10) (by rw [hk1.2.2.2.2.1]; exact h11)) ?_
-      rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, h82, h102, h112, hk2⟩
-      simp only at hpc2 ha2 h82 h102 h112 hk2
-      have hkc : NcKeepD d d2 := by
-        obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
-        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14⟩ := hk1
-        exact ⟨k2.trans a1, k3.trans a3, k4.trans a6, k5.trans a7, k6.trans a8, k7.trans a9,
-          k8.trans a10, k9.trans a11, k10.trans a13, k11.trans a14⟩
-      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc (fun h => by revert h; simp [hp])
-      simpa [ncHead, hp] using hpc2
-    · rw [show ncHead sp = kNPelem by simp [ncHead, hp]]
-      refine eventually_trans _ _ _ _ (t7_pcount t P sp _ fr d i v ha hN hF hS hp hm2 hin hvn hlv h8 (hdi hp)) ?_
-      rintro ⟨d1, pc1⟩ ⟨hpc1, hax1, hk1⟩
-      simp only at hpc1 hax1 hk1
-      obtain rfl : pc1 = tA kNPst := hpc1
-      rw [hcv] at hax1
-      have hN1 := hk1.mapN hN
-      refine eventually_trans _ _ _ _ (t7_ptail t P _ fr d1 i c cell2 bminI bmaxI (hk1.at ha) hF hi hc2 hc
-        ⟨hb1, hb1'⟩ ⟨hb2, hb2'⟩ (by rw [hk1.2.2.1]; exact h8) (by rw [hk1.2.2.2.1]; exact h9) hax1
-        hN1.r14 (by rw [hk1.2.2.2.2.1]; exact h10) (by rw [hk1.2.2.2.2.2.1]; exact h11)) ?_
-      rintro ⟨d2, pc2⟩ ⟨hpc2, ha2, h82, h102, h112, hk2⟩
-      simp only at hpc2 ha2 h82 h102 h112 hk2
-      have hkc : NcKeepD d d2 := by
-        obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11⟩ := hk2
-        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := hk1
-        exact ⟨k2.trans a2, k3.trans a4, k4.trans a7, k5.trans a8, k6.trans a9,
-          k7.trans a10, k8.trans a11, k9.trans a12, k10.trans a14, k11.trans a15⟩
-      refine hafter d2 pc2 ?_ ha2 h82 h102 h112 hkc (fun _ => hk2.1.trans hk1.1)
-      simpa [ncHead, hp] using hpc2
 
 end Track3.Refine

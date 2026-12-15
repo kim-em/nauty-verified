@@ -184,7 +184,7 @@ theorem rs_first (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 i) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 c) :
     Eventually (step1 t3rselProg.toExecutable) (fun st =>
-      ((i + 1 ≤ cell2 ∧ st.pc = sA 23) ∨ (cell2 < i + 1 ∧ st.pc = sA 37 + -3522)) ∧
+      ((i + 1 ≤ cell2 ∧ st.pc = sA 23) ∨ (cell2 < i + 1 ∧ st.pc = sA 37 + -3512)) ∧
       At t P s fr st.data ∧ st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1) ∧
       st.data.regs.r10.toBitVec = BitVec.ofNat 64 c ∧ st.data.regs.r11.toBitVec = BitVec.ofNat 64 c ∧
       NcKeepD d st.data)
@@ -236,7 +236,7 @@ theorem rs_eqtail (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
     (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 c) (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 c0) :
     Eventually (step1 t3rselProg.toExecutable) (fun st =>
       ((c = c0 ∧ st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1) ∧
-          ((i + 1 ≤ cell2 ∧ st.pc = sA 23) ∨ (cell2 < i + 1 ∧ st.pc = sA 37 + -3522))) ∨
+          ((i + 1 ≤ cell2 ∧ st.pc = sA 23) ∨ (cell2 < i + 1 ∧ st.pc = sA 37 + -3512))) ∨
         (c ≠ c0 ∧ st.pc = sA 44 ∧ st.data.regs.r8 = d.regs.r8)) ∧
       At t P s fr st.data ∧ st.data.regs.rax = d.regs.rax ∧ st.data.regs.r10 = d.regs.r10 ∧
       st.data.regs.r11 = d.regs.r11 ∧ NcKeepD d st.data)
@@ -304,7 +304,7 @@ theorem rs_mmtail (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
     (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 bminI)
     (h11 : d.regs.r11.toBitVec = BitVec.ofInt 64 bmaxI) :
     Eventually (step1 t3rselProg.toExecutable) (fun st =>
-      ((i + 1 ≤ cell2 ∧ st.pc = sA 37) ∨ (cell2 < i + 1 ∧ st.pc = sA 53 + -3573)) ∧
+      ((i + 1 ≤ cell2 ∧ st.pc = sA 37) ∨ (cell2 < i + 1 ∧ st.pc = sA 53 + -3563)) ∧
       At t P s fr st.data ∧ st.data.regs.r8.toBitVec = BitVec.ofNat 64 (i + 1) ∧
       st.data.regs.r10.toBitVec = BitVec.ofInt 64 (min bminI (c : Int)) ∧
       st.data.regs.r11.toBitVec = BitVec.ofInt 64 (max bmaxI (c : Int)) ∧ NcKeepD d st.data)
@@ -377,7 +377,7 @@ theorem rs_mmtail (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mac
 with the count loop's invariant after the last member. -/
 def RsEnd (t : MachineData) (P : TP) (sp : Spl) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
     (r : (Nat → Int) × (Nat → Int) × Nat × Nat) (st : MachineState) : Prop :=
-  (st.pc = sA 37 + -3522 ∨ st.pc = sA 53 + -3573) ∧ ∃ (cnt : Nat → Int) (bminI bmaxI : Int),
+  (st.pc = sA 37 + -3512 ∨ st.pc = sA 53 + -3563) ∧ ∃ (cnt : Nat → Int) (bminI bmaxI : Int),
     NcCI P s0.ws sp s0.lab s0.bucket cell1 cell2 r (cell2 + 1) cnt bminI bmaxI ∧
     At t P { s0 with count := cnt } fr st.data ∧ MapN P sp s0.ws fr st.data ∧
     st.data.regs.r9.toBitVec = BitVec.ofNat 64 cell2 ∧

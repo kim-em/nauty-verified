@@ -81,8 +81,8 @@ theorem nc_mash_end (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.r10, .r11] d d' →
       (d'.dmem =⋆ Body P { S with count := upd (upd S.count cell1 nx) (cell1 + 1) cell2 } fr) →
       d'.regs.r10.toBitVec = BitVec.ofInt 64 nx → d'.regs.r11.toBitVec = BitVec.ofNat 64 cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 556⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 418⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 559⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 420⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   have hc1 : cell1 < P.n := by omega
