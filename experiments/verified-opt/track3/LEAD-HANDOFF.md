@@ -27,7 +27,8 @@ branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF
   - Send main the final it14 candidate with its forms and cost.
   - B4 (1.0047/1.0072) is dropped; it is a possible bundle filler only.
 - **Dense it14 = EW3 alone (main approved).** t3/dq 496efeaa, ELF 98768e05, 1.0585/1.0569 vs 6639844e, no new forms. B4 is parked as a later bundle filler (283121de; cheaper once B2 is proved). The bundle B4EW3 is 432313c1 / edf913b8.
-  - Before staffing: a 10-round alignment gate (`l12/g14/run.sh`, DQ's builds `l12/dq/bEW3{,-al16,-al48}`). t3_iaex is shifted; t3_isautom keeps its fixed slot address, and its old body already moves by 5 bytes.
+  - PASSED +0 1.0600/1.0564, +16 1.0590/1.0589, +48 1.0595/1.0566; clean rebuild 98768e05 ok. **P14 aa4c02abfae41993b** (wt-p14, t3/p14, `l12/p14-lean`) proves it.
+  - Gate: a 10-round alignment gate (`l12/g14/run.sh`, DQ's builds `l12/dq/bEW3{,-al16,-al48}`). t3_iaex is shifted; t3_isautom keeps its fixed slot address, and its old body already moves by 5 bytes.
   - Proof: an agent on a branch from P13a's base (t3/i13 1e30bb0e or later) with the pair-cover lemma against PureMain's RowW, rebased at integration.
   - Conditions: IsautomC unchanged, empty trusted diff, still-decoding E6 flips in t3_iaex's phases, clean-checkout rebuild and re-gate at integration, check_trust_d14 under a Monitor.
 - DQ a814eba10c8615548 (wt-dq, t3/dq from b700f3e1, brief `l12/meas-brief13.txt`, 3 h box): dense it14 candidates vs 6639844e, starting with a profile at THROTTLE = 0 (`l12/prof/d13-bysym.txt`). New baseline copy: `l12/base/dense-6639844e`.
