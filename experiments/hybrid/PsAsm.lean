@@ -1,11 +1,12 @@
 import PsLoops
-import PsSpec
+import PsSpecProof
 
 /-!
 # `permset_core.S` implements `PermsetCore.onBytes` (model level)
 
 `ctx_spec` runs the routine from its entry: the arguments (`blk_entry`), `EMPTYSET` (`loop_zero`),
-`w = 0` (`blk_z0`), the words (`loop_words`) and the return of `0` (`blk_ret`).
+`w = 0` (`blk_z0`), the words (`loop_words`) and the return of `0` (`blk_ret`). `ps_native`: the linked
+bytes meet the byte-level contract `PsNative`.
 -/
 
 namespace NautyVerified.Hybrid.PsAsm
@@ -43,5 +44,9 @@ theorem ctx_spec : CtxSpec := by
   rintro u ⟨hpc, hr, hm', hdf⟩
   refine ⟨hpc, by rw [hr]; rfl, by rw [hr, hX3.rsp], ⟨by rw [hr, hX3.rbx], by rw [hr, hX3.rbp], by rw [hr, hX3.r12],
     by rw [hr, hX3.r13], by rw [hr, hX3.r14], by rw [hr, hX3.r15]⟩, by rw [hdf, hX3.df], by rw [hm']; exact hI3⟩
+
+/-- `permset_core.S`, linked anywhere, implements `PermsetCore.onBytes`. -/
+theorem ps_native : PsNative ps.toExecutable :=
+  ps_native_of_ctx ctx_spec
 
 end NautyVerified.Hybrid.PsAsm
