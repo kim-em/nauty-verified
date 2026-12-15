@@ -270,29 +270,7 @@ t3_refine:
 	   never c1 (c1 < c2 there), so every other load and store is the C's.
 	   At .Lt_out: rcx = labc1 = lab[c1] (just loaded at .Lt_part), not in gptr; c1 <= c2. */
 .Lt_out:
-	cmpq	%rdx, %rsi
-	je	.Lt_oend		/* c1 == c2: the C's last swap is lab[c1] with itself */
-.Lt_o:					/* loop head: c1 < c2, rcx = labc1 (not in gptr) */
-	movslq	(%r12,%rdx,4), %rax	/* lab[c2] */
-	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
-	movq	%rax, %rcx		/* labc1 = old lab[c2] (lab[c1] in the C) */
-	shrq	$6, %rax
-	movq	(%rdi,%rax,8), %rbx
-	shlq	%cl, %rbx		/* bit labc1 of the row to the sign */
-	decq	%rdx			/* --c2 */
-	testq	%rbx, %rbx
-	js	.Lt_oin			/* ISELEMENT(gptr, labc1): the run ends */
-	cmpq	%rdx, %rsi
-	jne	.Lt_o
-.Lt_oend:				/* c1 == c2, labc1 not in gptr */
-	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
-	decq	%rdx			/* --c2: c2 = c1 - 1 */
-	jmp	.Lt_parted
-.Lt_oin:				/* c1 <= c2, labc1 in gptr */
-	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
-	incq	%rsi			/* ++c1 */
-	cmpq	%rdx, %rsi
-	jle	.Lt_part
+	jmp	t3_rout			/* DM-T2: the out-step run, out of line */
 .Lt_parted:				/* here c1 = c2 + 1 */
 	movq	%r8, %r11		/* prev = cell1 */
 	cmpq	%r8, %rdx
@@ -769,7 +747,7 @@ t3_refine:
 	.globl t3_pad0
 	.type t3_pad0,@function
 t3_pad0:
-	.p2align 6
+	.nops 0x40a140 - (0x4098c0 + (. - t3_refine)), 11	/* DM-T2: t3_targetcell stays at 0x40a140 */
 	.size t3_pad0, .-t3_pad0
 
 /* t3_targetcell(g, lab, ptn, level, tc_level, digraph, hint, m, n): naugraph.c's targetcell
@@ -1858,6 +1836,83 @@ t3_rsel:
 	jle	.Lrs_loop
 	jmp	.Ln_counted
 	.size t3_rsel, .-t3_rsel
+
+	.globl t3_pad9
+	.type t3_pad9,@function
+t3_pad9:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad9, .-t3_pad9
+
+/* t3_rout (DM-T2): t3_refine's trivial-pass run of out-steps at a fixed c1, out of line.
+   Entered by .Lt_out's jmp with Map T and rsi c1, rdx c2 (c1 <= c2), r8 cell1, r9 cell2,
+   r10 next, rdi gptr, rcx = labc1 = lab[c1] (just loaded), not in gptr.
+   Each step of the C swaps lab[c1] and lab[c2] and tests the new lab[c1]; here lab[c1]'s store
+   is deferred to the end of the run: inside the run lab[c1] is held in rcx, lab[c2] (c2 > c1)
+   is loaded and stored as in the C. Two steps per pass while c2 >= c1 + 2.
+   Exits (jmp only): .Lt_part / .Lt_parted as the C's loop would continue (rsi, rdx as there),
+   or, when no vertex of the cell is in gptr (c1 == cell1 at the end), straight to .Lt_cell with
+   prev = cell1, cell1 = next (what .Lt_parted/.Lt_next do for c2 = cell1 - 1 < cell1).
+   Clobbers rax, rbx, r11 (prev: dead until .Lt_parted writes it; set on the shortcut). */
+	.globl t3_rout
+	.type t3_rout,@function
+t3_rout:
+	cmpq	%rdx, %rsi
+	je	.Lro_end		/* c1 == c2: the C's last swap is lab[c1] with itself */
+	leaq	1(%rsi), %r11		/* c1 + 1 */
+	cmpq	%r11, %rdx
+	je	.Lro_1
+.Lro_2:					/* loop head: c2 >= c1 + 2, rcx = labc1 (not in gptr) */
+	movslq	(%r12,%rdx,4), %rax	/* lab[c2] */
+	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
+	movq	%rax, %rcx		/* labc1 = old lab[c2] */
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_inA
+	movslq	-4(%r12,%rdx,4), %rax	/* lab[c2 - 1] */
+	movl	%ecx, -4(%r12,%rdx,4)	/* lab[c2 - 1] = labc1 */
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	subq	$2, %rdx		/* c2 -= 2 */
+	testq	%rbx, %rbx
+	js	.Lro_in
+	cmpq	%r11, %rdx
+	jg	.Lro_2			/* c2 >= c1 + 2 */
+	jne	.Lro_end		/* c2 == c1 */
+.Lro_1:					/* c2 == c1 + 1: one step */
+	movslq	(%r12,%rdx,4), %rax
+	movl	%ecx, (%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	decq	%rdx			/* c2 = c1 */
+	testq	%rbx, %rbx
+	js	.Lro_in
+.Lro_end:				/* c1 == c2, labc1 not in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	cmpq	%r8, %rsi
+	jne	.Lro_end2
+	movq	%r8, %r11		/* no split: prev = cell1 */
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lt_cell
+.Lro_end2:
+	decq	%rdx			/* c2 = c1 - 1 */
+	jmp	.Lt_parted
+.Lro_inA:
+	decq	%rdx			/* --c2 */
+.Lro_in:				/* c1 <= c2, labc1 in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	incq	%rsi			/* ++c1 */
+	cmpq	%rdx, %rsi
+	jg	.Lro_parted
+	jmp	.Lt_part
+.Lro_parted:
+	jmp	.Lt_parted
+	.size t3_rout, .-t3_rout
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
