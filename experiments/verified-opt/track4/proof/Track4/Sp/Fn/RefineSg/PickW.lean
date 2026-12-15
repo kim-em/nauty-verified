@@ -39,7 +39,8 @@ theorem p60_jle442 : sparseProgs[60][442]? =
 theorem p60_jge (j : Nat) (h1 : 1 ≤ j) (h9 : j ≤ 9) : sparseProgs[60][345 + 8 * j]? =
     some (.instr (.regular .W64 .W64 (.jcc .ge "L40de83"))) := by
   show Sparse.chunk060[345 + 8 * j]? = _
-  interval_cases j <;> decide +kernel
+  have hj : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
+  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 theorem p60_sA344 : (placedExe 0x40aa40 Sparse.chunk060_expected).addrOf 344 = sA 344 := by
   decide +kernel
@@ -57,7 +58,9 @@ theorem p60_sAj (j : Nat) (h1 : 1 ≤ j) (h9 : j ≤ 9) :
     (placedExe 0x40aa40 Sparse.chunk060_expected).addrOf (345 + 8 * j) = sA (345 + 8 * j) ∧
     (placedExe 0x40aa40 Sparse.chunk060_expected).addrOf (345 + 8 * j + 1) =
       sA (345 + 8 * j + 1) := by
-  interval_cases j <;> exact ⟨by decide +kernel, by decide +kernel⟩
+  have hj : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
+  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-! ## The probes as one family -/
 
@@ -72,7 +75,8 @@ theorem pk_probeAt (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : 
       (PkStop t P st (fun j => refineSgProg.toExecutable.addrOf (min j 1555)) (j + 1))
       ⟨s, refineSgProg.toExecutable.addrOf (338 + 8 * (j + 1))⟩ := by
   obtain ⟨hS, hk, hb, hrbx, hrdi⟩ := hP
-  interval_cases j
+  have hj : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
+  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact pk_probe2 t P st V s hAd hF hS hk hb hrbx hrdi
   · exact pk_probe3 t P st V s hAd hF hS hk hb hrbx hrdi
   · exact pk_probe4 t P st V s hAd hF hS hk hb hrbx hrdi
@@ -165,7 +169,7 @@ theorem pkW (h963 : SegPick963W) (h887 : SegPick887W) (t : MachineData) (P : RP)
         (p60_jge j hj1 hj9) T3Triv.sparse_label_L40de83 (R := TP t P st j) ?_ ?_ ?_
       · rw [p60_addrOf, hA.1]
         have e : min (345 + 8 * j) 1555 = 345 + 8 * j := Nat.min_eq_left (by omega)
-        rw [e] at hpc
+        simp only [e] at hpc
         exact .done _ ⟨hpc, hT⟩
       · intro d hT hg
         obtain ⟨V, hI⟩ := hT.1 hg
