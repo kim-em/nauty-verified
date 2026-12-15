@@ -264,14 +264,35 @@ t3_refine:
 	cmpq	%rdx, %rsi
 	jle	.Lt_part
 	jmp	.Lt_parted
+	/* DM-T1: the run of out-steps at a fixed c1. Each step of the C swaps lab[c1] and lab[c2]
+	   and tests the new lab[c1]; here lab[c1]'s store is deferred to the end of the run
+	   (.Lt_oin / .Lt_oend): inside the run lab[c1] is held in rcx (labc1), lab[c2] is
+	   never c1 (c1 < c2 there), so every other load and store is the C's.
+	   At .Lt_out: rcx = labc1 = lab[c1] (just loaded at .Lt_part), not in gptr; c1 <= c2. */
 .Lt_out:
-	movslq	(%r12,%rdx,4), %rax
-	movl	%eax, (%r12,%rsi,4)	/* lab[c1] = lab[c2] */
-	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
-	decq	%rdx			/* --c2 */
-	movq	%rax, %rcx		/* the new lab[c1], kept (no reload) */
 	cmpq	%rdx, %rsi
-	jle	.Lt_test
+	je	.Lt_oend		/* c1 == c2: the C's last swap is lab[c1] with itself */
+.Lt_o:					/* loop head: c1 < c2, rcx = labc1 (not in gptr) */
+	movslq	(%r12,%rdx,4), %rax	/* lab[c2] */
+	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
+	movq	%rax, %rcx		/* labc1 = old lab[c2] (lab[c1] in the C) */
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx		/* bit labc1 of the row to the sign */
+	decq	%rdx			/* --c2 */
+	testq	%rbx, %rbx
+	js	.Lt_oin			/* ISELEMENT(gptr, labc1): the run ends */
+	cmpq	%rdx, %rsi
+	jne	.Lt_o
+.Lt_oend:				/* c1 == c2, labc1 not in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	decq	%rdx			/* --c2: c2 = c1 - 1 */
+	jmp	.Lt_parted
+.Lt_oin:				/* c1 <= c2, labc1 in gptr */
+	movl	%ecx, (%r12,%rsi,4)	/* lab[c1] = labc1 */
+	incq	%rsi			/* ++c1 */
+	cmpq	%rdx, %rsi
+	jle	.Lt_part
 .Lt_parted:				/* here c1 = c2 + 1 */
 	movq	%r8, %r11		/* prev = cell1 */
 	cmpq	%r8, %rdx
