@@ -171,4 +171,89 @@ theorem t_parted (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
           (THide.mk fun fr' d7 hb7 e13 e14 =>
             hEnd.out (tinv_link hn hF.levlt hs1 _ _ _ hc1' hc1n hc2 hc2' hnext) hc1' fr' d7 hb7 e13 e14)
 
+/-- The `.Lt_cell` loop's invariant (fuel `k`, the pass's final state `s'`). -/
+def TCInv (t : MachineData) (P : TP) (v : Nat) (s' : St) (k cell1 prev : Nat) (s : St)
+    (fr : SF → Int) (d : MachineData) : Prop :=
+  TvInv P s ∧ prev < P.n ∧ cell1 < 2 ^ 31 ∧ TvB t P v s fr d ∧
+    d.regs.r8.toBitVec = BitVec.ofNat 64 cell1 ∧ d.regs.r11.toBitVec = BitVec.ofNat 64 prev ∧
+    trivCellsE P.par v k cell1 prev s = some s'
+
+/-- `tc_step`'s exits: the pass's end, the next listed cell (fuel `k - 1`), or a nonsingleton
+cell `[cell1, cell2]` at `.Lt_part` with the rest of the model's run. -/
+def TCPost (t : MachineData) (P : TP) (v : Nat) (s' : St) (k cell1 : Nat) (s : St)
+    (q : MachineState) : Prop :=
+  (q.pc = tA kMain ∧ AtT t P s' q.data ∧ Scr P s') ∨
+  (q.pc = tA kTCell ∧ ∃ cell1' prev' s1 fr', TCInv t P v s' (k - 1) cell1' prev' s1 fr' q.data) ∨
+  (q.pc = tA 141 ∧ ∃ (cell2 : Nat) (lab : Nat → Int) (c1 c2 : Int) (fr' : SF → Int),
+      TvInv P s ∧ cell1 ≤ cell2 ∧ cell2 < P.n ∧ I32 (s.count cell1) ∧
+      (cell1 : Int) < s.count cell1 ∧
+      split P.par v (cell2 + 1 - cell1) s.lab cell1 cell2 = some (lab, c1, c2) ∧
+      trivCellsE P.par v (k - 1) (s.count cell1).toNat
+        (trivSplitE P.par cell1 cell2 (s.count cell1) c1 c2 { s with lab := lab }).2
+        (trivSplitE P.par cell1 cell2 (s.count cell1) c1 c2 { s with lab := lab }).1 = some s' ∧
+      TvC t P v s fr' cell1 cell2 (s.count cell1) q.data ∧
+      q.data.regs.rsi.toBitVec = BitVec.ofNat 64 cell1 ∧
+      q.data.regs.rdx.toBitVec = BitVec.ofInt 64 (cell2 : Int))
+
+set_option maxHeartbeats 2000000 in
+/-- **`.Lt_cell`** (`kTCell`): one listed cell. -/
+theorem tc_step (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P)
+    (k cell1 prev : Nat) (s : St) (fr : SF → Int) (d : MachineData)
+    (hI : TCInv t P v s' k cell1 prev s fr d) :
+    Eventually (step1 t3Prog.toExecutable) (TCPost t P v s' k cell1 s) ⟨d, tA kTCell⟩ := by
+  have hn := hF.nlt
+  obtain ⟨hinv, hprev, hc1, hb, hr8, hr11, h⟩ := hI
+  refine tc_head t P v s fr d hn cell1 hc1 hb hr8 (THide.mk fun hge d' hb' => ?_)
+    (THide.mk fun hlt d1 hb1 e1 e2 => ?_)
+  · cases k <;> simp only [trivCellsE, TP.par_n, hge, ↓reduceIte, Option.some.injEq] at h <;>
+    (subst h; exact .done _ (Or.inl ⟨rfl, ⟨fr, hb'.at_, hb'.loc, hb'.mapT⟩, hinv.scr⟩))
+  · obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := by
+      cases k with
+      | zero => simp only [trivCellsE, TP.par_n, hlt, ↓reduceIte, reduceCtorEq] at h
+      | succ k' => exact ⟨k', rfl⟩
+    simp only [trivCellsE, TP.par_n, hlt, ↓reduceIte] at h
+    split at h
+    · exact absurd h (by simp)
+    rename_i hnx
+    have hnext : I32 (s.count cell1) := hinv.scr.count cell1 hlt
+    refine tc_load t P v s fr d1 hn cell1 hlt hnext hb1 (by rw [e1]; exact hr8)
+      (THide.mk fun d2 hb2 e3 e4 e5 => ?_)
+    refine tc_ptn t P v s fr d2 hn hF.levlt cell1 hlt (hinv.ptn cell1 hlt) hinv.last
+      hinv.scr.count hb2 (by rw [e3, e1]; exact hr8) (THide.mk fun hle d3 hb3 e6 e7 e8 => ?_)
+      (THide.mk fun hgt hc1' d3 hb3 e6 e7 e8 e9 => ?_)
+    · simp only [TP.par_level] at h
+      simp only [hle, ↓reduceIte] at h
+      refine ts_single t P v s fr d3 hn cell1 prev (s.count cell1) hlt hprev hnext hb3
+        (by rw [e6, e3, e1]; exact hr8) (by rw [e7]; exact e5)
+        (by rw [e8, e4, e2]; exact hr11) (THide.mk fun d4 hb4 e10 e11 => ?_)
+      have hinv1 : TvInv P (if cell1 = 0 then s else
+          { s with count := upd s.count prev (s.count cell1) }) := by
+        split
+        · exact hinv
+        · exact ⟨hinv.lab, hinv.ptn, hinv.last, hinv.nc, ⟨fun i hi => by
+            simp only [upd]; split
+            · exact hnext
+            · exact hinv.scr.count i hi, hinv.scr.bucket, hinv.scr.workperm, hinv.scr.lc⟩⟩
+      exact .done _ (Or.inr (Or.inl ⟨rfl, _, _, _, fr, hinv1, hprev, by have := hnext.2; omega, hb4,
+        by rw [e10, tv_ofInt_toNat64 (by omega)], by rw [e11, e8, e4, e2]; exact hr11, h⟩))
+    · simp only [TP.par_level] at h
+      simp only [show ¬ s.ptn cell1 ≤ (P.level : Int) by omega, ↓reduceIte] at h
+      split at h
+      · exact absurd h (by simp)
+      rename_i cell2 hend
+      obtain ⟨hlo, hhi, hval⟩ := tv_endAt hend
+      simp only [TP.par_n] at hhi
+      have hce1 : cell1 ≤ cell2 := by omega
+      have hce2 : cell2 < P.n := by omega
+      have hr9 : d3.regs.r9.toBitVec = BitVec.ofNat 64 cell2 := by
+        rw [e9, hval, BitVec.ofInt_natCast]
+      refine ts_split t P v s fr d3 cell1 cell2 (s.count cell1)
+        ⟨hb3, by rw [e6, e3, e1]; exact hr8, hr9, by rw [e7]; exact e5⟩
+        (THide.mk fun d4 hc4 e10 e11 => ?_)
+      split at h
+      · exact absurd h (by simp)
+      rename_i lab c1 c2 hsp
+      exact .done _ (Or.inr (Or.inr ⟨rfl, cell2, lab, c1, c2, fr, hinv, hce1, hce2, hnext,
+        by omega, hsp, h, hc4, e10, e11⟩))
+
 end Track3.Refine
