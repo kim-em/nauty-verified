@@ -48,9 +48,9 @@ theorem t7_lea1 (x : UInt64) :
 
 abbrev kNCounted2 : Nat := 410  -- after `.Ln_counted`'s `movq S_BUCKET, %rdi`: `movq S_CELL1, %r8`
 
-/-- `.Ln_counted`: `rdi = bucket`. -/
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
+/-- `.Ln_counted`: `rdi = bucket`. -/
 theorem t9_bload (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
     (ha : At t P s fr d) :
     Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kNCounted2 ∧
