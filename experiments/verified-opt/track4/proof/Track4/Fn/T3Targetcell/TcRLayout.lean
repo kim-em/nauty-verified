@@ -17,6 +17,8 @@ open Kraken.X64
 open Track4.Dense (denseProg chunk056 chunk056_layout chunk056_eventually' chunk070
   chunk070_layout chunk070_eventually')
 
+set_option maxRecDepth 100000
+
 theorem chunk070_eq : chunk070 = t3tcRProg := by decide
 
 /-- `t3tcProg` placed as chunk056. -/
@@ -25,14 +27,14 @@ noncomputable def L56 : WellFormedLayout t3tcProg := chunk056_eq ▸ chunk056_la
 noncomputable def L70 : WellFormedLayout t3tcRProg := chunk070_eq ▸ chunk070_layout
 
 theorem exe_cast {p q : Program} (h : q = p) (L : WellFormedLayout q) :
-    (letI := h ▸ L; p.toExecutable) = (letI := L; q.toExecutable) := by
+    (letI : WellFormedLayout p := h ▸ L; p.toExecutable) = (letI := L; q.toExecutable) := by
   subst h; rfl
 
 theorem exe56 : (letI := L56; t3tcProg.toExecutable) = (letI := chunk056_layout; chunk056.toExecutable) :=
-  exe_cast chunk056_eq chunk056_layout
+  exe_cast (p := t3tcProg) (q := chunk056) chunk056_eq chunk056_layout
 
 theorem exe70 : (letI := L70; t3tcRProg.toExecutable) = (letI := chunk070_layout; chunk070.toExecutable) :=
-  exe_cast chunk070_eq chunk070_layout
+  exe_cast (p := t3tcRProg) (q := chunk070) chunk070_eq chunk070_layout
 
 theorem lift56 {post : MachineState → Prop} {init : MachineState}
     (h : letI := L56; Eventually (step1 t3tcProg.toExecutable) post init) :
@@ -71,7 +73,7 @@ theorem jmp_xW4 : @rXW4 L70 = @tA L56 kRstore := by
   decide +kernel
 
 theorem jmp_xW2 : @rXW2 L70 = @tA L56 kW1x := by
-  show @rA L70 131 + -2040 = _; rw [a56, a70]; letI := chunk056_layout; letI := chunk070_layout
+  show @rA L70 132 + -2040 = _; rw [a56, a70]; letI := chunk056_layout; letI := chunk070_layout
   decide +kernel
 
 end Track3.Targetcell

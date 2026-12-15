@@ -20,10 +20,11 @@ set_option maxHeartbeats 1000000 in
 /-- **`SegW2i`** proved. -/
 theorem segW2i_ok : SegW2i := by
   intro t P s fr d st v2 e lo hi ha hm
+  have h1 := fr_load ha.mem .ws
   sym =>
   kstep 1
   case h_mem => tactic =>
-    refine at_eq (fr_load ha.mem .ws) ?_
+    refine at_eq h1 ?_
     tsimp; exact slot_eq ha.rsp .ws rfl
   case h_len => exact Int.toBytes_length _ _
   tactic =>

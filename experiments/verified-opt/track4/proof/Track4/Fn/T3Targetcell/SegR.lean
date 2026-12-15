@@ -107,7 +107,7 @@ theorem rowD (hT : TcROk) (t : MachineData) (P : TP) (s s' : St) (fr : SF → In
     have hB : KbRowB 0 v2 s.bucket 0 (kbPairR P s nnt v2) := kb_pairRow_bounds _ _ _ _ _ _ _ _ _ _
     have han := kb_lab_lt hF (i := (s.workperm v2).toNat) (by omega)
     have hbn := kb_lab_lt hF hst
-    have fin : ∀ q, (q.pc = tA kR ∧ At t P (kbRowSt s v2 (kbPairR P s nnt v2)) fr q.data ∧
+    have fin : ∀ q : MachineState, (q.pc = tA kR ∧ At t P (kbRowSt s v2 (kbPairR P s nnt v2)) fr q.data ∧
         MapR P (v2 + 1) q.data ∧ RInv P nnt (v2 + 1) (kbRowSt s v2 (kbPairR P s nnt v2))) →
         (q.pc = tA kR ∧ ∃ sN w, rows P.par nnt k (v2 + 1) sN = some s' ∧
           RInv P nnt (v2 + 1) sN ∧ At t P { sN with ws := w } fr q.data ∧
@@ -150,7 +150,7 @@ theorem rowD (hT : TcROk) (t : MachineData) (P : TP) (s s' : St) (fr : SF → In
       kb_wRange_bounds P.par hF.lab hF.nM hF.ptnLast _ _ _ _ lo hi hst (Nat.le_refl _) hw0 hwr
     have hB : KbRowB 0 v2 s.bucket 0 (wRow P s ws nnt lo hi v2) :=
       kb_winRow_bounds _ _ _ _ _ _ _ _ _ _ _
-    have fin : ∀ (w : Nat → BitVec 64) q,
+    have fin : ∀ (w : Nat → BitVec 64) (q : MachineState),
         (q.pc = tA kR ∧ At t P (kbRowSt { s with ws := w } v2 (wRow P s ws nnt lo hi v2)) fr q.data ∧
           MapR P (v2 + 1) q.data ∧
           RInv P nnt (v2 + 1) (kbRowSt { s with ws := w } v2 (wRow P s ws nnt lo hi v2))) →
@@ -158,7 +158,8 @@ theorem rowD (hT : TcROk) (t : MachineData) (P : TP) (s s' : St) (fr : SF → In
           RInv P nnt (v2 + 1) sN ∧ At t P { sN with ws := w } fr q.data ∧
           MapR P (v2 + 1) q.data) :=
       fun w q ⟨h1, h2, h3, h4⟩ =>
-        ⟨h1, kbRowSt { s with ws := ws } v2 (wRow P s ws nnt lo hi v2), w, hr, h4, h2, h3⟩
+        ⟨h1, kbRowSt { s with ws := ws } v2 (wRow P s ws nnt lo hi v2), w, hr,
+          ⟨h4.nnt1, h4.nnt2, h4.v21, h4.v2n, h4.wpS, h4.wpC, h4.bk⟩, h2, h3⟩
     have hI' : ∀ w, RInv P nnt v2 { s with ws := w } :=
       fun w => ⟨hI.nnt1, hI.nnt2, hI.v21, hI.v2n, hI.wpS, hI.wpC, hI.bk⟩
     refine eventually_trans _ _ _ _ (lift70 (tsegW1_ok t P s fr q1 P.n _ v2 _ _ _ lo hi hF hA1 hM1
@@ -239,7 +240,7 @@ theorem segRD_of (hT : TcROk) : SegRD := by
       simp only at hpc
       subst hpc
       obtain ⟨w', hw'⟩ := rows_ws P.par nnt k (v2 + 1) sN s' hr' w
-      refine eventually_weaken _ _ _ _ ?_ (ih (v2 + 1) { sN with ws := w } q hA hR'
+      refine eventually_weaken _ _ _ _ ?_ (ih { sN with ws := w } q (v2 + 1) hA hR'
         ⟨hI'.nnt1, hI'.nnt2, hI'.v21, hI'.v2n, hI'.wpS, hI'.wpC, hI'.bk⟩ (by omega) hw')
       rintro q' ⟨h1, ⟨w'', h2⟩, h3, h4⟩
       exact ⟨h1, ⟨w'', h2⟩, ⟨h3.nnt1, h3.nnt2, h3.v21, h3.v2n, h3.wpS, h3.wpC, h3.bk⟩, h4⟩

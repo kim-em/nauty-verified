@@ -52,7 +52,7 @@ noncomputable abbrev rA (k : Nat) : Int64 := t3tcRProg.toExecutable.addrOf k
 noncomputable abbrev rXP : Int64 := rA (rPx + 1) + -1562
 noncomputable abbrev rXP1 : Int64 := rA (rP1x + 1) + -1613
 noncomputable abbrev rXWv : Int64 := rA (rWvx + 1) + -1866
-noncomputable abbrev rXW2 : Int64 := rA (rW2j + 1) + -2040
+noncomputable abbrev rXW2 : Int64 := rA (rW2j + 2) + -2040
 noncomputable abbrev rXW4 : Int64 := rA (rW4x + 1) + -1976
 
 end

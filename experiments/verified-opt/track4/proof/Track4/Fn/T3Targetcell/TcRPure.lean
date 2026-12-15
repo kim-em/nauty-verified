@@ -105,7 +105,7 @@ theorem rows_ws (P : Par) (nnt : Nat) :
         split at h
         · exact absurd h (by simp)
         rename_i lo hi hwr
-        rw [hwr]
+        try simp only [hwr]
         try simp only
         split at h
         · exact absurd h (by simp)
