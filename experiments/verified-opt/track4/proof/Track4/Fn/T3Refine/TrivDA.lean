@@ -183,8 +183,8 @@ cell `[cell1, cell2]` at `.Lt_part` with the rest of the model's run. -/
 def TCPost (t : MachineData) (P : TP) (v : Nat) (s' : St) (k cell1 : Nat) (s : St)
     (q : MachineState) : Prop :=
   (q.pc = tA kMain ∧ AtT t P s' q.data ∧ Scr P s') ∨
-  (q.pc = tA kTCell ∧ ∃ cell1' prev' s1 fr', TCInv t P v s' (k - 1) cell1' prev' s1 fr' q.data) ∨
-  (q.pc = tA 141 ∧ ∃ (cell2 : Nat) (lab : Nat → Int) (c1 c2 : Int) (fr' : SF → Int),
+  (q.pc = tA kTCell ∧ 0 < k ∧ ∃ cell1' prev' s1 fr', TCInv t P v s' (k - 1) cell1' prev' s1 fr' q.data) ∨
+  (q.pc = tA 141 ∧ 0 < k ∧ ∃ (cell2 : Nat) (lab : Nat → Int) (c1 c2 : Int) (fr' : SF → Int),
       TvInv P s ∧ cell1 ≤ cell2 ∧ cell2 < P.n ∧ I32 (s.count cell1) ∧
       (cell1 : Int) < s.count cell1 ∧
       split P.par v (cell2 + 1 - cell1) s.lab cell1 cell2 = some (lab, c1, c2) ∧
@@ -234,7 +234,7 @@ theorem tc_step (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P)
             simp only [upd]; split
             · exact hnext
             · exact hinv.scr.count i hi, hinv.scr.bucket, hinv.scr.workperm, hinv.scr.lc⟩⟩
-      exact .done _ (Or.inr (Or.inl ⟨rfl, _, _, _, fr, hinv1, hprev, by have := hnext.2; omega, hb4,
+      exact .done _ (Or.inr (Or.inl ⟨rfl, by omega, _, _, _, fr, hinv1, hprev, by have := hnext.2; omega, hb4,
         by rw [e10, tv_ofInt_toNat64 (by omega)], by rw [e11, e8, e4, e2]; exact hr11, h⟩))
     · simp only [TP.par_level] at h
       simp only [show ¬ s.ptn cell1 ≤ (P.level : Int) by omega, ↓reduceIte] at h
@@ -253,7 +253,7 @@ theorem tc_step (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P)
       split at h
       · exact absurd h (by simp)
       rename_i lab c1 c2 hsp
-      exact .done _ (Or.inr (Or.inr ⟨rfl, cell2, lab, c1, c2, fr, hinv, hce1, hce2, hnext,
+      exact .done _ (Or.inr (Or.inr ⟨rfl, by omega, cell2, lab, c1, c2, fr, hinv, hce1, hce2, hnext,
         by omega, hsp, h, hc4, e10, e11⟩))
 
 end Track3.Refine
