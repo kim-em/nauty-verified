@@ -146,6 +146,238 @@ theorem wv_mid (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   · rw [hm.rdx]; rfl
   · exact hm.r14
 
+/-- The scans' registers: `MapWv4`, `rax` the row `gp = g + 8 m r`, `rsi` the pair `i`. -/
+structure MapWs (P : TP) (nnt st e v2 v1 : Nat) (c2 : Int) (r i : Nat) (d : MachineData) : Prop where
+  m : MapWv4 P nnt st e v2 v1 c2 d
+  rax : d.regs.rax.toBitVec = P.g + BitVec.ofNat 64 (8 * (r * P.M))
+  rsi : d.regs.rsi.toBitVec = P.pS + BitVec.ofNat 64 (16 * i)
+
+theorem rb_m16 (y : BitVec 64) : y + BitVec.ofNat 64 16 + BitVec.ofInt 64 (Int64.toInt (-16)) =
+    cellAddr 8 y 0 := by
+  have e : Int64.toInt (-16) = -16 := by decide
+  rw [e, cellAddr]; bv_omega
+
+theorem rb_m8 (y : BitVec 64) : y + BitVec.ofNat 64 16 + BitVec.ofInt 64 (Int64.toInt (-8)) =
+    cellAddr 8 y 1 := by
+  have e : Int64.toInt (-8) = -8 := by decide
+  rw [e, cellAddr]; bv_omega
+
+theorem rb_gw (g : BitVec 64) (M r q : Nat) (h : r * M < 2 ^ 60) (hq : q < 2 ^ 60) :
+    g + BitVec.ofNat 64 (8 * (r * M)) + BitVec.ofInt 64 ((BitVec.ofNat 64 q).toInt * ((8 : Nat) : Int)) =
+      cellAddr 8 g (M * r + q) := by
+  rw [idx_addrK 8 q (by omega), BitVec.add_assoc, rb_add, cellAddr, Nat.mul_comm r M, Nat.mul_add]
+
+set_option maxHeartbeats 1000000 in
+theorem wv4_a (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWv4 P nnt st e v2 v1 c2 d)
+    (hp : WvPairs P st s.ws (e + 1 - st)) (hse : st < e) (hen : e < P.n)
+    (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (adj P.par (s.workperm (nnt + v1)).toNat (P.lab st).toNat = true ∧ q.pc = rA rWvin ∧
+          At t P s fr q.data ∧ MapWs P nnt st e v2 v1 c2 (s.workperm (nnt + v1)).toNat 1 q.data) ∨
+        (adj P.par (s.workperm (nnt + v1)).toNat (P.lab st).toNat = false ∧ q.pc = rA rWvout ∧
+          At t P s fr q.data ∧ MapWs P nnt st e v2 v1 c2 (s.workperm (nnt + v1)).toNat 1 q.data))
+      ⟨d, rA rWv4⟩ := by
+  have hnl := hF.nlt
+  have hMl := hF.Mlt
+  have hnI : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
+  have hw2 : s.workperm (nnt + v1) < 2147483648 := by omega
+  have hrn : (s.workperm (nnt + v1)).toNat < P.n := (Int.toNat_lt hw.1).mpr hw.2
+  have hMn : P.M * P.n < 2 ^ 55 := by
+    calc P.M * P.n < 33554432 * 1073741824 := Nat.mul_lt_mul'' hMl hnl
+      _ = 2 ^ 55 := by decide
+  have hrow : P.M * (s.workperm (nnt + v1)).toNat + P.M ≤ P.M * P.n := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hrn
+  have hst := hF.lab st (by omega)
+  have hlt : (P.lab st).toNat < P.n := (Int.toNat_lt hst.1).mpr hst.2
+  have hlw : (P.lab st).toNat / 64 < P.M := by
+    have := hF.nM; omega
+  have hp0 := (hp 0 (by omega)).1
+  have hp1 := (hp 0 (by omega)).2
+  simp only [Nat.mul_zero, Nat.zero_add, Nat.add_zero] at hp0 hp1
+  obtain ⟨F, h1⟩ := wp_load ha.mem (i := nnt + v1) (by omega)
+  obtain ⟨F0, h0⟩ := ws_load ha.mem (i := 0) (by omega)
+  obtain ⟨F1, h1'⟩ := ws_load ha.mem (i := 1) (by omega)
+  obtain ⟨F2, hg⟩ := g_load ha.mem (i := P.M * (s.workperm (nnt + v1)).toNat + (P.lab st).toNat / 64)
+    (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r11, hm.rcx]; exact (rb_addrS _ _ v1 (by omega)).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
+    rb_sxN _ hw.1 hw2]
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i pv cfv _ _ _ _
+  have hpv : pv = BitVec.ofNat 64 ((s.workperm (nnt + v1)).toNat * P.M) := by
+    simp only [pv, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv]
+    rw [hm.rbp, rb_mul]
+  clear_value cfv pv; subst hpv
+  sym =>
+  kstep 2
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h0 ?_
+    tsimp; rw [hm.r13]; exact (rb_m16 _).symm
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1' ?_
+    tsimp; rw [hm.r13]; exact (rb_m8 _).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt, hp0, hp1]
+  simp only [BitVec.setWidth_eq, Track4.Fn.ofNat_toNat_u64, Track4.Fn.ofNat_toNat_bv,
+    idx_addrK 8 _ (show (s.workperm (nnt + v1)).toNat * P.M < 2 ^ 63 by
+      have := Nat.mul_le_mul_left P.M (Nat.le_of_lt hrn); rw [Nat.mul_comm]; omega),
+    Track4.Fn.ofInt_disp_zero, BitVec.add_zero, hm.r12]
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg ?_
+    tsimp
+    exact (rb_gw _ _ _ _ (by
+      have := Nat.mul_le_mul_left P.M (Nat.le_of_lt hrn); rw [Nat.mul_comm]; omega) (by omega)).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt]
+  sym =>
+  kstep 1
+  tactic =>
+  have hz : (!(P.gw (P.M * (s.workperm (nnt + v1)).toNat + (P.lab st).toNat / 64) &&&
+      bit (P.lab st).toNat == BitVec.zero 64)) =
+      adj P.par (s.workperm (nnt + v1)).toNat (P.lab st).toNat := rfl
+  by_cases h : adj P.par (s.workperm (nnt + v1)).toNat (P.lab st).toNat = true
+  · simp only [hz, h, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inl ⟨trivial, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨⟨hm.rcx, hm.rdx, hm.r12, hm.r11, hm.rbp, hm.r13, hm.r14, hm.rbx, hm.r15⟩, rfl, by rw [hm.r13]⟩⟩)
+  · have h' := Bool.eq_false_iff.mpr h
+    simp only [hz, h', Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inr ⟨trivial, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨⟨hm.rcx, hm.rdx, hm.r12, hm.r11, hm.rbp, hm.r13, hm.r14, hm.rbx, hm.r15⟩, rfl, by rw [hm.r13]⟩⟩)
+
+theorem rb_ptr_lt (p : BitVec 64) (a b : Nat) (ha : p.toNat + a < 2 ^ 64) (hb : p.toNat + b < 2 ^ 64) :
+    (p + BitVec.ofNat 64 a).toNat < (p + BitVec.ofNat 64 b).toNat ↔ a < b := by
+  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+  omega
+
+set_option maxHeartbeats 1000000 in
+theorem wvout_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt st e v2 v1 : Nat) (c2 : Int) (r i : Nat)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapWs P nnt st e v2 v1 c2 r i d)
+    (hp : WvPairs P st s.ws (e + 1 - st)) (hen : e < P.n) (hM : 2 * (e + 1 - st) ≤ P.M)
+    (hrn : r < P.n) (hi : i < e + 1 - st) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (adj P.par r (P.lab (st + i)).toNat = true ∧ q.pc = rA rWvd ∧
+          At t P s fr q.data ∧ MapWv4 P nnt st e v2 v1 c2 q.data) ∨
+        (adj P.par r (P.lab (st + i)).toNat = false ∧ i + 1 < e + 1 - st ∧ q.pc = rA rWvout ∧
+          At t P s fr q.data ∧ MapWs P nnt st e v2 v1 c2 r (i + 1) q.data) ∨
+        (adj P.par r (P.lab (st + i)).toNat = false ∧ i + 1 = e + 1 - st ∧ q.pc = rA rWvn ∧
+          At t P s fr q.data ∧ MapWv4 P nnt st e v2 v1 c2 q.data))
+      ⟨d, rA rWvout⟩ := by
+  have hnl := hF.nlt
+  have hMl := hF.Mlt
+  have hbS := hF.bS
+  have hb1 : P.pS.toNat + 16 * (i + 1) < 2 ^ 64 := by omega
+  have hb2 : P.pS.toNat + 16 * (e + 1 - st) < 2 ^ 64 := by omega
+  have hMn : P.M * P.n < 2 ^ 55 := by
+    calc P.M * P.n < 33554432 * 1073741824 := Nat.mul_lt_mul'' hMl hnl
+      _ = 2 ^ 55 := by decide
+  have hrow : P.M * r + P.M ≤ P.M * P.n := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hrn
+  have hrM : r * P.M < 2 ^ 60 := by
+    have := Nat.mul_le_mul_left P.M (Nat.le_of_lt hrn); rw [Nat.mul_comm]; omega
+  have hst := hF.lab (st + i) (by omega)
+  have hlt : (P.lab (st + i)).toNat < P.n := (Int.toNat_lt hst.1).mpr hst.2
+  have hlw : (P.lab (st + i)).toNat / 64 < P.M := by
+    have := hF.nM; omega
+  have hp0 := (hp i hi).1
+  have hp1 := (hp i hi).2
+  obtain ⟨F0, h0⟩ := ws_load ha.mem (i := 2 * i) (by omega)
+  obtain ⟨F1, h1'⟩ := ws_load ha.mem (i := 2 * i + 1) (by omega)
+  obtain ⟨F2, hg⟩ := g_load ha.mem (i := P.M * r + (P.lab (st + i)).toNat / 64) (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h0 ?_
+    tsimp; rw [hm.rsi, cellAddr, show 8 * (2 * i) = 16 * i by omega]
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1' ?_
+    tsimp
+    rw [hm.rsi, cellAddr, show 8 * (2 * i + 1) = 16 * i + 8 by omega, ← rb_add, BitVec.add_assoc]
+    rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt, hp0, hp1]
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg ?_
+    tsimp
+    rw [hm.rax]
+    exact (rb_gw _ _ _ _ hrM (by omega)).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt]
+  sym =>
+  kstep 1
+  tactic =>
+  have hz : (!(P.gw (P.M * r + (P.lab (st + i)).toNat / 64) &&&
+      bit (P.lab (st + i)).toNat == BitVec.zero 64)) = adj P.par r (P.lab (st + i)).toNat := rfl
+  by_cases h : adj P.par r (P.lab (st + i)).toNat = true
+  · simp only [hz, h, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inl ⟨trivial, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩⟩)
+  have h' := Bool.eq_false_iff.mpr h
+  simp only [hz, h', Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vs _ vc sf
+  have hvs : vs = P.pS + BitVec.ofNat 64 (16 * (i + 1)) := by
+    simp (config := {zetaDelta := true}) only [vs, hm.rsi, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv]
+    first
+      | (rw [BitVec.add_comm, BitVec.add_assoc, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
+          rb_add, show 16 * i + 16 = 16 * (i + 1) by omega])
+      | (rw [BitVec.add_assoc, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
+          rb_add, show 16 * i + 16 = 16 * (i + 1) by omega])
+  have hcf : sf.cf = decide (i + 1 < e + 1 - st) := by
+    simp (config := {zetaDelta := true}) only [sf, vc, hvs, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv, hm.m.r14, jb_cond]
+    exact decide_eq_decide.mpr ((rb_ptr_lt _ _ _ hb1 hb2).trans (by omega))
+  clear_value sf vc vs
+  subst hvs
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hc : i + 1 < e + 1 - st
+  · simp only [hcf, decide_eq_true hc, ↓reduceIte, Kraken.Effects.All]
+    exact .done _ (Or.inr (Or.inl ⟨trivial, by first | trivial | exact hc, rfl,
+      ha.kbCongr rfl rfl rfl rfl, ⟨⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩, hm.rax, rfl⟩⟩))
+  · simp only [hcf, decide_eq_false hc, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ (Or.inr (Or.inr ⟨trivial, by omega, rfl,
+      ha.kbCongr rfl rfl rfl rfl,
+      ⟨hm.m.rcx, hm.m.rdx, hm.m.r12, hm.m.r11, hm.m.rbp, hm.m.r13, hm.m.r14, hm.m.rbx, hm.m.r15⟩⟩))
+
 end
 
 end Track3.Targetcell
