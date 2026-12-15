@@ -219,21 +219,44 @@ theorem pk_append (ib : ident) (pos : Nat) (rem : List Nat) {a b c : Nat} (h1 : 
 
 /-! ## The steps -/
 
-theorem q_ne_tq : ∀ k, k ≤ 10 → R.q ≠ R.tq k := by decide
 theorem v_ne_tq : ∀ k, k ≤ 10 → R.v ≠ R.tq k := by decide
 theorem d_ne_tq : ∀ k, k ≤ 10 → R.d ≠ R.tq k := by decide
 
+/-- The fast path's pointer temporary `q` (numbered differently in the dense and the sparse
+link) is none of the other temporaries the proofs track. -/
+structure QOk (q : ident) : Prop where
+  v : q ≠ R.v
+  d : q ≠ R.d
+  i : q ≠ R.i
+  pos : q ≠ R.pos
+  len : q ≠ R.len
+  j : q ≠ R.j
+  a : q ≠ R.a
+  n : q ≠ R.n
+  tq : ∀ k ≤ 10, q ≠ R.tq k
+
 /-- The temporaries the fast path may change: `v`, `d`, `i`, `q` and the loads' `tq k`. -/
-def FastFrame (le le' : temp_env) : Prop :=
-  ∀ y, y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ R.q → (∀ k ≤ 10, y ≠ R.tq k) → PTree.get y le' = PTree.get y le
+def FastFrame (q : ident) (le le' : temp_env) : Prop :=
+  ∀ y, y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ q → (∀ k ≤ 10, y ≠ R.tq k) → PTree.get y le' = PTree.get y le
 
-theorem FastFrame.refl (le : temp_env) : FastFrame le le := fun _ _ _ _ _ _ => rfl
+variable {q : ident}
 
-theorem FastFrame.trans {le1 le2 le3 : temp_env} (h1 : FastFrame le1 le2) (h2 : FastFrame le2 le3) :
-    FastFrame le1 le3 := fun y a b c d e => (h2 y a b c d e).trans (h1 y a b c d e)
+set_option hygiene false in
+/-- An inequality of tracked temporaries, from `decide` or from `hQ : QOk q`. -/
+macro "qd" : tactic => `(tactic| first
+  | decide
+  | exact hQ.v | exact hQ.d | exact hQ.i | exact hQ.pos | exact hQ.len | exact hQ.j | exact hQ.a | exact hQ.n
+  | exact hQ.v.symm | exact hQ.d.symm | exact hQ.i.symm | exact hQ.pos.symm | exact hQ.len.symm
+  | exact hQ.j.symm | exact hQ.a.symm | exact hQ.n.symm
+  | exact hQ.tq _ (by omega) | exact (hQ.tq _ (by omega)).symm)
 
-theorem FastFrame.set {le le' : temp_env} (h : FastFrame le le') {x : ident} (v : Common.Values.val)
-    (hx : x = R.v ∨ x = R.d ∨ x = R.i ∨ x = R.q ∨ ∃ k ≤ 10, x = R.tq k) : FastFrame le (PTree.set x v le') := by
+theorem FastFrame.refl (le : temp_env) : FastFrame q le le := fun _ _ _ _ _ _ => rfl
+
+theorem FastFrame.trans {le1 le2 le3 : temp_env} (h1 : FastFrame q le1 le2) (h2 : FastFrame q le2 le3) :
+    FastFrame q le1 le3 := fun y a b c d e => (h2 y a b c d e).trans (h1 y a b c d e)
+
+theorem FastFrame.set {le le' : temp_env} (h : FastFrame q le le') {x : ident} (v : Common.Values.val)
+    (hx : x = R.v ∨ x = R.d ∨ x = R.i ∨ x = q ∨ ∃ k ≤ 10, x = R.tq k) : FastFrame q le (PTree.set x v le') := by
   intro y a b c d e
   have hyx : y ≠ x := by
     rintro rfl
@@ -251,10 +274,10 @@ variable {ge : genv} {sr ib : ident}
 /-- `d = q[k] - 48;` at `q = nv_inbuf + pos`, loading the byte `b` of `nv_inbuf[pos + k]`. -/
 theorem wp_loadQ (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {pos k b : Nat} (hp : pos < 2 ^ 16) (hk : k ≤ 10) (hb : b < 256)
-    (hq : PTree.get R.q le = some (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))))
+    (hq : PTree.get q le = some (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))))
     (hQ : Q.normal [byteEv ib (pos + k) b] empty_env
       (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir b) (ir 48))) (PTree.set (R.tq k) (.Vint (ir b)) le)) m) :
-    Wp Statement.xi ge f (loadQ k) Q empty_env le m := by
+    Wp Statement.xi ge f (loadQ q k) Q empty_env le m := by
   unfold loadQ
   apply wp_seq
   apply wp_seq
@@ -286,19 +309,19 @@ variable {ge : genv} {sr ib : ident}
 /-- The rungs from the test of `q[k]` (`n + k = 10`): the first non-digit `rem[j]`,
 `k ≤ j ≤ 10`, sets `i = j` with `v` the value of `rem[0..j)`; eleven digits set `i = 0`.
 The trace is the loads of `q[k+1]`, ..., `q[j]` (`pk`). -/
-theorem wp_rungIf (E : InEnv ge sr ib) {f : function} {m : mem} {pos : Nat} {rem : List Nat}
+theorem wp_rungIf (E : InEnv ge sr ib) (hQ : QOk q) {f : function} {m : mem} {pos : Nat} {rem : List Nat}
     (hp : pos < 2 ^ 16) (hb : ∀ x ≤ 10, rem[x]! < 256 ∧ x < rem.length)
     (n : Nat) : ∀ (k : Nat) {Q : Post} {le : temp_env}, n + k = 10 → 1 ≤ k →
-    PTree.get R.q le = some (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) →
+    PTree.get q le = some (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) →
     PTree.get R.d le = some (.Vint (Lib.Integers.Int.sub (ir rem[k]!) (ir 48))) →
     PTree.get R.v le = some (.Vlong (lr (dval 0 (rem.take k)))) →
     (∀ x < k, Statement.IsDigit rem[x]!) →
     (∀ j le', k ≤ j → j ≤ 10 → (∀ x < j, Statement.IsDigit rem[x]!) → ¬ Statement.IsDigit rem[j]! →
       PTree.get R.i le' = some (.Vlong (lr j)) → PTree.get R.v le' = some (.Vlong (lr (dval 0 (rem.take j)))) →
-      FastFrame le le' → Q.normal (pk ib pos rem (k + 1) (j + 1)) empty_env le' m) →
+      FastFrame q le le' → Q.normal (pk ib pos rem (k + 1) (j + 1)) empty_env le' m) →
     (∀ le', (∀ x < 11, Statement.IsDigit rem[x]!) → PTree.get R.i le' = some (.Vlong (lr 0)) →
-      FastFrame le le' → Q.normal (pk ib pos rem (k + 1) 11) empty_env le' m) →
-    Wp Statement.xi ge f (rungIf n k) Q empty_env le m := by
+      FastFrame q le le' → Q.normal (pk ib pos rem (k + 1) 11) empty_env le' m) →
+    Wp Statement.xi ge f (rungIf q n k) Q empty_env le m := by
   have hvstep : ∀ {Q : Post} {le : temp_env} {k : Nat} {s : statement}, rem[k]! < 256 →
       PTree.get R.d le = some (.Vint (Lib.Integers.Int.sub (ir rem[k]!) (ir 48))) →
       PTree.get R.v le = some (.Vlong (lr (dval 0 (rem.take k)))) → k < rem.length →
@@ -348,7 +371,7 @@ theorem wp_rungIf (E : InEnv ge sr ib) {f : function} {m : mem} {pos : Nat} {rem
     refine htest hbk hd (fun hdk => hseti 10 (by omega) ?_) (fun hdk => hvstep hbk hd hv hkl ?_)
     · have hT' := hT 10 (PTree.set R.i (.Vlong (lr ((10 : Nat) : Int))) le) (Nat.le_refl 10) (by omega) hdig hdk
         (temps_gss _ _ _)
-        (by rw [temps_gso _ _ (by decide)]; exact hv) (FastFrame.refl le |>.set _ (.inr (.inr (.inl rfl))))
+        (by rw [temps_gso _ _ (by qd)]; exact hv) (FastFrame.refl le |>.set _ (.inr (.inr (.inl rfl))))
       rwa [pk_self] at hT'
     · refine hseti 0 (by omega) ?_
       have hZ' := hZ (PTree.set R.i (.Vlong (lr ((0 : Nat) : Int)))
@@ -365,19 +388,19 @@ theorem wp_rungIf (E : InEnv ge sr ib) {f : function} {m : mem} {pos : Nat} {rem
     refine htest hbk hd (fun hdk => hseti k (by omega) ?_) (fun hdk => hvstep hbk hd hv hkl ?_)
     · have hT' := hT k (PTree.set R.i (.Vlong (lr ((k : Nat) : Int))) le) (Nat.le_refl k) (by omega) hdig hdk
         (temps_gss _ _ _)
-        (by rw [temps_gso _ _ (by decide)]; exact hv) (FastFrame.refl le |>.set _ (.inr (.inr (.inl rfl))))
+        (by rw [temps_gso _ _ (by qd)]; exact hv) (FastFrame.refl le |>.set _ (.inr (.inr (.inl rfl))))
       rwa [pk_self] at hT'
     · apply wp_seq
-      refine wp_loadQ E (k := k + 1) hp (by omega) hbk1 (by rw [temps_gso _ _ (by decide)]; exact hq) ?_
+      refine wp_loadQ E (k := k + 1) hp (by omega) hbk1 (by rw [temps_gso _ _ (by qd)]; exact hq) ?_
       simp only [seqPost]
-      have hfr : FastFrame le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[k + 1]!) (ir 48)))
+      have hfr : FastFrame q le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[k + 1]!) (ir 48)))
           (PTree.set (R.tq (k + 1)) (.Vint (ir rem[k + 1]!))
             (PTree.set R.v (.Vlong (lr (dval 0 (rem.take (k + 1))))) le))) :=
         (((FastFrame.refl le).set _ (.inl rfl)).set _ (.inr (.inr (.inr (.inr ⟨k + 1, by omega, rfl⟩))))).set _
           (.inr (.inl rfl))
       refine ih (k + 1) (by omega) (by omega) ?_ (by rw [temps_gss]) ?_ (hdig' hdig hdk) ?_ ?_
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (q_ne_tq _ (by omega)), temps_gso _ _ (by decide)]; exact hq
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (v_ne_tq _ (by omega)), temps_gss]
+      · rw [temps_gso _ _ (by qd), temps_gso _ _ (hQ.tq _ (by omega)), temps_gso _ _ (by qd)]; exact hq
+      · rw [temps_gso _ _ (by qd), temps_gso _ _ (v_ne_tq _ (by omega)), temps_gss]
       · intro j le' h1 h2 h3 h4 h5 h6 h7
         simp only [Post.after]
         rw [pk_cons ib pos rem (by omega)]
@@ -412,15 +435,15 @@ Taken (`hX`): `rem[0..j)` are digits, `1 ≤ j ≤ 10`, `rem[j]` is not, `pos + 
 `i = j` and `v` their value, after the loads `pk ib pos rem 0 (j + 1)`. Not taken (`hF`): the
 statement ends normally after the loads `pk ib pos rem 0 k`, `k ≤ 11`, `pos + k ≤ len`. In both cases
 only the fast path's temporaries change (`FastFrame`) and the memory is `m`. -/
-theorem wp_fastP (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem} {X : statement}
+theorem wp_fastP (E : InEnv ge sr ib) (hQ : QOk q) {f : function} {Q : Post} {le : temp_env} {m : mem} {X : statement}
     {pos len : Nat} {rem : List Nat} (hpl : pos ≤ len) (hl : len ≤ 32768)
     (hb : pos + 11 < len → ∀ x ≤ 10, rem[x]! < 256 ∧ x < rem.length) (hPL : PL le pos len)
     (hX : ∀ j le', 1 ≤ j → j ≤ 10 → pos + j < len → (∀ x < j, Statement.IsDigit rem[x]!) →
       ¬ Statement.IsDigit rem[j]! → PTree.get R.i le' = some (.Vlong (lr ((j : Nat) : Int))) →
-      PTree.get R.v le' = some (.Vlong (lr (dval 0 (rem.take j)))) → FastFrame le le' →
+      PTree.get R.v le' = some (.Vlong (lr (dval 0 (rem.take j)))) → FastFrame q le le' →
       Wp Statement.xi ge f X (Q.after (pk ib pos rem 0 (j + 1))) empty_env le' m)
-    (hF : ∀ k le', k ≤ 11 → pos + k ≤ len → FastFrame le le' → Q.normal (pk ib pos rem 0 k) empty_env le' m) :
-    Wp Statement.xi ge f (fastP ib (sk (.Sifthenelse gtI X .Sskip))) Q empty_env le m := by
+    (hF : ∀ k le', k ≤ 11 → pos + k ≤ len → FastFrame q le le' → Q.normal (pk ib pos rem 0 k) empty_env le' m) :
+    Wp Statement.xi ge f (fastP q ib (sk (.Sifthenelse gtI X .Sskip))) Q empty_env le m := by
   unfold fastP
   apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
   apply wp_if_eval
@@ -438,7 +461,7 @@ theorem wp_fastP (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
     apply wp_set_eval
     simp only [Exec.evalExpr, Exec.evalLvalue, lval_ib E, deref_ib, hPL.1, typeof, Rd.add_as, Rd.ofs_pos]
     simp only [seqPost, Post.after_nil]
-    have hq : PTree.get R.q (PTree.set R.q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le) =
+    have hq : PTree.get q (PTree.set q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le) =
         some (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) := temps_gss _ _ _
     apply wp_seq
     refine wp_loadQ E (k := 0) hp (by omega) hb0 hq ?_
@@ -446,8 +469,8 @@ theorem wp_fastP (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
     apply wp_seq; apply wp_skip; simp only [seqPost, Post.after_nil]
     apply wp_if_eval
     simp only [Exec.evalExpr, temps_gss, typeof, Rd.cast_iui, Rd.le_uiui, Rd.le9_ltu hb0, Rd.bool_val_ofbool_int]
-    have hfr0 : FastFrame le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[0]!) (ir 48)))
-        (PTree.set (R.tq 0) (.Vint (ir rem[0]!)) (PTree.set R.q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le))) :=
+    have hfr0 : FastFrame q le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[0]!) (ir 48)))
+        (PTree.set (R.tq 0) (.Vint (ir rem[0]!)) (PTree.set q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le))) :=
       (((FastFrame.refl le).set _ (.inr (.inr (.inr (.inl rfl))))).set _ (.inr (.inr (.inr (.inr ⟨0, by omega, rfl⟩))))).set _
         (.inr (.inl rfl))
     by_cases hd0 : Statement.IsDigit rem[0]!
@@ -463,18 +486,18 @@ theorem wp_fastP (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} 
       simp only [seqPost, Post.after_nil]
       apply wp_seq
       refine wp_loadQ E (k := 1) hp (by omega) hb1 ?_ ?_
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hq
+      · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd), temps_gso _ _ (by qd)]; exact hq
       simp only [seqPost]
       apply wp_seq
-      have hfr1 : FastFrame le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[1]!) (ir 48)))
+      have hfr1 : FastFrame q le (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[1]!) (ir 48)))
           (PTree.set (R.tq 1) (.Vint (ir rem[1]!)) (PTree.set R.v (.Vlong (lr (dval 0 (rem.take (0 + 1)))))
             (PTree.set R.d (.Vint (Lib.Integers.Int.sub (ir rem[0]!) (ir 48)))
-              (PTree.set (R.tq 0) (.Vint (ir rem[0]!)) (PTree.set R.q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le)))))) :=
+              (PTree.set (R.tq 0) (.Vint (ir rem[0]!)) (PTree.set q (.Vptr E.bIb (Ptrofs.repr (zOfInt pos))) le)))))) :=
         ((hfr0.set _ (.inl rfl)).set _ (.inr (.inr (.inr (.inr ⟨1, by omega, rfl⟩))))).set _ (.inr (.inl rfl))
-      refine wp_rungIf E hp hb 9 1 (by omega) (by omega) ?_ (by rw [temps_gss]) ?_ ?_ ?_ ?_
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gso _ _ (by decide),
-          temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hq
-      · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide), temps_gss]
+      refine wp_rungIf E hQ hp hb 9 1 (by omega) (by omega) ?_ (by rw [temps_gss]) ?_ ?_ ?_ ?_
+      · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd), temps_gso _ _ (by qd),
+          temps_gso _ _ (by qd), temps_gso _ _ (by qd)]; exact hq
+      · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd), temps_gss]
       · intro x hx; rw [show x = 0 by omega]; exact hd0
       · intro j le' h1 h2 h3 h4 h5 h6 h7
         simp only [seqPost]
@@ -563,7 +586,7 @@ theorem consumes_fast {x : Int} {rem rem' : List Nat} {j : Nat} (hx : Consumes x
   have hds' : ds = rem.take j := by rw [hrem, ← hlen]; simp
   have haft : after = rem.drop j := by rw [hrem, ← hlen]; simp
   refine ⟨?_, ?_⟩
-  · rw [if_neg (by decide), digitsValue_dval ds hdsd, hds']
+  · rw [if_neg (by qd), digitsValue_dval ds hdsd, hds']
   · rcases hafter' with ⟨c', rfl, -⟩ | ⟨rfl, -⟩
     · rw [← List.drop_drop, ← haft]; rfl
     · have : rem.length = ds.length := by rw [hrem]; simp

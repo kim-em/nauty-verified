@@ -244,9 +244,9 @@ theorem wp_readRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f
   show match Mem.free_list m [] with | some m' => _ | none => False
   exact hQ
 
-theorem PL.fast {le le' : temp_env} {p l : Nat} (h : PL le p l) (hf : FastFrame le le') : PL le' p l :=
-  ⟨by rw [hf _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h.1,
-   by rw [hf _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h.2⟩
+theorem PL.fast {q : ident} (hQ : QOk q) {le le' : temp_env} {p l : Nat} (h : PL le p l) (hf : FastFrame q le le') : PL le' p l :=
+  ⟨by rw [hf _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact h.1,
+   by rw [hf _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact h.2⟩
 
 /-- `return (long)((len << 48) | ((pos + i + 1) << 32) | (v & 0xffffffff))` at `i = j`. -/
 theorem wp_readFastRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f.fn_return = tlong)
@@ -271,8 +271,8 @@ theorem wp_readFastRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret
 over the shim's identifiers (`InEnv`) and the locals `st` and `u`: the fast path
 (`wp_fastP`), taking the number (`consumes_fast`) or falling through to the original
 parse from the entry cursor. -/
-theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
-    (hbody : f.fn_body = readBody st u sr fl ib) (hparams : f.fn_params = [(st, tlong)])
+theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q)
+    (hbody : f.fn_body = readBody st u q sr fl ib) (hparams : f.fn_params = [(st, tlong)])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)
     (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [st] (var_names f.fn_temps))
     (hne : f ≠ Source.dense.fn.nextelement) (hrec : Unrecorded f) (hup : u ≠ R.pos) (hul : u ≠ R.len)
@@ -297,12 +297,12 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     refine wp_unpack hup hul (lo := lo) (by omega) (by omega) hlo (temps_gss _ _ _) fun le1 hPL1 _ => ?_
     have hA0 : At ib σ E0 pos len rem := ⟨σ, rfl, SysIn.nil ib, hC⟩
     apply wp_seq
-    refine wp_fastP E (by omega) (by omega) (fun h x hx => hA0.byte (by omega)) hPL1 ?_ ?_
+    refine wp_fastP E hQ (by omega) (by omega) (fun h x hx => hA0.byte (by omega)) hPL1 ?_ ?_
     · -- taken: the number is the digits rem[0..j)
       intro j le' hj1 hj10 hjl hdig hnd hi hv hfr
       have hjr := (hA0.byte (x := j) hjl).2
       obtain ⟨rfl, rfl⟩ := consumes_fast hx hj1 hjr hdig hnd
-      refine wp_readFastRet hret (by omega) (by omega) (hPL1.fast hfr) hi hv ?_
+      refine wp_readFastRet hret (by omega) (by omega) (hPL1.fast hQ hfr) hi hv ?_
       obtain ⟨σ', hrun, hok, hC'⟩ := (hA0.pk (a := 0) (b := j + 1) (by omega) (by omega)).drop
         (j := j + 1) (by omega)
       simp only [seqPost, Post.after, append_E0, E0_append] at hrun hok ⊢
@@ -310,7 +310,7 @@ theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     · -- not taken: the original parse from the entry cursor
       intro k le' hk hkl hfr
       simp only [seqPost]
-      refine wp_parse E (σ0 := σ) (t0 := E0 ++ pk ib pos rem 0 k) (hA0.pk (by omega) hkl) (hPL1.fast hfr) hx ?_
+      refine wp_parse E (σ0 := σ) (t0 := E0 ++ pk ib pos rem 0 k) (hA0.pk (by omega) hkl) (hPL1.fast hQ hfr) hx ?_
       intro tr le2 p2 l2 hA2 hPL2 hv2 _
       have hl2 := hA2.le
       refine wp_readRet hret (by omega) (by omega) hPL2 hv2 ?_
@@ -417,7 +417,7 @@ theorem filled_succ (xs : List Int) (vals : Nat → Common.Values.val) {jj : Nat
     · simp [hi, h2, show ¬ i < jj + 1 by omega]
 
 /-- `nv_read_ints`'s loop, over the numbers `xs` into the array at `a`. -/
-theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_env} {m : mem}
+theorem wp_intsLoop (E : InEnv ge sr ib) {q : ident} (hQ : QOk q) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {fl : ident} {σ0 : InState} {t0 : trace} {pos len : Nat} {rem rem' : List Nat} (xs : List Int)
     (hxs : ConsumesL xs rem rem') (hlen : xs.length < 2 ^ 62)
     (hA : At ib σ0 t0 pos len rem) (hPL : PL le pos len)
@@ -426,12 +426,12 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
     {bo : block} {ofs : ptrofs} (ha : PTree.get R.a le = some (.Vptr bo ofs))
     {vals : Nat → Common.Values.val}
     (harr : ArrayAt m .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) vals xs.length)
-    (hQ : ∀ tr le' m' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem' → PL le' pos' len' →
+    (hPost : ∀ tr le' m' pos' len', At ib σ0 (t0 ++ tr) pos' len' rem' → PL le' pos' len' →
       ArrayAt m' .Mint32 bo (intOfZ (Ptrofs.unsigned ofs)) (fun i => .Vint (ir (lo32 xs[i]! : Int)))
         xs.length →
       Unch m m' (· = bo) → (∀ z, Mem.valid_block m z ↔ Mem.valid_block m' z) →
       (∀ z o k p, Mem.perm m z o k p ↔ Mem.perm m' z o k p) → Q.normal tr empty_env le' m') :
-    Wp Statement.xi ge f (intsLoop sr fl ib) Q empty_env le m := by
+    Wp Statement.xi ge f (intsLoop q sr fl ib) Q empty_env le m := by
   unfold intsLoop
   let I := fun (k : Nat) (t : trace) (e' : env) (le' : temp_env) (m' : mem) => e' = empty_env ∧
     ∃ jj p l r, jj ≤ xs.length ∧ k = xs.length - jj ∧ ConsumesL (xs.drop jj) r rem' ∧
@@ -464,18 +464,18 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
       obtain ⟨r1, hc1, hcons1⟩ := hcons
       have hl := hA'.le
       apply wp_seq
-      refine wp_fastP E hl.1 hl.2 (fun h x hx => hA'.byte (by omega)) hPL' ?_ ?_
+      refine wp_fastP E hQ hl.1 hl.2 (fun h x hx => hA'.byte (by omega)) hPL' ?_ ?_
       · -- taken: store the number, j++, pos = pos + i + 1, continue
         intro i le2 hi1 hi10 hil hdig hnd hi hv hfr
         have hir := (hA'.byte (x := i) hil).2
         obtain ⟨hxv, rfl⟩ := consumes_fast hc1 hi1 hir hdig hnd
         have ha2 : PTree.get R.a le2 = some (.Vptr bo ofs) := by
-          rw [hfr _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact ha'
+          rw [hfr _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact ha'
         have hj2 : PTree.get R.j le2 = some (.Vlong (lr jj)) := by
-          rw [hfr _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hj'
+          rw [hfr _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact hj'
         have hn2 : PTree.get R.n le2 = some (.Vlong (lr xs.length)) := by
-          rw [hfr _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hn'
-        have hPL2 := hPL'.fast hfr
+          rw [hfr _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact hn'
+        have hPL2 := hPL'.fast hQ hfr
         apply wp_seq
         refine wp_storeS harr' (by omega) ha2 hlt hj2 (hxv ▸ hv) ?_
         intro m2 harr2 hun2 hval2 hperm2
@@ -501,26 +501,26 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
           fun z o k p => (hperm' z o k p).trans (hperm2 z o k p)⟩
         · exact ((hA'.pk (a := 0) (b := i + 1) (by omega) (by omega)).drop (j := i + 1) (by omega)).congr
             (by treq)
-        · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hPL2.2
-        · rw [temps_gso _ _ (by decide), temps_gss]; push_cast; rfl
-        · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact hn2
-        · rw [temps_gso _ _ (by decide), temps_gso _ _ (by decide)]; exact ha2
+        · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd)]; exact hPL2.2
+        · rw [temps_gso _ _ (by qd), temps_gss]; push_cast; rfl
+        · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd)]; exact hn2
+        · rw [temps_gso _ _ (by qd), temps_gso _ _ (by qd)]; exact ha2
         · rw [← filled_succ xs vals hlt]; exact harr2
       · -- not taken: the original parse from the entry cursor, store, j++
         intro k le2 hk hkl hfr
         simp only [seqPost]
         refine wp_parse E (t0 := t0 ++ t ++ pk ib p r 0 k) ((hA'.pk (a := 0) (by omega) hkl).congr (by treq))
-          (hPL'.fast hfr) hc1 ?_
+          (hPL'.fast hQ hfr) hc1 ?_
         intro tr le3 p3 l3 hA3 hPL3 hv3 hfr3
-        have hfr23 : ∀ y, y ∉ parseTemps → y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ R.q → (∀ k ≤ 10, y ≠ R.tq k) →
+        have hfr23 : ∀ y, y ∉ parseTemps → y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ q → (∀ k ≤ 10, y ≠ R.tq k) →
             PTree.get y le3 = PTree.get y le' := fun y h1 h2 h3 h4 h5 h6 => by
           rw [hfr3 y h1, hfr y h2 h3 h4 h5 h6]
         have ha3 : PTree.get R.a le3 = some (.Vptr bo ofs) := by
-          rw [hfr23 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact ha'
+          rw [hfr23 _ (by qd) (by qd) (by qd) (by qd) (by qd) (by qd)]; exact ha'
         have hj3 : PTree.get R.j le3 = some (.Vlong (lr jj)) := by
-          rw [hfr23 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hj'
+          rw [hfr23 _ (by qd) (by qd) (by qd) (by qd) (by qd) (by qd)]; exact hj'
         have hn3 : PTree.get R.n le3 = some (.Vlong (lr xs.length)) := by
-          rw [hfr23 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hn'
+          rw [hfr23 _ (by qd) (by qd) (by qd) (by qd) (by qd) (by qd)]; exact hn'
         apply wp_seq
         refine wp_storeS harr' (by omega) ha3 hlt hj3 hv3 ?_
         intro m2 harr2 hun2 hval2 hperm2
@@ -532,11 +532,11 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
         refine ⟨rfl, jj, p3, l3, r1, hlt, rfl, hcons1, hA3.congr (by treq), ⟨?_, ?_⟩, ?_, ?_, ?_,
           ?_, hun'.trans hun2, fun z => (hval' z).trans (hval2 z),
           fun z o k p => (hperm' z o k p).trans (hperm2 z o k p)⟩
-        · rw [temps_gso _ _ (by decide)]; exact hPL3.1
-        · rw [temps_gso _ _ (by decide)]; exact hPL3.2
+        · rw [temps_gso _ _ (by qd)]; exact hPL3.1
+        · rw [temps_gso _ _ (by qd)]; exact hPL3.2
         · rw [temps_gss]; push_cast; rfl
-        · rw [temps_gso _ _ (by decide)]; exact hn3
-        · rw [temps_gso _ _ (by decide)]; exact ha3
+        · rw [temps_gso _ _ (by qd)]; exact hn3
+        · rw [temps_gso _ _ (by qd)]; exact ha3
         · rw [← filled_succ xs vals hlt]; exact harr2
     · simp only [decide_eq_false hlt, Bool.false_eq_true, ite_false]
       apply wp_break
@@ -546,7 +546,7 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
       have hr : rem' = r := hcons
       subst hr
       simp only [seqPost]
-      refine hQ _ le' m' p l (hA'.congr (by treq)) hPL' (harr'.congr fun i hi => by simp [filled, hi])
+      refine hPost _ le' m' p l (hA'.congr (by treq)) hPL' (harr'.congr fun i hi => by simp [filled, hi])
         hun' hval' hperm'
   · rintro k t e' le' m' ⟨rfl, jj, p, l, r, hlt, rfl, hcons, hA', hPL', hj', hn', ha', harr', hun',
       hval', hperm'⟩
@@ -556,8 +556,8 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {f : function} {Q : Post} {le : temp_en
 
 /-- `nv_read_ints` meets `readIntsSpecB`, in a program where its Clight is
 `readIntsBody` over the shim's identifiers (`InEnv`) and the locals `st` and `u`. -/
-theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
-    (hbody : f.fn_body = readIntsBody st u sr fl ib)
+theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q)
+    (hbody : f.fn_body = readIntsBody st u q sr fl ib)
     (hparams : f.fn_params = [(st, tlong), (R.a, tptr tint), (R.n, tlong)])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)
     (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [st, R.a, R.n] (var_names f.fn_temps))
@@ -575,7 +575,7 @@ theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
     · rw [hvars]; exact .nil _
     · rw [hparams]
       exact .cons _ (fun h => by simp [var_names] at h; exact h.elim hsa hsn)
-        (.cons _ (fun h => by simp [var_names] at h; exact absurd h (by decide))
+        (.cons _ (fun h => by simp [var_names] at h; exact absurd h (by qd))
           (.cons _ (fun h => by cases h) (.nil _)))
     · rw [hparams]; exact hdis
     · rw [hvars]; exact .nil _ _
@@ -598,11 +598,11 @@ theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u fl : ident}
             (PTree.set st (.Vlong (packSt pos len lo)) (create_undef_temps f.fn_temps)))) :=
       fun y h1 h2 h3 h4 => by rw [temps_gso _ _ h1, hfr1 y h2 h3 h4]; rfl
     apply wp_seq
-    refine wp_intsLoop E (t0 := E0) xs hxs hlen ⟨σ, rfl, SysIn.nil ib, hC⟩
-      ⟨by rw [temps_gso _ _ (by decide)]; exact hPL1.1, by rw [temps_gso _ _ (by decide)]; exact hPL1.2⟩
+    refine wp_intsLoop E hQ (t0 := E0) xs hxs hlen ⟨σ, rfl, SysIn.nil ib, hC⟩
+      ⟨by rw [temps_gso _ _ (by qd)]; exact hPL1.1, by rw [temps_gso _ _ (by qd)]; exact hPL1.2⟩
       (temps_gss _ _ _)
-      (by rw [hfr2 _ (by decide) hun.symm (by decide) (by decide), temps_gss])
-      (by rw [hfr2 _ (by decide) hua.symm (by decide) (by decide), temps_gso _ _ (by decide), temps_gss])
+      (by rw [hfr2 _ (by qd) hun.symm (by qd) (by qd), temps_gss])
+      (by rw [hfr2 _ (by qd) hua.symm (by qd) (by qd), temps_gso _ _ (by qd), temps_gss])
       harr ?_
     · intro tr le' m' p l hA hPL harr' hun' hval' hperm'
       have hl := hA.le
