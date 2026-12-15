@@ -1,0 +1,53 @@
+{
+ "dense": [
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  },
+  {
+   "label": "track1-blk",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-blk-dense/dense",
+   "build": "frame 31 artifact (opt/track1 @ 5a02aae0, guard blk)"
+  },
+  {
+   "label": "track1-g1",
+   "role": "track1",
+   "path": ".lake/verified-opt/track1-g1/dense",
+   "build": "track 1 G1 (primary; gcc runtime, static freestanding link like track 4's): branch opt/track1-g1 38e4a8fd, ELF in opt-track1-tly .lake/guard-g1/static/dense; verified by the coordinator; sha256 checked"
+  },
+  {
+   "label": "track1-p2h",
+   "role": "track1-secondary",
+   "path": ".lake/verified-opt/track1-p2h/dense",
+   "build": "track 1 gcc runtime p2h (primary dense): opt/track1 34476895 (Statement/ unchanged), ELF in opt-track1-tly .lake/guard-p2h; trust check 36436 constants EXIT 0, no sorryAx (.lake/l6/trustB.log); guard EXIT 0 (.lake/l6/guard-p2h.log); unr's flags and link; sparse unchanged (be981fec, unr); sha256 checked"
+  },
+  {
+   "label": "track3-iter8",
+   "role": "track3-previous",
+   "path": ".lake/verified-opt/track3-iter8/dense",
+   "build": "track 3 dense iteration 8 (IApc: popcnt in t3_isautom): opt/track3 59ddab68 (merge of t3/d8); ELF from ~/track3-scratch/l11/rb/b-f24eaaee/dense; ~/track3-scratch/logs/check_trust_d8.log line 126032 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 126041 trust check passed 39291 constants, line 126046 EXIT 0; coordinator-verified; sha256 checked"
+  },
+  {
+   "label": "track3-iter11",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter11/dense",
+   "build": "track 3 dense iteration 11 (TC2b: t3_targetcell + t3_tcR; includes iterations 9 and 10): opt/track3 999fb5b9 (merge of t3/i11); ELF from ~/track3-scratch/l11/rb/b-c2ef8852/dense; ~/track3-scratch/logs/check_trust_d11.log line 130648 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 130657 trust check passed 41225 constants, line 130662 EXIT 0; coordinator-verified; sha256 checked"
+  },
+  {
+   "label": "track2-check32",
+   "role": "track2-previous",
+   "path": ".lake/verified-opt/track2-check32/external/dense-hybrid",
+   "build": "track 2 check32 dense (permset_core leaf in asm, at 0x40b040): opt/track2 1ed7f47e (TRUST and SHA256SUMS list this hash); ELF from opt-track2 .lake/t2-check32/external/dense-hybrid (copy of t2-check32.log and SHA256SUMS kept in .lake/verified-opt/track2-check32/); t2-check32.log lines 270094-270095 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 344426 trust check passed 985429 constants, line 344449 EXIT 0; coordinator-verified; sha256 checked"
+  },
+  {
+   "label": "track2-check33",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check33/external/dense-hybrid",
+   "build": "track 2 check33 dense (refine_cells ow2nm with one-word and pair modes, refine_trivial vTn; needs POPCNT/LZCNT/AVX/BMI1/BMI2): opt/track2 e3f1b946 (merge of opt/track2-c33b), TRUST and SHA256SUMS at 2ce9b93a (list this hash); ELF from opt-track2 .lake/t2-check33/external/dense-hybrid (log and SHA256SUMS copied to .lake/verified-opt/track2-check33/); t2-check33.log lines 273268-273269 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 347600 trust check passed 986101 constants, line 347622 EXIT 0; coordinator-verified; sha256 checked"
+  }
+ ],
+ "sparse": []
+}

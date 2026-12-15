@@ -1,8 +1,8 @@
 # Benchmark handoff
 
-This note is for whoever adds the next frame to the cactus animation. Frames 0–48 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
+This note is for whoever adds the next frame to the cactus animation. Frames 0–49 exist, each committed separately on branch opt/bench (not pushed). [README.md](README.md) describes the corpus, the runner, the plots and every frame. This note covers the procedure and the pitfalls.
 
-**New agent: read "Start here (after frame 48)" first.** It has the current lineup, standings and procedure.
+**New agent: read "Start here (after frame 49)" first.** It has the current lineup, standings and procedure.
 
 All paths are relative to the opt-bench worktree root, `/local/home/kmorrsn/nauty-verified.worktrees/opt-bench`. Work only in this worktree. Treat the other tracks' worktrees (opt-track1, opt-track2, opt-track3, …) as read-only: copy their artifacts out, and never write to them.
 
@@ -207,19 +207,19 @@ Artifacts are copied to `.lake/verified-opt/<label-dir>/`, and every hash was ch
 - **Host:** the load average stayed above 80 from about 05:00 to 11:00 (peak about 500). The coordinator's fallback: run anyway on the quietest CPU with 2× rounds (28), mark the frame "run under load (avg X)" in the README and frames.json, and also record per-entrant cycles (`perf stat -e cycles`, or counts.py copied into opt-bench's `.lake` and never built inside opt-track1). Report both, and compare only within the run.
 - **Status:** frame 40 is done and committed: `runs/frame40-dense` and `runs/frame40-sparse` (28 rounds, under load) plus `cycles.json` in each. Next: the track 1 lead may try a static, freestanding link (the interim static build was about 9% faster than G0 by wall-time geomean on dense). When the host is quiet, re-run frame 40 at 14 rounds.
 
-## Start here (after frame 48)
+## Start here (after frame 49)
 
-The frame-41–45 agent stopped at about 220k tokens; the frame-46–48 agent updated this section. Start fresh from here. Expected next: track 3 dense iterations 9–11 and track 2 check33 (pair each with its predecessor, the other track's leader and G1). Captions: keep new curve labels short (about 25 characters), or the `versus` text wraps into the axes. The older "Current entrants (after frame 39)" table below is history; this is the current state.
+The frame-46–49 agent stopped here at about 195k tokens. Start fresh from this section. Expected next: a sparse frame with track 2 check34 and the next track 3 sparse iteration (pair with check31, s7, G1; frame-47 lineup minus the superseded). No quiet sparse reference exists after frame 46 (the load never fell below 60). Track 3 dense iterations 9 (a61af7e2, `~/track3-scratch/l11/rb/b-a6e93e33/dense`) and 10 (71b9b266, `…/b-9b5d7cd0/dense`) are accepted but unmeasured (optional lighter curves). Captions: keep new curve labels short (about 25 characters), or the `versus` text wraps into the axes. The older "Current entrants (after frame 39)" table below is history; this is the current state.
 
 **Current lineup.** Every ELF below is static except the "dynamic" secondary curves.
 
 | Side | Label | Path under `.lake/verified-opt/` | sha256 (prefix) | Role |
 |---|---|---|---|---|
 | dense | `track4-gcc-generic` | `track4/dense` | 99bb6608 | track 4, proved (frame 41) |
-| dense | `track3-iter8` | `track3-iter8/dense` | bac6ab7b | track 3 leader (frame 48) |
-| dense | `track3-iter7` | `track3-iter7/dense` | a105feec | lighter |
-| dense | `track2-check32` | `track2-check32/external/dense-hybrid` | be314ffa | track 2 primary, dense leader (frame 48) |
-| dense | `track2-check30` | `track2-check30/external/dense-hybrid` | f912bc8d | lighter |
+| dense | `track3-iter11` | `track3-iter11/dense` | e34b4a48 | track 3 primary, dense leader (frame 49) |
+| dense | `track3-iter8` | `track3-iter8/dense` | bac6ab7b | lighter |
+| dense | `track2-check33` | `track2-check33/external/dense-hybrid` | 44668f13 | track 2 primary (frame 49) |
+| dense | `track2-check32` | `track2-check32/external/dense-hybrid` | be314ffa | lighter |
 | dense | `track1-g1` | `track1-g1/dense` | 9be4336b | track 1 primary |
 | dense | `track1-p2h` | `track1-p2h/dense` | ba7a2a2c | lighter, dynamic |
 | dense | `track1-blk` | `track1-blk-dense/dense` | 8881f667 | lighter, CompCert |
@@ -232,9 +232,10 @@ The frame-41–45 agent stopped at about 220k tokens; the frame-46–48 agent up
 | sparse | `track1-unr` | `track1-unr/sparse` | be981fec | lighter, dynamic |
 | sparse | `track1-blk` | `track1-blk-sparse/sparse` | 2d20e199 | lighter, CompCert |
 
-The latest runs are `runs/frame48-dense` (8 entrants, 32 rounds, under load) and `runs/frame47-sparse` (8 entrants, 32 rounds, under load). `entrants-frame48.json` (dense) and `entrants-frame47.json` (sparse) hold the full provenance strings.
+The latest runs are `runs/frame49-dense` (8 entrants, 32 rounds, under load) and `runs/frame47-sparse` (8 entrants, 32 rounds, under load). `entrants-frame49.json` (dense) and `entrants-frame47.json` (sparse) hold the full provenance strings.
 
 **Latest standings (geomean / total vs track 4).**
+- **Dense (frame 49, under load):** iter 11 2.588× / 3.457×, check33 2.513× / 3.402×, check32 2.375× / 3.175×, iter 8 2.342× / 3.081×, G1 2.000× / 2.670×, p2h 1.880× / 2.631×, blk 1.384× / 1.834× (carried-over within 0.005 of frame 48).
 - **Dense (frame 48, under load):** check32 2.380× / 3.184×, iter 8 2.346× / 3.096×, check30 2.290× / 3.108×, iter 7 2.215× / 2.860×, G1 2.000× / 2.659×, p2h 1.876× / 2.636×, blk 1.377× / 1.826×. Carried-over entrants sit 0.010–0.015 above frame 46 in both attempts (lineup effect; dense ratios against track 4 shift by about 0.01 whenever the lineup changes).
 - **Sparse (frame 47, load 182–205):** s7 1.259× / 1.464×, s6 1.241× / 1.425×, check31 1.186× / 1.381×, check29 1.166× / 1.332×, G1 1.142× / 1.293×, unr 0.975× / 1.236×, blk 0.862× / 1.024×.
 
@@ -256,6 +257,13 @@ The latest runs are `runs/frame48-dense` (8 entrants, 32 rounds, under load) and
 - **Scripts:** the frame scripts are `~/bench-scratch/f41-frames.py` … `f45-frames.py`, and the README drafts are `f41.md` … `f45.md`. Copy the latest and edit it. For a one-sided frame, point the other side's run at the previous run (frame 44/45 dense points at `runs/frame43-dense`).
 - **Captions:** if a caption runs into the legend, drop a curve's `versus` (frames 44 and 45 dropped check29a's and G1's) or shorten `artifact`.
 - **Stale worktrees:** the opt-track2-bm worktree was removed after its ELF was copied, so copy artifacts promptly.
+
+## Frame 49 (done): track 2 check33 and track 3 dense iteration 11 (dense only)
+
+- **Run:** `runs/frame49-dense` (32 rounds, CPU 115, 1% busy before, 18% after, load 140–145, track 4 15.26 s; carried-over entrants within 0.005 of frame 48), `cycles.json` (CPU 112).
+- **New:** `track2-check33` (44668f13…; opt/track2 e3f1b946, TRUST/SHA 2ce9b93a; t2-check33.log 273268-9/347600/347622; log and SHA256SUMS copied to `.lake/verified-opt/track2-check33/`; asm.json identical to check32's) and `track3-iter11` (e34b4a48…; opt/track3 999fb5b9; check_trust_d11.log 130648/130657/130662). Dropped: iter 7, check30.
+- **Key ratios:** iter 11 vs iter 8 1.105× / 1.122× wall, 1.137× / 1.130× cycles; check33 vs check32 1.058× / 1.071× wall, 1.066× / 1.077× cycles; iter 11 vs check33 1.030× / 1.016× wall, 1.041× / 1.012× cycles (track 3 leads dense).
+- **Scripts:** `~/bench-scratch/f49-frames.py` (derived from f48 by string replacement), `f49.md`, `f49-notes.txt`, `f49-cycles.txt`, `f49-plotnote.txt`.
 
 ## Frame 48 (done): track 2 check32 and track 3 dense iteration 8 (dense only)
 

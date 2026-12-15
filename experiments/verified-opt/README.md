@@ -1506,6 +1506,40 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 
 **Supporting run (frame48q-dense).** After a host restart, the load average fell to about 15, and the frame-48 lineup was re-run at 16 rounds as a quiet reference: [runs/frame48q-dense](runs/frame48q-dense), on CPU 18, which was 0% busy before the run. The load rose from 31 to 147 during the run, CPU 18 was 46% busy afterwards, and track 4 took 15.80 s, so it is not a clean quiet reference. Its ratios agree with the primary run to within 0.013: check32 2.367× and 3.149×, iteration 8 2.334× and 3.070×, check30 2.282× and 3.077×, iteration 7 2.209× and 2.848×, G1 1.991× and 2.644×. Check32 vs check30 is 1.037× and 1.023×, iteration 8 vs iteration 7 1.056× and 1.078×, and check32 vs iteration 8 1.014× and 1.026×. It is not drawn in frames.json.
 
+### Frame 49 (dense): track 2 check33 and track 3 dense iteration 11
+
+**Dense run under load.** The load average stayed at 122–248 through a 30-minute wait (target below 80). Under the fallback the run used 32 rounds (twice 16, for 8 entrants), and user-mode cycles were recorded too. Compare entrants only within this frame. Sparse is unchanged, and its curves use [runs/frame47-sparse](runs/frame47-sparse).
+
+**Entrants.** The provenance is in `entrants-frame49.json`. Iteration 7 and check30 were dropped. Check32 and iteration 8 stay as lighter curves. Track 3's iterations 9 (`a61af7e2…`) and 10 (`71b9b266…`) were accepted but not measured.
+- **Track 2 check33 (dense):** `44668f13b83a82419ba069bbce19e76a1ab5ab37fefe2f6e2b33ea13a7eef823`. `refine_cells` gets the ow2nm one-word and pair modes, and `refine_trivial` gets vTn, re-proved. It needs POPCNT, LZCNT, AVX, BMI1 and BMI2. It is opt/track2 e3f1b946 (the merge of opt/track2-c33b), with TRUST.md and SHA256SUMS listing this hash at 2ce9b93a. The ELF was copied from opt-track2 `.lake/t2-check33/external/dense-hybrid`, and its log and SHA256SUMS were copied to `.lake/verified-opt/track2-check33/`. Its `asm.json` sidecar (`ade5afd8…`) is byte-identical to check32's. Its log is `.lake/t2-check33.log`:
+  - lines 273268–273269: `sparsenauty_track2` and `'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 347600: "trust check passed: 986101 constants";
+  - line 347622: EXIT 0.
+- **Track 3 dense iteration 11:** `e34b4a48a20ad825490fcdaa3077077eea36294106914e11fdb93a26a3f6bfdb`. TC2b reworks `t3_targetcell` and adds `t3_tcR`, re-proved (opt/track3 999fb5b9, the merge of t3/i11; ELF from `~/track3-scratch/l11/rb/b-c2ef8852/dense`). Its log is `~/track3-scratch/logs/check_trust_d11.log`:
+  - line 130648: `Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 130657: "trust check passed: 41225 constants";
+  - line 130662: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Run.** [runs/frame49-dense](runs/frame49-dense) has 8 entrants and 32 rounds, on CPU 115 (1% busy before the run, 18% after), at a load average of 140 rising to 145, with track 4 at 15.26 s. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 112 at a load average of 172–251.
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 iter 11** | 4.41 s | **2.588×, 3.457×** | 2.891×, 3.607× |
+| **track 2 check33** | 4.49 s | **2.513×, 3.402×** | 2.776×, 3.563× |
+| track 2 check32 | 4.81 s | 2.375×, 3.175× | 2.603×, 3.308× |
+| track 3 iter 8 | 4.95 s | 2.342×, 3.081× | 2.542×, 3.190× |
+| track 1 (gcc runtime) G1, static | 5.72 s | 2.000×, 2.670× | 2.127×, 2.753× |
+| track 1 (gcc runtime) p2h, dynamic | 5.80 s | 1.880×, 2.631× | 2.110×, 2.760× |
+| track 1 (CompCert) blk | 8.32 s | 1.384×, 1.834× | 1.472×, 1.886× |
+| track 4 (proved) | 15.26 s | 1 | 1 |
+
+- **Iteration 11:** 1.105× faster than iteration 8 by geomean and 1.122× by total (cycles 1.137× and 1.130×). Track 3 retakes the dense lead: 1.030× and 1.016× ahead of check33 (cycles 1.041× and 1.012×), and 1.294× and 1.295× ahead of G1.
+- **Check33:** 1.058× faster than check32 by geomean and 1.071× by total (cycles 1.066× and 1.077×), and 1.257× and 1.274× ahead of G1.
+
+**Host load.** The carried-over entrants reproduce frame 48 to within 0.005: G1 2.000× (2.000×), iteration 8 2.342× (2.346×), check32 2.375× (2.380×), p2h 1.880× (1.876×), and blk 1.384× (1.377×, within 0.007).
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
