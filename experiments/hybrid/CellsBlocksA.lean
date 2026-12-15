@@ -14,6 +14,7 @@ set_option maxHeartbeats 1000000
 
 variable [Kraken.WellFormedLayout cells]
 
+set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 20000 in
 /-- Instructions 1-21: park the callee-saved registers and load the loop constants (`longcode`
     in `r15`); `cell1 = 0`; jump to the scan for the mode (`.Lscan`, instruction 241). -/
@@ -28,7 +29,7 @@ theorem blk_entry (s : MachineData) (A lab cnt g ws : BitVec 64) (lc : BitVec 64
     (h88 : Mem.loadInt s.dmem (A + 88#64) 4 = some ((BitVec.ofNat 32 wn).toNat : Int))
     (h0 : Mem.loadInt s.dmem A 8 = some (g.toNat : Int))
     (h48 : Mem.loadInt s.dmem (A + 48#64) 8 = some (ws.toNat : Int)) :
-    At 0 s (Post 241
+    At 0 s (Post 482
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (wlo + wn)), rbx := .ofBitVec cnt,
           r8 := .ofBitVec 0, r10 := .ofBitVec lab,

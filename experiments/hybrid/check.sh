@@ -115,7 +115,7 @@ python3 "$here/extract.py" "$sparse_elf" sparseCaProgram cheapautom_sg > "$work/
 #eval IO.println (reprStr cellsProgram)" | lean --stdin > cells.ast
         # Kraken'"'"'s Repr omits movsx'"'"'s source width; every movsx in refine_cells is movslq.
         sed -i "s/(Operation\.movsx$/(@Operation.movsx _ Width.W32/" cells.ast
-        { echo "import CellsDecode"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
+        { echo "import CellsDecode"; echo "set_option maxRecDepth 100000 in"; echo "example : cellsProgram ="; cat cells.ast; echo ":= rfl"; } | lean --stdin
         lean -o TrivDecode.olean TrivDecode.lean
         echo "import TrivDecode
 #eval IO.println (reprStr trivProgram)" | lean --stdin > triv.ast
@@ -203,6 +203,9 @@ python3 "$here/extract.py" "$sparse_elf" sparseCaProgram cheapautom_sg > "$work/
 python3 "$here/layout.py" "$elf" >> "$work/modules/Programs.lean"
 {
     echo "import Kraken.X64.OmniSemantics"
+    # check35's refine_cells (about 1,900 bytes) needs the same limits as SgPrograms.
+    echo "set_option maxRecDepth 100000"
+    echo "set_option maxHeartbeats 4000000"
     echo "/-- \`refine_cells\` decoded from the dense hybrid ELF. -/"
     echo "def cellsProgram : Program :="
     cat "$work/modules/cells.ast"
@@ -321,7 +324,7 @@ cp "$here/CaBody.lean" "$work/modules/"
 cp "$pilot"/{Leaf,Scan,StackSlot,Audit}.lean "$work/modules/"
 cp "$here"/{PassCongr,ExternalProgram,ClightLeaf,Call,Injection,CompiledCalls,Coupled,Marshal,Mixed,External,ExternalTarget,ExternalFrame,ExternalClight,ExternalPipeline,ExternalCompile,FrameProgram,Abi,Track2,SparseExternalProgram,SparseExternalPipeline,SparseCalls,SparseExternalClight,SparseExternalCompile,SgBridge,SparsePuBridge,SparseTrack2,DenseMixed,RegisterMoves,SameClight,SameXi,SameCalls,CellsBridge}.lean "$work/modules/"
 # The Kraken proof of refine_cells (asm/refine_cells.S) and its bridge.
-cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsBlocksD,CellsImgOps,CellsLoopA,CellsLoopB,CellsEnds,CellsPair,CellsSplit,CellsRelink,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
+cp "$here"/{CellsMem,CellsBytes,CellsCount,CellsFlags,CellsState,CellsStep,CellsBlocksA,CellsBlocksB,CellsBlocksC,CellsBlocksD,CellsImgOps,CellsCountLoop,CellsLoopA,CellsLoopB,CellsEnds,CellsPair,CellsSplitBlk,CellsTwoBlk,CellsTwo,CellsSplit,CellsRelink,CellsNative,CellsSpec,CellsOuter,CellsSpecProof,CellsAsm,CellsImage,CellsRealize}.lean "$work/modules/"
 # The Kraken proof of refine_sg_pure (asm/refine_sg.S), in dependency order. SgBridge
 # instantiates Abi.external_bridge with it.
 sg_modules=(SgBytes SgNative SgState SgStep SgSpec SgSpecProof SgModel SgParts SgArith SgBlocksA SgExit SgBlocksB SgEntry SgBlocksC SgImgOps SgSelect SgBlocksD SgHitsT SgBlocksE SgHitsN SgBlocksF SgSort SgBmPure SgBmHits SgBmMem SgBmBlocks SgBmBlocks2 SgBmBits SgBm SgBlocksG SgTDiv SgTCell SgBlocksH SgNCell SgBlocksI SgBlocksJ SgBlocksK SgBlocksL SgSortI SgPart SgSortQ SgSortL SgSortP SgSortS SgFrag SgFragT SgNExtra SgNDiv SgAsm SgImage SgRealize)
@@ -393,7 +396,7 @@ lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms PsPrograms PuPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsLoopA CellsLoopB CellsEnds CellsPair CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" "${ps_modules[@]}" "${pu_modules[@]}" CaBody CaPrograms SparseCaPrograms "${ca_modules[@]}" "${rc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparsePuPrograms SparsePuBridge IgPrograms "${ig_modules[@]}" SparseIgBridge SparseCaBridge SparseTrack2 DenseMixed Audit; do
+    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms PsPrograms PuPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsCountLoop CellsLoopA CellsLoopB CellsEnds CellsPair CellsSplitBlk CellsTwoBlk CellsTwo CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" "${ps_modules[@]}" "${pu_modules[@]}" CaBody CaPrograms SparseCaPrograms "${ca_modules[@]}" "${rc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparsePuPrograms SparsePuBridge IgPrograms "${ig_modules[@]}" SparseIgBridge SparseCaBridge SparseTrack2 DenseMixed Audit; do
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'

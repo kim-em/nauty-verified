@@ -52,6 +52,19 @@ refine_cells:
     movl 80(%rdi), %ecx                 /* n */
     movq 56(%rdi), %rsi
     leaq 8(%rsi,%rcx,4), %rsi           /* posp = bucket + (n+2) */
+    jmp .Louter
+.Lsame:
+    movl 80(%rdi), %ecx                 /* n */
+.Lsame0:                                /* no split: every count equals bmin */
+    vmovq %xmm7, %rdx                   /* cell1 */
+    vmovq %xmm14, %r8                   /* cell1 = next */
+    movl %r8d, (%rbx,%rdx,4)            /* count[cell1] = next */
+    vmovq %rdx, %xmm13                  /* prev = cell1 */
+    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %edx, %rdx
+    xorq $27421, %r15
+    addq %rdx, %r15
+    andl $32767, %r15d
 .Louter:
     cmpl %ecx, %r8d
     jge .Ldone
@@ -68,24 +81,186 @@ refine_cells:
     jmp .Louter
 .Lcell:
     vmovq %rax, %xmm14
-    /* cell1 = r8 < cell2 = r9 */
-    leal 1(%rcx), %ebp                  /* bmin = n + 1 */
-    xorl %esi, %esi                     /* bmax = 0 */
-    jmp .Lpick                          /* cell1 to xmm7, select the member loop */
-.Lmember:
+    vmovq %r8, %xmm7                    /* cell1 */
+    vmovq %xmm15, %rax
+    cmpl $3, %eax
+    je .LpickOne1
+    cmpl $2, %eax
+    je .LpickPair
+    cmpl $1, %eax
+    je .LpickFast
+    jmp .LpickMem
+.LpickOne1:
+.LOne1:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    movq -8(%r11,%rdx,8), %rax
+    andq %r13, %rax
+    popcntq %rax, %rax
+    movl %eax, (%rbx,%r8,4)             /* count[cell1] = cnt */
+    movl %eax, %ebp                     /* bmin = bmax = cnt */
+    incq %r8
+.LOne1e:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    movq -8(%r11,%rdx,8), %rax
+    andq %r13, %rax
+    popcntq %rax, %rax
+    movl %eax, (%rbx,%r8,4)
+    cmpl %ebp, %eax
+    jne .LOne1d
+    incq %r8
+    cmpq %r9, %r8
+    jle .LOne1e
+    jmp .Lsame0
+.LOne1d:
+    movl %ebp, %esi
+    jmp .LOne1m
+.LOne1c:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    movq -8(%r11,%rdx,8), %rax
+    andq %r13, %rax
+    popcntq %rax, %rax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+.LOne1m:
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .LOne1c
+    jmp .Lsplit0
+.LpickPair:
+.LPair:
+    movl (%r10,%r8,4), %ecx
+    movl %ecx, %edx
+    shrl $6, %edx
+    movq (%r11,%rdx,8), %rax
+    movq (%r13,%rdx,8), %rdx
+    shlq %cl, %rax
+    shlq %cl, %rdx
+    shrq $63, %rax
+    shrq $63, %rdx
+    addl %edx, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[cell1] = cnt */
+    movl %eax, %ebp                     /* bmin = bmax = cnt */
+    incq %r8
+.LPaire:
+    movl (%r10,%r8,4), %ecx
+    movl %ecx, %edx
+    shrl $6, %edx
+    movq (%r11,%rdx,8), %rax
+    movq (%r13,%rdx,8), %rdx
+    shlq %cl, %rax
+    shlq %cl, %rdx
+    shrq $63, %rax
+    shrq $63, %rdx
+    addl %edx, %eax
+    movl %eax, (%rbx,%r8,4)
+    cmpl %ebp, %eax
+    jne .LPaird
+    incq %r8
+    cmpq %r9, %r8
+    jle .LPaire
+    jmp .Lsame
+.LPaird:
+    movl %ebp, %esi
+    jmp .LPairm
+.LPairc:
+    movl (%r10,%r8,4), %ecx
+    movl %ecx, %edx
+    shrl $6, %edx
+    movq (%r11,%rdx,8), %rax
+    movq (%r13,%rdx,8), %rdx
+    shlq %cl, %rax
+    shlq %cl, %rdx
+    shrq $63, %rax
+    shrq $63, %rdx
+    addl %edx, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+.LPairm:
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .LPairc
+    jmp .Lsplit0
+.LpickFast:
+.LFast:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq (%r13,%r14,8), %rax
+    andq (%rdx,%r14,8), %rax
+    popcntq %rax, %rax
+    movq -8(%r13), %rcx
+    andq -8(%rdx), %rcx
+    popcntq %rcx, %rcx
+    addl %ecx, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[cell1] = cnt */
+    movl %eax, %ebp                     /* bmin = bmax = cnt */
+    incq %r8
+.LFaste:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq (%r13,%r14,8), %rax
+    andq (%rdx,%r14,8), %rax
+    popcntq %rax, %rax
+    movq -8(%r13), %rcx
+    andq -8(%rdx), %rcx
+    popcntq %rcx, %rcx
+    addl %ecx, %eax
+    movl %eax, (%rbx,%r8,4)
+    cmpl %ebp, %eax
+    jne .LFastd
+    incq %r8
+    cmpq %r9, %r8
+    jle .LFaste
+    jmp .Lsame
+.LFastd:
+    movl %ebp, %esi
+    jmp .LFastm
+.LFastc:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq (%r13,%r14,8), %rax
+    andq (%rdx,%r14,8), %rax
+    popcntq %rax, %rax
+    movq -8(%r13), %rcx
+    andq -8(%rdx), %rcx
+    popcntq %rcx, %rcx
+    addl %ecx, %eax
+    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+.LFastm:
+    cmpl %ebp, %eax
+    cmovl %eax, %ebp
+    cmpl %esi, %eax
+    cmovg %eax, %esi
+    incq %r8
+    cmpq %r9, %r8
+    jle .LFastc
+    jmp .Lsplit0
+.LpickMem:
+.LMem:
     movslq (%r10,%r8,4), %rdx
     imulq %r12, %rdx
     leaq (%r11,%rdx,8), %rdx
     movq %r14, %rcx
     xorl %eax, %eax
     testq $1, %rcx
-    je .Lword
+    je .LwordFMem
     movq (%r13,%rcx,8), %rdi
     andq (%rdx,%rcx,8), %rdi
     popcntq %rdi, %rax
     incq %rcx
-    je .Lwdone
-.Lword:
+    je .LwdoneFMem
+.LwordFMem:
     movq (%r13,%rcx,8), %rdi
     andq (%rdx,%rcx,8), %rdi
     popcntq %rdi, %rdi
@@ -95,30 +270,90 @@ refine_cells:
     popcntq %rdi, %rdi
     addl %edi, %eax
     addq $2, %rcx
-    jne .Lword
-.Lwdone:
+    jne .LwordFMem
+.LwdoneFMem:
+    movl %eax, (%rbx,%r8,4)             /* count[cell1] = cnt */
+    movl %eax, %ebp                     /* bmin = bmax = cnt */
+    incq %r8
+.LMeme:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq %r14, %rcx
+    xorl %eax, %eax
+    testq $1, %rcx
+    je .LwordEMem
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rax
+    incq %rcx
+    je .LwdoneEMem
+.LwordEMem:
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    movq 8(%r13,%rcx,8), %rdi
+    andq 8(%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    addq $2, %rcx
+    jne .LwordEMem
+.LwdoneEMem:
+    movl %eax, (%rbx,%r8,4)
+    cmpl %ebp, %eax
+    jne .LMemd
+    incq %r8
+    cmpq %r9, %r8
+    jle .LMeme
+    jmp .LsameR
+.LMemd:
+    movl %ebp, %esi
+    jmp .LMemm
+.LMemc:
+    movslq (%r10,%r8,4), %rdx
+    imulq %r12, %rdx
+    leaq (%r11,%rdx,8), %rdx
+    movq %r14, %rcx
+    xorl %eax, %eax
+    testq $1, %rcx
+    je .LwordCMem
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rax
+    incq %rcx
+    je .LwdoneCMem
+.LwordCMem:
+    movq (%r13,%rcx,8), %rdi
+    andq (%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    movq 8(%r13,%rcx,8), %rdi
+    andq 8(%rdx,%rcx,8), %rdi
+    popcntq %rdi, %rdi
+    addl %edi, %eax
+    addq $2, %rcx
+    jne .LwordCMem
+.LwdoneCMem:
     movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
+.LMemm:
     cmpl %ebp, %eax
     cmovl %eax, %ebp
     cmpl %esi, %eax
     cmovg %eax, %esi
     incq %r8
     cmpq %r9, %r8
-    jle .Lmember
-.Lcounted:
+    jle .LMemc
+    jmp .Lsplit0
+.LsameR:
+    vmovq %xmm6, %rdi
+    movq 56(%rdi), %rsi
+    movl 80(%rdi), %ecx
+    leaq 8(%rsi,%rcx,4), %rsi           /* posp */
+    jmp .Lsame0
+.Lsplit0:
     vmovq %xmm6, %rdi
     vmovq %xmm7, %rcx                   /* cell1 */
-    cmpl %esi, %ebp
-    jne .Lsplit
-    vmovq %xmm14, %r8                   /* cell1 = next */
-    movl %r8d, (%rbx,%rcx,4)            /* count[cell1] = next */
-    vmovq %rcx, %xmm13                  /* prev = cell1 */
-    addl %ebp, %ecx                     /* longcode = MASH(longcode, bmin + cell1) */
-    movslq %ecx, %rcx
-    xorq $27421, %r15
-    addq %rcx, %r15
-    andl $32767, %r15d
-    jmp .Lreload
 .Lsplit:
     vmovq %r11, %xmm8
     vmovq %r12, %xmm9
@@ -127,6 +362,10 @@ refine_cells:
     movq %r15, %r13                     /* longcode */
     movq 56(%rdi), %r15                 /* bucket */
     movq %rcx, %r14                     /* cell1 */
+    vmovq %rbp, %xmm12                  /* bmin */
+    leal 1(%rbp), %eax
+    cmpl %esi, %eax
+    je .Ltwo
     movl %ebp, %eax
 .Lzero:
     movl $0, (%r15,%rax,4)
@@ -140,6 +379,7 @@ refine_cells:
     incq %rax
     cmpq %r9, %rax
     jle .Lfill
+.Lgpre:
     movl %r14d, %r8d                    /* c1 = cell1 */
     movl $-1, %r12d                     /* maxcell = -1 */
 .Lgroup:                                /* i = rbp */
@@ -194,6 +434,10 @@ refine_cells:
     jle .Lgroup
     movq 64(%rdi), %r11                 /* workperm */
     movq %r14, %rax
+    vmovq %xmm12, %rcx
+    leal 1(%rcx), %edx
+    cmpl %esi, %edx
+    je .Ltplace
 .Lplace:
     movslq (%rbx,%rax,4), %rdx
     movslq (%r15,%rdx,4), %rcx
@@ -204,6 +448,7 @@ refine_cells:
     incq %rax
     cmpq %r9, %rax
     jle .Lplace
+.Lpcopy:
     movq %r14, %rax
 .Lcopy:
     movl (%r11,%rax,4), %ecx
@@ -323,69 +568,42 @@ refine_cells:
 .Lflag:
     vmovq %rax, %xmm15
     jmp .Lreload
-.Lpick:
-    vmovq %r8, %xmm7                    /* cell1 */
-    vmovq %xmm15, %rax
-    testq %rax, %rax
-    je .Lmember
-    cmpl $3, %eax
-    je .Lone1
-    cmpl $2, %eax
-    je .Lpair
-.Lfast:                                 /* the member loop on the two end words */
-    movslq (%r10,%r8,4), %rdx
-    imulq %r12, %rdx
-    leaq (%r11,%rdx,8), %rdx
-    movq (%r13,%r14,8), %rax
-    andq (%rdx,%r14,8), %rax
-    popcntq %rax, %rax
-    movq -8(%r13), %rdi
-    andq -8(%rdx), %rdi
-    popcntq %rdi, %rdi
-    addl %edi, %eax
-    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
-    cmpl %ebp, %eax
-    cmovl %eax, %ebp
-    cmpl %esi, %eax
-    cmovg %eax, %esi
+.Ltwo:                                  /* bmax = bmin + 1: bucket[bmax] = #(count = bmax) */
+    movq %r14, %rax
+    xorl %edx, %edx
+.Ltsum:
+    movl (%rbx,%rax,4), %ecx
+    subl %ebp, %ecx
+    addl %ecx, %edx
+    incq %rax
+    cmpq %r9, %rax
+    jle .Ltsum
+    movl %r9d, %eax
+    subl %r14d, %eax
+    incl %eax
+    subl %edx, %eax
+    movl %eax, (%r15,%rbp,4)
+    movl %edx, 4(%r15,%rbp,4)
+    jmp .Lgpre
+.Ltplace:                               /* two groups: positions p0 = bucket[bmin], p1 = bucket[bmax] */
+    movslq (%r15,%rcx,4), %r8
+    movslq 4(%r15,%rcx,4), %r12
+.Ltp:
+    movl (%rbx,%rax,4), %edx
+    movl %r8d, %ebp
+    cmpl %ecx, %edx
+    cmovg %r12d, %ebp
+    subl %ecx, %edx
+    movl (%r10,%rax,4), %esi
+    movl %esi, (%r11,%rbp,4)
+    addq %rdx, %r12
     incq %r8
-    cmpq %r9, %r8
-    jle .Lfast
-    jmp .Lcounted
-.Lpair:                                 /* two members: bit lab[i] of rows v1 and v2 (GSymm) */
-    movl (%r10,%r8,4), %ecx
-    movl %ecx, %edx
-    shrl $6, %edx
-    movq (%r11,%rdx,8), %rax
-    movq (%r13,%rdx,8), %rdi
-    shlq %cl, %rax
-    shlq %cl, %rdi
-    shrq $63, %rax
-    shrq $63, %rdi
-    addl %edi, %eax
-    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
-    cmpl %ebp, %eax
-    cmovl %eax, %ebp
-    cmpl %esi, %eax
-    cmovg %eax, %esi
-    incq %r8
-    cmpq %r9, %r8
-    jle .Lpair
-    jmp .Lcounted
-.Lone1:                                 /* wn = 1: the window word in r13 */
-    movslq (%r10,%r8,4), %rdx
-    imulq %r12, %rdx
-    movq -8(%r11,%rdx,8), %rax
-    andq %r13, %rax
-    popcntq %rax, %rax
-    movl %eax, (%rbx,%r8,4)             /* count[i] = cnt */
-    cmpl %ebp, %eax
-    cmovl %eax, %ebp
-    cmpl %esi, %eax
-    cmovg %eax, %esi
-    incq %r8
-    cmpq %r9, %r8
-    jle .Lone1
-    jmp .Lcounted
+    subq %rdx, %r8
+    incq %rax
+    cmpq %r9, %rax
+    jle .Ltp
+    movl %r8d, (%r15,%rcx,4)
+    movl %r12d, 4(%r15,%rcx,4)
+    jmp .Lpcopy
 .size refine_cells, .-refine_cells
 .section .note.GNU-stack,"",@progbits
