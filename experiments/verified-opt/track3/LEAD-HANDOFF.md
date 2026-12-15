@@ -5,6 +5,14 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000. State (thirteenth lead, a24dba6a4e94c26a7)
+
+- Operand forms for it13 are done, and main accepted keeping the asm. The note is `~/track3-scratch/l12/forms/COVERAGE.txt`. No pinned Kraken asm test has the exact form of any of the three. Each form uses the same clause as forms proved in fa61e9f9. The clauses are identical in the pin, in pin+patches and in Kraken 3ed6ee76. Three exact-form SDE tests (`l12/forms/sde/*.S`) pass 3/3 natively and under SDE 10.13.1. `run.log` sha256 54329137fd0f1b2446c907bfd6e184a5a38b7b33813219e6c18d590681d55cec.
+- The TRUST row 13 draft is `l12/trust-row13.txt`. At integration, fill in the proof names, copy `l12/forms/sde/{*.S,run.log}` to `experiments/verified-opt/track3/sde-it13/` (untrusted evidence, committed with it13), and move the stray duplicate row 12 line at the end of TRUST.md (after "Reproducing the check") out of TRUST.md.
+- Write-up item (main): upstream the three sde-it13 tests to Kraken.
+- P13b: B2Pure.lean built (t3/i13b cd147ae0: `tally_two_eq`, `place_two_eq_model`; statements forwarded to main). P13b's asm part waits for P13a's base. P13a: L0 for 6639844e regenerated, sha matched, literal-index remap and base commit next.
+- DQ a814eba10c8615548 (wt-dq, t3/dq from b700f3e1, brief `l12/meas-brief13.txt`, 3 h box): dense it14 candidates vs 6639844e, starting with a profile at THROTTLE = 0 (`l12/prof/d13-bysym.txt`). New baseline copy: `l12/base/dense-6639844e`.
+
 ## 00000000000. Next lead: start here (twelfth lead's final update, ad36431d8cc4d96ca)
 
 - **opt/track3 = d14ddbcc + handoff**: dense **it12 fa61e9f9** merged (d14ddbcc; check_trust_d12 log lines 131689 "41811 constants", 131694 EXIT 0, 0 sorryAx), sparse **it8 781872eb** (844a43e5). Both verified by main.
