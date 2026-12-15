@@ -103,7 +103,7 @@ theorem push3_spec (t : MachineData) (ra : Int64) (X : Mem 64 → Prop) (Q : Mac
   exact hK.out _ (sub24 _) rfl (fr3_of hm3) rfl rfl rfl rfl rfl rfl rfl
 
 set_option maxHeartbeats 4000000 in
-/-- `mov %ecx, %r9d; mov %r8d, %r8d; xor %r10d, %r10d; mov %rdi, %r11` (3..6). -/
+/-- `mov %ecx, %r9d; mov %r8d, %r8d; xor %r12d, %r12d; lea (%rdi,%r9,8), %rbp` (3..6). -/
 theorem movs_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Nat)
     (g pp : BitVec 64) (Q : MachineState → Prop) (s : MachineData) (hfx : Fix t ra Rest s)
     (hrdi : s.regs.rdi.toBitVec = g) (hrsi : s.regs.rsi.toBitVec = pp)
@@ -113,14 +113,19 @@ theorem movs_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M :
     (hK : Hid <| ∀ s', MapR t ra Rest n M g pp 0 s' →
       Eventually (step1 iaProg.toExecutable) Q ⟨s', iaProg.toExecutable.addrOf 7⟩) :
     Eventually (step1 iaProg.toExecutable) Q ⟨s, iaProg.toExecutable.addrOf 3⟩ := by
+  have h9 := zx32 _ M hM hrcx
   sym =>
   kstep 4
   tactic =>
-  rename_i v10 _
-  have h10 : v10 = 0#32 := by simp (config := { zetaDelta := true })
-  clear_value v10; subst h10
+  rename_i v12 _
+  have h12 : v12 = 0#32 := by simp (config := { zetaDelta := true })
+  clear_value v12; subst h12
   exact hK.out _ ⟨⟨hfx.rsp, hfx.df, hfx.mem, hfx.r13, hfx.r14, hfx.r15⟩, hrdi, hrsi,
-    zx32 _ n hn hr8, zx32 _ M hM hrcx, rfl, by simp [hrdi, cellAddr]⟩
+    zx32 _ n hn hr8, h9, rfl, by
+      simp (config := { zetaDelta := true }) only [address_size, Track4.Fn.ofNat_toNat_u64,
+        BitVec.ofInt_toInt, BitVec.setWidth_eq, Track4.Fn.ofInt_toInt_mul, Track4.Fn.ofInt_zero64,
+        Track4.Fn.ofNat_toNat_bv, Track4.Fn.ofInt_disp_zero, BitVec.add_zero, hrdi, h9]
+      rw [addr_mul, Nat.zero_add, Nat.mul_one]⟩
 
 set_option maxHeartbeats 4000000 in
 theorem pro_spec (t : MachineData) (ra : Int64) (Rest : Mem 64 → Prop) (n M : Nat)
