@@ -255,6 +255,10 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
       (Nat.mul_le_mul_left 8 hcapS)
     have hws3 := hws2.unch hu3 (fun ⟨h0, h⟩ => hS.2.2.2.2.2.2.2 h0 h)
     have hLS3 := hLS2.unch hu3 (fun ⟨h0, h⟩ => hS.2.2.2.2.2.2.2 h0 h)
+    have hbgP : 0 < n → bg ≠ bP' := fun hn0 => by
+      rcases hbP' with ⟨hcc, rfl⟩ | hnv
+      · exact cG.2.2.2.2.2.2.2.1 (by omega)
+      · exact fun h => hnv (h ▸ cG.1)
     have hf : Frame m3 le3 bg gofs gw grows bc cofs cw canong bl lofs lab bP' bS' bs so M :=
       { hg := by rw [hT3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]
                  simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss]
@@ -282,6 +286,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         bit := fun i hi => by rw [hl3 _ _ _ bBit nBit]; exact hbit i hi
         sg := hS.1, sc := hS.2.1, sl := hS.2.2.1
         sW := hS.2.2.2.2.2.2.2
+        gW := hbgP
         sbit := hS.2.2.2.2.1, slb := hS.2.2.2.2.2.1, swp := hS.2.2.2.2.2.2.1
         sws := (hDS'.bne hcS0).2
         M1 := hM1, Mlt := hM2, nM := hnM }
@@ -371,7 +376,7 @@ theorem testcanlab_satisfies {xi : ExternalCalls} {n : Nat} (bg : block) (gofs :
         · exact hIP3.unch hu4 fun h => h.elim (hPS hc) (hPs hc)
         · rw [show capP' = 0 by omega]; exact Alloc.IntsOk.zero _ _
     wp_step
-    refine wp_rows hf hws3 hLS3 hsarr3 (Ne.symm hS.2.2.2.1) ?_ ?_
+    refine wp_rows hf hws3 hLS3 hcapS hsarr3 (Ne.symm hS.2.2.2.1) ?_ ?_
     · intro hT le' m' ws' _ hu' hk' hle' hL'
       have hsarr' := hsarr3.unch hu' (Ne.symm hS.2.2.2.1)
       obtain ⟨m5, hst, harr5, -⟩ := store_array hsarr' (show 0 < 1 by decide) (.Vint (ir n)) rfl

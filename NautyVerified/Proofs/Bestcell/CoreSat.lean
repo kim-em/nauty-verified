@@ -243,12 +243,13 @@ theorem bestcellCore_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     e = empty_env ∧ le = coreEntry ∧ m = m₀) ?_ ?_ (record := by
       intro R hR eq
       simp only [recordedFunctions, List.mem_cons, List.mem_nil_iff, or_false] at hR
-      rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hR with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · intro args m t v m' _ hpost
         exact ⟨hpost.1, hpost.2.2.2⟩
+      · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel)
       · exact absurd (congrArg (fun g : function => g.fn_temps.map Prod.fst) eq) (by decide +kernel))

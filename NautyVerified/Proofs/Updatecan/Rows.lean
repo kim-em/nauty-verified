@@ -1,13 +1,13 @@
 import NautyVerified.Proofs.Alloc.KeepV
 import NautyVerified.Proofs.Updatecan.Inv
-import NautyVerified.Proofs.Permset.Satisfies
+import NautyVerified.Proofs.PermsetCore.C.Call
 import NautyVerified.Proofs.Graph.Rows
 import NautyVerified.Spec.Updatecan
 
 /-!
 # The row loop of `updatecan`
 
-`wp_rows`: from row `samerows` on, each `permset(GRAPHROW(g, lab[i], M), ph, M, workperm)`
+`wp_rows`: from row `samerows` on, each `permset_core(GRAPHROW(g, lab[i], M), ph, M, n, workperm)`
 call writes row `i` of `canong` as HexGraphIso's `canStep` does.
 -/
 
@@ -45,6 +45,7 @@ structure Frame {n : Nat} (m : mem) (le : temp_env) (bg : block) (gofs : ptrofs)
   cg : bc ≠ bg
   cl : bc ≠ bl
   cW : 0 < n → bc ≠ bW
+  gW : 0 < n → bg ≠ bW
   cbit : bc ≠ Block.nautilBit
   clb : bc ≠ Block.leftbit
   cwp : bc ≠ Block.naugraphWorkperm
@@ -81,9 +82,9 @@ theorem Frame.unch {n : Nat} {m m' : mem} {le : temp_env} {bg : block} {gofs : p
     lb := fun i hi => by erw [hu.load _ _ _ (Ne.symm h.clb)]; exact h.lb i hi
     bit := h.bit.unch hu (Ne.symm h.cbit) }
 
-theorem type_permset :
-    type_of_fundef (.Internal Source.dense.fn.permset) =
-      tfun [tptr tulong, tptr tulong, tint, tptr tint] .Tvoid := rfl
+theorem type_permsetCore :
+    type_of_fundef (.Internal Source.dense.fn.permset_core) =
+      tfun [tptr tulong, tptr tulong, tint, tint, tptr tint] tlong := rfl
 
 theorem foldl_range'_succ {β : Type} (f : β → Nat → β) (b : β) (a k : Nat) :
     (List.range' a (k + 1)).foldl f b = f ((List.range' a k).foldl f b) (a + k) := by
@@ -172,25 +173,26 @@ theorem wp_rows {Q : Post} {le : temp_env} {m : mem} {n : Nat} {bg : block} {gof
           Graph.add_ptrTo_long]
       have hcsz' : (C c).size = n := by rw [foldl_canStep_size, hcsz]
       wp_step; wp_step
-      refine wp_call (vf := .Vptr Block.permset Ptrofs.zero)
-        (targs := [tptr tulong, tptr tulong, tint, tptr tint]) (tres := .Tvoid)
+      refine wp_call (vf := .Vptr Block.permsetCore Ptrofs.zero)
+        (targs := [tptr tulong, tptr tulong, tint, tint, tptr tint]) (tres := tlong)
         (cc := Common.AST.cc_default) _
-        (Permset.permsetSpec bg (ptrTo baseg 8 (M * lab[c]!)) (fun j => gw (M * lab[c]! + j)) grows[lab[c]!]!
-          bc (ptrTo basec 8 (M * c)) (longs fun j => cw' (M * c + j)) bW Ptrofs.zero (invPerm lab) M)
-        (Permset.permset_satisfies _ _ _ _ _ _ _ _ _ _ _) rfl
+        (PermsetCore.callSpec ge bg (ptrTo baseg 8 (M * lab[c]!)) (fun j => gw (M * lab[c]! + j))
+          grows[lab[c]!]! bc (ptrTo basec 8 (M * c)) (fun j => cw' (M * c + j)) bW Ptrofs.zero
+          (invPerm lab) M)
+        (PermsetCore.callSpec_satisfies _ _ _ _ _ _ _ _ _ _ _) rfl
         (by simp only [Exec.evalExpr, Exec.lvalOfVar,
-          show PTree.get Source.dense.id.permset (empty_env : env) = none from rfl,
-          find_permset, Exec.derefLoc, Cfrontend.Ctypes.access_mode])
+          show PTree.get Source.dense.id.permset_core (empty_env : env) = none from rfl,
+          find_permsetCore, Exec.derefLoc, Cfrontend.Ctypes.access_mode])
         (by simp only [Exec.evalExprlist]
             rw [hrowg]
-            simp only [Exec.evalExpr, hph, hf.hm, Exec.lvalOfVar,
+            simp only [Exec.evalExpr, hph, hf.hm, hf.hn, Exec.lvalOfVar,
               show PTree.get id.wp (empty_env : env) = none from rfl, find_naugraphWorkperm,
               Exec.derefLoc, Cfrontend.Ctypes.access_mode, Mem.loadv, Alloc.Mptr_eq,
               show Ptrofs.unsigned Ptrofs.zero = zOfInt 0 from rfl, hf.wptr (by omega), typeof, cop])
-        (by simp [Common.Globalenvs.Genv.find_funct, funct_permset]) type_permset
+        (by simp [Common.Globalenvs.Genv.find_funct, funct_permsetCore]) type_permsetCore
         ⟨rfl, hf.graph.row hlc, hf.graph.rep _ hlc, hcg'.row hc, hf.warr, hf.wsmall,
-          hf.lb, hf.bit, hf.cg, hf.cW (by omega), hf.cbit, hf.clb, hM1, hMlt⟩ ?_
-      rintro t r m2 ⟨rfl, w2', harr2, hrep2, hu2, hout2⟩
+          Ne.symm hf.cg, hf.gW (by omega), hf.cW (by omega), by omega, hM1, hMlt⟩ ?_
+      rintro t r m2 ⟨rfl, -, w2', harr2, hrep2, hu2, hout2⟩
       refine ⟨by simp, rfl, c, Graph.rowSet cw' M c w2', hsc, hc, rfl, hi, hph, ?_, hu.trans hu2,
         hkp.trans (Alloc.KeepA.of_outside hu2 hout2 harr2.base_nonneg), ho⟩
       have := Graph.RowsAt.setRow hcg' hc hcsz' harr2 hrep2 hout2

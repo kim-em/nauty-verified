@@ -127,12 +127,48 @@ isautom(graph *g, int *perm, boolean digraph, int m, int n)
 
 /*****************************************************************************
 *                                                                            *
+*  permset_core(set1,set2,m,n,perm) is nautil's permset(set1,set2,m,perm):   *
+*  set2 = {perm[i] | i in set1}, where set1 has no element >= n and perm     *
+*  has n entries.  It reads no global table.                                 *
+*                                                                            *
+*****************************************************************************/
+
+long
+permset_core(set *set1, set *set2, int m, int n, int *perm)
+{
+    int w,b,pos;
+    setword setw,x;
+
+    for (w = 0; w < m; ++w) set2[w] = 0;
+    for (w = 0; w < m; ++w)
+    {
+        setw = set1[w];
+        while (setw)
+        {
+            x = setw;
+            b = 0;
+            if ((x & 0xFFFFFFFF00000000UL) == 0) { b = 32; x <<= 32; }
+            if ((x & 0xFFFF000000000000UL) == 0) { b += 16; x <<= 16; }
+            if ((x & 0xFF00000000000000UL) == 0) { b += 8; x <<= 8; }
+            if ((x & 0xF000000000000000UL) == 0) { b += 4; x <<= 4; }
+            if ((x & 0xC000000000000000UL) == 0) { b += 2; x <<= 2; }
+            if ((x & 0x8000000000000000UL) == 0) b += 1;
+            setw &= BITMASK(b);
+            pos = perm[TIMESWORDSIZE(w) + b];
+            NV_ADD(set2,pos);
+        }
+    }
+    return 0;
+}
+
+/*****************************************************************************
+*                                                                            *
 *  testcanlab(g,canong,lab,samerows,m,n) compares g^lab to canong,           *
 *  using an ordering which is immaterial since it's only used here.  The     *
 *  value returned is -1,0,1 if g^lab <,=,> canong.  *samerows is set to      *
 *  the number of rows (0..n) of canong which are the same as those of g^lab. *
 *                                                                            *
-*  GLOBALS ACCESSED: workset<rw>,permset(),workperm<rw>                      *
+*  GLOBALS ACCESSED: workset<rw>,permset_core(),workperm<rw>                 *
 *                                                                            *
 *****************************************************************************/
 
@@ -151,7 +187,7 @@ testcanlab(graph *g, graph *canong, int *lab, int *samerows, int m, int n)
 
     for (i = 0, ph = canong; i < n; ++i, ph += M)
     {
-        permset(GRAPHROW(g,lab[i],M),workset,M,workperm);
+        permset_core(GRAPHROW(g,lab[i],M),workset,M,n,workperm);
         for (j = 0; j < M; ++j)
             if (workset[j] < ph[j])
             {
@@ -174,7 +210,7 @@ testcanlab(graph *g, graph *canong, int *lab, int *samerows, int m, int n)
 *  updatecan(g,canong,lab,samerows,m,n) sets canong = g^lab, assuming        *
 *  the first samerows of canong are ok already.                              *
 *                                                                            *
-*  GLOBALS ACCESSED: permset(),workperm<rw>                                  *
+*  GLOBALS ACCESSED: permset_core(),workperm<rw>                             *
 *                                                                            *
 *****************************************************************************/
 
@@ -192,7 +228,7 @@ updatecan(graph *g, graph *canong, int *lab, int samerows, int m, int n)
 
     for (i = samerows, ph = GRAPHROW(canong,samerows,M);
                                                i < n; ++i, ph += M)
-        permset(GRAPHROW(g,lab[i],M),ph,M,workperm);
+        permset_core(GRAPHROW(g,lab[i],M),ph,M,n,workperm);
 }
 
 /*****************************************************************************

@@ -59,8 +59,8 @@ abbrev rows : statement :=
       (.Ssequence
         (sk (.Sifthenelse (.Ebinop .Olt (tv id.i) (tv id.n) tint) .Sskip .Sbreak))
         (.Ssequence
-          (sk (.Scall none (.Evar dense.id.permset (tfun [tptr tulong, tptr tulong, tint, tptr tint] .Tvoid))
-            [row id.g (labAt (tv id.i)), .Evar id.ws (tptr tulong), tv id.m, .Evar id.wp (tptr tint)]))
+          (sk (.Scall none (.Evar dense.id.permset_core Updatecan.psTy)
+            [row id.g (labAt (tv id.i)), .Evar id.ws (tptr tulong), tv id.m, tv id.n, .Evar id.wp (tptr tint)]))
           cmp))
       (.Ssequence (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))
         (.Sset id.ph (.Ebinop .Oadd (pv id.ph) (tv id.m) (tptr tulong)))))

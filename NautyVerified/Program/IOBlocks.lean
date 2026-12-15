@@ -19,25 +19,25 @@ open NautyVerified.Source NautyVerified.Proofs
 
 namespace IOBlock
 /-- The dense program's block of harness's `nv_read`. -/
-def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 323
+def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 324
 /-- The dense program's block of harness's `nv_read_ints`. -/
-def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 322
+def nvReadInts : Common.Values.block := PArith.BinPos.Pos.of_nat 323
 /-- The dense program's block of harness's `nv_put`. -/
 def nvPut : Common.Values.block := PArith.BinPos.Pos.of_nat 5
 /-- The dense program's block of harness's `nv_put_ints`. -/
-def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 187
+def nvPutInts : Common.Values.block := PArith.BinPos.Pos.of_nat 185
 /-- The dense program's block of harness's `nv_flush`. -/
-def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 95
+def nvFlush : Common.Values.block := PArith.BinPos.Pos.of_nat 96
 /-- The dense program's block of shim's `nv_sysread`. -/
-def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 194
+def nvSysread : Common.Values.block := PArith.BinPos.Pos.of_nat 103
 /-- The dense program's block of shim's `nv_syswrite`. -/
-def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 102
+def nvSyswrite : Common.Values.block := PArith.BinPos.Pos.of_nat 263
 /-- The dense program's block of shim's `nv_fail`. -/
-def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 263
+def nvFail : Common.Values.block := PArith.BinPos.Pos.of_nat 56
 /-- The dense program's block of shim's `nv_inbuf`. -/
-def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 319
+def nvInbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 14
 /-- The dense program's block of shim's `nv_outbuf`. -/
-def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 14
+def nvOutbuf : Common.Values.block := PArith.BinPos.Pos.of_nat 192
 end IOBlock
 
 namespace IOBlock
