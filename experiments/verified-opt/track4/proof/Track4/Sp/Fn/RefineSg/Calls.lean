@@ -25,8 +25,8 @@ structure Calls (A : Nat → Int64) : Prop where
   c108 : (A 109 + -35759).toBitVec = 0x402070#64
   /-- directive 136: `nextelement` -/
   c136 : (A 137 + -21332).toBitVec = 0x405940#64
-  /-- directive 211: `distvals` -/
-  c211 : (A 212 + -1334).toBitVec = 0x40a870#64
+  /-- directive 211: `t3s_distvals` (track 3, sparse iteration 9) -/
+  c211 : (A 212 + 17114).toBitVec = 0x40f080#64
   /-- directive 314: `free` -/
   c314 : (A 315 + -37033).toBitVec = 0x401e70#64
   /-- directive 1013: `sortindirect` -/
