@@ -461,7 +461,6 @@ t3_refine:
 	jb	.Ln_welem
 	ja	.Ln_s2			/* DM-S1: mode 2, one word */
 	movq	S_STRIDE(%rsp), %rdi	/* pair mode: rdi = stride */
-	jmp	.Lrc_p			/* DN-EQ */
 .Ln_pelem:				/* pair mode */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rdi, %rdx
@@ -484,7 +483,6 @@ t3_refine:
 .Ln_s2:
 	jmp	.Lrs_loop		/* DM-S1 (a jmp: no jcc leaves t3_refine) */
 .Ln_welem:				/* window mode; rbp = stride */
-	jmp	.Lrc_w			/* DN-EQ */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
 	xorl	%eax, %eax
@@ -1890,6 +1888,62 @@ t3_rout:
 	leaq	1(%rsi), %r11		/* c1 + 1 */
 	cmpq	%r11, %rdx
 	je	.Lro_1
+	leaq	3(%rsi), %rax
+	cmpq	%rax, %rdx
+	jle	.Lro_2			/* c2 < c1 + 4 */
+.Lro_4:					/* DN-R4 loop head: c2 >= c1 + 4 */
+	movslq	0(%r12,%rdx,4), %rax
+	movl	%ecx, 0(%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_i0
+	movslq	-4(%r12,%rdx,4), %rax
+	movl	%ecx, -4(%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_i1
+	movslq	-8(%r12,%rdx,4), %rax
+	movl	%ecx, -8(%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_i2
+	movslq	-12(%r12,%rdx,4), %rax
+	movl	%ecx, -12(%r12,%rdx,4)
+	movq	%rax, %rcx
+	shrq	$6, %rax
+	movq	(%rdi,%rax,8), %rbx
+	shlq	%cl, %rbx
+	testq	%rbx, %rbx
+	js	.Lro_i3
+	subq	$4, %rdx		/* c2 -= 4 */
+	leaq	3(%rsi), %rax
+	cmpq	%rax, %rdx
+	jg	.Lro_4			/* c2 >= c1 + 4 */
+	cmpq	%r11, %rdx
+	jg	.Lro_2			/* c2 >= c1 + 2 */
+	je	.Lro_1
+	jmp	.Lro_end		/* c2 == c1 */
+.Lro_i3:
+	subq	$4, %rdx
+	jmp	.Lro_in
+.Lro_i2:
+	subq	$3, %rdx
+	jmp	.Lro_in
+.Lro_i1:
+	subq	$2, %rdx
+	jmp	.Lro_in
+.Lro_i0:
+	decq	%rdx
+	jmp	.Lro_in
 .Lro_2:					/* loop head: c2 >= c1 + 2, rcx = labc1 (not in gptr) */
 	movslq	(%r12,%rdx,4), %rax	/* lab[c2] */
 	movl	%ecx, (%r12,%rdx,4)	/* lab[c2] = labc1 */
@@ -1942,236 +1996,6 @@ t3_rout:
 .Lro_parted:
 	jmp	.Lt_parted
 	.size t3_rout, .-t3_rout
-
-	.globl t3_pad11
-	.type t3_pad11,@function
-t3_pad11:
-	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
-	.size t3_pad11, .-t3_pad11
-
-/* t3_rcnt (DN-EQ): the pair (S_MODE 1) and window (S_MODE 0) count loops of .Ln_split, out of
-   line, equality-first: the first count sets bmin = bmax; later counts are compared with it and
-   switch to the cmov loop at the first difference. Same count[], bmin, bmax as the old loops. */
-	.globl t3_rcnt
-	.type t3_rcnt,@function
-t3_rcnt:
-.Lrc_p:				/* first element: bmin = bmax = its count */
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rdi, %rdx
-	xorl	%eax, %eax
-	xorl	%ecx, %ecx
-	testq	%r13, (%rbx,%rdx)
-	setne	%al
-	testq	%rbp, (%r15,%rdx)
-	setne	%cl
-	addq	%rcx, %rax
-	movl	%eax, (%r14,%r8,4)
-	movq	%rax, %r10
-	movq	%rax, %r11
-	incq	%r8
-	cmpq	%r9, %r8
-	jg	.Lrc_pd
-.Lrc_peq:				/* every count so far = bmin = bmax */
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rdi, %rdx
-	xorl	%eax, %eax
-	xorl	%ecx, %ecx
-	testq	%r13, (%rbx,%rdx)
-	setne	%al
-	testq	%rbp, (%r15,%rdx)
-	setne	%cl
-	addq	%rcx, %rax
-	movl	%eax, (%r14,%r8,4)
-	cmpq	%rax, %r10
-	jne	.Lrc_pmm1
-	incq	%r8
-	cmpq	%r9, %r8
-	jle	.Lrc_peq
-.Lrc_pd:
-	jmp	.Ln_counted
-.Lrc_pmm:
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rdi, %rdx
-	xorl	%eax, %eax
-	xorl	%ecx, %ecx
-	testq	%r13, (%rbx,%rdx)
-	setne	%al
-	testq	%rbp, (%r15,%rdx)
-	setne	%cl
-	addq	%rcx, %rax
-	movl	%eax, (%r14,%r8,4)
-.Lrc_pmm1:
-	cmpq	%rax, %r10
-	cmovg	%rax, %r10
-	cmpq	%rax, %r11
-	cmovl	%rax, %r11
-	incq	%r8
-	cmpq	%r9, %r8
-	jle	.Lrc_pmm
-	jmp	.Ln_counted
-.Lrc_w:				/* first element: bmin = bmax = its count */
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rbp, %rdx
-	xorl	%eax, %eax
-	addq	%rbx, %rdx
-	movq	%r15, %rcx
-	testb	$1, %cl
-	je	.Lrc_w2a			/* wn even */
-	movq	(%r13,%rcx,8), %rax
-	andq	(%rdx,%rcx,8), %rax
-	popcntq	%rax, %rax
-	incq	%rcx
-	je	.Lrc_wdonea
-.Lrc_w2a:
-	testb	$2, %cl
-	je	.Lrc_worda		/* -rcx = 0 mod 4 */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$2, %rcx
-	je	.Lrc_wdonea
-.Lrc_worda:				/* four words per pass */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	movq	16(%r13,%rcx,8), %rsi
-	andq	16(%rdx,%rcx,8), %rsi
-	movq	24(%r13,%rcx,8), %rdi
-	andq	24(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$4, %rcx
-	jne	.Lrc_worda
-.Lrc_wdonea:
-	movl	%eax, (%r14,%r8,4)
-	movq	%rax, %r10
-	movq	%rax, %r11
-	incq	%r8
-	cmpq	%r9, %r8
-	jg	.Lrc_wd
-.Lrc_weq:				/* every count so far = bmin = bmax */
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rbp, %rdx
-	xorl	%eax, %eax
-	addq	%rbx, %rdx
-	movq	%r15, %rcx
-	testb	$1, %cl
-	je	.Lrc_w2b			/* wn even */
-	movq	(%r13,%rcx,8), %rax
-	andq	(%rdx,%rcx,8), %rax
-	popcntq	%rax, %rax
-	incq	%rcx
-	je	.Lrc_wdoneb
-.Lrc_w2b:
-	testb	$2, %cl
-	je	.Lrc_wordb		/* -rcx = 0 mod 4 */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$2, %rcx
-	je	.Lrc_wdoneb
-.Lrc_wordb:				/* four words per pass */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	movq	16(%r13,%rcx,8), %rsi
-	andq	16(%rdx,%rcx,8), %rsi
-	movq	24(%r13,%rcx,8), %rdi
-	andq	24(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$4, %rcx
-	jne	.Lrc_wordb
-.Lrc_wdoneb:
-	movl	%eax, (%r14,%r8,4)
-	cmpq	%rax, %r10
-	jne	.Lrc_wmm1
-	incq	%r8
-	cmpq	%r9, %r8
-	jle	.Lrc_weq
-.Lrc_wd:
-	jmp	.Ln_counted
-.Lrc_wmm:
-	movslq	(%r12,%r8,4), %rdx
-	imulq	%rbp, %rdx
-	xorl	%eax, %eax
-	addq	%rbx, %rdx
-	movq	%r15, %rcx
-	testb	$1, %cl
-	je	.Lrc_w2c			/* wn even */
-	movq	(%r13,%rcx,8), %rax
-	andq	(%rdx,%rcx,8), %rax
-	popcntq	%rax, %rax
-	incq	%rcx
-	je	.Lrc_wdonec
-.Lrc_w2c:
-	testb	$2, %cl
-	je	.Lrc_wordc		/* -rcx = 0 mod 4 */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$2, %rcx
-	je	.Lrc_wdonec
-.Lrc_wordc:				/* four words per pass */
-	movq	(%r13,%rcx,8), %rsi
-	andq	(%rdx,%rcx,8), %rsi
-	movq	8(%r13,%rcx,8), %rdi
-	andq	8(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	movq	16(%r13,%rcx,8), %rsi
-	andq	16(%rdx,%rcx,8), %rsi
-	movq	24(%r13,%rcx,8), %rdi
-	andq	24(%rdx,%rcx,8), %rdi
-	popcntq	%rsi, %rsi
-	popcntq	%rdi, %rdi
-	addq	%rsi, %rax
-	addq	%rdi, %rax
-	addq	$4, %rcx
-	jne	.Lrc_wordc
-.Lrc_wdonec:
-	movl	%eax, (%r14,%r8,4)
-.Lrc_wmm1:
-	cmpq	%rax, %r10
-	cmovg	%rax, %r10
-	cmpq	%rax, %r11
-	cmovl	%rax, %r11
-	incq	%r8
-	cmpq	%r9, %r8
-	jle	.Lrc_wmm
-	jmp	.Ln_counted
-	.size t3_rcnt, .-t3_rcnt
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
