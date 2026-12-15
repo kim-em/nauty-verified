@@ -31,6 +31,33 @@
 .globl bestcell_core
 .type bestcell_core,@function
 bestcell_core:
+    /* BZ: workperm[0 .. n) = 0 and bucket[0 .. n) = 0 (moved from bestcell's C): 16-byte blocks, then ints */
+    movslq 56(%rdi), %rcx               /* n */
+    movq 24(%rdi), %rsi                 /* workperm */
+    movq 40(%rdi), %rax                 /* bucket */
+    xorl %r11d, %r11d
+    vmovq %r11, %xmm0                   /* xmm0 = 0 */
+    movq %rcx, %r10
+    andq $-4, %r10
+    shlq $2, %r10                       /* bytes of the 4-int blocks */
+    xorl %edx, %edx
+    jmp .Lbzt
+.Lbz:
+    vmovdqu %xmm0, (%rsi,%rdx)
+    vmovdqu %xmm0, (%rax,%rdx)
+    addq $16, %rdx
+.Lbzt:
+    cmpq %r10, %rdx
+    jb .Lbz
+    shrq $2, %rdx
+    jmp .Lbz1t
+.Lbz1:
+    movl %r11d, (%rsi,%rdx,4)
+    movl %r11d, (%rax,%rdx,4)
+    incq %rdx
+.Lbz1t:
+    cmpq %rcx, %rdx
+    jb .Lbz1
     vmovq %rbx, %xmm0
     vmovq %rbp, %xmm1
     vmovq %r12, %xmm2
