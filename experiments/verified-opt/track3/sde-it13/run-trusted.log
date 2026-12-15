@@ -1,0 +1,10 @@
+t3_and_mem_r13.S                                  [[92mPASS[0m] (native, SDE)
+t3_cmovne_r11.S                                   [[92mPASS[0m] (native, SDE)
+t3_movslq_idx.S                                   [[92mPASS[0m] (native, SDE)
+t3s_cmove_r32x.S                                  [[92mPASS[0m] (native, SDE)
+t3s_movdqu_store_idx.S                            [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 5/5 passed
+[1m============================================================[0m
+EXIT 0
