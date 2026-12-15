@@ -7,9 +7,9 @@ import Track4.Lib.SparseDispatch
 `cheapautom_sg` (nausparse.c, chunk 50 at `0x409530`) is byte-identical to the dense
 `cheapautom` up to its address; `Track4.Sp.Fn.Cheapautom` is the script port of the dense proof.
 
-Since track 3's sparse iteration 4 the `cheapautom` slot holds `t3s_cheapautom` (`0x40dd00`,
+Since track 3's sparse iteration 9 the `cheapautom` slot holds `t3s_cheapautom2` (`0x40ef80`,
 `cheapautomSgA`); gcc's `cheapautom_sg` stays at `0x409530` (`oldCheapautomSgA`) as the fallback
-of `t3s_cheapautom`'s guard (`Track3.SpCheapautom.t3s_cheapautom_spec`).
+of `t3s_cheapautom2`'s guard (`Track3.SpCheapautom2.t3s_cheapautom2_spec`).
 -/
 
 open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
