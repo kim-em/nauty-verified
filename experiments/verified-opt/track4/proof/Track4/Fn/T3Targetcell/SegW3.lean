@@ -35,7 +35,7 @@ private theorem w3_or (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d :
     (hrcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 (P.lab j).toNat)
     (hr9 : d.regs.r9.toBitVec = bit (P.lab j).toNat) :
     Eventually (step1 t3tcProg.toExecutable) (W3Post t P s fr nnt st v2 j lo hi)
-      ⟨d, tA 168⟩ := by
+      ⟨d, tA 166⟩ := by
   have hn := hfx.nlt
   have hMl := hfx.Mlt
   have hnM := hfx.nM

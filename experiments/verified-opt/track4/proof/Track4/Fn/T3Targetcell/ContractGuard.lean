@@ -5,7 +5,7 @@ import Track4.Dense.All
 /-!
 # `t3_targetcell`'s entry guard in the dense image (Tier C)
 
-Needs the L0 of the ELF `a61af7e2…` (chunk056 = `t3_targetcell` at `0x40a140`).
+Needs the L0 of the ELF `e34b4a48…` (chunk056 = `t3_targetcell` at `0x40a140`).
 `chunk056_eq`: the generated chunk is the literal program `t3tcProg`. `dense_tguard`: from the
 contract's precondition at `0x40a140`, the guard (`seg_guard`) reaches the old `targetcell` at
 `0x4091b0` or the fast path at `0x40a178` with `GuardMem` and `FastRegs`.
@@ -33,7 +33,7 @@ theorem t3tc_entry : (letI := chunk056_layout; chunk056.toExecutable.addrOf 0) =
     Int64.ofInt 0x40a140 := by
   letI := chunk056_layout; decide
 set_option maxHeartbeats 0 in
-theorem t3tc_old : (letI := chunk056_layout; chunk056.toExecutable.addrOf 239 + -4749) =
+theorem t3tc_old : (letI := chunk056_layout; chunk056.toExecutable.addrOf 237 + -4749) =
     Int64.ofInt oldTargetcellA := by
   letI := chunk056_layout; decide +kernel
 theorem t3tc_fast : (letI := chunk056_layout; chunk056.toExecutable.addrOf 9) =
@@ -78,7 +78,7 @@ theorem dense_tguard (t : MachineData)
   have hM : M < 2 ^ 25 := by have := hP.Mlt; omega
   have key : ∀ q : Program, q = t3tcProg → ∀ [WellFormedLayout q],
       Eventually (step1 q.toExecutable) (fun st => Agree t st.data ∧
-        (st.pc = q.toExecutable.addrOf 239 + -4749 ∨
+        (st.pc = q.toExecutable.addrOf 237 + -4749 ∨
          (st.pc = q.toExecutable.addrOf 9 ∧
           st.data.regs.rax.toBitVec = BitVec.signExtend 64 (vn.setWidth 32) ∧
           st.data.regs.r10.toBitVec = BitVec.signExtend 64 (vM.setWidth 32) ∧
