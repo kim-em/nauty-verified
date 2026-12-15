@@ -102,7 +102,7 @@ theorem Ctx.Ok.l88 {s : St} {m : DataMem} (hm : E.Img s m) :
   rw [show E.A + 88#64 = E.A + BitVec.ofNat 64 88 from rfl, h.load_struct hm 88 8 (by decide)]
   exact h.p_vm2
 
-/-- `.Lsplit` from the `ptn` store (instruction 316): `pushSmaller`, back to `.Ltd`. -/
+/-- `.Lsplit` from the `ptn` store (instruction 360): `pushSmaller`, back to `.Ltd`. -/
 theorem split_tail {s3 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (hF : Fx E s3.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
     (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s3.longcode) (hlc : s3.longcode < 32768)
@@ -111,7 +111,7 @@ theorem split_tail {s3 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (himg : E.Img s3 d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
     (ht : pushSmaller E.P v1 v2 v3 { s3 with
       ptn := upd s3.ptn (v2 - 1) E.P.level, longcode := mash s3.longcode v2 } = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 256 d' Q) : At 316 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 300 d' Q) : At 360 d Q := by
   have hn := h.n_lt
   unfold pushSmaller enqueue at ht
   split at ht
@@ -134,7 +134,7 @@ theorem split_tail {s3 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
       d2.regs.rax.toBitVec = BitVec.ofNat 64 x → d2.zmms.zmm9 = d1.zmms.zmm9 →
       E.Img { s3 with
         ptn := upd s3.ptn (v2 - 1) E.P.level, longcode := mash s3.longcode v2,
-        active := addElt s3.active x } d2.dmem → At 345 d2 Q := by
+        active := addElt s3.active x } d2.dmem → At 389 d2 Q := by
     intro x d2 hx eX F2 e12 ebx hrax ez9 himg2
     rw [eX] at cont
     have himg3 := h.store_act himg2 s3.nactive hna (x : Int)
@@ -196,7 +196,7 @@ theorem split_tail {s3 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
       exact h.store_word himg1 (v2 / 64) (hm64 v2 (by omega)) _ _ rfl
 
 
-/-- Instructions 309-315: the second fragment's `CELLSTART` if it is a singleton. -/
+/-- Instructions 353-359: the second fragment's `CELLSTART` if it is a singleton. -/
 theorem split_306 {s2 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (hF : Fx E s2.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
     (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s2.longcode) (hlc : s2.longcode < 32768)
@@ -207,7 +207,7 @@ theorem split_306 {s2 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (ht : pushSmaller E.P v1 v2 v3
       (let s := if v3 = v2 + 1 then { s2 with cst := upd s2.cst (s2.lab v2).toNat E.P.n } else s2
        { s with ptn := upd s.ptn (v2 - 1) E.P.level, longcode := mash s.longcode v2 }) = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 256 d' Q) : At 309 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 300 d' Q) : At 353 d Q := by
   have hn := h.n_lt
   dsimp only at ht
   refine At.seq (blk_tdsplit2 d v2 v3 (by omega) (by omega) hrdx hrcx) fun d1 r1 z1 m1 df1 => ?_
@@ -235,7 +235,7 @@ theorem split_306 {s2 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
       (by rw [r1]; exact hrdx) (by rw [r1]; exact hrcx) (by rw [z1]; exact hz9) (by rw [m1]; exact himg)
       hv12 hv23 hv3 ht Q cont
 
-/-- Instructions 302-308: `++numcells` and the first fragment's `CELLSTART` if it is a singleton. -/
+/-- Instructions 346-352: `++numcells` and the first fragment's `CELLSTART` if it is a singleton. -/
 theorem split_299 {sc t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (hF : Fx E sc.mv2 hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
     (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 sc.longcode) (hlc : sc.longcode < 32768)
@@ -248,7 +248,7 @@ theorem split_299 {sc t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
        let s := if v2 = v1 + 1 then { s with cst := upd s.cst (s.lab v1).toNat E.P.n } else s
        let s := if v3 = v2 + 1 then { s with cst := upd s.cst (s.lab v2).toNat E.P.n } else s
        { s with ptn := upd s.ptn (v2 - 1) E.P.level, longcode := mash s.longcode v2 }) = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 256 d' Q) : At 302 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 300 d' Q) : At 346 d Q := by
   have hn := h.n_lt
   dsimp only at ht
   refine At.seq (blk_tdsplit1 d E.A (BitVec.ofInt 32 sc.numcells) v1 v2 (by omega) (by omega) hF.rdi hrdx hrbp
@@ -284,11 +284,11 @@ theorem split_299 {sc t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
       (by rw [z1]; exact hz9) himg1 hv12 hv23 hv3 hlab ht Q cont
 
 
-/-- One trivial hit cell, `.Ltd` past the end test (instruction 260) back to `.Ltd`. -/
+/-- One trivial hit cell, `.Ltd` past the end test (instruction 304) back to `.Ltd`. -/
 theorem cell_td (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s) (hi : i < E.P.n) (hv : 0 ≤ s.hcl i ∧ s.hcl i < E.P.n) (hlc : s.longcode < 32768)
     (ht : trivCell E.P (s.hcl i).toNat s = some t) (hT : TD E s i hc d)
-    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 256 d' Q) : At 260 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', TD E t (i + 1) hc d' → At 300 d' Q) : At 304 d Q := by
   have hn := h.n_lt
   have hn' : E.P.n < 2147483648 := by omega
   obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
@@ -332,7 +332,7 @@ theorem cell_td (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : Mac
     simp only [hd4, r3]
   have ez9 : d4.zmms.zmm9 = vx (BitVec.ofNat 64 s.nactive) := by rw [hz4, z3, hz2, z1]; exact hz9
   have done : (v2 = v2 + k ∨ v2 = v1) → ∀ d5 : MachineData, d5.regs = d4.regs → d5.zmms = d4.zmms →
-      d5.df = d4.df → d5.dmem = d4.dmem → At 256 d5 Q := by
+      d5.df = d4.df → d5.dmem = d4.dmem → At 300 d5 Q := by
     intro hor d5 r5 z5 df5 m5
     rw [if_neg (by omega)] at ht
     simp only [Option.some.injEq] at ht
@@ -410,10 +410,10 @@ include h
 
 /-- `.Ltd`, the loop over `hcl[i..hc-1]` (`divide`), to `.Lmain`. -/
 theorem loop_td (hD : Proofs.RefineSg.Dims E.P) {hc : Nat} {s' : St} (hcn : hc ≤ E.P.n)
-    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 38 d' Q) :
     ∀ f i (s : St) (d : MachineData), i + f = hc → Proofs.RefineSg.Inv E.P s →
       (∀ j < hc, 0 ≤ s.hcl j ∧ s.hcl j < E.P.n) → s.longcode < 32768 →
-      divide E.P true f i hc s = some s' → TD E s i hc d → At 256 d Q := by
+      divide E.P true f i hc s = some s' → TD E s i hc d → At 300 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -465,7 +465,7 @@ theorem part_tdiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (h
     (ht : (pre E.P s).2.1 = true) (hh : hitsOf E.P (pre E.P s).1 true (pre E.P s).2.2 = some (s2, hc))
     (hS : Srt E true { s2 with hcl := shellsort s2.hcl hc } hc d)
     (hd : divide E.P true hc 0 hc (sorted s2 hc) = some s')
-    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 245 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 38 d' Q) : At 289 d Q := by
   have hn := h.n_lt
   have hD := hW.dims
   obtain ⟨hInv, hcn, hhcl⟩ := div_pre E.P s s2 hc hW hC (by rw [ht]; exact hh)

@@ -1,7 +1,7 @@
 import SgBlocksF
 
 /-!
-# Blocks of `refine_sg_pure`: the bitmap sort's bit loop `.Lbb` (instructions 971-978)
+# Blocks of `refine_sg_pure`: the bitmap sort's bit loop `.Lbb` (instructions 1017-1024)
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -25,7 +25,7 @@ theorem bbval (c : Nat) (T : BitVec 64) :
 
 variable [Kraken.WellFormedLayout sg]
 
-/-- Instructions 972-978 (`.Lbb`): `hcl[out++] = base + 64 k + tzcnt w`, `w &= w - 1`; `w ≠ 0`?
+/-- Instructions 1018-1024 (`.Lbb`): `hcl[out++] = base + 64 k + tzcnt w`, `w &= w - 1`; `w ≠ 0`?
     `tzcnt` leaves OF, SF, PF and AF undefined: Kraken quantifies over them, and nothing reads them
     (the `addl` after it sets every flag). -/
 theorem blk_bb (s : MachineData) (X w : BitVec 64) (c o : Nat) (hv : c + w.ctz.toNat < 2 ^ 31)
@@ -33,7 +33,7 @@ theorem blk_bb (s : MachineData) (X w : BitVec 64) (c o : Nat) (hv : c + w.ctz.t
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 c) (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 o)
     (hr12 : s.regs.r12.toBitVec = X) (hr13 : s.regs.r13.toBitVec = w)
     (hm : (Mem.loadInt s.dmem (X + BitVec.ofNat 64 (4 * o)) 4).isSome) :
-    At 971 s (Post (if w &&& (w - 1) = 0 then 979 else 971) { s.regs with
+    At 1017 s (Post (if w &&& (w - 1) = 0 then 1025 else 1017) { s.regs with
         rbx := .ofBitVec (w - 1), r13 := .ofBitVec (w &&& (w - 1)), rsi := .ofBitVec (BitVec.ofNat 64 (o + 1)) }
       s.zmms (Mem.storeInt s.dmem (X + BitVec.ofNat 64 (4 * o)) 4
         (BitVec.ofInt 32 ((c + w.ctz.toNat : Nat) : Int)).toInt) s.df) := by

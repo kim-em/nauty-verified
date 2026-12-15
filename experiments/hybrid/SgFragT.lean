@@ -1,7 +1,7 @@
 import SgFrag
 
 /-!
-# The end of the extra fragments (instructions 889-919): `v1` swapped into `active`
+# The end of the extra fragments (instructions 935-965): `v1` swapped into `active`
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -14,7 +14,7 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- From the exchange test (instruction 889) back to `.Lnd` (instruction 359). -/
+/-- From the exchange test (instruction 935) back to `.Lnd` (instruction 403). -/
 theorem tail_x (s t : St) (Q : MachineState → Prop) (v1 : Nat) (hv1 : v1 < E.P.n) (bp : Int)
     (hbp : -1 ≤ bp ∧ bp < 2 ^ 31) (hna : s.nactive ≤ E.P.n)
     (hpa : 0 ≤ bp → bp < s.nactive ∧ 0 ≤ s.act bp.toNat ∧ s.act bp.toNat < E.P.n)
@@ -27,8 +27,8 @@ theorem tail_x (s t : St) (Q : MachineState → Prop) (v1 : Nat) (hv1 : v1 < E.P
       else some s) = some t)
     (cont : ∀ d' : MachineData, (∃ a b c e g, d'.regs =
         { d.regs with rbp := a, rax := b, rcx := c, rdx := e, rsi := g, r12 := .ofBitVec X15 }) → d'.zmms = { d.zmms with zmm9 := vx (BitVec.ofNat 64 s.nactive) } →
-      d'.df = d.df → E.Img t d'.dmem → At 359 d' Q) :
-    At 889 d Q := by
+      d'.df = d.df → E.Img t d'.dmem → At 403 d' Q) :
+    At 935 d Q := by
   have hn := h.n_lt
   have hm64 : ∀ c, c < E.P.n → c / 64 < E.P.m := by intro c hc; have := h.n_le; omega
   refine At.seq (blk_t1 d (BitVec.ofNat 64 v1) bp ⟨by omega, hbp.2⟩ hz11 hr14) fun d1 r1 z1 m1 df1 => ?_

@@ -67,8 +67,8 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `sameRun` from `v2` (instruction 371): out to `.Lnd` if the run ends the cell, else on to
-    the division's scan (instruction 379). -/
+/-- `sameRun` from `v2` at `.Lndrun` (instruction 417, past the test `ptn[v2 - 1] > level`): out
+    to `.Lnd` if the run ends the cell, else on to the division's scan (instruction 425). -/
 theorem loop_run (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (w1 : Int)
     (hw1 : NautyVerified.Word.InInt w1) (R : Nat)
     (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr11 : r0.r11.toBitVec = E.hits)
@@ -78,33 +78,22 @@ theorem loop_run (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (hlast : S.ptn (E.P.n - 1) ≤ E.P.level)
     (c1 : S.ptn (R - 1) ≤ E.P.level → ∀ d : MachineData, (∃ a : UInt64, d.regs = { r0 with
         rax := a, rdx := .ofBitVec (BitVec.ofNat 64 R) }) → d.zmms = z → d.df = df → E.Img S d.dmem →
-      At 359 d Q)
+      At 403 d Q)
     (c2 : ¬ S.ptn (R - 1) ≤ E.P.level → ∀ d : MachineData, (∃ a : UInt64, d.regs = { r0 with
         rax := a, rdx := .ofBitVec (BitVec.ofNat 64 R) }) → d.zmms = z → d.df = df → E.Img S d.dmem →
-      At 379 d Q) :
-    ∀ f v2 (d : MachineData), 1 ≤ v2 → v2 ≤ E.P.n → E.P.n + 1 ≤ v2 + f →
+      At 425 d Q) :
+    ∀ f v2 (d : MachineData), 1 ≤ v2 → v2 ≤ E.P.n → E.P.n + 1 ≤ v2 + f → ¬ S.ptn (v2 - 1) ≤ E.P.level →
       sameRun E.P S.lab S.ptn S.hits w1 f v2 = R →
       (∃ a : UInt64, d.regs = { r0 with rax := a, rdx := .ofBitVec (BitVec.ofNat 64 v2) }) → d.zmms = z →
-      d.df = df → E.Img S d.dmem → At 371 d Q := by
+      d.df = df → E.Img S d.dmem → At 417 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro f
   induction f with
   | zero => intro v2 d _ h2 h3; omega
   | succ f ih =>
-    intro v2 d h1 h2 h3 hR ⟨a, hd⟩ hz hdf himg
+    intro v2 d h1 h2 h3 hle hR ⟨a, hd⟩ hz hdf himg
     simp only [sameRun] at hR
-    have hp := h.load_ptn himg (v2 - 1) (by omega)
-    rw [← toNat_ofInt32] at hp
-    refine At.seq (blk_ndrun d E.ptn v2 (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 (S.ptn (v2 - 1))) h1
-      (by omega) (by rw [hd]; exact hr9) (by rw [hd]) (by rw [hd]; exact hr15) hp) fun d1 r1 z1 m1 df1 => ?_
-    rw [toInt32 (hptn _), toInt_ofInt32 _ hlv.1 hlv.2]
-    by_cases hle : S.ptn (v2 - 1) ≤ E.P.level
-    · rw [if_pos hle]
-      rw [if_neg (by omega)] at hR
-      subst hR
-      exact c1 hle d1 ⟨a, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
-    rw [if_neg hle]
     have hv2n : v2 < E.P.n := by
       rcases Nat.lt_or_ge v2 E.P.n with e | e
       · exact e
@@ -116,34 +105,97 @@ theorem loop_run (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
     rw [show S.lab v2 = (x : Int) by omega, nat_word x (by omega)] at hl
     have hw := h.load_hits himg x hxn
     rw [← toNat_ofInt32] at hw
-    rw [← m1] at hl hw
-    refine At.seq (blk_ndrun2 d1 E.lab E.hits v2 x (BitVec.ofInt 32 w1) (BitVec.ofInt 32 (S.hits x)) (by omega)
-      (by omega) (by rw [r1, hd]; exact hr8) (by rw [r1, hd]; exact hr11) (by rw [r1, hd]) (by rw [r1, hd]; exact hr13)
+    refine At.seq (blk_ndrun2 d E.lab E.hits v2 x (BitVec.ofInt 32 w1) (BitVec.ofInt 32 (S.hits x)) (by omega)
+      (by omega) (by rw [hd]; exact hr8) (by rw [hd]; exact hr11) (by rw [hd]) (by rw [hd]; exact hr13)
       hl hw) fun d2 r2 z2 m2 df2 => ?_
     have hiff := ofInt32_inj _ _ (hhits x) hw1
     by_cases he : S.hits x = w1
     · rw [if_pos (hiff.mpr he)]
       rw [if_pos ⟨by omega, he⟩] at hR
-      refine At.seq (blk_ndrun3 d2 v2 (by omega) (by rw [r2, r1, hd])) fun d3 r3 z3 m3 df3 => ?_
-      exact ih (v2 + 1) d3 (by omega) (by omega) (by omega) hR ⟨_, by rw [r3, r2, r1, hd]⟩
-        (by rw [z3, z2, z1, hz]) (by rw [df3, df2, df1, hdf]) (by rw [m3, m2, m1]; exact himg)
+      have hp := h.load_ptn himg v2 hv2n
+      rw [← toNat_ofInt32, ← m2] at hp
+      refine At.seq (blk_ndrun3 d2 E.ptn v2 (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 (S.ptn v2)) (by omega)
+        (by rw [r2, hd]; exact hr9) (by rw [r2, hd]) (by rw [r2, hd]; exact hr15) hp) fun d3 r3 z3 m3 df3 => ?_
+      rw [toInt32 (hptn _), toInt_ofInt32 _ hlv.1 hlv.2]
+      by_cases hgt : E.P.level < S.ptn v2
+      · rw [if_pos hgt]
+        have hv2' : v2 + 1 ≤ E.P.n := by
+          by_cases e : v2 = E.P.n - 1
+          · rw [e] at hgt; omega
+          · omega
+        exact ih (v2 + 1) d3 (by omega) hv2' (by omega) (by rw [Nat.add_sub_cancel]; omega) hR
+          ⟨_, by rw [r3, r2, hd]⟩ (by rw [z3, z2, hz]) (by rw [df3, df2, hdf]) (by rw [m3, m2]; exact himg)
+      · rw [if_neg hgt]
+        refine At.seq (blk_ndrun4 d3) fun d4 r4 z4 m4 df4 => ?_
+        have hR' : R = v2 + 1 := by
+          cases f with
+          | zero => simp only [sameRun] at hR; omega
+          | succ f =>
+            simp only [sameRun, Nat.add_sub_cancel] at hR
+            rw [if_neg (fun hh => hgt hh.1)] at hR
+            omega
+        subst hR'
+        exact c1 (by rw [Nat.add_sub_cancel]; omega) d4 ⟨_, by rw [r4, r3, r2, hd]⟩ (by rw [z4, z3, z2, hz])
+          (by rw [df4, df3, df2, hdf]) (by rw [m4, m3, m2]; exact himg)
     · rw [if_neg (fun e => he (hiff.mp e))]
       rw [if_neg (fun e => he e.2)] at hR
       subst hR
-      exact c2 hle d2 ⟨_, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf])
-        (by rw [m2, m1]; exact himg)
+      exact c2 hle d2 ⟨_, by rw [r2, hd]⟩ (by rw [z2, hz]) (by rw [df2, hdf]) (by rw [m2]; exact himg)
 
-/-- `setRun` from `k` (instruction 461): `cst[lab[k]] = v2` for `k < v3`. -/
+/-- `sameRun` from `v1 + 1` (instruction 415, the entry test of `.Lndrun` on `ptn[v1]`). -/
+theorem loop_run0 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (w1 : Int)
+    (hw1 : NautyVerified.Word.InInt w1) (R : Nat)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr11 : r0.r11.toBitVec = E.hits)
+    (hr13 : r0.r13.toBitVec = (BitVec.ofInt 32 w1).setWidth 64)
+    (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+    (hlab : ∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) (hptn : ∀ i, NautyVerified.Word.InInt (S.ptn i))
+    (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (hlast : S.ptn (E.P.n - 1) ≤ E.P.level)
+    (c1 : S.ptn (R - 1) ≤ E.P.level → ∀ d : MachineData, (∃ a : UInt64, d.regs = { r0 with
+        rax := a, rdx := .ofBitVec (BitVec.ofNat 64 R) }) → d.zmms = z → d.df = df → E.Img S d.dmem →
+      At 403 d Q)
+    (c2 : ¬ S.ptn (R - 1) ≤ E.P.level → ∀ d : MachineData, (∃ a : UInt64, d.regs = { r0 with
+        rax := a, rdx := .ofBitVec (BitVec.ofNat 64 R) }) → d.zmms = z → d.df = df → E.Img S d.dmem →
+      At 425 d Q)
+    (v1 : Nat) (hv1 : v1 < E.P.n) (d : MachineData)
+    (hR : sameRun E.P S.lab S.ptn S.hits w1 (E.P.n - v1) (v1 + 1) = R)
+    (hrbp : r0.rbp.toBitVec = BitVec.ofNat 64 v1)
+    (hd : ∃ a : UInt64, d.regs = { r0 with rax := a, rdx := .ofBitVec (BitVec.ofNat 64 (v1 + 1)) })
+    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img S d.dmem) : At 415 d Q := by
+  have hn := h.n_lt
+  have hlv := h.level
+  obtain ⟨a, hd⟩ := hd
+  have hp := h.load_ptn himg v1 hv1
+  rw [← toNat_ofInt32] at hp
+  refine At.seq (blk_ndrun0 d E.ptn v1 (BitVec.ofInt 32 E.P.level) (BitVec.ofInt 32 (S.ptn v1))
+    (by rw [hd]; exact hr9) (by rw [hd]; exact hrbp) (by rw [hd]; exact hr15) hp) fun d1 r1 z1 m1 df1 => ?_
+  rw [toInt32 (hptn _), toInt_ofInt32 _ hlv.1 hlv.2]
+  by_cases hle : S.ptn v1 ≤ E.P.level
+  · rw [if_pos hle]
+    have hR' : R = v1 + 1 := by
+      obtain ⟨f, hf⟩ : ∃ f, E.P.n - v1 = f + 1 := ⟨E.P.n - v1 - 1, by omega⟩
+      rw [hf] at hR
+      simp only [sameRun, Nat.add_sub_cancel] at hR
+      rw [if_neg (fun hh => absurd hh.1 (by omega))] at hR
+      omega
+    subst hR'
+    exact c1 (by rw [Nat.add_sub_cancel]; exact hle) d1 ⟨a, by rw [r1, hd]⟩ (by rw [z1, hz]) (by rw [df1, hdf])
+      (by rw [m1]; exact himg)
+  · rw [if_neg hle]
+    exact loop_run h S r0 z df Q w1 hw1 R hr8 hr9 hr11 hr13 hr15 hlab hptn hhits hlast c1 c2 (E.P.n - v1) (v1 + 1) d1
+      (by omega) (by omega) (by omega) (by rw [Nat.add_sub_cancel]; exact hle) hR ⟨a, by rw [r1, hd]⟩
+      (by rw [z1, hz]) (by rw [df1, hdf]) (by rw [m1]; exact himg)
+
+/-- `setRun` from `k` (instruction 507): `cst[lab[k]] = v2` for `k < v3`. -/
 theorem loop_sr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (v2 v3 : Nat)
     (hv2 : v2 ≤ E.P.n) (hv3 : v3 ≤ E.P.n)
     (hr8 : r0.r8.toBitVec = E.lab) (hr10 : r0.r10.toBitVec = E.cst)
     (hrdx : r0.rdx.toBitVec = BitVec.ofNat 64 v2) (hrsi : r0.rsi.toBitVec = BitVec.ofNat 64 v3)
     (hlab : ∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) (R : Nat → Int)
     (cont : ∀ d : MachineData, (∃ a b : UInt64, d.regs = { r0 with rax := a, r14 := b }) → d.zmms = z →
-      d.df = df → E.Img { S with cst := R } d.dmem → At 468 d Q) :
+      d.df = df → E.Img { S with cst := R } d.dmem → At 514 d Q) :
     ∀ f k (cst : Nat → Int) (d : MachineData), k + f = v3 → setRun S.lab v2 v3 f k cst = R →
       (∃ b : UInt64, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 k), r14 := b }) → d.zmms = z →
-      d.df = df → E.Img { S with cst } d.dmem → At 461 d Q := by
+      d.df = df → E.Img { S with cst } d.dmem → At 507 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -183,16 +235,16 @@ abbrev dsRegs (r0 : Reg64s) (a b c : UInt64) (j : Nat) (D : Div) : Reg64s :=
     rdx := .ofBitVec (BitVec.ofNat 64 D.v2), rsi := .ofBitVec (BitVec.ofNat 64 D.v3),
     r13 := .ofBitVec ((BitVec.ofInt 32 D.w1).setWidth 64), r14 := .ofBitVec ((BitVec.ofInt 32 D.w2).setWidth 64) }
 
-/-- One step of the division's scan (`divStep`), instructions 385-433. -/
+/-- One step of the division's scan (`divStep`), instructions 431-479. -/
 theorem step_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (v1 : Nat)
     (hr8 : r0.r8.toBitVec = E.lab) (hr11 : r0.r11.toBitVec = E.hits)
     (hrbp : r0.rbp.toBitVec = BitVec.ofNat 64 v1) (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i))
     (j : Nat) (D : Div) (hj : j < E.P.n) (hD : Proofs.RefineSg.DivOK E.P.n v1 j D)
     (cont : ∀ d : MachineData, (∃ a b c, d.regs = dsRegs r0 a b c j (Proofs.RefineSg.divStep S.hits j D)) →
       d.zmms = z → d.df = df → E.Img { S with lab := (Proofs.RefineSg.divStep S.hits j D).lab } d.dmem →
-      At 396 d Q)
+      At 442 d Q)
     (d : MachineData) (hd : ∃ a b c, d.regs = dsRegs r0 a b c j D) (hz : d.zmms = z) (hdf : d.df = df)
-    (himg : E.Img { S with lab := D.lab } d.dmem) : At 385 d Q := by
+    (himg : E.Img { S with lab := D.lab } d.dmem) : At 431 d Q := by
   have hn := h.n_lt
   obtain ⟨a, b, c, hd⟩ := hd
   obtain ⟨lab, v1', v2, v3, w1, w2⟩ := D
@@ -314,18 +366,18 @@ theorem step_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
     (by rw [m4, m3, m2, m1]; exact himg)
 
 
-/-- The division's scan, `divScan` from `j` (instruction 385) to its end (instruction 434). -/
+/-- The division's scan, `divScan` from `j` (instruction 431) to its end (instruction 480). -/
 theorem loop_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (v1 : Nat)
     (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr11 : r0.r11.toBitVec = E.hits)
     (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
     (hrbp : r0.rbp.toBitVec = BitVec.ofNat 64 v1) (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i))
     (hptn : ∀ i, NautyVerified.Word.InInt (S.ptn i)) (hlast : S.ptn (E.P.n - 1) ≤ E.P.level) (R : Div × Nat)
     (cont : ∀ d : MachineData, (∃ a b c, d.regs = dsRegs r0 a b c R.2 R.1) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.1.lab } d.dmem → At 434 d Q) :
+      E.Img { S with lab := R.1.lab } d.dmem → At 480 d Q) :
     ∀ f j (D : Div) (d : MachineData), j < E.P.n → E.P.n - j ≤ f → Proofs.RefineSg.DivOK E.P.n v1 j D →
       divScan E.P S.ptn S.hits f j D = R →
       (∃ a b c, d.regs = dsRegs r0 a b c j D) → d.zmms = z → d.df = df →
-      E.Img { S with lab := D.lab } d.dmem → At 385 d Q := by
+      E.Img { S with lab := D.lab } d.dmem → At 431 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro f
@@ -357,7 +409,7 @@ theorem loop_ds (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSta
       exact cont d2 ⟨a, b, c, by rw [r2, hd1]⟩ (by rw [z2, hz1]) (by rw [df2, hdf1]) (by rw [m2]; exact himg1)
 
 
-/-- `pushSmaller` after a nontrivial split (instruction 473), back to `.Lnd`. -/
+/-- `pushSmaller` after a nontrivial split (instruction 519), back to `.Lnd`. -/
 theorem nsplit_tail {s4 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
     (hrbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 s4.longcode)
@@ -365,7 +417,7 @@ theorem nsplit_tail {s4 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 v3) (hz9 : d.zmms.zmm9 = vx (BitVec.ofNat 64 s4.nactive))
     (himg : E.Img s4 d.dmem) (hv12 : v1 < v2) (hv23 : v2 < v3) (hv3 : v3 ≤ E.P.n)
     (ht : pushSmaller E.P v1 v2 v3 s4 = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 473 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 403 d' Q) : At 519 d Q := by
   have hn := h.n_lt
   unfold pushSmaller enqueue at ht
   split at ht
@@ -380,7 +432,7 @@ theorem nsplit_tail {s4 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
   have push : ∀ (x : Nat) (d2 : MachineData), x < E.P.n → X = x →
       Fn E hc d2.regs d2.zmms d2.df → d2.regs.r12 = d1.regs.r12 → d2.regs.rbx = d1.regs.rbx →
       d2.regs.rax.toBitVec = BitVec.ofNat 64 x → d2.zmms.zmm9 = d1.zmms.zmm9 →
-      E.Img { s4 with active := addElt s4.active x } d2.dmem → At 497 d2 Q := by
+      E.Img { s4 with active := addElt s4.active x } d2.dmem → At 543 d2 Q := by
     intro x d2 hx eX F2 e12 ebx hrax ez9 himg2
     rw [eX] at cont
     have himg3 := h.store_act himg2 s4.nactive hna (x : Int)
@@ -395,7 +447,7 @@ theorem nsplit_tail {s4 t : St} {v1 v2 v3 i hc : Nat} {d : MachineData}
   have hm64 : ∀ c, c < E.P.n → c / 64 < E.P.m := by intro c hc; have := h.n_le; omega
   have v2path : X = v2 → ∀ d2 : MachineData, Fn E hc d2.regs d2.zmms d2.df → d2.regs.r12 = d1.regs.r12 →
       d2.regs.rbx = d1.regs.rbx → d2.regs.rdx.toBitVec = BitVec.ofNat 64 v2 → d2.zmms.zmm9 = d1.zmms.zmm9 →
-      d2.dmem = d1.dmem → At 489 d2 Q := by
+      d2.dmem = d1.dmem → At 535 d2 Q := by
     intro eX d2 F2 e12 ebx hrdx2 ez9 em
     refine At.seq (blk_nd486 d2 v2 (by omega) hrdx2) fun d3 r3 z3 m3 df3 => ?_
     have lw := h.load_word himg (v2 / 64) (hm64 v2 (by omega))

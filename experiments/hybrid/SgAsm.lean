@@ -32,8 +32,8 @@ include h
 
 /-- One splitter, from `.Lmain` back to `.Lmain`. -/
 theorem main_step {s s' : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hC : Cond E.P s)
-    (hs : step E.P s = some s') (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
-    At 37 d Q := by
+    (hs : step E.P s = some s') (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 38 d' Q) :
+    At 38 d Q := by
   rw [step_eq] at hs
   split at hs
   · cases hs
@@ -54,7 +54,7 @@ theorem main_step {s s' : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s
 theorem main_loop {ra : _root_.Int64}
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
     ∀ (f : Nat) (s st' : St) (d : MachineData), Main E s d → Wf E.P s → mainLoop E.P f s = some st' →
-      At 37 d (Final E ra { st' with longcode := mash st'.longcode st'.numcells }) := by
+      At 38 d (Final E ra { st' with longcode := mash st'.longcode st'.numcells }) := by
   intro f
   induction f with
   | zero =>

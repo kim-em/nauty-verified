@@ -57,14 +57,14 @@ theorem loop_tdl (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
     (cont : ∀ d : MachineData, (∃ a : UInt64, d.regs = { r0 with
         rax := a, rcx := .ofBitVec (BitVec.ofNat 64 R.2), rdx := .ofBitVec (BitVec.ofNat 64 R.1.2.2.1),
         rsi := .ofBitVec (BitVec.ofNat 64 R.1.2.2.2) }) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.1.1, hits := R.1.2.1 } d.dmem → At 284 d Q) :
+      E.Img { S with lab := R.1.1, hits := R.1.2.1 } d.dmem → At 328 d Q) :
     ∀ f j (lab hits : Nat → Int) (v2 k : Nat) (d : MachineData), j < E.P.n → E.P.n - j ≤ f → v2 + k = j →
       (∀ i < E.P.n, 0 ≤ lab i ∧ lab i < E.P.n) →
       trivScan E.P S.ptn S.vm2 S.mv2 f j (lab, hits, v2, k) = R →
       (∃ a : UInt64, d.regs = { r0 with
         rax := a, rcx := .ofBitVec (BitVec.ofNat 64 j), rdx := .ofBitVec (BitVec.ofNat 64 v2),
         rsi := .ofBitVec (BitVec.ofNat 64 k) }) → d.zmms = z →
-      d.df = df → E.Img { S with lab, hits } d.dmem → At 268 d Q := by
+      d.df = df → E.Img { S with lab, hits } d.dmem → At 312 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   have hv2sz := h.vm2_le
@@ -166,12 +166,12 @@ theorem loop_tdr (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
     (R : (Nat → Int) × (Nat → Int)) (V3 : Nat) (hV3 : V3 ≤ E.P.n)
     (cont : ∀ d : MachineData, (∃ a b : UInt64, d.regs = { r0 with
         rax := a, rsi := b, rcx := .ofBitVec (BitVec.ofNat 64 V3) }) → d.zmms = z → d.df = df →
-      E.Img { S with lab := R.1, cst := R.2 } d.dmem → At 298 d Q) :
+      E.Img { S with lab := R.1, cst := R.2 } d.dmem → At 342 d Q) :
     ∀ k v3 (lab cst : Nat → Int) (d : MachineData), v3 + k = V3 →
       (∀ i < k, 0 ≤ S.hits i ∧ S.hits i < E.P.n) → trivBack S.hits v2 k v3 (lab, cst) = R →
       (∃ a : UInt64, d.regs = { r0 with
         rax := a, rsi := .ofBitVec (BitVec.ofNat 64 k), rcx := .ofBitVec (BitVec.ofNat 64 v3) }) → d.zmms = z → d.df = df →
-      E.Img { S with lab, cst } d.dmem → At 295 d Q := by
+      E.Img { S with lab, cst } d.dmem → At 339 d Q := by
   have hn := h.n_lt
   intro k
   induction k with

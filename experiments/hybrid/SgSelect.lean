@@ -40,10 +40,10 @@ theorem loop_clr1 (S : St) (r1 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineS
     (hrsi : r1.rsi.toBitVec = E.vm1) (hrcx : r1.rcx.toBitVec = BitVec.ofNat 64 E.P.vm1sz)
     (cont : ∀ d : MachineData, d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 E.P.vm1sz) } →
       d.zmms = z → d.df = df →
-      E.Img { S with vm1 := fun j => if j < E.P.vm1sz then 0 else S.vm1 j } d.dmem → At 93 d Q) :
+      E.Img { S with vm1 := fun j => if j < E.P.vm1sz then 0 else S.vm1 j } d.dmem → At 94 d Q) :
     ∀ t i (d : MachineData), i + t = E.P.vm1sz →
       d.regs = { r1 with rax := .ofBitVec (BitVec.ofNat 64 i) } → d.zmms = z → d.df = df →
-      E.Img { S with vm1 := fun j => if j < i then 0 else S.vm1 j } d.dmem → At 90 d Q := by
+      E.Img { S with vm1 := fun j => if j < i then 0 else S.vm1 j } d.dmem → At 91 d Q := by
   have hsz : E.P.vm1sz < 2 ^ 64 := by have := h.vm1_lt; omega
   have hsz' : (BitVec.ofNat 64 E.P.vm1sz).toNat = E.P.vm1sz := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hsz]
@@ -75,15 +75,15 @@ theorem loop_clr1 (S : St) (r1 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineS
     exact ih (i + 1) d2 (by omega) (by rw [r2, r1', hd]) (by rw [z2, z1, hz]) (by rw [df2, df1, hdf])
       (by rw [m2]; exact Ctx.img_congr rfl hs)
 
-/-- Instructions 78-93: `RESETMARKS1`. -/
+/-- Instructions 79-94: `RESETMARKS1`. -/
 theorem marks1 {s2 : St} (r0 : Reg64s) (z : RegZmms) (df : Bool) (hrdi : r0.rdi.toBitVec = E.A)
     (hmv : 1 ≤ s2.mv1 ∧ s2.mv1 ≤ 32000) (Q : MachineState → Prop)
     (cont : ∀ d' : MachineData, (∃ a b c e : UInt64, d'.regs = { r0 with rax := a, rdx := b, rsi := c, rcx := e }) →
       d'.zmms = z → d'.df = df →
       E.Img { s2 with vm1 := (resetMarks E.P.vm1sz s2.vm1 s2.mv1).1, mv1 := (resetMarks E.P.vm1sz s2.vm1 s2.mv1).2 }
-        d'.dmem → At 94 d' Q)
+        d'.dmem → At 95 d' Q)
     (d : MachineData) (hd : d.regs = r0) (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img s2 d.dmem) :
-    At 78 d Q := by
+    At 79 d Q := by
   have hsz : E.P.vm1sz < 2 ^ 64 := by have := h.vm1_lt; omega
   obtain ⟨mv, hmvd⟩ : ∃ mv : Nat, s2.mv1 = mv := ⟨s2.mv1.toNat, by omega⟩
   have hl := h.load_tail himg 1 (by decide)
@@ -159,13 +159,13 @@ variable (s : St) (hW : Wf E.P s) (hna : 0 < s.nactive) (r0 : Reg64s) (z : RegZm
     d'.regs = { r0 with
       rsi := x1, rcx := x2, rax := x3, r13 := .ofBitVec (BitVec.ofNat 64 c), r14 := .ofBitVec (flag triv),
       rbp := .ofBitVec (BitVec.ofNat 64 (s.nactive - 1)) } →
-    d'.zmms = z → d'.df = df → E.Img s1 d'.dmem → At 67 d' Q)
+    d'.zmms = z → d'.df = df → E.Img s1 d'.dmem → At 68 d' Q)
 include hW hna hm0 hrbp hr9 hr15 cont
 
 /-- `.Lnosel`: no trivial cell among the first `min nactive 10`. -/
 theorem sel_none (hnone : firstTrivial E.P s = none) (d : MachineData) (x2 a : UInt64)
     (hd : d.regs = { r0 with rsi := .ofBitVec E.act, rcx := x2, r13 := a }) (hz : d.zmms = z) (hdf : d.df = df)
-    (hm : d.dmem = m0) : At 61 d Q := by
+    (hm : d.dmem = m0) : At 62 d Q := by
   have hn := h.n_lt
   have hnn := hW.nactive
   have hlv := h.level
@@ -190,7 +190,7 @@ theorem sel_some (i : Nat) (hi : i < min s.nactive 10) (hall : ∀ j < i, ¬ s.p
     (hp : s.ptn (s.act i).toNat ≤ E.P.level) (d : MachineData)
     (hd : d.regs = { r0 with
       rsi := .ofBitVec E.act, rcx := .ofBitVec (BitVec.ofNat 64 i), r13 := .ofBitVec (BitVec.ofNat 64 (s.act i).toNat) })
-    (hz : d.zmms = z) (hdf : d.df = df) (hm : d.dmem = m0) : At 55 d Q := by
+    (hz : d.zmms = z) (hdf : d.df = df) (hm : d.dmem = m0) : At 56 d Q := by
   have hn := h.n_lt
   have hnn := hW.nactive
   have hft : firstTrivial E.P s = some i := by
@@ -222,7 +222,7 @@ theorem sel_some (i : Nat) (hi : i < min s.nactive 10) (hall : ∀ j < i, ¬ s.p
 theorem loop_sel : ∀ t i (d : MachineData) (a : UInt64), i + t = min s.nactive 10 →
     (∀ j < i, ¬ s.ptn (s.act j).toNat ≤ E.P.level) →
     d.regs = { r0 with rsi := .ofBitVec E.act, rcx := .ofBitVec (BitVec.ofNat 64 i), r13 := a } →
-    d.zmms = z → d.df = df → d.dmem = m0 → At 45 d Q := by
+    d.zmms = z → d.df = df → d.dmem = m0 → At 46 d Q := by
   have hn := h.n_lt
   have hnn := hW.nactive
   have hlv := h.level
@@ -282,7 +282,7 @@ end sel
     `DELELEMENT`, its `MASH`, `RESETMARKS1`. -/
 theorem part_select {s : St} {d : MachineData} (hM : Main E s d) (hW : Wf E.P s) (hc : Cond E.P s)
     (Q : MachineState → Prop)
-    (cont : ∀ d', Sel E (pre E.P s).1 (pre E.P s).2.1 (pre E.P s).2.2 d' → At 94 d' Q) : At 37 d Q := by
+    (cont : ∀ d', Sel E (pre E.P s).1 (pre E.P s).2.1 (pre E.P s).2.2 d' → At 95 d' Q) : At 38 d Q := by
   have hn := h.n_lt
   have hnn := hW.nactive
   have hna : s.nactive < 2 ^ 31 := by omega

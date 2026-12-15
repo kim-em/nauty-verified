@@ -15,10 +15,10 @@ set_option maxRecDepth 100000
 
 variable [Kraken.WellFormedLayout sg]
 
-/-- Instructions 38-39: leave if `nactive = 0`. -/
+/-- Instructions 39-40: leave if `nactive = 0`. -/
 theorem blk_test0 (s : MachineData) (na : Nat) (hna : na < 2 ^ 31)
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 na) :
-    At 37 s (Post (if na = 0 then 920 else 40) s.regs s.zmms s.dmem s.df) := by
+    At 38 s (Post (if na = 0 then 966 else 41) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -38,12 +38,12 @@ theorem blk_test0 (s : MachineData) (na : Nat) (hna : na < 2 ^ 31)
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instructions 40-42: leave if `numcells ≥ n`. -/
+/-- Instructions 41-43: leave if `numcells ≥ n`. -/
 theorem blk_cmp (s : MachineData) (A : BitVec 64) (c : Int) (n : Nat) (hn : n < 2 ^ 31)
     (hc : -2 ^ 31 ≤ c ∧ c < 2 ^ 31) (hA : s.regs.rdi.toBitVec = A)
     (h148 : Mem.loadInt s.dmem (A + 148#64) 4 = some ((BitVec.ofInt 32 c).toNat : Int))
     (h132 : Mem.loadInt s.dmem (A + 132#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
-    At 40 s (Post (if (n : Int) ≤ c then 920 else 43)
+    At 41 s (Post (if (n : Int) ≤ c then 966 else 44)
       { s.regs with rax := .ofBitVec ((BitVec.ofInt 32 c).setWidth 64) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -68,7 +68,7 @@ theorem blk_cmp (s : MachineData) (A : BitVec 64) (c : Int) (n : Nat) (hn : n < 
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instructions 921-932: `longcode = MASH(longcode, numcells)`, restore the callee-saved
+/-- Instructions 967-978: `longcode = MASH(longcode, numcells)`, restore the callee-saved
     registers and return. -/
 theorem blk_end (s : MachineData) (A : BitVec 64) (x : BitVec 32) (b0 b1 b2 b3 b4 b5 : BitVec 64)
     (ra : _root_.Int64) (hA : s.regs.rdi.toBitVec = A)
@@ -77,7 +77,7 @@ theorem blk_end (s : MachineData) (A : BitVec 64) (x : BitVec 32) (b0 b1 b2 b3 b
     (hz2 : s.zmms.zmm2 = vx b2) (hz3 : s.zmms.zmm3 = vx b3) (hz4 : s.zmms.zmm4 = vx b4)
     (hz5 : s.zmms.zmm5 = vx b5)
     (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 920 s (fun u => u.pc = ra ∧
+    At 966 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec (BitVec.setWidth 64 (x + (s.regs.rbx.toBitVec.setWidth 32 ^^^ 27421#32) &&& 32767#32)),

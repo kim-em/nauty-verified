@@ -38,7 +38,7 @@ include h
 theorem part_exit {s : St} {d : MachineData} {ra : _root_.Int64} (hM : Main E s d) (hW : Wf E.P s)
     (hc : ¬ Cond E.P s)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 37 d (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
+    At 38 d (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
   have hn := h.n_lt
   have hna : s.nactive < 2 ^ 31 := by have := hW.nactive; omega
   have hL := hW.longcode
@@ -69,7 +69,7 @@ theorem part_exit {s : St} {d : MachineData} {ra : _root_.Int64} (hM : Main E s 
   -- the epilogue, from any state at 920 agreeing with `d`
   have fin : ∀ d' : MachineData, d'.regs.rdi = d.regs.rdi → d'.regs.rbx = d.regs.rbx →
       d'.regs.rsp = d.regs.rsp → d'.zmms = d.zmms → d'.dmem = d.dmem → d'.df = d.df →
-      At 920 d' (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
+      At 966 d' (Final E ra { s with longcode := mash s.longcode s.numcells }) := by
     intro d' e1 e2 e3 e4 e5 e6
     have hfin := blk_end d' E.A (BitVec.ofInt 32 s.numcells) _ _ _ _ _ _ ra (by rw [e1]; exact hM.rdi)
       (by rw [e5]; exact l148 _ hM.img) (by rw [e4]; exact z0) (by rw [e4]; exact z1) (by rw [e4]; exact z2)

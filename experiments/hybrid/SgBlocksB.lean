@@ -50,7 +50,7 @@ theorem blk_entry (s : MachineData) (A lab ptn cst hits hcl : BitVec 64) (lc na 
     (h140 : Mem.loadInt s.dmem (A + 140#64) 4 = some (na.toNat : Int))
     (h128 : Mem.loadInt s.dmem (A + 128#64) 4 = some (lv.toNat : Int))
     (h144 : Mem.loadInt s.dmem (A + 144#64) 4 = some (ini.toNat : Int)) :
-    At 0 s (Post (if ini = 0 then 37 else 17)
+    At 0 s (Post (if ini = 0 then 38 else 17)
       { s.regs with
           r8 := .ofBitVec lab, r9 := .ofBitVec ptn, r10 := .ofBitVec cst, r11 := .ofBitVec hits,
           r12 := .ofBitVec hcl, rbx := .ofBitVec (lc.setWidth 64), rbp := .ofBitVec (na.setWidth 64),
@@ -112,10 +112,17 @@ theorem blk_csinit (s : MachineData) (A : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
       knorm [hA, setWidth_ofNat' n (by omega), BitVec.xor_self, BitVec.setWidth_zero]
       kfin
 
-/-- Instructions 20-21: leave `CELLSTART` if `i ≥ n`. -/
+/-- Instruction 19: to the `CELLSTART` loop test `.Lcst`. -/
+theorem blk_csjmp (s : MachineData) : At 19 s (Post 35 s.regs s.zmms s.dmem s.df) := by
+  unfold At
+  sym =>
+    kstep 1
+    tactic => exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Instructions 36-37: continue `CELLSTART` at `.Lcs` if `i < n`. -/
 theorem blk_cs (s : MachineData) (n i : Nat) (hn : n < 2 ^ 31) (hi : i < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) :
-    At 19 s (Post (if n ≤ i then 37 else 22) s.regs s.zmms s.dmem s.df) := by
+    At 35 s (Post (if i < n then 29 else 38) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -126,22 +133,23 @@ theorem blk_cs (s : MachineData) (n i : Nat) (hn : n < 2 ^ 31) (hi : i < 2 ^ 31)
         tactic =>
           subst hS
           knorm [hrcx, hrax, setWidth_ofNat i (by omega), setWidth_ofNat n (by omega)]
-          rw [ge32' _ _ _ _ rfl rfl, toInt_ofNat32 _ hi, toInt_ofNat32 _ hn]
-          by_cases h : n ≤ i
-          · simp only [h, decide_true, Int.ofNat_le, ↓reduceIte]
+          rw [l32' _ _ _ _ rfl rfl, toInt_ofNat32 _ hi, toInt_ofNat32 _ hn,
+            show decide ((i : Int) < n) = decide (i < n) from by simp only [decide_eq_decide]; omega]
+          by_cases h : i < n
+          · simp only [h, decide_true, ↓reduceIte]
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-          · simp only [h, decide_false, Int.ofNat_le, ↓reduceIte]
+          · simp only [h, decide_false, ↓reduceIte]
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instructions 22-24: `rdx = lab[i]`; is `ptn[i] > level`? -/
+/-- Instructions 30-32: `rdx = lab[i]`; is `ptn[i] > level`? -/
 theorem blk_csptn (s : MachineData) (LAB PT : BitVec 64) (i j : Nat) (lv p : BitVec 32) (hj : j < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hr8 : s.regs.r8.toBitVec = LAB)
     (hr9 : s.regs.r9.toBitVec = PT) (hr15 : s.regs.r15.toBitVec = lv.setWidth 64)
     (hl : Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 j).toNat : Int))
     (hp : Mem.loadInt s.dmem (PT + BitVec.ofNat 64 (4 * i)) 4 = some (p.toNat : Int)) :
-    At 22 s (Post (if lv.toInt < p.toInt then 28 else 25)
+    At 29 s (Post (if lv.toInt < p.toInt then 20 else 33)
       { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 j) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -166,26 +174,26 @@ theorem blk_csptn (s : MachineData) (LAB PT : BitVec 64) (i j : Nat) (lv p : Bit
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instructions 25-27: a singleton cell, `cst[lab[i]] = n`; `i++`. -/
+/-- Instructions 33-34: a singleton cell, `cst[lab[i]] = n`; `i++`. -/
 theorem blk_cssing (s : MachineData) (CST : BitVec 64) (i j n : Nat) (hi : i + 1 < 2 ^ 31) (hn : n < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 j)
     (hr10 : s.regs.r10.toBitVec = CST) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n)
     (hm : (Mem.loadInt s.dmem (CST + BitVec.ofNat 64 (4 * j)) 4).isSome) :
-    At 25 s (Post 19 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) } s.zmms
+    At 33 s (Post 35 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) } s.zmms
       (Mem.storeInt s.dmem (CST + BitVec.ofNat 64 (4 * j)) 4 (BitVec.ofNat 32 n).toInt) s.df) := by
   unfold At
   sym =>
     kstep 1
     case mapped => tactic => knorm [hrdx, hr10]; exact hm
-    kstep 2
+    kstep 1
     tactic =>
       knorm [hrdx, hr10, hrcx, hrax, setWidth_ofNat i (by omega), setWidth_ofNat n (by omega), succ32,
         setWidth_ofNat' (i + 1) (by omega)]
       kfin
 
-/-- Instruction 29: the start of a nonsingleton cell, `esi = i`. -/
+/-- Instruction 21: the start of a nonsingleton cell, `esi = i`. -/
 theorem blk_csrun (s : MachineData) (i : Nat) (hi : i < 2 ^ 31) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) :
-    At 28 s (Post 30 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 i) } s.zmms s.dmem s.df) := by
+    At 20 s (Post 22 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 i) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -193,7 +201,7 @@ theorem blk_csrun (s : MachineData) (i : Nat) (hi : i < 2 ^ 31) (hrax : s.regs.r
       knorm [hrax, setWidth_ofNat i (by omega), setWidth_ofNat' i (by omega)]
       kfin
 
-/-- Instructions 31-35: `cst[lab[i]] = start`; `i++`; is `ptn[i - 1] > level`? -/
+/-- Instructions 23-27: `cst[lab[i]] = start`; `i++`; is `ptn[i - 1] > level`? -/
 theorem blk_csl (s : MachineData) (LAB PT CST : BitVec 64) (i j c : Nat) (lv p : BitVec 32)
     (hi : i + 1 < 2 ^ 31) (hj : j < 2 ^ 31) (hc : c < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i) (hr8 : s.regs.r8.toBitVec = LAB)
@@ -203,7 +211,7 @@ theorem blk_csl (s : MachineData) (LAB PT CST : BitVec 64) (i j c : Nat) (lv p :
     (hm : (Mem.loadInt s.dmem (CST + BitVec.ofNat 64 (4 * j)) 4).isSome)
     (hp : Mem.loadInt (Mem.storeInt s.dmem (CST + BitVec.ofNat 64 (4 * j)) 4 (BitVec.ofNat 32 c).toInt)
       (PT + BitVec.ofNat 64 (4 * i)) 4 = some (p.toNat : Int)) :
-    At 30 s (Post (if lv.toInt < p.toInt then 30 else 36)
+    At 22 s (Post (if lv.toInt < p.toInt then 22 else 28)
       { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 j), rax := .ofBitVec (BitVec.ofNat 64 (i + 1)) } s.zmms
       (Mem.storeInt s.dmem (CST + BitVec.ofNat 64 (4 * j)) 4 (BitVec.ofNat 32 c).toInt) s.df) := by
   unfold At
@@ -238,8 +246,8 @@ theorem blk_csl (s : MachineData) (LAB PT CST : BitVec 64) (i j c : Nat) (lv p :
             simp
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instruction 36. -/
-theorem blk_csback (s : MachineData) : At 36 s (Post 19 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 28: back to the loop test `.Lcst`. -/
+theorem blk_csback (s : MachineData) : At 28 s (Post 35 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1

@@ -6,7 +6,7 @@ import SgBmBlocks2
 import SgBmBits
 
 /-!
-# `part_bm`: the bitmap sort `.Lbm` (933) meets `BmPart`
+# `part_bm`: the bitmap sort `.Lbm` (979) meets `BmPart`
 
 The asm finds the minimum `a` and maximum `c` of `hcl[0..hc-1]`; when the words
 `a / 64 .. c / 64` number more than 64 it goes to the shellsort (`.Lshell`, 207) with nothing
@@ -70,12 +70,12 @@ theorem loop_bmm (hrng : ∀ k < hc, 0 ≤ s.hcl k ∧ s.hcl k < E.P.n) (m0 : Da
     (cont : ∀ (a c : Nat) (d : MachineData), (∃ si : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 a), rcx := .ofBitVec (BitVec.ofNat 64 c),
         rdx := .ofBitVec (BitVec.ofNat 64 hc), rsi := si }) → d.zmms = z0 → d.dmem = m0 → d.df = df0 →
-      (∀ t < hc, a ≤ (s.hcl t).toNat ∧ (s.hcl t).toNat ≤ c) → a ≤ c → a < E.P.n → c < E.P.n → At 946 d Q) :
+      (∀ t < hc, a ≤ (s.hcl t).toNat ∧ (s.hcl t).toNat ≤ c) → a ≤ c → a < E.P.n → c < E.P.n → At 992 d Q) :
     ∀ f i a c (d : MachineData), hc ≤ f + i → i < hc →
       (∃ si : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 a), rcx := .ofBitVec (BitVec.ofNat 64 c),
         rdx := .ofBitVec (BitVec.ofNat 64 i), rsi := si }) → d.zmms = z0 → d.dmem = m0 → d.df = df0 →
-      (∀ t < i, a ≤ (s.hcl t).toNat ∧ (s.hcl t).toNat ≤ c) → a ≤ c → a < E.P.n → c < E.P.n → At 937 d Q := by
+      (∀ t < i, a ≤ (s.hcl t).toNat ∧ (s.hcl t).toNat ≤ c) → a ≤ c → a < E.P.n → c < E.P.n → At 983 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -118,12 +118,12 @@ theorem loop_bset (base dd : Nat) (hbase : base < 2 ^ 31)
     (cont : ∀ d : MachineData, (∃ si b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 base), rcx := .ofBitVec (BitVec.ofNat 64 dd),
         rdx := .ofBitVec (BitVec.ofNat 64 hc), rsi := si, rbx := b, r13 := r }) → d.zmms = z0 → d.df = df0 →
-      E.ImgB s bmF d.dmem → At 964 d Q) :
+      E.ImgB s bmF d.dmem → At 1010 d Q) :
     ∀ f i bm (d : MachineData), i + f = hc → i < hc → bmSet s.hcl base f i bm = bmF →
       (∃ si b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 base), rcx := .ofBitVec (BitVec.ofNat 64 dd),
         rdx := .ofBitVec (BitVec.ofNat 64 i), rsi := si, rbx := b, r13 := r }) → d.zmms = z0 → d.df = df0 →
-      E.ImgB s bm d.dmem → At 953 d Q := by
+      E.ImgB s bm d.dmem → At 999 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -158,13 +158,13 @@ theorem loop_bb (c dd k : Nat) (bm : Nat → BitVec 64) (oF : Nat) (yF : Nat →
     (cont : ∀ d : MachineData, (∃ b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 c), rcx := .ofBitVec (BitVec.ofNat 64 dd),
         rdx := .ofBitVec (BitVec.ofNat 64 k), rsi := .ofBitVec (BitVec.ofNat 64 oF), rbx := b, r13 := r }) →
-      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := yF } bm d.dmem → At 979 d Q) :
+      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := yF } bm d.dmem → At 1025 d Q) :
     ∀ f (w : BitVec 64) o y (d : MachineData), (∀ j, w.getLsbD j → 64 - f ≤ j) → w ≠ 0 →
       bmBits c f w o y = (oF, yF) → o + (bitsOut c f w).length ≤ hc → (∀ v ∈ bitsOut c f w, v < E.P.n) →
       (∃ b : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 c), rcx := .ofBitVec (BitVec.ofNat 64 dd),
         rdx := .ofBitVec (BitVec.ofNat 64 k), rsi := .ofBitVec (BitVec.ofNat 64 o), rbx := b,
-        r13 := .ofBitVec w }) → d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := y } bm d.dmem → At 971 d Q := by
+        r13 := .ofBitVec w }) → d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := y } bm d.dmem → At 1017 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -199,14 +199,14 @@ theorem loop_bw (base dd : Nat) (hbase : base < 2 ^ 31) (hdd : dd < 64)
     (cont : ∀ d : MachineData, (∃ a si b r : UInt64, d.regs = { r0 with
         rax := a, rcx := .ofBitVec (BitVec.ofNat 64 dd), rdx := .ofBitVec (BitVec.ofNat 64 (dd + 1)), rsi := si,
         rbx := b, r13 := r }) →
-      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := yF } bmF d.dmem → At 984 d Q) :
+      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := yF } bmF d.dmem → At 1030 d Q) :
     ∀ f k bm o y (d : MachineData), k + f = dd + 1 → k ≤ dd →
       bmWords base f k (bm, o, y) = (bmF, oF, yF) → o + (wordsOut base bm f k).length ≤ hc →
       (∀ v ∈ wordsOut base bm f k, v < E.P.n) →
       (∃ b r : UInt64, d.regs = { r0 with
         rax := .ofBitVec (BitVec.ofNat 64 (base + 64 * k)), rcx := .ofBitVec (BitVec.ofNat 64 dd),
         rdx := .ofBitVec (BitVec.ofNat 64 k), rsi := .ofBitVec (BitVec.ofNat 64 o), rbx := b, r13 := r }) →
-      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := y } bm d.dmem → At 966 d Q := by
+      d.zmms = z0 → d.df = df0 → E.ImgB { s with hcl := y } bm d.dmem → At 1012 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -222,7 +222,7 @@ theorem loop_bw (base dd : Nat) (hbase : base < 2 ^ 31) (hdd : dd < 64)
         (∃ b r : UInt64, d3.regs = { r0 with
           rax := .ofBitVec (BitVec.ofNat 64 (base + 64 * k)), rcx := .ofBitVec (BitVec.ofNat 64 dd),
           rdx := .ofBitVec (BitVec.ofNat 64 k), rsi := .ofBitVec (BitVec.ofNat 64 o'), rbx := b, r13 := r }) →
-        d3.zmms = z0 → d3.df = df0 → E.ImgB { s with hcl := y' } bm' d3.dmem → At 979 d3 Q := by
+        d3.zmms = z0 → d3.df = df0 → E.ImgB { s with hcl := y' } bm' d3.dmem → At 1025 d3 Q := by
       intro bm' o' y' d3 hs3 hL3 hV3 ⟨b3, r3, hd3⟩ hz3 hdf3 hm3
       refine At.seq (blk_bwn d3 (base + 64 * k) k dd (by omega) (by omega) (by omega) (by rw [hd3])
         (by rw [hd3]) (by rw [hd3])) fun d4 r4 z4 m4 df4 => ?_
@@ -267,7 +267,7 @@ theorem loop_bw (base dd : Nat) (hbase : base < 2 ^ 31) (hdd : dd < 64)
 
 end
 
-/-- The bitmap sort `.Lbm` (933) meets its contract `BmPart`. -/
+/-- The bitmap sort `.Lbm` (979) meets its contract `BmPart`. -/
 theorem part_bm [Kraken.WellFormedLayout sg] : BmPart := by
   intro E h triv s hc d hhc h8 _hR hrng hdist hS Q shell sorted
   have hn := h.n_lt

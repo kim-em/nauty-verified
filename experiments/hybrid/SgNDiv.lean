@@ -53,7 +53,7 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- Instruction 468: `++numcells`, `ptn[v2-1] = level`, then `pushSmaller` or the extra fragments. -/
+/-- Instruction 514: `++numcells`, `ptn[v2-1] = level`, then `pushSmaller` or the extra fragments. -/
 theorem ncst_465 (hD : Proofs.RefineSg.Dims E.P) {s4 t : St} {v1 v2 v3 j i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s4)
     (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
@@ -64,7 +64,7 @@ theorem ncst_465 (hD : Proofs.RefineSg.Dims E.P) {s4 t : St} {v1 v2 v3 j i hc : 
     (himg : E.Img s4 d.dmem) (hv12 : v1 < v2) (hv23 : v2 ≤ v3) (hv3j : v3 ≤ j) (hv2j : v2 < j) (hj : j ≤ E.P.n)
     (ht : (let s := { s4 with numcells := i32 (s4.numcells + 1), ptn := upd s4.ptn (v2 - 1) E.P.level }
       if j = v3 then pushSmaller E.P v1 v2 v3 s else extra E.P v1 v2 v3 j s) = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 468 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 403 d' Q) : At 514 d Q := by
   have hn := h.n_lt
   have hlv := h.level
   dsimp only at ht
@@ -94,7 +94,7 @@ theorem ncst_465 (hD : Proofs.RefineSg.Dims E.P) {s4 t : St} {v1 v2 v3 j i hc : 
       (by rw [m1]; exact himg2) hv12 hv23 (by omega) hj ht Q cont
 
 
-/-- Instructions 451-467: the second fragment's `cst` (`n` for a singleton, else `setRun`). -/
+/-- Instructions 497-513: the second fragment's `cst` (`n` for a singleton, else `setRun`). -/
 theorem ncst_448 (hD : Proofs.RefineSg.Dims E.P) {s3 t : St} {v1 v2 v3 j i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s3)
     (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
@@ -107,7 +107,7 @@ theorem ncst_448 (hD : Proofs.RefineSg.Dims E.P) {s3 t : St} {v1 v2 v3 j i hc : 
         else { s3 with cst := setRun s3.lab v2 v3 (v3 - v2) v2 s3.cst }
       let s := { s with numcells := i32 (s.numcells + 1), ptn := upd s.ptn (v2 - 1) E.P.level }
       if j = v3 then pushSmaller E.P v1 v2 v3 s else extra E.P v1 v2 v3 j s) = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 451 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 403 d' Q) : At 497 d Q := by
   have hn := h.n_lt
   have hn' : E.P.n < 2147483648 := by omega
   dsimp only at ht
@@ -147,7 +147,7 @@ theorem ncst_448 (hD : Proofs.RefineSg.Dims E.P) {s3 t : St} {v1 v2 v3 j i hc : 
       (by rw [hd3, r2, r1]; exact hrsi) (by rw [hd3, r2, r1]; exact hrcx) (by rw [hz3, z2, z1]; exact hz9) himg3
       hv12 hv23 hv3j hv2j hj ht Q cont
 
-/-- Instructions 445-450: the first fragment's `cst` if it is a singleton. -/
+/-- Instructions 491-496: the first fragment's `cst` if it is a singleton. -/
 theorem ncst_442 (hD : Proofs.RefineSg.Dims E.P) {s2 t : St} {v1 v2 v3 j i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s2)
     (hF : Fn E hc d.regs d.zmms d.df) (h12 : d.regs.r12.toBitVec = E.hcl + BitVec.ofNat 64 (4 * (i + 1)))
@@ -161,7 +161,7 @@ theorem ncst_442 (hD : Proofs.RefineSg.Dims E.P) {s2 t : St} {v1 v2 v3 j i hc : 
         else { s with cst := setRun s.lab v2 v3 (v3 - v2) v2 s.cst }
       let s := { s with numcells := i32 (s.numcells + 1), ptn := upd s.ptn (v2 - 1) E.P.level }
       if j = v3 then pushSmaller E.P v1 v2 v3 s else extra E.P v1 v2 v3 j s) = some t)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 445 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 403 d' Q) : At 491 d Q := by
   have hn := h.n_lt
   have hn' : E.P.n < 2147483648 := by omega
   dsimp only at ht
@@ -193,12 +193,12 @@ theorem ncst_442 (hD : Proofs.RefineSg.Dims E.P) {s2 t : St} {v1 v2 v3 j i hc : 
       (by rw [m1]; exact himg) hv12 hv23 hv3j hv2j hj ht Q cont
 
 
-/-- One nontrivial hit cell, `.Lnd` past the end test (instruction 363) back to `.Lnd`. -/
+/-- One nontrivial hit cell, `.Lnd` past the end test (instruction 407) back to `.Lnd`. -/
 theorem cell_nd (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : MachineData}
     (hI : Proofs.RefineSg.Inv E.P s) (hi : i < E.P.n) (hv : 0 ≤ s.hcl i ∧ s.hcl i < E.P.n)
     (hlc : s.longcode < 32768)
     (ht : ntCell E.P (s.hcl i).toNat s = some t) (hT : ND E s i hc d)
-    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 359 d' Q) : At 363 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', ND E t (i + 1) hc d' → At 403 d' Q) : At 407 d Q := by
   have hn := h.n_lt
   have hn' : E.P.n < 2147483648 := by omega
   obtain ⟨F, h12, hrbx, hz9, himg⟩ := hT
@@ -226,9 +226,9 @@ theorem cell_nd (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : Mac
   have q1 : v1 + 1 ≤ v2 := hv2 ▸ Proofs.RefineSg.sameRun_ge _ _ _ _ _ _
   have q2 : v2 ≤ E.P.n := hv2 ▸ Proofs.RefineSg.sameRun_le hI.last _ _ (by omega) (by omega)
   have hmL := Proofs.RefineSg.mash_lt s.longcode v1
-  refine loop_run h s d1.regs d1.zmms d1.df Q (s.hits x) (hI.hits x) v2 F1.r8 F1.r9 F1.r11 (by rw [r1]) F1.r15
-    hI.lab hI.ptn hI.hits hI.last ?_ ?_ (E.P.n - v1) (v1 + 1) d1 (by omega) (by omega) (by omega) hv2
-    ⟨d1.regs.rax, by rw [r1]⟩ rfl rfl (by rw [m1]; exact himg)
+  refine loop_run0 h s d1.regs d1.zmms d1.df Q (s.hits x) (hI.hits x) v2 F1.r8 F1.r9 F1.r11 (by rw [r1]) F1.r15
+    hI.lab hI.ptn hI.hits hI.last ?_ ?_ v1 hv1n d1 hv2 (by rw [r1]) ⟨d1.regs.rax, by rw [r1]⟩ rfl rfl
+    (by rw [m1]; exact himg)
   · intro hle d2 ⟨a, hd2⟩ hz2 hdf2 himg2
     rw [if_pos hle] at ht
     simp only [Option.some.injEq] at ht
@@ -288,10 +288,10 @@ theorem cell_nd (hD : Proofs.RefineSg.Dims E.P) {s t : St} {i hc : Nat} {d : Mac
 
 /-- `.Lnd`, the loop over `hcl[i..hc-1]` (`divide`), to `.Lmain`. -/
 theorem loop_nd (hD : Proofs.RefineSg.Dims E.P) {hc : Nat} {s' : St} (hcn : hc ≤ E.P.n)
-    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) :
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 38 d' Q) :
     ∀ f i (s : St) (d : MachineData), i + f = hc → Proofs.RefineSg.Inv E.P s →
       (∀ j < hc, 0 ≤ s.hcl j ∧ s.hcl j < E.P.n) → s.longcode < 32768 →
-      divide E.P false f i hc s = some s' → ND E s i hc d → At 359 d Q := by
+      divide E.P false f i hc s = some s' → ND E s i hc d → At 403 d Q := by
   have hn := h.n_lt
   intro f
   induction f with
@@ -343,7 +343,7 @@ theorem part_ndiv {s s2 s' : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (h
     (ht : (pre E.P s).2.1 = false) (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
     (hS : Srt E false { s2 with hcl := shellsort s2.hcl hc } hc d)
     (hd : divide E.P false hc 0 hc (sorted s2 hc) = some s')
-    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 37 d' Q) : At 245 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', Main E s' d' → At 38 d' Q) : At 289 d Q := by
   have hn := h.n_lt
   have hD := hW.dims
   obtain ⟨hInv, hcn, hhcl⟩ := div_pre E.P s s2 hc hW hC (by rw [ht]; exact hh)

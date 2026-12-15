@@ -1,7 +1,7 @@
 import SgBlocksF
 
 /-!
-# Blocks of `refine_sg_pure`: the end of the bitmap sort's word loop (instructions 979-984)
+# Blocks of `refine_sg_pure`: the end of the bitmap sort's word loop (instructions 1025-1030)
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -15,11 +15,11 @@ set_option maxRecDepth 100000
 
 variable [Kraken.WellFormedLayout sg]
 
-/-- Instructions 980-983 (`.Lbwn`): `c += 64`, `++k`, `k <= d`? -/
+/-- Instructions 1026-1029 (`.Lbwn`): `c += 64`, `++k`, `k <= d`? -/
 theorem blk_bwn (s : MachineData) (c k dd : Nat) (hc : c + 64 < 2 ^ 63) (hk : k + 1 < 2 ^ 31) (hd : dd < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 c) (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 k)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 dd) :
-    At 979 s (Post (if k + 1 ≤ dd then 966 else 984) { s.regs with
+    At 1025 s (Post (if k + 1 ≤ dd then 1012 else 1030) { s.regs with
         rax := .ofBitVec (BitVec.ofNat 64 (c + 64)), rdx := .ofBitVec (BitVec.ofNat 64 (k + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -41,8 +41,8 @@ theorem blk_bwn (s : MachineData) (c k dd : Nat) (hc : c + 64 < 2 ^ 63) (hk : k 
           · simp only [h, decide_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
             exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- Instruction 984: `jmp .Lsorted`. -/
-theorem blk_bend (s : MachineData) : At 984 s (Post 245 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 1030: `jmp .Lsorted`. -/
+theorem blk_bend (s : MachineData) : At 1030 s (Post 289 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1

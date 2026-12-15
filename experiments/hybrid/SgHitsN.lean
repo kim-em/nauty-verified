@@ -208,18 +208,30 @@ theorem Ctx.Ok.store_hits {s : St} {m : DataMem} (hm : E.Img s m) (i : Nat) (hi 
       (Mem.storeInt m (E.hits + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofInt 32 x).toInt) :=
   h.store_int hm 5 (by simp [Ctx.regions]) s.hits rfl i (by simp [Ctx.regions]; omega) x _ rfl
 
-/-- `.Lntz`: `ZEROCELL`, from `k`. -/
-theorem loop_zero (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (Hf : Nat → Int)
+/-- `.Lntz0`/`.Lntz1`: `ZEROCELL`, from `k`, for either copy `Bz` of the loop body (from `iz`,
+    leaving to `ie`). -/
+theorem loop_zero (iz ie : Nat)
+    (Bz : ∀ (s : MachineData) (k y : Nat) (p l : BitVec 32), k + 1 < 2 ^ 31 → y < 2 ^ 31 →
+      s.regs.r8.toBitVec = E.lab → s.regs.rdx.toBitVec = BitVec.ofNat 64 k → s.regs.r11.toBitVec = E.hits →
+      s.regs.r9.toBitVec = E.ptn → s.regs.r15.toBitVec = l.setWidth 64 →
+      Mem.loadInt s.dmem (E.lab + BitVec.ofNat 64 (4 * k)) 4 = some ((BitVec.ofNat 32 y).toNat : Int) →
+      (Mem.loadInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4).isSome →
+      Mem.loadInt (Mem.storeInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4 0) (E.ptn + BitVec.ofNat 64 (4 * k)) 4 =
+        some (p.toNat : Int) →
+      At iz s (Post (if l.toInt < p.toInt then iz else ie)
+        { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 y), rdx := .ofBitVec (BitVec.ofNat 64 (k + 1)) }
+        s.zmms (Mem.storeInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4 0) s.df))
+    (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (Hf : Nat → Int)
     (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr11 : r0.r11.toBitVec = E.hits)
     (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
     (hlab : ∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) (hptn : ∀ i < E.P.n, I32 (S.ptn i))
     (hlast : S.ptn (E.P.n - 1) ≤ E.P.level)
     (cont : ∀ d : MachineData, (∃ a b : UInt64, d.regs = { r0 with rcx := a, rdx := b }) → d.zmms = z →
-      d.df = df → E.Img { S with hits := Hf } d.dmem → At 200 d Q) :
+      d.df = df → E.Img { S with hits := Hf } d.dmem → At ie d Q) :
     ∀ f k (H : Nat → Int) (d : MachineData), k + f = E.P.n → k < E.P.n →
       zeroCell E.P S.lab S.ptn f k H = Hf →
       (∃ a : UInt64, d.regs = { r0 with rcx := a, rdx := .ofBitVec (BitVec.ofNat 64 k) }) → d.zmms = z →
-      d.df = df → E.Img { S with hits := H } d.dmem → At 194 d Q := by
+      d.df = df → E.Img { S with hits := H } d.dmem → At iz d Q := by
   have hn := h.n_lt
   have hlv := h.level
   intro f
@@ -241,7 +253,7 @@ theorem loop_zero (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineS
     simp only [] at hp
     rw [← toNat_ofInt32] at hp
     obtain ⟨p0, p1⟩ := hptn k hk
-    refine At.seq (blk_ntz d E.lab E.hits E.ptn k y (BitVec.ofInt 32 (S.ptn k)) (BitVec.ofInt 32 E.P.level)
+    refine At.seq (Bz d k y (BitVec.ofInt 32 (S.ptn k)) (BitVec.ofInt 32 E.P.level)
       (by omega) (by omega) (by rw [hd]; exact hr8) (by rw [hd]) (by rw [hd]; exact hr11) (by rw [hd]; exact hr9)
       (by rw [hd]; exact hr15) hl (by rw [hm]; rfl) hp) fun d1 r1 z1 m1 df1 => ?_
     rw [toInt_ofInt32 _ hlv.1 hlv.2, toInt_ofInt32 _ p0 p1]
@@ -260,8 +272,226 @@ theorem loop_zero (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineS
       subst hz
       exact cont d1 ⟨_, _, by rw [r1, hd]⟩ (by rw [z1, hzz]) (by rw [df1, hdf]) (by rw [m1]; exact himg1)
 
+/-- One neighbour `e[p]` of the nontrivial pass, at either half of the unrolled loop `.Lnti`:
+    `B1` (from `i0`: `j = e[p]` loaded from `Pe`, `c = cst[j]`), `B2` (from `i1`: the mark
+    test), `Binc` (from `iinc`: `++hits[j]`), `Bnew` (from `inew`: a new hit cell), `Bz` (the
+    `ZEROCELL` loop at `iz`) and `Bzend` (from `ie`: restore the count), ending at `i3`. `rsi`
+    and `rcx` (fixed in `r0`) are left alone. -/
+theorem nt_step (i0 i1 iinc i3 inew iz ie : Nat) (Rsi Pe : BitVec 64)
+    (B1 : ∀ (s : MachineData) (j c : Nat), j < 2 ^ 31 → c < 2 ^ 31 →
+      s.regs.rsi.toBitVec = Rsi → s.regs.r10.toBitVec = E.cst → s.regs.r14.toBitVec = BitVec.ofNat 64 E.P.n →
+      Mem.loadInt s.dmem Pe 4 = some ((BitVec.ofNat 32 j).toNat : Int) →
+      Mem.loadInt s.dmem (E.cst + BitVec.ofNat 64 (4 * j)) 4 = some ((BitVec.ofNat 32 c).toNat : Int) →
+      At i0 s (Post (if c = E.P.n then i3 else i1)
+        { s.regs with rax := .ofBitVec (BitVec.ofNat 64 j), rdx := .ofBitVec (BitVec.ofNat 64 c) }
+        s.zmms s.dmem s.df))
+    (B2 : ∀ (s : MachineData) (c : Nat) (m1 : BitVec 32) (u : BitVec 16),
+      s.regs.rbx.toBitVec = E.vm1 → s.regs.rdx.toBitVec = BitVec.ofNat 64 c → s.regs.rdi.toBitVec = m1.setWidth 64 →
+      Mem.loadInt s.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2 = some (u.toNat : Int) →
+      At i1 s (Post (if u = m1.setWidth 16 then iinc else inew) s.regs s.zmms s.dmem s.df))
+    (Binc : ∀ (s : MachineData) (j : Nat) (w : BitVec 32),
+      s.regs.rax.toBitVec = BitVec.ofNat 64 j → s.regs.r11.toBitVec = E.hits →
+      Mem.loadInt s.dmem (E.hits + BitVec.ofNat 64 (4 * j)) 4 = some (w.toNat : Int) →
+      At iinc s (Post i3 s.regs s.zmms (Mem.storeInt s.dmem (E.hits + BitVec.ofNat 64 (4 * j)) 4 (w + 1#32).toInt)
+        s.df))
+    (Bnew : ∀ (s : MachineData) (c hc : Nat) (m1 : BitVec 32), hc + 1 < 2 ^ 31 → c < 2 ^ 31 →
+      s.regs.rbx.toBitVec = E.vm1 → s.regs.rdx.toBitVec = BitVec.ofNat 64 c →
+      s.regs.rdi.toBitVec = m1.setWidth 64 → s.regs.r12.toBitVec = E.hcl → s.regs.rbp.toBitVec = BitVec.ofNat 64 hc →
+      (Mem.loadInt s.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2).isSome →
+      (Mem.loadInt (Mem.storeInt s.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2 (m1.setWidth 16).toInt)
+        (E.hcl + BitVec.ofNat 64 (4 * hc)) 4).isSome →
+      At inew s (Post iz { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 (hc + 1)) }
+        { s.zmms with zmm7 := vx s.regs.rcx.toBitVec }
+        (Mem.storeInt (Mem.storeInt s.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2 (m1.setWidth 16).toInt)
+          (E.hcl + BitVec.ofNat 64 (4 * hc)) 4 (BitVec.ofNat 32 c).toInt) s.df))
+    (Bz : ∀ (s : MachineData) (k y : Nat) (p l : BitVec 32), k + 1 < 2 ^ 31 → y < 2 ^ 31 →
+      s.regs.r8.toBitVec = E.lab → s.regs.rdx.toBitVec = BitVec.ofNat 64 k → s.regs.r11.toBitVec = E.hits →
+      s.regs.r9.toBitVec = E.ptn → s.regs.r15.toBitVec = l.setWidth 64 →
+      Mem.loadInt s.dmem (E.lab + BitVec.ofNat 64 (4 * k)) 4 = some ((BitVec.ofNat 32 y).toNat : Int) →
+      (Mem.loadInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4).isSome →
+      Mem.loadInt (Mem.storeInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4 0) (E.ptn + BitVec.ofNat 64 (4 * k)) 4 =
+        some (p.toNat : Int) →
+      At iz s (Post (if l.toInt < p.toInt then iz else ie)
+        { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 y), rdx := .ofBitVec (BitVec.ofNat 64 (k + 1)) }
+        s.zmms (Mem.storeInt s.dmem (E.hits + BitVec.ofNat 64 (4 * y)) 4 0) s.df))
+    (Bzend : ∀ (s : MachineData) (X : BitVec 64), s.zmms.zmm7 = vx X →
+      At ie s (Post iinc { s.regs with rcx := .ofBitVec X } s.zmms s.dmem s.df))
+    (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (m1 : Int)
+    (hm1 : 1 ≤ m1 ∧ m1 ≤ 32000)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr10 : r0.r10.toBitVec = E.cst)
+    (hr11 : r0.r11.toBitVec = E.hits) (hr12 : r0.r12.toBitVec = E.hcl)
+    (hr14 : r0.r14.toBitVec = BitVec.ofNat 64 E.P.n)
+    (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+    (hrbx : r0.rbx.toBitVec = E.vm1) (hrdi : r0.rdi.toBitVec = (BitVec.ofInt 32 m1).setWidth 64)
+    (hrsi : r0.rsi.toBitVec = Rsi)
+    (S2 : St) (hc2 : Nat) (k p : Nat) (S : St) (hc : Nat) (d : MachineData) (hS1 : S.mv1 = m1)
+    (hcst : ∀ j < E.P.n, 0 ≤ S.cst j ∧ S.cst j ≤ E.P.n) (hvm : ∀ i < E.P.vm1sz, I16 (S.vm1 i))
+    (hlab : ∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) (hptn : ∀ i < E.P.n, I32 (S.ptn i))
+    (hlast : S.ptn (E.P.n - 1) ≤ E.P.level) (hpk : p < E.P.elen)
+    (he : 0 ≤ E.P.e p ∧ E.P.e p < E.P.n) (hhc : hc ≤ E.P.n) (hPe : Pe = E.e + BitVec.ofNat 64 (4 * p))
+    (ht : rowHits E.P (k + 1) p (S, hc) = some (S2, hc2))
+    (hd : ∃ a b : UInt64, d.regs = { r0 with rax := a, rdx := b, rbp := .ofBitVec (BitVec.ofNat 64 hc) })
+    (hz : ∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) (hdf : d.df = df) (himg : E.Img S d.dmem)
+    (cont : ∀ (S' : St) (hc' : Nat) (d' : MachineData), rowHits E.P k (p + 1) (S', hc') = some (S2, hc2) →
+        S'.mv1 = S.mv1 → S'.cst = S.cst → S'.lab = S.lab → S'.ptn = S.ptn →
+        (∀ i < E.P.vm1sz, I16 (S'.vm1 i)) → hc' ≤ E.P.n →
+        (∃ a b : UInt64, d'.regs = { r0 with rax := a, rdx := b, rbp := .ofBitVec (BitVec.ofNat 64 hc') }) →
+        (∃ w : BitVec 512, d'.zmms = { z with zmm7 := w }) → d'.df = df → E.Img S' d'.dmem → At i3 d' Q) :
+    At i0 d Q := by
+  have hn := h.n_lt
+  have hv1 := h.vm1_le
+  obtain ⟨a, b, hd⟩ := hd
+  obtain ⟨w7, hz⟩ := hz
+  subst hS1
+  obtain ⟨he0, he1⟩ := he
+  generalize hj : (E.P.e p).toNat = j
+  have hjn : j < E.P.n := by omega
+  have hej : E.P.e p = (j : Int) := by omega
+  obtain ⟨hc0, hc1⟩ := hcst j hjn
+  generalize hcd : (S.cst j).toNat = c
+  have hcn : c ≤ E.P.n := by omega
+  have hce : S.cst j = (c : Int) := by omega
+  have hle := h.load_e himg p hpk
+  rw [hej, cst_word _ (by omega) (by omega), Int.toNat_natCast, ← hPe] at hle
+  have hlc := h.load_cst himg j hjn
+  rw [hce, cst_word _ (by omega) (by omega), Int.toNat_natCast] at hlc
+  refine At.seq (B1 d j c (by omega) (by omega) (by rw [hd]; exact hrsi) (by rw [hd]; exact hr10)
+    (by rw [hd]; exact hr14) hle hlc) fun d1 r1 z1 m1' df1 => ?_
+  simp only [rowHits, hj, hce, Int.toNat_natCast] at ht
+  by_cases hcn' : c = E.P.n
+  · rw [if_pos hcn']
+    rw [if_pos (by omega)] at ht
+    exact cont _ hc d1 ht rfl rfl rfl rfl hvm hhc ⟨_, _, by rw [r1, hd]⟩ ⟨w7, by rw [z1, hz]⟩
+      (by rw [df1, hdf]) (by rw [m1']; exact himg)
+  · rw [if_neg hcn']
+    rw [if_neg (by omega)] at ht
+    have hcn2 : c < E.P.n := by omega
+    have hl1 := h.load_vm1 himg c (by omega)
+    have hu : Mem.loadInt d1.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2 =
+        some ((BitVec.ofInt 16 (S.vm1 c)).toNat : Int) := by
+      rw [m1', toNat_ofInt16]; exact hl1
+    have hI := hvm c (by omega)
+    refine At.seq (B2 d1 c (BitVec.ofInt 32 S.mv1) (BitVec.ofInt 16 (S.vm1 c))
+      (by rw [r1, hd]; exact hrbx) (by rw [r1]) (by rw [r1, hd]; exact hrdi) hu) fun d2 r2 z2 m2' df2 => ?_
+    by_cases hv : S.vm1 c = S.mv1
+    · rw [if_pos (by rw [sw16_ofInt, hv])]
+      rw [if_neg (fun hh => hh hv)] at ht
+      have hw := h.load_hits himg j hjn
+      rw [← toNat_ofInt32] at hw
+      refine At.seq (Binc d2 j (BitVec.ofInt 32 (S.hits j)) (by rw [r2, r1])
+        (by rw [r2, r1, hd]; exact hr11) (by rw [m2', m1']; exact hw)) fun d3 r3 z3 m3 df3 => ?_
+      have himg3 := h.store_hits himg j hjn (i32 (S.hits j + 1))
+      rw [ofInt_i32_succ] at himg3
+      exact cont _ hc d3 ht rfl rfl rfl rfl hvm hhc ⟨_, _, by rw [r3, r2, r1, hd]⟩
+        ⟨w7, by rw [z3, z2, z1, hz]⟩ (by rw [df3, df2, df1, hdf]) (by rw [m3, m2', m1']; exact himg3)
+    · rw [if_neg (by rw [sw16_ofInt, ofInt16_inj _ _ hI ⟨by omega, by omega⟩]; exact hv)]
+      rw [if_pos hv] at ht
+      by_cases hhc' : hc < E.P.n
+      · rw [if_pos hhc'] at ht
+        have himg2 := h.store_vm1 himg c (by omega) S.mv1
+        rw [← sw16_ofInt] at himg2
+        have hlh := h.load_hcl himg2 hc hhc'
+        have himg3 := h.store_hcl himg2 hc hhc' (c : Int)
+        rw [BitVec.ofInt_natCast] at himg3
+        refine At.seq (Bnew d2 c hc (BitVec.ofInt 32 S.mv1) (by omega) (by omega)
+          (by rw [r2, r1, hd]; exact hrbx) (by rw [r2, r1]) (by rw [r2, r1, hd]; exact hrdi)
+          (by rw [r2, r1, hd]; exact hr12) (by rw [r2, r1, hd]) (by rw [m2', m1', hl1]; rfl)
+          (by rw [m2', m1', hlh]; rfl)) fun d3 r3 z3 m3 df3 => ?_
+        refine loop_zero h iz ie Bz { S with vm1 := upd S.vm1 c S.mv1, hcl := upd S.hcl hc c } d3.regs d3.zmms d3.df Q
+          (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits)
+          (by rw [r3, r2, r1, hd]; exact hr8) (by rw [r3, r2, r1, hd]; exact hr9) (by rw [r3, r2, r1, hd]; exact hr11)
+          (by rw [r3, r2, r1, hd]; exact hr15) hlab hptn hlast ?_ (E.P.n - c) c S.hits d3 (by omega) hcn2 rfl
+          ⟨d3.regs.rcx, by rw [r3, r2, r1]⟩ rfl rfl (by rw [m3, m2', m1']; exact himg3)
+        rintro d4 ⟨a4, b4, hd4⟩ hz4 hdf4 himg4
+        refine At.seq (Bzend d4 r0.rcx.toBitVec
+          (by rw [hz4, z3]; show vx d2.regs.rcx.toBitVec = _; rw [r2, r1, hd])) fun d5 r5 z5 m5 df5 => ?_
+        have hw := h.load_hits himg4 j hjn
+        rw [← toNat_ofInt32] at hw
+        refine At.seq (Binc d5 j (BitVec.ofInt 32 (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits j))
+          (by rw [r5, hd4, r3, r2, r1]) (by rw [r5, hd4, r3, r2, r1, hd]; exact hr11) (by rw [m5]; exact hw))
+          fun d6 r6 z6 m6 df6 => ?_
+        have himg6 := h.store_hits himg4 j hjn (i32 (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits j + 1))
+        rw [ofInt_i32_succ] at himg6
+        refine cont _ (hc + 1) d6 ht rfl rfl rfl rfl ?_ (by omega) ⟨_, _, by rw [r6, r5, hd4, r3, r2, r1, hd]⟩
+          ⟨_, by rw [z6, z5, hz4, z3, z2, z1, hz]⟩ (by rw [df6, df5, hdf4, df3, df2, df1, hdf])
+          (by rw [m6, m5]; exact himg6)
+        intro i hi
+        simp only [upd]
+        split
+        · constructor <;> omega
+        · exact hvm i hi
+      · rw [if_neg hhc'] at ht
+        exact absurd ht (by simp)
 
-/-- `.Lnti`: the nontrivial pass over the `k` neighbours from `e[p]`. -/
+/-- `.Lnti`: the unrolled nontrivial pass over the `2 * m` neighbours from `e[p]`, two per round. -/
+theorem loop_row2 (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (m1 : Int)
+    (hm1 : 1 ≤ m1 ∧ m1 ≤ 32000)
+    (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr10 : r0.r10.toBitVec = E.cst)
+    (hr11 : r0.r11.toBitVec = E.hits) (hr12 : r0.r12.toBitVec = E.hcl)
+    (hr14 : r0.r14.toBitVec = BitVec.ofNat 64 E.P.n)
+    (hr15 : r0.r15.toBitVec = (BitVec.ofInt 32 E.P.level).setWidth 64)
+    (hrbx : r0.rbx.toBitVec = E.vm1) (hrdi : r0.rdi.toBitVec = (BitVec.ofInt 32 m1).setWidth 64)
+    (S2 : St) (hc2 : Nat)
+    (cont : ∀ d : MachineData, (∃ a b c e : UInt64,
+        d.regs = { r0 with rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc2) }) →
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 213 d Q) :
+    ∀ m p (S : St) (hc : Nat) (d : MachineData), S.mv1 = m1 →
+      (∀ j < E.P.n, 0 ≤ S.cst j ∧ S.cst j ≤ E.P.n) → (∀ i < E.P.vm1sz, I16 (S.vm1 i)) →
+      (∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) → (∀ i < E.P.n, I32 (S.ptn i)) →
+      S.ptn (E.P.n - 1) ≤ E.P.level →
+      p + 2 * m ≤ E.P.elen → (∀ i < 2 * m, 0 ≤ E.P.e (p + i) ∧ E.P.e (p + i) < E.P.n) → hc ≤ E.P.n →
+      rowHits E.P (2 * m) p (S, hc) = some (S2, hc2) → 1 ≤ m → 2 * m < 2 ^ 31 →
+      (∃ a b : UInt64, d.regs = { r0 with
+          rax := a, rdx := b, rsi := .ofBitVec (E.e + BitVec.ofNat 64 (4 * p)),
+          rcx := .ofBitVec (BitVec.ofNat 64 (2 * m)), rbp := .ofBitVec (BitVec.ofNat 64 hc) }) →
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 191 d Q := by
+  have hn := h.n_lt
+  intro m
+  induction m with
+  | zero => intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hm _; omega
+  | succ m ih =>
+    intro p S hc d hS1 hcst hvm hlab hptn hlast hpk he hhc ht _ hk31 ⟨a, b, hd⟩ hz hdf himg
+    rw [show 2 * (m + 1) = 2 * m + 1 + 1 by omega] at ht hd
+    generalize hR : E.e + BitVec.ofNat 64 (4 * p) = R at hd
+    refine nt_step h 191 196 198 200 220 225 231 R R
+      (fun s j c hj hc hrsi hr10 hr14 he hcst => blk_nti1a s R E.cst j c E.P.n hj hc hn hrsi hr10 hr14 he hcst)
+      (fun s c m1 u => blk_nti2a s E.vm1 c m1 u) (fun s j w => blk_ntinc0 s E.hits j w)
+      (fun s c hc m1 => blk_ntnew0 s E.vm1 E.hcl c hc m1) (fun s k y p l => blk_ntz0 s E.lab E.hits E.ptn k y p l)
+      (fun s X => blk_ntzend0 s X)
+      { r0 with rsi := .ofBitVec R, rcx := .ofBitVec (BitVec.ofNat 64 (2 * m + 1 + 1)) } z df Q m1 hm1
+      hr8 hr9 hr10 hr11 hr12 hr14 hr15 hrbx hrdi rfl S2 hc2 (2 * m + 1) p S hc d hS1 hcst hvm hlab hptn hlast
+      (by omega) (by have := he 0 (by omega); simpa using this) hhc hR.symm ht ⟨a, b, by rw [hd]⟩ hz hdf himg ?_
+    intro S' hc' d' ht' h1 h2 h3 h4 h5 h6 hd' hz' hdf' himg'
+    refine nt_step h 200 205 207 209 233 238 244 R (R + 4#64)
+      (fun s j c hj hc hrsi hr10 hr14 he hcst => blk_nti1b s R E.cst j c E.P.n hj hc hn hrsi hr10 hr14 he hcst)
+      (fun s c m1 u => blk_nti2b s E.vm1 c m1 u) (fun s j w => blk_ntinc1 s E.hits j w)
+      (fun s c hc m1 => blk_ntnew1 s E.vm1 E.hcl c hc m1) (fun s k y p l => blk_ntz1 s E.lab E.hits E.ptn k y p l)
+      (fun s X => blk_ntzend1 s X)
+      { r0 with rsi := .ofBitVec R, rcx := .ofBitVec (BitVec.ofNat 64 (2 * m + 1 + 1)) } z df Q m1 hm1
+      hr8 hr9 hr10 hr11 hr12 hr14 hr15 hrbx hrdi rfl S2 hc2 (2 * m) (p + 1) S' hc' d' (h1.trans hS1)
+      (by rw [h2]; exact hcst) h5 (by rw [h3]; exact hlab) (by rw [h4]; exact hptn) (by rw [h4]; exact hlast)
+      (by omega) (he 1 (by omega)) h6 (by rw [← hR, ersi_th]) ht' hd' hz' hdf' himg' ?_
+    intro S'' hc'' d'' ht'' g1 g2 g3 g4 g5 g6 ⟨a'', b'', hd''⟩ hz'' hdf'' himg''
+    refine At.seq (blk_ntn d'' R (2 * m + 1 + 1) (by omega) (by omega) (by rw [hd'']) (by rw [hd'']))
+      fun d3 r3 z3 m3 df3 => ?_
+    obtain ⟨w'', hz''⟩ := hz''
+    by_cases hm0 : m = 0
+    · subst hm0
+      rw [if_neg (by omega)]
+      simp only [rowHits, Option.some.injEq, Prod.mk.injEq] at ht''
+      obtain ⟨rfl, rfl⟩ := ht''
+      exact cont d3 ⟨a'', b'', _, _, by rw [r3, hd'']⟩ ⟨w'', by rw [z3, hz'']⟩ (by rw [df3, hdf''])
+        (by rw [m3]; exact himg'')
+    · rw [if_pos (by omega)]
+      refine ih (p + 1 + 1) S'' hc'' d3 ((g1.trans h1).trans hS1) (by rw [g2, h2]; exact hcst) g5
+        (by rw [g3, h3]; exact hlab) (by rw [g4, h4]; exact hptn) (by rw [g4, h4]; exact hlast) (by omega)
+        (fun i hi => by rw [show p + 1 + 1 + i = p + (i + 2) by omega]; exact he (i + 2) (by omega))
+        g6 ht'' (by omega) (by omega) ⟨a'', b'', ?_⟩ ⟨w'', by rw [z3, hz'']⟩ (by rw [df3, hdf''])
+        (by rw [m3]; exact himg'')
+      rw [r3, hd'', ← hR, ersi_th8, show 2 * m + 1 + 1 - 2 = 2 * m by omega]
+
+/-- `.Lnti`: the nontrivial pass over the `k` neighbours from `e[p]`; an odd `k` enters the
+    unrolled loop at its second half. -/
 theorem loop_row (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (m1 : Int)
     (hm1 : 1 ≤ m1 ∧ m1 ≤ 32000)
     (hr8 : r0.r8.toBitVec = E.lab) (hr9 : r0.r9.toBitVec = E.ptn) (hr10 : r0.r10.toBitVec = E.cst)
@@ -272,7 +502,7 @@ theorem loop_row (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → P
     (S2 : St) (hc2 : Nat)
     (cont : ∀ d : MachineData, (∃ a b c e : UInt64,
         d.regs = { r0 with rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc2) }) →
-      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 182 d Q) :
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 213 d Q) :
     ∀ k p (S : St) (hc : Nat) (d : MachineData), S.mv1 = m1 →
       (∀ j < E.P.n, 0 ≤ S.cst j ∧ S.cst j ≤ E.P.n) → (∀ i < E.P.vm1sz, I16 (S.vm1 i)) →
       (∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) → (∀ i < E.P.n, I32 (S.ptn i)) →
@@ -282,119 +512,49 @@ theorem loop_row (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → P
       (∃ a b : UInt64, d.regs = { r0 with
           rax := a, rdx := b, rsi := .ofBitVec (E.e + BitVec.ofNat 64 (4 * p)),
           rcx := .ofBitVec (BitVec.ofNat 64 k), rbp := .ofBitVec (BitVec.ofNat 64 hc) }) →
-      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 169 d Q := by
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 186 d Q := by
   have hn := h.n_lt
-  have hv1 := h.vm1_le
-  intro k
-  induction k with
-  | zero => intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hk _; omega
-  | succ k ih =>
-    intro p S hc d hS1 hcst hvm hlab hptn hlast hpk he hhc ht _ hk31 ⟨a, b, hd⟩ ⟨w7, hz⟩ hdf himg
-    subst hS1
-    obtain ⟨he0, he1⟩ := he 0 (by omega)
-    simp only [Nat.add_zero] at he0 he1
-    generalize hj : (E.P.e p).toNat = j
-    have hjn : j < E.P.n := by omega
-    have hej : E.P.e p = (j : Int) := by omega
-    obtain ⟨hc0, hc1⟩ := hcst j hjn
-    generalize hcd : (S.cst j).toNat = c
-    have hcn : c ≤ E.P.n := by omega
-    have hce : S.cst j = (c : Int) := by omega
-    have hle := h.load_e himg p (by omega)
-    rw [hej, cst_word _ (by omega) (by omega), Int.toNat_natCast] at hle
-    have hlc := h.load_cst himg j hjn
-    rw [hce, cst_word _ (by omega) (by omega), Int.toNat_natCast] at hlc
-    refine At.seq (blk_nti1 d (E.e + BitVec.ofNat 64 (4 * p)) E.cst j c E.P.n (by omega) (by omega) hn
-      (by rw [hd]) (by rw [hd]; exact hr10) (by rw [hd]; exact hr14) hle hlc) fun d1 r1 z1 m1' df1 => ?_
-    simp only [rowHits, hj, hce, Int.toNat_natCast] at ht
-    have ersi : 4#64 + (E.e + BitVec.ofNat 64 (4 * p)) = E.e + BitVec.ofNat 64 (4 * (p + 1)) := by
-      rw [show 4 * (p + 1) = 4 * p + 4 by omega, BitVec.ofNat_add]; bv_omega
-    have tail : ∀ (S' : St) (hc' : Nat) (d' : MachineData), rowHits E.P k (p + 1) (S', hc') = some (S2, hc2) →
-        S'.mv1 = S.mv1 → S'.cst = S.cst → S'.lab = S.lab → S'.ptn = S.ptn →
-        (∀ i < E.P.vm1sz, I16 (S'.vm1 i)) → hc' ≤ E.P.n →
-        (∃ a b : UInt64, d'.regs = { r0 with
-          rax := a, rdx := b, rsi := .ofBitVec (E.e + BitVec.ofNat 64 (4 * (p + 1))),
-          rcx := .ofBitVec (BitVec.ofNat 64 (k + 1)), rbp := .ofBitVec (BitVec.ofNat 64 hc') }) →
-        (∃ w : BitVec 512, d'.zmms = { z with zmm7 := w }) → d'.df = df → E.Img S' d'.dmem → At 179 d' Q := by
-      intro S' hc' d' ht' h1 h2 h3 h4 h5 h6 ⟨a', b', hd'⟩ ⟨w', hz'⟩ hdf' himg'
-      refine At.seq (blk_ntn d' (k + 1) (by omega) (by omega) (by rw [hd'])) fun d2 r2 z2 m2' df2 => ?_
-      by_cases hk : k = 0
-      · subst hk
-        rw [if_neg (by omega)]
-        simp only [rowHits, Option.some.injEq, Prod.mk.injEq] at ht'
-        obtain ⟨rfl, rfl⟩ := ht'
-        exact cont d2 ⟨a', b', _, _, by rw [r2, hd']⟩ ⟨w', by rw [z2, hz']⟩ (by rw [df2, hdf'])
-          (by rw [m2']; exact himg')
-      · rw [if_pos (by omega)]
-        refine ih (p + 1) S' hc' d2 h1 (by rw [h2]; exact hcst) h5 (by rw [h3]; exact hlab) (by rw [h4]; exact hptn)
-          (by rw [h4]; exact hlast) (by omega)
-          (fun i hi => by rw [show p + 1 + i = p + (i + 1) by omega]; exact he (i + 1) (by omega))
-          h6 ht' (by omega) (by omega) ⟨a', b', by rw [r2, hd', Nat.add_sub_cancel]⟩ ⟨w', by rw [z2, hz']⟩
-          (by rw [df2, hdf']) (by rw [m2']; exact himg')
-    by_cases hcn' : c = E.P.n
-    · rw [if_pos hcn']
-      rw [if_pos (by omega)] at ht
-      exact tail _ hc d1 ht rfl rfl rfl rfl hvm hhc ⟨_, _, by rw [r1, hd, ersi]⟩ ⟨w7, by rw [z1, hz]⟩
-        (by rw [df1, hdf]) (by rw [m1']; exact himg)
-    · rw [if_neg hcn']
-      rw [if_neg (by omega)] at ht
-      have hcn2 : c < E.P.n := by omega
-      have hl1 := h.load_vm1 himg c (by omega)
-      have hu : Mem.loadInt d1.dmem (E.vm1 + BitVec.ofNat 64 (2 * c)) 2 =
-          some ((BitVec.ofInt 16 (S.vm1 c)).toNat : Int) := by
-        rw [m1', toNat_ofInt16]; exact hl1
-      have hI := hvm c (by omega)
-      refine At.seq (blk_nti2 d1 E.vm1 c (BitVec.ofInt 32 S.mv1) (BitVec.ofInt 16 (S.vm1 c))
-        (by rw [r1, hd]; exact hrbx) (by rw [r1]) (by rw [r1, hd]; exact hrdi) hu) fun d2 r2 z2 m2' df2 => ?_
-      by_cases hv : S.vm1 c = S.mv1
-      · rw [if_pos (by rw [sw16_ofInt, hv])]
-        rw [if_neg (fun hh => hh hv)] at ht
-        have hw := h.load_hits himg j hjn
-        rw [← toNat_ofInt32] at hw
-        refine At.seq (blk_ntinc d2 E.hits j (BitVec.ofInt 32 (S.hits j)) (by rw [r2, r1])
-          (by rw [r2, r1, hd]; exact hr11) (by rw [m2', m1']; exact hw)) fun d3 r3 z3 m3 df3 => ?_
-        have himg3 := h.store_hits himg j hjn (i32 (S.hits j + 1))
-        rw [ofInt_i32_succ] at himg3
-        exact tail _ hc d3 ht rfl rfl rfl rfl hvm hhc ⟨_, _, by rw [r3, r2, r1, hd, ersi]⟩
-          ⟨w7, by rw [z3, z2, z1, hz]⟩ (by rw [df3, df2, df1, hdf]) (by rw [m3, m2', m1']; exact himg3)
-      · rw [if_neg (by rw [sw16_ofInt, ofInt16_inj _ _ hI ⟨by omega, by omega⟩]; exact hv)]
-        rw [if_pos hv] at ht
-        by_cases hhc' : hc < E.P.n
-        · rw [if_pos hhc'] at ht
-          have himg2 := h.store_vm1 himg c (by omega) S.mv1
-          rw [← sw16_ofInt] at himg2
-          have hlh := h.load_hcl himg2 hc hhc'
-          have himg3 := h.store_hcl himg2 hc hhc' (c : Int)
-          rw [BitVec.ofInt_natCast] at himg3
-          refine At.seq (blk_ntnew d2 E.vm1 E.hcl c hc (BitVec.ofInt 32 S.mv1) (by omega) (by omega)
-            (by rw [r2, r1, hd]; exact hrbx) (by rw [r2, r1]) (by rw [r2, r1, hd]; exact hrdi)
-            (by rw [r2, r1, hd]; exact hr12) (by rw [r2, r1, hd]) (by rw [m2', m1', hl1]; rfl)
-            (by rw [m2', m1', hlh]; rfl)) fun d3 r3 z3 m3 df3 => ?_
-          refine loop_zero h { S with vm1 := upd S.vm1 c S.mv1, hcl := upd S.hcl hc c } d3.regs d3.zmms d3.df Q
-            (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits)
-            (by rw [r3, r2, r1, hd]; exact hr8) (by rw [r3, r2, r1, hd]; exact hr9) (by rw [r3, r2, r1, hd]; exact hr11)
-            (by rw [r3, r2, r1, hd]; exact hr15) hlab hptn hlast ?_ (E.P.n - c) c S.hits d3 (by omega) hcn2 rfl
-            ⟨d3.regs.rcx, by rw [r3, r2, r1]⟩ rfl rfl (by rw [m3, m2', m1']; exact himg3)
-          rintro d4 ⟨a4, b4, hd4⟩ hz4 hdf4 himg4
-          refine At.seq (blk_ntzend d4 (BitVec.ofNat 64 (k + 1))
-            (by rw [hz4, z3]; show vx d2.regs.rcx.toBitVec = _; rw [r2, r1, hd])) fun d5 r5 z5 m5 df5 => ?_
-          have hw := h.load_hits himg4 j hjn
-          rw [← toNat_ofInt32] at hw
-          refine At.seq (blk_ntinc d5 E.hits j (BitVec.ofInt 32 (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits j))
-            (by rw [r5, hd4, r3, r2, r1]) (by rw [r5, hd4, r3, r2, r1, hd]; exact hr11) (by rw [m5]; exact hw))
-            fun d6 r6 z6 m6 df6 => ?_
-          have himg6 := h.store_hits himg4 j hjn (i32 (zeroCell E.P S.lab S.ptn (E.P.n - c) c S.hits j + 1))
-          rw [ofInt_i32_succ] at himg6
-          refine tail _ (hc + 1) d6 ht rfl rfl rfl rfl ?_ (by omega) ⟨_, _, by rw [r6, r5, hd4, r3, r2, r1, hd, ersi]⟩
-            ⟨_, by rw [z6, z5, hz4, z3, z2, z1, hz]⟩ (by rw [df6, df5, hdf4, df3, df2, df1, hdf])
-            (by rw [m6, m5]; exact himg6)
-          intro i hi
-          simp only [upd]
-          split
-          · constructor <;> omega
-          · exact hvm i hi
-        · rw [if_neg hhc'] at ht
-          exact absurd ht (by simp)
+  intro k p S hc d hS1 hcst hvm hlab hptn hlast hpk he hhc ht hk1 hk31 ⟨a, b, hd⟩ ⟨w7, hz⟩ hdf himg
+  refine At.seq (blk_ntpar d k (by rw [hd])) fun d1 r1 z1 m1' df1 => ?_
+  by_cases hpar : k % 2 = 0
+  · rw [if_pos hpar]
+    obtain ⟨m, rfl⟩ : ∃ m, k = 2 * m := ⟨k / 2, by omega⟩
+    exact loop_row2 h r0 z df Q m1 hm1 hr8 hr9 hr10 hr11 hr12 hr14 hr15 hrbx hrdi S2 hc2 cont m p S hc d1 hS1 hcst
+      hvm hlab hptn hlast hpk he hhc ht (by omega) hk31 ⟨a, b, by rw [r1, hd]⟩ ⟨w7, by rw [z1, hz]⟩
+      (by rw [df1, hdf]) (by rw [m1']; exact himg)
+  · rw [if_neg hpar]
+    generalize hR : E.e + BitVec.ofNat 64 (4 * p) = R at hd
+    refine At.seq (blk_ntodd d1 R k (by omega) (by rw [r1, hd]) (by rw [r1, hd])) fun d2 r2 z2 m2' df2 => ?_
+    obtain ⟨m, rfl⟩ : ∃ m, k = 2 * m + 1 := ⟨k / 2, by omega⟩
+    refine nt_step h 200 205 207 209 233 238 244 (R - 4#64) (R - 4#64 + 4#64)
+      (fun s j c hj hc hrsi hr10 hr14 he hcst =>
+        blk_nti1b s (R - 4#64) E.cst j c E.P.n hj hc hn hrsi hr10 hr14 he hcst)
+      (fun s c m1 u => blk_nti2b s E.vm1 c m1 u) (fun s j w => blk_ntinc1 s E.hits j w)
+      (fun s c hc m1 => blk_ntnew1 s E.vm1 E.hcl c hc m1) (fun s k y p l => blk_ntz1 s E.lab E.hits E.ptn k y p l)
+      (fun s X => blk_ntzend1 s X)
+      { r0 with rsi := .ofBitVec (R - 4#64), rcx := .ofBitVec (BitVec.ofNat 64 (2 * m + 1 + 1)) } z df Q m1
+      hm1 hr8 hr9 hr10 hr11 hr12 hr14 hr15 hrbx hrdi rfl S2 hc2 (2 * m) p S hc d2 hS1 hcst hvm hlab hptn hlast
+      (by omega) (by have := he 0 (by omega); simpa using this) hhc (by rw [BitVec.sub_add_cancel, hR]) ht
+      ⟨a, b, by rw [r2, r1, hd]⟩ ⟨w7, by rw [z2, z1, hz]⟩ (by rw [df2, df1, hdf]) (by rw [m2', m1']; exact himg) ?_
+    intro S' hc' d' ht' h1 h2 h3 h4 h5 h6 ⟨a', b', hd'⟩ hz' hdf' himg'
+    refine At.seq (blk_ntn d' (R - 4#64) (2 * m + 1 + 1) (by omega) (by omega) (by rw [hd']) (by rw [hd']))
+      fun d3 r3 z3 m3 df3 => ?_
+    obtain ⟨w', hz'⟩ := hz'
+    by_cases hm0 : m = 0
+    · subst hm0
+      rw [if_neg (by omega)]
+      simp only [rowHits, Option.some.injEq, Prod.mk.injEq] at ht'
+      obtain ⟨rfl, rfl⟩ := ht'
+      exact cont d3 ⟨a', b', _, _, by rw [r3, hd']⟩ ⟨w', by rw [z3, hz']⟩ (by rw [df3, hdf'])
+        (by rw [m3]; exact himg')
+    · rw [if_pos (by omega)]
+      refine loop_row2 h r0 z df Q m1 hm1 hr8 hr9 hr10 hr11 hr12 hr14 hr15 hrbx hrdi S2 hc2 cont m (p + 1) S' hc' d3
+        (h1.trans hS1) (by rw [h2]; exact hcst) h5 (by rw [h3]; exact hlab) (by rw [h4]; exact hptn)
+        (by rw [h4]; exact hlast) (by omega)
+        (fun i hi => by rw [show p + 1 + i = p + (i + 1) by omega]; exact he (i + 1) (by omega))
+        h6 ht' (by omega) (by omega) ⟨a', b', ?_⟩ ⟨w', by rw [z3, hz']⟩ (by rw [df3, hdf'])
+        (by rw [m3]; exact himg')
+      rw [r3, hd', ← hR, ersi_th4, show 2 * m + 1 + 1 - 2 = 2 * m by omega]
 
 
 /-- `.Lnto`: the nontrivial pass over the members of the splitter cell, from `i`. -/
@@ -408,7 +568,7 @@ theorem loop_cell (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → 
     (hz6 : z.zmm6 = vx E.A) (S2 : St) (hc2 : Nat)
     (cont : ∀ d : MachineData, (∃ a b c e r : UInt64,
         d.regs = { r0 with rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc2), r13 := r }) →
-      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 186 d Q) :
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S2 d.dmem → At 217 d Q) :
     ∀ f i (S : St) (hc : Nat) (d : MachineData), i + f = E.P.n → i < E.P.n → S.mv1 = m1 →
       (∀ j < E.P.n, 0 ≤ S.cst j ∧ S.cst j ≤ E.P.n) → (∀ i < E.P.vm1sz, I16 (S.vm1 i)) →
       (∀ i < E.P.n, 0 ≤ S.lab i ∧ S.lab i < E.P.n) → (∀ i < E.P.n, I32 (S.ptn i)) →
@@ -419,7 +579,7 @@ theorem loop_cell (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → 
       (∃ a b c e : UInt64, d.regs = { r0 with
           rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc),
           r13 := .ofBitVec (BitVec.ofNat 64 i) }) →
-      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 158 d Q := by
+      (∃ w : BitVec 512, d.zmms = { z with zmm7 := w }) → d.df = df → E.Img S d.dmem → At 175 d Q := by
   have hn := h.n_lt
   have hv1 := h.vm1_le
   have hel := h.elen_lt
@@ -461,7 +621,7 @@ theorem loop_cell (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → 
     have at182 : ∀ d' : MachineData, (∃ a b c e : UInt64, d'.regs = { r0 with
           rax := a, rdx := b, rsi := c, rcx := e, rbp := .ofBitVec (BitVec.ofNat 64 hc1),
           r13 := .ofBitVec (BitVec.ofNat 64 i) }) →
-        (∃ w : BitVec 512, d'.zmms = { z with zmm7 := w }) → d'.df = df → E.Img S1 d'.dmem → At 182 d' Q := by
+        (∃ w : BitVec 512, d'.zmms = { z with zmm7 := w }) → d'.df = df → E.Img S1 d'.dmem → At 213 d' Q := by
       rintro d' ⟨a', b', c', e', hd'⟩ ⟨w', hz'⟩ hdf' himg'
       obtain ⟨p0, p1⟩ := hptn i hi
       have hp := h.load_ptn himg' i hi
@@ -508,7 +668,7 @@ theorem loop_cell (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → 
 theorem part_hits_nt {s s2 : St} {hc : Nat} {d : MachineData} (hW : Wf E.P s) (hC : Cond E.P s)
     (ht : (pre E.P s).2.1 = false) (hS : Sel E (pre E.P s).1 false (pre E.P s).2.2 d)
     (hh : hitsOf E.P (pre E.P s).1 false (pre E.P s).2.2 = some (s2, hc))
-    (Q : MachineState → Prop) (cont : ∀ d', Srt E false s2 hc d' → At 202 d' Q) : At 94 d Q := by
+    (Q : MachineState → Prop) (cont : ∀ d', Srt E false s2 hc d' → At 246 d' Q) : At 95 d Q := by
   have hn := h.n_lt
   obtain ⟨hlab, hcst, -, -, hmv1, hvm1⟩ := pre_facts E.P s hW.rng hW.mv1
   have hptn := pre_ptn E.P s
