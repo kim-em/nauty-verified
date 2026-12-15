@@ -3,8 +3,10 @@ import NautyVerified.Proofs.Sparse.Marks
 /-!
 # `isautom_sg`, factored
 
-The Clight of nausparse.c's `isautom_sg`, in named pieces; `body_eq` pins it
-to `sparse.body.isautom_sg`.
+The Clight of nausparse.c's `isautom_sg`; `body_eq` pins it to `sparse.body.isautom_sg`.
+The named pieces `vde` to `row` are the Clight of the loop `isautom_sg` ran before it called
+`isautom_sg_core`; `Loops.lean` proves its two do-while loops, which `bestcell_sg` and others
+share in form.
 -/
 
 namespace NautyVerified.Proofs.Sparse.Isautom
@@ -124,16 +126,83 @@ abbrev row : statement :=
       (sk (.Sset id.t2 (.Ecast (tv id.digraph) tbool)))))
     (.Sifthenelse (tv id.t2) moved .Sskip)
 
+/-- `isautom_sg`: `preparemarks1(n)`, the stores into `nv_iasg_arg` (`SG_VDE`, `elen` with the
+`nv_sg_e0` fix, `p`, `mark`, `marksz`, `digraph`, `n`, `val`), `r = isautom_sg_core(&nv_iasg_arg)`,
+`vmark1_val = (short)nv_iasg_arg.val` and `return (boolean)r`. -/
 abbrev body : statement :=
-  .Ssequence vde
+  (.Ssequence
     (.Ssequence
-      (sk (.Scall none (.Evar sparse.id.«nausparse:preparemarks1» (tfun [tulong] .Tvoid)) [tv id.n]))
+      .Sskip
+      (.Scall none (.Evar sparse.id.«nausparse:preparemarks1» (tfun [tulong] .Tvoid)) [(.Etempvar sparse.id.«n» tint)]))
+    (.Ssequence
+      (.Sloop
+        (.Ssequence
+          (.Ssequence
+            .Sskip
+            (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«v» (tptr tulong)) (.Efield (.Ederef (.Ecast (.Etempvar sparse.id.«g» (tptr tulong)) (tptr (.Tstruct sparse.id.«_1406» noattr))) (.Tstruct sparse.id.«_1406» noattr)) sparse.id.«v» (tptr tulong))))
+          (.Ssequence
+            (.Ssequence
+              .Sskip
+              (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«d» (tptr tint)) (.Efield (.Ederef (.Ecast (.Etempvar sparse.id.«g» (tptr tulong)) (tptr (.Tstruct sparse.id.«_1406» noattr))) (.Tstruct sparse.id.«_1406» noattr)) sparse.id.«d» (tptr tint))))
+            (.Ssequence
+              .Sskip
+              (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«e» (tptr tint)) (.Efield (.Ederef (.Ecast (.Etempvar sparse.id.«g» (tptr tulong)) (tptr (.Tstruct sparse.id.«_1406» noattr))) (.Tstruct sparse.id.«_1406» noattr)) sparse.id.«e» (tptr tint))))))
+        (.Ssequence
+          .Sskip
+          .Sbreak))
       (.Ssequence
-        (.Ssequence (sk (.Sset id.i (ci 0 tint)))
-          (.Sloop
-            (.Ssequence (sk (.Sifthenelse (.Ebinop .Olt (tv id.i) (tv id.n) tint) .Sskip .Sbreak)) row)
-            (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))))
-        (sk (.Sreturn (some (ci 1 tint))))))
+        (.Ssequence
+          .Sskip
+          (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«elen» tulong) (.Efield (.Ederef (.Ecast (.Etempvar sparse.id.«g» (tptr tulong)) (tptr (.Tstruct sparse.id.«_1406» noattr))) (.Tstruct sparse.id.«_1406» noattr)) sparse.id.«nde» tulong)))
+        (.Ssequence
+          (.Ssequence
+            .Sskip
+            (.Sifthenelse (.Ebinop .Oeq (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«elen» tulong) (ci 0 tint) tint)
+              (.Ssequence
+                (.Ssequence
+                  .Sskip
+                  (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«e» (tptr tint)) (.Evar sparse.id.«nausparse:nv_sg_e0» (tarray tint 1))))
+                (.Ssequence
+                  .Sskip
+                  (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«elen» tulong) (ci 1 tint))))
+              .Sskip))
+          (.Ssequence
+            (.Ssequence
+              .Sskip
+              (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«p» (tptr tint)) (.Etempvar sparse.id.«p» (tptr tint))))
+            (.Ssequence
+              (.Ssequence
+                .Sskip
+                (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«mark» (tptr tshort)) (.Evar sparse.id.«nausparse:vmark1» (tptr tshort))))
+              (.Ssequence
+                (.Ssequence
+                  .Sskip
+                  (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«marksz» tulong) (.Evar sparse.id.«nausparse:vmark1_sz» tulong)))
+                (.Ssequence
+                  (.Ssequence
+                    .Sskip
+                    (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«digraph» tint) (.Etempvar sparse.id.«digraph» tint)))
+                  (.Ssequence
+                    (.Ssequence
+                      .Sskip
+                      (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«n» tint) (.Etempvar sparse.id.«n» tint)))
+                    (.Ssequence
+                      (.Ssequence
+                        .Sskip
+                        (.Sassign (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«val» tint) (.Evar sparse.id.«nausparse:vmark1_val» tshort)))
+                      (.Ssequence
+                        (.Ssequence
+                          (.Ssequence
+                            .Sskip
+                            (.Scall (some (idOf 703)) (.Evar sparse.id.«isautom_sg_core» (tfun [(tptr (.Tstruct sparse.id.«nv_iasg» noattr))] tlong)) [(.Eaddrof (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) (tptr (.Tstruct sparse.id.«nv_iasg» noattr)))]))
+                          (.Sset sparse.id.«r» (.Etempvar (idOf 703) tlong)))
+                        (.Ssequence
+                          (.Ssequence
+                            .Sskip
+                            (.Sassign (.Evar sparse.id.«nausparse:vmark1_val» tshort) (.Ecast (.Efield (.Evar sparse.id.«nausparse:nv_iasg_arg» (.Tstruct sparse.id.«nv_iasg» noattr)) sparse.id.«val» tint) tshort)))
+                          (.Ssequence
+                            .Sskip
+                            (.Sreturn (some (.Ecast (.Etempvar sparse.id.«r» tlong) tint))))))))))))))))
 
 kernel_rfl body_eq : sparse.body.isautom_sg = body
 
