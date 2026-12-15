@@ -1388,6 +1388,54 @@ The coordinator verified both. The bench agent checked the hashes of the source 
 
 **Host load.** The runner's 5-second sample found CPU 85 1% busy when it picked it, but recorded it as 28% busy just before the run and 3.5% after. The load average went from 139 to 110. Track 4's total was 3.00 s, against about 2.79 s when quiet. The static carried-over entrants reproduce frame 44 to within 0.001: G1 1.146×, s4 1.195× (1.196×), check29a 1.131× (1.132×). The two dynamically linked entrants are low: unr 0.994× against 1.020×, and blk 0.873× against 0.892×. Their cycle ratios are normal (unr 1.172×, blk 0.964×), so the drop is load on process startup, not a change in the code.
 
+### Frame 46 (both sides): track 2 check30 (dense) and track 3 sparse iteration 6
+
+**The dense run is near quiet; the sparse run is under load.** Dense ran at 14 rounds on a near-quiet host (load average 65 falling to 53). On sparse, the load average stayed at 122–136 through a 30-minute wait (target below 60), so under the fallback the run used 28 rounds (twice 14, for 7 entrants), and user-mode cycles were recorded for both sides. Compare entrants only within each run.
+
+**Entrants.** The provenance is in `entrants-frame46.json`. Dropped: check28 (dense), and sparse iteration 4 and check29a (sparse). Check29a (dense) and sparse iteration 5 stay as lighter curves.
+- **Track 2 check30 (dense):** `f912bc8daaa4b111c18321ad1dc2f6216a9f00ed05aa77f8cca2ceb2869fe43c`. `refine_core` zeroes memory with 16-byte `vmovdqu` blocks before the word loops, and the code is re-proved. It is static on the G1 runtime and needs LZCNT and AVX. It is commit fd5ead36 in opt-track2-c30. That build directory's `SHA256SUMS` lists this hash. The committed `experiments/hybrid/SHA256SUMS` at fd5ead36 still lists check29a's `34daf98b…`. The sidecar hashes are `asm.json` `d1453a6c…` and `dense.s` `8742c99c…`. Its log is opt-track2-c30 `.lake/t2-check30.log`:
+  - line 269209: `'NautyVerified.Hybrid.densenauty_track2' depends on axioms: [propext, Classical.choice, Quot.sound]`;
+  - line 343464: "trust check passed: 982301 constants";
+  - line 343486: EXIT 0.
+- **Track 3 sparse iteration 6:** `e9c5befa08f04c2209b322ecfea271a3ac35c985646bab06999f99d1b049b764`, the NT count slice `t3s_ntcount` via route M, re-proved (opt/track3 8716b492, the merge of t3/n6; ELF from opt-track3 `.lake/verified-opt/track3/frames/e9c5befa/sparse`). Its log is `~/track3-scratch/logs/check_trust_s6.log`:
+  - line 225649: `Track3.sparse_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 225667: "trust check passed: 69798 constants";
+  - line 225672: EXIT 0.
+
+The coordinator verified both. The bench agent checked the hashes of the source and the copy.
+
+**Dense run.** [runs/frame46-dense](runs/frame46-dense) has 7 entrants and 14 rounds, on CPU 13 (0.5% busy before the run, 0% after), with track 4 at 13.97 s. Every output matched the expected output. The cycles are from `ucount`, the minimum of 3 runs on CPU 71 at a load average of 123–148.
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 2 check30** | 4.51 s | **2.276×, 3.099×** | 2.470×, 3.205× |
+| track 3 iter 7 | 4.90 s | 2.193×, 2.847× | 2.382×, 2.945× |
+| track 2 check29a | 4.98 s | 2.123×, 2.805× | 2.284×, 2.895× |
+| track 1 (gcc runtime) G1, static | 5.24 s | 1.990×, 2.664× | 2.123×, 2.738× |
+| track 1 (gcc runtime) p2h, dynamic | 5.33 s | 1.846×, 2.618× | 2.109×, 2.747× |
+| track 1 (CompCert) blk | 7.65 s | 1.367×, 1.826× | 1.473×, 1.884× |
+| track 4 (proved) | 13.97 s | 1 | 1 |
+
+- **Check30:** 1.072× faster than check29a by geomean and 1.105× by total. By cycles it is 1.081× and 1.107×, close to the coordinator's counts of 1.083× and 1.111×. Track 2 now leads dense: 1.038× and 1.089× ahead of iteration 7, and 1.144× and 1.163× ahead of G1.
+
+**Dense attempts and lineup.** Two earlier 28-round attempts under load are kept. [runs/frame46-dense-first](runs/frame46-dense-first) ran on CPU 4 at a load average of 177 falling to 124, with track 4 at 14.43 s. It reproduces the quiet run to within 0.002 (check30 2.279×, iteration 7 2.195×, check29a 2.123×, G1 1.991×). [runs/frame46-dense-slow](runs/frame46-dense-slow) ran on CPU 188, with track 4 at 19.07 s and the static ratios about 2.5% high. It is an outlier and is not used. The carried-over static ratios are 0.01–0.02 below frame 43 (iteration 7 2.193× against 2.214×, check29a 2.123× against 2.139×, G1 1.990× against 2.003×). The quiet run and the first attempt agree on this, so it is a lineup effect (check28 replaced by check30), as in frame 37. Check30's lead over check29a is 1.072–1.081× by geomean and 1.104–1.106× by total across all three runs.
+
+**Sparse run.** [runs/frame46-sparse](runs/frame46-sparse) has 7 entrants and 28 rounds, on CPU 98 (0.5% busy before the run, 40% after), at a load average of 122–136, with track 4 at 3.29 s (about 2.79 s when quiet). The cycles are from `ucount`, the minimum of 3 runs on CPU 24 at a load average of 120–144.
+
+| Sparse entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 sparse iter 6** | 2.28 s | **1.251×, 1.439×** | 1.354×, 1.516× |
+| track 3 sparse iter 5 | 2.36 s | 1.231×, 1.393× | 1.324×, 1.459× |
+| track 2 check29 | 2.46 s | 1.167×, 1.337× | 1.235×, 1.407× |
+| track 1 (gcc runtime) G1, static | 2.53 s | 1.148×, 1.299× | 1.214×, 1.361× |
+| track 1 (gcc runtime) unr, dynamic | 2.62 s | 1.005×, 1.254× | 1.169×, 1.359× |
+| track 1 (CompCert) blk | 3.19 s | 0.882×, 1.031× | 0.963×, 1.077× |
+| track 4 (proved) | 3.29 s | 1 | 1 |
+
+- **Iteration 6:** 1.016× faster than iteration 5 by geomean and 1.033× by total. By cycles it is 1.023× and 1.039×. It leads sparse: 1.071× and 1.076× ahead of check29, and 1.089× and 1.108× ahead of G1.
+
+**Sparse load.** The static carried-over entrants reproduce frame 45 to within 0.002: G1 1.148× (1.146×), check29 1.167× (1.165×), and iteration 5 1.231× (1.229×). Their cycle ratios also match frame 45 to within 0.001.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
