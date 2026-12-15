@@ -1820,7 +1820,19 @@ t3_rsel:
 	subq	$8, %rbx		/* g + 8 wlo */
 	movq	$2, S_MODE(%rsp)
 	jmp	.Lnt_go
-.Lrs_loop:
+.Lrs_loop:				/* DM-M1: the first element sets bmin = bmax = its count */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %r10		/* bmin */
+	movq	%rax, %r11		/* bmax */
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lrs_done
+.Lrs_eq:				/* loop head: every count so far = bmin = bmax */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
 	movq	(%rbx,%rdx), %rax
@@ -1828,12 +1840,27 @@ t3_rsel:
 	popcntq	%rax, %rax
 	movl	%eax, (%r14,%r8,4)
 	cmpq	%rax, %r10
+	jne	.Lrs_mm1		/* a different count: min/max from here on */
+	incq	%r8
+	cmpq	%r9, %r8
+	jle	.Lrs_eq
+.Lrs_done:
+	jmp	.Ln_counted
+.Lrs_mm:				/* loop head: general bmin/bmax (cmov) */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+.Lrs_mm1:
+	cmpq	%rax, %r10
 	cmovg	%rax, %r10
 	cmpq	%rax, %r11
 	cmovl	%rax, %r11
 	incq	%r8
 	cmpq	%r9, %r8
-	jle	.Lrs_loop
+	jle	.Lrs_mm
 	jmp	.Ln_counted
 	.size t3_rsel, .-t3_rsel
 
