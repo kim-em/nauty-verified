@@ -1,7 +1,7 @@
 import Track4.Sp.Fn.T3NtCount4.Test
 
 /-!
-# `t3s_ntc4`: a hit at copy `c` (`hI c`: `HITS[j]++`), for every `c < 16`
+# `t3s_ntc4`: a hit at copy `c` (`hIx c`: `HITS[j]++`), for every `c < 16`
 
 `fj_step`: from `GJ q r c d j` to the next copy's label (`sI (c + 1)`, `GS q r c`).
 -/
@@ -27,7 +27,7 @@ theorem fj_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     Eventually (step1 ntcProg.toExecutable) (fun m =>
       m.pc = ntcProg.toExecutable.addrOf (sI (c + 1)) ∧
         GS t P st split V0 { V with w3 := upd V.w3 j (V.w3 j + 1) } q r c m.data)
-      ⟨s, ntcProg.toExecutable.addrOf (hI c)⟩ := by
+      ⟨s, ntcProg.toExecutable.addrOf (hIx c)⟩ := by
   have hC := hJ.nc
   have hm := hC.at_.mem
   have hrsp := hC.at_.mach.rsp
@@ -46,6 +46,7 @@ theorem fj_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     obtain ⟨hei, -⟩ := nbr_bounds (V0w := V0.w3) hv hJ.hq hJ.hr
     have := hsb.ndeLt; show P.G.offsets[st.lab[q]!]! + r < 2 ^ 40; omega
   obtain ⟨F3, h3⟩ := w3_load hm (show j < (P.b .work3Sz).toNat by omega)
+  refine ev_at (show hIx c = sI c + 7 by simp only [hIx, sI]; omega) ?_
   refine step_at (k := sI c + 7) (ntc_blkS c 7 hc (by omega)) ?_
   simp only [blkS, List.getElem_cons_zero, List.getElem_cons_succ]
   sym =>
@@ -86,7 +87,7 @@ theorem fj_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
   have hab1 : Track4.Absent sparseBit 512 dm1 := by
     rw [← hX]; exact hab.store h3 (Int.toBytes_length _ _) _
   clear hX
-  exact .done _ ⟨congrArg _ (by omega), ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1 hC.at_.fr
+  exact .done _ ⟨(by dsimp only [sI, hIx, tI, zI]; (try congr 1); (try omega)), ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm1 hab1 hC.at_.fr
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
     hJ.hq, hJ.hsq, hr, hpar, hJ.rdi, by rw [hJ.edge]; exact hJ.r8,
     by rw [hJ.edge]; exact hcr.inc hj, hJ.rdx, hJ.rbp⟩⟩

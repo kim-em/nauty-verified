@@ -4,13 +4,10 @@ import Track4.Sp.Fn.T3NtCount4.Test
 # `t3s_ntc4`: a fresh cell at copy `c` (`tI c` .. `jmp .Ln_h{c}`), for every `c < 16`
 
 `fm_step`: `MARK1(k)`, `HITCELL[r8++] = k` (`tI c` → `zI c`); `fl_step`: one clearing step at
-`zI c`, back to `zI c` or to `.Ln_h{c}` (`hI c`). Fetch by `ntc_blkT`.
+`zI c`, back to `zI c` or to `.Ln_h{c}` (`hIx c`). Fetch by `ntc_blkT`.
 -/
 
-/-- Step directive `i` of touch block `c` (`hc : c < 16` in scope). -/
-set_option hygiene false in
-macro "tT" i:num : tactic => `(tactic| (refine step_at (k := tI c + $i) (ntc_blkT c $i hc (by omega)) ?_;
-  simp only [blkT, List.getElem_cons_zero, List.getElem_cons_succ]))
+
 
 namespace Track4.Sp.Fn.T3NtCount4
 open Kraken (Layout WellFormedLayout)
@@ -133,7 +130,7 @@ theorem fm_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
   kstep 0
   tactic =>
   have c1 := (hcr.mark (show 0 ≤ V0.st1 by omega) hk).push k
-  refine .done _ ⟨congrArg _ (by omega), ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm2 hab2 hC.at_.fr
+  refine .done _ ⟨(by dsimp only [sI, hIx, tI, zI]; (try congr 1); (try omega)), ⟨NC.store hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hm2 hab2 hC.at_.fr
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
     hI.hq, hI.hsq, hI.hr, hI.par, hI.rdi, hfr, Nat.le_refl _, Nat.le_of_lt hfr.cell.2.1, ?_, hM.rcx, hM.rax,
     ?_, hI.rdx, hI.rbp⟩⟩
@@ -152,7 +149,7 @@ theorem fl_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     Eventually (step1 ntcProg.toExecutable) (fun m =>
       (m.pc = ntcProg.toExecutable.addrOf (zI c) ∧
         GL t P st split V0 { V with w3 := upd V.w3 st.lab[p]! 0 } q r c j k (p + 1) m.data) ∨
-      (m.pc = ntcProg.toExecutable.addrOf (hI c) ∧
+      (m.pc = ntcProg.toExecutable.addrOf (hIx c) ∧
         GJ t P st split V0 { V with w3 := upd V.w3 st.lab[p]! 0 } q r c
           (dF P st V0.w3 split q r k) j m.data))
       ⟨s, ntcProg.toExecutable.addrOf (zI c)⟩ := by
@@ -181,6 +178,7 @@ theorem fl_step (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0
     rw [ofInt_ofBytes_toBytes 32 4 rfl, hlp, BitVec.ofInt_natCast]
     exact Track4.signExtend_ofNat32' (by omega)
   obtain ⟨F3, h3⟩ := w3_load hm (show st.lab[p]! < (P.b .work3Sz).toNat by omega)
+  refine ev_at (show zI c = tI c + 5 by simp only [zI, tI]; omega) ?_
   tT 5
   sym =>
   kstep 0

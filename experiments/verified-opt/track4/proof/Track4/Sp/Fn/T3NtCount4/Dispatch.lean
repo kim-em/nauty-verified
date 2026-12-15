@@ -536,8 +536,39 @@ theorem ntc_dispatch (D : Nat) (s : MachineData)
   sym =>
   kstep 1
   tactic =>
-  trace_state
-  done
+  rename_i va vaf
+  have hva : va = BitVec.ofNat 32 (4 * (D % 16)) := by
+    rw [← and60, ← hax]
+    simp (config := { zetaDelta := true }) only [va, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  clear_value va; subst hva
+  have hm := Nat.mod_lt D (show 16 > 0 by omega)
+  rcases Nat.eq_zero_or_pos (D % 16) with h0 | hpos
+  · have hz : (BitVec.ofNat 32 (4 * (D % 16)) == BitVec.zero 32) = true := by rw [h0]; rfl
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hz, ↓reduceIte]
+    refine .done _ ⟨by rw [h0], by rw [h0]; simp, _, _, rfl⟩
+  · have hz : (BitVec.ofNat 32 (4 * (D % 16)) == BitVec.zero 32) = false := by
+      rw [beq_eq_false_iff_ne]; intro h
+      have := congrArg BitVec.toNat h
+      simp only [BitVec.toNat_ofNat] at this
+      rw [show BitVec.zero 32 = 0#32 from rfl, BitVec.toNat_ofNat] at this
+      omega
+    sym =>
+    kstep 1
+    tactic =>
+    simp only [hz, Bool.false_eq_true, ↓reduceIte]
+    refine eventually_trans _ _ _ _ (disp_tree (D % 16) hpos hm _ ?_) ?_
+    · apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+      omega
+    · rintro ⟨md, mpc⟩ ⟨hpc, hrdx, f, hmd⟩
+      simp only at hpc hrdx hmd ⊢
+      have e16 : (16 - D % 16) % 16 = 16 - D % 16 := Nat.mod_eq_of_lt (by omega)
+      rw [e16]
+      exact .done _ ⟨hpc, hrdx, _, f, by rw [hmd]⟩
 
 end
 end Track4.Sp.Fn.T3NtCount4

@@ -7,7 +7,7 @@ import Track4.Sp.Fn.T3NtCount4.Blk
 As `T3NtCount/State.lean` (whose `FH`, `FN`, `rdxA`, `rbpA` are reused), with the neighbour loop
 unrolled 16 times: at copy `c < 16` (`.Ln_s{c}`, `sI c`) the `r`-th neighbour of position `q` is
 read at `4 c + rdx`, `rdx = &e[v[lab q] + r] - 4 c`, and `deg - r + c` is a multiple of 16 (so
-copy `c < 15` is never the row's last neighbour). `GI q r c` (`sI c`), `GJ` (`hI c`), `GM`
+copy `c < 15` is never the row's last neighbour). `GI q r c` (`sI c`), `GJ` (`hIx c`), `GM`
 (`tI c`), `GL` (`zI c`), `GS q r c` (`sI (c + 1)`, neighbour `r` done at copy `c`).
 -/
 
@@ -34,7 +34,7 @@ structure GI (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
   rdx : s.regs.rdx.toBitVec = rdxA P st q r c
   rbp : s.regs.rbp.toBitVec = rbpA P st V0.w3 q
 
-/-- **`.Ln_h{c}`** (`hI c`): `HITS[j]++` next, `rax = j`; `d` the count state before it. -/
+/-- **`.Ln_h{c}`** (`hIx c`): `HITS[j]++` next, `rax = j`; `d` the count state before it. -/
 structure GJ (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V : BV) (q r c : Nat)
     (d : CS) (j : Nat) (s : MachineData) : Prop where
   nc : NC t P st V0 V s
@@ -95,6 +95,18 @@ structure GS (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
   crel : CR P V0 V (cE P st V0.w3 split q (r + 1))
   rdx : s.regs.rdx.toBitVec = rdxA P st q r c
   rbp : s.regs.rbp.toBitVec = rbpA P st V0.w3 q
+
+-- `nS i` / `tT i`: step directive `i` of test copy / touch block `c` (`hc : c < 16` in scope).
+set_option hygiene false in
+macro "nS" i:num : tactic => `(tactic| (refine step_at (k := sI c + $i) (ntc_blkS c $i hc (by omega)) ?_; simp only [blkS, List.getElem_cons_zero, List.getElem_cons_succ]))
+
+set_option hygiene false in
+macro "tT" i:num : tactic => `(tactic| (refine step_at (k := tI c + $i) (ntc_blkT c $i hc (by omega)) ?_; simp only [blkT, List.getElem_cons_zero, List.getElem_cons_succ]))
+
+/-- Move the start index of a run (`hIx c` is `sI c + 7` only up to `omega`, not by `whnf`). -/
+theorem ev_at [WellFormedLayout ntcProg] {post : MachineState → Prop} {s : MachineData} {k k' : Nat}
+    (e : k = k') (h : Eventually (step1 ntcProg.toExecutable) post ⟨s, ntcProg.toExecutable.addrOf k'⟩) :
+    Eventually (step1 ntcProg.toExecutable) post ⟨s, ntcProg.toExecutable.addrOf k⟩ := e ▸ h
 
 /-! ## Address arithmetic -/
 

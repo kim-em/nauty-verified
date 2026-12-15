@@ -1,17 +1,14 @@
 import Track4.Sp.Fn.T3NtCount4.State
 
 /-!
-# `t3s_ntc4`: one neighbour's test at copy `c` (`sI c` .. `hI c`), for every `c < 16`
+# `t3s_ntc4`: one neighbour's test at copy `c` (`sI c` .. `hIx c`), for every `c < 16`
 
 `fi_a`: from `GI q r c`, `j = e[v[lab q] + r]`, `k = CELLSTART[j]`: the sentinel goes on to
-the next copy's label (`sI (c + 1)`, `GS q r c`), a marked cell to `.Ln_h{c}` (`hI c`, `GJ`), a
+the next copy's label (`sI (c + 1)`, `GS q r c`), a marked cell to `.Ln_h{c}` (`hIx c`, `GJ`), a
 fresh cell to `.Ln_t{c}` (`tI c`, `GM`). Proved once for all `c` (fetch by `ntc_blkS`).
 -/
 
-/-- Step directive `i` of test copy `c` (`hc : c < 16` in scope). -/
-set_option hygiene false in
-macro "nS" i:num : tactic => `(tactic| (refine step_at (k := sI c + $i) (ntc_blkS c $i hc (by omega)) ?_;
-  simp only [blkS, List.getElem_cons_zero, List.getElem_cons_succ]))
+
 
 namespace Track4.Sp.Fn.T3NtCount4
 open Kraken (Layout WellFormedLayout)
@@ -34,7 +31,7 @@ theorem fi_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
     Eventually (step1 ntcProg.toExecutable) (fun m =>
       (m.pc = ntcProg.toExecutable.addrOf (sI (c + 1)) ∧
         GS t P st split V0 V q r c m.data) ∨
-      (m.pc = ntcProg.toExecutable.addrOf (hI c) ∧
+      (m.pc = ntcProg.toExecutable.addrOf (hIx c) ∧
         ∃ j, GJ t P st split V0 V q r c (cE P st V0.w3 split q r) j m.data) ∨
       (m.pc = ntcProg.toExecutable.addrOf (tI c) ∧
         ∃ j k, GM t P st split V0 V q r c j k m.data))
@@ -82,6 +79,7 @@ theorem fi_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
     refine at_eq hel ?_
     kaddr; simp only [cellAddr, Track4.Unroll.disp_ofNat]
     rw [hrdx]
+    bv_omega
   case h_len => exact Int.toBytes_length _ _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, ej]
@@ -178,7 +176,7 @@ theorem fi_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
           cE P st V0.w3 split q (r + 1) from rfl, hce] at this
         rw [Array.getElem!_set!_self _ _ _ (by rw [hcr.hsz]; exact hj)] at this
         exact this
-      refine .done _ (Or.inr (Or.inl ⟨congrArg _ (by omega), j, ⟨NC.congr hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
+      refine .done _ (Or.inr (Or.inl ⟨(by dsimp only [sI, hIx, tI, zI]; (try congr 1); (try omega)), j, ⟨NC.congr hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
         hq, hI.hsq, hI.hr, hI.par, hI.rdi, hI.r8, hI.crel, hj, hce, hsm', rfl, hI.rdx, hI.rbp⟩⟩))
     · simp only [hcnd, decide_eq_false hmk1, Bool.not_false, ↓reduceIte]
       clear hcnd hsf
@@ -189,13 +187,13 @@ theorem fi_a (t : MachineData) (P : RP) (st : RefineSt P.n) (split : Nat) (V0 V 
         show (countEdge _ _ ((Graph.ofGraph P.G).neighbor (P.G.offsets[st.lab[q]!]! + r))).2.2 = _
         rw [hjj, countEdge_fresh _ _ (by rw [hkk']; omega) (by rw [hkk']; exact hfr), hkk']
       have htl := touched_le' hci.1
-      have hc := hv.index.vertex_cell hv.size hv.closed hv.lab hj (by rw [hkk]; omega)
-      dsimp only at hc
-      rw [hkk] at hc
+      have hcl := hv.index.vertex_cell hv.size hv.closed hv.lab hj (by rw [hkk]; omega)
+      dsimp only at hcl
+      rw [hkk] at hcl
       rw [ntc_lblT c hc]
       refine .done _ (Or.inr (Or.inr ⟨rfl, j, k, ⟨⟨NC.congr hC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl,
         hq, hI.hsq, hI.hr, hI.par, hI.rdi, hI.r8, hI.crel, hI.rdx, hI.rbp⟩,
-        ⟨hj, hjj.symm, hkl, hkk', hc, hfr, ?_, hsm⟩, rfl, rfl⟩⟩))
+        ⟨hj, hjj.symm, hkl, hkk', hcl, hfr, ?_, hsm⟩, rfl, rfl⟩⟩))
       have : (cE P st V0.w3 split q (r + 1)).2.2.size ≤ P.n := htl
       rw [hce, Array.size_push] at this; exact this
 

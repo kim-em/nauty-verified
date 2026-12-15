@@ -27,7 +27,7 @@ theorem cl_loop (hF : Fixed t P) (hv : st.Valid P.level) (q r c : Nat) (hc : c <
     ∀ (d p : Nat) (V : BV) (s : MachineData), (sX P st V0.w3).cellend[k]! - p = d →
       GL t P st split V0 V q r c j k p s →
       Eventually (step1 ntcProg.toExecutable) (fun m =>
-        m.pc = ntcProg.toExecutable.addrOf (hI c) ∧
+        m.pc = ntcProg.toExecutable.addrOf (hIx c) ∧
           ∃ V', GJ t P st split V0 V' q r c (dF P st V0.w3 split q r k) j m.data)
         ⟨s, ntcProg.toExecutable.addrOf (zI c)⟩ := by
   intro d
@@ -59,7 +59,7 @@ theorem nb_one (hF : Fixed t P) (hv : st.Valid P.level) (q r c : Nat) (hc : c < 
       GJ t P st split V0 V q r c d j md →
       Eventually (step1 ntcProg.toExecutable) (fun m =>
         m.pc = ntcProg.toExecutable.addrOf (sI (c + 1)) ∧ ∃ V', GS t P st split V0 V' q r c m.data)
-        ⟨md, ntcProg.toExecutable.addrOf (hI c)⟩ := fun V md j d hJ =>
+        ⟨md, ntcProg.toExecutable.addrOf (hIx c)⟩ := fun V md j d hJ =>
     ev_post (fj_step t P st split V0 V q r c hc d j md hF hv hJ) fun m ⟨h1, h2⟩ => ⟨h1, _, h2⟩
   refine ev_bind (fi_a t P st split V0 V q r c hc s hF hv hI hci') ?_
   rintro ⟨md, mpc⟩ (⟨hpc, hK⟩ | ⟨hpc, j, hJ⟩ | ⟨hpc, j, k, hM⟩) <;> simp only at hpc <;> subst hpc

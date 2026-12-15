@@ -28,7 +28,7 @@ abbrev tL (c : Nat) : String := tLs.getD c ""
 abbrev zL (c : Nat) : String := zLs.getD c ""
 
 abbrev sI (c : Nat) : Nat := 90 + 9 * c
-abbrev hI (c : Nat) : Nat := 97 + 9 * c
+abbrev hIx (c : Nat) : Nat := 97 + 9 * c
 abbrev tI (c : Nat) : Nat := 243 + 12 * c
 abbrev zI (c : Nat) : Nat := 248 + 12 * c
 
@@ -79,7 +79,7 @@ theorem ntc_lblS_all : ∀ c : Fin 17, ntcProg.findIdx? (·.isLabel (sL c)) = so
   decide +kernel
 
 set_option profiler true in
-theorem ntc_lblH_all : ∀ c : Fin 16, ntcProg.findIdx? (·.isLabel (hL c)) = some (hI c) := by
+theorem ntc_lblH_all : ∀ c : Fin 16, ntcProg.findIdx? (·.isLabel (hL c)) = some (hIx c) := by
   decide +kernel
 
 set_option profiler true in
@@ -105,7 +105,7 @@ theorem ntc_lblS (c : Nat) (hc : c ≤ 16) :
     @Kraken.Labels.label! ntcProg.toExecutable.labels (sL c) = ntcProg.toExecutable.addrOf (sI c) :=
   Track4.Unroll.label_tbl (lbl := sL) ntc_lblS_all c (by omega)
 theorem ntc_lblH (c : Nat) (hc : c < 16) :
-    @Kraken.Labels.label! ntcProg.toExecutable.labels (hL c) = ntcProg.toExecutable.addrOf (hI c) :=
+    @Kraken.Labels.label! ntcProg.toExecutable.labels (hL c) = ntcProg.toExecutable.addrOf (hIx c) :=
   Track4.Unroll.label_tbl (lbl := hL) ntc_lblH_all c hc
 theorem ntc_lblT (c : Nat) (hc : c < 16) :
     @Kraken.Labels.label! ntcProg.toExecutable.labels (tL c) = ntcProg.toExecutable.addrOf (tI c) :=
