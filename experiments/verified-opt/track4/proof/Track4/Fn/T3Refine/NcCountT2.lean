@@ -100,7 +100,7 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
       rfl, rfl⟩
     simp [nc_ofInt8, setF, ha.fix.bucket]
 
-abbrev kNPst : Nat := 352       -- pair mode: `movl %eax, (%r14,%r8,4)` (after the count)
+abbrev kNPst : Nat := 345       -- pair mode: `movl %eax, (%r14,%r8,4)` (after the count)
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 100000 in
@@ -203,7 +203,7 @@ theorem t7_pcount (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → In
 theorem t7_toInt_ofInt64 {y : Int} (h1 : -2^63 ≤ y) (h2 : y < 2^63) : (BitVec.ofInt 64 y).toInt = y := by
   rw [BitVec.toInt_ofInt, Int.bmod_def]; split <;> omega
 
-abbrev kNWst : Nat := 374       -- window mode: `movl %eax, (%r14,%r8,4)` (after `.Ln_word`)
+abbrev kNWst : Nat := 400       -- window mode: `movl %eax, (%r14,%r8,4)` (after `.Ln_word`)
 
 /-- What the count loops keep (not `rax`, `rcx`, `rdx`, `rsi`, `r8`, `r10`, `r11`, flags, memory). -/
 def NcKeepC (d d' : MachineData) : Prop :=

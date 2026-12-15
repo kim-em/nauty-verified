@@ -61,14 +61,14 @@ theorem ntw_mash (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 s
     (d : MachineData) (h : NtWI t P s fr split1 split2 d)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 wlo) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 hi) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 284 ∧
+      (fun st => st.pc = tA 285 ∧
         NtWI t P { s with longcode := mash s.longcode (split2 - split1 + 1) }
           (setF fr .lc (mash s.longcode (split2 - split1 + 1) : Nat)) split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 wlo ∧
         st.data.regs.r9.toBitVec = BitVec.ofNat 64 (hi - wlo) ∧
         st.data.regs.r10.toBitVec = BitVec.ofNat 64 (s.lab split1).toNat ∧
         st.data.regs.r11.toBitVec = BitVec.ofNat 64 (s.lab split2).toNat)
-      ⟨d, tA 273⟩ := by
+      ⟨d, tA 274⟩ := by
   obtain ⟨F1, hF1⟩ := lab_load h.ha.mem (i := split1) (by omega)
   obtain ⟨F2, hF2⟩ := lab_load h.ha.mem (i := split2) (by omega)
   sym =>
@@ -155,9 +155,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_go (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (sp : Spl) (d : MachineData)
     (h : NtWB t P s fr d) (hm : ModeRegs P sp fr d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ NtWB t P s fr st.data ∧ ModeRegs P sp fr st.data ∧
+      (fun st => st.pc = tA 319 ∧ NtWB t P s fr st.data ∧ ModeRegs P sp fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 314⟩ := by
+      ⟨d, tA 316⟩ := by
   sym =>
   kstep 2
   tactic =>
@@ -172,10 +172,10 @@ theorem ntw_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (h : NtWB t P s fr d) (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 wlo)
     (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 wn) (hdi : d.regs.rdi.toBitVec = P.pS) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ NtWB t P s (setF fr .mode 0) st.data ∧
+      (fun st => st.pc = tA 319 ∧ NtWB t P s (setF fr .mode 0) st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ (setF fr .mode 0) st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 306⟩ := by
+      ⟨d, tA 307⟩ := by
   have hfm := fr_load h.ha.mem .mode
   sym =>
   kstep 1
@@ -203,20 +203,32 @@ theorem ntw_window (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
   rw [ofInt_ofBytes_toBytes 64 8 rfl, show setF fr .mode 0 .g = fr .g from rfl, h.ha.fix.g,
     BitVec.ofInt_toInt]
+  have hst := fr_load hm .stride
   sym =>
   kstep 4
   tactic =>
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hst ?_
+    tsimp; exact slot_eq h.ha.rsp .stride rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+  rw [ofInt_ofBytes_toBytes 64 8 rfl, show setF fr .mode 0 .stride = fr .stride from rfl,
+    h.ha.fix.stride, BitVec.ofInt_natCast]
   refine ntw_go t P s _ ⟨wlo, wn, pr, v1, v2⟩ _
     ⟨⟨h.ha.rsp, h.ha.df, h.ha.rom, hm, h.ha.fix.set .mode rfl 0⟩,
       ⟨h.loc.lc, h.loc.hint, h.loc.maxpos⟩, h.r12, h.r14⟩ ?_
   simp only [ModeRegs, hpr, Bool.false_eq_true, ↓reduceIte]
-  refine ⟨by simp [setF], ?_, ?_, ?_⟩
+  refine ⟨by simp [setF], ?_, ?_, ?_, ?_⟩
   · tsimp
     rw [hr8, hr9, nw_win_addr _ _ _ (by omega)]
   · tsimp
     rw [hr8, hr9, hdi, nw_win_addr _ _ _ (by omega)]
   · tsimp
     rw [hr9]
+  · tsimp
 
 set_option maxHeartbeats 1000000 in
 /-- Index 285: `rbp = 0` if `v2 = v1`. -/
@@ -230,10 +242,10 @@ theorem ntw_pair_c (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ NtWB t P s fr st.data ∧
+      (fun st => st.pc = tA 319 ∧ NtWB t P s fr st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 302⟩ := by
+      ⟨d, tA 303⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -281,10 +293,10 @@ theorem ntw_pair_b (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ NtWB t P s fr st.data ∧
+      (fun st => st.pc = tA 319 ∧ NtWB t P s fr st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ fr st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 295⟩ := by
+      ⟨d, tA 296⟩ := by
   have hg := fr_load h.ha.mem .g
   sym =>
   kstep 2
@@ -343,10 +355,10 @@ theorem ntw_pair (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ NtWB t P s (setF fr .mode 1) st.data ∧
+      (fun st => st.pc = tA 319 ∧ NtWB t P s (setF fr .mode 1) st.data ∧
         ModeRegs P ⟨wlo, wn, pr, v1, v2⟩ (setF fr .mode 1) st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 287⟩ := by
+      ⟨d, tA 288⟩ := by
   have hfm := fr_load h.ha.mem .mode
   sym =>
   kstep 1
@@ -427,10 +439,10 @@ theorem ntw_mode (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 s
     (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 v1)
     (hr11 : d.regs.r11.toBitVec = BitVec.ofNat 64 v2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 317 ∧ ∃ fr', NtWB t P s fr' st.data ∧
+      (fun st => st.pc = tA 319 ∧ ∃ fr', NtWB t P s fr' st.data ∧
         ModeRegs P ⟨wlo, wn, decide (split2 = split1 + 1), v1, v2⟩ fr' st.data ∧
         st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64)
-      ⟨d, tA 284⟩ := by
+      ⟨d, tA 285⟩ := by
   have hB : NtWB t P s fr d := ⟨h.ha, h.loc, h.mapT.r12, h.mapT.r14⟩
   sym =>
   kstep 2

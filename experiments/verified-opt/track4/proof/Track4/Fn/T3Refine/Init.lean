@@ -54,7 +54,7 @@ theorem ini_scan_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (s.ptn j ≤ P.level ∧ st.pc = tA kInitCell ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA 47 ∧
+      (P.level < s.ptn j ∧ st.pc = tA 53 ∧
         st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, tA kInitScan⟩ := by
@@ -103,10 +103,10 @@ theorem ini_bot_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : 
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (s.ptn j ≤ P.level ∧ st.pc = tA kInitCell ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA 47 ∧
+      (P.level < s.ptn j ∧ st.pc = tA 53 ∧
         st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
-      ⟨d, tA 47⟩ := by
+      ⟨d, tA 53⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
   obtain ⟨F, hF⟩ := ptn_load ha.mem hj
@@ -151,7 +151,7 @@ theorem ini_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP :
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kInitCell ∧
         st.data.regs = { d.regs with rcx := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
-      ⟨d, tA 47⟩ := by
+      ⟨d, tA 53⟩ := by
   intro k
   induction k with
   | zero => intro j d hk hj; omega
@@ -165,7 +165,7 @@ theorem ini_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP :
       rw [hr, cellEnd, if_neg (by omega)]
       have e : d.regs.rcx = ⟨BitVec.ofNat 64 j⟩ := by rw [← hcx]
       rw [← e]
-    · obtain rfl : pc1 = tA 47 := hpc
+    · obtain rfl : pc1 = tA 53 := hpc
       simp only at hr hme hro hdf
       have hj1 : j + 1 < P.n := by
         rcases Nat.lt_or_ge (j + 1) P.n with h | h
@@ -200,7 +200,7 @@ theorem ini_scan (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : Fx 
       rw [hr, cellEnd, if_neg (by omega)]
       have e : d.regs.rcx = ⟨BitVec.ofNat 64 j⟩ := by rw [← hcx]
       rw [← e]
-    · obtain rfl : pc1 = tA 47 := hpc
+    · obtain rfl : pc1 = tA 53 := hpc
       simp only at hr hme hro hdf
       have hj1 : j + 1 < P.n := by
         rcases Nat.lt_or_ge (j + 1) P.n with h | h
