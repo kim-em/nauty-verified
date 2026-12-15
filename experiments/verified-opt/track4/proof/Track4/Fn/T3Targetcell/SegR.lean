@@ -224,7 +224,7 @@ theorem rowD (hT : TcROk) (t : MachineData) (P : TP) (s s' : St) (fr : SF → In
 /-- **R** (`SegRD`), from the new segments `hT`. -/
 theorem segRD_of (hT : TcROk) : SegRD := by
   intro t P s s' fr d k v2 nnt hF ha hN hR hI hk hr
-  induction k generalizing v2 s d with
+  induction k generalizing v2 s s' d with
   | zero =>
     have hs : s' = s := by simp only [rows] at hr; exact (Option.some.inj hr).symm
     subst hs
@@ -240,7 +240,7 @@ theorem segRD_of (hT : TcROk) : SegRD := by
       simp only at hpc
       subst hpc
       obtain ⟨w', hw'⟩ := rows_ws P.par nnt k (v2 + 1) sN s' hr' w
-      refine eventually_weaken _ _ _ _ ?_ (ih { sN with ws := w } q (v2 + 1) hA hR'
+      refine eventually_weaken _ _ _ _ ?_ (ih { sN with ws := w } { s' with ws := w' } q (v2 + 1) hA hR'
         ⟨hI'.nnt1, hI'.nnt2, hI'.v21, hI'.v2n, hI'.wpS, hI'.wpC, hI'.bk⟩ (by omega) hw')
       rintro q' ⟨h1, ⟨w'', h2⟩, h3, h4⟩
       exact ⟨h1, ⟨w'', h2⟩, ⟨h3.nnt1, h3.nnt2, h3.v21, h3.v2n, h3.wpS, h3.wpC, h3.bk⟩, h4⟩
