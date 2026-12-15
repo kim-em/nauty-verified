@@ -1886,7 +1886,6 @@ t3s_distvals:
 	pushq	%r12
 	pushq	%r13
 	pushq	%r14
-	subq	$8, %rsp		/* DV2: (%rsp) is a dummy store target */
 	movq	%rdx, %rbx		/* dist */
 	movl	%ecx, %ebp		/* n */
 	movq	8(%rdi), %r13		/* v */
@@ -1932,24 +1931,41 @@ t3s_distvals:
 	leaq	(%r12,%rax,4), %rax	/* &e[vi] */
 	cmpq	%rax, %r8
 	je	.Ldv_o
+	movl	%edi, %edx
+	subl	%r10d, %edx
+	cmpl	$8, %edx		/* DV3: backlog tail - head small -> branchy step */
+	jl	.Ldv_j
 .Ldv_i:
 	movslq	(%rax), %rcx		/* k */
 	addq	$4, %rax
-	leaq	(%rbx,%rcx,4), %rdx	/* &dist[k] */
+	movl	(%rbx,%rcx,4), %edx
 	movl	%ecx, (%r9,%rdi,4)	/* QUEUE[tail] = k */
 	xorl	%esi, %esi
-	cmpl	%ebp, (%rdx)
+	cmpl	%ebp, %edx
+	cmove	%r11d, %edx
 	sete	%sil
-	cmovne	%rsp, %rdx		/* DV2: not new -> dummy slot */
-	movl	%r11d, (%rdx)		/* dist[k] = dist[i] + 1 (or the dummy) */
+	movl	%edx, (%rbx,%rcx,4)	/* dist[k] */
 	addq	%rsi, %rdi		/* tail += found */
 	cmpl	%ebp, %edi
 	jge	.Ldv_ret
 	cmpq	%rax, %r8
 	jne	.Ldv_i
 	jmp	.Ldv_o
+.Ldv_j:
+	movslq	(%rax), %rcx		/* k */
+	addq	$4, %rax
+	cmpl	%ebp, (%rbx,%rcx,4)
+	jne	.Ldv_jn
+	movl	%r11d, (%rbx,%rcx,4)	/* dist[k] = dist[i] + 1 */
+	movl	%ecx, (%r9,%rdi,4)	/* QUEUE[tail++] = k */
+	addq	$1, %rdi
+	cmpl	%ebp, %edi
+	jge	.Ldv_ret
+.Ldv_jn:
+	cmpq	%rax, %r8
+	jne	.Ldv_j
+	jmp	.Ldv_o
 .Ldv_ret:
-	addq	$8, %rsp
 	popq	%r14
 	popq	%r13
 	popq	%r12
