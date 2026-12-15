@@ -1,6 +1,7 @@
 import Track4.Fn.T3Targetcell.TcRSegs
 import Track4.Fn.T3Targetcell.TcRW1
 import Track4.Fn.T3Targetcell.TcRHead
+import Track4.Fn.T3Targetcell.TcRP1
 
 /-!
 # `TSegW1w`: `t3_tcR`'s one-word window row (`.Ltr_W1w`)
@@ -138,6 +139,11 @@ theorem lea1 (j : Nat) :
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
   omega
+
+/-- W1w's `d` for row `r` (as a natural): the word `W` meets `gp[lo]` and its complement. -/
+def kbWd (P : TP) (W : BitVec 64) (r lo : Nat) : Nat :=
+  if W &&& P.gw (P.M * r + lo) ≠ 0#64 ∧ W &&& ~~~P.gw (P.M * r + lo) ≠ 0#64 then 1 else 0
+
 
 section
 variable [WellFormedLayout t3tcRProg]
@@ -303,6 +309,349 @@ theorem w3_loop (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hfx : Fx 
       subst hw
       rw [← ea] at hM
       exact .done _ ⟨hpc, hA, hM⟩
+
+set_option maxHeartbeats 1000000 in
+theorem w1w_head (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (st v2 e lo : Nat) (ha : At t P s fr d) (hm : MapW1 P st v2 e lo lo d) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA rW3 ∧ At t P s fr q.data ∧ MapW3w P v2 st lo 0#64 q.data)
+      ⟨d, rA rW1w⟩ := by
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i x _
+  have hx : x = 0#32 := by simp (config := {zetaDelta := true}) only [x, BitVec.xor_self]
+  clear_value x; subst hx
+  exact .done _ ⟨rfl, ha.kbCongr rfl rfl rfl rfl,
+    ⟨by simp only [Track4.Fn.ofNat_toNat_bv, Nat.shiftRight_zero, hm.c.rax], rfl, hm.rdi, hm.c.r11,
+      hm.c.r12, hm.c.r13, hm.c.rdx, hm.c.rbx, hm.c.r15⟩⟩
+
+/-- `.Ltr_W4` (W1w's rows): `rcx` v1, `rdx` c2, `rsi` g + 8 wlo, `r10` ws, `r13` ws - 1, `r11` wpc,
+`rbp` m, `rbx` v2, `r15` bucket. -/
+structure MapW4w (P : TP) (nnt lo v2 v1 : Nat) (c2 : Int) (W : BitVec 64) (d : MachineData) : Prop where
+  rcx : d.regs.rcx.toBitVec = BitVec.ofNat 64 v1
+  rdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 c2
+  rsi : d.regs.rsi.toBitVec = P.g + BitVec.ofNat 64 (8 * lo)
+  r10 : d.regs.r10.toBitVec = W
+  r13 : d.regs.r13.toBitVec = W - 1#64
+  r11 : d.regs.r11.toBitVec = P.pW + BitVec.ofNat 64 (4 * nnt)
+  rbp : d.regs.rbp.toBitVec = BitVec.ofNat 64 P.M
+  rbx : d.regs.rbx.toBitVec = BitVec.ofNat 64 v2
+  r15 : d.regs.r15.toBitVec = P.pB
+
+set_option maxHeartbeats 1000000 in
+theorem w1w_tail (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (hF : Fx P) (nnt v2 j lo : Nat) (W : BitVec 64) (ha : At t P s fr d) (hN : FrNnt P fr nnt)
+    (hm : MapW3w P v2 j lo W d) (hlo : lo < P.M) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA rW4 ∧ At t P s fr q.data ∧ MapW4w P nnt lo v2 0 0 W q.data)
+      ⟨d, rA 143⟩ := by
+  have hMl := hF.Mlt
+  have hg := fr_load ha.mem SF.g
+  have hw := fr_load ha.mem SF.wpc
+  have hmm := fr_load ha.mem SF.m
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg ?_
+    tsimp
+    exact slot_eq0 ha.rsp
+  case h_len => exact Int.toBytes_length _ _
+  kstep 2
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hw ?_
+    tsimp; exact slot_eq ha.rsp .wpc rfl
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hmm ?_
+    tsimp; exact slot_eq ha.rsp .m rfl
+  case h_len => exact Int.toBytes_length _ _
+  kstep 1
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, hN.wpc,
+    ha.fix.m, ha.fix.g, BitVec.ofInt_toInt, BitVec.ofInt_natCast, Track4.Fn.ofNat_toNat_u64,
+    Track4.Fn.ofNat_toNat_bv, Track4.Fn.ofInt_disp_zero, BitVec.add_zero, BitVec.setWidth_eq,
+    hm.rdi, hm.r10, rb_lea8 _ (show lo < 2^40 by omega), address_size]
+  rename_i x _
+  have hx : x = 0#32 := by simp (config := {zetaDelta := true}) only [x, BitVec.xor_self]
+  clear_value x; subst hx
+  refine .done _ ⟨rfl, ha.kbCongr rfl rfl rfl rfl,
+    ⟨rfl, hm.rdx, rfl, hm.r10, ?_, rfl, rfl, hm.rbx, hm.r15⟩⟩
+  have e : ∀ y : BitVec 64, y + BitVec.ofInt 64 0 + BitVec.ofInt 64 (-1) = y - 1#64 := by
+    intro y; bv_omega
+  exact e _
+
+set_option maxHeartbeats 1000000 in
+theorem kbw4_body1 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt lo v2 v1 : Nat) (c2 : Int) (W : BitVec 64)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapW4w P nnt lo v2 v1 c2 W d) (hlo : lo < P.M)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => q.pc = rA 157 ∧ At t P s fr q.data ∧ MapW4w P nnt lo v2 v1 c2 W q.data ∧
+        q.data.regs.rax.toBitVec = 0#64 - BitVec.ofNat 64 (kbWd P W (s.workperm (nnt + v1)).toNat lo))
+      ⟨d, rA rW4⟩ := by
+  have hnl := hF.nlt
+  have hnI : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
+  have hw2 : s.workperm (nnt + v1) < 2147483648 := by omega
+  obtain ⟨F, h1⟩ := wp_load ha.mem (i := nnt + v1) (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r11, hm.rcx]; exact (rb_addrS _ _ v1 (by omega)).symm
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All,
+    rb_sxN _ hw.1 hw2]
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i pv cfv _ _ _ _
+  have hpv : pv = BitVec.ofNat 64 ((s.workperm (nnt + v1)).toNat * P.M) := by
+    simp only [pv, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv]
+    rw [hm.rbp, rb_mul]
+  clear_value cfv pv; subst hpv
+  have hMl := hF.Mlt
+  have hrn : (s.workperm (nnt + v1)).toNat < P.n := (Int.toNat_lt hw.1).mpr hw.2
+  have hMn : P.M * P.n < 2 ^ 55 := by
+    calc P.M * P.n < 33554432 * 1073741824 := Nat.mul_lt_mul'' hMl hnl
+      _ = 2 ^ 55 := by decide
+  have hrow : P.M * (s.workperm (nnt + v1)).toNat + P.M ≤ P.M * P.n := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hrn
+  obtain ⟨F1, hg1⟩ := g_load ha.mem (i := P.M * (s.workperm (nnt + v1)).toNat + lo) (by omega)
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hg1 ?_
+    tsimp; rw [hm.rsi]; exact rb_addrG _ _ _ _ (by
+      have := Nat.mul_le_mul_left P.M (Nat.le_of_lt hrn); rw [Nat.mul_comm]; omega)
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, rb_ofInt8, wd,
+    BitVec.ofInt_toInt]
+  sym =>
+  kstep 4
+  tactic =>
+  rename_i x4 b3 x2 st2 x1 st1 c x st
+  have hc : c = decide (W &&& P.gw (P.M * (s.workperm (nnt + v1)).toNat + lo) ≠ 0#64 ∧
+      W &&& ~~~P.gw (P.M * (s.workperm (nnt + v1)).toNat + lo) ≠ 0#64) := by
+    simp (config := {zetaDelta := true}) only [c, x1, x2, x4, Nat.shiftRight_zero,
+      Track4.Fn.ofNat_toNat_bv, hm.r10, hm.r13, jb_cond]
+    exact w_d _ _
+  have hx : x = 0#64 - BitVec.ofNat 64 (kbWd P W (s.workperm (nnt + v1)).toNat lo) := by
+    simp only [x]
+    rw [hc, BitVec.sub_self]
+    unfold kbWd
+    by_cases hp : (W &&& P.gw (P.M * (s.workperm (nnt + v1)).toNat + lo) ≠ 0#64 ∧
+      W &&& ~~~P.gw (P.M * (s.workperm (nnt + v1)).toNat + lo) ≠ 0#64)
+    · rw [decide_eq_true hp, if_pos hp]; rfl
+    · rw [decide_eq_false hp, if_neg hp]; rfl
+  clear_value st x c st1 x1 st2 x2 x4
+  subst hx
+  exact .done _ ⟨rfl, ha.kbCongr rfl rfl rfl rfl,
+    ⟨hm.rcx, hm.rdx, hm.rsi, hm.r10, hm.r13, hm.r11, hm.rbp, hm.rbx, hm.r15⟩, rfl⟩
+
+
+set_option maxHeartbeats 1000000 in
+theorem kbw4_body2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt lo v2 v1 : Nat) (c2 : Int) (W : BitVec 64) (dd : Nat)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapW4w P nnt lo v2 v1 c2 W d)
+    (hax : d.regs.rax.toBitVec = 0#64 - BitVec.ofNat 64 dd) (hdd : dd ≤ 1)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = rA rW4 ∧
+          At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
+          MapW4w P nnt lo v2 (v1 + 1) (c2 + dd) W q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = rXW4 ∧
+          At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + dd) } fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 (c2 + dd)))
+      ⟨d, rA 157⟩ := by
+  have hnl := hF.nlt
+  have hb : v1 < P.n + 2 := by omega
+  have hbk2 : s.bucket v1 < 1073741824 := by
+    have : ((v2 : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr (by omega)
+    omega
+  obtain ⟨F, h1⟩ := bucket_load ha.mem hb
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
+  sym =>
+  kstep 0
+  case h_mem => tactic =>
+    refine at_eq h1 ?_
+    tsimp; rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), cellAddr]
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+  tsimp
+  rw [hm.r15, hm.rcx, idx_addrK 4 v1 (by omega), ← cellAddr, hax, rb_sub32 _ dd hbk.1 hbk2 hdd]
+  have hm1 := bucket_store ha.mem hb (s.bucket v1 + dd)
+  sym =>
+  kstep 3
+  tactic =>
+  rename_i vdx _ vcx _ vc st
+  have hvcx : vcx = BitVec.ofNat 64 (v1 + 1) := by
+    simp only [vcx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hm.rcx]; exact rb_succ v1
+  clear_value vcx; subst hvcx
+  have hvdx : vdx = BitVec.ofInt 64 (c2 + dd) := by
+    simp only [vdx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hm.rdx, hax, BitVec.ofInt_add,
+      BitVec.ofInt_natCast]
+    bv_omega
+  clear_value vdx; subst hvdx
+  have hl : (st.sf != st.of) = decide (v1 + 1 < v2) := by
+    have := Track3.Refine.cond_l64 (BitVec.ofNat 64 (v1 + 1)) (BitVec.ofNat 64 v2)
+    rw [toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)] at this
+    rw [show decide (v1 + 1 < v2) = decide (((v1 + 1 : Nat) : Int) < ((v2 : Nat) : Int)) from
+      decide_eq_decide.mpr Int.ofNat_lt.symm, ← this]
+    simp (config := {zetaDelta := true}) only [st, vc, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      hm.rbx, toInt_ofNat64 (show v1 + 1 < 2^63 by omega), toInt_ofNat64 (show v2 < 2^63 by omega)]
+  clear_value st vc
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hc : v1 + 1 < v2
+  · simp only [hl, decide_eq_true hc, ↓reduceIte]
+    exact .done _ (Or.inl ⟨hc, rfl, ⟨ha.rsp, ha.df, ha.rom, hm1, ha.fix⟩,
+      ⟨rfl, by first | rfl | rw [BitVec.ofInt_add], hm.rsi, hm.r10, hm.r13, hm.r11, hm.rbp, hm.rbx,
+        hm.r15⟩⟩)
+  · simp only [hl, decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ (Or.inr ⟨by omega, rfl, ⟨ha.rsp, ha.df, ha.rom, hm1, ha.fix⟩, ⟨hm.rbx, hm.r15⟩,
+      by first | rfl | rw [BitVec.ofInt_add]⟩)
+
+
+
+theorem kbWd_le (P : TP) (W : BitVec 64) (r lo : Nat) : kbWd P W r lo ≤ 1 := by
+  unfold kbWd; split <;> decide
+
+theorem kb_winRow_stop (P : Par) (wp : Nat → Int) (ws : Nat → BitVec 64) (nnt lo hi v2 : Nat) :
+    ∀ (k v1 : Nat) (bk : Nat → Int) (c2 : Int), ¬ v1 < v2 →
+      winRow P wp ws nnt lo hi v2 k v1 bk c2 = (bk, c2)
+  | 0, _, _, _, _ => rfl
+  | k + 1, v1, bk, c2, h => by simp only [winRow, h, ↓reduceIte]
+
+theorem kbWd_eq (P : TP) (ws : Nat → BitVec 64) (W : BitVec 64) (r lo : Nat) (hW : ws lo = W) :
+    ((kbWd P W r lo : Nat) : Int) =
+      (if (winWords P.par ws r lo (lo + 1 - lo) lo 0 0).1 ≠ 0 ∧
+          (winWords P.par ws r lo (lo + 1 - lo) lo 0 0).2 ≠ 0 then 1 else 0) := by
+  rw [Nat.add_sub_cancel_left]
+  have h0 : ∀ x : BitVec 64, (0 : BitVec 64) ||| x = x := fun x => BitVec.zero_or
+  simp only [winWords, Nat.le_refl, ↓reduceIte, h0, hW, TP.par_g, TP.par_m]
+  unfold kbWd
+  split <;> split
+  · rfl
+  · rename_i h1 h2; exact absurd h1 h2
+  · rename_i h1 h2; exact absurd h2 h1
+  · rfl
+
+theorem kbw4_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt lo v2 v1 : Nat) (c2 : Int) (W : BitVec 64)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapW4w P nnt lo v2 v1 c2 W d) (hlo : lo < P.M)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n)
+    (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
+    Eventually (step1 t3tcRProg.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = rA rW4 ∧
+          At t P { s with bucket := (upd s.bucket v1
+            (s.bucket v1 + kbWd P W (s.workperm (nnt + v1)).toNat lo)) } fr q.data ∧
+          MapW4w P nnt lo v2 (v1 + 1) (c2 + kbWd P W (s.workperm (nnt + v1)).toNat lo) W q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = rXW4 ∧
+          At t P { s with bucket := (upd s.bucket v1
+            (s.bucket v1 + kbWd P W (s.workperm (nnt + v1)).toNat lo)) } fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
+            BitVec.ofInt 64 (c2 + kbWd P W (s.workperm (nnt + v1)).toNat lo)))
+      ⟨d, rA rW4⟩ := by
+  refine eventually_trans _ _ _ _
+    (kbw4_body1 t P s fr d nnt lo v2 v1 c2 W hF ha hm hlo hv1 hv2 hnn hw) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM, hax⟩
+  simp only at hpc
+  subst hpc
+  exact kbw4_body2 t P s fr qd nnt lo v2 v1 c2 W _ hF hA hM hax (kbWd_le _ _ _ _) hv1 hv2 hnn hbk
+
+theorem kbw4_loop (t : MachineData) (P : TP) (fr : SF → Int) (nnt lo v2 : Nat)
+    (ws : Nat → BitVec 64) (W : BitVec 64) (hW : ws lo = W)
+    (hF : Fx P) (hlo : lo < P.M) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) :
+    ∀ (k v1 : Nat) (s : St) (c2 : Int) (d : MachineData),
+      At t P s fr d → MapW4w P nnt lo v2 v1 c2 W d → v1 < v2 → v2 - v1 ≤ k →
+      (∀ v, v1 ≤ v → v < v2 → 0 ≤ s.bucket v ∧ s.bucket v ≤ v2) →
+      (∀ v < v2, 0 ≤ s.workperm (nnt + v) ∧ s.workperm (nnt + v) < P.n) →
+      Eventually (step1 t3tcRProg.toExecutable)
+        (fun q => q.pc = rXW4 ∧
+          At t P { s with bucket := (winRow P.par s.workperm ws nnt lo lo v2 k v1 s.bucket c2).1 } fr
+            q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
+            BitVec.ofInt 64 (winRow P.par s.workperm ws nnt lo lo v2 k v1 s.bucket c2).2)
+        ⟨d, rA rW4⟩ := by
+  intro k
+  induction k with
+  | zero => intro v1 s c2 d _ _ h1 h2; omega
+  | succ k ih =>
+    intro v1 s c2 d ha hm hv1 hk hbk hw
+    have e : winRow P.par s.workperm ws nnt lo lo v2 (k + 1) v1 s.bucket c2 =
+        winRow P.par s.workperm ws nnt lo lo v2 k (v1 + 1)
+          (upd s.bucket v1 (s.bucket v1 + kbWd P W (s.workperm (nnt + v1)).toNat lo))
+          (c2 + kbWd P W (s.workperm (nnt + v1)).toNat lo) := by
+      simp only [winRow, hv1, ↓reduceIte, kbWd_eq P ws W _ lo hW]
+    rw [e]
+    refine eventually_trans _ _ _ _ (kbw4_iter t P s fr d nnt lo v2 v1 c2 W hF ha hm hlo hv1 hv2 hnn
+      (hw v1 hv1) (hbk v1 (Nat.le_refl _) hv1)) ?_
+    rintro ⟨qd, qpc⟩ (⟨hc, hpc, hA, hM⟩ | ⟨hc, hpc, hA, hR, hdx⟩)
+    · simp only at hpc
+      subst hpc
+      exact ih (v1 + 1) _ _ qd hA hM hc (by omega)
+        (fun v h1 h2 => by
+          simp only [upd, if_neg (show v ≠ v1 by omega)]; exact hbk v (by omega) h2)
+        hw
+    · rw [kb_winRow_stop _ _ _ _ _ _ _ k (v1 + 1) _ _ (by omega)]
+      exact .done _ ⟨hpc, hA, hR, hdx⟩
+
+/-- **W1w** (`TSegW1w`). -/
+theorem tsegW1w_ok : TSegW1w := by
+  intro t P s fr d nnt v2 st e lo ws' hF ha hN hm hI hv2 hlo hW
+  have hcell := wRange_wend P hW.wend hW.range
+  have hse := hW.wend.1
+  have hen := hW.wend.2.1
+  have hpe := hW.wend.2.2.1
+  have hpst : P.ptn st > P.level := by
+    have := (hI.wpS v2 hv2).2.2; rw [hW.hst]; exact this
+  have hpt : ∀ i, st ≤ i → i < e → P.ptn i > P.level := by
+    intro i h1 h2
+    by_cases h : i = st
+    · subst h; exact hpst
+    · exact hW.wend.2.2.2 i (by omega) h2
+  have h0 : wClear lo (lo + 1 - lo) lo s.ws lo = 0#64 := by
+    rw [Nat.add_sub_cancel_left]; simp only [wClear, Nat.le_refl, ↓reduceIte, upd]; rfl
+  refine eventually_trans _ _ _ _ (w1w_head t P s fr d st v2 e lo ha hm) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM⟩
+  simp only at hpc
+  subst hpc
+  rw [← h0] at hM
+  refine eventually_trans _ _ _ _ (w3_loop t P s fr hF v2 lo e hen hpe P.n st _ ws' qd hA hM
+    (Nat.le_of_lt hse) (fun i h1 h2 => by have := hcell i h1 h2; omega) hpt hW.fill) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM⟩
+  simp only at hpc
+  subst hpc
+  refine eventually_trans _ _ _ _ (w1w_tail t P s fr qd hF nnt v2 (e + 1) lo _ hA hN hM hlo) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM⟩
+  simp only at hpc
+  subst hpc
+  have h := kbw4_loop t P fr nnt lo v2 ws' (ws' lo) rfl hF hlo hv2 hI.nnt2 v2 0 s 0 qd hA hM
+    (by have := hI.v21; omega) (by omega) (fun v _ h2 => hI.bk v (by omega))
+    (fun v hv => kb_rinv_wp2 hF hI v (by omega))
+  refine eventually_weaken _ _ _ _ ?_ h
+  rintro q ⟨h1, h2, h3, h4⟩
+  exact ⟨h1, s.ws, h2, h3, h4⟩
 
 end
 
