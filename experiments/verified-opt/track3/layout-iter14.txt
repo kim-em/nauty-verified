@@ -1,0 +1,58 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 413 differing ranges in 0x401012..0x40ce15
+   0x401012..0x401014 (2 bytes)
+   0x4010d1..0x4010d3 (2 bytes)
+   0x4010f5..0x4010f7 (2 bytes)
+   0x401159..0x40115b (2 bytes)
+   0x401164..0x401166 (2 bytes)
+   0x4012b1..0x4012b2 (1 bytes)
+   0x4012c9..0x4012ca (1 bytes)
+   0x4012d8..0x4012d9 (1 bytes)
+segment 0x40d000..0x40f168 flags 4: 85 differing ranges in 0x40dda0..0x40f161
+   0x40dda0..0x40dda3 (3 bytes)
+   0x40dda8..0x40ddab (3 bytes)
+   0x40ddb0..0x40ddb3 (3 bytes)
+   0x40ddb8..0x40ddbb (3 bytes)
+   0x40ddc0..0x40ddc3 (3 bytes)
+   0x40ddc8..0x40ddcb (3 bytes)
+   0x40ed28..0x40ed29 (1 bytes)
+   0x40ed2c..0x40ed2e (2 bytes)
+segment 0x410000..0x430480 flags 6: 4 differing ranges in 0x410080..0x4100b2
+   0x410080..0x410082 (2 bytes)
+   0x410098..0x41009a (2 bytes)
+   0x4100a8..0x4100aa (2 bytes)
+   0x4100b0..0x4100b2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it14 vs it13 (6639844e), layout_check.py: only bytes inside F differ (t3_isautom at 0x40a440 starts with jmp t3_iaex, old body shifted 5 bytes to end at 0x40a4ff, t3_pad2 now 1 byte; t3_refine..t3_targetcell and t3_refa..t3_rb2 unchanged, same addresses; new t3_pad14 0x40b483, t3_iaex 0x40b4c0 before t3_free, which moves to 0x40b6fd) plus the ELF header byte 0x400028 (e_shoff)
+segment 0x400000..0x4001f8 flags 4: 1 differing ranges in 0x400028..0x400029
+   0x400028..0x400029 (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 558 differing ranges in 0x40a440..0x40ce13
+   0x40a440..0x40a484 (68 bytes)
+   0x40a486..0x40a48f (9 bytes)
+   0x40a490..0x40a494 (4 bytes)
+   0x40a495..0x40a4bf (42 bytes)
+   0x40a4c1..0x40a4c4 (3 bytes)
+   0x40a4c5..0x40a4cb (6 bytes)
+   0x40a4cc..0x40a4d4 (8 bytes)
+   0x40a4d6..0x40a500 (42 bytes)
+segment 0x40d000..0x40f168 flags 4: 0 differing ranges
+segment 0x410000..0x430480 flags 6: 0 differing ranges
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it14 vs it13, differing bytes by symbol (code segment, all inside F = 0x4098c0..0x40ce15; every other symbol in F: 0)
+   0x40a440 t3_isautom 191 differing bytes 181
+   0x40a4ff t3_pad2 1 differing bytes 1
+   0x40b483 t3_pad14 61 differing bytes 58
+   0x40b4c0 t3_iaex 573 differing bytes 557
+   0x40b6fd t3_free 5912 differing bytes 5373
+   header: 1 byte at file offset 0x28 (e_shoff low byte; section headers follow the longer symtab)
