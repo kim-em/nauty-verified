@@ -45,13 +45,13 @@ open NautyVerified.Proofs.Search (FieldAt Writes Emits gensWords)
 open Hex.GraphIso Hex.GraphIso.Nauty
 
 namespace Block
-def options : Common.Values.block := PArith.BinPos.Pos.of_nat 117
+def options : Common.Values.block := PArith.BinPos.Pos.of_nat 118
 def emitGenerator : Common.Values.block := PArith.BinPos.Pos.of_nat 25
 def dummyfile : Common.Values.block := PArith.BinPos.Pos.of_nat 71
-def main : Common.Values.block := PArith.BinPos.Pos.of_nat 81
-def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 181
+def main : Common.Values.block := PArith.BinPos.Pos.of_nat 82
+def densenauty : Common.Values.block := PArith.BinPos.Pos.of_nat 183
 def nvRead : Common.Values.block := PArith.BinPos.Pos.of_nat 326
-def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 254
+def dispatchGraph : Common.Values.block := PArith.BinPos.Pos.of_nat 255
 end Block
 
 kernel_rfl find_options : Genv.find_symbol ge.genv_genv dense.id.«dense_main:options» = some Block.options

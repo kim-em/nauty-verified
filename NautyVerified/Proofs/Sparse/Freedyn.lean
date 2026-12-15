@@ -26,16 +26,16 @@ open NautyVerified.Proofs.Alloc (DynAt FreeD dynfree seqR wp_dynfrees)
 attribute [local instance] NautyEnv.sparse
 
 namespace Block
-def vmark2 : block := PArith.BinPos.Pos.of_nat 214
-def vmark2Sz : block := PArith.BinPos.Pos.of_nat 1
-def work2 : block := PArith.BinPos.Pos.of_nat 165
-def work2Sz : block := PArith.BinPos.Pos.of_nat 28
-def work3 : block := PArith.BinPos.Pos.of_nat 139
-def work3Sz : block := PArith.BinPos.Pos.of_nat 81
-def work4 : block := PArith.BinPos.Pos.of_nat 191
-def work4Sz : block := PArith.BinPos.Pos.of_nat 17
-def snwork : block := PArith.BinPos.Pos.of_nat 122
-def snworkSz : block := PArith.BinPos.Pos.of_nat 65
+def vmark2 : block := PArith.BinPos.Pos.of_nat 202
+def vmark2Sz : block := PArith.BinPos.Pos.of_nat 288
+def work2 : block := PArith.BinPos.Pos.of_nat 221
+def work2Sz : block := PArith.BinPos.Pos.of_nat 305
+def work3 : block := PArith.BinPos.Pos.of_nat 266
+def work3Sz : block := PArith.BinPos.Pos.of_nat 350
+def work4 : block := PArith.BinPos.Pos.of_nat 210
+def work4Sz : block := PArith.BinPos.Pos.of_nat 293
+def snwork : block := PArith.BinPos.Pos.of_nat 252
+def snworkSz : block := PArith.BinPos.Pos.of_nat 339
 end Block
 
 kernel_rfl find_vmark2 :

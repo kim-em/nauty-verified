@@ -51,12 +51,12 @@ open Hex.GraphIso Hex.GraphIso.Nauty
 attribute [local instance] NautyEnv.sparse
 
 namespace Block
-def options : block := PArith.BinPos.Pos.of_nat 349
-def emitGenerator : block := PArith.BinPos.Pos.of_nat 196
-def dummyfile : block := PArith.BinPos.Pos.of_nat 19
-def main : block := PArith.BinPos.Pos.of_nat 95
-def sparsenauty : block := PArith.BinPos.Pos.of_nat 30
-def nvRead : block := PArith.BinPos.Pos.of_nat 366
+def options : block := PArith.BinPos.Pos.of_nat 354
+def emitGenerator : block := PArith.BinPos.Pos.of_nat 180
+def dummyfile : block := PArith.BinPos.Pos.of_nat 15
+def main : block := PArith.BinPos.Pos.of_nat 89
+def sparsenauty : block := PArith.BinPos.Pos.of_nat 28
+def nvRead : block := PArith.BinPos.Pos.of_nat 367
 def dispatchSparse : block := PArith.BinPos.Pos.of_nat 333
 end Block
 
