@@ -1,7 +1,7 @@
 import SgSortP
 
 /-!
-# `sortindirect`'s main loop (instruction 526): `sortLoop`
+# `sortindirect`'s main loop (instruction 572): `sortLoop`
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -47,18 +47,18 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- `sortLoop` from the pop (instruction 526) to the fragments (instruction 804). -/
+/-- `sortLoop` from the pop (instruction 572) to the fragments (instruction 850). -/
 theorem loop_sort (S : St) (r0 : Reg64s) (z0 : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (hA : r0.rdi.toBitVec = E.A) (hr8 : r0.r8.toBitVec = E.lab) (hr11 : r0.r11.toBitVec = E.hits)
     (hhits : ∀ i, NautyVerified.Word.InInt (S.hits i)) (R : (Nat → Int) × (Nat → Int))
     (cont : ∀ d : MachineData, d.regs.rdi = r0.rdi → d.regs.rsp = r0.rsp → d.regs.r8 = r0.r8 →
       d.regs.r11 = r0.r11 → (∃ a b, d.zmms = { z0 with zmm6 := a, zmm7 := b }) → d.df = df →
-      E.Img { S with lab := R.1, stk := R.2 } d.dmem → At 804 d Q) :
+      E.Img { S with lab := R.1, stk := R.2 } d.dmem → At 850 d Q) :
     ∀ f (lab stk : Nat → Int) (top : Nat) (d : MachineData), Proofs.RefineSg.LabOK E.P.n lab →
       Proofs.RefineSg.StkOK E.P.n stk top → top ≤ 40 → sortLoop S.hits f (lab, stk, top) = some R →
       d.regs.rdi = r0.rdi → d.regs.rsp = r0.rsp → d.regs.r8 = r0.r8 → d.regs.r11 = r0.r11 →
       d.regs.r13.toBitVec = BitVec.ofNat 64 top → (∃ a b, d.zmms = { z0 with zmm6 := a, zmm7 := b }) →
-      d.df = df → E.Img { S with lab, stk } d.dmem → At 526 d Q := by
+      d.df = df → E.Img { S with lab, stk } d.dmem → At 572 d Q := by
   have hn := h.n_lt
   intro f
   induction f with

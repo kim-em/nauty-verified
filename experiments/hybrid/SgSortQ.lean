@@ -1,7 +1,7 @@
 import SgPart
 
 /-!
-# `sortindirect`'s pivot (instructions 553-677)
+# `sortindirect`'s pivot (instructions 599-723)
 -/
 
 namespace NautyVerified.Hybrid.SgAsm
@@ -28,7 +28,7 @@ section
 variable [Kraken.WellFormedLayout sg] {E : Ctx} (h : E.Ok)
 include h
 
-/-- The pivot (instruction 553) to the partition's setup (instruction 678), `v` in `esi`. -/
+/-- The pivot (instruction 599) to the partition's setup (instruction 724), `v` in `esi`. -/
 theorem blk_piv (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn : Nat) (hnn : 11 ≤ nn)
     (hs : x0 + nn ≤ E.P.n)
     (hr9 : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * x0)) (hr11 : r0.r11.toBitVec = E.hits)
@@ -38,8 +38,8 @@ theorem blk_piv (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn : Nat)
     (cont : ∀ d' : MachineData, (∃ a b c e g, d'.regs =
         { r0 with rax := a, rbx := b, rcx := c, rdx := e, rbp := g,
                   rsi := .ofBitVec ((BitVec.ofInt 32 (pivot S.hits S.lab x0 nn)).setWidth 64) }) →
-      d'.zmms = d.zmms → d'.df = d.df → d'.dmem = d.dmem → At 678 d' Q) :
-    At 553 d Q := by
+      d'.zmms = d.zmms → d'.df = d.df → d'.dmem = d.dmem → At 724 d' Q) :
+    At 599 d Q := by
   have hn := h.n_lt
   have hy : ∀ i, i < nn → (S.lab (x0 + i)).toNat < 2 ^ 31 := fun i hi => by
     have := hL.1 (x0 + i) (by omega); omega
@@ -102,18 +102,18 @@ theorem blk_piv (S : St) (r0 : Reg64s) (Q : MachineState → Prop) (x0 nn : Nat)
       rfl⟩ (by rw [z8, z7, z6, z5, z4, z3, z2, z1])
       (by rw [df8, df7, df6, df5, df4, df3, df2, df1]) (by rw [m8, m7, m6, m5, m4, m3', m2, m1])
 
-/-- `swapRun p q` from `i` (instruction 744) to its exit (instruction 753): `r9` and `r10` hold
+/-- `swapRun p q` from `i` (instruction 790) to its exit (instruction 799): `r9` and `r10` hold
 `lab + 4 p`, `lab + 4 q`, `rsi` the bound `K = i + k`. -/
 theorem loop_sw1 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (p q K : Nat)
     (hK : K < 2 ^ 31) (hP : r0.r9.toBitVec = E.lab + BitVec.ofNat 64 (4 * p))
     (hQ : r0.r10.toBitVec = E.lab + BitVec.ofNat 64 (4 * q)) (hB : r0.rsi.toBitVec = BitVec.ofNat 64 K)
     (R : Nat → Int)
     (cont : ∀ d : MachineData, (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 K), r12 := a, r14 := b }) →
-      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 753 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 799 d Q) :
     ∀ k i (lab : Nat → Int) (d : MachineData), i + k = K → p + K ≤ E.P.n → q + K ≤ E.P.n →
       Proofs.RefineSg.LabOK E.P.n lab → swapRun p q k i lab = R →
       (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), r12 := a, r14 := b }) →
-      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 744 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 790 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
@@ -145,18 +145,18 @@ theorem loop_sw1 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineSt
       ⟨_, _, by rw [r2, r1, hd]⟩ (by rw [z2, z1, hz]) (by rw [df2, df1, hdf]) ?_
     rw [m2]; dsimp only; rw [← hsw]; exact himg2
 
-/-- `swapRun p q` from `i` (instruction 759) to its exit (instruction 768): `rsi` and `r10` hold
+/-- `swapRun p q` from `i` (instruction 805) to its exit (instruction 814): `rsi` and `r10` hold
 `lab + 4 p`, `lab + 4 q`, `rdx` the bound `K = i + k`. -/
 theorem loop_sw2 (S : St) (r0 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop) (p q K : Nat)
     (hK : K < 2 ^ 31) (hP : r0.rsi.toBitVec = E.lab + BitVec.ofNat 64 (4 * p))
     (hQ : r0.r10.toBitVec = E.lab + BitVec.ofNat 64 (4 * q)) (hB : r0.rdx.toBitVec = BitVec.ofNat 64 K)
     (R : Nat → Int)
     (cont : ∀ d : MachineData, (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 K), r12 := a, r14 := b }) →
-      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 768 d Q) :
+      d.zmms = z → d.df = df → E.Img { S with lab := R } d.dmem → At 814 d Q) :
     ∀ k i (lab : Nat → Int) (d : MachineData), i + k = K → p + K ≤ E.P.n → q + K ≤ E.P.n →
       Proofs.RefineSg.LabOK E.P.n lab → swapRun p q k i lab = R →
       (∃ a b, d.regs = { r0 with rax := .ofBitVec (BitVec.ofNat 64 i), r12 := a, r14 := b }) →
-      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 759 d Q := by
+      d.zmms = z → d.df = df → E.Img { S with lab } d.dmem → At 805 d Q := by
   have hn := h.n_lt
   intro k
   induction k with
