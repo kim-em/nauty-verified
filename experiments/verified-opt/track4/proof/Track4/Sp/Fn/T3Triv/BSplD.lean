@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BSplC
 
 /-!
-# TPMC half B: the split's bookkeeping, `numcells` and the first singleton test (152-159)
+# TPMC half B: the split's bookkeeping, `numcells` and the first singleton test (334-341)
 
-`TPQ w first v2 h` (from 152 on): `rdi = first`, `rcx = v2`, `rax = v3 = v2 + h`.
-`bq_152`: `++*numcells`; `v2 = first + 1`? (to 157 or 160). `bq_157`:
+`TPQ w first v2 h` (from 334 on): `rdi = first`, `rcx = v2`, `rax = v3 = v2 + h`.
+`bq_152`: `++*numcells`; `v2 = first + 1`? (to 339 or 342). `bq_157`:
 `CELLSTART[lab[first]] := n`.
 -/
 
@@ -18,7 +18,7 @@ open Track4.Sp.Fn.RefineSg
 
 set_option maxRecDepth 100000
 
-/-- **152** on: the write-back done, model `w`; `v3 = v2 + h`. -/
+/-- **334** on: the write-back done, model `w`; `v3 = v2 + h`. -/
 structure TPQ (t : MachineData) (P : RP) (st : RefineSt P.n) (L : Array Nat) (w : RefineSt P.n)
     (first v2 h : Nat) (V : BV) (s : MachineData) : Prop where
   c : TPC t P st L w V s
@@ -45,7 +45,7 @@ theorem TPQ.re {t : MachineData} {P : RP} {st : RefineSt P.n} {L : Array Nat} {w
     by rw [hcx]; exact hS.rcx, by rw [hax]; exact hS.rax⟩
 
 set_option maxHeartbeats 8000000 in
-/-- **152-156**: `++*numcells`; `v2 = first + 1`? -/
+/-- **334-338**: `++*numcells`; `v2 = first + 1`? -/
 theorem bq_152 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s) (hvn : v2 + h ≤ P.n)
@@ -53,8 +53,8 @@ theorem bq_152 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     Eventually (step1 tpProg.toExecutable) (fun m => ∃ V',
       TPQ t P st L { w with numcells := w.numcells + 1 } first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10 ∧
-      ((m.pc = tA 157 ∧ v2 = first + 1) ∨ (m.pc = tA 160 ∧ v2 ≠ first + 1)))
-      ⟨s, tA 152⟩ := by
+      ((m.pc = tA 339 ∧ v2 = first + 1) ∨ (m.pc = tA 342 ∧ v2 ≠ first + 1)))
+      ⟨s, tA 334⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hrsp := hC.at_.mach.rsp
@@ -152,15 +152,15 @@ theorem bq_152 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
       Or.inr ⟨rfl, e⟩⟩
 
 set_option maxHeartbeats 8000000 in
-/-- **157-159**: `CELLSTART[lab[first]] := n`. -/
+/-- **339-341**: `CELLSTART[lab[first]] := n`. -/
 theorem bq_157 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s)
     (hfn : first < P.n) (hlx : w.lab[first]! < P.n) (hcs : w.cellstart.size = P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 160 ∧ ∃ V',
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 342 ∧ ∃ V',
       TPQ t P st L { w with cellstart := w.cellstart.set! w.lab[first]! P.n } first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10)
-      ⟨s, tA 157⟩ := by
+      ⟨s, tA 339⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2
@@ -231,15 +231,15 @@ theorem bq_157 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : Refine
     (j3.trans f3) (j5.trans f5) (j6.trans f6), j2.trans f2, j4.trans f4⟩
 
 set_option maxHeartbeats 8000000 in
-/-- **164-166**: `CELLSTART[lab[v2]] := n`. -/
+/-- **346-348**: `CELLSTART[lab[v2]] := n`. -/
 theorem bq_164 [WellFormedLayout tpProg] (t : MachineData) (P : RP) (st : RefineSt P.n)
     (L : Array Nat) (w : RefineSt P.n) (first v2 h : Nat) (V : BV) (s : MachineData)
     (hF : Fixed t P) (hS : TPQ t P st L w first v2 h V s)
     (hfn : v2 < P.n) (hlx : w.lab[v2]! < P.n) (hcs : w.cellstart.size = P.n) :
-    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 167 ∧ ∃ V',
+    Eventually (step1 tpProg.toExecutable) (fun m => m.pc = tA 349 ∧ ∃ V',
       TPQ t P st L { w with cellstart := w.cellstart.set! w.lab[v2]! P.n } first v2 h V' m.data ∧
       m.data.regs.rbx = s.regs.rbx ∧ m.data.regs.r10 = s.regs.r10)
-      ⟨s, tA 164⟩ := by
+      ⟨s, tA 346⟩ := by
   have hC := hS.c
   have hm := hC.at_.mem
   have hab := hC.at_.mach.rom.2

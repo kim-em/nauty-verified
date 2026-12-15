@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BBase
 
 /-!
-# TPMC half B: the cell loop's set-up (directives 99-104)
+# TPMC half B: the cell loop's set-up (directives 280-285)
 
 `seg_cell_setup` (`SegCellSetup`): `rbx = HITCELL`, `rsi = &HITCELL[hitcells]`, `r9 = HITS`
-(absolute load of `work3`), the alignment `nop`s; to the first cell head (105) in `TPH 0`.
+(absolute load of `work3`), the alignment `nop`s; to the first cell head (286) in `TPH 0`.
 -/
 
 namespace Track4.Sp.Fn.T3Triv

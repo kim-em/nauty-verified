@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.T3Triv.BPure
 
 /-!
-# TPMC half B: the partition, definitions and the load-test blocks (113-116, 122-125, 131-134)
+# TPMC half B: the partition, definitions and the load-test blocks (304-307, 313-316)
 
 `TPL k`: `k` positions of the cell done, `rax = first + k`, before the next `lab` load.
-`bpa_lt i` (`i` = 113, 122, 131): `rdx = lab[first + k]`, `rax += 1`, `cmpw` of `MARK2[rdx]`:
+`bpa_lt i` (`i` = 313, 304): `rdx = lab[first + k]`, `rax += 1`, `cmpw` of `MARK2[rdx]`:
 to `i + 3` (the `jcc`) in `TPP k` with `zf` = the model's hit test (`MkRelNT`, `bp_part_ne`).
 -/
 
