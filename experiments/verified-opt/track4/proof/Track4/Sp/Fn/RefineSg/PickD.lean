@@ -7,7 +7,8 @@ import Track4.Lib.IO
 
 `L40b0df`: no singleton among the first `min nactive 10` entries: `split = ACTIVE[--nactive]`,
 `DELELEMENT(active, split)`, `MASH(longcode, split)` into slot `0x28`, `eax = vmark1_val`,
-`r9d = eax + 1`, then `ptn[split] ≤ level` to the trivial pass (770), else the nontrivial (443).
+`r9d = eax + 1`, then `ptn[split]` against `level`: the `jle` (442, a trap) is stepped in the
+whole program (`PickW`): taken, the trivial pass at `t3s_tp950`; not taken, the nontrivial (443).
 -/
 
 namespace Track4.Sp.Fn.RefineSg
