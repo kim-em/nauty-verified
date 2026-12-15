@@ -52,6 +52,7 @@ import NautyVerified.Build.DenseCSE.NvRead
 import NautyVerified.Build.DenseCSE.NvReadInts
 import NautyVerified.Build.DenseCSE.Orbjoin
 import NautyVerified.Build.DenseCSE.Permset
+import NautyVerified.Build.DenseCSE.PermsetCore
 import NautyVerified.Build.DenseCSE.Pruneset
 import NautyVerified.Build.DenseCSE.Putstring
 import NautyVerified.Build.DenseCSE.RanInit

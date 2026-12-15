@@ -47,15 +47,18 @@ abbrev inv : statement :=
   NautyVerified.Logic.forLoop id.i id.n
     (sk (.Sassign (Alloc.gat id.wp (labAt (tv id.i))) (tv id.i)))
 
-/-- `for (i = samerows, ph = GRAPHROW(canong, samerows, M); i < n; ++i, ph += M) permset(...);` -/
+/-- `permset_core`'s type. -/
+abbrev psTy : Cfrontend.Ctypes.type := tfun [tptr tulong, tptr tulong, tint, tint, tptr tint] tlong
+
+/-- `for (i = samerows, ph = GRAPHROW(canong, samerows, M); i < n; ++i, ph += M) permset_core(...);` -/
 abbrev rows : statement :=
   .Ssequence
     (.Ssequence (sk (.Sset id.i (tv id.samerows))) (.Sset id.ph (row id.canong (tv id.samerows))))
     (.Sloop
       (.Ssequence
         (sk (.Sifthenelse (.Ebinop .Olt (tv id.i) (tv id.n) tint) .Sskip .Sbreak))
-        (sk (.Scall none (.Evar dense.id.permset (tfun [tptr tulong, tptr tulong, tint, tptr tint] .Tvoid))
-          [row id.g (labAt (tv id.i)), pv id.ph, tv id.m, .Evar id.wp (tptr tint)])))
+        (sk (.Scall none (.Evar dense.id.permset_core psTy)
+          [row id.g (labAt (tv id.i)), pv id.ph, tv id.m, tv id.n, .Evar id.wp (tptr tint)])))
       (.Ssequence (sk (.Sset id.i (.Ebinop .Oadd (tv id.i) (ci 1 tint) tint)))
         (.Sset id.ph (.Ebinop .Oadd (pv id.ph) (tv id.m) (tptr tulong)))))
 

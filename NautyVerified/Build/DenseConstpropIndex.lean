@@ -52,6 +52,7 @@ import NautyVerified.Build.DenseConstprop.NvRead
 import NautyVerified.Build.DenseConstprop.NvReadInts
 import NautyVerified.Build.DenseConstprop.Orbjoin
 import NautyVerified.Build.DenseConstprop.Permset
+import NautyVerified.Build.DenseConstprop.PermsetCore
 import NautyVerified.Build.DenseConstprop.Pruneset
 import NautyVerified.Build.DenseConstprop.Putstring
 import NautyVerified.Build.DenseConstprop.RanInit

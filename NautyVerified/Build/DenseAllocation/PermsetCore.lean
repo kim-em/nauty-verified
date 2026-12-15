@@ -1,0 +1,8 @@
+import NautyVerified.Build.DenseAllocationCertificate
+import NautyVerified.Build.Snapshot.Dense.PermsetCore
+
+namespace NautyVerified.Build.DenseAllocations
+
+certify_dense_allocation permset_core
+
+end NautyVerified.Build.DenseAllocations

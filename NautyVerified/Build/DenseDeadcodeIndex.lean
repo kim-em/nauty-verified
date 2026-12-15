@@ -52,6 +52,7 @@ import NautyVerified.Build.DenseDeadcode.NvRead
 import NautyVerified.Build.DenseDeadcode.NvReadInts
 import NautyVerified.Build.DenseDeadcode.Orbjoin
 import NautyVerified.Build.DenseDeadcode.Permset
+import NautyVerified.Build.DenseDeadcode.PermsetCore
 import NautyVerified.Build.DenseDeadcode.Pruneset
 import NautyVerified.Build.DenseDeadcode.Putstring
 import NautyVerified.Build.DenseDeadcode.RanInit
