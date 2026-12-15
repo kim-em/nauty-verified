@@ -133,16 +133,19 @@ t3_refine:
 .Linit:					/* loop head: cell1 */
 	cmpq	%rbp, %rax
 	jge	.Linit_done
+.Linit_s:				/* singletons (ptn[cell1] <= level): cell1 = cell1 + 1 */
+	cmpl	%r15d, (%r13,%rax,4)
+	jg	.Linit_ns
+	incq	%rax
+	cmpq	%rbp, %rax
+	jl	.Linit_s
+	jmp	.Linit_done
+.Linit_ns:
 	movq	%rax, %rcx		/* cell2 = cell1 */
-	cmpl	%r15d, (%r13,%rcx,4)
-	jle	.Linit_cell
 .Linit_scan:				/* for (; ptn[cell2] > level; ++cell2) */
 	incq	%rcx
 	cmpl	%r15d, (%r13,%rcx,4)
 	jg	.Linit_scan
-.Linit_cell:
-	cmpq	%rax, %rcx
-	je	.Linit_next
 	movl	%ecx, 4(%r14,%rax,4)	/* cellend: count[cell1+1] = cell2 */
 	testq	%rax, %rax
 	je	.Linit_next
@@ -245,14 +248,6 @@ t3_refine:
 	cmpl	%r15d, (%r13,%r8,4)
 	jle	.Lt_scanned
 	movslq	4(%r14,%r8,4), %r9	/* cellend: cell2 = count[cell1+1] */
-	jmp	.Lt_split
-.Lt_scanned:
-	testq	%r8, %r8
-	je	.Lt_single
-	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
-.Lt_single:
-	movq	%r10, %r8		/* cell1 = next */
-	jmp	.Lt_cell
 .Lt_split:
 	movq	%r8, %rsi		/* c1 = cell1 */
 	movq	%r9, %rdx		/* c2 = cell2 */
@@ -343,6 +338,13 @@ t3_refine:
 	movl	%esi, (%r14,%r8,4)	/* count[cell1] = c1 */
 	movq	%rsi, %r11		/* prev = c1 */
 .Lt_next:
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lt_cell
+.Lt_scanned:
+	testq	%r8, %r8
+	je	.Lt_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Lt_single:
 	movq	%r10, %r8		/* cell1 = next */
 	jmp	.Lt_cell
 
@@ -448,14 +450,6 @@ t3_refine:
 	cmpl	%edx, (%rsi,%r8,4)
 	jle	.Ln_scanned
 	movslq	4(%r14,%r8,4), %r9	/* cellend: cell2 = count[cell1+1] */
-	jmp	.Ln_split
-.Ln_scanned:
-	testq	%r8, %r8
-	je	.Ln_single
-	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
-.Ln_single:
-	movq	%r10, %r8		/* cell1 = next */
-	jmp	.Ln_cell
 .Ln_split:
 	movq	%r8, S_CELL1(%rsp)
 	movq	%r10, S_NEXT(%rsp)
@@ -705,6 +699,13 @@ t3_refine:
 	leaq	1(%rcx), %rax		/* c1 = c2 + 1 */
 	jmp	.Ln_sub
 .Ln_subdone:
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Ln_cell
+.Ln_scanned:
+	testq	%r8, %r8
+	je	.Ln_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Ln_single:
 	movq	%r10, %r8		/* cell1 = next */
 	jmp	.Ln_cell
 .Ln_done:				/* back to Map T */
