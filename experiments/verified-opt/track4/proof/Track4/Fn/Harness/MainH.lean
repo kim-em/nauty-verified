@@ -381,7 +381,7 @@ set_option maxRecDepth 100000 in
 theorem c90_seg (s : MachineData) (X : Mem 64 → Prop)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 92 + 1299 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 92 + 38179 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp = s.regs.rbp ∧
         st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧
@@ -409,7 +409,7 @@ theorem c92_seg (s : MachineData) (k : Nat) (hk : k + 1 < 2 ^ 31) (X : Mem 64 �
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 k)
     (hm : s.dmem =⋆ Owned 8 (s.regs.rsp.toBitVec - 8) ⋆ X) :
     Eventually (step1 chunk000.toExecutable)
-      (fun st => st.pc = chunk000.toExecutable.addrOf 95 + 1288 ∧
+      (fun st => st.pc = chunk000.toExecutable.addrOf 95 + 38168 ∧
         st.data.regs.rsp.toBitVec = s.regs.rsp.toBitVec - 8 ∧ st.data.df = s.df ∧
         st.data.regs.rbx = s.regs.rbx ∧ st.data.regs.rbp.toBitVec = BitVec.ofNat 64 (k + 1) ∧
         st.data.regs.r12 = s.regs.r12 ∧ st.data.regs.r13 = s.regs.r13 ∧

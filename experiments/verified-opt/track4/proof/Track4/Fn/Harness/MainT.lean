@@ -66,7 +66,7 @@ theorem out_lab (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 194)
-    (target := chunk000.toExecutable.addrOf 194 + 244) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 194 + 38132) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
@@ -125,7 +125,7 @@ theorem out_orb (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → 
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i32_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 206)
-    (target := chunk000.toExecutable.addrOf 206 + 196) (i32 (vs i))
+    (target := chunk000.toExecutable.addrOf 206 + 38084) (i32 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i32 (vs j)))
     (CellsAt 4 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 4 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)
@@ -184,7 +184,7 @@ theorem out_cg (a n : Nat) (vs : Nat → Int) (sp : BitVec 64) (F : Mem 64 → P
   intro i os s hj hi hsp hdf hbx hbp hm htt
   have hb := i64_bounds (vs i)
   refine wcall (ret := chunk000.toExecutable.addrOf 219)
-    (target := chunk000.toExecutable.addrOf 219 + 148) (i64 (vs i))
+    (target := chunk000.toExecutable.addrOf 219 + 38036) (i64 (vs i))
     (O0 ++ decimalLines ((List.range i).map fun j => i64 (vs j)))
     (CellsAt 8 (BitVec.ofNat 64 a) vs n ⋆ F)
     (fun d => d.regs.rbx.toBitVec = BitVec.ofNat 64 (a + 8 * (i + 1)) ∧ d.regs.rbp = s.regs.rbp)

@@ -103,7 +103,7 @@ theorem out_tail {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) 
       Eventually (Proc.step denseImage) P ⟨⟨s', ra⟩, os', none⟩) :
     Eventually (Proc.step denseImage) P ⟨⟨s, chunk000.toExecutable.addrOf 221⟩, os, none⟩ := by
   refine wcall (ret := chunk000.toExecutable.addrOf 223)
-    (target := chunk000.toExecutable.addrOf 223 + 133) 5 O
+    (target := chunk000.toExecutable.addrOf 223 + 38021) 5 O
     ((statsR (sp + 80)).At b ⋆ (Saved (sp + 232) t0 ⋆ (RetCell ra (sp + 232) ⋆ F)))
     (fun _ => True) hal htt c0_w223 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
@@ -118,35 +118,35 @@ theorem out_tail {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) 
     rw [hsp] at hsp1 hm1
     exact ⟨hpc1, hsp1, by rw [hdf1, hdf], trivial, hdi1, hm1⟩
   rintro - s0 os0 - - hsp0 hdf0 - hm0 htt0
-  refine stcall 223 225 123 4 92 i32 i32_bounds c0_w225 st223_seg .numorbits rfl
+  refine stcall 223 225 38011 4 92 i32 i32_bounds c0_w225 st223_seg .numorbits rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 12 = sp + 92; bv_omega) sp hal b _ _ os0 s0
     hsp0 hdf0 htt0 hm0 ?_
   intro os1 s1 hsp1 hdf1 hm1 htt1
-  refine stcall 225 227 113 4 96 i32 i32_bounds c0_w227 st225_seg .numgenerators rfl
+  refine stcall 225 227 38001 4 96 i32 i32_bounds c0_w227 st225_seg .numgenerators rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 16 = sp + 96; bv_omega) sp hal b _ _ os1 s1
     hsp1 hdf1 htt1 hm1 ?_
   intro os2 s2 hsp2 hdf2 hm2 htt2
-  refine stcall 227 229 103 8 104 i64 i64_bounds c0_w229 st227_seg .numnodes rfl
+  refine stcall 227 229 37991 8 104 i64 i64_bounds c0_w229 st227_seg .numnodes rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 24 = sp + 104; bv_omega) sp hal b _ _ os2 s2
     hsp2 hdf2 htt2 hm2 ?_
   intro os3 s3 hsp3 hdf3 hm3 htt3
-  refine stcall 229 231 93 8 112 i64 i64_bounds c0_w231 st229_seg .numbadleaves rfl
+  refine stcall 229 231 37981 8 112 i64 i64_bounds c0_w231 st229_seg .numbadleaves rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 32 = sp + 112; bv_omega) sp hal b _ _ os3 s3
     hsp3 hdf3 htt3 hm3 ?_
   intro os4 s4 hsp4 hdf4 hm4 htt4
-  refine stcall 231 233 83 4 120 i32 i32_bounds c0_w233 st231_seg .maxlevel rfl
+  refine stcall 231 233 37971 4 120 i32 i32_bounds c0_w233 st231_seg .maxlevel rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 40 = sp + 120; bv_omega) sp hal b _ _ os4 s4
     hsp4 hdf4 htt4 hm4 ?_
   intro os5 s5 hsp5 hdf5 hm5 htt5
-  refine stcall 233 235 70 8 128 i64 i64_bounds c0_w235 st233_seg .tctotal rfl
+  refine stcall 233 235 37958 8 128 i64 i64_bounds c0_w235 st233_seg .tctotal rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 48 = sp + 128; bv_omega) sp hal b _ _ os5 s5
     hsp5 hdf5 htt5 hm5 ?_
   intro os6 s6 hsp6 hdf6 hm6 htt6
-  refine stcall 235 237 57 8 136 i64 i64_bounds c0_w237 st235_seg .canupdates rfl
+  refine stcall 235 237 37945 8 136 i64 i64_bounds c0_w237 st235_seg .canupdates rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 56 = sp + 136; bv_omega) sp hal b _ _ os6 s6
     hsp6 hdf6 htt6 hm6 ?_
   intro os7 s7 hsp7 hdf7 hm7 htt7
-  refine stcall 237 239 47 4 100 i32 i32_bounds c0_w239 st237_seg .errstatus rfl
+  refine stcall 237 239 37935 4 100 i32 i32_bounds c0_w239 st237_seg .errstatus rfl
     (fun sp => by show sp + 80 + BitVec.ofNat 64 20 = sp + 100; bv_omega) sp hal b _ _ os7 s7
     hsp7 hdf7 htt7 hm7 ?_
   intro os8 s8 hsp8 hdf8 hm8 htt8
@@ -226,7 +226,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
   have e24 : sp - 32 + 24 = sp - 8 := by bv_omega
   -- nv_write(2)
   refine wcall (ret := chunk000.toExecutable.addrOf 187)
-    (target := chunk000.toExecutable.addrOf 187 + 268) 2 O (MidFr sp n M pl po pc vl vo vc F)
+    (target := chunk000.toExecutable.addrOf 187 + 38156) 2 O (MidFr sp n M pl po pc vl vo vc F)
     (fun d => d.regs.rbx = s.regs.rbx) hal htt c0_w187 (by decide) (by decide) ?_ ?_
   · rw [denseImage_exe]
     refine chunk000_eventually' ?_
@@ -265,7 +265,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
   intro os3 s3 hsp3 hdf3 hm3 htt3
   -- nv_write(3)
   refine wcall (ret := chunk000.toExecutable.addrOf 198)
-    (target := chunk000.toExecutable.addrOf 198 + 229) 3
+    (target := chunk000.toExecutable.addrOf 198 + 38117) 3
     (O ++ decimal 2 ++ [10] ++ decimalLines ((List.range n).map fun j => i32 (vl j)))
     (CellsAt 4 (BitVec.ofNat 64 pl) vl n ⋆ (CellsAt 4 (BitVec.ofNat 64 po) vo n ⋆
       (CellsAt 8 (BitVec.ofNat 64 pc) vc (M * n) ⋆ (cell 8 (sp + 8) (po : Int) ⋆
@@ -315,7 +315,7 @@ theorem out_mid {P : Proc → Prop} (sp : BitVec 64) (hal : sp.toNat % 16 = 0) (
   intro os6 s6 hsp6 hdf6 hm6 htt6
   -- nv_write(4)
   refine wcall (ret := chunk000.toExecutable.addrOf 210)
-    (target := chunk000.toExecutable.addrOf 210 + 181) 4
+    (target := chunk000.toExecutable.addrOf 210 + 38069) 4
     (O ++ decimal 2 ++ [10] ++ decimalLines ((List.range n).map fun j => i32 (vl j)) ++
       decimal 3 ++ [10] ++ decimalLines ((List.range n).map fun j => i32 (vo j)))
     (CellsAt 4 (BitVec.ofNat 64 po) vo n ⋆ (CellsAt 4 (BitVec.ofNat 64 pl) vl n ⋆
