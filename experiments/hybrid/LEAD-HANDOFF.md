@@ -1,5 +1,64 @@
 # Track 2 lead handoff
 
+## State (ninth lead): check30 running; check31 (sparse) and check32 (permset) proved off-tree
+
+Lead notes: `.lake/t2-cl/L9/notes.txt` (opt-track2); sub-agent briefs `L9/brief_{common,proof,ps,sg}.txt`.
+Profiles of check29: `.lake/t2-cl/L8/prof/prof29.{sparse,dense}.txt`; per-instruction tool `L9/bin/fnpc.py`, `L9/bin/lab.py`, outputs `L9/pc/`.
+
+- **check30 (dense) RUNNING at handoff**: worktree `opt-track2-c30`, branch opt/track2-c30, clean tree at fd5ead36, log
+  `opt-track2-c30/.lake/t2-check30.log` (work `.lake/t2-check30-work`, out `.lake/t2-check30`), started ~00:30 UTC,
+  ~343k lines and no EXIT yet at 02:2x. Main verifies it. After EXIT 0: refresh TRUST artifact lines and SHA256SUMS,
+  E6 negative test (`.lake/t2-cl/L8/neg/` pattern) since three dense routines changed, counts vs check29.
+  - Asm frozen c1313856 (all main-approved): `isautom_core` iaV4 (bsr/mov/shl/xor/xorl -> `lzcntq; movq %r14,%rdx;
+    shrq %cl,%rdx; xorq`, r14 = 1<<63 kept in xmm4), `refine_core` rcX (16-byte VEX.128 `vmovdqu %xmm0` zeroing blocks
+    before the 8-byte loops), `refine_cells` cellsU (.Lword unrolled by 2, odd word peeled).
+  - Proofs: PIA 46d2e367 (Ia*), PCL 9f4c0905 (Cells*, pc >= 59 +12), PRC 678e5eac + fd5ead36 (Rc*, old >= 40 +24; RcStep
+    has kspec storeAvxMapped). Bridge statements unchanged; private full dense compile through Track2 had standard axioms.
+  - TRUST 76cc001f: dense requires LZCNT (ABM) and AVX (AVX already needed by VEX vmovq); E5 lzcnt (Semantics.lean 747,
+    test_lzcnt.S) and vmovdqu xmm store (test_vmovdqu.S). Host flags abm avx avx2 bmi1 bmi2.
+  - Stand-in measurement of the frozen combination (D1, `.lake/t2-cl/D1/c30/dense-hybrid`, sha f912bc8d...): cycles
+    1.1115 total / 1.0829 paired vs check29 dense (instructions 1.0168/1.0096). Alone: iaV4 1.067/1.055, rcX 1.020/1.010,
+    cellsU 1.019/1.017.
+- **check31 plan (approved)**: check30 + merge opt/track2-sg (worktree `opt-track2-sg`), sparse only, disjoint files.
+  - Asm 06fb4d37 (S1 a8 with ja): CELLSTART rotated, .Lth and .Lnti unrolled by 2 (odd entry at the second half,
+    `testq $1,%rcx`, `subl $2,%ecx; ja`), .Lndrun rotated. Counts vs check29 sparse 1.0474/1.0239 cycles
+    (alignment robustness of a8: median ~1.048/1.022). `subq $2,%rcx` instead costs ~1% by layout (+2 bytes): keep subl.
+  - Proofs PSG 8068a86c, b47395e1, 9708ef52 (Sg* only; numbering: [37,131)+1, [146,169)+17, [182,189)+31,
+    [202,371)+44, [379,..)+46; .Lmain 38, .Lend 966, .Lbm 979). sg_bridge standard axioms (private compile).
+    Dev ELF `.lake/t2-cl/L9/sg/sparse-ja`.
+  - TRUST for check31 (main's instructions): add to E5 `subl $imm8, r32` (main-approved; SDE test
+    `Kraken/X64/Test/asm/test_32bit_ops.S` line 25 `subl $50, %edx`) and note the unsigned back-edge `ja` (already in E5);
+    add a short history note: **the proof caught a bug**: S1's a8 used `incl %ecx` for odd degree then `subl $2; jg`; for
+    d = 2^31-1 the count becomes 0x80000000 and the signed jg exits after one neighbour. The frozen spec allows such d, so
+    PSG could not prove it; fixed by jg -> ja (2 opcode bytes, same layout). Record the same in this handoff's Lessons.
+  - Merge c30 and sg: TRUST.md is changed only on c30 so far; check opt-track2-sg's .lake/build was stale for RefineSg
+    Model (PSG rebuilt 27 targets).
+- **permset leaf (check32)**: worktree `opt-track2-ps`, branch opt/track2-ps (off 3f7fb7b3, NOT yet merged with c30/sg).
+  - Frozen (main-approved): model/spec c582554e (`NautyVerified/Proofs/PermsetCore/{Model,Spec,FunSpec}.lean`, trace
+    check 0 mismatches), asm 78ea4832 (`experiments/hybrid/asm/permset_core.S`, lzcnt the only new instruction).
+    Disjointness of set1/set2/perm is enforced by `Footprint.Sem.exec` (Footprint.lean:364), Dom unchanged.
+  - C side (PSA) done, full lake build green at acddec9f: cc19d97b (c_source.py/c_guard.py, main-approved),
+    8fbbacd3 (C patch, regeneration, pins genv_next 328, permsetCore block 196, 8th recordedFunctions entry),
+    7db2e3e5 (permsetCore_satisfies), 027f0eb5 (run_hex), c9da1762 (callSpec), 9375eaf8 (callers), acddec9f.
+    set2's entry words are proved to load as longs (Alloc.LongsOk.slice / Graph.RowsAt.row), which wide regions accept.
+  - Kraken side (PSB) done: ba8a3dba, 876e0ad0, `Abi.ps_realizes` from `PsAsm.ps_native`, standard axioms.
+  - **Open: hybrid pipeline integration** (seventh replaced dense routine, precedent 5d66a72d for refine_core, 1bc36fae
+    for the Abi line). Handoff: `opt-track2-ps/.lake/t2-cl/PSA/REPORT.txt` (item 5: SameXi.lean:225/244,
+    SparseExternalClight.lean:32/50/646, ExternalClight.lean:678, Mixed.lean:223; psName/psSignature in
+    ExternalProgram.lean; pins) and PSB's drafts `opt-track2-ps/.lake/t2-cl/PSB/{check.sh.diff,abi_link.diff.txt,
+    PsBridge.lean.draft}`. Trusted, needing main's approval of the diffs before use: ExternalPipeline.lean, Abi.lean
+    (dispatch case + ps_bridge conjunct in Track2), ExternalProgram.lean, link.py, check.sh, TRUST.md. Do it on top of
+    check31 (merge opt/track2-ps into the check31 branch first; pins may move: rerun the PSA REPORT regeneration steps).
+  - D1 estimate on top of the check30 bundle: +2.4% total / +5% paired dense.
+- **Measured and dropped**: R1 input parsing in asm (asm may not read nv_inbuf; the C copy costs most of the gain;
+  bound ~1.01/1.00); W1 output digits (best 1.021-1.025 sparse, many new instructions + a .rodata table, parked);
+  iaV2 (LSB-first, needs an order proof), rcZ ymm (+0.4-0.6%, not worth a 256-bit E5 form), trivX, cellsU4,
+  isautom_sg asm (<= 1.7%), branch-free CELLSTART/.Ltdl (lose). Reports: `.lake/t2-cl/{R1,W1,D1,S1}/REPORT.txt`.
+- **Worktrees open**: opt-track2 (lead, opt/track2 at 3f7fb7b3 + this handoff), opt-track2-c30 (check30), opt-track2-sg,
+  opt-track2-ps. No agents running.
+- Pitfalls: copied `.lake/build` can be stale for some modules (rebuild under the lock); check.sh inserts `.align 64`;
+  layout alone moves sparse counts by 2-8%, so measure edits at several alignments and keep byte sizes when possible.
+
 ## State (eighth lead): check29a (static link) and check29 (sparse bitmap sort) passed
 
 - **check29a** (opt/track2 15510c9e, log `.lake/t2-check29a.log`: axioms lines 341382/341388, trust 341393, EXIT 341415;
