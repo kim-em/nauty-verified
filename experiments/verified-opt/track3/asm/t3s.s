@@ -1862,6 +1862,101 @@ t3s_cheapautom2:
 .Lc2_old:
 	jmp	0x409530
 	.size t3s_cheapautom2, .-t3s_cheapautom2
+	.globl t3s_pad10
+	.type t3s_pad10,@function
+t3s_pad10:
+	.nops (0x40 - ((0x40d730 + (. - t3s_targetcell)) & 0x3f)) & 0x3f, 11
+	.size t3s_pad10, .-t3s_pad10
+/* DV stand-in (measurement only): distvals with a branchless BFS edge step. For each edge k:
+   QUEUE[tail] = k and dist[k] = (dist[k] == n ? dist[i] + 1 : dist[k]) are stored
+   unconditionally and tail += (dist[k] == n). Stops when tail == n (nothing can change after).
+   dist[] and QUEUE[0..tail) end as gcc's; QUEUE[tail] may hold a vertex (< n) gcc did not write.
+   Fallback (n > work4_sz or n <= 0): tail jump to the old distvals before any write.
+   Saves rbx rbp r12-r14; clobbers rax rcx rdx rsi rdi r8-r11, xmm0, flags (SysV). */
+	.globl t3s_distvals
+	.type t3s_distvals,@function
+t3s_distvals:
+	movslq	%ecx, %rax
+	cmpq	0x4343c0, %rax		/* work4_sz */
+	ja	.Ldv_old
+	testl	%ecx, %ecx
+	jle	.Ldv_old
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	pushq	%r13
+	pushq	%r14
+	movq	%rdx, %rbx		/* dist */
+	movl	%ecx, %ebp		/* n */
+	movq	8(%rdi), %r13		/* v */
+	movq	24(%rdi), %r14		/* d */
+	movq	32(%rdi), %r12		/* e */
+	movq	0x4343c8, %r9		/* QUEUE = work4 */
+	movd	%ecx, %xmm0
+	pshufd	$0, %xmm0, %xmm0
+	xorl	%eax, %eax
+	movl	%ebp, %ecx
+	andl	$-4, %ecx
+	je	.Ldv_ft
+.Ldv_f4:
+	movdqu	%xmm0, (%rbx,%rax,4)	/* dist[i..i+4) = n */
+	addq	$4, %rax
+	cmpq	%rcx, %rax
+	jb	.Ldv_f4
+.Ldv_ft:
+	cmpl	%ebp, %eax
+	jge	.Ldv_fd
+	movl	%ebp, (%rbx,%rax,4)	/* dist[i] = n */
+	addq	$1, %rax
+	jmp	.Ldv_ft
+.Ldv_fd:
+	movslq	%esi, %rsi
+	movl	%esi, (%r9)		/* QUEUE[0] = v0 */
+	movl	$0, (%rbx,%rsi,4)	/* dist[v0] = 0 */
+	xorl	%r10d, %r10d		/* head */
+	movl	$1, %edi		/* tail */
+.Ldv_o:
+	cmpl	%ebp, %edi
+	jge	.Ldv_ret
+	cmpl	%edi, %r10d
+	jge	.Ldv_ret
+	movslq	(%r9,%r10,4), %rcx	/* i = QUEUE[head++] */
+	addq	$1, %r10
+	movl	(%rbx,%rcx,4), %r11d
+	addl	$1, %r11d		/* dist[i] + 1 */
+	movq	(%r13,%rcx,8), %rax	/* vi */
+	movslq	(%r14,%rcx,4), %r8	/* di */
+	addq	%rax, %r8
+	leaq	(%r12,%r8,4), %r8	/* &e[vi+di] */
+	leaq	(%r12,%rax,4), %rax	/* &e[vi] */
+	cmpq	%rax, %r8
+	je	.Ldv_o
+.Ldv_i:
+	movslq	(%rax), %rcx		/* k */
+	addq	$4, %rax
+	movl	(%rbx,%rcx,4), %edx
+	movl	%ecx, (%r9,%rdi,4)	/* QUEUE[tail] = k */
+	xorl	%esi, %esi
+	cmpl	%ebp, %edx
+	cmove	%r11d, %edx
+	sete	%sil
+	movl	%edx, (%rbx,%rcx,4)	/* dist[k] */
+	addq	%rsi, %rdi		/* tail += found */
+	cmpl	%ebp, %edi
+	jge	.Ldv_ret
+	cmpq	%rax, %r8
+	jne	.Ldv_i
+	jmp	.Ldv_o
+.Ldv_ret:
+	popq	%r14
+	popq	%r13
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+.Ldv_old:
+	jmp	0x40a870		/* distvals */
+	.size t3s_distvals, .-t3s_distvals
 	.globl t3s_free
 	.type t3s_free,@function
 t3s_free:

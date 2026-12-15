@@ -4557,7 +4557,7 @@ refine_sg:
 	notq	%rdx
 	andq	%rdx, (%rbx,%rax,8)
 	movq	%r13, %rdx
-	call	distvals
+	call	t3s_distvals	/* SQ DV (2a): was distvals */
 	movl	216(%rsp), %r8d
 	movq	16(%rsp), %r11
 	movl	$0, 36(%rsp)
